@@ -20,7 +20,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { soulAttributeLabels } from "../../../configs/game-config";
 import { titleAttributeLabels } from "../../../configs/game-config";
 import { rankAttributeLabels } from "../../../configs/game-config";
-import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, T, warSoulDialogLayout } from "../../../configs/hudLayout";
+import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, warSoulDialogLayout } from "../../../configs/hudLayout";
 
 /** 战魂弹窗布局（卡片列表 / 动画 / 信息 / 属性 / 绑定元宝 / 升级按钮，统一见 configs/hudLayout.warSoulDialogLayout） */
 const soul = warSoulDialogLayout;
@@ -251,7 +251,7 @@ export function createSoulCard(config: SoulLevelConfig, activated: boolean, sele
 export function createGrowthAttributeList(
     name: string,
     title: string,
-    rows: Array<{ label: string; valueText: string; diffText: string | null }>,
+    rows: Array<{ label: string; valueText: string; diffText: string | null; diffColor?: Color }>,
     spec: { width: number; spacing: number; fontSize: number; titleFontSize: number; titleColor: Color; rowNameColor: Color; rowDiffColor: Color },
   ) {
     const column = UiHelper.createFlexCol(name, spec.spacing, new Vec2(), new Size(spec.width, 0));
@@ -264,7 +264,7 @@ export function createGrowthAttributeList(
       line.addChild(UiHelper.createLabel("value", row.valueText, Color.WHITE, spec.fontSize, new Vec2(), new Size(valueWidth, 18), Label.HorizontalAlign.LEFT));
       if (row.diffText) {
         line.addChild(
-          UiHelper.createLabel("diff", row.diffText, spec.rowDiffColor, spec.fontSize, new Vec2(), new Size(spec.width - nameWidth - valueWidth - 8, 18), Label.HorizontalAlign.RIGHT),
+          UiHelper.createLabel("diff", row.diffText, row.diffColor ?? spec.rowDiffColor, spec.fontSize, new Vec2(), new Size(spec.width - nameWidth - valueWidth - 8, 18), Label.HorizontalAlign.RIGHT),
         );
       }
       column.addChild(line);
@@ -327,40 +327,7 @@ export function createSoulAnimation(config: SoulLevelConfig, size: Size = soul.a
     return node;
   }
 
-  /**
-   * 创建战魂外显勾选框（小方框 + 对勾 + 「外显」文字；点击回调带回切换后的状态）
-   * 勾选状态由调用方传入（弹窗整体刷新式重建，状态以角色数据 role.soulShow 为准）
-   */
-export function createSoulShowToggle(checked: boolean, onClick: (checked: boolean) => void) {
-    const toggle = soul.info.toggle;
-    const half = toggle.boxSize / 2;
-    const node = UiHelper.createNode("soul_show_toggle", new Vec2(), toggle.size);
-    const button = node.addComponent(Button);
-    button.transition = Button.Transition.SCALE;
-    // 勾选框（小方框）：未勾选是空心框（line-2 发丝线），勾选后填金 + 深金对勾
-    const box = new Node("soul_show_box");
-    box.addComponent(UITransform).setContentSize(toggle.boxSize, toggle.boxSize);
-    box.setPosition(-toggle.size.width / 2 + half, 0);
-    const graphics = box.addComponent(Graphics);
-    if (checked) {
-      graphics.fillColor = soul.list.selectedColor;
-      graphics.rect(-half, -half, toggle.boxSize, toggle.boxSize);
-      graphics.fill();
-    }
-    // 1px 边框用填充条画（stroke 实机不渲染，同卡片 / 按钮的坑）
-    UiHelper.paintRectBorder(graphics, new Size(toggle.boxSize, toggle.boxSize), checked ? soul.list.selectedColor : soul.list.stepRing, 1);
-    if (checked) {
-      box.addChild(UiHelper.createLabel("soul_show_check", "✓", T.text.onGold, toggle.fontSize, new Vec2(), new Size(toggle.boxSize, toggle.boxSize)));
-    }
-    node.addChild(box);
-    node.addChild(UiHelper.createLabel("soul_show_text", toggle.text, T.text[2], toggle.fontSize, new Vec2(toggle.textGap, 0), new Size(60, toggle.size.height), Label.HorizontalAlign.LEFT));
-    node.on(Node.EventType.TOUCH_END, () => onClick(!checked));
-    // 按钮点击音（#685）：手写按钮不走 UiHelper.createButton，声音得自己贴一行
-    SoundManager.bindClick(node);
-    // 手写的 Button + TOUCH_END（不走 UiHelper.createButton），鼠标通道同样补一次命中拦截
-    blockClickThrough(node);
-    return node;
-  }
+  /** 「外显」勾选框已废弃（#1406）：外显改由总览弹窗的佩戴槽统一管理，勾选框零件随之移除 */
 
 
 
@@ -502,3 +469,169 @@ export function createRankBadge(config: RankLevelConfig) {
     node.addChild(UiHelper.createLabel("rank_badge_tier", config.tier, layout.tier.color, layout.tier.fontSize, layout.tier.position, layout.tier.size));
     return node;
   }
+
+  //#region 总览弹窗零件（#1406 双槽位：称号总览 / 元神总览）
+
+  /** 总览卡片右缘徽标形态：佩戴 pill / 生效 pill / 已获得圆点 / 无（未获得与空卡） */
+export type WardrobeBadge = "wear" | "effective" | "dot" | null;
+
+  /** 总览左列表卡片样式（configs growth.ts 的 wardrobeCardList 同形状，两窗共用一份） */
+export interface WardrobeCardSpec {
+    cardSize: Size;
+    radius: number;
+    stepSize: number;
+    stepFontSize: number;
+    cardFontSize: number;
+    pillFontSize: number;
+    pillSize: Size;
+    dotSize: number;
+    fill: Color;
+    fillSelected: Color;
+    borderColor: Color;
+    borderSelected: Color;
+    selectedColor: Color;
+    lockedColor: Color;
+    noneColor: Color;
+    stepRing: Color;
+    stepFill: Color;
+    stepText: Color;
+    stepFillSelected: Color;
+    stepTextSelected: Color;
+    wearPillFill: Color;
+    wearPillText: Color;
+    effPillBorder: Color;
+    effPillText: Color;
+    dotColor: Color;
+  }
+
+  /**
+   * 总览左栏卡片（稿 25/26 的 `.witem`：212×42、24 圆徽、名称 f13、右缘徽标）
+   *
+   * 与升级卡片（createGrowthCard）的差异：状态不是纯文字而是 pill / 圆点——
+   * 佩戴中 = 金底深字 pill、生效中 = jade 字 + jade 细边 pill、已获得 = 5px 金点、未获得无徽标整体压暗。
+   * `none`（「不佩戴」空卡）名称走 noneColor、圆徽同形但文字用 text-4（稿的虚线圈实机不渲染，改色示意）。
+   * 列表每次刷新整列重建（同称号升级弹窗；阶数最多 37，重建代价可忽略）。
+   */
+export function createWardrobeCard(
+    name: string,
+    stepText: string,
+    labelText: string,
+    badge: WardrobeBadge,
+    owned: boolean,
+    selected: boolean,
+    spec: WardrobeCardSpec,
+    onClick: () => void,
+    none = false,
+  ) {
+    const card = UiHelper.createNode(name, new Vec2(), spec.cardSize);
+    const button = card.addComponent(Button);
+    button.transition = Button.Transition.SCALE;
+    // 底 + 边（先填半透明底、再压 1px 边，同 createGrowthCard 的坑：半透明主体盖不住外框色）
+    const bg = new Node(`${name}_bg`);
+    bg.addComponent(UITransform).setContentSize(spec.cardSize);
+    bg.addComponent(Graphics);
+    card.addChild(bg);
+    // 圆徽（24 圆，外环 → 内底两块填充拼出 1px 环）
+    const badge2 = UiHelper.createNode(`${name}_step`, new Vec2(-spec.cardSize.width / 2 + 10 + spec.stepSize / 2, 0), new Size(spec.stepSize, spec.stepSize));
+    badge2.addComponent(Graphics);
+    badge2.addChild(UiHelper.createLabel(`${name}_step_label`, stepText, spec.stepText, spec.stepFontSize, new Vec2(), new Size(spec.stepSize, spec.stepSize)));
+    card.addChild(badge2);
+    // 名称：圆徽右侧左对齐，宽让到徽标区（徽标 pill 52 + 右内缩 10）
+    const badgeWidth = spec.pillSize.width;
+    const textLeft = -spec.cardSize.width / 2 + 10 + spec.stepSize + 10;
+    const nameWidth = spec.cardSize.width - (10 + spec.stepSize + 10) - (badge ? badgeWidth + 10 : 0) - 10;
+    card.addChild(
+      UiHelper.createLabel(`${name}_label`, labelText, spec.selectedColor, spec.cardFontSize, new Vec2(textLeft + nameWidth / 2, 0), new Size(nameWidth, spec.cardSize.height), Label.HorizontalAlign.LEFT),
+    );
+    // 徽标（稿 .wear 金底 pill / .eff jade 边 pill / .dot 金点）
+    if (badge === "wear" || badge === "effective") {
+      const pill = UiHelper.createNode(`${name}_pill`, new Vec2(spec.cardSize.width / 2 - 10 - spec.pillSize.width / 2, 0), spec.pillSize);
+      const pillBg = pill.addComponent(Graphics);
+      if (badge === "wear") {
+        pillBg.fillColor = spec.wearPillFill;
+        pillBg.roundRect(-spec.pillSize.width / 2, -spec.pillSize.height / 2, spec.pillSize.width, spec.pillSize.height, spec.pillSize.height / 2);
+        pillBg.fill();
+      } else {
+        // jade 细边 pill：1px stroke 实机不渲染，外填边色内填卡片底色拼出描边（选中底色随选中变）
+        pillBg.fillColor = spec.effPillBorder;
+        pillBg.roundRect(-spec.pillSize.width / 2, -spec.pillSize.height / 2, spec.pillSize.width, spec.pillSize.height, spec.pillSize.height / 2);
+        pillBg.fill();
+        pillBg.fillColor = selected ? spec.fillSelected : spec.fill;
+        pillBg.roundRect(-spec.pillSize.width / 2 + 1, -spec.pillSize.height / 2 + 1, spec.pillSize.width - 2, spec.pillSize.height - 2, spec.pillSize.height / 2 - 1);
+        pillBg.fill();
+      }
+      pill.addChild(UiHelper.createLabel(`${name}_pill_label`, badge === "wear" ? getText("label_wardrobe_state_worn") : getText("label_wardrobe_state_effective"), badge === "wear" ? spec.wearPillText : spec.effPillText, spec.pillFontSize, new Vec2(), spec.pillSize));
+      card.addChild(pill);
+    } else if (badge === "dot") {
+      const dot = UiHelper.createNode(`${name}_dot`, new Vec2(spec.cardSize.width / 2 - 10 - spec.dotSize / 2, 0), new Size(spec.dotSize, spec.dotSize));
+      const graphics = dot.addComponent(Graphics);
+      graphics.fillColor = spec.dotColor;
+      graphics.circle(0, 0, spec.dotSize / 2);
+      graphics.fill();
+      card.addChild(dot);
+    }
+    paintWardrobeCard(card, spec, owned, selected, none);
+    card.on(Node.EventType.TOUCH_END, onClick);
+    // 按钮点击音（#685）与鼠标通道命中拦截（手写 Button 同 createGrowthCard 的两行补丁）
+    SoundManager.bindClick(card);
+    blockClickThrough(card);
+    return card;
+  }
+
+  /**
+   * 重画一张总览卡片的选中 / 获得 / 空卡外观（建卡时定调，列表整列重建所以不再单独复用）
+   * 名称色 = 选中金 / 已获得白 / 「不佩戴」空卡 noneColor / 未获得 lockedColor；
+   * 未获得整卡压暗（稿 .witem.locked{opacity:.55}），选中项保持全亮。
+   */
+export function paintWardrobeCard(card: Node, spec: WardrobeCardSpec, owned: boolean, selected: boolean, none = false) {
+    const bg = card.getChildByName(`${card.name}_bg`)?.getComponent(Graphics);
+    if (bg) {
+      bg.clear();
+      bg.fillColor = selected ? spec.fillSelected : spec.fill;
+      bg.roundRect(-spec.cardSize.width / 2, -spec.cardSize.height / 2, spec.cardSize.width, spec.cardSize.height, spec.radius);
+      bg.fill();
+      UiHelper.paintRectBorder(bg, spec.cardSize, selected ? spec.borderSelected : spec.borderColor, 1);
+    }
+    const graphics = card.getChildByName(`${card.name}_step`)?.getComponent(Graphics);
+    if (graphics) {
+      graphics.clear();
+      const radius = spec.stepSize / 2;
+      graphics.fillColor = selected ? spec.stepFillSelected : spec.stepRing;
+      graphics.circle(0, 0, radius);
+      graphics.fill();
+      graphics.fillColor = selected ? spec.stepFillSelected : spec.stepFill;
+      graphics.circle(0, 0, radius - 1);
+      graphics.fill();
+    }
+    const stepLabel = card.getChildByName(`${card.name}_step_label`)?.getComponent(Label);
+    if (stepLabel) stepLabel.color = selected ? spec.stepTextSelected : none ? spec.lockedColor : spec.stepText;
+    const nameLabel = card.getChildByName(`${card.name}_label`)?.getComponent(Label);
+    if (nameLabel) nameLabel.color = selected ? spec.selectedColor : owned ? Color.WHITE : none ? spec.noneColor : spec.lockedColor;
+    const opacity = card.getComponent(UIOpacity) ?? card.addComponent(UIOpacity);
+    opacity.opacity = owned || selected ? 255 : 153;
+  }
+
+  /** 差值方向：升（jade）/ 降（朱红）/ 持平（text-4）—— 总览属性对比按方向三色（稿 .diff.up/.down/.flat） */
+export type WardrobeDiffTone = "up" | "down" | "flat";
+
+  /**
+   * 属性对比差值（所选档 − 生效档）：数值「+N / −N / ±0」、区间「+a~b / −a~b」
+   * 区间两侧同号时合并符号（稿 `+3~4`），异号时逐个带号（如 `+1~-1`，回看跨界档才会出现）。
+   */
+export function wardrobeDiff(current: number | [number, number], baseline: number | [number, number]): { text: string; tone: WardrobeDiffTone } {
+    if (typeof current === "number" && typeof baseline === "number") {
+      const d = current - baseline;
+      return { text: d === 0 ? "±0" : d > 0 ? `+${d}` : `-${-d}`, tone: d > 0 ? "up" : d < 0 ? "down" : "flat" };
+    }
+    const c = typeof current === "number" ? [current, current] : current;
+    const b = typeof baseline === "number" ? [baseline, baseline] : baseline;
+    const d0 = c[0] - b[0];
+    const d1 = c[1] - b[1];
+    const tone: WardrobeDiffTone = d0 + d1 > 0 ? "up" : d0 + d1 < 0 ? "down" : "flat";
+    if (d0 === 0 && d1 === 0) return { text: "±0", tone };
+    if (d0 >= 0 && d1 >= 0) return { text: `+${d0}~${d1}`, tone };
+    if (d0 <= 0 && d1 <= 0) return { text: `-${-d0}~${-d1}`, tone };
+    return { text: `${d0 > 0 ? "+" : "-"}${Math.abs(d0)}~${d1 > 0 ? "+" : "-"}${Math.abs(d1)}`, tone };
+  }
+
+  //#endregion

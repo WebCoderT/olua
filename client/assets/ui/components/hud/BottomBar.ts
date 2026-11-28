@@ -15,8 +15,8 @@ import QuestDialog from "../dialogs/QuestDialog";
 import QuestDetailDialog from "../dialogs/QuestDetailDialog";
 import PartyDialog from "../dialogs/PartyDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
-import TitleUpgradeDialog from "../dialogs/TitleUpgradeDialog";
-import WarSoulDialog from "../dialogs/WarSoulDialog";
+import TitleWardrobeDialog from "../dialogs/TitleWardrobeDialog";
+import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
 import BottomNavBar from "./BottomNavBar";
 import BottomNavButton from "./BottomNavButton";
 import GrowthEntries from "./GrowthEntries";
@@ -59,10 +59,10 @@ export default class BottomBar extends Node {
   private partyDialog = new PartyDialog();
   /** 设置弹窗（稿 21-settings：选择角色 / 退出登录） */
   private settingsDialog = new SettingsDialog();
-  /** 称号升级弹窗（#1381 成长线入口的临时落点：总览弹窗落地后换） */
-  private titleDialog = new TitleUpgradeDialog();
-  /** 战魂弹窗（#1381 成长线入口的临时落点：总览弹窗落地后换） */
-  private warSoulDialog = new WarSoulDialog();
+  /** 称号总览弹窗（#1406 双槽位：底部成长线入口的正式落点，升级仍在角色信息的称号升级弹窗） */
+  private titleDialog = new TitleWardrobeDialog();
+  /** 元神总览弹窗（#1406 双槽位：外显改由佩戴槽统一管理，原 WarSoulDialog 勾选框废弃） */
+  private warSoulDialog = new SoulWardrobeDialog();
   /** 功能按键区 */
   private navBar: BottomNavBar;
   /** 经验条 */
@@ -123,7 +123,7 @@ export default class BottomBar extends Node {
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步）
     this.autoFightButton = new AutoFightButton();
     anchor(paths.autoFight).addChild(this.autoFightButton);
-    // 成长线入口（#1387）：entries 配置传名称+图标，两份实例来自同一个通用按钮 prefab；称号 → 称号升级弹窗 / 元神 → 战魂弹窗（总览弹窗落地后换过去）
+    // 成长线入口（#1387）：entries 配置传名称+图标，两份实例来自同一个通用按钮 prefab；称号 → 称号总览 / 元神 → 元神总览（#1406 双槽位）
     const growthAnchor = anchor(paths.growthEntries);
     if (growthAnchor) {
       this.growthEntries = new GrowthEntries(growthPrefab, {

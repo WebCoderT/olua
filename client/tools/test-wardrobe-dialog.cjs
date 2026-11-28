@@ -1,0 +1,161 @@
+#!/usr/bin/env node
+/**
+ * 成长线总览弹窗单测（#1406 双槽位：称号总览 / 元神总览 + WardrobeFrame prefab 化骨架）
+ *
+ * A. prefab 结构：头部五件 + 四个内容锚点在位、组件引用完整（_prefab / __prefab 全解析）；
+ *    —— 注意**不锁**颜色/字号/位置精确值：外观归 prefab，编辑器里随便改（#1359 口径）
+ * B. 接线：Game 的 wardrobeFramePrefab @property + 场景 uuid == prefab meta；
+ *    WardrobeFrame.start 行为接线（拦截穿透 / 抬升 / 拖拽 / 关闭销毁）
+ * C. 双槽位语义：外显读佩戴槽（titleWorn / soulWorn，0 = 隐藏）、预载读佩戴档；
+ *    wearGrowth 双槽位接口存在；WarSoulDialog 勾选框已废弃（createSoulShowToggle 连根删除）
+ * D. 弹窗引擎：两个总览弹窗共用 GrowthWardrobeDialog、差分参数各传各的链与槽位；
+ *    BottomBar 成长线入口换成总览弹窗；文案 key 已登记
+ * E. 反证法：节点名 / 组件 uuid 写错必须拿到空匹配（空串一律判失败）
+ *
+ * 用法：node client/tools/test-wardrobe-dialog.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+try {
+  const prefab = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab"));
+  const prefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab.meta"));
+  const componentMeta = JSON.parse(read("assets/ui/components/dialogs/WardrobeFrame.ts.meta"));
+  const sceneText = read("assets/scenes/Game.scene");
+  const game = read("assets/ui/Game.ts");
+  const frameComponent = read("assets/ui/components/dialogs/WardrobeFrame.ts");
+  const roleDisplay = read("assets/ui/components/role/RoleDisplay.ts");
+  const roleCache = read("assets/ui/core/storage/role-cache.ts");
+  const preload = read("assets/ui/core/PreloadManager.ts");
+  const growthService = read("assets/ui/core/storage/growth-service.ts");
+  const warSoulDialog = read("assets/ui/components/dialogs/WarSoulDialog.ts");
+  const growthParts = read("assets/ui/helpers/parts/growth-parts.ts");
+  const engine = read("assets/ui/components/dialogs/GrowthWardrobeDialog.ts");
+  const titleDialog = read("assets/ui/components/dialogs/TitleWardrobeDialog.ts");
+  const soulDialog = read("assets/ui/components/dialogs/SoulWardrobeDialog.ts");
+  const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
+  const growthLayout = read("assets/configs/layout/dialogs/growth.ts");
+  const texts = read("assets/configs/texts.ts");
+
+  // ── A. prefab 结构 ──────────────────────────────────────────────
+  const objs = Array.isArray(prefab) ? prefab : prefab.__objects__;
+  const byName = (name) => objs.find((o) => o.__type__ === "cc.Node" && o._name === name);
+  const INFO_TYPES = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);
+  const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+  const comps = objs.filter((o) => o.__type__ !== "cc.Prefab" && o.__type__ !== "cc.Node" && !INFO_TYPES.has(o.__type__));
+
+  check("prefab 根节点为弹窗本体", byName("WardrobeFrame") !== undefined);
+  // 头部五件（DialogFrame 同款）+ 四个内容锚点（#1406 独有）
+  const expectedNodes = ["WardrobeFrame", "HeadDrag", "Eyebrow", "CloseButton", "Title", "TitleRule", "ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"];
+  check("头部五件与四个内容锚点全在位", expectedNodes.every((n) => byName(n) !== undefined), expectedNodes.filter((n) => !byName(n)).join(","));
+
+  // 组件在位：骨架组件 + VectorPlate / Draggable / FillRect / cc.Button（压缩 uuid 从各 meta 现算，不手抄）
+  const wardrobeType = compressUuid(componentMeta.uuid);
+  const vectorPlateType = compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid);
+  const fillRectType = compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid);
+  const draggableType = compressUuid(JSON.parse(read("assets/ui/components/input/Draggable.ts.meta")).uuid);
+  const typeSet = new Set(objs.map((o) => o.__type__));
+  check("骨架组件挂在根节点", typeSet.has(wardrobeType), `缺 ${wardrobeType}`);
+  check("底板/拖拽/金线/关闭键组件全在位", [vectorPlateType, fillRectType, draggableType, "cc.Button", "cc.Label", "cc.UITransform"].every((t) => typeSet.has(t)));
+
+  // 引用完整性：每个节点的 _prefab 与每个组件的 __prefab / node 都能解引，无 dangling __id__
+  const validId = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
+  let dangling = 0;
+  for (const o of objs) {
+    for (const key of ["_prefab", "__prefab", "node", "_parent"]) {
+      if (o[key] && !validId(o[key])) dangling += 1;
+    }
+    for (const key of ["_children", "_components"]) {
+      if (Array.isArray(o[key])) dangling += o[key].filter((r) => !validId(r)).length;
+    }
+  }
+  check("无 dangling __id__ 引用", dangling === 0, `${dangling} 处`);
+  check("每个节点都有 PrefabInfo", nodes.every((n) => validId(n._prefab) && objs[n._prefab.__id__].__type__ === "cc.PrefabInfo"));
+  check("每个组件都有 CompPrefabInfo 与 node 反指", comps.every((c) => validId(c.__prefab) && objs[c.__prefab.__id__].__type__ === "cc.CompPrefabInfo" && validId(c.node)));
+  // 骨架组件的槽位引用：头部五件指向对应节点/Label，内容锚点指向四个 slot 节点
+  const wardrobeComp = objs.find((o) => o.__type__ === wardrobeType);
+  const refNameOf = (key) => {
+    const ref = wardrobeComp[key];
+    if (!validId(ref)) return "";
+    const target = objs[ref.__id__];
+    // Label 的 _name 是空串（?? 不会落空）：空名回落到组件类型名
+    return target._name || target.__type__;
+  };
+  check("头部五件引用齐全", ["HeadDrag", "CloseButton", "TitleRule"].every((k, i) => [refNameOf("headDrag"), refNameOf("closeButtonNode"), refNameOf("titleRule")][i] === k));
+  check("内容锚点四槽位引用齐全", ["ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"].every((k, i) => [refNameOf("listSlot"), refNameOf("centerSlot"), refNameOf("sideSlot"), refNameOf("buttonRowSlot")][i] === k));
+  check("眉题与标题引用指向 cc.Label", refNameOf("eyebrowLabel") === "cc.Label" && refNameOf("titleLabel") === "cc.Label");
+  // 组件含九个 @property 引用 + 头部几何字段（缺省值走 dialogFrame 配置，不锁数值）
+  check("骨架组件含全部槽位与几何字段", ["headDrag", "eyebrowLabel", "closeButtonNode", "titleLabel", "titleRule", "listSlot", "centerSlot", "sideSlot", "buttonRowSlot", "eyebrowLeft", "headDragHeight", "closeButtonInsetX"].every((k) => k in wardrobeComp));
+
+  // ── B. 接线 ─────────────────────────────────────────────────────
+  check("Game 有 wardrobeFramePrefab @property", /wardrobeFramePrefab: Prefab \| null = null;/.test(game));
+  check("Game.start 注入 WardrobeFrame", /WardrobeFrame\.setPrefab\(this\.wardrobeFramePrefab\)/.test(game));
+  check("场景绑定 uuid == prefab meta", new RegExp(`"wardrobeFramePrefab": \\{\\s*"__uuid__": "${prefabMeta.uuid}"`).test(sceneText));
+  // 行为接线在 start（不在 onLoad）：拦截穿透 / 抬升 / 拖拽 / 关闭销毁
+  check("骨架组件行为接线齐全", /blockClickThrough\(this\.node\)/.test(frameComponent) && /bindDialogRaiseOnPress\(this\.node\)/.test(frameComponent) && /draggable\.dragTarget = this\.node/.test(frameComponent) && /this\.closeButtonNode\.on\(Node\.EventType\.TOUCH_END/.test(frameComponent));
+  check("几何重排在 onLoad、行为接线在 start", /protected onLoad\(\)/.test(frameComponent) && /protected start\(\)/.test(frameComponent));
+
+  // ── C. 双槽位语义 ───────────────────────────────────────────────
+  check("头顶名牌读佩戴槽 titleWorn", /getTitleLevel\(role\.titleWorn\)/.test(roleDisplay) && /if \(!role\.titleWorn\) return;/.test(roleDisplay));
+  check("头顶灵体读佩戴槽 soulWorn", /updateSoulShow[\s\S]*?getSoulLevel\(role\.soulWorn\)/.test(roleDisplay), "");
+  check("读档兜底：titleWorn 回落进度、soulWorn 回落旧 soulShow 勾选", /role\.titleWorn = role\.title;/.test(roleCache) && /role\.soulShow \? role\.soulOfWar : 0/.test(roleCache));
+  check("预载读佩戴档帧目录", /getTitleLevel\(role\.titleWorn\)/.test(preload));
+  check("wearGrowth 双槽位接口存在", /static async wearGrowth\(kind: "title" \| "soul", slot: "worn" \| "effective", level: number\): Promise<boolean>/.test(growthService));
+  // 外显勾选框连根删除（零件 + 调用点 + 布局条目）
+  check("createSoulShowToggle 已删（零件与调用点双清）", !/createSoulShowToggle/.test(growthParts) && !/createSoulShowToggle/.test(warSoulDialog));
+  check("WarSoulDialog 不再读写 role.soulShow", !/role\.soulShow/.test(warSoulDialog));
+  check("布局里 toggle 条目已删", !/toggle: \{ position/.test(growthLayout));
+
+  // ── D. 弹窗引擎 ─────────────────────────────────────────────────
+  check("引擎含三栏与双按钮结构", /refreshList/.test(engine) && /attributeList/.test(engine) && /wear\("worn"\)/.test(engine) && /wear\("effective"\)/.test(engine));
+  check("佩戴走 StorageManager.wearGrowth（服务端权威，本地不预检链序）", /StorageManager\.wearGrowth\(this\.config\.kind, slot, level\)/.test(engine));
+  check("佩戴槽变化同步头顶外显", /updateTitleShow\(\)/.test(engine) && /updateSoulShow\(\)/.test(engine));
+  // 差分参数：两个薄壳各传各的链与槽位
+  check("称号总览传称号链与称号槽位", /chain: titleUpgradeChain/.test(titleDialog) && /progressOf: \(role\) => role\.title/.test(titleDialog) && /wornOf: \(role\) => role\.titleWorn/.test(titleDialog) && /effectiveOf: \(role\) => role\.titleEffective/.test(titleDialog));
+  check("元神总览传战魂链与战魂槽位", /chain: soulUpgradeChain/.test(soulDialog) && /progressOf: \(role\) => role\.soulOfWar/.test(soulDialog) && /wornOf: \(role\) => role\.soulWorn/.test(soulDialog) && /effectiveOf: \(role\) => role\.soulEffective/.test(soulDialog));
+  check("两个总览共用一份引擎", /new GrowthWardrobeDialog\(config\)/.test(titleDialog) && /new GrowthWardrobeDialog\(config\)/.test(soulDialog));
+  check("BottomBar 成长线入口换成总览弹窗", /new TitleWardrobeDialog\(\)/.test(bottomBar) && /new SoulWardrobeDialog\(\)/.test(bottomBar) && !/new TitleUpgradeDialog\(\)/.test(bottomBar) && !/new WarSoulDialog\(\)/.test(bottomBar));
+  check("升级弹窗文件保留（角色信息入口仍在）", fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/TitleUpgradeDialog.ts")) && fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/WarSoulDialog.ts")));
+  // 布局：双按钮 + 页签 + 空卡 + 差值三色
+  check("总览布局含页签/双按钮/空卡/差值三色", /wardrobeTabs/.test(growthLayout) && /wardrobeActions/.test(growthLayout) && /noneCard: \{ stepText/.test(growthLayout) && /diffUp: T\.jade/.test(growthLayout) && /diffDown: T\.ember\[4\]/.test(growthLayout));
+  // 文案 key 全部登记
+  const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
+  check("总览文案 key 全部登记", keys.every((k) => new RegExp(`${k}: "`).test(texts)), keys.filter((k) => !new RegExp(`${k}: "`).test(texts)).join(","));
+
+  // ── E. 反证法：名字写错必须拿到空匹配 ────────────────────────────
+  const wrong = byName("WardrobeFrameX") || objs.find((o) => o.__type__ === "cc.Node" && o._name === "ListSlotX");
+  check("反证法：错误节点名拿到空匹配", wrong === undefined);
+  const wrongType = compressUuid("00000000-0000-0000-0000-000000000000");
+  check("反证法：错误组件 uuid 不在 prefab 里", !typeSet.has(wrongType));
+} catch (error) {
+  failures += 1;
+  console.log(`  [!!] 测试脚本身亡：${error.message}`);
+}
+
+if (failures) {
+  console.log(`\n!! 有 ${failures} 项断言不通过`);
+  process.exit(1);
+} else {
+  console.log("\nPASS：WardrobeFrame prefab 结构、双槽位接线与总览弹窗引擎全部通过。");
+}
