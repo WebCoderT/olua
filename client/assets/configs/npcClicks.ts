@@ -3,6 +3,7 @@ import MapTeleportDialog from "../ui/components/dialogs/MapTeleportDialog";
 import RankUpgradeDialog from "../ui/components/dialogs/RankUpgradeDialog";
 import TitleUpgradeDialog from "../ui/components/dialogs/TitleUpgradeDialog";
 import WarSoulDialog from "../ui/components/dialogs/WarSoulDialog";
+import WarehouseDialog from "../ui/components/dialogs/WarehouseDialog";
 
 /**
  * NPC 点击行为（id → 弹窗 / 跳转）
@@ -20,6 +21,9 @@ import WarSoulDialog from "../ui/components/dialogs/WarSoulDialog";
  */
 npcClicks["0002"] = () => new MapTeleportDialog().open();
 npcClicks["9002"] = () => new WarSoulDialog().open();
+// 仓库管理员（#1410）：仓库是固有行为（没有可配的参数），走 id 硬绑定而不是 feature ——
+// 点 NPC 开仓库弹窗，再点一次 = 关闭；存取与整理都在弹窗里做
+npcClicks["9100"] = () => new WarehouseDialog().open();
 
 /** 入口功能弹窗工厂（#1369）：key = 服务端 npcs.feature 的取值 */
 npcFeatureHandlers["title"] = () => new TitleUpgradeDialog().open();

@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：make config-import（整表替换；账号与角色存档不受影响）
--- 表 39 张 / 行 12935 条
+-- 表 39 张 / 行 12937 条
 -- config-version: 0
 -- olua config snapshot v1
 -- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,titles,ui_effects
--- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=77,map_rules=0,map_spawn_areas=220,maps=62,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=36,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,titles=34,ui_effects=7
+-- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=78,map_rules=0,map_spawn_areas=220,maps=62,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=37,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,titles=34,ui_effects=7
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -11688,7 +11688,7 @@ INSERT INTO "map_collisions" ("id", "map_id", "updated_at", "points") VALUES (20
 INSERT INTO "map_collisions" ("id", "map_id", "updated_at", "points") VALUES (2092, '10', 1795432405749, '[[3850.64,-1100.27],[3901.75,-901.16],[4066.45,-952.36],[4015.34,-1270.93]]');
 INSERT INTO "map_collisions" ("id", "map_id", "updated_at", "points") VALUES (2093, '33', 1795432518295, '[[976.17,-1973.48],[442.93,-1742.85],[361.59,-1254.46],[700.51,-829.38],[1269.91,-675.63],[2236.97,-607.8],[2702.43,-757.03],[3145.29,-1091.66],[3204.04,-1539.35],[2761.18,-1887.56],[2250.53,-2050.35],[1979.39,-2217.67],[1952.28,-2507.08],[2250.53,-2439.25],[2607.53,-2751.28],[3475.18,-2669.88],[3393.84,-47.06],[81.41,-187.24],[135.64,-2692.49],[1025.88,-2728.67],[994.25,-2470.91],[1007.81,-2249.32],[1193.09,-2131.75]]');
 
--- ===== map_npcs（77 行）=====
+-- ===== map_npcs（78 行）=====
 DELETE FROM "map_npcs";
 INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALUES (13, '0', '0002', 1152, -928, 0);
 INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALUES (14, '1', '0002', 936, -672, 0);
@@ -11767,6 +11767,8 @@ INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALU
 INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALUES (124, '34', '1107', 3560, -939, 1795508151744);
 INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALUES (125, '47', '1108', 1714, -1806, 1795508151744);
 INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALUES (126, '61', '1109', 2424, -2045, 1795508151744);
+-- 仓库管理员（#1410）：出生城（卧龙城）传送官旁边一格；其余地图由管理端「地图管理」按需点放
+INSERT INTO "map_npcs" ("id", "map_id", "npc_id", "cx", "cy", "updated_at") VALUES (127, '0', '9100', 1216, -928, 0);
 
 -- ===== map_rules（0 行）=====
 DELETE FROM "map_rules";
@@ -12745,7 +12747,7 @@ INSERT INTO "monsters" ("id", "label", "tier", "level", "max_hp", "physical_atta
 INSERT INTO "monsters" ("id", "label", "tier", "level", "max_hp", "physical_attack_min", "physical_attack_max", "magic_attack_min", "magic_attack_max", "taoist_attack_min", "taoist_attack_max", "physical_defense_min", "physical_defense_max", "magic_defense_min", "magic_defense_max", "taoist_defense_min", "taoist_defense_max", "updated_at") VALUES ('219', '铁钩海盗', 'boss', 67, 402518, 19488, 27840, 0, 0, 0, 0, 5458, 7798, 5458, 7798, 5458, 7798, 1795508151744);
 INSERT INTO "monsters" ("id", "label", "tier", "level", "max_hp", "physical_attack_min", "physical_attack_max", "magic_attack_min", "magic_attack_max", "taoist_attack_min", "taoist_attack_max", "physical_defense_min", "physical_defense_max", "magic_defense_min", "magic_defense_max", "taoist_defense_min", "taoist_defense_max", "updated_at") VALUES ('220', '牛角石肤巨人', 'boss', 69, 439806, 21294, 30420, 0, 0, 0, 0, 5964, 8521, 5964, 8521, 5964, 8521, 1795508151744);
 
--- ===== npcs（36 行）=====
+-- ===== npcs（37 行）=====
 DELETE FROM "npcs";
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('1001', '神装使者', '', 0, 'npc/2108', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('1002', '神装使者', '', 0, 'npc/2109', 1, 1, 0, 0);
@@ -12783,6 +12785,9 @@ INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "sc
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('1107', '斥候·夜未央', '西境活着的眼线只剩我一个。布防图、暗桩、逃生道——都给你。但先让我看看，你配不配拿它。', 1795508151744, 'npc/2136', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('1108', '冰原向导·雪里鸿', '冰原上的路，白天是路，夜里是坟。跟着我的脚印走——灯别灭，灯一灭，我救不了你。', 1795508151744, 'npc/2137', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('1109', '花庭圣女·洛神蘅', '七块星屑合一，深渊之门自开。执灯人，四十年前的预言今夜应验——此战过后，愿大陆灯火长明。', 1795508151744, 'npc/2138', 1, 1, 0, 0);
+-- 仓库管理员（#1410）：点击打开仓库弹窗（行为在客户端 npcClicks 按 id 绑定 —— 仓库是固有行为，不走 feature 配置）；
+-- 立绘先复用神装使者的帧图（npc/2108），要换专属立绘时改 src 即可
+INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('9100', '仓库管理员', '', 0, 'npc/2108', 1, 1, 0, 0);
 
 -- ===== quests（28 行）=====
 DELETE FROM "quests";

@@ -72,6 +72,8 @@ export function buildInitialRoleData(id: string, name: string, occupation: strin
     // 装备槽全空（槽位名由客户端枚举补齐）；背包空网格（尺寸由客户端配置铺）
     equipments: {},
     bag: [],
+    // 仓库空网格（#1410，尺寸由客户端配置铺：warehouseRow × warehouseCol）；存取走 warehouse-op
+    warehouse: [],
     skills: buildInitialSkills(),
     // 技能点（#828）：技能全是 1 级，这 1 点让开局就能升一级看见效果
     skillPoints: ROLE_INITIAL_SKILL_POINTS,

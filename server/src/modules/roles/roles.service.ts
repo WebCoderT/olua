@@ -90,6 +90,7 @@ import {
   discardAt,
   equipAt,
   findOverstackedCell,
+  firstEmptyCell,
   readBagGrid,
   readWornEquipments,
   reconcileBagCells,
@@ -99,6 +100,7 @@ import {
   unequipSlot,
 } from "./role-inventory";
 import { equipRefusalOf } from "./equip-rules";
+import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 
 /** 一次击杀经验入账后的角色状态（settle 帧的 reward 据此组装） */
 export interface KillExpResult {
@@ -1856,6 +1858,98 @@ export class RolesService {
       });
     }
     return BagOpResultDto.fromRow(row, account.online_role_id, dto.action, slot);
+  }
+
+  /**
+   * 仓库操作（#1410）：存入 / 取出 / 整理，全部走这一条写路径
+   *
+   * 仓库是存档里的 `data.warehouse`，与 `bag` 同形状的网格（尺寸归客户端配置管，
+   * 服务端不认识行列数，只认结构与守恒 —— 见 role-authority 对 `warehouse` 的收权注释）。
+   * 三个动作的分工：
+   *
+   * - `deposit`：背包格 → 仓库**第一个空格**（服务端找，落点不信任客户端）；
+   *   仓库满 → 20040。绑定与溯源跟着格子走（整格搬运，元数据原样）。
+   * - `withdraw`：仓库格 → 背包第一个空格；背包满 → 20012（与卸下装备同一提示口径）。
+   * - `tidy`：与 bag-op 的 tidy 同一纪律 —— 排布听客户端的，服务端只验
+   *   「形状不变 + （绑定状态 + id）总件数不变 + maxStack 不变式」（算子全部复用 bag 的）。
+   *
+   * 存取**不动 `equipments`**（穿戴只能从背包走，仓库不是第二个穿戴入口），也就无需重算属性；
+   * 也不记流水 —— 存取只是同一角色两个容器之间的位置变化，物品没有离手。
+   *
+   * 失败路径：20040 仓库满 / 20041 目标格为空或整理排布对不上 / 20012 背包满（取出时）/
+   * 20006 乐观锁冲突 / 20007 被踢下线。
+   */
+  warehouseOp(accountId: string, roleId: string, dto: WarehouseOpDto): WarehouseOpResultDto {
+    const account = this.mustAccount(accountId);
+    const existing = this.mustOwnRole(accountId, roleId);
+    // 与 bagOp 同一纪律：被踢下线的角色不能继续改仓库
+    if (account.online_role_id !== roleId) {
+      throw BizException.conflict(BizCode.ROLE_KICKED, "该角色已被管理员下线，请重新选择角色进入游戏");
+    }
+    if (dto.revision !== existing.revision) {
+      throw BizException.conflict(BizCode.ROLE_REVISION_CONFLICT, "该角色已在别处被修改，请先同步最新数据");
+    }
+
+    const data = decodeStoredRoleData(existing.data);
+    const bag = readBagGrid(data.bag);
+    // 仓库字段缺失（老档还没存过仓库）→ 空网格；形状由存档同步（客户端形状收权）与
+    // enforceServerAuthority 的仓库特例长出来，这里不为它猜行列数
+    const warehouse = Array.isArray(data.warehouse) ? readBagGrid(data.warehouse, "仓库") : [];
+
+    switch (dto.action) {
+      case "deposit": {
+        const cell = cellAt(bag, dto.row, dto.col);
+        if (!cell) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "这一格没有可以存入的物品");
+        const target = firstEmptyCell(warehouse);
+        if (!target) throw new BizException(BizCode.WAREHOUSE_FULL, "仓库已满，先取出或整理一些物品");
+        warehouse[target.row][target.col] = cell;
+        bag[Number(dto.row)][Number(dto.col)] = null;
+        break;
+      }
+      case "withdraw": {
+        const cell = cellAt(warehouse, dto.row, dto.col);
+        if (!cell) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "仓库这一格是空的");
+        const target = firstEmptyCell(bag);
+        if (!target) throw new BizException(BizCode.MALL_BAG_FULL, "背包已满，先清理出空格再取出");
+        bag[target.row][target.col] = cell;
+        warehouse[Number(dto.row)][Number(dto.col)] = null;
+        break;
+      }
+      case "tidy": {
+        if (!dto.cells) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "缺少操作后的仓库内容");
+        const arranged = applyBagCells(warehouse, normalizeBagCells(dto.cells, "仓库")) as BagGrid;
+        // 与 bag-op 的 tidy 同一套守恒判据（绑定与溯源由服务端认领，见 reconcileBagCells 的注释）
+        const reconciled = reconcileBagCells(warehouse, arranged);
+        if (!sameGridShape(warehouse, reconciled) || !sameBagContent(warehouse, reconciled)) {
+          throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "仓库内容与服务器不一致，请重新打开仓库");
+        }
+        const over = findOverstackedCell(reconciled, resolveMaxStack);
+        if (over) {
+          throw new BizException(
+            BizCode.WAREHOUSE_TARGET_INVALID,
+            `「${itemLabelOf(over.id) ?? over.id}」单格最多 ${over.max} 件，这一格放了 ${over.count} 件`,
+          );
+        }
+        warehouse.length = 0;
+        warehouse.push(...reconciled);
+        break;
+      }
+      default: {
+        // DTO 的 @IsIn 已经拦过一遍，这里是给「将来加了动作却忘了写分支」留的显式出口
+        throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, `不支持的仓库操作：${String(dto.action)}`);
+      }
+    }
+
+    data.bag = bag;
+    data.warehouse = warehouse;
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "仓库操作");
+    return WarehouseOpResultDto.fromRow(row, account.online_role_id, dto.action);
   }
 
   /** 读存档背包网格的指定格子（网格不是数组 / 坐标越界 / 格子为空 → 同一个 20013 失败语义） */

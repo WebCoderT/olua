@@ -518,6 +518,15 @@ export const uiTexts = {
   bag_foot_left: "右键穿戴 · 左键使用/喝药 · 拖拽换位",
   bag_foot_right: "回收可得绑定元宝",
 
+  //#region 仓库（#1410：点城镇仓库管理员 NPC 打开；存取走服务端 warehouse-op）
+  /** 仓库底部唯一按钮（没有自动回收 / 自动使用 / 丢弃） */
+  label_warehouse_tidy: "一键整理",
+  /** 仓库计数行右端的操作提示（计数本体复用 bag_count_line） */
+  warehouse_count_hint: "右键取出到背包 · 双开背包后右键背包物品存入",
+  /** 仓库页脚两端小字 */
+  warehouse_foot_left: "28 × 11 = 308 格 · 向下滚动查看",
+  warehouse_foot_right: "绑定与掉落溯源跟着物品走",
+
   //#region 界面标签：通用确认框（几何见 configs/layout/dialogs.confirmDialogLayout）
   /** 「确定」按钮（确认不可恢复的操作） */
   label_confirm_ok: "确 定",

@@ -14,13 +14,13 @@ import { getText } from "../../../configs/texts";
 import { BLANK_FRAME_MAX_AREA } from "../../../configs/animation";
 import { dropLightEffectConfig, upgradeEffectConfig } from "../../../configs/game-config";
 import type { UiEffectConfig } from "../../utils/net/ApiModels";
-import { bagRow, bagCol } from "../../../configs/role";
+import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import { Equipment, Goods, isEquipment } from "../../../types/good";
 import type { DropOwner } from "../../../types/drop";
 import { markClickThrough } from "../../utils/input/UiHit";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
-import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages } from "../../../configs/hudLayout";
+import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
 import { borders, resolveEquipmentBorder } from "../../../configs/border";
 import { detailBackgrounds, resolveEquipmentDetailBackground } from "../../../configs/background";
 import type { AppearanceEffect } from "../../../types/appearance";
@@ -539,6 +539,31 @@ export function createRoleBagCellRow(parent: Node) {
       parent.addChild(rowNode);
       for (let col = 0; col < bagCol; col++) {
         const cell = createRoleBagCell(row, col);
+        rowNode.addChild(cell);
+        cells[row][col] = cell;
+      }
+    }
+    return cells;
+  }
+
+  /** 创建仓库格子（#1410：与背包格子同一套矢量画法，名字区分开；几何见 warehouseGridLayout） */
+export function createWarehouseCell(row: number, col: number) {
+    const size = warehouseGridLayout.cellSize;
+    const cell = UiHelper.createNode(`warehouse_slot_${row}_${col}`, new Vec2(), size);
+    const graphics = cell.addComponent(Graphics);
+    UiHelper.paintRectBorder(graphics, size, T.line[2]);
+    return cell;
+  }
+
+  /** 创建仓库格子行（#1410：28 行 × 11 列，全量生成后由弹窗套进滚动视图） */
+export function createWarehouseCellRow(parent: Node) {
+    const cells = [];
+    for (let row = 0; row < warehouseRow; row++) {
+      cells[row] = [];
+      const rowNode = UiHelper.createFlexRow(`warehouse_row_${row}`, warehouseGridLayout.rowSpacing, new Vec2(0, 0), warehouseGridLayout.rowSize);
+      parent.addChild(rowNode);
+      for (let col = 0; col < warehouseCol; col++) {
+        const cell = createWarehouseCell(row, col);
         rowNode.addChild(cell);
         cells[row][col] = cell;
       }
