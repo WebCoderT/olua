@@ -20,6 +20,49 @@ const check = (name, ok, detail) => {
   console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
 };
 
+/**
+ * #1391 接线契约（泛化，DialogFoot 两次实测教训）：节点必有 PrefabInfo（_prefab）、
+ * 组件必有 CompPrefabInfo（__prefab）、节点不得带 __prefab / 组件不得带 _prefab、
+ * children 只指节点 / components 只指组件 / 组件 node 指回节点（三向一致性）、
+ * 每个 Info 恰好被一个宿主引用（入度 = 1）、引用不越界。
+ * 漏接线编辑器里看不出问题，一运行 instantiate 就崩 isChildOf。
+ */
+const assertPrefabWiring = (objs, label) => {
+  let bad = 0;
+  for (const o of objs) {
+    const walk = (v) => {
+      if (!v || typeof v !== "object") return;
+      if (Array.isArray(v)) return v.forEach(walk);
+      if ("__id__" in v && typeof v.__id__ === "number" && (v.__id__ < 0 || v.__id__ >= objs.length)) bad++;
+      Object.keys(v).forEach((k) => walk(v[k]));
+    };
+    walk(o);
+  }
+  check(`${label} 引用完整`, bad === 0, `非法引用 ${bad} 处`);
+  const indegree = {};
+  for (const [idx, o] of objs.entries()) {
+    if (o.__type__ === "cc.Node") {
+      check(`${label} 节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+      const info = o._prefab && objs[o._prefab.__id__];
+      check(`${label} 节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId);
+      for (const c of o._children || []) check(`${label} children[${c.__id__}] 指向节点`, objs[c.__id__] && objs[c.__id__].__type__ === "cc.Node");
+      for (const c of o._components || []) check(`${label} components[${c.__id__}] 指向组件`, objs[c.__id__] && objs[c.__id__].__type__ !== "cc.Node" && "node" in objs[c.__id__]);
+      if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+    } else if (o.__type__ !== "cc.Prefab" && "node" in o) {
+      check(`${label} 组件 ${o.__type__}[${idx}] 无 _prefab`, !("_prefab" in o));
+      check(`${label} 组件 ${o.__type__}[${idx}] node 指向节点`, o.node && objs[o.node.__id__] && objs[o.node.__id__].__type__ === "cc.Node");
+      const info = o.__prefab && objs[o.__prefab.__id__];
+      check(`${label} 组件 ${o.__type__}[${idx}] 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+      if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+    }
+  }
+  for (const [idx, o] of objs.entries()) {
+    if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+      check(`${label} ${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用（必须恰好 1 个）`);
+    }
+  }
+};
+
 // VectorPlate.ts 的压缩 uuid（脚本组件在 prefab 里的 __type__）
 const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 const compressUuid = (uuid) => {
@@ -144,43 +187,7 @@ try {
     check("MapEntryButton 底板组件在位", types.includes(mapEntryButtonType), "外观组件缺失（prefab 改脚本 uuid 要同步 meta）");
     check("MapEntryButton 有 cc.Label", types.includes("cc.Label"));
     check("MapEntryButton 有 cc.Graphics", types.includes("cc.Graphics"));
-    // 引用完整
-    let bad = 0;
-    for (const o of objs) {
-      const walk = (v) => {
-        if (!v || typeof v !== "object") return;
-        if (Array.isArray(v)) return v.forEach(walk);
-        if ("__id__" in v && typeof v.__id__ === "number" && (v.__id__ < 0 || v.__id__ >= objs.length)) bad++;
-        Object.keys(v).forEach((k) => walk(v[k]));
-      };
-      walk(o);
-    }
-    check("MapEntryButton 引用完整", bad === 0, `非法引用 ${bad} 处`);
-    // #1391 接线契约：节点必有 PrefabInfo（_prefab）、组件必有 CompPrefabInfo（__prefab）、
-    // 节点不得带 __prefab / 组件不得带 _prefab、每个 Info 恰好被一个宿主引用（入度 = 1）。
-    // 漏接线编辑器里看不出问题，一运行 instantiate 就崩 isChildOf（DialogFoot 两次实测）。
-    const indegree = {};
-    for (const [idx, o] of objs.entries()) {
-      if (o.__type__ === "cc.Node") {
-        check(`MapEntryButton 节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
-        const info = o._prefab && objs[o._prefab.__id__];
-        check(`MapEntryButton 节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId);
-        for (const c of o._children || []) check(`children[${c.__id__}] 指向节点`, objs[c.__id__] && objs[c.__id__].__type__ === "cc.Node");
-        for (const c of o._components || []) check(`components[${c.__id__}] 指向组件`, objs[c.__id__] && objs[c.__id__].__type__ !== "cc.Node" && "node" in objs[c.__id__]);
-        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
-      } else if (o.__type__ !== "cc.Prefab" && "node" in o) {
-        check(`MapEntryButton 组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
-        check(`MapEntryButton 组件 ${o.__type__} node 指向节点`, o.node && objs[o.node.__id__] && objs[o.node.__id__].__type__ === "cc.Node");
-        const info = o.__prefab && objs[o.__prefab.__id__];
-        check(`MapEntryButton 组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
-        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
-      }
-    }
-    for (const [idx, o] of objs.entries()) {
-      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
-        check(`MapEntryButton ${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用（必须恰好 1 个）`);
-      }
-    }
+    assertPrefabWiring(objs, "MapEntryButton");
     // 外观组件 executeInEditMode（编辑器里底板可见，prefab 所见即运行时所得）
     const compSrc = read("assets/ui/components/hud/MapEntryButton.ts");
     check("MapEntryButton 外观 @property 化 + 编辑器可见",
@@ -192,13 +199,54 @@ try {
       sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
   }
 
+  // ── A3. #1416 聊天窗元素内容 prefab 化：ChatBox 扩展结构 + ChatMessageRow 新 prefab ──
+  {
+    const chatBox = JSON.parse(read("assets/ui/prefabs/hud/ChatBox.prefab"));
+    assertPrefabWiring(chatBox, "ChatBox");
+    const chatNodes = chatBox.filter((o) => o.__type__ === "cc.Node");
+    const chatByName = (n) => chatNodes.find((x) => x._name === n);
+    // #1391 系教训：手写/扩展 prefab 必须过三向接线断言（ChatBox 里全是裸 Graphics + Label 静态件）
+    for (const p of ["MessageAnchor", "Chip", "InputFrame", "SendButton", "BackButton", "TabWorld", "TabMap", "TabGuild", "TabPrivate"]) {
+      check(`ChatBox 缺内容节点 ${p}`, !!chatByName(p));
+    }
+    check("ChatBox BackButton 默认隐藏（私聊会话态才显示）", chatByName("BackButton")._active === false);
+    for (const p of ["Chip", "SendButton", "TabWorld"]) {
+      const labelNode = chatByName(p)._children.map((c) => chatBox[c.__id__]).find((o) => o._name === "Label");
+      check(`ChatBox ${p} 带文字子节点`, !!labelNode);
+    }
+    const tabsAnchorId = chatByName("TabsAnchor") && chatBox.findIndex((o, i) => o === chatByName("TabsAnchor"));
+    check("ChatBox 四页签都挂 TabsAnchor（参与同一锚点摆位）",
+      tabsAnchorId >= 0 && ["TabWorld", "TabMap", "TabGuild", "TabPrivate"].every((p) => chatByName(p)._parent.__id__ === tabsAnchorId));
+  }
+  {
+    // ChatMessageRow：新 prefab，契约节点 + 接线 + 注入链
+    const rowContractM = /export const chatMessageRowPrefab = \{[\s\S]*?nodes: \{([\s\S]*?)\n  \},/.exec(hud);
+    check("hud.ts 有 chatMessageRowPrefab 契约", !!rowContractM);
+    const rowNodes = rowContractM ? [...rowContractM[1].matchAll(/(\w+): ("[^"]+")/g)].map((m) => JSON.parse(m[2])) : [];
+    const objs = JSON.parse(read("assets/ui/prefabs/hud/ChatMessageRow.prefab"));
+    const meta = JSON.parse(read("assets/ui/prefabs/hud/ChatMessageRow.prefab.meta"));
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+    const byName = (n) => nodes.find((x) => x._name === n);
+    check("ChatMessageRow 有根节点", !!byName("ChatMessageRow") && !byName("ChatMessageRow")._parent);
+    for (const p of rowNodes) check(`ChatMessageRow 缺契约节点 ${p}`, !!byName(p));
+    check("ChatMessageRow 三列都是 cc.Label", ["Time", "Name", "Text"].every((p) => {
+      const n = byName(p);
+      return n && n._components.some((c) => objs[c.__id__].__type__ === "cc.Label");
+    }));
+    assertPrefabWiring(objs, "ChatMessageRow");
+    const sceneUuid = /"chatMessageRowPrefab"\s*:\s*\{\s*"__uuid__"\s*:\s*"([0-9a-f-]+)"/.exec(sceneText);
+    check("Game.scene 注入 chatMessageRowPrefab", !!sceneUuid);
+    check("chatMessageRowPrefab 场景 uuid == prefab meta uuid", !!sceneUuid && sceneUuid[1] === meta.uuid,
+      sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
+  }
+
   // ── B. 接线 ──
-  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "growthEntryPrefab", "mapEntryButtonPrefab"]) {
+  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "growthEntryPrefab", "mapEntryButtonPrefab", "chatMessageRowPrefab"]) {
     check(`Game 有 @property(Prefab) ${field}`,
       new RegExp(`@property\\(\\{\\s*type:\\s*Prefab\\s*\\}\\)[\\s\\S]{0,220}${field}`).test(game));
   }
-  check("Game 构造 BottomBar 传 prefab + 聊天 prefab + 成长线入口 prefab",
-    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.growthEntryPrefab\)/.test(game));
+  check("Game 构造 BottomBar 传 prefab + 聊天 prefab + 成长线入口 prefab + 消息行 prefab",
+    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.growthEntryPrefab, this\.chatMessageRowPrefab\)/.test(game));
   check("Game 构造 SmallMap 传 prefab + rail 按钮 prefab", /new SmallMap\(this\.roleDisplay, this\.smallMapPrefab!, this\.mapEntryButtonPrefab!\)/.test(game));
   check("Game 构造 MessageLog 传 prefab", /new MessageLog\(this\.messageLogPrefab!\)/.test(game));
 

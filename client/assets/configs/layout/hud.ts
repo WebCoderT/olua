@@ -106,10 +106,33 @@ export const mapEntryButton = {
   labelNode: "Label",
 };
 
-/** 聊天窗 prefab 的运行时契约（#1361）：窗体底板与分隔线在 prefab，页签挂 TabsAnchor */
+/**
+ * 聊天窗 prefab 的运行时契约（#1416：整扇窗的静态件都在 prefab——底板/分隔线/
+ * 四个页签/频道 chip/输入框底板/发送/返回，代码只接线与填动态内容）
+ */
 export const chatBoxPrefab = {
   nodes: {
     tabsAnchor: "TabsAnchor",
+    /** 动态内容挂点（消息列表 / 私聊选人页画在这里，重画前清空） */
+    messageAnchor: "MessageAnchor",
+    /** 四个页签节点（顺序与 chatDialogLayout.texts.tabs 一致） */
+    tabs: ["TabWorld", "TabMap", "TabGuild", "TabPrivate"],
+    chip: "Chip",
+    inputFrame: "InputFrame",
+    sendButton: "SendButton",
+    /** 返回键默认隐藏，私聊会话态显示 */
+    backButton: "BackButton",
+  },
+  /** 各按钮的文字子节点统一叫 Label */
+  labelNode: "Label",
+};
+
+/** 消息行 prefab 的运行时契约（#1416）：时间戳 / 发送者 / 正文三列，实例化后填文字 */
+export const chatMessageRowPrefab = {
+  nodes: {
+    time: "Time",
+    name: "Name",
+    text: "Text",
   },
 };
 
