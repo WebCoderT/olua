@@ -1,4 +1,4 @@
-import { Label, Node, ScrollView, Size, Vec2, isValid } from "cc";
+import { Label, Node, ScrollView, Size, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
@@ -7,6 +7,7 @@ import UiHelper from "../../helpers/UiHelper";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/layout/icons";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
+import TabStrip from "./TabStrip";
 import { buttonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { titleWardrobeLayout } from "../../../configs/hudLayout";
@@ -39,6 +40,11 @@ export interface GrowthWardrobeConfig {
   progressOf(role: Role): number;
   wornOf(role: Role): number;
   effectiveOf(role: Role): number;
+  /**
+   * 页签条用 TabStrip.prefab（#1417：用户拍板「先在称号总览用，看效果再推广」）。
+   * 缺省 false = tab-kit 代码路径（元神总览与六个多页弹窗的现状）。
+   */
+  tabStripPrefab?: boolean;
 }
 
 /**
@@ -61,6 +67,8 @@ export class GrowthWardrobeDialog {
   private listContent: Node | null = null;
   private tabNodes: Map<"all" | "owned", Node> | null = null;
   private tabLabels: Map<"all" | "owned", Node> | null = null;
+  /** 页签条 prefab 实例（config.tabStripPrefab 时走它；paint 选中态） */
+  private tabStrip: TabStrip | null = null;
   private animationSlot: Node | null = null;
   private animationNode: Node | null = null;
   private infoSlot: Node | null = null;
@@ -82,11 +90,34 @@ export class GrowthWardrobeDialog {
     );
     // 中栏容器（稿 .wcenter：边框 + 深底，垫在动画与文字之下）
     dialog.addChild(GameUiHelper.createGrowthCenter("wardrobe_center", layout.center));
-    // 左：页签（全部 / 已获得）——tab-kit 的页签建在弹窗上，坐标用大盘绝对值；角标数随打开时的角色进度定格
+    // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabStrip.prefab 骨架
+    // （条根摆位 = 布局 columns 首尾中心的中点，条内居中排布正好落回原 columns），其余走 tab-kit 代码路径
+    const wardrobeTabs = ["all", "owned"] as const;
     const ownedCount = role ? this.config.chain.filter((item) => this.chainOwned(role, item.level)).length : 0;
-    const { nodes, labels } = createTabStrip(dialog, layout.list.name, ["all", "owned"] as const, [getText("label_wardrobe_tab_all", { count: `${this.config.chain.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })], layout.tabs, (tab) => this.selectTab(tab));
-    this.tabNodes = nodes;
-    this.tabLabels = labels;
+    const tabTexts = [getText("label_wardrobe_tab_all", { count: `${this.config.chain.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })];
+    if (this.config.tabStripPrefab) {
+      const prefab = TabStrip.getPrefab();
+      if (!prefab) {
+        throw new Error("TabStrip.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
+      }
+      const stripNode = instantiate(prefab);
+      stripNode.name = `${layout.list.name}_tabs`;
+      // 条根摆到布局 columns 的中点上，条内居中排布正好落回原 columns（页签中心 = 条根 x ± 半步进）
+      const columns = layout.tabs.columns;
+      stripNode.setPosition((columns[0] + columns[columns.length - 1]) / 2, layout.tabs.y, 0);
+      this.tabStrip = stripNode.getComponent(TabStrip)!;
+      const built = this.tabStrip.build<"all" | "owned">({ tabs: wardrobeTabs, texts: tabTexts, namePrefix: layout.list.name, onSelect: (tab) => this.selectTab(tab) });
+      this.tabNodes = built.nodes;
+      this.tabLabels = built.labels;
+      dialog.addChild(stripNode);
+    } else {
+      const { nodes, labels } = createTabStrip(dialog, layout.list.name, wardrobeTabs, tabTexts, layout.tabs, (tab) => this.selectTab(tab));
+      this.tabNodes = nodes;
+      this.tabLabels = labels;
+    }
+    // 初始选中态首绘（#1417 顺带修：#1406 起两条路径都漏了打开时的首绘，页签要等第一次点击才有底色）
+    if (this.tabStrip) this.tabStrip.paint(this.tab);
+    else if (this.tabNodes && this.tabLabels) paintTabStrip(this.tabNodes, this.tabLabels, wardrobeTabs, this.tab, layout.tabs);
     // 左：档位列表（可上下滑动；位置在页签之下，见 layout.list）
     const list = GameUiHelper.createScrollView(`${layout.list.name}_scroll`, layout.list.position, layout.list.size, layout.list.gap, 3);
     this.listContent = list.getComponent(ScrollView).content;
@@ -115,7 +146,9 @@ export class GrowthWardrobeDialog {
   private selectTab(tab: "all" | "owned") {
     if (this.tab === tab) return;
     this.tab = tab;
-    if (this.tabNodes && this.tabLabels) {
+    if (this.tabStrip) {
+      this.tabStrip.paint(tab);
+    } else if (this.tabNodes && this.tabLabels) {
       paintTabStrip(this.tabNodes, this.tabLabels, ["all", "owned"] as const, tab, this.config.layout.tabs);
     }
     this.refreshList();
