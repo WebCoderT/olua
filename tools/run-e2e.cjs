@@ -54,6 +54,8 @@ delete process.env.NODE_OPTIONS;
 const WEIGHT = {
   "test:e2e:backup": 7,
   "test:e2e:guard": 6,
+  // 一次启动 + 升级两刀 + 十几次佩戴/管理端 PATCH（纯 HTTP，无等待窗）
+  "test:e2e:growth-wear": 1,
   // 内存库一次启动 + 六组各一次 PATCH / reset / 回读（来回多但都很快）
   "test:e2e:runtime-params": 2,
   "test:e2e:mail": 5,

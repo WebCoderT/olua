@@ -92,6 +92,9 @@ export function growthWearValue(
   chain: readonly GrowthChainRow[],
 ): number {
   const progress = growthProgressOf(data, kind);
+  // 进度为 0 = 这一阶都没获得 → 两个槽位都必须是 0（effective=0 只在「进度清零」时出现：
+  // 属性侧 attributesOf(0) 查不到行被跳过，等于「没有加成」—— 这是唯一合法的 0 生效形态）
+  if (progress <= 0) return 0;
   const raw = data[GROWTH_WEAR_FIELD[kind][slot]];
   let value: number;
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
