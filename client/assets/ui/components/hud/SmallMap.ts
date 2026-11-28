@@ -1,7 +1,7 @@
 import { Graphics, instantiate, isValid, Label, Node, Prefab, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, maps } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
-import { T, mapPreviewImage, smallMapLayout, smallMapPrefab } from "../../../configs/hudLayout";
+import { T, mapPreviewImage, smallMapLayout, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
 import { buildAnnouncementViews, countUnread } from "../../../configs/announcement";
 import { getText } from "../../../configs/texts";
 import AutoBattle from "../../core/AutoBattle";
@@ -106,7 +106,7 @@ export default class SmallMap extends Node {
   /** 路线当前是否已画出（无路线时据此决定是否要清空绘制层，避免每帧对空层调用 clear） */
   private routeDrawn = false;
 
-  constructor(roleDisplay: RoleDisplay, prefab: Prefab) {
+  constructor(roleDisplay: RoleDisplay, prefab: Prefab, entryPrefab: Prefab) {
     super("small_map");
     this.roleDisplay = roleDisplay;
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay);
@@ -115,6 +115,9 @@ export default class SmallMap extends Node {
     if (!prefab) {
       console.warn("[small-map] prefab 未注入：请确认 Game 场景的 smallMapPrefab 字段已绑定");
       return;
+    }
+    if (!entryPrefab) {
+      console.warn("[small-map] rail 按钮 prefab 未注入：请确认 Game 场景的 mapEntryButtonPrefab 字段已绑定");
     }
     // 实例化 prefab：把根节点子树挂到 this（#1361：面板/标题/摆位锚点都在 prefab，编辑器可视化改）
     const instance = instantiate(prefab) as Node;
@@ -137,7 +140,7 @@ export default class SmallMap extends Node {
     this.mapNameLabel = labelOf(paths.mapName)!;
     this.channelLabel = labelOf(paths.channelLabel)!;
     this.positionLabel = labelOf(paths.positionText)!;
-    this.createEntryButtons(nodeOf(paths.entryRail)!);
+    this.createEntryButtons(nodeOf(paths.entryRail)!, entryPrefab);
     this.createHead(nodeOf(paths.chevron)!);
     this.createMapArea(nodeOf(paths.mapView)!);
     // 进游戏先探一次未读（失败静默：拉不到就不显示红点）
@@ -210,7 +213,7 @@ export default class SmallMap extends Node {
   //#region 结构拼装
 
   /** 左侧：功能入口按钮（两列文字网格；容器摆位在 prefab 的 EntryRail 锚点上，这里只管排列与按钮） */
-  private createEntryButtons(anchor: Node) {
+  private createEntryButtons(anchor: Node, entryPrefab: Prefab) {
     const layout = smallMapLayout;
     const grid = layout.entryGrid;
     const rows = Math.ceil(layout.entries.length / grid.columns);
@@ -223,7 +226,7 @@ export default class SmallMap extends Node {
     // 「世界」打开小地图弹窗、「线路」分线图上开选线弹窗、「排行榜」打开本区榜、
     // 「成就」打开成就面板、「邮件」打开消息中心（邮件 + 公告入口，见 mailDialog）；config/sound 暂为占位
     layout.entries.forEach((key) => {
-      const button = this.createRailTextButton(key);
+      const button = this.createRailButton(entryPrefab, key);
       if (key === "world") bindPointerAction(button, () => this.openMapPreviewDialog(), this);
       if (key === "channel") bindPointerAction(button, () => this.openChannelSelect(), this);
       if (key === "ranking") bindPointerAction(button, () => this.leaderboardDialog.open(), this);
@@ -238,20 +241,22 @@ export default class SmallMap extends Node {
   }
 
   /**
-   * rail 里的单个入口按钮：矢量玻璃底板 + **功能名文字**（#1310）
+   * rail 里的单个入口按钮：样式来自通用 prefab `MapEntryButton`（#1407，同 #1387 成长线入口口径）
    *
-   * 玩家认不出 .map-rail 那套描边图标，直接写功能名（文案见 texts 的 `map_entry_<key>`）。
-   * 底板沿用 rail 口径（`.map-rail button` ≈ surface-2 深底 + line-2 发丝边 + r-2），
-   * 文字骨白 text-2（同稿图标色）。未知 key 仍建按钮但文案为空，免得新增入口时整列错位
+   * 版式只有一份（玻璃底板 + 功能名文字，外观都在 prefab，编辑器可视化改），
+   * 这里按入口 key 实例化一份并写文案（`map_entry_<key>`，未知 key 文案为空，免得新增入口时整列错位）；
+   * prefab 里序列化的 Label 是系统字体，注入全局默认字体后与旧视觉一致（见 UiHelper.applyDefaultFont）。
    */
-  private createRailTextButton(key: string) {
-    const grid = smallMapLayout.entryGrid;
-    const button = new Node(`small_map_entry_${key}`);
-    button.addComponent(UITransform).setContentSize(grid.buttonSize);
-    button.addChild(GameUiHelper.createGlassPlate(`${key}_plate`, grid.buttonSize, T.radius.r2, T.line[2], T.surface[2]));
-    button.addChild(GameUiHelper.createText(
-      `${key}_text`, getText(`map_entry_${key}`), grid.fontSize, new Vec2(), grid.buttonSize, grid.textColor,
-    ));
+  private createRailButton(entryPrefab: Prefab, key: string): Node {
+    const button = instantiate(entryPrefab) as Node;
+    button.name = `small_map_entry_${key}`;
+    const label = button.getChildByPath(mapEntryButton.labelNode)?.getComponent(Label) ?? null;
+    if (!label) {
+      console.warn(`[small-map] rail 按钮 prefab 缺文字节点: ${mapEntryButton.labelNode}`);
+      return button;
+    }
+    label.string = getText(`map_entry_${key}`);
+    UiHelper.applyDefaultFont(label);
     return button;
   }
 

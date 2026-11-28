@@ -278,8 +278,8 @@ if (sandbox) {
     // 小地图入口与红点（#1310：rail 由描边图标改成文字按钮，玩家认不出图标含义）
     check(/mailEntry: "mail"/.test(hudSource), "消息入口仍指定为 mail（红点与公告板都跟它走）");
     check(
-      /entries: \["world", "channel", "ranking", "achievement", "mail", "config", "sound"\]/.test(hudSource) && /createRailTextButton/.test(smallMapSource),
-      "mail 在入口文字按钮清单里（按钮写功能名，不画图标）",
+      /entries: \["world", "channel", "ranking", "achievement", "mail", "config", "sound"\]/.test(hudSource) && /createRailButton\(entryPrefab, key\)/.test(smallMapSource),
+      "mail 在入口文字按钮清单里（按钮写功能名，不画图标；#1407 起按钮实例化自 MapEntryButton prefab）",
     );
     check(!/railIconOf|icons\.mapMail/.test(smallMapSource), "rail 不再画描边图标（#1310 全部文字）");
     check(/entryDot: \{ position: new Vec2\([^)]*\), size: new Size\(8, 8\) \}/.test(hudSource), "未读红点几何在配置里（8px；相对坐标随按钮尺寸走，不断言数值）");
