@@ -95,6 +95,17 @@ export const growthEntryButton = {
   ],
 };
 
+/**
+ * 小地图 rail 入口**单按钮** prefab 的运行时契约（#1407，口径同 #1387 成长线入口）：
+ * 样式只有一份在 `ui/prefabs/hud/MapEntryButton.prefab`（玻璃底板 + 功能名文字），
+ * 调用处传文案（`map_entry_<key>`）；入口清单见 smallMapLayout.entries，
+ * 新增入口 = entries 加一行 + SmallMap 接回调，prefab 不用动。
+ */
+export const mapEntryButton = {
+  /** prefab 内文字节点路径 */
+  labelNode: "Label",
+};
+
 /** 聊天窗 prefab 的运行时契约（#1361）：窗体底板与分隔线在 prefab，页签挂 TabsAnchor */
 export const chatBoxPrefab = {
   nodes: {
@@ -389,14 +400,12 @@ export const smallMapLayout = {
    * rail 网格：2 列文字按钮（#1310）
    *
    * 按钮 58×26：最长文案「排行榜」3 字 × 12px = 36，左右各留 11 内边距；
-   * 4 行 × 26 + 3×5 = 119 高。文字 f12 骨白（同稿 rail 图标的 text-2），底/边沿用 rail 原有口径。
+   * 4 行 × 26 + 3×5 = 119 高。字号 / 字色在 prefab 的 Label 节点上（#1407 prefab 为准）。
    */
   entryGrid: {
     columns: 2,
     buttonSize: new Size(58, 26),
     gap: 5,
-    fontSize: T.fontSize.f12,
-    textColor: T.text[2],
   },
   /** rail 容器摆位在 prefab 的 EntryRail 锚点上（#1361） */
   /** 标题条（稿 `.map-head`：高 40、内容居中 —— 图名 gold-5 + 「· N 线」text-4 + 下拉箭头 12px） */

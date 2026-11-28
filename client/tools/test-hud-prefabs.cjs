@@ -35,6 +35,7 @@ const compressUuid = (uuid) => {
 try {
   const hud = read("assets/configs/layout/hud.ts");
   const vectorPlateType = compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid);
+  const mapEntryButtonType = compressUuid(JSON.parse(read("assets/ui/components/hud/MapEntryButton.ts.meta")).uuid);
   const sceneText = read("assets/scenes/Game.scene");
   const game = read("assets/ui/Game.ts");
 
@@ -127,14 +128,78 @@ try {
   check("VectorPlate 全外观 @property 化", /@property\n  public fillColor/.test(vp) && /@property\n  public showRivet/.test(vp));
   check("VectorPlate executeInEditMode（编辑器里可见）", /executeInEditMode/.test(vp));
 
+  // ── A2. #1407 rail 入口单按钮 prefab（MapEntryButton，口径同 #1387） ──
+  {
+    const labelPathM = /export const mapEntryButton = \{[\s\S]*?labelNode: ("[^"]+")/.exec(hud);
+    check("hud.ts 有 mapEntryButton 契约", !!labelPathM);
+    const labelPath = labelPathM ? JSON.parse(labelPathM[1]) : "";
+
+    const objs = JSON.parse(read("assets/ui/prefabs/hud/MapEntryButton.prefab"));
+    const meta = JSON.parse(read("assets/ui/prefabs/hud/MapEntryButton.prefab.meta"));
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+    const byName = (n) => nodes.find((x) => x._name === n);
+    check("MapEntryButton 有根节点", !!byName("MapEntryButton") && !byName("MapEntryButton")._parent);
+    check(`MapEntryButton 文字节点 ${labelPath} 在位`, !!byName(labelPath));
+    const types = objs.map((o) => o.__type__);
+    check("MapEntryButton 底板组件在位", types.includes(mapEntryButtonType), "外观组件缺失（prefab 改脚本 uuid 要同步 meta）");
+    check("MapEntryButton 有 cc.Label", types.includes("cc.Label"));
+    check("MapEntryButton 有 cc.Graphics", types.includes("cc.Graphics"));
+    // 引用完整
+    let bad = 0;
+    for (const o of objs) {
+      const walk = (v) => {
+        if (!v || typeof v !== "object") return;
+        if (Array.isArray(v)) return v.forEach(walk);
+        if ("__id__" in v && typeof v.__id__ === "number" && (v.__id__ < 0 || v.__id__ >= objs.length)) bad++;
+        Object.keys(v).forEach((k) => walk(v[k]));
+      };
+      walk(o);
+    }
+    check("MapEntryButton 引用完整", bad === 0, `非法引用 ${bad} 处`);
+    // #1391 接线契约：节点必有 PrefabInfo（_prefab）、组件必有 CompPrefabInfo（__prefab）、
+    // 节点不得带 __prefab / 组件不得带 _prefab、每个 Info 恰好被一个宿主引用（入度 = 1）。
+    // 漏接线编辑器里看不出问题，一运行 instantiate 就崩 isChildOf（DialogFoot 两次实测）。
+    const indegree = {};
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.Node") {
+        check(`MapEntryButton 节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(`MapEntryButton 节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId);
+        for (const c of o._children || []) check(`children[${c.__id__}] 指向节点`, objs[c.__id__] && objs[c.__id__].__type__ === "cc.Node");
+        for (const c of o._components || []) check(`components[${c.__id__}] 指向组件`, objs[c.__id__] && objs[c.__id__].__type__ !== "cc.Node" && "node" in objs[c.__id__]);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (o.__type__ !== "cc.Prefab" && "node" in o) {
+        check(`MapEntryButton 组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
+        check(`MapEntryButton 组件 ${o.__type__} node 指向节点`, o.node && objs[o.node.__id__] && objs[o.node.__id__].__type__ === "cc.Node");
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(`MapEntryButton 组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        check(`MapEntryButton ${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用（必须恰好 1 个）`);
+      }
+    }
+    // 外观组件 executeInEditMode（编辑器里底板可见，prefab 所见即运行时所得）
+    const compSrc = read("assets/ui/components/hud/MapEntryButton.ts");
+    check("MapEntryButton 外观 @property 化 + 编辑器可见",
+      /@property\n  public fillColor/.test(compSrc) && /executeInEditMode/.test(compSrc));
+    // 场景注入 uuid == prefab meta uuid
+    const sceneUuid = /"mapEntryButtonPrefab"\s*:\s*\{\s*"__uuid__"\s*:\s*"([0-9a-f-]+)"/.exec(sceneText);
+    check("Game.scene 注入 mapEntryButtonPrefab", !!sceneUuid);
+    check("mapEntryButtonPrefab 场景 uuid == prefab meta uuid", !!sceneUuid && sceneUuid[1] === meta.uuid,
+      sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
+  }
+
   // ── B. 接线 ──
-  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "growthEntryPrefab"]) {
+  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "growthEntryPrefab", "mapEntryButtonPrefab"]) {
     check(`Game 有 @property(Prefab) ${field}`,
       new RegExp(`@property\\(\\{\\s*type:\\s*Prefab\\s*\\}\\)[\\s\\S]{0,220}${field}`).test(game));
   }
   check("Game 构造 BottomBar 传 prefab + 聊天 prefab + 成长线入口 prefab",
     /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.growthEntryPrefab\)/.test(game));
-  check("Game 构造 SmallMap 传 prefab", /new SmallMap\(this\.roleDisplay, this\.smallMapPrefab!\)/.test(game));
+  check("Game 构造 SmallMap 传 prefab + rail 按钮 prefab", /new SmallMap\(this\.roleDisplay, this\.smallMapPrefab!, this\.mapEntryButtonPrefab!\)/.test(game));
   check("Game 构造 MessageLog 传 prefab", /new MessageLog\(this\.messageLogPrefab!\)/.test(game));
 
   // 代码不再自定位 / 不再引用已搬进 prefab 的配置
@@ -142,6 +207,15 @@ try {
   check("SmallMap 根位置取 prefab 实例位置", /this\.setPosition\(instance\.position\.x, instance\.position\.y, 0\)/.test(smallMap));
   check("SmallMap 不再引用配置定位（position/entryGridPosition/positionBar/contentPosition）",
     !/smallMapLayout\.(position|entryGridPosition|positionBar|contentPosition)/.test(smallMap));
+  // #1407：rail 按钮样式来自 MapEntryButton prefab —— createRailTextButton 手拼必须删，
+  // createRailButton 只写文案与字体注入（颜色/字号/几何零覆写）
+  check("SmallMap rail 按钮来自 instantiate prefab", /createRailButton\(entryPrefab, key\)/.test(smallMap)
+    && /const button = instantiate\(entryPrefab\) as Node/.test(smallMap));
+  check("SmallMap 手拼 rail 按钮已删（工厂只剩 prefab 一条路径）", !/createRailTextButton/.test(smallMap));
+  const railButtonBody = smallMap.split("private createRailButton")[1]?.split("\n  }")[0] ?? "";
+  check("SmallMap createRailButton 只写文案与字体注入",
+    railButtonBody !== "" && /map_entry_\$\{key\}/.test(railButtonBody) && /applyDefaultFont\(label\)/.test(railButtonBody)
+      && !/fillColor|fontSize|textColor/.test(railButtonBody));
 
   const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
   check("BottomBar 根位置取 prefab 实例位置", /this\.setPosition\(instance\.position\.x, instance\.position\.y, 0\)/.test(bottomBar));
@@ -175,6 +249,10 @@ try {
   // 配置不留死字段（搬进 prefab 的定位/配色项从 configs 移除）
   check("hud.ts 不留底部栏死定位", !/settingsButton: \{|positions: \[new Vec2\(-60/.test(hud));
   check("hud.ts 不留消息记录死定位", !/position: new Vec2\(764, -386\)|rivet: \{ offset: 9/.test(hud));
+  // #1407：rail 按钮的字号/字色搬进 prefab（entryGrid 只剩布局数字）
+  const entryGridBody = /entryGrid: \{[\s\S]*?\n  \},/.exec(hud)?.[0] ?? "";
+  check("hud.ts entryGrid 不留样式死字段（fontSize/textColor 在 prefab）",
+    entryGridBody !== "" && !/fontSize|textColor/.test(entryGridBody));
 } catch (error) {
   failures += 1;
   console.log("  [!!] 单测抛异常：", error && error.stack ? error.stack.split("\n").slice(0, 3).join("\n") : error);
