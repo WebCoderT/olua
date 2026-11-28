@@ -31,6 +31,8 @@ const STUB_IMPORTS = {
   "../utils/input/UiHit": "../../stubs/UiHit",
   // #685 之后 LayerManager 还 import 了屏幕布局常量（纯数据）—— 单测给个同形状替身即可
   "../utils/layout/ScreenLayout": "../../stubs/ScreenLayout",
+  // #1408：ESC 关顶窗要广播的关闭事件名（一个字符串常量）—— 沙箱给同值替身，行为断言只认事件发生
+  "../utils/dialog/DialogEvents": "../../stubs/DialogEvents",
 };
 
 //#region cc 垫片（Node 的兄弟序号语义 + isValid）
@@ -81,6 +83,9 @@ class Node {
   }
   on() {}
   off() {}
+  /** 事件派发只记不播（层级测试不关心 DIALOG_CLOSE_EVENT 的订阅方；closeTopDialog 会调它） */
+  emit() {}
+  once() {}
   /** 位置只记不演（层级测试不关心坐标；LayerManager 的图层定位会调它） */
   setPosition(position) {
     this.position = position;
@@ -114,6 +119,9 @@ export function isPointOnWorldInteractive(): boolean { return false; }
 `,
   "ScreenLayout.ts": `/** 屏幕布局常量（与层级排序无关，单测里只要形状对） */
 export const designResolution = { width: 1920, height: 1080 };
+`,
+  "DialogEvents.ts": `/** 弹窗关闭事件名（#1408；与真实模块保持同值，源码断言里两边都要出现） */
+export const DIALOG_CLOSE_EVENT = "dialog-close";
 `,
 };
 
