@@ -890,6 +890,12 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         title: Math.max(0, Math.floor(Number(data.title) || 0)),
         soulOfWar: Math.max(0, Math.floor(Number(data.soulOfWar) || 0)),
         rank: Math.max(0, Math.floor(Number(data.rank) || 0)),
+        // 成长线双槽位（#1406）：佩戴（外显）与属性生效各走各的档。老档缺键就不带 ——
+        // 客户端按「缺键回落进度」处理（名牌照常显、灵体照旧勾选语义），行为与升级前一致
+        ...(typeof data.titleWorn === "number" && Number.isFinite(data.titleWorn) ? { titleWorn: Math.max(0, Math.floor(data.titleWorn)) } : {}),
+        ...(typeof data.titleEffective === "number" && Number.isFinite(data.titleEffective) ? { titleEffective: Math.max(0, Math.floor(data.titleEffective)) } : {}),
+        ...(typeof data.soulWorn === "number" && Number.isFinite(data.soulWorn) ? { soulWorn: Math.max(0, Math.floor(data.soulWorn)) } : {}),
+        ...(typeof data.soulEffective === "number" && Number.isFinite(data.soulEffective) ? { soulEffective: Math.max(0, Math.floor(data.soulEffective)) } : {}),
         // 技能点（#828）：升级在本进程结算，帧不带的活面板会停在旧点数
         skillPoints: skillPointsOf(data.skillPoints),
         // 属性点与四维（#833）：同上 —— 升级给点、另一台设备加点，两件事都得让这一端看见

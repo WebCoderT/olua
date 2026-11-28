@@ -46,6 +46,16 @@ export const LEGACY_LEDGER_FIELDS = ["gold", "silver"] as const;
 export const SERVER_GROWTH_FIELDS = ["title", "soulOfWar", "rank"] as const;
 
 /**
+ * 成长线双槽位（#1406）：佩戴（外显）与属性生效，只有 `RolesService.wearGrowth` 能写
+ *
+ * 与进度字段同一权威（服务端独占）：客户端上报值一律丢弃、按库覆盖。
+ * 唯一的特殊是**空值回填**——老档没有这 4 个键，0 值回填会把老称号玩家的头顶名牌
+ * 集体摘掉（0 = 不佩戴），所以这里只登记清单；「库里没有」的回填值走
+ * `emptyServerValueOf` 的 wear 分支（按回落规则算，title 系回落进度、soul 佩戴槽看旧外显勾选框）。
+ */
+export const SERVER_GROWTH_WEAR_FIELDS = ["titleWorn", "titleEffective", "soulWorn", "soulEffective"] as const;
+
+/**
  * 进度：经验与等级只由服务端结算（#550）
  *
  * `level` 还多一层：它在 `roles` 表里是**索引列**（列表排序 / 筛选都读它），
@@ -120,10 +130,11 @@ export const SERVER_DERIVED_FIELDS = [
   "taoistDefense",
 ] as const;
 
-/** 服务端独占的全部字段（= 账本 + 阶位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
+/** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
 export const SERVER_OWNED_FIELDS: readonly string[] = [
   ...SERVER_LEDGER_FIELDS,
   ...SERVER_GROWTH_FIELDS,
+  ...SERVER_GROWTH_WEAR_FIELDS,
   ...SERVER_PROGRESS_FIELDS,
   ...SERVER_INVENTORY_FIELDS,
   ...SERVER_FASHION_FIELDS,
@@ -152,12 +163,21 @@ function hasOwn(target: Record<string, unknown>, key: string): boolean {
  * 每次都返回**新对象**：`bag` / `equipments` / `skills` 是会被后续步骤就地改写的结构，
  * 共享一个常量会把两个角色的数据串到一起。
  */
-function emptyServerValueOf(field: string): unknown {
+function emptyServerValueOf(field: string, stored?: Record<string, unknown>): unknown {
   if (field === "bag") return [];
   if (field === "equipments" || field === "skills") return {};
   if (field === "fashionCloth") return null;
   // 等级的空值是 1 而不是 0：`normalizeLevel` 的合法区间从 1 起，写 0 会让整次存档 400
   if (field === "level") return 1;
+  // 成长线双槽位（#1406）：0 值回填会把老称号玩家的名牌集体摘掉（0 = 不佩戴）——
+  // 按回落规则取：title 系回落进度；soul 佩戴槽看旧外显勾选框（soulShow），其余回落进度。
+  // 进度本身缺键按 0（与 upgradeGrowth 的容错同一口径）
+  if ((SERVER_GROWTH_WEAR_FIELDS as readonly string[]).includes(field) && stored) {
+    const isTitle = field === "titleWorn" || field === "titleEffective";
+    const progress = Math.max(0, Math.floor(Number(stored[isTitle ? "title" : "soulOfWar"]) || 0));
+    if (field === "soulWorn") return stored.soulShow === true ? progress : 0;
+    return progress;
+  }
   return 0;
 }
 
@@ -214,7 +234,7 @@ export function enforceServerAuthority(
     drift.push({ field, stored: stored[field], reported: incoming[field] });
     if (!present) {
       // 库里没有这个字段（#819：不再放行客户端那份）→ 按空值回填，并记一条 drift 供排查
-      incoming[field] = emptyServerValueOf(field);
+      incoming[field] = emptyServerValueOf(field, stored);
       continue;
     }
     incoming[field] = field === "bag" ? reconcileBag(stored[field], incoming[field]) : stored[field];

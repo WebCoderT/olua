@@ -327,6 +327,25 @@ export type GrowthUpgrade = {
   revision: number;
 };
 
+export type GrowthWear = {
+  /**
+   * 成长线：title 称号 / soul 战魂（军衔没有双槽位）
+   */
+  kind: "title" | "soul";
+  /**
+   * 槽位：worn 佩戴（外显）/ effective 属性生效
+   */
+  slot: "worn" | "effective";
+  /**
+   * 目标档位：worn 允许 0（不佩戴，隐藏外显）；effective 必须 ≥1 且为已获得的档位
+   */
+  level: number;
+  /**
+   * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）
+   */
+  revision: number;
+};
+
 export type MallPurchaseResult = {
   /**
    * 角色 id
