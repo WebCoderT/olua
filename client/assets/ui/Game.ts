@@ -1,4 +1,4 @@
-import { _decorator, Camera, Component, isValid, Node, Prefab, screen, sys, Vec3 } from "cc";
+import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, KeyCode, Node, Prefab, screen, sys, Vec3 } from "cc";
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
@@ -493,12 +493,23 @@ export class Game extends Component {
     this.cursorInput.init();
     // 挂载活动控制器
     this.node.addComponent(ActivityController);
+    // ESC 关闭当前最上层弹窗（#1408）：所有标准弹窗都登记在 LayerManager.dialogNodes，
+    // closeTopDialog 与点击置顶同一套兄弟序号口径。设置入口的 ESC 快捷键在有弹窗开着时
+    // 会让位给这里（见 BottomNavButton.onKeyDown）；ConfirmDialog / 死亡遮罩刻意不在关窗范围。
+    input.on(Input.EventType.KEY_DOWN, this.onEscKeyDown, this);
     // 上面全部就绪后才开始驱动每帧逻辑
     this.ready = true;
   }
 
+  /** 全局键盘按下：ESC 关掉当前最上层弹窗（没有弹窗时无事发生，ESC 的打开语义归设置入口） */
+  private onEscKeyDown(event: EventKeyboard) {
+    if (event.keyCode === KeyCode.ESCAPE) LayerManager.closeTopDialog();
+  }
+
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */
   onDestroy() {
+    // ESC 关窗是全局键盘监听（input），节点销毁不自动回收，必须显式摘掉
+    input.off(Input.EventType.KEY_DOWN, this.onEscKeyDown, this);
     // 把防抖窗口里还没推给服务端的角色进度推掉（切地图/退出都会走到这里销毁本场景，
     // 不 flush 的话这几秒内的改动会随场景一起丢；失败与否都由 RoleSync 自己处理，不阻塞卸载）
     void RoleSync.flush();

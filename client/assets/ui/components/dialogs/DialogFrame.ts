@@ -1,8 +1,9 @@
-import { _decorator, Component, Label, Node, Prefab, Size, UITransform } from "cc";
+import { _decorator, Component, isValid, Label, Node, Prefab, Size, UITransform } from "cc";
 import { dialogFrame } from "../../../configs/layout/dialogs";
 import { Draggable } from "../input/Draggable";
 import { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
@@ -112,11 +113,17 @@ export default class DialogFrame extends Component {
       const draggable = this.headDrag.getComponent(Draggable);
       if (draggable) draggable.dragTarget = this.node;
     }
-    // 关闭键点击销毁整窗；关闭键自己也在鼠标通道登记一次（原 createVectorButton 的接线口径：
+    // 关闭键点击关整窗：先广播 DIALOG_CLOSE_EVENT 再销毁 —— BaseDialog 监听它先跑 onClose
+    // 钩子（退订/清定时器）再自毁；没有监听方（自建面板弹窗）时下面照常销毁，行为与原直 destroy 一致。
+    // ESC 关顶窗（LayerManager.closeTopDialog）也广播同一事件，两条关闭路径的收尾语义完全一致。
+    // 关闭键自己也在鼠标通道登记一次（原 createVectorButton 的接线口径：
     // Button 只走 touch 通道，鼠标通道不登记则点 × 会穿透到下层 UI）
     if (this.closeButtonNode) {
       blockClickThrough(this.closeButtonNode);
-      this.closeButtonNode.on(Node.EventType.TOUCH_END, () => this.node.destroy());
+      this.closeButtonNode.on(Node.EventType.TOUCH_END, () => {
+        this.node.emit(DIALOG_CLOSE_EVENT);
+        if (isValid(this.node)) this.node.destroy();
+      });
     }
   }
 

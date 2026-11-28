@@ -13,6 +13,8 @@
  * · 不在任何弹窗里的节点（HUD）被点到保持原位 · 已销毁的弹窗从清单里清掉，不会把弹窗提到不存在的位置
  * · 两条输入通道都接管（TOUCH_START + MOUSE_DOWN），且**不注册 MOUSE_MOVE**（会吞指针移动）
  * · 所有弹窗的挂载点都走 addDialogToUILayer（漏一个 = 那个弹窗点不动）
+ * · #1408 ESC 关顶窗：closeTopDialog 关「已登记弹窗里最上层」的那个，先广播关闭事件再销毁；
+ *   hasOpenDialog 是设置入口 ESC 快捷键让位的判据（有弹窗时按键归关窗）
  * · 临时层 / HUD / 死亡遮罩 / 升级特效仍走 addToUILayer（提层不能把它们卷进来）
  *
  * 用法：node client/tools/test-dialog-top.cjs
@@ -55,7 +57,7 @@ try {
   return;
 }
 
-const { LayerManager, Node } = sandbox;
+const { LayerManager, Node, isValid } = sandbox;
 
 //#region A. 行为（真实 LayerManager + 引擎语义的 Node 垫片）
 
@@ -128,6 +130,15 @@ uiLayer.addChild(loose);
 LayerManager.raiseDialog(loose);
 check(uiLayer.children[uiLayer.children.length - 1] === loose, "不在任何弹窗里的节点被点到保持原位（找不到所属弹窗就什么都不做）", order());
 
+// #1408 ESC 关窗：closeTopDialog 关「已登记弹窗里兄弟序号最大」的那个（与点击置顶同一口径）
+check(LayerManager.hasOpenDialog() === true, "有弹窗开着时 hasOpenDialog 为真（ESC 快捷键让位的判据）");
+check(LayerManager.closeTopDialog() === true && !isValid(bag), "ESC → 关掉最上层的已登记弹窗（此时是背包）", order());
+check(LayerManager.dialogNodes.includes(roleInfo) && LayerManager.dialogNodes.includes(mall), "关掉的弹窗不再参与后续排序，其余保留");
+check(LayerManager.closeTopDialog() === true && !isValid(roleInfo), "再按一次 ESC → 关下一个（角色信息）");
+check(LayerManager.closeTopDialog() === true && !isValid(mall), "第三次 ESC → 关最后一个（商城）");
+check(LayerManager.hasOpenDialog() === false, "弹窗关光后 hasOpenDialog 为假（设置入口的 ESC 快捷键恢复打开语义）");
+check(LayerManager.closeTopDialog() === false, "没有弹窗时 closeTopDialog 返回 false（无事发生）");
+
 //#endregion
 
 //#region B. 接线（源码断言）
@@ -178,6 +189,8 @@ const dialogFiles = [
   ["RoleInfoDialog.ts", 0, 0],
   ["MallDialog.ts", 0, 1],
   ["BagDialog.ts", 1, 0],
+  // #1408：NPC 对话条改走登记挂载（参与 ESC 关顶窗排序；翻页与任务快捷键的键盘监听不变）
+  ["NpcDialog.ts", 1, 0],
 ];
 /** 数一个文件里的挂载调用：addToUILayer 是 addDialogToUILayer 的子串，用后顾把前者摘掉 */
 const countMount = (source, api) => (source.match(new RegExp(`(?<!Dialog)${api}\\(`, "g")) ?? []).length;
@@ -214,6 +227,22 @@ check(
   /const upgradeEffect = GameUiHelper\.createUpgradeEffect\(\);\s*\n\s*if \(upgradeEffect\) LayerManager\.addToUILayer\(upgradeEffect\);/.test(storageSource),
   "升级特效仍是 addToUILayer（临时特效不参与排序；判空是 #594 的开关 —— 服务端关了不建节点）",
 );
+
+// #1408 ESC 关闭最上层弹窗：一条关闭链路（Game 监听 → closeTopDialog → 广播事件 → BaseDialog 钩子）
+const npcDialogSource = read(path.join(DIALOG_DIR, "NpcDialog.ts"));
+const bottomNavSource = read(path.join(PROJECT_ROOT, "assets/ui/components/hud/BottomNavButton.ts"));
+const dialogKitSource = read(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/dialog-kit.ts"));
+const closeTopBody = methodBody(layerSource, "static closeTopDialog(): boolean {");
+check(Boolean(closeTopBody), "LayerManager.closeTopDialog 存在（ESC 关窗的唯一实现，挂在弹窗清单上）");
+check(/emit\(DIALOG_CLOSE_EVENT\)/.test(closeTopBody) && /if \(isValid\(top\)\) top\.destroy\(\)/.test(closeTopBody), "关顶窗先广播 DIALOG_CLOSE_EVENT 再销毁（BaseDialog 借此先跑 onClose 钩子；无监听时兜底销毁）");
+check(/static hasOpenDialog\(\): boolean/.test(layerSource) && /dialogNodes\.some\(\(item\) => isValid\(item\)\)/.test(layerSource), "hasOpenDialog 只看还活着的已登记弹窗（临时层不算）");
+check(/on\(DIALOG_CLOSE_EVENT, \(\) => this\.close\(\)\)/.test(dialogKitSource), "BaseDialog 监听关闭事件走本类 close()（× / ESC 关窗都不跳过 onClose 钩子）");
+check(/emit\(DIALOG_CLOSE_EVENT\)/.test(dialogFrameSource) && dialogFrameSource.indexOf("emit(DIALOG_CLOSE_EVENT)") < dialogFrameSource.indexOf("this.node.destroy()"), "× 关闭键同样先广播再销毁（与 ESC 同一条收尾语义）");
+check(/addDialogToUILayer\(node\)/.test(npcDialogSource) && !/LayerManager\.addToUILayer\(node\)/.test(npcDialogSource), "NPC 对话条登记进弹窗清单（参与 ESC 关顶窗的排序）");
+check(!/KeyCode\.ESCAPE/.test(npcDialogSource), "NPC 对话条不再自己监听 ESC（统一走关顶窗，ENTER 翻页保留）");
+check(/KeyCode\.ESCAPE && LayerManager\.hasOpenDialog\(\)/.test(bottomNavSource), "设置入口的 ESC 快捷键在有弹窗开着时让位给关窗（否则会边关边开）");
+check(/input\.on\(Input\.EventType\.KEY_DOWN, this\.onEscKeyDown, this\)/.test(gameSource) && /input\.off\(Input\.EventType\.KEY_DOWN, this\.onEscKeyDown, this\)/.test(gameSource), "Game 注册全局 ESC 监听并在场景卸载时显式摘掉（input 不随节点销毁回收）");
+check(/keyCode === KeyCode\.ESCAPE\) LayerManager\.closeTopDialog\(\)/.test(gameSource), "Game 的 ESC 监听只做一件事：关掉最上层弹窗");
 
 //#endregion
 

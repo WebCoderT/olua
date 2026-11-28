@@ -1,6 +1,7 @@
 import { EventKeyboard, Input, input, KeyCode, Node } from "cc";
 import { Role } from "../../../entities/Role";
 import SoundManager from "../../core/SoundManager";
+import LayerManager from "../../core/LayerManager";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 
 /**
@@ -49,7 +50,11 @@ export default class BottomNavButton extends Node {
 
   /** 全局键盘按下：命中本入口的快捷键时走与点击同一条路 */
   private onKeyDown(event: EventKeyboard) {
-    if (event.keyCode === navKeyCode(this.config.shortcutKey)) this.onClick();
+    if (event.keyCode !== navKeyCode(this.config.shortcutKey)) return;
+    // ESC 与「关掉当前最上层弹窗」共用一键（#1408）：有弹窗开着时本次按键归关窗
+    // （Game.onEscKeyDown），不再打开设置；没有弹窗时保持原来的打开语义
+    if (event.keyCode === KeyCode.ESCAPE && LayerManager.hasOpenDialog()) return;
+    this.onClick();
   }
 
   /** 点击 / 快捷键共用：未解锁（样式灰显）时提示解锁等级，否则执行功能回调 */
