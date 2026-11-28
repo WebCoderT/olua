@@ -115,6 +115,10 @@ export class Game extends Component {
   /** 成长线入口单按钮 prefab（#1387：通用胶囊样式一份，运行时按 entries 配置传名称+图标实例化 N 份） */
   @property({ type: Prefab })
   growthEntryPrefab: Prefab | null = null;
+
+  /** 小地图 rail 入口单按钮 prefab（#1407：通用玻璃底板样式一份，运行时按 entries 配置传文案实例化 N 份） */
+  @property({ type: Prefab })
+  mapEntryButtonPrefab: Prefab | null = null;
   /**
    * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
    * start 时注入给 DialogFrame 组件；`GameUiHelper.createDialog` 实例化它，代码只写文案与尺寸。
@@ -403,7 +407,7 @@ export class Game extends Component {
     );
     LayerManager.addToUILayer(this.questTracker);
     /** 小地图（右上角常驻，依赖主角组件取世界坐标） */
-    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapPrefab!);
+    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapPrefab!, this.mapEntryButtonPrefab!);
     LayerManager.addToUILayer(this.smallMap);
     /**
      * 消息记录（#1224：右下角常驻，稿 04-hud `.mlog`）
