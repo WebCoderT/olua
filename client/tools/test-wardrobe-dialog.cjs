@@ -10,7 +10,9 @@
  *    wearGrowth 双槽位接口存在；WarSoulDialog 勾选框已废弃（createSoulShowToggle 连根删除）
  * D. 弹窗引擎：两个总览弹窗共用 GrowthWardrobeDialog、差分参数各传各的链与槽位；
  *    BottomBar 成长线入口换成总览弹窗；文案 key 已登记
- * E. 反证法：节点名 / 组件 uuid 写错必须拿到空匹配（空串一律判失败）
+ * E. TabStrip 页签条 prefab（#1417）：骨架根（UITransform + 组件）在位、页签项不进 prefab（代码 build）、
+ *    Game 注入 + 场景绑定；引擎按 config.tabStripPrefab 分支（称号 true / 元神缺省 tab-kit）；初始选中态有首绘
+ * F. 反证法：节点名 / 组件 uuid 写错必须拿到空匹配（空串一律判失败）
  *
  * 用法：node client/tools/test-wardrobe-dialog.cjs
  */
@@ -143,11 +145,46 @@ try {
   const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
   check("总览文案 key 全部登记", keys.every((k) => new RegExp(`${k}: "`).test(texts)), keys.filter((k) => !new RegExp(`${k}: "`).test(texts)).join(","));
 
-  // ── E. 反证法：名字写错必须拿到空匹配 ────────────────────────────
+  // ── E. TabStrip 页签条 prefab（#1417） ──────────────────────────
+  const tabPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab"));
+  const tabPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab.meta"));
+  const tabComponentMeta = JSON.parse(read("assets/ui/components/dialogs/TabStrip.ts.meta"));
+  const tabComponent = read("assets/ui/components/dialogs/TabStrip.ts");
+  const tabObjs = Array.isArray(tabPrefab) ? tabPrefab : tabPrefab.__objects__;
+  const tabByName = (name) => tabObjs.find((o) => o.__type__ === "cc.Node" && o._name === name);
+  const tabTypeSet = new Set(tabObjs.map((o) => o.__type__));
+  const tabCompType = compressUuid(tabComponentMeta.uuid);
+  check("TabStrip prefab 根节点在位", tabByName("TabStrip") !== undefined);
+  check("TabStrip 骨架根只挂 UITransform + 页签组件", tabObjs.filter((o) => o.__type__ === "cc.Node").length === 1 && tabTypeSet.has(tabCompType) && tabTypeSet.has("cc.UITransform"));
+  check("页签项不进 prefab（骨架 prefab，项代码建）", !tabObjs.some((o) => o.__type__ === "cc.Graphics" || o.__type__ === "cc.Label" || o.__type__ === "cc.Button"));
+  // 引用完整性（与 WardrobeFrame 段同判据）
+  let tabDangling = 0;
+  for (const o of tabObjs) {
+    for (const key of ["_prefab", "__prefab", "node", "_parent"]) if (o[key] && !(Number.isInteger(o[key].__id__) && o[key].__id__ >= 0 && o[key].__id__ < tabObjs.length)) tabDangling += 1;
+    for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) tabDangling += o[key].filter((r) => !(Number.isInteger(r.__id__) && r.__id__ >= 0 && r.__id__ < tabObjs.length)).length;
+  }
+  check("TabStrip prefab 无 dangling __id__ 引用", tabDangling === 0, `${tabDangling} 处`);
+  const tabCompObj = tabObjs.find((o) => o.__type__ === tabCompType);
+  check("TabStrip 组件反指根节点", tabCompObj && tabObjs[tabCompObj.node.__id__]?._name === "TabStrip");
+  // 组件 API：静态注入 + build 建项 + paint 重画选中态；几何/配色全是 @property（不锁 token 值，#1359 口径）
+  check("TabStrip 组件含静态注入与 build/paint API", /static setPrefab/.test(tabComponent) && /public build</.test(tabComponent) && /public paint</.test(tabComponent) && /destroyAllChildren/.test(tabComponent));
+  check("TabStrip 配色缺省从 token 取（不写裸 RGB）", /T\.gold\[3\]\.clone\(\)/.test(tabComponent) && /T\.text\.onGold\.clone\(\)/.test(tabComponent) && /T\.surface\.input\.clone\(\)/.test(tabComponent));
+  check("TabStrip 页签接线：点击音 + 拦穿透", /SoundManager\.bindClick/.test(tabComponent) && /blockClickThrough/.test(tabComponent));
+  check("Game 有 tabStripPrefab @property 并注入", /tabStripPrefab: Prefab \| null = null;/.test(game) && /TabStrip\.setPrefab\(this\.tabStripPrefab\)/.test(game));
+  check("场景绑定 TabStrip prefab uuid == meta", new RegExp(`"tabStripPrefab": \\{\\s*"__uuid__": "${tabPrefabMeta.uuid}"`).test(sceneText));
+  // 引擎分支：config.tabStripPrefab 的弹窗走 prefab，其余走 tab-kit；初始选中态有首绘
+  check("引擎按 tabStripPrefab 分支", /TabStrip\.getPrefab\(\)/.test(engine) && /instantiate\(prefab\)/.test(engine) && /createTabStrip\(dialog/.test(engine));
+  check("引擎未注入时抛错暴露（不留代码兜底）", /TabStrip\.prefab 未注入/.test(engine));
+  check("页签条根摆位取布局 columns 中点", /columns\[columns\.length - 1\]/.test(engine) && /layout\.tabs\.y/.test(engine));
+  check("切页签重画走组件 paint / tab-kit 双路径", /this\.tabStrip\.paint\(tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes/.test(engine));
+  check("初始选中态有首绘（#1406 漏项顺带修）", /this\.tabStrip\.paint\(this\.tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes, this\.tabLabels, wardrobeTabs, this\.tab/.test(engine));
+  check("称号总览开 tabStripPrefab、元神总览保持 tab-kit", /tabStripPrefab: true/.test(titleDialog) && !/tabStripPrefab/.test(soulDialog));
+
+  // ── F. 反证法：名字写错必须拿到空匹配 ────────────────────────────
   const wrong = byName("WardrobeFrameX") || objs.find((o) => o.__type__ === "cc.Node" && o._name === "ListSlotX");
   check("反证法：错误节点名拿到空匹配", wrong === undefined);
   const wrongType = compressUuid("00000000-0000-0000-0000-000000000000");
-  check("反证法：错误组件 uuid 不在 prefab 里", !typeSet.has(wrongType));
+  check("反证法：错误组件 uuid 不在 prefab 里", !typeSet.has(wrongType) && !tabTypeSet.has(wrongType));
 } catch (error) {
   failures += 1;
   console.log(`  [!!] 测试脚本身亡：${error.message}`);
