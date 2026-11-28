@@ -133,12 +133,22 @@ export default class BattleApplier {
     // 成长线阶位（#551）：运营在后台改了称号 / 战魂 / 军衔，不重进也要看得见。
     // 三者的外显方式不同，所以先记下「哪一项真的变了」：
     // - 军衔 = 头顶那行红字，`updateUi` → `updateRoleData` → `updateHead` 会带出来；
-    // - 称号 / 战魂 = 按角色数据**重建动画**，重建一次就闪一下，只在变了时才调
-    const titleChanged = update.title !== undefined && update.title !== role.title;
-    const soulChanged = update.soulOfWar !== undefined && update.soulOfWar !== role.soulOfWar;
+    // - 称号 / 战魂 = 按角色数据**重建动画**，重建一次就闪一下，只在变了时才调。
+    // #1406 起「变了」还要看双槽位：外显读佩戴槽（titleWorn / soulWorn），进度只管升级链。
+    const titleChanged =
+      (update.title !== undefined && update.title !== role.title) ||
+      (update.titleWorn !== undefined && update.titleWorn !== role.titleWorn);
+    const soulChanged =
+      (update.soulOfWar !== undefined && update.soulOfWar !== role.soulOfWar) ||
+      (update.soulWorn !== undefined && update.soulWorn !== role.soulWorn);
     if (update.title !== undefined) role.title = update.title;
     if (update.soulOfWar !== undefined) role.soulOfWar = update.soulOfWar;
     if (update.rank !== undefined) role.rank = update.rank;
+    // 双槽位（#1406）：帧带回就进本地档（老服务端不带这些键时保持本地值 = 回落兜底）
+    if (typeof update.titleWorn === "number") role.titleWorn = Math.max(0, Math.floor(update.titleWorn));
+    if (typeof update.titleEffective === "number") role.titleEffective = Math.max(0, Math.floor(update.titleEffective));
+    if (typeof update.soulWorn === "number") role.soulWorn = Math.max(0, Math.floor(update.soulWorn));
+    if (typeof update.soulEffective === "number") role.soulEffective = Math.max(0, Math.floor(update.soulEffective));
     // 技能点（#828）：升级在实时进程结算，帧带回的就是最新余额。技能**等级**不在帧里 ——
     // 它只会被 HTTP 的升级接口改（应答里整份 data 带回来），帧再带一份就是两个来源
     if (typeof update.skillPoints === "number") role.skillPoints = Math.max(0, Math.floor(update.skillPoints));

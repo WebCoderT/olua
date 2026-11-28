@@ -154,10 +154,12 @@ const growthBody = storageSource.slice(storageSource.indexOf("private static asy
 check(/upgradeGrowthOnServer\(role, "title", next\.level, "title_upgrade_tip"\)/.test(storageSource), "升级交给共用的服务端升级流程（本地不再扣费落阶）");
 check(/role\.title = Number\(data\.title \?\? nextLevel\)/.test(growthBody) && !/combatCalc/.test(growthBody), "以服务端返回的称号等级为准（属性与战斗力由服务端权威重算，roleUpdate 帧带回 —— #541 不在客户端重算）");
 check(!/combatCalc/.test(helperSource), "GameHelper 已无本地属性计算（称号加成计入属性发生在服务端 role-attributes，客户端只消费）");
-check(/updateTitleShow\(\)/.test(displaySource) && /getTitleLevel\(role\.title\)/.test(displaySource) && /createTitleAnimation\(config, roleShowLayout\.title\.size\)/.test(displaySource), "RoleDisplay.updateTitleShow 按角色数据挂头顶名牌动画");
+// #1406：头顶名牌读**佩戴槽**（titleWorn，0 = 隐藏），不再是升级进度 role.title
+check(/updateTitleShow\(\)/.test(displaySource) && /getTitleLevel\(role\.titleWorn\)/.test(displaySource) && /createTitleAnimation\(config, roleShowLayout\.title\.size\)/.test(displaySource), "RoleDisplay.updateTitleShow 按佩戴槽挂头顶名牌动画（#1406 双槽位）");
+check(/if \(!role\.titleWorn\) return;/.test(displaySource), "佩戴槽为 0（不佩戴）时名牌整块隐藏");
 check(/updateTitleShow\(\);/.test(gameSource), "进图时挂称号外显（Game 初始化调用）");
 check(/updateTitleShow: \(\) => void;/.test(managerSource) && /static updateTitleShow\(\)/.test(managerSource), "RoleUIManager 接口与实现都有 updateTitleShow");
-check(/dir: title\.animation, kind: "frames"/.test(preloadSource) && /getTitleLevel\(role\.title\)/.test(preloadSource), "进图前预载当前称号的帧目录（未激活跳过）");
+check(/dir: title\.animation, kind: "frames"/.test(preloadSource) && /getTitleLevel\(role\.titleWorn\)/.test(preloadSource), "进图前预载佩戴档的帧目录（#1406 读佩戴槽，未佩戴跳过）");
 
 check(/function createTitleCard/.test(uiHelperSource) && /function createTitleAttributeList/.test(uiHelperSource) && /function createTitleAnimation/.test(uiHelperSource), "GameUiHelper 有称号三零件（卡片/属性表/动画）");
 // #1120 拆分后：卡片尺寸收进 paintGrowthCard 的 spec（布局常量整体传入，零件不再点取 cardSize）

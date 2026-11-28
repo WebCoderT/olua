@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（22 个接口） */
+  /** role 模块（23 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -360,6 +360,12 @@ export const ApiRoutes = {
      * 扣费与阶位推进都在服务端：按库里的成长链（upgrade_order / 军衔阶号）算出下一阶并校验 `targetLevel` 一致，扣绑定元宝后原子推进（revision +1）。
      */
     growthUpgrade: (id: string) => `/roles/${encodeURIComponent(id)}/growth-upgrade`,
+    /**
+     * 成长线佩戴切换（称号 / 战魂；#1406 双槽位）（POST /roles/{id}/growth-wear）
+     *
+     * 佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 元神总览）：
+     */
+    growthWear: (id: string) => `/roles/${encodeURIComponent(id)}/growth-wear`,
     /**
      * 使用升级卷轴（硬性 +1 级，带等级区间）（POST /roles/{id}/level-scroll-use）
      *

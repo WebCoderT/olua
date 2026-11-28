@@ -56,6 +56,14 @@ import {
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
 import { GrowthUpgradeDto, GrowthKind } from "./dto/growth-upgrade.dto";
+import { GrowthWearDto } from "./dto/growth-wear.dto";
+import {
+  GROWTH_WEAR_FIELD,
+  growthProgressOf,
+  growthWearFollowsUpgrade,
+  growthWearRejectReason,
+  materializeGrowthWear,
+} from "./role-growth-wear";
 import { GrowthUpgradeResultDto, RoleDto, RoleSummaryDto } from "./dto/role.dto";
 import { MallPurchaseDto, MallPurchaseResultDto } from "./dto/mall-purchase.dto";
 import { MallLimitsDto } from "../game-config/dto/mall.dto";
@@ -512,6 +520,9 @@ export class RolesService {
     // 客户端那份自 #541 起只是演，谁强由这里的公式说了算
     this.warnIfAttributesMismatch(roleId, level, data);
     this.applyAuthoritativeAttributes(level, data);
+    // 成长线双槽位（#1406）：落库前把 4 个槽位键写实并夹回链序合法域 ——
+    // 老档缺键按回落规则补（见 role-growth-wear.ts），管理端把进度改小后的脏槽位在这里被夹回
+    this.materializeWearSlots(data);
     // 血蓝收权（#596）：以库里上次落账值为基线，按经过时间结算自然回复后**覆盖**客户端上报值
     // （客户端那份只是血条平滑用的演出预测）。死亡不回复 —— 满血复活必须走 revive 接口。
     // 必须在重算之后：回复上限要用刚算出的 maxHp / maxMp
@@ -589,6 +600,16 @@ export class RolesService {
 
     data[field] = target.level;
     data.bindGold = bindGold - target.bind_gold;
+    // 双槽位跟随（#1406）：从未手动切换过的槽位（仍等于推进前进度）跟着进度走到新阶，
+    // 与「升级称号头顶立刻变新的」现状体验一致；手动切到别的档之后进度再涨，槽位留在手选值。
+    // materialize 先把老档缺键写实（回落值 = 推进前进度），跟随判定才不会漏掉它们
+    this.materializeWearSlots(data);
+    for (const kind of ["title", "soul"] as const) {
+      for (const slot of ["worn", "effective"] as const) {
+        const key = GROWTH_WEAR_FIELD[kind][slot];
+        if (growthWearFollowsUpgrade(Number(data[key]) || 0, current)) data[key] = target.level;
+      }
+    }
     // 阶位变了，属性与战斗力跟着变 —— 同样由服务端重算落库
     this.applyAuthoritativeAttributes(existing.level, data);
 
@@ -600,6 +621,64 @@ export class RolesService {
     };
     this.persistOrConflict(row, existing.revision, "成长线升级");
     return GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.level, target.label);
+  }
+
+  /**
+   * 成长线佩戴（#1406 双槽位）：佩戴（外显）与属性生效各一个槽位，可分别指向不同档位
+   *
+   * 只切槽位不扣费、不动进度：升级链进度仍只有 `upgradeGrowth` 能推进（稿 25/26 页脚
+   * 「佩戴切换不影响升级链进度」）。effective 变了属性就变 —— 重算落库（worn 只管外显，
+   * 不必重算，但统一走一次无妨：输入没变输出就不变）。
+   *
+   * 校验全在服务端（客户端按钮置灰只是提前提示）：
+   * - 目标档必须在该线成长链上且**链序 ≤ 进度链序**（运营拖过 upgrade_order 后阶号
+   *   大小不再等于先后，按数值比较会放行「拖到后面的高阶」）；
+   * - `worn` 允许 0（不佩戴，隐藏名牌 / 灵体）；`effective` 不允许 0。
+   */
+  wearGrowth(accountId: string, roleId: string, dto: GrowthWearDto): RoleDto {
+    const account = this.mustAccount(accountId);
+    const existing = this.mustOwnRole(accountId, roleId);
+    // 与升级同一纪律：被踢下线的角色不能再切槽位（也是一种写）
+    if (account.online_role_id !== roleId) {
+      throw BizException.conflict(BizCode.ROLE_KICKED, "该角色已被管理员下线，请重新选择角色进入游戏");
+    }
+    if (dto.revision !== existing.revision) {
+      throw BizException.conflict(BizCode.ROLE_REVISION_CONFLICT, "该角色已在别处被修改，请先同步最新数据");
+    }
+
+    const data = decodeStoredRoleData(existing.data);
+    this.materializeWearSlots(data);
+    const kind = dto.kind;
+    const chain = kind === "title" ? this.titles.listUpgrade() : this.souls.listUpgrade();
+    const progress = growthProgressOf(data, kind);
+    const reason = growthWearRejectReason(kind, dto.slot, dto.level, progress, chain);
+    if (reason) {
+      throw BizException.conflict(BizCode.GROWTH_WEAR_INVALID, reason);
+    }
+
+    data[GROWTH_WEAR_FIELD[kind][dto.slot]] = dto.level;
+    // 生效档变了属性就变；佩戴档不变时重算是无谓功，但输入没变输出也不变，统一走一次
+    this.applyAuthoritativeAttributes(existing.level, data);
+
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "成长线佩戴");
+    return RoleDto.from(row, account.online_role_id);
+  }
+
+  /**
+   * 把 4 个槽位键写实并夹回链序合法域（#1406；写档路径统一入口）
+   *
+   * 链取自库（title / soul 各一条），老档缺键的回落规则见 `role-growth-wear.ts`。
+   * save / upgradeGrowth / wearGrowth 三条写档路径都过这里，读侧（帧 / 属性计算）
+   * 只做缺键回落兜底、不再各自 clamp。
+   */
+  private materializeWearSlots(data: Record<string, unknown>): void {
+    materializeGrowthWear(data, this.titles.listUpgrade(), this.souls.listUpgrade());
   }
 
   /**

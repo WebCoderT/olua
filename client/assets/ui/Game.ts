@@ -16,6 +16,7 @@ import DeathDialog from "./components/dialogs/DeathDialog";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
+import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -130,6 +131,13 @@ export class Game extends Component {
   @property({ type: Prefab })
   dialogFootPrefab: Prefab | null = null;
 
+  /**
+   * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
+   * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
+   */
+  @property({ type: Prefab })
+  wardrobeFramePrefab: Prefab | null = null;
+
   /** 地图组件 */
   private gameMap: GameMap;
   /** 主角组件 */
@@ -183,6 +191,7 @@ export class Game extends Component {
     // 弹窗骨架/页脚 prefab 静态注入（#1386）：createDialog / createDialogFoot 实例化它们
     DialogFrame.setPrefab(this.dialogFramePrefab);
     DialogFoot.setPrefab(this.dialogFootPrefab);
+    WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），

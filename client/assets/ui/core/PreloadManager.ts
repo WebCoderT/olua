@@ -112,8 +112,8 @@ export default class PreloadManager {
     const tasks: PreloadTask[] = [{ dir: clothOut, kind: "role", speedRate: role.speedRate }];
     const weaponOut = getEquipment(wornIdOf(role.equipments.weapon))?.out;
     if (weaponOut) tasks.push({ dir: weaponOut, kind: "role", speedRate: role.speedRate });
-    // 称号名牌动画（已激活时头顶常显，进图即出现；未激活跳过）
-    const title = getTitleLevel(role.title);
+    // 称号名牌动画（佩戴槽 #1406：头顶显示的是 titleWorn 不是升级进度；未佩戴跳过，老档读档已按回落规则兜底）
+    const title = getTitleLevel(role.titleWorn);
     if (title) tasks.push({ dir: title.animation, kind: "frames" });
     return tasks;
   }

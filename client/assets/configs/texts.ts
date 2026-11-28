@@ -387,6 +387,23 @@ export const uiTexts = {
   label_rank_head: "【{rank}】",
   /** 绑定元宝余额（{value}） */
   label_bind_gold: "绑定元宝：{value}",
+  //#region 界面标签：成长线总览弹窗（#1406 双槽位）
+  /** 左列表页签（{count} = 全链档数 / 已获得档数） */
+  label_wardrobe_tab_all: "全部 {count}",
+  label_wardrobe_tab_owned: "已获得 {count}",
+  /** 右栏属性对比列标题（稿 25/26 的 .wside h4） */
+  label_wardrobe_attr_title: "属性（较生效中档）",
+  /** 中栏来源行的档位与状态（{index} = 链上第几档，{state} = 下方五个状态词之一） */
+  label_wardrobe_source_title: "升级链第 {index} 档 · {state}",
+  label_wardrobe_source_soul: "第 {index} 阶 · {state}",
+  /** 选中「不佩戴」空卡时的来源行 */
+  label_wardrobe_source_none: "不佩戴 · 名牌与灵体隐藏，属性仍按生效档计算",
+  /** 卡片与来源行共用的槽位状态词 */
+  label_wardrobe_state_worn: "佩戴中",
+  label_wardrobe_state_effective: "生效中",
+  label_wardrobe_state_both: "佩戴中 · 生效中",
+  label_wardrobe_state_owned: "已获得",
+  label_wardrobe_state_locked: "未获得",
   /** 成长线右栏「消耗」行的名称（称号 / 战魂是升级，军衔是晋升） */
   label_growth_cost: "升级消耗",
   label_rank_cost: "晋升消耗",

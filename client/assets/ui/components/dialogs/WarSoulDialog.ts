@@ -142,16 +142,7 @@ export default class WarSoulDialog {
     this.infoSlot.addChild(
       UiHelper.createLabel("soul_current", current ? getText("label_soul_current", { level: role.soulOfWar, label: current.label }) : getText("label_soul_none"), info.current.color, info.current.fontSize, info.current.position, info.current.size),
     );
-    // 外显勾选框：勾选后把当前等级的战魂动画挂到主角右上角（状态持久在角色数据 role.soulShow）
-    // 勾选后立刻刷新主角身上的战魂动画（RoleUIManager → RoleDisplay，后者用前重读角色数据，见 RoleDisplay.updateSoulShow）
-    const showToggle = GameUiHelper.createSoulShowToggle(role.soulShow, () => {
-      role.soulShow = !role.soulShow;
-      StorageManager.updateOnlineRole(role);
-      RoleUIManager.updateSoulShow();
-      this.refresh();
-    });
-    showToggle.setPosition(info.toggle.position.x, info.toggle.position.y);
-    this.infoSlot.addChild(showToggle);
+    // 「外显」勾选框已废弃（#1406）：外显改由元神总览弹窗的佩戴槽统一管理（佩戴槽 = 原 soulShow 语义）
     // 右侧属性：所选阶属性 + 链上下一阶的增量（不是「阶数 + 1」—— 运营可拖动排序）
     clearChildren(this.attributeSlot);
     const nextStep = nextSoulUpgrade(this.selectedLevel);
