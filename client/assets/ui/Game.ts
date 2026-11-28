@@ -497,17 +497,20 @@ export class Game extends Component {
     this.cursorInput.init();
     // 挂载活动控制器
     this.node.addComponent(ActivityController);
-    // ESC 关闭当前最上层弹窗（#1408）：所有标准弹窗都登记在 LayerManager.dialogNodes，
-    // closeTopDialog 与点击置顶同一套兄弟序号口径。设置入口的 ESC 快捷键在有弹窗开着时
-    // 会让位给这里（见 BottomNavButton.onKeyDown）；ConfirmDialog / 死亡遮罩刻意不在关窗范围。
+    // ESC 全权归这里一处决策（#1408/#1412）：有关着的弹窗就关最上层那扇，一扇都没有 →
+    // 打开设置弹窗。设置入口自己**不再监听** ESC（navKeyCode 对 "ESC" 返回 null）——
+    // 两个监听按注册序各自响应同一次按键，曾出现「入口刚把设置打开、这里随后 closeTopDialog
+    // 把它关掉」的同键竞态，净效果是按 ESC 没反应（#1412）。ConfirmDialog / 死亡遮罩不在关窗范围。
     input.on(Input.EventType.KEY_DOWN, this.onEscKeyDown, this);
     // 上面全部就绪后才开始驱动每帧逻辑
     this.ready = true;
   }
 
-  /** 全局键盘按下：ESC 关掉当前最上层弹窗（没有弹窗时无事发生，ESC 的打开语义归设置入口） */
+  /** 全局键盘按下：ESC 先关最上层弹窗，关不掉（没有开着的弹窗）→ 打开设置弹窗（#1412） */
   private onEscKeyDown(event: EventKeyboard) {
-    if (event.keyCode === KeyCode.ESCAPE) LayerManager.closeTopDialog();
+    if (event.keyCode !== KeyCode.ESCAPE) return;
+    if (LayerManager.closeTopDialog()) return;
+    this.bottomBar?.openSettings();
   }
 
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */

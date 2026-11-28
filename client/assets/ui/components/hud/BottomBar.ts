@@ -189,6 +189,11 @@ export default class BottomBar extends Node {
     this.partyDialog.open();
   }
 
+  /** 打开设置弹窗（#1412：ESC 无弹窗可关时的兜底落点；与点击「设置」入口共用同一实例） */
+  openSettings() {
+    this.settingsDialog.open();
+  }
+
   /** 队伍面板是否开着（邀请提示据此决定是顶到面板上还是只飘一句） */
   isPartyOpen(): boolean {
     return this.partyDialog.isOpen();

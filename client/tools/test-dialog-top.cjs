@@ -240,9 +240,12 @@ check(/on\(DIALOG_CLOSE_EVENT, \(\) => this\.close\(\)\)/.test(dialogKitSource),
 check(/emit\(DIALOG_CLOSE_EVENT\)/.test(dialogFrameSource) && dialogFrameSource.indexOf("emit(DIALOG_CLOSE_EVENT)") < dialogFrameSource.indexOf("this.node.destroy()"), "× 关闭键同样先广播再销毁（与 ESC 同一条收尾语义）");
 check(/addDialogToUILayer\(node\)/.test(npcDialogSource) && !/LayerManager\.addToUILayer\(node\)/.test(npcDialogSource), "NPC 对话条登记进弹窗清单（参与 ESC 关顶窗的排序）");
 check(!/KeyCode\.ESCAPE/.test(npcDialogSource), "NPC 对话条不再自己监听 ESC（统一走关顶窗，ENTER 翻页保留）");
-check(/KeyCode\.ESCAPE && LayerManager\.hasOpenDialog\(\)/.test(bottomNavSource), "设置入口的 ESC 快捷键在有弹窗开着时让位给关窗（否则会边关边开）");
+const bottomBarSource = read(path.join(PROJECT_ROOT, "assets/ui/components/hud/BottomBar.ts"));
+const navKeyCodeBody = methodBody(bottomNavSource, "function navKeyCode(name: string): number | null {");
+check(Boolean(navKeyCodeBody) && !/ESC/.test(navKeyCodeBody), "navKeyCode 不监听 ESC（#1412：ESC 全权归 Game.onEscKeyDown，双监听按注册序各自响应同一次按键会竞态）");
+check(/openSettings\(\) \{[\s\S]{0,80}settingsDialog\.open\(\)/.test(bottomBarSource), "BottomBar.openSettings 存在（ESC 无弹窗可关时的兜底落点，与点击设置入口同一实例）");
 check(/input\.on\(Input\.EventType\.KEY_DOWN, this\.onEscKeyDown, this\)/.test(gameSource) && /input\.off\(Input\.EventType\.KEY_DOWN, this\.onEscKeyDown, this\)/.test(gameSource), "Game 注册全局 ESC 监听并在场景卸载时显式摘掉（input 不随节点销毁回收）");
-check(/keyCode === KeyCode\.ESCAPE\) LayerManager\.closeTopDialog\(\)/.test(gameSource), "Game 的 ESC 监听只做一件事：关掉最上层弹窗");
+check(/if \(event\.keyCode !== KeyCode\.ESCAPE\) return;/ .test(gameSource) && /if \(LayerManager\.closeTopDialog\(\)\) return;/.test(gameSource) && /this\.bottomBar\?\.openSettings\(\)/.test(gameSource), "ESC 单一决策者（#1412）：先关最上层弹窗，关不掉才开设置");
 
 //#endregion
 

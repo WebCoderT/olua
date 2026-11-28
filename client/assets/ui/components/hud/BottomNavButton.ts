@@ -1,16 +1,19 @@
 import { EventKeyboard, Input, input, KeyCode, Node } from "cc";
 import { Role } from "../../../entities/Role";
 import SoundManager from "../../core/SoundManager";
-import LayerManager from "../../core/LayerManager";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 
 /**
  * 快捷键名 → 键码（configs/bottomNav.shortcutKey 的显示名就是真实按键）：
  * 字母键与 ASCII 对齐（KeyCode.KEY_A = 65），特殊键显式列出；未知名字返回 null（不监听）
+ *
+ * **刻意不含 ESC**（#1412）：ESC 全权归 Game.onEscKeyDown 一处决策（先关最上层弹窗，
+ * 关不掉兜底开设置）。设置入口只负责把 "ESC" 字样画在按钮上；若这里也监听 ESC，
+ * 两个全局监听按注册序各自响应同一次按键 —— 入口刚把设置打开、Game 的 closeTopDialog
+ * 随后把它关掉，净效果是按 ESC 没反应。
  */
 function navKeyCode(name: string): number | null {
   if (name === "Enter") return KeyCode.ENTER;
-  if (name === "ESC") return KeyCode.ESCAPE;
   if (/^[A-Z]$/.test(name)) return name.charCodeAt(0);
   return null;
 }
@@ -48,13 +51,9 @@ export default class BottomNavButton extends Node {
     }
   }
 
-  /** 全局键盘按下：命中本入口的快捷键时走与点击同一条路 */
+  /** 全局键盘按下：命中本入口的快捷键时走与点击同一条路（ESC 不在此列，见 navKeyCode 说明） */
   private onKeyDown(event: EventKeyboard) {
-    if (event.keyCode !== navKeyCode(this.config.shortcutKey)) return;
-    // ESC 与「关掉当前最上层弹窗」共用一键（#1408）：有弹窗开着时本次按键归关窗
-    // （Game.onEscKeyDown），不再打开设置；没有弹窗时保持原来的打开语义
-    if (event.keyCode === KeyCode.ESCAPE && LayerManager.hasOpenDialog()) return;
-    this.onClick();
+    if (event.keyCode === navKeyCode(this.config.shortcutKey)) this.onClick();
   }
 
   /** 点击 / 快捷键共用：未解锁（样式灰显）时提示解锁等级，否则执行功能回调 */
