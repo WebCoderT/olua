@@ -334,6 +334,10 @@
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
     },
+    "tabStripPrefab": {
+      "__uuid__": "7aa6e796-6818-49bc-9b8d-49fc768bc171",
+      "__expectedType__": "cc.Prefab"
+    },
     "_id": "baQOg77ZRIe7zEZZ6eNDYe"
   },
   {

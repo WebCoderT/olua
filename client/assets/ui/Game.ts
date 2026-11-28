@@ -17,6 +17,7 @@ import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
+import TabStrip from "./components/dialogs/TabStrip";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -142,6 +143,14 @@ export class Game extends Component {
   @property({ type: Prefab })
   wardrobeFramePrefab: Prefab | null = null;
 
+  /**
+   * 页签条骨架 prefab（#1417）：根节点只挂 TabStrip 组件 + UITransform，
+   * start 时注入给 TabStrip；页签项由各弹窗 build() 按数量代码建。
+   * 先在称号总览弹窗验证（用户拍板「看效果再推广」），元神总览与六个多页弹窗暂走 tab-kit。
+   */
+  @property({ type: Prefab })
+  tabStripPrefab: Prefab | null = null;
+
   /** 地图组件 */
   private gameMap: GameMap;
   /** 主角组件 */
@@ -196,6 +205,7 @@ export class Game extends Component {
     DialogFrame.setPrefab(this.dialogFramePrefab);
     DialogFoot.setPrefab(this.dialogFootPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
+    TabStrip.setPrefab(this.tabStripPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），
