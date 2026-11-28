@@ -56,6 +56,7 @@ const ALLOWED_EDGES = [
   // 管理端改背包 / 装备与玩家共用同一套算子（#836）：元数据认领与叠加上限校验只能有一份，
   // 管理端自己抄一份必然漂移（它漏了 bound 认领，运营一改背包全员绑定件变可交易）
   { from: "modules/admin", to: "modules/roles/role-inventory.ts", why: "背包守恒与元数据认领算子复用（#836）" },
+  { from: "modules/admin", to: "modules/roles/role-growth-wear.ts", why: "改 title/soulOfWar 进度后夹取双槽位复用存档域算子（#1406）" },
   { from: "modules/admin", to: "modules/roles/role-authority.ts", why: "血蓝上限夹取与存档域同一把尺（#836）" },
   // 管理端 PATCH 角色后属性与战斗力当场重算（#836）：与玩家侧 applyAuthoritativeAttributes
   // 同一对纯函数（summarize + apply），两处各抄一份必然漂移
@@ -287,8 +288,9 @@ const REPO_EDGES = {
   // 「谁能读这张表」与「谁能拿到配音效服务」是两件事，别把后者的便利当理由放开前者。
   // 养成配置（#213）：称号 / 战魂配置的读写只在 game-config 模块内 —— 玩家侧消费走
   // game-data.generated 快照（与角色属性同一来源），不直连这两张表
-  "database/repositories/title.repository.ts": ["modules/game-config", "modules/roles"],
-  "database/repositories/soul.repository.ts": ["modules/game-config", "modules/roles"],
+  // 管理端改 title/soulOfWar 进度后要夹取双槽位（#1406）：夹取算子复用存档域那一份，不复制
+  "database/repositories/title.repository.ts": ["modules/game-config", "modules/roles", "modules/admin"],
+  "database/repositories/soul.repository.ts": ["modules/game-config", "modules/roles", "modules/admin"],
   // 成长曲线（#256）：等级经验 / 曲线分段 / 标量参数同称号 / 战魂；
   // 击杀经验收权（#316）后存档域（roles）与结算（realtime，读标量算经验）也读
   "database/repositories/growth.repository.ts": ["modules/game-config", "modules/roles", "modules/realtime"],

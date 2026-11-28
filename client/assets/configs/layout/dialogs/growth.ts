@@ -132,9 +132,8 @@ export const warSoulDialogLayout = {
     name: { position: new Vec2(-4, -35), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
     /** 描述是换行文本，定高 2 行、position 是**文字块中心**（1 行时也在块内居中） */
     description: { position: new Vec2(-4, -77), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    /** 中栏信息行整组在中栏内垂直居中（外显勾选框已废弃 #1406：外显改由元神总览的佩戴槽统一管理） */
     current: { position: new Vec2(-4, -113), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
-    /** 外显勾选框（勾选后当前等级动画挂到主角右上角，位置见 hud.roleShowLayout.soul） */
-    toggle: { position: new Vec2(-4, -145), size: new Size(120, 22), fontSize: T.fontSize.f12, text: "外显", boxSize: 16, textGap: 18 },
   },
   /** 右：属性列表（含下一级增量） */
   attribute: growthAttribute,
@@ -244,6 +243,168 @@ export const rankUpgradeDialogLayout = {
   showline: { ...growthShowline, text: "" },
   foot: dialogFootLayout(new Size(880, 540), 300),
   footTexts: { left: "左栏列出全部阶位 · 点一档看差异", right: "晋升消耗绑定元宝，由服务端结算" },
+};
+
+//#endregion
+
+//#region 成长线总览弹窗（称号总览 / 元神总览，#1406 双槽位）
+
+/**
+ * 总览左列表卡片（稿 25/26 的 `.witem`：42 高、24 圆徽、名称 f13、右侧徽标）
+ *
+ * 与升级列表（growthCardList 46 高）的差异：徽标不是纯文字状态而是
+ * pill（佩戴中金底 / 生效中 jade 边）与已获得圆点（稿 .wear/.eff/.dot），
+ * 卡片行高也压到 42 给页签让位。列表位置在页签之下（稿 .wleft：tabs 在上、列表撑满余下）。
+ */
+
+const wardrobeCardList = (name: string) => ({
+  name,
+  /** 列表区在页签之下：392 高的左栏减去页签行 24 + 上下留白 16 → 360 高、中心 y=7 */
+  position: new Vec2(-314, 7),
+  size: new Size(216, 360),
+  cardSize: new Size(212, 42),
+  gap: 6,
+  radius: T.radius.r2,
+  stepSize: 24,
+  stepFontSize: T.fontSize.f11,
+  cardFontSize: T.fontSize.f13,
+  /** 徽标 pill（稿 .wear/.eff：10 号字、左右 7 内边距、圆角 pill）收敛到 f10 + 52×16 */
+  pillFontSize: T.fontSize.f10,
+  pillSize: new Size(52, 16),
+  /** 已获得圆点（稿 .dot：5 圆金点） */
+  dotSize: 5,
+  fill: T.surface.input,
+  fillSelected: T.line[1],
+  borderColor: T.line[1],
+  borderSelected: T.gold[3],
+  selectedColor: T.gold[4],
+  lockedColor: T.text[4],
+  /** 「不佩戴」空卡名称（稿 .witem.none .nm：text-3） */
+  noneColor: T.text[3],
+  stepRing: T.line[2],
+  stepFill: T.surface[3],
+  stepText: T.text[3],
+  stepFillSelected: T.gold[3],
+  stepTextSelected: T.text.onGold,
+  /** 佩戴 pill：金底深字（稿 .wear） */
+  wearPillFill: T.gold[3],
+  wearPillText: T.text.onGold,
+  /** 生效 pill：jade 字 + jade 细边（稿 .eff：rgba(111,191,142,.55) 边收敛到 T.jade） */
+  effPillBorder: T.jade,
+  effPillText: T.jade,
+  dotColor: T.gold[3],
+});
+
+/** 左列表顶部页签（稿 .wleft .tabs：左对齐两颗 105×24，全部 / 已获得） */
+
+const wardrobeTabs = {
+  y: 213,
+  size: new Size(105, 24),
+  /** 左栏 216 宽扣 4 内缩 = 212 可用：两颗 (212−6)/2=105、左对齐（中心 x = −422+52.5 / +105+6） */
+  columns: [-369, -258],
+  radius: T.radius.r2,
+  activeFill: T.gold[3],
+  activeText: T.text.onGold,
+  idleFill: T.surface.input,
+  idleText: T.text[3],
+  idleBorder: T.line[1],
+  fontSize: T.fontSize.f11,
+};
+
+/** 总览中栏信息行（名称 / 描述 / 来源行；来源行 = 金勾图标 + 组合文案，见 texts.label_wardrobe_source_*） */
+
+const wardrobeInfo = {
+  name: { position: new Vec2(-4, 5), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
+  /** 描述换行文本：position.y 是文字块**上边缘**（同升级弹窗口径），定高 2 行 */
+  description: { position: new Vec2(-4, -37), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+  /** 来源行（稿 .wsrc：金勾图标 + f11 text-4），中心坐标 */
+  source: { position: new Vec2(-4, -95), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
+};
+
+/**
+ * 右栏属性对比（稿 .wside h4「属性（较生效中档）」+ 差值三色）：
+ * 增量按方向三色（稿 .diff.up jade / .diff.down ember-4 / .diff.flat text-4），
+ * 与升级弹窗「恒绿增量」不同 —— 回看低阶是负差值，要能显示降。
+ */
+
+const wardrobeAttribute = {
+  ...growthAttribute,
+  diffUp: T.jade,
+  diffDown: T.ember[4],
+  diffFlat: T.text[4],
+};
+
+/** 右栏动作区（稿 .wact：顶部 1px 分隔线 + 并排两颗按钮 109×38 + showline） */
+
+const wardrobeActions = {
+  /** 动作区顶部分隔线（稿 .wact border-top；leftX/rightX 与升级弹窗消耗区同列，中心 310） */
+  divider: { y: -63, width: 224, color: T.line[1], leftX: 198, rightX: 422 },
+  /** 双按钮并排（稿 .wbtnrow gap 6、高 38）：行宽 224 → 每颗 (224−6)/2=109，中心 x = 310∓57.5 */
+  wear: { position: new Vec2(252.5, -90), size: new Size(109, 38), fontSize: T.fontSize.f13, text: "佩戴外显", wornText: "已佩戴", hideText: "隐藏名牌" },
+  effective: { position: new Vec2(367.5, -90), size: new Size(109, 38), fontSize: T.fontSize.f13, text: "属性生效", onText: "生效中" },
+};
+
+/**
+ * 称号总览弹窗布局（入口 = 底部快捷导航栏「称号」按钮，#1381/#1387 预留的回调位）
+ *
+ * 三栏结构与升级弹窗同族（880×540，几何坐标沿用），差异：
+ * 左列表列**全部**称号（含页签筛选 + 「不佩戴」空卡），右栏是属性对比 + 佩戴/生效双按钮；
+ * 升级仍走称号升级弹窗，本窗只切槽位不扣费。
+ */
+
+export const titleWardrobeLayout = {
+  name: "title_wardrobe_dialog",
+  title: "称号总览",
+  /** 眉题 = 稿 25 原文 */
+  eyebrow: "TITLE · WARDROBE",
+  size: new Size(880, 540),
+  tabs: wardrobeTabs,
+  list: wardrobeCardList("title_wardrobe_list"),
+  center: growthCenter,
+  /** 名牌帧原始宽窄不一，按素材原始尺寸展示（与称号升级弹窗同口径） */
+  animation: { position: new Vec2(-4, 102), size: new Size(300, 110) },
+  info: wardrobeInfo,
+  attribute: wardrobeAttribute,
+  actions: wardrobeActions,
+  showline: { ...growthShowline, text: "佩戴只管外显，属性按生效档计算" },
+  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTexts: {
+    left: "升级仍走称号升级弹窗（角色信息 → 称号），佩戴切换不影响升级链进度",
+    right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同称号",
+  },
+  /** 「不佩戴」空卡（稿 .witem.none：圆徽「空」+ 隐藏说明；佩戴后名牌隐藏、属性仍按生效档） */
+  noneCard: { stepText: "空", label: "不佩戴（隐藏名牌）" },
+};
+
+/** 元神总览弹窗布局（与称号总览同构；预览动画 224 高、文案按灵体口径） */
+
+export const soulWardrobeLayout: typeof titleWardrobeLayout = {
+  name: "soul_wardrobe_dialog",
+  title: "元神总览",
+  /** 眉题 = 稿 26 原文 */
+  eyebrow: "SOUL · WARDROBE",
+  size: new Size(880, 540),
+  tabs: wardrobeTabs,
+  list: wardrobeCardList("soul_wardrobe_list"),
+  center: growthCenter,
+  /** 灵体帧图集整格方图按槽位等比缩放（与战魂升级弹窗同口径） */
+  animation: { position: new Vec2(-4, 102), size: new Size(300, 224) },
+  info: {
+    ...wardrobeInfo,
+    /** 动画更高，信息行整体下移（同战魂升级弹窗的纵向节奏） */
+    name: { position: new Vec2(-4, -35), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
+    description: { position: new Vec2(-4, -77), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    source: { position: new Vec2(-4, -132), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
+  },
+  attribute: wardrobeAttribute,
+  actions: { ...wardrobeActions, wear: { ...wardrobeActions.wear, hideText: "隐藏灵体" } },
+  showline: { ...growthShowline, text: "佩戴只管头顶灵体，属性按生效档计算" },
+  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTexts: {
+    left: "升级仍走战魂升级弹窗（角色信息 → 战魂），佩戴切换不影响筑基进度",
+    right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同灵体",
+  },
+  noneCard: { stepText: "空", label: "不佩戴（隐藏灵体）" },
 };
 
 //#endregion

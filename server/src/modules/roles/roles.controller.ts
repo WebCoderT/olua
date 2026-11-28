@@ -13,6 +13,7 @@ import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
 import { GrowthUpgradeDto } from "./dto/growth-upgrade.dto";
+import { GrowthWearDto } from "./dto/growth-wear.dto";
 import { GrowthUpgradeResultDto, RoleDto, RoleSummaryDto } from "./dto/role.dto";
 import { MallPurchaseDto, MallPurchaseResultDto } from "./dto/mall-purchase.dto";
 import { MallLimitsDto } from "../game-config/dto/mall.dto";
@@ -111,6 +112,24 @@ export class RolesController {
   @ApiDataResponse(GrowthUpgradeResultDto, { description: "升级后的角色（含本次消耗与到达阶位）" })
   growthUpgrade(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: GrowthUpgradeDto): GrowthUpgradeResultDto {
     return this.rolesService.upgradeGrowth(user.id, id, dto);
+  }
+
+  @Post(":id/growth-wear")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.growthWear",
+    summary: "成长线佩戴切换（称号 / 战魂；#1406 双槽位）",
+    description:
+      "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 元神总览）：\n\n" +
+      "- `slot = \"worn\"`：头顶名牌 / 灵体外显，`level = 0` 表示不佩戴（隐藏外显）；\n" +
+      "- `slot = \"effective\"`：属性按这一档算，不允许 0；目标档必须已获得（链序 ≤ 进度链序）。\n\n" +
+      "只切槽位不扣费、不动升级链进度。失败路径业务码：20042 目标档不合法（不在链上 / 尚未获得 / 生效档为 0）；" +
+      "乐观锁语义与 role.save 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(RoleDto, { description: "切换后的角色（effective 变化时八项属性与战斗力已重算）" })
+  growthWear(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: GrowthWearDto): RoleDto {
+    return this.rolesService.wearGrowth(user.id, id, dto);
   }
 
   @Post(":id/mall-purchase")

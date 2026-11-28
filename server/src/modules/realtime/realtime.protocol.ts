@@ -1419,6 +1419,17 @@ export interface RealtimeRoleUpdateMessage {
     soulOfWar?: number;
     rank?: number;
     /**
+     * 成长线双槽位（#1406）：佩戴（外显）与属性生效
+     *
+     * `title` / `soulOfWar` 语义收窄为**升级链进度**（升级走到哪），外显与属性各看各的槽位：
+     * 头顶名牌读 `titleWorn`（0 = 隐藏）、灵体读 `soulWorn`（0 = 隐藏）。
+     * 老端互认：可选字段，缺键按「回落进度」处理（老档行为不变）。
+     */
+    titleWorn?: number;
+    titleEffective?: number;
+    soulWorn?: number;
+    soulEffective?: number;
+    /**
      * 体验状态（#596 换设备云同步）：快捷键 / 引导进度 / 战魂外显勾选
      *
      * 这些字段归**客户端书写**（玩家自己的偏好与进度，服务端不产生它们），但存档以服务端

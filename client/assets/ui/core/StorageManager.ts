@@ -62,6 +62,10 @@ export default class StorageManager {
   static upgradeSoul(): Promise<boolean> { return GrowthService.upgradeSoul(); }
   static upgradeTitle(): Promise<boolean> { return GrowthService.upgradeTitle(); }
   static upgradeRank(): Promise<boolean> { return GrowthService.upgradeRank(); }
+  /** 成长线佩戴切换（#1406 双槽位）：只切槽位不扣费，见 GrowthService.wearGrowth */
+  static wearGrowth(kind: "title" | "soul", slot: "worn" | "effective", level: number): Promise<boolean> {
+    return GrowthService.wearGrowth(kind, slot, level);
+  }
 
   // ── 服务端落账 ────────────────────────────────────────────
   static applyKillReward(reward: Parameters<typeof BattleApplier.applyKillReward>[0]): number { return BattleApplier.applyKillReward(reward); }

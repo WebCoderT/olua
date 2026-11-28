@@ -406,19 +406,21 @@ export default class RoleDisplay extends Node {
   }
 
   /**
-   * 战魂外显（由战魂弹窗勾选开关与升级后、以及进图时调用）
-   * 按角色数据 role.soulShow 重建右上角的战魂动画节点：
-   * 勾选且已激活战魂（soulOfWar > 0）时挂载，否则摘除；挂载的节点随主角移动（作为子节点跟随）
+   * 战魂外显（由元神总览佩戴后、升级后、以及进图时调用）
+   * 按角色数据 role.soulWorn 重建右上角的战魂动画节点（#1406 双槽位：外显读**佩戴槽**，
+   * 不再读旧的 soulShow 勾选 —— 佩戴槽归服务端 `growth-wear` 接口，0 = 不佩戴隐藏灵体）：
+   * 佩戴且该档在配置表里时挂载，否则摘除；挂载的节点随主角移动（作为子节点跟随）
    * 注意：StorageManager 每次读取都是新 JSON.parse 出来的对象（见 getRoles），this.role 只是进图时的快照，
-   *   弹窗改的是另一份实例并落盘，故这里必须用前重读最新数据，否则勾选后要重进游戏才生效
+   *   弹窗改的是另一份实例并落盘，故这里必须用前重读最新数据，否则佩戴后要重进游戏才生效
    */
   updateSoulShow() {
     if (!isValid(this)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
     if (this.soulShowNode && isValid(this.soulShowNode)) this.soulShowNode.destroy();
     this.soulShowNode = null;
-    if (!role.soulShow) return;
-    const config = getSoulLevel(role.soulOfWar);
+    // 佩戴槽（老档读档时已按回落规则兜底，见 role-cache.ensureDefaults）
+    if (!role.soulWorn) return;
+    const config = getSoulLevel(role.soulWorn);
     if (!config) return;
     // 挂件位置与尺寸见 configs/hudLayout.roleShowLayout.soul（角色锚点 (0.5, 0)、内容 40×70，
     // (26, 62) 约为右上角肩侧；动画帧自带大量透明边距，实际视觉尺寸更小）
@@ -431,8 +433,9 @@ export default class RoleDisplay extends Node {
   }
 
   /**
-   * 称号外显（由称号升级弹窗升级后、以及进图时调用）
-   * 按角色数据 role.title 重建名牌动画：已激活称号（title > 0）时**常显**（无开关），未激活时摘除。
+   * 称号外显（由称号总览佩戴后、升级后、以及进图时调用）
+   * 按角色数据 role.titleWorn 重建名牌动画（#1406 双槽位：外显读**佩戴槽**，
+   * 0 = 不佩戴隐藏名牌，不再是「解锁后常显」）；该档在配置表里时常显。
    * 节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol），位置交给该容器的纵向布局、
    * 不手动定位也**不缩放**（按素材原始尺寸显示）；插入位置见 configs/hudLayout.roleShowLayout.title.siblingIndex
    * 与 updateSoulShow 同一套「用前重读最新角色数据」的口径（见上）
@@ -446,7 +449,9 @@ export default class RoleDisplay extends Node {
       this.titleNode.destroy();
     }
     this.titleNode = null;
-    const config = getTitleLevel(role.title);
+    // 佩戴槽（老档读档时已按回落规则兜底，见 role-cache.ensureDefaults）
+    if (!role.titleWorn) return;
+    const config = getTitleLevel(role.titleWorn);
     if (!config) return;
     const node = GameUiHelper.createTitleAnimation(config, roleShowLayout.title.size);
     node.name = "title_show";

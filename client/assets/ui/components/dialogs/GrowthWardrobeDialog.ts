@@ -1,0 +1,302 @@
+import { Label, Node, ScrollView, Size, Vec2, isValid } from "cc";
+import GameUiHelper from "../../helpers/GameUiHelper";
+import LayerManager from "../../core/LayerManager";
+import StorageManager from "../../core/StorageManager";
+import RoleUIManager from "../../core/RoleUIManager";
+import UiHelper from "../../helpers/UiHelper";
+import { drawVectorIcon } from "../../helpers/VectorIcon";
+import { icons } from "../../../configs/layout/icons";
+import { createTabStrip, paintTabStrip } from "./tab-kit";
+import { buttonTone } from "../../../configs/layout/sizes";
+import { getText } from "../../../configs/texts";
+import { titleWardrobeLayout } from "../../../configs/hudLayout";
+import { clearChildren } from "../../utils/node/NodeTree";
+import type { Role } from "../../../entities/Role";
+import type { SoulLevelConfig } from "../../../types/soul";
+import type { TitleLevelConfig } from "../../../types/title";
+import type { WardrobeBadge } from "../../helpers/parts/growth-parts";
+
+/** 总览列表里的档位配置（称号 / 元神字段同形：level/label/description/attributes） */
+type WardrobeLevelConfig = TitleLevelConfig | SoulLevelConfig;
+
+/**
+ * 两个总览弹窗的差异点（称号总览 / 元神总览共用同一份引擎，#1406）
+ *
+ * 引擎只认这张表：链、配置读取、属性键、动画工厂、三个槽位的取值。
+ * kind 同时是 StorageManager.wearGrowth 的参数与属性兜底键前缀。
+ */
+export interface GrowthWardrobeConfig {
+  kind: "title" | "soul";
+  layout: typeof titleWardrobeLayout;
+  /** 升级链（= 运营配置的 upgradeOrder；总览按链序列出全部档） */
+  chain: readonly WardrobeLevelConfig[];
+  getLevel(level: number): WardrobeLevelConfig | null;
+  /** 右栏属性行的键与文案（titleAttributeLabels / soulAttributeLabels） */
+  attributeLabels: ReadonlyArray<{ key: string; label: string }>;
+  /** 中栏预览动画（createTitleAnimation / createSoulAnimation） */
+  createAnimation(config: WardrobeLevelConfig): Node;
+  /** 三个槽位在角色数据上的取值（进度槽判定「已获得」，链序由链 index 比） */
+  progressOf(role: Role): number;
+  wornOf(role: Role): number;
+  effectiveOf(role: Role): number;
+}
+
+/**
+ * 成长线总览弹窗引擎（稿 25 称号总览 / 26 元神总览，#1406 双槽位）
+ *
+ * 左：页签（全部 / 已获得）+ 「不佩戴」空卡 + 全链档列表（佩戴中 pill / 生效中 pill / 已获得圆点 / 未获得压暗）
+ * 中：所选档预览（动画 + 名称 / 描述 / 来源行——来源行说明该档在链上的位置与两个槽位的状态）
+ * 右：属性对比（所选档较「属性生效中」档的差值，升 jade / 降朱红 / 平 text-4）
+ *     + 佩戴外显 / 属性生效双按钮（各管各的槽位，已处于该状态置灰）+ showline
+ *
+ * 佩戴切换走 StorageManager.wearGrowth（服务端权威，本地不预检链序），成功后整体刷新；
+ * 佩戴槽变化时 RoleUIManager 同步换主角头顶的名牌 / 灵体。升级仍走升级弹窗，本窗零扣费。
+ */
+export class GrowthWardrobeDialog {
+  /** 当前预览的档位（0 = 「不佩戴」空卡；点击左侧卡片切换） */
+  private selected = 0;
+  /** 当前页签（all = 全链档，owned = 只看已获得） */
+  private tab: "all" | "owned" = "all";
+  /** 弹窗内的可刷新部件 */
+  private listContent: Node | null = null;
+  private tabNodes: Map<"all" | "owned", Node> | null = null;
+  private tabLabels: Map<"all" | "owned", Node> | null = null;
+  private animationSlot: Node | null = null;
+  private animationNode: Node | null = null;
+  private infoSlot: Node | null = null;
+  private attributeSlot: Node | null = null;
+  private wearButton: Node | null = null;
+  private effectiveButton: Node | null = null;
+
+  constructor(private readonly config: GrowthWardrobeConfig) {}
+
+  /** 打开弹窗（默认选中当前佩戴档；没佩戴时停在当前生效档，再没有则「不佩戴」空卡） */
+  open() {
+    const layout = this.config.layout;
+    const role = StorageManager.findOnlineRole();
+    this.selected = role ? this.defaultSelected(role) : 0;
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    // 页脚（稿 25/26 的 .panel-foot：升级入口提示 + 双槽位语义）
+    dialog.addChild(
+      GameUiHelper.createDialogFoot("wardrobe_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
+    );
+    // 中栏容器（稿 .wcenter：边框 + 深底，垫在动画与文字之下）
+    dialog.addChild(GameUiHelper.createGrowthCenter("wardrobe_center", layout.center));
+    // 左：页签（全部 / 已获得）——tab-kit 的页签建在弹窗上，坐标用大盘绝对值；角标数随打开时的角色进度定格
+    const ownedCount = role ? this.config.chain.filter((item) => this.chainOwned(role, item.level)).length : 0;
+    const { nodes, labels } = createTabStrip(dialog, layout.list.name, ["all", "owned"] as const, [getText("label_wardrobe_tab_all", { count: `${this.config.chain.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })], layout.tabs, (tab) => this.selectTab(tab));
+    this.tabNodes = nodes;
+    this.tabLabels = labels;
+    // 左：档位列表（可上下滑动；位置在页签之下，见 layout.list）
+    const list = GameUiHelper.createScrollView(`${layout.list.name}_scroll`, layout.list.position, layout.list.size, layout.list.gap, 3);
+    this.listContent = list.getComponent(ScrollView).content;
+    dialog.addChild(list);
+    // 中：预览动画与信息（槽位节点内容随选中档重建）
+    this.animationSlot = UiHelper.createGroupNode("wardrobe_animation_slot", layout.animation.position);
+    dialog.addChild(this.animationSlot);
+    this.infoSlot = UiHelper.createGroupNode("wardrobe_info_slot", new Vec2());
+    dialog.addChild(this.infoSlot);
+    // 右：属性对比 / 动作区分隔线 / 双按钮 / showline
+    this.attributeSlot = UiHelper.createGroupNode("wardrobe_attribute_slot", layout.attribute.position);
+    dialog.addChild(this.attributeSlot);
+    dialog.addChild(GameUiHelper.createGrowthCostDivider("wardrobe_action_divider", { leftX: layout.actions.divider.leftX, rightX: layout.actions.divider.rightX, line: { y: layout.actions.divider.y, width: layout.actions.divider.width, color: layout.actions.divider.color } }));
+    this.wearButton = GameUiHelper.createToneButton("wardrobe_wear_button", layout.actions.wear.text, layout.actions.wear.position, layout.actions.wear.size, layout.actions.wear.fontSize, buttonTone.primary);
+    this.wearButton.on(Node.EventType.TOUCH_END, async () => this.wear("worn"), this);
+    dialog.addChild(this.wearButton);
+    this.effectiveButton = GameUiHelper.createToneButton("wardrobe_effective_button", layout.actions.effective.text, layout.actions.effective.position, layout.actions.effective.size, layout.actions.effective.fontSize, buttonTone.primary);
+    this.effectiveButton.on(Node.EventType.TOUCH_END, async () => this.wear("effective"), this);
+    dialog.addChild(this.effectiveButton);
+    dialog.addChild(GameUiHelper.createGrowthShowline("wardrobe_showline", layout.showline.text, layout.showline));
+    LayerManager.addDialogToUILayer(dialog);
+    this.refresh();
+  }
+
+  /** 切页签：只重画页签与列表（中右两栏与页签无关，不动） */
+  private selectTab(tab: "all" | "owned") {
+    if (this.tab === tab) return;
+    this.tab = tab;
+    if (this.tabNodes && this.tabLabels) {
+      paintTabStrip(this.tabNodes, this.tabLabels, ["all", "owned"] as const, tab, this.config.layout.tabs);
+    }
+    this.refreshList();
+  }
+
+  /** 佩戴 / 生效（slot = 双槽位之一）：服务端写档，成功后刷新外显与整窗 */
+  private async wear(slot: "worn" | "effective") {
+    const level = this.selected;
+    // 「不佩戴」空卡只有佩戴槽有意义（隐藏名牌 / 灵体）；属性生效槽不存在「空」档
+    if (level === 0 && slot === "effective") return;
+    if (await StorageManager.wearGrowth(this.config.kind, slot, level)) {
+      if (slot === "worn") {
+        if (this.config.kind === "title") RoleUIManager.updateTitleShow();
+        else RoleUIManager.updateSoulShow();
+      }
+      this.refresh();
+    }
+  }
+
+  /** 打开时默认选中的档：佩戴档 → 生效档 → 进度档 → 「不佩戴」空卡（都不在链上时） */
+  private defaultSelected(role: Role): number {
+    const worn = this.config.wornOf(role);
+    if (worn > 0 && this.config.chain.some((item) => item.level === worn)) return worn;
+    const effective = this.config.effectiveOf(role);
+    if (effective > 0 && this.config.chain.some((item) => item.level === effective)) return effective;
+    const progress = this.config.progressOf(role);
+    if (progress > 0 && this.config.chain.some((item) => item.level === progress)) return progress;
+    return 0;
+  }
+
+  /** 整体刷新（选中档切换、佩戴成功后调用）：列表 / 动画 / 信息 / 属性对比 / 双按钮全部重建 */
+  private refresh() {
+    this.refreshList();
+    const role = StorageManager.findOnlineRole();
+    if (!role || !this.animationSlot || !this.infoSlot || !this.attributeSlot) return;
+    const layout = this.config.layout;
+    // 中间动画：先销毁旧的再重建（0 = 「不佩戴」空卡，无动画可放）
+    if (this.animationNode && isValid(this.animationNode)) this.animationNode.destroy();
+    this.animationNode = null;
+    const config = this.selected > 0 ? this.config.getLevel(this.selected) : null;
+    if (config) {
+      this.animationNode = this.config.createAnimation(config);
+      this.animationSlot.addChild(this.animationNode);
+    }
+    // 中间信息：名称 / 描述 / 来源行（空卡只有来源行说明「不佩戴」的语义）
+    clearChildren(this.infoSlot);
+    const info = layout.info;
+    if (config) {
+      this.infoSlot.addChild(UiHelper.createLabel("wardrobe_name", config.label, info.name.color, info.name.fontSize, info.name.position, info.name.size));
+      // 描述是长文本：换行 + 定高（position.y 是文字块上边缘）
+      this.infoSlot.addChild(
+        UiHelper.createWrappedLabel("wardrobe_desc", config.description, info.description.color, info.description.fontSize, info.description.lineHeight, info.description.position, info.description.width, undefined, info.description.height),
+      );
+    }
+    // 来源行：金勾图标 + 组合文案（链上位次 + 两槽位状态）
+    const source = UiHelper.createGroupNode("wardrobe_source", info.source.position);
+    const iconSize = info.source.iconSize;
+    const icon = UiHelper.createNode("wardrobe_source_icon", new Vec2(-info.source.size.width / 2 + iconSize / 2, 0), new Size(iconSize, iconSize));
+    drawVectorIcon(icon, icons.growthCheck, new Size(iconSize, iconSize), info.source.iconColor, 1.7);
+    source.addChild(icon);
+    const textLeft = -info.source.size.width / 2 + iconSize + 6;
+    source.addChild(
+      UiHelper.createLabel("wardrobe_source_text", this.sourceText(role), info.source.color, info.source.fontSize, new Vec2(textLeft + (info.source.size.width - iconSize - 6) / 2, 0), new Size(info.source.size.width - iconSize - 6, info.source.size.height), Label.HorizontalAlign.LEFT),
+    );
+    this.infoSlot.addChild(source);
+    // 右侧属性对比：所选档较生效档的差值（生效档不存在时没有基线，只列数值不给差值）
+    clearChildren(this.attributeSlot);
+    this.attributeSlot.addChild(this.attributeList(role));
+    // 双按钮状态（置灰走 grayscale，文案随状态换）
+    this.paintButtons(role);
+  }
+
+  /** 左列表（切页签与整体刷新都走它）：页签过滤 + 空卡 + 全链档 */
+  private refreshList() {
+    const role = StorageManager.findOnlineRole();
+    if (!this.listContent || !role) return;
+    const layout = this.config.layout;
+    clearChildren(this.listContent);
+    // 「不佩戴」空卡（稿 .witem.none）：step「空」、名称按窗给（隐藏名牌 / 灵体）；常亮可选（owned=true 只为不压暗）
+    this.listContent.addChild(
+      GameUiHelper.createWardrobeCard(`${layout.list.name}_none`, layout.noneCard.stepText, layout.noneCard.label, null, true, this.selected === 0, layout.list, () => {
+        if (this.selected === 0) return;
+        this.selected = 0;
+        this.refresh();
+      }, true),
+    );
+    /** 进度档在链上的位置（-1 = 不在链上，按等级号兜底判定「已获得」，同升级弹窗口径） */
+    const progress = this.config.progressOf(role);
+    const currentIndex = this.config.chain.findIndex((item) => item.level === progress);
+    const owned = (item: WardrobeLevelConfig) =>
+      currentIndex >= 0 ? this.config.chain.indexOf(item) <= currentIndex : item.level <= progress;
+    const worn = this.config.wornOf(role);
+    const effective = this.config.effectiveOf(role);
+    const items = this.tab === "all" ? this.config.chain : this.config.chain.filter(owned);
+    items.forEach((item) => {
+      const isOwned = owned(item);
+      // 徽标优先级：佩戴 pill > 生效 pill > 已获得圆点 > 无（未获得）
+      const badge: WardrobeBadge = isOwned && item.level === worn ? "wear" : isOwned && item.level === effective ? "effective" : isOwned ? "dot" : null;
+      this.listContent.addChild(
+        GameUiHelper.createWardrobeCard(`${layout.list.name}_${item.level}`, `${item.level}`, item.label, badge, isOwned, item.level === this.selected, layout.list, () => {
+          // 未获得档不可预览（稿 .witem.locked 的 cursor:not-allowed）：点了不切换
+          if (!isOwned || this.selected === item.level) return;
+          this.selected = item.level;
+          this.refresh();
+        }),
+      );
+    });
+  }
+
+  /** 中栏来源行文案：空卡走固定说明；有档 = 链上位次 + 槽位状态组合 */
+  private sourceText(role: Role): string {
+    const key = this.config.kind === "title" ? "label_wardrobe_source_title" : "label_wardrobe_source_soul";
+    if (this.selected === 0) return getText("label_wardrobe_source_none");
+    const index = this.config.chain.findIndex((item) => item.level === this.selected);
+    const worn = this.config.wornOf(role);
+    const effective = this.config.effectiveOf(role);
+    const state =
+      this.selected === worn && this.selected === effective
+        ? getText("label_wardrobe_state_both")
+        : this.selected === worn
+          ? getText("label_wardrobe_state_worn")
+          : this.selected === effective
+            ? getText("label_wardrobe_state_effective")
+            : this.chainOwned(role, this.selected)
+              ? getText("label_wardrobe_state_owned")
+              : getText("label_wardrobe_state_locked");
+    return getText(key, { index: `${index >= 0 ? index + 1 : this.selected}`, state });
+  }
+
+  /** 所选档是否已获得（按链序，与列表同判定） */
+  private chainOwned(role: Role, level: number): boolean {
+    const progress = this.config.progressOf(role);
+    const currentIndex = this.config.chain.findIndex((item) => item.level === progress);
+    const index = this.config.chain.findIndex((item) => item.level === level);
+    if (index < 0) return false;
+    return currentIndex >= 0 ? index <= currentIndex : level <= progress;
+  }
+
+  /** 右栏属性对比列表：所选档数值 + 较生效档差值（方向三色）；
+   *  选「不佩戴」空卡时列生效档的数值（当前实际在生效的属性，没有差值）；无生效基线时只列空占位 */
+  private attributeList(role: Role) {
+    const layout = this.config.layout;
+    const effectiveLevel = this.config.effectiveOf(role);
+    const effectiveConfig = effectiveLevel > 0 ? this.config.getLevel(effectiveLevel) : null;
+    const shown = this.selected > 0 ? this.config.getLevel(this.selected) : effectiveConfig;
+    const baseline = effectiveLevel > 0 && this.selected !== effectiveLevel ? effectiveConfig : null;
+    const attributesOf = (config: WardrobeLevelConfig | null) => (config ? (config.attributes as unknown as Record<string, number | [number, number]>) : null);
+    const rows = this.config.attributeLabels.map((item) => {
+      const value = attributesOf(shown)?.[item.key];
+      const base = attributesOf(baseline)?.[item.key];
+      if (!shown || value === undefined) return { label: item.label, valueText: "-", diffText: null };
+      if (!baseline || base === undefined) {
+        return { label: item.label, valueText: GameUiHelper.formatSoulAttributeValue(value), diffText: null };
+      }
+      const diff = GameUiHelper.wardrobeDiff(value, base);
+      return {
+        label: item.label,
+        valueText: GameUiHelper.formatSoulAttributeValue(value),
+        diffText: diff.text,
+        diffColor: diff.tone === "up" ? layout.attribute.diffUp : diff.tone === "down" ? layout.attribute.diffDown : layout.attribute.diffFlat,
+      };
+    });
+    return GameUiHelper.createGrowthAttributeList("wardrobe_attribute_list", getText("label_wardrobe_attr_title"), rows, layout.attribute);
+  }
+
+  /** 双按钮状态文案（置灰 = 文案换成已处于该状态的静态词；底板是矢量 Graphics 没有 Sprite 可置灰，同升级弹窗只换文案） */
+  private paintButtons(role: Role) {
+    const layout = this.config.layout;
+    if (this.wearButton) {
+      const label = this.wearButton.getChildByName("wardrobe_wear_button_label")?.getComponent(Label);
+      if (label) {
+        const worn = this.config.wornOf(role);
+        label.string = this.selected === 0 ? layout.actions.wear.hideText : this.selected === worn ? layout.actions.wear.wornText : layout.actions.wear.text;
+      }
+    }
+    if (this.effectiveButton) {
+      const label = this.effectiveButton.getChildByName("wardrobe_effective_button_label")?.getComponent(Label);
+      if (label) {
+        const effective = this.config.effectiveOf(role);
+        label.string = this.selected > 0 && this.selected === effective ? layout.actions.effective.onText : layout.actions.effective.text;
+      }
+    }
+  }
+}

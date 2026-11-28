@@ -38,6 +38,13 @@ export default class GrowthService {
     if (kind === "title") role.title = Number(data.title ?? nextLevel);
     else if (kind === "soul") role.soulOfWar = Number(data.soulOfWar ?? nextLevel);
     else role.rank = Number(data.rank ?? nextLevel);
+    // 双槽位照搬（#1406）：升级会带动「从未手动切换」的佩戴/生效槽跟随到新阶 ——
+    // 不抄的话外显刷新（升级弹窗紧接着 updateTitleShow / updateSoulShow）读到的还是旧档，
+    // 头顶名牌要等 roleUpdate 帧才换新，闪一下旧的再弹回来
+    if (typeof data.titleWorn === "number") role.titleWorn = data.titleWorn;
+    if (typeof data.titleEffective === "number") role.titleEffective = data.titleEffective;
+    if (typeof data.soulWorn === "number") role.soulWorn = data.soulWorn;
+    if (typeof data.soulEffective === "number") role.soulEffective = data.soulEffective;
     // revision 已由 withRevision 壳对齐（下一次落盘不会撞乐观锁）
     // 属性与战斗力不再本地重算（#541 服务端权威）：升级接口已成功 = 服务端在线，
     // 权威值正由 roleUpdate 帧在路上（服务端已重算落库，轮询下一个节拍就推）
@@ -119,6 +126,15 @@ export default class GrowthService {
    * 不需要像称号那样另外调一次外显刷新
    * @returns 是否晋升成功（失败原因已用浮动提示告知）
    */
+  /**
+   * 军衔晋升/授衔（当前在线角色）：扣费与推进在服务端
+   *
+   * 「下一阶」也走统一的链口径（`nextRankUpgrade`）：军衔没有 `upgrade_order`，
+   * 100 阶天然按阶就是链，结果与 `rank + 1` 等价 —— 三条线共用一套写法，少一条特例分支。
+   * 军衔的外显就是头顶那行红字，随 updateUi → RoleUIManager.updateRoleData → RoleDisplay.updateHead 自动刷新，
+   * 不需要像称号那样另外调一次外显刷新
+   * @returns 是否晋升成功（失败原因已用浮动提示告知）
+   */
   static async upgradeRank(): Promise<boolean> {
     const role = RoleCache.findOnlineRole();
     if (!role) return false;
@@ -141,5 +157,30 @@ export default class GrowthService {
       return false;
     }
     return GrowthService.upgradeGrowthOnServer(role, "rank", next.level, "rank_upgrade_tip");
+  }
+
+  /**
+   * 成长线佩戴切换（#1406 双槽位；当前在线角色）：校验与写档在服务端
+   *
+   * 佩戴（外显）与属性生效是两个独立槽位（设计稿 25/26），只切槽位不扣费、不动升级链进度。
+   * 本地不预检「已获得」（链序判定要整条链 + 进度，预检只是省一次往返，服务端校验才是权威；
+   * 未获得的档在总览列表里本来就是置灰的，正常路径点不到）。
+   * 成功后照搬服务端返回的槽位值并刷新外显（佩戴槽变了名牌/灵体立刻跟着换）。
+   * @returns 是否切换成功（失败原因已由请求层弹出）
+   */
+  static async wearGrowth(kind: "title" | "soul", slot: "worn" | "effective", level: number): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    if (!role) return false;
+    const result = await withRevision(role, (revision) => RoleApi.growthWear(role.id, { kind, slot, level, revision }));
+    if (!result) return false;
+    const data = result.data as Record<string, unknown>;
+    if (typeof data.titleWorn === "number") role.titleWorn = data.titleWorn;
+    if (typeof data.titleEffective === "number") role.titleEffective = data.titleEffective;
+    if (typeof data.soulWorn === "number") role.soulWorn = data.soulWorn;
+    if (typeof data.soulEffective === "number") role.soulEffective = data.soulEffective;
+    // revision 已由 withRevision 壳对齐；属性变化由 roleUpdate 帧带回（服务端已重算落库）
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    return true;
   }
 }

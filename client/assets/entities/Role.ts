@@ -80,6 +80,22 @@ export class Role implements BattleAttributes {
   /** 称号等级（0 = 未激活；解锁/升级消耗绑定元宝，见 configs/title；属性加成由服务端重算（roleUpdate 帧下发），解锁后名牌动画常显头顶，见 RoleDisplay.updateTitleShow） */
   title: number = 0;
   /**
+   * 成长线双槽位（#1406）：佩戴（外显）与属性生效各一个槽位，可分别指向不同档位
+   *
+   * 全部归服务端（`POST /roles/:id/growth-wear` 写入，客户端上报被按库覆盖）；
+   * 帧与读档带回，老档缺键时按回落规则兜底（title 系回落 `title` / `soulOfWar`，
+   * 战魂佩戴槽回落旧的 `soulShow` 勾选语义）—— 所以这里的默认值只是形状占位，
+   * 真值永远来自服务端。
+   */
+  /** 称号佩戴槽：头顶名牌外显档（0 = 不佩戴，隐藏名牌；见 RoleDisplay.updateTitleShow） */
+  titleWorn: number = 0;
+  /** 称号属性生效档：属性按这一档算（角色信息里的称号升级仍推进 `title` 进度） */
+  titleEffective: number = 0;
+  /** 战魂佩戴槽：头顶灵体外显档（0 = 不佩戴，隐藏灵体；见 RoleDisplay.updateSoulShow） */
+  soulWorn: number = 0;
+  /** 战魂属性生效档：属性按这一档算（战魂升级仍推进 `soulOfWar` 进度） */
+  soulEffective: number = 0;
+  /**
    * 军衔阶数（0 = 未授衔；晋升消耗绑定元宝，见 configs/rank，共 100 阶）
    * 属性加成由服务端重算（roleUpdate 帧下发）；授衔后军衔名以**红色文字**常显在头顶信息栏血条上方（见 RoleDisplay.updateHead）
    */

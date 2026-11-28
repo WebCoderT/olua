@@ -94,6 +94,13 @@ export const BizCode = {
   GROWTH_BIND_GOLD_NOT_ENOUGH: 20009,
   /** 成长线不可经升级获得（称号渠道为 grant / unavailable 时拒绝升级链扣费） */
   GROWTH_CHANNEL_LOCKED: 20010,
+  /**
+   * 成长线佩戴请求不合法（#1406 双槽位）
+   *
+   * 目标档不在成长链上 / 链序越过进度（尚未获得）/ 属性生效档为 0 ——
+   * 佩戴（外显）与属性生效的切换都走同一个码，拒绝原因在 message 里说清。
+   */
+  GROWTH_WEAR_INVALID: 20042,
   /** 商城购买绑定元宝不足 */
   MALL_BIND_GOLD_NOT_ENOUGH: 20011,
   /** 商城购买背包已满（装备不可叠加，每件占一格，网格内没有空格） */
