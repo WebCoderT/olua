@@ -109,9 +109,13 @@ export class Game extends Component {
   @property({ type: Prefab })
   messageLogPrefab: Prefab | null = null;
 
-  /** 聊天窗 prefab（#1361：左下常驻窗骨架，经 BottomBar 转交给 ChatDialog） */
+  /** 聊天窗 prefab（#1416：整扇窗静态件都在 prefab，经 BottomBar 转交给 ChatDialog） */
   @property({ type: Prefab })
   chatBoxPrefab: Prefab | null = null;
+
+  /** 聊天消息行 prefab（#1416：时间戳/发送者/正文三列，每条消息实例化一份） */
+  @property({ type: Prefab })
+  chatMessageRowPrefab: Prefab | null = null;
 
   /** 成长线入口单按钮 prefab（#1387：通用胶囊样式一份，运行时按 entries 配置传名称+图标实例化 N 份） */
   @property({ type: Prefab })
@@ -402,7 +406,7 @@ export class Game extends Component {
     this.screenClickInput = new ScreenClickInput(this.roleDisplay);
     this.cursorInput = new CursorInput();
     // 初始化底部栏（其内部自行组装功能按键区/血球/经验条/快捷键栏，并持有各弹窗）
-    this.bottomBar = new BottomBar(role, this.bottomBarPrefab!, this.chatBoxPrefab!, this.growthEntryPrefab);
+    this.bottomBar = new BottomBar(role, this.bottomBarPrefab!, this.chatBoxPrefab!, this.growthEntryPrefab, this.chatMessageRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI */

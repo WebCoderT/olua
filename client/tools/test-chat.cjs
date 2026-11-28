@@ -237,6 +237,14 @@ try {
   check(/instantiate\(this\.chatPrefab\)/.test(clientDialog) && !/layout\.position\b/.test(clientDialog), "聊天窗停靠位在 prefab 根节点上（#1361：代码只 instantiate，不读 chatDialogLayout.position 重摆）");
   check(/openChatBox\(true\)/.test(clientGame) && /offGuideChange/.test(clientGame), "组合根：引导不可见时自动开聊天窗，走完/跳过引导补开，离场退订");
 
+  // #1416：常驻聊天不被 ESC 关闭 + 元素内容 prefab 化
+  check(/LayerManager\.addToUILayer\(this\.dialog\)/.test(clientDialog) && !/addDialogToUILayer/.test(clientDialog), "聊天窗走 addToUILayer 不进弹窗清单（#1408 的 ESC 关顶窗与点击置顶都不适用常驻窗）");
+  check(/instantiate\(this\.messageRowPrefab\) as Node/.test(clientDialog), "消息行来自 ChatMessageRow.prefab（时间戳/发送者/正文三列，#1416）");
+  check(/messageRowPrefab 未注入/.test(clientDialog), "messageRowPrefab 缺注入时告警退化（不整窗挂掉）");
+  check(/chatBoxPrefab\.nodes\.(tabsAnchor|messageAnchor|chip|inputFrame|sendButton|backButton)/.test(clientDialog), "窗体静态件（页签/输入行）按 chatBoxPrefab 契约从 prefab 取节点");
+  check(/chatMessageRowPrefab\.nodes\.time/.test(clientDialog), "消息行三列按 chatMessageRowPrefab 契约取节点");
+  check(/applyDefaultFont/.test(clientDialog), "prefab 序列化 Label 是系统字体，接线时注入全局默认字体（#1387 口径）");
+
   //#endregion
 
   // 窗内几何（选人行/输入行的像素摆放与字号适配）属于显示效果：改配置后靠人眼看，不做断言
