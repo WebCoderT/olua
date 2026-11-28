@@ -78,13 +78,13 @@ export default class BottomBar extends Node {
   /** 成长线入口行（称号 / 元神，#1381：prefab 化的两颗胶囊，悬在功能按键排正上方） */
   private growthEntries: GrowthEntries | null = null;
 
-  constructor(role: Role, prefab: Prefab, chatPrefab: Prefab, growthPrefab: Prefab | null = null) {
+  constructor(role: Role, prefab: Prefab, chatPrefab: Prefab, growthPrefab: Prefab | null = null, chatRowPrefab: Prefab | null = null) {
     super("bottom_bar");
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
     RoleUIManager.registerBagDialog(this.bagDialog);
     // 聊天窗的 prefab 由 Game 一并注入（聊天窗自身也是 prefab 化的，#1361）
-    this.chatDialog = new ChatDialog(chatPrefab);
+    this.chatDialog = new ChatDialog(chatPrefab, chatRowPrefab);
     if (!prefab) {
       console.warn("[bottom-bar] prefab 未注入：请确认 Game 场景的 bottomBarPrefab 字段已绑定");
       return;
