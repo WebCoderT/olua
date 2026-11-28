@@ -101,7 +101,9 @@ export default class NpcDialog {
     // UILayer 以屏幕中心为原点（见 LayerManager.initLayer）；面板锚点 0.5/0.5，
     // 因此 y = -设计半屏 + 面板半高，正好贴底边。宽度沿用 prefab，代码不覆写。
     node.setPosition(0, -designResolution.height / 2 + height / 2, 0);
-    LayerManager.addToUILayer(node);
+    // 登记进弹窗清单（#1408）：参与「ESC 关最上层弹窗」的排序（不再自己监听 ESC，
+    // 与其它弹窗同一条关闭路径 —— 有更上层弹窗开着时先关那个，再按一次才轮到对话条）
+    LayerManager.addDialogToUILayer(node);
     blockClickThrough(node);
 
     const nodes = npcDialogLayout.nodes;
@@ -117,6 +119,11 @@ export default class NpcDialog {
     }
     node.once(Node.EventType.NODE_DESTROYED, () => {
       input.off(Input.EventType.KEY_DOWN, NpcDialog.onKeyDown, NpcDialog);
+      // 状态清理由销毁钩子统一兜底：close() 与 ESC/× 等外部销毁（LayerManager.closeTopDialog
+      // 不走 close()）都会经过这里，翻页与任务快捷状态不会残留到下一次对话
+      NpcDialog.pages = [];
+      NpcDialog.actions = [];
+      NpcDialog.busy = false;
       if (NpcDialog.node === node) NpcDialog.node = null;
     });
     input.on(Input.EventType.KEY_DOWN, NpcDialog.onKeyDown, NpcDialog);
@@ -143,9 +150,9 @@ export default class NpcDialog {
     return name;
   }
 
+  /** 全局键盘按下：ENTER 翻页。ESC 关窗归 LayerManager.closeTopDialog（#1408），这里不再抢 */
   private static onKeyDown(event: EventKeyboard): void {
     if (event.keyCode === KeyCode.ENTER) NpcDialog.advance();
-    if (event.keyCode === KeyCode.ESCAPE) NpcDialog.close();
   }
 
   private static advance(): void {
