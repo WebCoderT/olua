@@ -65,16 +65,6 @@ deploy.env
 *.pem
 admin/tsconfig.tsbuildinfo
 
-# 散帧归档（~40GB，仅本机留底，永不入库；见 #288）
-_loose_frames_archive/
-
-# 本机待办清单（只给自己看，不入库）
-/TODO-FOR-USER.md
-
-# 官网截图的原始大图（PNG，单张 2MB+）—— 站点只用压缩后的 jpg，
-# 原图留本机备查即可，别把 40MB 截图塞进 PUBLIC 仓库
-/_screenshots_src/
-
 #//////////////////////////
 # 本地数据库（玩家账号 / 密码哈希 / 角色存档 / 审计日志 / 世界怪物实例）
 #   **绝不进版本库**：仓库是 PUBLIC，提交一次 hash 就永久留在 git 历史里。
@@ -90,5 +80,4 @@ server/*.db
 server/*.db-wal
 server/*.db-shm
 
-# 真彩地图源素材（~GB 级 .map + WIL/WIX + 缩略图，仅本机留底，转换产物进 client/resources）
-/原始地图/
+/整理后的所有数据/
