@@ -27,8 +27,22 @@ export const uiLogin = (name: string) => `ui/login/${name}`;
 export const uiCreateRole = (name: string) => `ui/create-role/${name}`;
 /** resources/effect：特效图集（border / background / light / skill / status / aura / select / upgrade） */
 export const effectImage = (name: string) => `effect/${name}`;
-/** resources/map/<地图id>/preview：地图预览图（小地图弹窗底图，每个地图文件夹下一张） */
-export const mapPreviewImage = (id: string) => `map/${id}/preview`;
+/**
+ * resources/map/<资源目录>/preview：地图预览图（HUD 小地图 / 地图预览弹窗底图）
+ *
+ * 入参是**资源路径**（`map/<目录>/<目录>`，即快照里的 `src`，取法见 `configs/game-config`
+ * 的 `mapSrcOf`）——**目录不一定是地图 id**：#1401 起派生图可以指向别的 TMX 目录
+ * （例：地图 id `00001`、资源目录 `40`，磁盘上只有 `map/40/preview.jpg`）。
+ *
+ * 传裸 id 时按 `map/<id>/preview` 兜底 —— 快照还没到（直接开 Game 场景 / 老服务端不带 src）
+ * 时出厂图（id 与目录同名）照旧能显示，与改动前逐字一致。
+ */
+export const mapPreviewImage = (srcOrId: string) => {
+  const trimmed = srcOrId.replace(/\/+$/, "");
+  if (!trimmed) return "";
+  const cut = trimmed.lastIndexOf("/");
+  return cut > 0 ? `${trimmed.slice(0, cut)}/preview` : `map/${trimmed}/preview`;
+};
 /** resources/ui/avatar：角色头像（按「职业-性别」取图） */
 export const avatarImage = (occupation: string, sex: string) => `ui/avatar/${occupation}-${sex}`;
 /** 选角界面的角色站立帧动画图集（按「职业-性别」取图；未选中时循环播放） */

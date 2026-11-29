@@ -151,6 +151,7 @@ export {
   levelScrollRange,
   levelScrollText,
   mapPreview,
+  mapPreviewDir,
   maxStackOf,
   moneyItemAmount,
   moneyItemIcon,

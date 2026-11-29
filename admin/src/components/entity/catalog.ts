@@ -11,6 +11,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import { mapSummary } from "../../api/mapCatalog";
 import {
   drugIcon,
   drugIds,
@@ -270,7 +271,9 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
       return icon ? { icon } : {};
     }
     case "map": {
-      const preview = mapPreview(id);
+      // 预览图目录取名录里的资源路径（#1493）：派生图 id 不是目录名（id 00001 / 目录 40）。
+      // 名录还没拉到时回落裸 id —— 出厂图 id 与目录同名，显示不受影响
+      const preview = mapPreview(mapSummary(id)?.src || id);
       return preview ? { icon: preview, ext: "jpg" } : {};
     }
     case "monster": {
