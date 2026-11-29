@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore, useState } from "react";
 import type { DrawPoint } from "./MapCanvas";
 import type { MapDetail, MapNpc } from "../../api";
-import { mapsApi, PERMISSION } from "../../api";
+import { gameDataVersion, mapsApi, PERMISSION, refreshGameData, subscribeGameData } from "../../api";
 import { hasPermission } from "../../store/session";
 import { toastSuccess } from "../../store/toast";
 import { ConfirmDialog } from "../ConfirmDialog";
@@ -55,6 +55,9 @@ export function NpcPointFormDialog({
   onSaved: (message: string) => void;
 }) {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
+  // #1452：字典本会话内可能被 NPC 配置页改过 —— 订阅版本号，重拉落地后这里重渲，
+  // `entityOptions("npc")` 的缓存按版本作废重建，清单就是最新的
+  useSyncExternalStore(subscribeGameData, gameDataVersion);
   const npcOptions = entityOptions("npc");
   const [npcId, setNpcId] = useState("");
   const [x, setX] = useState("0");
@@ -72,6 +75,8 @@ export function NpcPointFormDialog({
    */
   useEffect(() => {
     if (!open) return;
+    // 每次打开都重拉一份快照（#1452）：拉取期间旧清单照常显示，落地后版本号 +1 触发重渲
+    void refreshGameData();
     const at = point ? tiledPointOf(point) : draft;
     setX(String(round(at?.x ?? 0)));
     setY(String(round(at?.y ?? 0)));

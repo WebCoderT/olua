@@ -170,6 +170,20 @@ export function gameDataLoaded(): boolean {
   return loaded;
 }
 
+/**
+ * 强制重拉一份快照（#1452：地图摆 NPC 的选择弹窗每次打开都要最新的 npcs 清单）
+ *
+ * 与 `ensureGameData` 的分工：ensure 只保证「有」，这个保证「新」—— 用于「弹窗打开的
+ * 瞬间，清单可能刚被别的页面改过」的场景（先在 NPC 配置页新增一个 NPC，再开地图摆点，
+ * 字典里还没有它）。落地后版本号 +1：订阅者重渲，`entityOptions` 的缓存按版本作废重建。
+ *
+ * 拉取期间旧清单照常显示（不挡操作），拉完静默换新 —— 与 ensure 同样失败静默。
+ */
+export function refreshGameData(): Promise<void> {
+  loaded = false;
+  return ensureGameData();
+}
+
 /** 把快照索引成查表用的 Map / 数组（顺序一并在这一次算好，避免每处调用各排一遍） */
 function index(data: GameConfigSnapshot): void {
   variants = new Map(data.equipments.map((row) => [row.id, row]));
