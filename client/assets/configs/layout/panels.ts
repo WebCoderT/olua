@@ -37,7 +37,7 @@ export const equipmentSlotLayout = {
    *
    * 几何按 06-role-info 稿的五列结构落（面板 660×520，原点在弹窗中心）：
    * 左装备列 -286 / 内观（服务端 `equip_in_aligns` 的 inPosition，客户端不摆）/ 右装备列 55 /
-   * 属性列 165 / 六入口列 285。**内观是服务端对齐数据，这里不参与重排** ——
+   * 属性列 165 / 入口列 285。**内观是服务端对齐数据，这里不参与重排** ——
    * 衣服中心实测在 x -75~-153，人物本体约占 -190~10，与两列都不会压住。
    * 底部三格（衣服 / 其他1 / 其他2）原在旧版底边横排，稿没有这一列，改放到内观列底部
    * （人物脚下），三格 170×50 与左右两列纵向错开。
@@ -145,7 +145,7 @@ export const warehouseGridLayout = {
  * 列宽按 06-role-info 稿（158）；高度是算出来的：1 个标题 + N 行（N 取 `goodShowAttributesLabel` 条目数）
  *   高度 = 2×padding + titleHeight + N×rowHeight + N×spacing
  * 当前 2×8 + 14 + 8×18 + 8×4 = 206 → 底边 y = 205 - 206 = -1。
- * #1059 起六入口整体挪到最右一列（x 285），属性列与入口列不再纵向争位置（旧版要卡「底边不能让按钮」）。
+ * #1059 起入口整体挪到最右一列（x 285），属性列与入口列不再纵向争位置（旧版要卡「底边不能让按钮」）。
  */
 export const roleAttributeListLayout = {
   name: "role_attributes",

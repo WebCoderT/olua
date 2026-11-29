@@ -174,7 +174,7 @@ export const mapPreviewDialogLayout = {
 /**
  * 角色信息弹窗（06-role-info 稿）
  *
- * 面板 660×520：五列结构 = 左装备列 / 内观 / 右装备列 / 属性列 / 六入口列
+ * 面板 660×520：五列结构 = 左装备列 / 内观 / 右装备列 / 属性列 / 入口列
  * （装备列与属性列的几何在 layout/panels，内观是服务端 `equip_in_aligns` 的对齐数据，不在这里摆）。
  */
 
