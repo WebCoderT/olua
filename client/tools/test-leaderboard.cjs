@@ -118,6 +118,74 @@ try {
   );
   check(/leaderboard\/:board\/me/.test(serverController) === false && /@Get\(":board\/me"\)/.test(serverController), "me 路由声明在 :board 之前（否则会被通配吃掉）");
   check(/assertBoard\(board\)/.test(serverController), "非法榜走 assertBoard（40000 + 列出可选值）");
+
+  console.log("\n— H. UI 全部 prefab 化（#1474）：骨架/页签/榜单行 instantiate，代码只写文案 —");
+
+  /** uuid → prefab JSON 里组件 __type__ 的压缩形式（与 Cocos 编辑器同算法） */
+  const compressUuid = (u) => {
+    const KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const s = u.replace(/-/g, "");
+    let r = s.slice(0, 5);
+    for (let i = 5; i < 32; i += 3) {
+      const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+      r += KEYS[(a << 2) | (b >> 2)];
+      r += KEYS[((b & 3) << 4) | c];
+    }
+    return r;
+  };
+  const uuidOf = (rel) => JSON.parse(read(rel)).uuid;
+  /** #1391 接线契约：节点 PrefabInfo / 组件 CompPrefabInfo 齐全、每个 Info 入度 = 1（编辑器 instantiate 不崩的底线） */
+  const checkWiring = (label, objs) => {
+    const indegree = {};
+    for (const o of objs) {
+      if (o.__type__ === "cc.Node") {
+        check(!("__prefab" in o), `${label}：节点不占用组件的 __prefab 字段`);
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(!!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId, `${label}：节点都接线到 PrefabInfo`);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (o.__type__ !== "cc.Prefab" && "node" in o) {
+        check(!("_prefab" in o), `${label}：组件不占用节点的 _prefab 字段`);
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(!!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId, `${label}：组件都接线到 CompPrefabInfo`);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") check(indegree[idx] === 1, `${label}：每份接线 Info 的入度 = 1`);
+    }
+  };
+  const readPrefab = (rel) => JSON.parse(read(rel));
+
+  const frameCompUuid = compressUuid(uuidOf("assets/ui/components/dialogs/LeaderboardFrame.ts.meta"));
+  const selfRowCompUuid = compressUuid(uuidOf("assets/ui/components/dialogs/LeaderboardSelfRow.ts.meta"));
+  const rowCompUuid = compressUuid(uuidOf("assets/ui/components/dialogs/LeaderboardRow.ts.meta"));
+  const framePrefab = readPrefab("assets/ui/prefabs/dialogs/LeaderboardFrame.prefab");
+  const rowPrefab = readPrefab("assets/ui/prefabs/dialogs/LeaderboardRow.prefab");
+  checkWiring("LeaderboardFrame.prefab", framePrefab);
+  checkWiring("LeaderboardRow.prefab", rowPrefab);
+  const frameComp = framePrefab.find((o) => o.__type__ === frameCompUuid);
+  const selfRowComp = framePrefab.find((o) => o.__type__ === selfRowCompUuid);
+  const rowComp = rowPrefab.find((o) => o.__type__ === rowCompUuid);
+  check(!!frameComp, "LeaderboardFrame.prefab 挂 LeaderboardFrame 组件");
+  check(!!frameComp && !!frameComp.summaryLabel && !!frameComp.selfRow && !!frameComp.listSlot, "骨架组件接齐小结 / 我的名次条 / 列表锚点三件");
+  check(!!selfRowComp && !!selfRowComp.selfLabel, "我的名次条挂 LeaderboardSelfRow 组件并接住文字");
+  check(!!rowComp && !!rowComp.rankLabel && !!rowComp.nameLabel && !!rowComp.metaLabel, "榜单行组件接齐 rank / name / meta 三列文字");
+
+  // 弹窗只 instantiate + 写文案：tab-kit 的代码路径与手拼行工厂不再出现在排行榜
+  check(/TabStrip\.getPrefab\(\)/.test(dialog) && /tabStrip\.build/.test(dialog) && /tabStrip\.paint/.test(dialog), "页签条走 TabStrip.prefab（build + 首绘 paint）");
+  check(/LeaderboardFrame\.getPrefab\(\)/.test(dialog) && /LeaderboardRow\.getPrefab\(\)/.test(dialog), "静态骨架与榜单行走各自的 getPrefab + instantiate");
+  check(/\.apply\(layout\.row,/.test(dialog), "榜单行外观由 layout.row 经 apply 覆写（configs 是唯一来源）");
+  check(!/createTabStrip|paintTabStrip|createRoundedPanel/.test(dialog), "排行榜不再走 tab-kit 的代码路径（手拼两态页签 / 手画行底）");
+
+  // Game 场景注入对账（DialogFrame 同款：@property 字段 ↔ scene 绑定 uuid ↔ prefab meta）
+  check(/@property\(\{ type: Prefab \}\)\s*\n\s*leaderboardFramePrefab/.test(game) && /@property\(\{ type: Prefab \}\)\s*\n\s*leaderboardRowPrefab/.test(game), "Game 有两个排行榜 prefab 的 @property 字段");
+  check(/LeaderboardFrame\.setPrefab\(this\.leaderboardFramePrefab\)/.test(game) && /LeaderboardRow\.setPrefab\(this\.leaderboardRowPrefab\)/.test(game), "Game.start 把两个 prefab 注入组件静态引用");
+  const scene = read("assets/scenes/Game.scene");
+  check(
+    new RegExp(`"leaderboardFramePrefab":\\s*\\{\\s*"__uuid__": "${uuidOf("assets/ui/prefabs/dialogs/LeaderboardFrame.prefab.meta")}"`).test(scene) &&
+      new RegExp(`"leaderboardRowPrefab":\\s*\\{\\s*"__uuid__": "${uuidOf("assets/ui/prefabs/dialogs/LeaderboardRow.prefab.meta")}"`).test(scene),
+    "Game.scene 绑定的 uuid 与 prefab meta 一致",
+  );
 } catch (error) {
   console.log(`\n[!!] 脚本异常：${error && error.stack ? error.stack : error}`);
   process.exitCode = 1;

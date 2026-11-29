@@ -467,30 +467,22 @@ export const leaderboardDialogLayout = {
   title: "排 行 榜",
   eyebrow: "荣誉",
   size: new Size(600, 540),
-  /** 页签（三枚 96 宽 + 6 间距，整行居中；头部下沿 225 − 半行高 16 = 209） */
+  /**
+   * 页签条（#1474 起走 TabStrip.prefab + TabItem.prefab，#1417 口径）：
+   * 条内居中排布，条根摆到 columns 首尾中点；单颗尺寸与两态配色/字号归 TabItem.prefab
+   * 的 @property（组件库单一来源，#1422），这里只留条根摆位。
+   */
   tabs: {
     y: 209,
-    size: new Size(96, 32),
     columns: [-102, 0, 102],
-    radius: T.radius.r2,
-    activeFill: T.gold[4],
-    activeText: T.surface[3],
-    idleFill: T.surface[2],
-    idleText: T.text[1],
-    idleBorder: T.surface[3],
-    fontSize: T.fontSize.f14,
   },
-  /** 顶部小结（共几人上榜 + 这份快照的时刻；稿 `.rsum` 在页签下居中） */
+  /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
   summary: {
-    position: new Vec2(0, 175),
-    size: new Size(556, 20),
-    fontSize: T.fontSize.f11,
-    color: T.text[4],
     /** 「刚刚更新」的界线（毫秒）：快照比这个还新就不写时分 */
     freshMs: 60_000,
   },
-  /** 榜单列表（稿 `.rlist` 330 高，中心 -10） */
-  list: { name: "leaderboard_list", position: new Vec2(0, -10), size: new Size(556, 330) },
+  /** 榜单列表：滚动区挂 LeaderboardFrame.prefab 的 list_slot 锚点（摆位/尺寸在 prefab，#1474） */
+  list: { name: "leaderboard_list", size: new Size(556, 330) },
   /** 一条名次：名次（左）+ 名字 + 关键数值（右）；稿 `.rrow` 46 高 */
   row: {
     size: new Size(552, 46),
@@ -520,16 +512,6 @@ export const leaderboardDialogLayout = {
     /** 我自己那一行的底色与边框（滚到哪都认得出来） */
     selfFill: T.surface[3],
     selfBorder: T.gold[4],
-  },
-  /** 底部固定的「我的名次」条（稿 `.rself` 42 高，列表底 -175 − 10 − 21 = -206） */
-  selfRow: {
-    position: new Vec2(0, -206),
-    size: new Size(552, 42),
-    fill: T.surface[2],
-    border: T.gold[2],
-    radius: T.radius.r2,
-    textFontSize: T.fontSize.f11,
-    textColor: T.gold[4],
   },
   /** 页脚（稿 15-rank 的 .panel-foot） */
   foot: dialogFootLayout(new Size(600, 540), 250),

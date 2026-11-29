@@ -18,6 +18,8 @@ import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import TabStrip from "./components/dialogs/TabStrip";
+import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
+import LeaderboardRow from "./components/dialogs/LeaderboardRow";
 import ToneButton from "./components/common/ToneButton";
 import GlassPanel from "./components/common/GlassPanel";
 import Badge from "./components/common/Badge";
@@ -158,6 +160,15 @@ export class Game extends Component {
   tabStripPrefab: Prefab | null = null;
 
   /**
+   * 排行榜弹窗 prefab（#1474）：静态骨架（顶部小结 + 我的名次条 + 列表锚点）与榜单行。
+   * start 时注入给 LeaderboardFrame / LeaderboardRow；页签条走 tabStripPrefab。
+   */
+  @property({ type: Prefab })
+  leaderboardFramePrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  leaderboardRowPrefab: Prefab | null = null;
+
+  /**
    * 组件库基础件 prefab（#1422）：矢量底板按钮（tone 五档）与玻璃底板，
    * start 时注入给 ToneButton / GlassPanel；先在称号总览弹窗接入验证，
    * 推广完成后删除 createToneButton / createGlassPlate / createRoundedPanel / createGrowthCenter 旧工厂。
@@ -240,6 +251,8 @@ export class Game extends Component {
     DialogFoot.setPrefab(this.dialogFootPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
+    LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
+    LeaderboardRow.setPrefab(this.leaderboardRowPrefab);
     ToneButton.setPrefab(this.toneButtonPrefab);
     GlassPanel.setPrefab(this.glassPanelPrefab);
     Badge.setPrefab(this.badgePrefab);
