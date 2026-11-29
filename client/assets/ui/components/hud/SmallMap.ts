@@ -33,8 +33,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * - 标题条（.map-head）：图名（gold-5）+「· N 线」副文字（text-4，分线图才显示）+ 下拉箭头
  * - 功能入口 rail（.map-rail）：面板左外侧的 2 列网格，7 个文字按钮
  *   （世界/线路/排行榜/成就/消息+红点/设置/声音；#1310 起由描边图标改为直接写功能名）
- * - 地图区域（.map-view）：280×170 视口 —— 径向底色 + 22px 网格 + 真实底图 preview.jpg（opacity .5）
- *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）+ 内暗角
+ * - 地图区域（.map-view）：280×170 视口 —— 真实底图 preview.jpg（opacity .5）
+ *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
  * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`（排行榜/线路在 rail 里，不在这）
  * 位置、尺寸与配色全部来自 configs/hudLayout.smallMap
  * 地图区域上实时绘制坐标点：角色白点（带外环）固定在内容区中心（底图随之平移，故点位下方永远是角色真实所在位置），
@@ -297,12 +297,13 @@ export default class SmallMap extends Node {
   }
 
   /**
-   * 中部：地图内容区（稿 .map-view：径向底色 + 网格 + 真实底图视口 + 坐标点 + 内暗角）
+   * 中部：地图内容区（稿 .map-view：底图视口 + 网格 + 坐标点）
    *
-   * #1471：静态视觉层（视口 / 占位底 / 底图节点 / 薄纱 / 网格 / 视口发丝框 / 坐标点层 /
-   * 内暗角 / 路线层）**全部烘进 prefab** —— 编辑器打开即完整效果，配色与占位图在检查器改。
+   * #1471：静态视觉层烘进 prefab；#1475 起按用户编辑后的版本接线 ——
+   * 视口 / 底图 / 网格 / 路线层 / 坐标点层在 prefab 里（底图默认绑 smallmap-placeholder.jpg，
+   * 运行时按当前地图换图），占位径向底 / 薄纱 / 视口发丝框 / 内暗角四层已删。
    * 这里只做「接线 + 兜底」（#1436 降级范式）：按 smallMapPrefab.nodes 查节点复用，
-   * 查不到（旧 prefab / 缺件）才走旧工厂重建，两条路渲染顺序与配色逐值一致。
+   * 查不到（旧 prefab / 缺件）才走旧工厂重建；**prefab 为唯一来源，用户删掉的层不在运行时加回来**。
    * 动态数据照旧由 update 系列逐帧写入：底图 spriteFrame / 尺寸 / 缩放 / 位置、坐标点、路线。
    */
   private createMapArea(anchor: Node) {
@@ -324,11 +325,6 @@ export default class SmallMap extends Node {
       anchor.addChild(this.mapView);
     }
     if (!this.mapView.getComponent(Mask)) this.mapView.addComponent(Mask);
-    // 径向底色（稿 .map-view 的 background）：放在视口**内部** —— 画在外面时半径 125 的径向圆
-    // 会溢出面板下沿、还会盖住标题条（第一版踩过）；视口 Mask 顺带把它裁齐
-    if (!of(paths.placeholder)) {
-      this.mapView.addChild(GameUiHelper.createSmallMapBackdrop("small_map_placeholder", new Vec2(), layout.contentSize, view.backdrop));
-    }
     const imageNode = of(paths.image);
     if (imageNode) {
       this.mapImage = imageNode.getComponent(Sprite);
@@ -341,12 +337,6 @@ export default class SmallMap extends Node {
       mapImage.addComponent(UIOpacity).opacity = view.imageOpacity;
       this.mapView.addChild(mapImage);
     }
-    // 压暗薄纱（稿地形底接近纯黑，半透明实拍图还要再压一层才到同一亮度）
-    if (!of(paths.scrim)) {
-      const scrim = view.scrim.color.clone();
-      scrim.a = view.scrim.alpha;
-      this.mapView.addChild(GameUiHelper.createSmallMapScrim("small_map_scrim", new Vec2(), layout.contentSize, scrim));
-    }
     // 22px 网格：画在底图之上（见 createSmallMapGrid 注释）
     if (!of(paths.grid)) {
       this.mapView.addChild(GameUiHelper.createSmallMapGrid("small_map_grid", new Vec2(), layout.contentSize, view.grid));
@@ -355,22 +345,11 @@ export default class SmallMap extends Node {
     const routeNode = of(paths.route);
     this.routeGraphics = routeNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.contentSize);
     if (!routeNode) this.mapView.addChild(this.routeGraphics.node);
-    // 内容区发丝线（稿 `.map-view{border:1px solid var(--line-1)}`）：底图是满幅贴图，
-    // 没有这一圈线时地图和面板之间是「硬切」，看不出视口边界 —— prefab 里是 VectorPlate 序列化件
-    if (!of(paths.frame)) {
-      const frame = GameUiHelper.createGlassPlate("small_map_view_frame", layout.contentSize, T.radius.r2, view.border, T.overlay.transparent);
-      frame.setPosition(0, 0, 0);
-      anchor.addChild(frame);
-    }
     // 坐标点绘制层（角色白点/怪物红点画在内容区尺寸的矩形内，中心与地图中心一致；在视口之上，故点位永远盖在底图上）
     const dotsNode = of(paths.dots);
     this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.contentSize);
     if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
     else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
-    // 内暗角（稿 .vign：inset 26px 黑 .75）：盖在点位之上，边缘渐暗 —— 层叠描边近似
-    if (!of(paths.vignette)) {
-      anchor.addChild(GameUiHelper.createSmallMapVignette("small_map_vignette", new Vec2(), layout.contentSize, view.vignette));
-    }
     // 点击地图区域打开小地图弹窗（整图预览：左键寻路 / 右键传送）；点位层盖在底图上，点击由它接收
     bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
   }
