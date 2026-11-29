@@ -1,14 +1,17 @@
-import { Label, Node, ScrollView, Size, Vec2, instantiate, isValid } from "cc";
+import { Label, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import UiHelper from "../../helpers/UiHelper";
+import { blockClickThrough } from "../../utils/input/UiHit";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/layout/icons";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
 import TabStrip from "./TabStrip";
-import { buttonTone } from "../../../configs/layout/sizes";
+import GlassPanel from "../common/GlassPanel";
+import ToneButton from "../common/ToneButton";
+import type { ToneKey } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { titleWardrobeLayout } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -78,6 +81,39 @@ export class GrowthWardrobeDialog {
 
   constructor(private readonly config: GrowthWardrobeConfig) {}
 
+  /** 组件库基础件（#1422）：玻璃底板 instantiate——位置/尺寸调用方给，配色归 GlassPanel.prefab 的 @property */
+  private makeGlassPanel(name: string, spec: { position: Vec2; size: Size }): Node {
+    const prefab = GlassPanel.getPrefab();
+    if (!prefab) {
+      throw new Error("GlassPanel.prefab 未注入：请确认 Game 场景 Game 组件的 glassPanelPrefab 字段已绑定（#1422）");
+    }
+    const node = instantiate(prefab);
+    node.name = name;
+    node.setPosition(spec.position.x, spec.position.y, 0);
+    node.getComponent(UITransform)!.setContentSize(spec.size.width, spec.size.height);
+    return node;
+  }
+
+  /** 组件库基础件（#1422）：tone 按钮 instantiate——档位/尺寸/文案调用方给，配色归 ToneButton.prefab 的 tone 映射 */
+  private makeToneButton(name: string, text: string, position: Vec2, size: Size, fontSize: number, tone: ToneKey): Node {
+    const prefab = ToneButton.getPrefab();
+    if (!prefab) {
+      throw new Error("ToneButton.prefab 未注入：请确认 Game 场景 Game 组件的 toneButtonPrefab 字段已绑定（#1422）");
+    }
+    const node = instantiate(prefab);
+    node.name = name;
+    node.setPosition(position.x, position.y, 0);
+    node.getComponent(UITransform)!.setContentSize(size.width, size.height);
+    const button = node.getComponent(ToneButton)!;
+    button.fontSize = fontSize;
+    button.setTone(tone);
+    button.setText(text);
+    // 鼠标通道命中拦截：ToneButton.start 里也拦（组件自足），这里显式再拦一次是幂等的
+    // （blockClickThrough 对同一节点只登记一次），也让点击穿透审计在调用点可见（旧 createPlateButton 同款）
+    blockClickThrough(node);
+    return node;
+  }
+
   /** 打开弹窗（默认选中当前佩戴档；没佩戴时停在当前生效档，再没有则「不佩戴」空卡） */
   open() {
     const layout = this.config.layout;
@@ -88,8 +124,8 @@ export class GrowthWardrobeDialog {
     dialog.addChild(
       GameUiHelper.createDialogFoot("wardrobe_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
     );
-    // 中栏容器（稿 .wcenter：边框 + 深底，垫在动画与文字之下）
-    dialog.addChild(GameUiHelper.createGrowthCenter("wardrobe_center", layout.center));
+    // 中栏容器（稿 .wcenter：#1422 起玻璃底板来自 GlassPanel.prefab，配色归 prefab 的 @property）
+    dialog.addChild(this.makeGlassPanel("wardrobe_center", layout.center));
     // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabStrip.prefab 骨架
     // （条根摆位 = 布局 columns 首尾中心的中点，条内居中排布正好落回原 columns），其余走 tab-kit 代码路径
     const wardrobeTabs = ["all", "owned"] as const;
@@ -106,9 +142,7 @@ export class GrowthWardrobeDialog {
       const columns = layout.tabs.columns;
       stripNode.setPosition((columns[0] + columns[columns.length - 1]) / 2, layout.tabs.y, 0);
       this.tabStrip = stripNode.getComponent(TabStrip)!;
-      const built = this.tabStrip.build<"all" | "owned">({ tabs: wardrobeTabs, texts: tabTexts, namePrefix: layout.list.name, onSelect: (tab) => this.selectTab(tab) });
-      this.tabNodes = built.nodes;
-      this.tabLabels = built.labels;
+      this.tabStrip.build<"all" | "owned">({ tabs: wardrobeTabs, texts: tabTexts, namePrefix: layout.list.name, onSelect: (tab) => this.selectTab(tab) });
       dialog.addChild(stripNode);
     } else {
       const { nodes, labels } = createTabStrip(dialog, layout.list.name, wardrobeTabs, tabTexts, layout.tabs, (tab) => this.selectTab(tab));
@@ -131,10 +165,10 @@ export class GrowthWardrobeDialog {
     this.attributeSlot = UiHelper.createGroupNode("wardrobe_attribute_slot", layout.attribute.position);
     dialog.addChild(this.attributeSlot);
     dialog.addChild(GameUiHelper.createGrowthCostDivider("wardrobe_action_divider", { leftX: layout.actions.divider.leftX, rightX: layout.actions.divider.rightX, line: { y: layout.actions.divider.y, width: layout.actions.divider.width, color: layout.actions.divider.color } }));
-    this.wearButton = GameUiHelper.createToneButton("wardrobe_wear_button", layout.actions.wear.text, layout.actions.wear.position, layout.actions.wear.size, layout.actions.wear.fontSize, buttonTone.primary);
+    this.wearButton = this.makeToneButton("wardrobe_wear_button", layout.actions.wear.text, layout.actions.wear.position, layout.actions.wear.size, layout.actions.wear.fontSize, "primary");
     this.wearButton.on(Node.EventType.TOUCH_END, async () => this.wear("worn"), this);
     dialog.addChild(this.wearButton);
-    this.effectiveButton = GameUiHelper.createToneButton("wardrobe_effective_button", layout.actions.effective.text, layout.actions.effective.position, layout.actions.effective.size, layout.actions.effective.fontSize, buttonTone.primary);
+    this.effectiveButton = this.makeToneButton("wardrobe_effective_button", layout.actions.effective.text, layout.actions.effective.position, layout.actions.effective.size, layout.actions.effective.fontSize, "primary");
     this.effectiveButton.on(Node.EventType.TOUCH_END, async () => this.wear("effective"), this);
     dialog.addChild(this.effectiveButton);
     dialog.addChild(GameUiHelper.createGrowthShowline("wardrobe_showline", layout.showline.text, layout.showline));
@@ -318,17 +352,17 @@ export class GrowthWardrobeDialog {
   private paintButtons(role: Role) {
     const layout = this.config.layout;
     if (this.wearButton) {
-      const label = this.wearButton.getChildByName("wardrobe_wear_button_label")?.getComponent(Label);
-      if (label) {
+      const button = this.wearButton.getComponent(ToneButton);
+      if (button) {
         const worn = this.config.wornOf(role);
-        label.string = this.selected === 0 ? layout.actions.wear.hideText : this.selected === worn ? layout.actions.wear.wornText : layout.actions.wear.text;
+        button.setText(this.selected === 0 ? layout.actions.wear.hideText : this.selected === worn ? layout.actions.wear.wornText : layout.actions.wear.text);
       }
     }
     if (this.effectiveButton) {
-      const label = this.effectiveButton.getChildByName("wardrobe_effective_button_label")?.getComponent(Label);
-      if (label) {
+      const button = this.effectiveButton.getComponent(ToneButton);
+      if (button) {
         const effective = this.config.effectiveOf(role);
-        label.string = this.selected > 0 && this.selected === effective ? layout.actions.effective.onText : layout.actions.effective.text;
+        button.setText(this.selected > 0 && this.selected === effective ? layout.actions.effective.onText : layout.actions.effective.text);
       }
     }
   }

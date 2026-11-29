@@ -18,6 +18,8 @@ import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import TabStrip from "./components/dialogs/TabStrip";
+import ToneButton from "./components/common/ToneButton";
+import GlassPanel from "./components/common/GlassPanel";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -151,6 +153,16 @@ export class Game extends Component {
   @property({ type: Prefab })
   tabStripPrefab: Prefab | null = null;
 
+  /**
+   * 组件库基础件 prefab（#1422）：矢量底板按钮（tone 五档）与玻璃底板，
+   * start 时注入给 ToneButton / GlassPanel；先在称号总览弹窗接入验证，
+   * 推广完成后删除 createToneButton / createGlassPlate / createRoundedPanel / createGrowthCenter 旧工厂。
+   */
+  @property({ type: Prefab })
+  toneButtonPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  glassPanelPrefab: Prefab | null = null;
+
   /** 地图组件 */
   private gameMap: GameMap;
   /** 主角组件 */
@@ -206,6 +218,8 @@ export class Game extends Component {
     DialogFoot.setPrefab(this.dialogFootPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
+    ToneButton.setPrefab(this.toneButtonPrefab);
+    GlassPanel.setPrefab(this.glassPanelPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），

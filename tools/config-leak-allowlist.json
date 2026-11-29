@@ -8,6 +8,18 @@
   ],
   "entries": [
     {
+      "file": "ui/components/dialogs/TabStrip.ts",
+      "rule": "cn",
+      "match": "TabItem.prefab 缺 UITransform 或尺寸为 0",
+      "reason": "场景/prefab 配置错误的抛错信息（#1422，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/TabStrip.ts",
+      "rule": "cn",
+      "match": "TabStrip.prefab 未引用 TabItem.prefab",
+      "reason": "场景/prefab 配置错误的抛错信息（#1422，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+    },
+    {
       "file": "ui/components/dialogs/GrowthWardrobeDialog.ts",
       "rule": "cn",
       "match": "TabStrip.prefab 未注入",

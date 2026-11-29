@@ -75,6 +75,9 @@ export function createHoverTipDescription(text: string): Node {
 
 
   /**
+   * ⚠️ 删除条件：#1422 组件库（GlassPanel.prefab）推广到全部调用点后删除本工厂
+   *
+
    * HUD 常驻件底板（半透明暖褐 + 一圈弱金线，无铆钉）
    *
    * 对齐 `design/olua-ui` 的 `.surface-glass` 用法：HUD 上的信息栏 / 怪物条 / 底部栏都靠它
@@ -271,6 +274,9 @@ export function createSmallButtion(name: string, text: string, position: Vec2 = 
   }
 
   /**
+   * ⚠️ 删除条件：#1422 组件库（ToneButton.prefab）推广到全部调用点后删除本工厂
+   *
+
    * 矢量底板按钮（对外入口：#1059 起界面上新增的按钮走这里，色调由调用方指定）
    *
    * 与 createBigButton / createMiddleButton / createSmallButtion 同一套绘制，只是尺寸与色调自由给。
@@ -280,6 +286,9 @@ export function createToneButton(name: string, text: string, position: Vec2, siz
   }
 
   /**
+   * ⚠️ 删除条件：同 createToneButton（#1422 组件库推广完成后删除）
+   *
+
    * 矢量底板按钮（三档按钮共用）
    *
    * 底板由 Graphics 现画：主色整块 + 上半一条亮带（模拟 180deg 渐变）+ 一圈描边；
