@@ -146,8 +146,8 @@ function main() {
   );
   check(
     /function loadInAlignEveryEntry[\s\S]{0,700}?inAlignLoading = null;/.test(configLoader) &&
-      !/function loadInAlignEveryEntry[\s\S]{0,300}?snapshotLoaded/.test(configLoader),
-    "内观每次进图都拉（被 loaded 短路会让重进看不到新位置）",
+      !/function loadInAlignEveryEntry[\s\S]{0,300}?snapshotLoading/.test(configLoader),
+    "内观每次进图都拉（被快照请求去重短路会让重进看不到新位置）",
   );
 
   const roleInShow = read("assets/ui/components/panel/RoleInShowView.ts");

@@ -1,5 +1,5 @@
-import { Controller, Get, HttpStatus, Req, Res } from "@nestjs/common";
-import { Request, Response } from "express";
+import { Controller, Get, Res } from "@nestjs/common";
+import { Response } from "express";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiPlayerDoc } from "../../common/decorators/api-doc.decorator";
 import { Public } from "../../common/decorators/public.decorator";
@@ -45,33 +45,19 @@ export class ClientConfigController {
       "「只覆写管理端能改的数值字段」这条约束，走下面的 `GET /game-config/equip-align` 单独下发。",
   })
   @ApiDataResponse(GameConfigSnapshotDto, { description: "全部运营配置快照" })
-  snapshot(@Req() request: Request, @Res() response: Response): void {
-    // 版本 → ETag（#881）。客户端带 `If-None-Match` 且版本没变 → 304 空体（省掉几 MB 传输）
-    const version = this.clientConfig.version();
-    const etag = etagOf(version);
-    response.setHeader("ETag", etag);
-    // `no-cache` 不是「不缓存」：允许存，但每次用之前必须回来问一句（那正是 304 的作用）。
-    // 不能给 max-age —— 配置改完客户端最多等一个 max-age 才看见。
-    response.setHeader("Cache-Control", "no-cache");
-    if (matchesEtag(request.headers["if-none-match"], etag)) {
-      // **必须自己写响应**：`@Res({passthrough:true})` 的交还给 Nest 之后，
-      // 适配器会用路由默认状态码（GET = 200）覆盖掉这里的 304（见 express-adapter.reply）
-      response.status(HttpStatus.NOT_MODIFIED).end();
-      return;
-    }
+  snapshot(@Res() response: Response): void {
+    // #1461：去掉版本 ETag/304 —— 版本号只在管理端写接口 +1，直接改库的数据导入不 bump，
+    // 304 会把旧体一直回给带缓存的请求端。快照永远 200 全量，`no-store` 禁掉一切中间缓存。
+    response.setHeader("Cache-Control", "no-store");
     response.json(apiEnvelope(this.clientConfig.snapshot()));
   }
 
   /**
    * 配置版本（#881）
    *
-   * 客户端轮询用的就是它：约 20 字节，比重新拉一份几 MB 的快照便宜三个数量级。
-   * 版本**不等于**本地值就重拉快照（不判大小 —— DB 被恢复成旧备份时版本会回退，
-   * 判大小会让客户端永远停在「我这份更新」）。
-   *
-   * 与 `GET /game-config` 的关系：那边响应头里有同值的 `ETag`，这边只是把它单独取出来；
-   * 快照体里**没有** version 字段 —— 那是客户端的契约清单（`SNAPSHOT_SECTIONS`），
-   * 为一个已经在响应头里的数字去改客户端的整份契约不值得。
+   * 语义（#1461 起）：这只是 `config_version` 计数器的只读出口 —— 登录页顶栏的版本胶囊
+   * 展示用，管理端 revisions / restore 也靠它定位。**快照不再按它缓存**（快照永远全量
+   * 现拼，见 snapshot() 的注释），客户端进图也不再预检它。
    */
   @Get("version")
   @Public()
@@ -197,32 +183,4 @@ export class ClientConfigController {
   equipmentAppearanceData(): EquipmentAppearanceDto {
     return this.equipmentAppearance.appearance();
   }
-}
-
-/**
- * 快照的 ETag（#881）：**只由版本号决定**
- *
- * 用弱校验（`W/`）而不是内容哈希：版本号是配置「有没有变」的唯一判据（写接口成功后 +1），
- * 而算一遍几 MB 的 SHA256 比直接序列化还贵 —— 那等于把省下来的物化成本又花回去。
- * 代价是「绕过管理端直接改库」不会换 ETag（`config-import` 本来就要求重启进程，
- * 重启后版本号照旧，但客户端连的是新进程 —— 这条路不靠 ETag 兜底）。
- */
-function etagOf(version: number): string {
-  return `W/"cfg-${version}"`;
-}
-
-/**
- * `If-None-Match` 是否命中
- *
- * 支持逗号列表与 `*`（RFC 9110 允许，浏览器 / 客户端库会这么发）；
- * 比较前把两边的弱前缀 `W/` 都去掉 —— 强弱标记不该影响「是不是同一份」。
- */
-function matchesEtag(header: string | undefined, etag: string): boolean {
-  if (!header) return false;
-  const normalize = (value: string) => value.trim().replace(/^W\//, "");
-  const target = normalize(etag);
-  return header.split(",").some((item) => {
-    const candidate = item.trim();
-    return candidate === "*" || normalize(candidate) === target;
-  });
 }
