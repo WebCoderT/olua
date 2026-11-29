@@ -118,7 +118,7 @@ const COLOR = {
 
 /** 点对象的命中半径（按图宽的比例算：8192 的图上约 46，缩到 700px 宽约 4px） */
 const DOT_RADIUS_RATIO = 1 / 175;
-/** 标签字号（同上：8192 的图约 136 单位，缩到 620px 宽约 10px —— 再小就看不清，再大会互相压住） */
+/** 标签字号（8192 的图约 136 单位，千级像素宽的画布上约 10px —— 再小就看不清，再大会互相压住） */
 const LABEL_RATIO = 1 / 60;
 /** 拖出来的框小于这个像素（TMX 单位）就当没画 —— 与 `SPAWN_AREA_LIMITS.minSize` 同一口径 */
 export const MIN_DRAW_PX = 16;
@@ -160,7 +160,7 @@ export function MapCanvas({
   selectedAreaId,
   selectedNpcId,
   selectedCollisionId,
-  maxWidth = "min(100%, 62vh)",
+  maxWidth = "100%",
 }: {
   detail: MapDetail;
   visible: MapLayerVisibility;
@@ -203,7 +203,7 @@ export function MapCanvas({
   selectedNpcId?: number;
   /** 正在编辑的碰撞多边形：描边加粗（多边形没有名字，全靠高亮认人） */
   selectedCollisionId?: number;
-  /** 宽度上限：页面上按视口高度限（一屏能同时看到配置与地图），放大镜里给 100% */
+  /** 宽度上限：详情页默认占满卡片可用宽度（#1464），放大弹窗按视口高度限（72vh） */
   maxWidth?: string;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -550,9 +550,8 @@ export function MapCanvas({
   return (
     <div
       className="relative mx-auto w-full overflow-hidden rounded-xl border border-line bg-surface-0"
-      // 限高而不是限宽：11 张图都是正方形，宽度顶到 62vh 时高度也就 62vh ——
-      // 一屏能同时看到「配置改了什么」和「地图变成什么样」，不被一张大图挤走。
-      // 放大镜里传 100%（那里只有一个目的：把标签看大）
+      // 宽度占满容器（#1464）：图是正方形、宽度即高度 —— 画布大一点，拖框 / 点绘
+      // 的可视面积就大一点；放大弹窗传 min(100%, 72vh)，那里按视口高度限。
       style={{ aspectRatio: `${ratio}`, maxWidth }}
     >
       {imageFailed ? (
