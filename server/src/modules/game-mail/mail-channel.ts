@@ -16,13 +16,6 @@ export const MAIL_CHANNELS = ["system", "reward", "social", "combat"] as const;
 
 export type MailChannel = (typeof MAIL_CHANNELS)[number];
 
-/** 频道的中文名（服务端只用于日志与默认标题，界面文案在客户端 configs/mail.ts） */
-export const MAIL_CHANNEL_LABELS: Record<MailChannel, string> = {
-  system: "系统",
-  reward: "奖励",
-  social: "社交",
-  combat: "战斗",
-};
 
 /** 类型收窄（外部入参一律先过这里，别拿 `as MailChannel` 硬转） */
 export function isMailChannel(value: unknown): value is MailChannel {

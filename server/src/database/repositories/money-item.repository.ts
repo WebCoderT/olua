@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { MONEY_ITEM_ID_PATTERN, MONEY_KINDS, MoneyKind } from "../../common/constants/money-items";
+import { MONEY_KINDS, MoneyKind } from "../../common/constants/money-items";
 import { DatabaseService, SqlParam } from "../database.service";
 import { MoneyItemRow } from "../rows";
 import { MONEY_ITEM_SORT } from "../sort-specs";
@@ -122,7 +122,3 @@ export class MoneyItemRepository {
   }
 }
 
-/** id 是否合法（服务端与 DTO 共用这一份判定，别在两处各写一条正则） */
-export function isValidMoneyItemId(id: string): boolean {
-  return MONEY_ITEM_ID_PATTERN.test(id);
-}

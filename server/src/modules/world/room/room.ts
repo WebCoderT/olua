@@ -46,10 +46,6 @@ export interface Room {
   lastEmptyTickAt: number;
 }
 
-/** 这间房现在有没有人看（空闲回收与「无人冻结」的判据） */
-export function roomIsEmpty(room: Room): boolean {
-  return room.viewers.size === 0;
-}
 
 /**
  * 这间房是否已满（容量 0 = 不限）
@@ -61,7 +57,3 @@ export function roomIsFull(room: Room): boolean {
   return room.capacity > 0 && room.viewers.size >= room.capacity;
 }
 
-/** 房间的观感摘要（日志与监控用；别拿去当业务字段） */
-export function roomLabelOf(room: Room): string {
-  return `地图 ${room.mapId} / 区 ${room.zoneId} / 线 ${room.slot}（${room.viewers.size} 人看，${room.monsters.size} 只实例）`;
-}

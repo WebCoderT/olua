@@ -14,8 +14,6 @@ export const TELEPORT_LABEL_MAX = 50;
 export const TELEPORT_EFFECT_PATTERN = /^effect\/[\w@][\w@/-]*$/;
 export const TELEPORT_EFFECT_MAX = 120;
 
-/** 列表排序可选字段（`sort` 取值域；文档里自动列出） */
-export const TELEPORT_SORT_FIELDS = ["id", "label", "mapId", "toMapId", "updatedAt"] as const;
 
 /** 管理端看到的一条传送点 */
 export class TeleportDto {
@@ -219,5 +217,3 @@ export class RemoveTeleportResultDto {
   removed: number;
 }
 
-/** 排序入参共用（列表接口文档描述用） */
-export const TELEPORT_SORT_HINT = TELEPORT_SORT_FIELDS.join(" / ");

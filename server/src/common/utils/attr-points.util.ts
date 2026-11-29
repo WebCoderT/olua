@@ -40,13 +40,6 @@ export type AttrKey = (typeof ATTR_KEYS)[number];
 /** 四维点数（每项都是非负整数） */
 export type AttrAllocation = Record<AttrKey, number>;
 
-/** 四维的中文名（服务端文案与错误提示共用；客户端自己有一份 `texts.ts`） */
-export const ATTR_LABELS: Record<AttrKey, string> = {
-  str: "力量",
-  agi: "敏捷",
-  vit: "体质",
-  spi: "精神",
-};
 
 /**
  * 每升 1 级给几点属性点

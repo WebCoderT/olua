@@ -118,15 +118,4 @@ export const RECOMMENDED_RUNTIME_PARAMS = {
 
 export type RecommendedRuntimeParams = typeof RECOMMENDED_RUNTIME_PARAMS;
 
-/** 可单独还原的模块名（reset 路由与 switch 的判据；顺序即管理端页面顺序） */
-export const RUNTIME_PARAM_MODULE_NAMES = [
-  "drop",
-  "autoBattle",
-  "guild",
-  "monsterAi",
-  "movement",
-  "castRange",
-  "aoi",
-] as const;
 
-export type RuntimeParamModuleName = (typeof RUNTIME_PARAM_MODULE_NAMES)[number];

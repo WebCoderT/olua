@@ -1412,17 +1412,6 @@ export interface MallSaleRow {
   updated_at: number;
 }
 
-/**
- * 全服库存计数（#846，**运行时**表 `mall_stock`，不进 config-sync.sql）
- *
- * 只记「卖了几件」，总量在 `mall_goods.stock`。运营把 stock 改小 = 立刻停售；
- * 「重置库存」= 把这行的 sold 清零（与改配置是两件事，后者会让客户端配置版本 +1）。
- */
-export interface MallStockRow {
-  good_id: string;
-  sold: number;
-  updated_at: number;
-}
 
 /**
  * 客户端运行时参数（#605）：单行配置（id 恒为 1），三个分组各一列 JSON
@@ -1534,7 +1523,7 @@ export interface EquipmentAppearanceRow {
   custom_borders: string;
   /** 同上，指向详情背景 key */
   custom_backgrounds: string;
-  /** `AppearanceItemSeed[]` 的 JSON（`key` / `effect?`）：边框清单本体（#714；出厂空，读取时自动并入被引用的 key） */
+  /** 边框条目数组的 JSON（每条 `key` / `effect?`）：边框清单本体（#714；出厂空，读取时自动并入被引用的 key） */
   border_items: string;
   /** 同上：详情背景清单本体 */
   background_items: string;

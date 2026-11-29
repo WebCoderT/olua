@@ -13,7 +13,6 @@ export const GUILD_RANK = {
   VICE: "vice",
   MEMBER: "member",
 } as const;
-export type GuildRank = (typeof GUILD_RANK)[keyof typeof GUILD_RANK];
 
 /** 职位的中文名（服务端也用它拼提示语，客户端不另写一套） */
 export const GUILD_RANK_LABELS: Record<string, string> = {
@@ -86,7 +85,6 @@ export const FRIEND_STATUS = {
   PENDING: "pending",
   ACCEPTED: "accepted",
 } as const;
-export type FriendStatus = (typeof FRIEND_STATUS)[keyof typeof FRIEND_STATUS];
 
 /** 好友上限（拦住「加一千个好友」的刷子；满了好友列表也没法看） */
 export const FRIEND_LIMIT_DEFAULT = 100;
@@ -147,7 +145,6 @@ export const REPORT_STATUS = {
   HANDLED: "handled",
   DISMISSED: "dismissed",
 } as const;
-export type ReportStatusValue = (typeof REPORT_STATUS)[keyof typeof REPORT_STATUS];
 
 //#endregion
 
@@ -240,8 +237,6 @@ export const PARTY_ACTION = {
   /** 解散（仅队长） */
   DISBAND: "disband",
 } as const;
-export type PartyAction = (typeof PARTY_ACTION)[keyof typeof PARTY_ACTION];
 
-export const PARTY_ACTIONS: PartyAction[] = Object.values(PARTY_ACTION);
 
 //#endregion

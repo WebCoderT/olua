@@ -219,7 +219,3 @@ export const MAP_DEFAULTS: MapDefault[] = [
   { id: "61", label: "摘星台(中立区)", type: MapType.NORMAL, level: 70 },
 ];
 
-/** 按 id 取出厂值（资源清单里有、这里没有的图返回 null，由调用方给空默认） */
-export function mapDefaultOf(id: string): MapDefault | null {
-  return MAP_DEFAULTS.find((item) => item.id === id) ?? null;
-}

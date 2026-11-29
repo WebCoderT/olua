@@ -170,20 +170,6 @@ export interface MonsterAiRuntimeParams {
   returnTimeoutMs: number;
 }
 
-/** 怪物 AI 参数的键清单（管理端「保存后回读」与启动自检用） */
-export const MONSTER_AI_PARAM_KEYS: Array<keyof MonsterAiRuntimeParams> = [
-  "attackInterval",
-  "attackRange",
-  "attackActionTime",
-  "pushDuration",
-  "idleMoveInterval",
-  "idleMoveDuration",
-  "idleMoveSpeedScale",
-  "wanderRadius",
-  "leashRange",
-  "returnSpeedRate",
-  "returnTimeoutMs",
-];
 
 /**
  * 位移校验参数（`runtime_params.movement` 列，#811）
@@ -234,15 +220,6 @@ export interface MovementGuardParams {
   correctIntervalMs: number;
 }
 
-/** 位移校验参数的键清单（启动自检 + 管理端回读用） */
-export const MOVEMENT_GUARD_KEYS: Array<keyof MovementGuardParams> = [
-  "mode",
-  "maxSpeed",
-  "tolerance",
-  "jitterPx",
-  "wallCheck",
-  "correctIntervalMs",
-];
 
 /**
  * 出手距离闸参数（`runtime_params.cast_range` 列，#1030）
@@ -278,8 +255,6 @@ export interface CastRangeParams {
   jitterPx: number;
 }
 
-/** 出手距离闸的键清单（启动自检 + 管理端回读用） */
-export const CAST_RANGE_KEYS: Array<keyof CastRangeParams> = ["mode", "jitterPx"];
 
 /**
  * AOI 推送口径（`runtime_params.aoi` 列，#1170）
@@ -308,13 +283,6 @@ export interface AoiRuntimeParams {
   broadcastHz: number;
 }
 
-/** AOI 参数的键清单（管理端「保存后回读」与启动自检用） */
-export const AOI_PARAM_KEYS: Array<keyof AoiRuntimeParams> = [
-  "cellSize",
-  "maxEntities",
-  "leaveDelayMs",
-  "broadcastHz",
-];
 
 /** 三组的键清单（**启动自检用**：库里少了哪个键就点名报错，不静默补默认值） */
 export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {

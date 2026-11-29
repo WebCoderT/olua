@@ -202,10 +202,6 @@ export function firstEmptyCell(grid: BagGrid): { row: number; col: number } | nu
   return null;
 }
 
-/** 是否为绑定格（`null` / 未写 `bound` 都算未绑定） */
-export function isBoundCell(cell: BagCell): boolean {
-  return !!cell && cell.bound === true;
-}
 
 /**
  * 守恒分组键：**同 id 且同绑定状态**才算同一种东西
