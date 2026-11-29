@@ -258,9 +258,9 @@ try {
 
   guard(() => {
     const spawner = read(CLIENT_SPAWNER);
-    check(spawner.includes("QuestTalk.report(id, !!npc.feature)"), "点 NPC 即上报一次对话（#1454 起配了点击功能时只上报、不弹默认对话条）");
+    check(spawner.includes("QuestTalk.report(id)"), "点 NPC 即上报一次对话（#1513 起功能 NPC 也走对话条，功能入口是条上的「打开」）");
     check(spawner.includes("QuestNpcMarks.attach(npcNode, id)"), "NPC 落位后挂头顶标记");
-    check(spawner.includes("npc.onClick && npc.onClick()"), "原有点击行为保留（传送 / 战魂不因任务改动失效）");
+    check(!spawner.includes("npc.onClick"), "点 NPC 不再直接开功能窗（#1513：改由对话条的「打开」触发）");
     const bottomBar = read(CLIENT_BOTTOM_BAR);
     // 任务入口已从底部导航移除（见 configs/bottomNav）——
     // 任务面板唯一入口 = 任务追踪栏点击 → openQuests（面板仍归底部栏持有）
