@@ -1,4 +1,4 @@
-import { _decorator, Component, Graphics, Label, Prefab, UITransform } from "cc";
+import { _decorator, Button, Component, Graphics, Label, Prefab, UITransform } from "cc";
 import { buttonStyle, buttonTone, type ToneKey } from "../../../configs/layout/sizes";
 import { T } from "../../../configs/layout/tokens";
 import SoundManager from "../../core/SoundManager";
@@ -54,6 +54,8 @@ export default class ToneButton extends Component {
   /** 上次重画时的尺寸（未变化不重画） */
   private lastWidth = 0;
   private lastHeight = 0;
+  /** 可用态（#1430）：false 时重画用 disabled 档配色，并同步关 cc.Button 的交互反馈 */
+  private interactable = true;
 
   protected onLoad() {
     if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
@@ -86,6 +88,19 @@ export default class ToneButton extends Component {
     this.repaint();
   }
 
+  /** 切可用态（#1430：总览预览未解锁档）：重画走 disabled 档 + 关 cc.Button 交互反馈；当前态直接返回不重画 */
+  public setInteractable(on: boolean) {
+    if (this.interactable === on) return;
+    this.interactable = on;
+    const button = this.node.getComponent(Button);
+    if (button) button.interactable = on;
+    this.repaint();
+  }
+
+  public isInteractable(): boolean {
+    return this.interactable;
+  }
+
   /** 按当前档位与尺寸重画（底色 + 上半亮带 + 四条 1px 边），规则与 createPlateButton 一字不差 */
   public repaint() {
     const transform = this.getComponent(UITransform);
@@ -96,7 +111,8 @@ export default class ToneButton extends Component {
     this.lastHeight = h;
     const graphics = this.node.getComponent(Graphics);
     if (!graphics) return;
-    const tone = buttonTone[this.tone];
+    // 禁用态整体换 disabled 档（暗面板底 + 极弱边 + 禁用字），可用态按档位配色
+    const tone = this.interactable ? buttonTone[this.tone] : buttonTone.disabled;
     const bw = this.borderWidth;
     const radius = this.radius;
     graphics.clear();

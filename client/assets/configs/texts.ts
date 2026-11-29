@@ -395,6 +395,7 @@ export const uiTexts = {
   label_wardrobe_attr_title: "属性（较生效中档）",
   /** 中栏来源行的档位与状态（{index} = 链上第几档，{state} = 下方五个状态词之一） */
   label_wardrobe_source_title: "升级链第 {index} 档 · {state}",
+  label_wardrobe_source_locked: "升级链外称号 · 未获得（发放后可佩戴）",
   label_wardrobe_source_soul: "第 {index} 阶 · {state}",
   /** 选中「不佩戴」空卡时的来源行 */
   label_wardrobe_source_none: "不佩戴 · 名牌与灵体隐藏，属性仍按生效档计算",
