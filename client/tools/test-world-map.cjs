@@ -111,12 +111,15 @@ try {
     /extends BaseDialog/.test(dialogSrc) && /this\.openFrame\(/.test(dialogSrc));
   check("WorldMapDialog 不自行登记图层（BaseDialog 统一登记）",
     !/LayerManager/.test(dialogSrc));
-  // 一节点一渲染组件：blobs/route/glow/dot 各自独立节点 addComponent(Graphics)
+  // 一节点一渲染组件：route/glow/dot 各自独立节点 addComponent(Graphics)
   const gAdds = [...dialogSrc.matchAll(/(\w+)\.addComponent\(Graphics\)/g)].map((m) => m[1]);
   check("每个 Graphics 都在独立节点上（一节点一渲染组件，#1394 教训）",
-    /const layer = new Node\("world_map_blobs"\)/.test(dialogSrc)
-    && /const layer = new Node\("world_map_route"\)/.test(dialogSrc)
+    /const layer = new Node\("world_map_route"\)/.test(dialogSrc)
     && !/area\.addComponent\(Graphics\)/.test(dialogSrc));
+  // 写死装饰已退役（#1478）：域块色带 / 域名标注 / 写死域卡不再出现在配置与组件里
+  check("配置不再有域块色带 / 域名标注 / 写死域卡（#1478 退役）",
+    !/blobs|zoneLabels|zoneCards/.test(layoutSrc));
+  check("弹窗不再画装饰层", !/paintBlobs|paintZoneLabels/.test(dialogSrc));
   check("area 容器自身无 Graphics（容器只做摆位）",
     !/area\.addComponent\(Graphics\)/.test(dialogSrc));
   check("名字运行时取 mapLabelOf（不落本地）",

@@ -1,15 +1,15 @@
 /**
- * 世界地图总览弹窗（#1423 稿 27；#1470 起节点与连线配置驱动）
+ * 世界地图总览弹窗（#1423 稿 27；#1470 起节点与连线配置驱动；#1478 起无写死装饰）
  *
  * 节点摆位与连线来自快照 `worldMapNodes` / `worldMapEdges`（管理端「世界地图」编辑器
  * 摆的）—— 没摆的图不进世界地图，两段全空就是空画布。左区 760×560 画域：连线
- * （实线 / 虚线）→ 域块色带 / 域名标注（装饰，维持硬编码）→ 图节点（样式按 maps 的
- * 图类型派生：安全图金点 + 光环、野外骨白点、Boss 朱红；名字取快照 `mapLabelOf`、
- * 锁定态按 `mapLevelLocked` 置灰），右栏五张域卡 + 底部「你在 X」条。
- * 摆位与颜色全部来自 `worldMapLayout` + 快照，本组件不写坐标字面量。
+ * （实线 / 虚线）→ 图节点（样式按 maps 的图类型派生：安全图金点 + 光环、野外骨白点、
+ * Boss 朱红；名字取快照 `mapLabelOf`、锁定态按 `mapLevelLocked` 置灰），右栏卡片按
+ * 快照推导（每张安全图一张城卡 + 野外 / Boss 聚合卡，#1478 起不再写死旧地图的域卡）
+ * + 底部「你在 X」条。摆位与颜色全部来自 `worldMapLayout` + 快照，本组件不写坐标字面量。
  *
  * ## 绘制分层（一节点一渲染组件，#1394 教训）
- * area 下每层 Graphics 各占独立节点：blobs → route → glow → dots → labels，叠放顺序即 addChild 顺序。
+ * area 下每层 Graphics 各占独立节点：route → glow → dots，叠放顺序即 addChild 顺序。
  *
  * ## 交互
  * - 入口：小地图 rail「世界」按钮 / M 键（Game 全局监听）；重复触发即关闭（BaseDialog toggle）
@@ -86,27 +86,9 @@ export default class WorldMapDialog extends BaseDialog {
     dialog.addChild(area);
     this.areaNode = area;
 
-    this.paintBlobs(area);
     this.paintRoute(area);
-    this.paintZoneLabels(area);
     this.paintNodes(area);
     this.buildSide(dialog);
-  }
-
-  /** 域块色带：低透明多边形，画在最底层（独立节点，一节点一渲染组件） */
-  private paintBlobs(area: Node) {
-    const layer = new Node("world_map_blobs");
-    layer.addComponent(UITransform);
-    const g = layer.addComponent(Graphics);
-    for (const blob of worldMapLayout.blobs) {
-      const pts = blob.points[0];
-      g.fillColor = blob.fill;
-      g.moveTo(pts[0][0], pts[0][1]);
-      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
-      g.close();
-      g.fill();
-    }
-    area.addChild(layer);
   }
 
   /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层） */
@@ -148,19 +130,6 @@ export default class WorldMapDialog extends BaseDialog {
         }
         continue;
       }
-    }
-    area.addChild(layer);
-  }
-
-  /** 域名标注：大字域名 + 小字英文 */
-  private paintZoneLabels(area: Node) {
-    const layer = new Node("world_map_zone_labels");
-    layer.addComponent(UITransform);
-    for (const zl of worldMapLayout.zoneLabels) {
-      layer.addChild(UiHelper.createLabel(`zone_${zl.text}`, zl.text, T.gold[4], worldMapLayout.node.cityFontSize,
-        new Vec2(zl.position.x, zl.position.y + 12), new Size(160, 22)));
-      layer.addChild(UiHelper.createLabel(`zone_en_${zl.text}`, zl.en, T.text[4], 9,
-        new Vec2(zl.position.x, zl.position.y - 2), new Size(200, 12)));
     }
     area.addChild(layer);
   }
@@ -236,7 +205,46 @@ export default class WorldMapDialog extends BaseDialog {
     }
   }
 
-  /** 右栏：五张域卡 + 底部「你在 X」条 */
+  /** 右栏卡片推导（#1478）：域卡不再写死 —— 每张安全图（type "0"）一张城卡 + 野外 / Boss 各一张聚合卡，
+   *  内容全部按快照统计（只统计摆上画布的图，maps 表里有但没摆的不算）。 */
+  private deriveCards(): { title: string; desc: string; count: string; city: boolean }[] {
+    const texts = worldMapLayout.texts;
+    // babel loose 下 `[...map.values()]` 不展开迭代器（#471）—— 一律 Array.from / for 循环
+    const placed: { label: string; type: string; level: number }[] = [];
+    for (const entry of worldMapNodes) {
+      const info = maps.get(entry.mapId);
+      if (!info) continue; // 图没进 maps 表（理论不可达，服务端保证节点引用真实图）：少一张卡比崩好
+      placed.push({ label: info.label, type: info.type, level: info.level });
+    }
+    const cards: { title: string; desc: string; count: string; city: boolean }[] = [];
+    // 城卡：每张安全图一张（名字剥类型后缀，等级行随快照）
+    for (const info of placed) {
+      if (info.type !== "0") continue;
+      let title = info.label;
+      for (const suffix of texts.stripSuffixes) title = title.split(suffix).join("");
+      cards.push({
+        title,
+        desc: texts.levelRange.replace("{min}", String(info.level)).replace("{max}", String(info.level)),
+        count: texts.cityCardCount,
+        city: true,
+      });
+    }
+    // 野外 / Boss 聚合卡：计数为 0 不画
+    const aggregate = (type: string, title: string) => {
+      const group = placed.filter((info) => info.type === type);
+      if (group.length === 0) return;
+      const levels = group.map((info) => info.level);
+      const min = Math.min(...levels);
+      const max = Math.max(...levels);
+      const range = min === max ? `Lv.${min}` : texts.levelRange.replace("{min}", String(min)).replace("{max}", String(max));
+      cards.push({ title, desc: range, count: `图 ×${group.length}`, city: false });
+    };
+    aggregate("1", texts.fieldCardTitle);
+    aggregate("2", texts.bossCardTitle);
+    return cards;
+  }
+
+  /** 右栏：按快照推导的卡片 + 底部「你在 X」条（卡片数超出右栏高度截断，防摆太多主城撑爆） */
   private buildSide(dialog: Node) {
     const side = UiHelper.createGroupNode(worldMapLayout.side.name, worldMapLayout.side.position.clone());
     side.addComponent(UITransform).setContentSize(worldMapLayout.side.size);
@@ -244,34 +252,27 @@ export default class WorldMapDialog extends BaseDialog {
 
     const card = worldMapLayout.sideCard;
     const node0 = worldMapLayout.node;
+    const hereSize = worldMapLayout.here.size;
+    const maxCards = Math.floor((worldMapLayout.side.size.height - hereSize.height) / (card.size.height + card.gap));
+    const cards = this.deriveCards().slice(0, maxCards);
     let y = worldMapLayout.side.size.height / 2 - card.size.height / 2;
-    for (const info of worldMapLayout.zoneCards) {
-      // 城卡金描边 + 微金底，域卡素底（稿 .domcard / .domcard.city）
+    for (const info of cards) {
+      // 城卡金描边 + 微金底，聚合卡素底（稿 .domcard / .domcard.city）
       const node = cardNode(`zone_card_${info.title}`, card.size,
         info.city ? node0.zoneCardCityFill : node0.zoneCardFill,
         info.city ? T.gold[3] : T.line[2]);
       node.setPosition(new Vec3(0, y, 0));
-      // 城卡不数图（文案固定），域卡只数等级区间内的野外图（#1470 起按快照 maps 表统计）
-      // babel loose 下 `[...map.values()]` 不展开迭代器（#471）—— 一律 Array.from
-      const count = info.city
-        ? worldMapLayout.texts.cityCardCount
-        : `图 ×${Array.from(maps.values()).filter((m) => {
-            return m.type === "1"
-              && (info.lvMin === undefined || m.level >= info.lvMin)
-              && (info.lvMax === undefined || m.level <= info.lvMax);
-          }).length}`;
       node.addChild(UiHelper.createLabel(`${info.title}_t`, info.title, card.titleColor, card.titleFontSize,
         new Vec2(0, card.size.height / 2 - card.titleSize.height), card.titleSize));
       node.addChild(UiHelper.createLabel(`${info.title}_d`, info.desc, card.descColor, card.descFontSize,
         new Vec2(0, -2), card.descSize));
-      node.addChild(UiHelper.createLabel(`${info.title}_c`, count, card.countColor, card.countFontSize,
+      node.addChild(UiHelper.createLabel(`${info.title}_c`, info.count, card.countColor, card.countFontSize,
         new Vec2(0, -card.size.height / 2 + card.countSize.height / 2 + 1), card.countSize));
       side.addChild(node);
       y -= card.size.height + card.gap;
     }
 
     // 底部「你在 X」条（默认当前位置；点节点后显示详情）
-    const hereSize = worldMapLayout.here.size;
     const here = cardNode("world_map_here", hereSize, node0.hereFill, T.line[2]);
     here.setPosition(new Vec3(0, y + card.gap));
     this.hereLabel = UiHelper.createLabel("world_map_here_text", "", worldMapLayout.here.color, worldMapLayout.here.fontSize,
