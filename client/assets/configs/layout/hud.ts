@@ -44,8 +44,13 @@ export const roleInfoBarPrefab = {
  * 小地图 prefab 的运行时契约（#1361，口径同 #1359：prefab 为准，代码只写文字内容）
  *
  * 静态骨架（铆钉面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口、下拉箭头）
- * 固化在 `ui/prefabs/hud/SmallMap.prefab`；动态零件（底图、点位、路线、红点）由代码
- * 挂在锚点上绘制 —— 挪锚点即挪整块动态区。
+ * 固化在 `ui/prefabs/hud/SmallMap.prefab`。
+ *
+ * #1471：地图内容区的**全部静态视觉层**也烘进了 prefab（视口 / 径向占位底 / 底图 / 薄纱 /
+ * 网格 / 视口发丝框 / 坐标点层 / 内暗角）—— 编辑器打开 prefab 即完整效果，配色与占位图
+ * 在检查器里改；代码只做「接线 + 兜底」：查到节点复用（Mask/UIOpacity 缺才补挂），
+ * 查不到走旧工厂重建（#1436 降级范式）。动态数据（底图 spriteFrame/尺寸/缩放/位置、
+ * 坐标点、路线指示线）仍由代码逐帧写入 —— 它们是每帧变化的运行时状态，不是可烘焙的静态外观。
  */
 export const smallMapPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
@@ -56,6 +61,16 @@ export const smallMapPrefab = {
     entryRail: "EntryRail",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
+    /** #1471 内容区静态层（prefab 已含完整视觉，代码只查节点） */
+    view: "MapViewAnchor/small_map_view",
+    placeholder: "MapViewAnchor/small_map_view/small_map_placeholder",
+    image: "MapViewAnchor/small_map_view/small_map_image",
+    scrim: "MapViewAnchor/small_map_view/small_map_scrim",
+    grid: "MapViewAnchor/small_map_view/small_map_grid",
+    route: "MapViewAnchor/small_map_view/small_map_route",
+    frame: "MapViewAnchor/small_map_view_frame",
+    dots: "MapViewAnchor/small_map_dots",
+    vignette: "MapViewAnchor/small_map_vignette",
   },
 };
 
