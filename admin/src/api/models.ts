@@ -1350,6 +1350,84 @@ export type BagOp = {
   revision: number;
 };
 
+export type WarehouseOpResult = {
+  /**
+   * 角色 id
+   */
+  id: string;
+  /**
+   * 所属账号 id
+   */
+  accountId: string;
+  /**
+   * 所属区 id（展示用；服务端按它判归属，客户端不要回传）
+   */
+  zoneId: number;
+  /**
+   * 角色名
+   */
+  name: string;
+  /**
+   * 职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业
+   */
+  occupation: string;
+  /**
+   * 性别：1 男 / 2 女 / 3 全性别
+   */
+  sex: string;
+  /**
+   * 等级
+   */
+  level: number;
+  /**
+   * 是否当前选中（在线）角色
+   */
+  online: boolean;
+  /**
+   * 修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）
+   */
+  revision: number;
+  /**
+   * 创建时间（毫秒）
+   */
+  createdAt: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）
+   */
+  data: Record<string, unknown>;
+  /**
+   * 本次执行的动作
+   */
+  action: "deposit" | "withdraw" | "tidy";
+};
+
+export type WarehouseOp = {
+  /**
+   * 动作
+   */
+  action: "deposit" | "withdraw" | "tidy";
+  /**
+   * 背包行（deposit）或仓库行（withdraw）
+   */
+  row?: number;
+  /**
+   * 背包列（deposit）或仓库列（withdraw）
+   */
+  col?: number;
+  /**
+   * 操作后的仓库内容（tidy；稀疏格子，只报有东西的格子）
+   */
+  cells?: BagOpCell[];
+  /**
+   * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档
+   */
+  revision: number;
+};
+
 export type AdminInfo = {
   /**
    * 管理员 id

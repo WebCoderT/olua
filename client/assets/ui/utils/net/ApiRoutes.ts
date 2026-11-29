@@ -415,6 +415,12 @@ export const ApiRoutes = {
      */
     skillUpgrade: (id: string) => `/roles/${encodeURIComponent(id)}/skill-upgrade`,
     /**
+     * 仓库操作：存入 / 取出 / 整理（#1410）（POST /roles/{id}/warehouse-op）
+     *
+     * 三个动作共用一条写路径，`action` 区分，字段组合在服务端逐条校验。
+     */
+    warehouseOp: (id: string) => `/roles/${encodeURIComponent(id)}/warehouse-op`,
+    /**
      * 当前在线角色（GET /roles/online）
      *
      * 未选角色 / 在线角色已删时返回 null。

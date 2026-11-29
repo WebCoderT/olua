@@ -8,6 +8,7 @@ import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
+import RoleUIManager from "../../core/RoleUIManager";
 import { bagDialogLayout, buttonTone, uiSize } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { BagCellPos } from "../../../types/good";
@@ -227,7 +228,9 @@ export default class BagDialog extends BaseDialog {
   //#endregion
 
   /**
-   * 格子操作：丢弃模式下点格子 = 丢弃；否则左键使用物品、右键穿戴装备
+   * 格子操作：丢弃模式下点格子 = 丢弃；否则左键使用物品、右键按「仓库是否开着」分流
+   * - 仓库弹窗开着 → 右键背包物品 = **存入仓库**（#1410：双开存取，穿戴语义被替换，不叠加）；
+   * - 只开背包 → 右键 = 穿戴装备（现状不变）。
    * 规则判定与提示都在数据层（本类只做模式分流）
    */
   private async onCellAction(row: number, col: number, action: BagCellAction) {
@@ -236,8 +239,15 @@ export default class BagDialog extends BaseDialog {
       return;
     }
     // useGood → useDrug 已收权到服务端（#308），await 等结算完成再返回（调用方不消费返回值）
-    if (action === "equip") await StorageManager.equipFromBag(row, col);
-    else await StorageManager.useGood(row, col);
+    if (action === "equip") {
+      if (RoleUIManager.isWarehouseDialogOpen()) {
+        await StorageManager.depositToWarehouse(row, col);
+        return;
+      }
+      await StorageManager.equipFromBag(row, col);
+    } else {
+      await StorageManager.useGood(row, col);
+    }
   }
 
   //#region 丢弃

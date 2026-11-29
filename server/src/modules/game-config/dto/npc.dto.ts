@@ -16,7 +16,8 @@ import { NpcRow } from "../../../database/rows";
  * 两端各有 `Record<NonNullable<Npc["feature"]>, ...>` 的类型守点 —— 这里加值后
  * `gen:api` 一跑，客户端 handler 表与管理端文案表漏补就编译不过。
  *
- * `warehouse`（仓库）待 #1410 合并后补：弹窗还不存在于 master。
+ * `warehouse`（仓库）：#1410 起进 feature 表 —— 仓库是固有行为（没有可配的参数），
+ * 仓库管理员（出厂 9100）绑 `warehouse`，点击开仓库弹窗（再点一次 = 关闭）。
  */
 export const NPC_FEATURES = [
   "",
@@ -42,6 +43,7 @@ export const NPC_FEATURES = [
   "announcement",
   "autoRecycle",
   "autoUse",
+  "warehouse",
 ] as const;
 
 /**
