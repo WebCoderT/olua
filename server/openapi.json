@@ -10214,7 +10214,7 @@
     },
     "/admin/world-map": {
       "get": {
-        "description": "编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。\n\n画布逻辑坐标 **760×470，原点左上、y 轴向上** —— 管理端画布用 SVG viewBox 自适应缩放，提交前把指针坐标除回缩放比即可；客户端弹窗按同一坐标系摆放（y 轴翻转到引擎口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。\n\n画布逻辑坐标 **760×560，原点左上、y 轴向上** —— 管理端画布用 SVG viewBox 自适应缩放，提交前把指针坐标除回缩放比即可；客户端弹窗按同一坐标系摆放（y 轴翻转到引擎口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminWorldMap.get",
         "parameters": [],
         "responses": {
@@ -10261,7 +10261,7 @@
     },
     "/admin/world-map/nodes/{id}": {
       "put": {
-        "description": "`id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。\n\n- 图必须是 `maps` 表里存在的行（不存在 → 404 `50032`）。\n- 坐标钳在画布内（0–760 / 0–470）；越界值直接被收进来而不是报错 —— 纯画布上越界没有正当性。\n- 画布逻辑尺寸 760×470（原点左上、y 轴向上）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。\n\n- 图必须是 `maps` 表里存在的行（不存在 → 404 `50032`）。\n- 坐标钳在画布内（0–760 / 0–560）；越界值直接被收进来而不是报错 —— 纯画布上越界没有正当性。\n- 画布逻辑尺寸 760×560（原点左上、y 轴向上）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminWorldMap.upsertNode",
         "parameters": [
           {
@@ -29536,7 +29536,7 @@
           },
           "x": {
             "type": "number",
-            "description": "画布逻辑坐标 x（760×470，原点左上、y 轴向上）"
+            "description": "画布逻辑坐标 x（760×560，原点左上、y 轴向上）"
           },
           "y": {
             "type": "number",
@@ -29622,7 +29622,7 @@
           },
           "y": {
             "type": "number",
-            "description": "画布逻辑坐标 y（0–470）"
+            "description": "画布逻辑坐标 y（0–560）"
           }
         },
         "required": [
@@ -30264,7 +30264,8 @@
               "skill",
               "announcement",
               "autoRecycle",
-              "autoUse"
+              "autoUse",
+              "warehouse"
             ]
           },
           "updatedAt": {
@@ -30348,7 +30349,8 @@
               "skill",
               "announcement",
               "autoRecycle",
-              "autoUse"
+              "autoUse",
+              "warehouse"
             ]
           }
         },
@@ -30449,7 +30451,8 @@
               "skill",
               "announcement",
               "autoRecycle",
-              "autoUse"
+              "autoUse",
+              "warehouse"
             ]
           }
         }

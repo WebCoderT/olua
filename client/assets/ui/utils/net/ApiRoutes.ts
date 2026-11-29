@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（23 个接口） */
+  /** role 模块（24 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）

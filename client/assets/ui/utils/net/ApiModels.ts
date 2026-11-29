@@ -6069,7 +6069,7 @@ export type WorldMapNode = {
    */
   mapId: string;
   /**
-   * 画布逻辑坐标 x（760×470，原点左上、y 轴向上）
+   * 画布逻辑坐标 x（760×560，原点左上、y 轴向上）
    */
   x: number;
   /**
@@ -6122,7 +6122,7 @@ export type UpsertWorldMapNode = {
    */
   x: number;
   /**
-   * 画布逻辑坐标 y（0–470）
+   * 画布逻辑坐标 y（0–560）
    */
   y: number;
 };
@@ -6497,7 +6497,7 @@ export type Npc = {
   /**
    * 点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）
    */
-  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse";
+  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
   /**
    * 最近更新时间（毫秒）
    */
@@ -6540,7 +6540,7 @@ export type CreateNpc = {
   /**
    * 点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）
    */
-  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
 };
 
 export type NpcPage = {
@@ -6594,7 +6594,7 @@ export type UpdateNpc = {
   /**
    * 点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。
    */
-  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
 };
 
 export type QuestObjective = {
