@@ -28,7 +28,7 @@
  * 不碰 `map_spawn_areas` / `map_collisions` / `map_npcs`，也不碰 `maps` 的名称 / 类型 /
  * 进入条件 / 复活点。只在两种时候跑：**换了一张 TMX**（几何变了）或**新加一张图**（要补几何）。
  *
- * 写完之后要 `make config-export` 把几何与 content 带进 `server/data/config-sync.sql`，
+ * 写完之后要在管理端导出配置快照，把几何与 content 带进快照，
  * 否则别人拉下来还是旧数据（`config-sync.sql` 是空库自举的唯一来源）。
  *
  * 解析口径是正则读 TMX 原文（不用引擎解析 —— 引擎会丢对象类并翻转 y）。
@@ -208,7 +208,7 @@ function main() {
     db.exec("COMMIT");
     console.log(`\n已写入 ${dbPath}`);
     console.log(`  maps 几何 + content：${mapSizes.size} 张图${created > 0 ? `（其中新补 ${created} 行）` : ""}`);
-    console.log("\n下一步：make config-export（把值带进 server/data/config-sync.sql）");
+    console.log("\n下一步：在管理端「系统信息」页导出配置快照");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

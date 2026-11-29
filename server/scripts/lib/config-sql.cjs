@@ -97,7 +97,7 @@ function listTables(db) {
  * 排序子句
  *
  * **必须显式排序**：否则 SQLite 返回顺序取决于查询计划与页布局，同一份数据两次导出
- * 可能不同 → `make config-check` 天天误报「有改动」。rowid 顺序对普通表就是插入序，
+ * 可能不同 → 快照比对天天误报「有改动」。rowid 顺序对普通表就是插入序，
  * 最稳；WITHOUT ROWID 的表退回主键序。
  */
 function orderClause(columns, createSql) {
@@ -158,10 +158,10 @@ function build(dbPath, options = {}) {
     }
 
     const header = [
-      "-- olua 配置快照（由 `make config-export` 从本地库生成，不要手改）",
+      "-- olua 配置快照（由管理端「系统信息」页从本地库导出，不要手改）",
       "--",
       "-- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。",
-      "-- 导入：make config-import（整表替换；账号与角色存档不受影响）",
+      "-- 导入：管理端「系统信息」页（整表替换；账号与角色存档不受影响）",
       `-- 表 ${config.length} 张 / 行 ${totalRows} 条`,
       // 配置版本（#883）：导入时拿它跟目标库比，**文件比库旧就拒绝**（见 checkImportVersion）
       VERSION_LINE_PREFIX + version,
@@ -223,7 +223,7 @@ function checkImportVersion(fileVersion, dbVersion, options = {}) {
     throw new Error(
       `文件比目标库旧：文件是第 ${fileVersion} 版，库里已经是第 ${dbVersion} 版。\n` +
         `  导入是整表替换，这次会把库里的配置回退 ${dbVersion - fileVersion} 个版本。\n` +
-        `  要同步到最新：在改配置的那台机器上 make config-export，再传过来。\n` +
+        `  要同步到最新：在改配置的那台机器的管理端重新导出，再传过来。\n` +
         `  确认就是要回退：重跑并加 --force（回退会先留档，事后也能在管理端「配置版本」里回滚）。`,
     );
   }
@@ -249,14 +249,14 @@ function sameTableSet(left, right) {
  */
 function validate(text, meta, tables = CONFIG_TABLES) {
   if (meta.tag !== FORMAT_TAG) {
-    throw new Error(`这不是 olua 配置快照：文件里找不到 "${FORMAT_TAG}"。导入只认 make config-export 的产物。`);
+    throw new Error(`这不是 olua 配置快照：文件里找不到 "${FORMAT_TAG}"。导入只认管理端导出的配置快照。`);
   }
   if (meta.tables.length === 0) {
     throw new Error(`文件头缺少表清单（${TABLES_LINE_PREFIX}…），无法判断它是不是全量的。`);
   }
   if (!Number.isInteger(meta.version) || meta.version < 0) {
     throw new Error(
-      `文件头缺少配置版本（${VERSION_LINE_PREFIX}<数字>）—— 这份文件是旧版工具导出的，重新跑一次 make config-export。`,
+      `文件头缺少配置版本（${VERSION_LINE_PREFIX}<数字>）—— 这份文件是旧版工具导出的，在管理端重新导出一次配置快照。`,
     );
   }
   if (!sameTableSet(meta.tables, tables)) {

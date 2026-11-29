@@ -726,7 +726,7 @@ export class GameConfigService {
    */
   getEquipmentMeta(): EquipmentMetaDto {
     const row = this.equipments.getMeta();
-    if (!row) throw new BizException(BizCode.INTERNAL, "装备规则行缺失（equipment_meta 被清了？跑 make config-import）");
+    if (!row) throw new BizException(BizCode.INTERNAL, "装备规则行缺失（equipment_meta 被清了？到管理端导入配置快照）");
     return EquipmentMetaDto.from(row);
   }
 
