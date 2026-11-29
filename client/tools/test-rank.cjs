@@ -177,7 +177,7 @@ check(/rankUpgradeDialogLayout\.list/.test(uiHelperSource) && /rankUpgradeDialog
 check(/rankUpgradeDialogLayout/.test(dialogsLayoutSource) && /cardSize/.test(dialogsLayoutSource), "军衔弹窗布局常量（含卡片尺寸）在 configs/layout/dialogs");
 check(/new RankUpgradeDialog\(\)\.open\(\)/.test(roleInfoSource) && /roleInfoDialogLayout\.rankButton/.test(roleInfoSource), "角色信息弹窗有「军衔」按钮打开军衔弹窗");
 // #1369：军衔入口 NPC 化 —— 绑定在服务端 npcs.feature（运营在管理端选），工厂登记在 npcFeatureHandlers
-check(/npcFeatureHandlers\["rank"\] = \(\) => new RankUpgradeDialog\(\)\.open\(\)/.test(npcClicksSource), "军衔入口 NPC 可配（featureHandlers 登记 rank → 军衔弹窗）");
+check(/rank: \(\) => new RankUpgradeDialog\(\)\.open\(\)/.test(npcClicksSource), "军衔入口 NPC 可配（npcFeatureHandlers 表登记 rank → 军衔弹窗）");
 check(/createRankCard|updateRankCard|createRankBadge|upgradeRank\(\)/.test(dialogSource), "军衔弹窗接线：零件 + 晋升 + 状态刷新");
 check(/buildList\(role\?\.rank \?\? 0\);/.test(dialogSource) && !/buildList/.test(dialogSource.split("private selectLevel")[1].split("private updateCardStates")[0]), "100 阶列表只在打开时建一次，切换选中不重建（避免「点一下建 400 个节点」）");
 check(/updateRankCard\(card, target <= currentLevel, target === this\.selectedLevel\)/.test(dialogSource), "切换选中只刷受影响的两张卡片外观");

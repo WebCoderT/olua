@@ -28,24 +28,29 @@ const NOT_NEAR_RETRY_DELAY_MS = 800;
  * （#1210 实测：没带 silent 时「离 NPC 太远了」红字就是从那里弹出来的）。
  */
 export default class QuestTalk {
-  static report(npcId: string): void {
-    this.talk(npcId, false);
+  /**
+   * @param silentDialog `true` = 只上报、不弹默认对话条（#1454：该 NPC 配了点击功能，
+   *   玩家要看到的是功能窗；`talk` 型任务进度仍靠这一发推进）
+   */
+  static report(npcId: string, silentDialog = false): void {
+    this.talk(npcId, false, silentDialog);
   }
 
   /** 发一次对话上报：`retried` 防递归 —— 重试那次再被距离闸拒绝就认了，不再弹也不再试 */
-  private static talk(npcId: string, retried: boolean): void {
+  private static talk(npcId: string, retried: boolean, silentDialog: boolean): void {
     if (!npcId) return;
     void QuestApi.npcTalk({ npcId }, { silent: true })
       .then((result) => {
         for (const state of result.quests) QuestStore.applyState(state);
-        // #1337：后台配的对话文案由通用底部对话条显示；无文案且无可操作任务时它自己静默跳过
-        NpcDialog.open(npcId, result.dialog, result.quests);
+        // #1337：后台配的对话文案由通用底部对话条显示；无文案且无可操作任务时它自己静默跳过。
+        // #1454：配了点击功能的 NPC 不弹它 —— 点一下只做一件事。
+        if (!silentDialog) NpcDialog.open(npcId, result.dialog, result.quests);
       })
       .catch((error: { code?: number }) => {
         // 服务端距离闸拒绝：位置快照滞后导致的假拒，等一拍重试一次（仍静默），
         // talk 型任务的进度不因这次抖动丢失；其余失败（网络抖动等）照旧静默
         if (!retried && error?.code === BIZ_NOT_NEAR_NPC) {
-          setTimeout(() => this.talk(npcId, true), NOT_NEAR_RETRY_DELAY_MS);
+          setTimeout(() => this.talk(npcId, true, silentDialog), NOT_NEAR_RETRY_DELAY_MS);
         }
       });
   }

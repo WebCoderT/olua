@@ -1562,28 +1562,58 @@ async function main() {
     checkEqual(viewerNpcWrite.status, 403, "观察员改 NPC → 403");
     checkEqual(viewerNpcWrite.body?.code, 30006, "观察员改 NPC → 30006（权限点不足）");
 
-    // #1369：入口功能绑定 —— 称号 / 战魂 / 军衔各绑一个 NPC，客户端点 NPC 直开对应弹窗
-    const npcFeatureSeed = npcsRes.body?.data?.list?.every((row) => row.feature === "" || row.feature === undefined ? true : ["title", "soul", "rank"].includes(row.feature));
-    check(Boolean(npcFeatureSeed), "出厂 feature 全是合法值（空串或三个功能键）");
-    const bindTitle1 = await api(base, "PATCH", "/api/admin/npcs/0101", { token, zoneId: ADMIN_ZONE, body: { feature: "title" } });
-    checkEqual(bindTitle1.status, 200, "0101 绑 title 成功");
-    checkEqual(bindTitle1.body?.data?.feature, "title", "响应里的 feature 已更新");
-    const bindTitle2 = await api(base, "PATCH", "/api/admin/npcs/0102", { token, zoneId: ADMIN_ZONE, body: { feature: "title" } });
-    checkEqual(bindTitle2.status, 200, "0102 换绑 title 成功");
+    // #1454：NPC 点击功能（原 #1369 的「入口绑定」扩成 21 个动作）——
+    // 空串 = 默认对话；**不互斥**，同一功能可以挂多个 NPC
+    const seedNpcOf = (id) => (npcsRes.body?.data?.list ?? []).find((row) => row.id === id);
+    checkEqual(seedNpcOf("0002")?.feature, "teleport", "出厂 0002 传送官的点击功能是「地图传送」");
+    checkEqual(seedNpcOf("9002")?.feature, "soul", "出厂 9002 战魂使者的点击功能是「战魂」");
+    const bindTeleport1 = await api(base, "PATCH", "/api/admin/npcs/0101", { token, zoneId: ADMIN_ZONE, body: { feature: "teleport" } });
+    checkEqual(bindTeleport1.status, 200, "0101 绑「地图传送」成功");
+    checkEqual(bindTeleport1.body?.data?.feature, "teleport", "响应里的 feature 已更新");
+    const bindTeleport2 = await api(base, "PATCH", "/api/admin/npcs/0102", { token, zoneId: ADMIN_ZONE, body: { feature: "teleport" } });
+    checkEqual(bindTeleport2.status, 200, "0102 也绑「地图传送」成功");
     const npcsAfterRebind = await api(base, "GET", "/api/admin/npcs", { token });
-    const titleHolders = (npcsAfterRebind.body?.data?.list ?? []).filter((row) => row.feature === "title").map((row) => row.id);
-    checkEqual(JSON.stringify(titleHolders), JSON.stringify(["0102"]), "title 只挂在 0102（换绑自动清掉 0101 的旧绑定）");
-    const bindFeatureInvalid = await api(base, "PATCH", "/api/admin/npcs/0101", { token, zoneId: ADMIN_ZONE, body: { feature: "teleport" } });
+    const teleportHolders = (npcsAfterRebind.body?.data?.list ?? []).filter((row) => row.feature === "teleport").map((row) => row.id);
+    check(
+      teleportHolders.includes("0101") && teleportHolders.includes("0102") && teleportHolders.includes("0002"),
+      "#1454 不互斥：0101 / 0102 / 0002 同时挂「地图传送」",
+      JSON.stringify(teleportHolders),
+    );
+    const bindMall = await api(base, "PATCH", "/api/admin/npcs/0101", { token, zoneId: ADMIN_ZONE, body: { feature: "mall" } });
+    checkEqual(bindMall.body?.data?.feature, "mall", "0101 换成「商城」");
+    const npcsAfterSwitch = await api(base, "GET", "/api/admin/npcs", { token });
+    checkEqual(
+      (npcsAfterSwitch.body?.data?.list ?? []).find((row) => row.id === "0102")?.feature,
+      "teleport",
+      "0101 换绑不影响 0102 的绑定（不再自动清旧的）",
+    );
+    const bindFeatureInvalid = await api(base, "PATCH", "/api/admin/npcs/0101", { token, zoneId: ADMIN_ZONE, body: { feature: "no-such-action" } });
     checkEqual(bindFeatureInvalid.status, 400, "feature 非法值 → 400");
-    const unbind = await api(base, "PATCH", "/api/admin/npcs/0102", { token, zoneId: ADMIN_ZONE, body: { feature: "" } });
-    checkEqual(unbind.body?.data?.feature, "", "空串 = 解绑");
-    const npcsAfterUnbind = await api(base, "GET", "/api/admin/npcs", { token });
-    checkEqual((npcsAfterUnbind.body?.data?.list ?? []).filter((row) => row.feature !== "").length, 0, "解绑后全表 feature 归零");
+    check(
+      String(bindFeatureInvalid.body?.message ?? "").includes("点击功能"),
+      "非法值提示是中文且点名「点击功能」",
+      bindFeatureInvalid.body?.message,
+    );
+    // #1454：新建时就能配（以前只能建完再 PATCH）
+    const createWithFeature = await api(base, "POST", "/api/admin/npcs", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { id: "feat_npc", label: "功能测试员", feature: "mail" },
+    });
+    checkEqual(createWithFeature.status, 201, "新建 NPC 时直接带点击功能");
+    checkEqual(createWithFeature.body?.data?.feature, "mail", "新建返回的 feature 就是「邮件」");
+    const removeFeatNpc = await api(base, "DELETE", "/api/admin/npcs/feat_npc", { token, zoneId: ADMIN_ZONE });
+    checkEqual(removeFeatNpc.status, 200, "清掉新建的靶子 NPC");
+    const unbind1 = await api(base, "PATCH", "/api/admin/npcs/0101", { token, zoneId: ADMIN_ZONE, body: { feature: "" } });
+    checkEqual(unbind1.body?.data?.feature, "", "0101 空串 = 回到默认对话");
+    const unbind2 = await api(base, "PATCH", "/api/admin/npcs/0102", { token, zoneId: ADMIN_ZONE, body: { feature: "" } });
+    checkEqual(unbind2.body?.data?.feature, "", "0102 空串 = 回到默认对话");
     // 快照 npcs 段带 feature（客户端据此路由点击弹窗；快照要玩家令牌）
     const npcFeaturePlayer = await api(base, "POST", "/api/auth/register", { body: { username: "npc_feature_player", password: "pass1234" } });
     const snapshotNpcs = await api(base, "GET", "/api/game-config", { token: npcFeaturePlayer.body?.data?.token });
-    const snapshotNpc = (snapshotNpcs.body?.data?.npcs ?? []).find((row) => row.id === "0101");
+    const snapshotNpc = (snapshotNpcs.body?.data?.npcs ?? []).find((row) => row.id === "0002");
     check(Boolean(snapshotNpc) && "feature" in (snapshotNpc ?? {}), "玩家侧快照 npcs 段每行带 feature 字段", JSON.stringify(snapshotNpc));
+    checkEqual(snapshotNpc?.feature, "teleport", "快照里 0002 的 feature 是 map 传送（客户端据此开窗）");
 
     //#endregion
 
