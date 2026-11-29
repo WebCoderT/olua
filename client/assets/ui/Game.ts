@@ -16,6 +16,7 @@ import DeathDialog from "./components/dialogs/DeathDialog";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
+import MapPreviewBody from "./components/dialogs/MapPreviewBody";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import TabStrip from "./components/dialogs/TabStrip";
 import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
@@ -145,6 +146,14 @@ export class Game extends Component {
   dialogFootPrefab: Prefab | null = null;
 
   /**
+   * 小地图弹窗**本体** prefab（#1490）：预览图 + 路线/点位/标记三层 + 提示行在 prefab，
+   * 预览图按图片比例自适应（fitContain）；外壳与页脚仍复用 DialogFrame / DialogFoot 两份 prefab。
+   * start 时注入给 MapPreviewBody。
+   */
+  @property({ type: Prefab })
+  mapPreviewDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -249,6 +258,8 @@ export class Game extends Component {
     // 弹窗骨架/页脚 prefab 静态注入（#1386）：createDialog / createDialogFoot 实例化它们
     DialogFrame.setPrefab(this.dialogFramePrefab);
     DialogFoot.setPrefab(this.dialogFootPrefab);
+    // 小地图弹窗本体（#1490）：预览图按图比例自适应 + 三层绘制层都在这份 prefab 里
+    MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

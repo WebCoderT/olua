@@ -1,4 +1,4 @@
-import { EventMouse, EventTouch, Graphics, isValid, Label, Node, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
+import { EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, maps } from "../../../configs/game-config";
 import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
@@ -9,6 +9,7 @@ import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
+import MapPreviewBody from "./MapPreviewBody";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, PointerButton } from "../../utils/input/Pointer";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
@@ -17,7 +18,10 @@ import type RoleDisplay from "../role/RoleDisplay";
 /**
  * 小地图弹窗（当前地图的整图预览）
  * 打开方式：点击右上角小地图的地图区域或「世界」入口按钮（见 components/hud/SmallMap，本类只负责弹窗本身）
- * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），整图铺满预览区；
+ * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），
+ * **按图片自身比例**等比缩放（contain）后居中放进内容区的最大框（#1490：铺满固定框会把图横拉竖压）;
+ * 本体的静态件（预览图 + 路线/点位/标记三层 + 提示行）来自 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
+ * （`MapPreviewBody` 组件，Game 场景注入），外壳与页脚复用 DialogFrame / DialogFoot 两份 prefab;
  * 点击按「预览区 ↔ 地图像素范围」的等比映射换算成世界坐标：
  * - 左键：委托 AutoBattle.requestMoveTo 自动寻路走过去（玩家手动移动即打断，到达/放弃有提示）
  * - 右键：落点吸附到最近可站立位置后直接传送（setWorldPositionByTransfer，与复活传送同一套入口）
@@ -29,6 +33,15 @@ import type RoleDisplay from "../role/RoleDisplay";
  * - 每个刷怪区中心显示该区怪物名称
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
  */
+/** 本体挂载结果：prefab 路径与降级路径都交同一份句柄（view 为空 = 降级，尺寸不按图比例算） */
+type BodyMount = {
+  view: MapPreviewBody | null;
+  preview: Node;
+  route: Graphics;
+  dots: Graphics;
+  markers: Node;
+};
+
 export default class MapPreviewDialog {
   /** 弹窗节点（open 时创建，关闭后失效，重开重建） */
   private dialog: Node | null = null;
@@ -36,6 +49,8 @@ export default class MapPreviewDialog {
   private roleDisplay: RoleDisplay;
   /** 预览图节点（贴图装载、点击换算的载体） */
   private preview: Node | null = null;
+  /** 静态标记层（NPC 白点/名称、刷怪区名称；预览区尺寸变了要按新尺寸重建） */
+  private markerLayer: Node | null = null;
   /** 点位绘制层（预览图的子节点，盖在图上） */
   private dotsGraphics: Graphics | null = null;
   /** 路线指示线绘制层（预览图的子节点；在点位层之下，自动寻路期间画） */
@@ -61,27 +76,66 @@ export default class MapPreviewDialog {
       GameUiHelper.createDialogFoot("map_preview_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
     );
     this.dialog = dialog;
-    // 预览区：整张地图的预览图（贴图异步装载；点击换算与点位层都以它为基准）
-    const preview = GameUiHelper.createImage(layout.preview.name, "", layout.preview.position, layout.preview.size);
-    dialog.addChild(preview);
-    this.preview = preview;
-    // 路线指示线层（预览图的子节点，在点位层之下：自动寻路期间画「角色 → 目标」的路线）
-    this.routeGraphics = GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.preview.size);
-    preview.addChild(this.routeGraphics.node);
-    // 点位绘制层（预览图的子节点：盖在图上，点击事件冒泡到预览节点统一处理）
-    this.dotsGraphics = GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.preview.size);
-    preview.addChild(this.dotsGraphics.node);
-    // 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；盖在动态点之上，只随地图数据建一次）
-    const markerLayer = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), layout.preview.size);
-    preview.addChild(markerLayer);
+    // 本体（预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
+    const mount = this.mountBody(dialog);
+    this.preview = mount.preview;
+    this.routeGraphics = mount.route;
+    this.dotsGraphics = mount.dots;
+    this.markerLayer = mount.markers;
     this.routeDrawn = false;
-    this.buildMarkers(markerLayer);
-    // 底部操作提示
-    dialog.addChild(GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, layout.hint.position, layout.hint.size, layout.hint.color));
+    this.buildMarkers(mount.markers);
     LayerManager.addDialogToUILayer(dialog);
-    // 装载预览图并绑定点击（图没就绪时弹窗也可正常打开/关闭）
-    this.loadPreviewImage(role ? role.onMap : "", preview);
-    this.bindPreviewClick(preview);
+    // 装载预览图：加载完按图比例定尺寸（层跟着走），再按新尺寸重建静态标记
+    this.loadPreviewImage(role ? role.onMap : "", mount);
+    this.bindPreviewClick(mount.preview);
+  }
+
+  /**
+   * 挂载弹窗本体（#1490）：优先实例化 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
+   *
+   * prefab 由 Game 场景静态注入（`Game.mapPreviewDialogPrefab` → `MapPreviewBody.setPrefab`）。
+   * 没注入、或 prefab 里六个 @property 引用有缺（改坏了）时退回工厂绘制 —— 与改造前表现一致，
+   * 不至于因为一份 prefab 没绑就让小地图弹窗打不开（外壳 DialogFrame 的抛错口径不适用于业务弹窗）。
+   */
+  private mountBody(dialog: Node): BodyMount {
+    const prefab = MapPreviewBody.getPrefab();
+    if (prefab) {
+      const body = instantiate(prefab);
+      dialog.addChild(body);
+      const view = body.getComponent(MapPreviewBody);
+      if (view && view.preview && view.routeLayer && view.dotsLayer && view.markerLayer) {
+        view.setHint(mapPreviewDialogLayout.hint.text);
+        return {
+          view,
+          preview: view.preview,
+          route: view.routeLayer,
+          dots: view.dotsLayer,
+          markers: view.markerLayer,
+        };
+      }
+      console.warn("[map-preview] MapPreviewDialog.prefab 引用不全：请检查 MapPreviewBody 的六个 @property（#1490），本次按旧工厂降级绘制");
+      body.destroy();
+    } else {
+      console.warn("[map-preview] prefab 未注入：请确认 Game 场景的 mapPreviewDialogPrefab 字段已绑定（#1490），本次按旧工厂降级绘制");
+    }
+    return this.mountBodyFallback(dialog);
+  }
+
+  /** 旧工厂降级路径（prefab 不可用时）：铺满最大框，不按图比例缩放 —— 与 #1490 之前的观感一致 */
+  private mountBodyFallback(dialog: Node): BodyMount {
+    const layout = mapPreviewDialogLayout;
+    const preview = GameUiHelper.createImage(layout.preview.name, "", layout.preview.position, layout.preview.maxSize);
+    dialog.addChild(preview);
+    const route = GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.preview.maxSize);
+    preview.addChild(route.node);
+    const dots = GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.preview.maxSize);
+    preview.addChild(dots.node);
+    const markers = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), layout.preview.maxSize);
+    preview.addChild(markers);
+    dialog.addChild(
+      GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, layout.hint.position, layout.hint.size, layout.hint.color),
+    );
+    return { view: null, preview, route, dots, markers };
   }
 
   /** 每帧驱动（由 SmallMap.update 带动，内部按刷新间隔节流）：重绘预览图上的角色黑点与全图怪物红点 */
@@ -191,7 +245,7 @@ export default class MapPreviewDialog {
       labelComp.outlineColor = marker.npcLabelOutline.color;
       markerLayer.addChild(labelNode);
     });
-    GameUiHelper.drawSmallMapDots(markerLayer.addComponent(Graphics), npcDots);
+    GameUiHelper.drawSmallMapDots(markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics), npcDots);
     // 刷怪区中心的怪物名称（#588：数值走运行时表，快照没到或缺行显示 key）
     config.spawnAreas.forEach((area, index) => {
       if (!monsterResource.has(area.monsterKey)) return;
@@ -202,17 +256,37 @@ export default class MapPreviewDialog {
     });
   }
 
-  /** 装载预览图（map/<id>/preview/spriteFrame；失败只提示，弹窗仍可正常使用） */
-  private loadPreviewImage(mapId: string, preview: Node) {
+  /**
+   * 装载预览图（map/<id>/preview/spriteFrame；失败只提示，弹窗仍可正常使用）
+   *
+   * 加载完先让本体按**图片自身比例**定尺寸（`fitContain` 到最大框），再按新尺寸重建静态标记 ——
+   * 标记的坐标是「预览区局部坐标」，尺寸变了不重建就会错位。
+   */
+  private loadPreviewImage(mapId: string, mount: BodyMount) {
     if (!mapId) return;
     loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapId)}/spriteFrame`, SpriteFrame)
       .then((spriteFrame) => {
         // 弹窗可能已被关闭甚至重开过：预览图已不是当初发起加载的那个节点就不再贴图（严格模式判据：当帧销毁也拦得住）
-        if (this.preview !== preview || !isValid(preview, true)) return;
-        const sprite = preview.getComponent(Sprite);
+        if (this.preview !== mount.preview || !isValid(mount.preview, true)) return;
+        if (mount.view && isValid(mount.view.node, true)) {
+          mount.view.applyFrame(spriteFrame);
+          this.rebuildMarkers();
+          return;
+        }
+        const sprite = mount.preview.getComponent(Sprite);
         if (sprite) sprite.spriteFrame = spriteFrame;
       })
       .catch(() => GameUiHelper.createErrorTip("map_preview_load_error_tip"));
+  }
+
+  /** 重建静态标记层（预览区尺寸变化后按新尺寸重算；旧标记与旧白点一并清掉） */
+  private rebuildMarkers(): void {
+    const layer = this.markerLayer;
+    if (!layer || !isValid(layer, true)) return;
+    layer.destroyAllChildren();
+    const graphics = layer.getComponent(Graphics);
+    if (graphics) graphics.clear();
+    this.buildMarkers(layer);
   }
 
   /** 绑定预览图点击：左键寻路 / 右键传送（触屏环境没有右键，统一按左键寻路处理） */

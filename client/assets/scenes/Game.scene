@@ -330,6 +330,10 @@
       "__uuid__": "64228bff-2772-4b44-9a06-58a6e326913a",
       "__expectedType__": "cc.Prefab"
     },
+        "mapPreviewDialogPrefab": {
+          "__uuid__": "7d21c4a8-59be-4c3f-9d10-6e2a8b47c935",
+          "__expectedType__": "cc.Prefab"
+        },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
