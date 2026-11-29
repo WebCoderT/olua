@@ -77,6 +77,9 @@ export const buttonTone = {
   },
 } as const;
 
+/** 档位键（ToneButton 组件的 tone @property 用字符串存档位名，运行时按键查配色） */
+export type ToneKey = keyof typeof buttonTone;
+
 /** 按钮公共几何（三档高度 + 圆角 + 线宽；宽度由调用方按文案长度给） */
 export const buttonStyle = {
   radius: T.radius.r2,

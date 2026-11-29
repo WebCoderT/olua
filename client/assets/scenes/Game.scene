@@ -338,6 +338,14 @@
       "__uuid__": "7aa6e796-6818-49bc-9b8d-49fc768bc171",
       "__expectedType__": "cc.Prefab"
     },
+    "toneButtonPrefab": {
+      "__uuid__": "64e38a47-f8ec-4bde-8abb-a4040bbcb35b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "glassPanelPrefab": {
+      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
+      "__expectedType__": "cc.Prefab"
+    },
     "_id": "baQOg77ZRIe7zEZZ6eNDYe"
   },
   {

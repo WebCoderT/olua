@@ -58,6 +58,7 @@ const SHIELD_FACTORIES = [
   "createSmallButtion",
   "createSmallButton",
   "createToneButton",
+  "makeToneButton",
   "createVectorButton",
   "createToggle",
   "createToggleGroup",

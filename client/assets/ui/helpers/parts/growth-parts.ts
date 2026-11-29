@@ -40,6 +40,9 @@ export function createChainEmptyLabel(name: string, width: number, color: Color,
   }
 
   /**
+   * ⚠️ 删除条件：#1422 组件库（GlassPanel.prefab）推广到全部调用点后删除本工厂
+   *
+
    * 三栏养成弹窗的中栏容器（稿 17-growth 的 `.gcenter`：line-1 边 + 深底 + 圆角 r2）
    * 垫在动画 / 徽记 / 文字之下，让中栏与左右两栏一样有边界感
    */
