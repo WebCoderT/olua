@@ -17,13 +17,6 @@ import { PUBLIC_SLOT, channelOfSlot, instanceIdOf, isInstanceSlot, parseInstance
 import { Room, roomIsFull } from "./room";
 import { WorldMonster, fromWorldMonsterRow, processRespawns } from "../world-monster";
 
-/**
- * 每个 tick 最多补几只（#852 / docs/27 E2）：一次补齐会让玩家看到「怪批量凭空出现」
- *
- * 跟着 tick 走而不是另设「每秒」计时器：默认 tick 1s ⇒ 每秒 2 只；把 `WORLD_TICK_MS`
- * 调小的环境（e2e）同比例变快，没人会以为「限速失效了」。
- */
-export const DENSITY_REFILL_PER_TICK = 2;
 
 /** 裁剪时的「正在被打」保护窗（毫秒）：这段时间内被攻击过的怪不删 */
 export const DENSITY_TRIM_PROTECT_MS = 5_000;
@@ -620,7 +613,3 @@ export function pickPointInArea(
   return { x: cx + (rand() - 0.5) * w, y: cy + (rand() - 0.5) * h };
 }
 
-/** 公共线房间的键（调用方多半只需要这一句，别到处写 `roomKey(z, m, "0")`） */
-export function publicRoomOf(zoneId: number, mapId: string): string {
-  return roomKey(zoneId, mapId, PUBLIC_SLOT);
-}

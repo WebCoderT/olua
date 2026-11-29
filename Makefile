@@ -157,11 +157,15 @@ code-prune: ## 死代码扫描（ts-prune 三端；输出需人工复核，见 s
 		| grep -v "used in module" \
 		| grep -vE "api/models\.ts|ApiModels\.ts|utils/net/Api\.ts" \
 		| grep -vE "configs/(monster|skill-data)\.ts:.*default" \
-		| grep -vE "realtime/realtime\.protocol\.ts" \
-		| grep -v "rate-limit\.util\.ts.*remainingAttempts" \
-		|| true
+	| grep -vE "realtime/realtime\.protocol\.ts" \
+	| grep -vE "game-enums\.ts:.*(MONSTER_TIERS|MONSTER_TIER_LABELS)" \
+	| grep -vE "map-config\.ts:.*MAP_DEFAULTS" \
+	| grep -v "rate-limit\.util\.ts.*remainingAttempts" \
+	|| true
 	@echo "  已过滤：gen-api 双端生成物、Cocos 场景挂载类 default、"
-	@echo "          协议帧 interface（契约文档）、remainingAttempts（e2e-guard 动态引用）"
+	@echo "          协议帧 interface（契约文档）、remainingAttempts（e2e-guard 动态引用）、"
+	@echo "          MONSTER_TIERS/MONSTER_TIER_LABELS（audit-shared-data.cjs 动态读 + admin 直引）、"
+	@echo "          MAP_DEFAULTS（oneoff 脚本 require dist + test-world-map 断言）"
 	@echo "  复核口径：候选还要对 e2e(.cjs 动态 require)、场景组件、模块内自用再查一遍"
 
 code-dup: ## 重复代码扫描（jscpd ≥120 token；数据表/DTO 样板/生成物属合理形态）

@@ -25,8 +25,6 @@ export const EQUIPMENT_PREFIX_MAX = 4;
 /** 装备后缀档数（0~2：人级 / 天级 / 神级；数值即 `EQUIPMENT_SUFFIX` 枚举值）。**出厂值**，同上 */
 export const EQUIPMENT_SUFFIX_MAX = 2;
 
-/** 前后缀组合总数（5 × 3 = 15）。**出厂值**，运行时组合数 = 前缀档数 × 后缀档数 */
-export const EQUIPMENT_COMBO_COUNT = (EQUIPMENT_PREFIX_MAX + 1) * (EQUIPMENT_SUFFIX_MAX + 1);
 
 /**
  * 前后缀档位的硬上限（#697）
@@ -91,24 +89,6 @@ export interface CustomAppearanceSeed {
   key: string;
 }
 
-/**
- * 一条边框 / 背景清单条目（#714 实体注册表）
- *
- * 清单是「这个游戏里有哪些边框 / 背景」的本体：key 指向客户端资源包里的素材，
- * effect 是这条素材的显示效果（缺省 = 客户端默认适配）。棋盘（前后缀组合）与
- * 特殊装备自定义表都只是**引用**清单里的 key，属性（effect）改在清单里、
- * 服务端保存时传播进引用处。
- */
-export interface AppearanceItemSeed {
-  /** 边框 / 背景 key（客户端资源清单里的编号（border-30123 / bg-16000）） */
-  key: string;
-  /** 显示效果（缺省 = {0,0,1} 客户端默认适配） */
-  effect?: AppearanceEffect;
-  /** 别名（#718，可选）：给人看的名字，客户端不消费 */
-  name?: string;
-  /** 分组（#718，可选）：管理端按组过滤用，客户端不消费 */
-  group?: string;
-}
 
 /** 装备外观的整份出厂值 */
 export interface EquipmentAppearanceSeed {
@@ -195,8 +175,6 @@ export interface AppearanceEffect {
   scale: number;
 }
 
-/** 效果缺省值（不写 effect 字段就是这个） */
-export const APPEARANCE_EFFECT_DEFAULT: AppearanceEffect = { x: 0, y: 0, scale: 1 };
 
 /** 显示效果的取值范围（防手滑：偏移拖出两千像素没有意义，缩放 10 倍早就糊满屏了） */
 export const APPEARANCE_EFFECT_LIMITS = {

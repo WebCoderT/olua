@@ -1,6 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsInt, IsNumber, IsOptional, IsString, Min } from "class-validator";
-import { ROLE_LEVEL_CURVES } from "../../../common/constants/role-level-curve";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { GrowthScalarRow, RoleLevelCurveRow, RoleLevelRow } from "../../../database/rows";
 import { ConfigAttributeRangeDto } from "./title.dto";
@@ -155,8 +154,6 @@ export class LevelAttributesDto {
   }
 }
 
-/** 曲线 key 的登记表（管理端筛选 / 文案用；未登记的原样显示） */
-export const LEVEL_CURVE_KEYS = ROLE_LEVEL_CURVES;
 
 /** 管理端看到的一个标量参数 */
 export class GrowthScalarDto {

@@ -6,8 +6,9 @@
  *
  * 1. **版本自增**：任何带 `gameConfig:write` 的写接口成功后 +1（判据是权限点，不是路径），
  *    非配置写接口（公告）**不** +1；
- * 2. **ETag / 304**：快照带 `W/"cfg-<version>"`，版本没变时 `If-None-Match` 直接 304 空体
- *    （省掉几 MB 传输），变了才回全量；同一版本下快照**内容**必须逐字节一致（缓存没串味）；
+ * 2. **快照永远全量现拼（#1461/#1463）**：`config_version` 只在管理端写接口 +1，直接改库的
+ *    数据导入不 bump 版本 —— 版本缓存 / ETag 304 会把旧快照锁死。现在快照恒 200 全量、
+ *    `Cache-Control: no-store`，带 `If-None-Match` 也回全量；内容必须两次现拼逐字节一致；
  * 3. **回滚**：每层是全量配置，`restore` 单事务写回、版本 +1、历史不删；
  *    同一人连点合并成一层（节流），回滚自己**不参与**节流（否则回滚点被自己吃掉）；
  *    保留 20 层、超出删最老的；只读观察员调回滚 403。
@@ -95,7 +96,7 @@ async function api(method, path, options = {}) {
   };
 }
 
-/** 快照请求：要拿到**响应头里的 ETag** 与 304 的空体，所以不能用 api() */
+/** 快照请求：要看**响应头**（Cache-Control），所以不能用 api() */
 async function snapshotCall(token, etag) {
   const headers = { Authorization: `Bearer ${token}` };
   if (etag) headers["If-None-Match"] = etag;
@@ -103,7 +104,7 @@ async function snapshotCall(token, etag) {
   const text = await response.text();
   return {
     status: response.status,
-    etag: response.headers.get("etag"),
+    cacheControl: response.headers.get("cache-control"),
     body: text ? JSON.parse(text) : null,
   };
 }
@@ -163,28 +164,18 @@ async function main() {
 
     const first = await snapshotCall(playerToken);
     checkEqual(first.status, 200, "首次拉快照 200");
-    checkEqual(first.etag, 'W/"cfg-0"', "快照带 ETag（W/ + 版本号，不哈希内容）");
+    checkEqual(first.cacheControl, "no-store", "快照 Cache-Control 是 no-store（#1461：不许任何中间缓存）");
     checkEqual(skillValue(first, "1001", "castLockMs") !== undefined, true, "快照里能取到技能 1001 的 castLockMs");
 
-    const cached = await snapshotCall(playerToken, first.etag);
-    checkEqual(cached.status, 304, "同一版本带 If-None-Match → 304");
-    // 别用 checkEqual(…, null)：失败时它会把整份几 MB 的快照 JSON 打进日志
-    check(
-      cached.body === null,
-      "304 没有响应体（省掉几 MB）",
-      cached.body === null ? undefined : `收到了 ${JSON.stringify(cached.body).length} 字节`,
-    );
-
-    const wildcard = await snapshotCall(playerToken, "*");
-    checkEqual(wildcard.status, 304, "If-None-Match: * 也算命中（RFC 允许）");
-
-    const staleEtag = await snapshotCall(playerToken, 'W/"cfg-999"');
-    checkEqual(staleEtag.status, 200, "ETag 不匹配 → 照常回全量");
+    // #1461：带任何 If-None-Match 都不 304 —— 版本号不与内容绑定，304 会回旧体
+    const conditional = await snapshotCall(playerToken, 'W/"cfg-0"');
+    checkEqual(conditional.status, 200, "带 If-None-Match 也回 200 全量（304 已随版本缓存一起删）");
+    check((conditional.body?.data?.skills ?? []).length > 0, "条件请求回的是全量快照不是空体", String(JSON.stringify(conditional.body).length));
 
     const contentA = await snapshotCall(playerToken);
     const contentB = await snapshotCall(playerToken);
     // 比摘要而不是比整份 JSON：断言失败时日志里只会出现两个 sha1，不会灌进几 MB
-    checkEqual(digest(contentA.body?.data), digest(contentB.body?.data), "同一版本两次拉快照内容一致（缓存没串味）");
+    checkEqual(digest(contentA.body?.data), digest(contentB.body?.data), "两次现拼快照内容一致（每次现 build，不串味）");
     //#endregion
 
     //#region 三 · 写配置 +1（判据是权限点）
@@ -194,10 +185,9 @@ async function main() {
     const v1 = await api("GET", "game-config/version", { token: playerToken });
     checkEqual(v1.data?.version, 1, "写配置成功后版本 +1");
 
-    const afterPatch = await snapshotCall(playerToken, first.etag);
-    checkEqual(afterPatch.status, 200, "版本变了 → 旧 ETag 不再命中 304");
+    const afterPatch = await snapshotCall(playerToken, 'W/"cfg-0"');
+    checkEqual(afterPatch.status, 200, "改库后带旧 If-None-Match 仍回 200 全量");
     checkEqual(skillValue(afterPatch, "1001", "castLockMs"), 1111, "快照内容跟着变（技能 castLockMs）");
-    checkEqual(afterPatch.etag, 'W/"cfg-1"', "ETag 跟着版本走");
 
     // 非配置写接口不该 +1：公告走 announcement:write，不进配置版本
     const announcement = await api("POST", "admin/announcements", { token: adminToken, zoneId: ADMIN_ZONE, body: { title: "版本链测试", content: "不该影响配置版本" } });
@@ -249,7 +239,7 @@ async function main() {
 
     const restored = await snapshotCall(playerToken);
     checkEqual(skillValue(restored, "1001", "castLockMs"), 3333, "库里的值回到第 3 版（3333）");
-    checkEqual(restored.etag, `W/"cfg-${restore.data?.version}"`, "快照 ETag 跟上回滚后的版本");
+    checkEqual(restored.cacheControl, "no-store", "回滚后的快照依旧 no-store、永远读最新");
 
     const history = await api("GET", "admin/config/revisions", { token: adminToken, zoneId: ADMIN_ZONE });
     checkEqual(history.data?.list?.[0]?.label, "restore:v3", "回滚落的那一层 label 是 restore:vN");

@@ -32,8 +32,6 @@ export const QUEST_NPC_RADIUS = 120;
  */
 export const QUEST_POS_STALE_MS = 10_000;
 
-const DAY_MS = 86_400_000;
-
 /**
  * 把时刻映射成「本周周一的日号」（#864 周常的尺子）
  *
@@ -52,10 +50,4 @@ export function weekStartDayOf(now: number, offsetHour: number = DAILY_RESET_HOU
   return day - ((weekday + 6) % 7);
 }
 
-/** 当前周号（`weekStartDayOf(Date.now())` 的语义化写法） */
-export function thisWeekStartDay(): number {
-  return weekStartDayOf(Date.now());
-}
 
-/** 一周的毫秒数（只有测试与文档用得上，但放在同一处省得各处再写 7 * 86400000） */
-export const WEEK_MS = 7 * DAY_MS;
