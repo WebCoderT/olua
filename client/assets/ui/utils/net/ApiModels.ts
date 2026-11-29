@@ -5831,6 +5831,137 @@ export type RemoveLevelScrollResult = {
   removed: number;
 };
 
+export type Teleport = {
+  /**
+   * 传送点 id（自增主键）
+   */
+  id: number;
+  /**
+   * 所在图的 mapId
+   */
+  mapId: string;
+  /**
+   * 名字（运营文案，如「前往东海湾」）
+   */
+  label: string;
+  /**
+   * 传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y
+   */
+  y: number;
+  /**
+   * 目标图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 落点世界坐标 x
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y
+   */
+  toY: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type TeleportPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的传送点
+   */
+  list: Teleport[];
+};
+
+export type CreateTeleport = {
+  /**
+   * 所在图的 mapId
+   */
+  mapId: string;
+  /**
+   * 名字（如「前往东海湾」）
+   */
+  label: string;
+  /**
+   * 传送点世界坐标 x
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y
+   */
+  y: number;
+  /**
+   * 目标图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 落点世界坐标 x
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y
+   */
+  toY: number;
+};
+
+export type UpdateTeleport = {
+  /**
+   * 所在图的 mapId（不传则不改）
+   */
+  mapId?: string;
+  /**
+   * 名字（不传则不改）
+   */
+  label?: string;
+  /**
+   * 传送点世界坐标 x（不传则不改）
+   */
+  x?: number;
+  /**
+   * 传送点世界坐标 y（不传则不改）
+   */
+  y?: number;
+  /**
+   * 目标图的 mapId（不传则不改）
+   */
+  toMapId?: string;
+  /**
+   * 落点世界坐标 x（不传则不改）
+   */
+  toX?: number;
+  /**
+   * 落点世界坐标 y（不传则不改）
+   */
+  toY?: number;
+};
+
+export type RemoveTeleportResult = {
+  /**
+   * 被删除的传送点 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
 export type AttributeRange = {
   /**
    * 下限（含）
@@ -11234,6 +11365,33 @@ export type LevelScrollQuery = {
   order?: "asc" | "desc";
 };
 
+export type TeleportQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配名字
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 只看某张图的传送点（按所在图筛）
+   */
+  mapId?: string;
+};
+
 export type StatsTrendQuery = {
   /**
    * 统计天数（含今天），最多 90 天
@@ -11284,7 +11442,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "teleport" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

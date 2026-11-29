@@ -58,6 +58,8 @@ export const AUDIT_TARGET_TYPES = [
   "equipmentAppearance",
   "moneyItem",
   "levelScroll",
+  // 传送点（#1434）：表演配置，运营维护的行；改一张图的传送网要能单独筛出来
+  "teleport",
   // 配置版本链（#882）：回滚是一次改全部配置表，审计里必须能单独筛出来
   "config",
 ] as const;

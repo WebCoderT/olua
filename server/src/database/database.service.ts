@@ -1071,6 +1071,22 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at  INTEGER NOT NULL DEFAULT 0,
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
+
+      -- 传送点（#1434）：某张图上的一个传送位置 + 目标图与落点
+      -- **表演配置**：触发换图的判定归地图模块（后续接），这里只管运营维护；
+      -- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）
+      CREATE TABLE IF NOT EXISTS teleports (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        map_id     TEXT    NOT NULL,
+        label      TEXT    NOT NULL DEFAULT '',
+        x          REAL    NOT NULL DEFAULT 0,
+        y          REAL    NOT NULL DEFAULT 0,
+        to_map_id  TEXT    NOT NULL,
+        to_x       REAL    NOT NULL DEFAULT 0,
+        to_y       REAL    NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_teleports_map ON teleports (map_id);
       -- 怪物基础数据（#258）：主键是怪物 key（configs/monster 的关联键），清单固定不可增删行；
       -- 战斗数值 seed 自生成物 MONSTERS，世界播种与伤害结算直读本表（改值即时生效）
       CREATE TABLE IF NOT EXISTS monsters (

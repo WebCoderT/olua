@@ -178,6 +178,9 @@ const ALLOWED_EDGES = [
 
 /** 仓储 → 允许注入它的业务模块（持久化实现不许被表外的文件摸到） */
 const REPO_EDGES = {
+  // 传送点（#1434）：归 game-config 域读写（接口 / 管理端页都在那）——
+  // 归属校验（maps 表存在性）在仓储里直接 SQL 查，不开 game-config → map 的跨域边
+  "database/repositories/teleport.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",

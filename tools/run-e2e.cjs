@@ -104,6 +104,8 @@ const WEIGHT = {
   // 一次完整启动 + 两个区 / 四个角色 / 七段断言（无等待窗：群发是同步接口）
   "test:e2e:game-mail-broadcast": 1,
   // 一次存档启动 + 三个号 + 四段断言（无等待窗：改规则后下一刀结算就生效）
+  // 一次存档启动 + 纯 HTTP CRUD 与校验拒绝（无等待窗）
+  "test:e2e:teleport": 1,
   "test:e2e:map-rules": 1,
   // 一次实时启动 + 五个号 + 三个安静窗口（幂等换线 / 保留坐标），比纯即时回略重
   "test:e2e:map-channel": 2,
