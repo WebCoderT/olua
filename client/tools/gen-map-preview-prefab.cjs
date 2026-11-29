@@ -144,11 +144,11 @@ class PrefabBuilder {
 // 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：它们分别由 DialogFrame / DialogFoot prefab 承载。
 {
   const MAX_W = 680;
-  const MAX_H = 330;
+  const MAX_H = 420;
   const b = new PrefabBuilder("MapPreviewDialog");
 
   // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算）
-  const preview = b.node("map_preview", 1, [], [], 0, 40);
+  const preview = b.node("map_preview", 1, [], [], 0, -10);
   const previewUt = b.uiTransform(MAX_W, MAX_H, preview);
   const previewSprite = b.sprite(preview, MAX_W, MAX_H);
   b.objs[preview]._components = [{ __id__: previewUt }, { __id__: previewSprite }];
@@ -173,7 +173,7 @@ class PrefabBuilder {
   b.objs[preview]._children = [{ __id__: route }, { __id__: dots }, { __id__: markers }];
 
   // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
-  const hint = b.node("map_preview_hint", 1, [], [], 0, -108);
+  const hint = b.node("map_preview_hint", 1, [], [], 0, -204);
   const hintUt = b.uiTransform(660, 20, hint);
   const hintLabel = b.label(hint, "左键点击自动寻路，右键点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
   b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
@@ -181,8 +181,8 @@ class PrefabBuilder {
   // 本体组件
   const body = b.custom(BODY, -1, {
     preview: null, previewSprite: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
-    previewY: 40, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
-    hintY: -108, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
+    previewY: -10, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
+    hintInset: 16, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
   });
 
   const root = b.node("MapPreviewDialog", null, [preview, hint], [b.uiTransform(720, 520, -1), body]);

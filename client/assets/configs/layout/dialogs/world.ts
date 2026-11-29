@@ -68,14 +68,24 @@ export const mapPreviewDialogLayout = {
   /**
    * 预览区：地图 preview.jpg **按图自身比例**等比缩放后居中放进这块最大框
    *
-   * 稿 19-map 的 `.mview`：内容宽 680、高 330，顶边 205（头部下沿）→ 中心 40、底 -125。
-   * 这是**最大框**而不是最终尺寸：每张图的 preview.jpg 比例不同（例 512×392 ≈ 1.31），
-   * 铺满固定框必然横拉竖压。最终尺寸 = `fitContain(图宽, 图高, maxSize)`，见
-   * `ui/utils/layout/fit`；点击换算 / 点位 / 路线 / 标记都按**实际尺寸**走，改框不用动代码。
+   * 这是**最大框**而不是最终尺寸：每张图的 preview.jpg 比例不同（例 512×392 ≈ 1.31、
+   * 超宽图 4:1），铺满固定框必然横拉竖压。最终尺寸 = `fitContain(图宽, 图高, maxSize)`
+   * （见 `ui/utils/layout/fit`）；点击换算 / 点位 / 路线 / 标记都按**实际尺寸**走。
+   *
+   * 框的取值（#1494 用户截图反馈「地图宽度没显示满」）：弹窗 720×520，头部下沿 +205、
+   * 页脚分隔线 -236，中间可用 420 高 —— 稿 19-map 只给了 680×330，图缩到 433×330 后
+   * 下方空一大片、横向只占 64%。改成吃满可用区（680×420，中心 -10）后，等比缩放必然
+   * **横向或竖向至少顶满一侧**：1.31 的出生城图 → 548×420（顶满高），超宽图则顶满宽，
+   * 仍然不裁切、不拉伸。
    */
-  preview: { name: "map_preview", position: new Vec2(0, 40), maxSize: new Size(680, 330) },
-  /** 操作提示（稿的 `.hint` 叠在预览区底部内侧的渐变带上） */
-  hint: { text: "左键点击自动寻路，右键点击直接传送", position: new Vec2(0, -108), size: new Size(660, 20), fontSize: T.fontSize.f11, color: T.gold[4] },
+  preview: { name: "map_preview", position: new Vec2(0, -10), maxSize: new Size(680, 420) },
+  /**
+   * 操作提示（稿的 `.hint` 叠在预览图底部内侧）
+   *
+   * 位置不再写死 y：图高随比例变（420 顶满高 / 超宽图更矮），`inset` 是**提示行中心离
+   * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
+   */
+  hint: { text: "左键点击自动寻路，右键点击直接传送", inset: 16, size: new Size(660, 20), fontSize: T.fontSize.f11, color: T.gold[4] },
   /**
    * 预览图上的静态文字标记（开窗时按配置快照的点位 / 区域建一次，随预览图一起移动/缩放）
    * 三类标记：NPC 白点 + 点上方紧挨着的名称、刷怪区中心的怪物名称
@@ -87,13 +97,13 @@ export const mapPreviewDialogLayout = {
      * `{name}` 换成 `npcs` 表的 `label` —— 小地图弹窗上每个 NPC 显示**自己的真名**
      * （图 0：大陆传送官 / 任务使者·壹 / 守灯长老·苍梧 / 仓库管理员），
      * 与世界场景头顶同一来源（`createNpcNode` 也是 `npc.label`）。
-     * 真名比旧文案宽，同一片区域挤多个 NPC 时由 `layoutNpcLabels` 逐行上移避让
+     * 真名比旧文案宽，同一片区域挤多个 NPC 时由 `layoutNpcLabels` 排成两列引线标注
      * （见 `ui/utils/layout/npcLabelLayout.ts`，几何口径与单测共用一份）。
      * 模板用 split/join 替换（label 里若出现 `$` 不会被 `String.replace` 当替换模式）。
      */
     npcLabelFormat: "{name}",
-    /** 名称文字框尺寸（宽 × 高；宽给足避免名称被截断，各标记居中显示） */
-    labelSize: new Size(140, 20),
+    /** 名称文字框尺寸上限（宽 × 高；宽按字数收窄、只作上限 —— 「BOSS地图1号」9 字 ≈ 144，140 会切边，给到 160） */
+    labelSize: new Size(160, 20),
     /** NPC 白点半径（像素） */
     npcDotRadius: 3,
     /** NPC 白点颜色 */
@@ -108,6 +118,26 @@ export const mapPreviewDialogLayout = {
     npcLabelOutline: { width: 2, color: T.surface[0] },
     /** NPC 名称与白点的间距（像素：文字底边到白点边缘的距离） */
     npcLabelGap: 2,
+    /**
+     * 名字挤成一片时的「两列引线标注」几何（#1494）
+     *
+     * 出生城十几个 NPC 站在同一块广场上，映射到预览区只差十几像素 —— 只靠「往上顶一行」
+     * 会把名字叠成一列顶出图外（用户截图：名字排到弹窗标题上方）。改成：
+     * 名字框排在 NPC 簇**左右两侧**各一列（按 y 排序），用细引线连回自己的白点，
+     * 整块排版夹在预览图内（`edgeMargin` = 离图边的最小留白）。
+     */
+    callout: {
+      /** 列内边（靠近 NPC 簇那一侧）与簇的水平外沿之间的空 */
+      columnGap: 14,
+      /** 列内相邻两个名字框的空隙 */
+      rowGap: 6,
+      /** 引线粗细 */
+      lineWidth: 1,
+      /** 引线颜色（古铜金发丝线：压在彩色底图上看得见又不抢戏） */
+      lineColor: T.line[3],
+    },
+    /** 名字框离预览图边缘的最小留白（排版夹边用） */
+    edgeMargin: 4,
     /** 刷怪区怪物名称文字颜色与字号 */
     monsterLabelColor: T.gold[4],
     monsterLabelFontSize: 12,
