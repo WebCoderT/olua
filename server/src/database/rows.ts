@@ -1266,6 +1266,12 @@ export interface TeleportRow {
   /** 落点世界坐标 y */
   to_y: number;
   updated_at: number;
+  /**
+   * 动画帧文件（#1439）：客户端特效图集路径（相对 resources、去扩展名，如
+   * `effect/light/light-1`），空串 = 不播。只校验格式不校验素材存在 ——
+   * 填错的 key 客户端跳过不播（与装备背景 key 同口径）
+   */
+  effect: string;
 }
 
 /**

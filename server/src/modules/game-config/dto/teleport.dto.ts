@@ -1,10 +1,18 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsNumber, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
+import { IsNumber, IsOptional, IsString, Matches, MaxLength, MinLength, ValidateIf } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { TeleportRow } from "../../../database/rows";
 
 /** 名字长度上限（与 NPC / 刷怪区名称同一档） */
 export const TELEPORT_LABEL_MAX = 50;
+
+/**
+ * 动画帧文件格式（#1439）：客户端特效图集路径，相对 resources、去扩展名，
+ * 如 `effect/light/light-1`。只校验形状（`effect/` 前缀 + 无 `..` 逃逸），
+ * **不校验素材存在** —— 与装备背景 key 同口径：填错的 key 客户端跳过不播。
+ */
+export const TELEPORT_EFFECT_PATTERN = /^effect\/[\w@][\w@/-]*$/;
+export const TELEPORT_EFFECT_MAX = 120;
 
 /** 列表排序可选字段（`sort` 取值域；文档里自动列出） */
 export const TELEPORT_SORT_FIELDS = ["id", "label", "mapId", "toMapId", "updatedAt"] as const;
@@ -38,6 +46,12 @@ export class TeleportDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
+  @ApiProperty({
+    description:
+      "动画帧文件：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations",
+  })
+  effect: string;
+
   static from(row: TeleportRow): TeleportDto {
     const dto = new TeleportDto();
     dto.id = row.id;
@@ -49,6 +63,7 @@ export class TeleportDto {
     dto.toX = row.to_x;
     dto.toY = row.to_y;
     dto.updatedAt = row.updated_at;
+    dto.effect = row.effect;
     return dto;
   }
 }
@@ -113,6 +128,18 @@ export class CreateTeleportDto {
   @ApiProperty({ description: "落点世界坐标 y" })
   @IsNumber({}, { message: "落点 y 必须是数字" })
   toY: number;
+
+  @ApiPropertyOptional({
+    description:
+      "动画帧文件：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations",
+    maxLength: TELEPORT_EFFECT_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "动画必须是字符串" })
+  @ValidateIf((o) => o.effect !== "")
+  @Matches(TELEPORT_EFFECT_PATTERN, { message: "动画必须是 effect/ 下的图集路径（如 effect/light/light-1）" })
+  @MaxLength(TELEPORT_EFFECT_MAX, { message: `动画路径最长 ${TELEPORT_EFFECT_MAX} 个字符` })
+  effect?: string;
 }
 
 /**
@@ -161,6 +188,26 @@ export class UpdateTeleportDto {
   @IsOptional()
   @IsNumber({}, { message: "落点 y 必须是数字" })
   toY?: number;
+
+  @ApiPropertyOptional({ description: "动画帧文件（不传则不改；空串 = 不播）", maxLength: TELEPORT_EFFECT_MAX })
+  @IsOptional()
+  @IsString({ message: "动画必须是字符串" })
+  @ValidateIf((o) => o.effect !== "")
+  @Matches(TELEPORT_EFFECT_PATTERN, { message: "动画必须是 effect/ 下的图集路径（如 effect/light/light-1）" })
+  @MaxLength(TELEPORT_EFFECT_MAX, { message: `动画路径最长 ${TELEPORT_EFFECT_MAX} 个字符` })
+  effect?: string;
+}
+
+/** 动画帧文件扫描结果（#1439）：管理端「动画」下拉的可选清单 */
+export class TeleportAnimationsDto {
+  @ApiProperty({ description: "实际扫描的资源目录（排查挂载问题时看它）" })
+  dir: string;
+
+  @ApiProperty({
+    description: "可选动画清单：特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），已按路径排序",
+    type: [String],
+  })
+  keys: string[];
 }
 
 /** 删除传送点的结果（删掉了几行） */
