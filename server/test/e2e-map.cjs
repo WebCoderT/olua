@@ -578,7 +578,8 @@ async function main() {
     checkEqual(nonsense.status, 404, "id 形态不对同样 404（不 400：客户端不该猜 id 长什么样）");
     checkEqual(nonsense.body?.code, 50032, "同一个业务码");
 
-    const patchMissing = await api(base, "PATCH", "/api/admin/maps/99", {
+    // #1432 起出厂图扩到 372 张（62~371），「不存在」的靶子改用 99999（任何图的 id 都够不到）
+    const patchMissing = await api(base, "PATCH", "/api/admin/maps/99999", {
       token: rootToken,
       body: { label: "幽灵图", type: "0", level: 0 },
     });

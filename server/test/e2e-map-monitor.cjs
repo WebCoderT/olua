@@ -772,7 +772,7 @@ async function main() {
     checkEqual(badLimit.status, 400, "limit=0 → 400");
     const bigLimit = await api(base, "GET", "/api/admin/maps/1/monitor?limit=201", { token: rootToken });
     checkEqual(bigLimit.status, 400, "limit=201 → 400（上限 200，再多该去查运维日志）");
-    const badId = await api(base, "GET", "/api/admin/maps/99/monitor", { token: rootToken });
+    const badId = await api(base, "GET", "/api/admin/maps/99999/monitor", { token: rootToken });
     checkEqual(badId.status, 404, "不存在的地图 → 404（与详情同一个业务码口径）");
     checkEqual(badId.body?.code, 50032, "用地图专属业务码 50032");
 
