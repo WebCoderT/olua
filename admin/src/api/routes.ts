@@ -1369,7 +1369,7 @@ export const routes = {
      */
     importConfigSnapshot: "/admin/system/config-snapshot/import",
   },
-  /** adminTeleport 模块（4 个接口） */
+  /** adminTeleport 模块（5 个接口） */
   adminTeleport: {
     /**
      * 传送点列表（GET /admin/teleports）
@@ -1395,6 +1395,12 @@ export const routes = {
      * **部分更新**：只改请求体里出现的字段。
      */
     update: (id: string) => `/admin/teleports/${encodeURIComponent(id)}`,
+    /**
+     * 可选动画清单（传送点动画下拉的数据源）（GET /admin/teleports/animations）
+     *
+     * 递归扫 `effect/` 下全部「`<目录>/<名>.plist + 同名 .png`」图集对，返回相对 resources 的路径
+     */
+    animations: "/admin/teleports/animations",
   },
   /** adminTitle 模块（4 个接口） */
   adminTitle: {

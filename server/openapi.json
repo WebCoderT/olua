@@ -9977,6 +9977,53 @@
         ]
       }
     },
+    "/admin/teleports/animations": {
+      "get": {
+        "description": "递归扫 `effect/` 下全部「`<目录>/<名>.plist + 同名 .png`」图集对，返回相对 resources 的路径\n\n（去扩展名，如 `effect/light/light-1`），已按路径排序 —— 与客户端播放素材同一份目录，\n由 compose 把 `game/resources` 挂进 server 容器（`EQUIPMENT_APPEARANCE_RES_DIR`）。\n\n`effect` 存的就是这里的某个 key（空串 = 不播）。只校验格式不校验素材存在 ——\n填错的 key 客户端跳过不播（与装备背景 key 同口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminTeleport.animations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "资源目录 + 可选动画 key 清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportAnimationsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "可选动画清单（传送点动画下拉的数据源）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportAnimationsDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
     "/admin/teleports/{id}": {
       "patch": {
         "description": "**部分更新**：只改请求体里出现的字段。\n\n- `mapId` / `toMapId` 改了也要过「图存在」校验。\n- **`id` 不可改**（路径参数就是主键）。\n- `id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
@@ -28553,6 +28600,10 @@
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
+          },
+          "effect": {
+            "type": "string",
+            "description": "动画帧文件：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations"
           }
         },
         "required": [
@@ -28564,7 +28615,8 @@
           "toMapId",
           "toX",
           "toY",
-          "updatedAt"
+          "updatedAt",
+          "effect"
         ]
       },
       "TeleportPageDto": {
@@ -28600,6 +28652,26 @@
           "list"
         ]
       },
+      "TeleportAnimationsDto": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "实际扫描的资源目录（排查挂载问题时看它）"
+          },
+          "keys": {
+            "description": "可选动画清单：特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），已按路径排序",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dir",
+          "keys"
+        ]
+      },
       "CreateTeleportDto": {
         "type": "object",
         "properties": {
@@ -28631,6 +28703,11 @@
           "toY": {
             "type": "number",
             "description": "落点世界坐标 y"
+          },
+          "effect": {
+            "type": "string",
+            "description": "动画帧文件：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations",
+            "maxLength": 120
           }
         },
         "required": [
@@ -28674,6 +28751,11 @@
           "toY": {
             "type": "number",
             "description": "落点世界坐标 y（不传则不改）"
+          },
+          "effect": {
+            "type": "string",
+            "description": "动画帧文件（不传则不改；空串 = 不播）",
+            "maxLength": 120
           }
         }
       },

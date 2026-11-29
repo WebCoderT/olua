@@ -12,6 +12,7 @@ import { GameConfigService } from "./game-config.service";
 import {
   CreateTeleportDto,
   RemoveTeleportResultDto,
+  TeleportAnimationsDto,
   TeleportDto,
   TeleportPageDto,
   TeleportQueryDto,
@@ -52,6 +53,23 @@ export class AdminTeleportController {
   @ApiDataResponse(TeleportPageDto, { description: "分页结果（list/total/page/size）" })
   list(@Query() query: TeleportQueryDto): PageResult<TeleportDto> {
     return this.gameConfigService.listTeleports(query);
+  }
+
+  @Get("animations")
+  @ApiAdminDoc({
+    operationId: "adminTeleport.animations",
+    summary: "可选动画清单（传送点动画下拉的数据源）",
+    description:
+      "递归扫 `effect/` 下全部「`<目录>/<名>.plist + 同名 .png`」图集对，返回相对 resources 的路径\n\n" +
+      "（去扩展名，如 `effect/light/light-1`），已按路径排序 —— 与客户端播放素材同一份目录，\n" +
+      "由 compose 把 `game/resources` 挂进 server 容器（`EQUIPMENT_APPEARANCE_RES_DIR`）。\n\n" +
+      "`effect` 存的就是这里的某个 key（空串 = 不播）。只校验格式不校验素材存在 ——\n" +
+      "填错的 key 客户端跳过不播（与装备背景 key 同口径）。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(TeleportAnimationsDto, { description: "资源目录 + 可选动画 key 清单" })
+  animations(): TeleportAnimationsDto {
+    return this.gameConfigService.listTeleportAnimations();
   }
 
   @Post()

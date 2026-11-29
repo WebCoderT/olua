@@ -10,7 +10,9 @@
  * 3. **校验是真的**：所在图 / 目标图不存在 → 404 `50032`（与地图详情同一个业务码）；
  *    名字空 / 坐标不是数字 → 400；**不判坐标越界**（表演配置，口径与踩点判定一起归地图模块）；
  * 4. **能改能删**：PATCH 部分更新（改图也过图存在校验）；删完再删 404（`50052`）；
- * 5. **权限与契约**：观察员能读、写 403；无令牌 401；四个 operation 在 openapi.json 里，
+ * 5. **动画帧文件**（#1439）：`GET animations` 扫盘出可选清单（keys 非空、格式对、已排序），
+ *    `effect` 能建 / 能改 / 能置空（空 = 不播）；路径逃逸形状 → 400（只校验格式不校验素材存在）；
+ * 6. **权限与契约**：观察员能读、写 403；无令牌 401；五个 operation 在 openapi.json 里，
  *    写模型不含 `id`（路径里已经有了），读权限 `gameConfig:read`、写 `gameConfig:write`。
  *
  * 用法：npm run test:e2e:teleport（前置 npm run build）
@@ -180,6 +182,7 @@ async function main() {
     check(Number.isInteger(createdId) && createdId > 0, "自增 id 回来了", String(createdId));
     checkEqual(created.body?.data?.mapId, "0", "所在图原样返回");
     checkEqual(created.body?.data?.toMapId, "62", "目标图原样返回");
+    checkEqual(created.body?.data?.effect, "", "不传 effect → 缺省空串（不播动画）");
 
     const afterCreate = await api(base, "GET", "/api/admin/teleports", { token, zoneId: ADMIN_ZONE });
     checkEqual(afterCreate.body?.data?.total, seedRows.length + 1, "列表 total 跟着 +1");
@@ -278,9 +281,62 @@ async function main() {
 
     //#endregion
 
-    //#region 六、权限
+    //#region 六、动画帧文件（#1439）
 
-    group("六、权限：观察员能读，写 403；无令牌 401");
+    group("六、动画帧文件：扫盘清单 + effect 字段的建改读与校验");
+
+    const anims = await api(base, "GET", "/api/admin/teleports/animations", { token, zoneId: ADMIN_ZONE });
+    checkEqual(anims.status, 200, "动画清单能读");
+    const animKeys = anims.body?.data?.keys ?? [];
+    check(animKeys.length > 0, "清单非空（客户端 resources/effect 里有图集）", String(animKeys.length));
+    check(
+      animKeys.every((key) => /^effect\/[\w@][\w@/-]*$/.test(key) && !key.endsWith(".plist") && !key.endsWith(".png")),
+      "每个 key 都是 effect/ 下的图集路径（去扩展名）",
+    );
+    check(animKeys.every((key, i) => i === 0 || key >= animKeys[i - 1]), "清单按路径排序（稳定顺序给下拉用）");
+    check(String(anims.body?.data?.dir ?? "").includes("effect"), "返回的扫描目录指向 effect/（排查挂载用）");
+
+    const firstAnim = animKeys[0];
+    const withAnim = await api(base, "POST", "/api/admin/teleports", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: teleportOf({ label: "带动画的传送点", effect: firstAnim }),
+    });
+    checkEqual(withAnim.status, 201, "带 effect 新建成功");
+    checkEqual(withAnim.body?.data?.effect, firstAnim, "effect 原样入库返回");
+    const animId = withAnim.body?.data?.id;
+
+    const patchedAnim = await api(base, "PATCH", `/api/admin/teleports/${animId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { effect: animKeys[animKeys.length - 1] },
+    });
+    checkEqual(patchedAnim.status, 200, "PATCH 换一个动画成功");
+    checkEqual(patchedAnim.body?.data?.effect, animKeys[animKeys.length - 1], "换过去的动画生效");
+
+    const patchNoAnim = await api(base, "PATCH", `/api/admin/teleports/${animId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { effect: "" },
+    });
+    checkEqual(patchNoAnim.status, 200, "effect 空串合法（= 不播动画）");
+    checkEqual(patchNoAnim.body?.data?.effect, "", "置空生效");
+
+    const badEffect = await api(base, "POST", "/api/admin/teleports", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: teleportOf({ effect: "../escape" }),
+    });
+    checkEqual(badEffect.status, 400, "路径逃逸形状 → 400（只校验格式不校验素材存在）");
+
+    // 只验行为，验完删掉，别污染后面「回到出厂行数」的对账
+    await api(base, "DELETE", `/api/admin/teleports/${animId}`, { token, zoneId: ADMIN_ZONE });
+
+    //#endregion
+
+    //#region 七、权限
+
+    group("七、权限：观察员能读，写 403；无令牌 401");
 
     const viewerToken = await registerAdmin(base, "teleportviewer", "Teleport#2");
     const viewerId = (await api(base, "GET", "/api/admin/admins", { token })).body?.data?.list?.find(
@@ -304,39 +360,43 @@ async function main() {
 
     //#endregion
 
-    //#region 七、文档契约
+    //#region 八、文档契约
 
-    group("七、文档契约：四个 operation + 写模型不含 id");
+    group("八、文档契约：五个 operation + 写模型不含 id");
 
     const docsResponse = await fetch(`${base}/api-docs-json`);
     const doc = await docsResponse.json();
     checkEqual(docsResponse.status, 200, "能取到 openapi.json");
     const listOp = doc.paths?.["/api/admin/teleports"]?.get;
+    const animsOp = doc.paths?.["/api/admin/teleports/animations"]?.get;
     const createOp = doc.paths?.["/api/admin/teleports"]?.post;
     const updateOp = doc.paths?.["/api/admin/teleports/{id}"]?.patch;
     const deleteOp = doc.paths?.["/api/admin/teleports/{id}"]?.delete;
     check(Boolean(listOp), "GET /admin/teleports 在文档里");
+    check(Boolean(animsOp), "GET /admin/teleports/animations 在文档里（#1439）");
     check(Boolean(createOp), "POST /admin/teleports 在文档里");
     check(Boolean(updateOp), "PATCH /admin/teleports/{id} 在文档里");
     check(Boolean(deleteOp), "DELETE /admin/teleports/{id} 在文档里");
     checkEqual(listOp?.operationId, "adminTeleport.list", "列表的 operationId 稳定（生成物按它建方法名）");
+    checkEqual(animsOp?.operationId, "adminTeleport.animations", "动画清单的 operationId");
     checkEqual(createOp?.operationId, "adminTeleport.create", "新建的 operationId");
     checkEqual(updateOp?.operationId, "adminTeleport.update", "编辑的 operationId");
     checkEqual(deleteOp?.operationId, "adminTeleport.delete", "删除的 operationId");
     checkEqual(listOp?.["x-olua-permissions"]?.join(","), "gameConfig:read", "读要 gameConfig:read");
+    checkEqual(animsOp?.["x-olua-permissions"]?.join(","), "gameConfig:read", "动画清单也是读权限");
     checkEqual(createOp?.["x-olua-permissions"]?.join(","), "gameConfig:write", "写要 gameConfig:write");
     checkEqual(deleteOp?.["x-olua-permissions"]?.join(","), "gameConfig:write", "删除也要写权限");
 
     const schemas = doc.components?.schemas ?? {};
     checkEqual(
       Object.keys(schemas.CreateTeleportDto?.properties ?? {}).sort().join(","),
-      "label,mapId,toMapId,toX,toY,x,y",
-      "新建写模型七个字段：**没有 id**（自增主键，不让人填）",
+      "effect,label,mapId,toMapId,toX,toY,x,y",
+      "新建写模型八个字段：**没有 id**（自增主键，不让人填）",
     );
     checkEqual(
       Object.keys(schemas.TeleportDto?.properties ?? {}).sort().join(","),
-      "id,label,mapId,toMapId,toX,toY,updatedAt,x,y",
-      "读模型九个字段（含 id 与 updatedAt）",
+      "effect,id,label,mapId,toMapId,toX,toY,updatedAt,x,y",
+      "读模型十个字段（含 id 与 updatedAt 与 effect）",
     );
 
     //#endregion

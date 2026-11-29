@@ -13329,8 +13329,8 @@ INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "d
 
 -- ===== teleports（2 行）=====
 DELETE FROM "teleports";
-INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at") VALUES (1, '0', '前往三王洞府', 1031.84, -854.72, '62', 480, -320, 0);
-INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at") VALUES (2, '62', '返回青溪村', 480, -320, '0', 1031.84, -854.72, 0);
+INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at", "effect") VALUES (1, '0', '前往三王洞府', 1031.84, -854.72, '62', 480, -320, 0, '');
+INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at", "effect") VALUES (2, '62', '返回青溪村', 480, -320, '0', 1031.84, -854.72, 0, '');
 
 -- ===== titles（34 行）=====
 DELETE FROM "titles";
