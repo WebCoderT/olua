@@ -4,27 +4,24 @@ import { TeleportRow } from "../rows";
 import { TELEPORT_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 
-/** 传送点列表查询条件 */
+/** 传送点模板列表查询条件 */
 export interface TeleportListOptions {
   page: number;
   size: number;
   /** 关键字：模糊匹配名字 */
   keyword?: string;
-  /** 只看某张图的传送点（所在图） */
-  mapId?: string;
   sort?: string;
   order?: string;
 }
 
 /**
- * 传送点数据访问（#1434）
+ * 传送点模板数据访问（#1472）
  *
- * **表演配置**：本表只负责「运营把传送点配出来」，触发换图的判定归地图模块
- * （后续接）—— 在那之前没有运行时消费方，也没有快照段。
+ * 模板 = 可复用的外观（名字 + 素材 + 光效 + 缩放/偏移）。**不再带所在图与目标图** ——
+ * 那些是「地图上的放置」（`map_teleports`，见 `MapTeleportRepository`）。
  *
- * 归属校验（所在图 / 目标图必须是 `maps` 表里存在的行）也收在这里：直接对
- * `maps` 表做一次存在性查询，**不走 MapRepository** —— 那样会为了一条
- * `SELECT 1` 在边界审计里开一条 game-config → map 的跨域边，不值得。
+ * 删除保护也收在这里：`countPlacements` 给 service 判断「模板还有没有人用」——
+ * 直接对 `map_teleports` 做一次计数，不引地图模块（避免无意义的跨域依赖）。
  */
 @Injectable()
 export class TeleportRepository {
@@ -32,11 +29,6 @@ export class TeleportRepository {
 
   findByKey(id: number): TeleportRow | undefined {
     return this.db.get<TeleportRow>("SELECT * FROM teleports WHERE id = ?", [id]);
-  }
-
-  /** 图是否存在（所在图 / 目标图共用这一条判定） */
-  mapExists(mapId: string): boolean {
-    return !!this.db.get("SELECT 1 AS ok FROM maps WHERE map_id = ?", [mapId]);
   }
 
   /** 某一页（管理端列表） */
@@ -59,18 +51,18 @@ export class TeleportRepository {
   /** 插入并返回自增主键（调用方拿它把新建的行读回来） */
   insert(row: TeleportRow): number {
     return this.db.insertReturningId(
-      `INSERT INTO teleports (map_id, label, x, y, to_map_id, to_x, to_y, updated_at, effect)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [row.map_id, row.label, row.x, row.y, row.to_map_id, row.to_x, row.to_y, row.updated_at, row.effect],
+      `INSERT INTO teleports (label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.label, row.src, row.effect, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.updated_at],
     );
   }
 
   update(row: TeleportRow): { changes: number } {
     return this.db.execute(
       `UPDATE teleports SET
-         map_id = ?, label = ?, x = ?, y = ?, to_map_id = ?, to_x = ?, to_y = ?, updated_at = ?, effect = ?
+         label = ?, src = ?, effect = ?, scale_x = ?, scale_y = ?, pos_x = ?, pos_y = ?, updated_at = ?
        WHERE id = ?`,
-      [row.map_id, row.label, row.x, row.y, row.to_map_id, row.to_x, row.to_y, row.updated_at, row.effect, row.id],
+      [row.label, row.src, row.effect, row.scale_x, row.scale_y, row.pos_x, row.pos_y, row.updated_at, row.id],
     );
   }
 
@@ -78,14 +70,22 @@ export class TeleportRepository {
     return this.db.execute("DELETE FROM teleports WHERE id = ?", [id]);
   }
 
+  /** 这个模板被多少个「地图放置」引用（删除前挡一下） */
+  countPlacements(id: number): number {
+    return this.db.count("SELECT COUNT(1) AS total FROM map_teleports WHERE teleport_id = ?", [id]);
+  }
+
+  /** 一次 GROUP BY 出全部模板的引用数（列表页别逐行查） */
+  countPlacementsByTemplate(): Array<{ teleport_id: number; total: number }> {
+    return this.db.all<{ teleport_id: number; total: number }>(
+      "SELECT teleport_id, COUNT(1) AS total FROM map_teleports GROUP BY teleport_id",
+    );
+  }
+
   /** 条件拼装（list / count 共用，避免两处写岔） */
   private where(options: TeleportListOptions): { clause: string; params: SqlParam[] } {
     const where: string[] = [];
     const params: SqlParam[] = [];
-    if (options.mapId) {
-      where.push("map_id = ?");
-      params.push(options.mapId);
-    }
     if (options.keyword) {
       // LIKE 的通配符要转义（与其他配置表同一手法）
       const like = `%${options.keyword.replace(/[\\%_]/g, "\\$&")}%`;

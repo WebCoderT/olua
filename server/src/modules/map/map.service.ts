@@ -44,7 +44,9 @@ export type { MapRules } from "../../database/repositories/map-rule.repository";
 import { MapCollisionRepository } from "../../database/repositories/map-collision.repository";
 import { MapMonitorRepository } from "../../database/repositories/map-monitor.repository";
 import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
+import { MapTeleportRepository } from "../../database/repositories/map-teleport.repository";
 import { NpcRepository } from "../../database/repositories/npc.repository";
+import { TeleportRepository } from "../../database/repositories/teleport.repository";
 import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-area.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
 import { MonsterRepository } from "../../database/repositories/monster.repository";
@@ -56,7 +58,16 @@ import {
   WorldReloadRequestRepository,
 } from "../../database/repositories/world-reload-request.repository";
 import { PUBLIC_SLOT, roomKey } from "../../common/utils/room-key.util";
-import { MapCollisionRow, MapInstanceRow, MapNpcRow, MapRow, MapSpawnAreaRow, NpcRow } from "../../database/rows";
+import {
+  MapCollisionRow,
+  MapInstanceRow,
+  MapNpcRow,
+  MapRow,
+  MapSpawnAreaRow,
+  MapTeleportRow,
+  NpcRow,
+  TeleportRow,
+} from "../../database/rows";
 import { EMPTY_MAP_CONTENT, EMPTY_MAP_PIXEL_SIZE, MapContent, MapPixelSize } from "./map-content";
 import { TmxSourceService } from "./tmx-source.service";
 import {
@@ -105,6 +116,10 @@ import {
   MapInstanceDto,
   MapInstanceListDto,
   MapInitialDto,
+  MapTeleportDto,
+  CreateMapTeleportDto,
+  UpdateMapTeleportDto,
+  RemoveMapTeleportResultDto,
 } from "./dto/map.dto";
 
 /**
@@ -197,6 +212,8 @@ export class MapService {
     private readonly tmxSource: TmxSourceService,
     private readonly spawnAreas: MapSpawnAreaRepository,
     private readonly npcPoints: MapNpcRepository,
+    private readonly mapTeleports: MapTeleportRepository,
+    private readonly teleports: TeleportRepository,
     private readonly collisions: MapCollisionRepository,
     private readonly worldMonsters: WorldMonsterRepository,
     private readonly monsters: MonsterRepository,
@@ -842,7 +859,7 @@ export class MapService {
 
   //#endregion
 
-  /** 详情：基础 + 图层 + 刷怪区 + NPC/复活点 + 碰撞盒 + 场上怪物 + 来源说明 */
+  /** 详情：基础 + 图层 + 刷怪区 + NPC/复活点 + 碰撞盒 + 传送点 + 场上怪物 + 来源说明 */
   detail(id: string): MapDetailDto {
     const row = this.requireRow(id);
     const content = this.contentOf(row);
@@ -884,6 +901,7 @@ export class MapService {
     detail.npcPoints = npcPoints;
     detail.revivePoint = this.revivePointOf(row, mapPixel);
     detail.collisions = collisions;
+    detail.teleports = this.mapTeleports.listByMap(id).map((row) => this.teleportDtoOf(row, mapPixel));
     detail.worldMonsters = worldMonsters;
     detail.sources = this.sources();
     return detail;
@@ -1440,6 +1458,129 @@ export class MapService {
     return { x: row.revive_cx, y: row.revive_cy };
   }
 
+  //#region 传送点放置（#1472：模板是「外观」，这里才是「哪张图的哪一点通向哪里」）
+
+  /**
+   * 在地图上放一处传送点
+   *
+   * 四道校验：图有几何 / 模板存在 / 目标图存在 / 入口与落点都在各自图内。
+   * 「同一套模板在这张图摆几个」不拦 —— 主城南门北门用同一套素材是常态。
+   */
+  createMapTeleport(mapId: string, dto: CreateMapTeleportDto, actor: AuthenticatedUser): MapTeleportDto {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    const template = this.requireTeleportTemplate(dto.teleportId);
+    const landing = this.requireLandingInBounds(dto.toMapId, { x: dto.toX, y: dto.toY });
+    const point = this.requirePointInBounds(mapPixel, { cx: dto.x, cy: dto.y }, "传送点");
+
+    const created = this.mapTeleports.insert({
+      map_id: mapId,
+      teleport_id: template.id,
+      // 显示名缺省跟模板名走；放置名是独立文案（改模板名不会回头覆盖它）
+      label: (dto.label ?? "").trim() || template.label,
+      x: point.cx,
+      y: point.cy,
+      to_map_id: dto.toMapId,
+      to_x: landing.cx,
+      to_y: landing.cy,
+      updated_at: Date.now(),
+    });
+    this.logger.log(
+      `地图 ${mapId} 新增传送点 #${created.id}：模板 ${template.id}（${template.label}）` +
+        ` @ (${point.cx}, ${point.cy}) → ${dto.toMapId} (${landing.cx}, ${landing.cy})（by ${actor.username}）`,
+    );
+    return this.teleportDtoOf(created, mapPixel);
+  }
+
+  /**
+   * 改一处传送点（整份覆盖）
+   *
+   * 换模板、改显示名、挪位置、换目标图都是同一次动作 —— 画布上拖动走的也是它。
+   */
+  updateMapTeleport(
+    mapId: string,
+    teleportRowId: number,
+    dto: UpdateMapTeleportDto,
+    actor: AuthenticatedUser,
+  ): MapTeleportDto {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    const before = this.requireMapTeleport(mapId, teleportRowId);
+    const template = this.requireTeleportTemplate(dto.teleportId ?? before.teleport_id);
+    const toMapId = dto.toMapId ?? before.to_map_id;
+    const landing = this.requireLandingInBounds(toMapId, { x: dto.toX ?? before.to_x, y: dto.toY ?? before.to_y });
+    const point = this.requirePointInBounds(mapPixel, { cx: dto.x ?? before.x, cy: dto.y ?? before.y }, "传送点");
+
+    this.mapTeleports.update({
+      ...before,
+      teleport_id: template.id,
+      // 显示名清空 → 回落模板名（不留一条「没有名字」的放置）
+      label: (dto.label ?? before.label).trim() || template.label,
+      x: point.cx,
+      y: point.cy,
+      to_map_id: toMapId,
+      to_x: landing.cx,
+      to_y: landing.cy,
+      updated_at: Date.now(),
+    });
+    this.logger.log(`地图 ${mapId} 传送点 #${teleportRowId} 已更新 → ${toMapId} (${landing.cx}, ${landing.cy})（by ${actor.username}）`);
+    const updated = this.mapTeleports.findById(teleportRowId);
+    if (!updated) throw new Error(`传送点 #${teleportRowId} 刚更新却读不回来，库状态异常`);
+    return this.teleportDtoOf(updated, mapPixel);
+  }
+
+  /** 删一处传送点（客户端下次进图就没有这个圈了；已经在图里的人要换图才生效） */
+  deleteMapTeleport(mapId: string, teleportRowId: number, actor: AuthenticatedUser): RemoveMapTeleportResultDto {
+    const before = this.requireMapTeleport(mapId, teleportRowId);
+    this.mapTeleports.remove(teleportRowId);
+    this.logger.log(`地图 ${mapId} 传送点 #${teleportRowId}（${before.label}）已删除（by ${actor.username}）`);
+    return { id: teleportRowId, removed: 1 };
+  }
+
+  /**
+   * 放置行 → DTO（越界结论与读接口同源：`pointInBounds` 是唯一判据）
+   *
+   * 写入时入口已经被 `requirePointInBounds` 挡过，所以新写的行必然在图内；这里再判一次是为了
+   * **存量行**：换 TMX 换到更小的图之后，老坐标会落到图外 —— 与 NPC 点位同一个处理（画布画红虚线 + 徽标计数）。
+   */
+  private teleportDtoOf(row: MapTeleportRow, mapPixel: MapPixelSize): MapTeleportDto {
+    const dto = MapTeleportDto.from(row);
+    dto.inBounds = pointInBounds({ cx: row.x, cy: row.y }, mapPixel);
+    return dto;
+  }
+
+  /** 模板必须在 teleports 表里（#1472：先建模板，再摆到图上） */
+  private requireTeleportTemplate(id: number): TeleportRow {
+    const template = this.teleports.findByKey(id);
+    if (!template) {
+      throw BizException.notFound(
+        BizCode.TELEPORT_NOT_FOUND,
+        `传送点模板 ${id} 不存在 —— 先去「传送点管理」建一个，再摆到图上`,
+      );
+    }
+    return template;
+  }
+
+  /** 取一处放置，且必须属于路径里那张图（防止拿 A 图的 id 去改 B 图） */
+  private requireMapTeleport(mapId: string, teleportRowId: number): MapTeleportRow {
+    const row = this.mapTeleports.findById(teleportRowId);
+    if (!row || row.map_id !== mapId) {
+      throw BizException.notFound(BizCode.MAP_TELEPORT_NOT_FOUND, `地图 ${mapId} 没有传送点 #${teleportRowId}`);
+    }
+    return row;
+  }
+
+  /**
+   * 落点必须在**目标图**内
+   *
+   * 目标图与所在图可以是两张不同尺寸的图，所以这里单独取目标图的几何再判一次 ——
+   * 「入口在图内、落点在图外」是最容易犯的错，客户端传过去会直接掉进虚空。
+   */
+  private requireLandingInBounds(mapId: string, point: { x: number; y: number }): { cx: number; cy: number } {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    return this.requirePointInBounds(mapPixel, { cx: point.x, cy: point.y }, "目标图落点");
+  }
+
+  //#endregion
+
   //#endregion
 
   //#region 碰撞盒（#676：碰撞区域从 TMX 搬到后台）
@@ -1749,6 +1890,13 @@ export class MapService {
         origin: "db",
         ref: "map_npcs 表",
         note: "在地图页上点放 / 拖动（#672 起归后台）；客户端进游戏按快照摆节点。改动下次进游戏生效。",
+      },
+      {
+        section: "teleports",
+        label: "传送点（服务端整理后）",
+        origin: "db",
+        ref: "map_teleports 表",
+        note: "在地图页上点放（#1472）；外观（素材 / 光效 / 缩放）取自「传送点管理」的模板（teleports 表），这里只配「本图哪一点通向哪张图的哪个落点」。客户端下次进图生效。",
       },
       {
         section: "revivePoint",

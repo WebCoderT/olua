@@ -11,16 +11,18 @@ import { MapInstancesDialog } from "../components/map/MapInstances";
 import { NpcPointFormDialog } from "../components/map/NpcPointForm";
 import { outOfBoundsCount, pointsOutOfBounds } from "../components/map/bounds";
 import { SpawnAreaFormDialog } from "../components/map/SpawnAreaForm";
+import { TeleportPlacementFormDialog } from "../components/map/TeleportForm";
 import {
   CollisionsDialog,
   LayersDialog,
   NpcPointsDialog,
   SourcesDialog,
   SpawnAreasDialog,
+  TeleportsDialog,
   WorldMonstersDialog,
 } from "../components/map/MapDialogs";
 import { mapsApi, refreshMapCatalog } from "../api";
-import type { MapCollision, MapDetail, MapNpc, MapResourceItem, MapSpawnArea, MapSummary, MapTypeGroup, SaveMapConfig } from "../api";
+import type { MapCollision, MapDetail, MapNpc, MapResourceItem, MapSpawnArea, MapSummary, MapTeleport, MapTypeGroup, SaveMapConfig } from "../api";
 import { toastError, toastSuccess } from "../store/toast";
 
 /** 类型码（服务端生成的字面量联合："0" 安全 / "1" 野外 / "2" Boss；#1177 收敛 + #1435 补 Boss） */
@@ -83,6 +85,7 @@ type DialogKey =
   | "layers"
   | "points"
   | "spawn"
+  | "teleports"
   | "collisions"
   | "monsters"
   | "sources"
@@ -93,7 +96,7 @@ type DialogKey =
   | null;
 
 /** 叠加层的默认开关：碰撞盒数量大（每图上百个），默认关；其余默认开 */
-const DEFAULT_LAYERS: MapLayerVisibility = { spawn: true, npc: true, revive: true, collision: false };
+const DEFAULT_LAYERS: MapLayerVisibility = { spawn: true, npc: true, revive: true, teleport: true, collision: false };
 
 /**
  * 地图详情（二级编辑页，#1441）：玩法配置 + 画布工作台，从列表页整页迁来
@@ -146,6 +149,12 @@ export function MapDetailPage() {
   const [collisionDraft, setCollisionDraft] = useState<DrawPoint[] | null>(null);
   /** 正在编辑的碰撞多边形；与 collisionDraft 互斥 */
   const [editCollision, setEditCollision] = useState<MapCollision | null>(null);
+  /** 刚点出来的传送点**入口**（Tiled 口径）—— 有它就打开「用哪套传送点、通向哪里」表单 */
+  const [teleportDraft, setTeleportDraft] = useState<DrawPoint | null>(null);
+  /** 正在编辑的传送点；与 teleportDraft 互斥 */
+  const [editTeleport, setEditTeleport] = useState<MapTeleport | null>(null);
+  /** 传送点表单里选中的模板 id（画布上高亮用） */
+  const [selectedTeleportId, setSelectedTeleportId] = useState<number | undefined>(undefined);
   /** 画布暂存改动（key → op，#1221）：保存前不发请求，画布本地即时反映 */
   const [pending, setPending] = useState<Map<string, PendingOp>>(new Map());
   /** 「保存改动」批量提交中 */
@@ -258,9 +267,15 @@ export function MapDetailPage() {
     setEditNpc(null);
     setCollisionDraft(null);
     setEditCollision(null);
+    // 传送点表单也一起收（切换模式时手上那个「刚点出来的入口」没有意义了）
+    setTeleportDraft(null);
+    setEditTeleport(null);
+    setSelectedTeleportId(undefined);
     // 进碰撞模式顺手点亮碰撞层（#1196）：该层默认关是「数量大不糊图」的取舍，
     // 但「点绘封闭 → 保存 → 图上没有」会被当成没存上 —— 回显必须跟着模式走。
     if (next === "collision") setLayers((current) => ({ ...current, collision: true }));
+    // 传送点图层默认是开的，但被手动关掉后再进这个模式同样会「放下就消失」
+    if (next === "teleport") setLayers((current) => ({ ...current, teleport: true }));
   };
 
   /** 从图上点刷怪区 → 直接打开编辑表单（列表弹窗仍然保留，用来总览与删） */
@@ -474,6 +489,19 @@ export function MapDetailPage() {
     setFocusNpc(point.id);
   };
 
+  /** `teleport` 模式点空白 → 打开「用哪套传送点、通向哪里」（入口已定，只差模板与去向） */
+  const onPlaceTeleport = (point: DrawPoint) => {
+    setEditTeleport(null);
+    setTeleportDraft(point);
+  };
+
+  /** 从图上点已有传送点 → 打开编辑表单（位置 / 模板 / 目标图都能改） */
+  const openTeleport = (row: MapTeleport) => {
+    setTeleportDraft(null);
+    setEditTeleport(row);
+    setSelectedTeleportId(row.id);
+  };
+
   /**
    * 查看模式点复活点 → 切到复活点模式
    *
@@ -619,8 +647,8 @@ export function MapDetailPage() {
                 **碰撞盒例外**：四面围墙本来就画在图外，允许越界，只有「整块在图外」会标红。
                 <br />
                 资源 {detail.src || "—"} · {detail.cols}×{detail.rows} 格（{detail.width}×{detail.height} px）· 图层 {detail.layerCount} · NPC{" "}
-                {detail.npcPoints.length} · 复活点 {detail.revivePoint ? "已设" : "未设"} · 刷怪区 {detail.spawnAreaCount} · 碰撞盒{" "}
-                {detail.collisions.length} · 场上怪物 {detail.worldMonsterCount}
+                {detail.npcPoints.length} · 复活点 {detail.revivePoint ? "已设" : "未设"} · 传送点 {detail.teleports.length} ·
+                刷怪区 {detail.spawnAreaCount} · 碰撞盒 {detail.collisions.length} · 场上怪物 {detail.worldMonsterCount}
               </>
             }
             actions={
@@ -671,6 +699,9 @@ export function MapDetailPage() {
                 onPlaceNpc={onPlaceNpc}
                 onMoveNpc={onMoveNpc}
                 onPlaceRevive={onPlaceRevive}
+                onPlaceTeleport={onPlaceTeleport}
+                onPickTeleport={openTeleport}
+                selectedTeleportId={selectedTeleportId}
                 onMoveArea={onMoveArea}
                 onResizeArea={onResizeArea}
               />
@@ -704,6 +735,15 @@ export function MapDetailPage() {
                 }}
               >
                 NPC / 复活点（{detail.npcPoints.length + (detail.revivePoint ? 1 : 0)}）
+              </Button>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setSelectedTeleportId(undefined);
+                  setDialog("teleports");
+                }}
+              >
+                传送点（{detail.teleports.length}）
               </Button>
               <Button variant="ghost" onClick={() => setDialog("monsters")}>
                 场上怪物（{detail.worldMonsterCount}）
@@ -800,6 +840,31 @@ export function MapDetailPage() {
           onSaved={() => void refreshDetail()}
         />
       ) : null}
+      {detail ? (
+        <TeleportPlacementFormDialog
+          open={!!teleportDraft || !!editTeleport}
+          mapId={detail.id}
+          detail={detail}
+          row={editTeleport}
+          draft={teleportDraft}
+          onClose={() => {
+            setTeleportDraft(null);
+            setEditTeleport(null);
+            // 关掉表单就取消画布高亮：表单不在时还亮着一个点，看起来像「选中了但没响应」
+            setSelectedTeleportId(undefined);
+          }}
+          onSaved={() => void refreshDetail()}
+        />
+      ) : null}
+      <TeleportsDialog
+        open={dialog === "teleports"}
+        detail={detail}
+        onEdit={(row) => {
+          setDialog(null);
+          openTeleport(row);
+        }}
+        onClose={() => setDialog(null)}
+      />
       <SpawnAreasDialog
         open={dialog === "spawn"}
         detail={detail}
@@ -902,6 +967,7 @@ function ModeSwitch({
     { key: "collision", label: "绘制碰撞多边形", active: "bg-ember/20 text-ember-hi" },
     { key: "npc", label: "放置 NPC", active: "bg-gold/20 text-gold-hi" },
     { key: "revive", label: "设复活点", active: "bg-jade/20 text-jade-hi" },
+    { key: "teleport", label: "放置传送点", active: "bg-gold-veil-strong text-gold-hi" },
   ];
   return (
     <div className="flex overflow-hidden rounded-lg border border-line">
@@ -943,6 +1009,7 @@ function LayerLegend({ visible, onChange }: { visible: MapLayerVisibility; onCha
     { key: "spawn", label: "刷怪区（服务端）", color: "var(--color-gold)" },
     { key: "npc", label: "NPC", color: "var(--color-jade)" },
     { key: "revive", label: "复活点", color: "var(--color-warn)" },
+    { key: "teleport", label: "传送点", color: "var(--color-gold-hi)" },
     { key: "collision", label: "碰撞盒", color: "var(--color-ember-hi)" },
   ];
   return (

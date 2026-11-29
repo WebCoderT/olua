@@ -184,9 +184,14 @@ const ALLOWED_EDGES = [
 
 /** 仓储 → 允许注入它的业务模块（持久化实现不许被表外的文件摸到） */
 const REPO_EDGES = {
-  // 传送点（#1434）：归 game-config 域读写（接口 / 管理端页都在那）——
-  // 归属校验（maps 表存在性）在仓储里直接 SQL 查，不开 game-config → map 的跨域边
-  "database/repositories/teleport.repository.ts": ["modules/game-config"],
+  // 传送点模板（#1434）：归 game-config 域读写（接口 / 管理端页都在那）。
+  // 归属校验（maps 表存在性）在仓储里直接 SQL 查，不开 game-config → map 的跨域边。
+  // #1472 拆出「地图放置」后地图域多了一条**只读**边：摆一处传送点要先确认模板存在
+  // （`findByKey`）才拿得到缺省显示名 —— 模板的写入口仍只在 game-config。
+  "database/repositories/teleport.repository.ts": ["modules/game-config", "modules/map"],
+  // 地图传送点放置（#1472）：只有地图域读写它 —— 「通向哪里」是地图页的事，
+  // 客户端按进图快照消费；模板域的引用计数走 SQL 直查（见上一个仓储的注释）
+  "database/repositories/map-teleport.repository.ts": ["modules/map"],
   // 世界地图（#1470）：归 game-config 域读写（接口 / 管理端编辑器都在那）——
   // 存在性校验在仓储里直接 SQL 查，不开 game-config → map 的跨域边
   "database/repositories/world-map.repository.ts": ["modules/game-config"],

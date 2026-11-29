@@ -1,4 +1,4 @@
-import type { MapNpc, MapRevivePoint, MapSpawnArea } from "../../api";
+import type { MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 
 /**
  * 刷怪区越界的显示辅助（#586）
@@ -46,14 +46,21 @@ export function outOfBoundsCount(areas: MapSpawnArea[]): number {
 }
 
 /**
- * 点位越界数（NPC 点位 + 复活点，#672）
+ * 点位越界数（NPC 点位 + 复活点 + 传送点，#672 / #1472）
  *
  * 点位没有 `overflow` 量（一个点谈不上"越出多少"），只有服务端给的 `inBounds` 是非。
  * 所以这里只数个数 —— 与区域的 `outOfBoundsCount` 一起进页面右上角那个红徽标，
  * 于是「图上有个点跑到图外了」不需要打开任何弹窗才会被发现。
+ *
+ * 传送点的入口点位同样按这张图的尺寸判（落点归**目标图**，不在这张图的口径里）。
  */
-export function pointsOutOfBounds(detail: { npcPoints: MapNpc[]; revivePoint: MapRevivePoint | null }): number {
+export function pointsOutOfBounds(detail: {
+  npcPoints: MapNpc[];
+  revivePoint: MapRevivePoint | null;
+  teleports: MapTeleport[];
+}): number {
   const npc = detail.npcPoints.filter((point) => !point.inBounds).length;
   const revive = detail.revivePoint && !detail.revivePoint.inBounds ? 1 : 0;
-  return npc + revive;
+  const teleport = detail.teleports.filter((row) => !row.inBounds).length;
+  return npc + revive + teleport;
 }

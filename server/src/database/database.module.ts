@@ -21,6 +21,7 @@ import { ItemRepository } from "./repositories/item.repository";
 import { MoneyItemRepository } from "./repositories/money-item.repository";
 import { LevelScrollRepository } from "./repositories/level-scroll.repository";
 import { TeleportRepository } from "./repositories/teleport.repository";
+import { MapTeleportRepository } from "./repositories/map-teleport.repository";
 import { WorldMapRepository } from "./repositories/world-map.repository";
 import { MallRepository } from "./repositories/mall.repository";
 import { MonsterRepository } from "./repositories/monster.repository";
@@ -117,6 +118,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     MoneyItemRepository,
     LevelScrollRepository,
     TeleportRepository,
+    MapTeleportRepository,
     WorldMapRepository,
     MonsterRepository,
     MonsterPresentationRepository,
@@ -185,6 +187,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     MoneyItemRepository,
     LevelScrollRepository,
     TeleportRepository,
+    MapTeleportRepository,
     WorldMapRepository,
     MonsterRepository,
     MonsterPresentationRepository,

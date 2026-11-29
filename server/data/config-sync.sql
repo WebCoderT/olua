@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：make config-import（整表替换；账号与角色存档不受影响）
--- 表 42 张 / 行 13251 条
+-- 表 43 张 / 行 13252 条
 -- config-version: 0
 -- olua config snapshot v1
--- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,teleports,titles,ui_effects,world_map_edges,world_map_nodes
--- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=78,map_rules=0,map_spawn_areas=220,maps=372,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=37,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,teleports=2,titles=34,ui_effects=7,world_map_edges=0,world_map_nodes=0
+-- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,teleports,titles,ui_effects,world_map_edges,world_map_nodes
+-- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=78,map_rules=0,map_spawn_areas=220,map_teleports=2,maps=372,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=37,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,teleports=1,titles=34,ui_effects=7,world_map_edges=0,world_map_nodes=0
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -11996,6 +11996,11 @@ INSERT INTO "map_spawn_areas" ("id", "map_id", "name", "monster_key", "min", "ma
 INSERT INTO "map_spawn_areas" ("id", "map_id", "name", "monster_key", "min", "max", "cx", "cy", "w", "h", "updated_at", "density_peak", "density_off", "peak_hours") VALUES (1730, '60', '丁区', '199', 4, 7, 7396, -5069, 900, 900, 1795508151744, NULL, NULL, NULL);
 INSERT INTO "map_spawn_areas" ("id", "map_id", "name", "monster_key", "min", "max", "cx", "cy", "w", "h", "updated_at", "density_peak", "density_off", "peak_hours") VALUES (1731, '60', '首领区', '220', 0, 1, 8731, -5984, 704, 704, 1795508151744, NULL, NULL, NULL);
 
+-- ===== map_teleports（2 行）=====
+DELETE FROM "map_teleports";
+INSERT INTO "map_teleports" ("id", "map_id", "teleport_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at") VALUES (1, '0', 1, '前往三王洞府', 1031.84, -854.72, '62', 480, -320, 0);
+INSERT INTO "map_teleports" ("id", "map_id", "teleport_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at") VALUES (2, '62', 1, '返回青溪村', 480, -320, '0', 1031.84, -854.72, 0);
+
 -- ===== maps（372 行）=====
 DELETE FROM "maps";
 INSERT INTO "maps" ("map_id", "label", "type", "level", "updated_by", "updated_at", "grid_cols", "grid_rows", "tile_width", "tile_height", "pixel_width", "pixel_height", "content", "revive_cx", "revive_cy") VALUES ('0', '青溪村(新手村)', '0', 0, 'admin', 1795431189020, 48, 58, 48, 32, 2304, 1856, '{"layers":[{"name":"ground","type":"image","width":2048,"height":1856,"offsetX":0,"offsetY":0,"source":"0_p00.jpg"},{"name":"ground_p01","type":"image","width":256,"height":1856,"offsetX":2048,"offsetY":0,"source":"0_p01.jpg"}],"groups":[]}', 1031.84, -854.72);
@@ -13332,10 +13337,9 @@ INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "d
 INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "description", "effect", "effect_hold_last", "combat", "updated_at", "kind", "max_stacks", "tick_ms", "tick_effect", "control_flags") VALUES ('2004', 'role', '眩晕', 'skill/icon/3007', 1.5, 'skill', '眩晕：持续时间内不能移动也不能出手（与麻痹是同一条判据，只是来源与图标不同）', 'effect/status/2004@0', 1, '{}', 1794468153412, 'control', 1, 0, '{}', '{"stun":1}');
 INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "description", "effect", "effect_hold_last", "combat", "updated_at", "kind", "max_stacks", "tick_ms", "tick_effect", "control_flags") VALUES ('2005', 'role', '麻痹', 'skill/icon/3010', 2.5, 'skill', '麻痹：持续时间内不能移动也不能出手（与眩晕是同一条判据，只是来源与图标不同）', 'effect/status/2004@0', 1, '{}', 1794468153412, 'control', 1, 0, '{}', '{"stun":1}');
 
--- ===== teleports（2 行）=====
+-- ===== teleports（1 行）=====
 DELETE FROM "teleports";
-INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at", "effect") VALUES (1, '0', '前往三王洞府', 1031.84, -854.72, '62', 480, -320, 0, '');
-INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at", "effect") VALUES (2, '62', '返回青溪村', 480, -320, '0', 1031.84, -854.72, 0, '');
+INSERT INTO "teleports" ("id", "label", "src", "effect", "scale_x", "scale_y", "pos_x", "pos_y", "updated_at") VALUES (1, '传送点', '', '', 1, 1, 0, 0, 0);
 
 -- ===== titles（34 行）=====
 DELETE FROM "titles";

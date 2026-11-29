@@ -352,11 +352,11 @@ async function main() {
     checkEqual((data.worldMonsters ?? []).length, 0, "没跑过世界的进程里 worldMonsters 是空数组（不是 500）");
 
     const sources = data.sources ?? [];
-    checkEqual(sources.length, 9, "每一块数据都带来源说明（9 条）");
+    checkEqual(sources.length, 10, "每一块数据都带来源说明（10 条）");
     checkEqual(
       sources.map((item) => item.section).join(","),
-      "config,resource,size,layers,collisions,spawnAreas,npcPoints,revivePoint,worldMonsters",
-      "来源覆盖页面上的每一栏（#676 把 groups 换成了 collisions）",
+      "config,resource,size,layers,collisions,spawnAreas,npcPoints,teleports,revivePoint,worldMonsters",
+      "来源覆盖页面上的每一栏（#676 换成 collisions，#1472 补 teleports）",
     );
     checkEqual(
       [...new Set(sources.map((item) => item.origin))].sort().join(","),
@@ -366,7 +366,7 @@ async function main() {
     check(
       sources
         .filter((item) => item.origin === "db")
-        .every((item) => /^maps|map_spawn_areas|map_npcs|map_collisions|world_monsters/.test(item.ref)),
+        .every((item) => /^maps|map_spawn_areas|map_npcs|map_collisions|map_teleports|world_monsters/.test(item.ref)),
       "归到「库表」的每一条都写的是真表名（不是含糊的「服务端」）",
     );
     check(

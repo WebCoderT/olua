@@ -9872,7 +9872,7 @@
     },
     "/admin/teleports": {
       "get": {
-        "description": "分页列出传送点。`keyword` 模糊匹配名字；`mapId` 只看某张图（按所在图筛）。\n\n`toMapId` / `toX` / `toY` 是目标图与落点 —— 玩家踩上传送点后去哪。\n\n**传送逻辑还没接**：本表当前是表演配置，触发换图的判定归地图模块（后续接入），配置先行不影响现有玩法。\n\n**排序**：`sort` 取 `id` / `label` / `mapId` / `toMapId` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "分页列出**传送点模板**（可复用的外观）。`keyword` 模糊匹配名字。\n\n`usageCount` 是这个模板被多少个「地图放置」引用 —— 0 才允许删除。\n\n**所在图 / 目标图不在本接口**：模板只描述外观，放置关系（本图哪一点通向哪张图的哪个落点）\n在地图详情 GET /admin/maps/{id} 的 `teleports` 段里，写入入口是 POST /admin/maps/{id}/teleports。\n\n**传送逻辑还没接**：本表当前是表演配置，触发换图的判定归地图模块（后续接入），配置先行不影响现有玩法。\n\n**排序**：`sort` 取 `id` / `label` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminTeleport.list",
         "parameters": [
           {
@@ -9932,15 +9932,6 @@
                 "desc"
               ]
             }
-          },
-          {
-            "name": "mapId",
-            "required": false,
-            "in": "query",
-            "description": "只看某张图的传送点（按所在图筛）",
-            "schema": {
-              "type": "string"
-            }
           }
         ],
         "responses": {
@@ -9971,7 +9962,7 @@
             "admin": []
           }
         ],
-        "summary": "传送点列表",
+        "summary": "传送点模板列表",
         "tags": [
           "管理端"
         ],
@@ -9988,7 +9979,7 @@
         }
       },
       "post": {
-        "description": "所在图与目标图都必须是 `maps` 表里存在的行（不存在 → 404 `50032`，与地图详情同一个业务码）。\n\n- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。\n- **不判坐标越界**：传送点是表演配置，坐标口径与踩点判定一起归地图模块。\n- 同图同名不唯一：一张图摆两个「东门」是合法的（各自一行，按 id 区分）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "只填**外观**：名字 + 素材（`teleport/` 下的图集）+ 可选光效 / 缩放 / 偏移。\n\n- **不填所在图 / 目标图**：放在哪张图、通向哪里走地图详情页的「添加传送点」\n  （`POST /admin/maps/{id}/teleports`）。\n- 素材与光效只校验形状 / 长度，**不校验素材存在**（与 `npcs.src` 同口径）。\n- 名字不唯一：两套素材可以叫同一个名字（按 id 区分）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTeleport.create",
         "parameters": [],
         "requestBody": {
@@ -10003,7 +9994,7 @@
         },
         "responses": {
           "200": {
-            "description": "新建的传送点",
+            "description": "新建的模板",
             "content": {
               "application/json": {
                 "schema": {
@@ -10029,7 +10020,7 @@
             "admin": []
           }
         ],
-        "summary": "新建传送点",
+        "summary": "新建传送点模板",
         "tags": [
           "管理端"
         ],
@@ -10092,14 +10083,14 @@
     },
     "/admin/teleports/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `mapId` / `toMapId` 改了也要过「图存在」校验。\n- **`id` 不可改**（路径参数就是主键）。\n- `id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- **`id` 不可改**（路径参数就是主键）。\n- `id` 不存在 → 404（`50052`）。\n- 改模板会同步影响所有引用它的地图放置（显示名在放置里单独存，不会被覆盖）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTeleport.update",
         "parameters": [
           {
             "name": "id",
             "required": true,
             "in": "path",
-            "description": "传送点 id（自增主键）",
+            "description": "模板 id（自增主键）",
             "schema": {
               "type": "string"
             }
@@ -10117,7 +10108,7 @@
         },
         "responses": {
           "200": {
-            "description": "更新后的传送点",
+            "description": "更新后的模板",
             "content": {
               "application/json": {
                 "schema": {
@@ -10143,7 +10134,7 @@
             "admin": []
           }
         ],
-        "summary": "编辑传送点",
+        "summary": "编辑传送点模板",
         "tags": [
           "管理端"
         ],
@@ -10157,7 +10148,7 @@
         ]
       },
       "delete": {
-        "description": "只删配置行（表演配置，没有玩家数据引用它）。`id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "只删模板行。**还被地图放置引用时 → 409（`50054`）**：先删那些放置再删模板。\n\n`id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTeleport.delete",
         "parameters": [
           {
@@ -10198,7 +10189,7 @@
             "admin": []
           }
         ],
-        "summary": "删除传送点",
+        "summary": "删除传送点模板",
         "tags": [
           "管理端"
         ],
@@ -19301,6 +19292,213 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/MapNpcDeletedDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/maps/{id}/teleports": {
+      "post": {
+        "description": "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n本接口只描述**位置与去向**（本图坐标 + 目标图 + 落点）。\n\n四道校验：\n- 本图与目标图都存在且有像素尺寸（`50032`）；\n- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n- 本图坐标在图内、落点在**目标图**内（`40000`，文案带「往哪边偏了多少」）；\n- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门）。\n\n**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有）；客户端还没有踩点触发换图的运行时，\n所以这一处暂时进游戏看不到 —— 与 #1434 那版一致（见 docs/19 §9.13）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.createTeleport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id（所在图）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMapTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的这一处（含 id / 模板 id / 显示名）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapTeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "在地图上放一处传送点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapTeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/maps/{id}/teleports/{teleportRowId}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n放置不属于这张图（或已被别人删掉）→ 404 `50055`；模板不存在 → 404 `50052`；\n目标图不存在 → 404 `50032`；坐标越界 → 400 `40000`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.updateTeleport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teleportRowId",
+            "required": true,
+            "in": "path",
+            "description": "放置行 id（详情里的 teleports[].id）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMapTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的这一处",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapTeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图，整份覆盖）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapTeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n行不存在或不属于这张图 → 404 `50055`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.deleteTeleport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teleportRowId",
+            "required": true,
+            "in": "path",
+            "description": "放置行 id",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除结果（id + removed）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveMapTeleportResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除一处传送点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveMapTeleportResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -29318,56 +29516,56 @@
         "properties": {
           "id": {
             "type": "number",
-            "description": "传送点 id（自增主键）"
-          },
-          "mapId": {
-            "type": "string",
-            "description": "所在图的 mapId"
+            "description": "模板 id（自增主键）"
           },
           "label": {
             "type": "string",
-            "description": "名字（运营文案，如「前往东海湾」）"
+            "description": "名字（运营文案，如「洞穴入口」）"
           },
-          "x": {
-            "type": "number",
-            "description": "传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）"
-          },
-          "y": {
-            "type": "number",
-            "description": "传送点世界坐标 y"
-          },
-          "toMapId": {
+          "src": {
             "type": "string",
-            "description": "目标图的 mapId"
+            "description": "素材图集目录（resources 相对路径，如 teleport/00001；空串 = 不显示）"
           },
-          "toX": {
-            "type": "number",
-            "description": "落点世界坐标 x"
+          "effect": {
+            "type": "string",
+            "description": "附加光效：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations"
           },
-          "toY": {
+          "scaleX": {
             "type": "number",
-            "description": "落点世界坐标 y"
+            "description": "横向缩放（1 = 原尺寸）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放"
+          },
+          "posX": {
+            "type": "number",
+            "description": "相对落点的横向偏移（像素）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "相对落点的纵向偏移（像素）"
           },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
           },
-          "effect": {
-            "type": "string",
-            "description": "动画帧文件：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations"
+          "usageCount": {
+            "type": "number",
+            "description": "被多少个「地图放置」引用（删除前看它；0 = 可以删）"
           }
         },
         "required": [
           "id",
-          "mapId",
           "label",
-          "x",
-          "y",
-          "toMapId",
-          "toX",
-          "toY",
+          "src",
+          "effect",
+          "scaleX",
+          "scaleY",
+          "posX",
+          "posY",
           "updatedAt",
-          "effect"
+          "usageCount"
         ]
       },
       "TeleportPageDto": {
@@ -29389,7 +29587,7 @@
             "example": 20
           },
           "list": {
-            "description": "当前页的传送点",
+            "description": "当前页的模板",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TeleportDto"
@@ -29426,87 +29624,75 @@
       "CreateTeleportDto": {
         "type": "object",
         "properties": {
-          "mapId": {
-            "type": "string",
-            "description": "所在图的 mapId"
-          },
           "label": {
             "type": "string",
-            "description": "名字（如「前往东海湾」）",
+            "description": "名字（如「洞穴入口」）",
             "maxLength": 50
           },
-          "x": {
-            "type": "number",
-            "description": "传送点世界坐标 x"
-          },
-          "y": {
-            "type": "number",
-            "description": "传送点世界坐标 y"
-          },
-          "toMapId": {
+          "src": {
             "type": "string",
-            "description": "目标图的 mapId"
-          },
-          "toX": {
-            "type": "number",
-            "description": "落点世界坐标 x"
-          },
-          "toY": {
-            "type": "number",
-            "description": "落点世界坐标 y"
+            "description": "素材图集目录（resources 相对路径，如 teleport/00001；缺省空串 = 不显示）",
+            "maxLength": 200
           },
           "effect": {
             "type": "string",
-            "description": "动画帧文件：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations",
+            "description": "附加光效：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations",
             "maxLength": 120
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（0.1~10，缺省 1）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放（0.1~10，缺省 1）"
+          },
+          "posX": {
+            "type": "number",
+            "description": "横向偏移（像素，±4000，缺省 0）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "纵向偏移（像素，±4000，缺省 0）"
           }
         },
         "required": [
-          "mapId",
-          "label",
-          "x",
-          "y",
-          "toMapId",
-          "toX",
-          "toY"
+          "label"
         ]
       },
       "UpdateTeleportDto": {
         "type": "object",
         "properties": {
-          "mapId": {
-            "type": "string",
-            "description": "所在图的 mapId（不传则不改）"
-          },
           "label": {
             "type": "string",
             "description": "名字（不传则不改）",
             "maxLength": 50
           },
-          "x": {
-            "type": "number",
-            "description": "传送点世界坐标 x（不传则不改）"
-          },
-          "y": {
-            "type": "number",
-            "description": "传送点世界坐标 y（不传则不改）"
-          },
-          "toMapId": {
+          "src": {
             "type": "string",
-            "description": "目标图的 mapId（不传则不改）"
-          },
-          "toX": {
-            "type": "number",
-            "description": "落点世界坐标 x（不传则不改）"
-          },
-          "toY": {
-            "type": "number",
-            "description": "落点世界坐标 y（不传则不改）"
+            "description": "素材图集目录（不传则不改；空串 = 不显示）",
+            "maxLength": 200
           },
           "effect": {
             "type": "string",
-            "description": "动画帧文件（不传则不改；空串 = 不播）",
+            "description": "附加光效（不传则不改；空串 = 不播）",
             "maxLength": 120
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（0.1~10，不传则不改）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放（0.1~10，不传则不改）"
+          },
+          "posX": {
+            "type": "number",
+            "description": "横向偏移（像素，±4000，不传则不改）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "纵向偏移（像素，±4000，不传则不改）"
           }
         }
       },
@@ -29515,7 +29701,7 @@
         "properties": {
           "id": {
             "type": "number",
-            "description": "被删除的传送点 id"
+            "description": "被删除的模板 id"
           },
           "removed": {
             "type": "number",
@@ -36658,6 +36844,68 @@
           "fullyOutside"
         ]
       },
+      "MapTeleportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "放置 id（自增主键）"
+          },
+          "mapId": {
+            "type": "string",
+            "description": "所在图的 mapId"
+          },
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id"
+          },
+          "label": {
+            "type": "string",
+            "description": "该放置的显示名（默认取模板名，可改）"
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "inBounds": {
+            "type": "boolean",
+            "description": "入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）"
+          }
+        },
+        "required": [
+          "id",
+          "mapId",
+          "teleportId",
+          "label",
+          "x",
+          "y",
+          "toMapId",
+          "toX",
+          "toY",
+          "updatedAt",
+          "inBounds"
+        ]
+      },
       "MapWorldMonsterDto": {
         "type": "object",
         "properties": {
@@ -36829,6 +37077,13 @@
               "$ref": "#/components/schemas/MapCollisionDto"
             }
           },
+          "teleports": {
+            "description": "传送点（本图的放置；外观在模板里，见 /admin/teleports）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapTeleportDto"
+            }
+          },
           "worldMonsters": {
             "description": "场上怪物（按区分组；进程未启动过世界时为空）",
             "type": "array",
@@ -36869,6 +37124,7 @@
           "npcPoints",
           "revivePoint",
           "collisions",
+          "teleports",
           "worldMonsters",
           "sources"
         ]
@@ -37884,6 +38140,99 @@
           "id"
         ]
       },
+      "CreateMapTeleportDto": {
+        "type": "object",
+        "properties": {
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）",
+            "maxLength": 50
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y"
+          }
+        },
+        "required": [
+          "teleportId",
+          "x",
+          "y",
+          "toMapId",
+          "toX",
+          "toY"
+        ]
+      },
+      "UpdateMapTeleportDto": {
+        "type": "object",
+        "properties": {
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id（不传则不改）"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示名（不传则不改）",
+            "maxLength": 50
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x（不传则不改）"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y（不传则不改）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId（不传则不改）"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x（不传则不改）"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y（不传则不改）"
+          }
+        }
+      },
+      "RemoveMapTeleportResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的放置 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "SaveMapCollisionDto": {
         "type": "object",
         "properties": {
@@ -38523,10 +38872,6 @@
               "desc"
             ],
             "default": "desc"
-          },
-          "mapId": {
-            "type": "string",
-            "description": "只看某张图的传送点（按所在图筛）"
           }
         }
       },
