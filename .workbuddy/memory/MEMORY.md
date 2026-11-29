@@ -48,6 +48,8 @@
 - **手写 prefab：`cc.Prefab.data` 与 `PrefabInfo.root` 必须指向「无父 cc.Node」的真实 id**（#1426，不许按引擎文件「index 1 是根」的惯例写死
   ——生成器把组件排前部时 index 1 是组件，instantiate 会克隆出组件而非节点，`setPosition` 崩溃）。守点：test-wardrobe-dialog dataOk 断言。
   **批次二生成器（`client/tools/gen-*-prefab*.cjs`）finish() 自动 findIndex(无父 cc.Node) 作 rootId**，从源头规避；反证（data 指回组件）必红 3 项。
+  **但根节点还必须排在数组第一位（#1494）**：Cocos 编辑器按「第一个 cc.Node」当根，根排最后时它会把第一个子节点改名成 prefab 名
+  （MapPreviewDialog 的 `map_preview` 就这样被改过两次，每次保存都脏工作区 + prefab 结构守点假红）。守点：test-map-preview-prefab「根节点是第一个 cc.Node」。
 - **组件库 prefab 化范式（#1436）**：组件类 @property 全可改 + executeInEditMode + setPrefab/getPrefab 静态注入（Game.scene 绑 uuid，Game.ts start 注入，不走 resources.load）；绘制与旧工厂逐行一致、外部 spec 由 configs 覆写（唯一来源）、旧工厂降级保留；子件用 @property 引用不靠 getChildByName 动态名（prefab 实例化后根节点会重命名）。颜色裸 `new Color` 被 audit-config-leak 拦 → 进 T token。
 - **滚动网格首行边框被 mask 裁掉**（#1104）：content `anchorY=1` 压视口顶边，滚动区四边留 3px、视口同步放大。查「UI 缺一条边」先查 mask。
 - **CCClass 销毁后字段被 `_destruct` 置 null**（#1188）：Store 的 onChange 监听器 onDestroy **先退订再 reset**，否则销毁期 emit 摸 null 崩溃。
