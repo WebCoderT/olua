@@ -79,15 +79,28 @@ export const mapPreviewDialogLayout = {
    * 三类标记：NPC 白点 + 点上方紧挨着的名称、刷怪区中心的怪物名称
    */
   marker: {
+    /**
+     * NPC 标记统一文案（#1453，用户拍板 2026-11-30）
+     *
+     * 小地图弹窗是**导航视角**：所有 NPC 在这张图上都叫「传送官」（这张图上的可交互点
+     * 玩家只需要知道「能传送 / 能办事」），不区分任务使者 / 神装使者等真实身份 ——
+     * 世界场景头顶名称不受影响，仍显示 `npcs` 表的真名。
+     */
+    npcLabelText: "【传送官】",
     /** 名称文字框尺寸（宽 × 高；宽给足避免名称被截断，各标记居中显示） */
-    labelSize: new Size(140, 16),
+    labelSize: new Size(140, 20),
     /** NPC 白点半径（像素） */
     npcDotRadius: 3,
     /** NPC 白点颜色 */
     npcDotColor: Color.WHITE,
-    /** NPC 名称文字颜色与字号 */
-    npcLabelColor: T.text[1],
-    npcLabelFontSize: 12,
+    /** NPC 名称文字颜色与字号（红字加大 —— 用户拍板：小地图上的 NPC 名要足够显眼） */
+    npcLabelColor: T.ember[2],
+    npcLabelFontSize: 16,
+    /**
+     * NPC 名称描边（预览底图有亮有暗：红字贴亮石板上会糊、贴暗地上会闷，
+     * 加深色描边后任何底图都读得清 —— 同 tipsLayout.outline 的口径）
+     */
+    npcLabelOutline: { width: 2, color: T.surface[0] },
     /** NPC 名称与白点的间距（像素：文字底边到白点边缘的距离） */
     npcLabelGap: 2,
     /** 刷怪区怪物名称文字颜色与字号 */
