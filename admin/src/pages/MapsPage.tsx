@@ -24,7 +24,7 @@ import { mapsApi, refreshMapCatalog } from "../api";
 import type { CreateMap, MapCollision, MapDetail, MapNpc, MapSpawnArea, MapSummary, MapTypeGroup, SaveMapConfig } from "../api";
 import { toastError, toastSuccess } from "../store/toast";
 
-/** 类型码（服务端生成的字面量联合："0" 安全 / "1" 野外；#1177 收敛） */
+/** 类型码（服务端生成的字面量联合："0" 安全 / "1" 野外 / "2" Boss；#1177 收敛 + #1435 补 Boss） */
 type MapTypeCode = SaveMapConfig["type"];
 
 /**
@@ -810,7 +810,7 @@ export function MapsPage() {
                   <p className="mt-2 text-[11px] text-ink-5">
                     数值 <code className="text-ink-4">0</code> 表示<b>不限制</b>（安全地图就是 0）。门槛只剩等级一项（#1177 删了战斗力 / 战魂阶）；已经在图里的玩家不受影响，新门槛从下一次进游戏开始生效。
                     <br />
-                    类型选<b>安全地图</b>的图<b>不允许配刷怪区</b>（服务端会拒）：要在这张图上刷怪，类型必须是野外地图；反过来，图里还有刷怪区时也改不回安全地图。
+                    类型选<b>安全地图</b>的图<b>不允许配刷怪区</b>（服务端会拒）：要在这张图上刷怪，类型必须是野外 / Boss 地图；反过来，图里还有刷怪区时也改不回安全地图。
                   </p>
                 </Card>
 
@@ -888,7 +888,7 @@ export function MapsPage() {
                     <ModeSwitch mode={mode} onChange={switchMode} spawnBlocked={detail.type === "0"} />
                     {/* 安全地图不刷怪（#1157）：按钮置灰，旁边再说一句「怎么才能画」 */}
                     {detail.type === "0" ? (
-                      <span className="text-[11px] text-warn-hi">安全地图不刷怪：要画刷怪区，先把上面的「类型」改成野外地图</span>
+                      <span className="text-[11px] text-warn-hi">安全地图不刷怪：要画刷怪区，先把上面的「类型」改成野外 / Boss 地图</span>
                     ) : null}
                     {/* 复活点是单值：有就允许清，没有就不显示（一个点了没反应的按钮比没有更糟） */}
                     {detail.revivePoint ? (
@@ -1178,7 +1178,7 @@ function ModeSwitch({
       label: "绘制刷怪区",
       active: "bg-warn/20 text-warn-hi",
       disabled: spawnBlocked,
-      hint: "安全地图不刷怪：先把上面的「类型」改成野外地图",
+      hint: "安全地图不刷怪：先把上面的「类型」改成野外 / Boss 地图",
     },
     { key: "collision", label: "绘制碰撞多边形", active: "bg-ember/20 text-ember-hi" },
     { key: "npc", label: "放置 NPC", active: "bg-gold/20 text-gold-hi" },

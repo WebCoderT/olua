@@ -18,11 +18,12 @@
  */
 
 /**
- * 地图类型（#1177 收敛后只剩两种）
+ * 地图类型（#1177 收敛成安全 / 野外两种，#1435 补回 Boss 第三种）
  *
  * 历史（#1177 前）有四类：安全 / 等级 / 战斗力 / 战魂（码 `"0"`..`"3"`）。
- * 收敛时**复用了码 `"1"`**（原来是等级地图）：存量 `"2"`（战斗力）与 `"3"`（战魂）
- * 由启动迁移 UPDATE 成 `"1"`，本来就是 `"1"` 的行原地变成野外 —— 不用二次改写。
+ * 收敛时**复用了码 `"1"`**（原来是等级地图）：存量 `"3"`（战魂）由启动迁移 UPDATE 成 `"1"`；
+ * `"2"`（战斗力）同样迁移过，但码已被 #1435 的 Boss 地图复用 —— 迁移只剩 `'3'` → `'1'`
+ * （见 `database.service.ts`），别把 `'2'` 加回去，否则会把 Boss 图悄悄改成野外。
  * 进入门槛只保留「进入等级」；战斗力与战魂阶两列已删（#1177），别再加回来。
  */
 export const MapType = {
@@ -30,6 +31,12 @@ export const MapType = {
   NORMAL: "0",
   /** 野外地图：无限制 —— 可刷怪、可开 PK（`map_rules.allow_pk`）、最多一道进入等级门槛 */
   WILD: "1",
+  /**
+   * Boss 地图（#1435）：玩法语义与野外一致 —— 可刷怪（Boss 摆在刷怪区里）、可开 PK、
+   * 最多一道进入等级门槛。区别只在运营分类：管理端可按它筛选，客户端传送弹窗独立分组。
+   * 出厂 `MAP_DEFAULTS` 不预指任何 Boss 图，哪张图是 Boss 图由运营在管理端改。
+   */
+  BOSS: "2",
 } as const;
 
 export type MapTypeValue = (typeof MapType)[keyof typeof MapType];
@@ -41,6 +48,7 @@ export const MAP_TYPE_VALUES: MapTypeValue[] = Object.values(MapType);
 export const MAP_TYPE_LABELS: Record<MapTypeValue, string> = {
   [MapType.NORMAL]: "安全地图",
   [MapType.WILD]: "野外地图",
+  [MapType.BOSS]: "Boss地图",
 };
 
 /** 传送弹窗的分组顺序（= 上面的声明顺序；快照原样下发，客户端不再自己排） */
