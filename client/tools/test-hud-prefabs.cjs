@@ -301,6 +301,82 @@ try {
   const entryGridBody = /entryGrid: \{[\s\S]*?\n  \},/.exec(hud)?.[0] ?? "";
   check("hud.ts entryGrid 不留样式死字段（fontSize/textColor 在 prefab）",
     entryGridBody !== "" && !/fontSize|textColor/.test(entryGridBody));
+
+  // ── A4. #1436 组件库批次二样板：Badge prefab ──
+  {
+    const meta = JSON.parse(read("assets/ui/prefabs/lib/Badge.prefab.meta"));
+    const objs = JSON.parse(read("assets/ui/prefabs/lib/Badge.prefab"));
+    assertPrefabWiring(objs, "Badge");
+    // #1426 反证：data / PrefabInfo.root 必须指向「无父 cc.Node」，不能写死 index 1（那是组件）
+    const head = objs[0];
+    const rootObj = objs[head.data.__id__];
+    const prefabInfo = objs.find((o) => o.__type__ === "cc.PrefabInfo");
+    check("Badge prefab.data 指向无父节点", rootObj && rootObj.__type__ === "cc.Node" && rootObj._parent === null,
+      `data=${head.data.__id__} -> ${rootObj && rootObj.__type__}`);
+    check("Badge PrefabInfo.root 与 data 一致", prefabInfo && prefabInfo.root.__id__ === head.data.__id__);
+    check("Badge 根节点名正确", rootObj && rootObj._name === "Badge");
+    // Badge 组件六档 tone + showPlate 开关 + executeInEditMode（编辑器里可视化可改）
+    const badgeSrc = read("assets/ui/components/common/Badge.ts");
+    check("Badge 六档 tone 定义齐全",
+      /"default" \| "gold" \| "jade" \| "ember" \| "amber" \| "muted"/.test(badgeSrc));
+    check("Badge showPlate / full / fontSize 均 @property",
+      /@property\n  public showPlate/.test(badgeSrc) && /@property\n  public full/.test(badgeSrc) && /@property\n  public fontSize/.test(badgeSrc));
+    check("Badge executeInEditMode 编辑器可见", /executeInEditMode/.test(badgeSrc));
+    check("Badge 纯文字角标满叠换 ember 色", /!this\.showPlate && this\.full \? T\.ember\[4\]/.test(badgeSrc));
+    // Game 注入 uuid == prefab meta uuid
+    const sceneUuid = /"badgePrefab"\s*:\s*\{\s*"__uuid__"\s*:\s*"([0-9a-f-]+)"/.exec(sceneText);
+    check("Game.scene 注入 badgePrefab", !!sceneUuid);
+    check("badgePrefab 场景 uuid == prefab meta uuid", !!sceneUuid && sceneUuid[1] === meta.uuid,
+      sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
+    check("Game.ts 注入 Badge.setPrefab", /Badge\.setPrefab\(this\.badgePrefab\)/.test(game));
+    // 背包验证场接入：createGoodStackBadge 走 instantiate(prefab) + 降级保留
+    const parts = read("assets/ui/helpers/parts/item-parts.ts");
+    check("背包数量角标走 Badge.prefab 实例化", /Badge\.getPrefab\(\)/.test(parts) && /instantiate\(prefab\)/.test(parts));
+    check("背包角标接入保留 markClickThrough", /markClickThrough\(node\)/.test(parts));
+    check("背包角标接入保留旧工厂降级", /UiHelper\.createLabel\("good_stack_badge"/.test(parts));
+  }
+
+  // ── A5. #1436 批次二：Slot / Card / ListRow prefab ──
+  const batch2 = [
+    { name: "Slot", prop: "slotPrefab", factory: "createRoleBagCell", source: "assets/ui/helpers/parts/item-parts.ts", expect: /getComponent\(Slot\)\?\.repaint\(\)/ },
+    { name: "Card", prop: "cardPrefab", factory: "createGrowthCard", source: "assets/ui/helpers/parts/growth-parts.ts", expect: /getComponent\(Card\)\?\.apply\(spec/ },
+    { name: "ListRow", prop: "listRowPrefab", factory: "createRow", source: "assets/ui/components/dialogs/QuestDialog.ts", expect: /getComponent\(ListRow\)\?\.apply\(row/ },
+  ];
+  for (const item of batch2) {
+    const meta = JSON.parse(read(`assets/ui/prefabs/lib/${item.name}.prefab.meta`));
+    const objs = JSON.parse(read(`assets/ui/prefabs/lib/${item.name}.prefab`));
+    assertPrefabWiring(objs, item.name);
+    // #1426 反证：data / PrefabInfo.root 必须指向「无父 cc.Node」
+    const head = objs[0];
+    const rootObj = objs[head.data.__id__];
+    const prefabInfo = objs.find((o) => o && o.__type__ === "cc.PrefabInfo");
+    check(`${item.name} prefab.data 指向无父节点`, rootObj && rootObj.__type__ === "cc.Node" && rootObj._parent === null,
+      `data=${head.data.__id__} -> ${rootObj && rootObj.__type__}`);
+    check(`${item.name} PrefabInfo.root 与 data 一致`, prefabInfo && prefabInfo.root.__id__ === head.data.__id__);
+    check(`${item.name} 根节点名正确`, rootObj && rootObj._name === item.name);
+    // 组件 executeInEditMode + setPrefab（编辑器可视化可改 + Game 静态注入）
+    const src = read(`assets/ui/components/common/${item.name}.ts`);
+    check(`${item.name} executeInEditMode 编辑器可见`, /executeInEditMode/.test(src));
+    check(`${item.name} setPrefab/getPrefab 静态注入口`, /static setPrefab/.test(src) && /static getPrefab/.test(src));
+    // Game 注入 uuid == prefab meta uuid
+    const sceneUuid = new RegExp(`"${item.prop}"\\s*:\\s*\\{\\s*"__uuid__"\\s*:\\s*"([0-9a-f-]+)"`).exec(sceneText);
+    check(`Game.scene 注入 ${item.prop}`, !!sceneUuid);
+    check(`${item.prop} 场景 uuid == prefab meta uuid`, !!sceneUuid && sceneUuid[1] === meta.uuid,
+      sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
+    check(`Game.ts 注入 ${item.name}.setPrefab`, new RegExp(`${item.name}\\.setPrefab\\(this\\.${item.prop}\\)`).test(game));
+    // 接入工厂：实例化 prefab + 降级保留
+    const factorySrc = read(item.source);
+    check(`${item.factory} 走 ${item.name}.prefab 实例化`, new RegExp(`${item.name}\\.getPrefab\\(\\)`).test(factorySrc) && /instantiate\(prefab\)/.test(factorySrc));
+    check(`${item.factory} 接入保留旧工厂降级`, /getPrefab\(\)/.test(factorySrc) && /isValid\(prefab\)/.test(factorySrc));
+    check(`${item.factory} 组件 apply/重画接线`, item.expect.test(factorySrc));
+  }
+  // Card 选中态切换走组件（updateRankCard → paintGrowthCard → Card.setState，不重建 100 张卡）
+  const growth = read("assets/ui/helpers/parts/growth-parts.ts");
+  check("paintGrowthCard 分流到 Card 组件", /card\.getComponent\(Card\)/.test(growth) && /component\.setState\(activated, selected, stateText\)/.test(growth));
+  check("Card 提供 setState 轻量重画", /public setState\(activated: boolean, selected: boolean, stateText: string\)/.test(read("assets/ui/components/common/Card.ts")));
+  // 生成器入库（可复现 + 可审计）
+  const genSrc = read("tools/gen-lib-prefabs-batch2.cjs");
+  check("批次二生成器入库且覆盖三件", /new PrefabBuilder\("Slot"\)/.test(genSrc) && /new PrefabBuilder\("Card"\)/.test(genSrc) && /new PrefabBuilder\("ListRow"\)/.test(genSrc));
 } catch (error) {
   failures += 1;
   console.log("  [!!] 单测抛异常：", error && error.stack ? error.stack.split("\n").slice(0, 3).join("\n") : error);

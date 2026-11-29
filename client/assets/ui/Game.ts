@@ -20,6 +20,10 @@ import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import TabStrip from "./components/dialogs/TabStrip";
 import ToneButton from "./components/common/ToneButton";
 import GlassPanel from "./components/common/GlassPanel";
+import Badge from "./components/common/Badge";
+import Slot from "./components/common/Slot";
+import Card from "./components/common/Card";
+import ListRow from "./components/common/ListRow";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -163,6 +167,24 @@ export class Game extends Component {
   @property({ type: Prefab })
   glassPanelPrefab: Prefab | null = null;
 
+  /**
+   * 组件库基础件 prefab（#1436 批次二样板）：通用角标（设计稿 BADGE 六档 + 背包数量角标），
+   * start 时注入给 Badge；先在背包数量角标接入验证，旧工厂 createGoodStackBadge 保留降级。
+   */
+  @property({ type: Prefab })
+  badgePrefab: Prefab | null = null;
+
+  /**
+   * 组件库基础件 prefab（#1436 批次二）：物品格 / 成长卡 / 列表行。
+   * start 时分别注入给 Slot / Card / ListRow；旧工厂保留降级。
+   */
+  @property({ type: Prefab })
+  slotPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  cardPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  listRowPrefab: Prefab | null = null;
+
   /** 地图组件 */
   private gameMap: GameMap;
   /** 主角组件 */
@@ -220,6 +242,10 @@ export class Game extends Component {
     TabStrip.setPrefab(this.tabStripPrefab);
     ToneButton.setPrefab(this.toneButtonPrefab);
     GlassPanel.setPrefab(this.glassPanelPrefab);
+    Badge.setPrefab(this.badgePrefab);
+    Slot.setPrefab(this.slotPrefab);
+    Card.setPrefab(this.cardPrefab);
+    ListRow.setPrefab(this.listRowPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），
