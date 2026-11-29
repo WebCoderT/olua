@@ -119,6 +119,7 @@ export {
   ensureGameData,
   gameDataLoaded,
   gameDataVersion,
+  refreshGameData,
   subscribeGameData,
   drugIcon,
   drugIds,
