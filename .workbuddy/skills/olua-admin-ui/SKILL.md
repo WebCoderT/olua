@@ -244,7 +244,14 @@ cd .. && make audit    # 跨端审计，含 tools/audit-admin-ui.cjs
   看起来像「动画卡了一下」。
 - **一屏多个播放器不各起一条 `requestAnimationFrame`**：模块级一个共享节拍器，组件挂载订阅、
   卸载退订，最后一个退订时停表；素材（plist 解析 + 图片解码）按路径缓存，翻页来回不打网络。
-- **trim 偏移按 `spriteSourceSize` 摆**，画布取全帧最大原始尺寸 —— 裁剪过的帧不会左右抖。
+- **trim 偏移按 `spriteSourceSize` 摆**，画布取全帧最大原始画布 —— 每帧按**原始画布中心**对齐
+  （等价 Cocos 里 sprite 锚点居中）再叠 trim 偏移；帧尺寸不一致或旋转帧与正排帧混在一张图里时，
+  两分支口径不一致会让播放每帧都左右上下跳（#1508）。
+- **plist 的布尔是空元素**：`<key>rotated</key><true/>` 的 `textContent` 是**空串**，
+  所以 `textContent === "true"` 永远不成立。判断一律走 `components/plistBool.ts` 的 `plistBoolIn()`。
+  #1508 之前两个解析点都写成文本比对，`rotated` 恒 false，NPC / 特效 / 翅膀的旋转帧被按 `w × h`
+  取样 —— 表现为预览「右侧切掉一块 + 底部串进下一帧」的鬼影，而客户端（走 SpriteAtlas）正常。
+  旋转帧在纹理里实际占 `h × w`，取样 + 逆时针摆正只在 `atlasDraw.ts` 实现，别处不许自己 `drawImage`。
 
 ## 八点六、清单型候选：别名 / 分组直接当 label / group（#749）
 
