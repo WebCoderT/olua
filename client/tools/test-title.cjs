@@ -142,7 +142,6 @@ const npcSource = read("assets/configs/game-config.ts");
 const npcClicksSource = read("assets/configs/npcClicks.ts");
 const hudSource = read("assets/configs/layout/hud.ts");
 const dialogsLayoutSource = dialogsSourceFor(path.join(PROJECT_ROOT, "assets/configs/layout/dialogs"));
-const sizesSource = read("assets/configs/layout/sizes.ts");
 const panelsSource = read("assets/configs/layout/panels.ts");
 
 check(/title: number = 0;/.test(roleSource) && /称号等级/.test(roleSource), "Role 有 title 字段（0 = 未激活）");
@@ -164,29 +163,21 @@ check(/dir: title\.animation, kind: "frames"/.test(preloadSource) && /getTitleLe
 check(/function createTitleCard/.test(uiHelperSource) && /function createTitleAttributeList/.test(uiHelperSource) && /function createTitleAnimation/.test(uiHelperSource), "GameUiHelper 有称号三零件（卡片/属性表/动画）");
 // #1120 拆分后：卡片尺寸收进 paintGrowthCard 的 spec（布局常量整体传入，零件不再点取 cardSize）
 check(/titleUpgradeDialogLayout\.list/.test(uiHelperSource) && /titleUpgradeDialogLayout\.attribute/.test(uiHelperSource) && /titleAttributeLabels/.test(uiHelperSource), "称号零件的几何与属性顺序都来自 configs（不写死）");
-check(/new TitleUpgradeDialog\(\)\.open\(\)/.test(roleInfoSource) && /roleInfoDialogLayout\.titleButton/.test(roleInfoSource), "角色信息弹窗有「称号」按钮打开称号弹窗（唯一入口）");
+check(!/new TitleUpgradeDialog\(\)\.open\(\)/.test(roleInfoSource) && !/roleInfoDialogLayout\.titleButton/.test(roleInfoSource), "角色信息弹窗不再放「称号」按钮（#1512 只留属性/社交/时装，升级入口走 NPC）");
 // #1369：称号入口 NPC 化 —— 绑定在服务端 npcs.feature（运营在管理端称号页选），工厂登记在 npcFeatureHandlers；
-// 角色信息弹窗的按钮入口保留
+// #1512 起角色信息弹窗的按钮入口已移除，升级弹窗只从 NPC 进
 check(/title: \(\) => new TitleUpgradeDialog\(\)\.open\(\)/.test(npcClicksSource), "称号入口 NPC 可配（npcFeatureHandlers 表登记 title → 称号弹窗）");
 check(/createTitleCard|createTitleAttributeList|createTitleAnimation|upgradeTitle\(\)|RoleUIManager\.updateTitleShow/.test(dialogSource), "称号弹窗接线：零件/升级/头顶刷新");
 check(!/soulShow/.test(dialogSource), "称号弹窗没有「外显」勾选框（称号常显头顶）");
-check(/title_upgrade_dialog/.test(dialogsLayoutSource) && /titleButton: \{ name: "role_title_button"/.test(dialogsLayoutSource), "弹窗布局与入口按钮都在 configs/layout/dialogs");
+check(/title_upgrade_dialog/.test(dialogsLayoutSource) && !/titleButton: \{ name: "role_title_button"/.test(dialogsLayoutSource), "称号弹窗布局保留，角色信息弹窗的入口按钮配置已删");
 
-// 称号 / 战魂两个入口在角色信息弹窗里竖排相邻（几何全部从配置算，防止日后挪位撞在一起）
+// #1512：称号 / 战魂两格已从角色信息弹窗移除（升级弹窗保留，只从 NPC 进）
 {
-  const numberPair = (regex) => {
-    const hit = dialogsLayoutSource.match(regex);
-    return hit ? [Number(hit[1]), Number(hit[2])] : null;
-  };
-  const titlePos = numberPair(/titleButton: \{ name: "role_title_button", position: new Vec2\((-?[\d.]+), (-?[\d.]+)\)/);
-  const soulPos = numberPair(/soulButton: \{ name: "role_soul_button", position: new Vec2\((-?[\d.]+), (-?[\d.]+)\)/);
-  const buttonSize = sizesSource.match(/middleButtonSize: new Size\((-?[\d.]+), (-?[\d.]+)\)/);
-  check(!!titlePos && !!soulPos, "称号与战魂入口按钮都在 configs/layout/dialogs 里（soulButton 与 titleButton 成对）");
-  check(!!buttonSize, "能读到中号按钮尺寸（uiSize.middleButtonSize）");
-  // 摆位（同一列、间距、不压装备槽）属于显示效果，靠人眼看，不做断言
+  check(!/titleButton/.test(dialogsLayoutSource) && !/soulButton/.test(dialogsLayoutSource), "configs/layout/dialogs 里已无称号/战魂两个入口按钮配置");
+  check(/attrButton/.test(dialogsLayoutSource) && /socialButton/.test(dialogsLayoutSource) && /fashionButton/.test(dialogsLayoutSource), "属性/社交/时装三个入口仍在");
 }
 
-check(/new WarSoulDialog\(\)\.open\(\)/.test(roleInfoSource) && /roleInfoDialogLayout\.soulButton/.test(roleInfoSource), "角色信息弹窗的「战魂」按钮打开战魂弹窗（与称号入口相邻）");
+check(!/new WarSoulDialog\(\)\.open\(\)/.test(roleInfoSource) && !/roleInfoDialogLayout\.soulButton/.test(roleInfoSource), "角色信息弹窗不再放「战魂」按钮（#1512）");
 check(/title: \{ siblingIndex: 0, size: new Size/.test(hudSource), "名牌的插入位置/占位尺寸在 configs/layout/hud.roleShowLayout.title");
 check(/this\.head\.insertChild\(node, roleShowLayout\.title\.siblingIndex\)/.test(displaySource), "名牌节点挂在头部信息栏容器里（与军衔红字/血条同一个节点；角色名称在人物区域正中间，不在此容器）");
 check(!/roleShowLayout\.title\.(scale|position)/.test(displaySource) && !/title: \{ [^}]*scale/.test(hudSource), "名牌不手动定位也不缩放（位置交给头部容器的纵向布局，按素材原始尺寸显示）");

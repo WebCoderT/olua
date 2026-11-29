@@ -9,9 +9,6 @@ import RoleInShowView from "../panel/RoleInShowView";
 import { refreshInAlign } from "../../utils/net/ConfigLoader";
 import { buttonTone, roleInfoDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
-import TitleUpgradeDialog from "./TitleUpgradeDialog";
-import WarSoulDialog from "./WarSoulDialog";
-import RankUpgradeDialog from "./RankUpgradeDialog";
 import FashionDialog from "./FashionDialog";
 import BaseDialog from "./dialog-kit";
 import CheckRow from "../panel/CheckRow";
@@ -22,7 +19,8 @@ import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 /**
  * 角色信息弹窗
  * 只负责开关与组装：弹窗框 + 装饰背景（含战斗力图标）+ 装备槽分组（EquipmentSlotGroup）
- * + 属性列表（RoleAttributeList）+ 内观（RoleInShowView）+ 军衔/称号/战魂/时装/社交五个入口按钮
+ * + 属性列表（RoleAttributeList）+ 内观（RoleInShowView）+ 属性/社交/时装三个入口按钮
+ * （#1512 起军衔/称号/战魂不再放这里，升级弹窗仍可从 NPC 打开）
  * 槽位右键 = 脱下装备：转交数据层处理（脱下后装备进背包、属性重算与四处刷新由数据层统一收尾）
  * 槽位角标左键 = 一键换上背包里更好的装备（哪个槽位亮角标由 refreshHints 按背包现算）
  * 换装后由数据层经 RoleUIManager 调用 updateDialog 刷新对应区块；背包变动经 refreshBag 调用 refreshHints
@@ -104,20 +102,17 @@ export default class RoleInfoDialog extends BaseDialog {
       this.inShowView?.updateCloth(latest);
       this.inShowView?.updateWeapon(latest);
     });
-    // 「军衔」「称号」「战魂」「时装」「社交」「属性」入口按钮（右侧竖排相邻六格，几何见 roleInfoDialogLayout）
-    // 都不走 NPC：入口固定在这里，点击打开各自弹窗，角色信息弹窗保持打开。
+    // 「属性」「社交」「时装」入口按钮（右侧竖排相邻三格，几何见 roleInfoDialogLayout）
+    // 入口固定在这里，点击打开各自弹窗，角色信息弹窗保持打开。
     // 属性加点（#833）用**持有的实例**而不是每次 new：它自己维护「再点一次是关闭」的开关语义
     // 与四行的重建引用，每次新建会让连点叠出两层弹窗
     const entryButtons: { layout: { name: string; text: string; position: Vec2 }; open: () => void }[] = [
       { layout: roleInfoDialogLayout.attrButton, open: () => this.attrDialog.open() },
       { layout: roleInfoDialogLayout.socialButton, open: () => new SocialDialog().open() },
       { layout: roleInfoDialogLayout.fashionButton, open: () => new FashionDialog().open() },
-      { layout: roleInfoDialogLayout.rankButton, open: () => new RankUpgradeDialog().open() },
-      { layout: roleInfoDialogLayout.titleButton, open: () => new TitleUpgradeDialog().open() },
-      { layout: roleInfoDialogLayout.soulButton, open: () => new WarSoulDialog().open() },
     ];
     entryButtons.forEach(({ layout, open }) => {
-      // 稿的入口是窄的 ghost 键（84×32），不是中号金属键 —— 一列六枚排下来要够紧凑
+      // 稿的入口是窄的 ghost 键（84×32），不是中号金属键 —— 一列三枚排下来要够紧凑
       const button = GameUiHelper.createToneButton(
         layout.name,
         layout.text,
