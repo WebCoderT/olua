@@ -66,12 +66,14 @@ export const mapPreviewDialogLayout = {
   /** 标题兜底文案（正常显示当前地图名，见 SmallMap 传入） */
   title: "小地图",
   /**
-   * 预览区：地图 preview.jpg 整图铺满；点击按比例换算成世界坐标（左键寻路 / 右键传送）
+   * 预览区：地图 preview.jpg **按图自身比例**等比缩放后居中放进这块最大框
    *
    * 稿 19-map 的 `.mview`：内容宽 680、高 330，顶边 205（头部下沿）→ 中心 40、底 -125。
-   * 点击换算按**这个尺寸**的比例走，改尺寸不用动代码。
+   * 这是**最大框**而不是最终尺寸：每张图的 preview.jpg 比例不同（例 512×392 ≈ 1.31），
+   * 铺满固定框必然横拉竖压。最终尺寸 = `fitContain(图宽, 图高, maxSize)`，见
+   * `ui/utils/layout/fit`；点击换算 / 点位 / 路线 / 标记都按**实际尺寸**走，改框不用动代码。
    */
-  preview: { name: "map_preview", position: new Vec2(0, 40), size: new Size(680, 330) },
+  preview: { name: "map_preview", position: new Vec2(0, 40), maxSize: new Size(680, 330) },
   /** 操作提示（稿的 `.hint` 叠在预览区底部内侧的渐变带上） */
   hint: { text: "左键点击自动寻路，右键点击直接传送", position: new Vec2(0, -108), size: new Size(660, 20), fontSize: T.fontSize.f11, color: T.gold[4] },
   /**
