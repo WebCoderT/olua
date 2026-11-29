@@ -13075,9 +13075,9 @@ INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "sc
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('7002', '九莲宝灯', '', 0, 'npc/2123', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('8001', '灵魂飞升(未激活)', '', 0, 'npc/2128', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('8002', '灵魂飞升', '', 0, 'npc/2129', 1, 1, 0, 0);
-INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('9002', '战魂使者', '', 0, 'npc/2121', 1.5, 1.5, 0, 0);
+INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y", "feature") VALUES ('9002', '战魂使者', '', 0, 'npc/2121', 1.5, 1.5, 0, 0, 'soul');
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('0001', '大陆传送官(未激活)', '', 0, 'npc/2124', 1, 1, 0, 0);
-INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('0002', '大陆传送官', '', 0, 'npc/2125', 1.5, 1.5, 11, 0);
+INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y", "feature") VALUES ('0002', '大陆传送官', '', 0, 'npc/2125', 1.5, 1.5, 11, 0, 'teleport');
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('0101', '任务使者·壹', '1-10 级的讨伐名录在我这里。接了就去做，做完回来见我。', 0, '', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('0102', '任务使者·贰', '11-20 级的讨伐名录在我这里。接了就去做，做完回来见我。', 0, '', 1, 1, 0, 0);
 INSERT INTO "npcs" ("id", "label", "dialog", "updated_at", "src", "scale_x", "scale_y", "pos_x", "pos_y") VALUES ('0103', '任务使者·叁', '21-30 级的讨伐名录在我这里。接了就去做，做完回来见我。', 0, '', 1, 1, 0, 0);

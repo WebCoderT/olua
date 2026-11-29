@@ -3,8 +3,45 @@ import { IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } fr
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { NpcRow } from "../../../database/rows";
 
-/** 入口功能绑定取值（#1369）：空串 = 没绑；客户端点击该 NPC 直开对应弹窗 */
-export const NPC_FEATURES = ["", "title", "soul", "rank"] as const;
+/**
+ * NPC 点击功能取值（#1454 起从「三页入口绑定」扩成「点击动作」）
+ *
+ * 空串 = 不配功能 → 客户端弹默认对话框；其余每个值对应客户端一个现成弹窗，
+ * 点击该 NPC 只开那个窗、不再叠默认对话条（`talk` 型任务进度照旧上报）。
+ *
+ * **不互斥**（#1454）：同一功能可以挂在多个 NPC 上（东西南北各一个传送官是常态），
+ * 写时不再清别的 NPC 的同名绑定。
+ *
+ * 权威映射在 `client/assets/configs/npcClicks.ts`（那边引 UI 链，进不了这里）；
+ * 两端各有 `Record<NonNullable<Npc["feature"]>, ...>` 的类型守点 —— 这里加值后
+ * `gen:api` 一跑，客户端 handler 表与管理端文案表漏补就编译不过。
+ *
+ * `warehouse`（仓库）待 #1410 合并后补：弹窗还不存在于 master。
+ */
+export const NPC_FEATURES = [
+  "",
+  "teleport",
+  "mall",
+  "mail",
+  "bag",
+  "worldmap",
+  "achievement",
+  "leaderboard",
+  "quest",
+  "title",
+  "soul",
+  "rank",
+  "party",
+  "social",
+  "settings",
+  "fashion",
+  "wardrobe",
+  "attr",
+  "skill",
+  "announcement",
+  "autoRecycle",
+  "autoUse",
+] as const;
 
 /**
  * 管理端看到的一条 NPC 数据（#258 / #603 第七域）
@@ -38,7 +75,10 @@ export class NpcDto {
   @ApiProperty({ description: "精灵纵向偏移（像素，0 = 不偏移）" })
   posY: number;
 
-  @ApiProperty({ description: "入口功能绑定（#1369：'' = 没绑；title 称号 / soul 战魂 / rank 军衔）" })
+  @ApiProperty({
+    description: "点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）",
+    enum: NPC_FEATURES,
+  })
   feature: string;
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
@@ -138,6 +178,16 @@ export class CreateNpcDto {
   @Min(-MAX_OFFSET, { message: `纵向偏移不能小于 -${MAX_OFFSET}` })
   @Max(MAX_OFFSET, { message: `纵向偏移不能大于 ${MAX_OFFSET}` })
   posY?: number;
+
+  @ApiPropertyOptional({
+    description: "点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）",
+    enum: NPC_FEATURES,
+  })
+  @IsOptional()
+  @IsIn(NPC_FEATURES as unknown as string[], {
+    message: "点击功能取值不在可选范围内（空串 = 默认对话）",
+  })
+  feature?: string;
 }
 
 /**
@@ -196,10 +246,14 @@ export class UpdateNpcDto {
   posY?: number;
 
   @ApiPropertyOptional({
-    description: "入口功能绑定（不传则不改；空串 = 解绑。设上后同功能在别的 NPC 上的绑定自动清掉）",
+    description:
+      "点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。" +
+      "同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。",
     enum: NPC_FEATURES,
   })
   @IsOptional()
-  @IsIn(NPC_FEATURES as unknown as string[], { message: "入口功能只能是 title / soul / rank 或空串" })
+  @IsIn(NPC_FEATURES as unknown as string[], {
+    message: "点击功能取值不在可选范围内（空串 = 默认对话）",
+  })
   feature?: string;
 }

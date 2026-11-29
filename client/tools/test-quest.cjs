@@ -258,7 +258,7 @@ try {
 
   guard(() => {
     const spawner = read(CLIENT_SPAWNER);
-    check(spawner.includes("QuestTalk.report(id)"), "点 NPC 即上报一次对话（talk 进度入口）");
+    check(spawner.includes("QuestTalk.report(id, !!npc.feature)"), "点 NPC 即上报一次对话（#1454 起配了点击功能时只上报、不弹默认对话条）");
     check(spawner.includes("QuestNpcMarks.attach(npcNode, id)"), "NPC 落位后挂头顶标记");
     check(spawner.includes("npc.onClick && npc.onClick()"), "原有点击行为保留（传送 / 战魂不因任务改动失效）");
     const bottomBar = read(CLIENT_BOTTOM_BAR);

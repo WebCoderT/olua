@@ -1240,7 +1240,7 @@ export class GameConfigService {
   /**
    * 运营新建 NPC（#1379）：id 手填（保留分段命名习惯），全表唯一。
    *
-   * 只写身份与外观，feature 留空（要绑入口功能走 PATCH，复用同一套互斥逻辑）。
+   * 点击功能（#1454）可在建号时就配，缺省空串 = 默认对话；不互斥，不查别的 NPC。
    * 不 touchRuntime：NPC 是快照下发的数据表，不在结算层覆盖层里。
    */
   createNpc(dto: CreateNpcDto): NpcDto {
@@ -1257,7 +1257,7 @@ export class GameConfigService {
       scale_y: dto.scaleY ?? 1,
       pos_x: dto.posX ?? 0,
       pos_y: dto.posY ?? 0,
-      feature: "",
+      feature: dto.feature ?? "",
       updated_at: Date.now(),
     };
     this.npcsRepo.insert(row);
@@ -1296,13 +1296,11 @@ export class GameConfigService {
       scale_y: dto.scaleY ?? existing.scale_y,
       pos_x: dto.posX ?? existing.pos_x,
       pos_y: dto.posY ?? existing.pos_y,
-      // 入口功能绑定（#1369）：不传则不改；空串 = 解绑
+      // 点击功能（#1454）：不传则不改；空串 = 默认对话
       feature: dto.feature ?? existing.feature,
       updated_at: Date.now(),
     };
     this.npcsRepo.update(next);
-    // 绑上非空 feature 时把别的 NPC 身上的同 feature 清掉（一个功能同时只挂一个 NPC）
-    if (dto.feature && dto.feature !== "") this.npcsRepo.clearFeatureExcept(dto.feature, id);
     return NpcDto.from(this.requireNpc(id));
   }
 

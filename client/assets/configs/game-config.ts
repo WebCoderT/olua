@@ -1306,22 +1306,18 @@ export function applyItemRows(rows: ItemRow[]): void {
 export const npcs = new Map<string, NpcData>();
 
 /**
- * id → 点击行为（由 `configs/npcClicks` 在模块加载时登记）
+ * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 21 个动作）
  *
- * 用注册表而不是直接在本文件 import 弹窗：点击行为是 UI，进了这条链 Node 里就加载不了。
- * `npc.onClick` 是**点击那一刻**才查表，所以「注册表晚于快照填充」也不影响 —— 真点了才解析。
- */
-export const npcClicks: Record<string, () => void> = {};
-
-/**
- * 入口功能 → 弹窗工厂（#1369，由 `configs/npcClicks` 在模块加载时登记）
+ * 服务端 `npcs.feature` 存 key，玩家点 NPC 就开对应窗；**空串 = 默认对话**（由
+ * `QuestTalk` 弹底部对话条，不在这里）。点一下**只做一件事**：配了功能就不弹默认对话条，
+ * 但 `talk` 型任务进度照旧上报（见 `MapObjectSpawner.interactNpc`）。
  *
- * 服务端 `npcs.feature`（title 称号 / soul 战魂 / rank 军衔）绑哪个 NPC，玩家点它就开哪个窗。
  * 与 `npcClicks` 同一取向：注册表在本文件（不引 UI），工厂在 `npcClicks.ts`（那边才引弹窗）。
- * 点击时 **feature 优先**：绑了 feature 的 NPC 不再走 `npcClicks` 的 id 硬编码
- * （避免同一颗 NPC 叠开两个窗）；没绑的走 `npcClicks` 兜底（0002 传送、9002 战魂出厂行为不变）。
+ * 完整性由类型守点保证：`npcClicks.ts` 里的表是 `Record<NpcFeatureKey, () => void>`，
+ * 服务端加值 → `gen:api` 后这里联合类型变宽 → 那边漏补直接编译不过。
  */
-export const npcFeatureHandlers: Record<string, () => void> = {};
+export type NpcFeatureKey = Exclude<NpcRow["feature"], "">;
+export const npcFeatureHandlers: Partial<Record<NpcFeatureKey, () => void>> = {};
 
 /**
  * 快照 npcs 段 → 运行时表（**整表重建**，先 clear）
@@ -1341,15 +1337,10 @@ export function applyNpcRows(rows: NpcRow[]): void {
       scale: new Vec3(row.scaleX, row.scaleY),
       position: new Vec3(row.posX, row.posY),
       // 延迟解析：行为在 npcClicks 里，那个文件可能比快照晚加载；
-      // feature 绑定（#1369）优先于 id 硬编码，绑了就不叠开 npcClicks 的窗
+      // #1454 起**只按 feature 路由**（没配功能 = 默认对话，由 QuestTalk 负责，
+      // 原来 0002 / 9002 的 id 硬编码一并退场）
       onClick: () => {
-        const featureHandler = npcFeatureHandlers[row.feature ?? ""];
-        if (featureHandler) {
-          featureHandler();
-          return;
-        }
-        const handler = npcClicks[row.id];
-        if (handler) handler();
+        npcFeatureHandlers[row.feature]?.();
       },
     });
   });
