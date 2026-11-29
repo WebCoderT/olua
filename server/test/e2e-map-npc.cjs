@@ -187,14 +187,19 @@ async function main() {
     const rows = list.body?.data?.list ?? [];
     check(rows.length > 0, "地图列表有行（具体几张由资源清单决定）", String(rows.length));
     // 点位数按快照逐图比（#1084 起图 0 有 8 个：老传送官 + 任务使者 0101~0106 + 天佛赐福）——
-    // 不锁「每图 1 个」的旧出厂，但仍钉住「计数 = map_npcs 行数」
+    // 不锁「每图 1 个」的旧出厂，但仍钉住「计数 = map_npcs 行数」；
+    // ≥1 的下限只钉出厂老图（#1432 起图 62~371 没配 NPC，等运营配）
     const seedNpcCounts = {};
     for (const row of configSnapshot.optionalRows("map_npcs")) {
       seedNpcCounts[String(row.mapId)] = (seedNpcCounts[String(row.mapId)] ?? 0) + 1;
     }
     check(
-      rows.every((row) => row.npcPointCount === (seedNpcCounts[String(row.id)] ?? 0) && row.npcPointCount >= 1),
+      rows.every((row) => row.npcPointCount === (seedNpcCounts[String(row.id)] ?? 0)),
       "列表里每张图的 NPC 点位数 = 快照（npcPointCount 来自 map_npcs 的行数）",
+    );
+    check(
+      rows.filter((row) => Number(row.id) < 62).every((row) => row.npcPointCount >= 1),
+      "出厂老图（62 之前）每张至少 1 个 NPC 点位",
     );
     const snapshotMaps = configSnapshot.index("maps", "mapId");
     check(
