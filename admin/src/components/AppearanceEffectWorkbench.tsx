@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { loadFirstFrame } from "./GameImage";
+import { drawAtlasFrame } from "./atlasDraw";
 import type { FirstFrame } from "./GameImage";
 import { Button, Field, Input } from "./ui";
 
@@ -120,8 +121,9 @@ export function AppearanceEffectWorkbench(props: {
 
     if (!frame) return;
     // —— 第一帧 → 乘 scale → 加偏移（画布 y 向下，effect.y 向上要翻转） ——
-    const spriteW = frame.rotated ? frame.h : frame.w;
-    const spriteH = frame.rotated ? frame.w : frame.h;
+    // 显示尺寸 = plist 的 w/h（rotated 帧的 w/h 就是未旋转尺寸），取样与旋转见 atlasDraw.ts
+    const spriteW = frame.w;
+    const spriteH = frame.h;
     if (!spriteW || !spriteH) return;
     let frameW: number;
     let frameH: number;
@@ -141,16 +143,8 @@ export function AppearanceEffectWorkbench(props: {
       centerX = cx + props.value.x * z;
       centerY = cy - props.value.y * z;
     }
-    const rw = frame.rotated ? frameH : frameW;
-    const rh = frame.rotated ? frameW : frameH;
     ctx.save();
-    ctx.translate(centerX, centerY);
-    if (frame.rotated) {
-      ctx.rotate(Math.PI / 2);
-      ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, -rh / 2, -rw / 2, rh, rw);
-    } else {
-      ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, -rw / 2, -rh / 2, rw, rh);
-    }
+    drawAtlasFrame(ctx, frame.image, frame, centerX - frameW / 2, centerY - frameH / 2, frameW, frameH);
     ctx.restore();
   }, [canvasW, canvasH, props.box, props.fit, props.innerBox, props.value, props.zoom]);
 
