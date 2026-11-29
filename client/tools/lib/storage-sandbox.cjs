@@ -105,6 +105,7 @@ const STUBS = {
   "RoleUIManager.ts": `export default class RoleUIManager {
   static updateRoleData(_role: unknown): void {}
   static refreshBag(): void {}
+  static refreshWarehouse(): void {}
   static updateRoleOutShow(_role: unknown): void {}
   static updateEquipmentDialog(_slot: unknown): void {}
   static updateShortcutIcon(_key: unknown, _icon?: unknown, _onClick?: unknown, _skillId?: unknown): void {}
@@ -208,6 +209,9 @@ export const RoleApi = {
   bagOp(roleId: string, body: any, options?: any): Promise<any> {
     return dispatch("bagOp", [roleId, body, options]);
   },
+  warehouseOp(roleId: string, body: any, options?: any): Promise<any> {
+    return dispatch("warehouseOp", [roleId, body, options]);
+  },
   fashionBuy(roleId: string, body: any, options?: any): Promise<any> {
     return dispatch("fashionBuy", [roleId, body, options]);
   },
@@ -268,6 +272,21 @@ export type BagOpResult = {
   revision: number;
   action: string;
   slot: string | null;
+};
+
+/** #1410：仓库操作（存入 / 取出 / 整理）的请求与结果 */
+export type WarehouseOp = {
+  action: "deposit" | "withdraw" | "tidy";
+  row?: number;
+  col?: number;
+  cells?: Array<{ row: number; col: number; id: string; count: number }>;
+  revision?: number;
+};
+
+export type WarehouseOpResult = {
+  data: Record<string, unknown>;
+  revision: number;
+  action: string;
 };
 `,
   "CombatChannelTypes.ts": `/** 替身：只补 StorageManager 的 \`import type\`（真定义是 ui/utils/net/CombatChannel，运行期不用） */
@@ -480,4 +499,55 @@ function installBagOpEcho(RoleApi, StorageManager) {
   };
 }
 
-module.exports = { prepareStorage, installBagOpEcho, STUB_IMPORTS, STUBS, CC_SHIM };
+/**
+ * 给 `RoleApi.warehouseOp` 装一个**回声桩**（#1410）
+ *
+ * 与 bagOp 的回声桩同一只做一件真事：`tidy` 按 `cells` 重建仓库网格；
+ * `deposit` 把背包那一格挪进仓库第一空格、`withdraw` 反向 —— 都是客户端一眼能算的形状搬运，
+ * 落点规则与真服务端一致（firstEmptyCell），但**守恒与 maxStack 校验不在这里**：
+ * 那些由 `server/test/e2e-warehouse.cjs` 盯。
+ *
+ * @param RoleApi 沙箱里的接口替身（`prepareStorage(...).RoleApi`）
+ * @param StorageManager 沙箱里的真 StorageManager（用来取当前在线角色那份文档）
+ */
+function installWarehouseOpEcho(RoleApi, StorageManager) {
+  RoleApi.handlers.warehouseOp = (roleId, body) => {
+    const role = StorageManager.findOnlineRole();
+    const data = role ? JSON.parse(JSON.stringify(role)) : {};
+    const firstEmpty = (grid) => {
+      for (let row = 0; row < grid.length; row++) {
+        for (let col = 0; col < grid[row].length; col++) {
+          if (!grid[row][col]) return { row, col };
+        }
+      }
+      return null;
+    };
+    if (body.action === "deposit" && Array.isArray(data.bag) && Array.isArray(data.warehouse)) {
+      const cell = data.bag[body.row]?.[body.col];
+      const target = firstEmpty(data.warehouse);
+      if (cell && target) {
+        data.warehouse[target.row][target.col] = cell;
+        data.bag[body.row][body.col] = null;
+      }
+    }
+    if (body.action === "withdraw" && Array.isArray(data.bag) && Array.isArray(data.warehouse)) {
+      const cell = data.warehouse[body.row]?.[body.col];
+      const target = firstEmpty(data.bag);
+      if (cell && target) {
+        data.bag[target.row][target.col] = cell;
+        data.warehouse[body.row][body.col] = null;
+      }
+    }
+    if (body.action === "tidy" && Array.isArray(data.warehouse) && Array.isArray(body.cells)) {
+      const grid = data.warehouse.map((line) => line.map(() => null));
+      body.cells.forEach((cell) => {
+        const line = grid[cell.row];
+        if (line && cell.col < line.length) line[cell.col] = { id: cell.id, count: cell.count };
+      });
+      data.warehouse = grid;
+    }
+    return { data, revision: Number((role && role.revision) || 0) + 1, action: body.action };
+  };
+}
+
+module.exports = { prepareStorage, installBagOpEcho, installWarehouseOpEcho, STUB_IMPORTS, STUBS, CC_SHIM };

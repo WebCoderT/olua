@@ -113,6 +113,27 @@ export const bagGridLayout = {
   },
 };
 
+/**
+ * 仓库格子网格布局（#1410）
+ *
+ * 单行尺寸 / 格子尺寸 / 行距 / 角标与背包完全同一套（仓库弹窗「布局和背包一样」），
+ * 差别只有两处：`size` 是**可视区**尺寸（28 行装不下，弹窗把它套进滚动视图，按背包同款 7 行可视）；
+ * 没有 `drag` —— 仓库不支持拖拽换位（整理交给一键整理，跨弹窗移动交给右键存取）。
+ */
+export const warehouseGridLayout = {
+  name: "warehouse_grid",
+  /** 可视区中心（与背包网格同一位置：网格可视高度对齐 05-bag 稿） */
+  position: new Vec2(0, 6),
+  /** 可视区 570×362 = 11 列 × 7 行（与背包同宽同高，内容 28 行向下滚动） */
+  size: new Size(570, 362),
+  rowSpacing: 2,
+  rowSize: new Size(570, 50),
+  cellSize: new Size(50, 50),
+  badge: bagGridLayout.badge,
+  /** 网格装在滚动视图里：按住格子位移超过它视为「滚动」而不是「点击取出」（与背包拖动阈值同一量级） */
+  tapScrollThreshold: 10,
+};
+
 //#endregion
 
 //#region 属性列表

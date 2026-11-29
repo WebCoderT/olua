@@ -71,6 +71,32 @@ export const bagDialogLayout = {
   },
 };
 
+/**
+ * 仓库弹窗布局（#1410）
+ *
+ * 骨架照抄背包弹窗（「布局和背包一样」）：同宽同高 600×540、同款计数行与页脚；
+ * 底部只有一颗「一键整理」（居中），没有自动回收 / 自动使用 / 丢弃。
+ * 打开方式是点城镇的仓库管理员 NPC（npcClicks 按 id 绑定），没有快捷键。
+ */
+export const warehouseDialogLayout = {
+  name: "warehouse_dialog",
+  title: "仓库",
+  eyebrow: "仓库管理员",
+  size: new Size(600, 540),
+  /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
+  countLine: bagDialogLayout.countLine,
+  foot: dialogFootLayout(new Size(600, 540), 250),
+  buttonSize: bagDialogLayout.buttonSize,
+  /** 底部唯一按钮：一键整理（居中摆放，y 与背包按钮条同高） */
+  tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -215) },
+  /** 网格可视区（28 行内容套滚动视图；尺寸比网格可视内容各多 6px —— 四边留 3px 边框余量，#1104 同款坑） */
+  grid: {
+    name: "warehouse_scroll",
+    position: new Vec2(0, 6),
+    size: new Size(576, 368),
+  },
+};
+
 //#endregion
 
 //#region 自动回收弹窗

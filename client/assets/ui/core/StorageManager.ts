@@ -12,6 +12,7 @@ import RoleCache from "./storage/role-cache";
 import GrowthService from "./storage/growth-service";
 import BattleApplier from "./storage/battle-applier";
 import BagService from "./storage/bag-service";
+import WarehouseService from "./storage/warehouse-service";
 import FashionService from "./storage/fashion-service";
 import MallService from "./storage/mall-service";
 import MapTransition from "./storage/map-transition";
@@ -98,6 +99,11 @@ export default class StorageManager {
   static async useDrug(row: number, col: number): Promise<boolean> { return BagService.useDrug(row, col); }
   static async useMoneyItem(row: number, col: number): Promise<boolean> { return BagService.useMoneyItem(row, col); }
   static async useLevelScroll(row: number, col: number): Promise<boolean> { return BagService.useLevelScroll(row, col); }
+
+  // ── 仓库（#1410：点仓库管理员 NPC 打开；三个写动作都走 warehouse-op） ──
+  static async depositToWarehouse(row: number, col: number): Promise<boolean> { return WarehouseService.depositToWarehouse(row, col); }
+  static async withdrawFromWarehouse(row: number, col: number): Promise<boolean> { return WarehouseService.withdrawFromWarehouse(row, col); }
+  static async tidyWarehouse(): Promise<boolean> { return WarehouseService.tidyWarehouse(); }
 
   // ── 时装 ──────────────────────────────────────────────────
   static ownsFashion(fashionId: string): boolean { return FashionService.ownsFashion(fashionId); }

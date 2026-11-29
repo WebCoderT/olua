@@ -56,9 +56,11 @@ try {
   }));
   const required = [
     "Backdrop", "TopLine", "Header/Name", "Header/Meta", "Header/PortraitGlyph", "Header/Hint",
-    "Header/CloseButton", "Body/Text", "Footer/PageLabel", "Footer/Dots", "Footer/KeyHint",
+    "Header/CloseButton", "Body/Text", "Footer/PageLabel", "Footer/Dots",
     "Footer/Actions/AcceptButton", "Footer/Actions/SubmitButton", "Footer/Actions/NextButton",
   ];
+  // Footer/KeyHint 不再必备（用户编辑器口径，2026-11-30）：prefab 里删掉了这个节点，
+  // 运行时 setString 对缺节点容错（Enter 翻页提示不显示而已）；想恢复在 Footer 下建名为 KeyHint 的 Label 即可。
   for (const p of required) check(`prefab 缺节点 ${p}`, !!pathOf(p));
   const componentTypes = (p) => (pathOf(p) ? pathOf(p)._components.map((c) => objs[c.__id__].__type__) : []);
   check("正文是 Label", componentTypes("Body/Text").indexOf("cc.Label") !== -1);

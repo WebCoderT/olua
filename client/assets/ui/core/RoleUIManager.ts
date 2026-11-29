@@ -35,6 +35,13 @@ interface BagDialogView {
   refresh: () => void;
 }
 
+/** 仓库弹窗视图（#1410：物品变更后刷新仓库显示；BagDialog 靠 isOpen 判定「仓库开着 → 右键改存入」） */
+interface WarehouseDialogView {
+  refresh: () => void;
+  /** 仓库弹窗是否开着（引用 + isValid + active 三件套，与弹窗开关范式同一口径） */
+  isOpen: () => boolean;
+}
+
 /** 状态图标条视图（状态增删后重建图标） */
 interface StatusIconBarView {
   updateStatuses: (badges: StatusBadge[]) => void;
@@ -81,6 +88,8 @@ export default class RoleUIManager {
   private static roleDisplay: RoleDisplayView | null = null;
   private static roleInfoDialog: RoleInfoDialogView | null = null;
   private static bagDialog: BagDialogView | null = null;
+  /** 仓库弹窗视图（#1410；由 WarehouseDialog.open() 自注册 —— 它的实例由 NPC 点击按需创建） */
+  private static warehouseDialog: WarehouseDialogView | null = null;
   /** 状态图标条视图 */
   private static statusIconBar: StatusIconBarView | null = null;
   /** 当前存活的怪物信息面板（未选中怪物时为 null） */
@@ -113,6 +122,21 @@ export default class RoleUIManager {
   /** 注册背包弹窗视图（由持有弹窗实例的 BottomBar 注册） */
   static registerBagDialog(view: BagDialogView) {
     this.bagDialog = view;
+  }
+
+  /** 注册仓库弹窗视图（#1410；WarehouseDialog.open() 自注册，后开者覆盖旧引用） */
+  static registerWarehouseDialog(view: WarehouseDialogView) {
+    this.warehouseDialog = view;
+  }
+
+  /** 仓库弹窗是否开着（#1410：BagDialog 右键分流用 —— 开着时背包右键 = 存入，不再穿戴） */
+  static isWarehouseDialogOpen(): boolean {
+    return this.warehouseDialog?.isOpen() ?? false;
+  }
+
+  /** 仓库内容变更后刷新仓库显示（存入/取出/整理后调用；弹窗未打开时忽略） */
+  static refreshWarehouse() {
+    this.warehouseDialog?.refresh();
   }
 
   /** 注册状态图标条视图（由 RoleInfoBar 注册，状态增删后重建图标） */
