@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { monsterInfo, mapPreview } from "../../api";
+import { monsterInfo, mapPreview, mapPreviewDir } from "../../api";
 import type { MapCollision, MapDetail, MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 import { gameResUrl } from "../GameImage";
 import { overflowText } from "./bounds";
@@ -574,13 +574,13 @@ export function MapCanvas({
     >
       {imageFailed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[11px] text-ink-6">
-          <span>预览图加载失败（map/{detail.id}/preview.jpg）</span>
+          <span>预览图加载失败（{mapPreviewDir(detail.src)}/preview.jpg）</span>
           <span>叠加层照常显示，可以对着坐标核位置</span>
         </div>
       ) : (
         <img
           alt={`${detail.label} 预览`}
-          src={gameResUrl(mapPreview(detail.id), "jpg")}
+          src={gameResUrl(mapPreview(detail.src), "jpg")}
           onError={() => setImageFailed(true)}
           className="absolute inset-0 h-full w-full object-contain"
           style={{

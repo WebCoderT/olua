@@ -1,6 +1,5 @@
 import { EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, maps } from "../../../configs/game-config";
-import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
+import { mapLabelOf, mapSrcOf, maps } from "../../../configs/game-config";import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
 import { mapPreviewImage, mapPreviewDialogLayout } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
@@ -309,14 +308,16 @@ export default class MapPreviewDialog {
   }
 
   /**
-   * 装载预览图（map/<id>/preview/spriteFrame；失败只提示，弹窗仍可正常使用）
+   * 装载预览图（`map/<资源目录>/preview/spriteFrame`；失败只提示，弹窗仍可正常使用）
+   *
+   * 资源目录取快照 `src`（`mapSrcOf`，#1401）：派生图的 id 不是目录名（id `00001` / 目录 `40`）。
    *
    * 加载完先让本体按**图片自身比例**定尺寸（`fitContain` 到最大框），再按新尺寸重建静态标记 ——
    * 标记的坐标是「预览区局部坐标」，尺寸变了不重建就会错位。
    */
   private loadPreviewImage(mapId: string, mount: BodyMount) {
     if (!mapId) return;
-    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapId)}/spriteFrame`, SpriteFrame)
+    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapSrcOf(mapId))}/spriteFrame`, SpriteFrame)
       .then((spriteFrame) => {
         // 弹窗可能已被关闭甚至重开过：预览图已不是当初发起加载的那个节点就不再贴图（严格模式判据：当帧销毁也拦得住）
         if (this.preview !== mount.preview || !isValid(mount.preview, true)) return;

@@ -451,8 +451,9 @@ export function MapsPage() {
 /**
  * 一张地图卡（#1441）：预览图 + 名称 + 类型徽章 + 门槛与计数。
  *
- * 预览图走 `gameResUrl(mapPreview(id), "jpg")` 同源口径（与 `MapCanvas` / `MapMonitor`
- * 同一个来源），`loading="lazy"` + 分段渲染扛 372 张的量。
+ * 预览图走 `gameResUrl(mapPreview(item.src), "jpg")` 同源口径（与 `MapCanvas` / `MapMonitor`
+ * 同一个来源）：目录取接口下发的 `src` 而不是卡片上的 id（#1493，派生图 id `00001` / 目录 `40`），
+ * `loading="lazy"` + 分段渲染扛 372 张的量。
  */
 function MapCard({
   item,
@@ -470,7 +471,7 @@ function MapCard({
       <button type="button" onClick={onOpen} className="block w-full text-left" title={`进入「${item.label || item.id}」的编辑页`}>
         <div className="h-28 w-full bg-surface-0/60">
           <img
-            src={gameResUrl(mapPreview(item.id), "jpg")}
+            src={gameResUrl(mapPreview(item.src), "jpg")}
             alt=""
             loading="lazy"
             className="h-full w-full object-contain"

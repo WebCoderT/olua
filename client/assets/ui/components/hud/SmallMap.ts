@@ -1,5 +1,5 @@
 import { Graphics, instantiate, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, maps } from "../../../configs/game-config";
+import { mapLabelOf, mapSrcOf, maps } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
 import { T, mapPreviewImage, smallMapLayout, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
 import { buildAnnouncementViews, countUnread } from "../../../configs/announcement";
@@ -445,10 +445,14 @@ export default class SmallMap extends Node {
     image.node.setPosition(-(rolePosition.x - centerX) * scale, -(rolePosition.y - centerY) * scale, 0);
   }
 
-  /** 装载指定地图的小地图底图（map/<id>/preview；失败只提示，小地图退化为占位底图） */
+  /**
+   * 装载指定地图的小地图底图（`map/<资源目录>/preview`；失败只提示，小地图退化为占位底图）
+   *
+   * 路径走 `mapSrcOf(mapId)`（#1401）：派生图的 id 没有同名目录，资源目录由快照 `src` 给。
+   */
   private loadMapImage(mapId: string, image: Sprite) {
     if (!mapId) return;
-    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapId)}/spriteFrame`, SpriteFrame)
+    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapSrcOf(mapId))}/spriteFrame`, SpriteFrame)
       .then((spriteFrame) => {
         // 装载期间可能已换图或组件已销毁：底图不是当初那张 / 已切到别的地图时丢弃
         if (this.mapImage !== image || this.loadedMapId !== mapId || !isValid(image, true)) return;
