@@ -417,14 +417,17 @@ function connect(url) {
     const r3 = await a.settleOf(c3);
     check(!!(r3 && r3.ok), "等过一个有效冷却后立刻能再打（拒掉的那发没有把冷却往后推）", JSON.stringify(r3 && r3.rejected));
 
-    // roleUpdate 快照带冷却表（#1137 批次 2）：把冷却临时拉长到 3 秒（出厂口径从列表现读），
-    // 放行一发后推一版存档触发 roleUpdate —— 快照里应带「1000 → 剩余毫秒」，且在配置上限内
+    // roleUpdate 快照带冷却表（#1137 批次 2）：把冷却临时拉长到 20 秒配置 ——
+    // 运行时按「当前配置 ÷ speedRate − 距上次放行」动态算剩余，本套件前面段给玩家加过
+    // 4 倍攻速 → 有效 5 秒。原来 3 秒配置（有效 750ms）熬不过「放行 → PUT → 收帧」的
+    // 固定开销，机器一忙就过期必红（#1456）；5 秒窗口是它 6 倍多，且放行前先等 6 秒
+    // 让上一段的旧冷却（同样按当前配置动态算）清零
     const skillList = await api(baseUrl, "GET", "admin/skills", { token: adminToken, zoneId: ADMIN_ZONE });
     const skillRow = (skillList.data && (Array.isArray(skillList.data) ? skillList.data : skillList.data.list) || []).find((row) => row && row.id === "1000");
     const originCooldown = skillRow && skillRow.cooldown;
     check(skillRow && Number.isFinite(originCooldown), "准备：从管理端读到基础剑术的出厂冷却", JSON.stringify(originCooldown));
-    await api(baseUrl, "PATCH", "admin/skills/1000", { token: adminToken, zoneId: ADMIN_ZONE, body: { cooldown: 3 } });
-    await sleep(1200); // 等配置重装兜底把新冷却装进结算层（300ms 间隔），顺带让上一段的旧冷却过掉
+    await api(baseUrl, "PATCH", "admin/skills/1000", { token: adminToken, zoneId: ADMIN_ZONE, body: { cooldown: 20 } });
+    await sleep(6000); // 让上一段的旧冷却按新配置动态算清零（20÷4=5 秒），顺带等配置重装兜底（300ms 间隔）装完
     const snapTarget = await freshTarget();
     const snapId = a.fire({ skillId: "1000", targetId: snapTarget.instanceId, monsterKey: snapTarget.monsterKey });
     const snapOk = await a.settleOf(snapId);
@@ -438,7 +441,7 @@ function connect(url) {
       return frame || null;
     });
     check(
-      !!(cdFrame && cdFrame.cooldowns["1000"] > 0 && cdFrame.cooldowns["1000"] <= 3000),
+      !!(cdFrame && cdFrame.cooldowns["1000"] > 0 && cdFrame.cooldowns["1000"] <= 20_000),
       "roleUpdate 快照带冷却表（1000 → 剩余毫秒，且在配置上限内；进图/重连靠它拿存量冷却）",
       JSON.stringify(cdFrame && cdFrame.cooldowns),
     );
