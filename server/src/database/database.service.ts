@@ -623,6 +623,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 以前是 TMX 里 class=revive 的那个点，现在归后台；单值跟地图同生命周期，就不单开表了
         revive_cx   REAL,
         revive_cy   REAL,
+        -- 新角色落地地图（#1449）：1 = 新角色建号落在这一张（全局唯一，写时用一条 UPDATE 清完全表再置一）。
+        -- 0 或全表都没有 = 回退 DEFAULT_START_MAP_ID（"0"），与 #1449 之前的行为逐字一致 —— 所以
+        -- 出厂快照 config-sync.sql 不需要动，运营在管理端点了下拉才会出现第一行 1。
+        is_initial  INTEGER NOT NULL DEFAULT 0,
         updated_by  TEXT    NOT NULL DEFAULT '',
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
@@ -1829,6 +1833,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       if (converted > 0) this.logger.log(`maps.type：${converted} 行战魂地图 → 野外（#1177）`);
       this.dropColumnIfExists("maps", "combat");
       this.dropColumnIfExists("maps", "soul_of_war");
+      // 新角色落地地图（#1449）：存量库补列后全 0 = 「没指定」，运行期回退 DEFAULT_START_MAP_ID
+      this.ensureColumn("maps", "is_initial", "INTEGER NOT NULL DEFAULT 0");
     }
     // 曲线退场的收尾（#655）：老库的这两张表还留着就会让人以为「还能改」—— 每次启动顺手清掉
     // （`IF EXISTS`，新库就是两条空操作；数据早已由快照灌进 role_levels）

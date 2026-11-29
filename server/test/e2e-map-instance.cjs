@@ -262,7 +262,7 @@ function connect(url) {
   try {
     const { baseUrl } = server;
     // 权威常量直接读 dist（不手抄一份进测试）：新手村 id 改了这边跟着变
-    const { START_MAP_ID } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
+    const { DEFAULT_START_MAP_ID } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
 
     //#region 准备
 
@@ -281,7 +281,7 @@ function connect(url) {
     const maps = (mapList && mapList.data && mapList.data.list) || [];
     const mapIds = maps.map((item) => String(item.id));
     // `home` 必须是新手村：新号没有位置记录时只准进它（#859）——本套的「散场回哪」拿它当坐标
-    const home = mapIds.includes(START_MAP_ID) ? START_MAP_ID : mapIds[0];
+    const home = mapIds.includes(DEFAULT_START_MAP_ID) ? DEFAULT_START_MAP_ID : mapIds[0];
     // 副本要有世界：挑刷怪区最多的那张图（没刷怪区的图进场只有空世界，隔离断言就失去意义）
     const dungeonMap = [...maps].sort((a, b) => Number(b.spawnAreaCount) - Number(a.spawnAreaCount))[0];
     const dungeon = dungeonMap ? String(dungeonMap.id) : null;

@@ -8,7 +8,7 @@ import { FilterBar } from "../components/FilterBar";
 import { Badge, Button, Card, EmptyState, Field as FormField, Input, Select, Spinner } from "../components/ui";
 import { gameResUrl } from "../components/GameImage";
 import { mapsApi, mapPreview, refreshMapCatalog } from "../api";
-import type { CreateMap, MapResourceItem, MapSummary, MapTypeGroup } from "../api";
+import type { CreateMap, MapInitial, MapResourceItem, MapSummary, MapTypeGroup } from "../api";
 import { toastSuccess } from "../store/toast";
 
 /** 类型徽标的 tone（安全 = 中性 / 野外 = 主色 / Boss = 注意；#1435 三类型） */
@@ -69,6 +69,16 @@ export function MapsPage() {
   const [deleting, setDeleting] = useState<MapSummary | null>(null);
   const [list, setList] = useState<MapSummary[]>([]);
   const [types, setTypes] = useState<MapTypeGroup[]>([]);
+  /**
+   * 新角色落地地图（#1449）
+   *
+   * `initial` 是服务端当前生效值（没设置过时是兜底的 0 号图，`configured=false`）；
+   * `initialDraft` 是下拉里正在选的那一项，点保存才写库。两者分开是因为
+   * 「切换落地图」不是筛选那种无副作用的事 —— 它决定下一个新号建在哪。
+   */
+  const [initial, setInitial] = useState<MapInitial | null>(null);
+  const [initialDraft, setInitialDraft] = useState("");
+  const [savingInitial, setSavingInitial] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<MapFilters>(EMPTY_FILTERS);
   /** 当前画到第几张（「再显示 N 张」的分段渲染，#1441） */
@@ -77,9 +87,14 @@ export function MapsPage() {
   const loadList = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await mapsApi.list();
+      // 落地图单独 catch：这条读失败不该把整张地图列表拖成空页
+      const [data, initialData] = await Promise.all([mapsApi.list(), mapsApi.initial().catch(() => null)]);
       setList(data.list);
       setTypes(data.types ?? []);
+      if (initialData) {
+        setInitial(initialData);
+        setInitialDraft(initialData.id);
+      }
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -128,6 +143,28 @@ export function MapsPage() {
       void refreshMapCatalog();
     } catch {
       /* 保持弹窗打开 */
+    }
+  };
+
+  /**
+   * 落地图可选项（#1449）：只列安全图且进入等级 ≤ 1 —— 新角色恒 1 级，
+   * 落到有门槛的图上等于「刚建号就进不去」。服务端保存口同样会拦一次，这里先别让人选出来。
+   */
+  const landingOptions = list.filter((item) => item.type === "0" && item.level <= 1);
+
+  /** 保存落地图：成功后重新拉列表（`isInitial` 徽标跟着变） */
+  const saveInitial = async () => {
+    if (!initialDraft || initialDraft === initial?.id) return;
+    setSavingInitial(true);
+    try {
+      const saved = await mapsApi.setInitial({ mapId: initialDraft });
+      setInitial(saved);
+      toastSuccess(`新角色落地地图已改为「${saved.id} · ${saved.label}」—— 下一次建号落在这一张`);
+      await loadList();
+    } catch {
+      /* 错误已由请求层提示，下拉保持原值让人改 */
+    } finally {
+      setSavingInitial(false);
     }
   };
 
@@ -189,6 +226,48 @@ export function MapsPage() {
           </>
         }
       />
+
+      {/* 新角色落地地图（#1449）：新号建号落点 = 服务端「还没有位置记录只准进这张」的准入闸 */}
+      <Card>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-[12px] font-medium tracking-[.06em] text-ink-2">新角色落地地图</span>
+          <Select
+            className="w-64"
+            aria-label="新角色落地地图"
+            value={initialDraft}
+            disabled={!canWrite || savingInitial || landingOptions.length === 0}
+            onChange={(event) => setInitialDraft(event.target.value)}
+          >
+            {/* 当前值不在可选项里（图被删 / 还不是安全图）时也要显示出来，否则下拉会显示成第一项骗人 */}
+            {initialDraft && !landingOptions.some((item) => item.id === initialDraft) ? (
+              <option value={initialDraft}>
+                {initialDraft} · {initial?.label ?? "当前值"}
+              </option>
+            ) : null}
+            {landingOptions.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.id} · {item.label}
+              </option>
+            ))}
+          </Select>
+          <Button
+            onClick={() => void saveInitial()}
+            disabled={!canWrite || savingInitial || !initialDraft || initialDraft === initial?.id}
+          >
+            {savingInitial ? "保存中…" : "保存"}
+          </Button>
+          {initial ? (
+            initial.configured ? (
+              <Badge tone="jade">已设置</Badge>
+            ) : (
+              <Badge tone="warn">未设置 · 按 {initial.id} 号图兜底</Badge>
+            )
+          ) : null}
+          <span className="ml-auto text-[11.5px] leading-relaxed text-ink-4">
+            新号建号落在这里；只列安全图且无等级门槛的图，改完下一次建号生效。
+          </span>
+        </div>
+      </Card>
 
       {/* 筛选（#1179）：清单全量在前端，输入即过滤，所以没有「查询」按钮，只有清空 */}
       {!loading ? (
@@ -404,6 +483,8 @@ function MapCard({
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <Badge tone={typeBadgeTone(item.type)}>{item.typeLabel}</Badge>
+            {/* 落地图徽标（#1449）：一眼看出新号会从哪张图开始 */}
+            {item.isInitial ? <Badge tone="jade">新角色落地</Badge> : null}
             <span className="legend-num text-[11px] text-ink-4">{item.level > 0 ? `Lv.${item.level}` : "无门槛"}</span>
             <span className="text-[11px] text-ink-5">
               {item.cols}×{item.rows}

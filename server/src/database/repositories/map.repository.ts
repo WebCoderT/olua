@@ -112,6 +112,34 @@ export class MapRepository {
   }
 
   /**
+   * 「新角色落地地图」的 id（#1449）
+   *
+   * `null` = 运营没指定（全表 `is_initial` 都是 0）。怎么回退由服务层决定
+   * （`MapService.startMapId()` 回退 `DEFAULT_START_MAP_ID`）—— 仓储不猜默认值。
+   */
+  initialMapId(): string | null {
+    const row = this.db.get<{ map_id: string }>("SELECT map_id FROM maps WHERE is_initial = 1 LIMIT 1");
+    return row?.map_id ?? null;
+  }
+
+  /**
+   * 把落地标记挪到某张图上（#1449）
+   *
+   * 一条事务里「先清全表再置一」：两句话之间不留第二行 1 的窗口，也不依赖调用方先查一遍。
+   * 值用 `map_id = ?` 比较而不是两段 UPDATE —— 少一次全表扫，且天然幂等（重复选同一张无副作用）。
+   */
+  setInitial(mapId: string): void {
+    this.db.transaction(() => {
+      this.db.run("UPDATE maps SET is_initial = CASE WHEN map_id = ? THEN 1 ELSE 0 END", [mapId]);
+    });
+  }
+
+  /** 这张图是不是落地图（删图保护用；#1449） */
+  isInitialMap(mapId: string): boolean {
+    return this.db.count("SELECT COUNT(1) AS total FROM maps WHERE map_id = ? AND is_initial = 1", [mapId]) > 0;
+  }
+
+  /**
    * 新增一行地图配置（#1401）
    *
    * `src_map_id` 指向来源地图（客户端资源目录），几何整份从来源行复制 —— 一张 TMX 底图

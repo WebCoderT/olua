@@ -104,16 +104,19 @@ import {
   CreateInstanceDto,
   MapInstanceDto,
   MapInstanceListDto,
+  MapInitialDto,
 } from "./dto/map.dto";
 
 /**
- * 新手村的地图 id
+ * 「新角色落地地图」的**兜底** id（#1449）
  *
- * 客户端新号默认落在这里（`entities/Role.ts` 的 `onMap = "0"`），服务端对「还没有位置记录」
- * 的号也只准进这张 —— 见 `RealtimeService.mapEnterRejectOf`（#859）。
- * 配在 `maps` 表里的是它 1 级的门槛（`level = 1`），所以新号自己就走得过。
+ * 运营没在地图列表顶部选过落地图时（`maps.is_initial` 全 0）就用它 —— 与 #1449 之前
+ * 硬编码的行为逐字一致：客户端新号落这里（`entities/Role.ts` 的 `onMap`），服务端对
+ * 「还没有位置记录」的号也只准进这张 —— 见 `RealtimeService.mapEnterRejectOf`（#859）。
+ *
+ * **别再直接用它当"新手村"**：要拿当前生效的落地图，调 `MapService.startMapId()`。
  */
-export const START_MAP_ID = "0";
+export const DEFAULT_START_MAP_ID = "0";
 
 /**
  * 进图被拒的原因（#606）
@@ -210,6 +213,73 @@ export class MapService {
   /** map 目录可选资源清单（#1446，直接透传扫盘结果） */
   resources(): MapResourcesDto {
     return this.tmxSource.listTmx();
+  }
+
+  /**
+   * 当前生效的「新角色落地地图」id（#1449）
+   *
+   * 建号（`RolesService` 写 `onMap`）与两处「还没有位置记录只准进这张」的准入闸
+   * （`RealtimeService.mapEnterRejectOf` / `PlayerPresenceService.updatePosition`）都走这里 ——
+   * 三处必须是**同一个值**，否则新号会落在一张自己进不去的图上。
+   *
+   * 每次现查库（SQLite 一条主键等价查询，建号 / 首次进图才调，不在热路径上）：
+   * 缓存就要在改落地图时失效，多进程（api + realtime）还要跨进程失效 —— 不值得。
+   *
+   * 运营没选过 → 回退 `DEFAULT_START_MAP_ID`；选过但那张图被删了 → 同样回退
+   * （删图时本来就会拦，这里是双保险，保证建号永远有个能站的地方）。
+   */
+  startMapId(): string {
+    const configured = this.maps.initialMapId();
+    if (!configured) return DEFAULT_START_MAP_ID;
+    if (!this.maps.getById(configured)) {
+      this.logger.warn(`新角色落地地图 ${configured} 在 maps 表里不存在（被删了？），本次回退 ${DEFAULT_START_MAP_ID}`);
+      return DEFAULT_START_MAP_ID;
+    }
+    return configured;
+  }
+
+  /**
+   * 改「新角色落地地图」（#1449）
+   *
+   * 只收安全图且无等级门槛：新角色恒 1 级，落到一张要求 30 级的图上等于「刚建号就进不去」，
+   * 客户端只会在加载页收到一句 `start` 拒绝 —— 这种配置不该能存进去，所以在保存口就挡。
+   */
+  setInitialMap(mapId: string, actor: AuthenticatedUser): MapInitialDto {
+    const row = this.requireRow(mapId);
+    if (row.type !== MapType.NORMAL) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `「${row.label}」是${MAP_TYPE_LABELS[row.type as MapTypeValue] ?? row.type}，新角色落地图只能选安全地图` +
+          "（安全图里没有怪，新号一进游戏就能安心看引导）",
+      );
+    }
+    if (row.level > 1) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `「${row.label}」要 ${row.level} 级才能进，而新角色恒为 1 级 —— 落地图不能有等级门槛`,
+      );
+    }
+    this.maps.setInitial(mapId);
+    this.logger.log(`新角色落地地图已改为 ${mapId}（${row.label}，操作人 ${actor.username}）`);
+    const dto = new MapInitialDto();
+    dto.id = mapId;
+    dto.label = row.label;
+    dto.configured = true;
+    return dto;
+  }
+
+  /** 当前落地地图（管理端下拉回读；`configured=false` 表示走的是兜底 0 号图） */
+  initial(): MapInitialDto {
+    const configured = this.maps.initialMapId();
+    const id = this.startMapId();
+    const row = this.maps.getById(id);
+    const dto = new MapInitialDto();
+    dto.id = id;
+    dto.label = row?.label ?? "";
+    // 「配过」还要「配的就是现在生效的」：配的那行被删时 startMapId() 会回退 0，
+    // 这时仍是「没指定」的观感，页面该显示未设置态而不是骗人说已设置
+    dto.configured = configured !== null && configured === id;
+    return dto;
   }
 
   list(): MapListDto {
@@ -889,6 +959,8 @@ export class MapService {
       level: dto.level,
       revive_cx: null,
       revive_cy: null,
+      // 新地图不会是落地图（#1449）：要设落地图走 PATCH /admin/maps/initial
+      is_initial: 0,
       updated_by: actor.username,
       updated_at: Date.now(),
     };
@@ -948,6 +1020,14 @@ export class MapService {
    */
   deleteMap(id: string, actor: AuthenticatedUser): MapDeletedDto {
     this.requireRow(id);
+    // 落地图（#1449）不是「被谁引用」，而是它自己就是建号落点：删掉的话下一个新号
+    // 只能靠 startMapId() 的回退兜住 —— 那种「删了才发现」应该在这里就挡
+    if (this.maps.isInitialMap(id)) {
+      throw BizException.conflict(
+        BizCode.MAP_IN_USE,
+        `地图 ${id} 是「新角色落地地图」，新号建号就落在这张图 —— 先在地图列表顶部把落地图换成别的安全图，再删它`,
+      );
+    }
     const refs = this.maps.referencingOf(id);
     if (refs.length > 0) {
       throw BizException.conflict(
@@ -1614,6 +1694,7 @@ export class MapService {
     dto.collisionCount = collisionCount;
     dto.spawnAreaCount = spawnAreaCount;
     dto.worldMonsterCount = worldMonsterCount;
+    dto.isInitial = row.is_initial === 1;
     return dto;
   }
 

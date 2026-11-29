@@ -306,14 +306,14 @@ function connect(url) {
   const dbPath = path.join(os.tmpdir(), `olua-e2e-map-transfer-${Date.now()}.db`);
   const port = await freePort();
   const server = await startServer(dbPath, port);
-  // 起点图 = START_MAP_ID（权威常量在 try 里才拿到）；先用字面量占位是错的 —— 改成在拿到 home 后再播种不行（房间可能已建），
+  // 起点图 = DEFAULT_START_MAP_ID（权威常量在 try 里才拿到）；先用字面量占位是错的 —— 改成在拿到 home 后再播种不行（房间可能已建），
   // 所以这里读 dist 常量提前拿到同一个值
-  const { START_MAP_ID: homeIdEarly } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
+  const { DEFAULT_START_MAP_ID: homeIdEarly } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
   seedBattlefield(dbPath, homeIdEarly);
   try {
     const { baseUrl } = server;
     // 权威常量直接读 dist（不手抄一份进测试）：新手村 id 改了这边跟着变
-    const { START_MAP_ID } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
+    const { DEFAULT_START_MAP_ID } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
 
     //#region 准备
 
@@ -331,7 +331,7 @@ function connect(url) {
     const mapList = await api(baseUrl, "GET", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE });
     const mapIds = ((mapList && mapList.data && mapList.data.list) || []).map((item) => String(item.id));
     // `home` 必须是新手村：新号没有位置记录时只准进它（#859）。起点图 = 摆位目标 = home
-    const home = mapIds.includes(START_MAP_ID) ? START_MAP_ID : mapIds[0];
+    const home = mapIds.includes(DEFAULT_START_MAP_ID) ? DEFAULT_START_MAP_ID : mapIds[0];
     const away = mapIds.find((id) => id !== home);
     check(!!home && !!away, "准备：拿到两张图（起点 / 目的地）", `${home} / ${away}`);
     if (!home || !away) throw new Error("地图列表不足两张，本套前置不成立");

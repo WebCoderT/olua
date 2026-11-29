@@ -252,7 +252,7 @@ function connect(url) {
   try {
     const { baseUrl } = server;
     // 权威常量直接读 dist（不手抄一份进测试）：新手村 id 改了这边跟着变
-    const { START_MAP_ID } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
+    const { DEFAULT_START_MAP_ID } = require(path.join(SERVER_DIR, "dist", "modules", "map", "map.service.js"));
 
     //#region 准备
 
@@ -271,7 +271,7 @@ function connect(url) {
     const mapIds = (((mapList && mapList.data && mapList.data.list) || [])).map((item) => String(item.id));
     // 单线图必须是**新手村**：容量闸门只挡「要进这张图的人」，而新号还没有位置记录时
     // 只准进新手村（#859）—— 也只有在这种号身上，`returning` 才是 false（见下面的分组说明）
-    const singleMap = mapIds.includes(START_MAP_ID) ? START_MAP_ID : mapIds[0];
+    const singleMap = mapIds.includes(DEFAULT_START_MAP_ID) ? DEFAULT_START_MAP_ID : mapIds[0];
     const multiMap = mapIds.find((id) => id !== singleMap);
     check(!!singleMap && !!multiMap, "准备：拿到两张图（单线 / 多线）", `${singleMap} / ${multiMap}`);
     if (!singleMap || !multiMap) throw new Error("地图列表不足两张，本套前置不成立");
