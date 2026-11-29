@@ -47,6 +47,29 @@ export const roleInfoDialogLayout = {
 };
 
 /**
+ * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
+ *
+ * 与 `dialogFramePrefab` / `dialogFootPrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
+ *
+ * 组件引用（13 个装备槽分组、属性列表、三个入口）**不走名字查找**，而是 prefab 序列化的
+ * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处，以及两处纯结构标记。
+ */
+export const roleInfoDialogPrefab = {
+  nodes: {
+    /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
+    inShowSlot: "in_show_slot",
+    /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/页脚/占位；运行时整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
+    attributeTitle: "role_basic_attributes",
+    /** 属性行内的名称与数值（行节点名 = BattleAttributes 的 key，值是运行时快照） */
+    attributeName: "name",
+    attributeValue: "value",
+  },
+};
+
+/**
  * 时装弹窗（#377，衣柜）
  *
  * 弹窗尺寸取 dialogFrame.size（600×500）；卡片 4 列网格、竖向滚动。
