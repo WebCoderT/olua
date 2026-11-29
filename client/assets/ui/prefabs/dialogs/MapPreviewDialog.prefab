@@ -42,7 +42,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 40,
+      "y": -10,
       "z": 0
     },
     "_lrot": {
@@ -82,7 +82,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 680,
-      "height": 330
+      "height": 420
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -192,7 +192,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 680,
-      "height": 330
+      "height": 420
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -306,7 +306,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 680,
-      "height": 330
+      "height": 420
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -420,7 +420,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 680,
-      "height": 330
+      "height": 420
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -494,7 +494,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": -108,
+      "y": -204,
       "z": 0
     },
     "_lrot": {
@@ -637,10 +637,10 @@
     "hintLabel": {
       "__id__": 15
     },
-    "previewY": 40,
+    "previewY": -10,
     "previewMaxWidth": 680,
-    "previewMaxHeight": 330,
-    "hintY": -108,
+    "previewMaxHeight": 420,
+    "hintInset": 16,
     "hintWidth": 660,
     "hintHeight": 20,
     "hintFontSize": 11,
@@ -733,7 +733,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "kLQTIa5YV0Z2DFmcPkQ0aE",
+    "fileId": "tMuBSTlKGRQ5dWi0mKqWXV",
     "instance": null,
     "targetOverrides": null
   },
@@ -745,7 +745,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "/PHq9uAqHpCZ5B4mHJI6KV",
+    "fileId": "IKY8d+gjXTGyMdytg/pjsY",
     "instance": null,
     "targetOverrides": null
   },
@@ -757,7 +757,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "CX9bjbgWW6nyDu8RykASKB",
+    "fileId": "oWbbrjej3iOCMTFBF89ywI",
     "instance": null,
     "targetOverrides": null
   },
@@ -769,7 +769,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "Z+IZMgiqxz9hUx+kQcMlKF",
+    "fileId": "Yyzm6iRUj6ErpVEUS761x/",
     "instance": null,
     "targetOverrides": null
   },
@@ -781,7 +781,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "Ajx6oYTDJmlID9rbQM5n9J",
+    "fileId": "iRm84g070L2okbx2EGkjyl",
     "instance": null,
     "targetOverrides": null
   },
@@ -793,56 +793,56 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "LrZ8VXm1tAEiCfCmjhGDdY",
+    "fileId": "552VYLRaXWAiplYezOpCpK",
     "instance": null,
     "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "vJq2wadqiHxWDtMXko71Vx"
+    "fileId": "lPHVbm2GREKWv6WMkM3TXM"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "so/XhD9i+BZCK6mYMEJuaq"
+    "fileId": "7dP3LROGN/y6+MynUCK0JV"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "+Y66aeFyhKWdwHuVG6KD7W"
+    "fileId": "pvaeG4NcDh9WuAIk79n7Ca"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "LMdAe9Hx7pUyYKAmqiKFRs"
+    "fileId": "qqTuju2gpxvCa1E3VALPpr"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "ckTPjzeW3E6mL78V/xk2uZ"
+    "fileId": "ksDFvIElo5VdU0FL3gvAvU"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "vzNL1gGt2tXWh/6lNGdeCD"
+    "fileId": "oeqN6TVklobCrhk9Rekw2Q"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Zqr2Yg9zHKTgcZGZ9T5h5E"
+    "fileId": "99h5yMsQz/0TH6pYLLoCyY"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "h52Y8XShsU+x65qq0YPK0S"
+    "fileId": "15iCIlRHLIiH4UPJMhR8JO"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "qCn9rDmUl82NaqDLKdhmmY"
+    "fileId": "bBIw8YGfGHXfGaxJACrQGe"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "AqazR+q3eYfZeTsSJlv4+R"
+    "fileId": "k4u3sgOtDp1kSgdzA3jMzb"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "xAn+b5Qb0X0wnmBPcLwKk/"
+    "fileId": "/fT6YH6vuXtbVrOnC7jCnW"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "MV7NwkhRvaig5B5X7QwNsK"
+    "fileId": "PPHAPHRJizt4fv4DBiZX7F"
   }
 ]
