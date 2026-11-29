@@ -31,6 +31,7 @@ import { ItemsPage } from "./pages/ItemsPage";
 import { MonstersPage } from "./pages/MonstersPage";
 import { NpcsPage } from "./pages/NpcsPage";
 import { MapsPage } from "./pages/MapsPage";
+import { MapDetailPage } from "./pages/MapDetailPage";
 import { UiEffectsPage } from "./pages/UiEffectsPage";
 import { AudioSettingsPage } from "./pages/AudioSettingsPage";
 import { SkillsPage } from "./pages/SkillsPage";
@@ -415,6 +416,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <MapsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="maps/:id"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <MapDetailPage />
               </RequirePermission>
             }
           />
