@@ -167,7 +167,7 @@ check(/titleUpgradeDialogLayout\.list/.test(uiHelperSource) && /titleUpgradeDial
 check(/new TitleUpgradeDialog\(\)\.open\(\)/.test(roleInfoSource) && /roleInfoDialogLayout\.titleButton/.test(roleInfoSource), "角色信息弹窗有「称号」按钮打开称号弹窗（唯一入口）");
 // #1369：称号入口 NPC 化 —— 绑定在服务端 npcs.feature（运营在管理端称号页选），工厂登记在 npcFeatureHandlers；
 // 角色信息弹窗的按钮入口保留
-check(/npcFeatureHandlers\["title"\] = \(\) => new TitleUpgradeDialog\(\)\.open\(\)/.test(npcClicksSource), "称号入口 NPC 可配（featureHandlers 登记 title → 称号弹窗）");
+check(/title: \(\) => new TitleUpgradeDialog\(\)\.open\(\)/.test(npcClicksSource), "称号入口 NPC 可配（npcFeatureHandlers 表登记 title → 称号弹窗）");
 check(/createTitleCard|createTitleAttributeList|createTitleAnimation|upgradeTitle\(\)|RoleUIManager\.updateTitleShow/.test(dialogSource), "称号弹窗接线：零件/升级/头顶刷新");
 check(!/soulShow/.test(dialogSource), "称号弹窗没有「外显」勾选框（称号常显头顶）");
 check(/title_upgrade_dialog/.test(dialogsLayoutSource) && /titleButton: \{ name: "role_title_button"/.test(dialogsLayoutSource), "弹窗布局与入口按钮都在 configs/layout/dialogs");

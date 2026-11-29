@@ -6305,9 +6305,9 @@ export type Npc = {
    */
   posY: number;
   /**
-   * 入口功能绑定（#1369：'' = 没绑；title 称号 / soul 战魂 / rank 军衔）
+   * 点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）
    */
-  feature: string;
+  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse";
   /**
    * 最近更新时间（毫秒）
    */
@@ -6347,6 +6347,10 @@ export type CreateNpc = {
    * 纵向偏移（像素，±4000，缺省 0）
    */
   posY?: number;
+  /**
+   * 点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）
+   */
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse";
 };
 
 export type NpcPage = {
@@ -6398,9 +6402,9 @@ export type UpdateNpc = {
    */
   posY?: number;
   /**
-   * 入口功能绑定（不传则不改；空串 = 解绑。设上后同功能在别的 NPC 上的绑定自动清掉）
+   * 点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。
    */
-  feature?: "" | "title" | "soul" | "rank";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse";
 };
 
 export type QuestObjective = {

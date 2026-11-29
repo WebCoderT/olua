@@ -8,7 +8,7 @@ import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
 import { NpcAlignWorkbench } from "../components/NpcAlignWorkbench";
 import { Pagination } from "../components/Pagination";
-import { Button, Card, EmptyState, Field, Input, Spinner } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Select, Spinner } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
@@ -23,6 +23,39 @@ import { PageHeader } from "../components/PageHeader";
  * 对话文案 seed 为空串（客户端暂无对话数据形态），在这里运营可维护。写操作要 `gameConfig:write`。
  */
 
+/**
+ * 点击功能文案（#1454）
+ *
+ * key 全集由服务端 `NPC_FEATURES` 经 `gen:api` 生成成联合类型，这里用
+ * `Record<Npc["feature"], string>`（含空串）—— 服务端加一个功能、这里漏补文案，
+ * 管理端 `tsc` 直接报缺，不用靠人工对照。
+ */
+const NPC_FEATURE_LABELS: Record<Npc["feature"], string> = {
+  "": "无（打开默认对话）",
+  teleport: "地图传送",
+  mall: "商城",
+  mail: "邮件",
+  bag: "背包",
+  worldmap: "世界地图",
+  achievement: "成就",
+  leaderboard: "排行榜",
+  quest: "任务",
+  party: "组队",
+  social: "社交（含帮会）",
+  title: "称号",
+  soul: "战魂",
+  rank: "军衔",
+  fashion: "时装",
+  titleWardrobe: "称号总览（衣柜）",
+  soulWardrobe: "战魂总览（衣柜）",
+  attr: "属性加点",
+  skill: "技能",
+  settings: "设置",
+  announcement: "公告板",
+  autoRecycle: "自动回收",
+  autoUse: "自动使用",
+};
+
 /** 新建表单初值（id / label 必填，其余给合法缺省） */
 const EMPTY_CREATE: CreateNpc = {
   id: "",
@@ -33,6 +66,7 @@ const EMPTY_CREATE: CreateNpc = {
   scaleY: 1,
   posX: 0,
   posY: 0,
+  feature: "",
 };
 export function NpcsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -102,6 +136,8 @@ export function NpcsPage() {
         scaleY: form.scaleY,
         posX: form.posX,
         posY: form.posY,
+        // #1454：点击功能不互斥，同一功能可挂多个 NPC
+        feature: form.feature,
       });
       toastSuccess(`NPC「${form.label}」已更新`);
       closeEdit();
@@ -286,6 +322,21 @@ export function NpcsPage() {
               />
             </Field>
           </div>
+          <Field
+            label="点击功能"
+            hint="玩家点它时执行的动作；不配 = 打开默认对话。同一功能可以挂在多个 NPC 上（不互斥）"
+          >
+            <Select
+              value={form.feature}
+              onChange={(event) => setForm({ ...form, feature: event.target.value as Npc["feature"] })}
+            >
+              {Object.entries(NPC_FEATURE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="对话文案" hint="客户端暂无对话数据形态，先在这里维护（≤2000 字）">
             <textarea
               className="min-h-[96px] w-full rounded-lg border border-line-strong bg-surface-0 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-jade"
@@ -343,6 +394,18 @@ export function NpcsPage() {
                 onChange={(event) => setDraft({ ...draft, scaleY: Number(event.target.value) })} />
             </Field>
           </div>
+          <Field label="点击功能" hint="缺省「无」= 打开默认对话；同一功能可挂在多个 NPC 上">
+            <Select
+              value={draft.feature ?? ""}
+              onChange={(event) => setDraft({ ...draft, feature: event.target.value as Npc["feature"] })}
+            >
+              {Object.entries(NPC_FEATURE_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Field label="对话文案" hint="可留空（≤2000 字）">
             <textarea
               className="min-h-[80px] w-full rounded-lg border border-line-strong bg-surface-0 px-3 py-2 text-sm text-ink-1 outline-none transition focus:border-jade"

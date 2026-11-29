@@ -119,7 +119,9 @@ export default class MapObjectSpawner {
     const npc = npcs.get(id);
     if (!npc) return;
     const fire = () => {
-      QuestTalk.report(id);
+      // #1454：配了点击功能就只开功能窗，不再叠默认对话条；对话上报照旧 ——
+      // `talk` 型任务的进度是靠这一发推进的，不能因为「不弹窗」就省掉。
+      QuestTalk.report(id, !!npc.feature);
       npc.onClick && npc.onClick();
     };
     const npcPos = npcNode.getWorldPosition();

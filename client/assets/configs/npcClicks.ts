@@ -1,29 +1,72 @@
-import { npcClicks, npcFeatureHandlers } from "./game-config";
+import { npcFeatureHandlers, type NpcFeatureKey } from "./game-config";
+import AchievementDialog from "../ui/components/dialogs/AchievementDialog";
+import AnnouncementBoardDialog from "../ui/components/dialogs/AnnouncementBoardDialog";
+import AttrAllocateDialog from "../ui/components/dialogs/AttrAllocateDialog";
+import AutoRecycleDialog from "../ui/components/dialogs/AutoRecycleDialog";
+import AutoUseDialog from "../ui/components/dialogs/AutoUseDialog";
+import BagDialog from "../ui/components/dialogs/BagDialog";
+import FashionDialog from "../ui/components/dialogs/FashionDialog";
+import LeaderboardDialog from "../ui/components/dialogs/LeaderboardDialog";
+import MailDialog from "../ui/components/dialogs/MailDialog";
+import MallDialog from "../ui/components/dialogs/MallDialog";
 import MapTeleportDialog from "../ui/components/dialogs/MapTeleportDialog";
+import PartyDialog from "../ui/components/dialogs/PartyDialog";
+import QuestDialog from "../ui/components/dialogs/QuestDialog";
 import RankUpgradeDialog from "../ui/components/dialogs/RankUpgradeDialog";
+import SettingsDialog from "../ui/components/dialogs/SettingsDialog";
+import SkillListDialog from "../ui/components/dialogs/SkillListDialog";
+import SocialDialog from "../ui/components/dialogs/SocialDialog";
+import SoulWardrobeDialog from "../ui/components/dialogs/SoulWardrobeDialog";
 import TitleUpgradeDialog from "../ui/components/dialogs/TitleUpgradeDialog";
+import TitleWardrobeDialog from "../ui/components/dialogs/TitleWardrobeDialog";
 import WarSoulDialog from "../ui/components/dialogs/WarSoulDialog";
+import WorldMapDialog from "../ui/components/dialogs/WorldMapDialog";
 
 /**
- * NPC 点击行为（id → 弹窗 / 跳转）
+ * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 22 个动作）
  *
- * 给某个 NPC 加行为就在这里加一条：key = NPC id（数据本身在服务端 `npcs` 表，不在这里）。
- * **单独一个文件**是因为它会引 UI 组件链，而 `configs/npc` 要被生成器与客户端单测在
- * Node 垫片里加载 —— 两者必须分开（#258 的老约束，#603 第七域数据搬走后依然成立）。
+ * **单独一个文件**是因为它会引 UI 组件链，而 `configs/game-config` 要被生成器与客户端单测
+ * 在 Node 垫片里加载 —— 两者必须分开（#258 的老约束）。
  *
- * 谁 import 了它，注册就生效：目前是 `ui/components/map/MapObjectSpawner`（建 NPC 节点的地方）。
+ * 谁 import 了它注册就生效：目前是 `ui/components/map/MapObjectSpawner`（建 NPC 节点的地方）。
  * `npc.onClick` 在点击那一刻才查注册表，所以加载顺序不影响结果。
  *
- * #1369 起**运营可配的入口绑定走 `npcFeatureHandlers`**（服务端 `npcs.feature`，管理端
- * 称号 / 战魂 / 军衔三页各选一个 NPC），点击时 feature 优先于这里的 id 硬编码 ——
- * 所以此处只留「运营没法在管理端配」的固有行为（传送官），绑过 feature 的 NPC 不再走这里。
+ * 口径（#1454）：
+ * - **空串 = 默认对话**，不进这张表（由 `QuestTalk` 弹底部对话条）；
+ * - 配了功能的 NPC 点击**只开这个窗**，不再叠默认对话条，但 `talk` 型任务进度照旧上报；
+ * - **不互斥**：同一功能可以挂在多个 NPC 上（东西南北各一个传送官是常态）；
+ * - `warehouse`（仓库）待 #1410 合并后补一行 —— 弹窗还不存在于 master。
+ *
+ * 表类型是 `Record<NpcFeatureKey, () => void>`（**不是 Partial**）：服务端值域经
+ * `gen:api` 生成成联合类型，漏补一个 key 直接编译不过 —— 「加功能必须两端同时加」的守点。
  */
-npcClicks["0002"] = () => new MapTeleportDialog().open();
-npcClicks["9002"] = () => new WarSoulDialog().open();
+const HANDLERS: Record<NpcFeatureKey, () => void> = {
+  teleport: () => new MapTeleportDialog().open(),
+  mall: () => new MallDialog().open(),
+  mail: () => new MailDialog().open(),
+  bag: () => new BagDialog().open(),
+  worldmap: () => new WorldMapDialog().open(),
+  achievement: () => new AchievementDialog().open(),
+  leaderboard: () => new LeaderboardDialog().open(),
+  quest: () => new QuestDialog().open(),
+  title: () => new TitleUpgradeDialog().open(),
+  soul: () => new WarSoulDialog().open(),
+  rank: () => new RankUpgradeDialog().open(),
+  party: () => new PartyDialog().open(),
+  social: () => new SocialDialog().open(),
+  settings: () => new SettingsDialog().open(),
+  fashion: () => new FashionDialog().open(),
+  // 衣柜没有独立弹窗：引擎 GrowthWardrobeDialog 必须带一份数据配置，
+  // 两个现成形态分别是称号总览与战魂总览（#1406 / #1428）
+  titleWardrobe: () => new TitleWardrobeDialog().open(),
+  soulWardrobe: () => new SoulWardrobeDialog().open(),
+  attr: () => new AttrAllocateDialog().open(),
+  skill: () => new SkillListDialog().open(),
+  announcement: () => new AnnouncementBoardDialog().open(),
+  autoRecycle: () => new AutoRecycleDialog().open(),
+  autoUse: () => new AutoUseDialog().open(),
+};
 
-/** 入口功能弹窗工厂（#1369）：key = 服务端 npcs.feature 的取值 */
-npcFeatureHandlers["title"] = () => new TitleUpgradeDialog().open();
-npcFeatureHandlers["soul"] = () => new WarSoulDialog().open();
-npcFeatureHandlers["rank"] = () => new RankUpgradeDialog().open();
+Object.assign(npcFeatureHandlers, HANDLERS);
 
 export {};
