@@ -288,6 +288,59 @@ async function main() {
     });
     checkEqual(patchBadStyle.status, 400, "改线型也只能 solid / dashed → 400");
 
+    // —— 弧度（#1495）：部分更新，style 与 curve 互不覆盖 ——
+
+    const patchCurve = await api(base, "PATCH", `/api/admin/world-map/edges/${edgeId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { curve: 42 },
+    });
+    checkEqual(patchCurve.status, 200, "能改弧度（只给 curve）");
+    checkEqual(patchCurve.body?.data?.curve, 42, "弧度原样入库");
+    checkEqual(patchCurve.body?.data?.style, "solid", "只改弧度不动线型（部分更新）");
+
+    const patchStyleKeepsCurve = await api(base, "PATCH", `/api/admin/world-map/edges/${edgeId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { style: "dashed" },
+    });
+    checkEqual(patchStyleKeepsCurve.status, 200, "只改线型");
+    checkEqual(patchStyleKeepsCurve.body?.data?.curve, 42, "只改线型不动弧度（部分更新）");
+
+    const patchCurveBack = await api(base, "PATCH", `/api/admin/world-map/edges/${edgeId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { curve: 0 },
+    });
+    checkEqual(patchCurveBack.body?.data?.curve, 0, "curve = 0 能存（拉回直线，不是「清空」）");
+
+    const patchCurveTooBig = await api(base, "PATCH", `/api/admin/world-map/edges/${edgeId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { curve: 99999 },
+    });
+    checkEqual(patchCurveTooBig.status, 400, "弧度越界 → 400");
+
+    const patchCurveBadType = await api(base, "PATCH", `/api/admin/world-map/edges/${edgeId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { curve: "steep" },
+    });
+    checkEqual(patchCurveBadType.status, 400, "弧度不是数字 → 400");
+
+    const patchNothing = await api(base, "PATCH", `/api/admin/world-map/edges/${edgeId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: {},
+    });
+    checkEqual(patchNothing.status, 400, "既不给线型也不给弧度 → 400（部分更新至少给一个）");
+
+    // 快照侧：客户端契约要带 curve（否则 UI 退回按直线画，弧度白调）
+    const snapshotAfter = await api(base, "GET", "/api/game-config", { token: playerToken });
+    const snapshotEdge = (snapshotAfter.body?.data?.worldMapEdges ?? [])[0];
+    check(snapshotEdge !== undefined, "快照里能拿到刚建的连线");
+    checkEqual(snapshotEdge?.curve, 0, "客户端快照的连线带 curve（拉直后为 0）");
+
     const patchMissing = await api(base, "PATCH", "/api/admin/world-map/edges/999999", {
       token,
       zoneId: ADMIN_ZONE,

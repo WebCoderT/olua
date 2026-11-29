@@ -1314,7 +1314,7 @@ export interface MapTeleportRow {
 export interface WorldMapNodeRow {
   /** 摆上画布的图（maps.map_id，主键） */
   map_id: string;
-  /** 画布逻辑坐标 x（760×470，原点左上、y 轴向上） */
+  /** 画布逻辑坐标 x（760×560，原点左上、y 轴向上） */
   x: number;
   /** 画布逻辑坐标 y */
   y: number;
@@ -1332,6 +1332,11 @@ export interface WorldMapEdgeRow {
   /** 线型：solid 实线 / dashed 虚线 */
   style: string;
   updated_at: number;
+  /**
+   * 弧度（#1495）：控制点相对连线中点的**垂直偏移**（画布单位，正 = 沿 from→to 的左手侧），
+   * 0 = 直线。交换两端时符号要翻（`normalizeEdge`），否则换个方向连会翻到另一侧。
+   */
+  curve: number;
 }
 
 /**
