@@ -1,0 +1,202 @@
+// #1490 小地图弹窗本体 prefab 生成器（预览图 + 三层绘制层 + 提示行）
+// 复用 #1422 PrefabBuilder 模板；#1426 教训：data / PrefabInfo.root 必须指向「无父 cc.Node」真实 id
+//
+// 用法：node client/tools/gen-map-preview-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
+const fs = require("fs");
+const path = require("path");
+
+const ASSETS = path.resolve(__dirname, "../assets");
+const BASE = path.join(ASSETS, "ui");
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const hex = uuid.replace(/-/g, "");
+  let out = hex.slice(0, 5);
+  for (let i = 5; i < hex.length; i += 3) {
+    const v = parseInt(hex.slice(i, i + 3), 16);
+    out += B64[v >> 6] + B64[v & 63];
+  }
+  return out;
+};
+const uuidOf = (rel) => compressUuid(JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8")).uuid);
+const BODY = uuidOf("ui/components/dialogs/MapPreviewBody.ts.meta");
+
+const vec3 = (x, y) => ({ __type__: "cc.Vec3", x, y, z: 0 });
+const quat = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
+const scale = { __type__: "cc.Vec3", x: 1, y: 1, z: 1 };
+const euler = { __type__: "cc.Vec3", x: 0, y: 0, z: 0 };
+const anchor = { __type__: "cc.Vec2", x: 0.5, y: 0.5 };
+const white = { __type__: "cc.Color", r: 255, g: 255, b: 255, a: 255 };
+const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
+const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
+const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
+
+class PrefabBuilder {
+  constructor(name) {
+    this.name = name;
+    this.objs = [null];
+    this.nodePrefabSlots = [];
+    this.compPrefabSlots = [];
+  }
+  add(o) { this.objs.push(o); return this.objs.length - 1; }
+  node(name, parentId, children, components, x = 0, y = 0) {
+    const id = this.add({
+      __type__: "cc.Node", _name: name, _objFlags: 0,
+      _parent: parentId === null ? null : { __id__: parentId },
+      _children: children.map((c) => ({ __id__: c })),
+      _active: true,
+      _components: components.map((c) => ({ __id__: c })),
+      _lpos: vec3(x, y), _lrot: quat, _lscale: scale, _layer: 33554432, _euler: euler, _id: "", _prefab: null,
+    });
+    this.nodePrefabSlots.push(id);
+    return id;
+  }
+  uiTransform(w, h, nodeId, a = anchor) {
+    const id = this.add({ __type__: "cc.UITransform", _name: "", _objFlags: 0, node: { __id__: nodeId }, _enabled: true, _priority: 0, _contentSize: size(w, h), _anchorPoint: a, _id: "", __prefab: null });
+    this.compPrefabSlots.push(id);
+    return id;
+  }
+  sprite(nodeId, w, h, tint = white) {
+    const id = this.add({
+      __type__: "cc.Sprite", _name: "", _objFlags: 0, node: { __id__: nodeId }, _enabled: true,
+      __editorExtras__: {}, _customMaterial: null, _srcBlendFactor: 2, _dstBlendFactor: 4, _color: tint,
+      _spriteFrame: null, _type: 0, _fillType: 0, _sizeMode: 0,
+      _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 }, _fillStart: 0, _fillRange: 0,
+      _isTrimmedMode: true, _useGrayscale: false, _atlas: null, _id: "", __prefab: null,
+    });
+    this.compPrefabSlots.push(id);
+    return id;
+  }
+  graphics(nodeId) {
+    const id = this.add({
+      __type__: "cc.Graphics", _name: "", _objFlags: 0, __editorExtras__: {}, node: { __id__: nodeId }, _enabled: true,
+      __prefab: null, _customMaterial: null, _srcBlendFactor: 2, _dstBlendFactor: 4, _color: white,
+      _lineWidth: 1, _strokeColor: color(0, 0, 0), _lineJoin: 2, _lineCap: 0, _fillColor: white, _miterLimit: 10, _id: "",
+    });
+    this.compPrefabSlots.push(id);
+    return id;
+  }
+  label(nodeId, text, fontSize, lineHeight, hAlign = 2, vAlign = 1, tint = white) {
+    const id = this.add({
+      __type__: "cc.Label", _name: "", _objFlags: 0, node: { __id__: nodeId }, _enabled: true,
+      __editorExtras__: {}, _customMaterial: null, _srcBlendFactor: 2, _dstBlendFactor: 4, _color: tint,
+      _string: text, _horizontalAlign: hAlign, _verticalAlign: vAlign,
+      _actualFontSize: fontSize, _fontSize: fontSize, _fontFamily: "Arial", _lineHeight: lineHeight,
+      _overflow: 0, _enableWrapText: false, _font: null, _isSystemFontUsed: true,
+      _spacingX: 0, _isItalic: false, _isBold: false, _isUnderline: false, _underlineHeight: 2,
+      _cacheMode: 0, _enableOutline: false,
+      _outlineColor: color(0, 0, 0), _outlineWidth: 2,
+      _enableShadow: false, _shadowColor: color(0, 0, 0),
+      _shadowOffset: { __type__: "cc.Vec2", x: 2, y: 2 }, _shadowBlur: 2, _id: "", __prefab: null,
+    });
+    this.compPrefabSlots.push(id);
+    return id;
+  }
+  custom(type, nodeId, extra = {}) {
+    const id = this.add({ __type__: type, _name: "", _objFlags: 0, node: { __id__: nodeId }, _enabled: true, _id: "", ...extra, __prefab: null });
+    this.compPrefabSlots.push(id);
+    return id;
+  }
+  finish() {
+    // #1426：data / PrefabInfo.root 必须指向无父 cc.Node，不能按 index 1 写死
+    const rootIdx = this.objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    if (rootIdx < 1) { console.log("ERROR: 找不到无父根节点"); process.exit(1); }
+    for (const nid of this.nodePrefabSlots) {
+      const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null });
+      this.objs[nid]._prefab = { __id__: pid };
+    }
+    for (const cid of this.compPrefabSlots) {
+      const pid = this.add({ __type__: "cc.CompPrefabInfo", fileId: fileId() });
+      this.objs[cid].__prefab = { __id__: pid };
+    }
+    this.objs[0] = { __type__: "cc.Prefab", _name: this.name, _objFlags: 0, _native: "", data: { __id__: rootIdx }, optimizationPolicy: 0, asyncLoadAssets: false, persistent: false, __editorExtras__: {} };
+    const objs = this.objs;
+    const errs = [];
+    const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
+    const refKeys = [
+      "_prefab", "__prefab", "node", "_parent", "_target",
+      "preview", "previewSprite", "routeLayer", "dotsLayer", "markerLayer", "hintLabel",
+    ];
+    objs.forEach((o, i) => {
+      if (!o) return;
+      for (const k of refKeys) if (o[k] && !valid(o[k])) errs.push(`${this.name} #${i}.${k} dangling`);
+      for (const k of ["_children", "_components"]) {
+        if (Array.isArray(o[k])) o[k].forEach((r, j) => { if (!valid(r)) errs.push(`${this.name} #${i}.${k}[${j}] dangling`); });
+      }
+    });
+    const nInfo = objs.filter((o) => o && o.__type__ === "cc.PrefabInfo").length;
+    const cInfo = objs.filter((o) => o && o.__type__ === "cc.CompPrefabInfo").length;
+    const nodes = objs.filter((o) => o && o.__type__ === "cc.Node").length;
+    const comps = objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__)).length;
+    if (nInfo !== nodes) errs.push(`${this.name} PrefabInfo ${nInfo} != nodes ${nodes}`);
+    if (cInfo !== comps) errs.push(`${this.name} CompPrefabInfo ${cInfo} != comps ${comps}`);
+    objs.forEach((o, i) => {
+      if (o && o.__type__ !== "cc.Node" && o.node && objs[o.node.__id__] && objs[o.node.__id__]._components && !objs[o.node.__id__]._components.some((r) => r.__id__ === i)) {
+        errs.push(`${this.name} #${i}(${o.__type__}) 未被宿主节点引用`);
+      }
+    });
+    if (errs.length) { errs.forEach((e) => console.log("ERROR:", e)); process.exit(1); }
+    fs.writeFileSync(path.join(BASE, `prefabs/dialogs/${this.name}.prefab`), JSON.stringify(objs, null, 2) + "\n");
+    console.log("written", this.name, objs.length, "objects, self-check OK, root", rootIdx);
+  }
+}
+
+// ── MapPreviewDialog：本体（预览图 + 三层 + 提示行） ──
+// 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：它们分别由 DialogFrame / DialogFoot prefab 承载。
+{
+  const MAX_W = 680;
+  const MAX_H = 330;
+  const b = new PrefabBuilder("MapPreviewDialog");
+
+  // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算）
+  const preview = b.node("map_preview", 1, [], [], 0, 40);
+  const previewUt = b.uiTransform(MAX_W, MAX_H, preview);
+  const previewSprite = b.sprite(preview, MAX_W, MAX_H);
+  b.objs[preview]._components = [{ __id__: previewUt }, { __id__: previewSprite }];
+
+  // 三层：路线（最下）→ 点位 → 静态标记（最上）
+  const route = b.node("small_map_route", preview, [], [], 0, 0);
+  const routeUt = b.uiTransform(MAX_W, MAX_H, route);
+  const routeGfx = b.graphics(route);
+  b.objs[route]._components = [{ __id__: routeUt }, { __id__: routeGfx }];
+
+  const dots = b.node("small_map_dots", preview, [], [], 0, 0);
+  const dotsUt = b.uiTransform(MAX_W, MAX_H, dots);
+  const dotsGfx = b.graphics(dots);
+  b.objs[dots]._components = [{ __id__: dotsUt }, { __id__: dotsGfx }];
+
+  // 静态标记层：NPC 白点画在本层 Graphics 上，名称是运行期加的 Label 子节点
+  const markers = b.node("small_map_markers", preview, [], [], 0, 0);
+  const markersUt = b.uiTransform(MAX_W, MAX_H, markers);
+  const markersGfx = b.graphics(markers);
+  b.objs[markers]._components = [{ __id__: markersUt }, { __id__: markersGfx }];
+
+  b.objs[preview]._children = [{ __id__: route }, { __id__: dots }, { __id__: markers }];
+
+  // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
+  const hint = b.node("map_preview_hint", 1, [], [], 0, -108);
+  const hintUt = b.uiTransform(660, 20, hint);
+  const hintLabel = b.label(hint, "左键点击自动寻路，右键点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
+  b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
+
+  // 本体组件
+  const body = b.custom(BODY, -1, {
+    preview: null, previewSprite: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
+    previewY: 40, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
+    hintY: -108, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
+  });
+
+  const root = b.node("MapPreviewDialog", null, [preview, hint], [b.uiTransform(720, 520, -1), body]);
+  b.objs[preview]._parent = { __id__: root };
+  b.objs[hint]._parent = { __id__: root };
+  const rootUt = b.objs[root]._components[0].__id__;
+  b.objs[rootUt].node = { __id__: root };
+  b.objs[body].node = { __id__: root };
+  b.objs[body].preview = { __id__: preview };
+  b.objs[body].previewSprite = { __id__: previewSprite };
+  b.objs[body].routeLayer = { __id__: routeGfx };
+  b.objs[body].dotsLayer = { __id__: dotsGfx };
+  b.objs[body].markerLayer = { __id__: markers };
+  b.objs[body].hintLabel = { __id__: hintLabel };
+  b.finish();
+}
+console.log("ALL OK");
