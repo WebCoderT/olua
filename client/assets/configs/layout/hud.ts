@@ -794,13 +794,13 @@ export const messageLogLayout = {
  * NPC 头顶的任务标记
  *
  * 不挂在 NPC 节点里：那个节点是纵向 FlexCol（名字 + 立绘），塞进去会被布局重排。
- * 做法是在地图层单独放一个标签节点，位置 = NPC 世界坐标 + offset（NPC 节点高 170，
- * 名字在最上面一行，标记再抬一点）。
+ * 做法是在地图层单独放一个标签节点，位置 = NPC 世界坐标 + offset（NPC 节点高 170、
+ * 锚点在脚下 #1451，名字在最上面一行，标记在容器顶上方一点）。
  */
 export const questNpcMarkLayout = {
   name: "quest_npc_mark",
-  /** 相对 NPC 节点原点的偏移（NPC 静止不动，故不需要跟随） */
-  offset: new Vec2(0, 96),
+  /** 相对 NPC 节点原点（脚下）的偏移（NPC 静止不动，故不需要跟随）；头顶高度不变：85 + 96 = 181 */
+  offset: new Vec2(0, 181),
   size: new Size(40, 26),
   fontSize: T.fontSize.f20,
   availableColor: T.gold[4],

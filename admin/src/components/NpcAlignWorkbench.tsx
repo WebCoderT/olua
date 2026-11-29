@@ -9,10 +9,10 @@ import { Field, Input } from "./ui";
  *
  * 与「显示效果工作台」同一套交互取向（画布 + 拖拽 + 数值联动），但基准不是一张外框图，
  * 而是复刻客户端 `createNpcNode` 的嵌套结构（`ui/helpers/parts/monster-parts.ts`）：
- * - `npcNode` = flexCol 100×170，锚点 0.5/0.5（`createNode` 默认）—— **地图点位 = 容器中心**
- *   （`MapObjectSpawner` 对它 `setWorldPosition`）；
- * - 竖排：名字条 100×20 在顶（中心在容器中心上方 75px），精灵区 100×150 在下
- *   （中心在容器中心下方 10px）；
+ * - `npcNode` = flexCol 100×170，锚点 0.5/0（#1451 起脚下锚点）—— **地图点位 = 容器底边中心 = NPC 脚下**
+ *   （`MapObjectSpawner` 对它 `setWorldPosition`，与角色节点「锚点在脚底」同口径）；
+ * - 竖排：名字条 100×20 在顶（中心在脚下上方 160px），精灵区 100×150 在下
+ *   （中心在脚下上方 75px）；
  * - 精灵 = RAW 原始纹理尺寸、锚点中心，位置 `(posX, posY)` 相对**精灵区中心**，
  *   缩放 `(scaleX, scaleY)`；精灵不被精灵区裁剪（无 mask），可以画出界。
  *
@@ -25,18 +25,18 @@ const CONTAINER_W = 100;
 const LABEL_H = 20;
 const SPRITE_W = 100;
 const SPRITE_H = 150;
-/** 名字条中心相对容器中心的纵向距离（引擎 y 向上）：85 - 20/2 = 75 */
-const LABEL_CENTER_Y = 75;
-/** 精灵区中心相对容器中心的纵向距离（引擎 y 向上，负 = 在下方）：85 - 20 - 150/2 = -10 */
-const SPRITE_CENTER_Y = -10;
+/** 名字条中心相对点位（脚下）的纵向距离（引擎 y 向上）：170 - 20/2 = 160 */
+const LABEL_CENTER_Y = 160;
+/** 精灵区中心相对点位（脚下）的纵向距离（引擎 y 向上）：170 - 150/2 = 75 */
+const SPRITE_CENTER_Y = 75;
 
 /**
  * NPC 障碍碰撞盒（#1339 起步 100×100、#1342 高度收到 60，与客户端 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET` 同值）：
- * 100×60、中心在容器中心下方 55px（底边贴容器底边 y=-85）。画进画布供比对。
+ * 100×60、底边 = 点位（脚下），中心在点位下方 30px。画进画布供比对。
  */
 const COLLIDER_W = 100;
 const COLLIDER_H = 60;
-const COLLIDER_CENTER_Y = -55;
+const COLLIDER_CENTER_Y = -30;
 
 /** 数值限界（与服务端 UpdateNpcDto 同口径；UI 先拦、服务端再校验） */
 const SCALE_MIN = 0.1;
@@ -65,7 +65,8 @@ export function NpcAlignWorkbench(props: {
 
   const margin = 90; // 画布四周留白（画布像素）：偏移拖出容器框的部分落在这里
   const canvasW = Math.round(CONTAINER_W * zoom) + margin * 2;
-  const canvasH = Math.round((LABEL_H + SPRITE_H) * zoom) + margin * 2;
+  // 竖向 = 容器 170（脚下上方）+ 碰撞盒 60（贴脚底、在脚下下方），两边留白
+  const canvasH = Math.round((LABEL_H + SPRITE_H + COLLIDER_H) * zoom) + margin * 2;
 
   useEffect(() => {
     let cancelled = false;
@@ -100,16 +101,17 @@ export function NpcAlignWorkbench(props: {
     ctx.clearRect(0, 0, canvasW, canvasH);
 
     const cx = canvasW / 2;
-    const cy = canvasH / 2;
+    // 脚下锚点的画布 y：上方是容器（170），下方是贴脚底的碰撞盒（60）
+    const cy = canvasH - margin - COLLIDER_H * zoom;
     const z = zoom;
 
-    // —— 骨架参考（虚线框不参与计算，只给眼睛对位置）：容器 100×170、名字条、精灵区 ——
+    // —— 骨架参考（虚线框不参与计算，只给眼睛对位置）：容器 100×170（底边 = 脚下）、名字条、精灵区 ——
     ctx.save();
     ctx.setLineDash([6, 4]);
     ctx.strokeStyle = "rgba(96,165,250,0.8)";
-    ctx.strokeRect(cx - (CONTAINER_W * z) / 2, cy - (LABEL_H + SPRITE_H) * z / 2, CONTAINER_W * z, (LABEL_H + SPRITE_H) * z);
+    ctx.strokeRect(cx - (CONTAINER_W * z) / 2, cy - (LABEL_H + SPRITE_H) * z, CONTAINER_W * z, (LABEL_H + SPRITE_H) * z);
     ctx.strokeStyle = "rgba(100,116,139,0.6)";
-    // 名字条（画布 y 向下：引擎 +75 → 画布 -75）
+    // 名字条（画布 y 向下：引擎 +160 → 画布 -160）
     ctx.strokeRect(cx - (SPRITE_W * z) / 2, cy - LABEL_CENTER_Y * z - (LABEL_H * z) / 2, SPRITE_W * z, LABEL_H * z);
     // 精灵区
     ctx.strokeRect(cx - (SPRITE_W * z) / 2, cy - SPRITE_CENTER_Y * z - (SPRITE_H * z) / 2, SPRITE_W * z, SPRITE_H * z);
@@ -122,7 +124,7 @@ export function NpcAlignWorkbench(props: {
     ctx.textBaseline = "middle";
     ctx.fillText(props.label || "（未命名）", cx, cy - LABEL_CENTER_Y * z);
     ctx.restore();
-    // 地图点位十字（容器中心，加粗一点区别于普通参考线）
+    // 地图点位十字（= NPC 脚下 = 容器底边中心，加粗一点区别于普通参考线）
     ctx.save();
     ctx.strokeStyle = "rgba(224,180,90,0.9)";
     ctx.lineWidth = 2;
@@ -233,8 +235,8 @@ export function NpcAlignWorkbench(props: {
         </Field>
       </div>
       <p className="text-xs text-ink-5">
-        蓝虚线 = 客户端节点容器（100×170）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位（碰撞与交互的圆心）；
-        红框 = NPC 障碍碰撞盒（100×60 贴容器底，玩家站不进这块）。在画布上拖拽 = 调横向 / 纵向偏移；缩放改数字。
+        蓝虚线 = 客户端节点容器（100×170，底边 = 脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = NPC 脚下（碰撞与交互的圆心）；
+        红框 = NPC 障碍碰撞盒（100×60 贴脚底，玩家站不进这块）。在画布上拖拽 = 调横向 / 纵向偏移；缩放改数字。
         对齐时让精灵的「脚」落进红框即可。画布上看到的相对关系 = 游戏里摆出来的。
       </p>
     </div>
