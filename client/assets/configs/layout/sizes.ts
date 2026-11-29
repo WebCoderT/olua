@@ -75,6 +75,14 @@ export const buttonTone = {
     text: T.text[2],
     fillTopRatio: 0,
   },
+  /** 禁用（#1430：总览预览未解锁档时的双按钮）：暗面板底 + 极弱边 + 禁用字，无亮带 */
+  disabled: {
+    fill: T.surface[2],
+    fillTop: T.surface[2],
+    border: T.line[1],
+    text: T.text[4],
+    fillTopRatio: 0,
+  },
 } as const;
 
 /** 档位键（ToneButton 组件的 tone @property 用字符串存档位名，运行时按键查配色） */
