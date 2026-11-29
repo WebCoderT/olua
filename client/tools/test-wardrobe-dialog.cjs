@@ -59,6 +59,7 @@ try {
   const soulDialog = read("assets/ui/components/dialogs/SoulWardrobeDialog.ts");
   const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
   const growthLayout = read("assets/configs/layout/dialogs/growth.ts");
+  const gameConfig = read("assets/configs/game-config.ts");
   const texts = read("assets/configs/texts.ts");
 
   // ── A. prefab 结构 ──────────────────────────────────────────────
@@ -136,7 +137,12 @@ try {
   check("佩戴槽变化同步头顶外显", /updateTitleShow\(\)/.test(engine) && /updateSoulShow\(\)/.test(engine));
   // 差分参数：两个薄壳各传各的链与槽位
   check("称号总览传称号链与称号槽位", /chain: titleUpgradeChain/.test(titleDialog) && /progressOf: \(role\) => role\.title/.test(titleDialog) && /wornOf: \(role\) => role\.titleWorn/.test(titleDialog) && /effectiveOf: \(role\) => role\.titleEffective/.test(titleDialog));
+  // #1428：称号「全部」页签画 titles 全量（catalog），已获得仍按升级链判（ownedOf 链外档恒 false）
+  check("称号总览传全量清单与已获得判定（#1428）", /catalog: titleWardrobeCatalog/.test(titleDialog) && /ownedOf: \(role, item\) =>/.test(titleDialog) && /if \(index < 0\) return false;/.test(titleDialog));
+  check("game-config 派生全量清单（升级链在前 + 非升级链按等级号在后）", /export const titleWardrobeCatalog: TitleLevelConfig\[\] = \[\];/.test(gameConfig) && /rebuildTitleWardrobeCatalog\(\);/.test(gameConfig) && /titleWardrobeCatalog\.push\(\.\.\.titleUpgradeChain\);/.test(gameConfig) && /acquireChannel !== "upgrade"/.test(gameConfig));
+  check("引擎缺省清单 = chain 且 ownedOf 优先于链序兜底", /const catalog = this\.config\.catalog \?\? this\.config\.chain;/.test(engine) && /this\.config\.ownedOf\s*\?\s*\(item: WardrobeLevelConfig\) => this\.config\.ownedOf!\(role, item\)/.test(engine) && /private isOwned\(role: Role, item: WardrobeLevelConfig\)/.test(engine));
   check("元神总览传战魂链与战魂槽位", /chain: soulUpgradeChain/.test(soulDialog) && /progressOf: \(role\) => role\.soulOfWar/.test(soulDialog) && /wornOf: \(role\) => role\.soulWorn/.test(soulDialog) && /effectiveOf: \(role\) => role\.soulEffective/.test(soulDialog));
+  check("元神总览不传全量清单（无渠道概念，走缺省链）", !/catalog:/.test(soulDialog) && !/ownedOf:/.test(soulDialog));
   check("两个总览共用一份引擎", /new GrowthWardrobeDialog\(config\)/.test(titleDialog) && /new GrowthWardrobeDialog\(config\)/.test(soulDialog));
   check("BottomBar 成长线入口换成总览弹窗", /new TitleWardrobeDialog\(\)/.test(bottomBar) && /new SoulWardrobeDialog\(\)/.test(bottomBar) && !/new TitleUpgradeDialog\(\)/.test(bottomBar) && !/new WarSoulDialog\(\)/.test(bottomBar));
   check("升级弹窗文件保留（角色信息入口仍在）", fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/TitleUpgradeDialog.ts")) && fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/WarSoulDialog.ts")));

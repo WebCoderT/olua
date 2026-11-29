@@ -34,6 +34,16 @@ export interface GrowthWardrobeConfig {
   layout: typeof titleWardrobeLayout;
   /** 升级链（= 运营配置的 upgradeOrder；总览按链序列出全部档） */
   chain: readonly WardrobeLevelConfig[];
+  /**
+   * 「全部」页签的展示清单（#1428：称号传 titles 全量含发放/未放出渠道，升级链在前）。
+   * 缺省 = chain（元神不传）；「已获得」页签也按这份清单过滤。
+   */
+  catalog?: readonly WardrobeLevelConfig[];
+  /**
+   * 单档「已获得」判定（#1428：全量清单里非升级链档按链外判未获得）。
+   * 缺省按 chain 链序 ≤ 进度（与升级弹窗同一口径）。
+   */
+  ownedOf?: (role: Role, item: WardrobeLevelConfig) => boolean;
   getLevel(level: number): WardrobeLevelConfig | null;
   /** 右栏属性行的键与文案（titleAttributeLabels / soulAttributeLabels） */
   attributeLabels: ReadonlyArray<{ key: string; label: string }>;
@@ -129,8 +139,9 @@ export class GrowthWardrobeDialog {
     // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabStrip.prefab 骨架
     // （条根摆位 = 布局 columns 首尾中心的中点，条内居中排布正好落回原 columns），其余走 tab-kit 代码路径
     const wardrobeTabs = ["all", "owned"] as const;
-    const ownedCount = role ? this.config.chain.filter((item) => this.chainOwned(role, item.level)).length : 0;
-    const tabTexts = [getText("label_wardrobe_tab_all", { count: `${this.config.chain.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })];
+    const catalog = this.config.catalog ?? this.config.chain;
+    const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;
+    const tabTexts = [getText("label_wardrobe_tab_all", { count: `${catalog.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })];
     if (this.config.tabStripPrefab) {
       const prefab = TabStrip.getPrefab();
       if (!prefab) {
@@ -269,14 +280,17 @@ export class GrowthWardrobeDialog {
         this.refresh();
       }, true),
     );
+    const catalog = this.config.catalog ?? this.config.chain;
     /** 进度档在链上的位置（-1 = 不在链上，按等级号兜底判定「已获得」，同升级弹窗口径） */
     const progress = this.config.progressOf(role);
     const currentIndex = this.config.chain.findIndex((item) => item.level === progress);
-    const owned = (item: WardrobeLevelConfig) =>
-      currentIndex >= 0 ? this.config.chain.indexOf(item) <= currentIndex : item.level <= progress;
+    // ownedOf 优先（#1428 全量清单里的链外档不能走链序兜底——indexOf 会拿到 -1 而误判已获得）
+    const owned = this.config.ownedOf
+      ? (item: WardrobeLevelConfig) => this.config.ownedOf!(role, item)
+      : (item: WardrobeLevelConfig) => (currentIndex >= 0 ? this.config.chain.indexOf(item) <= currentIndex : item.level <= progress);
     const worn = this.config.wornOf(role);
     const effective = this.config.effectiveOf(role);
-    const items = this.tab === "all" ? this.config.chain : this.config.chain.filter(owned);
+    const items = this.tab === "all" ? catalog : catalog.filter(owned);
     items.forEach((item) => {
       const isOwned = owned(item);
       // 徽标优先级：佩戴 pill > 生效 pill > 已获得圆点 > 无（未获得）
@@ -319,6 +333,12 @@ export class GrowthWardrobeDialog {
     const index = this.config.chain.findIndex((item) => item.level === level);
     if (index < 0) return false;
     return currentIndex >= 0 ? index <= currentIndex : level <= progress;
+  }
+
+  /** 单档「已获得」判定（#1428）：config.ownedOf 优先（全量清单的链外档不走链序），缺省按 chain 链序 */
+  private isOwned(role: Role, item: WardrobeLevelConfig): boolean {
+    if (this.config.ownedOf) return this.config.ownedOf(role, item);
+    return this.chainOwned(role, item.level);
   }
 
   /** 右栏属性对比列表：所选档数值 + 较生效档差值（方向三色）；
