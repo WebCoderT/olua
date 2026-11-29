@@ -1,4 +1,5 @@
-import { Graphics, isValid, Label, Node, ScrollView, Size, Vec2 } from "cc";
+import { Graphics, instantiate, isValid, Label, Node, Prefab, ScrollView, Size, UITransform, Vec2 } from "cc";
+import ListRow from "../../components/common/ListRow";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
@@ -140,21 +141,6 @@ export default class QuestDialog extends BaseDialog {
   private createRow(view: QuestView) {
     const row = layout.row;
     const ready = view.status === "ready";
-    const node = UiHelper.createNode(`quest_row_${view.quest.id}`, new Vec2(), row.size);
-    const graphics = node.addComponent(Graphics);
-    UiHelper.paintRoundedPanel(graphics, row.size, row.radius, ready ? row.readyFill : row.fill, ready ? row.readyBorder : row.border);
-
-    node.addChild(
-      UiHelper.createLabel(
-        `quest_row_name_${view.quest.id}`,
-        view.quest.label,
-        row.nameColor,
-        row.nameFontSize,
-        new Vec2(row.nameX, row.nameY),
-        row.nameSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
 
     // 第二行：进行中看进度，可交付看「可交付」，可接看目标
     let meta = "";
@@ -173,35 +159,29 @@ export default class QuestDialog extends BaseDialog {
         .split("{count}")
         .join(`${view.quest.objective.count}`);
     }
-    node.addChild(
-      UiHelper.createLabel(
-        `quest_row_meta_${view.quest.id}`,
-        meta,
-        metaColor,
-        row.textFontSize,
-        new Vec2(row.metaX, -12),
-        row.metaSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-
     // 奖励列（稿 `.qrow2 .reward`：右对齐两行，经验 + 绑元，零值不显示整块）
     const rewardLines: string[] = [];
     if (view.quest.rewards.exp > 0) rewardLines.push(layout.texts.rewardExp.split("{value}").join(`${view.quest.rewards.exp}`));
     if (view.quest.rewards.bindGold > 0) rewardLines.push(layout.texts.rewardBindGold.split("{value}").join(`${view.quest.rewards.bindGold}`));
-    if (rewardLines.length > 0) {
-      node.addChild(
-        UiHelper.createLabel(
-          `quest_row_reward_${view.quest.id}`,
-          rewardLines.join("\n"),
-          row.rewardColor,
-          row.rewardFontSize,
-          new Vec2(row.rewardX, 0),
-          row.rewardSize,
-          Label.HorizontalAlign.RIGHT,
-          Label.VerticalAlign.CENTER,
-        ),
-      );
+
+    // #1436 批次二：优先 ListRow.prefab（底板 + 三列文字），缺省回退旧工厂。
+    //  动作区（接取/交付按钮、进行中角标）是动态按钮+回调，两种路径都在下面统一 addChild。
+    const prefab: Prefab | null = ListRow.getPrefab();
+    let node: Node;
+    if (prefab && isValid(prefab)) {
+      node = instantiate(prefab);
+      node.name = `quest_row_${view.quest.id}`;
+      node.getComponent(UITransform)?.setContentSize(row.size.width, row.size.height);
+      node.getComponent(ListRow)?.apply(row, view.quest.label, meta, rewardLines.join("\n"), ready, metaColor);
+    } else {
+      node = UiHelper.createNode(`quest_row_${view.quest.id}`, new Vec2(), row.size);
+      const graphics = node.addComponent(Graphics);
+      UiHelper.paintRoundedPanel(graphics, row.size, row.radius, ready ? row.readyFill : row.fill, ready ? row.readyBorder : row.border);
+      node.addChild(UiHelper.createLabel(`quest_row_name_${view.quest.id}`, view.quest.label, row.nameColor, row.nameFontSize, new Vec2(row.nameX, row.nameY), row.nameSize, Label.HorizontalAlign.LEFT));
+      node.addChild(UiHelper.createLabel(`quest_row_meta_${view.quest.id}`, meta, metaColor, row.textFontSize, new Vec2(row.metaX, -12), row.metaSize, Label.HorizontalAlign.LEFT));
+      if (rewardLines.length > 0) {
+        node.addChild(UiHelper.createLabel(`quest_row_reward_${view.quest.id}`, rewardLines.join("\n"), row.rewardColor, row.rewardFontSize, new Vec2(row.rewardX, 0), row.rewardSize, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER));
+      }
     }
 
     // 动作区（右一）：可接 = ghost 接取；可交付 = 金键交付；进行中 = 灰角标（只示意状态，不可点）

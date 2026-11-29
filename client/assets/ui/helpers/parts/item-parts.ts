@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, Color, Graphics, isValid, Label, Layout, Mask, Node, Size, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, Color, Graphics, instantiate, isValid, Label, Layout, Mask, Node, Prefab, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
@@ -26,6 +26,8 @@ import { detailBackgrounds, resolveEquipmentDetailBackground } from "../../../co
 import type { AppearanceEffect } from "../../../types/appearance";
 import { getEquipmentLightKey, lights } from "../../../configs/light";
 import { BagCellMeta, getStackBadge, StackBadge } from "../../../configs/items";
+import Badge from "../../components/common/Badge";
+import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
 import { createGoodDetailDialog } from "./dialog-builder";
 
@@ -273,6 +275,25 @@ export function createGood(cell: Node, good: Goods, count?: number, options?: { 
    */
 export function createGoodStackBadge(badge: StackBadge) {
     const style = bagGridLayout.badge;
+    // #1436 批次二：优先用 Badge.prefab 实例化（编辑器可视化改角标），缺省回退旧工厂。
+    //  backpack 数量角标 = 纯文字形态（showPlate=false），绘制与旧工厂一字不差；
+    //  实例化节点自己 markClickThrough（组件 start 里也标，幂等）。
+    const prefab: Prefab | null = Badge.getPrefab();
+    if (prefab && isValid(prefab)) {
+      const node = instantiate(prefab);
+      node.name = "good_stack_badge";
+      const comp = node.getComponent(Badge);
+      if (comp) {
+        comp.setText(badge.text);
+        comp.setFull(badge.full);
+        comp.setFontSize(style.fontSize);
+      }
+      node.setPosition(style.position.x, style.position.y);
+      node.getComponent(UITransform)?.setContentSize(style.size.width, style.size.height);
+      markClickThrough(node);
+      return node;
+    }
+    // 降级：prefab 未注入（如仅跑单测、或编辑器场景未绑）时保留旧外观
     const node = UiHelper.createLabel("good_stack_badge", badge.text, badge.full ? style.fullColor : style.color, style.fontSize, style.position, style.size, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER);
     markClickThrough(node);
     return node;
@@ -523,6 +544,16 @@ export function createUpgradeEffect(): Node | null {
   /** 创建背包格子（矢量：稿 05-bag 的 `.slot` —— **无底色**、只有一圈 1px 金线，格子透出面板底色） */
 export function createRoleBagCell(row: number, col: number) {
     const size = bagGridLayout.cellSize;
+    const prefab: Prefab | null = Slot.getPrefab();
+    // #1436 批次二：优先用 Slot.prefab 实例化（编辑器可视化改格子底板），缺省回退旧工厂。
+    //  普通态 Slot 的 repaint 与 UiHelper.paintRectBorder 逐行一致（四条 1px 填充），零视觉回归。
+    if (prefab && isValid(prefab)) {
+      const cell = instantiate(prefab);
+      cell.name = `bag_slot_${row}_${col}`;
+      cell.getComponent(UITransform)?.setContentSize(size.width, size.height);
+      cell.getComponent(Slot)?.repaint();
+      return cell;
+    }
     const cell = UiHelper.createNode(`bag_slot_${row}_${col}`, new Vec2(), size);
     const graphics = cell.addComponent(Graphics);
     // 1px 级 stroke 实机不渲染 → 四条 1px 填充拼边框（半径 r1 只有 2px，直角差异不可辨）

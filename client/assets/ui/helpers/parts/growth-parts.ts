@@ -6,7 +6,8 @@
  */
 
 
-import { Button, Color, Graphics, isValid, Label, Node, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import { Button, Color, Graphics, instantiate, isValid, Label, Node, Prefab, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import Card from "../../components/common/Card";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { drawVectorIcon } from ".././VectorIcon";
@@ -92,30 +93,40 @@ export function createGrowthCard(
     },
     onClick: () => void,
   ) {
-    const card = UiHelper.createNode(name, new Vec2(), spec.cardSize);
+    // #1436 批次二：优先用 Card.prefab 实例化（编辑器可视化改卡片），缺省回退旧工厂。
+    //  Card 组件用 @property 引用子件、绘制与 paintGrowthCard 逐行一致；spec 仍是唯一来源。
+    const prefab: Prefab | null = Card.getPrefab();
+    let card: Node;
+    if (prefab && isValid(prefab)) {
+      card = instantiate(prefab);
+      card.name = name;
+      card.getComponent(Card)?.apply(spec, step, label, stateText, activated, selected);
+    } else {
+      card = UiHelper.createNode(name, new Vec2(), spec.cardSize);
+      // 底 + 边（先加，绘制在圆徽与文字之下）
+      const bg = new Node(`${name}_bg`);
+      bg.addComponent(UITransform).setContentSize(spec.cardSize);
+      bg.addComponent(Graphics);
+      card.addChild(bg);
+      // 阶号圆徽（稿 .step：26 圆、11 号字）
+      const badge = UiHelper.createNode(`${name}_step`, new Vec2(-spec.cardSize.width / 2 + 12 + spec.stepSize / 2, 0), new Size(spec.stepSize, spec.stepSize));
+      badge.addComponent(Graphics);
+      badge.addChild(UiHelper.createLabel(`${name}_step_label`, `${step}`, spec.stepText, spec.stepFontSize, new Vec2(), new Size(spec.stepSize, spec.stepSize)));
+      card.addChild(badge);
+      // 名称（圆徽右侧、左对齐）与右侧状态
+      const stateWidth = 56;
+      const textLeft = -spec.cardSize.width / 2 + 12 + spec.stepSize + 10;
+      const nameWidth = spec.cardSize.width - (12 + spec.stepSize + 10) - stateWidth - 12;
+      card.addChild(
+        UiHelper.createLabel(`${name}_label`, label, spec.selectedColor, spec.cardFontSize, new Vec2(textLeft + nameWidth / 2, 0), new Size(nameWidth, spec.cardSize.height), Label.HorizontalAlign.LEFT),
+      );
+      card.addChild(
+        UiHelper.createLabel(`${name}_state`, stateText, spec.activeColor, spec.stateFontSize, new Vec2(spec.cardSize.width / 2 - 12 - stateWidth / 2, 0), new Size(stateWidth, spec.cardSize.height)),
+      );
+      paintGrowthCard(card, spec, activated, selected, stateText);
+    }
     const button = card.addComponent(Button);
     button.transition = Button.Transition.SCALE;
-    // 底 + 边（先加，绘制在圆徽与文字之下）
-    const bg = new Node(`${name}_bg`);
-    bg.addComponent(UITransform).setContentSize(spec.cardSize);
-    bg.addComponent(Graphics);
-    card.addChild(bg);
-    // 阶号圆徽（稿 .step：26 圆、11 号字）
-    const badge = UiHelper.createNode(`${name}_step`, new Vec2(-spec.cardSize.width / 2 + 12 + spec.stepSize / 2, 0), new Size(spec.stepSize, spec.stepSize));
-    badge.addComponent(Graphics);
-    badge.addChild(UiHelper.createLabel(`${name}_step_label`, `${step}`, spec.stepText, spec.stepFontSize, new Vec2(), new Size(spec.stepSize, spec.stepSize)));
-    card.addChild(badge);
-    // 名称（圆徽右侧、左对齐）与右侧状态
-    const stateWidth = 56;
-    const textLeft = -spec.cardSize.width / 2 + 12 + spec.stepSize + 10;
-    const nameWidth = spec.cardSize.width - (12 + spec.stepSize + 10) - stateWidth - 12;
-    card.addChild(
-      UiHelper.createLabel(`${name}_label`, label, spec.selectedColor, spec.cardFontSize, new Vec2(textLeft + nameWidth / 2, 0), new Size(nameWidth, spec.cardSize.height), Label.HorizontalAlign.LEFT),
-    );
-    card.addChild(
-      UiHelper.createLabel(`${name}_state`, stateText, spec.activeColor, spec.stateFontSize, new Vec2(spec.cardSize.width / 2 - 12 - stateWidth / 2, 0), new Size(stateWidth, spec.cardSize.height)),
-    );
-    paintGrowthCard(card, spec, activated, selected, stateText);
     card.on(Node.EventType.TOUCH_END, onClick);
     // 按钮点击音（#685）：手写按钮不走 UiHelper.createButton，声音得自己贴一行
     SoundManager.bindClick(card);
@@ -135,6 +146,13 @@ export function paintGrowthCard(
     selected: boolean,
     stateText: string,
   ) {
+    // #1436 批次二：prefab 实例挂了 Card 组件 → 走组件 setState（子件靠 @property 引用，不靠动态名）；
+    // 旧工厂建的卡片没这个组件 → 走下面按 `${card.name}_*` 找子节点的降级路径（绘制逐行一致）
+    const component = card.getComponent(Card);
+    if (component) {
+      component.setState(activated, selected, stateText);
+      return;
+    }
     const bg = card.getChildByName(`${card.name}_bg`)?.getComponent(Graphics);
     if (bg) {
       bg.clear();
