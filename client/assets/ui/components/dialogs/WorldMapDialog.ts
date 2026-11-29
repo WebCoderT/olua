@@ -192,7 +192,9 @@ export default class WorldMapDialog extends BaseDialog {
       if (isAnchor) {
         area.addChild(UiHelper.createLabel(`${entry.mapId}_name`, title, locked ? T.text[4] : node.cityColor,
           node.cityFontSize, new Vec2(x, y + node.cityRadius + 14), node.cityLabelSize));
-        area.addChild(UiHelper.createLabel(`${entry.mapId}_lv`, `Lv.${level} ${worldMapLayout.texts.anchorSuffix.city}`,
+        // 等级行只有 `Lv.N`（#1503）：原先还拼了「主城 / 中立区」的类型后缀，那是配置里写死的词、
+        // 不是数据 —— 用户看图时既对不上自己的地图名，也分不清它从哪来，直接不要。
+        area.addChild(UiHelper.createLabel(`${entry.mapId}_lv`, `Lv.${level}`,
           node.cityLvColor, node.cityLvFontSize, new Vec2(x, y - node.cityRadius - 6), node.cityLvLabelSize));
       } else {
         area.addChild(UiHelper.createLabel(`${entry.mapId}_name`, title, locked ? T.text[4] : node.nameColor,

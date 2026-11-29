@@ -108,8 +108,6 @@ export const worldMapLayout = {
     bossCardTitle: "Boss",
     /** 聚合卡等级行（{min} / {max} 由快照等级代入；区间内 min === max 时只显示一个） */
     levelRange: "Lv.{min} ~ {max}",
-    /** 锚点等级行后缀（主城 / 中立区） */
-    anchorSuffix: { city: "主城", hub: "中立区" },
     /** 节点大字显示时从快照 label 剥掉的类型后缀（label 形如「洛阳(主城)」） */
     stripSuffixes: ["(主城)", "(新手村)", "(中立区)"],
   },
