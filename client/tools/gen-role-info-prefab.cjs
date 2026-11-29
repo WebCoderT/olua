@@ -189,6 +189,13 @@ class PrefabBuilder {
     this.compPrefabSlots.push(id);
     return id;
   }
+  /**
+   * 自绘组件（VectorPlate / FillRect / FillCircle）的节点一律**显式烘一个 cc.Graphics**
+   *
+   * 这三个组件都是 `getComponent(Graphics) ?? addComponent(Graphics)`；不烘的话，
+   * 编辑器打开 prefab 时 `addComponent` 会真的往资产里加组件 —— 用户什么都没改，
+   * prefab 先变脏（#1494 那次「每次开就脏工作区」的同一类体验问题）。
+   */
   /** 底板（VectorPlate）：字段全走类默认值 = configs/layout/dialogs/frame.dialogFrame.panel */
   vectorPlate(nodeId) {
     const id = this.add({
@@ -469,8 +476,9 @@ class PrefabBuilder {
   // 真底板（DiaogFrame 用的是同一个组件，所以编辑器里看到的就是运行时那张板）
   const plate = b.node("preview_plate", preview, [], [], 0, 0);
   const plateUt = b.uiTransform(PANEL.width, PANEL.height, plate);
+  const plateGfx = b.graphics(plate);
   const plateComp = b.vectorPlate(plate);
-  b.objs[plate]._components = [{ __id__: plateUt }, { __id__: plateComp }];
+  b.objs[plate]._components = [{ __id__: plateUt }, { __id__: plateGfx }, { __id__: plateComp }];
   previewChildren.push(plate);
 
   // 标题 / 眉题 / 关闭键 / 短金线（几何 = DialogFrame.relayout 在 660×520 下的取值）
@@ -495,15 +503,17 @@ class PrefabBuilder {
 
   const titleRule = b.node("preview_title_rule", preview, [], [], 0, 216);
   const titleRuleUt = b.uiTransform(44, 1, titleRule);
+  const titleRuleGfx = b.graphics(titleRule);
   const titleRuleComp = b.fillRect(titleRule, GOLD_3);
-  b.objs[titleRule]._components = [{ __id__: titleRuleUt }, { __id__: titleRuleComp }];
+  b.objs[titleRule]._components = [{ __id__: titleRuleUt }, { __id__: titleRuleGfx }, { __id__: titleRuleComp }];
   previewChildren.push(titleRule);
 
   // 页脚三件（几何 = dialogFootLayout(660×520)：线 -236、字 -252、两侧各 300 宽、内缘内缩 20）
   const footRule = b.node("preview_foot_rule", preview, [], [], 0, -236);
   const footRuleUt = b.uiTransform(PANEL.width - 40, 1, footRule);
+  const footRuleGfx = b.graphics(footRule);
   const footRuleComp = b.fillRect(footRule, LINE_1);
-  b.objs[footRule]._components = [{ __id__: footRuleUt }, { __id__: footRuleComp }];
+  b.objs[footRule]._components = [{ __id__: footRuleUt }, { __id__: footRuleGfx }, { __id__: footRuleComp }];
   previewChildren.push(footRule);
 
   const footLeft = b.node("preview_foot_left", preview, [], [], -160, -252);
@@ -525,8 +535,9 @@ class PrefabBuilder {
   b.objs[inShowPreview]._components = [{ __id__: inShowPreviewUt }];
   const inShowPlate = b.node("preview_in_show_plate", inShowPreview, [], [], 0, 0);
   const inShowPlateUt = b.uiTransform(140, 300, inShowPlate);
+  const inShowPlateGfx = b.graphics(inShowPlate);
   const inShowPlateComp = b.fillRect(inShowPlate, SURFACE_3);
-  b.objs[inShowPlate]._components = [{ __id__: inShowPlateUt }, { __id__: inShowPlateComp }];
+  b.objs[inShowPlate]._components = [{ __id__: inShowPlateUt }, { __id__: inShowPlateGfx }, { __id__: inShowPlateComp }];
   const inShowHint = b.node("preview_in_show_hint", inShowPreview, [], [], 0, -130);
   const inShowHintUt = b.uiTransform(200, 20, inShowHint);
   const inShowHintLabel = b.label(inShowHint, "内观 · 运行时显示角色立绘", 11, 20, 1, 1, TEXT_4);
@@ -605,8 +616,9 @@ class PrefabBuilder {
     // 行内三件（HORIZONTAL + spacing 10，宽度 10 + 50 + 78 + 2×10 = 158 正好铺满）
     const dotId = b.node("icon", rowId, [], [], -74, 0);
     const dotUt = b.uiTransform(10, 10, dotId);
+    const dotGfx = b.graphics(dotId);
     const dotComp = b.fillCircle(dotId, GOLD_3);
-    b.objs[dotId]._components = [{ __id__: dotUt }, { __id__: dotComp }];
+    b.objs[dotId]._components = [{ __id__: dotUt }, { __id__: dotGfx }, { __id__: dotComp }];
     const nameId = b.node("name", rowId, [], [], -34, 0);
     const nameUt = b.uiTransform(50, ATTR_LIST.rowHeight, nameId);
     const nameLabel = b.label(nameId, labelText, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 0, 1, white);

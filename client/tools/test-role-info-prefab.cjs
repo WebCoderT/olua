@@ -242,6 +242,16 @@ try {
       (compOfNode(rowKids[1], "cc.Label") || { comp: {} }).comp._fontSize === roleAttributeListLayout.rowFontSize);
   }
 
+  // 自绘组件（VectorPlate / FillRect / FillCircle）的节点必须**自带 cc.Graphics**：
+  // 三个组件都是 `getComponent(Graphics) ?? addComponent(Graphics)`，不烘的话编辑器打开 prefab
+  // 就会真往资产里加组件 —— 用户什么都没改，prefab 先变脏（#1494 同类体验问题）。
+  const selfDrawn = ["preview_plate", "preview_title_rule", "preview_foot_rule", "preview_in_show_plate"]
+    .map((name) => nodeOf(name))
+    .concat(listChildren.slice(1).map((id) => nodeIdsOf({ __id__: id })[0]));
+  expect("自绘节点都自带 cc.Graphics（否则编辑器一打开就把 prefab 弄脏）",
+    selfDrawn.every((id) => id > 0 && !!compOfNode(id, "cc.Graphics")),
+    `缺 ${selfDrawn.filter((id) => !compOfNode(id, "cc.Graphics")).length} 处`);
+
   // —— 3 个入口按钮 ——
   console.log("\n— A. 三个入口 —");
   const entries = [
