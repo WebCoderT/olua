@@ -832,7 +832,7 @@ export const routes = {
      */
     resetStock: (id: string) => `/admin/mall/goods/${encodeURIComponent(id)}/stock-reset`,
   },
-  /** adminMap 模块（24 个接口） */
+  /** adminMap 模块（27 个接口） */
   adminMap: {
     /**
      * 地图列表（GET /admin/maps）
@@ -960,6 +960,24 @@ export const routes = {
      * 改怪、改数量、改位置尺寸都走它，入参与新建完全一致。**整份覆盖**而不是分字段：
      */
     updateSpawnArea: (id: string, areaId: string) => `/admin/maps/${encodeURIComponent(id)}/spawn-areas/${encodeURIComponent(areaId)}`,
+    /**
+     * 在地图上放一处传送点（POST /admin/maps/{id}/teleports）
+     *
+     * 管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，
+     */
+    createTeleport: (id: string) => `/admin/maps/${encodeURIComponent(id)}/teleports`,
+    /**
+     * 删除一处传送点（DELETE /admin/maps/{id}/teleports/{teleportRowId}）
+     *
+     * 删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。
+     */
+    deleteTeleport: (id: string, teleportRowId: string) => `/admin/maps/${encodeURIComponent(id)}/teleports/${encodeURIComponent(teleportRowId)}`,
+    /**
+     * 修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图，整份覆盖）（PATCH /admin/maps/{id}/teleports/{teleportRowId}）
+     *
+     * **部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。
+     */
+    updateTeleport: (id: string, teleportRowId: string) => `/admin/maps/${encodeURIComponent(id)}/teleports/${encodeURIComponent(teleportRowId)}`,
     /**
      * 新角色落地地图（#1449）（GET /admin/maps/initial）
      *
@@ -1396,25 +1414,25 @@ export const routes = {
   /** adminTeleport 模块（5 个接口） */
   adminTeleport: {
     /**
-     * 传送点列表（GET /admin/teleports）
+     * 传送点模板列表（GET /admin/teleports）
      *
-     * 分页列出传送点。`keyword` 模糊匹配名字；`mapId` 只看某张图（按所在图筛）。
+     * 分页列出**传送点模板**（可复用的外观）。`keyword` 模糊匹配名字。
      */
     list: "/admin/teleports",
     /**
-     * 新建传送点（POST /admin/teleports）
+     * 新建传送点模板（POST /admin/teleports）
      *
-     * 所在图与目标图都必须是 `maps` 表里存在的行（不存在 → 404 `50032`，与地图详情同一个业务码）。
+     * 只填**外观**：名字 + 素材（`teleport/` 下的图集）+ 可选光效 / 缩放 / 偏移。
      */
     create: "/admin/teleports",
     /**
-     * 删除传送点（DELETE /admin/teleports/{id}）
+     * 删除传送点模板（DELETE /admin/teleports/{id}）
      *
-     * 只删配置行（表演配置，没有玩家数据引用它）。`id` 不存在 → 404（`50052`）。
+     * 只删模板行。**还被地图放置引用时 → 409（`50054`）**：先删那些放置再删模板。
      */
     delete: (id: string) => `/admin/teleports/${encodeURIComponent(id)}`,
     /**
-     * 编辑传送点（PATCH /admin/teleports/{id}）
+     * 编辑传送点模板（PATCH /admin/teleports/{id}）
      *
      * **部分更新**：只改请求体里出现的字段。
      */

@@ -1,7 +1,7 @@
 import { Modal } from "../Modal";
 import { Badge, Button, EmptyState, tableClass, tdClass, thClass, theadClass } from "../ui";
-import { monsterInfo } from "../../api";
-import type { MapCollision, MapDetail, MapNpc, MapSpawnArea } from "../../api";
+import { monsterInfo, mapText } from "../../api";
+import type { MapCollision, MapDetail, MapNpc, MapSpawnArea, MapTeleport } from "../../api";
 import { overflowText, overflowTitle } from "./bounds";
 
 /**
@@ -180,6 +180,85 @@ export function NpcPointsDialog({
 /** 「在图内」单元格：判据来自服务端 `inBounds`（点位没有 overflow 量，只有一个是非） */
 function InBoundsCell({ inBounds }: { inBounds: boolean }) {
   return inBounds ? <Badge tone="jade">在图内</Badge> : <Badge tone="ember">越界</Badge>;
+}
+
+/**
+ * 这张图的传送点清单（服务端 `map_teleports`，#1472）
+ *
+ * 一行 = 一处**放置**：踩在本图某个点上 → 传到某张图的某个落点。外观（素材 / 光效 /
+ * 缩放）不在这里，它归模板（`teleports`），要改去「传送点管理」页 —— 所以表格里只留
+ * 「模板 #id + 模板名」当标识，改外观不会在两张页面各说一遍。
+ *
+ * 坐标一律是世界坐标（库里的口径、客户端消费的口径），与 NPC 点位 / 碰撞盒表格对齐；
+ * 画布上的标记是 Tiled 口径（y 取反）。落点属于**目标图**，所以它的城市名单独写出来。
+ */
+export function TeleportsDialog({
+  open,
+  detail,
+  onEdit,
+  onClose,
+}: {
+  open: boolean;
+  detail: MapDetail | null;
+  /** 点「编辑」：上层打开传送点放置表单 */
+  onEdit: (row: MapTeleport) => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal
+      open={open}
+      title="这张图的传送点"
+      hint="来源：服务端 map_teleports（放置行）。外观在「传送点管理」的模板里改，这里只管「哪一点通向哪张图的哪里」"
+      size="lg"
+      onClose={onClose}
+    >
+      {!detail ? null : detail.teleports.length === 0 ? (
+        <EmptyState
+          title="这张图还没有传送点"
+          description="点页面上的「放置传送点」模式，在图上点一下 → 选模板、选目标图与落点"
+        />
+      ) : (
+        <div className="overflow-x-auto">
+          <table className={tableClass}>
+            <thead className={theadClass}>
+              <tr>
+                <th className={thClass}>#</th>
+                <th className={thClass}>名字</th>
+                <th className={thClass}>模板</th>
+                <th className={thClass}>入口（本图）</th>
+                <th className={thClass}>在图内</th>
+                <th className={thClass}>去向</th>
+                <th className={thClass}>操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              {detail.teleports.map((row) => (
+                <tr key={row.id}>
+                  <td className={tdClass}>{row.id}</td>
+                  <td className={tdClass}>{row.label}</td>
+                  <td className={`${tdClass} legend-num text-ink-4`}>#{row.teleportId}</td>
+                  <td className={`${tdClass} legend-num`}>
+                    ({row.x}, {row.y})
+                  </td>
+                  <td className={tdClass}>
+                    <InBoundsCell inBounds={row.inBounds} />
+                  </td>
+                  <td className={tdClass}>
+                    {mapText(row.toMapId)} <span className="legend-num text-ink-4">({row.toX}, {row.toY})</span>
+                  </td>
+                  <td className={tdClass}>
+                    <Button variant="ghost" onClick={() => onEdit(row)}>
+                      编辑
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Modal>
+  );
 }
 
 /**

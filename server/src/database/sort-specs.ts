@@ -227,13 +227,11 @@ export const LEVEL_SCROLL_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
-/** 传送点列表（#1434）：默认按 id 升序（自增主键，运营按摆放顺序翻页） */
-export const TELEPORT_SORT: SortSpec<"id" | "label" | "mapId" | "toMapId" | "updatedAt"> = {
+/** 传送点模板列表（#1472）：默认按 id 升序（自增主键，运营按创建顺序翻页） */
+export const TELEPORT_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   columns: {
     id: "id",
     label: "label",
-    mapId: "map_id",
-    toMapId: "to_map_id",
     updatedAt: "updated_at",
   },
   default: "id",
