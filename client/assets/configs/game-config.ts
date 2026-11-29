@@ -409,6 +409,25 @@ function rebuildTitleUpgradeChain(): void {
   }
   // 链序缺失的行排最前（SQLite 的 `ORDER BY upgrade_order ASC` 也是 NULL 在前）—— 两端顺序一致
   titleUpgradeChain.sort((a, b) => (a.upgradeOrder ?? -1) - (b.upgradeOrder ?? -1));
+  rebuildTitleWardrobeCatalog();
+}
+
+/**
+ * 称号总览「全部」页签的展示清单（#1428）：titles 表**全量**，不只升级链
+ *
+ * 排序：升级链在前（链序），grant（运营发放）/ unavailable（未放出）渠道按等级号在后。
+ * 非升级链档目前没有获得途径（发放流程未做、佩戴校验也只认升级链），
+ * 总览里按「未获得」压暗展示 —— 只做展示，渠道语义与获得途径以后另开。
+ * 与 `titleUpgradeChain` 一样整表重建、数组引用不变。
+ */
+export const titleWardrobeCatalog: TitleLevelConfig[] = [];
+
+/** 从 titleLevels 重建总览全量清单（rebuildTitleUpgradeChain 末尾调用；**不要**在别处 push） */
+function rebuildTitleWardrobeCatalog(): void {
+  titleWardrobeCatalog.length = 0;
+  titleWardrobeCatalog.push(...titleUpgradeChain);
+  const rest = titleLevels.filter((config) => config.acquireChannel !== "upgrade").sort((a, b) => a.level - b.level);
+  titleWardrobeCatalog.push(...rest);
 }
 
 /**

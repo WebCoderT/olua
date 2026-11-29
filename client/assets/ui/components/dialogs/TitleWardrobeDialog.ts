@@ -1,5 +1,5 @@
 import GameUiHelper from "../../helpers/GameUiHelper";
-import { getTitleLevel, titleAttributeLabels, titleUpgradeChain } from "../../../configs/game-config";
+import { getTitleLevel, titleAttributeLabels, titleUpgradeChain, titleWardrobeCatalog } from "../../../configs/game-config";
 import { titleWardrobeLayout } from "../../../configs/hudLayout";
 import { GrowthWardrobeDialog, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
 import type { TitleLevelConfig } from "../../../types/title";
@@ -17,6 +17,14 @@ export default class TitleWardrobeDialog {
       kind: "title",
       layout: titleWardrobeLayout,
       chain: titleUpgradeChain,
+      // #1428：「全部」页签画 titles 全量（升级链在前，发放/未放出渠道压暗在后）；已获得仍按升级链进度判
+      catalog: titleWardrobeCatalog,
+      ownedOf: (role, item) => {
+        const index = titleUpgradeChain.findIndex((chainItem) => chainItem.level === item.level);
+        if (index < 0) return false; // 非升级链档（发放/未放出）目前没有获得途径
+        const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.level === role.title);
+        return currentIndex >= 0 ? index <= currentIndex : item.level <= role.title;
+      },
       getLevel: getTitleLevel,
       attributeLabels: titleAttributeLabels,
       createAnimation: (config) => GameUiHelper.createTitleAnimation(config as TitleLevelConfig),
