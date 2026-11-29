@@ -1596,6 +1596,70 @@
         }
       }
     },
+    "/roles/{id}/warehouse-op": {
+      "post": {
+        "description": "三个动作共用一条写路径，`action` 区分，字段组合在服务端逐条校验。\n\n**存入 / 取出由服务端找落点**：`deposit` 把背包某一格放进仓库第一个空格（仓库满 20040）；`withdraw` 把仓库某一格放进背包第一个空格（背包满 20012）。绑定与掉落溯源跟着格子走。\n\n**整理只验守恒**：`tidy` 传操作后的完整仓库内容（稀疏格子），服务端只校验「网格形状不变 + 同 id 总件数不变 + 单格不超过 maxStack」—— 多一件少一件都会被拒。存取不动装备槽位（穿戴只能从背包走），因此不重算战斗属性。\n\n失败路径：20040 仓库满 / 20041 目标格为空或整理排布与库里对不上 / 20012 背包满（取出时）；乐观锁语义与 bag-op 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.warehouseOp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseOpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "操作后的角色（含背包 / 仓库 / 修订号）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WarehouseOpResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "仓库操作：存入 / 取出 / 整理（#1410）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WarehouseOpResultDto"
+        }
+      }
+    },
     "/admin/auth/register": {
       "post": {
         "description": "注册许可由两件配置决定：配了 `ADMIN_REGISTER_CODE` 就必须带对注册码；没配则要求 `ADMIN_REGISTER_OPEN=true`（**默认关闭** —— 忘记配注册码不该等于人人可开后台）。**第一个**注册的管理员自动成为超级管理员，之后注册的一律是普通管理员。\n\n**注册会写操作日志**（#884）：这条接口是公开的、走不了「已认证管理员」那套拦截器，所以注册路径自己记 —— 成功记下账号 / 角色（首个为 SUPER）/ 来源 IP / UA，失败记下原因。「第一个 SUPER 是谁开的」必须能查。\n\n---\n\n**鉴权**：无需令牌，公开接口。",
@@ -22286,6 +22350,128 @@
           "revision"
         ]
       },
+      "WarehouseOpResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "action": {
+            "type": "string",
+            "description": "本次执行的动作",
+            "enum": [
+              "deposit",
+              "withdraw",
+              "tidy"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "action"
+        ]
+      },
+      "WarehouseOpDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "动作",
+            "enum": [
+              "deposit",
+              "withdraw",
+              "tidy"
+            ],
+            "example": "deposit"
+          },
+          "row": {
+            "type": "number",
+            "description": "背包行（deposit）或仓库行（withdraw）",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "col": {
+            "type": "number",
+            "description": "背包列（deposit）或仓库列（withdraw）",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "cells": {
+            "description": "操作后的仓库内容（tidy；稀疏格子，只报有东西的格子）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BagOpCellDto"
+            }
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "action",
+          "revision"
+        ]
+      },
       "AdminDto": {
         "type": "object",
         "properties": {
@@ -30264,7 +30450,8 @@
               "skill",
               "announcement",
               "autoRecycle",
-              "autoUse"
+              "autoUse",
+              "warehouse"
             ]
           },
           "updatedAt": {
@@ -30348,7 +30535,8 @@
               "skill",
               "announcement",
               "autoRecycle",
-              "autoUse"
+              "autoUse",
+              "warehouse"
             ]
           }
         },
@@ -30449,7 +30637,8 @@
               "skill",
               "announcement",
               "autoRecycle",
-              "autoUse"
+              "autoUse",
+              "warehouse"
             ]
           }
         }

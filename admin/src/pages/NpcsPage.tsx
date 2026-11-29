@@ -54,6 +54,7 @@ const NPC_FEATURE_LABELS: Record<Npc["feature"], string> = {
   announcement: "公告板",
   autoRecycle: "自动回收",
   autoUse: "自动使用",
+  warehouse: "仓库",
 };
 
 /** 新建表单初值（id / label 必填，其余给合法缺省） */

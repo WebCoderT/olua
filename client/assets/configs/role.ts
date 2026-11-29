@@ -216,6 +216,13 @@ roleInfoPositions.set(RELATION_SHIP.BROTHER, new Vec2());
 export const bagRow = 7; // 7行
 export const bagCol = 11; // 11列
 
+/**
+ * 仓库行数与列数（#1410）：格子总数是背包的 4 倍（7×11×4 = 308 = 28×11），弹窗内滚动查看。
+ * 尺寸是客户端配置、服务端不认识（存档收权按「内容取库里、尺寸取客户端」适配，#1410）。
+ */
+export const warehouseRow = 28; // 28 行
+export const warehouseCol = 11; // 11 列
+
 /** 初始快捷键配置（5 格 = 数字键 1~5；#597 起服务端建号发空数组，这里只给读档补齐与测试用） */
 export const initialShortcutKeys: NeedSetShortcutKeyConfig[] = [
   { label: "1", key: 49, skillId: null },

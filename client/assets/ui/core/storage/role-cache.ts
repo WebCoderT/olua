@@ -2,7 +2,7 @@ import { sys } from "cc";
 import RoleSync from "../../utils/net/RoleSync";
 import Session from "../../utils/net/Session";
 import { Role } from "../../../entities/Role";
-import { initialShortcutKeys, bagRow, bagCol } from "../../../configs/role";
+import { initialShortcutKeys, bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import { BagCell, EQUIPMENT_TYPE, getGoodCount, Goods } from "../../../types/good";
 import { NeedSetShortcutKeyConfig } from "../../../types/role";
 import MpHelper from "../../utils/battle/MpHelper";
@@ -270,6 +270,8 @@ export default class RoleCache {
     // 背包尺寸对齐当前配置：旧存档的行/列数可能不是 bagRow × bagCol —— 尺寸不符时整理与拖动会按存档尺寸铺回，
     // 而界面格子是按当前配置生成的，两边对不上就会出现「物品铺进界面没有的格子」（见 configs/items.normalizeBagGrid）
     role.bag = normalizeBagGrid(role.bag, bagRow, bagCol);
+    // 仓库尺寸对齐（#1410）：同一条口径 —— 服务端也按「内容取库里、尺寸取客户端」适配仓库（存档同步链路）
+    role.warehouse = normalizeBagGrid(role.warehouse, warehouseRow, warehouseCol);
     const saved: NeedSetShortcutKeyConfig[] = Array.isArray(role.shortcutKeys) ? role.shortcutKeys : [];
     role.shortcutKeys = initialShortcutKeys.map((config) => {
       const exist = saved.find((i) => i.key === config.key);

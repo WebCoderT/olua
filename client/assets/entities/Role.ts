@@ -5,7 +5,7 @@ import { AttrPointKey, NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, SEX
 import { SkillId } from "../types/skill";
 import { MapId } from "../types/map";
 import type { GuideProgress } from "../types/guide";
-import { bagCol, bagRow, defaultRoleSpeedRate } from "../configs/role";
+import { bagCol, bagRow, defaultRoleSpeedRate, warehouseCol, warehouseRow } from "../configs/role";
 
 /**
  * 角色实体
@@ -72,6 +72,8 @@ export class Role implements BattleAttributes {
   mpRecoverAccumulator: number = 0;
   /** 背包：格子只存物品 key 与数量（BagCell），物品数据经 configs/items 实时解析 */
   bag: Array<Array<BagCell | null>>;
+  /** 仓库（#1410）：与背包同形状的网格（尺寸见 configs/role 的 warehouseRow/warehouseCol），存取走 warehouse-op */
+  warehouse: Array<Array<BagCell | null>>;
   combat: number = 0;
   /** 战魂等级（0 = 未激活；升级消耗绑定元宝，见 configs/soul；属性加成由服务端重算（roleUpdate 帧下发），也是地图 soulOfWar 进入条件） */
   soulOfWar: number = 0;
@@ -176,6 +178,15 @@ export class Role implements BattleAttributes {
       this.bag[row] = [];
       for (let col = 0; col < bagCol; col++) {
         this.bag[row][col] = null;
+      }
+    }
+
+    // 初始化空仓库（#1410，尺寸是背包的 4 倍；老存档由 ensureRoleDefaults 按当前配置对齐）
+    this.warehouse = [];
+    for (let row = 0; row < warehouseRow; row++) {
+      this.warehouse[row] = [];
+      for (let col = 0; col < warehouseCol; col++) {
+        this.warehouse[row][col] = null;
       }
     }
   }
