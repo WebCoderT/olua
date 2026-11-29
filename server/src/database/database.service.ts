@@ -1120,22 +1120,24 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       );
       CREATE INDEX IF NOT EXISTS idx_map_teleports_map ON map_teleports (map_id);
       -- 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置
-      -- 画布逻辑坐标 760×470，原点左上、y 轴向上（与地图世界坐标同一惯例）；
+      -- 画布逻辑坐标 760×560，原点左上、y 轴向上（与地图世界坐标同一惯例）；
       -- 没摆的图不出现在客户端世界地图弹窗里
       CREATE TABLE IF NOT EXISTS world_map_nodes (
         map_id     TEXT    PRIMARY KEY,
         x          REAL    NOT NULL DEFAULT 380,
-        y          REAL    NOT NULL DEFAULT 235,
+        y          REAL    NOT NULL DEFAULT 280,
         updated_at INTEGER NOT NULL DEFAULT 0
       );
       -- 世界地图连线（#1470）：图与图之间的一条线 = 传送关系（触发逻辑归地图模块，后续接）
       -- 线是无向的：两端按字典序归一化存储（from < to），同一对图只允许一条线
+      -- curve（#1495）：弧度 = 控制点相对中点的垂直偏移（画布单位，正 = 沿 from→to 左手侧）
       CREATE TABLE IF NOT EXISTS world_map_edges (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         from_map_id TEXT    NOT NULL,
         to_map_id   TEXT    NOT NULL,
         style       TEXT    NOT NULL DEFAULT 'solid',
-        updated_at  INTEGER NOT NULL DEFAULT 0
+        updated_at  INTEGER NOT NULL DEFAULT 0,
+        curve       REAL    NOT NULL DEFAULT 0
       );
       CREATE UNIQUE INDEX IF NOT EXISTS idx_world_map_edges_pair ON world_map_edges (from_map_id, to_map_id);
       -- 怪物基础数据（#258）：主键是怪物 key（configs/monster 的关联键），清单固定不可增删行；
@@ -2009,6 +2011,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 传送点动画帧文件（#1439）：存量库补列（空 = 不播，不改任何既有行为）。
     // #1472 之后 effect 属新结构，这里是「从 #1439 之前的老库一路升上来」的兜底
     this.ensureColumn("teleports", "effect", "TEXT NOT NULL DEFAULT ''");
+    // 世界地图连线弧度（#1495）：存量库补列，默认 0 = 直线（不改任何既有线形）
+    this.ensureColumn("world_map_edges", "curve", "REAL NOT NULL DEFAULT 0");
     // 传送点拆两层的收尾（#1472）：老表的放置行搬进 map_teleports，并留一条默认模板
     // —— 老数据没有「素材 / 缩放」的概念，新列全部取缺省（空 = 不显示，行为不变）。
     // 搬完删 legacy 表，所以这段只会跑一次（再启动时 hasTable 为 false）

@@ -2257,6 +2257,8 @@ export function applyWorldMapRows(nodeRows: WorldMapNodeRow[], edgeRows: WorldMa
       fromMapId: row.fromMapId,
       toMapId: row.toMapId,
       style: row.style === "dashed" ? "dashed" : "solid",
+      // 弧度（#1495）：控制点相对中点的垂直偏移，0 = 直线；老服务端没这段就按直线画
+      curve: Number(row.curve) || 0,
       updatedAt: Number(row.updatedAt) || 0,
     });
   }

@@ -59,17 +59,32 @@ export class WorldMapRepository {
 
   insertEdge(row: WorldMapEdgeRow): number {
     return this.db.insertReturningId(
-      "INSERT INTO world_map_edges (from_map_id, to_map_id, style, updated_at) VALUES (?, ?, ?, ?)",
-      [row.from_map_id, row.to_map_id, row.style, row.updated_at],
+      "INSERT INTO world_map_edges (from_map_id, to_map_id, style, updated_at, curve) VALUES (?, ?, ?, ?, ?)",
+      [row.from_map_id, row.to_map_id, row.style, row.updated_at, row.curve],
     );
   }
 
-  updateEdgeStyle(id: number, style: string, updatedAt: number): { changes: number } {
-    return this.db.execute("UPDATE world_map_edges SET style = ?, updated_at = ? WHERE id = ?", [
-      style,
-      updatedAt,
-      id,
-    ]);
+  /**
+   * 部分更新连线（#1495：线型与弧度各自独立改，没给的字段保持原值）
+   *
+   * 不能写成 `SET style = ?, curve = ?` 再把缺的填当前值 —— curve = 0 是合法值
+   * （直线），用「没给就查一次当前值」多一次往返、还多一个并发窗口。
+   */
+  updateEdge(id: number, patch: { style?: string; curve?: number }, updatedAt: number): { changes: number } {
+    const sets: string[] = [];
+    const params: (string | number)[] = [];
+    if (patch.style !== undefined) {
+      sets.push("style = ?");
+      params.push(patch.style);
+    }
+    if (patch.curve !== undefined) {
+      sets.push("curve = ?");
+      params.push(patch.curve);
+    }
+    if (sets.length === 0) return { changes: 0 };
+    sets.push("updated_at = ?");
+    params.push(updatedAt, id);
+    return this.db.execute(`UPDATE world_map_edges SET ${sets.join(", ")} WHERE id = ?`, params);
   }
 
   removeEdge(id: number): { changes: number } {

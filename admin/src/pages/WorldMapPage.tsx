@@ -14,10 +14,12 @@ import { toastSuccess } from "../store/toast";
  * 画布逻辑坐标 **760×560（原点左上、y 轴向上）** 与客户端弹窗同一口径 —— 存储的 y
  * 在 SVG 里翻转绘制（y′ = 560 − y），提交时把指针坐标除回缩放比再翻回来。
  *
- * 交互三条路（写操作走 upsert / 单点接口，松手即存）：
+ * 交互四条路（写操作走 upsert / 单点接口，松手即存）：
  * - **摆 / 挪**：右侧清单点「摆上画布」落在画布中心；画布上拖节点挪位，松手 PUT；
  * - **连线**：先选线型（实线 / 虚线），点「连线模式」，依次点两个节点生成一条线；
  *   线是无向的，A→B 与 B→A 是同一条（服务端归一化 + 唯一索引）；
+ * - **调弧度**（#1495）：点线选中 → 线上出现橙色控制柄 → 拖它把线拉成弧（二次贝塞尔，
+ *   存的是控制点相对中点的垂直偏移 `curve`，节点挪位时线形自动跟随）；工具条「拉直」归零；
  * - **删**：点节点 / 点线选中，工具条给删除动作。删节点会级联删它的连线。
  *
  * 连线 = 传送关系的占位（#1470 拍板先留线，触发逻辑归地图模块后续接）。
@@ -30,8 +32,44 @@ const CANVAS_H = 560;
 /** 节点半径（画布单位） */
 const NODE_R = 9;
 
+/** 弧度上限（与服务端 WORLD_MAP_EDGE_CURVE_LIMIT 同值；两端各写一份是因为不共享代码） */
+const CURVE_LIMIT = 400;
+
 /** 拖拽预览（mapId → 拖拽中的逻辑坐标；松手提交后清掉，库里值顶上来） */
 type DragPreview = Record<string, { x: number; y: number }>;
+
+/**
+ * 连线几何（#1495）——「中点 + 左手法线 × curve」
+ *
+ * **在画布逻辑坐标里算**（y 向上，与服务端 `curve` 的定义、客户端
+ * `ui/utils/layout/worldMapCurve` 同口径），绘制时才把 y 翻成 SVG 的向下。
+ * 两边各写一份是因为管理端与客户端不共享代码；公式改一处必须同步另一处。
+ */
+function edgeGeometry(a: { x: number; y: number }, b: { x: number; y: number }, curve: number) {
+  const midX = (a.x + b.x) / 2;
+  const midY = (a.y + b.y) / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy);
+  const nx = len > 1e-6 ? -dy / len : 0;
+  const ny = len > 1e-6 ? dx / len : 0;
+  return { midX, midY, nx, ny, len, cx: midX + nx * curve, cy: midY + ny * curve };
+}
+
+/** 二次贝塞尔 path（画布逻辑坐标 → SVG 坐标，y 翻转） */
+function edgePath(a: { x: number; y: number }, b: { x: number; y: number }, curve: number): string {
+  const g = edgeGeometry(a, b, curve);
+  return `M ${a.x} ${CANVAS_H - a.y} Q ${g.cx} ${CANVAS_H - g.cy} ${b.x} ${CANVAS_H - b.y}`;
+}
+
+/** 指针位置在法线上的投影 = 新的 curve（直觉：往左手法线方向拖多少，弧就鼓多少） */
+function curveFromPoint(
+  point: { x: number; y: number },
+  geom: { midX: number; midY: number; nx: number; ny: number },
+): number {
+  const raw = (point.x - geom.midX) * geom.nx + (point.y - geom.midY) * geom.ny;
+  return Math.max(-CURVE_LIMIT, Math.min(CURVE_LIMIT, raw));
+}
 
 export function WorldMapPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -48,9 +86,13 @@ export function WorldMapPage() {
   const [selectedEdgeId, setSelectedEdgeId] = useState<number | null>(null);
   const [removingNodeId, setRemovingNodeId] = useState<string | null>(null);
   const [dragPreview, setDragPreview] = useState<DragPreview>({});
+  /** 弧度拖拽预览（edgeId → 拖拽中的 curve；松手提交后清掉，库里值顶上来） */
+  const [curvePreview, setCurvePreview] = useState<Record<number, number>>({});
   const svgRef = useRef<SVGSVGElement | null>(null);
   /** 拖拽中的一笔（只记起点，跟手坐标进 dragPreview；松手才提交） */
   const dragRef = useRef<{ mapId: string; origin: { x: number; y: number } } | null>(null);
+  /** 正在拖的弧度控制柄（记这条线的中点与法线，指针投影成新 curve） */
+  const curveDragRef = useRef<{ edgeId: number; midX: number; midY: number; nx: number; ny: number } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -145,8 +187,29 @@ export function WorldMapPage() {
     [canWrite, connectMode],
   );
 
+  /** 按下弧度控制柄：记这条线的中点与法线，之后指针位置投影成新 curve（#1495） */
+  const startCurveDrag = useCallback(
+    (event: ReactPointerEvent, edge: WorldMapEdge, geom: { midX: number; midY: number; nx: number; ny: number }) => {
+      if (!canWrite || connectMode) return;
+      event.stopPropagation();
+      (event.target as Element).setPointerCapture?.(event.pointerId);
+      curveDragRef.current = { edgeId: edge.id, midX: geom.midX, midY: geom.midY, nx: geom.nx, ny: geom.ny };
+      setSelectedEdgeId(edge.id);
+      setSelectedNodeId(null);
+    },
+    [canWrite, connectMode],
+  );
+
   const onPointerMove = useCallback(
     (event: ReactPointerEvent) => {
+      // 拖弧度控制柄：只更新这一条线的 curve 预览
+      const curveDrag = curveDragRef.current;
+      if (curveDrag) {
+        const point = toCanvasPoint(event);
+        if (!point) return;
+        setCurvePreview((prev) => ({ ...prev, [curveDrag.edgeId]: curveFromPoint(point, curveDrag) }));
+        return;
+      }
       const drag = dragRef.current;
       if (!drag) return;
       const point = toCanvasPoint(event);
@@ -156,7 +219,32 @@ export function WorldMapPage() {
     [toCanvasPoint],
   );
 
+  /** 提交弧度（松手调用；成败都清预览，库值或错误提示顶上来） */
+  const commitCurve = useCallback(
+    async (edgeId: number, curve: number) => {
+      setCurvePreview((prev) => {
+        const next = { ...prev };
+        delete next[edgeId];
+        return next;
+      });
+      try {
+        await worldMapApi.updateEdge(String(edgeId), { curve });
+        await load();
+      } catch {
+        await load();
+      }
+    },
+    [load],
+  );
+
   const endDrag = useCallback(() => {
+    const curveDrag = curveDragRef.current;
+    if (curveDrag) {
+      curveDragRef.current = null;
+      const next = curvePreviewRef.current[curveDrag.edgeId];
+      if (next !== undefined) void commitCurve(curveDrag.edgeId, next);
+      return;
+    }
     const drag = dragRef.current;
     dragRef.current = null;
     if (!drag) return;
@@ -174,7 +262,7 @@ export function WorldMapPage() {
     }
     void commitNode(drag.mapId, preview.x, preview.y, `「${mapLabel(drag.mapId)}」已挪位`);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dragPreview, commitNode, mapLabel]);
+  }, [dragPreview, commitNode, commitCurve, mapLabel]);
 
   /** endDrag 里读当前预览（dragPreview 闭包快照；拖拽期间每帧都在变） */
   function dragRefPreviewOf(mapId: string) {
@@ -182,6 +270,8 @@ export function WorldMapPage() {
   }
   const dragPreviewRef = useRef<DragPreview>({});
   dragPreviewRef.current = dragPreview;
+  const curvePreviewRef = useRef<Record<number, number>>({});
+  curvePreviewRef.current = curvePreview;
 
   /** 点节点：普通模式 = 选中（看删除动作）；连线模式 = 依次点两个节点生成一条线 */
   const onNodeClick = useCallback(
@@ -263,12 +353,14 @@ export function WorldMapPage() {
   const loading = nodes === null;
   const selectedEdge = (edges ?? []).find((e) => e.id === selectedEdgeId) ?? null;
   const selectedNode = selectedNodeId ? (nodes ?? []).find((n) => n.mapId === selectedNodeId) ?? null : null;
+  /** 这条线现在该按多大弧度画（拖拽预览优先，库里值兜底） */
+  const curveOf = (edge: WorldMapEdge) => curvePreview[edge.id] ?? edge.curve ?? 0;
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <PageHeader
         title="世界地图"
-        description="把库里的地图摆上世界地图画布、图与图之间连线（线 = 传送关系，传送逻辑后续接）；实线 / 虚线两种线型，保存即下发客户端世界地图弹窗。"
+        description="把库里的地图摆上世界地图画布、图与图之间连线（线 = 传送关系，传送逻辑后续接）；实线 / 虚线两种线型，选中线拖中点控制柄可调弧度，保存即下发客户端世界地图弹窗。"
       />
 
       <div className="flex flex-col gap-4 xl:flex-row">
@@ -306,10 +398,18 @@ export function WorldMapPage() {
             {selectedEdge ? (
               <>
                 <Badge tone="gold">
-                  线 {selectedEdge.fromMapId} ↔ {selectedEdge.toMapId}（{selectedEdge.style === "solid" ? "实线" : "虚线"}）
+                  线 {selectedEdge.fromMapId} ↔ {selectedEdge.toMapId}（{selectedEdge.style === "solid" ? "实线" : "虚线"} ·{" "}
+                  {curveOf(selectedEdge) === 0 ? "直线" : `弧度 ${Math.round(curveOf(selectedEdge))}`}）
                 </Badge>
                 <Button variant="ghost" disabled={!canWrite} onClick={() => void toggleEdgeStyle(selectedEdge)}>
                   切换线型
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={!canWrite || curveOf(selectedEdge) === 0}
+                  onClick={() => void commitCurve(selectedEdge.id, 0)}
+                >
+                  拉直
                 </Button>
                 <Button variant="ghost" disabled={!canWrite} onClick={() => void removeEdge(selectedEdge)}>
                   删线
@@ -365,7 +465,7 @@ export function WorldMapPage() {
                 ))}
               </g>
 
-              {/* 连线（画在节点下面；点热区用一条透明的宽线盖在上面） */}
+              {/* 连线（画在节点下面；二次贝塞尔，curve = 0 时退化成直线；点热区用一条透明的宽线盖在上面） */}
               <g>
                 {(edges ?? []).map((edge) => {
                   const a = nodeOf(edge.fromMapId);
@@ -373,12 +473,10 @@ export function WorldMapPage() {
                   if (!a || !b) return null;
                   const selected = edge.id === selectedEdgeId;
                   return (
-                    <line
+                    <path
                       key={`e${edge.id}`}
-                      x1={a.x}
-                      y1={CANVAS_H - a.y}
-                      x2={b.x}
-                      y2={CANVAS_H - b.y}
+                      d={edgePath(a, b, curveOf(edge))}
+                      fill="none"
                       stroke={selected ? "var(--color-ember-hi)" : "var(--color-gold-dim)"}
                       strokeWidth={selected ? 2.5 : 1.6}
                       strokeDasharray={edge.style === "dashed" ? "7 5" : undefined}
@@ -392,12 +490,10 @@ export function WorldMapPage() {
                   const b = nodeOf(edge.toMapId);
                   if (!a || !b) return null;
                   return (
-                    <line
+                    <path
                       key={`eh${edge.id}`}
-                      x1={a.x}
-                      y1={CANVAS_H - a.y}
-                      x2={b.x}
-                      y2={CANVAS_H - b.y}
+                      d={edgePath(a, b, curveOf(edge))}
+                      fill="none"
                       stroke="transparent"
                       strokeWidth={14}
                       style={{ cursor: canWrite && !connectMode ? "pointer" : "default" }}
@@ -450,6 +546,37 @@ export function WorldMapPage() {
                 })}
               </g>
 
+              {/*
+                弧度控制柄（#1495）：选中一条线后出现在线上（curve = 0 时就是中点）。
+                横向拖拽 = 在法线方向投影出新 curve；控制柄永远压在节点层之上，避免被圆点盖住点不中。
+              */}
+              {(() => {
+                // 只读角色不显示控制柄：拖不动却看得见，只会让人以为页面卡了
+                if (!canWrite || !selectedEdge) return null;
+                const a = nodeOf(selectedEdge.fromMapId);
+                const b = nodeOf(selectedEdge.toMapId);
+                if (!a || !b) return null;
+                const geom = edgeGeometry(a, b, curveOf(selectedEdge));
+                const handleY = CANVAS_H - geom.cy;
+                return (
+                  <g
+                    style={{ cursor: canWrite && !connectMode ? "grab" : "pointer" }}
+                    onPointerDown={(event) => startCurveDrag(event, selectedEdge, geom)}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <circle cx={geom.cx} cy={handleY} r={13} fill="transparent" />
+                    <circle
+                      cx={geom.cx}
+                      cy={handleY}
+                      r={5}
+                      fill="var(--color-ember-hi)"
+                      stroke="var(--color-surface-1)"
+                      strokeWidth={1.5}
+                    />
+                  </g>
+                );
+              })()}
+
               {/* 空画布提示 */}
               {(nodes ?? []).length === 0 ? (
                 <text x={CANVAS_W / 2} y={CANVAS_H / 2} textAnchor="middle" fontSize={14} fill="var(--color-ink-5)">
@@ -459,7 +586,8 @@ export function WorldMapPage() {
             </svg>
           </div>
           <p className="mt-2 text-xs text-ink-5">
-            坐标口径：原点左上、y 轴向上（760×560）。实线 / 虚线只是线型；连线表示两图之间有传送关系，踩点传送归地图模块（后续接）。
+            坐标口径：原点左上、y 轴向上（760×560）。实线 / 虚线只是线型；选中一条线后拖它身上的橙色控制柄可以调弧度（拖回中点附近 = 直线）。
+            连线表示两图之间有传送关系，踩点传送归地图模块（后续接）。
           </p>
         </Card>
 
