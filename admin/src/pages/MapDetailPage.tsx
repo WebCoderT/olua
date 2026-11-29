@@ -130,7 +130,7 @@ export function MapDetailPage() {
   const [focusArea, setFocusArea] = useState<number | undefined>(undefined);
   const [focusNpc, setFocusNpc] = useState<number | undefined>(undefined);
   const [focusCollision, setFocusCollision] = useState<number | undefined>(undefined);
-  /** 放大地图（密集的图在 620px 宽下标签会挤，这里给到 1024） */
+  /** 放大地图（内嵌画布已占满卡片宽度，弹窗再按视口高度给一版更大的，看密集标签用） */
   const [zoomed, setZoomed] = useState(false);
   /** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点（#672 从「绘制开关」扩成四态） */
   const [mode, setMode] = useState<CanvasMode>("view");
