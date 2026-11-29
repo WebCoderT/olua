@@ -1,11 +1,11 @@
-import { _decorator, Color, Component, Graphics, Label, Node, Prefab, Size, Sprite, SpriteFrame, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
 import { mapPreviewDialogLayout } from "../../../configs/layout/dialogs/world";
 import { fitContain } from "../../utils/layout/fit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
- * 小地图弹窗**本体**组件（预览图 + 三层绘制层 + 提示行）
+ * 小地图弹窗**本体**组件（视口 + 预览图 + 三层绘制层 + 提示行）
  *
  * 本体是 `ui/prefabs/dialogs/MapPreviewDialog.prefab`（改版式在 Cocos 编辑器里改），由 Game 场景的
  * `Game.mapPreviewDialogPrefab` 静态注入（与 DialogFrame / NpcDialog 同一套，不走 resources.load）。
@@ -20,6 +20,15 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 横向或竖向**至少顶满一侧**（#1494：旧框 680×330 比可用区矮 90，图只占 64% 宽 + 下方留大片空）。
  * 三层绘制层与预览图同尺寸 —— 它们的坐标换算本来就按自身 contentSize 走（见 MapPreviewDialog
  * 的 createPreviewMapper），尺寸一变自然对齐。
+ *
+ * ## 视口与缩放（#1506）
+ * `viewport` 是固定尺寸的裁剪窗（Mask 由 `ensureClip` 在运行时补挂 —— prefab 只烘节点，
+ * 不猜引擎的 Mask 默认类型枚举，与 SmallMap 同一约定）；`preview` 是它的子节点，缩放/平移
+ * 直接改 preview 的 `scale` / `position`：
+ * - 放大后图溢出视口的部分被 Mask 裁掉，不会盖到标题栏/页脚；
+ * - 平移夹取（`clampPan`）：图比视口小的方向居中不动，比视口大的方向最多拖到图边贴住视口边。
+ * 缩放本身由弹窗驱动（滚轮 / 拖拽手势在 MapPreviewDialog，因为要区分「点击寻路」与「拖拽平移」），
+ * 这里只提供状态与几何约束；`onViewChanged` 供弹窗在视图变化后重排 NPC 名字、立即重绘点位。
  *
  * 提示行不写死 y：图高随比例变，`hintInset` 是「提示行中心离图底边的距离」，每次定尺寸都重算，
  * 永远贴着自己的图（#1494 之前固定 -108，图变矮/变高就会浮在图内或图外）。
@@ -38,7 +47,10 @@ export default class MapPreviewBody extends Component {
     return MapPreviewBody.prefab;
   }
 
-  /** 预览图节点（Sprite，CUSTOM 尺寸；点击换算与三层绘制都以它为准） */
+  /** 裁剪视口（固定尺寸；预览图的父节点，Mask 由 ensureClip 运行时补挂） */
+  @property({ type: Node })
+  public viewport: Node | null = null;
+  /** 预览图节点（Sprite，CUSTOM 尺寸；点击换算与三层绘制都以它为准，缩放/平移也作用在它身上） */
   @property({ type: Node })
   public preview: Node | null = null;
   /** 预览图的 Sprite（贴图装载后由 applyFrame 写入） */
@@ -50,7 +62,7 @@ export default class MapPreviewBody extends Component {
   /** 动态点位层（角色黑点 + 怪物红点，按刷新间隔整体重绘） */
   @property({ type: Graphics })
   public dotsLayer: Graphics | null = null;
-  /** 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；尺寸变化后由弹窗重建） */
+  /** 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；尺寸或缩放变化后由弹窗重建） */
   @property({ type: Node })
   public markerLayer: Node | null = null;
   /** 底部操作提示（文案由弹窗按 configs 写入） */
@@ -59,13 +71,13 @@ export default class MapPreviewBody extends Component {
 
   //#region 几何（prefab 为准；缺省值 = configs，改造期旧读数零行为变化）
 
-  /** 预览区中心（相对弹窗中心） */
+  /** 预览区（= 视口）中心（相对弹窗中心） */
   @property
   public previewY: number = mapPreviewDialogLayout.preview.position.y;
-  /** 预览区最大宽（图片按比例 contain 进这块框） */
+  /** 预览区最大宽（图片按比例 contain 进这块框；同时是视口宽） */
   @property
   public previewMaxWidth: number = mapPreviewDialogLayout.preview.maxSize.width;
-  /** 预览区最大高 */
+  /** 预览区最大高（同时是视口高） */
   @property
   public previewMaxHeight: number = mapPreviewDialogLayout.preview.maxSize.height;
   /** 提示行中心离预览图底边的距离（图高随比例变，位置每次定尺寸重算） */
@@ -83,9 +95,31 @@ export default class MapPreviewBody extends Component {
 
   //#endregion
 
+  //#region 缩放（#1506；缺省值 = configs.zoom）
+
+  /** 缩放下限（1 = fitContain 后的初始视图） */
+  @property
+  public zoomMin: number = mapPreviewDialogLayout.zoom.min;
+  /** 缩放上限 */
+  @property
+  public zoomMax: number = mapPreviewDialogLayout.zoom.max;
+  /** 滚轮一格的增量（乘以当前 zoom） */
+  @property
+  public zoomStep: number = mapPreviewDialogLayout.zoom.step;
+
+  //#endregion
+
+  /** 视图（缩放/平移）变化后的回调：弹窗用它重排 NPC 名字、立即重绘动态点位 */
+  public onViewChanged: (() => void) | null = null;
+
   /** 当前预览区实际尺寸（未装图时 = 最大框；宽高分开存，避免依赖 Size 的可变 API） */
   private currentWidth = mapPreviewDialogLayout.preview.maxSize.width;
   private currentHeight = mapPreviewDialogLayout.preview.maxSize.height;
+  /** 当前缩放倍数（1 = 初始视图） */
+  private zoom = mapPreviewDialogLayout.zoom.min;
+  /** 预览图相对视口中心的平移（视口坐标系像素） */
+  private panX = 0;
+  private panY = 0;
 
   protected onLoad() {
     // 摆位编辑器里也跑（executeInEditMode）
@@ -99,10 +133,67 @@ export default class MapPreviewBody extends Component {
   }
 
   /**
+   * 确保视口有裁剪（运行时调；Mask 由代码补挂，prefab 里不烘）
+   *
+   * 与 SmallMap 的 `createSmallMapMapView` 同一约定：prefab 只烘节点，不猜引擎的 Mask
+   * 默认类型枚举（枚举值随引擎版本变，写死进 prefab 反而是隐患）。幂等，重复调用无害。
+   */
+  public ensureClip(): void {
+    const viewport = this.viewport;
+    if (!viewport || !isValid(viewport, true)) return;
+    if (!viewport.getComponent(Mask)) viewport.addComponent(Mask);
+  }
+
+  /** 当前缩放倍数（1 = 初始视图） */
+  public getZoom(): number {
+    return this.zoom;
+  }
+
+  /** 视图是否处于初始状态（未放大、未平移） */
+  public isDefaultView(): boolean {
+    return this.zoom <= this.zoomMin && this.panX === 0 && this.panY === 0;
+  }
+
+  /**
+   * 以视口内某点为锚缩放（滚轮）：缩放前后**锚点下的地图点保持不动**
+   *
+   * 推导：视口局部坐标 p 对应的图内局部点 = (p - pan) / zoom。要让它在 zoom' 下仍落在 p：
+   * pan' = p - (p - pan) × (zoom'/zoom)。
+   *
+   * @param anchor 视口局部坐标（相对视口中心）
+   * @param factor 缩放系数（>1 放大、<1 缩小；最终夹在 zoomMin~zoomMax）
+   */
+  public zoomAt(anchor: Vec2, factor: number): void {
+    const next = Math.min(this.zoomMax, Math.max(this.zoomMin, this.zoom * factor));
+    if (Math.abs(next - this.zoom) < 1e-6) return;
+    const ratio = next / this.zoom;
+    this.panX = anchor.x - (anchor.x - this.panX) * ratio;
+    this.panY = anchor.y - (anchor.y - this.panY) * ratio;
+    this.zoom = next;
+    this.applyView();
+  }
+
+  /** 平移视图（拖拽）：位移是视口坐标系像素（超出边界由 clampPan 夹住） */
+  public panBy(dx: number, dy: number): void {
+    if (dx === 0 && dy === 0) return;
+    this.panX += dx;
+    this.panY += dy;
+    this.applyView();
+  }
+
+  /** 复位视图（装图后调：回到 fitContain 的初始视图，缩放 1、平移 0） */
+  public resetView(): void {
+    this.zoom = this.zoomMin;
+    this.panX = 0;
+    this.panY = 0;
+    this.applyView();
+  }
+
+  /**
    * 装载预览图并按图比例定尺寸（弹窗在贴图加载完成后调用）
    *
    * 图尺寸非法（拿不到 originalSize）时退回最大框 —— 与改造前「铺满」的表现一致，
-   * 不会因为一张坏图把预览区变成 0×0。
+   * 不会因为一张坏图把预览区变成 0×0。换图后视图复位（新图的初始视图是「铺满一侧」）。
    *
    * @param frame 已加载的预览图
    * @returns 应用后的实际尺寸
@@ -113,11 +204,14 @@ export default class MapPreviewBody extends Component {
     const fit = fitContain(src.width, src.height, this.previewMaxWidth, this.previewMaxHeight);
     const width = fit.width > 0 ? fit.width : this.previewMaxWidth;
     const height = fit.height > 0 ? fit.height : this.previewMaxHeight;
+    this.zoom = this.zoomMin;
+    this.panX = 0;
+    this.panY = 0;
     this.setPreviewSize(width, height);
     return new Size(width, height);
   }
 
-  /** 把预览图与三层绘制层一起设成同一尺寸（层跟随图，坐标换算才不会错位） */
+  /** 把预览图与三层绘制层一起设成同一尺寸（层跟随图，坐标换算才不会错位），并重算视图夹取 */
   public setPreviewSize(width: number, height: number): void {
     this.currentWidth = width;
     this.currentHeight = height;
@@ -126,6 +220,7 @@ export default class MapPreviewBody extends Component {
     this.resize(this.dotsLayer ? this.dotsLayer.node : null, width, height);
     this.resize(this.markerLayer, width, height);
     this.placeHint(height);
+    this.applyView();
   }
 
   /** 提示行贴在预览图底部内侧（图心在 previewY，图底边 = previewY - 高/2） */
@@ -134,9 +229,13 @@ export default class MapPreviewBody extends Component {
     this.hintLabel.node.setPosition(0, this.previewY - height / 2 + this.hintInset, 0);
   }
 
-  /** 按 configs 摆好预览区与提示行（尺寸复原成最大框，装图后由 applyFrame 覆盖） */
+  /** 按 configs 摆好视口与提示行（预览图尺寸复原成最大框，装图后由 applyFrame 覆盖） */
   public relayout(): void {
-    if (this.preview) this.preview.setPosition(0, this.previewY, 0);
+    if (this.viewport) {
+      this.viewport.getComponent(UITransform)?.setContentSize(this.previewMaxWidth, this.previewMaxHeight);
+      this.viewport.setPosition(0, this.previewY, 0);
+    }
+    if (this.preview) this.preview.setPosition(this.panX, this.panY, 0);
     if (this.hintLabel) {
       const node = this.hintLabel.node;
       node.getComponent(UITransform)?.setContentSize(this.hintWidth, this.hintHeight);
@@ -149,6 +248,25 @@ export default class MapPreviewBody extends Component {
       );
     }
     this.placeHint(this.currentHeight);
+  }
+
+  /** 把缩放/平移落到预览图（并夹住越界），最后通知弹窗视图变了 */
+  private applyView(): void {
+    this.zoom = Math.min(this.zoomMax, Math.max(this.zoomMin, this.zoom));
+    this.clampPan();
+    if (this.preview) {
+      this.preview.setScale(this.zoom, this.zoom, 1);
+      this.preview.setPosition(this.panX, this.panY, 0);
+    }
+    this.onViewChanged?.();
+  }
+
+  /** 平移夹取：图比视口小的方向居中不动，比视口大的方向最多拖到图边贴住视口边 */
+  private clampPan(): void {
+    const maxX = Math.max(0, (this.currentWidth * this.zoom - this.previewMaxWidth) / 2);
+    const maxY = Math.max(0, (this.currentHeight * this.zoom - this.previewMaxHeight) / 2);
+    this.panX = Math.min(maxX, Math.max(-maxX, this.panX));
+    this.panY = Math.min(maxY, Math.max(-maxY, this.panY));
   }
 
   private resize(node: Node | null, width: number, height: number): void {

@@ -77,15 +77,35 @@ export const mapPreviewDialogLayout = {
    * 下方空一大片、横向只占 64%。改成吃满可用区（680×420，中心 -10）后，等比缩放必然
    * **横向或竖向至少顶满一侧**：1.31 的出生城图 → 548×420（顶满高），超宽图则顶满宽，
    * 仍然不裁切、不拉伸。
+   *
+   * 这一块同时是**缩放视口**的尺寸（`map_viewport`，Mask 按它裁剪）：放大后的图溢出的部分
+   * 被裁掉，不会盖到标题栏/页脚（#1506）。
    */
   preview: { name: "map_preview", position: new Vec2(0, -10), maxSize: new Size(680, 420) },
+  /**
+   * 视图缩放（#1506 用户要求「可以自由放大缩小拖拽地图」）
+   *
+   * 下限 1 = `fitContain` 后的初始视图（图本来就已经至少铺满一侧，再缩小只会露出空白）；
+   * 上限 4 足够把出生城广场那簇 NPC 拉开到名字互不重叠。`step` 是滚轮一格的比例增量
+   * （乘以当前 zoom，越放大手感越粗），缩放以**指针位置**为锚（缩放前后指针下的地图点不动）。
+   *
+   * 放大后叠加物（白点/红点/名字）**逆缩放**保持屏幕尺寸恒定 —— 只有底图变大，
+   * 点距因此拉开，这才是「不用再怕名字密」的根据（见 MapPreviewDialog.buildMarkers）。
+   */
+  zoom: { min: 1, max: 4, step: 0.15 },
   /**
    * 操作提示（稿的 `.hint` 叠在预览图底部内侧）
    *
    * 位置不再写死 y：图高随比例变（420 顶满高 / 超宽图更矮），`inset` 是**提示行中心离
    * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
    */
-  hint: { text: "左键点击自动寻路，右键点击直接传送", inset: 16, size: new Size(660, 20), fontSize: T.fontSize.f11, color: T.gold[4] },
+  hint: {
+    text: "左键寻路 · 右键传送 · 滚轮缩放 · 拖拽移动",
+    inset: 16,
+    size: new Size(660, 20),
+    fontSize: T.fontSize.f11,
+    color: T.gold[4],
+  },
   /**
    * 预览图上的静态文字标记（开窗时按配置快照的点位 / 区域建一次，随预览图一起移动/缩放）
    * 三类标记：NPC 白点 + 点上方紧挨着的名称、刷怪区中心的怪物名称
@@ -97,20 +117,25 @@ export const mapPreviewDialogLayout = {
      * `{name}` 换成 `npcs` 表的 `label` —— 小地图弹窗上每个 NPC 显示**自己的真名**
      * （图 0：大陆传送官 / 任务使者·壹 / 守灯长老·苍梧 / 仓库管理员），
      * 与世界场景头顶同一来源（`createNpcNode` 也是 `npc.label`）。
-     * 真名比旧文案宽，同一片区域挤多个 NPC 时由 `layoutNpcLabels` 排成两列引线标注
-     * （见 `ui/utils/layout/npcLabelLayout.ts`，几何口径与单测共用一份）。
+     * 名字**贴白点正上方居中**，一个点一个名字，不做避让排版（#1506 用户定：名字缩小 +
+     * 地图可放大，点距拉开就自然不挤了 —— #1494 的「两列引线」因此退役）。
      * 模板用 split/join 替换（label 里若出现 `$` 不会被 `String.replace` 当替换模式）。
      */
     npcLabelFormat: "{name}",
-    /** 名称文字框尺寸上限（宽 × 高；宽按字数收窄、只作上限 —— 「BOSS地图1号」9 字 ≈ 144，140 会切边，给到 160） */
-    labelSize: new Size(160, 20),
-    /** NPC 白点半径（像素） */
+    /** 名称文字框尺寸上限（宽按字数收窄、只作上限 —— 「BOSS地图1号」9 字 × 12 ≈ 108） */
+    labelSize: new Size(160, 18),
+    /** NPC 白点半径（像素；屏幕上恒定 —— 随 zoom 逆缩放，见 MapPreviewDialog.buildMarkers） */
     npcDotRadius: 3,
     /** NPC 白点颜色 */
     npcDotColor: Color.WHITE,
-    /** NPC 名称文字颜色与字号（红字加大 —— 用户拍板：小地图上的 NPC 名要足够显眼） */
+    /**
+     * NPC 名称文字颜色与字号（#1506 用户要求「字号缩小」：16 → 12）
+     *
+     * 字号是**屏幕口径**：放大后标签逆缩放（`scale = 1/zoom`），所以放大地图不会把字吹大，
+     * 只是点距拉开 —— 这正是「不用怕名字密」的来源。
+     */
     npcLabelColor: T.ember[2],
-    npcLabelFontSize: 16,
+    npcLabelFontSize: 12,
     /**
      * NPC 名称描边（预览底图有亮有暗：红字贴亮石板上会糊、贴暗地上会闷，
      * 加深色描边后任何底图都读得清 —— 同 tipsLayout.outline 的口径）
@@ -118,26 +143,6 @@ export const mapPreviewDialogLayout = {
     npcLabelOutline: { width: 2, color: T.surface[0] },
     /** NPC 名称与白点的间距（像素：文字底边到白点边缘的距离） */
     npcLabelGap: 2,
-    /**
-     * 名字挤成一片时的「两列引线标注」几何（#1494）
-     *
-     * 出生城十几个 NPC 站在同一块广场上，映射到预览区只差十几像素 —— 只靠「往上顶一行」
-     * 会把名字叠成一列顶出图外（用户截图：名字排到弹窗标题上方）。改成：
-     * 名字框排在 NPC 簇**左右两侧**各一列（按 y 排序），用细引线连回自己的白点，
-     * 整块排版夹在预览图内（`edgeMargin` = 离图边的最小留白）。
-     */
-    callout: {
-      /** 列内边（靠近 NPC 簇那一侧）与簇的水平外沿之间的空 */
-      columnGap: 14,
-      /** 列内相邻两个名字框的空隙 */
-      rowGap: 6,
-      /** 引线粗细 */
-      lineWidth: 1,
-      /** 引线颜色（古铜金发丝线：压在彩色底图上看得见又不抢戏） */
-      lineColor: T.line[3],
-    },
-    /** 名字框离预览图边缘的最小留白（排版夹边用） */
-    edgeMargin: 4,
     /** 刷怪区怪物名称文字颜色与字号 */
     monsterLabelColor: T.gold[4],
     monsterLabelFontSize: 12,
