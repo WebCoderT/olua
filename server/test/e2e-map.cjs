@@ -673,6 +673,85 @@ async function main() {
 
     //#endregion
 
+    //#region 五·补、新角色落地地图（#1449）
+
+    group("五·补、新角色落地地图：管理端选一张安全图，建号落点与服务端准入闸同时跟着走");
+
+    // 出厂没指定过 → 兜底 0 号图（与 #1449 之前逐字一致）
+    const initialDefault = await api(base, "GET", "/api/admin/maps/initial", { token: rootToken, zoneId: ADMIN_ZONE });
+    checkEqual(initialDefault.status, 200, "读新角色落地地图 → 200");
+    checkEqual(initialDefault.body?.data?.id, "0", "没设置过时回退 0 号图");
+    checkEqual(initialDefault.body?.data?.configured, false, "没设置过 configured=false（页面显示「未设置」态）");
+
+    // 换图靶子要自己造：出厂的无门槛安全图只有 0 号（9 号洛阳要 10 级）
+    const landingId = "e2e-landing";
+    await api(base, "DELETE", `/api/admin/maps/${landingId}`, { token: rootToken, zoneId: ADMIN_ZONE });
+    const landingCreated = await api(base, "POST", "/api/admin/maps", {
+      token: rootToken,
+      zoneId: ADMIN_ZONE,
+      body: { id: landingId, label: "落地测试图", type: "0", level: 0, tmxId: "5098" },
+    });
+    checkEqual(landingCreated.status, 201, "建一张安全图当落地图靶子");
+
+    const setLanding = await api(base, "PATCH", "/api/admin/maps/initial", {
+      token: rootToken,
+      zoneId: ADMIN_ZONE,
+      body: { mapId: landingId },
+    });
+    checkEqual(setLanding.status, 200, "把落地图换成新建的安全图 → 200");
+    checkEqual(setLanding.body?.data?.id, landingId, "回执是新落地图");
+    checkEqual(setLanding.body?.data?.configured, true, "显式设置过 configured=true");
+
+    const initialAfter = await api(base, "GET", "/api/admin/maps/initial", { token: rootToken, zoneId: ADMIN_ZONE });
+    checkEqual(initialAfter.body?.data?.id, landingId, "回读是同一个值（不是只写进去没生效）");
+
+    const listAfterLanding = await api(base, "GET", "/api/admin/maps", { token: rootToken, zoneId: ADMIN_ZONE });
+    const landingRow = (listAfterLanding.body?.data?.list ?? []).find((row) => row.id === landingId);
+    const zeroRow = (listAfterLanding.body?.data?.list ?? []).find((row) => row.id === "0");
+    checkEqual(landingRow?.isInitial, true, "列表里新落地图 isInitial=true（卡片徽标读它）");
+    checkEqual(zeroRow?.isInitial, false, "原来的 0 号图变 false（全表只有一条）");
+
+    // #1449 的关键联动：建号写 onMap 与 #859 准入闸读的是同一个值
+    const landingPlayer = await registerPlayer(base, "landing_player");
+    const landingCreate = await api(base, "POST", "/api/roles", {
+      token: landingPlayer,
+      body: { name: "落地测试员", occupation: "1", sex: "1" },
+    });
+    checkEqual(landingCreate.status, 201, "建号 → 201");
+    const landingRoleId = landingCreate.body?.data?.id;
+    const landingRole = await api(base, "GET", `/api/roles/${landingRoleId}`, { token: landingPlayer });
+    checkEqual(landingRole.body?.data?.data?.onMap, landingId, "新角色 onMap = 落地图（不是写死的 0）");
+
+    // 不合规的靶子一律拒：野外图 / 有等级门槛的安全图 / 不存在的图
+    const toWild = await api(base, "PATCH", "/api/admin/maps/initial", { token: rootToken, zoneId: ADMIN_ZONE, body: { mapId: "1" } });
+    checkEqual(toWild.status, 400, "野外地图 → 400（落地图只能选安全图）");
+    const toGated = await api(base, "PATCH", "/api/admin/maps/initial", { token: rootToken, zoneId: ADMIN_ZONE, body: { mapId: "9" } });
+    checkEqual(toGated.status, 400, "有等级门槛的安全图（9 号洛阳 10 级）→ 400（新角色恒 1 级）");
+    const toMissing = await api(base, "PATCH", "/api/admin/maps/initial", { token: rootToken, zoneId: ADMIN_ZONE, body: { mapId: "99999" } });
+    checkEqual(toMissing.status, 404, "不存在的图 → 404");
+    checkEqual(toMissing.body?.code, 50032, "沿用地图不存在的业务码 50032");
+
+    const deleteLanding = await api(base, "DELETE", `/api/admin/maps/${landingId}`, { token: rootToken, zoneId: ADMIN_ZONE });
+    checkEqual(deleteLanding.status, 409, "删当前落地图 → 409（先换一张再删）");
+
+    // 收尾：不碰 0 号图 —— 第三节把它改成了「野外 / 5 级」，而改回安全图会被 #1157 拦
+    // （它自带刷怪区，安全图不刷怪）。所以换到另一张自建的安全图，再把靶子删掉；
+    // 这台 e2e 的库是 :memory:，留下的第二张测试图跑完即随进程消失。
+    const landing2 = "e2e-landing-2";
+    await api(base, "DELETE", `/api/admin/maps/${landing2}`, { token: rootToken, zoneId: ADMIN_ZONE });
+    const secondCreated = await api(base, "POST", "/api/admin/maps", {
+      token: rootToken,
+      zoneId: ADMIN_ZONE,
+      body: { id: landing2, label: "落地中转图", type: "0", level: 0, tmxId: "5098" },
+    });
+    checkEqual(secondCreated.status, 201, "再建一张安全图中转（0 号图带刷怪区，改不回安全图）");
+    const moveLanding = await api(base, "PATCH", "/api/admin/maps/initial", { token: rootToken, zoneId: ADMIN_ZONE, body: { mapId: landing2 } });
+    checkEqual(moveLanding.status, 200, "落地图从中转图走一趟 → 200");
+    const deleteLandingAfter = await api(base, "DELETE", `/api/admin/maps/${landingId}`, { token: rootToken, zoneId: ADMIN_ZONE });
+    checkEqual(deleteLandingAfter.status, 200, "换走之后靶子可以删了（落地图标记不再挡它）");
+
+    //#endregion
+
     //#region 六、权限
 
     group("六、权限：观察员能读，写 403");

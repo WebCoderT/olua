@@ -74,6 +74,7 @@ import { decodeStoredRoleData, decodeStoredRoleDataStrict, normalizeBagCells, no
 import { migrateRoleData } from "./role-migration";
 import { clampVitals, enforceServerAuthority, settleVitalsAuthority } from "./role-authority";
 import { buildInitialRoleData } from "./initial-role";
+import { MapService } from "../map/map.service";
 import { resolveLevelUp, type LevelUpOutcome } from "./level-up";
 import {
   SKILL_POINTS_PER_LEVEL,
@@ -202,6 +203,13 @@ export class RolesService {
     private readonly config: ConfigService,
     /** 玩家行为流水（#886）：拾取 / 获得 / 消耗在各自的写入口记一条 */
     private readonly eventLogs: EventLogService,
+    /**
+     * 新角色落地地图（#1449）
+     *
+     * 建号写 `onMap` 与「还没有位置记录只准进这张」的准入闸必须读**同一个值**，
+     * 所以走地图域的服务而不是在这里拼常量 —— 两处不一致新号就落在一张自己进不去的图上。
+     */
+    private readonly maps: MapService,
   ) {}
 
   /**
@@ -398,8 +406,9 @@ export class RolesService {
     const id = this.generateRoleId();
     const now = Date.now();
     // 初始文档由服务端构造（#597）：客户端入参里没有 data，自然也没有「改包开号满级 /
-    // 建号塞绑定元宝」这条路 —— 此前的 clampInitialCurrency / pinInitialLevel 随之整体退场
-    const data = buildInitialRoleData(id, name, occupation, sex);
+    // 建号塞绑定元宝」这条路 —— 此前的 clampInitialCurrency / pinInitialLevel 随之整体退场。
+    // 落地地图读管理端配置（#1449）：没配过就是 0 号青溪村，与准入闸同一个值
+    const data = buildInitialRoleData(id, name, occupation, sex, this.maps.startMapId());
     // 战斗属性与战斗力在落库前由服务端重算（权威值），血蓝按满值起
     this.applyAuthoritativeAttributes(1, data);
     data.hp = data.maxHp;

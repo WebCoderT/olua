@@ -9968,11 +9968,11 @@ export type MapSummary = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外）
+   * 类型码（0 安全 / 1 野外 / 2 Boss）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图）
    */
   typeLabel: string;
   /**
@@ -10031,6 +10031,10 @@ export type MapSummary = {
    * 服务端场上怪物实例数（world_monsters，全部区合计）
    */
   worldMonsterCount: number;
+  /**
+   * 是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图
+   */
+  isInitial: boolean;
 };
 
 export type MapList = {
@@ -10076,6 +10080,28 @@ export type MapResources = {
    * 可选 TMX 清单（按目录 id 数值升序）
    */
   list: MapResourceItem[];
+};
+
+export type MapInitial = {
+  /**
+   * 地图 id（新角色建号落在这张图，也决定「还没有位置记录只准进这张」的准入闸）
+   */
+  id: string;
+  /**
+   * 地图名
+   */
+  label: string;
+  /**
+   * 是否由运营显式指定过（false = 没指定，走兜底 0 号图；下拉据此显示「未设置」态）
+   */
+  configured: boolean;
+};
+
+export type SaveMapInitial = {
+  /**
+   * 地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）
+   */
+  mapId: string;
 };
 
 export type MapLayer = {
@@ -10300,11 +10326,11 @@ export type MapDetail = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外）
+   * 类型码（0 安全 / 1 野外 / 2 Boss）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图）
    */
   typeLabel: string;
   /**
@@ -10363,6 +10389,10 @@ export type MapDetail = {
    * 服务端场上怪物实例数（world_monsters，全部区合计）
    */
   worldMonsterCount: number;
+  /**
+   * 是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图
+   */
+  isInitial: boolean;
   /**
    * 图层（服务端生成快照，源自 TMX）
    */
@@ -10666,11 +10696,11 @@ export type MapCreated = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外）
+   * 类型码（0 安全 / 1 野外 / 2 Boss）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图）
    */
   typeLabel: string;
   /**
@@ -10729,6 +10759,10 @@ export type MapCreated = {
    * 服务端场上怪物实例数（world_monsters，全部区合计）
    */
   worldMonsterCount: number;
+  /**
+   * 是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图
+   */
+  isInitial: boolean;
 };
 
 export type CreateMap = {

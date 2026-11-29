@@ -390,10 +390,10 @@ export class MapSummaryDto {
   @ApiProperty({ description: "地图名" })
   label: string;
 
-  @ApiProperty({ description: "类型码（0 安全 / 1 野外）" })
+  @ApiProperty({ description: "类型码（0 安全 / 1 野外 / 2 Boss）" })
   type: string;
 
-  @ApiProperty({ description: "类型名（安全地图 / 野外地图）" })
+  @ApiProperty({ description: "类型名（安全地图 / 野外地图 / Boss地图）" })
   typeLabel: string;
 
   @ApiProperty({ description: "进入所需等级（0 = 不限）" })
@@ -438,6 +438,13 @@ export class MapSummaryDto {
 
   @ApiProperty({ description: "服务端场上怪物实例数（world_monsters，全部区合计）" })
   worldMonsterCount: number;
+
+  @ApiProperty({
+    description:
+      "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图",
+  })
+  @IsBoolean()
+  isInitial: boolean;
 }
 
 /**
@@ -523,6 +530,34 @@ export class MapTypeGroupDto {
 
   @ApiProperty({ description: "类型名（安全地图 / 野外地图）" })
   label: string;
+}
+
+/**
+ * 「新角色落地地图」当前值（#1449）
+ *
+ * 管理端地图列表顶部那一行下拉的回读：id 是**当前生效**的那张（可能是运营选的，
+ * 也可能是没选过时的兜底 0 号图）—— 所以 `configured` 标明它是不是真的配过。
+ */
+export class MapInitialDto {
+  @ApiProperty({ description: "地图 id（新角色建号落在这张图，也决定「还没有位置记录只准进这张」的准入闸）" })
+  id: string;
+
+  @ApiProperty({ description: "地图名" })
+  label: string;
+
+  @ApiProperty({
+    description: "是否由运营显式指定过（false = 没指定，走兜底 0 号图；下拉据此显示「未设置」态）",
+  })
+  @IsBoolean()
+  configured: boolean;
+}
+
+/** 改「新角色落地地图」（#1449） */
+export class SaveMapInitialDto {
+  @ApiProperty({ description: "地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）" })
+  @IsString({ message: "地图 id 必须是字符串" })
+  @Length(1, 32, { message: "地图 id 不能为空" })
+  mapId: string;
 }
 
 /** 地图列表（全部图，不分页） */

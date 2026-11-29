@@ -17851,6 +17851,108 @@
         ]
       }
     },
+    "/admin/maps/initial": {
+      "get": {
+        "description": "新角色建号落在哪张图，以及服务端「还没有位置记录只准进这张」的准入闸用的是同一个值。\n\n- 运营没指定过 → 返回兜底的 0 号图，`configured: false`；\n- 指定过 → 返回那张图，`configured: true`；\n- 指定过但那行被删了（不该发生，删图会被拦）→ 回退 0 号图并记 warn。\n\n管理端地图列表顶部那一行下拉读它；可选项来自 `GET /admin/maps` 里 `type = 0` 且 `level ≤ 1` 的行。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminMap.initial",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前落地地图（id / label / configured）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapInitialDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新角色落地地图（#1449）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapInitialDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "patch": {
+        "description": "把「新角色落地地图」换成 `mapId`（全表只有一行，切换是原子的）。\n\n- 只能是**安全地图**且**进入等级 ≤ 1**：新角色恒 1 级，落到有门槛的图上等于「刚建号就进不去」，所以保存口就挡；\n- 图不存在 → 404（`50032`）；类型 / 门槛不合规 → 400（中文点名原因）；\n- 生效时机：**下一次建号**；已在线角色的位置与世界状态不受影响；\n- 当前落地图不能删（`DELETE` 会 409，先换一张再删）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.setInitial",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMapInitialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "改完的落地地图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapInitialDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "改新角色落地地图（#1449）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapInitialDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
     "/admin/maps/{id}": {
       "get": {
         "description": "列表字段 + 图层 + 刷怪区 + NPC 点位 + 复活点 + 碰撞盒 + 场上怪物 + **每一块数据的来源**（`sources`）。\n\n- `layers`：TMX 的图层结构（地图文件里仅剩的数据）；\n- `spawnAreas` / `npcPoints` / `revivePoint` / `collisions`：服务端整理后的地图内容\n  （世界坐标，原点 = 地图左上角、y 轴向上，故 `cy` 为负）；\n- `worldMonsters`：按区聚合的场上实例（进程没跑过世界时为空数组）。\n\n地图 id 不存在 → 404（`50032`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
@@ -35295,11 +35397,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
           },
           "level": {
             "type": "number",
@@ -35356,6 +35458,10 @@
           "worldMonsterCount": {
             "type": "number",
             "description": "服务端场上怪物实例数（world_monsters，全部区合计）"
+          },
+          "isInitial": {
+            "type": "boolean",
+            "description": "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图"
           }
         },
         "required": [
@@ -35376,7 +35482,8 @@
           "hasRevivePoint",
           "collisionCount",
           "spawnAreaCount",
-          "worldMonsterCount"
+          "worldMonsterCount",
+          "isInitial"
         ]
       },
       "MapListDto": {
@@ -35454,6 +35561,40 @@
         "required": [
           "root",
           "list"
+        ]
+      },
+      "MapInitialDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "地图 id（新角色建号落在这张图，也决定「还没有位置记录只准进这张」的准入闸）"
+          },
+          "label": {
+            "type": "string",
+            "description": "地图名"
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "是否由运营显式指定过（false = 没指定，走兜底 0 号图；下拉据此显示「未设置」态）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "configured"
+        ]
+      },
+      "SaveMapInitialDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）"
+          }
+        },
+        "required": [
+          "mapId"
         ]
       },
       "MapLayerDto": {
@@ -35773,11 +35914,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
           },
           "level": {
             "type": "number",
@@ -35834,6 +35975,10 @@
           "worldMonsterCount": {
             "type": "number",
             "description": "服务端场上怪物实例数（world_monsters，全部区合计）"
+          },
+          "isInitial": {
+            "type": "boolean",
+            "description": "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图"
           },
           "layers": {
             "description": "图层（服务端生成快照，源自 TMX）",
@@ -35907,6 +36052,7 @@
           "collisionCount",
           "spawnAreaCount",
           "worldMonsterCount",
+          "isInitial",
           "layers",
           "spawnAreas",
           "npcPoints",
@@ -36297,11 +36443,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
           },
           "level": {
             "type": "number",
@@ -36358,6 +36504,10 @@
           "worldMonsterCount": {
             "type": "number",
             "description": "服务端场上怪物实例数（world_monsters，全部区合计）"
+          },
+          "isInitial": {
+            "type": "boolean",
+            "description": "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图"
           }
         },
         "required": [
@@ -36378,7 +36528,8 @@
           "hasRevivePoint",
           "collisionCount",
           "spawnAreaCount",
-          "worldMonsterCount"
+          "worldMonsterCount",
+          "isInitial"
         ]
       },
       "CreateMapDto": {
