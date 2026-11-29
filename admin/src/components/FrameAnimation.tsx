@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { GAME_RES_ROOT, Lightbox, Zoomable, loadImage } from "./GameImage";
+import { drawAtlasFrame } from "./atlasDraw";
 
 /**
  * 帧动画播放（#732）
@@ -135,7 +136,7 @@ export function loadAtlasAnimation(atlasPath: string, framePrefix = ""): Promise
   const task = (async () => {
     for (const candidate of [`${base}/${name}`, base]) {
       try {
-        const response = await fetch(`${GAME_RES_ROOT}/${candidate}.plist`, { cache: "force-cache" });
+        const response = await fetch(`${GAME_RES_ROOT}/${candidate}.plist`, { cache: "no-cache" });
         if (!response.ok) continue;
         const parsed = parseAtlasFrames(await response.text());
         if (!parsed) continue;
@@ -202,11 +203,10 @@ function drawFrame(canvas: HTMLCanvasElement, image: HTMLImageElement, frame: At
   const dw = Math.max(1, Math.round(frame.w * k));
   const dh = Math.max(1, Math.round(frame.h * k));
   if (frame.rotated) {
-    // 打包时转了 90°：先把画布坐标系转回去再画（转后坐标系里 x 沿原 y 轴，trim 偏移随之互换；
-    // 当前素材没有 rotated + trim 的组合，这里按整块区域画，偏移沿用 GameFrame 的处理）
-    ctx.translate(canvas.width, 0);
-    ctx.rotate(Math.PI / 2);
-    ctx.drawImage(image, frame.x, frame.y, frame.w, frame.h, 0, 0, dw, dh);
+    // 画布是全帧最大尺寸，本帧按显示尺寸居中；取样区域宽高互换 + 逆时针摆正见 atlasDraw.ts
+    const dx = Math.round((canvas.width - dw) / 2);
+    const dy = Math.round((canvas.height - dh) / 2);
+    drawAtlasFrame(ctx, image, frame, dx, dy, dw, dh);
   } else {
     ctx.drawImage(image, frame.x, frame.y, frame.w, frame.h, frame.ox * k, frame.oy * k, dw, dh);
   }
@@ -266,8 +266,8 @@ export function FrameAnimation({
       const canvas = canvasRef.current;
       if (!canvas) return;
       // 画布按全帧最大原始尺寸 contain 缩进方框：不同帧尺寸有差异时节点不跳
-      const maxW = Math.max(...loaded.frames.map((frame) => (frame.rotated ? frame.sh : frame.sw)));
-      const maxH = Math.max(...loaded.frames.map((frame) => (frame.rotated ? frame.sw : frame.sh)));
+      const maxW = Math.max(...loaded.frames.map((frame) => frame.sw));
+      const maxH = Math.max(...loaded.frames.map((frame) => frame.sh));
       const k = Math.min(size / maxW, size / maxH);
       canvas.width = Math.max(1, Math.round(maxW * k));
       canvas.height = Math.max(1, Math.round(maxH * k));
@@ -348,8 +348,8 @@ function AnimationLightbox({
       if (cancelled || !loaded) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const maxW = Math.max(...loaded.frames.map((frame) => (frame.rotated ? frame.sh : frame.sw)));
-      const maxH = Math.max(...loaded.frames.map((frame) => (frame.rotated ? frame.sw : frame.sh)));
+      const maxW = Math.max(...loaded.frames.map((frame) => frame.sw));
+      const maxH = Math.max(...loaded.frames.map((frame) => frame.sh));
       const k = Math.min(640 / maxW, 640 / maxH, 3);
       canvas.width = Math.max(1, Math.round(maxW * k));
       canvas.height = Math.max(1, Math.round(maxH * k));
