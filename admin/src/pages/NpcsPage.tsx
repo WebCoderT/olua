@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, npcsApi, PERMISSION } from "../api";
 import type { CreateNpc, Npc, PageResult } from "../api";
+import { EntityCard } from "../components/EntityCard";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
 import { NpcAlignWorkbench } from "../components/NpcAlignWorkbench";
 import { Pagination } from "../components/Pagination";
-import { Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Spinner } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
@@ -173,52 +174,54 @@ export function NpcsPage() {
         actions={loading ? <Spinner /> : null}
         description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <thead className={theadClass}>
-              <tr>
-                <th className={thClass}>图</th>
-                <th className={thClass}>id</th>
-                <th className={thClass}>名称</th>
-                <th className={thClass}>素材目录</th>
-                <th className={thClass}>缩放 / 偏移</th>
-                <th className={thClass}>对话</th>
-                <th className={thClass}>更新时间</th>
-                <th className={`${thClass} text-right`}>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.list.map((item) => (
-                <tr key={item.id} className="transition hover:bg-surface-4/30">
-                  <td className={tdClass}>
-                    <FrameAnimation atlas={item.src} alt={item.label} />
-                  </td>
-                  <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.id}</td>
-                  <td className={`${tdClass} font-medium text-ink-1`}>{item.label}</td>
-                  <td className={`${tdClass} font-mono text-xs text-ink-4`}>{item.src || <span className="text-ink-6">（未配置，不显示）</span>}</td>
-                  <td className={`${tdClass} whitespace-nowrap font-mono text-xs text-ink-4`}>
-                    ×{item.scaleX} / ×{item.scaleY}
-                    <br />
-                    ({item.posX}, {item.posY})
-                  </td>
-                  <td className={`${tdClass} max-w-[360px] truncate text-xs text-ink-4`} title={item.dialog}>
-                    {item.dialog || <span className="text-ink-6">（未配置）</span>}
-                  </td>
-                  <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
-                  <td className={`${tdClass} text-right`}>
-                    <div className="flex justify-end gap-1">
-                      <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
-                        编辑
-                      </Button>
-                      <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setDeleting(item)}>
-                        删除
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* 卡片网格（#1444）：NPC 是带立绘的实体，表格行里预览太小 —— 每张卡左侧大预览、右侧信息 */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {data?.list.map((item) => (
+            <EntityCard
+              key={item.id}
+              preview={
+                item.src ? (
+                  <FrameAnimation atlas={item.src} alt={item.label} size={64} />
+                ) : (
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-dashed border-line text-[11px] text-ink-6">
+                    无素材
+                  </div>
+                )
+              }
+              title={item.label}
+              subtitle={item.id}
+              details={[
+                {
+                  node: item.src || "未配置，不显示",
+                  className: "font-mono text-[11px] text-ink-5",
+                  title: item.src,
+                },
+                {
+                  node: (
+                    <>
+                      ×{item.scaleX} / ×{item.scaleY} · ({item.posX}, {item.posY})
+                    </>
+                  ),
+                  className: "legend-num whitespace-nowrap",
+                },
+                {
+                  node: item.dialog || <span className="text-ink-6">（对话未配置）</span>,
+                  title: item.dialog,
+                },
+              ]}
+              footer={formatTime(item.updatedAt)}
+              actions={
+                <>
+                  <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
+                    编辑
+                  </Button>
+                  <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setDeleting(item)}>
+                    删除
+                  </Button>
+                </>
+              }
+            />
+          ))}
         </div>
 
         {!loading && data && data.list.length === 0 ? <EmptyState title="没有匹配的 NPC" description="换个筛选条件试试" /> : null}
