@@ -1,11 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { entityOptions } from "../components/entity/catalog";
-import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { formatTime, PERMISSION, teleportsApi } from "../api";
 import type { CreateTeleport, Teleport, TeleportAnimations, TeleportPage, UpdateTeleport } from "../api";
-import { mapIds, mapText, subscribeMapCatalog } from "../api/mapCatalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
+import { IconField } from "../components/ImagePicker";
 import { Modal } from "../components/Modal";
 import { anyPickerOpen } from "../components/pickerStack";
 import { FilterBar } from "../components/FilterBar";
@@ -16,39 +14,37 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
 /**
- * 传送点（#1434）
+ * 传送点模板（#1434 / #1472）
  *
- * **表演配置**：一张表就是「哪张图的哪个位置、传去哪张图哪个落点、叫什么名字」，
- * 全部在服务端 `teleports` 表（可增删改）。玩家踩上去触发换图的判定归地图模块
- * （后续接入）—— 在那之前这页配的行没有任何运行时消费方，页面文案照实写。
+ * **模板 = 可复用的外观**：名字 + 素材（`teleport/` 下的图集）+ 附加光效 + 缩放/偏移。
+ * **这里不填所在图、不填目标图** —— 「某张图的哪个位置通向哪张图的哪个落点」是
+ * 「地图上的放置」，在地图详情页（`/maps/:id`）的「传送点」模式里点画布添加。
  *
- * 两张图（所在图 / 目标图）都用 `EntityPickButton` 选，不写 id 输入框；
- * 服务端校验「图必须存在」（不存在 404 `50032`）。**不判坐标越界** ——
- * 坐标口径与踩点判定一起归地图模块，这里给的是自由数字输入。
+ * 素材选择器与 NPC 同一个组件（`IconField`，`mode="atlas"`），只是默认目录换成
+ * `teleport/` —— 选中即预览动图；目录里没素材时选择器会显示空清单（不会报错）。
  *
- * 动画帧文件（#1439）：`effect` 是客户端特效图集路径（`effect/<目录>/<名>`，与
- * `/game-resources` 直出的素材同一份），可选清单来自 `GET animations` 扫盘；
- * 空串 = 不播。表单里选中即时预览（`FrameAnimation`，与服务端同口径的图集播放）。
+ * 删除保护：模板还被地图放置引用时服务端直接 409，所以这里在 `usageCount > 0` 时
+ * 把删除按钮置灰，并在「被引用」列直接写出数量 —— 让运营知道该先去哪清。
  */
 
 /** 弹窗里编辑的字段（新建 / 编辑共用；id 是自增主键，只读展示） */
 type TeleportForm = {
-  mapId: string;
   label: string;
-  x: number;
-  y: number;
-  toMapId: string;
-  toX: number;
-  toY: number;
-  /** 动画帧文件：图集路径（空串 = 不播） */
+  /** 素材图集目录（resources 相对路径，如 teleport/00001；空串 = 不显示） */
+  src: string;
+  /** 附加光效（effect/ 下的图集；空串 = 不播） */
   effect: string;
+  scaleX: number;
+  scaleY: number;
+  posX: number;
+  posY: number;
 };
 
 function emptyForm(): TeleportForm {
-  return { mapId: "0", label: "", x: 0, y: 0, toMapId: "0", toX: 0, toY: 0, effect: "" };
+  return { label: "", src: "", effect: "", scaleX: 1, scaleY: 1, posX: 0, posY: 0 };
 }
 
-/** 坐标输入统一收数字（空串 / 非法输入 = 0，保存前不再拦 —— 服务端会验形状） */
+/** 数字输入统一收数字（空串 / 非法输入按兜底值，保存前不再拦 —— 服务端会验形状） */
 function num(value: string, fallback = 0): number {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
@@ -59,9 +55,6 @@ export function TeleportsPage() {
 
   const [draftKeyword, setDraftKeyword] = useState("");
   const [keyword, setKeyword] = useState("");
-  /** 所在图筛选（空串 = 全部） */
-  const [draftMapId, setDraftMapId] = useState("");
-  const [mapId, setMapId] = useState("");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
   const [data, setData] = useState<TeleportPage | null>(null);
@@ -73,9 +66,6 @@ export function TeleportsPage() {
   const [saving, setSaving] = useState(false);
   const [removing, setRemoving] = useState<Teleport | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
-  /** 地图名录版本号：拉到缓存后刷一次图名 */
-  const [, setCatalogTick] = useState(0);
-  useEffect(() => subscribeMapCatalog(() => setCatalogTick((tick) => tick + 1)), []);
 
   /** 可选动画清单（#1439）：进页拉一次（扫盘不便宜，不跟着弹窗开关反复扫） */
   const [anims, setAnims] = useState<TeleportAnimations | null>(null);
@@ -89,13 +79,13 @@ export function TeleportsPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await teleportsApi.list({ page, size, keyword: keyword || undefined, mapId: mapId || undefined }));
+      setData(await teleportsApi.list({ page, size, keyword: keyword || undefined }));
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
       setLoading(false);
     }
-  }, [page, size, keyword, mapId]);
+  }, [page, size, keyword]);
 
   useEffect(() => {
     void load();
@@ -104,14 +94,11 @@ export function TeleportsPage() {
   const submitSearch = () => {
     setPage(1);
     setKeyword(draftKeyword.trim());
-    setMapId(draftMapId);
   };
 
   const resetSearch = () => {
     setDraftKeyword("");
-    setDraftMapId("");
     setKeyword("");
-    setMapId("");
     setPage(1);
   };
 
@@ -123,14 +110,13 @@ export function TeleportsPage() {
   const openEdit = (row: Teleport) => {
     setEditing(row);
     setForm({
-      mapId: row.mapId,
       label: row.label,
-      x: row.x,
-      y: row.y,
-      toMapId: row.toMapId,
-      toX: row.toX,
-      toY: row.toY,
+      src: row.src ?? "",
       effect: row.effect ?? "",
+      scaleX: row.scaleX,
+      scaleY: row.scaleY,
+      posX: row.posX,
+      posY: row.posY,
     });
   };
 
@@ -139,20 +125,21 @@ export function TeleportsPage() {
     setEditing(null);
   };
 
+  /** 表单 → 请求体（两端同构；空串照传 = 清空） */
+  const formBody = (): CreateTeleport => ({
+    label: form.label.trim(),
+    src: form.src,
+    effect: form.effect,
+    scaleX: form.scaleX,
+    scaleY: form.scaleY,
+    posX: form.posX,
+    posY: form.posY,
+  });
+
   const submitCreate = async () => {
-    const body: CreateTeleport = {
-      mapId: form.mapId,
-      label: form.label.trim(),
-      x: form.x,
-      y: form.y,
-      toMapId: form.toMapId,
-      toX: form.toX,
-      toY: form.toY,
-      effect: form.effect,
-    };
     setSaving(true);
     try {
-      const created = await teleportsApi.create(body);
+      const created = await teleportsApi.create(formBody());
       toastSuccess(`传送点「${created.label}」已创建（id：${created.id}）`);
       closeDialog();
       await load();
@@ -163,19 +150,10 @@ export function TeleportsPage() {
     }
   };
 
-  /** 编辑（部分更新：只发弹窗里的字段；id 是自增主键不在请求体里） */
+  /** 编辑（只发弹窗里的字段；id 是自增主键不在请求体里） */
   const submitEdit = async () => {
     if (!editing) return;
-    const body: UpdateTeleport = {
-      mapId: form.mapId,
-      label: form.label.trim(),
-      x: form.x,
-      y: form.y,
-      toMapId: form.toMapId,
-      toX: form.toX,
-      toY: form.toY,
-      effect: form.effect,
-    };
+    const body: UpdateTeleport = formBody();
     setSaving(true);
     try {
       await teleportsApi.update(String(editing.id), body);
@@ -205,7 +183,6 @@ export function TeleportsPage() {
   };
 
   const dialogOpen = creating || editing !== null;
-  const mapOptions = entityOptions("map");
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
@@ -213,8 +190,11 @@ export function TeleportsPage() {
         title="传送点"
         description={
           <>
-            每行 = 一个传送点：在**所在图**的 (x, y) 位置，踩上去送到**目标图**的落点，可配一个特效**动画**（客户端 effect/ 图集，不配 = 不播）。
-            坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。当前是表演配置 —— 玩家侧的踩点传送还没接，等地图模块接入后这里的配置才会生效。
+            这里建的是**传送点模板**（可复用的外观）：名字 + 素材（<code className="font-mono">teleport/</code> 下的图集）+
+            可选特效动画 + 缩放/偏移。**不填所在图与目标图** —— 摆到哪张图、通向哪张图的哪个落点，
+            去「地图管理 → 进某张图 → 传送点」里点画布添加。
+            <br />
+            当前是表演配置：玩家侧的踩点传送还没接，等地图模块接入后这里的配置才会生效。
           </>
         }
         actions={
@@ -235,24 +215,10 @@ export function TeleportsPage() {
             }}
           />
         </Field>
-        <Field label="所在图" width="w-52">
-          <select
-            className="w-full rounded-sm border border-line-2 bg-surface-2 px-2 py-1.5 text-sm text-ink-1"
-            value={draftMapId}
-            onChange={(event) => setDraftMapId(event.target.value)}
-          >
-            <option value="">全部</option>
-            {mapIds().map((id) => (
-              <option key={id} value={id}>
-                {mapText(id)}（{id}）
-              </option>
-            ))}
-          </select>
-        </Field>
       </FilterBar>
 
       <Card
-        title="传送点列表"
+        title="传送点模板"
         actions={loading ? <Spinner /> : null}
         description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
@@ -261,7 +227,7 @@ export function TeleportsPage() {
             <Spinner />
           </div>
         ) : data !== null && data.list.length === 0 ? (
-          <EmptyState title="没有匹配的传送点" description="换个筛选条件，或点右上角「新建传送点」" />
+          <EmptyState title="还没有传送点" description="点右上角「新建传送点」先建一套外观（素材放在 client/assets/resources/teleport/ 下）" />
         ) : (
           <>
             <div className="overflow-x-auto">
@@ -270,11 +236,10 @@ export function TeleportsPage() {
                   <tr>
                     <th className={thClass}>id</th>
                     <th className={thClass}>名字</th>
-                    <th className={thClass}>所在图</th>
-                    <th className={thClass}>位置</th>
-                    <th className={thClass}>目标图</th>
-                    <th className={thClass}>落点</th>
-                    <th className={thClass}>动画</th>
+                    <th className={thClass}>素材</th>
+                    <th className={thClass}>附加光效</th>
+                    <th className={thClass}>缩放 / 偏移</th>
+                    <th className={thClass}>被引用</th>
                     <th className={thClass}>更新时间</th>
                     <th className={`${thClass} text-right`}>操作</th>
                   </tr>
@@ -285,20 +250,16 @@ export function TeleportsPage() {
                       <td className={`${tdClass} legend-num text-ink-3`}>{row.id}</td>
                       <td className={`${tdClass} font-medium text-ink-1`}>{row.label}</td>
                       <td className={tdClass}>
-                        <Badge tone="muted">
-                          {mapText(row.mapId)}（{row.mapId}）
-                        </Badge>
-                      </td>
-                      <td className={`${tdClass} legend-num text-ink-4`}>
-                        {row.x}, {row.y}
-                      </td>
-                      <td className={tdClass}>
-                        <Badge tone="jade">
-                          {mapText(row.toMapId)}（{row.toMapId}）
-                        </Badge>
-                      </td>
-                      <td className={`${tdClass} legend-num text-ink-4`}>
-                        {row.toX}, {row.toY}
+                        {row.src ? (
+                          <div className="flex items-center gap-2">
+                            <FrameAnimation atlas={row.src} size={40} alt={row.label} />
+                            <span className="max-w-[180px] truncate font-mono text-[11px] text-ink-4" title={row.src}>
+                              {row.src}
+                            </span>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-ink-4">未配置，不显示</span>
+                        )}
                       </td>
                       <td className={tdClass}>
                         {row.effect ? (
@@ -307,13 +268,29 @@ export function TeleportsPage() {
                           <span className="text-xs text-ink-4">不播</span>
                         )}
                       </td>
+                      <td className={`${tdClass} legend-num text-ink-4`}>
+                        ×{row.scaleX} / ×{row.scaleY} · {row.posX}, {row.posY}
+                      </td>
+                      <td className={tdClass}>
+                        {row.usageCount > 0 ? (
+                          <Badge tone="jade">{row.usageCount} 处</Badge>
+                        ) : (
+                          <span className="text-xs text-ink-4">—</span>
+                        )}
+                      </td>
                       <td className={`${tdClass} legend-num text-ink-4`}>{formatTime(row.updatedAt)}</td>
                       <td className={`${tdClass} text-right`}>
                         <div className="flex justify-end gap-2">
                           <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(row)}>
                             编辑
                           </Button>
-                          <Button variant="danger" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setRemoving(row)}>
+                          <Button
+                            variant="danger"
+                            className="px-2.5 py-1 text-xs"
+                            disabled={!canWrite || row.usageCount > 0}
+                            title={row.usageCount > 0 ? `还被 ${row.usageCount} 处地图放置引用，先去对应地图删掉那些放置` : undefined}
+                            onClick={() => setRemoving(row)}
+                          >
                             删除
                           </Button>
                         </div>
@@ -343,8 +320,8 @@ export function TeleportsPage() {
           title={creating ? "新建传送点" : <>编辑传送点 · #{editing?.id}</>}
           hint={
             creating
-              ? "所在图 / 目标图都必须是已存在的地图（不存在的图会被服务端 404 拒掉）；坐标是自由数字输入，不判是否在图内。"
-              : "部分更新：只提交下方字段。id 是自增主键，不可修改。"
+              ? "只填外观：名字 + 素材（teleport/ 下的图集）+ 可选光效 / 缩放 / 偏移。所在图与目标图在地图详情页添加时填。"
+              : "部分更新：只提交下方字段。id 是自增主键，不可修改；改完会同步影响所有引用它的地图放置。"
           }
           size="md"
           /* Esc 先到编辑弹窗：选择器开着时不能把编辑弹窗一起关掉（改了一半的内容会丢） */
@@ -357,7 +334,7 @@ export function TeleportsPage() {
                 取消
               </Button>
               <Button
-                disabled={saving || !form.label.trim() || !form.mapId || !form.toMapId}
+                disabled={saving || !form.label.trim()}
                 loading={saving}
                 onClick={() => void (creating ? submitCreate() : submitEdit())}
               >
@@ -366,62 +343,57 @@ export function TeleportsPage() {
             </>
           }
         >
-          <Field label="名字" hint="运营文案，如「前往东海湾」（最长 50 字）">
+          <Field label="名字" hint="运营文案，如「洞穴入口」（最长 50 字）">
             <Input
               value={form.label}
-              placeholder="如 前往东海湾"
+              placeholder="如 洞穴入口"
               onChange={(event) => setForm({ ...form, label: event.target.value })}
             />
           </Field>
 
-          <Field label="所在图" hint="传送点摆在哪张图">
-            <EntityPickButton
-              kind="map"
-              value={form.mapId}
-              options={mapOptions}
-              pickerTitle="选择所在图"
-              onChange={(id) => setForm({ ...form, mapId: id })}
-            />
-          </Field>
+          <IconField
+            label="素材"
+            hint="resources 下的相对路径（图集动画目录，如 teleport/00001）；空串 = 该传送点不显示"
+            mode="atlas"
+            rootDir="teleport"
+            placeholder="teleport/00001"
+            value={form.src}
+            onChange={(path) => setForm({ ...form, src: path })}
+          />
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="位置 x" hint="传送点世界坐标（原点左上、y 轴向上）">
-              <Input type="number" value={String(form.x)} onChange={(event) => setForm({ ...form, x: num(event.target.value) })} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="横向缩放" hint="0.1~10，缺省 1">
+              <Input
+                type="number"
+                step="0.1"
+                min={0.1}
+                max={10}
+                value={String(form.scaleX)}
+                onChange={(event) => setForm({ ...form, scaleX: num(event.target.value, 1) })}
+              />
             </Field>
-            <Field label="位置 y">
-              <Input type="number" value={String(form.y)} onChange={(event) => setForm({ ...form, y: num(event.target.value) })} />
+            <Field label="纵向缩放" hint="0.1~10，缺省 1">
+              <Input
+                type="number"
+                step="0.1"
+                min={0.1}
+                max={10}
+                value={String(form.scaleY)}
+                onChange={(event) => setForm({ ...form, scaleY: num(event.target.value, 1) })}
+              />
+            </Field>
+            <Field label="横向偏移" hint="像素，±4000，缺省 0">
+              <Input type="number" value={String(form.posX)} onChange={(event) => setForm({ ...form, posX: num(event.target.value) })} />
+            </Field>
+            <Field label="纵向偏移" hint="像素，±4000，缺省 0">
+              <Input type="number" value={String(form.posY)} onChange={(event) => setForm({ ...form, posY: num(event.target.value) })} />
             </Field>
           </div>
 
-          <Field label="目标图" hint="踩上传送点后去哪张图">
-            <EntityPickButton
-              kind="map"
-              value={form.toMapId}
-              options={mapOptions}
-              pickerTitle="选择目标图"
-              onChange={(id) => setForm({ ...form, toMapId: id })}
-            />
-          </Field>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="落点 x" hint="到目标图后站的位置">
-              <Input type="number" value={String(form.toX)} onChange={(event) => setForm({ ...form, toX: num(event.target.value) })} />
-            </Field>
-            <Field label="落点 y">
-              <Input type="number" value={String(form.toY)} onChange={(event) => setForm({ ...form, toY: num(event.target.value) })} />
-            </Field>
-          </div>
-
-          <Field
-            label="动画"
-            hint="传送点播放的特效动画（客户端 effect/ 下的图集）；「不播」= 该点不显示动画"
-          >
+          <Field label="附加光效" hint="叠在素材上的特效动画（客户端 effect/ 下的图集）；「不播」= 只有素材本体">
             <div className="flex items-start gap-3">
               <div className="w-full">
-                <Select
-                  value={form.effect}
-                  onChange={(event) => setForm({ ...form, effect: event.target.value })}
-                >
+                <Select value={form.effect} onChange={(event) => setForm({ ...form, effect: event.target.value })}>
                   <option value="">不播</option>
                   {(anims?.keys ?? []).map((key) => (
                     <option key={key} value={key}>
@@ -442,7 +414,7 @@ export function TeleportsPage() {
         title="删除传送点"
         description={
           removing
-            ? `确定删除「${removing.label}」（#${removing.id}，${mapText(removing.mapId)} → ${mapText(removing.toMapId)}）？只删配置行，不影响其它数据。`
+            ? `确定删除「${removing.label}」（#${removing.id}）？只删这一个模板，不影响其它数据。`
             : undefined
         }
         confirmText="删除"

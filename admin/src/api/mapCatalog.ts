@@ -48,6 +48,17 @@ export function mapIds(): string[] {
   return catalog.map((item) => item.id);
 }
 
+/**
+ * 取整条名录项（画布之外的页面要几何信息时用）
+ *
+ * 传送点放置表单要按**目标图**的尺寸说话（落点必须在 [0,W]×[0,H] 内，且新建时把落点
+ * 预置到图心）—— 目标图不一定是当前页这张，`detail` 里没有它的宽高。
+ * 名录没加载到就返回 undefined，调用方按「不知道尺寸」处理（只是提示少了数字）。
+ */
+export function mapSummary(id: string): MapSummary | undefined {
+  return catalog.find((item) => item.id === id);
+}
+
 /** 名录是否已加载（页面禁用「保存」之类的判据不该用它，只用于展示兜底） */
 export function mapCatalogLoaded(): boolean {
   return catalog.length > 0;

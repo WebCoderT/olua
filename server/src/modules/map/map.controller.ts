@@ -10,6 +10,7 @@ import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interfac
 import {
   ChangeMapResourcesDto,
   CreateMapDto,
+  CreateMapTeleportDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
   MapCreatedDto,
@@ -28,7 +29,9 @@ import {
   MapSpawnAreaDeletedDto,
   MapSpawnAreaDto,
   MapSummaryDto,
+  MapTeleportDto,
   ReloadWorldDto,
+  RemoveMapTeleportResultDto,
   SaveMapCollisionDto,
   SaveMapConfigDto,
   SaveMapInitialDto,
@@ -36,6 +39,7 @@ import {
   SaveMapRulesDto,
   SaveRevivePointDto,
   SaveSpawnAreaDto,
+  UpdateMapTeleportDto,
 } from "./dto/map.dto";
 import { MapMonitorDto, MapMonitorQueryDto } from "./dto/map-monitor.dto";
 import { MapService } from "./map.service";
@@ -481,6 +485,79 @@ export class AdminMapController {
     @CurrentUser() actor: AuthenticatedUser,
   ): MapNpcDeletedDto {
     return this.mapService.deleteNpc(id, npcRowId, actor);
+  }
+
+  @Post(":id/teleports")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.createTeleport",
+    summary: "在地图上放一处传送点",
+    description:
+      "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n" +
+      "故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n" +
+      "传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n" +
+      "本接口只描述**位置与去向**（本图坐标 + 目标图 + 落点）。\n\n" +
+      "四道校验：\n" +
+      "- 本图与目标图都存在且有像素尺寸（`50032`）；\n" +
+      "- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n" +
+      "- 本图坐标在图内、落点在**目标图**内（`40000`，文案带「往哪边偏了多少」）；\n" +
+      "- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门）。\n\n" +
+      "**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有）；客户端还没有踩点触发换图的运行时，\n" +
+      "所以这一处暂时进游戏看不到 —— 与 #1434 那版一致（见 docs/19 §9.13）。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id（所在图）" })
+  @ApiDataResponse(MapTeleportDto, { description: "新建的这一处（含 id / 模板 id / 显示名）" })
+  createTeleport(
+    @Param("id") id: string,
+    @Body() dto: CreateMapTeleportDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): MapTeleportDto {
+    return this.mapService.createMapTeleport(id, dto, actor);
+  }
+
+  @Patch(":id/teleports/:teleportRowId")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.updateTeleport",
+    summary: "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图，整份覆盖）",
+    description:
+      "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n" +
+      "放置不属于这张图（或已被别人删掉）→ 404 `50054`；模板不存在 → 404 `50052`；\n" +
+      "目标图不存在 → 404 `50032`；坐标越界 → 400 `40000`。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id" })
+  @ApiParam({ name: "teleportRowId", description: "放置行 id（详情里的 teleports[].id）" })
+  @ApiDataResponse(MapTeleportDto, { description: "更新后的这一处" })
+  updateTeleport(
+    @Param("id") id: string,
+    @Param("teleportRowId", ParseIntPipe) teleportRowId: number,
+    @Body() dto: UpdateMapTeleportDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): MapTeleportDto {
+    return this.mapService.updateMapTeleport(id, teleportRowId, dto, actor);
+  }
+
+  @Delete(":id/teleports/:teleportRowId")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.deleteTeleport",
+    summary: "删除一处传送点",
+    description:
+      "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n" +
+      "行不存在或不属于这张图 → 404 `50054`。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id" })
+  @ApiParam({ name: "teleportRowId", description: "放置行 id" })
+  @ApiDataResponse(RemoveMapTeleportResultDto, { description: "删除结果（id + removed）" })
+  deleteTeleport(
+    @Param("id") id: string,
+    @Param("teleportRowId", ParseIntPipe) teleportRowId: number,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): RemoveMapTeleportResultDto {
+    return this.mapService.deleteMapTeleport(id, teleportRowId, actor);
   }
 
   @Post(":id/collisions")

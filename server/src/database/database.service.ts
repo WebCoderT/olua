@@ -172,6 +172,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       }
       this.logger.log("map_collisions 已从矩形（cx/cy/w/h）迁到多边形（points JSON，#1190）：存量矩形按四角转 4 点");
     }
+    // 传送点拆两层（#1472）：老库的 teleports 是「地图上的传送点」（含 map_id / to_map_id），
+    // 新结构里它变成**可复用模板**、放置行搬到 map_teleports。老表先改名让路 —— 下面的大 exec
+    // 用 CREATE TABLE IF NOT EXISTS 建新结构的空表；搬数据放在 exec 之后（那时 map_teleports 已存在）
+    if (this.hasTable("teleports") && this.hasColumn("teleports", "map_id")) {
+      this.db.exec("ALTER TABLE teleports RENAME TO teleports_legacy");
+      // 索引跟着表改名但索引名不变，先摘掉：新表不再有 map_id 列
+      this.db.exec("DROP INDEX IF EXISTS idx_teleports_map");
+    }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS accounts (
         id             TEXT PRIMARY KEY,
@@ -1076,24 +1084,41 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 传送点（#1434）：某张图上的一个传送位置 + 目标图与落点
-      -- **表演配置**：触发换图的判定归地图模块（后续接），这里只管运营维护；
-      -- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）
+      -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
+      -- **不含所在图 / 目标图** —— 那是「地图上的放置」，见 map_teleports。
+      -- 表演配置的定位不变：触发换图的判定归地图模块（后续接），这里只管运营维护
       CREATE TABLE IF NOT EXISTS teleports (
         id         INTEGER PRIMARY KEY AUTOINCREMENT,
-        map_id     TEXT    NOT NULL,
         label      TEXT    NOT NULL DEFAULT '',
-        x          REAL    NOT NULL DEFAULT 0,
-        y          REAL    NOT NULL DEFAULT 0,
-        to_map_id  TEXT    NOT NULL,
-        to_x       REAL    NOT NULL DEFAULT 0,
-        to_y       REAL    NOT NULL DEFAULT 0,
-        updated_at INTEGER NOT NULL DEFAULT 0,
-        -- 动画帧文件（#1439）：客户端特效图集路径（相对 resources、去扩展名，如
-        -- effect/light/light-1），空串 = 不播。放最后：与存量库 ALTER 补列列序一致
-        effect     TEXT    NOT NULL DEFAULT ''
+        -- 素材图集目录（#1472）：resources 相对路径（如 teleport/00001），空串 = 不显示。
+        -- 与 npcs.src 同一口径：只存路径，贴图本身在客户端素材包里
+        src        TEXT    NOT NULL DEFAULT '',
+        -- 附加光效（#1439）：客户端特效图集路径（相对 resources、去扩展名，如
+        -- effect/light/light-1），空串 = 不播
+        effect     TEXT    NOT NULL DEFAULT '',
+        -- 缩放与对齐偏移（#1472，与 npcs 同口径）：pos 是相对落点的像素偏移
+        scale_x    REAL    NOT NULL DEFAULT 1,
+        scale_y    REAL    NOT NULL DEFAULT 1,
+        pos_x      REAL    NOT NULL DEFAULT 0,
+        pos_y      REAL    NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
       );
-      CREATE INDEX IF NOT EXISTS idx_teleports_map ON teleports (map_id);
+      -- 地图上的传送点（#1472）：某张图的一处落点 → 目标图与落点坐标。
+      -- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）
+      CREATE TABLE IF NOT EXISTS map_teleports (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        map_id      TEXT    NOT NULL,
+        teleport_id INTEGER NOT NULL,
+        -- 该放置的显示名（默认取模板名，可改 —— 同一套外观在图上的两处可以是「东门」「西门」）
+        label       TEXT    NOT NULL DEFAULT '',
+        x           REAL    NOT NULL DEFAULT 0,
+        y           REAL    NOT NULL DEFAULT 0,
+        to_map_id   TEXT    NOT NULL,
+        to_x        REAL    NOT NULL DEFAULT 0,
+        to_y        REAL    NOT NULL DEFAULT 0,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_map_teleports_map ON map_teleports (map_id);
       -- 怪物基础数据（#258）：主键是怪物 key（configs/monster 的关联键），清单固定不可增删行；
       -- 战斗数值 seed 自生成物 MONSTERS，世界播种与伤害结算直读本表（改值即时生效）
       CREATE TABLE IF NOT EXISTS monsters (
@@ -1962,8 +1987,26 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("map_spawn_areas", "density_off", "REAL");
     this.ensureColumn("map_spawn_areas", "peak_hours", "TEXT");
     this.ensureColumn("world_monsters", "area_id", "INTEGER");
-    // 传送点动画帧文件（#1439）：存量库补列（空 = 不播，不改任何既有行为）
+    // 传送点动画帧文件（#1439）：存量库补列（空 = 不播，不改任何既有行为）。
+    // #1472 之后 effect 属新结构，这里是「从 #1439 之前的老库一路升上来」的兜底
     this.ensureColumn("teleports", "effect", "TEXT NOT NULL DEFAULT ''");
+    // 传送点拆两层的收尾（#1472）：老表的放置行搬进 map_teleports，并留一条默认模板
+    // —— 老数据没有「素材 / 缩放」的概念，新列全部取缺省（空 = 不显示，行为不变）。
+    // 搬完删 legacy 表，所以这段只会跑一次（再启动时 hasTable 为 false）
+    if (this.hasTable("teleports_legacy")) {
+      const now = Date.now();
+      const templateId = this.insertReturningId(
+        "INSERT INTO teleports (label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at) VALUES (?, ?, ?, 1, 1, 0, 0, ?)",
+        ["传送点", "", "", now],
+      );
+      const moved = this.execute(
+        `INSERT INTO map_teleports (map_id, teleport_id, label, x, y, to_map_id, to_x, to_y, updated_at)
+         SELECT map_id, ?, label, x, y, to_map_id, to_x, to_y, updated_at FROM teleports_legacy`,
+        [templateId],
+      ).changes;
+      this.db.exec("DROP TABLE teleports_legacy");
+      this.logger.log(`传送点已拆成「模板 + 地图放置」（#1472）：${moved} 行放置搬进 map_teleports，留 1 条默认模板`);
+    }
     // 老行是「表单只有一个数量框 → min = max」，密度上线后这条下限会把系数顶死
     // （`density_off` 再小也降不下来）。一次性抹平，幂等：改成 0 之后不再满足 `min = max`
     this.db.prepare("UPDATE map_spawn_areas SET min = 0 WHERE min = max AND min > 0").run();

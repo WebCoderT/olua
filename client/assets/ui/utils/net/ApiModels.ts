@@ -5833,45 +5833,45 @@ export type RemoveLevelScrollResult = {
 
 export type Teleport = {
   /**
-   * 传送点 id（自增主键）
+   * 模板 id（自增主键）
    */
   id: number;
   /**
-   * 所在图的 mapId
-   */
-  mapId: string;
-  /**
-   * 名字（运营文案，如「前往东海湾」）
+   * 名字（运营文案，如「洞穴入口」）
    */
   label: string;
   /**
-   * 传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）
+   * 素材图集目录（resources 相对路径，如 teleport/00001；空串 = 不显示）
    */
-  x: number;
+  src: string;
   /**
-   * 传送点世界坐标 y
+   * 附加光效：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations
    */
-  y: number;
+  effect: string;
   /**
-   * 目标图的 mapId
+   * 横向缩放（1 = 原尺寸）
    */
-  toMapId: string;
+  scaleX: number;
   /**
-   * 落点世界坐标 x
+   * 纵向缩放
    */
-  toX: number;
+  scaleY: number;
   /**
-   * 落点世界坐标 y
+   * 相对落点的横向偏移（像素）
    */
-  toY: number;
+  posX: number;
+  /**
+   * 相对落点的纵向偏移（像素）
+   */
+  posY: number;
   /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
   /**
-   * 动画帧文件：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations
+   * 被多少个「地图放置」引用（删除前看它；0 = 可以删）
    */
-  effect: string;
+  usageCount: number;
 };
 
 export type TeleportPage = {
@@ -5888,7 +5888,7 @@ export type TeleportPage = {
    */
   size: number;
   /**
-   * 当前页的传送点
+   * 当前页的模板
    */
   list: Teleport[];
 };
@@ -5906,77 +5906,69 @@ export type TeleportAnimations = {
 
 export type CreateTeleport = {
   /**
-   * 所在图的 mapId
-   */
-  mapId: string;
-  /**
-   * 名字（如「前往东海湾」）
+   * 名字（如「洞穴入口」）
    */
   label: string;
   /**
-   * 传送点世界坐标 x
+   * 素材图集目录（resources 相对路径，如 teleport/00001；缺省空串 = 不显示）
    */
-  x: number;
+  src?: string;
   /**
-   * 传送点世界坐标 y
-   */
-  y: number;
-  /**
-   * 目标图的 mapId
-   */
-  toMapId: string;
-  /**
-   * 落点世界坐标 x
-   */
-  toX: number;
-  /**
-   * 落点世界坐标 y
-   */
-  toY: number;
-  /**
-   * 动画帧文件：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations
+   * 附加光效：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations
    */
   effect?: string;
+  /**
+   * 横向缩放（0.1~10，缺省 1）
+   */
+  scaleX?: number;
+  /**
+   * 纵向缩放（0.1~10，缺省 1）
+   */
+  scaleY?: number;
+  /**
+   * 横向偏移（像素，±4000，缺省 0）
+   */
+  posX?: number;
+  /**
+   * 纵向偏移（像素，±4000，缺省 0）
+   */
+  posY?: number;
 };
 
 export type UpdateTeleport = {
-  /**
-   * 所在图的 mapId（不传则不改）
-   */
-  mapId?: string;
   /**
    * 名字（不传则不改）
    */
   label?: string;
   /**
-   * 传送点世界坐标 x（不传则不改）
+   * 素材图集目录（不传则不改；空串 = 不显示）
    */
-  x?: number;
+  src?: string;
   /**
-   * 传送点世界坐标 y（不传则不改）
-   */
-  y?: number;
-  /**
-   * 目标图的 mapId（不传则不改）
-   */
-  toMapId?: string;
-  /**
-   * 落点世界坐标 x（不传则不改）
-   */
-  toX?: number;
-  /**
-   * 落点世界坐标 y（不传则不改）
-   */
-  toY?: number;
-  /**
-   * 动画帧文件（不传则不改；空串 = 不播）
+   * 附加光效（不传则不改；空串 = 不播）
    */
   effect?: string;
+  /**
+   * 横向缩放（0.1~10，不传则不改）
+   */
+  scaleX?: number;
+  /**
+   * 纵向缩放（0.1~10，不传则不改）
+   */
+  scaleY?: number;
+  /**
+   * 横向偏移（像素，±4000，不传则不改）
+   */
+  posX?: number;
+  /**
+   * 纵向偏移（像素，±4000，不传则不改）
+   */
+  posY?: number;
 };
 
 export type RemoveTeleportResult = {
   /**
-   * 被删除的传送点 id
+   * 被删除的模板 id
    */
   id: number;
   /**
@@ -10282,6 +10274,53 @@ export type MapCollision = {
   fullyOutside: boolean;
 };
 
+export type MapTeleport = {
+  /**
+   * 放置 id（自增主键）
+   */
+  id: number;
+  /**
+   * 所在图的 mapId
+   */
+  mapId: string;
+  /**
+   * 引用的传送点模板 id
+   */
+  teleportId: number;
+  /**
+   * 该放置的显示名（默认取模板名，可改）
+   */
+  label: string;
+  /**
+   * 传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y
+   */
+  y: number;
+  /**
+   * 目标图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 落点世界坐标 x
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y
+   */
+  toY: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）
+   */
+  inBounds: boolean;
+};
+
 export type MapWorldMonster = {
   /**
    * 区服 id
@@ -10417,6 +10456,10 @@ export type MapDetail = {
    * 碰撞盒（服务端库表，世界坐标；可能超出地图边界）
    */
   collisions: MapCollision[];
+  /**
+   * 传送点（本图的放置；外观在模板里，见 /admin/teleports）
+   */
+  teleports: MapTeleport[];
   /**
    * 场上怪物（按区分组；进程未启动过世界时为空）
    */
@@ -11119,6 +11162,79 @@ export type MapNpcDeleted = {
   id: number;
 };
 
+export type CreateMapTeleport = {
+  /**
+   * 引用的传送点模板 id
+   */
+  teleportId: number;
+  /**
+   * 显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）
+   */
+  label?: string;
+  /**
+   * 传送点世界坐标 x
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y
+   */
+  y: number;
+  /**
+   * 目标图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 落点世界坐标 x
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y
+   */
+  toY: number;
+};
+
+export type UpdateMapTeleport = {
+  /**
+   * 引用的传送点模板 id（不传则不改）
+   */
+  teleportId?: number;
+  /**
+   * 显示名（不传则不改）
+   */
+  label?: string;
+  /**
+   * 传送点世界坐标 x（不传则不改）
+   */
+  x?: number;
+  /**
+   * 传送点世界坐标 y（不传则不改）
+   */
+  y?: number;
+  /**
+   * 目标图的 mapId（不传则不改）
+   */
+  toMapId?: string;
+  /**
+   * 落点世界坐标 x（不传则不改）
+   */
+  toX?: number;
+  /**
+   * 落点世界坐标 y（不传则不改）
+   */
+  toY?: number;
+};
+
+export type RemoveMapTeleportResult = {
+  /**
+   * 被删除的放置 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
 export type SaveMapCollision = {
   /**
    * 顶点序列 [[x,y],...]（3~64 点，世界坐标 y 轴向上故 y 为负；相邻顶点间距 ≥ 1px；不自交）
@@ -11507,10 +11623,6 @@ export type TeleportQuery = {
    * 排序方向：asc 升序 / desc 降序
    */
   order?: "asc" | "desc";
-  /**
-   * 只看某张图的传送点（按所在图筛）
-   */
-  mapId?: string;
 };
 
 export type StatsTrendQuery = {

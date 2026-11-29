@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
 import {
   COLLISION_POLY_LIMITS,
   INSTANCE_LIMITS,
@@ -11,6 +11,8 @@ import {
   MapTypeValue,
   SPAWN_AREA_LIMITS,
 } from "../../../common/constants/map-config";
+import { TELEPORT_LABEL_MAX } from "../../../common/constants/teleport";
+import { MapTeleportRow } from "../../../database/rows";
 
 /**
  * 地图管理的 DTO（#571 只读观测 / #573 玩法配置可改 / #676 碰撞盒归后台）
@@ -595,6 +597,12 @@ export class MapDetailDto extends MapSummaryDto {
 
   @ApiProperty({ description: "碰撞盒（服务端库表，世界坐标；可能超出地图边界）", type: [MapCollisionDto] })
   collisions: MapCollisionDto[];
+
+  @ApiProperty({
+    description: "传送点（本图的放置；外观在模板里，见 /admin/teleports）",
+    type: () => [MapTeleportDto],
+  })
+  teleports: MapTeleportDto[];
 
   @ApiProperty({ description: "场上怪物（按区分组；进程未启动过世界时为空）", type: [MapWorldMonsterDto] })
   worldMonsters: MapWorldMonsterDto[];
@@ -1270,6 +1278,166 @@ export class MapDeletedDto {
 
   @ApiProperty({ description: "被删掉的地图 id" })
   id: string;
+}
+
+//#endregion
+
+//#region 传送点放置（#1472：模板是「外观」，这里才是「哪张图的哪一点通向哪里」）
+
+/**
+ * 地图上的一处传送点（放置）
+ *
+ * 是「模板 + 放置」两层里的第二层：`teleportId` 指向 `teleports` 模板（素材 / 光效 /
+ * 缩放都在模板上），本行只描述**位置与去向** —— 本图坐标、目标图、落点。
+ * 显示名可以覆盖模板名（同一套素材在东门叫「东门」、在西门叫「西门」）。
+ */
+export class MapTeleportDto {
+  @ApiProperty({ description: "放置 id（自增主键）" })
+  id: number;
+
+  @ApiProperty({ description: "所在图的 mapId" })
+  mapId: string;
+
+  @ApiProperty({ description: "引用的传送点模板 id" })
+  teleportId: number;
+
+  @ApiProperty({ description: "该放置的显示名（默认取模板名，可改）" })
+  label: string;
+
+  @ApiProperty({ description: "传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）" })
+  x: number;
+
+  @ApiProperty({ description: "传送点世界坐标 y" })
+  y: number;
+
+  @ApiProperty({ description: "目标图的 mapId" })
+  toMapId: string;
+
+  @ApiProperty({ description: "落点世界坐标 x" })
+  toX: number;
+
+  @ApiProperty({ description: "落点世界坐标 y" })
+  toY: number;
+
+  @ApiProperty({ description: "最近更新时间（毫秒）" })
+  updatedAt: number;
+
+  @ApiProperty({
+    description: "入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）",
+  })
+  inBounds: boolean;
+
+  static from(row: MapTeleportRow): MapTeleportDto {
+    const dto = new MapTeleportDto();
+    dto.id = row.id;
+    dto.mapId = row.map_id;
+    dto.teleportId = row.teleport_id;
+    dto.label = row.label;
+    dto.x = row.x;
+    dto.y = row.y;
+    dto.toMapId = row.to_map_id;
+    dto.toX = row.to_x;
+    dto.toY = row.to_y;
+    dto.updatedAt = row.updated_at;
+    // 越界判断要读这张图的几何，静态方法拿不到 —— 由 service 的 teleportDtoOf 覆写
+    dto.inBounds = true;
+    return dto;
+  }
+}
+
+/**
+ * 在地图上新增一处传送点
+ *
+ * `teleportId` 必须是存在的模板（不存在 → 404 `50052`）；`toMapId` 必须是存在的图
+ * （不存在 → 404 `50032`）；本图坐标由服务端按图尺寸判越界（400，与 NPC 点位同口径）。
+ */
+export class CreateMapTeleportDto {
+  @ApiProperty({ description: "引用的传送点模板 id" })
+  @IsInt({ message: "传送点模板必须是整数 id" })
+  @Min(1, { message: "传送点模板 id 必须大于 0" })
+  teleportId: number;
+
+  @ApiPropertyOptional({
+    description: "显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）",
+    maxLength: TELEPORT_LABEL_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "显示名必须是字符串" })
+  @MaxLength(TELEPORT_LABEL_MAX, { message: `显示名最长 ${TELEPORT_LABEL_MAX} 个字` })
+  label?: string;
+
+  @ApiProperty({ description: "传送点世界坐标 x" })
+  @IsNumber({}, { message: "坐标 x 必须是数字" })
+  x: number;
+
+  @ApiProperty({ description: "传送点世界坐标 y" })
+  @IsNumber({}, { message: "坐标 y 必须是数字" })
+  y: number;
+
+  @ApiProperty({ description: "目标图的 mapId" })
+  @IsString({ message: "目标图必须是字符串" })
+  @MinLength(1, { message: "目标图不能为空" })
+  @MaxLength(64, { message: "目标图最长 64 个字符" })
+  toMapId: string;
+
+  @ApiProperty({ description: "落点世界坐标 x" })
+  @IsNumber({}, { message: "落点 x 必须是数字" })
+  toX: number;
+
+  @ApiProperty({ description: "落点世界坐标 y" })
+  @IsNumber({}, { message: "落点 y 必须是数字" })
+  toY: number;
+}
+
+/** 编辑地图上的一处传送点（部分更新；换模板与挪位置是同一次动作） */
+export class UpdateMapTeleportDto {
+  @ApiPropertyOptional({ description: "引用的传送点模板 id（不传则不改）" })
+  @IsOptional()
+  @IsInt({ message: "传送点模板必须是整数 id" })
+  @Min(1, { message: "传送点模板 id 必须大于 0" })
+  teleportId?: number;
+
+  @ApiPropertyOptional({ description: "显示名（不传则不改）", maxLength: TELEPORT_LABEL_MAX })
+  @IsOptional()
+  @IsString({ message: "显示名必须是字符串" })
+  @MaxLength(TELEPORT_LABEL_MAX, { message: `显示名最长 ${TELEPORT_LABEL_MAX} 个字` })
+  label?: string;
+
+  @ApiPropertyOptional({ description: "传送点世界坐标 x（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "坐标 x 必须是数字" })
+  x?: number;
+
+  @ApiPropertyOptional({ description: "传送点世界坐标 y（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "坐标 y 必须是数字" })
+  y?: number;
+
+  @ApiPropertyOptional({ description: "目标图的 mapId（不传则不改）" })
+  @IsOptional()
+  @IsString({ message: "目标图必须是字符串" })
+  @MinLength(1, { message: "目标图不能为空" })
+  @MaxLength(64, { message: "目标图最长 64 个字符" })
+  toMapId?: string;
+
+  @ApiPropertyOptional({ description: "落点世界坐标 x（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "落点 x 必须是数字" })
+  toX?: number;
+
+  @ApiPropertyOptional({ description: "落点世界坐标 y（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "落点 y 必须是数字" })
+  toY?: number;
+}
+
+/** 删除地图上的一处传送点 */
+export class RemoveMapTeleportResultDto {
+  @ApiProperty({ description: "被删除的放置 id" })
+  id: number;
+
+  @ApiProperty({ description: "实际删除的行数（正常为 1；0 说明刚被别人删掉了）" })
+  removed: number;
 }
 
 //#endregion

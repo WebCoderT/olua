@@ -20,15 +20,17 @@ import {
 } from "./dto/teleport.dto";
 
 /**
- * 管理端 · 传送点（#1434）
+ * 管理端 · 传送点模板（#1434 / #1472）
  *
- * **表演配置**：一张表就是「哪张图的哪个位置、传去哪张图哪个落点、叫什么名字」。
- * 玩家踩上去触发换图的判定归地图模块（后续 issue 接）—— 在那之前接口只做
- * 运营维护，客户端没有任何消费方，所以**不进快照段**。
+ * **模板 = 可复用的外观**：名字 + 素材（`teleport/` 下的图集）+ 附加光效 + 缩放/偏移。
+ * **不含所在图与目标图** —— 「某张图的哪个位置通向哪张图的哪个落点」是「地图放置」，
+ * 归地图模块（`/admin/maps/{id}/teleports`）。同一个模板可以在多张图上摆多次。
  *
- * 校验只做结构与归属：所在图 / 目标图必须是 `maps` 表里存在的行；
- * **不判坐标越界** —— 传送点坐标口径与踩点判定一起归地图模块，现在判了
- * 也是拿一个没人读的口径拦运营。同图同名不唯一（一张图摆两个「东门」是合法的）。
+ * **表演配置**：玩家踩上去触发换图的判定归地图模块（后续 issue 接）—— 在那之前接口
+ * 只做运营维护，客户端没有任何消费方，所以**不进快照段**。
+ *
+ * 校验只做结构与长度：素材 / 光效只校验形状，**不校验素材存在**（与 npcs.src /
+ * 装备背景 key 同口径：填错的 key 客户端跳过不画）。
  *
  * 写操作带 `@AuditTarget("teleport")`。
  */
@@ -40,10 +42,12 @@ export class AdminTeleportController {
   @Get()
   @ApiAdminDoc({
     operationId: "adminTeleport.list",
-    summary: "传送点列表",
+    summary: "传送点模板列表",
     description:
-      "分页列出传送点。`keyword` 模糊匹配名字；`mapId` 只看某张图（按所在图筛）。\n\n" +
-      "`toMapId` / `toX` / `toY` 是目标图与落点 —— 玩家踩上传送点后去哪。\n\n" +
+      "分页列出**传送点模板**（可复用的外观）。`keyword` 模糊匹配名字。\n\n" +
+      "`usageCount` 是这个模板被多少个「地图放置」引用 —— 0 才允许删除。\n\n" +
+      "**所在图 / 目标图不在本接口**：模板只描述外观，放置关系（本图哪一点通向哪张图的哪个落点）\n" +
+      "在地图详情 GET /admin/maps/{id} 的 `teleports` 段里，写入入口是 POST /admin/maps/{id}/teleports。\n\n" +
       "**传送逻辑还没接**：本表当前是表演配置，触发换图的判定归地图模块（后续接入），" +
       "配置先行不影响现有玩法。\n\n" +
       `**排序**：\`sort\` 取 ${sortFieldNames(TELEPORT_SORT)}，\`order\` 取 asc / desc（默认 id 升序）。`,
@@ -76,15 +80,16 @@ export class AdminTeleportController {
   @AuditTarget("teleport")
   @ApiAdminDoc({
     operationId: "adminTeleport.create",
-    summary: "新建传送点",
+    summary: "新建传送点模板",
     description:
-      "所在图与目标图都必须是 `maps` 表里存在的行（不存在 → 404 `50032`，与地图详情同一个业务码）。\n\n" +
-      "- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。\n" +
-      "- **不判坐标越界**：传送点是表演配置，坐标口径与踩点判定一起归地图模块。\n" +
-      "- 同图同名不唯一：一张图摆两个「东门」是合法的（各自一行，按 id 区分）。",
+      "只填**外观**：名字 + 素材（`teleport/` 下的图集）+ 可选光效 / 缩放 / 偏移。\n\n" +
+      "- **不填所在图 / 目标图**：放在哪张图、通向哪里走地图详情页的「添加传送点」\n" +
+      "  （`POST /admin/maps/{id}/teleports`）。\n" +
+      "- 素材与光效只校验形状 / 长度，**不校验素材存在**（与 `npcs.src` 同口径）。\n" +
+      "- 名字不唯一：两套素材可以叫同一个名字（按 id 区分）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiDataResponse(TeleportDto, { description: "新建的传送点" })
+  @ApiDataResponse(TeleportDto, { description: "新建的模板" })
   create(@Body() dto: CreateTeleportDto): TeleportDto {
     return this.gameConfigService.createTeleport(dto);
   }
@@ -93,16 +98,16 @@ export class AdminTeleportController {
   @AuditTarget("teleport")
   @ApiAdminDoc({
     operationId: "adminTeleport.update",
-    summary: "编辑传送点",
+    summary: "编辑传送点模板",
     description:
       "**部分更新**：只改请求体里出现的字段。\n\n" +
-      "- `mapId` / `toMapId` 改了也要过「图存在」校验。\n" +
       "- **`id` 不可改**（路径参数就是主键）。\n" +
-      "- `id` 不存在 → 404（`50052`）。",
+      "- `id` 不存在 → 404（`50052`）。\n" +
+      "- 改模板会同步影响所有引用它的地图放置（显示名在放置里单独存，不会被覆盖）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
-  @ApiParam({ name: "id", description: "传送点 id（自增主键）" })
-  @ApiDataResponse(TeleportDto, { description: "更新后的传送点" })
+  @ApiParam({ name: "id", description: "模板 id（自增主键）" })
+  @ApiDataResponse(TeleportDto, { description: "更新后的模板" })
   update(@Param("id") id: string, @Body() dto: UpdateTeleportDto): TeleportDto {
     return this.gameConfigService.updateTeleport(Number(id), dto);
   }
@@ -111,9 +116,10 @@ export class AdminTeleportController {
   @AuditTarget("teleport")
   @ApiAdminDoc({
     operationId: "adminTeleport.delete",
-    summary: "删除传送点",
+    summary: "删除传送点模板",
     description:
-      "只删配置行（表演配置，没有玩家数据引用它）。`id` 不存在 → 404（`50052`）。",
+      "只删模板行。**还被地图放置引用时 → 409（`50053`）**：先删那些放置再删模板。\n\n" +
+      "`id` 不存在 → 404（`50052`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "传送点 id（自增主键）" })

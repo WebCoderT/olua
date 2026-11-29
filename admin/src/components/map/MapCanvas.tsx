@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { monsterInfo, mapPreview } from "../../api";
-import type { MapCollision, MapDetail, MapNpc, MapRevivePoint, MapSpawnArea } from "../../api";
+import type { MapCollision, MapDetail, MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 import { gameResUrl } from "../GameImage";
 import { overflowText } from "./bounds";
 
@@ -81,12 +81,14 @@ export interface MapLayerVisibility {
   npc: boolean;
   /** 复活点 */
   revive: boolean;
+  /** 传送点（#1472：本图的放置，服务端 map_teleports） */
+  teleport: boolean;
   /** 碰撞盒（数量大，默认关） */
   collision: boolean;
 }
 
-/** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点 / 画碰撞盒 */
-export type CanvasMode = "view" | "spawn" | "npc" | "revive" | "collision";
+/** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点 / 点放传送点 / 画碰撞盒 */
+export type CanvasMode = "view" | "spawn" | "npc" | "revive" | "teleport" | "collision";
 
 /** 画布上拖出来的矩形（**Tiled 口径**：左上角原点、y 向下；可直接对应 `viewBox`） */
 export interface DrawBox {
@@ -112,6 +114,8 @@ const COLOR = {
   npcActive: "var(--color-jade-hi)", // 玉高光：选中 NPC
   revive: "var(--color-warn)", // 注意色：复活点
   reviveActive: "var(--color-warn-hi)", // 注意高光：选中复活点
+  teleport: "var(--color-gold-hi)", // 金亮：传送点（与刷怪区的暗金区分）
+  teleportActive: "var(--color-ember-hi)", // 火高光：选中传送点
   outside: "var(--color-ember)", // 火：越界点位
   collision: "var(--color-ember-hi)", // 火高光：碰撞盒
 };
@@ -156,10 +160,13 @@ export function MapCanvas({
   onPlaceNpc,
   onMoveNpc,
   onPlaceRevive,
+  onPlaceTeleport,
+  onPickTeleport,
   mode = "view",
   selectedAreaId,
   selectedNpcId,
   selectedCollisionId,
+  selectedTeleportId,
   maxWidth = "100%",
 }: {
   detail: MapDetail;
@@ -195,6 +202,10 @@ export function MapCanvas({
   onMoveNpc?: (point: MapNpc, to: DrawPoint) => void;
   /** `revive` 模式点空白：直接设 / 挪复活点 */
   onPlaceRevive?: (point: DrawPoint) => void;
+  /** `teleport` 模式点空白：入口交给上层打开「摆哪套传送点、通向哪里」的表单 */
+  onPlaceTeleport?: (point: DrawPoint) => void;
+  /** 点击已有传送点：打开编辑表单 */
+  onPickTeleport?: (row: MapTeleport) => void;
   /** 当前模式（默认只看） */
   mode?: CanvasMode;
   /** 正在编辑的区域：描边加粗 + 换色（从列表/图上点进来时能一眼找到） */
@@ -203,6 +214,8 @@ export function MapCanvas({
   selectedNpcId?: number;
   /** 正在编辑的碰撞多边形：描边加粗（多边形没有名字，全靠高亮认人） */
   selectedCollisionId?: number;
+  /** 正在编辑的传送点：圈加粗 + 换色 */
+  selectedTeleportId?: number;
   /** 宽度上限：详情页默认占满卡片可用宽度（#1464），放大弹窗按视口高度限（72vh） */
   maxWidth?: string;
 }) {
@@ -392,6 +405,11 @@ export function MapCanvas({
       }
       setPolyDraft([...(polyDraft ?? []), point]);
       setPolyCursor(point);
+      return;
+    }
+    if (mode === "teleport") {
+      // 传送点不做「拖到一半」：点一下就交给上层开表单（坐标在表单里能直接改，比拖更准）
+      onPlaceTeleport?.(point);
       return;
     }
     // 点位模式：按下即落点（松手才提交，见 onPointerUp —— 这样 Esc 还有机会取消）
@@ -880,6 +898,35 @@ export function MapCanvas({
             );
           })}
 
+        {/* 传送点（服务端 map_teleports，#1472）：点 = 打开编辑（查看 / 传送点模式都能点） */}
+        {visible.teleport &&
+          detail.teleports.map((row) => {
+            const origin = tiledPointOf({ cx: row.x, cy: row.y });
+            return (
+              <PointDot
+                key={`teleport-${row.id}`}
+                cx={origin.x}
+                cy={origin.y}
+                color={mode === "teleport" && row.id === selectedTeleportId ? COLOR.teleportActive : COLOR.teleport}
+                radius={dotRadius}
+                label={row.label}
+                labelSize={labelSize}
+                inBounds={row.inBounds}
+                draggable={false}
+                openOnClick={mode === "view" || mode === "teleport"}
+                onPointerDown={() => {
+                  /* 传送点不支持图上拖动：位置在表单里改 */
+                }}
+                onOpen={() => onPickTeleport?.(row)}
+                title={
+                  `传送点「${row.label}」(#${row.id} · 模板 ${row.teleportId})\n` +
+                  `世界坐标 (${row.x}, ${row.y}) → 地图 ${row.toMapId} 落点 (${row.toX}, ${row.toY})` +
+                  (row.inBounds ? "" : "\n⚠ 越出地图边界，图上看不到这个入口")
+                }
+              />
+            );
+          })}
+
         {/* 点位模式下，拖动中的点位画一条「起点 → 当前位置」的虚线，让位移看得见 */}
         {dragging ? (
           <line
@@ -1037,6 +1084,7 @@ const MODE_HINT: Record<CanvasMode, { text: string; color: string } | null> = {
   spawn: { text: "拖出矩形 = 新建 · 拖已有区 = 挪位置 · 拖四角手柄 = 改尺寸 · 点已有区 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   npc: { text: "点空白 = 放一个 NPC（再选是谁）· 拖已有点 = 挪位置 · Esc 取消", color: "var(--color-jade-hi)" },
   revive: { text: "点哪里 = 复活点就设在哪里 · 拖动已有点 = 挪位置 · Esc 取消", color: "var(--color-warn-hi)" },
+  teleport: { text: "点哪里 = 传送点入口就放在哪里（再选模板与去向）· 点已有标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   collision: {
     text: "连续点击加顶点 · 点第一个点（≥3 点）封闭 · 拖顶点挪位 · 双击边插点 / 双击顶点删点 · 右键撤销 · Esc 取消",
     color: "var(--color-ember-hi)",

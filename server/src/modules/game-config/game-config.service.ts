@@ -933,7 +933,7 @@ export class GameConfigService {
     return { id, removed: changes };
   }
 
-  // —— 传送点（#1434：表演配置 —— 只管运营维护，触发换图归地图模块后续接）——
+  // —— 传送点模板（#1472：可复用的外观；放在哪张图 / 通向哪里是「地图放置」的事）——
 
   private requireTeleport(id: number): TeleportRow {
     const row = this.teleports.findByKey(id);
@@ -943,41 +943,32 @@ export class GameConfigService {
     return row;
   }
 
-  /** 归属校验：所在图 / 目标图必须是 maps 表里存在的行（与地图详情同一个业务码口径） */
-  private assertTeleportMap(mapId: string, field: "mapId" | "toMapId"): void {
-    if (!this.teleports.mapExists(mapId)) {
-      throw BizException.notFound(BizCode.MAP_NOT_FOUND, `${field === "mapId" ? "所在图" : "目标图"} ${mapId} 不存在`);
-    }
-  }
-
   listTeleports(query: TeleportQueryDto): PageResult<TeleportDto> {
     const options: TeleportListOptions = {
       page: query.page ?? 1,
       size: query.size ?? DEFAULT_PAGE_SIZE,
       keyword: query.keyword,
-      mapId: query.mapId,
       sort: query.sort,
       order: query.order,
     };
     const rows = this.teleports.list(options);
     const total = this.teleports.count(options);
-    return { list: rows.map(TeleportDto.from), total, page: options.page, size: options.size };
+    // 引用数一次 GROUP BY 出来（列表页不逐行查）：删除按钮与「被引用」列都用它
+    const usage = new Map(this.teleports.countPlacementsByTemplate().map((row) => [row.teleport_id, row.total]));
+    return { list: rows.map((row) => TeleportDto.from(row, usage.get(row.id) ?? 0)), total, page: options.page, size: options.size };
   }
 
   createTeleport(dto: CreateTeleportDto): TeleportDto {
-    this.assertTeleportMap(dto.mapId, "mapId");
-    this.assertTeleportMap(dto.toMapId, "toMapId");
     const row: TeleportRow = {
       id: 0,
-      map_id: dto.mapId,
       label: dto.label,
-      x: dto.x,
-      y: dto.y,
-      to_map_id: dto.toMapId,
-      to_x: dto.toX,
-      to_y: dto.toY,
-      updated_at: Date.now(),
+      src: dto.src ?? "",
       effect: dto.effect ?? "",
+      scale_x: dto.scaleX ?? 1,
+      scale_y: dto.scaleY ?? 1,
+      pos_x: dto.posX ?? 0,
+      pos_y: dto.posY ?? 0,
+      updated_at: Date.now(),
     };
     const newId = this.teleports.insert(row);
     return TeleportDto.from(this.teleports.findByKey(newId)!);
@@ -985,19 +976,16 @@ export class GameConfigService {
 
   updateTeleport(id: number, dto: UpdateTeleportDto): TeleportDto {
     const existing = this.requireTeleport(id);
-    if (dto.mapId !== undefined) this.assertTeleportMap(dto.mapId, "mapId");
-    if (dto.toMapId !== undefined) this.assertTeleportMap(dto.toMapId, "toMapId");
     const next: TeleportRow = {
       ...existing,
-      map_id: dto.mapId ?? existing.map_id,
       label: dto.label ?? existing.label,
-      x: dto.x ?? existing.x,
-      y: dto.y ?? existing.y,
-      to_map_id: dto.toMapId ?? existing.to_map_id,
-      to_x: dto.toX ?? existing.to_x,
-      to_y: dto.toY ?? existing.to_y,
-      updated_at: Date.now(),
+      src: dto.src ?? existing.src,
       effect: dto.effect ?? existing.effect,
+      scale_x: dto.scaleX ?? existing.scale_x,
+      scale_y: dto.scaleY ?? existing.scale_y,
+      pos_x: dto.posX ?? existing.pos_x,
+      pos_y: dto.posY ?? existing.pos_y,
+      updated_at: Date.now(),
     };
     this.teleports.update(next);
     return TeleportDto.from(this.requireTeleport(id));
@@ -1036,9 +1024,21 @@ export class GameConfigService {
     return { dir: root, keys };
   }
 
-  /** 删除传送点：只删配置行（表演配置，没有玩家数据引用它） */
+  /**
+   * 删除传送点模板（#1472）
+   *
+   * 还有地图放着它时**不删**（409）：删掉之后那些放置就没东西可画了，
+   * 与 MAP_IN_USE / NPC_IN_USE 同一取向 —— 先让运营去地图详情页清掉放置。
+   */
   removeTeleport(id: number): RemoveTeleportResultDto {
     this.requireTeleport(id);
+    const used = this.teleports.countPlacements(id);
+    if (used > 0) {
+      throw BizException.conflict(
+        BizCode.TELEPORT_IN_USE,
+        `传送点 ${id} 还被 ${used} 处地图放置引用 —— 先去对应地图详情页删掉那些放置，再删模板`,
+      );
+    }
     const { changes } = this.teleports.remove(id);
     return { id, removed: changes };
   }
