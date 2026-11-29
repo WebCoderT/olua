@@ -531,9 +531,13 @@ export class Game extends Component {
 
   /** 全局键盘按下：ESC 先关最上层弹窗，关不掉（没有开着的弹窗）→ 打开设置弹窗（#1412） */
   private onEscKeyDown(event: EventKeyboard) {
-    if (event.keyCode !== KeyCode.ESCAPE) return;
-    if (LayerManager.closeTopDialog()) return;
-    this.bottomBar?.openSettings();
+    if (event.keyCode === KeyCode.ESCAPE) {
+      if (LayerManager.closeTopDialog()) return;
+      this.bottomBar?.openSettings();
+      return;
+    }
+    // M 键：开关世界地图总览（#1423）；有弹窗开着时归 ESC 管关窗，M 仍可开总览
+    if (event.keyCode === KeyCode.KEY_M) this.smallMap?.toggleWorldMap();
   }
 
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */

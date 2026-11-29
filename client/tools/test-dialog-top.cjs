@@ -245,7 +245,7 @@ const navKeyCodeBody = methodBody(bottomNavSource, "function navKeyCode(name: st
 check(Boolean(navKeyCodeBody) && !/ESC/.test(navKeyCodeBody), "navKeyCode 不监听 ESC（#1412：ESC 全权归 Game.onEscKeyDown，双监听按注册序各自响应同一次按键会竞态）");
 check(/openSettings\(\) \{[\s\S]{0,80}settingsDialog\.open\(\)/.test(bottomBarSource), "BottomBar.openSettings 存在（ESC 无弹窗可关时的兜底落点，与点击设置入口同一实例）");
 check(/input\.on\(Input\.EventType\.KEY_DOWN, this\.onEscKeyDown, this\)/.test(gameSource) && /input\.off\(Input\.EventType\.KEY_DOWN, this\.onEscKeyDown, this\)/.test(gameSource), "Game 注册全局 ESC 监听并在场景卸载时显式摘掉（input 不随节点销毁回收）");
-check(/if \(event\.keyCode !== KeyCode\.ESCAPE\) return;/ .test(gameSource) && /if \(LayerManager\.closeTopDialog\(\)\) return;/.test(gameSource) && /this\.bottomBar\?\.openSettings\(\)/.test(gameSource), "ESC 单一决策者（#1412）：先关最上层弹窗，关不掉才开设置");
+check(/if \(event\.keyCode === KeyCode\.ESCAPE\) \{/.test(gameSource) && /if \(LayerManager\.closeTopDialog\(\)\) return;/.test(gameSource) && /this\.bottomBar\?\.openSettings\(\)/.test(gameSource), "ESC 单一决策者（#1412）：先关最上层弹窗，关不掉才开设置（#1423 起 ESC/M 同一监听器分流，M 归世界地图）");
 
 //#endregion
 
