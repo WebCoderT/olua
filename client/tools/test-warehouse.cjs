@@ -229,8 +229,8 @@ check(
   "网格触摸放行给滚动视图（不停冒泡），点击与滚动用 pressScrolled 区分",
 );
 check(
-  npcClicksSource.includes('npcClicks["9100"]') && npcClicksSource.includes("WarehouseDialog"),
-  "NPC 9100（仓库管理员）绑定仓库弹窗（configs/npcClicks）",
+  npcClicksSource.includes("warehouse: () => new WarehouseDialog().open()"),
+  "仓库入口进 feature 表（#1454 合并口径：9100 出厂 feature=warehouse，npcFeatureHandlers.warehouse → 仓库弹窗）",
 );
 check(
   roleConfigSource.includes("warehouseRow = 28") && roleConfigSource.includes("warehouseCol = 11"),
