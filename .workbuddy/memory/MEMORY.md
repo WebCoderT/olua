@@ -71,7 +71,7 @@
 - 动画预览平滑（#1312）：atlas 以 `effect/` 开头 = 双线性，其余 pixelated；判定在组件内 `frameSmoothOf`。
 
 ## 口径与守点数字
-- 口径数字以现算为准：e2e 按 `test:e2e*` 脚本数、client 单测按 make client-test 输出、表 78=40 配置+38 运行时（#1434 起）、`make audit` 19 项。
+- 口径数字以现算为准：e2e 按 `test:e2e*` 脚本数、client 单测按 make client-test 输出、表数按 `config-tables.cjs` 现算（现 80=42 配置+38 运行时；**别在文档里记死**，`N 张表 /` 这种写法 audit-count-claims 漏检）、`make audit` 19 项。
 - **派生数字守点**（要么精确维护要么不写）：`audit-docs-toc` + `audit-count-claims`；**加/删接口/表/e2e 后跑 `--write`**；
   `.workbuddy/memory/**` 永久排除；`docs/README` 「行数」列已删（#1045）别加回。
 - **新 PR 预判三处登记**：`.env.example`（audit-api-hardcode）+ `config-leak-allowlist.json`（顶层键 `entries`）+ `e2e-guard` 的 `EXPECTED_CONFIG_KEYS`；
