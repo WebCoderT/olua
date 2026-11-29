@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 /**
- * 小地图弹窗 prefab 化 + 预览图比例自适应单测（#1490）
+ * 小地图弹窗 prefab 化 + 预览图比例自适应单测（#1490；#1506 补缩放/拖拽/逆缩放）
  *
  * A. 纯函数：`fitContain`（含横图/竖图/同比例/坏尺寸），跑真模块不复刻逻辑
- * B. prefab 结构：节点契约、组件在位、六个 @property 引用完整、Sprite 走 CUSTOM、
- *    data / PrefabInfo.root 指向无父节点（#1426）、每个节点组件都有 prefab 接线（#1391）
+ * B. prefab 结构：节点契约（含 `map_viewport` 裁剪窗）、组件在位、七个 @property 引用完整、
+ *    Sprite 走 CUSTOM、data / PrefabInfo.root 指向无父节点（#1426）、每个节点组件都有 prefab 接线（#1391）
  * C. 接线：Game.ts 的 @property + setPrefab、Game.scene 的 uuid == prefab meta、
- *    MapPreviewDialog 走 prefab + applyFrame + 尺寸变了重建标记、不再用固定 size
+ *    MapPreviewDialog 走 prefab + applyFrame + 视图变化重建标记、滚轮缩放 / 拖拽平移 / 标记逆缩放、
+ *    点击绑视口且图外不响应；不再用固定 size、不再画引线
  * D. 反证：节点名 / 组件 uuid 写错必须拿到空匹配（守点自身不能是「怎么写都绿」）
  *
  * 用法：node client/tools/test-map-preview-prefab.cjs
@@ -102,8 +103,20 @@ try {
     /static setPrefab\(prefab: Prefab \| null\)/.test(read("assets/ui/components/dialogs/MapPreviewBody.ts")) &&
     /static getPrefab\(\): Prefab \| null/.test(read("assets/ui/components/dialogs/MapPreviewBody.ts")));
 
-  const names = ["map_preview", "small_map_route", "small_map_dots", "small_map_markers", "map_preview_hint"];
-  check("五个契约节点齐全", names.every((n) => nodeOf(n) > 0), names.filter((n) => nodeOf(n) < 1).join(","));
+  const names = ["map_viewport", "map_preview", "small_map_route", "small_map_dots", "small_map_markers", "map_preview_hint"];
+  check("六个契约节点齐全", names.every((n) => nodeOf(n) > 0), names.filter((n) => nodeOf(n) < 1).join(","));
+
+  // 视口（#1506）：固定尺寸的裁剪窗，预览图是它的子节点；Mask 不烘进 prefab（运行时补挂 —— 同 SmallMap）
+  const viewportNode = nodeOf("map_viewport");
+  const viewportUt = compOfNode(viewportNode, "cc.UITransform");
+  check("视口尺寸 = 内容区最大框 680×420", !!viewportUt && viewportUt.comp._contentSize.width === 680 && viewportUt.comp._contentSize.height === 420,
+    viewportUt && JSON.stringify(viewportUt.comp._contentSize));
+  check("视口位置 = preview.position（中心 y -10）", objs[viewportNode]._lpos.x === 0 && objs[viewportNode]._lpos.y === -10,
+    JSON.stringify(objs[viewportNode]._lpos));
+  check("视口不烘 Mask（prefab 只烘节点，Mask 由 ensureClip 运行时补挂）", !compOfNode(viewportNode, "cc.Mask"));
+  check("预览图挂在视口下（缩放/平移改 preview，溢出部分由视口裁掉）",
+    !!objs[nodeOf("map_preview")]._parent && objs[nodeOf("map_preview")]._parent.__id__ === viewportNode);
+  check("提示行在根下（不随地图缩放）", objs[nodeOf("map_preview_hint")]._parent.__id__ === objs[0].data.__id__);
 
   const previewUt = compOfNode(nodeOf("map_preview"), "cc.UITransform");
   check("预览图默认尺寸 = 最大框 680×420（装图后按比例覆盖）",
@@ -120,7 +133,8 @@ try {
   check("标记层自带 Graphics（NPC 白点画在这里，不再运行期 addComponent）", !!compOfNode(nodeOf("small_map_markers"), "cc.Graphics"));
   check("提示行是 Label", !!compOfNode(nodeOf("map_preview_hint"), "cc.Label"));
 
-  // 六个 @property 引用必须指向对的节点/组件（改坏一个 → 运行时错位或崩）
+  // 七个 @property 引用必须指向对的节点/组件（改坏一个 → 运行时错位或崩）
+  check("viewport → map_viewport", nameOfRef(body.viewport) === "map_viewport");
   check("preview → map_preview", nameOfRef(body.preview) === "map_preview");
   check("previewSprite → map_preview 的 Sprite", body.previewSprite && body.previewSprite.__id__ === sprite.id);
   check("routeLayer → small_map_route 的 Graphics", body.routeLayer && body.routeLayer.__id__ === compOfNode(nodeOf("small_map_route"), "cc.Graphics").id);
@@ -135,6 +149,9 @@ try {
   check("提示行位置改「离图底边内缩」口径（hintInset，不再写死 y）",
     body.hintInset === 16 && body.hintY === undefined,
     JSON.stringify({ hintInset: body.hintInset, hintY: body.hintY }));
+  check("缩放默认值取 configs.zoom（1~4 倍、滚轮步进 0.15）",
+    body.zoomMin === 1 && body.zoomMax === 4 && body.zoomStep === 0.15,
+    JSON.stringify({ min: body.zoomMin, max: body.zoomMax, step: body.zoomStep }));
 
   // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
   let wiringErrors = 0;
@@ -168,16 +185,35 @@ try {
   const dialog = read("assets/ui/components/dialogs/MapPreviewDialog.ts");
   check("弹窗本体走 prefab（MapPreviewBody.getPrefab + instantiate）", /MapPreviewBody\.getPrefab\(\)/.test(dialog) && /instantiate\(prefab\)/.test(dialog));
   check("装图后按图比例定尺寸", /applyFrame\(spriteFrame\)/.test(dialog));
-  check("尺寸变化后重建静态标记（否则白点/名称错位）", /rebuildMarkers\(\)/.test(dialog));
+  check("视图变化后重建静态标记（否则白点/名称按旧缩放画）", /rebuildMarkers\(\)/.test(dialog) && /onViewChanged/.test(dialog));
   check("不再用固定 preview.size 建节点", !/preview\.size\b/.test(dialog));
   check("prefab 引用残缺时降级（不整窗崩）", /mountBodyFallback\(/.test(dialog) && !/throw new Error\("MapPreviewBody/.test(dialog));
-  check("NPC 名称排版带预览图范围（#1494：名字不许顶出图外）",
-    /layoutNpcLabels\(npcMarkers[\s\S]{0,900}?margin: marker\.edgeMargin/.test(dialog));
-  check("同片区的名字画引线（连回各自白点）", /drawNpcLeaders\(graphics, placements\)/.test(dialog));
+
+  // —— #1506：缩放 / 拖拽 / 逆缩放 ——
+  check("视口绑滚轮缩放（以指针为锚）", /Node\.EventType\.MOUSE_WHEEL/.test(dialog) && /zoomAt\(anchor/.test(dialog));
+  check("视口绑拖拽平移（touch 通道 + 阈值）",
+    /Node\.EventType\.TOUCH_MOVE/.test(dialog) && /panBy\(delta\.x, delta\.y\)/.test(dialog) && /const DRAG_THRESHOLD = \d+/.test(dialog));
+  check("拖拽后不当点击（否则拖完地图顺带寻路）", /if \(dragged\) return;/.test(dialog));
+  check("点击绑视口（不是预览图：放大后溢出的那半张图不该响应）", /bindMousePress\(\s*viewport/.test(dialog));
+  check("图外点击不响应（放大后溢出被裁的部分 / 图比视口窄时的空白）", /ratioX < 0 \|\| ratioX > 1 \|\| ratioY < 0 \|\| ratioY > 1/.test(dialog));
+  check("落点换算吃缩放（convertToNodeSpaceAR，不再手算中心差）",
+    /convertToNodeSpaceAR\(worldPoint, new Vec3\(\)\)/.test(dialog) && !/preview\.getWorldPosition\(\)/.test(dialog));
+  check("标记逆缩放（白点半径 ÷ zoom、名字 scale = 1/zoom）",
+    /npcDotRadius \/ zoom/.test(dialog) && /labelNode\.setScale\(1 \/ zoom, 1 \/ zoom, 1\)/.test(dialog));
+  check("动态点半径也逆缩放（放大后点不跟着吹大）", /roleDotRadius \/ zoom/.test(dialog) && /monsterDotRadius \/ zoom/.test(dialog));
+  check("两列引线那套已删（不再画 leader）", !/drawNpcLeaders/.test(dialog) && /layoutNpcLabels\(npcMarkers/.test(dialog));
 
   const bodySource = read("assets/ui/components/dialogs/MapPreviewBody.ts");
   check("本体按「离图底边内缩」摆提示行（图高变了跟着走）",
     /placeHint\(height: number\)/.test(bodySource) && /this\.previewY - height \/ 2 \+ this\.hintInset/.test(bodySource));
+  check("本体提供视口裁剪（Mask 运行时补挂，幂等）",
+    /public ensureClip\(\): void/.test(bodySource) && /addComponent\(Mask\)/.test(bodySource));
+  check("本体提供以锚点缩放 + 平移 + 复位",
+    /public zoomAt\(anchor: Vec2, factor: number\): void/.test(bodySource)
+    && /public panBy\(dx: number, dy: number\): void/.test(bodySource)
+    && /public resetView\(\): void/.test(bodySource));
+  check("缩放/平移落到预览图（scale + position）", /this\.preview\.setScale\(this\.zoom, this\.zoom, 1\)/.test(bodySource));
+  check("平移夹取（图比视口小的方向居中不动）", /private clampPan\(\): void/.test(bodySource) && /Math\.max\(0, \(this\.currentWidth \* this\.zoom - this\.previewMaxWidth\) \/ 2\)/.test(bodySource));
 
   const worldLayout = read("assets/configs/layout/dialogs/world.ts");
   const previewBlock = /export const mapPreviewDialogLayout = \{[\s\S]*?\n\};/.exec(worldLayout);
@@ -189,6 +225,12 @@ try {
     !!previewLine && /position: new Vec2\(0, -10\)/.test(previewLine[0]), previewLine && previewLine[0].slice(0, 120));
   check("布局配置的提示行走 inset（不再写 y）",
     !!previewBlock && /hint: \{[^}]*inset: 16/.test(previewBlock[0]) && !/hint: \{[^}]*position: new Vec2/.test(previewBlock[0]));
+  check("布局配置有 zoom 段（1~4 倍 + 滚轮步进）",
+    !!previewBlock && /zoom: \{ min: 1, max: 4, step: 0\.15 \}/.test(previewBlock[0]));
+  check("NPC 名字字号缩小到 12（#1506 用户要求）", !!previewBlock && /npcLabelFontSize: 12/.test(previewBlock[0]));
+  check("两列引线的配置退役（marker 里没有 callout / edgeMargin）",
+    !!previewBlock && !/callout:/.test(previewBlock[0]) && !/edgeMargin:/.test(previewBlock[0]));
+  check("提示行文案带上缩放/拖拽说明", !!previewBlock && /滚轮缩放/.test(previewBlock[0]) && /拖拽/.test(previewBlock[0]));
 
   //#endregion
 
@@ -196,6 +238,7 @@ try {
 
   console.log("\n— D. 反证 —");
   check("反证：节点名写错拿不到节点", nodeOf("map_previewX") < 1);
+  check("反证：视口节点名写错也拿不到", nodeOf("map_viewportX") < 1);
   const wrongType = compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFrame.ts.meta")).uuid);
   check("反证：组件 uuid 写错与 body 类型不相等", wrongType !== bodyType);
 
