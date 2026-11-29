@@ -1154,10 +1154,74 @@ export class CreateMapDto {
   @Max(MAP_ENTER_LIMITS.level.max, { message: `进入等级不能大于 ${MAP_ENTER_LIMITS.level.max}` })
   level: number;
 
-  @ApiProperty({ description: "客户端资源来源地图 id（必须已存在；新图复制它的几何、共用它的 TMX 目录）" })
-  @IsString({ message: "来源地图 id 必须是字符串" })
-  @Length(1, 32, { message: "来源地图 id 不能为空且不超过 32 个字符" })
-  sourceMapId: string;
+  @ApiProperty({ description: "客户端资源 TMX 目录 id（map/ 目录下的纯数字目录，如 135；几何与图层从该目录的 TMX 即时解析，#1446）" })
+  @IsString({ message: "TMX 目录 id 必须是字符串" })
+  @Length(1, 32, { message: "TMX 目录 id 不能为空且不超过 32 个字符" })
+  tmxId: string;
+
+  @ApiPropertyOptional({
+    description: "预览图来源目录 id（可选；默认跟随 tmxId 用同目录的 preview.jpg，另选则把那一份复制过来覆盖，#1446）",
+  })
+  @IsOptional()
+  @IsString({ message: "预览图来源目录 id 必须是字符串" })
+  @Length(1, 32, { message: "预览图来源目录 id 不能为空且不超过 32 个字符" })
+  previewFrom?: string;
+}
+
+/** map 目录可选资源清单（GET /admin/maps/resources，#1446） */
+export class MapResourceItemDto {
+  @ApiProperty({ description: "map/ 目录下的 TMX 目录 id（纯数字）", example: "135" })
+  id: string;
+
+  @ApiProperty({ description: "该目录是否带 preview.jpg（预览图下拉只列 true 的）" })
+  @IsBoolean()
+  hasPreview: boolean;
+
+  @ApiProperty({ description: "地图像素宽（TMX 头解析）" })
+  @IsInt()
+  width: number;
+
+  @ApiProperty({ description: "地图像素高（TMX 头解析）" })
+  @IsInt()
+  height: number;
+}
+
+export class MapResourcesDto {
+  @ApiProperty({ description: "实际扫描的 map 目录（排查「为什么扫不到」用，与外观 / 传送动画扫盘同口径）", example: "/app/game-resources/map" })
+  root: string;
+
+  @ApiProperty({ type: [MapResourceItemDto], description: "可选 TMX 清单（按目录 id 数值升序）" })
+  list: MapResourceItemDto[];
+}
+
+/** 换资源入参（PATCH /admin/maps/{id}/resources，#1446）：两选一或都传 */
+export class ChangeMapResourcesDto {
+  @ApiPropertyOptional({ description: "换成的 TMX 目录 id（传了就重算几何 / 图层并把资源目录指过去；越界的刷怪区 / 碰撞盒不删除，管理端标红）" })
+  @IsOptional()
+  @IsString({ message: "TMX 目录 id 必须是字符串" })
+  @Length(1, 32, { message: "TMX 目录 id 不能为空且不超过 32 个字符" })
+  tmxId?: string;
+
+  @ApiPropertyOptional({ description: "预览图来源目录 id（把 map/<id>/preview.jpg 复制覆盖到本图资源目录；影响共用目录的派生图）" })
+  @IsOptional()
+  @IsString({ message: "预览图来源目录 id 必须是字符串" })
+  @Length(1, 32, { message: "预览图来源目录 id 不能为空且不超过 32 个字符" })
+  previewFrom?: string;
+}
+
+/** 换资源结果（#1446） */
+export class MapResourcesChangedDto {
+  @ApiProperty({ description: "操作成功恒为 true" })
+  @IsBoolean()
+  changed: boolean;
+
+  @ApiProperty({ description: "操作后的资源目录（map/<id>/<id> 形状）" })
+  @IsString()
+  src: string;
+
+  @ApiProperty({ description: "本次换过的项（tmx / preview）", type: [String] })
+  @IsArray()
+  applied: string[];
 }
 
 /** 新增结果 = 新行的列表摘要（直接铺回管理端列表，不再多拉一次） */

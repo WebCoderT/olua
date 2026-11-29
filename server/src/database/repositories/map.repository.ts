@@ -82,6 +82,11 @@ export class MapRepository {
     return this.db.get<MapRow>("SELECT * FROM maps WHERE map_id = ?", [mapId]) ?? null;
   }
 
+  /** 只改资源来源目录（#1446 换 TMX 用）—— 与 updateGeometry 同纪律，不碰其它列 */
+  updateSourceMapId(mapId: string, srcMapId: string): { changes: number } {
+    return this.db.execute("UPDATE maps SET src_map_id = ? WHERE map_id = ?", [srcMapId, mapId]);
+  }
+
   /** 改内容（不做部分更新：一张图的三个字段是联动的一组状态，分字段更新会留下上一次的其它字段） */
   update(row: MapRow): void {
     this.db.run(

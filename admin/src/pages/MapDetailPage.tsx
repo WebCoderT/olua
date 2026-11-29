@@ -20,7 +20,7 @@ import {
   WorldMonstersDialog,
 } from "../components/map/MapDialogs";
 import { mapsApi, refreshMapCatalog } from "../api";
-import type { MapCollision, MapDetail, MapNpc, MapSpawnArea, MapSummary, MapTypeGroup, SaveMapConfig } from "../api";
+import type { MapCollision, MapDetail, MapNpc, MapResourceItem, MapSpawnArea, MapSummary, MapTypeGroup, SaveMapConfig } from "../api";
 import { toastError, toastSuccess } from "../store/toast";
 
 /** 类型码（服务端生成的字面量联合："0" 安全 / "1" 野外 / "2" Boss；#1177 收敛 + #1435 补 Boss） */
@@ -150,6 +150,20 @@ export function MapDetailPage() {
   const [pending, setPending] = useState<Map<string, PendingOp>>(new Map());
   /** 「保存改动」批量提交中 */
   const [savingEdits, setSavingEdits] = useState(false);
+  /** map 目录可选资源清单（#1446：换 TMX / 预览图下拉的数据源，进页拉一次） */
+  const [tmxOptions, setTmxOptions] = useState<MapResourceItem[]>([]);
+  /** 换资源草稿（两下拉都可选；空 = 不换那一项） */
+  const [resDraft, setResDraft] = useState<{ tmxId: string; previewFrom: string }>({ tmxId: "", previewFrom: "" });
+  /** 换资源提交中 */
+  const [savingResources, setSavingResources] = useState(false);
+
+  /** map 目录资源清单（#1446）：每次现扫，部署侧新放的 TMX 也能被选到 */
+  useEffect(() => {
+    mapsApi
+      .resources()
+      .then((data) => setTmxOptions(data.list))
+      .catch(() => setTmxOptions([]));
+  }, []);
 
   /** 类型下拉的选项（列表接口顺手带回；只取 types，不留在页面上） */
   useEffect(() => {
@@ -207,8 +221,33 @@ export function MapDetailPage() {
     }
   };
 
-  /** 切换画布模式（再点一次同一个模式 = 回到查看；换模式时把上一个模式的草稿清掉） */
-  const switchMode = (next: CanvasMode) => {
+  /**
+   * 换资源（#1446）：换 TMX（几何重算，越界对象保留标红）与换预览图（复制覆盖）
+   * 两项各选各的，空 = 不换；成功后重拉详情（几何 / 图层 / 计数以服务端为准）。
+   */
+  const saveResources = async () => {
+    if (!detail || savingResources) return;
+    const body: { tmxId?: string; previewFrom?: string } = {};
+    if (resDraft.tmxId) body.tmxId = resDraft.tmxId;
+    if (resDraft.previewFrom) body.previewFrom = resDraft.previewFrom;
+    if (Object.keys(body).length === 0) return;
+    setSavingResources(true);
+    try {
+      const result = await mapsApi.changeResources(detail.id, body);
+      setResDraft({ tmxId: "", previewFrom: "" });
+      await refreshDetail();
+      void refreshMapCatalog();
+      toastSuccess(
+        `资源已更换（${result.applied.includes("tmx") ? `TMX → ${result.src}` : ""}${result.applied.includes("tmx") && result.applied.includes("preview") ? "；" : ""}${result.applied.includes("preview") ? "预览图已覆盖" : ""}）—— 客户端下次进游戏生效`,
+      );
+    } catch {
+      /* 错误已由请求层统一提示 */
+    } finally {
+      setSavingResources(false);
+    }
+  };
+
+  /** 切换画布模式（再点一次同一个模式 = 回到查看；换模式时把上一个模式的草稿清掉） */  const switchMode = (next: CanvasMode) => {
     // 安全地图不允许配怪（#1157）：「绘制刷怪区」按钮已置灰，这里再兜一层
     // （同一个入口将来若被快捷键 / 脚本调到，也不该绕过）
     if (next === "spawn" && detail?.type === "0") return;
@@ -516,6 +555,56 @@ export function MapDetailPage() {
               <br />
               类型选<b>安全地图</b>的图<b>不允许配刷怪区</b>（服务端会拒）：要在这张图上刷怪，类型必须是野外 / Boss 地图；反过来，图里还有刷怪区时也改不回安全地图。
             </p>
+          </Card>
+
+          <Card
+            title="地图资源"
+            description={
+              <>
+                资源来自资源根 <code className="text-ink-4">map/</code> 目录（#1446）：换 TMX 会<b>重算几何与图层</b>并把资源目录指过去
+                （越界的刷怪区 / 碰撞盒不删除，图上继续红色越界提示，自己调整）；换预览图是把选中的{" "}
+                <code className="text-ink-4">preview.jpg</code> 复制覆盖到本图资源目录 —— <b>会影响共用该目录的其它派生图</b>。
+              </>
+            }
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <FormField label="当前资源目录">
+                <Input value={detail.src || "—"} disabled />
+              </FormField>
+              <FormField label="换 TMX 文件" hint="清单来自服务端扫描 map/ 目录；换完几何 / 图层 / 尺寸立即变化">
+                <Select value={resDraft.tmxId} onChange={(event) => setResDraft({ ...resDraft, tmxId: event.target.value })}>
+                  <option value="">不换</option>
+                  {tmxOptions.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.id}（{item.width}×{item.height}px{item.id === (detail.src?.split("/")[1] ?? "") ? " · 当前" : ""}）
+                    </option>
+                  ))}
+                </Select>
+              </FormField>
+              <FormField label="换预览图（map/ 目录）" hint="不选 = 不换；选中后把那份 preview.jpg 复制覆盖过来">
+                <Select value={resDraft.previewFrom} onChange={(event) => setResDraft({ ...resDraft, previewFrom: event.target.value })}>
+                  <option value="">不换</option>
+                  {tmxOptions
+                    .filter((item) => item.hasPreview)
+                    .map((item) => (
+                      <option key={item.id} value={item.id}>{item.id} / preview.jpg</option>
+                    ))}
+                </Select>
+              </FormField>
+            </div>
+            <div className="mt-3">
+              <Button
+                onClick={() => void saveResources()}
+                disabled={savingResources || (!resDraft.tmxId && !resDraft.previewFrom)}
+              >
+                {savingResources ? "保存中…" : "保存资源"}
+              </Button>
+              {tmxOptions.length === 0 ? (
+                <span className="ml-2 text-[11px] text-warn-hi">
+                  map 目录扫不到可选 TMX —— 确认部署侧把地图资源放进了资源根的 map/ 子目录
+                </span>
+              ) : null}
+            </div>
           </Card>
 
           <Card
