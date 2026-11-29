@@ -58,6 +58,7 @@ import {
 import { PUBLIC_SLOT, roomKey } from "../../common/utils/room-key.util";
 import { MapCollisionRow, MapInstanceRow, MapNpcRow, MapRow, MapSpawnAreaRow, NpcRow } from "../../database/rows";
 import { EMPTY_MAP_CONTENT, EMPTY_MAP_PIXEL_SIZE, MapContent, MapPixelSize } from "./map-content";
+import { TmxSourceService } from "./tmx-source.service";
 import {
   MapMonitorDto,
   MapMonitorEventDto,
@@ -66,10 +67,13 @@ import {
 } from "./dto/map-monitor.dto";
 import {
   CreateMapDto,
+  ChangeMapResourcesDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
   MapCreatedDto,
   MapDeletedDto,
+  MapResourcesChangedDto,
+  MapResourcesDto,
   MapCollisionPolygonDto,
   MapConfigDto,
   MapDetailDto,
@@ -187,6 +191,7 @@ export class MapService {
 
   constructor(
     private readonly maps: MapRepository,
+    private readonly tmxSource: TmxSourceService,
     private readonly spawnAreas: MapSpawnAreaRepository,
     private readonly npcPoints: MapNpcRepository,
     private readonly collisions: MapCollisionRepository,
@@ -202,6 +207,11 @@ export class MapService {
 
 
   /** 列表：全部图 + 各类对象计数（客户端资源）+ 服务端三处统计 */
+  /** map 目录可选资源清单（#1446，直接透传扫盘结果） */
+  resources(): MapResourcesDto {
+    return this.tmxSource.listTmx();
+  }
+
   list(): MapListDto {
     const spawnCounts = new Map(this.spawnAreas.countByMap().map((row) => [row.map_id, row.total]));
     const npcCounts = new Map(this.npcPoints.countByMap().map((row) => [row.map_id, row.total]));
@@ -863,18 +873,17 @@ export class MapService {
    */
   createMap(dto: CreateMapDto, actor: AuthenticatedUser): MapCreatedDto {
     const id = dto.id.trim();
-    const sourceId = dto.sourceMapId.trim();
+    const tmxId = dto.tmxId.trim();
     if (this.maps.getById(id)) {
       throw BizException.conflict(BizCode.MAP_ID_EXISTS, `地图 id ${id} 已被占用，换一个 id（现有地图可以在地图页左侧列表里看到）`);
     }
-    const source = this.maps.getById(sourceId);
-    if (!source) {
-      throw new BizException(BizCode.MAP_NOT_FOUND, `资源来源地图 ${sourceId} 不存在 —— 只能选左侧列表里已有的一张图作为来源`, HttpStatus.NOT_FOUND);
-    }
+    // 资源从 map 目录的 TMX 即时解析（#1446：不再「从已有地图复制」）——
+    // 几何六列 + content 全来自 TMX，src_map_id 指向 TMX 目录（客户端按它拼资源路径）
+    const geometry = this.tmxSource.requireTmxId(tmxId);
     const row: MapRow = {
-      ...source,
+      ...geometry,
       map_id: id,
-      src_map_id: source.src_map_id || source.map_id,
+      src_map_id: tmxId,
       label: dto.label.trim(),
       type: dto.type,
       level: dto.level,
@@ -884,9 +893,52 @@ export class MapService {
       updated_at: Date.now(),
     };
     this.maps.insert(row);
-    this.logger.log(`地图 ${id} 已新建：来源 ${sourceId}（资源 ${this.srcOf(row)}），名称 ${row.label}，类型 ${row.type}，等级 ${row.level}`);
+    // 预览图不选就跟随 TMX 目录自带的 preview.jpg；另选则复制覆盖（影响共用目录的派生图，日志说明）
+    const previewFrom = dto.previewFrom?.trim();
+    if (previewFrom && previewFrom !== tmxId) {
+      this.tmxSource.copyPreview(previewFrom, tmxId);
+      this.logger.log(`地图 ${id} 预览图已从 map/${previewFrom}/preview.jpg 复制到 map/${tmxId}/preview.jpg（共用该目录的派生图会跟着变）`);
+    }
+    this.logger.log(`地图 ${id} 已新建：TMX map/${tmxId}/${tmxId}.tmx（${row.pixel_width}x${row.pixel_height}），名称 ${row.label}，类型 ${row.type}，等级 ${row.level}`);
     return this.summaryOf(row, 0, 0, 0, 0);
   }
+
+  /**
+   * 换资源（#1446）：换 TMX（重算几何 / 图层 / 资源目录）与换预览图（复制覆盖），可各自单独传
+   *
+   * 换 TMX 直接换（用户拍板）：越界的刷怪区 / 碰撞盒**不删除**，管理端详情页保留现有的
+   * 红色越界提示，运营自己调整。预览图覆盖会影响共用目标目录的其它派生图，日志点名。
+   */
+  changeResources(id: string, dto: ChangeMapResourcesDto, actor: AuthenticatedUser): MapResourcesChangedDto {
+    const row = this.requireRow(id);
+    const applied: string[] = [];
+    const tmxId = dto.tmxId?.trim();
+    const previewFrom = dto.previewFrom?.trim();
+    if (!tmxId && !previewFrom) {
+      throw new BizException(BizCode.PARAM_INVALID, "tmxId 与 previewFrom 至少传一个 —— 什么都不换就不用调这个接口");
+    }
+    if (tmxId) {
+      const geometry = this.tmxSource.requireTmxId(tmxId);
+      const before = row.src_map_id || row.map_id;
+      this.maps.updateGeometry({ ...row, ...geometry });
+      if (tmxId !== before) this.maps.updateSourceMapId(id, tmxId);
+      applied.push("tmx");
+      this.logger.log(
+        `地图 ${id} 资源目录 ${before} → ${tmxId}（几何重算 ${geometry.pixel_width}x${geometry.pixel_height}，操作人 ${actor.username}；越界的刷怪区 / 碰撞盒未删除）`,
+      );
+    }
+    const targetDir = (tmxId ?? row.src_map_id) || row.map_id;
+    if (previewFrom) {
+      if (previewFrom === targetDir) {
+        throw new BizException(BizCode.PARAM_INVALID, `预览图来源 ${previewFrom} 与本图资源目录相同 —— 预览图已经就是这份，不用换`);
+      }
+      this.tmxSource.copyPreview(previewFrom, targetDir);
+      applied.push("preview");
+      this.logger.log(`地图 ${id} 预览图已从 map/${previewFrom}/preview.jpg 复制到 map/${targetDir}/preview.jpg（操作人 ${actor.username}；共用该目录的派生图会跟着变）`);
+    }
+    return { changed: true, src: this.srcOf({ ...row, src_map_id: tmxId ?? row.src_map_id }), applied };
+  }
+
 
   /**
    * 删除一张地图配置（#1401：只删库里这行，客户端 TMX 资源不动）

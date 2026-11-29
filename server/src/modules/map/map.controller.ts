@@ -8,6 +8,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permission } from "../../common/constants/permission";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import {
+  ChangeMapResourcesDto,
   CreateMapDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
@@ -18,6 +19,8 @@ import {
   MapNpcDeletedDto,
   MapNpcDto,
   MapReloadBatchDto,
+  MapResourcesChangedDto,
+  MapResourcesDto,
   MapRevivePointClearedDto,
   MapRevivePointDto,
   MapRulesDto,
@@ -80,6 +83,23 @@ export class AdminMapController {
     return this.mapService.list();
   }
 
+  @Get("resources")
+  @ApiAdminDoc({
+    operationId: "adminMap.resources",
+    summary: "map 目录可选资源清单（#1446）",
+    description:
+      "扫资源根的 **`map/`** 子目录（用户拍板的默认地址；`MAP_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），\n\n" +
+      "列出全部带 `<id>.tmx` 的纯数字目录：`width` / `height` 从 TMX 头即时解析，`hasPreview` 标记有没有 `preview.jpg`。\n\n" +
+      "- 新建 / 修改地图的 TMX 下拉与预览图下拉都吃这份清单（预览图只列 `hasPreview` 的）；\n" +
+      "- 每次现扫现读 —— 起服后新放进 map 目录的 TMX 也能被看到；\n" +
+      "- 目录读不到 → 400（中文提示挂载口径，与外观 / 传送动画扫盘一致）。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(MapResourcesDto, { description: "map 目录可选资源清单（root + list）" })
+  resources(): MapResourcesDto {
+    return this.mapService.resources();
+  }
+
   @Get(":id")
   @ApiAdminDoc({
     operationId: "adminMap.detail",
@@ -124,20 +144,45 @@ export class AdminMapController {
   @AuditTarget("map")
   @ApiAdminDoc({
     operationId: "adminMap.create",
-    summary: "新增地图配置（选一张已有地图作资源来源，#1401）",
+    summary: "新增地图配置（从 map 目录选 TMX，#1446）",
     description:
-      "一张客户端地图可以做多份服务端配置：选一张已有地图作为来源（`sourceMapId`），新行复制它的" +
-      "几何与图层、`src_map_id` 指向它的 TMX 目录；名称 / 类型 / 等级按入参，复活点不继承（新图从零配）。\n\n" +
+      "从资源根 **`map/`** 目录的 TMX 清单里选一份（`tmxId`，清单见 `GET /admin/maps/resources`），" +
+      "服务端即时解析该 TMX：几何六列 + 图层结构写进新行，`src_map_id` 指向 TMX 目录。\n\n" +
+      "- `previewFrom` 可选：默认跟随 TMX 目录自带的 `preview.jpg`；另选则把那一份复制覆盖过来" +
+      "（**会影响共用该目录的其它派生图**）；\n" +
+      "- 名称 / 类型 / 等级按入参，复活点不继承（新图从零配）；\n" +
       "**id 手填**（`50050` = 已被占用），只能是数字 / 字母 / `_` / `-`，不超过 32 字符；" +
-      "来源图不存在 → 404 `50032`。校验失败一律 400（中文消息）。\n\n" +
-      "**生效时机**：新行立刻进配置快照，客户端下次进游戏拉到；资源加载按快照的 `src` 走来源图的 TMX 目录，" +
-      "所以不需要给新 id 再做一份资源。" +
-      "**删除来源图前必须先把以它为来源的派生图删掉**（否则 409）。",
+      "TMX 不在清单里 → 400（中文点名缺哪个文件）。校验失败一律 400（中文消息）。\n\n" +
+      "**生效时机**：新行立刻进配置快照，客户端下次进游戏拉到；资源加载按快照的 `src` 走 TMX 目录，" +
+      "所以不需要给新 id 再做一份资源。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(MapCreatedDto, { description: "新建的这一行（列表摘要，计数全 0）" })
   create(@Body() dto: CreateMapDto, @CurrentUser() actor: AuthenticatedUser): MapCreatedDto {
     return this.mapService.createMap(dto, actor);
+  }
+
+  @Patch(":id/resources")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.changeResources",
+    summary: "换地图资源（TMX / 预览图，#1446）",
+    description:
+      "两件事各自可选、至少传一：\n\n" +
+      "- `tmxId`：从 map 目录清单里换一份 TMX —— 几何 / 图层重算，资源目录（`src_map_id`）指过去。" +
+      "**越界的刷怪区 / 碰撞盒不删除**（用户拍板：直接换，管理端保留红色越界提示）；\n" +
+      "- `previewFrom`：把 `map/<id>/preview.jpg` 复制覆盖到本图资源目录" +
+      "（**会影响共用该目录的其它派生图**；与本图同目录时 400 —— 已经就是这份）。\n\n" +
+      "换 TMX 写库，客户端下次进游戏生效；换预览图动的是 `game/resources` 挂载里的文件，刷新即生效。地图不存在 → 404 `50032`。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(MapResourcesChangedDto, { description: "changed + 操作后的 src + 本次换过的项（tmx / preview）" })
+  changeResources(
+    @Param("id") id: string,
+    @Body() dto: ChangeMapResourcesDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): MapResourcesChangedDto {
+    return this.mapService.changeResources(id, dto, actor);
   }
 
   @Delete(":id")

@@ -10048,6 +10048,36 @@ export type MapList = {
   types: MapTypeGroup[];
 };
 
+export type MapResourceItem = {
+  /**
+   * map/ 目录下的 TMX 目录 id（纯数字）
+   */
+  id: string;
+  /**
+   * 该目录是否带 preview.jpg（预览图下拉只列 true 的）
+   */
+  hasPreview: boolean;
+  /**
+   * 地图像素宽（TMX 头解析）
+   */
+  width: number;
+  /**
+   * 地图像素高（TMX 头解析）
+   */
+  height: number;
+};
+
+export type MapResources = {
+  /**
+   * 实际扫描的 map 目录（排查「为什么扫不到」用，与外观 / 传送动画扫盘同口径）
+   */
+  root: string;
+  /**
+   * 可选 TMX 清单（按目录 id 数值升序）
+   */
+  list: MapResourceItem[];
+};
+
 export type MapLayer = {
   /**
    * 图层名（Tiled 里的图层名，如 ground / wall）
@@ -10719,9 +10749,39 @@ export type CreateMap = {
    */
   level: number;
   /**
-   * 客户端资源来源地图 id（必须已存在；新图复制它的几何、共用它的 TMX 目录）
+   * 客户端资源 TMX 目录 id（map/ 目录下的纯数字目录，如 135；几何与图层从该目录的 TMX 即时解析，#1446）
    */
-  sourceMapId: string;
+  tmxId: string;
+  /**
+   * 预览图来源目录 id（可选；默认跟随 tmxId 用同目录的 preview.jpg，另选则把那一份复制过来覆盖，#1446）
+   */
+  previewFrom?: string;
+};
+
+export type MapResourcesChanged = {
+  /**
+   * 操作成功恒为 true
+   */
+  changed: boolean;
+  /**
+   * 操作后的资源目录（map/<id>/<id> 形状）
+   */
+  src: string;
+  /**
+   * 本次换过的项（tmx / preview）
+   */
+  applied: string[];
+};
+
+export type ChangeMapResources = {
+  /**
+   * 换成的 TMX 目录 id（传了就重算几何 / 图层并把资源目录指过去；越界的刷怪区 / 碰撞盒不删除，管理端标红）
+   */
+  tmxId?: string;
+  /**
+   * 预览图来源目录 id（把 map/<id>/preview.jpg 复制覆盖到本图资源目录；影响共用目录的派生图）
+   */
+  previewFrom?: string;
 };
 
 export type MapDeleted = {

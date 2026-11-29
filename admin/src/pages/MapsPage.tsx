@@ -8,7 +8,7 @@ import { FilterBar } from "../components/FilterBar";
 import { Badge, Button, Card, EmptyState, Field as FormField, Input, Select, Spinner } from "../components/ui";
 import { gameResUrl } from "../components/GameImage";
 import { mapsApi, mapPreview, refreshMapCatalog } from "../api";
-import type { CreateMap, MapSummary, MapTypeGroup } from "../api";
+import type { CreateMap, MapResourceItem, MapSummary, MapTypeGroup } from "../api";
 import { toastSuccess } from "../store/toast";
 
 /** 类型徽标的 tone（安全 = 中性 / 野外 = 主色 / Boss = 注意；#1435 三类型） */
@@ -63,7 +63,9 @@ export function MapsPage() {
   const navigate = useNavigate();
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [creating, setCreating] = useState(false);
-  const [createDraft, setCreateDraft] = useState<CreateMap>({ id: "", label: "", type: "0", level: 0, sourceMapId: "" });
+  const [createDraft, setCreateDraft] = useState<CreateMap>({ id: "", label: "", type: "0", level: 0, tmxId: "" });
+  /** map 目录可选资源清单（#1446：TMX / 预览图下拉的数据源，打开弹窗时现扫） */
+  const [tmxOptions, setTmxOptions] = useState<MapResourceItem[]>([]);
   const [deleting, setDeleting] = useState<MapSummary | null>(null);
   const [list, setList] = useState<MapSummary[]>([]);
   const [types, setTypes] = useState<MapTypeGroup[]>([]);
@@ -94,14 +96,19 @@ export function MapsPage() {
     setVisibleCount(PAGE_STEP);
   }, [filters]);
 
-  /** 新建：trim 后提交，成功后进新图的详情页（id 撞车 / 来源不存在由请求层中文提示，保持弹窗） */
+  /** 新建：trim 后提交，成功后进新图的详情页（id 撞车 / TMX 不在清单由请求层中文提示，保持弹窗） */
   const submitCreate = async () => {
-    if (!createDraft.id.trim() || !createDraft.label.trim() || !createDraft.sourceMapId) return;
+    if (!createDraft.id.trim() || !createDraft.label.trim() || !createDraft.tmxId) return;
     try {
-      const created = await mapsApi.create({ ...createDraft, id: createDraft.id.trim(), label: createDraft.label.trim() });
-      toastSuccess(`地图「${created.id} · ${created.label}」已新建（资源来自 ${createDraft.sourceMapId}，下次进游戏生效）`);
+      const created = await mapsApi.create({
+        ...createDraft,
+        id: createDraft.id.trim(),
+        label: createDraft.label.trim(),
+        previewFrom: createDraft.previewFrom || undefined,
+      });
+      toastSuccess(`地图「${created.id} · ${created.label}」已新建（资源 map/${createDraft.tmxId}/${createDraft.tmxId}，下次进游戏生效）`);
       setCreating(false);
-      setCreateDraft({ id: "", label: "", type: "0", level: 0, sourceMapId: "" });
+      setCreateDraft({ id: "", label: "", type: "0", level: 0, tmxId: "" });
       await loadList();
       void refreshMapCatalog();
       navigate(`/maps/${encodeURIComponent(created.id)}`);
@@ -165,7 +172,12 @@ export function MapsPage() {
             <Button
               disabled={!canWrite}
               onClick={() => {
-                setCreateDraft({ id: "", label: "", type: "0", level: 0, sourceMapId: list[0]?.id || "" });
+                setCreateDraft({ id: "", label: "", type: "0", level: 0, tmxId: "" });
+                // 清单每次现扫（#1446）：部署侧新放进 map 目录的 TMX 也能立刻被选到
+                void mapsApi
+                  .resources()
+                  .then((data) => setTmxOptions(data.list))
+                  .catch(() => setTmxOptions([]));
                 setCreating(true);
               }}
             >
@@ -278,13 +290,13 @@ export function MapsPage() {
         <Modal
           open
           title="新建地图配置"
-          hint="必须选一张已有地图作资源来源：新图复制它的几何与图层，共用它的 TMX 资源（一张客户端地图可做多份玩法配置）。"
+          hint="从资源根 map/ 目录里选一份 TMX：几何与图层从 TMX 即时解析，预览图默认用同目录的 preview.jpg（可另选复制覆盖）。"
           size="md"
           onClose={() => setCreating(false)}
           footer={
             <>
               <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
-              <Button onClick={() => void submitCreate()} disabled={!createDraft.id.trim() || !createDraft.label.trim() || !createDraft.sourceMapId}>
+              <Button onClick={() => void submitCreate()} disabled={!createDraft.id.trim() || !createDraft.label.trim() || !createDraft.tmxId}>
                 新建
               </Button>
             </>
@@ -307,17 +319,29 @@ export function MapsPage() {
             <FormField label="进入等级（0 = 不限）">
               <Input type="number" min={0} max={200} value={createDraft.level} onChange={(event) => setCreateDraft({ ...createDraft, level: Number(event.target.value) })} />
             </FormField>
-            <FormField label="资源来源地图（复制几何、共用 TMX）" hint="来源本身是派生图时，新图共用同一份原始 TMX 资源">
-              <Select value={createDraft.sourceMapId} onChange={(event) => setCreateDraft({ ...createDraft, sourceMapId: event.target.value })}>
+            <FormField label="地图 TMX 文件（map/ 目录）" hint="清单来自服务端扫描 map/ 目录，只列带 <id>.tmx 的目录；几何 / 图层从 TMX 即时解析">
+              <Select value={createDraft.tmxId} onChange={(event) => setCreateDraft({ ...createDraft, tmxId: event.target.value })}>
                 <option value="">请选择</option>
-                {list.map((item) => (
-                  <option key={item.id} value={item.id}>{item.label || item.id}（#{item.id} · {item.cols}×{item.rows} · {item.src}）</option>
+                {tmxOptions.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.id}（{item.width}×{item.height}px{item.hasPreview ? " · 有预览图" : " · 无预览图"}）
+                  </option>
                 ))}
+              </Select>
+            </FormField>
+            <FormField label="地图预览图（map/ 目录）" hint="不选 = 跟随 TMX 目录自带的 preview.jpg；另选则把那一份复制过来覆盖（影响共用目录的派生图）">
+              <Select value={createDraft.previewFrom ?? ""} onChange={(event) => setCreateDraft({ ...createDraft, previewFrom: event.target.value || undefined })}>
+                <option value="">跟随 TMX 目录</option>
+                {tmxOptions
+                  .filter((item) => item.hasPreview)
+                  .map((item) => (
+                    <option key={item.id} value={item.id}>{item.id} / preview.jpg</option>
+                  ))}
               </Select>
             </FormField>
           </div>
           <p className="mt-2 text-[11px] text-ink-5">
-            新图不带复活点、刷怪区与 NPC 点位 —— 建好后在它的详情页画布上单独配。删除来源图前需先删掉所有以它为来源的派生图。
+            新图不带复活点、刷怪区与 NPC 点位 —— 建好后在它的详情页画布上单独配。TMX / 预览图清单为空时，先确认部署侧把地图资源放进了 map/ 目录。
           </p>
         </Modal>
       ) : null}

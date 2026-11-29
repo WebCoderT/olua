@@ -29,6 +29,7 @@
  */
 const { spawn } = require("node:child_process");
 const net = require("node:net");
+const fs = require("node:fs");
 const path = require("node:path");
 const os = require("node:os");
 const configSnapshot = require("./lib/config-snapshot.cjs");
@@ -180,10 +181,35 @@ function seedLegacyAreas(dbPath) {
   db.close();
 }
 
+/**
+ * map 资源 fixture（#1446）：两张最小 TMX + 各自的 preview.jpg，目录指给 MAP_RESOURCES_DIR
+ *
+ * 真实 map 目录在部署侧（本地是 gitignore 的 resources），e2e 不依赖它 —— 用临时目录
+ * 放两张小图（尺寸 / 预览字节都不同，方便断言换 TMX 重算几何、换预览图复制覆盖）。
+ */
+function makeMapResourcesFixture() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "olua-map-res-"));
+  const writeMap = (id, cols, rows, tile, previewBytes) => {
+    fs.mkdirSync(path.join(root, "map", id), { recursive: true });
+    const tmx =
+      `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<map version="1.10" width="${cols}" height="${rows}" tilewidth="${tile}" tileheight="${tile}">\n` +
+      `  <layer name="底图" width="${cols}" height="${rows}"><data>0</data></layer>\n` +
+      `  <imagelayer name="img" offsetx="0" offsety="0"><image width="${cols * tile}" height="${rows * tile}" source="../img.png"/></imagelayer>\n` +
+      `</map>\n`;
+    fs.writeFileSync(path.join(root, "map", id, `${id}.tmx`), tmx);
+    fs.writeFileSync(path.join(root, "map", id, "preview.jpg"), previewBytes);
+  };
+  writeMap("5098", 3, 4, 32, Buffer.from("preview-of-5098"));
+  writeMap("5099", 5, 5, 16, Buffer.from("preview-of-5099"));
+  return root;
+}
+
 async function main() {
   // 播种要直插库行：内存库插不了，改用临时文件库
   const dbPath = path.join(os.tmpdir(), `olua-e2e-map-${Date.now()}.db`);
-  const server = await startServer({ DB_PATH: dbPath });
+  const mapResourcesRoot = makeMapResourcesFixture();
+  const server = await startServer({ DB_PATH: dbPath, MAP_RESOURCES_DIR: mapResourcesRoot });
   seedLegacyAreas(dbPath);
   try {
     const base = server.baseUrl;
@@ -517,7 +543,7 @@ async function main() {
 
     //#region 五、能力边界
 
-    group("五、新增 / 删除地图行（#1401）：一张客户端地图可做多份配置；PUT 与资源本体仍不可写");
+    group("五、新增 / 删除地图行（#1446 改 TMX 口径）：从 map 目录选 TMX 建图；PUT 与资源本体仍不可写");
 
     const put = await api(base, "PUT", "/api/admin/maps/0", {
       token: rootToken,
@@ -525,68 +551,110 @@ async function main() {
     });
     checkEqual(put.status, 404, "PUT 整份替换 → 404（保存走 PATCH，语义是「改这三个字段」）");
 
-    // 同一份资源建两张派生图：A 直接来源 0，B 来源 A（验证来源链展平到最初的 TMX 目录）
+    // 资源清单：fixture 两张小图（5098=3x4 格 32px，5099=5x5 格 16px），都有 preview.jpg
+    const resources = await api(base, "GET", "/api/admin/maps/resources", { token: rootToken });
+    checkEqual(resources.status, 200, "map 目录资源清单 → 200");
+    const resIds = (resources.body?.data?.list ?? []).map((item) => item.id);
+    check(resIds.includes("5098") && resIds.includes("5099"), `资源清单带 fixture 两张图（${resIds.join(",")}）`);
+    const res5098 = (resources.body?.data?.list ?? []).find((item) => item.id === "5098");
+    checkEqual(res5098?.width, 96, "清单 width 从 TMX 头即时解析（3 格 × 32px）");
+    checkEqual(res5098?.height, 128, "清单 height 同上（4 格 × 32px）");
+    checkEqual(res5098?.hasPreview, true, "fixture 带 preview.jpg → hasPreview=true");
+    check(resources.body?.data?.root?.includes("map"), "回执带实际扫描的 map 目录（排查扫不到用）");
+
+    // 从 TMX 建图：几何 / 图层从 5098.tmx 即时解析，src_map_id = TMX 目录 id
     const idA = "e2e-derived-a";
     const idB = "e2e-derived-b";
     for (const id of [idA, idB]) await api(base, "DELETE", `/api/admin/maps/${id}`, { token: rootToken }); // 上次跑残留的清理
 
     const createdA = await api(base, "POST", "/api/admin/maps", {
       token: rootToken,
-      body: { id: idA, label: "派生图A", type: "1", level: 7, sourceMapId: "0" },
+      body: { id: idA, label: "派生图A", type: "1", level: 7, tmxId: "5098" },
     });
-    checkEqual(createdA.status, 201, "选一张已有地图作来源 → 新建成功（POST 默认 201）");
-    checkEqual(createdA.body?.data?.src, "map/0/0", "新行 src 指向来源 TMX 目录（客户端按它加载，不会拿自己的 id 去黑屏）");
-    checkEqual(createdA.body?.data?.cols, map0.cols, "几何从来源图复制（运营不手填）");
-    checkEqual(createdA.body?.data?.level, 7, "进入等级按入参（与来源图各自独立）");
-    checkEqual(createdA.body?.data?.spawnAreaCount, 0, "新图不带来源的刷怪区（各自独立配置）");
+    checkEqual(createdA.status, 201, "从 map 目录选 TMX → 新建成功（POST 默认 201）");
+    checkEqual(createdA.body?.data?.src, "map/5098/5098", "新行 src 指向所选 TMX 目录（客户端按它加载）");
+    checkEqual(createdA.body?.data?.cols, 3, "几何从 TMX 解析（运营不手填）");
+    checkEqual(createdA.body?.data?.width, 96, "像素尺寸也是 TMX 解析的（3×32）");
+    checkEqual(createdA.body?.data?.level, 7, "进入等级按入参（与 TMX 无关）");
+    checkEqual(createdA.body?.data?.spawnAreaCount, 0, "新图不带刷怪区（从零配）");
 
     const duplicated = await api(base, "POST", "/api/admin/maps", {
       token: rootToken,
-      body: { id: idA, label: "重名", type: "1", level: 0, sourceMapId: "0" },
+      body: { id: idA, label: "重名", type: "1", level: 0, tmxId: "5098" },
     });
     checkEqual(duplicated.status, 409, "id 撞已有行 → 409");
     checkEqual(duplicated.body?.code, 50050, "用地图专属业务码 50050（不是 SQLite 主键英文错）");
 
     const badId = await api(base, "POST", "/api/admin/maps", {
       token: rootToken,
-      body: { id: "有空格 的id", label: "非法", type: "1", level: 0, sourceMapId: "0" },
+      body: { id: "有空格 的id", label: "非法", type: "1", level: 0, tmxId: "5098" },
     });
     checkEqual(badId.status, 400, "id 含空格 → 400（形态校验在落库前）");
 
-    const badSource = await api(base, "POST", "/api/admin/maps", {
+    const badTmx = await api(base, "POST", "/api/admin/maps", {
       token: rootToken,
-      body: { id: "e2e-derived-bad", label: "来源不存在", type: "1", level: 0, sourceMapId: "99999" },
+      body: { id: "e2e-derived-bad", label: "TMX 不存在", type: "1", level: 0, tmxId: "99999" },
     });
-    checkEqual(badSource.status, 404, "来源图不存在 → 404");
-    checkEqual(badSource.body?.code, 50032, "来源不存在仍用地图专属码 50032");
+    checkEqual(badTmx.status, 400, "TMX 不在 map 目录清单 → 400（40000，中文点名缺哪个文件）");
+    checkEqual(badTmx.body?.code, 40000, "资源类校验用参数码 40000（不是地图不存在 50032 —— 语义不同）");
 
     const snapWithDerived = await api(base, "GET", "/api/game-config", { token: playerToken });
     const snapDerived = (snapWithDerived.body?.data?.maps ?? []).find((row) => row.id === idA);
     check(Boolean(snapDerived), "新行立刻进配置快照（下次进游戏能选到它）");
-    checkEqual(snapDerived?.src, "map/0/0", "快照下发来源 TMX 路径 —— 客户端 mapSrcOf 读它加载地图");
+    checkEqual(snapDerived?.src, "map/5098/5098", "快照下发 TMX 路径 —— 客户端 mapSrcOf 读它加载地图");
+
+    // 换资源（PATCH /:id/resources，#1446）
+    const changeTmx = await api(base, "PATCH", `/api/admin/maps/${idA}/resources`, {
+      token: rootToken,
+      body: { tmxId: "5099" },
+    });
+    checkEqual(changeTmx.status, 200, "换 TMX → 200");
+    checkEqual(changeTmx.body?.data?.src, "map/5099/5099", "资源目录指到新 TMX");
+    checkEqual(JSON.stringify(changeTmx.body?.data?.applied), JSON.stringify(["tmx"]), "回执点名本次换过的项");
+    const afterChange = await api(base, "GET", `/api/admin/maps/${idA}`, { token: rootToken });
+    checkEqual(afterChange.body?.data?.cols, 5, "换 TMX 后几何重算（5099 是 5 格）");
+    checkEqual(afterChange.body?.data?.width, 80, "像素尺寸跟着重算（5×16）");
+
+    const changeNothing = await api(base, "PATCH", `/api/admin/maps/${idA}/resources`, { token: rootToken, body: {} });
+    checkEqual(changeNothing.status, 400, "两选一都不传 → 400（中文提示「什么都不换就别调」）");
+    const samePreview = await api(base, "PATCH", `/api/admin/maps/${idA}/resources`, {
+      token: rootToken,
+      body: { previewFrom: "5099" },
+    });
+    checkEqual(samePreview.status, 400, "预览图来源与本图资源目录相同 → 400（已经就是这份）");
+
+    const changePreview = await api(base, "PATCH", `/api/admin/maps/${idA}/resources`, {
+      token: rootToken,
+      body: { previewFrom: "5098" },
+    });
+    checkEqual(changePreview.status, 200, "换预览图（5098 → 5099 目录）→ 200");
+    checkEqual(JSON.stringify(changePreview.body?.data?.applied), JSON.stringify(["preview"]), "回执点名只换了 preview");
+    const copied = fs.readFileSync(path.join(mapResourcesRoot, "map", "5099", "preview.jpg"));
+    checkEqual(copied.toString(), "preview-of-5098", "目标目录的 preview.jpg 已被来源那份覆盖（文件真的复制了）");
+
+    const missingTmx = await api(base, "PATCH", `/api/admin/maps/${idA}/resources`, {
+      token: rootToken,
+      body: { tmxId: "99999" },
+    });
+    checkEqual(missingTmx.status, 400, "换到清单外的 TMX → 400");
 
     const createdB = await api(base, "POST", "/api/admin/maps", {
       token: rootToken,
-      body: { id: idB, label: "派生图B", type: "1", level: 9, sourceMapId: idA },
+      body: { id: idB, label: "派生图B", type: "1", level: 9, tmxId: "5098" },
     });
-    checkEqual(createdB.status, 201, "派生图也能作为来源（多级派生）");
-    checkEqual(createdB.body?.data?.src, "map/0/0", "来源链展平到最初的 TMX 目录（不链式，也不黑屏）");
-
-    const delSource = await api(base, "DELETE", "/api/admin/maps/0", { token: rootToken });
-    checkEqual(delSource.status, 409, "删仍被派生图当作资源来源的地图 → 409");
-    checkEqual(delSource.body?.code, 50051, "用 MAP_IN_USE 业务码 50051");
-    check(delSource.body?.message?.includes("派生地图"), "中文消息点名是「以它为资源来源的派生地图」在引用");
+    checkEqual(createdB.status, 201, "同一份 TMX 可以再建一张（一张客户端地图做多份配置）");
+    checkEqual(createdB.body?.data?.src, "map/5098/5098", "两行共用同一 TMX 目录（互不依赖）");
 
     const delB = await api(base, "DELETE", `/api/admin/maps/${idB}`, { token: rootToken });
-    checkEqual(delB.status, 200, "删无引用的派生图 B → 200");
+    checkEqual(delB.status, 200, "删派生图 B → 200");
     checkEqual(delB.body?.data?.deleted, true, "删除回执 deleted=true");
     const delA = await api(base, "DELETE", `/api/admin/maps/${idA}`, { token: rootToken });
-    checkEqual(delA.status, 200, "派生图的来源本身也是派生图，无其它引用 → 200（展平后互不依赖）");
+    checkEqual(delA.status, 200, "删派生图 A → 200（同 TMX 目录的行互不为引用）");
     const delAgain = await api(base, "DELETE", `/api/admin/maps/${idA}`, { token: rootToken });
     checkEqual(delAgain.status, 404, "再删一次 → 404（行没了，不是幂等 200）");
 
     const original = await api(base, "GET", "/api/admin/maps/0", { token: rootToken });
-    checkEqual(original.status, 200, "删派生图不影响来源图（原始地图行还在）");
+    checkEqual(original.status, 200, "删派生图不影响出厂图（原始地图行还在）");
 
     const outOfRange = await api(base, "GET", "/api/admin/maps/999", { token: rootToken });
     checkEqual(outOfRange.status, 404, "99 号图不存在 → 404");
@@ -691,11 +759,11 @@ async function main() {
       "label,level,type",
       "写模型只有三个字段（#1177 删战斗力 / 战魂阶）：**没有 src / 尺寸 / 图层** —— 资源本体不是一个可编辑的字段",
     );
-    check(Boolean(schemas.CreateMapDto), "有 CreateMapDto（#1401 新增地图必须选来源地图）");
+    check(Boolean(schemas.CreateMapDto), "有 CreateMapDto（#1446 新增地图选 map 目录 TMX）");
     checkEqual(
       Object.keys(schemas.CreateMapDto?.properties ?? {}).sort().join(","),
-      "id,label,level,sourceMapId,type",
-      "新增模型的五个字段：id / 名称 / 类型 / 等级 / 来源地图 —— 几何不手填，资源路径不可写",
+      "id,label,level,previewFrom,tmxId,type",
+      "新增模型的六个字段：id / 名称 / 类型 / 等级 / TMX 目录 / 预览图来源（可选）—— 几何从 TMX 解析，资源路径不可手写",
     );
 
     //#endregion

@@ -832,7 +832,7 @@ export const routes = {
      */
     resetStock: (id: string) => `/admin/mall/goods/${encodeURIComponent(id)}/stock-reset`,
   },
-  /** adminMap 模块（20 个接口） */
+  /** adminMap 模块（22 个接口） */
   adminMap: {
     /**
      * 地图列表（GET /admin/maps）
@@ -841,9 +841,9 @@ export const routes = {
      */
     list: "/admin/maps",
     /**
-     * 新增地图配置（选一张已有地图作资源来源，#1401）（POST /admin/maps）
+     * 新增地图配置（从 map 目录选 TMX，#1446）（POST /admin/maps）
      *
-     * 一张客户端地图可以做多份服务端配置：选一张已有地图作为来源（`sourceMapId`），新行复制它的几何与图层、`src_map_id` 指向它的 TMX 目录；名称 / 类型 / 等级按入参，复活点不继承（新图从零配）。
+     * 从资源根 **`map/`** 目录的 TMX 清单里选一份（`tmxId`，清单见 `GET /admin/maps/resources`），服务端即时解析该 TMX：几何六列 + 图层结构写进新行，`src_map_id` 指向 TMX 目录。
      */
     create: "/admin/maps",
     /**
@@ -913,6 +913,12 @@ export const routes = {
      */
     reloadWorld: (id: string) => `/admin/maps/${encodeURIComponent(id)}/reload-world`,
     /**
+     * 换地图资源（TMX / 预览图，#1446）（PATCH /admin/maps/{id}/resources）
+     *
+     * 两件事各自可选、至少传一：
+     */
+    changeResources: (id: string) => `/admin/maps/${encodeURIComponent(id)}/resources`,
+    /**
      * 清掉复活点（DELETE /admin/maps/{id}/revive-point）
      *
      * 把这张图的复活点置空（两列置 NULL，不是删地图行）。**幂等**：本来就没有也返回 `cleared: true` ——
@@ -954,6 +960,12 @@ export const routes = {
      * 改怪、改数量、改位置尺寸都走它，入参与新建完全一致。**整份覆盖**而不是分字段：
      */
     updateSpawnArea: (id: string, areaId: string) => `/admin/maps/${encodeURIComponent(id)}/spawn-areas/${encodeURIComponent(areaId)}`,
+    /**
+     * map 目录可选资源清单（#1446）（GET /admin/maps/resources）
+     *
+     * 扫资源根的 **`map/`** 子目录（用户拍板的默认地址；`MAP_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），
+     */
+    resources: "/admin/maps/resources",
   },
   /** adminMapInstance 模块（3 个接口） */
   adminMapInstance: {

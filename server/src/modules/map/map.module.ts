@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { AdminMapController } from "./map.controller";
 import { AdminMapInstanceController } from "./map-instance.controller";
 import { MapService } from "./map.service";
+import { TmxSourceService } from "./tmx-source.service";
 
 /**
  * 地图模块（#571 观测台 / #573 玩法配置归服务端）
@@ -21,7 +22,7 @@ import { MapService } from "./map.service";
  */
 @Module({
   controllers: [AdminMapController, AdminMapInstanceController],
-  providers: [MapService],
+  providers: [MapService, TmxSourceService],
   exports: [MapService],
 })
 export class MapModule {}
