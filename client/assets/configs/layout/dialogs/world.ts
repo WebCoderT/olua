@@ -80,13 +80,16 @@ export const mapPreviewDialogLayout = {
    */
   marker: {
     /**
-     * NPC 标记统一文案（#1453，用户拍板 2026-11-30）
+     * NPC 名称文案模板（#1489：用户 2026-11-30 改口，推翻 #1453「统一叫传送官」的口径）
      *
-     * 小地图弹窗是**导航视角**：所有 NPC 在这张图上都叫「传送官」（这张图上的可交互点
-     * 玩家只需要知道「能传送 / 能办事」），不区分任务使者 / 神装使者等真实身份 ——
-     * 世界场景头顶名称不受影响，仍显示 `npcs` 表的真名。
+     * `{name}` 换成 `npcs` 表的 `label` —— 小地图弹窗上每个 NPC 显示**自己的真名**
+     * （图 0：大陆传送官 / 任务使者·壹 / 守灯长老·苍梧 / 仓库管理员），
+     * 与世界场景头顶同一来源（`createNpcNode` 也是 `npc.label`）。
+     * 真名比旧文案宽，同一片区域挤多个 NPC 时由 `layoutNpcLabels` 逐行上移避让
+     * （见 `ui/utils/layout/npcLabelLayout.ts`，几何口径与单测共用一份）。
+     * 模板用 split/join 替换（label 里若出现 `$` 不会被 `String.replace` 当替换模式）。
      */
-    npcLabelText: "【传送官】",
+    npcLabelFormat: "{name}",
     /** 名称文字框尺寸（宽 × 高；宽给足避免名称被截断，各标记居中显示） */
     labelSize: new Size(140, 20),
     /** NPC 白点半径（像素） */

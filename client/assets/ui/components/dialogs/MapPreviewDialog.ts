@@ -11,6 +11,7 @@ import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, PointerButton } from "../../utils/input/Pointer";
+import { layoutNpcLabels } from "../../utils/layout/npcLabelLayout";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
 
@@ -24,8 +25,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * 预览图上实时绘制角色黑点与全图怪物红点（颜色/半径口径沿用 configs/smallMap，刷新频率同 refreshInterval）；
  * 自动寻路期间还会画出路线指示线（角色 → A* 剩余路点 → 目标，与大地图、常驻小地图同一处路线，样式见 layout.route）
  * 另有**静态文字标记层**（开窗时按地图对象组一次性生成，几何见 layout.marker）：
- * - 每个 NPC 一个白点，白点上方统一显示红字【传送官】（#1453：小地图是导航视角，
- *   不区分 NPC 真实身份；世界场景头顶仍显示真名）
+ * - 每个 NPC 一个白点，白点上方显示该 NPC 的真名（`npcs` 表的 `label`，与世界场景头顶同一来源；
+ *   #1489 起不再统一叫「传送官」）；同一片区域挤多个 NPC 时名字逐行上移避让
  * - 每个刷怪区中心显示该区怪物名称
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
  */
@@ -175,15 +176,29 @@ export default class MapPreviewDialog {
     if (!config) return;
     const marker = mapPreviewDialogLayout.marker;
     const npcDots: SmallMapDot[] = [];
-    // NPC 白点 + 名称（#1453：文字统一「传送官」红字，见 marker.npcLabelText ——
+    // NPC 白点 + 名称（#1489：每个 NPC 显示自己的真名，模板见 marker.npcLabelFormat ——
     // `npcs.get` 只做存在性判据，表里没有的跳过，与 MapObjectSpawner 一致）
+    const npcMarkers: { npcId: string; label: string; x: number; y: number }[] = [];
     config.npcs.forEach((point) => {
       const npc = npcs.get(point.npcId);
       if (!npc) return;
       const local = toPreview(point.x, point.y);
       npcDots.push({ x: local.x, y: local.y, color: marker.npcDotColor, radius: marker.npcDotRadius });
-      const labelPosition = new Vec2(local.x, local.y + marker.npcDotRadius + marker.npcLabelGap + marker.labelSize.height / 2);
-      const labelNode = GameUiHelper.createText(`npc_name_${point.npcId}`, marker.npcLabelText, marker.npcLabelFontSize, labelPosition, marker.labelSize, marker.npcLabelColor);
+      npcMarkers.push({ npcId: point.npcId, label: npc.label, x: local.x, y: local.y });
+    });
+    // 同一片区域挤着多个 NPC（出生城：传送官 + 任务使者 + 仓库管理员）时真名会叠成一团：
+    // 排版（贴白点上方 + 重叠逐行上移）走纯函数 layoutNpcLabels，几何口径与单测共用一份
+    const placements = layoutNpcLabels(npcMarkers, marker.npcLabelFormat, {
+      fontSize: marker.npcLabelFontSize,
+      boxWidth: marker.labelSize.width,
+      boxHeight: marker.labelSize.height,
+      dotRadius: marker.npcDotRadius,
+      gap: marker.npcLabelGap,
+      outlineWidth: marker.npcLabelOutline.width,
+    });
+    placements.forEach((placement, index) => {
+      const labelPosition = new Vec2(placement.x, placement.y);
+      const labelNode = GameUiHelper.createText(`npc_name_${npcMarkers[index].npcId}`, placement.text, marker.npcLabelFontSize, labelPosition, marker.labelSize, marker.npcLabelColor);
       // 深色描边：红字在任何底图（亮石板/暗地）上都读得清
       const labelComp = labelNode.getComponent(Label)!;
       labelComp.enableOutline = true;
