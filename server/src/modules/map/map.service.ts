@@ -825,7 +825,7 @@ export class MapService {
       if (areas > 0) {
         throw BizException.conflict(
           BizCode.MAP_SAFE_WITH_SPAWN_AREAS,
-          `地图 ${id}（${before.label}）还有 ${areas} 个刷怪区 —— 安全地图不刷怪，改成安全地图之前先把它们删掉，或者换成野外地图`,
+          `地图 ${id}（${before.label}）还有 ${areas} 个刷怪区 —— 安全地图不刷怪，改成安全地图之前先把它们删掉，或者换成野外 / Boss 地图`,
         );
       }
     }
@@ -1024,7 +1024,7 @@ export class MapService {
     if (row.type !== MapType.NORMAL) return;
     throw new BizException(
       BizCode.MAP_SPAWN_AREA_ON_SAFE_MAP,
-      `地图 ${row.map_id}（${row.label}）是安全地图 —— 安全地图不刷怪。要在这张图上配怪，先把「类型」改成野外地图`,
+      `地图 ${row.map_id}（${row.label}）是安全地图 —— 安全地图不刷怪。要在这张图上配怪，先把「类型」改成野外 / Boss 地图`,
     );
   }
 

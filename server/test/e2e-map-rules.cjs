@@ -421,7 +421,7 @@ function connect(url) {
 
     //#region 二、安全地图不允许开 PK（#1177）
 
-    group("二、安全地图 allowPk：保存时被 409 拒，野外放行");
+    group("二、安全地图 allowPk：保存时被 409 拒，野外 / Boss 放行");
 
     // 图 "0" 出厂是安全地图：开 PK 一律 409（判据读落库类型，与刷怪区守点同一取向）
     const pkOnSafe = await api(baseUrl, "PATCH", "admin/maps/0/rules", {
@@ -444,6 +444,25 @@ function connect(url) {
     const pkOnWild = await saveRules({ allowPk: true });
     check(!!pkOnWild && pkOnWild.allowPk === true, "野外地图 allowPk=true 放行", JSON.stringify(pkOnWild && pkOnWild.allowPk));
     await saveRules({ allowPk: false });
+
+    // Boss 地图（"2"，#1435）与野外同判据：可开 PK。先把图 1 整份改成 Boss，
+    // 用完还原成野外 —— 类型是整份覆盖（label / type / level 三个字段一起交）。
+    const wildDetail = await api(baseUrl, "GET", "admin/maps/1", { token: adminToken, zoneId: ADMIN_ZONE });
+    const bossSwitch = await api(baseUrl, "PATCH", "admin/maps/1", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { label: wildDetail.body?.data?.label ?? "规则靶子", type: "2", level: wildDetail.body?.data?.level ?? 0 },
+    });
+    check(bossSwitch.code === 0 && bossSwitch.data?.type === "2", "准备：图 1 改成 Boss 地图（#1435）", String(bossSwitch.code));
+    const pkOnBoss = await saveRules({ allowPk: true });
+    check(!!pkOnBoss && pkOnBoss.allowPk === true, "Boss 地图 allowPk=true 放行（与野外同判据）", JSON.stringify(pkOnBoss && pkOnBoss.allowPk));
+    await saveRules({ allowPk: false });
+    const bossRestore = await api(baseUrl, "PATCH", "admin/maps/1", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { label: wildDetail.body?.data?.label ?? "规则靶子", type: "1", level: wildDetail.body?.data?.level ?? 0 },
+    });
+    check(bossRestore.code === 0 && bossRestore.data?.type === "1", "收尾：图 1 还原成野外", String(bossRestore.code));
 
     //#endregion
 
