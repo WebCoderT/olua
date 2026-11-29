@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import { ACQUIRE_CHANNEL_LABELS, formatTime, PERMISSION, titleAnimation, titlesApi } from "../api";
 import type { PageResult, Title, TitleQuery } from "../api";
+import { EntityCard } from "../components/EntityCard";
 import { GameConfigDialog } from "../components/GameConfigDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
 import type { GameConfigFormValue } from "../components/GameConfigDialog";
 import { GameGrowthListDialog } from "../components/GameGrowthListDialog";
 import { Pagination } from "../components/Pagination";
-import { Badge, Button, Card, EmptyState, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass , Field } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Input, Select, Spinner, Field } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { FeatureNpcBindingCard } from "../components/FeatureNpcBindingCard";
@@ -158,56 +159,39 @@ export function TitlesPage() {
         actions={loading ? <Spinner /> : null}
         description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
-        <div className="overflow-x-auto">
-          <table className={tableClass}>
-            <thead className={theadClass}>
-              <tr>
-                <th className={thClass}>图</th>
-                <th className={thClass}>等级</th>
-                <th className={thClass}>名称 / 描述</th>
-                <th className={thClass}>获得渠道</th>
-                <th className={thClass}>属性摘要</th>
-                <th className={thClass}>更新时间</th>
-                <th className={`${thClass} text-right`}>操作</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.list.map((item) => (
-                <tr key={item.level} className="transition hover:bg-surface-4/30">
-                  <td className={tdClass}>
-                    <FrameAnimation atlas={titleAnimation(item.level)} alt={item.label} />
-                  </td>
-                  <td className={tdClass}>{item.level}</td>
-                  <td className={tdClass}>
-                    <span className="block font-medium text-ink-1">{item.label}</span>
-                    <span className="mt-0.5 block max-w-[240px] truncate text-xs text-ink-5" title={item.description}>
-                      {item.description}
-                    </span>
-                  </td>
-                  <td className={tdClass}>
-                    <Badge tone={CHANNEL_TONE[item.acquireChannel] ?? "muted"}>
-                      {ACQUIRE_CHANNEL_LABELS[item.acquireChannel] ?? item.acquireChannel}
-                    </Badge>
-                  </td>
-                  <td className={`${tdClass} text-xs text-ink-4`}>{attributeSummary(item)}</td>
-                  <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
-                  <td className={`${tdClass} text-right`}>
-                    <Button
-                      variant="outline"
-                      className="px-2.5 py-1 text-xs"
-                      disabled={!canWrite}
-                      onClick={() => {
-                        setEditing(item);
-                        setDialogOpen(true);
-                      }}
-                    >
-                      编辑
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        {/* 卡片网格（#1444）：称号带立绘动画，表格行里预览太小 */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {data?.list.map((item) => (
+            <EntityCard
+              key={item.level}
+              preview={<FrameAnimation atlas={titleAnimation(item.level)} alt={item.label} size={64} />}
+              title={item.label}
+              subtitle={`Lv.${item.level}`}
+              badge={
+                <Badge tone={CHANNEL_TONE[item.acquireChannel] ?? "muted"}>
+                  {ACQUIRE_CHANNEL_LABELS[item.acquireChannel] ?? item.acquireChannel}
+                </Badge>
+              }
+              details={[
+                { node: item.description || <span className="text-ink-6">（描述未配置）</span>, title: item.description },
+                { node: attributeSummary(item) },
+              ]}
+              footer={formatTime(item.updatedAt)}
+              actions={
+                <Button
+                  variant="outline"
+                  className="px-2.5 py-1 text-xs"
+                  disabled={!canWrite}
+                  onClick={() => {
+                    setEditing(item);
+                    setDialogOpen(true);
+                  }}
+                >
+                  编辑
+                </Button>
+              }
+            />
+          ))}
         </div>
 
         {!loading && data && data.list.length === 0 ? <EmptyState title="没有匹配的称号" description="换个筛选条件试试" /> : null}
