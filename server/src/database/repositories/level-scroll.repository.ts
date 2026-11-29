@@ -1,5 +1,4 @@
 import { Injectable } from "@nestjs/common";
-import { LEVEL_SCROLL_ID_PATTERN } from "../../common/constants/level-scrolls";
 import { DatabaseService, SqlParam } from "../database.service";
 import { LevelScrollRow } from "../rows";
 import { LEVEL_SCROLL_SORT } from "../sort-specs";
@@ -120,7 +119,3 @@ export class LevelScrollRepository {
   }
 }
 
-/** id 是否合法（服务端与 DTO 共用这一份判定，别在两处各写一条正则） */
-export function isValidLevelScrollId(id: string): boolean {
-  return LEVEL_SCROLL_ID_PATTERN.test(id);
-}

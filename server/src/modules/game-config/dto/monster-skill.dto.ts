@@ -86,12 +86,4 @@ export class ReplaceMonsterSkillsDto {
   skills: MonsterSkillItemDto[];
 }
 
-/**
- * 挂载入参的归属校验（技能必须存在且是怪物技能）
- *
- * 放在 DTO 之外的说明：这是**跨表**约束（要去查 skills 表），DTO 只做形状与取值域。
- */
-export const MONSTER_SKILL_OWNER_HINT = "只能挂 owner=monster 的技能（角色技能由技能栏 / 存档引用，不属于任何怪物）";
 
-/** 状态 combat 的取值域提示（接口文档用） */
-export const COMBAT_KEYS_HINT = "blockChance / blockFactor / defenseMultiplier / attackMultiplier";

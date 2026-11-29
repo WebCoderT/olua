@@ -38,12 +38,6 @@ export interface ConfigRevisionPayloadRow extends ConfigRevisionMetaRow {
   payload: string;
 }
 
-/** `config_version` 只有一行（`CHECK (id = 1)`），形状固定 */
-export interface ConfigVersionRow {
-  version: number;
-  updated_at: number;
-  updated_by: string;
-}
 
 @Injectable()
 export class ConfigRevisionRepository {

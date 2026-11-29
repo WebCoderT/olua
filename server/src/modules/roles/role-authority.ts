@@ -111,24 +111,6 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  */
 export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt"] as const;
 
-/**
- * 派生值：由 `applyAuthoritativeAttributes` 重算覆盖
- *
- * 这里**只登记**（给文档与审计一个可读清单），回填逻辑不碰它们 ——
- * 顺序上回填在前、重算在后，回填旧属性只会被重算再盖一次，纯属噪音。
- */
-export const SERVER_DERIVED_FIELDS = [
-  "combat",
-  "maxHp",
-  "hpRecover",
-  "maxMp",
-  "physicalAttack",
-  "magicAttack",
-  "taoistAttack",
-  "physicalDefense",
-  "magicDefense",
-  "taoistDefense",
-] as const;
 
 /** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
 export const SERVER_OWNED_FIELDS: readonly string[] = [
@@ -149,8 +131,6 @@ export interface AuthorityDrift {
   reported: unknown;
 }
 
-/** 建号等级（#597 起由服务端构造初始文档时直接写死，不再有「客户端上报值」这回事） */
-export const ROLE_INITIAL_LEVEL = 1;
 
 /** 只认自有属性（`data.bindGold` 与 `data.toString` 不是一回事） */
 function hasOwn(target: Record<string, unknown>, key: string): boolean {
@@ -261,14 +241,6 @@ export function enforceServerAuthority(
   return drift;
 }
 
-/** 回复结算的存档字段（服务端独占；客户端那份只是演出预测，save 时整体覆盖） */
-export const SERVER_VITALS_FIELDS = [
-  "hp",
-  "mp",
-  "hpRecoverAccumulator",
-  "mpRecoverAccumulator",
-  "vitalsSettledAt",
-] as const;
 
 /**
  * 血蓝收权（#596）：以**库里上次落账的值**为基线，按经过时间结算自然回复后覆盖上报值

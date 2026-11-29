@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { IsInt, IsOptional, Max, Min } from "class-validator";
 import { PageMetaDto } from "../../../common/dto/api-envelope.dto";
-import { LEADERBOARD_BOARD, LeaderboardBoard } from "../../../common/constants/leaderboard";
 
 /**
  * 榜上的一条
@@ -98,7 +97,3 @@ export class LeaderboardQueryDto {
   size?: number;
 }
 
-/** 榜类型是否合法（路由参数是裸字符串，校验放在服务里 —— 错误信息要说清「有哪几个榜」） */
-export function isLeaderboardBoard(value: string): value is LeaderboardBoard {
-  return value === LEADERBOARD_BOARD.LEVEL || value === LEADERBOARD_BOARD.COMBAT || value === LEADERBOARD_BOARD.KILLS;
-}

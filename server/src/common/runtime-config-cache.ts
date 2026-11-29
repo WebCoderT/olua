@@ -617,25 +617,6 @@ export function isEquipmentSlot(slot: string): boolean {
   return equipmentSlotKeys?.has(String(slot ?? "")) ?? false;
 }
 
-/** 清空全部投影（e2e 之间隔离用；生产只在进程启动时天然为空） */
-export function resetRuntimeConfigCache(): void {
-  equipmentVariantRows = null;
-  equipmentBases = null;
-  roleLevelCurveRows = null;
-  roleLevelCurveMemo.clear();
-  titleBundles = null;
-  soulBundles = null;
-  rankBundles = null;
-  skillRows = null;
-  statusRows = null;
-  drugRows = null;
-  moneyRows = null;
-  levelScrollRows = null;
-  itemRows = null;
-  growthScalars = null;
-  equipmentSlotKeys = null;
-  combatWeights = null;
-}
 
 //#endregion
 
@@ -660,10 +641,6 @@ export function growthScalarOf(key: string): number | null {
   return value === undefined ? null : value;
 }
 
-/** 成长标量的整表（快照下发用，顺序不稳定 —— 调用方要排序时自己排） */
-export function growthScalarsSnapshot(): Map<string, number> | null {
-  return growthScalars;
-}
 
 /**
  * 某等级的角色裸属性（#786：**按曲线求值**）

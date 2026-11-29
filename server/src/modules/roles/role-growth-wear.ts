@@ -36,8 +36,6 @@
  * （`titles.listUpgrade()` / `souls.listUpgrade()`），本模块保持纯函数、不碰仓储。
  */
 
-/** 存档 data 里的 4 个槽位字段名（回填清单 / roleUpdate 帧共用这份清单） */
-export const GROWTH_WEAR_FIELDS = ["titleWorn", "titleEffective", "soulWorn", "soulEffective"] as const;
 
 /** 有佩戴槽的线（军衔没有外显素材也没有总览弹窗，不参与双槽位） */
 export type GrowthWearKind = "title" | "soul";

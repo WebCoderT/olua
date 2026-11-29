@@ -27,7 +27,6 @@ import {
 } from "./dto/zone.dto";
 
 /** 区服运营状态（#961 状态机：open ⇄ maintenance → closed）—— 定义在 common，玩家侧 / 实时侧共用 */
-export { ZONE_STATUS, ZONE_STATUS_ALL, isPlayableStatus } from "../../common/constants/zone-status";
 
 /** 从 instanceId 解析发牌序号（与 WorldService 内部同一口径：取最后一个 `_` 之后的数字） */
 function parseSeq(instanceId: string): number {

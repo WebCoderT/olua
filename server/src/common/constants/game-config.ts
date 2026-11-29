@@ -69,22 +69,6 @@ export const GROWTH_SCALAR_SPECS: Record<string, GrowthScalarSpec> = {
   "levelGapSuppress": { min: 0, max: 1, integer: false },
 };
 
-/** 标量参数的中文说明（管理端列表直接展示；键必须与 GROWTH_SCALARS 一致） */
-export const GROWTH_SCALAR_DESCRIPTIONS: Record<string, string> = {
-  "roleMaxLevel": "角色等级上限（1..10000000）。改它会把四条曲线的末段结束等级一起拉过去；超过末段的等级按该段公式外推",
-  "expGain.expPerLevel": "每级基准经验：同级击杀经验 = (怪物等级+1) × 该值",
-  "expGain.maxLevelGap": "角色与怪物等级差达到该值（含）后不再获得经验",
-  "mpRecoverPerSecond": "魔法值自然回复速度（点 / 秒，0 = 关闭自然回蓝；由服务端结算，客户端读快照同步）",
-  "soakExpPerTick": "泡点活动：在线角色每拍获得的经验（0 = 活动关闭；服务端定时发放，走击杀同一套升级链路）",
-  "soakTickSeconds": "泡点活动：发经验的拍间隔（秒；与上一条配合出「每 M 秒发 N 点」的速率）",
-  "critRate": "角色基础暴击率（0~1；与技能自带的暴击率**相加**。出厂 0 = 新号不暴击）",
-  "critDamage": "角色基础暴击倍率（> 1 才生效；技能配了自己的倍率时以技能为准。出厂 1.5 倍）",
-  "attrPointRatio":
-    "属性点：每点加成系数（出厂 0.005 = 每点 0.5%）。力量→物攻、体质→生命+物防、精神→法攻+道攻+法力按**等级曲线基础值**的百分比放大；敏捷→暴击率按**绝对百分点**加（0.005 = +0.5%）",
-  "attrResetCost": "属性点：洗点花费的绑定元宝（0 = 免费洗点。四维归零、已分配点数全部退还）",
-  "levelGapSuppress":
-    "等级差：目标每比角色高 1 级，伤害乘数 −该值（0.05 = 每级 −5%，越 20 级伤害归零；0 = 完全不压制，1 = 越 1 级就打不动）。只压玩家打怪，同级与打低级怪恒为 1",
-};
 
 /**
  * 物品大类取值清单（与客户端 types/good.ts 的 GOOD_TYPE 枚举逐值一致；同 AcquireChannel，
@@ -151,12 +135,6 @@ export const SKILL_TARGET_TYPE_VALUES = ["0", "1", "2", "3"];
  */
 export const SKILL_BEHAVIOR_VALUES = ["attack", "status", "dash"];
 
-/** 技能释放行为中文名（管理端界面用） */
-export const SKILL_BEHAVIOR_LABELS: Record<string, string> = {
-  attack: "单体攻击",
-  status: "自身状态",
-  dash: "自身突进",
-};
 
 /**
  * 技能的职业归属（= 客户端 `types/role.OECCUPATION` 的枚举值，**逐值一致**）
@@ -190,13 +168,6 @@ export const STATUS_SOURCE_VALUES = ["skill", "equipment", "privilege", "other"]
  */
 export const STATUS_KIND_VALUES = ["buff", "damage", "control", "speed"];
 
-/** 状态分类中文名 */
-export const STATUS_KIND_LABELS: Record<string, string> = {
-  buff: "增益 / 纯数值",
-  damage: "持续伤害",
-  control: "控制",
-  speed: "加减速",
-};
 
 /** 状态来源中文名 */
 export const STATUS_SOURCE_LABELS: Record<string, string> = {
