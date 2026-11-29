@@ -1818,12 +1818,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 会变成「一进图就飞到角上」）。存量库的初值由 migrate-map-points.cjs 从 TMX 对象组灌一次
     this.ensureColumn("maps", "revive_cx", "REAL");
     this.ensureColumn("maps", "revive_cy", "REAL");
-    // 地图类型收敛（#1177）：四类 → 两类（0 安全 / 1 野外）。复用码 "1"（原「等级地图」），
-    // 存量 "2"（战斗力）与 "3"（战魂）就地 UPDATE 成 "1"；两个门槛列没有消费方，删掉
+    // 地图类型收敛（#1177）：四类 → 野外。复用码 "1"（原「等级地图」），
+    // 存量 "3"（战魂）就地 UPDATE 成 "1"；两个门槛列没有消费方，删掉
     // （不删的话 SELECT * 导出会把它们一直带进 config-sync.sql，下一个人以为是旋钮）。
+    // **只迁 '3'，不迁 '2'（#1435）**：'2' 已被 Boss 地图复用，这里再把 '2' 归到 '1' 的话，
+    // 运营在管理端设的 Boss 图会在每次重启被这条无版本管控的迁移悄悄改回野外。
+    // #1177 时代的存量 '2'（战斗力）早已随发布全部迁完，现在库里出现 '2' 只能是 Boss 图。
     if (this.hasTable("maps")) {
-      const converted = this.execute("UPDATE maps SET type = '1' WHERE type IN ('2', '3')").changes;
-      if (converted > 0) this.logger.log(`maps.type：${converted} 行战斗力 / 战魂地图 → 野外（#1177）`);
+      const converted = this.execute("UPDATE maps SET type = '1' WHERE type = '3'").changes;
+      if (converted > 0) this.logger.log(`maps.type：${converted} 行战魂地图 → 野外（#1177）`);
       this.dropColumnIfExists("maps", "combat");
       this.dropColumnIfExists("maps", "soul_of_war");
     }

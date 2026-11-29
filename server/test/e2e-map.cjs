@@ -208,8 +208,8 @@ async function main() {
     );
 
     const types = list.body?.data?.types ?? [];
-    checkEqual(types.length, 2, "列表带全部类型选项（编辑下拉要能选到当下没人用的类型；#1177 收敛后 0/1）");
-    checkEqual(types.map((item) => item.type).join(","), "0,1", "类型选项按声明顺序");
+    checkEqual(types.length, 3, "列表带全部类型选项（编辑下拉要能选到当下没人用的类型；#1177 收敛 + #1435 补 Boss：0/1/2）");
+    checkEqual(types.map((item) => item.type).join(","), "0,1,2", "类型选项按声明顺序");
     checkEqual(types[0]?.label, "安全地图", "类型名由服务端给（客户端与后台都不再各抄一份）");
 
     const map0 = rows.find((row) => row.id === "0") ?? {};
@@ -437,7 +437,24 @@ async function main() {
     checkEqual(snapMap0.label, "新手村·改", "玩家快照里也是新名字（客户端下次进游戏就换成这个）");
     checkEqual(snapMap0.level, 5, "玩家快照里的进入等级同步了 —— 这是「保存即生效」对玩家的那一半");
     checkEqual(snapMap0.type, "1", "快照里的类型码同步");
-    checkEqual((afterSnap.body?.data?.mapTypes ?? []).length, 2, "快照同时下发类型分组（顺序即传送弹窗分组；#1177 收敛后 0 安全 / 1 野外）");
+    checkEqual(
+      (afterSnap.body?.data?.mapTypes ?? []).length,
+      3,
+      "快照同时下发类型分组（顺序即传送弹窗分组；#1177 收敛 + #1435 补 Boss：0 安全 / 1 野外 / 2 Boss）",
+    );
+    checkEqual((afterSnap.body?.data?.mapTypes ?? [])[2]?.label, "Boss地图", "第三组是 Boss地图（文案唯一来源在服务端）");
+
+    // #1435：Boss 地图（码 "2"）—— 第三种类型。图 1（八卦台）带出厂刷怪区（#1266），
+    // 能整份保存成 Boss 就同时证明了「Boss 图允许配刷怪区」（反向守点只拦改成安全地图）。
+    const bossSaved = await api(base, "PATCH", "/api/admin/maps/1", {
+      token: rootToken,
+      body: { label: "八卦台·Boss", type: "2", level: 10 },
+    });
+    checkEqual(bossSaved.status, 200, "带刷怪区的图保存成 Boss 类型 → 200（Boss 与野外同判据）");
+    checkEqual(bossSaved.body?.data?.type, "2", "类型码是 Boss（2）");
+    checkEqual(bossSaved.body?.data?.typeLabel, "Boss地图", "类型名跟着变（Boss地图）");
+    const bossSnap = await api(base, "GET", "/api/game-config", { token: playerToken });
+    checkEqual((bossSnap.body?.data?.maps ?? []).find((row) => row.id === "1")?.type, "2", "玩家快照里 Boss 类型同步");
 
     // 资源路径不可改：请求里塞 src 会被白名单剥掉，返回仍是目录约定算出来的那个
     // type 保持「1 野外」：#1266 起新库自举会保留出厂刷怪区（八卦台 3 个），

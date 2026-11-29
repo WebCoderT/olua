@@ -179,7 +179,7 @@ export function SpawnAreaFormDialog({
           {safeMap ? (
             <Notice tone="warn" title="这张图是安全地图，不刷怪">
               类型是<b>安全地图</b>的图不允许配置怪物（服务端会拒），所以这里只能看、能删，不能保存。
-              要在这张图上加怪，先到上面的「玩法配置」把<b>类型</b>改成等级 / 战斗力 / 战魂地图再回来。
+              要在这张图上加怪，先到上面的「玩法配置」把<b>类型</b>改成野外 / Boss 地图再回来。
             </Notice>
           ) : null}
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-[11px] text-ink-4 sm:grid-cols-4">
