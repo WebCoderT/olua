@@ -66,6 +66,9 @@ export function createMonsterName(monster: Monster) {
   /** 创建NPC节点主体（名字 + 外观动画），位置与点击事件由调用方处理 */
 export function createNpcNode(npc: NPC) {
     const npcNode = UiHelper.createFlexCol("npc_node", 0, new Vec2(), new Size(100, 170));
+    // 锚点在脚下：地图点位 = NPC 脚底（与角色节点「锚点在脚底」同口径，见 configs/game-config 挂点注释），
+    // 碰撞盒底边、头顶任务标记、交互测距、A* 占位盒都以脚下为基准
+    npcNode.getComponent(UITransform).setAnchorPoint(0.5, 0);
     npcNode.addChild(UiHelper.createLabel("npc_label", npc.label, Color.WHITE, 12, new Vec2(), new Size(100, 20)));
     const npcSpriteNode = UiHelper.createSprite("npc_sprite_node", "", new Vec2(), new Size(100, 150));
     const npcSprite = UiHelper.createSprite("npc_sprite", "");

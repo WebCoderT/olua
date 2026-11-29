@@ -38,13 +38,13 @@ export const autoBattle = {
   clearance: 0,
   /**
    * NPC 在寻路网格中的占位盒（#1339：与 NPC 障碍碰撞盒同形状同位置；#1342 高度收到 60）
-   * 碰撞盒在 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET`（100×60、中心在点位下方 55px），
+   * 碰撞盒在 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET`（100×60、底边 = 点位，#1451 起点位 = 脚下），
    * 这里的摊开中心 = 点位 + (0, `npcObstacleOffsetY`)，两边必须一致 —— 否则调试显示的碰撞框
    * 与 A* 占位是两个形状，「比对」比对出矛盾。
    */
   npcObstacleSize: new Size(100, 60),
-  /** NPC 占位盒中心相对点位（容器中心）的纵向偏移（引擎 y 向上，负 = 在下方） */
-  npcObstacleOffsetY: -55,
+  /** NPC 占位盒中心相对点位（脚下）的纵向偏移（引擎 y 向上，负 = 在下方） */
+  npcObstacleOffsetY: -30,
   /** 重新寻路间隔（毫秒）：目标会移动（游走/被击退），路径要定期重算；快照覆写 */
   repathInterval: 0,
   /** 到达路点的判定半径（像素），进入半径即走向下一个路点；快照覆写 */
