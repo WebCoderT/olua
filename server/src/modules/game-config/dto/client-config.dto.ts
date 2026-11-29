@@ -12,6 +12,7 @@ import { GrowthScalarDto, LevelCurveDto } from "./growth.dto";
 import { ItemDto } from "./item.dto";
 import { MallCategoryDto, MallGoodEntryDto } from "./mall.dto";
 import { MapConfigDto, MapTypeGroupDto } from "../../map/dto/map.dto";
+import { WorldMapEdgeDto, WorldMapNodeDto } from "./world-map.dto";
 import { UiEffectConfigDto } from "../../ui-effect/dto/ui-effect.dto";
 import { MonsterDto, MonsterPresentationDto } from "./monster.dto";
 import { NpcDto } from "./npc.dto";
@@ -177,6 +178,24 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => MapConfigDto)
   maps!: MapConfigDto[];
+
+  @ApiProperty({
+    description:
+      "世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— " +
+      "没摆的图不进世界地图；画布逻辑坐标 760×470（原点左上、y 轴向上）",
+    type: [WorldMapNodeDto],
+  })
+  @Type(() => WorldMapNodeDto)
+  worldMapNodes!: WorldMapNodeDto[];
+
+  @ApiProperty({
+    description:
+      "世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。" +
+      "线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种",
+    type: [WorldMapEdgeDto],
+  })
+  @Type(() => WorldMapEdgeDto)
+  worldMapEdges!: WorldMapEdgeDto[];
 
   @ApiProperty({
     description: "地图类型分组（顺序即传送弹窗的分组顺序；类型文案的唯一来源在服务端）",

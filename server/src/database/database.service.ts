@@ -1094,6 +1094,25 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect     TEXT    NOT NULL DEFAULT ''
       );
       CREATE INDEX IF NOT EXISTS idx_teleports_map ON teleports (map_id);
+      -- 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置
+      -- 画布逻辑坐标 760×470，原点左上、y 轴向上（与地图世界坐标同一惯例）；
+      -- 没摆的图不出现在客户端世界地图弹窗里
+      CREATE TABLE IF NOT EXISTS world_map_nodes (
+        map_id     TEXT    PRIMARY KEY,
+        x          REAL    NOT NULL DEFAULT 380,
+        y          REAL    NOT NULL DEFAULT 235,
+        updated_at INTEGER NOT NULL DEFAULT 0
+      );
+      -- 世界地图连线（#1470）：图与图之间的一条线 = 传送关系（触发逻辑归地图模块，后续接）
+      -- 线是无向的：两端按字典序归一化存储（from < to），同一对图只允许一条线
+      CREATE TABLE IF NOT EXISTS world_map_edges (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_map_id TEXT    NOT NULL,
+        to_map_id   TEXT    NOT NULL,
+        style       TEXT    NOT NULL DEFAULT 'solid',
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_world_map_edges_pair ON world_map_edges (from_map_id, to_map_id);
       -- 怪物基础数据（#258）：主键是怪物 key（configs/monster 的关联键），清单固定不可增删行；
       -- 战斗数值 seed 自生成物 MONSTERS，世界播种与伤害结算直读本表（改值即时生效）
       CREATE TABLE IF NOT EXISTS monsters (

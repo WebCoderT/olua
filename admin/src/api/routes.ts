@@ -1468,6 +1468,45 @@ export const routes = {
      */
     save: (id: string) => `/admin/ui-effects/${encodeURIComponent(id)}`,
   },
+  /** adminWorldMap 模块（6 个接口） */
+  adminWorldMap: {
+    /**
+     * 世界地图全量（节点 + 连线）（GET /admin/world-map）
+     *
+     * 编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。
+     */
+    get: "/admin/world-map",
+    /**
+     * 连线（POST /admin/world-map/edges）
+     *
+     * 两端图必须**已摆上画布**（节点存在，否则 40000 —— 悬在空中的线客户端画不出来）。
+     */
+    createEdge: "/admin/world-map/edges",
+    /**
+     * 删连线（DELETE /admin/world-map/edges/{id}）
+     *
+     * 只删线本身，两端节点不动。连线不存在 → 404（`50053`）。
+     */
+    removeEdge: (id: string) => `/admin/world-map/edges/${encodeURIComponent(id)}`,
+    /**
+     * 改线型（实线 ↔ 虚线）（PATCH /admin/world-map/edges/{id}）
+     *
+     * 只改 `style`。连线不存在 → 404（`50053`）。
+     */
+    updateEdge: (id: string) => `/admin/world-map/edges/${encodeURIComponent(id)}`,
+    /**
+     * 把图从画布上拿下来（DELETE /admin/world-map/nodes/{id}）
+     *
+     * 删节点会**级联删掉它的全部连线**（悬空边比没有边更坑）。返回值带 `removedEdges`，前端据此刷新。
+     */
+    removeNode: (id: string) => `/admin/world-map/nodes/${encodeURIComponent(id)}`,
+    /**
+     * 摆节点 / 挪节点（PUT /admin/world-map/nodes/{id}）
+     *
+     * `id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。
+     */
+    upsertNode: (id: string) => `/admin/world-map/nodes/${encodeURIComponent(id)}`,
+  },
   /** adminZone 模块（6 个接口） */
   adminZone: {
     /**

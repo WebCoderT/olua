@@ -5,8 +5,8 @@
 -- 表 40 张 / 行 12937 条
 -- config-version: 0
 -- olua config snapshot v1
--- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,teleports,titles,ui_effects
--- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=77,map_rules=0,map_spawn_areas=220,maps=372,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=36,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,teleports=2,titles=34,ui_effects=7
+-- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,teleports,titles,ui_effects,world_map_edges,world_map_nodes
+-- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=77,map_rules=0,map_spawn_areas=220,maps=372,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=36,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,teleports=2,titles=34,ui_effects=7,world_map_edges=0,world_map_nodes=0
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -13378,4 +13378,11 @@ INSERT INTO "ui_effects" ("effect_key", "offset_x", "offset_y", "scale_x", "scal
 INSERT INTO "ui_effects" ("effect_key", "offset_x", "offset_y", "scale_x", "scale_y", "rotate", "duration_ms", "enabled", "updated_by", "updated_at") VALUES ('light-4', 0, 70, 1, 1, 0, 1500, 1, 'gm001', 1793649190783);
 INSERT INTO "ui_effects" ("effect_key", "offset_x", "offset_y", "scale_x", "scale_y", "rotate", "duration_ms", "enabled", "updated_by", "updated_at") VALUES ('light-5', 0, 70, 1, 1, 0, 1500, 1, 'gm001', 1793649197665);
 INSERT INTO "ui_effects" ("effect_key", "offset_x", "offset_y", "scale_x", "scale_y", "rotate", "duration_ms", "enabled", "updated_by", "updated_at") VALUES ('light-6', 0, 70, 1, 1, 0, 1500, 1, 'gm001', 1793649168917);
+
+-- ===== world_map_edges（0 行）=====
+DELETE FROM "world_map_edges";
+
+-- ===== world_map_nodes（0 行）=====
+DELETE FROM "world_map_nodes";
+
 COMMIT;
