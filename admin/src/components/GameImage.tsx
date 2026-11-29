@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { drawAtlasFrame } from "./atlasDraw";
+import { plistBoolIn } from "./plistBool";
 
 /**
  * 游戏资源缩略图（列表页「图」列用）
@@ -202,7 +203,7 @@ function parseFirstFrame(xml: string): { x: number; y: number; w: number; h: num
   const first = Array.from(frames.children).find((el) => el.tagName === "dict");
   if (!first) return null;
   const text = (d: Element, key: string) => valueOf(d, key);
-  const rotated = text(first, "textureRotated") === "true" || text(first, "rotated") === "true";
+  const rotated = plistBoolIn(first, "textureRotated") || plistBoolIn(first, "rotated");
   let rect = rectNumbers(text(first, "textureRect"));
   if (rect.length < 4) rect = rectNumbers(text(first, "frame"));
   if (rect.length < 4 || rect[2] <= 0 || rect[3] <= 0) return null;
