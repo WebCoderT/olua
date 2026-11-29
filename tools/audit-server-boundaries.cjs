@@ -91,6 +91,12 @@ const ALLOWED_EDGES = [
   { from: "modules/roles", to: "modules/combat/role-attribute-comparison.ts", why: "属性比对纯函数" },
   // 商城购买收权（#304）：扣费与入包在存档域，成交价读 game-config 的定价服务（特殊价/统一价同源）
   { from: "modules/roles", to: "modules/game-config/mall-pricing.service.ts", why: "商城购买读成交价" },
+  // 建号落点（#1449）：新角色 `onMap` 与 #859「还没有位置记录只准进这张」的准入闸
+  // **必须读同一个值**，而这个值的唯一口径在 map 域（`MapService.startMapId()`，
+  // 读 `maps.is_initial` + 回退 0 号图）。roles 自己再存一份「新手村 id」配置就是
+  // 两处真相 —— 运营改了落地图，新号落在 X 图却被闸拒回，卡在加载页。
+  // 只用 startMapId() 一个只读方法，不碰地图的写入口。
+  { from: "modules/roles", to: "modules/map/map.service.ts", why: "建号读新角色落地地图（#1449）" },
   // 限购 / 库存视图（#846）：购买回执与 GET mall-limits 返回的是 game-config 定义的同一个形状，
   // 在 roles 里重新声明一份就等于有了两个会漂移的「限购视图」
   { from: "modules/roles", to: "modules/game-config/dto/mall.dto.ts", why: "商城限购 / 库存视图形状复用（#846）" },

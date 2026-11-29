@@ -832,7 +832,7 @@ export const routes = {
      */
     resetStock: (id: string) => `/admin/mall/goods/${encodeURIComponent(id)}/stock-reset`,
   },
-  /** adminMap 模块（22 个接口） */
+  /** adminMap 模块（24 个接口） */
   adminMap: {
     /**
      * 地图列表（GET /admin/maps）
@@ -960,6 +960,18 @@ export const routes = {
      * 改怪、改数量、改位置尺寸都走它，入参与新建完全一致。**整份覆盖**而不是分字段：
      */
     updateSpawnArea: (id: string, areaId: string) => `/admin/maps/${encodeURIComponent(id)}/spawn-areas/${encodeURIComponent(areaId)}`,
+    /**
+     * 新角色落地地图（#1449）（GET /admin/maps/initial）
+     *
+     * 新角色建号落在哪张图，以及服务端「还没有位置记录只准进这张」的准入闸用的是同一个值。
+     */
+    initial: "/admin/maps/initial",
+    /**
+     * 改新角色落地地图（#1449）（PATCH /admin/maps/initial）
+     *
+     * 把「新角色落地地图」换成 `mapId`（全表只有一行，切换是原子的）。
+     */
+    setInitial: "/admin/maps/initial",
     /**
      * map 目录可选资源清单（#1446）（GET /admin/maps/resources）
      *

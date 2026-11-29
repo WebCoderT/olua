@@ -667,6 +667,13 @@ export interface MapRow {
    */
   revive_cx: number | null;
   revive_cy: number | null;
+  /**
+   * 是不是「新角色落地地图」（#1449；1 = 是）
+   *
+   * 全表最多一行为 1（写时由 `MapRepository.setInitial` 一条 UPDATE 保证）。全 0 = 没指定，
+   * 运行期回退 `DEFAULT_START_MAP_ID` —— 所以存量库与出厂快照都不用动。
+   */
+  is_initial: number;
   /** 最后一个改它的管理员账号名（追账用；与 audit_logs 能对上） */
   updated_by: string;
   updated_at: number;

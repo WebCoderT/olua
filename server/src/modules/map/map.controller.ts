@@ -15,6 +15,7 @@ import {
   MapCreatedDto,
   MapDeletedDto,
   MapDetailDto,
+  MapInitialDto,
   MapListDto,
   MapNpcDeletedDto,
   MapNpcDto,
@@ -30,6 +31,7 @@ import {
   ReloadWorldDto,
   SaveMapCollisionDto,
   SaveMapConfigDto,
+  SaveMapInitialDto,
   SaveMapNpcDto,
   SaveMapRulesDto,
   SaveRevivePointDto,
@@ -98,6 +100,41 @@ export class AdminMapController {
   @ApiDataResponse(MapResourcesDto, { description: "map 目录可选资源清单（root + list）" })
   resources(): MapResourcesDto {
     return this.mapService.resources();
+  }
+
+  @Get("initial")
+  @ApiAdminDoc({
+    operationId: "adminMap.initial",
+    summary: "新角色落地地图（#1449）",
+    description:
+      "新角色建号落在哪张图，以及服务端「还没有位置记录只准进这张」的准入闸用的是同一个值。\n\n" +
+      "- 运营没指定过 → 返回兜底的 0 号图，`configured: false`；\n" +
+      "- 指定过 → 返回那张图，`configured: true`；\n" +
+      "- 指定过但那行被删了（不该发生，删图会被拦）→ 回退 0 号图并记 warn。\n\n" +
+      "管理端地图列表顶部那一行下拉读它；可选项来自 `GET /admin/maps` 里 `type = 0` 且 `level ≤ 1` 的行。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(MapInitialDto, { description: "当前落地地图（id / label / configured）" })
+  initial(): MapInitialDto {
+    return this.mapService.initial();
+  }
+
+  @Patch("initial")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.setInitial",
+    summary: "改新角色落地地图（#1449）",
+    description:
+      "把「新角色落地地图」换成 `mapId`（全表只有一行，切换是原子的）。\n\n" +
+      "- 只能是**安全地图**且**进入等级 ≤ 1**：新角色恒 1 级，落到有门槛的图上等于「刚建号就进不去」，所以保存口就挡；\n" +
+      "- 图不存在 → 404（`50032`）；类型 / 门槛不合规 → 400（中文点名原因）；\n" +
+      "- 生效时机：**下一次建号**；已在线角色的位置与世界状态不受影响；\n" +
+      "- 当前落地图不能删（`DELETE` 会 409，先换一张再删）。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(MapInitialDto, { description: "改完的落地地图" })
+  setInitial(@Body() dto: SaveMapInitialDto, @CurrentUser() actor: AuthenticatedUser): MapInitialDto {
+    return this.mapService.setInitialMap(dto.mapId, actor);
   }
 
   @Get(":id")
