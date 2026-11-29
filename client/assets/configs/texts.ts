@@ -486,7 +486,7 @@ export const uiTexts = {
   label_attributes_base: "基础属性",
   /** 角色信息弹窗页脚（稿 06-role-info 的 .panel-foot）：左操作提示 / 右叠放说明 */
   role_info_foot_left: "右键脱下装备 · 点击「换」一键换更好",
-  role_info_foot_right: "六个入口与主窗叠放，点谁谁置顶",
+  role_info_foot_right: "三个入口与主窗叠放，点谁谁置顶",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */
