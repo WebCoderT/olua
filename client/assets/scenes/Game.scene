@@ -362,6 +362,14 @@
       "__uuid__": "8b5f6a2c-f847-4df7-9aaf-28ff508c1391",
       "__expectedType__": "cc.Prefab"
     },
+    "leaderboardFramePrefab": {
+      "__uuid__": "e09cf9ee-26e9-da42-0e15-cb21dac480d9",
+      "__expectedType__": "cc.Prefab"
+    },
+    "leaderboardRowPrefab": {
+      "__uuid__": "206c9f90-39b2-2164-f112-e7f335e594e5",
+      "__expectedType__": "cc.Prefab"
+    },
     "_id": "baQOg77ZRIe7zEZZ6eNDYe"
   },
   {

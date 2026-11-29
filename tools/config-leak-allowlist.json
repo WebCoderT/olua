@@ -186,6 +186,12 @@
       "rule": "nodeName",
       "match": "new Node(\"world_map_zone_labels\")",
       "reason": "#1423 世界地图弹窗的绘制分层节点名（world_map_zone_labels）：代码自己的内部身份（blobs/route/zone_labels 三层叠放次序），玩家不可见，非 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/LeaderboardDialog.ts",
+      "rule": "cn",
+      "match": "prefab 未注入",
+      "reason": "场景/prefab 配置错误的抛错信息（#1474，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
     }
   ]
 }
