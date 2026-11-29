@@ -1,4 +1,4 @@
-import { EventMouse, EventTouch, Graphics, isValid, Node, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
+import { EventMouse, EventTouch, Graphics, isValid, Label, Node, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, maps } from "../../../configs/game-config";
 import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
@@ -24,7 +24,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * 预览图上实时绘制角色黑点与全图怪物红点（颜色/半径口径沿用 configs/smallMap，刷新频率同 refreshInterval）；
  * 自动寻路期间还会画出路线指示线（角色 → A* 剩余路点 → 目标，与大地图、常驻小地图同一处路线，样式见 layout.route）
  * 另有**静态文字标记层**（开窗时按地图对象组一次性生成，几何见 layout.marker）：
- * - 每个 NPC 一个白点，白点上方紧挨着显示 NPC 名称
+ * - 每个 NPC 一个白点，白点上方统一显示红字【传送官】（#1453：小地图是导航视角，
+ *   不区分 NPC 真实身份；世界场景头顶仍显示真名）
  * - 每个刷怪区中心显示该区怪物名称
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
  */
@@ -174,14 +175,21 @@ export default class MapPreviewDialog {
     if (!config) return;
     const marker = mapPreviewDialogLayout.marker;
     const npcDots: SmallMapDot[] = [];
-    // NPC 白点 + 名称（名称取 npcs 表的 label，表里没有的跳过 —— 与 MapObjectSpawner 的判据一致）
+    // NPC 白点 + 名称（#1453：文字统一「传送官」红字，见 marker.npcLabelText ——
+    // `npcs.get` 只做存在性判据，表里没有的跳过，与 MapObjectSpawner 一致）
     config.npcs.forEach((point) => {
       const npc = npcs.get(point.npcId);
       if (!npc) return;
       const local = toPreview(point.x, point.y);
       npcDots.push({ x: local.x, y: local.y, color: marker.npcDotColor, radius: marker.npcDotRadius });
       const labelPosition = new Vec2(local.x, local.y + marker.npcDotRadius + marker.npcLabelGap + marker.labelSize.height / 2);
-      markerLayer.addChild(GameUiHelper.createText(`npc_name_${point.npcId}`, npc.label, marker.npcLabelFontSize, labelPosition, marker.labelSize, marker.npcLabelColor));
+      const labelNode = GameUiHelper.createText(`npc_name_${point.npcId}`, marker.npcLabelText, marker.npcLabelFontSize, labelPosition, marker.labelSize, marker.npcLabelColor);
+      // 深色描边：红字在任何底图（亮石板/暗地）上都读得清
+      const labelComp = labelNode.getComponent(Label)!;
+      labelComp.enableOutline = true;
+      labelComp.outlineWidth = marker.npcLabelOutline.width;
+      labelComp.outlineColor = marker.npcLabelOutline.color;
+      markerLayer.addChild(labelNode);
     });
     GameUiHelper.drawSmallMapDots(markerLayer.addComponent(Graphics), npcDots);
     // 刷怪区中心的怪物名称（#588：数值走运行时表，快照没到或缺行显示 key）
