@@ -1,5 +1,6 @@
 import { Node, Size, Vec2, Vec3 } from "cc";
 import { maps, npcs } from "../../../configs/game-config";
+import type { MapConfig } from "../../../types/map";
 // 副作用导入：NPC 点击行为在 npcClicks 里登记（数据在服务端，行为留客户端）
 import "../../../configs/npcClicks";
 import AutoBattle from "../../core/AutoBattle";
@@ -24,7 +25,7 @@ const NPC_COLLIDER_SIZE = new Size(100, 60);
 const NPC_COLLIDER_OFFSET = new Vec2(0, 30);
 
 /**
- * 地图对象生成器（NPC 点位 / 复活点）
+ * 地图对象生成器（NPC 点位 / 传送点 / 复活点）
  *
  * ## 数据来源：服务端快照，不是 TMX（#672）
  *
@@ -32,6 +33,9 @@ const NPC_COLLIDER_OFFSET = new Vec2(0, 30);
  * 在图上点放之后，TMX 只剩瓦片与碰撞 —— 再读它就会出现「后台改了点位、客户端没变」
  * 这种无法解释的现象。现在读 `configs/game-config` 的 `maps` 表（`applyMapRows` 填的），
  * 那是 `GET /game-config` 的 `maps` 段。
+ *
+ * 传送点（#1502）同理：外观（素材 / 光效 / 缩放偏移）在服务端由模板摊平进 `maps[].teleports`，
+ * 客户端不认识「传送点管理」那张表 —— 运营改模板 / 挪门，下次进游戏就变。
  *
  * ## 坐标是**世界坐标**，不再换算
  *
@@ -54,7 +58,7 @@ export default class MapObjectSpawner {
     this.mapId = mapId;
   }
 
-  /** 按快照生成全部 NPC，并记录复活点 */
+  /** 按快照生成全部 NPC 与传送点，并记录复活点 */
   spawnAll() {
     // 换图重建：清掉上一张图的 NPC 寻路障碍登记（旧节点随旧地图销毁，不能留引用）
     AutoBattle.clearNpcObstacles();
@@ -63,6 +67,8 @@ export default class MapObjectSpawner {
       console.warn(`[MapObjectSpawner] 地图 ${this.mapId} 的配置还没到，跳过 NPC 与复活点`);
       return;
     }
+    // 传送点先入层：它是地面上的门，NPC 站上来时应该压住它
+    this.spawnTeleports(config);
     for (const point of config.npcs) {
       this.spawnNpc(point.npcId, new Vec3(point.x, point.y));
     }
@@ -72,6 +78,26 @@ export default class MapObjectSpawner {
   /** 地图的复活点（世界坐标；这张图没设复活点时 null） */
   getRevivePoint() {
     return this.revivePoint;
+  }
+
+  /**
+   * 按快照摆出这张图的全部传送点（#1502）
+   *
+   * 素材为空的放置直接跳过（服务端允许「先放门、素材以后再配」，那时没有可画的东西）；
+   * 其余交给 `createTeleportNode` 建节点 —— **不挂碰撞体、不登记寻路障碍**，
+   * 门是要走上去的，挡人就等于关死了。
+   */
+  private spawnTeleports(config: MapConfig) {
+    for (const point of config.teleports) {
+      if (!point.src) {
+        console.warn(`[MapObjectSpawner] 传送点 #${point.id}（${point.label}）没有素材，跳过`);
+        continue;
+      }
+      const node = GameUiHelper.createTeleportNode(point);
+      // 先入层再定位（同 spawnNpc：无父节点时 setWorldPosition 写进去的是本地坐标）
+      LayerManager.addToMapLayer(node);
+      node.setWorldPosition(new Vec3(point.x, point.y));
+    }
   }
 
   /** 添加 NPC（节点主体由 GameUiHelper 生成，此处只负责放置与事件绑定） */

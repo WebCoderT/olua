@@ -31,6 +31,16 @@ export class TeleportRepository {
     return this.db.get<TeleportRow>("SELECT * FROM teleports WHERE id = ?", [id]);
   }
 
+  /**
+   * 全表（配置快照用，#1502）
+   *
+   * 快照里每一条「地图放置」都要摊平模板的外观（素材 / 光效 / 缩放偏移），
+   * 逐条 `findByKey` 是 N+1 —— 一次读全，service 按 id 索引。
+   */
+  listAll(): TeleportRow[] {
+    return this.db.all<TeleportRow>("SELECT * FROM teleports ORDER BY id ASC");
+  }
+
   /** 某一页（管理端列表） */
   list(options: TeleportListOptions): TeleportRow[] {
     const { clause, params } = this.where(options);

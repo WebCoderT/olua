@@ -19300,7 +19300,7 @@
     },
     "/admin/maps/{id}/teleports": {
       "post": {
-        "description": "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n本接口只描述**位置与去向**（本图坐标 + 目标图 + 落点）。\n\n四道校验：\n- 本图与目标图都存在且有像素尺寸（`50032`）；\n- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n- 本图坐标在图内、落点在**目标图**内（`40000`，文案带「往哪边偏了多少」）；\n- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门）。\n\n**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有）；客户端还没有踩点触发换图的运行时，\n所以这一处暂时进游戏看不到 —— 与 #1434 那版一致（见 docs/19 §9.13）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n本接口只描述**位置与去向**（本图坐标 + 目标图 + 落点）。\n\n四道校验：\n- 本图与目标图都存在且有像素尺寸（`50032`）；\n- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n- 本图坐标在图内、落点在**目标图**内（`40000`，文案带「往哪边偏了多少」）；\n- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门）。\n\n**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有），并随 `GET /game-config` 的\n`maps[].teleports` 下发 —— 客户端下次进游戏就能看到门（#1502）。**踩上去触发换图还没接**，\n所以现在门能看不能踩（见 docs/19 §9.13）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.createTeleport",
         "parameters": [
           {
@@ -32221,6 +32221,83 @@
           "points"
         ]
       },
+      "MapConfigTeleportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "放置 id（同一张图内唯一，客户端可拿它做 key）"
+          },
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id（排查用：这条外观来自哪个模板）"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示名（运营填，模板名的覆盖值）"
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y（为负）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图 id（踩上去要去的那张图）"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y"
+          },
+          "src": {
+            "type": "string",
+            "description": "素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）"
+          },
+          "effect": {
+            "type": "string",
+            "description": "附加光效图集路径（空串 = 不播）"
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（1 = 原尺寸）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放"
+          },
+          "posX": {
+            "type": "number",
+            "description": "相对点位的横向偏移（像素）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "相对点位的纵向偏移（像素）"
+          }
+        },
+        "required": [
+          "id",
+          "teleportId",
+          "label",
+          "x",
+          "y",
+          "toMapId",
+          "toX",
+          "toY",
+          "src",
+          "effect",
+          "scaleX",
+          "scaleY",
+          "posX",
+          "posY"
+        ]
+      },
       "MapConfigDto": {
         "type": "object",
         "properties": {
@@ -32279,6 +32356,13 @@
               "$ref": "#/components/schemas/MapCollisionPolygonDto"
             }
           },
+          "teleports": {
+            "description": "地图上的传送点（#1502；外观已摊平，客户端直接摆节点）。空数组 = 这张图没有传送点",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapConfigTeleportDto"
+            }
+          },
           "maxPlayersPerRoom": {
             "type": "number",
             "description": "单房间人数上限（#812；0 = 不限）。客户端传送弹窗显示 `23/30` 的分母；**人数**那一半要等分线（#1000）"
@@ -32303,6 +32387,7 @@
           "revive",
           "spawnAreas",
           "collisions",
+          "teleports",
           "maxPlayersPerRoom",
           "maxChannels",
           "transferCostMoney"

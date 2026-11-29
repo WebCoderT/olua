@@ -2321,6 +2321,27 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
       spawnAreas: (row.spawnAreas ?? [])
         .filter((area) => area && typeof area.monsterKey === "string")
         .map((area) => ({ monsterKey: area.monsterKey, cx: Number(area.cx) || 0, cy: Number(area.cy) || 0 })),
+      // 传送点（#1502）：外观已经在服务端摊平（模板的素材 / 光效 / 缩放偏移跟着放置行走），
+      // 客户端不需要也不该读「传送点管理」那张模板表 —— 这里只做「缺字段当没有」的清洗。
+      // `src` 为空的行照样进表：服务端允许「先放一个门、素材以后再配」，画不画由渲染侧决定
+      teleports: (row.teleports ?? [])
+        .filter((point) => point && typeof point.id === "number" && typeof point.src === "string")
+        .map((point) => ({
+          id: point.id,
+          label: String(point.label ?? ""),
+          x: Number(point.x) || 0,
+          y: Number(point.y) || 0,
+          toMapId: String(point.toMapId ?? ""),
+          toX: Number(point.toX) || 0,
+          toY: Number(point.toY) || 0,
+          src: point.src,
+          effect: String(point.effect ?? ""),
+          // 缩放 0 会让节点整个消失，兜底成 1（服务端下限是 0.1，这里只防字段缺失）
+          scaleX: Number(point.scaleX) || 1,
+          scaleY: Number(point.scaleY) || 1,
+          posX: Number(point.posX) || 0,
+          posY: Number(point.posY) || 0,
+        })),
       // 碰撞多边形（#676 / #1190）：顶点必须 ≥3 —— 封闭不了的多边形在客户端建出来
       // 是个「点了没反应的空形状」，直接丢掉比留着让人以为「这里明明有碰撞」好
       collisions: (row.collisions ?? [])

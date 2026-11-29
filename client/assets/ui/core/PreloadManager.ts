@@ -78,9 +78,9 @@ export default class PreloadManager {
   //#region 任务收集
 
   /**
-   * 地图内需要预加载的帧动画：NPC 外观（整包循环）+ 怪物外观（按怪物动画表切割）
+   * 地图内需要预加载的帧动画：NPC 外观（整包循环）+ 传送点外观与光效（整包循环）+ 怪物外观（按怪物动画表切割）
    *
-   * 数据来自**服务端快照**（`maps` 表的 `npcs` / `spawnAreas`），不读 TMX（#672）：
+   * 数据来自**服务端快照**（`maps` 表的 `npcs` / `teleports` / `spawnAreas`），不读 TMX（#672）：
    * 后台在图上放一个 NPC、拖一个刷怪区，下一次进图就该预加载到它 —— 从 TMX 读做不到这一点。
    * 快照没到达时 `maps.get` 为空，只 warn 一次并跳过（进图照样能玩，NPC 走异步补加载）。
    */
@@ -94,6 +94,12 @@ export default class PreloadManager {
     for (const point of config.npcs) {
       const npc = npcs.get(point.npcId);
       if (npc?.src) tasks.push({ dir: npc.src, kind: "frames" });
+    }
+    // 传送点（#1502）：外观与光效都是整包循环图集（与 NPC 同一套 prepare 口径），
+    // 不预载的话第一次进图会先看到空地、几百毫秒后门才浮现
+    for (const point of config.teleports) {
+      if (point.src) tasks.push({ dir: point.src, kind: "frames" });
+      if (point.effect) tasks.push({ dir: point.effect, kind: "frames" });
     }
     // 怪物：刷怪区的 monsterKey 就是怪物编号（同一个 key 出现在多个区里，靠 uniqueTasks 去重）
     for (const area of config.spawnAreas) {
