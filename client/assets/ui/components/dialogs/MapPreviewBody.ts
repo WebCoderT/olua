@@ -13,11 +13,16 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 两个 prefab —— 这里只承载「这张弹窗独有」的内容层，不复制第二份壳。
  *
  * ## 为什么预览图要按比例算
- * `preview.jpg` 是地图像素的等比缩略（例 00000 = 512×392 ≈ 1.31），而内容区只有一块固定最大框
- * （`mapPreviewDialogLayout.preview.maxSize`，680×330 ≈ 2.06）。铺满必然横拉竖压（实测横向拉伸 32%），
+ * `preview.jpg` 是地图像素的等比缩略（例 00000 = 512×392 ≈ 1.31），而内容区只有一块最大框
+ * （`mapPreviewDialogLayout.preview.maxSize`，680×420 ≈ 1.62）。铺满必然横拉竖压（实测横向拉伸 32%），
  * 所以最终尺寸 = `fitContain(图宽, 图高, 最大框)`：完整可见、不裁切、不拉伸，居中摆位不动。
+ * 框取的是内容区**实际可用高度**（头部下沿 205 → 页脚分隔线 -236），所以等比缩放后
+ * 横向或竖向**至少顶满一侧**（#1494：旧框 680×330 比可用区矮 90，图只占 64% 宽 + 下方留大片空）。
  * 三层绘制层与预览图同尺寸 —— 它们的坐标换算本来就按自身 contentSize 走（见 MapPreviewDialog
  * 的 createPreviewMapper），尺寸一变自然对齐。
+ *
+ * 提示行不写死 y：图高随比例变，`hintInset` 是「提示行中心离图底边的距离」，每次定尺寸都重算，
+ * 永远贴着自己的图（#1494 之前固定 -108，图变矮/变高就会浮在图内或图外）。
  *
  * 几何默认值取 configs（唯一来源）；prefab 里改 @property 即生效（executeInEditMode：所见即所得）。
  */
@@ -63,9 +68,9 @@ export default class MapPreviewBody extends Component {
   /** 预览区最大高 */
   @property
   public previewMaxHeight: number = mapPreviewDialogLayout.preview.maxSize.height;
-  /** 提示行中心（相对弹窗中心） */
+  /** 提示行中心离预览图底边的距离（图高随比例变，位置每次定尺寸重算） */
   @property
-  public hintY: number = mapPreviewDialogLayout.hint.position.y;
+  public hintInset: number = mapPreviewDialogLayout.hint.inset;
   /** 提示行文本框宽 */
   @property
   public hintWidth: number = mapPreviewDialogLayout.hint.size.width;
@@ -120,6 +125,13 @@ export default class MapPreviewBody extends Component {
     this.resize(this.routeLayer ? this.routeLayer.node : null, width, height);
     this.resize(this.dotsLayer ? this.dotsLayer.node : null, width, height);
     this.resize(this.markerLayer, width, height);
+    this.placeHint(height);
+  }
+
+  /** 提示行贴在预览图底部内侧（图心在 previewY，图底边 = previewY - 高/2） */
+  private placeHint(height: number): void {
+    if (!this.hintLabel) return;
+    this.hintLabel.node.setPosition(0, this.previewY - height / 2 + this.hintInset, 0);
   }
 
   /** 按 configs 摆好预览区与提示行（尺寸复原成最大框，装图后由 applyFrame 覆盖） */
@@ -127,7 +139,6 @@ export default class MapPreviewBody extends Component {
     if (this.preview) this.preview.setPosition(0, this.previewY, 0);
     if (this.hintLabel) {
       const node = this.hintLabel.node;
-      node.setPosition(0, this.hintY, 0);
       node.getComponent(UITransform)?.setContentSize(this.hintWidth, this.hintHeight);
       this.hintLabel.fontSize = this.hintFontSize;
       this.hintLabel.color = new Color(
@@ -137,6 +148,7 @@ export default class MapPreviewBody extends Component {
         mapPreviewDialogLayout.hint.color.a,
       );
     }
+    this.placeHint(this.currentHeight);
   }
 
   private resize(node: Node | null, width: number, height: number): void {

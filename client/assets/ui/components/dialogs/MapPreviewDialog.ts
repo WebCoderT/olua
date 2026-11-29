@@ -1,4 +1,4 @@
-import { EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
+import { EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, maps } from "../../../configs/game-config";
 import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
@@ -13,6 +13,7 @@ import MapPreviewBody from "./MapPreviewBody";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, PointerButton } from "../../utils/input/Pointer";
 import { layoutNpcLabels } from "../../utils/layout/npcLabelLayout";
+import type { NpcLabelPlacement } from "../../utils/layout/npcLabelLayout";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
 
@@ -30,7 +31,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * 自动寻路期间还会画出路线指示线（角色 → A* 剩余路点 → 目标，与大地图、常驻小地图同一处路线，样式见 layout.route）
  * 另有**静态文字标记层**（开窗时按地图对象组一次性生成，几何见 layout.marker）：
  * - 每个 NPC 一个白点，白点上方显示该 NPC 的真名（`npcs` 表的 `label`，与世界场景头顶同一来源；
- *   #1489 起不再统一叫「传送官」）；同一片区域挤多个 NPC 时名字逐行上移避让
+ *   #1489 起不再统一叫「传送官」）；十几个 NPC 挤在同一片广场时，名字排成左右两列 +
+ *   细引线连回各自的白点，整块排版夹在预览图内（#1494，见 utils/layout/npcLabelLayout）
  * - 每个刷怪区中心显示该区怪物名称
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
  */
@@ -133,8 +135,10 @@ export default class MapPreviewDialog {
     preview.addChild(dots.node);
     const markers = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), layout.preview.maxSize);
     preview.addChild(markers);
+    // 提示行贴图底边内侧（降级路径不按比例缩图，图就是最大框，底边 = 中心 y - 半高）
+    const hintY = layout.preview.position.y - layout.preview.maxSize.height / 2 + layout.hint.inset;
     dialog.addChild(
-      GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, layout.hint.position, layout.hint.size, layout.hint.color),
+      GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, new Vec2(0, hintY), layout.hint.size, layout.hint.color),
     );
     return { view: null, preview, route, dots, markers };
   }
@@ -224,8 +228,10 @@ export default class MapPreviewDialog {
   private buildMarkers(markerLayer: Node) {
     const map = AutoBattle.getMapNode();
     if (!map) return;
+    const transform = markerLayer.getComponent(UITransform);
     const toPreview = this.createPreviewMapper(markerLayer);
-    if (!toPreview) return;
+    if (!transform || !toPreview) return;
+    const size = transform.contentSize;
     const config = maps.get(AutoBattle.getMapId());
     if (!config) return;
     const marker = mapPreviewDialogLayout.marker;
@@ -240,8 +246,9 @@ export default class MapPreviewDialog {
       npcDots.push({ x: local.x, y: local.y, color: marker.npcDotColor, radius: marker.npcDotRadius });
       npcMarkers.push({ npcId: point.npcId, label: npc.label, x: local.x, y: local.y });
     });
-    // 同一片区域挤着多个 NPC（出生城：传送官 + 任务使者 + 仓库管理员）时真名会叠成一团：
-    // 排版（贴白点上方 + 重叠逐行上移）走纯函数 layoutNpcLabels，几何口径与单测共用一份
+    // 排版（#1494）：独立 NPC 贴白点正上方；十几个 NPC 挤在同一片广场时左右排成两列 +
+    // 引线连回自己的白点 —— 整块排版夹在预览图内，不再无上限往上顶出图外。
+    // 几何口径与单测共用一份纯函数，见 ui/utils/layout/npcLabelLayout.ts
     const placements = layoutNpcLabels(npcMarkers, marker.npcLabelFormat, {
       fontSize: marker.npcLabelFontSize,
       boxWidth: marker.labelSize.width,
@@ -249,10 +256,15 @@ export default class MapPreviewDialog {
       dotRadius: marker.npcDotRadius,
       gap: marker.npcLabelGap,
       outlineWidth: marker.npcLabelOutline.width,
-    });
+      columnGap: marker.callout.columnGap,
+      rowGap: marker.callout.rowGap,
+    }, { width: size.width, height: size.height, margin: marker.edgeMargin });
+    const graphics = markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics);
+    // 白点先画：引线随后叠上去，线头从点边缘起步，点本身不被线压住
+    GameUiHelper.drawSmallMapDots(graphics, npcDots);
     placements.forEach((placement, index) => {
       const labelPosition = new Vec2(placement.x, placement.y);
-      const labelNode = GameUiHelper.createText(`npc_name_${npcMarkers[index].npcId}`, placement.text, marker.npcLabelFontSize, labelPosition, marker.labelSize, marker.npcLabelColor);
+      const labelNode = GameUiHelper.createText(`npc_name_${npcMarkers[index].npcId}`, placement.text, marker.npcLabelFontSize, labelPosition, new Size(placement.width, placement.height), marker.npcLabelColor);
       // 深色描边：红字在任何底图（亮石板/暗地）上都读得清
       const labelComp = labelNode.getComponent(Label)!;
       labelComp.enableOutline = true;
@@ -260,7 +272,7 @@ export default class MapPreviewDialog {
       labelComp.outlineColor = marker.npcLabelOutline.color;
       markerLayer.addChild(labelNode);
     });
-    GameUiHelper.drawSmallMapDots(markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics), npcDots);
+    this.drawNpcLeaders(graphics, placements);
     // 刷怪区中心的怪物名称（#588：数值走运行时表，快照没到或缺行显示 key）
     config.spawnAreas.forEach((area, index) => {
       if (!monsterResource.has(area.monsterKey)) return;
@@ -269,6 +281,31 @@ export default class MapPreviewDialog {
         GameUiHelper.createText(`monster_area_name_${area.monsterKey}_${index}`, monsterLabelOf(area.monsterKey), marker.monsterLabelFontSize, local, marker.labelSize, marker.monsterLabelColor),
       );
     });
+  }
+
+  /**
+   * 画 NPC 名称的引线（#1494）：从白点边缘起笔，终点落在名字框靠簇那一侧的边中点
+   *
+   * 只给**排进引线列**的名字画（独立 NPC 的名字就贴在自己白点上方，多一根线反而乱）。
+   * 线画在同层 Graphics 上（名字是它的子节点，自然压在线上），起点让开一个白点半径，
+   * 免得把白点盖成实心块。
+   */
+  private drawNpcLeaders(graphics: Graphics, placements: NpcLabelPlacement[]) {
+    const leaders = placements.filter((placement) => placement.leader);
+    if (leaders.length === 0) return;
+    const marker = mapPreviewDialogLayout.marker;
+    graphics.lineWidth = marker.callout.lineWidth;
+    graphics.strokeColor = marker.callout.lineColor;
+    leaders.forEach((placement) => {
+      const edgeX = placement.x < placement.dotX ? placement.x + placement.width / 2 : placement.x - placement.width / 2;
+      const dx = edgeX - placement.dotX;
+      const dy = placement.y - placement.dotY;
+      const length = Math.sqrt(dx * dx + dy * dy);
+      if (length <= marker.npcDotRadius) return;
+      graphics.moveTo(placement.dotX + (dx / length) * marker.npcDotRadius, placement.dotY + (dy / length) * marker.npcDotRadius);
+      graphics.lineTo(edgeX, placement.y);
+    });
+    graphics.stroke();
   }
 
   /**

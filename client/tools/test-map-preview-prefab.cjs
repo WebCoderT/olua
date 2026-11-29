@@ -43,19 +43,23 @@ try {
   const outDir = prepare("olua-map-preview", ["ui/utils/layout/fit.ts"]);
   const { fitContain } = require(path.join(outDir, "ui/utils/layout/fit.js"));
 
-  const wide = fitContain(512, 256, 680, 330); // 2:1 横图：这个框更"矮"，所以是高顶满
-  check("2:1 横图高顶满、宽按比例（660×330）", wide.height === 330 && Math.abs(wide.width - 660) < 1e-9, JSON.stringify(wide));
-  const ultraWide = fitContain(1000, 200, 680, 330); // 5:1：宽顶满
+  const wide = fitContain(512, 256, 680, 420); // 2:1 横图：这个框更"高"，所以是宽顶满
+  check("2:1 横图宽顶满、高按比例（680×340）", wide.width === 680 && Math.abs(wide.height - 340) < 1e-9, JSON.stringify(wide));
+  const ultraWide = fitContain(1000, 200, 680, 420); // 5:1：宽顶满
   check("5:1 横图宽顶满、高按比例（680×136）", ultraWide.width === 680 && Math.abs(ultraWide.height - 136) < 1e-9, JSON.stringify(ultraWide));
-  const tall = fitContain(300, 600, 680, 330); // 竖图 → 高顶满
-  check("竖图高度顶满、宽度按比例", tall.height === 330 && Math.abs(tall.width - 165) < 1e-9, JSON.stringify(tall));
-  const same = fitContain(680, 330, 680, 330);
-  check("同比例 = 框本身", same.width === 680 && same.height === 330);
-  const real = fitContain(512, 392, 680, 330); // 00000 的 preview.jpg
-  check("真实预览图按高顶满（512×392 → 431×330）", Math.abs(real.height - 330) < 1e-9 && Math.abs(real.width - 431) < 0.5, JSON.stringify(real));
+  const tall = fitContain(300, 600, 680, 420); // 竖图 → 高顶满
+  check("竖图高度顶满、宽度按比例（210×420）", tall.height === 420 && Math.abs(tall.width - 210) < 1e-9, JSON.stringify(tall));
+  const same = fitContain(680, 420, 680, 420);
+  check("同比例 = 框本身", same.width === 680 && same.height === 420);
+  const real = fitContain(512, 392, 680, 420); // 00000 的 preview.jpg
+  check("真实预览图按高顶满（512×392 → 548.6×420）", Math.abs(real.height - 420) < 1e-9 && Math.abs(real.width - 548.57) < 0.1, JSON.stringify(real));
   check("等比：不拉伸（宽高比与源一致）", Math.abs(real.width / real.height - 512 / 392) < 1e-6);
-  const bad = fitContain(0, 0, 680, 330);
-  check("坏源尺寸退回最大框", bad.width === 680 && bad.height === 330);
+  // #1494 用户口径：横向或竖向至少顶满一侧（图比框"矮胖"时顶满高，比框"瘦高"时顶满宽）
+  check("任意图比例都至少顶满一侧",
+    [real, wide, ultraWide, tall].every((fit) => Math.abs(fit.width - 680) < 1e-6 || Math.abs(fit.height - 420) < 1e-6),
+    JSON.stringify([real, wide, ultraWide, tall]));
+  const bad = fitContain(0, 0, 680, 420);
+  check("坏源尺寸退回最大框", bad.width === 680 && bad.height === 420);
   const noBox = fitContain(512, 392, 0, 0);
   check("坏框尺寸返回 0×0", noBox.width === 0 && noBox.height === 0);
 
@@ -97,8 +101,9 @@ try {
   check("五个契约节点齐全", names.every((n) => nodeOf(n) > 0), names.filter((n) => nodeOf(n) < 1).join(","));
 
   const previewUt = compOfNode(nodeOf("map_preview"), "cc.UITransform");
-  check("预览图默认尺寸 = 最大框 680×330（装图后按比例覆盖）",
-    !!previewUt && previewUt.comp._contentSize.width === 680 && previewUt.comp._contentSize.height === 330);
+  check("预览图默认尺寸 = 最大框 680×420（装图后按比例覆盖）",
+    !!previewUt && previewUt.comp._contentSize.width === 680 && previewUt.comp._contentSize.height === 420,
+    previewUt && JSON.stringify(previewUt.comp._contentSize));
   const sprite = compOfNode(nodeOf("map_preview"), "cc.Sprite");
   check("预览图是 Sprite 且 CUSTOM 尺寸模式（铺满由我们算，不用引擎 RAW）", !!sprite && sprite.comp._sizeMode === 0);
   check("预览图初始无贴图（运行时装，缺图不挡开窗）", !!sprite && sprite.comp._spriteFrame === null);
@@ -120,8 +125,11 @@ try {
 
   // 几何 @property 默认值 = configs（唯一来源）
   check("几何默认值取 configs.preview.maxSize",
-    body.previewMaxWidth === 680 && body.previewMaxHeight === 330 && body.previewY === 40,
+    body.previewMaxWidth === 680 && body.previewMaxHeight === 420 && body.previewY === -10,
     JSON.stringify({ w: body.previewMaxWidth, h: body.previewMaxHeight, y: body.previewY }));
+  check("提示行位置改「离图底边内缩」口径（hintInset，不再写死 y）",
+    body.hintInset === 16 && body.hintY === undefined,
+    JSON.stringify({ hintInset: body.hintInset, hintY: body.hintY }));
 
   // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
   let wiringErrors = 0;
@@ -158,11 +166,24 @@ try {
   check("尺寸变化后重建静态标记（否则白点/名称错位）", /rebuildMarkers\(\)/.test(dialog));
   check("不再用固定 preview.size 建节点", !/preview\.size\b/.test(dialog));
   check("prefab 引用残缺时降级（不整窗崩）", /mountBodyFallback\(/.test(dialog) && !/throw new Error\("MapPreviewBody/.test(dialog));
+  check("NPC 名称排版带预览图范围（#1494：名字不许顶出图外）",
+    /layoutNpcLabels\(npcMarkers[\s\S]{0,900}?margin: marker\.edgeMargin/.test(dialog));
+  check("同片区的名字画引线（连回各自白点）", /drawNpcLeaders\(graphics, placements\)/.test(dialog));
+
+  const bodySource = read("assets/ui/components/dialogs/MapPreviewBody.ts");
+  check("本体按「离图底边内缩」摆提示行（图高变了跟着走）",
+    /placeHint\(height: number\)/.test(bodySource) && /this\.previewY - height \/ 2 \+ this\.hintInset/.test(bodySource));
 
   const worldLayout = read("assets/configs/layout/dialogs/world.ts");
-  const previewLine = /preview: \{ name: "map_preview",[\s\S]{0,160}?\},/.exec(worldLayout);
-  check("布局配置改成 maxSize 口径", !!previewLine && /maxSize: new Size\(680, 330\)/.test(previewLine[0]), previewLine && previewLine[0].slice(0, 120));
+  const previewBlock = /export const mapPreviewDialogLayout = \{[\s\S]*?\n\};/.exec(worldLayout);
+  check("小地图弹窗布局块找得到", !!previewBlock);
+  const previewLine = /preview: \{ name: "map_preview",[\s\S]{0,200}?\},/.exec(previewBlock ? previewBlock[0] : "");
+  check("布局配置改成 maxSize 口径", !!previewLine && /maxSize: new Size\(680, 420\)/.test(previewLine[0]), previewLine && previewLine[0].slice(0, 120));
   check("布局配置不再写死 size", !!previewLine && !/\bsize: new Size/.test(previewLine[0]));
+  check("预览框吃满内容区高度（头部下沿 205 → 页脚线 -236 之间 420）",
+    !!previewLine && /position: new Vec2\(0, -10\)/.test(previewLine[0]), previewLine && previewLine[0].slice(0, 120));
+  check("布局配置的提示行走 inset（不再写 y）",
+    !!previewBlock && /hint: \{[^}]*inset: 16/.test(previewBlock[0]) && !/hint: \{[^}]*position: new Vec2/.test(previewBlock[0]));
 
   //#endregion
 
