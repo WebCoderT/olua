@@ -9,6 +9,10 @@
  *    服务端判定刷怪区越界与客户端摆图都要它；
  * 2. `maps.content` 列 —— **图层结构**（名字 / 格数）。瓦片数据留在客户端资源里，这里只收结构。
  *
+ * **服务端有一份同口径解析实现**（`server/src/modules/map/tmx-parse.util.ts`，#1446
+ * 管理端选 TMX 即时解析用）：`readXmlAttribute` / `parseLayers` 函数体逐行照搬自本文件，
+ * 两边都要改时一起改，防漂移。
+ *
  * ## 它只认「几何 + 图层」（#676）
  *
  * 以前这个工具还解析 TMX 的 `monster` / `npc` / `collision` 对象组，把原始矩形收进
