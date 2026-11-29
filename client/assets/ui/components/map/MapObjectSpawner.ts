@@ -15,12 +15,13 @@ import { addObstacleCollider } from "../../utils/physics/ObstacleCollider";
 const NPC_INTERACT_RADIUS = 120;
 
 /**
- * NPC 障碍碰撞盒（#1339 起步 100×100，#1342 高度收到 60）：100×60、底边 = NPC 脚下（地图点位）
- * 容器锚点 0.5/0（#1451：地图点位 = NPC 脚底，与角色节点同口径），底边 y=0 → 盒中心 (0, -30)。
+ * NPC 障碍碰撞盒（#1339 起步 100×100，#1342 高度收到 60）：100×60、占立绘最下面 60px
+ * 容器锚点 0.5/0（#1451：地图点位 = NPC 脚底，与角色节点同口径），立绘从脚下向 +y 长到 170 ——
+ * 盒底边贴脚下（y=0）、盒中心 (0, +30)（#1467：#1455 曾误算成 -30，整块挂到立绘外面的脚底下方）。
  * 立绘上半身不算挡位；管理端 NPC 对齐工作台画的就是这个框（比对口径见 admin NpcAlignWorkbench）。
  */
 const NPC_COLLIDER_SIZE = new Size(100, 60);
-const NPC_COLLIDER_OFFSET = new Vec2(0, -30);
+const NPC_COLLIDER_OFFSET = new Vec2(0, 30);
 
 /**
  * 地图对象生成器（NPC 点位 / 复活点）
