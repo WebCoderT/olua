@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { formatTime, npcsApi, PERMISSION } from "../api";
 import type { CreateNpc, Npc, PageResult } from "../api";
 import { EntityCard } from "../components/EntityCard";
@@ -8,7 +8,7 @@ import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
 import { NpcAlignWorkbench } from "../components/NpcAlignWorkbench";
 import { Pagination } from "../components/Pagination";
-import { Button, Card, EmptyState, Field, Input, Select, Spinner } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
@@ -24,37 +24,55 @@ import { PageHeader } from "../components/PageHeader";
  */
 
 /**
- * 点击功能文案（#1454）
+ * 点击功能对照表的一条（#1454 起源，#1507 扩成对照表）
  *
  * key 全集由服务端 `NPC_FEATURES` 经 `gen:api` 生成成联合类型，这里用
- * `Record<Npc["feature"], string>`（含空串）—— 服务端加一个功能、这里漏补文案，
+ * `Record<Npc["feature"], NpcFeatureMeta>`（含空串）—— 服务端加一个功能、这里漏补，
  * 管理端 `tsc` 直接报缺，不用靠人工对照。
+ *
+ * **label 写动作，不写系统名**（#1507）：`title` 点开的是「称号升级」界面，不是「称号」
+ * 这个系统 —— 只写系统名时运营分不清它和「称号总览（衣柜）」，配错要进游戏才发现。
  */
-const NPC_FEATURE_LABELS: Record<Npc["feature"], string> = {
-  "": "无（打开默认对话）",
-  teleport: "地图传送",
-  mall: "商城",
-  mail: "邮件",
-  bag: "背包",
-  worldmap: "世界地图",
-  achievement: "成就",
-  leaderboard: "排行榜",
-  quest: "任务",
-  party: "组队",
-  social: "社交（含帮会）",
-  title: "称号",
-  soul: "战魂",
-  rank: "军衔",
-  fashion: "时装",
-  titleWardrobe: "称号总览（衣柜）",
-  soulWardrobe: "战魂总览（衣柜）",
-  attr: "属性加点",
-  skill: "技能",
-  settings: "设置",
-  announcement: "公告板",
-  autoRecycle: "自动回收",
-  autoUse: "自动使用",
-  warehouse: "仓库",
+type NpcFeatureMeta = {
+  /** 下拉与对照表里的名字（动作全称） */
+  label: string;
+  /** 玩家点它之后看到的界面（= 客户端弹窗标题；对不上界面时先按这列查） */
+  screen: string;
+  /** 一句话说明：为什么有这个值 / 容易配错在哪 */
+  note: string;
+  /** 对照表分组（只影响弹窗排版） */
+  group: NpcFeatureGroup;
+};
+
+/** 对照表的分组顺序（组内按下面 META 的书写顺序） */
+const NPC_FEATURE_GROUPS = ["对话", "地图与移动", "物品与交易", "成长线", "总览（衣柜）", "社交与玩法", "系统"] as const;
+type NpcFeatureGroup = (typeof NPC_FEATURE_GROUPS)[number];
+
+const NPC_FEATURE_META: Record<Npc["feature"], NpcFeatureMeta> = {
+  "": { label: "无（打开默认对话）", screen: "底部对话条", note: "不配功能时点它弹默认对话；对话类任务进度照常上报", group: "对话" },
+  teleport: { label: "地图传送", screen: "大陆传送官", note: "选目的地直接飞，费用由服务端结算", group: "地图与移动" },
+  worldmap: { label: "世界地图", screen: "世界地图", note: "总览各图与传送点（快照驱动，不用改客户端）", group: "地图与移动" },
+  bag: { label: "背包", screen: "背包", note: "装备 / 使用 / 回收的总入口", group: "物品与交易" },
+  warehouse: { label: "仓库", screen: "仓库", note: "存取物品；再点一次关闭（出厂 9100 仓库管理员）", group: "物品与交易" },
+  mall: { label: "商城", screen: "商城", note: "买 / 卖；背包满会拦住购买", group: "物品与交易" },
+  mail: { label: "邮件", screen: "消息", note: "领附件、删已读；附件没领会拦删除", group: "物品与交易" },
+  autoRecycle: { label: "自动回收", screen: "自动回收", note: "挂机时按规则自动卖装备", group: "物品与交易" },
+  autoUse: { label: "自动使用", screen: "自动使用", note: "挂机时按规则自动吃药 / 道具", group: "物品与交易" },
+  title: { label: "称号升级", screen: "称号", note: "升级链 + 属性增量 + 升级按钮（消耗绑定元宝）；弹窗标题沿用设计稿「称号」，总览另配「称号总览」", group: "成长线" },
+  soul: { label: "战魂升级", screen: "战魂", note: "升级链 + 升级按钮；外显由「战魂总览」的佩戴槽管（界面标题「战魂」）", group: "成长线" },
+  rank: { label: "军衔晋升", screen: "军衔", note: "100 阶连续晋升；无动画，中栏是军衔徽记（界面标题「军衔」）", group: "成长线" },
+  attr: { label: "属性加点", screen: "属性", note: "加点后战力的即时变化在这里看", group: "成长线" },
+  skill: { label: "技能", screen: "技能", note: "技能列表 / 升级；点数来自等级与任务", group: "成长线" },
+  fashion: { label: "时装", screen: "衣柜", note: "时装衣柜；换装外观即时生效", group: "成长线" },
+  titleWardrobe: { label: "称号总览（衣柜）", screen: "称号总览", note: "已获得 / 全部两页签，佩戴槽与属性生效槽分开", group: "总览（衣柜）" },
+  soulWardrobe: { label: "战魂总览（衣柜）", screen: "元神总览", note: "战魂的佩戴（外显）与属性生效槽分开；弹窗标题沿用设计稿「元神总览」", group: "总览（衣柜）" },
+  achievement: { label: "成就", screen: "成就", note: "成就进度与领取", group: "社交与玩法" },
+  leaderboard: { label: "排行榜", screen: "排行榜", note: "等级 / 战力 / 击杀三榜", group: "社交与玩法" },
+  quest: { label: "任务", screen: "任务", note: "进行中 / 可接两页签", group: "社交与玩法" },
+  party: { label: "队伍", screen: "队伍", note: "成员 / 邀请两页签", group: "社交与玩法" },
+  social: { label: "社交（含帮会）", screen: "社交", note: "帮会 / 好友 / 仇人 / 附近 / 黑名单", group: "社交与玩法" },
+  settings: { label: "设置", screen: "设置", note: "音量、快捷键等本地设置", group: "系统" },
+  announcement: { label: "公告板", screen: "公告", note: "左列表右详情；公告内容在「公告」页配", group: "系统" },
 };
 
 /** 新建表单初值（id / label 必填，其余给合法缺省） */
@@ -82,6 +100,8 @@ export function NpcsPage() {
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<CreateNpc>({ ...EMPTY_CREATE });
   const [deleting, setDeleting] = useState<Npc | null>(null);
+  /** 点击功能对照表弹窗（#1507：运营查「这个值点开什么」用，纯只读） */
+  const [featureHelp, setFeatureHelp] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -181,9 +201,14 @@ export function NpcsPage() {
         description={<>id 由运营手填，可新建 / 编辑 / 删除（删除前会查地图点位与任务引用）。客户端不再存 NPC 的任何显示数据 ——
             名称 / 素材 / 缩放 / 偏移都在这里改，下次进游戏生效（点击行为仍在客户端按 id 接线）。</>}
         actions={
-          <Button disabled={!canWrite} onClick={() => { setDraft({ ...EMPTY_CREATE }); setCreating(true); }}>
-            新建 NPC
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setFeatureHelp(true)}>
+              点击功能对照表
+            </Button>
+            <Button disabled={!canWrite} onClick={() => { setDraft({ ...EMPTY_CREATE }); setCreating(true); }}>
+              新建 NPC
+            </Button>
+          </>
         }
       />
 
@@ -331,9 +356,9 @@ export function NpcsPage() {
               value={form.feature}
               onChange={(event) => setForm({ ...form, feature: event.target.value as Npc["feature"] })}
             >
-              {Object.entries(NPC_FEATURE_LABELS).map(([value, label]) => (
+              {Object.entries(NPC_FEATURE_META).map(([value, meta]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {meta.label}
                 </option>
               ))}
             </Select>
@@ -400,9 +425,9 @@ export function NpcsPage() {
               value={draft.feature ?? ""}
               onChange={(event) => setDraft({ ...draft, feature: event.target.value as Npc["feature"] })}
             >
-              {Object.entries(NPC_FEATURE_LABELS).map(([value, label]) => (
+              {Object.entries(NPC_FEATURE_META).map(([value, meta]) => (
                 <option key={value} value={value}>
-                  {label}
+                  {meta.label}
                 </option>
               ))}
             </Select>
@@ -415,6 +440,56 @@ export function NpcsPage() {
               onChange={(event) => setDraft({ ...draft, dialog: event.target.value })}
             />
           </Field>
+        </Modal>
+      ) : null}
+
+      {featureHelp ? (
+        <Modal
+          open
+          title="NPC 点击功能对照表"
+          hint="「库里的值」是存进 npcs.feature 的英文键，改中文名不会动它；「玩家点开后」是客户端弹窗标题，界面和行为对不上时先按这张表查。"
+          size="lg"
+          onClose={() => setFeatureHelp(false)}
+        >
+          <div className="overflow-x-auto">
+            <table className={tableClass}>
+              <thead className={`${theadClass} sticky top-0 z-10 bg-surface-2`}>
+                <tr>
+                  <th className={thClass}>库里的值</th>
+                  <th className={thClass}>点击功能</th>
+                  <th className={thClass}>玩家点开后</th>
+                  <th className={thClass}>说明</th>
+                </tr>
+              </thead>
+              <tbody>
+                {NPC_FEATURE_GROUPS.map((group) => (
+                  <Fragment key={group}>
+                    {/* 分组标题行：只影响阅读顺序，不是数据（顺序见 NPC_FEATURE_GROUPS） */}
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="border-b border-gold/10 bg-surface-2/60 px-3 pb-1 pt-3 font-mono text-[10.5px] tracking-[.14em] text-gold"
+                      >
+                        {group}
+                      </td>
+                    </tr>
+                    {Object.entries(NPC_FEATURE_META)
+                      .filter(([, meta]) => meta.group === group)
+                      .map(([value, meta]) => (
+                        <tr key={value || "none"}>
+                          <td className={`${tdClass} font-mono text-[11px] text-gold`}>
+                            {value || <span className="text-ink-6">（空串）</span>}
+                          </td>
+                          <td className={`${tdClass} text-ink-1`}>{meta.label}</td>
+                          <td className={tdClass}>{meta.screen}</td>
+                          <td className={`${tdClass} whitespace-normal text-ink-4`}>{meta.note}</td>
+                        </tr>
+                      ))}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Modal>
       ) : null}
 
