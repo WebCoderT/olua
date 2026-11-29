@@ -5,7 +5,7 @@
     "_objFlags": 0,
     "_native": "",
     "data": {
-      "__id__": 1
+      "__id__": 3
     },
     "optimizationPolicy": 0,
     "asyncLoadAssets": false,
@@ -102,7 +102,7 @@
   {
     "__type__": "cc.PrefabInfo",
     "root": {
-      "__id__": 1
+      "__id__": 3
     },
     "asset": {
       "__id__": 0

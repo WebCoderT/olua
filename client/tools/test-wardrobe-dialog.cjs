@@ -210,6 +210,12 @@ try {
   check("TabItem.prefab 结构自检（root + Label 子件 + 信息对象全解析）", structOk("TabItem", tabItemPrefab));
   check("ToneButton.prefab 结构自检（root + Graphics + Button + Label 子件）", structOk("ToneButton", tonePrefab) && tonePrefab.some((o) => o.__type__ === "cc.Graphics") && tonePrefab.some((o) => o.__type__ === "cc.Button" && o._transition === 3));
   check("GlassPanel.prefab 结构自检（root + Graphics，无子件）", structOk("GlassPanel", glassPrefab) && glassPrefab.some((o) => o.__type__ === "cc.Graphics") && glassPrefab.filter((o) => o.__type__ === "cc.Node").length === 1);
+  // #1426 回归：cc.Prefab.data 与 PrefabInfo.root 必须指根节点——错指组件会让 instantiate 克隆出非 Node（setPosition 崩溃）
+  const dataOk = (objs) => {
+    const rootIdx = objs.findIndex((o) => o.__type__ === "cc.Node" && o._parent === null);
+    return rootIdx > 0 && objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === rootIdx && objs.every((o) => o.__type__ !== "cc.PrefabInfo" || o.root.__id__ === rootIdx);
+  };
+  check("五个手写 prefab 的 data/root 指根节点（#1426：错指组件会让 instantiate 返回非节点）", [JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab")), JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab")), tabItemPrefab, tonePrefab, glassPrefab].every(dataOk));
   // TabItem：单颗页签样式全在 @property（token 缺省），executeInEditMode 预览，setText/setActive 运行时接口
   const tabItemType = compressUuid(tabItemMeta2.uuid);
   check("TabItem 组件挂在 TabItem.prefab 根节点", tabItemPrefab.some((o) => o.__type__ === tabItemType && tabItemPrefab[o.node.__id__]?._name === "TabItem"));
