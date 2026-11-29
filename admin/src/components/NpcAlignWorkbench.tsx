@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { loadFirstFrame } from "./GameImage";
 import type { FirstFrame } from "./GameImage";
 import { Field, Input } from "./ui";
+import { drawAtlasFrame } from "./atlasDraw";
 
 /**
  * NPC 对齐工作台（#1335）：以素材**第一帧**为基准，拖拽调偏移、输入调缩放
@@ -147,26 +148,17 @@ export function NpcAlignWorkbench(props: {
     ctx.strokeRect(colliderX, colliderY, COLLIDER_W * z, COLLIDER_H * z);
     ctx.restore();
 
-    // —— 精灵：原始纹理尺寸 × scale，中心 = 精灵区中心 + (posX, posY)（引擎 y 向上 → 画布翻转） ——
+    // —— 精灵：显示尺寸 = plist 的 w/h（rotated 帧的 w/h 就是未旋转尺寸），
+    //    取样区域宽高互换 + 逆时针摆正由 drawAtlasFrame 统一处理（见 atlasDraw.ts） ——
     const frame = frameRef.current;
     if (!frame) return;
-    const spriteW = frame.rotated ? frame.h : frame.w;
-    const spriteH = frame.rotated ? frame.w : frame.h;
-    if (!spriteW || !spriteH) return;
-    const frameW = spriteW * props.value.scaleX * z;
-    const frameH = spriteH * props.value.scaleY * z;
+    const frameW = frame.w * props.value.scaleX * z;
+    const frameH = frame.h * props.value.scaleY * z;
+    if (!frameW || !frameH) return;
     const centerX = cx + props.value.posX * z;
     const centerY = cy - (SPRITE_CENTER_Y + props.value.posY) * z;
-    const rw = frame.rotated ? frameH : frameW;
-    const rh = frame.rotated ? frameW : frameH;
     ctx.save();
-    ctx.translate(centerX, centerY);
-    if (frame.rotated) {
-      ctx.rotate(Math.PI / 2);
-      ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, -rh / 2, -rw / 2, rh, rw);
-    } else {
-      ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, -rw / 2, -rh / 2, rw, rh);
-    }
+    drawAtlasFrame(ctx, frame.image, frame, centerX - frameW / 2, centerY - frameH / 2, frameW, frameH);
     ctx.restore();
   }, [canvasW, canvasH, props.label, props.value, zoom]);
 
