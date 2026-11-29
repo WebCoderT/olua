@@ -512,6 +512,13 @@ export const BizCode = {
    * 统一走 `MAP_NOT_FOUND`（50032），让客户端对着同一个码提示「图不存在」。
    */
   TELEPORT_NOT_FOUND: 50052,
+  /**
+   * 世界地图连线不存在（#1470）
+   *
+   * 改 / 删一条已经被别人删掉的连线。其余画布冲突（重复连线、端点没摆上画布、
+   * 自连）都算入参问题，走 40000；「图不在库里」照旧走 MAP_NOT_FOUND。
+   */
+  WORLD_MAP_EDGE_NOT_FOUND: 50053,
   //#endregion
 
   //#region 音效（#680）

@@ -1281,6 +1281,30 @@ export interface TeleportRow {
   effect: string;
 }
 
+/** 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置 */
+export interface WorldMapNodeRow {
+  /** 摆上画布的图（maps.map_id，主键） */
+  map_id: string;
+  /** 画布逻辑坐标 x（760×470，原点左上、y 轴向上） */
+  x: number;
+  /** 画布逻辑坐标 y */
+  y: number;
+  updated_at: number;
+}
+
+/** 世界地图连线（#1470）：图与图之间的一条线（无向，两端已归一化 from < to） */
+export interface WorldMapEdgeRow {
+  /** 连线 id（自增主键） */
+  id: number;
+  /** 端点图（归一化后字典序较小的一端） */
+  from_map_id: string;
+  /** 端点图（归一化后字典序较大的一端） */
+  to_map_id: string;
+  /** 线型：solid 实线 / dashed 虚线 */
+  style: string;
+  updated_at: number;
+}
+
 /**
  * 怪物基础数据（#258）：管理端「怪物配置」的行，也是世界权威 / 战斗结算的数值来源
  *

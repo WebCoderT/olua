@@ -36,6 +36,7 @@ export {
   moneyItemsApi,
   levelScrollsApi,
   teleportsApi,
+  worldMapApi,
   itemsApi,
   monstersApi,
   npcsApi,
