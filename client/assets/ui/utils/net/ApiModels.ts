@@ -5868,6 +5868,10 @@ export type Teleport = {
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
+  /**
+   * 动画帧文件：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations
+   */
+  effect: string;
 };
 
 export type TeleportPage = {
@@ -5887,6 +5891,17 @@ export type TeleportPage = {
    * 当前页的传送点
    */
   list: Teleport[];
+};
+
+export type TeleportAnimations = {
+  /**
+   * 实际扫描的资源目录（排查挂载问题时看它）
+   */
+  dir: string;
+  /**
+   * 可选动画清单：特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），已按路径排序
+   */
+  keys: string[];
 };
 
 export type CreateTeleport = {
@@ -5918,6 +5933,10 @@ export type CreateTeleport = {
    * 落点世界坐标 y
    */
   toY: number;
+  /**
+   * 动画帧文件：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations
+   */
+  effect?: string;
 };
 
 export type UpdateTeleport = {
@@ -5949,6 +5968,10 @@ export type UpdateTeleport = {
    * 落点世界坐标 y（不传则不改）
    */
   toY?: number;
+  /**
+   * 动画帧文件（不传则不改；空串 = 不播）
+   */
+  effect?: string;
 };
 
 export type RemoveTeleportResult = {

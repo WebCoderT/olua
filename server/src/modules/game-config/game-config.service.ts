@@ -1,4 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
+import fs from "node:fs";
+import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
 import { AcquireChannel } from "../../common/constants/game-config";
 import { BizException } from "../../common/errors/biz.exception";
@@ -102,6 +104,7 @@ import {
 import {
   CreateTeleportDto,
   RemoveTeleportResultDto,
+  TeleportAnimationsDto,
   TeleportDto,
   TeleportQueryDto,
   UpdateTeleportDto,
@@ -974,6 +977,7 @@ export class GameConfigService {
       to_x: dto.toX,
       to_y: dto.toY,
       updated_at: Date.now(),
+      effect: dto.effect ?? "",
     };
     const newId = this.teleports.insert(row);
     return TeleportDto.from(this.teleports.findByKey(newId)!);
@@ -993,9 +997,43 @@ export class GameConfigService {
       to_x: dto.toX ?? existing.to_x,
       to_y: dto.toY ?? existing.to_y,
       updated_at: Date.now(),
+      effect: dto.effect ?? existing.effect,
     };
     this.teleports.update(next);
     return TeleportDto.from(this.requireTeleport(id));
+  }
+
+  /**
+   * 动画帧文件清单（#1439）：扫 `effect/` 下全部 `<dir>/<name>.plist + 同名 .png` 对
+   *
+   * 资源目录复用 `EQUIPMENT_APPEARANCE_RES_DIR`（compose 里 server 容器挂的
+   * `game/resources` 与管理端 `/game-resources/` 直出的是同一份；本地缺省取隔壁
+   * `client/assets/resources`）。目录读不到 → 40000（多半是挂载配错，与外观扫盘同口径）。
+   */
+  listTeleportAnimations(): TeleportAnimationsDto {
+    const configured = process.env.EQUIPMENT_APPEARANCE_RES_DIR?.trim();
+    const dir = configured || path.resolve(process.cwd(), "..", "client", "assets", "resources");
+    const root = path.join(dir, "effect");
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(root, { withFileTypes: true, recursive: true });
+    } catch {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `特效资源目录读不到：${root} —— 用环境变量 EQUIPMENT_APPEARANCE_RES_DIR 把它指到客户端 resources 目录` +
+          `（本地开发缺省就是 ../client/assets/resources；线上由 compose 把 game/resources 挂进容器）`,
+      );
+    }
+    // 递归扫出「<相对路径>.plist 且有同名 .png」的图集对，key = 相对 resources 的路径去扩展名
+    const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name.replaceAll("\\", "/")));
+    const keys: string[] = [];
+    for (const name of files) {
+      if (!name.endsWith(".plist")) continue;
+      const key = `effect/${name.slice(0, -".plist".length)}`;
+      if (files.has(`${name.slice(0, -".plist".length)}.png`)) keys.push(key);
+    }
+    keys.sort();
+    return { dir: root, keys };
   }
 
   /** 删除传送点：只删配置行（表演配置，没有玩家数据引用它） */

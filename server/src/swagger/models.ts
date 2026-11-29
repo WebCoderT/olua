@@ -37,7 +37,7 @@ import { DrugUseDto, DrugUseResultDto } from "../modules/roles/dto/drug-use.dto"
 import { MoneyUseDto, MoneyUseResultDto } from "../modules/roles/dto/money-use.dto";
 import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, RemoveMoneyItemResultDto, UpdateMoneyItemDto } from "../modules/game-config/dto/money-item.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
-import { CreateTeleportDto, RemoveTeleportResultDto, TeleportDto, TeleportPageDto, TeleportQueryDto, UpdateTeleportDto } from "../modules/game-config/dto/teleport.dto";
+import { CreateTeleportDto, RemoveTeleportResultDto, TeleportAnimationsDto, TeleportDto, TeleportPageDto, TeleportQueryDto, UpdateTeleportDto } from "../modules/game-config/dto/teleport.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "../modules/roles/dto/level-scroll-use.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "../modules/roles/dto/skill-upgrade.dto";
 import {
@@ -316,6 +316,7 @@ export const SWAGGER_MODELS = [
   CreateTeleportDto,
   UpdateTeleportDto,
   RemoveTeleportResultDto,
+  TeleportAnimationsDto,
   LevelScrollUseDto,
   LevelScrollUseResultDto,
   // 技能升级（#828；技能点 = 每级 +1，花费 = 当前等级）

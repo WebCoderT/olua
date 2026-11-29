@@ -2,15 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { entityOptions } from "../components/entity/catalog";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
 import { formatTime, PERMISSION, teleportsApi } from "../api";
-import type { CreateTeleport, Teleport, TeleportPage, UpdateTeleport } from "../api";
+import type { CreateTeleport, Teleport, TeleportAnimations, TeleportPage, UpdateTeleport } from "../api";
 import { mapIds, mapText, subscribeMapCatalog } from "../api/mapCatalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
+import { FrameAnimation } from "../components/FrameAnimation";
 import { Modal } from "../components/Modal";
 import { anyPickerOpen } from "../components/pickerStack";
 import { FilterBar } from "../components/FilterBar";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
-import { Badge, Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 
@@ -24,6 +25,10 @@ import { toastSuccess } from "../store/toast";
  * 两张图（所在图 / 目标图）都用 `EntityPickButton` 选，不写 id 输入框；
  * 服务端校验「图必须存在」（不存在 404 `50032`）。**不判坐标越界** ——
  * 坐标口径与踩点判定一起归地图模块，这里给的是自由数字输入。
+ *
+ * 动画帧文件（#1439）：`effect` 是客户端特效图集路径（`effect/<目录>/<名>`，与
+ * `/game-resources` 直出的素材同一份），可选清单来自 `GET animations` 扫盘；
+ * 空串 = 不播。表单里选中即时预览（`FrameAnimation`，与服务端同口径的图集播放）。
  */
 
 /** 弹窗里编辑的字段（新建 / 编辑共用；id 是自增主键，只读展示） */
@@ -35,10 +40,12 @@ type TeleportForm = {
   toMapId: string;
   toX: number;
   toY: number;
+  /** 动画帧文件：图集路径（空串 = 不播） */
+  effect: string;
 };
 
 function emptyForm(): TeleportForm {
-  return { mapId: "0", label: "", x: 0, y: 0, toMapId: "0", toX: 0, toY: 0 };
+  return { mapId: "0", label: "", x: 0, y: 0, toMapId: "0", toX: 0, toY: 0, effect: "" };
 }
 
 /** 坐标输入统一收数字（空串 / 非法输入 = 0，保存前不再拦 —— 服务端会验形状） */
@@ -69,6 +76,15 @@ export function TeleportsPage() {
   /** 地图名录版本号：拉到缓存后刷一次图名 */
   const [, setCatalogTick] = useState(0);
   useEffect(() => subscribeMapCatalog(() => setCatalogTick((tick) => tick + 1)), []);
+
+  /** 可选动画清单（#1439）：进页拉一次（扫盘不便宜，不跟着弹窗开关反复扫） */
+  const [anims, setAnims] = useState<TeleportAnimations | null>(null);
+  useEffect(() => {
+    teleportsApi
+      .animations()
+      .then(setAnims)
+      .catch(() => setAnims(null));
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -106,7 +122,16 @@ export function TeleportsPage() {
 
   const openEdit = (row: Teleport) => {
     setEditing(row);
-    setForm({ mapId: row.mapId, label: row.label, x: row.x, y: row.y, toMapId: row.toMapId, toX: row.toX, toY: row.toY });
+    setForm({
+      mapId: row.mapId,
+      label: row.label,
+      x: row.x,
+      y: row.y,
+      toMapId: row.toMapId,
+      toX: row.toX,
+      toY: row.toY,
+      effect: row.effect ?? "",
+    });
   };
 
   const closeDialog = () => {
@@ -123,6 +148,7 @@ export function TeleportsPage() {
       toMapId: form.toMapId,
       toX: form.toX,
       toY: form.toY,
+      effect: form.effect,
     };
     setSaving(true);
     try {
@@ -148,6 +174,7 @@ export function TeleportsPage() {
       toMapId: form.toMapId,
       toX: form.toX,
       toY: form.toY,
+      effect: form.effect,
     };
     setSaving(true);
     try {
@@ -186,8 +213,8 @@ export function TeleportsPage() {
         title="传送点"
         description={
           <>
-            每行 = 一个传送点：在**所在图**的 (x, y) 位置，踩上去送到**目标图**的落点。坐标是世界坐标（原点左上、y 轴向上，
-            与地图页画布同一口径）。当前是表演配置 —— 玩家侧的踩点传送还没接，等地图模块接入后这里的配置才会生效。
+            每行 = 一个传送点：在**所在图**的 (x, y) 位置，踩上去送到**目标图**的落点，可配一个特效**动画**（客户端 effect/ 图集，不配 = 不播）。
+            坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。当前是表演配置 —— 玩家侧的踩点传送还没接，等地图模块接入后这里的配置才会生效。
           </>
         }
         actions={
@@ -247,6 +274,7 @@ export function TeleportsPage() {
                     <th className={thClass}>位置</th>
                     <th className={thClass}>目标图</th>
                     <th className={thClass}>落点</th>
+                    <th className={thClass}>动画</th>
                     <th className={thClass}>更新时间</th>
                     <th className={`${thClass} text-right`}>操作</th>
                   </tr>
@@ -271,6 +299,13 @@ export function TeleportsPage() {
                       </td>
                       <td className={`${tdClass} legend-num text-ink-4`}>
                         {row.toX}, {row.toY}
+                      </td>
+                      <td className={tdClass}>
+                        {row.effect ? (
+                          <FrameAnimation atlas={row.effect} size={40} alt={row.effect} />
+                        ) : (
+                          <span className="text-xs text-ink-4">不播</span>
+                        )}
                       </td>
                       <td className={`${tdClass} legend-num text-ink-4`}>{formatTime(row.updatedAt)}</td>
                       <td className={`${tdClass} text-right`}>
@@ -376,6 +411,29 @@ export function TeleportsPage() {
               <Input type="number" value={String(form.toY)} onChange={(event) => setForm({ ...form, toY: num(event.target.value) })} />
             </Field>
           </div>
+
+          <Field
+            label="动画"
+            hint="传送点播放的特效动画（客户端 effect/ 下的图集）；「不播」= 该点不显示动画"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-full">
+                <Select
+                  value={form.effect}
+                  onChange={(event) => setForm({ ...form, effect: event.target.value })}
+                >
+                  <option value="">不播</option>
+                  {(anims?.keys ?? []).map((key) => (
+                    <option key={key} value={key}>
+                      {key}
+                    </option>
+                  ))}
+                </Select>
+                {anims === null ? <p className="mt-1 text-xs text-ink-4">动画清单没拉到（服务端扫不到特效资源目录时也会这样）。</p> : null}
+              </div>
+              <FrameAnimation atlas={form.effect} size={56} alt={form.effect || "无动画"} />
+            </div>
+          </Field>
         </Modal>
       ) : null}
 

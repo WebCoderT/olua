@@ -1084,7 +1084,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         to_map_id  TEXT    NOT NULL,
         to_x       REAL    NOT NULL DEFAULT 0,
         to_y       REAL    NOT NULL DEFAULT 0,
-        updated_at INTEGER NOT NULL DEFAULT 0
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        -- 动画帧文件（#1439）：客户端特效图集路径（相对 resources、去扩展名，如
+        -- effect/light/light-1），空串 = 不播。放最后：与存量库 ALTER 补列列序一致
+        effect     TEXT    NOT NULL DEFAULT ''
       );
       CREATE INDEX IF NOT EXISTS idx_teleports_map ON teleports (map_id);
       -- 怪物基础数据（#258）：主键是怪物 key（configs/monster 的关联键），清单固定不可增删行；
@@ -1950,6 +1953,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("map_spawn_areas", "density_off", "REAL");
     this.ensureColumn("map_spawn_areas", "peak_hours", "TEXT");
     this.ensureColumn("world_monsters", "area_id", "INTEGER");
+    // 传送点动画帧文件（#1439）：存量库补列（空 = 不播，不改任何既有行为）
+    this.ensureColumn("teleports", "effect", "TEXT NOT NULL DEFAULT ''");
     // 老行是「表单只有一个数量框 → min = max」，密度上线后这条下限会把系数顶死
     // （`density_off` 再小也降不下来）。一次性抹平，幂等：改成 0 之后不再满足 `min = max`
     this.db.prepare("UPDATE map_spawn_areas SET min = 0 WHERE min = max AND min > 0").run();

@@ -59,18 +59,18 @@ export class TeleportRepository {
   /** 插入并返回自增主键（调用方拿它把新建的行读回来） */
   insert(row: TeleportRow): number {
     return this.db.insertReturningId(
-      `INSERT INTO teleports (map_id, label, x, y, to_map_id, to_x, to_y, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [row.map_id, row.label, row.x, row.y, row.to_map_id, row.to_x, row.to_y, row.updated_at],
+      `INSERT INTO teleports (map_id, label, x, y, to_map_id, to_x, to_y, updated_at, effect)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.map_id, row.label, row.x, row.y, row.to_map_id, row.to_x, row.to_y, row.updated_at, row.effect],
     );
   }
 
   update(row: TeleportRow): { changes: number } {
     return this.db.execute(
       `UPDATE teleports SET
-         map_id = ?, label = ?, x = ?, y = ?, to_map_id = ?, to_x = ?, to_y = ?, updated_at = ?
+         map_id = ?, label = ?, x = ?, y = ?, to_map_id = ?, to_x = ?, to_y = ?, updated_at = ?, effect = ?
        WHERE id = ?`,
-      [row.map_id, row.label, row.x, row.y, row.to_map_id, row.to_x, row.to_y, row.updated_at, row.id],
+      [row.map_id, row.label, row.x, row.y, row.to_map_id, row.to_x, row.to_y, row.updated_at, row.effect, row.id],
     );
   }
 
