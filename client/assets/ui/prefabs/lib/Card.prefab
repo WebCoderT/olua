@@ -14,7 +14,7 @@
   },
   {
     "__type__": "cc.UITransform",
-    "_name": "",
+    "_name": "Card",
     "_objFlags": 0,
     "node": {
       "__id__": 18
