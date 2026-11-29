@@ -1,5 +1,5 @@
 import { EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, mapSrcOf, maps } from "../../../configs/game-config";import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
+import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
 import { mapPreviewImage, mapPreviewDialogLayout } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
