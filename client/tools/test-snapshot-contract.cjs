@@ -143,6 +143,8 @@ function completeSnapshot(over = {}) {
     achievements: [],
     maps: [{ id: "1", label: "测试图", type: "field", typeLabel: "野外", level: 0, combat: 0, soulOfWar: 0, updatedAt: 0 }],
     mapTypes: [{ type: "field", label: "野外" }],
+    worldMapNodes: [],
+    worldMapEdges: [],
     uiEffects: [],
     equipmentSlots: [{ key: "cloth", label: "衣服", imageSrc: "ui/slot_cloth", position: "bottom", order: 0 }],
     equipmentMeta: {

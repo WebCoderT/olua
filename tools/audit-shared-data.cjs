@@ -48,7 +48,10 @@ const { readRows, readSnapshotText } = require("./lib/snapshot-sql.cjs");
 // 「每张图都插一行」反而会把「调过」与「没调过」在库里弄得一样。
 // `quests` / `map_spawn_areas`（#1177 全清）出厂就是空的：任务线与刷怪区由运营在管理端
 // 重建，快照带出厂环带反而会在空库自启时把清掉的布局原样灌回来。
-const EMPTY_ALLOWED = new Set(["map_rules", "quests", "map_spawn_areas"]);
+// `world_map_nodes` / `world_map_edges`（#1470）**设计上就是空**：世界地图画布是运营
+// 在管理端编辑器里画出来的 —— 没画 = 客户端弹窗一块空画布（拍板口径），出厂预置摆位
+// 反而会把一套不属于新服的世界灌回去。
+const EMPTY_ALLOWED = new Set(["map_rules", "quests", "map_spawn_areas", "world_map_nodes", "world_map_edges"]);
 
 const ROOT = path.resolve(__dirname, "..");
 const SERVER_SRC = path.join(ROOT, "server", "src");

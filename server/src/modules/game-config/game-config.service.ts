@@ -19,6 +19,7 @@ import { FashionRepository, FashionListOptions } from "../../database/repositori
 import { ItemRepository, ItemListOptions } from "../../database/repositories/item.repository";
 import { MoneyItemRepository, MoneyItemListOptions } from "../../database/repositories/money-item.repository";
 import { TeleportRepository, TeleportListOptions } from "../../database/repositories/teleport.repository";
+import { WorldMapRepository } from "../../database/repositories/world-map.repository";
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
 import { MonsterDropRepository } from "../../database/repositories/monster-drop.repository";
@@ -63,6 +64,8 @@ import {
   StatusRow,
   TeleportRow,
   TitleRow,
+  WorldMapEdgeRow,
+  WorldMapNodeRow,
 } from "../../database/rows";
 import {
   CreateEquipmentDto,
@@ -109,6 +112,18 @@ import {
   TeleportQueryDto,
   UpdateTeleportDto,
 } from "./dto/teleport.dto";
+import {
+  CreateWorldMapEdgeDto,
+  RemoveWorldMapEdgeResultDto,
+  RemoveWorldMapNodeResultDto,
+  UpdateWorldMapEdgeDto,
+  UpsertWorldMapNodeDto,
+  WorldMapDto,
+  WorldMapEdgeDto,
+  WorldMapNodeDto,
+  WORLD_MAP_CANVAS_HEIGHT,
+  WORLD_MAP_CANVAS_WIDTH,
+} from "./dto/world-map.dto";
 import {
   AdminMonsterDto,
   MONSTER_ACTION_KEYS,
@@ -183,6 +198,7 @@ export class GameConfigService {
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
     private readonly teleports: TeleportRepository,
+    private readonly worldMap: WorldMapRepository,
     private readonly levelScrolls: LevelScrollRepository,
     private readonly monstersRepo: MonsterRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
@@ -1040,6 +1056,102 @@ export class GameConfigService {
   removeTeleport(id: number): RemoveTeleportResultDto {
     this.requireTeleport(id);
     const { changes } = this.teleports.remove(id);
+    return { id, removed: changes };
+  }
+
+  // —— 世界地图（#1470：节点摆位 + 连线，快照下发客户端弹窗渲染）——
+
+  /** 全量（编辑器与快照同一形状；总量 ≤ 地图数，不分页） */
+  getWorldMap(): WorldMapDto {
+    return {
+      nodes: this.worldMap.listNodes().map(WorldMapNodeDto.from),
+      edges: this.worldMap.listEdges().map(WorldMapEdgeDto.from),
+    };
+  }
+
+  /** 配置快照用：节点 / 连线两段分开列（ClientConfigService 逐段编排） */
+  listWorldMapNodes(): WorldMapNodeDto[] {
+    return this.worldMap.listNodes().map(WorldMapNodeDto.from);
+  }
+
+  listWorldMapEdges(): WorldMapEdgeDto[] {
+    return this.worldMap.listEdges().map(WorldMapEdgeDto.from);
+  }
+
+  /**
+   * 摆节点 / 挪节点（upsert，主键 = mapId）
+   *
+   * 图必须是 `maps` 表里存在的行；坐标钳在画布内 —— 世界地图是**纯画布**，
+   * 越界没有「围墙本来就画在图外」那种正当性，存进去就是看不见的节点。
+   */
+  upsertWorldMapNode(mapId: string, dto: UpsertWorldMapNodeDto): WorldMapNodeDto {
+    if (!this.worldMap.mapExists(mapId)) {
+      throw BizException.notFound(BizCode.MAP_NOT_FOUND, `地图 ${mapId} 不存在，先在地图管理里建图再摆`);
+    }
+    const row: WorldMapNodeRow = {
+      map_id: mapId,
+      x: Math.min(Math.max(dto.x, 0), WORLD_MAP_CANVAS_WIDTH),
+      y: Math.min(Math.max(dto.y, 0), WORLD_MAP_CANVAS_HEIGHT),
+      updated_at: Date.now(),
+    };
+    this.worldMap.upsertNode(row);
+    return WorldMapNodeDto.from(this.worldMap.nodeByKey(mapId)!);
+  }
+
+  /** 删节点（级联删它的连线 —— 悬空边比没有边更坑） */
+  removeWorldMapNode(mapId: string): RemoveWorldMapNodeResultDto {
+    const edgesBefore = this.worldMap.listEdges().filter((e) => e.from_map_id === mapId || e.to_map_id === mapId).length;
+    const { changes } = this.worldMap.removeNode(mapId);
+    return { mapId, removed: changes, removedEdges: edgesBefore };
+  }
+
+  /**
+   * 连线（无向）：两端图必须**已摆上画布** —— 线连的是两个节点，悬在空中的线
+   * 在客户端画不出来。两端按字典序归一化存储，A→B 与 B→A 是同一条线（重复 → 400）。
+   */
+  createWorldMapEdge(dto: CreateWorldMapEdgeDto): WorldMapEdgeDto {
+    if (dto.fromMapId === dto.toMapId) {
+      throw new BizException(BizCode.PARAM_INVALID, "连线的两端不能是同一张图");
+    }
+    for (const mapId of [dto.fromMapId, dto.toMapId]) {
+      if (!this.worldMap.nodeByKey(mapId)) {
+        throw new BizException(BizCode.PARAM_INVALID, `图 ${mapId} 还没摆上世界地图，先摆节点再连线`);
+      }
+    }
+    const row: WorldMapEdgeRow = normalizeEdge(
+      {
+        id: 0,
+        from_map_id: dto.fromMapId,
+        to_map_id: dto.toMapId,
+        style: dto.style ?? "solid",
+        updated_at: Date.now(),
+      },
+    );
+    const dup = this.worldMap
+      .listEdges()
+      .find((e) => e.from_map_id === row.from_map_id && e.to_map_id === row.to_map_id);
+    if (dup) {
+      throw new BizException(BizCode.PARAM_INVALID, `图 ${row.from_map_id} 与 ${row.to_map_id} 之间已经有一条线了`);
+    }
+    const newId = this.worldMap.insertEdge(row);
+    return WorldMapEdgeDto.from(this.worldMap.edgeByKey(newId)!);
+  }
+
+  /** 改线型（实线 ↔ 虚线） */
+  updateWorldMapEdge(id: number, dto: UpdateWorldMapEdgeDto): WorldMapEdgeDto {
+    const existing = this.worldMap.edgeByKey(id);
+    if (!existing) {
+      throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
+    }
+    this.worldMap.updateEdgeStyle(id, dto.style, Date.now());
+    return WorldMapEdgeDto.from(this.worldMap.edgeByKey(id)!);
+  }
+
+  removeWorldMapEdge(id: number): RemoveWorldMapEdgeResultDto {
+    if (!this.worldMap.edgeByKey(id)) {
+      throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
+    }
+    const { changes } = this.worldMap.removeEdge(id);
     return { id, removed: changes };
   }
 
@@ -2270,4 +2382,13 @@ function reconcileTierWeights(weights: number[], tierCount: number, fallback: nu
   if (source.length === tierCount) return [...source];
   if (source.length > tierCount) return source.slice(0, tierCount);
   return [...source, ...Array.from({ length: tierCount - source.length }, () => source[source.length - 1] ?? 1)];
+}
+
+/**
+ * 连线两端归一化（#1470）：线是无向的，统一按字典序把较小的一端存进 from_map_id ——
+ * A→B 与 B→A 共用同一把唯一索引 key，重复连线与查重都在归一化后的形状上进行
+ */
+function normalizeEdge(row: WorldMapEdgeRow): WorldMapEdgeRow {
+  if (row.from_map_id <= row.to_map_id) return row;
+  return { ...row, from_map_id: row.to_map_id, to_map_id: row.from_map_id };
 }

@@ -187,6 +187,9 @@ const REPO_EDGES = {
   // 传送点（#1434）：归 game-config 域读写（接口 / 管理端页都在那）——
   // 归属校验（maps 表存在性）在仓储里直接 SQL 查，不开 game-config → map 的跨域边
   "database/repositories/teleport.repository.ts": ["modules/game-config"],
+  // 世界地图（#1470）：归 game-config 域读写（接口 / 管理端编辑器都在那）——
+  // 存在性校验在仓储里直接 SQL 查，不开 game-config → map 的跨域边
+  "database/repositories/world-map.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",
