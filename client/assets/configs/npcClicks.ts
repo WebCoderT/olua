@@ -6,7 +6,6 @@ import AutoRecycleDialog from "../ui/components/dialogs/AutoRecycleDialog";
 import AutoUseDialog from "../ui/components/dialogs/AutoUseDialog";
 import BagDialog from "../ui/components/dialogs/BagDialog";
 import FashionDialog from "../ui/components/dialogs/FashionDialog";
-import { GrowthWardrobeDialog } from "../ui/components/dialogs/GrowthWardrobeDialog";
 import LeaderboardDialog from "../ui/components/dialogs/LeaderboardDialog";
 import MailDialog from "../ui/components/dialogs/MailDialog";
 import MallDialog from "../ui/components/dialogs/MallDialog";
@@ -17,12 +16,14 @@ import RankUpgradeDialog from "../ui/components/dialogs/RankUpgradeDialog";
 import SettingsDialog from "../ui/components/dialogs/SettingsDialog";
 import SkillListDialog from "../ui/components/dialogs/SkillListDialog";
 import SocialDialog from "../ui/components/dialogs/SocialDialog";
+import SoulWardrobeDialog from "../ui/components/dialogs/SoulWardrobeDialog";
 import TitleUpgradeDialog from "../ui/components/dialogs/TitleUpgradeDialog";
+import TitleWardrobeDialog from "../ui/components/dialogs/TitleWardrobeDialog";
 import WarSoulDialog from "../ui/components/dialogs/WarSoulDialog";
 import WorldMapDialog from "../ui/components/dialogs/WorldMapDialog";
 
 /**
- * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 21 个动作）
+ * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 22 个动作）
  *
  * **单独一个文件**是因为它会引 UI 组件链，而 `configs/game-config` 要被生成器与客户端单测
  * 在 Node 垫片里加载 —— 两者必须分开（#258 的老约束）。
@@ -55,7 +56,10 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   social: () => new SocialDialog().open(),
   settings: () => new SettingsDialog().open(),
   fashion: () => new FashionDialog().open(),
-  wardrobe: () => new GrowthWardrobeDialog().open(),
+  // 衣柜没有独立弹窗：引擎 GrowthWardrobeDialog 必须带一份数据配置，
+  // 两个现成形态分别是称号总览与战魂总览（#1406 / #1428）
+  titleWardrobe: () => new TitleWardrobeDialog().open(),
+  soulWardrobe: () => new SoulWardrobeDialog().open(),
   attr: () => new AttrAllocateDialog().open(),
   skill: () => new SkillListDialog().open(),
   announcement: () => new AnnouncementBoardDialog().open(),

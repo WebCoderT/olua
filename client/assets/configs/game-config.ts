@@ -1306,7 +1306,7 @@ export function applyItemRows(rows: ItemRow[]): void {
 export const npcs = new Map<string, NpcData>();
 
 /**
- * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 21 个动作）
+ * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 22 个动作）
  *
  * 服务端 `npcs.feature` 存 key，玩家点 NPC 就开对应窗；**空串 = 默认对话**（由
  * `QuestTalk` 弹底部对话条，不在这里）。点一下**只做一件事**：配了功能就不弹默认对话条，
