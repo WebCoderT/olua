@@ -215,7 +215,7 @@ try {
   check(/this\.guildPanel\.mount\(body\)/.test(dialog), "帮会页内嵌（#388 的整套逻辑原样复用）");
   check(!/createDialog\(/.test(read(CLIENT_GUILD_PANEL)), "帮会页自己不再开弹窗（框由 SocialDialog 管）");
   check(/mount\(parent: Node\)/.test(read(CLIENT_GUILD_PANEL)), "帮会页有 mount / unmount");
-  check(/new SocialDialog\(\)\.open\(\)/.test(read(CLIENT_ROLE_INFO)), "角色信息弹窗第五格打开社交弹窗");
+  check(/new SocialDialog\(\)\.open\(\)/.test(read(CLIENT_ROLE_INFO)), "角色信息弹窗的第二格打开社交弹窗");
 
   const layoutSource = dialogsSourceFor(path.join(PROJECT_ROOT, CLIENT_DIALOGS_LAYOUT));
   check(/export const socialDialogLayout = \{/.test(layoutSource), "有 socialDialogLayout");
