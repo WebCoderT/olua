@@ -32,8 +32,6 @@ const ALL = { page: 1, size: 1_000_000 };
  */
 @Injectable()
 export class ClientConfigService {
-  /** 按版本缓存（#881）：`{version, dto}` —— 版本没变就复用，见 snapshot() 的注释 */
-  private cache: { version: number; dto: GameConfigSnapshotDto } | null = null;
 
   constructor(
     private readonly gameConfig: GameConfigService,
@@ -57,23 +55,18 @@ export class ClientConfigService {
   }
 
   /**
-   * 快照（**按版本缓存**，#881）
+   * 快照（**每次现拼**，#1461）
    *
-   * 以前每次请求都把 12 个 service 的列表重新拼一遍（全部配置表 / 约 13k 行）——
-   * 客户端进游戏会连着打十几次，全是重复劳动。现在按 `config_version` 缓存：
-   * 版本没变直接返回同一份物化结果，变了才重拼。
+   * #881 时代按 `config_version` 缓存过（版本没变返回同一份物化结果）。#1461 起去掉：
+   * 版本号只在**管理端写接口**成功时由拦截器 +1，直接改库的数据导入（换地图、批量刷表）
+   * 不 bump 版本 —— 缓存会把改库前的旧快照一直喂出去，表现为「数据明明换了、客户端永远旧的」。
+   * 「永远读最新」比省这一次拼接重要：拼一次是十几个列表查询（本地 SQLite，毫秒级），
+   * 而旧快照是「玩家看不见但一直在」的错误数据。
    *
-   * **为什么不按时间过期**：时间窗内改了配置 → 客户端拿到旧值；一年没改 → 白拼一次。
-   * 版本号是「配置有没有变」的唯一判据（写接口成功后由拦截器 +1，见 ConfigVersionInterceptor）。
-   *
-   * 返回的是同一个对象引用：调用方只做序列化，不许改它。
+   * 不再缓存即不再有「同一对象引用」的语义：调用方只做序列化，照旧不许改它。
    */
   snapshot(): GameConfigSnapshotDto {
-    const version = this.version();
-    if (this.cache && this.cache.version === version) return this.cache.dto;
-    const dto = this.build();
-    this.cache = { version, dto };
-    return dto;
+    return this.build();
   }
 
   private build(): GameConfigSnapshotDto {

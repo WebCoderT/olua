@@ -156,18 +156,18 @@ function main() {
   const snapshotFn = /function loadSnapshotOnce\(\)[\s\S]*?\n\}/.exec(configLoader);
   const alignFn = /function loadAlignEveryEntry\(\)[\s\S]*?\n\}/.exec(configLoader);
   check(
-    Boolean(snapshotFn && alignFn) && /snapshotLoaded/.test(snapshotFn[0]) && !/snapshotLoaded/.test(alignFn[0]),
-    "几何每次进图都拉（只有快照被 loaded 短路 —— 否则退回选角再进图看不到新位置）",
+    Boolean(alignFn) && !/snapshotLoading|GameConfigApi\.snapshot\(/.test(alignFn[0]),
+    "几何每次进图都拉（不复用快照的请求去重 —— 否则退回选角再进图看不到新位置）",
   );
-  // #1280：快照改版本门控（先问轻量版本号，变了才拉全量）—— 否则管理端改配置
-  // （前后缀颜色 / 文案 / 掉落表…）客户端不重启进程就永远看不到，表现成「保存没生效」
+  // #1461：快照去掉版本门控，每次进图都全量拉 —— 版本号只在管理端写接口 +1，
+  // 直接改库的数据导入不 bump 版本，捷径会把旧快照留在进程里（换地图后还在加载 0 号老图）
   check(
-    Boolean(snapshotFn) && /GameConfigApi\.version\(/.test(snapshotFn[0]) && /snapshotVersion === version/.test(snapshotFn[0]),
-    "快照先拉轻量版本号做门控（loadSnapshotOnce 里必须有 version 请求与版本比对）",
+    Boolean(snapshotFn) && /GameConfigApi\.snapshot\(/.test(snapshotFn[0]) && !/GameConfigApi\.version\(/.test(snapshotFn[0]) && !/snapshotVersion/.test(snapshotFn[0]),
+    "快照每次进图都全量重拉（loadSnapshotOnce 里不得再有版本预检与版本比对）",
   );
   check(
-    Boolean(snapshotFn) && /GameConfigApi\.snapshot\(/.test(snapshotFn[0]),
-    "版本不一致时才拉全量快照（全量请求只能在 loadSnapshotOnce 内部）",
+    !/snapshotLoaded|snapshotVersion/.test(configLoader),
+    "ConfigLoader 里不再有任何「已加载 / 已加载版本」状态（有就是在按版本短路）",
   );
 
   const game = read("assets/ui/Game.ts");
