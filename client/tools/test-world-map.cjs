@@ -71,6 +71,13 @@ try {
   check("管理端连线走 edgePath（可画弧）+ 有弧度控制柄",
     /d=\{edgePath\(/.test(worldMapPageSrc) && /startCurveDrag/.test(worldMapPageSrc));
 
+  // #1503：主城 / 中立区节点的等级行只有 `Lv.N`。原先拼的「主城 / 中立区」是配置里写死的类型词，
+  // 不是数据 —— 用户对着自己的地图名看只会觉得「这是哪来的」。模板必须**恰好**是 Lv.${level}，
+  // 带任何尾巴（空格 + 后缀 / 标点）都算回退。
+  const lvLabel = (dialogSrc.match(/`\$\{entry\.mapId\}_lv`, `[^`]*`/) ?? [])[0] ?? "";
+  eq("锚点等级行只显示等级（不带类型后缀）", lvLabel, "`${entry.mapId}_lv`, `Lv.${level}`");
+  check("布局里不再有 anchorSuffix（类型后缀退役）", !/anchorSuffix/.test(layoutSrc));
+
   //#endregion
 
   //#region B. 服务端改名真相
@@ -180,6 +187,11 @@ try {
   // （断言本体是 `!hasFlippedY`，所以这里验证 hasFlippedY 为 true —— 即断言会失败）
   const fakeDialog = dialogSrc + "\nconst bad = 280 - entry.y;\n";
   check("反证：组件里混回 entry.y 翻转运算时「不手写」断言必红", /[+-]\s*entry\.y/.test(fakeDialog));
+
+  // 反证 5：等级行塞回类型后缀，A 段那条「只显示等级」必须红（断言本体是严格相等）
+  const fakeLvDialog = dialogSrc.replace("`Lv.${level}`", "`Lv.${level} 主城`");
+  const fakeLvLabel = (fakeLvDialog.match(/`\$\{entry\.mapId\}_lv`, `[^`]*`/) ?? [])[0] ?? "";
+  check("反证：等级行塞回后缀时「只显示等级」断言必红", fakeLvLabel !== "`${entry.mapId}_lv`, `Lv.${level}`");
 
   //#endregion
 } catch (error) {
