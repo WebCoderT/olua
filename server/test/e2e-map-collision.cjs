@@ -307,7 +307,7 @@ async function main() {
       "自交文案说得出「不能自交」",
     );
     checkEqual(
-      (await api(base, "POST", "/api/admin/maps/99/collisions", { token, body: polyOf() })).status,
+      (await api(base, "POST", "/api/admin/maps/99999/collisions", { token, body: polyOf() })).status,
       404,
       "不存在的图 → 404（没有几何就没法判 fullyOutside）",
     );

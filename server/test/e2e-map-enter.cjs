@@ -285,10 +285,11 @@ function connect(url) {
 
       // 未知图：以前会放行并给它建一张空图 —— 拼错一个地图 id 就能进没有地形、没有怪、
       // 没有复活点的表外世界，运营永远不知道有人在那儿
-      const unknown = await session.waitForResult(() => session.sendJoin("99"), "99");
-      check(!!unknown && unknown.ok === false, "未知图 worldJoin(99) 被拒", JSON.stringify(unknown));
+      //（#1432 起出厂图扩到 372 张（62~371），99 已是真实图，靶子改用 99999）
+      const unknown = await session.waitForResult(() => session.sendJoin("99999"), "99999");
+      check(!!unknown && unknown.ok === false, "未知图 worldJoin(99999) 被拒", JSON.stringify(unknown));
       checkEqual(unknown && unknown.field, "unknown", "拒绝原因 = unknown（图不存在）");
-      checkEqual(unknown && unknown.mapLabel, "99", "mapLabel 回客户端报上来的那个 id");
+      checkEqual(unknown && unknown.mapLabel, "99999", "mapLabel 回客户端报上来的那个 id");
       checkEqual(session.worlds.length, 0, "两次被拒都没有 world 帧（世界层没被惊动）");
 
       const firstWorld = await session.joinWorld("0");
