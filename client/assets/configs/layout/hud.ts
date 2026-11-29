@@ -46,9 +46,10 @@ export const roleInfoBarPrefab = {
  * 静态骨架（铆钉面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口、下拉箭头）
  * 固化在 `ui/prefabs/hud/SmallMap.prefab`。
  *
- * #1471：地图内容区的**全部静态视觉层**也烘进了 prefab（视口 / 径向占位底 / 底图 / 薄纱 /
- * 网格 / 视口发丝框 / 坐标点层 / 内暗角）—— 编辑器打开 prefab 即完整效果，配色与占位图
- * 在检查器里改；代码只做「接线 + 兜底」：查到节点复用（Mask/UIOpacity 缺才补挂），
+ * #1471：地图内容区的静态视觉层烘进了 prefab；#1475 按用户编辑后的版本接线 ——
+ * 视口 / 底图（默认绑 smallmap-placeholder.jpg，运行时按当前地图换图）/ 网格 / 路线层 /
+ * 坐标点层在 prefab 里，占位径向底 / 薄纱 / 视口发丝框 / 内暗角四层已删（prefab 为唯一来源，
+ * 代码不在运行时加回来）。代码只做「接线 + 兜底」：查到节点复用（Mask/UIOpacity 缺才补挂），
  * 查不到走旧工厂重建（#1436 降级范式）。动态数据（底图 spriteFrame/尺寸/缩放/位置、
  * 坐标点、路线指示线）仍由代码逐帧写入 —— 它们是每帧变化的运行时状态，不是可烘焙的静态外观。
  */
@@ -61,16 +62,12 @@ export const smallMapPrefab = {
     entryRail: "EntryRail",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
-    /** #1471 内容区静态层（prefab 已含完整视觉，代码只查节点） */
+    /** #1471 内容区静态层（#1475 起按用户版 prefab：四层装饰件已删，只剩这三层 + 点位层） */
     view: "MapViewAnchor/small_map_view",
-    placeholder: "MapViewAnchor/small_map_view/small_map_placeholder",
     image: "MapViewAnchor/small_map_view/small_map_image",
-    scrim: "MapViewAnchor/small_map_view/small_map_scrim",
     grid: "MapViewAnchor/small_map_view/small_map_grid",
     route: "MapViewAnchor/small_map_view/small_map_route",
-    frame: "MapViewAnchor/small_map_view_frame",
     dots: "MapViewAnchor/small_map_dots",
-    vignette: "MapViewAnchor/small_map_vignette",
   },
 };
 
@@ -462,27 +459,16 @@ export const smallMapLayout = {
    */
   contentSize: new Size(280, 170),
   /** 内容区摆位在 prefab 的 MapViewAnchor 锚点上（#1361） */
-  /** 内容区视口的外观（稿 `.map-view` 径向底 + 22px 网格 + 底图 opacity .5 + 内暗角 26px） */
+  /** 内容区视口的外观（#1475 按用户版 prefab：只剩底图透明度与网格两样动态参数，其余外观全在 prefab） */
   mapView: {
-    /** 视口边线（极弱，只用来分界） */
-    border: T.line[1],
     /** 底图不透明度（0~255；稿 .terrain 是 .5） */
     imageOpacity: 128,
     /**
-     * 径向底色（稿 `radial-gradient(circle, #2A2015, #120D08 76%)`）：Graphics 没有径向渐变，
-     * 用「外圈 rect + 中圈/内圈两层圆」叠出近似 —— 色值取最接近的 surface 档
-     */
-    backdrop: { outer: T.surface[1], mid: T.surface[3], midRadius: 125, inner: T.surface[4], innerRadius: 62 },
-    /**
      * 网格（稿 22px repeating：金 10% × opacity .35 ≈ alpha 9）。客户端网格画在**实拍底图之上**
      * （稿的地形只是稀疏折线，网格在图下方也看得见；实拍图是满幅，alpha 9 会被完全吃掉），
-     * 所以这里取 20 ≈ 8%，与稿的可见强度对齐
+     * 所以这里取 20 ≈ 8%，与稿的可见强度对齐（旧 prefab 兜底重建时用）
      */
     grid: { step: 22, color: T.gold[3], alpha: 26 },
-    /** 压暗薄纱（稿地形底 #2A2015→#120D08 是近黑；实拍底图 50% 叠上去仍偏亮，再压一层到同一调子） */
-    scrim: { color: T.surface.veil, alpha: 130 },
-    /** 内暗角（稿 `inset 0 0 26px rgba(0,0,0,.75)`）：四边填充条近似，13 条 × 2px（条太宽会看出分层） */
-    vignette: { steps: 13, width: 2, color: Color.BLACK },
   },
   /** 底部世界坐标（稿 `.map-foot`：右对齐、右距 12 / 下距 12 → 右缘 x=140，文字中心 y≈-108；格式 `X 128 Y 96`） */
   /** 底部世界坐标（稿 `.map-foot` 的 coord：右对齐、右缘 x=140（右距 12）、文字中心 y=-107） */

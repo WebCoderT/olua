@@ -159,47 +159,45 @@ try {
     check(`${file}/${node} 挂 VectorPlate（面板外观可编辑器改）`, !!hasVp);
   }
 
-  // ── A2. #1471：SmallMap 内容区静态层烘进 prefab（编辑器所见即运行时所得）──
+  // ── A2. #1471/#1475：SmallMap 内容区静态层在 prefab（编辑器所见即运行时所得；用户版四层装饰件已删）──
   {
     const smObjs = JSON.parse(read("assets/ui/prefabs/hud/SmallMap.prefab"));
     const smPaths = contracts.smallMapPrefab; // 契约本体就是 nodes 映射
-    // 视口下五个子层按运行时同构顺序排列（占位底 → 底图 → 薄纱 → 网格 → 路线层）
+    // 视口下三个动态层按运行时同构顺序排列（底图 → 网格 → 路线层）
     const viewNode = resolvePath(smObjs, smPaths.view);
     const viewChildNames = (viewNode?._children ?? []).map((c) => smObjs[c.__id__]?._name);
     check(
-      "SmallMap/small_map_view 子层顺序 = 占位底/底图/薄纱/网格/路线",
+      "SmallMap/small_map_view 子层顺序 = 底图/网格/路线",
       JSON.stringify(viewChildNames) === JSON.stringify([
-        "small_map_placeholder", "small_map_image", "small_map_scrim", "small_map_grid", "small_map_route",
+        "small_map_image", "small_map_grid", "small_map_route",
       ]),
       JSON.stringify(viewChildNames),
     );
-    // 视口框挂 VectorPlate（executeInEditMode，编辑器直接渲染发丝线）
-    const frameNode = resolvePath(smObjs, smPaths.frame);
-    check("SmallMap/small_map_view_frame 挂 VectorPlate", !!frameNode && frameNode._components.some((c) => smObjs[c.__id__].__type__ === vectorPlateType));
-    // 四张静态层的 Sprite 都绑了真实纹理（uuid 必须能在对应 .meta 里找到 —— 断链 = 编辑器里丢图）
+    // #1475：用户删掉的四个装饰层不得回流（prefab 为唯一来源，代码不在运行时加回来）
+    for (const gone of ["small_map_placeholder", "small_map_scrim", "small_map_view_frame", "small_map_vignette"]) {
+      check(`SmallMap 已删装饰层不回流：${gone}`, !smObjs.some((o) => o.__type__ === "cc.Node" && o._name === gone));
+    }
+    // 两张静态层的 Sprite 都绑了真实纹理（uuid 必须能在对应 .meta 里找到 —— 断链 = 编辑器里丢图）
     const frameOf = (path) => {
       const node = resolvePath(smObjs, path);
       const comp = node && node._components.map((c) => smObjs[c.__id__]).find((o) => o.__type__ === "cc.Sprite");
       return comp && comp._spriteFrame && comp._spriteFrame.__uuid__;
     };
-    const textureMetas = ["smallmap-backdrop.png", "smallmap-grid.png", "smallmap-vignette.png", "smallmap-placeholder.jpg"]
-      .map((f) => JSON.parse(read(`assets/ui/prefabs/hud/${f}.meta`)));
     for (const [key, metaName] of [
-      [smPaths.placeholder, "smallmap-backdrop.png"],
       [smPaths.image, "smallmap-placeholder.jpg"],
       [smPaths.grid, "smallmap-grid.png"],
-      [smPaths.vignette, "smallmap-vignette.png"],
     ]) {
+      const meta = JSON.parse(read(`assets/ui/prefabs/hud/${metaName}.meta`));
       const uuid = frameOf(key);
-      const meta = textureMetas.find((m) => `${m.uuid}@f9941` === uuid);
-      check(`SmallMap ${metaName} spriteFrame 绑定正确`, !!uuid && !!meta, uuid ?? "无 spriteFrame");
+      check(`SmallMap ${metaName} spriteFrame 绑定正确`, !!uuid && `${meta.uuid}@f9941` === uuid, uuid ?? "无 spriteFrame");
     }
-    // 薄纱用 smallmap-solid 白图染色（数据在 Sprite.color 上，编辑器可改）
-    const solidMeta = JSON.parse(read("assets/ui/prefabs/hud/smallmap-solid.png.meta"));
-    check("SmallMap small_map_scrim 用 smallmap-solid 染色", frameOf(smPaths.scrim) === `${solidMeta.uuid}@f9941`);
     // 底图节点带 UIOpacity（压暗 0.5）
     const imageNode = resolvePath(smObjs, smPaths.image);
     check("SmallMap small_map_image 带 UIOpacity", !!imageNode && imageNode._components.some((c) => smObjs[c.__id__].__type__ === "cc.UIOpacity"));
+    // 坐标点层直挂 MapViewAnchor（不在视口内：Mask 不裁点位，点位永远盖在底图上）
+    const dotsNode = resolvePath(smObjs, smPaths.dots);
+    const dotsParent = dotsNode && smObjs[dotsNode._parent.__id__];
+    check("SmallMap small_map_dots 直挂 MapViewAnchor", !!dotsParent && dotsParent._name === "MapViewAnchor");
   }
 
   // #1363：BottomBar 的静态视觉在 prefab —— BackdropAnchor 挂 HudBackdrop、Vsep0/Vsep1 挂 VerticalRule
@@ -315,8 +313,8 @@ try {
   check("SmallMap rail 按钮来自 instantiate prefab", /createRailButton\(entryPrefab, key\)/.test(smallMap)
     && /const button = instantiate\(entryPrefab\) as Node/.test(smallMap));
   check("SmallMap 手拼 rail 按钮已删（工厂只剩 prefab 一条路径）", !/createRailTextButton/.test(smallMap));
-  // #1471：内容区静态层走 prefab 接线 + 兜底（prefab 优先复用，缺件才旧工厂重建）
-  for (const key of ["view", "placeholder", "image", "scrim", "grid", "route", "frame", "dots", "vignette"]) {
+  // #1471/#1475：内容区静态层走 prefab 接线 + 兜底（prefab 优先复用，缺件才旧工厂重建）
+  for (const key of ["view", "image", "grid", "route", "dots"]) {
     check(`SmallMap createMapArea 接线内容区 ${key} 节点`, new RegExp(`paths\\.${key}\\)`).test(smallMap));
   }
   check("SmallMap Mask 缺才补挂（prefab 只烘节点，不猜引擎默认枚举）",
