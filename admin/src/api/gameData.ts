@@ -615,13 +615,25 @@ export function npcInfo(id: string): NpcInfo | null {
 //#region 纯规则（不是数据：客户端资源路径的约定）
 
 /**
- * 地图预览图（小地图弹窗用的那张底图）
+ * 地图预览图（小地图弹窗 / 画布 / 列表卡片用的那张底图）
  *
- * 路径规则来自客户端 `configs/layout/images.ts` 的 `mapPreviewImage`：`map/<id>/preview`，
+ * 路径规则来自客户端 `configs/layout/images.ts` 的 `mapPreviewImage`：`map/<资源目录>/preview`，
  * 磁盘上是 **.jpg**（不是 png）—— 所以取图时要带扩展名，直接按默认 png 拼会 404。
+ *
+ * 入参**优先传资源路径**（`map/<目录>/<目录>`，即接口里的 `src`）：#1401 起资源目录不等
+ * 于地图 id（派生图 id `00001`、目录 `40`，磁盘上没有 `map/00001/`）。传裸 id 时按
+ * `map/<id>/preview` 兜底 —— 名录还没拉到时出厂图（id == 目录）照旧能显示。
  */
-export function mapPreview(id: string): string {
-  return id ? `map/${id}/preview` : "";
+export function mapPreview(srcOrId: string): string {
+  const trimmed = srcOrId.replace(/\/+$/, "");
+  if (!trimmed) return "";
+  const cut = trimmed.lastIndexOf("/");
+  return cut > 0 ? `${trimmed.slice(0, cut)}/preview` : `map/${trimmed}/preview`;
+}
+
+/** 预览图所在目录（`map/<资源目录>`）—— 失败提示要指名道姓，别再手拼一次（#1493） */
+export function mapPreviewDir(srcOrId: string): string {
+  return mapPreview(srcOrId).replace(/\/preview$/, "");
 }
 
 /**
