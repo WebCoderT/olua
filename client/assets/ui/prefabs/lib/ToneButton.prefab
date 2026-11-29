@@ -5,7 +5,7 @@
     "_objFlags": 0,
     "_native": "",
     "data": {
-      "__id__": 1
+      "__id__": 8
     },
     "optimizationPolicy": 0,
     "asyncLoadAssets": false,
@@ -318,7 +318,7 @@
   {
     "__type__": "cc.PrefabInfo",
     "root": {
-      "__id__": 1
+      "__id__": 8
     },
     "asset": {
       "__id__": 0
@@ -330,7 +330,7 @@
   {
     "__type__": "cc.PrefabInfo",
     "root": {
-      "__id__": 1
+      "__id__": 8
     },
     "asset": {
       "__id__": 0
