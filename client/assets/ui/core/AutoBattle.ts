@@ -713,7 +713,7 @@ export default class AutoBattle {
     });
     layout?.npcs.forEach((point) => {
       // 点位已经是世界坐标（#672）；#1339 起占位盒与 NPC 障碍碰撞盒同形状同位置：
-      // 尺寸/偏移见 configs/autoBattle 的 npcObstacleSize / npcObstacleOffsetY（底边 = 点位即脚下，中心在点位下方 30px）
+      // 尺寸/偏移见 configs/autoBattle 的 npcObstacleSize / npcObstacleOffsetY（盒贴脚下、占立绘最下面 60px，中心在点位上方 30px）
       const width = autoBattle.npcObstacleSize.width;
       const height = autoBattle.npcObstacleSize.height;
       const centerY = point.y + autoBattle.npcObstacleOffsetY;

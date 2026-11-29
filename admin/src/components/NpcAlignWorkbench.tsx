@@ -32,11 +32,11 @@ const SPRITE_CENTER_Y = 75;
 
 /**
  * NPC 障碍碰撞盒（#1339 起步 100×100、#1342 高度收到 60，与客户端 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET` 同值）：
- * 100×60、底边 = 点位（脚下），中心在点位下方 30px。画进画布供比对。
+ * 100×60、占立绘最下面 60px（贴脚底），中心在点位上方 30px。画进画布供比对。
  */
 const COLLIDER_W = 100;
 const COLLIDER_H = 60;
-const COLLIDER_CENTER_Y = -30;
+const COLLIDER_CENTER_Y = 30;
 
 /** 数值限界（与服务端 UpdateNpcDto 同口径；UI 先拦、服务端再校验） */
 const SCALE_MIN = 0.1;
@@ -65,8 +65,8 @@ export function NpcAlignWorkbench(props: {
 
   const margin = 90; // 画布四周留白（画布像素）：偏移拖出容器框的部分落在这里
   const canvasW = Math.round(CONTAINER_W * zoom) + margin * 2;
-  // 竖向 = 容器 170（脚下上方）+ 碰撞盒 60（贴脚底、在脚下下方），两边留白
-  const canvasH = Math.round((LABEL_H + SPRITE_H + COLLIDER_H) * zoom) + margin * 2;
+  // 竖向 = 容器 170（脚下上方）；碰撞盒占立绘最下面 60px，不再往脚下下方要空间（#1467）
+  const canvasH = Math.round((LABEL_H + SPRITE_H) * zoom) + margin * 2;
 
   useEffect(() => {
     let cancelled = false;
@@ -101,8 +101,8 @@ export function NpcAlignWorkbench(props: {
     ctx.clearRect(0, 0, canvasW, canvasH);
 
     const cx = canvasW / 2;
-    // 脚下锚点的画布 y：上方是容器（170），下方是贴脚底的碰撞盒（60）
-    const cy = canvasH - margin - COLLIDER_H * zoom;
+    // 脚下锚点的画布 y：容器（170）整体在它上方，碰撞盒在立绘最下面 60px 内
+    const cy = canvasH - margin;
     const z = zoom;
 
     // —— 骨架参考（虚线框不参与计算，只给眼睛对位置）：容器 100×170（底边 = 脚下）、名字条、精灵区 ——
@@ -236,7 +236,7 @@ export function NpcAlignWorkbench(props: {
       </div>
       <p className="text-xs text-ink-5">
         蓝虚线 = 客户端节点容器（100×170，底边 = 脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = NPC 脚下（碰撞与交互的圆心）；
-        红框 = NPC 障碍碰撞盒（100×60 贴脚底，玩家站不进这块）。在画布上拖拽 = 调横向 / 纵向偏移；缩放改数字。
+        红框 = NPC 障碍碰撞盒（100×60 占立绘最下面，玩家站不进这块）。在画布上拖拽 = 调横向 / 纵向偏移；缩放改数字。
         对齐时让精灵的「脚」落进红框即可。画布上看到的相对关系 = 游戏里摆出来的。
       </p>
     </div>
