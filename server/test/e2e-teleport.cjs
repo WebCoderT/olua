@@ -418,28 +418,24 @@ async function main() {
 
     //#endregion
 
-    //#region 七、动画帧文件（#1439）
+    //#region 七、effect 字段（#1439）
 
-    group("七、动画帧文件：扫盘清单 + effect 的建改读与校验");
+    group("七、effect 字段：建改读与格式校验");
 
-    const anims = await api(base, "GET", "/api/admin/teleports/animations", { token, zoneId: ADMIN_ZONE });
-    checkEqual(anims.status, 200, "动画清单能读");
-    const animKeys = anims.body?.data?.keys ?? [];
-    check(animKeys.length > 0, "清单非空（客户端 resources/effect 里有图集）", String(animKeys.length));
-    check(
-      animKeys.every((key) => /^effect\/[\w@][\w@/-]*$/.test(key) && !key.endsWith(".plist") && !key.endsWith(".png")),
-      "每个 key 都是 effect/ 下的图集路径（去扩展名）",
-    );
-    check(animKeys.every((key, i) => i === 0 || key >= animKeys[i - 1]), "清单按路径排序（稳定顺序给下拉用）");
-    check(String(anims.body?.data?.dir ?? "").includes("effect"), "返回的扫描目录指向 effect/（排查挂载用）");
+    // `GET /admin/teleports/animations` 递归扫 `client/assets/resources/effect/`，而 resources 有 2.3G、
+    // 按设计不入库（见 .gitignore）—— 干净 clone（CI）上目录不存在，服务端按设计抛 400（提示用
+    // EQUIPMENT_APPEARANCE_RES_DIR 指目录）。所以「清单能读 / 清单非空 / 扫描目录指向 effect/」这几条
+    // 只有在有素材的机器上才成立，留在 e2e 里等于让远程 CI 永远红，已删（#1497）。
+    // effect 本身服务端只校验形状、不校验素材存在，用固定 key 就能覆盖建改读：
+    const EFFECT_KEY = "effect/light/light-1";
 
     const withAnim = await api(base, "POST", "/api/admin/teleports", {
       token,
       zoneId: ADMIN_ZONE,
-      body: templateOf({ label: "带动画的传送点", effect: animKeys[0] }),
+      body: templateOf({ label: "带动画的传送点", effect: EFFECT_KEY }),
     });
     checkEqual(withAnim.status, 201, "带 effect 新建模板成功");
-    checkEqual(withAnim.body?.data?.effect, animKeys[0], "effect 原样入库返回");
+    checkEqual(withAnim.body?.data?.effect, EFFECT_KEY, "effect 原样入库返回");
     const animTemplateId = withAnim.body?.data?.id;
 
     const patchNoAnim = await api(base, "PATCH", `/api/admin/teleports/${animTemplateId}`, {
