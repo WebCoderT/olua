@@ -94,6 +94,7 @@
     "test:e2e:map-room-key": "node --disable-warning=ExperimentalWarning test/e2e-map-room-key.cjs",
     "test:e2e:map-spawn-area": "node --disable-warning=ExperimentalWarning test/e2e-map-spawn-area.cjs",
     "test:e2e:map-npc": "node --disable-warning=ExperimentalWarning test/e2e-map-npc.cjs",
+    "test:e2e:teleport": "node --disable-warning=ExperimentalWarning test/e2e-teleport.cjs",
     "test:e2e:map-collision": "node --disable-warning=ExperimentalWarning test/e2e-map-collision.cjs",
     "test:e2e:map-enter": "node --disable-warning=ExperimentalWarning test/e2e-map-enter.cjs",
     "test:e2e:map-movement": "node --disable-warning=ExperimentalWarning test/e2e-map-movement.cjs",

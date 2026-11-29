@@ -35,6 +35,7 @@ export {
   drugsApi,
   moneyItemsApi,
   levelScrollsApi,
+  teleportsApi,
   itemsApi,
   monstersApi,
   npcsApi,

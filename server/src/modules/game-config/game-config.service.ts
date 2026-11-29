@@ -16,6 +16,7 @@ import { EquipInAlignRepository } from "../../database/repositories/equip-in-ali
 import { FashionRepository, FashionListOptions } from "../../database/repositories/fashion.repository";
 import { ItemRepository, ItemListOptions } from "../../database/repositories/item.repository";
 import { MoneyItemRepository, MoneyItemListOptions } from "../../database/repositories/money-item.repository";
+import { TeleportRepository, TeleportListOptions } from "../../database/repositories/teleport.repository";
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
 import { MonsterDropRepository } from "../../database/repositories/monster-drop.repository";
@@ -58,6 +59,7 @@ import {
   SkillRow,
   SoulRow,
   StatusRow,
+  TeleportRow,
   TitleRow,
 } from "../../database/rows";
 import {
@@ -97,6 +99,13 @@ import {
   RemoveLevelScrollResultDto,
   UpdateLevelScrollDto,
 } from "./dto/level-scroll.dto";
+import {
+  CreateTeleportDto,
+  RemoveTeleportResultDto,
+  TeleportDto,
+  TeleportQueryDto,
+  UpdateTeleportDto,
+} from "./dto/teleport.dto";
 import {
   AdminMonsterDto,
   MONSTER_ACTION_KEYS,
@@ -170,6 +179,7 @@ export class GameConfigService {
     private readonly drugs: DrugRepository,
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
+    private readonly teleports: TeleportRepository,
     private readonly levelScrolls: LevelScrollRepository,
     private readonly monstersRepo: MonsterRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
@@ -917,6 +927,81 @@ export class GameConfigService {
     this.requireMoneyItem(id);
     const { changes } = this.moneyItems.remove(id);
     this.touchRuntime();
+    return { id, removed: changes };
+  }
+
+  // —— 传送点（#1434：表演配置 —— 只管运营维护，触发换图归地图模块后续接）——
+
+  private requireTeleport(id: number): TeleportRow {
+    const row = this.teleports.findByKey(id);
+    if (!row) {
+      throw BizException.notFound(BizCode.TELEPORT_NOT_FOUND, `传送点 ${id} 不存在`);
+    }
+    return row;
+  }
+
+  /** 归属校验：所在图 / 目标图必须是 maps 表里存在的行（与地图详情同一个业务码口径） */
+  private assertTeleportMap(mapId: string, field: "mapId" | "toMapId"): void {
+    if (!this.teleports.mapExists(mapId)) {
+      throw BizException.notFound(BizCode.MAP_NOT_FOUND, `${field === "mapId" ? "所在图" : "目标图"} ${mapId} 不存在`);
+    }
+  }
+
+  listTeleports(query: TeleportQueryDto): PageResult<TeleportDto> {
+    const options: TeleportListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      mapId: query.mapId,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.teleports.list(options);
+    const total = this.teleports.count(options);
+    return { list: rows.map(TeleportDto.from), total, page: options.page, size: options.size };
+  }
+
+  createTeleport(dto: CreateTeleportDto): TeleportDto {
+    this.assertTeleportMap(dto.mapId, "mapId");
+    this.assertTeleportMap(dto.toMapId, "toMapId");
+    const row: TeleportRow = {
+      id: 0,
+      map_id: dto.mapId,
+      label: dto.label,
+      x: dto.x,
+      y: dto.y,
+      to_map_id: dto.toMapId,
+      to_x: dto.toX,
+      to_y: dto.toY,
+      updated_at: Date.now(),
+    };
+    const newId = this.teleports.insert(row);
+    return TeleportDto.from(this.teleports.findByKey(newId)!);
+  }
+
+  updateTeleport(id: number, dto: UpdateTeleportDto): TeleportDto {
+    const existing = this.requireTeleport(id);
+    if (dto.mapId !== undefined) this.assertTeleportMap(dto.mapId, "mapId");
+    if (dto.toMapId !== undefined) this.assertTeleportMap(dto.toMapId, "toMapId");
+    const next: TeleportRow = {
+      ...existing,
+      map_id: dto.mapId ?? existing.map_id,
+      label: dto.label ?? existing.label,
+      x: dto.x ?? existing.x,
+      y: dto.y ?? existing.y,
+      to_map_id: dto.toMapId ?? existing.to_map_id,
+      to_x: dto.toX ?? existing.to_x,
+      to_y: dto.toY ?? existing.to_y,
+      updated_at: Date.now(),
+    };
+    this.teleports.update(next);
+    return TeleportDto.from(this.requireTeleport(id));
+  }
+
+  /** 删除传送点：只删配置行（表演配置，没有玩家数据引用它） */
+  removeTeleport(id: number): RemoveTeleportResultDto {
+    this.requireTeleport(id);
+    const { changes } = this.teleports.remove(id);
     return { id, removed: changes };
   }
 

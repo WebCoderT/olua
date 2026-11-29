@@ -125,6 +125,8 @@ const MODULES = {
   adminMoneyItem: { target: "admin", export: "moneyItemsApi" },
   // 升级卷轴（#787）：使用后硬性 +1 级，带等级区间（可增删改，与 adminItem 的「id 固定」相反）
   adminLevelScroll: { target: "admin", export: "levelScrollsApi" },
+  // 传送点（#1434）：表演配置 —— 哪张图的哪个位置传去哪张图哪个落点（可增删改）
+  adminTeleport: { target: "admin", export: "teleportsApi" },
   adminMonster: { target: "admin", export: "monstersApi" },
   adminNpc: { target: "admin", export: "npcsApi" },
   // 地图管理（#571）：只读观测台 —— 只有 list / detail，故意没有写接口

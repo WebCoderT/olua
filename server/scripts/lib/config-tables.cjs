@@ -79,6 +79,8 @@ const CONFIG_TABLES = Object.freeze([
   "skills",
   "souls",
   "statuses",
+  // 传送点（#1434）：表演配置 —— 运营维护的行要跟着 git 走（所在图 / 目标图都引用 maps）
+  "teleports",
   "titles",
   "ui_effects",
 ]);

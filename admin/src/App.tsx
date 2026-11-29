@@ -25,6 +25,7 @@ import { EquipAlignPage } from "./pages/EquipAlignPage";
 import { EquipInAlignPage } from "./pages/EquipInAlignPage";
 import { DrugsPage } from "./pages/DrugsPage";
 import { MoneyItemsPage } from "./pages/MoneyItemsPage";
+import { TeleportsPage } from "./pages/TeleportsPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { MonstersPage } from "./pages/MonstersPage";
@@ -277,6 +278,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <ItemsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="teleports"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <TeleportsPage />
               </RequirePermission>
             }
           />

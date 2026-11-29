@@ -122,6 +122,7 @@ const NAV_GROUPS: NavBranch[] = [
         label: "世界与表现",
         children: [
           { to: "/maps", label: "地图管理", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/teleports", label: "传送点", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/npcs", label: "NPC 配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/ui-effects", label: "特效管理", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/audio", label: "音效配置", permission: PERMISSION.GAME_CONFIG_READ },
