@@ -84,6 +84,9 @@ const CONFIG_TABLES = Object.freeze([
   "statuses",
   // 传送点（#1434）：表演配置 —— 运营维护的行要跟着 git 走（所在图 / 目标图都引用 maps）
   "teleports",
+  // 世界地图（#1470）：画布节点摆位与连线 —— 运营维护的行要跟着 git 走（节点引用 maps）
+  "world_map_edges",
+  "world_map_nodes",
   "titles",
   "ui_effects",
 ]);

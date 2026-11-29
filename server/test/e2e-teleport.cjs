@@ -8,9 +8,9 @@
  *    出厂 1 条（`传送点`），`usageCount` 由地图放置算出来；
  * 2. **放置**（`map_teleports`，map 域）：本图入口 + 目标图 + 落点 + 显示名。出厂 2 条
  *    （新手村 ↔ 三王洞府往返），详情接口 `GET /admin/maps/{id}` 的 `teleports` 带回；
- * 3. **引用保护**：模板被放置引用时删模板 409（`50053`），先清放置再删；
+ * 3. **引用保护**：模板被放置引用时删模板 409（`50054`），先清放置再删；
  * 4. **放置的四道校验**：模板必须存在（404 `50052`）、目标图必须存在（404 `50032`）、
- *    入口在本图内 / 落点在**目标图**内（400）、拿 A 图的 id 改 B 图的放置（404 `50054`）；
+ *    入口在本图内 / 落点在**目标图**内（400）、拿 A 图的 id 改 B 图的放置（404 `50055`）；
  * 5. **地图删除的引用清单**带上传送点：删一张有传送点的图 → 409 且清单里点名「传送点」
  *    （两条新增查询跑得通 —— 表名写错会是 500 不是 409）；
  * 6. **动画帧文件**（#1439）：`GET animations` 扫盘出可选清单，`effect` 能建能改能置空；
@@ -304,7 +304,7 @@ async function main() {
 
     const removeUsed = await api(base, "DELETE", `/api/admin/teleports/${templateId}`, { token, zoneId: ADMIN_ZONE });
     checkEqual(removeUsed.status, 409, "删还被引用的模板 → 409");
-    checkEqual(removeUsed.body?.code, 50053, "业务码是 TELEPORT_IN_USE");
+    checkEqual(removeUsed.body?.code, 50054, "业务码是 TELEPORT_IN_USE");
     check(String(removeUsed.body?.message ?? "").includes("1"), "拒绝文案点名引用处数（先删地图上的 1 处）");
 
     const stillThere = await api(base, "GET", "/api/admin/teleports?keyword=改个名字", { token, zoneId: ADMIN_ZONE });
@@ -334,7 +334,7 @@ async function main() {
       body: { label: "偷改" },
     });
     checkEqual(wrongMap.status, 404, "拿别的图的 id 改放置 → 404");
-    checkEqual(wrongMap.body?.code, 50054, "业务码是 MAP_TELEPORT_NOT_FOUND");
+    checkEqual(wrongMap.body?.code, 50055, "业务码是 MAP_TELEPORT_NOT_FOUND");
 
     const badTemplate = await api(base, "POST", "/api/admin/maps/0/teleports", {
       token,
@@ -379,7 +379,7 @@ async function main() {
     checkEqual(removedPlace.body?.data?.removed, 1, "删掉了 1 行");
     const removePlaceAgain = await api(base, "DELETE", `/api/admin/maps/0/teleports/${placedId}`, { token, zoneId: ADMIN_ZONE });
     checkEqual(removePlaceAgain.status, 404, "再删同一条 → 404");
-    checkEqual(removePlaceAgain.body?.code, 50054, "业务码同 MAP_TELEPORT_NOT_FOUND");
+    checkEqual(removePlaceAgain.body?.code, 50055, "业务码同 MAP_TELEPORT_NOT_FOUND");
 
     const afterUnplace = await api(base, "GET", "/api/admin/teleports?keyword=改个名字", { token, zoneId: ADMIN_ZONE });
     checkEqual(afterUnplace.body?.data?.list?.[0]?.usageCount, 0, "放置删掉后 usageCount 回到 0");

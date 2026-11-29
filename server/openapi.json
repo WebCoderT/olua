@@ -4063,6 +4063,7 @@
                 "moneyItem",
                 "levelScroll",
                 "teleport",
+                "world_map",
                 "config"
               ]
             }
@@ -4366,6 +4367,7 @@
                 "moneyItem",
                 "levelScroll",
                 "teleport",
+                "world_map",
                 "config"
               ]
             }
@@ -10082,7 +10084,7 @@
         ]
       },
       "delete": {
-        "description": "只删模板行。**还被地图放置引用时 → 409（`50053`）**：先删那些放置再删模板。\n\n`id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "只删模板行。**还被地图放置引用时 → 409（`50054`）**：先删那些放置再删模板。\n\n`id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTeleport.delete",
         "parameters": [
           {
@@ -10131,6 +10133,354 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveTeleportResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/world-map": {
+      "get": {
+        "description": "编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。\n\n画布逻辑坐标 **760×560，原点左上、y 轴向上** —— 管理端画布用 SVG viewBox 自适应缩放，提交前把指针坐标除回缩放比即可；客户端弹窗按同一坐标系摆放（y 轴翻转到引擎口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminWorldMap.get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "节点与连线全量",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "世界地图全量（节点 + 连线）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
+    "/admin/world-map/nodes/{id}": {
+      "put": {
+        "description": "`id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。\n\n- 图必须是 `maps` 表里存在的行（不存在 → 404 `50032`）。\n- 坐标钳在画布内（0–760 / 0–560）；越界值直接被收进来而不是报错 —— 纯画布上越界没有正当性。\n- 画布逻辑尺寸 760×560（原点左上、y 轴向上）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.upsertNode",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "mapId（节点主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertWorldMapNodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的节点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapNodeDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "摆节点 / 挪节点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapNodeDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删节点会**级联删掉它的全部连线**（悬空边比没有边更坑）。返回值带 `removedEdges`，前端据此刷新。\n\n节点不存在 → 正常返回 `removed: 0`（幂等，画布刷新后自然一致）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.removeNode",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "mapId（节点主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉的节点与连带连线数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveWorldMapNodeResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "把图从画布上拿下来",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveWorldMapNodeResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/world-map/edges": {
+      "post": {
+        "description": "两端图必须**已摆上画布**（节点存在，否则 40000 —— 悬在空中的线客户端画不出来）。\n\n- 线是**无向**的：`fromMapId` / `toMapId` 谁先谁后都一样（存储时按字典序归一化）。\n- 同一对图只允许一条线（重复 → 40000）；两端是同一张图 → 40000。\n- `style` 缺省 `solid`（实线）；虚线传 `dashed`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.createEdge",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorldMapEdgeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的连线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapEdgeDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "连线",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapEdgeDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/world-map/edges/{id}": {
+      "patch": {
+        "description": "只改 `style`。连线不存在 → 404（`50053`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.updateEdge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "连线 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorldMapEdgeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的连线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapEdgeDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "改线型（实线 ↔ 虚线）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapEdgeDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删线本身，两端节点不动。连线不存在 → 404（`50053`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.removeEdge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "连线 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveWorldMapEdgeResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删连线",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveWorldMapEdgeResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -18953,7 +19303,7 @@
     },
     "/admin/maps/{id}/teleports/{teleportRowId}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n放置不属于这张图（或已被别人删掉）→ 404 `50054`；模板不存在 → 404 `50052`；\n目标图不存在 → 404 `50032`；坐标越界 → 400 `40000`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n放置不属于这张图（或已被别人删掉）→ 404 `50055`；模板不存在 → 404 `50052`；\n目标图不存在 → 404 `50032`；坐标越界 → 400 `40000`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.updateTeleport",
         "parameters": [
           {
@@ -19027,7 +19377,7 @@
         ]
       },
       "delete": {
-        "description": "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n行不存在或不属于这张图 → 404 `50054`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n行不存在或不属于这张图 → 404 `50055`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.deleteTeleport",
         "parameters": [
           {
@@ -29177,6 +29527,189 @@
           "removed"
         ]
       },
+      "WorldMapNodeDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "摆上画布的图（maps.map_id）"
+          },
+          "x": {
+            "type": "number",
+            "description": "画布逻辑坐标 x（760×560，原点左上、y 轴向上）"
+          },
+          "y": {
+            "type": "number",
+            "description": "画布逻辑坐标 y"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "mapId",
+          "x",
+          "y",
+          "updatedAt"
+        ]
+      },
+      "WorldMapEdgeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "连线 id（自增主键）"
+          },
+          "fromMapId": {
+            "type": "string",
+            "description": "端点图（归一化后字典序较小的一端）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "端点图（归一化后字典序较大的一端）"
+          },
+          "style": {
+            "type": "string",
+            "description": "线型：solid 实线 / dashed 虚线",
+            "enum": [
+              "solid",
+              "dashed"
+            ]
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "fromMapId",
+          "toMapId",
+          "style",
+          "updatedAt"
+        ]
+      },
+      "WorldMapDto": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "description": "画布节点（按 mapId 排序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapNodeDto"
+            }
+          },
+          "edges": {
+            "description": "连线（按 id 排序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapEdgeDto"
+            }
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ]
+      },
+      "UpsertWorldMapNodeDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "description": "画布逻辑坐标 x（0–760）"
+          },
+          "y": {
+            "type": "number",
+            "description": "画布逻辑坐标 y（0–560）"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "RemoveWorldMapNodeResultDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "被删除的节点（mapId）"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的节点行数（正常为 1；0 说明刚被别人删掉了）"
+          },
+          "removedEdges": {
+            "type": "number",
+            "description": "连带删除的连线条数"
+          }
+        },
+        "required": [
+          "mapId",
+          "removed",
+          "removedEdges"
+        ]
+      },
+      "CreateWorldMapEdgeDto": {
+        "type": "object",
+        "properties": {
+          "fromMapId": {
+            "type": "string",
+            "description": "端点图的 mapId"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "另一端图的 mapId"
+          },
+          "style": {
+            "type": "string",
+            "description": "线型（默认 solid）",
+            "enum": [
+              "solid",
+              "dashed"
+            ]
+          }
+        },
+        "required": [
+          "fromMapId",
+          "toMapId"
+        ]
+      },
+      "UpdateWorldMapEdgeDto": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "description": "线型",
+            "enum": [
+              "solid",
+              "dashed"
+            ]
+          }
+        },
+        "required": [
+          "style"
+        ]
+      },
+      "RemoveWorldMapEdgeResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的连线 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "AttributeRange": {
         "type": "object",
         "properties": {
@@ -32297,6 +32830,20 @@
               "$ref": "#/components/schemas/MapConfigDto"
             }
           },
+          "worldMapNodes": {
+            "description": "世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— 没摆的图不进世界地图；画布逻辑坐标 760×470（原点左上、y 轴向上）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapNodeDto"
+            }
+          },
+          "worldMapEdges": {
+            "description": "世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapEdgeDto"
+            }
+          },
           "mapTypes": {
             "description": "地图类型分组（顺序即传送弹窗的分组顺序；类型文案的唯一来源在服务端）",
             "type": "array",
@@ -32382,6 +32929,8 @@
           "quests",
           "achievements",
           "maps",
+          "worldMapNodes",
+          "worldMapEdges",
           "mapTypes",
           "uiEffects",
           "equipmentSlots",
@@ -38256,6 +38805,7 @@
               "moneyItem",
               "levelScroll",
               "teleport",
+              "world_map",
               "config"
             ]
           },

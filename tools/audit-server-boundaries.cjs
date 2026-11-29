@@ -192,6 +192,9 @@ const REPO_EDGES = {
   // 地图传送点放置（#1472）：只有地图域读写它 —— 「通向哪里」是地图页的事，
   // 客户端按进图快照消费；模板域的引用计数走 SQL 直查（见上一个仓储的注释）
   "database/repositories/map-teleport.repository.ts": ["modules/map"],
+  // 世界地图（#1470）：归 game-config 域读写（接口 / 管理端编辑器都在那）——
+  // 存在性校验在仓储里直接 SQL 查，不开 game-config → map 的跨域边
+  "database/repositories/world-map.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",

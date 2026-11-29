@@ -34,6 +34,8 @@ import type {
   Status as StatusRow,
   Title as TitleRow,
   UiEffectConfig,
+  WorldMapEdge as WorldMapEdgeRow,
+  WorldMapNode as WorldMapNodeRow,
 } from "../ui/utils/net/ApiModels";
 
 /**
@@ -93,6 +95,7 @@ import type {
  * | 16 | 怪物运行时表 | `monsters` / `monsterPresentations` | `applyMonsterRows` / `applyMonsterPresentations` |
  * | 17 | 商城分类与上架商品 | `mallCategories` / `mallGoods` | `applyMallCatalog` |
  * | 18 | 地图 | `maps` / `mapTypes` | `applyMapRows` |
+ * | 18b | 世界地图（节点 + 连线，#1470） | `worldMapNodes` / `worldMapEdges` | `applyWorldMapRows` |
  * | 19 | 界面特效（升级特效 + 掉落光效） | `uiEffects` | `applyUiEffectRows` |
  * | 20 | 装备几何锚点 | `equip-align` / `equip-in-align`（另两个接口） | `applyEquipAlignRows`（在 apply-snapshot） |
  * | 21 | 音效 | `audio` | `applyAudioRows` |
@@ -183,6 +186,8 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "achievements", label: "成就配置", kind: "array" },
   { key: "maps", label: "地图玩法配置", kind: "array" },
   { key: "mapTypes", label: "地图类型分组", kind: "array" },
+  { key: "worldMapNodes", label: "世界地图节点", kind: "array" },
+  { key: "worldMapEdges", label: "世界地图连线", kind: "array" },
   { key: "uiEffects", label: "界面特效参数", kind: "array" },
   { key: "equipmentSlots", label: "装备槽位表", kind: "array", minRows: 1 },
   { key: "equipmentMeta", label: "装备规则", kind: "object" },
@@ -2215,6 +2220,47 @@ export const maps = new Map<MapId, MapConfig>();
  * 新增一种地图类型只改服务端，客户端跟着下发走。
  */
 export const mapTypeGroups: Array<{ type: string; label: string }> = [];
+
+/**
+ * 世界地图运行时表（#1470）：节点（哪张图摆在画布哪）与连线（图与图之间的一条线）
+ *
+ * 画布逻辑坐标 **760×560、原点左上、y 轴向上** —— 与地图世界坐标同一惯例；
+ * 弹窗绘制时翻到引擎口径（y′ = 560 − y，原点改画布中心）。节点样式按 `maps` 的
+ * 图类型派生（安全图 = 主城金点、野外 = 骨白、Boss = 朱红），线分实线 / 虚线两种
+ * （`style` = `solid` / `dashed`）。连线 = 传送关系的**占位**（#1470 拍板先留线，
+ * 触发传送的判定归地图模块，后续接）—— 客户端只照画，不做任何寻路 / 换图联想。
+ *
+ * **没摆上画布的图不进世界地图**；两表都空 = 弹窗画一块空画布（#1470 拍板，
+ * 不兜底旧布局 —— 摆没摆是运营的明确表达，客户端替他兜底反而说不清）。
+ * 内容由快照填充（`applyWorldMapRows`），加载期是空的，**不要往这里写死数据**。
+ */
+export const worldMapNodes: WorldMapNodeRow[] = [];
+export const worldMapEdges: WorldMapEdgeRow[] = [];
+
+/** 覆写世界地图（#1470，整表重建）：行形状不对就丢行（老服务端 / 脏数据宁可少画不炸快照） */
+export function applyWorldMapRows(nodeRows: WorldMapNodeRow[], edgeRows: WorldMapEdgeRow[]): void {
+  worldMapNodes.length = 0;
+  for (const row of nodeRows ?? []) {
+    if (!row || typeof row.mapId !== "string") continue;
+    worldMapNodes.push({
+      mapId: row.mapId,
+      x: Number(row.x) || 0,
+      y: Number(row.y) || 0,
+      updatedAt: Number(row.updatedAt) || 0,
+    });
+  }
+  worldMapEdges.length = 0;
+  for (const row of edgeRows ?? []) {
+    if (!row || typeof row.fromMapId !== "string" || typeof row.toMapId !== "string") continue;
+    worldMapEdges.push({
+      id: Number(row.id) || 0,
+      fromMapId: row.fromMapId,
+      toMapId: row.toMapId,
+      style: row.style === "dashed" ? "dashed" : "solid",
+      updatedAt: Number(row.updatedAt) || 0,
+    });
+  }
+}
 
 /** 地图名（没拉到配置时给一个能看懂的兜底，不显示空白按钮） */
 export function mapLabelOf(id: MapId): string {

@@ -523,7 +523,7 @@ export class AdminMapController {
     summary: "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图，整份覆盖）",
     description:
       "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n" +
-      "放置不属于这张图（或已被别人删掉）→ 404 `50054`；模板不存在 → 404 `50052`；\n" +
+      "放置不属于这张图（或已被别人删掉）→ 404 `50055`；模板不存在 → 404 `50052`；\n" +
       "目标图不存在 → 404 `50032`；坐标越界 → 400 `40000`。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
@@ -546,7 +546,7 @@ export class AdminMapController {
     summary: "删除一处传送点",
     description:
       "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n" +
-      "行不存在或不属于这张图 → 404 `50054`。",
+      "行不存在或不属于这张图 → 404 `50055`。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "地图 id" })

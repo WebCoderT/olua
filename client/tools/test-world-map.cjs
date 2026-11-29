@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * 世界地图三主城体系守点（#1423）
+ * 世界地图守点（#1423 立；#1470 节点与连线改快照下发后收口）
  *
  * 校验四个层面：
- * A. 配置 worldMapLayout：62 节点齐全且与服务端出厂 map_id 集合一致；客户端**不存地图名**（名字真相是快照）
+ * A. 配置驱动：worldMapLayout 硬编码 62 图节点清单已退役；弹窗节点 / 连线读快照
+ *    `worldMapNodes` / `worldMapEdges`（实 / 虚两种线型都画）；契约清单带这两段
  * B. 服务端改名：MAP_DEFAULTS 62 条新名与 config-sync.sql 出厂一致；oneoff 脚本在位
  * C. 接线：SmallMap rail「world」→ WorldMapDialog / M 键注册与摘除 / openPreview 先关总览再开预览
  * D. 组件形状：一节点一渲染组件（#1394 教训）/ BaseDialog 登记（ESC 可关）/ 当前图节点转预览
@@ -29,35 +30,25 @@ try {
   const dialogSrc = read("assets/ui/components/dialogs/WorldMapDialog.ts");
   const smallMapSrc = read("assets/ui/components/hud/SmallMap.ts");
   const gameSrc = read("assets/ui/Game.ts");
+  const gameCfgSrc = read("assets/configs/game-config.ts");
   const mapConfigSrc = read("../server/src/common/constants/map-config.ts");
   const syncSql = read("../server/data/config-sync.sql");
 
-  //#region A. 配置：节点清单
+  //#region A. 配置：节点 / 连线配置驱动（#1470）
 
-  console.log("\n— A. 配置节点清单 —");
+  console.log("\n— A. 节点与连线配置驱动 —");
 
-  // 62 个 mapId（字符串），0..61 各一次
-  const nodeIds = [...layoutSrc.matchAll(/mapId: "(\d+)"/g)].map((m) => Number(m[1]));
-  eq("worldMapLayout 节点数 = 62", nodeIds.length, 62);
-  const missing = [];
-  for (let i = 0; i < 62; i++) if (!nodeIds.includes(i)) missing.push(i);
-  check("mapId 0..61 无缺漏", missing.length === 0, missing.length ? `缺 ${missing.join(",")}` : "");
-
-  // 与服务端出厂 maps 的 map_id 集合一致（config-sync.sql 权威）
-  const sqlIds = [...syncSql.matchAll(/INSERT INTO "maps" \([^\n]*VALUES \('(\d+)'/g)].map((m) => Number(m[1]));
-  check("配置节点与服务端出厂 map_id 集合一致",
-    sqlIds.length === 62 && nodeIds.every((id) => sqlIds.includes(id)),
-    `sql ${sqlIds.length} 条`);
-
-  // 客户端不存地图名：nodes/zoneLabels 段不得出现 name:"中文"（名字真相是快照；域卡 desc 是 UI 文案不受限）
-  const nodesSeg = layoutSrc.slice(layoutSrc.indexOf("nodes: ["), layoutSrc.indexOf("route:"));
-  check("nodes 不落地图名（快照下发才是真相）", !/name: "[^"]+"/.test(nodesSeg));
-
-  // 节点坐标落在地图区内（x ∈ [-380,380] / y ∈ [-235,235]，SVG 换算后的 Cocos 坐标）
-  const coords = [...nodesSeg.matchAll(/new Vec2\((-?[\d.]+), (-?[\d.]+)\)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-  check("62 节点都有坐标", coords.length === 62, `实际 ${coords.length}`);
-  const out = coords.filter(([x, y]) => Math.abs(x) > 380 || Math.abs(y) > 235);
-  check("节点坐标都在地图区内", out.length === 0, out.length ? JSON.stringify(out.slice(0, 3)) : "");
+  // 硬编码 62 图节点清单已退役：摆位真相在库（world_map_nodes），经快照下发
+  check("worldMapLayout 不再有硬编码节点清单（#1470 退役）", !/mapId: "\d+"/.test(layoutSrc));
+  // 弹窗读快照两段；空 = 空画布（#1470 拍板不兜底旧布局）
+  check("弹窗节点读 worldMapNodes（快照下发）", /for \(const entry of worldMapNodes\)/.test(dialogSrc));
+  check("弹窗连线读 worldMapEdges", /for \(const edge of worldMapEdges\)/.test(dialogSrc));
+  check("实线 / 虚线两种线型都画", /edge\.style === "solid"/.test(dialogSrc) && /edge\.style === "dashed"/.test(dialogSrc));
+  // 契约清单带两段（服务端少发一段会被 checkSnapshotContract 在登录时拦下）
+  check("SNAPSHOT_SECTIONS 带 worldMapNodes / worldMapEdges",
+    /key: "worldMapNodes"/.test(gameCfgSrc) && /key: "worldMapEdges"/.test(gameCfgSrc));
+  check("apply-snapshot 落 worldMap 两段",
+    /applyWorldMapRows\(snapshot\.worldMapNodes, snapshot\.worldMapEdges\)/.test(read("assets/configs/apply-snapshot.ts")));
 
   //#endregion
 
@@ -120,12 +111,15 @@ try {
     /extends BaseDialog/.test(dialogSrc) && /this\.openFrame\(/.test(dialogSrc));
   check("WorldMapDialog 不自行登记图层（BaseDialog 统一登记）",
     !/LayerManager/.test(dialogSrc));
-  // 一节点一渲染组件：blobs/route/glow/dot 各自独立节点 addComponent(Graphics)
+  // 一节点一渲染组件：route/glow/dot 各自独立节点 addComponent(Graphics)
   const gAdds = [...dialogSrc.matchAll(/(\w+)\.addComponent\(Graphics\)/g)].map((m) => m[1]);
   check("每个 Graphics 都在独立节点上（一节点一渲染组件，#1394 教训）",
-    /const layer = new Node\("world_map_blobs"\)/.test(dialogSrc)
-    && /const layer = new Node\("world_map_route"\)/.test(dialogSrc)
+    /const layer = new Node\("world_map_route"\)/.test(dialogSrc)
     && !/area\.addComponent\(Graphics\)/.test(dialogSrc));
+  // 写死装饰已退役（#1478）：域块色带 / 域名标注 / 写死域卡不再出现在配置与组件里
+  check("配置不再有域块色带 / 域名标注 / 写死域卡（#1478 退役）",
+    !/blobs|zoneLabels|zoneCards/.test(layoutSrc));
+  check("弹窗不再画装饰层", !/paintBlobs|paintZoneLabels/.test(dialogSrc));
   check("area 容器自身无 Graphics（容器只做摆位）",
     !/area\.addComponent\(Graphics\)/.test(dialogSrc));
   check("名字运行时取 mapLabelOf（不落本地）",
@@ -145,11 +139,9 @@ try {
 
   console.log("\n— E. 反证 —");
 
-  // 反证 1：节点清单少一条必须被发现（模拟漏掉 id 37）
-  const fakeIds = nodeIds.filter((id) => id !== 37);
-  const fakeMissing = [];
-  for (let i = 0; i < 62; i++) if (!fakeIds.includes(i)) fakeMissing.push(i);
-  check("反证：漏一个节点时「无缺漏」断言必红", fakeMissing.length === 1 && fakeMissing[0] === 37);
+  // 反证 1：布局里混回硬编码节点清单必须被 A 段抓到（模拟回退一行旧数据）
+  const fakeLayout = layoutSrc + '\n  nodes: [{ mapId: "0", position: new Vec2(0, 0) }],\n';
+  check("反证：布局混入 mapId 字面量时「退役」断言必红", /mapId: "\d+"/.test(fakeLayout));
 
   // 反证 2：锚点名写错（洛阳→洛阳城）必须被判不一致
   check("反证：锚点名写错必红", "洛阳城(主城)" !== labelOf.get(9));

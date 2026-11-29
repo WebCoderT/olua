@@ -118,7 +118,7 @@ export class AdminTeleportController {
     operationId: "adminTeleport.delete",
     summary: "删除传送点模板",
     description:
-      "只删模板行。**还被地图放置引用时 → 409（`50053`）**：先删那些放置再删模板。\n\n" +
+      "只删模板行。**还被地图放置引用时 → 409（`50054`）**：先删那些放置再删模板。\n\n" +
       "`id` 不存在 → 404（`50052`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

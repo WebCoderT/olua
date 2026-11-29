@@ -5977,6 +5977,118 @@ export type RemoveTeleportResult = {
   removed: number;
 };
 
+export type WorldMapNode = {
+  /**
+   * 摆上画布的图（maps.map_id）
+   */
+  mapId: string;
+  /**
+   * 画布逻辑坐标 x（760×560，原点左上、y 轴向上）
+   */
+  x: number;
+  /**
+   * 画布逻辑坐标 y
+   */
+  y: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type WorldMapEdge = {
+  /**
+   * 连线 id（自增主键）
+   */
+  id: number;
+  /**
+   * 端点图（归一化后字典序较小的一端）
+   */
+  fromMapId: string;
+  /**
+   * 端点图（归一化后字典序较大的一端）
+   */
+  toMapId: string;
+  /**
+   * 线型：solid 实线 / dashed 虚线
+   */
+  style: "solid" | "dashed";
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type WorldMap = {
+  /**
+   * 画布节点（按 mapId 排序）
+   */
+  nodes: WorldMapNode[];
+  /**
+   * 连线（按 id 排序）
+   */
+  edges: WorldMapEdge[];
+};
+
+export type UpsertWorldMapNode = {
+  /**
+   * 画布逻辑坐标 x（0–760）
+   */
+  x: number;
+  /**
+   * 画布逻辑坐标 y（0–560）
+   */
+  y: number;
+};
+
+export type RemoveWorldMapNodeResult = {
+  /**
+   * 被删除的节点（mapId）
+   */
+  mapId: string;
+  /**
+   * 实际删除的节点行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+  /**
+   * 连带删除的连线条数
+   */
+  removedEdges: number;
+};
+
+export type CreateWorldMapEdge = {
+  /**
+   * 端点图的 mapId
+   */
+  fromMapId: string;
+  /**
+   * 另一端图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 线型（默认 solid）
+   */
+  style?: "solid" | "dashed";
+};
+
+export type UpdateWorldMapEdge = {
+  /**
+   * 线型
+   */
+  style: "solid" | "dashed";
+};
+
+export type RemoveWorldMapEdgeResult = {
+  /**
+   * 被删除的连线 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
 export type AttributeRange = {
   /**
    * 下限（含）
@@ -7862,6 +7974,14 @@ export type GameConfigSnapshot = {
    * 地图配置（#573：名称 / 类型 / 进入条件；#672：NPC 点位 / 复活点 / 刷怪区中心；#676：碰撞盒）。**客户端不再自己存这些**，也不从 TMX 对象组里读任何东西 —— 地图文件只剩瓦片与图层，`configs/map.ts` 只剩 TMX 的约定与运行时表，进游戏时按 id 覆写；资源路径由客户端按 `resources/map/<id>/<id>` 拼，不在下发范围里
    */
   maps: MapConfig[];
+  /**
+   * 世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— 没摆的图不进世界地图；画布逻辑坐标 760×470（原点左上、y 轴向上）
+   */
+  worldMapNodes: WorldMapNode[];
+  /**
+   * 世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种
+   */
+  worldMapEdges: WorldMapEdge[];
   /**
    * 地图类型分组（顺序即传送弹窗的分组顺序；类型文案的唯一来源在服务端）
    */
@@ -11675,7 +11795,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "teleport" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */
