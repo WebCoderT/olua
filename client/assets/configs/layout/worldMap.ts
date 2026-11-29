@@ -1,12 +1,17 @@
 /**
  * 世界地图总览弹窗（#1423，稿 27-world-map）布局数据
  *
- * 三主城体系：青溪村(新手村 Lv.0) → 洛阳(主城 Lv.10) → 苏州(主城 Lv.40) → 大理(主城 Lv.54) → 摘星台(中立区 Lv.70)，
- * 57 张野外按域穿插。**地图名不在这里** —— 名字与等级的真相是服务端 maps 表（配置快照下发，
- * 运营在管理端改），运行时经 mapLabelOf / mapLevel 取；本文件只存「画在哪、归哪个域」的 UI 布局。
+ * **节点摆位与连线不再在这里**（#1470）：管理端「世界地图」编辑器把图摆上画布、
+ * 图与图之间连线，经快照 `worldMapNodes` / `worldMapEdges` 下发（`configs/game-config`
+ * 的运行时表），客户端弹窗照画 —— 没摆的图不进世界地图，两段全空就是空画布。
+ * 本文件只剩**装饰与样式**：域块色带 / 域名标注 / 右栏域卡 / 节点与连线的配色字号。
+ *
+ * **地图名不在这里** —— 名字与等级的真相是服务端 maps 表（配置快照下发，
+ * 运营在管理端改），运行时经 mapLabelOf / mapLevel 取。
  *
  * 坐标系：稿 27 SVG viewBox 760×560 换算为 Cocos 坐标（x-380，y 翻转为 280-y），
- * 原点 = 地图区中心；地图区在弹窗内的摆位见 mapArea。
+ * 原点 = 地图区中心；地图区在弹窗内的摆位见 mapArea。快照摆位是「原点左上、
+ * y 轴向上」的 760×560 画布坐标（与地图世界坐标同一惯例），绘制时按上式换算。
  */
 import { Color, Size, Vec2 } from "cc";
 import { T } from "./tokens";
@@ -61,73 +66,7 @@ export const worldMapLayout = {
     { text: "摘星台", en: "NEUTRAL PEAK", position: new Vec2(40.0, 245.0) },
   ],
 
-  /** 62 图节点：mapId 对应服务端 maps.map_id；名字/等级运行时取快照 */
-  nodes: [
-    { mapId: "0", zone: "zh", type: "city", position: new Vec2(-50.0, 55.0) },
-    { mapId: "1", zone: "zh", type: "field", position: new Vec2(-12.0, 84.0) },
-    { mapId: "2", zone: "zh", type: "field", position: new Vec2(-72.0, 92.0) },
-    { mapId: "3", zone: "zh", type: "field", position: new Vec2(18.0, 108.0) },
-    { mapId: "4", zone: "zh", type: "field", position: new Vec2(50.0, 90.0) },
-    { mapId: "5", zone: "zh", type: "field", position: new Vec2(-28.0, 120.0) },
-    { mapId: "6", zone: "zh", type: "field", position: new Vec2(-62.0, 128.0) },
-    { mapId: "7", zone: "zh", type: "field", position: new Vec2(60.0, 122.0) },
-    { mapId: "8", zone: "zh", type: "field", position: new Vec2(86.0, 104.0) },
-    { mapId: "9", zone: "zh", type: "city", position: new Vec2(8.0, 30.0) },
-    { mapId: "10", zone: "zh", type: "field", position: new Vec2(-32.0, 0.0) },
-    { mapId: "11", zone: "zh", type: "field", position: new Vec2(42.0, -8.0) },
-    { mapId: "12", zone: "zh", type: "field", position: new Vec2(-28.0, 150.0) },
-    { mapId: "13", zone: "zh", type: "field", position: new Vec2(-70.0, 168.0) },
-    { mapId: "14", zone: "zh", type: "field", position: new Vec2(58.0, 58.0) },
-    { mapId: "15", zone: "zh", type: "field", position: new Vec2(76.0, 16.0) },
-    { mapId: "16", zone: "zh", type: "field", position: new Vec2(112.0, 36.0) },
-    { mapId: "17", zone: "zh", type: "field", position: new Vec2(120.0, 0.0) },
-    { mapId: "18", zone: "dm", type: "field", position: new Vec2(-284.0, 130.0) },
-    { mapId: "19", zone: "dm", type: "field", position: new Vec2(-250.0, 170.0) },
-    { mapId: "20", zone: "dm", type: "field", position: new Vec2(-310.0, 170.0) },
-    { mapId: "21", zone: "dm", type: "field", position: new Vec2(-168.0, -20.0) },
-    { mapId: "22", zone: "dm", type: "field", position: new Vec2(-202.0, -42.0) },
-    { mapId: "23", zone: "dm", type: "field", position: new Vec2(-230.0, -20.0) },
-    { mapId: "24", zone: "dm", type: "field", position: new Vec2(-260.0, -50.0) },
-    { mapId: "25", zone: "sn", type: "field", position: new Vec2(72.0, 200.0) },
-    { mapId: "26", zone: "sn", type: "field", position: new Vec2(110.0, 224.0) },
-    { mapId: "27", zone: "sn", type: "field", position: new Vec2(150.0, 200.0) },
-    { mapId: "28", zone: "sn", type: "field", position: new Vec2(180.0, 228.0) },
-    { mapId: "29", zone: "sn", type: "field", position: new Vec2(210.0, 192.0) },
-    { mapId: "30", zone: "sn", type: "field", position: new Vec2(242.0, 220.0) },
-    { mapId: "31", zone: "sn", type: "field", position: new Vec2(278.0, 192.0) },
-    { mapId: "32", zone: "sn", type: "field", position: new Vec2(308.0, 224.0) },
-    { mapId: "33", zone: "jn", type: "city", position: new Vec2(180.0, -50.0) },
-    { mapId: "34", zone: "jn", type: "field", position: new Vec2(148.0, -68.0) },
-    { mapId: "35", zone: "jn", type: "field", position: new Vec2(176.0, -96.0) },
-    { mapId: "36", zone: "jn", type: "field", position: new Vec2(214.0, -86.0) },
-    { mapId: "37", zone: "jn", type: "field", position: new Vec2(248.0, -64.0) },
-    { mapId: "38", zone: "jn", type: "field", position: new Vec2(282.0, -86.0) },
-    { mapId: "39", zone: "jn", type: "field", position: new Vec2(220.0, -122.0) },
-    { mapId: "40", zone: "jn", type: "field", position: new Vec2(176.0, -134.0) },
-    { mapId: "41", zone: "jn", type: "field", position: new Vec2(268.0, -138.0) },
-    { mapId: "42", zone: "jn", type: "field", position: new Vec2(230.0, -162.0) },
-    { mapId: "43", zone: "jn", type: "field", position: new Vec2(306.0, -120.0) },
-    { mapId: "44", zone: "jn", type: "field", position: new Vec2(350.0, -100.0) },
-    { mapId: "45", zone: "jn", type: "field", position: new Vec2(332.0, -72.0) },
-    { mapId: "46", zone: "sw", type: "city", position: new Vec2(-80.0, -120.0) },
-    { mapId: "47", zone: "sw", type: "field", position: new Vec2(-112.0, -140.0) },
-    { mapId: "48", zone: "sw", type: "field", position: new Vec2(-136.0, -116.0) },
-    { mapId: "49", zone: "sw", type: "field", position: new Vec2(-50.0, -156.0) },
-    { mapId: "50", zone: "sw", type: "field", position: new Vec2(-22.0, -134.0) },
-    { mapId: "51", zone: "sw", type: "field", position: new Vec2(-80.0, -86.0) },
-    { mapId: "52", zone: "sw", type: "field", position: new Vec2(-154.0, -160.0) },
-    { mapId: "53", zone: "sw", type: "field", position: new Vec2(-118.0, -186.0) },
-    { mapId: "54", zone: "sw", type: "field", position: new Vec2(-180.0, -136.0) },
-    { mapId: "55", zone: "sw", type: "field", position: new Vec2(-208.0, -168.0) },
-    { mapId: "56", zone: "sw", type: "field", position: new Vec2(-234.0, -144.0) },
-    { mapId: "57", zone: "sw", type: "field", position: new Vec2(-42.0, -186.0) },
-    { mapId: "58", zone: "sw", type: "field", position: new Vec2(-88.0, -216.0) },
-    { mapId: "59", zone: "sw", type: "field", position: new Vec2(24.0, -206.0) },
-    { mapId: "60", zone: "sw", type: "field", position: new Vec2(62.0, -226.0) },
-    { mapId: "61", zone: "np", type: "hub", position: new Vec2(40.0, 220.0) },
-  ],
-
-  /** 步行链路：按 nodes 数组顺序连线（= 行进路线，#1423 拍板先全靠走路） */
+  /** 连线样式（#1470）：实线照画、虚线用 dash/gap 断续；色带与宽度实/虚共用 */
   route: { color: new Color(194, 146, 69, 66), dash: 4, gap: 4 },
 
   /** 节点样式 */
@@ -151,7 +90,7 @@ export const worldMapLayout = {
   },
 
   /** 右栏域卡（按序五张 + 底部当前位置条） */
-  /** 右栏域卡内容（标题 / 描述；「野外 ×N」由组件按 nodes 统计，不在这里手抄） */
+  /** 右栏域卡内容（标题 / 描述；「野外 ×N」由组件按快照 maps 表统计，不在这里手抄） */
   zoneCards: [
     { title: "中原 · 洛阳门户", desc: "新手出村的第一程，官道与山道交错，洛阳在官道尽头。", lvMax: 9 },
     { title: "洛阳 · 中枢主城", desc: "天下中枢。塞北大漠与巴蜀剑阁的图由洛阳延伸，商会与帮会驻地。", city: true, lvMin: 10, lvMax: 39 },

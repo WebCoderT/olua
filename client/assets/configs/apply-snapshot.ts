@@ -33,6 +33,7 @@ import {
   applySoulRows,
   applyStatusRows,
   applyTitleRows,
+  applyWorldMapRows,
   applyUiEffectRows,
   checkSnapshotContract,
   setRoleMaxLevel,
@@ -277,6 +278,8 @@ export function applyConfigSnapshot(snapshot: GameConfigSnapshot): void {
   applyContentSnapshot(snapshot);
   applySkillSnapshot(snapshot);
   applyMapRows(snapshot.maps, snapshot.mapTypes);
+  // #1470：世界地图（节点摆位 + 连线）—— 弹窗只画这两段里出现的东西，空 = 空画布
+  applyWorldMapRows(snapshot.worldMapNodes, snapshot.worldMapEdges);
   applyUiEffectRows(snapshot.uiEffects);
   applyRuntimeParams(snapshot.runtimeParams);
   // #683：音效（文件路径 / 音量 / 循环 / 开关）—— 唯一由服务端覆写的资源路径，见 game-config 区 21
