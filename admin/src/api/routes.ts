@@ -1369,6 +1369,33 @@ export const routes = {
      */
     importConfigSnapshot: "/admin/system/config-snapshot/import",
   },
+  /** adminTeleport 模块（4 个接口） */
+  adminTeleport: {
+    /**
+     * 传送点列表（GET /admin/teleports）
+     *
+     * 分页列出传送点。`keyword` 模糊匹配名字；`mapId` 只看某张图（按所在图筛）。
+     */
+    list: "/admin/teleports",
+    /**
+     * 新建传送点（POST /admin/teleports）
+     *
+     * 所在图与目标图都必须是 `maps` 表里存在的行（不存在 → 404 `50032`，与地图详情同一个业务码）。
+     */
+    create: "/admin/teleports",
+    /**
+     * 删除传送点（DELETE /admin/teleports/{id}）
+     *
+     * 只删配置行（表演配置，没有玩家数据引用它）。`id` 不存在 → 404（`50052`）。
+     */
+    delete: (id: string) => `/admin/teleports/${encodeURIComponent(id)}`,
+    /**
+     * 编辑传送点（PATCH /admin/teleports/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。
+     */
+    update: (id: string) => `/admin/teleports/${encodeURIComponent(id)}`,
+  },
   /** adminTitle 模块（4 个接口） */
   adminTitle: {
     /**

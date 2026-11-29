@@ -4062,6 +4062,7 @@
                 "equipmentAppearance",
                 "moneyItem",
                 "levelScroll",
+                "teleport",
                 "config"
               ]
             }
@@ -4364,6 +4365,7 @@
                 "equipmentAppearance",
                 "moneyItem",
                 "levelScroll",
+                "teleport",
                 "config"
               ]
             }
@@ -9796,6 +9798,301 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveLevelScrollResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/teleports": {
+      "get": {
+        "description": "分页列出传送点。`keyword` 模糊匹配名字；`mapId` 只看某张图（按所在图筛）。\n\n`toMapId` / `toX` / `toY` 是目标图与落点 —— 玩家踩上传送点后去哪。\n\n**传送逻辑还没接**：本表当前是表演配置，触发换图的判定归地图模块（后续接入），配置先行不影响现有玩法。\n\n**排序**：`sort` 取 `id` / `label` / `mapId` / `toMapId` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminTeleport.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配名字",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "mapId",
+            "required": false,
+            "in": "query",
+            "description": "只看某张图的传送点（按所在图筛）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "传送点列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/TeleportQueryDto"
+        }
+      },
+      "post": {
+        "description": "所在图与目标图都必须是 `maps` 表里存在的行（不存在 → 404 `50032`，与地图详情同一个业务码）。\n\n- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。\n- **不判坐标越界**：传送点是表演配置，坐标口径与踩点判定一起归地图模块。\n- 同图同名不唯一：一张图摆两个「东门」是合法的（各自一行，按 id 区分）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTeleport.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的传送点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建传送点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/teleports/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `mapId` / `toMapId` 改了也要过「图存在」校验。\n- **`id` 不可改**（路径参数就是主键）。\n- `id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTeleport.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "传送点 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的传送点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑传送点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删配置行（表演配置，没有玩家数据引用它）。`id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTeleport.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "传送点 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveTeleportResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除传送点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveTeleportResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -28218,6 +28515,185 @@
           "removed"
         ]
       },
+      "TeleportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "传送点 id（自增主键）"
+          },
+          "mapId": {
+            "type": "string",
+            "description": "所在图的 mapId"
+          },
+          "label": {
+            "type": "string",
+            "description": "名字（运营文案，如「前往东海湾」）"
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "mapId",
+          "label",
+          "x",
+          "y",
+          "toMapId",
+          "toX",
+          "toY",
+          "updatedAt"
+        ]
+      },
+      "TeleportPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的传送点",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeleportDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateTeleportDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "所在图的 mapId"
+          },
+          "label": {
+            "type": "string",
+            "description": "名字（如「前往东海湾」）",
+            "maxLength": 50
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y"
+          }
+        },
+        "required": [
+          "mapId",
+          "label",
+          "x",
+          "y",
+          "toMapId",
+          "toX",
+          "toY"
+        ]
+      },
+      "UpdateTeleportDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "所在图的 mapId（不传则不改）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名字（不传则不改）",
+            "maxLength": 50
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x（不传则不改）"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y（不传则不改）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId（不传则不改）"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x（不传则不改）"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y（不传则不改）"
+          }
+        }
+      },
+      "RemoveTeleportResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的传送点 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "AttributeRange": {
         "type": "object",
         "properties": {
@@ -36762,6 +37238,48 @@
           }
         }
       },
+      "TeleportQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配名字"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "mapId": {
+            "type": "string",
+            "description": "只看某张图的传送点（按所在图筛）"
+          }
+        }
+      },
       "StatsTrendQueryDto": {
         "type": "object",
         "properties": {
@@ -36880,6 +37398,7 @@
               "equipmentAppearance",
               "moneyItem",
               "levelScroll",
+              "teleport",
               "config"
             ]
           },

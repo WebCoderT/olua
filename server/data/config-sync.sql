@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：make config-import（整表替换；账号与角色存档不受影响）
--- 表 39 张 / 行 12935 条
+-- 表 40 张 / 行 12937 条
 -- config-version: 0
 -- olua config snapshot v1
--- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,titles,ui_effects
--- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=77,map_rules=0,map_spawn_areas=220,maps=372,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=36,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,titles=34,ui_effects=7
+-- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skills,souls,statuses,teleports,titles,ui_effects
+-- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=11,drugs=11,equip_aligns=32,equip_in_aligns=31,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=10275,equipments=685,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=464,map_npcs=77,map_rules=0,map_spawn_areas=220,maps=372,money_items=8,monster_drops=220,monster_presentation=220,monster_skills=3,monsters=220,npcs=36,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skills=15,souls=37,statuses=7,teleports=2,titles=34,ui_effects=7
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -13326,6 +13326,11 @@ INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "d
 INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "description", "effect", "effect_hold_last", "combat", "updated_at", "kind", "max_stacks", "tick_ms", "tick_effect", "control_flags") VALUES ('2003', 'role', '灼烧', 'skill/icon/1006', 5, 'skill', '灼烧：每秒损失 2% 最大生命，最多叠 3 层；重复施加叠加层数并刷新持续时间', 'effect/status/2004@0', 1, '{}', 1794468153412, 'damage', 3, 1000, '{"hpPercent":-0.02}', '{}');
 INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "description", "effect", "effect_hold_last", "combat", "updated_at", "kind", "max_stacks", "tick_ms", "tick_effect", "control_flags") VALUES ('2004', 'role', '眩晕', 'skill/icon/3007', 1.5, 'skill', '眩晕：持续时间内不能移动也不能出手（与麻痹是同一条判据，只是来源与图标不同）', 'effect/status/2004@0', 1, '{}', 1794468153412, 'control', 1, 0, '{}', '{"stun":1}');
 INSERT INTO "statuses" ("id", "owner", "label", "icon", "duration", "source", "description", "effect", "effect_hold_last", "combat", "updated_at", "kind", "max_stacks", "tick_ms", "tick_effect", "control_flags") VALUES ('2005', 'role', '麻痹', 'skill/icon/3010', 2.5, 'skill', '麻痹：持续时间内不能移动也不能出手（与眩晕是同一条判据，只是来源与图标不同）', 'effect/status/2004@0', 1, '{}', 1794468153412, 'control', 1, 0, '{}', '{"stun":1}');
+
+-- ===== teleports（2 行）=====
+DELETE FROM "teleports";
+INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at") VALUES (1, '0', '前往三王洞府', 1031.84, -854.72, '62', 480, -320, 0);
+INSERT INTO "teleports" ("id", "map_id", "label", "x", "y", "to_map_id", "to_x", "to_y", "updated_at") VALUES (2, '62', '返回青溪村', 480, -320, '0', 1031.84, -854.72, 0);
 
 -- ===== titles（34 行）=====
 DELETE FROM "titles";
