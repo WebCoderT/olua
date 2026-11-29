@@ -6,6 +6,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { CreateRoleDto, SaveRoleDto } from "./dto/create-role.dto";
 import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
+import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
@@ -410,6 +411,27 @@ export class RolesController {
   @ApiDataResponse(BagOpResultDto, { description: "操作后的角色（含背包 / 装备槽位 / 重算后的战斗属性）" })
   bagOp(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: BagOpDto): BagOpResultDto {
     return this.rolesService.bagOp(user.id, id, dto);
+  }
+
+  @Post(":id/warehouse-op")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.warehouseOp",
+    summary: "仓库操作：存入 / 取出 / 整理（#1410）",
+    description:
+      "三个动作共用一条写路径，`action` 区分，字段组合在服务端逐条校验。\n\n" +
+      "**存入 / 取出由服务端找落点**：`deposit` 把背包某一格放进仓库第一个空格（仓库满 20040）；" +
+      "`withdraw` 把仓库某一格放进背包第一个空格（背包满 20012）。绑定与掉落溯源跟着格子走。\n\n" +
+      "**整理只验守恒**：`tidy` 传操作后的完整仓库内容（稀疏格子），服务端只校验" +
+      "「网格形状不变 + 同 id 总件数不变 + 单格不超过 maxStack」—— 多一件少一件都会被拒。" +
+      "存取不动装备槽位（穿戴只能从背包走），因此不重算战斗属性。\n\n" +
+      "失败路径：20040 仓库满 / 20041 目标格为空或整理排布与库里对不上 / 20012 背包满（取出时）；" +
+      "乐观锁语义与 bag-op 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(WarehouseOpResultDto, { description: "操作后的角色（含背包 / 仓库 / 修订号）" })
+  warehouseOp(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: WarehouseOpDto): WarehouseOpResultDto {
+    return this.rolesService.warehouseOp(user.id, id, dto);
   }
 
   @Delete(":id")

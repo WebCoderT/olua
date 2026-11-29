@@ -75,6 +75,7 @@
     "test:e2e:quest-authority": "node --disable-warning=ExperimentalWarning test/e2e-quest-authority.cjs",
     "test:e2e:sell": "node --disable-warning=ExperimentalWarning test/e2e-sell.cjs",
     "test:e2e:bag": "node --disable-warning=ExperimentalWarning test/e2e-bag.cjs",
+    "test:e2e:warehouse": "node --disable-warning=ExperimentalWarning test/e2e-warehouse.cjs",
     "test:e2e:blocks": "node --disable-warning=ExperimentalWarning test/e2e-blocks.cjs",
     "test:e2e:party": "node --disable-warning=ExperimentalWarning test/e2e-party.cjs",
     "test:e2e:rank": "node --disable-warning=ExperimentalWarning test/e2e-rank.cjs",

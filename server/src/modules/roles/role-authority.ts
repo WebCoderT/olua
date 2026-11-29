@@ -78,8 +78,19 @@ export const SERVER_PROGRESS_FIELDS = ["level", "exp"] as const;
  * `attrs` 与 `attrPoints`（#833）同理：四维直接乘进面板（物攻 / 生命 / 物防 / 法力），
  * 属性点只能由升级（每级 +1）产出、由 `POST /roles/:id/attrs/allocate` 分配 ——
  * 客户端能写 `attrs` 等于把「加点」变成「改面板」，加点的意义就没了。
+ *
+ * `warehouse`（#1410）与 `bag` 同权：存 / 取 / 整理三个动作全走 `POST /roles/:id/warehouse-op`，
+ * 仓库里塞一件没拥有的东西同样是「凭空得物」，必须收权。
  */
-export const SERVER_INVENTORY_FIELDS = ["bag", "equipments", "skills", "skillPoints", "attrs", "attrPoints"] as const;
+export const SERVER_INVENTORY_FIELDS = [
+  "bag",
+  "warehouse",
+  "equipments",
+  "skills",
+  "skillPoints",
+  "attrs",
+  "attrPoints",
+] as const;
 
 /**
  * 时装（#596）：穿着态 `fashionCloth` 与拥有清单 `fashionsOwned` 都归服务端
@@ -144,7 +155,7 @@ function hasOwn(target: Record<string, unknown>, key: string): boolean {
  * 共享一个常量会把两个角色的数据串到一起。
  */
 function emptyServerValueOf(field: string, stored?: Record<string, unknown>): unknown {
-  if (field === "bag") return [];
+  if (field === "bag" || field === "warehouse") return [];
   if (field === "equipments" || field === "skills") return {};
   if (field === "fashionCloth") return null;
   // 等级的空值是 1 而不是 0：`normalizeLevel` 的合法区间从 1 起，写 0 会让整次存档 400
@@ -169,9 +180,9 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * `bag` 的回填特例：**内容取库里的、尺寸取客户端这次的**
+ * `bag` / `warehouse` 的回填特例：**内容取库里的、尺寸取客户端这次的**
  *
- * 网格尺寸归客户端配置管（`bagRow × bagCol`，服务端不认识它 —— 见
+ * 网格尺寸归客户端配置管（`bagRow × bagCol` / `warehouseRow × warehouseCol`，服务端不认识它 —— 见
  * `role-data.util.normalizeBagCells` 的注释）。整份照抄库里的值，第一次改格子数之后
  * 老角色的背包就永远不长个了；整份照抄客户端的，又等于把背包还给客户端。
  *
@@ -213,11 +224,20 @@ export function enforceServerAuthority(
     if (present && sameValue(stored[field], incoming[field])) continue;
     drift.push({ field, stored: stored[field], reported: incoming[field] });
     if (!present) {
-      // 库里没有这个字段（#819：不再放行客户端那份）→ 按空值回填，并记一条 drift 供排查
-      incoming[field] = emptyServerValueOf(field, stored);
+      if (field === "warehouse") {
+        // 老档没有仓库字段（#1410）：按「内容取库里（没有）、尺寸取客户端」回填出**客户端形状的空仓**。
+        // 不能像其它字段一样直接给空值 —— 服务端的仓库网格本来就靠「客户端上报形状」长出来，
+        // 回填成 [] 的话它永远是个 0 行网格，第一次存入就会误报「仓库已满」。
+        // 形状是结构信息不是内容，采信它不等于放行内容（内容守恒仍由 warehouse-op 把关）。
+        incoming[field] = reconcileBag(stored[field] ?? [], incoming[field]);
+      } else {
+        // 库里没有这个字段（#819：不再放行客户端那份）→ 按空值回填，并记一条 drift 供排查
+        incoming[field] = emptyServerValueOf(field, stored);
+      }
       continue;
     }
-    incoming[field] = field === "bag" ? reconcileBag(stored[field], incoming[field]) : stored[field];
+    incoming[field] =
+      field === "bag" || field === "warehouse" ? reconcileBag(stored[field], incoming[field]) : stored[field];
   }
   for (const field of SERVER_EXCLUSIVE_FIELDS) {
     // 独占字段（#596 时装拥有清单）：库里没有就删掉上报值 —— 没有「老档放行」例外，

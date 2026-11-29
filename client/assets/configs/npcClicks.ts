@@ -5,6 +5,7 @@ import AttrAllocateDialog from "../ui/components/dialogs/AttrAllocateDialog";
 import AutoRecycleDialog from "../ui/components/dialogs/AutoRecycleDialog";
 import AutoUseDialog from "../ui/components/dialogs/AutoUseDialog";
 import BagDialog from "../ui/components/dialogs/BagDialog";
+import WarehouseDialog from "../ui/components/dialogs/WarehouseDialog";
 import FashionDialog from "../ui/components/dialogs/FashionDialog";
 import LeaderboardDialog from "../ui/components/dialogs/LeaderboardDialog";
 import MailDialog from "../ui/components/dialogs/MailDialog";
@@ -35,7 +36,7 @@ import WorldMapDialog from "../ui/components/dialogs/WorldMapDialog";
  * - **空串 = 默认对话**，不进这张表（由 `QuestTalk` 弹底部对话条）；
  * - 配了功能的 NPC 点击**只开这个窗**，不再叠默认对话条，但 `talk` 型任务进度照旧上报；
  * - **不互斥**：同一功能可以挂在多个 NPC 上（东西南北各一个传送官是常态）；
- * - `warehouse`（仓库）待 #1410 合并后补一行 —— 弹窗还不存在于 master。
+ * - `warehouse`（仓库）：#1410 起进 feature 表 —— 仓库管理员（9100）点击开仓库弹窗。
  *
  * 表类型是 `Record<NpcFeatureKey, () => void>`（**不是 Partial**）：服务端值域经
  * `gen:api` 生成成联合类型，漏补一个 key 直接编译不过 —— 「加功能必须两端同时加」的守点。
@@ -65,6 +66,8 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   announcement: () => new AnnouncementBoardDialog().open(),
   autoRecycle: () => new AutoRecycleDialog().open(),
   autoUse: () => new AutoUseDialog().open(),
+  // 仓库管理员（#1410）：仓库是固有行为（没有可配的参数），点 NPC 开仓库弹窗，再点一次 = 关闭
+  warehouse: () => new WarehouseDialog().open(),
 };
 
 Object.assign(npcFeatureHandlers, HANDLERS);
