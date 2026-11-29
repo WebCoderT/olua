@@ -191,13 +191,13 @@ README（仓库根） → 01 总览（认路）
 
 | 数字 | 命令 |
 |---|---|
-| 77 张表 / 各表行数 | **口径从清单算**：`node -e "const t=require('./server/scripts/lib/config-tables.cjs');console.log(t.CONFIG_TABLES.length, t.RUNTIME_TABLES.length)"`（39 + 38 = 77）。库里实际建出来的张数另用 `sqlite3 server/data/olua.db "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';"` —— 老库可能少一张（新表还没建），所以「77」认清单不认库 |
-| 39 配置 / 38 运行时 | `server/scripts/lib/config-tables.cjs` 的 `CONFIG_TABLES` / `RUNTIME_TABLES` |
+| 80 张表 / 各表行数 | **口径从清单算**：`node -e "const t=require('./server/scripts/lib/config-tables.cjs');console.log(t.CONFIG_TABLES.length, t.RUNTIME_TABLES.length)"`（42 + 38 = 80）。库里实际建出来的张数另用 `sqlite3 server/data/olua.db "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';"` —— 老库可能少一张（新表还没建），所以「80」认清单不认库 |
+| 42 配置 / 38 运行时 | `server/scripts/lib/config-tables.cjs` 的 `CONFIG_TABLES` / `RUNTIME_TABLES` |
 | 305 个接口 | `server/openapi.json` 的 `paths` 展开后的 operationId 数；或直接看 [14](./14-接口清单.md) 的标题 |
 | 101 套 e2e | `node -e "console.log(Object.keys(require('./server/package.json').scripts).filter(k=>k.startsWith('test:e2e')).length)"`（**按脚本数**；`ls server/test/e2e*.cjs` 是 100 个文件，差的那 1 个是 `test:e2e:backup` → `test/backup.cjs`） |
 | 19 项审计 | `ls tools/audit-*.cjs \| wc -l` |
 | 33 个客户端 Manager | `ls client/assets/ui/core/*.ts \| wc -l` |
-| 53 个管理端页面 / 54 条路由 | `ls admin/src/pages/*.tsx \| wc -l` / `grep -o 'path="[^"]*"' admin/src/App.tsx \| sort -u \| wc -l` |
+| 56 个管理端页面 / 57 条路由 | `ls admin/src/pages/*.tsx \| wc -l` / `grep -o 'path="[^"]*"' admin/src/App.tsx \| sort -u \| wc -l` |
 | 685 件装备 / 10275 条变体 | `SELECT count(*) FROM equipments;` / `SELECT count(*) FROM equipment_variants;`（应等于 685×15） |
 | 客户端单测 70 套 | `ls client/tools/test-*.cjs \| wc -l` |
 | 32 段快照 | `grep -cE "^      [a-zA-Z]+:" server/src/modules/game-config/client-config.service.ts` |
