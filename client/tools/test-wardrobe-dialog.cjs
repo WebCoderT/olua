@@ -149,8 +149,12 @@ try {
   // 布局：双按钮 + 页签 + 空卡 + 差值三色
   check("总览布局含页签/双按钮/空卡/差值三色", /wardrobeTabs/.test(growthLayout) && /wardrobeActions/.test(growthLayout) && /noneCard: \{ stepText/.test(growthLayout) && /diffUp: T\.jade/.test(growthLayout) && /diffDown: T\.ember\[4\]/.test(growthLayout));
   // 文案 key 全部登记
-  const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
+  const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_locked", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
   check("总览文案 key 全部登记", keys.every((k) => new RegExp(`${k}: "`).test(texts)), keys.filter((k) => !new RegExp(`${k}: "`).test(texts)).join(","));
+  // #1430：未解锁档可预览，动作双按钮禁用
+  check("未解锁档可预览（点击守卫不再拦未获得）", /if \(this\.selected === item\.level\) return;/.test(engine) && !/!isOwned \|\| this\.selected === item\.level/.test(engine));
+  check("wear 拒发未获得档（链外/未解锁不发请求）", /!this\.isOwned\(role, item\)/.test(engine) && /label_wardrobe_source_locked/.test(engine));
+  check("双按钮随已获得切可用态", /setInteractable\(selectedOwned\)/.test(engine) && /selectedOwned = this\.selected === 0 \|\|/.test(engine));
 
   // ── E. TabStrip 页签条 prefab（#1417）+ 组件库基础件（#1422） ────
   const tabPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab"));
@@ -199,6 +203,7 @@ try {
   const tabItemSource = read("assets/ui/components/dialogs/TabItem.ts");
   const toneSource = read("assets/ui/components/common/ToneButton.ts");
   const glassSource = read("assets/ui/components/common/GlassPanel.ts");
+  const sizesSource = read("assets/configs/layout/sizes.ts");
   /** 通用结构自检：无 dangling、PrefabInfo 数 == 节点数、CompPrefabInfo 数 == 组件数 */
   const structOk = (name, objs) => {
     const INFO = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);
@@ -229,6 +234,8 @@ try {
   check("TabItem 编辑器预览与运行时接口", /executeInEditMode/.test(tabItemSource) && /public setText/.test(tabItemSource) && /public setActive/.test(tabItemSource) && /1px 描边在实机整条不渲染/.test(tabItemSource));
   // ToneButton：tone 档位映射 buttonTone、四条 1px 边填充画、行为接线在 start
   check("ToneButton 色调档位映射 buttonTone", /buttonTone\[this\.tone\]/.test(toneSource) && /public tone: ToneKey = "primary"/.test(toneSource) && /fillTopRatio/.test(toneSource));
+  // #1430：禁用态 = disabled 档配色 + cc.Button 联动；sizes 里要有 disabled 档
+  check("ToneButton 禁用态（disabled 档 + 交互联动）", /public setInteractable\(on: boolean\)/.test(toneSource) && /buttonTone\.disabled/.test(toneSource) && /button\.interactable = on/.test(toneSource) && /disabled: \{/.test(sizesSource));
   check("ToneButton 绘制与行为接线齐全", /graphics\.rect\(-w \/ 2, h \/ 2 - bw, w, bw\)/.test(toneSource) && /SoundManager\.bindClick\(this\.node\)/.test(toneSource) && /blockClickThrough\(this\.node\)/.test(toneSource) && /executeInEditMode/.test(toneSource));
   // GlassPanel：尺寸随 UITransform 重画、swallowClick 开关、token 缺省
   check("GlassPanel 尺寸随 UITransform 重画 + 拦穿透开关", /protected update\(\)/.test(glassSource) && /public swallowClick: boolean = false/.test(glassSource) && /T\.surface\.sunken\.clone\(\)/.test(glassSource) && /T\.line\[1\]\.clone\(\)/.test(glassSource));

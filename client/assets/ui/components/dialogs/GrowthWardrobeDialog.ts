@@ -204,6 +204,10 @@ export class GrowthWardrobeDialog {
     const level = this.selected;
     // 「不佩戴」空卡只有佩戴槽有意义（隐藏名牌 / 灵体）；属性生效槽不存在「空」档
     if (level === 0 && slot === "effective") return;
+    // #1430：未获得档只是预览，不发佩戴请求（服务端本就以 409 拒绝，客户端别发无效请求）
+    const role = StorageManager.findOnlineRole();
+    const item = level > 0 ? this.config.getLevel(level) : null;
+    if (level > 0 && (!role || !item || !this.isOwned(role, item))) return;
     if (await StorageManager.wearGrowth(this.config.kind, slot, level)) {
       if (slot === "worn") {
         if (this.config.kind === "title") RoleUIManager.updateTitleShow();
@@ -297,8 +301,9 @@ export class GrowthWardrobeDialog {
       const badge: WardrobeBadge = isOwned && item.level === worn ? "wear" : isOwned && item.level === effective ? "effective" : isOwned ? "dot" : null;
       this.listContent.addChild(
         GameUiHelper.createWardrobeCard(`${layout.list.name}_${item.level}`, `${item.level}`, item.label, badge, isOwned, item.level === this.selected, layout.list, () => {
-          // 未获得档不可预览（稿 .witem.locked 的 cursor:not-allowed）：点了不切换
-          if (!isOwned || this.selected === item.level) return;
+          // #1430：未获得档也可以预览（压暗但可选，paintWardrobeCard 选中保持全亮）；
+          // 动作双按钮由 paintButtons 置禁用态拦住，服务端校验兜底
+          if (this.selected === item.level) return;
           this.selected = item.level;
           this.refresh();
         }),
@@ -306,11 +311,12 @@ export class GrowthWardrobeDialog {
     });
   }
 
-  /** 中栏来源行文案：空卡走固定说明；有档 = 链上位次 + 槽位状态组合 */
+  /** 中栏来源行文案：空卡走固定说明；有档 = 链上位次 + 槽位状态组合（#1430 链外档走专用说明） */
   private sourceText(role: Role): string {
     const key = this.config.kind === "title" ? "label_wardrobe_source_title" : "label_wardrobe_source_soul";
     if (this.selected === 0) return getText("label_wardrobe_source_none");
     const index = this.config.chain.findIndex((item) => item.level === this.selected);
+    if (index < 0) return getText("label_wardrobe_source_locked");
     const worn = this.config.wornOf(role);
     const effective = this.config.effectiveOf(role);
     const state =
@@ -368,13 +374,17 @@ export class GrowthWardrobeDialog {
     return GameUiHelper.createGrowthAttributeList("wardrobe_attribute_list", getText("label_wardrobe_attr_title"), rows, layout.attribute);
   }
 
-  /** 双按钮状态文案（置灰 = 文案换成已处于该状态的静态词；底板是矢量 Graphics 没有 Sprite 可置灰，同升级弹窗只换文案） */
+  /** 双按钮状态文案与可用态（#1430：未获得档预览时双按钮禁用；置灰走 disabled 档配色，文案同升级弹窗只换静态词） */
   private paintButtons(role: Role) {
     const layout = this.config.layout;
+    // 选中档的已获得判定（空卡视为可用 —— 佩戴槽的「不佩戴」是合法动作）
+    const selectedConfig = this.selected > 0 ? this.config.getLevel(this.selected) : null;
+    const selectedOwned = this.selected === 0 || (!!selectedConfig && this.isOwned(role, selectedConfig));
     if (this.wearButton) {
       const button = this.wearButton.getComponent(ToneButton);
       if (button) {
         const worn = this.config.wornOf(role);
+        button.setInteractable(selectedOwned);
         button.setText(this.selected === 0 ? layout.actions.wear.hideText : this.selected === worn ? layout.actions.wear.wornText : layout.actions.wear.text);
       }
     }
@@ -382,6 +392,7 @@ export class GrowthWardrobeDialog {
       const button = this.effectiveButton.getComponent(ToneButton);
       if (button) {
         const effective = this.config.effectiveOf(role);
+        button.setInteractable(selectedOwned);
         button.setText(this.selected > 0 && this.selected === effective ? layout.actions.effective.onText : layout.actions.effective.text);
       }
     }
