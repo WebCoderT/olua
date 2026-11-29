@@ -95,6 +95,10 @@ export const tokens = {
   // ── 六、语义色 ────────────────────────────────────────────────────
   jade: new Color(111, 191, 142, 255), // #6FBF8E 成功 / 可交付 / 正向
   jadeDeep: new Color(53, 112, 79, 255), // #35704F 成功底
+  /** rgba(111,191,142,.10) 可交付行的淡染底（设计稿 .qrow2.ready / .row--jade） */
+  jadeFill: new Color(111, 191, 142, 26),
+  /** rgba(111,191,142,.45) 可交付行的描边（同上） */
+  jadeBorder: new Color(111, 191, 142, 115),
   amber: new Color(217, 162, 39, 255), // #D9A227 警告 / 待确认
   amberDeep: new Color(107, 78, 18, 255), // #6B4E12
   frost: new Color(74, 155, 196, 255), // #4A9BC4 法力 / 信息 / 冷光
@@ -103,6 +107,17 @@ export const tokens = {
   hpHi: new Color(224, 86, 47, 255), // 生命亮端 = ember3
   mp: new Color(74, 155, 196, 255), // 法力 = frost
   mpHi: new Color(124, 194, 228, 255), // #7CC2E4
+
+  // ── 六点五、角标六档（设计稿 BADGE：fill/border/text，带 alpha 的半透明态） ──
+  // 胶囊状态标（showPlate=true）用全套；纯文字角标满叠态复用 ember.text
+  badge: {
+    default: { fill: new Color(0, 0, 0, 128), border: new Color(194, 146, 69, 66), text: new Color(237, 226, 204, 204) },
+    gold: { fill: new Color(194, 146, 69, 255), border: new Color(232, 200, 135, 255), text: new Color(26, 18, 6, 255) },
+    jade: { fill: new Color(111, 191, 142, 51), border: new Color(111, 191, 142, 153), text: new Color(111, 191, 142, 255) },
+    ember: { fill: new Color(198, 58, 32, 61), border: new Color(224, 86, 47, 153), text: new Color(255, 138, 98, 255) },
+    amber: { fill: new Color(217, 162, 39, 46), border: new Color(217, 162, 39, 140), text: new Color(217, 162, 39, 255) },
+    muted: { fill: new Color(0, 0, 0, 102), border: new Color(194, 146, 69, 36), text: new Color(237, 226, 204, 87) },
+  },
 
   // ── 七、品质六档（物品边框与名称，不做装饰） ──────────────────────
   quality: {
