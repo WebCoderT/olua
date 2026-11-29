@@ -114,7 +114,7 @@ class PrefabBuilder {
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
     const refKeys = [
       "_prefab", "__prefab", "node", "_parent", "_target",
-      "preview", "previewSprite", "routeLayer", "dotsLayer", "markerLayer", "hintLabel",
+      "viewport", "preview", "previewSprite", "routeLayer", "dotsLayer", "markerLayer", "hintLabel",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -154,11 +154,18 @@ class PrefabBuilder {
   const root = b.node("MapPreviewDialog", null, [], [], 0, 0);
   const rootUt = b.uiTransform(720, 520, root);
 
-  // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算）
-  const preview = b.node("map_preview", root, [], [], 0, -10);
+  // 裁剪视口（#1506）：固定尺寸，放大后的图溢出这里被 Mask 裁掉，不会盖到标题栏/页脚。
+  // Mask 不进 prefab（同 SmallMap：「不猜引擎的 Mask 默认类型枚举」），由 MapPreviewBody.ensureClip 运行时补挂
+  const viewport = b.node("map_viewport", root, [], [], 0, -10);
+  const viewportUt = b.uiTransform(MAX_W, MAX_H, viewport);
+  b.objs[viewport]._components = [{ __id__: viewportUt }];
+
+  // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算；缩放/平移改它的 scale / position）
+  const preview = b.node("map_preview", viewport, [], [], 0, 0);
   const previewUt = b.uiTransform(MAX_W, MAX_H, preview);
   const previewSprite = b.sprite(preview, MAX_W, MAX_H);
   b.objs[preview]._components = [{ __id__: previewUt }, { __id__: previewSprite }];
+  b.objs[viewport]._children = [{ __id__: preview }];
 
   // 三层：路线（最下）→ 点位 → 静态标记（最上）
   const route = b.node("small_map_route", preview, [], [], 0, 0);
@@ -187,13 +194,15 @@ class PrefabBuilder {
 
   // 本体组件
   const body = b.custom(BODY, root, {
-    preview: null, previewSprite: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
+    viewport: null, preview: null, previewSprite: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
     previewY: -10, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
     hintInset: 16, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
+    zoomMin: 1, zoomMax: 4, zoomStep: 0.15,
   });
 
-  b.objs[root]._children = [{ __id__: preview }, { __id__: hint }];
+  b.objs[root]._children = [{ __id__: viewport }, { __id__: hint }];
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
+  b.objs[body].viewport = { __id__: viewport };
   b.objs[body].preview = { __id__: preview };
   b.objs[body].previewSprite = { __id__: previewSprite };
   b.objs[body].routeLayer = { __id__: routeGfx };
