@@ -147,8 +147,15 @@ class PrefabBuilder {
   const MAX_H = 420;
   const b = new PrefabBuilder("MapPreviewDialog");
 
+  // 根节点**先建**：仓库里其它 prefab 的根都是数组里第一个 cc.Node，
+  // 而 Cocos 编辑器按「第一个节点」当根 —— 根排最后时它会把第一个子节点
+  // （`map_preview`）改名成 prefab 名 `MapPreviewDialog`（#1494 实测两次，
+  // 每次开 prefab 保存都会把工作区弄脏、prefab 结构守点假红）
+  const root = b.node("MapPreviewDialog", null, [], [], 0, 0);
+  const rootUt = b.uiTransform(720, 520, root);
+
   // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算）
-  const preview = b.node("map_preview", 1, [], [], 0, -10);
+  const preview = b.node("map_preview", root, [], [], 0, -10);
   const previewUt = b.uiTransform(MAX_W, MAX_H, preview);
   const previewSprite = b.sprite(preview, MAX_W, MAX_H);
   b.objs[preview]._components = [{ __id__: previewUt }, { __id__: previewSprite }];
@@ -173,24 +180,20 @@ class PrefabBuilder {
   b.objs[preview]._children = [{ __id__: route }, { __id__: dots }, { __id__: markers }];
 
   // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
-  const hint = b.node("map_preview_hint", 1, [], [], 0, -204);
+  const hint = b.node("map_preview_hint", root, [], [], 0, -204);
   const hintUt = b.uiTransform(660, 20, hint);
   const hintLabel = b.label(hint, "左键点击自动寻路，右键点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
   b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
 
   // 本体组件
-  const body = b.custom(BODY, -1, {
+  const body = b.custom(BODY, root, {
     preview: null, previewSprite: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
     previewY: -10, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
     hintInset: 16, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
   });
 
-  const root = b.node("MapPreviewDialog", null, [preview, hint], [b.uiTransform(720, 520, -1), body]);
-  b.objs[preview]._parent = { __id__: root };
-  b.objs[hint]._parent = { __id__: root };
-  const rootUt = b.objs[root]._components[0].__id__;
-  b.objs[rootUt].node = { __id__: root };
-  b.objs[body].node = { __id__: root };
+  b.objs[root]._children = [{ __id__: preview }, { __id__: hint }];
+  b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].preview = { __id__: preview };
   b.objs[body].previewSprite = { __id__: previewSprite };
   b.objs[body].routeLayer = { __id__: routeGfx };

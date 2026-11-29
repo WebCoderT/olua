@@ -85,6 +85,11 @@ try {
   const root = objs[objs[0].data.__id__];
   check("prefab data 指向根节点", !!root && root.__type__ === "cc.Node" && root._parent === null, JSON.stringify(objs[0].data));
   check("根节点名 = MapPreviewDialog", root && root._name === "MapPreviewDialog");
+  // #1494：Cocos 编辑器按「数组里第一个 cc.Node」当根 —— 根排最后时它会把第一个子节点
+  // （map_preview）改名成 prefab 名，每次保存都弄脏工作区。仓库其它 prefab 的根也都在首位。
+  const firstNode = objs.findIndex((o) => o && o.__type__ === "cc.Node");
+  check("根节点是数组里第一个 cc.Node（否则编辑器会把 map_preview 改名）",
+    firstNode === objs[0].data.__id__, `首个节点 ${firstNode} / 根 ${objs[0].data.__id__}`);
   const rootUt = compOfNode(objs[0].data.__id__, "cc.UITransform");
   check("根节点 720×520（与 mapPreviewDialogLayout.size 同口径）",
     !!rootUt && rootUt.comp._contentSize.width === 720 && rootUt.comp._contentSize.height === 520,
