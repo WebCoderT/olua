@@ -13,6 +13,47 @@
     "__editorExtras__": {}
   },
   {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 3
+    },
+    "_enabled": true,
+    "_priority": 0,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 216,
+      "height": 24
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "_id": "",
+    "__prefab": {
+      "__id__": 5
+    }
+  },
+  {
+    "__type__": "12e86P+7LpON5RavI9avUKz",
+    "_name": "",
+    "_objFlags": 0,
+    "node": {
+      "__id__": 3
+    },
+    "_enabled": true,
+    "_id": "",
+    "tabItemPrefab": {
+      "__uuid__": "c8c443b5-8f1e-42f9-90ee-34e53c85e701",
+      "__expectedType__": "cc.Prefab"
+    },
+    "__prefab": {
+      "__id__": 6
+    }
+  },
+  {
     "__type__": "cc.Node",
     "_name": "TabStrip",
     "_objFlags": 0,
@@ -21,10 +62,10 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 2
+        "__id__": 1
       },
       {
-        "__id__": 3
+        "__id__": 2
       }
     ],
     "_lpos": {
@@ -59,43 +100,6 @@
     }
   },
   {
-    "__type__": "cc.UITransform",
-    "_name": "",
-    "_objFlags": 0,
-    "node": {
-      "__id__": 1
-    },
-    "_enabled": true,
-    "_priority": 0,
-    "_contentSize": {
-      "__type__": "cc.Size",
-      "width": 216,
-      "height": 24
-    },
-    "_anchorPoint": {
-      "__type__": "cc.Vec2",
-      "x": 0.5,
-      "y": 0.5
-    },
-    "_id": "",
-    "__prefab": {
-      "__id__": 5
-    }
-  },
-  {
-    "__type__": "12e86P+7LpON5RavI9avUKz",
-    "_name": "",
-    "_objFlags": 0,
-    "node": {
-      "__id__": 1
-    },
-    "_enabled": true,
-    "_id": "",
-    "__prefab": {
-      "__id__": 6
-    }
-  },
-  {
     "__type__": "cc.PrefabInfo",
     "root": {
       "__id__": 1
@@ -103,16 +107,16 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "PVQkSsM/nh/990iXrk7OKE",
+    "fileId": "47tecTrYsOYxyDWfptk8Sy",
     "instance": null,
     "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "JXk8u4PRkkqKWLX3CrfQiz"
+    "fileId": "iH9FH4zozw5C2HDWJgqnC3"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Nqt6Ap+hQ+uJrUZUWHQ/fI"
+    "fileId": "xzIowitZJTu/v6Wjts1U8/"
   }
 ]

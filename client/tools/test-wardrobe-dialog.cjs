@@ -10,8 +10,9 @@
  *    wearGrowth 双槽位接口存在；WarSoulDialog 勾选框已废弃（createSoulShowToggle 连根删除）
  * D. 弹窗引擎：两个总览弹窗共用 GrowthWardrobeDialog、差分参数各传各的链与槽位；
  *    BottomBar 成长线入口换成总览弹窗；文案 key 已登记
- * E. TabStrip 页签条 prefab（#1417）：骨架根（UITransform + 组件）在位、页签项不进 prefab（代码 build）、
- *    Game 注入 + 场景绑定；引擎按 config.tabStripPrefab 分支（称号 true / 元神缺省 tab-kit）；初始选中态有首绘
+ * E. TabStrip 页签条 prefab（#1417）+ 组件库基础件（#1422 TabItem/ToneButton/GlassPanel）：
+ *    骨架结构在位、Game 注入 + 场景绑定；引擎按 config.tabStripPrefab 分支（称号 true / 元神缺省 tab-kit）；
+ *    初始选中态有首绘；页签项样式下沉 TabItem、按钮/底板走组件库
  * F. 反证法：节点名 / 组件 uuid 写错必须拿到空匹配（空串一律判失败）
  *
  * 用法：node client/tools/test-wardrobe-dialog.cjs
@@ -145,7 +146,7 @@ try {
   const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
   check("总览文案 key 全部登记", keys.every((k) => new RegExp(`${k}: "`).test(texts)), keys.filter((k) => !new RegExp(`${k}: "`).test(texts)).join(","));
 
-  // ── E. TabStrip 页签条 prefab（#1417） ──────────────────────────
+  // ── E. TabStrip 页签条 prefab（#1417）+ 组件库基础件（#1422） ────
   const tabPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab"));
   const tabPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab.meta"));
   const tabComponentMeta = JSON.parse(read("assets/ui/components/dialogs/TabStrip.ts.meta"));
@@ -156,29 +157,76 @@ try {
   const tabCompType = compressUuid(tabComponentMeta.uuid);
   check("TabStrip prefab 根节点在位", tabByName("TabStrip") !== undefined);
   check("TabStrip 骨架根只挂 UITransform + 页签组件", tabObjs.filter((o) => o.__type__ === "cc.Node").length === 1 && tabTypeSet.has(tabCompType) && tabTypeSet.has("cc.UITransform"));
-  check("页签项不进 prefab（骨架 prefab，项代码建）", !tabObjs.some((o) => o.__type__ === "cc.Graphics" || o.__type__ === "cc.Label" || o.__type__ === "cc.Button"));
+  check("页签项不进 TabStrip.prefab（项归 TabItem.prefab）", !tabObjs.some((o) => o.__type__ === "cc.Graphics" || o.__type__ === "cc.Label" || o.__type__ === "cc.Button"));
   // 引用完整性（与 WardrobeFrame 段同判据）
   let tabDangling = 0;
   for (const o of tabObjs) {
-    for (const key of ["_prefab", "__prefab", "node", "_parent"]) if (o[key] && !(Number.isInteger(o[key].__id__) && o[key].__id__ >= 0 && o[key].__id__ < tabObjs.length)) tabDangling += 1;
+    for (const key of ["_prefab", "__prefab", "node", "_parent", "_target"]) if (o[key] && !(Number.isInteger(o[key].__id__) && o[key].__id__ >= 0 && o[key].__id__ < tabObjs.length)) tabDangling += 1;
     for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) tabDangling += o[key].filter((r) => !(Number.isInteger(r.__id__) && r.__id__ >= 0 && r.__id__ < tabObjs.length)).length;
   }
   check("TabStrip prefab 无 dangling __id__ 引用", tabDangling === 0, `${tabDangling} 处`);
   const tabCompObj = tabObjs.find((o) => o.__type__ === tabCompType);
   check("TabStrip 组件反指根节点", tabCompObj && tabObjs[tabCompObj.node.__id__]?._name === "TabStrip");
-  // 组件 API：静态注入 + build 建项 + paint 重画选中态；几何/配色全是 @property（不锁 token 值，#1359 口径）
-  check("TabStrip 组件含静态注入与 build/paint API", /static setPrefab/.test(tabComponent) && /public build</.test(tabComponent) && /public paint</.test(tabComponent) && /destroyAllChildren/.test(tabComponent));
-  check("TabStrip 配色缺省从 token 取（不写裸 RGB）", /T\.gold\[3\]\.clone\(\)/.test(tabComponent) && /T\.text\.onGold\.clone\(\)/.test(tabComponent) && /T\.surface\.input\.clone\(\)/.test(tabComponent));
-  check("TabStrip 页签接线：点击音 + 拦穿透", /SoundManager\.bindClick/.test(tabComponent) && /blockClickThrough/.test(tabComponent));
+  // #1422：TabStrip 引用 TabItem.prefab（uuid 与 meta 一致），样式字段下沉 TabItem
+  const tabItemMeta = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab.meta"));
+  check("TabStrip 组件带 tabItemPrefab 引用且 uuid == TabItem meta", tabCompObj?.tabItemPrefab?.__uuid__ === tabItemMeta.uuid);
+  check("TabStrip 组件只剩条级几何（配色已下沉）", /public gap/.test(tabComponent) && /public tabItemPrefab/.test(tabComponent) && !/activeFill|idleBorder|fontSize/.test(tabComponent));
+  check("TabStrip build 缺引用时抛错暴露", /TabStrip\.prefab 未引用 TabItem\.prefab/.test(tabComponent));
+  // #1417 接线：Game 注入 + 场景绑定 + 引擎分支 + 初始首绘
   check("Game 有 tabStripPrefab @property 并注入", /tabStripPrefab: Prefab \| null = null;/.test(game) && /TabStrip\.setPrefab\(this\.tabStripPrefab\)/.test(game));
   check("场景绑定 TabStrip prefab uuid == meta", new RegExp(`"tabStripPrefab": \\{\\s*"__uuid__": "${tabPrefabMeta.uuid}"`).test(sceneText));
-  // 引擎分支：config.tabStripPrefab 的弹窗走 prefab，其余走 tab-kit；初始选中态有首绘
   check("引擎按 tabStripPrefab 分支", /TabStrip\.getPrefab\(\)/.test(engine) && /instantiate\(prefab\)/.test(engine) && /createTabStrip\(dialog/.test(engine));
-  check("引擎未注入时抛错暴露（不留代码兜底）", /TabStrip\.prefab 未注入/.test(engine));
   check("页签条根摆位取布局 columns 中点", /columns\[columns\.length - 1\]/.test(engine) && /layout\.tabs\.y/.test(engine));
   check("切页签重画走组件 paint / tab-kit 双路径", /this\.tabStrip\.paint\(tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes/.test(engine));
   check("初始选中态有首绘（#1406 漏项顺带修）", /this\.tabStrip\.paint\(this\.tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes, this\.tabLabels, wardrobeTabs, this\.tab/.test(engine));
   check("称号总览开 tabStripPrefab、元神总览保持 tab-kit", /tabStripPrefab: true/.test(titleDialog) && !/tabStripPrefab/.test(soulDialog));
+
+  // ── E2. 组件库基础件（#1422）：TabItem / ToneButton / GlassPanel ──
+  const tabItemMeta2 = JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta"));
+  const toneMeta = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab.meta"));
+  const toneCompMeta = JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta"));
+  const glassMeta = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab.meta"));
+  const glassCompMeta = JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta"));
+  const tabItemPrefab = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab"));
+  const tonePrefab = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab"));
+  const glassPrefab = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab"));
+  const tabItemSource = read("assets/ui/components/dialogs/TabItem.ts");
+  const toneSource = read("assets/ui/components/common/ToneButton.ts");
+  const glassSource = read("assets/ui/components/common/GlassPanel.ts");
+  /** 通用结构自检：无 dangling、PrefabInfo 数 == 节点数、CompPrefabInfo 数 == 组件数 */
+  const structOk = (name, objs) => {
+    const INFO = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);
+    const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
+    let bad = 0;
+    for (const o of objs) {
+      for (const key of ["_prefab", "__prefab", "node", "_parent", "_target"]) if (o[key] && !valid(o[key])) bad += 1;
+      for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) bad += o[key].filter((r) => !valid(r)).length;
+    }
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node").length;
+    const comps = objs.filter((o) => !INFO.has(o.__type__) && o.__type__ !== "cc.Prefab" && o.__type__ !== "cc.Node").length;
+    const okRefs = bad === 0 && objs.filter((o) => o.__type__ === "cc.PrefabInfo").length === nodes && objs.filter((o) => o.__type__ === "cc.CompPrefabInfo").length === comps;
+    return okRefs && objs.find((o) => o.__type__ === "cc.Node" && o._name === name) !== undefined;
+  };
+  check("TabItem.prefab 结构自检（root + Label 子件 + 信息对象全解析）", structOk("TabItem", tabItemPrefab));
+  check("ToneButton.prefab 结构自检（root + Graphics + Button + Label 子件）", structOk("ToneButton", tonePrefab) && tonePrefab.some((o) => o.__type__ === "cc.Graphics") && tonePrefab.some((o) => o.__type__ === "cc.Button" && o._transition === 3));
+  check("GlassPanel.prefab 结构自检（root + Graphics，无子件）", structOk("GlassPanel", glassPrefab) && glassPrefab.some((o) => o.__type__ === "cc.Graphics") && glassPrefab.filter((o) => o.__type__ === "cc.Node").length === 1);
+  // TabItem：单颗页签样式全在 @property（token 缺省），executeInEditMode 预览，setText/setActive 运行时接口
+  const tabItemType = compressUuid(tabItemMeta2.uuid);
+  check("TabItem 组件挂在 TabItem.prefab 根节点", tabItemPrefab.some((o) => o.__type__ === tabItemType && tabItemPrefab[o.node.__id__]?._name === "TabItem"));
+  check("TabItem 两态配色 @property 从 token 取（不写裸 RGB）", /T\.gold\[3\]\.clone\(\)/.test(tabItemSource) && /T\.text\.onGold\.clone\(\)/.test(tabItemSource) && /T\.surface\.input\.clone\(\)/.test(tabItemSource));
+  check("TabItem 编辑器预览与运行时接口", /executeInEditMode/.test(tabItemSource) && /public setText/.test(tabItemSource) && /public setActive/.test(tabItemSource) && /1px 描边在实机整条不渲染/.test(tabItemSource));
+  // ToneButton：tone 档位映射 buttonTone、四条 1px 边填充画、行为接线在 start
+  check("ToneButton 色调档位映射 buttonTone", /buttonTone\[this\.tone\]/.test(toneSource) && /public tone: ToneKey = "primary"/.test(toneSource) && /fillTopRatio/.test(toneSource));
+  check("ToneButton 绘制与行为接线齐全", /graphics\.rect\(-w \/ 2, h \/ 2 - bw, w, bw\)/.test(toneSource) && /SoundManager\.bindClick\(this\.node\)/.test(toneSource) && /blockClickThrough\(this\.node\)/.test(toneSource) && /executeInEditMode/.test(toneSource));
+  // GlassPanel：尺寸随 UITransform 重画、swallowClick 开关、token 缺省
+  check("GlassPanel 尺寸随 UITransform 重画 + 拦穿透开关", /protected update\(\)/.test(glassSource) && /public swallowClick: boolean = false/.test(glassSource) && /T\.surface\.sunken\.clone\(\)/.test(glassSource) && /T\.line\[1\]\.clone\(\)/.test(glassSource));
+  // Game 注入与场景绑定（两个新 prefab）
+  check("Game 有 toneButtonPrefab/glassPanelPrefab 并注入", /toneButtonPrefab: Prefab \| null = null;/.test(game) && /glassPanelPrefab: Prefab \| null = null;/.test(game) && /ToneButton\.setPrefab\(this\.toneButtonPrefab\)/.test(game) && /GlassPanel\.setPrefab\(this\.glassPanelPrefab\)/.test(game));
+  check("场景绑定两个组件库 prefab（uuid == meta）", new RegExp(`"toneButtonPrefab": \\{\\s*"__uuid__": "${toneMeta.uuid}"`).test(sceneText) && new RegExp(`"glassPanelPrefab": \\{\\s*"__uuid__": "${glassMeta.uuid}"`).test(sceneText));
+  // 引擎接线：两颗按钮走 ToneButton、中栏底走 GlassPanel、文案刷新走 setText
+  check("引擎双按钮/中栏底换组件库", /makeToneButton\("wardrobe_wear_button"/.test(engine) && /makeToneButton\("wardrobe_effective_button"/.test(engine) && /makeGlassPanel\("wardrobe_center"/.test(engine) && !/createToneButton|createGrowthCenter/.test(engine));
+  check("按钮文案刷新走 ToneButton.setText", /getComponent\(ToneButton\)/.test(engine) && /button\.setText/.test(engine));
+  check("引擎未注入组件库 prefab 时抛错暴露", /ToneButton\.prefab 未注入/.test(engine) && /GlassPanel\.prefab 未注入/.test(engine));
 
   // ── F. 反证法：名字写错必须拿到空匹配 ────────────────────────────
   const wrong = byName("WardrobeFrameX") || objs.find((o) => o.__type__ === "cc.Node" && o._name === "ListSlotX");
