@@ -23,6 +23,7 @@ import AchievementDialog from "../dialogs/AchievementDialog";
 import ChannelSelectDialog from "../dialogs/ChannelSelectDialog";
 import MailDialog from "../dialogs/MailDialog";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
+import WorldMapDialog from "../dialogs/WorldMapDialog";
 import type RoleDisplay from "../role/RoleDisplay";
 
 /**
@@ -62,6 +63,8 @@ export default class SmallMap extends Node {
   private roleDisplay: RoleDisplay;
   /** 小地图弹窗（整图预览：左键点击寻路 / 右键点击传送；由本组件驱动点位刷新） */
   private mapPreviewDialog: MapPreviewDialog;
+  /** 世界地图总览（#1423）：rail「世界」入口；点当前图节点时转开本图预览 */
+  private worldMapDialog: WorldMapDialog;
   /** 公告板弹窗（左侧「公告」入口打开；它的未读数回调驱动入口红点） */
   private announcementDialog: AnnouncementBoardDialog;
   /**
@@ -110,6 +113,11 @@ export default class SmallMap extends Node {
     super("small_map");
     this.roleDisplay = roleDisplay;
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay);
+    // 世界地图总览：点「当前所在图」节点先关总览再开本图预览（两窗不叠）
+    this.worldMapDialog = new WorldMapDialog(() => {
+      this.worldMapDialog.close();
+      this.mapPreviewDialog.open();
+    });
     // 公告板自己拉公告；未读数变化通过回调回到这里（红点长什么样是 HUD 的事）
     this.announcementDialog = new AnnouncementBoardDialog((unread) => this.setAnnouncementUnread(unread));
     if (!prefab) {
@@ -148,9 +156,14 @@ export default class SmallMap extends Node {
     void this.refreshMailUnread();
   }
 
-  /** 打开小地图弹窗（整图预览：左键寻路 / 右键传送） */
-  private openMapPreviewDialog() {
-    this.mapPreviewDialog.open();
+  /** 打开世界地图总览（#1423：三主城全图；本图预览由总览里点当前图节点进入） */
+  private openWorldMapDialog() {
+    this.worldMapDialog.open();
+  }
+
+  /** M 键开关世界地图总览（Game 全局监听转发；重复触发即关闭，与点击同一条路） */
+  toggleWorldMap() {
+    this.openWorldMapDialog();
   }
 
   /** 打开公告板（入口在邮件面板里：消息中心 > 公告） */
@@ -227,7 +240,7 @@ export default class SmallMap extends Node {
     // 「成就」打开成就面板、「邮件」打开消息中心（邮件 + 公告入口，见 mailDialog）；config/sound 暂为占位
     layout.entries.forEach((key) => {
       const button = this.createRailButton(entryPrefab, key);
-      if (key === "world") bindPointerAction(button, () => this.openMapPreviewDialog(), this);
+      if (key === "world") bindPointerAction(button, () => this.openWorldMapDialog(), this);
       if (key === "channel") bindPointerAction(button, () => this.openChannelSelect(), this);
       if (key === "ranking") bindPointerAction(button, () => this.leaderboardDialog.open(), this);
       if (key === "achievement") bindPointerAction(button, () => this.achievementDialog.open(), this);
@@ -323,7 +336,7 @@ export default class SmallMap extends Node {
     // 内暗角（稿 .vign：inset 26px 黑 .75）：盖在点位之上，边缘渐暗 —— 层叠描边近似
     anchor.addChild(GameUiHelper.createSmallMapVignette("small_map_vignette", new Vec2(), layout.contentSize, view.vignette));
     // 点击地图区域打开小地图弹窗（整图预览：左键寻路 / 右键传送）；点位层盖在底图上，点击由它接收
-    bindPointerAction(this.dotsGraphics.node, () => this.openMapPreviewDialog(), this);
+    bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
   }
 
   //#endregion
