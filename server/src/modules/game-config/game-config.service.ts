@@ -1125,6 +1125,7 @@ export class GameConfigService {
         to_map_id: dto.toMapId,
         style: dto.style ?? "solid",
         updated_at: Date.now(),
+        curve: 0,
       },
     );
     const dup = this.worldMap
@@ -1137,13 +1138,20 @@ export class GameConfigService {
     return WorldMapEdgeDto.from(this.worldMap.edgeByKey(newId)!);
   }
 
-  /** 改线型（实线 ↔ 虚线） */
+  /** 改连线（#1495：线型与弧度各自独立，至少给一个） */
   updateWorldMapEdge(id: number, dto: UpdateWorldMapEdgeDto): WorldMapEdgeDto {
     const existing = this.worldMap.edgeByKey(id);
     if (!existing) {
       throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
     }
-    this.worldMap.updateEdgeStyle(id, dto.style, Date.now());
+    const patch: { style?: string; curve?: number } = {};
+    if (dto.style !== undefined) patch.style = dto.style;
+    // `curve = 0` 是合法值（拉回直线），不能写成真值判断
+    if (typeof dto.curve === "number" && Number.isFinite(dto.curve)) patch.curve = dto.curve;
+    if (patch.style === undefined && patch.curve === undefined) {
+      throw new BizException(BizCode.PARAM_INVALID, "改连线至少要给一个字段（线型或弧度）");
+    }
+    this.worldMap.updateEdge(id, patch, Date.now());
     return WorldMapEdgeDto.from(this.worldMap.edgeByKey(id)!);
   }
 
@@ -2386,9 +2394,12 @@ function reconcileTierWeights(weights: number[], tierCount: number, fallback: nu
 
 /**
  * 连线两端归一化（#1470）：线是无向的，统一按字典序把较小的一端存进 from_map_id ——
- * A→B 与 B→A 共用同一把唯一索引 key，重复连线与查重都在归一化后的形状上进行
+ * A→B 与 B→A 共用同一把唯一索引 key，重复连线与查重都在归一化后的形状上进行。
+ *
+ * **弧度要跟着翻**（#1495）：`curve` 的正负是相对「from→to 的左手法线」定义的，
+ * 交换两端等于把方向反过来 —— 符号不翻，同一条线换个方向连就跑到另一侧去了。
  */
 function normalizeEdge(row: WorldMapEdgeRow): WorldMapEdgeRow {
   if (row.from_map_id <= row.to_map_id) return row;
-  return { ...row, from_map_id: row.to_map_id, to_map_id: row.from_map_id };
+  return { ...row, from_map_id: row.to_map_id, to_map_id: row.from_map_id, curve: -(row.curve ?? 0) };
 }

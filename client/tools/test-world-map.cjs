@@ -1,13 +1,18 @@
 #!/usr/bin/env node
 /**
- * 世界地图守点（#1423 立；#1470 节点与连线改快照下发后收口）
+ * 世界地图守点（#1423 立；#1470 节点与连线改快照下发后收口；#1495 补坐标口径与弧度）
  *
  * 校验四个层面：
  * A. 配置驱动：worldMapLayout 硬编码 62 图节点清单已退役；弹窗节点 / 连线读快照
- *    `worldMapNodes` / `worldMapEdges`（实 / 虚两种线型都画）；契约清单带这两段
+ *    `worldMapNodes` / `worldMapEdges`（实 / 虚两种线型都画）；契约清单带这两段；
+ *    坐标换算统一走 `toAreaPoint`（不许手写 `H/2 - y` —— 那是上下镜像的根因）；
+ *    弧度链路（控制点 / 采样 / 沿弧切段）与管理端 `<path>` 编织在位
  * B. 服务端改名：MAP_DEFAULTS 62 条新名与 config-sync.sql 出厂一致；oneoff 脚本在位
  * C. 接线：SmallMap rail「world」→ WorldMapDialog / M 键注册与摘除 / openPreview 先关总览再开预览
  * D. 组件形状：一节点一渲染组件（#1394 教训）/ BaseDialog 登记（ESC 可关）/ 当前图节点转预览
+ *
+ * 换算与曲线的**几何关系**（角点映射 / 法线方向 / 弧长切段）由 `test-world-map-geometry.cjs`
+ * 直接编译真实纯函数断言；本文件只管「组件有没有用那条唯一的路」。
  */
 "use strict";
 
@@ -49,6 +54,22 @@ try {
     /key: "worldMapNodes"/.test(gameCfgSrc) && /key: "worldMapEdges"/.test(gameCfgSrc));
   check("apply-snapshot 落 worldMap 两段",
     /applyWorldMapRows\(snapshot\.worldMapNodes, snapshot\.worldMapEdges\)/.test(read("assets/configs/apply-snapshot.ts")));
+
+  // #1495：坐标换算只有一条路 —— 三处（连线端点 / 节点 / 选中圈）都必须走 toAreaPoint，
+  // 且组件里不许再出现「entry.y 参与加减」（手写翻转公式的指纹）。
+  // 为什么查调用点数而不是查公式文本：把 `H/2 - y` 换个写法（`280 - entry.y`）就绕过了文本匹配，
+  // 但绕不过「三处都用同一个函数」——实测改一处回手写，这条必红。
+  const areaPointCalls = (dialogSrc.match(/toAreaPoint\(/g) ?? []).length;
+  check("弹窗三处坐标换算都走 toAreaPoint（连线端点 / 节点 / 选中圈）", areaPointCalls >= 3, `实际 ${areaPointCalls} 处`);
+  check("组件里不再手写 entry.y 的翻转运算", !/[+-]\s*entry\.y/.test(dialogSrc));
+  // #1495：弧度链路三件套（控制点 → 采样 → 沿弧切段）都得在，少一件弧线就画不出来
+  check("连线弧度走 worldMapCurve（控制点 + 采样 + 切段）",
+    /edgeControlPoint\(/.test(dialogSrc) && /sampleQuadratic\(/.test(dialogSrc) && /dashSegments\(/.test(dialogSrc));
+  // #1495：管理端连线用 <path>（二次贝塞尔）+ 中点控制柄；退回 <line> 弧度就没法画。
+  // 注意网格用的是 <line>，所以只能查验「连线路径走 edgePath」，不能断言全文没有 line 标签。
+  const worldMapPageSrc = read("../admin/src/pages/WorldMapPage.tsx");
+  check("管理端连线走 edgePath（可画弧）+ 有弧度控制柄",
+    /d=\{edgePath\(/.test(worldMapPageSrc) && /startCurveDrag/.test(worldMapPageSrc));
 
   //#endregion
 
@@ -154,6 +175,11 @@ try {
     if (fakeLabel.get(Number(m[1])) !== undefined && fakeLabel.get(Number(m[1])) !== m[2]) fakeDiffs++;
   }
   check("反证：构造差异时差异数 > 0", fakeDiffs >= 1);
+
+  // 反证 4：把手写翻转公式塞回组件，A 段那条「不手写 entry.y 翻转」必须红
+  // （断言本体是 `!hasFlippedY`，所以这里验证 hasFlippedY 为 true —— 即断言会失败）
+  const fakeDialog = dialogSrc + "\nconst bad = 280 - entry.y;\n";
+  check("反证：组件里混回 entry.y 翻转运算时「不手写」断言必红", /[+-]\s*entry\.y/.test(fakeDialog));
 
   //#endregion
 } catch (error) {

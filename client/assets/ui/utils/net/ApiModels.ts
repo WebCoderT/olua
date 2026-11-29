@@ -6092,6 +6092,10 @@ export type WorldMapEdge = {
    */
   style: "solid" | "dashed";
   /**
+   * 弧度（#1495）：二次贝塞尔控制点相对连线中点的垂直偏移（画布单位，正 = 沿 fromMapId→toMapId 的左手侧），0 = 直线
+   */
+  curve: number;
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
@@ -6151,9 +6155,13 @@ export type CreateWorldMapEdge = {
 
 export type UpdateWorldMapEdge = {
   /**
-   * 线型
+   * 线型（不传则不改）
    */
-  style: "solid" | "dashed";
+  style?: "solid" | "dashed";
+  /**
+   * 弧度（不传则不改）：控制点相对中点的垂直偏移，0 = 直线，绝对值 ≤ 400
+   */
+  curve?: number;
 };
 
 export type RemoveWorldMapEdgeResult = {
@@ -8053,11 +8061,11 @@ export type GameConfigSnapshot = {
    */
   maps: MapConfig[];
   /**
-   * 世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— 没摆的图不进世界地图；画布逻辑坐标 760×470（原点左上、y 轴向上）
+   * 世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— 没摆的图不进世界地图；画布逻辑坐标 760×560（原点左上、y 轴向上）
    */
   worldMapNodes: WorldMapNode[];
   /**
-   * 世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种
+   * 世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种；`curve` = 弧度（控制点相对中点的垂直偏移，0 = 直线，#1495）
    */
   worldMapEdges: WorldMapEdge[];
   /**

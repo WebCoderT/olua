@@ -10,15 +10,30 @@
  * **地图名不在这里** —— 名字与等级的真相是服务端 maps 表（配置快照下发，
  * 运营在管理端改），运行时经 mapLabelOf / mapLevel 取。
  *
- * 坐标系：稿 27 SVG viewBox 760×560 换算为 Cocos 坐标（x-380，y 翻转为 280-y），
- * 原点 = 地图区中心；地图区在弹窗内的摆位见 mapArea。快照摆位是「原点左上、
- * y 轴向上」的 760×560 画布坐标（与地图世界坐标同一惯例），绘制时按上式换算。
+ * 坐标系：快照摆位是「原点左上、**y 轴向上**」的 760×560 画布坐标（管理端写库口径，
+ * 与地图世界坐标同一惯例）；弹窗画域是「原点 = 地图区中心、y 轴同样向上」——
+ * 两者只差半格平移，**不做翻转**，换算统一走 `toAreaPoint`（#1495）。
+ * 地图区在弹窗内的摆位见 mapArea。
  */
 import { Color, Size, Vec2 } from "cc";
 import { T } from "./tokens";
 
 /** 稿 27 SVG viewBox 尺寸（节点坐标的参照系；地图区按此等比绘制） */
 export const worldMapView = { width: 760, height: 560 };
+
+/**
+ * 快照画布坐标 → 弹窗地图区局部坐标（#1495，唯一换算入口）
+ *
+ * 快照口径：760×560、原点左上、**y 轴向上**（管理端 `toCanvasPoint` 写库时翻出来的，
+ * 库里的 y 越大越靠上）。画域口径：原点 = 地图区中心、y 轴同样向上。
+ * 所以只需要 `x - W/2` / `y - H/2` 平移半格。
+ *
+ * **别写成 `H/2 - y`**：#1470 初版就是那么写的（把它当屏幕坐标了），结果整张世界地图
+ * 上下镜像 —— 管理端摆在上方的图，客户端画在下方（2026-11-30 用户报「像是相反的」）。
+ */
+export function toAreaPoint(x: number, y: number): Vec2 {
+  return new Vec2(x - worldMapView.width / 2, y - worldMapView.height / 2);
+}
 
 export const worldMapLayout = {
   name: "world_map_dialog",
@@ -29,8 +44,23 @@ export const worldMapLayout = {
   mapArea: { name: "world_map_area", position: new Vec2(-104, -6), size: new Size(760, 560) },
   side: { name: "world_map_side", position: new Vec2(396, -6), size: new Size(192, 560) },
 
-  /** 连线样式（#1470）：实线照画、虚线用 dash/gap 断续；线色与宽度实/虚共用 */
-  route: { color: new Color(194, 146, 69, 66), dash: 4, gap: 4 },
+  /**
+   * 连线样式（#1470）：实线照画、虚线用 dash/gap 断续；线色与宽度实/虚共用。
+   *
+   * 亮度是 #1495 调过的：设计稿 27 里这条线是**装饰性路线**（`.route` rgba(194,146,69,.26)
+   * + 1px），现在它承载的是运营画的传送关系，26% / 1px 在深底上和背景融成一片（用户报
+   * 「客户端看不到线」）。色相不动，alpha 66→132、线宽 1→1.6，`width` 提成配置项。
+   */
+  route: { color: new Color(194, 146, 69, 132), width: 1.6, dash: 5, gap: 4 },
+
+  /**
+   * 曲线弧度（#1495）：连线可以拖成二次贝塞尔，`curve` 是**控制点相对中点的垂直偏移**
+   * （画布单位，正 = 沿 a→b 方向的左手侧），0 = 直线。
+   *
+   * `sampleStep` 只是虚线切段的离散精度（越小越圆滑、顶点越多）—— 客户端不做范围校验，
+   * 弧度上限在服务端（`WORLD_MAP_EDGE_CURVE_LIMIT`）与管理端拖拽臂长里。
+   */
+  curve: { sampleStep: 6 },
 
   /** 节点样式 */
   node: {

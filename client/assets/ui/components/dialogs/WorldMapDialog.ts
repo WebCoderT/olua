@@ -18,7 +18,8 @@
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
 import { Color, Graphics, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
-import { worldMapLayout, worldMapView } from "../../../configs/layout/worldMap";
+import { toAreaPoint, worldMapLayout } from "../../../configs/layout/worldMap";
+import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { dialogFootLayout } from "../../../configs/layout/dialogs/frame";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
 import StorageManager from "../../core/StorageManager";
@@ -91,43 +92,45 @@ export default class WorldMapDialog extends BaseDialog {
     this.buildSide(dialog);
   }
 
-  /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层） */
+  /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层）。
+   *  #1495：`curve` 非 0 时走二次贝塞尔（控制点 = 中点 + 法线 × curve，公式在 worldMapCurve），
+   *  虚线沿曲线按弧长切段（以前按两点直线距离切，曲线上会跨过弧顶）。 */
   private paintRoute(area: Node) {
-    const { color, dash, gap } = worldMapLayout.route;
+    const { color, width, dash, gap } = worldMapLayout.route;
+    const { sampleStep } = worldMapLayout.curve;
     const layer = new Node("world_map_route");
     layer.addComponent(UITransform);
     const g = layer.addComponent(Graphics);
     g.strokeColor = color;
-    g.lineWidth = 1;
+    g.lineWidth = width;
     const positionOf = new Map(worldMapNodes.map((n) => [n.mapId, n]));
     const centerOf = (mapId: string) => {
       const node = positionOf.get(mapId);
       if (!node) return null;
-      // 快照口径 = 原点左上、y 轴向上（760×560）；弹窗画域 = 原点中心、y 向上 —— 平移半格即可
-      return new Vec2(node.x - worldMapView.width / 2, worldMapView.height / 2 - node.y);
+      return toAreaPoint(node.x, node.y);
     };
     for (const edge of worldMapEdges) {
       const a = centerOf(edge.fromMapId);
       const b = centerOf(edge.toMapId);
       if (!a || !b) continue; // 端点没画出来（理论不可达，服务端保证两端都有节点）：少画一条线比崩好
+      const curve = edge.curve ?? 0;
+      const control = edgeControlPoint(a, b, curve);
       if (edge.style === "solid") {
-        // 实线：一笔到底
+        // 实线：一笔到底（有弧度就贝塞尔）
         g.moveTo(a.x, a.y);
-        g.lineTo(b.x, b.y);
+        if (curve) g.quadraticCurveTo(control.x, control.y, b.x, b.y);
+        else g.lineTo(b.x, b.y);
         g.stroke();
         continue;
       }
       if (edge.style === "dashed") {
-        const dist = Vec2.distance(a, b);
-        const dir = new Vec2(b.x - a.x, b.y - a.y).normalize();
-        let walked = 0;
-        while (walked < dist) {
-          const segEnd = Math.min(walked + dash, dist);
-          g.moveTo(a.x + dir.x * walked, a.y + dir.y * walked);
-          g.lineTo(a.x + dir.x * segEnd, a.y + dir.y * segEnd);
-          g.stroke();
-          walked = segEnd + gap;
+        // 虚线：先离散成折线（直线就是两点），再按弧长切段
+        const points = curve ? sampleQuadratic(a, control, b, sampleStep) : [a, b];
+        for (const [from, to] of dashSegments(points, dash, gap)) {
+          g.moveTo(from.x, from.y);
+          g.lineTo(to.x, to.y);
         }
+        g.stroke();
         continue;
       }
     }
@@ -145,9 +148,10 @@ export default class WorldMapDialog extends BaseDialog {
       // 主城样式 = 安全图（type "0"，#1177 起类型码的字面量口径）；Boss（"2"）走高段朱红
       const isAnchor = mapType === "0";
       const isBoss = mapType === "2";
-      // 快照画布坐标（原点左上、y 轴向上）→ 弹窗画域中心原点
-      const x = entry.x - worldMapView.width / 2;
-      const y = worldMapView.height / 2 - entry.y;
+      // 快照画布坐标（原点左上、y 轴向上）→ 弹窗画域（平移半格，不翻转 —— toAreaPoint）
+      const local = toAreaPoint(entry.x, entry.y);
+      const x = local.x;
+      const y = local.y;
       const level = info?.level ?? 0;
       const locked = mapLevelLocked(level, roleLevel);
 
@@ -329,7 +333,8 @@ export default class WorldMapDialog extends BaseDialog {
     if (this.selectedMarker && this.selectedMarker.isValid) this.selectedMarker.destroy();
     const marker = new Node(`${mapId}_selected`);
     marker.addComponent(UITransform);
-    marker.setPosition(new Vec3(entry.x - worldMapView.width / 2, worldMapView.height / 2 - entry.y, 1));
+    const local = toAreaPoint(entry.x, entry.y);
+    marker.setPosition(new Vec3(local.x, local.y, 1));
     const g = marker.addComponent(Graphics);
     g.circle(0, 0, worldMapLayout.node.fieldRadius + 4);
     g.strokeColor = worldMapLayout.node.selectedColor;

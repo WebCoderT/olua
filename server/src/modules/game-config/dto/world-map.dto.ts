@@ -12,6 +12,14 @@ export const WORLD_MAP_EDGE_STYLES = ["solid", "dashed"] as const;
 /** map_id 长度上限（与传送点 / 通用图引用同一档） */
 export const WORLD_MAP_ID_MAX = 64;
 
+/**
+ * 弧度上限（画布单位，绝对值）
+ *
+ * 只是防呆：画布 760×560，控制点偏出 ±400 已经绕到画布外，运营也不会那么拖。
+ * 管理端 `WorldMapPage` 的 `CURVE_LIMIT` 是同值镜像（拖拽臂长在那边先钳一次）。
+ */
+export const WORLD_MAP_EDGE_CURVE_LIMIT = 400;
+
 /** 管理端看到的画布节点 */
 export class WorldMapNodeDto {
   @ApiProperty({ description: "摆上画布的图（maps.map_id）" })
@@ -50,6 +58,12 @@ export class WorldMapEdgeDto {
   @ApiProperty({ description: "线型：solid 实线 / dashed 虚线", enum: WORLD_MAP_EDGE_STYLES })
   style: string;
 
+  @ApiProperty({
+    description:
+      "弧度（#1495）：二次贝塞尔控制点相对连线中点的垂直偏移（画布单位，正 = 沿 fromMapId→toMapId 的左手侧），0 = 直线",
+  })
+  curve: number;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -59,6 +73,7 @@ export class WorldMapEdgeDto {
     dto.fromMapId = row.from_map_id;
     dto.toMapId = row.to_map_id;
     dto.style = row.style;
+    dto.curve = row.curve ?? 0;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -108,11 +123,26 @@ export class CreateWorldMapEdgeDto {
   style?: string;
 }
 
-/** 改连线线型入参（部分更新：只给线型） */
+/**
+ * 改连线入参（#1495：部分更新，`style` / `curve` 各自独立，至少给一个）
+ *
+ * 两个字段都必须 `@IsOptional` —— 管理端「拖弧度」只发 curve，「切线型」只发 style，
+ * 任何一方强制必填都会逼调用方回传一个它并不想改的值（回传就会覆盖别人的并发修改）。
+ */
 export class UpdateWorldMapEdgeDto {
-  @ApiProperty({ description: "线型", enum: WORLD_MAP_EDGE_STYLES })
+  @ApiPropertyOptional({ description: "线型（不传则不改）", enum: WORLD_MAP_EDGE_STYLES })
+  @IsOptional()
   @IsIn(WORLD_MAP_EDGE_STYLES, { message: "线型只能是 solid（实线）或 dashed（虚线）" })
-  style: string;
+  style?: string;
+
+  @ApiPropertyOptional({
+    description: `弧度（不传则不改）：控制点相对中点的垂直偏移，0 = 直线，绝对值 ≤ ${WORLD_MAP_EDGE_CURVE_LIMIT}`,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "弧度必须是数字" })
+  @Min(-WORLD_MAP_EDGE_CURVE_LIMIT, { message: `弧度不能小于 -${WORLD_MAP_EDGE_CURVE_LIMIT}` })
+  @Max(WORLD_MAP_EDGE_CURVE_LIMIT, { message: `弧度不能大于 ${WORLD_MAP_EDGE_CURVE_LIMIT}` })
+  curve?: number;
 }
 
 /** 删除节点结果（连带删掉的连线数一起报，方便前端刷新） */
