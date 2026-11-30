@@ -21,8 +21,8 @@ import { markClickThrough } from "../../utils/input/UiHit";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
 import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
-import { borders, resolveEquipmentBorder } from "../../../configs/border";
-import { detailBackgrounds, resolveEquipmentDetailBackground } from "../../../configs/background";
+import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
+import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import type { AppearanceEffect } from "../../../types/appearance";
 import { getEquipmentLightKey, lights } from "../../../configs/light";
 import { BagCellMeta, getStackBadge, StackBadge } from "../../../configs/items";
@@ -302,7 +302,7 @@ export function createGoodStackBadge(badge: StackBadge) {
   /**
    * 给物品图标挂上装备边框（仅装备有；前后缀 → 边框的映射与特殊装备的自定义表在 configs/border）
    *
-   * 边框是循环播放的图集帧动画（resources/borders），挂在物品图标节点上、画在图标之上；
+   * 边框是循环播放的图集帧动画（resources/effect/border），挂在物品图标节点上、画在图标之上；
    * 各边框图集的原始尺寸不一（6 个尺寸家族），帧加载完成后按首帧原始宽高把节点缩进统一的外框
    * （equipmentBorderLayout.size，contain 保持各自宽高比），再交给 playLoopAtlas 循环播放
    *
@@ -312,7 +312,7 @@ export function createGoodStackBadge(badge: StackBadge) {
 export function applyEquipmentBorder(icon: Node, good: Goods) {
     if (!isEquipment(good)) return;
     const resolved = resolveEquipmentBorder(good);
-    const resource = resolved ? borders.get(resolved.key) : null;
+    const resource = resolved ? borderResource(resolved.key) : null;
     if (!resource || !resolved) return;
     const border = createEquipmentBorder(resolved.key);
     icon.addChild(border);
@@ -401,7 +401,7 @@ export function applyBackgroundEffect(node: Node, effect: AppearanceEffect, pane
 export function createEquipmentDetailBackground(dialog: Node, good: Goods): { node: Node; effect: AppearanceEffect; ratio: { value: number } } | null {
     if (!isEquipment(good)) return null;
     const resolved = resolveEquipmentDetailBackground(good);
-    const resource = resolved ? detailBackgrounds.get(resolved.key) : null;
+    const resource = resolved ? detailBackgroundResource(resolved.key) : null;
     if (!resource || !resolved) return null;
     const node = UiHelper.createSprite(`${equipmentDetailBackgroundLayout.namePrefix}${resolved.key}`, "", new Vec2(), goodDetailLayout.size);
     node.getComponent(Sprite)!.sizeMode = Sprite.SizeMode.CUSTOM;

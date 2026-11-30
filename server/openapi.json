@@ -33146,7 +33146,7 @@
           },
           "key": {
             "type": "string",
-            "description": "边框 / 背景 key（客户端资源清单里的编号）",
+            "description": "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）",
             "example": "border-30123"
           },
           "effect": {
@@ -34273,7 +34273,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "边框 / 背景 key（客户端资源清单里的编号）",
+            "description": "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）",
             "example": "border-30123"
           },
           "effect": {

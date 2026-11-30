@@ -8019,7 +8019,7 @@ export type AppearanceAssignment = {
    */
   suffix: number;
   /**
-   * 边框 / 背景 key（客户端资源清单里的编号）
+   * 边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）
    */
   key: string;
   /**
@@ -8731,7 +8731,7 @@ export type UpdateGuideSteps = {
 
 export type AppearanceItem = {
   /**
-   * 边框 / 背景 key（客户端资源清单里的编号）
+   * 边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）
    */
   key: string;
   /**
