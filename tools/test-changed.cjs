@@ -147,7 +147,6 @@ function buildPlan(files) {
       if (rel.startsWith("client/assets/configs/")) {
         // 配置表是三端共享数据的源头：数据漂移审计必须跑
         plan.audits.add("audit-shared-data");
-        plan.audits.add("audit-equip-align-catalog");
       }
       if (rel.startsWith("client/tools/test-")) {
         plan.clientTests.add(path.basename(rel, ".cjs"));

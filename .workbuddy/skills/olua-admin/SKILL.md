@@ -228,10 +228,15 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 不是「表单页」也不是「配置页」：它把一批**图片按语义叠在一张 canvas 上**给人眼比对，再把结果导出成
 配置。形状与纪律都跟前面几节不同：
 
-- **数据从哪来**：客户端的 `configs`（管理端 import 不了那些 .ts，它们 `import { Vec2 } from "cc"`）→
-  `tools/gen-equip-align-catalog.cjs` 用 cc 垫片 + tsc 编译出值，快照成
-  `admin/src/data/equip-align.catalog.json`。**这是派生清单，不手改**；`audit-equip-align-catalog.cjs`
-  重生成后逐字节比对（清单过期 = 页面拿旧值给你调、导出写回，第二次悄悄覆盖第一次）。
+- **数据从哪来**（#1614 起）：**`equipments` 表**。工作台清单 = `GET /admin/equipments?slot=cloth|weapon`
+  （`equipAlign/equipment-source.ts`，按页拉满；DTO 已含全部几何列），出厂几何 = 行上的
+  `out_scale` / `out_positions` / `in_pos_x` / `in_pos_y` / `in_scale_x` / `in_scale_y`。
+  所以「新建一件装备 → 工作台立刻能调」，**不需要任何生成器**。
+  静态 `admin/src/data/equip-align.catalog.json` 只剩三样客户端常量：`directions` / `body` / `inShow`，
+  加 `role`（裸模不是装备，库里没有对应行 —— 出厂值来自客户端 `configs/role.ts`）。
+  ⚠️ 历史坑：那份清单以前还带 `clothes` / `weapons` 两段（由已删除的
+  `tools/gen-equip-align-catalog.cjs` 生成），与库脱节到「库里 2 件、清单 31 件、交集 0」，
+  新建的装备一件都调不到。别再往静态文件里加装备清单。
 - **几何必须与游戏同一套语义**：节点框 = `spriteSourceSize`（锚点居中），内容 = `textureRect`，
   内容中心 = 节点中心 + `spriteOffset·scale`（plist 与引擎 `SpriteFrame.offset` 同号同值、y 向上），
   屏幕 y 向下取反。页面自己发明第二种摆法 = 「页面调好了、游戏里歪」。
@@ -247,15 +252,16 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 - **保存直连服务端**（#513）：位置存 `equip_aligns`（`PUT /admin/equip-aligns/:id` 整份覆盖、
   `DELETE` = 回到出厂值且**幂等**），客户端进游戏拉 `GET /game-config/equip-align` 后按 id 覆盖本地几何。
   所以流程是**调 → 保存 → 刷新客户端**，不需要重新打包。
-- **三份数据的优先级**：页面临时改动（localStorage）> 服务端已保存 > `catalog.json`（出厂值）。
+- **三份数据的优先级**：页面临时改动（localStorage）> 服务端已保存 > **`equipments` 行的几何列**（出厂值）。
   少了中间那层，第二次进页面会把上次调好的位置当成没调过；`baseOf(item) = saved[id] ?? item.base`
   是页面里唯一的基线来源（`equipAlign/saved.ts` 的 `useAlignStore`）。
 - **`fetch` 只有两个口子**：`equipAlign/assets.ts`（读静态素材 plist/png）与 `equipAlign/saved.ts`
   （走生成的 `equipAlignsApi`）。`audit-api-hardcode` 按文件放行，页面里直接写 fetch 会被判成
   「请求绕开 `http.ts`」。
-- **导出 JSON 只剩一个用途**：备份 / 把定稿烧进出厂配置（`tools/apply-equip-align.cjs` 写
-  `client/assets/configs`，只改几何字段、注释缩进保留、2 位小数）。**它不是主流程** ——
-  别再把「导出再跑脚本」写进用户文档。页面只改配置，**不碰角色存档**。
+- **导出 JSON 只剩一个用途**：备份 / 换台机器导入草稿。它**不再写回出厂配置** ——
+  `equipments` 行就是出厂值，客户端也没有第二份装备几何可写；`tools/apply-equip-align.cjs`
+  现在只有 `role:` 那半边有效（`cloth:` / `weapon:` 会落进「找不到」名单）。
+  **它不是主流程** —— 别再把「导出再跑脚本」写进用户文档。页面只改配置，**不碰角色存档**。
 - **审计目标类型是派生来的**：`common/decorators/audit-target.decorator.ts` 的
   `AUDIT_TARGET_TYPES` 是唯一来源，`@AuditTarget` 的类型与查询筛选的 `@IsIn` 都从它推导 ——
   加新类型只改那个数组（曾经两处各写一份，查询侧停在 5 种，后面全筛不出来）。
