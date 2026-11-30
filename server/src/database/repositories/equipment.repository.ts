@@ -148,14 +148,9 @@ export class EquipmentRepository {
 
   // —— 槽位表（#603 第九域）——
 
-  /** seed 一个槽位（已存在则跳过，运营改过的名字/底图不会被配置更新覆盖） */
-  seedSlot(row: EquipmentSlotRow): void {
-    this.db.run(
-      `INSERT OR IGNORE INTO equipment_slots (key, label, image_src, position, sort_order, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [row.key, row.label, row.image_src, row.position, row.sort_order, row.updated_at],
-    );
-  }
+  // 槽位的「补缺行」在 `DatabaseService.seedEquipmentSlots`（它跑在仓储可用之前，
+  // 与其余出厂 seed 同一处，用裸 SQL）。这里刻意不留一个同义的 seedSlot —— 两份
+  // seed 写法只会让「到底谁负责补」再模糊一次（空表一直 0 行就是这么来的）。
 
   /** 全量槽位（按 sort_order 升序 —— 顺序即角色弹窗排列与背包整理序） */
   listSlots(): EquipmentSlotRow[] {

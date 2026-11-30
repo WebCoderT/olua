@@ -640,7 +640,7 @@ export class EquipmentSlotDto {
   }
 }
 
-/** 编辑槽位入参（**部分更新**；顺序不开放编辑 —— 它是 `EQUIPMENT_SLOT_SEEDS` 的书写序） */
+/** 编辑槽位入参（**部分更新**；顺序不开放编辑 —— 它是 `EQUIPMENT_SLOT_KEYS` 与启动 seed 的书写序） */
 export class UpdateEquipmentSlotDto {
   @ApiPropertyOptional({ description: "槽位中文名（不传则不改；≤20 字）", maxLength: 20 })
   @IsOptional()
