@@ -3,9 +3,9 @@ import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
 import { actionFinishTimeoutMarginSeconds } from "../../../configs/animation";
-import { roleBody, roleRigid } from "../../../configs/role";
+import { PHYSICS_PTM_RATIO, roleBody, roleRigid } from "../../../configs/role";
 import { SkillContextInput } from "../../../types/skill";
-import { ROLE_RUN_SPEED, ROLE_WALK_SPEED } from "../../../configs/role";
+import { autoBattle } from "../../../configs/autoBattle";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
@@ -280,21 +280,27 @@ export default class RoleDisplay extends Node {
     }
     // 玩家操控优先（键盘 > 鼠标按下，随时接管），没有玩家输入时才走自动战斗写入的自动移动方向
     const intent = this.getMoveIntent();
-    let speed: number;
+    // 走 / 跑两档速度是**像素/秒**（运营可配，#1564），刚体要的是物理单位（米/秒）
+    let speedPx: number;
     let moveVector: Vec2;
     if (intent) {
-      speed = intent.run ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
+      speedPx = intent.run ? autoBattle.runSpeed : autoBattle.walkSpeed;
       moveVector = intent.vector;
     } else if (this.autoMove && this.autoMove.lengthSqr() > 0) {
-      speed = this.autoRun ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
+      speedPx = this.autoRun ? autoBattle.runSpeed : autoBattle.walkSpeed;
       moveVector = this.autoMove;
     } else {
       // 直接赋值速度清零，解决漂移
       rigidBody.linearVelocity = Vec2.ZERO;
       return;
     }
-    // 位移前先做阻挡预测：撞上怪物只取消这一步（怪物不会因此被推动，角色也不会被怪物挤开）
-    const velocity = new Vec2(moveVector.x * speed, moveVector.y * speed);
+    // 位移前先做阻挡预测：撞上怪物只取消这一步（怪物不会因此被推动，角色也不会被怪物挤开）。
+    // 传的是物理单位（÷ PTM，与 #1564 之前传 2 / 4 完全一致）：MoveBlocking 内部把速度
+    // 乘 deltaTime 当像素用，两边口径本来就不一致，改它会让「贴怪停步」的位置整体前移 —— 不在本次范围
+    const velocity = new Vec2(
+      (moveVector.x * speedPx) / PHYSICS_PTM_RATIO,
+      (moveVector.y * speedPx) / PHYSICS_PTM_RATIO,
+    );
     rigidBody.linearVelocity = resolveBlockedVelocity(this as Node, velocity, MonsterManager.getBlockingRects());
     LayerManager.move(this.getWorldPosition());
   }

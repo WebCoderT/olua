@@ -1,6 +1,5 @@
 import { isValid, Node, Rect, Vec2, Vec3 } from "cc";
 import { autoBattle } from "../../configs/autoBattle";
-import { ROLE_RUN_SPEED, ROLE_WALK_SPEED } from "../../configs/role";
 import { maps } from "../../configs/game-config";
 import { skills } from "../../configs/skill";
 import { SkillId, SkillTargetType } from "../../types/skill";
@@ -494,7 +493,10 @@ export default class AutoBattle {
     // 角色永远站不上格心，格子走动会越走越歪。
     // 路点是逐格格心（PathGrid 与 服务端 path 同一口径），步长恒定。
     const run = autoBattle.moveByRun;
-    const frameStep = run ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
+    // 「一帧步长」按像素/秒现算（#1564）：旧代码拿物理单位 2 / 4 直接当像素比，
+    // 速度改成可配的 64 / 128 之后还照抄会把阈值放大 32 倍（每个路点都被提前吸附）。
+    // 分母是物理固定步 60Hz：128 px/s ≈ 2.13 px/帧，与改动前的 4 相近。
+    const frameStep = Math.max(1, (run ? autoBattle.runSpeed : autoBattle.walkSpeed) / 60);
     const direction = new Vec2();
     // 一格一步：到步吸附格心后**同帧接下一步**（#1346）——每个路点空停一帧
     // 在逐格路径上是一路一顿；相邻格心间距恒大于一帧步长，循环至多推进一步
