@@ -63,9 +63,6 @@ export const ROLE_LEVEL_RATIOS = {
   floorOfMax: 0.7,
 } as const;
 
-/** 等级上限的出厂值（`growth_scalars.roleMaxLevel` 同步改；这里只给种子用） */
-export const ROLE_MAX_LEVEL_SEED = 1_000_000;
-
 /** 一条曲线段（`role_level_curves` 表一行；形状在 `database/rows` 里定义） */
 export type RoleLevelCurveSegment = RoleLevelCurveRow;
 
@@ -76,39 +73,6 @@ export interface RoleLevelCurvePatch {
   perLevel?: number;
   accel?: number;
 }
-
-/** 出厂段参数：由 1..60 级实际值反推，逐级复现误差 0；末段拉到 100 万级 */
-export const ROLE_LEVEL_CURVE_SEEDS: ReadonlyArray<Omit<RoleLevelCurveSegment, "updated_at">> = [
-  // 升级经验：段内二阶（越升越慢长），加速度 20 → 100
-  { curve: "exp", seq: 1, from_level: 1, to_level: 10, start_value: 100, per_level: 80, accel: 20 },
-  { curve: "exp", seq: 2, from_level: 11, to_level: 20, start_value: 1_920, per_level: 355, accel: 30 },
-  { curve: "exp", seq: 3, from_level: 21, to_level: 30, start_value: 7_150, per_level: 785, accel: 40 },
-  { curve: "exp", seq: 4, from_level: 31, to_level: 40, start_value: 17_600, per_level: 1_540, accel: 60 },
-  { curve: "exp", seq: 5, from_level: 41, to_level: 50, start_value: 36_750, per_level: 2_595, accel: 80 },
-  // 末段（#786：60 级后线性延展到 100 万级）—— 到 100 万级约 5.0e13
-  { curve: "exp", seq: 6, from_level: 51, to_level: ROLE_MAX_LEVEL_SEED, start_value: 67_600, per_level: 3_950, accel: 100 },
-  // 生命上限：段内线性，步长 18 → 6780（到 100 万级约 67.8 亿）
-  { curve: "hp", seq: 1, from_level: 1, to_level: 10, start_value: 100, per_level: 18, accel: 0 },
-  { curve: "hp", seq: 2, from_level: 11, to_level: 20, start_value: 330, per_level: 59, accel: 0 },
-  { curve: "hp", seq: 3, from_level: 21, to_level: 30, start_value: 1_080, per_level: 192, accel: 0 },
-  { curve: "hp", seq: 4, from_level: 31, to_level: 40, start_value: 3_520, per_level: 630, accel: 0 },
-  { curve: "hp", seq: 5, from_level: 41, to_level: 50, start_value: 11_500, per_level: 2_070, accel: 0 },
-  { curve: "hp", seq: 6, from_level: 51, to_level: ROLE_MAX_LEVEL_SEED, start_value: 37_700, per_level: 6_780, accel: 0 },
-  // 物攻上限（三系攻同值）：步长 4 → 860
-  { curve: "attack_max", seq: 1, from_level: 1, to_level: 10, start_value: 20, per_level: 4, accel: 0 },
-  { curve: "attack_max", seq: 2, from_level: 11, to_level: 20, start_value: 62, per_level: 11, accel: 0 },
-  { curve: "attack_max", seq: 3, from_level: 21, to_level: 30, start_value: 184, per_level: 33, accel: 0 },
-  { curve: "attack_max", seq: 4, from_level: 31, to_level: 40, start_value: 550, per_level: 100, accel: 0 },
-  { curve: "attack_max", seq: 5, from_level: 41, to_level: 50, start_value: 1_650, per_level: 290, accel: 0 },
-  { curve: "attack_max", seq: 6, from_level: 51, to_level: ROLE_MAX_LEVEL_SEED, start_value: 4_800, per_level: 860, accel: 0 },
-  // 物防上限（三系防同值）：步长 1 → 258
-  { curve: "defense_max", seq: 1, from_level: 1, to_level: 10, start_value: 6, per_level: 1, accel: 0 },
-  { curve: "defense_max", seq: 2, from_level: 11, to_level: 20, start_value: 18, per_level: 3, accel: 0 },
-  { curve: "defense_max", seq: 3, from_level: 21, to_level: 30, start_value: 55, per_level: 10, accel: 0 },
-  { curve: "defense_max", seq: 4, from_level: 31, to_level: 40, start_value: 165, per_level: 30, accel: 0 },
-  { curve: "defense_max", seq: 5, from_level: 41, to_level: 50, start_value: 495, per_level: 87, accel: 0 },
-  { curve: "defense_max", seq: 6, from_level: 51, to_level: ROLE_MAX_LEVEL_SEED, start_value: 1_440, per_level: 258, accel: 0 },
-];
 
 /**
  * 一条曲线在某一级的值（**纯函数**，服务端与生成脚本共用）

@@ -97,42 +97,6 @@ export const EQUIPMENT_SLOT_KEYS: string[] = [
   "shoes",
 ];
 
-/**
- * 13 个部位的出厂展示值（key → 中文名 / 底图 / 位置分组）
- *
- * **为什么代码里还留一份「数据」**（#1520 起配置以库为唯一权威）：这 13 行不是运营数据，
- * 是**结构**。空库（新环境 / 清空重建）里没有它们时，装备域直接瘫痪，而且全是静默的：
- * - 管理端「新建装备」的部位下拉是空的 —— 选不出部位，`canSubmit` 永远 false；
- * - `POST /admin/equipments` 也会以「部位不在装备槽位表里」400 拒掉；
- * - 客户端快照的 `equipmentSlots` 是空数组 → 角色弹窗一个装备栏都没有。
- *
- * 而 key 集是封闭的（加部位要改客户端枚举与美术），运营既不能新建也不能删除行 ——
- * 所以「这些行存在」由启动 seed 保证（`DatabaseService.seedEquipmentSlots`，
- * `INSERT OR IGNORE`）：**只补缺行，已存在的行一个字段都不覆盖**，名字 / 底图 / 分组
- * 运营随便改。这里给的只是缺行时的初值。
- *
- * 底图路径是 `ui/slot/<name>`（#754 资源收敛后的位置，客户端 `resources/ui/slot/*.png`）；
- * `other1` / `other2` 共用 `other.png`。`key` 不在 `EQUIPMENT_SLOT_KEYS` 里的行不会被补。
- */
-export const EQUIPMENT_SLOT_DEFAULTS: Record<
-  string,
-  { label: string; imageSrc: string; position: "left" | "right" | "bottom" | "custom" }
-> = {
-  other1: { label: "其他1", imageSrc: "ui/slot/other", position: "bottom" },
-  cloth: { label: "衣服", imageSrc: "ui/slot/cloth", position: "bottom" },
-  other2: { label: "其他2", imageSrc: "ui/slot/other", position: "bottom" },
-  weapon: { label: "武器", imageSrc: "ui/slot/weapon", position: "left" },
-  necklace: { label: "项链", imageSrc: "ui/slot/necklace", position: "left" },
-  ring: { label: "戒指", imageSrc: "ui/slot/ring", position: "left" },
-  accessories: { label: "饰品", imageSrc: "ui/slot/accessories", position: "left" },
-  shinguard: { label: "护腿", imageSrc: "ui/slot/shinguard", position: "left" },
-  helmet: { label: "头盔", imageSrc: "ui/slot/helmet", position: "right" },
-  scapular: { label: "肩胛", imageSrc: "ui/slot/scapular", position: "right" },
-  belt: { label: "腰带", imageSrc: "ui/slot/belt", position: "right" },
-  wristband: { label: "护腕", imageSrc: "ui/slot/wristband", position: "right" },
-  shoes: { label: "鞋子", imageSrc: "ui/slot/shoes", position: "right" },
-};
-
 //#endregion
 
 //#region 战斗属性键

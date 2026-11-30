@@ -552,3 +552,82 @@ export const rankUpgradeDialogPrefab = {
 };
 
 //#endregion
+
+//#region 成长总览双窗 prefab 节点契约（#1607 批 3d）
+
+/**
+ * 称号总览弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/TitleWardrobeDialog.prefab`（`GrowthWardrobeBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ *
+ * 两个总览窗**共用一个引擎与一个 Body 类**（`GrowthWardrobeBody`），静态几何只有中栏动画槽高度与
+ * 信息三行位置不同，所以是两份 prefab、一份契约结构：`title_*` / `soul_*` 只差左列表与页签的前缀。
+ * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行都是数据驱动的，不在契约里。
+ */
+export const titleWardrobeDialogPrefab = {
+  name: "TitleWardrobeDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
+    center: "wardrobe_center",
+    /** 左列表之上的两颗页签（实体 TabItem） */
+    tabAll: "title_wardrobe_list_tab_all",
+    tabOwned: "title_wardrobe_list_tab_owned",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "title_wardrobe_list",
+    content: "title_wardrobe_list_content",
+    /** 中栏动画槽位 / 名称·描述·来源槽位 */
+    stageSlot: "wardrobe_animation_slot",
+    infoSlot: "wardrobe_info_slot",
+    /** 右栏属性对比槽位 */
+    attributeSlot: "wardrobe_attribute_slot",
+    /** 右栏动作区分隔线 + 佩戴 / 生效双按钮 */
+    actionDivider: "wardrobe_action_divider",
+    wearButton: "wardrobe_wear_button",
+    effectiveButton: "wardrobe_effective_button",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "wardrobe_showline",
+    showlineCheck: "wardrobe_showline_check",
+    showlineText: "wardrobe_showline_text",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "wardrobe_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+/**
+ * 元神总览弹窗 prefab 的节点契约
+ *
+ * 与称号总览同构（同一个 `GrowthWardrobeBody`），只有左列表 / 页签前缀与中栏几何不同
+ * （灵体动画 224 高、信息三行整体下移）。
+ */
+export const soulWardrobeDialogPrefab = {
+  name: "SoulWardrobeDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    center: "wardrobe_center",
+    tabAll: "soul_wardrobe_list_tab_all",
+    tabOwned: "soul_wardrobe_list_tab_owned",
+    list: "soul_wardrobe_list",
+    content: "soul_wardrobe_list_content",
+    stageSlot: "wardrobe_animation_slot",
+    infoSlot: "wardrobe_info_slot",
+    attributeSlot: "wardrobe_attribute_slot",
+    actionDivider: "wardrobe_action_divider",
+    wearButton: "wardrobe_wear_button",
+    effectiveButton: "wardrobe_effective_button",
+    showline: "wardrobe_showline",
+    showlineCheck: "wardrobe_showline_check",
+    showlineText: "wardrobe_showline_text",
+    foot: "wardrobe_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+//#endregion

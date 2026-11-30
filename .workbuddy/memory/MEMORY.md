@@ -25,6 +25,10 @@
 - 跑 e2e 前 `rm -rf server/dist && make server-build`（tsc 不删「源文件已删」的旧产物，残留 `config-snapshot.js` 会假红）。
 - 主仓 `make ci-static` 的 `audit-resource-refs` 读 `server/data/olua.db`，本地 dev 库会报素材断链 —— 数据漂移，**worktree 无库才是 CI 形态**，别补素材。
 - 出厂没有的刷怪区必须在起服后、首次进图前插（#1084）。延迟指标只打印分位数不设阈值（#1043）。
+- **e2e 自己塞配置**（#1604 起启动零写入）：用 `server/test/lib/config-fixtures.cjs` ——
+  `ensureSchema(dbPath)` 只建表不起服（`new DatabaseService({get})` + `onModuleInit`，随即关）/
+  `seedGrowthFixture` / `seedStatuses` / `seedMoneyItems` / `seedLevelScrolls`。文件库「先建表 → 写夹具 → 再起服」；
+  **`:memory:` 库没法提前塞**（另一个连接看不到）→ 那种套件改文件库（`e2e-soak` 就是这么改的）。
 - 「只有新加的没声音 / 图片」先查产物新旧（#1301）：`resources/config.json` 映射 + `assets/main/index.js` 调用点两样缺 → 重新构建。
 - 合并前类型检查以 `make ci-static` 为准（#804）；**同步 master 后必须再跑一次**（并行会话会顶回派生数字，#1542）；**PR 合并后还要在新 master 上复跑一次**（base 可能在 fetch 与 merge 之间又前进，#1590）。
 - 工具链：只信 Grep 工具（BSD grep 不可靠）· 批量替换 `perl -pi -e` · `curl --noproxy '*'` · 判进程 `kill -0`。
@@ -37,13 +41,16 @@
 - **刷怪区刷新 = 自然时间检查点**（#1559）：只许 `nextRefreshAt`（epoch 网格）+ `randomSpawnCount`（闭区间）；补要等节奏、裁不能等；地图常驻；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - **地图碰撞只认 tile 格子**（#1570，作废 #1190 点绘）：管理端刷格子，保存时现算多边形走 `collisions/batch` 的 `replace`（服务端零改动）；**格子索引允许为负**（外墙 x ≈ -64）；改纯函数必跑 `make admin-test`。
-- **结构表必须启动补缺行**（#1588 / #1600）：单行配置表（`equipment_meta`，前后缀档位）也一样 —— 缺行时纯 `UPDATE ... WHERE id = 1` 影响 0 行**不报错**（接口 200、toast 成功、刷新回退），读侧兜「1 档空文案」还会让管理端保存按钮恒灰。补行 `INSERT OR IGNORE` + 写侧 upsert，两样都要。`equipment_slots` 13 行是**结构**不是运营数据（key 集 = 客户端 `EQUIPMENT_TYPE`，接口只有 PATCH）—— 空表 = 管理端建不了装备（部位下拉空 + `requireSlot` 400）+ 客户端没装备栏。`DatabaseService.seedEquipmentSlots` 每次启动按 `EQUIPMENT_SLOT_KEYS` 补（`INSERT OR IGNORE`，不覆盖运营改过的名字/底图、不写 meta 标记）；别再往仓储加同义 `seedSlot`。底图路径 `ui/slot/<key>`（#754 之后）。**运营配置表反过来**（#1605 `equipment_appearance` 边框/背景）：不补行、不回落，空表就是空 —— 启动 seed + 读侧「空表回落出厂」会让「清空数据库」变成假象；写侧 upsert 两类表都要。
+- **启动一行都不写**（#1604 推翻了 #1588 / #1600 的「启动补缺行」）：`DatabaseService` 的 10 处 seed、`common/constants/*` 的出厂清单、建表段的 `INSERT OR IGNORE` 全删了 —— 启动不补行、不清理、也不写 `config_meta.*_seeded` marker，配置唯一来源是运营导入 / 录入的库数据。**空表不是 bug**：`equipment_meta` 空 = 0 档（点「添加一档」保存即 upsert 建行）、`equipment_slots` 空 = 0 部位（`POST /admin/equipment-slots`，key 只许取 `EQUIPMENT_SLOT_KEYS`）、`growth_scalars` 空 = 0 键（PATCH 即 upsert 新建）、等级曲线空 = 只走配置快照导入（管理端给空态提示）。**运行时也不许回落出厂值**：空权重 = 只出光板 `p0s0`、`getEquipmentMeta` 空表读 0 档、`effectiveAssignments` 不回落映射。缺行时的纯 `UPDATE ... WHERE id = 1` 影响 0 行**不报错**（接口 200 / toast 成功 / 刷新回退）—— 所以写侧一律 upsert，这条没变。底图路径 `ui/slot/<key>`（#754 之后）。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端 prefab 与引擎坑
 - **玩家碰撞体 = 圆 r=18**（#1583，`roleBody.colliderRadius` / `CircleCollider2D`）。**别再提六边形**：同「处处 40 宽」的六边形撞墙步数是方盒的 3 倍（6 个顶点在墙角同时戳两面墙）；换形状的收益全来自「变小」。`00000` 实测：方盒 444 步撞墙 → 圆 0 步。
 - **取碰撞范围一律走基类 `Collider2D`**（`MoveBlocking.getWorldColliderRect` / `BattleMath.getWorldBounds` / `RolePointerInput` 的 offset）：只取 `BoxCollider2D` 的话，换形状后拿到 null、`resolveBlockedVelocity` 直接放行 → **角色穿过怪物**（静默失效）。服务端 `cast-guard` 的 20/20/20 有意不改（往宽偏只是少拦，改窄会误判超距）。
 - **弹窗 prefab 三形态**：①壳内本体（DialogFrame 提供壳，`editor_preview` 是第一子节点且**只 mock 外壳**，用 `shellPreview()`，有页脚传 `{foot:{left,right,textWidth}}`）②整块弹窗（面板自己画 + 全屏遮罩，**不要** editor_preview，第一子节点是遮罩）③自绘浮层（面板自己画但不盖全屏，如 HoverTip，也不要 editor_preview）。`extends Node` 的弹窗要**改门面**（`readonly node` + Body）再 prefab 化。注入点跟「谁会开这个弹窗」的场景走，漏绑退旧路径；按钮一律 `ToneButton.onTap`（审计零白名单）。**载体别选错**：`createRoundedPanel`/`createGlassPlate` 那族用 `GlassPanel`（填边框色 + 内缩 1px；`RoundRect` 是 fill+stroke，换错丢边框），两态按钮用 `TabItem`，`EditBox` 只给槽位（引擎自建 Label + DOM 覆盖层）。`Mask`/`ScrollView` 可进 prefab（字段照 `client/library/**` 落盘样本，别按 .d.ts 猜），拦穿透放 Body.onLoad；**数据挂 `content` 不挂视口**（#1593 仓库网格挂错层级，28 行只看得见 7 行）。**宿主自带偏移的组件给槽位 (0,0)**（#1599 背包 `BagGridView` 自己设 (0,6)）；**prefab 化后别再 `getChildByName` 取弹窗内部节点**（prefab 根是子节点，按名字取只在 prefab 路径拿到 null）——build 时把 Body 引用记进字段；改按钮文案分两套（`ToneButton.setText` / 手拼 `<按钮名>_label`）；**Graphics 现画的小装饰（矢量图标）→ prefab 给空槽位 + Body.onLoad 用原 helper 补画**（#1603 金勾）；**同构多窗 = 一份生成器 + 一张差异表 + 每窗 Body/契约**（Body 静态 prefab 槽一类一个）。范式见 `skills/olua-client`「五之十一」。
+- **同一个引擎多份几何 = 两份 prefab + 一个 Body**（#1607 总览双窗）：静态件只差几何时的正确解不是「一份 prefab 运行时改坐标」，而是两份 prefab（打开就看见实际界面）+ 一个 Body 用 `static prefabs: Partial<Record<kind, Prefab>>` + `setPrefab(kind, prefab)`；生成器一张差异表 + 一份共用几何。
+- **`BaseDialog` 的 render 里不能 `clearChildren(body)`**（#1607 成就窗）：prefab 化后页签 / 小结 / 滚动区是实体节点，清 body 会一起清掉 —— 只重建 `content` 里的行。副作用（切页保留滚动位置）反而是对的行为。
+- **页脚归属按「谁建的」分**：走 `openFrame` 的窗页脚由 `DialogFoot.prefab` 实例化 → prefab 里只在 `editor_preview` mock（`shellPreview` 的 `foot`）；手工 `createDialogFoot` 的窗 → prefab 里放**实体** `DialogFoot`，运行时只 `setTexts`。两样都做会叠两层。
 - **prefab 数据契约**：`cc.Prefab.data` 与全部 `PrefabInfo.root` 指向「无父 cc.Node」真实 id（#1426，别写死 index 1）；根节点**排数组第一个 cc.Node**（#1494，否则编辑器把第一个子节点改名）；节点必有 `_prefab`、组件必有 `__prefab` 且唯一宿主（#1391）。
 - **代码 Graphics 现画的东西烘进 prefab 必然消失** → 用组件载体：`FillRect` / `FillCircle` / `RoundRect` / `VectorPlate` / `ToneButton`（全 `executeInEditMode`）。prefab 里「看不见」先问这句。
 - 固定节点名进 configs 契约（`dialogFramePrefab` / `roleInfoDialogPrefab` / `worldMapDialogPrefab` 的 `nodes`），组件里不写字面量（audit-config-leak 会拦）。

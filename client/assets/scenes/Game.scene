@@ -410,6 +410,22 @@
       "__uuid__": "b42b94ff-096c-42e2-ad0c-f09fd8ad4981",
       "__expectedType__": "cc.Prefab"
     },
+    "titleWardrobeDialogPrefab": {
+      "__uuid__": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
+      "__expectedType__": "cc.Prefab"
+    },
+    "soulWardrobeDialogPrefab": {
+      "__uuid__": "54ff8274-f71c-4500-a614-576a0362649c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "attrAllocateDialogPrefab": {
+      "__uuid__": "b99f5c3e-aba1-43cf-98dd-efa0128759f5",
+      "__expectedType__": "cc.Prefab"
+    },
+    "achievementDialogPrefab": {
+      "__uuid__": "3d11f23a-cdd4-40a2-b2ef-66e3514dc91b",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"

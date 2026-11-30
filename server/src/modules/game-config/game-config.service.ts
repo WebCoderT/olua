@@ -41,11 +41,6 @@ import { SoulRepository, SoulListOptions } from "../../database/repositories/sou
 import { TitleRepository, TitleListOptions } from "../../database/repositories/title.repository";
 import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
-import {
-  DEFAULT_PREFIX_DROP_WEIGHTS,
-  DEFAULT_SUFFIX_DROP_WEIGHTS,
-  EQUIPMENT_META_DEFAULTS,
-} from "../../common/constants/equipment-appearance";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -76,7 +71,9 @@ import {
 import {
   CreateEquipmentDto,
   CreateEquipmentResultDto,
+  CreateEquipmentSlotDto,
   EQUIPMENT_DIRECTIONS,
+  EQUIPMENT_SLOT_KEYS,
   EquipmentDto,
   EquipmentListItemDto,
   EquipmentMetaDto,
@@ -707,9 +704,35 @@ export class GameConfigService {
 
   // —— 装备槽位与规则（#603 第九域：客户端不再存槽位表 / 倍率 / 回收价曲线）——
 
-  /** 槽位表（13 行，顺序即角色弹窗排列与背包整理序） */
+  /** 槽位表（顺序即角色弹窗排列与背包整理序；空表 = 还没配） */
   listEquipmentSlots(): EquipmentSlotDto[] {
     return this.equipments.listSlots().map(EquipmentSlotDto.from);
+  }
+
+  /**
+   * 新建槽位（#1604：空表起步时用）
+   *
+   * key 必须在 `EQUIPMENT_SLOT_KEYS`（客户端只认这些枚举）且还没建行 ——
+   * 「同一个部位建两次」直接 400，不静默覆盖运营填过的名字 / 底图。
+   * label / imageSrc 可以留空（留空 = 还没填，管理端会提示去编辑），
+   * position 必填（决定角色弹窗里画在哪一列），order 缺省取枚举下标。
+   */
+  createEquipmentSlot(dto: CreateEquipmentSlotDto): EquipmentSlotDto {
+    if (this.equipments.findSlot(dto.key)) {
+      throw new BizException(BizCode.PARAM_INVALID, `装备槽位「${dto.key}」已经建过了 —— 直接编辑那一行，不要再新建`);
+    }
+    this.equipments.insertSlot({
+      key: dto.key,
+      label: dto.label ?? "",
+      image_src: dto.imageSrc ?? "",
+      position: dto.position,
+      sort_order: dto.order ?? EQUIPMENT_SLOT_KEYS.indexOf(dto.key),
+      updated_at: Date.now(),
+    });
+    const created = this.equipments.findSlot(dto.key);
+    if (!created) throw BizException.notFound(BizCode.NOT_FOUND, `装备槽位不存在：${dto.key}`);
+    this.touchRuntime();
+    return EquipmentSlotDto.from(created);
   }
 
   updateEquipmentSlot(key: string, dto: UpdateEquipmentSlotDto): EquipmentSlotDto {
@@ -732,42 +755,28 @@ export class GameConfigService {
   }
 
   /**
-   * 装备规则（单行：前后缀倍率 / 文案 / 回收价曲线）
-   *
-   * #655 起这些倍率与曲线**不再参与任何现算**（每个变体各自一行、自带属性与价签），
-   * 它们只剩两个用途：客户端拼「强化的·天级」这类名称时读文案，以及作为「这一档默认长什么样」
-   * 的参考。
-   *
-   * **缺行不再是错误**（#1523）：#1518 起配置以库为唯一权威、库可以是空的（运营先清空再逐域
-   * 重建），这时把整份 `/game-config` 快照打成 400，客户端会连图都进不去，而真正的原因只是
-   * 「还没配」。缺行时返回**中性规则**：单档倍率 1 + 空文案 + 空颜色 + 空权重 ——
-   * 即「只有 p0s0 一档、没有前后缀」，是一个合法的退化配置，而不是第二份出厂数据
-   * （数值一旦有字面量就等于把出厂值搬回代码）。
-   *
-   * 顺带：这样管理端「装备规则」页在空库上也能打开并填第一份值（改接口会用它当 current）。
-   */
-  /**
    * 装备规则（前后缀档位 / 文案 / 颜色 / 掉落权重）
    *
-   * 缺行时返回**出厂值**（#1600）—— 以前兜的是「1 档 + 空文案」，那份值会让管理端
-   * 「前后缀管理」页的校验永远不过（`第 1 档没有填文案`），保存按钮一直是灰的，
-   * 看上去像页面坏了。启动时 `DatabaseService.seedEquipmentMeta()` 会把行补上，
-   * 这里只是「补行还没跑到」时的兜底，口径与补行一致。
+   * **空表不是错误**（#1518 / #1604）：配置以库为唯一权威，启动不补任何行，
+   * 空表就读作**零档** —— `prefixLabels: []` / `suffixLabels: []`，颜色与权重同样空。
+   * 这是「还没配」的如实投影，不是第二份出厂数据（#1604 起代码里没有任何出厂值）。
+   *
+   * 管理端「前后缀管理」页据此从 0 档起步：点「添加一档」填好文案 / 倍率 / 颜色 / 权重，
+   * 保存走 `updateMeta` 的 upsert，第一行就是这一次写入建出来的。
    */
   getEquipmentMeta(): EquipmentMetaDto {
     const row = this.equipments.getMeta();
     if (row) return EquipmentMetaDto.from(row);
-    const defaults = EQUIPMENT_META_DEFAULTS;
     return EquipmentMetaDto.from({
       id: 1,
-      prefix_rates: JSON.stringify(defaults.prefixRates),
-      suffix_rates: JSON.stringify(defaults.suffixRates),
-      prefix_labels: JSON.stringify(defaults.prefixLabels),
-      suffix_labels: JSON.stringify(defaults.suffixLabels),
-      prefix_colors: JSON.stringify(defaults.prefixColors),
-      suffix_colors: JSON.stringify(defaults.suffixColors),
-      prefix_drop_weights: JSON.stringify(defaults.prefixDropWeights),
-      suffix_drop_weights: JSON.stringify(defaults.suffixDropWeights),
+      prefix_rates: "[]",
+      suffix_rates: "[]",
+      prefix_labels: "[]",
+      suffix_labels: "[]",
+      prefix_colors: "[]",
+      suffix_colors: "[]",
+      prefix_drop_weights: "[]",
+      suffix_drop_weights: "[]",
       updated_at: 0,
     });
   }
@@ -804,18 +813,18 @@ export class GameConfigService {
     if (dto.suffixColors !== undefined && dto.suffixColors.length > 0 && dto.suffixColors.length !== suffixLabels.length) {
       throw new BizException(BizCode.PARAM_INVALID, `后缀颜色（${dto.suffixColors.length} 项）与文案（${suffixLabels.length} 项）长度必须一致（或传空数组 = 全部用内置色）`);
     }
-    // 掉落权重（#1286）：显式传了非空数组就必须与档数等长；空数组 = 回落到出厂递减值
+    // 权重（#1286 / #1604）：空数组就是「没配」—— 掉落只出光板（p0s0），不回落任何出厂递减值
     if (dto.prefixDropWeights !== undefined && dto.prefixDropWeights.length > 0 && dto.prefixDropWeights.length !== prefixLabels.length) {
-      throw new BizException(BizCode.PARAM_INVALID, `前缀掉落权重（${dto.prefixDropWeights.length} 项）与文案（${prefixLabels.length} 项）长度必须一致（或传空数组 = 用出厂递减权重）`);
+      throw new BizException(BizCode.PARAM_INVALID, `前缀掉落权重（${dto.prefixDropWeights.length} 项）与文案（${prefixLabels.length} 项）长度必须一致（或传空数组 = 该轴不掉非 0 档）`);
     }
     if (dto.suffixDropWeights !== undefined && dto.suffixDropWeights.length > 0 && dto.suffixDropWeights.length !== suffixLabels.length) {
-      throw new BizException(BizCode.PARAM_INVALID, `后缀掉落权重（${dto.suffixDropWeights.length} 项）与文案（${suffixLabels.length} 项）长度必须一致（或传空数组 = 用出厂递减权重）`);
+      throw new BizException(BizCode.PARAM_INVALID, `后缀掉落权重（${dto.suffixDropWeights.length} 项）与文案（${suffixLabels.length} 项）长度必须一致（或传空数组 = 该轴不掉非 0 档）`);
     }
     // 没传颜色而档数变了 → 自动对齐（#720：改档位不该被颜色长度拦住）
     if (dto.prefixColors === undefined) prefixColors = reconcileTierColors(prefixColors, prefixLabels.length);
     if (dto.suffixColors === undefined) suffixColors = reconcileTierColors(suffixColors, suffixLabels.length);
-    prefixDropWeights = reconcileTierWeights(prefixDropWeights, prefixLabels.length, DEFAULT_PREFIX_DROP_WEIGHTS);
-    suffixDropWeights = reconcileTierWeights(suffixDropWeights, suffixLabels.length, DEFAULT_SUFFIX_DROP_WEIGHTS);
+    prefixDropWeights = reconcileTierWeights(prefixDropWeights, prefixLabels.length);
+    suffixDropWeights = reconcileTierWeights(suffixDropWeights, suffixLabels.length);
     this.equipments.updateMeta({
       id: 1,
       prefix_rates: JSON.stringify(prefixRates),
@@ -2817,16 +2826,17 @@ function reconcileTierColors(colors: string[], tierCount: number): string[] {
 }
 
 /**
- * 掉落权重对齐到当前档数（#1286）
+ * 掉落权重对齐到当前档数（#1286 / #1604）
  *
- * 空数组（库里没值 / 运营显式清空）→ 用出厂递减值，避免「权重全空」把全服变成只掉光板；
- * 档数变了 → 截短或用最后一档权重垫补（扩档的新档先沿用最低权重，运营再去管理端调）。
+ * **空数组原样返回**：库里没配权重就是没配 —— 掉落抽档只看非空权重，
+ * 空权重 = 只出光板（p0s0）。#1604 起不再回落出厂递减值（代码里没有那份数字）。
+ * 非空但档数变了 → 截短或用最后一档权重垫补（扩档的新档先沿用最低权重，运营再去调）。
  */
-function reconcileTierWeights(weights: number[], tierCount: number, fallback: number[]): number[] {
-  const source = weights.length > 0 ? weights : fallback;
-  if (source.length === tierCount) return [...source];
-  if (source.length > tierCount) return source.slice(0, tierCount);
-  return [...source, ...Array.from({ length: tierCount - source.length }, () => source[source.length - 1] ?? 1)];
+function reconcileTierWeights(weights: number[], tierCount: number): number[] {
+  if (weights.length === 0) return [];
+  if (weights.length === tierCount) return [...weights];
+  if (weights.length > tierCount) return weights.slice(0, tierCount);
+  return [...weights, ...Array.from({ length: tierCount - weights.length }, () => weights[weights.length - 1])];
 }
 
 /**

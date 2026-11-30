@@ -54,7 +54,7 @@ delete process.env.NODE_OPTIONS;
 const WEIGHT = {
   "test:e2e:guard": 6,
   "test:e2e:mail": 5,
-  // 泡点升级要等经验节拍（1 秒一拍）+ 建号后把点数一一点进一项 + 两次重启（存量补发幂等）
+  // 泡点升级要等经验节拍（1 秒一拍）+ 建号后把点数一一点进一项 + 一次重启（验启动零写入）
   "test:e2e:attr-points": 5,
   // 一次完整启动 + 两个区 / 三枚令牌的准备 + 六段可见性断言（无等待窗，纯 HTTP）
   "test:e2e:zone-announcement": 1,

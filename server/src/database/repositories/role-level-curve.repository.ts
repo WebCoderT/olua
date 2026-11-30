@@ -1,5 +1,5 @@
 import { Injectable } from "@nestjs/common";
-import { ROLE_LEVEL_CURVE_SEEDS, RoleLevelCurvePatch } from "../../common/constants/role-level-curve";
+import { RoleLevelCurvePatch } from "../../common/constants/role-level-curve";
 import { DatabaseService } from "../database.service";
 import { RoleLevelCurveRow } from "../rows";
 
@@ -108,18 +108,5 @@ export class RoleLevelCurveRepository {
       "SELECT * FROM role_level_curves WHERE curve = ? ORDER BY seq DESC LIMIT 1",
       [curve],
     );
-  }
-
-  /** 把出厂段补齐（存量库升级后用；不覆盖已有行） */
-  seedMissing(): number {
-    let added = 0;
-    const now = Date.now();
-    for (const seed of ROLE_LEVEL_CURVE_SEEDS) {
-      const before = this.findByKey(seed.curve, seed.seq);
-      if (before) continue;
-      this.seedRow({ ...seed, updated_at: now });
-      added += 1;
-    }
-    return added;
   }
 }

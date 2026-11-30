@@ -30,6 +30,9 @@ import AutoRecycleBody from "./components/dialogs/AutoRecycleBody";
 import WarSoulBody from "./components/dialogs/WarSoulBody";
 import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
 import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
+import GrowthWardrobeBody from "./components/dialogs/GrowthWardrobeBody";
+import AttrAllocateBody from "./components/dialogs/AttrAllocateBody";
+import AchievementBody from "./components/dialogs/AchievementBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -318,6 +321,35 @@ export class Game extends Component {
   rankUpgradeDialogPrefab: Prefab | null = null;
 
   /**
+   * 称号总览弹窗**本体** prefab（#1607 批 3d）：页签 / 中栏容器 / 左列表 / 三个槽位 /
+   * 双槽位按钮 / 提示行 / 页脚在 prefab（档位卡片、动画、属性行仍运行时生成）。
+   * 与元神总览共用 `GrowthWardrobeBody`（静态 prefab 按 kind 存表），start 时注入。
+   */
+  @property({ type: Prefab })
+  titleWardrobeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 元神总览弹窗**本体** prefab（#1607 批 3d）：与称号总览同构，中栏是灵体动画（224 高）。
+   * start 时注入给同一个 `GrowthWardrobeBody`。
+   */
+  @property({ type: Prefab })
+  soulWardrobeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 属性弹窗**本体** prefab（#1607 批 3d）：点数行 / 三条分隔线 / 两个段标题 / 底部说明 +
+   * 两个空容器（总览 10 行、四维 4 行）。start 时注入给 AttrAllocateBody。
+   */
+  @property({ type: Prefab })
+  attrAllocateDialogPrefab: Prefab | null = null;
+
+  /**
+   * 成就弹窗**本体** prefab（#1607 批 3d）：三分类页签 / 顶部小结 / 成就滚动列表。
+   * start 时注入给 AchievementBody。
+   */
+  @property({ type: Prefab })
+  achievementDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -449,6 +481,11 @@ export class Game extends Component {
     WarSoulBody.setPrefab(this.warSoulDialogPrefab);
     TitleUpgradeBody.setPrefab(this.titleUpgradeDialogPrefab);
     RankUpgradeBody.setPrefab(this.rankUpgradeDialogPrefab);
+    // 总览双窗（#1607 批 3d）：同一个 Body 按 kind 存两份 prefab（中栏动画高度 / 信息行位置不同）
+    GrowthWardrobeBody.setPrefab("title", this.titleWardrobeDialogPrefab);
+    GrowthWardrobeBody.setPrefab("soul", this.soulWardrobeDialogPrefab);
+    AttrAllocateBody.setPrefab(this.attrAllocateDialogPrefab);
+    AchievementBody.setPrefab(this.achievementDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
