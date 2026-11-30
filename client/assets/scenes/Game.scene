@@ -422,10 +422,6 @@
       "__uuid__": "cacc86f4-ac4b-4cea-bd1a-b90d0e40ac64",
       "__expectedType__": "cc.Prefab"
     },
-    "skillRowPrefab": {
-      "__uuid__": "cef21c83-1d72-43c3-9f77-60885c850f95",
-      "__expectedType__": "cc.Prefab"
-    },
     "skillShortcutSettingDialogPrefab": {
       "__uuid__": "f41d1730-55db-44ec-b602-097c9a50aa04",
       "__expectedType__": "cc.Prefab"

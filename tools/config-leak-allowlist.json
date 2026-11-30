@@ -191,8 +191,8 @@
     {
       "file": "ui/components/dialogs/SkillListDialog.ts",
       "rule": "cn",
-      "match": "SkillRow.prefab 未注入",
-      "reason": "场景/prefab 配置错误的抛错信息（#1651，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+      "match": "SkillListBody.rowPrefab 未绑定",
+      "reason": "prefab 漏绑行引用时的警告（#1655）：`SkillListBody.rowPrefab` 是属性面板里那条资源引用，漏绑的表现是空列表，只进开发者控制台的诊断，玩家不可见，不是 UI 文案。"
     },
     {
       "file": "ui/components/dialogs/SkillListDialog.ts",
