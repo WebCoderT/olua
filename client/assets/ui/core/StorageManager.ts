@@ -118,9 +118,13 @@ export default class StorageManager {
   static async loadMallLimits() { return MallService.loadMallLimits(); }
 
   // ── 换图 ──────────────────────────────────────────────────
-  static changeOnMap(mapId: Parameters<typeof MapTransition.changeOnMap>[0]) { MapTransition.changeOnMap(mapId); }
+  static changeOnMap(mapId: Parameters<typeof MapTransition.changeOnMap>[0], landing?: Parameters<typeof MapTransition.changeOnMap>[1]) {
+    MapTransition.changeOnMap(mapId, landing);
+  }
   /** 取走传送标记（Game.start 用；有效期与标记状态在 MapTransition） */
   static consumeTeleportArrival(): boolean { return MapTransition.consumeTeleportArrival(); }
+  /** 取走「这次进图的落点」（传送点 `toX / toY`；GameMap 定位前调一次，取走即清） */
+  static consumeMapLanding(): { x: number; y: number } | null { return MapTransition.consumeLanding(); }
 
   /** 更新UI */
   static updateUi(role: Role) {
