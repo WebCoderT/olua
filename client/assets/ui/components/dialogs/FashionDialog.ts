@@ -1,10 +1,11 @@
-import { Color, Graphics, Label, Node, ScrollView, Size, Sprite, Vec2 } from "cc";
+import { Color, Graphics, instantiate, Label, Node, ScrollView, Size, Sprite, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import SoundManager from "../../core/SoundManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import BaseDialog from "./dialog-kit";
+import FashionBody from "./FashionBody";
 import { fashionDialogLayout } from "../../../configs/hudLayout";
 import { FashionDataEntry } from "../../../configs/game-config";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -28,12 +29,22 @@ const layout = fashionDialogLayout;
 export default class FashionDialog extends BaseDialog {
   /** 图标列表内容节点（卡片全部挂在这里） */
   private listContent: Node | null = null;
-  /** 顶部「当前穿戴」标签 */
+  /** 顶部「当前穿戴」标签节点（手拼路径；prefab 路径直接写 Body 的 Label） */
   private currentLabel: Node | null = null;
+  /** prefab 路径的本体组件（null = 手拼路径） */
+  private view: FashionBody | null = null;
 
   /** 打开/关闭弹窗 */
   open() {
-    this.openFrame(layout, () => {
+    this.openFrame(layout, (dialog) => this.build(dialog));
+  }
+
+  /** 组装静态件（当前穿戴行 + 卡片滚动区）：prefab 优先，缺件退回手拼（#1599 批 3b） */
+  private build(dialog: Node) {
+    this.view = this.mountPrefab(dialog);
+    if (this.view) {
+      this.listContent = this.view.content;
+    } else {
       // 顶部：当前穿戴
       this.currentLabel = UiHelper.createLabel(
         "fashion_current",
@@ -43,13 +54,45 @@ export default class FashionDialog extends BaseDialog {
         layout.current.position,
         layout.current.size,
       );
-      this.dialog?.addChild(this.currentLabel);
+      dialog.addChild(this.currentLabel);
       // 列表：四列卡片，竖向滚动
       const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
       this.listContent = list.getComponent(ScrollView).content;
-      this.dialog?.addChild(list);
-      this.refresh();
-    });
+      dialog.addChild(list);
+    }
+    this.refresh();
+  }
+
+  /**
+   * prefab 路径：实例化本体并接管静态件引用
+   *
+   * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
+   */
+  private mountPrefab(dialog: Node): FashionBody | null {
+    const prefab = FashionBody.getPrefab();
+    if (!prefab) {
+      console.warn("FashionDialog: fashionDialogPrefab 未注入（Game.fashionDialogPrefab），退回代码手拼（#1599）");
+      return null;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(FashionBody);
+    if (!view || !view.isComplete()) {
+      console.warn("FashionDialog: prefab @property 引用不全，退回代码手拼（#1599）");
+      node.destroy();
+      return null;
+    }
+    dialog.addChild(node);
+    return view;
+  }
+
+  /** 写顶部「当前穿戴」文案（prefab 路径走 Body；手拼路径改标签） */
+  private setCurrentText(text: string) {
+    if (this.view) {
+      this.view.setCurrent(text);
+      return;
+    }
+    const label = this.currentLabel?.getComponent(Label);
+    if (label) label.string = text;
   }
 
   /** 整体刷新（穿/脱/购买之后调用）：当前穿戴提示 + 卡片状态全部重算 */
@@ -58,13 +101,8 @@ export default class FashionDialog extends BaseDialog {
     if (!role || !this.listContent) return;
     const wardrobe = StorageManager.getFashionWardrobe();
     const worn = StorageManager.getWornFashion();
-    if (this.currentLabel) {
-      const label = this.currentLabel.getComponent(Label);
-      if (label) {
-        const text = worn ? layout.currentText.worn : layout.currentText.none;
-        label.string = text.replace("{label}", worn?.label ?? "");
-      }
-    }
+    const currentText = worn ? layout.currentText.worn : layout.currentText.none;
+    this.setCurrentText(currentText.replace("{label}", worn?.label ?? ""));
     // 卡片整批重建：20 张的成本可以接受，而且状态（已穿戴/未拥有）只在一处算
     // ⚠️ 不能把卡片直接挂到 content 上：content 带纵向 Layout（CONTAINER），会按列重排它们。
     // 所以先放一个自绘网格节点，卡片在网格里按行列摆，Layout 只负责把这个网格从上往下排。
@@ -151,5 +189,6 @@ export default class FashionDialog extends BaseDialog {
   protected reset() {
     this.listContent = null;
     this.currentLabel = null;
+    this.view = null;
   }
 }

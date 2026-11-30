@@ -24,6 +24,9 @@ import SkillListBody from "./components/dialogs/SkillListBody";
 import SkillShortcutSettingBody from "./components/dialogs/SkillShortcutSettingBody";
 import AutoUseBody from "./components/dialogs/AutoUseBody";
 import WarehouseBody from "./components/dialogs/WarehouseBody";
+import BagBody from "./components/dialogs/BagBody";
+import FashionBody from "./components/dialogs/FashionBody";
+import AutoRecycleBody from "./components/dialogs/AutoRecycleBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -269,6 +272,27 @@ export class Game extends Component {
   warehouseDialogPrefab: Prefab | null = null;
 
   /**
+   * 背包弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，底部四键 / 网格槽位 / 计数行 /
+   * 页脚在 prefab（7×11 格子网格仍按 role.bag 运行时生成）。start 时注入给 BagBody。
+   */
+  @property({ type: Prefab })
+  bagDialogPrefab: Prefab | null = null;
+
+  /**
+   * 时装弹窗**本体** prefab（#1599 批 3b）：外壳与页脚走 DialogFrame / DialogFoot，当前穿戴行与
+   * 卡片滚动区在 prefab（20 套卡片仍按 configs + 拥有状态运行时生成）。start 时注入给 FashionBody。
+   */
+  @property({ type: Prefab })
+  fashionDialogPrefab: Prefab | null = null;
+
+  /**
+   * 自动回收弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，说明行 / 勾选清单滚动区 /
+   * 一键回收在 prefab（部位×等级段清单与自动回收开关仍运行时生成）。start 时注入给 AutoRecycleBody。
+   */
+  @property({ type: Prefab })
+  autoRecycleDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -394,6 +418,9 @@ export class Game extends Component {
     SkillShortcutSettingBody.setPrefab(this.skillShortcutSettingDialogPrefab);
     AutoUseBody.setPrefab(this.autoUseDialogPrefab);
     WarehouseBody.setPrefab(this.warehouseDialogPrefab);
+    BagBody.setPrefab(this.bagDialogPrefab);
+    FashionBody.setPrefab(this.fashionDialogPrefab);
+    AutoRecycleBody.setPrefab(this.autoRecycleDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

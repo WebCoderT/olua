@@ -386,6 +386,18 @@
       "__uuid__": "72edf592-4f2c-4bbc-907b-7bd02cd7b69b",
       "__expectedType__": "cc.Prefab"
     },
+    "bagDialogPrefab": {
+      "__uuid__": "763d17b1-d122-418f-81e6-4bf4c0b737b5",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fashionDialogPrefab": {
+      "__uuid__": "c4a1aea8-70cb-49a6-98db-3a9db450fc6e",
+      "__expectedType__": "cc.Prefab"
+    },
+    "autoRecycleDialogPrefab": {
+      "__uuid__": "72981483-6384-40da-98a8-4b6da813be91",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
