@@ -398,6 +398,18 @@
       "__uuid__": "72981483-6384-40da-98a8-4b6da813be91",
       "__expectedType__": "cc.Prefab"
     },
+    "warSoulDialogPrefab": {
+      "__uuid__": "e1241ba3-cea8-4501-91d1-b977ecddf6b4",
+      "__expectedType__": "cc.Prefab"
+    },
+    "titleUpgradeDialogPrefab": {
+      "__uuid__": "e93e3cbc-b87e-4374-a621-675e4946d371",
+      "__expectedType__": "cc.Prefab"
+    },
+    "rankUpgradeDialogPrefab": {
+      "__uuid__": "b42b94ff-096c-42e2-ad0c-f09fd8ad4981",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
