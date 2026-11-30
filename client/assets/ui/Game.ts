@@ -5,6 +5,8 @@ import BottomBar from "./components/hud/BottomBar";
 import AutoFightButton from "./components/hud/AutoFightButton";
 import BottomNavButton from "./components/hud/BottomNavButton";
 import ShortcutKeySlot from "./components/hud/ShortcutKeySlot";
+import RoleExpBarView from "./components/hud/RoleExpBarView";
+import RoleOrbView from "./components/hud/RoleOrbView";
 import RoleInfoBar from "./components/hud/RoleInfoBar";
 import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
@@ -200,6 +202,14 @@ export class Game extends Component {
   /** 技能快捷键格 prefab（#1632 批 2：五格共用一份样式，图标 / 按键名在调用处给） */
   @property({ type: Prefab })
   shortcutKeySlotPrefab: Prefab | null = null;
+
+  /** 经验条行 prefab（#1632 批 2：三段横排的摆位在 prefab，矢量条画在它的槽位里） */
+  @property({ type: Prefab })
+  roleExpBarPrefab: Prefab | null = null;
+
+  /** 血球 / 蓝球 prefab（#1632 批 2：两球共用一份，液面色与「生命 / 法力」文案在调用处给） */
+  @property({ type: Prefab })
+  roleOrbPrefab: Prefab | null = null;
 
   /**
    * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
@@ -609,6 +619,9 @@ export class Game extends Component {
     // HUD 固定件（#1632 批 2）：底栏功能入口 / 技能快捷键格
     BottomNavButton.setPrefab(this.bottomNavButtonPrefab);
     ShortcutKeySlot.setPrefab(this.shortcutKeySlotPrefab);
+    // HUD 固定件（#1632 批 2 收口）：经验条 / 血球蓝球（血蓝共用一份 prefab，故注入挂在视图上）
+    RoleExpBarView.setPrefab(this.roleExpBarPrefab);
+    RoleOrbView.setPrefab(this.roleOrbPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
