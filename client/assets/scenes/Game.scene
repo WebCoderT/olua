@@ -350,6 +350,22 @@
       "__uuid__": "dafb27f4-467a-493e-b38f-f2cce949da60",
       "__expectedType__": "cc.Prefab"
     },
+    "joystickPrefab": {
+      "__uuid__": "e7cad504-0f4c-4b14-837f-4d4ba3e3c4d6",
+      "__expectedType__": "cc.Prefab"
+    },
+    "monsterInfoPanelPrefab": {
+      "__uuid__": "98ff8dbd-231f-43fc-9966-45d58eaf44da",
+      "__expectedType__": "cc.Prefab"
+    },
+    "statusIconBarPrefab": {
+      "__uuid__": "c0b58a55-f2af-40b5-8818-8047c29e6855",
+      "__expectedType__": "cc.Prefab"
+    },
+    "monsterSelectIndicatorPrefab": {
+      "__uuid__": "a4cd1742-33a9-416c-982b-14149f2b7f12",
+      "__expectedType__": "cc.Prefab"
+    },
     "dialogFramePrefab": {
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"
