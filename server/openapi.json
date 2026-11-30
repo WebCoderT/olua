@@ -18854,7 +18854,7 @@
     },
     "/admin/maps/{id}/reload-world": {
       "post": {
-        "description": "改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 —— 下次有人进图会按新区域播种；\n但在图里的玩家会继续看到改之前的怪，直到换图 / 重进。\n\n三种选择：\n- `mode=reload`：**立刻**执行，连 AI 运行时一起重载。图里的人会看到怪整体重刷一次（掉落 / 血量不保留）；\n- `mode=respawn`（不传 `forceAfterMs`）：**等房里没人**再重载，最多等 5 分钟；\n- 不调 = 不重载。\n\n`forceAfterMs` 是「等空窗的上限」而不是「延迟多久」：房里没人就立刻执行，有人才排队，到点强制\n（`0` = 立刻强制）。每次真正执行完，房里的人都会收到一帧 `world.reload`（`data.forced` 标明是不是\n到点强制），客户端据此提示「本图怪物已重新刷新」。\n\n**一次发给每一个存活区**：刷怪区是全服共用的配置，但每个区各有一份这张图的世界 —— 只重载区 1\n会让其它区继续拿着旧区域。回执里 `items` 每个区一条。\n\n`merged=true` 表示与已有的 pending 请求合并了（运营连点两下只重播一次；合并取最新的 mode，\n`forceAt` 取更早的那个，所以「先排队再点立即」会立刻执行）。\n\n**不受影响的范围**（这是 #669 的核心验收）：其它图、其它区的世界状态、玩家背包与任务进度都不动；\n重载只重建**这一个房间**的怪物实例。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 ——\n上限改小 / 删区 1 秒内裁到位，下限与间隔在下一个检查点生效（#1559：地图常驻，不会靠「下次进图」重播）。\n但要立刻看到整份新配置，就得调它。\n\n三种选择：\n- `mode=reload`：**立刻**执行，连 AI 运行时一起重载。图里的人会看到怪整体重刷一次（掉落 / 血量不保留）；\n- `mode=respawn`（不传 `forceAfterMs`）：**等房里没人**再重载，最多等 5 分钟；\n- 不调 = 不重载。\n\n`forceAfterMs` 是「等空窗的上限」而不是「延迟多久」：房里没人就立刻执行，有人才排队，到点强制\n（`0` = 立刻强制）。每次真正执行完，房里的人都会收到一帧 `world.reload`（`data.forced` 标明是不是\n到点强制），客户端据此提示「本图怪物已重新刷新」。\n\n**一次发给每一个存活区**：刷怪区是全服共用的配置，但每个区各有一份这张图的世界 —— 只重载区 1\n会让其它区继续拿着旧区域。回执里 `items` 每个区一条。\n\n`merged=true` 表示与已有的 pending 请求合并了（运营连点两下只重播一次；合并取最新的 mode，\n`forceAt` 取更早的那个，所以「先排队再点立即」会立刻执行）。\n\n**不受影响的范围**（这是 #669 的核心验收）：其它图、其它区的世界状态、玩家背包与任务进度都不动；\n重载只重建**这一个房间**的怪物实例。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.reloadWorld",
         "parameters": [
           {
@@ -19043,7 +19043,7 @@
     },
     "/admin/maps/{id}/spawn-areas": {
       "post": {
-        "description": "管理端地图页「绘制刷怪区」保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，故 `cy` 为负），\n与读接口的 `spawnAreas` 完全同构 —— 画布（Tiled 口径）负责换算 `cx = x + w/2`、`cy = -(y + h/2)`。\n\n四道校验（失败一律 400，`code` 会区分）：\n- 地图存在且有像素尺寸（没跑过 `import-map-resources` 的图挡住，否则越界会报成一句看不懂的话）；\n- `monsterKey` 在 `monsters` 表里（`50019`）；\n- 同图区域名唯一（`20019`，409）；\n- 宽高 ≥ 16px，且**整个矩形在图内**（`40000`，文案带四边越界量）。\n\n`count` 落库时同时写进 `min` 与 `max`（播种只读 `max`，`min` 留给将来的动态补怪）。\n\n**生效时机**：世界只在该图分域「尚无实例」时按区域播种，所以已有玩家在里面的图不会立刻按新区域补怪 ——\n要立刻看到效果，得等该分域卸载（10 分钟没人）或重启实时进程。页面照实提示这一点。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "管理端地图页「绘制刷怪区」保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，故 `cy` 为负），\n与读接口的 `spawnAreas` 完全同构 —— 画布（Tiled 口径）负责换算 `cx = x + w/2`、`cy = -(y + h/2)`。\n\n四道校验（失败一律 400，`code` 会区分）：\n- 地图存在且有像素尺寸（没跑过 `import-map-resources` 的图挡住，否则越界会报成一句看不懂的话）；\n- `monsterKey` 在 `monsters` 表里（`50019`）；\n- 同图区域名唯一（`20019`，409）；\n- 宽高 ≥ 16px，且**整个矩形在图内**（`40000`，文案带四边越界量）。\n\n`min` / `count` / `refreshSec` 是定时刷新口径（#1559）：间隔按**自然时间**对齐\n（30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点），到点检查一次 ——\n存活数在 `min~count` 之间跳过，低于 `min` 随机补到区间内；死亡实例等下一检查点清掉重刷。\n`min` 不能大于 `count`（400）。\n\n**生效时机**：上限改小 / 删区 1 秒内裁到位；下限与间隔在**下一个检查点**生效\n（间隔 30 秒就等 ≤30 秒，1 小时就等下一个整点）。要立刻看到整份新配置，调 `POST .../reload-world` 重播。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.createSpawnArea",
         "parameters": [
           {
@@ -36979,30 +36979,15 @@
           },
           "min": {
             "type": "number",
-            "description": "区域允许的最少怪物数（密度目标的下限；表单固定写 0）"
+            "description": "区域允许的最少怪物数（#1559：检查点发现存活数低于它就补足）"
           },
           "max": {
             "type": "number",
-            "description": "区域允许的最多怪物数（密度目标的基准，见 densityPeak / densityOff）"
+            "description": "区域允许的最多怪物数（补足时随机取 min~max；超过它就裁）"
           },
-          "densityPeak": {
+          "refreshSec": {
             "type": "number",
-            "description": "高峰系数（null = 1.0；在 peakHours 内乘到上限上）",
-            "nullable": true
-          },
-          "densityOff": {
-            "type": "number",
-            "description": "低谷系数（null = 1.0；不在 peakHours 内时乘到上限上）",
-            "nullable": true
-          },
-          "peakHours": {
-            "type": "string",
-            "description": "高峰时段（null / 空 = 无峰谷，如 \"19:00-23:00\"）",
-            "nullable": true
-          },
-          "targetNow": {
-            "type": "number",
-            "description": "此刻的目标怪物数（服务端按 max × 时段系数 × 人数系数算，1 人时等于 max × 时段系数）"
+            "description": "刷新间隔（秒；#1559）。按自然时间对齐：30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点。到点检查一次：存活数在 min~max 之间跳过，低于 min 随机补到区间内；死亡实例等下一检查点清掉重刷"
           },
           "cx": {
             "type": "number",
@@ -37040,10 +37025,7 @@
           "monsterLabel",
           "min",
           "max",
-          "densityPeak",
-          "densityOff",
-          "peakHours",
-          "targetNow",
+          "refreshSec",
           "cx",
           "cy",
           "w",
@@ -38328,28 +38310,24 @@
             "description": "怪物 key（monsters 表的 id，必须存在）",
             "example": "1"
           },
+          "min": {
+            "type": "number",
+            "description": "这一区最少维持几只（0~200，不能大于「最多」；留空 = 0，不保底）",
+            "minimum": 0,
+            "maximum": 200
+          },
           "count": {
             "type": "number",
-            "description": "这一区最多维持多少只（1~200，落库为 max；密度目标以它为基准）",
+            "description": "这一区最多维持多少只（1~200，落库为 max；补足时随机取 min~max）",
             "minimum": 1,
             "maximum": 200
           },
-          "densityPeak": {
+          "refreshSec": {
             "type": "number",
-            "description": "高峰系数（0~5，留空 = 1.0；在高峰时段内乘到上限上）",
-            "minimum": 0,
-            "maximum": 5
-          },
-          "densityOff": {
-            "type": "number",
-            "description": "低谷系数（0~5，留空 = 1.0；不在高峰时段内乘到上限上）",
-            "minimum": 0,
-            "maximum": 5
-          },
-          "peakHours": {
-            "type": "string",
-            "description": "高峰时段（如 \"19:00-23:00\"，支持跨零点 \"22:00-02:00\"；留空 = 无峰谷）",
-            "example": "19:00-23:00"
+            "description": "刷新间隔（秒，5~86400；留空 = 30）。按自然时间对齐：30 = 每分钟 :00/:30，3600 = 每个整点",
+            "minimum": 5,
+            "maximum": 86400,
+            "example": 30
           },
           "cx": {
             "type": "number",

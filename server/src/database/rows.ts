@@ -594,15 +594,17 @@ export interface MapSpawnAreaRow {
   name: string;
   /** 怪物 key（configs/monster 的关联键；播种时对照 monsters 表，不认识的跳过） */
   monster_key: string;
-  /** 区域允许的最少怪物数（密度目标的下限；管理端表单从小程序化起固定写 0） */
+  /** 区域允许的最少怪物数（#1559 起真正生效：检查点发现存活数低于它就补） */
   min: number;
-  /** 区域允许的最多怪物数（密度目标 = max × 时段系数 × 人数系数，仍以它为基准） */
+  /** 区域允许的最多怪物数（补足时随机取 min~max；超过它就裁） */
   max: number;
-  /** 高峰系数（null = 1.0；#852 起由 tick 按它算目标数，管理端可改） */
+  /** 刷新间隔（秒；#1559：按自然时间对齐，30 = 每分钟 :00/:30，3600 = 每个整点） */
+  refresh_sec: number;
+  /** @deprecated #1559：峰谷系数整套去掉，min / max 是绝对值；列保留只为老备份兼容 */
   density_peak: number | null;
-  /** 低谷系数（null = 1.0） */
+  /** @deprecated #1559 */
   density_off: number | null;
-  /** 高峰时段（`"19:00-23:00"`，null / 空串 = 无峰谷；跨零点写成 `"22:00-02:00"`） */
+  /** @deprecated #1559 */
   peak_hours: string | null;
   /** 区域中心 x（世界坐标口径，与快照 x/y 同一坐标系） */
   cx: number;

@@ -24,7 +24,6 @@ import {
   spawnAreaInBounds,
   spawnAreaOverflow,
 } from "../../common/utils/spawn-area-bounds.util";
-import { spawnTargetOf } from "../../common/utils/spawn-density.util";
 import { MapRuleRepository, mapRulesOf, type MapRules } from "../../database/repositories/map-rule.repository";
 import {
   DEFAULT_INSTANCE_MAX_PLAYERS,
@@ -1089,15 +1088,16 @@ export class MapService {
     this.requireMonster(dto.monsterKey);
     this.requireNameFree(mapId, name, null);
     const box = this.requireAreaBox(mapPixel, dto);
+    this.requireSpawnCounts(dto.min ?? 0, dto.count);
 
     const created = this.spawnAreas.insert({
       map_id: mapId,
       name,
       monster_key: dto.monsterKey,
-      // #852：min 固定 0（目标是 max × 密度系数 × 人数系数，下限留 0 才降得下来）
-      min: 0,
+      // #1559：min 转正（0 = 不保底），刷新间隔缺省 30 秒
+      min: dto.min ?? 0,
       max: dto.count,
-      ...this.densityOf(dto),
+      refresh_sec: dto.refreshSec ?? 30,
       cx: box.cx,
       cy: box.cy,
       w: box.w,
@@ -1115,8 +1115,8 @@ export class MapService {
    * 改一个刷怪区（整份覆盖，不是部分更新）
    *
    * 位置尺寸也允许改：画完发现框偏了一点，重画一个再删掉旧的太笨。
-   * #1219：`min` 沿用库里旧值 —— 表单没有 min 输入（#852），固定写 0 会把运营直接在
-   * 库里垫的下限抹掉（拖一下位置就把「常驻 4 只」清成 0）。新建仍然落 0。
+   * #1559：`min` / `refreshSec` 变成表单字段；老客户端不传时沿用库里的旧值
+   * （不能默认写 0 / 30 把运营配过的下限与间隔悄悄抹掉）。
    */
   updateSpawnArea(mapId: string, areaId: number, dto: SaveSpawnAreaDto, actor: AuthenticatedUser): MapSpawnAreaDto {
     const { row, mapPixel } = this.requireDrawableMap(mapId);
@@ -1128,14 +1128,17 @@ export class MapService {
     this.requireMonster(dto.monsterKey);
     this.requireNameFree(mapId, name, areaId);
     const box = this.requireAreaBox(mapPixel, dto);
+    const min = dto.min ?? before.min;
+    const refreshSec = dto.refreshSec ?? before.refresh_sec;
+    this.requireSpawnCounts(min, dto.count);
 
     this.spawnAreas.update({
       ...before,
       name,
       monster_key: dto.monsterKey,
-      min: before.min,
+      min,
       max: dto.count,
-      ...this.densityOf(dto),
+      refresh_sec: refreshSec,
       cx: box.cx,
       cy: box.cy,
       w: box.w,
@@ -1144,7 +1147,7 @@ export class MapService {
     });
     this.logger.log(
       `地图 ${mapId} 刷怪区 #${areaId}「${before.name}」已更新：${before.monster_key} × ${before.max} → ` +
-        `${dto.monsterKey} × ${dto.count}（by ${actor.username}）`,
+        `${dto.monsterKey} × ${min}~${dto.count} / ${refreshSec} 秒（by ${actor.username}）`,
     );
     const updated = this.spawnAreas.findById(areaId);
     if (!updated) throw new Error(`刷怪区 #${areaId} 刚更新却读不回来，库状态异常`);
@@ -1244,29 +1247,15 @@ export class MapService {
   }
 
   /**
-   * 密度字段的落库形态（#852）
+   * 最少 / 最多只数（#1559）
    *
-   * 三个都可不填：空 = 1.0 / 无峰谷，等于「这一区不配密度」（目标恒等于 max，与加字段前一样）。
-   * `peakHours` 的格式在这里拦：写错了会让这一区静默退化成「无峰谷」—— 运营以为配了峰谷、
-   * 实际没生效，比直接报错难查得多。
+   * `min > max` 必须拒：检查点会永远判「不足」，每轮都补到上限 —— 运营看到的
+   * 是「配置写反了，怪却一直在刷」，比报错更难查。
    */
-  private densityOf(dto: SaveSpawnAreaDto): {
-    density_peak: number | null;
-    density_off: number | null;
-    peak_hours: string | null;
-  } {
-    const peakHours = dto.peakHours?.trim() ?? "";
-    if (peakHours !== "" && !SPAWN_AREA_LIMITS.peakHours.test(peakHours)) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `高峰时段写法不对（${peakHours}），应为 19:00-23:00 这种（支持跨零点 22:00-02:00），留空表示没有峰谷`,
-      );
+  private requireSpawnCounts(min: number, max: number): void {
+    if (min > max) {
+      throw new BizException(BizCode.PARAM_INVALID, `最少只数（${min}）不能大于最多只数（${max}）`);
     }
-    return {
-      density_peak: dto.densityPeak ?? null,
-      density_off: dto.densityOff ?? null,
-      peak_hours: peakHours === "" ? null : peakHours,
-    };
   }
 
   /** 取一个刷怪区，且必须属于路径里那张图（防止拿 A 图的 areaId 去改 B 图） */
@@ -1287,11 +1276,7 @@ export class MapService {
       monsterLabel: this.monsterLabelOf(area.monster_key),
       min: area.min,
       max: area.max,
-      densityPeak: area.density_peak,
-      densityOff: area.density_off,
-      peakHours: area.peak_hours,
-      // 此刻目标几只：与 tick 同一份公式、同一个人数（查看这张管理页的人不在图里，按 1 人算）
-      targetNow: spawnTargetOf(area, 1, Date.now()),
+      refreshSec: area.refresh_sec,
       cx: area.cx,
       cy: area.cy,
       w: area.w,

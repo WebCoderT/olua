@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { WorldMonsterRepository } from "../../database/repositories/world-monster.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
 import { channelOfSlot, isInstanceSlot, splitRoomKey } from "../../common/utils/room-key.util";
+import { ownsZone } from "../../common/utils/shard.util";
 import { Room } from "./room/room";
 import { RoomManager } from "./room/room.manager";
 import {
@@ -18,20 +19,19 @@ import {
  *
  * 合并区会把源区的实例整批改牌搬进目标区（24 只 > 配置的目标 12 只）。那是**一次搬迁**，
  * 不是「配置改小了」—— 立刻按密度裁掉 12 只等于把源区那份世界状态扔掉，合并就白做了。
- * 所以重载后先容忍超编，宽限期内只补不裁；到期后仍由密度收口（怪本来也会死与重生，
- * 长期超编没有意义）。
+ * 所以重载后先容忍超编，宽限期内不裁；到期后仍由每秒裁剪收口（怪本来也会死，长期超编没有意义）。
  */
 export const MERGE_TRIM_GRACE_MS = 5 * 60_000;
 
 /**
  * 空房低频 tick 的间隔（毫秒；#1001）
  *
- * 只有 `map_rules.simulate_when_empty = true` 的图才用它。5 秒是「世界在走」与
- * 「别把一整晚没人看的图按真实时间快进」之间的折中：一次推进一根时间轴上的到期判定，
- * 而不是把 8 小时的每 30 秒一次重生**逐次补算**（那会在有人进图那帧刷出几百只怪）。
+ * 只有 `map_rules.simulate_when_empty = true` 的图才用它，而且只管**旧式逐只重生**
+ * （没有归属区的老实例）。#1559 的定时刷新与裁剪**不受它节制**：地图常驻，空房也要按
+ * 检查点刷新（`refreshSpawnAreas` 每秒看一眼，只有到点才动，成本可以忽略）。
  *
- * 与 `WORLD_TICK_MS` 的关系：有人看的房按 `WORLD_TICK_MS`（默认 1s）跑，空房按这里跑，
- * 两者互不干扰 —— 空房 tick 只是「隔几拍才看一眼」，不是另开一条时间轴。
+ * 与 `WORLD_TICK_MS` 的关系：有观看者的房按 `WORLD_TICK_MS` 跑常规世界；空房的
+ * **旧式重生**按这里低频补算，定时刷新仍跟着 tick 的检查点走（到点才动）。
  */
 export const EMPTY_ROOM_TICK_MS = 5_000;
 
@@ -73,21 +73,25 @@ export interface RoomReloadResult {
  *    作废（**不落盘**：库里已是改写后的权威，落盘会把旧 id 写回去）。#851 起**有人看的
  *    房间当场按库重载并广播**，没人看的保持惰性（下次 join 再加载）。代际从 #961 起按区记
  *    （原来的 `world_meta.epoch` 是全局单值，合并一次所有图都白重建）；
- * 2. 重生：死亡满 `worldRespawnMs` 的实例复活（满血、在归属刷怪区内重新随机落点，#1226），并通知观看者；
- *    **没人看的房默认不跑**（#1001）：空房冻结，回来时由 `RoomManager.ensure` 一次性补算；
- *    配了 `map_rules.simulate_when_empty` 的图按 `EMPTY_ROOM_TICK_MS`（5s）推进一次；
- * 3. 密度对齐（#852）：按「目标数 vs 当前实例数」的差量补 / 裁，每次最多补 2 只 ——
- *    运营改 `max` 或密度系数**下一秒就见效**（实现见 `RoomManager.alignDensity`）；
+ * 2. 定时刷新（#1559）：每个刷怪区按自己的间隔、按**自然时间**对齐检查 —— 到点清掉尸体，
+ *    存活数低于 `min` 就随机补到 `min~max`；补缺只在检查点做，平时每秒只裁剪
+ *    （实现见 `RoomManager.refreshSpawnAreas` / `alignTrim`）。地图常驻（启动预加载、
+ *    公共线不回收），空房也照样刷新；
+ * 3. 旧式重生（只对**没有归属区**的老实例）：死亡满 `worldRespawnMs` 复活（#1226 区内随机落点）；
+ *    空房按 #1001 的 `simulate_when_empty` 低频推进一次；
  * 4. 落盘：把脏实例批量写回 SQLite —— 受击只标脏，真正的写由这里按 `worldPersistMs`
  *    节流完成（不然一次出手就是一次 SQLite 写）。优雅关闭时**全量 flush**。
  *
  * ===========================================================================
  * 生命周期
  * ===========================================================================
- * - 房间**惰性加载**：第一个观看者进图时从库里恢复（没有就按刷怪区播种创建）；
+ * - 房间**启动即加载**（#1559）：本片负责的区 × 有刷怪区的地图 × 公共线在
+ *   `onApplicationBootstrap` 里全部建出来（从库恢复或按刷怪区播种），地图必须一直在；
+ * - **分线按需**：第一个观看者选到那条线时才建；副本同理（它的生死归 `MapInstanceService`）；
  * - **一个账号同一时刻只在一间房里**（#821）：换图 = 先退出旧房再登记新房，
  *   由 `join` 自己保证，不靠调用方记得先 `leave`；
- * - 玩家全下线不等于立刻卸载：空闲满 `worldMapIdleMs` 才从内存卸载（状态已在库）；
+ * - **公共线永不卸载**（#1559）：不然没人看的图会错过刷新检查点；空闲满 `worldMapIdleMs`
+ *   只回收分线（状态已在库）；
  * - 优雅关闭：`onApplicationShutdown` 停 tick、全量落盘。
  */
 @Injectable()
@@ -127,11 +131,42 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
 
   onApplicationBootstrap(): void {
     this.epochs = this.epochsOf();
+    // #1559：地图常驻 —— 先把本片负责的区 × 有刷怪区的地图 × 公共线全部加载（从库恢复或播种），
+    // 再启动 tick。放在 tick 之前是刻意的：预加载期间不该有「刷新检查点」并发跑。
     const total = this.worldMonsters.countAll();
+    const preloaded = this.preloadRooms();
     this.tickTimer = setInterval(() => this.tick(), this.tickMs()).unref();
     this.logger.log(
-      `世界权威已启动（tick ${this.tickMs()}ms / 落盘节流 ${this.persistMs()}ms / 重生 ${this.respawnMs()}ms，库里已有 ${total} 只怪）`,
+      `世界权威已启动（tick ${this.tickMs()}ms / 落盘节流 ${this.persistMs()}ms / 重生兜底 ${this.respawnMs()}ms，` +
+        `库里已有 ${total} 只怪；预加载 ${preloaded.rooms} 间房 / ${preloaded.monsters} 只怪）`,
     );
+  }
+
+  /**
+   * 启动预加载（#1559：地图必须一直在，不存在「空房首次加载」）
+   *
+   * 范围 = 本片负责的活区 × **有刷怪区**的地图 × 公共线。分线仍按需创建（它只是容量的延伸，
+   * 没人看就回收）；副本不预加载（它的生死归 `MapInstanceService`）。
+   *
+   * 只加载有刷怪区的地图：没有怪的地图（城镇 / 安全地图）建一间空房没有意义，
+   * 玩家进图时照样会 `ensure` 出来。
+   */
+  private preloadRooms(): { rooms: number; monsters: number } {
+    const shardCount = this.config.get<number>("realtimeShardCount") ?? 1;
+    const shardIndex = this.config.get<number>("realtimeShardIndex") ?? 0;
+    const zones = this.zones
+      .listLive()
+      .filter((zone) => ownsZone(zone.id, shardCount, shardIndex))
+      .map((zone) => zone.id);
+    if (zones.length === 0) return { rooms: 0, monsters: 0 };
+
+    const started = Date.now();
+    const result = this.roomManager.preloadRooms(zones);
+    this.logger.log(
+      `地图常驻预加载完成：${zones.length} 个区 × 有刷怪区的地图 → ${result.rooms} 间房 / ${result.monsters} 只怪` +
+        `（${Date.now() - started}ms）`,
+    );
+    return result;
   }
 
   /** 优雅关闭：停 tick + 全量落盘（SQLite 连接随后由 DatabaseService 收尾） */
@@ -287,7 +322,9 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
       const now = Date.now();
       monster.alive = false;
       monster.killedAt = now;
-      monster.respawnAt = now + this.respawnMs();
+      // #1559：有归属区的怪不逐只重生，等到这一区的下一个检查点统一清尸体 + 补新；
+      // respawnAt 只用于客户端倒计时（显示「距下次刷新」）。没有区的老实例仍走全局 30 秒兜底。
+      monster.respawnAt = this.roomManager.refreshAtOf(monster, now) ?? now + this.respawnMs();
     }
     return { hp: monster.hp, killed: !monster.alive };
   }
@@ -374,22 +411,23 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
     this.checkEpoch();
     for (const room of this.roomManager.list()) {
       if (room.viewers.size > 0) {
-        // 重生落点与播种同源（#1226）：在归属刷怪区里重新随机撒点，取不到就退回原地
+        // 重生落点与播种同源（#1226）：在归属刷怪区里重新随机撒点，取不到就退回原地。
+        // #1559 起只有「没有归属区」的老实例走逐只重生；有区的怪由检查点统一刷新（清尸体 + 补新）
         let changed = processRespawns(room.monsters, now, (monster) => this.roomManager.respawnPointOf(monster)) > 0;
-        // 密度对齐只对「有人看」的房间做：没人看的房按 docs/27「无人冻结」停常规刷怪，
-        // 何况没有观看者时人数系数恒为 1，对齐也没意义
-        changed = this.roomManager.alignDensity(room, now, this.refillPerTick()) > 0 || changed;
+        // 检查点补缺（#1559）：只有到点的那一拍会动
+        changed = this.roomManager.refreshSpawnAreas(room, now) > 0 || changed;
+        // 每秒裁剪：删区 / 配置改小 1 秒内收敛（补缺不在每秒做）
+        changed = this.roomManager.alignTrim(room, now) > 0 || changed;
         if (changed) this.onWorldChanged?.(room.roomId);
         continue;
       }
-      // 空房（#1001）：默认**冻结** —— 没人看，每秒推进一遍只是白烧 CPU，而结果与
-      // 「下一个观看者进图时一次性补算」（`RoomManager.ensure` 里那次 `processRespawns`）
-      // 完全相同。配了 `simulate_when_empty` 的图按 `EMPTY_ROOM_TICK_MS` 推进，
-      // 让**库里那份世界**真的随时间走（否则一张挂着的空图，怪永远停在死掉那一刻）。
+      // 空房（#1559）：地图常驻，定时刷新与裁剪照样跑（不广播 —— 没人接；脏行交给节流落盘）。
+      // 旧式逐只重生仍按 #1001 的 simulate_when_empty 低频推进，只影响没有归属区的老实例。
+      this.roomManager.refreshSpawnAreas(room, now);
+      this.roomManager.alignTrim(room, now);
       if (now - room.lastEmptyTickAt < EMPTY_ROOM_TICK_MS) continue;
       room.lastEmptyTickAt = now;
       if (!this.roomManager.simulateWhenEmptyOf(room.mapId)) continue;
-      // 空房没有观看者：不广播（`onWorldChanged` 发了也没人接），但脏标记交给节流落盘
       processRespawns(room.monsters, now, (monster) => this.roomManager.respawnPointOf(monster));
     }
     // 落盘按 worldPersistMs 节流（#849）：受击只标脏，真正的写在节流点一次事务写完
@@ -532,10 +570,6 @@ export class WorldService implements OnApplicationBootstrap, OnApplicationShutdo
 
   private idleMs(): number {
     return this.config.get<number>("worldMapIdleMs") ?? 0;
-  }
-
-  private refillPerTick(): number {
-    return this.config.get<number>("worldRefillPerTick") ?? 2;
   }
 
   //#endregion

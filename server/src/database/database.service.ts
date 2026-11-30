@@ -547,10 +547,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         monster_key TEXT    NOT NULL,
         min         INTEGER NOT NULL DEFAULT 0,
         max         INTEGER NOT NULL DEFAULT 0,
+        -- 刷新间隔（秒；#1559）：按自然时间对齐，30 = 每分钟 :00/:30，3600 = 每个整点。
+        -- 0 / NULL 不出现：管理端表单范围 5~86400，存量行补列时垫 30（与旧全局重生同值）
+        refresh_sec INTEGER NOT NULL DEFAULT 30,
         cx          REAL    NOT NULL,
         cy          REAL    NOT NULL,
         w           REAL    NOT NULL,
         h           REAL    NOT NULL,
+        -- 已废弃（#1559）：人数系数与峰谷系数整套去掉，min / max 就是绝对值。
+        -- 三列留给老库与导出兼容，新代码不读不写（见 map-spawn-area.repository）
         density_peak REAL,
         density_off  REAL,
         peak_hours   TEXT,
@@ -2008,6 +2013,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("map_spawn_areas", "density_peak", "REAL");
     this.ensureColumn("map_spawn_areas", "density_off", "REAL");
     this.ensureColumn("map_spawn_areas", "peak_hours", "TEXT");
+    // 刷新间隔（#1559）：存量行垫 30 秒 —— 与旧的全局重生时长同值，上线那一刻体感不变。
+    // 三个密度系数列从这一刀起不再读写（min / max 变成绝对值），列留着只为老备份导入
+    this.ensureColumn("map_spawn_areas", "refresh_sec", "INTEGER NOT NULL DEFAULT 30");
     this.ensureColumn("world_monsters", "area_id", "INTEGER");
     // 传送点动画帧文件（#1439）：存量库补列（空 = 不播，不改任何既有行为）。
     // #1472 之后 effect 属新结构，这里是「从 #1439 之前的老库一路升上来」的兜底
