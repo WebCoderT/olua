@@ -455,7 +455,7 @@ export function MapCanvas({
   /**
    * 空白处按下（垫底透明矩形）
    *
-   * 编辑模式各有含义：画刷怪区 / 点绘碰撞多边形 / 放 NPC / 设复活点。画框与顶点拖拽
+   * 编辑模式各有含义：画刷怪区 / 刷碰撞格子 / 放 NPC / 设复活点。拖框与拖拽
    * 都把指针捕获到 `svg` 上 —— 之后 move / up 统一由 `svg` 收，拖到图外也不会丢事件。
    */
   const onBackgroundDown = (event: React.PointerEvent<SVGRectElement>) => {
@@ -1198,20 +1198,6 @@ export function tiledPointOf(point: { cx: number; cy: number }): DrawPoint {
 /** Tiled 口径的点 → 提交给服务端的世界坐标（`cx = x`、`cy = -y`） */
 export function worldPointOf(point: DrawPoint): { cx: number; cy: number } {
   return { cx: round2(point.x), cy: round2(-point.y) };
-}
-
-/**
- * 世界坐标的碰撞多边形 → Tiled 口径的顶点序列（#1190）
- *
- * 与点的换算同一条式子（`y = -y`），只是成批做：画布渲染与顶点拖拽都吃这份。
- */
-export function tiledPointsOf(box: { points: Array<readonly number[]> }): DrawPoint[] {
-  return box.points.map((p) => ({ x: p[0], y: -p[1] }));
-}
-
-/** Tiled 口径的顶点序列 → 提交给服务端的世界坐标 `[[x,y],...]`（#1190） */
-export function worldPointsOf(points: DrawPoint[]): Array<[number, number]> {
-  return points.map((p) => [round2(p.x), round2(-p.y)]);
 }
 
 /** 与画布像素对齐到两位小数：拖出来的 1234.5678 进库没有意义，也让 e2e 能直接对数字 */
