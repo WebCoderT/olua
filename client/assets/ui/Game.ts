@@ -120,6 +120,19 @@ installSiblingSortGuard();
  */
 const MOVE_LOOP_AFTER_MS = 450;
 
+/**
+ * 站立后多久才真把移动循环音停掉（毫秒，#1631）
+ *
+ * 自动战斗**走到技能范围就会 `setAutoMove(null)` 停下出手、出完手再走**，所以打怪时
+ * `moving` 是高频 true/false 抖动。早期实现「一不动就停循环」，结果是每打一下就停一次、
+ * 再重开一次：每次重开都要让引擎重建一个 `<audio>`，既是白开销，也是「起播还没落地就被停」
+ * 的温床（那条 Promise 会被引擎在下次点击时补播，形成一个再没人停得掉的循环元素）。
+ *
+ * 给一个几百毫秒的宽限，抖一下就过去的站立不再重启循环；真站住了照样会停。
+ * 死亡不走这个宽限（见 `tickMoveSound`）：死人不该有脚步声。
+ */
+const MOVE_LOOP_STOP_GRACE_MS = 220;
+
 @ccclass("Game")
 export class Game extends Component {
   @property({ type: Camera })
@@ -508,6 +521,8 @@ export class Game extends Component {
   private moveSoundStartedAt = 0;
   /** 移动脚步音：循环是否已接上（接上后不再重复调 startLoop） */
   private moveLoopRunning = false;
+  /** 移动脚步音：本轮「站住」的起始时刻（0 = 还在移动；超过宽限才真停，#1631） */
+  private moveSoundIdleSince = 0;
   /** 上一次存档撞乐观锁的时刻（#1133：窗口内撞两次才弹提示，单次冲突静默重拉） */
   private roleSyncConflictAt = 0;
   /** 乐观锁冲突的「连续」判定窗口（毫秒） */
@@ -1003,9 +1018,7 @@ export class Game extends Component {
     AutoBattle.reset();
     AutoBattleTips.reset();
     // 移动脚步音的循环是常驻节点上的一路（不随本场景销毁），离开游戏必须显式停掉
-    SoundManager.stopLoop();
-    this.moveSoundMoving = false;
-    this.moveLoopRunning = false;
+    this.stopMoveSound();
     RouteIndicator.reset();
     // 诊断文本的引用摘掉（节点本身随 UI 层随场景销毁；重进 Game 会重新 mount）
     NetDiagnostics.unmount();
@@ -1086,19 +1099,33 @@ export class Game extends Component {
    * 鼠标点击、键盘、摇杆、挂机走位都是同一种「我在移动」，声音跟着事实走就不会漏。
    * 单击的短暂移动天然只够播起步的一声；移动持续超过 MOVE_LOOP_AFTER_MS（脚步音
    * 本体长度之后）才接上循环 —— 长按才有循环，单击永远听不到循环接管的接缝。
+   *
+   * 停止分三种情况（#1631，现象是「挂机被怪打死时脚步音卡住一直响」）：
+   * - **死亡：立刻硬停**，一秒都不多留。死人不该有脚步声，而且这是唯一「玩家会盯着看很久」
+   *   的静止状态 —— 循环音一旦漏停，听感就是「卡住一直响」；
+   * - **站住不动：宽限 MOVE_LOOP_STOP_GRACE_MS 再停**。自动战斗在技能范围内会不停
+   *   「停下出手 → 再走」，硬停等于每打一下重启一次循环音（每次重启都要引擎重建一个
+   *   `<audio>`，也是「起播还没落地就被停」的来源）；
+   * - **兜底**：不管状态机怎么走，只要「没在移动」且循环音还在响，超过宽限就停。
+   *   漏掉的停止最多活一个宽限周期，不会留到下次移动。
+   *
+   * 停止是幂等的（`stopMoveSound` 内部判重），所以每帧调用没有代价。
    */
   private tickMoveSound() {
+    const alive = !!this.roleDisplay && !this.roleDisplay.isDead();
     const moving =
-      !!this.roleDisplay &&
-      !this.roleDisplay.isDead() &&
-      (this.roleDisplay.isManualMoving() || this.roleDisplay.isAutoMoving());
+      alive && (this.roleDisplay.isManualMoving() || this.roleDisplay.isAutoMoving());
     if (moving) {
+      this.moveSoundIdleSince = 0;
       if (!this.moveSoundMoving) {
         // 起步：先单次播一声（单击的移动到这里就结束了，听感就是「点一下响一声」）
         this.moveSoundMoving = true;
         this.moveSoundStartedAt = Date.now();
-        this.moveLoopRunning = false;
-        void SoundManager.playMove();
+        // 宽限期内又动起来、循环还挂着：直接续上，不叠起步音也不重开循环
+        if (!this.moveLoopRunning || !SoundManager.isLoopPlaying()) {
+          this.moveLoopRunning = false;
+          void SoundManager.playMove();
+        }
         return;
       }
       // 持续移动：起步的一声放完人还没停，接上循环（只接一次，之后每帧都是空转判断）
@@ -1108,12 +1135,31 @@ export class Game extends Component {
       }
       return;
     }
-    // 停下（或死亡）：循环立刻停；起步的一声不掐 —— 单击的那一声要让它自然播完
-    if (this.moveSoundMoving) {
-      this.moveSoundMoving = false;
-      this.moveLoopRunning = false;
-      SoundManager.stopLoop();
+    // 死亡：立刻停（不走宽限）。起步的一声不掐 —— 那一小段让它自然播完
+    if (!alive) {
+      this.stopMoveSound();
+      return;
     }
+    // 站住：起步的一声自己会播完，标记立刻落下来 —— 宽限期内再点一次地面照样有「响一声」，
+    // 只有循环音才需要宽限（它一停就要重开，重开要重建 player）
+    this.moveSoundMoving = false;
+    if (!this.moveLoopRunning && !SoundManager.isLoopPlaying()) {
+      this.moveSoundIdleSince = 0;
+      return;
+    }
+    if (this.moveSoundIdleSince === 0) this.moveSoundIdleSince = Date.now();
+    if (Date.now() - this.moveSoundIdleSince < MOVE_LOOP_STOP_GRACE_MS) return;
+    this.stopMoveSound();
+  }
+
+  /** 停脚步音（幂等）：清掉状态机的两个标记并把循环音的循环停掉 */
+  private stopMoveSound() {
+    this.moveSoundIdleSince = 0;
+    const hadState = this.moveSoundMoving || this.moveLoopRunning;
+    this.moveSoundMoving = false;
+    this.moveLoopRunning = false;
+    // 兜底那一支进来时状态可能已经清了、循环却还在响，所以不能只看 hadState
+    if (hadState || SoundManager.isLoopPlaying()) SoundManager.stopLoop();
   }
 
   /**
