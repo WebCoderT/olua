@@ -1,4 +1,4 @@
-import { _decorator, Button, Component, Graphics, Label, Prefab, UITransform } from "cc";
+import { _decorator, Button, Component, Graphics, Label, Node, Prefab, UITransform } from "cc";
 import { buttonStyle, buttonTone, type ToneKey } from "../../../configs/layout/sizes";
 import { T } from "../../../configs/layout/tokens";
 import SoundManager from "../../core/SoundManager";
@@ -80,6 +80,18 @@ export default class ToneButton extends Component {
   /** 写文案 */
   public setText(text: string) {
     if (this.label) this.label.string = text;
+  }
+
+  /**
+   * 绑点击（#1578：prefab 里的按钮没有工厂替它登记鼠标通道，统一走这里）
+   *
+   * 两件事：`blockClickThrough` 补鼠标通道拦截（幂等 —— `start()` 里已经登记过一次，
+   * 这里是**显式**再登记一次，让「这个节点是点击元素」写在调用点，静态审计也看得见），
+   * 然后按项目惯例听 `TOUCH_END`（触屏与鼠标在 touch 通道上是同一套）。
+   */
+  public onTap(handler: () => void, target?: unknown): void {
+    blockClickThrough(this.node);
+    this.node.on(Node.EventType.TOUCH_END, handler, target);
   }
 
   /** 换色调档位（重画） */

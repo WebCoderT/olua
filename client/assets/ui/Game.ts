@@ -12,7 +12,9 @@ import Joystick from "./components/hud/Joystick";
 import RoleDisplay from "./components/role/RoleDisplay";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
+import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
 import DeathDialog from "./components/dialogs/DeathDialog";
+import DeathDialogBody from "./components/dialogs/DeathDialogBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -174,6 +176,23 @@ export class Game extends Component {
   worldMapDialogPrefab: Prefab | null = null;
 
   /**
+   * 通用确认框**本体** prefab（#1578）：这块弹窗不走 DialogFrame（面板自己画），
+   * 遮罩 / 底板 / 眉题 / 标题 / 金线 / 关闭键 / 正文 / 双按钮全在 prefab。
+   * start 时注入给 ConfirmDialogBody；未注入时 ConfirmDialog 退回代码手拼（不会打不开）。
+   * 注意：确认框在选角页也用（删角色），那份由 `RoleSelector` 场景自己注入。
+   */
+  @property({ type: Prefab })
+  confirmDialogPrefab: Prefab | null = null;
+
+  /**
+   * 死亡遮罩弹窗**本体** prefab（#1578）：遮罩 / 三层面板（深底 + 上半暗朱亮带 + 描边）/
+   * 眉题 / 标题 / 说明 / 两枚复活键全在 prefab。start 时注入给 DeathDialogBody；
+   * 未注入时 DeathDialog 退回代码手拼（死亡界面不能打不开）。
+   */
+  @property({ type: Prefab })
+  deathDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -284,6 +303,9 @@ export class Game extends Component {
     RoleInfoBody.setPrefab(this.roleInfoDialogPrefab);
     // 世界地图弹窗本体（#1572）：地图区 / 右栏 / 卡片模板 / 「你在」条都在 prefab
     WorldMapBody.setPrefab(this.worldMapDialogPrefab);
+    // 确认框 / 死亡遮罩本体（#1578）：这两个弹窗不走 DialogFrame，整块界面都在自己的 prefab 里
+    ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
+    DeathDialogBody.setPrefab(this.deathDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

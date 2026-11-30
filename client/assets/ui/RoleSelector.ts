@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Layout, Node, ScrollView, Size, UIOpacity, UITransform, Vec2 } from "cc";
+import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Layout, Node, Prefab, ScrollView, Size, UIOpacity, UITransform, Vec2 } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import { occupations } from "../configs/role";
@@ -19,7 +19,8 @@ import { T } from "../configs/layout/tokens";
 import { buttonTone } from "../configs/layout/sizes";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
-const { ccclass } = _decorator;
+import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
+const { ccclass, property } = _decorator;
 
 /** 删除角色按钮的节点名前缀（按钮文字挂在 `<节点名>_label` 上，改文案时按它取；节点名带角色 id 便于排查） */
 const DELETE_ROLE_BUTTON_PREFIX = "delete_role_";
@@ -89,6 +90,14 @@ interface RoleSelectorCreateView {
  */
 @ccclass("RoleSelector")
 export class RoleSelector extends Component {
+  /**
+   * 通用确认框**本体** prefab（#1578）：删角色前的确认框。
+   * 游戏内那份由 `Game.start` 注入，选角页没有 Game，所以这里也要注入一次。
+   * 未绑定时 ConfirmDialog 退回代码手拼（删角色的确认不能不出来）。
+   */
+  @property({ type: Prefab })
+  confirmDialogPrefab: Prefab | null = null;
+
   private mainView: RoleSelectorMainView;
   private createView: RoleSelectorCreateView | null = null;
   private ownerRoleSelectedId: string | null = null;
@@ -118,6 +127,8 @@ export class RoleSelector extends Component {
   private backgroundTexture: Size | null = null;
 
   start() {
+    // 确认框本体 prefab（#1578）：删角色的二次确认在选角页，本场景自己注入（Game 不在场）
+    ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 背景（不在舞台内：铺满整个屏幕，始终盖住整个窗口）

@@ -553,3 +553,65 @@ export const leaderboardDialogLayout = {
  * 带回的 `channel` —— 不需要为开一个弹窗拉接口。行数就是 maxChannels，通常 ≤ 3，
  * 滚动区只是防「运营把某张图开到十几条线」的保底。
  */
+
+//#region 全屏遮罩类弹窗的 prefab 节点名契约（#1578）
+
+/**
+ * 三个「全屏遮罩 + 居中面板」弹窗的本体 prefab 契约（#1578）
+ *
+ * 这三个弹窗不走 `DialogFrame` —— 面板是它们自己画的，所以整块界面都在自己的 prefab 里
+ * （`ui/prefabs/dialogs/{Confirm,Death,AnnouncementNotice}Dialog.prefab`）。
+ * 组件对 prefab 里固定节点的引用**优先走 @property**（编辑器里看得见、改名会变红）；
+ * 本契约是给「运行时按名字找子件」的那一处 + 单测断言用的单一真相：
+ * · `AnnouncementNoticeBody` 按 `itemTitle` / `itemMeta` / `itemBody` 往条目模板里写文案；
+ * · 单测（`test-overlay-dialog-prefabs`）按它断言结构，不手抄节点名。
+ * prefab 改层级 / 重命名节点要同步这里。
+ */
+export const overlayDialogPrefabs = {
+  confirm: {
+    name: "ConfirmDialog",
+    nodes: {
+      mask: "confirm_mask",
+      panel: "confirm_panel",
+      eyebrow: "confirm_eyebrow",
+      title: "confirm_title",
+      underline: "confirm_underline",
+      close: "confirm_close_button",
+      message: "confirm_message",
+      ok: "confirm_ok_button",
+      cancel: "confirm_cancel_button",
+    },
+  },
+  death: {
+    name: "DeathDialog",
+    nodes: {
+      mask: "death_mask",
+      panel: "death_panel",
+      base: "death_panel_base",
+      band: "death_panel_band",
+      border: "death_panel_border",
+      eyebrow: "death_eyebrow",
+      title: "death_title",
+      subtitle: "death_subtitle",
+      reviveInPlace: "revive_in_place_button",
+      reviveSafe: "revive_safe_button",
+    },
+  },
+  notice: {
+    name: "AnnouncementNoticeDialog",
+    nodes: {
+      mask: "announcement_notice_mask",
+      panel: "announcement_notice_panel",
+      eyebrow: "announcement_notice_eyebrow",
+      title: "announcement_notice_title",
+      list: "announcement_notice_list",
+      item: "announcement_notice_item",
+      itemTitle: "item_title",
+      itemMeta: "item_meta",
+      itemBody: "item_body",
+      confirm: "announcement_notice_confirm_button",
+    },
+  },
+};
+
+//#endregion

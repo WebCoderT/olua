@@ -342,6 +342,14 @@
           "__uuid__": "23ba5fd0-73cc-4faf-832f-ffe01238345a",
           "__expectedType__": "cc.Prefab"
         },
+    "confirmDialogPrefab": {
+      "__uuid__": "c46a42da-1cc7-4760-a9d0-959b902b1873",
+      "__expectedType__": "cc.Prefab"
+    },
+    "deathDialogPrefab": {
+      "__uuid__": "2eae921f-d3da-493d-967e-0510a016b369",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
