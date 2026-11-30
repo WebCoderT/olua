@@ -4,7 +4,16 @@ import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field as FormField, Input, Select, Spinner } from "../components/ui";
 import { MapCanvas, worldBoxOf, type CanvasMode, type DrawBox, type DrawPoint, type MapLayerVisibility } from "../components/map/MapCanvas";
-import { CollisionFormDialog } from "../components/map/CollisionForm";
+import {
+  applyRect,
+  borderCells,
+  cellsToPolygons,
+  cellsToRects,
+  polygonsToCells,
+  type CellRect,
+  type CellSet,
+  type CollisionGridSpec,
+} from "../components/map/collisionGrid";
 import { MapMonitorDialog } from "../components/map/MapMonitor";
 import { MapRulesDialog, ReloadWorldDialog } from "../components/map/MapOps";
 import { MapInstancesDialog } from "../components/map/MapInstances";
@@ -22,7 +31,7 @@ import {
   WorldMonstersDialog,
 } from "../components/map/MapDialogs";
 import { mapsApi, refreshMapCatalog } from "../api";
-import type { MapCollision, MapDetail, MapNpc, MapResourceItem, MapSpawnArea, MapSummary, MapTeleport, MapTypeGroup, SaveMapConfig } from "../api";
+import type { MapDetail, MapNpc, MapResourceItem, MapSpawnArea, MapSummary, MapTeleport, MapTypeGroup, SaveMapConfig } from "../api";
 import { toastError, toastSuccess } from "../store/toast";
 
 /** 类型码（服务端生成的字面量联合："0" 安全 / "1" 野外 / "2" Boss；#1177 收敛 + #1435 补 Boss） */
@@ -52,13 +61,17 @@ type PendingOp =
       w: number;
       h: number;
     }
-  | { kind: "collision"; id: number; points: number[][] }
+  | { kind: "collision-grid"; cells: CellSet }
   | { kind: "teleport"; id: number; x: number; y: number }
   | { kind: "revive-set"; cx: number; cy: number }
   | { kind: "revive-clear" };
 
 /** 复活点在暂存里的固定 key（一张图只有一个复活点，set / clear 后写的覆盖前写的） */
 const REVIVE_OP_KEY = "revive";
+/** 整张图的碰撞格子作为一笔暂存（连刷多少下都只留最后一版） */
+const COLLISION_GRID_KEY = "collision-grid";
+/** 批量写碰撞的接口硬限（`POST .../collisions/batch` 一次最多 500 块），超了必 400 */
+const COLLISION_MAX_BLOCKS = 500;
 
 /** 暂存改动的一行短标签（保存失败的提示里点名哪一项没存上） */
 function opLabel(op: PendingOp): string {
@@ -67,8 +80,8 @@ function opLabel(op: PendingOp): string {
       return `NPC 点位 #${op.id}`;
     case "area":
       return `刷怪区 #${op.id}「${op.name}」`;
-    case "collision":
-      return `碰撞多边形 #${op.id}`;
+    case "collision-grid":
+      return "碰撞格子";
     case "teleport":
       return `传送点 #${op.id}`;
     case "revive-set":
@@ -149,10 +162,11 @@ export function MapDetailPage() {
   const [npcDraft, setNpcDraft] = useState<DrawPoint | null>(null);
   /** 正在编辑的 NPC 点位；与 npcDraft 互斥 */
   const [editNpc, setEditNpc] = useState<MapNpc | null>(null);
-  /** 刚点绘封闭的碰撞多边形（Tiled 口径顶点）—— 有它就打开新建表单 */
-  const [collisionDraft, setCollisionDraft] = useState<DrawPoint[] | null>(null);
-  /** 正在编辑的碰撞多边形；与 collisionDraft 互斥 */
-  const [editCollision, setEditCollision] = useState<MapCollision | null>(null);
+  /**
+   * 碰撞格子（#1570）：进页面时把 `detail.collisions` 的多边形栅格化得到，之后由画布刷格
+   * 直接改它；`null` = 详情还没到（画布此时不画碰撞层）。
+   */
+  const [collisionCells, setCollisionCells] = useState<CellSet | null>(null);
   /** 刚点出来的传送点**入口**（Tiled 口径）—— 有它就打开「用哪套传送点、通向哪里」表单 */
   const [teleportDraft, setTeleportDraft] = useState<DrawPoint | null>(null);
   /** 正在编辑的传送点；与 teleportDraft 互斥 */
@@ -198,6 +212,8 @@ export function MapDetailPage() {
       .then((data) => {
         setDetail(data);
         setForm(formOf(data));
+        // 碰撞：库里的多边形 → 格子（#1570 起画布只认格子；只读不写，保存才回写库）
+        setCollisionCells(polygonsToCells(data.collisions.map((c) => c.points), gridSpecOf(data)));
       })
       .catch(() => {
         setLoadError(true);
@@ -269,8 +285,6 @@ export function MapDetailPage() {
     setEditArea(null);
     setNpcDraft(null);
     setEditNpc(null);
-    setCollisionDraft(null);
-    setEditCollision(null);
     // 传送点表单也一起收（切换模式时手上那个「刚点出来的入口」没有意义了）
     setTeleportDraft(null);
     setEditTeleport(null);
@@ -370,40 +384,33 @@ export function MapDetailPage() {
    */
   const onResizeArea = (area: MapSpawnArea, box: DrawBox) => stageAreaBox(area, worldBoxOf(box));
 
-  /** `collision` 模式点绘封闭 → 打开新建表单（顶点已带坐标，只差确认 / 微调） */
-  const onDrawCollisionPolygon = (points: DrawPoint[]) => {
-    setEditCollision(null);
-    setCollisionDraft(points);
+  /**
+   * 刷了一片格子（collision 模式松手）
+   *
+   * 画布只报「起止两点覆盖的格子矩形」，合并进整套 `collisionCells` 与暂存都在这儿：
+   * 一笔暂存键固定（`collision-grid`），连刷十下只留最后一版 —— 保存时一次整组替换。
+   */
+  const onPaintCollision = (rect: CellRect, erase: boolean) => {
+    if (!detail) return;
+    const next = applyRect(collisionCells ?? new Set<string>(), rect, erase);
+    setCollisionCells(next);
+    stage(COLLISION_GRID_KEY, { kind: "collision-grid", cells: next });
   };
 
-  /** `collision` 模式顶点增删挪的公共暂存：整份记录新顶点序列（id 不变） */
-  const stageCollisionPoints = (box: MapCollision, points: number[][]) => {
-    stage(`collision:${box.id}`, { kind: "collision", id: box.id, points });
-    applyDetail((d) => ({
-      ...d,
-      collisions: d.collisions.map((c) => (c.id === box.id ? { ...c, points, fullyOutside: polygonFullyOutside(d, points) } : c)),
-    }));
+  /** 一键外墙：沿地图外沿刷一圈（厚度 1 格）—— 四面围墙本来就画在图外 */
+  const drawBorderCells = () => {
+    if (!detail) return;
+    const next = new Set<string>([...(collisionCells ?? []), ...borderCells(gridSpecOf(detail), 1)]);
+    setCollisionCells(next);
+    stage(COLLISION_GRID_KEY, { kind: "collision-grid", cells: next });
   };
 
-  /** `collision` 模式拖完一个顶点 → 暂存新顶点序列 */
-  const onMoveCollisionVertex = (box: MapCollision, index: number, to: DrawPoint) =>
-    stageCollisionPoints(
-      box,
-      box.points.map(([x, y], i) => (i === index ? [round2(to.x), round2(-to.y)] : [x, y])),
-    );
-
-  /** `collision` 模式双击一条边 → 在它的中点插一个顶点（暂存） */
-  const onInsertCollisionVertex = (box: MapCollision, edgeIndex: number) => {
-    const a = box.points[edgeIndex];
-    const b = box.points[(edgeIndex + 1) % box.points.length];
-    const mid: number[] = [round2((a[0] + b[0]) / 2), round2((a[1] + b[1]) / 2)];
-    stageCollisionPoints(box, [...box.points.slice(0, edgeIndex + 1), mid, ...box.points.slice(edgeIndex + 1)]);
-  };
-
-  /** `collision` 模式双击一个顶点 → 删掉它（画布已保底 ≥3 点，暂存） */
-  const onDeleteCollisionVertex = (box: MapCollision, index: number) => {
-    if (box.points.length <= 3) return;
-    stageCollisionPoints(box, box.points.filter((_, i) => i !== index));
+  /** 清空这张图的碰撞（暂存；保存后才真正清库） */
+  const clearCollisionCells = () => {
+    if (!detail) return;
+    const next = new Set<string>();
+    setCollisionCells(next);
+    stage(COLLISION_GRID_KEY, { kind: "collision-grid", cells: next });
   };
 
   /** `revive` 模式点空白 → 暂存新复活点（不需要表单：位置就是全部信息） */
@@ -420,12 +427,6 @@ export function MapDetailPage() {
     applyDetail((d) => ({ ...d, revivePoint: null }));
   };
 
-  /** 点图上已有的碰撞多边形 → 打开编辑表单（多边形没有名字，靠画布高亮认人） */
-  const openCollision = (box: MapCollision) => {
-    setCollisionDraft(null);
-    setEditCollision(box);
-  };
-
   /**
    * 只刷新当前这张图（#1221）：详情重拉。
    * 故意不动玩法配置表单 `form`：画布改动与名称/类型/等级无关，重拉不该覆盖还没保存的输入。
@@ -434,7 +435,10 @@ export function MapDetailPage() {
     if (!id) return Promise.resolve();
     return mapsApi
       .detail(id)
-      .then((data) => setDetail(data))
+      .then((data) => {
+        setDetail(data);
+        setCollisionCells(polygonsToCells(data.collisions.map((c) => c.points), gridSpecOf(data)));
+      })
       .catch(() => {
         /* 错误已由请求层统一提示 */
       });
@@ -457,6 +461,16 @@ export function MapDetailPage() {
     if (!detail || pending.size === 0 || savingEdits) return;
     setSavingEdits(true);
     const ops = [...pending.values()];
+    // 碰撞格子先合并一次：块数超上限就整批不提交（接口硬限 500，提交必 400，
+    // 而 400 的提示说不清「为什么我的格子存不上」）
+    const gridOp = ops.find((op) => op.kind === "collision-grid");
+    if (gridOp && gridOp.kind === "collision-grid") {
+      const blocks = cellsToRects(gridOp.cells).length;
+      if (blocks > COLLISION_MAX_BLOCKS) {
+        toastError(`碰撞格子被拆成 ${blocks} 块，超过接口上限 ${COLLISION_MAX_BLOCKS} —— 把零散的格子连成片再保存`);
+        return;
+      }
+    }
     const failed: PendingOp[] = [];
     for (const op of ops) {
       try {
@@ -477,9 +491,12 @@ export function MapDetailPage() {
               h: op.h,
             });
             break;
-          case "collision":
-            await mapsApi.updateCollision(detail.id, String(op.id), { points: op.points });
+          case "collision-grid": {
+            // 整组替换：格子合并成矩形 → 4 点多边形，一次写完整张图（服务端事务内清空重写）
+            const polygons = cellsToPolygons(op.cells, gridSpecOf(detail));
+            await mapsApi.createCollisions(detail.id, { mode: "replace", polygons });
             break;
+          }
           case "teleport":
             // 部分更新：只报坐标，模板 / 目标图 / 名字原样不动
             await mapsApi.updateTeleport(detail.id, String(op.id), { x: op.x, y: op.y });
@@ -535,8 +552,6 @@ export function MapDetailPage() {
     setEditArea(null);
     setNpcDraft(null);
     setEditNpc(null);
-    setCollisionDraft(null);
-    setEditCollision(null);
   };
 
   const dirty = !!form && !!detail && !sameForm(form, formOf(detail));
@@ -660,16 +675,16 @@ export function MapDetailPage() {
             title="地图"
             description={
               <>
-                刷怪区、NPC、复活点、碰撞盒都在**这张图上改**（#667 / #672 / #676 起 TMX 不再是它们的来源）：
-                拖框 / 点放建新对象在表单里确认即入库；**拖拽挪位、改尺寸、碰撞顶点微调、设清复活点先暂存在画布上**，
+                刷怪区、NPC、复活点、碰撞都在**这张图上改**（#667 / #672 / #676 起 TMX 不再是它们的来源）：
+                拖框 / 点放建新对象在表单里确认即入库；**拖拽挪位、改尺寸、刷碰撞格子、设清复活点先暂存在画布上**，
                 攒完点右上「保存改动」一次入库（#1221）。
                 <br />
                 区域与点位必须落在图内：越界的那块会被画布裁掉，所以越界的区域描成红色虚线、越界的点位画成红圈虚线 —— 新建时越界会被服务端直接拒。
-                **碰撞盒例外**：四面围墙本来就画在图外，允许越界，只有「整块在图外」会标红。
+                **碰撞是格子**（#1570）：进「碰撞」模式后拖框涂、右键拖擦，四面围墙用「一键外墙」刷一圈（画在图外，允许越界）。
                 <br />
                 资源 {detail.src || "—"} · {detail.cols}×{detail.rows} 格（{detail.width}×{detail.height} px）· 图层 {detail.layerCount} · NPC{" "}
                 {detail.npcPoints.length} · 复活点 {detail.revivePoint ? "已设" : "未设"} · 传送点 {detail.teleports.length} ·
-                刷怪区 {detail.spawnAreaCount} · 碰撞盒 {detail.collisions.length} · 场上怪物 {detail.worldMonsterCount}
+                刷怪区 {detail.spawnAreaCount} · 碰撞 {collisionCells?.size ?? 0} 格 · 场上怪物 {detail.worldMonsterCount}
               </>
             }
             actions={
@@ -698,7 +713,7 @@ export function MapDetailPage() {
             <LayerLegend visible={layers} onChange={setLayers} />
             <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-ink-5">
               <span className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm border-2 border-dashed" style={{ borderColor: "var(--color-ember)" }} />
-              红色虚线 = 越出地图边界的区域 / 点位（超出部分被画布裁掉，图上只剩缺角）；碰撞盒不参与越界计数（围墙本来就画在图外）
+              红色虚线 = 越出地图边界的区域 / 点位（超出部分被画布裁掉，图上只剩缺角）；碰撞格子不参与越界计数 —— 四面围墙本来就刷在图外
             </p>
             <div className="mt-2">
               <MapCanvas
@@ -710,13 +725,9 @@ export function MapDetailPage() {
                 mode={mode}
                 selectedAreaId={editArea?.id}
                 selectedNpcId={editNpc?.id}
-                selectedCollisionId={editCollision?.id}
                 onDrawBox={onDrawBox}
-                onDrawCollisionPolygon={onDrawCollisionPolygon}
-                onPickCollision={openCollision}
-                onMoveCollisionVertex={onMoveCollisionVertex}
-                onInsertCollisionVertex={onInsertCollisionVertex}
-                onDeleteCollisionVertex={onDeleteCollisionVertex}
+                collisionCells={collisionCells ?? undefined}
+                onPaintCollision={onPaintCollision}
                 onPlaceNpc={onPlaceNpc}
                 onMoveNpc={onMoveNpc}
                 onMoveTeleport={onMoveTeleport}
@@ -792,8 +803,20 @@ export function MapDetailPage() {
                   setDialog("collisions");
                 }}
               >
-                碰撞盒（{detail.collisions.length}）
+                碰撞清单（{detail.collisions.length}）
               </Button>
+              {/* 刷格子时的两个便利动作：只在碰撞模式出现（别的模式下按了也不会看到效果） */}
+              {mode === "collision" ? (
+                <>
+                  <Button variant="ghost" onClick={drawBorderCells}>
+                    一键外墙
+                  </Button>
+                  <Button variant="ghost" onClick={clearCollisionCells} disabled={(collisionCells?.size ?? 0) === 0}>
+                    清空碰撞
+                  </Button>
+                  <span className="text-[11px] text-ink-5">已涂 {collisionCells?.size ?? 0} 格</span>
+                </>
+              ) : null}
               <Button variant="ghost" onClick={() => setDialog("sources")}>
                 数据来源
               </Button>
@@ -830,20 +853,6 @@ export function MapDetailPage() {
           onClose={() => {
             setDraft(null);
             setEditArea(null);
-          }}
-          onSaved={() => void refreshDetail()}
-        />
-      ) : null}
-      {detail ? (
-        <CollisionFormDialog
-          open={!!collisionDraft || !!editCollision}
-          mapId={detail.id}
-          detail={detail}
-          box={editCollision}
-          draft={collisionDraft}
-          onClose={() => {
-            setCollisionDraft(null);
-            setEditCollision(null);
           }}
           onSaved={() => void refreshDetail()}
         />
@@ -950,9 +959,10 @@ export function MapDetailPage() {
         open={dialog === "collisions"}
         detail={detail}
         focusId={focusCollision}
-        onEdit={(box) => {
+        onEdit={() => {
+          // 碰撞清单里的「编辑」现在只负责把画布切进刷格模式 —— 具体位置在图上刷
           setDialog(null);
-          openCollision(box);
+          switchMode("collision");
         }}
         onChanged={() => void refreshDetail()}
         onClose={() => setDialog(null)}
@@ -1085,8 +1095,8 @@ function keyOf(op: PendingOp): string {
       return `npc:${op.id}`;
     case "area":
       return `area:${op.id}`;
-    case "collision":
-      return `collision:${op.id}`;
+    case "collision-grid":
+      return COLLISION_GRID_KEY;
     case "teleport":
       return `teleport:${op.id}`;
     case "revive-set":
@@ -1103,6 +1113,17 @@ function keyOf(op: PendingOp): string {
  * 保存（或放弃）之后 detail 重新从服务端拉，这里的结果即被权威值覆盖。
  */
 const LOCAL_EDGE_TOLERANCE = 1;
+
+/** MapDetail → 碰撞格子规格（`collisionGrid.ts` 只认这四个数，别在调用点各取各的） */
+function gridSpecOf(detail: MapDetail): CollisionGridSpec {
+  // 兜底 1：tile 尺寸为 0 会让格子索引变成 Infinity，宁可把整张图当一格
+  return {
+    cols: detail.cols,
+    rows: detail.rows,
+    tileW: Math.max(1, detail.tileWidth),
+    tileH: Math.max(1, detail.tileHeight),
+  };
+}
 
 /** 点位（NPC / 复活点）是否在图内：世界坐标 `[0, W] × [-H, 0]`，容差 1px */
 function pointInBounds(detail: MapDetail, cx: number, cy: number): boolean {
@@ -1125,18 +1146,6 @@ function areaBounds(detail: MapDetail, box: { cx: number; cy: number; w: number;
 /** 单边超出量：容差内算 0（四舍五入成整数，与列表里的红字宽度读法一致） */
 function overEdge(amount: number): number {
   return amount > LOCAL_EDGE_TOLERANCE ? Math.round(amount) : 0;
-}
-
-/** 碰撞多边形是否整块在图外（暂存预览的粗判：所有顶点都在同一侧外）；保存后以服务端为准 */
-function polygonFullyOutside(detail: MapDetail, points: number[][]): boolean {
-  if (points.length === 0) return false;
-  const sides: Array<(p: number[]) => boolean> = [
-    (p) => p[0] < 0,
-    (p) => p[0] > detail.width,
-    (p) => p[1] > 0,
-    (p) => p[1] < -detail.height,
-  ];
-  return sides.some((side) => points.every(side));
 }
 
 /**

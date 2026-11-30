@@ -19,6 +19,8 @@
  *     并把缺项补进这张表（宁可全量，不可静默漏）。
  *   - 服务端脚本测试（不起服务，如 `test:config-sync`）单独一类：改 `server/scripts/` 或
  *     改那套测试自己时跑它，别混进 e2e（它们不 build、不占端口）。
+ *   - 管理端单测（`tools/test-*.ts`，纯函数）**不做内容匹配**：套数少、跑一遍几百毫秒，
+ *     改了 `admin/src/` 就全跑（tsc 保证不了算法对不对，审计也不管）。
  *   - 审计按「它守什么」匹配：文档动了跑文档数字审计，env 配置动了跑硬编码审计，
  *     configs 动了跑数据漂移审计；`tools/audit-x.cjs` 自己被改 → 跑它自己。
  *
@@ -121,7 +123,7 @@ const SERVER_AUDITS = ["audit-server-boundaries", "audit-api-hardcode"];
 
 //#region 计划构造
 
-/** @returns {{ clientTsc: boolean, clientTests: string[], serverTsc: boolean, e2e: string[]|null(=全量), adminTsc: boolean, audits: string[], notes: string[] }} */
+/** @returns {{ clientTsc: boolean, clientTests: string[], serverTsc: boolean, e2e: string[]|null(=全量), adminTsc: boolean, adminTests: boolean, audits: string[], notes: string[] }} */
 function buildPlan(files) {
   const plan = {
     clientTsc: false,
@@ -130,6 +132,7 @@ function buildPlan(files) {
     e2e: new Set(), // null = 全量
     scripts: new Set(), // 不起服务的服务端脚本测试（如 config-sync → npm run test:config-sync）
     adminTsc: false,
+    adminTests: false,
     audits: new Set(),
     notes: [],
   };
@@ -200,6 +203,10 @@ function buildPlan(files) {
       // CI 才红在 audit-api-hardcode，白跑一趟 CI。
       plan.audits.add("audit-api-hardcode");
       plan.audits.add("audit-admin-ui");
+      // 纯函数单测（tools/test-*.ts，如碰撞格子 collisionGrid.ts）测的就是 admin/src 下的
+      // 业务算法：tsc 保证不了它对不对，`audit-*` 也不管。套数少（跑一次几百毫秒），
+      // 不做内容匹配，改了管理端源码就全跑 —— 宁可多跑一套，不可静默漏（#1570）。
+      plan.adminTests = true;
       continue;
     }
 
@@ -207,6 +214,12 @@ function buildPlan(files) {
     const auditMatch = rel.match(/^tools\/(audit-[\w-]+)\.cjs$/);
     if (auditMatch) {
       plan.audits.add(auditMatch[1]);
+      continue;
+    }
+
+    // ---------- 管理端单测自己被改 ----------
+    if (/^tools\/test-[\w-]+\.ts$/.test(rel)) {
+      plan.adminTests = true;
       continue;
     }
 
@@ -243,6 +256,7 @@ function buildPlan(files) {
     e2e: plan.e2e === null ? null : [...plan.e2e],
     scripts: [...plan.scripts],
     adminTsc: plan.adminTsc,
+    adminTests: plan.adminTests,
     audits: [...plan.audits],
     notes: plan.notes,
   };
@@ -313,6 +327,11 @@ function main() {
   }
   if (plan.adminTsc) {
     step("管理端类型检查", () => sh("npm", ["run", "typecheck"], path.join(ROOT, "admin")));
+  }
+  if (plan.adminTests) {
+    // 走 make 目标而不是在这里再写一遍循环：`ci-static` 跑的是同一条，
+    // 两处若各写一套，迟早一边加了测试另一边没加（静默漏）。
+    step("管理端单测", () => sh("make", ["admin-test"], ROOT));
   }
   if (plan.serverTsc) {
     step("服务端编译（tsc）", () => sh("npm", ["run", "build"], path.join(ROOT, "server")));
