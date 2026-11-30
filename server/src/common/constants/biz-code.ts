@@ -393,7 +393,13 @@ export const BizCode = {
   FASHION_NOT_FOUND: 50022,
   /** 具名掉落表不存在（seed 有 common/elite/boss/default，可动态增删） */
   DROP_TABLE_NOT_FOUND: 50023,
-  /** 怪物掉落配置不存在（key 清单与怪物一一对应，不可增删行） */
+  /**
+   * 怪物掉落配置不存在 —— **#1551 之后不再抛出**，码值保留不复用
+   *
+   * 缺行是合法状态（= 走兜底掉落），读接口返回 `source = none` 的默认态、写接口插入一行；
+   * 「怪物不存在」改用 `MONSTER_NOT_FOUND`（50019）。留着这个码是为了不让 50024 被新错误复用
+   * （老客户端 / 老日志里出现的 50024 仍指同一件事）。
+   */
   MONSTER_DROP_NOT_FOUND: 50024,
   /**
    * 装备基础件 id 已存在（#773 起装备可新建）

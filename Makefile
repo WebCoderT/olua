@@ -61,7 +61,7 @@ CREATOR ?= CocosCreator
         docker-down docker-logs client-check client-test client-test-one client-gen-monster \
         client-gen-drops client-clean-frames client-clean-frames-apply client-open \
         client-gen-declarations server-dev server-build server-start server-e2e server-e2e-guard \
-        server-e2e-monster-resource server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
+        server-e2e-monster-resource server-e2e-monster-drop server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
         server-verify gen-api image-manifest admin-dev \
         admin-build admin-typecheck admin-preview icons clean
 
@@ -261,6 +261,9 @@ server-e2e-ui-effect: ## 服务端界面特效配置 e2e（下发表 / 只许改
 
 server-e2e-monster-resource: ## 服务端怪物素材目录 e2e（#1542：扫盘清单 / 新建绑非 key 目录 / 换目录清几何）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:monster-resource
+
+server-e2e-monster-drop: ## 服务端每怪掉落读写 e2e（#1551：缺行 = 走兜底 / 首次保存插入 / 改写同一行）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:monster-drop
 
 server-install-ci: ## 只装服务端依赖（CI 的 e2e 分片用，比 install-ci 少装两端的包）
 	@cd server && $(NPM) ci
