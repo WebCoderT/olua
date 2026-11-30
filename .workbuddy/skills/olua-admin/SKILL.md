@@ -409,10 +409,10 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 底图用 `gameResUrl(mapPreview(mapId), "jpg")`，`<svg preserveAspectRatio="none">` 铺满，
 半径按 `width / 150` 缩放（写死 40 在 8192 的图上只有半个像素）。
 
-## 五点十三、在图上改点位（`MapCanvas` 五模式 + 拖动，#672 / #676）
+## 五点十三、在图上改点位（`MapCanvas` 六模式 + 拖动，#672 / #676 / #1535）
 
-刷怪区 / NPC / 复活点 / 碰撞盒四样都在**同一张预览图**上改，所以画布不再是「一个绘制开关」，而是
-`mode: "view" | "spawn" | "npc" | "revive" | "collision"`。四个教训与引擎无关，纯粹是「在 SVG 上做编辑器」：
+刷怪区 / NPC / 复活点 / 碰撞盒 / 传送点五样都在**同一张预览图**上改，所以画布不再是「一个绘制开关」，而是
+`mode: "view" | "spawn" | "npc" | "teleport" | "revive" | "collision"`。四个教训与引擎无关，纯粹是「在 SVG 上做编辑器」：
 
 1. **「空白处按下」挂垫底的透明 `<rect>`，不要挂 `<svg>`。** 挂 svg 时点到子元素会**双触发**
    （子元素 handler 先跑，父元素那次渲染还看不到「已被子元素处理」的标记，靠 ref 打补丁只会越补越多）。
@@ -427,6 +427,12 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 
 复活点**没有表单**：它只有一个坐标，所以「点它」的下一步是「切到能拖它的模式」，不是弹一个两个数字的框
 再让人关掉。清除单独一个按钮（`DELETE /revive-point` 幂等，连点两次不报错）。
+
+**三类点位共用一条拖动路径**（#1535）：`drag.subject` 是
+`{ kind: "npc"; npc } | { kind: "teleport"; teleport } | null`（null = 空白处放新点 / 复活点），
+`startDragPoint` 只按 subject 判「这个模式能不能动」。传送点在 `teleport` 模式可拖、松手走
+`updateTeleport` 的**部分更新**（只报 `x / y`，模板与目标图不动）；空白处按下仍然是「放一处新的」。
+点位外观的几何只有一份：`SpriteAlignWorkbench`（NPC 传 `collider` 画红框，传送点不传）。
 
 坐标仍然只走两个口子：`tiledPointOf` / `worldPointOf`（点）、`tiledBoxOf` / `worldBoxOf`（矩形）。
 **页面不重算越界**：`inBounds` 由服务端按地图尺寸算（容差 1px），页面再算一遍就是第二个口径；
