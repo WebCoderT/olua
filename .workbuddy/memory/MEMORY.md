@@ -68,6 +68,14 @@
 - UI 重排按 `design/olua-ui/`：`configs/layout/tokens.ts` 是唯一颜色/字号来源，新增颜色从 `T` 取不写裸 hex（无守点靠自觉）。
 - 1px 描边实机不渲染：Graphics 填边框色再内缩 1px 填底；渐变模拟 = 上半亮带。
 
+## 仓库与远端（双仓同步，2026-11-30 起）
+- `origin` 挂 **2 个 pushurl**（GitHub `WebCoderT/olua` + Gitee `putiwan/olua`），`git push origin <branch>` 一次推两边。
+  **Gitee 只读镜像已删除，不要加回来**（镜像 = 单向 force 拉取，会覆盖 Gitee 侧提交）。
+- **合并 PR 后必须补推**：`gh pr merge` 只改 GitHub → 本地 `pull --ff-only` → `git push origin master`；
+  `--delete-branch` 也不会删 Gitee 的分支，补 `git push gitee --delete <branch>`。
+- 一致性核对：比对 `git ls-remote origin` 与 `gitee` 的 `refs/heads|tags`。**别用 `--mirror` 对齐**（会推 `refs/remotes/*`）。
+  新分支/tag 用 `--all --prune` / `--tags`；tag 已配 `remote.origin.push` 自动跟推。
+
 ## 素材 / 部署
 - 「素材缺图」只看三处：DB 9 张带 icon 的表 · `images.ts` 62 条 · `audit-resource-refs.cjs`；`verify` 红只是清单过期（#1025）。
 - 资源 Release 分发已下线（#1293），`make resources-*` 已删，核对用 `python3 client/tools/resources_sync.py verify`。
