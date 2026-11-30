@@ -1,0 +1,446 @@
+#!/usr/bin/env node
+/**
+ * 网格 / 卡片 / 勾选清单三窗 prefab 化单测（#1599 批 3b：背包 / 时装 / 自动回收）
+ *
+ * A. prefab 结构（三份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling 引用 / 契约节点全部在位 /
+ *    第一子节点 = editor_preview（壳内本体形态）/ 外壳示意含页脚（有页脚的窗）/
+ *    根与关键件几何 = configs（结构，不是外观）；滚动区三件套（Fashion / AutoRecycle）
+ * B. 接线：Game 三个 @property + start 注入 + import；Game.scene 三个 uuid == prefab meta；
+ *    三窗走 prefab、缺件时 console.warn + 退回旧路径；背包网格挂槽位（槽位不能重复 (0,6)）；
+ *    自动回收读 Body 的内容容器（不再 getChildByName）
+ * C. 反证：节点名 / 契约键 / 脚本 uuid 写错必须拿不到东西；背包没有 ScrollView（它本来就不滚）
+ *
+ * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
+ * 从源码读的数值只有「容器怎么排」的几何（尺寸 / 锚点 / 间距），它们决定 Layout 行为。
+ *
+ * 用法：node client/tools/test-grid-dialog-prefabs.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+/** 从 configs 源码里抠一个布局块的正文（`export const xxx = { ... };`） */
+const blockOf = (source, name) => {
+  const m = new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name}`);
+  return m[1];
+};
+const num = (src, re, label) => {
+  const m = re.exec(src);
+  if (!m) throw new Error(`configs 里读不到 ${label}`);
+  return Number(m[1]);
+};
+/** 契约节点名（唯一真相在 configs） */
+const contractOf = (source, name) => {
+  const m = new RegExp(`export const ${name} = \\{\\n  name: "([^"]+)",\\n  nodes: \\{([\\s\\S]*?)\\n  \\},`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name} 契约`);
+  return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
+};
+
+try {
+  const characterConfig = read("assets/configs/layout/dialogs/character.ts");
+  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  const panelsConfig = read("assets/configs/layout/panels.ts");
+  const game = read("assets/ui/Game.ts");
+  const gameScene = read("assets/scenes/Game.scene");
+
+  // 三个布局块（只取尺寸 / 关键件位置 —— 它们决定摆放，不决定外观）
+  const bagBlock = blockOf(economyConfig, "bagDialogLayout");
+  const fashionBlock = blockOf(characterConfig, "fashionDialogLayout");
+  const recycleBlock = blockOf(economyConfig, "autoRecycleDialogLayout");
+  const gridBlock = blockOf(panelsConfig, "bagGridLayout");
+  const countBlock = /countLine: \{([\s\S]*?)\n  \},/.exec(bagBlock);
+  if (!countBlock) throw new Error("bagDialogLayout 里找不到 countLine");
+  const countLine = {
+    y: num(countBlock[1], /y: (-?\d+),/, "countLine.y"),
+    leftX: num(countBlock[1], /leftX: (-?\d+),/, "countLine.leftX"),
+    rightX: num(countBlock[1], /rightX: (-?\d+),/, "countLine.rightX"),
+    width: num(countBlock[1], /width: (\d+),/, "countLine.width"),
+  };
+
+  const bag = {
+    width: num(bagBlock, /size: new Size\((\d+), \d+\)/, "bagDialogLayout.size.width"),
+    height: num(bagBlock, /size: new Size\(\d+, (\d+)\)/, "bagDialogLayout.size.height"),
+    buttonWidth: num(bagBlock, /buttonSize: new Size\((\d+),/, "bagDialogLayout.buttonSize.width"),
+    buttonHeight: num(bagBlock, /buttonSize: new Size\(\d+, (\d+)\)/, "bagDialogLayout.buttonSize.height"),
+    tidyX: num(bagBlock, /tidyButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "tidyButton.x"),
+    tidyY: num(bagBlock, /tidyButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "tidyButton.y"),
+    recycleX: num(bagBlock, /autoRecycleButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "autoRecycleButton.x"),
+    autoUseX: num(bagBlock, /autoUseButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "autoUseButton.x"),
+    discardX: num(bagBlock, /discardButton: \{\n    name: "[^"]+",\n    position: new Vec2\((-?\d+),/, "discardButton.x"),
+    gridWidth: num(gridBlock, /name: "bag_grid"[\s\S]*?size: new Size\((\d+),/, "bagGridLayout.size.width"),
+    gridHeight: num(gridBlock, /name: "bag_grid"[\s\S]*?size: new Size\(\d+, (\d+)\)/, "bagGridLayout.size.height"),
+    cellSize: num(gridBlock, /cellSize: new Size\((\d+),/, "bagGridLayout.cellSize"),
+    cellGap: num(gridBlock, /rowSpacing: (\d+),/, "bagGridLayout.rowSpacing"),
+  };
+  const fashion = {
+    width: num(fashionBlock, /size: new Size\((\d+), \d+\)/, "fashionDialogLayout.size.width"),
+    height: num(fashionBlock, /size: new Size\(\d+, (\d+)\)/, "fashionDialogLayout.size.height"),
+    currentY: num(fashionBlock, /current: \{ position: new Vec2\(0, (-?\d+)\)/, "current.y"),
+    currentWidth: num(fashionBlock, /current: \{ position: new Vec2\(0, -?\d+\), fontSize: [^,]+, size: new Size\((\d+),/, "current.size.width"),
+    currentHeight: num(fashionBlock, /current: \{ position: new Vec2\(0, -?\d+\), fontSize: [^,]+, size: new Size\(\d+, (\d+)\)/, "current.size.height"),
+    listY: num(fashionBlock, /list: \{ name: "fashion_list", position: new Vec2\(0, (-?\d+)\)/, "list.y"),
+    listWidth: num(fashionBlock, /list: \{ name: "fashion_list", position: new Vec2\(0, -?\d+\), size: new Size\((\d+),/, "list.size.width"),
+    listHeight: num(fashionBlock, /list: \{ name: "fashion_list", position: new Vec2\(0, -?\d+\), size: new Size\(\d+, (\d+)\)/, "list.size.height"),
+    columns: num(fashionBlock, /columns: (\d+),/, "card.columns"),
+  };
+  const recycle = {
+    width: num(recycleBlock, /size: new Size\((\d+), \d+\)/, "autoRecycleDialogLayout.size.width"),
+    height: num(recycleBlock, /size: new Size\(\d+, (\d+)\)/, "autoRecycleDialogLayout.size.height"),
+    hintY: num(recycleBlock, /hint: \{ y: (-?\d+),/, "hint.y"),
+    hintWidth: num(recycleBlock, /hint: \{ y: -?\d+, fontSize: [^,]+, color: [^,]+, width: (\d+),/, "hint.width"),
+    listY: num(recycleBlock, /name: "auto_recycle_list",\n    position: new Vec2\(0, (-?\d+)\)/, "list.y"),
+    listWidth: num(recycleBlock, /name: "auto_recycle_list",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\((\d+),/, "list.size.width"),
+    listHeight: num(recycleBlock, /name: "auto_recycle_list",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\(\d+, (\d+)\)/, "list.size.height"),
+    padding: num(recycleBlock, /padding: (\d+),\n    rowHeight/, "list.padding"),
+    buttonX: num(recycleBlock, /recycleButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "recycleButton.x"),
+    buttonY: num(recycleBlock, /recycleButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "recycleButton.y"),
+  };
+  // 自动回收按钮尺寸在代码里是字面量 160×36（layout 只放位置 + 超时）
+  const recycleButtonSize = { width: 160, height: 36 };
+
+  const TYPES = {
+    fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
+    vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
+    toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
+    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
+    bagBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/BagBody.ts.meta")).uuid),
+    fashionBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/FashionBody.ts.meta")).uuid),
+    recycleBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/AutoRecycleBody.ts.meta")).uuid),
+  };
+
+  const contracts = {
+    bag: contractOf(economyConfig, "bagDialogPrefab"),
+    fashion: contractOf(characterConfig, "fashionDialogPrefab"),
+    recycle: contractOf(economyConfig, "autoRecycleDialogPrefab"),
+  };
+
+  const BODY_REFS = {
+    bag: ["editorPreview", "gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabel", "countHint", "foot"],
+    fashion: ["editorPreview", "currentLabel", "scroll", "content"],
+    recycle: ["editorPreview", "hint", "scroll", "content", "recycleButton"],
+  };
+  const BODY_TYPES = { bag: TYPES.bagBody, fashion: TYPES.fashionBody, recycle: TYPES.recycleBody };
+  const LABEL_REFS = { bag: ["countLabel", "countHint"], fashion: ["currentLabel"], recycle: ["hint"] };
+  const NODE_REFS = { bag: ["editorPreview", "gridSlot"], fashion: ["editorPreview", "scroll", "content"], recycle: ["editorPreview", "scroll", "content"] };
+  const COMP_REFS = {
+    bag: [
+      ["tidyButton", TYPES.toneButton],
+      ["autoRecycleButton", TYPES.toneButton],
+      ["autoUseButton", TYPES.toneButton],
+      ["discardButton", TYPES.toneButton],
+      ["foot", TYPES.dialogFoot],
+    ],
+    fashion: [],
+    recycle: [["recycleButton", TYPES.toneButton]],
+  };
+
+  /** 两窗的滚动区三件套（Bag 本来就不滚，不在此列） */
+  const SCROLLS = {
+    fashion: { scroll: "fashion_list", content: "fashion_list_content", width: fashion.listWidth, height: fashion.listHeight, spacing: 3, padding: 0 },
+    recycle: { scroll: "auto_recycle_list", content: "auto_recycle_list_content", width: recycle.listWidth, height: recycle.listHeight, spacing: 3, padding: recycle.padding },
+  };
+
+  for (const key of ["bag", "fashion", "recycle"]) {
+    const group = contracts[key];
+    console.log(`\n— A. ${group.name} 结构 —`);
+    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+    const byName = (n) => nodes.find((x) => x._name === n);
+    const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+    const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]);
+    const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
+    const sizeOf = (node) => {
+      const ut = compOf(node, "cc.UITransform");
+      return ut ? { width: ut._contentSize.width, height: ut._contentSize.height } : null;
+    };
+    const root = byName(group.name);
+
+    check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
+    check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
+    check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
+    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+
+    let dangling = 0;
+    for (const o of objs) {
+      for (const v of Object.values(o ?? {})) {
+        if (!v || typeof v !== "object") continue;
+        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
+      }
+    }
+    check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
+
+    // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
+    const indegree = {};
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.Node") {
+        check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root && !!info.asset);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
+        check(`组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
+      }
+    }
+
+    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层），真实内容不在它下面
+    const rootChildren = childrenOf(root);
+    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
+    check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), TYPES.vectorPlate));
+    for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
+      check(`外壳示意含 ${sub}`, !!byName(sub));
+    }
+    check("外壳示意里的标题金线用 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_title_rule"), TYPES.fillRect));
+
+    // 契约节点全部在位
+    for (const [field, nodeName] of Object.entries(group.nodes)) {
+      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+    }
+
+    // 根尺寸 = 对应 layout.size
+    const layoutSize = {
+      bag: { width: bag.width, height: bag.height },
+      fashion: { width: fashion.width, height: fashion.height },
+      recycle: { width: recycle.width, height: recycle.height },
+    }[key];
+    const rootSize = sizeOf(root);
+    check("根尺寸 = configs 的 layout.size", rootSize?.width === layoutSize.width && rootSize?.height === layoutSize.height, `${rootSize?.width}×${rootSize?.height} / 期望 ${layoutSize.width}×${layoutSize.height}`);
+
+    // 滚动区三件套（两窗有）
+    const scrollDef = SCROLLS[key];
+    if (scrollDef) {
+      const scroll = byName(scrollDef.scroll);
+      const viewSize = sizeOf(scroll);
+      check("滚动视口尺寸 = configs 的 list.size", viewSize?.width === scrollDef.width && viewSize?.height === scrollDef.height, `${viewSize?.width}×${viewSize?.height}`);
+      check("滚动视口位置 = configs 的 list.position", scroll?._lpos.y === (key === "fashion" ? fashion.listY : recycle.listY), `${scroll?._lpos.y}`);
+      check("滚动视口有 Mask（裁剪溢出内容）", compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
+      const scrollView = compOf(scroll, "cc.ScrollView");
+      check("滚动视口有 ScrollView", !!scrollView);
+      check("ScrollView 只纵向滚动", scrollView?.horizontal === false && scrollView?.vertical === true);
+      check("ScrollView 关掉惯性 / 回弹（与旧工厂一致）", scrollView?.inertia === false && scrollView?.elastic === false);
+      const content = byName(scrollDef.content);
+      check("ScrollView._content 指向内容容器", !!scrollView && scrollView._content.__id__ === objs.indexOf(content));
+      check("内容容器是滚动视口的子节点", content?._parent?.__id__ === objs.indexOf(scroll));
+      const ut = compOf(content, "cc.UITransform");
+      check("内容容器锚点顶对齐", ut?._anchorPoint.y === 1, `${ut?._anchorPoint.y}`);
+      check("内容容器 y = 视口半高 - padding（贴顶）", content?._lpos.y === scrollDef.height / 2 - scrollDef.padding, `${content?._lpos.y}`);
+      const contentLayout = compOf(content, "cc.Layout");
+      check("内容容器是纵向 Layout", !!contentLayout && contentLayout._layoutType === 2);
+      check("内容容器按内容撑高（CONTAINER）", contentLayout?._resizeMode === 1);
+      check("内容容器行距 = 3（createScrollView 缺省）", contentLayout?._spacingY === 3, `${contentLayout?._spacingY}`);
+    }
+
+    if (key === "bag") {
+      // 网格槽位：必须在 (0,0) —— BagGridView 自己带 (0,6) 的偏移，槽位重复就会整体下移
+      const slot = byName(group.nodes.gridSlot);
+      const slotSize = sizeOf(slot);
+      check("网格槽位在 (0,0)（网格自己带 (0,6)，不能叠两次）", slot?._lpos.x === 0 && slot?._lpos.y === 0, `(${slot?._lpos.x},${slot?._lpos.y})`);
+      check("网格槽位尺寸 = bagGridLayout.size", slotSize?.width === bag.gridWidth && slotSize?.height === bag.gridHeight, `${slotSize?.width}×${slotSize?.height}`);
+      check("网格槽位直属根（真实挂载点，不是示意）", slot?._parent?.__id__ === objs.indexOf(root));
+
+      // 底部四键：位置 / 尺寸 / 档位
+      const buttonChecks = [
+        ["tidyButton", bag.tidyX, "ghost"],
+        ["autoRecycleButton", bag.recycleX, "gold"],
+        ["autoUseButton", bag.autoUseX, "gold"],
+        ["discardButton", bag.discardX, "danger"],
+      ];
+      for (const [field, x, tone] of buttonChecks) {
+        const node = byName(group.nodes[field]);
+        const toneComp = compOf(node, TYPES.toneButton);
+        check(`${field} 是 ToneButton`, !!toneComp);
+        check(`${field} 档位 = ${tone}`, toneComp?.tone === tone, `${toneComp?.tone}`);
+        check(`${field} 位置 = configs`, node?._lpos.x === x && node?._lpos.y === bag.tidyY, `(${node?._lpos.x},${node?._lpos.y}) / 期望 (${x},${bag.tidyY})`);
+        check(`${field} 尺寸 = configs.buttonSize`, sizeOf(node)?.width === bag.buttonWidth && sizeOf(node)?.height === bag.buttonHeight, `${sizeOf(node)?.width}×${sizeOf(node)?.height}`);
+        const label = toneComp?.label && objs[toneComp.label.__id__];
+        check(`${field} label 已绑 Label`, !!label && label.__type__ === "cc.Label");
+      }
+
+      // 计数行两端：对齐 + 宽 = countLine.width
+      check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
+      check("计数行右端右对齐", compOf(byName(group.nodes.countHint), "cc.Label")?._horizontalAlign === 2);
+      check("计数行宽 = countLine.width", sizeOf(byName(group.nodes.countLabel))?.width === countLine.width, `${sizeOf(byName(group.nodes.countLabel))?.width}`);
+      check("计数行 y = countLine.y", byName(group.nodes.countLabel)?._lpos.y === countLine.y, `${byName(group.nodes.countLabel)?._lpos.y}`);
+      check("计数行两端 x = countLine.leftX / rightX", byName(group.nodes.countLabel)?._lpos.x === countLine.leftX && byName(group.nodes.countHint)?._lpos.x === countLine.rightX);
+
+      // 页脚：实体 DialogFoot + Rule（FillRect）+ 两端 Label，几何 = dialogFootLayout
+      const footNode = byName(group.nodes.foot);
+      const footComp = compOf(footNode, TYPES.dialogFoot);
+      check("页脚挂 DialogFoot 组件", !!footComp);
+      check("页脚分隔线是 FillRect", !!compOf(byName(group.nodes.footRule), TYPES.fillRect));
+      check("页脚分隔线 y = -H/2 + 24", byName(group.nodes.footRule)?._lpos.y === -bag.height / 2 + 24, `${byName(group.nodes.footRule)?._lpos.y}`);
+      check("页脚分隔线宽 = 250（dialogFootLayout 的 textWidth）", sizeOf(byName(group.nodes.footRule))?.width === 250);
+      check("页脚左字 x = -W/2 + 20 + 125", byName(group.nodes.footLeft)?._lpos.x === -bag.width / 2 + 20 + 125, `${byName(group.nodes.footLeft)?._lpos.x}`);
+      check("页脚右字 x = W/2 - 20 - 125", byName(group.nodes.footRight)?._lpos.x === bag.width / 2 - 20 - 125, `${byName(group.nodes.footRight)?._lpos.x}`);
+      check("页脚字 y = -H/2 + 8", byName(group.nodes.footLeft)?._lpos.y === -bag.height / 2 + 8, `${byName(group.nodes.footLeft)?._lpos.y}`);
+      if (footComp) {
+        check("DialogFoot.rule 指向分隔线", objs[footComp.rule?.__id__] === byName(group.nodes.footRule));
+        check("DialogFoot.leftLabel 指向左字", objs[footComp.leftLabel?.__id__] === compOf(byName(group.nodes.footLeft), "cc.Label"));
+        check("DialogFoot.rightLabel 指向右字", objs[footComp.rightLabel?.__id__] === compOf(byName(group.nodes.footRight), "cc.Label"));
+      }
+
+      // 示意：7 行 × 11 列（与真实网格同尺寸，看得出是背包）
+      const previewCells = nodes.filter((n) => /^preview_cell_\d+_\d+$/.test(n._name));
+      check("外壳示意画满 7×11 格", previewCells.length === 77, `${previewCells.length}`);
+      const firstCell = byName("preview_cell_0_0");
+      check("示意格尺寸 = bagGridLayout.cellSize", sizeOf(firstCell)?.width === bag.cellSize && sizeOf(firstCell)?.height === bag.cellSize);
+      check("示意格间距 = bagGridLayout.rowSpacing", byName("preview_cell_0_1")?._lpos.x - firstCell?._lpos.x === bag.cellSize + bag.cellGap, `${byName("preview_cell_0_1")?._lpos.x - firstCell?._lpos.x}`);
+    }
+
+    if (key === "fashion") {
+      const current = byName(group.nodes.currentLabel);
+      check("当前穿戴行 y = configs.current.position", current?._lpos.y === fashion.currentY, `${current?._lpos.y}`);
+      check("当前穿戴行尺寸 = configs.current.size", sizeOf(current)?.width === fashion.currentWidth && sizeOf(current)?.height === fashion.currentHeight, `${sizeOf(current)?.width}×${sizeOf(current)?.height}`);
+      check("当前穿戴行是 Label", !!compOf(current, "cc.Label"));
+      // 示意：两行 × 四列卡片
+      const previewCards = nodes.filter((n) => /^preview_card_\d+_\d+$/.test(n._name));
+      check("外壳示意画两行四列卡片", previewCards.length === 2 * fashion.columns, `${previewCards.length} / 期望 ${2 * fashion.columns}`);
+      check("外壳示意含页脚（fashionDialogLayout 自带 footTexts）", !!byName("preview_foot_rule") && !!byName("preview_foot_left") && !!byName("preview_foot_right"));
+    }
+
+    if (key === "recycle") {
+      const hint = byName(group.nodes.hint);
+      check("说明行 y = configs.hint.y", hint?._lpos.y === recycle.hintY, `${hint?._lpos.y}`);
+      check("说明行宽 = configs.hint.width", sizeOf(hint)?.width === recycle.hintWidth, `${sizeOf(hint)?.width}`);
+      const button = byName(group.nodes.recycleButton);
+      const tone = compOf(button, TYPES.toneButton);
+      check("一键回收是 ToneButton", !!tone);
+      check("一键回收档位 = gold", tone?.tone === "gold", `${tone?.tone}`);
+      check("一键回收位置 = configs.recycleButton.position", button?._lpos.x === recycle.buttonX && button?._lpos.y === recycle.buttonY, `(${button?._lpos.x},${button?._lpos.y})`);
+      check("一键回收尺寸 = 160×36（与旧工厂一致）", sizeOf(button)?.width === recycleButtonSize.width && sizeOf(button)?.height === recycleButtonSize.height, `${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
+      // 示意：两节，每节 3 列 × 3 行勾选
+      const previewBands = nodes.filter((n) => /^preview_band_\d+_\d+_\d+$/.test(n._name));
+      check("外壳示意画两节 × 3 列 × 3 行勾选", previewBands.length === 2 * 3 * 3, `${previewBands.length}`);
+    }
+
+    // Body 组件：存在、@property 全绑、指向的类型对
+    const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);
+    check(`${group.name} 有 Body 组件`, !!bodyComp);
+    const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => (bodyComp[f] && typeof bodyComp[f].__id__ === "number") || (Array.isArray(bodyComp[f]) && bodyComp[f].length > 0));
+    check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[f] || (Array.isArray(bodyComp[f]) && bodyComp[f].length === 0)).join(","));
+    if (bodyComp && refsComplete) {
+      for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
+      for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
+      for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向组件 ${type}`, objs[bodyComp[f].__id__].__type__ === type);
+    }
+
+    // 场景绑定：uuid == meta
+    const fieldOf = { bag: "bagDialogPrefab", fashion: "fashionDialogPrefab", recycle: "autoRecycleDialogPrefab" }[key];
+    const sceneMatch = new RegExp(`"${fieldOf}": \\{\\s*\\n\\s*"__uuid__": "([0-9a-f-]+)"`).exec(gameScene);
+    check(`Game.scene 绑定 ${fieldOf}`, !!sceneMatch, "场景里没绑");
+    if (sceneMatch) check(`场景 uuid == ${group.name}.prefab.meta`, sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
+  }
+
+  //#region B. 接线
+  console.log("\n— B. 接线 —");
+
+  for (const [field, bodyClass] of [
+    ["bagDialogPrefab", "BagBody"],
+    ["fashionDialogPrefab", "FashionBody"],
+    ["autoRecycleDialogPrefab", "AutoRecycleBody"],
+  ]) {
+    check(`Game 有 ${field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}`).test(game));
+    check(`Game start 注入 ${bodyClass}`, new RegExp(`${bodyClass}\\.setPrefab\\(this\\.${field}\\)`).test(game));
+    check(`Game import ${bodyClass}`, new RegExp(`import ${bodyClass} from "\\./components/dialogs/${bodyClass}"`).test(game));
+  }
+
+  const dialogSources = {
+    bag: read("assets/ui/components/dialogs/BagDialog.ts"),
+    fashion: read("assets/ui/components/dialogs/FashionDialog.ts"),
+    recycle: read("assets/ui/components/dialogs/AutoRecycleDialog.ts"),
+  };
+  const bodySources = {
+    bag: read("assets/ui/components/dialogs/BagBody.ts"),
+    fashion: read("assets/ui/components/dialogs/FashionBody.ts"),
+    recycle: read("assets/ui/components/dialogs/AutoRecycleBody.ts"),
+  };
+  const bodyClassOf = { bag: "BagBody", fashion: "FashionBody", recycle: "AutoRecycleBody" };
+  for (const key of ["bag", "fashion", "recycle"]) {
+    const src = dialogSources[key];
+    const bodyClass = bodyClassOf[key];
+    check(`${key}：取 prefab 走 ${bodyClass}.getPrefab()`, new RegExp(`${bodyClass}\\.getPrefab\\(\\)`).test(src));
+    check(`${key}：实例化 prefab`, /instantiate\(prefab\)/.test(src));
+    check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src));
+    check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
+    check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
+    check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
+    check(`${key}：Body onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+  }
+
+  check("背包保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \{/.test(dialogSources.bag));
+  check("背包网格挂 Body 的槽位（不是弹窗根）", /host = view\.gridSlot;/.test(dialogSources.bag));
+  check("背包两条路径共用同一挂载口（host?.addChild）", /host\?\.addChild\(this\.bagGrid\);/.test(dialogSources.bag));
+  check("背包丢弃键文案走两条路径", /private setDiscardText\(text: string\)/.test(dialogSources.bag) && (dialogSources.bag.match(/this\.setDiscardText\(/g) || []).length >= 2);
+  check("背包页脚文案走 Body", /view\.setFootTexts\(/.test(dialogSources.bag));
+
+  check("时装保留旧路径（build 里建 label + scroll）", /const list = GameUiHelper\.createScrollView\(layout\.list\.name/.test(dialogSources.fashion));
+  check("时装当前穿戴文案走 Body", /this\.view\.setCurrent\(/.test(dialogSources.fashion));
+  check("时装卡片仍挂中间网格节点（content 是纵向 Layout）", /this\.listContent\.addChild\(grid\)/.test(dialogSources.fashion));
+  check("时装关窗清 Body 引用", /this\.view = null;/.test(dialogSources.fashion));
+
+  check("自动回收保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \| null/.test(dialogSources.recycle));
+  check("自动回收清单读 Body 的内容容器", /const content = this\.listContent;/.test(dialogSources.recycle));
+  check("自动回收不再按名字从弹窗取滚动区（prefab 下取不到）", !/getChildByName\(autoRecycleDialogLayout\.list\.name\)/.test(dialogSources.recycle));
+  check("自动回收按钮文案走两条路径", /private setRecycleText\(text: string\)/.test(dialogSources.recycle));
+  check("自动回收开关仍是运行时 CheckRow", /new CheckRow\(/.test(dialogSources.recycle));
+
+  //#endregion
+
+  //#region C. 反证
+  console.log("\n— C. 反证 —");
+
+  const bagObjs = JSON.parse(read("assets/ui/prefabs/dialogs/BagDialog.prefab"));
+  const fashionObjs = JSON.parse(read("assets/ui/prefabs/dialogs/FashionDialog.prefab"));
+  check("反证：背包本来就不滚，prefab 里不该有 ScrollView", !bagObjs.some((o) => o.__type__ === "cc.ScrollView"));
+  check("反证：不存在的节点名拿不到", !bagObjs.some((o) => o.__type__ === "cc.Node" && o._name === "不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !fashionObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：契约键写错拿不到", !("nonexistent" in contracts.bag.nodes) && !("nonexistent" in contracts.recycle.nodes));
+  check("反证：背包槽位写成 (0,6) 会被守点抓到（当前是 0）", bagObjs.some((o) => o.__type__ === "cc.Node" && o._name === "bag_grid_slot" && o._lpos.y === 0));
+  check(
+    "反证：错 uuid 的 meta 与场景对不上",
+    "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/FashionDialog.prefab.meta")).uuid,
+  );
+
+  //#endregion
+
+  if (failures === 0) {
+    console.log("\nPASS：三个网格/卡片/勾选清单弹窗的 prefab（结构 / 接线 / 反证）全部通过。");
+  } else {
+    console.log(`\n失败 ${failures} 条`);
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\n测试执行失败：${error.message}`);
+  process.exitCode = 1;
+}

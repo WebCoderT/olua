@@ -1,9 +1,11 @@
-import { isValid, Label, Node, Size, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import LayerManager from "../../core/LayerManager";
+import ToneButton from "../common/ToneButton";
 import BagGridView, { BagCellAction } from "../panel/BagGridView";
+import BagBody from "./BagBody";
 import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import AutoRecycleDialog from "./AutoRecycleDialog";
@@ -30,14 +32,20 @@ import { GUIDE_EVENT } from "../../../types/guide";
  *   手势与幽灵图标在 BagGridView 里，落点规则在数据层）
  * 物品的使用/丢弃/搬运规则、成败提示统一在数据层，本类不做任何规则判断，新增物品用法只需改数据层
  * 实例由使用方（BottomBar）创建持有，不导出全局单例
+ *
+ * #1599 批 3b 起内容层优先来自 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody`）：
+ * 底部四键 / 网格槽位 / 计数行 / 页脚在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时
+ * 退回手拼（与批 2 / 批 3a 同一套三级降级）。
  */
 export default class BagDialog extends BaseDialog {
   /** 背包格子网格 */
   private bagGrid: BagGridView | null = null;
   /** 计数行左边的「已用 / 总数 格」（每次刷新背包都要改字，所以留引用） */
   private countLabel: Label | null = null;
-  /** 丢弃按钮（开关式：进入/退出丢弃模式时改它的文案） */
+  /** 丢弃按钮节点（手拼路径：改文案走 `<按钮名>_label` 子节点） */
   private discardButton: Node | null = null;
+  /** 丢弃按钮组件（prefab 路径：改文案走 ToneButton.setText） */
+  private discardTone: ToneButton | null = null;
   /** 是否处于丢弃模式（开启后点击格子 = 丢弃，不再使用/穿戴） */
   private discardMode = false;
   /** 待确认丢弃的格子（两步确认的第一步之后有值，见 onDiscardCell） */
@@ -59,10 +67,67 @@ export default class BagDialog extends BaseDialog {
     if (opened) GuideStore.notify(GUIDE_EVENT.OPEN_BAG);
   }
 
-  /** 组装弹窗框与背包格子（通用零件拼装；骨架由 BaseDialog 建） */
+  /** 组装弹窗框与背包格子（静态件在 prefab / 手拼两条路径里二选一，格子网格总是运行时建） */
   private build(dialog: Node) {
-    // 底部「一键整理」：合并同类可叠加物并重排（搬运与提示都在数据层，这里只上报点击）
-    // 底部四键按 05 稿的色调分档：整理 = ghost（次要）、两个自动 = 金键（次要主动作）、丢弃 = 危险（暗朱）
+    const view = this.mountPrefab(dialog);
+    let host: Node | null;
+    if (view) {
+      // 按钮自带鼠标通道拦穿透（ToneButton.onTap），不需要再挂 blockClickThrough
+      view.tidyButton?.onTap(() => this.tidy(), this);
+      view.autoRecycleButton?.onTap(() => this.openAutoRecycle(), this);
+      view.autoUseButton?.onTap(() => this.openAutoUse(), this);
+      view.discardButton?.onTap(() => this.toggleDiscardMode(), this);
+      this.discardTone = view.discardButton;
+      this.countLabel = view.countLabel;
+      view.setFootTexts(getText("bag_foot_left"), getText("bag_foot_right"));
+      host = view.gridSlot;
+    } else {
+      host = this.buildLegacy(dialog);
+    }
+    this.bagGrid = new BagGridView(
+      (row, col, action) => this.onCellAction(row, col, action),
+      // 受理区 = 弹窗自身：把物品拖到它外面松手即「要销毁」（确认框见 onDropOutside）
+      { area: dialog, onDropOutside: (from) => this.onDropOutside(from) },
+    );
+    this.bagGrid.refresh(StorageManager.findOnlineRole());
+    host?.addChild(this.bagGrid);
+    // 网格区域的触摸被自己收住（拖动不传给弹窗背景，见 BagGridView.setupTouchOwnership），
+    // 于是这次 TOUCH_START 到不了弹窗根 —— 在网格上再挂一次「点到我 = 所属弹窗置顶」
+    // （鼠标通道不受影响：MOUSE_DOWN 照旧冒泡到弹窗根，这里只是把触摸通道补齐）
+    GameUiHelper.bindDialogRaiseOnPress(this.bagGrid);
+    this.refreshCount();
+  }
+
+  /**
+   * prefab 路径：实例化本体并接管静态件引用
+   *
+   * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
+   */
+  private mountPrefab(dialog: Node): BagBody | null {
+    const prefab = BagBody.getPrefab();
+    if (!prefab) {
+      console.warn("BagDialog: bagDialogPrefab 未注入（Game.bagDialogPrefab），退回代码手拼（#1599）");
+      return null;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(BagBody);
+    if (!view || !view.isComplete()) {
+      console.warn("BagDialog: prefab @property 引用不全，退回代码手拼（#1599）");
+      node.destroy();
+      return null;
+    }
+    dialog.addChild(node);
+    return view;
+  }
+
+  /**
+   * 代码手拼路径（prefab 未注入时的兜底）：底部四键 + 计数行 + 页脚
+   *
+   * 底部四键按 05 稿的色调分档：整理 = ghost（次要）、两个自动 = 金键（次要主动作）、丢弃 = 危险（暗朱）。
+   *
+   * @returns 网格要挂的宿主节点（本窗网格不是滚动区，直接挂弹窗根；位置由 BagGridView 自己设）
+   */
+  private buildLegacy(dialog: Node): Node {
     const tidyButton = GameUiHelper.createToneButton(
       bagDialogLayout.tidyButton.name,
       getText("label_bag_tidy"),
@@ -71,21 +136,8 @@ export default class BagDialog extends BaseDialog {
       uiSize.middleButtonFontSize,
       buttonTone.ghost,
     );
-    tidyButton.on(
-      Node.EventType.TOUCH_END,
-      () => {
-        // 底部按钮与丢弃模式互斥：先退出丢弃模式，免得整理完再点格子又丢东西
-        this.exitDiscardMode();
-        // 整理算法不改动存储时会返回 false，这里补一句反馈，免得玩家以为按钮没反应
-        // （#556 之后整理要往服务端跑一趟：排布发过去、服务端验守恒再落库）
-        void StorageManager.tidyBag().then((changed) => {
-          if (!changed) GameUiHelper.createTip("bag_tidy_noop_tip");
-        });
-      },
-      this,
-    );
+    tidyButton.on(Node.EventType.TOUCH_END, () => this.tidy(), this);
     dialog.addChild(tidyButton);
-    // 底部「自动回收」：开关自动回收弹窗（勾选清单 + 弹窗内一键回收，见 AutoRecycleDialog）
     const autoRecycleButton = GameUiHelper.createToneButton(
       bagDialogLayout.autoRecycleButton.name,
       getText("label_bag_auto_recycle"),
@@ -94,16 +146,8 @@ export default class BagDialog extends BaseDialog {
       uiSize.middleButtonFontSize,
       buttonTone.gold,
     );
-    autoRecycleButton.on(
-      Node.EventType.TOUCH_END,
-      () => {
-        this.exitDiscardMode();
-        this.autoRecycleDialog.open();
-      },
-      this,
-    );
+    autoRecycleButton.on(Node.EventType.TOUCH_END, () => this.openAutoRecycle(), this);
     dialog.addChild(autoRecycleButton);
-    // 底部「自动使用」：开关自动使用弹窗（见 AutoUseDialog）
     const autoUseButton = GameUiHelper.createToneButton(
       bagDialogLayout.autoUseButton.name,
       getText("label_bag_auto_use"),
@@ -112,14 +156,7 @@ export default class BagDialog extends BaseDialog {
       uiSize.middleButtonFontSize,
       buttonTone.gold,
     );
-    autoUseButton.on(
-      Node.EventType.TOUCH_END,
-      () => {
-        this.exitDiscardMode();
-        this.autoUseDialog.open();
-      },
-      this,
-    );
+    autoUseButton.on(Node.EventType.TOUCH_END, () => this.openAutoUse(), this);
     dialog.addChild(autoUseButton);
     // 底部「丢弃」：开关式（开启后点格子即丢弃，不可恢复 → 两步确认见 onDiscardCell）
     const discardButton = GameUiHelper.createToneButton(
@@ -133,20 +170,34 @@ export default class BagDialog extends BaseDialog {
     discardButton.on(Node.EventType.TOUCH_END, () => this.toggleDiscardMode(), this);
     dialog.addChild(discardButton);
     this.discardButton = discardButton;
-    this.bagGrid = new BagGridView(
-      (row, col, action) => this.onCellAction(row, col, action),
-      // 受理区 = 弹窗自身：把物品拖到它外面松手即「要销毁」（确认框见 onDropOutside）
-      { area: dialog, onDropOutside: (from) => this.onDropOutside(from) },
-    );
-    this.bagGrid.refresh(StorageManager.findOnlineRole());
-    dialog.addChild(this.bagGrid);
-    // 网格区域的触摸被自己收住（拖动不传给弹窗背景，见 BagGridView.setupTouchOwnership），
-    // 于是这次 TOUCH_START 到不了弹窗根 —— 在网格上再挂一次「点到我 = 所属弹窗置顶」
-    // （鼠标通道不受影响：MOUSE_DOWN 照旧冒泡到弹窗根，这里只是把触摸通道补齐）
-    GameUiHelper.bindDialogRaiseOnPress(this.bagGrid);
     // 计数行 + 页脚（稿 05-bag 的 .count-line 与 .panel-foot）
     this.buildCountAndFoot(dialog);
-    this.refreshCount();
+    return dialog;
+  }
+
+  /**
+   * 「一键整理」：合并同类可叠加物并重排
+   *
+   * 先退出丢弃模式：免得整理完再点格子又丢东西。整理算法不改动存储时返回 false，
+   * 这里补一句反馈，免得玩家以为按钮没反应（#556 之后整理要往服务端跑一趟：排布发过去、服务端验守恒再落库）。
+   */
+  private tidy() {
+    this.exitDiscardMode();
+    void StorageManager.tidyBag().then((changed) => {
+      if (!changed) GameUiHelper.createTip("bag_tidy_noop_tip");
+    });
+  }
+
+  /** 「自动回收」：底部按钮与丢弃模式互斥，先退出再开（勾选清单 + 弹窗内一键回收，见 AutoRecycleDialog） */
+  private openAutoRecycle() {
+    this.exitDiscardMode();
+    this.autoRecycleDialog.open();
+  }
+
+  /** 「自动使用」：同上（见 AutoUseDialog） */
+  private openAutoUse() {
+    this.exitDiscardMode();
+    this.autoUseDialog.open();
   }
 
   /** 刷新背包（物品变更后调用，弹窗未打开时忽略） */
@@ -265,7 +316,7 @@ export default class BagDialog extends BaseDialog {
       return;
     }
     this.discardMode = true;
-    this.setButtonText(this.discardButton, getText("label_bag_discard_exit"));
+    this.setDiscardText(getText("label_bag_discard_exit"));
     GameUiHelper.createTip("bag_discard_mode_tip");
   }
 
@@ -274,7 +325,7 @@ export default class BagDialog extends BaseDialog {
     this.clearDiscardPending();
     if (!this.discardMode) return;
     this.discardMode = false;
-    this.setButtonText(this.discardButton, getText("label_bag_discard"));
+    this.setDiscardText(getText("label_bag_discard"));
   }
 
   /**
@@ -367,6 +418,15 @@ export default class BagDialog extends BaseDialog {
 
   //#endregion
 
+  /** 改丢弃键文案（prefab 路径走 ToneButton.setText；手拼路径走 `<按钮名>_label` 子节点） */
+  private setDiscardText(text: string) {
+    if (this.discardTone) {
+      this.discardTone.setText(text);
+      return;
+    }
+    this.setButtonText(this.discardButton, text);
+  }
+
   /** 改按钮文案（按钮工厂把文字放在 `<按钮名>_label` 子节点上；按钮已销毁时静默跳过） */
   private setButtonText(button: Node | null, text: string) {
     if (!button || !isValid(button)) return;
@@ -387,6 +447,7 @@ export default class BagDialog extends BaseDialog {
     this.autoRecycleDialog.close();
     this.autoUseDialog.close();
     this.discardButton = null;
+    this.discardTone = null;
     this.bagGrid = null;
   }
 }

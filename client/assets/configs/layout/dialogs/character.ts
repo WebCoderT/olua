@@ -140,6 +140,30 @@ export const fashionDialogLayout = {
 
 //#endregion
 
+//#region 时装弹窗 prefab 节点契约（#1599 批 3b）
+
+/**
+ * 时装弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/FashionDialog.prefab`（`FashionBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；卡片是数据驱动的（20 套时装 + 拥有 / 穿戴状态），不在契约里。
+ * 页脚仍走 `openFrame` 的 `foot + footTexts`（`fashionDialogLayout` 自带）。
+ */
+export const fashionDialogPrefab = {
+  name: "FashionDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 两行四列卡片示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 顶部「当前穿戴」行（穿脱后只改这一处文案） */
+    currentLabel: "fashion_current",
+    /** 卡片滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "fashion_list",
+    content: "fashion_list_content",
+  },
+};
+
+//#endregion
+
 //#region 背包弹窗
 
 /**
