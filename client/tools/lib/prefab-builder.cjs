@@ -195,7 +195,7 @@ class PrefabBuilder {
    * @param opt.wrap 是否换行（RESIZE_HEIGHT 的段落必须 true）
    */
   label(name, parentId, opt = {}) {
-    const id = this.group(name, parentId, { x: opt.x, y: opt.y, w: opt.w ?? 0, h: opt.h ?? 0, anchor: opt.anchor });
+    const id = this.group(name, parentId, { x: opt.x, y: opt.y, w: opt.w ?? 0, h: opt.h ?? 0, anchor: opt.anchor, active: opt.active });
     const fontSize = opt.fontSize ?? 14;
     const overflow = opt.overflow ?? 1;
     // 行高口径跟 `UiHelper.createLabel` 一致（行高 = 框高）；按钮那种 overflow NONE 的
@@ -576,7 +576,10 @@ class PrefabBuilder {
  *
  * 几何与 `DialogFrame.prefab` 同源（`configs/layout/dialogs/frame.ts`）：标题距顶 25、眉题距顶 26、
  * 关闭键内缩 27/25、金线距顶 44、眉题左内距 `padDialog`(20) + 块宽一半(120)。
- * **有页脚的弹窗**由调用方自己往返回的节点里补（2a/2b 这批都没有页脚，等批 3 用到再加分支）。
+ *
+ * **有页脚的弹窗**传 `opt.foot`：按 `dialogFootLayout(size, textWidth)` 的几何补一条 1px 分隔线 +
+ * 两端小字（线距底 24、字距底 8、两端内缘距边 20、字块宽 = textWidth、f11 / text-4）。
+ * 真实页脚仍由 `BaseDialog.openFrame` 实例化 `DialogFoot.prefab` 生成 —— 这里只是编辑器里看得见。
  *
  * @returns 预览块节点 id（Body 的 `editorPreview` @property 指向它）
  */
@@ -599,6 +602,31 @@ function shellPreview(b, root, opt) {
   });
   b.toneButton("preview_close", pv, { x: W / 2 - 27, y: H / 2 - 25, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
   b.fillRect("preview_title_rule", pv, { x: 0, y: H / 2 - 44, w: 44, h: 1, fill: TOKENS.gold[3] });
+  if (opt.foot) {
+    const textWidth = opt.foot.textWidth;
+    // 页脚几何（dialogFootLayout）：线距底 24、字中心距底 8、两端内缘距边 20（padDialog）
+    b.fillRect("preview_foot_rule", pv, { x: 0, y: -H / 2 + 24, w: textWidth, h: 1, fill: TOKENS.line[1] });
+    b.label("preview_foot_left", pv, {
+      x: -W / 2 + 20 + textWidth / 2,
+      y: -H / 2 + 8,
+      w: textWidth,
+      h: 14,
+      text: opt.foot.left,
+      fontSize: 11,
+      color: TOKENS.text[4],
+      hAlign: 0,
+    });
+    b.label("preview_foot_right", pv, {
+      x: W / 2 - 20 - textWidth / 2,
+      y: -H / 2 + 8,
+      w: textWidth,
+      h: 14,
+      text: opt.foot.right,
+      fontSize: 11,
+      color: TOKENS.text[4],
+      hAlign: 2,
+    });
+  }
   return pv;
 }
 

@@ -1,4 +1,4 @@
-import { Graphics, isValid, Node, Size, Vec2 } from "cc";
+import { Graphics, instantiate, isValid, Node, Size, Vec2 } from "cc";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
@@ -9,6 +9,7 @@ import { T, skillShortcutSettingDialogLayout as layout } from "../../../configs/
 import { getText } from "../../../configs/texts";
 import { skills } from "../../../configs/skill";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import SkillShortcutSettingBody from "./SkillShortcutSettingBody";
 
 /**
  * 技能快捷键设置弹窗（稿 07-skill 的 .key-dlg）
@@ -17,6 +18,10 @@ import { blockClickThrough } from "../../utils/input/UiHit";
  * （稿的副标题写的就是「立即生效并关闭」）。
  * 卡片内容 = 键位数字 + 该键位当前绑的技能名（空 = 「空」）；正在被改的这个键位按金框金字高亮。
  * 同一时间只保留一个实例（重复打开会先关闭上一个）。
+ *
+ * #1593 批 3a 起内容层优先来自 `ui/prefabs/dialogs/SkillShortcutSettingDialog.prefab`
+ * （`SkillShortcutSettingBody`）：副标题与五张键位卡在 prefab 里，本类只填文案、画选中态、绑点击；
+ * prefab 未注入或引用不全时退回 `createLegacy`（与改造前逐节点一致）。
  */
 export default class SkillShortcutSettingDialog {
   /** 弹窗节点 */
@@ -25,6 +30,53 @@ export default class SkillShortcutSettingDialog {
   /** 打开：为指定技能选择键位 */
   open(role: Role, skillId: SkillId) {
     this.close();
+    const dialog = this.createPrefab(role, skillId) ?? this.createLegacy(role, skillId);
+    this.dialog = dialog;
+    LayerManager.addDialogToUILayer(dialog);
+  }
+
+  /** prefab 路径：实例化本体、写副标题、按键位画选中态并绑点击（未注入 / 引用不全返回 null） */
+  private createPrefab(role: Role, skillId: SkillId): Node | null {
+    const prefab = SkillShortcutSettingBody.getPrefab();
+    if (!prefab) {
+      console.warn("SkillShortcutSettingDialog: skillShortcutSettingDialogPrefab 未注入（Game.skillShortcutSettingDialogPrefab），退回代码手拼（#1593）");
+      return null;
+    }
+    const body = instantiate(prefab);
+    const view = body.getComponent(SkillShortcutSettingBody);
+    if (!view || !view.isComplete()) {
+      console.warn("SkillShortcutSettingDialog: prefab @property 引用不全，退回代码手拼（#1593）");
+      body.destroy();
+      return null;
+    }
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    dialog.addChild(body);
+    view.setHint(getText("label_shortcut_hint"));
+    role.shortcutKeys.forEach((config, index) => {
+      // 键位数超过 prefab 里的五张时现克隆（配置改多键位的兜底）
+      while (view.cardCount() <= index) {
+        if (!view.appendCard()) break;
+      }
+      const bound = config.skillId ? skills.get(config.skillId) : null;
+      view.paintCard(index, config.label, bound ? bound.label : getText("label_shortcut_empty"), config.skillId === skillId);
+      const card = view.cardAt(index);
+      if (!card) return;
+      // 卡片是点击元素：补鼠标通道登记，点它不会穿透到下层 UI（audit-ui-click-through 守点）
+      blockClickThrough(card);
+      card.on(
+        Node.EventType.TOUCH_END,
+        () => {
+          StorageManager.changeShortcutKey(index, skillId);
+          this.close();
+        },
+        this,
+      );
+    });
+    return dialog;
+  }
+
+  /** 代码手拼路径（prefab 未注入时的兜底）：与改造前逐节点一致 */
+  private createLegacy(role: Role, skillId: SkillId): Node {
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
     // 副标题（稿 .key-hint）
     dialog.addChild(
@@ -56,8 +108,7 @@ export default class SkillShortcutSettingDialog {
       options.addChild(card);
     });
     dialog.addChild(options);
-    this.dialog = dialog;
-    LayerManager.addDialogToUILayer(dialog);
+    return dialog;
   }
 
   /** 一张键位卡片：大号数字 + 下方技能名（空 = 「空」），选中态金框金字 */

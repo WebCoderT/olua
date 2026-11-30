@@ -1,0 +1,65 @@
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import UiHelper from "../../helpers/UiHelper";
+import { blockClickThrough } from "../../utils/input/UiHit";
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 技能列表弹窗**本体**组件（#1593 批 3a：与 SettingsDialogBody / ChannelSelectBody 同一套做法）
+ *
+ * 本体是 `ui/prefabs/dialogs/SkillListDialog.prefab`，由 Game 场景的
+ * `Game.skillListDialogPrefab` 静态注入（DialogFrame / SettingsDialogBody 同款，不走 resources.load）。
+ * 外壳与页脚仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` / `DialogFoot.prefab` 提供 ——
+ * 这里只承载外壳**里面**的两件静态件：
+ * - 技能点行（`skill_points`：左「技能点」标签 + 右数值）；
+ * - 技能滚动列表的视口与内容容器（`skill_list_scroll` / `skill_list_content`）。
+ *
+ * 技能行本身仍是**数据驱动**：数量与内容来自 `oeccupationSkills` + `role.skills`，
+ * 由 `GameUiHelper.createSkillItem` 运行时生成（升级入口 / 快捷键标注都随数据变），不烘进 prefab。
+ * `editor_preview` 里画了三行示意，只为在编辑器里看得出「这是个技能列表」，运行时整块隐藏。
+ *
+ * 本组件只做两件事：**写技能点数字**与**报完整性**；行的重建归 `SkillListDialog`。
+ */
+@ccclass("SkillListBody")
+export default class SkillListBody extends Component {
+  /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame / SettingsDialogBody 同款静态引用） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    SkillListBody.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return SkillListBody.prefab;
+  }
+
+  /** 仅编辑器可见的外壳 + 技能行示意（真外壳 / 页脚 + 三行 mock）；运行时整块隐藏 */
+  @property({ type: Node })
+  public editorPreview: Node | null = null;
+  /** 技能点数值（右对齐；升级成功后只改这一处） */
+  @property({ type: Label })
+  public pointsValue: Label | null = null;
+  /** 技能列表视口（Mask + ScrollView；运行时拦鼠标穿透，旧工厂 createScrollView 同款） */
+  @property({ type: Node })
+  public scroll: Node | null = null;
+  /** 技能列表内容容器（`skill_list_content`：顶对齐 + 纵向 Layout，运行时往里增删技能行） */
+  @property({ type: Node })
+  public listContent: Node | null = null;
+
+  protected onLoad() {
+    // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
+    if (this.editorPreview) this.editorPreview.active = false;
+    // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
+    if (this.scroll) blockClickThrough(this.scroll);
+    // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
+    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+  }
+
+  /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
+  public isComplete(): boolean {
+    return !!(this.pointsValue && this.scroll && this.listContent);
+  }
+
+  /** 写技能点数字（只写 string，样式归 prefab） */
+  public setPoints(value: number | string): void {
+    if (this.pointsValue) this.pointsValue.string = `${value}`;
+  }
+}
