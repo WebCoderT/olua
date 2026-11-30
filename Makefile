@@ -61,7 +61,7 @@ CREATOR ?= CocosCreator
         docker-down docker-logs client-check client-test client-test-one client-gen-monster \
         client-gen-drops client-clean-frames client-clean-frames-apply client-open \
         client-gen-declarations server-dev server-build server-start server-e2e server-e2e-guard \
-        server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
+        server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-equipment-slots server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
         server-verify gen-api image-manifest admin-dev \
         admin-build admin-typecheck admin-test admin-preview icons clean
 
@@ -267,6 +267,9 @@ server-e2e-monster-drop: ## 服务端每怪掉落读写 e2e（#1551：缺行 = �
 
 server-e2e-spawn-refresh: ## 服务端刷怪区定时刷新 e2e（#1559：检查点对齐 / 到点前不补 / 尸体留到下个点 / 预加载）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:spawn-refresh
+
+server-e2e-equipment-slots: ## 服务端装备槽位 e2e（#1588：空库补 13 行 / 键序 = 枚举 / 快照同源 / 能建装备 / 补行不覆盖）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:equipment-slots
 
 server-install-ci: ## 只装服务端依赖（CI 的 e2e 分片用，比 install-ci 少装两端的包）
 	@cd server && $(NPM) ci

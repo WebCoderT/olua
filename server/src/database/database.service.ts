@@ -10,6 +10,7 @@ import { MONEY_ITEM_SEEDS } from "../common/constants/money-items";
 import { LEVEL_SCROLL_SEEDS } from "../common/constants/level-scrolls";
 import { ROLE_LEVEL_CURVE_SEEDS } from "../common/constants/role-level-curve";
 import { DEFAULT_PREFIX_DROP_WEIGHTS, DEFAULT_SUFFIX_DROP_WEIGHTS } from "../common/constants/equipment-appearance";
+import { EQUIPMENT_SLOT_DEFAULTS, EQUIPMENT_SLOT_KEYS } from "../common/constants/game-enums";
 import {
   COMBAT_SKILL_NUMBER_SEEDS,
   COMBAT_SKILL_STATUS_SEEDS,
@@ -2116,6 +2117,41 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.seedCombatStatusesOnce();
     this.seedSkillPointsOnce();
     this.seedAttrPointsOnce();
+    this.seedEquipmentSlots();
+  }
+
+  /**
+   * 装备槽位补行（每次启动都跑，**只补缺的 key**）
+   *
+   * 为什么这不是「出厂数据自举」那一类（#1520 删掉的东西）：`equipment_slots` 的 13 行
+   * 是**结构**，不是运营可增删的配置 —— 空表时装备域整块不可用，而且三处都静默：
+   * - 管理端「新建装备」的部位下拉是空的（`equipmentSlotSummary` 按表列，表空就是空数组），
+   *   选不出部位 → 提交按钮永远灰着，看上去像「页面坏了」；
+   * - `POST /admin/equipments` 的 `requireSlot` 也会 400（「部位不在装备槽位表里」）；
+   * - 客户端快照 `equipmentSlots` 是空数组 → 角色弹窗一个装备栏都没有。
+   *
+   * 所以与 `seedLevelScrollsOnce` 那批「只跑一次」的差别是：这里**不写 `config_meta` 标记**。
+   * 运营改过的名字 / 底图 / 分组不会被动（`INSERT OR IGNORE` 只跳过已存在的 key），
+   * 但如果有人手改库删掉一行（或导库漏了），下一次重启自己补回来 —— 缺行永远是故障，
+   * 不存在「运营故意删掉某个部位」这种合法状态（key 集由客户端枚举写死，接口也没有 DELETE）。
+   *
+   * `sort_order` 取 `EQUIPMENT_SLOT_KEYS` 的下标：角色弹窗排列与背包「一键整理」的部位序
+   * 都读它，顺序漂了整理序就漂。
+   */
+  private seedEquipmentSlots(): void {
+    let added = 0;
+    for (const [index, key] of EQUIPMENT_SLOT_KEYS.entries()) {
+      const preset = EQUIPMENT_SLOT_DEFAULTS[key];
+      // 键集漏登记（加了枚举没加出厂值）：那一行不补，e2e 的「13 行」断言会红 ——
+      // 这里不兜底造一个空名字的槽位，那只会把「没登记」变成「看起来补上了」
+      if (!preset) continue;
+      added += this.execute(
+        `INSERT OR IGNORE INTO equipment_slots (key, label, image_src, position, sort_order, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [key, preset.label, preset.imageSrc, preset.position, index, 0],
+      ).changes;
+    }
+    if (added > 0) this.logger.log(`装备槽位补 ${added} 行（共 ${EQUIPMENT_SLOT_KEYS.length} 个部位，已存在的不覆盖）`);
   }
 
   /**
