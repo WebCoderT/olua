@@ -8071,11 +8071,11 @@ export type CustomAppearance = {
 
 export type EquipmentAppearance = {
   /**
-   * 前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   borders: AppearanceAssignment[];
   /**
-   * 前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   backgrounds: AppearanceAssignment[];
   /**
@@ -8230,7 +8230,7 @@ export type GameConfigSnapshot = {
   /**
    * 装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。
    *
-   * `borders` / `backgrounds` 恰好 15 条（5 前缀 × 3 后缀全覆盖）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。
+   * `borders` / `backgrounds` 是稀疏表（#1621：没配的组合不下发，客户端查不到就不显示）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。
    */
   equipmentAppearance: EquipmentAppearance;
 };
@@ -8772,7 +8772,7 @@ export type EquipmentBorder = {
    */
   items: AppearanceItem[];
   /**
-   * 前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8787,7 +8787,7 @@ export type EquipmentBorder = {
 
 export type UpdateEquipmentBorder = {
   /**
-   * 前后缀组合 → 边框（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）
+   * 前后缀组合 → 边框（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8821,7 +8821,7 @@ export type EquipmentBackground = {
    */
   items: AppearanceItem[];
   /**
-   * 前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8836,7 +8836,7 @@ export type EquipmentBackground = {
 
 export type UpdateEquipmentBackground = {
   /**
-   * 前后缀组合 → 详情背景（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）
+   * 前后缀组合 → 详情背景（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**

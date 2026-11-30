@@ -36,7 +36,7 @@ export class AdminEquipmentBackgroundController {
     summary: "装备详情背景配置",
     description:
       "背景这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n" +
-      "- `assignments`：前后缀组合 → 背景 key，**恰好覆盖当前档数的每种组合**、各一条；\n" +
+      "- `assignments`：前后缀组合 → 背景 key，**稀疏表：没配的组合不显示**、同一组合不重复；\n" +
       "- `customs`：特殊装备 → 背景 key（**优先于**棋盘）。\n\n" +
       "每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配（铺满弹窗面板）。\n" +
       "key 形如 `bg-16000`。服务端只校验 key 格式，**不校验素材存在**。\n\n" +
@@ -57,7 +57,7 @@ export class AdminEquipmentBackgroundController {
     description:
       "**整边替换**：提交的 `assignments` + `customs` 就是背景这半边的新配置，不是增量；\n" +
       "**边框那半边不受影响**（两页各自保存互不覆盖）。\n\n" +
-      "约束：`assignments` 恰好覆盖当前档数的每种组合且不重复；key 形如 `bg-16000`；\n" +
+      "约束：`assignments` 是稀疏表（没配的组合不显示背景），同一组合不可重复、序号在当前档数内；key 形如 `bg-16000`；\n" +
       "`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；自定义表的装备标识唯一、最多 200 条。\n\n" +
       "任何一条不合法 → 40000 且**整边不落库**。\n\n" +
       "改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。",
