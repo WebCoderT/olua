@@ -21,8 +21,25 @@
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
 const { addSkillRow, SKILL_ROW } = require("./lib/skill-row-parts.cjs");
+const fs = require("fs");
+const path = require("path");
 
 const T = TOKENS;
+
+/**
+ * 技能行 prefab 的资源引用（#1655）
+ *
+ * 本体 prefab 的 `SkillListBody.rowPrefab` 要写成 `{__uuid__, __expectedType__}` 这种**资源引用**，
+ * 编辑器属性面板才会显示成「一个能点开/跳转的 prefab」（`TabStrip.tabItemPrefab` 同款）。
+ * uuid 从 `SkillRow.prefab.meta` **现读**：手抄一份迟早会和 meta 漂开，而错 uuid 在编辑器里
+ * 只是一个空槽、运行时才 `rowPrefab 为空`。
+ */
+const SKILL_ROW_PREFAB_REF = (() => {
+  const metaPath = path.join(__dirname, "..", "assets/ui/prefabs/dialogs/SkillRow.prefab.meta");
+  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+  if (!meta.uuid) throw new Error(`${metaPath} 里没有 uuid —— SkillRow.prefab 的 meta 丢了？`);
+  return { __uuid__: meta.uuid, __expectedType__: "cc.Prefab" };
+})();
 
 //#region SkillListDialog（configs/layout/dialogs/character.ts 的 skillListDialogLayout）
 /**
@@ -77,6 +94,8 @@ function buildSkillList() {
     pointsValue: { __id__: b.compIdOf(value, "cc.Label") },
     scroll: { __id__: scroll },
     listContent: { __id__: content },
+    // #1655：技能行的引用挂在本体上（Inspector 里可见、点开就是 SkillRow.prefab）
+    rowPrefab: SKILL_ROW_PREFAB_REF,
   });
   return b;
 }

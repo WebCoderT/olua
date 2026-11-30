@@ -362,6 +362,17 @@ try {
       if (key === "shortcut") {
         check("Body.cards 是五个节点引用", Array.isArray(bodyComp.cards) && bodyComp.cards.length === 5 && bodyComp.cards.every((r) => objs[r.__id__].__type__ === "cc.Node"), `${bodyComp.cards?.length}`);
       }
+      if (key === "skillList") {
+        // #1655：技能行的引用是**资源引用**（{__uuid__, __expectedType__}），不是节点 / 组件 id ——
+        // 属性面板里能看到「技能行 Prefab」并点它跳过去，靠的就是这一条
+        const rowMeta = JSON.parse(read("assets/ui/prefabs/dialogs/SkillRow.prefab.meta"));
+        const ref = bodyComp.rowPrefab;
+        check(
+          "Body.rowPrefab 指向 SkillRow.prefab",
+          ref?.__uuid__ === rowMeta.uuid && ref?.__expectedType__ === "cc.Prefab",
+          `${ref?.__uuid__} ≠ ${rowMeta.uuid}`,
+        );
+      }
     }
 
     // 场景绑定：uuid == meta
