@@ -29,7 +29,12 @@ node_modules/
 .idea/
 
 # 客户端素材（体积大、不进版本库；删前必备份）
-client/assets/resources/
+# 唯一例外：全局字体 resources/font/global.ttf（#1641）。它的路径写死在
+# `uiImages.defaultFont`，缺了不报错、只会静默退回系统字体 —— 必须随仓库走。
+# 写法讲究：先按「目录内容」排除（resources/*），再放行子目录；
+# 直接用 `resources/` 排除整个目录时，Git 不允许在排除目录内再放行文件。
+client/assets/resources/*
+!client/assets/resources/font/
 
 # 原生包 wss 根证书：按约定不入库（本机专属），打包脚本会在缺失时告警
 client/assets/configs/native-ca.ts

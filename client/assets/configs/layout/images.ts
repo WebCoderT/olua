@@ -64,17 +64,22 @@ export const roleSelectEffectImage = effectSelectImage("player@0");
 export const uiImages = {
   // ---------------- 通用 ----------------
   /**
-   * 默认字体（Label 未指定字体时使用）
+   * 全局默认字体（Label 未指定字体时使用）
    *
-   * `font/chunfengkai` = 春风楷（内部名 Slidechunfeng，9.2MB / 6763 个 GB2312 汉字）。
-   * 原字体 `msyh`（微软雅黑）已由运营换下；#1636 起本资源补齐了 12 个界面会用到的
-   * 符号（`·×→…【】「」±` 取旧雅黑字形、`▾▴©` 手绘），否则 `item ×3`、`等级 1 → 2`、
-   * `【王者】`、聊天窗折叠箭头这些文案会显示空白。
+   * 资源名固定 `font/global` —— **换字体只替换 `resources/font/global.ttf` 这一个文件，
+   * 不要改这一行**（#1641）。文件名不变，`UiHelper` 的缓存、meta uuid、编辑器里的引用
+   * 全都不用动，运营自助换字体也不会再出现「路径指向已删文件、全场景静默退回系统字体」。
    *
-   * 文件名与 `resources/font/chunfengkai.ttf` 必须一致（resources 整体 gitignore，
-   * 字体文件不在版本库里，换机器要自己放一份）。
+   * 当前内容：荆南麦圆体（内部名 `Kingnam Maiyuan Beta`，2.6MB / 7143 个汉字）。
+   * 它原本缺 7 个界面真会显示的符号（`×→…±▾▴©`：`金创药 ×3`、`等级 1 → 2`、成长线 `±0`、
+   * 聊天窗折叠箭头、版权行），已从上一版字体并入字形；换字体时**必须重做这一步**，
+   * 否则文案里那几个字符是空的（无报错、无豆腐块，就是缺一块）。
+   *
+   * 字体随仓库走：`.gitignore` 对 resources 只放行 `font/` 这一个目录（#1641 之前不入库，
+   * 新克隆 / 换机器跑起来全是系统字体）。换完记得 `make audit-resource-refs` +
+   * 编辑器预览目检 —— 类型检查与单测都看不出「这行字是什么字体」。
    */
-  defaultFont: "font/chunfengkai",
+  defaultFont: "font/global",
   /** 绑定元宝（唯一货币） */
   bindGold: uiMoney("bind-gold"),
   /** 界面特效：升级/强化 */
