@@ -5,6 +5,7 @@ import { checkSnapshotContract, snapshotContractMessage } from "../../../configs
 import type { SnapshotProblem } from "../../../configs/game-config";
 import { rebuildSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
+import ApiError, { ApiErrorKind } from "./ApiError";
 
 /**
  * 服务端配置快照加载器（#294 / #513 / #523 / #604）
@@ -197,8 +198,27 @@ function applyLoadedSnapshot(snapshot: GameConfigSnapshot): GameConfigLoadResult
   return { ok: true };
 }
 
-/** 请求本身失败（服务端没起 / 断网 / 令牌失效）：可以重试，不渲染成「配置有 bug」 */
+/**
+ * 请求本身失败（服务端没起 / 断网 / 令牌失效 / 服务端拒答）
+ *
+ * **别用 `(error as Error).message` 取明细**（#1523）：请求层抛的是 `ApiError`，它没有
+ * `message` 字段（可读文案在 `describe()` 里），照 Error 取只会得到 `[object Object]` ——
+ * 服务端明明回了「装备规则行缺失…」，界面与日志里却是一团糊，排查时等于没有信息。
+ *
+ * 两类分开报：
+ * - 服务端**拒答**（业务码 ≠ 0）说明配置 / 代码有问题，重试没用 → 按契约类报，文案用服务端原话；
+ * - 传输层失败（连不上 / 超时 / 非包裹响应）→ 按 network 报，下次进图会重试。
+ */
 function networkFailure(error: unknown): GameConfigLoadResult {
+  if (error instanceof ApiError) {
+    if (error.kind === ApiErrorKind.Business) {
+      console.error(`[config] 服务端拒绝下发配置快照（HTTP ${error.status} / 业务码 ${error.code}）：`, error.serverMessage);
+      return { ok: false, reason: "contract", message: error.describe() };
+    }
+    const detail = error.describe();
+    console.warn(`[config] 配置快照拉取失败（${error.kind}，将在下次进图重试）：`, detail);
+    return { ok: false, reason: "network", message: getText("config_snapshot_unreachable_detail", { detail }) };
+  }
   const detail = String((error as Error)?.message ?? error ?? "");
   console.warn("[config] 配置快照拉取失败（将在下次进图重试）：", error);
   return {
