@@ -50,8 +50,7 @@ const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
  * 左上品牌 LOGO 已按需求移除，只剩顶栏右侧的版本胶囊与背景音开关。
  *
  * **真实数据**：区服列表 `GET /zones`、公告栏 `GET /announcements/active`（拉不到或没有
- * 生效中公告就整条隐藏）、顶栏版本 `GET /game-config/version`（#1036 起公开，拉不到隐藏
- * 胶囊）、主标与顶栏品牌共用真实 LOGO 图（resources/logo.png）。
+ * 生效中公告就整条隐藏）、顶栏版本 `GET /game-config/version`（#1036 起公开，拉不到隐藏胶囊）。
  * 「忘记密码 / 游戏修复 / 协议入口」客户端暂无对应功能，先飘字说明（暂时放置，
  * 重开条件：官网账号中心 / 资源校验 / 协议页落地）。
  */

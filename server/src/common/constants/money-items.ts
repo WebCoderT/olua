@@ -78,9 +78,15 @@ const CURRENCY_ID_PART: Record<MoneyKind, string> = {
   bindGold: "bind_gold",
 };
 
-/** 图标文件名前缀（resources 命名纪律：全小写 + 连字符，见 client/RESOURCES.md） */
+/**
+ * 图标文件名前缀（resources 命名纪律：全小写 + 连字符，见 client/RESOURCES.md）
+ *
+ * #1534 核对：磁盘与库表 `money_items.icon` 实际用的都是 `item/currency/gold-<面值>`
+ * （8 行逐条比对）。这里写 `bind-gold` 会让「管理端新建一档面值」派生出磁盘上
+ * 不存在的路径，背包格子直接空着。
+ */
 const CURRENCY_ICON_PART: Record<MoneyKind, string> = {
-  bindGold: "bind-gold",
+  bindGold: "gold",
 };
 
 /**

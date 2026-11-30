@@ -27,7 +27,7 @@ export class MoneyItemDto {
   @ApiProperty({ description: "描述" })
   description: string;
 
-  @ApiProperty({ description: "图标资源路径（resources 相对路径，如 item/currency/bind-gold-10）" })
+  @ApiProperty({ description: "图标资源路径（resources 相对路径，如 item/currency/gold-10）" })
   icon: string;
 
   @ApiProperty({
@@ -91,7 +91,7 @@ export class MoneyItemPageDto extends PageMetaDto {
  * 新建货币物品
  *
  * `id` / `label` / `description` / `icon` 都可省：缺省按「货币 + 面值」派生
- * （`money_bind_gold_10` / `绑定元宝（10）` / `item/currency/bind-gold-10`）。
+ * （`money_bind_gold_10` / `绑定元宝（10）` / `item/currency/gold-10`）。
  * 派生规则与服务端出厂清单（`common/constants/money-items`）是同一个函数 ——
  * 运营新建出来的行与出厂行长得一样，不必手填 4 个字段。
  */
