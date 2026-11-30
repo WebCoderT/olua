@@ -53,6 +53,7 @@
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器必须 `select-none`。
 - admin 的 `gameData` 是登录时快照：写完配置行必须 `refreshGameData()`；档位选项按「表里真实有的等级」列（`growthLevels`，别用 `1..行数`）。
 - 整边替换页新增即落库；对齐工作台装备清单读 `equipments`；边框/背景清单只有 key + effect，无别名/分组。
+- 画布上的「格子级」覆盖层先合并矩形再画（`cellsToRects`），**禁止「超过 N 个就不画」的静默兜底**：#1645 的 6000 格上限让大图下半整块消失、新刷的（排在 Set 尾部）反而最先丢。
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 单测按 `make client-test`、表数按 `config-tables.cjs`）；派生数字守点 `audit-docs-toc` + `audit-count-claims`。
