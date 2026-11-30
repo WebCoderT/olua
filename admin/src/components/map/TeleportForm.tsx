@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import type { MapDetail, MapTeleport, Teleport } from "../../api";
 import {
   ensureMapCatalog,
+  mapCatalogReady,
   mapCatalogVersion,
   mapIds,
   mapSummary,
@@ -37,6 +38,17 @@ import { worldPointOf, type DrawPoint } from "./MapCanvas";
  * 落点预置成**目标图的图心**，换目标图就重算 —— 因为落点是「在那张图的哪个位置」，
  * 换图之后旧的数字（另一张图的坐标）没有意义，留着只会让人忘了改。落点与入口都用
  * Tiled 口径显示（左上角原点、向下为正），入库走 `worldPointOf`（cy 取反）。
+ *
+ * ## 目标图不猜默认值（#1555）
+ *
+ * 新建时目标图**留空**（下拉停在「挑一张目标图…」），必须自己选 —— 以前这里取
+ * 「名录里第一张不是本图的」，名录按 id 升序，于是每张图上放传送点都预填同一张
+ * （00001 桃源山脉）；名录还没拉回来时更糟：`mapIds()` 是空数组，兜底成 `mapId`，
+ * 目标图变成**当前图自己**、落点退成 (0,0)，而且名录晚到也不会纠正（`toMapId` 非空）。
+ * 一个指向错误地图的传送门比「多选一步」贵得多，所以宁可留空。
+ *
+ * 名录是异步的：`useSyncExternalStore` 订阅版本号（落地后重渲），提示文案再按
+ * `mapCatalogReady()` 分开「正在读取」与「还没有地图」—— 不要拿空数组猜。
  *
  * ## 不在页面判越界
  *
@@ -98,8 +110,8 @@ export function TeleportPlacementFormDialog({
     setY(String(round(entry?.y ?? 0)));
     setTeleportId(row ? String(row.teleportId) : "");
     setLabel(row?.label ?? "");
-    // 目标图：编辑用那一行；新建挑一张「不是本图」的（同图传送没有意义，但仍允许手选回来）
-    const target = row?.toMapId ?? mapIds().find((id) => id !== mapId) ?? mapId ?? "";
+    // 目标图：编辑用那一行；新建**留空**（#1555：不拿异步名录猜默认值，见文件头）
+    const target = row?.toMapId ?? "";
     setToMapId(target);
     const landing = row ? { x: row.toX, y: -row.toY } : centerOf(target);
     setToX(String(round(landing.x)));
@@ -107,23 +119,6 @@ export function TeleportPlacementFormDialog({
     setAskingDelete(false);
     // 只跟开合与目标行 / 落点走：把 toMapId / x / y 放进来会让「用户正在输入」被自己覆盖
   }, [open, row?.id, draft?.x, draft?.y]);
-
-  /**
-   * 名录晚于弹窗到达时补一次目标图
-   *
-   * `Layout` 会在登录后拉名录，但它与「点画布开表单」是并行的 —— 首次打开时
-   * `mapIds()` 可能还是空的（`toMapId` 落成空串，下拉选不到东西）。名录落地后
-   * 版本号 +1 触发重渲，这里补上默认目标图并把落点摆到图心。
-   */
-  useEffect(() => {
-    if (!open || toMapId) return;
-    const target = targets.find((id) => id !== mapId) ?? targets[0];
-    if (!target) return;
-    setToMapId(target);
-    const landing = centerOf(target);
-    setToX(String(round(landing.x)));
-    setToY(String(round(landing.y)));
-  }, [open, toMapId, targets.length]);
 
   if (!open) return null;
 
@@ -273,7 +268,9 @@ export function TeleportPlacementFormDialog({
           <Field label="目标图（踩上去传到哪）">
             {targets.length === 0 ? (
               <p className="rounded-lg border border-line bg-surface-2/40 px-3 py-2 text-[11px] text-ink-4">
-                地图名录还没加载到（刷新页面可重试）—— 没有目标图列表就选不了去向。
+                {mapCatalogReady()
+                  ? "地图名录里一张图都没有 —— 先去「地图列表」建一张，再回来放传送点。"
+                  : "正在读取地图名录…（读完就能选目标图，不用刷新）"}
               </p>
             ) : (
               <Select value={toMapId} onChange={(event) => pickTarget(event.target.value)}>
@@ -290,16 +287,18 @@ export function TeleportPlacementFormDialog({
 
           <div className="grid grid-cols-2 gap-2">
             <Field label="落点 x（目标图）">
-              <Input type="number" value={toX} onChange={(event) => setToX(event.target.value)} />
+              <Input type="number" value={toX} disabled={!toMapId} onChange={(event) => setToX(event.target.value)} />
             </Field>
             <Field label="落点 y（向下为正）">
-              <Input type="number" value={toY} onChange={(event) => setToY(event.target.value)} />
+              <Input type="number" value={toY} disabled={!toMapId} onChange={(event) => setToY(event.target.value)} />
             </Field>
           </div>
           <p className="-mt-1.5 text-[11px] text-ink-5">
-            {targetBox
-              ? `落点必须落在 ${mapText(toMapId)} 的 [0, ${targetBox.width}] × [0, ${targetBox.height}] 内（地图像素）；换目标图会自动重摆到那张图的图心`
-              : "换目标图会自动把落点重摆到那张图的图心"}
+            {!toMapId
+              ? "先选目标图 —— 落点会自动摆到那张图的图心，之后可以再微调"
+              : targetBox
+                ? `落点必须落在 ${mapText(toMapId)} 的 [0, ${targetBox.width}] × [0, ${targetBox.height}] 内（地图像素）；换目标图会自动重摆到那张图的图心`
+                : "换目标图会自动把落点重摆到那张图的图心"}
           </p>
 
           <Notice tone="warn" title="何时生效">
