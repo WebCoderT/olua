@@ -41,7 +41,7 @@ function checkNativeCa() {
   if (!fs.existsSync(NATIVE_CA)) {
     console.warn('[警告] 未找到原生包根证书 client/assets/configs/native-ca.ts（该文件按约定不入库）。');
     console.warn('       缺它时 Windows 原生包 wss 会 certificate verify failed，进入游戏后连接出错并无限重连。');
-    console.warn('       请先从打包机备份恢复该证书，确认无误后再发布安装包。');
+    console.warn('       可从 client/tools/native-ca.example.ts 复制模板并填入 PEM，确认无误后再发布安装包。');
     return false;
   }
   const src = fs.readFileSync(NATIVE_CA, 'utf8');

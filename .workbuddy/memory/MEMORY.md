@@ -35,7 +35,7 @@
 - prefab 三形态 + 内嵌页：页脚归属按「谁建的」分；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
 - ValueType 子类（Color / Vec3 / Size）的 `@property` 不写 `type`；`BaseDialog.render` 不能 `clearChildren(body)`。
 - 代码 Graphics 现画的东西烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
-- **Win 原生包**：`client-release-sync` = robocopy data + patch native JSON（Cocos 3.8.7 大 JSON 解析 bug）；`client-installer` 依赖它。根证书 `client/assets/configs/native-ca.ts` 不入库，打包时脚本告警。
+- **Win 原生包**：`client-release-sync` = robocopy data + patch native JSON（Cocos 3.8.7 大 JSON 解析 bug）；`client-installer` 依赖它。根证书 `client/assets/configs/native-ca.ts` 不入库，以副作用挂 `globalThis.__OLUA_NATIVE_CA_PEM__`，`RealtimeClient` 不静态 import（新克隆能编译），打包时脚本告警；模板在 `client/tools/native-ca.example.ts`。
 
 ## 仓库与远端
 - 本机实测（2026-11-30）：`origin` 当前只配 Gitee；`git@github.com:WebCoderT/olua.git` 与 `git@gitee.com:putiwan/olua.git` 两处 SSH 均可拉取 + 推送（dry-run 通过）。Gitee 只读镜像已删，别加回来。

@@ -1,5 +1,4 @@
 import { native, sys } from "cc";
-import { NATIVE_CA_PEM } from "../../../configs/native-ca";
 import { networkConfig } from "../../../configs/network";
 import { getText } from "../../../configs/texts";
 import { ApiRoutes } from "./ApiRoutes";
@@ -18,13 +17,21 @@ import Session from "./Session";
  *
  * 引擎 JSB 的 WebSocket 构造函数第三个参数接受一个 CA 文件路径
  * （见 jsb_websocket.cpp：new WebSocket(url, protocols, caFilePath)），web 端会忽略它。
- * 证书以字符串常量随 bundle 走，运行时落到可写目录，避免 resources 文件被按 uuid 重命名。
+ *
+ * 证书文件 native-ca.ts 按约定不入库，所以这里不能静态 import（新克隆会编译失败）。
+ * 有证书的机器上，assets 下那个脚本会把 PEM 挂到全局；这里在建连时才读：
+ * 有就把 PEM 写到可写目录并把路径交给 WebSocket，没有就只告警、不传第三个参数。
  */
 function nativeCaFilePath(): string {
   if (!sys.isNative) return "";
+  const pem = (globalThis as { __OLUA_NATIVE_CA_PEM__?: string }).__OLUA_NATIVE_CA_PEM__;
+  if (!pem) {
+    console.warn("[realtime] 未找到 native-ca 根证书，原生包 wss 校验证书会失败（打包时会再次告警）");
+    return "";
+  }
   const path = `${native.fileUtils.getWritablePath()}ca-bundle.crt`;
   if (!native.fileUtils.isFileExist(path)) {
-    native.fileUtils.writeStringToFile(NATIVE_CA_PEM, path);
+    native.fileUtils.writeStringToFile(pem, path);
   }
   return path;
 }
