@@ -114,7 +114,8 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - 提示由请求层弹（`runBagOp` 失败返回 null）；调用方只区分「有没有变动」，**整理无变动才飘 `bag_tidy_noop_tip`**。
 - 沙箱单测：`client/tools/lib/storage-sandbox.cjs` 的 `RoleApi` 替身有 `bagOp`，
   并导出 `installBagOpEcho(RoleApi, StorageManager)` —— 回声桩按 `cells` 重建网格（tidy/move）、
-  discard 清格，**只保证「客户端数据层行为自洽」**；真正的守恒校验由服务端 `e2e-bag` 盯。
+  discard 清格，**只保证「客户端数据层行为自洽」**；真正的守恒校验由服务端 `e2e-bag` 盯
+  （该套件已随 #1529 删除，守恒口径仍适用）。
   新写背包单测时记得装上它，否则 `runBagOp` 拿到 undefined 会一路 return false。
 
 **「使用」道具也是服务端结算（#643 / #785 / #787）**：`StorageManager.useGood` 是唯一分发点 ——
@@ -217,8 +218,8 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - **入口用现成素材**：小地图左侧竖排第二颗 `ui/minimap/achievement` 美术稿本来就有，之前是纯占位。
 - `Game.onDestroy` 里 `AchievementStore.clear()`（成就墙是「这个角色」的，不能带给下一个角色）。
 - **规模 24 条**（battle 10 / growth 8 / explore 6，含 3 条隐藏，#428）：条数由库里的 `achievements` 表决定
-  （管理端「成就配置」增删改，出厂行随 `server/data/config-sync.sql` 灌库）。条数断言只在
-  `e2e-achievement.cjs` 一处（按快照行数算），新增成就**不必改客户端一行**。
+  （管理端「成就配置」增删改；#1520 起没有出厂快照，空库要从管理端导入配置才有行）。条数断言原在
+  `e2e-achievement.cjs` 一处（按快照行数算，套件已随 #1529 删除），新增成就**不必改客户端一行**。
 
 ## 五之六、消息中心：一颗图标装两件事（#429）
 
