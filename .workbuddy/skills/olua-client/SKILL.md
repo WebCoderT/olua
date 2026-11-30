@@ -549,6 +549,26 @@ close() {
 `BagDialog` / `FashionDialog` / `AutoRecycleDialog` / `WarSoulDialog` / `TitleUpgradeDialog` / `RankUpgradeDialog`。
 其余弹窗的分批清单见 issue #1573。
 
+### 五之十一·补：HUD 固定件 prefab 化（#1632）
+
+弹窗之外，HUD 里「代码拼、外观固定」的件也走同一套。已做（批 1）：`AutoFightButton`（挂机开关）、
+`AutoBattleTip`（「自动战斗中 / 自动寻路中」胶囊）、`RouteLine`（路线绘制层）。剩余批次见 issue #1632。
+
+三条与弹窗不同的地方：
+
+- **没有 `editor_preview`、也没有 DialogFrame**：这些件本来就是完整的一小块，根就是全部；
+  例外是 `RouteLine` —— 它只有「节点 + Graphics」，路线点线每帧现算，**静态部分没有可烘的东西**，
+  prefab 只承载节点/图层（别把点线画进 prefab，进不去）。
+- **矢量图标 / 进度填充**这类没有组件载体的仍留**空槽位 + 组件 `onLoad` 现画**（挂机按钮的刀剑图标），
+  `executeInEditMode` 让编辑器里也看得见；能换成 `GlassPanel` / `FillCircle` / `RoundRect` 的一律换。
+- **控制器是门面（`extends Node` 的 `AutoFightButton`）或静态单例（`AutoBattleTips` / `RouteIndicator`）**：
+  `setPrefab` 由 `Game.start` 注入（`Game.scene` 绑 uuid），缺注入 / 缺件 `console.warn` 后走旧工厂，
+  点击仍由门面接（`blockClickThrough` 两条路都要登记）。
+
+守点 `client/tools/test-hud-auto-battle-prefabs.cjs`：结构七件套 + 契约节点 + @property 全绑 +
+场景三处 uuid == meta + 控制器「prefab 优先 / 警告 / 兜底」三段源码断言。生成器
+`client/tools/gen-hud-auto-battle-prefabs.cjs`（几何抄 `configs/hudLayout`，不另起一套数字）。
+
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
 - `client/tools/lib/net-sandbox.cjs`：把 `configs/network` + `types/common` + `ui/utils/net/*` 编成 CommonJS 塞进沙箱，**`XMLHttpRequest` 由测试注入**，返回 `{ Api, HttpError, Session, RoleSync, ApiRoutes, ApiErrorTextKey, RELOGIN_BIZ_CODES, ROLE_SYNC_BIZ_CODES, getText, sys }`。
