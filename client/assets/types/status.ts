@@ -93,6 +93,18 @@ export interface StatusConfig {
    * 适合护体神盾这类播完就是完整形态的驻场特效；循环类特效不要配
    */
   effectHoldLast?: boolean;
+  /**
+   * 身上特效相对锚点的水平偏移（像素，右为正；#1652）
+   *
+   * 与 `configs/effect` 的 `statusEffect.offset` 是**叠加**关系：全局那份是所有状态的
+   * 基准口径，这里是这一条状态自己的微调（管理端「特效挂点工作台」拖出来的值）。
+   * 缺省 0 = 与 #1652 之前完全一致。
+   */
+  effectOffsetX?: number;
+  /** 身上特效相对锚点的垂直偏移（像素，上为正；#1652） */
+  effectOffsetY?: number;
+  /** 身上特效的等比缩放（1 = 原始尺寸；#1652） */
+  effectScale?: number;
 }
 
 /**

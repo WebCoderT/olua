@@ -13,7 +13,8 @@ import RoleUIManager from "./RoleUIManager";
  * - 同一状态重复获得时只刷新持续时间（到期时间 = 获得时刻 + 配置的 duration），不叠加层数
  * - 到期由 tick 自动移除（移除时同步销毁身上特效、刷新图标栏）
  * - 身上特效：配置了 effect 的状态在特效层挂一个循环播放的图集帧动画节点，
- *   每帧跟随角色（挂点偏移统一见 configs/effect 的 statusEffect.offset）
+ *   每帧跟随角色；挂点 = 全局基准（configs/effect 的 statusEffect.offset）+ 状态行自己的
+ *   偏移与缩放（`effectOffsetX/Y` / `effectScale`，管理端「特效挂点工作台」拖出来的；#1652）
  * - 图标：头像下方的状态图标条（见 ui/components/hud/StatusIconBar，经 RoleUIManager 刷新）
  *
  * **数据来源（#822 起）：技能状态以服务端为准**。放技能只发 `cast` 帧，状态由服务端落库后
@@ -25,8 +26,12 @@ import RoleUIManager from "./RoleUIManager";
 export default class StatusManager {
   /** 进行中的状态（状态编号 -> 到期时间戳，毫秒） */
   private static expireAt = new Map<StatusId, number>();
-  /** 状态身上特效节点（状态编号 -> 特效节点，随状态添加/移除） */
-  private static effectNodes = new Map<StatusId, Node>();
+  /**
+   * 状态身上特效（状态编号 -> 特效节点 + 该状态的挂点偏移）
+   *
+   * 偏移要跟着节点一起存：`tick` 每帧按它摆位置，光有节点就只能用全局那一份（#1652）。
+   */
+  private static effectNodes = new Map<StatusId, { node: Node; offsetX: number; offsetY: number }>();
   /** 状态归属的角色节点（由组合根注入，特效跟随它移动） */
   private static owner: Node | null = null;
 
@@ -152,8 +157,10 @@ export default class StatusManager {
     // 特效跟随角色移动（特效节点在特效层，不能直接挂在角色节点下）
     if (this.owner && isValid(this.owner) && this.effectNodes.size) {
       const position = this.owner.getWorldPosition();
-      for (const node of this.effectNodes.values()) {
-        if (isValid(node)) node.setWorldPosition(position.x + statusEffect.offset.x, position.y + statusEffect.offset.y, position.z);
+      for (const entry of this.effectNodes.values()) {
+        if (isValid(entry.node)) {
+          entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
+        }
       }
     }
   }
@@ -180,12 +187,18 @@ export default class StatusManager {
     if (!config.effect || this.effectNodes.has(statusId)) return;
     const node = GameUiHelper.createSkillEffect(`status_effect_${statusId}`);
     LayerManager.addToEffectLayer(node);
-    this.effectNodes.set(statusId, node);
+    // 挂点 = 全局基准（statusEffect.offset）+ 状态行自己的偏移（#1652 管理端拖出来的）
+    const offsetX = statusEffect.offset.x + (Number(config.effectOffsetX) || 0);
+    const offsetY = statusEffect.offset.y + (Number(config.effectOffsetY) || 0);
+    const scale = Number(config.effectScale) > 0 ? Number(config.effectScale) : 1;
+    node.setScale(scale, scale, 1);
+    const entry = { node, offsetX, offsetY };
+    this.effectNodes.set(statusId, entry);
     // 先摆到角色当前位置，加载完成前不至于出现在原点
-    this.followOwner(node);
+    this.followOwner(entry);
     AnimationHelper.loadFramesFromAtlas(config.effect).then((frames) => {
       // 场景可能已切换/状态可能已被移除：节点失效就不再装载
-      if (!isValid(node) || this.effectNodes.get(statusId) !== node) {
+      if (!isValid(node) || this.effectNodes.get(statusId)?.node !== node) {
         if (isValid(node)) node.destroy();
         return;
       }
@@ -201,16 +214,16 @@ export default class StatusManager {
 
   /** 销毁状态身上特效 */
   private static destroyEffect(statusId: StatusId) {
-    const node = this.effectNodes.get(statusId);
+    const entry = this.effectNodes.get(statusId);
     this.effectNodes.delete(statusId);
-    if (node && isValid(node)) node.destroy();
+    if (entry && isValid(entry.node)) entry.node.destroy();
   }
 
-  /** 让单个特效节点跟随到角色当前位置（挂点偏移见 configs/effect 的 statusEffect.offset） */
-  private static followOwner(node: Node) {
-    if (!this.owner || !isValid(this.owner) || !isValid(node)) return;
+  /** 让单个特效节点跟随到角色当前位置（挂点 = 全局基准 + 状态行偏移，见 ensureEffect） */
+  private static followOwner(entry: { node: Node; offsetX: number; offsetY: number }) {
+    if (!this.owner || !isValid(this.owner) || !isValid(entry.node)) return;
     const position = this.owner.getWorldPosition();
-    node.setWorldPosition(position.x + statusEffect.offset.x, position.y + statusEffect.offset.y, position.z);
+    entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
   }
 
   /** 状态增删后刷新头像下方的图标栏 */

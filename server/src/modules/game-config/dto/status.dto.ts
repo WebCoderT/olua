@@ -11,6 +11,7 @@ import {
   parseTickEffectJson,
 } from "../../../common/config-json";
 import { SKILL_OWNER_VALUES, STATUS_KIND_VALUES, STATUS_SOURCE_VALUES } from "../../../common/constants/game-config";
+import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import { StatusRow } from "../../../database/rows";
 
 /**
@@ -130,6 +131,15 @@ export class StatusDto {
   @IsBoolean()
   effectHoldLast: boolean;
 
+  @ApiProperty({ description: "身上特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）" })
+  effectOffsetX: number;
+
+  @ApiProperty({ description: "身上特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）" })
+  effectOffsetY: number;
+
+  @ApiProperty({ description: "身上特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）" })
+  effectScale: number;
+
   @ApiProperty({ description: "战斗数值修正（缺省 = 纯表现状态）", type: StatusCombatDto })
   combat: StatusCombatDto;
 
@@ -162,6 +172,10 @@ export class StatusDto {
     dto.description = row.description;
     dto.effect = row.effect;
     dto.effectHoldLast = row.effect_hold_last === 1;
+    // 特效挂点（#1652）：存量行是 0 / 0 / 1（DDL 默认值），与改动前逐像素一致
+    dto.effectOffsetX = row.effect_offset_x;
+    dto.effectOffsetY = row.effect_offset_y;
+    dto.effectScale = row.effect_scale;
     dto.combat = parseCombat(row.combat);
     dto.kind = row.kind || "buff";
     dto.maxStacks = Math.max(1, Math.floor(Number(row.max_stacks) || 1));
@@ -239,6 +253,39 @@ export class UpdateStatusDto {
   @IsOptional()
   @IsBoolean({ message: "effectHoldLast 必须是布尔值" })
   effectHoldLast?: boolean;
+
+  @ApiPropertyOptional({
+    description: "身上特效水平偏移（像素，右为正；±2000）",
+    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
+    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "effectOffsetX 必须是数字" })
+  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  effectOffsetX?: number;
+
+  @ApiPropertyOptional({
+    description: "身上特效垂直偏移（像素，上为正；±2000）",
+    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
+    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "effectOffsetY 必须是数字" })
+  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  effectOffsetY?: number;
+
+  @ApiPropertyOptional({
+    description: `身上特效等比缩放（${EFFECT_PLACEMENT_LIMITS.scaleMin} ~ ${EFFECT_PLACEMENT_LIMITS.scaleMax}；1 = 原始尺寸）`,
+    minimum: EFFECT_PLACEMENT_LIMITS.scaleMin,
+    maximum: EFFECT_PLACEMENT_LIMITS.scaleMax,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "effectScale 必须是数字" })
+  @Min(EFFECT_PLACEMENT_LIMITS.scaleMin, { message: `effectScale 不能小于 ${EFFECT_PLACEMENT_LIMITS.scaleMin}` })
+  @Max(EFFECT_PLACEMENT_LIMITS.scaleMax, { message: `effectScale 不能大于 ${EFFECT_PLACEMENT_LIMITS.scaleMax}` })
+  effectScale?: number;
 
   @ApiPropertyOptional({ description: "战斗数值修正（整份替换：不传则不改）", type: StatusCombatDto })
   @IsOptional()

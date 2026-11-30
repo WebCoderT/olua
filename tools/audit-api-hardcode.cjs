@@ -54,6 +54,8 @@ const ENDPOINT = {
     "admin/src/components/GameImage.tsx",
     // 帧动画播放器（#732）：同一套 /game-resources 静态直读（plist + png），不碰 /api、不带令牌
     "admin/src/components/FrameAnimation.tsx",
+    // 特效挂点工作台（#1652）：按原画布几何读特效图集（plist + png 分页），同属静态素材读取
+    "admin/src/components/effectAtlas.ts",
     "admin/src/components/ImagePicker.tsx",
     // 音效配置页（#680）的音频清单 / 目录列表：同属静态素材读取，不碰 /api、不带令牌
     "admin/src/pages/audioSettings/assets.ts",

@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>工程管理 · olua 开源项目</title>
-  <meta name="description" content="olua 的研发流程与质量门禁：issue → 分支 → PR → CI → squash；PR 只跑一次全套门禁；30 套 e2e、19 项跨端审计与 AI 协作纪律。" />
+  <meta name="description" content="olua 的研发流程与质量门禁：issue → 分支 → PR → CI → squash；PR 只跑一次全套门禁；31 套 e2e、19 项跨端审计与 AI 协作纪律。" />
   <link rel="canonical" href="https://yimw.cn/engineering.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yimw.cn/engineering.html" />
   <meta property="og:title" content="工程管理 · olua 开源项目" />
-  <meta property="og:description" content="olua 的研发流程与质量门禁：issue → 分支 → PR → CI → squash；PR 只跑一次全套门禁；30 套 e2e、19 项跨端审计与 AI 协作纪律。" />
+  <meta property="og:description" content="olua 的研发流程与质量门禁：issue → 分支 → PR → CI → squash；PR 只跑一次全套门禁；31 套 e2e、19 项跨端审计与 AI 协作纪律。" />
   <meta property="og:image" content="https://yimw.cn/assets/img/新手村.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
@@ -94,7 +94,7 @@
         <div class="flow__num">04</div>
         <div class="flow__body">
           <h4>PR 触发全套 CI</h4>
-          <p>静态半边 + 30 套 e2e 分 4 片并行。<b>只跑一次</b>：PR 的 CI 跑的是 <code>refs/pull/N/merge</code>（master + 本次改动），squash 之后 master 的树与它完全相同，再跑一遍测不到新东西。</p>
+          <p>静态半边 + 31 套 e2e 分 4 片并行。<b>只跑一次</b>：PR 的 CI 跑的是 <code>refs/pull/N/merge</code>（master + 本次改动），squash 之后 master 的树与它完全相同，再跑一遍测不到新东西。</p>
           <p>所以直接 push master 是不受门禁保护的 —— 规则是「别那么干」。</p>
         </div>
       </div>
@@ -274,7 +274,7 @@
         <ul>
           <li><b>地图原点</b> —— 世界坐标与 TMX 坐标只差一次 y 取反，错一处 NPC 全体偏半张图</li>
           <li><b>资源引用</b> —— 代码里写的每个资源路径都要在磁盘上真存在</li>
-          <li><b>技能行 prefab</b> —— 独立 prefab 与弹窗里的预览行出自同一份构造模块，结构不许单边漂</li>
+          <li><b>装备对齐清单</b> —— 管理端派生的 JSON 与客户端配置一致</li>
           <li><b>配置外泄</b> —— 位置、颜色、时长、概率、文案不许写进逻辑</li>
           <li><b>部署接线</b> —— nginx 上游名 = compose 服务名；DB_PATH 必须落在卷里</li>
           <li><b>文档目录表</b> —— 每篇都要登记、序号对得上文件名、链接不死，接口数与 <code>openapi.json</code> 一致</li>

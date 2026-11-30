@@ -25,6 +25,7 @@ import {
   SKILL_TARGET_TYPE_VALUES,
 } from "../../../common/constants/game-config";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
+import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import { SkillRow } from "../../../database/rows";
 
 /**
@@ -89,6 +90,15 @@ export class SkillDto {
   @ApiProperty({ description: "特效是否播在自己身上" })
   @IsBoolean()
   effectOnSelf: boolean;
+
+  @ApiProperty({ description: "技能特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）" })
+  effectOffsetX: number;
+
+  @ApiProperty({ description: "技能特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）" })
+  effectOffsetY: number;
+
+  @ApiProperty({ description: "技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）" })
+  effectScale: number;
 
   @ApiProperty({ description: "冷却（秒）" })
   cooldown: number;
@@ -191,6 +201,10 @@ export class SkillDto {
     dto.action = row.action;
     dto.effect = row.effect;
     dto.effectOnSelf = row.effect_on_self === 1;
+    // 特效挂点（#1652）：存量行是 0 / 0 / 1（DDL 默认值），与改动前逐像素一致
+    dto.effectOffsetX = row.effect_offset_x;
+    dto.effectOffsetY = row.effect_offset_y;
+    dto.effectScale = row.effect_scale;
     dto.cooldown = row.cooldown;
     dto.mpCost = row.mp_cost;
     dto.distance = row.distance;
@@ -288,6 +302,39 @@ export class UpdateSkillDto {
   @IsOptional()
   @IsBoolean({ message: "effectOnSelf 必须是布尔值" })
   effectOnSelf?: boolean;
+
+  @ApiPropertyOptional({
+    description: "技能特效水平偏移（像素，右为正；±2000）",
+    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
+    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "effectOffsetX 必须是数字" })
+  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  effectOffsetX?: number;
+
+  @ApiPropertyOptional({
+    description: "技能特效垂直偏移（像素，上为正；±2000）",
+    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
+    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "effectOffsetY 必须是数字" })
+  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
+  effectOffsetY?: number;
+
+  @ApiPropertyOptional({
+    description: `技能特效等比缩放（${EFFECT_PLACEMENT_LIMITS.scaleMin} ~ ${EFFECT_PLACEMENT_LIMITS.scaleMax}；1 = 原始尺寸）`,
+    minimum: EFFECT_PLACEMENT_LIMITS.scaleMin,
+    maximum: EFFECT_PLACEMENT_LIMITS.scaleMax,
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "effectScale 必须是数字" })
+  @Min(EFFECT_PLACEMENT_LIMITS.scaleMin, { message: `effectScale 不能小于 ${EFFECT_PLACEMENT_LIMITS.scaleMin}` })
+  @Max(EFFECT_PLACEMENT_LIMITS.scaleMax, { message: `effectScale 不能大于 ${EFFECT_PLACEMENT_LIMITS.scaleMax}` })
+  effectScale?: number;
 
   @ApiPropertyOptional({ description: "冷却（秒，0 = 不限制）", minimum: 0, maximum: 3600 })
   @IsOptional()

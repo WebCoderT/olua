@@ -338,7 +338,11 @@ export default class MonsterManager {
     }
     const effectNode = GameUiHelper.createSkillEffect(`monster_status_${statusId}`);
     effectNode.parent = node;
-    effectNode.setPosition(0, statusEffect.offset.y, 0);
+    // 挂点 = 全局基准（statusEffect.offset）+ 状态行自己的偏移与缩放（#1652）；
+    // 节点是怪物子节点，所以 x 也要一起给 —— 以前只给 y
+    const scale = Number(config.effectScale) > 0 ? Number(config.effectScale) : 1;
+    effectNode.setPosition(statusEffect.offset.x + (Number(config.effectOffsetX) || 0), statusEffect.offset.y + (Number(config.effectOffsetY) || 0), 0);
+    effectNode.setScale(scale, scale, 1);
     const entry = { node: effectNode, expireAt: Date.now() + config.duration * 1000 };
     map.set(statusId, entry);
     AnimationHelper.loadFramesFromAtlas(config.effect).then((frames) => {
