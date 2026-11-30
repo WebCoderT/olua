@@ -371,11 +371,15 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 + 名字条 100×20 + 精灵区 100×150，`posX/posY` 相对精灵区中心」；**挡位也只有一份**（#1545）：
 `POINT_COLLIDER_SIZE/OFFSET`（100×60 贴脚底）+ `AutoBattle.registerStaticObstacle`（寻路烙格），NPC 与门都走这一套。
 改一边必须同步另一边与 `admin/components/SpriteAlignWorkbench`（工作台按这份几何画骨架）。
+**点击交互也只有一份**（#1552）：NPC 是 `TOUCH_END → interactNpc`（对话），门是 `TOUCH_END → interactTeleport`；
+两者都 `markWorldInteractive`（按住不走路、点它不清攻击目标）、都在 `POINT_INTERACT_RADIUS`（120）内直接触发，
+没走近就 `requestMoveToNear` 走过去。门「用一下」的行为在 `ui/utils/map/teleportAction.ts` 的 `useTeleport`，
+**世界里点门与弹窗点白点共用这一份** —— 别在任何一侧再写一份走近判定（写了两边迟早漂成「弹窗能走、世界不能」）。
 
 **小地图弹窗上的门 = 白点 + 绿字**（#1541：NPC 是朱红字，门是绿字，一眼分得清）：`MapPreviewDialog.buildMarkers`
 扫 `config.teleports`，白点坐标同时存进 `teleportMarks`（画出来的与点得中的是同一份）。点中白点
-（12 屏幕像素、随 zoom 折算，纯函数 `ui/utils/map/teleportHit.ts`）= 用这扇门：走近（120 世界像素）
-直接换图，走远先 `requestMoveToNear` 过去再换。换图落点用放置行 `toX/toY`：
+（12 屏幕像素、随 zoom 折算，纯函数 `ui/utils/map/teleportHit.ts`）= 用这扇门，走的是与世界里点门同一个
+`useTeleport`：走近（120 世界像素）直接换图，走远先 `requestMoveToNear` 过去再换。换图落点用放置行 `toX/toY`：
 `changeOnMap(mapId, landing)` 记「待落点」（放行后才记、进图取走即清），`GameMap` 有落点用落点、
 没有才回复活点 —— **位置只有客户端这一处写**，别在服务端或第二个客户端入口再写一份。
 

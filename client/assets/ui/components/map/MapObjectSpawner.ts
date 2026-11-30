@@ -1,6 +1,6 @@
 import { Node, Size, Vec2, Vec3 } from "cc";
 import { maps, npcs } from "../../../configs/game-config";
-import type { MapConfig } from "../../../types/map";
+import type { MapConfig, MapTeleportPoint } from "../../../types/map";
 // 副作用导入：NPC 点击行为在 npcClicks 里登记（数据在服务端，行为留客户端）
 import "../../../configs/npcClicks";
 import AutoBattle from "../../core/AutoBattle";
@@ -9,11 +9,19 @@ import QuestNpcMarks from "../../core/QuestNpcMarks";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestTalk from "../../utils/net/QuestTalk";
 import { markWorldInteractive } from "../../utils/input/UiHit";
+import { useTeleport as useTeleportTarget } from "../../utils/map/teleportAction";
 import { addObstacleCollider } from "../../utils/physics/ObstacleCollider";
 
 
-/** NPC 可交互半径（世界像素）：与服务端 talk 距离闸 QUEST_NPC_RADIUS 同口径（120px） */
-const NPC_INTERACT_RADIUS = 120;
+/**
+ * 点位可交互半径（世界像素）：NPC 点对话与传送点点击换图**共用这一个值**（#1552）
+ *
+ * 服务端 talk 距离闸 `QUEST_NPC_RADIUS` 同为 120（`server/src/common/constants/quest.ts`）：
+ * 走到位后 talk 必过闸，不会出现「自动走过去了还是提示太远」。
+ * 小地图弹窗里的走近判定读 `mapPreviewDialogLayout.marker.teleportNearRadius`，也是 120 ——
+ * 改这里必须同步那一个（`client/tools/test-map-teleports.cjs` 有守点比对两处）。
+ */
+const POINT_INTERACT_RADIUS = 120;
 
 /**
  * 地图点位障碍碰撞盒（#1339 起步 100×100，#1342 高度收到 60）：100×60、占立绘最下面 60px
@@ -87,10 +95,11 @@ export default class MapObjectSpawner {
    * 按快照摆出这张图的全部传送点（#1502）
    *
    * 素材为空的放置直接跳过（服务端允许「先放门、素材以后再配」，那时没有可画的东西）；
-   * 其余交给 `createTeleportNode` 建节点，**挡位与 NPC 完全一致**（#1545）：
-   * 同一个 `addObstacleCollider` 盒（100×60 贴脚底）+ 同一个寻路障碍登记。
+   * 其余交给 `createTeleportNode` 建节点，**挡位与点击交互都与 NPC 完全一致**（#1545 / #1552）：
+   * 同一个 `addObstacleCollider` 盒（100×60 贴脚底）+ 同一个寻路障碍登记 + 同一个
+   * `TOUCH_END → 走近判定 → 走过去再触发` 链路。
    *
-   * 为什么现在要挡：触发已经改成「小地图弹窗里走近点一下」（#1541），
+   * 为什么现在要挡：触发是「走近点一下」（弹窗白点 #1541 / 世界里点门 #1552），
    * 不再需要玩家站进门里；而没有任何挡位时，角色会与门重叠、A* 路径直接穿门而过，
    * 与 NPC 的物理表现对不上（用户口径：加与 NPC 相同的碰撞区域）。
    */
@@ -100,15 +109,20 @@ export default class MapObjectSpawner {
         console.warn(`[MapObjectSpawner] 传送点 #${point.id}（${point.label}）没有素材，跳过`);
         continue;
       }
-      const node = GameUiHelper.createTeleportNode(point);
+      const teleportNode = GameUiHelper.createTeleportNode(point);
       // 挡位与调试显示：与 spawnNpc 逐项相同（碰撞盒 / 调试范围 / 寻路障碍），改一处必须同步另一处
-      addObstacleCollider(node, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET);
-      GameUiHelper.showColliderRange(node, point.label);
+      addObstacleCollider(teleportNode, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET);
+      GameUiHelper.showColliderRange(teleportNode, point.label);
       // 先入层再定位（同 spawnNpc：无父节点时 setWorldPosition 写进去的是本地坐标）
-      LayerManager.addToMapLayer(node);
-      node.setWorldPosition(new Vec3(point.x, point.y));
+      LayerManager.addToMapLayer(teleportNode);
+      teleportNode.setWorldPosition(new Vec3(point.x, point.y));
+      // 点击换图（#1552）：与 NPC 同款 —— 已在走近半径内直接换图，不在范围内先走过去、进圈再换。
+      // 此前只做了显示与挡位，世界里的门点上去等于点地面（走一段就停在盒子外），只能开小地图弹窗点白点。
+      teleportNode.on(Node.EventType.TOUCH_END, () => this.interactTeleport(point), this);
+      // 标记为「世界侧可交互对象」：按住门不触发走路、点门不清当前攻击目标（判据与 spawnNpc 同一套）
+      markWorldInteractive(teleportNode);
       // 登记进寻路障碍（#1366 / #1545）：门是物理障碍但不在碰撞网格里，A* 会径直穿门格
-      AutoBattle.registerStaticObstacle(node);
+      AutoBattle.registerStaticObstacle(teleportNode);
     }
   }
 
@@ -164,7 +178,7 @@ export default class MapObjectSpawner {
     };
     const npcPos = npcNode.getWorldPosition();
     const me = AutoBattle.getRolePosition();
-    if (me && Math.hypot(me.x - npcPos.x, me.y - npcPos.y) <= NPC_INTERACT_RADIUS) {
+    if (me && Math.hypot(me.x - npcPos.x, me.y - npcPos.y) <= POINT_INTERACT_RADIUS) {
       fire();
       return;
     }
@@ -172,10 +186,24 @@ export default class MapObjectSpawner {
     const accepted = AutoBattle.requestMoveToNear(
       new Vec2(npcPos.x, npcPos.y),
       new Vec2(npcPos.x, npcPos.y),
-      NPC_INTERACT_RADIUS,
+      POINT_INTERACT_RADIUS,
       fire,
     );
     // 主角未就绪（死亡等）：受理不了就退回直接触发，保持旧行为可用
     if (!accepted) fire();
+  }
+
+  /**
+   * 传送点点击交互（#1552）：与点 NPC 同一条路径 —— 已在走近半径内**直接换图**；
+   * 不在范围内先自动走过去、进圈再换（中途手动移动 / 新寻路取消）。
+   *
+   * 换图参数（去哪张图 + 落点）原样来自放置行；真正切图仍走 `MapTransition.changeOnMap`，
+   * 服务端 `mapEnter` 是权威（等级 / 战力 / 容量 / 代价的判定不在客户端）。
+   * 行为实现在 `ui/utils/map/teleportAction.ts`，与小地图弹窗点白点共用一份。
+   *
+   * 主角未就绪（死亡等）时静默 —— 与点 NPC 一致：世界里点 NPC 也不弹提示。
+   */
+  private interactTeleport(point: MapTeleportPoint) {
+    useTeleportTarget({ wx: point.x, wy: point.y, toMapId: point.toMapId, toX: point.toX, toY: point.toY }, POINT_INTERACT_RADIUS);
   }
 }

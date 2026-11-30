@@ -174,8 +174,10 @@ export const mapPreviewDialogLayout = {
      * 走近判定距离（**世界像素**，#1541）：角色离门脚下 ≤ 它，点门直接换图；
      * 否则先自动走过去，进入这个圈再换（与 NPC 点击交互同一条 `requestMoveToNear` 路径）。
      *
-     * 120 与 `MapObjectSpawner.NPC_INTERACT_RADIUS` 同值：门有 100×60 的挡位（#1545，与 NPC 同款），
-     * 角色最近只能贴到盒子边上 —— 盒半对角约 58px，120 仍然留了一半余量，所以「自动走过去」必能进圈。
+     * 120 与 `MapObjectSpawner.POINT_INTERACT_RADIUS` 同值（世界场景点门 #1552 读那一份）：
+     * 门有 100×60 的挡位（#1545，与 NPC 同款），角色最近只能贴到盒子边上 —— 盒半对角约 58px，
+     * 120 仍然留了一半余量，所以「自动走过去」必能进圈。**两处值改一处必须同步另一处**
+     * （`client/tools/test-map-teleports.cjs` 有守点比对）。
      */
     teleportNearRadius: 120,
     /** 刷怪区怪物名称文字颜色与字号 */

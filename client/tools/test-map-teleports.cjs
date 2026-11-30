@@ -20,6 +20,8 @@
  * · 行为：小地图弹窗的点击命中与走近判定（#1541）—— 命中半径随缩放折算、取最近的一扇、
  *   超出不算命中；走近判定按世界距离算边界
  * · 守点：小地图弹窗真的画传送点（白点 + 绿字）、点门优先于寻路、落点从点击传到进图定位（#1541）
+ * · 守点：世界里点门也能用（#1552）—— 节点绑 TOUCH_END + markWorldInteractive，走近判定与
+ *   走去再触发只有一份实现（`ui/utils/map/teleportAction.ts`），世界与弹窗两处半径同值
  *
  * 用法：node client/tools/test-map-teleports.cjs
  * 找不到 tsc 时可用 TSC=/path/to/typescript/bin/tsc 指定。
@@ -281,14 +283,35 @@ function main() {
   // 挡位（#1545）：用户口径「添加与 NPC 相同的碰撞区域」—— 碰撞盒 / 调试显示 / 寻路障碍三样都要与 NPC 同源，
   // 任何一样只加给 NPC 就会出现「NPC 挡人、门能穿过」这种对不上的表现
   check(
-    spawnTeleports.includes("addObstacleCollider(node, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET)"),
+    spawnTeleports.includes("addObstacleCollider(teleportNode, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET)"),
     "门挂碰撞盒，尺寸/偏移与 NPC 共用同一组常量（100×60 贴脚底）",
   );
   check(
-    spawnTeleports.includes("showColliderRange(node, point.label)"),
+    spawnTeleports.includes("showColliderRange(teleportNode, point.label)"),
     "碰撞范围调试显示同享（与 NPC 一样受同一个开关控制）",
   );
-  check(spawnTeleports.includes("registerStaticObstacle(node)"), "门登记进寻路障碍（A* 不穿门）");
+  check(spawnTeleports.includes("registerStaticObstacle(teleportNode)"), "门登记进寻路障碍（A* 不穿门）");
+  // 点击换图（#1552）：世界里点门此前完全没有绑定 —— 只做了显示与挡位，点上去等于点地面
+  check(
+    spawnTeleports.includes("teleportNode.on(Node.EventType.TOUCH_END, () => this.interactTeleport(point), this)"),
+    "世界场景点门绑了点击（#1552：此前只有显示与挡位，点了等于点地面）",
+  );
+  check(
+    spawnTeleports.includes("markWorldInteractive(teleportNode)"),
+    "门标记为「世界可交互」（按住它不走路、点它不清攻击目标，与 NPC 同款）",
+  );
+  const interactTeleport = bodyOf(spawnerSrc, "private interactTeleport(");
+  check(interactTeleport.length > 0, "切到 interactTeleport 方法体", `${interactTeleport.length} 字符`);
+  check(interactTeleport.includes("useTeleportTarget("), "世界点门与弹窗点白点共用同一份实现（不写第二份走近判定）");
+  check(
+    interactTeleport.includes("toMapId: point.toMapId") && interactTeleport.includes("toX: point.toX"),
+    "换图参数原样来自放置行（去哪张图 / 站哪）",
+  );
+  check(interactTeleport.includes("POINT_INTERACT_RADIUS"), "走近半径与 NPC 点击共用同一个常量");
+  check(
+    spawnerSrc.includes("const POINT_INTERACT_RADIUS = 120") && !spawnerSrc.includes("NPC_INTERACT_RADIUS"),
+    "常量从 NPC 专属改名为点位共用（120 与服务端 QUEST_NPC_RADIUS 同口径）",
+  );
   const spawnNpcBody = bodyOf(spawnerSrc, "private spawnNpc(");
   check(
     spawnNpcBody.includes("addObstacleCollider(npcNode, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET)") &&
@@ -474,11 +497,24 @@ function main() {
   check(previewSrc.includes("pickTeleportMark(this.teleportMarks"), "命中判定跑纯函数（不在这里手写距离）");
 
   const useBody = bodyOf(previewSrc, "private useTeleport(");
-  check(useBody.includes("isNearTeleport("), "先判走近（口径在纯函数里）");
-  check(useBody.includes("AutoBattle.requestMoveToNear("), "没走近就自动走过去（与 NPC 点击交互同一条路径）");
   check(
-    useBody.includes("StorageManager.changeOnMap(mark.toMapId as MapId, { x: mark.toX, y: mark.toY })"),
+    useBody.includes("useTeleportTarget(mark, mapPreviewDialogLayout.marker.teleportNearRadius)"),
+    "弹窗点门走共用实现（#1552 起世界里点门也是这一份）",
+  );
+  // 反证：弹窗里不该再各写一份「走过去」—— 两份迟早漂成「弹窗能走、世界不能」
+  check(!useBody.includes("requestMoveToNear("), "弹窗侧不再自己写一遍走过去（走近判定只有一份）");
+
+  const actionSrc = read(path.join(PROJECT_ROOT, "assets/ui/utils/map/teleportAction.ts"));
+  check(actionSrc.includes("export function useTeleport("), "共用实现导出 useTeleport");
+  check(
+    actionSrc.includes("StorageManager.changeOnMap(target.toMapId as MapId, { x: target.toX, y: target.toY })"),
     "换图带上落点（放置行的 toX / toY）",
+  );
+  check(actionSrc.includes("isNearTeleport(me.x, me.y, target, nearRadius)"), "先判走近（口径仍在纯函数里）");
+  check(actionSrc.includes("AutoBattle.requestMoveToNear("), "没走近就自动走过去（与 NPC 点击交互同一条路径）");
+  check(
+    markerCfg.includes("teleportNearRadius: 120") && spawnerSrc.includes("const POINT_INTERACT_RADIUS = 120"),
+    "弹窗配置与世界常量两处走近半径同值（120，改一处必须同步另一处）",
   );
 
   const transitionSrc = read(path.join(PROJECT_ROOT, "assets/ui/core/storage/map-transition.ts"));
@@ -499,7 +535,7 @@ function main() {
     "有落点用落点、没有才回该图复活点",
   );
 
-  finish("✅ 地图传送点：22 条行为 + 66 条守点全部通过");
+  finish("✅ 地图传送点：22 条行为 + 77 条守点全部通过");
 }
 
 main();
