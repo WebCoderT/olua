@@ -235,7 +235,7 @@ export default class RoleDisplay extends Node {
     // 选中状态只由鼠标点击改变（点击怪物选中、点击其他位置取消），移动不影响；
     // 但目标本身消失（死亡/移除）时必须同步取消，避免残留无效引用
     if (this.target && this.isTargetGone(this.target)) this.setTarget(null);
-    // 经典走路模式的步进推进（连续模式空操作，见 RolePointerInput.tick）
+    // 步进推进（鼠标点一下走一步，见 RolePointerInput.tick）
     this.pointerInput?.tick();
     this.updateWorldPosition();
   }
@@ -306,11 +306,10 @@ export default class RoleDisplay extends Node {
   }
 
   /**
-   * 到步吸附（#1334 经典走路模式）：把角色精确钉在当前步的格心上
+   * 到步吸附（#1334）：把角色精确钉在当前步的格心上
    *
    * 调用时机是「距路点 ≤ 一帧步长」—— 位移量最大 4px，肉眼无感，但格与格之间
-   * 不会因刚体速度的余量越走越歪（连续模式靠 waypointTolerance 的 14px 提前拐弯，
-   * 那种口径下角色永远站不到格心上）。必须同步清刚体速度：不清的话这一帧的
+   * 不会因刚体速度的余量越走越歪。必须同步清刚体速度：不清的话这一帧的
    * 残余速度会把人往老方向再带一段，吸附就白做了。
    */
   snapToWorldPosition(x: number, y: number): void {

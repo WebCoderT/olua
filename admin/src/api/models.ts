@@ -5554,7 +5554,7 @@ export type MoneyItem = {
    */
   description: string;
   /**
-   * 图标资源路径（resources 相对路径，如 item/currency/bind-gold-10）
+   * 图标资源路径（resources 相对路径，如 item/currency/gold-10）
    */
   icon: string;
   /**
@@ -7532,6 +7532,65 @@ export type MapCollisionPolygon = {
   points: number[][];
 };
 
+export type MapConfigTeleport = {
+  /**
+   * 放置 id（同一张图内唯一，客户端可拿它做 key）
+   */
+  id: number;
+  /**
+   * 引用的传送点模板 id（排查用：这条外观来自哪个模板）
+   */
+  teleportId: number;
+  /**
+   * 显示名（运营填，模板名的覆盖值）
+   */
+  label: string;
+  /**
+   * 传送点世界坐标 x
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y（为负）
+   */
+  y: number;
+  /**
+   * 目标图 id（踩上去要去的那张图）
+   */
+  toMapId: string;
+  /**
+   * 落点世界坐标 x
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y
+   */
+  toY: number;
+  /**
+   * 素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）
+   */
+  src: string;
+  /**
+   * 附加光效图集路径（空串 = 不播）
+   */
+  effect: string;
+  /**
+   * 横向缩放（1 = 原尺寸）
+   */
+  scaleX: number;
+  /**
+   * 纵向缩放
+   */
+  scaleY: number;
+  /**
+   * 相对点位的横向偏移（像素）
+   */
+  posX: number;
+  /**
+   * 相对点位的纵向偏移（像素）
+   */
+  posY: number;
+};
+
 export type MapConfig = {
   /**
    * 地图 id（= 角色 onMap 存的值）
@@ -7573,6 +7632,10 @@ export type MapConfig = {
    * 碰撞盒（#676 起归后台；客户端直接建静态碰撞体 + 当自动战斗的静态障碍）。空数组 = 这张图没有阻挡
    */
   collisions: MapCollisionPolygon[];
+  /**
+   * 地图上的传送点（#1502；外观已摊平，客户端直接摆节点）。空数组 = 这张图没有传送点
+   */
+  teleports: MapConfigTeleport[];
   /**
    * 单房间人数上限（#812；0 = 不限）。客户端传送弹窗显示 `23/30` 的分母；**人数**那一半要等分线（#1000）
    */
@@ -7690,11 +7753,7 @@ export type AutoBattleParams = {
    */
   moveByRun: boolean;
   /**
-   * 经典走路模式：开启后移动为一格一步的格子走动（必须走完一步才走下一步，停点为格心）；关闭为连续移动
-   */
-  classicWalkMode: boolean;
-  /**
-   * 经典走路模式每一步的距离（像素）
+   * 每一步的距离（像素）：点击一下走一步，按住连续走步
    */
   classicStepLength: number;
   /**
@@ -7709,10 +7768,6 @@ export type AutoBattleParams = {
    * 重新寻路间隔（毫秒）
    */
   repathInterval: number;
-  /**
-   * 到达路点的判定半径（像素）
-   */
-  waypointTolerance: number;
   /**
    * 卡住检测间隔（毫秒）
    */
@@ -8129,11 +8184,7 @@ export type UpdateAutoBattleParams = {
    */
   moveByRun?: boolean;
   /**
-   * 经典走路模式：一格一步的格子走动
-   */
-  classicWalkMode?: boolean;
-  /**
-   * 经典走路模式每一步的距离（像素）
+   * 每一步的距离（像素）：点击一下走一步，按住连续走步
    */
   classicStepLength?: number;
   /**
@@ -8148,10 +8199,6 @@ export type UpdateAutoBattleParams = {
    * 重新寻路间隔（毫秒）
    */
   repathInterval?: number;
-  /**
-   * 到达路点的判定半径（像素）
-   */
-  waypointTolerance?: number;
   /**
    * 卡住检测间隔（毫秒）
    */

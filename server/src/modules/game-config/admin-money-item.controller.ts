@@ -63,7 +63,7 @@ export class AdminMoneyItemController {
     summary: "新建货币物品（一种货币的一档面值）",
     description:
       "**只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生" +
-      "（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/bind-gold-100`）。\n\n" +
+      "（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。\n\n" +
       "- `id` 手填撞已有行 → 409（`50042`）—— 同一个 id 指到哪一档面值就说不清了。\n" +
       "- `currency` 必须是 " +
       MONEY_KINDS.join(" / ") +

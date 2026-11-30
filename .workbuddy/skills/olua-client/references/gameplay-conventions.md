@@ -64,9 +64,11 @@
 - TiledMap 必关裁剪（`enableCulling=false`）；**伤害唯一入口 = 技能系统**（普攻 "1000"）；伤害 `max(0, 攻 - 防)`；**角色是 JSON 禁挂方法**。
 - `findOnlineRole()` 每次返回新对象（**长命视图别缓存**）；`deleteRole` 必清 `selectedRole`。
 
-## 单测沙箱（`client/tools/lib/`）
+## 单测（`client/tools/test-*.cjs`）
 
 #1518 起依赖配置快照的测试基座（`configs-sandbox.cjs` / `storage-sandbox.cjs` /
 `layer-sandbox.cjs` / `net-sandbox.cjs` / `factory-data.cjs`）已全部删除，相关单测一并移除。
-现 **8 套** `client/tools/test-*.cjs` + **18 套** `tools/audit-*.cjs`（审计在仓库根）。
+现 **9 套** `client/tools/test-*.cjs` + **18 套** `tools/audit-*.cjs`（审计在仓库根）。
 保留的测试均为纯源码 / prefab 结构断言，不再从配置快照灌数据。
+要跑真实配置函数就**自带编译**：`test-map-teleports.cjs` 自己找 tsc + `cc` 垫片只编
+`configs/game-config.ts`（#1502）—— 别再引入共用沙箱，也别把快照数据灌进单测。

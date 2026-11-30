@@ -1198,7 +1198,7 @@ export interface MoneyItemRow {
   label: string;
   /** 描述（运营文案） */
   description: string;
-  /** 图标资源路径（resources 相对路径，如 `item/currency/bind-gold-10`） */
+  /** 图标资源路径（resources 相对路径，如 `item/currency/gold-10`） */
   icon: string;
   /** 入账到哪个账本字段（收敛后只有 bindGold） */
   currency: string;

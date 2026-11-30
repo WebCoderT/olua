@@ -169,14 +169,14 @@ export default class PathGrid {
   }
 
   /**
-   * 计算从 from 到 to 的行走路径（世界坐标路点，不含起点，已做视线拉直）
+   * 计算从 from 到 to 的行走路径（世界坐标路点，不含起点）
    * 目标不可达时返回空数组
    *
-   * `options.keepCells`（#1334 经典走路模式）：返回**逐格格心**、不拉直、不补精确目标点 ——
-   * 一格一步的格子走动要求每步恰好是「相邻两格中心的连线」（直格 cellSize / 斜格 √2×cellSize），
-   * 拉直与精确目标点都会让步长变得忽长忽短。
+   * 返回**逐格格心**、不拉直、不补精确目标点 —— 一格一步的格子走动要求每步恰好是
+   * 「相邻两格中心的连线」（直格 cellSize / 斜格 √2×cellSize），拉直与精确目标点
+   * 都会让步长变得忽长忽短（#1334）；#1514 起这是唯一的移动方式。
    */
-  findPath(from: Vec2, to: Vec2, options?: { keepCells?: boolean }): Vec2[] {
+  findPath(from: Vec2, to: Vec2): Vec2[] {
     const startCell = this.toCell(from.x, from.y);
     const goalCell = this.toCell(to.x, to.y);
     if (!startCell || !goalCell) return [];
@@ -186,12 +186,7 @@ export default class PathGrid {
     if (!start || !goal) return [];
     const cells = this.search(start, goal);
     if (!cells.length) return [];
-    const points = cells.map((cell) => this.cellCenter(cell));
-    // 经典走路模式：一格一步，逐格格心原样返回
-    if (options?.keepCells) return points;
-    // 目标格没有被调整过时补上精确目标点，尽量贴近目标（贴近过程中被挡住会停在接触位置）
-    if (goal.col === goalCell.col && goal.row === goalCell.row) points.push(new Vec2(to.x, to.y));
-    return this.smooth(points);
+    return cells.map((cell) => this.cellCenter(cell));
   }
 
   /** 世界坐标所在格（网格外返回 null；AutoBattle 判「追怪目标换格才重算」用，#1352） */
@@ -201,7 +196,7 @@ export default class PathGrid {
 
   /**
    * 展示路线拉直（#1352）：贪心「最远可视」，返回保留路点的下标序列（升序，含首尾）。
-   * 经典模式路径逐格 200+ 点，指示线每帧复制 + 重绘还要按弧长铺点，展示层先拉直成
+   * 逐格路径动辄 200+ 点，指示线每帧复制 + 重绘还要按弧长铺点，展示层先拉直成
    * 十几个关键拐点再画；**只影响显示，行走数据仍走逐格路径**。
    */
   simplifyIndices(points: Vec2[]): number[] {
@@ -373,25 +368,6 @@ export default class PathGrid {
       if (!this.isWalkableAt(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)) return false;
     }
     return true;
-  }
-
-  /** 视线拉直：从每个路点尽量直连最远的可视路点，去掉拐弯抹角的中间点 */
-  private smooth(points: Vec2[]): Vec2[] {
-    if (points.length <= 2) return points;
-    const result: Vec2[] = [points[0]];
-    let current = 0;
-    while (current < points.length - 1) {
-      let next = current + 1;
-      for (let candidate = points.length - 1; candidate > next; candidate--) {
-        if (this.hasLineOfSight(points[current], points[candidate])) {
-          next = candidate;
-          break;
-        }
-      }
-      result.push(points[next]);
-      current = next;
-    }
-    return result;
   }
 }
 

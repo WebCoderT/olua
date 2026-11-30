@@ -6,22 +6,27 @@ import { Field, Input } from "./ui";
 import { drawAtlasFrame } from "./atlasDraw";
 
 /**
- * NPC 对齐工作台（#1335）：以素材**第一帧**为基准，拖拽调偏移、输入调缩放
+ * 精灵对齐工作台（#1335 起叫 NpcAlignWorkbench，#1535 泛化）：以素材**第一帧**为基准，
+ * 拖拽调偏移、输入调缩放
  *
  * 与「显示效果工作台」同一套交互取向（画布 + 拖拽 + 数值联动），但基准不是一张外框图，
- * 而是复刻客户端 `createNpcNode` 的嵌套结构（`ui/helpers/parts/monster-parts.ts`）：
- * - `npcNode` = flexCol 100×170，锚点 0.5/0（#1451 起脚下锚点）—— **地图点位 = 容器底边中心 = NPC 脚下**
+ * 而是复刻客户端那套嵌套结构（`ui/helpers/parts/monster-parts.ts`）：
+ * - 容器 = flexCol 100×170，锚点 0.5/0 —— **地图点位 = 容器底边中心 = 脚下**
  *   （`MapObjectSpawner` 对它 `setWorldPosition`，与角色节点「锚点在脚底」同口径）；
  * - 竖排：名字条 100×20 在顶（中心在脚下上方 160px），精灵区 100×150 在下
  *   （中心在脚下上方 75px）；
  * - 精灵 = RAW 原始纹理尺寸、锚点中心，位置 `(posX, posY)` 相对**精灵区中心**，
  *   缩放 `(scaleX, scaleY)`；精灵不被精灵区裁剪（无 mask），可以画出界。
  *
+ * **NPC 与传送点是同一套几何**（#1535 起 `createTeleportNode` 与 `createNpcNode` 逐项同构），
+ * 差别只在「有没有障碍碰撞盒」：NPC 有（红框），传送点没有（门要能走上去）。
+ * 所以几何只有这一份实现，两个页面各自传 `collider` 与否 —— 别再写第二份。
+ *
  * 画布 y 向下、引擎 y 向上，画和拖的时候翻转 —— 与显示效果工作台同坑。
  * 画布上看到的 = 客户端会摆出的相对关系（同一套口径），只是不带游戏里的动画。
  */
 
-/** 客户端节点尺寸（游戏像素，与 createNpcNode 字面量一致） */
+/** 客户端节点尺寸（游戏像素，与 createNpcNode / createTeleportNode 字面量一致） */
 const CONTAINER_W = 100;
 const LABEL_H = 20;
 const SPRITE_W = 100;
@@ -34,29 +39,36 @@ const SPRITE_CENTER_Y = 75;
 /**
  * NPC 障碍碰撞盒（#1339 起步 100×100、#1342 高度收到 60，与客户端 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET` 同值）：
  * 100×60、占立绘最下面 60px（贴脚底），中心在点位上方 30px。画进画布供比对。
+ * 传送点没有碰撞盒（`collider` 不传即不画）。
  */
-const COLLIDER_W = 100;
-const COLLIDER_H = 60;
-const COLLIDER_CENTER_Y = 30;
+export const NPC_COLLIDER: SpriteAlignCollider = { width: 100, height: 60, centerY: 30 };
 
-/** 数值限界（与服务端 UpdateNpcDto 同口径；UI 先拦、服务端再校验） */
+/** 数值限界（与服务端 UpdateNpcDto / UpdateTeleportDto 同口径；UI 先拦、服务端再校验） */
 const SCALE_MIN = 0.1;
 const SCALE_MAX = 10;
 const OFFSET_MAX = 4000;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
-export type NpcAlignValue = { scaleX: number; scaleY: number; posX: number; posY: number };
+/** 对齐工作台的四个数值（NPC 与传送点同名字段：`npc` / `teleports` 两张表都是这四列） */
+export type SpriteAlignValue = { scaleX: number; scaleY: number; posX: number; posY: number };
 
-export function NpcAlignWorkbench(props: {
-  /** 素材目录（Npc.src 同口径；空串 = 精灵不画，只看骨架） */
+/** 障碍碰撞盒（只有 NPC 有；画进画布供比对） */
+export type SpriteAlignCollider = { width: number; height: number; centerY: number };
+
+export function SpriteAlignWorkbench(props: {
+  /** 素材目录（`src` 同口径；空串 = 精灵不画，只看骨架） */
   src: string;
-  /** NPC 名称（画进名字条，所见即所得） */
+  /** 名字条里画什么（NPC 名 / 传送点显示名，所见即所得） */
   label: string;
-  value: NpcAlignValue;
-  onChange: (next: NpcAlignValue) => void;
+  value: SpriteAlignValue;
+  onChange: (next: SpriteAlignValue) => void;
   /** 游戏像素 → 画布像素的放大倍数 */
   zoom?: number;
+  /** 障碍碰撞盒：NPC 传 `NPC_COLLIDER`，传送点不传（门要能走上去，没有挡位） */
+  collider?: SpriteAlignCollider;
+  /** 画布下方的图例文案（各页面自己写，几何说明保持一致） */
+  hint: string;
 }) {
   const zoom = props.zoom ?? 2;
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -137,16 +149,19 @@ export function NpcAlignWorkbench(props: {
     ctx.stroke();
     ctx.restore();
 
-    // —— NPC 障碍碰撞盒（#1339）：红色实感框（客户端调试显示的障碍配色 rgba(255,64,64)），比对精灵脚下与挡位范围 ——
-    ctx.save();
-    ctx.setLineDash([8, 4]);
-    ctx.strokeStyle = "rgba(255,64,64,0.85)";
-    ctx.fillStyle = "rgba(255,64,64,0.08)";
-    const colliderX = cx - (COLLIDER_W * z) / 2;
-    const colliderY = cy - COLLIDER_CENTER_Y * z - (COLLIDER_H * z) / 2;
-    ctx.fillRect(colliderX, colliderY, COLLIDER_W * z, COLLIDER_H * z);
-    ctx.strokeRect(colliderX, colliderY, COLLIDER_W * z, COLLIDER_H * z);
-    ctx.restore();
+    // —— 障碍碰撞盒（只有 NPC 有，#1339）：红色实感框（客户端调试显示的障碍配色 rgba(255,64,64)），比对精灵脚下与挡位范围 ——
+    if (props.collider) {
+      const box = props.collider;
+      ctx.save();
+      ctx.setLineDash([8, 4]);
+      ctx.strokeStyle = "rgba(255,64,64,0.85)";
+      ctx.fillStyle = "rgba(255,64,64,0.08)";
+      const colliderX = cx - (box.width * z) / 2;
+      const colliderY = cy - box.centerY * z - (box.height * z) / 2;
+      ctx.fillRect(colliderX, colliderY, box.width * z, box.height * z);
+      ctx.strokeRect(colliderX, colliderY, box.width * z, box.height * z);
+      ctx.restore();
+    }
 
     // —— 精灵：显示尺寸 = plist 的 w/h（rotated 帧的 w/h 就是未旋转尺寸），
     //    取样区域宽高互换 + 逆时针摆正由 drawAtlasFrame 统一处理（见 atlasDraw.ts） ——
@@ -160,7 +175,7 @@ export function NpcAlignWorkbench(props: {
     ctx.save();
     drawAtlasFrame(ctx, frame.image, frame, centerX - frameW / 2, centerY - frameH / 2, frameW, frameH);
     ctx.restore();
-  }, [canvasW, canvasH, props.label, props.value, zoom]);
+  }, [canvasW, canvasH, props.label, props.value, props.collider, zoom]);
 
   useEffect(() => {
     draw();
@@ -226,11 +241,7 @@ export function NpcAlignWorkbench(props: {
           />
         </Field>
       </div>
-      <p className="text-xs text-ink-5">
-        蓝虚线 = 客户端节点容器（100×170，底边 = 脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = NPC 脚下（碰撞与交互的圆心）；
-        红框 = NPC 障碍碰撞盒（100×60 占立绘最下面，玩家站不进这块）。在画布上拖拽 = 调横向 / 纵向偏移；缩放改数字。
-        对齐时让精灵的「脚」落进红框即可。画布上看到的相对关系 = 游戏里摆出来的。
-      </p>
+      <p className="text-xs text-ink-5">{props.hint}</p>
     </div>
   );
 }
