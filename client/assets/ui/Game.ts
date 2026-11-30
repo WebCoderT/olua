@@ -18,6 +18,8 @@ import DeathDialogBody from "./components/dialogs/DeathDialogBody";
 import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
 import MapTeleportBody from "./components/dialogs/MapTeleportBody";
 import HoverTipBody from "./components/dialogs/HoverTipBody";
+import ChannelSelectBody from "./components/dialogs/ChannelSelectBody";
+import ReportDialogBody from "./components/dialogs/ReportDialogBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -220,6 +222,20 @@ export class Game extends Component {
   hoverTipDialogPrefab: Prefab | null = null;
 
   /**
+   * 选线弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 标题说明 / 滚动列表 / 取消键 /
+   * 行与「当前」角标两份模板全在 prefab。由小地图的「N 线」标签打开（Game 场景）。
+   */
+  @property({ type: Prefab })
+  channelSelectDialogPrefab: Prefab | null = null;
+
+  /**
+   * 举报弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 四个类别按钮（TabItem）/ 说明槽位 /
+   * 提交与取消全在 prefab。由社交面板「附近」打开（Game 场景）。
+   */
+  @property({ type: Prefab })
+  reportDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -337,6 +353,9 @@ export class Game extends Component {
     SettingsDialogBody.setPrefab(this.settingsDialogPrefab);
     MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
     HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
+    // 整块弹窗两窗（#1586 批 2c）：选线与举报都自己画面板，不走 DialogFrame
+    ChannelSelectBody.setPrefab(this.channelSelectDialogPrefab);
+    ReportDialogBody.setPrefab(this.reportDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

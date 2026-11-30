@@ -436,6 +436,46 @@ class PrefabBuilder {
     return { node, tone: toneId, label: labelComp.__id__ };
   }
 
+  /**
+   * 页签 / 分类按钮（`TabItem` 组件载体，#1586 举报弹窗的类别按钮）
+   *
+   * 组件自带「选中金底深字 / 未选中暗底 + 内缩 1px 边框」两态画法与 `setActive()` ——
+   * 旧代码手画 Graphics 的 `paintCategories` 正是这两态，换成它就不必在运行时重画。
+   * 结构与 `ui/prefabs/lib/TabItem.prefab` 一致：root（UITransform + Graphics + 本组件）+ `TabLabel`。
+   *
+   * 配色缺省取 token（与 lib 版缺省同源），调用方按 layout 覆盖。
+   *
+   * @returns `{ node, item, label }` —— `node` 节点 id、`item` 组件 id（Body 的 @property 引用它）、
+   *          `label` 文案子件的 Label 组件 id
+   */
+  tabItem(name, parentId, opt = {}) {
+    const w = opt.w ?? 105;
+    const h = opt.h ?? 24;
+    const fontSize = opt.fontSize ?? 11;
+    const node = this.group(name, parentId, { x: opt.x, y: opt.y, w, h });
+    this.graphics(node);
+    const labelId = this.label("TabLabel", node, {
+      text: opt.text ?? "",
+      fontSize,
+      w,
+      h,
+      overflow: 0,
+      color: opt.idleText ?? TOKENS.text[3],
+    });
+    const labelComp = this.compIdOf(labelId, "cc.Label");
+    const item = this.component(scriptType("ui/components/dialogs/TabItem.ts.meta"), node, {
+      activeFill: opt.activeFill ?? TOKENS.gold[3],
+      activeText: opt.activeText ?? TOKENS.text.onGold,
+      idleFill: opt.idleFill ?? TOKENS.surface.input,
+      idleText: opt.idleText ?? TOKENS.text[3],
+      idleBorder: opt.idleBorder ?? TOKENS.line[1],
+      radius: opt.radius ?? TOKENS.radius.r2,
+      fontSize,
+      label: { __id__: labelComp },
+    });
+    return { node, item, label: labelComp };
+  }
+
   /** 任意自定义组件（Body 组件 / 将来其它载体）；组件引用用 `{ __id__ }` 直接给 */
   custom(type, nodeId, extra = {}) {
     return this.component(type, nodeId, extra);
