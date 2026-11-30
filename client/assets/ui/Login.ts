@@ -166,6 +166,9 @@ export class Login extends Component {
     void this.loadNoticeLines();
     // 顶栏配置版本（#1036 起公开接口）：拉不到就隐藏胶囊，不显示编造的版本号
     void this.loadVersionPill();
+    // 全局字体（#1636）：登录页不走 LayerManager，在这里一次性刷完并接管后续新增节点
+    // （公告滚动行是异步回填的，只刷一次会漏）
+    UiHelper.watchDefaultFont(this.node);
   }
 
   //#region 界面组装

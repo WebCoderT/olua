@@ -67,6 +67,8 @@ export class Loading extends Component {
     this.createBottomBar();
     this.createPhaseText();
     this.load();
+    // 全局字体（#1636）：加载页不走 LayerManager，在这里刷一遍并接管后续新增节点
+    UiHelper.watchDefaultFont(this.node);
   }
 
   //#region 组装

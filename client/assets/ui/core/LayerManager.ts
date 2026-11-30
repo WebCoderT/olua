@@ -1,6 +1,7 @@
 import { Camera, isValid, Node, Vec2, Vec3 } from "cc";
 import { isPointOnUi as uiHitTest, isPointOnWorldInteractive as worldInteractiveHitTest } from "../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../utils/dialog/DialogEvents";
+import UiHelper from "../helpers/UiHelper";
 
 export enum Layer {
   MAP = 1 << 0,
@@ -53,6 +54,11 @@ export default class LayerManager {
   /**
    * 为节点注册一次「新增子节点自动继承图层」监听（同一节点只注册一次）
    * 节点销毁时监听随之回收，不会残留
+   *
+   * 顺手把新子树的 Label 刷成默认字体（#1636）：prefab 里的 Label 序列化的是
+   * 「系统字体」（`_font: null`），全项目 700 个（#1636 时点数），靠各弹窗手写 `getComponentsInChildren(Label)`
+   * 只能盖住自己那一片。这里挂在图层容器的 CHILD_ADDED 上，弹窗、列表项、飘字、
+   * 怪物血条这些**运行时才挂上来**的节点都会经过，一处覆盖所有图层。
    */
   private static watchChildAdded(node: Node, layer: Layer) {
     if (this.layerWatchers.has(node)) return;
@@ -61,6 +67,9 @@ export default class LayerManager {
       // 节点已被移出该图层时跳过，避免残留监听把子节点刷回旧图层
       if (!isValid(node) || node.layer !== layer) return;
       this.setNodeToLayer(child, layer);
+      // 字体同理（#1636）：prefab 里的 Label 落盘是「系统字体」，而弹窗、列表项、飘字、
+      // 怪物血条都是运行时才挂上来的 —— 在图层入口接住，它们的子孙节点也一并接住
+      UiHelper.watchDefaultFont(child);
     });
   }
 

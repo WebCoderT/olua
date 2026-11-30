@@ -63,8 +63,18 @@ export const roleSelectEffectImage = effectSelectImage("player@0");
 
 export const uiImages = {
   // ---------------- 通用 ----------------
-  /** 默认字体（Label 未指定字体时使用） */
-  defaultFont: "font/msyh",
+  /**
+   * 默认字体（Label 未指定字体时使用）
+   *
+   * `font/chunfengkai` = 春风楷（内部名 Slidechunfeng，9.2MB / 6763 个 GB2312 汉字）。
+   * 原字体 `msyh`（微软雅黑）已由运营换下；#1636 起本资源补齐了 12 个界面会用到的
+   * 符号（`·×→…【】「」±` 取旧雅黑字形、`▾▴©` 手绘），否则 `item ×3`、`等级 1 → 2`、
+   * `【王者】`、聊天窗折叠箭头这些文案会显示空白。
+   *
+   * 文件名与 `resources/font/chunfengkai.ttf` 必须一致（resources 整体 gitignore，
+   * 字体文件不在版本库里，换机器要自己放一份）。
+   */
+  defaultFont: "font/chunfengkai",
   /** 绑定元宝（唯一货币） */
   bindGold: uiMoney("bind-gold"),
   /** 界面特效：升级/强化 */
