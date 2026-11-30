@@ -26,7 +26,7 @@
 - 主仓 `make ci-static` 的 `audit-resource-refs` 读 `server/data/olua.db`，本地 dev 库会报素材断链 —— 数据漂移，**worktree 无库才是 CI 形态**，别补素材。
 - 出厂没有的刷怪区必须在起服后、首次进图前插（#1084）。延迟指标只打印分位数不设阈值（#1043）。
 - 「只有新加的没声音 / 图片」先查产物新旧（#1301）：`resources/config.json` 映射 + `assets/main/index.js` 调用点两样缺 → 重新构建。
-- 合并前类型检查以 `make ci-static` 为准（#804）；**同步 master 后必须再跑一次**（并行会话会顶回派生数字，#1542）。
+- 合并前类型检查以 `make ci-static` 为准（#804）；**同步 master 后必须再跑一次**（并行会话会顶回派生数字，#1542）；**PR 合并后还要在新 master 上复跑一次**（base 可能在 fetch 与 merge 之间又前进，#1590）。
 - 工具链：只信 Grep 工具（BSD grep 不可靠）· 批量替换 `perl -pi -e` · `curl --noproxy '*'` · 判进程 `kill -0`。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
