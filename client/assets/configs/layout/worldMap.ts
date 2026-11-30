@@ -111,5 +111,41 @@ export const worldMapLayout = {
     /** 节点大字显示时从快照 label 剥掉的类型后缀（label 形如「洛阳(主城)」） */
     stripSuffixes: ["(主城)", "(新手村)", "(中立区)"],
   },
-}
+};
+
+/**
+ * 世界地图弹窗**本体** prefab 的运行时契约（#1572）
+ *
+ * 与 `roleInfoDialogPrefab` / `dialogFramePrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
+ *
+ * 组件引用（地图区 / 右栏 / 「你在」条 / 两张卡模板）**不走名字查找**，而是 prefab 序列化的
+ * @property；这里只登记 WorldMapBody 填卡片时不得不按名字找的那几处，以及纯结构标记。
+ */
+export const worldMapDialogPrefab = {
+  nodes: {
+    /** 仅编辑器可见的预览块（真底板 / 标题 / 页脚 / 示意地图与右栏；运行时整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 地图区容器（连线 / 图节点 / 选中圈画在它下面） */
+    mapArea: "world_map_area",
+    /** 右栏容器 */
+    side: "world_map_side",
+    /** 底部「你在 X」条 */
+    hereBar: "world_map_here",
+    /** 「你在 X」正文 */
+    hereLabel: "here_label",
+    /** 「你在 X」右侧动作文字 */
+    hereGo: "here_go",
+    /** 城卡模板（inactive） */
+    cityCard: "zone_card_city",
+    /** 野外 / Boss 聚合卡模板（inactive） */
+    fieldCard: "zone_card",
+    /** 运行时克隆出来的卡片名前缀（`zone_card_<title>`） */
+    zoneCard: "zone_card",
+    /** 卡片内三段文案（模板克隆后按名字取） */
+    cardTitle: "title",
+    cardDesc: "desc",
+    cardCount: "count",
+  },
+};
 

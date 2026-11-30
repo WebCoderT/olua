@@ -17,7 +17,7 @@
  * - 点**当前所在图**的节点：直接转开本图预览（MapPreviewDialog，寻路 / 传送能力不丢）
  * - 刻意不做弹窗内直达传送（#1423 拍板「先全部靠走路」，重开条件：用户开口）
  */
-import { Color, Graphics, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
+import { Color, Graphics, instantiate, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
 import { toAreaPoint, worldMapLayout } from "../../../configs/layout/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { dialogFootLayout } from "../../../configs/layout/dialogs/frame";
@@ -27,6 +27,7 @@ import { T } from "../../../configs/layout/tokens";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import UiHelper from "../../helpers/UiHelper";
 import BaseDialog from "./dialog-kit";
+import WorldMapBody from "./WorldMapBody";
 
 /** 带底板 + 子内容的通用小节点（Graphics 画圆角矩形，坐标以中心为原点） */
 function cardNode(name: string, size: Size, fill: Color, stroke: Color): Node {
@@ -52,6 +53,8 @@ export default class WorldMapDialog extends BaseDialog {
   private selectedMarker: Node | null = null;
   /** 地图区容器（选中标记挂在它下面，坐标系与节点一致） */
   private areaNode: Node | null = null;
+  /** prefab 本体（有值 = 走 prefab 路径；卡片 / 「你在」条由它承载） */
+  private bodyView: WorldMapBody | null = null;
 
   constructor(openPreview: (() => void) | null = null) {
     super();
@@ -68,7 +71,7 @@ export default class WorldMapDialog extends BaseDialog {
         foot: dialogFootLayout(worldMapLayout.size, 380),
         footTexts: { left: worldMapLayout.foot.left, right: worldMapLayout.foot.right },
       },
-      (dialog) => this.build(dialog),
+      (dialog) => this.mount(dialog),
     );
   }
 
@@ -77,11 +80,47 @@ export default class WorldMapDialog extends BaseDialog {
     this.hereGo = null;
     this.selectedMarker = null;
     this.areaNode = null;
+    this.bodyView = null;
   }
 
   // ── 内容构建 ──
 
-  private build(dialog: Node) {
+  /**
+   * 挂本体（#1572）：内容层优先来自 `ui/prefabs/dialogs/WorldMapDialog.prefab`
+   *
+   * prefab 由 Game 场景静态注入（`Game.worldMapDialogPrefab` → `WorldMapBody.setPrefab`）。
+   * 没注入、或 prefab 里 @property 引用有缺（改坏了）时退回代码手拼 —— 与角色信息弹窗同口径，
+   * 不让一份没绑好的 prefab 把世界地图弹窗变成打不开。
+   */
+  private mount(dialog: Node) {
+    const prefab = WorldMapBody.getPrefab();
+    if (!prefab) {
+      console.warn("[world-map] WorldMapDialog.prefab 未注入：请确认 Game 场景的 worldMapDialogPrefab 字段已绑定，本次按旧工厂绘制");
+      this.buildLegacy(dialog);
+      return;
+    }
+    const root = instantiate(prefab);
+    dialog.addChild(root);
+    const view = root.getComponent(WorldMapBody);
+    const mapArea = view?.mapArea ?? null;
+    if (!view || !view.isComplete() || !mapArea) {
+      console.warn("[world-map] WorldMapDialog.prefab 引用不全：请检查 WorldMapBody 的 @property，本次按旧工厂绘制");
+      root.destroy();
+      this.buildLegacy(dialog);
+      return;
+    }
+    // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
+    root.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+    this.bodyView = view;
+    this.areaNode = mapArea;
+    this.paintRoute(mapArea);
+    this.paintNodes(mapArea);
+    view.buildCards(this.deriveCards());
+    this.showHereCurrent();
+  }
+
+  /** 旧路径：代码手拼地图区与右栏（prefab 缺失时的降级，行为与改造前一致） */
+  private buildLegacy(dialog: Node) {
     const area = UiHelper.createGroupNode(worldMapLayout.mapArea.name, worldMapLayout.mapArea.position.clone());
     area.addComponent(UITransform).setContentSize(worldMapLayout.mapArea.size);
     dialog.addChild(area);
@@ -89,7 +128,7 @@ export default class WorldMapDialog extends BaseDialog {
 
     this.paintRoute(area);
     this.paintNodes(area);
-    this.buildSide(dialog);
+    this.buildSideLegacy(dialog);
   }
 
   /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层）。
@@ -250,8 +289,8 @@ export default class WorldMapDialog extends BaseDialog {
     return cards;
   }
 
-  /** 右栏：按快照推导的卡片 + 底部「你在 X」条（卡片数超出右栏高度截断，防摆太多主城撑爆） */
-  private buildSide(dialog: Node) {
+  /** 右栏（旧路径）：按快照推导的卡片 + 底部「你在 X」条（prefab 路径由 WorldMapBody.buildCards 建） */
+  private buildSideLegacy(dialog: Node) {
     const side = UiHelper.createGroupNode(worldMapLayout.side.name, worldMapLayout.side.position.clone());
     side.addComponent(UITransform).setContentSize(worldMapLayout.side.size);
     dialog.addChild(side);
@@ -299,6 +338,11 @@ export default class WorldMapDialog extends BaseDialog {
 
   /** 底部条详情态：点节点后显示名称 / 等级 / 锁定提示或步行提示 */
   private setHere(text: string, color: Color, goText: string) {
+    // prefab 路径：Label 在 WorldMapBody 里，换文案不重建节点
+    if (this.bodyView) {
+      this.bodyView.setHere(text, color, goText);
+      return;
+    }
     if (!this.hereLabel || !this.hereGo) return;
     const labelComp = this.hereLabel.getComponent(Label);
     if (labelComp) {
