@@ -279,25 +279,95 @@ export default class UiHelper {
     return node;
   }
 
+  //#region 全局默认字体（#1636）
+
+  /** 已加载的默认字体：首次成功后常驻，避免每个 Label 都走一遍 resources.load */
+  private static defaultFont: Font | null = null;
+  /** 字体还在异步加载时排队的 Label：加载完成后一次性回填 */
+  private static readonly fontWaiters: Label[] = [];
+  private static fontLoading = false;
+  /** 已注册字体监听的节点（`watchDefaultFont` 防重复用；节点销毁时监听随之回收） */
+  private static readonly fontWatchers = new WeakSet<Node>();
+
   /**
-   * 给 Label 注入全局默认字体（微软雅黑；来源见 configs/layout/images 的 uiImages.defaultFont）
+   * 给 Label 注入全局默认字体（来源见 `configs/layout/images` 的 `uiImages.defaultFont`）
    *
-   * prefab 里序列化的 Label 落盘时 `_font` 为 null（用系统字体）——代码拼的节点走 createLabel
-   * 会异步换字体，prefab 实例（#1387 成长线入口 / #1407 rail 入口）必须显式调用本方法，
-   * 文字才能与整体 HUD 同一字体。加载失败静默（失败时保持系统字体，不阻断界面）。
+   * prefab 里序列化的 Label 落盘时 `_font` 为 null、`_isSystemFontUsed` 为 true —— 也就是
+   * **用系统字体**。全项目 700 个 prefab Label（#1636 时点数）都是这个状态，所以「换字体」不能只换资源：
+   * 必须有人在运行时把它们指到默认字体上。调用点有三处（见 `applyDefaultFontTree`）：
+   * `createLabel`（代码拼的节点）、`LayerManager` 的子节点监听（所有图层 + 动态新增节点）、
+   * 三个不走图层的场景（Login / RoleSelector / Loading）在 `start()` 里整树刷一次。
+   *
+   * 字体只加载一次：第一个 Label 触发 load，其余先排队，加载完统一回填 —— 否则 700 个
+   * Label 会叠 700 个回调。加载失败静默（保持系统字体，不阻断界面），下一次调用会重试。
    */
   static applyDefaultFont(label: Label) {
+    if (!isValid(label) || !isValid(label.node)) return;
+    if (this.defaultFont) {
+      label.font = this.defaultFont;
+      return;
+    }
+    this.fontWaiters.push(label);
+    if (this.fontLoading) return;
+    this.fontLoading = true;
     resources.load(uiImages.defaultFont, Font, (err, font) => {
-      // 加载失败（font 为空）或 Label 已随节点销毁（如怪物死亡时销毁身上的文本）时直接跳过：
-      // 对已销毁的 Label 写 font 会命中已清空的渲染数据（_renderData 为 null）并抛错
+      this.fontLoading = false;
+      // 队列在这里整体取走：加载失败时同样清空（避免悬空 Label 越积越多），
+      // 之后新来的 Label 会因为 defaultFont 仍为 null 而重新触发一次加载
+      const waiters = this.fontWaiters.splice(0, this.fontWaiters.length);
       if (err || !font) {
         if (err) console.error(err.message);
         return;
       }
-      if (!isValid(label) || !isValid(label.node)) return;
-      label.font = font;
+      this.defaultFont = font;
+      for (const waiter of waiters) {
+        // Label 可能已随节点销毁（怪物死亡、弹窗关闭、列表重建）——
+        // 对已销毁的 Label 写 font 会命中已清空的渲染数据（_renderData 为 null）并抛错
+        if (!isValid(waiter) || !isValid(waiter.node)) continue;
+        waiter.font = font;
+      }
     });
   }
+
+  /**
+   * 把一棵子树里所有 Label（**含未激活节点**，`getComponentsInChildren` 不看 active）刷成默认字体
+   *
+   * 只在「一次性挂上来的整棵子树」上调用：新挂进图层的节点、场景启动时的 UI 根。
+   * 还会继续挂上来的（列表、飘字、异步回填的卡片）用 `watchDefaultFont`。
+   */
+  static applyDefaultFontTree(root: Node) {
+    if (!isValid(root)) return;
+    for (const label of root.getComponentsInChildren(Label)) this.applyDefaultFont(label);
+  }
+
+  /**
+   * 整树刷一遍字体，并让这棵树**今后新增的节点**自动跟着刷
+   *
+   * 用于两个入口：
+   * - `Login` / `RoleSelector` / `Loading` 三个场景的根节点（它们不走 LayerManager，
+   *   而选角页的角色卡片是 `loadRoles()` 异步回填的，只刷一次会漏）；
+   * - `LayerManager` 接住的新子树（弹窗、背包刷新、列表重建、怪物血条）。
+   *
+   * 同一节点只注册一次（WeakSet），节点销毁时监听随节点一起回收。
+   * 回调里走的是完整的 `watchDefaultFont`，所以孙节点、曾孙节点都盖得住。
+   */
+  static watchDefaultFont(root: Node) {
+    if (!isValid(root)) return;
+    this.applyDefaultFontTree(root);
+    const stack: Node[] = [root];
+    while (stack.length) {
+      const node = stack.pop()!;
+      if (this.fontWatchers.has(node)) continue;
+      this.fontWatchers.add(node);
+      node.on(Node.EventType.CHILD_ADDED, (child: Node) => {
+        if (!isValid(node)) return;
+        this.watchDefaultFont(child);
+      });
+      for (const child of node.children) stack.push(child);
+    }
+  }
+
+  //#endregion
 
   /**
    * 创建一个「宽度固定、高度按内容自适应」的多行文本
