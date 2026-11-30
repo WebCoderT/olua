@@ -41,6 +41,56 @@ function scriptType(rel) {
 }
 
 const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
+
+/**
+ * 设计令牌快照（`configs/layout/tokens.ts` 的镜像，只抄生成器会用到的档位）
+ *
+ * 每份生成器各抄一遍配色会漂：改令牌时漏改一处，两批弹窗就不是同一套色了。
+ * 缺的档位往这里补（抄 `tokens.ts` 的值与注释，别按稿子重新调）。
+ */
+const TOKENS = {
+  surface: {
+    0: color(14, 9, 5),
+    1: color(18, 12, 7),
+    2: color(25, 18, 9),
+    3: color(34, 26, 17),
+    4: color(44, 33, 22),
+    5: color(55, 42, 28),
+    scrim: color(0, 0, 0, 158),
+    panelDeep: color(21, 15, 8),
+    glass: color(25, 18, 9, 219),
+    input: color(0, 0, 0, 87),
+    sunken: color(14, 9, 5, 140),
+  },
+  line: {
+    1: color(194, 146, 69, 36),
+    2: color(194, 146, 69, 66),
+    3: color(194, 146, 69, 122),
+    4: color(232, 200, 135, 199),
+  },
+  gold: {
+    1: color(110, 82, 40),
+    2: color(140, 106, 51),
+    3: color(194, 146, 69),
+    4: color(232, 200, 135),
+    5: color(247, 233, 198),
+  },
+  ember: {
+    1: color(126, 33, 16),
+    2: color(198, 58, 32),
+    3: color(224, 86, 47),
+    4: color(255, 138, 98),
+  },
+  text: {
+    1: color(237, 226, 204),
+    2: color(237, 226, 204, 204),
+    3: color(237, 226, 204, 148),
+    4: color(237, 226, 204, 87),
+    onGold: color(26, 18, 6),
+  },
+  amber: color(217, 162, 39),
+  radius: { r1: 2, r2: 4, r3: 6 },
+};
 const vec3 = (x, y, z = 0) => ({ __type__: "cc.Vec3", x, y, z });
 const vec2 = (x, y) => ({ __type__: "cc.Vec2", x, y });
 const QUAT = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
@@ -169,7 +219,7 @@ class PrefabBuilder {
       _isSystemFontUsed: true,
       _spacingX: 0,
       _isItalic: false,
-      _isBold: false,
+      _isBold: opt.bold === true,
       _isUnderline: false,
       _underlineHeight: 2,
       _cacheMode: 0,
@@ -226,9 +276,96 @@ class PrefabBuilder {
     return id;
   }
 
-  /** 纵向 / 横向排列容器（`cc.Layout`；口径对齐 `UiHelper.applyFlexColStyle`） */
+  /**
+   * 玻璃底板（`GlassPanel` 组件载体，= 旧工厂 `createGlassPlate` / `createRoundedPanel`）
+   *
+   * 组件自带「先填边框色、再内缩 1px 填主体色」的画法（1px 描边在实机不渲染，见组件注释），
+   * 所以只要给 fill / border / radius 三个值就能复刻旧工厂，不必在生成器里画 Graphics。
+   *
+   * @param opt.radius 圆角（旧工厂 `createGlassPlate(name, size, radius)` 传 0 就是直角）
+   * @param opt.swallowClick 运行时是否拦截鼠标穿透（缺省 false，与旧工厂一致）
+   */
+  glassPanel(name, parentId, opt = {}) {
+    const id = this.group(name, parentId, opt);
+    this.graphics(id);
+    this.component(scriptType("ui/components/common/GlassPanel.ts.meta"), id, {
+      fill: opt.fill ?? TOKENS.surface.glass,
+      border: opt.border ?? TOKENS.line[2],
+      radius: opt.radius ?? TOKENS.radius.r2,
+      swallowClick: opt.swallowClick === true,
+    });
+    return id;
+  }
+
+  /**
+   * 竖向滚动区（`cc.Mask` + `cc.ScrollView`，口径对齐 `UiHelper.createScrollView`）
+   *
+   * 序列化字段取自引擎实际落盘样本（`library/**` 里导入过的 prefab，别按 .d.ts 猜）：
+   * ScrollView 写 `_content` / `_horizontalScrollBar` / `_verticalScrollBar` + 五个行为开关，
+   * Mask 写 `_type: 0`（矩形）/ `_inverted` / `_segments`。
+   * 滚动区**只裁剪不拦截点击**——拦穿透在 Body.onLoad 里做（`blockClickThrough`），
+   * 与旧工厂 `createScrollView` 同款（组件里调不到那个工具函数）。
+   *
+   * @param contentId 内容容器节点（顶对齐、`Layout` CONTAINER 自适应高度）
+   */
+  scrollView(nodeId, contentId, opt = {}) {
+    this.component("cc.Mask", nodeId, {
+      _materials: [],
+      _visFlags: 0,
+      _srcBlendFactor: 2,
+      _dstBlendFactor: 4,
+      _color: color(255, 255, 255),
+      _type: 0,
+      _inverted: false,
+      _segments: 64,
+    });
+    this.component("cc.ScrollView", nodeId, {
+      bounceDuration: 0.23,
+      brake: 0.75,
+      elastic: false,
+      inertia: false,
+      horizontal: false,
+      vertical: true,
+      cancelInnerEvents: true,
+      scrollEvents: [],
+      _content: { __id__: contentId },
+      _horizontalScrollBar: null,
+      _verticalScrollBar: null,
+    });
+    return opt;
+  }
+
+  /**
+   * 排列容器（`cc.Layout`；纵向/横向口径对齐 `UiHelper.applyFlexColStyle` / `applyFlexRowStyle`，
+   * 网格口径对齐 `UiHelper.applyGridStyle`）
+   *
+   * `type`: `"vertical"`（缺省）| `"horizontal"` | `"grid"`。
+   * 网格的「高度 0 = 按内容自适应 + 锚点顶对齐」是**节点自己的事**（`applyGridStyle` 在高度为 0 时
+   * 把锚点改成 (0.5,1)），生成器里把 `h: 0` 与 `anchor: [0.5, 1]` 一起给。
+   */
   layout(nodeId, opt = {}) {
-    const vertical = opt.type !== "horizontal";
+    const type = opt.type ?? "vertical";
+    if (type === "grid") {
+      return this.component("cc.Layout", nodeId, {
+        _resizeMode: opt.resizeMode ?? 1,
+        _layoutType: 3,
+        _cellSize: size(opt.cellWidth ?? 40, opt.cellHeight ?? 40),
+        _startAxis: 0,
+        _paddingLeft: 0,
+        _paddingRight: 0,
+        _paddingTop: 0,
+        _paddingBottom: 0,
+        _spacingX: opt.spacingX ?? 0,
+        _spacingY: opt.spacingY ?? 0,
+        _verticalDirection: 1,
+        _horizontalDirection: 1,
+        _constraint: 0,
+        _constraintNum: 2,
+        _affectedByScale: false,
+        _isAlign: false,
+      });
+    }
+    const vertical = type !== "horizontal";
     return this.component("cc.Layout", nodeId, {
       _resizeMode: opt.resizeMode ?? 1,
       _layoutType: vertical ? 2 : 1,
@@ -304,6 +441,18 @@ class PrefabBuilder {
     return this.component(type, nodeId, extra);
   }
 
+  /**
+   * 取节点上某个组件的 id（回填 `@property({type: Label})` 这类**组件**引用）
+   *
+   * `label()` / `glassPanel()` 返回的是**节点** id，而 Body 组件上的 `@property({type: Label})`
+   * 要的是 Label 组件 id —— 类型对不上时编辑器里会显示 "Type Error"，守点也会抓到。
+   */
+  compIdOf(nodeId, type) {
+    const node = this.objs[nodeId];
+    const ref = (node?._components ?? []).find((r) => this.objs[r.__id__]?.__type__ === type);
+    if (!ref) throw new Error(`${this.name}: 节点 #${nodeId}(${node?._name}) 没有 ${type} 组件`);
+    return ref.__id__;
+  }
   /** 收起：补 PrefabInfo / CompPrefabInfo、自检、落盘 */
   finish(outDir) {
     // #1426：data / PrefabInfo.root 必须指向无父 cc.Node，不能按 index 写死
@@ -377,4 +526,40 @@ class PrefabBuilder {
   }
 }
 
-module.exports = { PrefabBuilder, compressUuid, metaOf, scriptType, color, vec2, vec3, size };
+/**
+ * 「壳内本体」弹窗的外壳示意块（`editor_preview`，**必须是根的第一个子节点**）
+ *
+ * 壳内本体这类 prefab 只承载内容层，外壳（底板/标题/眉题/关闭键/标题金线）由
+ * `DialogFrame.prefab` 提供。可这样单独打开 prefab 时就是一块浮空的内容，看不出「这窗长什么样」
+ * —— 所以这里按面板尺寸 mock 一层真外壳（真 `VectorPlate` / 真 `FillRect` 金线 / 真 Label），
+ * 运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
+ *
+ * 几何与 `DialogFrame.prefab` 同源（`configs/layout/dialogs/frame.ts`）：标题距顶 25、眉题距顶 26、
+ * 关闭键内缩 27/25、金线距顶 44、眉题左内距 `padDialog`(20) + 块宽一半(120)。
+ * **有页脚的弹窗**由调用方自己往返回的节点里补（2a/2b 这批都没有页脚，等批 3 用到再加分支）。
+ *
+ * @returns 预览块节点 id（Body 的 `editorPreview` @property 指向它）
+ */
+function shellPreview(b, root, opt) {
+  const W = opt.width;
+  const H = opt.height;
+  const pv = b.node("editor_preview", root, {});
+  b.ui(pv, W, H);
+  b.vectorPlate("preview_plate", pv, { w: W, h: H });
+  b.label("preview_title", pv, { x: 0, y: H / 2 - 25, w: W - 60, h: 24, text: opt.title, fontSize: 12, color: TOKENS.text[1] });
+  b.label("preview_eyebrow", pv, {
+    x: -W / 2 + 20 + 120,
+    y: H / 2 - 26,
+    w: 240,
+    h: 14,
+    text: opt.eyebrow ?? "",
+    fontSize: 10,
+    color: TOKENS.gold[2],
+    hAlign: 0,
+  });
+  b.toneButton("preview_close", pv, { x: W / 2 - 27, y: H / 2 - 25, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
+  b.fillRect("preview_title_rule", pv, { x: 0, y: H / 2 - 44, w: 44, h: 1, fill: TOKENS.gold[3] });
+  return pv;
+}
+
+module.exports = { PrefabBuilder, compressUuid, metaOf, scriptType, color, vec2, vec3, size, TOKENS, shellPreview };

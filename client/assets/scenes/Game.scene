@@ -350,6 +350,18 @@
       "__uuid__": "2eae921f-d3da-493d-967e-0510a016b369",
       "__expectedType__": "cc.Prefab"
     },
+    "settingsDialogPrefab": {
+      "__uuid__": "71036ef4-302e-4c9d-8092-0631bd4d0785",
+      "__expectedType__": "cc.Prefab"
+    },
+    "mapTeleportDialogPrefab": {
+      "__uuid__": "5111688c-57fc-405d-b7cb-0a9affc9595c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "hoverTipDialogPrefab": {
+      "__uuid__": "f335cf7c-c73f-411a-87a7-896645810886",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
