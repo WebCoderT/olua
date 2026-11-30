@@ -165,16 +165,19 @@ import {
   UpdateStatusDto,
 } from "./dto/status.dto";
 import { RankDto, RankQueryDto, UpdateRankDto } from "./dto/rank.dto";
-import { SoulDto, SoulQueryDto, UpdateSoulDto } from "./dto/soul.dto";
+import { CreateSoulDto, SoulDto, SoulQueryDto, UpdateSoulDto } from "./dto/soul.dto";
 import {
   attributesFromRow,
+  ConfigAttributeRangeDto,
   ConfigAttributesDto,
+  CreateTitleDto,
   SoulRowShape,
   TitleDto,
   TitleQueryDto,
   UpdateTitleDto,
   UpgradeOrderDto,
 } from "./dto/title.dto";
+import { GrowthAnimationsDto } from "./dto/growth-animation.dto";
 
 /** 列表默认每页条数：34 / 37 行一页装得下，默认就是全量价目表 */
 const DEFAULT_PAGE_SIZE = 100;
@@ -182,12 +185,34 @@ const DEFAULT_PAGE_SIZE = 100;
 /** 区间型属性键（与 ConfigAttributesDto 的六个区间字段一致） */
 const RANGE_KEYS = ["physicalAttack", "magicAttack", "taoistAttack", "physicalDefense", "magicDefense", "taoistDefense"] as const;
 
+/** 新建时的空属性：八项全 0（运营在弹窗里按需填，缺省不是「继承上一档」——那是猜） */
+function zeroAttributes(): ConfigAttributesDto {
+  const zeroRange = () => {
+    const range = new ConfigAttributeRangeDto();
+    range.min = 0;
+    range.max = 0;
+    return range;
+  };
+  const out = new ConfigAttributesDto();
+  out.maxHp = 0;
+  out.hpRecover = 0;
+  for (const key of RANGE_KEYS) out[key] = zeroRange();
+  return out;
+}
+
 /**
  * 养成配置（称号 / 战魂）业务
  *
- * **只读 seed、只写更新**：等级序列来自客户端 configs（经 game-data.generated 快照），
- * 服务启动时 INSERT OR IGNORE 灌进 titles / souls 表 —— 幂等，且**不会覆盖运营已改的值**；
- * 后台接口只有 list / update，没有 create / remove（序列固定，e2e 固化这一约束）。
+ * #1643 起两个域都是**完整 CRUD**：`list` / `create` / `update` / `remove`。
+ * 等级号不再是「客户端配置定死的序列」—— 运营手填、可增可删；
+ * **升级顺序与等级号无关**，仍只由成长列表拖拽改的 `upgrade_order` 决定：
+ *
+ * - 称号：只有 `acquire_channel = 'upgrade'` 的行进成长链，切到 upgrade 时追加到链尾；
+ * - 战魂：每一行都在链上，新建直接追加到链尾。
+ *
+ * 删除只删配置行，**不碰玩家存档**（与货币物品 / 地图同口径）。已经升到被删档的玩家：
+ * 进度停在空档 → 属性侧查不到那一行（等于没有这份加成），升级会因为「不在链上」被拒；
+ * 管理端删除确认里写明这条，善后走角色详情页改档。
  */
 @Injectable()
 export class GameConfigService {
@@ -243,6 +268,60 @@ export class GameConfigService {
     this.runtime.refreshAll();
   }
 
+  /**
+   * 客户端 resources 根目录（与地图 TMX / 怪物素材 / 传送点动画同一口径）
+   *
+   * compose 把 `game/resources` 挂进容器（`EQUIPMENT_APPEARANCE_RES_DIR`）；本地开发缺省
+   * 取隔壁 `client/assets/resources`。单独覆盖口只在 e2e 里用（那几套各自指临时 fixture）。
+   */
+  private resourcesRoot(): string {
+    const configured = process.env.EQUIPMENT_APPEARANCE_RES_DIR?.trim();
+    return configured || path.resolve(process.cwd(), "..", "client", "assets", "resources");
+  }
+
+  /**
+   * 扫某个域下的图集对，返回去扩展名的 key 清单（#1643：战魂 / 称号的动画下拉数据源）
+   *
+   * 判据与传送点动画一致：`<名>.plist` **且**同名 `.png` 都在才算一套 —— 只有一半的图集
+   * 客户端 `loadLoopFrames` 拿不到帧，列进下拉等于让人选一个不播的值。
+   *
+   * **key 保留子目录**（`title/boss/20001`）：递归扫时 `Dirent.name` 只有文件名、目录在
+   * `parentPath` 上，直接拿 name 拼会把子目录压平，得到一条指向不存在路径的 key
+   * （`effect/light/light-1` 就会被误报成 `effect/light-1`）。
+   *
+   * 每次现扫现读：素材由部署侧放进 resources，起服之后再放进去的也要立刻可选
+   * （与地图 `listTmx` / 怪物 `listMonsterResources` 同一条理由）。
+   */
+  private listAtlasKeys(dirName: "title" | "soul" | "effect"): GrowthAnimationsDto {
+    const root = path.join(this.resourcesRoot(), dirName);
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(root, { withFileTypes: true, recursive: true });
+    } catch {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `${dirName} 动画资源目录读不到：${root} —— 用环境变量 EQUIPMENT_APPEARANCE_RES_DIR 把它指到客户端资源根` +
+          `（本地开发缺省就是 ../client/assets/resources；线上由 compose 把 game/resources 挂进容器）`,
+      );
+    }
+    const files = new Set(
+      entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => path.relative(root, path.join(entry.parentPath, entry.name)).replaceAll("\\", "/")),
+    );
+    const keys: string[] = [];
+    for (const name of files) {
+      if (!name.endsWith(".plist")) continue;
+      const base = name.slice(0, -".plist".length);
+      if (files.has(`${base}.png`)) keys.push(`${dirName}/${base}`);
+    }
+    keys.sort();
+    const out = new GrowthAnimationsDto();
+    out.dir = root;
+    out.keys = keys;
+    return out;
+  }
+
   // —— 称号 ——
 
   listTitles(query: TitleQueryDto): PageResult<TitleDto> {
@@ -257,6 +336,40 @@ export class GameConfigService {
     const rows = this.titles.list(options);
     const total = this.titles.count(options);
     return { list: rows.map(TitleDto.from), total, page: options.page, size: options.size };
+  }
+
+  /**
+   * 新建称号（#1643）
+   *
+   * 等级号手填；撞已有等级 → 409（**不覆盖**：覆盖等于把那一档的名称 / 属性 / 资源一起换掉）。
+   * 渠道缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时按「切到 upgrade」
+   * 同一口径追加到成长列表尾 —— 顺序号与等级号无关。
+   */
+  createTitle(dto: CreateTitleDto): TitleDto {
+    if (this.titles.findByLevel(dto.level)) {
+      throw BizException.conflict(
+        BizCode.TITLE_LEVEL_EXISTS,
+        `称号等级 ${dto.level} 已被占用 —— 换一个等级号，或直接编辑那一档`,
+      );
+    }
+    const attributes = dto.attributes ?? zeroAttributes();
+    assertAttributeRanges(attributes);
+    const channel = dto.acquireChannel ?? AcquireChannel.UNAVAILABLE;
+    const now = Date.now();
+    this.titles.insert({
+      level: dto.level,
+      label: dto.label,
+      description: dto.description ?? "",
+      animation: dto.animation,
+      animation_frame_rate: dto.animationFrameRate ?? 10,
+      bind_gold: dto.bindGold ?? 0,
+      acquire_channel: channel,
+      upgrade_order: channel === AcquireChannel.UPGRADE ? this.titles.maxUpgradeOrder() + 1 : null,
+      ...attributeColumns(attributes),
+      updated_at: now,
+    });
+    this.touchRuntime();
+    return TitleDto.from(this.requireTitle(dto.level));
   }
 
   updateTitle(level: number, dto: UpdateTitleDto): TitleDto {
@@ -282,6 +395,27 @@ export class GameConfigService {
     this.titles.update(next);
     this.touchRuntime();
     return TitleDto.from(this.requireTitle(level));
+  }
+
+  /**
+   * 删除称号（#1643）
+   *
+   * 只删配置行，**不碰玩家存档**：已经升到这一档的玩家进度会停在一个不在链上的档号 ——
+   * 属性侧查不到那一行（等于没有这份加成），续升会被 `GROWTH_CHANNEL_LOCKED` 拒。
+   * 这是运营自己的取舍，管理端删除确认里写明；善后走角色详情页改档。
+   *
+   * 返回被删的那一行（删完就查不到了，先取再删）。
+   */
+  removeTitle(level: number): TitleDto {
+    const existing = this.requireTitle(level);
+    this.titles.remove(level);
+    this.touchRuntime();
+    return TitleDto.from(existing);
+  }
+
+  /** 称号动画清单：现扫 `resources/title`（下拉数据源，与 `GET /admin/maps/resources` 同一范式） */
+  listTitleAnimations(): GrowthAnimationsDto {
+    return this.listAtlasKeys("title");
   }
 
   /** 称号成长列表：upgrade 渠道按顺序号升序（独立于主列表的「升级链」视图） */
@@ -330,6 +464,38 @@ export class GameConfigService {
     return { list: rows.map(SoulDto.from), total, page: options.page, size: options.size };
   }
 
+  /**
+   * 新建战魂（#1643）
+   *
+   * 战魂没有渠道 —— **每一行的都在成长链上**，所以新建一律追加到链尾（`maxUpgradeOrder + 1`）：
+   * 不给顺序号的后果是玩家升到这一阶时 `resolveGrowthTarget` 找不到「下一阶」，
+   * 表现是「阶数有了但升不上去」。
+   */
+  createSoul(dto: CreateSoulDto): SoulDto {
+    if (this.souls.findByLevel(dto.level)) {
+      throw BizException.conflict(
+        BizCode.SOUL_LEVEL_EXISTS,
+        `战魂阶数 ${dto.level} 已被占用 —— 换一个阶数，或直接编辑那一阶`,
+      );
+    }
+    const attributes = dto.attributes ?? zeroAttributes();
+    assertAttributeRanges(attributes);
+    const now = Date.now();
+    this.souls.insert({
+      level: dto.level,
+      label: dto.label,
+      description: dto.description ?? "",
+      animation: dto.animation,
+      animation_frame_rate: dto.animationFrameRate ?? 10,
+      bind_gold: dto.bindGold ?? 0,
+      upgrade_order: this.souls.maxUpgradeOrder() + 1,
+      ...attributeColumns(attributes),
+      updated_at: now,
+    });
+    this.touchRuntime();
+    return SoulDto.from(this.requireSoul(dto.level));
+  }
+
   updateSoul(level: number, dto: UpdateSoulDto): SoulDto {
     const existing = this.requireSoul(level);
     const attributes = dto.attributes ?? attributesFromRow(existing);
@@ -348,6 +514,24 @@ export class GameConfigService {
     this.souls.update(next);
     this.touchRuntime();
     return SoulDto.from(this.requireSoul(level));
+  }
+
+  /**
+   * 删除战魂（#1643）
+   *
+   * 与称号同口径：只删配置行，不碰玩家存档。战魂全量在链上，删掉后链少一阶 ——
+   * 已经升到这一阶的玩家会停在空档（升级报「不在成长链上」）。
+   */
+  removeSoul(level: number): SoulDto {
+    const existing = this.requireSoul(level);
+    this.souls.remove(level);
+    this.touchRuntime();
+    return SoulDto.from(existing);
+  }
+
+  /** 战魂动画清单：现扫 `resources/soul`（下拉数据源） */
+  listSoulAnimations(): GrowthAnimationsDto {
+    return this.listAtlasKeys("soul");
   }
 
   /** 战魂成长列表：37 阶全量按顺序号升序（升级链视图，顺序与阶数解耦） */
@@ -1061,34 +1245,12 @@ export class GameConfigService {
   /**
    * 动画帧文件清单（#1439）：扫 `effect/` 下全部 `<dir>/<name>.plist + 同名 .png` 对
    *
-   * 资源目录复用 `EQUIPMENT_APPEARANCE_RES_DIR`（compose 里 server 容器挂的
-   * `game/resources` 与管理端 `/game-resources/` 直出的是同一份；本地缺省取隔壁
-   * `client/assets/resources`）。目录读不到 → 40000（多半是挂载配错，与外观扫盘同口径）。
+   * 与称号 / 战魂动画清单同一个扫描器（#1643 合并）：资源根取 `EQUIPMENT_APPEARANCE_RES_DIR`
+   * （compose 里 server 容器挂的 `game/resources` 与管理端 `/game-resources/` 直出的是同一份；
+   * 本地缺省取隔壁 `client/assets/resources`）。目录读不到 → 40000（多半是挂载配错）。
    */
   listTeleportAnimations(): TeleportAnimationsDto {
-    const configured = process.env.EQUIPMENT_APPEARANCE_RES_DIR?.trim();
-    const dir = configured || path.resolve(process.cwd(), "..", "client", "assets", "resources");
-    const root = path.join(dir, "effect");
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(root, { withFileTypes: true, recursive: true });
-    } catch {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `特效资源目录读不到：${root} —— 用环境变量 EQUIPMENT_APPEARANCE_RES_DIR 把它指到客户端 resources 目录` +
-          `（本地开发缺省就是 ../client/assets/resources；线上由 compose 把 game/resources 挂进容器）`,
-      );
-    }
-    // 递归扫出「<相对路径>.plist 且有同名 .png」的图集对，key = 相对 resources 的路径去扩展名
-    const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name.replaceAll("\\", "/")));
-    const keys: string[] = [];
-    for (const name of files) {
-      if (!name.endsWith(".plist")) continue;
-      const key = `effect/${name.slice(0, -".plist".length)}`;
-      if (files.has(`${name.slice(0, -".plist".length)}.png`)) keys.push(key);
-    }
-    keys.sort();
-    return { dir: root, keys };
+    return this.listAtlasKeys("effect");
   }
 
   /**
@@ -2316,7 +2478,8 @@ export class GameConfigService {
     return row;
   }
 
-  private requireTitle(level: number): TitleRow {    const row = this.titles.findByLevel(level);
+  private requireTitle(level: number): TitleRow {
+    const row = this.titles.findByLevel(level);
     if (!row) throw BizException.notFound(BizCode.TITLE_NOT_FOUND, `称号等级 ${level} 不存在`);
     return row;
   }

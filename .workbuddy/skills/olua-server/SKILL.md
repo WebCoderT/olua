@@ -92,7 +92,7 @@ test/e2e-mail.cjs                邮件通道专项（假发信器）
 test/e2e-account-email.cjs       玩家邮箱字段专项
 ```
 
-> **#1529（2026-11-30）起只剩 29 套 e2e**（空库能独立跑通的那批，清单见 `docs/13` §九）。
+> **#1529（2026-11-30）起只剩 30 套 e2e**（空库能独立跑通的那批，清单见 `docs/13` §九）。
 > 本技能里提到的其余 `e2e-xxx` 脚本（combat / map-* / realtime / guild / rank / status …）**已删除**，
 > 但它们记的**断言口径与造场景手法仍适用**；要照着写新套件，准备段得自己往临时库插
 > `maps` / `items` / `skills` 这些行（库是唯一权威，没有出厂快照可灌了）。
@@ -935,6 +935,18 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
    `onWorldChanged`，world 帧会在 settle 应答**之前**发到击杀者自己手上 —— 快照清场把节点拆了，随后到的 settle 找不到目标，
    击杀者的经验 / 掉落演出整个被吃掉。kills 搭 AI 广播的节拍（≤100ms，#768 起默认 10Hz），时序天然在 settle 之后；击杀者按 `accountId` 自跳，
    掉落账本（#325 归属）不动 —— 广播的只是**演出**（死亡清场 + 地面铺物），别人点拾取没有账可查、服务端照拒。
+26. **递归 `readdirSync(..., { withFileTypes: true, recursive: true })` 的 `Dirent.name` 只有文件名，目录在 `parentPath` 上**
+   （#1643 扫动画图集）：直接拿 `name` 拼 key 会把子目录**压平** —— `title/boss/20001` 变成 `title/20001`，
+   下拉里给出一条客户端打不开的路径，而且**不报错**（保存只校验格式不校验素材存在）。正解 =
+   `path.relative(root, path.join(entry.parentPath, entry.name))` 再统一成 `/`。同一处还要判「`.plist` **且**同名 `.png` 都在」：
+   半套图集列进清单等于让人选一个不播的值。`listTeleportAnimations` 早已有同样的压平 bug（`effect/light/light-1` 被报成
+   `effect/light-1`），#1643 顺手合并成同一个 `listAtlasKeys()`。
+27. **手填等级号的配置，新建时**必须**给 `upgrade_order`，且顺序号取 `max+1` 而不是按等级号插**（#1643 战魂 / 称号）：
+   链上找不到这一档的后果是玩家升到该阶时 `resolveGrowthTarget` 抛 `GROWTH_CHANNEL_LOCKED(20010)` ——
+   「阶数有了但升不上去」，而管理端看起来一切正常。称号只在 `acquire_channel='upgrade'` 时给序号（其余为 null），
+   战魂**一律**给（全量行都在链上）。`maxUpgradeOrder()` 空表返回 0，所以从 1 起；新行与等级号大小**解耦**
+   （加个 40 级排在 2 级后面，要靠拖成长列表而不是改等级号）。删除只删配置行、不碰存档 —— 但要在接口文档与
+   管理端确认框里写明「已升到该档的玩家会停在空档、先到角色详情页改档再删」，这是运营的取舍不是 bug。
 
 ## 七、验证闭环
 
@@ -943,7 +955,7 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
 
 ```bash
 cd server
-env -u NODE_OPTIONS npm run verify           # build + 全部 29 套 e2e + 生成物审计（#1529 砍到 22，之后逐次补回）
+env -u NODE_OPTIONS npm run verify           # build + 全部 30 套 e2e + 生成物审计（#1529 砍到 22，之后逐次补回）
 env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线 / 管理端权限专项（最厚的一套，283 条）
 env -u NODE_OPTIONS npm run test:e2e:mail    # 只跑邮件通道专项（假发信器）
 env -u NODE_OPTIONS npm run test:e2e:monster-resource # 只跑怪物素材目录专项（#1542：扫盘清单 / 换目录清几何）

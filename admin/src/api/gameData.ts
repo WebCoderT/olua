@@ -531,12 +531,6 @@ export function titleMeta(level: string | number): GrowthStepMeta | null {
   return index < 0 ? null : stepMeta(titles[index]);
 }
 
-/** 称号等级 → 动画图集目录（缩略图取首帧） */
-export function titleAnimation(level: string | number): string {
-  const index = stepOf(titles, level);
-  return index < 0 ? "" : titles[index].animation;
-}
-
 /** 战魂阶数 → 名 */
 export function soulText(level: string | number): string {
   const index = stepOf(souls, level);
@@ -547,12 +541,6 @@ export function soulText(level: string | number): string {
 export function soulMeta(level: string | number): GrowthStepMeta | null {
   const index = stepOf(souls, level);
   return index < 0 ? null : stepMeta(souls[index]);
-}
-
-/** 战魂阶数 → 动画图集目录 */
-export function soulAnimation(level: string | number): string {
-  const index = stepOf(souls, level);
-  return index < 0 ? "" : souls[index].animation;
 }
 
 /** 军衔阶数 → 名（大段 + 衔名） */
@@ -567,11 +555,18 @@ export function rankMeta(level: string | number): { tier: string; label: string 
   return index < 0 ? null : { tier: ranks[index].tier, label: ranks[index].label };
 }
 
-/** 三张等级表各有多少档（等级选择器的上限；不是页面写死的数字） */
-export function levelCount(kind: "title" | "soul" | "rank"): number {
-  if (kind === "title") return titles.length;
-  if (kind === "soul") return souls.length;
-  return ranks.length;
+/**
+ * 已配置的档位（等级选择器的选项来源，不是页面写死的数字）
+ *
+ * #1643 起称号 / 战魂的等级号是运营手填的 —— 可能不连续（1、2、3、40），也可能比行数大。
+ * 所以选项只能按「表里真实有的等级」列，不能按 `1..行数` 遍历：那样会给出 4 这种
+ * 根本不存在的档，同时把 40 藏起来（角色详情页改档时够不着）。
+ * 军衔仍是固定序列，走 1..行数。
+ */
+export function growthLevels(kind: "title" | "soul" | "rank"): number[] {
+  if (kind === "title") return titles.map((row) => row.level);
+  if (kind === "soul") return souls.map((row) => row.level);
+  return ranks.map((row) => row.level);
 }
 
 //#endregion

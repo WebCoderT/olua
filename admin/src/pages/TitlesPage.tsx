@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { ACQUIRE_CHANNEL_LABELS, formatTime, PERMISSION, titleAnimation, titlesApi } from "../api";
+import { ACQUIRE_CHANNEL_LABELS, formatTime, PERMISSION, refreshGameData, titlesApi } from "../api";
 import type { PageResult, Title, TitleQuery } from "../api";
 import { EntityCard } from "../components/EntityCard";
 import { GameConfigDialog } from "../components/GameConfigDialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
 import type { GameConfigFormValue } from "../components/GameConfigDialog";
 import { GameGrowthListDialog } from "../components/GameGrowthListDialog";
@@ -28,9 +29,13 @@ function attributeSummary(item: Title): string {
 /**
  * 称号配置管理（养成配置第一页）
  *
- * **没有「新建」「删除」**：称号等级序列固定（1..34，来自客户端配置，启动时 seed 落库），
- * 这里只有「编辑」——这是需求方明确的边界，不是漏了（服务端也没有 POST/DELETE 路由）。
- * 写操作要 `gameConfig:write`，只读观察员能看不能改；越权会被服务端拦成 403 / 30006。
+ * #1643 起可新建 / 编辑 / 删除：等级号由运营手填（不再是「客户端配置定死的 1..34」），
+ * 唯一约束是不许撞已有等级。写操作要 `gameConfig:write`，只读观察员能看不能改；
+ * 越权会被服务端拦成 403 / 30006。
+ *
+ * **获得渠道与升级链的做法不变**：渠道仍是三个枚举，只有 `upgrade` 的行进成长列表；
+ * 新建时选 upgrade 自动追加到列表尾，之后顺序只能拖成长列表（`upgrade_order`），
+ * 与等级号大小无关。
  *
  * 成长列表（升级链：拖动排序 + 行内改价）以弹窗形式打开（#239），不在页面上常驻。
  */
@@ -43,8 +48,11 @@ export function TitlesPage() {
   const [data, setData] = useState<PageResult<Title> | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Title | null>(null);
+  const [dialogMode, setDialogMode] = useState<"create" | "edit">("edit");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [growthOpen, setGrowthOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Title | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -85,27 +93,65 @@ export function TitlesPage() {
     setPage(1);
   };
 
-  /** 编辑弹窗提交（部分更新：只发弹窗里有的字段；属性整份替换） */
+  /**
+   * 弹窗提交：新建走 `POST`（等级号手填），编辑走 `PATCH`（部分更新；属性整份替换）
+   *
+   * 新建时**不带 `bindGold`**：弹窗没有价格输入，价格从 0 起，之后在成长列表里改（#232）。
+   * 渠道照旧提交：选 `upgrade` 时服务端自动追加到成长列表尾。
+   */
   const submitDialog = async (value: GameConfigFormValue): Promise<boolean> => {
-    if (!editing) return false;
     try {
-      await titlesApi.update(String(editing.level), {
-        label: value.label,
-        description: value.description,
-        animation: value.animation,
-        animationFrameRate: value.animationFrameRate,
-        // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#232）
-        bindGold: editing.bindGold,
-        acquireChannel: value.acquireChannel as Title["acquireChannel"],
-        attributes: value.attributes,
-      });
-      toastSuccess(`称号「${value.label}」已更新`);
+      if (dialogMode === "create") {
+        await titlesApi.create({
+          level: value.level,
+          label: value.label,
+          description: value.description,
+          animation: value.animation,
+          animationFrameRate: value.animationFrameRate,
+          acquireChannel: value.acquireChannel as Title["acquireChannel"],
+          attributes: value.attributes,
+        });
+        toastSuccess(`称号 ${value.level} 级「${value.label}」已新建`);
+      } else {
+        if (!editing) return false;
+        await titlesApi.update(String(editing.level), {
+          label: value.label,
+          description: value.description,
+          animation: value.animation,
+          animationFrameRate: value.animationFrameRate,
+          // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#232）
+          bindGold: editing.bindGold,
+          acquireChannel: value.acquireChannel as Title["acquireChannel"],
+          attributes: value.attributes,
+        });
+        toastSuccess(`称号「${value.label}」已更新`);
+      }
       setDialogOpen(false);
       setEditing(null);
       await load();
+      // 角色详情页的档位阶梯读的是这份快照（等级号是手填的，新档不重拉就够不着）
+      void refreshGameData();
       return true;
     } catch {
       return false;
+    }
+  };
+
+  /** 删除一级：只删配置行，不碰玩家存档（服务端口径） */
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteLoading(true);
+    try {
+      await titlesApi.remove(String(deleting.level));
+      toastSuccess(`称号「${deleting.label}」已删除`);
+      setDeleting(null);
+      await load();
+      // 删掉的等级要从档位阶梯里消失（否则角色详情页还能选到一个不存在的档）
+      void refreshGameData();
+    } catch {
+      /* 错误已由请求层统一提示 */
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -113,11 +159,21 @@ export function TitlesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="称号配置"
-        description={<>等级序列固定（1..34），只可编辑、不可新增 / 删除。获得渠道默认「无法获取」，由运营逐个开放（系统赠送的发放逻辑暂未实现）；
-            升级价格在「称号成长列表」弹窗里显示和修改。</>}
+        description={<>等级号由运营维护：可新建 / 删除，撞已有等级会被拒。获得渠道默认「无法获取」，由运营逐个开放（系统赠送的发放逻辑暂未实现）；
+            只有「称号升级」渠道的档进成长列表，顺序靠拖拽决定。升级价格在「称号成长列表」弹窗里改。</>}
         actions={<>
           <Button variant="outline" onClick={() => setGrowthOpen(true)}>
             称号成长列表
+          </Button>
+          <Button
+            disabled={!canWrite}
+            onClick={() => {
+              setEditing(null);
+              setDialogMode("create");
+              setDialogOpen(true);
+            }}
+          >
+            新建称号
           </Button>
         </>}
       />
@@ -161,7 +217,7 @@ export function TitlesPage() {
           {data?.list.map((item) => (
             <EntityCard
               key={item.level}
-              preview={<FrameAnimation atlas={titleAnimation(item.level)} alt={item.label} size={64} />}
+              preview={<FrameAnimation atlas={item.animation} alt={item.label} size={64} />}
               title={item.label}
               subtitle={`Lv.${item.level}`}
               badge={
@@ -175,17 +231,28 @@ export function TitlesPage() {
               ]}
               footer={formatTime(item.updatedAt)}
               actions={
-                <Button
-                  variant="outline"
-                  className="px-2.5 py-1 text-xs"
-                  disabled={!canWrite}
-                  onClick={() => {
-                    setEditing(item);
-                    setDialogOpen(true);
-                  }}
-                >
-                  编辑
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    className="px-2.5 py-1 text-xs"
+                    disabled={!canWrite}
+                    onClick={() => {
+                      setEditing(item);
+                      setDialogMode("edit");
+                      setDialogOpen(true);
+                    }}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    variant="danger"
+                    className="px-2.5 py-1 text-xs"
+                    disabled={!canWrite}
+                    onClick={() => setDeleting(item)}
+                  >
+                    删除
+                  </Button>
+                </>
               }
             />
           ))}
@@ -198,6 +265,7 @@ export function TitlesPage() {
 
       <GameConfigDialog
         kind="title"
+        mode={dialogMode}
         open={dialogOpen}
         initial={editing}
         onCancel={() => {
@@ -208,6 +276,24 @@ export function TitlesPage() {
       />
 
       <GameGrowthListDialog kind="title" open={growthOpen} canWrite={canWrite} onClose={() => setGrowthOpen(false)} />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={deleting ? `删除称号「${deleting.label}」？` : "删除称号？"}
+        description={
+          deleting
+            ? `会删掉 ${deleting.level} 级这一行配置；若是「称号升级」渠道，成长列表也会少一档。` +
+              "已经升到这一级的玩家会停在空档：属性按查不到跳过（没有这份加成），续升会被拒 —— " +
+              "先到角色详情页把档位改到相邻级，再删。"
+            : undefined
+        }
+        confirmText="确认删除"
+        loading={deleteLoading}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          if (!deleteLoading) setDeleting(null);
+        }}
+      />
     </div>
   );
 }

@@ -159,4 +159,95 @@ function seedLevelScrolls(dbPath, rows) {
   });
 }
 
-module.exports = { seedGrowthFixture, seedStatuses, seedMoneyItems, seedLevelScrolls, ensureSchema, withDb };
+/** 区间型属性键（与 ConfigAttributesDto 的六个区间字段同名） */
+const RANGE_ATTRIBUTE_KEYS = [
+  "physicalAttack",
+  "magicAttack",
+  "taoistAttack",
+  "physicalDefense",
+  "magicDefense",
+  "taoistDefense",
+];
+
+/** 把 `attributes`（DTO 形状）摊成 `*_min / *_max` 列值；没给的项写 0 */
+function attributeColumnValues(attributes = {}) {
+  const columns = [attributes.maxHp ?? 0, attributes.hpRecover ?? 0];
+  for (const key of RANGE_ATTRIBUTE_KEYS) {
+    const range = attributes[key] ?? {};
+    columns.push(range.min ?? 0, range.max ?? 0);
+  }
+  return columns;
+}
+
+/**
+ * 称号：等级 / 名称 / 渠道 / 顺序号由测试自己给（服务端不再补 34 级）
+ *
+ * #1643 起等级号是运营手填的，测试要什么序列就写什么序列 —— 这里刻意只给三行，
+ * 「新建一档 = 链尾追加」才有 max+1 可断言（37 行全量会把断言变成凑数字）。
+ */
+function seedTitles(dbPath, rows) {
+  const now = Date.now();
+  withDb(dbPath, (db) => {
+    const stmt = db.prepare(
+      `INSERT INTO titles
+        (level, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+         max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
+         taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const row of rows) {
+      stmt.run(
+        row.level,
+        row.label ?? `称号 ${row.level}`,
+        row.description ?? "",
+        row.animation ?? `title/${row.level}`,
+        row.animationFrameRate ?? 10,
+        row.bindGold ?? 0,
+        row.acquireChannel ?? "unavailable",
+        row.upgradeOrder ?? null,
+        ...attributeColumnValues(row.attributes),
+        now,
+      );
+    }
+  });
+}
+
+/** 战魂：与称号同构，只少 `acquire_channel` 一列（阶数由测试自己给） */
+function seedSouls(dbPath, rows) {
+  const now = Date.now();
+  withDb(dbPath, (db) => {
+    const stmt = db.prepare(
+      `INSERT INTO souls
+        (level, label, description, animation, animation_frame_rate, bind_gold, upgrade_order,
+         max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
+         taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    );
+    for (const row of rows) {
+      stmt.run(
+        row.level,
+        row.label ?? `战魂 ${row.level}`,
+        row.description ?? "",
+        row.animation ?? `soul/${row.level}`,
+        row.animationFrameRate ?? 10,
+        row.bindGold ?? 0,
+        row.upgradeOrder ?? null,
+        ...attributeColumnValues(row.attributes),
+        now,
+      );
+    }
+  });
+}
+
+module.exports = {
+  seedGrowthFixture,
+  seedStatuses,
+  seedMoneyItems,
+  seedLevelScrolls,
+  seedTitles,
+  seedSouls,
+  ensureSchema,
+  withDb,
+};
