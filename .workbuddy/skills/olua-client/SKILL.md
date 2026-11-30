@@ -427,7 +427,7 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599）
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599 / #1603）
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
 
@@ -515,6 +515,17 @@ close() {
   `ButtonLabel`，只能 `tone.setText(...)`）；手拼路径是旧工厂（label 子件叫 `<按钮名>_label`）。
   两套子件名不一样，别用一个「按名字找子件」的 helper 混着用 —— 抽一个 `setXxxText(text)`
   在内部按 `prefabTone` 是否存在分流。
+- **没有组件载体的小装饰（矢量图标）→ 空槽位 + Body.onLoad 用原 helper 补画**（#1603 成长线三窗的
+  提示行金勾）：`drawVectorIcon` 也是 Graphics 现画，prefab 里既烘不进去、也没有对应组件。
+  做法是 prefab 留一个同尺寸的空节点（`soul_showline_check` 15×15），Body 从 layout 取尺寸/颜色
+  （`layout.showline.checkSize / checkColor`）在 `onLoad` 里画一遍 —— 运行时与旧工厂一字不差，
+  代价只是编辑器里看不见那枚小勾（可在 `editor_preview` 里画一个示意，别在真实件位置重复）。
+- **同构多窗：一份生成器 + 一张差异表 + 每窗一份 Body / 契约**（#1603 战魂 / 称号 / 军衔）：
+  三窗的容器、消耗行、提示行、按钮几何全部同源（`growth.ts` 的私有常量），生成器只写一张 `KINDS`
+  （节点名前缀 / 中栏槽位 / 文案），几何常量 `GEOM` 共用。契约仍**每窗一份** `export const`
+  （守点按导出名正则解析，别为了省行写成「工厂 + 赋值」）；Body 也每窗一份（静态 `prefab` 槽
+  一个类只有一个，共用类就没法分别注入）。差异只在「中栏槽位」这类名字上时，守点要反证
+  「A 窗不该出现 B 窗的槽位名」—— 复制粘贴最容易漏的就是这一处。
 - **`class Xxx extends Node` 的弹窗要改门面**再 prefab 化（#1582 `HoverTipDialog`）：
   prefab 实例化出来的是 `Node`，内容挂在它上面的组件里，类继承拿不到那个实例。门面持有
   `readonly node` + Body 组件，对外保留原来的方法（`placeByAnchor` / `updateDynamicText` /
@@ -535,7 +546,7 @@ close() {
 `LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
 `SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` /
 `ReportDialog` / `SkillListDialog` / `SkillShortcutSettingDialog` / `AutoUseDialog` / `WarehouseDialog` /
-`BagDialog` / `FashionDialog` / `AutoRecycleDialog`。
+`BagDialog` / `FashionDialog` / `AutoRecycleDialog` / `WarSoulDialog` / `TitleUpgradeDialog` / `RankUpgradeDialog`。
 其余弹窗的分批清单见 issue #1573。
 
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
