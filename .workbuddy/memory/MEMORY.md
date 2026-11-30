@@ -96,6 +96,11 @@
 - 守点 `audit-admin-ui` 七条，改守点必须反证。Badge/Notice tone = `jade/ember/gold/warn/muted`。
 - 新页面 `cd admin && npm run new:page -- <Name>` 起步；显示效果人眼看截图不写断言。
 - 动画预览平滑（#1312）：atlas 以 `effect/` 开头 = 双线性，其余 pixelated；判定在组件内 `frameSmoothOf`。
+- **异步字典只能订阅着读**（#1555）：`useEntityOptions(kind)` / `useDropItemOptions()` /
+  `useSyncExternalStore(subscribeGameData|subscribeMapCatalog, …Version)`。**禁** `useMemo(() => xxxIds(), [])`
+  —— 首渲时字典常没到，空清单会被锁进组件生命周期；模块级缓存也要按版本作废。
+  表单默认值**不许拿名单猜**（没读完的「第一项」是噪音）；`mapCatalogReady()` 答「读没读完」，
+  `mapCatalogLoaded()` 答「有没有图」，别混用。
 
 ## 口径与守点数字
 - 口径数字以现算为准：e2e 按 `test:e2e*` 脚本数、client 单测按 make client-test 输出、表数按 `config-tables.cjs` 现算（现 80=42 配置+38 运行时；**别在文档里记死**，`N 张表 /` 这种写法 audit-count-claims 漏检）、`make audit` 19 项。
