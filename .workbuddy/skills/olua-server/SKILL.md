@@ -937,9 +937,10 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
 
 ```bash
 cd server
-env -u NODE_OPTIONS npm run verify           # build + 全部 22 套 e2e + 生成物审计（#1529 后只剩 22 套）
+env -u NODE_OPTIONS npm run verify           # build + 全部 23 套 e2e + 生成物审计（#1529 砍到 22，本次 +1 = 23）
 env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线 / 管理端权限专项（最厚的一套，283 条）
 env -u NODE_OPTIONS npm run test:e2e:mail    # 只跑邮件通道专项（假发信器）
+env -u NODE_OPTIONS npm run test:e2e:monster-resource # 只跑怪物素材目录专项（#1542：扫盘清单 / 换目录清几何）
 env -u NODE_OPTIONS npm run gen:api          # 改完接口重新产出 openapi.json + 两端接口文件
 ```
 > 改过**数据**之后：管理端「系统信息」页导出 / 导入配置快照（#1518 起没有出厂快照文件，也没有命令行入口）。

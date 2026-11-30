@@ -1045,7 +1045,7 @@ export const routes = {
      */
     update: (id: string) => `/admin/money-items/${encodeURIComponent(id)}`,
   },
-  /** adminMonster 模块（6 个接口） */
+  /** adminMonster 模块（7 个接口） */
   adminMonster: {
     /**
      * 怪物基础数据列表（GET /admin/monsters）
@@ -1083,6 +1083,12 @@ export const routes = {
      * **整份替换**：请求体里的清单就是这只怪的全部技能，没写到的等于删除（空数组 = 不再放技能）。
      */
     replaceSkills: (id: string) => `/admin/monsters/${encodeURIComponent(id)}/skills`,
+    /**
+     * 怪物素材清单（monster/out 目录 + monster/icon 图标，#1542）（GET /admin/monsters/resources）
+     *
+     * 扫资源根的 **`monster/`** 子目录（`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），
+     */
+    resources: "/admin/monsters/resources",
   },
   /** adminNpc 模块（4 个接口） */
   adminNpc: {
