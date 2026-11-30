@@ -189,12 +189,16 @@ function InBoundsCell({ inBounds }: { inBounds: boolean }) {
 /**
  * 这张图的传送点清单（服务端 `map_teleports`，#1472）
  *
- * 一行 = 一处**放置**：踩在本图某个点上 → 传到某张图的某个落点。外观（素材 / 光效 /
- * 缩放）不在这里，它归模板（`teleports`），要改去「传送点管理」页 —— 所以表格里只留
- * 「模板 #id + 模板名」当标识，改外观不会在两张页面各说一遍。
+ * 一行 = 一扇门：踩在本图某个点上 → 传到某张图。外观（素材 / 光效 / 缩放）不在这里，
+ * 它归模板（`teleports`），要改去「传送点管理」页 —— 所以表格里只留「模板 #id + 模板名」
+ * 当标识，改外观不会在两张页面各说一遍。
  *
  * 坐标一律是世界坐标（库里的口径、客户端消费的口径），与 NPC 点位 / 碰撞盒表格对齐；
- * 画布上的标记是 Tiled 口径（y 取反）。落点属于**目标图**，所以它的城市名单独写出来。
+ * 画布上的标记是 Tiled 口径（y 取反）。
+ *
+ * **落点是派生的**（#1587）：`toX / toY` = 目标图那扇回程门的进门站位。所以「去向」那列
+ * 除了坐标，还要把人怎么被送过去的依据写出来（`landingFrom`）：有回程门 = 正常，
+ * 缺回程门 = 暂用目标图复活点 / 图心（标黄，提示去对面补一扇）。
  */
 export function TeleportsDialog({
   open,
@@ -212,14 +216,14 @@ export function TeleportsDialog({
     <Modal
       open={open}
       title="这张图的传送点"
-      hint="来源：服务端 map_teleports（放置行）。外观在「传送点管理」的模板里改，这里只管「哪一点通向哪张图的哪里」"
+      hint="来源：服务端 map_teleports（放置行）。外观在「传送点管理」的模板里改；落点不在这里配 —— 它恒等于目标图那扇回程门的进门站位"
       size="lg"
       onClose={onClose}
     >
       {!detail ? null : detail.teleports.length === 0 ? (
         <EmptyState
           title="这张图还没有传送点"
-          description="点页面上的「放置传送点」模式，在图上点一下 → 选模板、选目标图与落点"
+          description="点页面上的「放置传送点」模式，在图上点一下 → 选模板与目标图（进门站位默认在门下方，可在画布上拖）"
         />
       ) : (
         <div className="overflow-x-auto">
@@ -230,8 +234,8 @@ export function TeleportsDialog({
                 <th className={thClass}>名字</th>
                 <th className={thClass}>模板</th>
                 <th className={thClass}>入口（本图）</th>
-                <th className={thClass}>在图内</th>
-                <th className={thClass}>去向</th>
+                <th className={thClass}>进门站位</th>
+                <th className={thClass}>去向（落点）</th>
                 <th className={thClass}>操作</th>
               </tr>
             </thead>
@@ -243,12 +247,23 @@ export function TeleportsDialog({
                   <td className={`${tdClass} legend-num text-ink-4`}>#{row.teleportId}</td>
                   <td className={`${tdClass} legend-num`}>
                     ({row.x}, {row.y})
+                    <span className="ml-1.5">
+                      <InBoundsCell inBounds={row.inBounds} />
+                    </span>
                   </td>
-                  <td className={tdClass}>
-                    <InBoundsCell inBounds={row.inBounds} />
+                  <td className={`${tdClass} legend-num`}>
+                    ({row.landX}, {row.landY})
+                    {row.standInBounds ? null : (
+                      <span className="ml-1.5">
+                        <Badge tone="ember">越界</Badge>
+                      </span>
+                    )}
                   </td>
                   <td className={tdClass}>
                     {mapText(row.toMapId)} <span className="legend-num text-ink-4">({row.toX}, {row.toY})</span>
+                    <div className="mt-0.5">
+                      <LandingSourceBadge row={row} />
+                    </div>
                   </td>
                   <td className={tdClass}>
                     <Button variant="ghost" onClick={() => onEdit(row)}>
@@ -263,6 +278,17 @@ export function TeleportsDialog({
       )}
     </Modal>
   );
+}
+
+/** 落点的依据（#1587）：回程门的进门站位 / 缺回程门时退到哪 */
+function LandingSourceBadge({ row }: { row: MapTeleport }) {
+  if (row.landingFrom === "pair") {
+    return <Badge tone="jade">回程门 #{row.backTeleportId}</Badge>;
+  }
+  if (row.landingFrom === "revive") {
+    return <Badge tone="warn">缺回程门 · 暂用复活点</Badge>;
+  }
+  return <Badge tone="warn">缺回程门 · 暂用图心</Badge>;
 }
 
 /**

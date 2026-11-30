@@ -26,3 +26,21 @@ export const TELEPORT_EFFECT_MAX = 120;
  */
 export const TELEPORT_SRC_PATTERN = /^teleport\/[\w@][\w@/-]*$/;
 export const TELEPORT_SRC_MAX = 200;
+
+/**
+ * 进门站位相对门的默认偏移（#1587）
+ *
+ * 落点 = 目标图那扇回程门的「进门站位」。默认摆在门脚**下方**（世界坐标 y 减小）
+ * `TELEPORT_STAND_OFFSET`：门的挡位盒是 100×60、从脚底往上 60（`POINT_COLLIDER_SIZE`
+ * + `POINT_COLLIDER_OFFSET`），角色身子从脚底往上 36（圆 r=18、偏移 18）—— 48 正好
+ * 让角色整个站在盒外，落地不会被物理推开。
+ */
+export const TELEPORT_STAND_OFFSET = 48;
+
+/**
+ * 门贴地图下边缘放不下站位时的备用方向（#1587）
+ *
+ * 站到门**后面**（世界坐标 y 增大）：挡位盒到门脚上方 60，再留一个身位的余量。
+ * 两边都放不下（图比门还矮，几乎不会发生）才退回门坐标。
+ */
+export const TELEPORT_STAND_BACK_OFFSET = 72;

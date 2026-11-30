@@ -421,9 +421,22 @@ function main() {
   const detailSrc = read(path.join(ADMIN, "src/pages/MapDetailPage.tsx"));
   const moveTeleport = bodyOf(detailSrc, "const onMoveTeleport =");
   check(moveTeleport.includes('kind: "teleport"'), "画布改动进暂存（与 NPC 一样先暂存、再点保存）");
+  // 保存仍是「部分更新」：门坐标必报，进门站位只在拖过时带上（#1587）——
+  // 模板 / 目标图 / 名字一个都不传，服务端的 update 才会原样保留它们
   check(
-    detailSrc.includes("mapsApi.updateTeleport(detail.id, String(op.id), { x: op.x, y: op.y })"),
-    "保存走部分更新：只报坐标，模板 / 目标图 / 名字原样不动",
+    detailSrc.includes("mapsApi.updateTeleport(detail.id, String(op.id), {") &&
+      detailSrc.includes("x: op.x,") &&
+      detailSrc.includes("y: op.y,") &&
+      detailSrc.includes("...(op.landX !== undefined && op.landY !== undefined ? { landX: op.landX, landY: op.landY } : {})"),
+    "保存走部分更新：只报门坐标与（拖过的）进门站位，模板 / 目标图 / 名字原样不动",
+  );
+  // 进门站位单独一条拖动通道（#1587）：与门的拖动不共用同一个回调，
+  // 否则上层分不清「挪门」与「挪站位」，两个字段会互相覆盖
+  const moveLand = bodyOf(detailSrc, "const onMoveTeleportLand =");
+  check(moveLand.includes('kind: "teleport"'), "拖站位也走同一笔暂存（同一扇门后写覆盖前写）");
+  check(
+    moveLand.includes("landX") && moveLand.includes("landY") && moveLand.includes("current.x"),
+    "拖站位时报最新门坐标 + 新站位（不能把刚拖过的门按旧坐标报回去）",
   );
 
   const teleportsPage = read(path.join(ADMIN, "src/pages/TeleportsPage.tsx"));

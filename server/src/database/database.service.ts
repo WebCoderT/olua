@@ -18,6 +18,7 @@ import {
 } from "../common/constants/combat-status-seed";
 import { resetDayOf } from "../common/utils/daily-clock";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
+import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -1104,8 +1105,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         pos_y      REAL    NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL DEFAULT 0
       );
-      -- 地图上的传送点（#1472）：某张图的一处落点 → 目标图与落点坐标。
-      -- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）
+      -- 地图上的传送点（#1472）：某张图的一扇门 → 目标图。
+      -- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。
+      -- #1587 起**不存落点**：A→B 的落点 = B 图「通向 A 的那扇门」的 land_x / land_y，
+      -- 所以一对图之间只留一扇门（下面的唯一索引兜底），落点永远只有一份。
       CREATE TABLE IF NOT EXISTS map_teleports (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         map_id      TEXT    NOT NULL,
@@ -1115,11 +1118,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         x           REAL    NOT NULL DEFAULT 0,
         y           REAL    NOT NULL DEFAULT 0,
         to_map_id   TEXT    NOT NULL,
-        to_x        REAL    NOT NULL DEFAULT 0,
-        to_y        REAL    NOT NULL DEFAULT 0,
+        -- 进门站位：从别处传到这扇门时玩家站哪（世界坐标、角色脚底口径）
+        land_x      REAL    NOT NULL DEFAULT 0,
+        land_y      REAL    NOT NULL DEFAULT 0,
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS idx_map_teleports_map ON map_teleports (map_id);
+      -- 一对图之间只允许一扇门（#1587）：A→B 与 B→A 必须各一条，落点才能反查唯一。
+      -- 唯一索引**不在这里建**：存量库可能有重复配对，建索引会抛错让服务起不来 ——
+      -- 交给 migrateTeleportLanding()（回填站位之后、有重复则告警跳过）
       -- 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置
       -- 画布逻辑坐标 760×560，原点左上、y 轴向上（与地图世界坐标同一惯例）；
       -- 没摆的图不出现在客户端世界地图弹窗里
@@ -2054,13 +2061,18 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         ["传送点", "", "", now],
       );
       const moved = this.execute(
-        `INSERT INTO map_teleports (map_id, teleport_id, label, x, y, to_map_id, to_x, to_y, updated_at)
-         SELECT map_id, ?, label, x, y, to_map_id, to_x, to_y, updated_at FROM teleports_legacy`,
+        `INSERT INTO map_teleports (map_id, teleport_id, label, x, y, to_map_id, land_x, land_y, updated_at)
+         SELECT map_id, ?, label, x, y, to_map_id, x,
+                MAX(y - ${TELEPORT_STAND_OFFSET}, -COALESCE((SELECT m.pixel_height FROM maps m WHERE m.map_id = teleports_legacy.map_id), 1000000) + 1),
+                updated_at
+         FROM teleports_legacy`,
         [templateId],
       ).changes;
       this.db.exec("DROP TABLE teleports_legacy");
       this.logger.log(`传送点已拆成「模板 + 地图放置」（#1472）：${moved} 行放置搬进 map_teleports，留 1 条默认模板`);
     }
+    // 传送点落点改派生（#1587）：每扇门自带「进门站位」，A→B 的落点不再存
+    this.migrateTeleportLanding();
     // 老行是「表单只有一个数量框 → min = max」，密度上线后这条下限会把系数顶死
     // （`density_off` 再小也降不下来）。一次性抹平，幂等：改成 0 之后不再满足 `min = max`
     this.db.prepare("UPDATE map_spawn_areas SET min = 0 WHERE min = max AND min > 0").run();
@@ -2714,6 +2726,60 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.logger.warn(`地图原点迁移：这些 map_id 没有几何（先跑 node tools/import-map-resources.cjs），坐标未平移 —— ${unknown.map((row) => row.map_id).join(", ")}`);
     }
     this.logger.log(`地图原点已改为左上角：平移 ${moved} 条世界坐标（${known.size} 张图）`);
+  }
+
+  /**
+   * 传送点落点改派生（#1587）：每扇门自带「进门站位」，A→B 的落点不再存
+   *
+   * 三件事，顺序不能换：
+   * 1. 补 `land_x / land_y`；
+   * 2. 老行按「门下方 48px、夹进图内」回填 —— 老的 `to_x / to_y` 是**目标图**的坐标，
+   *    语义不同，不能拿来当本站位（那是这次要废掉的那份）；
+   * 3. 摘掉 `to_x / to_y`（快照是 `SELECT *` 导出的，留着就会被当成旋钮）。
+   *
+   * 唯一索引放最后：存量库真出现「一对图两扇门」时不能把服务启崩 —— 告警 + 跳过，
+   * 写入仍由 `MapService` 逐条校验；清掉重复行后下次启动自动补上索引。
+   */
+  private migrateTeleportLanding(): void {
+    if (!this.hasTable("map_teleports")) return;
+    this.ensureColumn("map_teleports", "land_x", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("map_teleports", "land_y", "REAL NOT NULL DEFAULT 0");
+    if (this.hasColumn("map_teleports", "to_x")) {
+      const heights = new Map(
+        this.all<{ map_id: string; pixel_height: number }>("SELECT map_id, pixel_height FROM maps").map((row) => [
+          row.map_id,
+          row.pixel_height,
+        ]),
+      );
+      const rows = this.all<{ id: number; map_id: string; x: number; y: number }>(
+        "SELECT id, map_id, x, y FROM map_teleports",
+      );
+      this.transaction(() => {
+        for (const row of rows) {
+          const height = heights.get(row.map_id) ?? 0;
+          const down = row.y - TELEPORT_STAND_OFFSET;
+          // 夹到图底（留 1px，与点位越界同一容差）；没有几何的图不夹
+          const floor = height > 0 ? -height + 1 : down;
+          this.run("UPDATE map_teleports SET land_x = ?, land_y = ? WHERE id = ?", [row.x, Math.max(down, floor), row.id]);
+        }
+      });
+      this.dropColumnIfExists("map_teleports", "to_x");
+      this.dropColumnIfExists("map_teleports", "to_y");
+      this.logger.log(
+        `传送点落点改为派生（#1587）：${rows.length} 行按「门下方 ${TELEPORT_STAND_OFFSET}px」回填进门站位，旧的落点列已摘除`,
+      );
+    }
+    const duplicates = this.all<{ map_id: string; to_map_id: string; total: number }>(
+      "SELECT map_id, to_map_id, COUNT(1) AS total FROM map_teleports GROUP BY map_id, to_map_id HAVING COUNT(1) > 1",
+    );
+    if (duplicates.length > 0) {
+      this.logger.warn(
+        "传送点存在重复配对（一对图多扇门），唯一索引未建 —— 这些对要人工各留一条：" +
+          duplicates.map((row) => `${row.map_id}→${row.to_map_id}×${row.total}`).join("、"),
+      );
+      return;
+    }
+    this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_map_teleports_pair ON map_teleports (map_id, to_map_id)");
   }
 
   /** 给已有表补一列（列已存在则不动；SQLite 的 ADD COLUMN 带 NOT NULL 必须有默认值） */

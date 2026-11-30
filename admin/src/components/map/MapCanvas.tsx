@@ -125,6 +125,8 @@ const COLOR = {
   reviveActive: "var(--color-warn-hi)", // 注意高光：选中复活点
   teleport: "var(--color-gold-hi)", // 金亮：传送点（与刷怪区的暗金区分）
   teleportActive: "var(--color-ember-hi)", // 火高光：选中传送点
+  /** 进门站位（#1587）：空心小圈 + 虚线连到门，与门同色系（表示「是这扇门的一部分」） */
+  land: "var(--color-gold)",
   outside: "var(--color-ember)", // 火：越界点位
   /**
    * 碰撞格子：**深砖红 `ember`**（#1574）
@@ -173,6 +175,7 @@ export function MapCanvas({
   onPlaceTeleport,
   onPickTeleport,
   onMoveTeleport,
+  onMoveTeleportLand,
   mode = "view",
   selectedAreaId,
   selectedNpcId,
@@ -214,6 +217,14 @@ export function MapCanvas({
   onPickTeleport?: (row: MapTeleport) => void;
   /** `teleport` 模式拖动已有传送点并松手（已经判断过「确实移动了」）：上层按新坐标提交（#1535，与 NPC 同口径） */
   onMoveTeleport?: (row: MapTeleport, to: DrawPoint) => void;
+  /**
+   * `teleport` 模式拖动门旁的「进门站位」并松手（#1587）
+   *
+   * 这个点是**别的图传到这扇门时玩家站的位置**，也是对面那张图「出这张图」的落点。
+   * 单独一条回调而不是复用 `onMoveTeleport`：门与站位是两件事，上层提交的字段也不同
+   * （门走 x/y，站位走 landX/landY）。
+   */
+  onMoveTeleportLand?: (row: MapTeleport, to: DrawPoint) => void;
   /** 当前模式（默认只看） */
   mode?: CanvasMode;
   /** 正在编辑的区域：描边加粗 + 换色（从列表/图上点进来时能一眼找到） */
@@ -234,7 +245,11 @@ export function MapCanvas({
    * `subject` 为 null = 在空白处按下放一个新点（复活点 / NPC）；点位拖动一律带 subject。
    */
   const [drag, setDrag] = useState<{
-    subject: { kind: "npc"; npc: MapNpc } | { kind: "teleport"; teleport: MapTeleport } | null;
+    subject:
+      | { kind: "npc"; npc: MapNpc }
+      | { kind: "teleport"; teleport: MapTeleport }
+      | { kind: "land"; teleport: MapTeleport }
+      | null;
     from: DrawPoint;
     at: DrawPoint;
     moved: boolean;
@@ -490,14 +505,19 @@ export function MapCanvas({
   };
 
   /**
-   * 拖动一个已有的点位（NPC / 传送点 / 复活点）
+   * 拖动一个已有的点位（NPC / 传送点 / 进门站位 / 复活点）
    *
-   * 三种点位走同一条路径，只有「哪个模式下能动」不同：NPC 在 `npc` 模式、传送点在
-   * `teleport` 模式、复活点在 `revive` 模式（复活点没有实体行，subject 恒为 null）。
+   * 四种点位走同一条路径，只有「哪个模式下能动」不同：NPC 在 `npc` 模式、传送点与它的
+   * 进门站位都在 `teleport` 模式（站位是门的一部分，拆到别的模式只会让人找不到）、
+   * 复活点在 `revive` 模式（复活点没有实体行，subject 恒为 null）。
    */
   const startDragPoint = (
     event: React.PointerEvent<SVGElement>,
-    subject: { kind: "npc"; npc: MapNpc } | { kind: "teleport"; teleport: MapTeleport } | null,
+    subject:
+      | { kind: "npc"; npc: MapNpc }
+      | { kind: "teleport"; teleport: MapTeleport }
+      | { kind: "land"; teleport: MapTeleport }
+      | null,
     at: DrawPoint,
   ) => {
     const wanted = subject ? (subject.kind === "npc" ? "npc" : "teleport") : "revive";
@@ -612,6 +632,12 @@ export function MapCanvas({
       if (subject?.kind === "npc") onPickNpc(subject.npc);
       else if (subject?.kind === "teleport") onPickTeleport?.(subject.teleport);
       else if (detail.revivePoint) onPickRevive?.(detail.revivePoint);
+      return;
+    }
+
+    // 进门站位（#1587）：拖的是门的位置之外的一个点，只提交 landX / landY
+    if (subject?.kind === "land") {
+      onMoveTeleportLand?.(subject.teleport, point);
       return;
     }
 
@@ -927,32 +953,73 @@ export function MapCanvas({
             );
           })}
 
-        {/* 传送点（服务端 map_teleports，#1472）：点 = 打开编辑；`teleport` 模式下拖动 = 松手即保存（#1535，与 NPC 同口径） */}
+        {/* 传送点（服务端 map_teleports，#1472）：点 = 打开编辑；`teleport` 模式下拖动 = 松手即保存（#1535，与 NPC 同口径）
+            #1587 起每扇门还带一个「进门站位」小圈（别的图传到这扇门时玩家站这），
+            `teleport` 模式下单独可拖 —— 它就是对面那张图「出这张图」的落点 */}
         {visible.teleport &&
           detail.teleports.map((row) => {
             const origin = tiledPointOf({ cx: row.x, cy: row.y });
             const moving = dragging?.subject?.kind === "teleport" && dragging.subject.teleport.id === row.id;
             const at = moving ? dragging!.at : origin;
+            const standOrigin = tiledPointOf({ cx: row.landX, cy: row.landY });
+            const standMoving = dragging?.subject?.kind === "land" && dragging.subject.teleport.id === row.id;
+            const standAt = standMoving ? dragging!.at : standOrigin;
             return (
-              <PointDot
-                key={`teleport-${row.id}`}
-                cx={at.x}
-                cy={at.y}
-                color={mode === "teleport" && row.id === selectedTeleportId ? COLOR.teleportActive : COLOR.teleport}
-                radius={dotRadius}
-                label={row.label}
-                labelSize={labelSize}
-                inBounds={row.inBounds}
-                draggable={mode === "teleport"}
-                openOnClick={mode === "view" || mode === "teleport"}
-                onPointerDown={(event) => startDragPoint(event, { kind: "teleport", teleport: row }, origin)}
-                onOpen={() => onPickTeleport?.(row)}
-                title={
-                  `传送点「${row.label}」(#${row.id} · 模板 ${row.teleportId})\n` +
-                  `世界坐标 (${row.x}, ${row.y}) → 地图 ${row.toMapId} 落点 (${row.toX}, ${row.toY})` +
-                  (row.inBounds ? "" : "\n⚠ 越出地图边界，图上看不到这个入口")
-                }
-              />
+              <g key={`teleport-${row.id}`}>
+                <PointDot
+                  cx={at.x}
+                  cy={at.y}
+                  color={mode === "teleport" && row.id === selectedTeleportId ? COLOR.teleportActive : COLOR.teleport}
+                  radius={dotRadius}
+                  label={row.label}
+                  labelSize={labelSize}
+                  inBounds={row.inBounds}
+                  draggable={mode === "teleport"}
+                  openOnClick={mode === "view" || mode === "teleport"}
+                  onPointerDown={(event) => startDragPoint(event, { kind: "teleport", teleport: row }, origin)}
+                  onOpen={() => onPickTeleport?.(row)}
+                  title={
+                    `传送点「${row.label}」(#${row.id} · 模板 ${row.teleportId})\n` +
+                    `世界坐标 (${row.x}, ${row.y}) → 地图 ${row.toMapId} 落点 (${row.toX}, ${row.toY})` +
+                    (row.inBounds ? "" : "\n⚠ 越出地图边界，图上看不到这个入口")
+                  }
+                />
+                {mode === "teleport" ? (
+                  <g>
+                    <line
+                      x1={at.x}
+                      y1={at.y}
+                      x2={standAt.x}
+                      y2={standAt.y}
+                      stroke={row.standInBounds ? COLOR.land : COLOR.outside}
+                      strokeWidth={1.5}
+                      strokeDasharray={`${labelSize * 0.4} ${labelSize * 0.3}`}
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="none"
+                    />
+                    <circle
+                      cx={standAt.x}
+                      cy={standAt.y}
+                      r={dotRadius * 0.55}
+                      fill="var(--color-surface-0)"
+                      fillOpacity={0.5}
+                      stroke={row.standInBounds ? COLOR.land : COLOR.outside}
+                      strokeWidth={2}
+                      strokeDasharray={row.standInBounds ? undefined : `${labelSize * 0.25} ${labelSize * 0.2}`}
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="auto"
+                      className="cursor-grab"
+                      onPointerDown={(event) => startDragPoint(event, { kind: "land", teleport: row }, standOrigin)}
+                    >
+                      <title>
+                        {`进门站位「${row.label}」\n别的图传到这扇门时玩家站在 (${row.landX}, ${row.landY})；` +
+                          `对面那张图「通向本图」的门落地就落在这里\n拖动可改` +
+                          (row.standInBounds ? "" : "\n⚠ 越出地图边界，客户端会把它夹回图内")}
+                      </title>
+                    </circle>
+                  </g>
+                ) : null}
+              </g>
             );
           })}
 
@@ -1066,7 +1133,7 @@ const MODE_HINT: Record<CanvasMode, { text: string; color: string } | null> = {
   spawn: { text: "拖出矩形 = 新建 · 拖已有区 = 挪位置 · 拖四角手柄 = 改尺寸 · 点已有区 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   npc: { text: "点空白 = 放一个 NPC（再选是谁）· 拖已有点 = 挪位置 · Esc 取消", color: "var(--color-jade-hi)" },
   revive: { text: "点哪里 = 复活点就设在哪里 · 拖动已有点 = 挪位置 · Esc 取消", color: "var(--color-warn-hi)" },
-  teleport: { text: "点空白 = 在这里放一处传送点（再选模板与去向）· 拖已有标记 = 挪入口位置 · 点已有标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
+  teleport: { text: "点空白 = 放一处传送点（再选模板与去向）· 拖大圈 = 挪门 · 拖虚线连着的小圈 = 挪进门站位（对面图的落点）· 点标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   collision: {
     text: "拖框 = 涂一片格子 · 单击 = 涂一格 · 右键拖 = 擦除 · 松手即生效（点「保存改动」才入库）· Esc 取消",
     color: "var(--color-ember-hi)",
