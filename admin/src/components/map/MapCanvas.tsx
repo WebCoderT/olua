@@ -126,7 +126,13 @@ const COLOR = {
   teleport: "var(--color-gold-hi)", // 金亮：传送点（与刷怪区的暗金区分）
   teleportActive: "var(--color-ember-hi)", // 火高光：选中传送点
   outside: "var(--color-ember)", // 火：越界点位
-  collision: "var(--color-ember-hi)", // 火高光：碰撞盒
+  /**
+   * 碰撞格子：**深砖红 `ember`**（#1574）
+   *
+   * 原来是 `ember-hi`（亮橙）：叠在彩色地图预览上被底图吃掉，半透明填充看不出哪几格是
+   * 障碍 —— 尤其查看模式的 0.2。深一档的砖红压得住底图的暖色（这张图悬崖外本来就是红的）。
+   */
+  collision: "var(--color-ember)",
 };
 
 /** 点对象的命中半径（按图宽的比例算：8192 的图上约 46，缩到 700px 宽约 4px） */
@@ -698,14 +704,15 @@ export function MapCanvas({
           onPointerDown={onBackgroundDown}
         />
 
-        {/* 碰撞格子（#1570）：库里的多边形在这里按 tile 栅格化后显示。垫在最底层、只给
-            半透明填充 —— 不挡底图，又能一眼看出哪几格是障碍；查看模式也画（更淡），
-            这样「这张图到底哪里挡人」不用切进编辑模式才看得到。 */}
+        {/* 碰撞格子（#1570）：库里的多边形在这里按 tile 栅格化后显示。垫在最底层、半透明
+            填充 —— 一图六档并排比对定下的 0.56 / 0.38（#1574）：0.56 是「障碍一眼可辨、
+            地形还看得清」的边界，再往上底图就压死了；查看模式留 0.38，比原来明显、
+            又不至于把整张图染红。 */}
         {visible.collision && collisionPath ? (
           <path
             d={collisionPath}
             fill={COLOR.collision}
-            fillOpacity={mode === "collision" ? 0.34 : 0.2}
+            fillOpacity={mode === "collision" ? 0.56 : 0.38}
             stroke="none"
             pointerEvents="none"
           />
@@ -963,7 +970,8 @@ export function MapCanvas({
           />
         ) : null}
 
-        {/* 刷格子预览（collision 模式）：涂 = 火色实线框，擦 = 虚线框 + 浅色挖空 */}
+        {/* 刷格子预览（collision 模式）：涂 = 火色实线框，擦 = 虚线框 + 浅色挖空。
+            涂的预览填 0.45（正式落地是 0.56）：差太多会「拖的时候淡、松手变深」，看着像没生效 */}
         {gridPreview ? (
           <g pointerEvents="none">
             <rect
@@ -972,7 +980,7 @@ export function MapCanvas({
               width={gridPreview.w}
               height={gridPreview.h}
               fill={gridPreview.erase ? "var(--color-surface-0)" : COLOR.collision}
-              fillOpacity={gridPreview.erase ? 0.34 : 0.3}
+              fillOpacity={gridPreview.erase ? 0.34 : 0.45}
               stroke={gridPreview.erase ? "var(--color-ink-4)" : COLOR.collision}
               strokeWidth={2}
               strokeDasharray={`${labelSize * 0.35} ${labelSize * 0.25}`}
