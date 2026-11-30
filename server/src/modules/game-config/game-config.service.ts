@@ -721,13 +721,30 @@ export class GameConfigService {
    *
    * #655 起这些倍率与曲线**不再参与任何现算**（每个变体各自一行、自带属性与价签），
    * 它们只剩两个用途：客户端拼「强化的·天级」这类名称时读文案，以及作为「这一档默认长什么样」
-   * 的参考。行由 `config-sync.sql` 建库时灌入，缺行直接报错 —— 造一份假数据返回只会让
-   * 客户端拼出空档名。
+   * 的参考。
+   *
+   * **缺行不再是错误**（#1523）：#1518 起配置以库为唯一权威、库可以是空的（运营先清空再逐域
+   * 重建），这时把整份 `/game-config` 快照打成 400，客户端会连图都进不去，而真正的原因只是
+   * 「还没配」。缺行时返回**中性规则**：单档倍率 1 + 空文案 + 空颜色 + 空权重 ——
+   * 即「只有 p0s0 一档、没有前后缀」，是一个合法的退化配置，而不是第二份出厂数据
+   * （数值一旦有字面量就等于把出厂值搬回代码）。
+   *
+   * 顺带：这样管理端「装备规则」页在空库上也能打开并填第一份值（改接口会用它当 current）。
    */
   getEquipmentMeta(): EquipmentMetaDto {
     const row = this.equipments.getMeta();
-    if (!row) throw new BizException(BizCode.INTERNAL, "装备规则行缺失（equipment_meta 被清了？到管理端导入配置快照）");
-    return EquipmentMetaDto.from(row);
+    if (row) return EquipmentMetaDto.from(row);
+    const neutral = new EquipmentMetaDto();
+    neutral.prefixRates = [1];
+    neutral.suffixRates = [1];
+    neutral.prefixLabels = [""];
+    neutral.suffixLabels = [""];
+    neutral.prefixColors = [];
+    neutral.suffixColors = [];
+    neutral.prefixDropWeights = [];
+    neutral.suffixDropWeights = [];
+    neutral.updatedAt = 0;
+    return neutral;
   }
 
   /**
