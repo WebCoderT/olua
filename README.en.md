@@ -1,4 +1,4 @@
-# olua
+# OLUA
 
 > [简体中文](README.md) | English
 
@@ -17,7 +17,7 @@ only the website stays up.
 > client** shipped on 2026-11-27: join QQ group **1124215785** to download it from the group files and connect
 > to your own deployed server.
 
-> Code lives on [GitHub](https://github.com/WebCoderT/olua); [Gitee](https://gitee.com/putiwan/olua) is a read-only mirror.
+> Code is hosted on both [GitHub](https://github.com/WebCoderT/olua) and [Gitee](https://gitee.com/putiwan/olua), kept in sync.
 > If you find it interesting, a **Star ⭐** is appreciated.
 
 ## What kind of game is this
