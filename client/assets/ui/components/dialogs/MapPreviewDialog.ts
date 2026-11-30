@@ -10,11 +10,11 @@ import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
 import MapPreviewBody from "./MapPreviewBody";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
-import { isNearTeleport, pickTeleportMark, type TeleportMark } from "../../utils/map/teleportHit";
+import { pickTeleportMark, type TeleportMark } from "../../utils/map/teleportHit";
+import { useTeleport as useTeleportTarget } from "../../utils/map/teleportAction";
 import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, PointerButton } from "../../utils/input/Pointer";
 import { layoutNpcLabels, type NpcLabelPlacement } from "../../utils/layout/npcLabelLayout";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
-import type { MapId } from "../../../types/map";
 import type RoleDisplay from "../role/RoleDisplay";
 
 /** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
@@ -587,27 +587,14 @@ export default class MapPreviewDialog {
    * 玩家在小地图上点它多半就是「想用这扇门」，让他先跑过去再点一次没有意义：
    * 点一下自动走，进圈即换图（静默，不弹「已到达目的地」）。
    *
-   * 落点用放置行的 `toX / toY`（运营在管理端配的「从那扇门进来站哪」）：由
-   * `MapTransition.changeOnMap` 记成待落点、`GameMap` 进图定位时优先取它 ——
+   * 具体行为在 `ui/utils/map/teleportAction.ts`（#1552 起世界场景点门也走这一份）：
+   * 落点用放置行的 `toX / toY`，由 `MapTransition.changeOnMap` 记成待落点、`GameMap` 进图取 ——
    * 位置只有客户端这一处写，不让两端各写一份（`docs/19` §9.13 的重开条件）。
    */
   private useTeleport(mark: TeleportMark) {
-    const fire = () => StorageManager.changeOnMap(mark.toMapId as MapId, { x: mark.toX, y: mark.toY });
-    const me = AutoBattle.getRolePosition();
-    if (me && isNearTeleport(me.x, me.y, mark, mapPreviewDialogLayout.marker.teleportNearRadius)) {
-      fire();
-      return;
-    }
-    // 走过去：目标点 = 门脚下（格子被门的挡位占住时 A* 会吸附到门边可走格，进范围即触发）；
-    // 玩家手动移动 / 新寻路都会取消它
-    const accepted = AutoBattle.requestMoveToNear(
-      new Vec2(mark.wx, mark.wy),
-      new Vec2(mark.wx, mark.wy),
-      mapPreviewDialogLayout.marker.teleportNearRadius,
-      fire,
-    );
-    // 主角未就绪：死亡给一句提示（与右键传送同口径），其余情况静默（没有接受就什么都不做）
-    if (!accepted && this.roleDisplay.isDead()) GameUiHelper.createTip("map_teleport_dead_tip");
+    const result = useTeleportTarget(mark, mapPreviewDialogLayout.marker.teleportNearRadius);
+    // 受理不了（主角未就绪 / 死亡）才提示，与右键传送同口径；走到门口触发是静默的
+    if (result === "refused" && this.roleDisplay.isDead()) GameUiHelper.createTip("map_teleport_dead_tip");
   }
 
   /** 右键传送：落点吸附到最近可站立位置后直接飞过去（与复活传送同一套入口），并停掉正在进行的自动移动 */
