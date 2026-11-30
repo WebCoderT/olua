@@ -9407,7 +9407,7 @@
         }
       },
       "post": {
-        "description": "**只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/bind-gold-100`）。\n\n- `id` 手填撞已有行 → 409（`50042`）—— 同一个 id 指到哪一档面值就说不清了。\n- `currency` 必须是 bindGold；`amount` 1 ~ 1000000。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/currency/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。\n\n- `id` 手填撞已有行 → 409（`50042`）—— 同一个 id 指到哪一档面值就说不清了。\n- `currency` 必须是 bindGold；`amount` 1 ~ 1000000。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/currency/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMoneyItem.create",
         "parameters": [],
         "requestBody": {
@@ -29101,7 +29101,7 @@
           },
           "icon": {
             "type": "string",
-            "description": "图标资源路径（resources 相对路径，如 item/currency/bind-gold-10）"
+            "description": "图标资源路径（resources 相对路径，如 item/currency/gold-10）"
           },
           "currency": {
             "type": "string",
