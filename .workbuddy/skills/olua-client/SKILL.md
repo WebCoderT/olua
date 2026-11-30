@@ -427,7 +427,7 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586）
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593）
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
 
@@ -462,6 +462,9 @@ close() {
   #1582 起壳内本体的预览块**只 mock 外壳**（底板 / 标题 / 眉题 / 关闭键 / 标题金线，用
   `prefab-builder.cjs` 的 `shellPreview()`），真实内容就是根下的实体节点 —— 静态内容不需要再 mock
   第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
+  **#1593 起 `shellPreview(..., { foot: { left, right, textWidth } })`** 会按 `dialogFootLayout` 的几何
+  补页脚示意（线距底 24 / 字距底 8 / 两端内缘距边 20 / 字块宽 = textWidth）——有页脚的窗别漏这一步，
+  否则编辑器里看不到页脚。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
@@ -484,6 +487,12 @@ close() {
   `prefab-builder.cjs` 的 `scrollView(nodeId, contentId)`，字段照 `library/**` 里引擎实际落盘的
   样本写（`_content` / `_horizontalScrollBar` / `_verticalScrollBar` + 行为开关），**别按 `.d.ts` 猜**。
   `blockClickThrough` 放 Body 的 `onLoad`（prefab 里放不了代码，漏了区内点击会穿透到世界）。
+- **页脚有两种归属，别混**（#1593）：默认走 `openFrame` 的 `foot + footTexts`（`DialogFoot.prefab` 实例化）；
+  少数窗（背包 / 仓库）的页脚本来就是**手工建**的，这类就在本体 prefab 里放实体节点
+  （`warehouse_foot` = `DialogFoot` 组件 + Rule/Left/Right），Body 只 `setTexts` —— 打开 prefab 就能看到真页脚，
+  运行时也不会多出一层。
+- **滚动内容必须挂在 `content` 上，不是视口**（#1593 仓库）：`ScrollView` 只滚 `_content`，挂在视口上的
+  网格会一动不动、还只能看到视口那几行。两件套一起给：`scroll`（拦穿透）+ `content`（挂数据）。
 - prefab 里刻意隐藏的静态件（比如编辑器里与示意内容重叠的「你在」条）：prefab 存 inactive，
   运行时 `onLoad` 显形，并在注释里写清为什么。
 - **`EditBox` 不进 prefab**（#1586 举报的补充说明）：3.x 的 EditBox 由引擎自建 `TEXT_LABEL` /

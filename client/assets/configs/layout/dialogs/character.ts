@@ -345,6 +345,52 @@ export const skillShortcutSettingDialogLayout = {
 
 //#endregion
 
+//#region 技能弹窗 prefab 节点契约（#1593 批 3a）
+
+/**
+ * 技能列表弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/SkillListDialog.prefab`（`SkillListBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 技能行是数据驱动的（`role.skills`），不在契约里。
+ */
+export const skillListDialogPrefab = {
+  name: "SkillListDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 页脚 + 三行技能行示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 技能点行（左标签 + 右数值）与行底分隔线 */
+    points: "skill_points",
+    pointsCaption: "skill_points_caption",
+    pointsValue: "skill_points_value",
+    pointsRule: "skill_points_rule",
+    /** 技能滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "skill_list_scroll",
+    content: "skill_list_content",
+  },
+};
+
+/**
+ * 技能快捷键设置弹窗**本体** prefab 的节点契约
+ *
+ * 键位卡固定五张（`initialShortcutKeys` 1..5），节点名 = `shortcut_key_option_<键位数字>`，
+ * 卡内两件 = `<卡名>_num`（数字）/ `<卡名>_skill`（绑定技能名）。
+ */
+export const skillShortcutSettingDialogPrefab = {
+  name: "SkillShortcutSettingDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    hint: "skill_shortcut_setting_dialog_hint",
+    /** 键位卡行（横向 Layout） */
+    options: "shortcut_key_options",
+  },
+  /** 五张键位卡的命名：`${prefix}${键位数字}`，卡内两件 = `<卡名>${numSuffix}` / `<卡名>${skillSuffix}` */
+  cards: { prefix: "shortcut_key_option_", numSuffix: "_num", skillSuffix: "_skill" },
+};
+
+//#endregion
+
 //#region 设置弹窗（稿 21-settings）
 
 /**

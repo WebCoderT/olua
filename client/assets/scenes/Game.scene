@@ -370,6 +370,22 @@
       "__uuid__": "a1ec39cf-7c62-4e19-a3a5-5092a4fa2e3d",
       "__expectedType__": "cc.Prefab"
     },
+    "skillListDialogPrefab": {
+      "__uuid__": "cacc86f4-ac4b-4cea-bd1a-b90d0e40ac64",
+      "__expectedType__": "cc.Prefab"
+    },
+    "skillShortcutSettingDialogPrefab": {
+      "__uuid__": "f41d1730-55db-44ec-b602-097c9a50aa04",
+      "__expectedType__": "cc.Prefab"
+    },
+    "autoUseDialogPrefab": {
+      "__uuid__": "a8a1e987-0a41-4363-ade4-6fbffa7ffa5a",
+      "__expectedType__": "cc.Prefab"
+    },
+    "warehouseDialogPrefab": {
+      "__uuid__": "72edf592-4f2c-4bbc-907b-7bd02cd7b69b",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
