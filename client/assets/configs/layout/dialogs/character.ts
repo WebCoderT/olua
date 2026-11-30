@@ -17,23 +17,20 @@ export const roleInfoDialogLayout = {
   // 内观（role_in_show：衣服 + 武器）作为原点包装节点直接挂在弹窗上原样全显；
   // #1089 的层级修复保留（内观最先挂，装备槽等兄弟画在它之上）。
   /**
-   * 六入口按钮的公共外观（稿 `.entries .btn`：76 宽、f12、ghost 档）
-   * 宽度取 84（= 稿的列宽），六个按钮等距排成一列，靠右缘留 3
+   * 三入口按钮的公共外观（稿 `.entries .btn`：76 宽、f12、ghost 档）
+   * 宽度取 84（= 稿的列宽），三个按钮等距排成一列，靠右缘留 3
    */
   entryButton: { size: new Size(84, 32), fontSize: T.fontSize.f12 },
   /**
-   * 六入口（最右一列，从上到下 = 属性 / 社交 / 时装 / 军衔 / 称号 / 战魂，与稿一致）
+   * 三入口（最右一列，从上到下 = 属性 / 社交 / 时装）
    *
-   * 六个按钮 32 高 + 8 间距 → 总高 232，纵向居中（中心 100 / 60 / 20 / -20 / -60 / -100）。
+   * #1512 按用户要求去掉军衔 / 称号 / 战魂三格（升级弹窗本身保留，NPC 入口见 configs/npcClicks）。
+   * 三个按钮 32 高 + 8 间距 → 总高 112，纵向居中（中心 40 / 0 / -40）。
    * 横坐标 285 → 占 x 243~327（面板半宽 330）；属性列右缘 244，**间距 1**，改列宽时两处一起看。
-   * 三个系统（军衔/称号/战魂）都走这里，不走 NPC（战魂使者 NPC 仍保留，见 configs/npc）。
    */
-  attrButton: { name: "role_attr_button", position: new Vec2(285, 100), text: "属 性" },
-  socialButton: { name: "role_social_button", position: new Vec2(285, 60), text: "社 交" },
-  fashionButton: { name: "role_fashion_button", position: new Vec2(285, 20), text: "时 装" },
-  rankButton: { name: "role_rank_button", position: new Vec2(285, -20), text: "军 衔" },
-  titleButton: { name: "role_title_button", position: new Vec2(285, -60), text: "称 号" },
-  soulButton: { name: "role_soul_button", position: new Vec2(285, -100), text: "战 魂" },
+  attrButton: { name: "role_attr_button", position: new Vec2(285, 40), text: "属 性" },
+  socialButton: { name: "role_social_button", position: new Vec2(285, 0), text: "社 交" },
+  fashionButton: { name: "role_fashion_button", position: new Vec2(285, -40), text: "时 装" },
   /**
    * 「自动穿戴」开关行（#1278）：衣服槽正下方
    *
@@ -47,6 +44,29 @@ export const roleInfoDialogLayout = {
    * 几何由面板尺寸算（见 dialogFootLayout），文案进 configs/texts
    */
   foot: dialogFootLayout(new Size(660, 520)),
+};
+
+/**
+ * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
+ *
+ * 与 `dialogFramePrefab` / `dialogFootPrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
+ *
+ * 组件引用（13 个装备槽分组、属性列表、三个入口）**不走名字查找**，而是 prefab 序列化的
+ * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处，以及两处纯结构标记。
+ */
+export const roleInfoDialogPrefab = {
+  nodes: {
+    /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
+    inShowSlot: "in_show_slot",
+    /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/页脚/占位；运行时整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
+    attributeTitle: "role_basic_attributes",
+    /** 属性行内的名称与数值（行节点名 = BattleAttributes 的 key，值是运行时快照） */
+    attributeName: "name",
+    attributeValue: "value",
+  },
 };
 
 /**

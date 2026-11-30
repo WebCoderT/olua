@@ -146,8 +146,10 @@ export const uiTexts = {
   npc_dialog_key_hint: "Enter 继续 · Esc 关闭",
   label_npc_dialog_accept: "接受任务",
   label_npc_dialog_submit: "交付任务",
-  label_npc_dialog_next: "继续",
-  label_npc_dialog_done: "完成",
+  /** 底部最后一个按钮（#1513：永远显示、永远在最右） */
+  label_npc_dialog_close: "关闭",
+  /** 配了点击功能的 NPC：点它才开功能窗（#1513） */
+  label_npc_dialog_open: "打开",
   npc_dialog_accepted_tip: "任务已接取",
   /** 交付奖励（{exp} 经验 · {bindGold} 绑定元宝，均取服务端结算结果） */
   npc_dialog_submitted_tip: "任务已交付，获得 {exp} 经验、{bindGold} 绑定元宝",
@@ -486,7 +488,7 @@ export const uiTexts = {
   label_attributes_base: "基础属性",
   /** 角色信息弹窗页脚（稿 06-role-info 的 .panel-foot）：左操作提示 / 右叠放说明 */
   role_info_foot_left: "右键脱下装备 · 点击「换」一键换更好",
-  role_info_foot_right: "六个入口与主窗叠放，点谁谁置顶",
+  role_info_foot_right: "三个入口与主窗叠放，点谁谁置顶",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */

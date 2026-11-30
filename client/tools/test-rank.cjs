@@ -151,7 +151,6 @@ const displaySource = read("assets/ui/components/role/RoleDisplay.ts");
 const roleInfoSource = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
 const dialogSource = read("assets/ui/components/dialogs/RankUpgradeDialog.ts");
 const dialogsLayoutSource = dialogsSourceFor(path.join(PROJECT_ROOT, "assets/configs/layout/dialogs"));
-const sizesSource = read("assets/configs/layout/sizes.ts");
 const panelsSource = read("assets/configs/layout/panels.ts");
 const npcSource = read("assets/configs/game-config.ts");
 // #603 第七域：NPC 点击行为在 npcClicks（数据在服务端）
@@ -175,32 +174,23 @@ check(/function createRankCard/.test(uiHelperSource) && /function updateRankCard
 // #1120 拆分后：卡片尺寸收进 paintGrowthCard 的 spec（布局常量整体传入，零件不再点取 cardSize）
 check(/rankUpgradeDialogLayout\.list/.test(uiHelperSource) && /rankUpgradeDialogLayout\.attribute/.test(uiHelperSource) && /rankUpgradeDialogLayout\.badge/.test(uiHelperSource) && /rankAttributeLabels/.test(uiHelperSource), "军衔零件的几何、属性顺序都来自 configs（不写死）");
 check(/rankUpgradeDialogLayout/.test(dialogsLayoutSource) && /cardSize/.test(dialogsLayoutSource), "军衔弹窗布局常量（含卡片尺寸）在 configs/layout/dialogs");
-check(/new RankUpgradeDialog\(\)\.open\(\)/.test(roleInfoSource) && /roleInfoDialogLayout\.rankButton/.test(roleInfoSource), "角色信息弹窗有「军衔」按钮打开军衔弹窗");
+check(!/new RankUpgradeDialog\(\)\.open\(\)/.test(roleInfoSource) && !/roleInfoDialogLayout\.rankButton/.test(roleInfoSource), "角色信息弹窗不再放「军衔」按钮（#1512 只留属性/社交/时装，升级入口走 NPC）");
 // #1369：军衔入口 NPC 化 —— 绑定在服务端 npcs.feature（运营在管理端选），工厂登记在 npcFeatureHandlers
 check(/rank: \(\) => new RankUpgradeDialog\(\)\.open\(\)/.test(npcClicksSource), "军衔入口 NPC 可配（npcFeatureHandlers 表登记 rank → 军衔弹窗）");
 check(/createRankCard|updateRankCard|createRankBadge|upgradeRank\(\)/.test(dialogSource), "军衔弹窗接线：零件 + 晋升 + 状态刷新");
 check(/buildList\(role\?\.rank \?\? 0\);/.test(dialogSource) && !/buildList/.test(dialogSource.split("private selectLevel")[1].split("private updateCardStates")[0]), "100 阶列表只在打开时建一次，切换选中不重建（避免「点一下建 400 个节点」）");
 check(/updateRankCard\(card, target <= currentLevel, target === this\.selectedLevel\)/.test(dialogSource), "切换选中只刷受影响的两张卡片外观");
 check(/Layout\)\?\.updateLayout\(true\)/.test(dialogSource) && /scrollToOffset\(new Vec2\(0, -card\.position\.y/.test(dialogSource), "打开/晋升后把列表滚到选中那一阶（先强制排版再按卡片实际位置算偏移）");
-check(/rank_upgrade_dialog/.test(dialogsLayoutSource) && /rankButton: \{ name: "role_rank_button"/.test(dialogsLayoutSource), "弹窗布局与入口按钮都在 configs/layout/dialogs");
+check(/rank_upgrade_dialog/.test(dialogsLayoutSource) && !/rankButton: \{ name: "role_rank_button"/.test(dialogsLayoutSource), "军衔弹窗布局保留，角色信息弹窗的入口按钮配置已删");
 for (const key of ["rank_max_tip", "rank_bind_gold_tip", "rank_upgrade_tip", "label_rank_active", "label_rank_locked", "label_rank_current", "label_rank_none", "label_rank_progress", "label_rank_head"]) {
   check(textsSource.includes(`${key}:`), `文案 key 已登记：${key}`);
 }
 
-// 三个入口按钮在角色信息弹窗里竖排相邻（几何全部从配置算，防止日后挪位撞在一起）
-console.log("\n— F. 入口几何（军衔 / 称号 / 战魂 三格竖排相邻）—");
+// #1512：角色信息弹窗只留属性 / 社交 / 时装三格，军衔 / 称号 / 战魂三格已按用户要求移除
+console.log("\n— F. 入口移除（军衔 / 称号 / 战魂 三格不再出现在角色信息弹窗）—");
 {
-  const numberPair = (regex) => {
-    const hit = dialogsLayoutSource.match(regex);
-    return hit ? [Number(hit[1]), Number(hit[2])] : null;
-  };
-  const rankPos = numberPair(/rankButton: \{ name: "role_rank_button", position: new Vec2\((-?[\d.]+), (-?[\d.]+)\)/);
-  const titlePos = numberPair(/titleButton: \{ name: "role_title_button", position: new Vec2\((-?[\d.]+), (-?[\d.]+)\)/);
-  const soulPos = numberPair(/soulButton: \{ name: "role_soul_button", position: new Vec2\((-?[\d.]+), (-?[\d.]+)\)/);
-  const buttonSize = sizesSource.match(/middleButtonSize: new Size\((-?[\d.]+), (-?[\d.]+)\)/);
-  check(!!rankPos && !!titlePos && !!soulPos, "军衔/称号/战魂三个入口按钮都在 configs/layout/dialogs 里（成对齐全）");
-  check(!!buttonSize, "能读到中号按钮尺寸（uiSize.middleButtonSize）");
-  // 三个按钮的同列/等距/不压装备槽属于显示效果，靠人眼看，不做断言
+  check(!/rankButton/.test(dialogsLayoutSource) && !/titleButton/.test(dialogsLayoutSource) && !/soulButton/.test(dialogsLayoutSource), "configs/layout/dialogs 里已无军衔/称号/战魂三个入口按钮配置");
+  check(/attrButton: \{ name: "role_attr_button"/.test(dialogsLayoutSource) && /socialButton: \{ name: "role_social_button"/.test(dialogsLayoutSource) && /fashionButton: \{ name: "role_fashion_button"/.test(dialogsLayoutSource), "属性/社交/时装三个入口仍在（不是把整列入口删光）");
 }
 
-finish("PASS：军衔 100 阶序列、属性/价格曲线、头顶红字与弹窗接线、入口几何全部通过。");
+finish("PASS：军衔 100 阶序列、属性/价格曲线、头顶红字与弹窗接线、入口移除全部通过。");

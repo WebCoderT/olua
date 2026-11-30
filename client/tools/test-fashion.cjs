@@ -191,7 +191,7 @@ if (sandbox) {
   check(/StorageManager\.wearFashion\(|StorageManager\.unwearFashion\(/.test(dialogSource), "衣柜弹窗的穿脱走数据层（不在界面里改存档）");
   check(/getFashionWardrobe|fashionData/.test(dialogSource) && /columns/.test(dialogsSource), "卡片按配置的列数铺（几何不写死）");
   check(/fashionDialogLayout/.test(dialogSource) && /stateText/.test(dialogsSource), "卡片状态文案来自 configs（无裸中文）");
-  // 四个入口按钮的同列/等距属于显示效果，靠人眼看，不做断言
+  // 三个入口按钮的同列/等距属于显示效果，靠人眼看，不做断言
   check(fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/FashionDialog.ts.meta")), "新增弹窗带 .meta（进 Cocos 工程的前提）");
 
     //#endregion

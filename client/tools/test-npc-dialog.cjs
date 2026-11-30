@@ -86,7 +86,10 @@ try {
   // ── C. 接线 ──
   const talk = read("assets/ui/utils/net/QuestTalk.ts");
   check("QuestTalk 打开对话条", /NpcDialog\.open\(npcId, result\.dialog, result\.quests\)/.test(talk));
-  check("QuestTalk 仍先合并任务状态", talk.indexOf("QuestStore.applyState(state)") < talk.indexOf("NpcDialog.open"));
+  // #1513：report() 里多了一次「先摆条」的 open（在请求之前），所以这里只比**回调内**的顺序：
+  // 服务端回来的状态先并进 QuestStore，再刷新对话条（否则条上的任务按钮用的是旧状态）
+  const thenBlock = talk.slice(talk.indexOf(".then((result) =>"));
+  check("QuestTalk 仍先合并任务状态", thenBlock.indexOf("QuestStore.applyState(state)") < thenBlock.indexOf("NpcDialog.open(npcId, result.dialog"));
   const game = read("assets/ui/Game.ts");
   check("Game.onDestroy 清对话条", /NpcDialog\.clear\(\)/.test(game));
   // #1348 静态注入：Game 用 @property(Prefab) 持有 prefab，start 里注入；场景字段 uuid 与 prefab meta 一致
@@ -108,6 +111,23 @@ try {
   // 的语境点按钮、实际发出去的却是另一个 questId
   check("runAction 取第一个匹配动作", /actions\.find\(\(item\) => item\.kind === kind\)/.test(dialog));
   check("不再有取最后一个匹配的旧写法", !/if \(NpcDialog\.actions\[i\]\.kind === kind\) action = NpcDialog\.actions\[i\]/.test(dialog));
+
+  // ── D. 底部按钮组（#1513）──
+  // 口径：最后一个永远是「关闭」；纯会话只剩它；功能 NPC 多一颗「打开」；任务 NPC 换成任务按钮。
+  // 槽位复用 prefab 现有三个节点（Layout 从右向左），所以这里守的是**代码语义**，不是 prefab 结构。
+  check("动作槽按能做什么动态给", /footerButtons\(\): FooterButton\[\]/.test(dialog));
+  check("关闭永远是最后一颗（文案走 npcDialogTexts.close）", /close\.node \+ "\/" \+ close\.label, getText\(npcDialogTexts\.close\)/.test(dialog));
+  check("功能 NPC 的动作槽是「打开」", /getText\(npcDialogTexts\.open\)/.test(dialog) && /private static openFeature\(\)/.test(dialog));
+  check("「打开」先收对话条再调点击行为", /const click = npc\.onClick;[\s\S]{0,80}NpcDialog\.close\(\);[\s\S]{0,40}click\?\.\(\)/.test(dialog));
+  // 反证点：文案必须写到按钮的**子节点 Label**。写在按钮节点上 setString 找不到 cc.Label，
+  // 静默不生效 —— prefab 里「完成」就是这么一直没变过（#1513 修的既存 bug）。
+  check("按钮文案写到子节点 Label", /slot\.node \+ "\/" \+ slot\.label/.test(dialog));
+  check("没配对话文案但有点击功能也要弹（否则「打开」无处可点）", /!npcs\.get\(npcId\)\?\.feature/.test(dialog));
+  check("QuestTalk 不再有 silentDialog 分支", !/silentDialog/.test(talk));
+  check(
+    "功能 NPC 先摆条再上报（talk 失败时「打开」仍可达）",
+    /npcs\.get\(npcId\)\?\.feature\) NpcDialog\.open\(npcId, ""\)[\s\S]{0,120}this\.talk\(npcId, false\)/.test(talk),
+  );
 } catch (error) {
   failures += 1;
   console.log("  [!!] 单测抛异常：", error && error.stack ? error.stack.split("\n").slice(0, 3).join("\n") : error);
