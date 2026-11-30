@@ -32575,14 +32575,9 @@
             "description": "自动移动是否使用跑步速度",
             "example": true
           },
-          "classicWalkMode": {
-            "type": "boolean",
-            "description": "经典走路模式：开启后移动为一格一步的格子走动（必须走完一步才走下一步，停点为格心）；关闭为连续移动",
-            "example": false
-          },
           "classicStepLength": {
             "type": "number",
-            "description": "经典走路模式每一步的距离（像素）",
+            "description": "每一步的距离（像素）：点击一下走一步，按住连续走步",
             "example": 100
           },
           "cellSize": {
@@ -32599,11 +32594,6 @@
             "type": "number",
             "description": "重新寻路间隔（毫秒）",
             "example": 400
-          },
-          "waypointTolerance": {
-            "type": "number",
-            "description": "到达路点的判定半径（像素）",
-            "example": 14
           },
           "stuckInterval": {
             "type": "number",
@@ -32649,12 +32639,10 @@
         "required": [
           "maxTargetDistance",
           "moveByRun",
-          "classicWalkMode",
           "classicStepLength",
           "cellSize",
           "clearance",
           "repathInterval",
-          "waypointTolerance",
           "stuckInterval",
           "stuckDistance",
           "stuckRetryLimit",
@@ -33344,13 +33332,9 @@
             "type": "boolean",
             "description": "自动移动是否使用跑步速度"
           },
-          "classicWalkMode": {
-            "type": "boolean",
-            "description": "经典走路模式：一格一步的格子走动"
-          },
           "classicStepLength": {
             "type": "number",
-            "description": "经典走路模式每一步的距离（像素）"
+            "description": "每一步的距离（像素）：点击一下走一步，按住连续走步"
           },
           "cellSize": {
             "type": "number",
@@ -33363,10 +33347,6 @@
           "repathInterval": {
             "type": "number",
             "description": "重新寻路间隔（毫秒）"
-          },
-          "waypointTolerance": {
-            "type": "number",
-            "description": "到达路点的判定半径（像素）"
           },
           "stuckInterval": {
             "type": "number",

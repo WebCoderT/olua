@@ -21,15 +21,11 @@ export const autoBattle = {
   /** 自动移动是否使用跑步速度；快照覆写 */
   moveByRun: false,
   /**
-   * 经典走路模式（#1334；快照覆写）：开启后移动为**一格一步**的传奇式格子走动 ——
-   * 寻路结果不拉直（路点 = 逐格格心），必须走完当前格（落点钉在格心）才开始下一步；
-   * 关闭为现状的连续移动。与服务端权威路径（path.service）消费同一个开关
-   * `runtime_params.auto_battle.classicWalkMode`，两端口径必须一致。
-   */
-  classicWalkMode: false,
-  /**
-   * 经典走路模式每一步的距离（像素；#1340 快照覆写）：点击一下 = 移动这么多，
-   * 按住则每走满一步接下一步（方向在步边界切换）。经典模式关闭时本键不生效。
+   * 每一步的距离（像素；#1340 快照覆写）：点击一下 = 移动这么多，
+   * 按住则每走满一步接下一步（方向在步边界切换）。
+   *
+   * 字段名里的 classic 是历史命名（#1334 曾有「经典 / 连续」两种模式，#1514 起只剩经典走路，
+   * 连续模式已删除）；键名保留是为了不动快照契约，语义就是「每步距离」。
    */
   classicStepLength: 0,
   /** A* 网格单元边长（像素），越小越贴合障碍、搜索越慢；快照覆写 */
@@ -47,8 +43,6 @@ export const autoBattle = {
   npcObstacleOffsetY: 30,
   /** 重新寻路间隔（毫秒）：目标会移动（游走/被击退），路径要定期重算；快照覆写 */
   repathInterval: 0,
-  /** 到达路点的判定半径（像素），进入半径即走向下一个路点；快照覆写 */
-  waypointTolerance: 0,
   /** 卡住检测间隔（毫秒）与该间隔内的最小位移（像素），低于视为卡住；快照覆写 */
   stuckInterval: 0,
   stuckDistance: 0,
@@ -89,12 +83,10 @@ export const autoBattle = {
 export interface AutoBattleTuning {
   maxTargetDistance: number;
   moveByRun: boolean;
-  classicWalkMode: boolean;
   classicStepLength: number;
   cellSize: number;
   clearance: number;
   repathInterval: number;
-  waypointTolerance: number;
   stuckInterval: number;
   stuckDistance: number;
   stuckRetryLimit: number;
@@ -127,14 +119,12 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   };
   autoBattle.maxTargetDistance = num(params.maxTargetDistance, autoBattle.maxTargetDistance);
   if (typeof params.moveByRun === "boolean") autoBattle.moveByRun = params.moveByRun;
-  if (typeof params.classicWalkMode === "boolean") autoBattle.classicWalkMode = params.classicWalkMode;
   // 步长必须 ≥ 1（0 会让「每步固定距离」失去意义，一步都走不完）
   autoBattle.classicStepLength = rate(params.classicStepLength, autoBattle.classicStepLength);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
   autoBattle.cellSize = rate(params.cellSize, autoBattle.cellSize);
   autoBattle.clearance = num(params.clearance, autoBattle.clearance);
   autoBattle.repathInterval = num(params.repathInterval, autoBattle.repathInterval);
-  autoBattle.waypointTolerance = num(params.waypointTolerance, autoBattle.waypointTolerance);
   autoBattle.stuckInterval = num(params.stuckInterval, autoBattle.stuckInterval);
   autoBattle.stuckDistance = num(params.stuckDistance, autoBattle.stuckDistance);
   autoBattle.stuckRetryLimit = rate(params.stuckRetryLimit, autoBattle.stuckRetryLimit);
