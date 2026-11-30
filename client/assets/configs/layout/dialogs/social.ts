@@ -121,6 +121,45 @@ export const guildDialogLayout = {
   },
 };
 
+/**
+ * 帮会页**本体** prefab 的节点契约（#1620 批 4c）
+ *
+ * 结构在 `ui/prefabs/dialogs/GuildPanel.prefab`（`GuildBody` 的 @property 承载引用）。
+ * 它是**内嵌页**不是弹窗：没有外壳、没有 `editor_preview`，根尺寸取 `socialDialogLayout.size`
+ * 是为了让 `guildDialogLayout` 那套弹窗坐标原样可用。两形态（`guild_guest` / `guild_member`）
+ * 互为模板 —— 默认亮未加入那块，编辑器里切 active 就能改另一形态。
+ *
+ * 帮会行 / 成员行 / 待审批行是数据驱动的，不在契约里；输入框（建帮名 / 改公告）只给槽位，
+ * `EditBox` 由运行时 `UiHelper.createInputBox` 建进槽位。
+ */
+export const guildPanelPrefab = {
+  name: "GuildPanel",
+  nodes: {
+    guestForm: "guild_guest",
+    memberForm: "guild_member",
+    guestHint: "guild_guest_hint",
+    nameSlot: "guild_name_input_slot",
+    createButton: "guild_create_button",
+    listTitle: "guild_list_title",
+    list: "guild_list",
+    listContent: "guild_list_content",
+    memberName: "guild_member_name",
+    memberSummary: "guild_member_summary",
+    notice: "guild_notice",
+    noticeSlot: "guild_notice_input_slot",
+    saveButton: "guild_notice_save_button",
+    memberTitle: "guild_member_title",
+    memberList: "guild_member_list",
+    memberContent: "guild_member_list_content",
+    applicantTitle: "guild_applicant_title",
+    applicantList: "guild_applicant_list",
+    applicantContent: "guild_applicant_list_content",
+    /** 退出 / 解散同点摆位（服务端 canDisband 决定亮哪一枚） */
+    leaveButton: "guild_leave_button",
+    disbandButton: "guild_disband_button",
+  },
+};
+
 //#endregion
 
 //#region 社交弹窗（#389：帮会 / 好友 / 敌人 / 附近四个页签）
@@ -267,6 +306,58 @@ export const socialDialogLayout = {
     confirmRemoveFriendText: "确定删除好友「{name}」吗？对方那边也会同时消失（可以重新加）",
     confirmRemoveEnemyTitle: "解除敌人",
     confirmRemoveEnemyText: "确定解除对「{name}」的敌意吗？他的名字会变回普通颜色",
+  },
+};
+
+/**
+ * 社交弹窗**本体** prefab 的节点契约（#1620 批 4c）
+ *
+ * 结构在 `ui/prefabs/dialogs/SocialDialog.prefab`（`SocialBody` 的 @property 承载引用），
+ * 这里登记固定节点名 —— 单测按它解析 prefab。行（好友 / 敌人 / 附近 / 黑名单）是数据驱动的，
+ * 不在契约里。
+ *
+ * 五块页容器只有一块 active（默认 `social_page_guild`），其中「帮会」页是**空容器**：
+ * 内容由 `GuildPanel.prefab` 填。底部「按名加人」三处（好友 / 敌人 / 黑名单）的输入框只给槽位，
+ * `EditBox` 由运行时建进去（引擎自建 Label + DOM 覆盖层，烘进 prefab 会叠出两份文字）。
+ */
+export const socialDialogPrefab = {
+  name: "SocialDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    tabGuild: "social_dialog_tab_guild",
+    tabFriends: "social_dialog_tab_friends",
+    tabEnemies: "social_dialog_tab_enemies",
+    tabNearby: "social_dialog_tab_nearby",
+    tabBlocks: "social_dialog_tab_blocks",
+    pageGuild: "social_page_guild",
+    pageFriends: "social_page_friends",
+    pageEnemies: "social_page_enemies",
+    pageNearby: "social_page_nearby",
+    pageBlocks: "social_page_blocks",
+    incomingTitle: "social_incoming_title",
+    incomingList: "social_incoming_list",
+    incomingContent: "social_incoming_list_content",
+    friendTitle: "social_friend_title",
+    friendList: "social_friend_list",
+    friendContent: "social_friend_list_content",
+    outgoingTitle: "social_outgoing_title",
+    outgoingList: "social_outgoing_list",
+    outgoingContent: "social_outgoing_list_content",
+    enemyTitle: "social_enemy_title",
+    enemyList: "social_enemy_list",
+    enemyContent: "social_enemy_list_content",
+    nearbyHint: "social_nearby_hint",
+    nearbyList: "social_nearby_list",
+    nearbyContent: "social_nearby_list_content",
+    blockTitle: "social_block_title",
+    blockList: "social_block_list",
+    blockContent: "social_block_list_content",
+    friendInputSlot: "social_add_friend_input_slot",
+    friendAddButton: "social_add_friend",
+    enemyInputSlot: "social_add_enemy_input_slot",
+    enemyAddButton: "social_add_enemy",
+    blockInputSlot: "social_add_block_input_slot",
+    blockAddButton: "social_add_block",
   },
 };
 
