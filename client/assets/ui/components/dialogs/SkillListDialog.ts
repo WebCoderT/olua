@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node, ScrollView } from "cc";
+import { instantiate, isValid, Label, Node, Prefab, ScrollView } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import StorageManager from "../../core/StorageManager";
@@ -34,6 +34,10 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * #1651 起**技能行本身也是 prefab**（`SkillRow.prefab`）：本类只实例化 + 填数据 + 接两个回调，
  * 行的结构 / 图标置灰 / 行高随说明换行都在 `SkillRow` 里 —— 打开弹窗 prefab 看到的就是真实行，
  * 不再是 roundRect 画的示意（改前那三行还带底板，而真实行没有，预览与真实本就不一致）。
+ *
+ * #1655 起这条引用挂在**本体 prefab 自己身上**（`SkillListBody.rowPrefab`），不再走
+ * `Game.skillRowPrefab` 的场景注入：打开 `SkillListDialog.prefab` 选中根节点，属性面板里
+ * 就能看到「技能行 Prefab」并跳过去（`TabStrip.tabItemPrefab` 同款）。
  */
 export default class SkillListDialog extends BaseDialog {
   /** 快捷键设置弹窗（子弹窗，由本弹窗持有） */
@@ -42,6 +46,8 @@ export default class SkillListDialog extends BaseDialog {
   private pointsLabel: Label | null = null;
   /** 技能列表的滚动内容节点（升级成功后重建行用） */
   private listContent: Node | null = null;
+  /** 技能行 prefab（从本体 prefab 的 `SkillListBody.rowPrefab` 取；行结构只在 prefab 里） */
+  private rowPrefab: Prefab | null = null;
   /** 正在等服务端回执：防止连点把点数一次花两级（服务端会按余额拒第二个，但界面会闪） */
   private upgrading = false;
 
@@ -81,6 +87,7 @@ export default class SkillListDialog extends BaseDialog {
     }
     this.pointsLabel = view.pointsValue;
     this.listContent = view.listContent;
+    this.rowPrefab = view.rowPrefab;
     dialog.addChild(node);
     return true;
   }
@@ -107,6 +114,14 @@ export default class SkillListDialog extends BaseDialog {
     const role = StorageManager.findOnlineRole();
     const content = this.listContent;
     if (!role || !content || !isValid(content)) return;
+    if (!this.rowPrefab) {
+      // 行结构只在 `SkillRow.prefab` 里（#1651 删掉了手拼行，没有第二份）：漏绑 = 空列表 + 这条警告
+      console.warn(
+        "SkillListDialog: SkillListBody.rowPrefab 未绑定 —— 在 SkillListDialog.prefab 里选中根节点，" +
+          "给 SkillListBody 的 rowPrefab 字段绑 SkillRow.prefab（#1655）",
+      );
+      return;
+    }
     if (this.pointsLabel && isValid(this.pointsLabel)) {
       // 点数只显示服务端给的值；老存档没有这个字段时按 0（`ensureRoleDefaults` 已补齐）
       this.pointsLabel.string = `${role.skillPoints}`;
@@ -124,15 +139,18 @@ export default class SkillListDialog extends BaseDialog {
   /**
    * 建一行技能：instantiate `SkillRow.prefab` + 填数据（#1651）
    *
+   * prefab 来自本体 prefab 的 `SkillListBody.rowPrefab`（#1655：编辑器里可见、可跳转）。
    * 行的结构 / 行高 / 图标置灰都在 `SkillRow` 里，这里只给数据与两个回调。
    * 悬停详情绑在图标上：点图标是「设快捷键」、悬停是「看详情」，两件事共用同一个节点
    * （改前绑在 `item.getChildByName(skillId)` 上，靠「图标节点名 = 技能 id」找它，
    * 现在由 `SkillRow.apply()` 保证节点名，本方法直接用 `row.iconNode`）。
    */
   private createRow(role: Role, skillId: SkillId, shortcutText: string): Node {
-    const prefab = SkillRow.getPrefab();
+    const prefab = this.rowPrefab;
     if (!prefab) {
-      throw new Error("SkillRow.prefab 未注入：请确认 Game 场景 Game 组件的 skillRowPrefab 字段已绑定（#1651）");
+      throw new Error(
+        "SkillListDialog: rowPrefab 为空 —— 在 SkillListDialog.prefab 里给根节点 SkillListBody 的 rowPrefab 绑 SkillRow.prefab（#1655）",
+      );
     }
     const node = instantiate(prefab);
     const row = node.getComponent(SkillRow);
@@ -181,5 +199,6 @@ export default class SkillListDialog extends BaseDialog {
     HoverTipManager.hide();
     this.pointsLabel = null;
     this.listContent = null;
+    this.rowPrefab = null;
   }
 }

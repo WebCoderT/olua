@@ -558,6 +558,13 @@ close() {
   的 `addSkillRow()` 同时产出 `ui/prefabs/dialogs/SkillRow.prefab` 和弹窗 `editor_preview` 里的
   `preview_skill_row_N`，两份树天然同构；再用 `tools/audit-skill-row-prefab.cjs` 比对节点名 / 组件集合，
   谁单边改了没重跑另一个生成器就红。
+- **行 prefab 的引用挂在本体 prefab 的字段上，不在场景里**（#1655，`TabStrip.tabItemPrefab` 同款）：
+  `SkillListBody` 上 `@property({type: Prefab}) rowPrefab`，生成器把 `SkillRow.prefab.meta` 的 uuid
+  现读出来写成 `{__uuid__, __expectedType__: "cc.Prefab"}` 塞进组件的序列化。效果是：打开
+  `SkillListDialog.prefab` 选中根节点，**右侧属性面板直接看到「技能行 Prefab」并点它跳过去**。
+  同一件事只许一处 —— 场景上的 `Game.skillRowPrefab` 静态注入已删，守点会拒绝场景里再出现该字段。
+  要「就像 Web 组件库那样在属性面板里引用」，这是本仓库能做到的形态；节点级嵌套（子节点真的长成
+  另一个 prefab）仍然不做（见上一条）。
 - **几何只能常量快照，就必须有人守**：生成器是 `.cjs`，读不了 TS 的 `configs`，`SKILL_ROW` 是
   `skillListDialogLayout.row` 的抄本。改 configs 忘了同步 → 编辑器里看到的尺寸与真机不一致，而
   任何其它测试都不会红。守点逐 key 比对（改完 configs 先改快照，再跑两个生成器）。

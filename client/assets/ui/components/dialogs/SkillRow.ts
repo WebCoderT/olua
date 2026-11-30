@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Node, Prefab, Sprite, UITransform } from "cc";
+import { _decorator, Component, Label, Node, Sprite, UITransform } from "cc";
 import { skillListDialogLayout } from "../../../configs/hudLayout";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
@@ -37,20 +37,16 @@ const { ccclass, property } = _decorator;
  * 所以 `apply()` 会改自己的 `UITransform` 高度再把子件重摆一遍 —— prefab 里编不出来。
  *
  * 图标是异步加载的（`UiHelper.loadSprite`），第一帧是空槽，与改前 `createSprite` 一致。
+ *
+ * ## 谁来引用它
+ *
+ * 不是场景静态注入，而是**弹窗本体 prefab 上的字段引用**（#1655）：`SkillListDialog.prefab`
+ * 根节点的 `SkillListBody` 组件有一个 `rowPrefab` 槽，指向本文件对应的 `SkillRow.prefab`。
+ * 打开弹窗 prefab 选中根节点，右侧属性面板就能看到这条引用、点它跳到 prefab 资源 ——
+ * 与 `TabStrip.tabItemPrefab → TabItem.prefab`（#1422）同一套做法。
  */
 @ccclass("SkillRow")
 export default class SkillRow extends Component {
-  /** 由 Game 场景在 start 时把 prefab 注入进来（ListRow / LeaderboardRow 同款静态引用） */
-  private static prefab: Prefab | null = null;
-
-  public static setPrefab(prefab: Prefab | null): void {
-    SkillRow.prefab = prefab;
-  }
-
-  public static getPrefab(): Prefab | null {
-    return SkillRow.prefab;
-  }
-
   // ── 子件（prefab 里引用；缺一个就退回不了，`isComplete()` 会挡） ──
   @property({ type: Node })
   public iconNode: Node | null = null;

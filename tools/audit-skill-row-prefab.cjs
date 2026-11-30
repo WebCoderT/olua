@@ -11,7 +11,8 @@
  * 本守点比对：
  * 1. `SkillRow.prefab` 根下的子节点树（名字 + 组件集合）== 弹窗里每个 `preview_skill_row_N`
  * 2. `SkillRow` 组件的五个 `@property` 引用都不为 null（半残 prefab 打开就是一行空白）
- * 3. `Game.scene` 的 `skillRowPrefab` 非 null，且指向真实存在的 `SkillRow.prefab`
+ * 3. 弹窗本体 prefab 的 `SkillListBody.rowPrefab` 非空、且 uuid == `SkillRow.prefab.meta`
+ *    （#1655：这条引用是属性面板里能看见 / 能跳转的那一条；`Game.scene` 不许再有第二份）
  * 4. 预览用的几何快照（`lib/skill-row-parts.cjs` 的 `SKILL_ROW`）逐 key 等于
  *    `configs/layout/dialogs/character.ts` 的 `skillListDialogLayout.row`
  *    —— cjs 读不了 TS 只能抄常量，抄一份就有漂的可能，而漂了只在编辑器里看出来
@@ -161,21 +162,38 @@ if (!rowType) {
   }
 }
 
-// ── 4. 场景注入 ──
+// ── 4. 本体 prefab 上的字段引用（#1655：属性面板里那条「技能行 Prefab」） ──
+const prefabMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, "ui/prefabs/dialogs/SkillRow.prefab.meta"), "utf8"));
+const bodyScript = [...names.entries()].find(([, rel]) => rel === "ui/components/dialogs/SkillListBody.ts");
+if (!bodyScript) {
+  errors.push("找不到 SkillListBody.ts.meta（脚本 meta 丢了？）");
+} else {
+  const bodyComp = dialog.objs.find((o) => o && o.__type__ === bodyScript[0]);
+  if (!bodyComp) {
+    errors.push("SkillListDialog.prefab 的根节点上没有 SkillListBody 组件");
+  } else if (!bodyComp.rowPrefab?.__uuid__) {
+    errors.push(
+      "SkillListDialog.prefab 的 SkillListBody.rowPrefab 为空 —— 属性面板里看不到「技能行 Prefab」，" +
+        "运行时 createRow 会抛「rowPrefab 为空」",
+    );
+  } else if (bodyComp.rowPrefab.__uuid__ !== prefabMeta.uuid) {
+    errors.push(
+      `SkillListBody.rowPrefab 指向 ${bodyComp.rowPrefab.__uuid__}，` +
+        `但 SkillRow.prefab.meta 的 uuid 是 ${prefabMeta.uuid}（重跑弹窗生成器）`,
+    );
+  }
+}
+
+// 一条引用只能有一个地方：场景里的旧注入（#1651）必须已经删干净，否则两处各指一份、迟早不一致
 const scenePath = path.join(ASSETS, "scenes/Game.scene");
 const scene = JSON.parse(fs.readFileSync(scenePath, "utf8"));
-const gameComp = scene.find((o) => o && o.skillRowPrefab !== undefined);
-const prefabMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, "ui/prefabs/dialogs/SkillRow.prefab.meta"), "utf8"));
-if (!gameComp) {
-  errors.push("Game.scene 的 Game 组件上没有 skillRowPrefab 字段 —— 场景是不是没保存？");
-} else if (!gameComp.skillRowPrefab || !gameComp.skillRowPrefab.__uuid__) {
-  errors.push("Game.scene 的 skillRowPrefab 为空 —— 技能列表会直接抛「未注入」");
-} else if (gameComp.skillRowPrefab.__uuid__ !== prefabMeta.uuid) {
+if (scene.some((o) => o && o.skillRowPrefab !== undefined)) {
   errors.push(
-    `Game.scene 的 skillRowPrefab 指向 ${gameComp.skillRowPrefab.__uuid__}，` +
-      `但 SkillRow.prefab.meta 的 uuid 是 ${prefabMeta.uuid}`,
+    "Game.scene 里还有 skillRowPrefab —— #1655 起这条引用只在本体 prefab 的 SkillListBody 上，" +
+      "场景里那份是第二来源（Game.ts 删了字段而场景没保存就会留下它）",
   );
 }
+
 
 // ── 5. 预览几何快照 vs configs（几何的唯一来源仍是 configs，cjs 读不了 TS 只能快照） ──
 //
@@ -282,4 +300,6 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(`✓ SkillRow.prefab 与 ${preview.length} 行预览结构一致；场景注入正常`);
+console.log(
+  `✓ SkillRow.prefab 与 ${preview.length} 行预览结构一致；本体 prefab 的 rowPrefab 引用正常（几何同 configs）`,
+);

@@ -15,8 +15,13 @@ const { ccclass, property } = _decorator;
  * - 技能滚动列表的视口与内容容器（`skill_list_scroll` / `skill_list_content`）。
  *
  * 技能行本身是**数据驱动**的：数量与内容来自 `oeccupationSkills` + `role.skills`，
- * 由 `SkillListDialog.createRow()` 实例化 `SkillRow.prefab` 再填数据（升级入口 / 快捷键标注
+ * 由 `SkillListDialog.createRow()` 实例化 `rowPrefab` 再填数据（升级入口 / 快捷键标注
  * 都随数据变，不烘进 prefab）—— 但**行的结构**是真 prefab（#1651）。
+ *
+ * `rowPrefab` 是**本体 prefab 里的字段引用**（#1655，`TabStrip.tabItemPrefab` 同款）：
+ * 打开 `SkillListDialog.prefab` 选中根节点，右侧属性面板能看到它、点它跳到 `SkillRow.prefab`。
+ * 不再由 Game 场景静态注入 —— 一条引用只有一个地方。
+ *
  * `editor_preview` 里摆了三行真实的 `SkillRow`（与 `SkillRow.prefab` 同一份构造），
  * 编辑器里看到的就是运行时那三行；运行时整块隐藏，真行由 `SkillListDialog` 往内容容器里铺。
  *
@@ -45,6 +50,16 @@ export default class SkillListBody extends Component {
   /** 技能列表内容容器（`skill_list_content`：顶对齐 + 纵向 Layout，运行时往里增删技能行） */
   @property({ type: Node })
   public listContent: Node | null = null;
+  /**
+   * 技能行的 prefab（#1655）：本文件对应的弹窗 prefab 里绑 `ui/prefabs/dialogs/SkillRow.prefab`
+   *
+   * 之前是 `Game.skillRowPrefab` 在场景里注入 —— 想确认「这个弹窗用哪份行 prefab」得去翻
+   * `Game.scene`。搬到这里以后，打开弹窗 prefab 选中根节点就能在属性面板看到并跳转过去。
+   * **本字段为空时技能列表建不出行**（行结构只在 prefab 里，手拼路径没有第二份）：
+   * `SkillListDialog.rebuild()` 会打警告并留空列表 —— 编辑器里漏绑会当场看见。
+   */
+  @property({ type: Prefab })
+  public rowPrefab: Prefab | null = null;
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
