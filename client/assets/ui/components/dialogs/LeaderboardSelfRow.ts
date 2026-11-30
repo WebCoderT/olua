@@ -20,16 +20,16 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @executeInEditMode
 export default class LeaderboardSelfRow extends Component {
   /** 底板色（稿 `.rself` 的 surface-2 沉底） */
-  @property({ type: Color })
+  @property
   public fill: Color = T.surface[2].clone();
   /** 描边色（gold-2 次级金属边，比行底板的发丝边重一点） */
-  @property({ type: Color })
+  @property
   public border: Color = T.gold[2].clone();
   /** 圆角 */
   @property
   public radius: number = T.radius.r2;
   /** 文字色（gold-4 亮金） */
-  @property({ type: Color })
+  @property
   public textColor: Color = T.gold[4].clone();
   /** 文字字号 */
   @property
