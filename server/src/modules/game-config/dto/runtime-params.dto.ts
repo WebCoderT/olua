@@ -119,17 +119,10 @@ export class AutoBattleParamsDto {
   @IsBoolean({ message: "必须是布尔值" })
   moveByRun: boolean;
 
-  @ApiProperty({
-    description: "经典走路模式：开启后移动为一格一步的格子走动（必须走完一步才走下一步，停点为格心）；关闭为连续移动",
-    example: false,
-  })
-  @IsBoolean({ message: "必须是布尔值" })
-  classicWalkMode: boolean;
-
-  @ApiProperty({ description: "经典走路模式每一步的距离（像素）", example: 100 })
+  @ApiProperty({ description: "每一步的距离（像素）：点击一下走一步，按住连续走步", example: 100 })
   @IsInt({ message: "必须是整数" })
-  @Min(20, { message: "经典模式步长至少 20 像素" })
-  @Max(600, { message: "经典模式步长不能超过 600 像素" })
+  @Min(20, { message: "步长至少 20 像素" })
+  @Max(600, { message: "步长不能超过 600 像素" })
   classicStepLength: number;
 
   @ApiProperty({ description: "A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢", example: 40 })
@@ -149,12 +142,6 @@ export class AutoBattleParamsDto {
   @Min(50, { message: "重新寻路间隔至少 50 毫秒" })
   @Max(10000, { message: "重新寻路间隔不能超过 10 秒（10000 毫秒）" })
   repathInterval: number;
-
-  @ApiProperty({ description: "到达路点的判定半径（像素）", example: 14 })
-  @IsInt({ message: "必须是整数" })
-  @Min(0, { message: "到达判定半径不能为负" })
-  @Max(200, { message: "到达判定半径不能超过 200 像素" })
-  waypointTolerance: number;
 
   @ApiProperty({ description: "卡住检测间隔（毫秒）", example: 500 })
   @IsInt({ message: "必须是整数" })
@@ -360,16 +347,11 @@ export class UpdateAutoBattleParamsDto {
   @IsBoolean({ message: "必须是布尔值" })
   moveByRun?: boolean;
 
-  @ApiPropertyOptional({ description: "经典走路模式：一格一步的格子走动" })
-  @IsOptional()
-  @IsBoolean({ message: "必须是布尔值" })
-  classicWalkMode?: boolean;
-
-  @ApiPropertyOptional({ description: "经典走路模式每一步的距离（像素）" })
+  @ApiPropertyOptional({ description: "每一步的距离（像素）：点击一下走一步，按住连续走步" })
   @IsOptional()
   @IsInt({ message: "必须是整数" })
-  @Min(20, { message: "经典模式步长至少 20 像素" })
-  @Max(600, { message: "经典模式步长不能超过 600 像素" })
+  @Min(20, { message: "步长至少 20 像素" })
+  @Max(600, { message: "步长不能超过 600 像素" })
   classicStepLength?: number;
 
   @ApiPropertyOptional({ description: "A* 网格单元边长（像素）" })
@@ -392,13 +374,6 @@ export class UpdateAutoBattleParamsDto {
   @Min(50, { message: "重新寻路间隔至少 50 毫秒" })
   @Max(10000, { message: "重新寻路间隔不能超过 10 秒（10000 毫秒）" })
   repathInterval?: number;
-
-  @ApiPropertyOptional({ description: "到达路点的判定半径（像素）" })
-  @IsOptional()
-  @IsInt({ message: "必须是整数" })
-  @Min(0, { message: "到达判定半径不能为负" })
-  @Max(200, { message: "到达判定半径不能超过 200 像素" })
-  waypointTolerance?: number;
 
   @ApiPropertyOptional({ description: "卡住检测间隔（毫秒）" })
   @IsOptional()

@@ -40,12 +40,10 @@ export const RECOMMENDED_DROP_PARAMS = {
 export const RECOMMENDED_AUTO_BATTLE_PARAMS = {
   maxTargetDistance: 0,
   moveByRun: true,
-  classicWalkMode: false,
   classicStepLength: 100,
   cellSize: 40,
   clearance: 20,
   repathInterval: 1000,
-  waypointTolerance: 14,
   stuckInterval: 500,
   stuckDistance: 8,
   stuckRetryLimit: 3,
