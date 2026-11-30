@@ -49,6 +49,29 @@ export const DEFAULT_SUFFIX_DROP_WEIGHTS: number[] = [100, 40, 12];
 /** 单档权重硬上限（管理端表单 / DTO / 服务端同一把尺子） */
 export const EQUIPMENT_DROP_WEIGHT_MAX = 1000;
 
+/**
+ * 装备规则（`equipment_meta` 单行表）的出厂行（#1600）
+ *
+ * 与配置快照里那份同源。`DatabaseService.seedEquipmentMeta()` 在**缺 `id = 1`** 时按它
+ * 补一行（`INSERT OR IGNORE`，运营改过的值不会被重启盖回来）。
+ *
+ * 为什么这组常量是必需的：这张表空了**不会报错**，只会表现为
+ * 「读回 1 档空文案 + 保存静默无效」——
+ * - 管理端「前后缀管理」页的保存按钮一直是灰的（空文案过不了 `tierProblem`）；
+ * - 就算绕过页面校验，纯 `UPDATE ... WHERE id = 1` 影响 0 行，接口照样回 200；
+ * - 档数还决定变体展开行数（基础件 × 前缀 × 后缀），空表等于全服只剩「普通·人级」。
+ */
+export const EQUIPMENT_META_DEFAULTS = {
+  prefixRates: [1, 1.1, 1.2, 1.3, 1.4],
+  suffixRates: [1, 2, 3],
+  prefixLabels: ["普通的", "强化的", "精良的", "极品的", "超神的"],
+  suffixLabels: ["人级", "天级", "神级"],
+  prefixColors: ["#DDDDDD", "#6EE86E", "#4DA6FF", "#C77DFF", "#FFA640"],
+  suffixColors: ["#B0B0B0", "#4DE3FF", "#FFD700"],
+  prefixDropWeights: DEFAULT_PREFIX_DROP_WEIGHTS,
+  suffixDropWeights: DEFAULT_SUFFIX_DROP_WEIGHTS,
+};
+
 /** 装备外观配置的取值范围（DTO 校验、服务端兜底、管理端表单提示共用） */
 export const EQUIPMENT_APPEARANCE_LIMITS = {
   /** 边框 key 格式（= resources/effect/border 下的图集文件名，如 border-30123） */

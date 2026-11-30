@@ -41,7 +41,11 @@ import { SoulRepository, SoulListOptions } from "../../database/repositories/sou
 import { TitleRepository, TitleListOptions } from "../../database/repositories/title.repository";
 import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
-import { DEFAULT_PREFIX_DROP_WEIGHTS, DEFAULT_SUFFIX_DROP_WEIGHTS } from "../../common/constants/equipment-appearance";
+import {
+  DEFAULT_PREFIX_DROP_WEIGHTS,
+  DEFAULT_SUFFIX_DROP_WEIGHTS,
+  EQUIPMENT_META_DEFAULTS,
+} from "../../common/constants/equipment-appearance";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -742,20 +746,30 @@ export class GameConfigService {
    *
    * 顺带：这样管理端「装备规则」页在空库上也能打开并填第一份值（改接口会用它当 current）。
    */
+  /**
+   * 装备规则（前后缀档位 / 文案 / 颜色 / 掉落权重）
+   *
+   * 缺行时返回**出厂值**（#1600）—— 以前兜的是「1 档 + 空文案」，那份值会让管理端
+   * 「前后缀管理」页的校验永远不过（`第 1 档没有填文案`），保存按钮一直是灰的，
+   * 看上去像页面坏了。启动时 `DatabaseService.seedEquipmentMeta()` 会把行补上，
+   * 这里只是「补行还没跑到」时的兜底，口径与补行一致。
+   */
   getEquipmentMeta(): EquipmentMetaDto {
     const row = this.equipments.getMeta();
     if (row) return EquipmentMetaDto.from(row);
-    const neutral = new EquipmentMetaDto();
-    neutral.prefixRates = [1];
-    neutral.suffixRates = [1];
-    neutral.prefixLabels = [""];
-    neutral.suffixLabels = [""];
-    neutral.prefixColors = [];
-    neutral.suffixColors = [];
-    neutral.prefixDropWeights = [];
-    neutral.suffixDropWeights = [];
-    neutral.updatedAt = 0;
-    return neutral;
+    const defaults = EQUIPMENT_META_DEFAULTS;
+    return EquipmentMetaDto.from({
+      id: 1,
+      prefix_rates: JSON.stringify(defaults.prefixRates),
+      suffix_rates: JSON.stringify(defaults.suffixRates),
+      prefix_labels: JSON.stringify(defaults.prefixLabels),
+      suffix_labels: JSON.stringify(defaults.suffixLabels),
+      prefix_colors: JSON.stringify(defaults.prefixColors),
+      suffix_colors: JSON.stringify(defaults.suffixColors),
+      prefix_drop_weights: JSON.stringify(defaults.prefixDropWeights),
+      suffix_drop_weights: JSON.stringify(defaults.suffixDropWeights),
+      updated_at: 0,
+    });
   }
 
   /**
