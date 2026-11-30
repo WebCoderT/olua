@@ -21,19 +21,19 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @executeInEditMode
 export default class TabItem extends Component {
   /** 选中底色（稿 .tab.is-on 的金渐变平涂收敛：gold-3） */
-  @property({ type: Color })
+  @property
   public activeFill: Color = T.gold[3].clone();
   /** 选中文字色（金底配深字） */
-  @property({ type: Color })
+  @property
   public activeText: Color = T.text.onGold.clone();
   /** 未选中底色 */
-  @property({ type: Color })
+  @property
   public idleFill: Color = T.surface.input.clone();
   /** 未选中文字色 */
-  @property({ type: Color })
+  @property
   public idleText: Color = T.text[3].clone();
   /** 未选中边框色 */
-  @property({ type: Color })
+  @property
   public idleBorder: Color = T.line[1].clone();
   /** 圆角半径 */
   @property

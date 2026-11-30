@@ -66,29 +66,29 @@ export default class Card extends Component {
   public selected: boolean = false;
 
   // ── 绘制规格（token 缺省；apply 时被成长线 spec 覆写） ──
-  @property({ type: Color })
+  @property
   public fill: Color = T.surface.input.clone();
-  @property({ type: Color })
+  @property
   public fillSelected: Color = T.line[1].clone();
-  @property({ type: Color })
+  @property
   public borderColor: Color = T.line[1].clone();
-  @property({ type: Color })
+  @property
   public borderSelected: Color = T.gold[3].clone();
-  @property({ type: Color })
+  @property
   public selectedColor: Color = T.gold[4].clone();
-  @property({ type: Color })
+  @property
   public activeColor: Color = T.jade.clone();
-  @property({ type: Color })
+  @property
   public lockedColor: Color = T.text[4].clone();
-  @property({ type: Color })
+  @property
   public stepRing: Color = T.line[2].clone();
-  @property({ type: Color })
+  @property
   public stepFill: Color = T.surface[3].clone();
-  @property({ type: Color })
+  @property
   public stepText: Color = T.text[3].clone();
-  @property({ type: Color })
+  @property
   public stepFillSelected: Color = T.gold[3].clone();
-  @property({ type: Color })
+  @property
   public stepTextSelected: Color = T.text.onGold.clone();
   @property
   public radius: number = T.radius.r2;
