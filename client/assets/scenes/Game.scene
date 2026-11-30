@@ -322,6 +322,18 @@
       "__uuid__": "88e73bad-b64f-4474-bc85-76be2b53f35a",
       "__expectedType__": "cc.Prefab"
     },
+    "autoFightButtonPrefab": {
+      "__uuid__": "392dc1ae-7079-4d98-afbd-775f9757a285",
+      "__expectedType__": "cc.Prefab"
+    },
+    "autoBattleTipPrefab": {
+      "__uuid__": "d1ad9b7d-e8cb-4f46-a23c-2dba9c095155",
+      "__expectedType__": "cc.Prefab"
+    },
+    "routeLinePrefab": {
+      "__uuid__": "b0b45ec1-b01d-4593-a28e-d51131c42d9d",
+      "__expectedType__": "cc.Prefab"
+    },
     "dialogFramePrefab": {
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"
