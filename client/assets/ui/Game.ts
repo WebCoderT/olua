@@ -37,6 +37,8 @@ import QuestBody from "./components/dialogs/QuestBody";
 import QuestDetailBody from "./components/dialogs/QuestDetailBody";
 import PartyBody from "./components/dialogs/PartyBody";
 import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
+import SocialBody from "./components/dialogs/SocialBody";
+import GuildBody from "./components/dialogs/GuildBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -382,6 +384,21 @@ export class Game extends Component {
   announcementBoardDialogPrefab: Prefab | null = null;
 
   /**
+   * 社交弹窗**本体** prefab（#1620 批 4c）：五枚页签 + 五块页容器（好友 / 敌人 / 附近 /
+   * 黑名单四页的段落标题、滚动视口、输入槽、底部小键）。行仍运行时生成，
+   * 「帮会」页内容由 `guildPanelPrefab` 填。start 时注入给 SocialBody。
+   */
+  @property({ type: Prefab })
+  socialDialogPrefab: Prefab | null = null;
+
+  /**
+   * 帮会页**本体** prefab（#1620 批 4c）：内嵌在社交窗「帮会」页，未加入 / 已加入两形态。
+   * 帮会行 / 成员 / 待审批行仍运行时生成。start 时注入给 GuildBody。
+   */
+  @property({ type: Prefab })
+  guildPanelPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -524,6 +541,9 @@ export class Game extends Component {
     // 队伍 + 公告板（#1617 批 4b）：页签 / 小结 / 底部三键 / 右栏详情在 prefab，行与条目仍运行时生成
     PartyBody.setPrefab(this.partyDialogPrefab);
     AnnouncementBoardBody.setPrefab(this.announcementBoardDialogPrefab);
+    // 社交 + 帮会页（#1620 批 4c）：页签 / 页容器 / 静态件在 prefab，行与帮会页内容仍运行时生成
+    SocialBody.setPrefab(this.socialDialogPrefab);
+    GuildBody.setPrefab(this.guildPanelPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
