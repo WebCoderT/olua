@@ -30,6 +30,10 @@
   脚本里包一层 `expect(名称, 条件)` 再写。同类坑：`@property({type: Label})` 在 prefab 里序列化的是**组件引用**（`objs[ref].node` 才是节点）。
 - 锁格式不锁数值 · 显示效果不写断言 · 血量类数「比上次低」次数 · 时序别赌 wall-clock · 改日志格式全仓搜测试文案 ·
   **改 src 先 build**（e2e-all 不自己 build）· 红时先读服务端日志。
+- **跑 e2e 前先 `rm -rf server/dist && make server-build`**：`tsc` 不删「源文件已删」的旧产物，残留的
+  `dist/config/config-snapshot.js` 会让 guard 读到 #1520 之前那套 `BACKUP_*` 白名单**假红**（282/283）。CI 干净检出从不暴露。
+- **主仓 `make ci-static` 与 CI 不同形态**：`audit-resource-refs` 读 `server/data/olua.db`（无库整段跳过），
+  本地 dev 库存在时会报「库内时装 / 材料图标断链」——本地数据漂移，**worktree 无库才是 CI 形态**，别为它补素材。
 - 出厂没有的刷怪区必须在起服后、首次进图前插（#1084，自举会灌 config-sync.sql 抹掉预插行）。
 - 延迟类指标只打印分位数不设阈值（#1043）。
 - 「只有新加的没声音/图片」先查产物新旧（#1301）：`resources/config.json` 映射 + `assets/main/index.js` 调用点两样缺 → 产物旧，重新构建。
