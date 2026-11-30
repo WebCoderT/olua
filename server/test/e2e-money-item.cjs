@@ -328,7 +328,7 @@ const BIND_ROW_50 = seedOf("bindGold", 50);
     checkEqual(createdItem.code, 0, "只填货币 + 面值就能建", createdItem.message);
     checkEqual(createdItem.data.id, "money_bind_gold_8888", "id 按「货币 + 面值」派生");
     checkEqual(createdItem.data.label, "绑定元宝（8888）", "名称缺省 = 货币中文名（面值）");
-    checkEqual(createdItem.data.icon, "item/currency/bind-gold-8888", "图标路径按资源命名纪律派生");
+    checkEqual(createdItem.data.icon, "item/currency/gold-8888", "图标路径按资源命名纪律派生（磁盘实为 gold-*）");
     checkEqual(createdItem.data.maxStack, 999, "叠加上限缺省 999");
     checkEqual(createdItem.data.sellPrice, 0, "售价缺省 0（不可出售）");
     const afterCreate = await api(baseUrl, "GET", "admin/money-items?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });

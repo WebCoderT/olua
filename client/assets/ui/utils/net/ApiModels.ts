@@ -5554,7 +5554,7 @@ export type MoneyItem = {
    */
   description: string;
   /**
-   * 图标资源路径（resources 相对路径，如 item/currency/bind-gold-10）
+   * 图标资源路径（resources 相对路径，如 item/currency/gold-10）
    */
   icon: string;
   /**
