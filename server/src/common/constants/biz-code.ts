@@ -341,7 +341,7 @@ export const BizCode = {
   DRUG_NOT_FOUND: 50017,
   /** 物品不存在（id 清单由客户端配置 seed 固定，不可增删行） */
   ITEM_NOT_FOUND: 50018,
-  /** 怪物不存在（key 清单由客户端配置 seed 固定，不可增删行） */
+  /** 怪物不存在（#1522 起 key 可由运营新建，但「查不到」仍是这个码） */
   MONSTER_NOT_FOUND: 50019,
   /** NPC 不存在（#1379 起 id 可由运营自建议，但「查不到」仍是这个码） */
   NPC_NOT_FOUND: 50020,
@@ -349,6 +349,14 @@ export const BizCode = {
   NPC_ID_EXISTS: 50048,
   /** NPC 还被地图点位 / 任务引用，不能删（先清引用） */
   NPC_IN_USE: 50049,
+  /**
+   * 怪物还被刷怪区 / 击杀任务引用，不能删（#1522）
+   *
+   * 与 `NPC_IN_USE` / `MAP_IN_USE` 同一口径：不连带删外部引用、不留悬空 key，
+   * 消息里点名是哪些表在引用。掉落行 / 技能挂载 / 表现行属附属数据，删除时连带清掉。
+   * 世界实例不查（分区运行时投影，配置域跨区读违反区边界守点）—— 见 `removeMonsterAdmin`。
+   */
+  MONSTER_IN_USE: 50056,
   /** 商城商品不在上架清单（#758 起商品 = 运营手动上架的装备变体，清单在 `mall_goods` 表） */
   MALL_GOOD_NOT_FOUND: 50021,
   /** 商城分类不存在（分类由运营自建，id 在 `mall_categories`） */

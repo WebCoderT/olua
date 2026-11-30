@@ -1439,10 +1439,46 @@ async function main() {
       },
     });
     checkEqual(behaviorRestored.body?.data?.presentation?.moveSpeed, presentationSeed1.moveSpeed, "行为参数已复原成种子值");
-    const postMonster = await api(base, "POST", "/api/admin/monsters", { token, body: { id: "999" } });
-    checkEqual(postMonster.status, 404, "POST 怪物 → 404（路由不存在）");
-    const deleteMonster = await api(base, "DELETE", "/api/admin/monsters/1", { token });
-    checkEqual(deleteMonster.status, 404, "DELETE 怪物 → 404（路由不存在）");
+
+    // #1522： monsters 可新建 / 删除。新建时 key 由服务端续号，表现行一并建出来
+    // （资源路径按 key 推导、几何 0 待生成器、行为出厂默认），掉落行不自动建。
+    const createdMonster = await api(base, "POST", "/api/admin/monsters", {
+      token,
+      body: {
+        label: "e2e 新建怪",
+        tier: "normal",
+        level: 1,
+        maxHp: 10,
+        attributes: {
+          physicalAttack: { min: 1, max: 2 },
+          magicAttack: { min: 0, max: 0 },
+          taoistAttack: { min: 0, max: 0 },
+          physicalDefense: { min: 0, max: 0 },
+          magicDefense: { min: 0, max: 0 },
+          taoistDefense: { min: 0, max: 0 },
+        },
+      },
+    });
+    checkEqual(createdMonster.status, 201, "新建怪物 → 201");
+    const createdMonsterId = String(createdMonster.body?.data?.id ?? "");
+    check(/^\d+$/.test(createdMonsterId), "key 自动续号（纯数字）", createdMonsterId);
+    checkEqual(
+      createdMonster.body?.data?.presentation?.out,
+      `monster/out/${createdMonsterId}`,
+      "表现行按 key 推导资源路径",
+    );
+    checkEqual(createdMonster.body?.data?.presentation?.contentSize?.width, 0, "几何列先写 0（待几何生成器实测）");
+    checkEqual(createdMonster.body?.data?.drop, null, "新建怪不自动建掉落行（走兜底掉落）");
+
+    const deleteCreatedMonster = await api(base, "DELETE", `/api/admin/monsters/${createdMonsterId}`, { token });
+    checkEqual(deleteCreatedMonster.status, 200, "删除无外部引用的怪 → 200");
+    checkEqual(deleteCreatedMonster.body?.data?.id, createdMonsterId, "返回被删掉的那一行");
+    const monsterGone = await api(base, "GET", `/api/admin/monsters?keyword=${createdMonsterId}`, { token });
+    checkEqual(monsterGone.body?.data?.total, 0, "删除后列表里查不到");
+    const deleteMonsterAgain = await api(base, "DELETE", `/api/admin/monsters/${createdMonsterId}`, { token });
+    checkEqual(deleteMonsterAgain.status, 404, "再删一次 → 404（50019）");
+    checkEqual(deleteMonsterAgain.body?.code, 50019, "→ 50019（怪物不存在）");
+
     const viewerMonsterRead = await api(base, "GET", "/api/admin/monsters", { token: viewerToken, zoneId: ADMIN_ZONE });
     checkEqual(viewerMonsterRead.body?.code, 0, "观察员能看怪物配置");
     const viewerMonsterWrite = await api(base, "PATCH", "/api/admin/monsters/1", { token: viewerToken, zoneId: ADMIN_ZONE, body: { maxHp: 1 } });
