@@ -120,16 +120,18 @@ function ResourcePickers({
       </div>
     );
   }
+  // 当前选中的目录（可能还没选）—— 用来在保存之前就把「会量到什么」摆出来
+  const picked = resources.outDirs.find((item) => item.dir === dir) ?? null;
   return (
     <>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="外观素材目录（monster/out）" hint="目录名不必等于 key；素材是美术给的目录">
+        <Field label="外观素材目录（monster/out）" hint="目录名不必等于 key；尺寸是服务端从 stand 图集量出来的">
           <Select value={dir} onChange={(event) => onDir(event.target.value)}>
             <option value="">请选择</option>
             {resources.outDirs.map((item) => (
               <option key={item.dir} value={item.dir}>
                 {item.dir}
-                {item.standReady ? "" : "（缺 stand.plist，量不出几何）"}
+                {item.geometry ? ` · ${item.geometry.width}×${item.geometry.height}` : `（${item.geometryNote || "量不出几何"}）`}
                 {item.usedBy.length > 0 ? ` · 已被 ${item.usedBy.join(" / ")} 使用` : ""}
               </option>
             ))}
@@ -147,6 +149,20 @@ function ResourcePickers({
           </Select>
         </Field>
       </div>
+      {picked ? (
+        picked.geometry ? (
+          <p className="mt-2 rounded-lg border border-jade/40 bg-jade/10 px-3 py-2 text-xs text-jade-hi">
+            这套素材量到身体 <b>{picked.geometry.width} × {picked.geometry.height}</b>（偏移{" "}
+            {picked.geometry.offsetX}, {picked.geometry.offsetY}）—— 保存时自动写入，碰撞盒、点选与头顶血条都按它定位。
+          </p>
+        ) : (
+          <p className="mt-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn-hi">
+            这套素材量不出几何：{picked.geometryNote || "图集里没有基准帧"}。可以先保存（身体尺寸记 0），
+            补上 <code className="mx-1">stand/stand.plist</code> 后回来点「重算几何」。
+            <b>量出来之前这只怪在地图上点不中、血条贴在脚下。</b>
+          </p>
+        )
+      ) : null}
       {resources.outDirs.length === 0 ? (
         <p className="mt-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn-hi">
           `monster/out/` 下一个目录都没有 —— 先把素材放进资源根的 monster/out/（线上是 compose 挂进来的
@@ -181,11 +197,11 @@ function Section({ title, note, children }: { title: string; note?: string; chil
  *
  * **素材目录单独选**（#1542）：下拉数据来自 `GET /admin/monsters/resources`（打开弹窗时现扫
  * `monster/out/` 与 `monster/icon/`），**目录名与 key 无关** —— 素材是美术给的，key 是服务端续的号。
- * 换目录会让几何（偏移 / 身体尺寸）作废，服务端会把四列清零，要重跑
- * `client/tools/gen-monster-config.cjs` 才量得回来。
+ * **几何跟着素材自动量**（#1556）：提交目录时服务端解析 `stand/stand.plist` 基准帧写四列，
+ * 不用运营填、也不用额外跑生成器；素材返工后点「按当前素材重算几何」。
  *
  * **新建模式（#1522）**：key 由服务端续号分配，所以摆基础段 + **素材段**（目录必选，
- * 图标缺省跟随同名）；行为参数与几何由服务端建行时给默认值 —— 建完再回来调。
+ * 图标缺省跟随同名）；行为参数由服务端建行时给默认值，几何在选目录时就算好 —— 建完就是能用的怪。
  *
  * 生效时间三档写进 hint：基础数值即时、行为参数 ≤1 秒（AI 缓存 TTL）、画面表现要重进地图。
  * 校验分工：区间交叉 / 数值区间在这里做即时提示，权威在服务端（DTO 校验 + 40000 / 50019 / 50038）。
@@ -224,6 +240,20 @@ function MonsterEditDialog({
   /** 选中的素材目录名 / 图标（"" = 图标跟随目录同名，换目录时自动跟着变） */
   const [resourceDir, setResourceDir] = useState("");
   const [iconChoice, setIconChoice] = useState("");
+  /**
+   * 弹窗里展示的几何（#1556）
+   *
+   * 初值 = 库里的值；「重算几何」成功后换成本次量到的新值。单独存一份是因为
+   * `initial` 是打开弹窗那一刻的快照 —— 不存这份，重算完界面还显示旧数字。
+   */
+  const [geometryView, setGeometryView] = useState<{
+    offsetX: number;
+    offsetY: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const [recalcing, setRecalcing] = useState(false);
+  const [recalcError, setRecalcError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -247,6 +277,18 @@ function MonsterEditDialog({
     const initialIcon = presentation ? resourceTail(presentation.icon) : "";
     setResourceDir(initialDir);
     setIconChoice(initialIcon && initialIcon !== initialDir ? initialIcon : "");
+    setGeometryView(
+      presentation
+        ? {
+            offsetX: presentation.outOffset.x,
+            offsetY: presentation.outOffset.y,
+            width: presentation.contentSize.width,
+            height: presentation.contentSize.height,
+          }
+        : null,
+    );
+    setRecalcing(false);
+    setRecalcError(null);
     setSubmitting(false);
   }, [open, initial, mode]);
 
@@ -305,6 +347,39 @@ function MonsterEditDialog({
     (!behaviorEditable || (detectValid && moveValid && rateProblems.length === 0)) &&
     !submitting;
 
+  /**
+   * 重算几何（#1556）：把当前目录再提交一次，服务端按图集基准帧重新量四列
+   *
+   * 独立于「保存」：素材返工（美术重导图集）后不需要改任何字段，点这里就好；
+   * 只提交 `presentation.resourceDir`，不碰表单里其它未保存的改动。
+   * 保存本身也会重量（换目录时），这个按钮是给「目录没变但素材变了」用的。
+   */
+  const recalcGeometry = async () => {
+    if (!initial || !resourceDir) return;
+    setRecalcing(true);
+    setRecalcError(null);
+    try {
+      const updated = await monstersApi.update(initial.id, { presentation: { resourceDir } });
+      const next = updated.presentation;
+      if (!next) return;
+      setGeometryView({
+        offsetX: next.outOffset.x,
+        offsetY: next.outOffset.y,
+        width: next.contentSize.width,
+        height: next.contentSize.height,
+      });
+      if (next.contentSize.width > 0) {
+        toastSuccess(`已按素材重量：身体 ${next.contentSize.width} × ${next.contentSize.height}`);
+      } else {
+        setRecalcError("这套素材量不出几何 —— 检查 stand/stand.plist 与基准帧 d4_00.png");
+      }
+    } catch (error) {
+      setRecalcError(error instanceof Error ? error.message : "重算几何失败");
+    } finally {
+      setRecalcing(false);
+    }
+  };
+
   const submit = async () => {
     setSubmitting(true);
     /** 只把填了的动作写进覆盖表；一个都没填 = 空对象 = 清空回客户端默认 */
@@ -338,10 +413,10 @@ function MonsterEditDialog({
         };
         /**
          * 资源段（#1542）只在**真需要改**时才带上：
-         * - 目录变了 → 传（服务端会校验它在清单里，并清零几何）；
+         * - 目录变了 → 传（服务端会校验它在清单里，并按新素材重量几何，#1556）；
          * - 图标从「自定义」改回「跟随」→ 目录值不变地传一次（服务端把 icon 写成目录名）；
          * - 其余情况**一个字段都不传**：素材目录可能已经被部署侧移走，只改行为参数时
-         *   不该因为「清单里没有这个目录」被 400 挡住。
+         *   不该因为「清单里没有这个目录」被 400 挡住。素材返工要重量几何时用上面那个按钮。
          */
         if (resourceDir && (resourceDir !== initialDir || (!iconChoice && initialIcon !== initialDir))) {
           presentationPatch.resourceDir = resourceDir;
@@ -363,9 +438,9 @@ function MonsterEditDialog({
         creating ? (
           <>
             key 由服务端分配（当前最大数字 key + 1），<b>与素材目录无关</b> —— 目录在下面单独选，
-            素材是美术给的名字。<span className="text-warn-hi">几何列先写 0</span>：跑一次
-            <code className="mx-1 text-ink-3">node client/tools/gen-monster-config.cjs</code>
-            才量得出身体尺寸，量之前地图上点不中它。
+            素材是美术给的名字。<span className="text-ink-3">身体尺寸与偏移会在保存时按选中的素材自动量</span>
+            （#1556：解析 <code className="mx-1 text-ink-3">stand/stand.plist</code> 基准帧），
+            素材缺 stand 图集时记 0 —— 那种情况下方会给提示。
           </>
         ) : (
           <>
@@ -506,7 +581,7 @@ function MonsterEditDialog({
             )}
           </Section>
 
-          <Section title="资源与几何" note="素材目录可换；偏移与身体尺寸是实测值，只读">
+          <Section title="资源与几何" note="素材目录可换；偏移与身体尺寸保存时按素材自动量，不用手填">
             {presentation ? (
               <>
                 <ResourcePickers
@@ -519,10 +594,9 @@ function MonsterEditDialog({
                 />
                 {resourceDir !== initialDir ? (
                   <div className="mt-3">
-                    <Notice tone="warn" title="换目录会让几何作废">
-                      保存后偏移与身体尺寸清零 —— 换一套图，旧几何对新素材就是错的。要重跑
-                      <code className="mx-1 text-ink-2">node client/tools/gen-monster-config.cjs</code>
-                      才量得回来，<b>量之前这只怪在地图上点不中</b>。
+                    <Notice tone="jade" title="保存后按新素材重量几何">
+                      换一套图，偏移与身体尺寸跟着新素材的 <code className="mx-1">stand</code> 图集走 ——
+                      不需要额外操作（#1556：服务端在保存时解析基准帧写入）。
                     </Notice>
                   </div>
                 ) : null}
@@ -530,13 +604,13 @@ function MonsterEditDialog({
                   <div>
                     <dt className="text-ink-5">摆放偏移</dt>
                     <dd className="font-mono text-ink-3">
-                      {presentation.outOffset.x}, {presentation.outOffset.y}
+                      {geometryView ? `${geometryView.offsetX}, ${geometryView.offsetY}` : "—"}
                     </dd>
                   </div>
                   <div>
                     <dt className="text-ink-5">身体尺寸</dt>
                     <dd className="font-mono text-ink-3">
-                      {presentation.contentSize.width} × {presentation.contentSize.height}
+                      {geometryView ? `${geometryView.width} × ${geometryView.height}` : "—"}
                     </dd>
                   </div>
                   <div className="col-span-2">
@@ -546,10 +620,33 @@ function MonsterEditDialog({
                     </dd>
                   </div>
                 </dl>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    disabled={recalcing || !resourceDir}
+                    onClick={() => void recalcGeometry()}
+                  >
+                    {recalcing ? "正在重量…" : "按当前素材重算几何"}
+                  </Button>
+                  <span className="text-[11px] text-ink-5">
+                    素材返工（美术重导图集）后点这里；日常换目录保存时已自动量。
+                  </span>
+                </div>
+                {recalcError ? (
+                  <p className="mt-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn-hi">
+                    {recalcError}
+                  </p>
+                ) : null}
+                {geometryView && geometryView.width === 0 ? (
+                  <p className="mt-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn-hi">
+                    身体尺寸是 0：这套素材量不出来（缺 <code className="mx-1">stand/stand.plist</code> 或基准帧）。
+                    <b>量出来之前这只怪在地图上点不中、头顶血条贴在脚下。</b>
+                  </p>
+                ) : null}
               </>
             ) : (
               <p className="rounded-lg border border-line bg-surface-0/40 px-3 py-2 text-xs text-ink-5">
-                没有资源表现行（地图上这只怪会画不出来，直到跑几何生成器）。
+                没有资源表现行（地图上这只怪会画不出来）。
               </p>
             )}
           </Section>
@@ -784,7 +881,7 @@ function MonsterSkillsDialog({
  * 一张怪的数据分两处：`monsters`（数值 / 定位 / 名称，改完即时生效）与
  * `monster_presentation`（**素材目录 + 行为**可改、几何只读）；两段都在编辑弹窗里。
  * **素材目录单独选**（#1542）：从资源根 `monster/out/` 的扫盘清单里挑，**目录名与 key 无关**；
- * 换目录会让几何作废（服务端清零），要重跑 `node client/tools/gen-monster-config.cjs`。
+ * 换目录后服务端按新素材重量几何（#1556），不用额外跑生成器。
  * 技能挂载（#372）与每怪掉落（#584）各一个弹窗，都是整份替换 —— 掉落在这一页就能改，
  * 不需要再去「掉落配置」页对着 key 找同一只怪。
  * 写操作要 `gameConfig:write`。
@@ -902,16 +999,18 @@ export function MonstersPage() {
   };
 
   /**
-   * 新建：key 由服务端续号分配，表现行同时建好（资源路径按 key 推导、几何 0）
+   * 新建：key 由服务端续号分配，表现行同时建好（资源路径 = 选中的素材目录、几何已按素材量好）
    *
-   * 提示里点名「跑几何生成器」—— 不跑的话这只怪在地图上身体尺寸 0、点不中，
-   * 运营很容易以为「建了但没生效」。
+   * #1556 起不需要事后跑生成器 —— 提示里直接报量到的身体尺寸，运营能立刻判断
+   * 素材是否正常（量不出来时会是 0×0，那句话会点出来）。
    */
   const submitCreate = async (value: UpdateMonster | CreateMonster): Promise<boolean> => {
     try {
       const created = await monstersApi.create(value as CreateMonster);
+      const size = created.presentation?.contentSize;
+      const shape = size && size.width > 0 ? `身体 ${size.width}×${size.height}` : "身体尺寸量不出来（素材缺 stand 图集）";
       toastSuccess(
-        `怪物「${created.id} · ${created.label}」已新建（素材目录 ${created.presentation?.out ?? "—"}）；跑一次几何生成器量出身体尺寸，再把 key ${created.id} 放进刷怪区`,
+        `怪物「${created.id} · ${created.label}」已新建（素材目录 ${created.presentation?.out ?? "—"}，${shape}）；把 key ${created.id} 放进刷怪区就能用`,
       );
       setCreating(false);
       await load();
@@ -942,8 +1041,8 @@ export function MonstersPage() {
         description={<>出厂 220 只由 seed 落库；可以新建（key 自动续号）与删除（有刷怪区 / 击杀任务引用会被拒绝）。
             数值与定位改完即时生效；<span className="text-ink-3">是否主动攻击 / 检测范围 / 移动速度 / 动作速度</span>
             也在编辑弹窗里（服务端 AI ≤1 秒生效，画面表现要重进地图）。
-            <span className="text-ink-3">素材目录单独选，目录名与 key 无关</span>；偏移与身体尺寸是素材实测值，
-            只读，换目录或新建后要跑一次几何生成器才有身体尺寸。<span className="text-ink-3">死后掉什么就在这一页改</span>（
+            <span className="text-ink-3">素材目录单独选，目录名与 key 无关</span>；偏移与身体尺寸按素材自动量
+            （解析 stand 图集基准帧，不用手填；素材返工后在弹窗里点「重算几何」）。<span className="text-ink-3">死后掉什么就在这一页改</span>（
             引用具名表 / 内联条目池 / 清空走兜底，三选一，服务端抽表并入包）。</>}
         actions={
           <Button disabled={!canWrite} onClick={() => setCreating(true)}>
@@ -1034,7 +1133,7 @@ export function MonstersPage() {
                       ) : (
                         <span className="text-xs text-ink-5">无表现行</span>
                       )}
-                      {!measured ? <Badge tone="warn">待量几何</Badge> : null}
+                      {!measured ? <Badge tone="warn">几何未知</Badge> : null}
                     </div>
                   </td>
                   <td className={tdClass}>{item.level}</td>

@@ -49,8 +49,10 @@ export class AdminMonsterController {
       "传了清单里没有的目录 → 400，消息里会列出可选目录。`icon` 不传 = 用 `resourceDir` 同名图标。\n\n" +
       "**表现行是自动建的**：\n" +
       "- `out` = `monster/out/<resourceDir>`、`icon` = `monster/icon/<icon 或 resourceDir>`。\n" +
-      "- 几何列（偏移 / 身体尺寸）先写 0：跑一次 `node client/tools/gen-monster-config.cjs`\n" +
-      "  才量得出来（它按表现行遍历图集）。**量之前这只怪在地图上是 0 尺寸、点不中**。\n" +
+      "- **几何列（偏移 / 身体尺寸）在同一个动作里量好**（#1556）：解析该目录 `stand` 图集的基准帧\n" +
+      "  `d4_00.png`，`contentSize` = `spriteSize`、`offset` = `-spriteOffset` —— 建完就是能用的怪。\n" +
+      "  素材缺 `stand/stand.plist` 或基准帧时四列写 0（**这种怪在地图上是 0 尺寸、点不中**），\n" +
+      "  但建怪不会失败：素材可以先缺后补，补好后在编辑弹窗点「重算几何」。\n" +
       "- 行为参数给出厂默认：移动 80 / 检测 150 / `aggressive` 只对 boss 置真 / 动作速度不覆盖。\n" +
       "- 掉落行**不自动建**：没有行 = 走兜底掉落，与出厂语义一致。\n\n" +
       "建完在「地图管理」把它放进刷怪区，客户端下次进图由快照取到。",
@@ -125,8 +127,9 @@ export class AdminMonsterController {
       "stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n" +
       "**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n" +
       "- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n" +
-      "  **换目录会把几何四列清零**（旧偏移 / 身体尺寸对新素材是错的，留着会让碰撞盒错位），\n" +
-      "  要重跑 `node client/tools/gen-monster-config.cjs` 才量得回来。\n" +
+      "  **提交它就重算几何**（#1556）：服务端解析新目录的 `stand` 图集基准帧，把四列一起写好 ——\n" +
+      "  素材返工（同一个目录再提交一次）也走这条路，不需要另跑脚本。\n" +
+      "  量不出来（缺 stand 图集 / 基准帧）时四列写 0 并照常成功；原因看 `GET resources` 的 `geometryNote`。\n" +
       "- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n" +
       "- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n" +
       "- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n" +

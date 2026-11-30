@@ -10553,7 +10553,7 @@
     },
     "/admin/monsters": {
       "post": {
-        "description": "运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配\n（库为空时是 1），同一个事务里算号 + 插 `monsters` 行 + 插 `monster_presentation` 行。\n\n**素材目录必填**（`resourceDir`，#1542）：从 `GET /admin/monsters/resources` 的 `outDirs`\n里选一个目录名 —— **目录名不必等于 key**（素材目录是美术给的，key 是这里续号分配的）。\n传了清单里没有的目录 → 400，消息里会列出可选目录。`icon` 不传 = 用 `resourceDir` 同名图标。\n\n**表现行是自动建的**：\n- `out` = `monster/out/<resourceDir>`、`icon` = `monster/icon/<icon 或 resourceDir>`。\n- 几何列（偏移 / 身体尺寸）先写 0：跑一次 `node client/tools/gen-monster-config.cjs`\n  才量得出来（它按表现行遍历图集）。**量之前这只怪在地图上是 0 尺寸、点不中**。\n- 行为参数给出厂默认：移动 80 / 检测 150 / `aggressive` 只对 boss 置真 / 动作速度不覆盖。\n- 掉落行**不自动建**：没有行 = 走兜底掉落，与出厂语义一致。\n\n建完在「地图管理」把它放进刷怪区，客户端下次进图由快照取到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配\n（库为空时是 1），同一个事务里算号 + 插 `monsters` 行 + 插 `monster_presentation` 行。\n\n**素材目录必填**（`resourceDir`，#1542）：从 `GET /admin/monsters/resources` 的 `outDirs`\n里选一个目录名 —— **目录名不必等于 key**（素材目录是美术给的，key 是这里续号分配的）。\n传了清单里没有的目录 → 400，消息里会列出可选目录。`icon` 不传 = 用 `resourceDir` 同名图标。\n\n**表现行是自动建的**：\n- `out` = `monster/out/<resourceDir>`、`icon` = `monster/icon/<icon 或 resourceDir>`。\n- **几何列（偏移 / 身体尺寸）在同一个动作里量好**（#1556）：解析该目录 `stand` 图集的基准帧\n  `d4_00.png`，`contentSize` = `spriteSize`、`offset` = `-spriteOffset` —— 建完就是能用的怪。\n  素材缺 `stand/stand.plist` 或基准帧时四列写 0（**这种怪在地图上是 0 尺寸、点不中**），\n  但建怪不会失败：素材可以先缺后补，补好后在编辑弹窗点「重算几何」。\n- 行为参数给出厂默认：移动 80 / 检测 150 / `aggressive` 只对 boss 置真 / 动作速度不覆盖。\n- 掉落行**不自动建**：没有行 = 走兜底掉落，与出厂语义一致。\n\n建完在「地图管理」把它放进刷怪区，客户端下次进图由快照取到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonster.create",
         "parameters": [],
         "requestBody": {
@@ -10773,7 +10773,7 @@
     },
     "/admin/monsters/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n**基础数值与定位**（落在 `monsters` 表，改完即时生效 —— 世界播种与伤害结算直读它）：\n- `label`：名称（头顶名牌）。\n- `level`：显示用元数据，改它**不会**重算战斗数值。\n- `maxHp`：生命上限（已展开值，≥1）。已活着的世界实例沿用出生时的值，重生后用新值。\n- `attributes`：六项攻防区间，**整份提交、整份替换**（0 ≤ min ≤ max）。\n- `tier`：定位 normal / elite / boss。**不**重算已展开的血量 / 攻防，但决定 BOSS 判定（击杀 BOSS 才发的邮件读它）；掉落不随它变（看 `monster_drops` 那张表）。\n\n**行为参数**（落在 `monster_presentation` 表，服务端 AI 有 1 秒缓存 → 最迟 1 秒生效）：\n- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n  **换目录会把几何四列清零**（旧偏移 / 身体尺寸对新素材是错的，留着会让碰撞盒错位），\n  要重跑 `node client/tools/gen-monster-config.cjs` 才量得回来。\n- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n**基础数值与定位**（落在 `monsters` 表，改完即时生效 —— 世界播种与伤害结算直读它）：\n- `label`：名称（头顶名牌）。\n- `level`：显示用元数据，改它**不会**重算战斗数值。\n- `maxHp`：生命上限（已展开值，≥1）。已活着的世界实例沿用出生时的值，重生后用新值。\n- `attributes`：六项攻防区间，**整份提交、整份替换**（0 ≤ min ≤ max）。\n- `tier`：定位 normal / elite / boss。**不**重算已展开的血量 / 攻防，但决定 BOSS 判定（击杀 BOSS 才发的邮件读它）；掉落不随它变（看 `monster_drops` 那张表）。\n\n**行为参数**（落在 `monster_presentation` 表，服务端 AI 有 1 秒缓存 → 最迟 1 秒生效）：\n- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n  **提交它就重算几何**（#1556）：服务端解析新目录的 `stand` 图集基准帧，把四列一起写好 ——\n  素材返工（同一个目录再提交一次）也走这条路，不需要另跑脚本。\n  量不出来（缺 stand 图集 / 基准帧）时四列写 0 并照常成功；原因看 `GET resources` 的 `geometryNote`。\n- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonster.update",
         "parameters": [
           {
@@ -30317,6 +30317,33 @@
           "list"
         ]
       },
+      "MonsterGeometryDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number",
+            "description": "可见身体宽（像素，= 基准帧 spriteSize[0]）"
+          },
+          "height": {
+            "type": "number",
+            "description": "可见身体高（像素，= 基准帧 spriteSize[1]）"
+          },
+          "offsetX": {
+            "type": "number",
+            "description": "外观偏移 X（= -spriteOffset[0]），外观节点按它回摆"
+          },
+          "offsetY": {
+            "type": "number",
+            "description": "外观偏移 Y（= -spriteOffset[1]）"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "offsetX",
+          "offsetY"
+        ]
+      },
       "MonsterResourceDirDto": {
         "type": "object",
         "properties": {
@@ -30333,7 +30360,21 @@
           },
           "standReady": {
             "type": "boolean",
-            "description": "有没有 `stand/stand.plist` —— 没有就量不出几何（gen-monster-config 找不到基准帧）"
+            "description": "有没有 `stand/stand.plist` —— 没有就一定量不出几何（几何由服务端解析它的基准帧算出，#1556）"
+          },
+          "geometry": {
+            "description": "这套素材量到的可见身体尺寸（`stand` 基准帧的 spriteSize；#1556 起服务端在选目录时自动量并落库）。量不出来时为 null，原因见 geometryNote",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MonsterGeometryDto"
+              }
+            ]
+          },
+          "geometryNote": {
+            "type": "string",
+            "description": "量不出几何的原因（几何正常时为空串）。常见：缺 stand/stand.plist、图集里没有基准帧 d4_00.png"
           },
           "usedBy": {
             "description": "库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）",
@@ -30347,6 +30388,8 @@
           "dir",
           "actions",
           "standReady",
+          "geometry",
+          "geometryNote",
           "usedBy"
         ]
       },
@@ -30427,7 +30470,7 @@
           },
           "resourceDir": {
             "type": "string",
-            "description": "外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；换成另一个目录会把几何四列清零（旧几何对新素材是错的），要重跑 `client/tools/gen-monster-config.cjs` 才量得出身体尺寸。不传则不改",
+            "description": "外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；提交时服务端会解析该目录 `stand` 图集的基准帧，把几何四列一起量好写好（#1556）。把同一个目录再提交一次 = 素材返工后重量几何。不传则不改",
             "maxLength": 64
           },
           "icon": {

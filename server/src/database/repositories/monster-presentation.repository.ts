@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
-import { MonsterBehaviorRow, MonsterPresentationRow, MonsterResourceRow } from "../rows";
+import { MonsterBehaviorRow, MonsterGeometry, MonsterPresentationRow, MonsterResourceRow } from "../rows";
 
 /**
  * 怪物表现 / 资源（`monster_presentation` 表，#655）
@@ -12,8 +12,9 @@ import { MonsterBehaviorRow, MonsterPresentationRow, MonsterResourceRow } from "
  * ⚠️ **三类列、三个写者**：
  * - **资源路径**（`icon` / `out`）= 运营选择（#1542）→ `updateResource` 写，
  *   管理端 PATCH /admin/monsters/:id 的 `presentation.resourceDir` / `.icon` 是唯一入口；
- * - **几何**（`out_offset_*` / `content_*`）= 素材事实 → 只有生成器写
- *   （`gen-monster-config.cjs` 直接对这几列 `UPDATE`，不走仓储）；
+ * - **几何**（`out_offset_*` / `content_*`）= 素材事实 → **服务端量出来**（#1556）：
+ *   提交素材目录时解析图集基准帧，与资源路径同一条 `updateResource` 写入；
+ *   `gen-monster-config.cjs` 降级为批量重算 / 对账（它对这几列直接 `UPDATE`，不走仓储）；
  * - **行为**（`aggressive` / `detect_range` / `move_speed` / `speed_rate`）= 运营旋钮 →
  *   `updateBehavior` 写，管理端 PATCH /admin/monsters/:id 是唯一入口。
  *
@@ -46,23 +47,35 @@ export class MonsterPresentationRepository {
   /**
    * 换素材目录 / 图标（#1542，管理端的唯一写口）
    *
-   * `resetGeometry` 为真时把四列几何一起清零：换了图集，旧的偏移与身体尺寸对新素材就是错的
-   * —— 留着比清零更糟（碰撞盒错位、头顶血条飘走、点击判定落在旧身体上）。清零后管理端
-   * 「待量几何」badge 会出现，逼运营重跑 `gen-monster-config.cjs`。
+   * `geometry` 是**这次量到的值**（#1556，`measureMonsterGeometry` 从图集基准帧算出）：
+   * - 非 null → 四列跟着 icon/out 一起写。提交了目录就来一份新值 —— 换目录是「量新素材」，
+   *   目录没变而再次提交是「素材返工后点重算几何」，同一条路。
+   * - **null → 只写 icon/out，几何一列不动**：只换图标时图标与图集无关（#1542）。
    *
-   * **只换图标时传 false**：图标只是后台识别图，与图集几何无关，不该顺手把身体尺寸抹掉。
-   * 这个判断刻意做成显式参数而不是「调用方传 0 进来」—— 传 0 的写法会让「只换图标」
-   * 也很容易跟着把几何清掉，而且 SQL 里看不出意图。
+   * 「量不出来」写的是全 0（调用方构造），不是保留旧值：旧值属于另一套素材，留着就是错的
+   * 碰撞盒 / 飘走的血条。0 在消费侧本来就有「尺寸未知」的兜底语义。
+   *
+   * 参数做成 `MonsterGeometry | null` 而不是四个裸数字：`null` 与「全 0」是两件事
+   * （不动 vs 清零），用类型把意图写在签名上，SQL 里也看得出走的是哪条。
    */
-  updateResource(row: MonsterResourceRow, resetGeometry: boolean): { changes: number } {
-    if (resetGeometry) {
+  updateResource(row: MonsterResourceRow, geometry: MonsterGeometry | null): { changes: number } {
+    if (geometry) {
       return this.db.execute(
         `UPDATE monster_presentation
            SET icon = ?, out = ?,
-               out_offset_x = 0, out_offset_y = 0, content_width = 0, content_height = 0,
+               out_offset_x = ?, out_offset_y = ?, content_width = ?, content_height = ?,
                updated_at = ?
          WHERE id = ?`,
-        [row.icon, row.out, row.updated_at, row.id],
+        [
+          row.icon,
+          row.out,
+          geometry.offsetX,
+          geometry.offsetY,
+          geometry.width,
+          geometry.height,
+          row.updated_at,
+          row.id,
+        ],
       );
     }
     return this.db.execute(
