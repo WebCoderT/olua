@@ -9,7 +9,11 @@ import { AnnouncementLevel } from "../common/constants/announcement";
 import { MONEY_ITEM_SEEDS } from "../common/constants/money-items";
 import { LEVEL_SCROLL_SEEDS } from "../common/constants/level-scrolls";
 import { ROLE_LEVEL_CURVE_SEEDS } from "../common/constants/role-level-curve";
-import { DEFAULT_PREFIX_DROP_WEIGHTS, DEFAULT_SUFFIX_DROP_WEIGHTS } from "../common/constants/equipment-appearance";
+import {
+  DEFAULT_PREFIX_DROP_WEIGHTS,
+  DEFAULT_SUFFIX_DROP_WEIGHTS,
+  EQUIPMENT_META_DEFAULTS,
+} from "../common/constants/equipment-appearance";
 import { EQUIPMENT_SLOT_DEFAULTS, EQUIPMENT_SLOT_KEYS } from "../common/constants/game-enums";
 import {
   COMBAT_SKILL_NUMBER_SEEDS,
@@ -2130,6 +2134,45 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.seedSkillPointsOnce();
     this.seedAttrPointsOnce();
     this.seedEquipmentSlots();
+    this.seedEquipmentMeta();
+  }
+
+  /**
+   * 装备规则补行（每次启动都跑，缺 `id = 1` 才插，#1600）
+   *
+   * 与 `seedEquipmentSlots` 同一类：`equipment_meta` 的**一行**是结构，不是运营可增删的
+   * 配置（接口只有 PATCH，没有 DELETE）。空表的后果全是静默的：
+   * - `getEquipmentMeta()` 兜底返回「1 档 + 空文案」→ 管理端「前后缀管理」页的保存按钮
+   *   一直是灰的（空文案过不了页面校验），看起来像「页面坏了」；
+   * - 就算绕过页面，`updateMeta` 也写不进去（旧实现是纯 UPDATE，影响 0 行不报错）；
+   * - 变体展开行数 = 基础件 × 前缀档 × 后缀档，空表等于全服只剩「普通·人级」。
+   *
+   * `INSERT OR IGNORE` 只跳过已存在的行 —— 运营改过的文案 / 倍率 / 颜色 / 权重
+   * 不会被重启盖回出厂值。出厂值与配置快照同源（`EQUIPMENT_META_DEFAULTS`）。
+   */
+  private seedEquipmentMeta(): void {
+    const defaults = EQUIPMENT_META_DEFAULTS;
+    const added = this.execute(
+      `INSERT OR IGNORE INTO equipment_meta
+         (id, prefix_rates, suffix_rates, prefix_labels, suffix_labels,
+          prefix_colors, suffix_colors, prefix_drop_weights, suffix_drop_weights, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, 0)`,
+      [
+        JSON.stringify(defaults.prefixRates),
+        JSON.stringify(defaults.suffixRates),
+        JSON.stringify(defaults.prefixLabels),
+        JSON.stringify(defaults.suffixLabels),
+        JSON.stringify(defaults.prefixColors),
+        JSON.stringify(defaults.suffixColors),
+        JSON.stringify(defaults.prefixDropWeights),
+        JSON.stringify(defaults.suffixDropWeights),
+      ],
+    ).changes;
+    if (added > 0) {
+      this.logger.log(
+        `装备规则（前后缀档位）无行 —— 已按出厂值补上：前缀 ${defaults.prefixLabels.length} 档 × 后缀 ${defaults.suffixLabels.length} 档`,
+      );
+    }
   }
 
   /**
