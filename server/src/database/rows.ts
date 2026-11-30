@@ -1455,7 +1455,7 @@ export interface MallGoodRow {
 }
 
 /**
- * 每日限购计数（#846，**运行时**表 `mall_sales`，不进 config-sync.sql）
+ * 每日限购计数（#846，**运行时**表 `mall_sales`，不进配置快照）
  *
  * 一行 = 一个角色在某一天买了某件商品几次。天号来自 `common/utils/daily-clock`
  * （每日 05:00 切日，与日常任务同尺）：天号对不上就是新的一天，不需要任何结算动作。
@@ -1474,7 +1474,7 @@ export interface MallSaleRow {
 /**
  * 客户端运行时参数（#605）：单行配置（id 恒为 1），三个分组各一列 JSON
  *
- * 列里存的是「运营改过的部分」，缺键回落到 `config-sync.sql` 的出厂值 ——
+ * 列里存的是「运营改过的部分」，缺键回落到配置快照的出厂值 ——
  * 这样加一个参数不用给存量库补列，也不用写迁移。
  */
 export interface RuntimeParamsRow {
@@ -1548,7 +1548,7 @@ export type MonsterResourceRow = Pick<MonsterPresentationRow, "id" | "icon" | "o
 /**
  * 战斗力权重（#605）：`combat_weights` 表的一行 = 一个属性
  *
- * 出厂值来自 `config-sync.sql`（`COMBAT_WEIGHTS_SEED`，生成物 `COMBAT_WEIGHTS` 的源头），
+ * 出厂值来自配置快照（`COMBAT_WEIGHTS_SEED`，生成物 `COMBAT_WEIGHTS` 的源头），
  * seed 幂等（INSERT OR IGNORE），后台只改 `weight`、不增删行。
  * 表里缺某个 key 时由 service 回落出厂值 —— 与运行时参数同一套「缺键回落」口径。
  */
@@ -1564,7 +1564,7 @@ export interface CombatWeightRow {
  * 新手引导步骤（#605）：`guide_settings` 单行表
  *
  * 整张步骤表存在 `steps` 一列 JSON 数组里（有序，数组顺序即体验顺序）。
- * 出厂值来自 `config-sync.sql`，缺行 / 坏 JSON 时 service 回落出厂值。
+ * 出厂值来自配置快照，缺行 / 坏 JSON 时 service 回落出厂值。
  */
 export interface GuideSettingsRow {
   /** 恒为 1（单行表） */
@@ -1653,7 +1653,7 @@ export interface MonsterDropRow {
 /**
  * 时装配置（#257）：管理端「时装配置」的行
  *
- * 主键是时装 id（config-sync.sql，如 "cloth_2"）—— 清单固定，**不可增删行**。
+ * 主键是时装 id（配置快照，如 "cloth_2"）—— 清单固定，**不可增删行**。
  * 名称 / 文案 / 售卖价 / 属性 / 获得渠道 seed 自生成物 FASHIONS（属性当前全 0），
  * 运营可改；`icon` / `in_res` / `out_res` 是客户端资源路径（表现层），后台不改。
  * `acquire_channel` 的取值域复用称号的 AcquireChannel（见 common/constants/game-config，

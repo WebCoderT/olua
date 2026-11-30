@@ -26,7 +26,7 @@
  * 面板与伤害分裂，且没有任何报错。覆盖层由 `RuntimeConfigService` 在启动时与管理端
  * 每次写操作后装载。
  *
- * 数据来源只有一处：数据库（出厂快照 `server/data/config-sync.sql`）。
+ * 数据来源只有一处：数据库（出厂值由管理端导入的配置快照带进来）。
  */
 
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";

@@ -124,15 +124,15 @@ Write actions disable their button per permission point (`disabled`) and show "i
 ## Where the game data comes from (shared by all three sides)
 
 The names and values for equipment / War Soul / Title / Rank / skills / items / NPCs / fashion / monsters / maps have
-**one** authoritative definition — **the database** (factory values live in `server/data/config-sync.sql` and are loaded
-into an empty database on first boot by `bootstrapConfigSnapshot()`).
+**one** authoritative definition — **the database**. Since #1520 the repo carries no factory snapshot: an empty
+database only logs a warning, and you import a snapshot from the admin **System info** page.
 
 The admin does **not** keep a copy: `src/api/gameData.ts` calls `GET /admin/game-data` once after login (the same
 snapshot the client gets from `GET /game-config`) and indexes it into a few Maps, so every lookup afterwards is a
 synchronous cache read. **There is no data copy in code.**
 
-- To change a number or a label → edit it on the matching admin page (it is saved to the database immediately), then run
-  `make config-export` to sync `config-sync.sql`; `make config-check` tells you when the two have drifted;
+- To change a number or a label → edit it on the matching admin page (it is saved to the database immediately); to hand
+  it to someone else, export a `.sql` from the **System info** page and import it there;
 - **Never write another dictionary of data here or in a page**: `make audit-shared-data` scans `admin/src` and fails if an
   enum (occupation / sex / slot …) is copied a second time — the one handwritten place for enums is
   `server/src/common/constants/game-enums.ts`;

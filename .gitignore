@@ -68,12 +68,14 @@ admin/tsconfig.tsbuildinfo
 #//////////////////////////
 # 本地数据库（玩家账号 / 密码哈希 / 角色存档 / 审计日志 / 世界怪物实例）
 #   **绝不进版本库**：仓库是 PUBLIC，提交一次 hash 就永久留在 git 历史里。
-#   配置同步走 server/data/config-sync.sql（那个文件要提交，不在这里忽略）。
+#   配置也不落地到仓库（#1520 删了 config-sync.sql）：导出的快照只用于导入别人的库，
+#   而 config-export 不带 --out 时默认就写这儿 —— 一并忽略，免得手滑提交。
 #//////////////////////////
 server/data/*.db
 server/data/*.db-wal
 server/data/*.db-shm
 server/data/backups/
+server/data/config-sync.sql
 
 # e2e / 本机运行落在 server 根的运行时库（同上，绝不进版本库）
 server/*.db

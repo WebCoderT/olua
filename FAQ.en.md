@@ -121,7 +121,7 @@ There are also a few **gameplay config tables produced by generators** (not API 
 - `configs/monsterDrops.ts` ← `client/tools/gen-monster-drops.cjs` (drop tables)
 - Monster presentation geometry no longer has an artifact: since #655 `client/tools/gen-monster-config.cjs` only **measures
   the assets** and writes `outOffset` / `contentSize` / `aggressive` back into the geometry columns of the
-  `monster_presentation` table (then run `make config-export`)
+  `monster_presentation` table (then export a snapshot from the admin if you need to hand it over)
 
 Their rules are written in the header of each script — re-run the script instead of editing the output.
 

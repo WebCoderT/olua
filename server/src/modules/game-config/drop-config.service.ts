@@ -26,7 +26,7 @@ const DEFAULT_PAGE_SIZE = 20;
  * - `drop_tables` **允许动态增删**（运营自建新表给多怪复用，同 mall_prices 定位）；
  * - `monster_drops` 与怪物一一对应（key 清单固定），只许 PATCH 整份替换。
  *
- * 出厂数据由 `server/data/config-sync.sql` 在空库首启时灌入（#655），这里不再有 seed：
+ * 出厂行由管理端导入的配置快照带进来（#655 / #1520），这里不再有 seed：
  * 代码里没有「第三份掉落表」，库里就是全部。JSON 列（picks / entries）的结构校验收在这里
  * （goodId 要查物品总表、picks 是联合类型），DTO 只负责 whitelist 认键。
  * 服务端掉落结算直读这两张表（与 monsters 表同一读法，改表即时生效）。

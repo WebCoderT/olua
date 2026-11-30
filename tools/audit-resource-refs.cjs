@@ -28,8 +28,8 @@
  *      backgrounds/sfx_* 目录里必须有同名 plist（<name>/<name>.plist）。
  *      #542 起图集与散帧目录同路径（atlas 夹层已移除）；AnimationHelper 的口径是
  *      「图集优先、散帧兜底」，两者全缺 = 该外观整片空白。
- *   4. 服务端快照核对（管理端 / DB 数据层）：#655 起数据只在库里，仓库里那份是
- *      `make config-export` 的投影（server/data/config-sync.sql）。表里带资源路径的
+ *   4. 服务端快照核对（管理端 / DB 数据层）：#655 起数据只在库里，#1520 起仓库里
+ *      连投影都不存（导出走管理端「系统信息」页）。表里带资源路径的
  *      字段（titles.animation、fashions 的 icon/in_res/out_res、monster_presentation.out）
  *      必须同样命中磁盘——客户端 configs 被上面三层守住，这一层守库 / 管理端口径，
  *      资源换版时管理端数据不会悄悄断链。
@@ -314,7 +314,7 @@ for (const tree of ["npc", "effect/background"]) {
 
 //#region 4. 服务端快照核对（管理端 / DB 数据层的资源路径）
 
-// 管理端与 DB 的数据链路：#655 起 data 只在库里，仓库里那份是 `make config-export` 的投影。
+// 管理端与 DB 的数据链路：#655 起 data 只在库里，#1520 起仓库里不再有 config-sync.sql 投影。
 // 表里带资源路径的字段必须与磁盘素材一致，否则资源换版时管理端数据会悄悄断链
 // （客户端 configs 已被上面 1~3 层守住，这一层守服务端 / 库的口径）。
 

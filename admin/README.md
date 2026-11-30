@@ -157,7 +157,7 @@ admin/
 ## 游戏数据从哪来（三端共用一份）
 
 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / NPC / 时装 / 怪物 / 地图的名字与数值，**权威定义只有一处** —— **数据库**
-（出厂值在 `server/data/config-sync.sql`，空库启动时由 `bootstrapConfigSnapshot()` 整份灌进去）。
+（#1520 起仓库里不存出厂快照：空库启动只打一条 WARN，由人到「系统信息」页导入配置快照）。
 
 **地图的玩法配置（#573）**：名称 / 类型 / 进入等级 / 进入战斗力 / 进入战魂阶 就在 `maps` 表里（与其它配置同一套做法，
 管理端「地图管理」可改），客户端只保留资源约定（`map/<id>/<id>` 目录）。地图名录要**同步**读取
@@ -167,8 +167,7 @@ admin/
 管理端**不复制**一份数据：`src/api/gameData.ts` 登录后拉 `GET /admin/game-data`（与客户端 `GET /game-config` 同一份
 快照），索引成几张 Map，之后所有查表都是同步读缓存。**代码里没有任何一份数据副本**。
 
-- 改数值 / 改名字 → 在管理端对应的页面改（保存即落库）→ `make config-export` 把库同步回快照；忘了同步会被
-  `make config-check` 逮住；
+- 改数值 / 改名字 → 在管理端对应的页面改（保存即落库）→ 要给别人就在「系统信息」页导出 `.sql`，对方同页导入；
 - **不许在这里或页面里再写一份字典型数据**：`make audit-shared-data` 会扫 `admin/src`，把枚举（职业 / 性别 / 部位 …）
   抄成第二份就 FAIL —— 枚举的唯一手写处是 `server/src/common/constants/game-enums.ts`；
 - 页面上的名字都过查表函数（`gameData.ts` 的 `equipmentText` / `skillText` / `itemText` / `soulText` / `titleText` /

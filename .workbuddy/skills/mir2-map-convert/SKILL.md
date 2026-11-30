@@ -97,7 +97,7 @@ python3 scripts/qmtt_batch.py --src "QMTT01/QMTT01-真彩地图-295张" --refs "
 ## 注意
 
 - 素材目录（`原始地图/【真彩地图】DTxxxx-*/`）与 `client/assets/resources` **都不入库**。
-- 换图后必须：`node tools/import-map-resources.cjs` → `make config-export`（重导后 `-- config-version` 归 0）。
+- 换图后必须：`node tools/import-map-resources.cjs`；要同步给别人则在管理端「系统信息」页导出配置快照。
 - 兜底图（`thumb-fallback`）是视觉降级：形状对、细节糊。重开条件 = 拿到对应共享瓦片库或破译 36 字节格格式。
 
 ## 换图后 e2e 坐标适配（#1150 实测清单）

@@ -60,7 +60,7 @@ import type {
  *    依赖方向永远是 `apply-snapshot → game-config → types`：`items` 要读药品 / 材料表、
  *    `equipments` 要读装备规则与战斗力权重，反过来引就成环。
  *    （`getMallGoods` 因此住在 `configs/equipments` —— 它要遍历装备的全部位索引。）
- * 3. **加载期这些表都是空的**（唯一书写处是数据库，出厂那份 = `server/data/config-sync.sql`）。
+ * 3. **加载期这些表都是空的**（唯一书写处是数据库，出厂那份由管理端导入的配置快照带进来）。
  *    填充只有一条路：`Loading` 场景 `await loadGameConfig()` → 契约校验 →
  *    `applyConfigSnapshot`（见 `configs/apply-snapshot`）。**没有本地兜底数据**。
  *
@@ -345,7 +345,7 @@ export function snapshotContractMessage(problems: SnapshotProblem[]): string {
 /**
  * 称号运行时表（#590 起客户端**零本地数据**）
  *
- * 数据唯一来源是服务端 `titles` 表（书写处 = `server/data/config-sync.sql`，
+ * 数据唯一来源是服务端 `titles` 表（书写处 = 数据库，
  * 管理端可改），进游戏时随快照 `titles` 段整表下发 —— 这里只剩运行时容器与取值函数，
  * 不再有任何称号数据或派生公式（等效等级映射搬去了服务端种子）。
  *
@@ -526,7 +526,7 @@ export function nextTitleUpgrade(current: number): GrowthStep<TitleLevelConfig> 
 /**
  * 战魂运行时表（#590 起客户端**零本地数据**）
  *
- * 数据唯一来源是服务端 `souls` 表（书写处 = `server/data/config-sync.sql`，
+ * 数据唯一来源是服务端 `souls` 表（书写处 = 数据库，
  * 逐级明文表在服务端；管理端可改），进游戏时随快照 `souls` 段整表下发。
  * 这里只剩运行时容器与取值函数，不再有任何战魂数据。
  *
@@ -629,7 +629,7 @@ export function nextSoulUpgrade(current: number): GrowthStep<SoulLevelConfig> {
 /**
  * 军衔运行时表（#590 起客户端**零本地数据**）
  *
- * 数据唯一来源是服务端 `ranks` 表（书写处 = `server/data/config-sync.sql`，
+ * 数据唯一来源是服务端 `ranks` 表（书写处 = 数据库，
  * 10 大段 × 10 阶与等效等级插值公式都在服务端；管理端可改文案与价格），
  * 进游戏时随快照 `ranks` 段整表下发（含 `tier` 大段名）。
  * 这里只剩运行时容器与取值函数，不再有任何军衔数据或插值公式。
@@ -832,7 +832,7 @@ export function getCurrentLevelExpRate(level: number, exp: number): number {
 /**
  * 战斗力权重（#603 起**客户端不再存数值**）
  *
- * 唯一书写处是服务端 `server/data/config-sync.sql`：服务端用它算角色战斗力
+ * 唯一书写处是服务端数据库：服务端用它算角色战斗力
  * （`modules/combat/role-attributes.ts`），客户端只用它算「这件装备是不是更好」
  * （`configs/equipments.equipmentCombatValue`）。进游戏拉配置快照时，
  * `configs/apply-snapshot` 用快照的 `combatWeights` 段把这张表填满。
@@ -877,7 +877,7 @@ export function applyCombatWeights(weights: Record<string, number> | undefined):
  * - #361 时代它是全角色数值的唯一来源（曲线 / 标量 / 属性派生全手写在客户端）；
  * - #590 起曲线、标量、等级表、三条成长线搬去服务端，客户端只剩「装备前后缀倍率 +
  *   回收价曲线 + roleMaxLevel」三样常量；
- * - **#603 起连那三样也不在客户端了**：唯一书写处是 `server/data/config-sync.sql`，进游戏由配置快照下发。
+ * - **#603 起连那三样也不在客户端了**：唯一书写处是数据库，进游戏由配置快照下发。
  * - **#655 起回收价曲线也下架**：每件变体的 `recyclePrice` 是 `equipment_variants` 行里的一列
  *   （服务端 `sellPriceOf` 读同一列）。本文件只剩「倍率 + 品质文案 + roleMaxLevel」三样运行时值，
  *   加一段只给工具链用的装备展开。
@@ -949,7 +949,7 @@ export function applyEquipmentRules(prefixRates: number[], suffixRates: number[]
  * 状态运行时表（#603 起客户端**不存任何状态数据**）
  *
  * 状态表（名称 / 图标 / 时长 / 来源 / 特效 / 战斗数值）的唯一书写处是服务端
- * `server/data/config-sync.sql`：出厂值 seed 进 statuses 表 → 管理端可改 →
+ * 数据库：出厂行由配置快照带进 statuses 表 → 管理端可改 →
  * 随 `GET /game-config` 快照的 `statuses` 段下发，由 `apply-snapshot.applyStatusRows`
  * 灌进这张表（角色与怪物同表，owner 由服务端行带下来）。
  *
@@ -1009,7 +1009,7 @@ export function applyStatusRows(rows: StatusRow[]): void {
  * 药品配置（物品大类 GOOD_TYPE.DRUG）—— **客户端没有出厂数据**（#603 第十域）
  *
  * 名称 / 描述 / 图标 / 使用等级 / 售价 / 叠加 / 冷却 / 四段回复量的唯一书写处是
- * 服务端 `server/data/config-sync.sql` → `drugs` 表（管理端「药品配置」可改）→
+ * 服务端数据库（出厂行由配置快照带进 `drugs` 表；管理端「药品配置」可改）→
  * `GET /game-config` 快照的 `drugs` 段 → 这里整表重建（`applyDrugData`）。
  *
  * 以前这里是 8 条写死的行 + 「回复量按成长曲线定标」的注释；那些数字现在只在种子里，
@@ -1232,7 +1232,7 @@ export function applyLevelScrollRows(rows: LevelScrollRow[]): void {
  * 材料配置（物品大类 GOOD_TYPE.MATERIAL）—— **客户端没有出厂数据**（#603 第十域）
  *
  * 名称 / 描述 / 图标 / 等级 / 售价 / 叠加上限的唯一书写处是服务端
- * `server/data/config-sync.sql` → `items` 表（管理端「物品配置」可改）→
+ * 数据库（出厂行由配置快照带进 `items` 表；管理端「物品配置」可改）→
  * `GET /game-config` 快照的 `items` 段 → 这里整表重建（`applyItemBaseData`）。
  *
  * 这张表收的是 **MATERIAL / OTHER** 大类：装备在 `configs/equipments`（服务端 equipments 表）、
@@ -1298,7 +1298,7 @@ export function applyItemRows(rows: ItemRow[]): void {
  * NPC 运行时表（id → 配置）与点击注册表
  *
  * **#603 第七域起客户端不存任何 NPC 数据**（此前是 `configs/npc-data.ts` 的 21 条）：
- * 名称 / 素材目录 / 缩放 / 偏移都在服务端 `npcs` 表（出厂 = `server/data/config-sync.sql`），
+ * 名称 / 素材目录 / 缩放 / 偏移都在服务端 `npcs` 表（出厂 = 管理端导入的配置快照），
  * 进游戏时由 `GET /game-config` 快照的 `npcs` 段**整表重建**（`applyNpcRows`，先 clear）。
  * 运营在管理端改完，下次进游戏生效 —— 客户端不用重打包。
  *
@@ -1361,7 +1361,7 @@ export function applyNpcRows(rows: NpcRow[]): void {
  * 任务数据类型与运行时表（#396；#603 起客户端**不存任何任务数据**）
  *
  * 这里只剩类型定义与一张空数组：任务的唯一书写处是服务端
- * `server/data/config-sync.sql` —— 出厂值 seed 进 quests 表 → 管理端可改 →
+ * 数据库 —— 出厂行由配置快照带进 quests 表 → 管理端可改 →
  * 随 `GET /game-config` 快照的 `quests` 段下发，由 `apply-snapshot.applyQuestRows`
  * 灌进这张表（快照里新出现的任务会追加，`quests` Map 由 `rebuildQuests()` 重建）。
  *
@@ -1376,8 +1376,8 @@ export function applyNpcRows(rows: NpcRow[]): void {
  *   collect = 交付时背包持有物品 id ×count（会扣走）；
  * - `rewards.items`：奖励物品（goodId 必须存在于物品总表）。
  *
- * 新增 / 改任务走管理端「任务配置」页；想让改动画进「出厂值」（别人 `make config-import` 之后也有这些行），
- * 改完库跑 `make config-export` 重导 `server/data/config-sync.sql`。
+ * 新增 / 改任务走管理端「任务配置」页；要让别人也有这些行，
+ * 改完库在管理端「系统信息」页导出配置快照、对方同页导入（#1520 起仓库里不存快照）。
  */
 export interface QuestObjective {
   /** kill = 击杀怪物（target = monster key）/ talk = 与 NPC 对话（target = npc id）/ collect = 收集物品（target = 物品 id） */
@@ -1518,7 +1518,7 @@ export const QUEST_KIND_LABELS: Record<string, string> = {
  * ===========================================================================
  * 名称 / 图标 / 分类 / 目标类型 / 动作 / 特效 / 冷却 / 魔法消耗 / 施法距离 / 学习等级 /
  * 描述 / 伤害倍率 / 挂载状态 / 施法锁 / 释放限制 / **职业归属 / 击退距离** 的唯一书写处是
- * 服务端 `server/data/config-sync.sql` → `skills` 表（管理端「技能配置」可改）→
+ * 服务端数据库（出厂行由配置快照带进 `skills` 表；管理端「技能配置」可改）→
  * `GET /game-config` 快照的 `skills` 段 → 这里整表重建（`applySkillData`）。
  *
  * 留在本文件的是**对枚举值的翻译**（技能类型 / 目标类型文案）与**派生规则**（职业 → 技能 id），
@@ -1702,7 +1702,7 @@ export function applySkillRows(rows: SkillRow[]): void {
  * #603 第十二域：数据搬走，取源规则留下
  * ===========================================================================
  * 名称 / 文案 / 图标 / 内观资源 / 外观资源 / 售卖价 / 八项属性加成的唯一书写处是
- * 服务端 `server/data/config-sync.sql` → `fashions` 表（管理端「时装配置」可改）→
+ * 服务端数据库（出厂行由配置快照带进 `fashions` 表；管理端「时装配置」可改）→
  * `GET /game-config` 快照的 `fashions` 段 → 这里整表重建（`applyFashionData`）。
  *
  * 留在本文件的是**取源规则**（外观优先时装、其次装备衣服、最后性别默认外观）与
@@ -1865,7 +1865,7 @@ export function applyFashionRows(rows: FashionRow[]): void {
  * ## 数据在哪（#588 数据归属收口）
  * 怪物的数据客户端一份都不存：
  * - **数值**（label / level / tier / maxHp / 六项攻防）唯一来源 = 服务端 `monsters` 表
- *   （出厂 = `server/data/config-sync.sql` 里 `monsters` 那批行，逐只配好，管理端可改），随 `GET /game-config`
+ *   （出厂 = 配置快照里 `monsters` 那批行，逐只配好，管理端可改），随 `GET /game-config`
  *   快照的 `monsters` 段下发，进本文件下面的怪物运行时表；
  * - **资源与表现**（icon / out / 几何 / 移动 / AI 参数）唯一来源 = 服务端
  *   `monster-presentation.generated.ts`（生成器从图集实测），随同一份快照的
@@ -2425,7 +2425,7 @@ export const selectIndicator = {
  * 服务端 `UI_EFFECT_KEYS` 登记，两端对上才有东西可演）。
  *
  * **无本地兜底**（#724）：表里没有的 key 一律不演（返回 null）—— 哪些 key 有特效、
- * 参数是什么，唯一来源都是服务端 `ui_effects` 表（出厂那份在 `config-sync.sql`）。
+ * 参数是什么，唯一来源都是服务端 `ui_effects` 表（出厂那份在配置快照里）。
  * 以前客户端还留着一份「出厂参数」当快照缺行时的回落，#724 起删掉：回落会让
  * 「运营删了一行 / 改了没生效」变成一个看不出来的静默状态。
  */

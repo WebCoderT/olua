@@ -29,7 +29,7 @@
  * 进入条件 / 复活点。只在两种时候跑：**换了一张 TMX**（几何变了）或**新加一张图**（要补几何）。
  *
  * 写完之后要在管理端导出配置快照，把几何与 content 带进快照，
- * 否则别人拉下来还是旧数据（`config-sync.sql` 是空库自举的唯一来源）。
+ * 否则别人拉下来还是旧数据（#1520 起仓库里不再存快照，空库也不自举）。
  *
  * 解析口径是正则读 TMX 原文（不用引擎解析 —— 引擎会丢对象类并翻转 y）。
  *
@@ -165,7 +165,7 @@ function main() {
          pixel_width = ?, pixel_height = ?, content = ?
        WHERE map_id = ?`,
     );
-    // 行不存在时补一行（正常情况由 config-sync.sql 带进来；新加一张图时跑本工具也不会漏）
+    // 行不存在时补一行（正常情况由管理端导入的快照带进来；新加一张图时跑本工具也不会漏）
     const insertMissing = db.prepare(
       `INSERT OR IGNORE INTO maps (map_id, label, type, level,
          grid_cols, grid_rows, tile_width, tile_height, pixel_width, pixel_height, content,

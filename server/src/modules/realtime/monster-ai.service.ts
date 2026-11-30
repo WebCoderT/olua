@@ -25,7 +25,7 @@ import type { RealtimeDropEntry, RealtimeMonsterAiEntry, RealtimeMonsterCast, Re
  * 怪物 AI 参数（`runtime_params.monster_ai` 列，管理端「运行时参数」页可改）
  *
  * 形状定义在 `common/constants/runtime-params`（那里是键清单的唯一来源，
- * 管理端 DTO 也用它）；这一组值是**运营数据**，出厂值在 `server/data/config-sync.sql`，
+ * 管理端 DTO 也用它）；这一组值是**运营数据**，出厂值在配置快照里，
  * 代码不存第二份。
  */
 type MonsterAiParams = MonsterAiRuntimeParams;

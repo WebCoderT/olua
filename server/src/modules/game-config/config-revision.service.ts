@@ -30,7 +30,7 @@ const { CONFIG_TABLES } = require("../../../scripts/lib/config-tables.cjs") as {
 interface ConfigPayload {
   /** 落层时的版本号（与行上的 version 一致；用于自检） */
   version: number;
-  /** 表名 → 全部行（列名 → 值，与 `config-sync.sql` 的投影一致） */
+  /** 表名 → 全部行（列名 → 值，与配置快照的投影一致） */
   tables: Record<string, Record<string, unknown>[]>;
 }
 
@@ -260,7 +260,7 @@ export class ConfigRevisionService {
     return payload;
   }
 
-  /** 整份配置 → `{tables: {表名: 行[]}}`（`config-sync.sql` 的 JSON 版投影） */
+  /** 整份配置 → `{tables: {表名: 行[]}}`（配置快照的 JSON 版投影） */
   private dump(version: number): ConfigPayload {
     const tables: Record<string, Record<string, unknown>[]> = {};
     for (const table of CONFIG_TABLES) {

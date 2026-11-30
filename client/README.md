@@ -60,9 +60,9 @@
    - 文案统一走 `configs/texts`（模板带 `{占位符}`，取值用 `getText(key, params)`），代码里不写中文
    - 布局统一走 `configs/layout/*`，barrel 出口是 `configs/hudLayout`
    - `configs/` 与 `types/` **不依赖 UI 层**（配置只描述数据，回调与分支留在组件里）
-   - 其中**全部出厂数据自 #655 起都住在数据库**（`server/data/config-sync.sql` 是出厂快照，运行中在库里）：
+   - 其中**全部出厂数据自 #655 起都住在数据库**（#1520 起仓库里不再存出厂快照，空库靠管理端导入）：
      `configs/` 里的那些表只是**空运行时表**，进游戏由配置快照（`GET /game-config`）整表重建 ——
-     **不要再往这些文件里写数据**，那等于又造一份真相；改数值请走管理端，改完 `make config-export`
+     **不要再往这些文件里写数据**，那等于又造一份真相；改数值请走管理端，要给别人再从「系统信息」页导出快照
    - 只有**枚举**（职业 / 性别 / 部位 / 怪物定位 / 引导位与事件）手写在服务端
      `common/constants/game-enums.ts`，客户端 `types/*` 与它同名同值，`make audit-shared-data` 逐值比对
    - **「这个数据归谁、改哪儿、客户端什么时候拿到」→ 查 [`CONFIG-DATA.md`](CONFIG-DATA.md)**（一张对照表：
@@ -137,7 +137,7 @@ node tools/test-bag-tidy.cjs                                 # 单跑一套
 
 | 脚本 | 产出 | 说明 |
 | --- | --- | --- |
-| `gen-monster-config.cjs` | `monster_presentation` 表的几何列（不再有生成物） | 怪物资源表现几何（#588 的清单，#655 起**只量素材、写回库**）：`outOffset` / `contentSize` / `aggressive` 由图集 plist 基准帧实测；`icon` / `out` / 移动速度这些运营数据一律不动。规则写在脚本文件头，改完重跑 + `make config-export` |
+| `gen-monster-config.cjs` | `monster_presentation` 表的几何列（不再有生成物） | 怪物资源表现几何（#588 的清单，#655 起**只量素材、写回库**）：`outOffset` / `contentSize` / `aggressive` 由图集 plist 基准帧实测；`icon` / `out` / 移动速度这些运营数据一律不动。规则写在脚本文件头，改完重跑 + 管理端导出快照 |
 | `clean-role-empty-frames.cjs` | 清理空帧素材 | 先预演列清单，`--apply` 才真动；会先备份到仓库根 `.workbuddy/backup/` |
 
 ### 单测沙箱（`tools/lib/`）
@@ -186,7 +186,7 @@ cd client
 | 类别 | 字段 | 唯一来源 | 改完怎么生效 |
 |---|---|---|---|
 | 数值 | `label` / `level` / `tier` / `maxHp` / 六项攻防 | 服务端 `monsters` 表（出厂值就在库里，管理端可改） | 保存即生效，客户端下次进游戏拉快照 |
-| 资源表现 | `icon` / `out` / `outOffset` / `contentSize` / `moveSpeed` / `aggressive` / `detectRange` / `speedRate` 覆盖 | 服务端 `monster_presentation` 表（`client/tools/gen-monster-config.cjs` 只量几何写回库） | 重跑生成器 + `make config-export` + 重启服务端 |
+| 资源表现 | `icon` / `out` / `outOffset` / `contentSize` / `moveSpeed` / `aggressive` / `detectRange` / `speedRate` 覆盖 | 服务端 `monster_presentation` 表（`client/tools/gen-monster-config.cjs` 只量几何写回库） | 重跑生成器 + 重启服务端（要给别人再导出快照） |
 | 掉落 | 每怪掉落表 | 服务端 `monster_drops`（管理端改） | 保存即生效 |
 
 客户端运行时两张表（`configs/game-config.ts` 区 16 的 `monsterRuntime` / `monsterResource`）全部由快照填充：数值段
@@ -198,7 +198,7 @@ cd client
 
 **加一只怪 = 三步**：① 素材入 `assets/resources/monster/out/<id>/`；
 ② 管理端「怪物配置」加数值行 + 表现行（落 `monsters` / `monster_presentation` 两张表）；
-③ 跑 `client/tools/gen-monster-config.cjs` 量几何 → `make config-export`。key 三方（素材目录 / 数值行 / 掉落表）
+③ 跑 `client/tools/gen-monster-config.cjs` 量几何（要给别人再从管理端导出快照）。key 三方（素材目录 / 数值行 / 掉落表）
 由生成器双向对账，少一边会报错。
 
 **怪物放在哪儿也不归客户端**：刷怪区（位置 / 区域尺寸 / 数量）在服务端 `map_spawn_areas` 表，

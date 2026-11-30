@@ -26,7 +26,7 @@ import {
  * 管理端 · 客户端运行时参数（#605）
  *
  * 单行配置（id 恒为 1），三个分组：掉落手感 / 自动战斗与寻路 / 帮会规则。
- * **只有 get / update，没有创建与删除** —— 行的形状由 `config-sync.sql` 定义，
+ * **只有 get / update，没有创建与删除** —— 行的形状由配置快照定义，
  * seed 固定，后台只改数值（与称号 / 商城主页同一取向）。
  *
  * 与其它配置页的区别：`drop` / `autoBattle` 服务端**不消费**，纯属「替客户端存一份可运营的参数」
@@ -49,7 +49,7 @@ export class AdminRuntimeParamsController {
       "- `drop`：掉落物手感（拾取半径 / 散落间距 / 应答超时 / 满包提示间隔）—— 服务端只下发不消费；\n" +
       "- `autoBattle`：自动战斗与寻路（目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n" +
       "- `guild`：帮会规则门槛（名字长度 / 公告长度 / 申请留言长度）—— **服务端校验读它**。\n\n" +
-      "缺键回落出厂值（`config-sync.sql`），所以新增参数不需要迁移。",
+      "缺键回落出厂值（配置快照），所以新增参数不需要迁移。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiDataResponse(RuntimeParamsDto, { description: "当前生效值（含 updatedAt）" })
@@ -218,7 +218,7 @@ export class AdminRuntimeParamsController {
     description:
       "七组运行时参数的**默认推荐值**（`common/constants/runtime-params-recommended.ts` 是它的单一来源）。\n\n" +
       "三处以它为准：管理端字段 hint 里标的推荐值、每个模块的「一键还原」落点、" +
-      "`config-sync.sql` 的出厂行（e2e 锁死 seed 行与这份常量一致）。\n\n" +
+      "配置快照的出厂行（e2e 锁死 seed 行与这份常量一致）。\n\n" +
       "数值口径（2026-11-23 拍板）：以运营现值为底，缺失的键按文档口径补齐 —— " +
       "帮会门槛 10 级 / 100000 绑定元宝，两道闸档位 `log`（只记账放行），掉落存活期 / 保护期回 3 分钟 / 30 秒。",
     permissions: [Permission.GAME_CONFIG_READ],

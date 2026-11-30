@@ -117,7 +117,7 @@ export const achievementsApi = {
   /**
    * 成就配置列表（GET /admin/achievements）
    *
-   * seed 自 server/data/config-sync.sql，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。
+   * seed 自管理端导入的配置快照，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。
    *
    * 权限点：gameConfig:read
    */
@@ -751,7 +751,7 @@ export const fashionsApi = {
   /**
    * 时装配置列表（GET /admin/fashions）
    *
-   * id 清单固定（seed 自 config-sync.sql 的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。
+   * id 清单固定（seed 自配置快照的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。
    *
    * 权限点：gameConfig:read
    */
