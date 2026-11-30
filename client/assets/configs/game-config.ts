@@ -124,7 +124,11 @@ import type {
  * - **契约破坏**（段缺失 / 不是数组 / 关键段空表）→ 服务端代码有 bug，应该炸在 CI 或登录时，
  *   而不是被客户端兜住 —— 所以这里报错，`ConfigLoader` 把玩家挡在 Loading 界面并给重试；
  * - **合法数据状态**（运营把某张表清空 / 下架全部药品）→ 不是契约问题，`minRows` 只给
- *   那些「空 = 客户端立刻算不出来」的段（等级表、槽位表）留着。
+ *   那些「空 = 客户端立刻算不出来」的段留着。
+ *
+ * #1523：**空库本身也是合法状态**（#1518 起配置以库为唯一权威，运营可以先清空再逐域重建），
+ * 所以「空 = 立刻算不出来」要按「算不出来会不会崩」重新掂量 —— 等级曲线缺了客户端连等级
+ * 都推不出来（留 `minRows`），槽位表空只是没有穿戴格（能进图、别的照常），不该把人挡在 Loading。
  *
  * ## 与哪些地方联动（改这里的清单要一起过一遍）
  * - `tools/audit-snapshot-contract.cjs`：本清单 == 服务端 `GameConfigSnapshotDto` 的字段
@@ -189,7 +193,7 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "worldMapNodes", label: "世界地图节点", kind: "array" },
   { key: "worldMapEdges", label: "世界地图连线", kind: "array" },
   { key: "uiEffects", label: "界面特效参数", kind: "array" },
-  { key: "equipmentSlots", label: "装备槽位表", kind: "array", minRows: 1 },
+  { key: "equipmentSlots", label: "装备槽位表", kind: "array" },
   { key: "equipmentMeta", label: "装备规则", kind: "object" },
   { key: "runtimeParams", label: "运行时参数", kind: "object" },
   { key: "guideSteps", label: "新手引导步骤", kind: "array" },

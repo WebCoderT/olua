@@ -143,13 +143,12 @@ export default class MapObjectSpawner {
    * 走到位后 talk 必过闸，不会出现「自动走过去了还是提示太远」。
    */
   private interactNpc(id: string, npcNode: Node) {
-    const npc = npcs.get(id);
-    if (!npc) return;
+    // 快照里没有这个 id 就不响应（配置没到齐时节点也不该存在，双保险）
+    if (!npcs.get(id)) return;
     const fire = () => {
-      // #1454：配了点击功能就只开功能窗，不再叠默认对话条；对话上报照旧 ——
-      // `talk` 型任务的进度是靠这一发推进的，不能因为「不弹窗」就省掉。
-      QuestTalk.report(id, !!npc.feature);
-      npc.onClick && npc.onClick();
+      // #1513：点 NPC 统一走对话条（talk 型任务进度靠这一发推进）。配了点击功能的 NPC
+      // 也不再直接开功能窗 —— 功能入口是条上的「打开」按钮（见 NpcDialog.footerButtons）。
+      QuestTalk.report(id);
     };
     const npcPos = npcNode.getWorldPosition();
     const me = AutoBattle.getRolePosition();

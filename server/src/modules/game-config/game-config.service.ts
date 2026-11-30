@@ -24,6 +24,7 @@ import { LevelScrollRepository, LevelScrollListOptions } from "../../database/re
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
 import { MonsterDropRepository } from "../../database/repositories/monster-drop.repository";
 import { MonsterPresentationRepository } from "../../database/repositories/monster-presentation.repository";
+import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-area.repository";
 import { SkillRepository, SkillListOptions } from "../../database/repositories/skill.repository";
 import { MonsterSkillRepository } from "../../database/repositories/monster-skill.repository";
 import { StatusRepository, StatusListOptions } from "../../database/repositories/status.repository";
@@ -127,11 +128,14 @@ import {
 import {
   AdminMonsterDto,
   MONSTER_ACTION_KEYS,
+  MONSTER_DEFAULT_DETECT_RANGE,
+  MONSTER_DEFAULT_MOVE_SPEED,
   MONSTER_SPEED_RATE_MAX,
   MONSTER_SPEED_RATE_MIN,
   MonsterAttributesDto,
   MonsterDto,
   MonsterQueryDto,
+  CreateMonsterDto,
   UpdateMonsterDto,
   UpdateMonsterPresentationDto,
   monsterAttributesFromRow,
@@ -203,6 +207,8 @@ export class GameConfigService {
     private readonly monstersRepo: MonsterRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
     private readonly monsterPresentations: MonsterPresentationRepository,
+    /** 删怪物前查「还有没有刷怪区引用它」（#1522） */
+    private readonly mapSpawnAreasRepo: MapSpawnAreaRepository,
     private readonly npcsRepo: NpcRepository,
     /** 删 NPC 前查「还有没有地图点位引用它」（#1379） */
     private readonly mapNpcPointsRepo: MapNpcRepository,
@@ -721,13 +727,30 @@ export class GameConfigService {
    *
    * #655 起这些倍率与曲线**不再参与任何现算**（每个变体各自一行、自带属性与价签），
    * 它们只剩两个用途：客户端拼「强化的·天级」这类名称时读文案，以及作为「这一档默认长什么样」
-   * 的参考。行由 `config-sync.sql` 建库时灌入，缺行直接报错 —— 造一份假数据返回只会让
-   * 客户端拼出空档名。
+   * 的参考。
+   *
+   * **缺行不再是错误**（#1523）：#1518 起配置以库为唯一权威、库可以是空的（运营先清空再逐域
+   * 重建），这时把整份 `/game-config` 快照打成 400，客户端会连图都进不去，而真正的原因只是
+   * 「还没配」。缺行时返回**中性规则**：单档倍率 1 + 空文案 + 空颜色 + 空权重 ——
+   * 即「只有 p0s0 一档、没有前后缀」，是一个合法的退化配置，而不是第二份出厂数据
+   * （数值一旦有字面量就等于把出厂值搬回代码）。
+   *
+   * 顺带：这样管理端「装备规则」页在空库上也能打开并填第一份值（改接口会用它当 current）。
    */
   getEquipmentMeta(): EquipmentMetaDto {
     const row = this.equipments.getMeta();
-    if (!row) throw new BizException(BizCode.INTERNAL, "装备规则行缺失（equipment_meta 被清了？跑 make config-import）");
-    return EquipmentMetaDto.from(row);
+    if (row) return EquipmentMetaDto.from(row);
+    const neutral = new EquipmentMetaDto();
+    neutral.prefixRates = [1];
+    neutral.suffixRates = [1];
+    neutral.prefixLabels = [""];
+    neutral.suffixLabels = [""];
+    neutral.prefixColors = [];
+    neutral.suffixColors = [];
+    neutral.prefixDropWeights = [];
+    neutral.suffixDropWeights = [];
+    neutral.updatedAt = 0;
+    return neutral;
   }
 
   /**
@@ -1340,6 +1363,109 @@ export class GameConfigService {
       );
     }
     return MonsterDto.from(this.requireMonster(id));
+  }
+
+  // —— 怪物的新建 / 删除（#1522）——
+
+  /**
+   * 运营新建怪物：key 自动续号，同时补一条表现行
+   *
+   * 为什么表现行必须一起建：`gen-monster-config.cjs` 是**按 `monster_presentation` 的行
+   * 遍历量图集**的 —— 只建数值行的话，这只怪永远量不到几何（地图上身体尺寸 0、点不中）。
+   * 资源路径按 key 推导（素材由美术提前放进 `resources/monster/out/<key>` /
+   * `resources/monster/icon/<key>`），几何四列留 0 等生成器实测，行为列给出厂默认。
+   *
+   * 算号与两条插入在同一个事务里（可重入透传在仓储）—— SQLite 单写者，包住就不会撞主键。
+   */
+  createMonsterAdmin(dto: CreateMonsterDto): AdminMonsterDto {
+    const label = dto.label.trim();
+    if (!label) {
+      throw new BizException(BizCode.PARAM_INVALID, "怪物名称不能为空");
+    }
+    // 兜底：DTO 已用 @IsDefined 拦「没传」，这里防内部调用绕过校验时拿 undefined 解属性
+    if (!dto.attributes) {
+      throw new BizException(BizCode.PARAM_INVALID, "六项攻防区间必填");
+    }
+    assertMonsterAttributeRanges(dto.attributes);
+    const tier = dto.tier ?? "normal";
+
+    const id = this.monstersRepo.transaction(() => {
+      const nextId = this.monstersRepo.nextNumericId();
+      const now = Date.now();
+      this.monstersRepo.insert({
+        id: nextId,
+        label,
+        tier,
+        level: dto.level ?? 1,
+        max_hp: dto.maxHp,
+        ...monsterAttributeColumns(dto.attributes),
+        updated_at: now,
+      });
+      this.monsterPresentations.insert({
+        id: nextId,
+        // 资源路径是约定，不是运营填的：素材目录就是按 key 命名的
+        icon: `monster/icon/${nextId}`,
+        out: `monster/out/${nextId}`,
+        out_offset_x: 0,
+        out_offset_y: 0,
+        content_width: 0,
+        content_height: 0,
+        move_speed: MONSTER_DEFAULT_MOVE_SPEED,
+        aggressive: tier === "boss" ? 1 : 0,
+        detect_range: MONSTER_DEFAULT_DETECT_RANGE,
+        speed_rate: "{}",
+        updated_at: now,
+      });
+      return nextId;
+    });
+
+    return AdminMonsterDto.withDrop(
+      MonsterDto.from(this.requireMonster(id)),
+      // 掉落行不自动建：没有行 = 走兜底掉落，与出厂语义一致
+      undefined,
+      this.monsterPresentations.getById(id) ?? undefined,
+    );
+  }
+
+  /**
+   * 运营删除怪物：外部引用在就 409，附属数据连带清
+   *
+   * 引用与附属的分界：
+   * - **外部引用**（刷怪区 / 击杀任务）→ 拒绝。这些地方存着这只怪的 key，
+   *   删了配置它们就指向不存在的怪：世界播种捞不到数值、任务永远打不满。
+   * - **附属数据**（掉落行 / 技能挂载 / 表现行）→ 连带删。它们与怪物一一对应，
+   *   留下就是孤儿行（生成器的双向对账会直接报「有资源没数值」）。
+   *
+   * **为什么不查世界实例**（`world_monsters`）：它是分区运行时投影，配置域跨区读它违反
+   * `audit-zone-scope`（读世界表必须带 zone_id）；而结算侧对「实例在、配置没了」是安全失败
+   * （`unknown_target`），不会崩。运营的正确顺序是先清刷怪区（上一条会拦），删完刷怪区不再
+   * 播种，场上残留实例随重载 / 重启消失 —— 比在这里跨区扫一遍更符合域边界。
+   *
+   * 不碰玩家存档（击杀记录 / 掉落历史里存的是当时的快照，与配置行无关）。
+   */
+  removeMonsterAdmin(id: string): AdminMonsterDto {
+    const existing = this.requireMonster(id);
+    const areas = this.mapSpawnAreasRepo.countByMonster(id);
+    const quests = this.questsRepo.countByKillTarget(id);
+    if (areas > 0 || quests > 0) {
+      const refs = [areas > 0 ? `${areas} 个刷怪区` : "", quests > 0 ? `${quests} 个击杀任务` : ""]
+        .filter(Boolean)
+        .join("、");
+      throw BizException.conflict(
+        BizCode.MONSTER_IN_USE,
+        `怪物「${id} · ${existing.label}」还被 ${refs}引用，先清引用再删`,
+      );
+    }
+
+    const dropRow = this.monsterDropsRepo.findByKey(id);
+    const presentationRow = this.monsterPresentations.getById(id) ?? undefined;
+    this.monstersRepo.transaction(() => {
+      this.monsterSkillsRepo.replaceForMonster(id, []);
+      this.monsterDropsRepo.remove(id);
+      this.monsterPresentations.remove(id);
+      this.monstersRepo.remove(id);
+    });
+    return AdminMonsterDto.withDrop(MonsterDto.from(existing), dropRow, presentationRow);
   }
 
   // —— NPC 基础数据（#258：id 清单固定只改名称与对话；外观资源是表现层不进服务端）——

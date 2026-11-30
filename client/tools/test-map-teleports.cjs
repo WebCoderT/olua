@@ -19,10 +19,121 @@
  * 找不到 tsc 时可用 TSC=/path/to/typescript/bin/tsc 指定。
  */
 const fs = require("fs");
+const os = require("os");
 const path = require("path");
-const { PROJECT_ROOT, prepare, check, finish, fail } = require("./lib/configs-sandbox.cjs");
+const { spawnSync } = require("child_process");
 
+// 本脚本在 client/tools/ 下：client/ 即 Cocos 工程根（assets 与 temp 都在它下面）
+const PROJECT_ROOT = path.resolve(__dirname, "..");
 const SERVER = path.resolve(PROJECT_ROOT, "..", "server");
+
+//#region 编译 game-config（自带，#1520 删掉 configs-sandbox 之后不再共用）
+//
+// 只编一个入口 `assets/configs/game-config.ts`：它顺着 import 把依赖一起编掉，
+// 产物落在临时目录，`cc` 用一个只实现四个纯数据类的垫片顶替 —— 配置层没有引擎行为。
+
+const CC_SHIM = `/** cc 垫片：configs 只用这四个类做数据构造 */
+class Vec2 { constructor(x = 0, y = 0) { this.x = x; this.y = y; } }
+class Vec3 { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } }
+class Size { constructor(width = 0, height = 0) { this.width = width; this.height = height; } }
+class Color {
+  constructor(r = 255, g = 255, b = 255, a = 255) {
+    if (typeof r === "string") { this.hex = r; this.r = 0; this.g = 0; this.b = 0; this.a = 255; return; }
+    this.r = r; this.g = g; this.b = b; this.a = a;
+  }
+}
+Color.WHITE = new Color(255, 255, 255, 255);
+Color.BLACK = new Color(0, 0, 0, 255);
+module.exports = { Vec2, Vec3, Size, Color };
+`;
+
+/** 找 tsc：环境变量 → 工程 node_modules → Cocos Creator 自带 */
+function findTsc() {
+  const candidates = [process.env.TSC, path.join(PROJECT_ROOT, "node_modules/typescript/bin/tsc")];
+  for (const creatorRoot of ["/Applications/Cocos/Creator", "/Applications/CocosCreator"]) {
+    if (!fs.existsSync(creatorRoot)) continue;
+    for (const version of fs.readdirSync(creatorRoot)) {
+      const base = path.join(creatorRoot, version, "CocosCreator.app/Contents/Resources/app.asar.unpacked/node_modules/typescript/bin");
+      candidates.push(path.join(base, "tsc"), path.join(base, "tsc.js"));
+    }
+  }
+  return candidates.find((candidate) => candidate && fs.existsSync(candidate)) ?? null;
+}
+
+/** 编译 `assets/configs/game-config.ts`，返回 CommonJS 产物目录（里面有 configs/game-config.js） */
+function prepare(sandboxName) {
+  const tscPath = findTsc();
+  if (!tscPath) throw new Error("找不到 tsc：装 typescript 或用环境变量 TSC=/path/to/tsc 指定");
+  const sandbox = path.join(os.tmpdir(), sandboxName);
+  const outDir = path.join(sandbox, "out");
+  fs.rmSync(sandbox, { recursive: true, force: true });
+  fs.mkdirSync(path.join(sandbox, "node_modules/cc"), { recursive: true });
+  fs.writeFileSync(path.join(sandbox, "node_modules/cc/index.js"), CC_SHIM);
+  fs.writeFileSync(path.join(sandbox, "node_modules/cc/package.json"), JSON.stringify({ name: "cc", main: "index.js" }, null, 2));
+  const configPath = path.join(sandbox, "tsconfig.json");
+  fs.writeFileSync(
+    configPath,
+    JSON.stringify(
+      {
+        compilerOptions: {
+          target: "ES2019",
+          module: "CommonJS",
+          moduleResolution: "node",
+          strict: false,
+          skipLibCheck: true,
+          esModuleInterop: true,
+          experimentalDecorators: true,
+          noEmitOnError: false,
+          rootDir: path.join(PROJECT_ROOT, "assets"),
+          outDir,
+          baseUrl: PROJECT_ROOT,
+          // 类型仍用工程自己的声明（只影响编译期），运行期走上面的垫片
+          paths: { cc: [path.join(PROJECT_ROOT, "temp/declarations/cc.d.ts")] },
+          types: [],
+        },
+        files: [path.join(PROJECT_ROOT, "assets/configs/game-config.ts")],
+      },
+      null,
+      2,
+    ),
+  );
+  const result = spawnSync(process.execPath, [tscPath, "-p", configPath], { encoding: "utf8" });
+  if (result.status !== 0) throw new Error(`configs 编译失败（tsc 退出码 ${result.status}）\n${result.stdout || ""}${result.stderr || ""}`);
+  return outDir;
+}
+
+//#endregion
+
+//#region 断言小工具
+
+let failed = 0;
+
+function check(ok, label, detail = "") {
+  if (ok) console.log(`  [OK] ${label}${detail ? " —— " + detail : ""}`);
+  else {
+    failed++;
+    console.log(`  [!!] ${label}${detail ? " —— " + detail : ""}`);
+  }
+}
+
+/** 末尾统一收口：有失败项时置非零退出码 */
+function finish(passMessage) {
+  if (failed) {
+    console.log(`\n!! 有 ${failed} 项断言不通过`);
+    process.exitCode = 1;
+    return false;
+  }
+  console.log(`\n${passMessage}`);
+  return true;
+}
+
+/** 前置检查失败（例如找不到 tsc）时用 */
+function fail(message) {
+  console.error(message);
+  process.exitCode = 1;
+}
+
+//#endregion
 
 /** 读一份源码（守点用） */
 function read(rel) {
@@ -93,7 +204,7 @@ const teleportRow = (over = {}) => ({
 function main() {
   let outDir;
   try {
-    outDir = prepare("olua-map-teleports", ["configs/game-config.ts"]);
+    outDir = prepare("olua-map-teleports");
   } catch (error) {
     fail(String(error.message ?? error));
     return;

@@ -79,11 +79,8 @@ npm run dev              # 开发（ts-node 热启动）；npm run build && npm 
 | `npm run test:e2e:config-version` | 配置版本链专项（57 条；#881/#882/#883：快照 ETag→304 / 按版本缓存 / 写配置 +1 且公告不 +1 / 节流与跨人不合并 / 回滚单事务且历史不删 / 保留 20 层 / 版本行与导入闸） |
 | `npm run test:e2e:event-log` | 玩家行为流水与审计补口专项（121 条；#884 注册留痕含两种失败 / #885 批量逐条明细 / #886 八类事件落库与三种筛选 + 十类字典 + 日志表故障不影响主流程） |
 | `npm run test:e2e:map-monitor` | 实时地图监控专项（135 条；#665 采样投影 / #745 精细日志四类 / #887 时间闸（死图的历史事件到点就走，落点由行的时间戳决定，不经服务写入）） |
-| `npm run db:backup` | 备份数据文件（`VACUUM INTO`，服务运行中也能备） |
-| `npm run db:restore` | 从备份恢复（带「服务可能在跑」检测与旧库留档） |
-| `npm run config:export` | **把当前库的配置表覆盖写入 `data/config-sync.sql`**（提交它 = 同步给别人） |
-| `npm run config:import` | 把 `config-sync.sql` 灌进当前库（整表替换；账号与角色存档不动） |
-| `npm run config:check` | 检查快照是否落后于当前库（落后时退出码 1） |
+| 管理端「系统信息」→ 导出配置快照 | 把当前库的配置表导出成 SQL 文本（账号与角色存档不动） |
+| 管理端「系统信息」→ 导入配置快照 | 把 SQL 文本灌进当前库（整表替换，导入前自动留档） |
 | `npm run test:config-sync` | 配置快照导出 / 导入测试（不起服务） |
 | `npm run verify:api` | `swagger:emit` + 生成物一致性审计 |
 | `npm run verify` | 本地串行全验：编译 + e2e（1 主套 + 37 专项，链里手写） + 生成物审计。**`package.json` 里共 1 主套 + 55 专项** —— 没进这条链的那些由 CI 分片跑（分片清单派生自 `package.json`，新增自动进 CI） |
@@ -206,7 +203,7 @@ server/
 │   │   ├── system/                 系统信息（运行时 / 各表行数 / 脱敏配置快照）
 │   │   ├── token/                  JWT 签发与校验（双受众）
 │   │   └── health/
-│   ├── shared/                     ← #655 起已删除：出厂数据只在库里（server/data/config-sync.sql）
+│   ├── shared/                     ← #655 起已删除：数据在库里，配置同步只走管理端
 │   └── swagger/
 │       ├── setup.ts                文档挂载（抽成函数，好让测试也生成一次来验分组/权限/悬空 $ref）
 │       ├── models.ts               文档用的响应模型
@@ -257,7 +254,7 @@ server/
 │   ├── config-sync.cjs（配置快照：分类守点 / 值转义 / 往返 / 改动同步 / 坏文件拒绝）
 │   └── backup.cjs（运行中备份 / 恢复留档 / 保护性拒绝 / 自动定时备份）
 ├── openapi.json                    机器可读契约（提交进仓库）
-├── data/                           SQLite 数据文件（不进版本库）；**例外：config-sync.sql 要提交**
+├── data/                           SQLite 数据文件（不进版本库）
 └── .env.example · package.json · tsconfig.json · tsconfig.build.json
 ```
 
@@ -270,18 +267,17 @@ server/
 所以配置走**导入导出 SQL**，不碰种子、也不碰运行时数据：
 
 ```bash
-make config-export     # 管理端改完 → 把库里 43 张配置表覆盖写入 data/config-sync.sql
-git add server/data/config-sync.sql && git commit
-# —— 另一台机器 ——
-git pull && make config-import       # 整表替换配置；账号与角色存档原样保留
+#1518 起没有出厂快照文件，也没有命令行导出/导入入口。
+源机器：管理端「系统信息」→ 导出配置快照（下载 SQL 文本）
+目标机器：管理端「系统信息」→ 导入配置快照（整表替换；账号与角色存档保留）
 # 然后重启服务端（配置在进程内存里有副本）
 ```
 
 | 命令 | 作用 |
 | --- | --- |
-| `make config-export` | 库 → `data/config-sync.sql`（只读导出，服务在跑也能导） |
-| `make config-import` | `data/config-sync.sql` → 库（整表替换，一个事务） |
-| `make config-check` | 快照是否落后于当前库（落后退出码 1，报「哪张表第几行」） |
+| 管理端导出配置快照 | 库 → SQL 文本（只读导出，服务在跑也能导） |
+| 管理端导入配置快照 | SQL 文本 → 库（整表替换，一个事务） |
+
 
 **哪些表进文件**：唯一分类处是 `scripts/lib/config-tables.cjs` —— 43 张配置表 + 38 张运行时表。
 账号 / 角色存档 / 审计 / 世界怪物实例永远不进。库里出现**没归类的表**时导出

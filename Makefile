@@ -5,7 +5,7 @@
 #    client/  Cocos Creator 3.8.7 + TypeScript 客户端（没有 npm 脚本，用编辑器打开）
 #    server/  NestJS 12 + node:sqlite 服务端（同时是接口契约的唯一源头）
 #    admin/   React 19 + Vite + Tailwind v4 管理端
-#    tools/   跨端脚本（接口生成 + 数据快照生成 + 19 项审计 + e2e 辅助）
+#    tools/   跨端脚本（接口生成 + 数据快照生成 + 18 项审计 + e2e 辅助）
 #
 #  常用：
 #    make install          首次拉仓库：装 server / admin 依赖
@@ -64,7 +64,7 @@ CREATOR ?= CocosCreator
         client-check client-test client-test-one client-gen-monster client-gen-drops \
         client-clean-frames client-clean-frames-apply client-open client-gen-declarations \
         server-dev server-build server-start server-e2e server-e2e-roles server-e2e-guard \
-        server-e2e-mail server-e2e-account-email server-e2e-realtime server-e2e-combat server-e2e-drop server-e2e-world server-e2e-world-viewers server-e2e-dual server-e2e-game-config server-e2e-config-version server-e2e-event-log server-e2e-backup server-e2e-zone server-e2e-guild server-e2e-social server-e2e-chat server-e2e-quest server-e2e-sell server-e2e-bag server-e2e-blocks server-e2e-party server-e2e-rank server-e2e-achievement server-e2e-game-mail server-e2e-equip-align server-e2e-equip-in-align server-e2e-map server-verify db-backup db-restore config-export config-import config-check gen-api \
+        server-e2e-mail server-e2e-account-email server-e2e-realtime server-e2e-combat server-e2e-drop server-e2e-world server-e2e-world-viewers server-e2e-dual server-e2e-game-config server-e2e-config-version server-e2e-event-log server-e2e-zone server-e2e-guild server-e2e-social server-e2e-chat server-e2e-quest server-e2e-sell server-e2e-bag server-e2e-blocks server-e2e-party server-e2e-rank server-e2e-achievement server-e2e-game-mail server-e2e-equip-align server-e2e-equip-in-align server-e2e-map server-verify gen-api \
         image-manifest \
         admin-dev admin-build admin-typecheck admin-preview \
         icons \
@@ -249,9 +249,6 @@ server-e2e-roles: ## 服务端角色管理专项 e2e（186 条）
 server-e2e-guard: ## 服务端运营与安全底座专项 e2e（283 条）
 	@cd server && $(NPM) run test:e2e:guard
 
-server-e2e-backup: ## 服务端备份 / 恢复 e2e（87 条：运行中备份 / 恢复留档 / 保护性拒绝）
-	@cd server && $(NPM) run test:e2e:backup
-
 server-e2e-mail: ## 服务端邮件通道专项 e2e（假发信器：入队 / 投递 / 重试上限 / 未启用时禁用）
 	@cd server && $(NPM) run test:e2e:mail
 
@@ -376,13 +373,6 @@ server-e2e-shard: ## CI 的 e2e 分片：make server-e2e-shard I=0 N=4（按实�
 server-verify: ## 服务端一条命令全验（编译 + 全部 e2e + 生成物审计）
 	@cd server && $(NPM) run verify
 
-db-backup: ## 备份 SQLite 数据文件（VACUUM INTO，服务运行中也能备；默认留最近 7 份）
-	@cd server && $(NPM) run db:backup
-
-db-restore: ## 恢复数据（用法：make db-restore FILE=server/backups/olua-20261009-153000.db，FORCE=1 跳过在跑检查）
-	@if [ -z "$(FILE)" ]; then echo "  用法：make db-restore FILE=<备份文件>（可加 FORCE=1）"; exit 1; fi
-	@cd server && $(NPM) run db:restore -- $(FILE) $(if $(FORCE),--force,)
-
 db-migrate-map-collisions: ## 一次性：把 maps.content 里的碰撞矩形灌进 map_collisions（#676）
 	cd server && $(NODE) --disable-warning=ExperimentalWarning scripts/migrate-map-collisions.cjs
 
@@ -391,15 +381,6 @@ migrate: server-build ## 存档结构迁移到当前 schemaVersion（发布前�
 
 map-strip-objects: ## 把 TMX 里的对象组整组删掉（地图文件只留瓦片；#676）
 	$(NODE) tools/strip-map-objects.cjs
-
-config-export: ## 把当前库里的配置表覆盖写入 server/data/config-sync.sql（提交它 = 同步给别人）
-	@cd server && $(NPM) run config:export
-
-config-import: ## 把 config-sync.sql 灌进当前库（整表替换；账号与角色存档不动；可加 FILE=...）
-	@cd server && $(NPM) run config:import $(if $(FILE),-- --file $(FILE),)
-
-config-check: ## 检查 config-sync.sql 是否落后于当前库（落后退出码 1）
-	@cd server && $(NPM) run config:check
 
 gen-api: ## 重新生成接口契约（openapi.json + 客户端与管理端生成物）
 	@echo "==> swagger:emit + gen-api"

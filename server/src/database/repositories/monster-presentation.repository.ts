@@ -72,6 +72,45 @@ export class MonsterPresentationRepository {
     return this.db.get<MonsterPresentationRow>("SELECT * FROM monster_presentation WHERE id = ?", [id]) ?? null;
   }
 
+  /**
+   * 新建怪物时补一行表现（#1522）
+   *
+   * 为什么这一处可以由代码写几何列：`gen-monster-config.cjs` 是**按表现行遍历量图集**的，
+   * 行不存在就永远量不到这只怪；而几何的四个真值（偏移 / 身体尺寸）必须等生成器实测，
+   * 所以这里只落 0 占位 + 按 key 推导资源路径（`monster/icon/<id>` / `monster/out/<id>`，
+   * 素材由美术提前放好）。生成器一跑就把四个几何列覆盖成实测值。
+   *
+   * **不要把它改成 upsert**：整行覆盖会把运营调过的行为参数写回出厂（见类注释的提醒）。
+   * 这里只在「新建怪物」这一条路径上调用，插入前 service 已确认该 key 没有行。
+   */
+  insert(row: MonsterPresentationRow): void {
+    this.db.run(
+      `INSERT INTO monster_presentation
+        (id, icon, out, out_offset_x, out_offset_y, content_width, content_height,
+         move_speed, aggressive, detect_range, speed_rate, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id,
+        row.icon,
+        row.out,
+        row.out_offset_x,
+        row.out_offset_y,
+        row.content_width,
+        row.content_height,
+        row.move_speed,
+        row.aggressive,
+        row.detect_range,
+        row.speed_rate,
+        row.updated_at,
+      ],
+    );
+  }
+
+  /** 删除怪物时连带清掉表现行（#1522）：留着会变成「有资源没数值」的孤儿，生成器双向对账直接报错 */
+  remove(id: string): { changes: number } {
+    return this.db.execute("DELETE FROM monster_presentation WHERE id = ?", [id]);
+  }
+
   count(): number {
     return this.db.count("SELECT COUNT(1) AS total FROM monster_presentation");
   }

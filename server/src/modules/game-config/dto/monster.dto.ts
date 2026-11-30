@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, Min, ValidateNested } from "class-validator";
+import { IsBoolean, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { MonsterDropRow, MonsterRow } from "../../../database/rows";
 import type { MonsterPresentationRow } from "../../../database/rows";
@@ -31,6 +31,15 @@ export const MONSTER_MOVE_SPEED_MAX = 100;
 /** 动作速度覆盖的倍率区间（1 = 原速；0.1 / 10 已经远超肉眼可辨的两端） */
 export const MONSTER_SPEED_RATE_MIN = 0.1;
 export const MONSTER_SPEED_RATE_MAX = 10;
+
+/**
+ * 新建怪物的行为参数默认值（#1522）
+ *
+ * 取的是出厂怪的中位口径：移动速度 80（DTO 注释：落在玩家步行 64 / 跑步 128 px/s 之间）、
+ * 检测范围 150（出厂主动怪的最小档）。建完在编辑弹窗里按这只怪的玩法调。
+ */
+export const MONSTER_DEFAULT_MOVE_SPEED = 80;
+export const MONSTER_DEFAULT_DETECT_RANGE = 150;
 
 /**
  * 允许覆盖速度的动作键
@@ -334,12 +343,57 @@ export class UpdateMonsterPresentationDto {
 }
 
 /**
+ * 新建怪物入参（#1522）
+ *
+ * **没有 `id`**：key 由服务端续号分配（当前最大数字 key + 1）—— 怪物 key 会被刷怪区 /
+ * 击杀任务 / 掉落引用，让运营手填容易写出空格、大小写混用的 key，之后在各处下拉里对不上。
+ *
+ * 建行时同时补一条 `monster_presentation`（资源路径按 key 推导、几何 0 待生成器实测、
+ * 行为参数给出厂默认），所以这里不接受 `presentation` 段 —— 建完在编辑弹窗里调。
+ */
+export class CreateMonsterDto {
+  @ApiProperty({ description: "名称（头顶名牌）", maxLength: 50 })
+  @IsString({ message: "名称必须是字符串" })
+  @MaxLength(50, { message: "名称不能超过 50 字" })
+  label: string;
+
+  @ApiPropertyOptional({
+    description: `定位（${MONSTER_TIER_KEYS.join(" / ")}，缺省 normal）。只影响 BOSS 判定，不参与数值展开`,
+  })
+  @IsOptional()
+  @IsString({ message: "定位必须是字符串" })
+  @IsIn(MONSTER_TIER_KEYS, { message: "定位取值不合法" })
+  tier?: string;
+
+  @ApiPropertyOptional({ description: "等级（显示用元数据，缺省 1）", minimum: MONSTER_LEVEL_MIN, maximum: MONSTER_LEVEL_MAX })
+  @IsOptional()
+  @IsInt({ message: "等级必须是整数" })
+  @Min(MONSTER_LEVEL_MIN, { message: `等级不能小于 ${MONSTER_LEVEL_MIN}` })
+  @Max(MONSTER_LEVEL_MAX, { message: `等级不能大于 ${MONSTER_LEVEL_MAX}` })
+  level?: number;
+
+  @ApiProperty({ description: "最大生命（≥1）", minimum: 1, maximum: MONSTER_MAX_HP_MAX })
+  @IsInt({ message: "最大生命必须是整数" })
+  @Min(1, { message: "最大生命必须为正" })
+  @Max(MONSTER_MAX_HP_MAX, { message: "最大生命超出防御性上限" })
+  maxHp: number;
+
+  @ApiProperty({ description: "六项攻防区间（要求 0 ≤ min ≤ max）", type: MonsterAttributesDto })
+  // `@ValidateNested` 对 undefined 是直接跳过（class-validator 的默认行为），只挂它会让缺字段
+  // 的请求漏进 service → 拿 undefined 解属性崩成 500。`@IsDefined` 才是「必填」那条守点。
+  @IsDefined({ message: "六项攻防区间必填" })
+  @ValidateNested()
+  @Type(() => MonsterAttributesDto)
+  attributes: MonsterAttributesDto;
+}
+
+/**
  * 编辑怪物入参（**部分更新**）
  *
- * **没有 Create / Delete**：怪物 key 被地图刷怪点 / 掉落表 / 技能引用，清单固定 ——
- * 这是有意不提供的能力，不是漏了（e2e 会固化「POST/DELETE 路由不存在」）。
- * 基础数值（label / level / maxHp / attributes / tier）改完**即时生效**：世界播种与伤害结算
- * 直读 monsters 表，不经缓存；行为参数（presentation）见 `UpdateMonsterPresentationDto` 的生效口径。
+ * 新建 / 删除见 `CreateMonsterDto` 与 `DELETE /admin/monsters/:id`（#1522 起才有；
+ * 之前刻意不提供，怪物清单固定为出厂 220 只）。基础数值（label / level / maxHp /
+ * attributes / tier）改完**即时生效**：世界播种与伤害结算直读 monsters 表，不经缓存；
+ * 行为参数（presentation）见 `UpdateMonsterPresentationDto` 的生效口径。
  */
 export class UpdateMonsterDto {
   @ApiPropertyOptional({ description: "名称（不传则不改）", maxLength: 50 })

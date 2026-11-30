@@ -17,7 +17,6 @@ import {
 } from "../common/constants/combat-status-seed";
 import { resetDayOf } from "../common/utils/daily-clock";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
-import { bootstrapConfigSnapshot } from "./config-snapshot";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -67,17 +66,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 没有这个等待的话偶发的并发写就会变成玩家看到的报错。5 秒足够越过一次备份 checkpoint。
     if (path !== ":memory:") this.db.exec("PRAGMA busy_timeout = 5000;");
     this.migrate();
-    // 建表之后、任何 service 的 onModuleInit 之前：空库先灌出厂快照。
-    // 之后所有配置读的都是库，代码里不再有第二份数值副本（#655）。
-    const bootstrap = bootstrapConfigSnapshot(this.db, this.logger);
-    if (bootstrap.status === "imported") this.logger.log("出厂数据自举完成（空库首启，只发生一次）");
-    // 必须排在自举之后：`config_meta` 由自举创建 —— 排在前面的话空库首启拿不到守门标记，
-    // 第二次启动时迁移会把（运营 / 测试自建的）任务线与刷怪区再清一遍
-    // #1266 修正：本次自举灌进来的库（marker = imported:*）**不清理** —— #1215 的星灯纪
-    // 任务线与刷怪区就在出厂快照里，清理会把「新部署自带任务线 / 刷怪区」整个抹掉；
-    // 清理的语义是「存量库里已被运营下线的那两批旧数据」，只对存量库（skipped:existing）
-    // 生效。这里把标记补写成「已处理」，下次启动不再进这段逻辑。
-    this.clearQuestLinesOnce(bootstrap.status === "imported");
+    // #1518：没有首启自举，也没有出厂快照文件 —— 配置以库为唯一权威。
+    // 空库启动只告警，由人在管理端「系统信息」页导入配置快照（不静默灌数据）。
+    const skills = Number(this.db.prepare("SELECT COUNT(1) AS total FROM skills").get()!.total);
+    if (skills === 0) {
+      this.logger.warn("配置表为空：请到管理端「系统信息」页导入配置快照；服务端不再自动灌入出厂数据。");
+    }
+    this.clearQuestLinesOnce();
     this.logger.log(`SQLite 就绪：${path}`);
   }
 
@@ -1925,14 +1920,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 怪物 AI 参数（#655）：原本是生成物 `MONSTER_AI` 的六个常量，现在并进运行时参数单行表
     this.ensureColumn("runtime_params", "monster_ai", "TEXT NOT NULL DEFAULT '{}'");
     // 位移校验参数（#811）：存量库补一列空的 '{}'，读取侧缺键按「最小可用值」兜住
-    // （`MovementGuardService`），跑一次 `make config-import` 才有出厂档位 `log`
+    // （`MovementGuardService`），到管理端导入配置快照才有出厂档位 `log`
     this.ensureColumn("runtime_params", "movement", "TEXT NOT NULL DEFAULT '{}'");
     // 出手距离闸（#1030）：存量库补一列空的 '{}'，读取侧缺键按 `off` 兜底
-    // （`CastGuardService`），跑一次 `make config-import` 才有出厂档位 `log`
+    // （`CastGuardService`），到管理端导入配置快照才有出厂档位 `log`
     this.ensureColumn("runtime_params", "cast_range", "TEXT NOT NULL DEFAULT '{}'");
     // AOI 推送口径（#1170）：存量库补一列空的 '{}'，读取侧缺键按历史常量兜底
     // （`AoiService`，512 / 200 / 1000ms / 10Hz 与旧行为完全一致），
-    // 跑一次 `make config-import` 才有出厂值
+    // 到管理端导入配置快照才有出厂值
     this.ensureColumn("runtime_params", "aoi", "TEXT NOT NULL DEFAULT '{}'");
     // 经典走路模式（#1334）：JSON 列里补键（改代码不会让存量库的 JSON 长出新键，
     // 而 `RUNTIME_PARAM_KEYS` 启动自检会把缺键点名报错）。缺省 false = 旧的连续移动，
@@ -2043,7 +2038,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.renameColumnIfExists("achievements", "reward_gold", "reward_bind_gold");
     this.renameColumnIfExists("role_mails", "gold", "bind_gold");
     this.db.prepare("UPDATE quest_progress SET reset_day = ? WHERE reset_day = 0").run(resetDayOf(Date.now()));
-    // 配置版本链（#881 / #882）：两张**运行时**表（不进 config-sync.sql）
+    // 一次性标记表（#1518 起建表落在这里，原先由首启自举顺带创建）
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS config_meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL DEFAULT ''
+      );
+    `);
+    // 配置版本链（#881 / #882）：两张**运行时**表
     //
     // - `config_version`：单行自增计数器。每次配置写成功后 +1（`ConfigVersionService`），
     //   快照的 ETag 与客户端的「配置是不是变了」都以它为唯一判据 —— 不按时间、不按内容哈希。
@@ -2387,10 +2389,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   /**
    * 存量库一次性清空任务线与怪物生成配置（#1177 全清）
    *
-   * 什么时候需要：`config-sync.sql` 只在**空库首启**时整份灌入（`config_meta.bootstrap_at`
-   * 有值之后再也不灌），而出厂快照里那批任务（237 条）与刷怪环带（220 区）已经按运营拍板
-   * 全部下线 —— 只改快照的话，跑过很久的存量库重启后这两批数据原样还在，图 0（安全地图）
-   * 照旧长怪、任务使者照旧发任务。
+   * 这是对**历史存量库**的单次迁移：那批任务（237 条）与刷怪环带（220 区）已按运营拍板
+   * 全部下线，但老库重启后数据原样还在，图 0（安全地图）照旧长怪、任务使者照旧发任务。
+   * #1518 之后不再有出厂快照 / 首启自举，新库的空白配置本来就是干净的，无需清理。
    *
    * 三张表一起清：
    * - `quests`：任务定义（任务使者 NPC 与 map_npcs 保留，布局由运营重排）；
@@ -2399,22 +2400,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *   不清的话安全地图上那些存量怪会被原样救活。
    *
    * **只跑一次**（`config_meta.quest_lines_cleared`）：运营之后在管理端重建的任务与刷怪区
-   * 不许被启动逻辑抹掉。`config_meta` 还不存在时直接跳过（那时是空库，自举灌的快照已经是空的了）。
-   *
-   * #1266 修正：`freshlyImported`（本次启动刚自举灌的库）**跳过清理**并直接写标记 ——
-   * #1215 之后出厂快照重新带上了任务线（28 条）与刷怪区（220 区），那正是运营拍板要
-   * 出厂就有的东西；这条清理只对存量库生效（自举 marker 是 `skipped:existing`）。
+   * 不许被启动逻辑抹掉。
    */
-  private clearQuestLinesOnce(freshlyImported = false): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
+  private clearQuestLinesOnce(): void {
     if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["quest_lines_cleared"])) return;
-    if (freshlyImported) {
-      // 出厂快照自带的新任务线 / 刷怪区不是「要清的旧数据」：记下「已处理」，别的什么都不动
-      this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", ["quest_lines_cleared", "skipped:freshly-imported"]);
-      return;
-    }
     const has = (table: string) =>
       this.count(`SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = '${table}'`) > 0;
     const quests = has("quests") ? this.execute("DELETE FROM quests").changes : 0;

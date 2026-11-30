@@ -17,10 +17,12 @@ export interface MonsterDropListOptions {
 }
 
 /**
- * 每怪掉落配置数据访问（#254）
+ * 每怪掉落配置数据访问（#254 / #1522）
  *
- * 行与怪物一一对应（monster_key 主键，清单固定不可增删）——只有 seed（INSERT OR IGNORE
- * 幂等）与 update（PATCH 整份替换），没有 insert / remove 的对外语义。
+ * 行与怪物一一对应（monster_key 主键）——只有 seed（INSERT OR IGNORE 幂等）、
+ * update（PATCH 整份替换）与 `remove`（删怪物时连带清附属行）。
+ * 「清单固定」在 #1522 之后不再成立：怪物本身可以新增 / 删除，掉落行跟着走。
+ * 新建怪物时**不**自动建掉落行 —— 没有行 = 走兜底掉落，与出厂语义一致。
  * 将来的服务端掉落结算直读本表（与 monsters 表同一读法，改表即时生效）。
  */
 @Injectable()
@@ -46,6 +48,11 @@ export class MonsterDropRepository {
 
   findByKey(monsterKey: string): MonsterDropRow | undefined {
     return this.db.get<MonsterDropRow>("SELECT * FROM monster_drops WHERE monster_key = ?", [monsterKey]);
+  }
+
+  /** 删怪物时连带清掉落行（#1522）：附属数据，不删就是指向不存在怪物的孤儿行 */
+  remove(monsterKey: string): { changes: number } {
+    return this.db.execute("DELETE FROM monster_drops WHERE monster_key = ?", [monsterKey]);
   }
 
   /**

@@ -24,18 +24,32 @@ import SoundManager from "../../core/SoundManager";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 
-/** 一次对话里最多给两个任务快捷按钮（可接 + 可交付各一个，多了挤不下） */
+/** 底部最多两个动作槽（槽位就是 prefab 里那两颗按钮，多了挤不下） */
 const MAX_ACTIONS = 2;
 
 type DialogAction = { kind: "accept" | "submit"; questId: string };
 
+/** 动作槽里的一颗按钮：文案 + 点击行为（槽位排布由 Layout 决定，与数组顺序无关） */
+type FooterButton = { label: string; run: () => void };
+
 /**
- * 通用 NPC 对话框（#1337）
+ * 通用 NPC 对话框（#1337，底部按钮组 #1513 动态化）
  *
  * 面板本体是 `ui/prefabs/NpcDialog.prefab`（代码资产，正常入库；改版式在 Cocos 编辑器里改），
  * 由 Game 场景的 `Game.npcDialogPrefab` 静态注入（#1348，不再走 resources.load）。
- * 本类只负责四件事：拿到实例 → 贴到屏幕底边 → 填文案/翻页 → 任务快捷按钮。
- * 节点名集中在 `npcDialogLayout.nodes`；同名节点不存在时只警告，不让整块 UI 崩掉。
+ * 本类只负责五件事：拿到实例 → 贴到屏幕底边 → 填文案/翻页 → 底部按钮组 → 任务快捷动作。
+ * 节点名集中在 `npcDialogLayout`；同名节点不存在时只警告，不让整块 UI 崩掉。
+ *
+ * ## 底部按钮组（#1513）
+ *
+ * 用户口径：**最后一个永远是「关闭」**，前面的按钮按这个 NPC 能做什么动态给：
+ * - 纯会话 → 只有「关闭」；
+ * - 配了点击功能（`npcs.feature`）→ 「打开」，点了才开功能窗（#1454 的「点一下就开窗」退场）；
+ * - 有可接 / 可交付任务 → 「接受任务」「交付任务」，仍有空槽才补「打开」。
+ *
+ * prefab 里 `Footer/Actions` 是 `cc.Layout`（从右向左、容器自适应），关闭占最右那颗，
+ * 动作槽没内容就 `active=false`，Layout 自动收拢 —— 不用在代码里算坐标。
+ * 翻页不再占按钮位：点正文或 Enter（`Header/Hint` 已写提示）。
  */
 export default class NpcDialog {
   private static node: Node | null = null;
@@ -45,12 +59,15 @@ export default class NpcDialog {
   private static pageIndex = 0;
   private static actions: DialogAction[] = [];
   private static busy = false;
+  /** 两个动作槽当前装的点击行为（槽位数固定，按钮在 mount 时绑一次） */
+  private static slotRuns: Array<() => void> = [];
 
-  /** 打开（或刷新）对话框：无文案且无可操作任务时静默跳过，专属 NPC 弹窗不受影响 */
+  /** 打开（或刷新）对话框：无文案、无任务、也没有点击功能时静默跳过 */
   static open(npcId: string, dialog: string, quests: QuestState[] = []): void {
     const actions = actionsOf(quests);
     const text = dialog && dialog.trim().length > 0 ? dialog : getText(npcDialogTexts.intro);
-    if (!dialog && actions.length === 0) return;
+    // #1513：配了点击功能的 NPC 即使没配对话文案也要弹 —— 功能入口是条上的「打开」按钮
+    if (!dialog && actions.length === 0 && !npcs.get(npcId)?.feature) return;
     NpcDialog.npcId = npcId;
 
     NpcDialog.pages = paginateDialog(text, {
@@ -86,6 +103,7 @@ export default class NpcDialog {
     NpcDialog.node = null;
     NpcDialog.pages = [];
     NpcDialog.actions = [];
+    NpcDialog.slotRuns = [];
     NpcDialog.busy = false;
   }
 
@@ -107,10 +125,13 @@ export default class NpcDialog {
     blockClickThrough(node);
 
     const nodes = npcDialogLayout.nodes;
-    NpcDialog.bindButton(node, nodes.close, () => NpcDialog.close());
-    NpcDialog.bindButton(node, nodes.next, () => NpcDialog.advance());
-    NpcDialog.bindButton(node, nodes.accept, () => NpcDialog.runAction("accept"));
-    NpcDialog.bindButton(node, nodes.submit, () => NpcDialog.runAction("submit"));
+    const buttons = npcDialogLayout.buttons;
+    const slots = npcDialogLayout.paths.actions;
+    // 右上角 × 与底部「关闭」是两颗按钮，都走 close()（#1513 修：× 以前按裸节点名找不到，绑不上）
+    NpcDialog.bindButton(node, npcDialogLayout.paths.header + nodes.closeIcon, () => NpcDialog.close());
+    NpcDialog.bindButton(node, slots + buttons.close.node, () => NpcDialog.close());
+    NpcDialog.bindButton(node, slots + buttons.first.node, () => NpcDialog.runSlot(0));
+    NpcDialog.bindButton(node, slots + buttons.second.node, () => NpcDialog.runSlot(1));
     const textNode = node.getChildByName(nodes.text);
     if (textNode) {
       // 正文整块可点翻页：它自己也要占住鼠标通道，否则这一下会穿透到底下的世界/HUD
@@ -120,9 +141,10 @@ export default class NpcDialog {
     node.once(Node.EventType.NODE_DESTROYED, () => {
       input.off(Input.EventType.KEY_DOWN, NpcDialog.onKeyDown, NpcDialog);
       // 状态清理由销毁钩子统一兜底：close() 与 ESC/× 等外部销毁（LayerManager.closeTopDialog
-      // 不走 close()）都会经过这里，翻页与任务快捷状态不会残留到下一次对话
+      // 不走 close()）都会经过这里，翻页与按钮槽不会残留到下一次对话
       NpcDialog.pages = [];
       NpcDialog.actions = [];
+      NpcDialog.slotRuns = [];
       NpcDialog.busy = false;
       if (NpcDialog.node === node) NpcDialog.node = null;
     });
@@ -130,24 +152,13 @@ export default class NpcDialog {
     return node;
   }
 
-  private static bindButton(root: Node, name: string, handler: () => void): void {
-    const target = root.getChildByPath(NpcDialog.pathOf(name));
+  /** `path` 是相对根节点的完整路径（`Header/…` / `Footer/Actions/…`），不接受裸节点名 */
+  private static bindButton(root: Node, path: string, handler: () => void): void {
+    const target = root.getChildByPath(path);
     if (!target) return;
     SoundManager.bindClick(target);
     const button = target.getComponent(Button);
     if (button) target.on(Button.EventType.CLICK, handler, NpcDialog);
-  }
-
-  /** 节点名都在 prefab 的父子层级里，路径在布局配置旁边拼，避免组件里散写字符串 */
-  private static pathOf(name: string): string {
-    const nodes = npcDialogLayout.nodes;
-    if (name === nodes.name || name === nodes.meta || name === nodes.portraitGlyph || name === nodes.hint) {
-      return "Header/" + name;
-    }
-    if (name === nodes.text) return "Body/" + name;
-    if (name === nodes.page || name === nodes.dots || name === nodes.keyHint) return "Footer/" + name;
-    if (name === nodes.accept || name === nodes.submit || name === nodes.next) return npcDialogLayout.paths.actions + name;
-    return name;
   }
 
   /** 全局键盘按下：ENTER 翻页。ESC 关窗归 LayerManager.closeTopDialog（#1408），这里不再抢 */
@@ -170,28 +181,77 @@ export default class NpcDialog {
     const nodes = npcDialogLayout.nodes;
     // NPC 名字取客户端快照（服务端 npcs 表整表下发），没配过名字时用统一兜底文案
     const label = (npcs.get(NpcDialog.npcId) && npcs.get(NpcDialog.npcId)!.label) || getText(npcDialogTexts.unknownNpc);
-    NpcDialog.setString(root, "Header/" + nodes.name, label);
-    NpcDialog.setString(root, "Header/" + nodes.meta, getText(npcDialogTexts.meta, { id: NpcDialog.npcId }));
-    NpcDialog.setString(root, "Header/" + nodes.portraitGlyph, label.slice(0, 1));
-    NpcDialog.setString(root, "Header/" + nodes.hint, getText(npcDialogTexts.hint));
-    NpcDialog.setString(root, "Body/" + nodes.text, NpcDialog.pages[NpcDialog.pageIndex] || "");
-    NpcDialog.setString(root, "Footer/" + nodes.page, `${NpcDialog.pageIndex + 1} / ${NpcDialog.pages.length}`);
-    NpcDialog.setString(root, "Footer/" + nodes.keyHint, getText(npcDialogTexts.keyHint));
+    NpcDialog.setString(root, npcDialogLayout.paths.header + nodes.name, label);
+    NpcDialog.setString(root, npcDialogLayout.paths.header + nodes.meta, getText(npcDialogTexts.meta, { id: NpcDialog.npcId }));
+    NpcDialog.setString(root, npcDialogLayout.paths.header + nodes.portraitGlyph, label.slice(0, 1));
+    NpcDialog.setString(root, npcDialogLayout.paths.header + nodes.hint, getText(npcDialogTexts.hint));
+    NpcDialog.setString(root, npcDialogLayout.paths.body + nodes.text, NpcDialog.pages[NpcDialog.pageIndex] || "");
+    NpcDialog.setString(root, npcDialogLayout.paths.footer + nodes.page, `${NpcDialog.pageIndex + 1} / ${NpcDialog.pages.length}`);
 
-    const dots = root.getChildByPath("Footer/" + nodes.dots);
+    const dots = root.getChildByPath(npcDialogLayout.paths.footer + nodes.dots);
     if (dots) {
       for (let i = 0; i < dots.children.length; i++) dots.children[i].active = i < NpcDialog.pageIndex + 1 && i < npcDialogLayout.maxDots;
     }
-    const accept = NpcDialog.actionNode(root, "accept");
-    const submit = NpcDialog.actionNode(root, "submit");
-    if (accept) accept.active = NpcDialog.hasAction("accept");
-    if (submit) submit.active = NpcDialog.hasAction("submit");
-    const next = NpcDialog.actionNode(root, "next");
-    if (next) {
-      const done = NpcDialog.pageIndex + 1 >= NpcDialog.pages.length;
-      NpcDialog.setString(root, NpcDialog.pathOf(nodes.next), done ? getText(npcDialogTexts.done) : getText(npcDialogTexts.next));
-      if (next.getComponent(Button)) next.getComponent(Button)!.interactable = !NpcDialog.busy;
+    NpcDialog.renderFooter(root);
+  }
+
+  /**
+   * 底部动作槽：按「这个 NPC 能做什么」填 0~2 颗，关闭单独占最右那颗、永远显示
+   *
+   * 文案要写到按钮的**子节点 Label** 上 —— 按钮节点本身没有 `cc.Label`，
+   * 写在按钮上是静默不生效（#1513 修的既存 bug，prefab 里「完成」就是这么一直没变过）。
+   */
+  private static renderFooter(root: Node): void {
+    const items = NpcDialog.footerButtons();
+    NpcDialog.slotRuns = items.map((item) => item.run);
+    const slots = [npcDialogLayout.buttons.first, npcDialogLayout.buttons.second];
+    for (let i = 0; i < slots.length; i++) {
+      const slot = slots[i];
+      const node = root.getChildByPath(npcDialogLayout.paths.actions + slot.node);
+      if (!node) continue;
+      const item = items[i];
+      node.active = !!item;
+      if (!item) continue;
+      NpcDialog.setString(root, npcDialogLayout.paths.actions + slot.node + "/" + slot.label, item.label);
+      NpcDialog.setInteractable(node, !NpcDialog.busy);
     }
+    const close = npcDialogLayout.buttons.close;
+    NpcDialog.setString(root, npcDialogLayout.paths.actions + close.node + "/" + close.label, getText(npcDialogTexts.close));
+    const closeNode = root.getChildByPath(npcDialogLayout.paths.actions + close.node);
+    // 关闭不受 busy 影响：任务请求卡住时玩家总得能退出
+    if (closeNode) NpcDialog.setInteractable(closeNode, true);
+  }
+
+  /** 动作槽内容：任务优先（接取在左、交付在中），还有空槽且配了点击功能才补「打开」 */
+  private static footerButtons(): FooterButton[] {
+    const result: FooterButton[] = [];
+    if (NpcDialog.hasAction("accept")) {
+      result.push({ label: getText(npcDialogTexts.accept), run: () => void NpcDialog.runAction("accept") });
+    }
+    if (NpcDialog.hasAction("submit")) {
+      result.push({ label: getText(npcDialogTexts.submit), run: () => void NpcDialog.runAction("submit") });
+    }
+    const feature = npcs.get(NpcDialog.npcId)?.feature;
+    if (feature && result.length < MAX_ACTIONS) {
+      result.push({ label: getText(npcDialogTexts.open), run: () => NpcDialog.openFeature() });
+    }
+    return result;
+  }
+
+  /** 点「打开」：先收对话条，再走这个 NPC 的点击功能（注册表在 configs/npcClicks，按 feature 路由） */
+  private static openFeature(): void {
+    const npc = npcs.get(NpcDialog.npcId);
+    if (!npc || !npc.feature) return;
+    // close() 会清 npcId，先把点击行为取出来
+    const click = npc.onClick;
+    NpcDialog.close();
+    click?.();
+  }
+
+  private static runSlot(index: number): void {
+    if (NpcDialog.busy) return;
+    const run = NpcDialog.slotRuns[index];
+    if (run) run();
   }
 
   private static setString(root: Node, path: string, value: string): void {
@@ -201,9 +261,9 @@ export default class NpcDialog {
     if (label) label.string = value;
   }
 
-  private static actionNode(root: Node, kind: "accept" | "submit" | "next"): Node | null {
-    const name = kind === "accept" ? npcDialogLayout.nodes.accept : kind === "submit" ? npcDialogLayout.nodes.submit : npcDialogLayout.nodes.next;
-    return root.getChildByPath(NpcDialog.pathOf(name));
+  private static setInteractable(node: Node, value: boolean): void {
+    const button = node.getComponent(Button);
+    if (button) button.interactable = value;
   }
 
   private static hasAction(kind: "accept" | "submit"): boolean {

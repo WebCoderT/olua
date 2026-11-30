@@ -26,6 +26,8 @@
 - **只校验代码，不校验数据**：帧形状/字段名/纯函数映射/状态机/存在性进断言；数值/次数/位移/配置期望值一律不进。
   「确实发生」用 `waitFor`；准备步骤用 `changes` 别事后 `COUNT`；阈值换相对关系（#966）。
 - 源码断言切方法体**按大括号配对**；反证法：名字写错必须拿到空串。改守点后必须反证。
+- **断言口的参数顺序写反 = 满屏假绿**（#1517）：`configs-sandbox.check` 是「条件在前」，按「名称在前」写了整份测试 73 项全绿（label 位置都打成 true）；
+  脚本里包一层 `expect(名称, 条件)` 再写。同类坑：`@property({type: Label})` 在 prefab 里序列化的是**组件引用**（`objs[ref].node` 才是节点）。
 - 锁格式不锁数值 · 显示效果不写断言 · 血量类数「比上次低」次数 · 时序别赌 wall-clock · 改日志格式全仓搜测试文案 ·
   **改 src 先 build**（e2e-all 不自己 build）· 红时先读服务端日志。
 - 出厂没有的刷怪区必须在起服后、首次进图前插（#1084，自举会灌 config-sync.sql 抹掉预插行）。
@@ -51,12 +53,29 @@
   **但根节点还必须排在数组第一位（#1494）**：Cocos 编辑器按「第一个 cc.Node」当根，根排最后时它会把第一个子节点改名成 prefab 名
   （MapPreviewDialog 的 `map_preview` 就这样被改过两次，每次保存都脏工作区 + prefab 结构守点假红）。守点：test-map-preview-prefab「根节点是第一个 cc.Node」。
 - **组件库 prefab 化范式（#1436）**：组件类 @property 全可改 + executeInEditMode + setPrefab/getPrefab 静态注入（Game.scene 绑 uuid，Game.ts start 注入，不走 resources.load）；绘制与旧工厂逐行一致、外部 spec 由 configs 覆写（唯一来源）、旧工厂降级保留；子件用 @property 引用不靠 getChildByName 动态名（prefab 实例化后根节点会重命名）。颜色裸 `new Color` 被 audit-config-leak 拦 → 进 T token。
+- **「prefab 在编辑器里看不看得见」= 静态件是不是实体节点**（#1517）：`start` 里接的线（外壳 relayout、数据填充）编辑器一概不跑，
+  所以只把「内容层」做成 prefab 一定是个裸面板。要看得见就两件事 —— 内容做成实体节点 + 外壳补一块 `editor_preview` 预览块
+  （真 VectorPlate/FillRect/Label），`onLoad` 运行时整块隐藏，且它必须是根的**第一个**子节点（否则盖住真内容）。
+  **代码用 Graphics 现画的东西（圆/线/矩形）烘进 prefab 必然消失** → 必须做成 `@executeInEditMode` 组件载体：
+  FillRect（矩形）/ FillCircle（圆）/ VectorPlate（底板）/ ToneButton（按钮）。prefab 里任何「看不见」先问这句。
+- prefab 固定节点名进 configs 契约（`dialogFramePrefab` / `roleInfoDialogPrefab` 的 `nodes`），组件里不写字面量（audit-config-leak 会拦）；
+  `cc.Layout` 存档位核实（引擎 `cocos/ui/layout.ts`）：`_layoutType` 1 横 2 纵 · `_resizeMode` 1=CONTAINER · `_verticalDirection` 1=TOP_TO_BOTTOM ·
+  **`_isAlign` 是 alignHorizontal/alignVertical 的共用位、只在对应类型下生效** —— 旧工厂对纵向容器也写 alignHorizontal，实际是 false，prefab 要照真实结果写。
 - **滚动网格首行边框被 mask 裁掉**（#1104）：content `anchorY=1` 压视口顶边，滚动区四边留 3px、视口同步放大。查「UI 缺一条边」先查 mask。
 - **CCClass 销毁后字段被 `_destruct` 置 null**（#1188）：Store 的 onChange 监听器 onDestroy **先退订再 reset**，否则销毁期 emit 摸 null 崩溃。
 - 指针事件配 `UITransform`；prefab Label 系统字体 → 运行时 `UiHelper.applyDefaultFont` 注入雅黑（#1407）。
 - 组件 start 里的自足接线审计看不见 → 调用点工厂显式 `blockClickThrough` + 登记进 audit-ui-click-through `SHIELD_FACTORIES`（幂等，双拦无害）。
 - UI 重排按 `design/olua-ui/`：`configs/layout/tokens.ts` 是唯一颜色/字号来源，新增颜色从 `T` 取不写裸 hex（无守点靠自觉）。
 - 1px 描边实机不渲染：Graphics 填边框色再内缩 1px 填底；渐变模拟 = 上半亮带。
+
+## 仓库与远端（双仓同步，2026-11-30 起）
+- `origin` 挂 **2 个 pushurl**（GitHub `WebCoderT/olua` + Gitee `putiwan/olua`），`git push origin <branch>` 一次推两边。
+  **Gitee 只读镜像已删除，不要加回来**（镜像 = 单向 force 拉取，会覆盖 Gitee 侧提交）。
+- **合并 PR 后必须补推**：`gh pr merge` 只改 GitHub → 本地 `pull --ff-only` → `git push origin master`；
+  `--delete-branch` 也不会删 Gitee 的分支，补 `git push gitee --delete <branch>`。
+- 一致性核对：比对 `git ls-remote origin` 与 `gitee` 的 `refs/heads|tags`。**别用 `--mirror` 对齐**（会推 `refs/remotes/*`）。
+  **别配 `remote.origin.push` 塞 tag refspec**：一旦有值，不带参数的 `git push` 只推它列的 refspec，分支永远不推（实测踩到，
+  表现是「刚提交却 up-to-date」）。tag 用 `push.followTags=true`（附注 tag 跟推）或显式 `git push --tags`。
 
 ## 素材 / 部署
 - 「素材缺图」只看三处：DB 9 张带 icon 的表 · `images.ts` 62 条 · `audit-resource-refs.cjs`；`verify` 红只是清单过期（#1025）。

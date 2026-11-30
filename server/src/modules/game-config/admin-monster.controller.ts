@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Put, Query } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -9,15 +9,17 @@ import { Permission } from "../../common/constants/permission";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { MONSTER_SORT, sortFieldNames } from "../../database/sort-specs";
 import { GameConfigService } from "./game-config.service";
-import { AdminMonsterDto, MonsterPageDto, MonsterQueryDto, UpdateMonsterDto } from "./dto/monster.dto";
+import { AdminMonsterDto, CreateMonsterDto, MonsterPageDto, MonsterQueryDto, UpdateMonsterDto } from "./dto/monster.dto";
 import { MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skill.dto";
 
 /**
- * 管理端 · 怪物基础数据（#258 / #751）
+ * 管理端 · 怪物基础数据（#258 / #751 / #1522）
  *
- * 与称号 / 战魂 / 军衔 / 装备基础件同一取向：**只有 list / update，没有 create / remove** ——
- * 怪物 key 被地图刷怪点 / 掉落表 / 技能引用，清单固定（seed 自客户端 configs/monster 的
- * 220 只），e2e 会固化「POST/DELETE 404」。
+ * 出厂 220 只由 seed 灌入；#1522 起运营也可以在管理端**新建 / 删除**：
+ * - 新建时 key **自动续号**（当前最大数字 key + 1），同时补一条 `monster_presentation`
+ *   （资源路径按 key 推导、几何 0 待生成器实测、行为参数给出厂默认）；
+ * - 删除前查**外部引用**（刷怪区 / 击杀任务 / 世界实例），有就 409 `50056`；
+ *   掉落行 / 技能挂载 / 表现行是附属数据，删除时连带清掉。
  *
  * 一张怪的数据分两张表：`monsters`（数值 + 定位 + 名称）与 `monster_presentation`
  * （资源几何 + 行为参数）。前者整份可写；后者**只有行为那四列可写**（#751），几何是素材事实。
@@ -31,12 +33,34 @@ import { MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skil
 export class AdminMonsterController {
   constructor(private readonly gameConfigService: GameConfigService) {}
 
+  @Post()
+  @AuditTarget("monster")
+  @ApiAdminDoc({
+    operationId: "adminMonster.create",
+    summary: "新建怪物（key 自动续号）",
+    description:
+      "运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配\n" +
+      "（库为空时是 1），同一个事务里算号 + 插 `monsters` 行 + 插 `monster_presentation` 行。\n\n" +
+      "**表现行是自动建的**：\n" +
+      "- `icon` = `monster/icon/<key>`、`out` = `monster/out/<key>` —— 资源路径按 key 推导，\n" +
+      "  素材由美术提前放进 `client/assets/resources/` 下这两个目录。\n" +
+      "- 几何列（偏移 / 身体尺寸）先写 0：跑一次 `node client/tools/gen-monster-config.cjs`\n" +
+      "  才量得出来（它按表现行遍历图集）。**量之前这只怪在地图上是 0 尺寸、点不中**。\n" +
+      "- 行为参数给出厂默认：移动 80 / 检测 150 / `aggressive` 只对 boss 置真 / 动作速度不覆盖。\n" +
+      "- 掉落行**不自动建**：没有行 = 走兜底掉落，与出厂语义一致。\n\n" +
+      "建完在「地图管理」把它放进刷怪区，客户端下次进图由快照取到。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(AdminMonsterDto, { description: "新建后的怪物（含自动生成的表现行，与管理端列表同形）" })
+  create(@Body() dto: CreateMonsterDto): AdminMonsterDto {
+    return this.gameConfigService.createMonsterAdmin(dto);
+  }
   @Get()
   @ApiAdminDoc({
     operationId: "adminMonster.list",
     summary: "怪物基础数据列表",
     description:
-      "key 清单固定（seed 自客户端 configs/monster 的 220 只），**没有创建 / 删除**。" +
+      "清单 = 出厂 seed 的 220 只 + 运营在管理端新建的行（#1522）。" +
       "`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。\n\n" +
       "战斗数值是「monsterStats(level, tier) 打底 + 条目覆盖」的**展开结果**——" +
       "改这里的值即时生效（世界播种与伤害结算直读 monsters 表）；" +
@@ -121,5 +145,30 @@ export class AdminMonsterController {
   @ApiDataResponse(MonsterSkillListDto, { description: "替换后的挂载清单" })
   replaceSkills(@Param("id") id: string, @Body() dto: ReplaceMonsterSkillsDto): MonsterSkillListDto {
     return this.gameConfigService.replaceMonsterSkills(id, dto);
+  }
+
+  @Delete(":id")
+  @AuditTarget("monster")
+  @ApiAdminDoc({
+    operationId: "adminMonster.delete",
+    summary: "删除怪物（有外部引用则拒绝）",
+    description:
+      "删一只怪（#1522），返回被删的那一行。\n\n" +
+      "**外部引用在就 409（`50056`）**，消息点名是哪些地方在引用：\n" +
+      "- `map_spawn_areas`：刷怪区还指着它；\n" +
+      "- `quests`：有 `objective_type='kill'` 且目标是它的任务。\n\n" +
+      "无外部引用时**连带清附属数据**：`monster_drops`（掉落配置行）、`monster_skills`\n" +
+      "（技能挂载）、`monster_presentation`（表现行）。这三张表与怪物一一对应，留着就是孤儿行\n" +
+      "（几何生成器的双向对账会报「有资源没数值」）。\n\n" +
+      "**不查世界实例**（`world_monsters`）：那是分区运行时投影，配置域跨区读它违反区边界守点；\n" +
+      "结算侧对「实例在、配置没了」是安全失败（`unknown_target`）。正确顺序是先清刷怪区\n" +
+      "（上一条会拦），删完不再播种，场上残留实例随世界重载 / 重启消失。\n\n" +
+      "不碰玩家存档：击杀记录 / 掉落历史里存的是当时的快照，与配置行无关。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "怪物 key（如 \"221\"）" })
+  @ApiDataResponse(AdminMonsterDto, { description: "被删掉的怪物（含删除前的掉落摘要与表现参数）" })
+  remove(@Param("id") id: string): AdminMonsterDto {
+    return this.gameConfigService.removeMonsterAdmin(id);
   }
 }

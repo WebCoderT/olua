@@ -261,6 +261,9 @@ const REPO_EDGES = {
     "modules/world",
     // 地图管理（#571）：只读地图页要按图统计刷怪区行数（countByMap），不写任何东西
     "modules/map",
+    // 删怪物前的引用检查（#1522）：与「删 NPC 查 map_npcs」同一范式 —— 配置域删一行之前
+    // 问一次「地图域还有没有引用」，只读计数（countByMonster），不写刷怪区
+    "modules/game-config",
   ],
   // 地图玩法规则（#809）：**两个域各占一半** —— 地图域读写（管理端 `/admin/maps/:id/rules`），
   // 世界域只读（`RoomManager.capacityOf` 每次现读单房间人数上限；改完即生效，不必重载）

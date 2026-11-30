@@ -115,7 +115,7 @@ function main() {
       db.exec("ROLLBACK");
       throw error;
     }
-    console.log(`\n已写入 ${diffs.length} 行（updated_by = ${SOURCE}）。下一步：make config-export 同步出厂快照。`);
+    console.log(`\n已写入 ${diffs.length} 行（updated_by = ${SOURCE}）。下一步：在管理端重新导出配置快照。`);
   } finally {
     db.close();
   }

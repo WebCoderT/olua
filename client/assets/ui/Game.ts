@@ -17,6 +17,7 @@ import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
 import MapPreviewBody from "./components/dialogs/MapPreviewBody";
+import RoleInfoBody from "./components/dialogs/RoleInfoBody";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import TabStrip from "./components/dialogs/TabStrip";
 import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
@@ -154,6 +155,15 @@ export class Game extends Component {
   mapPreviewDialogPrefab: Prefab | null = null;
 
   /**
+   * 角色信息弹窗**本体** prefab（#1517）：13 个装备槽 / 8 行基础属性 / 属性·社交·时装三个入口
+   * 在 prefab，外加一块只在编辑器可见的 `editor_preview` 预览块（真底板 + 标题 + 页脚，
+   * 运行时 RoleInfoBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame / DialogFoot 提供）。
+   * start 时注入给 RoleInfoBody；未注入时 RoleInfoDialog 退回代码手拼（不会打不开）。
+   */
+  @property({ type: Prefab })
+  roleInfoDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -260,6 +270,8 @@ export class Game extends Component {
     DialogFoot.setPrefab(this.dialogFootPrefab);
     // 小地图弹窗本体（#1490）：预览图按图比例自适应 + 三层绘制层都在这份 prefab 里
     MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);
+    // 角色信息弹窗本体（#1517）：装备槽 / 属性行 / 三个入口都在 prefab，代码只填数据
+    RoleInfoBody.setPrefab(this.roleInfoDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

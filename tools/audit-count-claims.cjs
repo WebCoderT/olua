@@ -36,7 +36,7 @@
  *   C. `N 套 \`client/tools/test-*.cjs\`` == `ls client/tools/test-*.cjs`
  *   D. `（1 个主套 + M 个专项）` 的 M == 脚本数 − 1
  *   E. `\`server/test/e2e*.cjs\` 是 K 个` == `ls server/test/e2e*.cjs`
- *      （与脚本数差 1：`test:e2e:backup` 指向 `test/backup.cjs`）
+ *      （与脚本数一致：#1518 起没有 test/backup.cjs 这个例外）
  *   F. **结构检查 · docs/13 §九 的分组表**（`--write` 修不了，只报红）：
  *      标题套数、每组小计、组小计之和、末尾求和式、表内套件名集合，
  *      逐项对 `package.json` 现算。新增套件挂错组 / 忘了挂 / 小计没 +1 都在这里断。
@@ -111,7 +111,7 @@ const countE2e = () => {
 const countClientTests = () =>
   fs.readdirSync(path.join(ROOT, "client", "tools")).filter((f) => /^test-.*\.cjs$/.test(f)).length;
 
-/** `server/test/e2e*.cjs` 的文件数（口径是脚本数，两者差 1，见判据 E） */
+/** `server/test/e2e*.cjs` 的文件数（口径是脚本数，两者一致，见判据 E） */
 const countE2eFiles = () =>
   fs.readdirSync(path.join(ROOT, "server", "test")).filter((f) => /^e2e.*\.cjs$/.test(f)).length;
 
