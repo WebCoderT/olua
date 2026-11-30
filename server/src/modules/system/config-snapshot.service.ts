@@ -13,16 +13,14 @@ import { BizException } from "../../common/errors/biz.exception";
  * ## 为什么 spawn 脚本而不是移植一份 TS 实现
  *
  * 快照的生成 / 校验 / 版本闸 / 导入前留档 / 逐字节读回校验，全部已经在
- * `scripts/config-export.cjs` 与 `scripts/config-import.cjs` 里（`make config-export`
- * 与 `make config-import` 走的就是它们）。界面化的导入导出如果另写一份，迟早和命令行
- * 各自漂移 —— 「管理端导出的文件 make config-import 认不了」这种事只要发生一次就够了。
+ * `scripts/config-export.cjs` 与 `scripts/config-import.cjs` 里。管理端是这两个脚本的
+ * 唯一入口（#1518 起不再有命令行 make 目标）；界面如果另写一份实现，迟早与脚本漂移，
  * 所以这里**只负责把参数递进去、把输出递出来**，安全语义一概继承脚本。
  *
  * ## 为什么是子进程
  *
  * 导出要把全部配置表序列化成 SQL（几 MB），导入还要做一次完整的读回校验（再生成一遍）。
- * 放在本进程里跑会停摆事件循环；与自动备份（`backup.service.ts` 拉起 `scripts/backup.cjs`）
- * 同一个取向：交给独立进程，主进程只收结果。
+ * 放在本进程里跑会停摆事件循环，所以交给独立进程，主进程只收结果。
  *
  * ## 互斥
  *
@@ -33,7 +31,7 @@ import { BizException } from "../../common/errors/biz.exception";
  * ## 生效时机
  *
  * 导入写的是**库**；`RuntimeConfigService` 这些启动时装进内存的覆盖层不会自动刷新，
- * 与命令行口径一致 —— 界面上明确提示「导入成功后需重启服务端」。
+ * 界面上明确提示「导入成功后需重启服务端」。
  */
 
 /** 编译产物到 server/ 根的层数：`dist/modules/system/config-snapshot.service.js` → `server/` */
@@ -75,7 +73,7 @@ export class ConfigSnapshotService {
     this.dbPath = config.get<string>("dbPath") ?? ":memory:";
   }
 
-  /** 导出当前库的配置快照（内容与 `make config-export` 完全一致） */
+  /** 导出当前库的配置快照（内容与 config-export 脚本完全一致） */
   async export(): Promise<ConfigSnapshotExportResult> {
     if (this.dbPath === ":memory:") {
       throw new BizException(
@@ -148,10 +146,10 @@ export class ConfigSnapshotService {
     }
   }
 
-  /** 调用运维用的同一份脚本，收集退出码与输出（与 backup.service 同款，另加超时） */
+  /** 调用同一份配置脚本，收集退出码与输出（另加超时） */
   private runScript(args: string[]): Promise<ScriptResult> {
     return new Promise((resolve) => {
-      // 与 backup.service 相同的坑：受限终端注入的 NODE_OPTIONS 会让子进程静默起不来，摘掉
+      // 受限终端注入的 NODE_OPTIONS 会让子进程静默起不来，摘掉
       const env = { ...process.env };
       delete env.NODE_OPTIONS;
       const child = spawn(

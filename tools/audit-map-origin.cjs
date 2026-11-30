@@ -6,7 +6,7 @@
  * 而且看起来像正常渲染，只能靠肉眼发现。历史包袱还特别重：客户端换算、导入工具、生成快照、
  * 小地图 / 预览图 / 寻路网格各写过一遍「中心 ± 半图」，改一处很容易漏另一处。
  *
- * 六条规则（全部是静态可判的，不做数值回归）：
+ * 七条规则（全部是静态可判的，不做数值回归）：
  * 1. `GameMap.loadMap` 必须把 UITransform 锚点设成 (0,1)，且**在 `tmxAsset` 赋值之前**
  *    —— 引擎在赋值那一刻同步 `_buildLayerAndGroup()`→`_syncAnchorPoint()`，按当时锚点算图层锚点与
  *    顶点平移量；事后改锚点只改本节点，图层仍按旧锚点绘制（= 整体偏半张图）。
@@ -24,13 +24,10 @@
  *    刷怪区归后台绘制，写库只有 `POST/PATCH/DELETE /admin/maps/:id/spawn-areas` 一条路；
  *    世界坐标只在管理端画布提交时换算，工具的 `content` 刻意保留 Tiled 原始口径。两个写入方、
  *    两处公式，迟早互相覆盖/口径分叉。
- * 6. 刷怪区快照必须落在图内（矩形四边都在 `[0,W] × [-H,0]` 里）—— 旧口径的值会越界，
- *    这是「生成物用错口径」唯一不需要跑客户端就能发现的判据；现在后台画区也是同一判据（越界直接拒）。
- * 7. 客户端不许再出现 `mapCenter` 这类「地图中心」的命名（照旧代码抄回来最常见）。
- * 8. 越界判定必须落在**跑得起来的链路**上（#586）：`common/utils/spawn-area-bounds.util.ts` 是唯一判据，
+ * 6. 越界判定必须落在**跑得起来的链路**上（#586）：`common/utils/spawn-area-bounds.util.ts` 是唯一判据，
  *    `map.service` 要真的用它算 `inBounds`、`world.service` 播种时要对越界区域告警 ——
- *    第 6 条只校验生成快照，而运行时读的是库表；库表只在空库时按快照 seed 一次，
- *    旧口径时期 seed 过的库会一直把怪刷在图外，静态审计看不见它。
+ *    管理端画区时按同一口径拒越界；#1518 起快照文件已删，静态审计不再有「快照里的刷怪区」这条判据。
+ * 7. 客户端不许再出现 `mapCenter` 这类「地图中心」的命名（照旧代码抄回来最常见）。
  *
  * 用法：node tools/audit-map-origin.cjs
  */
@@ -42,9 +39,6 @@ const REPO = path.resolve(__dirname, "..");
 const GAME_MAP = path.join(REPO, "client/assets/ui/components/map/GameMap.ts");
 const POINT_MATH = path.join(REPO, "client/assets/ui/utils/map/MapPointMath.ts");
 const IMPORT_TOOL = path.join(REPO, "tools/import-map-resources.cjs");
-// 数据不再在源码里（#655）：地图几何与刷怪区都在库里，仓库里那份是 `make config-export`
-// 生成的快照。审计读快照而不是读库 —— CI 上没有 .db 文件，读库等于这条规则只在有库的机器上生效。
-const SNAPSHOT = path.join(REPO, "server/data/config-sync.sql");
 const CLIENT_ASSETS = path.join(REPO, "client/assets");
 const LAYER_MANAGER = path.join(REPO, "client/assets/ui/core/LayerManager.ts");
 
@@ -218,138 +212,6 @@ function checkImportTool() {
   });
 }
 
-/**
- * 解析快照里某张表的 INSERT 行 → 每行一个「列名 → 值」对象
- *
- * 快照的 INSERT 带显式列清单（`INSERT INTO "t" ("a", "b") VALUES (…);`），所以不必关心
- * 物理列顺序。值只有这几种：数字字面量、单引号字符串（内部 `''` 转义）、NULL。
- * 只解析本审计要用的两张表，别的一律跳过 —— 那 30 张表里有 JSON 列，没必要为它们写通用解析器。
- */
-function readSnapshotRows(text, table) {
-  const prefix = `INSERT INTO "${table}" (`;
-  const rows = [];
-  for (const line of text.split("\n")) {
-    if (!line.startsWith(prefix)) continue;
-    const columnsEnd = line.indexOf(") VALUES (", prefix.length);
-    if (columnsEnd < 0) continue;
-    const columns = line
-      .slice(prefix.length, columnsEnd)
-      .split(", ")
-      .map((name) => name.replace(/"/g, ""));
-    const values = splitSqlValues(line.slice(columnsEnd + ") VALUES (".length, line.lastIndexOf(");")));
-    const row = {};
-    columns.forEach((name, index) => {
-      row[name] = values[index];
-    });
-    rows.push(row);
-  }
-  return rows;
-}
-
-/** 拆一行 SQL 值（逗号分隔，但要跳过单引号里的逗号；`''` 是转义的单引号） */
-function splitSqlValues(text) {
-  const values = [];
-  let current = "";
-  let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    if (char === "'") {
-      // 连续两个单引号是「一个单引号字符」，不改变引号状态
-      if (quoted && text[index + 1] === "'") {
-        current += "'";
-        index += 1;
-        continue;
-      }
-      quoted = !quoted;
-      current += char;
-      continue;
-    }
-    if (char === "," && !quoted) {
-      values.push(coerceSqlValue(current.trim()));
-      current = "";
-      continue;
-    }
-    current += char;
-  }
-  if (current.trim() !== "") values.push(coerceSqlValue(current.trim()));
-  return values;
-}
-
-/** SQL 字面量 → JS 值（只处理本审计用得到的三种） */
-function coerceSqlValue(raw) {
-  if (raw === "NULL") return null;
-  if (raw.startsWith("'") && raw.endsWith("'")) return raw.slice(1, -1).replace(/''/g, "'");
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : raw;
-}
-
-function checkSpawnAreasInMap() {
-  const text = read(SNAPSHOT, "server/data/config-sync.sql");
-  if (!text) return;
-  const sizes = {};
-  for (const row of readSnapshotRows(text, "maps")) {
-    sizes[String(row.map_id)] = { width: Number(row.pixel_width) || 0, height: Number(row.pixel_height) || 0 };
-  }
-  const areas = readSnapshotRows(text, "map_spawn_areas").map((row) => ({
-    mapId: String(row.map_id),
-    name: row.name,
-    cx: Number(row.cx),
-    cy: Number(row.cy),
-    w: Number(row.w),
-    h: Number(row.h),
-  }));
-  if (areas.length === 0) {
-    // #1177 全清后快照里的刷怪区归零是**合法状态**（任务线与刷怪区由运营重建）。
-    // 但不能「空跑即通过」：解析坏掉也会得 0。用快照头部的 counts 行当旁证 ——
-    // 头部声明了非 0 而这里一行都没解析出来，才是「格式变了」。
-    const countsLine = text.split("\n", 12).find((line) => line.startsWith("-- counts: ")) ?? "";
-    const declared = Number((countsLine.match(/map_spawn_areas=(\d+)/) ?? [])[1]);
-    if (Number.isFinite(declared) && declared > 0) {
-      problem("server/data/config-sync.sql", 0, `头部声明 map_spawn_areas=${declared}，却一行都没解析出来 —— 快照格式变了，请同步改本审计的解析`);
-      return;
-    }
-    if (!Number.isFinite(declared)) {
-      problem("server/data/config-sync.sql", 0, "快照头部没找到 -- counts: 行（含 map_spawn_areas=N）—— 解析依据丢了，请同步改本审计");
-      return;
-    }
-  }
-  if (Object.keys(sizes).length === 0) {
-    problem("server/data/config-sync.sql", 0, "一张地图尺寸都没解析出来 —— 同上");
-    return;
-  }
-  /** 越界区域（口径一错就一大片，逐条打会淹掉别的规则，只报前几条） */
-  const outside = [];
-  for (const area of areas) {
-    const size = sizes[area.mapId];
-    if (!size) {
-      problem("server/data/config-sync.sql", 0, `地图 ${area.mapId} 没有像素尺寸（pixel_width/height 是 0），但刷怪区表里有它 —— 先跑 node tools/import-map-resources.cjs 补几何，再 make config-export`);
-      continue;
-    }
-    // 新口径：地图占 x∈[0,W]、y∈[-H,0]；区域矩形必须整体落在里面
-    const inside = area.cx - area.w / 2 >= -1 && area.cx + area.w / 2 <= size.width + 1 && area.cy <= 1 && area.cy + area.h / 2 <= 1 && area.cy - area.h / 2 >= -size.height - 1;
-    if (!inside) {
-      outside.push(
-        `区域「${area.name}」（地图 ${area.mapId}）中心 (${area.cx}, ${area.cy}) 尺寸 ${area.w}x${area.h}，图 ${size.width}x${size.height}`,
-      );
-    }
-  }
-  for (const line of outside.slice(0, 5)) {
-    problem(
-      "server/data/config-sync.sql",
-      0,
-      `${line} —— 不在图内，多半是还在用「地图中心为原点」的旧口径（应 cx = x + w/2、cy = -(y + h/2)）；` +
-        `去地图管理页把这块区域重画一遍，再 make config-export`,
-    );
-  }
-  if (outside.length > 5) {
-    problem(
-      "server/data/config-sync.sql",
-      0,
-      `同类越界区域共 ${outside.length} 个（上面只列了前 5 个）—— 在地图管理页逐张图重画这些区域，再 make config-export`,
-    );
-  }
-}
-
 /** 客户端里不许再出现旧口径的命名（照旧代码抄回来最常见） */
 function checkLegacyNaming() {
   const stack = [CLIENT_ASSETS];
@@ -419,13 +281,12 @@ checkPointMath();
 checkNoTiledObjects();
 checkMapLayerStatic();
 checkImportTool();
-checkSpawnAreasInMap();
 checkLegacyNaming();
 checkBoundsWired();
 
 if (problems.length === 0) {
   console.log(
-    "✓ 地图原点口径：锚点 (0,1) 在 tmxAsset 之前、建图后图层重算过、客户端不再换算 Tiled 坐标也读不到对象组、地图层静止、刷怪区坐标全部落在图内（快照 + 库表两条路都有判据）",
+    "✓ 地图原点口径：锚点 (0,1) 在 tmxAsset 之前、建图后图层重算过、客户端不再换算 Tiled 坐标也读不到对象组、地图层静止、越界判定接在跑得起来的链路上",
   );
   process.exit(0);
 }

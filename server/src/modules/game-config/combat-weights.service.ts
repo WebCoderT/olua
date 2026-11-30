@@ -98,7 +98,7 @@ export class CombatWeightsService implements OnApplicationBootstrap {
     const rows = this.repository.listAll();
     if (rows.length === 0) {
       // 空表 = 出厂快照没灌进来。战力会全为 0，地图门槛随之失效 —— 必须喊出来
-      this.logger.warn("combat_weights 表为空：战力权重全按 0 计算（跑 make config-import 恢复出厂值）");
+      this.logger.warn("combat_weights 表为空：战力权重全按 0 计算（到管理端导入配置快照）");
     }
     applyCombatWeights(rows.map((row) => ({ key: row.key, value: Number(row.weight) })));
   }

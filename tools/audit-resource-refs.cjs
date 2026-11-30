@@ -44,7 +44,24 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { readRows, readSnapshotText } = require("./lib/snapshot-sql.cjs");
+const { DatabaseSync } = require("node:sqlite");
+
+/** #1518：快照文件已删，展开核对改读当前库；干净 clone 没库就跳过展开核对 */
+function readDbRows() {
+  const dbPath = path.join(ROOT, "server", "data", "olua.db");
+  if (!fs.existsSync(dbPath)) return null;
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const tables = ["titles", "fashions", "monster_presentation", "equipment_appearance", "equipments", "items", "drugs", "level_scrolls"];
+    const out = {};
+    for (const table of tables) {
+      out[table] = db.prepare(`SELECT * FROM "${table}"`).all();
+    }
+    return out;
+  } finally {
+    db.close();
+  }
+}
 
 const ROOT = path.resolve(__dirname, "..");
 const RES_ROOT = path.join(ROOT, "client", "assets", "resources");
@@ -199,26 +216,22 @@ for (const [value, sources] of refs) {
 
 /** 称号：外观路径唯一书写处 = `titles` 表的 `animation` 列（#590 起客户端 title.ts 不再有数据，
  *  #655 起连服务端种子也没有 —— 行在库里）→ `title/<编号>` 平铺图集 */
-const snapshotText = readSnapshotText();
-const snapshotRows = snapshotText
+const dbRows = readDbRows();
+const snapshotRows = dbRows
   ? {
-      titles: readRows(snapshotText, "titles"),
-      fashions: readRows(snapshotText, "fashions"),
-      presentations: readRows(snapshotText, "monster_presentation"),
-      appearances: readRows(snapshotText, "equipment_appearance"),
-      // #777：装备改成按素材目录批量生成（一件一条图标路径），这几张表的 icon 列
-      // 从此是「运营手填得出来、但没有任何编译期报错」的地方 —— 断链的表现是
-      // 装备格 / 材料格 / 药品格一律空白，不报错
-      equipments: readRows(snapshotText, "equipments"),
-      items: readRows(snapshotText, "items"),
-      drugs: readRows(snapshotText, "drugs"),
-      // #787：升级卷轴（图标由运营在管理端填，出厂按卷号指向 item/scroll/level-scroll-N）
-      levelScrolls: readRows(snapshotText, "level_scrolls"),
+      titles: dbRows.titles,
+      fashions: dbRows.fashions,
+      presentations: dbRows.monster_presentation,
+      appearances: dbRows.equipment_appearance,
+      equipments: dbRows.equipments,
+      items: dbRows.items,
+      drugs: dbRows.drugs,
+      levelScrolls: dbRows.level_scrolls,
     }
   : null;
-if (!snapshotRows) failures.push(`展开核对：找不到配置快照 server/data/config-sync.sql（跑一次 make config-export）`);
+if (!snapshotRows) console.log("  · 没有本地数据库，跳过展开型资源核对（客户端静态扫描仍生效）");
 const titleAtlas = (snapshotRows?.titles ?? []).map((row) => String(row.animation ?? "")).filter(Boolean);
-if (!titleAtlas.length) failures.push("展开核对：快照里解析不出称号外观（titles.animation 全空？）");
+if (snapshotRows && !titleAtlas.length) failures.push("展开核对：库里解析不出称号外观（titles.animation 全空？）");
 for (const atlas of titleAtlas) {
   if (resourceExists(atlas)) passed += 1;
   else failures.push(`称号外观断链：${atlas}（titles.animation）`);
@@ -335,8 +348,8 @@ for (const table of ["equipments", "items", "drugs", "levelScrolls"]) {
 // 每行的 out 直接内嵌 key（`monster/out/<id>`），从它取 key 逐一核对磁盘。
 // 表里有行但一条 out 都解析不出来 = 数据不全，必须报红而不是静默跳过。
 const monsterRows = snapshotRows?.presentations ?? [];
-if (monsterRows.length === 0) {
-  failures.push("快照里 monster_presentation 一行都没有（怪物外观无从核对）");
+if (snapshotRows && monsterRows.length === 0) {
+  failures.push("库里 monster_presentation 一行都没有（怪物外观无从核对）");
 }
 for (const row of monsterRows) {
   const out = String(row.out ?? "");
@@ -391,7 +404,7 @@ for (const row of snapshotRows?.appearances ?? []) {
     }
   }
 }
-if (appearanceKeys === 0) failures.push("装备外观：快照里一条 key 都没解析出来（equipment_appearance 全空？）");
+if (snapshotRows && appearanceKeys === 0) failures.push("装备外观：库里一条 key 都没解析出来（equipment_appearance 全空？）");
 
 //#endregion
 

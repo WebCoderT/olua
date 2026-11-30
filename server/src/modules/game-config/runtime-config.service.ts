@@ -132,6 +132,6 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
 
   private warnIfEmpty(table: string, count: number): void {
     if (count > 0) return;
-    this.logger.warn(`${table} 是空表 —— 相关配置按「没配」处理（跑 make config-import 恢复出厂值）`);
+    this.logger.warn(`${table} 是空表 —— 相关配置按「没配」处理（到管理端导入配置快照）`);
   }
 }

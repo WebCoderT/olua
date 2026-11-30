@@ -193,7 +193,7 @@ function main() {
       .get(now).version;
     console.log(`config_version → ${version}（运行中的服务端会在下一次客户端请求时重建快照，无需重启）。`);
 
-    console.log("下一步：node scripts/sync-config-sql-sections.cjs --tables drop_tables,monster_drops 把两段同步进 config-sync.sql。");
+    console.log("下一步：在管理端「系统信息」页导出配置快照（#1518 起这是配置同步的唯一入口）。");
   } finally {
     db.close();
   }

@@ -18,7 +18,7 @@
  *   1. 先跑本脚本（content 里还有 collision 组）
  *   2. 再 `node tools/strip-map-objects.cjs` 把 TMX 里的对象组整组删掉
  *   3. `node tools/import-map-resources.cjs` 让 content 变成「只剩图层」
- *   4. `make config-export` 把出厂值写进 `server/data/config-sync.sql`
+ *   4. 在管理端导出配置快照把出厂值带进快照
  *
  * 先删 TMX 再迁移也不是不行 —— 但 content 得先刷过一遍才准，多一步就多一个搞错的机会。
  *
@@ -104,7 +104,7 @@ function main() {
     }
     console.log("");
     console.log(`  实际写入：碰撞盒 ${inserted} 行`);
-    console.log("  下一步：node tools/strip-map-objects.cjs → node tools/import-map-resources.cjs → make config-export");
+    console.log("  下一步：node tools/strip-map-objects.cjs → node tools/import-map-resources.cjs → 在管理端导出配置快照");
   } finally {
     db.close();
   }

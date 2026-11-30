@@ -1407,7 +1407,7 @@ export const routes = {
     /**
      * 导入配置快照（POST /admin/system/config-snapshot/import）
      *
-     * 上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。安全语义与 `make config-import` 完全一致（同一个脚本执行）：
+     * 上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。由 config-import 脚本执行（本页是唯一入口）：
      */
     importConfigSnapshot: "/admin/system/config-snapshot/import",
   },
