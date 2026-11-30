@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { MapDetail, MapTeleport, Teleport } from "../../api";
 import {
   ensureMapCatalog,
@@ -18,6 +18,8 @@ import { FrameAnimation } from "../FrameAnimation";
 import { Modal } from "../Modal";
 import { Button, Field, Input, Notice, Select, Spinner } from "../ui";
 import { worldPointOf, type DrawPoint } from "./MapCanvas";
+// 跨端直引：进门站位的默认算法只留服务端那一份，页面不复制（#1649，与 api/gameData.ts 直引 game-enums 同法）
+import { defaultTeleportStand } from "../../../../server/src/common/constants/teleport";
 
 /**
  * 地图传送点表单（#1472：模板是「外观」，这里填「哪一点 → 哪张图」+ 这扇门的进门站位）
@@ -41,6 +43,17 @@ import { worldPointOf, type DrawPoint } from "./MapCanvas";
  *
  * 目标图还没建回程门时（单边先建），落点暂退目标图复活点（再退图心）——
  * 表单里会把「落点从哪来」写出来，不用去对面那张图确认。
+ *
+ * ## 进门站位预填（#1649）
+ *
+ * 放置时直接把「门正下方 48px」填进输入框（库里现存的门全是这个偏移），
+ * 而不是像以前那样留空、等保存后由服务端补 —— 运营看得见才能判断要不要挪。
+ * 算法不复制：直引服务端的 `defaultTeleportStand`（`common/constants/teleport`），
+ * 所以「表单里显示的值」与「不填时落库的值」永远一致。
+ *
+ * 入口坐标一改，站位还处在自动状态就跟着重算（门挪了，默认站位自然跟着走）；
+ * 运营手改过站位就解耦，之后挪入口不再覆盖他的输入。编辑态读库原值，不预填不跟随 ——
+ * 那是运营上次定下的站位，不该因为改了入口被悄悄挪走。
  *
  * ## 目标图不猜默认值（#1555）
  *
@@ -91,9 +104,21 @@ export function TeleportPlacementFormDialog({
   const [x, setX] = useState("0");
   const [y, setY] = useState("0");
   const [toMapId, setToMapId] = useState("");
-  /** 进门站位（本图，Tiled 口径；空串 = 让服务端给默认值：门下方 48px，贴底边翻到门后） */
+  /**
+   * 进门站位（本图，Tiled 口径）
+   *
+   * 新建时预填「门正下方 48px」，可以改；清空 = 不提交这两个字段 —— 服务端新建时按同一
+   * 规则补、编辑时保留原值（`map.service.standOf`）。
+   */
   const [landX, setLandX] = useState("");
   const [landY, setLandY] = useState("");
+  /**
+   * 站位是否还处在「跟着入口自动算」的状态（#1649）
+   *
+   * 放置时预填；运营一旦手改站位就置 false，之后挪入口不再覆盖他的输入。
+   * 编辑态从库里读原值，一律 false。
+   */
+  const standFollowsEntry = useRef(false);
   /**
    * 目标图里「通向本图」的那扇门（#1587）：`undefined` = 正在读，`null` = 目标图还没有
    *
@@ -103,7 +128,7 @@ export function TeleportPlacementFormDialog({
   const [saving, setSaving] = useState(false);
   const [askingDelete, setAskingDelete] = useState(false);
 
-  /** 打开时重置：编辑读那一行，新建用画布落点；进门站位编辑态读库、新建态留空（服务端算默认） */
+  /** 打开时重置：编辑读那一行，新建用画布落点；进门站位编辑态读库、新建态按入口预填（#1649） */
   useEffect(() => {
     if (!open) return;
     void ensureMapCatalog();
@@ -122,12 +147,22 @@ export function TeleportPlacementFormDialog({
     // 目标图：编辑用那一行；新建**留空**（#1555：不拿异步名录猜默认值，见文件头）
     const target = row?.toMapId ?? "";
     setToMapId(target);
-    // 进门站位：编辑态有原值就带上；新建态留空，保存时让服务端按门位置算（表单里能看到算完的结果）
-    setLandX(row ? String(round(row.landX)) : "");
-    setLandY(row ? String(round(-row.landY)) : "");
+    // 进门站位：编辑态读库原值；新建态按入口算默认（#1649：门正下方 48px，贴底边翻到门后）
+    if (row) {
+      setLandX(String(round(row.landX)));
+      setLandY(String(round(-row.landY)));
+      standFollowsEntry.current = false;
+    } else {
+      const stand = draft
+        ? defaultTeleportStand({ cx: draft.x, cy: -draft.y }, { width: detail.width, height: detail.height })
+        : null;
+      setLandX(stand ? String(round(stand.cx)) : "");
+      setLandY(stand ? String(round(-stand.cy)) : "");
+      standFollowsEntry.current = stand !== null;
+    }
     setAskingDelete(false);
-    // 只跟开合与目标行 / 落点走：把 toMapId / x / y 放进来会让「用户正在输入」被自己覆盖
-  }, [open, row?.id, draft?.x, draft?.y]);
+    // 只跟开合与目标行 / 落点 / 本图尺寸走：把 toMapId / x / y 放进来会让「用户正在输入」被自己覆盖
+  }, [open, row?.id, draft?.x, draft?.y, detail.width, detail.height]);
 
   /**
    * 拉目标图的传送点清单，找出「通向本图」的那扇门（#1587）
@@ -158,8 +193,14 @@ export function TeleportPlacementFormDialog({
   if (!open) return null;
 
   const entryOk = Number.isFinite(Number(x)) && Number.isFinite(Number(y));
-  /** 站位留空 = 服务端给默认值（合法）；填了就要是数字 */
-  const landBlank = landX.trim() === "" && landY.trim() === "";
+  /**
+   * 站位没填（任一格为空即算没填）= 服务端按默认规则补，合法
+   *
+   * 半个坐标没有意义：以前「清空 x、留着 y」会被 `Number("") === 0` 当成 x=0 提交，
+   * 落成一个贴左边缘的怪站位。服务端 `standOf` 对「只给一个」本来就是按没给处理，
+   * 页面这里对齐它（#1649）。
+   */
+  const landBlank = landX.trim() === "" || landY.trim() === "";
   const landOk = landBlank || (Number.isFinite(Number(landX)) && Number.isFinite(Number(landY)));
   const entryWorld = entryOk ? worldPointOf({ x: Number(x), y: Number(y) }) : null;
   const landWorld = landBlank ? null : landOk ? worldPointOf({ x: Number(landX), y: Number(landY) }) : null;
@@ -169,6 +210,25 @@ export function TeleportPlacementFormDialog({
   /** 换目标图：落点由对面那扇门决定，这里只换图（站位属于本图的这扇门，不跟着变） */
   const pickTarget = (next: string) => {
     setToMapId(next);
+  };
+
+  /**
+   * 改入口坐标（#1649）：站位还在自动状态就跟着重算
+   *
+   * 门挪了，默认站位自然跟着走；运营手改过站位（`standFollowsEntry` 已 false）就不再动它。
+   * 写在 onChange 而不是 effect 里：effect 在打开弹窗那一次会先跑、拿到初始化前的 (0,0)，
+   * 反过来把刚预填好的值覆盖掉。
+   */
+  const onEntryChange = (nextX: string, nextY: string) => {
+    setX(nextX);
+    setY(nextY);
+    if (!standFollowsEntry.current) return;
+    const px = Number(nextX);
+    const py = Number(nextY);
+    if (!Number.isFinite(px) || !Number.isFinite(py)) return;
+    const stand = defaultTeleportStand({ cx: px, cy: -py }, { width: detail.width, height: detail.height });
+    setLandX(String(round(stand.cx)));
+    setLandY(String(round(-stand.cy)));
   };
 
   const submit = async () => {
@@ -223,7 +283,7 @@ export function TeleportPlacementFormDialog({
         hint={
           row
             ? "整份覆盖：模板、显示名、入口、目标图与进门站位一次提交（落点由对面那扇门决定，这里改不了）。已经在图里的人要换图 / 重进才生效。"
-            : "入口位置已经带上了，这里选「哪套传送点」与「通向哪张图」；进门站位默认在门下方，可以在画布上拖。"
+            : "入口位置已经带上了，这里选「哪套传送点」与「通向哪张图」；进门站位已按门正下方 48px 填好，需要就改。"
         }
         size="md"
         onClose={onClose}
@@ -288,10 +348,10 @@ export function TeleportPlacementFormDialog({
 
           <div className="grid grid-cols-2 gap-2">
             <Field label="入口 x（本图，左上角原点）">
-              <Input type="number" value={x} onChange={(event) => setX(event.target.value)} />
+              <Input type="number" value={x} onChange={(event) => onEntryChange(event.target.value, y)} />
             </Field>
             <Field label="入口 y（向下为正）">
-              <Input type="number" value={y} onChange={(event) => setY(event.target.value)} />
+              <Input type="number" value={y} onChange={(event) => onEntryChange(x, event.target.value)} />
             </Field>
           </div>
           <p className="-mt-1.5 text-[11px] text-ink-5">
@@ -323,22 +383,29 @@ export function TeleportPlacementFormDialog({
               <Input
                 type="number"
                 value={landX}
-                placeholder="自动：门上"
-                onChange={(event) => setLandX(event.target.value)}
+                placeholder="—"
+                onChange={(event) => {
+                  standFollowsEntry.current = false;
+                  setLandX(event.target.value);
+                }}
               />
             </Field>
             <Field label="进门站位 y（向下为正）">
               <Input
                 type="number"
                 value={landY}
-                placeholder="自动：门下方 48"
-                onChange={(event) => setLandY(event.target.value)}
+                placeholder="—"
+                onChange={(event) => {
+                  standFollowsEntry.current = false;
+                  setLandY(event.target.value);
+                }}
               />
             </Field>
           </div>
           <p className="-mt-1.5 text-[11px] text-ink-5">
             进门站位 = <span className="text-ink-4">别的图传到这扇门时玩家站的地方</span>（也是对面那张图「出这张图」的落点）。
-            留空由服务端给默认值：门下方 48px，贴底边自动翻到门后；也可以在画布上拖那个虚线连着的小圈。
+            放置时已按<span className="text-ink-4">门正下方 48px</span> 填好（贴底边自动翻到门后），要挪直接改这两个数
+            （也可以在画布上拖连着它的那个小圈）；清空 = 不改动它（新建时由服务端按同一规则补）。
           </p>
 
           <div className="rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-[11px]">
