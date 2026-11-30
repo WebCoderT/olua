@@ -18,6 +18,7 @@ import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
 import MapPreviewBody from "./components/dialogs/MapPreviewBody";
 import RoleInfoBody from "./components/dialogs/RoleInfoBody";
+import WorldMapBody from "./components/dialogs/WorldMapBody";
 import WardrobeFrame from "./components/dialogs/WardrobeFrame";
 import TabStrip from "./components/dialogs/TabStrip";
 import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
@@ -164,6 +165,15 @@ export class Game extends Component {
   roleInfoDialogPrefab: Prefab | null = null;
 
   /**
+   * 世界地图弹窗**本体** prefab（#1572）：地图区 / 右栏 / 城卡与聚合卡模板 / 「你在」条
+   * 在 prefab，外加一块只在编辑器可见的 `editor_preview`（真底板 + 标题 + 示意地图与右栏，
+   * 运行时 WorldMapBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame / DialogFoot 提供）。
+   * start 时注入给 WorldMapBody；未注入时 WorldMapDialog 退回代码手拼（不会打不开）。
+   */
+  @property({ type: Prefab })
+  worldMapDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -272,6 +282,8 @@ export class Game extends Component {
     MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);
     // 角色信息弹窗本体（#1517）：装备槽 / 属性行 / 三个入口都在 prefab，代码只填数据
     RoleInfoBody.setPrefab(this.roleInfoDialogPrefab);
+    // 世界地图弹窗本体（#1572）：地图区 / 右栏 / 卡片模板 / 「你在」条都在 prefab
+    WorldMapBody.setPrefab(this.worldMapDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
