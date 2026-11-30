@@ -34,10 +34,10 @@ export default class GlassPanel extends Component {
   }
 
   /** 底色（缺省 = 总览/升级弹窗中栏的沉底） */
-  @property({ type: Color })
+  @property
   public fill: Color = T.surface.sunken.clone();
   /** 边框色（缺省 = 总览/升级弹窗中栏的极弱发丝线） */
-  @property({ type: Color })
+  @property
   public border: Color = T.line[1].clone();
   /** 圆角半径 */
   @property

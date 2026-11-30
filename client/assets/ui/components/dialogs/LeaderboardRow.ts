@@ -67,22 +67,22 @@ export default class LeaderboardRow extends Component {
   public isMe: boolean = false;
 
   // ── 绘制规格（token 缺省 = 编辑器预览值；apply 被 leaderboardDialogLayout.row 覆写） ──
-  @property({ type: Color })
+  @property
   public fill: Color = T.surface[1].clone();
-  @property({ type: Color })
+  @property
   public border: Color = T.surface[3].clone();
-  @property({ type: Color })
+  @property
   public selfFill: Color = T.surface[3].clone();
-  @property({ type: Color })
+  @property
   public selfBorder: Color = T.gold[4].clone();
-  @property({ type: Color })
+  @property
   public rankColor: Color = T.text[3].clone();
-  @property({ type: Color })
+  @property
   public nameColor: Color = T.text[1].clone();
-  @property({ type: Color })
+  @property
   public metaColor: Color = T.text[3].clone();
   /** 前三名的名次数字用金色（一眼看出榜头） */
-  @property({ type: Color })
+  @property
   public topRankColor: Color = T.gold[4].clone();
   /** 金色名次的界线：名次 ≤ 这个数就用金色（第 4 名开始是普通灰） */
   @property
