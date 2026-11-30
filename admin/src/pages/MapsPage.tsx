@@ -490,6 +490,11 @@ function MapCard({
             <span className="text-[11px] text-ink-5">
               {item.cols}×{item.rows}
             </span>
+            {/* 有无小标签（#1565）：与复活点同款（同字号、同一行），只换颜色 ——
+                372 张卡的网格里，下面那行灰字计数扫不动「哪张配了怪 / 哪张有墙」。
+                颜色跟画布走：刷怪区金、碰撞盒火，复活点玉（既有）。 */}
+            {item.spawnAreaCount > 0 ? <span className="text-[11px] text-gold/70">刷怪区</span> : null}
+            {item.collisionCount > 0 ? <span className="text-[11px] text-ember-hi/70">碰撞盒</span> : null}
             {item.hasRevivePoint ? <span className="text-[11px] text-jade/70">复活点</span> : null}
           </div>
           <div className="mt-1 text-[11px] text-ink-5">
