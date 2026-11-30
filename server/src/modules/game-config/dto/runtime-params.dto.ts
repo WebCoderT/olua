@@ -119,11 +119,35 @@ export class AutoBattleParamsDto {
   @IsBoolean({ message: "必须是布尔值" })
   moveByRun: boolean;
 
-  @ApiProperty({ description: "每一步的距离（像素）：点击一下走一步，按住连续走步", example: 100 })
+  @ApiProperty({ description: "左键（走）每一步的距离（像素）：点击一下走一步，按住连续走步", example: 100 })
   @IsInt({ message: "必须是整数" })
-  @Min(20, { message: "步长至少 20 像素" })
-  @Max(600, { message: "步长不能超过 600 像素" })
-  classicStepLength: number;
+  @Min(20, { message: "走步长至少 20 像素" })
+  @Max(600, { message: "走步长不能超过 600 像素" })
+  walkStepLength: number;
+
+  @ApiProperty({ description: "右键（跑）每一步的距离（像素）：与走步长独立", example: 100 })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步长至少 20 像素" })
+  @Max(600, { message: "跑步长不能超过 600 像素" })
+  runStepLength: number;
+
+  @ApiProperty({
+    description: "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度",
+    example: 64,
+  })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "走路速度至少 20 像素/秒" })
+  @Max(400, { message: "走路速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  walkSpeed: number;
+
+  @ApiProperty({
+    description: "跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位",
+    example: 128,
+  })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步速度至少 20 像素/秒" })
+  @Max(400, { message: "跑步速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  runSpeed: number;
 
   @ApiProperty({ description: "A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢", example: 40 })
   @IsInt({ message: "必须是整数" })
@@ -347,12 +371,33 @@ export class UpdateAutoBattleParamsDto {
   @IsBoolean({ message: "必须是布尔值" })
   moveByRun?: boolean;
 
-  @ApiPropertyOptional({ description: "每一步的距离（像素）：点击一下走一步，按住连续走步" })
+  @ApiPropertyOptional({ description: "左键（走）每一步的距离（像素）" })
   @IsOptional()
   @IsInt({ message: "必须是整数" })
-  @Min(20, { message: "步长至少 20 像素" })
-  @Max(600, { message: "步长不能超过 600 像素" })
-  classicStepLength?: number;
+  @Min(20, { message: "走步长至少 20 像素" })
+  @Max(600, { message: "走步长不能超过 600 像素" })
+  walkStepLength?: number;
+
+  @ApiPropertyOptional({ description: "右键（跑）每一步的距离（像素）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步长至少 20 像素" })
+  @Max(600, { message: "跑步长不能超过 600 像素" })
+  runStepLength?: number;
+
+  @ApiPropertyOptional({ description: "走路速度（像素/秒）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "走路速度至少 20 像素/秒" })
+  @Max(400, { message: "走路速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  walkSpeed?: number;
+
+  @ApiPropertyOptional({ description: "跑步速度（像素/秒）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步速度至少 20 像素/秒" })
+  @Max(400, { message: "跑步速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  runSpeed?: number;
 
   @ApiPropertyOptional({ description: "A* 网格单元边长（像素）" })
   @IsOptional()

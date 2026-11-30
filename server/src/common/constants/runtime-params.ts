@@ -71,12 +71,25 @@ export interface AutoBattleParams {
   /** 自动移动是否使用跑步速度 */
   moveByRun: boolean;
   /**
-   * 每一步的距离（像素）：点击一下走这么多，按住则每走满一步接下一步。
+   * 左键（走）每一步的距离（像素，#1564）：点一下走这么多，按住则每走满一步接下一步。
    *
-   * 字段名里的 classic 是历史命名（#1334 曾有「经典 / 连续」两种模式，#1514 起只剩
-   * 经典走路：一格一步、寻路结果不拉直、落点钉格心）；键名保留是为了不动快照契约。
+   * 步长与速度是两件事：步长只决定「一步多远」，走多快由 `walkSpeed` 决定
+   * （`RolePointerInput` 按实际位移扣减步长，速度变了只改变一步的耗时）。
+   * 旧键 `classicStepLength`（走跑共用）已在 #1564 拆成走 / 跑两个，启动迁移会搬值。
    */
-  classicStepLength: number;
+  walkStepLength: number;
+  /** 右键（跑）每一步的距离（像素，#1564）：与走步长独立，跑一步可以更远 */
+  runStepLength: number;
+  /**
+   * 走路速度（像素/秒，#1564）：所有「走」的输入共用 —— 鼠标左键、键盘 WASD、
+   * 摇杆轻推、自动寻路的走路档。
+   *
+   * 客户端按 PTM 32 换算成 Box2D 刚体速度（64 px/s = 2 物理单位）；
+   * 上限 400 与服务端移动校验 `movement.maxSpeed`（出厂 400 px/s）同尺。
+   */
+  walkSpeed: number;
+  /** 跑步速度（像素/秒，#1564）：右键、Shift、摇杆推满、自动寻路的跑步档共用 */
+  runSpeed: number;
   /** A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢 */
   cellSize: number;
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格 */
@@ -297,7 +310,10 @@ export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
   autoBattle: [
     "maxTargetDistance",
     "moveByRun",
-    "classicStepLength",
+    "walkStepLength",
+    "runStepLength",
+    "walkSpeed",
+    "runSpeed",
     "cellSize",
     "clearance",
     "repathInterval",
