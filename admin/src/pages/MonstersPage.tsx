@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { dropApi, formatTime, MONSTER_TIER_LABELS, monsterIcon, monsterOut, monstersApi, PERMISSION, skillsApi } from "../api";
-import type { AdminMonster, CreateMonster, DropTable, Monster, MonsterAttributes, PageResult, Skill, UpdateMonster } from "../api";
+import type { AdminMonster, CreateMonster, DropTable, Monster, MonsterAttributes, MonsterResources, PageResult, Skill, UpdateMonster } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
@@ -73,6 +73,91 @@ function cloneAttributes(value: MonsterAttributes): MonsterAttributes {
   };
 }
 
+/**
+ * 资源路径的最后一段（`monster/out/1` → `1`）
+ *
+ * 与服务端 `resourceTail` 同口径：库里的 `out` / `icon` 是完整相对路径，
+ * 而下拉里只摆目录名 / 图标名。只为把初值填回下拉，不做任何存在性判断。
+ */
+function resourceTail(path: string): string {
+  const tail = path.split("/").filter(Boolean).pop() ?? "";
+  return tail.replace(/\.png$/i, "");
+}
+
+/**
+ * 素材目录 / 图标两个下拉（#1542）
+ *
+ * 新建与编辑共用：清单来自 `GET /admin/monsters/resources`（打开弹窗时现扫）。
+ * `icon` 传空串 = 「跟随目录同名」—— 换目录时图标自动跟着变，不用运营再去点一次；
+ * 想另选就选具体一项（服务端会校验它真的在 `monster/icon/` 里）。
+ */
+function ResourcePickers({
+  resources,
+  resourcesError,
+  dir,
+  onDir,
+  icon,
+  onIcon,
+}: {
+  resources: MonsterResources | null;
+  resourcesError: string | null;
+  dir: string;
+  onDir: (value: string) => void;
+  icon: string;
+  onIcon: (value: string) => void;
+}) {
+  if (resourcesError) {
+    return (
+      <Notice tone="warn" title="素材清单读取失败">
+        {resourcesError} —— 确认部署侧把客户端资源挂进了服务端容器（`EQUIPMENT_APPEARANCE_RES_DIR`）。
+      </Notice>
+    );
+  }
+  if (resources === null) {
+    return (
+      <div className="flex items-center gap-2 text-xs text-ink-5">
+        <Spinner /> 正在扫描 monster/ 目录…
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <Field label="外观素材目录（monster/out）" hint="目录名不必等于 key；素材是美术给的目录">
+          <Select value={dir} onChange={(event) => onDir(event.target.value)}>
+            <option value="">请选择</option>
+            {resources.outDirs.map((item) => (
+              <option key={item.dir} value={item.dir}>
+                {item.dir}
+                {item.standReady ? "" : "（缺 stand.plist，量不出几何）"}
+                {item.usedBy.length > 0 ? ` · 已被 ${item.usedBy.join(" / ")} 使用` : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="图标（monster/icon）" hint="缺省跟随目录同名 png；找不到同名图标时在这里另选">
+          <Select value={icon} onChange={(event) => onIcon(event.target.value)}>
+            <option value="">跟随目录同名（{dir || "—"}）</option>
+            {resources.icons.map((item) => (
+              <option key={item.name} value={item.name}>
+                {item.name}
+                {item.usedBy.length > 0 ? ` · 已被 ${item.usedBy.join(" / ")} 使用` : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      {resources.outDirs.length === 0 ? (
+        <p className="mt-2 rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn-hi">
+          `monster/out/` 下一个目录都没有 —— 先把素材放进资源根的 monster/out/（线上是 compose 挂进来的
+          game/resources），再回来建怪。
+        </p>
+      ) : null}
+      {resources.root ? <p className="mt-2 text-[11px] text-ink-5">扫描目录：{resources.root}</p> : null}
+    </>
+  );
+}
+
 /** 弹窗里的一节（基础 / 行为 / 资源）：分隔线 + 标题 + 一句限定说明 */
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
@@ -87,17 +172,20 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 /**
- * 怪物新建 / 编辑弹窗（#258 / #751 / #1522）
+ * 怪物新建 / 编辑弹窗（#258 / #751 / #1522 / #1542）
  *
  * 一张怪的数据分两处，**编辑时都摆出来**：
  * - `monsters`（基础）：名称 / 定位 / 等级 / 生命上限 / 六项攻防 —— 属性**整份提交、整份替换**；
- * - `monster_presentation`（行为）：主动攻击 / 检测范围 / 移动速度 / 动作速度覆盖；
- * - 同一张表里的**几何**（icon / out / 偏移 / 身体尺寸）是素材实测值，只读展示 ——
- *   改了图就对不上，只能重跑 `client/tools/gen-monster-config.cjs`。
+ * - `monster_presentation`（资源 + 行为）：主动攻击 / 检测范围 / 移动速度 / 动作速度覆盖 /
+ *   **素材目录与图标**。
  *
- * **新建模式（#1522）**只摆基础段：key 由服务端续号分配，表现行由服务端按 key 建好
- * （资源路径 `monster/icon/<key>` / `monster/out/<key>`、几何 0 待生成器、行为给出厂默认）。
- * 所以新建时既没有「行为参数」也没有「资源与几何」可填 —— 建完再回来编辑。
+ * **素材目录单独选**（#1542）：下拉数据来自 `GET /admin/monsters/resources`（打开弹窗时现扫
+ * `monster/out/` 与 `monster/icon/`），**目录名与 key 无关** —— 素材是美术给的，key 是服务端续的号。
+ * 换目录会让几何（偏移 / 身体尺寸）作废，服务端会把四列清零，要重跑
+ * `client/tools/gen-monster-config.cjs` 才量得回来。
+ *
+ * **新建模式（#1522）**：key 由服务端续号分配，所以摆基础段 + **素材段**（目录必选，
+ * 图标缺省跟随同名）；行为参数与几何由服务端建行时给默认值 —— 建完再回来调。
  *
  * 生效时间三档写进 hint：基础数值即时、行为参数 ≤1 秒（AI 缓存 TTL）、画面表现要重进地图。
  * 校验分工：区间交叉 / 数值区间在这里做即时提示，权威在服务端（DTO 校验 + 40000 / 50019 / 50038）。
@@ -127,8 +215,15 @@ function MonsterEditDialog({
   /** 动作键 → 输入框里的字符串（空串 = 不覆盖，用客户端默认） */
   const [speedRates, setSpeedRates] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
-  /** 新建模式：只填基础段，表现行由服务端按 key 建 */
+  /** 新建模式：只填基础段 + 素材目录，表现行由服务端按选中的目录建 */
   const creating = mode === "create";
+
+  /** 素材清单（#1542）：打开弹窗时现扫 —— 部署侧刚放进去的目录也要能立刻选到 */
+  const [resources, setResources] = useState<MonsterResources | null>(null);
+  const [resourcesError, setResourcesError] = useState<string | null>(null);
+  /** 选中的素材目录名 / 图标（"" = 图标跟随目录同名，换目录时自动跟着变） */
+  const [resourceDir, setResourceDir] = useState("");
+  const [iconChoice, setIconChoice] = useState("");
 
   useEffect(() => {
     if (!open) return;
@@ -147,8 +242,32 @@ function MonsterEditDialog({
       rates[key] = typeof value === "number" ? String(value) : "";
     }
     setSpeedRates(rates);
+    // 资源段初值：目录取 out 最后一段；图标与目录同名 = 「跟随」（留空），否则锁成那个图标
+    const initialDir = presentation ? resourceTail(presentation.out) : "";
+    const initialIcon = presentation ? resourceTail(presentation.icon) : "";
+    setResourceDir(initialDir);
+    setIconChoice(initialIcon && initialIcon !== initialDir ? initialIcon : "");
     setSubmitting(false);
   }, [open, initial, mode]);
+
+  /** 每次打开都重扫（清单随磁盘变化）：请求失败只影响这一段，不挡住基础数值的编辑 */
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    setResources(null);
+    setResourcesError(null);
+    void (async () => {
+      try {
+        const data = await monstersApi.resources();
+        if (alive) setResources(data);
+      } catch (error) {
+        if (alive) setResourcesError(error instanceof Error ? error.message : "素材清单读取失败");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [open]);
 
   /** 区间交叉（min > max）的键集合；空 = 合法 */
   const crossedKeys = useMemo(() => (attributes ? crossedRangeKeys(attributes) : []), [attributes]);
@@ -160,6 +279,10 @@ function MonsterEditDialog({
   /** 表现行缺失 = 这只怪还没量过素材：行为参数没有落点（服务端 50038），整段禁用 */
   const presentation = initial?.presentation ?? null;
   const behaviorEditable = !creating && presentation !== null;
+  /** 库里当前的素材目录（判断「这次是不是真换了目录」—— 变了才提示几何作废） */
+  const initialDir = presentation ? resourceTail(presentation.out) : "";
+  /** 库里当前的图标名（判断「图标是不是从自定义改回跟随」） */
+  const initialIcon = presentation ? resourceTail(presentation.icon) : "";
 
   const levelValid = Number.isInteger(Number(level)) && Number(level) >= 1;
   const maxHpValid = Number.isInteger(Number(maxHp)) && Number(maxHp) >= 1;
@@ -177,6 +300,8 @@ function MonsterEditDialog({
     levelValid &&
     maxHpValid &&
     crossedKeys.length === 0 &&
+    // 新建必须选素材目录（#1542）：目录是必填项，没选就建不出一只能画出来的怪
+    (!creating || resourceDir !== "") &&
     (!behaviorEditable || (detectValid && moveValid && rateProblems.length === 0)) &&
     !submitting;
 
@@ -196,17 +321,34 @@ function MonsterEditDialog({
       attributes,
     };
     if (creating) {
-      // 新建只提交基础段：表现行由服务端按 key 建，行为参数给出厂默认
-      await onSubmit(base satisfies CreateMonster);
+      // 新建提交基础段 + 选中的素材目录（#1542）：表现行由服务端按目录建，行为参数给出厂默认
+      await onSubmit({
+        ...base,
+        resourceDir,
+        ...(iconChoice ? { icon: iconChoice } : {}),
+      } satisfies CreateMonster);
     } else {
       const value: UpdateMonster = { ...base };
       if (behaviorEditable) {
-        value.presentation = {
+        const presentationPatch: NonNullable<UpdateMonster["presentation"]> = {
           aggressive,
           detectRange: Number(detectRange),
           moveSpeed: Number(moveSpeed),
           speedRate,
         };
+        /**
+         * 资源段（#1542）只在**真需要改**时才带上：
+         * - 目录变了 → 传（服务端会校验它在清单里，并清零几何）；
+         * - 图标从「自定义」改回「跟随」→ 目录值不变地传一次（服务端把 icon 写成目录名）；
+         * - 其余情况**一个字段都不传**：素材目录可能已经被部署侧移走，只改行为参数时
+         *   不该因为「清单里没有这个目录」被 400 挡住。
+         */
+        if (resourceDir && (resourceDir !== initialDir || (!iconChoice && initialIcon !== initialDir))) {
+          presentationPatch.resourceDir = resourceDir;
+        }
+        // 图标同理：没动过就不传（磁盘上那张 png 可能已经被移走，不该挡住行为参数的保存）
+        if (iconChoice && iconChoice !== initialIcon) presentationPatch.icon = iconChoice;
+        value.presentation = presentationPatch;
       }
       await onSubmit(value);
     }
@@ -220,12 +362,10 @@ function MonsterEditDialog({
       hint={
         creating ? (
           <>
-            保存后由服务端分配 key（当前最大数字 key + 1），并按这个 key 建一条表现行：资源路径
-            <code className="mx-1 text-ink-3">monster/icon/&lt;key&gt;</code> /
-            <code className="mx-1 text-ink-3">monster/out/&lt;key&gt;</code>
-            （素材提前放进 <code className="text-ink-3">client/assets/resources/</code>）。
-            几何列先写 0 —— 跑一次 <code className="text-ink-3">node client/tools/gen-monster-config.cjs</code>
-            才量得出身体尺寸，<span className="text-warn-hi">量之前地图上点不中它</span>。
+            key 由服务端分配（当前最大数字 key + 1），<b>与素材目录无关</b> —— 目录在下面单独选，
+            素材是美术给的名字。<span className="text-warn-hi">几何列先写 0</span>：跑一次
+            <code className="mx-1 text-ink-3">node client/tools/gen-monster-config.cjs</code>
+            才量得出身体尺寸，量之前地图上点不中它。
           </>
         ) : (
           <>
@@ -282,7 +422,21 @@ function MonsterEditDialog({
         </p>
       </Section>
 
-      {/* 新建模式没有表现行，这两段都没得填 —— 建完回来编辑 */}
+      {/* 新建：素材目录必选（#1542）—— 目录名与 key 无关，从扫盘清单里选 */}
+      {creating ? (
+        <Section title="素材与外观" note="目录名与 key 无关：从资源根的 monster/out 里选，图标缺省跟随同名 png">
+          <ResourcePickers
+            resources={resources}
+            resourcesError={resourcesError}
+            dir={resourceDir}
+            onDir={setResourceDir}
+            icon={iconChoice}
+            onIcon={setIconChoice}
+          />
+        </Section>
+      ) : null}
+
+      {/* 新建模式没有表现行，行为与几何都没得填 —— 建完回来编辑 */}
       {creating ? null : (
         <>
           <Section title="行为参数" note="服务端 AI ≤1 秒生效；画面表现要客户端重进地图">
@@ -344,37 +498,55 @@ function MonsterEditDialog({
               </div>
             ) : (
               <Notice tone="warn" title="这只怪还没有资源表现行">
-                行为参数存在 `monster_presentation` 表里，行由几何生成器按图集建。先跑
+                行为参数与素材目录都存在 `monster_presentation` 表里，一行对应一只怪。#1522 起新建的怪都会
+                自动建行（含素材目录），这一只没有行多半是更早的数据 —— 先跑
                 <code className="mx-1 text-ink-2">node client/tools/gen-monster-config.cjs</code>
-                把几何量出来，再回来改行为。
+                补出来，再回来改行为。
               </Notice>
             )}
           </Section>
 
-          <Section title="资源与几何（只读）" note="素材实测值，改了图要重跑几何生成器">
+          <Section title="资源与几何" note="素材目录可换；偏移与身体尺寸是实测值，只读">
             {presentation ? (
-              <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface-0/40 p-3 text-xs sm:grid-cols-3">
-                <div>
-                  <dt className="text-ink-5">图标</dt>
-                  <dd className="break-all font-mono text-ink-3">{presentation.icon}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-5">外观图集</dt>
-                  <dd className="break-all font-mono text-ink-3">{presentation.out}</dd>
-                </div>
-                <div>
-                  <dt className="text-ink-5">摆放偏移</dt>
-                  <dd className="font-mono text-ink-3">
-                    {presentation.outOffset.x}, {presentation.outOffset.y}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-ink-5">身体尺寸</dt>
-                  <dd className="font-mono text-ink-3">
-                    {presentation.contentSize.width} × {presentation.contentSize.height}
-                  </dd>
-                </div>
-              </dl>
+              <>
+                <ResourcePickers
+                  resources={resources}
+                  resourcesError={resourcesError}
+                  dir={resourceDir}
+                  onDir={setResourceDir}
+                  icon={iconChoice}
+                  onIcon={setIconChoice}
+                />
+                {resourceDir !== initialDir ? (
+                  <div className="mt-3">
+                    <Notice tone="warn" title="换目录会让几何作废">
+                      保存后偏移与身体尺寸清零 —— 换一套图，旧几何对新素材就是错的。要重跑
+                      <code className="mx-1 text-ink-2">node client/tools/gen-monster-config.cjs</code>
+                      才量得回来，<b>量之前这只怪在地图上点不中</b>。
+                    </Notice>
+                  </div>
+                ) : null}
+                <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface-0/40 p-3 text-xs sm:grid-cols-4">
+                  <div>
+                    <dt className="text-ink-5">摆放偏移</dt>
+                    <dd className="font-mono text-ink-3">
+                      {presentation.outOffset.x}, {presentation.outOffset.y}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-5">身体尺寸</dt>
+                    <dd className="font-mono text-ink-3">
+                      {presentation.contentSize.width} × {presentation.contentSize.height}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-ink-5">落库路径</dt>
+                    <dd className="break-all font-mono text-ink-3">
+                      {presentation.icon} · {presentation.out}
+                    </dd>
+                  </div>
+                </dl>
+              </>
             ) : (
               <p className="rounded-lg border border-line bg-surface-0/40 px-3 py-2 text-xs text-ink-5">
                 没有资源表现行（地图上这只怪会画不出来，直到跑几何生成器）。
@@ -605,14 +777,14 @@ function MonsterSkillsDialog({
 }
 
 /**
- * 怪物配置管理（#258 / #751 / #1522）
+ * 怪物配置管理（#258 / #751 / #1522 / #1542）
  *
  * 出厂 220 只由 seed 落库；#1522 起运营也能**新建**（key 自动续号，同时建表现行）与
- * **删除**（有刷怪区 / 击杀任务 / 世界实例引用会被 409 拒绝并点名）。按关键字 / 定位筛选。
+ * **删除**（有刷怪区 / 击杀任务引用会被 409 拒绝并点名）。按关键字 / 定位筛选。
  * 一张怪的数据分两处：`monsters`（数值 / 定位 / 名称，改完即时生效）与
- * `monster_presentation`（几何只读 + 行为可改，服务端 AI ≤1 秒生效）；两段都在编辑弹窗里。
- * 新建的怪几何列是 0（还没量素材），列表里标「待量几何」—— 跑一次
- * `node client/tools/gen-monster-config.cjs` 才有身体尺寸。
+ * `monster_presentation`（**素材目录 + 行为**可改、几何只读）；两段都在编辑弹窗里。
+ * **素材目录单独选**（#1542）：从资源根 `monster/out/` 的扫盘清单里挑，**目录名与 key 无关**；
+ * 换目录会让几何作废（服务端清零），要重跑 `node client/tools/gen-monster-config.cjs`。
  * 技能挂载（#372）与每怪掉落（#584）各一个弹窗，都是整份替换 —— 掉落在这一页就能改，
  * 不需要再去「掉落配置」页对着 key 找同一只怪。
  * 写操作要 `gameConfig:write`。
@@ -739,7 +911,7 @@ export function MonstersPage() {
     try {
       const created = await monstersApi.create(value as CreateMonster);
       toastSuccess(
-        `怪物「${created.id} · ${created.label}」已新建；放好素材后跑一次几何生成器，再把 key ${created.id} 放进刷怪区`,
+        `怪物「${created.id} · ${created.label}」已新建（素材目录 ${created.presentation?.out ?? "—"}）；跑一次几何生成器量出身体尺寸，再把 key ${created.id} 放进刷怪区`,
       );
       setCreating(false);
       await load();
@@ -767,9 +939,11 @@ export function MonstersPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="怪物配置"
-        description={<>出厂 220 只由 seed 落库；可以新建（key 自动续号）与删除（有刷怪区 / 击杀任务 / 世界实例引用会被拒绝）。
+        description={<>出厂 220 只由 seed 落库；可以新建（key 自动续号）与删除（有刷怪区 / 击杀任务引用会被拒绝）。
             数值与定位改完即时生效；<span className="text-ink-3">是否主动攻击 / 检测范围 / 移动速度 / 动作速度</span>
-            也在编辑弹窗里（服务端 AI ≤1 秒生效，画面表现要重进地图）。资源几何是素材实测值，只读；新建的怪要跑一次几何生成器才有身体尺寸。<span className="text-ink-3">死后掉什么就在这一页改</span>（
+            也在编辑弹窗里（服务端 AI ≤1 秒生效，画面表现要重进地图）。
+            <span className="text-ink-3">素材目录单独选，目录名与 key 无关</span>；偏移与身体尺寸是素材实测值，
+            只读，换目录或新建后要跑一次几何生成器才有身体尺寸。<span className="text-ink-3">死后掉什么就在这一页改</span>（
             引用具名表 / 内联条目池 / 清空走兜底，三选一，服务端抽表并入包）。</>}
         actions={
           <Button disabled={!canWrite} onClick={() => setCreating(true)}>

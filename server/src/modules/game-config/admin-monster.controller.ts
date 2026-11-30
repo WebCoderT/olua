@@ -9,21 +9,24 @@ import { Permission } from "../../common/constants/permission";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { MONSTER_SORT, sortFieldNames } from "../../database/sort-specs";
 import { GameConfigService } from "./game-config.service";
-import { AdminMonsterDto, CreateMonsterDto, MonsterPageDto, MonsterQueryDto, UpdateMonsterDto } from "./dto/monster.dto";
+import { AdminMonsterDto, CreateMonsterDto, MonsterPageDto, MonsterQueryDto, MonsterResourcesDto, UpdateMonsterDto } from "./dto/monster.dto";
 import { MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skill.dto";
 
 /**
- * 管理端 · 怪物基础数据（#258 / #751 / #1522）
+ * 管理端 · 怪物基础数据（#258 / #751 / #1522 / #1542）
  *
  * 出厂 220 只由 seed 灌入；#1522 起运营也可以在管理端**新建 / 删除**：
  * - 新建时 key **自动续号**（当前最大数字 key + 1），同时补一条 `monster_presentation`
- *   （资源路径按 key 推导、几何 0 待生成器实测、行为参数给出厂默认）；
- * - 删除前查**外部引用**（刷怪区 / 击杀任务 / 世界实例），有就 409 `50056`；
+ *   （资源路径取运营选中的素材目录、几何 0 待生成器实测、行为参数给出厂默认）；
+ * - **素材目录单独选**（#1542）：`GET /admin/monsters/resources` 现扫 `monster/out/` 与
+ *   `monster/icon/`，目录名**不必等于 key**（美术给的目录名 vs 服务端续的号）；
+ * - 删除前查**外部引用**（刷怪区 / 击杀任务），有就 409 `50056`；
  *   掉落行 / 技能挂载 / 表现行是附属数据，删除时连带清掉。
  *
  * 一张怪的数据分两张表：`monsters`（数值 + 定位 + 名称）与 `monster_presentation`
- * （资源几何 + 行为参数）。前者整份可写；后者**只有行为那四列可写**（#751），几何是素材事实。
- * 基础数值**改完即时生效**（世界播种与伤害结算直读库），行为参数走实时进程 AI 的 1 秒 TTL。
+ * （资源路径 + 几何 + 行为参数）。前者整份可写；后者**资源路径与行为那几列可写**，
+ * 几何是素材事实（只有生成器能写）。基础数值**改完即时生效**（世界播种与伤害结算直读库），
+ * 行为参数走实时进程 AI 的 1 秒 TTL。
  * 怪物技能的**挂载**在本控制器（`/monsters/:id/skills`，#372，整份替换）；
  * 技能行本身在 `/admin/skills`（同表 owner=monster）；刷怪点位属世界层，不在这里。
  * 写操作带 `@AuditTarget("monster")`。
@@ -41,9 +44,11 @@ export class AdminMonsterController {
     description:
       "运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配\n" +
       "（库为空时是 1），同一个事务里算号 + 插 `monsters` 行 + 插 `monster_presentation` 行。\n\n" +
+      "**素材目录必填**（`resourceDir`，#1542）：从 `GET /admin/monsters/resources` 的 `outDirs`\n" +
+      "里选一个目录名 —— **目录名不必等于 key**（素材目录是美术给的，key 是这里续号分配的）。\n" +
+      "传了清单里没有的目录 → 400，消息里会列出可选目录。`icon` 不传 = 用 `resourceDir` 同名图标。\n\n" +
       "**表现行是自动建的**：\n" +
-      "- `icon` = `monster/icon/<key>`、`out` = `monster/out/<key>` —— 资源路径按 key 推导，\n" +
-      "  素材由美术提前放进 `client/assets/resources/` 下这两个目录。\n" +
+      "- `out` = `monster/out/<resourceDir>`、`icon` = `monster/icon/<icon 或 resourceDir>`。\n" +
       "- 几何列（偏移 / 身体尺寸）先写 0：跑一次 `node client/tools/gen-monster-config.cjs`\n" +
       "  才量得出来（它按表现行遍历图集）。**量之前这只怪在地图上是 0 尺寸、点不中**。\n" +
       "- 行为参数给出厂默认：移动 80 / 检测 150 / `aggressive` 只对 boss 置真 / 动作速度不覆盖。\n" +
@@ -77,6 +82,27 @@ export class AdminMonsterController {
     return this.gameConfigService.listAdminMonsters(query);
   }
 
+  @Get("resources")
+  @ApiAdminDoc({
+    operationId: "adminMonster.resources",
+    summary: "怪物素材清单（monster/out 目录 + monster/icon 图标，#1542）",
+    description:
+      "扫资源根的 **`monster/`** 子目录（`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），\n" +
+      "给新建 / 编辑怪物的「外观素材目录」与「图标」下拉当数据源。\n\n" +
+      "- `outDirs`：`monster/out/` 下的一级目录。每项 `actions` 是这套素材有哪些动作子目录、\n" +
+      "  `standReady` 是 `stand/stand.plist` 在不在（不在就量不出几何），\n" +
+      "  `usedBy` 是库里哪些怪物 key 正指向它（换皮怪共用同一目录是允许的，但要看得见）。\n" +
+      "- `icons`：`monster/icon/` 下的 `.png` 去扩展名，`usedBy` 同上。\n" +
+      "- 每次现扫现读 —— 起服后新放进 `monster/out/` 的目录也能立刻被选到。\n" +
+      "- `monster/out/` 读不到 → 400（中文提示挂载口径，与地图 TMX 扫盘一致）；\n" +
+      "  `monster/icon/` 读不到只返回空 `icons`（图标是后台识别图，缺了不影响建怪）。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(MonsterResourcesDto, { description: "素材清单（root + outDirs + icons）" })
+  resources(): MonsterResourcesDto {
+    return this.gameConfigService.listMonsterResources();
+  }
+
   @Patch(":id")
   @AuditTarget("monster")
   @ApiAdminDoc({
@@ -97,10 +123,17 @@ export class AdminMonsterController {
       "- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n" +
       "- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 " +
       "stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n" +
+      "**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n" +
+      "- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n" +
+      "  **换目录会把几何四列清零**（旧偏移 / 身体尺寸对新素材是错的，留着会让碰撞盒错位），\n" +
+      "  要重跑 `node client/tools/gen-monster-config.cjs` 才量得回来。\n" +
+      "- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n" +
+      "- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n" +
+      "- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n" +
       "**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；" +
       "**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n" +
-      "- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n" +
-      "- 动作键不在白名单 / 数值越界 → 400（`40000`）。",
+      "- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。" +
+      "\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "怪物 key（configs/monster 的关联键，如 \"1\"）" })
