@@ -18,9 +18,9 @@ import { drawAtlasFrame } from "./atlasDraw";
  * - 精灵 = RAW 原始纹理尺寸、锚点中心，位置 `(posX, posY)` 相对**精灵区中心**，
  *   缩放 `(scaleX, scaleY)`；精灵不被精灵区裁剪（无 mask），可以画出界。
  *
- * **NPC 与传送点是同一套几何**（#1535 起 `createTeleportNode` 与 `createNpcNode` 逐项同构），
- * 差别只在「有没有障碍碰撞盒」：NPC 有（红框），传送点没有（门要能走上去）。
- * 所以几何只有这一份实现，两个页面各自传 `collider` 与否 —— 别再写第二份。
+ * **NPC 与传送点是同一套几何 + 同一套挡位**（#1535 起 `createTeleportNode` 与 `createNpcNode` 逐项同构，
+ * #1545 起门也挂 100×60 碰撞盒、也登记寻路障碍）：两页都传 `POINT_COLLIDER` 画同一个红框。
+ * 所以几何只有这一份实现 —— 别再写第二份，也别只给一边加挡位。
  *
  * 画布 y 向下、引擎 y 向上，画和拖的时候翻转 —— 与显示效果工作台同坑。
  * 画布上看到的 = 客户端会摆出的相对关系（同一套口径），只是不带游戏里的动画。
@@ -37,11 +37,14 @@ const LABEL_CENTER_Y = 160;
 const SPRITE_CENTER_Y = 75;
 
 /**
- * NPC 障碍碰撞盒（#1339 起步 100×100、#1342 高度收到 60，与客户端 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET` 同值）：
+ * 地图点位障碍碰撞盒（#1339 起步 100×100、#1342 高度收到 60，与客户端
+ * `MapObjectSpawner.POINT_COLLIDER_SIZE / POINT_COLLIDER_OFFSET` 同值）：
  * 100×60、占立绘最下面 60px（贴脚底），中心在点位上方 30px。画进画布供比对。
- * 传送点没有碰撞盒（`collider` 不传即不画）。
+ *
+ * **NPC 与传送点共用这一份**（#1545）：两类点位的容器几何本来就同构，挡位也必须同值 ——
+ * 两个页面都传它；只有「未来出现不挡人的点位」才不传（`collider` 是可选的）。
  */
-export const NPC_COLLIDER: SpriteAlignCollider = { width: 100, height: 60, centerY: 30 };
+export const POINT_COLLIDER: SpriteAlignCollider = { width: 100, height: 60, centerY: 30 };
 
 /** 数值限界（与服务端 UpdateNpcDto / UpdateTeleportDto 同口径；UI 先拦、服务端再校验） */
 const SCALE_MIN = 0.1;
@@ -65,7 +68,7 @@ export function SpriteAlignWorkbench(props: {
   onChange: (next: SpriteAlignValue) => void;
   /** 游戏像素 → 画布像素的放大倍数 */
   zoom?: number;
-  /** 障碍碰撞盒：NPC 传 `NPC_COLLIDER`，传送点不传（门要能走上去，没有挡位） */
+  /** 障碍碰撞盒：NPC 与传送点都传 `POINT_COLLIDER`（#1545 起门也挡人） */
   collider?: SpriteAlignCollider;
   /** 画布下方的图例文案（各页面自己写，几何说明保持一致） */
   hint: string;

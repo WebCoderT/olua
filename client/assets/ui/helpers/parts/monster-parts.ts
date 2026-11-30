@@ -93,7 +93,8 @@ export function createNpcNode(npc: NPC) {
    * 与 NPC 头上那行字同一个口径 —— 玩家据此认门。
    * 模板的 `posX / posY` 只挪外观，触发点仍是点位本身。
    *
-   * **不挂碰撞体、不登记寻路障碍**：门是让人走上去的 —— 挡住等于把它关死。
+   * **挡位与 NPC 完全一致**（#1545）：碰撞盒 / 寻路障碍登记都在 `MapObjectSpawner.spawnTeleports`
+   * 里加（与 `spawnNpc` 同一套常量与方法），本函数只负责外观 —— 门不再「谁都能站进去」。
    * 光效挂在精灵区里（不是容器的直接子节点），不参与竖排布局，门不会因此被挤歪。
    */
   export function createTeleportNode(point: MapTeleportPoint) {
