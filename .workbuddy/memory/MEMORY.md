@@ -14,6 +14,7 @@
 - **现状 ≠ 正确**：先按行号实测 `server/src` + `admin/src` 再动手。待决定项实时问（一轮 1~4 个）；文档禁写「不做」（写「暂时放置 + 重开条件」）；「已定」只标用户亲口拍过的。
 - 日日志先 `tail` 再 `cat >>` 追加（有过被覆盖 85 行）；`.workbuddy/memory/**` 是跟踪文件 → **`git fetch && git reset --hard origin/master` 之后**再写，单独一次 `memory: #nnnn …` 提交推送。
 - 并行会话会 `reset --hard` 主仓、也会把你未推送的 merge 一起 push 上 master（#1572）→ **验证一律在 worktree 跑**，写完 feature 立刻 push + 开 PR。
+- 合并后主仓可能被别的会话占着**未提交改动**（#1619 实测：#1621 的 8 个文件）→ **不许 pull / reset**；补推 Gitee 用 `git push gitee <squash>:master`，记忆在自己的 worktree 写完 `git push origin HEAD:master`，主仓等对方收工再同步。
 - 跑完 `--write` 必须 `git add -A`（自动 stage 过的文件改了不进 index）。
 
 ## 测试与门禁
@@ -71,6 +72,7 @@
 - **画布类 SVG 拖动容器必须 `select-none`**（#1579）：否则 `mousedown` 立刻 `selectstart` → 手感「拖不动」；跟随光标的元素里别放 `<text>`。**CDP 合成鼠标事件不跑选择逻辑 → 自动化全绿、人手是坏的**：按事件序列（`selectstart` / `pointercancel` / `dragstart`）验。
 - **管理端「整边替换」页面的新增默认即落库**（#1609，对齐怪物「创建怪物」）：别做「先加草稿再点保存全部」。预检要拿**含新增条**的清单算，否则新增的 key 补上悬空引用会被自己拦住。
 - **对齐工作台的装备清单读 `equipments`**（#1614）：清单 = `GET /admin/equipments?slot=cloth|weapon`（分页拉满，`size` 上限 100）；静态 `equip-align.catalog.json` 只剩 `directions`/`body`/`inShow`/`role` 四段常量（裸模不是装备，**没有生成器**），**别再往静态文件加 clothes/weapons**；保存仍写 `equip_aligns`/`equip_in_aligns`，行→条目映射在 `equipAlign/equipment-map.ts`（零 runtime import，单测直跑）。
+- **边框/背景清单是卡片格，没有别名 / 分组**（#1619）：清单条目只有 `key` + `effect`；key 只展示（新增走扫盘），`appearanceOptions` 的 label = key、group = ""；老库 JSON 里的 `name`/`group` 读时忽略、该边下次保存自然消失。别再往清单条目加纯管理端标签。
 
 ## 口径与守点数字
 - 数字以现算为准：e2e 按 `test:e2e*` 脚本数、client 单测按 `make client-test`、表数按 `config-tables.cjs`（别在文档里记死）。
