@@ -79,6 +79,7 @@
 - **异步字典只能订阅着读**（#1555）：`useEntityOptions` / `useDropItemOptions` / `useSyncExternalStore`；禁 `useMemo(() => xxxIds(), [])`；表单默认值不许拿名单猜；`mapCatalogReady` ≠ `mapCatalogLoaded`。
 - **画布类 SVG 拖动容器必须 `select-none`**（#1579）：桌面上 `mousedown` 会立刻 `selectstart` 进文本选择（I 型光标 + 选区），手感 = 「拖不动」；跟随光标的元素里别放 `<text>`（同样的坑）。**CDP 合成鼠标事件不跑选择逻辑 → 自动化全绿、人手上是坏的**：画布交互要按事件序列（`selectstart` / `pointercancel` / `dragstart`）验，不能只看状态数字。
 - **管理端「整边替换」页面的新增默认即落库**（#1609 边框/背景，对齐怪物「创建怪物」）：别做成「先加草稿再点保存全部」。预检要拿**含新增条**的清单算，否则「新增的 key 补上悬空引用」会被自己拦住。
+- **对齐工作台的装备清单读 `equipments`**（#1614）：清单 = `GET /admin/equipments?slot=cloth|weapon`（分页拉满，`size` 上限 100）；静态 `admin/src/data/equip-align.catalog.json` 只剩 `directions`/`body`/`inShow`/`role` 四段常量（裸模不是装备，**没有生成器**）。**别再往静态文件加 clothes/weapons**。保存仍写 `equip_aligns`/`equip_in_aligns` 覆盖表；行→条目映射在 `equipAlign/equipment-map.ts`（零 runtime import，单测直跑）。
 
 ## 口径与守点数字
 - 数字以现算为准：e2e 按 `test:e2e*` 脚本数、client 单测按 `make client-test`、表数按 `config-tables.cjs`（别在文档里记死）。
