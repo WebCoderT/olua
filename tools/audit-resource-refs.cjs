@@ -70,12 +70,21 @@ const RES_ROOT = path.join(ROOT, "client", "assets", "resources");
 const SCAN_DIRS = ["client/assets/configs", "client/assets/ui", "client/assets/types", "client/assets/skills"];
 
 /**
- * resources 不入库，CI runner 上没有这个目录。
- * 磁盘核对在本机跑才有意义；CI 上跳过（审计的其他职责——引用抽取逻辑——无法脱离磁盘验证），
+ * resources 不入库（唯一例外是 `font/global.ttf`，#1641），CI 干净 clone 里这个目录
+ * **存在但没有素材树**。磁盘核对在本机跑才有意义，缺素材时整体跳过 —— 否则每条引用都会被
+ * 判成「磁盘上没有」，成片假红。
+ *
+ * 判据必须是「素材树在不在」而不是「resources 目录在不在」：字体入库之后目录恒存在，
+ * 只看 `existsSync(RES_ROOT)` 等于放行一个空壳，接着在 `readdirSync(resources/role)`
+ * 上 ENOENT（#1658 CI 静态 job 就这么红的）。
  * 与 client-test 依赖本机素材是同一取舍：门禁以有素材的机器为准。
  */
-if (!fs.existsSync(RES_ROOT)) {
-  console.log("client/assets/resources 不存在（CI / 未拉取素材的环境）—— 资源引用核对需要磁盘素材，跳过");
+const MATERIAL_ROOTS = ["role", "monster", "equipment", "effect"];
+const missingMaterialRoots = MATERIAL_ROOTS.filter((dir) => !fs.existsSync(path.join(RES_ROOT, dir)));
+if (missingMaterialRoots.length) {
+  console.log(
+    `client/assets/resources 缺素材树（${missingMaterialRoots.join(" / ")}，CI / 未拉取素材的环境）—— 资源引用核对需要磁盘素材，跳过`,
+  );
   process.exit(0);
 }
 
