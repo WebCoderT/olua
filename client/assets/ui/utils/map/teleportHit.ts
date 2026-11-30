@@ -60,11 +60,14 @@ export function pickTeleportMark(marks: TeleportMark[], x: number, y: number, hi
 /**
  * 角色是否已经走近这扇门（世界像素）
  *
+ * 只用到门的 `wx / wy`，所以参数类型收窄成这两项 —— 世界场景的门点位（`maps[].teleports[]`
+ * 放置行）与弹窗的 `TeleportMark` 都能直接传，走近口径只有这一份实现（#1552）。
+ *
  * @param roleX  角色世界 x
  * @param roleY  角色世界 y
- * @param mark   门标记（用它的 `wx / wy`）
+ * @param mark   门（用它的 `wx / wy`）
  * @param radius 走近半径（世界像素，配置 `marker.teleportNearRadius`）
  */
-export function isNearTeleport(roleX: number, roleY: number, mark: TeleportMark, radius: number): boolean {
+export function isNearTeleport(roleX: number, roleY: number, mark: { wx: number; wy: number }, radius: number): boolean {
   return Math.hypot(mark.wx - roleX, mark.wy - roleY) <= radius;
 }
