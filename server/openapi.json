@@ -5694,7 +5694,7 @@
     },
     "/admin/system/config-snapshot/export": {
       "get": {
-        "description": "把当前库的全部配置表序列化成 `config-sync.sql` 的**文件内容**（文本随 JSON 信封返回，前端转 Blob 落盘）。\n\n- 内容与 `make config-export` 的产物**完全一致**（同一个脚本生成）：只含配置表，账号 / 角色存档 / 审计日志不进文件；\n- 导出是**只读**的：服务端在跑也能导（WAL 保证读到已提交的一致状态），不需要停服；\n- 拿这份文件可以：留档备份、传到另一台机器 `make config-import`、或在管理端本页导入；\n- `tables` / `rows` / `version` 是给界面展示的统计（张数按 DELETE 段数、行数按 INSERT 条数现算）。\n\n内存库部署形态（`:memory:`，e2e / 临时环境）没有文件可导，返回 50151 并说明原因。\n\n只读备份不记审计（与「系统信息」同一取向）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:read`（查看系统信息；角色：超级管理员 / 管理员）",
+        "description": "把当前库的全部配置表序列化成 `config-sync.sql` 的**文件内容**（文本随 JSON 信封返回，前端转 Blob 落盘）。\n\n- 内容与 `make config-export` 的产物**完全一致**（同一个脚本生成）：只含配置表，账号 / 角色存档 / 审计日志不进文件；\n- 导出是**只读**的：服务端在跑也能导（WAL 保证读到已提交的一致状态），不需要停服；\n- 拿这份文件可以：留档备份、传到另一台机器在本页导入；\n- `tables` / `rows` / `version` 是给界面展示的统计（张数按 DELETE 段数、行数按 INSERT 条数现算）。\n\n内存库部署形态（`:memory:`，e2e / 临时环境）没有文件可导，返回 50151 并说明原因。\n\n只读备份不记审计（与「系统信息」同一取向）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:read`（查看系统信息；角色：超级管理员 / 管理员）",
         "operationId": "adminSystem.exportConfigSnapshot",
         "parameters": [],
         "responses": {
@@ -5741,7 +5741,7 @@
     },
     "/admin/system/config-snapshot/import": {
       "post": {
-        "description": "上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。安全语义与 `make config-import` 完全一致（同一个脚本执行）：\n\n- **只动配置表**：账号、角色存档、审计日志、世界怪物实例一个字都不碰；\n- **导入前自动留档**到 `server/data/backups/config-before-import-<时间>.sql`，导错了指回去就能还原；\n- **三道自保**：格式与表清单校验（少一张表就拒绝，否则那张会被清空）、版本闸（文件比库旧拒绝）、导入后逐字节读回校验；\n- **版本闸拒绝是正常分支**：界面把版本差展示给用户，用户勾「我确认要回退」后带 `?force=true` 重试（留档照做，版本号只升不降）；\n- **成功后必须重启服务端**：进程内存里的配置覆盖层（运行时参数等）不会自动刷新，返回的 `report` 里带脚本自己的这条提醒；\n- 导入全程互斥：已有一次导入进行中返回 409（50153）。\n\n整表替换全服生效，由审计拦截器按 operationId 自动留痕（targetType `config`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:write`（导入配置快照；角色：超级管理员 / 管理员）",
+        "description": "上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。由 config-import 脚本执行（本页是唯一入口）：\n\n- **只动配置表**：账号、角色存档、审计日志、世界怪物实例一个字都不碰；\n- **导入前自动留档**到 `server/data/backups/config-before-import-<时间>.sql`，导错了指回去就能还原；\n- **三道自保**：格式与表清单校验（少一张表就拒绝，否则那张会被清空）、版本闸（文件比库旧拒绝）、导入后逐字节读回校验；\n- **版本闸拒绝是正常分支**：界面把版本差展示给用户，用户勾「我确认要回退」后带 `?force=true` 重试（留档照做，版本号只升不降）；\n- **成功后必须重启服务端**：进程内存里的配置覆盖层（运行时参数等）不会自动刷新，返回的 `report` 里带脚本自己的这条提醒；\n- 导入全程互斥：已有一次导入进行中返回 409（50153）。\n\n整表替换全服生效，由审计拦截器按 operationId 自动留痕（targetType `config`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:write`（导入配置快照；角色：超级管理员 / 管理员）",
         "operationId": "adminSystem.importConfigSnapshot",
         "parameters": [
           {
@@ -25360,115 +25360,6 @@
           "tables"
         ]
       },
-      "SystemBackupDto": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "description": "是否开启了自动备份",
-            "example": true
-          },
-          "reason": {
-            "type": "string",
-            "description": "未启用时给人看的原因（内存库 / 开关关了）",
-            "example": ""
-          },
-          "intervalMs": {
-            "type": "number",
-            "description": "备份间隔（毫秒）；0 = 未启用",
-            "example": 86400000
-          },
-          "intervalText": {
-            "type": "string",
-            "description": "备份间隔的人读文案",
-            "example": "每 1 天"
-          },
-          "dir": {
-            "type": "string",
-            "description": "备份目录（绝对路径）；没有可备份的文件时为 null",
-            "nullable": true
-          },
-          "keepCount": {
-            "type": "number",
-            "description": "保留份数（0 = 不按份数淘汰）",
-            "example": 7
-          },
-          "retentionDays": {
-            "type": "number",
-            "description": "保留天数（0 = 不按天数淘汰）",
-            "example": 30
-          },
-          "lastAttemptAt": {
-            "type": "number",
-            "description": "最后一次尝试备份的时刻；null = 从没跑过",
-            "nullable": true
-          },
-          "lastSuccessAt": {
-            "type": "number",
-            "description": "最后一次成功的时刻；null = 从没成功过",
-            "nullable": true
-          },
-          "lastOk": {
-            "type": "boolean",
-            "description": "最后一次的结果；null = 还没跑过",
-            "nullable": true
-          },
-          "lastFile": {
-            "type": "string",
-            "description": "最后一次产出（或上次成功）的文件名",
-            "nullable": true
-          },
-          "lastSizeBytes": {
-            "type": "number",
-            "description": "最后一次产出（或上次成功）的体积（字节）",
-            "nullable": true
-          },
-          "lastDurationMs": {
-            "type": "number",
-            "description": "最后一次耗时（毫秒）",
-            "nullable": true
-          },
-          "lastError": {
-            "type": "string",
-            "description": "最后一次失败的原因；成功或没跑过时为 null",
-            "nullable": true
-          },
-          "count": {
-            "type": "number",
-            "description": "目录里的备份份数",
-            "example": 7
-          },
-          "totalBytes": {
-            "type": "number",
-            "description": "目录里备份的总体积（字节）",
-            "example": 20971520
-          },
-          "nextAt": {
-            "type": "number",
-            "description": "下一次备份的时刻；未启用为 null",
-            "nullable": true
-          }
-        },
-        "required": [
-          "enabled",
-          "reason",
-          "intervalMs",
-          "intervalText",
-          "dir",
-          "keepCount",
-          "retentionDays",
-          "lastAttemptAt",
-          "lastSuccessAt",
-          "lastOk",
-          "lastFile",
-          "lastSizeBytes",
-          "lastDurationMs",
-          "lastError",
-          "count",
-          "totalBytes",
-          "nextAt"
-        ]
-      },
       "SystemConfigItemDto": {
         "type": "object",
         "properties": {
@@ -25516,14 +25407,6 @@
               }
             ]
           },
-          "backup": {
-            "description": "自动备份状态：不用登机器也能看出它有没有在跑、上一次跑成没跑成",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SystemBackupDto"
-              }
-            ]
-          },
           "config": {
             "description": "脱敏后的配置快照（白名单：不列出 = 不暴露）",
             "type": "array",
@@ -25539,7 +25422,6 @@
         "required": [
           "runtime",
           "database",
-          "backup",
           "config",
           "time"
         ]

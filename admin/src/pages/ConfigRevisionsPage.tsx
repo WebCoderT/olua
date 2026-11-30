@@ -40,7 +40,7 @@ import { toastSuccess } from "../store/toast";
  * - **不给「删某一层」**：删掉中间层会让「相邻两版」的语义断掉（差分会跨过被删的那层），
  *   而且它本来就会被 20 层滚动淘汰；
  * - **不给「回滚到出厂」**：出厂内容在 `server/data/config-sync.sql`，那条路是
- *   `make config-import`（会写库、要人盯），不该是一个按钮。
+ *   管理端的配置快照导入（会写库、要人盯），不该是一个按钮。
  */
 export function ConfigRevisionsPage() {
   const canRead = hasPermission(PERMISSION.CONFIG_READ);

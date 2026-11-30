@@ -62,7 +62,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
   onApplicationBootstrap(): void {
     const row = this.repository.get();
     if (!row) {
-      this.logger.error("runtime_params 没有行（id = 1）—— 掉落 / 自动战斗 / 帮会门槛全部无值。跑 make config-import");
+      this.logger.error("runtime_params 没有行（id = 1）—— 掉落 / 自动战斗 / 帮会门槛全部无值。到管理端导入配置快照");
       return;
     }
     const parsed = this.parseAll(row);

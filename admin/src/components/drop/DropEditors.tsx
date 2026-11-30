@@ -221,7 +221,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
                     kind="item"
                     pickerTitle={`选择条目 ${index + 1} 的物品`}
                     hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料；挑中即存它的 id。"
-                    emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（make config-import）"
+                    emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
                     onChange={(goodId) => update(index, { goodId })}
                   />
                   <Input
@@ -301,7 +301,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
           title="批量添加掉落物品"
           hint="勾选若干项后点「加入」—— 每条按权重 1 / 概率 100% / 数量 1~1 追加，之后逐行改数值即可。"
           options={itemOptions}
-          emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（make config-import）"
+          emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
           onSelectMany={addMany}
           onClose={() => setBulkOpen(false)}
         />

@@ -104,7 +104,7 @@ export class AoiService implements OnApplicationBootstrap {
       if (config[key] === undefined) missing.push(key);
     }
     if (missing.length > 0) {
-      this.logger.warn(`runtime_params.aoi 缺键：${missing.join(", ")}（按历史常量兜住）。跑 make config-import 补出厂值`);
+      this.logger.warn(`runtime_params.aoi 缺键：${missing.join(", ")}（按历史常量兜住）。到管理端导入配置快照`);
     }
     this.logger.log(
       `AOI 口径：格子 ${this.cellSize}px / 上限 ${this.maxEntities} / 离开 ${this.leaveDelayMs}ms` +
