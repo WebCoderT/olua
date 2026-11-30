@@ -1,4 +1,4 @@
-import { BoxCollider2D, EventMouse, Input, input, isValid, Node, Vec2, Vec3 } from "cc";
+import { Collider2D, EventMouse, Input, input, isValid, Node, Vec2, Vec3 } from "cc";
 import { autoBattle } from "../../../configs/autoBattle";
 import { pointerMove } from "../../../configs/role";
 import LayerManager from "../../core/LayerManager";
@@ -271,7 +271,7 @@ export default class RolePointerInput {
     if (!camera || !isValid(camera.node) || !isValid(this.host)) return new Vec2();
     const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
     const rolePosition = this.host.getWorldPosition();
-    const bodyOffset = this.host.getComponent(BoxCollider2D)?.offset;
+    const bodyOffset = this.host.getComponent(Collider2D)?.offset;
     const offset = new Vec2(worldPoint.x - rolePosition.x - (bodyOffset?.x ?? 0), worldPoint.y - rolePosition.y - (bodyOffset?.y ?? 0));
     // 死区：指针几乎踩在角色身上时不定方向（按住期间落在死区里则保持上一次方向，见 onMouseMove）
     if (offset.length() < pointerMove.deadZone) return new Vec2();
