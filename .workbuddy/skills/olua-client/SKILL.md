@@ -588,6 +588,13 @@ close() {
 - 顺手修的坑：`Joystick` 旧代码 `createImage` 出手柄却**没 `addChild`**，手机端摇杆根本没手柄
   （摇杆只在 `sys.isMobile` 时创建，桌面上永远看不见这个 bug）。
 
+批 4（`QuestTracker`；`MessageLog` 早在 #1224 就是 prefab，本批不动）：
+
+- **「整块清空重建」的件要改成「清动态、留静态」**：`render()` 原来 `clearChildren(this)`，
+  标题行进 prefab 后必须改成按 keep 集合清（`this.view?.node`），否则每次任务变化标题行就没了。
+- 标题行的「详」按钮点击**只在挂载时接一次**（`mount` 里 `view.detail.on(...)`）——放进 `render()`
+  会随重画重复注册，点一下开多次弹窗。
+
 ## 五之十二、全局字体：改一个常量不够（#1636）
 
 `uiImages.defaultFont`（`configs/layout/images.ts`）是唯一配置点，但**它只对「代码拼的 Label」生效**：

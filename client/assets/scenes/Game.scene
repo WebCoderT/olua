@@ -366,6 +366,10 @@
       "__uuid__": "a4cd1742-33a9-416c-982b-14149f2b7f12",
       "__expectedType__": "cc.Prefab"
     },
+    "questTrackerPrefab": {
+      "__uuid__": "1d08ae43-607c-4c69-ba44-692dea22eb1a",
+      "__expectedType__": "cc.Prefab"
+    },
     "dialogFramePrefab": {
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"
