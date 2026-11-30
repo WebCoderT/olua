@@ -35,6 +35,7 @@
 - prefab 三形态 + 内嵌页：页脚归属按「谁建的」分；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
 - ValueType 子类（Color / Vec3 / Size）的 `@property` 不写 `type`；`BaseDialog.render` 不能 `clearChildren(body)`。
 - 代码 Graphics 现画的东西烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
+- **声音「卡住一直响」只可能是循环音**（游戏内唯一循环 = `loop` 路的移动脚步音）：`stopLoop` 只在真 `playing` 时 `stop()`、正常停止保留 clip；Cocos Web 的 `stop()` 打断未落地的 `play()` 会被引擎在**下次点击补播**，而 `destroy()` 不 pause → 留下停不掉的 `<audio loop>`（#1631）。
 - **Win 原生包**：`client-release-sync` = robocopy data + patch native JSON（Cocos 3.8.7 大 JSON 解析 bug）；`client-installer` 依赖它。根证书 `client/assets/configs/native-ca.ts` 不入库，以副作用挂 `globalThis.__OLUA_NATIVE_CA_PEM__`，`RealtimeClient` 不静态 import（新克隆能编译），打包时脚本告警；模板在 `client/tools/native-ca.example.ts`。
 
 ## 仓库与远端
