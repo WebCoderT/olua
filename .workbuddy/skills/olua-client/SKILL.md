@@ -578,6 +578,16 @@ close() {
   进场景、槽位里的条/球还没画 —— 进度要**先记进 `pendingRate`**，`paint()` 画的时候用它起手，
   否则血蓝球停在满格、经验条停在 100%，直到下一次数据变化才跳回来。
 
+批 3（`Joystick` / `MonsterInfoPanel` / `StatusIconBar` / `MonsterSelectIndicator`）：
+
+- **贴图（resources 路径）一律空 Sprite + `onLoad` 填帧**：`UiHelper.loadSprite(路径, cb)`，prefab 里
+  `_spriteFrame: null`。图集帧动画的节点**名字就是动画名**（`playLoopWithFrames(name, ...)` 首参），
+  `MonsterSelectIndicator` 的 `monster_select_effect` 改名要同步门面。
+- **prefab 静态件与「清空重建」互斥**：`MonsterInfoPanel.select` 原来把非底板子节点全 destroy，
+  换成 prefab 后必须留一个 keep 集合（底板 + `this.view.node`），否则换目标的瞬间面板就空了。
+- 顺手修的坑：`Joystick` 旧代码 `createImage` 出手柄却**没 `addChild`**，手机端摇杆根本没手柄
+  （摇杆只在 `sys.isMobile` 时创建，桌面上永远看不见这个 bug）。
+
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
 - `client/tools/lib/net-sandbox.cjs`：把 `configs/network` + `types/common` + `ui/utils/net/*` 编成 CommonJS 塞进沙箱，**`XMLHttpRequest` 由测试注入**，返回 `{ Api, HttpError, Session, RoleSync, ApiRoutes, ApiErrorTextKey, RELOGIN_BIZ_CODES, ROLE_SYNC_BIZ_CODES, getText, sys }`。
