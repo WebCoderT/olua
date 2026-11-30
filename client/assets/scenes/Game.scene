@@ -334,6 +334,14 @@
       "__uuid__": "b0b45ec1-b01d-4593-a28e-d51131c42d9d",
       "__expectedType__": "cc.Prefab"
     },
+    "bottomNavButtonPrefab": {
+      "__uuid__": "ee81b8bf-7073-4311-aaab-e9b50951689f",
+      "__expectedType__": "cc.Prefab"
+    },
+    "shortcutKeySlotPrefab": {
+      "__uuid__": "7763b922-e27e-4383-a28d-7ce09b13b313",
+      "__expectedType__": "cc.Prefab"
+    },
     "dialogFramePrefab": {
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"
