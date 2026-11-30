@@ -14,9 +14,11 @@ const { ccclass, property } = _decorator;
  * - 技能点行（`skill_points`：左「技能点」标签 + 右数值）；
  * - 技能滚动列表的视口与内容容器（`skill_list_scroll` / `skill_list_content`）。
  *
- * 技能行本身仍是**数据驱动**：数量与内容来自 `oeccupationSkills` + `role.skills`，
- * 由 `GameUiHelper.createSkillItem` 运行时生成（升级入口 / 快捷键标注都随数据变），不烘进 prefab。
- * `editor_preview` 里画了三行示意，只为在编辑器里看得出「这是个技能列表」，运行时整块隐藏。
+ * 技能行本身是**数据驱动**的：数量与内容来自 `oeccupationSkills` + `role.skills`，
+ * 由 `SkillListDialog.createRow()` 实例化 `SkillRow.prefab` 再填数据（升级入口 / 快捷键标注
+ * 都随数据变，不烘进 prefab）—— 但**行的结构**是真 prefab（#1651）。
+ * `editor_preview` 里摆了三行真实的 `SkillRow`（与 `SkillRow.prefab` 同一份构造），
+ * 编辑器里看到的就是运行时那三行；运行时整块隐藏，真行由 `SkillListDialog` 往内容容器里铺。
  *
  * 本组件只做两件事：**写技能点数字**与**报完整性**；行的重建归 `SkillListDialog`。
  */
