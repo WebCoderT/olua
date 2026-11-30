@@ -52,6 +52,7 @@ type PendingOp =
       h: number;
     }
   | { kind: "collision"; id: number; points: number[][] }
+  | { kind: "teleport"; id: number; x: number; y: number }
   | { kind: "revive-set"; cx: number; cy: number }
   | { kind: "revive-clear" };
 
@@ -67,6 +68,8 @@ function opLabel(op: PendingOp): string {
       return `刷怪区 #${op.id}「${op.name}」`;
     case "collision":
       return `碰撞多边形 #${op.id}`;
+    case "teleport":
+      return `传送点 #${op.id}`;
     case "revive-set":
     case "revive-clear":
       return "复活点";
@@ -322,6 +325,21 @@ export function MapDetailPage() {
     }));
   };
 
+  /**
+   * `teleport` 模式拖完一处已有的门 → 暂存新入口坐标（#1535，与 NPC 同口径）
+   *
+   * 接口是**部分更新**，只报 x / y：模板、目标图、显示名都原样不动。
+   */
+  const onMoveTeleport = (row: MapTeleport, to: DrawPoint) => {
+    const x = round2(to.x);
+    const y = round2(-to.y);
+    stage(`teleport:${row.id}`, { kind: "teleport", id: row.id, x, y });
+    applyDetail((d) => ({
+      ...d,
+      teleports: d.teleports.map((item) => (item.id === row.id ? { ...item, x, y, inBounds: pointInBounds(d, x, y) } : item)),
+    }));
+  };
+
   /** `spawn` 模式拖完已有区域（挪位 / 改尺寸共用）→ 暂存新框；其余字段原样保留（接口是整份覆盖） */
   const stageAreaBox = (area: MapSpawnArea, box: { cx: number; cy: number; w: number; h: number }) => {
     stage(`area:${area.id}`, {
@@ -462,6 +480,10 @@ export function MapDetailPage() {
             break;
           case "collision":
             await mapsApi.updateCollision(detail.id, String(op.id), { points: op.points });
+            break;
+          case "teleport":
+            // 部分更新：只报坐标，模板 / 目标图 / 名字原样不动
+            await mapsApi.updateTeleport(detail.id, String(op.id), { x: op.x, y: op.y });
             break;
           case "revive-set":
             await mapsApi.setRevivePoint(detail.id, { cx: op.cx, cy: op.cy });
@@ -698,6 +720,7 @@ export function MapDetailPage() {
                 onDeleteCollisionVertex={onDeleteCollisionVertex}
                 onPlaceNpc={onPlaceNpc}
                 onMoveNpc={onMoveNpc}
+                onMoveTeleport={onMoveTeleport}
                 onPlaceRevive={onPlaceRevive}
                 onPlaceTeleport={onPlaceTeleport}
                 onPickTeleport={openTeleport}
@@ -1064,6 +1087,8 @@ function keyOf(op: PendingOp): string {
       return `area:${op.id}`;
     case "collision":
       return `collision:${op.id}`;
+    case "teleport":
+      return `teleport:${op.id}`;
     case "revive-set":
     case "revive-clear":
       return REVIVE_OP_KEY;

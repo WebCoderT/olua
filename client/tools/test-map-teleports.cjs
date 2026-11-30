@@ -14,6 +14,9 @@
  * · 整表重建：后一份快照把上一份的传送点整个换掉，不会滚雪球
  * · 守点：客户端真的会摆节点（`spawnTeleports` → `createTeleportNode`）、会预载素材，
  *   且**不挂碰撞 / 不登记寻路障碍**（门要能走上去）；服务端快照确实带 `teleports`
+ * · 守点：节点结构与 NPC **逐项同构**（容器 100×170 / 名字条 100×20 / 精灵区 100×150 /
+ *   偏移相对精灵区中心），光效挂在精灵区里不破坏竖排（#1535）
+ * · 守点：管理端也能像 NPC 一样编 —— 画布拖标记松手即保存、模板页有对齐工作台（#1535）
  *
  * 用法：node client/tools/test-map-teleports.cjs
  * 找不到 tsc 时可用 TSC=/path/to/typescript/bin/tsc 指定。
@@ -163,6 +166,14 @@ function bodyOf(src, header) {
   return "";
 }
 
+/** 取一段源码（startMarker → endMarker）：切不到就给空串，断言立刻红，不会「找不到就当通过」 */
+function sliceOf(src, startMarker, endMarker) {
+  const at = src.indexOf(startMarker);
+  if (at < 0) return "";
+  const end = src.indexOf(endMarker, at + startMarker.length);
+  return end < 0 ? "" : src.slice(at, end);
+}
+
 /** 一条地图行（`applyMapRows` 的入参形状；只写这个单测要用到的字段） */
 const mapRow = (over = {}) => ({
   id: "0",
@@ -269,6 +280,30 @@ function main() {
   check(teleportNode.length > 0, "切到 createTeleportNode 函数体", `${teleportNode.length} 字符`);
   check(teleportNode.includes("playLoopWithDir(") && teleportNode.includes("point.src"), "素材走整包循环动画（point.src）");
   check(teleportNode.includes("playLoopAtlasWithDuration(") && teleportNode.includes("point.effect"), "光效也播（point.effect 非空时）");
+
+  // —— 与 NPC 同构（#1535）：容器 / 名字条 / 精灵区 / 光效挂载位置，任一项改了这条链路就与 NPC 走偏 ——
+  const npcNode = bodyOf(partsSrc, "export function createNpcNode(");
+  check(
+    teleportNode.includes('createFlexCol("teleport_node", 0, new Vec2(), new Size(100, 170))'),
+    "容器 = flexCol 100×170（与 createNpcNode 同一个骨架）",
+  );
+  check(
+    teleportNode.includes('createLabel("teleport_label", point.label') && teleportNode.includes("new Size(100, 20)"),
+    "头顶名字条 100×20，画放置行的 label（与 NPC 头顶那行字同口径）",
+  );
+  check(
+    teleportNode.includes('createSprite("teleport_sprite_node", "", new Vec2(), new Size(100, 150))'),
+    "精灵区 100×150（偏移以它的中心为原点）",
+  );
+  check(teleportNode.includes("artArea.addChild(art)"), "素材挂在精灵区里（不是直接挂容器）");
+  check(
+    teleportNode.includes("artArea.addChild(effect)") && !teleportNode.includes("teleportNode.addChild(effect)"),
+    "光效也挂精灵区（挂容器会占掉竖排的一格，门就被挤歪了）",
+  );
+  check(
+    npcNode.includes("new Size(100, 170)") && npcNode.includes("new Size(100, 20)") && npcNode.includes("new Size(100, 150)"),
+    "三个尺寸字面量在 createNpcNode 里也还是这些值（两边同构的前提）",
+  );
   check(teleportNode.includes("setAnchorPoint(0.5, 0)"), "锚点在脚底（与 NPC / 角色同口径）");
   check(teleportNode.includes("setScale(point.scaleX, point.scaleY"), "模板缩放生效");
 
@@ -292,7 +327,49 @@ function main() {
     "生成物 ApiModels 的 MapConfig 带 teleports（契约一路到客户端）",
   );
 
-  finish("✅ 地图传送点：11 条行为 + 14 条守点全部通过");
+  console.log("\n— F. 守点：管理端也能像 NPC 一样编（#1535）—");
+
+  const ADMIN = path.resolve(PROJECT_ROOT, "..", "admin");
+  const canvasSrc = read(path.join(ADMIN, "src/components/map/MapCanvas.tsx"));
+  const teleportBlock = sliceOf(canvasSrc, "{/* 传送点（服务端 map_teleports", "点位模式下，拖动中的点位画一条");
+  check(teleportBlock.length > 0, "切到画布的传送点标记块", `${teleportBlock.length} 字符`);
+  check(teleportBlock.includes('draggable={mode === "teleport"}'), "传送点标记在 teleport 模式可拖（与 NPC 同口径）");
+  check(
+    teleportBlock.includes('startDragPoint(event, { kind: "teleport", teleport: row }'),
+    "拖动走与 NPC 同一条 startDragPoint 路径（不是另写一套）",
+  );
+  check(teleportBlock.includes("const at = moving ? dragging!.at : origin"), "拖动中标记跟着手走");
+  const releaseBody = bodyOf(canvasSrc, "const releasePointer =");
+  check(releaseBody.includes("onMoveTeleport?.(subject.teleport, point)"), "松手把新坐标交给上层保存");
+  check(releaseBody.includes("onPickTeleport?.(subject.teleport)"), "没拖动 = 点击 → 打开表单（与 NPC 同判据）");
+  // 注意：不能拿 bodyOf 切 startDragPoint —— 它的参数表里带 `{ kind: ... }` 类型字面量，
+  // 按大括号配对会切到类型上（这正是「切错就当空串」要防的假绿），所以直接匹配那一行
+  check(
+    canvasSrc.includes('const wanted = subject ? (subject.kind === "npc" ? "npc" : "teleport") : "revive";'),
+    "点位拖动按 subject 分模式（NPC / 传送点 / 复活点共用一条）",
+  );
+
+  const detailSrc = read(path.join(ADMIN, "src/pages/MapDetailPage.tsx"));
+  const moveTeleport = bodyOf(detailSrc, "const onMoveTeleport =");
+  check(moveTeleport.includes('kind: "teleport"'), "画布改动进暂存（与 NPC 一样先暂存、再点保存）");
+  check(
+    detailSrc.includes("mapsApi.updateTeleport(detail.id, String(op.id), { x: op.x, y: op.y })"),
+    "保存走部分更新：只报坐标，模板 / 目标图 / 名字原样不动",
+  );
+
+  const teleportsPage = read(path.join(ADMIN, "src/pages/TeleportsPage.tsx"));
+  check(teleportsPage.includes("<SpriteAlignWorkbench"), "模板页有对齐工作台（首帧预览 + 拖拽调偏移 + 缩放联动）");
+
+  const workbenchSrc = read(path.join(ADMIN, "src/components/SpriteAlignWorkbench.tsx"));
+  check(workbenchSrc.includes("if (props.collider)"), "碰撞盒是可选 prop（NPC 画红框、传送点不画）");
+  check(
+    workbenchSrc.includes("const CONTAINER_W = 100") && workbenchSrc.includes("const LABEL_H = 20") && workbenchSrc.includes("const SPRITE_H = 150"),
+    "工作台几何与客户端字面量同值（100×170 / 名字条 20 / 精灵区 150）",
+  );
+  const npcsPage = read(path.join(ADMIN, "src/pages/NpcsPage.tsx"));
+  check(npcsPage.includes("collider={NPC_COLLIDER}"), "NPC 页仍画碰撞框（泛化没丢功能）");
+
+  finish("✅ 地图传送点：11 条行为 + 35 条守点全部通过");
 }
 
 main();

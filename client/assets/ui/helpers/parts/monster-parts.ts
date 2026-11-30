@@ -81,33 +81,40 @@ export function createNpcNode(npc: NPC) {
   }
 
   /**
-   * 创建传送点节点（#1502）
+   * 创建传送点节点（#1502 引入；#1535 起与 NPC 同构）
    *
-   * 外观 = 模板素材的整包循环动画（服务端把素材 / 光效 / 缩放偏移摊平在快照里，
-   * 客户端不读「传送点管理」的模板表），光效再叠一层循环图集。
+   * 结构与 `createNpcNode` 逐项相同，两边才能共用一套几何与同一个对齐工作台：
+   * - 容器 `flexCol` 100×170，锚点 0.5/0 —— **容器底边中心 = 快照里的 (x, y) = 门脚下**
+   *   （`MapObjectSpawner` 对它 `setWorldPosition`，与角色 / NPC 同口径）；
+   * - 竖排：名字条 100×20 在顶（中心在脚下上方 160），精灵区 100×150 在下（中心在脚下上方 75）；
+   * - 精灵锚点居中，`posX / posY` 相对**精灵区中心**、`scaleX / scaleY` 是缩放（与 NPC 同义）。
    *
-   * **锚点在脚底**：地图点位就是门站的那一格地面（与 NPC / 角色同口径），立绘向上长；
-   * 模板的 `posX / posY` 只挪外观（整只门一起挪），触发点仍是点位本身。
+   * 名字条画放置行的 `label`（服务端留空时已回落到模板名，见 `MapService.createTeleport`），
+   * 与 NPC 头上那行字同一个口径 —— 玩家据此认门。
+   * 模板的 `posX / posY` 只挪外观，触发点仍是点位本身。
    *
    * **不挂碰撞体、不登记寻路障碍**：门是让人走上去的 —— 挡住等于把它关死。
-   * 名字也不画：显示名是运营用来区分两个同款门的（「东门」「西门」），
-   * 玩家看到的是门本身（要做「门上方挂牌」另说，别拿这条当默认）。
+   * 光效挂在精灵区里（不是容器的直接子节点），不参与竖排布局，门不会因此被挤歪。
    */
   export function createTeleportNode(point: MapTeleportPoint) {
-    const teleportNode = UiHelper.createNode("teleport_node");
-    const art = UiHelper.createSprite("teleport_art", "");
-    art.getComponent(UITransform).setAnchorPoint(0.5, 0);
-    art.setPosition(point.posX, point.posY);
+    const teleportNode = UiHelper.createFlexCol("teleport_node", 0, new Vec2(), new Size(100, 170));
+    // 锚点在脚下：容器底边中心 = 地图点位（与 NPC 逐字同口径，别单独改一边）
+    teleportNode.getComponent(UITransform).setAnchorPoint(0.5, 0);
+    teleportNode.addChild(UiHelper.createLabel("teleport_label", point.label, Color.WHITE, 12, new Vec2(), new Size(100, 20)));
+    const artArea = UiHelper.createSprite("teleport_sprite_node", "", new Vec2(), new Size(100, 150));
+    const art = UiHelper.createSprite("teleport_sprite", "");
     art.setScale(point.scaleX, point.scaleY, 1);
+    art.setPosition(point.posX, point.posY);
     AnimationHelper.playLoopWithDir("teleport", art, point.src);
-    teleportNode.addChild(art);
+    artArea.addChild(art);
     if (point.effect) {
-      // 光效按点位居中（门的光晕），不跟随立绘的脚底锚点
+      // 光效跟着门一起挪（同一套 posX / posY），挂在精灵区里所以不占竖排位
       const effect = UiHelper.createSprite("teleport_effect", "");
       effect.setPosition(point.posX, point.posY);
       AnimationHelper.playLoopAtlasWithDuration("teleport_effect", effect, point.effect);
-      teleportNode.addChild(effect);
+      artArea.addChild(effect);
     }
+    teleportNode.addChild(artArea);
     return teleportNode;
   }
 
