@@ -5,7 +5,7 @@
 > **本文件只留「每条 PR 都要照着做的规则」**；一次性结论 → 年表；展开细节 → topics（别把长文塞回来，本文件会超限被截断）。
 
 ## 纪律（不可绕过）
-- issue → 分支 → PR（「关联 #n」，**不写 Closes**）→ 本地校验绿 → squash → 手动 `gh issue close`；长正文一律 `--body-file`。
+- issue → 分支 → PR（「关联 #n」，**不写 Closes**）→ 本地校验绿 → squash → 手动 `gh issue close`；**gh 的正文 / 评论一律 `--body-file`**（长正文、带反引号或 `$` 的短文本都算 —— 反引号会被 zsh 当命令执行，#1565）。
 - **要跑 e2e 的 PR：先在本地把分支合进 master 再跑**（用户 2026-11-30 定）：worktree 改完 → 本地 `git merge --no-ff` 到 master
   → 在本地 master 上 `make ci-static` + `make e2e-all` → 绿了才 push 分支 + PR squash 合并
   → `git fetch && git reset --hard origin/master` 同步本地。**不许先合远程再跑**，远程 master 不留未验证提交。
