@@ -209,6 +209,22 @@ function checkEmpty(label, result) {
 
     console.log("— 四、非空棋盘仍要求恰好覆盖当前档数 —");
 
+    // #1604 起服务端启动不补 `equipment_meta`，空库是 0 档 —— 这一段要「当前档数 > 0」，
+    // 所以由测试自己建 2×2 档（PATCH 是 upsert：没有行也能写进第一行）
+    const prepared = await api("PATCH", "admin/equipment-meta", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        prefixRates: [1, 1.5],
+        prefixLabels: ["精良", "传说"],
+        prefixColors: [],
+        suffixRates: [1, 1.5],
+        suffixLabels: ["之力", "之魂"],
+        suffixColors: [],
+      },
+    });
+    check(prepared.code === 0, "准备：空库直接建出 2×2 档前后缀（PATCH = upsert）", `${prepared.status}/${prepared.message}`);
+
     const meta = await api("GET", "admin/equipment-meta", { token: adminToken, zoneId: ADMIN_ZONE });
     const prefixCount = ((meta.data && meta.data.prefixLabels) || []).length;
     const suffixCount = ((meta.data && meta.data.suffixLabels) || []).length;

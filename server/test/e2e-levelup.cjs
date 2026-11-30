@@ -27,6 +27,7 @@ const os = require("node:os");
 const path = require("node:path");
 
 const SERVER_DIR = path.join(__dirname, "..");
+const { seedGrowthFixture, seedLevelScrolls } = require("./lib/config-fixtures.cjs");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 const ADMIN_CODE = "levelup-admin";
 
@@ -172,7 +173,13 @@ async function api(baseUrl, method, route, options = {}) {
 
 (async () => {
   const dbPath = path.join(os.tmpdir(), `olua-e2e-levelup-${Date.now()}.db`);
+  // #1604：服务端启动一行配置都不写 —— 先起一次把表建出来，停服后由夹具写「这套测试要的」
+  // 最小曲线 / 标量 / 卷轴，再起一次。数值刻意小（1 → 2 级只要 100 经验）。
   let server = await startServer(dbPath);
+  await stopServer(server);
+  seedGrowthFixture(dbPath, { maxLevel: 200 });
+  seedLevelScrolls(dbPath, [{ id: "level_scroll_1", label: "升级卷轴 Lv1", minLevel: 1, maxLevel: 199 }]);
+  server = await startServer(dbPath);
   let baseUrl = server.baseUrl;
   try {
     //#region 准备

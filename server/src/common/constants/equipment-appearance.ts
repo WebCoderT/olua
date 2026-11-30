@@ -10,20 +10,15 @@
  * 一一对应的守卫）。服务端只存 key 字符串 —— 与音效「路径入库」同一取向：
  * 运营换个组合不用重打客户端包，只要新 key 指向的素材在资源包里。
  *
- * ## 没有出厂映射（#1605）
+ * ## 这里没有出厂值（#1604 / #1605）
  *
- * 这里**不再有** `border-30135…` / `bg-16000…` 那组出厂映射常量：库里的数据是
- * 唯一事实来源，空表就是「这半边还没配」，启动不补行、读接口不回落。
+ * 装备规则 / 外观映射全部以**库里的数据**为唯一权威：服务端启动不补任何行，
+ * 代码里也不留「15 个组合默认用哪些 key」「前后缀默认几档」这类副本，
+ * `border-30135…` / `bg-16000…` 那组出厂映射常量也一并删了。空表就是「这半边还没配」——
+ * 管理端从 0 档起步，人自己填，导出一份配置快照即为下一套环境的出厂。
  * 以前那套回落是为了让新库开箱有光效，代价是运营把清单 / 棋盘清空后重启又
- * 冒出 15 条看不懂的编号 —— 与「配置只由人导入导出」的方向冲突，已删除。
+ * 冒出 15 条看不懂的编号 —— 与「配置只由人导入导出」的方向冲突。
  */
-
-/** 装备前缀档数（0~4：普通的 → 超神的；数值即 `EQUIPMENT_PREFIX` 枚举值，枚举在客户端）。**出厂值** —— 运营可在管理端增删档位（#697），运行时档数以 equipment_meta 文案长度为准 */
-export const EQUIPMENT_PREFIX_MAX = 4;
-
-/** 装备后缀档数（0~2：人级 / 天级 / 神级；数值即 `EQUIPMENT_SUFFIX` 枚举值）。**出厂值**，同上 */
-export const EQUIPMENT_SUFFIX_MAX = 2;
-
 
 /**
  * 前后缀档位的硬上限（#697）
@@ -33,43 +28,8 @@ export const EQUIPMENT_SUFFIX_MAX = 2;
  */
 export const EQUIPMENT_TIER_MAX = 10;
 
-/**
- * 变体掉落权重（#1286）出厂值：前缀 5 档、后缀 3 档，逐档递减
- *
- * 组合权重 = 前缀权重 × 后缀权重（`rollVariantOfBase` 分别按两组权重独立抽档，
- * 联合概率与组合权重归一化后完全等价）。p0s0 = 100 × 100 = 10000，
- * p4s2 = 6 × 12 = 72（约 0.25%），与「越好的越难掉」的既有口径一致。
- *
- * 存量库补列时填的就是这两组值；运行时若库里解析为空 / 长度与档数不符，
- * 也回落到这里 —— 手滑清空权重不该让全服只掉光板。
- */
-export const DEFAULT_PREFIX_DROP_WEIGHTS: number[] = [100, 50, 25, 12, 6];
-export const DEFAULT_SUFFIX_DROP_WEIGHTS: number[] = [100, 40, 12];
-/** 单档权重硬上限（管理端表单 / DTO / 服务端同一把尺子） */
+/** 单档掉落权重硬上限（管理端表单 / DTO / 服务端同一把尺子） */
 export const EQUIPMENT_DROP_WEIGHT_MAX = 1000;
-
-/**
- * 装备规则（`equipment_meta` 单行表）的出厂行（#1600）
- *
- * 与配置快照里那份同源。`DatabaseService.seedEquipmentMeta()` 在**缺 `id = 1`** 时按它
- * 补一行（`INSERT OR IGNORE`，运营改过的值不会被重启盖回来）。
- *
- * 为什么这组常量是必需的：这张表空了**不会报错**，只会表现为
- * 「读回 1 档空文案 + 保存静默无效」——
- * - 管理端「前后缀管理」页的保存按钮一直是灰的（空文案过不了 `tierProblem`）；
- * - 就算绕过页面校验，纯 `UPDATE ... WHERE id = 1` 影响 0 行，接口照样回 200；
- * - 档数还决定变体展开行数（基础件 × 前缀 × 后缀），空表等于全服只剩「普通·人级」。
- */
-export const EQUIPMENT_META_DEFAULTS = {
-  prefixRates: [1, 1.1, 1.2, 1.3, 1.4],
-  suffixRates: [1, 2, 3],
-  prefixLabels: ["普通的", "强化的", "精良的", "极品的", "超神的"],
-  suffixLabels: ["人级", "天级", "神级"],
-  prefixColors: ["#DDDDDD", "#6EE86E", "#4DA6FF", "#C77DFF", "#FFA640"],
-  suffixColors: ["#B0B0B0", "#4DE3FF", "#FFD700"],
-  prefixDropWeights: DEFAULT_PREFIX_DROP_WEIGHTS,
-  suffixDropWeights: DEFAULT_SUFFIX_DROP_WEIGHTS,
-};
 
 /** 装备外观配置的取值范围（DTO 校验、服务端兜底、管理端表单提示共用） */
 export const EQUIPMENT_APPEARANCE_LIMITS = {
