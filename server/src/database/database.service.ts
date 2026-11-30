@@ -628,7 +628,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         revive_cy   REAL,
         -- 新角色落地地图（#1449）：1 = 新角色建号落在这一张（全局唯一，写时用一条 UPDATE 清完全表再置一）。
         -- 0 或全表都没有 = 回退 DEFAULT_START_MAP_ID（"0"），与 #1449 之前的行为逐字一致 —— 所以
-        -- 出厂快照 config-sync.sql 不需要动，运营在管理端点了下拉才会出现第一行 1。
+        -- 出厂快照不需要动，运营在管理端点了下拉才会出现第一行 1。
         is_initial  INTEGER NOT NULL DEFAULT 0,
         updated_by  TEXT    NOT NULL DEFAULT '',
         updated_at  INTEGER NOT NULL DEFAULT 0
@@ -1208,7 +1208,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 不在表里的商品不在商城售卖（客户端陈列与购买都以这张表为准）
       --
       -- 限购与库存（#846）是**纯配置**，卖出去的计数不在这张表里（见下面 mall_sales / mall_stock）：
-      -- 这张表进 config-sync.sql，把 sold 写进来会被「导入 / 回滚 / 另一台机器的快照」盖回去。
+      -- 这张表进配置快照，把 sold 写进来会被「导入 / 回滚 / 另一台机器的快照」盖回去。
       -- 语义：daily_limit = 0 = 不限购（与 drugs.cooldown = 0 同口径）；stock = -1 = 不限量，
       -- 0 才是「售罄停售」—— 两者默认值不同是因为「限购 0 次」没有意义，而「库存 0 件」有。
       CREATE TABLE IF NOT EXISTS mall_goods (
@@ -1221,7 +1221,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at     INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 每日限购计数（#846）：**运行时**表，不进 config-sync.sql
+      -- 每日限购计数（#846）：**运行时**表，不进配置快照
       -- 主键 (role_id, good_id, day)：一个角色一件商品一天一行，天号来自 common/utils/daily-clock
       -- （每日 05:00 切日，与日常任务同一把尺子）。跨天不需要结算 —— 天号对不上就是新的一天，
       -- 旧行由购买链路顺手清掉（限购只对今天有意义，留着也没人读）。
@@ -1235,7 +1235,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       );
       CREATE INDEX IF NOT EXISTS idx_mall_sales_day ON mall_sales(day);
 
-      -- 全服库存计数（#846）：**运行时**表，不进 config-sync.sql
+      -- 全服库存计数（#846）：**运行时**表，不进配置快照
       -- 只记「卖了几件」，总量在 mall_goods.stock（运营改小 = 立刻停售，改大 = 续货）。
       -- 单独一张表而不是 mall_goods 一列：同上的快照覆盖问题，且这样「重置库存」= 把这里清零，
       -- 与「改配置」是两件不同的事（后者会让客户端配置版本 +1）。
@@ -1245,7 +1245,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 时装配置（#257）：主键是时装 id（config-sync.sql），清单固定不可增删行；
+      -- 时装配置（#257）：主键是时装 id（配置快照），清单固定不可增删行；
       -- 名称 / 文案 / 售卖价 / 属性 / 获得渠道 seed 自生成物 FASHIONS，运营可改；
       -- icon / in / out 是客户端资源路径（表现层），后台不改
       CREATE TABLE IF NOT EXISTS fashions (
@@ -1274,7 +1274,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at           INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 具名掉落表（#254）：主键是表 id（出厂值见 config-sync.sql 的 common/elite/boss + 兜底 default）；
+      -- 具名掉落表（#254）：主键是表 id（出厂值见配置快照的 common/elite/boss + 兜底 default）；
       -- **允许动态增删**（运营自建新表给多怪复用，同 mall_prices 定位），
       -- 被 monster_drops.table_id 引用中的行在 service 拒删
       CREATE TABLE IF NOT EXISTS drop_tables (
@@ -1652,7 +1652,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 为什么是 KV 行而不是单行宽表：键就是属性名（maxHp / physicalAttack …），
       -- 与快照 combatWeights 段（Record<string, number>）1:1，将来多一个权重属性
       -- 只多一行、不动表结构；读写都是「按 key 取」，不需要知道总共有几列。
-      -- 出厂值在 config-sync.sql（生成物 COMBAT_WEIGHTS 的源头），缺行回落出厂。
+      -- 出厂值在配置快照（生成物 COMBAT_WEIGHTS 的源头），缺行回落出厂。
       CREATE TABLE IF NOT EXISTS combat_weights (
         key        TEXT PRIMARY KEY,
         weight     REAL    NOT NULL DEFAULT 0,
@@ -1865,7 +1865,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("maps", "revive_cy", "REAL");
     // 地图类型收敛（#1177）：四类 → 野外。复用码 "1"（原「等级地图」），
     // 存量 "3"（战魂）就地 UPDATE 成 "1"；两个门槛列没有消费方，删掉
-    // （不删的话 SELECT * 导出会把它们一直带进 config-sync.sql，下一个人以为是旋钮）。
+    // （不删的话 SELECT * 导出会把它们一直带进配置快照，下一个人以为是旋钮）。
     // **只迁 '3'，不迁 '2'（#1435）**：'2' 已被 Boss 地图复用，这里再把 '2' 归到 '1' 的话，
     // 运营在管理端设的 Boss 图会在每次重启被这条无版本管控的迁移悄悄改回野外。
     // #1177 时代的存量 '2'（战斗力）早已随发布全部迁完，现在库里出现 '2' 只能是 Boss 图。
@@ -1881,7 +1881,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // （`IF EXISTS`，新库就是两条空操作；数据早已由快照灌进 role_levels）
     this.db.exec("DROP TABLE IF EXISTS level_exps; DROP TABLE IF EXISTS growth_segments;");
     // 回收价曲线同样下架（#655）：老库 equipment_meta 里还留着 recycle_curve 列，
-    // 导出是 `SELECT *`，不删列它就会一直躺在 config-sync.sql 里
+    // 导出是 `SELECT *`，不删列它就会一直躺在配置快照里
     this.dropColumnIfExists("equipment_meta", "recycle_curve");
     // 品质文字颜色收管理端（#720）：存量库补列（空数组 = 客户端按内置色渲染，零迁移）
     this.ensureColumn("equipment_meta", "prefix_colors", "TEXT NOT NULL DEFAULT '[]'");
@@ -1907,7 +1907,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_souls_upgrade_order ON souls(upgrade_order) WHERE upgrade_order IS NOT NULL;",
     );
     // 地图几何 / 对象组（#655）：存量库补列，值由 `node scripts/absorb-generated.cjs` 一次性灌；
-    // 新库由 config-sync.sql 直接带过来（快照里就有这几列）
+    // 新库由配置快照直接带过来（快照里就有这几列）
     this.ensureColumn("maps", "grid_cols", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("maps", "grid_rows", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("maps", "tile_width", "INTEGER NOT NULL DEFAULT 128");
@@ -2206,13 +2206,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   /**
    * 存量库补「货币物品」出厂 8 条（#785；2026-11-11 收敛后只留绑定元宝 8 档）
    *
-   * 这张表是后加的：已经跑过很久的库不会再自举（`config_meta.bootstrap_at` 有值），
-   * 只改 `config-sync.sql` 的话存量库重启后表是空的 —— 管理端「货币物品」页空白、
+   * 这张表是后加的：存量库不会重新导入配置快照（#1520 起也没有首启自举），
+   * 光加表不动库的话老库重启后表是空的 —— 管理端「货币物品」页空白、
    * 玩家用货币道具也入不了账，而且没有任何报错。
    *
    * **只跑一次**，靠 `config_meta` 的 marker 判定：否则运营删掉一条面值，下次重启它又回来了
-   * （INSERT OR IGNORE 只在「已存在」时跳过，管不了「被删过」）。空库不用管 ——
-   * `config_meta` 还不存在时直接跳过，随后自举会把快照整份灌进去（DELETE + INSERT）。
+   * （INSERT OR IGNORE 只在「已存在」时跳过，管不了「被删过」）。全新空库不走这里 ——
+   * 出厂行由管理端导入的配置快照带进来。
    */
   private seedMoneyItemsOnce(): void {
     const hasMeta =
@@ -2240,7 +2240,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   /**
    * 存量库补「升级卷轴」出厂 7 卷（#787）
    *
-   * 与货币物品同一个套路（表是后加的，存量库不会再自举）。漏了的表现是
+   * 与货币物品同一个套路（表是后加的，存量库不会重新导入快照）。漏了的表现是
    * 管理端「升级卷轴」页空白、玩家拿到卷轴点不动，且没有任何报错。
    *
    * **只跑一次**（`config_meta.level_scrolls_seeded`）：否则运营调过的区间 / 删掉的卷
@@ -2281,7 +2281,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   /**
    * 存量库补「等级曲线」出厂 24 段（#786）
    *
-   * 与货币物品同一个套路：表是后加的，存量库不会再自举；只改 `config-sync.sql`
+   * 与货币物品同一个套路：表是后加的，存量库不会重新导入快照；只加表不动库
    * 的话重启后 `role_level_curves` 是空的 —— 全服角色属性算成 0、升级永远升不动，
    * 而且没有任何报错（`refreshAll` 只 warn 一行）。
    *
@@ -2323,8 +2323,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * 存量库补「战斗状态」三条出厂行 + 技能侧的新列取值（#826 第三批）
    *
    * 为什么需要：`statuses` 表里 2003 灼烧 / 2004 眩晕 / 2005 麻痹 是这一批新加的**行**，
-   * 而 `config-sync.sql` 只在**空库首启**时整份灌入（`config_meta.bootstrap_at` 有值之后
-   * 再也不灌）。只改快照的话，存量库重启后的表现是：管理端状态页少三条，
+   * 而配置快照只在建库时由管理端导入一次（#1520 起没有首启自举）。
+   * 只加表不加行的话，存量库重启后的表现是：管理端状态页少三条，
    * 而 1001 / 1004 / 1007 / 9001 的 `status_id` 指向不存在的状态 —— 技能照放、伤害照出，
    * **就是不挂状态**，而且没有任何报错。同一批的 `skills.second_hit_ratio` /
    * `pull_distance` 也吃这个亏（列由 `ensureColumn` 补上了，值还是默认 0）。
@@ -2674,7 +2674,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * 删掉一张表上已经没有消费方的列（只在列还在时动作）
    *
    * 为什么需要它：配置快照是 `SELECT *` 导出的 —— 表里留着一列没人读的字段，
-   * 它就会一直出现在 `config-sync.sql` 里，下一个人会以为那还是个旋钮。
+   * 它就会一直出现在配置快照里，下一个人会以为那还是个旋钮。
    */
   private dropColumnIfExists(table: string, column: string): void {
     const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[];

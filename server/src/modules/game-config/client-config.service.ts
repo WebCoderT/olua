@@ -27,7 +27,7 @@ const ALL = { page: 1, size: 1_000_000 };
  *
  * 只做**编排**：逐表调各配置服务的列表方法（camelCase DTO 形状与管理端一致），
  * 不引入第二套 row → DTO 映射 —— 管理端看到什么形状，客户端快照就是什么形状。
- * 数据全部来自数据库（出厂快照 `server/data/config-sync.sql` 在空库首启时灌入），
+ * 数据全部来自数据库（出厂行由管理端导入的配置快照带进来），
  * 所以「快照里有几条」就等于「库里有几条」——没有第二份代码常量可能对不上。
  */
 @Injectable()
@@ -94,7 +94,7 @@ export class ClientConfigService {
       // 客户端拿到段参数后自己按需求值（`levelConfigOf`），与服务端同一套公式。
       levelCurves: this.growth.listLevelCurveRows().map(LevelCurveDto.from),
       growthScalars: this.growth.listScalars({ ...ALL }).list,
-      // #603 战斗力权重 / #605 可配化：出厂值在 `config-sync.sql`，当前值在
+      // #603 战斗力权重 / #605 可配化：出厂值在配置快照，当前值在
       // `combat_weights` 表（管理端「战斗力权重」页可改）。客户端本地只留空 Map ——
       // 「这件装备是不是更好」的提示与服务端算战力用同一组数字
       combatWeights: this.combatWeights.weights(),
@@ -127,7 +127,7 @@ export class ClientConfigService {
       // #605：运行时参数（掉落手感 / 自动战斗 / 帮会规则）—— 原本写死在客户端的两份参数，
       // 现在由运营在管理端改；客户端进游戏覆写本地（guild 那组同时也是服务端校验门槛）
       runtimeParams: this.runtimeParams.get(),
-      // #605：新手引导步骤（出厂值在 config-sync.sql，运营在管理端「新手引导」页改）。
+      // #605：新手引导步骤（出厂值在配置快照，运营在管理端「新手引导」页改）。
       // 客户端本地不再存这张表 —— 改一句新手文案不用重打客户端包
       guideSteps: this.guide.steps(),
       // #683：音效配置（文件路径 / 音量 / 循环 / 开关）。客户端没有本地兜底表 ——

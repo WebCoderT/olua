@@ -45,7 +45,7 @@ const SCRIPT_TIMEOUT_MS = 120_000;
 
 /** 导出结果（给界面展示与下载） */
 export interface ConfigSnapshotExportResult {
-  /** config-sync.sql 全文（UTF-8 文本；前端转 Blob 落盘下载） */
+  /** 配置快照全文（UTF-8 文本；前端转 Blob 落盘下载） */
   sql: string;
   /** 配置表张数（按文件里的 DELETE 段数统计，与格式标记解耦） */
   tables: number;

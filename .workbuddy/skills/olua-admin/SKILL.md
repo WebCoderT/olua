@@ -41,7 +41,7 @@ npm run dev                        # 开发；npm run build 产出 dist（= tsc 
 ### 游戏数据：唯一权威是数据库（用户 2026-10-13 定的硬要求，issue #117~#122；#655 收口）
 
 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / 怪物的名字与元数据，权威定义只有一处 —— **数据库**
-（出厂快照 = `server/data/config-sync.sql`）。管理端**没有生成物可读**：`api/gameData.ts` 登录后
+（#1520 起仓库里不存出厂快照，空库靠「系统信息」页导入）。管理端**没有生成物可读**：`api/gameData.ts` 登录后
 `GET /admin/game-data` 拉一次快照（与客户端 `GET /game-config` 同一份、同一个 `snapshot()`），
 之后所有查表都是同步的。代码里没有任何数据副本，`server/src/shared/` 整个目录已删。
 
@@ -51,7 +51,7 @@ npm run dev                        # 开发；npm run build 产出 dist（= tsc 
 - **枚举是例外、必须在两端逐值一致**：职业 / 性别 / 怪物定位的中文名住在服务端 `common/constants/game-enums.ts`
   （客户端 `assets/types/*` 镜像同一批值），管理端按相对路径 import 它 —— 加一个职业码只改一处，两边自动跟着变；
   `audit-shared-data` 会扫 `admin/src` 抓「与枚举同名的字典型定义」（以前这里自己抄过一份 `OCCUPATION_LABELS`）。
-- 改数值 / 改文案 → 在管理端页面上改（就是改库）→ `make config-export` 重导快照提交，别人 `make config-import` 拿到。
+- 改数值 / 改文案 → 在管理端页面上改（就是改库）→ 要给别人就在「系统信息」页导出 `.sql`，对方同页导入。
 - 页面显示名字**一律过 `gameData.ts` 的查表函数**，不要自己拼（装备显示名含前后缀、部位归属都在
   `equipment_variants` 表里逐条写好了；等级表不是「下标 = 等级 - 1」而是按 `level` 列查）。
 - **dev 模式**要读项目外的枚举文件，`vite.config.ts` 放行了上层目录（`server.fs.allow: [".."]`）；构建不受影响。
@@ -459,7 +459,7 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 5. **迁移与删除工具都要能重跑**：`db:migrate-map-collisions`（幂等判据 = 「这张图已有行则跳过」，
    没有天然唯一键，可能有两个同位置同尺寸的盒子）+ `tools/strip-map-objects.cjs`（删 TMX 的
    `<objectgroup>`，支持 `--dry` / `--dir`）。顺序错了就是「搬出 0 行」：先迁点位 → 再迁碰撞 →
-   再删对象组 → 再 `import-map-resources` 刷 content → 最后 `config-export`。
+   再删对象组 → 最后 `import-map-resources` 刷 content（要交给别人再从「系统信息」页导出快照）。
 
 ## 五点十五、音效配置：路径入库，靠「试听」验证（#680 / #685）
 

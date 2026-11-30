@@ -171,7 +171,7 @@ export interface MapEnterReject {
  * | `worldMonsters` | `world_monsters` 表 | 世界服务运行时写 |
  *
  * 资源本体（TMX / 底图 / 预览图）仍在客户端资源包里 —— 所以**没有「新建地图」**：
- * 行由出厂快照（`server/data/config-sync.sql`）带进来，一张没有 TMX 的「地图」
+ * 行由管理端导入的配置快照带进来，一张没有 TMX 的「地图」
  * 在客户端点开就是黑屏，后台不该造得出来。
  *
  * ## 进图条件（#606：判定在服务端，客户端只是提前提示）

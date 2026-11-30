@@ -21,7 +21,7 @@
  *     像素尺寸四象限展开，越界钳进图内。任务图的主力区物种 = 该图第一个物种，与任务
  *     的击杀目标同源（同一分配算法推导）。
  * 三、`npcs` + `map_npcs`：9 个星灯纪 NPC（立绘 npc/2130~2138，缺帧由运营补图）+ 各自
- *     的图上点位（复活点旁）；顺带补 config-sync.sql 里已有而库缺的 0101@图0 点位。
+ *     的图上点位（复活点旁）；顺带补出厂快照里已有而库缺的 0101@图0 点位。
  * 四、`quests`：28 条主线（7000 段，避开 e2e seed 的 8000/8100 段），严格 prev 线性链；
  *     min_level = 目标图等级（talk 取发布图与目标图的较大值）；经验奖励从
  *     `role_level_curves` **现算**（击杀 ≈ 40% / boss ≈ 60% / talk ≈ 20% 的升级需求），
@@ -516,7 +516,7 @@ function main() {
         const map = mapById.get(npc.mapId);
         insMapNpc.run(npc.mapId, npc.id, Math.round(map.revive_cx) + 120, Math.round(map.revive_cy) - 90, now);
       }
-      // config-sync.sql 里已提交而库缺的 0101@图0 点位补回（历史提交意图，收敛两处口径）
+      // 出厂快照里有而库缺的 0101@图0 点位补回（历史意图，收敛两处口径）
       const spot0101 = db.prepare("SELECT COUNT(*) AS n FROM map_npcs WHERE map_id='0' AND npc_id='0101'").get().n;
       if (spot0101 === 0) insMapNpc.run("0", "0101", 1152, -778, now);
 
@@ -553,7 +553,7 @@ function main() {
       .get(now).version;
     console.log(`config_version → ${version}（运行中的服务端会在下一次客户端请求时重建快照，无需重启）。`);
 
-    console.log("下一步：跑 splice 脚本同步 config-sync.sql 的五张表段（maps 等其余段有运营 WIP，不整份导出）。");
+    console.log("下一步：在管理端「系统信息」页导出配置快照交给别人（maps 等其余段有运营 WIP，别整份覆盖）。");
   } finally {
     db.close();
   }

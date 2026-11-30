@@ -961,7 +961,7 @@ async function runSystemSuite(server, tokens) {
   // —— 每张表都必须归类（`scripts/lib/config-tables.cjs` 的两份清单）——
   // 漏登记是**静默失效**：配置表漏了 → 别人同步过来少一张，界面像「没配数据」；
   // 运行时表误加 → 账号密码哈希跟着 git 走，发出去就收不回。
-  // 那份文件里的 `assertAllClassified()` 只在 `make config-export` 时才跑，
+  // 那份文件里的 `assertAllClassified()` 只在导出配置快照（管理端「系统信息」）时才跑，
   // 这里补一道常驻守点（`zone_world_meta` 就是这么漏掉的：#961 建了表、清单没跟上，
   // 谁去导配置谁当场炸）。
   const { CONFIG_TABLES, RUNTIME_TABLES } = require(path.join(SERVER_DIR, "scripts", "lib", "config-tables.cjs"));

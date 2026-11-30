@@ -2,7 +2,7 @@
  * 客户端运行时参数的**形状**（值不在这里，#655）
  *
  * 三组参数（掉落手感 / 自动战斗 / 帮会门槛）住在 `runtime_params` 单行表的三列 JSON 里，
- * 出厂值在 `server/data/config-sync.sql`。这里只有类型 —— 因为 JSON 列没法用建表语句约束，
+ * 出厂值在配置快照里（管理端导入）。这里只有类型 —— 因为 JSON 列没法用建表语句约束，
  * 消费方（`guild.service` 校验帮会名长度、快照下发）需要一个编译期形状。
  *
  * 键集也**不在代码里复制一份**：读出来是什么键，就用什么键；缺键由 `RuntimeParamsService`
@@ -136,7 +136,7 @@ export interface RuntimeParams {
  * 所以这一组刻意不放进 `RuntimeParams` —— 混进去等于让「快照多一段」跟着一起变，
  * 而快照加段要动四处（DTO / snapshot / 客户端 `game-config` / `configs-sandbox`）。
  *
- * 出厂值在 `config-sync.sql`；代码里的 `FALLBACK_AI`（monster-ai.service）只是**读不出来时
+ * 出厂值在配置快照；代码里的 `FALLBACK_AI`（monster-ai.service）只是**读不出来时
  * 兜住进程**的最小可用值，不是第二份出厂值。
  */
 export interface MonsterAiRuntimeParams {
@@ -171,7 +171,7 @@ export interface MonsterAiRuntimeParams {
  * **服务端消费，不进客户端快照**：客户端不需要知道闸门开在哪一档 ——
  * 它只认 `posCorrect` 帧（被拉回时照做）。知道档位等于告诉作弊者「现在关着」。
  *
- * 出厂值在 `config-sync.sql`；代码里的 `FALLBACK_MOVEMENT`（`movement-guard.service`）
+ * 出厂值在配置快照；代码里的 `FALLBACK_MOVEMENT`（`movement-guard.service`）
  * 只是**读不出来时兜住进程**的最小可用值，不是第二份出厂值 —— 两处刻意不同：
  * 兜底档位是 `off`（读不到配置就别拦人），出厂档位是 `log`（记账但放行）。
  */
@@ -225,7 +225,7 @@ export interface MovementGuardParams {
  * 为什么单独一列而不是并进 `movement`：两者要能**分别**回滚。距离闸误伤时只关它
  * 一档即可，不必把速度 / 穿墙校验一起关掉。
  *
- * 出厂值在 `config-sync.sql`（`log`）；代码里的 `FALLBACK_CAST_RANGE` 只是读不出来时
+ * 出厂值在配置快照（`log`）；代码里的 `FALLBACK_CAST_RANGE` 只是读不出来时
  * 兜住进程的最小可用值（`off`）—— 两处刻意不同：一个运营口径，一个进程兜底。
  */
 export interface CastRangeParams {
@@ -262,7 +262,7 @@ export interface CastRangeParams {
  * 「一半房间按 512 建、一半按新值建」的时段 —— 所以四个参数统一启动时读一次，
  * 管理端改完提示「重启后生效」。
  *
- * 出厂值在 `config-sync.sql`（512 / 200 / 1000 / 10）；代码里的 `AOI_CELL` 等常量
+ * 出厂值在配置快照（512 / 200 / 1000 / 10）；代码里的 `AOI_CELL` 等常量
  * （aoi-math.ts）只是**读不出来时兜住进程**的最小可用值，兼作纯函数的缺省参，
  * 不是第二份出厂值。
  */

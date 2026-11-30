@@ -26,7 +26,7 @@
  *   2. `node server/scripts/migrate-map-collisions.cjs`  —— 再把碰撞盒搬进库
  *   3. **本工具**                                        —— 删 TMX 里的对象组
  *   4. `node tools/import-map-resources.cjs`             —— 让 `maps.content` 只剩图层
- *   5. `make config-export`                              —— 出厂值进 `config-sync.sql`
+ *   5. 管理端「系统信息」页导出快照                       —— 把改动交给别人
  *
  * 反过来（先删 TMX）也能跑，但迁移脚本读的就是 `maps.content` —— 那时它已经被刷成空的，
  * 迁移会「搬出 0 行」，而库里也没有数据。结果就是围墙消失、玩家走出地图。
@@ -142,7 +142,7 @@ function main() {
       ? `待删：${totalGroups} 个对象组 / ${totalObjects} 个对象（未写文件）`
       : `已删：${touched} 张图的 ${totalGroups} 个对象组 / ${totalObjects} 个对象`,
   );
-  console.log("下一步：node tools/import-map-resources.cjs → make config-export");
+  console.log("下一步：node tools/import-map-resources.cjs（再在管理端「系统信息」导出快照交给别人）");
   console.log("       刷新清单：python3 client/tools/resources_sync.py manifest（沿用原版本号）");
 }
 

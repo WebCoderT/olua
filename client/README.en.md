@@ -63,7 +63,7 @@ There is no second address literal anywhere in the code — `node ../tools/audit
    - All text goes through `configs/texts` (templates use `{placeholder}`, read them with `getText(key, params)`), and no Chinese is written into code
    - Layout goes through `configs/layout/*`, whose barrel entry is `configs/hudLayout`
    - `configs/` and `types/` **do not depend on the UI layer** (configs describe data only; callbacks and branches stay in components)
-   - **Data has exactly one home: the database** (factory copy = `server/data/config-sync.sql`, written by `make config-export` and checked by `make config-check`). The matching `configs/*.ts` files are **empty runtime tables**, rebuilt wholesale from the config snapshot on entering the game — **do not write data into them again**, that would just create a second truth
+   - **Data has exactly one home: the database** (since #1520 the repo carries no factory snapshot; an empty database is filled by importing one from the admin). The matching `configs/*.ts` files are **empty runtime tables**, rebuilt wholesale from the config snapshot on entering the game — **do not write data into them again**, that would just create a second truth
    - **"Who owns this data, where do I change it, when does the client get it" → see [`CONFIG-DATA.md`](CONFIG-DATA.md)** (snapshot segment / apply function / client table / database table / admin page)
 2. **The API files are generated, never hand-edited**
    `assets/ui/utils/net/{ApiRoutes,ApiModels,Api}.ts` are generated from the server Swagger document (see [../FAQ.en.md](../FAQ.en.md#why-are-the-api-files-paths--types--methods-generated-what-do-i-touch-to-add-an-endpoint)).
@@ -180,7 +180,7 @@ and keeping a copy on the client would only invite a second AI to grow back loca
 
 | Kind | Fields | Single source | How a change takes effect |
 |---|---|---|---|
-| Numbers | `label` / `level` / `tier` / `maxHp` / six attack & defence ranges | server table `monsters` (factory values expanded from `server/data/config-sync.sql`, editable in admin) | takes effect on save; the client pulls a snapshot on next login |
+| Numbers | `label` / `level` / `tier` / `maxHp` / six attack & defence ranges | server table `monsters` (factory values brought in by the imported config snapshot, editable in admin) | takes effect on save; the client pulls a snapshot on next login |
 | Presentation | `icon` / `out` / `outOffset` / `contentSize` / `moveSpeed` / `aggressive` / `detectRange` / `speedRate` overrides | server table `monster_presentation` (geometry columns written by `client/tools/gen-monster-config.cjs` from measured atlas plists, editable in admin) | rerun the generator (or edit in admin) + restart the server |
 | Drops | per-monster drop tables | server table `monster_drops` (edited in admin) | takes effect on save |
 
@@ -194,8 +194,8 @@ cannot be rendered is worse than no monster). Ownership is enforced by a guard
 maps must be filled by both snapshot segments, and MonsterManager must not keep its own monster data).
 
 **Adding a monster = three steps**: 1) get the assets in and run `client/tools/gen-monster-config.cjs`;
-2) add one row in the admin "monsters" page (the database is the only place numbers are written; run
-`make config-export` so the new row becomes part of the factory snapshot);
+2) add one row in the admin "monsters" page (the database is the only place numbers are written;
+export a snapshot from the System info page if you need to hand it over);
 3) restart the server (the new key seeds itself). The key set is cross-checked in both directions
 across asset directories / seed / drop tables — missing one side is an error.
 
