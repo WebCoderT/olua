@@ -1938,7 +1938,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // - #1334 曾加过 `classicWalkMode`（经典 / 连续两种模式），#1514 只保留经典走路，
     //   模式开关与 #1334 之前连续模式专用的 `waypointTolerance` 一起退役 —— 存量库里
     //   删掉这两个键，免得管理端/排查时看到「改了没效果」的死配置；
-    // - `classicStepLength`（#1340）仍在用（每一步的距离），存量库缺就补 100。
+    // - #1564 把走跑共用的 `classicStepLength` 拆成 `walkStepLength` / `runStepLength`，
+    //   并把原来写死在客户端的走 / 跑速度（2 / 4 物理单位 ≈ 64 / 128 px/s）搬进参数。
+    //   存量库把旧步长同时搬给走与跑，再删旧键；两个速度缺就补 64 / 128（手感与改动前一致）。
     // 改代码不会让存量库的 JSON 长出新键，而 `RUNTIME_PARAM_KEYS` 启动自检会把缺键点名报错。
     // 幂等：键已在 / 已删就什么都不做
     {
@@ -1960,8 +1962,27 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
             changed = true;
           }
         }
-        if (parsed.classicStepLength === undefined) {
-          parsed.classicStepLength = 100;
+        // 旧步长可能是数字也可能是手改出来的字符串：能转成有限数就搬，否则按出厂 100
+        const legacyNumeric = Number(parsed.classicStepLength);
+        const legacyStep = parsed.classicStepLength !== undefined && Number.isFinite(legacyNumeric) ? legacyNumeric : undefined;
+        if (parsed.classicStepLength !== undefined) {
+          delete parsed.classicStepLength;
+          changed = true;
+        }
+        if (parsed.walkStepLength === undefined) {
+          parsed.walkStepLength = legacyStep ?? 100;
+          changed = true;
+        }
+        if (parsed.runStepLength === undefined) {
+          parsed.runStepLength = parsed.walkStepLength;
+          changed = true;
+        }
+        if (parsed.walkSpeed === undefined) {
+          parsed.walkSpeed = 64;
+          changed = true;
+        }
+        if (parsed.runSpeed === undefined) {
+          parsed.runSpeed = 128;
           changed = true;
         }
         if (changed) {

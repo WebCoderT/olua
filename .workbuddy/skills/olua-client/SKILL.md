@@ -414,6 +414,19 @@ close() {
 - 结构断言（`test-skill-dialog.cjs` 那种）只能守「持有引用 / 有这么一条判据 / close 收了三样」，
   **观感（点一下开、再点一下关）靠人眼**。
 
+## 五之十、走 / 跑步长与速度：管理端配，客户端只做换算（#1564）
+
+- 四个键住在 `runtime_params.auto_battle`：`walkStepLength` / `runStepLength`（像素/步）、
+  `walkSpeed` / `runSpeed`（像素/秒），随快照覆写进 `configs/autoBattle`。**不要**再把速度写回
+  `configs/role.ts` 常量（旧的 `ROLE_WALK_SPEED = 2` / `ROLE_RUN_SPEED = 4` 已退役；`role.ts` 只剩
+  `PHYSICS_PTM_RATIO`）。
+- 刚体速度单位是「米/秒」：`RoleDisplay.updateWorldPosition` 里 `像素/秒 ÷ PHYSICS_PTM_RATIO(32)`
+  再交给 `RigidBody2D`；出厂 64 / 128 与旧常量等价，改 PTM 会让所有移动整体缩放。
+- 鼠标步进制（`RolePointerInput.startStep`）按**当前这一步**是走还是跑取步长；步长只管「一步多远」，
+  一步的耗时由对应速度决定。
+- 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
+- 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
+
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
 - `client/tools/lib/net-sandbox.cjs`：把 `configs/network` + `types/common` + `ui/utils/net/*` 编成 CommonJS 塞进沙箱，**`XMLHttpRequest` 由测试注入**，返回 `{ Api, HttpError, Session, RoleSync, ApiRoutes, ApiErrorTextKey, RELOGIN_BIZ_CODES, ROLE_SYNC_BIZ_CODES, getText, sys }`。

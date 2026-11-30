@@ -47,9 +47,9 @@ export class AdminRuntimeParamsController {
     description:
       "三个分组一起返回（**单行配置，没有分页**）：\n\n" +
       "- `drop`：掉落物手感（拾取半径 / 散落间距 / 应答超时 / 满包提示间隔）—— 服务端只下发不消费；\n" +
-      "- `autoBattle`：自动战斗与寻路（目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n" +
+      "- `autoBattle`：自动战斗与寻路（走 / 跑步长与速度 / 目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n" +
       "- `guild`：帮会规则门槛（名字长度 / 公告长度 / 申请留言长度）—— **服务端校验读它**。\n\n" +
-      "缺键回落出厂值（配置快照），所以新增参数不需要迁移。",
+      "新增参数由启动迁移补齐存量库（`database.service` 的 JSON 键迁移，幂等），缺键启动自检会点名。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiDataResponse(RuntimeParamsDto, { description: "当前生效值（含 updatedAt）" })

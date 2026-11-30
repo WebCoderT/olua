@@ -11,12 +11,13 @@ import { clearWorldPressRelease, getHitScreenPoint, setWorldPressRelease } from 
  * 鼠标左键按住走路、右键按住跑动；方向 = 「指针位置相对角色的方位」按 360° 平分八块取其一
  * （相机始终跟随主角、主角即在画面中心，所以这就是「相对画面的位置」；八方向与角色动画朝向一致）
  *
- * **步进制（#1340；#1514 起是唯一的移动方式）**：每「步」固定 `autoBattle.classicStepLength` 像素：
+ * **步进制（#1340；#1514 起是唯一的移动方式）**：每「步」固定 `autoBattle.walkStepLength` /
+ * `runStepLength` 像素（走 / 跑各一套，#1564）：
  * - 按下定第一步方向（八分量化），走满步长才算走完一步；
  * - **点击一下（很快抬起）= 走完当前这一步后停**——不再是一帧位移的「挪一点点」；
  * - **持续按住 = 每走完一步立刻接下一步**，方向用最新指针方位在步边界重新量化
  *   （方向只在步边界切换，步中途不转向——这正是「走完一步才走下一步」）；
- * - 右键跑动同理，步长相同、速度用跑步。
+ * - 右键跑动同理，步长取跑步长、速度用跑步（一步的耗时由 `autoBattle.runSpeed` 决定）。
  *
  * 步的推进由 `tick()` 驱动（RoleDisplay 每帧调用）：按**实际位移**累计步长——被墙/怪挡住时
  * 位移不足不算走完（顶着挡住的方向走不出去就不会空计步），滑墙位移照常累计。
@@ -114,7 +115,7 @@ export default class RolePointerInput {
     const position = this.host.getWorldPosition();
     if (this.lastTickPos) {
       const moved = Math.hypot(position.x - this.lastTickPos.x, position.y - this.lastTickPos.y);
-      if (moved > autoBattle.classicStepLength * 2) {
+      if (moved > Math.max(autoBattle.walkStepLength, autoBattle.runStepLength) * 2) {
         // 位移异常大（传送/服务端回拉）：这一步作废重记基准，不把瞬移算进步长
         this.lastTickPos = position.clone();
         return;
@@ -217,7 +218,8 @@ export default class RolePointerInput {
   /** 起一步：固定方向与剩余步长，步内不再转向；方向或走/跑变化时通知宿主刷新动作 */
   private startStep(direction: Vec2) {
     this.stepping = true;
-    this.stepRemaining = autoBattle.classicStepLength;
+    // 步长按当前这一步是走还是跑取（#1564：走 / 跑各一套，跑到一半不换）
+    this.stepRemaining = this.run ? autoBattle.runStepLength : autoBattle.walkStepLength;
     this.blockedSince = 0;
     this.lastTickPos = null;
     this.setDirection(direction, this.run);

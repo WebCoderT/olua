@@ -7841,9 +7841,21 @@ export type AutoBattleParams = {
    */
   moveByRun: boolean;
   /**
-   * 每一步的距离（像素）：点击一下走一步，按住连续走步
+   * 左键（走）每一步的距离（像素）：点击一下走一步，按住连续走步
    */
-  classicStepLength: number;
+  walkStepLength: number;
+  /**
+   * 右键（跑）每一步的距离（像素）：与走步长独立
+   */
+  runStepLength: number;
+  /**
+   * 走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度
+   */
+  walkSpeed: number;
+  /**
+   * 跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位
+   */
+  runSpeed: number;
   /**
    * A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢
    */
@@ -8272,9 +8284,21 @@ export type UpdateAutoBattleParams = {
    */
   moveByRun?: boolean;
   /**
-   * 每一步的距离（像素）：点击一下走一步，按住连续走步
+   * 左键（走）每一步的距离（像素）
    */
-  classicStepLength?: number;
+  walkStepLength?: number;
+  /**
+   * 右键（跑）每一步的距离（像素）
+   */
+  runStepLength?: number;
+  /**
+   * 走路速度（像素/秒）
+   */
+  walkSpeed?: number;
+  /**
+   * 跑步速度（像素/秒）
+   */
+  runSpeed?: number;
   /**
    * A* 网格单元边长（像素）
    */
