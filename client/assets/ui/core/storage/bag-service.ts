@@ -36,6 +36,7 @@ import { withRevision } from "./with-revision";
 import RoleCache from "./role-cache";
 import { getGoodDisplayName, guardRepeatedUse } from "./shared";
 import { updateRoleUi } from "./ui-bridge";
+import { playLevelUpShow } from "./level-up-show";
 
 /**
  * 背包服务（#1115 批次 6 自 StorageManager 拆出）：
@@ -133,6 +134,9 @@ export default class BagService {
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
     RoleUIManager.refreshBag();
+    // 升级演出（#1304）：自动使用一次可能用掉多张升级卷轴，多级只演一次 ——
+    // 挂机场景叠若干个全屏光效就是闪屏；判据只认服务端给的 `levelsGained`
+    if (result.levelsGained > 0) playLevelUpShow();
     return {
       used: result.usedCount,
       recoveredHp: result.recoveredHp,
@@ -750,6 +754,10 @@ export default class BagService {
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
     RoleUIManager.refreshBag();
+    // 升级演出（#787 起这条路径只弹了文字提示，漏了特效 / 音效）：`toLevel` 恒等于
+    // `fromLevel + 1`，拿服务端两个字段比，**不比本地等级** —— 本地那份可能已被
+    // `roleUpdate` 帧改过，比出来是 0
+    if (result.toLevel > result.fromLevel) playLevelUpShow();
     GameUiHelper.createTip("level_scroll_use_success_tip", {
       name: getGoodDisplayName(good),
       from: Number(result.fromLevel ?? level),
