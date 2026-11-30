@@ -30,13 +30,6 @@ import { toastSuccess } from "../store/toast";
  * 选中即预览；确认后**插到清单最前**、清掉过滤词与分组、回第 1 页并高亮 —— 立刻看得见。
  * 清单上限 100 条（与服务端 `itemMax` 同口径）。
  *
- * ## 从文件夹同步（#716）
- * 清单条目远少于磁盘素材（边框 84 组、背景 40 组），而且素材以后还会持续增删 ——
- * 「从文件夹同步」以资源文件夹为准整批增删清单：文件夹里有的全保留（effect 原样）、
- * 没有的条目移除（**被引用的也移除**，引用处显示异常由运营后续修，客户端安静跳过）。
- * 先扫盘出预览（新增 / 移除 / 移除且仍被引用），确认后才落库。手填 key 的编辑路径
- * 仍受「被引用不可删」校验保护 —— 两套口径各管各的场景。
- *
  * ## 每条的预览与效果
  * 每条带 `FrameAnimation` 帧动画预览（#732：素材本体经 /game-resources 同源直读，服务端不用
  * 存图；循环播放、点击放大播大图 —— 首帧看不出来动效，边框光效 / 背景动画要动起来才能挑）；
@@ -47,8 +40,13 @@ import { toastSuccess } from "../store/toast";
  *
  * ## 别名 / 分组 / 分页（#718）
  * sfx 编号记不住：每条可起**别名**（给人看的名字）与**分组**（素材系列），都是可选的
- * 纯管理端属性 —— 快照段不消费 items，客户端契约不变；「从文件夹同步」对存活条目
- * 连同别名 / 分组一起保留。表格按 key / 别名过滤、按分组下拉过滤，**客户端分页**每页 20 条。
+ * 纯管理端属性 —— 快照段不消费 items，客户端契约不变。表格按 key / 别名过滤、
+ * 按分组下拉过滤，**客户端分页**每页 20 条。
+ *
+ * ## 没有「从文件夹同步」（#1605）
+ * 老版本有一条「以资源文件夹为准整批增删清单」的捷径（#716），它允许删掉仍被引用
+ * 的条目、也绕过「被引用不可删」的校验，实际用起来比手点「新增」更难预期。已删除：
+ * 素材只能从「新增」一条条加，清单就是唯一的实体来源。
  */
 
 /** 单边页面配置（两页唯一的差异点） */
@@ -88,7 +86,7 @@ const BORDER_CONFIG: KindConfig = {
     <>
       背包格子与身上装备槽的物品图标上那圈品质光效框。这里是**边框清单本体**：新增 / 删除边框、调显示效果都在表格里；
       哪个前后缀品质用哪个在「前后缀管理」页的棋盘里引用，特殊装备的单独绑定在本页下方。
-      新素材点「新增边框」从素材里挑，或「从文件夹同步」按磁盘素材整批更新。
+      新素材点「新增边框」从素材文件夹里挑（只列清单里还没有的 key，加进来还要点「保存全部」）。
       {updatedAt ? <span className="ml-1 text-ink-5">上次修改：{formatTime(updatedAt)}</span> : null}
     </>
   ),
@@ -113,7 +111,7 @@ const BACKGROUND_CONFIG: KindConfig = {
     <>
       物品详情弹窗的品质背景动画。这里是**背景清单本体**：新增 / 删除背景、调显示效果都在表格里；
       哪个前后缀品质用哪个在「前后缀管理」页的棋盘里引用，特殊装备的单独绑定在本页下方。
-      新素材点「新增背景」从素材里挑，或「从文件夹同步」按磁盘素材整批更新。
+      新素材点「新增背景」从素材文件夹里挑（只列清单里还没有的 key，加进来还要点「保存全部」）。
       {updatedAt ? <span className="ml-1 text-ink-5">上次修改：{formatTime(updatedAt)}</span> : null}
     </>
   ),
@@ -165,11 +163,6 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
   const [groupFilter, setGroupFilter] = useState("");
   /** 分页（#718；客户端分页，0 起） */
   const [page, setPage] = useState(0);
-  /** 同步弹窗：预览（null = 还在扫）与执行状态 */
-  const [syncOpen, setSyncOpen] = useState(false);
-  const [scan, setScan] = useState<AppearanceResourceScan | null>(null);
-  const [scanLoading, setScanLoading] = useState(false);
-  const [syncing, setSyncing] = useState(false);
   /** 新增弹窗（#1590）：从磁盘素材里挑一条加进清单，不再手填 key */
   const [addOpen, setAddOpen] = useState(false);
   /** 新增弹窗的扫盘结果（只留清单里还没有的 key） */
@@ -287,39 +280,6 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
     }
   };
 
-  /** 打开同步弹窗：先扫盘出预览（新增 / 移除 / 移除且仍被引用） */
-  const openSync = async () => {
-    setSyncOpen(true);
-    setScan(null);
-    setScanLoading(true);
-    try {
-      const data = config.kind === "border" ? await equipmentBorderApi.scanResources() : await equipmentBackgroundApi.scanResources();
-      setScan(data);
-    } catch {
-      setSyncOpen(false); // 目录读不到等错误已由请求层提示，弹窗收起
-    } finally {
-      setScanLoading(false);
-    }
-  };
-
-  /** 确认执行同步（服务端按文件夹重建清单，被引用的条目也允许移除） */
-  const runSync = async () => {
-    setSyncing(true);
-    try {
-      const result = config.kind === "border" ? await equipmentBorderApi.syncResources() : await equipmentBackgroundApi.syncResources();
-      toastSuccess(
-        `${config.noun}清单已按文件夹同步：新增 ${result.added.length} 条、移除 ${result.removed.length} 条，保留 ${result.kept} 条` +
-          (result.removedReferenced.length ? `（${result.removedReferenced.length} 条仍被引用，引用处待修复）` : ""),
-      );
-      setSyncOpen(false);
-      await load();
-    } catch {
-      /* 错误已由请求层统一提示 */
-    } finally {
-      setSyncing(false);
-    }
-  };
-
   const effectEntry = effectIndex !== null ? (items?.[effectIndex] ?? null) : null;
 
   /** 清单是否已满（服务端上限 100） */
@@ -340,11 +300,11 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
     setAddGroup("");
     try {
       const data = config.kind === "border" ? await equipmentBorderApi.scanResources() : await equipmentBackgroundApi.scanResources();
-      // 只列磁盘上有、本地清单里还没有的 key。
-      // 不用 `data.added`（= 文件夹 − 服务端已存清单）：本地刚删掉还没保存的条目也要能重新加回来。
+      // 服务端只回磁盘上的 key 清单，「清单里还没有的」在这里算 ——
+      // 本地刚删掉还没保存的条目也要能重新加回来（所以不能拿服务端已存清单去比）。
       const existing = new Set((items ?? []).map((row) => row.key.trim()));
       const available = data.keys.filter((key) => !existing.has(key));
-      setAddScan({ ...data, added: available });
+      setAddScan({ dir: data.dir, keys: available });
       setAddKey(available[0] ?? "");
     } catch {
       setAddOpen(false); // 目录读不到等错误已由请求层提示，弹窗收起
@@ -375,7 +335,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       {items ? (
         <Card
           title={`${config.noun}清单（${items.length} 条）`}
-          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（key 即路径 = effect/${config.kind === "border" ? "border" : "background"}/<key>，配了包里没有的编号时客户端这一条不显示、make audit 会点名），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑（加进来还要点「保存全部」）；被引用的条目不能删（先在引用处换别的${config.noun}；「从文件夹同步」不受这条限制 —— 以磁盘素材为准整批增删，同步会保留已填的别名 / 分组 / 效果）。`}
+          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（key 即路径 = effect/${config.kind === "border" ? "border" : "background"}/<key>，配了包里没有的编号时客户端这一条不显示、make audit 会点名），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑（加进来还要点「保存全部」）；被引用的条目不能删（先在引用处换别的${config.noun}，或先在下方绑定区 / 「前后缀管理」页改掉引用）。`}
           actions={
             loading ? (
               <Spinner />
@@ -403,9 +363,6 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                 >
                   新增{config.noun}
                 </Button>
-                <Button variant="ghost" onClick={() => void openSync()}>
-                  从文件夹同步
-                </Button>
                 <Button disabled={saving || invalid !== null} loading={saving} onClick={() => void save()}>
                   保存全部
                 </Button>
@@ -415,7 +372,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
         >
           {invalid ? <p className="text-xs text-warn">{invalid}</p> : null}
           {items.length === 0 ? (
-            <p className="text-sm text-ink-4">清单空着 —— 点「新增{config.noun}」或「从文件夹同步」把素材加进来。</p>
+            <p className="text-sm text-ink-4">清单空着 —— 点「新增{config.noun}」从素材文件夹里挑一条加进来。</p>
           ) : filteredItems.length === 0 ? (
             <p className="text-sm text-ink-4">没有匹配「{query.trim() || groupFilter || "（过滤条件）"}」的条目。</p>
           ) : (
@@ -554,7 +511,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                             pickerTitle={`选择${config.noun}`}
                             placeholder={`点这里挑${config.noun}`}
                             hint="点一项即选中；名字是清单条目的别名，key 是客户端要的编号。清单与显示效果在本页上方的表格里管。"
-                            emptyHint={`清单里还没有${config.noun} —— 先在上方添加一条，或点「从文件夹同步」。`}
+                            emptyHint={`清单里还没有${config.noun} —— 先在上方点「新增${config.noun}」加一条。`}
                           />
                         </div>
                       </td>
@@ -621,16 +578,16 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
           <div className="flex items-center gap-2 py-6 text-sm text-ink-4">
             <Spinner /> 正在扫描素材文件夹…
           </div>
-        ) : addScan.added.length === 0 ? (
+        ) : addScan.keys.length === 0 ? (
           <p className="text-sm text-ink-4">
-            文件夹里的 {addScan.keys.length} 个{config.noun}素材都已在清单里，没有可新增的。
+            没有可新增的素材了 —— 素材文件夹里的{config.noun}都已在清单里（或者还没放进资源包）。
             新素材放进资源包（并让服务端扫得到）后再回这里。
           </p>
         ) : (
           <div className="flex flex-col gap-3">
-            <Field label={`素材（${addScan.added.length} 个可选）`} hint={config.keyHint}>
+            <Field label={`素材（${addScan.keys.length} 个可选）`} hint={config.keyHint}>
               <Select value={addKey} onChange={(event) => setAddKey(event.target.value)}>
-                {addScan.added.map((key) => (
+                {addScan.keys.map((key) => (
                   <option key={key} value={key}>
                     {key}
                   </option>
@@ -655,69 +612,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
         )}
       </Modal>
 
-      <Modal
-        open={syncOpen}
-        title={`从文件夹同步${config.noun}清单`}
-        size="lg"
-        onClose={() => setSyncOpen(false)}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setSyncOpen(false)} disabled={syncing}>
-              取消
-            </Button>
-            <Button
-              variant={scan && scan.removed.length > 0 ? "danger" : "primary"}
-              loading={syncing}
-              disabled={!scan || (scan.added.length === 0 && scan.removed.length === 0)}
-              onClick={() => void runSync()}
-            >
-              执行同步
-            </Button>
-          </>
-        }
-      >
-        {scanLoading || !scan ? (
-          <div className="flex items-center gap-2 py-6 text-sm text-ink-4">
-            <Spinner /> 正在扫描资源文件夹…
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 text-sm text-ink-3">
-            <p>
-              以 <span className="break-all font-mono text-xs text-ink-4">{scan.dir}</span> 为准：文件夹里有
-              <span className="mx-1 text-ink-1">{scan.keys.length}</span>个{config.noun}素材。
-            </p>
-            {scan.added.length === 0 && scan.removed.length === 0 ? (
-              <p className="text-ink-4">清单与文件夹一致，无需同步。</p>
-            ) : null}
-            {scan.added.length > 0 ? (
-              <section>
-                <p className="text-jade">将新增 {scan.added.length} 条（effect 缺省，之后可在清单里调）</p>
-                <ChipList keys={scan.added} tone="text-jade-hi/80" />
-              </section>
-            ) : null}
-            {scan.removed.length > 0 ? (
-              <section>
-                <p className="text-ember-hi">将移除 {scan.removed.length} 条（文件夹里已没有对应素材）</p>
-                <ChipList keys={scan.removed} tone="text-ember-hi/80" />
-              </section>
-            ) : null}
-            {scan.removedReferenced.length > 0 ? (
-              <p className="rounded border border-warn/30 bg-warn/10 p-2 text-xs leading-relaxed text-warn-hi">
-                其中 {scan.removedReferenced.length} 条（{scan.removedReferenced.join("、")}）仍被前后缀棋盘 / 特殊装备绑定引用 ——
-                同步照样移除，引用处会显示异常（客户端安静跳过），之后请在「前后缀管理」页或下方绑定区改引用别的{config.noun}。
-              </p>
-            ) : null}
-          </div>
-        )}
-      </Modal>
     </div>
-  );
-}
-
-/** 同步预览里的 key 长列表：等宽小字流式排布，超高内滚（84 条不撑破弹窗） */
-function ChipList({ keys, tone }: { keys: string[]; tone: string }) {
-  return (
-    <p className={`mt-1 max-h-32 overflow-y-auto break-all font-mono text-xs leading-5 ${tone}`}>{keys.join("　")}</p>
   );
 }
 
