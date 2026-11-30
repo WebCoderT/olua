@@ -10,6 +10,14 @@ export enum Layer {
   MONSTER = 1 << 3,
   EFFECT = 1 << 4,
   UI = 1 << 5,
+  /**
+   * 人物下方的特效（#1656）：地面圈 / 落点标记这类「压在人脚下」的东西
+   *
+   * 单开一层而不是给 EFFECT 加排序：扣血圈、突进落点必须画在**角色与怪物之下**，
+   * 而这层又在掉落物之上（掉落物躺在地上，光圈盖住它才是对的）。层级顺序 =
+   * 场景里的兄弟顺序（见 initLayer），不是 z 值。
+   */
+  EFFECT_UNDER = 1 << 6,
 }
 
 /**
@@ -34,6 +42,8 @@ export default class LayerManager {
   static MonsterLayer: Node = new Node("monster_layer");
   /** 特效层 */
   static EffectLayer: Node = new Node("effect_layer");
+  /** 人物下方的特效层（地面圈 / 落点标记；#1656） */
+  static EffectUnderLayer: Node = new Node("effect_under_layer");
   /** UI层 */
   static UILayer: Node = new Node("ui_layer");
 
@@ -81,22 +91,23 @@ export default class LayerManager {
   static initLayer(scene: Node, camera: Camera) {
     this.camera = camera;
     // 摄像机设置可视图层
-    camera.visibility = Layer.UI | Layer.EFFECT | Layer.MAP | Layer.DROP | Layer.GAME | Layer.MONSTER;
-    // 重建全部图层容器
+    camera.visibility = Layer.UI | Layer.EFFECT | Layer.EFFECT_UNDER | Layer.MAP | Layer.DROP | Layer.GAME | Layer.MONSTER;
+    // 重建全部图层容器（顺序 = 绘制顺序：地面圈那层必须排在掉落层之后、角色层之前）
     this.MapLayer = this.createLayer(scene, "map_layer", Layer.MAP);
     this.DropLayer = this.createLayer(scene, "drop_layer", Layer.DROP);
+    this.EffectUnderLayer = this.createLayer(scene, "effect_under_layer", Layer.EFFECT_UNDER);
     this.GameLayer = this.createLayer(scene, "game_layer", Layer.GAME);
     this.MonsterLayer = this.createLayer(scene, "monster_layer", Layer.MONSTER);
     this.EffectLayer = this.createLayer(scene, "effect_layer", Layer.EFFECT);
     this.UILayer = this.createLayer(scene, "ui_layer", Layer.UI);
-    // 五个世界层钉回世界原点：initLayer 的 scene 参数是 **Canvas**（Game 组件就挂在 Canvas 上），
+    // 六个世界层钉回世界原点：initLayer 的 scene 参数是 **Canvas**（Game 组件就挂在 Canvas 上），
     // 而引擎会把 Canvas 对齐到屏幕中心（1920×1080 下即世界 (960,540)）—— 层容器作为它的子节点，
     // 默认就坐在屏幕中心而不是世界原点。世界侧内容（主角/怪物/NPC/掉落/互见玩家）一律
     // setWorldPosition 按世界坐标落位，不受父偏移影响；唯独地图瓦片（GameMap）按本地 (0,0)
     // 挂进 MapLayer —— 层容器不归零，地图就整体偏差半个设计屏幕（锚点 (0,1) 的地基见 MapPointMath）。
     // 用 setWorldPosition 而不是写死 designResolution/2：可见区中心随窗口/适配策略变，运行时算才稳。
     // UILayer 不在此列：它的子节点按「屏幕中心为原点」的布局常量摆放，且每帧被 move() 跟着主角搬动。
-    for (const layer of [this.MapLayer, this.DropLayer, this.GameLayer, this.MonsterLayer, this.EffectLayer]) {
+    for (const layer of [this.MapLayer, this.DropLayer, this.EffectUnderLayer, this.GameLayer, this.MonsterLayer, this.EffectLayer]) {
       layer.setWorldPosition(0, 0, 0);
     }
     // 注意：UI 根**没有 UITransform**，绝不能在它上面注册任何鼠标事件——
@@ -161,6 +172,12 @@ export default class LayerManager {
   static addToEffectLayer(node: Node) {
     this.setNodeToLayer(node, Layer.EFFECT);
     this.EffectLayer.addChild(node);
+  }
+
+  /** 添加元素至「人物下方」特效层（地面圈 / 落点标记；#1656） */
+  static addToEffectUnderLayer(node: Node) {
+    this.setNodeToLayer(node, Layer.EFFECT_UNDER);
+    this.EffectUnderLayer.addChild(node);
   }
 
   /** 添加元素至UI层 */

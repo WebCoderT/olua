@@ -265,6 +265,16 @@ export default class MonsterAI {
 
   //#region 状态
 
+  /**
+   * 怪物当前面向（#1656）
+   *
+   * 技能特效的 8 方向偏移按它取（见 core/EffectManager）。怪物没有「出手方向」这个概念
+   * （服务端只广播放什么技能），所以读的就是它此刻站着朝哪 —— 与画面上的动作一致。
+   */
+  static directionOf(node: Node): DIRECTION {
+    return this.states.get(node)?.direction ?? DIRECTION.DOWN;
+  }
+
   /** 取怪物的表现状态（首次调用时初始化） */
   private static getState(node: Node): MonsterAIState {
     const existed = this.states.get(node);

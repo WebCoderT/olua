@@ -9,6 +9,7 @@ import { AnnouncementLevel } from "../common/constants/announcement";
 import { resetDayOf } from "../common/utils/daily-clock";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
 import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
+import { repeatSkillEffectOffsets, serializeSkillEffectOffsets } from "../common/constants/skill-effect";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -1335,7 +1336,16 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 默认 0 / 0 / 1 = 与 #1652 之前完全一致；同样放在最后，与 ALTER 补列的顺序对齐
         effect_offset_x     REAL    NOT NULL DEFAULT 0,
         effect_offset_y     REAL    NOT NULL DEFAULT 0,
-        effect_scale        REAL    NOT NULL DEFAULT 1
+        effect_scale        REAL    NOT NULL DEFAULT 1,
+        -- 技能特效槽位（#1656）：五类各引用一条 skill_effects，0 = 未配。
+        -- 默认 0 = 与改动前一致（旧 effect 由 migrateSkillEffects 一次性迁到对应槽位）
+        effect_status_id    INTEGER NOT NULL DEFAULT 0,
+        effect_attack_id    INTEGER NOT NULL DEFAULT 0,
+        effect_skill_id     INTEGER NOT NULL DEFAULT 0,
+        effect_target_id    INTEGER NOT NULL DEFAULT 0,
+        effect_area_id      INTEGER NOT NULL DEFAULT 0,
+        -- 迁移标记（#1656）：1 = 旧 effect 已经迁过。运营事后清空槽位不会在重启时又长回来
+        effect_migrated     INTEGER NOT NULL DEFAULT 0
       );
 
       -- 状态（#367）：同样 owner 区分角色 / 怪物；combat 是 JSON 数值修正
@@ -1368,6 +1378,27 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect_offset_x  REAL    NOT NULL DEFAULT 0,
         effect_offset_y  REAL    NOT NULL DEFAULT 0,
         effect_scale     REAL    NOT NULL DEFAULT 1
+      );
+
+      -- 技能特效库（#1656）：一条记录 = 一套图集 + 类别 + 8 方向偏移 + 缩放 + 播放形态。
+      -- 技能行按五个槽位（effect_status_id 等）引用它，所以同一条特效可以被多个技能复用；
+      -- 类别决定「贴谁」（自己 / 目标 / 地面）与管理端预览用哪个参考物对齐
+      -- （状态 / 目标 = 待机，攻击 = 8 向攻击，技能 = 8 向施法，区域 = 地面点）。
+      -- offsets 是 JSON（[{x,y} × 8]，下标同客户端 configs/animation.directions）；
+      -- 全 0 存 []（读侧补定长），存量行因此只占一个空数组。
+      -- 删除受引用保护：仍被技能引用时服务端拒绝（配置表不建外键，SQLite 外键不校验 ORM 侧语义）
+      CREATE TABLE IF NOT EXISTS skill_effects (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        name        TEXT    NOT NULL DEFAULT '',
+        resource    TEXT    NOT NULL DEFAULT '',
+        category    TEXT    NOT NULL DEFAULT 'skill',
+        play_mode   TEXT    NOT NULL DEFAULT 'once',
+        duration    REAL    NOT NULL DEFAULT 0,
+        layer       TEXT    NOT NULL DEFAULT 'over',
+        offsets     TEXT    NOT NULL DEFAULT '[]',
+        scale       REAL    NOT NULL DEFAULT 1,
+        note        TEXT    NOT NULL DEFAULT '',
+        updated_at  INTEGER NOT NULL DEFAULT 0
       );
 
       -- 怪物技能挂载（#372）：哪只怪放哪些技能 + 优先级 + 冷却覆写。
@@ -1850,6 +1881,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "effect_offset_x", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_offset_y", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_scale", "REAL NOT NULL DEFAULT 1");
+    // 技能特效槽位（#1656）：五类各引用一条 `skill_effects`，0 = 未配。
+    // 默认 0 = 存量行行为不变；旧 `effect` 由 migrateSkillEffects 迁走。
+    this.ensureColumn("skills", "effect_status_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_attack_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_skill_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_area_id", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_migrated", "INTEGER NOT NULL DEFAULT 0");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 状态的三类 + 层数 + 周期 + 控制（#826 第三批）：默认值都是「旧行为」——
@@ -2115,6 +2154,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     `);
     this.db.exec("INSERT OR IGNORE INTO config_version (id, version, updated_at, updated_by) VALUES (1, 0, 0, '');");
     this.migrateLegacyMallPricing();
+    // 技能特效槽位（#1656）：把存量 `skills.effect` 迁成 `skill_effects` 记录并回填槽位。
+    // 放在所有 ensureColumn 之后 —— 它要读写这次新补的六列
+    this.migrateSkillEffects();
     this.ensureRoleNameUnique();
     this.ensureSuperAdmin();
   }
@@ -2252,6 +2294,71 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     if (!oldest) return;
     this.run("UPDATE admins SET role = ? WHERE id = ?", [AdminRole.SUPER, oldest.id]);
     this.logger.log(`存量库没有超级管理员，已把最早创建的管理员提升为超级管理员（${oldest.id}）`);
+  }
+
+  /**
+   * 技能特效槽位迁移（#1656，幂等）：把存量 `skills.effect` 迁成 `skill_effects` 记录
+   *
+   * ## 为什么迁
+   *
+   * #1656 起技能按五个槽位引用特效记录；旧行只有一条 `effect` 资源路径 + `effect_on_self`。
+   * 不迁的话，运营打开技能页会看到「五个槽位全空」，而游戏里明明有光 —— 正是 #1652
+   * 之前那种「管理端看不见、客户端在播」的错位。迁完旧列仍留在库里（不删、不清空），
+   * 客户端在槽位为空时才回落它，作为异常数据的最后一道兜底。
+   *
+   * ## 怎么迁
+   *
+   * - 类别按旧 `effect_on_self` 定：1 → 状态（挂自己），0 → 目标（挂目标）；
+   * - 旧的**单组**偏移铺到全部八个方向（旧行为八个方向本来就一样）；
+   * - `effect_migrated` 是幂等键：迁过的行置 1，运营事后把槽位清空也不会在重启时长回来。
+   *   没有旧 effect 的行同样置 1 —— 否则每次启动都要把它们扫一遍。
+   *
+   * 资源前缀原样搬运（可能有 `effect/status/...` 的历史值）：迁移只保证「表现不变」，
+   * 要不要换到 `effect/skill/` 由运营在新页面里决定。
+   */
+  private migrateSkillEffects(): void {
+    const rows = this.db
+      .prepare(
+        `SELECT id, label, effect, effect_on_self, effect_offset_x, effect_offset_y, effect_scale
+           FROM skills
+          WHERE effect <> '' AND effect_migrated = 0
+          ORDER BY id ASC`,
+      )
+      .all() as Array<{
+      id: string;
+      label: string;
+      effect: string;
+      effect_on_self: number;
+      effect_offset_x: number;
+      effect_offset_y: number;
+      effect_scale: number;
+    }>;
+    if (rows.length > 0) {
+      const now = Date.now();
+      for (const row of rows) {
+        const category = row.effect_on_self === 1 ? "status" : "target";
+        const label = (row.label || `技能 ${row.id}`).trim().slice(0, 46);
+        const scale = Number(row.effect_scale);
+        const recordId = this.insertReturningId(
+          `INSERT INTO skill_effects (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
+           VALUES (?, ?, ?, 'once', 0, 'over', ?, ?, ?, ?)`,
+          [
+            `${label} 特效`,
+            row.effect,
+            category,
+            serializeSkillEffectOffsets(repeatSkillEffectOffsets(row.effect_offset_x, row.effect_offset_y)),
+            Number.isFinite(scale) && scale > 0 ? scale : 1,
+            `#1656 由技能 ${row.id} 的旧 effect 迁移`,
+            now,
+          ],
+        );
+        // 列名只可能拼出 status / target 两种（category 由 effect_on_self 二元决定）
+        this.run(`UPDATE skills SET effect_${category}_id = ?, effect_migrated = 1 WHERE id = ?`, [recordId, row.id]);
+      }
+      this.logger.log(`技能特效槽位迁移完成：${rows.length} 条旧 effect 已生成特效记录并回填槽位`);
+    }
+    // 没有旧 effect 的行打标记（一次性；之后这段 SQL 每次启动都是 0 行）
+    this.run("UPDATE skills SET effect_migrated = 1 WHERE effect_migrated = 0");
   }
 
   /**

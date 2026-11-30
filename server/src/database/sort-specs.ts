@@ -393,3 +393,20 @@ export const DROP_GROUND_SORT: SortSpec<"createdAt" | "expireAt" | "protectUntil
   defaultOrder: "asc",
 };
 
+
+/**
+ * 技能特效列表（#1656）：默认**最近更新的在前**
+ *
+ * 运营在新页面里刚调完一条就希望它还在眼皮底下；`id` 是自增主键，
+ * 按它降序等价于「新建的在前」，但改完老记录不会跳到顶部。
+ */
+export const SKILL_EFFECT_SORT: SortSpec<"id" | "name" | "category" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    name: "name",
+    category: "category",
+    updatedAt: "updated_at",
+  },
+  default: "updatedAt",
+  defaultOrder: "desc",
+};

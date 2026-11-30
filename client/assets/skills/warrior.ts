@@ -89,8 +89,10 @@ export function skillDash(context: SkillContext) {
   if (walkable) landing.set(walkable.x, walkable.y, 0);
   // 瞬移（相机同步跟随）→ 面向突进方向播放技能动作 → 落点特效
   caster.setWorldPositionByTransfer(landing);
-  caster.playSkillAttack(config.action, getDirectionByVector(offset));
-  EffectManager.playAt(config, landing, role);
+  const dashDirection = getDirectionByVector(offset);
+  caster.playSkillAttack(config.action, dashDirection);
+  // 区域槽位（#1656）落在这个真实落点上：偏移按突进方向取，与人物朝向一致
+  EffectManager.playAt(config, landing, role, dashDirection);
   // 落点一并上报：服务端会按施法距离再夹一次（与上面 travel 的截断同一口径），
   // 所以两端算出的是同一个点；改包报一个远处落点也打不到射程外
   CombatChannel.sendCast(config.id, "", "", { x: landing.x, y: landing.y });

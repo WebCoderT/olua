@@ -154,6 +154,8 @@ const MODULES = {
   adminEquipmentBorder: { target: "admin", export: "equipmentBorderApi" },
   adminEquipmentBackground: { target: "admin", export: "equipmentBackgroundApi" },
   adminSkill: { target: "admin", export: "skillsApi" },
+  // 技能特效库（#1656）：独立页面 + 技能页下拉，CRUD 全在这一段
+  adminSkillEffect: { target: "admin", export: "skillEffectsApi" },
   adminStatus: { target: "admin", export: "statusesApi" },
   adminZone: { target: "admin", export: "zonesApi" },
   // 后台榜单（#959）：与玩家侧 leaderboard 读同一份物化快照，但区来自 X-Zone-Id，

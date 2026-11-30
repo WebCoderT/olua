@@ -89,6 +89,9 @@ type PathKind = "file" | "folder" | "missing";
 
 function kindOf(value: string, index: CatalogIndex): PathKind {
   if (index.files.has(value)) return "file";
+  // 多页动画的基名（`effect/skill/1102`）：清单里只有 1102@0 / 1102@1，没有基名那一项。
+  // 动画模式已把 @n 归并成基名（#1656），这里要认得出它是有图的 —— 否则选完显示「无图」
+  if (index.files.has(`${value}@0`)) return "file";
   const name = value.slice(value.lastIndexOf("/") + 1);
   if (index.files.has(`${value}/${name}`)) return "file";
   return index.dirs.has(value) ? "folder" : "missing";
@@ -201,7 +204,10 @@ function ImagePickerList({
     const counts = new Map<string, number>();
     const rows: { path: string; value: string; name: string; thumb: boolean; files: number }[] = [];
     for (const path of scoped) {
-      const segment = firstSegmentOf(path.slice(prefix.length));
+      // 多页动画（`1102@0` / `1102@1`）在清单里是两条，对运营来说是**一套**：
+      // 归并成基名 `1102`（客户端 `atlasPagePaths` 会按前缀把各页拼成一整条帧序列，#1656）
+      const raw = firstSegmentOf(path.slice(prefix.length));
+      const segment = raw.replace(/@\d+$/, "");
       const value = `${trimSlashes(rootDir ?? "")}/${segment}`;
       counts.set(value, (counts.get(value) ?? 0) + 1);
       if (seen.has(value)) continue;
