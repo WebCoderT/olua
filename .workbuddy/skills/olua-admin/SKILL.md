@@ -432,7 +432,7 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 `{ kind: "npc"; npc } | { kind: "teleport"; teleport } | null`（null = 空白处放新点 / 复活点），
 `startDragPoint` 只按 subject 判「这个模式能不能动」。传送点在 `teleport` 模式可拖、松手走
 `updateTeleport` 的**部分更新**（只报 `x / y`，模板与目标图不动）；空白处按下仍然是「放一处新的」。
-点位外观的几何只有一份：`SpriteAlignWorkbench`（NPC 传 `collider` 画红框，传送点不传）。
+点位外观的几何与挡位都只有一份：`SpriteAlignWorkbench` + `POINT_COLLIDER`（NPC 与传送点都传 `collider` 画红框，#1545）。
 
 坐标仍然只走两个口子：`tiledPointOf` / `worldPointOf`（点）、`tiledBoxOf` / `worldBoxOf`（矩形）。
 **页面不重算越界**：`inBounds` 由服务端按地图尺寸算（容差 1px），页面再算一遍就是第二个口径；

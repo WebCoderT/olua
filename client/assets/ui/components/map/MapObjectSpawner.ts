@@ -16,13 +16,16 @@ import { addObstacleCollider } from "../../utils/physics/ObstacleCollider";
 const NPC_INTERACT_RADIUS = 120;
 
 /**
- * NPC 障碍碰撞盒（#1339 起步 100×100，#1342 高度收到 60）：100×60、占立绘最下面 60px
- * 容器锚点 0.5/0（#1451：地图点位 = NPC 脚底，与角色节点同口径），立绘从脚下向 +y 长到 170 ——
+ * 地图点位障碍碰撞盒（#1339 起步 100×100，#1342 高度收到 60）：100×60、占立绘最下面 60px
+ * 容器锚点 0.5/0（#1451：地图点位 = 脚底，与角色节点同口径），立绘从脚下向 +y 长到 170 ——
  * 盒底边贴脚下（y=0）、盒中心 (0, +30)（#1467：#1455 曾误算成 -30，整块挂到立绘外面的脚底下方）。
- * 立绘上半身不算挡位；管理端对齐工作台画的就是这个框（比对口径见 admin SpriteAlignWorkbench；传送点没有挡位，那边不画红框）。
+ * 立绘上半身不算挡位；管理端对齐工作台画的就是这个框（比对口径见 admin SpriteAlignWorkbench）。
+ *
+ * **NPC 与传送点共用这一份**（#1545）：两类点位的容器几何本来就逐项同构（100×170 锚点 0.5/0），
+ * 挡位也必须同值 —— 各写一套迟早漂。别给它改名回 NPC 专属。
  */
-const NPC_COLLIDER_SIZE = new Size(100, 60);
-const NPC_COLLIDER_OFFSET = new Vec2(0, 30);
+const POINT_COLLIDER_SIZE = new Size(100, 60);
+const POINT_COLLIDER_OFFSET = new Vec2(0, 30);
 
 /**
  * 地图对象生成器（NPC 点位 / 传送点 / 复活点）
@@ -60,8 +63,8 @@ export default class MapObjectSpawner {
 
   /** 按快照生成全部 NPC 与传送点，并记录复活点 */
   spawnAll() {
-    // 换图重建：清掉上一张图的 NPC 寻路障碍登记（旧节点随旧地图销毁，不能留引用）
-    AutoBattle.clearNpcObstacles();
+    // 换图重建：清掉上一张图的点位寻路障碍登记（NPC + 传送点；旧节点随旧地图销毁，不能留引用）
+    AutoBattle.clearStaticObstacles();
     const config = maps.get(this.mapId);
     if (!config) {
       console.warn(`[MapObjectSpawner] 地图 ${this.mapId} 的配置还没到，跳过 NPC 与复活点`);
@@ -84,8 +87,12 @@ export default class MapObjectSpawner {
    * 按快照摆出这张图的全部传送点（#1502）
    *
    * 素材为空的放置直接跳过（服务端允许「先放门、素材以后再配」，那时没有可画的东西）；
-   * 其余交给 `createTeleportNode` 建节点 —— **不挂碰撞体、不登记寻路障碍**，
-   * 门是要走上去的，挡人就等于关死了。
+   * 其余交给 `createTeleportNode` 建节点，**挡位与 NPC 完全一致**（#1545）：
+   * 同一个 `addObstacleCollider` 盒（100×60 贴脚底）+ 同一个寻路障碍登记。
+   *
+   * 为什么现在要挡：触发已经改成「小地图弹窗里走近点一下」（#1541），
+   * 不再需要玩家站进门里；而没有任何挡位时，角色会与门重叠、A* 路径直接穿门而过，
+   * 与 NPC 的物理表现对不上（用户口径：加与 NPC 相同的碰撞区域）。
    */
   private spawnTeleports(config: MapConfig) {
     for (const point of config.teleports) {
@@ -94,9 +101,14 @@ export default class MapObjectSpawner {
         continue;
       }
       const node = GameUiHelper.createTeleportNode(point);
+      // 挡位与调试显示：与 spawnNpc 逐项相同（碰撞盒 / 调试范围 / 寻路障碍），改一处必须同步另一处
+      addObstacleCollider(node, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET);
+      GameUiHelper.showColliderRange(node, point.label);
       // 先入层再定位（同 spawnNpc：无父节点时 setWorldPosition 写进去的是本地坐标）
       LayerManager.addToMapLayer(node);
       node.setWorldPosition(new Vec3(point.x, point.y));
+      // 登记进寻路障碍（#1366 / #1545）：门是物理障碍但不在碰撞网格里，A* 会径直穿门格
+      AutoBattle.registerStaticObstacle(node);
     }
   }
 
@@ -109,7 +121,7 @@ export default class MapObjectSpawner {
       return;
     }
     const npcNode = GameUiHelper.createNpcNode(npc);
-    addObstacleCollider(npcNode, NPC_COLLIDER_SIZE, NPC_COLLIDER_OFFSET);
+    addObstacleCollider(npcNode, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET);
     // 碰撞范围显示（调试用，全部碰撞体共用一套开关）
     GameUiHelper.showColliderRange(npcNode, npc.label);
     // 先入层再定位：节点无父节点时 setWorldPosition 写进去的其实是本地坐标，
@@ -129,10 +141,10 @@ export default class MapObjectSpawner {
     // 点它也不清掉当前攻击目标（见 LayerManager.isPointOnWorldInteractive）。
     // 标记就打在这个挂了点击监听的节点上：判定范围与它的点击范围天然一致
     markWorldInteractive(npcNode);
-    // 登记进寻路障碍（#1366）：NPC 是物理障碍但不在碰撞网格里，A* 路径会径直穿过 NPC 格，
-    // 角色顶在 NPC 上一直播走路动画 —— 寻路前把它与怪物一起烙进网格（登记在 AutoBattle，
-    // 换图由下一次 spawnAll 开头清）
-    AutoBattle.registerNpcObstacle(npcNode);
+    // 登记进寻路障碍（#1366 / #1545）：NPC 与传送点都是物理障碍但不在碰撞网格里，
+    // A* 路径会径直穿过去，角色顶着障碍一直播走路动画 —— 寻路前把它们与怪物一起烙进网格
+    // （登记在 AutoBattle，换图由下一次 spawnAll 开头清）
+    AutoBattle.registerStaticObstacle(npcNode);
   }
 
   /**

@@ -74,13 +74,13 @@ export default class AutoBattle {
   private static pendingPathSeq = 0;
 
   /**
-   * 当前图 NPC 障碍节点（#1366）：NPC 是物理障碍（MapObjectSpawner 的 addObstacleCollider，
-   * 物理引擎挡人）但不在碰撞网格里 —— A* 路径径直穿过 NPC 格，角色顶在 NPC 上一直播走路动画。
-   * MapObjectSpawner 生成 NPC 时登记、spawnAll 开头清（换图重建）；NPC 静止不动，
-   * 寻路前与怪物一起烙进网格（与怪物同口径 raw rect）。登记在这里而不是 spawner：
-   * 避免 core → components 的循环依赖（spawner 本就 import AutoBattle）
+   * 当前图的**静态点位障碍**节点（#1366 起是 NPC，#1545 起含传送点）：它们是物理障碍
+   * （MapObjectSpawner 的 addObstacleCollider，物理引擎挡人）但不在碰撞网格里 ——
+   * A* 路径会径直穿过去，角色顶着障碍一直播走路动画。MapObjectSpawner 生成点位时登记、
+   * spawnAll 开头清（换图重建）；点位静止不动，寻路前与怪物一起烙进网格（与怪物同口径 raw rect）。
+   * 登记在这里而不是 spawner：避免 core → components 的循环依赖（spawner 本就 import AutoBattle）
    */
-  private static npcObstacles: Node[] = [];
+  private static staticObstacles: Node[] = [];
   /** 卡住检测：上次检测时间/位置与连续卡住次数 */
   private static lastStuckCheckAt = 0;
   /** 上次卡住检查时的当前路点（值快照；判「路点换了要重置基准」用，#1366） */
@@ -260,24 +260,24 @@ export default class AutoBattle {
   static findWalkablePoint(point: Vec2, radius: number = autoBattle.teleportSnapRadius): Vec2 | null {
     const grid = this.ensureGrid();
     if (!grid) return null;
-    grid.rebuild([...MonsterManager.getBlockingRects(null), ...this.getNpcBlockingRects()]);
+    grid.rebuild([...MonsterManager.getBlockingRects(null), ...this.getStaticBlockingRects()]);
     return grid.findNearestWalkablePoint(point.x, point.y, radius);
   }
 
-  /** 登记一个 NPC 障碍节点（MapObjectSpawner 生成 NPC 后调用，#1366） */
-  static registerNpcObstacle(node: Node) {
-    this.npcObstacles.push(node);
+  /** 登记一个静态障碍节点（MapObjectSpawner 生成 NPC / 传送点后调用，#1366 / #1545） */
+  static registerStaticObstacle(node: Node) {
+    this.staticObstacles.push(node);
   }
 
-  /** 清空 NPC 障碍列表（换图 spawnAll 开头调用；旧节点随旧地图销毁，不能留引用） */
-  static clearNpcObstacles() {
-    this.npcObstacles = [];
+  /** 清空静态障碍列表（换图 spawnAll 开头调用；旧节点随旧地图销毁，不能留引用） */
+  static clearStaticObstacles() {
+    this.staticObstacles = [];
   }
 
-  /** 当前图全部 NPC 的阻挡矩形（无效节点跳过；寻路烙格与服务端回执校验共用） */
-  private static getNpcBlockingRects(): Rect[] {
+  /** 当前图全部静态点位的阻挡矩形（无效节点跳过；寻路烙格与服务端回执校验共用） */
+  private static getStaticBlockingRects(): Rect[] {
     const rects: Rect[] = [];
-    this.npcObstacles.forEach((node) => {
+    this.staticObstacles.forEach((node) => {
       if (!isValid(node)) return;
       const rect = getWorldColliderRect(node);
       if (rect) rects.push(rect);
@@ -528,7 +528,7 @@ export default class AutoBattle {
     }
     // 动态障碍每次寻路前重烙：怪物围成的「墙」也会被绕开；追击目标自身不算障碍，路径才能通到它身边。
     // NPC 同口径烙入（#1366）：NPC 是物理障碍但服务端/本地网格原本都不认识，路径会径直穿过 NPC 格
-    grid.rebuild([...MonsterManager.getBlockingRects(this.target), ...this.getNpcBlockingRects()]);
+    grid.rebuild([...MonsterManager.getBlockingRects(this.target), ...this.getStaticBlockingRects()]);
     const from = roleDisplay.getWorldPosition();
     // 一格一步：本地预判这份路点保持逐格格心（与服务端权威路径同口径）
     const path = grid.findPath(new Vec2(from.x, from.y), new Vec2(to.x, to.y));
@@ -628,7 +628,7 @@ export default class AutoBattle {
     // 回执又顶掉 → 无限震荡，路点来回换连 stuckCount 都攒不满（#1366「永远移动中」的元凶）。
     // 口径：玩家移动本就是客户端演算（#1146），服务端回执是防穿墙的权威路线；NPC 不在
     // 服务端碰撞模型里，客户端用本地 NPC 知识拒收含 NPC 格的回执、保留本地路径，不触碰服务端校验
-    const npcRects = this.getNpcBlockingRects();
+    const npcRects = this.getStaticBlockingRects();
     if (
       npcRects.length > 0 &&
       frame.points.some((point) => npcRects.some((rect) => rect.contains(new Vec2(point.x, point.y))))

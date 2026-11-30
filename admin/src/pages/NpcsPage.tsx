@@ -6,7 +6,7 @@ import { FrameAnimation } from "../components/FrameAnimation";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
-import { NPC_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
+import { POINT_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { Pagination } from "../components/Pagination";
 import { Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -328,7 +328,7 @@ export function NpcsPage() {
               label={form.label}
               value={{ scaleX: form.scaleX, scaleY: form.scaleY, posX: form.posX, posY: form.posY }}
               onChange={(next) => setForm({ ...form, ...next })}
-              collider={NPC_COLLIDER}
+              collider={POINT_COLLIDER}
               hint="蓝虚线 = 客户端节点容器（100×170，底边 = 脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = NPC 脚下（碰撞与交互的圆心）；红框 = NPC 障碍碰撞盒（100×60 占立绘最下面，玩家站不进这块）。在画布上拖拽 = 调横向 / 纵向偏移；缩放改数字。对齐时让精灵的「脚」落进红框即可。画布上看到的相对关系 = 游戏里摆出来的。"
             />
           </Field>
