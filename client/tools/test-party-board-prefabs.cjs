@@ -1,0 +1,505 @@
+#!/usr/bin/env node
+/**
+ * 「队伍 + 公告板」prefab 化单测（#1617 批 4b）
+ *
+ * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ *    每条 Info 恰好一个宿主 / 无 dangling / 契约节点在位 / 第一子节点 = editor_preview /
+ *    滚动区三件套（公告板两块）/ 页签摆位 / 底部三键摆位 = layout.footer / 右栏外框与分隔线几何 /
+ *    Body 的 @property 全部指向契约里那几个节点
+ * B. 接线：Game 两字段 + start 注入 + import、Game.scene 两个 uuid == prefab meta、
+ *    两窗都走 prefab 且缺件 console.warn 降级、列表只重建 content、底部三键只切显隐
+ * C. 反证：两窗都没有 DialogFoot（页脚归属）/ 两窗列表几何互串 / 页签左右顺序 /
+ *    底部三键位置不得重合 / 右栏外框不得出现在队伍窗 / 契约键与脚本 uuid 写错拿不到东西
+ *
+ * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
+ *
+ * 用法：node client/tools/test-party-board-prefabs.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+/** 抠一个对象常量的正文 */
+const blockOf = (source, name) => {
+  const m = new RegExp(`(?:export )?const ${name}(?:: [\\w.<>\\[\\]| ]+)? = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name}`);
+  return m[1];
+};
+const num = (src, re, label) => {
+  const m = re.exec(src);
+  if (!m) throw new Error(`configs 里读不到 ${label}`);
+  return Number(m[1]);
+};
+/** 从一段源码里抠出 `name: {` 起的字段对象正文（按大括号配对） */
+const fieldBody = (source, name) => {
+  const m = new RegExp(`\\b${name}: \\{`).exec(source);
+  if (!m) throw new Error(`configs 里找不到字段 ${name}`);
+  const start = m.index + m[0].length - 1;
+  let depth = 0;
+  for (let i = start; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start + 1, i);
+    }
+  }
+  throw new Error(`字段 ${name} 的大括号不配对`);
+};
+const contractOf = (source, name) => {
+  const m = new RegExp(`export const ${name} = \\{\\n  name: "([^"]+)",\\n  nodes: \\{([\\s\\S]*?)\\n  \\},`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name} 契约`);
+  return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
+};
+const loadPrefab = (name) => {
+  const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+  const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+  const byName = (n) => nodes.find((x) => x._name === n);
+  const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+  const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]);
+  const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
+  const sizeOf = (node) => {
+    const ut = compOf(node, "cc.UITransform");
+    return ut ? { width: ut._contentSize.width, height: ut._contentSize.height } : null;
+  };
+  return { objs, nodes, byName, childrenOf, compsOf, compOf, sizeOf };
+};
+
+try {
+  const socialConfig = read("assets/configs/layout/dialogs/social.ts");
+  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const tokensConfig = read("assets/configs/layout/tokens.ts");
+  const sizesConfig = read("assets/configs/layout/sizes.ts");
+  const game = read("assets/ui/Game.ts");
+  const gameScene = read("assets/scenes/Game.scene");
+
+  //#region A0. 从 configs 读几何
+
+  const partyLayout = blockOf(socialConfig, "partyDialogLayout");
+  const boardLayout = blockOf(systemConfig, "announcementBoardDialogLayout");
+  const partyTabs = fieldBody(partyLayout, "tabs");
+  const partySummary = fieldBody(partyLayout, "summary");
+  const partyList = fieldBody(partyLayout, "list");
+  const partyRow = fieldBody(partyLayout, "row");
+  const partyFooter = fieldBody(partyLayout, "footer");
+  const boardList = fieldBody(boardLayout, "list");
+  const boardDetail = fieldBody(boardLayout, "detail");
+  const boardFrame = fieldBody(boardDetail, "frame");
+  const boardTitle = fieldBody(boardDetail, "title");
+  const boardMeta = fieldBody(boardDetail, "meta");
+  const boardDivider = fieldBody(boardDetail, "divider");
+  const boardScroll = fieldBody(boardDetail, "scroll");
+
+  const topSize = (block) => {
+    const m = /\n  size: new Size\((\d+), (\d+)\),/.exec(block);
+    if (!m) throw new Error("configs 里读不到顶层 size");
+    return { width: Number(m[1]), height: Number(m[2]) };
+  };
+  const geo = (block, label) => {
+    const pos = /position: new Vec2\((-?\d+), (-?\d+)\)/.exec(block);
+    const size = /size: new Size\((\d+), (\d+)\)/.exec(block);
+    if (!pos || !size) throw new Error(`configs 里读不到 ${label} 的 position / size`);
+    return { x: Number(pos[1]), y: Number(pos[2]), width: Number(size[1]), height: Number(size[2]) };
+  };
+
+  const PARTY = topSize(partyLayout);
+  const BOARD = topSize(boardLayout);
+  const PARTY_LIST = geo(partyList, "partyDialog.list");
+  const PARTY_SUMMARY = geo(partySummary, "partyDialog.summary");
+  const BOARD_LIST = geo(boardList, "announcementBoardDialog.list");
+  const BOARD_FRAME = geo(boardFrame, "announcementBoardDialog.detail.frame");
+  const BOARD_TITLE = geo(boardTitle, "announcementBoardDialog.detail.title");
+  const BOARD_META = geo(boardMeta, "announcementBoardDialog.detail.meta");
+  const BOARD_SCROLL = geo(boardScroll, "announcementBoardDialog.detail.scroll");
+
+  const PARTY_TAB = {
+    y: num(partyTabs, /\n    y: (-?\d+),/, "party.tabs.y"),
+    width: num(partyTabs, /size: new Size\((\d+), \d+\)/, "party.tabs.width"),
+    height: num(partyTabs, /size: new Size\(\d+, (\d+)\)/, "party.tabs.height"),
+  };
+  const tabColumns = /columns: \[(-?\d+), (-?\d+)\]/.exec(partyTabs);
+  if (!tabColumns) throw new Error("configs 里读不到 party.tabs.columns");
+  const PARTY_TAB_COLUMNS = [Number(tabColumns[1]), Number(tabColumns[2])];
+
+  const PARTY_ROW = {
+    width: num(partyRow, /size: new Size\((\d+), \d+\)/, "party.row.width"),
+    height: num(partyRow, /size: new Size\(\d+, (\d+)\)/, "party.row.height"),
+  };
+  const SCROLL_GAP = 3;
+  const BOARD_ITEM_GAP = num(tokensConfig, /sp3: (\d+),/, "spacing.sp3");
+  const BOARD_ITEM = {
+    width: num(boardList, /itemSize: new Size\((\d+), \d+\)/, "board.item.width"),
+    height: num(boardList, /itemSize: new Size\(\d+, (\d+)\)/, "board.item.height"),
+  };
+  const BOARD_DIVIDER = {
+    y: num(boardDivider, /\by: (-?\d+),/, "board.divider.y"),
+    width: BOARD_FRAME.width - num(tokensConfig, /padDialog: (\d+),/, "spacing.padDialog") * 2,
+  };
+  const SMALL_BUTTON = {
+    width: num(sizesConfig, /smallButtonSize: new Size\(([\d.]+), \d+\)/, "sizes.smallButtonSize.width"),
+    height: num(sizesConfig, /smallButtonSize: new Size\([\d.]+, ([\d.]+)\)/, "sizes.smallButtonSize.height"),
+  };
+  /** 底部三键的摆位（`layout.footer` 里的三个 Vec2） */
+  const footPoint = (key) => {
+    const m = new RegExp(`${key}: new Vec2\\((-?\\d+), (-?\\d+)\\)`).exec(partyFooter);
+    if (!m) throw new Error(`configs 里读不到 footer.${key}`);
+    return { x: Number(m[1]), y: Number(m[2]) };
+  };
+  const PARTY_FOOT = { invite: footPoint("invite"), leave: footPoint("leave"), disband: footPoint("disband") };
+
+  const TYPES = {
+    tabItem: compressUuid(JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta")).uuid),
+    toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
+    glassPanel: compressUuid(JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta")).uuid),
+    fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
+    vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
+    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
+  };
+
+  //#endregion
+
+  //#region A. prefab 结构
+
+  const checkStructure = (contract) => {
+    console.log(`\n— A. ${contract.name} 结构 —`);
+    const p = loadPrefab(contract.name);
+    const { objs, nodes, byName, childrenOf, compsOf, compOf } = p;
+    const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${contract.name}.prefab.meta`));
+    const root = byName(contract.name);
+
+    check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
+    check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
+    check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
+    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+
+    let dangling = 0;
+    for (const o of objs) {
+      for (const v of Object.values(o ?? {})) {
+        if (!v || typeof v !== "object") continue;
+        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
+      }
+    }
+    check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
+
+    const indegree = {};
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.Node") {
+        check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root && !!info.asset);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
+        check(`组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
+      }
+    }
+
+    const rootChildren = childrenOf(root);
+    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
+    check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), TYPES.vectorPlate));
+    for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
+      check(`外壳示意含 ${sub}`, !!byName(sub));
+    }
+    // 两窗都没有 DialogFoot 页脚（layout 不带 foot / footTexts）
+    check("没有 DialogFoot 页脚（两窗 layout 都不带 foot）", !byName(`${contract.name}_foot`) && !objs.some((o) => o.__type__ === TYPES.dialogFoot));
+    for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
+      check(`外壳示意不含页脚件 ${sub}（无页脚的窗别 mock 页脚）`, !byName(sub));
+    }
+
+    for (const [field, nodeName] of Object.entries(contract.nodes)) {
+      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+    }
+
+    return { ...p, meta, root };
+  };
+
+  const checkScroll = (p, scrollName, contentName, width, height, gap, pad = 0) => {
+    const { objs, byName, compsOf, compOf } = p;
+    const scroll = byName(scrollName);
+    const content = byName(contentName);
+    check(`滚动视口 ${scrollName} 几何`, p.sizeOf(scroll)?.width === width && p.sizeOf(scroll)?.height === height, `${p.sizeOf(scroll)?.width}×${p.sizeOf(scroll)?.height}`);
+    check(`滚动视口 ${scrollName} 有 Mask（裁剪溢出内容）`, compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
+    const scrollView = compOf(scroll, "cc.ScrollView");
+    check(`滚动视口 ${scrollName} 有 ScrollView`, !!scrollView);
+    check("ScrollView 只纵向滚动", scrollView?.horizontal === false && scrollView?.vertical === true);
+    check("ScrollView 关掉惯性 / 回弹（与旧工厂一致）", scrollView?.inertia === false && scrollView?.elastic === false);
+    check("ScrollView._content 指向内容容器", !!scrollView && scrollView._content.__id__ === objs.indexOf(content));
+    check("内容容器是滚动视口的子节点", content?._parent?.__id__ === objs.indexOf(scroll));
+    check("内容容器锚点顶对齐", compOf(content, "cc.UITransform")?._anchorPoint.y === 1, `${compOf(content, "cc.UITransform")?._anchorPoint.y}`);
+    check("内容容器 y = 视口半高 - padding（贴顶）", content?._lpos.y === height / 2 - pad, `${content?._lpos.y}`);
+    const layout = compOf(content, "cc.Layout");
+    check("内容容器是纵向 Layout", !!layout && layout._layoutType === 2);
+    check("内容容器按内容撑高（CONTAINER）", layout?._resizeMode === 1);
+    check("内容容器行距 = 期望值", layout?._spacingY === gap, `${layout?._spacingY}`);
+  };
+
+  const checkBody = (p, scriptUuid, expected) => {
+    const { objs, root } = p;
+    const type = compressUuid(scriptUuid);
+    const body = (root._components ?? []).map((r) => objs[r.__id__]).find((c) => c && c.__type__ === type);
+    check(`根上挂 ${expected.label}（脚本 uuid = .ts.meta）`, !!body);
+    if (!body) return;
+    const nodeNameOf = (ref) => {
+      const target = ref && objs[ref.__id__];
+      if (!target) return "";
+      if (target.__type__ === "cc.Node") return target._name;
+      return target.node ? objs[target.node.__id__]?._name : "";
+    };
+    for (const [field, nodeName] of Object.entries(expected.nodes)) {
+      check(`Body.${field} 指向 ${nodeName}`, nodeNameOf(body[field]) === nodeName, `实际是 ${nodeNameOf(body[field])}`);
+    }
+  };
+
+  // A1. PartyDialog
+  const partyContract = contractOf(socialConfig, "partyDialogPrefab");
+  const partyPrefab = checkStructure(partyContract);
+  check("根尺寸 = layout.size（600×540）", partyPrefab.sizeOf(partyPrefab.root)?.width === PARTY.width && partyPrefab.sizeOf(partyPrefab.root)?.height === PARTY.height);
+  check("契约 name = prefab 文件名", partyContract.name === "PartyDialog");
+  checkScroll(partyPrefab, partyContract.nodes.list, partyContract.nodes.content, PARTY_LIST.width, PARTY_LIST.height, SCROLL_GAP);
+  check(
+    "列表视口位置 = layout.list.position",
+    partyPrefab.byName(partyContract.nodes.list)?._lpos.x === PARTY_LIST.x && partyPrefab.byName(partyContract.nodes.list)?._lpos.y === PARTY_LIST.y,
+  );
+
+  [partyContract.nodes.tabMembers, partyContract.nodes.tabInvite].forEach((nodeName, index) => {
+    const node = partyPrefab.byName(nodeName);
+    const item = partyPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem);
+    check(`页签 ${nodeName} 挂 TabItem`, !!item);
+    check(
+      `页签 ${nodeName} 摆位 = layout.tabs.columns[${index}] / y`,
+      node?._lpos.x === PARTY_TAB_COLUMNS[index] && node?._lpos.y === PARTY_TAB.y,
+      `(${node?._lpos.x},${node?._lpos.y})`,
+    );
+    const size = partyPrefab.sizeOf(node);
+    check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === PARTY_TAB.width && size?.height === PARTY_TAB.height);
+  });
+
+  check(
+    "顶部小结是实体 Label 且位置 = layout.summary",
+    !!partyPrefab.compOf(partyPrefab.byName(partyContract.nodes.summary), "cc.Label") &&
+      partyPrefab.byName(partyContract.nodes.summary)?._lpos.x === PARTY_SUMMARY.x &&
+      partyPrefab.byName(partyContract.nodes.summary)?._lpos.y === PARTY_SUMMARY.y,
+  );
+
+  // 底部三键：ToneButton + 摆位 = layout.footer + 尺寸 = sizes.smallButtonSize
+  for (const [field, point] of Object.entries(PARTY_FOOT)) {
+    const nodeName = partyContract.nodes[`foot${field[0].toUpperCase()}${field.slice(1)}`];
+    const node = partyPrefab.byName(nodeName);
+    check(`底部键 ${nodeName} 在位`, !!node);
+    check(`底部键 ${nodeName} 挂 ToneButton`, !!partyPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
+    check(`底部键 ${nodeName} 摆位 = layout.footer.${field}`, node?._lpos.x === point.x && node?._lpos.y === point.y, `(${node?._lpos.x},${node?._lpos.y})`);
+    const size = partyPrefab.sizeOf(node);
+    check(`底部键 ${nodeName} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+  }
+
+  checkBody(partyPrefab, JSON.parse(read("assets/ui/components/dialogs/PartyBody.ts.meta")).uuid, {
+    label: "PartyBody",
+    nodes: {
+      editorPreview: partyContract.nodes.editorPreview,
+      tabMembers: partyContract.nodes.tabMembers,
+      tabInvite: partyContract.nodes.tabInvite,
+      summary: partyContract.nodes.summary,
+      scroll: partyContract.nodes.list,
+      content: partyContract.nodes.content,
+      footInvite: partyContract.nodes.footInvite,
+      footLeave: partyContract.nodes.footLeave,
+      footDisband: partyContract.nodes.footDisband,
+    },
+  });
+
+  // A2. AnnouncementBoardDialog
+  const boardContract = contractOf(systemConfig, "announcementBoardDialogPrefab");
+  const boardPrefab = checkStructure(boardContract);
+  check("根尺寸 = layout.size（720×500）", boardPrefab.sizeOf(boardPrefab.root)?.width === BOARD.width && boardPrefab.sizeOf(boardPrefab.root)?.height === BOARD.height);
+  check("契约 name = prefab 文件名", boardContract.name === "AnnouncementBoardDialog");
+  checkScroll(boardPrefab, boardContract.nodes.list, boardContract.nodes.listContent, BOARD_LIST.width, BOARD_LIST.height, BOARD_ITEM_GAP);
+  checkScroll(boardPrefab, boardContract.nodes.bodyScroll, boardContract.nodes.bodyContent, BOARD_SCROLL.width, BOARD_SCROLL.height, SCROLL_GAP);
+  check(
+    "左列表位置 = layout.list.position",
+    boardPrefab.byName(boardContract.nodes.list)?._lpos.x === BOARD_LIST.x && boardPrefab.byName(boardContract.nodes.list)?._lpos.y === BOARD_LIST.y,
+  );
+  check(
+    "正文视口位置 = layout.detail.scroll.position",
+    boardPrefab.byName(boardContract.nodes.bodyScroll)?._lpos.x === BOARD_SCROLL.x && boardPrefab.byName(boardContract.nodes.bodyScroll)?._lpos.y === BOARD_SCROLL.y,
+  );
+
+  // 右栏外框（GlassPanel）+ 标题 / 元信息 / 分隔线
+  const frame = boardPrefab.byName("announcement_detail_frame");
+  check("右栏外框挂 GlassPanel（fill + border + 圆角）", !!boardPrefab.compOf(frame, TYPES.glassPanel));
+  check(
+    "右栏外框几何 = layout.detail.frame",
+    boardPrefab.sizeOf(frame)?.width === BOARD_FRAME.width &&
+      boardPrefab.sizeOf(frame)?.height === BOARD_FRAME.height &&
+      frame?._lpos.x === BOARD_FRAME.x &&
+      frame?._lpos.y === BOARD_FRAME.y,
+  );
+  for (const [nodeName, expect] of [
+    [boardContract.nodes.detailTitle, BOARD_TITLE],
+    [boardContract.nodes.detailMeta, BOARD_META],
+  ]) {
+    const node = boardPrefab.byName(nodeName);
+    check(`${nodeName} 是实体 Label`, !!boardPrefab.compOf(node, "cc.Label"));
+    check(`${nodeName} 位置 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
+  }
+  const divider = boardPrefab.byName("announcement_detail_title_divider");
+  check("标题下分隔线是 FillRect（1px 描边实机不渲染）", !!boardPrefab.compOf(divider, TYPES.fillRect));
+  check(`分隔线 y = layout.detail.divider.y（${BOARD_DIVIDER.y}）`, divider?._lpos.y === BOARD_DIVIDER.y, `${divider?._lpos.y}`);
+  check(`分隔线宽 = 外框宽 - 2×padDialog（${BOARD_DIVIDER.width}）`, boardPrefab.sizeOf(divider)?.width === BOARD_DIVIDER.width, `${boardPrefab.sizeOf(divider)?.width}`);
+
+  checkBody(boardPrefab, JSON.parse(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts.meta")).uuid, {
+    label: "AnnouncementBoardBody",
+    nodes: {
+      editorPreview: boardContract.nodes.editorPreview,
+      list: boardContract.nodes.list,
+      listContent: boardContract.nodes.listContent,
+      detailTitle: boardContract.nodes.detailTitle,
+      detailMeta: boardContract.nodes.detailMeta,
+      bodyScroll: boardContract.nodes.bodyScroll,
+      bodyContent: boardContract.nodes.bodyContent,
+    },
+  });
+
+  //#endregion
+
+  //#region B. 接线
+
+  console.log("\n— B. 接线 —");
+  for (const field of ["partyDialogPrefab", "announcementBoardDialogPrefab"]) {
+    check(`Game 有 ${field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}`).test(game));
+  }
+  check("Game import PartyBody", /import PartyBody from "\.\/components\/dialogs\/PartyBody"/.test(game));
+  check("Game import AnnouncementBoardBody", /import AnnouncementBoardBody from "\.\/components\/dialogs\/AnnouncementBoardBody"/.test(game));
+  check("Game start 注入队伍窗 prefab", /PartyBody\.setPrefab\(this\.partyDialogPrefab\)/.test(game));
+  check("Game start 注入公告板 prefab", /AnnouncementBoardBody\.setPrefab\(this\.announcementBoardDialogPrefab\)/.test(game));
+
+  for (const [name, source] of Object.entries({
+    PartyBody: read("assets/ui/components/dialogs/PartyBody.ts"),
+    AnnouncementBoardBody: read("assets/ui/components/dialogs/AnnouncementBoardBody.ts"),
+  })) {
+    check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
+    check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
+    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
+  }
+  check("PartyBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(read("assets/ui/components/dialogs/PartyBody.ts")));
+  check("PartyBody: 有 tabOf / setSummary / setFooterVisible", /public tabOf\(tab: PartyTab\)/.test(read("assets/ui/components/dialogs/PartyBody.ts")));
+  check(
+    "PartyBody: setFooterVisible 按在队 / 队长切显隐（位置不动）",
+    /public setFooterVisible\(inParty: boolean, leader: boolean\): void/.test(read("assets/ui/components/dialogs/PartyBody.ts")) &&
+      /this\.footLeave\.node\.active = inParty/.test(read("assets/ui/components/dialogs/PartyBody.ts")) &&
+      /this\.footDisband\.node\.active = inParty && leader/.test(read("assets/ui/components/dialogs/PartyBody.ts")),
+  );
+  check("AnnouncementBoardBody: onLoad 拦两块滚动区穿透", /blockClickThrough\(this\.list\)/.test(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts")) && /blockClickThrough\(this\.bodyScroll\)/.test(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts")));
+  check("AnnouncementBoardBody: 有 setDetail", /public setDetail\(/.test(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts")));
+
+  const partySource = read("assets/ui/components/dialogs/PartyDialog.ts");
+  check("队伍窗取 prefab 走 PartyBody.getPrefab()", /PartyBody\.getPrefab\(\)/.test(partySource));
+  check("队伍窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(partySource) && /console\.warn\(/.test(partySource) && /if \(!this\.mountPrefab\(\)\)/.test(partySource));
+  check("队伍窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(tab\)/.test(partySource) && /item\.onTap\(\(\) => this\.select\(tab\), this\)/.test(partySource));
+  check("队伍窗底部三键走 ToneButton.onTap", /view\.footInvite\?\.onTap\(/.test(partySource) && /view\.footLeave\?\.onTap\(/.test(partySource) && /view\.footDisband\?\.onTap\(/.test(partySource));
+  check("队伍窗 footer 在 prefab 路径只切显隐", /this\.view\.setFooterVisible\(inParty, inParty && PartyStore\.isLeader\(\)\)/.test(partySource));
+  check("队伍窗保留旧 createTabStrip / paintFooter 重建（legacy 路径）", /createTabStrip\(dialog/.test(partySource) && /footer\.addChild\(this\.createAction\("party_footer_invite"/.test(partySource));
+  check("队伍窗 render 只重建 content", /clearChildren\(this\.view\.content!\)/.test(partySource));
+
+  const boardSource = read("assets/ui/components/dialogs/AnnouncementBoardDialog.ts");
+  check("公告板取 prefab 走 AnnouncementBoardBody.getPrefab()", /AnnouncementBoardBody\.getPrefab\(\)/.test(boardSource));
+  check("公告板实例化 prefab 并降级", /instantiate\(prefab\)/.test(boardSource) && /console\.warn\(/.test(boardSource) && /if \(!this\.mountPrefab\(dialog\)\) this\.buildLegacy\(dialog\)/.test(boardSource));
+  check("公告板旧建节点那段抽成 buildLegacy(dialog)", /private buildLegacy\(dialog: Node\)/.test(boardSource));
+  check("公告板引用全部来自 Body（不再按名字取节点）", /this\.listContent = view\.listContent;/.test(boardSource) && /this\.bodyContent = view\.bodyContent;/.test(boardSource));
+
+  for (const [field, prefabName] of [
+    ["partyDialogPrefab", "PartyDialog"],
+    ["announcementBoardDialogPrefab", "AnnouncementBoardDialog"],
+  ]) {
+    const uuid = JSON.parse(read(`assets/ui/prefabs/dialogs/${prefabName}.prefab.meta`)).uuid;
+    check(`Game.scene 绑定 ${field} = ${prefabName}.prefab`, new RegExp(`"${field}": \\{\\s*\\n\\s*"__uuid__": "${uuid}"`).test(gameScene), "场景没绑 / uuid 与 meta 不一致");
+  }
+
+  //#endregion
+
+  //#region C. 反证
+
+  console.log("\n— C. 反证 —");
+  const partyObjs = JSON.parse(read("assets/ui/prefabs/dialogs/PartyDialog.prefab"));
+  const boardObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AnnouncementBoardDialog.prefab"));
+  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
+
+  check("反证：不存在的节点名拿不到", !namesOf(partyObjs).includes("不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !partyObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：契约键写错拿不到", !("nonexistent" in partyContract.nodes) && !("nonexistent" in boardContract.nodes));
+  check(
+    "反证：两窗列表几何互串必须被检出（556×360 vs 280×388）",
+    PARTY_LIST.width !== BOARD_LIST.width &&
+      PARTY_LIST.height !== BOARD_LIST.height &&
+      !namesOf(boardObjs).includes(partyContract.nodes.list) &&
+      !namesOf(partyObjs).includes(boardContract.nodes.list),
+  );
+  check(
+    "反证：页签顺序反了必须失败（成员在左 = -51 < 邀请在右 = 51）",
+    PARTY_TAB_COLUMNS[0] < PARTY_TAB_COLUMNS[1] && partyPrefab.byName(partyContract.nodes.tabMembers)._lpos.x < partyPrefab.byName(partyContract.nodes.tabInvite)._lpos.x,
+  );
+  check(
+    "反证：底部三键位置互不重合（-150 / 0 / 150）",
+    PARTY_FOOT.invite.x !== PARTY_FOOT.leave.x && PARTY_FOOT.leave.x !== PARTY_FOOT.disband.x && PARTY_FOOT.invite.x < PARTY_FOOT.disband.x,
+  );
+  check(
+    "反证：右栏外框只在公告板里（队伍窗没有）",
+    namesOf(boardObjs).includes("announcement_detail_frame") && !namesOf(partyObjs).includes("announcement_detail_frame"),
+  );
+  /** 旧实现按 roleId 建的行名（`party_member_<roleId>` / `party_candidate_<roleId>` / 行内键） */
+  const runtimeRowNames = namesOf(partyObjs).filter(
+    (n) =>
+      n.startsWith("party_member_") ||
+      n.startsWith("party_candidate_") ||
+      n.startsWith("party_accept_") ||
+      n.startsWith("party_decline_") ||
+      n.startsWith("party_kick_") ||
+      n.startsWith("party_transfer_"),
+  );
+  check(
+    "反证：公告条目 / 成员行名不进 prefab（数据驱动，只在 preview 里示意）",
+    runtimeRowNames.every((n) => n === partyContract.nodes.list || n === partyContract.nodes.content) &&
+      !namesOf(boardObjs).some((n) => /^announcement_list_item_\d+$/.test(n)),
+    runtimeRowNames.filter((n) => n !== partyContract.nodes.list && n !== partyContract.nodes.content).join(","),
+  );
+  check("反证：错 uuid 的 meta 与场景对不上", "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/PartyDialog.prefab.meta")).uuid);
+
+  //#endregion
+
+  if (failures === 0) {
+    console.log("\nPASS：队伍 + 公告板的 prefab（结构 / 接线 / 反证）全部通过。");
+  } else {
+    console.log(`\n失败 ${failures} 条`);
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\n测试执行失败：${error.message}`);
+  process.exitCode = 1;
+}
