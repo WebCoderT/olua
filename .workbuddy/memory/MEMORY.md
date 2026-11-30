@@ -74,7 +74,8 @@
 - **合并 PR 后必须补推**：`gh pr merge` 只改 GitHub → 本地 `pull --ff-only` → `git push origin master`；
   `--delete-branch` 也不会删 Gitee 的分支，补 `git push gitee --delete <branch>`。
 - 一致性核对：比对 `git ls-remote origin` 与 `gitee` 的 `refs/heads|tags`。**别用 `--mirror` 对齐**（会推 `refs/remotes/*`）。
-  新分支/tag 用 `--all --prune` / `--tags`；tag 已配 `remote.origin.push` 自动跟推。
+  **别配 `remote.origin.push` 塞 tag refspec**：一旦有值，不带参数的 `git push` 只推它列的 refspec，分支永远不推（实测踩到，
+  表现是「刚提交却 up-to-date」）。tag 用 `push.followTags=true`（附注 tag 跟推）或显式 `git push --tags`。
 
 ## 素材 / 部署
 - 「素材缺图」只看三处：DB 9 张带 icon 的表 · `images.ts` 62 条 · `audit-resource-refs.cjs`；`verify` 红只是清单过期（#1025）。
