@@ -305,6 +305,21 @@ function main() {
     autoBattleSrc.includes("static registerStaticObstacle(") && !autoBattleSrc.includes("registerNpcObstacle"),
     "寻路障碍登记已泛化（NPC 与传送点同一个列表，不再叫 NPC 专属）",
   );
+  // 静态层（ensureGrid 建网格时烙的那批）也要有门：否则「建网格那一刻」与「每次重算」两张表不一致，
+  // 表现为传送落点吸附 / 首帧寻路能穿门
+  // 注意：`readStaticObstacles` 的签名带 `{ rects: ...; polys: ... }` 返回类型字面量，
+  // bodyOf 会切到类型上（老坑），这里按两个稳定标记切
+  const staticObstacles = sliceOf(autoBattleSrc, "private static readStaticObstacles(", "/** 放弃当前目标");
+  check(staticObstacles.length > 0, "切到 readStaticObstacles 方法体", `${staticObstacles.length} 字符`);
+  check(staticObstacles.includes("layout?.teleports.forEach("), "静态网格也烙传送点（与 NPC 同一条占位盒逻辑）");
+  check(
+    staticObstacles.includes("if (!point.src) return;"),
+    "素材为空的放置不烙占位（与 spawnTeleports 跳过空 src 同一判据，没有隐形墙）",
+  );
+  check(
+    staticObstacles.includes("stampPoint(point)") && staticObstacles.includes("layout?.npcs.forEach(stampPoint)"),
+    "NPC 与门共用同一个 stampPoint（尺寸/偏移只有一处）",
+  );
 
   const partsSrc = read(path.join(PROJECT_ROOT, "assets/ui/helpers/parts/monster-parts.ts"));
   const teleportNode = bodyOf(partsSrc, "export function createTeleportNode(");
@@ -484,7 +499,7 @@ function main() {
     "有落点用落点、没有才回该图复活点",
   );
 
-  finish("✅ 地图传送点：22 条行为 + 62 条守点全部通过");
+  finish("✅ 地图传送点：22 条行为 + 66 条守点全部通过");
 }
 
 main();

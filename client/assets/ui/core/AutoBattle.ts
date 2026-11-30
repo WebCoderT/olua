@@ -678,11 +678,15 @@ export default class AutoBattle {
   }
 
   /**
-   * 读静态障碍（服务端快照里的碰撞多边形 + NPC 点位按估算体型占位）
+   * 读静态障碍（服务端快照里的碰撞多边形 + NPC / 传送点按估算体型占位）
    *
-   * 两样都读快照（#672 / #676 起那是唯一来源）：地图文件里已经没有对象组，
+   * 三样都读快照（#672 / #676 起那是唯一来源）：地图文件里已经没有对象组，
    * 从 TMX 读会得到空数组 —— 表现为「寻路穿墙」，而页面上看起来一切正常。
-   * #1190 起碰撞是多边形（顶点原样交给 PathGrid 烙格），NPC 占位仍是矩形。
+   * #1190 起碰撞是多边形（顶点原样交给 PathGrid 烙格），点位占位仍是矩形。
+   *
+   * 传送点（#1545）与 NPC 同盒、同偏移：`spawnTeleports` 挂的那个碰撞盒就是这个矩形，
+   * 两边差一格都会出现「看得见的框」与「A* 认的挡位」对不上。**素材为空的放置不烙** ——
+   * 没有节点就没有可见的挡位，与 `spawnTeleports` 跳过空 src 的判据保持一致。
    */
   private static readStaticObstacles(): { rects: Rect[]; polys: PolyPoint[][] } {
     const rects: Rect[] = [];
@@ -692,13 +696,19 @@ export default class AutoBattle {
       // 快照里的碰撞多边形已经是世界坐标顶点序列（首尾自动闭合），原样交给 PathGrid
       polys.push(poly.points.map(([x, y]) => ({ x, y })));
     });
-    layout?.npcs.forEach((point) => {
-      // 点位已经是世界坐标（#672）；#1339 起占位盒与 NPC 障碍碰撞盒同形状同位置：
-      // 尺寸/偏移见 configs/autoBattle 的 npcObstacleSize / npcObstacleOffsetY（盒贴脚下、占立绘最下面 60px，中心在点位上方 30px）
+    // 点位占位盒（NPC / 传送点）：#1339 起与障碍碰撞盒同形状同位置，
+    // 尺寸/偏移见 configs/autoBattle 的 npcObstacleSize / npcObstacleOffsetY
+    // （盒贴脚下、占立绘最下面 60px，中心在点位上方 30px）
+    const stampPoint = (point: { x: number; y: number }) => {
       const width = autoBattle.npcObstacleSize.width;
       const height = autoBattle.npcObstacleSize.height;
       const centerY = point.y + autoBattle.npcObstacleOffsetY;
       rects.push(new Rect(point.x - width / 2, centerY - height / 2, width, height));
+    };
+    layout?.npcs.forEach(stampPoint);
+    layout?.teleports.forEach((point) => {
+      if (!point.src) return;
+      stampPoint(point);
     });
     return { rects, polys };
   }

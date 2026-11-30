@@ -33,10 +33,10 @@ export const autoBattle = {
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格，避免自动走位贴墙卡住；快照覆写 */
   clearance: 0,
   /**
-   * NPC 在寻路网格中的占位盒（#1339：与 NPC 障碍碰撞盒同形状同位置；#1342 高度收到 60）
-   * 碰撞盒在 `MapObjectSpawner.NPC_COLLIDER_SIZE / NPC_COLLIDER_OFFSET`（100×60、占立绘最下面 60px），
+   * 地图点位（NPC **与传送点**，#1545）在寻路网格中的占位盒（#1339：与障碍碰撞盒同形状同位置；#1342 高度收到 60）
+   * 碰撞盒在 `MapObjectSpawner.POINT_COLLIDER_SIZE / POINT_COLLIDER_OFFSET`（100×60、占立绘最下面 60px），
    * 这里的摊开中心 = 点位 + (0, `npcObstacleOffsetY`)，两边必须一致 —— 否则调试显示的碰撞框
-   * 与 A* 占位是两个形状，「比对」比对出矛盾。
+   * 与 A* 占位是两个形状，「比对」比对出矛盾。键名带 npc 是历史（#1339 先给 NPC 用），别再改回只服务 NPC。
    */
   npcObstacleSize: new Size(100, 60),
   /** NPC 占位盒中心相对点位（脚下）的纵向偏移（引擎 y 向上，正 = 脚下上方，盒占立绘最下面） */
