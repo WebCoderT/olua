@@ -21,13 +21,18 @@ export const autoBattle = {
   /** 自动移动是否使用跑步速度；快照覆写 */
   moveByRun: false,
   /**
-   * 每一步的距离（像素；#1340 快照覆写）：点击一下 = 移动这么多，
+   * 左键（走）每一步的距离（像素；#1564 快照覆写）：点一下走这么多，
    * 按住则每走满一步接下一步（方向在步边界切换）。
    *
-   * 字段名里的 classic 是历史命名（#1334 曾有「经典 / 连续」两种模式，#1514 起只剩经典走路，
-   * 连续模式已删除）；键名保留是为了不动快照契约，语义就是「每步距离」。
+   * 步长与速度分开：步长只管「一步多远」，一步走多久由 `walkSpeed` 决定。
    */
-  classicStepLength: 0,
+  walkStepLength: 0,
+  /** 右键（跑）每一步的距离（像素；#1564）；与走步长独立 */
+  runStepLength: 0,
+  /** 走路速度（像素/秒；#1564）：鼠标左键 / 键盘 / 摇杆 / 自动寻路的走路档共用 */
+  walkSpeed: 0,
+  /** 跑步速度（像素/秒；#1564）：右键 / Shift / 摇杆推满 / 自动寻路的跑步档共用 */
+  runSpeed: 0,
   /** A* 网格单元边长（像素），越小越贴合障碍、搜索越慢；快照覆写 */
   cellSize: 0,
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格，避免自动走位贴墙卡住；快照覆写 */
@@ -83,7 +88,10 @@ export const autoBattle = {
 export interface AutoBattleTuning {
   maxTargetDistance: number;
   moveByRun: boolean;
-  classicStepLength: number;
+  walkStepLength: number;
+  runStepLength: number;
+  walkSpeed: number;
+  runSpeed: number;
   cellSize: number;
   clearance: number;
   repathInterval: number;
@@ -119,8 +127,11 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   };
   autoBattle.maxTargetDistance = num(params.maxTargetDistance, autoBattle.maxTargetDistance);
   if (typeof params.moveByRun === "boolean") autoBattle.moveByRun = params.moveByRun;
-  // 步长必须 ≥ 1（0 会让「每步固定距离」失去意义，一步都走不完）
-  autoBattle.classicStepLength = rate(params.classicStepLength, autoBattle.classicStepLength);
+  // 走 / 跑步长与速度（#1564）：必须 ≥ 1（步长 0 = 一步都走不完；速度 0 = 迈不动）
+  autoBattle.walkStepLength = rate(params.walkStepLength, autoBattle.walkStepLength);
+  autoBattle.runStepLength = rate(params.runStepLength, autoBattle.runStepLength);
+  autoBattle.walkSpeed = rate(params.walkSpeed, autoBattle.walkSpeed);
+  autoBattle.runSpeed = rate(params.runSpeed, autoBattle.runSpeed);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
   autoBattle.cellSize = rate(params.cellSize, autoBattle.cellSize);
   autoBattle.clearance = num(params.clearance, autoBattle.clearance);

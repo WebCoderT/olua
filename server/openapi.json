@@ -13614,7 +13614,7 @@
     },
     "/admin/runtime-params": {
       "get": {
-        "description": "三个分组一起返回（**单行配置，没有分页**）：\n\n- `drop`：掉落物手感（拾取半径 / 散落间距 / 应答超时 / 满包提示间隔）—— 服务端只下发不消费；\n- `autoBattle`：自动战斗与寻路（目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n- `guild`：帮会规则门槛（名字长度 / 公告长度 / 申请留言长度）—— **服务端校验读它**。\n\n缺键回落出厂值（配置快照），所以新增参数不需要迁移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "三个分组一起返回（**单行配置，没有分页**）：\n\n- `drop`：掉落物手感（拾取半径 / 散落间距 / 应答超时 / 满包提示间隔）—— 服务端只下发不消费；\n- `autoBattle`：自动战斗与寻路（走 / 跑步长与速度 / 目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n- `guild`：帮会规则门槛（名字长度 / 公告长度 / 申请留言长度）—— **服务端校验读它**。\n\n新增参数由启动迁移补齐存量库（`database.service` 的 JSON 键迁移，幂等），缺键启动自检会点名。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRuntimeParams.get",
         "parameters": [],
         "responses": {
@@ -32835,10 +32835,25 @@
             "description": "自动移动是否使用跑步速度",
             "example": true
           },
-          "classicStepLength": {
+          "walkStepLength": {
             "type": "number",
-            "description": "每一步的距离（像素）：点击一下走一步，按住连续走步",
+            "description": "左键（走）每一步的距离（像素）：点击一下走一步，按住连续走步",
             "example": 100
+          },
+          "runStepLength": {
+            "type": "number",
+            "description": "右键（跑）每一步的距离（像素）：与走步长独立",
+            "example": 100
+          },
+          "walkSpeed": {
+            "type": "number",
+            "description": "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度",
+            "example": 64
+          },
+          "runSpeed": {
+            "type": "number",
+            "description": "跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位",
+            "example": 128
           },
           "cellSize": {
             "type": "number",
@@ -32899,7 +32914,10 @@
         "required": [
           "maxTargetDistance",
           "moveByRun",
-          "classicStepLength",
+          "walkStepLength",
+          "runStepLength",
+          "walkSpeed",
+          "runSpeed",
           "cellSize",
           "clearance",
           "repathInterval",
@@ -33592,9 +33610,21 @@
             "type": "boolean",
             "description": "自动移动是否使用跑步速度"
           },
-          "classicStepLength": {
+          "walkStepLength": {
             "type": "number",
-            "description": "每一步的距离（像素）：点击一下走一步，按住连续走步"
+            "description": "左键（走）每一步的距离（像素）"
+          },
+          "runStepLength": {
+            "type": "number",
+            "description": "右键（跑）每一步的距离（像素）"
+          },
+          "walkSpeed": {
+            "type": "number",
+            "description": "走路速度（像素/秒）"
+          },
+          "runSpeed": {
+            "type": "number",
+            "description": "跑步速度（像素/秒）"
           },
           "cellSize": {
             "type": "number",

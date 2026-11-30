@@ -3,10 +3,20 @@ import { directions } from "./animation";
 import { NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, RoleOccupationInfo, SEX } from "../types/role";
 import { Size, Vec2 } from "cc";
 
-/** 角色移动速度-全局 */
-export const ROLE_WALK_SPEED = 2;
-/** 角色跑动速度-全局 */
-export const ROLE_RUN_SPEED = 4;
+/**
+ * Box2D 物理世界与像素的换算（PTM = 32 像素 / 米）
+ *
+ * 刚体速度的单位是「米/秒」，而运营配的走 / 跑速度是「像素/秒」（`autoBattle.walkSpeed` /
+ * `runSpeed`，#1564），换算只在这一处做。引擎 2D 物理的默认 `ptmRatio` 就是 32，
+ * 项目没有在场景里改过它 —— 真改了这里必须同步，否则所有移动速度会整体缩放。
+ */
+export const PHYSICS_PTM_RATIO = 32;
+
+/**
+ * 角色移动速度不在这里写死（#1564）：走 / 跑两档由运营在管理端「运行时参数」配，
+ * 随快照 `runtimeParams.autoBattle` 下发（`walkSpeed` / `runSpeed`，像素/秒）。
+ * 换算见 `PHYSICS_PTM_RATIO`，消费点在 `RoleDisplay.updateWorldPosition`。
+ */
 
 /**
  * 角色体型与碰撞盒（显示与物理共用）
