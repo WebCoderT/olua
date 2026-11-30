@@ -427,6 +427,41 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572）
+
+弹窗分三层，**别把壳复制第二份**：
+
+| 层 | 谁提供 | 说明 |
+|---|---|---|
+| 外壳（底板 / 标题 / 眉题 / 关闭键 / 拖拽柄） | `DialogFrame.prefab` + `DialogFrame` 组件 | `GameUiHelper.createDialog` 实例化，代码只写文案与尺寸 |
+| 页脚（分隔线 + 两端小字） | `DialogFoot.prefab` | `createDialogFoot` |
+| **本体（该弹窗独有的内容层）** | `<弹窗>.prefab` + `<弹窗>Body` 组件 | 静态件是实体节点，代码只填数据 |
+
+本体的固定范式（三个先例：#1490 `MapPreviewBody`、#1517 `RoleInfoBody`、#1572 `WorldMapBody`）：
+
+- 组件：`private static prefab` + `setPrefab/getPrefab`（**Game 场景 start 注入，不走 resources.load**）+
+  `@property` 引用 + `isComplete()`（缺一件就退回旧路径，不许半残 prefab 打开后缺件）。
+- `editor_preview` **必须是根的第一个子节点**（#1494 编辑器会把第一个子节点改名成 prefab 名；
+  #1517 预览块盖住真内容），里面放真 `VectorPlate` 底板 + 标题 / 眉题 / 关闭键 / 短金线 / 页脚 +
+  该弹窗的示意内容；`onLoad` 里 `editorPreview.active = false`。
+- **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
+  `FillRect`（矩形）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边，世界地图卡片）/ `VectorPlate`（底板）/
+  `ToneButton`（按钮）。组件默认值取 `T` token，prefab 里可改。
+- 数据驱动的列表项**不进 prefab**，但可以放一个 **inactive 模板节点**（世界地图的
+  `zone_card_city` / `zone_card`），运行时 `instantiate(template)` + 填文案；克隆后记得 `active = true`。
+- prefab 里刻意隐藏的静态件（比如编辑器里与示意内容重叠的「你在」条）：prefab 存 inactive，
+  运行时 `onLoad` 显形，并在注释里写清为什么。
+- `Game.scene` 绑定 `xxxPrefab` 字段（uuid 必须等于 prefab meta），`Game.start` 逐个
+  `XxxBody.setPrefab(this.xxxPrefab)`；弹窗 `mount()` 里 `instantiate` + `getComponent` + `isComplete`，
+  失败 `console.warn` 后走 `buildLegacy`。
+- 守点（`client/tools/test-*-prefab.cjs`）：根节点是数组第一个 `cc.Node`、`cc.Prefab.data` 与所有
+  `PrefabInfo.root` 指向它、节点 `_prefab` / 组件 `__prefab` 唯一宿主、`editor_preview` 第一子节点、
+  契约节点名（configs 里的 `xxxPrefab.nodes` 是单一真相）、组件 @property 全绑、场景 uuid == meta。
+  **不锁颜色 / 字号 / 坐标精确值**（外观归 prefab）。
+
+已完成：`NpcDialog` / `MapPreviewDialog` / `RoleInfoDialog` / `WardrobeFrame` / `LeaderboardFrame`+
+`LeaderboardRow` / `WorldMapDialog`。其余弹窗的分批清单见 issue #1573。
+
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
 - `client/tools/lib/net-sandbox.cjs`：把 `configs/network` + `types/common` + `ui/utils/net/*` 编成 CommonJS 塞进沙箱，**`XMLHttpRequest` 由测试注入**，返回 `{ Api, HttpError, Session, RoleSync, ApiRoutes, ApiErrorTextKey, RELOGIN_BIZ_CODES, ROLE_SYNC_BIZ_CODES, getText, sys }`。
