@@ -190,7 +190,7 @@ export class MapRepository {
       ["碰撞盒", "SELECT COUNT(1) AS total FROM map_collisions WHERE map_id = ?"],
       ["玩法规则", "SELECT COUNT(1) AS total FROM map_rules WHERE map_id = ?"],
       ["传送点（本图）", "SELECT COUNT(1) AS total FROM map_teleports WHERE map_id = ?"],
-      ["以它为落点的传送点", "SELECT COUNT(1) AS total FROM map_teleports WHERE to_map_id = ?"],
+      ["以它为目标图的传送点", "SELECT COUNT(1) AS total FROM map_teleports WHERE to_map_id = ?"],
       ["副本实例", "SELECT COUNT(1) AS total FROM map_instances WHERE map_id = ?"],
       ["场上怪物", "SELECT COUNT(1) AS total FROM world_monsters WHERE map_id = ?"],
       ["角色位置", "SELECT COUNT(1) AS total FROM role_positions WHERE map_id = ?"],

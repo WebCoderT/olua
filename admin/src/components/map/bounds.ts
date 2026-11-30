@@ -52,7 +52,7 @@ export function outOfBoundsCount(areas: MapSpawnArea[]): number {
  * 所以这里只数个数 —— 与区域的 `outOfBoundsCount` 一起进页面右上角那个红徽标，
  * 于是「图上有个点跑到图外了」不需要打开任何弹窗才会被发现。
  *
- * 传送点的入口点位同样按这张图的尺寸判（落点归**目标图**，不在这张图的口径里）。
+ * 传送点判两处（#1587）：入口与**进门站位**都按这张图的尺寸判；落点归目标图，不在这张图的口径里。
  */
 export function pointsOutOfBounds(detail: {
   npcPoints: MapNpc[];
@@ -61,6 +61,7 @@ export function pointsOutOfBounds(detail: {
 }): number {
   const npc = detail.npcPoints.filter((point) => !point.inBounds).length;
   const revive = detail.revivePoint && !detail.revivePoint.inBounds ? 1 : 0;
-  const teleport = detail.teleports.filter((row) => !row.inBounds).length;
+  // 传送点两处都要数（#1587）：入口越界看不到门，进门站位越界会让对面图的落点被夹回图内
+  const teleport = detail.teleports.filter((row) => !row.inBounds || !row.standInBounds).length;
   return npc + revive + teleport;
 }

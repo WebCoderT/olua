@@ -9,6 +9,7 @@ import {
   SPAWN_AREA_LIMITS,
 } from "../../common/constants/map-config";
 import { BizException } from "../../common/errors/biz.exception";
+import { TELEPORT_STAND_BACK_OFFSET, TELEPORT_STAND_OFFSET } from "../../common/constants/teleport";
 import { parseMonitorEvent, parseMonitorSnapshot } from "../../common/map-monitor";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import {
@@ -341,12 +342,17 @@ export class MapService {
     // 所以每张图都会带上三项（客户端不需要区分「没配过」与「配成默认值」）
     const rulesOf = new Map(this.mapRules.list().map((row) => [row.map_id, mapRulesOf(row)]));
     // 传送点（#1502）：放置与模板各读一次，按图 / 按 id 索引 —— 地图几百张，逐图查是 N+1。
-    // 模板只为摊平外观（素材 / 光效 / 缩放偏移），客户端不认得 `teleports` 这张表
+    // 模板只为摊平外观（素材 / 光效 / 缩放偏移），客户端不认得 `teleports` 这张表。
+    // `pairOf` 是 #1587 的落点反查：A→B 的落点 = B 图「通向 A」那扇门的进门站位，
+    // 全表只读一次就能给每条放置找到回程门（键 = 所在图 + 目标图，唯一索引兜底至多一条）
+    const placements = this.mapTeleports.listAll();
     const placementsOf = new Map<string, MapTeleportRow[]>();
-    for (const placement of this.mapTeleports.listAll()) {
+    const pairOf = new Map<string, MapTeleportRow>();
+    for (const placement of placements) {
       const list = placementsOf.get(placement.map_id);
       if (list) list.push(placement);
       else placementsOf.set(placement.map_id, [placement]);
+      pairOf.set(pairKey(placement.map_id, placement.to_map_id), placement);
     }
     const templates = new Map(this.teleports.listAll().map((row) => [row.id, row]));
     return this.maps.listAll().map((row) => {
@@ -364,8 +370,15 @@ export class MapService {
         spawnAreas: this.spawnAreas.listByMap(row.map_id).map((area) => this.spawnAreaPointDtoOf(area)),
         collisions: this.collisions.listByMap(row.map_id).map((box) => this.collisionPolygonDtoOf(box)),
         // #1502：传送点（模板被删这种脏数据直接丢掉，不下发「没有外观」的空行）
+        // #1587：落点现算 —— 目标图那扇回程门的进门站位，没有回程门时退复活点 / 图心
         teleports: (placementsOf.get(row.map_id) ?? [])
-          .map((placement) => this.configTeleportDtoOf(placement, templates.get(placement.teleport_id)))
+          .map((placement) =>
+            this.configTeleportDtoOf(
+              placement,
+              templates.get(placement.teleport_id),
+              pairOf.get(pairKey(placement.to_map_id, placement.map_id)) ?? null,
+            ),
+          )
           .filter((dto): dto is MapConfigTeleportDto => dto !== null),
         // 只进「客户端要预判」的三项（#812 / docs/20 §12 第 10 条）：
         // 倍率一律不进 —— 客户端算的经验与服务端给的迟早会漂
@@ -917,7 +930,11 @@ export class MapService {
     detail.npcPoints = npcPoints;
     detail.revivePoint = this.revivePointOf(row, mapPixel);
     detail.collisions = collisions;
-    detail.teleports = this.mapTeleports.listByMap(id).map((row) => this.teleportDtoOf(row, mapPixel));
+    detail.teleports = this.mapTeleports
+      .listByMap(id)
+      .map((row) =>
+        this.teleportDtoOf(row, mapPixel, this.mapTeleports.findByPair(row.to_map_id, id)),
+      );
     detail.worldMonsters = worldMonsters;
     detail.sources = this.sources();
     return detail;
@@ -1466,9 +1483,17 @@ export class MapService {
    * 模板找不到（正常路径删不掉 —— 还有放置引用时删会 409 `TELEPORT_IN_USE`；只有手改库
    * 才会出现）返回 `null`：宁可少画一个门，也不下发一条「素材去哪了」的空行 ——
    * 客户端拿到 `src = ""` 只会静默不画，查起来反而不如在快照里就没有这一条。
+   *
+   * `back` 是目标图里「通向本图」的那扇门（#1587）：`toX / toY` 由它派生，
+   * 客户端字段名不变，拿到的永远是「从那扇门进来站哪」。
    */
-  private configTeleportDtoOf(placement: MapTeleportRow, template: TeleportRow | undefined): MapConfigTeleportDto | null {
+  private configTeleportDtoOf(
+    placement: MapTeleportRow,
+    template: TeleportRow | undefined,
+    back: MapTeleportRow | null,
+  ): MapConfigTeleportDto | null {
     if (!template) return null;
+    const landing = this.landingOf(placement.to_map_id, back);
     return {
       id: placement.id,
       teleportId: placement.teleport_id,
@@ -1476,8 +1501,8 @@ export class MapService {
       x: placement.x,
       y: placement.y,
       toMapId: placement.to_map_id,
-      toX: placement.to_x,
-      toY: placement.to_y,
+      toX: landing.x,
+      toY: landing.y,
       src: template.src,
       effect: template.effect,
       scaleX: template.scale_x,
@@ -1490,16 +1515,18 @@ export class MapService {
   //#region 传送点放置（#1472：模板是「外观」，这里才是「哪张图的哪一点通向哪里」）
 
   /**
-   * 在地图上放一处传送点
+   * 在地图上放一扇门
    *
-   * 四道校验：图有几何 / 模板存在 / 目标图存在 / 入口与落点都在各自图内。
-   * 「同一套模板在这张图摆几个」不拦 —— 主城南门北门用同一套素材是常态。
+   * 五道校验：图有几何 / 模板存在 / 目标图存在 / 入口在图内 / **这对图之间还没有门**。
+   * 「同一套模板在这张图摆几个」不拦 —— 主城南门北门用同一套素材是常态；
+   * 但「一对图两扇门」要拦（#1587）：落点靠反查唯一那一扇，多了就没法确定落哪。
    */
   createMapTeleport(mapId: string, dto: CreateMapTeleportDto, actor: AuthenticatedUser): MapTeleportDto {
     const { mapPixel } = this.requireDrawableMap(mapId);
     const template = this.requireTeleportTemplate(dto.teleportId);
-    const landing = this.requireLandingInBounds(dto.toMapId, { x: dto.toX, y: dto.toY });
     const point = this.requirePointInBounds(mapPixel, { cx: dto.x, cy: dto.y }, "传送点");
+    this.requirePairFree(mapId, dto.toMapId, null);
+    const stand = this.standOf(mapPixel, point, dto, null);
 
     const created = this.mapTeleports.insert({
       map_id: mapId,
@@ -1509,21 +1536,21 @@ export class MapService {
       x: point.cx,
       y: point.cy,
       to_map_id: dto.toMapId,
-      to_x: landing.cx,
-      to_y: landing.cy,
+      land_x: stand.cx,
+      land_y: stand.cy,
       updated_at: Date.now(),
     });
     this.logger.log(
       `地图 ${mapId} 新增传送点 #${created.id}：模板 ${template.id}（${template.label}）` +
-        ` @ (${point.cx}, ${point.cy}) → ${dto.toMapId} (${landing.cx}, ${landing.cy})（by ${actor.username}）`,
+        ` @ (${point.cx}, ${point.cy}) → ${dto.toMapId}，进门站位 (${stand.cx}, ${stand.cy})（by ${actor.username}）`,
     );
-    return this.teleportDtoOf(created, mapPixel);
+    return this.teleportDtoOf(created, mapPixel, this.mapTeleports.findByPair(dto.toMapId, mapId));
   }
 
   /**
    * 改一处传送点（整份覆盖）
    *
-   * 换模板、改显示名、挪位置、换目标图都是同一次动作 —— 画布上拖动走的也是它。
+   * 换模板、改显示名、挪位置、换目标图、拖进门站位都是同一次动作 —— 画布上拖动走的也是它。
    */
   updateMapTeleport(
     mapId: string,
@@ -1535,8 +1562,10 @@ export class MapService {
     const before = this.requireMapTeleport(mapId, teleportRowId);
     const template = this.requireTeleportTemplate(dto.teleportId ?? before.teleport_id);
     const toMapId = dto.toMapId ?? before.to_map_id;
-    const landing = this.requireLandingInBounds(toMapId, { x: dto.toX ?? before.to_x, y: dto.toY ?? before.to_y });
+    this.requirePairFree(mapId, toMapId, before.id);
     const point = this.requirePointInBounds(mapPixel, { cx: dto.x ?? before.x, cy: dto.y ?? before.y }, "传送点");
+    // 没传站位就保持原值：门挪了位置不自动带着站位走（运营拖过的手感不能被一次改名冲掉）
+    const stand = this.standOf(mapPixel, point, dto, { cx: before.land_x, cy: before.land_y });
 
     this.mapTeleports.update({
       ...before,
@@ -1546,14 +1575,16 @@ export class MapService {
       x: point.cx,
       y: point.cy,
       to_map_id: toMapId,
-      to_x: landing.cx,
-      to_y: landing.cy,
+      land_x: stand.cx,
+      land_y: stand.cy,
       updated_at: Date.now(),
     });
-    this.logger.log(`地图 ${mapId} 传送点 #${teleportRowId} 已更新 → ${toMapId} (${landing.cx}, ${landing.cy})（by ${actor.username}）`);
+    this.logger.log(
+      `地图 ${mapId} 传送点 #${teleportRowId} 已更新 → ${toMapId}，进门站位 (${stand.cx}, ${stand.cy})（by ${actor.username}）`,
+    );
     const updated = this.mapTeleports.findById(teleportRowId);
     if (!updated) throw new Error(`传送点 #${teleportRowId} 刚更新却读不回来，库状态异常`);
-    return this.teleportDtoOf(updated, mapPixel);
+    return this.teleportDtoOf(updated, mapPixel, this.mapTeleports.findByPair(toMapId, mapId));
   }
 
   /** 删一处传送点（客户端下次进图就没有这个圈了；已经在图里的人要换图才生效） */
@@ -1569,11 +1600,82 @@ export class MapService {
    *
    * 写入时入口已经被 `requirePointInBounds` 挡过，所以新写的行必然在图内；这里再判一次是为了
    * **存量行**：换 TMX 换到更小的图之后，老坐标会落到图外 —— 与 NPC 点位同一个处理（画布画红虚线 + 徽标计数）。
+   * 进门站位同理（`standInBounds`）。
    */
-  private teleportDtoOf(row: MapTeleportRow, mapPixel: MapPixelSize): MapTeleportDto {
+  private teleportDtoOf(row: MapTeleportRow, mapPixel: MapPixelSize, back: MapTeleportRow | null): MapTeleportDto {
     const dto = MapTeleportDto.from(row);
     dto.inBounds = pointInBounds({ cx: row.x, cy: row.y }, mapPixel);
+    dto.standInBounds = pointInBounds({ cx: row.land_x, cy: row.land_y }, mapPixel);
+    const landing = this.landingOf(row.to_map_id, back);
+    dto.toX = landing.x;
+    dto.toY = landing.y;
+    dto.landingFrom = landing.from;
+    dto.backTeleportId = back ? back.id : null;
     return dto;
+  }
+
+  /**
+   * 落点从哪来（#1587）：目标图那扇回程门的进门站位 → 目标图复活点 → 图心
+   *
+   * 单边先建（对面还没门）时 `back` 为 null：落点退到复活点，运营在列表里能看到
+   * 「缺回程门」的标；连复活点都没设的图（新导入）才退图心 —— 三级都不改任何存量行为，
+   * 只是把「没有回程门」这件事从「落点乱填」变成「有明确兜底 + 有提示」。
+   */
+  private landingOf(
+    toMapId: string,
+    back: MapTeleportRow | null,
+  ): { x: number; y: number; from: "pair" | "revive" | "center" } {
+    if (back) return { x: back.land_x, y: back.land_y, from: "pair" };
+    const target = this.maps.getById(toMapId);
+    if (target && target.revive_cx !== null && target.revive_cy !== null) {
+      return { x: target.revive_cx, y: target.revive_cy, from: "revive" };
+    }
+    const box = target ? this.sizeOf(target) : EMPTY_MAP_PIXEL_SIZE;
+    return { x: box.width / 2, y: -box.height / 2, from: "center" };
+  }
+
+  /**
+   * 取 / 校验进门站位
+   *
+   * - 请求里 x 与 y 都给 → 按本图边界校验（与入口同一口径）；
+   * - 都没给 → 新建按门位置给默认值，编辑保持原值（`fallback`）；
+   * - 只给一个 → 视为「没给」：半个坐标没有意义，按默认值走，避免落成一个 (x, 0) 的怪点。
+   */
+  private standOf(
+    mapPixel: MapPixelSize,
+    point: { cx: number; cy: number },
+    dto: { landX?: number; landY?: number },
+    fallback: { cx: number; cy: number } | null,
+  ): { cx: number; cy: number } {
+    if (dto.landX !== undefined && dto.landY !== undefined) {
+      return this.requirePointInBounds(mapPixel, { cx: dto.landX, cy: dto.landY }, "进门站位");
+    }
+    return fallback ?? this.defaultStand(mapPixel, point);
+  }
+
+  /**
+   * 默认进门站位：门下方 `TELEPORT_STAND_OFFSET`，放不下就翻到门后
+   *
+   * 门脚下正中有 100×60 的挡位盒（从脚底往上 60），角色落在那里会被物理推开 ——
+   * 所以默认值一定站在盒子外，运营再按实际地形拖。
+   */
+  private defaultStand(mapPixel: MapPixelSize, point: { cx: number; cy: number }): { cx: number; cy: number } {
+    const down = round2(point.cy - TELEPORT_STAND_OFFSET);
+    if (down >= -mapPixel.height) return { cx: point.cx, cy: down };
+    const up = round2(point.cy + TELEPORT_STAND_BACK_OFFSET);
+    if (up <= 0) return { cx: point.cx, cy: up };
+    return { cx: point.cx, cy: point.cy };
+  }
+
+  /** 这对图之间还没放过门（#1587：一对图只允许一扇，落点才能反查唯一） */
+  private requirePairFree(mapId: string, toMapId: string, selfId: number | null): void {
+    const existing = this.mapTeleports.findByPair(mapId, toMapId);
+    if (!existing || existing.id === selfId) return;
+    throw new BizException(
+      BizCode.PARAM_INVALID,
+      `${mapId} 已经有一扇通向 ${toMapId} 的门（#${existing.id}「${existing.label}」）—— ` +
+        `一对地图之间只放一扇，落点才能唯一对上；要换位置就改那一扇`,
+    );
   }
 
   /** 模板必须在 teleports 表里（#1472：先建模板，再摆到图上） */
@@ -1588,24 +1690,15 @@ export class MapService {
     return template;
   }
 
-  /** 取一处放置，且必须属于路径里那张图（防止拿 A 图的 id 去改 B 图） */
+  /**
+   * 取一处放置，且必须属于路径里那张图（防止拿 A 图的 id 去改 B 图）
+   */
   private requireMapTeleport(mapId: string, teleportRowId: number): MapTeleportRow {
     const row = this.mapTeleports.findById(teleportRowId);
     if (!row || row.map_id !== mapId) {
       throw BizException.notFound(BizCode.MAP_TELEPORT_NOT_FOUND, `地图 ${mapId} 没有传送点 #${teleportRowId}`);
     }
     return row;
-  }
-
-  /**
-   * 落点必须在**目标图**内
-   *
-   * 目标图与所在图可以是两张不同尺寸的图，所以这里单独取目标图的几何再判一次 ——
-   * 「入口在图内、落点在图外」是最容易犯的错，客户端传过去会直接掉进虚空。
-   */
-  private requireLandingInBounds(mapId: string, point: { x: number; y: number }): { cx: number; cy: number } {
-    const { mapPixel } = this.requireDrawableMap(mapId);
-    return this.requirePointInBounds(mapPixel, { cx: point.x, cy: point.y }, "目标图落点");
   }
 
   //#endregion
@@ -1967,7 +2060,7 @@ export class MapService {
         label: "传送点（服务端整理后）",
         origin: "db",
         ref: "map_teleports 表",
-        note: "在地图页上点放（#1472）；外观（素材 / 光效 / 缩放）取自「传送点管理」的模板（teleports 表），这里只配「本图哪一点通向哪张图的哪个落点」。客户端下次进图生效。",
+        note: "在地图页上点放（#1472）；外观（素材 / 光效 / 缩放）取自「传送点管理」的模板（teleports 表）。这里配「本图哪一点通向哪张图」，以及这扇门的**进门站位**（从别处进来站哪，#1587）；落点不在这里配 —— A→B 的落点恒等于 B 图那扇回程门的进门站位。客户端下次进图生效。",
       },
       {
         section: "revivePoint",
@@ -1995,6 +2088,16 @@ export class MapService {
  */
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * 「一对图」在 Map 里的键（#1587）
+ *
+ * `map_id` 与 `to_map_id` 都是运营可填的字符串，用 `\u0000` 分隔而不是 `|` 或 `:` ——
+ * 那两个字符本身可能在 id 里出现（`00000`、`dungeon:1`），拼出来的键会撞。
+ */
+function pairKey(mapId: string, toMapId: string): string {
+  return `${mapId}\u0000${toMapId}`;
 }
 
 /**

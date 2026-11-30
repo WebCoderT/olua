@@ -417,10 +417,10 @@ export class MapConfigTeleportDto {
   @ApiProperty({ description: "目标图 id（踩上去要去的那张图）" })
   toMapId: string;
 
-  @ApiProperty({ description: "落点世界坐标 x" })
+  @ApiProperty({ description: "落点世界坐标 x（= 目标图那扇回程门的进门站位，服务端派生）" })
   toX: number;
 
-  @ApiProperty({ description: "落点世界坐标 y" })
+  @ApiProperty({ description: "落点世界坐标 y（同上；没有回程门时退目标图复活点 / 图心）" })
   toY: number;
 
   @ApiProperty({ description: "素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）" })
@@ -1376,8 +1376,15 @@ export class MapDeletedDto {
  * 地图上的一处传送点（放置）
  *
  * 是「模板 + 放置」两层里的第二层：`teleportId` 指向 `teleports` 模板（素材 / 光效 /
- * 缩放都在模板上），本行只描述**位置与去向** —— 本图坐标、目标图、落点。
- * 显示名可以覆盖模板名（同一套素材在东门叫「东门」、在西门叫「西门」）。
+ * 缩放都在模板上），本行只描述**位置与去向** —— 本图坐标、目标图、进门站位。
+ *
+ * ## 落点是派生的（#1587）
+ *
+ * `toX / toY` **不是这一行存的字段**，而是「目标图里通向本图的那扇门」的 `landX / landY`。
+ * 所以：
+ * - 改对面那扇门的位置或它的进门站位，这里的 `toX / toY` 立刻跟着变；
+ * - 没有回程门（单边先建）时退到目标图复活点（`landingFrom = "revive"`），再退图心（`"center"`）；
+ * - 页面上要把 `landingFrom` 讲出来，否则运营会以为落点是随手填的。
  */
 export class MapTeleportDto {
   @ApiProperty({ description: "放置 id（自增主键）" })
@@ -1401,11 +1408,26 @@ export class MapTeleportDto {
   @ApiProperty({ description: "目标图的 mapId" })
   toMapId: string;
 
-  @ApiProperty({ description: "落点世界坐标 x" })
+  @ApiProperty({ description: "进门站位世界坐标 x（从别处传到这扇门时玩家站这里）" })
+  landX: number;
+
+  @ApiProperty({ description: "进门站位世界坐标 y" })
+  landY: number;
+
+  @ApiProperty({ description: "本图去目标图的落点世界坐标 x（= 目标图回程门的 landX，派生值）" })
   toX: number;
 
-  @ApiProperty({ description: "落点世界坐标 y" })
+  @ApiProperty({ description: "落点世界坐标 y（= 目标图回程门的 landY，派生值）" })
   toY: number;
+
+  @ApiProperty({
+    description: "落点从哪来：pair = 目标图回程门的进门站位；revive = 没有回程门，暂用目标图复活点；center = 连复活点都没有，用图心",
+    enum: ["pair", "revive", "center"],
+  })
+  landingFrom: "pair" | "revive" | "center";
+
+  @ApiProperty({ description: "目标图那扇回程门的放置 id（没有回程门时为 null）", type: Number, nullable: true })
+  backTeleportId: number | null;
 
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
@@ -1414,6 +1436,9 @@ export class MapTeleportDto {
     description: "入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）",
   })
   inBounds: boolean;
+
+  @ApiProperty({ description: "进门站位是否在本图内（同上：兜换小图之后的存量行）" })
+  standInBounds: boolean;
 
   static from(row: MapTeleportRow): MapTeleportDto {
     const dto = new MapTeleportDto();
@@ -1424,11 +1449,17 @@ export class MapTeleportDto {
     dto.x = row.x;
     dto.y = row.y;
     dto.toMapId = row.to_map_id;
-    dto.toX = row.to_x;
-    dto.toY = row.to_y;
+    dto.landX = row.land_x;
+    dto.landY = row.land_y;
     dto.updatedAt = row.updated_at;
-    // 越界判断要读这张图的几何，静态方法拿不到 —— 由 service 的 teleportDtoOf 覆写
+    // 下面四项都要读别的行 / 这张图的几何，静态方法拿不到 —— 由 service 的 teleportDtoOf 覆写。
+    // 占位值取「没有回程门、落点从图心来」，避免任何调用方拿到 undefined 后静默算错
+    dto.toX = 0;
+    dto.toY = 0;
+    dto.landingFrom = "center";
+    dto.backTeleportId = null;
     dto.inBounds = true;
+    dto.standInBounds = true;
     return dto;
   }
 }
@@ -1468,13 +1499,19 @@ export class CreateMapTeleportDto {
   @MaxLength(64, { message: "目标图最长 64 个字符" })
   toMapId: string;
 
-  @ApiProperty({ description: "落点世界坐标 x" })
-  @IsNumber({}, { message: "落点 x 必须是数字" })
-  toX: number;
+  @ApiPropertyOptional({
+    description:
+      "进门站位世界坐标 x（从别处传到这扇门时玩家站这里；不传 = 门下方、贴底边时翻到门后）。" +
+      "别的图那扇「通向本图」的门，落地用的就是这个点（#1587）",
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "进门站位 x 必须是数字" })
+  landX?: number;
 
-  @ApiProperty({ description: "落点世界坐标 y" })
-  @IsNumber({}, { message: "落点 y 必须是数字" })
-  toY: number;
+  @ApiPropertyOptional({ description: "进门站位世界坐标 y（不传 = 服务端按门位置给默认值）" })
+  @IsOptional()
+  @IsNumber({}, { message: "进门站位 y 必须是数字" })
+  landY?: number;
 }
 
 /** 编辑地图上的一处传送点（部分更新；换模板与挪位置是同一次动作） */
@@ -1508,15 +1545,15 @@ export class UpdateMapTeleportDto {
   @MaxLength(64, { message: "目标图最长 64 个字符" })
   toMapId?: string;
 
-  @ApiPropertyOptional({ description: "落点世界坐标 x（不传则不改）" })
+  @ApiPropertyOptional({ description: "进门站位世界坐标 x（不传则不改）" })
   @IsOptional()
-  @IsNumber({}, { message: "落点 x 必须是数字" })
-  toX?: number;
+  @IsNumber({}, { message: "进门站位 x 必须是数字" })
+  landX?: number;
 
-  @ApiPropertyOptional({ description: "落点世界坐标 y（不传则不改）" })
+  @ApiPropertyOptional({ description: "进门站位世界坐标 y（不传则不改）" })
   @IsOptional()
-  @IsNumber({}, { message: "落点 y 必须是数字" })
-  toY?: number;
+  @IsNumber({}, { message: "进门站位 y 必须是数字" })
+  landY?: number;
 }
 
 /** 删除地图上的一处传送点 */
