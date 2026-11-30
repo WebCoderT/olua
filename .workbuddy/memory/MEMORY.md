@@ -62,6 +62,9 @@
   **补要等节奏、裁不能等**：`refreshSpawnAreas` 到点补、`alignTrim` 每秒只清孤儿/裁到 max。
   地图常驻（启动预加载 + 公共线不回收 + 空房照跑检查点）；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
+- **地图碰撞只认 tile 格子**（#1570，作废 #1190 点绘）：管理端刷格子，多边形由
+  `admin/src/components/map/collisionGrid.ts` 保存时现算、走 `collisions/batch` 的 `replace`（服务端零改动）。
+  **格子索引必须允许为负**（四面围墙画在 `x ≈ -64`）；改那几个纯函数必跑 `make admin-test`（已进 `ci-static` / `test-changed`）。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端引擎坑
