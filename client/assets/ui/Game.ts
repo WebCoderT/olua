@@ -3,6 +3,8 @@ import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
 import AutoFightButton from "./components/hud/AutoFightButton";
+import BottomNavButton from "./components/hud/BottomNavButton";
+import ShortcutKeySlot from "./components/hud/ShortcutKeySlot";
 import RoleInfoBar from "./components/hud/RoleInfoBar";
 import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
@@ -190,6 +192,14 @@ export class Game extends Component {
   /** 自动寻路路线绘制层 prefab（#1632 批 1：只承载节点与 Graphics，点线仍每帧现算） */
   @property({ type: Prefab })
   routeLinePrefab: Prefab | null = null;
+
+  /** 底栏功能入口按钮 prefab（#1632 批 2：七个入口共用一份样式，文案与图标在调用处给） */
+  @property({ type: Prefab })
+  bottomNavButtonPrefab: Prefab | null = null;
+
+  /** 技能快捷键格 prefab（#1632 批 2：五格共用一份样式，图标 / 按键名在调用处给） */
+  @property({ type: Prefab })
+  shortcutKeySlotPrefab: Prefab | null = null;
 
   /**
    * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
@@ -596,6 +606,9 @@ export class Game extends Component {
     AutoFightButton.setPrefab(this.autoFightButtonPrefab);
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
     RouteIndicator.setPrefab(this.routeLinePrefab);
+    // HUD 固定件（#1632 批 2）：底栏功能入口 / 技能快捷键格
+    BottomNavButton.setPrefab(this.bottomNavButtonPrefab);
+    ShortcutKeySlot.setPrefab(this.shortcutKeySlotPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
