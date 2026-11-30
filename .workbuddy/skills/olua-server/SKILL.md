@@ -937,15 +937,14 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
 
 ```bash
 cd server
-env -u NODE_OPTIONS npm run verify           # build + e2e(248) + e2e:roles(110) + e2e:guard(283) + e2e:mail(120) + e2e:account-email(28) + e2e:realtime(50) + e2e:backup(87) + 生成物审计
-env -u NODE_OPTIONS npm run test:e2e:roles   # 只跑角色管理专项（改角色接口时先跑它）
-env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线专项
-env -u NODE_OPTIONS npm run test:e2e:realtime # 只跑实时通道专项（改握手 / 票据 / 心跳时先跑它）
+env -u NODE_OPTIONS npm run verify           # build + 全部 22 套 e2e + 生成物审计（#1529 后只剩 22 套）
+env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线 / 管理端权限专项（最厚的一套，283 条）
+env -u NODE_OPTIONS npm run test:e2e:mail    # 只跑邮件通道专项（假发信器）
 env -u NODE_OPTIONS npm run gen:api          # 改完接口重新产出 openapi.json + 两端接口文件
 ```
 > 改过**数据**之后：管理端「系统信息」页导出 / 导入配置快照（#1518 起没有出厂快照文件，也没有命令行入口）。
 
-**e2e 的写法**（`test/e2e.cjs`、`test/e2e-guard.cjs`、`test/e2e-guild.cjs`）：真实起服务进程 + 真实 HTTP 请求 + **自带内存库**；
+**e2e 的写法**（`test/e2e.cjs`、`test/e2e-guard.cjs`、`test/e2e-zone-roles.cjs`）：真实起服务进程 + 真实 HTTP 请求 + **自带内存库**；
 它们会调 `setupSwagger(app)` 生成**真文档**，用来验「分组 / 权限标注 / 悬空 `$ref`」。
 加接口时**同步加断言** —— 这几套是服务端唯一的行为护栏（没有单测框架）。
 

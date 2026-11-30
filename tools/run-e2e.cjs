@@ -66,7 +66,7 @@ function weightOf(script) {
   return WEIGHT[script] ?? 1;
 }
 
-/** 全部 e2e 套件（脚本名，如 `test:e2e:map`），按名字排序 —— 稳定，切片才可复现 */
+/** 全部 e2e 套件（脚本名，如 `test:e2e:guard`），按名字排序 —— 稳定，切片才可复现 */
 function allSuites() {
   const pkg = JSON.parse(fs.readFileSync(path.join(SERVER, "package.json"), "utf8"));
   return Object.keys(pkg.scripts)

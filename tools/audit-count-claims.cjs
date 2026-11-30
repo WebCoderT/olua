@@ -115,7 +115,7 @@ const countClientTests = () =>
 const countE2eFiles = () =>
   fs.readdirSync(path.join(ROOT, "server", "test")).filter((f) => /^e2e.*\.cjs$/.test(f)).length;
 
-/** `test:e2e` → `e2e`，`test:e2e:map-aoi` → `map-aoi` */
+/** `test:e2e` → `e2e`，`test:e2e:guard` → `guard` */
 const E2E_SCRIPT_PREFIX = "test:e2e";
 const e2eScriptNames = () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, "server", "package.json"), "utf8"));

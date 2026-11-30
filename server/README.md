@@ -494,7 +494,7 @@ cd server && npm run verify          # 编译 + 全套 e2e（清单自动扫 pac
 env -u NODE_OPTIONS npm run verify   # 受限终端里要清掉 NODE_OPTIONS
 ```
 
-改了哪块就优先跑对应那套（改角色接口 → `test:e2e:roles`；改地图 / 刷怪区 → `test:e2e:map`；**改移动 / 寻路 / 位置仲裁 → `test:e2e:map-movement` 与 `test:e2e:map-path`**；改口令 / 审计 / 限流 / 踢下线 → `test:e2e:guard`；改邮件 → `test:e2e:mail`；改屏蔽 / 举报 → `test:e2e:blocks`；改排行榜 → `test:e2e:rank`；改实时通道 → `test:e2e:realtime`），
+改了哪块就优先跑对应那套（改口令 / 审计 / 限流 / 踢下线 / 管理端权限 → `test:e2e:guard`；改邮件 → `test:e2e:mail` 与 `test:e2e:mail-expiry`；改区服 → `test:e2e:zone-*`；改存档迁移 / 乐观锁 → `test:e2e:role-optimistic`、`test:e2e:role-corrupted`；改属性点 / 仓库 → `test:e2e:attr-points`、`test:e2e:warehouse`），
 但**提交前 `npm run verify` 都该过一遍**。
 
 ## 相关文档

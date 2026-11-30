@@ -409,7 +409,7 @@ cd server && npm run verify          # compile + twenty-eight e2e suites + gener
 env -u NODE_OPTIONS npm run verify   # in a restricted terminal clear NODE_OPTIONS
 ```
 
-Prioritize the matching suite for what you changed (character interface → `test:e2e:roles`; maps / spawn areas → `test:e2e:map`; password / audit / limiting / kick-offline → `test:e2e:guard`; mail → `test:e2e:mail`; blocks / reports → `test:e2e:blocks`; leaderboards → `test:e2e:rank`; realtime channel → `test:e2e:realtime`),
+Prioritize the matching suite for what you changed (password / audit / limiting / kick-offline / admin permissions → `test:e2e:guard`; mail → `test:e2e:mail` and `test:e2e:mail-expiry`; zones → `test:e2e:zone-*`; save migration / optimistic locking → `test:e2e:role-optimistic`, `test:e2e:role-corrupted`; attribute points / warehouse → `test:e2e:attr-points`, `test:e2e:warehouse`),
 but **`npm run verify` should pass before committing**.
 
 ## Related docs
