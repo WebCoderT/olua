@@ -1505,31 +1505,31 @@
         "__id__": 39
       },
       {
-        "__id__": 43
+        "__id__": 42
       },
       {
-        "__id__": 47
+        "__id__": 45
       },
       {
-        "__id__": 50
+        "__id__": 48
       },
       {
-        "__id__": 53
-      },
-      {
-        "__id__": 57
+        "__id__": 51
       }
     ],
     "_active": true,
     "_components": [
       {
         "__id__": 38
+      },
+      {
+        "__id__": 59
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 119,
+      "y": 109,
       "z": 0
     },
     "_lrot": {
@@ -1571,7 +1571,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 340,
-      "height": 40
+      "height": 60
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1584,7 +1584,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_plate",
+    "_name": "skill_icon",
     "_objFlags": 0,
     "_parent": {
       "__id__": 37
@@ -1597,15 +1597,12 @@
       },
       {
         "__id__": 41
-      },
-      {
-        "__id__": 42
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": -142,
+      "y": 7,
       "z": 0
     },
     "_lrot": {
@@ -1646,7 +1643,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 340,
+      "width": 40,
       "height": 40
     },
     "_anchorPoint": {
@@ -1659,7 +1656,7 @@
     }
   },
   {
-    "__type__": "cc.Graphics",
+    "__type__": "cc.Sprite",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
@@ -1678,61 +1675,27 @@
       "b": 255,
       "a": 255
     },
-    "_lineWidth": 1,
-    "_strokeColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
+    "_spriteFrame": null,
+    "_type": 0,
+    "_fillType": 0,
+    "_sizeMode": 0,
+    "_fillCenter": {
+      "__type__": "cc.Vec2",
+      "x": 0,
+      "y": 0
     },
-    "_lineJoin": 2,
-    "_lineCap": 0,
-    "_fillColor": {
-      "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
-      "a": 255
-    },
-    "_miterLimit": 10,
+    "_fillStart": 0,
+    "_fillRange": 0,
+    "_isTrimmedMode": true,
+    "_useGrayscale": false,
+    "_atlas": null,
     "__prefab": {
       "__id__": 191
     }
   },
   {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 39
-    },
-    "_enabled": true,
-    "_id": "",
-    "fillColor": {
-      "__type__": "cc.Color",
-      "r": 18,
-      "g": 12,
-      "b": 7,
-      "a": 255
-    },
-    "strokeColor": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 36
-    },
-    "lineWidth": 1,
-    "radius": 2,
-    "__prefab": {
-      "__id__": 192
-    }
-  },
-  {
     "__type__": "cc.Node",
-    "_name": "row_icon",
+    "_name": "skill_name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 37
@@ -1741,19 +1704,16 @@
     "_active": true,
     "_components": [
       {
+        "__id__": 43
+      },
+      {
         "__id__": 44
-      },
-      {
-        "__id__": 45
-      },
-      {
-        "__id__": 46
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -142,
-      "y": 0,
+      "x": -13,
+      "y": 17,
       "z": 0
     },
     "_lrot": {
@@ -1787,15 +1747,15 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 43
+      "__id__": 42
     },
     "_enabled": true,
     "_id": "",
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 40,
-      "height": 40
+      "width": 108,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1803,16 +1763,16 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 193
+      "__id__": 192
     }
   },
   {
-    "__type__": "cc.Graphics",
+    "__type__": "cc.Label",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 43
+      "__id__": 42
     },
     "_enabled": true,
     "_id": "",
@@ -1821,66 +1781,58 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 237,
+      "g": 226,
+      "b": 204,
       "a": 255
     },
-    "_lineWidth": 1,
-    "_strokeColor": {
+    "_string": "烈火剑法 (lv.3)",
+    "_horizontalAlign": 0,
+    "_verticalAlign": 1,
+    "_actualFontSize": 12,
+    "_fontSize": 12,
+    "_fontFamily": "Arial",
+    "_lineHeight": 20,
+    "_overflow": 1,
+    "_enableWrapText": false,
+    "_font": null,
+    "_isSystemFontUsed": true,
+    "_spacingX": 0,
+    "_isItalic": false,
+    "_isBold": false,
+    "_isUnderline": false,
+    "_underlineHeight": 2,
+    "_cacheMode": 0,
+    "_enableOutline": false,
+    "_outlineColor": {
       "__type__": "cc.Color",
       "r": 0,
       "g": 0,
       "b": 0,
       "a": 255
     },
-    "_lineJoin": 2,
-    "_lineCap": 0,
-    "_fillColor": {
+    "_outlineWidth": 2,
+    "_enableShadow": false,
+    "_shadowColor": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 0,
+      "g": 0,
+      "b": 0,
       "a": 255
     },
-    "_miterLimit": 10,
+    "_shadowOffset": {
+      "__type__": "cc.Vec2",
+      "x": 2,
+      "y": 2
+    },
+    "_shadowBlur": 2,
     "__prefab": {
-      "__id__": 194
-    }
-  },
-  {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 43
-    },
-    "_enabled": true,
-    "_id": "",
-    "fillColor": {
-      "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
-    },
-    "strokeColor": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "lineWidth": 1,
-    "radius": 2,
-    "__prefab": {
-      "__id__": 195
+      "__id__": 193
     }
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_name",
+    "_name": "skill_desc",
     "_objFlags": 0,
     "_parent": {
       "__id__": 37
@@ -1889,16 +1841,16 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 48
+        "__id__": 46
       },
       {
-        "__id__": 49
+        "__id__": 47
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -13,
-      "y": 9,
+      "y": -10,
       "z": 0
     },
     "_lrot": {
@@ -1932,7 +1884,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 47
+      "__id__": 45
     },
     "_enabled": true,
     "_id": "",
@@ -1940,7 +1892,144 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 198,
-      "height": 18
+      "height": 28
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "__prefab": {
+      "__id__": 194
+    }
+  },
+  {
+    "__type__": "cc.Label",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 45
+    },
+    "_enabled": true,
+    "_id": "",
+    "_customMaterial": null,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 237,
+      "g": 226,
+      "b": 204,
+      "a": 148
+    },
+    "_string": "向前方挥出一道火焰剑气，对命中的目标造成伤害（示例两行；运行时按字数重算行高）",
+    "_horizontalAlign": 0,
+    "_verticalAlign": 1,
+    "_actualFontSize": 10,
+    "_fontSize": 10,
+    "_fontFamily": "Arial",
+    "_lineHeight": 14,
+    "_overflow": 1,
+    "_enableWrapText": true,
+    "_font": null,
+    "_isSystemFontUsed": true,
+    "_spacingX": 0,
+    "_isItalic": false,
+    "_isBold": false,
+    "_isUnderline": false,
+    "_underlineHeight": 2,
+    "_cacheMode": 0,
+    "_enableOutline": false,
+    "_outlineColor": {
+      "__type__": "cc.Color",
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 255
+    },
+    "_outlineWidth": 2,
+    "_enableShadow": false,
+    "_shadowColor": {
+      "__type__": "cc.Color",
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 255
+    },
+    "_shadowOffset": {
+      "__type__": "cc.Vec2",
+      "x": 2,
+      "y": 2
+    },
+    "_shadowBlur": 2,
+    "__prefab": {
+      "__id__": 195
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "skill_shortcut",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 37
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 49
+      },
+      {
+        "__id__": 50
+      }
+    ],
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 41,
+      "y": 17,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_prefab": {
+      "__id__": 141
+    }
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 48
+    },
+    "_enabled": true,
+    "_id": "",
+    "_priority": 0,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 90,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -1957,7 +2046,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 47
+      "__id__": 48
     },
     "_enabled": true,
     "_id": "",
@@ -1969,15 +2058,15 @@
       "r": 237,
       "g": 226,
       "b": 204,
-      "a": 255
+      "a": 148
     },
-    "_string": "烈火剑法 (lv.3)",
-    "_horizontalAlign": 0,
+    "_string": "F1",
+    "_horizontalAlign": 2,
     "_verticalAlign": 1,
-    "_actualFontSize": 12,
-    "_fontSize": 12,
+    "_actualFontSize": 10,
+    "_fontSize": 10,
     "_fontFamily": "Arial",
-    "_lineHeight": 18,
+    "_lineHeight": 20,
     "_overflow": 1,
     "_enableWrapText": false,
     "_font": null,
@@ -2017,165 +2106,35 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_desc",
+    "_name": "skill_upgrade",
     "_objFlags": 0,
     "_parent": {
       "__id__": 37
     },
-    "_children": [],
-    "_active": true,
-    "_components": [
+    "_children": [
       {
-        "__id__": 51
-      },
-      {
-        "__id__": 52
+        "__id__": 55
       }
     ],
-    "_lpos": {
-      "__type__": "cc.Vec3",
-      "x": -13,
-      "y": -9,
-      "z": 0
-    },
-    "_lrot": {
-      "__type__": "cc.Quat",
-      "x": 0,
-      "y": 0,
-      "z": 0,
-      "w": 1
-    },
-    "_lscale": {
-      "__type__": "cc.Vec3",
-      "x": 1,
-      "y": 1,
-      "z": 1
-    },
-    "_layer": 33554432,
-    "_euler": {
-      "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
-      "z": 0
-    },
-    "_id": "",
-    "_prefab": {
-      "__id__": 141
-    }
-  },
-  {
-    "__type__": "cc.UITransform",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 50
-    },
-    "_enabled": true,
-    "_id": "",
-    "_priority": 0,
-    "_contentSize": {
-      "__type__": "cc.Size",
-      "width": 198,
-      "height": 14
-    },
-    "_anchorPoint": {
-      "__type__": "cc.Vec2",
-      "x": 0.5,
-      "y": 0.5
-    },
-    "__prefab": {
-      "__id__": 198
-    }
-  },
-  {
-    "__type__": "cc.Label",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 50
-    },
-    "_enabled": true,
-    "_id": "",
-    "_customMaterial": null,
-    "_srcBlendFactor": 2,
-    "_dstBlendFactor": 4,
-    "_color": {
-      "__type__": "cc.Color",
-      "r": 237,
-      "g": 226,
-      "b": 204,
-      "a": 148
-    },
-    "_string": "向前方挥出一道火焰剑气，对命中的目标造成伤害",
-    "_horizontalAlign": 0,
-    "_verticalAlign": 1,
-    "_actualFontSize": 10,
-    "_fontSize": 10,
-    "_fontFamily": "Arial",
-    "_lineHeight": 14,
-    "_overflow": 1,
-    "_enableWrapText": false,
-    "_font": null,
-    "_isSystemFontUsed": true,
-    "_spacingX": 0,
-    "_isItalic": false,
-    "_isBold": false,
-    "_isUnderline": false,
-    "_underlineHeight": 2,
-    "_cacheMode": 0,
-    "_enableOutline": false,
-    "_outlineColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
-    },
-    "_outlineWidth": 2,
-    "_enableShadow": false,
-    "_shadowColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
-    },
-    "_shadowOffset": {
-      "__type__": "cc.Vec2",
-      "x": 2,
-      "y": 2
-    },
-    "_shadowBlur": 2,
-    "__prefab": {
-      "__id__": 199
-    }
-  },
-  {
-    "__type__": "cc.Node",
-    "_name": "row_upgrade",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 37
-    },
-    "_children": [],
     "_active": true,
     "_components": [
+      {
+        "__id__": 52
+      },
+      {
+        "__id__": 53
+      },
       {
         "__id__": 54
       },
       {
-        "__id__": 55
-      },
-      {
-        "__id__": 56
+        "__id__": 58
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 129.75,
-      "y": 0,
+      "y": 7,
       "z": 0
     },
     "_lrot": {
@@ -2209,7 +2168,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 53
+      "__id__": 51
     },
     "_enabled": true,
     "_id": "",
@@ -2225,7 +2184,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 200
+      "__id__": 198
     }
   },
   {
@@ -2234,7 +2193,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 53
+      "__id__": 51
     },
     "_enabled": true,
     "_id": "",
@@ -2267,59 +2226,83 @@
     },
     "_miterLimit": 10,
     "__prefab": {
-      "__id__": 201
+      "__id__": 199
     }
   },
   {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
+    "__type__": "cc.Button",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 53
+      "__id__": 51
     },
     "_enabled": true,
     "_id": "",
-    "fillColor": {
+    "clickEvents": [],
+    "_interactable": true,
+    "_transition": 3,
+    "_normalColor": {
       "__type__": "cc.Color",
-      "r": 44,
-      "g": 33,
-      "b": 22,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
-    "strokeColor": {
+    "_hoverColor": {
+      "__type__": "cc.Color",
+      "r": 232,
+      "g": 200,
+      "b": 135,
+      "a": 255
+    },
+    "_pressedColor": {
       "__type__": "cc.Color",
       "r": 194,
       "g": 146,
       "b": 69,
-      "a": 66
+      "a": 255
     },
-    "lineWidth": 1,
-    "radius": 2,
+    "_disabledColor": {
+      "__type__": "cc.Color",
+      "r": 110,
+      "g": 82,
+      "b": 40,
+      "a": 255
+    },
+    "_normalSprite": null,
+    "_hoverSprite": null,
+    "_pressedSprite": null,
+    "_disabledSprite": null,
+    "_duration": 0.1,
+    "_zoomScale": 1.05,
+    "_target": {
+      "__id__": 51
+    },
     "__prefab": {
-      "__id__": 202
+      "__id__": 200
     }
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_upgrade_label",
+    "_name": "ButtonLabel",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 37
+      "__id__": 51
     },
     "_children": [],
     "_active": true,
     "_components": [
       {
-        "__id__": 58
+        "__id__": 56
       },
       {
-        "__id__": 59
+        "__id__": 57
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 129.75,
+      "x": 0,
       "y": 0,
       "z": 0
     },
@@ -2354,7 +2337,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 57
+      "__id__": 55
     },
     "_enabled": true,
     "_id": "",
@@ -2370,7 +2353,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 203
+      "__id__": 201
     }
   },
   {
@@ -2379,7 +2362,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 57
+      "__id__": 55
     },
     "_enabled": true,
     "_id": "",
@@ -2388,9 +2371,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 232,
-      "g": 200,
-      "b": 135,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_string": "升级",
@@ -2399,8 +2382,8 @@
     "_actualFontSize": 10,
     "_fontSize": 10,
     "_fontFamily": "Arial",
-    "_lineHeight": 24,
-    "_overflow": 1,
+    "_lineHeight": 10,
+    "_overflow": 0,
     "_enableWrapText": false,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -2434,6 +2417,54 @@
     },
     "_shadowBlur": 2,
     "__prefab": {
+      "__id__": 202
+    }
+  },
+  {
+    "__type__": "683addMZ9dNjqAc82RwN4+P",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 51
+    },
+    "_enabled": true,
+    "_id": "",
+    "tone": "gold",
+    "fontSize": 10,
+    "label": {
+      "__id__": 57
+    },
+    "__prefab": {
+      "__id__": 203
+    }
+  },
+  {
+    "__type__": "883b8TgqENOh7Kbvia4Gej9",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 37
+    },
+    "_enabled": true,
+    "_id": "",
+    "iconNode": {
+      "__id__": 39
+    },
+    "nameLabel": {
+      "__id__": 44
+    },
+    "descLabel": {
+      "__id__": 47
+    },
+    "shortcutLabel": {
+      "__id__": 50
+    },
+    "upgradeButton": {
+      "__id__": 58
+    },
+    "__prefab": {
       "__id__": 204
     }
   },
@@ -2449,31 +2480,31 @@
         "__id__": 62
       },
       {
-        "__id__": 66
+        "__id__": 65
       },
       {
-        "__id__": 70
+        "__id__": 68
       },
       {
-        "__id__": 73
+        "__id__": 71
       },
       {
-        "__id__": 76
-      },
-      {
-        "__id__": 80
+        "__id__": 74
       }
     ],
     "_active": true,
     "_components": [
       {
         "__id__": 61
+      },
+      {
+        "__id__": 82
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 76,
+      "y": 46,
       "z": 0
     },
     "_lrot": {
@@ -2515,7 +2546,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 340,
-      "height": 40
+      "height": 60
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2528,7 +2559,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_plate",
+    "_name": "skill_icon",
     "_objFlags": 0,
     "_parent": {
       "__id__": 60
@@ -2541,15 +2572,12 @@
       },
       {
         "__id__": 64
-      },
-      {
-        "__id__": 65
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": -142,
+      "y": 7,
       "z": 0
     },
     "_lrot": {
@@ -2590,7 +2618,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 340,
+      "width": 40,
       "height": 40
     },
     "_anchorPoint": {
@@ -2603,7 +2631,7 @@
     }
   },
   {
-    "__type__": "cc.Graphics",
+    "__type__": "cc.Sprite",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
@@ -2622,61 +2650,27 @@
       "b": 255,
       "a": 255
     },
-    "_lineWidth": 1,
-    "_strokeColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
+    "_spriteFrame": null,
+    "_type": 0,
+    "_fillType": 0,
+    "_sizeMode": 0,
+    "_fillCenter": {
+      "__type__": "cc.Vec2",
+      "x": 0,
+      "y": 0
     },
-    "_lineJoin": 2,
-    "_lineCap": 0,
-    "_fillColor": {
-      "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
-      "a": 255
-    },
-    "_miterLimit": 10,
+    "_fillStart": 0,
+    "_fillRange": 0,
+    "_isTrimmedMode": true,
+    "_useGrayscale": false,
+    "_atlas": null,
     "__prefab": {
       "__id__": 207
     }
   },
   {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 62
-    },
-    "_enabled": true,
-    "_id": "",
-    "fillColor": {
-      "__type__": "cc.Color",
-      "r": 18,
-      "g": 12,
-      "b": 7,
-      "a": 255
-    },
-    "strokeColor": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 36
-    },
-    "lineWidth": 1,
-    "radius": 2,
-    "__prefab": {
-      "__id__": 208
-    }
-  },
-  {
     "__type__": "cc.Node",
-    "_name": "row_icon",
+    "_name": "skill_name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 60
@@ -2685,19 +2679,16 @@
     "_active": true,
     "_components": [
       {
+        "__id__": 66
+      },
+      {
         "__id__": 67
-      },
-      {
-        "__id__": 68
-      },
-      {
-        "__id__": 69
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -142,
-      "y": 0,
+      "x": -13,
+      "y": 17,
       "z": 0
     },
     "_lrot": {
@@ -2731,15 +2722,15 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 66
+      "__id__": 65
     },
     "_enabled": true,
     "_id": "",
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 40,
-      "height": 40
+      "width": 108,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2747,16 +2738,16 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 209
+      "__id__": 208
     }
   },
   {
-    "__type__": "cc.Graphics",
+    "__type__": "cc.Label",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 66
+      "__id__": 65
     },
     "_enabled": true,
     "_id": "",
@@ -2765,66 +2756,58 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 237,
+      "g": 226,
+      "b": 204,
       "a": 255
     },
-    "_lineWidth": 1,
-    "_strokeColor": {
+    "_string": "烈火剑法 (lv.3)",
+    "_horizontalAlign": 0,
+    "_verticalAlign": 1,
+    "_actualFontSize": 12,
+    "_fontSize": 12,
+    "_fontFamily": "Arial",
+    "_lineHeight": 20,
+    "_overflow": 1,
+    "_enableWrapText": false,
+    "_font": null,
+    "_isSystemFontUsed": true,
+    "_spacingX": 0,
+    "_isItalic": false,
+    "_isBold": false,
+    "_isUnderline": false,
+    "_underlineHeight": 2,
+    "_cacheMode": 0,
+    "_enableOutline": false,
+    "_outlineColor": {
       "__type__": "cc.Color",
       "r": 0,
       "g": 0,
       "b": 0,
       "a": 255
     },
-    "_lineJoin": 2,
-    "_lineCap": 0,
-    "_fillColor": {
+    "_outlineWidth": 2,
+    "_enableShadow": false,
+    "_shadowColor": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 0,
+      "g": 0,
+      "b": 0,
       "a": 255
     },
-    "_miterLimit": 10,
+    "_shadowOffset": {
+      "__type__": "cc.Vec2",
+      "x": 2,
+      "y": 2
+    },
+    "_shadowBlur": 2,
     "__prefab": {
-      "__id__": 210
-    }
-  },
-  {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 66
-    },
-    "_enabled": true,
-    "_id": "",
-    "fillColor": {
-      "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
-    },
-    "strokeColor": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "lineWidth": 1,
-    "radius": 2,
-    "__prefab": {
-      "__id__": 211
+      "__id__": 209
     }
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_name",
+    "_name": "skill_desc",
     "_objFlags": 0,
     "_parent": {
       "__id__": 60
@@ -2833,16 +2816,16 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 71
+        "__id__": 69
       },
       {
-        "__id__": 72
+        "__id__": 70
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -13,
-      "y": 9,
+      "y": -10,
       "z": 0
     },
     "_lrot": {
@@ -2876,7 +2859,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 70
+      "__id__": 68
     },
     "_enabled": true,
     "_id": "",
@@ -2884,7 +2867,144 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 198,
-      "height": 18
+      "height": 28
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "__prefab": {
+      "__id__": 210
+    }
+  },
+  {
+    "__type__": "cc.Label",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 68
+    },
+    "_enabled": true,
+    "_id": "",
+    "_customMaterial": null,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 237,
+      "g": 226,
+      "b": 204,
+      "a": 148
+    },
+    "_string": "向前方挥出一道火焰剑气，对命中的目标造成伤害（示例两行；运行时按字数重算行高）",
+    "_horizontalAlign": 0,
+    "_verticalAlign": 1,
+    "_actualFontSize": 10,
+    "_fontSize": 10,
+    "_fontFamily": "Arial",
+    "_lineHeight": 14,
+    "_overflow": 1,
+    "_enableWrapText": true,
+    "_font": null,
+    "_isSystemFontUsed": true,
+    "_spacingX": 0,
+    "_isItalic": false,
+    "_isBold": false,
+    "_isUnderline": false,
+    "_underlineHeight": 2,
+    "_cacheMode": 0,
+    "_enableOutline": false,
+    "_outlineColor": {
+      "__type__": "cc.Color",
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 255
+    },
+    "_outlineWidth": 2,
+    "_enableShadow": false,
+    "_shadowColor": {
+      "__type__": "cc.Color",
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 255
+    },
+    "_shadowOffset": {
+      "__type__": "cc.Vec2",
+      "x": 2,
+      "y": 2
+    },
+    "_shadowBlur": 2,
+    "__prefab": {
+      "__id__": 211
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "skill_shortcut",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 60
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 72
+      },
+      {
+        "__id__": 73
+      }
+    ],
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 41,
+      "y": 17,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_prefab": {
+      "__id__": 148
+    }
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 71
+    },
+    "_enabled": true,
+    "_id": "",
+    "_priority": 0,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 90,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -2901,7 +3021,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 70
+      "__id__": 71
     },
     "_enabled": true,
     "_id": "",
@@ -2913,15 +3033,15 @@
       "r": 237,
       "g": 226,
       "b": 204,
-      "a": 255
+      "a": 148
     },
-    "_string": "烈火剑法 (lv.3)",
-    "_horizontalAlign": 0,
+    "_string": "F1",
+    "_horizontalAlign": 2,
     "_verticalAlign": 1,
-    "_actualFontSize": 12,
-    "_fontSize": 12,
+    "_actualFontSize": 10,
+    "_fontSize": 10,
     "_fontFamily": "Arial",
-    "_lineHeight": 18,
+    "_lineHeight": 20,
     "_overflow": 1,
     "_enableWrapText": false,
     "_font": null,
@@ -2961,165 +3081,35 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_desc",
+    "_name": "skill_upgrade",
     "_objFlags": 0,
     "_parent": {
       "__id__": 60
     },
-    "_children": [],
-    "_active": true,
-    "_components": [
+    "_children": [
       {
-        "__id__": 74
-      },
-      {
-        "__id__": 75
+        "__id__": 78
       }
     ],
-    "_lpos": {
-      "__type__": "cc.Vec3",
-      "x": -13,
-      "y": -9,
-      "z": 0
-    },
-    "_lrot": {
-      "__type__": "cc.Quat",
-      "x": 0,
-      "y": 0,
-      "z": 0,
-      "w": 1
-    },
-    "_lscale": {
-      "__type__": "cc.Vec3",
-      "x": 1,
-      "y": 1,
-      "z": 1
-    },
-    "_layer": 33554432,
-    "_euler": {
-      "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
-      "z": 0
-    },
-    "_id": "",
-    "_prefab": {
-      "__id__": 148
-    }
-  },
-  {
-    "__type__": "cc.UITransform",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 73
-    },
-    "_enabled": true,
-    "_id": "",
-    "_priority": 0,
-    "_contentSize": {
-      "__type__": "cc.Size",
-      "width": 198,
-      "height": 14
-    },
-    "_anchorPoint": {
-      "__type__": "cc.Vec2",
-      "x": 0.5,
-      "y": 0.5
-    },
-    "__prefab": {
-      "__id__": 214
-    }
-  },
-  {
-    "__type__": "cc.Label",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 73
-    },
-    "_enabled": true,
-    "_id": "",
-    "_customMaterial": null,
-    "_srcBlendFactor": 2,
-    "_dstBlendFactor": 4,
-    "_color": {
-      "__type__": "cc.Color",
-      "r": 237,
-      "g": 226,
-      "b": 204,
-      "a": 148
-    },
-    "_string": "向前方挥出一道火焰剑气，对命中的目标造成伤害",
-    "_horizontalAlign": 0,
-    "_verticalAlign": 1,
-    "_actualFontSize": 10,
-    "_fontSize": 10,
-    "_fontFamily": "Arial",
-    "_lineHeight": 14,
-    "_overflow": 1,
-    "_enableWrapText": false,
-    "_font": null,
-    "_isSystemFontUsed": true,
-    "_spacingX": 0,
-    "_isItalic": false,
-    "_isBold": false,
-    "_isUnderline": false,
-    "_underlineHeight": 2,
-    "_cacheMode": 0,
-    "_enableOutline": false,
-    "_outlineColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
-    },
-    "_outlineWidth": 2,
-    "_enableShadow": false,
-    "_shadowColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
-    },
-    "_shadowOffset": {
-      "__type__": "cc.Vec2",
-      "x": 2,
-      "y": 2
-    },
-    "_shadowBlur": 2,
-    "__prefab": {
-      "__id__": 215
-    }
-  },
-  {
-    "__type__": "cc.Node",
-    "_name": "row_upgrade",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 60
-    },
-    "_children": [],
     "_active": true,
     "_components": [
+      {
+        "__id__": 75
+      },
+      {
+        "__id__": 76
+      },
       {
         "__id__": 77
       },
       {
-        "__id__": 78
-      },
-      {
-        "__id__": 79
+        "__id__": 81
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 129.75,
-      "y": 0,
+      "y": 7,
       "z": 0
     },
     "_lrot": {
@@ -3153,7 +3143,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 76
+      "__id__": 74
     },
     "_enabled": true,
     "_id": "",
@@ -3169,7 +3159,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 216
+      "__id__": 214
     }
   },
   {
@@ -3178,7 +3168,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 76
+      "__id__": 74
     },
     "_enabled": true,
     "_id": "",
@@ -3211,59 +3201,83 @@
     },
     "_miterLimit": 10,
     "__prefab": {
-      "__id__": 217
+      "__id__": 215
     }
   },
   {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
+    "__type__": "cc.Button",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 76
+      "__id__": 74
     },
     "_enabled": true,
     "_id": "",
-    "fillColor": {
+    "clickEvents": [],
+    "_interactable": true,
+    "_transition": 3,
+    "_normalColor": {
       "__type__": "cc.Color",
-      "r": 44,
-      "g": 33,
-      "b": 22,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
-    "strokeColor": {
+    "_hoverColor": {
+      "__type__": "cc.Color",
+      "r": 232,
+      "g": 200,
+      "b": 135,
+      "a": 255
+    },
+    "_pressedColor": {
       "__type__": "cc.Color",
       "r": 194,
       "g": 146,
       "b": 69,
-      "a": 66
+      "a": 255
     },
-    "lineWidth": 1,
-    "radius": 2,
+    "_disabledColor": {
+      "__type__": "cc.Color",
+      "r": 110,
+      "g": 82,
+      "b": 40,
+      "a": 255
+    },
+    "_normalSprite": null,
+    "_hoverSprite": null,
+    "_pressedSprite": null,
+    "_disabledSprite": null,
+    "_duration": 0.1,
+    "_zoomScale": 1.05,
+    "_target": {
+      "__id__": 74
+    },
     "__prefab": {
-      "__id__": 218
+      "__id__": 216
     }
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_upgrade_label",
+    "_name": "ButtonLabel",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 60
+      "__id__": 74
     },
     "_children": [],
     "_active": true,
     "_components": [
       {
-        "__id__": 81
+        "__id__": 79
       },
       {
-        "__id__": 82
+        "__id__": 80
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 129.75,
+      "x": 0,
       "y": 0,
       "z": 0
     },
@@ -3298,7 +3312,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 80
+      "__id__": 78
     },
     "_enabled": true,
     "_id": "",
@@ -3314,7 +3328,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 219
+      "__id__": 217
     }
   },
   {
@@ -3323,7 +3337,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 80
+      "__id__": 78
     },
     "_enabled": true,
     "_id": "",
@@ -3332,9 +3346,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 232,
-      "g": 200,
-      "b": 135,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_string": "升级",
@@ -3343,8 +3357,8 @@
     "_actualFontSize": 10,
     "_fontSize": 10,
     "_fontFamily": "Arial",
-    "_lineHeight": 24,
-    "_overflow": 1,
+    "_lineHeight": 10,
+    "_overflow": 0,
     "_enableWrapText": false,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -3378,6 +3392,54 @@
     },
     "_shadowBlur": 2,
     "__prefab": {
+      "__id__": 218
+    }
+  },
+  {
+    "__type__": "683addMZ9dNjqAc82RwN4+P",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 74
+    },
+    "_enabled": true,
+    "_id": "",
+    "tone": "gold",
+    "fontSize": 10,
+    "label": {
+      "__id__": 80
+    },
+    "__prefab": {
+      "__id__": 219
+    }
+  },
+  {
+    "__type__": "883b8TgqENOh7Kbvia4Gej9",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 60
+    },
+    "_enabled": true,
+    "_id": "",
+    "iconNode": {
+      "__id__": 62
+    },
+    "nameLabel": {
+      "__id__": 67
+    },
+    "descLabel": {
+      "__id__": 70
+    },
+    "shortcutLabel": {
+      "__id__": 73
+    },
+    "upgradeButton": {
+      "__id__": 81
+    },
+    "__prefab": {
       "__id__": 220
     }
   },
@@ -3393,31 +3455,31 @@
         "__id__": 85
       },
       {
-        "__id__": 89
+        "__id__": 88
       },
       {
-        "__id__": 93
+        "__id__": 91
       },
       {
-        "__id__": 96
+        "__id__": 94
       },
       {
-        "__id__": 99
-      },
-      {
-        "__id__": 103
+        "__id__": 97
       }
     ],
     "_active": true,
     "_components": [
       {
         "__id__": 84
+      },
+      {
+        "__id__": 105
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 33,
+      "y": -17,
       "z": 0
     },
     "_lrot": {
@@ -3459,7 +3521,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 340,
-      "height": 40
+      "height": 60
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -3472,7 +3534,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_plate",
+    "_name": "skill_icon",
     "_objFlags": 0,
     "_parent": {
       "__id__": 83
@@ -3485,15 +3547,12 @@
       },
       {
         "__id__": 87
-      },
-      {
-        "__id__": 88
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
+      "x": -142,
+      "y": 7,
       "z": 0
     },
     "_lrot": {
@@ -3534,7 +3593,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 340,
+      "width": 40,
       "height": 40
     },
     "_anchorPoint": {
@@ -3547,7 +3606,7 @@
     }
   },
   {
-    "__type__": "cc.Graphics",
+    "__type__": "cc.Sprite",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
@@ -3566,61 +3625,27 @@
       "b": 255,
       "a": 255
     },
-    "_lineWidth": 1,
-    "_strokeColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
+    "_spriteFrame": null,
+    "_type": 0,
+    "_fillType": 0,
+    "_sizeMode": 0,
+    "_fillCenter": {
+      "__type__": "cc.Vec2",
+      "x": 0,
+      "y": 0
     },
-    "_lineJoin": 2,
-    "_lineCap": 0,
-    "_fillColor": {
-      "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
-      "a": 255
-    },
-    "_miterLimit": 10,
+    "_fillStart": 0,
+    "_fillRange": 0,
+    "_isTrimmedMode": true,
+    "_useGrayscale": false,
+    "_atlas": null,
     "__prefab": {
       "__id__": 223
     }
   },
   {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 85
-    },
-    "_enabled": true,
-    "_id": "",
-    "fillColor": {
-      "__type__": "cc.Color",
-      "r": 18,
-      "g": 12,
-      "b": 7,
-      "a": 255
-    },
-    "strokeColor": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 36
-    },
-    "lineWidth": 1,
-    "radius": 2,
-    "__prefab": {
-      "__id__": 224
-    }
-  },
-  {
     "__type__": "cc.Node",
-    "_name": "row_icon",
+    "_name": "skill_name",
     "_objFlags": 0,
     "_parent": {
       "__id__": 83
@@ -3629,19 +3654,16 @@
     "_active": true,
     "_components": [
       {
+        "__id__": 89
+      },
+      {
         "__id__": 90
-      },
-      {
-        "__id__": 91
-      },
-      {
-        "__id__": 92
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -142,
-      "y": 0,
+      "x": -13,
+      "y": 17,
       "z": 0
     },
     "_lrot": {
@@ -3675,15 +3697,15 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 89
+      "__id__": 88
     },
     "_enabled": true,
     "_id": "",
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 40,
-      "height": 40
+      "width": 108,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -3691,16 +3713,16 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 225
+      "__id__": 224
     }
   },
   {
-    "__type__": "cc.Graphics",
+    "__type__": "cc.Label",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 89
+      "__id__": 88
     },
     "_enabled": true,
     "_id": "",
@@ -3709,66 +3731,58 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 237,
+      "g": 226,
+      "b": 204,
       "a": 255
     },
-    "_lineWidth": 1,
-    "_strokeColor": {
+    "_string": "烈火剑法 (lv.3)",
+    "_horizontalAlign": 0,
+    "_verticalAlign": 1,
+    "_actualFontSize": 12,
+    "_fontSize": 12,
+    "_fontFamily": "Arial",
+    "_lineHeight": 20,
+    "_overflow": 1,
+    "_enableWrapText": false,
+    "_font": null,
+    "_isSystemFontUsed": true,
+    "_spacingX": 0,
+    "_isItalic": false,
+    "_isBold": false,
+    "_isUnderline": false,
+    "_underlineHeight": 2,
+    "_cacheMode": 0,
+    "_enableOutline": false,
+    "_outlineColor": {
       "__type__": "cc.Color",
       "r": 0,
       "g": 0,
       "b": 0,
       "a": 255
     },
-    "_lineJoin": 2,
-    "_lineCap": 0,
-    "_fillColor": {
+    "_outlineWidth": 2,
+    "_enableShadow": false,
+    "_shadowColor": {
       "__type__": "cc.Color",
-      "r": 255,
-      "g": 255,
-      "b": 255,
+      "r": 0,
+      "g": 0,
+      "b": 0,
       "a": 255
     },
-    "_miterLimit": 10,
+    "_shadowOffset": {
+      "__type__": "cc.Vec2",
+      "x": 2,
+      "y": 2
+    },
+    "_shadowBlur": 2,
     "__prefab": {
-      "__id__": 226
-    }
-  },
-  {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 89
-    },
-    "_enabled": true,
-    "_id": "",
-    "fillColor": {
-      "__type__": "cc.Color",
-      "r": 34,
-      "g": 26,
-      "b": 17,
-      "a": 255
-    },
-    "strokeColor": {
-      "__type__": "cc.Color",
-      "r": 194,
-      "g": 146,
-      "b": 69,
-      "a": 66
-    },
-    "lineWidth": 1,
-    "radius": 2,
-    "__prefab": {
-      "__id__": 227
+      "__id__": 225
     }
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_name",
+    "_name": "skill_desc",
     "_objFlags": 0,
     "_parent": {
       "__id__": 83
@@ -3777,16 +3791,16 @@
     "_active": true,
     "_components": [
       {
-        "__id__": 94
+        "__id__": 92
       },
       {
-        "__id__": 95
+        "__id__": 93
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": -13,
-      "y": 9,
+      "y": -10,
       "z": 0
     },
     "_lrot": {
@@ -3820,7 +3834,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 93
+      "__id__": 91
     },
     "_enabled": true,
     "_id": "",
@@ -3828,7 +3842,144 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 198,
-      "height": 18
+      "height": 28
+    },
+    "_anchorPoint": {
+      "__type__": "cc.Vec2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    "__prefab": {
+      "__id__": 226
+    }
+  },
+  {
+    "__type__": "cc.Label",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 91
+    },
+    "_enabled": true,
+    "_id": "",
+    "_customMaterial": null,
+    "_srcBlendFactor": 2,
+    "_dstBlendFactor": 4,
+    "_color": {
+      "__type__": "cc.Color",
+      "r": 237,
+      "g": 226,
+      "b": 204,
+      "a": 148
+    },
+    "_string": "向前方挥出一道火焰剑气，对命中的目标造成伤害（示例两行；运行时按字数重算行高）",
+    "_horizontalAlign": 0,
+    "_verticalAlign": 1,
+    "_actualFontSize": 10,
+    "_fontSize": 10,
+    "_fontFamily": "Arial",
+    "_lineHeight": 14,
+    "_overflow": 1,
+    "_enableWrapText": true,
+    "_font": null,
+    "_isSystemFontUsed": true,
+    "_spacingX": 0,
+    "_isItalic": false,
+    "_isBold": false,
+    "_isUnderline": false,
+    "_underlineHeight": 2,
+    "_cacheMode": 0,
+    "_enableOutline": false,
+    "_outlineColor": {
+      "__type__": "cc.Color",
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 255
+    },
+    "_outlineWidth": 2,
+    "_enableShadow": false,
+    "_shadowColor": {
+      "__type__": "cc.Color",
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 255
+    },
+    "_shadowOffset": {
+      "__type__": "cc.Vec2",
+      "x": 2,
+      "y": 2
+    },
+    "_shadowBlur": 2,
+    "__prefab": {
+      "__id__": 227
+    }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "skill_shortcut",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 83
+    },
+    "_children": [],
+    "_active": true,
+    "_components": [
+      {
+        "__id__": 95
+      },
+      {
+        "__id__": 96
+      }
+    ],
+    "_lpos": {
+      "__type__": "cc.Vec3",
+      "x": 41,
+      "y": 17,
+      "z": 0
+    },
+    "_lrot": {
+      "__type__": "cc.Quat",
+      "x": 0,
+      "y": 0,
+      "z": 0,
+      "w": 1
+    },
+    "_lscale": {
+      "__type__": "cc.Vec3",
+      "x": 1,
+      "y": 1,
+      "z": 1
+    },
+    "_layer": 33554432,
+    "_euler": {
+      "__type__": "cc.Vec3",
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "_id": "",
+    "_prefab": {
+      "__id__": 155
+    }
+  },
+  {
+    "__type__": "cc.UITransform",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 94
+    },
+    "_enabled": true,
+    "_id": "",
+    "_priority": 0,
+    "_contentSize": {
+      "__type__": "cc.Size",
+      "width": 90,
+      "height": 20
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -3845,7 +3996,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 93
+      "__id__": 94
     },
     "_enabled": true,
     "_id": "",
@@ -3857,15 +4008,15 @@
       "r": 237,
       "g": 226,
       "b": 204,
-      "a": 255
+      "a": 148
     },
-    "_string": "烈火剑法 (lv.3)",
-    "_horizontalAlign": 0,
+    "_string": "F1",
+    "_horizontalAlign": 2,
     "_verticalAlign": 1,
-    "_actualFontSize": 12,
-    "_fontSize": 12,
+    "_actualFontSize": 10,
+    "_fontSize": 10,
     "_fontFamily": "Arial",
-    "_lineHeight": 18,
+    "_lineHeight": 20,
     "_overflow": 1,
     "_enableWrapText": false,
     "_font": null,
@@ -3905,165 +4056,35 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_desc",
+    "_name": "skill_upgrade",
     "_objFlags": 0,
     "_parent": {
       "__id__": 83
     },
-    "_children": [],
-    "_active": true,
-    "_components": [
+    "_children": [
       {
-        "__id__": 97
-      },
-      {
-        "__id__": 98
+        "__id__": 101
       }
     ],
-    "_lpos": {
-      "__type__": "cc.Vec3",
-      "x": -13,
-      "y": -9,
-      "z": 0
-    },
-    "_lrot": {
-      "__type__": "cc.Quat",
-      "x": 0,
-      "y": 0,
-      "z": 0,
-      "w": 1
-    },
-    "_lscale": {
-      "__type__": "cc.Vec3",
-      "x": 1,
-      "y": 1,
-      "z": 1
-    },
-    "_layer": 33554432,
-    "_euler": {
-      "__type__": "cc.Vec3",
-      "x": 0,
-      "y": 0,
-      "z": 0
-    },
-    "_id": "",
-    "_prefab": {
-      "__id__": 155
-    }
-  },
-  {
-    "__type__": "cc.UITransform",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 96
-    },
-    "_enabled": true,
-    "_id": "",
-    "_priority": 0,
-    "_contentSize": {
-      "__type__": "cc.Size",
-      "width": 198,
-      "height": 14
-    },
-    "_anchorPoint": {
-      "__type__": "cc.Vec2",
-      "x": 0.5,
-      "y": 0.5
-    },
-    "__prefab": {
-      "__id__": 230
-    }
-  },
-  {
-    "__type__": "cc.Label",
-    "_name": "",
-    "_objFlags": 0,
-    "__editorExtras__": {},
-    "node": {
-      "__id__": 96
-    },
-    "_enabled": true,
-    "_id": "",
-    "_customMaterial": null,
-    "_srcBlendFactor": 2,
-    "_dstBlendFactor": 4,
-    "_color": {
-      "__type__": "cc.Color",
-      "r": 237,
-      "g": 226,
-      "b": 204,
-      "a": 148
-    },
-    "_string": "向前方挥出一道火焰剑气，对命中的目标造成伤害",
-    "_horizontalAlign": 0,
-    "_verticalAlign": 1,
-    "_actualFontSize": 10,
-    "_fontSize": 10,
-    "_fontFamily": "Arial",
-    "_lineHeight": 14,
-    "_overflow": 1,
-    "_enableWrapText": false,
-    "_font": null,
-    "_isSystemFontUsed": true,
-    "_spacingX": 0,
-    "_isItalic": false,
-    "_isBold": false,
-    "_isUnderline": false,
-    "_underlineHeight": 2,
-    "_cacheMode": 0,
-    "_enableOutline": false,
-    "_outlineColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
-    },
-    "_outlineWidth": 2,
-    "_enableShadow": false,
-    "_shadowColor": {
-      "__type__": "cc.Color",
-      "r": 0,
-      "g": 0,
-      "b": 0,
-      "a": 255
-    },
-    "_shadowOffset": {
-      "__type__": "cc.Vec2",
-      "x": 2,
-      "y": 2
-    },
-    "_shadowBlur": 2,
-    "__prefab": {
-      "__id__": 231
-    }
-  },
-  {
-    "__type__": "cc.Node",
-    "_name": "row_upgrade",
-    "_objFlags": 0,
-    "_parent": {
-      "__id__": 83
-    },
-    "_children": [],
     "_active": true,
     "_components": [
+      {
+        "__id__": 98
+      },
+      {
+        "__id__": 99
+      },
       {
         "__id__": 100
       },
       {
-        "__id__": 101
-      },
-      {
-        "__id__": 102
+        "__id__": 104
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 129.75,
-      "y": 0,
+      "y": 7,
       "z": 0
     },
     "_lrot": {
@@ -4097,7 +4118,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 99
+      "__id__": 97
     },
     "_enabled": true,
     "_id": "",
@@ -4113,7 +4134,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 232
+      "__id__": 230
     }
   },
   {
@@ -4122,7 +4143,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 99
+      "__id__": 97
     },
     "_enabled": true,
     "_id": "",
@@ -4155,59 +4176,83 @@
     },
     "_miterLimit": 10,
     "__prefab": {
-      "__id__": 233
+      "__id__": 231
     }
   },
   {
-    "__type__": "e14a1ykP3RKArhEfgyyJymX",
+    "__type__": "cc.Button",
     "_name": "",
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 99
+      "__id__": 97
     },
     "_enabled": true,
     "_id": "",
-    "fillColor": {
+    "clickEvents": [],
+    "_interactable": true,
+    "_transition": 3,
+    "_normalColor": {
       "__type__": "cc.Color",
-      "r": 44,
-      "g": 33,
-      "b": 22,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
-    "strokeColor": {
+    "_hoverColor": {
+      "__type__": "cc.Color",
+      "r": 232,
+      "g": 200,
+      "b": 135,
+      "a": 255
+    },
+    "_pressedColor": {
       "__type__": "cc.Color",
       "r": 194,
       "g": 146,
       "b": 69,
-      "a": 66
+      "a": 255
     },
-    "lineWidth": 1,
-    "radius": 2,
+    "_disabledColor": {
+      "__type__": "cc.Color",
+      "r": 110,
+      "g": 82,
+      "b": 40,
+      "a": 255
+    },
+    "_normalSprite": null,
+    "_hoverSprite": null,
+    "_pressedSprite": null,
+    "_disabledSprite": null,
+    "_duration": 0.1,
+    "_zoomScale": 1.05,
+    "_target": {
+      "__id__": 97
+    },
     "__prefab": {
-      "__id__": 234
+      "__id__": 232
     }
   },
   {
     "__type__": "cc.Node",
-    "_name": "row_upgrade_label",
+    "_name": "ButtonLabel",
     "_objFlags": 0,
     "_parent": {
-      "__id__": 83
+      "__id__": 97
     },
     "_children": [],
     "_active": true,
     "_components": [
       {
-        "__id__": 104
+        "__id__": 102
       },
       {
-        "__id__": 105
+        "__id__": 103
       }
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": 129.75,
+      "x": 0,
       "y": 0,
       "z": 0
     },
@@ -4242,7 +4287,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 103
+      "__id__": 101
     },
     "_enabled": true,
     "_id": "",
@@ -4258,7 +4303,7 @@
       "y": 0.5
     },
     "__prefab": {
-      "__id__": 235
+      "__id__": 233
     }
   },
   {
@@ -4267,7 +4312,7 @@
     "_objFlags": 0,
     "__editorExtras__": {},
     "node": {
-      "__id__": 103
+      "__id__": 101
     },
     "_enabled": true,
     "_id": "",
@@ -4276,9 +4321,9 @@
     "_dstBlendFactor": 4,
     "_color": {
       "__type__": "cc.Color",
-      "r": 232,
-      "g": 200,
-      "b": 135,
+      "r": 255,
+      "g": 255,
+      "b": 255,
       "a": 255
     },
     "_string": "升级",
@@ -4287,8 +4332,8 @@
     "_actualFontSize": 10,
     "_fontSize": 10,
     "_fontFamily": "Arial",
-    "_lineHeight": 24,
-    "_overflow": 1,
+    "_lineHeight": 10,
+    "_overflow": 0,
     "_enableWrapText": false,
     "_font": null,
     "_isSystemFontUsed": true,
@@ -4321,6 +4366,54 @@
       "y": 2
     },
     "_shadowBlur": 2,
+    "__prefab": {
+      "__id__": 234
+    }
+  },
+  {
+    "__type__": "683addMZ9dNjqAc82RwN4+P",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 97
+    },
+    "_enabled": true,
+    "_id": "",
+    "tone": "gold",
+    "fontSize": 10,
+    "label": {
+      "__id__": 103
+    },
+    "__prefab": {
+      "__id__": 235
+    }
+  },
+  {
+    "__type__": "883b8TgqENOh7Kbvia4Gej9",
+    "_name": "",
+    "_objFlags": 0,
+    "__editorExtras__": {},
+    "node": {
+      "__id__": 83
+    },
+    "_enabled": true,
+    "_id": "",
+    "iconNode": {
+      "__id__": 85
+    },
+    "nameLabel": {
+      "__id__": 90
+    },
+    "descLabel": {
+      "__id__": 93
+    },
+    "shortcutLabel": {
+      "__id__": 96
+    },
+    "upgradeButton": {
+      "__id__": 104
+    },
     "__prefab": {
       "__id__": 236
     }
@@ -5091,7 +5184,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "bVe8HvKy+IGdHZECO7sMKl",
+    "fileId": "dm2GHcSdGlq+n7nzV/QgRs",
     "instance": null,
     "targetOverrides": null
   },
@@ -5103,7 +5196,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "sEP5VSZhXwo8C6lzIxhJ37",
+    "fileId": "iDpZna2Dx7C0WSlWce9ACv",
     "instance": null,
     "targetOverrides": null
   },
@@ -5115,7 +5208,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "UyBT6MZW1xUw86mYb6/dQ2",
+    "fileId": "8x48qRrl+SMw2R94/gO/4v",
     "instance": null,
     "targetOverrides": null
   },
@@ -5127,7 +5220,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "enVC96iXgUEkIcOqGJdRPh",
+    "fileId": "5N9QTcsfmq6B5B4EghqIo3",
     "instance": null,
     "targetOverrides": null
   },
@@ -5139,7 +5232,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "tV9LXLZFxqrchgaYsce0Lv",
+    "fileId": "oEMIl6os2eWT+gs6eCqdxN",
     "instance": null,
     "targetOverrides": null
   },
@@ -5151,7 +5244,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "nZbS3PB5psppDWMXBQ4QFt",
+    "fileId": "fh6ZubM+piif/LFvN6zGUa",
     "instance": null,
     "targetOverrides": null
   },
@@ -5163,7 +5256,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "tc4Y3I2uNDz+Pfqfrik6Mf",
+    "fileId": "Ra3XcW3gvN83MUmH/k+Cnj",
     "instance": null,
     "targetOverrides": null
   },
@@ -5175,7 +5268,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "cGcYa/QZq+nKix9H1zHNXb",
+    "fileId": "NhoOZWAweZrvgSRYzFS05W",
     "instance": null,
     "targetOverrides": null
   },
@@ -5187,7 +5280,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "AuDLmiZXJV0VRpqwNQ3wKF",
+    "fileId": "zqmH9FQ+t8Jtq0I5D8Vp7j",
     "instance": null,
     "targetOverrides": null
   },
@@ -5199,7 +5292,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "0msBk7fy8VQkZOULwpzf+n",
+    "fileId": "QDJCKDe7A2f3kGrM/KOWHC",
     "instance": null,
     "targetOverrides": null
   },
@@ -5211,7 +5304,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "/WuOehOg6ypPaaiaMIw1GX",
+    "fileId": "2bAdXYoJ4Ld6aJHr9C/vld",
     "instance": null,
     "targetOverrides": null
   },
@@ -5223,7 +5316,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "i+EbekYVVS9Owxs1XYrBqS",
+    "fileId": "P8fJRczS+AsctIgPg+JeJo",
     "instance": null,
     "targetOverrides": null
   },
@@ -5235,7 +5328,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "nNKztoKIvXQ39b96aAr69M",
+    "fileId": "Nul5LEzEbm3m3/jj5uEols",
     "instance": null,
     "targetOverrides": null
   },
@@ -5247,7 +5340,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "hZ1W6/cNLA1+Ou4/pRJ7sx",
+    "fileId": "ual273qS+39/gc4kgxKbK8",
     "instance": null,
     "targetOverrides": null
   },
@@ -5259,7 +5352,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "wtqbzy0bYw3iGwbNNouCOg",
+    "fileId": "3g4PaS9S2AQoYHllrtt4j5",
     "instance": null,
     "targetOverrides": null
   },
@@ -5271,7 +5364,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "7YRoQgREFojP7zR3kNlne0",
+    "fileId": "q5Y2chmEtwOYVcNpmJ9aXi",
     "instance": null,
     "targetOverrides": null
   },
@@ -5283,7 +5376,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "smbHyT3vQr5E2290ZsYw0G",
+    "fileId": "+TgbGFQxBoaU/Evkr79+xJ",
     "instance": null,
     "targetOverrides": null
   },
@@ -5295,7 +5388,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "O3vj71Nw63IyD5CDqAoqNg",
+    "fileId": "6i1VRYv3kNQp0rymvEX1+2",
     "instance": null,
     "targetOverrides": null
   },
@@ -5307,7 +5400,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "hrRWKtMGWzGNL1RzceYdxz",
+    "fileId": "MaCvFJqqU7j+NAfexPcpBN",
     "instance": null,
     "targetOverrides": null
   },
@@ -5319,7 +5412,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "hLpXoCT9lfLi8dsvRN0ZSx",
+    "fileId": "NGxeAY0qe/a9S2egj/Pk7z",
     "instance": null,
     "targetOverrides": null
   },
@@ -5331,7 +5424,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "g4+5AfcKrXEibbQ79FTdhr",
+    "fileId": "IpxFrcB6udFnsDD7CTYNNo",
     "instance": null,
     "targetOverrides": null
   },
@@ -5343,7 +5436,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "pKOTHPPN9SLenU423K8b8w",
+    "fileId": "tJhOOtTGplwh4AQQMiqqku",
     "instance": null,
     "targetOverrides": null
   },
@@ -5355,7 +5448,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "qLyH34cGycpLQrBt2NSu43",
+    "fileId": "YV68WvUn0G83cuskM1nKAx",
     "instance": null,
     "targetOverrides": null
   },
@@ -5367,7 +5460,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "bmzvVTy9/9tfPzRWr6SSjo",
+    "fileId": "VvA6G2v1rpPrmIaqlzC4IN",
     "instance": null,
     "targetOverrides": null
   },
@@ -5379,7 +5472,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "TFpmakVZl7uDnkwrFhTzbD",
+    "fileId": "jY5A/A3a81CYa5jKwpDgNN",
     "instance": null,
     "targetOverrides": null
   },
@@ -5391,7 +5484,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "bTsMtqQVRxyukKmOZkzGC8",
+    "fileId": "eh67J3ibYk5ishtEDFhzwf",
     "instance": null,
     "targetOverrides": null
   },
@@ -5403,7 +5496,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "gSt1YhhnzwuB/mECsH5LD6",
+    "fileId": "WjtrZ9XzxF+ouk3LVqBRj6",
     "instance": null,
     "targetOverrides": null
   },
@@ -5415,7 +5508,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "l/HqmMiw7WnMsFKtNZElYn",
+    "fileId": "aDJ/Kphxi+QlqfEMdx5yMX",
     "instance": null,
     "targetOverrides": null
   },
@@ -5427,7 +5520,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "o+fqQpG3T0M5/Mi247K9kk",
+    "fileId": "g/Ra7Ym5bklBN7RilC0HPV",
     "instance": null,
     "targetOverrides": null
   },
@@ -5439,7 +5532,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "Pz4LUvDbV3Xii7pfOB0J85",
+    "fileId": "okYTueUxHoQbJl2Gwmkh0U",
     "instance": null,
     "targetOverrides": null
   },
@@ -5451,7 +5544,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "enRr/EYAZ2sYZimRwUHlio",
+    "fileId": "AUsUHtHJ0G3yaImclWbfxo",
     "instance": null,
     "targetOverrides": null
   },
@@ -5463,7 +5556,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "KEl+Kj5oMdPXnM1t4piE6E",
+    "fileId": "IK3ezkg9FVN0Q9ltcf7lFz",
     "instance": null,
     "targetOverrides": null
   },
@@ -5475,7 +5568,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "5Q8IPymK9Y2IEOP7s1ygzW",
+    "fileId": "6RvOBFR9+ltqxBXY15T+cZ",
     "instance": null,
     "targetOverrides": null
   },
@@ -5487,7 +5580,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "sa02NjKQab5Nwocovwb3rT",
+    "fileId": "0o+FHmOX5ZhpRkN9tDvUn1",
     "instance": null,
     "targetOverrides": null
   },
@@ -5499,7 +5592,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "ELIlG6qbIeMKqUOtAdD2Je",
+    "fileId": "xmMs2lDEHVO5UFFQflPJx/",
     "instance": null,
     "targetOverrides": null
   },
@@ -5511,7 +5604,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "qUCFsJlxZxeZRK24+Q51Si",
+    "fileId": "4GgrbrWY2x6/vR3ONYw/ws",
     "instance": null,
     "targetOverrides": null
   },
@@ -5523,7 +5616,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "9IKn2UzzobHzcA3ZkGjqok",
+    "fileId": "Sbo44UTFPVrZKRrMAPgviQ",
     "instance": null,
     "targetOverrides": null
   },
@@ -5535,356 +5628,356 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "u74DWY1/vmecrTbIq0lRUQ",
+    "fileId": "TzEKFmEPi8U+re6lqhaIJY",
     "instance": null,
     "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "O6XN5JCXnwsxHPmN02qSmY"
+    "fileId": "nrs0K4cc3oTj6iPdwgwKZg"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "8p70cvcih+U+OZdSv3a4mJ"
+    "fileId": "Jy8s+WFipeTceVVQL24LSK"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "wTojJCu8acsvB+BQoFpSZJ"
+    "fileId": "+tT3i0pn+DQS0lIOB/BLst"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "mpfXsXzGvJEUddH8R8kCWu"
+    "fileId": "35WxsnZG/KdqxiZL3dOEZ7"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "FRySL2ag04/FPWeGthYmhC"
+    "fileId": "5jKZBuyN05o4SYKh39d04c"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "R9tXTf1AeC1Mag3BOhkVl+"
+    "fileId": "vO4d2eh4IH4yM+8XLQ1p6r"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "FBL2ppWXKeRXzVlsx3TLsk"
+    "fileId": "zT934b5oz81JZ6Gij1tB4v"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "sFlcQJt+ygJHEh004u56Af"
+    "fileId": "KFNTHbquWuiRLpFyaAR0DQ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "w/FMasNXf3xK7gdTUn7hGW"
+    "fileId": "Ht0n8IBWDznylmaJGmNFdf"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "PRbzv29KB6z1RAAJHjbaoI"
+    "fileId": "4FgxFNAMLNYyy2W3q5OM/s"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "bIEeyV1NOz7qwK0THjw1Kj"
+    "fileId": "9P9XBYxAOUBBpGTtLSkfvs"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "RrquEDvnmHB4o5HuoAeQu2"
+    "fileId": "e7OxchOlqnZ5AlptXQ8Jvr"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "qqsrQHAHdDxuA/Fexh6Om3"
+    "fileId": "lYOeTWnOhff30hD4+I12ni"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "50c7JthrJ+X24DmQ4u4zd8"
+    "fileId": "fCK6UvAiSKQhuo93Ep+MGC"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "UtN2a+u4FN+hYhx6ETvHST"
+    "fileId": "DUWkq5MlwApYj3HPs/JoMl"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "uIwoYN3oWg2CmxWjFNcqbF"
+    "fileId": "AxXuZhaqJHwOylMhvu40Wr"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "yULQQcys+qk5QVEElkmPWL"
+    "fileId": "G+72Xg0upm+NyJsNatJXC5"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "gZ+fquCFJPIZOmZ/Qn+xU/"
+    "fileId": "3g5Hq1yP5m/lNi2SvLd48l"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "xWoZvxVNI0tWRkqAXflLoe"
+    "fileId": "zsVM+icpRXSToVouVpnUY8"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "kSuIBiM0uzkclR6kcLpo50"
+    "fileId": "6sYKqH3K97XdqsJguwk7Ra"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "6MQoFVz05jCX5h+9dohpvB"
+    "fileId": "C+kbKgzJiZXAHxcTtxEFgQ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "qV9BJMzL4LI94yAQS/C0rM"
+    "fileId": "/VDEnfi0CNovrTb/Ik/sBF"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "om76AqOo+1y6cBHL1Cns4l"
+    "fileId": "1TgHcdUhTW8PhHEI87GeY8"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "H7XFOEFaN9SuJIy9/Azu6o"
+    "fileId": "PumXdeWbPnEXyYmMbWDef0"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "1Qwaxv2CLftQgexPDaD8wA"
+    "fileId": "ZMlShlHBLrGOY2E/o5ivG6"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "acyXnKltt6lI8GbEzMfUnr"
+    "fileId": "lbXBA+qpUSmnoN9kkEdZnF"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "8Y8dS90rjVhTCsceJwgfPB"
+    "fileId": "LWzxEOQO/8sTSafoPomcJx"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "kGXQBZnvwZ2clv0AK15DPL"
+    "fileId": "DOTFKWKbVC0lXEv6o85liT"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "F28ZtgCki3AgpKj7Cp4u92"
+    "fileId": "K5OEtlX9bVmt8LZLK78o0d"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Qo9TfljGgw0RyWfdRtdpJD"
+    "fileId": "ukPlM/Jzdrfq7n9+nb51Vr"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "hmapKNFDeDtfObWKz7NAHk"
+    "fileId": "6i1XmQOpILzAQJhj4JvjMQ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "DHTZQVhucWbRxdC6iqmUKO"
+    "fileId": "i4aBDKtQEI7YSmdtoEtnU7"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "x0KzSxbArOnYRvbAa+6Xy4"
+    "fileId": "hMOB0Y4FRBLansPeFVjgON"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "XaG7zQma6bTg3KB5HFKA+0"
+    "fileId": "Ga1I+27RRRd8m9aGgKH1IQ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "m9r7avybJeOZqDjLvhTMaS"
+    "fileId": "Oeha/j7S4NG214otqwpffs"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "XoqPi2IpL/AjLTx3gQNSO3"
+    "fileId": "8cBWw65M2FIYCRbgzt+1tn"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "QMLAW9byDOBn5d07Fx9MOD"
+    "fileId": "wKU3d/cJhh0ng5TecTNDOD"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "sPlZehtGv2HxjI/6SAo2Oc"
+    "fileId": "Qaf+xs3UEbifNQLLOkXTLe"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Nczvf1SEsZFZFQvFVZrfj0"
+    "fileId": "S07/ZfJdlG4tkpm9WTh4bv"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "F2cPVORS33fgyja8ZJrGqw"
+    "fileId": "DHUCGvf5jb+E7y5RxDJ3jG"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "sOHpoPFwLh7RXOnA5Hy8bA"
+    "fileId": "GIXGajCTSqYqD9QMEIuQup"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "PVvu0TIT84AJKlpLE9Xpno"
+    "fileId": "+EsbUBvIktyjCt2aa+drVK"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "JbamZ/To5TnauW/5qyDUAI"
+    "fileId": "80HJiCcLagLCWR4MzC4lwV"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "4+Xw9vQGi0dom7pJ8bA5sj"
+    "fileId": "YWTCFhL0VWTeeBWTEqYm/3"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "emnO58w+vrdRDw+59EqZE7"
+    "fileId": "JHxFbEv+GfE2M8UfvKd3il"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "nyFknYUKe57ZHsHgTl68rO"
+    "fileId": "Z24xxVXLbnF35HuPLkTviA"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "9FxRKFRBkRmBXC2hdQdsVQ"
+    "fileId": "+f/3FHoOCIggCQGeHWJ8Ap"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "xn+mSAf+WCun5pBtEPIv+J"
+    "fileId": "zk0AaBEVrNYYsuABenXMLd"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "/2ieGdy1BUwQif5vRaPV1h"
+    "fileId": "kIwf2OwcP2G8P4D0JZZp8T"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "p+GqWZuDnXRlt6ubX/QU70"
+    "fileId": "b/2LDynt+QXOyvms0VXUl5"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "PMTJyqZfS+dHPJiCKbkDEw"
+    "fileId": "wyhJVr4Ox7W56862RhRiru"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "sV5apQ1OPzay4pGRfpRTdr"
+    "fileId": "CVIO3nnY3gEQAZYuqYaRMk"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "koEhXoWUfzZUHrfsnat4Gh"
+    "fileId": "pWip/L8lCEvzHux6CoP4HS"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "yS8XFcg/vKdFKUymsAXjlf"
+    "fileId": "CFf4TWP/8SrZ1/spAzoQvv"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "CMMYbjW1mPYerEdr9UajQB"
+    "fileId": "nuxenvStan4aKcDzB5+EbC"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "DLWOH+oYKT1+ZSPPQry7Ca"
+    "fileId": "M7uEoai7TJUnU118jHi98L"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "7ktd9GIX+G33epZjAealp0"
+    "fileId": "0DJV2B4nazQiovqvBiyaoV"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "hxwim0FcBMqZHBxR1poIrO"
+    "fileId": "JrutUj71hP/zyl1qm8lkAj"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "7P5BoK3VDwevfNXwlq7tbZ"
+    "fileId": "jA3E2UD3jdUuchllSu18Uy"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "nHuWaJYB7df6RU+Yry6Vr7"
+    "fileId": "WRLfRPF+LhxMO3kI5bJLrO"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "pzUtB9CFA+sxTjssaindFs"
+    "fileId": "zcUm2InfYtY5QWHY7plaoN"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Ki4Hsz9Ajc8FukxsHijsCZ"
+    "fileId": "C3DlY4YB1Phs4PcbVlbvH2"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "NNEjQYkDRc8u0BOrj/YQhG"
+    "fileId": "BbmCjr4H/ZXc8OwUXekN89"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "WbhEm27dFzz5MjMGwd04Z6"
+    "fileId": "o3XCnTWXGvq4QWTROjbfc3"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "TE0OyW8E2lWgrekLXPf6mM"
+    "fileId": "NlKKMISVeKddP1AAM4pFDk"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "lplkuEPPziFmcGvFu9ZFck"
+    "fileId": "w1B3ZSH7SrU3n24ALuN8q7"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "To+8/P1xnzx2xQKKSM5WZr"
+    "fileId": "SHs0xJVX2qll1g65NLUxQf"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "T+eLM2qQZr1LZjSAoYznUt"
+    "fileId": "QiWfTjRUuRqhJ2ZBeJcpMa"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "ZMJv+L1e4OHwWQGsHCjjWn"
+    "fileId": "OGn3y+Nq1h96aled2TJV20"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "+Wu/gYKV4qaqDYwliv7LHz"
+    "fileId": "yfhu/ZftO1HEzJogLRuQdJ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "W12IGQSKzeLQj2aa+KrVXN"
+    "fileId": "PC3E59PU8k5ASqmADAqBbS"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "7MyRo5LnNkNT7PP/9wU3CL"
+    "fileId": "RzjE9wyGeFTFpCcInFKPnn"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "nafo2SAFIPZJoLEfvOaksW"
+    "fileId": "Kdz1944N/YBe3HSp1z93eq"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "qe//7mPqgs73cpF32e89aA"
+    "fileId": "Xdvs9B0TpumI+T+jFw8/CQ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "k6rkV4nShZPW/YuC80WJw5"
+    "fileId": "f2VAS/aclZm1cHbOtZLEq+"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "VgA3GrsvbkbWY+UCncF6F6"
+    "fileId": "pnKC+HytLD6XzOSpO4DwTH"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "HV436RC4U3PKza3gO9fvnu"
+    "fileId": "9wRohYphJNpda7Xxzy9vml"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "rUyZ9CUrLXX4dOL0VUf2gc"
+    "fileId": "5vhGsNxttbbbLwGAUE7EhH"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "zUklc696pPkCiZcaI1U+5B"
+    "fileId": "PQrtsgfS16Wv9Uouo0Upz/"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "CDxeSq8aDoYzGfFCQUPAba"
+    "fileId": "QoGocb3lYQ/gT6JAAYghfr"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "NsyZnrtAiqUuzBtaZk0cvH"
+    "fileId": "CB8fT5/lA5OEEMtluO+H9q"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "MS6XYcznso6mK242mo1LLl"
+    "fileId": "uvloKCKBq2X8v+aVKU1R28"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "va/1zrjPdAEBjn+z/Ifokn"
+    "fileId": "mlohxkLqRcLmKLhb11lkw3"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "tDxIX+wvYZL5rkGPWyzr2G"
+    "fileId": "WwTVxLam3PpfHaiE3brWEZ"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "vGbvjGH+V5ZxqC6AoO/3Cr"
+    "fileId": "ohUToL1XZ4wD9ZXbYfGxs2"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Kn9es9R8DSH+eKd/meECtO"
+    "fileId": "badmGbnPmvaG1eboqMr77Y"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "Wwb56RbaiTlhU1rjcuxgLU"
+    "fileId": "Y7zudUrY7zj5VvmNt6CP3Q"
   }
 ]
