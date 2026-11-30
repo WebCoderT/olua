@@ -11,7 +11,7 @@ import type {
 } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
-import { entityOptions } from "../components/entity/catalog";
+import { useEntityOptions } from "../components/entity/catalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EquipmentVariantsDialog } from "../components/EquipmentVariantsDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
@@ -130,23 +130,30 @@ function EquipmentCreateDialog({
    * 走 `catalog` 而不是拉接口：一个部位已经有 100+ 件（戒指 136），列表接口的 `size`
    * 上限就是 100 —— 拉不全，而且下拉里翻 130 项找一件装备本身也没法用。选择器自带
    * 关键字搜索与分组，正好。
+   *
+   * `useEntityOptions` 订阅字典版本（#1555）：字典没到时算出的空清单会在落地后重算，
+   * 不能用 `useMemo(() => entityOptions(…), [slot, slots])` 锁死。
    */
+  const allEquipment = useEntityOptions("equipment");
   const templateOptions = useMemo(() => {
     const group = slots.find((row) => row.slot === slot)?.label ?? slotLabel(slot);
-    return entityOptions("equipment").filter((option) => option.group === group);
-  }, [slot, slots]);
+    return allEquipment.filter((option) => option.group === group);
+  }, [slot, slots, allEquipment]);
 
   /**
    * 换部位就把模板换成该部位第一件（图标 / 图集 / 几何都靠它带出来）。
    *
    * 只在**部位真的变了**时动 `templateId` —— 用 `templateSlot` 记住上次为哪个部位挑过，
    * 这样运营手动选「空白」之后不会被下一帧又塞回第一件。
+   *
+   * 候选为空时**不记账**（#1555）：字典还没落地 / 这个部位真没装备，这时把 `templateSlot`
+   * 记成「已挑过」，字典到了也不会再挑，模板就永远空着。
    */
   const [templateSlot, setTemplateSlot] = useState("");
   useEffect(() => {
-    if (!open || templateSlot === slot) return;
+    if (!open || templateSlot === slot || templateOptions.length === 0) return;
     setTemplateSlot(slot);
-    setTemplateId(templateOptions[0]?.id ?? "");
+    setTemplateId(templateOptions[0].id);
   }, [open, slot, templateOptions, templateSlot]);
 
   if (!open) return null;

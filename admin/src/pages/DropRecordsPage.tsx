@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { dropApi, formatTimeFull, itemIconOf, itemText, mapIds, mapText, monsterInfo, PERMISSION } from "../api";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { dropApi, formatTimeFull, itemIconOf, itemText, mapCatalogVersion, mapIds, mapText, monsterInfo, PERMISSION, subscribeMapCatalog } from "../api";
 import type { DropRecord, DropRecordQuery, DropRecordSummary, PageResult } from "../api";
 import { FilterBar } from "../components/FilterBar";
 import { GameIcon } from "../components/GameImage";
@@ -89,7 +89,10 @@ export function DropRecordsPage() {
   const [summary, setSummary] = useState<DropRecordSummary | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const maps = useMemo(() => mapIds(), []);
+  // 名录是异步的：订阅版本号，落地后重渲再读 —— 不能 `useMemo(() => mapIds(), [])`
+  // 把首渲时的空清单锁死（#1555：刷新进页面时地图筛选下拉会永远是空的）
+  useSyncExternalStore(subscribeMapCatalog, mapCatalogVersion);
+  const maps = mapIds();
 
   /**
    * 筛选 → 查询参数
