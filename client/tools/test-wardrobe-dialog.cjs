@@ -187,8 +187,8 @@ try {
   check("场景绑定 TabStrip prefab uuid == meta", new RegExp(`"tabStripPrefab": \\{\\s*"__uuid__": "${tabPrefabMeta.uuid}"`).test(sceneText));
   check("引擎按 tabStripPrefab 分支", /TabStrip\.getPrefab\(\)/.test(engine) && /instantiate\(prefab\)/.test(engine) && /createTabStrip\(dialog/.test(engine));
   check("页签条根摆位取布局 columns 中点", /columns\[columns\.length - 1\]/.test(engine) && /layout\.tabs\.y/.test(engine));
-  check("切页签重画走组件 paint / tab-kit 双路径", /this\.tabStrip\.paint\(tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes/.test(engine));
-  check("初始选中态有首绘（#1406 漏项顺带修）", /this\.tabStrip\.paint\(this\.tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes, this\.tabLabels, wardrobeTabs, this\.tab/.test(engine));
+  check("切页签重画走组件 paint / tab-kit / 实体 TabItem 三路径（#1607 加了 prefab 页签）", /this\.tabStrip\.paint\(this\.tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes/.test(engine) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(engine));
+  check("初始选中态有首绘（#1406 漏项顺带修）", /private paintTabs\(\)/.test(engine) && /this\.paintTabs\(\);\s*\n\s*this\.refresh\(\);/.test(engine));
   check("称号总览开 tabStripPrefab、元神总览保持 tab-kit", /tabStripPrefab: true/.test(titleDialog) && !/tabStripPrefab/.test(soulDialog));
 
   // ── E2. 组件库基础件（#1422）：TabItem / ToneButton / GlassPanel ──
