@@ -25,6 +25,10 @@
 - 跑 e2e 前 `rm -rf server/dist && make server-build`（tsc 不删「源文件已删」的旧产物，残留 `config-snapshot.js` 会假红）。
 - 主仓 `make ci-static` 的 `audit-resource-refs` 读 `server/data/olua.db`，本地 dev 库会报素材断链 —— 数据漂移，**worktree 无库才是 CI 形态**，别补素材。
 - 出厂没有的刷怪区必须在起服后、首次进图前插（#1084）。延迟指标只打印分位数不设阈值（#1043）。
+- **e2e 自己塞配置**（#1604 起启动零写入）：用 `server/test/lib/config-fixtures.cjs` ——
+  `ensureSchema(dbPath)` 只建表不起服（`new DatabaseService({get})` + `onModuleInit`，随即关）/
+  `seedGrowthFixture` / `seedStatuses` / `seedMoneyItems` / `seedLevelScrolls`。文件库「先建表 → 写夹具 → 再起服」；
+  **`:memory:` 库没法提前塞**（另一个连接看不到）→ 那种套件改文件库（`e2e-soak` 就是这么改的）。
 - 「只有新加的没声音 / 图片」先查产物新旧（#1301）：`resources/config.json` 映射 + `assets/main/index.js` 调用点两样缺 → 重新构建。
 - 合并前类型检查以 `make ci-static` 为准（#804）；**同步 master 后必须再跑一次**（并行会话会顶回派生数字，#1542）；**PR 合并后还要在新 master 上复跑一次**（base 可能在 fetch 与 merge 之间又前进，#1590）。
 - 工具链：只信 Grep 工具（BSD grep 不可靠）· 批量替换 `perl -pi -e` · `curl --noproxy '*'` · 判进程 `kill -0`。
@@ -37,7 +41,7 @@
 - **刷怪区刷新 = 自然时间检查点**（#1559）：只许 `nextRefreshAt`（epoch 网格）+ `randomSpawnCount`（闭区间）；补要等节奏、裁不能等；地图常驻；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - **地图碰撞只认 tile 格子**（#1570，作废 #1190 点绘）：管理端刷格子，保存时现算多边形走 `collisions/batch` 的 `replace`（服务端零改动）；**格子索引允许为负**（外墙 x ≈ -64）；改纯函数必跑 `make admin-test`。
-- **结构表必须启动补缺行**（#1588 / #1600）：单行配置表（`equipment_meta`，前后缀档位）也一样 —— 缺行时纯 `UPDATE ... WHERE id = 1` 影响 0 行**不报错**（接口 200、toast 成功、刷新回退），读侧兜「1 档空文案」还会让管理端保存按钮恒灰。补行 `INSERT OR IGNORE` + 写侧 upsert，两样都要。`equipment_slots` 13 行是**结构**不是运营数据（key 集 = 客户端 `EQUIPMENT_TYPE`，接口只有 PATCH）—— 空表 = 管理端建不了装备（部位下拉空 + `requireSlot` 400）+ 客户端没装备栏。`DatabaseService.seedEquipmentSlots` 每次启动按 `EQUIPMENT_SLOT_KEYS` 补（`INSERT OR IGNORE`，不覆盖运营改过的名字/底图、不写 meta 标记）；别再往仓储加同义 `seedSlot`。底图路径 `ui/slot/<key>`（#754 之后）。**运营配置表反过来**（#1605 `equipment_appearance` 边框/背景）：不补行、不回落，空表就是空 —— 启动 seed + 读侧「空表回落出厂」会让「清空数据库」变成假象；写侧 upsert 两类表都要。
+- **启动一行都不写**（#1604 推翻了 #1588 / #1600 的「启动补缺行」）：`DatabaseService` 的 10 处 seed、`common/constants/*` 的出厂清单、建表段的 `INSERT OR IGNORE` 全删了 —— 启动不补行、不清理、也不写 `config_meta.*_seeded` marker，配置唯一来源是运营导入 / 录入的库数据。**空表不是 bug**：`equipment_meta` 空 = 0 档（点「添加一档」保存即 upsert 建行）、`equipment_slots` 空 = 0 部位（`POST /admin/equipment-slots`，key 只许取 `EQUIPMENT_SLOT_KEYS`）、`growth_scalars` 空 = 0 键（PATCH 即 upsert 新建）、等级曲线空 = 只走配置快照导入（管理端给空态提示）。**运行时也不许回落出厂值**：空权重 = 只出光板 `p0s0`、`getEquipmentMeta` 空表读 0 档、`effectiveAssignments` 不回落映射。缺行时的纯 `UPDATE ... WHERE id = 1` 影响 0 行**不报错**（接口 200 / toast 成功 / 刷新回退）—— 所以写侧一律 upsert，这条没变。底图路径 `ui/slot/<key>`（#754 之后）。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端 prefab 与引擎坑
