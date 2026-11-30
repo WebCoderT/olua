@@ -37,6 +37,7 @@
 - **刷怪区刷新 = 自然时间检查点**（#1559）：只许 `nextRefreshAt`（epoch 网格）+ `randomSpawnCount`（闭区间）；补要等节奏、裁不能等；地图常驻；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - **地图碰撞只认 tile 格子**（#1570，作废 #1190 点绘）：管理端刷格子，保存时现算多边形走 `collisions/batch` 的 `replace`（服务端零改动）；**格子索引允许为负**（外墙 x ≈ -64）；改纯函数必跑 `make admin-test`。
+- **结构表必须启动补缺行**（#1588）：`equipment_slots` 13 行是**结构**不是运营数据（key 集 = 客户端 `EQUIPMENT_TYPE`，接口只有 PATCH）—— 空表 = 管理端建不了装备（部位下拉空 + `requireSlot` 400）+ 客户端没装备栏。`DatabaseService.seedEquipmentSlots` 每次启动按 `EQUIPMENT_SLOT_KEYS` 补（`INSERT OR IGNORE`，不覆盖运营改过的名字/底图、不写 meta 标记）；别再往仓储加同义 `seedSlot`。底图路径 `ui/slot/<key>`（#754 之后）。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端 prefab 与引擎坑

@@ -62,7 +62,15 @@ type PendingOp =
       h: number;
     }
   | { kind: "collision-grid"; cells: CellSet }
-  | { kind: "teleport"; id: number; x: number; y: number }
+  | {
+      kind: "teleport";
+      id: number;
+      x: number;
+      y: number;
+      /** 进门站位（#1587）：不传 = 不动它（拖门时只报 x / y） */
+      landX?: number;
+      landY?: number;
+    }
   | { kind: "revive-set"; cx: number; cy: number }
   | { kind: "revive-clear" };
 
@@ -355,6 +363,27 @@ export function MapDetailPage() {
     }));
   };
 
+  /**
+   * `teleport` 模式拖完门旁的「进门站位」小圈 → 暂存新站位（#1587）
+   *
+   * 门的位置取**画布上这一刻**的值（同一次编辑里可能刚拖过门，不能把它按旧坐标报回去）；
+   * 站位是别的图传到这扇门时的落点，对面那张图的详情下次打开就会显示新值。
+   */
+  const onMoveTeleportLand = (row: MapTeleport, to: DrawPoint) => {
+    const landX = round2(to.x);
+    const landY = round2(-to.y);
+    const current = detail?.teleports.find((item) => item.id === row.id) ?? row;
+    stage(`teleport:${row.id}`, { kind: "teleport", id: row.id, x: current.x, y: current.y, landX, landY });
+    applyDetail((d) => ({
+      ...d,
+      teleports: d.teleports.map((item) =>
+        item.id === row.id
+          ? { ...item, landX, landY, standInBounds: pointInBounds(d, landX, landY) }
+          : item,
+      ),
+    }));
+  };
+
   /** `spawn` 模式拖完已有区域（挪位 / 改尺寸共用）→ 暂存新框；其余字段原样保留（接口是整份覆盖） */
   const stageAreaBox = (area: MapSpawnArea, box: { cx: number; cy: number; w: number; h: number }) => {
     stage(`area:${area.id}`, {
@@ -499,7 +528,11 @@ export function MapDetailPage() {
           }
           case "teleport":
             // 部分更新：只报坐标，模板 / 目标图 / 名字原样不动
-            await mapsApi.updateTeleport(detail.id, String(op.id), { x: op.x, y: op.y });
+            await mapsApi.updateTeleport(detail.id, String(op.id), {
+              x: op.x,
+              y: op.y,
+              ...(op.landX !== undefined && op.landY !== undefined ? { landX: op.landX, landY: op.landY } : {}),
+            });
             break;
           case "revive-set":
             await mapsApi.setRevivePoint(detail.id, { cx: op.cx, cy: op.cy });
@@ -731,6 +764,7 @@ export function MapDetailPage() {
                 onPlaceNpc={onPlaceNpc}
                 onMoveNpc={onMoveNpc}
                 onMoveTeleport={onMoveTeleport}
+                onMoveTeleportLand={onMoveTeleportLand}
                 onPlaceRevive={onPlaceRevive}
                 onPlaceTeleport={onPlaceTeleport}
                 onPickTeleport={openTeleport}

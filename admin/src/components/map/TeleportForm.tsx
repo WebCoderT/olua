@@ -5,7 +5,6 @@ import {
   mapCatalogReady,
   mapCatalogVersion,
   mapIds,
-  mapSummary,
   mapText,
   mapsApi,
   PERMISSION,
@@ -21,23 +20,27 @@ import { Button, Field, Input, Notice, Select, Spinner } from "../ui";
 import { worldPointOf, type DrawPoint } from "./MapCanvas";
 
 /**
- * 地图传送点表单（#1472：模板是「外观」，这里填「哪一点 → 哪张图的哪个落点」）
+ * 地图传送点表单（#1472：模板是「外观」，这里填「哪一点 → 哪张图」+ 这扇门的进门站位）
  *
  * ## 两种打开方式，同一份表单
  *
  * - **新建**：画布 `teleport` 模式点空白 → 传 `draft`（Tiled 口径，入口位置已定）；
  * - **编辑**：点图上已有的传送点 → 传 `row`（服务端那一行，世界坐标）。
  *
- * ## 为什么目标图与落点在这里填
+ * ## 为什么目标图在这里填
  *
  * 「通向哪里」只在**放置**上有意义：同一套传送门素材，主城东门通洞穴、西门通野外，
  * 模板页填不了这件事（它不知道自己在几张图上）。所以模板页只管外观，去向是这张表单的全部。
  *
- * ## 落点跟着目标图走
+ * ## 落点不在这里填（#1587）
  *
- * 落点预置成**目标图的图心**，换目标图就重算 —— 因为落点是「在那张图的哪个位置」，
- * 换图之后旧的数字（另一张图的坐标）没有意义，留着只会让人忘了改。落点与入口都用
- * Tiled 口径显示（左上角原点、向下为正），入库走 `worldPointOf`（cy 取反）。
+ * A→B 的落点恒等于 B 图「通向 A 的那扇门」的**进门站位** —— 那是每扇门自带的一个点
+ * （别的图传到这扇门时玩家站哪），在画布上拖、或者在这里填。所以这张表单只配
+ * 「本图这扇门的位置」与「它自己的进门站位」，**没有「目标图落点」这一组输入**：
+ * 填了也不会生效，只会和对面那扇门的站位打架。
+ *
+ * 目标图还没建回程门时（单边先建），落点暂退目标图复活点（再退图心）——
+ * 表单里会把「落点从哪来」写出来，不用去对面那张图确认。
  *
  * ## 目标图不猜默认值（#1555）
  *
@@ -52,7 +55,7 @@ import { worldPointOf, type DrawPoint } from "./MapCanvas";
  *
  * ## 不在页面判越界
  *
- * 「入口在本图内」「落点在目标图内」都是服务端按各自尺寸算的（`requirePointInBounds`），
+ * 「入口在本图内」「进门站位在本图内」都是服务端按图尺寸算的（`requirePointInBounds`），
  * 页面上只把目标图的尺寸写出来给人看 —— 页面再算一遍就是第二个口径。
  */
 export function TeleportPlacementFormDialog({
@@ -88,13 +91,19 @@ export function TeleportPlacementFormDialog({
   const [x, setX] = useState("0");
   const [y, setY] = useState("0");
   const [toMapId, setToMapId] = useState("");
-  /** 落点（目标图，Tiled 口径） */
-  const [toX, setToX] = useState("0");
-  const [toY, setToY] = useState("0");
+  /** 进门站位（本图，Tiled 口径；空串 = 让服务端给默认值：门下方 48px，贴底边翻到门后） */
+  const [landX, setLandX] = useState("");
+  const [landY, setLandY] = useState("");
+  /**
+   * 目标图里「通向本图」的那扇门（#1587）：`undefined` = 正在读，`null` = 目标图还没有
+   *
+   * 只用来把「落点会落在哪」显示出来 —— 落点本身由服务端算，页面不参与决定。
+   */
+  const [backDoor, setBackDoor] = useState<MapTeleport | null | undefined>(null);
   const [saving, setSaving] = useState(false);
   const [askingDelete, setAskingDelete] = useState(false);
 
-  /** 打开时重置：编辑读那一行，新建用画布落点；落点预置到目标图图心 */
+  /** 打开时重置：编辑读那一行，新建用画布落点；进门站位编辑态读库、新建态留空（服务端算默认） */
   useEffect(() => {
     if (!open) return;
     void ensureMapCatalog();
@@ -104,7 +113,7 @@ export function TeleportPlacementFormDialog({
       .then((page) => setTemplates(page.list))
       .catch(() => setTemplates([]));
 
-    // 入口/落点在库里是世界坐标（cy 为负），表单上一律 Tiled 口径（y 向下为正）
+    // 入口/站位在库里是世界坐标（cy 为负），表单上一律 Tiled 口径（y 向下为正）
     const entry = row ? { x: row.x, y: -row.y } : draft;
     setX(String(round(entry?.x ?? 0)));
     setY(String(round(entry?.y ?? 0)));
@@ -113,33 +122,57 @@ export function TeleportPlacementFormDialog({
     // 目标图：编辑用那一行；新建**留空**（#1555：不拿异步名录猜默认值，见文件头）
     const target = row?.toMapId ?? "";
     setToMapId(target);
-    const landing = row ? { x: row.toX, y: -row.toY } : centerOf(target);
-    setToX(String(round(landing.x)));
-    setToY(String(round(landing.y)));
+    // 进门站位：编辑态有原值就带上；新建态留空，保存时让服务端按门位置算（表单里能看到算完的结果）
+    setLandX(row ? String(round(row.landX)) : "");
+    setLandY(row ? String(round(-row.landY)) : "");
     setAskingDelete(false);
     // 只跟开合与目标行 / 落点走：把 toMapId / x / y 放进来会让「用户正在输入」被自己覆盖
   }, [open, row?.id, draft?.x, draft?.y]);
 
+  /**
+   * 拉目标图的传送点清单，找出「通向本图」的那扇门（#1587）
+   *
+   * 换目标图就要重拉：上一次那张图的门跟这次无关。读失败按「没有回程门」处理 ——
+   * 只是少一行提示，不该挡住保存（真正的判断在服务端）。
+   */
+  useEffect(() => {
+    if (!open || !toMapId) {
+      setBackDoor(null);
+      return;
+    }
+    let alive = true;
+    setBackDoor(undefined);
+    mapsApi
+      .detail(toMapId)
+      .then((target) => {
+        if (alive) setBackDoor(target.teleports.find((item) => item.toMapId === mapId) ?? null);
+      })
+      .catch(() => {
+        if (alive) setBackDoor(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [open, toMapId, mapId]);
+
   if (!open) return null;
 
   const entryOk = Number.isFinite(Number(x)) && Number.isFinite(Number(y));
-  const landingOk = Number.isFinite(Number(toX)) && Number.isFinite(Number(toY));
+  /** 站位留空 = 服务端给默认值（合法）；填了就要是数字 */
+  const landBlank = landX.trim() === "" && landY.trim() === "";
+  const landOk = landBlank || (Number.isFinite(Number(landX)) && Number.isFinite(Number(landY)));
   const entryWorld = entryOk ? worldPointOf({ x: Number(x), y: Number(y) }) : null;
-  const landingWorld = landingOk ? worldPointOf({ x: Number(toX), y: Number(toY) }) : null;
-  const valid = teleportId !== "" && toMapId !== "" && !!entryWorld && !!landingWorld;
+  const landWorld = landBlank ? null : landOk ? worldPointOf({ x: Number(landX), y: Number(landY) }) : null;
+  const valid = teleportId !== "" && toMapId !== "" && !!entryWorld && landOk;
   const chosen = templates?.find((item) => String(item.id) === teleportId) ?? null;
-  const targetBox = toMapId ? mapSummary(toMapId) : undefined;
 
-  /** 换目标图：落点重摆到新图图心（旧数字属于另一张图） */
+  /** 换目标图：落点由对面那扇门决定，这里只换图（站位属于本图的这扇门，不跟着变） */
   const pickTarget = (next: string) => {
     setToMapId(next);
-    const landing = centerOf(next);
-    setToX(String(round(landing.x)));
-    setToY(String(round(landing.y)));
   };
 
   const submit = async () => {
-    if (!valid || saving || !entryWorld || !landingWorld) return;
+    if (!valid || saving || !entryWorld) return;
     setSaving(true);
     try {
       const body = {
@@ -149,8 +182,8 @@ export function TeleportPlacementFormDialog({
         x: entryWorld.cx,
         y: entryWorld.cy,
         toMapId,
-        toX: landingWorld.cx,
-        toY: landingWorld.cy,
+        // 留空就不传：服务端按门位置算默认站位（贴底边会自动翻到门后，页面上算不出来）
+        ...(landWorld ? { landX: landWorld.cx, landY: landWorld.cy } : {}),
       };
       const saved = row
         ? await mapsApi.updateTeleport(mapId, String(row.id), body)
@@ -189,8 +222,8 @@ export function TeleportPlacementFormDialog({
         title={row ? `传送点 #${row.id}「${row.label}」` : "在这张图放一处传送点"}
         hint={
           row
-            ? "整份覆盖：模板、显示名、入口、目标图与落点一次提交。已经在图里的人要换图 / 重进才生效。"
-            : "入口位置已经带上了，这里选「哪套传送点」与「通向哪张图的哪里」。"
+            ? "整份覆盖：模板、显示名、入口、目标图与进门站位一次提交（落点由对面那扇门决定，这里改不了）。已经在图里的人要换图 / 重进才生效。"
+            : "入口位置已经带上了，这里选「哪套传送点」与「通向哪张图」；进门站位默认在门下方，可以在画布上拖。"
         }
         size="md"
         onClose={onClose}
@@ -286,25 +319,54 @@ export function TeleportPlacementFormDialog({
           </Field>
 
           <div className="grid grid-cols-2 gap-2">
-            <Field label="落点 x（目标图）">
-              <Input type="number" value={toX} disabled={!toMapId} onChange={(event) => setToX(event.target.value)} />
+            <Field label="进门站位 x（本图）">
+              <Input
+                type="number"
+                value={landX}
+                placeholder="自动：门上"
+                onChange={(event) => setLandX(event.target.value)}
+              />
             </Field>
-            <Field label="落点 y（向下为正）">
-              <Input type="number" value={toY} disabled={!toMapId} onChange={(event) => setToY(event.target.value)} />
+            <Field label="进门站位 y（向下为正）">
+              <Input
+                type="number"
+                value={landY}
+                placeholder="自动：门下方 48"
+                onChange={(event) => setLandY(event.target.value)}
+              />
             </Field>
           </div>
           <p className="-mt-1.5 text-[11px] text-ink-5">
-            {!toMapId
-              ? "先选目标图 —— 落点会自动摆到那张图的图心，之后可以再微调"
-              : targetBox
-                ? `落点必须落在 ${mapText(toMapId)} 的 [0, ${targetBox.width}] × [0, ${targetBox.height}] 内（地图像素）；换目标图会自动重摆到那张图的图心`
-                : "换目标图会自动把落点重摆到那张图的图心"}
+            进门站位 = <span className="text-ink-4">别的图传到这扇门时玩家站的地方</span>（也是对面那张图「出这张图」的落点）。
+            留空由服务端给默认值：门下方 48px，贴底边自动翻到门后；也可以在画布上拖那个虚线连着的小圈。
           </p>
+
+          <div className="rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-[11px]">
+            <p className="text-ink-5">出这张图会落在哪（自动，由目标图那扇门决定）</p>
+            {!toMapId ? (
+              <p className="mt-1 text-ink-4">先选目标图。</p>
+            ) : backDoor === undefined ? (
+              <p className="mt-1 flex items-center gap-2 text-ink-4">
+                <Spinner /> 正在读 {mapText(toMapId)} 的传送点…
+              </p>
+            ) : backDoor ? (
+              <p className="mt-1 text-ink-3">
+                {mapText(toMapId)} 的「{backDoor.label}」进门站位{" "}
+                <span className="font-mono text-ink-2">({round(backDoor.landX)}, {round(-backDoor.landY)})</span>
+                <span className="ml-1 text-ink-5">（改那扇门的站位，这里的落点会跟着变）</span>
+              </p>
+            ) : (
+              <p className="mt-1 text-warn-hi">
+                {mapText(toMapId)} 还没有通向本图的门 —— 先建单边也能存，落点会暂用那张图的复活点
+                （没设复活点则图心），等对面那扇门建好就自动对上。
+              </p>
+            )}
+          </div>
 
           <Notice tone="warn" title="何时生效">
             保存即入库（放置是独立一行，没有「拖到一半」的中间态）。客户端下次进图时按快照把传送门摆到
             <code> (${round(Number(x) || 0)}, ${round(Number(y) || 0)}) </code>
-            —— 正在图里的人要换图 / 重进才看到。入口越本图边界、落点越目标图边界都会被服务端直接拒。
+            —— 正在图里的人要换图 / 重进才看到。入口或进门站位越本图边界都会被服务端直接拒。
           </Notice>
         </div>
       </Modal>
@@ -320,13 +382,6 @@ export function TeleportPlacementFormDialog({
       />
     </>
   );
-}
-
-/** 目标图图心（Tiled 口径）；名录里没有这张图时退回原点 */
-function centerOf(mapId: string): DrawPoint {
-  const box = mapId ? mapSummary(mapId) : undefined;
-  if (!box) return { x: 0, y: 0 };
-  return { x: box.width / 2, y: box.height / 2 };
 }
 
 function Info({ label, value }: { label: string; value: string }) {

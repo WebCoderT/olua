@@ -1285,10 +1285,13 @@ export interface TeleportRow {
 }
 
 /**
- * 地图上的传送点（#1472）：某张图的一处落点 → 目标图与落点坐标
+ * 地图上的传送点（#1472）：某张图的一扇门 → 目标图
  *
- * 一次「放置」= 选一个模板（`teleports.id`）+ 本图坐标 + 去哪张图哪个点 + 显示名。
+ * 一次「放置」= 选一个模板（`teleports.id`）+ 本图坐标 + 去哪张图 + 显示名。
  * 显示名可以覆盖模板名：同一套素材在东门叫「东门」、在西门叫「西门」。
+ *
+ * **落脚点不在这张表里**（#1587）：A→B 的落点由 B 图「通向 A 的那扇门」的
+ * `land_x / land_y` 现算，所以库里只有一份「从别处进来站哪」，不会和对面打架。
  */
 export interface MapTeleportRow {
   /** 放置 id（自增主键） */
@@ -1305,10 +1308,15 @@ export interface MapTeleportRow {
   y: number;
   /** 目标图（maps.map_id） */
   to_map_id: string;
-  /** 落点世界坐标 x */
-  to_x: number;
-  /** 落点世界坐标 y */
-  to_y: number;
+  /**
+   * 进门站位：**从别处传到这扇门时玩家站哪**（世界坐标、角色脚底口径，与复活点同尺）
+   *
+   * 缺省摆在门下方 `TELEPORT_STAND_OFFSET`（避开门的挡位盒），贴底边时翻到门后。
+   * 别的图那扇「通向本图」的门，落地就用这个点 —— 一张图只有这一份落点。
+   */
+  land_x: number;
+  /** 进门站位世界坐标 y */
+  land_y: number;
   updated_at: number;
 }
 
