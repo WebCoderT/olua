@@ -4,7 +4,7 @@
  *
  * 名称来源：client/assets/resources/map/<id>/meta.json 的 label（转换时的目录名）。
  * 6 组跨组重名（仙缘洞天/冥君圣殿/剑冢圣魂之地/天龙圣殿/水云仙境/画卷幻境）以「·<组>号」后缀区分。
- * 幂等：重跑结果一致。跑完要 make config-export。
+ * 幂等：重跑结果一致。跑完要 admin「系统信息」导出快照（#1520 起没有 make 入口）。
  *
  * 用法：node tools/oneoff-rename-qmtt-maps.cjs [--db server/data/olua.db]
  */

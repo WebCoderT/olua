@@ -202,7 +202,7 @@ check(
   unclassifiedInSource.length === 0,
   `建表清单里每张表都已归类（漏：${unclassifiedInSource.join(", ") || "无"}）`,
 );
-// config_meta 由 bootstrapConfigSnapshot（config-snapshot.ts）建——它是快照元信息标记表，
+// config_meta 由 database.service.ts 建（表还在；#1520 删自举后不再写 bootstrap_at）——它是快照元信息标记表，
 // 不走 database.service.ts 的建表清单，所以单独豁免（缺了它 knownTables 会误报「多余」）。
 const BOOTSTRAP_ONLY_TABLES = ["config_meta"];
 const ghostTables = [...knownTables].filter(

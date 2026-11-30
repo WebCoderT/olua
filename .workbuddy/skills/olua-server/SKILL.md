@@ -15,15 +15,16 @@ agent_created: true
 4. **实时通道** —— 一条 WebSocket 长连接（目前只做「建连 + 心跳」，业务消息见 #34）。
 
 **最重要的一条心智模型（#655 定稿）**：游戏数据（等级 / 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / 怪物 / 掉落 / 地图 / 特效…）的
-权威定义**只有一处 —— 数据库**。`server/data/config-sync.sql` 是它的**出厂快照**（43 张配置表，逐表整表替换），
-空库启动时由 `bootstrapConfigSnapshot()` 整份灌进去；运营在管理端改的就是库里的行，`make config-export` 把库重导回那份 SQL。
+权威定义**只有一处 —— 数据库**。仓库里**没有**出厂快照（#1520 删了 `server/data/config-sync.sql` 与空库首启自举）：
+空库启动只打一条 WARN，由人到管理端「系统信息」页**导入配置快照**；导出 / 导入也只有那一页一个入口
+（底层 `server/scripts/config-export.cjs` / `config-import.cjs`，**没有 make 目标**）。
 代码里**没有第二份数值副本**：`server/src/shared/` 整个目录已删除，客户端 `configs/*` 全是**空的运行时表**
 （进游戏由 `GET /game-config` 快照整表重建），管理端也不 import 任何生成物 —— 它直接调 `/admin/*` 读写库。
 服务端只校验「结构 / 体量 / 归属 / 上限 / 重名」，不做任何派生计算（每级属性、每件装备的属性与回收价、
 每个变体的前后缀都是库里逐条写好的列）。
 
 **推论（改数据前先想清这四条）**：
-- 想改一个数值 → 改**库**（管理端页面或 `config-sync.sql` + `make config-import`），不要改代码里的常量；
+- 想改一个数值 → 改**库**（管理端页面保存即落库），不要改代码里的常量；
   改了代码常量而不在库里，等于写了个没人读的第二份。
 - 想给某个域加一个可配项 → 建**列/行 + 管理端页面 + 快照段**三件套，`GROWTH_SCALAR_SPECS` 那种「代码里挂一个改了没用的旋钮」是反例。
 - 测试只锁**字段格式与行为**，不锁数值（出厂值运营随时改，锁数值的红是假红）。
@@ -150,9 +151,9 @@ test/e2e-account-email.cjs       玩家邮箱字段专项
 
 **4.0 游戏数据的唯一权威 = 数据库**（#603 逐域上移，#655 收口）
 
-`server/data/config-sync.sql` 是**全部配置表的出厂快照**（39 张；等级曲线 24 段、装备变体行、
-怪物 / 掉落 / 地图 / 刷怪区 / 特效 / 运行时参数 / 货币道具 / 升级卷轴都在里面）。空库启动时 `bootstrapConfigSnapshot()`
-整表灌入，之后运营在管理端改库，`make config-export` 把库重导回那份 SQL 提交 —— **多机同步靠 SQL，不靠种子**。
+配置有 39 张（等级曲线 24 段、装备变体行、怪物 / 掉落 / 地图 / 刷怪区 / 特效 / 运行时参数 /
+货币道具 / 升级卷轴都在里面），**只在库里**：仓库不再存快照（#1520），空库也不自举。
+要把改动带到别的机器 —— 管理端「系统信息」页导出 `.sql`，目标机同页导入后**重启服务端**（多机同步靠 SQL，不靠种子）。
 
 - **代码里没有第二份数值副本**：`server/src/shared/` 整个目录已删（旧的 `game-data.generated.ts`、
   19 个 `*-seed.ts`、5 个 `*.generated.ts` 全没了）。服务端读库或读启动时建的**内存投影**
@@ -170,22 +171,22 @@ test/e2e-account-email.cjs       玩家邮箱字段专项
   `GROWTH_SCALAR_SPECS` 里**不许再挂没有消费方的键** —— `attributeRange.*` 那三个换算比率就是这么死掉的。
 - **加一个可配项 = 三件套**：库里的列/行 + 管理端页面（含 DTO 与仓储 UPDATE 列清单，漏一处就是 200 但值不动）
   + 快照段（`createClientConfigDto` 与 `snapshot()` 同步加）。缺任何一件都不算配好。
-- **后加的表要给存量库补数据**（#785 `money_items` / #787 `level_scrolls`）：已经跑过很久的库不会再自举
-  （`config_meta` 里有 marker），只改 `config-sync.sql` 的话老库重启后表是空的 —— 管理端页面空白、玩家拿到道具也用不了，
+- **后加的表要给存量库补数据**（#785 `money_items` / #787 `level_scrolls`）：存量库不会重新导入快照，
+  光加表不动库的话老库重启后表是空的 —— 管理端页面空白、玩家拿到道具也用不了，
   而且**没有任何报错**。做法是 `migrate()` 末尾一段 `INSERT OR IGNORE` + 自己的 marker
   （`seedMoneyItemsOnce` / `seedLevelScrollsOnce`），与 `common/constants/*-seed` 同源；运营改过的值不会被覆盖。
 - **服务端要认识每张物品表**：`runtime-config-cache.ts` 的 `itemTypeOf` / `itemLabelOf` / `sellPriceOf` 三处
   加新表（回收价、掉落文案、道具判定都读它）—— 漏一处的表现是「回收价 0 / 名字显示 id / 认不出这个道具」，
   全都不报错。升级卷轴（#787）还多一条：`useLevelScroll` 判定读库，客户端那份只做本地预检。
-- **`make audit-shared-data` 守的是什么**：配置快照完整（表齐 / 每张非空 / 行数自洽）+ 枚举与客户端逐值一致 +
-  业务代码里没有第二份枚举 + 跨端常量对齐。它对的账是 `config-sync.sql`，不是生成物。
-- **旧坑已不适用**：「seed 是 `INSERT OR IGNORE`、改种子不生效」是 #603 时代的问题；现在出厂值本身就是快照
-  整表替换，改数据只有两条路 —— 管理端改库，或改 `config-sync.sql` 再 `make config-import`。
+- **`make audit-shared-data` 守的是什么**：枚举与客户端逐值一致 + 业务代码里没有第二份枚举 + 跨端常量对齐。
+  **不查库里的配置完不完整**（那由管理端导出 / 导入与运营自查负责），也没有「生成物 vs configs」的逐字节比对了。
+- **旧坑已不适用**：「seed 是 `INSERT OR IGNORE`、改种子不生效」是 #603 时代的问题；现在数据只在库里，
+  改数据只有一条路 —— 管理端改库（要带到别的机器再走导出 / 导入）。
 
 
 **4.0.4 配置同步：库 ↔ SQL 快照（#653）**
 
-多人协作各自跑本地时，配置靠 `make config-export` / `make config-import` 对齐（不碰运行时数据）：
+多人协作各自跑本地时，配置靠管理端「系统信息」页的导出 / 导入对齐（不碰运行时数据）：
 
 - **分类唯一处** `scripts/lib/config-tables.cjs`（39 张配置 + 37 张运行时）。库里出现**没归类的表**，
   导出直接报错 —— 新加表忘了分类由这条守点抓（比「漏同步」好查得多）。
@@ -194,10 +195,10 @@ test/e2e-account-email.cjs       玩家邮箱字段专项
   少一张就拒绝 —— 否则那张会被清空，而界面上只表现为「这一页空了」。
 - **导入三道自保**：前留档 `data/backups/config-before-import-*.sql`；导入前校验；
   导入后**重新生成快照与文件逐字节比对**。别用「没抛异常」当成功。
-- `make config-check` 报「哪张表第几行落后」，提交前自检；`--check` 落后退出码 1。
+- `config-export.cjs --check` 报「哪张表第几行落后」（落后退出码 1）；**没有 make 目标**，只是脚本保留的能力。
 - **导入后必须重启服务端**：`RuntimeConfigService` 与实时进程各持一份内存副本。
-- 仓库 PUBLIC：`server/data/*.db` 忽略，`config-sync.sql` 是唯一例外。忽略规则要写 `data/*` 而不是
-  `data/` —— 父目录整体被排除时 `!data/config-sync.sql` 放不开（真踩过）。
+- 仓库 PUBLIC：`server/data/*.db` 一律忽略（`server/data/backups/` 也忽略）。#1520 起 `server/data/`
+  里**没有任何要提交的文件**，别再给它加 `!` 例外（那是快照还在时的踩坑记录）。
 
 **4.0.2 角色存档的权威边界：谁能写哪个字段**（#548）
 
@@ -448,7 +449,7 @@ test/e2e-account-email.cjs       玩家邮箱字段专项
                           存档进程 GET /admin/maps/:id/monitor ← MapMonitorRepository（只读）
 ```
 
-- **投影，不是权威**：删掉这两张表不影响游戏，重启后第一帧采样就补上；因此它们**不进 `config-sync.sql`**
+- **投影，不是权威**：删掉这两张表不影响游戏，重启后第一帧采样就补上；因此它们**不进导出的配置快照**
   （那是配置表，整表替换），也不做乐观锁、不提供改单条；
 - **只采「有人看的图」**（`world.viewedMaps()`）：没人看时 AI 不跑、也没有广播对象，采它等于给空气写库。
   代价是快照会停 —— 所以**必须把新鲜度发出去**（`sampledAt` / `updatedAt` / `staleMs`），
@@ -644,7 +645,7 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
 
 | 谁 | 在哪 | 备忘 |
 |---|---|---|
-| 额度配置 | `mall_goods.daily_limit`（`0` = 不限购）/ `stock`（`-1` = 不限量，`0` = 立刻停售） | 进快照与 `config-sync.sql`，客户端 `game-config.mallGoods` 读它显示 |
+| 额度配置 | `mall_goods.daily_limit`（`0` = 不限购）/ `stock`（`-1` = 不限量，`0` = 立刻停售） | 进配置快照，客户端 `game-config.mallGoods` 读它显示 |
 | 今日已购 | `mall_sales(role_id, good_id, day)` | 天号 = `todayResetDay()`（05:00 切日）；**跨天不需要任何结算动作**，天号对不上就是新的一天 |
 | 全服已售 | `mall_stock(good_id, sold)` | 总量仍是配置里的 `stock`，这里只记分子 |
 

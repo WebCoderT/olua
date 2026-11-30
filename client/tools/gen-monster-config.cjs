@@ -24,7 +24,7 @@
  * 1. 素材入 `assets/resources/monster/out/<目录>/stand/stand.plist`（图集，基准帧 d4_00.png）；
  * 2. `monsters` 表加数值行 + `monster_presentation` 表加表现行（管理端「怪物配置」→ 新建，
  *    **选中的素材目录填进 `out` 列**）；
- * 3. 跑本工具量几何 → `make config-export`。
+ * 3. 跑本工具量几何（要交给别人再从管理端「系统信息」页导出快照）。
  *
  * **目录名不必等于 key**（#1542）：管理端从 `monster/out/` 的扫盘清单里选目录，
  * 表里存的是完整路径（`monster/out/<目录>`）。本工具取 `out` 的**最后一段**当目录名，
@@ -98,7 +98,7 @@ function main() {
     process.exit(1);
   }
   if (!fs.existsSync(dbPath)) {
-    console.error(`数据库不存在：${dbPath}（先启动一次服务端建库，或 make config-import）`);
+    console.error(`数据库不存在：${dbPath}（先启动一次服务端建库，再在管理端导入配置快照）`);
     process.exit(1);
   }
 
@@ -180,7 +180,7 @@ function main() {
     db.exec("COMMIT");
     console.log(`\n已写入 ${dbPath}`);
     console.log(`  monster_presentation 几何：${changed} 行（icon / out / 行为参数一律未动）`);
-    console.log("\n下一步：make config-export（把值带进 server/data/config-sync.sql）");
+    console.log("\n下一步：要交给别人就在管理端「系统信息」页导出配置快照");
   } finally {
     db.close();
   }

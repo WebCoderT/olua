@@ -15,7 +15,7 @@ import { CreateNpcDto, NpcDto, NpcPageDto, NpcQueryDto, UpdateNpcDto } from "./d
  * 管理端 · NPC 基础数据（#258 / #1379 起支持手动增删）
  *
  * 建 / 删 / 改都走这里（id 手填，保留分段命名习惯；删除前查地图点位与任务引用）。
- * 出厂数据由出厂快照 seed 落库（见 `config-sync.sql` 的 npcs 段），运营新建的行混在同一张表里。
+ * 出厂数据由出厂快照 seed 落库（见配置快照的 npcs 段），运营新建的行混在同一张表里。
  *
  * #603 第七域起**客户端不再存 NPC 的任何显示数据**（此前 `configs/npc-data.ts` 有一份）：
  * 名称 / 素材目录 / 缩放 / 偏移全部在这里改，进游戏由 `GET /game-config` 的 `npcs` 段下发。

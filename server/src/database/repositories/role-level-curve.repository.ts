@@ -110,7 +110,7 @@ export class RoleLevelCurveRepository {
     );
   }
 
-  /** 把出厂段补齐（空库自举后用；不覆盖已有行） */
+  /** 把出厂段补齐（存量库升级后用；不覆盖已有行） */
   seedMissing(): number {
     let added = 0;
     const now = Date.now();

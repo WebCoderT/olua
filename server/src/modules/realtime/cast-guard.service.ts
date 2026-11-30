@@ -152,7 +152,7 @@ const CAST_POS_STALE_MS = 2_000;
  *
  * 缺列 / 坏 JSON / 缺键一律退回 `FALLBACK`（**档位 `off`**）：读不出来时最安全的事情是
  * 「什么都别拦」—— 反过来（缺配置就当 `enforce`）会让配置事故变成「全服打不出技能」。
- * 出厂值 `log` 在 `config-sync.sql`，与这里的兜底**刻意不同**：一个是运营口径，一个是进程兜底。
+ * 出厂值 `log` 在配置快照，与这里的兜底**刻意不同**：一个是运营口径，一个是进程兜底。
  */
 const FALLBACK_CAST_RANGE: CastRangeParams = { mode: "off", jitterPx: 24 };
 

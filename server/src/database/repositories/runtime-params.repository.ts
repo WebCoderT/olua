@@ -6,7 +6,7 @@ import { RuntimeParamsRow } from "../rows";
  * 客户端运行时参数（#605 / #655）—— 单行表 `runtime_params`
  *
  * 与 `mall_settings` / `equipment_meta` 同一取向：**一行、没有增删**，出厂值随
- * `config-sync.sql` 首启灌入，后台只能改内容。六组各存一列 JSON，缺键由 service 回落默认。
+ * 出厂行由管理端导入的配置快照带进来，后台只能改内容。六组各存一列 JSON，缺键由 service 回落默认。
  * 严格说 `movement`（#811）与 `cast_range`（#1030）是**服务端独占**、不进客户端快照，
  * 只是搭同一张单行表的车。
  */

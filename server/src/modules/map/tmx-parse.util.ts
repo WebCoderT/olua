@@ -3,7 +3,7 @@
  *
  * 与 `tools/import-map-resources.cjs` **同口径**（#1446）：函数体逐行照搬自该工具的
  * `readXmlAttribute` / `parseLayers`，两边都要改时一起改，防漂移。工具只在本机跑
- * （写 `config-sync.sql`），这份在服务端跑（管理端选 TMX 即时解析）。
+ * （写配置快照），这份在服务端跑（管理端选 TMX 即时解析）。
  */
 
 /** 读取 XML 标签的属性值（属性名前要求空白或开头，避免命中 xxxname 这类后缀同名的属性） */

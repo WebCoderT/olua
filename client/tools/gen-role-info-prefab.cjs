@@ -71,7 +71,7 @@ const GROUPS = {
   right: { name: "equipment_slots_right", x: 55, y: 20, width: 50, height: 290, horizontal: false },
   bottom: { name: "equipment_slots_bottom", x: -126, y: -150, width: 170, height: 50, horizontal: true },
 };
-/** 槽位顺序 = equipment_slots 表的 sort_order（config-sync.sql），槽位名即 EQUIPMENT_TYPE */
+/** 槽位顺序 = equipment_slots 表的 sort_order（配置快照），槽位名即 EQUIPMENT_TYPE */
 const SLOTS = {
   left: [
     ["weapon", "ui/slot/weapon"],

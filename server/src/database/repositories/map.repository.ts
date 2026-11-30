@@ -14,7 +14,7 @@ import { MapRow } from "../rows";
  * 三组字段各写各的，谁都不顺手刷别人的追账字段。
  *
  * 插入只有 `seedRow` 一条路径：一张图存不存在由客户端的 TMX 决定，后台凭空造一行
- * 只会得到一张「点开就黑屏」的地图。行本身也不在代码里 —— 出厂数据在 `config-sync.sql`。
+ * 只会得到一张「点开就黑屏」的地图。行本身也不在代码里 —— 出厂数据在配置快照。
  */
 @Injectable()
 export class MapRepository {
