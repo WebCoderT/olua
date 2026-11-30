@@ -31,10 +31,10 @@ import { toastSuccess } from "../store/toast";
  * 没配的组合不提交 —— 那个品质就不显示边框 / 背景，别的格照常保存。
  *
  * ## 格子挑法（#749）
- * 每格不再给 key 下拉框：格子本身是「帧动画预览 + 别名 + key」的按钮，点开是
- * `EntityPicker`（搜索 key / 别名 / 分组 + 分组 chips + 大图标），与管理端挑装备、
- * 挑物品用的是同一个选择器。候选池由 `appearanceOptions()` 从清单条目派生 ——
- * 别名当 label、分组当 group，运营不用背 sfx 编号。
+ * 每格不再给 key 下拉框：格子本身是「帧动画预览 + key」的按钮，点开是
+ * `EntityPicker`（搜索 + 大图标，与管理端挑装备、挑物品用的是同一个选择器）。
+ * 候选池由 `appearanceOptions()` 从清单条目派生 —— 清单里只有 key（#1619 起不再有
+ * 别名 / 分组），运营挑的是会动的素材本身，不用背 sfx 编号。
  */
 
 //#region 档位定义（#697 的 TiersDialog 迁出为页内卡片）
@@ -444,7 +444,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
   return (
     <Card
       title={config.title}
-      description={`哪个前后缀品质用哪个${config.noun}。点格子挑 —— 预览会动，名字是清单里起的别名、底下一行是真实 key（搜索 key / 别名 / 分组都能找到）。清单与显示效果在「${config.listPage}」页管理；**格子可以不填**：留空（或点开选择器「清除」）表示这个品质不显示${config.noun}，不影响其它格保存。`}
+      description={`哪个前后缀品质用哪个${config.noun}。点格子挑 —— 预览会动，格子下面就是客户端要的 key。清单与显示效果在「${config.listPage}」页管理；**格子可以不填**：留空（或点开选择器「清除」）表示这个品质不显示${config.noun}，不影响其它格保存。`}
       actions={
         loading ? (
           <Spinner />
@@ -517,8 +517,8 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
  * 棋盘里的一格（#749）：预览 + 点名，点开就是可视化选择器
  *
  * 以前这里是「44px 静态首帧 + 一个 84 项的 key 下拉框」—— 挑边框变成了认编号。现在：
- * - **帧动画**预览（光效 / 流动感看首帧判断不了），下面一行别名、一行 key；
- * - 点整格开 `EntityPicker`（搜索 + 分组 chips + 大图标，与其他页面同一套选择器）；
+ * - **帧动画**预览（光效 / 流动感看首帧判断不了），下面一行就是 key；
+ * - 点整格开 `EntityPicker`（搜索 + 大图标，与其他页面同一套选择器）；
  * - 没选时是虚线框 + 「点这里挑」，一眼能看出「这一格还空着」—— **空着是合法的**（#1621）：
  *   表示这个组合不显示边框 / 背景，不再拦保存；选择器底栏有「清除」可以把已选的撤掉。
  *
@@ -576,20 +576,16 @@ function AppearanceCell({
             style={{ width: 56, height: 56 }}
           />
         )}
-        <span className={`w-full truncate text-center text-[11px] ${value ? "text-ink-1" : "text-ink-5"}`}>
-          {option?.label ?? (value || `点这里挑${noun}`)}
+        <span className={`w-full truncate text-center font-mono text-[11px] ${value ? (unknown ? "text-warn-hi/90" : "text-ink-1") : "text-ink-5"}`}>
+          {value || "未选 · 不显示"}
         </span>
-        <span
-          className={`w-full truncate text-center font-mono text-[10px] ${unknown ? "text-warn-hi/90" : "text-ink-5"}`}
-        >
-          {unknown ? "清单里没有" : value || "未选 · 不显示"}
-        </span>
+        {unknown ? <span className="text-[10px] text-warn-hi/90">清单里没有</span> : null}
       </button>
       {open ? (
         <EntityPicker
           open
           title={`选择${noun}`}
-          hint={`点一项即选中；底栏「清除」= 这一格不显示${noun}（这个品质不配${noun}是合法的）。列表里的名字是清单条目上的「别名」，key 是客户端真正要的编号；清单与显示效果都在「${listPage}」页管理。`}
+          hint={`点一项即选中；底栏「清除」= 这一格不显示${noun}（这个品质不配${noun}是合法的）。列表里是素材 key（客户端真正要的编号），预览会动；清单与显示效果都在「${listPage}」页管理。`}
           options={options}
           current={value}
           imageSize={56}

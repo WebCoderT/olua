@@ -47,10 +47,6 @@ export const EQUIPMENT_APPEARANCE_LIMITS = {
   customMax: 200,
   /** 边框 / 背景清单（#714 实体注册表）的最大条数（素材是有限的，100 远够用） */
   itemMax: 100,
-  /** 清单条目别名（#718）的最大长度：编号记不住，别名给人看，32 字够起名了 */
-  nameMaxLength: 32,
-  /** 清单条目分组名（#718）的最大长度：按素材系列 / 品质系列归组过滤用 */
-  groupMaxLength: 32,
 } as const;
 
 /** 校验并归一化一个边框 / 背景 key，返回**人话**错误（null = 合法） */
@@ -63,19 +59,6 @@ export function appearanceKeyProblem(rawKey: string, kind: "border" | "backgroun
       : `背景 key 要形如 bg-16000（resources/effect/background 下的图集文件名），拿到「${rawKey}」`;
   }
   return null;
-}
-
-/**
- * 归一化一个清单条目的文字属性（#718 的别名 / 分组，同一口径）
- *
- * trim 后空串 = 没填 = undefined（落库不存空串，读出来字段干净）；超长返回 null（调用方报 400）。
- */
-export function normalizeAppearanceLabel(value: unknown, maxLength: number): string | null | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  return trimmed.length > maxLength ? null : trimmed;
 }
 
 /**

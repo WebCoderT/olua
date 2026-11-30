@@ -9,7 +9,6 @@ import {
   effectiveAppearanceEffect,
   EQUIPMENT_APPEARANCE_LIMITS,
   EQUIPMENT_TIER_MAX,
-  normalizeAppearanceLabel,
 } from "../../common/constants/equipment-appearance";
 import type { AppearanceEffect } from "../../common/constants/equipment-appearance";
 import { EquipmentAppearanceRow } from "../../database/rows";
@@ -238,7 +237,7 @@ export class EquipmentAppearanceService {
     this.repository.update(row);
   }
 
-  /** 清单提交校验：key 唯一且格式合法、effect / 别名 / 分组合法；不传 = 库里清单 ∪ 被引用 key（自动补齐，见 effectiveItems） */
+  /** 清单提交校验：key 唯一且格式合法、effect 合法；不传 = 库里清单 ∪ 被引用 key（自动补齐，见 effectiveItems） */
   private assertUniqueItems(
     items: AppearanceItemDto[] | undefined,
     spec: KindSpec,
@@ -261,10 +260,6 @@ export class EquipmentAppearanceService {
       if (effectProblem) {
         throw new BizException(BizCode.PARAM_INVALID, `${spec.label}清单第 ${index + 1} 条（${item.key}）的显示效果：${effectProblem}`);
       }
-      const labelProblem = labelProblemOf(item.name, item.group, index + 1, item.key, spec.label);
-      if (labelProblem) {
-        throw new BizException(BizCode.PARAM_INVALID, labelProblem);
-      }
     }
     return items.map((item) => normalizeItem(item));
   }
@@ -275,6 +270,9 @@ export class EquipmentAppearanceService {
    * 出厂 / 老库里注册表是空的 —— 被引用的 key（棋盘 15 格 + 自定义表）自动补进清单，
    * effect 取引用处的现值，所以**老数据零迁移**：GET 出来的清单天然完整。
    * 坏条目（key 格式不对 / effect 坏）丢掉，与自定义表同一自愈口径。
+   *
+   * #1619 起清单条目只有 key + effect：老库 JSON 里残留的 `name` / `group`（#718）
+   * 读时直接忽略，该边下次保存整列重写后自然消失 —— 不做数据迁移。
    */
   private effectiveItems(row: EquipmentAppearanceRow | undefined, spec: KindSpec, assignments: AppearanceAssignmentDto[], customs: CustomAppearanceDto[]): AppearanceItemDto[] {
     const items: AppearanceItemDto[] = [];
@@ -297,10 +295,7 @@ export class EquipmentAppearanceService {
           if (source.effect !== undefined && source.effect !== null && !effect) {
             this.logger.warn(`equipment_appearance.${spec.itemColumn} 有一条（${key}）的 effect 坏了 —— 该条回落默认效果`);
           }
-          // 别名 / 分组（#718）坏只丢字段（管理端属性，不影响游戏渲染），条目保留
-          const name = normalizeAppearanceLabel(source.name, EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength) ?? undefined;
-          const group = normalizeAppearanceLabel(source.group, EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength) ?? undefined;
-          items.push({ key, ...(effect ? { effect } : {}), ...(name ? { name } : {}), ...(group ? { group } : {}) });
+          items.push({ key, ...(effect ? { effect } : {}) });
           seen.add(key);
         }
       }
@@ -470,28 +465,11 @@ function effectProblemOf(effect: AppearanceEffect | undefined): string | null {
   return effect === undefined || effect === null ? null : appearanceEffectProblem(effect);
 }
 
-/** 别名 / 分组（#718）的提交校验：格式不对 → 人话错误（null = 合法） */
-function labelProblemOf(name: string | undefined, group: string | undefined, index: number, key: string, label: string): string | null {
-  const nameMax = EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength;
-  if (normalizeAppearanceLabel(name, nameMax) === null) {
-    return `${label}清单第 ${index} 条（${key}）的别名最长 ${nameMax} 字`;
-  }
-  const groupMax = EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength;
-  if (normalizeAppearanceLabel(group, groupMax) === null) {
-    return `${label}清单第 ${index} 条（${key}）的分组名最长 ${groupMax} 字`;
-  }
-  return null;
-}
-
-/** 落库形状：trim 过的别名 / 分组，空串与没填一样不存（读出来字段干净） */
+/** 落库形状：只留 key + effect（响应里多出来的键不往下传：行形状由常量定义） */
 function normalizeItem(item: AppearanceItemDto): AppearanceItemDto {
-  const name = normalizeAppearanceLabel(item.name, EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength) ?? undefined;
-  const group = normalizeAppearanceLabel(item.group, EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength) ?? undefined;
   return {
     key: item.key,
     ...(item.effect ? { effect: item.effect } : {}),
-    ...(name ? { name } : {}),
-    ...(group ? { group } : {}),
   };
 }
 
