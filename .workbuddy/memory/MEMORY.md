@@ -47,6 +47,9 @@
   **刻意例外（#1146）**：玩家移动 = 客户端演算 + 4Hz pos 上报，服务端演算不许加回来。
 - **区 = 服务端上下文不是参数**（#954）：玩家侧零 `zoneId`；取别区对象一律 404；管理端 `X-Zone-Id` 必填无「全部区」。
 - **DTO boolean 必须 `@IsBoolean`**（#1010，whitelist 会静默剥字段）。
+- **纯换算的配置列跟着它的「选择动作」一起算，别做成第二个步骤**（#1556）：判据是「这列有没有人的判断」——
+  怪物几何就是 plist 两字段（`spriteSize` / `-spriteOffset`），之前却要单独跑生成器，忘跑 = 0×0 沉默残废。
+  选了素材目录就顺手量。算不出来写 0 **不阻塞保存**（素材可先缺后补）；「不动」与「写 0」要用类型分开。
 - **校验消息全中文**（#1172）：统一 `httpValidationPipe()`，**别再 `new ValidationPipe`**；`@Min/@Max` 带中文 message 或接受兜底。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
