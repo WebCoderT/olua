@@ -259,18 +259,18 @@ cd .. && make audit    # 跨端审计，含 tools/audit-admin-ui.cjs
   取样 —— 表现为预览「右侧切掉一块 + 底部串进下一帧」的鬼影，而客户端（走 SpriteAtlas）正常。
   旋转帧在纹理里实际占 `h × w`，取样 + 逆时针摆正只在 `atlasDraw.ts` 实现，别处不许自己 `drawImage`。
 
-## 八点六、清单型候选：别名 / 分组直接当 label / group（#749）
+## 八点六、清单型候选：候选就是 key 本身（#749 / #1619）
 
-运营自己维护的清单（`border_items` / `background_items`）没有游戏数据表可查，但它的
-`name` / `group` 本来就是管理端属性 —— `catalog.appearanceOptions(kind, items)` 直接把清单条目
-映射成 `EntityOption`：**id = key**（客户端只认它）、**label = 别名 || key**、**group = 分组**
-（缺省给「未分组」，否则分组 chips 会漏掉这些条目）、**note = `key · 分组`**、检索串含三者。
+运营自己维护的清单（`border_items` / `background_items`）没有游戏数据表可查，清单条目只有
+`key` + `effect`（#1619 删掉了别名 / 分组）。`catalog.appearanceOptions(kind, items)` 直接把清单条目
+映射成 `EntityOption`：**id = key**（客户端只认它）、**label = key**、**group = ""**
+（分组 chips 只在多于一组时出现，空串正好不显示）、`note` 留空（选择器按「有值才渲染」处理）。
 
 三个开关，都是为「图本身就是内容」开的，缺省不动其他页面：
 
 - `image.animate = true` → `EntityImage` 走 `FrameAnimation`（边框光效 / 背景流动看首帧判断不了）；
 - `EntityPicker` / `EntityPickerList` 的 `imageSize`（默认 32，这类给 56）；
-- 棋盘格 / 表单字段用「预览 + 别名 + key」的**整块按钮**，不用 `<Select>`：84 条 key 的下拉
+- 棋盘格 / 表单字段用「预览 + key」的**整块按钮**，不用 `<Select>`：84 条 key 的下拉
   等于让人背编号，而且 `<Select>` 里放不了图。
 
 反向的一条：**引用已不在清单里时照实显示 key 并标黄**（清单页删掉素材后，棋盘里那一格就落空）——

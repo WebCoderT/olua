@@ -488,34 +488,28 @@ const APPEARANCE_RES_DIR: Record<AppearanceKind, string> = {
   background: "effect/background",
 };
 
-/** 没有分组的条目落到这一组：分组 chips 里永远有它，不会出现「选了全部却少几条」 */
-export const APPEARANCE_NO_GROUP = "未分组";
-
 /**
  * 边框 / 背景清单 → 可视化选择器的候选
  *
  * 与「实体目录」里其他 kind 的区别：那些是**游戏数据表**（名字 / 图标由 id 查出来），
  * 这里的候选是**运营自己维护的素材清单**（`border_items` / `background_items`），
- * 别名与分组本来就是管理端属性 —— 正好直接当选择器里的 label / group 用。
+ * 没有游戏数据可查 —— 候选就是清单里的 key 本身（#1619 起不再有别名 / 分组）。
  *
  * - `id` = key（要落到库里的就是它，客户端只认这个）；
- * - `label` = 别名（没起别名就退回 key，让人能一眼看出「这条还没取名」）；
- * - `note` = key · 分组（有别名时 key 必须在，不然挑中后不知道存的是什么）；
+ * - `label` = key（素材文件名就是运营认的东西，如 border-30135）；
+ * - `group` 给空串：分组 chips 只在「多于一组」时出现，空串正好让选择器不显示分组栏；
  * - `image.animate` = 逐帧播放：边框光效 / 背景动画看首帧判断不了。
  */
 export function appearanceOptions(kind: AppearanceKind, items: AppearanceItem[]): EntityOption[] {
   return items.map((item) => {
     const key = item.key.trim();
-    const name = (item.name ?? "").trim();
-    const group = (item.group ?? "").trim();
-    const note = name ? [key, group].filter(Boolean).join(" · ") : group ? `${group} · 未起别名` : "未起别名";
     return {
       id: key,
-      label: name || key,
-      note: brief(note),
-      group: group || APPEARANCE_NO_GROUP,
+      label: key,
+      note: "",
+      group: "",
       image: { frame: `${APPEARANCE_RES_DIR[kind]}/${key}`, animate: true },
-      search: `${key} ${name} ${group}`.toLowerCase(),
+      search: key.toLowerCase(),
     };
   });
 }
