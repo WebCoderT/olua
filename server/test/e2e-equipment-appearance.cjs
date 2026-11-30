@@ -8,7 +8,8 @@
  *    —— 老实现会回落出厂映射（border-30135… / bg-16000…），页面显示 15 条看不懂的编号
  * 二、空表能写进第一笔：`assignments: []` 允许保存（这半边还没配），先加清单条目即可；
  *    **行缺失也写得住**（仓储是 upsert，不是纯 UPDATE 影响 0 行还回 200）
- * 三、半配的棋盘仍拒：非空但没盖满当前档数 → 40000，且错误里说清缺多少组合
+ * 三、稀疏棋盘（#1621）：只配 1 格能存、清空能存、填满能存；
+ *    同一组合重复 / 序号越界仍 40000（放宽覆盖度，别把形态校验也放掉）
  * 四、扫盘接口还在（「新增」弹窗要用），响应只有 `dir` / `keys`；
  *    `POST .../sync` 已删（404）—— 防止「从文件夹同步」被顺手加回来
  *
@@ -205,9 +206,9 @@ function checkEmpty(label, result) {
 
     //#endregion
 
-    //#region 四、非空棋盘仍要求全覆盖
+    //#region 四、稀疏棋盘：只配一部分 / 清空都能存（#1621）
 
-    console.log("— 四、非空棋盘仍要求恰好覆盖当前档数 —");
+    console.log("— 四、稀疏棋盘：留空与清除都允许，形态仍然拦 —");
 
     // #1604 起服务端启动不补 `equipment_meta`，空库是 0 档 —— 这一段要「当前档数 > 0」，
     // 所以由测试自己建 2×2 档（PATCH 是 upsert：没有行也能写进第一行）
@@ -234,23 +235,48 @@ function checkEmpty(label, result) {
     for (let suffix = 0; suffix < suffixCount; suffix++) {
       for (let prefix = 0; prefix < prefixCount; prefix++) combos.push({ prefix, suffix, key: "border-30135" });
     }
-    // 故意少最后一条：非空但没盖满 → 必须 40000（空数组才是「还没配」）
-    const partial = combos.slice(0, -1);
-    if (combos.length > 1) {
-      const rejected = await api("PATCH", "admin/equipment-borders", {
-        token: adminToken,
-        zoneId: ADMIN_ZONE,
-        body: { assignments: partial, customs: [], items: [{ key: "border-30135" }] },
-      });
-      check(rejected.code !== 0 && /缺了/.test(rejected.message), "半配棋盘被拒（错误说清缺几个组合）", `${rejected.status}/${rejected.message}`);
-    }
 
+    // ① 只配 1 格：#1621 之前这里会被「缺了 N 个组合」拦住
+    const oneCell = [{ prefix: 0, suffix: 0, key: "border-30135" }];
+    const sparse = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: oneCell, customs: [], items: [{ key: "border-30135" }] },
+    });
+    check(sparse.code === 0 && sparse.data && sparse.data.assignments.length === 1, "只配 1 格也能保存（没配的组合 = 不显示边框）", `${sparse.status}/${sparse.message}`);
+    const sparseRow = (sparse.data && sparse.data.assignments && sparse.data.assignments[0]) || {};
+    check(sparseRow.prefix === 0 && sparseRow.suffix === 0 && sparseRow.key === "border-30135", "回读就是那一条（没替人补格、也没丢格）", JSON.stringify(sparse.data && sparse.data.assignments));
+
+    // ② 把最后一格也清掉 = assignments 空数组（#1605 的「还没配」同一形态）
+    const cleared = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: [], customs: [], items: [{ key: "border-30135" }] },
+    });
+    check(cleared.code === 0 && cleared.data && Array.isArray(cleared.data.assignments) && cleared.data.assignments.length === 0, "清除最后一格（空数组）能保存", `${cleared.status}/${cleared.message}`);
+
+    // ③ 填满仍能存：稀疏是放宽，不是把整表弄坏
     const full = await api("PATCH", "admin/equipment-borders", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { assignments: combos, customs: [], items: [{ key: "border-30135" }] },
     });
-    check(full.code === 0 && full.data && full.data.assignments.length === combos.length, "棋盘填满后保存成功（引用 key 在清单里）", `${full.status}/${full.message}`);
+    check(full.code === 0 && full.data && full.data.assignments.length === combos.length, "棋盘填满后照样保存成功（引用 key 在清单里）", `${full.status}/${full.message}`);
+
+    // ④ 形态仍然拦：同一组合重复 / 序号越界
+    const duplicated = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: [oneCell[0], oneCell[0]], customs: [], items: [{ key: "border-30135" }] },
+    });
+    check(duplicated.code !== 0 && /重复/.test(duplicated.message), "同一组合重复仍被拒", `${duplicated.status}/${duplicated.message}`);
+
+    const outOfRange = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: [{ prefix: prefixCount, suffix: 0, key: "border-30135" }], customs: [], items: [{ key: "border-30135" }] },
+    });
+    check(outOfRange.code !== 0 && /超出当前档数/.test(outOfRange.message), "越界组合仍被拒（档位缩了之后的老数据写不回去）", `${outOfRange.status}/${outOfRange.message}`);
 
     //#endregion
 

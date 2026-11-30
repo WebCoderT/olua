@@ -27,7 +27,8 @@ import { toastSuccess } from "../store/toast";
  * 也不带 effect。
  *
  * 棋盘保存仍是**整边替换**：本页只改 assignments，items 与 customs **原样带回**，
- * 与清单页互不覆盖的性质不变。
+ * 与清单页互不覆盖的性质不变。映射表是**稀疏**的（#1621）：格子可以留空 / 清除，
+ * 没配的组合不提交 —— 那个品质就不显示边框 / 背景，别的格照常保存。
  *
  * ## 格子挑法（#749）
  * 每格不再给 key 下拉框：格子本身是「帧动画预览 + 别名 + key」的按钮，点开是
@@ -397,15 +398,20 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
     });
   };
 
-  /** 逐格体检：每格都得引用清单里的 key —— 服务端也会拒，但先在这里把按钮拦住 */
+  /**
+   * 逐格体检：只查**填了的**格子引用在不在清单里（#1621）
+   *
+   * 空格是合法的配置状态（这个组合不显示）；引用不存在的 key 会在客户端被安静跳过，
+   * 得在这里点名。服务端也会拒，先在这里把按钮拦住。
+   */
   const invalid = (() => {
     if (noTiers) return null;
     if (!board || !items) return null;
     const known = new Set(items.map((item) => item.key));
     for (const [combo, key] of board.entries()) {
+      if (!key.trim()) continue;
       const where = `第 ${Math.floor(combo / prefixCount) + 1} 行第 ${(combo % prefixCount) + 1} 列`;
-      if (!key.trim()) return `棋盘有一格空着（${where}）—— 缺哪格哪个品质就没${config.noun}。`;
-      if (!known.has(key.trim())) return `棋盘${where}引用的「${key}」不在${config.noun}清单里 —— 先去「${config.listPage}」页添加。`;
+      if (!known.has(key.trim())) return `棋盘${where}引用的「${key}」不在${config.noun}清单里 —— 先去「${config.listPage}」页添加，或清掉这一格。`;
     }
     return null;
   })();
@@ -415,8 +421,11 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
     setSaving(true);
     try {
       const payload = {
-        // 棋盘只是引用：不带 effect（效果归清单，服务端保存时按清单传播）
-        assignments: board.map((key, combo) => ({ prefix: combo % prefixCount, suffix: Math.floor(combo / prefixCount), key: key.trim() })),
+        // 棋盘只是引用：不带 effect（效果归清单，服务端保存时按清单传播）。
+        // #1621 起是稀疏表：空格子不提交 —— 没配的组合客户端查不到映射，自然不会显示。
+        assignments: board
+          .map((key, combo) => ({ prefix: combo % prefixCount, suffix: Math.floor(combo / prefixCount), key: key.trim() }))
+          .filter((row) => row.key),
         customs,
         items,
       };
@@ -435,7 +444,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
   return (
     <Card
       title={config.title}
-      description={`哪个前后缀品质用哪个${config.noun}。点格子挑 —— 预览会动，名字是清单里起的别名、底下一行是真实 key（搜索 key / 别名 / 分组都能找到）。清单与显示效果在「${config.listPage}」页管理；每格都必须选：缺哪格，哪个品质就没有${config.noun}。`}
+      description={`哪个前后缀品质用哪个${config.noun}。点格子挑 —— 预览会动，名字是清单里起的别名、底下一行是真实 key（搜索 key / 别名 / 分组都能找到）。清单与显示效果在「${config.listPage}」页管理；**格子可以不填**：留空（或点开选择器「清除」）表示这个品质不显示${config.noun}，不影响其它格保存。`}
       actions={
         loading ? (
           <Spinner />
@@ -486,6 +495,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
                             disabled={!canWrite}
                             alt={`${suffix}·${prefixLabels[p]}`}
                             onPick={(key) => setCell(combo, key)}
+                            onClear={() => setCell(combo, "")}
                           />
                         </td>
                       );
@@ -509,7 +519,8 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
  * 以前这里是「44px 静态首帧 + 一个 84 项的 key 下拉框」—— 挑边框变成了认编号。现在：
  * - **帧动画**预览（光效 / 流动感看首帧判断不了），下面一行别名、一行 key；
  * - 点整格开 `EntityPicker`（搜索 + 分组 chips + 大图标，与其他页面同一套选择器）；
- * - 没选时是虚线框 + 「点这里挑」，一眼能看出「这一格还空着」（棋盘每格必选，空着会被拦）。
+ * - 没选时是虚线框 + 「点这里挑」，一眼能看出「这一格还空着」—— **空着是合法的**（#1621）：
+ *   表示这个组合不显示边框 / 背景，不再拦保存；选择器底栏有「清除」可以把已选的撤掉。
  *
  * key 不在清单里（清单页把那条素材删了）时照实显示那个 key 并标黄 ——
  * 这时格子看着有值、客户端却会安静跳过，得让运营看见「该重挑」而不是装作没事。
@@ -523,6 +534,7 @@ function AppearanceCell({
   disabled,
   alt,
   onPick,
+  onClear,
 }: {
   value: string;
   options: EntityOption[];
@@ -533,6 +545,8 @@ function AppearanceCell({
   disabled: boolean;
   alt: string;
   onPick: (key: string) => void;
+  /** 清空这一格（#1621）：留空 = 这个组合不显示 */
+  onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const option = options.find((row) => row.id === value);
@@ -543,7 +557,7 @@ function AppearanceCell({
       <button
         type="button"
         disabled={disabled}
-        title={value ? `${option?.label ?? value}（${value}）—— 点击换一个${noun}` : `点击挑一个${noun}`}
+        title={value ? `${option?.label ?? value}（${value}）—— 点击换一个${noun}，或在里面清除` : `点击挑一个${noun}（不挑也可以：这个组合不显示${noun}）`}
         onClick={() => setOpen(true)}
         className={`flex w-full flex-col items-center gap-1 rounded border p-1.5 transition disabled:cursor-not-allowed disabled:opacity-60 ${
           unknown
@@ -568,19 +582,20 @@ function AppearanceCell({
         <span
           className={`w-full truncate text-center font-mono text-[10px] ${unknown ? "text-warn-hi/90" : "text-ink-5"}`}
         >
-          {unknown ? "清单里没有" : value || "未选"}
+          {unknown ? "清单里没有" : value || "未选 · 不显示"}
         </span>
       </button>
       {open ? (
         <EntityPicker
           open
           title={`选择${noun}`}
-          hint={`点一项即选中。列表里的名字是清单条目上的「别名」，key 是客户端真正要的编号；清单与显示效果都在「${listPage}」页管理。`}
+          hint={`点一项即选中；底栏「清除」= 这一格不显示${noun}（这个品质不配${noun}是合法的）。列表里的名字是清单条目上的「别名」，key 是客户端真正要的编号；清单与显示效果都在「${listPage}」页管理。`}
           options={options}
           current={value}
           imageSize={56}
           emptyHint={`清单里还没有${noun} —— 先去「${listPage}」页点「新增${noun}」加一条。`}
           onSelect={onPick}
+          onClear={onClear}
           onClose={() => setOpen(false)}
         />
       ) : null}

@@ -14812,7 +14812,7 @@
     },
     "/admin/equipment-borders": {
       "get": {
-        "description": "边框这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 边框 key，**恰好覆盖当前档数的每种组合**、各一条\n  （档数可在「装备配置」页的前后缀弹窗里增删，出厂 5 前缀 × 3 后缀 = 15 格）；\n- `customs`：特殊装备 → 边框 key（装备写变体 id 只影响那一个变体，写基础件 key\n  影响其全部变体；**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配结果。\nkey 指向客户端资源包里的素材（如 border-30123），素材长什么样见客户端\n`tools/border-preview.png`（编号索引图）。服务端只校验 key 格式，**不校验素材存在**。\n\n空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "边框这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 边框 key，**稀疏表：没配的组合不显示**、同一组合不重复\n  （档数可在「装备配置」页的前后缀弹窗里增删，出厂 5 前缀 × 3 后缀 = 15 格）；\n- `customs`：特殊装备 → 边框 key（装备写变体 id 只影响那一个变体，写基础件 key\n  影响其全部变体；**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配结果。\nkey 指向客户端资源包里的素材（如 border-30123），素材长什么样见客户端\n`tools/border-preview.png`（编号索引图）。服务端只校验 key 格式，**不校验素材存在**。\n\n空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentBorder.get",
         "parameters": [],
         "responses": {
@@ -14857,7 +14857,7 @@
         ]
       },
       "patch": {
-        "description": "**整边替换**：提交的 `assignments` + `customs` 就是边框这半边的新配置，不是增量；\n**详情背景那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 传空数组 = 这半边还没配（允许）；非空则须恰好覆盖当前档数的每种组合且不重复\n（缺哪个组合，哪个品质就没边框）；\nkey 形如 `border-30123`；`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；\n自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整边替换**：提交的 `assignments` + `customs` 就是边框这半边的新配置，不是增量；\n**详情背景那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 传空数组 = 这半边还没配（允许）；只配一部分也允许（没配的组合不显示边框）、\n同一组合不可重复、序号在当前档数内；\nkey 形如 `border-30123`；`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；\n自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipmentBorder.update",
         "parameters": [],
         "requestBody": {
@@ -14961,7 +14961,7 @@
     },
     "/admin/equipment-backgrounds": {
       "get": {
-        "description": "背景这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 背景 key，**恰好覆盖当前档数的每种组合**、各一条；\n- `customs`：特殊装备 → 背景 key（**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配（铺满弹窗面板）。\nkey 形如 `bg-16000`。服务端只校验 key 格式，**不校验素材存在**。\n\n空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "背景这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 背景 key，**稀疏表：没配的组合不显示**、同一组合不重复；\n- `customs`：特殊装备 → 背景 key（**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配（铺满弹窗面板）。\nkey 形如 `bg-16000`。服务端只校验 key 格式，**不校验素材存在**。\n\n空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentBackground.get",
         "parameters": [],
         "responses": {
@@ -15006,7 +15006,7 @@
         ]
       },
       "patch": {
-        "description": "**整边替换**：提交的 `assignments` + `customs` 就是背景这半边的新配置，不是增量；\n**边框那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 恰好覆盖当前档数的每种组合且不重复；key 形如 `bg-16000`；\n`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整边替换**：提交的 `assignments` + `customs` 就是背景这半边的新配置，不是增量；\n**边框那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 是稀疏表（没配的组合不显示背景），同一组合不可重复、序号在当前档数内；key 形如 `bg-16000`；\n`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipmentBackground.update",
         "parameters": [],
         "requestBody": {
@@ -33245,14 +33245,14 @@
         "type": "object",
         "properties": {
           "borders": {
-            "description": "前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
             }
           },
           "backgrounds": {
-            "description": "前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -33523,7 +33523,7 @@
             }
           },
           "equipmentAppearance": {
-            "description": "装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。\n\n`borders` / `backgrounds` 恰好 15 条（5 前缀 × 3 后缀全覆盖）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。",
+            "description": "装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。\n\n`borders` / `backgrounds` 是稀疏表（#1621：没配的组合不下发，客户端查不到就不显示）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EquipmentAppearanceDto"
@@ -34362,7 +34362,7 @@
             }
           },
           "assignments": {
-            "description": "前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -34392,7 +34392,7 @@
         "type": "object",
         "properties": {
           "assignments": {
-            "description": "前后缀组合 → 边框（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）",
+            "description": "前后缀组合 → 边框（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -34457,7 +34457,7 @@
             }
           },
           "assignments": {
-            "description": "前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -34487,7 +34487,7 @@
         "type": "object",
         "properties": {
           "assignments": {
-            "description": "前后缀组合 → 详情背景（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）",
+            "description": "前后缀组合 → 详情背景（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"

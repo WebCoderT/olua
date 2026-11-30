@@ -128,12 +128,12 @@ export class AppearanceItemDto {
 
 /** 整份装备外观（GET / PATCH 的响应） */
 export class EquipmentAppearanceDto {
-  @ApiProperty({ description: "前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   borders: AppearanceAssignmentDto[];
 
-  @ApiProperty({ description: "前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   backgrounds: AppearanceAssignmentDto[];
@@ -162,7 +162,7 @@ export class EquipmentBorderDto {
   @Type(() => AppearanceItemDto)
   items: AppearanceItemDto[];
 
-  @ApiProperty({ description: "前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   assignments: AppearanceAssignmentDto[];
@@ -183,7 +183,7 @@ export class EquipmentBackgroundDto {
   @Type(() => AppearanceItemDto)
   items: AppearanceItemDto[];
 
-  @ApiProperty({ description: "前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   assignments: AppearanceAssignmentDto[];
@@ -217,11 +217,11 @@ export class AppearanceResourceScanDto {
 /** 单边提交（先校验后写：任何一条不合法整边不落库；另一边不受影响） */
 export class UpdateEquipmentBorderDto {
   /**
-   * 数组长度只做防御性兜底（0 ~ 100）：空数组 = 这半边还没配（#1605），非空时
-   * 「恰好覆盖当前档数的每个组合」是跨表约束，只有 service 拿着 equipment_meta
-   * 的档数才能判（#697 起档数可配，写死在这里必然漂）。
+   * 数组长度只做防御性兜底（0 ~ 100）：空数组 = 这半边还没配（#1605），只配一部分也合法
+   * （#1621：没配的组合不显示）。「组合序号要在当前档数内」是跨表约束，只有 service
+   * 拿着 equipment_meta 的档数才能判（#697 起档数可配，写死在这里必然漂）。
    */
-  @ApiProperty({ description: "前后缀组合 → 边框（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 边框（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @IsArray()
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
@@ -256,7 +256,7 @@ export class UpdateEquipmentBorderDto {
 
 /** 单边提交 · 详情背景 */
 export class UpdateEquipmentBackgroundDto {
-  @ApiProperty({ description: "前后缀组合 → 详情背景（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 详情背景（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @IsArray()
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
