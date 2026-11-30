@@ -33,7 +33,7 @@
 - **区 = 服务端上下文不是参数**（#954）：玩家侧零 `zoneId`；取别区对象一律 404；管理端 `X-Zone-Id` 必填。
 - DTO boolean 必须 `@IsBoolean`（#1010）；校验消息全中文，统一 `httpValidationPipe()`（#1172）。
 - **纯换算的配置列跟着「选择动作」一起算**（#1556），别做成第二个步骤；算不出来写 0 不阻塞保存，「不动」与「写 0」用类型分开。
-- **刷怪区刷新 = 自然时间检查点**（#1559）：只许 `nextRefreshAt`（epoch 网格）+ `randomSpawnCount`（闭区间）；补要等节奏、裁不能等；地图常驻；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`。
+- **刷怪区刷新 = 自然时间检查点**（#1559）：只许 `nextRefreshAt`（epoch 网格）+ `randomSpawnCount`（闭区间）；补要等节奏、裁不能等；地图常驻；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`；**`min = max` 合法**（维持 N 只），**启动期不许改 `min`**（#1625 无 marker 迁移把下限抹成 0）。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - **地图碰撞只认 tile 格子**（#1570，作废 #1190 点绘）：管理端刷格子，保存现算多边形走 `collisions/batch` 的 `replace`（服务端零改动）；**格子索引允许为负**；改纯函数必跑 `make admin-test`。
 - **启动一行都不写**（#1604 推翻 #1588/#1600）：启动不补行、不清理、不写 `*_seeded` marker；配置唯一来源是运营录入/导入。**空表不是 bug**（`equipment_meta` 0 档 / `equipment_slots` 0 部位 / `growth_scalars` 0 键 / 等级曲线只走快照导入）。**运行时也不回落出厂值**（空权重只出 `p0s0`、`effectiveAssignments` 不回落）。缺行时纯 `UPDATE ... WHERE id = 1` 影响 0 行**不报错**（接口 200 / 刷新回退）→ 写侧一律 upsert。底图路径 `ui/slot/<key>`。
