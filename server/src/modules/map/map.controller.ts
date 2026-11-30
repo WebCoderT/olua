@@ -10,6 +10,8 @@ import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interfac
 import {
   ChangeMapResourcesDto,
   CreateMapDto,
+  CreateMapCollisionsDto,
+  CreateMapCollisionsResultDto,
   CreateMapTeleportDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
@@ -591,6 +593,34 @@ export class AdminMapController {
     @CurrentUser() actor: AuthenticatedUser,
   ): MapCollisionDto {
     return this.mapService.createCollision(id, dto, actor);
+  }
+
+  @Post(":id/collisions/batch")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.createCollisions",
+    summary: "批量新建碰撞多边形（粘贴一整批）",
+    description:
+      "管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。\n\n" +
+      "`maps.src_map_id`（#1401）让一张客户端 TMX 复用出多张服务端地图，而碰撞盒挂在 `map_id` 上 ——\n" +
+      "同一套墙本来要在每张派生图上各画一遍。这条接口让「画一次、铺开」变成一次请求。\n\n" +
+      "写入模式（`mode`）：\n" +
+      "- `append`（默认）= 追加到本图现有碰撞之后；\n" +
+      "- `replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）。\n\n" +
+      "校验与单块新建同源（每块都过 `requirePolygon`）：顶点 3~64、相邻顶点间距 ≥ 1px、不自交（`40000`）。\n" +
+      "**先全部校验再动库**：任何一块不合法 → 400 且一块都不落库，文案带「第 k 块」；\n" +
+      "`replace` 的清空与插入在同一个事务里。一次最多 500 块。\n\n" +
+      "**生效时机**：与单块相同 —— 客户端进图时按快照铺碰撞体，图里的人要换图 / 重进才生效。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id（必须已有对应 TMX 资源）" })
+  @ApiDataResponse(CreateMapCollisionsResultDto, { description: "新建的行（按提交顺序）+ 被清掉的旧行数" })
+  createCollisions(
+    @Param("id") id: string,
+    @Body() dto: CreateMapCollisionsDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): CreateMapCollisionsResultDto {
+    return this.mapService.createCollisions(id, dto, actor);
   }
 
   @Patch(":id/collisions/:boxId")

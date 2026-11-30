@@ -50,6 +50,26 @@ export class MapCollisionRepository {
     return this.db.execute("DELETE FROM map_collisions WHERE id = ?", [id]).changes > 0;
   }
 
+  /**
+   * 清空一张图的全部碰撞盒，返回删掉的行数（#1560 批量粘贴的 `replace` 模式）
+   *
+   * 「重贴同一批」要幂等就必须能整组替换 —— 逐行删再插会在中途失败时留下半张图。
+   * 与 `insert` 同一个事务里调用（见 `transaction`）。
+   */
+  removeByMap(mapId: string): number {
+    return this.db.execute("DELETE FROM map_collisions WHERE map_id = ?", [mapId]).changes;
+  }
+
+  /**
+   * 事务透传（业务 service 不许直接注入 `DatabaseService`，见 `audit-server-boundaries`）
+   *
+   * 批量粘贴要在同一个事务里做「清空 → 逐块插入」：中途任何一块不合法都得把前面的
+   * 清空与插入一起退回，否则一次失败的粘贴就把这张图的碰撞删掉了一半。
+   */
+  transaction<T>(work: () => T): T {
+    return this.db.transaction(work);
+  }
+
   /** 一张图的全部碰撞盒（按 id 升序 = 建盒顺序，画布叠放稳定、重画不闪） */
   listByMap(mapId: string): MapCollisionRow[] {
     return this.db.all<MapCollisionRow>("SELECT * FROM map_collisions WHERE map_id = ? ORDER BY id ASC", [mapId]);

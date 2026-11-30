@@ -122,6 +122,53 @@ export class SaveMapCollisionDto {
   points: number[][];
 }
 
+/**
+ * 批量新建碰撞多边形（#1560：一张 TMX 复用的多张图共用同一套碰撞）
+ *
+ * 管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。
+ * 语义上是「批量新建 + 可选的先清空」，与「复制」这个 UI 动作解耦 ——
+ * 导入 / 迁移也能用同一条路，不必再对着几百块循环调单块接口。
+ *
+ * **每块的校验与单块新建完全相同**（`map.service.requirePolygon`：顶点数 / 边长 / 不自交 /
+ * 两位小数），而且**整批在一个事务里**：第 k 块不合法就一块都不落库（贴一半比不贴更难收拾）。
+ */
+export class CreateMapCollisionsDto {
+  @ApiProperty({
+    description:
+      `多边形列表，每项是一份顶点序列（${COLLISION_POLY_LIMITS.minVertices}~${COLLISION_POLY_LIMITS.maxVertices} 点、` +
+      `边长 ≥ ${COLLISION_POLY_LIMITS.minEdge}px、不自交；一次最多 ${COLLISION_POLY_LIMITS.batchMax} 块）`,
+    type: "array",
+    items: { type: "array", items: { type: "array", items: { type: "number" } } },
+  })
+  @IsArray({ message: "polygons 必须是多边形数组" })
+  @ArrayMaxSize(COLLISION_POLY_LIMITS.batchMax, { message: `一次最多粘贴 ${COLLISION_POLY_LIMITS.batchMax} 块碰撞多边形` })
+  polygons: number[][][];
+
+  @ApiPropertyOptional({
+    description:
+      "写入模式：`append` = 追加到本图现有碰撞之后（默认）；`replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）",
+    enum: ["append", "replace"],
+    default: "append",
+  })
+  @IsOptional()
+  @IsIn(["append", "replace"], { message: "写入模式只能是 append（追加）或 replace（先清空本图再贴）" })
+  mode?: "append" | "replace";
+}
+
+/**
+ * 批量新建碰撞多边形的结果（#1560）
+ *
+ * `created` 带 id 回显（前端拿到就能立刻按行定位，不用再拉一次详情）；
+ * `replaced` 只在 `mode=replace` 时非 0 —— 它回答「这次粘贴替换掉了本图原有的几块」。
+ */
+export class CreateMapCollisionsResultDto {
+  @ApiProperty({ description: "新建的行（按提交顺序）", type: [MapCollisionDto] })
+  created: MapCollisionDto[];
+
+  @ApiProperty({ description: "被清掉的旧行数（mode=append 时恒为 0）" })
+  replaced: number;
+}
+
 /** 删除碰撞盒的结果（要回 id：前端靠它从本地列表里摘掉那一行） */
 export class MapCollisionDeletedDto {
   @ApiProperty({ description: "恒为 true（失败会抛 404，不会有 false）" })
