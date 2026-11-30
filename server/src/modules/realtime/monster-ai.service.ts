@@ -1885,7 +1885,7 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
       this.aiFallbackWarned = true;
       this.logger.warn(
         `runtime_params.monster_ai 缺这些参数，已用最小可用值兜底：${fallbackFields.join(", ")}` +
-          "（跑 make config-import 恢复出厂值）",
+          "（到管理端导入配置快照）",
       );
     }
     return next;

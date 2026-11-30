@@ -82,7 +82,7 @@ export class GuideSettingsService {
   /** 行 → 生效步骤表（坏行丢弃；整份坏掉 / 没有行 → 空表 + 一条 error） */
   private effective(row: GuideSettingsRow | undefined): GuideStep[] {
     if (!row) {
-      this.logger.error("guide_settings 没有行（id = 1）—— 引导步骤为空。跑 make config-import 恢复出厂值");
+      this.logger.error("guide_settings 没有行（id = 1）—— 引导步骤为空。到管理端导入配置快照");
       return [];
     }
     let parsed: unknown;

@@ -1045,14 +1045,26 @@ export const routes = {
      */
     update: (id: string) => `/admin/money-items/${encodeURIComponent(id)}`,
   },
-  /** adminMonster 模块（4 个接口） */
+  /** adminMonster 模块（6 个接口） */
   adminMonster: {
     /**
      * 怪物基础数据列表（GET /admin/monsters）
      *
-     * key 清单固定（seed 自客户端 configs/monster 的 220 只），**没有创建 / 删除**。`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。
+     * 清单 = 出厂 seed 的 220 只 + 运营在管理端新建的行（#1522）。`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。
      */
     list: "/admin/monsters",
+    /**
+     * 新建怪物（key 自动续号）（POST /admin/monsters）
+     *
+     * 运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配
+     */
+    create: "/admin/monsters",
+    /**
+     * 删除怪物（有外部引用则拒绝）（DELETE /admin/monsters/{id}）
+     *
+     * 删一只怪（#1522），返回被删的那一行。
+     */
+    delete: (id: string) => `/admin/monsters/${encodeURIComponent(id)}`,
     /**
      * 编辑怪物（数值 / 定位 / 行为参数）（PATCH /admin/monsters/{id}）
      *
@@ -1407,7 +1419,7 @@ export const routes = {
     /**
      * 导入配置快照（POST /admin/system/config-snapshot/import）
      *
-     * 上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。安全语义与 `make config-import` 完全一致（同一个脚本执行）：
+     * 上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。由 config-import 脚本执行（本页是唯一入口）：
      */
     importConfigSnapshot: "/admin/system/config-snapshot/import",
   },

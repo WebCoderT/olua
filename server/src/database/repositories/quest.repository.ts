@@ -125,6 +125,19 @@ export class QuestRepository {
     return this.db.count("SELECT COUNT(1) AS total FROM quests WHERE npc_id = ?", [npcId]);
   }
 
+  /**
+   * 把某只怪当**击杀目标**的任务行数（#1522 删怪物前的引用检查）
+   *
+   * 只数 `objective_type = 'kill'`：`collect`（收集）的 target 是物品 id、`talk` 是 NPC id，
+   * 同一个 `objective_target` 列复用，不过滤类型会把「收集某物品」误判成「引用某怪」。
+   */
+  countByKillTarget(monsterKey: string): number {
+    return this.db.count(
+      "SELECT COUNT(1) AS total FROM quests WHERE objective_type = 'kill' AND objective_target = ?",
+      [monsterKey],
+    );
+  }
+
   /** 分页检索（默认按 id 数值序 —— 与后台的展示动线一致） */
   list(options: QuestListOptions): QuestRow[] {
     const { clause, params } = this.where(options);
