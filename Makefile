@@ -199,7 +199,7 @@ client-test-one: ## 单跑一套客户端单测：make client-test-one T=test-ba
 	@echo "==> $(T)"
 	@$(NODE) client/tools/$(T).cjs
 
-client-gen-monster: ## 重新测量怪物表现几何并写库（monster_presentation 的 content / offset / aggressive）
+client-gen-monster: ## 批量重算怪物表现几何并写库（#1556 起不是必跑步骤：管理端选目录时服务端已自动量）
 	@echo "==> 重新生成怪物配置"
 	@$(NODE) client/tools/gen-monster-config.cjs
 	@echo "  改完务必跑：make client-test-one T=test-monster-config"

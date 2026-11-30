@@ -577,8 +577,9 @@ export const BizCode = {
   /**
    * 这只怪没有表现行
    *
-   * `monster_presentation` 的行由几何生成器按图集建（与 `monsters` 一一对应）。缺行意味着
-   * 素材没量过 —— 此时改行为参数没有落点，也不该由后台凭空造一行（icon / out 是素材事实）。
+   * `monster_presentation` 的行与 `monsters` 一一对应，新建怪物时同一个事务建好（#1522）。
+   * 缺行意味着 #1522 之前的历史数据 / 库被手工改过 —— 此时改行为参数没有落点，
+   * 也不该由后台凭空造一行（icon / out 是素材事实，得由运营选目录）。
    * 与「怪物不存在」（50019）分开：怪在，缺的是它的资源行。
    */
   MONSTER_PRESENTATION_NOT_FOUND: 50038,

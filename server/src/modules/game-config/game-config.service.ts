@@ -54,6 +54,7 @@ import {
   MoneyItemRow,
   MonsterRow,
   MonsterBehaviorRow,
+  MonsterGeometry,
   MonsterPresentationRow,
   MonsterSkillRow,
   NpcRow,
@@ -1395,6 +1396,11 @@ export class GameConfigService {
       item.dir = dir;
       item.actions = actions;
       item.standReady = standReady;
+      // 顺手量一次几何（#1556）：下拉里选之前就能看见身体多大，量不出来也能当场看出原因。
+      // 这里量到的值与真正保存时算的是同一个函数 —— 不会出现「清单说 42×63，存进去是别的」
+      const measured = measureMonsterGeometry(outRoot, dir);
+      item.geometry = measured.note ? null : measured.geometry;
+      item.geometryNote = measured.note;
       item.usedBy = (dirUsers.get(dir) ?? []).slice().sort(compareMonsterKeys);
       outDirs.push(item);
     }
@@ -1422,18 +1428,19 @@ export class GameConfigService {
    * 解析这次要写进表现行的资源路径（#1542）
    *
    * - `resourceDir` 给了 → 必须**逐字命中**扫盘清单（清单是一级目录名，`../` 与绝对路径天然过不去）；
-   *   `icon` 没给就跟随新目录同名。
+   *   `icon` 没给就跟随新目录同名。**同时重算几何**（#1556）。
    * - 只给 `icon` → 只换图标，目录沿用现值；**几何不动**（图标与图集几何无关）。
    * - 两个都没给 → null，调用方跳过资源写入。
    *
-   * `resetGeometry` = 真的换了目录（给的值与现值不同）：偏移与身体尺寸对新素材作废，
-   * 由仓储在同一条 UPDATE 里清零。重复保存同一个目录不会清零 —— 否则运营每存一次
-   * 行为参数都得重跑一次生成器。
+   * 几何语义（#1556 取代 #1542 的「换目录清零」）：**提交了目录就重算**，与目录是否变化无关。
+   * 换目录是「量新素材」，目录没变而再次提交是「素材返工后点重算几何」—— 同一个动作，
+   * 不需要两种语义。量不出来（缺 stand.plist / 缺基准帧）写 0 而不是保留旧值：旧值属于
+   * 另一套素材，留着就是错的碰撞盒。只换图标时才真的不碰几何。
    */
   private resolveMonsterResource(
     input: { resourceDir?: string; icon?: string },
     current: MonsterPresentationRow | null,
-  ): { icon: string; out: string; resetGeometry: boolean } | null {
+  ): { icon: string; out: string; geometry: MonsterGeometry | null } | null {
     const dirRaw = (input.resourceDir ?? "").trim();
     const iconRaw = (input.icon ?? "").trim();
     if (!dirRaw && !iconRaw) return null;
@@ -1446,6 +1453,8 @@ export class GameConfigService {
     const loadResources = () => (resources ??= this.listMonsterResources());
 
     let dir = currentDir;
+    /** 只有「提交了目录」才有值；null = 本次不动几何（只换图标） */
+    let geometry: MonsterGeometry | null = null;
     if (dirRaw) {
       if (dirRaw.length > MONSTER_RESOURCE_DIR_MAX) {
         throw new BizException(BizCode.PARAM_INVALID, `素材目录名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符`);
@@ -1460,6 +1469,8 @@ export class GameConfigService {
         );
       }
       dir = hit.dir;
+      // 清单里已经量过了（同一个函数），直接用 —— 不重复读一遍 plist
+      geometry = hit.geometry ?? { width: 0, height: 0, offsetX: 0, offsetY: 0 };
     }
     if (!dir) {
       throw new BizException(BizCode.PARAM_INVALID, "这只怪还没有外观素材目录 —— 先选一个目录，再单独改图标");
@@ -1488,7 +1499,7 @@ export class GameConfigService {
     return {
       icon: `monster/icon/${icon}`,
       out: `monster/out/${dir}`,
-      resetGeometry: Boolean(dirRaw) && dir !== currentDir,
+      geometry,
     };
   }
 
@@ -1542,7 +1553,7 @@ export class GameConfigService {
       if (resource) {
         this.monsterPresentations.updateResource(
           { id, icon: resource.icon, out: resource.out, updated_at: Date.now() },
-          resource.resetGeometry,
+          resource.geometry,
         );
       }
     }
@@ -1600,16 +1611,19 @@ export class GameConfigService {
         ...monsterAttributeColumns(dto.attributes),
         updated_at: now,
       });
+      // 几何是选目录时顺手量到的（#1556）—— 建完就是能用的怪，不再需要事后跑生成器。
+      // 量不出来时这里拿到的是全 0（素材缺 stand.plist，允许先建后补素材）
+      const geometry = resource.geometry ?? { width: 0, height: 0, offsetX: 0, offsetY: 0 };
       this.monsterPresentations.insert({
         id: nextId,
         // 资源路径 = 运营选中的素材目录（#1542），**不按 key 推导**：素材目录名是美术给的，
         // key 是这里续号分配的，两者没有必然关系
         icon: resource.icon,
         out: resource.out,
-        out_offset_x: 0,
-        out_offset_y: 0,
-        content_width: 0,
-        content_height: 0,
+        out_offset_x: geometry.offsetX,
+        out_offset_y: geometry.offsetY,
+        content_width: geometry.width,
+        content_height: geometry.height,
         move_speed: MONSTER_DEFAULT_MOVE_SPEED,
         aggressive: tier === "boss" ? 1 : 0,
         detect_range: MONSTER_DEFAULT_DETECT_RANGE,
@@ -2342,13 +2356,17 @@ export class GameConfigService {
   /**
    * 取怪物的表现行（改行为参数的前提）
    *
-   * 行由几何生成器按图集建，与 `monsters` 一一对应；缺行说明这只怪还没量过素材，
-   * 后台也不该凭空造一行（icon / out 是素材事实）—— 直接 404 让运营去跑生成器。
+   * 行与 `monsters` 一一对应，由新建怪物的同一个事务建好（#1522）。缺行只可能是
+   * #1522 之前的历史数据或库被手工改过 —— 后台不该凭空造一行（icon / out 是素材事实，
+   * 得由运营选目录），直接 404 让调用方先把行补上。
    */
   private requireMonsterPresentation(id: string): MonsterPresentationRow {
     const row = this.monsterPresentations.getById(id);
     if (!row) {
-      throw BizException.notFound(BizCode.MONSTER_PRESENTATION_NOT_FOUND, `怪物 ${id} 没有资源表现行，先跑几何生成器`);
+      throw BizException.notFound(
+        BizCode.MONSTER_PRESENTATION_NOT_FOUND,
+        `怪物 ${id} 没有资源表现行（与数值行一一对应，新建怪物时会自动建）—— 先补齐这一行再改行为参数`,
+      );
     }
     return row;
   }
@@ -2690,6 +2708,58 @@ function mergeMonsterBehavior(current: MonsterPresentationRow, patch: UpdateMons
     move_speed: patch.moveSpeed ?? current.move_speed,
     speed_rate: patch.speedRate === undefined ? current.speed_rate : JSON.stringify(patch.speedRate),
     updated_at: Date.now(),
+  };
+}
+
+/**
+ * 几何基准帧（#1556）：图集 stand 是 8 向 × 4 帧，帧名 `d<方向>_<序号>`；方向 4 = 正面（DOWN）第 0 帧
+ *
+ * 与 `client/tools/gen-monster-config.cjs` 的 `STAND_BASE_FRAME` **同一口径** —— 改成别的帧
+ * 两边必须一起改，否则「服务端自动量的」和「生成器批量重算的」会给出不同结果。
+ */
+const MONSTER_STAND_BASE_FRAME = "d4_00.png";
+
+/** 量一只怪的表现几何（表里四列的来源，见 `measureMonsterGeometry`） */
+
+/**
+ * 量素材目录 `stand` 图集的基准帧（#1556）
+ *
+ * 表里四列都是这里的纯换算，**没有一处人工判断**：
+ * - `content_width` / `content_height` ← `spriteSize`（裁剪区尺寸 = 可见身体尺寸）
+ * - `out_offset_x` / `out_offset_y` ← `-spriteOffset`（裁剪区中心相对画布中心的反向偏移）
+ *
+ * 量不出来**不抛错**：素材可以先配数值后补，缺一帧不该让人存不了目录。返回原因交给
+ * 管理端显示（`geometryNote`），几何按 0 落库（与「从没量过」同一状态，消费侧本来就有
+ * 「尺寸未知」的兜底）。
+ */
+function measureMonsterGeometry(outRoot: string, dir: string): { geometry: MonsterGeometry; note: string } {
+  const ZERO: MonsterGeometry = { width: 0, height: 0, offsetX: 0, offsetY: 0 };
+  const plistPath = path.join(outRoot, dir, "stand", "stand.plist");
+  let plist: string;
+  try {
+    plist = fs.readFileSync(plistPath, "utf8");
+  } catch {
+    return { geometry: ZERO, note: `缺 stand/stand.plist，量不出几何` };
+  }
+
+  const start = plist.indexOf(`<key>${MONSTER_STAND_BASE_FRAME}</key>`);
+  if (start < 0) return { geometry: ZERO, note: `图集里没有基准帧 ${MONSTER_STAND_BASE_FRAME}` };
+  // 截到这一帧的 `</dict>` 为止：不按固定字符数切窗口，帧块长短变了也不会读到隔壁帧的字段
+  const end = plist.indexOf("</dict>", start);
+  const seg = end > start ? plist.slice(start, end) : plist.slice(start);
+
+  const tuple = (name: string): number[] | null => {
+    const m = new RegExp(`<key>${name}</key>\\s*<string>\\{([^}]+)\\}`).exec(seg);
+    if (!m) return null;
+    const parts = m[1].split(",").map((v) => Number(v.trim()));
+    return parts.length === 2 && parts.every((v) => Number.isFinite(v)) ? parts : null;
+  };
+  const size = tuple("spriteSize");
+  if (!size) return { geometry: ZERO, note: `基准帧缺 spriteSize` };
+  const offset = tuple("spriteOffset") ?? [0, 0];
+  return {
+    geometry: { width: size[0], height: size[1], offsetX: -offset[0], offsetY: -offset[1] },
+    note: "",
   };
 }
 
