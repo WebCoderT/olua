@@ -177,12 +177,24 @@ export function cellsToRects(cells: CellSet): CellRect[] {
   }
 
   // 2. 同区间上下相邻的段并成一个矩形（先按列区间聚拢，行序天然递增）
+  //
+  //    用 Map 按列区间记「最近一个开放矩形」，而不是回头扫全表（#1645）：这个函数
+  //    现在每次刷格都要跑一遍（画布渲染要用），格子上了七千、矩形上千时，
+  //    `rects.find` 的 O(矩形数) 会变成 O(n²)。runs 已按 (c0, c1, r) 排序，
+  //    同一区间的 run 必然连续且 r 递增，所以每个区间最多只有一个候选能接上。
   runs.sort((a, b) => a.c0 - b.c0 || a.c1 - b.c1 || a.r - b.r);
   const rects: CellRect[] = [];
+  const openBySpan = new Map<string, CellRect>();
   for (const run of runs) {
-    const open = rects.find((x) => x.c0 === run.c0 && x.c1 === run.c1 && x.r1 === run.r - 1);
-    if (open) open.r1 = run.r;
-    else rects.push({ c0: run.c0, r0: run.r, c1: run.c1, r1: run.r });
+    const span = `${run.c0},${run.c1}`;
+    const open = openBySpan.get(span);
+    if (open && open.r1 === run.r - 1) {
+      open.r1 = run.r;
+      continue;
+    }
+    const rect: CellRect = { c0: run.c0, r0: run.r, c1: run.c1, r1: run.r };
+    rects.push(rect);
+    openBySpan.set(span, rect);
   }
   // 输出顺序稳定（左上 → 右下），便于 diff 与排错
   rects.sort((a, b) => a.r0 - b.r0 || a.c0 - b.c0 || a.r1 - b.r1 || a.c1 - b.c1);
@@ -207,6 +219,32 @@ export function rectsToPolygons(rects: CellRect[], spec: CollisionGridSpec): num
       [x1, yTop],
       [x0, yTop],
     ];
+  });
+}
+
+/** 视口（Tiled 口径像素矩形）：画布的 `view`，缩放平移后是整图的一个子矩形 */
+export interface ViewRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * 矩形 → 与视口相交的子集（画布渲染用，#1645）
+ *
+ * 只做「整块留 / 整块丢」：碰撞填充是格子精度，视口外的部分整块丢给 SVG 去裁，
+ * 没必要为了省几个像素把矩形切开。边界取闭区间，与逐格时代「贴边那一列仍然画」一致。
+ */
+export function rectsInView(rects: CellRect[], view: ViewRect, spec: CollisionGridSpec): CellRect[] {
+  const right = view.x + view.w;
+  const bottom = view.y + view.h;
+  return rects.filter((rect) => {
+    const x0 = rect.c0 * spec.tileW;
+    const x1 = (rect.c1 + 1) * spec.tileW;
+    const y0 = rect.r0 * spec.tileH;
+    const y1 = (rect.r1 + 1) * spec.tileH;
+    return x1 >= view.x && x0 <= right && y1 >= view.y && y0 <= bottom;
   });
 }
 

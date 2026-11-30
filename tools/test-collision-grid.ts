@@ -21,6 +21,7 @@ import {
   polygonsToCells,
   rectBetween,
   rectCellCount,
+  rectsInView,
   rectsToPolygons,
   type CellRect,
   type CellSet,
@@ -201,6 +202,56 @@ ok("borderCells：厚度 2 比厚度 1 多一圈且包含它", () => {
   assert.ok(two.size > one.size);
   for (const key of one) assert.ok(two.has(key), `厚度 2 应包含厚度 1 的 ${key}`);
   assert.ok(two.has(cellKey(-2, -2)));
+});
+
+ok("cellsToRects：七千多格合并后逐格展开与原集合完全一致（#1645 大图不丢）", () => {
+  // 大片 + 零散单格混着来：既压合并的路径，也压「同区间多条行段」的 Map 索引
+  const cells: CellSet = new Set();
+  for (let r = 10; r < 40; r += 1) {
+    for (let c = 5; c < 90; c += 1) cells.add(cellKey(c, r));
+  }
+  let seed = 42;
+  const rand = () => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return seed / 2147483648;
+  };
+  while (cells.size < 7600) cells.add(cellKey(Math.floor(rand() * 138), Math.floor(rand() * 138)));
+  const rects = cellsToRects(cells);
+  assert.ok(rects.length < cells.size, `合并应减少块数，实际 ${rects.length} 块 / ${cells.size} 格`);
+  assert.equal(rects.reduce((sum, r) => sum + rectCellCount(r), 0), cells.size);
+  // 不只看数量：逐格展开必须 == 原集合（多吞空格 = 凭空多墙，少格 = 墙上漏风）
+  const back: CellSet = new Set();
+  for (const rect of rects) {
+    for (let r = rect.r0; r <= rect.r1; r += 1) {
+      for (let c = rect.c0; c <= rect.c1; c += 1) back.add(cellKey(c, r));
+    }
+  }
+  assert.deepEqual([...back].sort(), [...cells].sort());
+});
+
+ok("rectsInView：贴边与图外矩形都留着（外墙画在图外，view.x = 0）", () => {
+  const rects: CellRect[] = [
+    { c0: -1, r0: 0, c1: -1, r1: 2 }, // 图外那圈墙
+    { c0: 0, r0: 0, c1: 0, r1: 0 }, // 贴左上角
+    { c0: 5, r0: 5, c1: 6, r1: 6 }, // 视口外
+  ];
+  const kept = rectsInView(rects, { x: 0, y: 0, w: 48 * 2, h: 32 * 2 }, spec);
+  assert.deepEqual(
+    kept.map((r) => `${r.c0},${r.r0}`),
+    ["-1,0", "0,0"],
+  );
+});
+
+ok("rectsInView：整图视野一个不少，放大后只剩相交块", () => {
+  const cells: CellSet = new Set();
+  for (let r = 0; r < spec.rows; r += 1) {
+    for (let c = 0; c < spec.cols; c += 1) cells.add(cellKey(c, r));
+  }
+  const rects = cellsToRects(cells);
+  const whole = rectsInView(rects, { x: 0, y: 0, w: spec.cols * spec.tileW, h: spec.rows * spec.tileH }, spec);
+  assert.equal(whole.length, rects.length);
+  const zoomed = rectsInView(rects, { x: 48 * 3, y: 32 * 3, w: 48 * 2, h: 32 * 2 }, spec);
+  assert.equal(zoomed.length, 1, "整块实心图放大后只剩覆盖视口的那一个矩形");
 });
 
 console.log(`\n✓ ${passed} 项通过`);
