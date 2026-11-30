@@ -13,7 +13,7 @@
  * · 缺 `id` 的行丢掉；缩放 0 / 缺字段兜底成 1（缩放 0 会让节点整个消失）
  * · 整表重建：后一份快照把上一份的传送点整个换掉，不会滚雪球
  * · 守点：客户端真的会摆节点（`spawnTeleports` → `createTeleportNode`）、会预载素材，
- *   且**不挂碰撞 / 不登记寻路障碍**（门要能走上去）；服务端快照确实带 `teleports`
+ *   且**挡位与 NPC 完全一致**（同一份 100×60 碰撞常量 + 同一个寻路障碍登记，#1545）；服务端快照确实带 `teleports`
  * · 守点：节点结构与 NPC **逐项同构**（容器 100×170 / 名字条 100×20 / 精灵区 100×150 /
  *   偏移相对精灵区中心），光效挂在精灵区里不破坏竖排（#1535）
  * · 守点：管理端也能像 NPC 一样编 —— 画布拖标记松手即保存、模板页有对齐工作台（#1535）
@@ -278,9 +278,47 @@ function main() {
   check(spawnTeleports.length > 0, "切到 spawnTeleports 方法体（按大括号配对）", `${spawnTeleports.length} 字符`);
   check(spawnTeleports.includes("createTeleportNode("), "节点由 createTeleportNode 建（外观统一入口）");
   check(spawnTeleports.includes("if (!point.src)"), "只跳过「没有素材」的那些，其余照摆");
+  // 挡位（#1545）：用户口径「添加与 NPC 相同的碰撞区域」—— 碰撞盒 / 调试显示 / 寻路障碍三样都要与 NPC 同源，
+  // 任何一样只加给 NPC 就会出现「NPC 挡人、门能穿过」这种对不上的表现
   check(
-    !spawnTeleports.includes("addObstacleCollider") && !spawnTeleports.includes("registerNpcObstacle"),
-    "传送点不挂碰撞体、不登记寻路障碍（门要能走上去）",
+    spawnTeleports.includes("addObstacleCollider(node, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET)"),
+    "门挂碰撞盒，尺寸/偏移与 NPC 共用同一组常量（100×60 贴脚底）",
+  );
+  check(
+    spawnTeleports.includes("showColliderRange(node, point.label)"),
+    "碰撞范围调试显示同享（与 NPC 一样受同一个开关控制）",
+  );
+  check(spawnTeleports.includes("registerStaticObstacle(node)"), "门登记进寻路障碍（A* 不穿门）");
+  const spawnNpcBody = bodyOf(spawnerSrc, "private spawnNpc(");
+  check(
+    spawnNpcBody.includes("addObstacleCollider(npcNode, POINT_COLLIDER_SIZE, POINT_COLLIDER_OFFSET)") &&
+      spawnNpcBody.includes("registerStaticObstacle(npcNode)"),
+    "NPC 用的是同一组常量与同一个登记方法（两边同步才叫「相同」）",
+  );
+  check(
+    spawnerSrc.includes("const POINT_COLLIDER_SIZE = new Size(100, 60)") &&
+      spawnerSrc.includes("const POINT_COLLIDER_OFFSET = new Vec2(0, 30)"),
+    "常量本身是 100×60 / 中心 +30（与 #1342 定下的 NPC 挡位同值）",
+  );
+  const autoBattleSrc = read(path.join(PROJECT_ROOT, "assets/ui/core/AutoBattle.ts"));
+  check(
+    autoBattleSrc.includes("static registerStaticObstacle(") && !autoBattleSrc.includes("registerNpcObstacle"),
+    "寻路障碍登记已泛化（NPC 与传送点同一个列表，不再叫 NPC 专属）",
+  );
+  // 静态层（ensureGrid 建网格时烙的那批）也要有门：否则「建网格那一刻」与「每次重算」两张表不一致，
+  // 表现为传送落点吸附 / 首帧寻路能穿门
+  // 注意：`readStaticObstacles` 的签名带 `{ rects: ...; polys: ... }` 返回类型字面量，
+  // bodyOf 会切到类型上（老坑），这里按两个稳定标记切
+  const staticObstacles = sliceOf(autoBattleSrc, "private static readStaticObstacles(", "/** 放弃当前目标");
+  check(staticObstacles.length > 0, "切到 readStaticObstacles 方法体", `${staticObstacles.length} 字符`);
+  check(staticObstacles.includes("layout?.teleports.forEach("), "静态网格也烙传送点（与 NPC 同一条占位盒逻辑）");
+  check(
+    staticObstacles.includes("if (!point.src) return;"),
+    "素材为空的放置不烙占位（与 spawnTeleports 跳过空 src 同一判据，没有隐形墙）",
+  );
+  check(
+    staticObstacles.includes("stampPoint(point)") && staticObstacles.includes("layout?.npcs.forEach(stampPoint)"),
+    "NPC 与门共用同一个 stampPoint（尺寸/偏移只有一处）",
   );
 
   const partsSrc = read(path.join(PROJECT_ROOT, "assets/ui/helpers/parts/monster-parts.ts"));
@@ -367,15 +405,21 @@ function main() {
 
   const teleportsPage = read(path.join(ADMIN, "src/pages/TeleportsPage.tsx"));
   check(teleportsPage.includes("<SpriteAlignWorkbench"), "模板页有对齐工作台（首帧预览 + 拖拽调偏移 + 缩放联动）");
+  check(teleportsPage.includes("collider={POINT_COLLIDER}"), "传送点页也画碰撞框（#1545：与 NPC 相同的挡位）");
 
   const workbenchSrc = read(path.join(ADMIN, "src/components/SpriteAlignWorkbench.tsx"));
-  check(workbenchSrc.includes("if (props.collider)"), "碰撞盒是可选 prop（NPC 画红框、传送点不画）");
+  check(workbenchSrc.includes("if (props.collider)"), "碰撞盒是可选 prop（画不画由调用方给不给决定）");
+  check(
+    workbenchSrc.includes("export const POINT_COLLIDER") &&
+      workbenchSrc.includes("{ width: 100, height: 60, centerY: 30 }"),
+    "工作台导出的挡位常量是 100×60 / 中心 +30（与客户端同值）",
+  );
   check(
     workbenchSrc.includes("const CONTAINER_W = 100") && workbenchSrc.includes("const LABEL_H = 20") && workbenchSrc.includes("const SPRITE_H = 150"),
     "工作台几何与客户端字面量同值（100×170 / 名字条 20 / 精灵区 150）",
   );
   const npcsPage = read(path.join(ADMIN, "src/pages/NpcsPage.tsx"));
-  check(npcsPage.includes("collider={NPC_COLLIDER}"), "NPC 页仍画碰撞框（泛化没丢功能）");
+  check(npcsPage.includes("collider={POINT_COLLIDER}"), "NPC 页仍画碰撞框（泛化没丢功能）");
 
   console.log("\n— G. 小地图：点中哪扇门 / 走近了没有（#1541，跑真实纯函数）—");
 
@@ -455,7 +499,7 @@ function main() {
     "有落点用落点、没有才回该图复活点",
   );
 
-  finish("✅ 地图传送点：22 条行为 + 55 条守点全部通过");
+  finish("✅ 地图传送点：22 条行为 + 66 条守点全部通过");
 }
 
 main();

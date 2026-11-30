@@ -8,7 +8,7 @@ import { Modal } from "../components/Modal";
 import { anyPickerOpen } from "../components/pickerStack";
 import { FilterBar } from "../components/FilterBar";
 import { Pagination } from "../components/Pagination";
-import { SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
+import { POINT_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -368,7 +368,8 @@ export function TeleportsPage() {
               label={form.label}
               value={{ scaleX: form.scaleX, scaleY: form.scaleY, posX: form.posX, posY: form.posY }}
               onChange={(next) => setForm({ ...form, ...next })}
-              hint="蓝虚线 = 客户端节点容器（100×170，底边 = 门脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = 门的脚下。门没有碰撞盒（玩家要能走上去），所以这里不画红框。拖拽 = 调横向 / 纵向偏移；缩放改数字。画布上看到的相对关系 = 游戏里摆出来的。"
+              collider={POINT_COLLIDER}
+              hint="蓝虚线 = 客户端节点容器（100×170，底边 = 门脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = 门的脚下；红框 = 门的障碍碰撞盒（100×60 占立绘最下面，与 NPC 同款，玩家站不进这块）。拖拽 = 调横向 / 纵向偏移；缩放改数字。画布上看到的相对关系 = 游戏里摆出来的。"
             />
           </Field>
 

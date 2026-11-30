@@ -582,8 +582,9 @@ export default class MapPreviewDialog {
   /**
    * 用一扇门（#1541）：走近了**直接换图**，没走近就走过去、进入范围再换
    *
-   * 「走近」的口径与 NPC 点击交互同一套（`AutoBattle.requestMoveToNear`）：门没有障碍碰撞，
-   * 但玩家在小地图上点它多半就是「想用这扇门」，让他先跑过去再点一次没有意义 ——
+   * 「走近」的口径与 NPC 点击交互同一套（`AutoBattle.requestMoveToNear`）：门有与 NPC 相同的挡位
+   * （#1545），寻路会把目标格吸附到门边可走格，角色贴到盒子边上就进圈 ——
+   * 玩家在小地图上点它多半就是「想用这扇门」，让他先跑过去再点一次没有意义：
    * 点一下自动走，进圈即换图（静默，不弹「已到达目的地」）。
    *
    * 落点用放置行的 `toX / toY`（运营在管理端配的「从那扇门进来站哪」）：由
@@ -597,7 +598,8 @@ export default class MapPreviewDialog {
       fire();
       return;
     }
-    // 走过去：目标点 = 门脚下（门不挡路，进范围即触发）；玩家手动移动 / 新寻路都会取消它
+    // 走过去：目标点 = 门脚下（格子被门的挡位占住时 A* 会吸附到门边可走格，进范围即触发）；
+    // 玩家手动移动 / 新寻路都会取消它
     const accepted = AutoBattle.requestMoveToNear(
       new Vec2(mark.wx, mark.wy),
       new Vec2(mark.wx, mark.wy),

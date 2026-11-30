@@ -368,7 +368,8 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 `PreloadManager` 预载」。**新增一类地图对象就是这四步**，缺一步的表现都是「后台配了、游戏里看不见」
 （#1502 传送点就是这么接的：服务端把模板外观摊平进行数组，客户端不查模板表）。
 **点位节点的几何只有一套**：NPC 与传送点都是「100×170 flexCol 容器（锚点 0.5/0，底边 = 快照 x/y）
-+ 名字条 100×20 + 精灵区 100×150，`posX/posY` 相对精灵区中心」，差别只有 NPC 挂碰撞盒、门不挂（#1535）。
++ 名字条 100×20 + 精灵区 100×150，`posX/posY` 相对精灵区中心」；**挡位也只有一份**（#1545）：
+`POINT_COLLIDER_SIZE/OFFSET`（100×60 贴脚底）+ `AutoBattle.registerStaticObstacle`（寻路烙格），NPC 与门都走这一套。
 改一边必须同步另一边与 `admin/components/SpriteAlignWorkbench`（工作台按这份几何画骨架）。
 
 **小地图弹窗上的门 = 白点 + 绿字**（#1541：NPC 是朱红字，门是绿字，一眼分得清）：`MapPreviewDialog.buildMarkers`
