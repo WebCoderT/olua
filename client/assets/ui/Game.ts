@@ -2,6 +2,7 @@ import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, Ke
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
+import AutoFightButton from "./components/hud/AutoFightButton";
 import RoleInfoBar from "./components/hud/RoleInfoBar";
 import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
@@ -177,6 +178,19 @@ export class Game extends Component {
   /** 小地图 rail 入口单按钮 prefab（#1407：通用玻璃底板样式一份，运行时按 entries 配置传文案实例化 N 份） */
   @property({ type: Prefab })
   mapEntryButtonPrefab: Prefab | null = null;
+
+  /** 自动挂机开关按钮 prefab（#1632 批 1：底板 / 外圈 / 图标槽 / 文字一份样式） */
+  @property({ type: Prefab })
+  autoFightButtonPrefab: Prefab | null = null;
+
+  /** 「自动战斗中 / 自动寻路中」提示胶囊 prefab（#1632 批 1：一份样式，运行时实例化两份只传文字与强调色） */
+  @property({ type: Prefab })
+  autoBattleTipPrefab: Prefab | null = null;
+
+  /** 自动寻路路线绘制层 prefab（#1632 批 1：只承载节点与 Graphics，点线仍每帧现算） */
+  @property({ type: Prefab })
+  routeLinePrefab: Prefab | null = null;
+
   /**
    * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
    * start 时注入给 DialogFrame 组件；`GameUiHelper.createDialog` 实例化它，代码只写文案与尺寸。
@@ -578,6 +592,10 @@ export class Game extends Component {
     // 邮件 + 商城（#1627 批 4d）：静态件在 prefab，邮件行 / 分类页签 / 商品卡片仍运行时生成
     MailBody.setPrefab(this.mailDialogPrefab);
     MallBody.setPrefab(this.mallDialogPrefab);
+    // HUD 固定件（#1632 批 1）：挂机开关 / 两条自动战斗提示 / 路线绘制层
+    AutoFightButton.setPrefab(this.autoFightButtonPrefab);
+    AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
+    RouteIndicator.setPrefab(this.routeLinePrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
