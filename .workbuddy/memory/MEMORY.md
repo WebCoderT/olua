@@ -40,6 +40,8 @@
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端 prefab 与引擎坑
+- **玩家碰撞体 = 圆 r=18**（#1583，`roleBody.colliderRadius` / `CircleCollider2D`）。**别再提六边形**：同「处处 40 宽」的六边形撞墙步数是方盒的 3 倍（6 个顶点在墙角同时戳两面墙）；换形状的收益全来自「变小」。`00000` 实测：方盒 444 步撞墙 → 圆 0 步。
+- **取碰撞范围一律走基类 `Collider2D`**（`MoveBlocking.getWorldColliderRect` / `BattleMath.getWorldBounds` / `RolePointerInput` 的 offset）：只取 `BoxCollider2D` 的话，换形状后拿到 null、`resolveBlockedVelocity` 直接放行 → **角色穿过怪物**（静默失效）。服务端 `cast-guard` 的 20/20/20 有意不改（往宽偏只是少拦，改窄会误判超距）。
 - **弹窗 prefab 两形态**：①壳内本体（DialogFrame 提供壳，`editor_preview` 必须是第一子节点）②整块弹窗（面板自己画，**不要** editor_preview，第一子节点是全屏遮罩）。注入点跟着「谁会开这个弹窗」的场景走（Game / Login / RoleSelector），漏绑退旧路径；按钮一律 `ToneButton.onTap`（审计零白名单）。范式见 `skills/olua-client`「五之十一」。
 - **prefab 数据契约**：`cc.Prefab.data` 与全部 `PrefabInfo.root` 指向「无父 cc.Node」真实 id（#1426，别写死 index 1）；根节点**排数组第一个 cc.Node**（#1494，否则编辑器把第一个子节点改名）；节点必有 `_prefab`、组件必有 `__prefab` 且唯一宿主（#1391）。
 - **代码 Graphics 现画的东西烘进 prefab 必然消失** → 用组件载体：`FillRect` / `FillCircle` / `RoundRect` / `VectorPlate` / `ToneButton`（全 `executeInEditMode`）。prefab 里「看不见」先问这句。
