@@ -6311,6 +6311,25 @@ export type MonsterPage = {
   list: AdminMonster[];
 };
 
+export type MonsterGeometry = {
+  /**
+   * 可见身体宽（像素，= 基准帧 spriteSize[0]）
+   */
+  width: number;
+  /**
+   * 可见身体高（像素，= 基准帧 spriteSize[1]）
+   */
+  height: number;
+  /**
+   * 外观偏移 X（= -spriteOffset[0]），外观节点按它回摆
+   */
+  offsetX: number;
+  /**
+   * 外观偏移 Y（= -spriteOffset[1]）
+   */
+  offsetY: number;
+};
+
 export type MonsterResourceDir = {
   /**
    * 目录名（`monster/out/<目录>` 的最后一段；填给 resourceDir）
@@ -6321,9 +6340,17 @@ export type MonsterResourceDir = {
    */
   actions: string[];
   /**
-   * 有没有 `stand/stand.plist` —— 没有就量不出几何（gen-monster-config 找不到基准帧）
+   * 有没有 `stand/stand.plist` —— 没有就一定量不出几何（几何由服务端解析它的基准帧算出，#1556）
    */
   standReady: boolean;
+  /**
+   * 这套素材量到的可见身体尺寸（`stand` 基准帧的 spriteSize；#1556 起服务端在选目录时自动量并落库）。量不出来时为 null，原因见 geometryNote
+   */
+  geometry: MonsterGeometry | null;
+  /**
+   * 量不出几何的原因（几何正常时为空串）。常见：缺 stand/stand.plist、图集里没有基准帧 d4_00.png
+   */
+  geometryNote: string;
   /**
    * 库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）
    */
@@ -6374,7 +6401,7 @@ export type UpdateMonsterPresentation = {
    */
   speedRate?: Record<string, number>;
   /**
-   * 外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；换成另一个目录会把几何四列清零（旧几何对新素材是错的），要重跑 `client/tools/gen-monster-config.cjs` 才量得出身体尺寸。不传则不改
+   * 外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；提交时服务端会解析该目录 `stand` 图集的基准帧，把几何四列一起量好写好（#1556）。把同一个目录再提交一次 = 素材返工后重量几何。不传则不改
    */
   resourceDir?: string;
   /**

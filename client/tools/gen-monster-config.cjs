@@ -8,6 +8,13 @@
  *   out_offset_x / out_offset_y     ← 图集基准帧的 `spriteOffset`（双轴取反）
  *   content_width / content_height  ← 图集基准帧的 `spriteSize`（可见身体尺寸）
  *
+ * **#1556 起几何不再是「必须跑这一步」**：管理端提交素材目录时服务端会解析同一个
+ * `stand/stand.plist` 自动量并落库（`measureMonsterGeometry`，与本工具的 `readTrim` 同口径）。
+ * 本工具留下的两个职责：
+ * 1. **批量重算** —— 存量数据、或美术批量返工图集后一次修完所有行（逐只在管理端点
+ *    「重算几何」也能做，只是要一只只点）；
+ * 2. **key 双向对账** —— `monster_presentation` 与 `monsters` 一一对应，多一只少一只都直接报错。
+ *
  * 其余列（icon / out / move_speed / aggressive / detect_range / speed_rate）**一律不动** ——
  * 它们是运营数据（管理端「怪物配置」可改），重跑本工具不该把它们抹回去。
  * `aggressive` 曾经跟着几何一起写（#751 之前按「身体宽 ≥ 250 或 boss」推算），现在只**打印建议值**
@@ -24,7 +31,7 @@
  * 1. 素材入 `assets/resources/monster/out/<目录>/stand/stand.plist`（图集，基准帧 d4_00.png）；
  * 2. `monsters` 表加数值行 + `monster_presentation` 表加表现行（管理端「怪物配置」→ 新建，
  *    **选中的素材目录填进 `out` 列**）；
- * 3. 跑本工具量几何（要交给别人再从管理端「系统信息」页导出快照）。
+ * 3. **几何不用管**（#1556）：保存时服务端已按素材量好。只有存量数据或批量返工才跑本工具。
  *
  * **目录名不必等于 key**（#1542）：管理端从 `monster/out/` 的扫盘清单里选目录，
  * 表里存的是完整路径（`monster/out/<目录>`）。本工具取 `out` 的**最后一段**当目录名，

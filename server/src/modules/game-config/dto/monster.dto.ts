@@ -138,9 +138,10 @@ export class ContentSizeDto {
 /**
  * 怪物资源与表现（#588：随快照下发，客户端不再持有怪物数据文件）
  *
- * 来源是 `monster_presentation` 表（`client/tools/gen-monster-config.cjs` 从图集基准帧实测几何后写库）——
- * `icon` / `out` / 偏移 / 身体尺寸是**素材事实**，只能重跑生成器改；`moveSpeed` / `aggressive` /
- * `detectRange` / `speedRate` 是**运营旋钮**，PATCH /admin/monsters/:id 的 `presentation` 段可写。
+ * 来源是 `monster_presentation` 表（几何由服务端在提交素材目录时解析图集基准帧算出，#1556）——
+ * `icon` / `out` / 偏移 / 身体尺寸是**素材事实**（运营选目录，服务端量尺寸，都不手填）；
+ * `moveSpeed` / `aggressive` / `detectRange` / `speedRate` 是**运营旋钮**，
+ * PATCH /admin/monsters/:id 的 `presentation` 段可写。
  * 数值在 `MonsterDto`（monsters 表），两段在客户端运行时合体成一只怪。
  *
  * **声明位置必须在 `AdminMonsterDto` 之前**：`@ApiProperty({ type: MonsterPresentationDto })`
@@ -316,10 +317,10 @@ export class MonsterPageDto extends PageMetaDto {
  * - **行为**：aggressive / detectRange / moveSpeed / speedRate；
  * - **素材目录**：`resourceDir`（`monster/out/<目录>`）与 `icon`（`monster/icon/<名>`）。
  *   目录名**不必等于 key** —— 从 `GET /admin/monsters/resources` 的扫盘清单里选。
- *   换目录会让旧几何立刻作废：service 在同一次写入里把偏移与身体尺寸清零，
- *   逼运营重跑 `client/tools/gen-monster-config.cjs`（留着旧几何比清零更糟，碰撞盒会错位）。
  *
- * **几何本身**（偏移 / 身体尺寸）仍然不在这里：那是图集实测结果，只有生成器能写。
+ * **几何跟着目录走**（#1556）：提交 `resourceDir` 时服务端解析该目录的 `stand/stand.plist`
+ * 基准帧，把偏移与身体尺寸一起算好写好 —— 运营不需要填、也不需要另跑脚本。
+ * 目录没变而想重量（素材返工）时，把同一个 `resourceDir` 再提交一次即可。
  */
 export class UpdateMonsterPresentationDto {
   @ApiPropertyOptional({ description: "是否主动攻击玩家（不传则不改）" })
@@ -362,8 +363,8 @@ export class UpdateMonsterPresentationDto {
   @ApiPropertyOptional({
     description:
       "外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。" +
-      "**目录名不必等于 key**；换成另一个目录会把几何四列清零（旧几何对新素材是错的），" +
-      "要重跑 `client/tools/gen-monster-config.cjs` 才量得出身体尺寸。不传则不改",
+      "**目录名不必等于 key**；提交时服务端会解析该目录 `stand` 图集的基准帧，把几何四列一起量好写好（#1556）。" +
+      "把同一个目录再提交一次 = 素材返工后重量几何。不传则不改",
     maxLength: MONSTER_RESOURCE_DIR_MAX,
   })
   @IsOptional()
@@ -508,6 +509,21 @@ export class UpdateMonsterDto {
   presentation?: UpdateMonsterPresentationDto;
 }
 
+/** 一只怪量到的表现几何（#1556：素材决定，不是运营填的） */
+export class MonsterGeometryDto {
+  @ApiProperty({ description: "可见身体宽（像素，= 基准帧 spriteSize[0]）" })
+  width: number;
+
+  @ApiProperty({ description: "可见身体高（像素，= 基准帧 spriteSize[1]）" })
+  height: number;
+
+  @ApiProperty({ description: "外观偏移 X（= -spriteOffset[0]），外观节点按它回摆" })
+  offsetX: number;
+
+  @ApiProperty({ description: "外观偏移 Y（= -spriteOffset[1]）" })
+  offsetY: number;
+}
+
 /**
  * 一个候选外观素材目录（`monster/out/` 下的一级目录，#1542）
  *
@@ -522,9 +538,23 @@ export class MonsterResourceDirDto {
   actions: string[];
 
   @ApiProperty({
-    description: "有没有 `stand/stand.plist` —— 没有就量不出几何（gen-monster-config 找不到基准帧）",
+    description: "有没有 `stand/stand.plist` —— 没有就一定量不出几何（几何由服务端解析它的基准帧算出，#1556）",
   })
   standReady: boolean;
+
+  @ApiProperty({
+    description:
+      "这套素材量到的可见身体尺寸（`stand` 基准帧的 spriteSize；#1556 起服务端在选目录时自动量并落库）。" +
+      "量不出来时为 null，原因见 geometryNote",
+    type: MonsterGeometryDto,
+    nullable: true,
+  })
+  geometry: MonsterGeometryDto | null;
+
+  @ApiProperty({
+    description: "量不出几何的原因（几何正常时为空串）。常见：缺 stand/stand.plist、图集里没有基准帧 d4_00.png",
+  })
+  geometryNote: string;
 
   @ApiProperty({
     description: "库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）",
