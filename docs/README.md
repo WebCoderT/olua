@@ -64,7 +64,7 @@ README（仓库根） → 01 总览（认路）
 | 10 | [任务、成就、排行与社交](./10-任务成就排行与社交.md) | 事件总线、任务状态机、累计 vs 状态型成就、三榜、邮件、队伍 | 进度不涨 / 榜不变 / 邮件没收到 |
 | 11 | [客户端](./11-客户端.md) | 四场景、六图层、32 个 Manager、网络三件套、Cocos 已知坑 | 表现层问题 / 换装 / 引导 / 打包 |
 | 12 | [管理端](./12-管理端.md) | 57 条路由、三级导航、`gameData` 查表、操作日志五条设计、玩家行为流水与操作日志的分表口径 | 运营改数 / 权限 / 审计 |
-| 13 | [部署、运维与质量门禁](./13-部署运维与质量门禁.md) | 五个容器（开 HTTPS 时七个）、`deploy.sh` 七模式、三套备份、CI 两 job、25 套 e2e、18 项审计 | 上线 / 回滚 / 排线上故障 |
+| 13 | [部署、运维与质量门禁](./13-部署运维与质量门禁.md) | 五个容器（开 HTTPS 时七个）、`deploy.sh` 七模式、三套备份、CI 两 job、26 套 e2e、18 项审计 | 上线 / 回滚 / 排线上故障 |
 | 14 | [接口清单](./14-接口清单.md) | **自动生成**：311 个 operationId 全表 | 查某个接口叫什么、在哪个 tag |
 | 15 | [数据表清单](./15-数据表清单.md) | 81 张表：43 配置 + 38 运行时，字段级 + 用途 + 谁读写 | 查字段 / 加表 / 对不上列名 |
 | 16 | [配置位置总表](./16-配置位置总表.md) | **39 张表 ↔ 页面双向索引**、藏在弹窗里的入口、四类生效通道、只能改库的配置 | 「这个配置在哪儿改」「改了怎么没生效」 |
@@ -83,7 +83,7 @@ README（仓库根） → 01 总览（认路）
 | 24 | [装备重构设计](./24-装备重构设计.md) | **装备实例化**（`item_instances`）、强化（+6 降级 / +9 破碎）、镶嵌、洗练、8 部位、强化继承 | 装备要做「同一件不同属性」时 |
 | 25 | [物品与背包重构设计](./25-物品与背包重构设计.md) | 背包 77 + 仓库 120、`transfer()` 统一入口、守恒扩四容器、物品品质 0~4 | 背包 / 仓库 / 丢弃 |
 | 26 | [交易与商城重构设计](./26-交易与商城重构设计.md) | **只做面对面以物易物**（免费、绑定不可交易）、**全局单一货币 `bindGold`**（C1/C2）、商城限购与幂等、`economy_log` 与月度对账；摆摊/拍卖行/抽税/绑定元宝交易均标作废 | 做交易系统 |
-| 27 | [世界与刷怪重构设计](./27-世界与刷怪重构设计.md) | 刷怪区运行口径（**区内重随机复活** / 三级时长继承 / ±20% 抖动）、热重载、密度曲线、BOSS 定时窗、`map_events`、威胁表、无人冻结、动态难度、群体 AI | 刷怪 / BOSS / 地图事件 |
+| 27 | [世界与刷怪重构设计](./27-世界与刷怪重构设计.md) | 刷怪区运行口径（**区间隔 + 自然时间对齐**：到点清尸体、存活数 < min 随机补到 min~max；#1559 取代了早期的密度曲线 / 逐只重生）、热重载、BOSS 定时窗、`map_events`、威胁表、地图常驻、动态难度、群体 AI | 刷怪 / BOSS / 地图事件 |
 | 28 | [实时同步与分片设计](./28-实时同步与分片设计.md) | 10Hz 定频 + 快照插值、AOI 512、**按区分片**、帧预算与降级顺序 | 同步卡顿 / 分片 |
 | 29 | [社交重构设计](./29-社交重构设计.md) | 队伍状态机与 `loot_mode`、`dropOwner` 帧、帮会等级/资金/技能、帮会战口径 | 组队 / 帮会 |
 | 30 | [聊天与公告设计](./30-聊天与公告设计.md) | 五频道（world 改全服）、内存 200 条历史、禁言、`AnnounceService` 统一出口 | 聊天 / 全服公告 |
@@ -194,7 +194,7 @@ README（仓库根） → 01 总览（认路）
 | 81 张表 / 各表行数 | **口径从清单算**：`node -e "const t=require('./server/scripts/lib/config-tables.cjs');console.log(t.CONFIG_TABLES.length, t.RUNTIME_TABLES.length)"`（43 + 38 = 81）。库里实际建出来的张数另用 `sqlite3 server/data/olua.db "SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';"` —— 老库可能少一张（新表还没建），所以「81」认清单不认库 |
 | 43 配置 / 38 运行时 | `server/scripts/lib/config-tables.cjs` 的 `CONFIG_TABLES` / `RUNTIME_TABLES` |
 | 312 个接口 | `server/openapi.json` 的 `paths` 展开后的 operationId 数；或直接看 [14](./14-接口清单.md) 的标题 |
-| 25 套 e2e | `node -e "console.log(Object.keys(require('./server/package.json').scripts).filter(k=>k.startsWith('test:e2e')).length)"`（**按脚本数**；`ls server/test/e2e*.cjs` 也是 22 个文件，两者刚好相等） |
+| 26 套 e2e | `node -e "console.log(Object.keys(require('./server/package.json').scripts).filter(k=>k.startsWith('test:e2e')).length)"`（**按脚本数**；`ls server/test/e2e*.cjs` 也是 26 个文件，两者刚好相等） |
 | 18 项审计 | `ls tools/audit-*.cjs \| wc -l` |
 | 33 个客户端 Manager | `ls client/assets/ui/core/*.ts \| wc -l` |
 | 56 个管理端页面 / 57 条路由 | `ls admin/src/pages/*.tsx \| wc -l` / `grep -o 'path="[^"]*"' admin/src/App.tsx \| sort -u \| wc -l` |

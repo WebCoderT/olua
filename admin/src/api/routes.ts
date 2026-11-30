@@ -915,7 +915,7 @@ export const routes = {
     /**
      * 让这张图的房间按现在的刷怪区重新播种（POST /admin/maps/{id}/reload-world）
      *
-     * 改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 —— 下次有人进图会按新区域播种；
+     * 改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 ——
      */
     reloadWorld: (id: string) => `/admin/maps/${encodeURIComponent(id)}/reload-world`,
     /**

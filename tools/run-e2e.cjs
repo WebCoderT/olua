@@ -60,6 +60,8 @@ const WEIGHT = {
   "test:e2e:zone-announcement": 1,
   // 一次完整启动 + 两个区 / 四个角色 / 七段断言（无等待窗：群发是同步接口）
   "test:e2e:game-mail-broadcast": 1,
+  // 纯函数段与 RoomManager 段都是内存里的，重头是一次存档进程启动 + 五段接口断言
+  "test:e2e:spawn-refresh": 2,
 };
 
 function weightOf(script) {

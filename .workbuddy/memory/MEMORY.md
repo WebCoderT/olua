@@ -20,6 +20,8 @@
 - **现状 ≠ 正确**：issue 正文先按行号实测 `server/src` + `admin/src` 再动手。
 - **待决定项实时问**（一轮 1~4 个）；文档禁写「不做」（写「暂时放置 + 重开条件」）；「已定」只标用户亲口拍过的。
 - **写日日志必须先 `tail`**（多会话并行 `cat >` 曾覆盖别人 85 行日志）；追加一律 `cat >>`，不存在才 `cat >` 建档。
+- **`.workbuddy/memory/**` 是跟踪文件**：日志要在 `git fetch && git reset --hard origin/master` **之后**写，
+  再单独一次 `memory: #nnnn …` 提交推送；写早了会被 reset 抹掉（#1559 已踩）。
 - 登记清单见 `topics/登记清单.md`（漏一处 = 静默失效；「新增配置行」走一次性补数据，不是加列）。
 
 ## 测试与门禁
@@ -51,6 +53,10 @@
   怪物几何就是 plist 两字段（`spriteSize` / `-spriteOffset`），之前却要单独跑生成器，忘跑 = 0×0 沉默残废。
   选了素材目录就顺手量。算不出来写 0 **不阻塞保存**（素材可先缺后补）；「不动」与「写 0」要用类型分开。
 - **校验消息全中文**（#1172）：统一 `httpValidationPipe()`，**别再 `new ValidationPipe`**；`@Min/@Max` 带中文 message 或接受兜底。
+- **刷怪区刷新 = 自然时间检查点**（#1559，用户拍板）：每区 `min` / `max` / `refresh_sec`，时点只许用
+  `nextRefreshAt`（epoch 网格，9:40 启动也是 10:00），补到几只只许用 `randomSpawnCount`（闭区间）。
+  **补要等节奏、裁不能等**：`refreshSpawnAreas` 到点补、`alignTrim` 每秒只清孤儿/裁到 max。
+  地图常驻（启动预加载 + 公共线不回收 + 空房照跑检查点）；`area_id === null` 的老实例才走 `WORLD_RESPAWN_MS`。
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 

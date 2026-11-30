@@ -8,11 +8,14 @@ import { WorldMonsterRepository } from "../../../database/repositories/world-mon
 import { MapSpawnAreaRow } from "../../../database/rows";
 import {
   MapPixelRect,
+  clampPointToMap,
+  clampRectToMap,
+  findAreaAt,
   spawnAreaInBounds,
   spawnAreaOverflow,
   spawnAreaOverflowText,
 } from "../../../common/utils/spawn-area-bounds.util";
-import { clampPointToMap, clampRectToMap, findAreaAt, spawnTargetOf } from "../../../common/utils/spawn-density.util";
+import { nextRefreshAt, randomSpawnCount, refreshIntervalMsOf } from "../../../common/utils/spawn-refresh.util";
 import { PUBLIC_SLOT, channelOfSlot, instanceIdOf, isInstanceSlot, parseInstanceSeq, roomKey, splitRoomKey } from "../../../common/utils/room-key.util";
 import { Room, roomIsFull } from "./room";
 import { WorldMonster, fromWorldMonsterRow, processRespawns } from "../world-monster";
@@ -29,7 +32,7 @@ export const DENSITY_TRIM_PROTECT_MS = 5_000;
  * ===========================================================================
  * - **RoomManager**：管「有哪些房间、每间房里有哪些实例」。建房子（从库恢复或按刷怪区
  *   播种）、拆房子（空闲卸载 / 重载）、发牌（instanceId 序号）、容量，都是它的事。
- * - **WorldService**：管「时间」。tick 里的重生、密度对齐、节流落盘、代际作废 —— 那些
+ * - **WorldService**：管「时间」。tick 里的定时刷新、裁剪、节流落盘、代际作废 —— 那些
  *   与「有几间房」无关，只是遍历房间做事。
  *
  * 这条边界是有意画的：改造前 `WorldService` 同时持有 800 行里的「状态容器 + 时间循环」，
@@ -40,7 +43,7 @@ export const DENSITY_TRIM_PROTECT_MS = 5_000;
  * 播种口径（从 WorldService 原样搬过来，别在这里改玩法）
  * ===========================================================================
  * 播种只发生在**空房间**上：库里（或本次恢复）已有实例就一概沿用、刷怪区整份忽略。
- * 播种来源 = `map_spawn_areas`：每区域按**密度目标**展开成逐只落点（区域内均匀随机，
+ * 播种来源 = `map_spawn_areas`：每区域按 **max** 铺满逐只落点（区域内均匀随机，
  * 公式与客户端旧版完全一致），怪 key 对照 `monsters` 表（直读库而非生成物快照 ——
  * 管理端改了数值 / 清单即时生效），不认识的跳过并报警（#852 的「只报一次」）。
  * 越界区域不再把怪刷到图外：落点先用「区域 ∩ 地图」裁一刀再取随机点（#850）。
@@ -89,7 +92,7 @@ export class RoomManager {
     return [...this.rooms.values()].filter((room) => room.viewers.size > 0);
   }
 
-  /** 所有房间里的所有实例（密度对齐 / 落盘用的扁平视图；只读） */
+  /** 所有房间里的所有实例（刷新 / 裁剪 / 落盘用的扁平视图；只读） */
   allMonsters(): WorldMonster[] {
     return [...this.rooms.values()].flatMap((room) => [...room.monsters.values()]);
   }
@@ -200,7 +203,7 @@ export class RoomManager {
 
   /**
    * 安全地图不长怪（#1177 双保险的第二道）：接口层已拦「新建 / 改区」，这里再把
-   * **三个播种入口**（首播 `ensure` / 热重载 `reload` / 密度对齐 `alignDensity`）统一掐掉——
+   * **三个播种入口**（首播 `ensure` / 热重载 `reload` / 检查点刷新 `refreshSpawnAreas`）统一掐掉——
    * 哪怕有人绕过接口直接往库里插行（或存量迁移漏了），安全地图也长不出怪。
    * 判据读落库类型；**库恢复不受影响**（恢复的是上一场的世界，不新鲜播种）。
    */
@@ -230,6 +233,7 @@ export class RoomManager {
       emptySince: null,
       seq: 0,
       trimGraceUntil: 0,
+      refreshAt: new Map(),
       capacity: this.capacityOf(mapId),
       lastEmptyTickAt: 0,
     };
@@ -271,7 +275,9 @@ export class RoomManager {
     }
     room.seq = maxSeq;
 
-    if (rows.length === 0) this.seed(room, areas, mapPixel, 1);
+    if (rows.length === 0) this.seed(room, areas, mapPixel);
+    // 检查点从「下一个未来点」开始（#1559）：9:40 加载的图不会当场刷一次，间隔 1 小时就等 10:00
+    this.initRefreshSchedule(room, areas, Date.now());
     // 恢复 / 播种之后，把卸载期间到期未处理的重生一次性补上（与 tick 同一条口径）：
     // 房间空闲卸载期间不跑 tick，回来时那些「其实早该刷了」的怪要当场站起来；
     // 落点与 tick 同源——在归属刷怪区里重新随机撒点（#1226）
@@ -288,16 +294,39 @@ export class RoomManager {
   }
 
   /**
-   * 按刷怪区把一间空房铺到「目标数」（首播不节流；之后的增删交给 tick 的差量对齐）
+   * 启动预加载（#1559：地图必须一直在）
    *
-   * `online` 是人数系数：首播按「一个人在看」算（调用它的时候观看者还没登记进来）。
+   * 范围 = 本片负责的活区 × **有刷怪区**的地图 × 公共线。分线仍按需创建（没人看就回收，
+   * 它只是容量的延伸）；副本不预加载（生死归 `MapInstanceService`）。
+   *
+   * 只加载有刷怪区的地图：没有怪的地图（城镇 / 安全地图）建一间空房没有意义，
+   * 玩家进图时照样会 `ensure` 出来。
    */
-  private seed(room: Room, areas: MapSpawnAreaRow[], mapPixel: MapPixelRect | null, online: number): number {
+  preloadRooms(zoneIds: number[]): { rooms: number; monsters: number } {
+    let rooms = 0;
+    let monsters = 0;
+    for (const zoneId of zoneIds) {
+      for (const map of this.mapConfigs.listAll()) {
+        if (this.seedableAreasOf(map.map_id).length === 0) continue;
+        const room = this.ensure(roomKey(zoneId, map.map_id, PUBLIC_SLOT));
+        rooms += 1;
+        monsters += room.monsters.size;
+      }
+    }
+    return { rooms, monsters };
+  }
+
+  /**
+   * 按刷怪区把一间空房铺到「每区 max 只」（首播不节流；之后的补缺交给检查点）
+   *
+   * 首播铺满 `max`：这是「进图就有怪」的唯一来源，也保证启动 / 加载那一拍不会空场。
+   * 之后被打死的空档由 #1559 的检查点按 `min~max` 补，不再每秒补。
+   */
+  private seed(room: Room, areas: MapSpawnAreaRow[], mapPixel: MapPixelRect | null): number {
     let seeded = 0;
-    const now = Date.now();
     for (const area of areas) {
       if (!this.areaUsable(room.mapId, area)) continue;
-      const target = spawnTargetOf(area, online, now);
+      const target = Math.max(0, Math.floor(area.max));
       for (let index = 0; index < target; index += 1) {
         const point = this.pickSpawnPoint(room.mapId, area, mapPixel);
         this.createMonster(room, { monsterKey: area.monster_key, areaId: area.id, x: point.x, y: point.y });
@@ -311,11 +340,25 @@ export class RoomManager {
   }
 
   /**
+   * 每个区的下一个检查点（#1559）
+   *
+   * 只在「房间加载 / 热重载」时重置：所有区都从**下一个未来点**起算，
+   * 所以间隔 1 小时、9:40 启动的服务器，第一次检查就是 10:00。
+   */
+  private initRefreshSchedule(room: Room, areas: MapSpawnAreaRow[], now: number): void {
+    room.refreshAt.clear();
+    for (const area of areas) {
+      const intervalMs = refreshIntervalMsOf(area.refresh_sec);
+      if (intervalMs > 0) room.refreshAt.set(area.id, nextRefreshAt(now, intervalMs));
+    }
+  }
+
+  /**
    * 单图热重载的执行体（#809）：删库行 → 清内存 → 按当前刷怪区重播 → 序号归零
    *
-   * **整份重播而不是差量对齐**：运营改完区域要立刻看到「配置里的样子」。密度对齐虽然
-   * 也会收敛，但它是每秒最多补 2 只 —— 一个有 30 只的图要 15 秒才对齐完，而这段时间里
-   * 旧区域的怪还在（「我删了这块区域，怪怎么还在打人」）。
+   * **整份重播而不是差量对齐**：运营改完区域要立刻看到「配置里的样子」。新配置的补缺
+   * 要等这一区的下一个检查点（间隔 1 小时就等 1 小时，见 #1559），而这段时间里旧区域的怪
+   * 还在（「我删了这块区域，怪怎么还在打人」）。重播是唯一「立刻按新配置铺满」的入口。
    *
    * 序号从头开始（`removed` 之后库是空的）：不重置的话 id 会一直往上飘，运维对比日志时
    * 「这张图的第 200 号怪」永远对不上重载后的样子。
@@ -326,7 +369,8 @@ export class RoomManager {
     room.seq = 0;
     room.trimGraceUntil = 0;
     const areas = this.seedableAreasOf(room.mapId);
-    const seeded = this.seed(room, areas, this.mapPixelOf(room.mapId), Math.max(1, room.viewers.size));
+    const seeded = this.seed(room, areas, this.mapPixelOf(room.mapId));
+    this.initRefreshSchedule(room, areas, Date.now());
     return { removed, seeded };
   }
 
@@ -362,6 +406,9 @@ export class RoomManager {
   /**
    * 空闲回收（`idleMs <= 0` 表示不回收，与改造前 `worldMapIdleMs` 的语义一致）
    *
+   * **公共线永不回收**（#1559）：地图必须一直在 —— 定时刷新按自然时间对齐，
+   * 房间卸载了检查点就没人执行。分线没人看才回收（它只是容量的延伸，公共线才是本体）。
+   *
    * **副本房不在这里回收**（#1001 第二刀）：它的生死由 `MapInstanceService` 管
    * （空房宽限到期 / 超时 / 通关），那边收场时会自己 `destroy`。两边都收的后果是
    * 「房间先被这轮囤掉、收场那一拍找不到房间」，残留行与在里面的观看者就没人清了。
@@ -372,6 +419,7 @@ export class RoomManager {
     const reclaimed: Room[] = [];
     for (const [roomId, room] of this.rooms) {
       if (isInstanceSlot(room.slot)) continue;
+      if (room.slot === PUBLIC_SLOT) continue;
       if (room.emptySince === null || now - room.emptySince < idleMs) continue;
       this.rooms.delete(roomId);
       reclaimed.push(room);
@@ -381,33 +429,21 @@ export class RoomManager {
 
   //#endregion
 
-  //#region 密度对齐（#852 / docs/27 的 E2）
+  //#region 刷新与裁剪（#852 → #1559）
 
   /**
-   * 把一间房的实例数对齐到「现在该有多少」（每秒一次，与 tick 同频）
+   * 每秒的「多退少不补」
    *
-   * 与「播种」的分工：播种只负责空房首播，之后**所有**增减都由这里按差量处理 ——
-   * 于是运营改 `max` / 密度系数不需要重启、不需要等房间卸载，下一秒就见效（#669 的根）。
+   * 两件事：
+   * - 清掉区域已删的实例（`area_id` 指向不存在的区）—— 1 秒内清场，别让「删了区域怪还在」；
+   * - 裁到 `max` 以内 —— 运营把上限改小、合并区搬迁超量时，下一秒就收敛。
    *
-   * 三条口径（docs/27 §2.2.1）：
-   * - **补**：每次最多 `refillPerTick` 只，避免「改完配置一进图满屏怪」；
-   * - **上限**：`max × density_peak` 是硬顶，`min` 是下限（都在 `spawnTargetOf` 里）；
-   * - **裁**：`存活实例 > 目标` 时删最久没被攻击的；5 秒内被打过的跳过（正在被打的不删），
-   *   死亡等重生的先删（它们本来就要回来，删了不损玩法，也不会让「总数」虚高）。
-   *
-   * **统计口径是「实例数」而不是「存活数」**：一只怪死了要等 `respawnAt` 才回来（走重生），
-   * 这只实例还占着这一区的名额 —— 按存活数补会立刻补一只新的，等旧的复活就变成
-   * 「打一只变两只」。补种只负责「从来没被填满过」的部分。
-   *
-   * @returns 这一轮增删了几只（调用方据此决定要不要广播）
+   * **补缺不在这里**（#1559）：补由检查点 `refreshSpawnAreas` 按区间隔做，
+   * 运营要的是「每 N 秒刷一次」的时间可循，而不是「改完配置满屏怪」。
    */
-  alignDensity(room: Room, now: number, refillPerTick: number): number {
-    // 密度对齐同样是播种入口（#1177）：不掐的话安全地图上每 tick 都按刷怪区补怪——
-    // 首播跳了，对齐下一秒又给长回来，还会逐只广播 world 帧
+  alignTrim(room: Room, now: number): number {
     const areas = this.seedableAreasOf(room.mapId);
     if (areas.length === 0) return 0;
-    const online = Math.max(1, room.viewers.size);
-    const mapPixel = this.mapPixelOf(room.mapId);
 
     const byArea = new Map<number, WorldMonster[]>();
     for (const monster of room.monsters.values()) {
@@ -418,7 +454,7 @@ export class RoomManager {
     }
 
     let changes = 0;
-    // 区域被删掉的那些实例（area_id 指向已不存在的区）：1 秒内清场，别让「删了区域怪还在」变成常态
+    // 区域被删掉的那些实例：1 秒内清场，别让「删了区域怪还在」变成常态
     const known = new Set(areas.map((area) => area.id));
     const orphans = [...room.monsters.values()].filter(
       (monster) =>
@@ -431,23 +467,80 @@ export class RoomManager {
       for (const monster of orphans) room.monsters.delete(monster.instanceId);
       changes += orphans.length;
     }
+    // 宽限期内不裁（合并区的搬迁不该被当成「配置改小了」）
+    if (now < room.trimGraceUntil) return changes;
+
     for (const area of areas) {
       const bucket = byArea.get(area.id) ?? [];
-      const target = spawnTargetOf(area, online, now);
-      if (bucket.length === target) continue;
-      if (bucket.length < target) {
-        if (!this.areaUsable(room.mapId, area)) continue;
-        const add = Math.min(target - bucket.length, refillPerTick);
-        for (let index = 0; index < add; index += 1) {
-          const point = this.pickSpawnPoint(room.mapId, area, mapPixel);
-          this.createMonster(room, { monsterKey: area.monster_key, areaId: area.id, x: point.x, y: point.y });
-          changes += 1;
-        }
+      const max = Math.max(0, Math.floor(area.max));
+      if (bucket.length <= max) continue;
+      changes += this.trimExcess(room, bucket, bucket.length - max, now);
+    }
+    return changes;
+  }
+
+  /**
+   * 到点的刷怪区补缺（#1559；tick 每秒调一次，只有到点的那一拍会动）
+   *
+   * 检查点按**自然时间**对齐（`nextRefreshAt`）：30 秒 = 每分钟 :00/:30，3600 秒 = 每个整点。
+   * 房间加载 / 重播时 `initRefreshSchedule` 把每个区初始化成「下一个未来点」，所以
+   * 9:40 启动、1 小时间隔的服务器第一次检查是 10:00。
+   *
+   * 跨过多个周期（停服 / 空房很久）只补执行一次：`nextCheckAt` 直接推到下一个未来点，
+   * 不连环刷 —— 否则开服瞬间会把错过的几十轮一次性刷出来。
+   *
+   * @returns 这一轮清掉 + 补了几只（调用方据此决定要不要广播）
+   */
+  refreshSpawnAreas(room: Room, now: number): number {
+    const areas = this.seedableAreasOf(room.mapId);
+    if (areas.length === 0) return 0;
+    const mapPixel = this.mapPixelOf(room.mapId);
+
+    let changes = 0;
+    for (const area of areas) {
+      const intervalMs = refreshIntervalMsOf(area.refresh_sec);
+      if (intervalMs <= 0) continue;
+      const next = room.refreshAt.get(area.id);
+      if (next === undefined) {
+        room.refreshAt.set(area.id, nextRefreshAt(now, intervalMs));
         continue;
       }
-      // 宽限期内只补不裁（合并区的搬迁不该被密度当成「配置改小了」）
-      if (now < room.trimGraceUntil) continue;
-      changes += this.trimExcess(room, bucket, bucket.length - target, now);
+      if (now < next) continue;
+      room.refreshAt.set(area.id, nextRefreshAt(now, intervalMs));
+      if (!this.areaUsable(room.mapId, area)) continue;
+      changes += this.refreshArea(room, area, mapPixel);
+    }
+    return changes;
+  }
+
+  /**
+   * 一个区的检查点动作：清尸体 → 按存活数补到 `min~max`
+   *
+   * 口径（用户 2026-11-30 定）：
+   * - **不复活**：死亡实例留到检查点统一清掉，刷新 = 换一批新实例；
+   * - 存活数在 `[min, max]` 之间跳过；
+   * - 存活数 < `min` → 随机取 `min~max` 作为目标，补差额；
+   * - 超过 `max` 的裁剪不在这里（`alignTrim` 每秒做，配置改小不用等一个间隔）。
+   */
+  private refreshArea(room: Room, area: MapSpawnAreaRow, mapPixel: MapPixelRect | null): number {
+    let changes = 0;
+    const dead = [...room.monsters.values()].filter((monster) => monster.areaId === area.id && !monster.alive);
+    if (dead.length > 0) {
+      this.worldMonsters.removeMany(dead.map((monster) => monster.instanceId));
+      for (const monster of dead) room.monsters.delete(monster.instanceId);
+      changes += dead.length;
+    }
+
+    const alive = [...room.monsters.values()].filter((monster) => monster.areaId === area.id && monster.alive).length;
+    const min = Math.max(0, Math.floor(area.min));
+    const max = Math.max(min, Math.floor(area.max));
+    if (alive >= min) return changes;
+
+    const target = randomSpawnCount(min, max);
+    for (let index = alive; index < target; index += 1) {
+      const point = this.pickSpawnPoint(room.mapId, area, mapPixel);
+      this.createMonster(room, { monsterKey: area.monster_key, areaId: area.id, x: point.x, y: point.y });
+      changes += 1;
     }
     return changes;
   }
@@ -537,7 +630,7 @@ export class RoomManager {
    * 2. 整块在图外 / 零面积区域（老数据里有点状区域）退回「原区域取点再钳进图内」，
    *    宁可让它们贴着图边站，也不让这一区凭空消失（#586 的教训：少刷比刷错更难查）。
    *
-   * 越界只在**第一次**打日志：密度对齐每秒都跑，不记账会一秒一条把日志刷满。
+   * 越界只在**第一次**打日志：裁剪每秒都跑，不记账会一秒一条把日志刷满。
    */
   private pickSpawnPoint(mapId: string, area: MapSpawnAreaRow, mapPixel: MapPixelRect | null): { x: number; y: number } {
     const raw = () => pickPointInArea(area.cx, area.cy, area.w, area.h);
@@ -553,6 +646,20 @@ export class RoomManager {
     }
     const clipped = clampRectToMap(area, mapPixel);
     return clampPointToMap(clipped ? pickPointInArea(clipped.cx, clipped.cy, clipped.w, clipped.h) : raw(), mapPixel);
+  }
+
+  /**
+   * 这只怪的下一个刷新检查点（#1559）
+   *
+   * 死亡时只用来给客户端倒计时（「距下次刷新」）。没有归属区 / 区已被删 / 间隔非法 → null，
+   * 调用方退回全局 `WORLD_RESPAWN_MS`（只对没有区的老实例有效，它们仍走逐只重生）。
+   */
+  refreshAtOf(monster: Pick<WorldMonster, "areaId">, now: number): number | null {
+    if (monster.areaId === null) return null;
+    const area = this.spawnAreas.findById(monster.areaId);
+    if (!area) return null;
+    const intervalMs = refreshIntervalMsOf(area.refresh_sec);
+    return intervalMs > 0 ? nextRefreshAt(now, intervalMs) : null;
   }
 
   /**

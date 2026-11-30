@@ -205,15 +205,20 @@ const DROP_SERVICE = path.join(SERVER, "modules", "realtime", "drop.service.ts")
 
 requirePatterns(ROOM_MANAGER, [
   { pattern: /spawnAreas\.listByMap\(/, hint: "播种必须读 map_spawn_areas（不是客户端配置）" },
-  // #852：密度对齐挂在 tick 上，目标数只许来自 spawnTargetOf（管理端页面显示的那个数也是它算的）
-  { pattern: /alignDensity\(room: Room/, hint: "密度对齐必须由 tick 驱动（改了 max / 系数下一秒就生效）" },
-  { pattern: /spawnTargetOf\(/, hint: "目标只数只许用 spawnTargetOf 算（别在世界服务里另抄一份公式）" },
+  // #1559：检查点刷新挂在 tick 上，目标只数只许来自 randomSpawnCount、时点只许来自 nextRefreshAt
+  { pattern: /alignTrim\(room: Room/, hint: "每秒裁剪必须由 tick 驱动（改了 max / 删了区下一秒就收敛）" },
+  { pattern: /refreshSpawnAreas\(room: Room/, hint: "定时补缺必须由 tick 驱动（#1559：检查点按自然时间对齐）" },
+  { pattern: /randomSpawnCount\(/, hint: "补到几只只许用 randomSpawnCount 算（别在世界服务里另抄一份）" },
+  { pattern: /nextRefreshAt\(/, hint: "检查点时点只许用 nextRefreshAt 算（别写成 now + interval）" },
   // #850：落点钳进图内（越界区域不再把怪刷到图外）
   { pattern: /clampPointToMap\(/, hint: "落点必须钳进图内（#850）" },
 ]);
 
 requirePatterns(WORLD, [
   { pattern: /processRespawns\(/, hint: "重生必须由服务端 tick 驱动" },
+  // #1559：定时刷新与裁剪都必须挂在 tick 里（不然地图常驻也不会刷）
+  { pattern: /refreshSpawnAreas\(room, now\)/, hint: "定时刷新必须由 tick 驱动（#1559）" },
+  { pattern: /alignTrim\(room, now\)/, hint: "每秒裁剪必须由 tick 驱动（#1559）" },
   // #849：落盘按 worldPersistMs 节流，否则那个配置就是个死字段
   {
     pattern: /now - this\.lastPersistAt >= this\.persistMs\(\)/,

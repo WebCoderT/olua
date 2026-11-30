@@ -42,10 +42,11 @@ type PendingOp =
       id: number;
       name: string;
       monsterKey: string;
+      /** 最少 / 最多只数（#1559；整份覆盖，挪框时原样带上） */
+      min: number;
       count: number;
-      densityPeak?: number;
-      densityOff?: number;
-      peakHours?: string;
+      /** 刷新间隔（秒；#1559） */
+      refreshSec: number;
       cx: number;
       cy: number;
       w: number;
@@ -347,10 +348,9 @@ export function MapDetailPage() {
       id: area.id,
       name: area.name,
       monsterKey: area.monsterKey,
+      min: area.min,
       count: area.max,
-      densityPeak: area.densityPeak ?? undefined,
-      densityOff: area.densityOff ?? undefined,
-      peakHours: area.peakHours ?? undefined,
+      refreshSec: area.refreshSec,
       ...box,
     });
     applyDetail((d) => ({
@@ -468,10 +468,9 @@ export function MapDetailPage() {
             await mapsApi.updateSpawnArea(detail.id, String(op.id), {
               name: op.name,
               monsterKey: op.monsterKey,
+              min: op.min,
               count: op.count,
-              densityPeak: op.densityPeak,
-              densityOff: op.densityOff,
-              peakHours: op.peakHours,
+              refreshSec: op.refreshSec,
               cx: op.cx,
               cy: op.cy,
               w: op.w,

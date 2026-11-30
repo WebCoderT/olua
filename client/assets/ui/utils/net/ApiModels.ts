@@ -10457,29 +10457,17 @@ export type MapSpawnArea = {
    */
   monsterLabel: string;
   /**
-   * 区域允许的最少怪物数（密度目标的下限；表单固定写 0）
+   * 区域允许的最少怪物数（#1559：检查点发现存活数低于它就补足）
    */
   min: number;
   /**
-   * 区域允许的最多怪物数（密度目标的基准，见 densityPeak / densityOff）
+   * 区域允许的最多怪物数（补足时随机取 min~max；超过它就裁）
    */
   max: number;
   /**
-   * 高峰系数（null = 1.0；在 peakHours 内乘到上限上）
+   * 刷新间隔（秒；#1559）。按自然时间对齐：30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点。到点检查一次：存活数在 min~max 之间跳过，低于 min 随机补到区间内；死亡实例等下一检查点清掉重刷
    */
-  densityPeak: number | null;
-  /**
-   * 低谷系数（null = 1.0；不在 peakHours 内时乘到上限上）
-   */
-  densityOff: number | null;
-  /**
-   * 高峰时段（null / 空 = 无峰谷，如 "19:00-23:00"）
-   */
-  peakHours: string | null;
-  /**
-   * 此刻的目标怪物数（服务端按 max × 时段系数 × 人数系数算，1 人时等于 max × 时段系数）
-   */
-  targetNow: number;
+  refreshSec: number;
   /**
    * 区域中心 x（世界坐标；原点 = 地图左上角）
    */
@@ -11381,21 +11369,17 @@ export type SaveSpawnArea = {
    */
   monsterKey: string;
   /**
-   * 这一区最多维持多少只（1~200，落库为 max；密度目标以它为基准）
+   * 这一区最少维持几只（0~200，不能大于「最多」；留空 = 0，不保底）
+   */
+  min?: number;
+  /**
+   * 这一区最多维持多少只（1~200，落库为 max；补足时随机取 min~max）
    */
   count: number;
   /**
-   * 高峰系数（0~5，留空 = 1.0；在高峰时段内乘到上限上）
+   * 刷新间隔（秒，5~86400；留空 = 30）。按自然时间对齐：30 = 每分钟 :00/:30，3600 = 每个整点
    */
-  densityPeak?: number;
-  /**
-   * 低谷系数（0~5，留空 = 1.0；不在高峰时段内乘到上限上）
-   */
-  densityOff?: number;
-  /**
-   * 高峰时段（如 "19:00-23:00"，支持跨零点 "22:00-02:00"；留空 = 无峰谷）
-   */
-  peakHours?: string;
+  refreshSec?: number;
   /**
    * 区域中心 x（世界坐标；原点 = 地图左上角）
    */
