@@ -1,6 +1,6 @@
 ---
 name: olua-server
-description: olua 项目服务端（NestJS 12 + node:sqlite + JWT + Swagger）的开发与改接口做法。它同时是「三端接口契约的唯一源头」——控制器 + DTO + 装饰器产出 server/openapi.json，再由 tools/gen-api.cjs 生成客户端与管理端两端的接口文件，所以加接口的唯一正确顺序是「改服务端 → 补 operationId → npm run gen:api → 两端 build」。涵盖：三档分组装饰器 @ApiPublicDoc / @ApiPlayerDoc / @ApiAdminDoc（分组按方法标、控制器禁写类级 @ApiTags、createDocument 必须 autoTagControllers 传 false）、管理端接口必须带 permissions（同时落文档说明 + x-olua-permissions + RequirePermissions 运行时元数据，漏了就是真放行）、@ApiDataResponse 的 x-olua-data-schema 与 x-olua-data-nullable、@ApiQueryModel 的 x-olua-query-schema、两层守卫（AuthGuard 受众每次回查库 + PermissionGuard 权限点注册在其后，业务代码禁写角色判断）、统一响应包裹 code message data timestamp 与业务码分段（1xxxx 账号 / 2xxxx 角色 / 3xxxx 管理端 / 4xxxx 通用）、SQLite 四表仓储与 ensureColumn 存量补列、全局 ValidationPipe whitelist 会静默剥掉嵌套裸对象属性（必须带装饰器的 DTO 类加 ValidateNested each true 加 Type 并登记 SWAGGER_MODELS）、分页必须用 PageMetaDto 而非 isArray、同账号角色重名 20005、清在线标记必须早于删角色行、角色修订号 revision 乐观锁、口令管理（重置玩家口令 / 管理员自助改密 / token_version 让旧令牌立即作废 40103）、操作日志（审计拦截器只审写方法、action 复用 operationId、敏感字段递归打码、prune 限容、目标名用相关子查询、keyword 的 LIKE 通配符要转义）、登录限流（纯函数 rate-limit.util + 内存 LoginThrottleService、用户名与 IP 两维度、达阈值计数归零、TRUST_PROXY 双向陷阱）、踢下线（只清在线标记拦不住本地客户端，必须叠加存档写入拒收 20007 且判定放在乐观锁之前）、服务端不认识客户端配置只做结构体量与格式校验、swagger emit 与 gen api 与 verify api 与全部 e2e（e2e / e2e-roles / e2e-guard / mail / account-email / realtime / combat / world / dual / backup）与 verify 脚本的写法（真实起服务 + 真实请求 + setupSwagger 生成真文档验分组权限与悬空引用）、实时通道（一次性票据换 WebSocket 连接：握手复用 AuthGuard 的结论而不另写一套校验、拒连时回的是与其余接口同形的 HTTP 401 包裹体而不是先建连再关、协议层 ping/pong 存活探测、一账号一条连接、收连接必须写在 onModuleDestroy 而不是 onApplicationShutdown 否则死锁）、每处理完一个问题按功能提交一次代码（改接口的提交必须连 openapi.json 与两端生成物一起提交）。触发场景：用户说"改服务端接口""加一个接口""给接口补权限点""Swagger 分组不对""文档里少了某个接口""服务端校验失败""接口报 500""分页接口文档写成数组""e2e 挂了""数据库加一列""后台改角色""角色改名""乐观锁冲突""前端类型跟服务端对不上""重置密码""改密码""旧令牌还有效吗""操作日志""审计""谁改了什么""登录被锁""限流""踢下线""把玩家踢出去""反代拿不到真实 IP"。
+description: olua 项目服务端（NestJS 12 + node:sqlite + JWT + Swagger）的开发与改接口做法。它同时是「三端接口契约的唯一源头」——控制器 + DTO + 装饰器产出 server/openapi.json，再由 tools/gen-api.cjs 生成客户端与管理端两端的接口文件，所以加接口的唯一正确顺序是「改服务端 → 补 operationId → npm run gen:api → 两端 build」。涵盖：三档分组装饰器 @ApiPublicDoc / @ApiPlayerDoc / @ApiAdminDoc（分组按方法标、控制器禁写类级 @ApiTags、createDocument 必须 autoTagControllers 传 false）、管理端接口必须带 permissions（同时落文档说明 + x-olua-permissions + RequirePermissions 运行时元数据，漏了就是真放行）、@ApiDataResponse 的 x-olua-data-schema 与 x-olua-data-nullable、@ApiQueryModel 的 x-olua-query-schema、两层守卫（AuthGuard 受众每次回查库 + PermissionGuard 权限点注册在其后，业务代码禁写角色判断）、统一响应包裹 code message data timestamp 与业务码分段（1xxxx 账号 / 2xxxx 角色 / 3xxxx 管理端 / 4xxxx 通用）、SQLite 四表仓储与 ensureColumn 存量补列、全局 ValidationPipe whitelist 会静默剥掉嵌套裸对象属性（必须带装饰器的 DTO 类加 ValidateNested each true 加 Type 并登记 SWAGGER_MODELS）、分页必须用 PageMetaDto 而非 isArray、同账号角色重名 20005、清在线标记必须早于删角色行、角色修订号 revision 乐观锁、口令管理（重置玩家口令 / 管理员自助改密 / token_version 让旧令牌立即作废 40103）、操作日志（审计拦截器只审写方法、action 复用 operationId、敏感字段递归打码、prune 限容、目标名用相关子查询、keyword 的 LIKE 通配符要转义）、登录限流（纯函数 rate-limit.util + 内存 LoginThrottleService、用户名与 IP 两维度、达阈值计数归零、TRUST_PROXY 双向陷阱）、踢下线（只清在线标记拦不住本地客户端，必须叠加存档写入拒收 20007 且判定放在乐观锁之前）、服务端不认识客户端配置只做结构体量与格式校验、swagger emit 与 gen api 与 verify api 与全部 e2e（e2e / e2e-guard / mail / account-email / realtime；#1529 起只剩 56 套）与 verify 脚本的写法（真实起服务 + 真实请求 + setupSwagger 生成真文档验分组权限与悬空引用）、实时通道（一次性票据换 WebSocket 连接：握手复用 AuthGuard 的结论而不另写一套校验、拒连时回的是与其余接口同形的 HTTP 401 包裹体而不是先建连再关、协议层 ping/pong 存活探测、一账号一条连接、收连接必须写在 onModuleDestroy 而不是 onApplicationShutdown 否则死锁）、每处理完一个问题按功能提交一次代码（改接口的提交必须连 openapi.json 与两端生成物一起提交）。触发场景：用户说"改服务端接口""加一个接口""给接口补权限点""Swagger 分组不对""文档里少了某个接口""服务端校验失败""接口报 500""分页接口文档写成数组""e2e 挂了""数据库加一列""后台改角色""角色改名""乐观锁冲突""前端类型跟服务端对不上""重置密码""改密码""旧令牌还有效吗""操作日志""审计""谁改了什么""登录被锁""限流""踢下线""把玩家踢出去""反代拿不到真实 IP"。
 agent_created: true
 ---
 
@@ -86,32 +86,9 @@ server/src
     emit.ts     离线产出 openapi.json（npm run swagger:emit）
 openapi.json                     机器可读契约（**提交进仓库**）+ 两端接口文件的唯一输入
 test/e2e.cjs                     全量回归
-test/e2e-roles.cjs               角色管理专项
 test/e2e-guard.cjs               口令 / 审计 / 限流 / 踢下线专项（起两台服务各验一轮）
 test/e2e-mail.cjs                邮件通道专项（假发信器）
 test/e2e-account-email.cjs       玩家邮箱字段专项
-test/e2e-realtime.cjs            实时通道专项（真实 WebSocket 握手）
-test/e2e-combat.cjs              伤害结算专项（世界权威适配）
-test/e2e-world.cjs               世界权威专项（tick / 落盘 / 重启恢复）
-test/e2e-dual.cjs                双进程形态专项（存档与实时分进程 / 踢下线巡检断连）
-test/e2e-game-config.cjs         养成配置专项（称号 / 战魂 / 军衔阶位表）
-test/backup.cjs                  备份 / 恢复专项
-test/e2e-zone.cjs                区服专项（多开区 / 合并区）
-test/e2e-guild.cjs               帮会专项（建帮 / 申请 / 审批 / 转让 / 解散）
-test/e2e-social.cjs              社交专项（好友 / 敌人 / 互见身份）
-test/e2e-chat.cjs                聊天专项（世界同图广播 / 私聊 / 限频）
-test/e2e-quest.cjs               任务专项（四写入口 / 日常重接）
-test/e2e-sell.cjs                出售专项（快照价结算 / 整单拒绝）
-test/e2e-bag.cjs                 背包与穿戴专项（穿戴 / 卸下 / 丢弃 / 整理搬运守恒 / 权威边界 / 网格尺寸）
-test/e2e-blocks.cjs              屏蔽与举报专项（聊天与互见按 role_blocks 过滤）
-test/e2e-party.cjs               队伍专项（邀请 / 权限 / 移交 / 屏蔽优先 / 经验分成）
-test/e2e-rank.cjs                排行榜专项（全服榜单）
-test/e2e-achievement.cjs         成就专项（累计 / 状态两种存储 / 背包满转邮件）
-test/e2e-game-mail.cjs           游戏内邮件专项（领奖 / 拒删看金币经验附件 / 先标后发同事务 / 一键领取逐封容错 / 频道与两处投递；71 条断言）
-test/e2e-mail-auto-claim.cjs     过期前自动入包专项（到点才动 / 纯金币也入包 / 在线不动 / 背包满记次数 / 幂等 / 清理闸；32 条断言）
-test/e2e-use-cooldown.cjs         道具冷却专项（药品按 drugs.cooldown / 换药不误伤 / 20014 与 20006 不吃冷却 / 货币道具 1 秒；32 条断言）
-test/e2e-equip-align.cjs         装备对齐几何专项（#513）
-test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523）
 ```
 
 ## 二、加 / 改一个接口的标准动作
@@ -516,7 +493,7 @@ DTO 侧：六种 `kind` 共用一张宽表，**不适用的字段一律给默认
 （`mapMonitorEventKeep` 300 → 2000、`trimEvery` 25 → 100）：细到每一下伤害后条数消耗快一个数量级，
 300 条在激烈战斗里只够十几秒。
 
-e2e 写法（`test/e2e-map-monitor.cjs` 的「二·五」段）：想稳定看到 `chase`，得把玩家**站到怪身上**
+e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删除，手法仍适用）：想稳定看到 `chase`，得把玩家**站到怪身上**
 （`target.x, target.y - 20`）并用 `setInterval` 每 800ms 重复上报（超过 3s 不报会被判「目标离线」，
 那就只能看到 `chase.end` 的离线成因）。裁剪断言不能写「同时存在两条 kill」—— 新增的事件也占行，
 按 `id` 大小比较才稳。
@@ -966,17 +943,15 @@ env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 
 env -u NODE_OPTIONS npm run test:e2e:realtime # 只跑实时通道专项（改握手 / 票据 / 心跳时先跑它）
 env -u NODE_OPTIONS npm run gen:api          # 改完接口重新产出 openapi.json + 两端接口文件
 ```
-> 改过**数据**之后：管理端改库 → `make config-export` 重导 `server/data/config-sync.sql` 一起提交；
-> 忘了导出会被 `make config-check` 逮住（它比的是库与那份 SQL，不是任何生成物）。
+> 改过**数据**之后：管理端「系统信息」页导出 / 导入配置快照（#1518 起没有出厂快照文件，也没有命令行入口）。
 
-**e2e 的写法**（`test/e2e.cjs`、`test/e2e-roles.cjs`、`test/e2e-guard.cjs`）：真实起服务进程 + 真实 HTTP 请求 + **自带内存库**；
+**e2e 的写法**（`test/e2e.cjs`、`test/e2e-guard.cjs`、`test/e2e-guild.cjs`）：真实起服务进程 + 真实 HTTP 请求 + **自带内存库**；
 它们会调 `setupSwagger(app)` 生成**真文档**，用来验「分组 / 权限标注 / 悬空 `$ref`」。
 加接口时**同步加断言** —— 这几套是服务端唯一的行为护栏（没有单测框架）。
 
-- `test/e2e-roles.cjs` 的七段结构可直接照抄扩展：修订号 / 筛选 / 结构化字段 / 乐观锁联动 / 批量删除 / 权限 / 文档；
 - `test/e2e-guard.cjs` 是**两段式启动**：第一台服务把 IP 维度放宽（`LOGIN_IP_MAX_FAILURES=1000`）好单独验用户名维度，第二台把它调到 1 专验 IP 维度；零段直接 `require("../dist/common/utils/rate-limit.util.js")` 跑纯函数边界（不必起服务）。
 - `test/e2e-realtime.cjs` 用的是真 WebSocket 客户端（`ws`）：**拒连不是靠「连上再被关」验的**，而是听 `unexpected-response` 读回服务端手写的那份 HTTP 响应；存活探测靠 `autoPong: false` 让客户端故意不还 pong；优雅关闭靠给子进程发 `SIGTERM` 再断言「连接收到 `1001` + 进程确实退出了 + 日志落了收尾那一行」。把 `REALTIME_TICKET_TTL_MS` / `REALTIME_HEARTBEAT_MS` 调小（如 3000 / 1000）能让这些断言在秒级跑完。
-- `test/e2e-map-monitor.cjs`（#665）是**跨进程投影**的唯一护栏，四个要点：① 用临时**文件库**（`:memory:` 看不到库里的行，裁剪那条要直接数）；② 刷怪区播种必须放在 `startServer()` **之后**（出厂快照会整表替换）；③ 玩家出现在监控里靠 `pos` 帧（在场表只由它建立，`worldJoin` 不建）；④ 「采集会停」用**断开连接 + 两次读数 staleMs 递增**来验 —— 这是页面上「采集已停」的唯一证据，别改成断言快照被清空。精细日志（#745）另有两坑：追击事件要**站到怪身上 + 每 800ms 重复上报**才稳定复现（否则先撞上「位置上报超时」），裁剪断言要按 `id` 比大小（新增事件也占行）。
+- **跨进程验证的两条通用做法**（原 `e2e-map-monitor` 已随 #1529 删除，结论仍适用）：① 要断言「库里的行」就用临时**文件库** —— `:memory:` 看不到行；② 「采集已停」这类信号用**断开连接 + 两次读数递增**来验，别改成断言被清空。
 
 ## 八、提交纪律（强制）
 
@@ -995,7 +970,7 @@ feat(server): 操作审计关键字查询补实现（此前是空壳参数）
 
 - audit.repository 补 keyword 四项模糊匹配，LIKE 通配符转义
 - gen:api 重跑：<N> 接口 / <N> 路径 / <N> 模型（写实测值，别照抄这里）
-- 验证：verify 全绿（e2e <n> / e2e-roles <n> / e2e-guard <n> … 各套条数）
+- 验证：verify 全绿（e2e <n> / e2e-guard <n> / e2e-guild <n> … 各套条数）
 EOF
 ```
 

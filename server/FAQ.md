@@ -32,7 +32,7 @@
 - **启动**：`cd server && npm install && cp .env.example .env && npm run dev`（`npm run start` 跑已构建产物）。默认监听 `3100`、路由前缀 `api`，客户端默认连的就是 `http://localhost:3100/api`
 - **接口文档**：<http://localhost:3100/api-docs>（Swagger UI；JSON 在 `/api-docs-json`）。文档**不带路由前缀**，因为它不是业务接口。所有接口都是「统一响应包裹 + 统一错误出口」，所以文档里每个接口的响应都是 `code / message / data / timestamp` 五件套，`data` 才是业务数据
 - **数据库**：SQLite（Node 22 内置 `node:sqlite`，**不需要任何原生模块**），默认 `server/data/olua.db`，首次启动自动建 `accounts / roles / admins / audit_logs / announcements / mail_queue / world_monsters / map_spawn_areas / maps / zones / world_meta / titles / souls / level_exps / growth_segments / growth_scalars / ranks / equipments / drugs / items / monsters / npcs / fashions / mall_categories / mall_goods / drop_tables / monster_drops / skills / statuses / monster_skills / parties / party_members / role_friends / role_enemies / role_blocks / role_reports / quests / quest_progress / achievements / role_achievements / role_mails / equip_aligns / equip_in_aligns / ui_effects。删账号由外键 `ON DELETE CASCADE` 级联删掉它的全部角色
-- **回归**：`cd server && npm run test:e2e` —— 真实起服务进程 + 真实 HTTP 请求（注册登录 / 角色 CRUD 与重名 / 保存与切换在线 / 越权与令牌受众隔离 / 管理端全流程 / **文档三组分类与每个接口的权限标注** / **只读观察员越权被拒** / **超管保护** / **公告的公共拉取与生效时间窗**）。角色相关改动另跑 `npm run test:e2e:roles`；口令 / 审计 / 限流 / 踢下线相关改动另跑 `npm run test:e2e:guard`；**邮件通道**相关改动另跑 `npm run test:e2e:mail`（用可注入的假发信器，不需要 SMTP 服务器）；**玩家邮箱字段**相关改动另跑 `npm run test:e2e:account-email`；**实时通道**相关改动另跑 `npm run test:e2e:realtime`（真实 WebSocket 握手，不需要浏览器）；备份 / 恢复相关改动另跑 `npm run test:e2e:backup`。一条命令全验：`npm run verify`
+- **回归**：`cd server && npm run test:e2e` —— 真实起服务进程 + 真实 HTTP 请求（注册登录 / 角色 CRUD 与重名 / 保存与切换在线 / 越权与令牌受众隔离 / 管理端全流程 / **文档三组分类与每个接口的权限标注** / **只读观察员越权被拒** / **超管保护** / **公告的公共拉取与生效时间窗**）。口令 / 审计 / 限流 / 踢下线相关改动另跑 `npm run test:e2e:guard`；**邮件通道**相关改动另跑 `npm run test:e2e:mail`（用可注入的假发信器，不需要 SMTP 服务器）；**玩家邮箱字段**相关改动另跑 `npm run test:e2e:account-email`。一条命令全验：`npm run verify`
 - **新增接口的规矩**：只改服务端（控制器 + DTO + `operationId`），然后 `npm run gen:api` 重新生成两端的接口文件 —— 见 [../FAQ.md](../FAQ.md#接口文件路径--类型--方法为什么是生成的想加一个接口改哪)。路径、方法名、类型都不允许在两端手写
 
 ### 跑测试时一直「等待服务启动超时」，也不打日志，为什么？
@@ -72,7 +72,6 @@ env -u NODE_OPTIONS npm run verify
 
 帧级时间戳（#769）：`players` / `monster-ai` 两帧的 `data.t` 是**这一拍的服务端时刻**（同一拍发出的所有帧共用一个值，裁剪后原样带上）。客户端拿它当插值基准 —— 丢掉它，客户端只能用「收帧时刻」，网络抖动会直接变成位移。
 
-行为有专项 e2e 守着：`npm run test:e2e:realtime-stats`（打开能看到数字、关闭零输出、默认值钉在源码上）；两侧协议字段的一致性由 `npm run test:e2e:protocol-slim` 钉住（服务端 `realtime.protocol.ts` ↔ 客户端 `CombatChannel.ts` 逐字段比对，防单侧漂移）。
 
 ### 为什么看不到远处的怪了？AOI 视野裁剪是什么？
 
@@ -84,7 +83,6 @@ env -u NODE_OPTIONS npm run verify
 - **队伍与帮会不豁免**：队友走出视野一样消失（队伍面板不受影响）；
 - 参数是**常量不是 env**：格子 512 / 离开延迟 1000ms / 单帧上限 200（改格子等于重建所有索引，必须发版）；
 - 索引与「谁看得到谁」都住在实时进程（`aoi.service.ts`），**世界层不参与裁剪**：`WorldService` 仍是全量权威，所以排查时「World 有 145、某玩家只收到 25」是正常现象；
-- 专项 e2e：`npm run test:e2e:map-aoi`（进图给全量 → 清场后只剩视野内的实体、换边 `leave` + `enter` 不重叠、玩家互见同样裁、3 人 2 格 → stringify < 收件人次、边界抖动不出现 `leave→enter` 交替）。断言只锁**代码口径**（帧形状 / 几何 / 状态机），只数、掉血、位移这类数据不进断言；
 
 ## 接口与文档
 
@@ -117,7 +115,7 @@ env -u NODE_OPTIONS npm run verify
 - **权限不够会怎样**：`403` + 业务码 **30006**，提示会直接写出缺哪个权限（如「当前角色没有该操作权限：封禁 / 解封账号」）。管理端界面会**按权限点隐藏菜单与禁用按钮**，但那只是体验 —— 服务端每次请求都重新判一次，改地址栏硬闯也只有 403
 - **改完立即生效**：守卫每次请求都从库里取管理员的角色（和账号封禁同一套逻辑），降权后旧的令牌下一次请求就受限，不用等令牌过期
 - **两道保护（业务码 30007）**：不能把**最后一个启用中的超级管理员**降级 / 停用 / 删除 —— 否则后台就没人能管了。有第二个超管时自降是允许的（可以用来轮值）
-- 回归：`cd server && npm run test:e2e` 的第七段（只读观察员四处写操作被拒、降权即时生效、超管保护、管理员列表与筛选）；角色相关改动另跑 `npm run test:e2e:roles`；口令 / 审计 / 限流 / 踢下线相关改动另跑 `npm run test:e2e:guard`（283 条）
+- 回归：`cd server && npm run test:e2e` 的第七段（只读观察员四处写操作被拒、降权即时生效、超管保护、管理员列表与筛选）；口令 / 审计 / 限流 / 踢下线相关改动另跑 `npm run test:e2e:guard`（283 条）
 
 ## 数据模型
 
