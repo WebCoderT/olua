@@ -1815,6 +1815,12 @@ export interface SkillRow {
    * 伤害分流仍走 target_type / require_target（dash 的校验约束保证它 targetType = "0"）。
    */
   behavior: string;
+  /** 施法瞬间特效的水平偏移（像素，右为正；#1652） */
+  effect_offset_x: number;
+  /** 施法瞬间特效的垂直偏移（像素，上为正；#1652） */
+  effect_offset_y: number;
+  /** 施法瞬间特效的等比缩放（1 = 原始尺寸；#1652） */
+  effect_scale: number;
   updated_at: number;
 }
 
@@ -1865,6 +1871,12 @@ export interface StatusRow {
   tick_effect: string;
   /** 控制标记 JSON（`{stun:1, root:1, silence:1}`；stun 既禁移动也禁出手） */
   control_flags: string;
+  /** 身上特效的水平偏移（像素，右为正；#1652） */
+  effect_offset_x: number;
+  /** 身上特效的垂直偏移（像素，上为正；#1652） */
+  effect_offset_y: number;
+  /** 身上特效的等比缩放（1 = 原始尺寸；#1652） */
+  effect_scale: number;
   updated_at: number;
 }
 

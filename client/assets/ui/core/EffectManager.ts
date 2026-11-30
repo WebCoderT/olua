@@ -16,7 +16,10 @@ export type SkillEffectActor = Pick<Role, "speedRate">;
  * 收窄到 `SkillData` 也能传（#372：怪物技能的配置来自数值表 + 快照，没有本地 release 实现，
  * 所以没有 `onClick`）；角色侧传完整 `SkillConfig` 仍然成立。
  */
-export type SkillEffectConfig = Pick<SkillConfig, "effect" | "effectIsOnSelf" | "action">;
+export type SkillEffectConfig = Pick<
+  SkillConfig,
+  "effect" | "effectIsOnSelf" | "action" | "effectOffsetX" | "effectOffsetY" | "effectScale"
+>;
 import type { SkillConfig } from "../../types/skill";
 import AnimationHelper from "../helpers/AnimationHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
@@ -27,6 +30,8 @@ import LayerManager from "./LayerManager";
  * 按技能配置（configs/skill 的 effect / effectIsOnSelf）在特效层播放一次性图集帧动画：
  * - effectIsOnSelf = true 挂在释放者身上；false 挂在目标身上
  *   （没有有效目标时退回释放者，覆盖群体技能与无目标技能）
+ * - 挂点 = 全局基准偏移（configs/effect 的 skillEffect）+ **技能行自己的偏移**
+ *   （`effectOffsetX/Y`，管理端拖出来的值；#1652），缩放 = 技能行的 `effectScale`
  * - 播放速度与技能动作动画一致：总时长取 1 / 角色动作速度倍率，
  *   与角色动作动画的总时长是同一算法（见 AnimationHelper 的片段切割），因此特效与动作同时开始、同时结束
  * - 图集帧由 AnimationHelper 按资源路径缓存，播完自动销毁节点；未配特效或加载失败时静默跳过
@@ -58,14 +63,19 @@ export default class EffectManager {
    * @param config 技能配置（effect 为特效图集路径）
    * @param position 特效中心的世界坐标
    * @param role 释放时读取的角色数据（动作速度倍率的来源）
-   * @param offset 特效相对 position 的偏移（缺省取释放者挂点偏移）
+   * @param offset 全局基准偏移（缺省取释放者挂点偏移）；技能行自己的偏移在此基础上叠加
    */
   static playAt(config: SkillEffectConfig, position: Vec3, role: SkillEffectActor, offset: Vec2 = skillEffect.selfOffset) {
     if (!config.effect) return;
     const name = `skill_effect_${this.effectName(config.effect)}`;
     const node = GameUiHelper.createSkillEffect(name);
     LayerManager.addToEffectLayer(node);
-    node.setWorldPosition(position.x + offset.x, position.y + offset.y, position.z);
+    // 行配置（#1652）与全局基准偏移叠加：存量行是 0 / 0 / 1，与改动前完全一致
+    const x = position.x + offset.x + (Number(config.effectOffsetX) || 0);
+    const y = position.y + offset.y + (Number(config.effectOffsetY) || 0);
+    node.setWorldPosition(x, y, position.z);
+    const scale = this.scaleOf(config);
+    node.setScale(scale, scale, 1);
     AnimationHelper.loadFramesFromAtlas(config.effect).then((frames) => {
       // 场景可能已切换：节点失效就不再装载
       if (!isValid(node)) return;
@@ -75,6 +85,12 @@ export default class EffectManager {
       }
       AnimationHelper.playOnceWithFrames(name, node, frames, this.actionDuration(role, config));
     });
+  }
+
+  /** 行配置的缩放（缺省 / 非法值按 1，避免坏配置把特效缩成 0 或撑爆） */
+  private static scaleOf(config: SkillEffectConfig): number {
+    const scale = Number(config.effectScale);
+    return Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 
   /** 技能动作动画的总时长（秒）：与 AnimationHelper 的片段切割同一口径（速度倍率 = 每秒循环数） */

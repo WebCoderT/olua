@@ -125,6 +125,18 @@ export interface SkillConfig {
   /** 特效是否在自己身上 */
   effectIsOnSelf?: boolean;
   /**
+   * 技能特效相对宿主的水平偏移（像素，右为正；#1652）
+   *
+   * 与 `configs/effect` 的 `skillEffect.selfOffset/targetOffset` 是**叠加**关系：
+   * 全局那份是基准口径，这里是这一条技能自己的微调（管理端「特效挂点工作台」拖出来的值）。
+   * 缺省 0 = 与 #1652 之前完全一致。
+   */
+  effectOffsetX?: number;
+  /** 技能特效相对宿主的垂直偏移（像素，上为正；#1652） */
+  effectOffsetY?: number;
+  /** 技能特效的等比缩放（1 = 原始尺寸；#1652） */
+  effectScale?: number;
+  /**
    * 释放成功后给**自己**挂的状态 id（#367：替代原来手写在 configs/status 的 skillStatusMap）
    * 状态型技能必填；普通伤害技能留空
    */

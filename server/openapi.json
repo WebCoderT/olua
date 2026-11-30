@@ -27286,6 +27286,18 @@
             "type": "boolean",
             "description": "特效是否播在自己身上"
           },
+          "effectOffsetX": {
+            "type": "number",
+            "description": "技能特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）"
+          },
+          "effectOffsetY": {
+            "type": "number",
+            "description": "技能特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）"
+          },
+          "effectScale": {
+            "type": "number",
+            "description": "技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）"
+          },
           "cooldown": {
             "type": "number",
             "description": "冷却（秒）"
@@ -27389,6 +27401,9 @@
           "action",
           "effect",
           "effectOnSelf",
+          "effectOffsetX",
+          "effectOffsetY",
+          "effectScale",
           "cooldown",
           "mpCost",
           "distance",
@@ -27498,6 +27513,24 @@
           "effectOnSelf": {
             "type": "boolean",
             "description": "特效是否播在自己身上"
+          },
+          "effectOffsetX": {
+            "type": "number",
+            "description": "技能特效水平偏移（像素，右为正；±2000）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "effectOffsetY": {
+            "type": "number",
+            "description": "技能特效垂直偏移（像素，上为正；±2000）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "effectScale": {
+            "type": "number",
+            "description": "技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）",
+            "minimum": 0.1,
+            "maximum": 10
           },
           "cooldown": {
             "type": "number",
@@ -27662,6 +27695,24 @@
           "effectOnSelf": {
             "type": "boolean",
             "description": "特效是否播在自己身上"
+          },
+          "effectOffsetX": {
+            "type": "number",
+            "description": "技能特效水平偏移（像素，右为正；±2000）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "effectOffsetY": {
+            "type": "number",
+            "description": "技能特效垂直偏移（像素，上为正；±2000）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "effectScale": {
+            "type": "number",
+            "description": "技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）",
+            "minimum": 0.1,
+            "maximum": 10
           },
           "cooldown": {
             "type": "number",
@@ -27910,6 +27961,18 @@
             "type": "boolean",
             "description": "身上特效是否只播一遍并停在尾帧（脉冲类特效配 true）"
           },
+          "effectOffsetX": {
+            "type": "number",
+            "description": "身上特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）"
+          },
+          "effectOffsetY": {
+            "type": "number",
+            "description": "身上特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）"
+          },
+          "effectScale": {
+            "type": "number",
+            "description": "身上特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）"
+          },
           "combat": {
             "description": "战斗数值修正（缺省 = 纯表现状态）",
             "allOf": [
@@ -27961,6 +28024,9 @@
           "description",
           "effect",
           "effectHoldLast",
+          "effectOffsetX",
+          "effectOffsetY",
+          "effectScale",
           "combat",
           "kind",
           "maxStacks",
@@ -28045,6 +28111,24 @@
           "effectHoldLast": {
             "type": "boolean",
             "description": "身上特效是否只播一遍停在尾帧"
+          },
+          "effectOffsetX": {
+            "type": "number",
+            "description": "身上特效水平偏移（像素，右为正；±2000）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "effectOffsetY": {
+            "type": "number",
+            "description": "身上特效垂直偏移（像素，上为正；±2000）",
+            "minimum": -2000,
+            "maximum": 2000
+          },
+          "effectScale": {
+            "type": "number",
+            "description": "身上特效等比缩放（0.1 ~ 10；1 = 原始尺寸）",
+            "minimum": 0.1,
+            "maximum": 10
           },
           "combat": {
             "description": "战斗数值修正（整份替换：不传则不改）",

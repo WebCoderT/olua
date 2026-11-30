@@ -969,6 +969,10 @@ function statusRowToConfig(row: StatusRow): StatusConfig {
     description: row.description,
     effect: row.effect || undefined,
     effectHoldLast: row.effectHoldLast,
+    // 特效挂点（#1652）：管理端拖出来的偏移 / 缩放。缺省 0 / 0 / 1 = 与改动前逐像素一致
+    effectOffsetX: Number(row.effectOffsetX) || 0,
+    effectOffsetY: Number(row.effectOffsetY) || 0,
+    effectScale: Number(row.effectScale) > 0 ? Number(row.effectScale) : 1,
     // 四个维度全缺省 = 纯表现状态（与 StatusCombatConfig 的「缺省不参与」一致）
     combat: {
       blockChance: row.combat?.blockChance,
@@ -1544,6 +1548,10 @@ export interface SkillSeedLike {
   /** 特效图集路径（空串 = 无） */
   effect: string;
   effectOnSelf: boolean;
+  /** 施法瞬间特效的挂点（#1652；旧快照缺这三列时按 0 / 0 / 1 兜底，与改动前一致） */
+  effectOffsetX?: number;
+  effectOffsetY?: number;
+  effectScale?: number;
   cooldown: number;
   mpCost: number;
   distance: number;
@@ -1629,6 +1637,10 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     canAuto: row.canAuto === true,
     effect: row.effect || undefined,
     effectIsOnSelf: row.effectOnSelf === true,
+    // 特效挂点（#1652）：管理端拖出来的偏移 / 缩放。缺省 0 / 0 / 1 = 与改动前逐像素一致
+    effectOffsetX: Number(row.effectOffsetX) || 0,
+    effectOffsetY: Number(row.effectOffsetY) || 0,
+    effectScale: Number(row.effectScale) > 0 ? Number(row.effectScale) : 1,
     statusId: row.statusId || undefined,
     castLockMs: Number(row.castLockMs) || 0,
     // 缺省 true：绝大多数技能都要有目标才能放；自身 / 状态型技能在表里显式写 false
@@ -2382,6 +2394,10 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
  * 技能特效的资源路径与作用对象见 configs/skill 的 effect / effectIsOnSelf（每个技能各自配置），
  * 这里只放**统一的挂点口径**：特效节点与角色外观节点同一套规则（锚点居中、原始尺寸），
  * 因此特效与角色美术天然对齐，通常不需要偏移；需要整体上下/左右微调时改下面的偏移量。
+ *
+ * **单条技能的微调不写在这里**（#1652）：技能行的 `effectOffsetX/Y` 与 `effectScale`
+ * 与这里的偏移**叠加**，管理端「特效挂点工作台」拖出来的值落那一份。全局这份只在
+ * 「所有技能都要一起挪」时才改。
  */
 export const skillEffect = {
   /** 挂在释放者身上时的世界坐标偏移（角色节点锚点在脚底，正数向上/向右） */
@@ -2393,6 +2409,9 @@ export const skillEffect = {
 /**
  * 状态特效的统一口径（进行中的状态在角色身上循环播放的特效，见 core/StatusManager）
  * 各状态用哪张图集在状态区的 effect 配置，这里只放共用的挂点偏移与播放帧率
+ *
+ * **单条状态的微调不写在这里**（#1652）：状态行的 `effectOffsetX/Y` 与 `effectScale`
+ * 与这里的偏移**叠加**，管理端「特效挂点工作台」拖出来的值落那一份。
  */
 export const statusEffect = {
   /** 相对角色锚点（脚底）的世界坐标偏移 */

@@ -14,6 +14,7 @@ import {
 } from "../api";
 import type { CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
+import { EffectPlacementWorkbench, describePlacement, type EffectPlacementValue } from "../components/EffectPlacementWorkbench";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -59,6 +60,10 @@ interface SkillForm {
   action: string;
   effect: string;
   effectOnSelf: boolean;
+  /** 施法瞬间特效的挂点（#1652）：工作台拖出来的偏移 / 缩放，0 / 0 / 1 = 居中原始尺寸 */
+  effectOffsetX: string;
+  effectOffsetY: string;
+  effectScale: string;
   cooldown: string;
   mpCost: string;
   distance: string;
@@ -98,6 +103,9 @@ function toForm(item: Skill): SkillForm {
     action: item.action,
     effect: item.effect,
     effectOnSelf: item.effectOnSelf,
+    effectOffsetX: String(item.effectOffsetX ?? 0),
+    effectOffsetY: String(item.effectOffsetY ?? 0),
+    effectScale: String(item.effectScale ?? 1),
     cooldown: String(item.cooldown),
     mpCost: String(item.mpCost),
     distance: String(item.distance),
@@ -144,6 +152,7 @@ function SkillEditDialog({
   open,
   initial,
   statusOptions,
+  onStatusSaved,
   onCancel,
   onSubmit,
 }: {
@@ -151,6 +160,8 @@ function SkillEditDialog({
   initial: Skill | null;
   /** 可挂载的状态（来自状态表，**两种归属都列**：怪物技能要挂怪物状态） */
   statusOptions: Status[];
+  /** 在技能弹窗里改完「身上特效挂点」并保存到状态之后，让页面刷新状态清单 */
+  onStatusSaved: () => Promise<void> | void;
   onCancel: () => void;
   onSubmit: (value: UpdateSkill) => Promise<boolean>;
 }) {
@@ -202,6 +213,10 @@ function SkillEditDialog({
     checkNumber(form.defIgnore, { name: "无视防御比例", min: 0, max: 1 }),
     checkNumber(form.secondHitRatio, { name: "两段连击系数", min: 0, max: 2 }),
     checkNumber(form.pullDistance, { name: "拉人距离", min: 0, max: 2_000, int: true }),
+    // 特效挂点（#1652）：与服务端 EFFECT_PLACEMENT_LIMITS 同口径，先在这里拦
+    checkNumber(form.effectOffsetX, { name: "特效水平偏移", min: -2_000, max: 2_000 }),
+    checkNumber(form.effectOffsetY, { name: "特效垂直偏移", min: -2_000, max: 2_000 }),
+    checkNumber(form.effectScale, { name: "特效缩放", min: 0.1, max: 10 }),
   ];
   for (const message of numberChecks) {
     if (message) problems.push(message);
@@ -232,6 +247,9 @@ function SkillEditDialog({
       action: form.action.trim(),
       effect: form.effect.trim(),
       effectOnSelf: form.effectOnSelf,
+      effectOffsetX: Number(form.effectOffsetX) || 0,
+      effectOffsetY: Number(form.effectOffsetY) || 0,
+      effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
       cooldown: Number(form.cooldown),
       mpCost: Number(form.mpCost),
       distance: Number(form.distance),
@@ -370,6 +388,7 @@ function SkillEditDialog({
           </Select>
         </Field>
       </div>
+      <SkillEffectPlacement form={form} setForm={setForm} statusOptions={statusOptions} onStatusSaved={onStatusSaved} />
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
@@ -526,6 +545,121 @@ function SkillEditDialog({
       <DescriptionField value={form.description} onChange={(value) => set("description", value)} />
       <ProblemList problems={problems} />
     </Modal>
+  );
+}
+
+/**
+ * 特效挂点（#1652）：**施法瞬间特效**（本技能）与**身上持续特效**（挂载的那个状态）分开摆
+ *
+ * 两层特效在客户端是两套代码播的 —— `EffectManager` 播技能的 `effect`（一次性），
+ * `StatusManager` 播状态的 `effect`（循环 / 停尾帧）。管理端以前只看得见前者，
+ * 于是出现「技能特效是空的，游戏里护体神盾却有一圈光」这种对不上的现象。
+ *
+ * 这里：
+ * - 技能特效 → 直接编辑本行（随技能一起保存）；
+ * - 身上特效 → **只读预览 + 独立保存**（写的是状态那一行，不跟着技能保存 —— 同一个状态可能被
+ *   多个技能挂载，跟着技能存会各存各的）。
+ */
+function SkillEffectPlacement({
+  form,
+  setForm,
+  statusOptions,
+  onStatusSaved,
+}: {
+  form: SkillForm;
+  setForm: (next: SkillForm) => void;
+  statusOptions: Status[];
+  onStatusSaved: () => Promise<void> | void;
+}) {
+  const status = statusOptions.find((item) => item.id === form.statusId) ?? null;
+  const statusValue: EffectPlacementValue = {
+    x: Number(status?.effectOffsetX) || 0,
+    y: Number(status?.effectOffsetY) || 0,
+    scale: Number(status?.effectScale) > 0 ? Number(status?.effectScale) : 1,
+  };
+  const [draft, setDraft] = useState<EffectPlacementValue>(statusValue);
+  const [saving, setSaving] = useState(false);
+  // 换了状态 / 状态被重新拉到：草稿回到库里的值（未保存的改动会被覆盖，这是有意的 —— 切状态就是换对象）
+  useEffect(() => {
+    setDraft({
+      x: Number(status?.effectOffsetX) || 0,
+      y: Number(status?.effectOffsetY) || 0,
+      scale: Number(status?.effectScale) > 0 ? Number(status?.effectScale) : 1,
+    });
+  }, [status?.id, status?.effectOffsetX, status?.effectOffsetY, status?.effectScale]);
+  const dirty = draft.x !== statusValue.x || draft.y !== statusValue.y || draft.scale !== statusValue.scale;
+
+  const skillValue: EffectPlacementValue = {
+    x: Number(form.effectOffsetX) || 0,
+    y: Number(form.effectOffsetY) || 0,
+    scale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
+  };
+  const setSkillValue = (next: EffectPlacementValue) =>
+    setForm({ ...form, effectOffsetX: String(next.x), effectOffsetY: String(next.y), effectScale: String(next.scale) });
+
+  const saveStatus = async () => {
+    if (!status) return;
+    setSaving(true);
+    try {
+      await statusesApi.update(status.id, { effectOffsetX: draft.x, effectOffsetY: draft.y, effectScale: draft.scale });
+      toastSuccess(`状态「${status.label}」的身上特效挂点已保存`);
+      await onStatusSaved();
+    } catch {
+      /* 错误已由请求层统一提示 */
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div>
+      <span className="mb-2 block text-xs font-medium text-ink-4">特效挂点（拖特效对到人物身上；蓝十字 = 角色脚底）</span>
+      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
+        <div>
+          <p className="mb-2 text-xs text-ink-3">
+            施法瞬间特效 · <span className="text-ink-5">随本技能保存</span>
+            {form.effect.trim() ? <span className="ml-2 text-ink-5">{describePlacement(skillValue)}</span> : null}
+          </p>
+          {form.effect.trim() ? (
+            <EffectPlacementWorkbench
+              atlas={form.effect.trim()}
+              value={skillValue}
+              onChange={setSkillValue}
+              holdLast={false}
+              hint="挂在施法者（或目标）身上播一次；这里循环播是为了看全貌。人物是战士朝下站立，仅作尺寸对照。"
+            />
+          ) : (
+            <p className="text-xs text-ink-5">
+              这条技能没有施法瞬间特效。若游戏里放技能能看到光效，那是下面「身上持续特效」在播。
+            </p>
+          )}
+        </div>
+        {status ? (
+          <div className="border-t border-line pt-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-ink-3">
+                身上持续特效 · 状态 <span className="text-ink-2">{status.id} {status.label}</span>
+                <span className="ml-2 text-ink-5">（挂在状态行上，改它要单独保存）</span>
+              </p>
+              <Button variant="ghost" disabled={!dirty || saving} onClick={() => void saveStatus()}>
+                {saving ? "保存中…" : dirty ? `保存到状态 ${status.id}` : "已保存"}
+              </Button>
+            </div>
+            {status.effect ? (
+              <EffectPlacementWorkbench
+                atlas={status.effect}
+                value={draft}
+                onChange={setDraft}
+                holdLast={status.effectHoldLast}
+                hint="状态身上特效：客户端跟着角色走并循环播放（勾了「停尾帧」的播一遍停住）。同一个状态被多个技能挂载时共用这一份挂点。"
+              />
+            ) : (
+              <p className="text-xs text-ink-5">这个状态没有配身上特效（只显示图标）。</p>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -770,6 +904,16 @@ export function SkillsPage() {
   /** 可挂载的状态清单（挂载状态下拉用；状态数量很少，一次拉满） */
   const [statusOptions, setStatusOptions] = useState<Status[]>([]);
 
+  /** 拉状态清单（挂载状态下拉 + 身上特效挂点预览用） */
+  const reloadStatuses = useCallback(async () => {
+    try {
+      const result = await statusesApi.list({ page: 1, size: 100 });
+      setStatusOptions(result.list);
+    } catch {
+      /* 挂载状态下拉拉不到不影响主流程：编辑时保留原值即可 */
+    }
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -786,18 +930,9 @@ export function SkillsPage() {
   }, [load]);
 
   useEffect(() => {
-    let alive = true;
-    statusesApi
-      .list({ page: 1, size: 100 })
-      .then((result) => {
-        if (alive) setStatusOptions(result.list);
-      })
-      .catch(() => {
-        /* 挂载状态下拉拉不到不影响主流程：编辑时保留原值即可 */
-      });
-    return () => {
-      alive = false;
-    };
+    void reloadStatuses();
+    // 只在挂载时拉一次；弹窗里改完状态挂点会显式再拉（reloadStatuses）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const submitSearch = () => {
@@ -1010,6 +1145,7 @@ export function SkillsPage() {
         open={dialogOpen}
         initial={editing}
         statusOptions={statusOptions}
+        onStatusSaved={reloadStatuses}
         onCancel={() => {
           setDialogOpen(false);
           setEditing(null);
