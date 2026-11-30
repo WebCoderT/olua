@@ -1,4 +1,4 @@
-import { EventTouch, Graphics, Layout, Node, ScrollView, UITransform, Vec2, isValid } from "cc";
+import { EventTouch, Graphics, instantiate, Label, Layout, Node, ScrollView, UITransform, Vec2, isValid } from "cc";
 import CombatChannel, { ChangeChannelResult } from "../../utils/net/CombatChannel";
 import { channelSelectLayout as layout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
@@ -8,7 +8,9 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { createRoundedPanel } from "./tab-kit";
+import ChannelSelectBody, { type ChannelRowView } from "./ChannelSelectBody";
 import LayerManager from "../../core/LayerManager";
+import SoundManager from "../../core/SoundManager";
 
 /**
  * 选线弹窗（全屏模态，#1016）
@@ -25,6 +27,11 @@ import LayerManager from "../../core/LayerManager";
  * ## 失败留在弹窗里
  * 换线失败（目标线满 / 线号不存在 / 区维护中）时弹窗**不关**：玩家要换线的意图还在，
  * 关掉等于替他放弃。按 `field` 提示一句，他可以挑别的线再点。成功才关窗飘字。
+ *
+ * ## prefab（#1586 批 2c）
+ * 界面本体来自 `ui/prefabs/dialogs/ChannelSelectDialog.prefab`（Game 场景注入）：遮罩 / 面板 /
+ * 标题说明 / 滚动列表 / 取消键 / 行与「当前」角标两份模板。这里只剩「按线数填行」。
+ * prefab 未注入或引用不全时退回代码手拼（`createLegacy`），两条路径共用 `fillRows`。
  */
 export default class ChannelSelectDialog {
   /** 弹窗根（未打开时为 null） */
@@ -50,8 +57,38 @@ export default class ChannelSelectDialog {
     return !!this.dialog && isValid(this.dialog) && this.dialog.active;
   }
 
-  /** 组装弹窗（几何、配色全部来自 configs/layout/dialogs.channelSelectLayout） */
+  /** 建弹窗：prefab 优先，缺件退回手拼；输入独占两条路径共用 */
   private create(maxChannels: number): Node {
+    const dialog = this.createPrefab(maxChannels) ?? this.createLegacy(maxChannels);
+    this.setupInputOwnership(dialog);
+    return dialog;
+  }
+
+  /** prefab 路径（未注入 / 引用不全时返回 null，调用方退回手拼） */
+  private createPrefab(maxChannels: number): Node | null {
+    const prefab = ChannelSelectBody.getPrefab();
+    if (!prefab) {
+      console.warn("ChannelSelectDialog: channelSelectDialogPrefab 未注入（Game.channelSelectDialogPrefab），退回代码手拼（#1586）");
+      return null;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(ChannelSelectBody);
+    if (!view || !view.isComplete() || !view.content) {
+      console.warn("ChannelSelectDialog: prefab @property 引用不全，退回代码手拼（#1586）");
+      node.destroy();
+      return null;
+    }
+    view.setTexts(getText("channel_select_title"), getText("channel_select_hint"));
+    if (view.closeButton) {
+      view.closeButton.setText(layout.closeButton.text);
+      view.closeButton.onTap(() => this.close(), this);
+    }
+    this.fillRows(maxChannels, view.content, (channel) => view.createRow(channel));
+    return node;
+  }
+
+  /** 代码手拼路径（prefab 未注入时的兜底）：与改造前逐节点一致 */
+  private createLegacy(maxChannels: number): Node {
     const dialog = new Node(layout.name);
     // 全屏尺寸 = 设计分辨率（与选服弹窗同一口径）：遮罩正好盖满屏幕
     const screenSize = designResolution;
@@ -77,25 +114,39 @@ export default class ChannelSelectDialog {
     const content = list.getComponent(ScrollView)?.content;
     if (content) {
       content.getComponent(Layout)!.spacingY = layout.row.gap;
-      clearChildren(content);
-      for (let channel = 0; channel < maxChannels; channel += 1) {
-        content.addChild(this.createRow(channel, channel === this.currentChannel));
-      }
+      this.fillRows(maxChannels, content, (channel, current) => this.createRowLegacy(channel, current));
     }
     panel.addChild(list);
     // 取消：打开选线窗不等于必须换
     const closeButton = GameUiHelper.createMiddleButton(layout.closeButton.name, layout.closeButton.text, layout.closeButton.position);
     closeButton.on(Node.EventType.TOUCH_END, () => this.close(), this);
     panel.addChild(closeButton);
-    this.setupInputOwnership(dialog);
     return dialog;
   }
 
-  /** 一行一条线：线名（左）/「当前」角标（右，只有所在线有） */
-  private createRow(channel: number, current: boolean): Node {
+  /**
+   * 按线数把行填进内容容器（两条路径共用）
+   *
+   * @param makeRow 行的生产方；当前线由这里统一判好再传进去
+   */
+  private fillRows(maxChannels: number, content: Node, makeRow: (channel: number, current: boolean) => ChannelRowView | null): void {
+    clearChildren(content);
+    for (let channel = 0; channel < maxChannels; channel += 1) {
+      const current = channel === this.currentChannel;
+      const row = makeRow(channel, current);
+      if (!row) continue;
+      // 玩家视角的线号 = 服务端 channel + 1（公共线 0 就是「1 线」）
+      row.setName(getText("channel_row_label", { channel: channel + 1 }));
+      row.paint(current);
+      if (current) row.addTag(getText("channel_tag_current"));
+      row.onTap(() => this.pick(channel));
+      content.addChild(row.node);
+    }
+  }
+
+  /** 一行一条线：线名（左）/「当前」角标（右，只有所在线有）—— 代码手拼版 */
+  private createRowLegacy(channel: number, current: boolean): ChannelRowView | null {
     const row = layout.row;
-    // 玩家视角的线号 = 服务端 channel + 1（公共线 0 就是「1 线」）
-    const label = getText("channel_row_label", { channel: channel + 1 });
     const node = createRoundedPanel(
       `${layout.name}_row_${channel}`,
       row.size,
@@ -103,16 +154,40 @@ export default class ChannelSelectDialog {
       current ? row.currentBorder : row.border,
       row.radius,
     );
-    node.addChild(UiHelper.createLabel(`${layout.name}_row_${channel}_name`, label, row.nameColor, row.nameFontSize, new Vec2(row.nameX, 0), row.nameSize));
-    if (current) {
-      node.addChild(
-        UiHelper.createLabel(`${layout.name}_row_${channel}_tag`, getText("channel_tag_current"), row.tagColor, row.tagFontSize, new Vec2(row.tagX, 0), row.tagSize),
-      );
-    }
-    // 整行就是一个点击目标：鼠标通道要独占（弹窗下面是可点的游戏世界）
-    blockClickThrough(node);
-    node.on(Node.EventType.TOUCH_END, () => this.pick(channel), this);
-    return node;
+    const nameNode = UiHelper.createLabel(
+      `${layout.name}_row_${channel}_name`,
+      getText("channel_row_label", { channel: channel + 1 }),
+      row.nameColor,
+      row.nameFontSize,
+      new Vec2(row.nameX, 0),
+      row.nameSize,
+    );
+    node.addChild(nameNode);
+    const nameLabel = nameNode.getComponent(Label) ?? null;
+    let tagged = false;
+    return {
+      node,
+      setName: (text) => {
+        if (nameLabel) nameLabel.string = text;
+      },
+      // 手拼路径的底色在 createRoundedPanel 时就按状态画好了，这里不需要再动
+      paint: () => {},
+      addTag: (text) => {
+        // 线只有一个「当前」角标：重复调用直接忽略（接口对两条路径一致）
+        if (tagged) return;
+        tagged = true;
+        const tag = createRoundedPanel(`${layout.name}_row_${channel}_tag`, row.tagSize, row.tagFill, row.tagBorder, row.size.height / 2);
+        tag.setPosition(row.tagX, 0, 0);
+        tag.addChild(UiHelper.createLabel(`${tag.name}_label`, text, row.tagColor, row.tagFontSize, new Vec2(), row.tagSize));
+        node.addChild(tag);
+      },
+      onTap: (handler) => {
+        // 整行就是一个点击目标：弹窗下面是可点的游戏世界
+        blockClickThrough(node);
+        SoundManager.bindClick(node);
+        node.on(Node.EventType.TOUCH_END, handler);
+      },
+    };
   }
 
   /**

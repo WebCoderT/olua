@@ -287,6 +287,34 @@ export const zoneSelectLayout = {
   closeButton: { name: "zone_select_close_button", text: "取消", position: new Vec2(0, -218) },
 };
 
+/**
+ * 选服弹窗**本体** prefab 的节点契约（#1586 批 2c）
+ *
+ * 这个弹窗没有外壳（自己建全屏遮罩 + `VectorPlate` 面板），所以 prefab 是整块弹窗：
+ * 第一个子节点必须是遮罩，`editor_preview` 一律不放（再 mock 一层就是两层叠着）。
+ * 行与角标是 **inactive 模板**：`zone` 数据来自 `GET /zones`，行数不定，运行时克隆。
+ */
+export const zoneSelectDialogPrefab = {
+  name: "ZoneSelectDialog",
+  nodes: {
+    mask: "zone_select_mask",
+    panel: "zone_select_panel",
+    eyebrow: "zone_select_panel_eyebrow",
+    title: "zone_select_title",
+    hint: "zone_select_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "zone_select_list",
+    content: "zone_select_list_content",
+    /** 行模板（inactive）：行底 GlassPanel + 区名 + 状态 + 角标模板 */
+    row: "zone_select_row",
+    rowName: "zone_select_row_name",
+    rowMeta: "zone_select_row_meta",
+    tag: "zone_select_tag",
+    tagLabel: "zone_select_tag_label",
+    close: "zone_select_close_button",
+  },
+};
+
 //#endregion
 
 //#region 社交 · 帮会（#388）
@@ -338,6 +366,27 @@ export const channelSelectLayout = {
   },
   /** 取消按钮：打开选线窗不等于必须换 */
   closeButton: { name: "channel_select_close_button", text: "取消", position: new Vec2(0, -158) },
+};
+
+/** 选线弹窗**本体** prefab 的节点契约（#1586 批 2c；形态同选服：整块弹窗、行是 inactive 模板） */
+export const channelSelectDialogPrefab = {
+  name: "ChannelSelectDialog",
+  nodes: {
+    mask: "channel_select_mask",
+    panel: "channel_select_panel",
+    eyebrow: "channel_select_panel_eyebrow",
+    title: "channel_select_title",
+    hint: "channel_select_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "channel_select_list",
+    content: "channel_select_list_content",
+    /** 行模板（inactive）：行底 GlassPanel + 线名 + 「当前」角标模板 */
+    row: "channel_select_row",
+    rowName: "channel_select_row_name",
+    tag: "channel_select_tag",
+    tagLabel: "channel_select_tag_label",
+    close: "channel_select_close_button",
+  },
 };
 
 //#endregion
