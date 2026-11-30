@@ -4,6 +4,7 @@ import type { PageResult, Status, StatusCombat, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
+import { EffectPlacementWorkbench, describePlacement } from "../components/EffectPlacementWorkbench";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { DescriptionField, FormFooter, ProblemList } from "../components/form-bits";
@@ -20,6 +21,10 @@ interface StatusForm {
   source: string;
   effect: string;
   effectHoldLast: boolean;
+  /** 身上特效的挂点（#1652）：工作台拖出来的偏移 / 缩放，0 / 0 / 1 = 居中原始尺寸 */
+  effectOffsetX: string;
+  effectOffsetY: string;
+  effectScale: string;
   description: string;
   blockChance: string;
   blockFactor: string;
@@ -51,6 +56,9 @@ function toForm(item: Status): StatusForm {
     source: item.source,
     effect: item.effect,
     effectHoldLast: item.effectHoldLast,
+    effectOffsetX: String(item.effectOffsetX ?? 0),
+    effectOffsetY: String(item.effectOffsetY ?? 0),
+    effectScale: String(item.effectScale ?? 1),
     description: item.description,
     blockChance: item.combat.blockChance === undefined ? "" : String(item.combat.blockChance),
     blockFactor: item.combat.blockFactor === undefined ? "" : String(item.combat.blockFactor),
@@ -147,6 +155,15 @@ function StatusEditDialog({
     // 配了间隔却没有任何每拍效果 = 每秒白跑一次扫描（服务端只 warn，运营看不见）
     if (!anyTick) problems.push("配了周期间隔，但每一拍什么都不做（补一个每拍效果，或把间隔改成 0）");
   }
+  // 特效挂点（#1652）：与服务端 EFFECT_PLACEMENT_LIMITS 同口径，先在这里拦
+  for (const [text, name, min, max] of [
+    [form.effectOffsetX, "特效水平偏移", -2_000, 2_000],
+    [form.effectOffsetY, "特效垂直偏移", -2_000, 2_000],
+    [form.effectScale, "特效缩放", 0.1, 10],
+  ] as const) {
+    const message = checkNumber(text, { name, min, max });
+    if (message) problems.push(message);
+  }
 
   const canSubmit = problems.length === 0 && !submitting;
 
@@ -173,6 +190,9 @@ function StatusEditDialog({
       source: form.source as UpdateStatus["source"],
       effect: form.effect.trim(),
       effectHoldLast: form.effectHoldLast,
+      effectOffsetX: Number(form.effectOffsetX) || 0,
+      effectOffsetY: Number(form.effectOffsetY) || 0,
+      effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
       description: form.description.trim(),
       combat,
       kind: form.kind as UpdateStatus["kind"],
@@ -245,6 +265,28 @@ function StatusEditDialog({
         <input type="checkbox" checked={form.effectHoldLast} onChange={(event) => set("effectHoldLast", event.target.checked)} />
         身上特效只播一遍并停在尾帧（脉冲类特效勾上）
       </label>
+      <div>
+        <span className="mb-2 block text-xs font-medium text-ink-4">特效挂点（拖特效对到人物身上；蓝十字 = 角色脚底）</span>
+        <div className="rounded-xl border border-line bg-surface-0/40 p-4">
+          {form.effect.trim() ? (
+            <EffectPlacementWorkbench
+              atlas={form.effect.trim()}
+              value={{
+                x: Number(form.effectOffsetX) || 0,
+                y: Number(form.effectOffsetY) || 0,
+                scale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
+              }}
+              onChange={(next) =>
+                setForm({ ...form, effectOffsetX: String(next.x), effectOffsetY: String(next.y), effectScale: String(next.scale) })
+              }
+              holdLast={form.effectHoldLast}
+              hint="身上特效跟着角色走：护体神盾这类「盾」要罩在胸口就把 y 调正；留 0 / 1 即客户端原来的居中原始尺寸。"
+            />
+          ) : (
+            <p className="text-xs text-ink-5">没配身上特效时没有可摆的东西（只显示图标栏里的图标）。</p>
+          )}
+        </div>
+      </div>
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">战斗数值修正（整份替换；留空 = 该维度不参与，全空 = 纯表现状态）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
@@ -532,6 +574,9 @@ export function StatusesPage() {
                         <>
                           {item.effect}
                           {item.effectHoldLast ? <span className="ml-1 text-ink-5">（停尾帧）</span> : null}
+                          <span className="ml-1 text-ink-5">
+                            · {describePlacement({ x: item.effectOffsetX, y: item.effectOffsetY, scale: item.effectScale })}
+                          </span>
                         </>
                       ) : (
                         <span className="text-ink-6">（仅图标）</span>

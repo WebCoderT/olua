@@ -58,6 +58,10 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   // 释放行为（#1166）：attack / status / dash。漏登记同样「PATCH 200 但库没变」，
   // 而且客户端按它分发释放实现 —— 漏了就是快照里行为永远是老值
   ["behavior", (row) => row.behavior],
+  // 特效挂点（#1652）：漏登记同样是「PATCH 200 但库没变」，客户端读快照还是老位置
+  ["effect_offset_x", (row) => row.effect_offset_x],
+  ["effect_offset_y", (row) => row.effect_offset_y],
+  ["effect_scale", (row) => row.effect_scale],
   ["updated_at", (row) => row.updated_at],
 ];
 

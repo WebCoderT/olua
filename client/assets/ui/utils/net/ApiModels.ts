@@ -4085,6 +4085,18 @@ export type Skill = {
    */
   effectOnSelf: boolean;
   /**
+   * 技能特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）
+   */
+  effectOffsetX: number;
+  /**
+   * 技能特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）
+   */
+  effectOffsetY: number;
+  /**
+   * 技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）
+   */
+  effectScale: number;
+  /**
    * 冷却（秒）
    */
   cooldown: number;
@@ -4215,6 +4227,18 @@ export type UpdateSkill = {
    */
   effectOnSelf?: boolean;
   /**
+   * 技能特效水平偏移（像素，右为正；±2000）
+   */
+  effectOffsetX?: number;
+  /**
+   * 技能特效垂直偏移（像素，上为正；±2000）
+   */
+  effectOffsetY?: number;
+  /**
+   * 技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
+   */
+  effectScale?: number;
+  /**
    * 冷却（秒，0 = 不限制）
    */
   cooldown?: number;
@@ -4321,6 +4345,18 @@ export type CreateSkill = {
    * 特效是否播在自己身上
    */
   effectOnSelf?: boolean;
+  /**
+   * 技能特效水平偏移（像素，右为正；±2000）
+   */
+  effectOffsetX?: number;
+  /**
+   * 技能特效垂直偏移（像素，上为正；±2000）
+   */
+  effectOffsetY?: number;
+  /**
+   * 技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
+   */
+  effectScale?: number;
   /**
    * 冷却（秒，0 = 不限制）
    */
@@ -4494,6 +4530,18 @@ export type Status = {
    */
   effectHoldLast: boolean;
   /**
+   * 身上特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）
+   */
+  effectOffsetX: number;
+  /**
+   * 身上特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）
+   */
+  effectOffsetY: number;
+  /**
+   * 身上特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）
+   */
+  effectScale: number;
+  /**
    * 战斗数值修正（缺省 = 纯表现状态）
    */
   combat: StatusCombat;
@@ -4571,6 +4619,18 @@ export type UpdateStatus = {
    * 身上特效是否只播一遍停在尾帧
    */
   effectHoldLast?: boolean;
+  /**
+   * 身上特效水平偏移（像素，右为正；±2000）
+   */
+  effectOffsetX?: number;
+  /**
+   * 身上特效垂直偏移（像素，上为正；±2000）
+   */
+  effectOffsetY?: number;
+  /**
+   * 身上特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
+   */
+  effectScale?: number;
   /**
    * 战斗数值修正（整份替换：不传则不改）
    */

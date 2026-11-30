@@ -1330,7 +1330,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 释放行为（#1166）：attack 单体攻击 / status 自身状态 / dash 自身突进。
         -- 客户端按它分发释放实现；默认 attack 与 #1166 之前所有单体技能的老行为一致。
         -- 放在 updated_at 之后：与存量库 ALTER TABLE ADD COLUMN 补出来的列序一致
-        behavior            TEXT    NOT NULL DEFAULT 'attack'
+        behavior            TEXT    NOT NULL DEFAULT 'attack',
+        -- 特效挂点（#1652）：施法瞬间特效相对宿主（施法者 / 目标）的偏移与缩放。
+        -- 默认 0 / 0 / 1 = 与 #1652 之前完全一致；同样放在最后，与 ALTER 补列的顺序对齐
+        effect_offset_x     REAL    NOT NULL DEFAULT 0,
+        effect_offset_y     REAL    NOT NULL DEFAULT 0,
+        effect_scale        REAL    NOT NULL DEFAULT 1
       );
 
       -- 状态（#367）：同样 owner 区分角色 / 怪物；combat 是 JSON 数值修正
@@ -1357,7 +1362,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 控制标记：{stun:1, root:1, silence:1}。stun = 禁移动 + 禁出手，root = 只禁移动，
         -- silence = 只禁出手。眩晕与麻痹在服务端是同一条判据（都是 stun），只是来源 / 图标不同
         control_flags    TEXT    NOT NULL DEFAULT '{}',
-        updated_at       INTEGER NOT NULL DEFAULT 0
+        updated_at       INTEGER NOT NULL DEFAULT 0,
+        -- 特效挂点（#1652）：身上持续特效相对角色 / 怪物锚点的偏移与缩放。
+        -- 默认 0 / 0 / 1 = 与 #1652 之前完全一致；放在最后与 ALTER 补列顺序对齐
+        effect_offset_x  REAL    NOT NULL DEFAULT 0,
+        effect_offset_y  REAL    NOT NULL DEFAULT 0,
+        effect_scale     REAL    NOT NULL DEFAULT 1
       );
 
       -- 怪物技能挂载（#372）：哪只怪放哪些技能 + 优先级 + 冷却覆写。
@@ -1835,6 +1845,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // category=2 的行一直是自身状态。条件限定 behavior 还是默认值：
     // 运营在管理端显式改过的行为不会被启动回填覆盖。
     this.ensureColumn("skills", "behavior", "TEXT NOT NULL DEFAULT 'attack'");
+    // 特效挂点（#1652）：施法瞬间特效的偏移 / 缩放。默认 0 / 0 / 1 = 存量行行为不变
+    // （#1652 之前客户端只有全局 0 偏移、1 倍缩放）；管理端「特效挂点工作台」拖出来的值落这三列
+    this.ensureColumn("skills", "effect_offset_x", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_offset_y", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("skills", "effect_scale", "REAL NOT NULL DEFAULT 1");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 状态的三类 + 层数 + 周期 + 控制（#826 第三批）：默认值都是「旧行为」——
@@ -1844,6 +1859,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("statuses", "tick_ms", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("statuses", "tick_effect", "TEXT NOT NULL DEFAULT '{}'");
     this.ensureColumn("statuses", "control_flags", "TEXT NOT NULL DEFAULT '{}'");
+    // 特效挂点（#1652）：身上持续特效的偏移 / 缩放。默认 0 / 0 / 1 = 存量行行为不变
+    this.ensureColumn("statuses", "effect_offset_x", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("statuses", "effect_offset_y", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("statuses", "effect_scale", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("role_status", "ticked_at", "INTEGER NOT NULL DEFAULT 0");
     // 世界坐标口径（#566）：存量库补列时落到旧口径 'center'，紧接着由 migrateMapCoordinateOrigin 抹平
     this.ensureColumn("world_meta", "coord_origin", "TEXT NOT NULL DEFAULT 'center'");

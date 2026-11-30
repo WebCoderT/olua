@@ -40,6 +40,7 @@ import { QuestProgressRepository } from "../../database/repositories/quest-progr
 import { SoulRepository, SoulListOptions } from "../../database/repositories/soul.repository";
 import { TitleRepository, TitleListOptions } from "../../database/repositories/title.repository";
 import { moneyItemSeedOf } from "../../common/constants/money-items";
+import { roundEffectPlacement } from "../../common/constants/effect-placement";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
@@ -2013,6 +2014,10 @@ export class GameConfigService {
     if (dto.action !== undefined) next.action = dto.action;
     if (dto.effect !== undefined) next.effect = dto.effect;
     if (dto.effectOnSelf !== undefined) next.effect_on_self = dto.effectOnSelf ? 1 : 0;
+    // 特效挂点（#1652）：只影响表现，不参与结算；默认 0 / 0 / 1 与改动前完全一致
+    if (dto.effectOffsetX !== undefined) next.effect_offset_x = roundEffectPlacement(dto.effectOffsetX);
+    if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
+    if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
     if (dto.cooldown !== undefined) next.cooldown = dto.cooldown;
     if (dto.mpCost !== undefined) next.mp_cost = dto.mpCost;
     if (dto.distance !== undefined) next.distance = dto.distance;
@@ -2086,6 +2091,10 @@ export class GameConfigService {
       action: dto.action ?? "",
       effect: dto.effect ?? "",
       effect_on_self: dto.effectOnSelf === true ? 1 : 0,
+      // 特效挂点（#1652）：新建技能默认居中、原始尺寸（与改动前一致）
+      effect_offset_x: roundEffectPlacement(dto.effectOffsetX ?? 0),
+      effect_offset_y: roundEffectPlacement(dto.effectOffsetY ?? 0),
+      effect_scale: roundEffectPlacement(dto.effectScale ?? 1),
       cooldown: dto.cooldown ?? 0,
       mp_cost: dto.mpCost ?? 0,
       distance: dto.distance ?? 0,
@@ -2207,6 +2216,10 @@ export class GameConfigService {
     if (dto.description !== undefined) next.description = dto.description;
     if (dto.effect !== undefined) next.effect = dto.effect;
     if (dto.effectHoldLast !== undefined) next.effect_hold_last = dto.effectHoldLast ? 1 : 0;
+    // 特效挂点（#1652）：只影响表现，不参与结算；默认 0 / 0 / 1 与改动前完全一致
+    if (dto.effectOffsetX !== undefined) next.effect_offset_x = roundEffectPlacement(dto.effectOffsetX);
+    if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
+    if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
     if (dto.combat !== undefined) next.combat = serializeCombat(dto.combat);
     // #826 第三批：三类 + 层数 + 周期 + 控制。四组都是「整份替换」，不传不改
     if (dto.kind !== undefined) next.kind = dto.kind;
