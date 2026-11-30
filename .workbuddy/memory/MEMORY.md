@@ -36,6 +36,7 @@
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` 会静默放行 → 穿怪）。
 - HUD 固定件全 prefab（#1632 收口）：矢量/贴图留空槽位 + 视图 `onLoad` 现画/填帧；一份多用时差异走 `@property` 且必须在 `addChild` 前给；「清空重建」要留 keep 集合。
 - 行 prefab（#1651）：不做嵌套 prefab（无先例 / 无 GUI 验证不了格式），用「独立 prefab + 共用构造模块 `client/tools/lib/*-parts.cjs` + 审计比对两份树」；生成器不写 `.meta`（手补 uuid）；重跑 `gen-*-prefabs.cjs` 会把无关 prefab 的 `fileId` 一起重写，只 `git add` 目标文件。
+- prefab 引用另一个 prefab = **字段级资源引用**（`@property({type: Prefab})` + `{__uuid__, __expectedType__: "cc.Prefab"}`，`TabStrip.tabItemPrefab` 先例），属性面板可见可跳转；与节点级嵌套是两件事。引用别放场景静态注入（#1655）—— 一处引用，生成器从目标 `.prefab.meta` 现读 uuid。
 - prefab 三形态 + 内嵌页：页脚归属按「谁建的」分；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
 - ValueType 子类（Color / Vec3 / Size）的 `@property` 不写 `type`；`BaseDialog.render` 不能 `clearChildren(body)`。
 - 代码 Graphics 现画的东西烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
