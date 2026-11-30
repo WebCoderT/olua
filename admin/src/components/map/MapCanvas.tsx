@@ -29,6 +29,7 @@ import { overflowText } from "./bounds";
  * | `view` | 什么都不做 | 打开编辑弹窗 |
  * | `spawn` | 拖出矩形 → 新建刷怪区 | 拖区体 = 挪位置 · 拖四角手柄 = 改尺寸 · 点击 = 打开表单（#1219） |
  * | `npc` | 松手处 = 新 NPC 点位的坐标 | **拖动**，松手即保存；没拖动就算点击 → 打开编辑 |
+ * | `teleport` | 点一下 = 在该处放一处传送点（坐标还能在表单里改） | **拖动**，松手即保存；没拖动就算点击 → 打开编辑（#1535） |
  * | `revive` | 松手处 = 复活点 | 拖动复活点同理 |
  * | `collision` | 单击 = 加一个顶点；**点第一个点（≥3 点时）= 封闭** → 新建碰撞多边形 | 拖顶点 = 挪；双击顶点 = 删；双击边 = 插点 |
  *
@@ -162,6 +163,7 @@ export function MapCanvas({
   onPlaceRevive,
   onPlaceTeleport,
   onPickTeleport,
+  onMoveTeleport,
   mode = "view",
   selectedAreaId,
   selectedNpcId,
@@ -206,6 +208,8 @@ export function MapCanvas({
   onPlaceTeleport?: (point: DrawPoint) => void;
   /** 点击已有传送点：打开编辑表单 */
   onPickTeleport?: (row: MapTeleport) => void;
+  /** `teleport` 模式拖动已有传送点并松手（已经判断过「确实移动了」）：上层按新坐标提交（#1535，与 NPC 同口径） */
+  onMoveTeleport?: (row: MapTeleport, to: DrawPoint) => void;
   /** 当前模式（默认只看） */
   mode?: CanvasMode;
   /** 正在编辑的区域：描边加粗 + 换色（从列表/图上点进来时能一眼找到） */
@@ -223,8 +227,16 @@ export function MapCanvas({
   const svgRef = useRef<SVGSVGElement | null>(null);
   /** 拖拽中的框草稿（两个角，未必有序） */
   const [draft, setDraft] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
-  /** 拖拽中的点（NPC / 复活点）：位置是 Tiled 口径，`moved` 用来区分「点击」与「拖动」 */
-  const [drag, setDrag] = useState<{ npc: MapNpc | null; from: DrawPoint; at: DrawPoint; moved: boolean } | null>(null);
+  /**
+   * 拖拽中的点位（NPC / 传送点 / 复活点）：位置是 Tiled 口径，`moved` 用来区分「点击」与「拖动」。
+   * `subject` 为 null = 在空白处按下放一个新点（复活点 / NPC）；点位拖动一律带 subject。
+   */
+  const [drag, setDrag] = useState<{
+    subject: { kind: "npc"; npc: MapNpc } | { kind: "teleport"; teleport: MapTeleport } | null;
+    from: DrawPoint;
+    at: DrawPoint;
+    moved: boolean;
+  } | null>(null);
   /**
    * 点绘中的碰撞多边形草稿（Tiled 口径顶点序列）
    *
@@ -414,14 +426,24 @@ export function MapCanvas({
     }
     // 点位模式：按下即落点（松手才提交，见 onPointerUp —— 这样 Esc 还有机会取消）
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-    setDrag({ npc: null, from: point, at: point, moved: true });
+    setDrag({ subject: null, from: point, at: point, moved: true });
   };
 
-  /** 拖动一个已有的点位（NPC / 复活点） */
-  const startDragPoint = (event: React.PointerEvent<SVGElement>, npc: MapNpc | null, at: DrawPoint) => {
-    if (mode !== (npc ? "npc" : "revive") || event.button !== 0) return;
+  /**
+   * 拖动一个已有的点位（NPC / 传送点 / 复活点）
+   *
+   * 三种点位走同一条路径，只有「哪个模式下能动」不同：NPC 在 `npc` 模式、传送点在
+   * `teleport` 模式、复活点在 `revive` 模式（复活点没有实体行，subject 恒为 null）。
+   */
+  const startDragPoint = (
+    event: React.PointerEvent<SVGElement>,
+    subject: { kind: "npc"; npc: MapNpc } | { kind: "teleport"; teleport: MapTeleport } | null,
+    at: DrawPoint,
+  ) => {
+    const wanted = subject ? (subject.kind === "npc" ? "npc" : "teleport") : "revive";
+    if (mode !== wanted || event.button !== 0) return;
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-    setDrag({ npc, from: at, at, moved: false });
+    setDrag({ subject, from: at, at, moved: false });
   };
 
   /** 拖动一个已有的碰撞顶点（collision 模式；松手整份提交，见 releasePointer） */
@@ -534,19 +556,25 @@ export function MapCanvas({
       return;
     }
     if (!drag) return;
-    const { npc, moved } = drag;
+    const { subject, moved } = drag;
     setDrag(null);
 
     // 没拖动 = 点击：打开编辑弹窗（点位模式下也能「点开看看是谁」）
     if (!moved) {
-      if (npc) onPickNpc(npc);
+      if (subject?.kind === "npc") onPickNpc(subject.npc);
+      else if (subject?.kind === "teleport") onPickTeleport?.(subject.teleport);
       else if (detail.revivePoint) onPickRevive?.(detail.revivePoint);
       return;
     }
 
     if (mode === "npc") {
-      if (npc) onMoveNpc?.(npc, point);
+      if (subject?.kind === "npc") onMoveNpc?.(subject.npc, point);
       else onPlaceNpc?.(point);
+      return;
+    }
+    // 传送点：空白处按下在 onBackgroundDown 里已直接开表单，这里只处理「拖动已有的门」
+    if (mode === "teleport") {
+      if (subject?.kind === "teleport") onMoveTeleport?.(subject.teleport, point);
       return;
     }
     if (mode === "revive") onPlaceRevive?.(point);
@@ -563,7 +591,7 @@ export function MapCanvas({
   const dragging = drag?.moved ? drag : null;
   /** 复活点：库里的世界坐标 → Tiled 口径；拖动中就画在手下的位置 */
   const reviveOrigin = detail.revivePoint ? tiledPointOf(detail.revivePoint) : null;
-  const reviveAt = reviveOrigin ? (dragging && !dragging.npc ? dragging.at : reviveOrigin) : null;
+  const reviveAt = reviveOrigin ? (dragging && !dragging.subject ? dragging.at : reviveOrigin) : null;
 
   return (
     <div
@@ -877,7 +905,7 @@ export function MapCanvas({
         {visible.npc &&
           detail.npcPoints.map((point) => {
             const origin = tiledPointOf(point);
-            const moving = dragging?.npc?.id === point.id;
+            const moving = dragging?.subject?.kind === "npc" && dragging.subject.npc.id === point.id;
             const at = moving ? dragging!.at : origin;
             return (
               <PointDot
@@ -891,32 +919,32 @@ export function MapCanvas({
                 inBounds={point.inBounds}
                 draggable={mode === "npc"}
                 openOnClick={mode === "view"}
-                onPointerDown={(event) => startDragPoint(event, point, origin)}
+                onPointerDown={(event) => startDragPoint(event, { kind: "npc", npc: point }, origin)}
                 onOpen={() => onPickNpc(point)}
                 title={`NPC「${point.npcLabel}」(#${point.id} npcId=${point.npcId})\n世界坐标 (${point.cx}, ${point.cy})${point.inBounds ? "" : "\n⚠ 越出地图边界，图上看不到这个点"}`}
               />
             );
           })}
 
-        {/* 传送点（服务端 map_teleports，#1472）：点 = 打开编辑（查看 / 传送点模式都能点） */}
+        {/* 传送点（服务端 map_teleports，#1472）：点 = 打开编辑；`teleport` 模式下拖动 = 松手即保存（#1535，与 NPC 同口径） */}
         {visible.teleport &&
           detail.teleports.map((row) => {
             const origin = tiledPointOf({ cx: row.x, cy: row.y });
+            const moving = dragging?.subject?.kind === "teleport" && dragging.subject.teleport.id === row.id;
+            const at = moving ? dragging!.at : origin;
             return (
               <PointDot
                 key={`teleport-${row.id}`}
-                cx={origin.x}
-                cy={origin.y}
+                cx={at.x}
+                cy={at.y}
                 color={mode === "teleport" && row.id === selectedTeleportId ? COLOR.teleportActive : COLOR.teleport}
                 radius={dotRadius}
                 label={row.label}
                 labelSize={labelSize}
                 inBounds={row.inBounds}
-                draggable={false}
+                draggable={mode === "teleport"}
                 openOnClick={mode === "view" || mode === "teleport"}
-                onPointerDown={() => {
-                  /* 传送点不支持图上拖动：位置在表单里改 */
-                }}
+                onPointerDown={(event) => startDragPoint(event, { kind: "teleport", teleport: row }, origin)}
                 onOpen={() => onPickTeleport?.(row)}
                 title={
                   `传送点「${row.label}」(#${row.id} · 模板 ${row.teleportId})\n` +
@@ -1084,7 +1112,7 @@ const MODE_HINT: Record<CanvasMode, { text: string; color: string } | null> = {
   spawn: { text: "拖出矩形 = 新建 · 拖已有区 = 挪位置 · 拖四角手柄 = 改尺寸 · 点已有区 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   npc: { text: "点空白 = 放一个 NPC（再选是谁）· 拖已有点 = 挪位置 · Esc 取消", color: "var(--color-jade-hi)" },
   revive: { text: "点哪里 = 复活点就设在哪里 · 拖动已有点 = 挪位置 · Esc 取消", color: "var(--color-warn-hi)" },
-  teleport: { text: "点哪里 = 传送点入口就放在哪里（再选模板与去向）· 点已有标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
+  teleport: { text: "点空白 = 在这里放一处传送点（再选模板与去向）· 拖已有标记 = 挪入口位置 · 点已有标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   collision: {
     text: "连续点击加顶点 · 点第一个点（≥3 点）封闭 · 拖顶点挪位 · 双击边插点 / 双击顶点删点 · 右键撤销 · Esc 取消",
     color: "var(--color-ember-hi)",

@@ -8,6 +8,7 @@ import { Modal } from "../components/Modal";
 import { anyPickerOpen } from "../components/pickerStack";
 import { FilterBar } from "../components/FilterBar";
 import { Pagination } from "../components/Pagination";
+import { SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
@@ -360,6 +361,16 @@ export function TeleportsPage() {
             value={form.src}
             onChange={(path) => setForm({ ...form, src: path })}
           />
+
+          <Field label="对齐工作台" hint="拖画布调偏移、改数字调缩放；画布上看到的相对关系 = 游戏里摆出来的">
+            <SpriteAlignWorkbench
+              src={form.src}
+              label={form.label}
+              value={{ scaleX: form.scaleX, scaleY: form.scaleY, posX: form.posX, posY: form.posY }}
+              onChange={(next) => setForm({ ...form, ...next })}
+              hint="蓝虚线 = 客户端节点容器（100×170，底边 = 门脚下）；灰虚线 = 名字条 / 精灵区；橙色十字 = 地图点位 = 门的脚下。门没有碰撞盒（玩家要能走上去），所以这里不画红框。拖拽 = 调横向 / 纵向偏移；缩放改数字。画布上看到的相对关系 = 游戏里摆出来的。"
+            />
+          </Field>
 
           <div className="grid grid-cols-2 gap-3">
             <Field label="横向缩放" hint="0.1~10，缺省 1">
