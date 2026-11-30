@@ -156,6 +156,9 @@ export class RoleSelector extends Component {
     // 角色列表（#1009）：区在登录页就定好了（Login.applyZone 已经 POST /zones/select），
     // 这里直接按服务端记着的当前浏览区拉 —— 不再自己对齐区
     void this.loadRoles();
+    // 全局字体（#1636）：选角页不走 LayerManager，角色卡片是 loadRoles() 异步回填的，
+    // 所以除了当前整树刷一遍，还要让之后挂上来的卡片自动跟着刷
+    UiHelper.watchDefaultFont(this.node);
   }
 
   /** 把背景铺满整个屏幕（等比；素材尺寸未知时什么都不做——加载完会再调一次） */
