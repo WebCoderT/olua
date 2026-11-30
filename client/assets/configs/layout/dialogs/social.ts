@@ -319,6 +319,40 @@ export const reportDialogLayout = {
   },
 };
 
+/**
+ * 举报类别（顺序与 `reportDialogLayout.texts.categories` 一一对应）
+ *
+ * 值必须与服务端 `REPORT_CATEGORIES` 同集 —— 服务端按这几个字符串校验，客户端只做透传。
+ * #1586 起从 `ReportDialog.ts` 挪到这里：prefab 的四个类别按钮按这个顺序对应，
+ * Body 组件与门面都要用同一份顺序（放两处迟早会出现「界面上是外挂、提交的是名字」）。
+ */
+export const reportCategories = ["abuse", "cheat", "name", "other"];
+
+/**
+ * 举报弹窗**本体** prefab 的节点契约（#1586 批 2c）
+ *
+ * 形态同确认框：整块弹窗（全屏遮罩 + `VectorPlate` 面板），不要 `editor_preview`。
+ * 四个类别按钮是 `TabItem` 载体（选中金底 / 未选中暗底两态由组件画，运行时 `setActive`）；
+ * 补充说明的 `EditBox` **不在 prefab 里**（引擎自建 Label + DOM 覆盖层的既有坑），
+ * prefab 只给 `reasonSlot` 槽位，运行时 `UiHelper.createInputBox` 建进去。
+ *
+ * `categories` 的顺序必须与组件里 `CATEGORIES`（服务端 `REPORT_CATEGORIES` 同集）一致。
+ */
+export const reportDialogPrefab = {
+  name: "ReportDialog",
+  nodes: {
+    mask: "report_dialog_mask",
+    panel: "report_panel",
+    eyebrow: "report_panel_eyebrow",
+    title: "report_title",
+    hint: "report_hint",
+    categories: ["report_dialog_category_abuse", "report_dialog_category_cheat", "report_dialog_category_name", "report_dialog_category_other"],
+    reasonSlot: "report_reason_slot",
+    submit: "report_submit_button",
+    cancel: "report_cancel_button",
+  },
+};
+
 //#endregion
 
 //#region 聊天窗（#395；#469 起为常驻左下角小窗）

@@ -427,14 +427,14 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582）
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586）
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
 
 | 形状 | 例子 | 界面在哪 | `editor_preview` |
 |---|---|---|---|
 | **壳内本体**（外壳由 `DialogFrame` 提供） | `MapPreviewDialog` / `RoleInfoDialog` / `WorldMapDialog` / `SettingsDialog` / `MapTeleportDialog` | 本体 prefab 只装内容层，壳不在里面 | 要（只 mock 外壳） |
-| **整块弹窗**（不走 `DialogFrame`，面板自己画，盖全屏） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** | **不要** |
+| **整块弹窗**（不走 `DialogFrame`，面板自己画，盖全屏） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` / `ReportDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** | **不要** |
 | **自绘浮层**（面板自己画，但不盖全屏、位置随锚点） | `HoverTipDialog` | 面板 + 内容全在 prefab，根挂 `VectorPlate` + `Layout` | **不要** |
 
 壳内本体用的三层分工（**别把壳复制第二份**）：
@@ -464,7 +464,15 @@ close() {
   第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
-  填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）。默认值取 `T` token。
+  填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
+  （「先填边框色、再内缩 1px 填主体色」）/ `TabItem`（两态页签 / 分类按钮）。默认值取 `T` token。
+- **`createRoundedPanel` / `createGlassPlate` 那一族要用 `GlassPanel`，不能用 `RoundRect`**（#1586）：
+  前者是「填边框色 + 内缩 1px 填底」（1px 描边实机不渲染），`RoundRect` 是 fill + stroke —— 换错就丢边框。
+  `GlassPanel` 的 `fill` / `border` / `radius` 都是 @property，运行时改完调 `repaint()` 即可换色
+  （列表行的「可进入 / 维护中 × 当前 / 非当前」四态就是这么做的）。
+- **选中 / 未选中两态的按钮用 `TabItem`**（#1586 举报的类别按钮）：`activeFill / activeText / idleFill /
+  idleText / idleBorder / radius / fontSize` 全部序列化，运行时 `setActive(bool)`。它自带 `onTap`
+  （同 `ToneButton.onTap`）。守点要断言**两态配色确实不同**（抄成同一份 = 选中态没有视觉反馈）。
 - 按钮一律用 `ToneButton` 组件 + `button.onTap(handler, target)`：`onTap` 里显式
   `blockClickThrough`（幂等）再听 `TOUCH_END`。**别直接写 `x.node.on(TOUCH_END)`** ——
   静态审计 `audit-ui-click-through` 看不到 prefab 节点上的登记，会判成「会穿透」。
@@ -478,6 +486,12 @@ close() {
   `blockClickThrough` 放 Body 的 `onLoad`（prefab 里放不了代码，漏了区内点击会穿透到世界）。
 - prefab 里刻意隐藏的静态件（比如编辑器里与示意内容重叠的「你在」条）：prefab 存 inactive，
   运行时 `onLoad` 显形，并在注释里写清为什么。
+- **`EditBox` 不进 prefab**（#1586 举报的补充说明）：3.x 的 EditBox 由引擎自建 `TEXT_LABEL` /
+  `PLACEHOLDER_LABEL`，Web 端还有 DOM 覆盖层的既有坑（`UiHelper.keepLabelVisibleWhileEditing`）。
+  prefab 只给一个同尺寸的槽位节点，运行时 `UiHelper.createInputBox(...)` 建进去（同一个工厂 = 观感零变化）。
+- **两条路径共用一段填充循环**（#1586 选服 / 选线 `fillRows`、#1582 传送官 `fillContent`）：
+  把「行怎么造、点击怎么接」抽成生产方（`makeRow`），遍历 / 状态判断只写一份 —— 否则 prefab 与
+  legacy 各写一遍，改一处漏一处。行对象按小接口收口（`{ node, setName, paint, addTag, onTap }`）。
 - 弹窗 `mount()` / `create()` 里 `instantiate` + `getComponent` + `isComplete`，
   失败 `console.warn`（前缀 `[xxx]`）后走 `buildLegacy` / `createLegacy`。
 - **`class Xxx extends Node` 的弹窗要改门面**再 prefab 化（#1582 `HoverTipDialog`）：
@@ -489,8 +503,8 @@ close() {
   （`PrefabBuilder` 自动接 `_children` / `_components`，并自带 dangling / 唯一宿主 / 根排第一的自检；
   新生成器直接 require 它，别再抄一份内联版）。现成的便利方法：
   `TOKENS`（令牌镜像，**别在生成器里再抄一遍配色**）/ `shellPreview` / `glassPanel` /
-  `roundRect` / `fillRect` / `vectorPlate` / `toneButton` / `layout`（含 `type: "grid"`）/ `scrollView` /
-  `compIdOf`（**`@property({type: Label})` 要给组件 id，给节点 id 编辑器里显示 Type Error**）。
+  `roundRect` / `fillRect` / `vectorPlate` / `toneButton` / `tabItem` / `layout`（含 `type: "grid"`）/
+  `scrollView` / `compIdOf`（**`@property({type: Label})` 要给组件 id，给节点 id 编辑器里显示 Type Error**）。
 - 守点（`client/tools/test-*-prefab.cjs`）：根节点是数组第一个 `cc.Node`、`cc.Prefab.data` 与所有
   `PrefabInfo.root` 指向它、节点 `_prefab` / 组件 `__prefab` 唯一宿主、第一个子节点是
   `editor_preview`（壳内本体）或遮罩（整块弹窗）、契约节点名（configs 里的 `xxxPrefab.nodes`
@@ -498,7 +512,8 @@ close() {
 
 已完成：`NpcDialog` / `MapPreviewDialog` / `RoleInfoDialog` / `WardrobeFrame` / `LeaderboardFrame`+
 `LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
-`SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog`。
+`SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` /
+`ReportDialog`。
 其余弹窗的分批清单见 issue #1573。
 
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
