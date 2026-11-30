@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { DropEntry, DropTable, MonsterDropSummary } from "../../api";
 import { EntityImage } from "../entity/EntityImage";
 import { EntityPickButton } from "../entity/EntityPickButton";
 import { EntityPicker } from "../entity/EntityPicker";
-import { dropItemOptions, entityImage, entityLabel } from "../entity/catalog";
+import { entityImage, entityLabel, useDropItemOptions } from "../entity/catalog";
 import { Button, Field, Input } from "../ui";
 
 /**
@@ -133,8 +133,9 @@ export function entryErrors(drafts: EntryDraft[]): string[] {
  * 清空走兜底，走弹窗里「清空（走兜底）」那个模式，不在这里。
  */
 export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onChange: (next: EntryDraft[]) => void }) {
-  // 2200 多条的清单由 catalog 缓存；掉落口径的过滤（去变体）也只算一次
-  const itemOptions = useMemo(() => dropItemOptions(), []);
+  // 2200 多条的清单由 catalog 缓存（按字典版本作废）；这里订阅版本号，
+  // 别用 `useMemo(..., [])` 把首渲时的空清单锁死（#1555）
+  const itemOptions = useDropItemOptions();
   const [bulkOpen, setBulkOpen] = useState(false);
 
   const update = (index: number, patch: Partial<EntryDraft>) => {

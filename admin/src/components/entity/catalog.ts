@@ -441,14 +441,30 @@ export function groupNames(options: EntityOption[]): string[] {
  * 判据用 `equipmentBaseId`（基础件返回自身，变体返回它的基础件，非装备返回空）。
  */
 let dropItemCache: EntityOption[] | null = null;
+/** 上次建缓存时的字典版本（#1555：与 `entityOptions` 同一口径，字典落地要作废重建） */
+let dropItemCacheVersion = -1;
 
 export function dropItemOptions(): EntityOption[] {
-  if (dropItemCache) return dropItemCache;
+  // 字典没到时算出的清单往往是**空的**，不能让它留到字典落地之后（#1555）
+  const version = gameDataVersion();
+  if (dropItemCache && version === dropItemCacheVersion) return dropItemCache;
   dropItemCache = entityOptions("item").filter((option) => {
     const base = equipmentBaseId(option.id);
     return !base || base === option.id;
   });
+  dropItemCacheVersion = version;
   return dropItemCache;
+}
+
+/**
+ * React 侧取掉落候选（#1555）：订阅字典版本，落地即重算
+ *
+ * 与 `useEntityOptions` 同一条理由 —— 组件里 `useMemo(() => dropItemOptions(), [])`
+ * 会把首渲时的空清单锁死，字典到了下拉还是空的。
+ */
+export function useDropItemOptions(): EntityOption[] {
+  useSyncExternalStore(subscribeGameData, gameDataVersion);
+  return dropItemOptions();
 }
 
 /** 关键字 + 分组过滤（关键字对 id / 名字 / 副标题都匹配） */
