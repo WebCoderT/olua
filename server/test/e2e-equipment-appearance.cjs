@@ -180,11 +180,22 @@ function checkEmpty(label, result) {
     const saved = await api("PATCH", "admin/equipment-borders", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { assignments: [], customs: [], items: [{ key: "border-30135", name: "第一张框" }] },
+      body: { assignments: [], customs: [], items: [{ key: "border-30135" }] },
     });
     check(saved.code === 0, "空 assignments 允许保存（这半边还没配，不该被「缺 15 个组合」拦）", `${saved.status}/${saved.message}`);
-    check(saved.data && saved.data.items && saved.data.items.length === 1 && saved.data.items[0].name === "第一张框", "保存后回读清单 1 条（别名一起落库）", JSON.stringify(saved.data && saved.data.items));
+    check(saved.data && saved.data.items && saved.data.items.length === 1 && saved.data.items[0].key === "border-30135", "保存后回读清单 1 条", JSON.stringify(saved.data && saved.data.items));
     check(saved.data && Array.isArray(saved.data.assignments) && saved.data.assignments.length === 0, "回读 assignments 仍是空（没替人补出厂映射）", JSON.stringify(saved.data && saved.data.assignments));
+
+    // #1619：别名 / 分组已从契约里删掉 —— 老调用方仍带这两个字段时 whitelist 静默丢弃（不 400），
+    // 回读也不再返回它们（老库 JSON 里残留的同名字段同样被忽略）
+    const legacyLabels = await api("PATCH", "admin/equipment-borders", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { assignments: [], customs: [], items: [{ key: "border-30135", name: "旧别名", group: "旧分组" }] },
+    });
+    const legacyItem = legacyLabels.data && legacyLabels.data.items && legacyLabels.data.items[0];
+    check(legacyLabels.code === 0, "老调用方带 name / group 仍能保存（whitelist 静默丢弃）", `${legacyLabels.status}/${legacyLabels.message}`);
+    check(!!legacyItem && legacyItem.key === "border-30135" && !("name" in legacyItem) && !("group" in legacyItem), "清单条目不再返回 name / group", JSON.stringify(legacyItem));
 
     const border1 = await api("GET", "admin/equipment-borders", { token: adminToken, zoneId: ADMIN_ZONE });
     check(border1.data && border1.data.items && border1.data.items.length === 1, "刷新后清单还在（仓储 upsert / UPDATE 都走得通）", JSON.stringify(border1.data && border1.data.items));
