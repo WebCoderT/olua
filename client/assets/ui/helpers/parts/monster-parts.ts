@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, BoxCollider2D, Color, Graphics, Node, PolygonCollider2D, Size, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, Node, PolygonCollider2D, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { debugConfig } from "../../../configs/debug";
@@ -163,6 +163,9 @@ export function showColliderRange(node: Node, name?: string, kind: ColliderRange
     // #1190：碰撞多边形（PolygonCollider2D）优先 —— 顶点是相对量，按顶点画多边形轮廓
     const polygon = node.getComponent(PolygonCollider2D);
     if (polygon) return drawPolygonRange(node, polygon.points, color, name ?? node.name);
+    // #1583：角色的碰撞体是圆（圆也有 offset，位置按 offset 摆）
+    const circle = node.getComponent(CircleCollider2D);
+    if (circle) return drawCircleRange(node, circle.radius, circle.offset, color, name ?? node.name);
     const collider = node.getComponent(BoxCollider2D);
     if (!collider) return null;
     return drawRange(node, collider.size, collider.offset, color, name ?? node.name);
@@ -266,6 +269,45 @@ export function drawPolygonRange(node: Node, points: Vec2[], color: Color, label
     return view;
   }
 
+
+
+  /**
+   * 绘制圆形碰撞范围（#1583：`showColliderRange` 的圆形分支用）
+   *
+   * 与 `drawRange` 同一套样式，差别只在形状：Graphics 按 `radius` 画圆、圆心按 `offset` 摆；
+   * 名称标注成 `r=18` 而不是宽高比 —— 圆只有一个数。
+   * @param node 已挂载 CircleCollider2D 的节点
+   * @param radius 碰撞圆半径（节点空间）
+   * @param offset 圆心相对节点原点的偏移
+   * @param color 范围框与名称颜色
+   * @param label 名称（空串则只画范围框）
+   */
+export function drawCircleRange(node: Node, radius: number, offset: Vec2, color: Color, label: string) {
+    if (radius <= 0) return null;
+    const graphics = node.addComponent(Graphics);
+    graphics.lineWidth = rangeStyle.lineWidth;
+    graphics.strokeColor = color;
+    graphics.fillColor = new Color(color.r, color.g, color.b, rangeStyle.fillAlpha);
+    graphics.circle(offset.x, offset.y, radius);
+    graphics.fill();
+    graphics.stroke();
+
+    const view = UiHelper.createGroupNode("collider_range_view", offset);
+    node.addChild(view);
+    LayerManager.setNodeToLayer(view, node.layer);
+    if (label)
+      view.addChild(
+        UiHelper.createLabel(
+          "collider_range_name",
+          `${label} r=${Math.round(radius)}`,
+          color,
+          rangeStyle.nameFontSize,
+          new Vec2(),
+          rangeStyle.nameSize,
+        ),
+      );
+    return view;
+  }
 
 
   /** 创建怪物头像（左侧，取怪物图标；位置与尺寸见 hudLayout.monsterInfoPanel.avatar） */

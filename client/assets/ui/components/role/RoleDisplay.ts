@@ -1,4 +1,4 @@
-import { BoxCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, UITransform, Vec2, Vec3 } from "cc";
+import { CircleCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, UITransform, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
@@ -145,14 +145,14 @@ export default class RoleDisplay extends Node {
     this.addChild(this.head);
   }
 
-  /** 增加碰撞 */
+  /** 增加碰撞（#1583：圆，形状理由见 `roleBody` 的注释） */
   private addRigid() {
     const rigidBody = this.addComponent(RigidBody2D);
     rigidBody.gravityScale = roleRigid.gravityScale;
     rigidBody.fixedRotation = roleRigid.fixedRotation;
-    const boxCollider = this.addComponent(BoxCollider2D);
-    boxCollider.size = roleBody.colliderSize;
-    boxCollider.offset = roleBody.colliderOffset;
+    const collider = this.addComponent(CircleCollider2D);
+    collider.radius = roleBody.colliderRadius;
+    collider.offset = roleBody.colliderOffset;
     // 碰撞范围显示（调试用，全部碰撞体共用一套开关；角色自身用另一种配色区分于静态障碍）
     GameUiHelper.showColliderRange(this as Node, this.role.name, "role");
   }
