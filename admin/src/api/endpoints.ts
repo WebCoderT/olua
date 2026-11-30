@@ -1367,7 +1367,7 @@ export const moneyItemsApi = {
   /**
    * 新建货币物品（一种货币的一档面值）（POST /admin/money-items）
    *
-   * **只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/bind-gold-100`）。
+   * **只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。
    *
    * 权限点：gameConfig:write
    */
