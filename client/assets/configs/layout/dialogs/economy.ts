@@ -179,6 +179,57 @@ export const autoUseDialogLayout = {
 
 //#endregion
 
+//#region 背包 / 自动回收两窗 prefab 节点契约（#1599 批 3b）
+
+/**
+ * 背包弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；格子网格是数据驱动的（7 行 × 11 列来自 bagGridLayout），不在契约里。
+ * 页脚在本窗是**实体**（`bag_foot` + `DialogFoot` 组件：Rule / Left / Right），不走 openFrame 的 foot。
+ */
+export const bagDialogPrefab = {
+  name: "BagDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 7×11 格子示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 网格挂载槽位（(0,0)；BagGridView 自己带 (0,6) 的行列偏移，槽位不能重复） */
+    gridSlot: "bag_grid_slot",
+    tidyButton: "bag_tidy_button",
+    autoRecycleButton: "bag_auto_recycle_button",
+    autoUseButton: "bag_auto_use_button",
+    discardButton: "bag_discard_button",
+    countLabel: "bag_count_label",
+    countHint: "bag_count_hint",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "bag_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+/**
+ * 自动回收弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`（`AutoRecycleBody` 承载引用）；
+ * 部位 × 等级段的勾选清单是数据驱动的，底部「自动回收」开关是运行时 CheckRow，都不在契约里。
+ */
+export const autoRecycleDialogPrefab = {
+  name: "AutoRecycleDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 勾选清单示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    hint: "auto_recycle_dialog_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "auto_recycle_list",
+    content: "auto_recycle_list_content",
+    recycleButton: "auto_recycle_now_button",
+  },
+};
+
+//#endregion
+
 //#region 背包两窗 prefab 节点契约（#1593 批 3a）
 
 /**

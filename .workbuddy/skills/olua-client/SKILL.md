@@ -427,7 +427,7 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593）
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599）
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
 
@@ -493,6 +493,10 @@ close() {
   运行时也不会多出一层。
 - **滚动内容必须挂在 `content` 上，不是视口**（#1593 仓库）：`ScrollView` 只滚 `_content`，挂在视口上的
   网格会一动不动、还只能看到视口那几行。两件套一起给：`scroll`（拦穿透）+ `content`（挂数据）。
+- **不是每个弹窗都有滚动区**（#1599 背包）：7 行 × 11 列正好一屏，别为套模板硬加 `ScrollView`。
+  这类窗给一个**挂载槽位**就行；**槽位必须 (0,0)** —— `BagGridView` 在构造函数里自己
+  `applyColumnStyle(..., bagGridLayout.position)` 把位置设成 (0,6)，槽位再摆 (0,6) 就叠两次偏移
+  （守点里可以直接断言槽位 y === 0，并且「背包 prefab 不该有 ScrollView」）。
 - prefab 里刻意隐藏的静态件（比如编辑器里与示意内容重叠的「你在」条）：prefab 存 inactive，
   运行时 `onLoad` 显形，并在注释里写清为什么。
 - **`EditBox` 不进 prefab**（#1586 举报的补充说明）：3.x 的 EditBox 由引擎自建 `TEXT_LABEL` /
@@ -503,6 +507,14 @@ close() {
   legacy 各写一遍，改一处漏一处。行对象按小接口收口（`{ node, setName, paint, addTag, onTap }`）。
 - 弹窗 `mount()` / `create()` 里 `instantiate` + `getComponent` + `isComplete`，
   失败 `console.warn`（前缀 `[xxx]`）后走 `buildLegacy` / `createLegacy`。
+- **prefab 化之后别再 `dialog.getChildByName(...)` 取内容**（#1599 自动回收）：prefab 根是弹窗的
+  子节点，里面的滚动区 / 内容容器**不是弹窗的直属子节点**，按名字取会拿到 null（而且只在 prefab
+  路径失效，手拼路径照常 —— 最难查的那类）。做法：`build()` 里把 Body 的引用记到字段
+  （`this.listContent = view.content`），两条路径共用同一个字段。
+- **改按钮文案要认按钮的形态**（#1599）：prefab 路径的按钮是 `ToneButton`（label 子件叫
+  `ButtonLabel`，只能 `tone.setText(...)`）；手拼路径是旧工厂（label 子件叫 `<按钮名>_label`）。
+  两套子件名不一样，别用一个「按名字找子件」的 helper 混着用 —— 抽一个 `setXxxText(text)`
+  在内部按 `prefabTone` 是否存在分流。
 - **`class Xxx extends Node` 的弹窗要改门面**再 prefab 化（#1582 `HoverTipDialog`）：
   prefab 实例化出来的是 `Node`，内容挂在它上面的组件里，类继承拿不到那个实例。门面持有
   `readonly node` + Body 组件，对外保留原来的方法（`placeByAnchor` / `updateDynamicText` /
@@ -522,7 +534,8 @@ close() {
 已完成：`NpcDialog` / `MapPreviewDialog` / `RoleInfoDialog` / `WardrobeFrame` / `LeaderboardFrame`+
 `LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
 `SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` /
-`ReportDialog`。
+`ReportDialog` / `SkillListDialog` / `SkillShortcutSettingDialog` / `AutoUseDialog` / `WarehouseDialog` /
+`BagDialog` / `FashionDialog` / `AutoRecycleDialog`。
 其余弹窗的分批清单见 issue #1573。
 
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
