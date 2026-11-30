@@ -29,6 +29,8 @@
 - 刷怪区刷新按 `nextRefreshAt` epoch 网格 + `randomSpawnCount`；`min = max` 合法，启动期不许改 `min`。
 - 地图碰撞只认 tile 格子（索引可为负）；跨进程指令落表 + 轮询；管理端不直接改内存。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries` · `audit-admin-ui`（七条）。
+- 成长线等级号手填（#1643）：新建一律 `max(upgrade_order)+1` 进链（称号仅 `upgrade` 渠道，战魂全量），顺序与等级号解耦；删行只删配置不碰存档，要在确认框写明善后。
+- 递归 `readdirSync({withFileTypes,recursive})` 的 `Dirent.name` **只有文件名**、目录在 `parentPath` 上：扫盘 key 一律 `path.relative(root, path.join(parentPath,name))`，否则子目录被压平且不报错。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` 会静默放行 → 穿怪）。
@@ -41,13 +43,15 @@
 - **全局字体**：资源名固定 `font/global`（#1641，角色名不是文件名）—— 换字体只覆盖 `resources/font/global.ttf`，不改代码 / meta；字体已入库（`.gitignore` 只放行 `resources/font/`）。改 `defaultFont` 只是第一步：prefab Label 全是系统字体（`_font: null`），必须在 `LayerManager` 子节点监听 + `Login`/`RoleSelector`/`Loading` 三场景 + `createLabel` 三处注入，否则是「弹窗字变了、HUD 没变」的假全局；换字体必查缺字（只扫字符串字面量，注释不算）。#1636
 
 ## 仓库与远端
-- 本机实测（2026-11-30）：`origin` 当前只配 Gitee；`git@github.com:WebCoderT/olua.git` 与 `git@gitee.com:putiwan/olua.git` 两处 SSH 均可拉取 + 推送（dry-run 通过）。Gitee 只读镜像已删，别加回来。
+- 本机实测（2026-12-01）：`origin` = fetch `git@github.com:WebCoderT/olua.git`、push `git@gitee.com:putiwan/olua.git`（推 origin = 推 Gitee，别想当然）；另有 `gitee` remote。
+- GitHub SSH 22 不通 → 推 GitHub 用 `https://github.com/WebCoderT/olua.git`；推 Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee <branch>`（https 会要用户名）。Gitee 只读镜像已删，别加回来。
 - 合并 PR 后补推两侧；`--delete-branch` 不删 Gitee 分支；一致性用 `ls-remote` 核对，别用 `--mirror`。
 
 ## 素材 / 部署 / admin（全量 → `skills/olua-deploy`、`skills/olua-admin-ui`）
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs.cjs`；border/bg 的 key 就是资源名；装备素材按部位分树。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板渲染在服务器做。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器必须 `select-none`。
+- admin 的 `gameData` 是登录时快照：写完配置行必须 `refreshGameData()`；档位选项按「表里真实有的等级」列（`growthLevels`，别用 `1..行数`）。
 - 整边替换页新增即落库；对齐工作台装备清单读 `equipments`；边框/背景清单只有 key + effect，无别名/分组。
 
 ## 口径与登记
