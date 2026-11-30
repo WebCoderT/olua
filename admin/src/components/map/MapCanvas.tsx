@@ -3,7 +3,7 @@ import { monsterInfo, mapPreview, mapPreviewDir } from "../../api";
 import type { MapDetail, MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 import { gameResUrl } from "../GameImage";
 import { overflowText } from "./bounds";
-import { parseCell, rectBetween, rectCellCount, type CellRect, type CellSet } from "./collisionGrid";
+import { parseCell, rectBetween, type CellRect, type CellSet } from "./collisionGrid";
 
 /**
  * 地图可视化（预览图 + SVG 叠加层 + **在图上改点位**）
@@ -437,7 +437,7 @@ export function MapCanvas({
   }, [editing]);
 
   const draftBox = draft ? normalizeBox(draft) : null;
-  /** 正在拖的格子片（collision 模式）：像素框 + 格数，松手即提交 */
+  /** 正在拖的格子片（collision 模式）：像素框，松手即提交（不写字，见渲染处 #1579） */
   const gridPreview = gridDraft
     ? (() => {
         const rect = rectBetween(gridDraft.from, gridDraft.at, gridSpec);
@@ -446,7 +446,6 @@ export function MapCanvas({
           y: rect.r0 * gridSpec.tileH,
           w: (rect.c1 - rect.c0 + 1) * gridSpec.tileW,
           h: (rect.r1 - rect.r0 + 1) * gridSpec.tileH,
-          cells: rectCellCount(rect),
           erase: gridDraft.erase,
         };
       })()
@@ -644,7 +643,9 @@ export function MapCanvas({
 
   return (
     <div
-      className="relative mx-auto w-full overflow-hidden rounded-xl border border-line bg-surface-0"
+      // `select-none`（#1579）：画布上的一切拖动都是「画」，不是选字。缺了它，桌面 Chrome
+      // 按下就发 `selectstart` 进文本选择（I 型光标 + 选区高亮），手感跟「拖不动」一样。
+      className="relative mx-auto w-full select-none overflow-hidden rounded-xl border border-line bg-surface-0"
       // 宽度占满容器（#1464）：图是正方形、宽度即高度 —— 画布大一点，拖框 / 点绘
       // 的可视面积就大一点；放大弹窗传 min(100%, 72vh)，那里按视口高度限。
       style={{ aspectRatio: `${ratio}`, maxWidth }}
@@ -971,7 +972,10 @@ export function MapCanvas({
         ) : null}
 
         {/* 刷格子预览（collision 模式）：涂 = 火色实线框，擦 = 虚线框 + 浅色挖空。
-            涂的预览填 0.45（正式落地是 0.56）：差太多会「拖的时候淡、松手变深」，看着像没生效 */}
+            涂的预览填 0.45（正式落地是 0.56）：差太多会「拖的时候淡、松手变深」，看着像没生效。
+            **不写字**（#1579）：原来在框中心打一行「涂挡 N 格」，它正好跟着光标走 —— 桌面 Chrome
+            按下就会出现 `selectstart`，指针一路压着这行 SVG text，手感变成「拖不动」。
+            格数在松手后的工具栏「已涂 N 格」里看，拖的过程中不需要知道。 */}
         {gridPreview ? (
           <g pointerEvents="none">
             <rect
@@ -986,18 +990,6 @@ export function MapCanvas({
               strokeDasharray={`${labelSize * 0.35} ${labelSize * 0.25}`}
               vectorEffect="non-scaling-stroke"
             />
-            <text
-              x={gridPreview.x + gridPreview.w / 2}
-              y={gridPreview.y + gridPreview.h / 2 + labelSize / 3}
-              textAnchor="middle"
-              fontSize={labelSize}
-              fill="var(--color-ink-1)"
-              stroke="var(--color-surface-0)"
-              strokeWidth={labelSize / 22}
-              paintOrder="stroke"
-            >
-              {`${gridPreview.erase ? "擦除" : "涂挡"} ${gridPreview.cells} 格`}
-            </text>
           </g>
         ) : null}
 
