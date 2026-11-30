@@ -1,3 +1,5 @@
+import { native, sys } from "cc";
+import { NATIVE_CA_PEM } from "../../../configs/native-ca";
 import { networkConfig } from "../../../configs/network";
 import { getText } from "../../../configs/texts";
 import { ApiRoutes } from "./ApiRoutes";
@@ -8,6 +10,24 @@ import CombatChannel from "./CombatChannel";
 import NetDiagnostics from "./NetDiagnostics";
 import ServerClock from "./ServerClock";
 import Session from "./Session";
+
+/**
+ * 原生包（Windows 等）的 WebSocket 走 Cocos 的 libwebsockets + OpenSSL 自行校验证书，
+ * 不像浏览器那样读系统证书库；不传 CA 就会在建连阶段 certificate verify failed，
+ * 表现成「连接出错 / connection error」并无限重连。
+ *
+ * 引擎 JSB 的 WebSocket 构造函数第三个参数接受一个 CA 文件路径
+ * （见 jsb_websocket.cpp：new WebSocket(url, protocols, caFilePath)），web 端会忽略它。
+ * 证书以字符串常量随 bundle 走，运行时落到可写目录，避免 resources 文件被按 uuid 重命名。
+ */
+function nativeCaFilePath(): string {
+  if (!sys.isNative) return "";
+  const path = `${native.fileUtils.getWritablePath()}ca-bundle.crt`;
+  if (!native.fileUtils.isFileExist(path)) {
+    native.fileUtils.writeStringToFile(NATIVE_CA_PEM, path);
+  }
+  return path;
+}
 
 /**
  * 实时通道的客户端一半（服务端那一半见 `server/src/modules/realtime`，验收在 #33）
@@ -275,7 +295,13 @@ export default class RealtimeClient {
     this.log(getText("realtime_log_connecting", { url }));
     let socket: WebSocket;
     try {
-      socket = new WebSocket(url);
+      // DOM 的类型定义只声明 1~2 个参数，Cocos 的 JSB 实现多了第三个 caFilePath（web 会忽略）
+      const WsWithCa = WebSocket as unknown as new (
+        url: string,
+        protocols?: string | string[],
+        caFilePath?: string,
+      ) => WebSocket;
+      socket = new WsWithCa(url, [], nativeCaFilePath());
     } catch (error) {
       // 地址拼不出来 / 环境没有 WebSocket（原生包没勾 WebSocket 模块就是在这里炸）：
       // 按网络抖动处理，退避之后再试

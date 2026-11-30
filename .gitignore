@@ -5,7 +5,12 @@
 client/library/
 client/temp/
 client/local/
-client/build/
+client/build/*
+!client/build/installer/
+client/build/installer/*
+!client/build/installer/installer.iss
+!client/build/installer/ChineseSimplified.isl
+client/build/installer/*.exe
 client/profiles/
 client/native
 #//////////////////////////
@@ -25,6 +30,10 @@ node_modules/
 
 # 客户端素材（体积大、不进版本库；删前必备份）
 client/assets/resources/
+
+# 原生包 wss 根证书：按约定不入库（本机专属），打包脚本会在缺失时告警
+client/assets/configs/native-ca.ts
+client/assets/configs/native-ca.ts.meta
 
 # 通用 NPC 对话 prefab 是代码资产（要在编辑器里可视化改版式），放 ui/prefabs 正常入库；
 # #1348 起不再借 resources 的白名单特例，resources 目录整体忽略
