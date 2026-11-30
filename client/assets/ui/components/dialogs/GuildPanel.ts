@@ -1,4 +1,4 @@
-import { Color, EditBox, Graphics, isValid, Node, ScrollView, Vec2 } from "cc";
+import { Color, EditBox, Graphics, instantiate, isValid, Node, ScrollView, UITransform, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import SocialStore from "../../core/SocialStore";
@@ -12,6 +12,7 @@ import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { createListEmpty } from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
+import GuildBody from "./GuildBody";
 
 /**
  * 帮会页（#388，社交弹窗「帮会」页；#389 起由 SocialDialog 内嵌，自己不再开弹窗）
@@ -37,8 +38,13 @@ import ConfirmDialog from "./ConfirmDialog";
  * 走 reload() 重新拉一次。
  */
 export default class GuildPanel {
-  /** 内容容器（由 SocialDialog 提供；每次 render 整块重建，见类注释） */
+  /** 内容容器（由 SocialDialog 提供；legacy 路径每次 render 整块重建，见类注释） */
   private body: Node | null = null;
+  /** prefab 本体（注入成功且引用齐全时非空；缺件时保持 null 走旧路径） */
+  private view: GuildBody | null = null;
+  /** prefab 路径的两个输入框（建在槽位里；legacy 路径每次 render 现建） */
+  private nameInput: Node | null = null;
+  private noticeInput: Node | null = null;
   /** 当前帮会（null = 未加入） */
   private myGuild: MyGuild | null = null;
   /** 未加入时看到的全部帮会 */
@@ -53,11 +59,13 @@ export default class GuildPanel {
   /**
    * 挂到社交弹窗的「帮会」页上并拉一次状态
    *
-   * 容器由弹窗提供（切页时清空重挂），页面自己不开弹窗 —— 四个页签共用一个弹窗框，
-   * 关窗 / 切页的销毁由弹窗统一负责。
+   * 容器由弹窗提供（切页时清空重挂），页面自己不开弹窗 —— 五个页签共用一个弹窗框，
+   * 关窗 / 切页的销毁由弹窗统一负责。prefab 路径在这里把自己那份本体实例化进容器，
+   * 缺件（未注入 / 引用不全）就退回代码手拼。
    */
   mount(parent: Node) {
     this.body = parent;
+    this.mountPrefab(parent);
     void this.reload();
   }
 
@@ -65,6 +73,51 @@ export default class GuildPanel {
   unmount() {
     this.closeConfirm();
     this.body = null;
+    this.view = null;
+    this.nameInput = null;
+    this.noticeInput = null;
+  }
+
+  /**
+   * 挂本体 prefab（#1620 批 4c）
+   *
+   * prefab 里两形态的容器、文案行、三块滚动视口、输入槽、底部退出 / 解散键都是实体节点，
+   * 这里只做三件事：建两个输入框进槽位、把键接到方法上、记住引用。缺件一律返回 false。
+   */
+  private mountPrefab(parent: Node): boolean {
+    const prefab = GuildBody.getPrefab();
+    if (!prefab) {
+      console.warn("GuildPanel: guildPanelPrefab 未注入（Game.guildPanelPrefab），退回代码手拼（#1620）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(GuildBody);
+    if (!view || !view.isComplete()) {
+      console.warn("GuildPanel: prefab @property 引用不全，退回代码手拼（#1620）");
+      node.destroy();
+      return false;
+    }
+    parent.addChild(node);
+    this.view = view;
+    // 输入框建进槽位（EditBox 烘不进 prefab：引擎自建 Label + DOM 覆盖层会叠出两份文字）
+    this.nameInput = this.mountInput(view.nameSlot!, "guild_name_input", layout.guest.nameInput.placeholder, layout.guest.nameInput.size);
+    this.noticeInput = this.mountInput(view.noticeSlot!, "guild_notice_input", layout.member.noticeInput.placeholder, layout.member.noticeInput.size);
+    const nameBox = this.nameInput.getComponent(EditBox);
+    if (nameBox) nameBox.maxLength = guildRules.nameMax;
+    view.createButton?.onTap(() => this.submitCreate(), this);
+    view.saveButton?.onTap(() => this.submitNotice(), this);
+    view.leaveButton?.onTap(() => this.askLeaveCurrent(), this);
+    view.disbandButton?.onTap(() => this.askDisbandCurrent(), this);
+    return true;
+  }
+
+  /** 把输入框建进槽位（尺寸取槽位的 UITransform，位置归槽位） */
+  private mountInput(slot: Node, name: string, placeholder: string, fallback: Vec2): Node {
+    clearChildren(slot);
+    const size = slot.getComponent(UITransform)?.contentSize;
+    const input = UiHelper.createInputBox(name, placeholder, new Vec2(), size ? new Vec2(size.width, size.height) : fallback);
+    slot.addChild(input);
+    return input;
   }
 
   /**
@@ -87,12 +140,13 @@ export default class GuildPanel {
     }
   }
 
-  /** 按当前状态重画整个弹窗内容 */
+  /** 按当前状态重画整个页面（prefab 路径只重建行与文案，静态件留在原地） */
   private render() {
     const body = this.body;
     if (!body || !isValid(body)) return;
-    clearChildren(body);
     this.applyLabels.clear();
+    if (this.view) this.view.showForm(!!this.myGuild);
+    else clearChildren(body);
     if (this.myGuild) this.renderMember(this.myGuild);
     else this.renderGuest();
   }
@@ -101,23 +155,40 @@ export default class GuildPanel {
 
   /** 未加入帮会时的形态：创建表单 + 全部帮会 */
   private renderGuest() {
-    const body = this.body;
-    if (!body) return;
-    const guest = layout.guest;
     const texts = layout.texts;
     // 建帮门槛（#872）：等级 / 花费随运营配置（`guildRules` 由快照覆写），都为 0 就说原来那句 ——
     // 有门槛时必须提前说，否则玩家点「创建帮会」才被告知「等级不够」，那一下像按钮坏了
     const requirement = this.createRequirementText();
-    body.addChild(
-      UiHelper.createLabel(
-        "guild_guest_hint",
-        requirement ? this.text(texts.guestHintWithCost, { need: requirement }) : texts.guestHint,
-        guest.hint.color,
-        guest.hint.fontSize,
-        guest.hint.position,
-        guest.hint.size,
-      ),
-    );
+    const hint = requirement ? this.text(texts.guestHintWithCost, { need: requirement }) : texts.guestHint;
+    // 全部帮会（人数降序由服务端排好）。标题前挂区名（#962）：帮会是**按区**的，
+    // 不写区名会让人以为「全部帮会」是全服的总数
+    const zone = ZoneStore.currentName();
+    const title = `${zone ? getText("zone_title_prefix", { zone }) : ""}${this.text(texts.listTitle, { count: this.guilds.length })}`;
+    const content = this.guestContent(hint, title);
+    if (!content) return;
+    clearChildren(content);
+    if (this.guilds.length === 0) {
+      content.addChild(this.createEmptyLabel("guild_list_empty", texts.listEmpty));
+      return;
+    }
+    this.guilds.forEach((guild) => content.addChild(this.createGuildRow(guild)));
+  }
+
+  /**
+   * 未加入页的静态件
+   *
+   * prefab 路径：写提示与标题、返回实体 content（输入框与「创建帮会」在 `mountPrefab` 里接好线）；
+   * legacy 路径：现建提示 / 输入框 / 中键 / 标题 / 滚动区，返回新建的 content。
+   */
+  private guestContent(hint: string, listTitleText: string): Node | null {
+    if (this.view) {
+      this.view.setGuestTexts(hint, listTitleText);
+      return this.view.listContent;
+    }
+    const body = this.body;
+    if (!body) return null;
+    const guest = layout.guest;
+    body.addChild(UiHelper.createLabel("guild_guest_hint", hint, guest.hint.color, guest.hint.fontSize, guest.hint.position, guest.hint.size));
     // 创建：输入框 + 按钮。长度先按客户端镜像挡一道（guildRules），真判定在服务端
     const nameInput = UiHelper.createInputBox("guild_name_input", guest.nameInput.placeholder, guest.nameInput.position, guest.nameInput.size);
     const nameBox = nameInput.getComponent(EditBox);
@@ -126,28 +197,12 @@ export default class GuildPanel {
     const createButton = GameUiHelper.createMiddleButton(guest.createButton.name, guest.createButton.text, guest.createButton.position);
     createButton.on(Node.EventType.TOUCH_END, () => void this.createGuild(nameInput), this);
     body.addChild(createButton);
-    // 全部帮会（人数降序由服务端排好）。标题前挂区名（#962）：帮会是**按区**的，
-    // 不写区名会让人以为「全部帮会」是全服的总数
-    const zone = ZoneStore.currentName();
     body.addChild(
-      UiHelper.createLabel(
-        "guild_list_title",
-        `${zone ? getText("zone_title_prefix", { zone }) : ""}${this.text(texts.listTitle, { count: this.guilds.length })}`,
-        guest.listTitle.color,
-        guest.listTitle.fontSize,
-        guest.listTitle.position,
-        guest.listTitle.size,
-      ),
+      UiHelper.createLabel("guild_list_title", listTitleText, guest.listTitle.color, guest.listTitle.fontSize, guest.listTitle.position, guest.listTitle.size),
     );
     const list = GameUiHelper.createScrollView(guest.list.name, guest.list.position, guest.list.size);
     body.addChild(list);
-    const content = list.getComponent(ScrollView)?.content;
-    if (!content) return;
-    if (this.guilds.length === 0) {
-      content.addChild(this.createEmptyLabel("guild_list_empty", texts.listEmpty));
-      return;
-    }
-    this.guilds.forEach((guild) => content.addChild(this.createGuildRow(guild)));
+    return list.getComponent(ScrollView)?.content ?? null;
   }
 
   /** 帮会列表的一行：帮会名 / 帮主 / 人数 / 申请按钮 */
@@ -206,34 +261,59 @@ export default class GuildPanel {
 
   /** 已加入帮会时的形态 */
   private renderMember(guild: MyGuild) {
-    const body = this.body;
-    if (!body) return;
-    const member = layout.member;
     const texts = layout.texts;
-    body.addChild(
-      UiHelper.createLabel("guild_member_name", guild.name, member.header.color, member.header.fontSize, member.header.position, member.header.size),
-    );
-    body.addChild(
-      UiHelper.createLabel(
-        "guild_member_summary",
-        this.text(texts.summary, { count: guild.memberCount, limit: guild.memberLimit, rank: guild.myRankLabel }),
-        member.summary.color,
-        member.summary.fontSize,
-        member.summary.position,
-        member.summary.size,
-      ),
-    );
+    const frames = this.memberFrames(guild);
+    if (!frames) return;
+    const memberContent = frames.memberContent;
+    if (memberContent) {
+      clearChildren(memberContent);
+      if (guild.members.length === 0) memberContent.addChild(this.createEmptyLabel("guild_member_empty", texts.memberEmpty));
+      else guild.members.forEach((item) => memberContent.addChild(this.createMemberRow(item, guild)));
+    }
+    const applicantContent = frames.applicantContent;
+    if (applicantContent) {
+      clearChildren(applicantContent);
+      // 普通成员的 applicants 恒为空数组（服务端不下发），这里明说「看不到」而不是显示「没有申请」
+      if (!guild.canReview) applicantContent.addChild(this.createEmptyLabel("guild_applicant_locked", texts.applicantEmptyLocked));
+      else if (guild.applicants.length === 0) applicantContent.addChild(this.createEmptyLabel("guild_applicant_empty", texts.applicantEmpty));
+      else guild.applicants.forEach((item) => applicantContent.addChild(this.createApplicantRow(item)));
+    }
+  }
+
+  /**
+   * 已加入页的静态件
+   *
+   * prefab 路径：写六处文案、切「改公告」与「退出 / 解散」的显隐、返回两块实体 content；
+   * legacy 路径：现建同样那批节点。两条路返回同一形状 —— 行由 `renderMember` 统一填。
+   */
+  private memberFrames(guild: MyGuild): { memberContent: Node | null; applicantContent: Node | null } | null {
+    const texts = layout.texts;
+    const summary = this.text(texts.summary, { count: guild.memberCount, limit: guild.memberLimit, rank: guild.myRankLabel });
     // 公告：一行展示（长公告在下面的输入框里能看到全文 —— 输入框会带着现有公告）
+    const notice = guild.notice ? this.text(texts.noticePrefix, { notice: guild.notice }) : texts.noticeNone;
+    const memberTitle = this.text(texts.memberTitle, { count: guild.memberCount, limit: guild.memberLimit });
+    const applicantTitle = guild.canReview ? this.text(texts.applicantTitle, { count: guild.applicants.length }) : texts.applicantTitleLocked;
+    if (this.view) {
+      this.view.setMemberTexts(guild.name, summary, notice);
+      this.view.setMemberTitles(memberTitle, applicantTitle);
+      this.view.setNoticeEditorVisible(guild.canManage);
+      this.view.setFoot(guild.canDisband);
+      // 公告输入框带着现有公告：帮主打开就能在原句上改
+      const noticeBox = this.noticeInput?.getComponent(EditBox);
+      if (noticeBox) {
+        noticeBox.maxLength = guildRules.noticeMax;
+        noticeBox.string = guild.notice;
+      }
+      return { memberContent: this.view.memberContent, applicantContent: this.view.applicantContent };
+    }
+    const body = this.body;
+    if (!body) return null;
+    const member = layout.member;
+    body.addChild(UiHelper.createLabel("guild_member_name", guild.name, member.header.color, member.header.fontSize, member.header.position, member.header.size));
     body.addChild(
-      UiHelper.createLabel(
-        "guild_notice",
-        guild.notice ? this.text(texts.noticePrefix, { notice: guild.notice }) : texts.noticeNone,
-        member.notice.color,
-        member.notice.fontSize,
-        member.notice.position,
-        member.notice.size,
-      ),
+      UiHelper.createLabel("guild_member_summary", summary, member.summary.color, member.summary.fontSize, member.summary.position, member.summary.size),
     );
+    body.addChild(UiHelper.createLabel("guild_notice", notice, member.notice.color, member.notice.fontSize, member.notice.position, member.notice.size));
     // 改公告（帮主 / 副帮主才有输入框，普通成员连入口都看不到）
     if (guild.canManage) {
       const noticeInput = UiHelper.createInputBox(
@@ -252,29 +332,15 @@ export default class GuildPanel {
       saveButton.on(Node.EventType.TOUCH_END, () => void this.saveNotice(noticeInput), this);
       body.addChild(saveButton);
     }
-    // 成员名单
     body.addChild(
-      UiHelper.createLabel(
-        "guild_member_title",
-        this.text(texts.memberTitle, { count: guild.memberCount, limit: guild.memberLimit }),
-        member.memberTitle.color,
-        member.memberTitle.fontSize,
-        member.memberTitle.position,
-        member.memberTitle.size,
-      ),
+      UiHelper.createLabel("guild_member_title", memberTitle, member.memberTitle.color, member.memberTitle.fontSize, member.memberTitle.position, member.memberTitle.size),
     );
     const memberList = GameUiHelper.createScrollView(member.memberList.name, member.memberList.position, member.memberList.size);
     body.addChild(memberList);
-    const memberContent = memberList.getComponent(ScrollView)?.content;
-    if (memberContent) {
-      if (guild.members.length === 0) memberContent.addChild(this.createEmptyLabel("guild_member_empty", texts.memberEmpty));
-      else guild.members.forEach((item) => memberContent.addChild(this.createMemberRow(item, guild)));
-    }
-    // 待审批：普通成员的 applicants 恒为空数组（服务端不下发），这里明说「看不到」而不是显示「没有申请」
     body.addChild(
       UiHelper.createLabel(
         "guild_applicant_title",
-        guild.canReview ? this.text(texts.applicantTitle, { count: guild.applicants.length }) : texts.applicantTitleLocked,
+        applicantTitle,
         member.applicantTitle.color,
         member.applicantTitle.fontSize,
         member.applicantTitle.position,
@@ -283,12 +349,6 @@ export default class GuildPanel {
     );
     const applicantList = GameUiHelper.createScrollView(member.applicantList.name, member.applicantList.position, member.applicantList.size);
     body.addChild(applicantList);
-    const applicantContent = applicantList.getComponent(ScrollView)?.content;
-    if (applicantContent) {
-      if (!guild.canReview) applicantContent.addChild(this.createEmptyLabel("guild_applicant_locked", texts.applicantEmptyLocked));
-      else if (guild.applicants.length === 0) applicantContent.addChild(this.createEmptyLabel("guild_applicant_empty", texts.applicantEmpty));
-      else guild.applicants.forEach((item) => applicantContent.addChild(this.createApplicantRow(item)));
-    }
     // 退出 / 解散：恰好一个 —— 帮主只能解散（退出会被服务端拒 50106），成员只能退出。单个按钮居中摆
     const position = member.singleButtonPosition;
     if (guild.canDisband) {
@@ -300,6 +360,7 @@ export default class GuildPanel {
       leaveButton.on(Node.EventType.TOUCH_END, () => this.askLeave(guild), this);
       body.addChild(leaveButton);
     }
+    return { memberContent: memberList.getComponent(ScrollView)?.content ?? null, applicantContent: applicantList.getComponent(ScrollView)?.content ?? null };
   }
 
   /** 成员行：名字 / 等级 · 职位 / 转让 · 踢出（自己那一行描金边） */
@@ -565,6 +626,32 @@ export default class GuildPanel {
     } catch {
       // 同上
     }
+  }
+
+  //#endregion
+
+  //#region prefab 路径的按钮入口
+
+  /**
+   * prefab 路径下三个按钮的接线点（实体 `ToneButton` 只认无参回调）
+   *
+   * 输入框与当前帮会都是**实例状态**，接线时还不可靠（prefab 在 mount 时就接，数据要等
+   * `GuildApi.mine()` 回来），所以这里一律在**点击时**读字段 —— 与 legacy 路径的闭包同义。
+   */
+  private submitCreate(): void {
+    if (this.nameInput) void this.createGuild(this.nameInput);
+  }
+
+  private submitNotice(): void {
+    if (this.noticeInput) void this.saveNotice(this.noticeInput);
+  }
+
+  private askLeaveCurrent(): void {
+    if (this.myGuild) this.askLeave(this.myGuild);
+  }
+
+  private askDisbandCurrent(): void {
+    if (this.myGuild) this.askDisband(this.myGuild);
   }
 
   //#endregion
