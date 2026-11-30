@@ -10791,7 +10791,7 @@
         ]
       },
       "delete": {
-        "description": "删一只怪（#1522），返回被删的那一行。\n\n**外部引用在就 409（`50056`）**，消息点名是哪些地方在引用：\n- `map_spawn_areas`：刷怪区还指着它；\n- `quests`：有 `objective_type='kill'` 且目标是它的任务；\n- `world_monsters`：场上还有它的实例（含已死待重生的）。\n\n无外部引用时**连带清附属数据**：`monster_drops`（掉落配置行）、`monster_skills`\n（技能挂载）、`monster_presentation`（表现行）。这三张表与怪物一一对应，留着就是孤儿行\n（几何生成器的双向对账会报「有资源没数值」）。\n\n不碰玩家存档：击杀记录 / 掉落历史里存的是当时的快照，与配置行无关。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "删一只怪（#1522），返回被删的那一行。\n\n**外部引用在就 409（`50056`）**，消息点名是哪些地方在引用：\n- `map_spawn_areas`：刷怪区还指着它；\n- `quests`：有 `objective_type='kill'` 且目标是它的任务。\n\n无外部引用时**连带清附属数据**：`monster_drops`（掉落配置行）、`monster_skills`\n（技能挂载）、`monster_presentation`（表现行）。这三张表与怪物一一对应，留着就是孤儿行\n（几何生成器的双向对账会报「有资源没数值」）。\n\n**不查世界实例**（`world_monsters`）：那是分区运行时投影，配置域跨区读它违反区边界守点；\n结算侧对「实例在、配置没了」是安全失败（`unknown_target`）。正确顺序是先清刷怪区\n（上一条会拦），删完不再播种，场上残留实例随世界重载 / 重启消失。\n\n不碰玩家存档：击杀记录 / 掉落历史里存的是当时的快照，与配置行无关。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonster.delete",
         "parameters": [
           {
