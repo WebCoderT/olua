@@ -349,6 +349,60 @@ export class MapNpcPointDto {
   y: number;
 }
 
+/**
+ * 地图上的传送点（下发客户端用，#1502）
+ *
+ * 与 `MapTeleportDto`（管理端详情）的区别：**外观摊平了**。客户端不读「传送点管理」的
+ * 模板表（`teleports` 只在管理端出现），所以素材 / 光效 / 缩放偏移跟着放置行一起下发 ——
+ * 少一次查询、少一份「模板表也要跟着进快照」的负担；运营改模板下次进游戏即生效。
+ *
+ * 坐标是世界坐标（原点左上、y 轴向上，y 为负），与 NPC 点位同一口径；
+ * `posX / posY` 只是外观微调，不改变「门开在哪个点」这个事实（那个点由 `x / y` 决定）。
+ */
+export class MapConfigTeleportDto {
+  @ApiProperty({ description: "放置 id（同一张图内唯一，客户端可拿它做 key）" })
+  id: number;
+
+  @ApiProperty({ description: "引用的传送点模板 id（排查用：这条外观来自哪个模板）" })
+  teleportId: number;
+
+  @ApiProperty({ description: "显示名（运营填，模板名的覆盖值）" })
+  label: string;
+
+  @ApiProperty({ description: "传送点世界坐标 x" })
+  x: number;
+
+  @ApiProperty({ description: "传送点世界坐标 y（为负）" })
+  y: number;
+
+  @ApiProperty({ description: "目标图 id（踩上去要去的那张图）" })
+  toMapId: string;
+
+  @ApiProperty({ description: "落点世界坐标 x" })
+  toX: number;
+
+  @ApiProperty({ description: "落点世界坐标 y" })
+  toY: number;
+
+  @ApiProperty({ description: "素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）" })
+  src: string;
+
+  @ApiProperty({ description: "附加光效图集路径（空串 = 不播）" })
+  effect: string;
+
+  @ApiProperty({ description: "横向缩放（1 = 原尺寸）" })
+  scaleX: number;
+
+  @ApiProperty({ description: "纵向缩放" })
+  scaleY: number;
+
+  @ApiProperty({ description: "相对点位的横向偏移（像素）" })
+  posX: number;
+
+  @ApiProperty({ description: "相对点位的纵向偏移（像素）" })
+  posY: number;
+}
+
 /** 场上怪物汇总（按区；**服务端库表** `world_monsters`） */
 export class MapWorldMonsterDto {
   @ApiProperty({ description: "区服 id" })
@@ -506,6 +560,13 @@ export class MapConfigDto {
     type: [MapCollisionPolygonDto],
   })
   collisions: MapCollisionPolygonDto[];
+
+  @ApiProperty({
+    description:
+      "地图上的传送点（#1502；外观已摊平，客户端直接摆节点）。空数组 = 这张图没有传送点",
+    type: [MapConfigTeleportDto],
+  })
+  teleports: MapConfigTeleportDto[];
 
   @ApiProperty({
     description:

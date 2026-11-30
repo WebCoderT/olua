@@ -87,6 +87,7 @@ import {
   MapResourcesDto,
   MapCollisionPolygonDto,
   MapConfigDto,
+  MapConfigTeleportDto,
   MapDetailDto,
   MapLayerDto,
   MapListDto,
@@ -166,6 +167,7 @@ export interface MapEnterReject {
  * | `npcPoints` | `map_npcs` 表 | **管理端点放 / 拖动**（`createNpc` / `updateNpc` / `deleteNpc`） |
  * | `revivePoint` | `maps.revive_cx/cy` | **管理端点选**（`setRevivePoint` / `clearRevivePoint`） |
  * | `collisions` | `map_collisions` 表 | **管理端绘制**（`createCollision` / `updateCollision` / `deleteCollision`） |
+ * | `teleports` | `map_teleports` 表（外观取 `teleports` 模板） | **管理端点放**（`createMapTeleport` / `updateMapTeleport` / `deleteMapTeleport`）；随快照下发客户端（#1502） |
  * | `worldMonsters` | `world_monsters` 表 | 世界服务运行时写 |
  *
  * 资源本体（TMX / 底图 / 预览图）仍在客户端资源包里 —— 所以**没有「新建地图」**：
@@ -337,6 +339,15 @@ export class MapService {
     // 规则一次全读、按 mapId 索引：一行 `map_rules` 都没有时 `mapRulesOf(null)` 给出厂默认，
     // 所以每张图都会带上三项（客户端不需要区分「没配过」与「配成默认值」）
     const rulesOf = new Map(this.mapRules.list().map((row) => [row.map_id, mapRulesOf(row)]));
+    // 传送点（#1502）：放置与模板各读一次，按图 / 按 id 索引 —— 地图几百张，逐图查是 N+1。
+    // 模板只为摊平外观（素材 / 光效 / 缩放偏移），客户端不认得 `teleports` 这张表
+    const placementsOf = new Map<string, MapTeleportRow[]>();
+    for (const placement of this.mapTeleports.listAll()) {
+      const list = placementsOf.get(placement.map_id);
+      if (list) list.push(placement);
+      else placementsOf.set(placement.map_id, [placement]);
+    }
+    const templates = new Map(this.teleports.listAll().map((row) => [row.id, row]));
     return this.maps.listAll().map((row) => {
       const rules = rulesOf.get(row.map_id) ?? mapRulesOf(null);
       return {
@@ -351,6 +362,10 @@ export class MapService {
         revive: this.revivePointDtoOf(row),
         spawnAreas: this.spawnAreas.listByMap(row.map_id).map((area) => this.spawnAreaPointDtoOf(area)),
         collisions: this.collisions.listByMap(row.map_id).map((box) => this.collisionPolygonDtoOf(box)),
+        // #1502：传送点（模板被删这种脏数据直接丢掉，不下发「没有外观」的空行）
+        teleports: (placementsOf.get(row.map_id) ?? [])
+          .map((placement) => this.configTeleportDtoOf(placement, templates.get(placement.teleport_id)))
+          .filter((dto): dto is MapConfigTeleportDto => dto !== null),
         // 只进「客户端要预判」的三项（#812 / docs/20 §12 第 10 条）：
         // 倍率一律不进 —— 客户端算的经验与服务端给的迟早会漂
         maxPlayersPerRoom: rules.maxPlayersPerRoom,
@@ -1456,6 +1471,33 @@ export class MapService {
   private revivePointDtoOf(row: MapRow): MapPositionDto | null {
     if (row.revive_cx === null || row.revive_cy === null) return null;
     return { x: row.revive_cx, y: row.revive_cy };
+  }
+
+  /**
+   * 下发客户端用的一条传送点（#1502）：把模板的外观摊平进来
+   *
+   * 模板找不到（正常路径删不掉 —— 还有放置引用时删会 409 `TELEPORT_IN_USE`；只有手改库
+   * 才会出现）返回 `null`：宁可少画一个门，也不下发一条「素材去哪了」的空行 ——
+   * 客户端拿到 `src = ""` 只会静默不画，查起来反而不如在快照里就没有这一条。
+   */
+  private configTeleportDtoOf(placement: MapTeleportRow, template: TeleportRow | undefined): MapConfigTeleportDto | null {
+    if (!template) return null;
+    return {
+      id: placement.id,
+      teleportId: placement.teleport_id,
+      label: placement.label,
+      x: placement.x,
+      y: placement.y,
+      toMapId: placement.to_map_id,
+      toX: placement.to_x,
+      toY: placement.to_y,
+      src: template.src,
+      effect: template.effect,
+      scaleX: template.scale_x,
+      scaleY: template.scale_y,
+      posX: template.pos_x,
+      posY: template.pos_y,
+    };
   }
 
   //#region 传送点放置（#1472：模板是「外观」，这里才是「哪张图的哪一点通向哪里」）
