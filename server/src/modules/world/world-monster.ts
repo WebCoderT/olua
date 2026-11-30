@@ -139,6 +139,9 @@ export function processRespawns(
   let revived = 0;
   for (const monster of monsters.values()) {
     if (monster.alive || monster.respawnAt === null || monster.respawnAt > now) continue;
+    // #1559：有归属区的怪不逐只复活 —— 它们等到该区的下一个刷新检查点，
+    // 由 `RoomManager.refreshArea` 统一清尸体 + 补新实例。这里只兜底「没有区」的老实例。
+    if (monster.areaId !== null) continue;
     monster.alive = true;
     monster.hp = monster.maxHp;
     monster.killedAt = null;

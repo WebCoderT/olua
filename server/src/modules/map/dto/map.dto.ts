@@ -166,25 +166,17 @@ export class MapSpawnAreaDto {
   @ApiProperty({ description: "怪物名（查不到配置时回落成 key）" })
   monsterLabel: string;
 
-  @ApiProperty({ description: "区域允许的最少怪物数（密度目标的下限；表单固定写 0）" })
+  @ApiProperty({ description: "区域允许的最少怪物数（#1559：检查点发现存活数低于它就补足）" })
   min: number;
 
-  @ApiProperty({ description: "区域允许的最多怪物数（密度目标的基准，见 densityPeak / densityOff）" })
+  @ApiProperty({ description: "区域允许的最多怪物数（补足时随机取 min~max；超过它就裁）" })
   max: number;
 
-  @ApiProperty({ description: "高峰系数（null = 1.0；在 peakHours 内乘到上限上）", type: Number, nullable: true })
-  densityPeak: number | null;
-
-  @ApiProperty({ description: "低谷系数（null = 1.0；不在 peakHours 内时乘到上限上）", type: Number, nullable: true })
-  densityOff: number | null;
-
-  @ApiProperty({ description: "高峰时段（null / 空 = 无峰谷，如 \"19:00-23:00\"）", type: String, nullable: true })
-  peakHours: string | null;
-
   @ApiProperty({
-    description: "此刻的目标怪物数（服务端按 max × 时段系数 × 人数系数算，1 人时等于 max × 时段系数）",
+    description:
+      "刷新间隔（秒；#1559）。按自然时间对齐：30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点。到点检查一次：存活数在 min~max 之间跳过，低于 min 随机补到区间内；死亡实例等下一检查点清掉重刷",
   })
-  targetNow: number;
+  refreshSec: number;
 
   @ApiProperty({ description: "区域中心 x（世界坐标；原点 = 地图左上角）" })
   cx: number;
@@ -719,15 +711,12 @@ export class SaveMapConfigDto {
  * 管理端画布本来就是 Tiled 口径（底图坐标），它负责换算：
  * `cx = x + w/2`、`cy = -(y + h/2)`（#566 后的口径，没有半图偏移）。
  *
- * ## `count` 为什么只有「上限」一个数
+ * ## 数量与间隔（#1559）
  *
- * 表里是 `min` / `max` 两列。**`count` 落的是 `max`**（#852）：密度目标
- * = `max × 时段系数 × 人数系数`，下限留 0 才让低谷 / 稀有度真正降得下来。表单上再摆一个
- * 「最少」只会让人问「填了为什么没反应」。新建行 `min` 落 0；**更新行 `min` 沿用库里旧值**
- * （#1219）—— 运营直接在库里垫的下限不该被「挪个位置 / 改个名」抹掉。
- *
- * 三个密度字段都可空（空 = 1.0 / 无峰谷）：不配时目标恒等于 `max`，行为与加字段前一模一样，
- * 运营可以逐图灰度。
+ * `min` / `count`（落库 `max`）/ `refreshSec` 三个数就是定时刷新口径：每 `refreshSec` 秒
+ * （按自然时间对齐）检查一次，存活数在 `min~max` 之间跳过，低于 `min` 随机补到区间内。
+ * #1559 起不再有峰谷 / 人数系数（用户 2026-11-30 拍板去掉），`min` / `max` 就是绝对值。
+ * 老客户端不传 `min` / `refreshSec` 时沿用库里的旧值（新建缺省 0 / 30）。
  */
 export class SaveSpawnAreaDto {
   @ApiProperty({
@@ -747,7 +736,20 @@ export class SaveSpawnAreaDto {
   monsterKey: string;
 
   @ApiProperty({
-    description: "这一区最多维持多少只（1~200，落库为 max；密度目标以它为基准）",
+    description: `这一区最少维持几只（0~${SPAWN_AREA_LIMITS.minCount.max}，不能大于「最多」；留空 = 0，不保底）`,
+    required: false,
+    minimum: SPAWN_AREA_LIMITS.minCount.min,
+    maximum: SPAWN_AREA_LIMITS.minCount.max,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "最少只数必须是整数" })
+  @Min(SPAWN_AREA_LIMITS.minCount.min, { message: `最少只数不能小于 ${SPAWN_AREA_LIMITS.minCount.min}` })
+  @Max(SPAWN_AREA_LIMITS.minCount.max, { message: `最少只数不能大于 ${SPAWN_AREA_LIMITS.minCount.max}` })
+  min?: number;
+
+  @ApiProperty({
+    description: "这一区最多维持多少只（1~200，落库为 max；补足时随机取 min~max）",
     minimum: SPAWN_AREA_LIMITS.count.min,
     maximum: SPAWN_AREA_LIMITS.count.max,
   })
@@ -758,40 +760,18 @@ export class SaveSpawnAreaDto {
   count: number;
 
   @ApiProperty({
-    description: `高峰系数（0~5，留空 = 1.0；在高峰时段内乘到上限上）`,
+    description: `刷新间隔（秒，${SPAWN_AREA_LIMITS.refreshSec.min}~${SPAWN_AREA_LIMITS.refreshSec.max}；留空 = 30）。按自然时间对齐：30 = 每分钟 :00/:30，3600 = 每个整点`,
     required: false,
-    minimum: SPAWN_AREA_LIMITS.density.min,
-    maximum: SPAWN_AREA_LIMITS.density.max,
+    minimum: SPAWN_AREA_LIMITS.refreshSec.min,
+    maximum: SPAWN_AREA_LIMITS.refreshSec.max,
+    example: 30,
   })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: "高峰系数必须是数字" })
-  @Min(SPAWN_AREA_LIMITS.density.min, { message: `高峰系数不能小于 ${SPAWN_AREA_LIMITS.density.min}` })
-  @Max(SPAWN_AREA_LIMITS.density.max, { message: `高峰系数不能大于 ${SPAWN_AREA_LIMITS.density.max}` })
-  densityPeak?: number;
-
-  @ApiProperty({
-    description: `低谷系数（0~5，留空 = 1.0；不在高峰时段内乘到上限上）`,
-    required: false,
-    minimum: SPAWN_AREA_LIMITS.density.min,
-    maximum: SPAWN_AREA_LIMITS.density.max,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber({}, { message: "低谷系数必须是数字" })
-  @Min(SPAWN_AREA_LIMITS.density.min, { message: `低谷系数不能小于 ${SPAWN_AREA_LIMITS.density.min}` })
-  @Max(SPAWN_AREA_LIMITS.density.max, { message: `低谷系数不能大于 ${SPAWN_AREA_LIMITS.density.max}` })
-  densityOff?: number;
-
-  @ApiProperty({
-    description: `高峰时段（如 "19:00-23:00"，支持跨零点 "22:00-02:00"；留空 = 无峰谷）`,
-    required: false,
-    example: "19:00-23:00",
-  })
-  @IsOptional()
-  @IsString({ message: "高峰时段必须是字符串" })
-  @Length(0, 32, { message: "高峰时段写法太长（应为 19:00-23:00 这种）" })
-  peakHours?: string;
+  @IsInt({ message: "刷新间隔必须是整数（秒）" })
+  @Min(SPAWN_AREA_LIMITS.refreshSec.min, { message: `刷新间隔不能小于 ${SPAWN_AREA_LIMITS.refreshSec.min} 秒` })
+  @Max(SPAWN_AREA_LIMITS.refreshSec.max, { message: `刷新间隔不能大于 ${SPAWN_AREA_LIMITS.refreshSec.max} 秒` })
+  refreshSec?: number;
 
   @ApiProperty({ description: "区域中心 x（世界坐标；原点 = 地图左上角）" })
   @Type(() => Number)
