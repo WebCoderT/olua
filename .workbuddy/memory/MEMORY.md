@@ -51,6 +51,7 @@
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs.cjs`；border/bg 的 key 就是资源名；装备素材按部位分树。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板渲染在服务器做。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器必须 `select-none`。
+- **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅，别在弹窗 `useEffect` 里现拉**（#1646 用户原话「应该直接选取，而不是去读 api」）：现拉第一帧只能写「正在读…」，看到的就是在读接口；`ensure…()` 的判据写「数据到手」不写「拉过一次」（拉失败要能重试）。清单旁边给「重扫」；`Field` 是 `<label>`，里面放按钮必须 `preventDefault`。
 - admin 的 `gameData` 是登录时快照：写完配置行必须 `refreshGameData()`；档位选项按「表里真实有的等级」列（`growthLevels`，别用 `1..行数`）。
 - 整边替换页新增即落库；对齐工作台装备清单读 `equipments`；边框/背景清单只有 key + effect，无别名/分组。
 - 画布上的「格子级」覆盖层先合并矩形再画（`cellsToRects`），**禁止「超过 N 个就不画」的静默兜底**：#1645 的 6000 格上限让大图下半整块消失、新刷的（排在 Set 尾部）反而最先丢。
