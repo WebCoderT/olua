@@ -52,11 +52,12 @@
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs.cjs`；border/bg 的 key 就是资源名；装备素材按部位分树。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板渲染在服务器做。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器必须 `select-none`。
-- **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅，别在弹窗 `useEffect` 里现拉**（#1646 用户原话「应该直接选取，而不是去读 api」）：现拉第一帧只能写「正在读…」，看到的就是在读接口；`ensure…()` 的判据写「数据到手」不写「拉过一次」（拉失败要能重试）。清单旁边给「重扫」；`Field` 是 `<label>`，里面放按钮必须 `preventDefault`。
+- **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅，别在弹窗 `useEffect` 里现拉**（#1646）：现拉第一帧只能写「正在读…」；`ensure…()` 判据写「数据到手」不写「拉过一次」（失败要能重试）。清单旁给「重扫」；`Field` 是 `<label>`，里面放按钮必须 `preventDefault`。
 - admin 的 `gameData` 是登录时快照：写完配置行必须 `refreshGameData()`；档位选项按「表里真实有的等级」列（`growthLevels`，别用 `1..行数`）。
 - 整边替换页新增即落库；对齐工作台装备清单读 `equipments`；边框/背景清单只有 key + effect，无别名/分组。
 - 画布上的「格子级」覆盖层先合并矩形再画（`cellsToRects`），**禁止「超过 N 个就不画」的静默兜底**：#1645 的 6000 格上限让大图下半整块消失、新刷的（排在 Set 尾部）反而最先丢。
 - 两端共用的算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（`tools/test-*.ts` 用 node 直跑，ESM 不容忍无扩展名的相对 import），admin 直引不复制 —— 位置写错就变「表单显示 A、落库 B」。#1649
+- 特效有两层：技能 `effect`（施法瞬间，`EffectManager`）与状态 `effect`（身上持续，`Status*`）—— 「技能特效空着但游戏里有光」先看状态页。管理端预览特效**按原画布中心**摆（`RAW`+`trim=false`），不是按裁剪内容居中。#1652
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 单测按 `make client-test`、表数按 `config-tables.cjs`）；派生数字守点 `audit-docs-toc` + `audit-count-claims`。
