@@ -27,6 +27,9 @@ import WarehouseBody from "./components/dialogs/WarehouseBody";
 import BagBody from "./components/dialogs/BagBody";
 import FashionBody from "./components/dialogs/FashionBody";
 import AutoRecycleBody from "./components/dialogs/AutoRecycleBody";
+import WarSoulBody from "./components/dialogs/WarSoulBody";
+import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
+import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -293,6 +296,28 @@ export class Game extends Component {
   autoRecycleDialogPrefab: Prefab | null = null;
 
   /**
+   * 战魂弹窗**本体** prefab（#1603 批 3c）：外壳走 DialogFrame，中栏容器 / 左列表滚动区 /
+   * 三个槽位 / 消耗余额 / 提示行 / 升级按钮 / 页脚在 prefab（卡片、动画、属性行仍运行时生成）。
+   * start 时注入给 WarSoulBody。
+   */
+  @property({ type: Prefab })
+  warSoulDialogPrefab: Prefab | null = null;
+
+  /**
+   * 称号升级弹窗**本体** prefab（#1603 批 3c）：结构与战魂窗同源（中栏换成名牌动画）。
+   * start 时注入给 TitleUpgradeBody。
+   */
+  @property({ type: Prefab })
+  titleUpgradeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 军衔进阶弹窗**本体** prefab（#1603 批 3c）：结构与战魂窗同源（中栏换成军衔徽记）。
+   * start 时注入给 RankUpgradeBody。
+   */
+  @property({ type: Prefab })
+  rankUpgradeDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -421,6 +446,9 @@ export class Game extends Component {
     BagBody.setPrefab(this.bagDialogPrefab);
     FashionBody.setPrefab(this.fashionDialogPrefab);
     AutoRecycleBody.setPrefab(this.autoRecycleDialogPrefab);
+    WarSoulBody.setPrefab(this.warSoulDialogPrefab);
+    TitleUpgradeBody.setPrefab(this.titleUpgradeDialogPrefab);
+    RankUpgradeBody.setPrefab(this.rankUpgradeDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

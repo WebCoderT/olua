@@ -8071,11 +8071,11 @@ export type CustomAppearance = {
 
 export type EquipmentAppearance = {
   /**
-   * 前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
    */
   borders: AppearanceAssignment[];
   /**
-   * 前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
    */
   backgrounds: AppearanceAssignment[];
   /**
@@ -8087,7 +8087,7 @@ export type EquipmentAppearance = {
    */
   customBackgrounds: CustomAppearance[];
   /**
-   * 最后修改时间（毫秒，0 = 从未改过、仍是出厂值）
+   * 最后修改时间（毫秒，0 = 从未改过）
    */
   updatedAt: number;
 };
@@ -8780,7 +8780,7 @@ export type EquipmentBorder = {
    */
   items: AppearanceItem[];
   /**
-   * 前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 边框（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8788,14 +8788,14 @@ export type EquipmentBorder = {
    */
   customs: CustomAppearance[];
   /**
-   * 最后修改时间（毫秒，0 = 从未改过、仍是出厂值）
+   * 最后修改时间（毫秒，0 = 从未改过）
    */
   updatedAt: number;
 };
 
 export type UpdateEquipmentBorder = {
   /**
-   * 前后缀组合 → 边框（整边替换，恰好覆盖当前档数的每种组合且不重复）
+   * 前后缀组合 → 边框（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8821,41 +8821,6 @@ export type AppearanceResourceScan = {
    * 文件夹里的全部 key（按编号升序）
    */
   keys: string[];
-  /**
-   * 文件夹有、清单没有的 key（同步会新增）
-   */
-  added: string[];
-  /**
-   * 清单有、文件夹没有的 key（同步会移除）
-   */
-  removed: string[];
-  /**
-   * removed 里仍被棋盘 / 特殊装备绑定引用的 key（#716 允许移除；引用处会显示异常，客户端安静跳过）
-   */
-  removedReferenced: string[];
-};
-
-export type AppearanceResourceSync = {
-  /**
-   * 本次新增的 key
-   */
-  added: string[];
-  /**
-   * 本次移除的 key
-   */
-  removed: string[];
-  /**
-   * 移除的 key 里仍被引用的（引用处待运营修复）
-   */
-  removedReferenced: string[];
-  /**
-   * 保留的条目数（存活条目连同已配置的 effect 一起保留）
-   */
-  kept: number;
-  /**
-   * 同步后的最后修改时间（毫秒）
-   */
-  updatedAt: number;
 };
 
 export type EquipmentBackground = {
@@ -8864,7 +8829,7 @@ export type EquipmentBackground = {
    */
   items: AppearanceItem[];
   /**
-   * 前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 详情背景（空数组 = 还没配；非空时恰好覆盖当前档数的每种组合、各一条）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8872,14 +8837,14 @@ export type EquipmentBackground = {
    */
   customs: CustomAppearance[];
   /**
-   * 最后修改时间（毫秒，0 = 从未改过、仍是出厂值）
+   * 最后修改时间（毫秒，0 = 从未改过）
    */
   updatedAt: number;
 };
 
 export type UpdateEquipmentBackground = {
   /**
-   * 前后缀组合 → 详情背景（整边替换，恰好覆盖当前档数的每种组合且不重复）
+   * 前后缀组合 → 详情背景（整边替换；空数组 = 还没配，非空须恰好覆盖当前档数的每种组合且不重复）
    */
   assignments: AppearanceAssignment[];
   /**

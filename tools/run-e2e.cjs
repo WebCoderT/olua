@@ -64,6 +64,8 @@ const WEIGHT = {
   "test:e2e:spawn-refresh": 2,
   // 一次内存库启动（空库正好是要验的形态）+ 五段断言，无等待窗
   "test:e2e:equipment-slots": 1,
+  // 同款内存库启动 + 临时素材目录 fixture：空表读写 / 扫盘 / 已删的同步接口
+  "test:e2e:equipment-appearance": 1,
 };
 
 function weightOf(script) {

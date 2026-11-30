@@ -412,3 +412,143 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
 //#region 大陆传送官弹窗
 
 /** 弹窗尺寸为 dialogFrame.size（600×500） */
+
+//#endregion
+
+//#endregion
+
+//#region 成长线三窗 prefab 节点契约（#1603 批 3c）
+
+/**
+ * 战魂弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/WarSoulDialog.prefab`（`WarSoulBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
+ */
+export const warSoulDialogPrefab = {
+  name: "WarSoulDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
+    center: "soul_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "soul_list",
+    content: "soul_list_content",
+    /** 中栏展示物槽位（动画 / 徽记） */
+    stageSlot: "soul_animation_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "soul_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "soul_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv */
+    divider: "soul_cost_divider",
+    cost: "soul_cost",
+    costValue: "soul_cost_value",
+    balance: "soul_balance",
+    balanceValue: "soul_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "soul_showline",
+    showlineCheck: "soul_showline_check",
+    showlineText: "soul_showline_text",
+    /** 升级 / 晋升按钮 */
+    upgradeButton: "soul_upgrade_button",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "war_soul_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+/**
+ * 称号升级弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/TitleUpgradeDialog.prefab`（`TitleUpgradeBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
+ */
+export const titleUpgradeDialogPrefab = {
+  name: "TitleUpgradeDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
+    center: "title_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "title_list",
+    content: "title_list_content",
+    /** 中栏展示物槽位（动画 / 徽记） */
+    stageSlot: "title_animation_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "title_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "title_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv */
+    divider: "title_cost_divider",
+    cost: "title_cost",
+    costValue: "title_cost_value",
+    balance: "title_balance",
+    balanceValue: "title_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "title_showline",
+    showlineCheck: "title_showline_check",
+    showlineText: "title_showline_text",
+    /** 升级 / 晋升按钮 */
+    upgradeButton: "title_upgrade_button",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "title_upgrade_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+/**
+ * 军衔进阶弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/RankUpgradeDialog.prefab`（`RankUpgradeBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
+ *
+ * 三窗同源（growthCardList / growthCenter / growthCost / growthShowline 一处改三窗同变），契约结构也一致，
+ * 只有节点名前缀与中栏槽位不同（军衔是徽记 `rank_badge_slot`）。
+ */
+export const rankUpgradeDialogPrefab = {
+  name: "RankUpgradeDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
+    center: "rank_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "rank_list",
+    content: "rank_list_content",
+    /** 中栏展示物槽位（动画 / 徽记） */
+    stageSlot: "rank_badge_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "rank_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "rank_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv */
+    divider: "rank_cost_divider",
+    cost: "rank_cost",
+    costValue: "rank_cost_value",
+    balance: "rank_balance",
+    balanceValue: "rank_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "rank_showline",
+    showlineCheck: "rank_showline_check",
+    showlineText: "rank_showline_text",
+    /** 升级 / 晋升按钮 */
+    upgradeButton: "rank_upgrade_button",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "rank_upgrade_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+//#endregion
