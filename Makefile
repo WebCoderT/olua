@@ -226,13 +226,14 @@ client-gen-declarations: ## 重新生成 client/types/engine/（升级 Cocos 后
 #  Windows 原生包（本机专属；构建中断后 data 可能没拷进 exe 目录 → 黑屏，sync 一把即可）
 #  配方刻意用裸 node + 单行简单命令：cmd / PowerShell / Git Bash 三种环境都能跑
 #  （不用 $(NODE)，cmd 下没有 env -u；NODE_OPTIONS 垫片只影响 WorkBuddy 沙箱，不影响本机）
-client-release-sync: ## 增量同步构建 data 到 exe 目录（Windows；黑屏 main.js not found 的补救）
+client-release-sync: ## 增量同步构建 data 到 exe 目录 + 修复 native 大 JSON 解析失败（Windows 打包后卡 splash 的补救）
 	@node client/tools/sync-release-data.cjs
+	@node client/tools/patch-native-json.cjs
 
 client-run: client-release-sync ## 同步后启动 Windows 包（前台运行，Ctrl+C 或关窗口退出）
 	@cd client/build/windows/proj/Release && olua.exe
 
-client-installer: ## 打 Windows 安装包（Inno Setup，产出 client/build/installer/olua-setup-*.exe）
+client-installer: client-release-sync ## 打 Windows 安装包（Inno Setup，产出 client/build/installer/olua-setup-*.exe；先自动同步+修复）
 	@node client/tools/make-installer.cjs $(ARGS)
 
 # ==============================================================================
