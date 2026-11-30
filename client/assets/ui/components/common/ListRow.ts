@@ -63,21 +63,21 @@ export default class ListRow extends Component {
   public rewardText: string = "";
 
   // ── 绘制规格（token 缺省；apply 时被 questDialogLayout.row 覆写） ──
-  @property({ type: Color })
+  @property
   public fill: Color = T.surface[1].clone();
-  @property({ type: Color })
+  @property
   public border: Color = T.surface[3].clone();
-  @property({ type: Color })
+  @property
   public readyFill: Color = T.jadeFill.clone();
-  @property({ type: Color })
+  @property
   public readyBorder: Color = T.jadeBorder.clone();
-  @property({ type: Color })
+  @property
   public nameColor: Color = T.gold[5].clone();
-  @property({ type: Color })
+  @property
   public metaColor: Color = T.text[3].clone();
-  @property({ type: Color })
+  @property
   public readyColor: Color = T.jade.clone();
-  @property({ type: Color })
+  @property
   public rewardColor: Color = T.text[3].clone();
   @property
   public radius: number = T.radius.r2;
