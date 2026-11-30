@@ -56,6 +56,7 @@ const MOVE_MIN_GAP_MS = 80;
  * - `music`：循环音（目前只有登录背景音），一次只播一首，切场景要显式 `stopMusic()`；
  * - `loop`：**移动脚步音**的循环（#685），与 `music` 分开 —— 移动是游戏内高频起停的
  *   循环音，跟「一次只播一首、切场景才停」的背景音不是一个生命周期，混在一路会互相顶掉；
+ *   #1631 起它**只在真的在播时 stop、并且保留 clip**（起停退化成 pause/play，见 `stopLoop`）；
  * - `sfx`：一次性音，`playOneShot` 可以同时叠很多个（一堆怪同时死、连续普攻都用它）。
  *
  * **必须三路分开**：`playOneShot` 不会打断 `clip` 的循环播放，但循环音写在同一路的
@@ -92,6 +93,21 @@ export default class SoundManager {
   private static musicKey: string | null = null;
   /** 移动循环路上正在播的 key（防重复起播，同 `musicKey` 的道理） */
   private static loopKey: string | null = null;
+  /**
+   * 移动循环的代际（#1631）：`startLoop` 取号，`stopLoop` 递增。
+   * `startLoop` 在 `await` 之后号变了就放弃起播 —— 否则「起播还没落地就被停掉」时，
+   * 续体会照样 `clip + play + loopKey` 三连，把已经停掉的循环重新拉起来，之后再没人停它。
+   */
+  private static loopGeneration = 0;
+  /**
+   * 移动循环「已经下过 play、还没确认真的响起来」（#1631）
+   *
+   * 引擎的 `play()` 在 clip 还在加载时只是排进队列，加载完成才真正开播。这一段里
+   * `stopLoop` 既不能 `stop()`（会打断 play 的 Promise，引擎随后在下一次点击补播），
+   * 也不能光留着 clip（加载完成后队列里的 play 会被补上，循环自己就起来了）。
+   * 所以记住这个标记：停止时若还挂着，就清 clip 把这次加载作废。
+   */
+  private static loopPending = false;
   /** 拉公开音效配置的进行中请求（登录页可能被重复进入） */
   private static configRequest: Promise<void> | null = null;
   /** 公开接口已经试过一次（失败也不重试：按钮点击音会高频打到这条路上，不能每次点击都发请求） */
@@ -243,10 +259,15 @@ export default class SoundManager {
    * vs 背景音一次跨整个场景），分开才不会互相顶掉（理由详见类注释「必须三路分开」）。
    * 这一路**永远循环**——要不要循环由调用方（Game.update 的移动状态）决定，不听配置的
    * `loop` 字段；调用方在移动结束时必须配对调 `stopLoop()`。
+   *
+   * 起播是异步的（`clipOf` 要等资源），所以取一个**代际号**（#1631）：`await` 期间
+   * 只要发生过一次 `stopLoop()` 就直接放弃。否则「刚起步就死亡」这种时序里，续体会把
+   * 已经停掉的循环重新拉起来 —— 而那时调用方已经认为它停了，再没人来停第二次。
    */
   static async startLoop(key: string): Promise<void> {
     // 已经在循环同一个 key 就不重来（每帧 tick 都可能调到这里，不做这层判断会不断从头起播）
     if (this.loopKey === key && this.loop?.playing) return;
+    const generation = ++this.loopGeneration;
     if (audioConfigs.size === 0) await this.ensureConfig();
     const config = audioConfigOf(key);
     if (!config) return;
@@ -254,19 +275,50 @@ export default class SoundManager {
     if (!this.node || !this.loop) return;
     const clip = await this.clipOf(config.filePath);
     if (!clip) return;
+    // 等资源期间被停过（或已被另一次起播接管）：这次起播作废（#1631）
+    if (generation !== this.loopGeneration) return;
     this.loop.clip = clip;
     this.loop.volume = Math.min(1, Math.max(0, config.volume / 100));
     this.loop.play();
+    // 标记「下了 play、还没确认响起来」：这一段里停止要走作废加载那条路（见 stopLoop）
+    this.loopPending = true;
     this.loopKey = key;
   }
 
-  /** 停移动循环（移动结束 / 离开游戏场景时调；幂等） */
+  /**
+   * 停移动循环（移动结束 / 离开游戏场景 / 角色死亡时调；幂等）
+   *
+   * 两处刻意为之（#1631，现象是「挂机被怪打死时脚步音卡住一直响」）：
+   *
+   * 1. **只在真的在播时才 `stop()`**。Cocos 的 `AudioSource.stop()` 在「`play()` 还没
+   *    落地」时会把 play 的 Promise 打断（AbortError），引擎的自动播放解锁会捕获这个
+   *    reject，并在**下一次 canvas 点击时补播**那个元素 —— 而 `player.destroy()` 只摘
+   *    监听、不 pause，补播出来的元素就再也没人停得掉。不打断未落地的 play 就没这条路。
+   * 2. **正常停止不置空 `clip`**。移动音只有 38KB，留着能撞上引擎「同一个 clip 不重建
+   *    player」的快路径：起停退化成 pause/play，不再每次 `document.createElement("audio")`。
+   *    登录曲（6MB）仍由 `stopMusic` 清掉，那条路的生命周期完全不同。
+   *
+   * 唯一的例外是「起播还没落地」（`loopPending`）：那时留着 clip 会让加载完成后把排队
+   * 的 play 补上，所以清 clip 把这次加载作废（见字段说明）。
+   *
+   * 代际号在这里递增：让所有 in-flight 的起播作废（见 `startLoop`）。
+   */
   static stopLoop(): void {
+    this.loopGeneration++;
     this.loopKey = null;
+    const pending = this.loopPending;
+    this.loopPending = false;
     if (!this.loop) return;
-    this.loop.stop();
-    // 同 stopMusic：清掉 clip 引用，别让音频在常驻节点上常驻内存
-    this.loop.clip = null;
+    if (this.loop.playing) {
+      this.loop.stop();
+      return;
+    }
+    if (pending && this.loop.clip) this.loop.clip = null;
+  }
+
+  /** 移动循环是否正在响（调用方拿它做「没在动却在响」的兜底，见 `Game.tickMoveSound`） */
+  static isLoopPlaying(): boolean {
+    return !!this.loop?.playing;
   }
 
   /**
