@@ -35,6 +35,8 @@ import AttrAllocateBody from "./components/dialogs/AttrAllocateBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
 import QuestBody from "./components/dialogs/QuestBody";
 import QuestDetailBody from "./components/dialogs/QuestDetailBody";
+import PartyBody from "./components/dialogs/PartyBody";
+import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -366,6 +368,20 @@ export class Game extends Component {
   questDetailDialogPrefab: Prefab | null = null;
 
   /**
+   * 队伍弹窗**本体** prefab（#1617 批 4b）：两页签 + 顶部小结 + 成员/候选列表 + 底部三枚动作键。
+   * 成员行仍运行时生成（`PartyStore`）。start 时注入给 PartyBody。
+   */
+  @property({ type: Prefab })
+  partyDialogPrefab: Prefab | null = null;
+
+  /**
+   * 公告板**本体** prefab（#1617 批 4b）：左公告列表 + 右详情栏（外框 / 标题 / 元信息 / 分隔线 /
+   * 正文滚动区）。公告条目仍运行时生成。start 时注入给 AnnouncementBoardBody。
+   */
+  @property({ type: Prefab })
+  announcementBoardDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -505,6 +521,9 @@ export class Game extends Component {
     // 任务两窗（#1613 批 4a）：页签 / 列表视口在 prefab，行与卡仍运行时生成
     QuestBody.setPrefab(this.questDialogPrefab);
     QuestDetailBody.setPrefab(this.questDetailDialogPrefab);
+    // 队伍 + 公告板（#1617 批 4b）：页签 / 小结 / 底部三键 / 右栏详情在 prefab，行与条目仍运行时生成
+    PartyBody.setPrefab(this.partyDialogPrefab);
+    AnnouncementBoardBody.setPrefab(this.announcementBoardDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

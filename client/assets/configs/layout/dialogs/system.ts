@@ -210,6 +210,29 @@ export const announcementBoardDialogLayout = {
 };
 
 /**
+ * 公告板**本体** prefab 的节点契约（#1617 批 4b）
+ *
+ * 结构在 `ui/prefabs/dialogs/AnnouncementBoardDialog.prefab`（`AnnouncementBoardBody` 承载引用）。
+ * 右栏外框 / 标题 / 元信息 / 分隔线都是静态件；公告条目与正文段落是数据驱动的，不在契约里。
+ */
+export const announcementBoardDialogPrefab = {
+  name: "AnnouncementBoardDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三条公告 + 右栏示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 左栏列表视口与顶对齐内容容器 */
+    list: "announcement_list",
+    listContent: "announcement_list_content",
+    /** 右栏标题 / 级别·时间窗（实体 Label） */
+    detailTitle: "announcement_detail_title",
+    detailMeta: "announcement_detail_meta",
+    /** 右栏正文视口与内容容器 */
+    bodyScroll: "announcement_body_scroll",
+    bodyContent: "announcement_body_scroll_content",
+  },
+};
+
+/**
  * 登录页公告提醒（全屏模态）
  *
  * 与公告板的分工：这里只摊开「生效中的重要公告」（停机维护这类玩家进游戏前最需要看到的），

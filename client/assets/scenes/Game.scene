@@ -434,6 +434,14 @@
       "__uuid__": "cd3e7b28-99f6-4003-9d79-1327148156a1",
       "__expectedType__": "cc.Prefab"
     },
+    "partyDialogPrefab": {
+      "__uuid__": "43230adc-6918-4d12-a3c4-7ee2b984f680",
+      "__expectedType__": "cc.Prefab"
+    },
+    "announcementBoardDialogPrefab": {
+      "__uuid__": "31d44ad8-73d7-4b68-8b69-44bc706860f4",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
