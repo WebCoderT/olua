@@ -162,12 +162,10 @@ function completeSnapshot(over = {}) {
       autoBattle: {
         maxTargetDistance: 0,
         moveByRun: true,
-        classicWalkMode: false,
         classicStepLength: 100,
         cellSize: 40,
         clearance: 20,
         repathInterval: 400,
-        waypointTolerance: 14,
         stuckInterval: 500,
         stuckDistance: 8,
         stuckRetryLimit: 3,

@@ -7742,11 +7742,7 @@ export type AutoBattleParams = {
    */
   moveByRun: boolean;
   /**
-   * 经典走路模式：开启后移动为一格一步的格子走动（必须走完一步才走下一步，停点为格心）；关闭为连续移动
-   */
-  classicWalkMode: boolean;
-  /**
-   * 经典走路模式每一步的距离（像素）
+   * 每一步的距离（像素）：点击一下走一步，按住连续走步
    */
   classicStepLength: number;
   /**
@@ -7761,10 +7757,6 @@ export type AutoBattleParams = {
    * 重新寻路间隔（毫秒）
    */
   repathInterval: number;
-  /**
-   * 到达路点的判定半径（像素）
-   */
-  waypointTolerance: number;
   /**
    * 卡住检测间隔（毫秒）
    */
@@ -8181,11 +8173,7 @@ export type UpdateAutoBattleParams = {
    */
   moveByRun?: boolean;
   /**
-   * 经典走路模式：一格一步的格子走动
-   */
-  classicWalkMode?: boolean;
-  /**
-   * 经典走路模式每一步的距离（像素）
+   * 每一步的距离（像素）：点击一下走一步，按住连续走步
    */
   classicStepLength?: number;
   /**
@@ -8200,10 +8188,6 @@ export type UpdateAutoBattleParams = {
    * 重新寻路间隔（毫秒）
    */
   repathInterval?: number;
-  /**
-   * 到达路点的判定半径（像素）
-   */
-  waypointTolerance?: number;
   /**
    * 卡住检测间隔（毫秒）
    */

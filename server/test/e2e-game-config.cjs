@@ -592,8 +592,8 @@ async function main() {
     checkEqual(runtimeRes.status, 200, "运行时参数可读");
     checkEqual(runtimeRes.body?.data?.drop?.autoPickupRadius, runtime.drop.autoPickupRadius, "掉落拾取半径初值 = 出厂 seed");
     checkEqual(runtimeRes.body?.data?.autoBattle?.moveByRun, runtime.autoBattle.moveByRun, "自动战斗布尔开关初值 = 出厂 seed");
-    checkEqual(runtimeRes.body?.data?.autoBattle?.classicWalkMode, runtime.autoBattle.classicWalkMode, "经典走路模式开关初值 = 出厂 seed（#1334）");
-    checkEqual(runtimeRes.body?.data?.autoBattle?.classicStepLength, runtime.autoBattle.classicStepLength, "经典模式步长初值 = 出厂 seed（#1340）");
+    checkEqual(runtimeRes.body?.data?.autoBattle?.classicWalkMode, undefined, "经典走路模式开关已退役（#1514：只保留经典走路）");
+    checkEqual(runtimeRes.body?.data?.autoBattle?.classicStepLength, runtime.autoBattle.classicStepLength, "每步距离初值 = 出厂 seed（#1340）");
     checkEqual(runtimeRes.body?.data?.drop?.fullScreenPickup, runtime.drop.fullScreenPickup, "全屏自动拾取开关初值 = 出厂 seed（#1380）");
     checkEqual(runtimeRes.body?.data?.guild?.nameMax, runtime.guild.nameMax, "帮会名上限初值 = 出厂 seed");
     checkEqual(runtimeRes.body?.data?.updatedAt, runtimeRow.updatedAt, "updatedAt = 快照那一列（库里被人改过就不是 0）");
@@ -607,8 +607,8 @@ async function main() {
     const autoPatched = await api(base, "PATCH", "/api/admin/runtime-params", { token, body: { autoBattle: { moveByRun: false, classicWalkMode: true, classicStepLength: 150, cellSize: 24 } } });
     checkEqual(autoPatched.status, 200, "改自动战斗参数成功");
     checkEqual(autoPatched.body?.data?.autoBattle?.moveByRun, false, "布尔开关按提交值生效");
-    checkEqual(autoPatched.body?.data?.autoBattle?.classicWalkMode, true, "经典走路模式开关按提交值生效（#1334）");
-    checkEqual(autoPatched.body?.data?.autoBattle?.classicStepLength, 150, "经典模式步长按提交值生效（#1340）");
+    checkEqual(autoPatched.body?.data?.autoBattle?.classicWalkMode, undefined, "提交里的退役开关（classicWalkMode）被白名单剥掉（#1514）");
+    checkEqual(autoPatched.body?.data?.autoBattle?.classicStepLength, 150, "每步距离按提交值生效（#1340）");
     checkEqual(autoPatched.body?.data?.autoBattle?.cellSize, 24, "网格边长按提交值生效");
 
     // 全屏自动拾取（#1380）：开关可改、非布尔拒绝
@@ -627,7 +627,7 @@ async function main() {
     const runtimeTooBig = await api(base, "PATCH", "/api/admin/runtime-params", { token, body: { autoBattle: { cellSize: 0 } } });
     checkEqual(runtimeTooBig.status, 400, "网格边长 0 → 400（下限 8）");
     const stepTooSmall = await api(base, "PATCH", "/api/admin/runtime-params", { token, body: { autoBattle: { classicStepLength: 10 } } });
-    checkEqual(stepTooSmall.status, 400, "经典模式步长 10 → 400（下限 20，#1340）");
+    checkEqual(stepTooSmall.status, 400, "每步距离 10 → 400（下限 20，#1340）");
     const runtimeGuildInverted = await api(base, "PATCH", "/api/admin/runtime-params", { token, body: { guild: { nameMin: 14, nameMax: 12 } } });
     checkEqual(runtimeGuildInverted.status, 400, "帮会名最短 > 最长 → 400（跨字段校验）");
     checkEqual(runtimeGuildInverted.body?.code, 40000, "跨字段违反用参数非法 40000");

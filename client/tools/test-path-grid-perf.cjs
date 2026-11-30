@@ -147,8 +147,8 @@ function main() {
   const blocked = grid.findPath(v(50, -950), v(950, -100));
   check(blocked.length === 0, "围死的目标搜不出路径");
   const after = grid.findPath(v(50, -950), v(150, -950));
-  // 相邻格：A* 路点 1 个 + findPath 补的精确目标点 = 2 个重合点（既有行为，见 PathGrid.findPath）
-  check(after.length === 2 && after[0].x === 150, "不可达之后紧接一次近距搜索仍正常（上一轮的代次戳不污染下一轮）");
+  // 一格一步（#1514）：相邻格只返回目标格心（150,-950），不再补精确目标点
+  check(after.length === 1 && after[0].x === 150 && after[0].y === -950, "不可达之后紧接一次近距搜索仍正常（上一轮的代次戳不污染下一轮）");
 
   finish();
 }

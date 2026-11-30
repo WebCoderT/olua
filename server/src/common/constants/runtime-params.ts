@@ -71,15 +71,11 @@ export interface AutoBattleParams {
   /** 自动移动是否使用跑步速度 */
   moveByRun: boolean;
   /**
-   * 经典走路模式（#1334，默认 false = 现状连续移动）。
+   * 每一步的距离（像素）：点击一下走这么多，按住则每走满一步接下一步。
    *
-   * 开启后移动为**一格一步**的传奇式格子走动：寻路结果不做视线拉直（路点 = 逐格格心），
-   * 角色必须走完当前这一格（落点钉在格心）才会开始下一步；步长恒为格子对角连线
-   * （直格 cellSize / 斜格 cellSize×√2），不再补「精确目标点」——停在目标格心。
-   * 客户端与 #811 服务端权威路径消费**同一个开关**，两端口径必须一致。
+   * 字段名里的 classic 是历史命名（#1334 曾有「经典 / 连续」两种模式，#1514 起只剩
+   * 经典走路：一格一步、寻路结果不拉直、落点钉格心）；键名保留是为了不动快照契约。
    */
-  classicWalkMode: boolean;
-  /** 经典走路模式每一步的距离（像素） */
   classicStepLength: number;
   /** A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢 */
   cellSize: number;
@@ -87,8 +83,6 @@ export interface AutoBattleParams {
   clearance: number;
   /** 重新寻路间隔（毫秒） */
   repathInterval: number;
-  /** 到达路点的判定半径（像素） */
-  waypointTolerance: number;
   /** 卡住检测间隔（毫秒） */
   stuckInterval: number;
   /** 卡住判定：该间隔内位移小于此值视为卡住（像素） */
@@ -303,12 +297,10 @@ export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
   autoBattle: [
     "maxTargetDistance",
     "moveByRun",
-    "classicWalkMode",
     "classicStepLength",
     "cellSize",
     "clearance",
     "repathInterval",
-    "waypointTolerance",
     "stuckInterval",
     "stuckDistance",
     "stuckRetryLimit",

@@ -387,7 +387,7 @@ function main() {
   const dropRef = dropRuntime;
   const tuning = {
     drop: { autoPickupRadius: 72, scatterMinDistance: 60, pickReplyTimeout: 3000, fullTipInterval: 800 },
-    autoBattle: { maxTargetDistance: 300, moveByRun: false, classicWalkMode: true, classicStepLength: 120, cellSize: 24, clearance: 12, repathInterval: 200 },
+    autoBattle: { maxTargetDistance: 300, moveByRun: false, classicStepLength: 120, cellSize: 24, clearance: 12, repathInterval: 200 },
   };
   snapshotApi.applyRuntimeParams(tuning);
   check(dropRef === dropRuntime, "dropRuntime 对象引用不变（消费方持有的是同一个对象）");
@@ -395,10 +395,15 @@ function main() {
   check(dropRuntime.pickReplyTimeout === 3000 && dropRuntime.fullTipInterval === 800, "拾取超时 / 满包间隔也覆写", JSON.stringify(dropRuntime));
   check(autoBattle.maxTargetDistance === 300 && autoBattle.cellSize === 24, "自动战斗距离与网格边长覆写", `dist=${autoBattle.maxTargetDistance} cell=${autoBattle.cellSize}`);
   check(autoBattle.moveByRun === false, "布尔开关（移动用跑步）也能覆写");
-  check(autoBattle.classicWalkMode === true, "布尔开关（经典走路模式）也能覆写（#1334）");
-  check(autoBattle.classicStepLength === 120, "经典模式步长覆写（#1340 点击一下走一步的距离）", `step=${autoBattle.classicStepLength}`);
+  check(autoBattle.classicStepLength === 120, "每步距离覆写（#1340 点击一下走一步）", `step=${autoBattle.classicStepLength}`);
   check(autoBattle.stuckRetryLimit === 0 && autoBattle.dashSnapRadius === 0, "快照里没给的键保持当前值（#724 无出厂值，初始 0 = 快照没给）", `retry=${autoBattle.stuckRetryLimit}`);
   check(autoBattle.routeLine && autoBattle.routeLine.dotRadius === 3, "样式参数（routeLine）不受快照影响 —— 它不在下发范围");
+  // #1514：只剩经典走路一种移动方式，模式开关与中间路点判定半径一并退役 —— 配置里不许回潮
+  const autoBattleSource = fs.readFileSync(path.join(PROJECT_ROOT, "assets/configs/autoBattle.ts"), "utf8");
+  check(
+    !/classicWalkMode/.test(autoBattleSource) && !/waypointTolerance/.test(autoBattleSource),
+    "退役字段（classicWalkMode / waypointTolerance）不在配置里（#1514）",
+  );
 
   // 坏值守卫：0 是合法值（关闭半径 / 关闭节流），负数与非数字一律保持当前值
   applyDropRuntime({ autoPickupRadius: -5, scatterMinDistance: Number.NaN });

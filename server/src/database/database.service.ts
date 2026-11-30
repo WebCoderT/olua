@@ -1934,9 +1934,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // （`AoiService`，512 / 200 / 1000ms / 10Hz 与旧行为完全一致），
     // 跑一次 `make config-import` 才有出厂值
     this.ensureColumn("runtime_params", "aoi", "TEXT NOT NULL DEFAULT '{}'");
-    // 经典走路模式（#1334）：JSON 列里补键（改代码不会让存量库的 JSON 长出新键，
-    // 而 `RUNTIME_PARAM_KEYS` 启动自检会把缺键点名报错）。缺省 false = 旧的连续移动，
-    // 与加键前行为完全一致；幂等，键已在就什么都不做
+    // 自动战斗 JSON 列的键迁移：
+    // - #1334 曾加过 `classicWalkMode`（经典 / 连续两种模式），#1514 只保留经典走路，
+    //   模式开关与 #1334 之前连续模式专用的 `waypointTolerance` 一起退役 —— 存量库里
+    //   删掉这两个键，免得管理端/排查时看到「改了没效果」的死配置；
+    // - `classicStepLength`（#1340）仍在用（每一步的距离），存量库缺就补 100。
+    // 改代码不会让存量库的 JSON 长出新键，而 `RUNTIME_PARAM_KEYS` 启动自检会把缺键点名报错。
+    // 幂等：键已在 / 已删就什么都不做
     {
       const row = this.db.prepare("SELECT auto_battle FROM runtime_params WHERE id = 1").get() as
         | { auto_battle: string }
@@ -1950,9 +1954,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
           parsed = {};
         }
         let changed = false;
-        if (parsed.classicWalkMode === undefined) {
-          parsed.classicWalkMode = false;
-          changed = true;
+        for (const retired of ["classicWalkMode", "waypointTolerance"]) {
+          if (retired in parsed) {
+            delete parsed[retired];
+            changed = true;
+          }
         }
         if (parsed.classicStepLength === undefined) {
           parsed.classicStepLength = 100;

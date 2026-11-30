@@ -14,8 +14,7 @@
  * - 判据必须是「点积投影」，不允许距离上限（cellSize / Math.hypot 判据）回潮；
  * - 严格 > 0（≤ 0 即停），不误裁拐角；
  * - 零向量防御（路点重复时不能拿零向量做投影）；
- * - 本地重寻路与服务端回执两条落地路径都必须在 classicWalkMode 开启时才裁
- *   （连续移动模式行为不变）。
+ * - 本地重寻路与服务端回执两条落地路径都必须裁（#1514 起只剩经典走路，没有模式开关）。
  *
  * 用法：node client/tools/test-classic-path-prune.cjs
  */
@@ -51,12 +50,12 @@ function main() {
   check(!!body && !/Math\.hypot/.test(body), "不允许距离比较判据回潮（距离判据在垂直拐弯处会误裁拐角）");
   check(!!body && /while \(this\.path\.length >= 2\)/.test(body) && /this\.path\.shift\(\)/.test(body), "循环裁到第一个没越过的路点（回执滞后几格都裁得干净）");
 
-  console.log("\n=== 落地路径：本地重寻路 + 服务端回执都要裁，且只在经典模式 ===");
+  console.log("\n=== 落地路径：本地重寻路 + 服务端回执都要裁 ===");
   const repathBody = extractMethod(src, "repathTo(roleDisplay: RoleDisplay");
-  check(!!repathBody && /autoBattle\.classicWalkMode\) this\.prunePassedWaypoints/.test(repathBody), "repathTo 在 classicWalkMode 开启时裁（连续模式不 prune，行为不变）");
+  check(!!repathBody && /this\.prunePassedWaypoints\(new Vec2\(from\.x, from\.y\)\)/.test(repathBody), "repathTo 无条件裁（#1514 起只剩经典走路，没有模式开关）");
   const serverBody = extractMethod(src, "applyServerPath(frame:");
   check(!!serverBody, "applyServerPath 存在（服务端权威路径的落地点）");
-  check(!!serverBody && /classicWalkMode/.test(serverBody) && /prunePassedWaypoints/.test(serverBody), "服务端回执落地后同样在 classicWalkMode 开启时裁");
+  check(!!serverBody && /prunePassedWaypoints\(new Vec2\(position\.x, position\.y\)\)/.test(serverBody), "服务端回执落地后同样裁");
   const callCount = (src.match(/this\.prunePassedWaypoints\(/g) || []).length;
   check(callCount === 2, `裁剪只从这两条路径调用（当前 ${callCount} 处，多了要回来补断言）`);
 

@@ -55,10 +55,8 @@ const SLOW_PATH_WARN_MS = 16;
  * - 格子尺寸 / 通行余量读**同一组** `runtime_params.auto_battle.cellSize` / `clearance`
  *   （出厂 40 / 20）—— 服务端不写第二份常量，改配置两端一起变；
  * - 八方向、对角 √2、**禁止切角**（两个正交邻格都得可走）、octile 启发、小顶堆开放集；
- * - 起点 / 目标格被挡住时就近改寻可行走格（起点 4 圈、目标 6 圈），目标格没被挪过时
- *   末尾补上精确目标点；
- * - 结果按「视线采样」拉直（采样步长 `cellSize / 2`）；
- *   （经典走路模式 `classicWalkMode` 开启时**不拉直、不补精确目标点** —— 一格一步，逐格格心）
+ * - 起点 / 目标格被挡住时就近改寻可行走格（起点 4 圈、目标 6 圈）；
+ * - 结果**逐格格心、不拉直、不补精确目标点**（一格一步，停在目标格心，#1334）；
  * 两端一致的好处：客户端预判「能到」时，服务端大概率也「能到」；不一致时以服务端为准。
  *
  * ===========================================================================
@@ -107,21 +105,7 @@ export class PathService {
       return this.empty("unreachable", startedAt);
     }
     const points = cells.map((cell) => cellCenter(grid, cell.col, cell.row));
-    // 经典走路模式（#1334）：一格一步 —— 路点保持逐格格心，不拉直、不补精确目标点（停在目标格心）；
-    // 连续移动维持原行为（拉直 + 精确目标点）
-    if (this.classicWalkMode()) {
-      const costMs = Date.now() - startedAt;
-      if (costMs > SLOW_PATH_WARN_MS) {
-        this.logger.warn(
-          `寻路耗时 ${costMs}ms（${mapId}，${grid.cols}×${grid.rows} 格）：超过 ${SLOW_PATH_WARN_MS}ms 说明搜索写成了 O(n²)` +
-            `，先从路点数 ${points.length} 与网格规模查起`,
-        );
-      }
-      return { points, unreachable: false, snapped, costMs, reason: null };
-    }
-    // 目标格没被挪过就补上精确目标点：尽量贴近「真的走到那儿」而不是走到格心
-    if (!snapped) points.push({ x: to.x, y: to.y });
-    const smoothed = smooth(grid, points);
+    // 一格一步（#1334）：路点保持逐格格心 —— 不拉直、不补精确目标点（停在目标格心）
     const costMs = Date.now() - startedAt;
     if (costMs > SLOW_PATH_WARN_MS) {
       this.logger.warn(
@@ -129,7 +113,7 @@ export class PathService {
           `，先从路点数 ${points.length} 与网格规模查起`,
       );
     }
-    return { points: smoothed, unreachable: false, snapped, costMs, reason: null };
+    return { points, unreachable: false, snapped, costMs, reason: null };
   }
 
   /** auto_battle JSON 的解析（坏 JSON / 缺键按空对象，各键自己兜底） */
@@ -159,11 +143,6 @@ export class PathService {
     };
   }
 
-  /** 经典走路模式（#1334）：缺键 / 坏 JSON / 值不对按关闭（= 旧的连续移动） */
-  private classicWalkMode(): boolean {
-    return this.autoBattleParams().classicWalkMode === true;
-  }
-
   private empty(reason: PathResult["reason"], startedAt: number): PathResult {
     return { points: [], unreachable: true, snapped: false, costMs: Date.now() - startedAt, reason };
   }
@@ -186,12 +165,6 @@ function cellCenter(grid: WalkGrid, col: number, row: number): PathPoint {
 function isWalkable(grid: WalkGrid, col: number, row: number): boolean {
   if (col < 0 || row < 0 || col >= grid.cols || row >= grid.rows) return false;
   return grid.walkable[row * grid.cols + col] === 1;
-}
-
-/** 世界坐标处是否可走（网格外不可走） */
-function isWalkableAt(grid: WalkGrid, x: number, y: number): boolean {
-  const cell = toCell(grid, x, y);
-  return cell !== null && isWalkable(grid, cell.col, cell.row);
 }
 
 /** 就近找可走格（自身可走直接返回；否则按切比雪夫距离逐圈外扩） */
@@ -269,36 +242,6 @@ function search(grid: WalkGrid, start: { col: number; row: number }, goal: { col
   }
   cells.reverse();
   return cells;
-}
-
-/** 两点间视线是否通畅（按 cellSize/2 采样可走格） */
-function hasLineOfSight(grid: WalkGrid, from: PathPoint, to: PathPoint): boolean {
-  const distance = Math.hypot(to.x - from.x, to.y - from.y);
-  const steps = Math.max(1, Math.ceil(distance / (grid.cellSize / 2)));
-  for (let index = 0; index <= steps; index++) {
-    const t = index / steps;
-    if (!isWalkableAt(grid, from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)) return false;
-  }
-  return true;
-}
-
-/** 视线拉直：每个路点尽量直连最远的可视路点（去掉拐弯抹角的中间点） */
-function smooth(grid: WalkGrid, points: PathPoint[]): PathPoint[] {
-  if (points.length <= 2) return points;
-  const result: PathPoint[] = [points[0]];
-  let current = 0;
-  while (current < points.length - 1) {
-    let next = current + 1;
-    for (let candidate = points.length - 1; candidate > next; candidate--) {
-      if (hasLineOfSight(grid, points[current], points[candidate])) {
-        next = candidate;
-        break;
-      }
-    }
-    result.push(points[next]);
-    current = next;
-  }
-  return result;
 }
 
 /** 二叉小顶堆（按 f 值排序；只服务一次搜索） */

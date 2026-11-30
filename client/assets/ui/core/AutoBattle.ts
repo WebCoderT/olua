@@ -55,7 +55,7 @@ export default class AutoBattle {
   /** 正在走向的路点下标 */
   private static pathIndex = 0;
   /**
-   * 展示路线缓存（#1352，经典走路模式）：把逐格路径用视线拉直成关键拐点，
+   * 展示路线缓存（#1352）：把逐格路径用视线拉直成关键拐点，
    * `displayIndices` 是各拐点在 `path` 里的下标。只给指示线/小地图画线用，
    * 行走数据仍走逐格的 `path`。路径整体替换（本地重算 / 服务端回执）时重建。
    */
@@ -214,8 +214,7 @@ export default class AutoBattle {
 
   /**
    * 当前寻路路线（世界坐标，供小地图/大地图/预览弹窗画路线指示线）
-   * 经典模式（#1352）返回视线拉直后的关键拐点（跳过已走过的），连续模式从「正在走向的路点」起
-   * 依次为后续 A* 路点；最后补上实时目标点
+   * 返回视线拉直后的关键拐点（跳过已走过的），最后补上实时目标点
    * （点击寻路是下发的固定点，追怪时目标会移动，故终点取实时坐标，线的末端始终指着目标）；
    * 未在自动走位（当前无路径，例如已进入范围内原地出手）时返回空数组。
    * 展示路线只影响画线，行走数据仍走逐格的 `path`
@@ -223,8 +222,8 @@ export default class AutoBattle {
   static getRoutePoints(): Vec2[] {
     if (this.path.length === 0) return [];
     const points: Vec2[] = [];
-    // 经典模式（#1352）：展示路线是拉直后的关键拐点（下标升序），跳过已走过的，每帧只复制十几个点
-    if (autoBattle.classicWalkMode && this.displayRoute.length > 0) {
+    // 展示路线是拉直后的关键拐点（下标升序），跳过已走过的，每帧只复制十几个点
+    if (this.displayRoute.length > 0) {
       let start = 0;
       while (start < this.displayIndices.length && this.displayIndices[start] < this.pathIndex) start++;
       for (let i = start; i < this.displayRoute.length; i++) {
@@ -442,13 +441,12 @@ export default class AutoBattle {
   /**
    * 点击寻路的到达判定半径
    *
-   * 经典走路模式（#1334）要放宽到「半格对角」：终点是目标格的**格心**，而点击点可以在
-   * 格内任意位置，离格心最远 `cellSize × √2 / 2`（出厂 40 格 ≈ 28.3px，大于出厂 arriveTolerance 20px）——
+   * 要放宽到「半格对角」：终点是目标格的**格心**，而点击点可以在格内任意位置，
+   * 离格心最远 `cellSize × √2 / 2`（出厂 40 格 ≈ 28.3px，大于出厂 arriveTolerance 20px）——
    * 不放宽的话人已经站上格心还判「没到」，等重寻路找到「自己到自己」的空路径后就永远到不了，
    * 最后卡住放弃误报「走不到」。
    */
   private static pointArriveTolerance(): number {
-    if (!autoBattle.classicWalkMode) return autoBattle.arriveTolerance;
     return Math.max(autoBattle.arriveTolerance, (autoBattle.cellSize * Math.SQRT2) / 2);
   }
 
@@ -484,47 +482,36 @@ export default class AutoBattle {
     // 路线按需重算（#1352）：不再按时间盲算——点击寻路有路就不算，追怪目标换格才算；
     // repathInterval 只是最小节流间隔。卡住检测（上面）会把 lastRepathAt 清零强制重算
     if (this.needRepath(to, now)) repath();
-    // 经典模式会在到步后同帧切下一个路点，声明为 let（连续模式行为不变）
+    // 到步后会同帧切下一个路点，声明为 let
     let waypoint = this.path[this.pathIndex];
     if (!waypoint) {
       // 无路可走（寻路失败且直线趋近也为空）：原地等待下一轮重算
       roleDisplay.setAutoMove(null);
       return;
     }
-    const direction = new Vec2(waypoint.x - position.x, waypoint.y - position.y);
-    // 经典走路模式（#1334）：一步必须走完才走下一步 —— 到步阈值收紧到「一帧步长」，
-    // 且落点钉在格心。连续模式用 waypointTolerance（14px）提前拐弯，那种口径下
-    // 方向在步中途切换，角色永远站不上格心，格子走动会越走越歪。
-    // 路点在经典模式下是逐格格心（PathGrid keepCells / 服务端 path 同一口径），步长恒定。
-    if (autoBattle.classicWalkMode) {
-      const run = autoBattle.moveByRun;
-      const frameStep = run ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
-      // 一格一步：到步吸附格心后**同帧接下一步**（#1346）——每个路点空停一帧
-      // 在逐格路径上是一路一顿；相邻格心间距恒大于一帧步长，循环至多推进一步
-      while (waypoint) {
-        const remaining = Math.hypot(waypoint.x - position.x, waypoint.y - position.y);
-        if (remaining > frameStep) {
-          direction.set(waypoint.x - position.x, waypoint.y - position.y);
-          direction.multiplyScalar(1 / remaining);
-          roleDisplay.setAutoMove(direction, run);
-          return;
-        }
-        roleDisplay.snapToWorldPosition(waypoint.x, waypoint.y);
-        this.pathIndex++;
-        waypoint = this.path[this.pathIndex];
+    // 一格一步（#1334）：一步必须走完才走下一步 —— 到步阈值收紧到「一帧步长」，
+    // 且落点钉在格心。不能提前拐弯：那种口径下方向在步中途切换，
+    // 角色永远站不上格心，格子走动会越走越歪。
+    // 路点是逐格格心（PathGrid 与 服务端 path 同一口径），步长恒定。
+    const run = autoBattle.moveByRun;
+    const frameStep = run ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
+    const direction = new Vec2();
+    // 一格一步：到步吸附格心后**同帧接下一步**（#1346）——每个路点空停一帧
+    // 在逐格路径上是一路一顿；相邻格心间距恒大于一帧步长，循环至多推进一步
+    while (waypoint) {
+      const remaining = Math.hypot(waypoint.x - position.x, waypoint.y - position.y);
+      if (remaining > frameStep) {
+        direction.set(waypoint.x - position.x, waypoint.y - position.y);
+        direction.multiplyScalar(1 / remaining);
+        roleDisplay.setAutoMove(direction, run);
+        return;
       }
-      // 路点走完：原地等待（点击寻路下帧判到达；追怪下帧判攻击距离或重寻路）
-      roleDisplay.setAutoMove(null);
-      return;
-    }
-    if (direction.length() < autoBattle.waypointTolerance) {
-      // 到达当前路点：切下一个（本帧先停一步，下一 tick 朝新路点走）
+      roleDisplay.snapToWorldPosition(waypoint.x, waypoint.y);
       this.pathIndex++;
-      roleDisplay.setAutoMove(null);
-      return;
+      waypoint = this.path[this.pathIndex];
     }
-    direction.normalize();
-    roleDisplay.setAutoMove(direction, autoBattle.moveByRun);
+    // 路点走完：原地等待（点击寻路下帧判到达；追怪下帧判攻击距离或重寻路）
+    roleDisplay.setAutoMove(null);
   }
 
   /** 重算到目标点的路径（追怪与点击寻路共用）：先烙上动态障碍（场上怪物，追击目标自身除外），A* 失败时直线趋近兜底 */
@@ -543,23 +530,19 @@ export default class AutoBattle {
     // NPC 同口径烙入（#1366）：NPC 是物理障碍但服务端/本地网格原本都不认识，路径会径直穿过 NPC 格
     grid.rebuild([...MonsterManager.getBlockingRects(this.target), ...this.getNpcBlockingRects()]);
     const from = roleDisplay.getWorldPosition();
-    // 经典走路模式（#1334）：一格一步，本地预判这份路点同样保持逐格格心（与服务端权威路径同口径）
-    const path = grid.findPath(new Vec2(from.x, from.y), new Vec2(to.x, to.y), {
-      keepCells: autoBattle.classicWalkMode,
-    });
+    // 一格一步：本地预判这份路点保持逐格格心（与服务端权威路径同口径）
+    const path = grid.findPath(new Vec2(from.x, from.y), new Vec2(to.x, to.y));
     if (path.length > 0) {
       this.path = path;
-    } else if (autoBattle.classicWalkMode) {
-      // 经典模式下 findPath 为空多半是「起点格 == 目标格」（A* 不产出路点）：
-      // 走到目标格心，而不是连续模式的直线趋近 —— 格子走动的落点必须是格心
+    } else {
+      // findPath 为空多半是「起点格 == 目标格」（A* 不产出路点）：走到目标格心 ——
+      // 格子走动的落点必须是格心
       const center = grid.findNearestWalkablePoint(to.x, to.y, 0);
       this.path = [center ?? new Vec2(to.x, to.y)];
-    } else {
-      this.path = [new Vec2(to.x, to.y)];
     }
     this.lastTargetCell = grid.cellIndexOf(to.x, to.y);
-    // 经典模式（#1346/#1349）：路点[0] 是当前格的格心，角色步中途可能已越过它——裁掉回头路
-    if (autoBattle.classicWalkMode) this.prunePassedWaypoints(new Vec2(from.x, from.y));
+    // #1346/#1349：路点[0] 是当前格的格心，角色步中途可能已越过它——裁掉回头路
+    this.prunePassedWaypoints(new Vec2(from.x, from.y));
     this.rebuildDisplayRoute(grid);
     // 服务端寻路（#811 第三道）：本地的这一份是**即时预判**（点了就先动，不留 40~80ms 空窗），
     // 服务端回执一到就用它替换 —— 权威路点才算「我走过去没穿墙」。连接不在时（离线）就只走本地
@@ -587,9 +570,9 @@ export default class AutoBattle {
     return cell.col !== last.col || cell.row !== last.row;
   }
 
-  /** 重建展示路线缓存（#1352，经典走路模式）：逐格路径视线拉直成关键拐点；连续模式路径本来就少，不需要 */
+  /** 重建展示路线缓存（#1352）：逐格路径视线拉直成关键拐点，只给画线用 */
   private static rebuildDisplayRoute(grid: PathGrid) {
-    if (!autoBattle.classicWalkMode || this.path.length === 0) {
+    if (this.path.length === 0) {
       this.displayRoute = [];
       this.displayIndices = [];
       return;
@@ -599,7 +582,7 @@ export default class AutoBattle {
   }
 
   /**
-   * 裁掉已越过的前导路点（#1346 / #1349，经典走路模式）
+   * 裁掉已越过的前导路点（#1346 / #1349）
    *
    * 服务端权威路径（#811）从**服务端最后一次接受的位置**起算（4Hz pos 上报 + RTT），
    * 回执到达时角色已经按本地路径走出 0.5~1.5 格甚至更远——回执整体替换本地路径后，
@@ -656,12 +639,10 @@ export default class AutoBattle {
     this.pathIndex = 0;
     // 服务端路径从「服务端最后一次接受的位置」起算（#1349）：4Hz 上报 + RTT，回执到达时
     // 角色可能已走出 0.5~1.5 格，前几个路点在身后——裁掉已越过的前导路点，别照它走回头路
-    if (autoBattle.classicWalkMode) {
-      const position = this.roleDisplay && isValid(this.roleDisplay) ? this.roleDisplay.getWorldPosition() : null;
-      if (position) this.prunePassedWaypoints(new Vec2(position.x, position.y));
-    }
+    const position = this.roleDisplay && isValid(this.roleDisplay) ? this.roleDisplay.getWorldPosition() : null;
+    if (position) this.prunePassedWaypoints(new Vec2(position.x, position.y));
     // 展示路线随路径整体替换重建（#1352）；网格不在就清缓存（getRoutePoints 会退回逐格展示）
-    if (this.grid && autoBattle.classicWalkMode) this.rebuildDisplayRoute(this.grid);
+    if (this.grid) this.rebuildDisplayRoute(this.grid);
     else {
       this.displayRoute = [];
       this.displayIndices = [];
