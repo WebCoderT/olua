@@ -6261,6 +6261,29 @@ export type AdminMonster = {
   presentation: MonsterPresentation | null;
 };
 
+export type CreateMonster = {
+  /**
+   * 名称（头顶名牌）
+   */
+  label: string;
+  /**
+   * 定位（normal / elite / boss，缺省 normal）。只影响 BOSS 判定，不参与数值展开
+   */
+  tier?: string;
+  /**
+   * 等级（显示用元数据，缺省 1）
+   */
+  level?: number;
+  /**
+   * 最大生命（≥1）
+   */
+  maxHp: number;
+  /**
+   * 六项攻防区间（要求 0 ≤ min ≤ max）
+   */
+  attributes: MonsterAttributes;
+};
+
 export type MonsterPage = {
   /**
    * 总条数

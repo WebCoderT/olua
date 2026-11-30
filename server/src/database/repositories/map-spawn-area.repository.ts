@@ -120,6 +120,16 @@ export class MapSpawnAreaRepository {
   }
 
   /**
+   * 引用了某只怪的刷怪区行数（#1522 删怪物前的引用检查）
+   *
+   * 刷怪区是**外部引用**不是附属：删掉怪物而留着区，世界播种会捞到不存在的 key
+   * （客户端画不出来、掉落也查不到），所以有区引用就拒绝删除、让运营先改区。
+   */
+  countByMonster(monsterKey: string): number {
+    return this.db.count("SELECT COUNT(1) AS total FROM map_spawn_areas WHERE monster_key = ?", [monsterKey]);
+  }
+
+  /**
    * 每张图的刷怪区行数（管理端地图列表用一次 GROUP BY）
    *
    * 列表要显示「这张图服务端整理出了几个刷怪区」，11 张图逐图 `listByMap` 就是 11 次查询；
