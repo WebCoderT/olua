@@ -395,3 +395,11 @@ const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
   原来的 `levelCount`，阶梯 / 选择弹窗共用这一份清单。
 - **列表卡片的素材预览直接读行上的 `animation`**，不要绕 `titleAnimation(level)` / `soulAnimation(level)` 查字典
   （#1643 删掉这两个函数）：字典可能还没刷新，而列表接口的返回里就带着这一行的真实资源 key。
+- **异步清单要预拉，别在弹窗的 `useEffect` 里现拉**（#1646）：地图名录（`mapCatalog`）、游戏数据（`gameData`）、
+  动画图集（`atlasCatalog`）三份都是同一个套路 —— **`Layout` 挂载时 `ensure…()` 预拉 + 模块缓存 + 版本号
+  `useSyncExternalStore` + 组件里同步读**。在弹窗里现拉，第一帧只能写「正在读素材清单…」，
+  运营看到的动作是「在读接口」，不是「在手选素材」（这是 #1646 用户原话）。
+  清单会随部署侧加素材而变，所以要给一个「重扫」（`refreshAtlasCatalog()`），别让人重开弹窗；
+  重扫失败保留上一份清单，只把原因摆出来 —— 把能选的下拉变成手填框是惊吓。
+- **`Field` 渲染成 `<label>`，里面放按钮必须 `preventDefault`**：点击会把 label 的激活行为转给内部第一个
+  控件（下拉被顺带展开）。反例：「重扫」按钮放在动画资源字段里，不拦就是「点一下重扫，下拉也开了」。
