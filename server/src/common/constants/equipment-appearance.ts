@@ -109,8 +109,8 @@ export interface EquipmentAppearanceSeed {
  * （border-30135 起，#1322：起始家族 91×104 厚框 30123~30134 已整体下线）与背景
  * （bg-16000 起）—— 后缀越强整体越靠后，档内前缀越强越靠后。
  *
- * 档数扩到出厂值之外时公式照样外推（编号顺延）——新编号在客户端资源清单里
- * 多半不存在，客户端 apply 会把不认识的 key 丢掉（那个组合暂时没边框），
+ * 档数扩到出厂值之外时公式照样外推（编号顺延）——新编号多半在资源包里没有图集
+ * （客户端按 key 拼路径、不会因为「不认识」而丢弃条目，只是加载失败不显示），
  * 运营在「装备外观」页把真实素材 key 填上即可。
  */
 export function buildAppearanceDefaults(prefixCount: number, suffixCount: number): EquipmentAppearanceSeed {

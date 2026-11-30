@@ -242,25 +242,23 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 ### 装备的发光边框（品质光效）是怎么定的？想换边框 / 给某件装备单独配一个改哪里？
 
-- **显示位置**：背包格子和身上装备槽的物品图标上（唯一挂点 = `GameUiHelper.createGood`，两个入口共用）。边框是 `resources/borders` 下的图集（plist + 同名 png，8~12 帧）整包循环播放，挂在**图标节点**上 —— 拖动压暗图标时边框一起变暗，格子刷新销毁图标时边框随之销毁
-- **哪个前后缀用哪张边框**：`configs/border` 的 `prefixSuffixBorderData` —— 5 前缀 × 3 后缀 = 15 种组合各一张，按强度升序取**前 15 张**（border-30135 ~ border-30149，先按后缀分人级/天级/神级三档、档内按前缀递增）。想换只改这张表
-- **特殊装备自定义边框**：同一文件里的 `customEquipmentBorderData`，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效；剩下的 57 张边框就是留给它的（素材长什么样见 `tools/border-preview.png` 索引图，黄框 = 已分配的 15 张）
-- **全部 72 张边框都登记在系统里**（`configs/border.borderResources`，与磁盘文件一一比对的单测守着），只是暂时只有 15 张被分配
-- **尺寸**：72 张边框分属 5 个原始尺寸家族（200×200 ×2 / 80×80 / 98×92 / 89×88），统一按 **contain**（保持各自宽高比）缩进 `configs/layout/borders.equipmentBorderLayout.size`（默认 56×56 = 格子 50 + 两侧各 3 溢出）里；帧率也在这里调
+- **显示位置**：背包格子和身上装备槽的物品图标上（唯一挂点 = `GameUiHelper.createGood`，两个入口共用）。边框是 `resources/effect/border` 下的图集（plist + 同名 png，8~12 帧）整包循环播放，挂在**图标节点**上 —— 拖动压暗图标时边框一起变暗，格子刷新销毁图标时边框随之销毁
+- **哪个前后缀用哪张边框**：**不在客户端配置里**（#695 起搬到服务端）—— 配置快照的 `equipmentAppearance` 段由管理端「装备边框」页的棋盘维护，客户端 `applyEquipmentAppearance` 收到快照后重建 `prefixSuffixBorders`。快照到达前映射是空的，边框整片不显示（没有本地兜底表）
+- **特殊装备自定义边框**：管理端同一页面的「特殊装备绑定」，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效（素材长什么样见 `tools/border-preview.png` 索引图）
+- **没有本地素材白名单**（#1595）：key 就是图集文件名，`border-30135` 的加载路径 = `effect/border/border-30135`（与地图 `map/<id>`、怪物 `monster/out/<id>` 同口径）。新素材放进资源包就能用，**不必再改 TS 清单重打包**；库里配了资源包里没有的编号时，`node tools/audit-resource-refs.cjs`（`make audit`）会点名，客户端表现为这一条光效不显示
+- **尺寸**：现有 72 张边框分属 5 个原始尺寸家族（200×200 ×2 / 80×80 / 98×92 / 89×88），统一按 **contain**（保持各自宽高比）缩进 `configs/layout/borders.equipmentBorderLayout.size`（默认 56×56 = 格子 50 + 两侧各 3 溢出）里；帧率也在这里调
 - **预加载**：`PreloadManager` 会把前后缀表用到的边框图集**后台**预载（`configs/border.getAssignedBorders`，不阻塞进图），第一次开背包时多半已就绪，没就绪也只是边框晚一拍出现
-- **一个引擎坑（为什么边框精灵 `trim = true`）**：这批边框图集**未裁剪但每帧 offset 全部非 0**，而 offset 只在 `trim = false` 的逆向补边路径里生效 —— 引擎会按它把整帧画面平移出去（边框整体挪出格子）；`trim = true` 时画面取 rect 全帧、完全不看 offset，未裁剪素材的 rect == 原始尺寸，正好铺满节点框且不变形。单测里守着「每帧 rect == 原始尺寸」这条前提，以后真加进来**裁剪过**的边框素材，记得把那件素材改成 `trim = false` 渲染
-- 回归单测：`node tools/test-equipment-border.cjs`（资源表与磁盘一致、15 组合全覆盖且用前 15 张、取用优先级各分支、真实装备表抽查、帧序号/未裁剪守卫、界面接线源码断言；共 46 项）
+- **一个引擎坑（为什么边框精灵 `trim = true`）**：这批边框图集**未裁剪但每帧 offset 全部非 0**，而 offset 只在 `trim = false` 的逆向补边路径里生效 —— 引擎会按它把整帧画面平移出去（边框整体挪出格子）；`trim = true` 时画面取 rect 全帧、完全不看 offset，未裁剪素材的 rect == 原始尺寸，正好铺满节点框且不变形。以后真加进来**裁剪过**的边框素材，记得把那件素材改成 `trim = false` 渲染
 
 ### 装备详情弹窗的背景动画是怎么定的？想换背景 / 给某件装备单独配一个改哪里？
 
-- **显示位置**：物品详情弹窗**自身**（唯一挂点 = `GameUiHelper.createGoodDetailDialog`，背包格子与身上装备槽悬停共用）。背景是 `resources/backgrounds` 下的帧序列目录（每个目录 6~20 帧逐帧 png）整包循环播放，**直接换弹窗节点的 spriteFrame** —— 不是子节点（弹窗是 Layout 容器，背景若作为子节点会被当成一行参与排版还会撑高容器），也不是只盖住局部，而是随弹窗自适应尺寸铺满整个面板；加载完成前先显示静态底图，非装备物品与未分配背景的装备保持静态底图
-- **哪个前后缀用哪个背景**：`configs/background` 的 `prefixSuffixDetailBackgroundData` —— 5 前缀 × 3 后缀 = 15 种组合各一个，按强度升序取**前 15 个**（bg-16000 ~ bg-16014，先按后缀分人级/天级/神级三档、档内按前缀递增）。想换只改这张表
-- **特殊装备自定义背景**：同一文件里的 `customEquipmentDetailBackgroundData`，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效；剩下的 26 个背景就是留给它的
-- **全部 41 个背景目录都登记在系统里**（`configs/background.detailBackgroundResources`，与磁盘目录一一比对的单测守着），只是暂时只有 15 个被分配
+- **显示位置**：物品详情弹窗**自身**（唯一挂点 = `GameUiHelper.createGoodDetailDialog`，背包格子与身上装备槽悬停共用）。背景是 `resources/effect/background` 下的帧序列图集（每个 6~20 帧）整包循环播放，**直接换弹窗节点的 spriteFrame** —— 不是子节点（弹窗是 Layout 容器，背景若作为子节点会被当成一行参与排版还会撑高容器），也不是只盖住局部，而是随弹窗自适应尺寸铺满整个面板；加载完成前先显示静态底图，非装备物品与未分配背景的装备保持静态底图
+- **哪个前后缀用哪个背景**：**不在客户端配置里**（#695 起搬到服务端）—— 配置快照的 `equipmentAppearance` 段由管理端「装备详情背景」页维护，客户端 `applyEquipmentDetailBackgrounds` 收到快照后重建 `prefixSuffixDetailBackgrounds`。快照到达前映射是空的，弹窗保持静态底图
+- **特殊装备自定义背景**：管理端同一页面的「特殊装备绑定」，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效
+- **没有本地素材白名单**（#1595）：`bg-16000` 的加载路径 = `effect/background/bg-16000`；新素材放进资源包就能用，库里配了包里没有的编号由 `make audit` 点名
 - **帧率**在 `configs/layout/backgrounds.equipmentDetailBackgroundLayout`（默认 10 帧/秒，与边框同一档）；背景随面板自适应铺满，没有独立尺寸配置
-- **预加载**：`PreloadManager` 会把前后缀表用到的背景目录**后台**预载（`configs/background.getAssignedDetailBackgrounds`，不阻塞进图），第一次悬停时多半已就绪，没就绪也只是背景动画晚一拍出现
-- **一个引擎坑（为什么背景精灵 `trim = false`，和边框正好相反）**：这批背景帧按 auto-trim 导入（**真裁剪 + 非 0 offset**），`trim = false` 时引擎按 offset 把裁剪内容贴回原始画布 —— 各帧画布一致（单测守着「meta 原始画布 == PNG 尺寸」），画面帧间不跳；若改成 `trim = true` 则每帧只画自己的裁剪矩形并拉伸到面板，每帧裁剪范围不同会导致画面抖动。与边框（未裁剪素材必须 `trim = true`）结论相反，别照搬
-- 回归单测：`node tools/test-equipment-detail-background.cjs`（资源表与磁盘一致、15 组合全覆盖且用前 15 个、取用优先级各分支、真实装备表抽查、帧序号/帧尺寸/画布守卫、界面接线源码断言）
+- **预加载**：`PreloadManager` 会把前后缀表用到的背景**后台**预载（`configs/background.getAssignedDetailBackgrounds`，不阻塞进图），第一次悬停时多半已就绪，没就绪也只是背景动画晚一拍出现
+- **一个引擎坑（为什么背景精灵 `trim = false`，和边框正好相反）**：这批背景帧按 auto-trim 导入（**真裁剪 + 非 0 offset**），`trim = false` 时引擎按 offset 把裁剪内容贴回原始画布 —— 各帧画布一致，画面帧间不跳；若改成 `trim = true` 则每帧只画自己的裁剪矩形并拉伸到面板，每帧裁剪范围不同会导致画面抖动。与边框（未裁剪素材必须 `trim = true`）结论相反，别照搬
 
 ### 称号系统是怎么解锁和升级的？想调称号强度 / 价格改哪里？
 
