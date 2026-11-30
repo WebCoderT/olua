@@ -32,6 +32,7 @@ const { TransformInterceptor } = require("../dist/common/interceptors/transform.
 const { setupSwagger } = require("../dist/swagger/setup");
 const { DatabaseService } = require("../dist/database/database.service");
 const { EQUIPMENT_SLOT_DEFAULTS, EQUIPMENT_SLOT_KEYS } = require("../dist/common/constants/game-enums");
+const { EQUIPMENT_META_DEFAULTS } = require("../dist/common/constants/equipment-appearance");
 
 //#region 断言小工具（与 e2e-ui-effect 同款口径）
 
@@ -203,12 +204,13 @@ async function api(method, path, options = {}) {
       "缺省 id 按「部位_序号」生成（cloth_1）",
       createdEquipment && createdEquipment.id,
     );
-    // 档数取决于 `equipment_meta` 的前后缀档数（出厂 5×3 = 15），空库是「中性规则」1 档 ——
-    // 只断言「确实展开了」，不锁档数（那是配置数据，不是这段代码的行为）
+    // 档数取决于 `equipment_meta` 的前后缀档数（#1600 起空库也有出厂 5 × 3 档）——
+    // 断言与出厂常量对齐而不是写死 15：档数是配置数据，常量才是这段代码的行为
+    const expectedCombos = EQUIPMENT_META_DEFAULTS.prefixLabels.length * EQUIPMENT_META_DEFAULTS.suffixLabels.length;
     check(
-      created.data && created.data.variants >= 1,
-      "连带展开变体行（档数读 equipment_meta；空库退化 1 档也算展开过）",
-      created.data && created.data.variants,
+      created.data && created.data.variants === expectedCombos,
+      "连带展开变体行（空库按出厂档数展开，不再退化成 1 档）",
+      `${created.data && created.data.variants} / 期望 ${expectedCombos}`,
     );
 
     const afterCreate = await api("GET", "admin/equipments/summary", { token: adminToken, zoneId: ADMIN_ZONE });
@@ -261,6 +263,70 @@ async function api(method, path, options = {}) {
     check(!!clothReseed && clothReseed.updatedAt > 0, "改过的行有 updatedAt 追账（0 = 从没改过）", clothReseed && clothReseed.updatedAt);
 
     //#endregion
+
+    //#region 六、装备规则（equipment_meta）：空库补行 + 保存不再静默（#1600）
+
+    console.log("— 六、前后缀规则：空库补行 / 保存落库 / 清空后仍能保存 —");
+
+    const meta0 = await api("GET", "admin/equipment-meta", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      meta0.code === 0 &&
+        ((meta0.data && meta0.data.prefixLabels) || []).join(",") === EQUIPMENT_META_DEFAULTS.prefixLabels.join(",") &&
+        ((meta0.data && meta0.data.suffixLabels) || []).join(",") === EQUIPMENT_META_DEFAULTS.suffixLabels.join(","),
+      "空库启动就有出厂前后缀档位（以前返回 1 档空文案 → 页面校验不过、保存按钮永远是灰的）",
+      JSON.stringify(meta0.data && { prefix: meta0.data.prefixLabels, suffix: meta0.data.suffixLabels }),
+    );
+    check(
+      db.get("SELECT COUNT(*) AS n FROM equipment_meta").n === 1,
+      "equipment_meta 有且只有 1 行（单行表，启动 seed 补的就是它）",
+      db.get("SELECT COUNT(*) AS n FROM equipment_meta").n,
+    );
+    check(
+      JSON.stringify(meta0.data && meta0.data.prefixRates) === JSON.stringify(EQUIPMENT_META_DEFAULTS.prefixRates),
+      "补出来的倍率 = 出厂常量（变体属性按它算，补错等于全服装备数值错）",
+      JSON.stringify(meta0.data && meta0.data.prefixRates),
+    );
+
+    // 改文案：以前这里接口回 200、toast 说成功，表里却还是 0 行（纯 UPDATE 影响 0 行）
+    const patchedMeta = await api("PATCH", "admin/equipment-meta", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { prefixLabels: ["普通", "精良", "稀有", "史诗", "传说"] },
+    });
+    check(patchedMeta.code === 0, "PATCH 前后缀档位成功", `${patchedMeta.status}/${patchedMeta.message}`);
+
+    const metaAfter = await api("GET", "admin/equipment-meta", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      ((metaAfter.data && metaAfter.data.prefixLabels) || []).join(",") === "普通,精良,稀有,史诗,传说",
+      "回读就是新文案（保存真的落库，不是「200 但没写」）",
+      JSON.stringify(metaAfter.data && metaAfter.data.prefixLabels),
+    );
+
+    // 运行中被清空（配置导入 / 手改库）：不重启也要能存 —— updateMeta 是 upsert
+    db.execute("DELETE FROM equipment_meta");
+    const patchedAgain = await api("PATCH", "admin/equipment-meta", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { suffixLabels: ["人级", "天级", "神级"] },
+    });
+    check(patchedAgain.code === 0, "表被清空后 PATCH 仍成功（upsert，不依赖重启补行）", `${patchedAgain.status}/${patchedAgain.message}`);
+    check(
+      db.get("SELECT COUNT(*) AS n FROM equipment_meta").n === 1,
+      "清空后再保存 → 行又回来了（不是静默丢弃）",
+      db.get("SELECT COUNT(*) AS n FROM equipment_meta").n,
+    );
+
+    // 启动补行只补缺、不覆盖：再跑一次 seed，运营刚改的文案必须还在
+    db.seedEquipmentMeta();
+    const metaFinal = await api("GET", "admin/equipment-meta", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      ((metaFinal.data && metaFinal.data.suffixLabels) || []).join(",") === "人级,天级,神级" &&
+        db.get("SELECT COUNT(*) AS n FROM equipment_meta").n === 1,
+      "再跑一次启动补行：不覆盖运营改过的值、不产生第二行（INSERT OR IGNORE 幂等）",
+      JSON.stringify(metaFinal.data && metaFinal.data.suffixLabels),
+    );
+
+    //#endregion
   } catch (error) {
     console.error("e2e 异常：", error);
     process.exit(1);
@@ -268,5 +334,5 @@ async function api(method, path, options = {}) {
     await app.close();
   }
 
-  finish("装备槽位（空库 seed 13 行 / 键集与顺序 / 快照同源 / 建装备 / 改名 / 幂等不覆盖）全部通过");
+  finish("装备槽位与规则（空库 seed 13 行槽位 / 键集与顺序 / 快照同源 / 建装备 / 改名 / 幂等不覆盖 / 前后缀档位补行与保存）全部通过");
 })();

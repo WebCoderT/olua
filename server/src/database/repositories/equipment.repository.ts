@@ -175,10 +175,32 @@ export class EquipmentRepository {
     return this.db.get<EquipmentMetaRow>("SELECT * FROM equipment_meta WHERE id = 1");
   }
 
+  /**
+   * 写规则行（**没有行就建**，#1600）
+   *
+   * 单行表不存在「没有行」的合法状态 —— 以前这里是纯 `UPDATE ... WHERE id = 1`，
+   * 表被清空（新库 / 配置导入 / 手改库）之后写库**影响 0 行且不报错**，
+   * 接口回 200、管理端 toast 成功、刷新回退，用户看到的就是「保存不上」。
+   *
+   * 改成 upsert 之后：即便启动补行没跑到（比如运行中导入把表清了、还没重启），
+   * 保存也能把整行写回去。
+   */
   updateMeta(row: EquipmentMetaRow): { changes: number } {
     return this.db.execute(
-      `UPDATE equipment_meta SET prefix_rates = ?, suffix_rates = ?, prefix_labels = ?, suffix_labels = ?,
-         prefix_colors = ?, suffix_colors = ?, prefix_drop_weights = ?, suffix_drop_weights = ?, updated_at = ? WHERE id = 1`,
+      `INSERT INTO equipment_meta
+         (id, prefix_rates, suffix_rates, prefix_labels, suffix_labels,
+          prefix_colors, suffix_colors, prefix_drop_weights, suffix_drop_weights, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         prefix_rates = excluded.prefix_rates,
+         suffix_rates = excluded.suffix_rates,
+         prefix_labels = excluded.prefix_labels,
+         suffix_labels = excluded.suffix_labels,
+         prefix_colors = excluded.prefix_colors,
+         suffix_colors = excluded.suffix_colors,
+         prefix_drop_weights = excluded.prefix_drop_weights,
+         suffix_drop_weights = excluded.suffix_drop_weights,
+         updated_at = excluded.updated_at`,
       [
         row.prefix_rates, row.suffix_rates, row.prefix_labels, row.suffix_labels,
         row.prefix_colors, row.suffix_colors, row.prefix_drop_weights, row.suffix_drop_weights, row.updated_at,
