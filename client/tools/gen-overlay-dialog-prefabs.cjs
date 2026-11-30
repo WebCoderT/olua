@@ -17,21 +17,21 @@
  *
  * 用法：node client/tools/gen-overlay-dialog-prefabs.cjs
  */
-const { PrefabBuilder, color, scriptType } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, color, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 
-// ── 配色快照（T = configs/layout/tokens.ts）──
-const SCRIM = color(0, 0, 0, 158); // T.surface.scrim
-const SURFACE_0 = color(14, 9, 5, 255); // T.surface[0]
-const EMBER_1 = color(126, 33, 16, 255); // T.ember[1] 死亡面板上半亮带
-const EMBER_4 = color(255, 138, 98, 255); // T.ember[4] 朱红字
-const TEXT_1 = color(237, 226, 204, 255); // T.text[1]
-const TEXT_2 = color(237, 226, 204, 204); // T.text[2]
-const TEXT_3 = color(237, 226, 204, 148); // T.text[3]
-const TEXT_4 = color(237, 226, 204, 87); // T.text[4]
-const GOLD_2 = color(140, 106, 51, 255); // T.gold[2] 眉题
-const GOLD_3 = color(194, 146, 69, 255); // T.gold[3] 主金
-const GOLD_4 = color(232, 200, 135, 255); // T.gold[4] 亮金
-const LINE_2 = color(194, 146, 69, 66); // T.line[2]
+// ── 配色快照：直接取公共令牌镜像（T = configs/layout/tokens.ts），本脚本不再各抄一遍 ──
+const SCRIM = TOKENS.surface.scrim; // T.surface.scrim
+const SURFACE_0 = TOKENS.surface[0];
+const EMBER_1 = TOKENS.ember[1]; // 死亡面板上半亮带
+const EMBER_4 = TOKENS.ember[4]; // 朱红字
+const TEXT_1 = TOKENS.text[1];
+const TEXT_2 = TOKENS.text[2];
+const TEXT_3 = TOKENS.text[3];
+const TEXT_4 = TOKENS.text[4];
+const GOLD_2 = TOKENS.gold[2]; // 眉题
+const GOLD_3 = TOKENS.gold[3]; // 主金
+const GOLD_4 = TOKENS.gold[4]; // 亮金
+const LINE_2 = TOKENS.line[2];
 const TRANSPARENT = color(0, 0, 0, 0);
 
 /** 屏 幕尺寸 = configs/utils/layout/ScreenLayout.designResolution（本项目只有一个分辨率） */

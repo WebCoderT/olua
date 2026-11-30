@@ -53,6 +53,31 @@ export const mapTeleportDialogLayout = {
   },
 };
 
+/**
+ * 大陆传送官 prefab 的运行时契约（#1582 批 2b）
+ *
+ * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`（`MapTeleportBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**——单测按它解析 prefab，组件按名字在克隆出来的地图格里取按钮与等级行。
+ */
+export const mapTeleportDialogPrefab = {
+  name: "MapTeleportDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 内容示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    scroll: "map_teleport_scroll",
+    content: "map_teleport_content",
+    /** 模板区（整块 inactive）：分组标题 / 网格 / 地图格 */
+    templates: "map_templates",
+    groupTitle: "map_group_title",
+    grid: "map_grid",
+    cell: "map_cell",
+    /** 地图格内的按钮与等级行（克隆后按名字取） */
+    button: "map_button",
+    level: "map_level",
+  },
+};
+
 //#endregion
 
 //#region 小地图弹窗（当前地图的整图预览）
