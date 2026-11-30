@@ -426,6 +426,14 @@
       "__uuid__": "3d11f23a-cdd4-40a2-b2ef-66e3514dc91b",
       "__expectedType__": "cc.Prefab"
     },
+    "questDialogPrefab": {
+      "__uuid__": "5fdc5454-cb7a-476a-8db0-1eea5822158b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "questDetailDialogPrefab": {
+      "__uuid__": "cd3e7b28-99f6-4003-9d79-1327148156a1",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"

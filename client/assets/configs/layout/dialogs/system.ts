@@ -353,6 +353,27 @@ export const questDialogLayout = {
   footTexts: { left: "左侧任务追踪整块可点打开本窗", right: "交付奖励由服务端结算" },
 };
 
+/**
+ * 任务弹窗**本体** prefab 的节点契约（#1613 批 4a）
+ *
+ * 结构在 `ui/prefabs/dialogs/QuestDialog.prefab`（`QuestBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 任务行是数据驱动的（`QuestStore` 按页签过滤），不在契约里。
+ */
+export const questDialogPrefab = {
+  name: "QuestDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三行任务 + 页脚示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
+    tabActive: "quest_dialog_tab_active",
+    tabAvailable: "quest_dialog_tab_available",
+    /** 任务滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "quest_list",
+    content: "quest_list_content",
+  },
+};
+
 //#endregion
 
 //#region 任务详情弹窗（#1191，稿 11-quest 的 #state=detail 面板）
@@ -471,6 +492,22 @@ export const questDetailDialogLayout = {
   /** 页脚（稿 `.qdetail` 的 .panel-foot 三段并两段） */
   foot: dialogFootLayout(new Size(480, 560), 210),
   footTexts: { left: "「放弃」两步确认 · 3 秒未确认复位", right: "交付奖励由服务端结算" },
+};
+
+/**
+ * 任务详情弹窗**本体** prefab 的节点契约（#1613 批 4a）
+ *
+ * 结构在 `ui/prefabs/dialogs/QuestDetailDialog.prefab`（`QuestDetailBody` 的 @property 承载引用）。
+ * 详情卡高度按描述行数现算（一卡一任务），不在契约里。
+ */
+export const questDetailDialogPrefab = {
+  name: "QuestDetailDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    /** 任务卡滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "quest_detail_list",
+    content: "quest_detail_list_content",
+  },
 };
 
 //#endregion
