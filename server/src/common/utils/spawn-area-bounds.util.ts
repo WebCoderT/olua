@@ -141,6 +141,49 @@ function round(value: number): number {
 
 //#endregion
 
+//#region 落点几何（#850 / #1226；原 spawn-density.util，密度曲线已在 #1559 废弃）
+
+/**
+ * 把区域矩形裁进地图范围（#850：越界的区域不再把怪刷到图外）
+ *
+ * 返回 null = 整块在图外（调用方退回原区域取点再 `clampPointToMap`，不让这区消失）。
+ * 用「区域 ∩ 地图」而不是「把每只怪钳到边界上」：后者会把一整区的怪摞在图边一条线上，
+ * 看着比刷在图外更怪。
+ */
+export function clampRectToMap(area: SpawnAreaRect, map: MapPixelRect): SpawnAreaRect | null {
+  const left = Math.max(0, area.cx - area.w / 2);
+  const right = Math.min(map.width, area.cx + area.w / 2);
+  const bottom = Math.max(-map.height, area.cy - area.h / 2);
+  const top = Math.min(0, area.cy + area.h / 2);
+  if (right <= left || top <= bottom) return null;
+  return { cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: top - bottom };
+}
+
+/**
+ * 把一个落点钳进地图范围（#850 的最后一道保险）
+ *
+ * 区域整个在图外、或区域是零面积的「点状区」时，`clampRectToMap` 给不出可用矩形，
+ * 这里保证**落点**仍然在图内：宁可让这一区贴着图边站，也不让它凭空消失。
+ */
+export function clampPointToMap(point: { x: number; y: number }, map: MapPixelRect): { x: number; y: number } {
+  return {
+    x: Math.min(Math.max(point.x, 0), map.width),
+    y: Math.min(Math.max(point.y, -map.height), 0),
+  };
+}
+
+/** 一个点落在哪个刷怪区里（老档反查归属用；重叠时取先建的那个 —— 与播种顺序一致） */
+export function findAreaAt<T extends SpawnAreaRect>(areas: T[], x: number, y: number): T | null {
+  for (const area of areas) {
+    if (x >= area.cx - area.w / 2 && x <= area.cx + area.w / 2 && y >= area.cy - area.h / 2 && y <= area.cy + area.h / 2) {
+      return area;
+    }
+  }
+  return null;
+}
+
+//#endregion
+
 //#region 碰撞盒（#676）
 
 
