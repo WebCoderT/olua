@@ -365,6 +365,32 @@ export const mallDialogLayout = {
   foot: dialogFootLayout(new Size(850, 540)),
 };
 
+/**
+ * 商城窗本体 prefab 的运行时契约（#1627 批 4d）
+ *
+ * 静态件（余额胶囊 / 页签容器 / 卡片区 / 空态提示 / 分页五件）在
+ * `ui/prefabs/dialogs/MallDialog.prefab`，组件引用走 `MallBody` 的 @property；
+ * 本契约是**单测断言 prefab 结构的单一真相**。
+ *
+ * ⚠️ 分类页签与商品卡片**不在** prefab 里（分类数由运营配、卡片每页整批重建），
+ * 所以这里只有两个容器键（`tabsRoot` / `list`），没有具体页签或卡片节点。
+ */
+export const mallDialogPrefab = {
+  name: "MallDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    bindGold: "mall_bind_gold",
+    tabsRoot: "mall_tabs",
+    list: "mall_list",
+    emptyTip: "mall_empty_tip",
+    firstPageButton: "mall_first_page_button",
+    prevPageButton: "mall_prev_page_button",
+    nextPageButton: "mall_next_page_button",
+    lastPageButton: "mall_last_page_button",
+    pageIndicator: "mall_page_indicator",
+  },
+};
+
 //#endregion
 
 //#region 技能列表弹窗
