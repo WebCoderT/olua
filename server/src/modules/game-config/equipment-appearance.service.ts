@@ -8,8 +8,6 @@ import {
   appearanceKeyProblem,
   effectiveAppearanceEffect,
   EQUIPMENT_APPEARANCE_LIMITS,
-  EQUIPMENT_PREFIX_MAX,
-  EQUIPMENT_SUFFIX_MAX,
   EQUIPMENT_TIER_MAX,
   normalizeAppearanceLabel,
 } from "../../common/constants/equipment-appearance";
@@ -79,12 +77,11 @@ export class EquipmentAppearanceService {
    *
    * 用**文案**长度而不是倍率长度：客户端拼品质名读的是文案，档位的「存在」以有名字为准
    * （两者在管理端保存时被校验等长，手改库弄不一致时以文案为准更贴近玩家所见）。
-   * meta 缺行 / JSON 坏了 → 回落出厂档数（5 × 3）：外观表此时的口径宁旧勿崩。
+   * meta 缺行 / 文案空 → **0 档**（#1604 起没有出厂档数可回落：空就是没配）。
    */
   private tiers(): { prefixCount: number; suffixCount: number } {
-    const fallback = () => ({ prefixCount: EQUIPMENT_PREFIX_MAX + 1, suffixCount: EQUIPMENT_SUFFIX_MAX + 1 });
     const meta = this.equipments.getMeta();
-    if (!meta) return fallback();
+    if (!meta) return { prefixCount: 0, suffixCount: 0 };
     const count = (text: string): number => {
       try {
         const parsed = JSON.parse(text);
@@ -94,10 +91,10 @@ export class EquipmentAppearanceService {
         return 0;
       }
     };
-    const clamp = (value: number, atLeast: number) => Math.min(Math.max(value, atLeast), EQUIPMENT_TIER_MAX);
+    const clamp = (value: number) => Math.min(Math.max(value, 0), EQUIPMENT_TIER_MAX);
     return {
-      prefixCount: clamp(count(meta.prefix_labels), 1),
-      suffixCount: clamp(count(meta.suffix_labels), 1),
+      prefixCount: clamp(count(meta.prefix_labels)),
+      suffixCount: clamp(count(meta.suffix_labels)),
     };
   }
 
@@ -106,7 +103,7 @@ export class EquipmentAppearanceService {
     return this.getKind("border") as EquipmentBorderDto;
   }
 
-  /** 行缺失时的空行（#1605：不写任何出厂映射，读出来就是「还没配」） */
+  /** 行缺失时的空行（#1604 / #1605：不写任何出厂映射，读出来就是「还没配」） */
   private emptyRow(): EquipmentAppearanceRow {
     return {
       id: 1,
@@ -381,12 +378,15 @@ export class EquipmentAppearanceService {
   }
 
   /**
-   * 前后缀映射表读取（#1605：坏条目丢掉、好条目留下，**不再回退出厂映射**）
+   * 前后缀映射表读取（#1604 / #1605：坏条目丢掉、好条目留下，**不再回退出厂映射**）
    *
    * - 行缺失 / 列是 `[]` → 空数组（这半边还没配，正常状态）；
    * - 列不是合法 JSON / 不是数组 → 空数组 + error 日志（数据被手改坏了，得让人看见）；
    * - 档数缩了 / key 坏了 → 那几条丢掉；非空但没盖满当前档数 → 照实返回，
    *   保存时由 `assertFullCoverage` 报「缺哪几个组合」，不拿出厂值糊住。
+   *
+   * 代码里没有第二份「15 个组合用哪些 key」的映射：那会让人以为运营配过，
+   * 而保存时又会把公式生成的 key 写进库。
    */
   private effectiveAssignments(row: EquipmentAppearanceRow | undefined, spec: KindSpec): AppearanceAssignmentDto[] {
     if (!row) return [];
@@ -394,7 +394,7 @@ export class EquipmentAppearanceService {
     try {
       parsed = JSON.parse(row[spec.assignmentColumn]);
     } catch {
-      this.logger.error(`equipment_appearance.${spec.assignmentColumn} 不是合法 JSON —— ${spec.label}表按空表处理`);
+      this.logger.error(`equipment_appearance.${spec.assignmentColumn} 不是合法 JSON —— ${spec.label}表按空表处理（改回合法 JSON 即可恢复）`);
       return [];
     }
     if (!Array.isArray(parsed)) {

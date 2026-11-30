@@ -16,11 +16,25 @@
  * · 即时生效：改参数不用重启，下一拍按新值走
  *
  * 用法：先 `npm run build`，再 `node test/e2e-soak.cjs`
+ *
+ * #1604：服务端启动**一行数据都不写**（没有出厂行、也没有启动补行），所以等级曲线与
+ * 成长标量由测试自己准备 —— 先 `ensureSchema` 建表、夹具写行，再在同一个进程里起 Nest。
  */
-process.env.DB_PATH = ":memory:";
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { ensureSchema, seedGrowthFixture } = require("./lib/config-fixtures.cjs");
+
+/** 文件库（`:memory:` 没法在起服前塞夹具 —— 另一个连接看不到内存库） */
+const DB_PATH_FILE = path.join(os.tmpdir(), `olua-e2e-soak-${Date.now()}.db`);
+process.env.DB_PATH = DB_PATH_FILE;
 process.env.ADMIN_REGISTER_CODE = "test-admin-code";
 process.env.JWT_SECRET = "test-secret";
 process.env.LOG_REQUESTS = "false";
+
+// 建表 → 写夹具（等级曲线 4 条 + 成长标量；泡点出厂关闭）
+ensureSchema(DB_PATH_FILE);
+seedGrowthFixture(DB_PATH_FILE, { maxLevel: 200 });
 
 const { NestFactory } = require("@nestjs/core");
 const { ValidationPipe } = require("@nestjs/common");
@@ -44,6 +58,8 @@ function check(condition, label, extra) {
 }
 
 function finish(message) {
+  // #1604 起这台库是文件库（要提前塞夹具），跑完自己收拾干净
+  for (const suffix of ["", "-wal", "-shm"]) fs.rmSync(`${DB_PATH_FILE}${suffix}`, { force: true });
   console.log("");
   if (failures.length === 0) {
     console.log(`${message}（共 ${passed} 条断言）`);

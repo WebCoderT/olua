@@ -606,7 +606,8 @@ export class RemoveEquipmentResultDto {
 /**
  * 一个装备槽位
  *
- * 13 行、key 是 `EQUIPMENT_TYPE` 的枚举值，**不可增删**（新增部位属于代码改动）。
+ * key 是 `EQUIPMENT_TYPE` 的枚举值（封闭集合，新增部位属于代码改动）；
+ * **行本身归运营**（#1604 起启动不再补行，空表可以逐行新建）。
  * `order` 同时决定角色弹窗的槽位排列与背包「一键整理」的部位序。
  */
 export class EquipmentSlotDto {
@@ -640,7 +641,45 @@ export class EquipmentSlotDto {
   }
 }
 
-/** 编辑槽位入参（**部分更新**；顺序不开放编辑 —— 它是 `EQUIPMENT_SLOT_KEYS` 与启动 seed 的书写序） */
+/**
+ * 新建槽位入参（#1604：空表起步时用）
+ *
+ * key 必须是 `EQUIPMENT_SLOT_KEYS` 里的枚举值（客户端只认这些），且不能已经存在。
+ * 名称 / 底图可以留空（留空 = 还没填，管理端提示去补），position 必填 ——
+ * 它决定角色弹窗里画在哪一列，服务端不替人猜。
+ */
+export class CreateEquipmentSlotDto {
+  @ApiProperty({ description: `槽位 key（EQUIPMENT_SLOT_KEYS 之一：${EQUIPMENT_SLOT_KEYS.join(" / ")}）` })
+  @IsString({ message: "槽位 key 必须是字符串" })
+  @IsIn(EQUIPMENT_SLOT_KEYS, { message: "槽位 key 不在部位枚举里" })
+  key: string;
+
+  @ApiPropertyOptional({ description: "槽位中文名（可留空，之后在编辑弹窗补；≤20 字）", maxLength: 20 })
+  @IsOptional()
+  @IsString({ message: "槽位名必须是字符串" })
+  @MaxLength(20, { message: "槽位名不能超过 20 字" })
+  label?: string;
+
+  @ApiPropertyOptional({ description: "槽位底图（resources 相对路径；空串 = 不显示底图）", maxLength: 200 })
+  @IsOptional()
+  @IsString({ message: "底图路径必须是字符串" })
+  @MaxLength(200, { message: "底图路径不能超过 200 字" })
+  imageSrc?: string;
+
+  @ApiProperty({ description: "位置分组：left / right / bottom / custom" })
+  @IsString({ message: "位置分组必须是字符串" })
+  @IsIn(["left", "right", "bottom", "custom"], { message: "位置分组取值不合法" })
+  position: string;
+
+  @ApiPropertyOptional({ description: "排序序号（不传 = 该 key 在部位枚举里的下标）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "排序必须是整数" })
+  @Min(0, { message: "排序不能为负" })
+  @Max(999, { message: "排序超出防御性上限" })
+  order?: number;
+}
+
+/** 编辑槽位入参（**部分更新**；顺序也可改，它是背包整理序的唯一来源） */
 export class UpdateEquipmentSlotDto {
   @ApiPropertyOptional({ description: "槽位中文名（不传则不改；≤20 字）", maxLength: 20 })
   @IsOptional()

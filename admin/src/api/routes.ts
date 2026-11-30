@@ -466,14 +466,26 @@ export const routes = {
      */
     update: "/admin/equipment-meta",
   },
-  /** adminEquipmentSlot 模块（2 个接口） */
+  /** adminEquipmentSlot 模块（4 个接口） */
   adminEquipmentSlot: {
+    /**
+     * 部位枚举清单（建槽位时可选的 key）（GET /admin/equipment-slot-keys）
+     *
+     * 客户端 `EQUIPMENT_TYPE` 的封闭集合（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）。
+     */
+    keys: "/admin/equipment-slot-keys",
     /**
      * 装备槽位表（GET /admin/equipment-slots）
      *
-     * 13 行，**只读清单 + 可改文案/底图/位置分组**，没有创建 / 删除（新增部位属于代码改动）。
+     * **只读清单 + 可改文案/底图/位置分组/排序**，没有删除（新增部位属于代码改动，但行本身归运营）。
      */
     list: "/admin/equipment-slots",
+    /**
+     * 新建装备槽位（POST /admin/equipment-slots）
+     *
+     * 空表起步时用（#1604：启动不再补行）。`key` 必须是部位枚举值且还没建过 —— 同一个部位重复建 → 400（去编辑那一行）。
+     */
+    create: "/admin/equipment-slots",
     /**
      * 编辑装备槽位（PATCH /admin/equipment-slots/{key}）
      *

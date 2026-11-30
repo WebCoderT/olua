@@ -35,12 +35,20 @@ export class GrowthRepository {
     ]);
   }
 
+  /**
+   * 写标量（**没有这个键就建**，#1604）
+   *
+   * 启动不再补 7 个出厂键，空库里「全局参数」是 0 行 —— 纯 UPDATE 会静默影响 0 行
+   * （接口 200、管理端 toast 成功、刷新回退），所以这里按 upsert 写。
+   * description 只在插入时用得上（已存在的行保留运营写的说明）。
+   */
   updateScalar(row: GrowthScalarRow): { changes: number } {
-    return this.db.execute("UPDATE growth_scalars SET value = ?, updated_at = ? WHERE key = ?", [
-      row.value,
-      row.updated_at,
-      row.key,
-    ]);
+    return this.db.execute(
+      `INSERT INTO growth_scalars (key, value, description, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+      [row.key, row.value, row.description ?? "", row.updated_at],
+    );
   }
 
   findScalar(key: string): GrowthScalarRow | undefined {

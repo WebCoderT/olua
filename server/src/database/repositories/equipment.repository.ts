@@ -148,9 +148,9 @@ export class EquipmentRepository {
 
   // —— 槽位表（#603 第九域）——
 
-  // 槽位的「补缺行」在 `DatabaseService.seedEquipmentSlots`（它跑在仓储可用之前，
-  // 与其余出厂 seed 同一处，用裸 SQL）。这里刻意不留一个同义的 seedSlot —— 两份
-  // seed 写法只会让「到底谁负责补」再模糊一次（空表一直 0 行就是这么来的）。
+  // 槽位行由运营维护（#1604 起启动不再补行）：空表时用 `insertSlot` 逐行新建，
+  // 已有行走 `updateSlot`。key 集仍由客户端枚举写死（`EQUIPMENT_SLOT_KEYS`），
+  // 所以没有 `removeSlot` —— 删掉一个部位等于让客户端那一栏永远空着。
 
   /** 全量槽位（按 sort_order 升序 —— 顺序即角色弹窗排列与背包整理序） */
   listSlots(): EquipmentSlotRow[] {
@@ -159,6 +159,14 @@ export class EquipmentRepository {
 
   findSlot(key: string): EquipmentSlotRow | undefined {
     return this.db.get<EquipmentSlotRow>("SELECT * FROM equipment_slots WHERE key = ?", [key]);
+  }
+
+  /** 新建一行（key 已存在会抛主键冲突；调用方先查再插） */
+  insertSlot(row: EquipmentSlotRow): void {
+    this.db.run(
+      "INSERT INTO equipment_slots (key, label, image_src, position, sort_order, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [row.key, row.label, row.image_src, row.position, row.sort_order, row.updated_at],
+    );
   }
 
   updateSlot(row: EquipmentSlotRow): { changes: number } {

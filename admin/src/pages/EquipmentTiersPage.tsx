@@ -43,26 +43,24 @@ type TierDraft = { label: string; rate: string; color: string; dropWeight: strin
 
 const TIER_LIMITS = { min: 1, max: 10, maxRate: 1000, maxLabelLength: 10, maxDropWeight: 1000 };
 
-/** 颜色的出厂回落值（与客户端内置色同源；老数据没上色时取色器显示它们） */
-const BUILTIN_TIER_COLORS = {
-  prefix: ["#DDDDDD", "#6EE86E", "#4DA6FF", "#C77DFF", "#FFA640"],
-  suffix: ["#B0B0B0", "#4DE3FF", "#FFD700"],
-} as const;
-
-/** 掉落权重的出厂回落值（与服务端 DEFAULT_*_DROP_WEIGHTS 同源；老数据没配时输入框显示它们） */
-const BUILTIN_TIER_DROP_WEIGHTS = {
-  prefix: [100, 50, 25, 12, 6],
-  suffix: [100, 40, 12],
-} as const;
-
 const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 /** 输入框里的数字（trim 后能解析成有限数才算） */
 const isNumber = (value: string): boolean => value.trim() !== "" && Number.isFinite(Number(value));
 
-/** 一组档位的就地体检（返回第一条问题；null = 合法） */
+/**
+ * 一组档位的就地体检（返回第一条问题；null = 合法）
+ *
+ * 空表（0 档）也走这里：提示「点添加一档」而不是当成坏数据 —— #1604 起服务端不再补行，
+ * 0 档就是空库的正常首态。
+ *
+ * 两个「可以留空」的字段（都不填默认值）：
+ * - **颜色留空** = 不设自定义色（客户端按内置色渲染）；整组要么都填、要么都留空，
+ *   服务端只接受「等长」或「空数组」两种形状；
+ * - **掉落权重留空** = 这一档不掉（等同 0）。
+ */
 function tierProblem(tiers: TierDraft[], kind: string): string | null {
-  if (tiers.length < TIER_LIMITS.min) return `${kind}至少要留 ${TIER_LIMITS.min} 档`;
+  if (tiers.length === 0) return `${kind}还没有档位 —— 点「添加一档」开始`;
   if (tiers.length > TIER_LIMITS.max) return `${kind}最多 ${TIER_LIMITS.max} 档`;
   const seen = new Set<string>();
   for (const [index, tier] of tiers.entries()) {
@@ -74,12 +72,19 @@ function tierProblem(tiers: TierDraft[], kind: string): string | null {
     if (!isNumber(tier.rate)) return `${kind}第 ${index + 1} 档的倍率不是数字`;
     if (Number(tier.rate) <= 0) return `${kind}第 ${index + 1} 档的倍率必须大于 0`;
     if (Number(tier.rate) > TIER_LIMITS.maxRate) return `${kind}第 ${index + 1} 档的倍率超出防御性上限（${TIER_LIMITS.maxRate}）`;
-    if (!HEX_COLOR_PATTERN.test(tier.color.trim())) return `${kind}第 ${index + 1} 档的颜色要形如 #RRGGBB`;
-    if (!isNumber(tier.dropWeight)) return `${kind}第 ${index + 1} 档的掉落权重不是数字`;
-    if (Number(tier.dropWeight) < 0) return `${kind}第 ${index + 1} 档的掉落权重不能小于 0`;
-    if (Number(tier.dropWeight) > TIER_LIMITS.maxDropWeight) {
-      return `${kind}第 ${index + 1} 档的掉落权重超出上限（${TIER_LIMITS.maxDropWeight}）`;
+    const color = tier.color.trim();
+    if (color && !HEX_COLOR_PATTERN.test(color)) return `${kind}第 ${index + 1} 档的颜色要形如 #RRGGBB（或留空 = 用客户端内置色）`;
+    if (tier.dropWeight.trim() !== "") {
+      if (!isNumber(tier.dropWeight)) return `${kind}第 ${index + 1} 档的掉落权重不是数字`;
+      if (Number(tier.dropWeight) < 0) return `${kind}第 ${index + 1} 档的掉落权重不能小于 0`;
+      if (Number(tier.dropWeight) > TIER_LIMITS.maxDropWeight) {
+        return `${kind}第 ${index + 1} 档的掉落权重超出上限（${TIER_LIMITS.maxDropWeight}）`;
+      }
     }
+  }
+  const colored = tiers.filter((tier) => tier.color.trim() !== "").length;
+  if (colored > 0 && colored < tiers.length) {
+    return `${kind}的颜色要么每档都填，要么全部留空（留空 = 客户端内置色）`;
   }
   return null;
 }
@@ -95,24 +100,22 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
     setLoading(true);
     try {
       const row = await equipmentMetaApi.get();
-      const colorOf = (colors: string[] | undefined, kind: keyof typeof BUILTIN_TIER_COLORS, index: number): string =>
-        colors?.[index] ?? BUILTIN_TIER_COLORS[kind][Math.min(index, BUILTIN_TIER_COLORS[kind].length - 1)];
-      const weightOf = (weights: number[] | undefined, kind: keyof typeof BUILTIN_TIER_DROP_WEIGHTS, index: number): number =>
-        weights?.[index] ?? BUILTIN_TIER_DROP_WEIGHTS[kind][Math.min(index, BUILTIN_TIER_DROP_WEIGHTS[kind].length - 1)];
+      // 库里没有的字段就是空：颜色留空 = 用客户端内置色，权重留空 = 该档不掉。
+      // #1604 起前端不再有「出厂色 / 出厂权重」可回落（默认值只以库里的数据为准）。
       setPrefixTiers(
         row.prefixLabels.map((label, index) => ({
           label,
-          rate: String(row.prefixRates[index] ?? 1),
-          color: colorOf(row.prefixColors, "prefix", index),
-          dropWeight: String(weightOf(row.prefixDropWeights, "prefix", index)),
+          rate: String(row.prefixRates[index] ?? ""),
+          color: row.prefixColors?.[index] ?? "",
+          dropWeight: row.prefixDropWeights?.[index] === undefined ? "" : String(row.prefixDropWeights[index]),
         })),
       );
       setSuffixTiers(
         row.suffixLabels.map((label, index) => ({
           label,
-          rate: String(row.suffixRates[index] ?? 1),
-          color: colorOf(row.suffixColors, "suffix", index),
-          dropWeight: String(weightOf(row.suffixDropWeights, "suffix", index)),
+          rate: String(row.suffixRates[index] ?? ""),
+          color: row.suffixColors?.[index] ?? "",
+          dropWeight: row.suffixDropWeights?.[index] === undefined ? "" : String(row.suffixDropWeights[index]),
         })),
       );
     } catch {
@@ -133,16 +136,8 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
   };
   const appendTier = (kind: "prefix" | "suffix") => {
     const setter = kind === "prefix" ? setPrefixTiers : setSuffixTiers;
-    const builtin = BUILTIN_TIER_COLORS[kind];
-    setter((current) => [
-      ...(current ?? []),
-      {
-        label: "新档",
-        rate: "1",
-        color: builtin[Math.min(current?.length ?? 0, builtin.length - 1)],
-        dropWeight: "1",
-      },
-    ]);
+    // 新档从空白起步（#1604：不预填任何「出厂值」—— 名字 / 倍率 / 颜色 / 权重都自己填）
+    setter((current) => [...(current ?? []), { label: "", rate: "", color: "", dropWeight: "" }]);
   };
   const removeTier = (kind: "prefix" | "suffix", index: number) => {
     const setter = kind === "prefix" ? setPrefixTiers : setSuffixTiers;
@@ -153,15 +148,24 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
     if (!prefixTiers || !suffixTiers || problem) return;
     setSaving(true);
     try {
+      // 颜色整组留空 → 传空数组（服务端口径：空 = 客户端内置色）；权重留空 = 该档不掉（0），
+      // 整组都没填就传空数组（= 这个轴只出 0 档，不产生幽灵变体）。
+      const colorsOf = (tiers: TierDraft[]): string[] => tiers.map((tier) => tier.color.trim());
+      const weightsOf = (tiers: TierDraft[]): number[] =>
+        tiers.map((tier) => (tier.dropWeight.trim() === "" ? 0 : Number(tier.dropWeight)));
+      const prefixColors = colorsOf(prefixTiers);
+      const suffixColors = colorsOf(suffixTiers);
+      const prefixWeights = weightsOf(prefixTiers);
+      const suffixWeights = weightsOf(suffixTiers);
       await equipmentMetaApi.update({
         prefixLabels: prefixTiers.map((tier) => tier.label.trim()),
         prefixRates: prefixTiers.map((tier) => Number(tier.rate)),
-        prefixColors: prefixTiers.map((tier) => tier.color.trim()),
+        prefixColors: prefixColors.some(Boolean) ? prefixColors : [],
         suffixLabels: suffixTiers.map((tier) => tier.label.trim()),
         suffixRates: suffixTiers.map((tier) => Number(tier.rate)),
-        suffixColors: suffixTiers.map((tier) => tier.color.trim()),
-        prefixDropWeights: prefixTiers.map((tier) => Number(tier.dropWeight)),
-        suffixDropWeights: suffixTiers.map((tier) => Number(tier.dropWeight)),
+        suffixColors: suffixColors.some(Boolean) ? suffixColors : [],
+        prefixDropWeights: prefixWeights.some((weight) => weight > 0) ? prefixWeights : [],
+        suffixDropWeights: suffixWeights.some((weight) => weight > 0) ? suffixWeights : [],
       });
       toastSuccess("前后缀档位已保存（档位定义与文字颜色即改即生效；装备变体要回「装备配置」页点「重新生成变体」才会按新档数重建）");
       onChanged();
@@ -181,7 +185,7 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
             {kindLabel}档位（{tiers?.length ?? 0} 档，序号即档位 id）
           </h3>
           <Button variant="ghost" disabled={!canWrite || !tiers || tiers.length >= TIER_LIMITS.max} onClick={() => appendTier(kind)}>
-            添加一档
+            {tiers && tiers.length > 0 ? "添加一档" : "添加第一档"}
           </Button>
         </div>
         <div className="overflow-x-auto">
@@ -226,7 +230,8 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
                       <Input
                         value={tier.color}
                         disabled={!canWrite}
-                        title="品质文字颜色（#RRGGBB），客户端名称与品质文案按它着色"
+                        placeholder="留空 = 内置色"
+                        title="品质文字颜色（#RRGGBB）；整组留空 = 客户端按内置色渲染"
                         className="w-24 font-mono"
                         onChange={(event) => patchTier(kind, index, { color: event.target.value })}
                       />
@@ -240,7 +245,8 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
                       max={TIER_LIMITS.maxDropWeight}
                       value={tier.dropWeight}
                       disabled={!canWrite}
-                      title="变体掉落权重：组合权重 = 前缀 × 后缀；0 = 不掉这一档"
+                      placeholder="留空 = 不掉"
+                      title="变体掉落权重：组合权重 = 前缀 × 后缀；0 / 留空 = 不掉这一档"
                       onChange={(event) => patchTier(kind, index, { dropWeight: event.target.value })}
                     />
                   </td>
@@ -354,7 +360,9 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
 
   const prefixLabels = meta?.prefixLabels ?? [];
   const suffixLabels = meta?.suffixLabels ?? [];
-  const prefixCount = Math.max(prefixLabels.length, 1);
+  const prefixCount = prefixLabels.length;
+  /** 空表（0 档）时没有棋盘可画：#1604 起库为空就是没配，先去上面把档位建出来 */
+  const noTiers = prefixCount === 0 || suffixLabels.length === 0;
   /** 候选池（#749）：清单条目 → 可视化选项，格子里点开选择器用 */
   const options = useMemo(() => appearanceOptions(config.kind, items ?? []), [config.kind, items]);
 
@@ -391,6 +399,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
 
   /** 逐格体检：每格都得引用清单里的 key —— 服务端也会拒，但先在这里把按钮拦住 */
   const invalid = (() => {
+    if (noTiers) return null;
     if (!board || !items) return null;
     const known = new Set(items.map((item) => item.key));
     for (const [combo, key] of board.entries()) {
@@ -431,7 +440,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
         loading ? (
           <Spinner />
         ) : canWrite ? (
-          <Button disabled={!board || saving || invalid !== null} loading={saving} onClick={() => void save()}>
+          <Button disabled={noTiers || !board || saving || invalid !== null} loading={saving} onClick={() => void save()}>
             保存全部
           </Button>
         ) : null
@@ -441,6 +450,10 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
         <div className="flex justify-center py-6">
           <Spinner />
         </div>
+      ) : noTiers ? (
+        <p className="text-xs text-ink-4">
+          还没有前后缀档位 —— 先在上面「前后缀档位」里点「添加第一档」并保存，棋盘会按档数长出来。
+        </p>
       ) : (
         <div className="flex flex-col gap-4">
           {invalid ? <p className="text-xs text-warn">{invalid}</p> : null}
