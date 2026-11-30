@@ -47,19 +47,18 @@ import {
  *
  * ## 坏数据自愈
  * JSON 可能被手改坏：坏条目丢掉、好条目留下（自定义表 / 清单与本表同一手法）；
- * 坏的 `effect` 只丢 effect、条目保留。**半配的映射表**（非空但没盖满当前档数）
- * 也照实返回，保存时由 `assertFullCoverage` 拒掉并说清缺哪几个组合 ——
- * 不再拿「整表回落出厂」把问题盖住。
+ * 坏的 `effect` 只丢 effect、条目保留。**半配的映射表**（只配了一部分组合）
+ * 照实返回、照实保存（#1621：没配的组合 = 不显示），不再拿「整表回落出厂」把问题盖住。
  *
  * ## 档数是动态的（#697）
  * 前后缀档位可在管理端增删（equipment_meta 文案 / 倍率数组，1~10 档）。
- * 「全覆盖」的口径因此跟着档数走：非空的映射表必须恰好覆盖当前档数的每种组合；
- * 空表 = 这半边还没配，允许保存（管理端从头配时的第一步）。
+ * 映射表是**稀疏**的（#1621）：配了哪个组合就存哪个，没配的组合客户端查不到 ⇒ 不显示；
+ * 空表 = 这半边还没配，同样合法（管理端从头配时的第一步）。
  *
  * ## 保存 = 整边替换（#699 拆边）
  * 边框 / 背景在管理端是两个独立页面，各自整份读写自己的半边（`getBorder` / `updateBorder`
  * 与 `getBackground` / `updateBackground`），另一边两列原样保留 —— 两个页面互不覆盖。
- * 校验放在写库之前：非空的组合表恰好全覆盖且不重复、key 格式合法、effect 合法、
+ * 校验放在写库之前：组合不重复且在档数范围内、key 格式合法、effect 合法、
  * 自定义装备标识唯一。任何一条不合法 → 40000 且**整边不落库**。
  */
 @Injectable()
@@ -188,13 +187,14 @@ export class EquipmentAppearanceService {
    * - **引用处的 effect 以清单为准传播**：清单是效果的唯一来源，棋盘 / 自定义表里的
    *   effect 字段只是给客户端快照的副本（契约不变），写库时按清单覆盖。
    *
-   * ## 空映射表（#1605）
-   * `assignments: []` = 这半边还没配，允许保存（`assertFullCoverage` 直接放行）——
-   * 管理端清空数据库后，第一件事就是在清单里加素材、再回「前后缀管理」填棋盘。
+   * ## 稀疏映射表（#1605 / #1621）
+   * `assignments: []` = 这半边还没配，允许保存；**只配一部分组合也允许** ——
+   * 没配的组合就是不显示（客户端查不到映射即跳过）。整边替换的语义不变：
+   * 提交什么就是什么，不会替人补格。
    */
   private updateKind(kind: AppearanceKind, assignments: AppearanceAssignmentDto[], customs: CustomAppearanceDto[], items?: AppearanceItemDto[]): void {
     const spec = KIND_SPECS[kind];
-    this.assertFullCoverage(assignments, spec);
+    this.assertAssignments(assignments, spec);
     const checkedCustoms = this.assertUniqueCustoms(customs, spec);
     const current = this.repository.get();
     const checkedItems = this.assertUniqueItems(items, spec, current, assignments, checkedCustoms);
@@ -312,14 +312,14 @@ export class EquipmentAppearanceService {
   }
 
   /**
-   * 前后缀映射表：空数组 = 这半边还没配（放行）；非空则必须恰好覆盖当前档数的每个组合、
-   * 各一次、key 与 effect 格式合法。
+   * 前后缀映射表：允许**稀疏**（#1621）—— 没配的组合就是不显示对应边框 / 背景，
+   * 运营可以只配一部分，也可以把已配的撤掉（提交时就不带这一条）。
    *
-   * 为什么空表放行（#1605）：管理端把两页的数据清空后，第一件事是「加素材」——
-   * 这时棋盘还一格都没填，保存清单不该被「缺 15 个组合」拦住。非空表仍要求全覆盖，
-   * 半配的棋盘依旧拒（缺哪个组合，哪个品质就没有边框）。
+   * 只卡形态：组合不重复、序号在当前档数内、key 与 effect 格式合法。
+   * 空数组 = 这半边还没配（#1605），同一口径放行。
    */
-  private assertFullCoverage(rows: AppearanceAssignmentDto[], spec: KindSpec): void {
+  private assertAssignments(rows: AppearanceAssignmentDto[], spec: KindSpec): void {
+    const { prefixCount, suffixCount } = this.tiers();
     const seen = new Set<string>();
     for (const [index, row] of rows.entries()) {
       const combo = `${row.prefix}|${row.suffix}`;
@@ -327,6 +327,13 @@ export class EquipmentAppearanceService {
         throw new BizException(BizCode.PARAM_INVALID, `${spec.label}表第 ${index + 1} 条的前后缀组合（${combo}）重复了 —— 每个组合只能有一条`);
       }
       seen.add(combo);
+      // 档位缩了之后，老数据里的越界组合不该再写回去（读侧已经丢掉，写侧也拦一次）
+      if (row.prefix < 0 || row.prefix >= prefixCount || row.suffix < 0 || row.suffix >= suffixCount) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `${spec.label}表第 ${index + 1} 条的前后缀组合（${combo}）超出当前档数（${prefixCount} 前缀 × ${suffixCount} 后缀）`,
+        );
+      }
       const problem = appearanceKeyProblem(row.key, spec.kind);
       if (problem) {
         throw new BizException(BizCode.PARAM_INVALID, `${spec.label}表第 ${index + 1} 条（${combo}）：${problem}`);
@@ -335,20 +342,6 @@ export class EquipmentAppearanceService {
       if (effectProblem) {
         throw new BizException(BizCode.PARAM_INVALID, `${spec.label}表第 ${index + 1} 条（${combo}）的显示效果：${effectProblem}`);
       }
-    }
-    if (rows.length === 0) return;
-    const { prefixCount, suffixCount } = this.tiers();
-    const missing: string[] = [];
-    for (let suffix = 0; suffix < suffixCount; suffix++) {
-      for (let prefix = 0; prefix < prefixCount; prefix++) {
-        if (!seen.has(`${prefix}|${suffix}`)) missing.push(`${prefix}|${suffix}`);
-      }
-    }
-    if (missing.length) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `${spec.label}表缺了 ${missing.length} 个前后缀组合（${missing.join("、")}）—— 缺哪个组合，哪个品质就没有${spec.label}`,
-      );
     }
   }
 
@@ -377,8 +370,8 @@ export class EquipmentAppearanceService {
    *
    * - 行缺失 / 列是 `[]` → 空数组（这半边还没配，正常状态）；
    * - 列不是合法 JSON / 不是数组 → 空数组 + error 日志（数据被手改坏了，得让人看见）；
-   * - 档数缩了 / key 坏了 → 那几条丢掉；非空但没盖满当前档数 → 照实返回，
-   *   保存时由 `assertFullCoverage` 报「缺哪几个组合」，不拿出厂值糊住。
+   * - 档数缩了 / key 坏了 → 那几条丢掉；只配了一部分 → 照实返回（#1621 起这是合法状态，
+   *   没配的组合就是不显示），不拿出厂值糊住。
    *
    * 代码里没有第二份「15 个组合用哪些 key」的映射：那会让人以为运营配过，
    * 而保存时又会把公式生成的 key 写进库。
