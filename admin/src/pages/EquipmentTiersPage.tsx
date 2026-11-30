@@ -498,7 +498,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
  * - 点整格开 `EntityPicker`（搜索 + 分组 chips + 大图标，与其他页面同一套选择器）；
  * - 没选时是虚线框 + 「点这里挑」，一眼能看出「这一格还空着」（棋盘每格必选，空着会被拦）。
  *
- * key 不在清单里（清单页「从文件夹同步」把素材删了）时照实显示那个 key 并标黄 ——
+ * key 不在清单里（清单页把那条素材删了）时照实显示那个 key 并标黄 ——
  * 这时格子看着有值、客户端却会安静跳过，得让运营看见「该重挑」而不是装作没事。
  */
 function AppearanceCell({
@@ -566,7 +566,7 @@ function AppearanceCell({
           options={options}
           current={value}
           imageSize={56}
-          emptyHint={`清单里还没有${noun} —— 先去「${listPage}」页添加，或在那里点「从文件夹同步」。`}
+          emptyHint={`清单里还没有${noun} —— 先去「${listPage}」页点「新增${noun}」加一条。`}
           onSelect={onPick}
           onClose={() => setOpen(false)}
         />
