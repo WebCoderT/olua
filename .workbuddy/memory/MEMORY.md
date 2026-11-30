@@ -22,6 +22,10 @@
 - **写日日志必须先 `tail`**（多会话并行 `cat >` 曾覆盖别人 85 行日志）；追加一律 `cat >>`，不存在才 `cat >` 建档。
 - **`.workbuddy/memory/**` 是跟踪文件**：日志要在 `git fetch && git reset --hard origin/master` **之后**写，
   再单独一次 `memory: #nnnn …` 提交推送；写早了会被 reset 抹掉（#1559 已踩）。
+- **并行会话会 `git reset --hard` 主仓**（#1559 / #1560 各一次）：本地未推送的 merge 与只在新分支上的文件会被抹。
+  **验证一律在 worktree 跑**（worktree 无 `server/data/olua.db`，正好是 CI 形态）；主仓只做 push 前一次性核对。
+- **跑完 `--write` 必须 `git add -A`**：它改的是工作区，merge 自动 stage 过的文件（ci.yml / 官网 / docs）改了不进 index
+  —— 只 add 冲突文件 = 提交里还是旧数，本地绿而 CI 红。
 - 登记清单见 `topics/登记清单.md`（漏一处 = 静默失效；「新增配置行」走一次性补数据，不是加列）。
 
 ## 测试与门禁
