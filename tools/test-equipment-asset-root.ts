@@ -9,20 +9,14 @@
  * 运营以为素材没放对（#1594 就是这么来的：武器放在 `equipment/weapons`，
  * 而三个字段的根写死成 `equipment/clothes`）。
  *
- * 除了映射本身，还用**出厂对齐清单**（`admin/src/data/equip-align.catalog.json`）
- * 反向对一次：那份清单里的 `out` 是历史上真的能进游戏的路径 —— 映射与它对不上，
- * 说明要么清单过时、要么映射写错，两种都得当场看见。
+ * 除了映射本身，还用**历史真实路径**反向对一次：映射与它对不上，说明映射写错了。
+ * （#1614 之前这份样本来自 `admin/src/data/equip-align.catalog.json` 的出厂清单，
+ * 那份清单已删 —— 工作台改读 `equipments` 表，仓库里不再有「全量出厂路径」这种文件。）
  */
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
 import { equipmentAssetRoot } from "../admin/src/pages/equipmentAssetRoot.ts";
-
-const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CATALOG = path.join(HERE, "..", "admin", "src", "data", "equip-align.catalog.json");
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
@@ -75,24 +69,24 @@ ok("三个字段的拼法与约定一致（icon / in / out 同根）", () => {
   assert.equal(`${cloth}/out`, "equipment/clothes/out");
 });
 
-ok("出厂对齐清单的 out 全部落在映射出来的那棵树里（映射与历史路径同源）", () => {
-  const catalog = JSON.parse(fs.readFileSync(CATALOG, "utf8")) as {
-    clothes: { key: string; slot: string; out: string }[];
-    weapons: { key: string; slot: string; out: string }[];
-  };
-  const groups = [
-    ["clothes", catalog.clothes],
-    ["weapons", catalog.weapons],
-  ] as const;
-  for (const [group, rows] of groups) {
-    assert.ok(rows.length > 0, `${group} 清单为空，反证不了`);
-    for (const row of rows) {
-      assert.ok(row.out, `${row.key} 没有 out 路径`);
-      assert.ok(
-        row.out.startsWith(`${equipmentAssetRoot(row.slot)}/out/`),
-        `${row.key}（slot=${row.slot}）的 out=${row.out} 不在 ${equipmentAssetRoot(row.slot)}/out/ 下`,
-      );
-    }
+/**
+ * 历史真实路径的样本（#1614）
+ *
+ * 单测不连库：`equipments` 表里现在只有 `clothes_00001` / `weapon_00001` 两行，
+ * 换一台机器就变。这里钉的是**确实存在过**的路径 —— 映射改错（比如把 weapons 并回 clothes）
+ * 这几条会立刻红，目的就达到了。
+ */
+ok("历史真实路径落在映射出来的那棵树里（映射与历史路径同源）", () => {
+  const samples = [
+    { slot: "cloth", out: "equipment/clothes/out/031" },
+    { slot: "cloth", out: "equipment/clothes/out/005" },
+    { slot: "weapon", out: "equipment/weapons/out/001" },
+  ];
+  for (const row of samples) {
+    assert.ok(
+      row.out.startsWith(`${equipmentAssetRoot(row.slot)}/out/`),
+      `slot=${row.slot} 的 out=${row.out} 不在 ${equipmentAssetRoot(row.slot)}/out/ 下`,
+    );
   }
 });
 
