@@ -130,11 +130,15 @@ import {
   MONSTER_ACTION_KEYS,
   MONSTER_DEFAULT_DETECT_RANGE,
   MONSTER_DEFAULT_MOVE_SPEED,
+  MONSTER_RESOURCE_DIR_MAX,
   MONSTER_SPEED_RATE_MAX,
   MONSTER_SPEED_RATE_MIN,
   MonsterAttributesDto,
   MonsterDto,
+  MonsterIconItemDto,
   MonsterQueryDto,
+  MonsterResourceDirDto,
+  MonsterResourcesDto,
   CreateMonsterDto,
   UpdateMonsterDto,
   UpdateMonsterPresentationDto,
@@ -1318,6 +1322,176 @@ export class GameConfigService {
     };
   }
 
+  // —— 怪物素材清单（#1542：外观目录 / 图标从扫盘清单里选，key 不再代表文件夹名）——
+
+  /**
+   * monster 资源根（`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地缺省）
+   *
+   * 与地图 TMX（`TmxSourceService`）、传送动画、装备外观同一口径：compose 把
+   * `game/resources` 挂进容器，本地缺省取隔壁 `client/assets/resources`。
+   * `MONSTER_RESOURCES_DIR` 是给 e2e / 特殊部署的单独覆盖口（指向只含 monster/ 的临时目录）。
+   */
+  private monsterResourceRoot(): string {
+    const configured =
+      process.env.MONSTER_RESOURCES_DIR?.trim() || process.env.EQUIPMENT_APPEARANCE_RES_DIR?.trim();
+    const base = configured || path.resolve(process.cwd(), "..", "client", "assets", "resources");
+    return path.join(base, "monster");
+  }
+
+  /**
+   * 怪物素材清单（#1542）：`monster/out/` 下的目录 + `monster/icon/` 下的 png
+   *
+   * 每次**现扫现读** —— 目录由部署侧放置，起服后再放进去的素材也要立刻可选
+   * （与地图 `listTmx` 同一条理由）。清单里带 `usedBy`：换皮怪共用同一素材目录是允许的，
+   * 但要让运营看得见「这个目录已经被 3 号怪用着」，否则改一处会同时改两只怪的观感。
+   *
+   * `out/` 读不到 → 400（多半是挂载配错，与地图扫盘同口径）；`icon/` 读不到只是返回空数组
+   * ——图标是后台识别图，缺了不影响建怪（列表会显示占位图）。
+   */
+  listMonsterResources(): MonsterResourcesDto {
+    const root = this.monsterResourceRoot();
+    const outRoot = path.join(root, "out");
+
+    let outEntries: fs.Dirent[];
+    try {
+      outEntries = fs.readdirSync(outRoot, { withFileTypes: true });
+    } catch {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `怪物外观资源目录读不到：${outRoot} —— 用环境变量 MONSTER_RESOURCES_DIR（或 EQUIPMENT_APPEARANCE_RES_DIR）` +
+          `把它指到带 monster/ 子目录的资源根（本地开发缺省就是 ../client/assets/resources；线上由 compose 把 game/resources 挂进容器）`,
+      );
+    }
+
+    // 谁在用：从表现表反查（`monster/out/1` 与 `monster/out/1/` 都按最后一段对齐）
+    const dirUsers = new Map<string, string[]>();
+    const iconUsers = new Map<string, string[]>();
+    for (const row of this.monsterPresentations.listAll()) {
+      const dir = resourceTail(row.out);
+      if (dir) pushToUsers(dirUsers, dir, row.id);
+      const icon = resourceTail(row.icon);
+      if (icon) pushToUsers(iconUsers, icon, row.id);
+    }
+
+    const outDirs: MonsterResourceDirDto[] = [];
+    for (const entry of outEntries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      const dir = entry.name;
+      const actions: string[] = [];
+      let standReady = false;
+      try {
+        for (const child of fs.readdirSync(path.join(outRoot, dir), { withFileTypes: true })) {
+          if (!child.isDirectory()) continue;
+          actions.push(child.name);
+          if (child.name === "stand" && fs.existsSync(path.join(outRoot, dir, "stand", "stand.plist"))) {
+            standReady = true;
+          }
+        }
+      } catch {
+        // 单个目录读不到（权限 / 扫描期被移走）不该让整份清单报废 —— 照实列出来，动作清单为空
+      }
+      actions.sort();
+      const item = new MonsterResourceDirDto();
+      item.dir = dir;
+      item.actions = actions;
+      item.standReady = standReady;
+      item.usedBy = (dirUsers.get(dir) ?? []).slice().sort(compareMonsterKeys);
+      outDirs.push(item);
+    }
+    outDirs.sort((a, b) => a.dir.localeCompare(b.dir, "en", { numeric: true }));
+
+    const icons: MonsterIconItemDto[] = [];
+    try {
+      for (const entry of fs.readdirSync(path.join(root, "icon"), { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".png")) continue;
+        const name = entry.name.slice(0, -".png".length);
+        const item = new MonsterIconItemDto();
+        item.name = name;
+        item.usedBy = (iconUsers.get(name) ?? []).slice().sort(compareMonsterKeys);
+        icons.push(item);
+      }
+    } catch {
+      this.logger.warn(`怪物图标目录读不到：${path.join(root, "icon")} —— 清单只返回外观目录`);
+    }
+    icons.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+
+    return { root, outDirs, icons };
+  }
+
+  /**
+   * 解析这次要写进表现行的资源路径（#1542）
+   *
+   * - `resourceDir` 给了 → 必须**逐字命中**扫盘清单（清单是一级目录名，`../` 与绝对路径天然过不去）；
+   *   `icon` 没给就跟随新目录同名。
+   * - 只给 `icon` → 只换图标，目录沿用现值；**几何不动**（图标与图集几何无关）。
+   * - 两个都没给 → null，调用方跳过资源写入。
+   *
+   * `resetGeometry` = 真的换了目录（给的值与现值不同）：偏移与身体尺寸对新素材作废，
+   * 由仓储在同一条 UPDATE 里清零。重复保存同一个目录不会清零 —— 否则运营每存一次
+   * 行为参数都得重跑一次生成器。
+   */
+  private resolveMonsterResource(
+    input: { resourceDir?: string; icon?: string },
+    current: MonsterPresentationRow | null,
+  ): { icon: string; out: string; resetGeometry: boolean } | null {
+    const dirRaw = (input.resourceDir ?? "").trim();
+    const iconRaw = (input.icon ?? "").trim();
+    if (!dirRaw && !iconRaw) return null;
+
+    const currentDir = resourceTail(current?.out ?? "");
+    const currentIcon = resourceTail(current?.icon ?? "");
+
+    // 清单按需现扫（只改图标时也要扫：图标必须真实存在）
+    let resources: MonsterResourcesDto | null = null;
+    const loadResources = () => (resources ??= this.listMonsterResources());
+
+    let dir = currentDir;
+    if (dirRaw) {
+      if (dirRaw.length > MONSTER_RESOURCE_DIR_MAX) {
+        throw new BizException(BizCode.PARAM_INVALID, `素材目录名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符`);
+      }
+      const list = loadResources().outDirs;
+      const hit = list.find((item) => item.dir === dirRaw);
+      if (!hit) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `monster/out/ 下没有素材目录「${dirRaw}」—— 只能选资源清单（GET /admin/monsters/resources）里列出的目录：` +
+            (list.length ? list.map((item) => item.dir).join(" / ") : "（一个都没有，先把素材放进资源根的 monster/out/）"),
+        );
+      }
+      dir = hit.dir;
+    }
+    if (!dir) {
+      throw new BizException(BizCode.PARAM_INVALID, "这只怪还没有外观素材目录 —— 先选一个目录，再单独改图标");
+    }
+
+    let icon: string;
+    if (iconRaw) {
+      if (iconRaw.length > MONSTER_RESOURCE_DIR_MAX) {
+        throw new BizException(BizCode.PARAM_INVALID, `图标名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符`);
+      }
+      const iconsList = loadResources().icons;
+      const hit = iconsList.find((item) => item.name === iconRaw);
+      if (!hit) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `monster/icon/ 下没有图标「${iconRaw}.png」—— 只能选清单里列出的图标：` +
+            (iconsList.length ? iconsList.map((item) => item.name).join(" / ") : "（一个都没有，先把 png 放进资源根的 monster/icon/）"),
+        );
+      }
+      icon = hit.name;
+    } else {
+      // 换了目录 → 图标跟随同名（美术习惯是目录与图标同名）；只改图标模式不会走到这里
+      icon = dirRaw ? dir : currentIcon || dir;
+    }
+
+    return {
+      icon: `monster/icon/${icon}`,
+      out: `monster/out/${dir}`,
+      resetGeometry: Boolean(dirRaw) && dir !== currentDir,
+    };
+  }
+
   /**
    * 改怪物 → 回管理端视图（PATCH 的响应要与管理端列表同形，
    * 否则「刚改完那行」和「刷新后那行」长得不一样）
@@ -1345,6 +1519,10 @@ export class GameConfigService {
     // 行为参数：先取现值（缺行直接 404）+ 校验，再动手写
     const currentPresentation = dto.presentation ? this.requireMonsterPresentation(id) : null;
     if (dto.presentation?.speedRate) assertMonsterSpeedRate(dto.presentation.speedRate);
+    // 资源段（#1542）：换素材目录 / 图标。与行为参数一样先校验后写 ——
+    // 目录不在清单里就直接 400，不会出现「数值改好了、目录报错」的半截提交
+    const resource =
+      dto.presentation && currentPresentation ? this.resolveMonsterResource(dto.presentation, currentPresentation) : null;
 
     const next: MonsterRow = {
       ...existing,
@@ -1361,6 +1539,12 @@ export class GameConfigService {
       this.monsterPresentations.updateBehavior(
         mergeMonsterBehavior(currentPresentation, dto.presentation),
       );
+      if (resource) {
+        this.monsterPresentations.updateResource(
+          { id, icon: resource.icon, out: resource.out, updated_at: Date.now() },
+          resource.resetGeometry,
+        );
+      }
     }
     return MonsterDto.from(this.requireMonster(id));
   }
@@ -1372,10 +1556,11 @@ export class GameConfigService {
    *
    * 为什么表现行必须一起建：`gen-monster-config.cjs` 是**按 `monster_presentation` 的行
    * 遍历量图集**的 —— 只建数值行的话，这只怪永远量不到几何（地图上身体尺寸 0、点不中）。
-   * 资源路径按 key 推导（素材由美术提前放进 `resources/monster/out/<key>` /
-   * `resources/monster/icon/<key>`），几何四列留 0 等生成器实测，行为列给出厂默认。
+   * 资源路径取运营选中的素材目录（#1542，`monster/out/<目录>` / `monster/icon/<名>`，
+   * **目录名不必等于 key**），几何四列留 0 等生成器实测，行为列给出厂默认。
    *
    * 算号与两条插入在同一个事务里（可重入透传在仓储）—— SQLite 单写者，包住就不会撞主键。
+   * 素材目录校验（扫盘 + 命中清单）刻意放在事务**外**：磁盘 IO 不该占着写锁。
    */
   createMonsterAdmin(dto: CreateMonsterDto): AdminMonsterDto {
     const label = dto.label.trim();
@@ -1388,6 +1573,20 @@ export class GameConfigService {
     }
     assertMonsterAttributeRanges(dto.attributes);
     const tier = dto.tier ?? "normal";
+
+    // 素材目录必填（#1542）：校验全部在事务外做完 —— 扫盘是磁盘 IO，不该占着写锁
+    const resourceDir = (dto.resourceDir ?? "").trim();
+    if (!resourceDir) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        "素材目录必填 —— 从 GET /admin/monsters/resources 的 outDirs 里选一个（目录名不必等于 key）",
+      );
+    }
+    const resource = this.resolveMonsterResource({ resourceDir, icon: dto.icon }, null);
+    if (!resource) {
+      // 上面已确认 resourceDir 非空，走到这里只可能是内部调用把字段清空了
+      throw new BizException(BizCode.PARAM_INVALID, "素材目录必填");
+    }
 
     const id = this.monstersRepo.transaction(() => {
       const nextId = this.monstersRepo.nextNumericId();
@@ -1403,9 +1602,10 @@ export class GameConfigService {
       });
       this.monsterPresentations.insert({
         id: nextId,
-        // 资源路径是约定，不是运营填的：素材目录就是按 key 命名的
-        icon: `monster/icon/${nextId}`,
-        out: `monster/out/${nextId}`,
+        // 资源路径 = 运营选中的素材目录（#1542），**不按 key 推导**：素材目录名是美术给的，
+        // key 是这里续号分配的，两者没有必然关系
+        icon: resource.icon,
+        out: resource.out,
         out_offset_x: 0,
         out_offset_y: 0,
         content_width: 0,
@@ -2491,6 +2691,33 @@ function mergeMonsterBehavior(current: MonsterPresentationRow, patch: UpdateMons
     speed_rate: patch.speedRate === undefined ? current.speed_rate : JSON.stringify(patch.speedRate),
     updated_at: Date.now(),
   };
+}
+
+/**
+ * 资源路径的最后一段（`monster/out/1` → `1`；顺手去掉可能带的 `.png` 与尾斜杠）
+ *
+ * 表现表里的 `icon` / `out` 是完整相对路径（`monster/icon/<名>` / `monster/out/<目录>`，
+ * #1542 之前由 key 推导，之后由运营选目录），而清单与扫盘只关心最后一段 ——
+ * 带不带扩展名、带不带尾斜杠两种历史写法在这里统一。
+ */
+function resourceTail(value: string): string {
+  const tail = value.split("/").filter(Boolean).pop() ?? "";
+  return tail.replace(/\.png$/i, "");
+}
+
+/** `Map<string, string[]>` 追加（清单里的 `usedBy` 反查用；表现表按 id 唯一，不会重复） */
+function pushToUsers(map: Map<string, string[]>, key: string, value: string): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+/** 怪物 key 排序：纯数字按数值（10 排在 2 后面），其余按字典 —— 与管理端列表的 key 口径一致 */
+function compareMonsterKeys(a: string, b: string): number {
+  const na = Number(a);
+  const nb = Number(b);
+  if (a !== "" && b !== "" && Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  return a.localeCompare(b, "en", { numeric: true });
 }
 
 /**

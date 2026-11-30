@@ -6189,11 +6189,11 @@ export type MonsterPresentation = {
    */
   id: string;
   /**
-   * 图标路径（monster/icon/<key> 单图）
+   * 图标路径（`monster/icon/<图标名>` 单图；图标名由管理端选素材时定）
    */
   icon: string;
   /**
-   * 外观图集目录（monster/out/<key>，帧动画按动作约定拼）
+   * 外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542）
    */
   out: string;
   /**
@@ -6282,6 +6282,14 @@ export type CreateMonster = {
    * 六项攻防区间（要求 0 ≤ min ≤ max）
    */
   attributes: MonsterAttributes;
+  /**
+   * 外观素材目录名（`monster/out/<目录>` 的最后一段，必填）：从 `GET /admin/monsters/resources` 的 outDirs 里选。**目录名不必等于 key**（#1542）—— 素材目录是美术给的，key 是服务端续号分配的
+   */
+  resourceDir: string;
+  /**
+   * 图标名（`monster/icon/<名>` 单图去扩展名）。不传 = 用 `resourceDir` 同名图标
+   */
+  icon?: string;
 };
 
 export type MonsterPage = {
@@ -6303,6 +6311,51 @@ export type MonsterPage = {
   list: AdminMonster[];
 };
 
+export type MonsterResourceDir = {
+  /**
+   * 目录名（`monster/out/<目录>` 的最后一段；填给 resourceDir）
+   */
+  dir: string;
+  /**
+   * 这套素材里有几个动作子目录，分别是哪些（stand / walk / attack / injured / die）
+   */
+  actions: string[];
+  /**
+   * 有没有 `stand/stand.plist` —— 没有就量不出几何（gen-monster-config 找不到基准帧）
+   */
+  standReady: boolean;
+  /**
+   * 库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）
+   */
+  usedBy: string[];
+};
+
+export type MonsterIconItem = {
+  /**
+   * 图标名（`monster/icon/<名>.png` 去扩展名；填给 icon）
+   */
+  name: string;
+  /**
+   * 库里哪些怪物 key 的 `icon` 正指向它
+   */
+  usedBy: string[];
+};
+
+export type MonsterResources = {
+  /**
+   * 实际扫描的 monster 目录（排查「为什么扫不到」用）
+   */
+  root: string;
+  /**
+   * 可选外观素材目录（按目录名升序）
+   */
+  outDirs: MonsterResourceDir[];
+  /**
+   * 可选图标（按名字升序，只列 .png）
+   */
+  icons: MonsterIconItem[];
+};
+
 export type UpdateMonsterPresentation = {
   /**
    * 是否主动攻击玩家（不传则不改）
@@ -6320,6 +6373,14 @@ export type UpdateMonsterPresentation = {
    * 动作速度覆盖（动作键 → 每帧秒数）。**传 `{}` = 清空回客户端默认，不传 = 不改**；动作键只认 stand / walk / attack / injured / die（其余动作没有帧）
    */
   speedRate?: Record<string, number>;
+  /**
+   * 外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；换成另一个目录会把几何四列清零（旧几何对新素材是错的），要重跑 `client/tools/gen-monster-config.cjs` 才量得出身体尺寸。不传则不改
+   */
+  resourceDir?: string;
+  /**
+   * 图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；只传它不改目录时，几何不受影响
+   */
+  icon?: string;
 };
 
 export type UpdateMonster = {

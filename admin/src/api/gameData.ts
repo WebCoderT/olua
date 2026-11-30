@@ -72,7 +72,7 @@ export interface MonsterInfo {
   label: string;
   level: number;
   tier: string;
-  /** 外观图集目录（`monster/out/<key>`；缺演示行的怪是空串） */
+  /** 外观图集目录（`monster/out/<目录名>`，目录名不必等于 key；缺演示行的怪是空串） */
   out: string;
 }
 

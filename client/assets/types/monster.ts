@@ -46,12 +46,12 @@ export interface MonsterRuntimeStats {
  * 唯一来源 = 服务端 `monster-presentation.generated.ts`（生成器从图集基准帧实测几何，
  * key 与数值种子双向对账），随 `GET /game-config` 快照的 `monsterPresentations` 段下发，
  * `configs/monsterRuntime` 的运行时资源表持有。客户端**没有怪物数据文件** ——
- * icon / out 是素材包里的路径事实，改素材 = 服务端重跑生成器 + 客户端重新进游戏。
+ * icon / out 是素材包里的路径事实（由管理端选目录写入，#1542），改素材 = 服务端重跑生成器 + 客户端重新进游戏。
  */
 export interface MonsterPresentation {
-  /** 图标（monster/icon/<key> 单图） */
+  /** 图标（`monster/icon/<图标名>` 单图；图标名与怪物 key 无关，#1542） */
   icon: string;
-  /** 外观图集目录（monster/out/<key>，帧动画按动作约定拼） */
+  /** 外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542） */
   out: string;
   /**
    * 外观节点摆放偏移：把**可见身体中心**对准节点原点

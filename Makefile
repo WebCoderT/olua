@@ -61,7 +61,8 @@ CREATOR ?= CocosCreator
         docker-down docker-logs client-check client-test client-test-one client-gen-monster \
         client-gen-drops client-clean-frames client-clean-frames-apply client-open \
         client-gen-declarations server-dev server-build server-start server-e2e server-e2e-guard \
-        server-e2e-mail server-e2e-account-email server-verify gen-api image-manifest admin-dev \
+        server-e2e-monster-resource server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
+        server-verify gen-api image-manifest admin-dev \
         admin-build admin-typecheck admin-preview icons clean
 
 # ==============================================================================
@@ -257,6 +258,9 @@ server-e2e-mail-expiry: ## 服务端邮件过期回收 e2e（到期清理 / 附�
 
 server-e2e-ui-effect: ## 服务端界面特效配置 e2e（下发表 / 只许改不许增删 / 权限）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:ui-effect
+
+server-e2e-monster-resource: ## 服务端怪物素材目录 e2e（#1542：扫盘清单 / 新建绑非 key 目录 / 换目录清几何）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:monster-resource
 
 server-install-ci: ## 只装服务端依赖（CI 的 e2e 分片用，比 install-ci 少装两端的包）
 	@cd server && $(NPM) ci
