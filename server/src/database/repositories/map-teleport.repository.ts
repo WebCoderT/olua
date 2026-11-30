@@ -52,4 +52,14 @@ export class MapTeleportRepository {
   listByMap(mapId: string): MapTeleportRow[] {
     return this.db.all<MapTeleportRow>("SELECT * FROM map_teleports WHERE map_id = ? ORDER BY id ASC", [mapId]);
   }
+
+  /**
+   * 全表（配置快照用，#1502）
+   *
+   * 快照要一次性给**每张图**带上它自己的传送点，逐图 `listByMap` 会变成 N+1 次查询
+   * （地图有几百张）—— 这里一次读全，service 按 `map_id` 分组即可。
+   */
+  listAll(): MapTeleportRow[] {
+    return this.db.all<MapTeleportRow>("SELECT * FROM map_teleports ORDER BY map_id ASC, id ASC");
+  }
 }

@@ -362,6 +362,11 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - 并发去重：同一次进图的重复调用共享同一个 Promise。
 - 新增一路的动作见 skill `olua-server` 的「人眼调参类数据不进快照」。
 
+**地图上的对象只从快照 `maps` 段来**（TMX 里早就没有对象组了，#672）：NPC、刷怪区、传送点都是
+「管理端点放 → `MapService.configs()` 下发 → `applyMapRows` 落运行时表 → `MapObjectSpawner` 建节点 →
+`PreloadManager` 预载」。**新增一类地图对象就是这四步**，缺一步的表现都是「后台配了、游戏里看不见」
+（#1502 传送点就是这么接的：服务端把模板外观摊平进行数组，客户端不查模板表）。
+
 ## 五之九、弹窗的开关语义：一律「再点即关」（#738）
 
 同一类弹窗，有的点一次开一个、有的点一次开一个**再叠一个** —— 后者就是没做开关。范式（背包 / 商城 / 技能 / 快捷键全都这么写）：

@@ -15,7 +15,9 @@
  *    （两条新增查询跑得通 —— 表名写错会是 500 不是 409）；
  * 6. **动画帧文件**（#1439）：`GET animations` 扫盘出可选清单，`effect` 能建能改能置空；
  * 7. **权限与契约**：观察员能读、写 403；无令牌 401；八个 operation 在文档里，
- *    写模型不含 `id`、模板读模型带 `usageCount`、详情模型带 `teleports`。
+ *    写模型不含 `id`、模板读模型带 `usageCount`、详情模型带 `teleports`；
+ * 8. **客户端快照**（#1502）：`GET /game-config` 的 `maps[].teleports` 把模板外观
+ *    （素材 / 光效 / 缩放偏移）摊平——客户端不读模板表；新摆一处立刻出现、删掉立刻消失。
  *
  * 用法：npm run test:e2e:teleport（前置 npm run build）
  */
@@ -572,6 +574,79 @@ async function main() {
     check(
       detailTeleportsProp.type === "array" && String(detailTeleportsProp.items?.$ref ?? "").endsWith("/MapTeleportDto"),
       `地图详情模型带 teleports 数组，元素是 MapTeleportDto（实际 ${JSON.stringify(detailTeleportsProp)}）`,
+    );
+
+    //#endregion
+
+    //#region 十、客户端快照（#1502：传送点要真的进游戏）
+
+    group("十、客户端快照：maps[].teleports 摊平模板外观（客户端不读模板表）");
+
+    const player = await api(base, "POST", "/api/auth/register", {
+      body: { username: "teleportplayer", password: "Teleport#3" },
+    });
+    const playerToken = player.body?.data?.token;
+    check(Boolean(playerToken), "注册玩家拿到令牌（快照要玩家身份）");
+    await api(base, "POST", "/api/roles", { token: playerToken, body: { name: "传送点体验官", occupation: "1", sex: "1" } });
+
+    const snapshot = await api(base, "GET", "/api/game-config", { token: playerToken });
+    checkEqual(snapshot.status, 200, "配置快照能读");
+    const snapshotMaps = snapshot.body?.data?.maps ?? [];
+    check(snapshotMaps.length > 0, "快照带 maps 段");
+    check(
+      snapshotMaps.every((row) => Array.isArray(row.teleports)),
+      "每张图都带 teleports 数组（没有放置的图是空数组，不是缺字段）",
+    );
+    const snapMap0 = snapshotMaps.find((row) => row.id === "0");
+    checkEqual(snapMap0?.teleports?.length, seedOnMap0.length, "0 号图的条数 = 快照里的放置数");
+    const snapSeed = (snapMap0?.teleports ?? [])[0] ?? {};
+    checkEqual(snapSeed.label, seedOnMap0[0]?.label, "显示名跟着放置行下发");
+    checkEqual(snapSeed.toMapId, seedOnMap0[0]?.toMapId, "目标图跟着放置行下发");
+    check(
+      Number.isFinite(snapSeed.x) && Number.isFinite(snapSeed.y) && Number.isFinite(snapSeed.toX) && Number.isFinite(snapSeed.toY),
+      "两组坐标都是数字（世界坐标，客户端直接摆）",
+    );
+    check(
+      !("mapId" in snapSeed) && !("updatedAt" in snapSeed) && !("inBounds" in snapSeed),
+      "不带客户端用不到的管理端字段（mapId / updatedAt / inBounds）",
+    );
+
+    // 建一个带素材 / 光效 / 缩放偏移的模板，摆到 62 号图，看快照里是否把外观摊平
+    const snapTemplate = await api(base, "POST", "/api/admin/teleports", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: templateOf({ label: "快照验证模板", src: "teleport/00003", effect: "effect/light/light-1", scaleX: 1.5, posY: -12 }),
+    });
+    checkEqual(snapTemplate.status, 201, "新建带完整外观的模板");
+    const snapTemplateId = snapTemplate.body?.data?.id;
+
+    const livePlacement = await api(base, "POST", "/api/admin/maps/62/teleports", {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: placementOf(snapTemplateId, { label: "快照验证门", x: 780, y: -520, toMapId: "0", toX: 1300, toY: -900 }),
+    });
+    checkEqual(livePlacement.status, 201, "在 62 号图新摆一处传送点");
+    const livePlacementId = livePlacement.body?.data?.id;
+
+    const afterSnapshot = await api(base, "GET", "/api/game-config", { token: playerToken });
+    const map62 = (afterSnapshot.body?.data?.maps ?? []).find((row) => row.id === "62");
+    const liveRow = (map62?.teleports ?? []).find((row) => row.id === livePlacementId) ?? {};
+    check(Boolean(liveRow.id), "快照立刻带上新摆的传送点（不用重启、不用重打客户端包）");
+    checkEqual(liveRow.label, "快照验证门", "显示名进了快照");
+    checkEqual(liveRow.src, "teleport/00003", "素材目录来自模板（外观摊平）");
+    checkEqual(liveRow.effect, "effect/light/light-1", "光效来自模板");
+    checkEqual(liveRow.scaleX, 1.5, "缩放来自模板");
+    checkEqual(liveRow.posY, -12, "偏移来自模板");
+    checkEqual(liveRow.toMapId, "0", "目标图跟着放置走（与模板无关）");
+
+    await api(base, "DELETE", `/api/admin/maps/62/teleports/${livePlacementId}`, { token, zoneId: ADMIN_ZONE });
+    await api(base, "DELETE", `/api/admin/teleports/${snapTemplateId}`, { token, zoneId: ADMIN_ZONE });
+    const afterDelete = await api(base, "GET", "/api/game-config", { token: playerToken });
+    const map62After = (afterDelete.body?.data?.maps ?? []).find((row) => row.id === "62");
+    checkEqual(
+      (map62After?.teleports ?? []).some((row) => row.id === livePlacementId),
+      false,
+      "删掉后快照里也没有了（不留悬空门）",
     );
 
     //#endregion

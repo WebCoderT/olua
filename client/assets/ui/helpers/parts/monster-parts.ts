@@ -13,7 +13,7 @@ import { debugConfig } from "../../../configs/debug";
 import { getAnimationName } from "../../../configs/animation";
 import { ACTION, DIRECTION } from "../../../types/animation";
 import { Monster } from "../../../types/monster";
-import { NPC } from "../../../types/map";
+import { NPC, MapTeleportPoint } from "../../../types/map";
 import { SkillId } from "../../../types/skill";
 import { skills } from "../../../configs/skill";
 import LayerManager from "../../core/LayerManager";
@@ -78,6 +78,37 @@ export function createNpcNode(npc: NPC) {
     npcSpriteNode.addChild(npcSprite);
     npcNode.addChild(npcSpriteNode);
     return npcNode;
+  }
+
+  /**
+   * 创建传送点节点（#1502）
+   *
+   * 外观 = 模板素材的整包循环动画（服务端把素材 / 光效 / 缩放偏移摊平在快照里，
+   * 客户端不读「传送点管理」的模板表），光效再叠一层循环图集。
+   *
+   * **锚点在脚底**：地图点位就是门站的那一格地面（与 NPC / 角色同口径），立绘向上长；
+   * 模板的 `posX / posY` 只挪外观（整只门一起挪），触发点仍是点位本身。
+   *
+   * **不挂碰撞体、不登记寻路障碍**：门是让人走上去的 —— 挡住等于把它关死。
+   * 名字也不画：显示名是运营用来区分两个同款门的（「东门」「西门」），
+   * 玩家看到的是门本身（要做「门上方挂牌」另说，别拿这条当默认）。
+   */
+  export function createTeleportNode(point: MapTeleportPoint) {
+    const teleportNode = UiHelper.createNode("teleport_node");
+    const art = UiHelper.createSprite("teleport_art", "");
+    art.getComponent(UITransform).setAnchorPoint(0.5, 0);
+    art.setPosition(point.posX, point.posY);
+    art.setScale(point.scaleX, point.scaleY, 1);
+    AnimationHelper.playLoopWithDir("teleport", art, point.src);
+    teleportNode.addChild(art);
+    if (point.effect) {
+      // 光效按点位居中（门的光晕），不跟随立绘的脚底锚点
+      const effect = UiHelper.createSprite("teleport_effect", "");
+      effect.setPosition(point.posX, point.posY);
+      AnimationHelper.playLoopAtlasWithDuration("teleport_effect", effect, point.effect);
+      teleportNode.addChild(effect);
+    }
+    return teleportNode;
   }
 
 
