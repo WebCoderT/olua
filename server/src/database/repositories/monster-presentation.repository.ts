@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
-import { MonsterBehaviorRow, MonsterPresentationRow } from "../rows";
+import { MonsterBehaviorRow, MonsterPresentationRow, MonsterResourceRow } from "../rows";
 
 /**
  * 怪物表现 / 资源（`monster_presentation` 表，#655）
@@ -9,8 +9,10 @@ import { MonsterBehaviorRow, MonsterPresentationRow } from "../rows";
  * `monster-presentation.generated.ts`（`client/tools/gen-monster-config.cjs` 从图集
  * 实测 trim）。现在生成器**直接写库**，运行时只读这张表 —— 代码里不再有第三份副本。
  *
- * ⚠️ **两类列、两个写者**（#751）：
- * - **几何**（`icon` / `out` / `out_offset_*` / `content_*`）= 素材事实 → 只有生成器写
+ * ⚠️ **三类列、三个写者**：
+ * - **资源路径**（`icon` / `out`）= 运营选择（#1542）→ `updateResource` 写，
+ *   管理端 PATCH /admin/monsters/:id 的 `presentation.resourceDir` / `.icon` 是唯一入口；
+ * - **几何**（`out_offset_*` / `content_*`）= 素材事实 → 只有生成器写
  *   （`gen-monster-config.cjs` 直接对这几列 `UPDATE`，不走仓储）；
  * - **行为**（`aggressive` / `detect_range` / `move_speed` / `speed_rate`）= 运营旋钮 →
  *   `updateBehavior` 写，管理端 PATCH /admin/monsters/:id 是唯一入口。
@@ -38,6 +40,34 @@ export class MonsterPresentationRepository {
          SET aggressive = ?, detect_range = ?, move_speed = ?, speed_rate = ?, updated_at = ?
        WHERE id = ?`,
       [row.aggressive, row.detect_range, row.move_speed, row.speed_rate, row.updated_at, row.id],
+    );
+  }
+
+  /**
+   * 换素材目录 / 图标（#1542，管理端的唯一写口）
+   *
+   * `resetGeometry` 为真时把四列几何一起清零：换了图集，旧的偏移与身体尺寸对新素材就是错的
+   * —— 留着比清零更糟（碰撞盒错位、头顶血条飘走、点击判定落在旧身体上）。清零后管理端
+   * 「待量几何」badge 会出现，逼运营重跑 `gen-monster-config.cjs`。
+   *
+   * **只换图标时传 false**：图标只是后台识别图，与图集几何无关，不该顺手把身体尺寸抹掉。
+   * 这个判断刻意做成显式参数而不是「调用方传 0 进来」—— 传 0 的写法会让「只换图标」
+   * 也很容易跟着把几何清掉，而且 SQL 里看不出意图。
+   */
+  updateResource(row: MonsterResourceRow, resetGeometry: boolean): { changes: number } {
+    if (resetGeometry) {
+      return this.db.execute(
+        `UPDATE monster_presentation
+           SET icon = ?, out = ?,
+               out_offset_x = 0, out_offset_y = 0, content_width = 0, content_height = 0,
+               updated_at = ?
+         WHERE id = ?`,
+        [row.icon, row.out, row.updated_at, row.id],
+      );
+    }
+    return this.db.execute(
+      "UPDATE monster_presentation SET icon = ?, out = ?, updated_at = ? WHERE id = ?",
+      [row.icon, row.out, row.updated_at, row.id],
     );
   }
 
@@ -73,12 +103,12 @@ export class MonsterPresentationRepository {
   }
 
   /**
-   * 新建怪物时补一行表现（#1522）
+   * 新建怪物时补一行表现（#1522 / #1542）
    *
-   * 为什么这一处可以由代码写几何列：`gen-monster-config.cjs` 是**按表现行遍历量图集**的，
+   * 为什么这一处可以由代码写资源列：`gen-monster-config.cjs` 是**按表现行遍历量图集**的，
    * 行不存在就永远量不到这只怪；而几何的四个真值（偏移 / 身体尺寸）必须等生成器实测，
-   * 所以这里只落 0 占位 + 按 key 推导资源路径（`monster/icon/<id>` / `monster/out/<id>`，
-   * 素材由美术提前放好）。生成器一跑就把四个几何列覆盖成实测值。
+   * 所以这里只落 0 占位 + **运营选中的素材目录**（`monster/out/<目录>` / `monster/icon/<名>`，
+   * 目录名不必等于 key）。生成器一跑就把四个几何列覆盖成实测值。
    *
    * **不要把它改成 upsert**：整行覆盖会把运营调过的行为参数写回出厂（见类注释的提醒）。
    * 这里只在「新建怪物」这一条路径上调用，插入前 service 已确认该 key 没有行。

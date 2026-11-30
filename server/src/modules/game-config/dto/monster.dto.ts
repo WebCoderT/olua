@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { IsBoolean, IsDefined, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { MonsterDropRow, MonsterRow } from "../../../database/rows";
 import type { MonsterPresentationRow } from "../../../database/rows";
@@ -40,6 +40,18 @@ export const MONSTER_SPEED_RATE_MAX = 10;
  */
 export const MONSTER_DEFAULT_MOVE_SPEED = 80;
 export const MONSTER_DEFAULT_DETECT_RANGE = 150;
+
+/**
+ * 素材目录名的长度上限（`monster/out/<目录>` 的最后一段，#1542）
+ *
+ * 只是防御性上限（64 已远超美术命名习惯）。`/`、`\` 这类路径分隔符在 DTO 层就挡掉，
+ * 真正的把关是 service 里「必须逐字命中扫盘清单」—— 清单是从磁盘现扫出来的一级目录名，
+ * 命中不了就 400，所以路径穿越（`../` / 绝对路径）在两道防线上都过不去。
+ */
+export const MONSTER_RESOURCE_DIR_MAX = 64;
+
+/** 素材目录 / 图标名只填名字，不带路径分隔符（是否真实存在由 service 对照清单校验） */
+const RESOURCE_NAME_PATTERN = /^[^/\\]+$/;
 
 /**
  * 允许覆盖速度的动作键
@@ -137,9 +149,9 @@ export class ContentSizeDto {
 export class MonsterPresentationDto {
   @ApiProperty({ description: "怪物 key（与 MonsterDto.id 一一对应）" })
   id: string;
-  @ApiProperty({ description: "图标路径（monster/icon/<key> 单图）" })
+  @ApiProperty({ description: "图标路径（`monster/icon/<图标名>` 单图；图标名由管理端选素材时定）" })
   icon: string;
-  @ApiProperty({ description: "外观图集目录（monster/out/<key>，帧动画按动作约定拼）" })
+  @ApiProperty({ description: "外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542）" })
   out: string;
   @ApiProperty({ description: "外观节点摆放偏移（把可见身体中心对准节点原点）", type: OutOffsetDto })
   outOffset: OutOffsetDto;
@@ -294,14 +306,20 @@ export class MonsterPageDto extends PageMetaDto {
 }
 
 /**
- * 怪物行为参数（`monster_presentation` 的可写部分）
+ * 怪物表现参数（`monster_presentation` 的可写部分）
  *
  * 这一组决定「这只怪怎么动、会不会主动扑人」。读它的是两处、同一张表：
  * 服务端权威 AI（`MonsterAiService.refreshSkillCache`，1 秒 TTL —— 保存后最多 1 秒生效）
  * 与客户端表现（快照 `monsterPresentations` 段 —— **要重进地图才拿到新值**）。
  *
- * **几何不在这里**（icon / out / 偏移 / 身体尺寸）：那是图集实测结果，改了图就对不上，
- * 只能重跑 `client/tools/gen-monster-config.cjs`。所以本 DTO 也刻意没有 openapi 之外的写口。
+ * **这里能改两类东西**（#1542）：
+ * - **行为**：aggressive / detectRange / moveSpeed / speedRate；
+ * - **素材目录**：`resourceDir`（`monster/out/<目录>`）与 `icon`（`monster/icon/<名>`）。
+ *   目录名**不必等于 key** —— 从 `GET /admin/monsters/resources` 的扫盘清单里选。
+ *   换目录会让旧几何立刻作废：service 在同一次写入里把偏移与身体尺寸清零，
+ *   逼运营重跑 `client/tools/gen-monster-config.cjs`（留着旧几何比清零更糟，碰撞盒会错位）。
+ *
+ * **几何本身**（偏移 / 身体尺寸）仍然不在这里：那是图集实测结果，只有生成器能写。
  */
 export class UpdateMonsterPresentationDto {
   @ApiPropertyOptional({ description: "是否主动攻击玩家（不传则不改）" })
@@ -340,15 +358,42 @@ export class UpdateMonsterPresentationDto {
   @IsOptional()
   @IsObject({ message: "动作速度覆盖必须是对象" })
   speedRate?: Record<string, number>;
+
+  @ApiPropertyOptional({
+    description:
+      "外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。" +
+      "**目录名不必等于 key**；换成另一个目录会把几何四列清零（旧几何对新素材是错的），" +
+      "要重跑 `client/tools/gen-monster-config.cjs` 才量得出身体尺寸。不传则不改",
+    maxLength: MONSTER_RESOURCE_DIR_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "素材目录必须是字符串" })
+  @Length(1, MONSTER_RESOURCE_DIR_MAX, { message: `素材目录名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符` })
+  @Matches(RESOURCE_NAME_PATTERN, { message: "素材目录只填目录名，不要带路径分隔符" })
+  resourceDir?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；" +
+      "只传它不改目录时，几何不受影响",
+    maxLength: MONSTER_RESOURCE_DIR_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "图标必须是字符串" })
+  @Length(1, MONSTER_RESOURCE_DIR_MAX, { message: `图标名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符` })
+  @Matches(RESOURCE_NAME_PATTERN, { message: "图标只填名字，不要带路径分隔符" })
+  icon?: string;
 }
 
 /**
- * 新建怪物入参（#1522）
+ * 新建怪物入参（#1522 / #1542）
  *
  * **没有 `id`**：key 由服务端续号分配（当前最大数字 key + 1）—— 怪物 key 会被刷怪区 /
  * 击杀任务 / 掉落引用，让运营手填容易写出空格、大小写混用的 key，之后在各处下拉里对不上。
  *
- * 建行时同时补一条 `monster_presentation`（资源路径按 key 推导、几何 0 待生成器实测、
+ * **`resourceDir` 必填**（#1542）：外观素材目录由运营从 `GET /admin/monsters/resources`
+ * 的清单里选，**目录名不必等于 key**（素材是美术给的目录，key 是服务端续的号）。
+ * 建行时同时补一条 `monster_presentation`（路径按选中的目录拼、几何 0 待生成器实测、
  * 行为参数给出厂默认），所以这里不接受 `presentation` 段 —— 建完在编辑弹窗里调。
  */
 export class CreateMonsterDto {
@@ -385,6 +430,27 @@ export class CreateMonsterDto {
   @ValidateNested()
   @Type(() => MonsterAttributesDto)
   attributes: MonsterAttributesDto;
+
+  @ApiProperty({
+    description:
+      "外观素材目录名（`monster/out/<目录>` 的最后一段，必填）：从 `GET /admin/monsters/resources` 的 outDirs 里选。" +
+      "**目录名不必等于 key**（#1542）—— 素材目录是美术给的，key 是服务端续号分配的",
+    maxLength: MONSTER_RESOURCE_DIR_MAX,
+  })
+  @IsString({ message: "素材目录必须是字符串" })
+  @Length(1, MONSTER_RESOURCE_DIR_MAX, { message: `素材目录必填，且不超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符` })
+  @Matches(RESOURCE_NAME_PATTERN, { message: "素材目录只填目录名，不要带路径分隔符" })
+  resourceDir: string;
+
+  @ApiPropertyOptional({
+    description: "图标名（`monster/icon/<名>` 单图去扩展名）。不传 = 用 `resourceDir` 同名图标",
+    maxLength: MONSTER_RESOURCE_DIR_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "图标必须是字符串" })
+  @Length(1, MONSTER_RESOURCE_DIR_MAX, { message: `图标名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符` })
+  @Matches(RESOURCE_NAME_PATTERN, { message: "图标只填名字，不要带路径分隔符" })
+  icon?: string;
 }
 
 /**
@@ -440,4 +506,58 @@ export class UpdateMonsterDto {
   @ValidateNested()
   @Type(() => UpdateMonsterPresentationDto)
   presentation?: UpdateMonsterPresentationDto;
+}
+
+/**
+ * 一个候选外观素材目录（`monster/out/` 下的一级目录，#1542）
+ *
+ * 与地图 `MapResourceItemDto`（#1446）同一范式：清单由服务端**现扫磁盘**得到，
+ * 管理端的「外观素材目录」下拉只吃这份数据 —— 目录名不必等于怪物 key。
+ */
+export class MonsterResourceDirDto {
+  @ApiProperty({ description: "目录名（`monster/out/<目录>` 的最后一段；填给 resourceDir）" })
+  dir: string;
+
+  @ApiProperty({ description: "这套素材里有几个动作子目录，分别是哪些（stand / walk / attack / injured / die）", type: [String] })
+  actions: string[];
+
+  @ApiProperty({
+    description: "有没有 `stand/stand.plist` —— 没有就量不出几何（gen-monster-config 找不到基准帧）",
+  })
+  standReady: boolean;
+
+  @ApiProperty({
+    description: "库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）",
+    type: [String],
+  })
+  usedBy: string[];
+}
+
+/** 一张候选图标（`monster/icon/` 下的 png 去扩展名） */
+export class MonsterIconItemDto {
+  @ApiProperty({ description: "图标名（`monster/icon/<名>.png` 去扩展名；填给 icon）" })
+  name: string;
+
+  @ApiProperty({ description: "库里哪些怪物 key 的 `icon` 正指向它", type: [String] })
+  usedBy: string[];
+}
+
+/**
+ * 怪物素材清单（#1542）
+ *
+ * 新建 / 编辑怪物时选「外观素材目录」与「图标」的数据源。扫描根与地图 / 传送动画 / 外观
+ * 同一口径：`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` >
+ * 本地 `../client/assets/resources`，再拼 `monster/`。
+ *
+ * 每次现扫现读：部署侧新放进 `monster/out/` 的目录立刻可选，不用重启服务。
+ */
+export class MonsterResourcesDto {
+  @ApiProperty({ description: "实际扫描的 monster 目录（排查「为什么扫不到」用）", example: "/app/game-resources/monster" })
+  root: string;
+
+  @ApiProperty({ type: [MonsterResourceDirDto], description: "可选外观素材目录（按目录名升序）" })
+  outDirs: MonsterResourceDirDto[];
+
+  @ApiProperty({ type: [MonsterIconItemDto], description: "可选图标（按名字升序，只列 .png）" })
+  icons: MonsterIconItemDto[];
 }

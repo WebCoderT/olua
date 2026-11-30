@@ -1507,8 +1507,10 @@ export interface RuntimeParamsRow {
  * 一行 = 一只怪的图集路径 + 基准帧几何 + AI 视觉参数。数值在 `monsters`，这里只有
  * 「长什么样、怎么动」——
  *
- * - **几何**（`icon` / `out` / 偏移 / 身体尺寸）是素材事实：只有 `client/tools/gen-monster-config.cjs`
- *   实测图集后写，管理端只读；
+ * - **资源路径**（`icon` / `out`）是运营选择（#1542）：新建 / 编辑时从 `GET /admin/monsters/resources`
+ *   的扫盘清单里选目录，**目录名不必等于 key**（素材是美术给的，key 是服务端续号）；
+ * - **几何**（偏移 / 身体尺寸）是素材事实：只有 `client/tools/gen-monster-config.cjs`
+ *   实测图集后写，管理端只读；换目录后旧几何立即作废（service 会清零）；
  * - **行为**（`move_speed` / `aggressive` / `detect_range` / `speed_rate`）是运营旋钮（#751）：
  *   管理端 PATCH /admin/monsters/:id 的 `presentation` 段写，服务端 AI 与客户端表现各读一份。
  */
@@ -1533,6 +1535,15 @@ export type MonsterBehaviorRow = Pick<
   MonsterPresentationRow,
   "id" | "aggressive" | "detect_range" | "move_speed" | "speed_rate" | "updated_at"
 >;
+
+/**
+ * `monster_presentation` 的资源**路径**子集（#1542：换素材目录 / 图标）
+ *
+ * 与 `MonsterBehaviorRow` 分开：换图与调参是两个语义、两条 SQL。几何四列也不在这里 ——
+ * 「换目录时几何要清零」由仓储的 `updateResource(row, resetGeometry)` 显式决定，
+ * 而不是让调用方顺手把 0 传进来（那样「只换图标」也会把身体尺寸抹掉）。
+ */
+export type MonsterResourceRow = Pick<MonsterPresentationRow, "id" | "icon" | "out" | "updated_at">;
 
 /**
  * 战斗力权重（#605）：`combat_weights` 表的一行 = 一个属性

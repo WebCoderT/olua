@@ -21,9 +21,14 @@
  *
  * ## 加一只怪的正确姿势
  *
- * 1. 素材入 `assets/resources/monster/out/<id>/stand/stand.plist`（图集，基准帧 d4_00.png）；
- * 2. `monsters` 表加数值行 + `monster_presentation` 表加表现行（管理端「怪物配置」）；
+ * 1. 素材入 `assets/resources/monster/out/<目录>/stand/stand.plist`（图集，基准帧 d4_00.png）；
+ * 2. `monsters` 表加数值行 + `monster_presentation` 表加表现行（管理端「怪物配置」→ 新建，
+ *    **选中的素材目录填进 `out` 列**）；
  * 3. 跑本工具量几何 → `make config-export`。
+ *
+ * **目录名不必等于 key**（#1542）：管理端从 `monster/out/` 的扫盘清单里选目录，
+ * 表里存的是完整路径（`monster/out/<目录>`）。本工具取 `out` 的**最后一段**当目录名，
+ * 所以 `1` / `orc_warrior` / 任何美术给的名字都能量 —— 不要改回「按 key 拼路径」。
  *
  * key 双向对账：`monster_presentation`（资源）与 `monsters`（数值）必须一一对应，多一只
  * 少一只都直接报错 —— 「有数值没资源」的怪在地图上会变成隐形人，「有资源没数值」的怪
@@ -52,6 +57,10 @@ const STAND_BASE_FRAME = "d4_00.png";
 
 //#region 1. 图集基准帧的 trim 实测
 
+/**
+ * 量图集基准帧的 trim（`out` = `monster/out/<目录>`，目录名取最后一段 —— #1542 起
+ * 目录名不必等于怪物 key，管理端选什么就量什么）
+ */
 function readTrim(outPath) {
   const id = outPath.split("/").pop();
   const plistPath = path.join(OUT_DIR, id, "stand", "stand.plist");
