@@ -16,6 +16,7 @@
  *    不是把公式抄一份到测试里。
  * 2. **真实接口**：`POST/PATCH /admin/maps/:id/spawn-areas` 的 `min` / `refreshSec`
  *    落库与校验（min > max 400、interval < 5 400、老客户端不传时保留旧值）。
+ * 3. **重启段（#1625）**：`min = max` 是合法配置，重启（启动迁移再跑一遍）后不许被抹成 0。
  *
  * 用法：npm run test:e2e:spawn-refresh（前置 npm run build）
  */
@@ -301,8 +302,9 @@ function testPreload() {
 
   const dbDir = fs.mkdtempSync(path.join(os.tmpdir(), "olua-spawn-refresh-db-"));
   const dbPath = path.join(dbDir, "olua.db");
-  const server = await startServer(dbPath);
-  const call = (method, route, options) => api(server.baseUrl, method, route, options);
+  // 重启段要换一台进程，所以是 let；`call` 跟着换 baseUrl
+  let server = await startServer(dbPath);
+  let call = (method, route, options) => api(server.baseUrl, method, route, options);
   try {
     const reg = await call("POST", "/api/admin/auth/register", {
       body: { username: "spawn_refresh", password: "spawn-pass-2", registerCode: ADMIN_CODE },
@@ -370,6 +372,29 @@ function testPreload() {
     checkEqual(listed?.max, 12, "详情 max = 12");
     checkEqual(listed?.refreshSec, 30, "详情 refreshSec = 30");
     checkEqual(listed?.densityPeak, undefined, "旧字段 densityPeak 已从响应里消失");
+
+    // #1625：密度时代的「min = max 一律抹成 0」迁移每次启动都跑，把「刚好维持 N 只」的区
+    // 悄悄改成「0~N 随机」。真起第二台进程验证：重启不能动运营填的下限。
+    group("六、重启：min = max 是合法配置，不许被启动迁移抹掉（#1625）");
+    const tight = await call("PATCH", `/api/admin/maps/${MAP_ID}/spawn-areas/${areaId}`, {
+      token,
+      zoneId: ADMIN_ZONE,
+      body: { name: "1号刷怪区", monsterKey, min: 1, count: 1, refreshSec: 30, cx: 640, cy: -640, w: 400, h: 400 },
+    });
+    checkEqual(tight.status, 200, "改成「刚好维持 1 只」（min = max = 1）200");
+    checkEqual(tight.body?.data?.min, 1, "min 落库 1");
+    checkEqual(tight.body?.data?.max, 1, "max 落库 1");
+
+    server.kill();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    server = await startServer(dbPath);
+    call = (method, route, options) => api(server.baseUrl, method, route, options);
+
+    const restarted = await call("GET", `/api/admin/maps/${MAP_ID}`, { token, zoneId: ADMIN_ZONE });
+    checkEqual(restarted.status, 200, "重启后同一个令牌还能读详情");
+    const kept = (restarted.body?.data?.spawnAreas ?? []).find((row) => row.id === areaId);
+    checkEqual(kept?.min, 1, "重启后 min 仍是 1（启动迁移不再把 min = max 抹成 0）");
+    checkEqual(kept?.max, 1, "重启后 max 仍是 1");
   } finally {
     server.kill();
     await new Promise((resolve) => setTimeout(resolve, 300));

@@ -2046,9 +2046,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     }
     // 传送点落点改派生（#1587）：每扇门自带「进门站位」，A→B 的落点不再存
     this.migrateTeleportLanding();
-    // 老行是「表单只有一个数量框 → min = max」，密度上线后这条下限会把系数顶死
-    // （`density_off` 再小也降不下来）。一次性抹平，幂等：改成 0 之后不再满足 `min = max`
-    this.db.prepare("UPDATE map_spawn_areas SET min = 0 WHERE min = max AND min > 0").run();
+    // 这里曾有「老行 min = max 一律抹成 0」的清理（#931 密度时代）：当时 min 是死列、
+    // 管理端刷怪区只有一个数量框（落库 min = max），这条下限会把密度系数顶死。
+    // #1559 起 min / max 是绝对值，min = max 就是「这一区刚好维持 N 只」的**合法配置** ——
+    // 那条 UPDATE 每次启动都会跑一遍，把运营填的下限悄悄改成 0（#1625 实测：6 个区全被抹平）。
+    // **不要再加回来**：启动不写配置行（#1604），存量库也没必要替运营改语义（min = max = N
+    // 在新口径下就是「维持 N 只」，比改成 0 更接近原意）。
 
     // 公告按区投放（#963）：存量库补列，**不加 DEFAULT** —— 存量公告保持「全服可见」，
     // 补成 1 会让历史上所有公告突然只在 1 区出现（2 区的人一条都看不到 = 静默丢功能）
