@@ -23,11 +23,12 @@ import { toastSuccess } from "../store/toast";
  * 保存仍是**整边替换**（items + assignments + customs 一起提交）：assignments
  * 原样透传（棋盘归「前后缀管理」页），customs 在本页编辑。
  *
- * ## 新增（#1590）
+ * ## 新增（#1590 / #1609）
  * 老「添加一项」是把一个空行**追加到清单末尾**，而表格分页每页 20 条 —— 72 条边框时新行
  * 落在第 4 页，用户停在第 1 页看不到任何变化（只有顶部冒一句「第 73 条没有填 key」），
  * 而且 key 就是素材文件名，手填必错。现在改成弹窗：扫盘结果里只列**清单里还没有**的 key，
- * 选中即预览；确认后**插到清单最前**、清掉过滤词与分组、回第 1 页并高亮 —— 立刻看得见。
+ * 选中即预览；确认后**直接写库**（#1609 对齐怪物「创建怪物」：不用再点「保存全部」），
+ * 并插到清单最前、清掉过滤词与分组、回第 1 页并高亮 —— 立刻看得见。
  * 清单上限 100 条（与服务端 `itemMax` 同口径）。
  *
  * ## 每条的预览与效果
@@ -86,7 +87,7 @@ const BORDER_CONFIG: KindConfig = {
     <>
       背包格子与身上装备槽的物品图标上那圈品质光效框。这里是**边框清单本体**：新增 / 删除边框、调显示效果都在表格里；
       哪个前后缀品质用哪个在「前后缀管理」页的棋盘里引用，特殊装备的单独绑定在本页下方。
-      新素材点「新增边框」从素材文件夹里挑（只列清单里还没有的 key，加进来还要点「保存全部」）。
+      新素材点「新增边框」从素材文件夹里挑（只列清单里还没有的 key，确认即写库）。
       {updatedAt ? <span className="ml-1 text-ink-5">上次修改：{formatTime(updatedAt)}</span> : null}
     </>
   ),
@@ -111,7 +112,7 @@ const BACKGROUND_CONFIG: KindConfig = {
     <>
       物品详情弹窗的品质背景动画。这里是**背景清单本体**：新增 / 删除背景、调显示效果都在表格里；
       哪个前后缀品质用哪个在「前后缀管理」页的棋盘里引用，特殊装备的单独绑定在本页下方。
-      新素材点「新增背景」从素材文件夹里挑（只列清单里还没有的 key，加进来还要点「保存全部」）。
+      新素材点「新增背景」从素材文件夹里挑（只列清单里还没有的 key，确认即写库）。
       {updatedAt ? <span className="ml-1 text-ink-5">上次修改：{formatTime(updatedAt)}</span> : null}
     </>
   ),
@@ -168,6 +169,10 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
   /** 新增弹窗的扫盘结果（只留清单里还没有的 key） */
   const [addScan, setAddScan] = useState<AppearanceResourceScan | null>(null);
   const [addLoading, setAddLoading] = useState(false);
+  /** 提交中（#1609：新增会直接写库，按钮要挡住连点） */
+  const [adding, setAdding] = useState(false);
+  /** 新增被拦下来的原因（弹窗内就近显示，别让人去猜按钮为什么没反应） */
+  const [addError, setAddError] = useState<string | null>(null);
   const [addKey, setAddKey] = useState("");
   const [addName, setAddName] = useState("");
   const [addGroup, setAddGroup] = useState("");
@@ -249,24 +254,22 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
   /** 特殊装备绑定那一列的候选池（#749）：与前后缀棋盘同一套可视化选项 */
   const appearanceChoices = useMemo(() => appearanceOptions(config.kind, items ?? []), [config.kind, items]);
 
+  /**
+   * 整边替换的 PATCH 体：清单 + 棋盘（原样透传）+ 绑定一起提交
+   *
+   * 「保存全部」与「新增即落库」（#1609）共用这一份口径 —— 两处各拼一遍迟早漂。
+   */
+  const buildPayload = (rows: AppearanceItem[]) => ({
+    items: rows.map(toPayloadItem),
+    assignments: assignments ?? [],
+    customs: (customs ?? []).map((row) => ({ equipment: row.equipment.trim(), key: row.key.trim() })),
+  });
+
   const save = async () => {
     if (!items || !customs || !assignments || invalid) return;
     setSaving(true);
     try {
-      const payload = {
-        items: items.map((row) => {
-          const effect = row.effect as AppearanceEffectValue | undefined;
-          return {
-            key: row.key.trim(),
-            effect: isDefaultEffect(effect) ? undefined : effect,
-            name: row.name?.trim() || undefined,
-            group: row.group?.trim() || undefined,
-          };
-        }),
-        assignments,
-        customs: customs.map((row) => ({ equipment: row.equipment.trim(), key: row.key.trim() })),
-      };
-      const data = config.kind === "border" ? await equipmentBorderApi.update(payload) : await equipmentBackgroundApi.update(payload);
+      const data = config.kind === "border" ? await equipmentBorderApi.update(buildPayload(items)) : await equipmentBackgroundApi.update(buildPayload(items));
       setUpdatedAt(data.updatedAt);
       setItems(data.items ?? []);
       setAssignments(data.assignments ?? []);
@@ -295,6 +298,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
     setAddOpen(true);
     setAddScan(null);
     setAddLoading(true);
+    setAddError(null);
     setAddKey("");
     setAddName("");
     setAddGroup("");
@@ -313,19 +317,49 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
     }
   };
 
-  /** 确认新增：插到清单最前 + 清过滤 + 回第 1 页（否则新行落在最后一页，看着像没反应） */
-  const confirmAdd = () => {
+  /**
+   * 确认新增：**直接写库**（#1609，对齐怪物「创建怪物」）
+   *
+   * 老版本只把条目插进本地草稿，还要再点「保存全部」才 PATCH —— 漏点一次就白加，
+   * toast 也只能含糊地说「点保存全部后生效」。现在合成一次整边替换：新增那条 +
+   * 当前清单 + 原样棋盘 / 绑定，成功才关弹窗。
+   *
+   * 预检拿**含新增条**的清单算：新增的 key 恰好补上特殊装备里的悬空引用时不该被拦。
+   * 其余非法行（key 空 / 格式错 / 重名）在这里点名，不落库。
+   */
+  const confirmAdd = async () => {
     const key = addKey.trim();
-    if (!key) return;
+    if (!key || !items || !customs || !assignments || adding) return;
     const name = addName.trim();
     const group = addGroup.trim();
-    setItems((current) => (current ? [{ key, name: name || undefined, group: group || undefined }, ...current] : current));
-    setQuery("");
-    setGroupFilter("");
-    setPage(0);
-    setJustAdded(key);
-    setAddOpen(false);
-    toastSuccess(`${config.noun}「${key}」已加入清单，点「保存全部」后生效`);
+    const nextItems: AppearanceItem[] = [{ key, name: name || undefined, group: group || undefined }, ...items];
+    const blocked = describeInvalid(nextItems, customs, config);
+    if (blocked) {
+      setAddError(`先修好清单里的问题再新增：${blocked}`);
+      return;
+    }
+    setAdding(true);
+    setAddError(null);
+    try {
+      const data =
+        config.kind === "border"
+          ? await equipmentBorderApi.update(buildPayload(nextItems))
+          : await equipmentBackgroundApi.update(buildPayload(nextItems));
+      setUpdatedAt(data.updatedAt);
+      setItems(data.items ?? []);
+      setAssignments(data.assignments ?? []);
+      setCustoms(data.customs ?? []);
+      setQuery("");
+      setGroupFilter("");
+      setPage(0);
+      setJustAdded(key);
+      setAddOpen(false);
+      toastSuccess(`${config.noun}「${key}」已新增并保存 —— 去「前后缀管理」的棋盘或下方特殊装备绑定里引用它，玩家退回选角再进图生效`);
+    } catch {
+      /* 错误已由请求层统一提示；弹窗保持打开，改完能直接重试 */
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -335,7 +369,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       {items ? (
         <Card
           title={`${config.noun}清单（${items.length} 条）`}
-          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（key 即路径 = effect/${config.kind === "border" ? "border" : "background"}/<key>，配了包里没有的编号时客户端这一条不显示、make audit 会点名），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑（加进来还要点「保存全部」）；被引用的条目不能删（先在引用处换别的${config.noun}，或先在下方绑定区 / 「前后缀管理」页改掉引用）。`}
+          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（key 即路径 = effect/${config.kind === "border" ? "border" : "background"}/<key>，配了包里没有的编号时客户端这一条不显示、make audit 会点名），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑，确认即写库；被引用的条目不能删（先在引用处换别的${config.noun}，或先在下方绑定区 / 「前后缀管理」页改掉引用）。`}
           actions={
             loading ? (
               <Spinner />
@@ -358,7 +392,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                 <Button
                   variant="ghost"
                   disabled={listFull}
-                  title={listFull ? `清单最多 ${ITEM_MAX} 条（与怪物配置同口径：素材是有限的，先删掉不用的）` : `从素材文件夹里挑一条加进清单`}
+                  title={listFull ? `清单最多 ${ITEM_MAX} 条（与怪物配置同口径：素材是有限的，先删掉不用的）` : `从素材文件夹里挑一条，确认即写库（不用再点「保存全部」）`}
                   onClick={() => void openAdd()}
                 >
                   新增{config.noun}
@@ -372,7 +406,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
         >
           {invalid ? <p className="text-xs text-warn">{invalid}</p> : null}
           {items.length === 0 ? (
-            <p className="text-sm text-ink-4">清单空着 —— 点「新增{config.noun}」从素材文件夹里挑一条加进来。</p>
+            <p className="text-sm text-ink-4">清单空着 —— 点「新增{config.noun}」从素材文件夹里挑一条（确认即写库）。</p>
           ) : filteredItems.length === 0 ? (
             <p className="text-sm text-ink-4">没有匹配「{query.trim() || groupFilter || "（过滤条件）"}」的条目。</p>
           ) : (
@@ -556,20 +590,22 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
         ) : null}
       </Modal>
 
-      {/* 新增（#1590）：从磁盘素材里挑一条 —— 只列清单里还没有的 key，选中即预览 */}
+      {/* 新增（#1590）：从磁盘素材里挑一条 —— 只列清单里还没有的 key，选中即预览；确认即写库（#1609） */}
       <Modal
         open={addOpen}
         title={`新增${config.noun}`}
-        hint={`素材来自 ${addScan?.dir ?? "资源文件夹"}（服务端扫盘），只列清单里还没有的 key。点「加入清单」只是加进本页草稿，还要点「保存全部」才落库；玩家退回选角再进图生效。`}
+        hint={`素材来自 ${addScan?.dir ?? "资源文件夹"}（服务端扫盘），只列清单里还没有的 key。点「新增并保存」直接写库（与怪物新建一致，不用再点「保存全部」；表格里其它未保存的改动会一并提交）；玩家退回选角再进图生效，还要在棋盘 / 特殊装备绑定里引用它才会显示。`}
         size="md"
-        onClose={() => setAddOpen(false)}
+        onClose={() => {
+          if (!adding) setAddOpen(false); // 提交中不让关，避免「到底存没存」说不清
+        }}
         footer={
           <>
-            <Button variant="outline" onClick={() => setAddOpen(false)}>
+            <Button variant="outline" disabled={adding} onClick={() => setAddOpen(false)}>
               取消
             </Button>
-            <Button disabled={addLoading || !addKey} onClick={confirmAdd}>
-              加入清单
+            <Button disabled={addLoading || !addKey || adding} loading={adding} onClick={() => void confirmAdd()}>
+              新增并保存
             </Button>
           </>
         }
@@ -585,8 +621,17 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
           </p>
         ) : (
           <div className="flex flex-col gap-3">
+            {addError ? (
+              <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-warn-hi">{addError}</p>
+            ) : null}
             <Field label={`素材（${addScan.keys.length} 个可选）`} hint={config.keyHint}>
-              <Select value={addKey} onChange={(event) => setAddKey(event.target.value)}>
+              <Select
+                value={addKey}
+                onChange={(event) => {
+                  setAddKey(event.target.value);
+                  setAddError(null); // 换了素材就是新一轮，旧提示别黏着
+                }}
+              >
                 {addScan.keys.map((key) => (
                   <option key={key} value={key}>
                     {key}
@@ -617,6 +662,17 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
 }
 
 //#region 校验
+
+/** 清单行 → PATCH 条目（效果是默认值时不下发；别名 / 分组 trim 后空串视为没填） */
+function toPayloadItem(row: AppearanceItem) {
+  const effect = row.effect as AppearanceEffectValue | undefined;
+  return {
+    key: row.key.trim(),
+    effect: isDefaultEffect(effect) ? undefined : effect,
+    name: row.name?.trim() || undefined,
+    group: row.group?.trim() || undefined,
+  };
+}
 
 /** 返回第一条问题（null = 没问题）。服务端也会校验，这里只是让按钮先别让人白点 */
 function describeInvalid(items: AppearanceItem[] | null, customs: CustomAppearance[] | null, config: KindConfig): string | null {
