@@ -55,7 +55,7 @@ git add admin/src/index.css   # ✅ 逐个文件
 
 ## 四、实测坑
 
-- **e2e 天然可并行，不用担心**：测试用 `freePort()` 动态申请端口 + `os.tmpdir()` 下带时间戳的独立 sqlite 文件（见 `server/test/e2e-status.cjs`）。两边同时跑测试互不污染。
+- **e2e 天然可并行，不用担心**：测试用 `freePort()` 动态申请端口 + `os.tmpdir()` 下带时间戳的独立 sqlite 文件（见 `server/test/e2e-mail.cjs`）。两边同时跑测试互不污染。
 - **唯一真正的产物冲突是构建输出**：e2e 跑的是 `server/dist/main.js`。两个会话在**同一目录**并发 `npm run build` 会拿到半成品 dist，报错原因完全误导人。worktree 各自独立 dist，此坑自动消失。
 - **dev server 端口**：多会话同时起 vite 要显式错开（`npm run dev -- --port 5273 --strictPort`），5173 默认口会撞。
 - **master 会前进**：另一个会话合并 PR 后 master 就变了。自己的分支 PR 前按惯例 rebase 到最新 master 再跑门禁，冲突只出现在同文件同段。
