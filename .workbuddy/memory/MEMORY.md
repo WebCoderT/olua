@@ -62,6 +62,7 @@
 
 ## 素材 / 部署（展开 → `skills/olua-deploy`）
 - 素材缺图看三处：DB 9 张带 icon 表 · `images.ts` · `audit-resource-refs.cjs`；Release 分发已下线（#1293），核对用 `resources_sync.py verify`。
+- **装备素材按部位分树**（#1594）：`weapon` → `equipment/weapons`，其余部位 → `equipment/clothes`（`OUT_ROOTS` 就认这两棵）；管理端资源字段的 `rootDir` 必须走 `equipmentAssetRoot(slot)`，**别再写字面量**（写错不报错，只弹「这个目录下没有动画资源」）。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；`/game-resources/` 由 admin nginx `alias` 直出（#1305/#1307），不许反代 game；本机无 docker/envsubst，模板渲染只能在服务器做。
 
 ## admin 视觉（legend 设计系统，展开 → `skills/olua-admin-ui`）
