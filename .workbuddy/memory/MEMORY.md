@@ -40,7 +40,7 @@
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端 prefab 与引擎坑
-- **弹窗三层**：外壳 `DialogFrame` / 页脚 `DialogFoot` / 本体 `<弹窗>Body` prefab；本体范式见 `skills/olua-client`「五之十一」（setPrefab 注入、isComplete、`editor_preview` 第一子节点、缺件退回 `buildLegacy`）。
+- **弹窗 prefab 两形态**：①壳内本体（DialogFrame 提供壳，`editor_preview` 必须是第一子节点）②整块弹窗（面板自己画，**不要** editor_preview，第一子节点是全屏遮罩）。注入点跟着「谁会开这个弹窗」的场景走（Game / Login / RoleSelector），漏绑退旧路径；按钮一律 `ToneButton.onTap`（审计零白名单）。范式见 `skills/olua-client`「五之十一」。
 - **prefab 数据契约**：`cc.Prefab.data` 与全部 `PrefabInfo.root` 指向「无父 cc.Node」真实 id（#1426，别写死 index 1）；根节点**排数组第一个 cc.Node**（#1494，否则编辑器把第一个子节点改名）；节点必有 `_prefab`、组件必有 `__prefab` 且唯一宿主（#1391）。
 - **代码 Graphics 现画的东西烘进 prefab 必然消失** → 用组件载体：`FillRect` / `FillCircle` / `RoundRect` / `VectorPlate` / `ToneButton`（全 `executeInEditMode`）。prefab 里「看不见」先问这句。
 - 固定节点名进 configs 契约（`dialogFramePrefab` / `roleInfoDialogPrefab` / `worldMapDialogPrefab` 的 `nodes`），组件里不写字面量（audit-config-leak 会拦）。
