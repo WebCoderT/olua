@@ -6,6 +6,7 @@ import catalogJson from "../data/equip-align.catalog.json";
 import type { Atlas } from "./equipAlign/atlas";
 import { firstFrameName, measureSolid } from "./equipAlign/atlas";
 import { loadInAtlas, probeInAtlas } from "./equipAlign/assets";
+import { useLibraryEquipments } from "./equipAlign/equipment-source";
 import type { InGeometry, InItem, Vec2 } from "./equipAlignIn/model";
 import {
   boxToScreen,
@@ -46,26 +47,31 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
  * 与外观工作台的关系
  * ===========================================================================
  * 同一套路（三份真相 + 保存直连服务端）：
- *   页面临时改动（localStorage）> 服务端已保存 > catalog.json（出厂值）
+ *   页面临时改动（localStorage）> 服务端已保存 > **库里的 `equipments` 行**（出厂几何，#1614）
  * 但**数据与接口完全独立**（`equip_in_aligns` 表 / `adminEquipInAlign`）：
  * 重置内观不该顺手把外观也清掉。
  *
- * 内观**没有导出 / 导入 JSON**：全表 31 行、每行三个数，定稿时手工抄进
- * `configs/equipments.ts` 比维护一条导入链路更直接（外观那边 8×33 个数字才需要脚本）。
+ * 内观**没有导出 / 导入 JSON**：每件只有三个数（缩放 x/y + 位置），出厂值就在库里，
+ * 没必再维护一条导入链路。
  */
 
 interface CatalogInShow {
   background: { image: string; position: Vec2; size: [number, number] };
   plate: { center: Vec2; radius: number };
+  /**
+   * 参照衣服的 key（#1614 起可能为空）
+   *
+   * 库里的装备 id 由管理端决定（`clothes_00001`），静态清单里写死的 key 自然悬空 ——
+   * 空串 / 找不到时退「第一件有内观素材的衣服」，与 `baseCloth` 的兜底同一条。
+   */
   baseClothKey: string;
 }
 
+/** 静态清单只留客户端常量（#1614：衣服 / 武器的清单与出厂几何改读 `equipments` 表） */
 interface Catalog {
   generatedBy: string;
   directions: string[];
   inShow: CatalogInShow;
-  clothes: { key: string; label: string; in?: string; inScale: [number, number]; inPosition: Vec2 }[];
-  weapons: { key: string; label: string; in?: string; inScale: [number, number]; inPosition: Vec2 }[];
 }
 
 const CATALOG = catalogJson as unknown as Catalog;
@@ -74,7 +80,7 @@ const IN_SHOW = CATALOG.inShow;
 /**
  * 视图外扩：视图按底座（清单 `inShow.background`）外扩这么多的边距取景。
  *
- * 底座有两种形态（生成器 `tools/gen-equip-align-catalog.cjs` 决定，页面不自算）：
+ * 底座有两种形态（静态清单 `inShow` 里写死，页面不自算；生成器已不存在，见 #1614）：
  * - 立绘视口（#1089 时代）：216×396 那会儿取 64 是为了圆盘（半径 90、圆心在视口底沿
  *   之下 31.5）不被裁出画布；
  * - 弹窗全幅（#1231 起客户端移除立绘视口 / 背景板，#1272 起清单缺失时退化为
@@ -85,18 +91,23 @@ const IN_VIEW_MARGIN = 64;
 /**
  * 条目：衣服与武器的 `manual` 缺省值不同（衣服恒为绝对位置，武器出厂是「自动算」），
  * 所以分两次生成，不能一次生成后按 kind 改。
+ *
+ * 数据源是 `equipments` 表（#1614）：`itemsFromCatalog` 会滤掉 `in` 为空的条目 ——
+ * 没有内观素材的装备本来就摆不上圆盘，不该出现在列表里。构造挪进组件（清单是异步来的）。
  */
-const CLOTH_ITEMS = itemsFromCatalog({ clothes: CATALOG.clothes, weapons: [] }, true).clothes;
-const WEAPON_ITEMS = itemsFromCatalog({ clothes: [], weapons: CATALOG.weapons }, false).weapons;
-const ITEMS_BY_KIND = { cloth: CLOTH_ITEMS, weapon: WEAPON_ITEMS } as const;
-const ALL_ITEMS = [...CLOTH_ITEMS, ...WEAPON_ITEMS];
-
-/** 参照衣服：清单里的第一件（找不到就退回「第一件有内观素材的衣服」） */
-const BASE_CLOTH =
-  ITEMS_BY_KIND.cloth.find((item) => item.key === IN_SHOW.baseClothKey) ?? ITEMS_BY_KIND.cloth[0] ?? null;
 
 const KIND_LABELS = { cloth: "衣服", weapon: "武器" } as const;
 type Kind = keyof typeof KIND_LABELS;
+
+/** 清单为空时的占位：下游（几何计算 / 素材请求）拿到合法对象，页面走空态分支不渲染 */
+const EMPTY_ITEM: InItem = {
+  id: "",
+  kind: "cloth",
+  key: "",
+  label: "",
+  inPath: "",
+  base: { inScaleX: 1, inScaleY: 1, inPosition: [0, 0], manual: false },
+};
 
 const DRAFT_KEY = "olua.equipInAlign.drafts.v1";
 const PREFS_KEY = "olua.equipInAlign.prefs.v1";
@@ -196,7 +207,7 @@ export function EquipInAlignPage() {
   const [prefs, setPrefs] = useState<Prefs>(() => readJson(PREFS_KEY, DEFAULT_PREFS));
   const [drafts, setDrafts] = useState<Record<string, InGeometry>>(() => readJson(DRAFT_KEY, {} as Record<string, InGeometry>));
   const [kind, setKind] = useState<Kind>("cloth");
-  const [activeId, setActiveId] = useState<string>(() => ALL_ITEMS[0]?.id ?? "");
+  const [activeId, setActiveId] = useState<string>("");
   const [search, setSearch] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -214,12 +225,41 @@ export function EquipInAlignPage() {
   const { request, version, failed } = useInAtlases(prefs.resRoot);
   const backgroundImage = useBackgroundImage(prefs.resRoot, IN_SHOW.background.image);
 
+  /**
+   * 清单来自 `equipments` 表（#1614）
+   *
+   * 衣服的 `manual` 恒 true（绝对位置），武器出厂是 false（运行时按当前衣服现算）——
+   * 所以分两次构造，不能一次生成后按 kind 改。
+   */
+  const library = useLibraryEquipments();
+  const itemsByKind = useMemo(() => {
+    const cloth = library.items.filter((item) => item.slot === "cloth");
+    const weapon = library.items.filter((item) => item.slot === "weapon");
+    const built = itemsFromCatalog({ clothes: cloth, weapons: [] }, true);
+    const builtWeapons = itemsFromCatalog({ clothes: [], weapons: weapon }, false);
+    return { cloth: built.clothes, weapon: builtWeapons.weapons };
+  }, [library.items]);
+  const allItems = useMemo(() => [...itemsByKind.cloth, ...itemsByKind.weapon], [itemsByKind]);
+
+  /** 参照衣服：先按 `inShow.baseClothKey` 找，找不到退「第一件有内观素材的衣服」 */
+  const baseCloth = useMemo(
+    () => itemsByKind.cloth.find((item) => item.key === IN_SHOW.baseClothKey) ?? itemsByKind.cloth[0] ?? null,
+    [itemsByKind],
+  );
+
+  /** `activeId` 落在不存在的条目上时（首屏未加载 / 刚删掉这件）落到当前分类第一项 */
+  useEffect(() => {
+    if (activeId && allItems.some((item) => item.id === activeId)) return;
+    const first = allItems.find((item) => item.kind === kind) ?? allItems[0];
+    setActiveId(first ? first.id : "");
+  }, [allItems, activeId, kind]);
+
   /** 「缺素材」只在列表上打标记：`resources/` 是 gitignore 的，不能写进生成的清单 */
   const [missing, setMissing] = useState<Set<string>>(() => new Set());
   useEffect(() => {
     let cancelled = false;
     setMissing(new Set());
-    const paths = [...new Set(ALL_ITEMS.map((item) => item.inPath).filter(Boolean))];
+    const paths = [...new Set(allItems.map((item) => item.inPath).filter(Boolean))];
     void (async () => {
       const gone: string[] = [];
       for (const inPath of paths) {
@@ -231,7 +271,8 @@ export function EquipInAlignPage() {
     return () => {
       cancelled = true;
     };
-  }, [prefs.resRoot]);
+    // 清单是异步来的（#1614）：依赖里少了 allItems，装备读回来之后不会补探测
+  }, [prefs.resRoot, allItems]);
 
   // ---- 持久化 ----
   useEffect(() => {
@@ -241,32 +282,35 @@ export function EquipInAlignPage() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
   }, [drafts]);
 
-  const items = ITEMS_BY_KIND[kind];
+  const items = itemsByKind[kind];
   const visibleItems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return items;
     return items.filter((item) => item.key.toLowerCase().includes(keyword) || item.label.toLowerCase().includes(keyword));
   }, [items, search]);
 
-  const activeItem = useMemo(() => ALL_ITEMS.find((item) => item.id === activeId) ?? ALL_ITEMS[0], [activeId]);
+  const activeItem = useMemo(
+    () => allItems.find((item) => item.id === activeId) ?? allItems[0] ?? EMPTY_ITEM,
+    [allItems, activeId],
+  );
 
-  /** 基线：服务端存过就用服务端的，否则用 catalog 的出厂值 */
-  const baseOf = useCallback((item: (typeof ALL_ITEMS)[number]): InGeometry => saved[item.id] ?? item.base, [saved]);
+  /** 基线：服务端存过就用服务端的，否则用库里的出厂几何 */
+  const baseOf = useCallback((item: InItem): InGeometry => saved[item.id] ?? item.base, [saved]);
 
   const geometry = drafts[activeItem.id] ?? baseOf(activeItem);
   const unsaved = isDirty(geometry, baseOf(activeItem));
 
-  const baseGeometry = BASE_CLOTH ? drafts[BASE_CLOTH.id] ?? baseOf(BASE_CLOTH) : null;
+  const baseGeometry = baseCloth ? drafts[baseCloth.id] ?? baseOf(baseCloth) : null;
   const itemAtlas = request(activeItem.inPath);
-  const baseAtlas = BASE_CLOTH ? request(BASE_CLOTH.inPath) : null;
+  const baseAtlas = baseCloth ? request(baseCloth.inPath) : null;
 
   const dirtyCount = useMemo(
-    () => ALL_ITEMS.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, item.base)).length,
-    [drafts, saved],
+    () => allItems.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, item.base)).length,
+    [allItems, drafts, saved],
   );
   const unsavedIds = useMemo(
-    () => ALL_ITEMS.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, saved[item.id] ?? item.base)).map((item) => item.id),
-    [drafts, saved],
+    () => allItems.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, saved[item.id] ?? item.base)).map((item) => item.id),
+    [allItems, drafts, saved],
   );
 
   const patchGeometry = useCallback(
@@ -415,8 +459,8 @@ export function EquipInAlignPage() {
   // ---- 键盘 ----
   const stepItem = useCallback(
     (delta: number) => {
-      const index = ALL_ITEMS.findIndex((item) => item.id === activeItem.id);
-      const next = ALL_ITEMS[(index + delta + ALL_ITEMS.length) % ALL_ITEMS.length];
+      const index = allItems.findIndex((item) => item.id === activeItem.id);
+      const next = allItems[(index + delta + allItems.length) % allItems.length];
       setActiveId(next.id);
       setKind(next.kind);
     },
@@ -471,7 +515,7 @@ export function EquipInAlignPage() {
   });
   const saveActive = () => workbench.saveActive(activeItem, geometry);
   const resetItem = () => workbench.resetItem(activeItem);
-  const saveAll = () => workbench.saveAll(ALL_ITEMS, unsavedIds);
+  const saveAll = () => workbench.saveAll(allItems, unsavedIds);
 
   /** 衣服：把可见轮廓的底边中点按到圆盘中心（换素材 / 改缩放后按一下，比手算靠谱） */
   const snapToPlate = () => {
@@ -560,12 +604,12 @@ export function EquipInAlignPage() {
         </Field>
         <Field width="w-40" label="武器基准">
           <div className="rounded-lg border border-line-strong bg-surface-2/70 px-3 py-2 text-sm text-ink-3">
-            第一件衣服 · {BASE_CLOTH ? BASE_CLOTH.label : "（缺素材）"}
+            第一件衣服 · {baseCloth ? baseCloth.label : "（缺素材）"}
           </div>
         </Field>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-5">
-            已保存 {Object.keys(saved).length} 件 · 调过 {dirtyCount} / {ALL_ITEMS.length}
+            已保存 {Object.keys(saved).length} 件 · 调过 {dirtyCount} / {allItems.length}
             {unsavedIds.length ? <span className="ml-1 text-warn">· {unsavedIds.length} 件未保存</span> : null}
           </span>
           <Button variant="primary" onClick={saveAll} loading={Boolean(pending)} disabled={!unsavedIds.length || loadingSaved}>
@@ -587,9 +631,19 @@ export function EquipInAlignPage() {
         </div>
       ) : null}
 
-      {loadingSaved ? (
+      {library.error ? (
+        <div className="flex items-start gap-3 rounded-xl border border-ember/40 bg-ember/10 px-4 py-3 text-xs text-ember-hi">
+          <span className="flex-1">{library.error}</span>
+          <button className="shrink-0 underline" onClick={library.reload}>
+            重试
+          </button>
+        </div>
+      ) : null}
+
+      {loadingSaved || library.loading ? (
         <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/40 px-4 py-2 text-xs text-ink-4">
-          <Spinner className="h-3 w-3" /> 正在读取服务端已保存的内观几何…
+          <Spinner className="h-3 w-3" />
+          {loadingSaved ? "正在读取服务端已保存的内观几何…" : "正在读取装备清单…"}
         </div>
       ) : null}
 
@@ -611,7 +665,7 @@ export function EquipInAlignPage() {
                   key={value}
                   onClick={() => {
                     setKind(value);
-                    const first = ITEMS_BY_KIND[value][0];
+                    const first = itemsByKind[value][0];
                     if (first) setActiveId(first.id);
                   }}
                   className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-medium transition ${
@@ -624,6 +678,13 @@ export function EquipInAlignPage() {
             </div>
             <Input placeholder="搜索名称 / key" value={search} onChange={(event) => setSearch(event.target.value)} />
             <div className="mt-2 max-h-[560px] overflow-auto">
+              {items.length === 0 ? (
+                <p className="px-2 py-3 text-xs leading-relaxed text-ink-4">
+                  {library.loading
+                    ? "正在读取装备清单…"
+                    : `装备库里还没有带内观素材的${KIND_LABELS[kind]} —— 先去「装备管理」填上内观图集，回来就能调。`}
+                </p>
+              ) : null}
               {visibleItems.map((item) => {
                 const base = saved[item.id] ?? item.base;
                 const geo = drafts[item.id] ?? base;
