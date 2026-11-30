@@ -282,6 +282,10 @@
       "__id__": 2
     },
     "_enabled": true,
+    "confirmDialogPrefab": {
+      "__uuid__": "c46a42da-1cc7-4760-a9d0-959b902b1873",
+      "__expectedType__": "cc.Prefab"
+    },
     "__prefab": null,
     "_id": "05u8bMIoBMaYFM4OpFp7yY"
   },

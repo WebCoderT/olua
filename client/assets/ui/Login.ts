@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, EditBox, Graphics, Label, Node, Size, Sprite, sys, UIOpacity, UITransform, Vec2, isValid, tween } from "cc";
+import { _decorator, Color, Component, EditBox, Graphics, Label, Node, Prefab, Size, Sprite, sys, UIOpacity, UITransform, Vec2, isValid, tween } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import StorageManager from "./core/StorageManager";
@@ -16,11 +16,12 @@ import { installNetwork } from "./utils/net/NetworkSetup";
 import Session from "./utils/net/Session";
 import { blockClickThrough } from "./utils/input/UiHit";
 import AnnouncementNoticeDialog from "./components/dialogs/AnnouncementNoticeDialog";
+import AnnouncementNoticeBody from "./components/dialogs/AnnouncementNoticeBody";
 import ZoneSelectDialog from "./components/dialogs/ZoneSelectDialog";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import { buttonTone } from "../configs/layout/sizes";
 import ZoneStore from "./core/ZoneStore";
-const { ccclass } = _decorator;
+const { ccclass, property } = _decorator;
 
 /** 「记住账号」的本机键（只记账号名，**密码从不落盘**；空 = 不记住） */
 const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
@@ -56,6 +57,14 @@ const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
  */
 @ccclass("Login")
 export class Login extends Component {
+  /**
+   * 登录公告提醒**本体** prefab（#1578）：遮罩 / 底板 / 眉题 / 标题 / 列表槽位 / 条目模板 /
+   * 「我知道了」全在 prefab。这个弹窗只挂在登录场景（`Game` 不在场），所以注入点在本组件。
+   * 未绑定时 AnnouncementNoticeDialog 退回代码手拼（公告不该因为少绑一份 prefab 就不弹）。
+   */
+  @property({ type: Prefab })
+  announcementNoticePrefab: Prefab | null = null;
+
   accountInput: Node;
   passwordInput: Node;
   /** 舞台容器（1920×1080 画布，四大块挂在它下面） */
@@ -97,6 +106,8 @@ export class Login extends Component {
   private loginButtonNode: Node | null = null;
 
   start() {
+    // 公告提醒弹窗本体 prefab（#1578）：本场景自己注入（Game 不在场）
+    AnnouncementNoticeBody.setPrefab(this.announcementNoticePrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 已有登录态（页面被误刷新 / 意外重载）→ 直接回选角，不让人重输账号密码。
