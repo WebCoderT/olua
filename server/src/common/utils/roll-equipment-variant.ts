@@ -12,17 +12,13 @@
  * - `p0s0` 的 id **就是基础件本身**（`cloth_1`，不带 `_p0s0`），其余 14 档才拼后缀；
  * - 组合权重 = 前缀权重 × 后缀权重。这里按两组权重**分别独立抽**，联合概率
  *   `w(p)/Σw(p) × w(s)/Σw(s)` 与组合权重归一化后完全等价，但少一张 15 项的表；
- * - 权重 0 = 该档不参与；全为 0 → 回落 p0s0（光板），不生成幽灵 id；
+ * - 权重 0 = 该档不参与；全为 0 / 空数组（库里没配，#1604 起没有代码兜底）→ 回落 p0s0（光板），
+ *   不生成幽灵 id；
  * - 已经是变体 id 的原样返回 —— 运营在掉落表里手写的变体不该被二次抽档。
  *
  * 与 `combat-settlement.service.ts` 的 `rollDropTable` 不同：那一段抽「掉什么物品」，
  * 这里抽「这件装备是哪一档」，两段独立，互不干扰。
  */
-
-import {
-  DEFAULT_PREFIX_DROP_WEIGHTS,
-  DEFAULT_SUFFIX_DROP_WEIGHTS,
-} from "../constants/equipment-appearance";
 
 /** 自带变体后缀的 id（p0s0 不是这个形状 —— 它的 id 等于基础件 id） */
 const VARIANT_SUFFIX = /_p\d+s\d+$/;
@@ -38,9 +34,8 @@ export interface EquipmentDropWeights {
 }
 
 /** 在权重数组里掷一次，返回命中的档位序号；没有有效档位 → 0（光板） */
-function pickTier(weights: number[], random: () => number, fallback: number[]): number {
-  const source = weights.length > 0 ? weights : fallback;
-  const positive = source
+function pickTier(weights: number[], random: () => number): number {
+  const positive = weights
     .map((weight, index) => ({ index, weight: Number(weight) }))
     .filter((entry) => Number.isFinite(entry.weight) && entry.weight > 0);
   if (positive.length === 0) return 0;
@@ -68,8 +63,8 @@ export function rollVariantOfBase(
   random: () => number = Math.random,
 ): string {
   if (!baseId || isEquipmentVariantId(baseId)) return baseId;
-  const prefix = pickTier(weights.prefix, random, DEFAULT_PREFIX_DROP_WEIGHTS);
-  const suffix = pickTier(weights.suffix, random, DEFAULT_SUFFIX_DROP_WEIGHTS);
+  const prefix = pickTier(weights.prefix, random);
+  const suffix = pickTier(weights.suffix, random);
   if (prefix === 0 && suffix === 0) return baseId;
   return `${baseId}_p${prefix}s${suffix}`;
 }

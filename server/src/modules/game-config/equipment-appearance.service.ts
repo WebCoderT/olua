@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleInit } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
@@ -6,12 +6,8 @@ import { BizException } from "../../common/errors/biz.exception";
 import {
   appearanceEffectProblem,
   appearanceKeyProblem,
-  buildAppearanceDefaults,
   effectiveAppearanceEffect,
-  EQUIPMENT_APPEARANCE_DEFAULTS,
   EQUIPMENT_APPEARANCE_LIMITS,
-  EQUIPMENT_PREFIX_MAX,
-  EQUIPMENT_SUFFIX_MAX,
   EQUIPMENT_TIER_MAX,
   normalizeAppearanceLabel,
 } from "../../common/constants/equipment-appearance";
@@ -66,7 +62,7 @@ import {
  * 自定义装备标识唯一。任何一条不合法 → 40000 且**整边不落库**。
  */
 @Injectable()
-export class EquipmentAppearanceService implements OnModuleInit {
+export class EquipmentAppearanceService {
   private readonly logger = new Logger(EquipmentAppearanceService.name);
 
   constructor(
@@ -75,39 +71,15 @@ export class EquipmentAppearanceService implements OnModuleInit {
   ) {}
 
   /**
-   * 启动补行（幂等）：没有行 → 按出厂值 seed。
-   *
-   * 只补「没有行」这一种情况（不像音效还做 rebase）：出厂值是全部组合的整份映射，
-   * 「运营从没改过但和出厂值不一样」对一份 JSON 没法逐条判断，而 key 口径变了
-   * 意味着出厂值也要一起改（那本来就要改代码）。
-   */
-  onModuleInit(): void {
-    if (this.repository.get()) return;
-    const defaults = EQUIPMENT_APPEARANCE_DEFAULTS;
-    this.repository.seed({
-      id: 1,
-      borders: JSON.stringify(toAssignmentRows(defaults.borders)),
-      backgrounds: JSON.stringify(toAssignmentRows(defaults.backgrounds)),
-      custom_borders: JSON.stringify(defaults.customBorders),
-      custom_backgrounds: JSON.stringify(defaults.customBackgrounds),
-      border_items: "[]",
-      background_items: "[]",
-      updated_at: 0,
-    });
-    this.logger.log("equipment_appearance 无行 —— 已按出厂值补上（当前档数的前后缀组合 × 边框/背景）");
-  }
-
-  /**
    * 当前前后缀档数（从 equipment_meta 文案长度派生，#697）
    *
    * 用**文案**长度而不是倍率长度：客户端拼品质名读的是文案，档位的「存在」以有名字为准
    * （两者在管理端保存时被校验等长，手改库弄不一致时以文案为准更贴近玩家所见）。
-   * meta 缺行 / JSON 坏了 → 回落出厂档数（5 × 3）：外观表此时的口径宁旧勿崩。
+   * meta 缺行 / 文案空 → **0 档**（#1604 起没有出厂档数可回落：空就是没配）。
    */
   private tiers(): { prefixCount: number; suffixCount: number } {
-    const fallback = () => ({ prefixCount: EQUIPMENT_PREFIX_MAX + 1, suffixCount: EQUIPMENT_SUFFIX_MAX + 1 });
     const meta = this.equipments.getMeta();
-    if (!meta) return fallback();
+    if (!meta) return { prefixCount: 0, suffixCount: 0 };
     const count = (text: string): number => {
       try {
         const parsed = JSON.parse(text);
@@ -117,10 +89,10 @@ export class EquipmentAppearanceService implements OnModuleInit {
         return 0;
       }
     };
-    const clamp = (value: number, atLeast: number) => Math.min(Math.max(value, atLeast), EQUIPMENT_TIER_MAX);
+    const clamp = (value: number) => Math.min(Math.max(value, 0), EQUIPMENT_TIER_MAX);
     return {
-      prefixCount: clamp(count(meta.prefix_labels), 1),
-      suffixCount: clamp(count(meta.suffix_labels), 1),
+      prefixCount: clamp(count(meta.prefix_labels)),
+      suffixCount: clamp(count(meta.suffix_labels)),
     };
   }
 
@@ -129,14 +101,12 @@ export class EquipmentAppearanceService implements OnModuleInit {
     return this.getKind("border") as EquipmentBorderDto;
   }
 
-  /** 行缺失时的防御性垫底（onModuleInit 正常已 seed；这里只是防御，与 updateKind 同一口径） */
-  private fallbackRow(): EquipmentAppearanceRow {
-    const { prefixCount, suffixCount } = this.tiers();
-    const defaults = buildAppearanceDefaults(prefixCount, suffixCount);
+  /** 没有行时的空投影（#1604：不再按公式生成出厂映射 —— 空就是空，等人填） */
+  private emptyRow(): EquipmentAppearanceRow {
     return {
       id: 1,
-      borders: JSON.stringify(toAssignmentRows(defaults.borders)),
-      backgrounds: JSON.stringify(toAssignmentRows(defaults.backgrounds)),
+      borders: "[]",
+      backgrounds: "[]",
       custom_borders: "[]",
       custom_backgrounds: "[]",
       border_items: "[]",
@@ -146,7 +116,7 @@ export class EquipmentAppearanceService implements OnModuleInit {
   }
 
   private rowWithFallback(): EquipmentAppearanceRow {
-    return this.repository.get() ?? this.fallbackRow();
+    return this.repository.get() ?? this.emptyRow();
   }
 
   /** 单边读 · 背景页 */
@@ -315,7 +285,7 @@ export class EquipmentAppearanceService implements OnModuleInit {
     const propagatedAssignments = assignments.map((row) => ({ prefix: row.prefix, suffix: row.suffix, key: row.key, ...(effectOf(row.key) ? { effect: effectOf(row.key) } : {}) }));
     const propagatedCustoms = checkedCustoms.map((row) => ({ equipment: row.equipment, key: row.key, ...(effectOf(row.key) ? { effect: effectOf(row.key) } : {}) }));
 
-    const row: EquipmentAppearanceRow = current ?? this.fallbackRow();
+    const row: EquipmentAppearanceRow = current ?? this.emptyRow();
     if (kind === "border") {
       row.borders = JSON.stringify(toAssignmentRows(propagatedAssignments));
       row.custom_borders = JSON.stringify(propagatedCustoms);
@@ -461,31 +431,29 @@ export class EquipmentAppearanceService implements OnModuleInit {
   }
 
   /**
-   * 前后缀映射表读取（坏表整份回落出厂值）
+   * 前后缀映射表读取（#1604：**不再回落出厂映射**）
    *
-   * 出厂值兜底**只发生在坏数据上**（不是数组 / 条目残缺 / 组合不完整）——
-   * 运营在管理端改出来的合法表永远是库里那份。回落时报 error：这是「数据被手改坏了」
-   * 的信号，静默回落会让人以为改配置没生效。
+   * 空行 / 坏 JSON / 组合不全一律如实返回能读出来的部分（读不出来的就是空）——
+   * 代码里没有第二份「15 个组合用哪些 key」的映射：那会让人以为运营配过，
+   * 而保存时又会把公式生成的 key 写进库。
    */
   private effectiveAssignments(row: EquipmentAppearanceRow | undefined, spec: KindSpec): AppearanceAssignmentDto[] {
     const { prefixCount, suffixCount } = this.tiers();
     const expectedCount = prefixCount * suffixCount;
-    // 回落值按「当前档数」用公式展开（#697）：扩档后旧表必然缺新组合，回落的表要能盖住全部组合
-    const fallback = () => toAssignmentRows(buildAppearanceDefaults(prefixCount, suffixCount)[spec.seedKey]);
     if (!row) {
-      this.logger.error(`equipment_appearance 没有行（id = 1）—— ${spec.label}表回落出厂值。重启一次服务会自动补行`);
-      return fallback();
+      if (expectedCount > 0) this.logger.warn(`equipment_appearance 没有行（id = 1）—— ${spec.label}表按空表读取`);
+      return [];
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(row[spec.assignmentColumn]);
     } catch {
-      this.logger.error(`equipment_appearance.${spec.assignmentColumn} 不是合法 JSON —— ${spec.label}表回落出厂值（改回合法 JSON 即可恢复）`);
-      return fallback();
+      this.logger.error(`equipment_appearance.${spec.assignmentColumn} 不是合法 JSON —— ${spec.label}表按空表读取（改回合法 JSON 即可恢复）`);
+      return [];
     }
     if (!Array.isArray(parsed)) {
-      this.logger.error(`equipment_appearance.${spec.assignmentColumn} 不是数组 —— ${spec.label}表回落出厂值`);
-      return fallback();
+      this.logger.error(`equipment_appearance.${spec.assignmentColumn} 不是数组 —— ${spec.label}表按空表读取`);
+      return [];
     }
     const rows: AppearanceAssignmentDto[] = [];
     for (const item of parsed) {
@@ -505,11 +473,10 @@ export class EquipmentAppearanceService implements OnModuleInit {
       rows.push({ prefix, suffix, key, ...(effect ? { effect } : {}) });
     }
     if (rows.length < expectedCount) {
-      // 差一条 = 那个品质没边框，客户端会安静跳过 —— 宁可回落出厂也别让品质光效缺一块
-      this.logger.error(
-        `equipment_appearance.${spec.assignmentColumn} 只有 ${rows.length}/${expectedCount} 条可用（当前档数 ${prefixCount}×${suffixCount}）—— ${spec.label}表回落出厂映射`,
+      // 差一条 = 那个品质没边框（客户端会安静跳过）。#1604：只报出来，不代运营补 —— 缺的格子让人自己挑。
+      this.logger.warn(
+        `equipment_appearance.${spec.assignmentColumn} 只有 ${rows.length}/${expectedCount} 条可用（当前档数 ${prefixCount}×${suffixCount}）—— 缺的组合在管理端「前后缀管理」页补齐`,
       );
-      return fallback();
     }
     return rows;
   }
@@ -543,7 +510,7 @@ export class EquipmentAppearanceService implements OnModuleInit {
   }
 }
 
-/** 单边（边框 / 背景）在行与出厂值里的读写口径 */
+/** 单边（边框 / 背景）在行里的读写口径 */
 interface KindSpec {
   /** 给人看的名字（错误消息用） */
   label: string;
@@ -555,15 +522,13 @@ interface KindSpec {
   customColumn: "custom_borders" | "custom_backgrounds";
   /** 行里的实体清单列（#714：清单本体，引用处只存 key） */
   itemColumn: "border_items" | "background_items";
-  /** 出厂值里对应的键 */
-  seedKey: "borders" | "backgrounds";
 }
 
 type AppearanceKind = "border" | "background";
 
 const KIND_SPECS: Record<AppearanceKind, KindSpec> = {
-  border: { label: "边框", kind: "border", assignmentColumn: "borders", customColumn: "custom_borders", itemColumn: "border_items", seedKey: "borders" },
-  background: { label: "详情背景", kind: "background", assignmentColumn: "backgrounds", customColumn: "custom_backgrounds", itemColumn: "background_items", seedKey: "backgrounds" },
+  border: { label: "边框", kind: "border", assignmentColumn: "borders", customColumn: "custom_borders", itemColumn: "border_items" },
+  background: { label: "详情背景", kind: "background", assignmentColumn: "backgrounds", customColumn: "custom_backgrounds", itemColumn: "background_items" },
 };
 
 /** effect 缺省合法（不传 = 默认效果）；传了就按人话校验 */

@@ -5109,6 +5109,32 @@ export type EquipmentSlot = {
   updatedAt: number;
 };
 
+export type String = {
+};
+
+export type CreateEquipmentSlot = {
+  /**
+   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
+   */
+  key: string;
+  /**
+   * 槽位中文名（可留空，之后在编辑弹窗补；≤20 字）
+   */
+  label?: string;
+  /**
+   * 槽位底图（resources 相对路径；空串 = 不显示底图）
+   */
+  imageSrc?: string;
+  /**
+   * 位置分组：left / right / bottom / custom
+   */
+  position: string;
+  /**
+   * 排序序号（不传 = 该 key 在部位枚举里的下标）
+   */
+  order?: number;
+};
+
 export type UpdateEquipmentSlot = {
   /**
    * 槽位中文名（不传则不改；≤20 字）

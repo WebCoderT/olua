@@ -377,6 +377,7 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
   const [data, setData] = useState<PageResult<GrowthScalar> | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<GrowthScalar | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -396,8 +397,14 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
   return (
     <Card
       title="全局参数"
-      description="「全线一个数」的参数（等级上限 / 经验节奏 / 回蓝 / 泡点）—— 每级涨多少不在这里，那是上面「等级曲线」的事。"
-      actions={loading ? <Spinner /> : null}
+      description="「全线一个数」的参数（等级上限 / 经验节奏 / 回蓝 / 泡点）—— 每级涨多少不在这里，那是上面「等级曲线」的事。启动不再补任何出厂键（#1604）：空表点「新增参数」逐个建。"
+      actions={
+        loading ? (
+          <Spinner />
+        ) : canWrite ? (
+          <Button onClick={() => setCreating(true)}>新增参数</Button>
+        ) : null
+      }
     >
       <div className="mb-3 flex flex-wrap items-end gap-2">
         <Field width="w-56" label="参数键 / 说明">
@@ -464,7 +471,12 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
         </table>
       </div>
 
-      {!loading && data && data.list.length === 0 ? <EmptyState title="没有匹配的参数" /> : null}
+      {!loading && data && data.list.length === 0 ? (
+        <EmptyState
+          title={query ? "没有匹配的参数" : "还没有全局参数"}
+          description={query ? undefined : "点右上角「新增参数」建第一个（键是服务端读写配置时用的名字，建好不要改名）。"}
+        />
+      ) : null}
 
       <Pagination
         page={page}
@@ -487,7 +499,78 @@ function ScalarCard({ canWrite }: { canWrite: boolean }) {
           }}
         />
       ) : null}
+      {creating ? (
+        <NewScalarDialog
+          onClose={() => setCreating(false)}
+          onSaved={() => {
+            setCreating(false);
+            void load();
+          }}
+        />
+      ) : null}
     </Card>
+  );
+}
+
+/**
+ * 新建一个标量参数（#1604：启动不再补 7 个出厂键，空库从这里起步）
+ *
+ * 键就是服务端读配置时用的名字（`roleMaxLevel` / `soakExpPerTick` …），
+ * 建好之后不能改名 —— 结算层按这个名字取值。取值域只有登记过的键才校验（服务端）。
+ */
+function NewScalarDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+  const [key, setKey] = useState("");
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const parsed = Number(value.trim());
+  const keyOk = /^[A-Za-z][A-Za-z0-9_.]*$/.test(key.trim());
+  const valid = keyOk && value.trim() !== "" && Number.isFinite(parsed);
+
+  const save = async () => {
+    if (!valid) {
+      toastError(keyOk ? "请输入数字" : "键要以字母开头，只含字母 / 数字 / 下划线 / 点");
+      return;
+    }
+    setSaving(true);
+    try {
+      await growthScalarsApi.update(key.trim(), { value: parsed });
+      toastSuccess(`参数「${key.trim()}」已新建`);
+      onSaved();
+    } catch {
+      /* 错误已由请求层统一提示 */
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal
+      open
+      size="sm"
+      title="新增全局参数"
+      hint="键是服务端读配置用的名字（如 roleMaxLevel / soakExpPerTick），建好不要改名。"
+      onClose={onClose}
+      footer={
+        <>
+          <Button variant="outline" disabled={saving} onClick={onClose}>
+            取消
+          </Button>
+          <Button disabled={!valid || saving} loading={saving} onClick={() => void save()}>
+            新建
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        <Field label="键">
+          <Input value={key} placeholder="如 roleMaxLevel" onChange={(event) => setKey(event.target.value)} />
+        </Field>
+        <Field label="值">
+          <Input type="number" step="any" value={value} onChange={(event) => setValue(event.target.value)} />
+        </Field>
+      </div>
+    </Modal>
   );
 }
 
