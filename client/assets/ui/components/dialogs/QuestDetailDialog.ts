@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, ScrollView, Size, Vec2, isValid } from "cc";
+import { Color, Graphics, instantiate, Label, Node, ScrollView, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AutoBattle from "../../core/AutoBattle";
 import QuestStore from "../../core/QuestStore";
@@ -11,6 +11,7 @@ import { questDetailDialogLayout as layout } from "../../../configs/hudLayout";
 import { buttonTone } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
+import QuestDetailBody from "./QuestDetailBody";
 
 /**
  * 任务详情弹窗（#1191，稿 11-quest 的 `#state=detail` 面板：480×560）
@@ -33,6 +34,8 @@ import BaseDialog, { createListEmpty } from "./dialog-kit";
  * 不做跨图传送，只提示它在哪张图。
  */
 export default class QuestDetailDialog extends BaseDialog {
+  /** 本体（prefab 注入成功时非空；缺件时保持 null 走旧路径） */
+  private view: QuestDetailBody | null = null;
   /** QuestStore 订阅（打开期间有效；关闭时退订） */
   private unsubscribe: (() => void) | null = null;
   /** 正在动作中的任务 id（防连点；响应回来后清） */
@@ -45,6 +48,7 @@ export default class QuestDetailDialog extends BaseDialog {
   /** 打开 / 关闭弹窗（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
+      this.mountPrefab();
       this.unsubscribe = QuestStore.onChange(() => this.render());
       this.render();
       // 打开即对账：帧只推变化，断线/多端切换后本地可能落后
@@ -63,13 +67,31 @@ export default class QuestDetailDialog extends BaseDialog {
 
   //#region 渲染
 
+  /**
+   * 挂本体 prefab（#1613 批 4a）
+   *
+   * 本窗没有页签、没有页脚，prefab 里就是一块实体滚动列表；缺件时退回旧路径（现建滚动区）。
+   */
+  private mountPrefab(): boolean {
+    const prefab = QuestDetailBody.getPrefab();
+    if (!prefab) {
+      console.warn("QuestDetailDialog: questDetailDialogPrefab 未注入（Game.questDetailDialogPrefab），退回代码手拼（#1613）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(QuestDetailBody);
+    if (!view || !view.isComplete()) {
+      console.warn("QuestDetailDialog: prefab @property 引用不全，退回代码手拼（#1613）");
+      node.destroy();
+      return false;
+    }
+    this.view = view;
+    this.dialog!.addChild(node);
+    return true;
+  }
+
   private render() {
-    const body = this.body;
-    if (!body || !isValid(body)) return;
-    clearChildren(body);
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
-    body.addChild(list);
-    const content = list.getComponent(ScrollView)?.content;
+    const content = this.listContent();
     if (!content) return;
     const views = QuestStore.active();
     if (views.length === 0) {
@@ -77,6 +99,24 @@ export default class QuestDetailDialog extends BaseDialog {
       return;
     }
     views.forEach((view) => content.addChild(this.createCard(view)));
+  }
+
+  /**
+   * 内容容器：prefab 路径用实体视口（只清卡）；旧路径在 body 里现建一块滚动区
+   *
+   * 两条路都把卡挂到 content 上 —— 卡高按描述行数现算，永远进不了 prefab。
+   */
+  private listContent(): Node | null {
+    if (this.view) {
+      clearChildren(this.view.content!);
+      return this.view.content;
+    }
+    const body = this.body;
+    if (!body || !isValid(body)) return null;
+    clearChildren(body);
+    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
+    body.addChild(list);
+    return list.getComponent(ScrollView)?.content ?? null;
   }
 
   /**
@@ -465,5 +505,6 @@ export default class QuestDetailDialog extends BaseDialog {
     this.busyQuestId = "";
     this.armedQuestId = "";
     this.abandonTimer = null;
+    this.view = null;
   }
 }
