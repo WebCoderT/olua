@@ -62,6 +62,8 @@ const WEIGHT = {
   "test:e2e:game-mail-broadcast": 1,
   // 纯函数段与 RoomManager 段都是内存里的，重头是一次存档进程启动 + 五段接口断言
   "test:e2e:spawn-refresh": 2,
+  // 一次内存库启动（空库正好是要验的形态）+ 五段断言，无等待窗
+  "test:e2e:equipment-slots": 1,
 };
 
 function weightOf(script) {
