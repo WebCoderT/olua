@@ -595,11 +595,11 @@ close() {
 - 标题行的「详」按钮点击**只在挂载时接一次**（`mount` 里 `view.detail.on(...)`）——放进 `render()`
   会随重画重复注册，点一下开多次弹窗。
 
-## 五之十二、全局字体：改一个常量不够（#1636）
+## 五之十二、全局字体：一个固定名 + 运行时注入（#1636 / #1641）
 
-`uiImages.defaultFont`（`configs/layout/images.ts`）是唯一配置点，但**它只对「代码拼的 Label」生效**：
-全项目 **693 个 prefab Label 的 `_font` 都是 null、`_isSystemFontUsed` 都是 true**（= 系统字体）。
-只改常量会得到「弹窗字变了、HUD 和按钮没变」的假全局。
+`uiImages.defaultFont`（`configs/layout/images.ts`）**恒为 `font/global`**，是唯一配置点；
+但**它只对「代码拼的 Label」生效**：全项目 prefab Label 的 `_font` 都是 null、`_isSystemFontUsed` 都是 true
+（= 系统字体）。只改常量会得到「弹窗字变了、HUD 和按钮没变」的假全局。
 
 真正的注入入口三处，缺一处就漏一片：
 
@@ -609,20 +609,35 @@ close() {
 | `LayerManager.watchChildAdded` → `UiHelper.watchDefaultFont(child)` | 所有图层 + **运行时新增的节点**（弹窗、列表项、飘字、怪物血条） |
 | `Login` / `RoleSelector` / `Loading` 的 `start()` → `UiHelper.watchDefaultFont(this.node)` | 这三个场景不走 LayerManager，且角色卡片 / 公告行是异步回填的，只刷一次会漏 |
 
-`UiHelper` 把字体缓存住（`defaultFont`）+ 排队（`fontWaiters`），693 个 Label 只触发一次 `resources.load`；
+`UiHelper` 把字体缓存住（`defaultFont`）+ 排队（`fontWaiters`），所有 Label 只触发一次 `resources.load`；
 `watchDefaultFont` = 整树刷 + 递归注册 `CHILD_ADDED`，`WeakSet` 防重复、节点销毁自动回收。
 `Label.font` 的 setter 会自动把 `_isSystemFontUsed` 置 false，且同一个 font 重复赋值会提前 return（幂等、不重建渲染数据）。
 
-**换字体时的完整清单**（少一步就是空白 / 豆腐块）：
+**换字体：只换一个文件，不动代码**（#1641 起的口径）
 
-1. 字体丢进 `client/assets/resources/font/`。`resources/` 整体 gitignore —— **字体文件不入库**，换机器要自己放一份。
-2. 改 `uiImages.defaultFont` 为 `font/<文件名>`（`resources.load` 的 key **不带扩展名**）。
-3. **查缺字**：只覆盖 GB2312（6763 字）的字体，`·×→…【】「」±▾▴©` 这类符号很可能没有，而它们是真会显示的
-   （`item ×3`、`等级 1 → 2`、`【王者】`、聊天折叠按钮、版权行）。用 fontTools 扫 `client/assets/**/*.ts` 的
-   **字符串字面量**（注释不算）求差集再补 —— #1636 从旧 `msyh.ttf` 按 upem 比例缩放复制了 9 个字符字形，
-   `▾▴©` 用 `TTGlyphPen` 手绘（`glyf.setGlyphOrder` 与 `font.setGlyphOrder` 两个都要调，否则保存时 maxp 断言会炸）。
-4. 改了文件名要同步 `.meta` 的 `files` 与 `library/<xx>/<uuid>.json` 的 `_native`，否则编辑器认不出这份资源。
-5. 验证只能靠编辑器预览 —— 类型检查和单测都看不出「这行字是什么字体」。
+```bash
+# 1) 覆盖这一个文件（名字固定，不许改）
+cp 新字体.ttf client/assets/resources/font/global.ttf
+# 2) 查缺字（字符串字面量、注释不算；见下面的补字说明）
+# 3) 编辑器「刷新」一次，预览里目检
+```
+
+- 路径 `font/global` 是**角色名不是文件名**：`defaultFont`、meta uuid（`621fa594-…`）、
+  编辑器里的引用都不随字体变 —— 上一轮就是「换了字体、`defaultFont` 还指向被删的旧文件」，
+  运行时 `resources.load` 失败只打一行 `console.error`，**所有文字静默退回系统字体**。
+- `.gitignore` 对 `client/assets/resources/*` 只放行 `font/` 目录（#1641）：字体**随仓库入库**，
+  新克隆 / 换机器 / 打包机都拿得到；其余素材照旧不入库。
+- `audit-resource-refs` 能守「`defaultFont` 指向的文件不存在」（resources 目录不存在时整体跳过，
+  所以 CI runner 上它守不住这条，别指望）。
+- 换字体后**必须重做缺字补齐**：只覆盖 GB2312（6763 字）的字体，`·×→…【】「」±▾▴©` 这类符号
+  很可能没有，而它们是真会显示的（`金创药 ×3`、`等级 1 → 2`、`【王者】`、聊天折叠按钮、版权行）。
+  用 fontTools 扫 `client/assets/**/*.ts` 的**字符串字面量**（注释不算）求差集再补 ——
+  #1636 从旧 `msyh.ttf` 按 upem 比例缩放复制了 9 个字符字形，`▾▴©` 用 `TTGlyphPen` 手绘
+  （`glyf.setGlyphOrder` 与 `font.setGlyphOrder` 两个都要调，否则保存时 maxp 断言会炸）。
+  缺字的表现是**那个字符位置空着**，不是豆腐块，很容易被当成「排版问题」漏掉。
+- 覆盖同名文件时 meta 不用动；真要把字体改名，才需要同步 `.meta` 的 `files` 与
+  `library/<xx>/<uuid>.json` 的 `_native`（uuid 保持，引用才不断）。
+- 验证只能靠编辑器预览 + 样张渲染 —— 类型检查和单测都看不出「这行字是什么字体」。
 
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
