@@ -1,4 +1,4 @@
-# olua
+# OLUA
 
 > [English](README.en.md) | 简体中文
 
@@ -14,7 +14,7 @@
 > 线上的游戏与管理后台**暂时停开**（只保留官网）；**v1.0.0 发布版客户端已上线**（2026-11-27），
 > 加入 QQ 群 **1124215785** 即可从群文件下载，连接自己部署的服务器开玩。
 
-> 代码在 [GitHub](https://github.com/WebCoderT/olua)，[Gitee](https://gitee.com/putiwan/olua) 是只读镜像。
+> 代码同时托管在 [GitHub](https://github.com/WebCoderT/olua) 与 [Gitee](https://gitee.com/putiwan/olua)，两边内容一致。
 > 觉得有意思可以点个 **Star ⭐**。
 
 ## 这是个什么游戏
