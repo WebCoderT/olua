@@ -17,6 +17,9 @@
  * · 守点：节点结构与 NPC **逐项同构**（容器 100×170 / 名字条 100×20 / 精灵区 100×150 /
  *   偏移相对精灵区中心），光效挂在精灵区里不破坏竖排（#1535）
  * · 守点：管理端也能像 NPC 一样编 —— 画布拖标记松手即保存、模板页有对齐工作台（#1535）
+ * · 行为：小地图弹窗的点击命中与走近判定（#1541）—— 命中半径随缩放折算、取最近的一扇、
+ *   超出不算命中；走近判定按世界距离算边界
+ * · 守点：小地图弹窗真的画传送点（白点 + 绿字）、点门优先于寻路、落点从点击传到进图定位（#1541）
  *
  * 用法：node client/tools/test-map-teleports.cjs
  * 找不到 tsc 时可用 TSC=/path/to/typescript/bin/tsc 指定。
@@ -94,7 +97,11 @@ function prepare(sandboxName) {
           paths: { cc: [path.join(PROJECT_ROOT, "temp/declarations/cc.d.ts")] },
           types: [],
         },
-        files: [path.join(PROJECT_ROOT, "assets/configs/game-config.ts")],
+        files: [
+          path.join(PROJECT_ROOT, "assets/configs/game-config.ts"),
+          // 纯函数（无引擎依赖）：小地图上的点击命中与走近判定（#1541）
+          path.join(PROJECT_ROOT, "assets/ui/utils/map/teleportHit.ts"),
+        ],
       },
       null,
       2,
@@ -221,6 +228,7 @@ function main() {
     return;
   }
   const { maps, applyMapRows } = require(path.join(outDir, "configs/game-config.js"));
+  const { pickTeleportMark, isNearTeleport } = require(path.join(outDir, "ui/utils/map/teleportHit.js"));
 
   console.log("\n— A. 快照 → 运行时表 —");
 
@@ -369,7 +377,85 @@ function main() {
   const npcsPage = read(path.join(ADMIN, "src/pages/NpcsPage.tsx"));
   check(npcsPage.includes("collider={NPC_COLLIDER}"), "NPC 页仍画碰撞框（泛化没丢功能）");
 
-  finish("✅ 地图传送点：11 条行为 + 35 条守点全部通过");
+  console.log("\n— G. 小地图：点中哪扇门 / 走近了没有（#1541，跑真实纯函数）—");
+
+  /** 一扇门的标记（局部坐标 + 世界坐标 + 换图参数） */
+  const mark = (over = {}) => ({ id: 1, label: "东门", wx: 500, wy: -1000, x: 10, y: 20, toMapId: "1", toX: 1944, toY: -1488, ...over });
+  const twoMarks = [mark(), mark({ id: 2, label: "西门", x: 100 })];
+
+  check(pickTeleportMark(twoMarks, 10, 20, 12, 1)?.id === 1, "点在白点上 → 命中那扇门");
+  check(pickTeleportMark(twoMarks, 21, 20, 12, 1)?.id === 1, "偏离 11px（< 12）仍算命中");
+  check(pickTeleportMark(twoMarks, 30, 20, 12, 1) === null, "偏离 20px → 不算命中（门口地面照旧能寻路）");
+  check(pickTeleportMark(twoMarks, 95, 20, 100, 1)?.id === 2, "两扇都在半径内时取最近的一扇");
+  // 缩放折算：zoom=2 时屏幕上 12px 只占局部 6px —— 局部偏 8px 在 zoom=1 命中、zoom=2 不命中
+  check(pickTeleportMark(twoMarks, 18, 20, 12, 1)?.id === 1, "zoom=1：局部偏 8px（屏幕 8px）命中");
+  check(pickTeleportMark(twoMarks, 18, 20, 12, 2) === null, "zoom=2：同样局部偏 8px 已是屏幕 16px → 超半径不命中");
+  check(pickTeleportMark([], 0, 0, 12, 1) === null, "本图没有门 → 恒不命中（不抛）");
+
+  check(isNearTeleport(500, -1000, mark(), 120), "站在门脚下（距离 0）→ 已走近");
+  check(isNearTeleport(619, -1000, mark(), 120), "离 119px（< 120）→ 算走近");
+  check(!isNearTeleport(621, -1000, mark(), 120), "离 121px → 还没走近（先走过去再换图）");
+  check(!isNearTeleport(500, -800, mark(), 120), "纵向 200px → 没走近（不是只看横向）");
+
+  console.log("\n— H. 守点：小地图画传送点 + 点门换图带落点（#1541）—");
+
+  const worldSrc = read(path.join(PROJECT_ROOT, "assets/configs/layout/dialogs/world.ts"));
+  const markerCfg = sliceOf(worldSrc, "  marker: {", "  route: {");
+  check(markerCfg.length > 0, "切到 marker 配置段", `${markerCfg.length} 字符`);
+  check(markerCfg.includes("teleportDotColor: Color.WHITE"), "白点（用户口径「白色的点」）");
+  check(markerCfg.includes("teleportLabelColor: T.jade"), "绿字（用户口径「绿的文字」）");
+  check(
+    markerCfg.includes("teleportHitRadius: 12") && markerCfg.includes("teleportNearRadius: 120"),
+    "命中半径与走近半径都在配置里（不写死在 UI 类）",
+  );
+
+  const previewSrc = read(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/MapPreviewDialog.ts"));
+  const buildBody = bodyOf(previewSrc, "private buildMarkers(");
+  check(buildBody.includes("config.teleports.forEach"), "开窗时按快照扫传送点（不是写死 / 另查表）");
+  check(buildBody.includes("marker.teleportDotColor") && buildBody.includes("marker.teleportLabelColor"), "点与名字都用传送点配色");
+  check(buildBody.includes("this.teleportMarks.push("), "白点坐标同时存进命中表（画出来的与点得中的是同一份）");
+  check(buildBody.includes("if (!point.src) return;"), "没有素材的门不画也不进命中表（看不见的不能被点中）");
+  check(
+    buildBody.includes("drawNames(npcMarkers") && buildBody.includes("drawNames(teleportMarkers"),
+    "NPC 与门共用一套名字排版（不是第二份几何）",
+  );
+
+  const clickBody = bodyOf(previewSrc, "const handleClick =");
+  check(
+    clickBody.indexOf("this.pickTeleportAt(screenPoint)") >= 0 &&
+      clickBody.indexOf("this.pickTeleportAt(screenPoint)") < clickBody.indexOf("this.toWorldPoint(screenPoint)"),
+    "点门优先于点地（先判命中，再换算寻路落点）",
+  );
+  check(clickBody.includes("this.useTeleport(mark)"), "命中的门交给 useTeleport");
+  check(previewSrc.includes("pickTeleportMark(this.teleportMarks"), "命中判定跑纯函数（不在这里手写距离）");
+
+  const useBody = bodyOf(previewSrc, "private useTeleport(");
+  check(useBody.includes("isNearTeleport("), "先判走近（口径在纯函数里）");
+  check(useBody.includes("AutoBattle.requestMoveToNear("), "没走近就自动走过去（与 NPC 点击交互同一条路径）");
+  check(
+    useBody.includes("StorageManager.changeOnMap(mark.toMapId as MapId, { x: mark.toX, y: mark.toY })"),
+    "换图带上落点（放置行的 toX / toY）",
+  );
+
+  const transitionSrc = read(path.join(PROJECT_ROOT, "assets/ui/core/storage/map-transition.ts"));
+  check(
+    transitionSrc.includes("static changeOnMap(mapId: MapId, landing?: { x: number; y: number })"),
+    "changeOnMap 接受落点（其他换图入口不传 → 回复活点）",
+  );
+  check(
+    transitionSrc.includes("MapTransition.pendingLanding = landing ? { x: landing.x, y: landing.y } : null;"),
+    "落点在服务端放行之后才记（被拒的换图不留落点）",
+  );
+  check(transitionSrc.includes("static consumeLanding()"), "落点有取走接口（取走即清 + TTL）");
+
+  const gameMapSrc = read(path.join(PROJECT_ROOT, "assets/ui/components/map/GameMap.ts"));
+  check(gameMapSrc.includes("const landing = StorageManager.consumeMapLanding()"), "进图定位先取落点");
+  check(
+    gameMapSrc.includes("landing ? new Vec3(landing.x, landing.y, 0) : objectSpawner.getRevivePoint()"),
+    "有落点用落点、没有才回该图复活点",
+  );
+
+  finish("✅ 地图传送点：22 条行为 + 55 条守点全部通过");
 }
 
 main();

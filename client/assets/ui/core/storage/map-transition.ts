@@ -56,6 +56,17 @@ export default class MapTransition {
   private static mapEnterPending = false;
 
   /**
+   * 下次进图的落点（世界坐标；`changeOnMap` 带落点时写入，#1541）
+   *
+   * 用途只有一种：**从传送点进来的**，站运营在管理端配的 `toX / toY`，而不是该图复活点。
+   * 只由客户端写（`MapPreviewDialog.useTeleport` → `changeOnMap`），`GameMap` 进图定位时取走即清 ——
+   * 位置只有这一处来源，不让前后端各写一份（`docs/19` §9.13）。
+   */
+  private static pendingLanding: { x: number; y: number } | null = null;
+  /** 落点写入时间（与传送标记同一个有效期：进图失败不至于留到下一次登录） */
+  private static landingAt = 0;
+
+  /**
    * 跳转地图（所有传送入口都经过这里）
    *
    * 三段，顺序有意义（#606）：
@@ -67,8 +78,12 @@ export default class MapTransition {
    *
    * 为什么不能「先切图、等服务端拒绝再退回」：切场景会先卸掉旧场景再加载新图，
    * 等 world 帧回来人已经站在一张空图里了 —— 回滚代价远大于先问一句。
+   *
+   * @param mapId   目标图
+   * @param landing 进图后的落点（世界坐标；传送点的 `toX / toY`）。不传 = 该图复活点。
+   *                落点在**放行之后**才记下（被拒就不该留），见 `applyMapChange`。
    */
-  static changeOnMap(mapId: MapId) {
+  static changeOnMap(mapId: MapId, landing?: { x: number; y: number }) {
     // ① 进入限制校验：等级/战斗力未达标时提示原因，不切换地图
     const role = RoleCache.findOnlineRole();
     // ① 进入限制校验：等级/战斗力未达标时提示原因，不切换地图
@@ -80,14 +95,14 @@ export default class MapTransition {
     if (!role) return;
     // 传送点就在脚下：不必问服务端（老行为照样重进一次场景）
     if (role.onMap === mapId) {
-      MapTransition.applyMapChange(mapId);
+      MapTransition.applyMapChange(mapId, landing);
       return;
     }
     // 上一次判定还没回来，忽略这次连点（否则两个回调都会去切场景）
     if (MapTransition.mapEnterPending) return;
     // 通道不在线：退回老行为，本地判据说了算（断线也有得玩）
     if (!CombatChannel.active) {
-      MapTransition.applyMapChange(mapId);
+      MapTransition.applyMapChange(mapId, landing);
       return;
     }
     // ② 服务端判定（超时 / 通道掉线由 CombatChannel 兜底成放行 —— 本地判据已经过了）
@@ -100,14 +115,18 @@ export default class MapTransition {
         if (reject) GameUiHelper.createTip(reject.key, reject.params);
         return;
       }
-      MapTransition.applyMapChange(mapId);
+      MapTransition.applyMapChange(mapId, landing);
     });
   }
 
   /** 真正切图（服务端已放行或通道不可用时的本地路径） */
-  private static applyMapChange(mapId: MapId) {
+  private static applyMapChange(mapId: MapId, landing?: { x: number; y: number }) {
     const role = RoleCache.findOnlineRole();
     if (!role) return;
+    // 落点：**放行之后**才记（被拒的换图不该影响下一次进图）；每次切图都覆盖，
+    // 不带落点的新图必须把上一次的清掉，否则会站在上一扇门的落点上
+    MapTransition.pendingLanding = landing ? { x: landing.x, y: landing.y } : null;
+    MapTransition.landingAt = landing ? Date.now() : 0;
     // 更改所在地图
     role.onMap = mapId;
     // 保存
@@ -118,5 +137,18 @@ export default class MapTransition {
     MapTransition.markTeleportArrival();
     // 重新进入游戏场景，走过渡场景完成新地图资源加载后再进入
     SceneManager.loadScene("Game");
+  }
+
+  /**
+   * 取走「这次进图的落点」（`GameMap` 定位前调一次，取走即清）
+   *
+   * 带有效期（与传送标记同一个 TTL）：进图流程中途失败时不该让下一次登录踩在上一次的门上。
+   */
+  static consumeLanding(): { x: number; y: number } | null {
+    const landing = MapTransition.pendingLanding;
+    const fresh = landing && MapTransition.landingAt > 0 && Date.now() - MapTransition.landingAt < TELEPORT_MARK_TTL_MS;
+    MapTransition.pendingLanding = null;
+    MapTransition.landingAt = 0;
+    return fresh ? landing : null;
   }
 }

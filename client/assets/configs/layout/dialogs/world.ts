@@ -143,6 +143,40 @@ export const mapPreviewDialogLayout = {
     npcLabelOutline: { width: 2, color: T.surface[0] },
     /** NPC 名称与白点的间距（像素：文字底边到白点边缘的距离） */
     npcLabelGap: 2,
+    /**
+     * 传送点标记（#1541 用户口径：「绿的文字和白色的点」）
+     *
+     * 与 NPC 白点**同一套几何**（点半径 / 名字贴点正上方 / 逆缩放 / 深色描边，见 `buildMarkers`
+     * 里共用的那段），只有颜色不同：NPC 名字是朱红（`npcLabelColor`），门是绿（`T.jade`）——
+     * 一眼分得清「哪个能换图」。白点仍用白色，与角色黑点 / 怪物红点区分开。
+     */
+    teleportDotRadius: 3,
+    teleportDotColor: Color.WHITE,
+    /** 门名字的颜色（绿）与字号（与 NPC 名字同字号；屏幕口径，放大地图不会把字吹大） */
+    teleportLabelColor: T.jade,
+    teleportLabelFontSize: 12,
+    /**
+     * 放置行没填显示名时的兜底文案（`{id}` 换成放置行 id）
+     *
+     * 放这里而不是写在 UI 里：文案硬编码会被 `audit-config-leak` 拦（中文文案要能查、能改）；
+     * 带 id 是为了运营在图上认出「哪个空名字的门」。
+     */
+    teleportFallbackName: "传送点 {id}",
+    /**
+     * 点击命中半径（**屏幕像素**，#1541）
+     *
+     * 点在白点周围这么近就算「点的是这扇门」，不再按点地寻路。取 12 = 白点半径的 4 倍：
+     * 手指点得中，又不至于把门口一小片地面全变成「点不动」。放大后标记逆缩放，
+     * 命中半径也按 `1/zoom` 折算（见 `pickTeleportMark`）—— 屏幕上永远是这 12px。
+     */
+    teleportHitRadius: 12,
+    /**
+     * 走近判定距离（**世界像素**，#1541）：角色离门脚下 ≤ 它，点门直接换图；
+     * 否则先自动走过去，进入这个圈再换（与 NPC 点击交互同一条 `requestMoveToNear` 路径）。
+     *
+     * 120 与 `MapObjectSpawner.NPC_INTERACT_RADIUS` 同值：门不挂障碍碰撞，站到门里侧即可触发。
+     */
+    teleportNearRadius: 120,
     /** 刷怪区怪物名称文字颜色与字号 */
     monsterLabelColor: T.gold[4],
     monsterLabelFontSize: 12,

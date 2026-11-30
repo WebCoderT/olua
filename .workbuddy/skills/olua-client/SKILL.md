@@ -370,6 +370,13 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 + 名字条 100×20 + 精灵区 100×150，`posX/posY` 相对精灵区中心」，差别只有 NPC 挂碰撞盒、门不挂（#1535）。
 改一边必须同步另一边与 `admin/components/SpriteAlignWorkbench`（工作台按这份几何画骨架）。
 
+**小地图弹窗上的门 = 白点 + 绿字**（#1541：NPC 是朱红字，门是绿字，一眼分得清）：`MapPreviewDialog.buildMarkers`
+扫 `config.teleports`，白点坐标同时存进 `teleportMarks`（画出来的与点得中的是同一份）。点中白点
+（12 屏幕像素、随 zoom 折算，纯函数 `ui/utils/map/teleportHit.ts`）= 用这扇门：走近（120 世界像素）
+直接换图，走远先 `requestMoveToNear` 过去再换。换图落点用放置行 `toX/toY`：
+`changeOnMap(mapId, landing)` 记「待落点」（放行后才记、进图取走即清），`GameMap` 有落点用落点、
+没有才回复活点 —— **位置只有客户端这一处写**，别在服务端或第二个客户端入口再写一份。
+
 ## 五之九、弹窗的开关语义：一律「再点即关」（#738）
 
 同一类弹窗，有的点一次开一个、有的点一次开一个**再叠一个** —— 后者就是没做开关。范式（背包 / 商城 / 技能 / 快捷键全都这么写）：
