@@ -1,4 +1,4 @@
-import { EventTouch, Graphics, Label, Layout, Node, ScrollView, Size, UITransform, Vec2, isValid } from "cc";
+import { EventTouch, Graphics, instantiate, Label, Layout, Node, ScrollView, Size, UITransform, Vec2, isValid } from "cc";
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews, pickNoticeAnnouncements } from "../../../configs/announcement";
@@ -9,6 +9,7 @@ import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
+import AnnouncementNoticeBody from "./AnnouncementNoticeBody";
 
 /**
  * 登录页公告提醒（全屏模态）
@@ -22,6 +23,13 @@ import { clearChildren } from "../../utils/node/NodeTree";
  *    （见 GameUiHelper.mountFloatingTip 的说明），挂上去既不渲染也不响应。所以弹窗挂在
  *    登录场景自己的节点上，输入独占也只用「遮罩 TOUCH_* 停冒泡 + 鼠标通道登记」这一套，
  *    不依赖弹窗层级的置顶（登录场景里本来就只有它一个弹窗）。
+ *
+ * ## prefab 化（#1578）
+ * 界面本体是 `ui/prefabs/dialogs/AnnouncementNoticeDialog.prefab`（遮罩 / 底板 / 眉题 / 标题 /
+ * 列表槽位 / 条目模板 / 「我知道了」），由 `Login.announcementNoticePrefab` 注入
+ * （这个弹窗只挂在登录场景，`Game` 不在场）。
+ * 滚动区仍由 `UiHelper.createScrollView` 建进 prefab 的列表槽位；条目按模板克隆后写文案。
+ * 未注入或 @property 引用不全时退回 `createLegacy`（行为与改造前一致）。
  */
 export default class AnnouncementNoticeDialog {
   /** 弹窗根（未打开时为 null） */
@@ -51,8 +59,52 @@ export default class AnnouncementNoticeDialog {
     this.dialog = null;
   }
 
-  /** 组装弹窗（几何、配色与用图全部来自 configs/hudLayout.announcementNoticeDialogLayout） */
+  /**
+   * 组装弹窗（几何、配色与用图全部来自 configs/hudLayout.announcementNoticeDialogLayout）
+   *
+   * prefab 路径优先；缺件时退回代码手拼（`createLegacy`）。
+   */
   private create(views: AnnouncementView[]): Node {
+    const prefab = AnnouncementNoticeBody.getPrefab();
+    if (!prefab) {
+      console.warn("[announcement-notice] AnnouncementNoticeDialog.prefab 未注入：请确认 Login 场景的 announcementNoticePrefab 字段已绑定，本次按旧工厂绘制");
+      return this.createLegacy(views);
+    }
+    const root = instantiate(prefab);
+    const view = root.getComponent(AnnouncementNoticeBody);
+    if (!view || !view.isComplete()) {
+      console.warn("[announcement-notice] AnnouncementNoticeDialog.prefab 引用不全：请检查 AnnouncementNoticeBody 的 @property，本次按旧工厂绘制");
+      root.destroy();
+      return this.createLegacy(views);
+    }
+    root.name = layout.name;
+    if (view.title) view.title.string = layout.title;
+    this.buildList(views, view);
+    view.confirmButton!.onTap(() => this.close(), this);
+    this.setupInputOwnership(root);
+    return root;
+  }
+
+  /** prefab 路径的列表：滚动区挂进槽位，条目按模板克隆并写三段文案（旧路径的手拼版见 `createLegacy`） */
+  private buildList(views: AnnouncementView[], view: AnnouncementNoticeBody) {
+    const slot = view.listSlot!;
+    const size = slot.getComponent(UITransform)?.contentSize ?? layout.list.size;
+    const list = GameUiHelper.createScrollView(layout.list.name, new Vec2(), size);
+    const content = list.getComponent(ScrollView).content;
+    // 条目间距取配置：createScrollView 的默认间距是给卡片列表用的
+    content.getComponent(Layout).spacingY = layout.item.itemGap;
+    clearChildren(content);
+    views.forEach((announcement, index) => {
+      const item = view.cloneItem(`${layout.name}_item_${index}`);
+      if (!item) return;
+      view.setItemTexts(item, { title: announcement.title, meta: this.itemMeta(announcement), body: announcement.content });
+      content.addChild(item);
+    });
+    slot.addChild(list);
+  }
+
+  /** 旧路径：代码手拼遮罩 / 面板 / 标题 / 滚动列表 / 「我知道了」（prefab 缺失时的降级） */
+  private createLegacy(views: AnnouncementView[]): Node {
     const dialog = new Node(layout.name);
     // 全屏尺寸 = 设计分辨率（与确认框同一口径）：本作只有一个分辨率，遮罩正好盖满屏幕
     const screenSize = designResolution;
@@ -77,7 +129,7 @@ export default class AnnouncementNoticeDialog {
     // 条目间距取配置：createScrollView 的默认间距是给卡片列表用的
     content.getComponent(Layout).spacingY = layout.item.itemGap;
     clearChildren(content);
-    views.forEach((view, index) => content.addChild(this.createItem(view, index)));
+    views.forEach((view, index) => content.addChild(this.createItemLegacy(view, index)));
     panel.addChild(list);
     // 「我知道了」：关掉即销毁（公告板里才是查阅全部公告的地方）
     const confirmButton = GameUiHelper.createMiddleButton(layout.confirmButton.name, layout.confirmButton.text, layout.confirmButton.position);
@@ -87,8 +139,8 @@ export default class AnnouncementNoticeDialog {
     return dialog;
   }
 
-  /** 一条重要公告：标题 / 级别 · 时间窗 / 正文（三者都按内容撑高，纵向排列） */
-  private createItem(view: AnnouncementView, index: number): Node {
+  /** 一条重要公告（旧路径）：标题 / 级别 · 时间窗 / 正文（三者都按内容撑高，纵向排列） */
+  private createItemLegacy(view: AnnouncementView, index: number): Node {
     const item = layout.item;
     const node = UiHelper.createFlexCol(`${layout.name}_item_${index}`, item.rowGap, new Vec2(), new Size(item.width, 0));
     const lines = [
