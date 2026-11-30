@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, Color, Graphics, isValid, Label, Layout, Mask, Node, Size, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, Color, Graphics, instantiate, isValid, Label, Layout, Mask, Node, Prefab, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
@@ -14,18 +14,20 @@ import { getText } from "../../../configs/texts";
 import { BLANK_FRAME_MAX_AREA } from "../../../configs/animation";
 import { dropLightEffectConfig, upgradeEffectConfig } from "../../../configs/game-config";
 import type { UiEffectConfig } from "../../utils/net/ApiModels";
-import { bagRow, bagCol } from "../../../configs/role";
+import { bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import { Equipment, Goods, isEquipment } from "../../../types/good";
 import type { DropOwner } from "../../../types/drop";
 import { markClickThrough } from "../../utils/input/UiHit";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
-import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages } from "../../../configs/hudLayout";
-import { borders, resolveEquipmentBorder } from "../../../configs/border";
-import { detailBackgrounds, resolveEquipmentDetailBackground } from "../../../configs/background";
+import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
+import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
+import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import type { AppearanceEffect } from "../../../types/appearance";
 import { getEquipmentLightKey, lights } from "../../../configs/light";
 import { BagCellMeta, getStackBadge, StackBadge } from "../../../configs/items";
+import Badge from "../../components/common/Badge";
+import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
 import { createGoodDetailDialog } from "./dialog-builder";
 
@@ -273,6 +275,25 @@ export function createGood(cell: Node, good: Goods, count?: number, options?: { 
    */
 export function createGoodStackBadge(badge: StackBadge) {
     const style = bagGridLayout.badge;
+    // #1436 批次二：优先用 Badge.prefab 实例化（编辑器可视化改角标），缺省回退旧工厂。
+    //  backpack 数量角标 = 纯文字形态（showPlate=false），绘制与旧工厂一字不差；
+    //  实例化节点自己 markClickThrough（组件 start 里也标，幂等）。
+    const prefab: Prefab | null = Badge.getPrefab();
+    if (prefab && isValid(prefab)) {
+      const node = instantiate(prefab);
+      node.name = "good_stack_badge";
+      const comp = node.getComponent(Badge);
+      if (comp) {
+        comp.setText(badge.text);
+        comp.setFull(badge.full);
+        comp.setFontSize(style.fontSize);
+      }
+      node.setPosition(style.position.x, style.position.y);
+      node.getComponent(UITransform)?.setContentSize(style.size.width, style.size.height);
+      markClickThrough(node);
+      return node;
+    }
+    // 降级：prefab 未注入（如仅跑单测、或编辑器场景未绑）时保留旧外观
     const node = UiHelper.createLabel("good_stack_badge", badge.text, badge.full ? style.fullColor : style.color, style.fontSize, style.position, style.size, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER);
     markClickThrough(node);
     return node;
@@ -281,7 +302,7 @@ export function createGoodStackBadge(badge: StackBadge) {
   /**
    * 给物品图标挂上装备边框（仅装备有；前后缀 → 边框的映射与特殊装备的自定义表在 configs/border）
    *
-   * 边框是循环播放的图集帧动画（resources/borders），挂在物品图标节点上、画在图标之上；
+   * 边框是循环播放的图集帧动画（resources/effect/border），挂在物品图标节点上、画在图标之上；
    * 各边框图集的原始尺寸不一（6 个尺寸家族），帧加载完成后按首帧原始宽高把节点缩进统一的外框
    * （equipmentBorderLayout.size，contain 保持各自宽高比），再交给 playLoopAtlas 循环播放
    *
@@ -291,7 +312,7 @@ export function createGoodStackBadge(badge: StackBadge) {
 export function applyEquipmentBorder(icon: Node, good: Goods) {
     if (!isEquipment(good)) return;
     const resolved = resolveEquipmentBorder(good);
-    const resource = resolved ? borders.get(resolved.key) : null;
+    const resource = resolved ? borderResource(resolved.key) : null;
     if (!resource || !resolved) return;
     const border = createEquipmentBorder(resolved.key);
     icon.addChild(border);
@@ -380,7 +401,7 @@ export function applyBackgroundEffect(node: Node, effect: AppearanceEffect, pane
 export function createEquipmentDetailBackground(dialog: Node, good: Goods): { node: Node; effect: AppearanceEffect; ratio: { value: number } } | null {
     if (!isEquipment(good)) return null;
     const resolved = resolveEquipmentDetailBackground(good);
-    const resource = resolved ? detailBackgrounds.get(resolved.key) : null;
+    const resource = resolved ? detailBackgroundResource(resolved.key) : null;
     if (!resource || !resolved) return null;
     const node = UiHelper.createSprite(`${equipmentDetailBackgroundLayout.namePrefix}${resolved.key}`, "", new Vec2(), goodDetailLayout.size);
     node.getComponent(Sprite)!.sizeMode = Sprite.SizeMode.CUSTOM;
@@ -523,6 +544,16 @@ export function createUpgradeEffect(): Node | null {
   /** 创建背包格子（矢量：稿 05-bag 的 `.slot` —— **无底色**、只有一圈 1px 金线，格子透出面板底色） */
 export function createRoleBagCell(row: number, col: number) {
     const size = bagGridLayout.cellSize;
+    const prefab: Prefab | null = Slot.getPrefab();
+    // #1436 批次二：优先用 Slot.prefab 实例化（编辑器可视化改格子底板），缺省回退旧工厂。
+    //  普通态 Slot 的 repaint 与 UiHelper.paintRectBorder 逐行一致（四条 1px 填充），零视觉回归。
+    if (prefab && isValid(prefab)) {
+      const cell = instantiate(prefab);
+      cell.name = `bag_slot_${row}_${col}`;
+      cell.getComponent(UITransform)?.setContentSize(size.width, size.height);
+      cell.getComponent(Slot)?.repaint();
+      return cell;
+    }
     const cell = UiHelper.createNode(`bag_slot_${row}_${col}`, new Vec2(), size);
     const graphics = cell.addComponent(Graphics);
     // 1px 级 stroke 实机不渲染 → 四条 1px 填充拼边框（半径 r1 只有 2px，直角差异不可辨）
@@ -539,6 +570,31 @@ export function createRoleBagCellRow(parent: Node) {
       parent.addChild(rowNode);
       for (let col = 0; col < bagCol; col++) {
         const cell = createRoleBagCell(row, col);
+        rowNode.addChild(cell);
+        cells[row][col] = cell;
+      }
+    }
+    return cells;
+  }
+
+  /** 创建仓库格子（#1410：与背包格子同一套矢量画法，名字区分开；几何见 warehouseGridLayout） */
+export function createWarehouseCell(row: number, col: number) {
+    const size = warehouseGridLayout.cellSize;
+    const cell = UiHelper.createNode(`warehouse_slot_${row}_${col}`, new Vec2(), size);
+    const graphics = cell.addComponent(Graphics);
+    UiHelper.paintRectBorder(graphics, size, T.line[2]);
+    return cell;
+  }
+
+  /** 创建仓库格子行（#1410：28 行 × 11 列，全量生成后由弹窗套进滚动视图） */
+export function createWarehouseCellRow(parent: Node) {
+    const cells = [];
+    for (let row = 0; row < warehouseRow; row++) {
+      cells[row] = [];
+      const rowNode = UiHelper.createFlexRow(`warehouse_row_${row}`, warehouseGridLayout.rowSpacing, new Vec2(0, 0), warehouseGridLayout.rowSize);
+      parent.addChild(rowNode);
+      for (let col = 0; col < warehouseCol; col++) {
+        const cell = createWarehouseCell(row, col);
         rowNode.addChild(cell);
         cells[row][col] = cell;
       }

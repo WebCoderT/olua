@@ -125,18 +125,21 @@ const CAST_BUCKET_CAPACITY = 3;
 const CAST_TOKENS_MAX_PER_SEC = 20;
 
 /**
- * 角色碰撞盒（#1030，距离闸用）
+ * 角色碰撞体（#1030，距离闸用）
  *
- * 与客户端 `client/assets/configs/role.ts` 的 `roleBody` **必须同值**：
- * `colliderSize = 40 × 70`、`colliderOffset = (0, 35)` —— 后者意味着节点的原点在脚下，
- * 碰撞盒整体在节点上方，所以判距离时角色的盒心是 `(x, y + 35)`。
+ * 客户端 `client/assets/configs/role.ts` 的 `roleBody` **#1583 起是圆**：`colliderRadius = 18`、
+ * 圆心偏移 `(0, 18)`。这里**刻意仍按 40×40 的方盒（20/20/20）**算边缘间距 ——
+ * 方盒比圆大 2px/边，判出来的「在范围内」比客户端宽一点点：
+ * **往宽的一侧偏是安全的**（只是少拦一点），反过来会把握手边缘的正常出手判成超距（`enforce` 档）。
  *
- * 客户端换碰撞盒而这里没跟 → 边缘玩家的正常出手会被判成超距（`enforce` 档）；
- * 反过来这里比客户端宽 → 只是少拦一点，不会误伤。**往宽的一侧偏是安全的**。
+ * 节点的原点在脚下，所以判距离时角色的盒心按 `(x, y + 20)` 算（圆的真实圆心是 `y + 18`，
+ * 这里高 2px，同样偏宽松）。
+ *
+ * ⚠️ 如果哪天要把这里也改成圆，必须与客户端**同一次提交**改完：单改一边会让边缘玩家被误判。
  */
 const ROLE_HALF_WIDTH = 20;
-const ROLE_HALF_HEIGHT = 35;
-const ROLE_BOX_OFFSET_Y = 35;
+const ROLE_HALF_HEIGHT = 20;
+const ROLE_BOX_OFFSET_Y = 20;
 
 /**
  * 施法者位置的有效期（毫秒）
@@ -152,7 +155,7 @@ const CAST_POS_STALE_MS = 2_000;
  *
  * 缺列 / 坏 JSON / 缺键一律退回 `FALLBACK`（**档位 `off`**）：读不出来时最安全的事情是
  * 「什么都别拦」—— 反过来（缺配置就当 `enforce`）会让配置事故变成「全服打不出技能」。
- * 出厂值 `log` 在 `config-sync.sql`，与这里的兜底**刻意不同**：一个是运营口径，一个是进程兜底。
+ * 出厂值 `log` 在配置快照，与这里的兜底**刻意不同**：一个是运营口径，一个是进程兜底。
  */
 const FALLBACK_CAST_RANGE: CastRangeParams = { mode: "off", jitterPx: 24 };
 

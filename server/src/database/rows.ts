@@ -594,15 +594,17 @@ export interface MapSpawnAreaRow {
   name: string;
   /** 怪物 key（configs/monster 的关联键；播种时对照 monsters 表，不认识的跳过） */
   monster_key: string;
-  /** 区域允许的最少怪物数（密度目标的下限；管理端表单从小程序化起固定写 0） */
+  /** 区域允许的最少怪物数（#1559 起真正生效：检查点发现存活数低于它就补） */
   min: number;
-  /** 区域允许的最多怪物数（密度目标 = max × 时段系数 × 人数系数，仍以它为基准） */
+  /** 区域允许的最多怪物数（补足时随机取 min~max；超过它就裁） */
   max: number;
-  /** 高峰系数（null = 1.0；#852 起由 tick 按它算目标数，管理端可改） */
+  /** 刷新间隔（秒；#1559：按自然时间对齐，30 = 每分钟 :00/:30，3600 = 每个整点） */
+  refresh_sec: number;
+  /** @deprecated #1559：峰谷系数整套去掉，min / max 是绝对值；列保留只为老备份兼容 */
   density_peak: number | null;
-  /** 低谷系数（null = 1.0） */
+  /** @deprecated #1559 */
   density_off: number | null;
-  /** 高峰时段（`"19:00-23:00"`，null / 空串 = 无峰谷；跨零点写成 `"22:00-02:00"`） */
+  /** @deprecated #1559 */
   peak_hours: string | null;
   /** 区域中心 x（世界坐标口径，与快照 x/y 同一坐标系） */
   cx: number;
@@ -619,11 +621,20 @@ export interface MapSpawnAreaRow {
  * 地图玩法配置一行（`maps` 表；#573：地图的整理结果归服务端）
  *
  * 一行 = 一张图的「名称 / 类型 / 进入条件」。资源本体（TMX / 底图 / 预览图）仍在客户端
- * 资源包里，`map_id` 就是 `resources/map/<id>/<id>.tmx` 的目录名 —— 所以**没有新建语义**：
- * 行由启动 seed 按资源清单（`MAP_CONTENTS` 的键）补出来，运营只改不改增。
+ * 出厂行的 `map_id` 就是 `resources/map/<id>/<id>.tmx` 的目录名，由启动 seed 按资源清单补行；
+ * #1401 起运营可以新增派生行（`src_map_id` 指向一张已有地图的 TMX 目录），
+ * 走 `POST /admin/maps`，几何从来源行复制、玩法字段独立。
  */
 export interface MapRow {
   map_id: string;
+  /**
+   * 客户端资源来源地图 id（#1401，空 = 用自身 id）
+   *
+   * 允许「一张客户端地图 → 多张服务端配置」：新增行选一张已有地图作来源，几何原样复制，
+   * 本列指向来源的 map_id（来源是出厂行时本列为空）。客户端按此值拼 TMX 路径
+   * （`mapSrcOf` 优先读快照的 src），所以删来源图前必须先清掉所有以它为来源的派生图。
+   */
+  src_map_id: string;
   /** 地图名称（传送弹窗、小地图、公告等处显示的就是它） */
   label: string;
   /** 类型码（取值域见 common/constants/map-config 的 `MapType`） */
@@ -658,6 +669,13 @@ export interface MapRow {
    */
   revive_cx: number | null;
   revive_cy: number | null;
+  /**
+   * 是不是「新角色落地地图」（#1449；1 = 是）
+   *
+   * 全表最多一行为 1（写时由 `MapRepository.setInitial` 一条 UPDATE 保证）。全 0 = 没指定，
+   * 运行期回退 `DEFAULT_START_MAP_ID` —— 所以存量库与出厂快照都不用动。
+   */
+  is_initial: number;
   /** 最后一个改它的管理员账号名（追账用；与 audit_logs 能对上） */
   updated_by: string;
   updated_at: number;
@@ -1009,7 +1027,7 @@ export interface EquipmentRow {
    * 三种绑定判定之一（另两个：怪物侧的 `monster_drops.bind_drops`、`drop_params` 的随机概率），
    * 任一为真即绑定；三个都不为真时按 `bindChance` 掷一次。
    * 列**追加在建表语句末尾**，与 `ALTER TABLE ADD COLUMN` 补出来的顺序一致 ——
-   * 否则新库与存量库的 `SELECT *` 列序不同，`make config-check` 会报一整份假 diff。
+   * 否则新库与存量库的 `SELECT *` 列序不同，快照比对会报一整份假 diff。
    */
   bind_on_drop: number;
 }
@@ -1182,7 +1200,7 @@ export interface MoneyItemRow {
   label: string;
   /** 描述（运营文案） */
   description: string;
-  /** 图标资源路径（resources 相对路径，如 `item/currency/bind-gold-10`） */
+  /** 图标资源路径（resources 相对路径，如 `item/currency/gold-10`） */
   icon: string;
   /** 入账到哪个账本字段（收敛后只有 bindGold） */
   currency: string;
@@ -1227,6 +1245,108 @@ export interface LevelScrollRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+}
+
+/**
+ * 传送点模板（#1472）：可复用的「传送门外观」
+ *
+ * 名字 + 素材图集 + 附加光效 + 缩放/偏移 —— **没有所在图、没有目标图**：
+ * 那些是「地图上的放置」（`map_teleports`，见 `MapTeleportRow`）。
+ * 同一个模板可以在多张图上摆多次（主城四门的传送门用同一套素材）。
+ *
+ * **表演配置**：玩家踩上去触发换图的判定归地图模块（后续 issue 接）。
+ * 可增删行：id 自增，名字不唯一。
+ */
+export interface TeleportRow {
+  /** 模板 id（自增主键） */
+  id: number;
+  /** 名字（运营文案，如「洞穴入口」） */
+  label: string;
+  /**
+   * 素材图集目录（#1472）：resources 相对路径（如 `teleport/00001`），空串 = 不显示。
+   * 与 `NpcRow.src` 同一口径：只存路径，贴图在客户端素材包里
+   */
+  src: string;
+  /**
+   * 附加光效（#1439）：客户端特效图集路径（相对 resources、去扩展名，如
+   * `effect/light/light-1`），空串 = 不播。只校验格式不校验素材存在 ——
+   * 填错的 key 客户端跳过不播（与装备背景 key 同口径）
+   */
+  effect: string;
+  /** 横向缩放（与 npcs 同口径，1 = 原尺寸） */
+  scale_x: number;
+  /** 纵向缩放 */
+  scale_y: number;
+  /** 相对落点的横向偏移（像素） */
+  pos_x: number;
+  /** 相对落点的纵向偏移（像素） */
+  pos_y: number;
+  updated_at: number;
+}
+
+/**
+ * 地图上的传送点（#1472）：某张图的一扇门 → 目标图
+ *
+ * 一次「放置」= 选一个模板（`teleports.id`）+ 本图坐标 + 去哪张图 + 显示名。
+ * 显示名可以覆盖模板名：同一套素材在东门叫「东门」、在西门叫「西门」。
+ *
+ * **落脚点不在这张表里**（#1587）：A→B 的落点由 B 图「通向 A 的那扇门」的
+ * `land_x / land_y` 现算，所以库里只有一份「从别处进来站哪」，不会和对面打架。
+ */
+export interface MapTeleportRow {
+  /** 放置 id（自增主键） */
+  id: number;
+  /** 所在图（maps.map_id） */
+  map_id: string;
+  /** 引用的模板（teleports.id） */
+  teleport_id: number;
+  /** 该放置的显示名（默认取模板名，可改） */
+  label: string;
+  /** 传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径） */
+  x: number;
+  /** 传送点世界坐标 y */
+  y: number;
+  /** 目标图（maps.map_id） */
+  to_map_id: string;
+  /**
+   * 进门站位：**从别处传到这扇门时玩家站哪**（世界坐标、角色脚底口径，与复活点同尺）
+   *
+   * 缺省摆在门下方 `TELEPORT_STAND_OFFSET`（避开门的挡位盒），贴底边时翻到门后。
+   * 别的图那扇「通向本图」的门，落地就用这个点 —— 一张图只有这一份落点。
+   */
+  land_x: number;
+  /** 进门站位世界坐标 y */
+  land_y: number;
+  updated_at: number;
+}
+
+/** 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置 */
+export interface WorldMapNodeRow {
+  /** 摆上画布的图（maps.map_id，主键） */
+  map_id: string;
+  /** 画布逻辑坐标 x（760×560，原点左上、y 轴向上） */
+  x: number;
+  /** 画布逻辑坐标 y */
+  y: number;
+  updated_at: number;
+}
+
+/** 世界地图连线（#1470）：图与图之间的一条线（无向，两端已归一化 from < to） */
+export interface WorldMapEdgeRow {
+  /** 连线 id（自增主键） */
+  id: number;
+  /** 端点图（归一化后字典序较小的一端） */
+  from_map_id: string;
+  /** 端点图（归一化后字典序较大的一端） */
+  to_map_id: string;
+  /** 线型：solid 实线 / dashed 虚线 */
+  style: string;
+  updated_at: number;
+  /**
+   * 弧度（#1495）：控制点相对连线中点的**垂直偏移**（画布单位，正 = 沿 from→to 的左手侧），
+   * 0 = 直线。交换两端时符号要翻（`normalizeEdge`），否则换个方向连会翻到另一侧。
+   */
+  curve: number;
 }
 
 /**
@@ -1291,6 +1411,8 @@ export interface NpcRow {
   /** 精灵在节点内的偏移（0,0 = 不偏移） */
   pos_x: number;
   pos_y: number;
+  /** 入口功能绑定（#1369：'' = 没绑；'title' 称号 / 'soul' 战魂 / 'rank' 军衔 —— 客户端点击直开对应弹窗） */
+  feature: string;
   updated_at: number;
 }
 
@@ -1343,7 +1465,7 @@ export interface MallGoodRow {
 }
 
 /**
- * 每日限购计数（#846，**运行时**表 `mall_sales`，不进 config-sync.sql）
+ * 每日限购计数（#846，**运行时**表 `mall_sales`，不进配置快照）
  *
  * 一行 = 一个角色在某一天买了某件商品几次。天号来自 `common/utils/daily-clock`
  * （每日 05:00 切日，与日常任务同尺）：天号对不上就是新的一天，不需要任何结算动作。
@@ -1358,22 +1480,11 @@ export interface MallSaleRow {
   updated_at: number;
 }
 
-/**
- * 全服库存计数（#846，**运行时**表 `mall_stock`，不进 config-sync.sql）
- *
- * 只记「卖了几件」，总量在 `mall_goods.stock`。运营把 stock 改小 = 立刻停售；
- * 「重置库存」= 把这行的 sold 清零（与改配置是两件事，后者会让客户端配置版本 +1）。
- */
-export interface MallStockRow {
-  good_id: string;
-  sold: number;
-  updated_at: number;
-}
 
 /**
  * 客户端运行时参数（#605）：单行配置（id 恒为 1），三个分组各一列 JSON
  *
- * 列里存的是「运营改过的部分」，缺键回落到 `config-sync.sql` 的出厂值 ——
+ * 列里存的是「运营改过的部分」，缺键回落到配置快照的出厂值 ——
  * 这样加一个参数不用给存量库补列，也不用写迁移。
  */
 export interface RuntimeParamsRow {
@@ -1406,8 +1517,10 @@ export interface RuntimeParamsRow {
  * 一行 = 一只怪的图集路径 + 基准帧几何 + AI 视觉参数。数值在 `monsters`，这里只有
  * 「长什么样、怎么动」——
  *
- * - **几何**（`icon` / `out` / 偏移 / 身体尺寸）是素材事实：只有 `client/tools/gen-monster-config.cjs`
- *   实测图集后写，管理端只读；
+ * - **资源路径**（`icon` / `out`）是运营选择（#1542）：新建 / 编辑时从 `GET /admin/monsters/resources`
+ *   的扫盘清单里选目录，**目录名不必等于 key**（素材是美术给的，key 是服务端续号）；
+ * - **几何**（偏移 / 身体尺寸）是素材事实，**由服务端量出来**（#1556）：提交素材目录时解析
+ *   `stand/stand.plist` 基准帧自动写，管理端只读；`gen-monster-config.cjs` 降级为批量重算 / 对账；
  * - **行为**（`move_speed` / `aggressive` / `detect_range` / `speed_rate`）是运营旋钮（#751）：
  *   管理端 PATCH /admin/monsters/:id 的 `presentation` 段写，服务端 AI 与客户端表现各读一份。
  */
@@ -1434,9 +1547,31 @@ export type MonsterBehaviorRow = Pick<
 >;
 
 /**
+ * `monster_presentation` 的资源**路径**子集（#1542：换素材目录 / 图标）
+ *
+ * 与 `MonsterBehaviorRow` 分开：换图与调参是两个语义、两条 SQL。
+ */
+export type MonsterResourceRow = Pick<MonsterPresentationRow, "id" | "icon" | "out" | "updated_at">;
+
+/**
+ * 一只怪的表现几何（#1556：表里四列的语义组合）
+ *
+ * 全是素材事实，由 `measureMonsterGeometry` 从图集基准帧算出：
+ * `width/height` = `spriteSize`，`offsetX/offsetY` = `-spriteOffset`。
+ * 仓储的 `updateResource(row, geometry)` 收它 —— `null` 表示「本次不动几何」（只换图标），
+ * 与「写入全 0」（素材量不出来）是两件事，才需要这个类型而不是四个裸数字。
+ */
+export interface MonsterGeometry {
+  width: number;
+  height: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+/**
  * 战斗力权重（#605）：`combat_weights` 表的一行 = 一个属性
  *
- * 出厂值来自 `config-sync.sql`（`COMBAT_WEIGHTS_SEED`，生成物 `COMBAT_WEIGHTS` 的源头），
+ * 出厂值来自配置快照（`COMBAT_WEIGHTS_SEED`，生成物 `COMBAT_WEIGHTS` 的源头），
  * seed 幂等（INSERT OR IGNORE），后台只改 `weight`、不增删行。
  * 表里缺某个 key 时由 service 回落出厂值 —— 与运行时参数同一套「缺键回落」口径。
  */
@@ -1452,7 +1587,7 @@ export interface CombatWeightRow {
  * 新手引导步骤（#605）：`guide_settings` 单行表
  *
  * 整张步骤表存在 `steps` 一列 JSON 数组里（有序，数组顺序即体验顺序）。
- * 出厂值来自 `config-sync.sql`，缺行 / 坏 JSON 时 service 回落出厂值。
+ * 出厂值来自配置快照，缺行 / 坏 JSON 时 service 回落出厂值。
  */
 export interface GuideSettingsRow {
   /** 恒为 1（单行表） */
@@ -1467,20 +1602,20 @@ export interface GuideSettingsRow {
  *
  * 四组映射各存一列 JSON 数组（前后缀→边框 / 前后缀→详情背景 / 特殊装备→边框 / 特殊装备→详情背景），
  * 外加两边各自的**实体注册表**（#714：边框 / 背景清单本体，棋盘与自定义表只引用 key）。
- * 出厂值来自服务常量（seed `INSERT OR IGNORE`），缺行由 service 在启动时补上。
+ * **库里的数据是唯一事实来源**（#1605）：空列 = 这半边还没配，启动不补行、读接口不回落出厂映射。
  */
 export interface EquipmentAppearanceRow {
   /** 恒为 1（单行表） */
   id: number;
-  /** `AppearanceAssignmentSeed[]` 的 JSON（`prefix` / `suffix` / `key`，15 条） */
+  /** `{ prefix, suffix, key }[]` 的 JSON（空数组 = 这半边还没配） */
   borders: string;
-  /** 同上，指向详情背景 key（15 条） */
+  /** 同上，指向详情背景 key */
   backgrounds: string;
-  /** `CustomAppearanceSeed[]` 的 JSON（`equipment` / `key`） */
+  /** `{ equipment, key }[]` 的 JSON（空数组 = 没有特殊装备绑定） */
   custom_borders: string;
   /** 同上，指向详情背景 key */
   custom_backgrounds: string;
-  /** `AppearanceItemSeed[]` 的 JSON（`key` / `effect?`）：边框清单本体（#714；出厂空，读取时自动并入被引用的 key） */
+  /** 边框条目数组的 JSON（每条 `key` / `effect?` / `name?` / `group?`）：边框清单本体（#714；读取时并入被引用的 key） */
   border_items: string;
   /** 同上：详情背景清单本体 */
   background_items: string;
@@ -1541,7 +1676,7 @@ export interface MonsterDropRow {
 /**
  * 时装配置（#257）：管理端「时装配置」的行
  *
- * 主键是时装 id（config-sync.sql，如 "cloth_2"）—— 清单固定，**不可增删行**。
+ * 主键是时装 id（配置快照，如 "cloth_2"）—— 清单固定，**不可增删行**。
  * 名称 / 文案 / 售卖价 / 属性 / 获得渠道 seed 自生成物 FASHIONS（属性当前全 0），
  * 运营可改；`icon` / `in_res` / `out_res` 是客户端资源路径（表现层），后台不改。
  * `acquire_channel` 的取值域复用称号的 AcquireChannel（见 common/constants/game-config，

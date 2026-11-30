@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="site-notice"><b>停服公告</b><span class="site-notice__full">：游戏与管理后台暂时停开，仅保留官网；源码与自建部署文档照常开放</span><span class="site-notice__short">：游戏与管理后台暂时停开，仅保留官网</span><a href="deploy.html">自己部署 →</a></div>
+  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版试玩已停开；v1.0.0 客户端安装包可下载（加入 QQ 群 1124215785 获取），源码与自建部署文档照常开放</span><span class="site-notice__short">：网页版试玩已停开，安装包可下载</span><a href="download.html">去下载 →</a></div>
 
   <header class="nav" id="nav">
     <div class="nav__inner">
@@ -27,6 +27,7 @@
       </a>
       <nav class="nav__links" id="navLinks">
         <a href="index.html">首页</a>
+        <a href="download.html">下载</a>
         <a href="project.html" class="is-active">项目概览</a>
         <a href="tutorial.html">使用教程</a>
         <a href="architecture.html">数据流</a>
@@ -35,7 +36,7 @@
         <a href="deploy.html">部署</a>
         <a href="about.html">关于</a>
       </nav>
-      <a class="nav__cta" href="deploy.html">自己搭一套</a>
+      <a class="nav__cta" href="download.html">下载客户端</a>
       <button class="nav__toggle" id="navToggle" aria-label="打开菜单">
         <span></span><span></span><span></span>
       </button>
@@ -104,7 +105,7 @@
       <div class="metric"><b>77</b><span>张数据表</span><i>SQLite</i></div>
       <div class="metric"><b>53</b><span>后台页面</span><i>React</i></div>
       <div class="metric"><b>70</b><span>已实现能力</span><i>按域统计</i></div>
-      <div class="metric"><b>96</b><span>套 e2e</span><i>真服务真库</i></div>
+      <div class="metric"><b>56</b><span>套 e2e</span><i>真服务真库</i></div>
       <div class="metric"><b>19</b><span>项跨端审计</span><i>静态守点</i></div>
     </div>
   </section>
@@ -361,14 +362,14 @@
 │   │   ├── modules/   <i># 25 个业务模块</i>
 │   │   ├── database/  <i># 建表 / 快照 / 仓储</i>
 │   │   └── main.ts · main.realtime.ts <i># 两个进程入口</i>
-│   ├── test/          <i># 97 套 e2e</i>
-│   ├── data/config-sync.sql <i># 出厂快照（空库自举）</i>
+│   ├── test/          <i># 29 套 e2e</i>
+│   ├── data/          <i># SQLite 数据文件（不进版本库）</i>
 │   └── openapi.json   <i># 契约源，提交进仓库</i>
 │
 ├── <b>admin/</b>           <i># React 运营后台</i>
 │   └── src/pages/     <i># 53 个页面</i>
 │
-├── <b>tools/</b>           <i># 跨端脚本：契约生成 + 19 项审计</i>
+├── <b>tools/</b>           <i># 跨端脚本：契约生成 + 18 项审计</i>
 ├── <b>website/</b>         <i># 本项目官网（纯静态）</i>
 ├── <b>docs/</b>            <i># 部署说明</i>
 ├── Makefile           <i># 三端常用动作收在一处</i>
@@ -421,6 +422,7 @@
     <p>olua · 免费开源的 2D 即时战斗项目 · 任何人都可以自己部署</p>
     <nav class="footer__nav">
       <a href="index.html">首页</a><span>·</span>
+      <a href="download.html">下载</a><span>·</span>
       <a href="project.html">项目概览</a><span>·</span>
       <a href="tutorial.html">使用教程</a><span>·</span>
       <a href="architecture.html">数据流</a><span>·</span>

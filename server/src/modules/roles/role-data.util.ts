@@ -194,29 +194,29 @@ export function normalizeSkills(input: unknown): Record<string, number> {
  * 所以只负责把稀疏格子铺进「原网格（不够则扩到刚好放下）」，
  * 玩家那边读到后由 StorageManager.ensureRoleDefaults → normalizeBagGrid 按**当前配置**重塑。
  */
-export function normalizeBagCells(input: unknown): BagCellInput[] {
-  if (!Array.isArray(input)) throw new BizException(BizCode.ROLE_DATA_INVALID, "背包格子必须是数组");
-  if (input.length > ROLE_BAG_CELL_MAX) throw new BizException(BizCode.ROLE_DATA_INVALID, `背包格子最多 ${ROLE_BAG_CELL_MAX} 个`);
+export function normalizeBagCells(input: unknown, label = "背包"): BagCellInput[] {
+  if (!Array.isArray(input)) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子必须是数组`);
+  if (input.length > ROLE_BAG_CELL_MAX) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子最多 ${ROLE_BAG_CELL_MAX} 个`);
   const seen = new Set<string>();
   return input.map((item) => {
-    const cell = asRecord(item, "背包格子");
+    const cell = asRecord(item, `${label}格子`);
     const row = Number(cell.row);
     const col = Number(cell.col);
     if (!Number.isInteger(row) || row < 0 || row >= ROLE_BAG_AXIS_MAX) {
-      throw new BizException(BizCode.ROLE_DATA_INVALID, `背包格子行号需为 0 ~ ${ROLE_BAG_AXIS_MAX - 1} 的整数`);
+      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子行号需为 0 ~ ${ROLE_BAG_AXIS_MAX - 1} 的整数`);
     }
     if (!Number.isInteger(col) || col < 0 || col >= ROLE_BAG_AXIS_MAX) {
-      throw new BizException(BizCode.ROLE_DATA_INVALID, `背包格子列号需为 0 ~ ${ROLE_BAG_AXIS_MAX - 1} 的整数`);
+      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子列号需为 0 ~ ${ROLE_BAG_AXIS_MAX - 1} 的整数`);
     }
     const key = `${row},${col}`;
-    if (seen.has(key)) throw new BizException(BizCode.ROLE_DATA_INVALID, `背包格子（第 ${row + 1} 行第 ${col + 1} 列）重复`);
+    if (seen.has(key)) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子（第 ${row + 1} 行第 ${col + 1} 列）重复`);
     seen.add(key);
     const count = Number(cell.count);
     if (!Number.isInteger(count) || count < 1 || count > ROLE_BAG_COUNT_MAX) {
-      throw new BizException(BizCode.ROLE_DATA_INVALID, `背包物品数量需为 1 ~ ${ROLE_BAG_COUNT_MAX} 的整数`);
+      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}物品数量需为 1 ~ ${ROLE_BAG_COUNT_MAX} 的整数`);
     }
     if (typeof cell.id !== "string" || !cell.id.trim() || cell.id.length > ROLE_FIELD_VALUE_MAX_LENGTH) {
-      throw new BizException(BizCode.ROLE_DATA_INVALID, "背包物品 id 不合法");
+      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}物品 id 不合法`);
     }
     return { row, col, id: cell.id.trim(), count };
   });

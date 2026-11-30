@@ -56,6 +56,14 @@ import {
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
 import { GrowthUpgradeDto, GrowthKind } from "./dto/growth-upgrade.dto";
+import { GrowthWearDto } from "./dto/growth-wear.dto";
+import {
+  GROWTH_WEAR_FIELD,
+  growthProgressOf,
+  growthWearFollowsUpgrade,
+  growthWearRejectReason,
+  materializeGrowthWear,
+} from "./role-growth-wear";
 import { GrowthUpgradeResultDto, RoleDto, RoleSummaryDto } from "./dto/role.dto";
 import { MallPurchaseDto, MallPurchaseResultDto } from "./dto/mall-purchase.dto";
 import { MallLimitsDto } from "../game-config/dto/mall.dto";
@@ -66,6 +74,7 @@ import { decodeStoredRoleData, decodeStoredRoleDataStrict, normalizeBagCells, no
 import { migrateRoleData } from "./role-migration";
 import { clampVitals, enforceServerAuthority, settleVitalsAuthority } from "./role-authority";
 import { buildInitialRoleData } from "./initial-role";
+import { MapService } from "../map/map.service";
 import { resolveLevelUp, type LevelUpOutcome } from "./level-up";
 import {
   SKILL_POINTS_PER_LEVEL,
@@ -90,6 +99,7 @@ import {
   discardAt,
   equipAt,
   findOverstackedCell,
+  firstEmptyCell,
   readBagGrid,
   readWornEquipments,
   reconcileBagCells,
@@ -99,6 +109,7 @@ import {
   unequipSlot,
 } from "./role-inventory";
 import { equipRefusalOf } from "./equip-rules";
+import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 
 /** 一次击杀经验入账后的角色状态（settle 帧的 reward 据此组装） */
 export interface KillExpResult {
@@ -194,6 +205,13 @@ export class RolesService {
     private readonly config: ConfigService,
     /** 玩家行为流水（#886）：拾取 / 获得 / 消耗在各自的写入口记一条 */
     private readonly eventLogs: EventLogService,
+    /**
+     * 新角色落地地图（#1449）
+     *
+     * 建号写 `onMap` 与「还没有位置记录只准进这张」的准入闸必须读**同一个值**，
+     * 所以走地图域的服务而不是在这里拼常量 —— 两处不一致新号就落在一张自己进不去的图上。
+     */
+    private readonly maps: MapService,
   ) {}
 
   /**
@@ -390,8 +408,9 @@ export class RolesService {
     const id = this.generateRoleId();
     const now = Date.now();
     // 初始文档由服务端构造（#597）：客户端入参里没有 data，自然也没有「改包开号满级 /
-    // 建号塞绑定元宝」这条路 —— 此前的 clampInitialCurrency / pinInitialLevel 随之整体退场
-    const data = buildInitialRoleData(id, name, occupation, sex);
+    // 建号塞绑定元宝」这条路 —— 此前的 clampInitialCurrency / pinInitialLevel 随之整体退场。
+    // 落地地图读管理端配置（#1449）：没配过就是 0 号青溪村，与准入闸同一个值
+    const data = buildInitialRoleData(id, name, occupation, sex, this.maps.startMapId());
     // 战斗属性与战斗力在落库前由服务端重算（权威值），血蓝按满值起
     this.applyAuthoritativeAttributes(1, data);
     data.hp = data.maxHp;
@@ -512,6 +531,9 @@ export class RolesService {
     // 客户端那份自 #541 起只是演，谁强由这里的公式说了算
     this.warnIfAttributesMismatch(roleId, level, data);
     this.applyAuthoritativeAttributes(level, data);
+    // 成长线双槽位（#1406）：落库前把 4 个槽位键写实并夹回链序合法域 ——
+    // 老档缺键按回落规则补（见 role-growth-wear.ts），管理端把进度改小后的脏槽位在这里被夹回
+    this.materializeWearSlots(data);
     // 血蓝收权（#596）：以库里上次落账值为基线，按经过时间结算自然回复后**覆盖**客户端上报值
     // （客户端那份只是血条平滑用的演出预测）。死亡不回复 —— 满血复活必须走 revive 接口。
     // 必须在重算之后：回复上限要用刚算出的 maxHp / maxMp
@@ -589,6 +611,16 @@ export class RolesService {
 
     data[field] = target.level;
     data.bindGold = bindGold - target.bind_gold;
+    // 双槽位跟随（#1406）：从未手动切换过的槽位（仍等于推进前进度）跟着进度走到新阶，
+    // 与「升级称号头顶立刻变新的」现状体验一致；手动切到别的档之后进度再涨，槽位留在手选值。
+    // materialize 先把老档缺键写实（回落值 = 推进前进度），跟随判定才不会漏掉它们
+    this.materializeWearSlots(data);
+    for (const kind of ["title", "soul"] as const) {
+      for (const slot of ["worn", "effective"] as const) {
+        const key = GROWTH_WEAR_FIELD[kind][slot];
+        if (growthWearFollowsUpgrade(Number(data[key]) || 0, current)) data[key] = target.level;
+      }
+    }
     // 阶位变了，属性与战斗力跟着变 —— 同样由服务端重算落库
     this.applyAuthoritativeAttributes(existing.level, data);
 
@@ -600,6 +632,64 @@ export class RolesService {
     };
     this.persistOrConflict(row, existing.revision, "成长线升级");
     return GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.level, target.label);
+  }
+
+  /**
+   * 成长线佩戴（#1406 双槽位）：佩戴（外显）与属性生效各一个槽位，可分别指向不同档位
+   *
+   * 只切槽位不扣费、不动进度：升级链进度仍只有 `upgradeGrowth` 能推进（稿 25/26 页脚
+   * 「佩戴切换不影响升级链进度」）。effective 变了属性就变 —— 重算落库（worn 只管外显，
+   * 不必重算，但统一走一次无妨：输入没变输出就不变）。
+   *
+   * 校验全在服务端（客户端按钮置灰只是提前提示）：
+   * - 目标档必须在该线成长链上且**链序 ≤ 进度链序**（运营拖过 upgrade_order 后阶号
+   *   大小不再等于先后，按数值比较会放行「拖到后面的高阶」）；
+   * - `worn` 允许 0（不佩戴，隐藏名牌 / 灵体）；`effective` 不允许 0。
+   */
+  wearGrowth(accountId: string, roleId: string, dto: GrowthWearDto): RoleDto {
+    const account = this.mustAccount(accountId);
+    const existing = this.mustOwnRole(accountId, roleId);
+    // 与升级同一纪律：被踢下线的角色不能再切槽位（也是一种写）
+    if (account.online_role_id !== roleId) {
+      throw BizException.conflict(BizCode.ROLE_KICKED, "该角色已被管理员下线，请重新选择角色进入游戏");
+    }
+    if (dto.revision !== existing.revision) {
+      throw BizException.conflict(BizCode.ROLE_REVISION_CONFLICT, "该角色已在别处被修改，请先同步最新数据");
+    }
+
+    const data = decodeStoredRoleData(existing.data);
+    this.materializeWearSlots(data);
+    const kind = dto.kind;
+    const chain = kind === "title" ? this.titles.listUpgrade() : this.souls.listUpgrade();
+    const progress = growthProgressOf(data, kind);
+    const reason = growthWearRejectReason(kind, dto.slot, dto.level, progress, chain);
+    if (reason) {
+      throw BizException.conflict(BizCode.GROWTH_WEAR_INVALID, reason);
+    }
+
+    data[GROWTH_WEAR_FIELD[kind][dto.slot]] = dto.level;
+    // 生效档变了属性就变；佩戴档不变时重算是无谓功，但输入没变输出也不变，统一走一次
+    this.applyAuthoritativeAttributes(existing.level, data);
+
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "成长线佩戴");
+    return RoleDto.from(row, account.online_role_id);
+  }
+
+  /**
+   * 把 4 个槽位键写实并夹回链序合法域（#1406；写档路径统一入口）
+   *
+   * 链取自库（title / soul 各一条），老档缺键的回落规则见 `role-growth-wear.ts`。
+   * save / upgradeGrowth / wearGrowth 三条写档路径都过这里，读侧（帧 / 属性计算）
+   * 只做缺键回落兜底、不再各自 clamp。
+   */
+  private materializeWearSlots(data: Record<string, unknown>): void {
+    materializeGrowthWear(data, this.titles.listUpgrade(), this.souls.listUpgrade());
   }
 
   /**
@@ -1858,6 +1948,98 @@ export class RolesService {
     return BagOpResultDto.fromRow(row, account.online_role_id, dto.action, slot);
   }
 
+  /**
+   * 仓库操作（#1410）：存入 / 取出 / 整理，全部走这一条写路径
+   *
+   * 仓库是存档里的 `data.warehouse`，与 `bag` 同形状的网格（尺寸归客户端配置管，
+   * 服务端不认识行列数，只认结构与守恒 —— 见 role-authority 对 `warehouse` 的收权注释）。
+   * 三个动作的分工：
+   *
+   * - `deposit`：背包格 → 仓库**第一个空格**（服务端找，落点不信任客户端）；
+   *   仓库满 → 20040。绑定与溯源跟着格子走（整格搬运，元数据原样）。
+   * - `withdraw`：仓库格 → 背包第一个空格；背包满 → 20012（与卸下装备同一提示口径）。
+   * - `tidy`：与 bag-op 的 tidy 同一纪律 —— 排布听客户端的，服务端只验
+   *   「形状不变 + （绑定状态 + id）总件数不变 + maxStack 不变式」（算子全部复用 bag 的）。
+   *
+   * 存取**不动 `equipments`**（穿戴只能从背包走，仓库不是第二个穿戴入口），也就无需重算属性；
+   * 也不记流水 —— 存取只是同一角色两个容器之间的位置变化，物品没有离手。
+   *
+   * 失败路径：20040 仓库满 / 20041 目标格为空或整理排布对不上 / 20012 背包满（取出时）/
+   * 20006 乐观锁冲突 / 20007 被踢下线。
+   */
+  warehouseOp(accountId: string, roleId: string, dto: WarehouseOpDto): WarehouseOpResultDto {
+    const account = this.mustAccount(accountId);
+    const existing = this.mustOwnRole(accountId, roleId);
+    // 与 bagOp 同一纪律：被踢下线的角色不能继续改仓库
+    if (account.online_role_id !== roleId) {
+      throw BizException.conflict(BizCode.ROLE_KICKED, "该角色已被管理员下线，请重新选择角色进入游戏");
+    }
+    if (dto.revision !== existing.revision) {
+      throw BizException.conflict(BizCode.ROLE_REVISION_CONFLICT, "该角色已在别处被修改，请先同步最新数据");
+    }
+
+    const data = decodeStoredRoleData(existing.data);
+    const bag = readBagGrid(data.bag);
+    // 仓库字段缺失（老档还没存过仓库）→ 空网格；形状由存档同步（客户端形状收权）与
+    // enforceServerAuthority 的仓库特例长出来，这里不为它猜行列数
+    const warehouse = Array.isArray(data.warehouse) ? readBagGrid(data.warehouse, "仓库") : [];
+
+    switch (dto.action) {
+      case "deposit": {
+        const cell = cellAt(bag, dto.row, dto.col);
+        if (!cell) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "这一格没有可以存入的物品");
+        const target = firstEmptyCell(warehouse);
+        if (!target) throw new BizException(BizCode.WAREHOUSE_FULL, "仓库已满，先取出或整理一些物品");
+        warehouse[target.row][target.col] = cell;
+        bag[Number(dto.row)][Number(dto.col)] = null;
+        break;
+      }
+      case "withdraw": {
+        const cell = cellAt(warehouse, dto.row, dto.col);
+        if (!cell) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "仓库这一格是空的");
+        const target = firstEmptyCell(bag);
+        if (!target) throw new BizException(BizCode.MALL_BAG_FULL, "背包已满，先清理出空格再取出");
+        bag[target.row][target.col] = cell;
+        warehouse[Number(dto.row)][Number(dto.col)] = null;
+        break;
+      }
+      case "tidy": {
+        if (!dto.cells) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "缺少操作后的仓库内容");
+        const arranged = applyBagCells(warehouse, normalizeBagCells(dto.cells, "仓库")) as BagGrid;
+        // 与 bag-op 的 tidy 同一套守恒判据（绑定与溯源由服务端认领，见 reconcileBagCells 的注释）
+        const reconciled = reconcileBagCells(warehouse, arranged);
+        if (!sameGridShape(warehouse, reconciled) || !sameBagContent(warehouse, reconciled)) {
+          throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "仓库内容与服务器不一致，请重新打开仓库");
+        }
+        const over = findOverstackedCell(reconciled, resolveMaxStack);
+        if (over) {
+          throw new BizException(
+            BizCode.WAREHOUSE_TARGET_INVALID,
+            `「${itemLabelOf(over.id) ?? over.id}」单格最多 ${over.max} 件，这一格放了 ${over.count} 件`,
+          );
+        }
+        warehouse.length = 0;
+        warehouse.push(...reconciled);
+        break;
+      }
+      default: {
+        // DTO 的 @IsIn 已经拦过一遍，这里是给「将来加了动作却忘了写分支」留的显式出口
+        throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, `不支持的仓库操作：${String(dto.action)}`);
+      }
+    }
+
+    data.bag = bag;
+    data.warehouse = warehouse;
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "仓库操作");
+    return WarehouseOpResultDto.fromRow(row, account.online_role_id, dto.action);
+  }
+
   /** 读存档背包网格的指定格子（网格不是数组 / 坐标越界 / 格子为空 → 同一个 20013 失败语义） */
   private readBagCell(
     data: Record<string, unknown>,
@@ -2742,7 +2924,7 @@ export class RolesService {
    * 2. 运行时缓存里的同一个键（刚改完还没落库的窗口 / 读库失败）；
    * 3. **曲线配到的最高级**（`role_level_curves` 末段 `to_level`）—— 曲线能算到哪，
    *    人就能升到哪，比凭空写一个常数保守；
-   * 4. 连曲线都没有（空库首启、迁移没跑）：才回到 1，并且**记 error**（不是 warn）——
+   * 4. 连曲线都没有（空库没导入配置、迁移没跑）：才回到 1，并且**记 error**（不是 warn）——
    *    这是「玩法已经坏了」，不是「小事一桩」。
    */
   private roleMaxLevel(): number {

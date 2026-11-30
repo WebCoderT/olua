@@ -25,7 +25,7 @@
  *
  * `tools/import-map-resources.cjs` 重跑只会刷 `content` 列（资源对照），**不写** `map_npcs`、
  * 也不写 `revive_*` —— 所以「改 TMX → 重跑工具」不会悄悄改掉运营配好的点位。
- * 出厂值本身随 `make config-export` 进 `data/config-sync.sql`（`map_npcs` 在配置表白名单里）。
+ * 出厂值随配置快照导出进 SQL 文本（`map_npcs` 在配置表白名单里）。
  */
 "use strict";
 
@@ -60,7 +60,7 @@ function main() {
       console.log(`  地图 ${item.mapId}：${npcs || "—"}${item.revive ? ` · 复活点 (${item.revive.cx}, ${item.revive.cy})` : ""}`);
     }
     if (args.dryRun) {
-      console.log("  下一步：去掉 --dry-run 真写一次，然后 make config-export 把出厂值写进 config-sync.sql");
+      console.log("  下一步：去掉 --dry-run 真写一次，然后在管理端导出配置快照");
       return;
     }
 
@@ -92,7 +92,7 @@ function main() {
     if (inserted < npcTotal || revived < reviveTotal) {
       console.log(`  （差额是「已经有了」的行 —— 重复跑不会覆盖运营改过的位置）`);
     }
-    console.log("  下一步：make config-export → 提交 server/data/config-sync.sql");
+    console.log("  下一步：在管理端「系统信息」页导出配置快照");
   } finally {
     db.close();
   }

@@ -72,7 +72,7 @@ export interface MonsterInfo {
   label: string;
   level: number;
   tier: string;
-  /** 外观图集目录（`monster/out/<key>`；缺演示行的怪是空串） */
+  /** 外观图集目录（`monster/out/<目录名>`，目录名不必等于 key；缺演示行的怪是空串） */
   out: string;
 }
 
@@ -168,6 +168,20 @@ export function ensureGameData(): Promise<void> {
 /** 数据是否已加载（只用于展示兜底判断，不该拿来挡操作） */
 export function gameDataLoaded(): boolean {
   return loaded;
+}
+
+/**
+ * 强制重拉一份快照（#1452：地图摆 NPC 的选择弹窗每次打开都要最新的 npcs 清单）
+ *
+ * 与 `ensureGameData` 的分工：ensure 只保证「有」，这个保证「新」—— 用于「弹窗打开的
+ * 瞬间，清单可能刚被别的页面改过」的场景（先在 NPC 配置页新增一个 NPC，再开地图摆点，
+ * 字典里还没有它）。落地后版本号 +1：订阅者重渲，`entityOptions` 的缓存按版本作废重建。
+ *
+ * 拉取期间旧清单照常显示（不挡操作），拉完静默换新 —— 与 ensure 同样失败静默。
+ */
+export function refreshGameData(): Promise<void> {
+  loaded = false;
+  return ensureGameData();
 }
 
 /** 把快照索引成查表用的 Map / 数组（顺序一并在这一次算好，避免每处调用各排一遍） */
@@ -601,13 +615,25 @@ export function npcInfo(id: string): NpcInfo | null {
 //#region 纯规则（不是数据：客户端资源路径的约定）
 
 /**
- * 地图预览图（小地图弹窗用的那张底图）
+ * 地图预览图（小地图弹窗 / 画布 / 列表卡片用的那张底图）
  *
- * 路径规则来自客户端 `configs/layout/images.ts` 的 `mapPreviewImage`：`map/<id>/preview`，
+ * 路径规则来自客户端 `configs/layout/images.ts` 的 `mapPreviewImage`：`map/<资源目录>/preview`，
  * 磁盘上是 **.jpg**（不是 png）—— 所以取图时要带扩展名，直接按默认 png 拼会 404。
+ *
+ * 入参**优先传资源路径**（`map/<目录>/<目录>`，即接口里的 `src`）：#1401 起资源目录不等
+ * 于地图 id（派生图 id `00001`、目录 `40`，磁盘上没有 `map/00001/`）。传裸 id 时按
+ * `map/<id>/preview` 兜底 —— 名录还没拉到时出厂图（id == 目录）照旧能显示。
  */
-export function mapPreview(id: string): string {
-  return id ? `map/${id}/preview` : "";
+export function mapPreview(srcOrId: string): string {
+  const trimmed = srcOrId.replace(/\/+$/, "");
+  if (!trimmed) return "";
+  const cut = trimmed.lastIndexOf("/");
+  return cut > 0 ? `${trimmed.slice(0, cut)}/preview` : `map/${trimmed}/preview`;
+}
+
+/** 预览图所在目录（`map/<资源目录>`）—— 失败提示要指名道姓，别再手拼一次（#1493） */
+export function mapPreviewDir(srcOrId: string): string {
+  return mapPreview(srcOrId).replace(/\/preview$/, "");
 }
 
 /**

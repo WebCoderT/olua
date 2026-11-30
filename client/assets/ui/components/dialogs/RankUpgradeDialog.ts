@@ -1,4 +1,4 @@
-import { isValid, Label, Layout, Node, ScrollView, Sprite, Vec2 } from "cc";
+import { instantiate, isValid, Label, Layout, Node, ScrollView, Sprite, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
@@ -8,6 +8,7 @@ import { rankUpgradeDialogLayout } from "../../../configs/hudLayout";
 import { buttonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
+import RankUpgradeBody from "./RankUpgradeBody";
 
 /** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.rankUpgradeDialogLayout） */
 const layout = rankUpgradeDialogLayout;
@@ -23,6 +24,8 @@ const layout = rankUpgradeDialogLayout;
  * 与战魂/称号弹窗的工程差异：阶数有 100 阶，**卡片列表只在打开时建一次**，
  * 点击切换选中只改两张卡片的外观（见 GameUiHelper.updateRankCard）——
  * 每次点击重建 100 张卡片会重演商城「打开就卡」那个坑（建节点才是卡顿根因）
+ *
+ * 静态件在 `ui/prefabs/dialogs/RankUpgradeDialog.prefab`（#1603 批 3c）；降级路径见 `mountPrefab`。
  */
 export default class RankUpgradeDialog {
   /** 当前预览的军衔阶数（点击左侧卡片切换） */
@@ -38,9 +41,11 @@ export default class RankUpgradeDialog {
   private infoSlot: Node | null = null;
   private attributeSlot: Node | null = null;
   private upgradeButton: Node | null = null;
-  private costValue: Node | null = null;
-  private bindGoldLabel: Node | null = null;
-  private showlineLabel: Node | null = null;
+  private costValue: Label | null = null;
+  private bindGoldLabel: Label | null = null;
+  private showlineLabel: Label | null = null;
+  /** prefab 路径的本体组件（null = 手拼路径） */
+  private view: RankUpgradeBody | null = null;
 
   /** 打开弹窗 */
   open() {
@@ -48,6 +53,58 @@ export default class RankUpgradeDialog {
     // 默认预览当前军衔（尚未授衔时预览 1 阶）
     this.selectedLevel = Math.max(1, role?.rank ?? 1);
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    this.view = this.mountPrefab(dialog);
+    if (this.view) {
+      // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName，#1599）
+      this.listView = this.view.scroll?.getComponent(ScrollView) ?? null;
+      this.listContent = this.view.content;
+      this.badgeSlot = this.view.stageSlot;
+      this.infoSlot = this.view.infoSlot;
+      this.attributeSlot = this.view.attributeSlot;
+      this.upgradeButton = this.view.upgradeButton?.node ?? null;
+      this.costValue = this.view.costValue;
+      this.bindGoldLabel = this.view.balanceValue;
+      this.showlineLabel = this.view.showlineText;
+      this.view.setFootTexts(layout.footTexts.left, layout.footTexts.right);
+      // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
+      this.view.upgradeButton?.onTap(() => this.upgrade(), this);
+    } else {
+      this.buildLegacy(dialog);
+    }
+    this.buildList(role?.rank ?? 0);
+    LayerManager.addDialogToUILayer(dialog);
+    this.refreshDetail();
+    this.scrollToSelected();
+  }
+
+  /**
+   * prefab 路径：实例化本体并接管静态件引用
+   *
+   * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
+   */
+  private mountPrefab(dialog: Node): RankUpgradeBody | null {
+    const prefab = RankUpgradeBody.getPrefab();
+    if (!prefab) {
+      console.warn("RankUpgradeDialog: rankUpgradeDialogPrefab 未注入（Game.rankUpgradeDialogPrefab），退回代码手拼（#1603）");
+      return null;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(RankUpgradeBody);
+    if (!view || !view.isComplete()) {
+      console.warn("RankUpgradeDialog: prefab @property 引用不全，退回代码手拼（#1603）");
+      node.destroy();
+      return null;
+    }
+    dialog.addChild(node);
+    return view;
+  }
+
+  /**
+   * 代码手拼路径（prefab 未注入时的兜底）：页脚 / 中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
+   *
+   * 建完把各部件记进字段（refreshDetail 两条路径共用同一批字段）。
+   */
+  private buildLegacy(dialog: Node) {
     // 页脚（稿 17-growth 的 .panel-foot）
     dialog.addChild(
       GameUiHelper.createDialogFoot("rank_upgrade_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
@@ -59,7 +116,6 @@ export default class RankUpgradeDialog {
     this.listView = list.getComponent(ScrollView);
     this.listContent = this.listView.content;
     dialog.addChild(list);
-    this.buildList(role?.rank ?? 0);
     // 中：军衔徽记与信息（槽位节点内容随选中阶重建）
     this.badgeSlot = UiHelper.createGroupNode("rank_badge_slot", layout.badge.position);
     dialog.addChild(this.badgeSlot);
@@ -71,10 +127,10 @@ export default class RankUpgradeDialog {
     dialog.addChild(GameUiHelper.createGrowthCostDivider("rank_cost_divider", layout.cost));
     dialog.addChild(GameUiHelper.createGrowthCostRow("rank_cost", getText("label_rank_cost"), getText("label_growth_cost_none"), layout.cost.costY, layout.cost));
     dialog.addChild(GameUiHelper.createGrowthCostRow("rank_balance", getText("label_growth_balance"), "", layout.cost.balanceY, layout.cost));
-    this.costValue = dialog.getChildByName("rank_cost")?.getChildByName("rank_cost_value") ?? null;
-    this.bindGoldLabel = dialog.getChildByName("rank_balance")?.getChildByName("rank_balance_value") ?? null;
+    this.costValue = dialog.getChildByName("rank_cost")?.getChildByName("rank_cost_value")?.getComponent(Label) ?? null;
+    this.bindGoldLabel = dialog.getChildByName("rank_balance")?.getChildByName("rank_balance_value")?.getComponent(Label) ?? null;
     dialog.addChild(GameUiHelper.createGrowthShowline("rank_showline", "", layout.showline));
-    this.showlineLabel = dialog.getChildByName("rank_showline")?.getChildByName("rank_showline_text") ?? null;
+    this.showlineLabel = dialog.getChildByName("rank_showline")?.getChildByName("rank_showline_text")?.getComponent(Label) ?? null;
     this.upgradeButton = GameUiHelper.createToneButton(
       "rank_upgrade_button",
       layout.upgradeButton.text,
@@ -83,25 +139,23 @@ export default class RankUpgradeDialog {
       layout.upgradeButton.fontSize,
       buttonTone.primary,
     );
-    this.upgradeButton.on(
-      Node.EventType.TOUCH_END,
-      async () => {
-        // 晋升成功后整体刷新（失败时 StorageManager 已弹出原因提示）；
-        // 军衔的红字外显随 updateUi 自动刷新（见 StorageManager.upgradeRank），这里只处理弹窗自身
-        if (await StorageManager.upgradeRank()) {
-          // 选中挪到刚晋上的那一阶，顺势把列表滚过去
-          this.selectedLevel = Math.min(rankMaxLevel(), Math.max(1, StorageManager.findOnlineRole()?.rank ?? this.selectedLevel));
-          this.updateCardStates();
-          this.refreshDetail();
-          this.scrollToSelected();
-        }
-      },
-      this,
-    );
+    this.upgradeButton.on(Node.EventType.TOUCH_END, () => this.upgrade(), this);
     dialog.addChild(this.upgradeButton);
-    LayerManager.addDialogToUILayer(dialog);
-    this.refreshDetail();
-    this.scrollToSelected();
+  }
+
+  /**
+   * 点晋升：成功后刷新并顺势把列表滚到刚晋上的那一阶
+   *
+   * 失败时 StorageManager 已弹出原因提示；军衔的红字外显随 updateUi 自动刷新
+   * （见 StorageManager.upgradeRank），这里只处理弹窗自身。
+   */
+  private async upgrade() {
+    if (await StorageManager.upgradeRank()) {
+      this.selectedLevel = Math.min(rankMaxLevel(), Math.max(1, StorageManager.findOnlineRole()?.rank ?? this.selectedLevel));
+      this.updateCardStates();
+      this.refreshDetail();
+      this.scrollToSelected();
+    }
   }
 
   /**
@@ -160,6 +214,16 @@ export default class RankUpgradeDialog {
     this.listView.scrollToOffset(new Vec2(0, -card.position.y - layout.list.size.height / 2));
   }
 
+  /** 改晋升按钮文案（prefab 路径走 ToneButton.setText；手拼路径改 `<按钮名>_label` 子节点） */
+  private setUpgradeText(text: string) {
+    if (this.view) {
+      this.view.upgradeButton?.setText(text);
+      return;
+    }
+    const label = this.upgradeButton?.getChildByName("rank_upgrade_button_label")?.getComponent(Label);
+    if (label) label.string = text;
+  }
+
   /** 中/右两栏整体刷新（切换选中、晋升成功后调用）：徽记 / 信息 / 属性 / 按钮 / 绑定元宝 */
   private refreshDetail() {
     const role = StorageManager.findOnlineRole();
@@ -185,27 +249,24 @@ export default class RankUpgradeDialog {
     const nextStep = nextRankUpgrade(this.selectedLevel);
     this.attributeSlot.addChild(GameUiHelper.createRankAttributeList(config, nextStep.kind === "next" ? nextStep.config : null));
     // 按钮下提示行：稿 .showline 的文案带当前预览的军衔名，切换选中要跟着换
-    const showlineLabel = this.showlineLabel?.getComponent(Label);
-    if (showlineLabel) showlineLabel.string = getText("hint_rank_show", { label: config.label });
+    if (this.showlineLabel) this.showlineLabel.string = getText("hint_rank_show", { label: config.label });
     // 晋升按钮与消耗/余额（按钮始终针对当前军衔在链上的下一阶；满衔置灰，文案随 maxedText 切换）
     const step = nextRankUpgrade(role.rank);
+    this.setUpgradeText(
+      step.kind === "next"
+        ? layout.upgradeButton.text
+        : step.kind === "maxed"
+          ? layout.upgradeButton.maxedText
+          : layout.upgradeButton.lockedText,
+    );
     if (this.upgradeButton) {
       const sprite = this.upgradeButton.getComponent(Sprite);
-      const label = this.upgradeButton.getChildByName("rank_upgrade_button_label")?.getComponent(Label);
-      if (label) {
-        label.string =
-          step.kind === "next"
-            ? layout.upgradeButton.text
-            : step.kind === "maxed"
-              ? layout.upgradeButton.maxedText
-              : layout.upgradeButton.lockedText;
-      }
       if (sprite) sprite.grayscale = step.kind !== "next";
     }
     // 消耗行：下一阶的价格（满衔 / 断链时没有下一阶，显示占位符）
-    const costLabel = this.costValue?.getComponent(Label);
-    if (costLabel) costLabel.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");
-    const balanceLabel = this.bindGoldLabel?.getComponent(Label);
-    if (balanceLabel) balanceLabel.string = `${role.bindGold}`;
+    if (this.costValue) {
+      this.costValue.string = step.kind === "next" ? getText("label_growth_cost_value", { value: step.config.bindGold }) : getText("label_growth_cost_none");
+    }
+    if (this.bindGoldLabel) this.bindGoldLabel.string = `${role.bindGold}`;
   }
 }

@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <div class="site-notice"><b>停服公告</b><span class="site-notice__full">：游戏与管理后台暂时停开，仅保留官网；源码与自建部署文档照常开放</span><span class="site-notice__short">：游戏与管理后台暂时停开，仅保留官网</span><a href="deploy.html">自己部署 →</a></div>
+  <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版试玩已停开；v1.0.0 客户端安装包可下载（加入 QQ 群 1124215785 获取），源码与自建部署文档照常开放</span><span class="site-notice__short">：网页版试玩已停开，安装包可下载</span><a href="download.html">去下载 →</a></div>
 
   <!-- ========== 顶部导航 ========== -->
   <header class="nav" id="nav">
@@ -29,6 +29,7 @@
       </a>
       <nav class="nav__links" id="navLinks">
         <a href="index.html" class="is-active">首页</a>
+        <a href="download.html">下载</a>
         <a href="project.html">项目概览</a>
         <a href="tutorial.html">使用教程</a>
         <a href="architecture.html">数据流</a>
@@ -37,7 +38,7 @@
         <a href="deploy.html">部署</a>
         <a href="about.html">关于</a>
       </nav>
-      <a class="nav__cta" href="deploy.html">自己搭一套</a>
+      <a class="nav__cta" href="download.html">下载客户端</a>
       <button class="nav__toggle" id="navToggle" aria-label="打开菜单">
         <span></span><span></span><span></span>
       </button>
@@ -59,11 +60,13 @@
         全部开源，全部可改，<b>任何人都可以自己部署一份</b>。
       </p>
       <div class="hero__actions reveal">
-        <a class="btn btn--blood" href="project.html">看看这个项目</a>
+        <a class="btn btn--blood" href="download.html">下载 v1.0.0</a>
+        <a class="btn btn--ghost" href="project.html">看看这个项目</a>
         <a class="btn btn--ghost" href="deploy.html">自己搭一套 →</a>
       </div>
       <p class="hero__sub reveal" style="margin-top:20px;font-size:13px;opacity:.75;">
-        想直接跑起来？<a href="deploy.html" style="color:var(--gold);">看部署说明 →</a>
+        <b>v1.0.0 已发布</b>：<a href="download.html" style="color:var(--gold);">加 QQ 群 1124215785 下载客户端</a>（Windows / macOS）；
+        想自己跑服务端？<a href="deploy.html" style="color:var(--gold);">看部署说明 →</a>
       </p>
     </div>
     <div class="hero__scroll" aria-hidden="true"></div>
@@ -160,7 +163,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 3l7 4v6c0 4-3 7-7 8-4-1-7-4-7-8V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
         </div>
         <h3>工程管理</h3>
-        <p>issue → PR → CI → squash 的完整流程；97 套 e2e 与 19 项审计各守什么；AI 协作纪律。</p>
+        <p>issue → PR → CI → squash 的完整流程；29 套 e2e 与 18 项审计各守什么；AI 协作纪律。</p>
       </a>
       <a class="card reveal" href="design.html">
         <div class="card__icon" aria-hidden="true">
@@ -194,6 +197,13 @@
     </div>
     <ul class="news">
       <li class="news__item reveal">
+        <time datetime="2026-11-27">11-27</time>
+        <div>
+          <h3>v1.0.0 正式发布</h3>
+          <p>首个发布版本上线：<a href="download.html">加入 QQ 群 1124215785</a>，从群文件下载客户端安装包（Windows / macOS），连接自建服务器开玩。</p>
+        </div>
+      </li>
+      <li class="news__item reveal">
         <time datetime="2026-11-05">11-05</time>
         <div>
           <h3>真彩地图转换器</h3>
@@ -205,13 +215,6 @@
         <div>
           <h3>动作跨端同步</h3>
           <p>出手、技能、击杀与掉落全部实时广播，同图多端画面一致；观看端看到的掉落只是演出，结果以服务端为准。</p>
-        </div>
-      </li>
-      <li class="news__item reveal">
-        <time datetime="2026-11-02">11-02</time>
-        <div>
-          <h3>装备外观收权到后台</h3>
-          <p>前后缀档位、品质边框、详情背景、特效摆位全部由管理端配置，客户端不再内置出厂值。</p>
         </div>
       </li>
     </ul>
@@ -251,6 +254,7 @@
     <p>olua · 免费开源的 2D 即时战斗项目 · 任何人都可以自己部署</p>
     <nav class="footer__nav">
       <a href="index.html">首页</a><span>·</span>
+      <a href="download.html">下载</a><span>·</span>
       <a href="project.html">项目概览</a><span>·</span>
       <a href="tutorial.html">使用教程</a><span>·</span>
       <a href="architecture.html">数据流</a><span>·</span>

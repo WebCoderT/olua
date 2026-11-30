@@ -35,6 +35,13 @@ interface BagDialogView {
   refresh: () => void;
 }
 
+/** 仓库弹窗视图（#1410：物品变更后刷新仓库显示；BagDialog 靠 isOpen 判定「仓库开着 → 右键改存入」） */
+interface WarehouseDialogView {
+  refresh: () => void;
+  /** 仓库弹窗是否开着（引用 + isValid + active 三件套，与弹窗开关范式同一口径） */
+  isOpen: () => boolean;
+}
+
 /** 状态图标条视图（状态增删后重建图标） */
 interface StatusIconBarView {
   updateStatuses: (badges: StatusBadge[]) => void;
@@ -81,6 +88,8 @@ export default class RoleUIManager {
   private static roleDisplay: RoleDisplayView | null = null;
   private static roleInfoDialog: RoleInfoDialogView | null = null;
   private static bagDialog: BagDialogView | null = null;
+  /** 仓库弹窗视图（#1410；由 WarehouseDialog.open() 自注册 —— 它的实例由 NPC 点击按需创建） */
+  private static warehouseDialog: WarehouseDialogView | null = null;
   /** 状态图标条视图 */
   private static statusIconBar: StatusIconBarView | null = null;
   /** 当前存活的怪物信息面板（未选中怪物时为 null） */
@@ -115,6 +124,21 @@ export default class RoleUIManager {
     this.bagDialog = view;
   }
 
+  /** 注册仓库弹窗视图（#1410；WarehouseDialog.open() 自注册，后开者覆盖旧引用） */
+  static registerWarehouseDialog(view: WarehouseDialogView) {
+    this.warehouseDialog = view;
+  }
+
+  /** 仓库弹窗是否开着（#1410：BagDialog 右键分流用 —— 开着时背包右键 = 存入，不再穿戴） */
+  static isWarehouseDialogOpen(): boolean {
+    return this.warehouseDialog?.isOpen() ?? false;
+  }
+
+  /** 仓库内容变更后刷新仓库显示（存入/取出/整理后调用；弹窗未打开时忽略） */
+  static refreshWarehouse() {
+    this.warehouseDialog?.refresh();
+  }
+
   /** 注册状态图标条视图（由 RoleInfoBar 注册，状态增删后重建图标） */
   static registerStatusIconBar(view: StatusIconBarView) {
     this.statusIconBar = view;
@@ -133,6 +157,27 @@ export default class RoleUIManager {
     // 所有背包变化都汇聚到 refreshBag，自动化挂在这里就一处管全部；
     // fire-and-forget：自动化内部有自己的重入闸，还会改背包再走回这里
     AutoBagService.onBagChanged();
+  }
+
+  /** scheduleBagRefresh 的在途闸（#1385）：闸在时再来的合并请求直接忽略 */
+  private static bagRefreshScheduled = false;
+
+  /**
+   * 背包刷新合帧（#1385）：同一拍多条背包变化只重建一次背包 UI
+   *
+   * 全屏自动拾取（#1380）开启后，怪物死亡的一两百毫秒内会涌进几十条 `picked` 应答，
+   * 逐条 `refreshBag()` 就是几十次背包弹窗全量重建挤在同一拍 —— 客户端侧的卡顿放大器。
+   * 这里把「什么时候刷」与「改了什么」解耦：数据照旧同步落账（revision / 格子即时生效，
+   * 不等这一拍），只有 UI 重建合并到下一个宏任务执行一次。pending 闸先复位再刷：
+   * 刷新途中又来的变化能排上下一拍，不丢。
+   */
+  static scheduleBagRefresh(): void {
+    if (RoleUIManager.bagRefreshScheduled) return;
+    RoleUIManager.bagRefreshScheduled = true;
+    setTimeout(() => {
+      RoleUIManager.bagRefreshScheduled = false;
+      this.refreshBag();
+    }, 0);
   }
 
   /** 设置怪物信息面板创建器（由组合根注入，选中怪物时才真正创建面板） */

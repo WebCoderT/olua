@@ -12,6 +12,7 @@ import LayerManager from "../../core/LayerManager";
 import UiHelper from "../../helpers/UiHelper";
 import type { dialogFootLayout } from "../../../configs/layout/dialogs";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 
 /** 页脚几何类型 = configs 的 dialogFootLayout 返回值形状 */
 export type DialogFootGeometry = ReturnType<typeof dialogFootLayout>;
@@ -54,6 +55,10 @@ export default abstract class BaseDialog {
     // 弹窗整体吃掉点击：否则点在卡片之间的空隙会穿透到下层 UI（见 audit-ui-click-through）
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);
+    // × 关闭键与 ESC 关顶窗都先广播 DIALOG_CLOSE_EVENT 再销毁（#1408）：在这里接住它走本类的
+    // close()，保证 onClose 钩子（退订/清定时器）不被跳过 —— 直 destroy 会漏掉它们。
+    // 监听随节点销毁自动回收，close() 里再 destroy 一次由 isValid 挡住，不会双销毁。
+    this.dialog.on(DIALOG_CLOSE_EVENT, () => this.close());
     this.body = UiHelper.createGroupNode(`${config.name}_body`, new Vec2());
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);

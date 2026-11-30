@@ -65,6 +65,9 @@ const CONFIG_TABLES = Object.freeze([
   // **配置表**：运营改的倍率 / 人数上限 / 准入开关要跟着 git 走，各机器一致。
   "map_rules",
   "map_spawn_areas",
+  // 地图上的传送点（#1472）：某张图的一处落点 → 目标图与落点坐标。
+  // **配置表**：运营摆的位置要跟着 git 走；模板在 `teleports` 表（两张表分开管）
+  "map_teleports",
   "maps",
   "money_items",
   "monster_drops",
@@ -79,6 +82,11 @@ const CONFIG_TABLES = Object.freeze([
   "skills",
   "souls",
   "statuses",
+  // 传送点（#1434）：表演配置 —— 运营维护的行要跟着 git 走（所在图 / 目标图都引用 maps）
+  "teleports",
+  // 世界地图（#1470）：画布节点摆位与连线 —— 运营维护的行要跟着 git 走（节点引用 maps）
+  "world_map_edges",
+  "world_map_nodes",
   "titles",
   "ui_effects",
 ]);

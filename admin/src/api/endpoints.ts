@@ -11,7 +11,7 @@
 import { http } from "./http";
 import type { HttpOptions } from "./http";
 import { routes } from "./routes";
-import type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementPage, AchievementQuery, AdminAuthResult, AdminBroadcastMail, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementQuery, AoiParams, AppearanceResourceScan, AppearanceResourceSync, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLogPage, AuditQuery, AutoBattleParams, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CastRangeParams, ChangeAdminPassword, CloseInstance, CombatWeightsResponse, ConfigRestoreResult, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateEquipment, CreateEquipmentResult, CreateInstance, CreateLevelScroll, CreateMallCategory, CreateMallGood, CreateMoneyItem, CreateQuest, CreateSkill, CreateZone, DropClear, DropClearResult, DropGroundPage, DropGroundQuery, DropGroundSummary, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRuntimeParams, DropTable, DropTableList, Drug, DrugPage, DrugQuery, EquipAlign, EquipAlignList, EquipInAlign, EquipInAlignList, Equipment, EquipmentBackground, EquipmentBorder, EquipmentMeta, EquipmentPage, EquipmentQuery, EquipmentSlot, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLogPage, EventLogQuery, EventTypeList, Fashion, FashionPage, FashionQuery, GameConfigSnapshot, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GuideSteps, GuildRuleParams, Item, ItemPage, ItemQuery, LeaderboardPage, LeaderboardQuery, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallStockReset, MapCollision, MapCollisionDeleted, MapDetail, MapInstance, MapInstanceList, MapList, MapMonitor, MapNpc, MapNpcDeleted, MapReloadBatch, MapRevivePoint, MapRevivePointCleared, MapRules, MapSpawnArea, MapSpawnAreaDeleted, MapSummary, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MonsterAiParams, MonsterDrop, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterPage, MonsterQuery, MonsterSkillList, MovementGuardParams, Npc, NpcPage, NpcQuery, Quest, QuestPage, QuestQuery, Rank, RankPage, RankQuery, RecommendedRuntimeParams, ReloadWorld, RemoveEquipmentResult, RemoveLevelScrollResult, RemoveMoneyItemResult, ReplaceMonsterSkills, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, RolePatchPayload, RoleQuery, RuntimeParams, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveMapCollision, SaveMapConfig, SaveMapNpc, SaveMapRules, SaveRevivePoint, SaveSpawnArea, SaveUiEffect, SendMail, SendMailResult, SetZoneStatus, Skill, SkillPage, SkillQuery, Soul, SoulPage, SoulQuery, StatsBreakdown, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendQuery, Status, StatusPage, StatusQuery, SystemInfo, Title, TitlePage, TitleQuery, UiEffect, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAnnouncement, UpdateAoiParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropTable, UpdateDrug, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateFashion, UpdateGrowthScalar, UpdateGuideSteps, UpdateItem, UpdateLevelCurve, UpdateLevelScroll, UpdateMallCategory, UpdateMallGood, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterDrop, UpdateMovementGuardParams, UpdateNpc, UpdateQuest, UpdateRank, UpdateRuntimeParams, UpdateSkill, UpdateSoul, UpdateStatus, UpdateTitle, UpdateZone, UpgradeOrder, ZoneOption } from "./models";
+import type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementPage, AchievementQuery, AdminAuthResult, AdminBroadcastMail, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementQuery, AoiParams, AppearanceResourceScan, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLogPage, AuditQuery, AutoBattleParams, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CastRangeParams, ChangeAdminPassword, ChangeMapResources, CloseInstance, CombatWeightsResponse, ConfigRestoreResult, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateEquipment, CreateEquipmentResult, CreateEquipmentSlot, CreateInstance, CreateLevelScroll, CreateMallCategory, CreateMallGood, CreateMap, CreateMapCollisions, CreateMapCollisionsResult, CreateMapTeleport, CreateMoneyItem, CreateMonster, CreateNpc, CreateQuest, CreateSkill, CreateTeleport, CreateWorldMapEdge, CreateZone, DropClear, DropClearResult, DropGroundPage, DropGroundQuery, DropGroundSummary, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRuntimeParams, DropTable, DropTableList, Drug, DrugPage, DrugQuery, EquipAlign, EquipAlignList, EquipInAlign, EquipInAlignList, Equipment, EquipmentBackground, EquipmentBorder, EquipmentMeta, EquipmentPage, EquipmentQuery, EquipmentSlot, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLogPage, EventLogQuery, EventTypeList, Fashion, FashionPage, FashionQuery, GameConfigSnapshot, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GuideSteps, GuildRuleParams, Item, ItemPage, ItemQuery, LeaderboardPage, LeaderboardQuery, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallStockReset, MapCollision, MapCollisionDeleted, MapCreated, MapDeleted, MapDetail, MapInitial, MapInstance, MapInstanceList, MapList, MapMonitor, MapNpc, MapNpcDeleted, MapReloadBatch, MapResources, MapResourcesChanged, MapRevivePoint, MapRevivePointCleared, MapRules, MapSpawnArea, MapSpawnAreaDeleted, MapSummary, MapTeleport, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MonsterAiParams, MonsterDrop, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterPage, MonsterQuery, MonsterResources, MonsterSkillList, MovementGuardParams, Npc, NpcPage, NpcQuery, Quest, QuestPage, QuestQuery, Rank, RankPage, RankQuery, RecommendedRuntimeParams, ReloadWorld, RemoveEquipmentResult, RemoveLevelScrollResult, RemoveMapTeleportResult, RemoveMoneyItemResult, RemoveTeleportResult, RemoveWorldMapEdgeResult, RemoveWorldMapNodeResult, ReplaceMonsterSkills, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, RolePatchPayload, RoleQuery, RuntimeParams, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveMapCollision, SaveMapConfig, SaveMapInitial, SaveMapNpc, SaveMapRules, SaveRevivePoint, SaveSpawnArea, SaveUiEffect, SendMail, SendMailResult, SetZoneStatus, Skill, SkillPage, SkillQuery, Soul, SoulPage, SoulQuery, StatsBreakdown, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendQuery, Status, StatusPage, StatusQuery, String, SystemInfo, Teleport, TeleportAnimations, TeleportPage, TeleportQuery, Title, TitlePage, TitleQuery, UiEffect, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAnnouncement, UpdateAoiParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropTable, UpdateDrug, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateFashion, UpdateGrowthScalar, UpdateGuideSteps, UpdateItem, UpdateLevelCurve, UpdateLevelScroll, UpdateMallCategory, UpdateMallGood, UpdateMapTeleport, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterDrop, UpdateMovementGuardParams, UpdateNpc, UpdateQuest, UpdateRank, UpdateRuntimeParams, UpdateSkill, UpdateSoul, UpdateStatus, UpdateTeleport, UpdateTitle, UpdateWorldMapEdge, UpdateZone, UpgradeOrder, UpsertWorldMapNode, WorldMap, WorldMapEdge, WorldMapNode, ZoneOption } from "./models";
 
 /**
  * 接口方法（管理端唯一调服务端的地方，自动生成，禁止手改）
@@ -26,7 +26,7 @@ import type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, Ac
 type Options = HttpOptions;
 
 // 模型类型再导出一次：调用方 `import type { RoleSummary } from "./Api"` 这类既有写法仍然可用
-export type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementClaimResult, AchievementCondition, AchievementId, AchievementPage, AchievementQuery, AchievementRewardItem, AchievementRewards, AchievementSummary, AchievementView, ActiveAnnouncement, AdminAuthResult, AdminBroadcastMail, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRole, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementQuery, AoiParams, AppearanceAssignment, AppearanceEffect, AppearanceItem, AppearanceResourceScan, AppearanceResourceSync, ApplyGuild, AppointGuildRank, AttrAllocate, AttrAllocation, AttrChangeResult, AttrReset, AttributeRange, AudioConfig, AudioConfigList, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLog, AuditLogPage, AuditQuery, AuthResult, AutoBattleParams, BagOp, BagOpCell, BagOpResult, BagUseBatch, BagUseBatchItem, BagUseBatchResult, BagUseTarget, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastFilter, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CastRangeParams, ChangeAdminPassword, CloseInstance, CombatWeights, CombatWeightsResponse, ConfigAttributeRange, ConfigAttributes, ConfigRestoreResult, ConfigRevision, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigRevisionTableDiff, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, ContentSize, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateEquipment, CreateEquipmentResult, CreateGuild, CreateInstance, CreateLevelScroll, CreateMallCategory, CreateMallGood, CreateMoneyItem, CreateQuest, CreateReport, CreateRole, CreateSkill, CreateZone, CustomAppearance, DamageCoefficient, DropClear, DropClearRequestView, DropClearResult, DropEntry, DropGround, DropGroundPage, DropGroundQuery, DropGroundSummary, DropGroundSummaryItem, DropRecord, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRecordSummaryItem, DropRuntimeParams, DropTable, DropTableList, Drug, DrugPage, DrugQuery, DrugUse, DrugUseResult, EquipAlign, EquipAlignList, EquipAlignPoint, EquipInAlign, EquipInAlignList, EquipInAlignPoint, Equipment, EquipmentAppearance, EquipmentBackground, EquipmentBorder, EquipmentListItem, EquipmentMeta, EquipmentPage, EquipmentPoint, EquipmentQuery, EquipmentSlot, EquipmentSlotCount, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLog, EventLogPage, EventLogQuery, EventType, EventTypeList, Fashion, FashionBuy, FashionBuyResult, FashionPage, FashionQuery, FashionWear, FashionWearResult, GameConfigSnapshot, GameMailClaimAllQuery, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GrowthUpgrade, GrowthUpgradeResult, GuideStep, GuideSteps, GuildApplication, GuildMember, GuildRuleParams, GuildSummary, Health, Item, ItemPage, ItemQuery, LeaderboardEntry, LeaderboardPage, LeaderboardQuery, LeaderboardSelf, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, LevelScrollUse, LevelScrollUseResult, Login, MailAttachment, MailBox, MailChannelSummary, MailClaimAllResult, MailClaimFailure, MailClaimResult, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogItem, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodEntry, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallLimit, MallLimits, MallPurchase, MallPurchaseResult, MallStockReset, MapCollision, MapCollisionDeleted, MapCollisionPolygon, MapConfig, MapDetail, MapInstance, MapInstanceList, MapLayer, MapList, MapMonitor, MapMonitorDrop, MapMonitorEvent, MapMonitorMonster, MapMonitorPlayer, MapMonitorQuery, MapNpc, MapNpcDeleted, MapNpcPoint, MapPosition, MapReloadBatch, MapReloadResult, MapRevivePoint, MapRevivePointCleared, MapRules, MapSource, MapSpawnArea, MapSpawnAreaDeleted, MapSpawnAreaOverflow, MapSpawnAreaPoint, MapSummary, MapTypeGroup, MapWorldMonster, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MoneyUse, MoneyUseResult, Monster, MonsterAiParams, MonsterAttributes, MonsterDrop, MonsterDropIndexItem, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterDropSummary, MonsterPage, MonsterPresentation, MonsterQuery, MonsterSkill, MonsterSkillItem, MonsterSkillList, MovementGuardParams, MyAchievements, MyGuild, MyQuests, MySocial, MyZone, Npc, NpcPage, NpcQuery, NpcTalk, NpcTalkResult, OutOffset, PageMeta, PageQuery, Quest, QuestId, QuestObjective, QuestPage, QuestQuery, QuestRewardItem, QuestRewardResult, QuestRewards, QuestState, QuestSubmitResult, Rank, RankPage, RankQuery, RealtimeTicket, RecommendedRuntimeParams, Register, ReloadWorld, RemoveEquipmentResult, RemoveLevelScrollResult, RemoveMoneyItemResult, RenamedRole, ReplaceMonsterSkills, Report, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, ReviewGuildApplication, ReviveResult, RoleBagCell, RoleDerived, RoleDerivedAttributes, RoleDetail, RolePatchPayload, RoleQuery, RoleReportedAttributes, RoleSummary, RuntimeParams, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveMapCollision, SaveMapConfig, SaveMapNpc, SaveMapRules, SaveRevivePoint, SaveRole, SaveSpawnArea, SaveUiEffect, SelectZone, SelectZoneResult, SellEntry, SellGoods, SellGoodsResult, SellLine, SendMail, SendMailResult, SetZoneStatus, Skill, SkillPage, SkillQuery, SkillUpgrade, SkillUpgradeResult, SocialEntry, SocialTarget, Soul, SoulPage, SoulQuery, StatsBreakdown, StatsBreakdownItem, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendPoint, StatsTrendQuery, Status, StatusCombat, StatusControl, StatusPage, StatusQuery, StatusTick, SystemBackup, SystemConfigItem, SystemDatabase, SystemInfo, SystemRuntime, SystemTableCount, Title, TitlePage, TitleQuery, TransferGuild, UiEffect, UiEffectConfig, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAchievementCondition, UpdateAchievementRewards, UpdateAnnouncement, UpdateAoiParams, UpdateAutoBattleParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropRuntimeParams, UpdateDropTable, UpdateDrug, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateFashion, UpdateGrowthScalar, UpdateGuideSteps, UpdateGuildNotice, UpdateGuildRuleParams, UpdateItem, UpdateLevelCurve, UpdateLevelScroll, UpdateMallCategory, UpdateMallGood, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterDrop, UpdateMonsterPresentation, UpdateMovementGuardParams, UpdateNpc, UpdateQuest, UpdateQuestObjective, UpdateQuestRewards, UpdateRank, UpdateRuntimeParams, UpdateSkill, UpdateSoul, UpdateStatus, UpdateTitle, UpdateZone, UpgradeOrder, Zone, ZoneOption } from "./models";
+export type { Account, AccountDetail, AccountPage, AccountQuery, Achievement, AchievementClaimResult, AchievementCondition, AchievementId, AchievementPage, AchievementQuery, AchievementRewardItem, AchievementRewards, AchievementSummary, AchievementView, ActiveAnnouncement, AdminAuthResult, AdminBroadcastMail, AdminGuild, AdminGuildDetail, AdminInfo, AdminLevelCurvePreviewQuery, AdminLogin, AdminMapMonitorQuery, AdminMonster, AdminPage, AdminQuery, AdminRegister, AdminRole, AdminRoleDetail, AdminRolePage, AdminSendMail, AdminStats, AdminSystemImportConfigSnapshotQuery, AdminUpdateGuild, AdminUpdatePayload, AdminZone, AdminZoneMergePrecheckQuery, Announcement, AnnouncementPage, AnnouncementQuery, AoiParams, AppearanceAssignment, AppearanceEffect, AppearanceItem, AppearanceResourceScan, ApplyGuild, AppointGuildRank, AttrAllocate, AttrAllocation, AttrChangeResult, AttrReset, AttributeRange, AudioConfig, AudioConfigList, AudioSetting, AudioSettingList, AuditActionList, AuditExport, AuditLog, AuditLogPage, AuditQuery, AuthResult, AutoBattleParams, BagOp, BagOpCell, BagOpResult, BagUseBatch, BagUseBatchItem, BagUseBatchResult, BagUseTarget, BatchDeleteResult, BatchDeleteRoles, BatchStatusResult, BatchUpdateAccountStatus, BroadcastFilter, BroadcastPreview, BroadcastPreviewResult, BroadcastView, CastRangeParams, ChangeAdminPassword, ChangeMapResources, CloseInstance, CombatWeights, CombatWeightsResponse, ConfigAttributeRange, ConfigAttributes, ConfigRestoreResult, ConfigRevision, ConfigRevisionDiff, ConfigRevisionList, ConfigRevisionQuery, ConfigRevisionTableDiff, ConfigSnapshotExport, ConfigSnapshotImportResult, ConfigVersion, ContentSize, CreateAchievement, CreateAnnouncement, CreateDropTable, CreateEquipment, CreateEquipmentResult, CreateEquipmentSlot, CreateGuild, CreateInstance, CreateLevelScroll, CreateMallCategory, CreateMallGood, CreateMap, CreateMapCollisions, CreateMapCollisionsResult, CreateMapTeleport, CreateMoneyItem, CreateMonster, CreateNpc, CreateQuest, CreateReport, CreateRole, CreateSkill, CreateTeleport, CreateWorldMapEdge, CreateZone, CustomAppearance, DamageCoefficient, DropClear, DropClearRequestView, DropClearResult, DropEntry, DropGround, DropGroundPage, DropGroundQuery, DropGroundSummary, DropGroundSummaryItem, DropRecord, DropRecordPage, DropRecordQuery, DropRecordSummary, DropRecordSummaryItem, DropRuntimeParams, DropTable, DropTableList, Drug, DrugPage, DrugQuery, DrugUse, DrugUseResult, EquipAlign, EquipAlignList, EquipAlignPoint, EquipInAlign, EquipInAlignList, EquipInAlignPoint, Equipment, EquipmentAppearance, EquipmentBackground, EquipmentBorder, EquipmentListItem, EquipmentMeta, EquipmentPage, EquipmentPoint, EquipmentQuery, EquipmentSlot, EquipmentSlotCount, EquipmentSlotSummary, EquipmentVariant, EquipmentVariantPage, EquipmentVariantQuery, EquipmentVariantRebuildResult, EventLog, EventLogPage, EventLogQuery, EventType, EventTypeList, Fashion, FashionBuy, FashionBuyResult, FashionPage, FashionQuery, FashionWear, FashionWearResult, GameConfigSnapshot, GameMailClaimAllQuery, GrowthScalar, GrowthScalarPage, GrowthScalarQuery, GrowthUpgrade, GrowthUpgradeResult, GrowthWear, GuideStep, GuideSteps, GuildApplication, GuildMember, GuildRuleParams, GuildSummary, Health, Item, ItemPage, ItemQuery, LeaderboardEntry, LeaderboardPage, LeaderboardQuery, LeaderboardSelf, LevelAttributes, LevelCurve, LevelCurveList, LevelScroll, LevelScrollPage, LevelScrollQuery, LevelScrollUse, LevelScrollUseResult, Login, MailAttachment, MailBox, MailChannelSummary, MailClaimAllResult, MailClaimFailure, MailClaimResult, MailJob, MailJobPage, MailQuery, MailTemplate, MailView, MallCatalogItem, MallCatalogPage, MallCatalogQuery, MallCategory, MallCategoryRemove, MallGoodEntry, MallGoodItem, MallGoodPage, MallGoodQuery, MallGoodRemove, MallLimit, MallLimits, MallPurchase, MallPurchaseResult, MallStockReset, MapCollision, MapCollisionDeleted, MapCollisionPolygon, MapConfig, MapConfigTeleport, MapCreated, MapDeleted, MapDetail, MapInitial, MapInstance, MapInstanceList, MapLayer, MapList, MapMonitor, MapMonitorDrop, MapMonitorEvent, MapMonitorMonster, MapMonitorPlayer, MapMonitorQuery, MapNpc, MapNpcDeleted, MapNpcPoint, MapPosition, MapReloadBatch, MapReloadResult, MapResourceItem, MapResources, MapResourcesChanged, MapRevivePoint, MapRevivePointCleared, MapRules, MapSource, MapSpawnArea, MapSpawnAreaDeleted, MapSpawnAreaOverflow, MapSpawnAreaPoint, MapSummary, MapTeleport, MapTypeGroup, MapWorldMonster, MergePrecheck, MergeReport, MergeZone, MoneyItem, MoneyItemPage, MoneyItemQuery, MoneyUse, MoneyUseResult, Monster, MonsterAiParams, MonsterAttributes, MonsterDrop, MonsterDropIndexItem, MonsterDropIndexPage, MonsterDropIndexQuery, MonsterDropPage, MonsterDropQuery, MonsterDropSummary, MonsterGeometry, MonsterIconItem, MonsterPage, MonsterPresentation, MonsterQuery, MonsterResourceDir, MonsterResources, MonsterSkill, MonsterSkillItem, MonsterSkillList, MovementGuardParams, MyAchievements, MyGuild, MyQuests, MySocial, MyZone, Npc, NpcPage, NpcQuery, NpcTalk, NpcTalkResult, OutOffset, PageMeta, PageQuery, Quest, QuestId, QuestObjective, QuestPage, QuestQuery, QuestRewardItem, QuestRewardResult, QuestRewards, QuestState, QuestSubmitResult, Rank, RankPage, RankQuery, RealtimeTicket, RecommendedRuntimeParams, Register, ReloadWorld, RemoveEquipmentResult, RemoveLevelScrollResult, RemoveMapTeleportResult, RemoveMoneyItemResult, RemoveTeleportResult, RemoveWorldMapEdgeResult, RemoveWorldMapNodeResult, RenamedRole, ReplaceMonsterSkills, Report, ReportPage, ReportQuery, ResetAccountPassword, ResetAdminPassword, ResetPasswordResult, ReviewGuildApplication, ReviveResult, RoleBagCell, RoleDerived, RoleDerivedAttributes, RoleDetail, RolePatchPayload, RoleQuery, RoleReportedAttributes, RoleSummary, RuntimeParams, SaveAudioSetting, SaveEquipAlign, SaveEquipInAlign, SaveMapCollision, SaveMapConfig, SaveMapInitial, SaveMapNpc, SaveMapRules, SaveRevivePoint, SaveRole, SaveSpawnArea, SaveUiEffect, SelectZone, SelectZoneResult, SellEntry, SellGoods, SellGoodsResult, SellLine, SendMail, SendMailResult, SetZoneStatus, Skill, SkillPage, SkillQuery, SkillUpgrade, SkillUpgradeResult, SocialEntry, SocialTarget, Soul, SoulPage, SoulQuery, StatsBreakdown, StatsBreakdownItem, StatsRecentItem, StatsRecentQuery, StatsTrend, StatsTrendPoint, StatsTrendQuery, Status, StatusCombat, StatusControl, StatusPage, StatusQuery, StatusTick, String, SystemConfigItem, SystemDatabase, SystemInfo, SystemRuntime, SystemTableCount, Teleport, TeleportAnimations, TeleportPage, TeleportQuery, Title, TitlePage, TitleQuery, TransferGuild, UiEffect, UiEffectConfig, UiEffectList, UpdateAccountEmail, UpdateAccountStatus, UpdateAchievement, UpdateAchievementCondition, UpdateAchievementRewards, UpdateAnnouncement, UpdateAoiParams, UpdateAutoBattleParams, UpdateCastRangeParams, UpdateCombatWeights, UpdateDropRuntimeParams, UpdateDropTable, UpdateDrug, UpdateEquipment, UpdateEquipmentBackground, UpdateEquipmentBorder, UpdateEquipmentMeta, UpdateEquipmentSlot, UpdateEquipmentVariant, UpdateFashion, UpdateGrowthScalar, UpdateGuideSteps, UpdateGuildNotice, UpdateGuildRuleParams, UpdateItem, UpdateLevelCurve, UpdateLevelScroll, UpdateMallCategory, UpdateMallGood, UpdateMapTeleport, UpdateMoneyItem, UpdateMonster, UpdateMonsterAiParams, UpdateMonsterDrop, UpdateMonsterPresentation, UpdateMovementGuardParams, UpdateNpc, UpdateQuest, UpdateQuestObjective, UpdateQuestRewards, UpdateRank, UpdateRuntimeParams, UpdateSkill, UpdateSoul, UpdateStatus, UpdateTeleport, UpdateTitle, UpdateWorldMapEdge, UpdateZone, UpgradeOrder, UpsertWorldMapNode, WarehouseOp, WarehouseOpResult, WorldMap, WorldMapEdge, WorldMapNode, Zone, ZoneOption } from "./models";
 
 /** adminAccount 模块的接口（10 个，生成） */
 export const accountsApi = {
@@ -117,7 +117,7 @@ export const achievementsApi = {
   /**
    * 成就配置列表（GET /admin/achievements）
    *
-   * seed 自 server/data/config-sync.sql，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。
+   * seed 自管理端导入的配置快照，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。
    *
    * 权限点：gameConfig:read
    */
@@ -542,7 +542,7 @@ export const equipInAlignsApi = {
   save: (id: string, body: SaveEquipInAlign, options?: Options) => http.put<EquipInAlign>(routes.adminEquipInAlign.save(id), body, options),
 };
 
-/** adminEquipmentBackground 模块的接口（4 个，生成） */
+/** adminEquipmentBackground 模块的接口（3 个，生成） */
 export const equipmentBackgroundApi = {
   /**
    * 装备详情背景配置（GET /admin/equipment-backgrounds）
@@ -561,24 +561,16 @@ export const equipmentBackgroundApi = {
    */
   update: (body: UpdateEquipmentBackground, options?: Options) => http.patch<EquipmentBackground>(routes.adminEquipmentBackground.update, body, options),
   /**
-   * 扫描背景资源文件夹（同步预览）（GET /admin/equipment-backgrounds/resources）
+   * 扫描背景资源文件夹（新增素材候选）（GET /admin/equipment-backgrounds/resources）
    *
    * 扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose
    *
    * 权限点：gameConfig:read
    */
   scanResources: (options?: Options) => http.get<AppearanceResourceScan>(routes.adminEquipmentBackground.scanResources, options),
-  /**
-   * 按资源文件夹同步背景清单（以文件夹为准）（POST /admin/equipment-backgrounds/sync）
-   *
-   * **以文件夹为准**重建背景清单：文件夹里的素材全保留（effect 原样），文件夹里没有的
-   *
-   * 权限点：gameConfig:write
-   */
-  syncResources: (options?: Options) => http.post<AppearanceResourceSync>(routes.adminEquipmentBackground.syncResources, undefined, options),
 };
 
-/** adminEquipmentBorder 模块的接口（4 个，生成） */
+/** adminEquipmentBorder 模块的接口（3 个，生成） */
 export const equipmentBorderApi = {
   /**
    * 装备边框配置（GET /admin/equipment-borders）
@@ -597,21 +589,13 @@ export const equipmentBorderApi = {
    */
   update: (body: UpdateEquipmentBorder, options?: Options) => http.patch<EquipmentBorder>(routes.adminEquipmentBorder.update, body, options),
   /**
-   * 扫描边框资源文件夹（同步预览）（GET /admin/equipment-borders/resources）
+   * 扫描边框资源文件夹（新增素材候选）（GET /admin/equipment-borders/resources）
    *
    * 扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose
    *
    * 权限点：gameConfig:read
    */
   scanResources: (options?: Options) => http.get<AppearanceResourceScan>(routes.adminEquipmentBorder.scanResources, options),
-  /**
-   * 按资源文件夹同步边框清单（以文件夹为准）（POST /admin/equipment-borders/sync）
-   *
-   * **以文件夹为准**重建边框清单：文件夹里的素材全保留（effect 原样），文件夹里没有的
-   *
-   * 权限点：gameConfig:write
-   */
-  syncResources: (options?: Options) => http.post<AppearanceResourceSync>(routes.adminEquipmentBorder.syncResources, undefined, options),
 };
 
 /** adminEquipmentMeta 模块的接口（2 个，生成） */
@@ -634,16 +618,32 @@ export const equipmentMetaApi = {
   update: (body: UpdateEquipmentMeta, options?: Options) => http.patch<EquipmentMeta>(routes.adminEquipmentMeta.update, body, options),
 };
 
-/** adminEquipmentSlot 模块的接口（2 个，生成） */
+/** adminEquipmentSlot 模块的接口（4 个，生成） */
 export const equipmentSlotsApi = {
+  /**
+   * 部位枚举清单（建槽位时可选的 key）（GET /admin/equipment-slot-keys）
+   *
+   * 客户端 `EQUIPMENT_TYPE` 的封闭集合（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）。
+   *
+   * 权限点：gameConfig:read
+   */
+  keys: (options?: Options) => http.get<String[]>(routes.adminEquipmentSlot.keys, options),
   /**
    * 装备槽位表（GET /admin/equipment-slots）
    *
-   * 13 行，**只读清单 + 可改文案/底图/位置分组**，没有创建 / 删除（新增部位属于代码改动）。
+   * **只读清单 + 可改文案/底图/位置分组/排序**，没有删除（新增部位属于代码改动，但行本身归运营）。
    *
    * 权限点：gameConfig:read
    */
   list: (options?: Options) => http.get<EquipmentSlot[]>(routes.adminEquipmentSlot.list, options),
+  /**
+   * 新建装备槽位（POST /admin/equipment-slots）
+   *
+   * 空表起步时用（#1604：启动不再补行）。`key` 必须是部位枚举值且还没建过 —— 同一个部位重复建 → 400（去编辑那一行）。
+   *
+   * 权限点：gameConfig:write
+   */
+  create: (body: CreateEquipmentSlot, options?: Options) => http.post<EquipmentSlot>(routes.adminEquipmentSlot.create, body, options),
   /**
    * 编辑装备槽位（PATCH /admin/equipment-slots/{key}）
    *
@@ -751,7 +751,7 @@ export const fashionsApi = {
   /**
    * 时装配置列表（GET /admin/fashions）
    *
-   * id 清单固定（seed 自 config-sync.sql 的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。
+   * id 清单固定（seed 自配置快照的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。
    *
    * 权限点：gameConfig:read
    */
@@ -1106,7 +1106,7 @@ export const mallApi = {
   resetStock: (id: string, options?: Options) => http.post<MallStockReset>(routes.adminMall.resetStock(id), undefined, options),
 };
 
-/** adminMap 模块的接口（18 个，生成） */
+/** adminMap 模块的接口（28 个，生成） */
 export const mapsApi = {
   /**
    * 地图列表（GET /admin/maps）
@@ -1116,6 +1116,22 @@ export const mapsApi = {
    * 权限点：gameConfig:read
    */
   list: (options?: Options) => http.get<MapList>(routes.adminMap.list, options),
+  /**
+   * 新增地图配置（从 map 目录选 TMX，#1446）（POST /admin/maps）
+   *
+   * 从资源根 **`map/`** 目录的 TMX 清单里选一份（`tmxId`，清单见 `GET /admin/maps/resources`），服务端即时解析该 TMX：几何六列 + 图层结构写进新行，`src_map_id` 指向 TMX 目录。
+   *
+   * 权限点：gameConfig:write
+   */
+  create: (body: CreateMap, options?: Options) => http.post<MapCreated>(routes.adminMap.create, body, options),
+  /**
+   * 删除地图配置（只删库里的行，#1401）（DELETE /admin/maps/{id}）
+   *
+   * 只删 `maps` 表里这一行，**客户端的 TMX / 底图 / 预览图完全不动** —— 那属于资源包，要改得重新打包客户端。
+   *
+   * 权限点：gameConfig:write
+   */
+  delete: (id: string, options?: Options) => http.del<MapDeleted>(routes.adminMap.delete(id), options),
   /**
    * 地图详情（GET /admin/maps/{id}）
    *
@@ -1133,9 +1149,9 @@ export const mapsApi = {
    */
   save: (id: string, body: SaveMapConfig, options?: Options) => http.patch<MapSummary>(routes.adminMap.save(id), body, options),
   /**
-   * 画一个碰撞多边形（在图上连点顶点、点第一个点闭合）（POST /admin/maps/{id}/collisions）
+   * 新建一块碰撞（顶点序列，3~64 点）（POST /admin/maps/{id}/collisions）
    *
-   * 管理端地图页「绘制碰撞多边形」保存时调它。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、
+   * 手工 / 脚本补写单块碰撞用。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、
    *
    * 权限点：gameConfig:write
    */
@@ -1156,6 +1172,14 @@ export const mapsApi = {
    * 权限点：gameConfig:write
    */
   updateCollision: (id: string, boxId: string, body: SaveMapCollision, options?: Options) => http.patch<MapCollision>(routes.adminMap.updateCollision(id, boxId), body, options),
+  /**
+   * 批量新建碰撞多边形（粘贴一整批）（POST /admin/maps/{id}/collisions/batch）
+   *
+   * 管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。
+   *
+   * 权限点：gameConfig:write
+   */
+  createCollisions: (id: string, body: CreateMapCollisions, options?: Options) => http.post<CreateMapCollisionsResult>(routes.adminMap.createCollisions(id), body, options),
   /**
    * 实时地图监控（GET /admin/maps/{id}/monitor）
    *
@@ -1191,11 +1215,19 @@ export const mapsApi = {
   /**
    * 让这张图的房间按现在的刷怪区重新播种（POST /admin/maps/{id}/reload-world）
    *
-   * 改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 —— 下次有人进图会按新区域播种；
+   * 改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 ——
    *
    * 权限点：gameConfig:write
    */
   reloadWorld: (id: string, body: ReloadWorld, options?: Options) => http.post<MapReloadBatch>(routes.adminMap.reloadWorld(id), body, options),
+  /**
+   * 换地图资源（TMX / 预览图，#1446）（PATCH /admin/maps/{id}/resources）
+   *
+   * 两件事各自可选、至少传一：
+   *
+   * 权限点：gameConfig:write
+   */
+  changeResources: (id: string, body: ChangeMapResources, options?: Options) => http.patch<MapResourcesChanged>(routes.adminMap.changeResources(id), body, options),
   /**
    * 清掉复活点（DELETE /admin/maps/{id}/revive-point）
    *
@@ -1252,6 +1284,54 @@ export const mapsApi = {
    * 权限点：gameConfig:write
    */
   updateSpawnArea: (id: string, areaId: string, body: SaveSpawnArea, options?: Options) => http.patch<MapSpawnArea>(routes.adminMap.updateSpawnArea(id, areaId), body, options),
+  /**
+   * 在地图上放一扇门（POST /admin/maps/{id}/teleports）
+   *
+   * 管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，
+   *
+   * 权限点：gameConfig:write
+   */
+  createTeleport: (id: string, body: CreateMapTeleport, options?: Options) => http.post<MapTeleport>(routes.adminMap.createTeleport(id), body, options),
+  /**
+   * 删除一处传送点（DELETE /admin/maps/{id}/teleports/{teleportRowId}）
+   *
+   * 删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。
+   *
+   * 权限点：gameConfig:write
+   */
+  deleteTeleport: (id: string, teleportRowId: string, options?: Options) => http.del<RemoveMapTeleportResult>(routes.adminMap.deleteTeleport(id, teleportRowId), options),
+  /**
+   * 修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图 / 拖进门站位，整份覆盖）（PATCH /admin/maps/{id}/teleports/{teleportRowId}）
+   *
+   * **部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。
+   *
+   * 权限点：gameConfig:write
+   */
+  updateTeleport: (id: string, teleportRowId: string, body: UpdateMapTeleport, options?: Options) => http.patch<MapTeleport>(routes.adminMap.updateTeleport(id, teleportRowId), body, options),
+  /**
+   * 新角色落地地图（#1449）（GET /admin/maps/initial）
+   *
+   * 新角色建号落在哪张图，以及服务端「还没有位置记录只准进这张」的准入闸用的是同一个值。
+   *
+   * 权限点：gameConfig:read
+   */
+  initial: (options?: Options) => http.get<MapInitial>(routes.adminMap.initial, options),
+  /**
+   * 改新角色落地地图（#1449）（PATCH /admin/maps/initial）
+   *
+   * 把「新角色落地地图」换成 `mapId`（全表只有一行，切换是原子的）。
+   *
+   * 权限点：gameConfig:write
+   */
+  setInitial: (body: SaveMapInitial, options?: Options) => http.patch<MapInitial>(routes.adminMap.setInitial, body, options),
+  /**
+   * map 目录可选资源清单（#1446）（GET /admin/maps/resources）
+   *
+   * 扫资源根的 **`map/`** 子目录（用户拍板的默认地址；`MAP_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），
+   *
+   * 权限点：gameConfig:read
+   */
+  resources: (options?: Options) => http.get<MapResources>(routes.adminMap.resources, options),
 };
 
 /** adminMapInstance 模块的接口（3 个，生成） */
@@ -1295,7 +1375,7 @@ export const moneyItemsApi = {
   /**
    * 新建货币物品（一种货币的一档面值）（POST /admin/money-items）
    *
-   * **只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/bind-gold-100`）。
+   * **只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。
    *
    * 权限点：gameConfig:write
    */
@@ -1318,16 +1398,32 @@ export const moneyItemsApi = {
   update: (id: string, body: UpdateMoneyItem, options?: Options) => http.patch<MoneyItem>(routes.adminMoneyItem.update(id), body, options),
 };
 
-/** adminMonster 模块的接口（4 个，生成） */
+/** adminMonster 模块的接口（7 个，生成） */
 export const monstersApi = {
   /**
    * 怪物基础数据列表（GET /admin/monsters）
    *
-   * key 清单固定（seed 自客户端 configs/monster 的 220 只），**没有创建 / 删除**。`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。
+   * 清单 = 出厂 seed 的 220 只 + 运营在管理端新建的行（#1522）。`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。
    *
    * 权限点：gameConfig:read
    */
   list: (query: MonsterQuery = {}, options?: Options) => http.get<MonsterPage>(routes.adminMonster.list, { query, ...options }),
+  /**
+   * 新建怪物（key 自动续号）（POST /admin/monsters）
+   *
+   * 运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配
+   *
+   * 权限点：gameConfig:write
+   */
+  create: (body: CreateMonster, options?: Options) => http.post<AdminMonster>(routes.adminMonster.create, body, options),
+  /**
+   * 删除怪物（有外部引用则拒绝）（DELETE /admin/monsters/{id}）
+   *
+   * 删一只怪（#1522），返回被删的那一行。
+   *
+   * 权限点：gameConfig:write
+   */
+  delete: (id: string, options?: Options) => http.del<AdminMonster>(routes.adminMonster.delete(id), options),
   /**
    * 编辑怪物（数值 / 定位 / 行为参数）（PATCH /admin/monsters/{id}）
    *
@@ -1352,18 +1448,42 @@ export const monstersApi = {
    * 权限点：gameConfig:write
    */
   replaceSkills: (id: string, body: ReplaceMonsterSkills, options?: Options) => http.put<MonsterSkillList>(routes.adminMonster.replaceSkills(id), body, options),
+  /**
+   * 怪物素材清单（monster/out 目录 + monster/icon 图标，#1542）（GET /admin/monsters/resources）
+   *
+   * 扫资源根的 **`monster/`** 子目录（`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），
+   *
+   * 权限点：gameConfig:read
+   */
+  resources: (options?: Options) => http.get<MonsterResources>(routes.adminMonster.resources, options),
 };
 
-/** adminNpc 模块的接口（2 个，生成） */
+/** adminNpc 模块的接口（4 个，生成） */
 export const npcsApi = {
   /**
    * NPC 基础数据列表（GET /admin/npcs）
    *
-   * id 清单固定（seed 自服务端 npc-seed 的 21 个），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称。
+   * 清单含出厂 seed 行与运营手动新建的行（#1379）。`keyword` 模糊匹配 id / 名称。
    *
    * 权限点：gameConfig:read
    */
   list: (query: NpcQuery = {}, options?: Options) => http.get<NpcPage>(routes.adminNpc.list, { query, ...options }),
+  /**
+   * 新建 NPC（id 手填）（POST /admin/npcs）
+   *
+   * 运营手动加一行 NPC（#1379）：`id` 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 这类分段命名习惯。
+   *
+   * 权限点：gameConfig:write
+   */
+  create: (body: CreateNpc, options?: Options) => http.post<Npc>(routes.adminNpc.create, body, options),
+  /**
+   * 删除 NPC（有引用则拒绝）（DELETE /admin/npcs/{id}）
+   *
+   * 删一行 NPC（#1379）。**还有地图点位或任务引用 → 409（`50049`）**，提示先去对应页删干净；不连带删引用、不碰玩家任务进度。无引用时删除成功，返回被删的那一行。
+   *
+   * 权限点：gameConfig:write
+   */
+  delete: (id: string, options?: Options) => http.del<Npc>(routes.adminNpc.delete(id), options),
   /**
    * 编辑 NPC 基础数据（PATCH /admin/npcs/{id}）
    *
@@ -1783,11 +1903,55 @@ export const systemApi = {
   /**
    * 导入配置快照（POST /admin/system/config-snapshot/import）
    *
-   * 上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。安全语义与 `make config-import` 完全一致（同一个脚本执行）：
+   * 上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。由 config-import 脚本执行（本页是唯一入口）：
    *
    * 权限点：system:write
    */
   importConfigSnapshot: (query: AdminSystemImportConfigSnapshotQuery, options?: Options) => http.post<ConfigSnapshotImportResult>(routes.adminSystem.importConfigSnapshot, undefined, { query, ...options }),
+};
+
+/** adminTeleport 模块的接口（5 个，生成） */
+export const teleportsApi = {
+  /**
+   * 传送点模板列表（GET /admin/teleports）
+   *
+   * 分页列出**传送点模板**（可复用的外观）。`keyword` 模糊匹配名字。
+   *
+   * 权限点：gameConfig:read
+   */
+  list: (query: TeleportQuery = {}, options?: Options) => http.get<TeleportPage>(routes.adminTeleport.list, { query, ...options }),
+  /**
+   * 新建传送点模板（POST /admin/teleports）
+   *
+   * 只填**外观**：名字 + 素材（`teleport/` 下的图集）+ 可选光效 / 缩放 / 偏移。
+   *
+   * 权限点：gameConfig:write
+   */
+  create: (body: CreateTeleport, options?: Options) => http.post<Teleport>(routes.adminTeleport.create, body, options),
+  /**
+   * 删除传送点模板（DELETE /admin/teleports/{id}）
+   *
+   * 只删模板行。**还被地图放置引用时 → 409（`50054`）**：先删那些放置再删模板。
+   *
+   * 权限点：gameConfig:write
+   */
+  delete: (id: string, options?: Options) => http.del<RemoveTeleportResult>(routes.adminTeleport.delete(id), options),
+  /**
+   * 编辑传送点模板（PATCH /admin/teleports/{id}）
+   *
+   * **部分更新**：只改请求体里出现的字段。
+   *
+   * 权限点：gameConfig:write
+   */
+  update: (id: string, body: UpdateTeleport, options?: Options) => http.patch<Teleport>(routes.adminTeleport.update(id), body, options),
+  /**
+   * 可选动画清单（传送点动画下拉的数据源）（GET /admin/teleports/animations）
+   *
+   * 递归扫 `effect/` 下全部「`<目录>/<名>.plist + 同名 .png`」图集对，返回相对 resources 的路径
+   *
+   * 权限点：gameConfig:read
+   */
+  animations: (options?: Options) => http.get<TeleportAnimations>(routes.adminTeleport.animations, options),
 };
 
 /** adminTitle 模块的接口（4 个，生成） */
@@ -1844,6 +2008,58 @@ export const uiEffectsApi = {
    * 权限点：gameConfig:write
    */
   save: (id: string, body: SaveUiEffect, options?: Options) => http.patch<UiEffect>(routes.adminUiEffect.save(id), body, options),
+};
+
+/** adminWorldMap 模块的接口（6 个，生成） */
+export const worldMapApi = {
+  /**
+   * 世界地图全量（节点 + 连线）（GET /admin/world-map）
+   *
+   * 编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。
+   *
+   * 权限点：gameConfig:read
+   */
+  get: (options?: Options) => http.get<WorldMap>(routes.adminWorldMap.get, options),
+  /**
+   * 连线（POST /admin/world-map/edges）
+   *
+   * 两端图必须**已摆上画布**（节点存在，否则 40000 —— 悬在空中的线客户端画不出来）。
+   *
+   * 权限点：gameConfig:write
+   */
+  createEdge: (body: CreateWorldMapEdge, options?: Options) => http.post<WorldMapEdge>(routes.adminWorldMap.createEdge, body, options),
+  /**
+   * 删连线（DELETE /admin/world-map/edges/{id}）
+   *
+   * 只删线本身，两端节点不动。连线不存在 → 404（`50053`）。
+   *
+   * 权限点：gameConfig:write
+   */
+  removeEdge: (id: string, options?: Options) => http.del<RemoveWorldMapEdgeResult>(routes.adminWorldMap.removeEdge(id), options),
+  /**
+   * 改线型（实线 ↔ 虚线）（PATCH /admin/world-map/edges/{id}）
+   *
+   * 只改 `style`。连线不存在 → 404（`50053`）。
+   *
+   * 权限点：gameConfig:write
+   */
+  updateEdge: (id: string, body: UpdateWorldMapEdge, options?: Options) => http.patch<WorldMapEdge>(routes.adminWorldMap.updateEdge(id), body, options),
+  /**
+   * 把图从画布上拿下来（DELETE /admin/world-map/nodes/{id}）
+   *
+   * 删节点会**级联删掉它的全部连线**（悬空边比没有边更坑）。返回值带 `removedEdges`，前端据此刷新。
+   *
+   * 权限点：gameConfig:write
+   */
+  removeNode: (id: string, options?: Options) => http.del<RemoveWorldMapNodeResult>(routes.adminWorldMap.removeNode(id), options),
+  /**
+   * 摆节点 / 挪节点（PUT /admin/world-map/nodes/{id}）
+   *
+   * `id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。
+   *
+   * 权限点：gameConfig:write
+   */
+  upsertNode: (id: string, body: UpsertWorldMapNode, options?: Options) => http.put<WorldMapNode>(routes.adminWorldMap.upsertNode(id), body, options),
 };
 
 /** adminZone 模块的接口（6 个，生成） */

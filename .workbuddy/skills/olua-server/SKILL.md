@@ -1,6 +1,6 @@
 ---
 name: olua-server
-description: olua 项目服务端（NestJS 12 + node:sqlite + JWT + Swagger）的开发与改接口做法。它同时是「三端接口契约的唯一源头」——控制器 + DTO + 装饰器产出 server/openapi.json，再由 tools/gen-api.cjs 生成客户端与管理端两端的接口文件，所以加接口的唯一正确顺序是「改服务端 → 补 operationId → npm run gen:api → 两端 build」。涵盖：三档分组装饰器 @ApiPublicDoc / @ApiPlayerDoc / @ApiAdminDoc（分组按方法标、控制器禁写类级 @ApiTags、createDocument 必须 autoTagControllers 传 false）、管理端接口必须带 permissions（同时落文档说明 + x-olua-permissions + RequirePermissions 运行时元数据，漏了就是真放行）、@ApiDataResponse 的 x-olua-data-schema 与 x-olua-data-nullable、@ApiQueryModel 的 x-olua-query-schema、两层守卫（AuthGuard 受众每次回查库 + PermissionGuard 权限点注册在其后，业务代码禁写角色判断）、统一响应包裹 code message data timestamp 与业务码分段（1xxxx 账号 / 2xxxx 角色 / 3xxxx 管理端 / 4xxxx 通用）、SQLite 四表仓储与 ensureColumn 存量补列、全局 ValidationPipe whitelist 会静默剥掉嵌套裸对象属性（必须带装饰器的 DTO 类加 ValidateNested each true 加 Type 并登记 SWAGGER_MODELS）、分页必须用 PageMetaDto 而非 isArray、同账号角色重名 20005、清在线标记必须早于删角色行、角色修订号 revision 乐观锁、口令管理（重置玩家口令 / 管理员自助改密 / token_version 让旧令牌立即作废 40103）、操作日志（审计拦截器只审写方法、action 复用 operationId、敏感字段递归打码、prune 限容、目标名用相关子查询、keyword 的 LIKE 通配符要转义）、登录限流（纯函数 rate-limit.util + 内存 LoginThrottleService、用户名与 IP 两维度、达阈值计数归零、TRUST_PROXY 双向陷阱）、踢下线（只清在线标记拦不住本地客户端，必须叠加存档写入拒收 20007 且判定放在乐观锁之前）、服务端不认识客户端配置只做结构体量与格式校验、swagger emit 与 gen api 与 verify api 与全部 e2e（e2e / e2e-roles / e2e-guard / mail / account-email / realtime / combat / world / dual / backup）与 verify 脚本的写法（真实起服务 + 真实请求 + setupSwagger 生成真文档验分组权限与悬空引用）、实时通道（一次性票据换 WebSocket 连接：握手复用 AuthGuard 的结论而不另写一套校验、拒连时回的是与其余接口同形的 HTTP 401 包裹体而不是先建连再关、协议层 ping/pong 存活探测、一账号一条连接、收连接必须写在 onModuleDestroy 而不是 onApplicationShutdown 否则死锁）、每处理完一个问题按功能提交一次代码（改接口的提交必须连 openapi.json 与两端生成物一起提交）。触发场景：用户说"改服务端接口""加一个接口""给接口补权限点""Swagger 分组不对""文档里少了某个接口""服务端校验失败""接口报 500""分页接口文档写成数组""e2e 挂了""数据库加一列""后台改角色""角色改名""乐观锁冲突""前端类型跟服务端对不上""重置密码""改密码""旧令牌还有效吗""操作日志""审计""谁改了什么""登录被锁""限流""踢下线""把玩家踢出去""反代拿不到真实 IP"。
+description: olua 项目服务端（NestJS 12 + node:sqlite + JWT + Swagger）的开发与改接口做法。它同时是「三端接口契约的唯一源头」——控制器 + DTO + 装饰器产出 server/openapi.json，再由 tools/gen-api.cjs 生成客户端与管理端两端的接口文件，所以加接口的唯一正确顺序是「改服务端 → 补 operationId → npm run gen:api → 两端 build」。涵盖：三档分组装饰器 @ApiPublicDoc / @ApiPlayerDoc / @ApiAdminDoc（分组按方法标、控制器禁写类级 @ApiTags、createDocument 必须 autoTagControllers 传 false）、管理端接口必须带 permissions（同时落文档说明 + x-olua-permissions + RequirePermissions 运行时元数据，漏了就是真放行）、@ApiDataResponse 的 x-olua-data-schema 与 x-olua-data-nullable、@ApiQueryModel 的 x-olua-query-schema、两层守卫（AuthGuard 受众每次回查库 + PermissionGuard 权限点注册在其后，业务代码禁写角色判断）、统一响应包裹 code message data timestamp 与业务码分段（1xxxx 账号 / 2xxxx 角色 / 3xxxx 管理端 / 4xxxx 通用）、SQLite 四表仓储与 ensureColumn 存量补列、全局 ValidationPipe whitelist 会静默剥掉嵌套裸对象属性（必须带装饰器的 DTO 类加 ValidateNested each true 加 Type 并登记 SWAGGER_MODELS）、分页必须用 PageMetaDto 而非 isArray、同账号角色重名 20005、清在线标记必须早于删角色行、角色修订号 revision 乐观锁、口令管理（重置玩家口令 / 管理员自助改密 / token_version 让旧令牌立即作废 40103）、操作日志（审计拦截器只审写方法、action 复用 operationId、敏感字段递归打码、prune 限容、目标名用相关子查询、keyword 的 LIKE 通配符要转义）、登录限流（纯函数 rate-limit.util + 内存 LoginThrottleService、用户名与 IP 两维度、达阈值计数归零、TRUST_PROXY 双向陷阱）、踢下线（只清在线标记拦不住本地客户端，必须叠加存档写入拒收 20007 且判定放在乐观锁之前）、服务端不认识客户端配置只做结构体量与格式校验、swagger emit 与 gen api 与 verify api 与全部 e2e（`npm run verify` 里的 22 个脚本；#1529 起只剩 22 套）与 verify 脚本的写法（真实起服务 + 真实请求 + setupSwagger 生成真文档验分组权限与悬空引用）、实时通道（一次性票据换 WebSocket 连接：握手复用 AuthGuard 的结论而不另写一套校验、拒连时回的是与其余接口同形的 HTTP 401 包裹体而不是先建连再关、协议层 ping/pong 存活探测、一账号一条连接、收连接必须写在 onModuleDestroy 而不是 onApplicationShutdown 否则死锁）、每处理完一个问题按功能提交一次代码（改接口的提交必须连 openapi.json 与两端生成物一起提交）。触发场景：用户说"改服务端接口""加一个接口""给接口补权限点""Swagger 分组不对""文档里少了某个接口""服务端校验失败""接口报 500""分页接口文档写成数组""e2e 挂了""数据库加一列""后台改角色""角色改名""乐观锁冲突""前端类型跟服务端对不上""重置密码""改密码""旧令牌还有效吗""操作日志""审计""谁改了什么""登录被锁""限流""踢下线""把玩家踢出去""反代拿不到真实 IP"。
 agent_created: true
 ---
 
@@ -15,15 +15,16 @@ agent_created: true
 4. **实时通道** —— 一条 WebSocket 长连接（目前只做「建连 + 心跳」，业务消息见 #34）。
 
 **最重要的一条心智模型（#655 定稿）**：游戏数据（等级 / 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / 怪物 / 掉落 / 地图 / 特效…）的
-权威定义**只有一处 —— 数据库**。`server/data/config-sync.sql` 是它的**出厂快照**（39 张配置表，逐表整表替换），
-空库启动时由 `bootstrapConfigSnapshot()` 整份灌进去；运营在管理端改的就是库里的行，`make config-export` 把库重导回那份 SQL。
+权威定义**只有一处 —— 数据库**。仓库里**没有**出厂快照（#1520 删了 `server/data/config-sync.sql` 与空库首启自举）：
+空库启动只打一条 WARN，由人到管理端「系统信息」页**导入配置快照**；导出 / 导入也只有那一页一个入口
+（底层 `server/scripts/config-export.cjs` / `config-import.cjs`，**没有 make 目标**）。
 代码里**没有第二份数值副本**：`server/src/shared/` 整个目录已删除，客户端 `configs/*` 全是**空的运行时表**
 （进游戏由 `GET /game-config` 快照整表重建），管理端也不 import 任何生成物 —— 它直接调 `/admin/*` 读写库。
 服务端只校验「结构 / 体量 / 归属 / 上限 / 重名」，不做任何派生计算（每级属性、每件装备的属性与回收价、
 每个变体的前后缀都是库里逐条写好的列）。
 
 **推论（改数据前先想清这四条）**：
-- 想改一个数值 → 改**库**（管理端页面或 `config-sync.sql` + `make config-import`），不要改代码里的常量；
+- 想改一个数值 → 改**库**（管理端页面保存即落库），不要改代码里的常量；
   改了代码常量而不在库里，等于写了个没人读的第二份。
 - 想给某个域加一个可配项 → 建**列/行 + 管理端页面 + 快照段**三件套，`GROWTH_SCALAR_SPECS` 那种「代码里挂一个改了没用的旋钮」是反例。
 - 测试只锁**字段格式与行为**，不锁数值（出厂值运营随时改，锁数值的红是假红）。
@@ -86,33 +87,15 @@ server/src
     emit.ts     离线产出 openapi.json（npm run swagger:emit）
 openapi.json                     机器可读契约（**提交进仓库**）+ 两端接口文件的唯一输入
 test/e2e.cjs                     全量回归
-test/e2e-roles.cjs               角色管理专项
 test/e2e-guard.cjs               口令 / 审计 / 限流 / 踢下线专项（起两台服务各验一轮）
 test/e2e-mail.cjs                邮件通道专项（假发信器）
 test/e2e-account-email.cjs       玩家邮箱字段专项
-test/e2e-realtime.cjs            实时通道专项（真实 WebSocket 握手）
-test/e2e-combat.cjs              伤害结算专项（世界权威适配）
-test/e2e-world.cjs               世界权威专项（tick / 落盘 / 重启恢复）
-test/e2e-dual.cjs                双进程形态专项（存档与实时分进程 / 踢下线巡检断连）
-test/e2e-game-config.cjs         养成配置专项（称号 / 战魂 / 军衔阶位表）
-test/backup.cjs                  备份 / 恢复专项
-test/e2e-zone.cjs                区服专项（多开区 / 合并区）
-test/e2e-guild.cjs               帮会专项（建帮 / 申请 / 审批 / 转让 / 解散）
-test/e2e-social.cjs              社交专项（好友 / 敌人 / 互见身份）
-test/e2e-chat.cjs                聊天专项（世界同图广播 / 私聊 / 限频）
-test/e2e-quest.cjs               任务专项（四写入口 / 日常重接）
-test/e2e-sell.cjs                出售专项（快照价结算 / 整单拒绝）
-test/e2e-bag.cjs                 背包与穿戴专项（穿戴 / 卸下 / 丢弃 / 整理搬运守恒 / 权威边界 / 网格尺寸）
-test/e2e-blocks.cjs              屏蔽与举报专项（聊天与互见按 role_blocks 过滤）
-test/e2e-party.cjs               队伍专项（邀请 / 权限 / 移交 / 屏蔽优先 / 经验分成）
-test/e2e-rank.cjs                排行榜专项（全服榜单）
-test/e2e-achievement.cjs         成就专项（累计 / 状态两种存储 / 背包满转邮件）
-test/e2e-game-mail.cjs           游戏内邮件专项（领奖 / 拒删看金币经验附件 / 先标后发同事务 / 一键领取逐封容错 / 频道与两处投递；71 条断言）
-test/e2e-mail-auto-claim.cjs     过期前自动入包专项（到点才动 / 纯金币也入包 / 在线不动 / 背包满记次数 / 幂等 / 清理闸；32 条断言）
-test/e2e-use-cooldown.cjs         道具冷却专项（药品按 drugs.cooldown / 换药不误伤 / 20014 与 20006 不吃冷却 / 货币道具 1 秒；32 条断言）
-test/e2e-equip-align.cjs         装备对齐几何专项（#513）
-test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523）
 ```
+
+> **#1529（2026-11-30）起只剩 29 套 e2e**（空库能独立跑通的那批，清单见 `docs/13` §九）。
+> 本技能里提到的其余 `e2e-xxx` 脚本（combat / map-* / realtime / guild / rank / status …）**已删除**，
+> 但它们记的**断言口径与造场景手法仍适用**；要照着写新套件，准备段得自己往临时库插
+> `maps` / `items` / `skills` 这些行（库是唯一权威，没有出厂快照可灌了）。
 
 ## 二、加 / 改一个接口的标准动作
 
@@ -141,7 +124,7 @@ test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523�
 3. **权限点先加在 `common/constants/permission.ts`**：加权限点 → 决定哪些角色拥有它（**只改 `ROLE_PERMISSIONS`**）→ 再在装饰器上引用。**业务代码里禁止写角色判断**。
 4. 跑 **`npm run gen:api`**（= `swagger:emit` + `node ../tools/gen-api.cjs`）重新产出文档与两端接口文件。
 5. 两端跑 `tsc` / `npm run build`，**签名不兼容会直接编译报错**（这正是设计目的），按报错改调用点。
-6. 跑 **`npm run verify`**（编译 + **十套** e2e + 生成物一致性审计）。
+6. 跑 **`npm run verify`**（编译 + **22 个** e2e 脚本 + 生成物一致性审计）。
 
 > 契约管线的完整细节（`x-olua-*` 扩展对照表、生成器的 `MODULES` 映射、守卫脚本的分段检查）见
 > `references/contract-pipeline.md`。
@@ -168,9 +151,9 @@ test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523�
 
 **4.0 游戏数据的唯一权威 = 数据库**（#603 逐域上移，#655 收口）
 
-`server/data/config-sync.sql` 是**全部配置表的出厂快照**（39 张；等级曲线 24 段、装备变体行、
-怪物 / 掉落 / 地图 / 刷怪区 / 特效 / 运行时参数 / 货币道具 / 升级卷轴都在里面）。空库启动时 `bootstrapConfigSnapshot()`
-整表灌入，之后运营在管理端改库，`make config-export` 把库重导回那份 SQL 提交 —— **多机同步靠 SQL，不靠种子**。
+配置有 39 张（等级曲线 24 段、装备变体行、怪物 / 掉落 / 地图 / 刷怪区 / 特效 / 运行时参数 /
+货币道具 / 升级卷轴都在里面），**只在库里**：仓库不再存快照（#1520），空库也不自举。
+要把改动带到别的机器 —— 管理端「系统信息」页导出 `.sql`，目标机同页导入后**重启服务端**（多机同步靠 SQL，不靠种子）。
 
 - **代码里没有第二份数值副本**：`server/src/shared/` 整个目录已删（旧的 `game-data.generated.ts`、
   19 个 `*-seed.ts`、5 个 `*.generated.ts` 全没了）。服务端读库或读启动时建的**内存投影**
@@ -188,22 +171,22 @@ test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523�
   `GROWTH_SCALAR_SPECS` 里**不许再挂没有消费方的键** —— `attributeRange.*` 那三个换算比率就是这么死掉的。
 - **加一个可配项 = 三件套**：库里的列/行 + 管理端页面（含 DTO 与仓储 UPDATE 列清单，漏一处就是 200 但值不动）
   + 快照段（`createClientConfigDto` 与 `snapshot()` 同步加）。缺任何一件都不算配好。
-- **后加的表要给存量库补数据**（#785 `money_items` / #787 `level_scrolls`）：已经跑过很久的库不会再自举
-  （`config_meta` 里有 marker），只改 `config-sync.sql` 的话老库重启后表是空的 —— 管理端页面空白、玩家拿到道具也用不了，
+- **后加的表要给存量库补数据**（#785 `money_items` / #787 `level_scrolls`）：存量库不会重新导入快照，
+  光加表不动库的话老库重启后表是空的 —— 管理端页面空白、玩家拿到道具也用不了，
   而且**没有任何报错**。做法是 `migrate()` 末尾一段 `INSERT OR IGNORE` + 自己的 marker
   （`seedMoneyItemsOnce` / `seedLevelScrollsOnce`），与 `common/constants/*-seed` 同源；运营改过的值不会被覆盖。
 - **服务端要认识每张物品表**：`runtime-config-cache.ts` 的 `itemTypeOf` / `itemLabelOf` / `sellPriceOf` 三处
   加新表（回收价、掉落文案、道具判定都读它）—— 漏一处的表现是「回收价 0 / 名字显示 id / 认不出这个道具」，
   全都不报错。升级卷轴（#787）还多一条：`useLevelScroll` 判定读库，客户端那份只做本地预检。
-- **`make audit-shared-data` 守的是什么**：配置快照完整（表齐 / 每张非空 / 行数自洽）+ 枚举与客户端逐值一致 +
-  业务代码里没有第二份枚举 + 跨端常量对齐。它对的账是 `config-sync.sql`，不是生成物。
-- **旧坑已不适用**：「seed 是 `INSERT OR IGNORE`、改种子不生效」是 #603 时代的问题；现在出厂值本身就是快照
-  整表替换，改数据只有两条路 —— 管理端改库，或改 `config-sync.sql` 再 `make config-import`。
+- **`make audit-shared-data` 守的是什么**：枚举与客户端逐值一致 + 业务代码里没有第二份枚举 + 跨端常量对齐。
+  **不查库里的配置完不完整**（那由管理端导出 / 导入与运营自查负责），也没有「生成物 vs configs」的逐字节比对了。
+- **旧坑已不适用**：「seed 是 `INSERT OR IGNORE`、改种子不生效」是 #603 时代的问题；现在数据只在库里，
+  改数据只有一条路 —— 管理端改库（要带到别的机器再走导出 / 导入）。
 
 
 **4.0.4 配置同步：库 ↔ SQL 快照（#653）**
 
-多人协作各自跑本地时，配置靠 `make config-export` / `make config-import` 对齐（不碰运行时数据）：
+多人协作各自跑本地时，配置靠管理端「系统信息」页的导出 / 导入对齐（不碰运行时数据）：
 
 - **分类唯一处** `scripts/lib/config-tables.cjs`（39 张配置 + 37 张运行时）。库里出现**没归类的表**，
   导出直接报错 —— 新加表忘了分类由这条守点抓（比「漏同步」好查得多）。
@@ -212,10 +195,10 @@ test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523�
   少一张就拒绝 —— 否则那张会被清空，而界面上只表现为「这一页空了」。
 - **导入三道自保**：前留档 `data/backups/config-before-import-*.sql`；导入前校验；
   导入后**重新生成快照与文件逐字节比对**。别用「没抛异常」当成功。
-- `make config-check` 报「哪张表第几行落后」，提交前自检；`--check` 落后退出码 1。
+- `config-export.cjs --check` 报「哪张表第几行落后」（落后退出码 1）；**没有 make 目标**，只是脚本保留的能力。
 - **导入后必须重启服务端**：`RuntimeConfigService` 与实时进程各持一份内存副本。
-- 仓库 PUBLIC：`server/data/*.db` 忽略，`config-sync.sql` 是唯一例外。忽略规则要写 `data/*` 而不是
-  `data/` —— 父目录整体被排除时 `!data/config-sync.sql` 放不开（真踩过）。
+- 仓库 PUBLIC：`server/data/*.db` 一律忽略（`server/data/backups/` 也忽略）。#1520 起 `server/data/`
+  里**没有任何要提交的文件**，别再给它加 `!` 例外（那是快照还在时的踩坑记录）。
 
 **4.0.2 角色存档的权威边界：谁能写哪个字段**（#548）
 
@@ -466,7 +449,7 @@ test/e2e-equip-in-align.cjs      装备内观几何专项（73 条断言，#523�
                           存档进程 GET /admin/maps/:id/monitor ← MapMonitorRepository（只读）
 ```
 
-- **投影，不是权威**：删掉这两张表不影响游戏，重启后第一帧采样就补上；因此它们**不进 `config-sync.sql`**
+- **投影，不是权威**：删掉这两张表不影响游戏，重启后第一帧采样就补上；因此它们**不进导出的配置快照**
   （那是配置表，整表替换），也不做乐观锁、不提供改单条；
 - **只采「有人看的图」**（`world.viewedMaps()`）：没人看时 AI 不跑、也没有广播对象，采它等于给空气写库。
   代价是快照会停 —— 所以**必须把新鲜度发出去**（`sampledAt` / `updatedAt` / `staleMs`），
@@ -516,7 +499,7 @@ DTO 侧：六种 `kind` 共用一张宽表，**不适用的字段一律给默认
 （`mapMonitorEventKeep` 300 → 2000、`trimEvery` 25 → 100）：细到每一下伤害后条数消耗快一个数量级，
 300 条在激烈战斗里只够十几秒。
 
-e2e 写法（`test/e2e-map-monitor.cjs` 的「二·五」段）：想稳定看到 `chase`，得把玩家**站到怪身上**
+e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删除，手法仍适用）：想稳定看到 `chase`，得把玩家**站到怪身上**
 （`target.x, target.y - 20`）并用 `setInterval` 每 800ms 重复上报（超过 3s 不报会被判「目标离线」，
 那就只能看到 `chase.end` 的离线成因）。裁剪断言不能写「同时存在两条 kill」—— 新增的事件也占行，
 按 `id` 大小比较才稳。
@@ -662,7 +645,7 @@ e2e 写法（`test/e2e-map-monitor.cjs` 的「二·五」段）：想稳定看�
 
 | 谁 | 在哪 | 备忘 |
 |---|---|---|
-| 额度配置 | `mall_goods.daily_limit`（`0` = 不限购）/ `stock`（`-1` = 不限量，`0` = 立刻停售） | 进快照与 `config-sync.sql`，客户端 `game-config.mallGoods` 读它显示 |
+| 额度配置 | `mall_goods.daily_limit`（`0` = 不限购）/ `stock`（`-1` = 不限量，`0` = 立刻停售） | 进配置快照，客户端 `game-config.mallGoods` 读它显示 |
 | 今日已购 | `mall_sales(role_id, good_id, day)` | 天号 = `todayResetDay()`（05:00 切日）；**跨天不需要任何结算动作**，天号对不上就是新的一天 |
 | 全服已售 | `mall_stock(good_id, sold)` | 总量仍是配置里的 `stock`，这里只记分子 |
 
@@ -960,23 +943,22 @@ e2e 写法（`test/e2e-map-monitor.cjs` 的「二·五」段）：想稳定看�
 
 ```bash
 cd server
-env -u NODE_OPTIONS npm run verify           # build + e2e(248) + e2e:roles(110) + e2e:guard(283) + e2e:mail(120) + e2e:account-email(28) + e2e:realtime(50) + e2e:backup(87) + 生成物审计
-env -u NODE_OPTIONS npm run test:e2e:roles   # 只跑角色管理专项（改角色接口时先跑它）
-env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线专项
-env -u NODE_OPTIONS npm run test:e2e:realtime # 只跑实时通道专项（改握手 / 票据 / 心跳时先跑它）
+env -u NODE_OPTIONS npm run verify           # build + 全部 29 套 e2e + 生成物审计（#1529 砍到 22，之后逐次补回）
+env -u NODE_OPTIONS npm run test:e2e:guard   # 只跑口令 / 审计 / 限流 / 踢下线 / 管理端权限专项（最厚的一套，283 条）
+env -u NODE_OPTIONS npm run test:e2e:mail    # 只跑邮件通道专项（假发信器）
+env -u NODE_OPTIONS npm run test:e2e:monster-resource # 只跑怪物素材目录专项（#1542：扫盘清单 / 换目录清几何）
+env -u NODE_OPTIONS npm run test:e2e:spawn-refresh # 只跑刷怪区定时刷新专项（#1559：检查点对齐 / 到点前不补 / 尸体留到下个点）
 env -u NODE_OPTIONS npm run gen:api          # 改完接口重新产出 openapi.json + 两端接口文件
 ```
-> 改过**数据**之后：管理端改库 → `make config-export` 重导 `server/data/config-sync.sql` 一起提交；
-> 忘了导出会被 `make config-check` 逮住（它比的是库与那份 SQL，不是任何生成物）。
+> 改过**数据**之后：管理端「系统信息」页导出 / 导入配置快照（#1518 起没有出厂快照文件，也没有命令行入口）。
 
-**e2e 的写法**（`test/e2e.cjs`、`test/e2e-roles.cjs`、`test/e2e-guard.cjs`）：真实起服务进程 + 真实 HTTP 请求 + **自带内存库**；
+**e2e 的写法**（`test/e2e.cjs`、`test/e2e-guard.cjs`、`test/e2e-zone-roles.cjs`）：真实起服务进程 + 真实 HTTP 请求 + **自带内存库**；
 它们会调 `setupSwagger(app)` 生成**真文档**，用来验「分组 / 权限标注 / 悬空 `$ref`」。
 加接口时**同步加断言** —— 这几套是服务端唯一的行为护栏（没有单测框架）。
 
-- `test/e2e-roles.cjs` 的七段结构可直接照抄扩展：修订号 / 筛选 / 结构化字段 / 乐观锁联动 / 批量删除 / 权限 / 文档；
 - `test/e2e-guard.cjs` 是**两段式启动**：第一台服务把 IP 维度放宽（`LOGIN_IP_MAX_FAILURES=1000`）好单独验用户名维度，第二台把它调到 1 专验 IP 维度；零段直接 `require("../dist/common/utils/rate-limit.util.js")` 跑纯函数边界（不必起服务）。
 - `test/e2e-realtime.cjs` 用的是真 WebSocket 客户端（`ws`）：**拒连不是靠「连上再被关」验的**，而是听 `unexpected-response` 读回服务端手写的那份 HTTP 响应；存活探测靠 `autoPong: false` 让客户端故意不还 pong；优雅关闭靠给子进程发 `SIGTERM` 再断言「连接收到 `1001` + 进程确实退出了 + 日志落了收尾那一行」。把 `REALTIME_TICKET_TTL_MS` / `REALTIME_HEARTBEAT_MS` 调小（如 3000 / 1000）能让这些断言在秒级跑完。
-- `test/e2e-map-monitor.cjs`（#665）是**跨进程投影**的唯一护栏，四个要点：① 用临时**文件库**（`:memory:` 看不到库里的行，裁剪那条要直接数）；② 刷怪区播种必须放在 `startServer()` **之后**（出厂快照会整表替换）；③ 玩家出现在监控里靠 `pos` 帧（在场表只由它建立，`worldJoin` 不建）；④ 「采集会停」用**断开连接 + 两次读数 staleMs 递增**来验 —— 这是页面上「采集已停」的唯一证据，别改成断言快照被清空。精细日志（#745）另有两坑：追击事件要**站到怪身上 + 每 800ms 重复上报**才稳定复现（否则先撞上「位置上报超时」），裁剪断言要按 `id` 比大小（新增事件也占行）。
+- **跨进程验证的两条通用做法**（原 `e2e-map-monitor` 已随 #1529 删除，结论仍适用）：① 要断言「库里的行」就用临时**文件库** —— `:memory:` 看不到行；② 「采集已停」这类信号用**断开连接 + 两次读数递增**来验，别改成断言被清空。
 
 ## 八、提交纪律（强制）
 
@@ -995,7 +977,7 @@ feat(server): 操作审计关键字查询补实现（此前是空壳参数）
 
 - audit.repository 补 keyword 四项模糊匹配，LIKE 通配符转义
 - gen:api 重跑：<N> 接口 / <N> 路径 / <N> 模型（写实测值，别照抄这里）
-- 验证：verify 全绿（e2e <n> / e2e-roles <n> / e2e-guard <n> … 各套条数）
+- 验证：verify 全绿（e2e <n> / e2e-guard <n> / e2e-guild <n> … 各套条数）
 EOF
 ```
 

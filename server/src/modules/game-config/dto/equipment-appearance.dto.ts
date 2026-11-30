@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, Min, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import {
   APPEARANCE_EFFECT_LIMITS,
@@ -55,7 +55,7 @@ export class AppearanceAssignmentDto {
   @Max(EQUIPMENT_TIER_MAX - 1)
   suffix: number;
 
-  @ApiProperty({ description: "边框 / 背景 key（客户端资源清单里的编号）", example: "border-30123" })
+  @ApiProperty({ description: "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）", example: "border-30123" })
   @IsString()
   @Length(1, EQUIPMENT_APPEARANCE_LIMITS.keyMaxLength)
   key: string;
@@ -92,9 +92,13 @@ export class CustomAppearanceDto {
  *
  * 清单是「游戏里有哪些边框 / 背景」的本体：棋盘（前后缀组合）与特殊装备自定义表
  * 只**引用**清单里的 key；显示效果等属性改在清单里，服务端保存时传播进引用处。
+ *
+ * 只有 key + effect：#1619 删掉了 #718 的别名 / 分组（实际没人用的纯管理端标签）。
+ * 老库 JSON 里残留的 `name` / `group` 读时忽略，该边下次保存整列重写后自然消失；
+ * 请求里多带的同名字段由 `whitelist: true` 静默丢弃，老调用方不会被打 400。
  */
 export class AppearanceItemDto {
-  @ApiProperty({ description: "边框 / 背景 key（客户端资源清单里的编号）", example: "border-30123" })
+  @ApiProperty({ description: "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）", example: "border-30123" })
   @IsString()
   @Length(1, EQUIPMENT_APPEARANCE_LIMITS.keyMaxLength)
   key: string;
@@ -104,36 +108,16 @@ export class AppearanceItemDto {
   @ValidateNested()
   @Type(() => AppearanceEffectDto)
   effect?: AppearanceEffectDto;
-
-  @ApiPropertyOptional({
-    description: "别名（#718，可选；给人看的名字，客户端不消费，快照里没有；空串视同没填）",
-    example: "铁剑·蓝色品质框",
-    maxLength: EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength,
-  })
-  @IsOptional()
-  @IsString()
-  @Length(0, EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength)
-  name?: string;
-
-  @ApiPropertyOptional({
-    description: "分组（#718，可选；管理端按组过滤用，客户端不消费，快照里没有；空串视同没填）",
-    example: "品质系列",
-    maxLength: EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength,
-  })
-  @IsOptional()
-  @IsString()
-  @Length(0, EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength)
-  group?: string;
 }
 
 /** 整份装备外观（GET / PATCH 的响应） */
 export class EquipmentAppearanceDto {
-  @ApiProperty({ description: "前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   borders: AppearanceAssignmentDto[];
 
-  @ApiProperty({ description: "前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   backgrounds: AppearanceAssignmentDto[];
@@ -148,7 +132,7 @@ export class EquipmentAppearanceDto {
   @Type(() => CustomAppearanceDto)
   customBackgrounds: CustomAppearanceDto[];
 
-  @ApiProperty({ description: "最后修改时间（毫秒，0 = 从未改过、仍是出厂值）", example: 1762000000000 })
+  @ApiProperty({ description: "最后修改时间（毫秒，0 = 从未改过）", example: 1762000000000 })
   updatedAt: number;
 }
 
@@ -162,7 +146,7 @@ export class EquipmentBorderDto {
   @Type(() => AppearanceItemDto)
   items: AppearanceItemDto[];
 
-  @ApiProperty({ description: "前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   assignments: AppearanceAssignmentDto[];
@@ -172,7 +156,7 @@ export class EquipmentBorderDto {
   @Type(() => CustomAppearanceDto)
   customs: CustomAppearanceDto[];
 
-  @ApiProperty({ description: "最后修改时间（毫秒，0 = 从未改过、仍是出厂值）", example: 1762000000000 })
+  @ApiProperty({ description: "最后修改时间（毫秒，0 = 从未改过）", example: 1762000000000 })
   updatedAt: number;
 }
 
@@ -183,7 +167,7 @@ export class EquipmentBackgroundDto {
   @Type(() => AppearanceItemDto)
   items: AppearanceItemDto[];
 
-  @ApiProperty({ description: "前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
   assignments: AppearanceAssignmentDto[];
@@ -193,16 +177,16 @@ export class EquipmentBackgroundDto {
   @Type(() => CustomAppearanceDto)
   customs: CustomAppearanceDto[];
 
-  @ApiProperty({ description: "最后修改时间（毫秒，0 = 从未改过、仍是出厂值）", example: 1762000000000 })
+  @ApiProperty({ description: "最后修改时间（毫秒，0 = 从未改过）", example: 1762000000000 })
   updatedAt: number;
 }
 
 /**
- * 资源文件夹扫描结果（#716「从文件夹同步」的预览）
+ * 资源文件夹扫描结果（管理端「新增」弹窗的素材候选）
  *
  * 服务端去扫 `EQUIPMENT_APPEARANCE_RES_DIR`（默认 `../client/assets/resources`）
  * 下的 `effect/border`（border-N.plist + 同名 png）或 `effect/background`（bg-N.plist），
- * 与当前清单求差集 —— 管理端拿它弹「将新增 / 将移除」的确认框。
+ * 返回目录与 key 清单；管理端自己剔掉清单里已有的 key 再让人挑。
  */
 export class AppearanceResourceScanDto {
   @ApiProperty({ description: "实际扫描的资源目录（排查「为什么扫不到」用）", example: "/app/game-resources" })
@@ -212,56 +196,17 @@ export class AppearanceResourceScanDto {
   @ApiProperty({ description: "文件夹里的全部 key（按编号升序）", example: ["border-30123"], type: [String] })
   @IsArray()
   keys: string[];
-
-  @ApiProperty({ description: "文件夹有、清单没有的 key（同步会新增）", example: [], type: [String] })
-  @IsArray()
-  added: string[];
-
-  @ApiProperty({ description: "清单有、文件夹没有的 key（同步会移除）", example: [], type: [String] })
-  @IsArray()
-  removed: string[];
-
-  @ApiProperty({
-    description: "removed 里仍被棋盘 / 特殊装备绑定引用的 key（#716 允许移除；引用处会显示异常，客户端安静跳过）",
-    example: [],
-    type: [String],
-  })
-  @IsArray()
-  removedReferenced: string[];
-}
-
-/** 同步执行结果（POST .../sync 的响应） */
-export class AppearanceResourceSyncDto {
-  @ApiProperty({ description: "本次新增的 key", example: ["border-30183"], type: [String] })
-  @IsArray()
-  added: string[];
-
-  @ApiProperty({ description: "本次移除的 key", example: [], type: [String] })
-  @IsArray()
-  removed: string[];
-
-  @ApiProperty({ description: "移除的 key 里仍被引用的（引用处待运营修复）", example: [], type: [String] })
-  @IsArray()
-  removedReferenced: string[];
-
-  @ApiProperty({ description: "保留的条目数（存活条目连同已配置的 effect 一起保留）", example: 84 })
-  @IsInt()
-  kept: number;
-
-  @ApiProperty({ description: "同步后的最后修改时间（毫秒）", example: 1762000000000 })
-  @IsInt()
-  updatedAt: number;
 }
 
 /** 单边提交（先校验后写：任何一条不合法整边不落库；另一边不受影响） */
 export class UpdateEquipmentBorderDto {
   /**
-   * 数组长度只做防御性兜底（1 ~ 100）；「恰好覆盖当前档数的每个组合」是跨表约束，
-   * 只有 service 拿着 equipment_meta 的档数才能判（#697 起档数可配，写死在这里必然漂）。
+   * 数组长度只做防御性兜底（0 ~ 100）：空数组 = 这半边还没配（#1605），只配一部分也合法
+   * （#1621：没配的组合不显示）。「组合序号要在当前档数内」是跨表约束，只有 service
+   * 拿着 equipment_meta 的档数才能判（#697 起档数可配，写死在这里必然漂）。
    */
-  @ApiProperty({ description: "前后缀组合 → 边框（整边替换，恰好覆盖当前档数的每种组合且不重复）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 边框（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)
@@ -295,9 +240,8 @@ export class UpdateEquipmentBorderDto {
 
 /** 单边提交 · 详情背景 */
 export class UpdateEquipmentBackgroundDto {
-  @ApiProperty({ description: "前后缀组合 → 详情背景（整边替换，恰好覆盖当前档数的每种组合且不重复）", type: [AppearanceAssignmentDto] })
+  @ApiProperty({ description: "前后缀组合 → 详情背景（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）", type: [AppearanceAssignmentDto] })
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(100)
   @ValidateNested({ each: true })
   @Type(() => AppearanceAssignmentDto)

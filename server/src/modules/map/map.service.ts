@@ -9,6 +9,7 @@ import {
   SPAWN_AREA_LIMITS,
 } from "../../common/constants/map-config";
 import { BizException } from "../../common/errors/biz.exception";
+import { TELEPORT_STAND_BACK_OFFSET, TELEPORT_STAND_OFFSET } from "../../common/constants/teleport";
 import { parseMonitorEvent, parseMonitorSnapshot } from "../../common/map-monitor";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import {
@@ -24,7 +25,6 @@ import {
   spawnAreaInBounds,
   spawnAreaOverflow,
 } from "../../common/utils/spawn-area-bounds.util";
-import { spawnTargetOf } from "../../common/utils/spawn-density.util";
 import { MapRuleRepository, mapRulesOf, type MapRules } from "../../database/repositories/map-rule.repository";
 import {
   DEFAULT_INSTANCE_MAX_PLAYERS,
@@ -44,7 +44,9 @@ export type { MapRules } from "../../database/repositories/map-rule.repository";
 import { MapCollisionRepository } from "../../database/repositories/map-collision.repository";
 import { MapMonitorRepository } from "../../database/repositories/map-monitor.repository";
 import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
+import { MapTeleportRepository } from "../../database/repositories/map-teleport.repository";
 import { NpcRepository } from "../../database/repositories/npc.repository";
+import { TeleportRepository } from "../../database/repositories/teleport.repository";
 import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-area.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
 import { MonsterRepository } from "../../database/repositories/monster.repository";
@@ -56,8 +58,18 @@ import {
   WorldReloadRequestRepository,
 } from "../../database/repositories/world-reload-request.repository";
 import { PUBLIC_SLOT, roomKey } from "../../common/utils/room-key.util";
-import { MapCollisionRow, MapInstanceRow, MapNpcRow, MapRow, MapSpawnAreaRow, NpcRow } from "../../database/rows";
+import {
+  MapCollisionRow,
+  MapInstanceRow,
+  MapNpcRow,
+  MapRow,
+  MapSpawnAreaRow,
+  MapTeleportRow,
+  NpcRow,
+  TeleportRow,
+} from "../../database/rows";
 import { EMPTY_MAP_CONTENT, EMPTY_MAP_PIXEL_SIZE, MapContent, MapPixelSize } from "./map-content";
+import { TmxSourceService } from "./tmx-source.service";
 import {
   MapMonitorDto,
   MapMonitorEventDto,
@@ -65,10 +77,19 @@ import {
   MapMonitorPlayerDto,
 } from "./dto/map-monitor.dto";
 import {
+  CreateMapDto,
+  ChangeMapResourcesDto,
+  CreateMapCollisionsDto,
+  CreateMapCollisionsResultDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
+  MapCreatedDto,
+  MapDeletedDto,
+  MapResourcesChangedDto,
+  MapResourcesDto,
   MapCollisionPolygonDto,
   MapConfigDto,
+  MapConfigTeleportDto,
   MapDetailDto,
   MapLayerDto,
   MapListDto,
@@ -97,16 +118,23 @@ import {
   CreateInstanceDto,
   MapInstanceDto,
   MapInstanceListDto,
+  MapInitialDto,
+  MapTeleportDto,
+  CreateMapTeleportDto,
+  UpdateMapTeleportDto,
+  RemoveMapTeleportResultDto,
 } from "./dto/map.dto";
 
 /**
- * 新手村的地图 id
+ * 「新角色落地地图」的**兜底** id（#1449）
  *
- * 客户端新号默认落在这里（`entities/Role.ts` 的 `onMap = "0"`），服务端对「还没有位置记录」
- * 的号也只准进这张 —— 见 `RealtimeService.mapEnterRejectOf`（#859）。
- * 配在 `maps` 表里的是它 1 级的门槛（`level = 1`），所以新号自己就走得过。
+ * 运营没在地图列表顶部选过落地图时（`maps.is_initial` 全 0）就用它 —— 与 #1449 之前
+ * 硬编码的行为逐字一致：客户端新号落这里（`entities/Role.ts` 的 `onMap`），服务端对
+ * 「还没有位置记录」的号也只准进这张 —— 见 `RealtimeService.mapEnterRejectOf`（#859）。
+ *
+ * **别再直接用它当"新手村"**：要拿当前生效的落地图，调 `MapService.startMapId()`。
  */
-export const START_MAP_ID = "0";
+export const DEFAULT_START_MAP_ID = "0";
 
 /**
  * 进图被拒的原因（#606）
@@ -141,10 +169,11 @@ export interface MapEnterReject {
  * | `npcPoints` | `map_npcs` 表 | **管理端点放 / 拖动**（`createNpc` / `updateNpc` / `deleteNpc`） |
  * | `revivePoint` | `maps.revive_cx/cy` | **管理端点选**（`setRevivePoint` / `clearRevivePoint`） |
  * | `collisions` | `map_collisions` 表 | **管理端绘制**（`createCollision` / `updateCollision` / `deleteCollision`） |
+ * | `teleports` | `map_teleports` 表（外观取 `teleports` 模板） | **管理端点放**（`createMapTeleport` / `updateMapTeleport` / `deleteMapTeleport`）；随快照下发客户端（#1502） |
  * | `worldMonsters` | `world_monsters` 表 | 世界服务运行时写 |
  *
  * 资源本体（TMX / 底图 / 预览图）仍在客户端资源包里 —— 所以**没有「新建地图」**：
- * 行由出厂快照（`server/data/config-sync.sql`）带进来，一张没有 TMX 的「地图」
+ * 行由管理端导入的配置快照带进来，一张没有 TMX 的「地图」
  * 在客户端点开就是黑屏，后台不该造得出来。
  *
  * ## 进图条件（#606：判定在服务端，客户端只是提前提示）
@@ -184,8 +213,11 @@ export class MapService {
 
   constructor(
     private readonly maps: MapRepository,
+    private readonly tmxSource: TmxSourceService,
     private readonly spawnAreas: MapSpawnAreaRepository,
     private readonly npcPoints: MapNpcRepository,
+    private readonly mapTeleports: MapTeleportRepository,
+    private readonly teleports: TeleportRepository,
     private readonly collisions: MapCollisionRepository,
     private readonly worldMonsters: WorldMonsterRepository,
     private readonly monsters: MonsterRepository,
@@ -199,6 +231,78 @@ export class MapService {
 
 
   /** 列表：全部图 + 各类对象计数（客户端资源）+ 服务端三处统计 */
+  /** map 目录可选资源清单（#1446，直接透传扫盘结果） */
+  resources(): MapResourcesDto {
+    return this.tmxSource.listTmx();
+  }
+
+  /**
+   * 当前生效的「新角色落地地图」id（#1449）
+   *
+   * 建号（`RolesService` 写 `onMap`）与两处「还没有位置记录只准进这张」的准入闸
+   * （`RealtimeService.mapEnterRejectOf` / `PlayerPresenceService.updatePosition`）都走这里 ——
+   * 三处必须是**同一个值**，否则新号会落在一张自己进不去的图上。
+   *
+   * 每次现查库（SQLite 一条主键等价查询，建号 / 首次进图才调，不在热路径上）：
+   * 缓存就要在改落地图时失效，多进程（api + realtime）还要跨进程失效 —— 不值得。
+   *
+   * 运营没选过 → 回退 `DEFAULT_START_MAP_ID`；选过但那张图被删了 → 同样回退
+   * （删图时本来就会拦，这里是双保险，保证建号永远有个能站的地方）。
+   */
+  startMapId(): string {
+    const configured = this.maps.initialMapId();
+    if (!configured) return DEFAULT_START_MAP_ID;
+    if (!this.maps.getById(configured)) {
+      this.logger.warn(`新角色落地地图 ${configured} 在 maps 表里不存在（被删了？），本次回退 ${DEFAULT_START_MAP_ID}`);
+      return DEFAULT_START_MAP_ID;
+    }
+    return configured;
+  }
+
+  /**
+   * 改「新角色落地地图」（#1449）
+   *
+   * 只收安全图且无等级门槛：新角色恒 1 级，落到一张要求 30 级的图上等于「刚建号就进不去」，
+   * 客户端只会在加载页收到一句 `start` 拒绝 —— 这种配置不该能存进去，所以在保存口就挡。
+   */
+  setInitialMap(mapId: string, actor: AuthenticatedUser): MapInitialDto {
+    const row = this.requireRow(mapId);
+    if (row.type !== MapType.NORMAL) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `「${row.label}」是${MAP_TYPE_LABELS[row.type as MapTypeValue] ?? row.type}，新角色落地图只能选安全地图` +
+          "（安全图里没有怪，新号一进游戏就能安心看引导）",
+      );
+    }
+    if (row.level > 1) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `「${row.label}」要 ${row.level} 级才能进，而新角色恒为 1 级 —— 落地图不能有等级门槛`,
+      );
+    }
+    this.maps.setInitial(mapId);
+    this.logger.log(`新角色落地地图已改为 ${mapId}（${row.label}，操作人 ${actor.username}）`);
+    const dto = new MapInitialDto();
+    dto.id = mapId;
+    dto.label = row.label;
+    dto.configured = true;
+    return dto;
+  }
+
+  /** 当前落地地图（管理端下拉回读；`configured=false` 表示走的是兜底 0 号图） */
+  initial(): MapInitialDto {
+    const configured = this.maps.initialMapId();
+    const id = this.startMapId();
+    const row = this.maps.getById(id);
+    const dto = new MapInitialDto();
+    dto.id = id;
+    dto.label = row?.label ?? "";
+    // 「配过」还要「配的就是现在生效的」：配的那行被删时 startMapId() 会回退 0，
+    // 这时仍是「没指定」的观感，页面该显示未设置态而不是骗人说已设置
+    dto.configured = configured !== null && configured === id;
+    return dto;
+  }
+
   list(): MapListDto {
     const spawnCounts = new Map(this.spawnAreas.countByMap().map((row) => [row.map_id, row.total]));
     const npcCounts = new Map(this.npcPoints.countByMap().map((row) => [row.map_id, row.total]));
@@ -227,7 +331,7 @@ export class MapService {
   /**
    * 玩法配置的精简列表（**配置快照用**）
    *
-   * 客户端进游戏要的是：凭 `id` 拼资源路径、凭 `label` 显示名字、凭 `type` 分桶、
+   * 客户端进游戏要的是：凭 `src` 加载资源（#1401，出厂图按 id、派生图按来源 TMX 目录）、凭 `label` 显示名字、凭 `type` 分桶、
    * 凭三个数值判「能不能进」，以及点位与碰撞盒（NPC / 复活点 / 刷怪区中心 / 碰撞矩形）——
    * 这四样以前客户端是从 TMX 的对象组里读的。**#676 起 TMX 里一个对象组都没了**
    * （地图文件只做显示），所以客户端除了瓦片之外的一切都来自这一段。
@@ -237,10 +341,26 @@ export class MapService {
     // 规则一次全读、按 mapId 索引：一行 `map_rules` 都没有时 `mapRulesOf(null)` 给出厂默认，
     // 所以每张图都会带上三项（客户端不需要区分「没配过」与「配成默认值」）
     const rulesOf = new Map(this.mapRules.list().map((row) => [row.map_id, mapRulesOf(row)]));
+    // 传送点（#1502）：放置与模板各读一次，按图 / 按 id 索引 —— 地图几百张，逐图查是 N+1。
+    // 模板只为摊平外观（素材 / 光效 / 缩放偏移），客户端不认得 `teleports` 这张表。
+    // `pairOf` 是 #1587 的落点反查：A→B 的落点 = B 图「通向 A」那扇门的进门站位，
+    // 全表只读一次就能给每条放置找到回程门（键 = 所在图 + 目标图，唯一索引兜底至多一条）
+    const placements = this.mapTeleports.listAll();
+    const placementsOf = new Map<string, MapTeleportRow[]>();
+    const pairOf = new Map<string, MapTeleportRow>();
+    for (const placement of placements) {
+      const list = placementsOf.get(placement.map_id);
+      if (list) list.push(placement);
+      else placementsOf.set(placement.map_id, [placement]);
+      pairOf.set(pairKey(placement.map_id, placement.to_map_id), placement);
+    }
+    const templates = new Map(this.teleports.listAll().map((row) => [row.id, row]));
     return this.maps.listAll().map((row) => {
       const rules = rulesOf.get(row.map_id) ?? mapRulesOf(null);
       return {
         id: row.map_id,
+        // #1401：客户端按 src 加载 TMX（出厂图 = 自身 id，派生图 = 来源 TMX 目录）
+        src: this.srcOf(row),
         label: row.label,
         type: row.type,
         typeLabel: MAP_TYPE_LABELS[row.type as MapTypeValue] ?? row.type,
@@ -249,6 +369,17 @@ export class MapService {
         revive: this.revivePointDtoOf(row),
         spawnAreas: this.spawnAreas.listByMap(row.map_id).map((area) => this.spawnAreaPointDtoOf(area)),
         collisions: this.collisions.listByMap(row.map_id).map((box) => this.collisionPolygonDtoOf(box)),
+        // #1502：传送点（模板被删这种脏数据直接丢掉，不下发「没有外观」的空行）
+        // #1587：落点现算 —— 目标图那扇回程门的进门站位，没有回程门时退复活点 / 图心
+        teleports: (placementsOf.get(row.map_id) ?? [])
+          .map((placement) =>
+            this.configTeleportDtoOf(
+              placement,
+              templates.get(placement.teleport_id),
+              pairOf.get(pairKey(placement.to_map_id, placement.map_id)) ?? null,
+            ),
+          )
+          .filter((dto): dto is MapConfigTeleportDto => dto !== null),
         // 只进「客户端要预判」的三项（#812 / docs/20 §12 第 10 条）：
         // 倍率一律不进 —— 客户端算的经验与服务端给的迟早会漂
         maxPlayersPerRoom: rules.maxPlayersPerRoom,
@@ -757,7 +888,7 @@ export class MapService {
 
   //#endregion
 
-  /** 详情：基础 + 图层 + 刷怪区 + NPC/复活点 + 碰撞盒 + 场上怪物 + 来源说明 */
+  /** 详情：基础 + 图层 + 刷怪区 + NPC/复活点 + 碰撞盒 + 传送点 + 场上怪物 + 来源说明 */
   detail(id: string): MapDetailDto {
     const row = this.requireRow(id);
     const content = this.contentOf(row);
@@ -799,6 +930,11 @@ export class MapService {
     detail.npcPoints = npcPoints;
     detail.revivePoint = this.revivePointOf(row, mapPixel);
     detail.collisions = collisions;
+    detail.teleports = this.mapTeleports
+      .listByMap(id)
+      .map((row) =>
+        this.teleportDtoOf(row, mapPixel, this.mapTeleports.findByPair(row.to_map_id, id)),
+      );
     detail.worldMonsters = worldMonsters;
     detail.sources = this.sources();
     return detail;
@@ -820,7 +956,7 @@ export class MapService {
       if (areas > 0) {
         throw BizException.conflict(
           BizCode.MAP_SAFE_WITH_SPAWN_AREAS,
-          `地图 ${id}（${before.label}）还有 ${areas} 个刷怪区 —— 安全地图不刷怪，改成安全地图之前先把它们删掉，或者换成野外地图`,
+          `地图 ${id}（${before.label}）还有 ${areas} 个刷怪区 —— 安全地图不刷怪，改成安全地图之前先把它们删掉，或者换成野外 / Boss 地图`,
         );
       }
     }
@@ -846,6 +982,115 @@ export class MapService {
     );
   }
 
+  /**
+   * 新增一张地图配置（#1401：一张客户端地图 → 多份服务端配置）
+   *
+   * `sourceMapId` 必须是一张已有的地图（出厂行或派生行都行）。几何 / 图层整份复制，
+   * 玩法字段（名称 / 类型 / 等级）取本次入参；复活点**不继承** —— 它是玩法配置的一部分，
+   * 新图从零开始配，避免运营看到「刚建的图怎么自动有个复活点」。
+   *
+   * `src_map_id` 展平到来源真正的 TMX 目录（若来源本身是派生图，用它的 src_map_id），
+   * 所以派生图的派生图也能正常加载，不会出现链式 src。
+   */
+  createMap(dto: CreateMapDto, actor: AuthenticatedUser): MapCreatedDto {
+    const id = dto.id.trim();
+    const tmxId = dto.tmxId.trim();
+    if (this.maps.getById(id)) {
+      throw BizException.conflict(BizCode.MAP_ID_EXISTS, `地图 id ${id} 已被占用，换一个 id（现有地图可以在地图页左侧列表里看到）`);
+    }
+    // 资源从 map 目录的 TMX 即时解析（#1446：不再「从已有地图复制」）——
+    // 几何六列 + content 全来自 TMX，src_map_id 指向 TMX 目录（客户端按它拼资源路径）
+    const geometry = this.tmxSource.requireTmxId(tmxId);
+    const row: MapRow = {
+      ...geometry,
+      map_id: id,
+      src_map_id: tmxId,
+      label: dto.label.trim(),
+      type: dto.type,
+      level: dto.level,
+      revive_cx: null,
+      revive_cy: null,
+      // 新地图不会是落地图（#1449）：要设落地图走 PATCH /admin/maps/initial
+      is_initial: 0,
+      updated_by: actor.username,
+      updated_at: Date.now(),
+    };
+    this.maps.insert(row);
+    // 预览图不选就跟随 TMX 目录自带的 preview.jpg；另选则复制覆盖（影响共用目录的派生图，日志说明）
+    const previewFrom = dto.previewFrom?.trim();
+    if (previewFrom && previewFrom !== tmxId) {
+      this.tmxSource.copyPreview(previewFrom, tmxId);
+      this.logger.log(`地图 ${id} 预览图已从 map/${previewFrom}/preview.jpg 复制到 map/${tmxId}/preview.jpg（共用该目录的派生图会跟着变）`);
+    }
+    this.logger.log(`地图 ${id} 已新建：TMX map/${tmxId}/${tmxId}.tmx（${row.pixel_width}x${row.pixel_height}），名称 ${row.label}，类型 ${row.type}，等级 ${row.level}`);
+    return this.summaryOf(row, 0, 0, 0, 0);
+  }
+
+  /**
+   * 换资源（#1446）：换 TMX（重算几何 / 图层 / 资源目录）与换预览图（复制覆盖），可各自单独传
+   *
+   * 换 TMX 直接换（用户拍板）：越界的刷怪区 / 碰撞盒**不删除**，管理端详情页保留现有的
+   * 红色越界提示，运营自己调整。预览图覆盖会影响共用目标目录的其它派生图，日志点名。
+   */
+  changeResources(id: string, dto: ChangeMapResourcesDto, actor: AuthenticatedUser): MapResourcesChangedDto {
+    const row = this.requireRow(id);
+    const applied: string[] = [];
+    const tmxId = dto.tmxId?.trim();
+    const previewFrom = dto.previewFrom?.trim();
+    if (!tmxId && !previewFrom) {
+      throw new BizException(BizCode.PARAM_INVALID, "tmxId 与 previewFrom 至少传一个 —— 什么都不换就不用调这个接口");
+    }
+    if (tmxId) {
+      const geometry = this.tmxSource.requireTmxId(tmxId);
+      const before = row.src_map_id || row.map_id;
+      this.maps.updateGeometry({ ...row, ...geometry });
+      if (tmxId !== before) this.maps.updateSourceMapId(id, tmxId);
+      applied.push("tmx");
+      this.logger.log(
+        `地图 ${id} 资源目录 ${before} → ${tmxId}（几何重算 ${geometry.pixel_width}x${geometry.pixel_height}，操作人 ${actor.username}；越界的刷怪区 / 碰撞盒未删除）`,
+      );
+    }
+    const targetDir = (tmxId ?? row.src_map_id) || row.map_id;
+    if (previewFrom) {
+      if (previewFrom === targetDir) {
+        throw new BizException(BizCode.PARAM_INVALID, `预览图来源 ${previewFrom} 与本图资源目录相同 —— 预览图已经就是这份，不用换`);
+      }
+      this.tmxSource.copyPreview(previewFrom, targetDir);
+      applied.push("preview");
+      this.logger.log(`地图 ${id} 预览图已从 map/${previewFrom}/preview.jpg 复制到 map/${targetDir}/preview.jpg（操作人 ${actor.username}；共用该目录的派生图会跟着变）`);
+    }
+    return { changed: true, src: this.srcOf({ ...row, src_map_id: tmxId ?? row.src_map_id }), applied };
+  }
+
+
+  /**
+   * 删除一张地图配置（#1401：只删库里这行，客户端 TMX 资源不动）
+   *
+   * 八类引用全部检查（配置四类 + 运行时三类 + 派生图），有任一非空就 409 —— 不连带删、
+   * 不留悬空：派生图还指着这张图的 TMX 目录时尤其不能删，否则派生图会变成黑屏。
+   */
+  deleteMap(id: string, actor: AuthenticatedUser): MapDeletedDto {
+    this.requireRow(id);
+    // 落地图（#1449）不是「被谁引用」，而是它自己就是建号落点：删掉的话下一个新号
+    // 只能靠 startMapId() 的回退兜住 —— 那种「删了才发现」应该在这里就挡
+    if (this.maps.isInitialMap(id)) {
+      throw BizException.conflict(
+        BizCode.MAP_IN_USE,
+        `地图 ${id} 是「新角色落地地图」，新号建号就落在这张图 —— 先在地图列表顶部把落地图换成别的安全图，再删它`,
+      );
+    }
+    const refs = this.maps.referencingOf(id);
+    if (refs.length > 0) {
+      throw BizException.conflict(
+        BizCode.MAP_IN_USE,
+        `地图 ${id} 还被 ${refs.join("、")} 引用，先清理这些配置再删（本操作只删库里的地图行，不会删除客户端的 TMX 资源）`,
+      );
+    }
+    this.maps.remove(id);
+    this.logger.log(`地图 ${id} 已删除（操作人 ${actor.username}；客户端资源未动）`);
+    return { deleted: true, id };
+  }
+
   //#region 刷怪区（#667：后台直接画）
 
   /**
@@ -862,15 +1107,16 @@ export class MapService {
     this.requireMonster(dto.monsterKey);
     this.requireNameFree(mapId, name, null);
     const box = this.requireAreaBox(mapPixel, dto);
+    this.requireSpawnCounts(dto.min ?? 0, dto.count);
 
     const created = this.spawnAreas.insert({
       map_id: mapId,
       name,
       monster_key: dto.monsterKey,
-      // #852：min 固定 0（目标是 max × 密度系数 × 人数系数，下限留 0 才降得下来）
-      min: 0,
+      // #1559：min 转正（0 = 不保底），刷新间隔缺省 30 秒
+      min: dto.min ?? 0,
       max: dto.count,
-      ...this.densityOf(dto),
+      refresh_sec: dto.refreshSec ?? 30,
       cx: box.cx,
       cy: box.cy,
       w: box.w,
@@ -888,8 +1134,8 @@ export class MapService {
    * 改一个刷怪区（整份覆盖，不是部分更新）
    *
    * 位置尺寸也允许改：画完发现框偏了一点，重画一个再删掉旧的太笨。
-   * #1219：`min` 沿用库里旧值 —— 表单没有 min 输入（#852），固定写 0 会把运营直接在
-   * 库里垫的下限抹掉（拖一下位置就把「常驻 4 只」清成 0）。新建仍然落 0。
+   * #1559：`min` / `refreshSec` 变成表单字段；老客户端不传时沿用库里的旧值
+   * （不能默认写 0 / 30 把运营配过的下限与间隔悄悄抹掉）。
    */
   updateSpawnArea(mapId: string, areaId: number, dto: SaveSpawnAreaDto, actor: AuthenticatedUser): MapSpawnAreaDto {
     const { row, mapPixel } = this.requireDrawableMap(mapId);
@@ -901,14 +1147,17 @@ export class MapService {
     this.requireMonster(dto.monsterKey);
     this.requireNameFree(mapId, name, areaId);
     const box = this.requireAreaBox(mapPixel, dto);
+    const min = dto.min ?? before.min;
+    const refreshSec = dto.refreshSec ?? before.refresh_sec;
+    this.requireSpawnCounts(min, dto.count);
 
     this.spawnAreas.update({
       ...before,
       name,
       monster_key: dto.monsterKey,
-      min: before.min,
+      min,
       max: dto.count,
-      ...this.densityOf(dto),
+      refresh_sec: refreshSec,
       cx: box.cx,
       cy: box.cy,
       w: box.w,
@@ -917,7 +1166,7 @@ export class MapService {
     });
     this.logger.log(
       `地图 ${mapId} 刷怪区 #${areaId}「${before.name}」已更新：${before.monster_key} × ${before.max} → ` +
-        `${dto.monsterKey} × ${dto.count}（by ${actor.username}）`,
+        `${dto.monsterKey} × ${min}~${dto.count} / ${refreshSec} 秒（by ${actor.username}）`,
     );
     const updated = this.spawnAreas.findById(areaId);
     if (!updated) throw new Error(`刷怪区 #${areaId} 刚更新却读不回来，库状态异常`);
@@ -962,7 +1211,7 @@ export class MapService {
     if (row.type !== MapType.NORMAL) return;
     throw new BizException(
       BizCode.MAP_SPAWN_AREA_ON_SAFE_MAP,
-      `地图 ${row.map_id}（${row.label}）是安全地图 —— 安全地图不刷怪。要在这张图上配怪，先把「类型」改成野外地图`,
+      `地图 ${row.map_id}（${row.label}）是安全地图 —— 安全地图不刷怪。要在这张图上配怪，先把「类型」改成野外 / Boss 地图`,
     );
   }
 
@@ -1017,29 +1266,15 @@ export class MapService {
   }
 
   /**
-   * 密度字段的落库形态（#852）
+   * 最少 / 最多只数（#1559）
    *
-   * 三个都可不填：空 = 1.0 / 无峰谷，等于「这一区不配密度」（目标恒等于 max，与加字段前一样）。
-   * `peakHours` 的格式在这里拦：写错了会让这一区静默退化成「无峰谷」—— 运营以为配了峰谷、
-   * 实际没生效，比直接报错难查得多。
+   * `min > max` 必须拒：检查点会永远判「不足」，每轮都补到上限 —— 运营看到的
+   * 是「配置写反了，怪却一直在刷」，比报错更难查。
    */
-  private densityOf(dto: SaveSpawnAreaDto): {
-    density_peak: number | null;
-    density_off: number | null;
-    peak_hours: string | null;
-  } {
-    const peakHours = dto.peakHours?.trim() ?? "";
-    if (peakHours !== "" && !SPAWN_AREA_LIMITS.peakHours.test(peakHours)) {
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `高峰时段写法不对（${peakHours}），应为 19:00-23:00 这种（支持跨零点 22:00-02:00），留空表示没有峰谷`,
-      );
+  private requireSpawnCounts(min: number, max: number): void {
+    if (min > max) {
+      throw new BizException(BizCode.PARAM_INVALID, `最少只数（${min}）不能大于最多只数（${max}）`);
     }
-    return {
-      density_peak: dto.densityPeak ?? null,
-      density_off: dto.densityOff ?? null,
-      peak_hours: peakHours === "" ? null : peakHours,
-    };
   }
 
   /** 取一个刷怪区，且必须属于路径里那张图（防止拿 A 图的 areaId 去改 B 图） */
@@ -1060,11 +1295,7 @@ export class MapService {
       monsterLabel: this.monsterLabelOf(area.monster_key),
       min: area.min,
       max: area.max,
-      densityPeak: area.density_peak,
-      densityOff: area.density_off,
-      peakHours: area.peak_hours,
-      // 此刻目标几只：与 tick 同一份公式、同一个人数（查看这张管理页的人不在图里，按 1 人算）
-      targetNow: spawnTargetOf(area, 1, Date.now()),
+      refreshSec: area.refresh_sec,
       cx: area.cx,
       cy: area.cy,
       w: area.w,
@@ -1246,6 +1477,232 @@ export class MapService {
     return { x: row.revive_cx, y: row.revive_cy };
   }
 
+  /**
+   * 下发客户端用的一条传送点（#1502）：把模板的外观摊平进来
+   *
+   * 模板找不到（正常路径删不掉 —— 还有放置引用时删会 409 `TELEPORT_IN_USE`；只有手改库
+   * 才会出现）返回 `null`：宁可少画一个门，也不下发一条「素材去哪了」的空行 ——
+   * 客户端拿到 `src = ""` 只会静默不画，查起来反而不如在快照里就没有这一条。
+   *
+   * `back` 是目标图里「通向本图」的那扇门（#1587）：`toX / toY` 由它派生，
+   * 客户端字段名不变，拿到的永远是「从那扇门进来站哪」。
+   */
+  private configTeleportDtoOf(
+    placement: MapTeleportRow,
+    template: TeleportRow | undefined,
+    back: MapTeleportRow | null,
+  ): MapConfigTeleportDto | null {
+    if (!template) return null;
+    const landing = this.landingOf(placement.to_map_id, back);
+    return {
+      id: placement.id,
+      teleportId: placement.teleport_id,
+      label: placement.label,
+      x: placement.x,
+      y: placement.y,
+      toMapId: placement.to_map_id,
+      toX: landing.x,
+      toY: landing.y,
+      src: template.src,
+      effect: template.effect,
+      scaleX: template.scale_x,
+      scaleY: template.scale_y,
+      posX: template.pos_x,
+      posY: template.pos_y,
+    };
+  }
+
+  //#region 传送点放置（#1472：模板是「外观」，这里才是「哪张图的哪一点通向哪里」）
+
+  /**
+   * 在地图上放一扇门
+   *
+   * 五道校验：图有几何 / 模板存在 / 目标图存在 / 入口在图内 / **这对图之间还没有门**。
+   * 「同一套模板在这张图摆几个」不拦 —— 主城南门北门用同一套素材是常态；
+   * 但「一对图两扇门」要拦（#1587）：落点靠反查唯一那一扇，多了就没法确定落哪。
+   */
+  createMapTeleport(mapId: string, dto: CreateMapTeleportDto, actor: AuthenticatedUser): MapTeleportDto {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    const template = this.requireTeleportTemplate(dto.teleportId);
+    const point = this.requirePointInBounds(mapPixel, { cx: dto.x, cy: dto.y }, "传送点");
+    this.requirePairFree(mapId, dto.toMapId, null);
+    const stand = this.standOf(mapPixel, point, dto, null);
+
+    const created = this.mapTeleports.insert({
+      map_id: mapId,
+      teleport_id: template.id,
+      // 显示名缺省跟模板名走；放置名是独立文案（改模板名不会回头覆盖它）
+      label: (dto.label ?? "").trim() || template.label,
+      x: point.cx,
+      y: point.cy,
+      to_map_id: dto.toMapId,
+      land_x: stand.cx,
+      land_y: stand.cy,
+      updated_at: Date.now(),
+    });
+    this.logger.log(
+      `地图 ${mapId} 新增传送点 #${created.id}：模板 ${template.id}（${template.label}）` +
+        ` @ (${point.cx}, ${point.cy}) → ${dto.toMapId}，进门站位 (${stand.cx}, ${stand.cy})（by ${actor.username}）`,
+    );
+    return this.teleportDtoOf(created, mapPixel, this.mapTeleports.findByPair(dto.toMapId, mapId));
+  }
+
+  /**
+   * 改一处传送点（整份覆盖）
+   *
+   * 换模板、改显示名、挪位置、换目标图、拖进门站位都是同一次动作 —— 画布上拖动走的也是它。
+   */
+  updateMapTeleport(
+    mapId: string,
+    teleportRowId: number,
+    dto: UpdateMapTeleportDto,
+    actor: AuthenticatedUser,
+  ): MapTeleportDto {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    const before = this.requireMapTeleport(mapId, teleportRowId);
+    const template = this.requireTeleportTemplate(dto.teleportId ?? before.teleport_id);
+    const toMapId = dto.toMapId ?? before.to_map_id;
+    this.requirePairFree(mapId, toMapId, before.id);
+    const point = this.requirePointInBounds(mapPixel, { cx: dto.x ?? before.x, cy: dto.y ?? before.y }, "传送点");
+    // 没传站位就保持原值：门挪了位置不自动带着站位走（运营拖过的手感不能被一次改名冲掉）
+    const stand = this.standOf(mapPixel, point, dto, { cx: before.land_x, cy: before.land_y });
+
+    this.mapTeleports.update({
+      ...before,
+      teleport_id: template.id,
+      // 显示名清空 → 回落模板名（不留一条「没有名字」的放置）
+      label: (dto.label ?? before.label).trim() || template.label,
+      x: point.cx,
+      y: point.cy,
+      to_map_id: toMapId,
+      land_x: stand.cx,
+      land_y: stand.cy,
+      updated_at: Date.now(),
+    });
+    this.logger.log(
+      `地图 ${mapId} 传送点 #${teleportRowId} 已更新 → ${toMapId}，进门站位 (${stand.cx}, ${stand.cy})（by ${actor.username}）`,
+    );
+    const updated = this.mapTeleports.findById(teleportRowId);
+    if (!updated) throw new Error(`传送点 #${teleportRowId} 刚更新却读不回来，库状态异常`);
+    return this.teleportDtoOf(updated, mapPixel, this.mapTeleports.findByPair(toMapId, mapId));
+  }
+
+  /** 删一处传送点（客户端下次进图就没有这个圈了；已经在图里的人要换图才生效） */
+  deleteMapTeleport(mapId: string, teleportRowId: number, actor: AuthenticatedUser): RemoveMapTeleportResultDto {
+    const before = this.requireMapTeleport(mapId, teleportRowId);
+    this.mapTeleports.remove(teleportRowId);
+    this.logger.log(`地图 ${mapId} 传送点 #${teleportRowId}（${before.label}）已删除（by ${actor.username}）`);
+    return { id: teleportRowId, removed: 1 };
+  }
+
+  /**
+   * 放置行 → DTO（越界结论与读接口同源：`pointInBounds` 是唯一判据）
+   *
+   * 写入时入口已经被 `requirePointInBounds` 挡过，所以新写的行必然在图内；这里再判一次是为了
+   * **存量行**：换 TMX 换到更小的图之后，老坐标会落到图外 —— 与 NPC 点位同一个处理（画布画红虚线 + 徽标计数）。
+   * 进门站位同理（`standInBounds`）。
+   */
+  private teleportDtoOf(row: MapTeleportRow, mapPixel: MapPixelSize, back: MapTeleportRow | null): MapTeleportDto {
+    const dto = MapTeleportDto.from(row);
+    dto.inBounds = pointInBounds({ cx: row.x, cy: row.y }, mapPixel);
+    dto.standInBounds = pointInBounds({ cx: row.land_x, cy: row.land_y }, mapPixel);
+    const landing = this.landingOf(row.to_map_id, back);
+    dto.toX = landing.x;
+    dto.toY = landing.y;
+    dto.landingFrom = landing.from;
+    dto.backTeleportId = back ? back.id : null;
+    return dto;
+  }
+
+  /**
+   * 落点从哪来（#1587）：目标图那扇回程门的进门站位 → 目标图复活点 → 图心
+   *
+   * 单边先建（对面还没门）时 `back` 为 null：落点退到复活点，运营在列表里能看到
+   * 「缺回程门」的标；连复活点都没设的图（新导入）才退图心 —— 三级都不改任何存量行为，
+   * 只是把「没有回程门」这件事从「落点乱填」变成「有明确兜底 + 有提示」。
+   */
+  private landingOf(
+    toMapId: string,
+    back: MapTeleportRow | null,
+  ): { x: number; y: number; from: "pair" | "revive" | "center" } {
+    if (back) return { x: back.land_x, y: back.land_y, from: "pair" };
+    const target = this.maps.getById(toMapId);
+    if (target && target.revive_cx !== null && target.revive_cy !== null) {
+      return { x: target.revive_cx, y: target.revive_cy, from: "revive" };
+    }
+    const box = target ? this.sizeOf(target) : EMPTY_MAP_PIXEL_SIZE;
+    return { x: box.width / 2, y: -box.height / 2, from: "center" };
+  }
+
+  /**
+   * 取 / 校验进门站位
+   *
+   * - 请求里 x 与 y 都给 → 按本图边界校验（与入口同一口径）；
+   * - 都没给 → 新建按门位置给默认值，编辑保持原值（`fallback`）；
+   * - 只给一个 → 视为「没给」：半个坐标没有意义，按默认值走，避免落成一个 (x, 0) 的怪点。
+   */
+  private standOf(
+    mapPixel: MapPixelSize,
+    point: { cx: number; cy: number },
+    dto: { landX?: number; landY?: number },
+    fallback: { cx: number; cy: number } | null,
+  ): { cx: number; cy: number } {
+    if (dto.landX !== undefined && dto.landY !== undefined) {
+      return this.requirePointInBounds(mapPixel, { cx: dto.landX, cy: dto.landY }, "进门站位");
+    }
+    return fallback ?? this.defaultStand(mapPixel, point);
+  }
+
+  /**
+   * 默认进门站位：门下方 `TELEPORT_STAND_OFFSET`，放不下就翻到门后
+   *
+   * 门脚下正中有 100×60 的挡位盒（从脚底往上 60），角色落在那里会被物理推开 ——
+   * 所以默认值一定站在盒子外，运营再按实际地形拖。
+   */
+  private defaultStand(mapPixel: MapPixelSize, point: { cx: number; cy: number }): { cx: number; cy: number } {
+    const down = round2(point.cy - TELEPORT_STAND_OFFSET);
+    if (down >= -mapPixel.height) return { cx: point.cx, cy: down };
+    const up = round2(point.cy + TELEPORT_STAND_BACK_OFFSET);
+    if (up <= 0) return { cx: point.cx, cy: up };
+    return { cx: point.cx, cy: point.cy };
+  }
+
+  /** 这对图之间还没放过门（#1587：一对图只允许一扇，落点才能反查唯一） */
+  private requirePairFree(mapId: string, toMapId: string, selfId: number | null): void {
+    const existing = this.mapTeleports.findByPair(mapId, toMapId);
+    if (!existing || existing.id === selfId) return;
+    throw new BizException(
+      BizCode.PARAM_INVALID,
+      `${mapId} 已经有一扇通向 ${toMapId} 的门（#${existing.id}「${existing.label}」）—— ` +
+        `一对地图之间只放一扇，落点才能唯一对上；要换位置就改那一扇`,
+    );
+  }
+
+  /** 模板必须在 teleports 表里（#1472：先建模板，再摆到图上） */
+  private requireTeleportTemplate(id: number): TeleportRow {
+    const template = this.teleports.findByKey(id);
+    if (!template) {
+      throw BizException.notFound(
+        BizCode.TELEPORT_NOT_FOUND,
+        `传送点模板 ${id} 不存在 —— 先去「传送点管理」建一个，再摆到图上`,
+      );
+    }
+    return template;
+  }
+
+  /**
+   * 取一处放置，且必须属于路径里那张图（防止拿 A 图的 id 去改 B 图）
+   */
+  private requireMapTeleport(mapId: string, teleportRowId: number): MapTeleportRow {
+    const row = this.mapTeleports.findById(teleportRowId);
+    if (!row || row.map_id !== mapId) {
+      throw BizException.notFound(BizCode.MAP_TELEPORT_NOT_FOUND, `地图 ${mapId} 没有传送点 #${teleportRowId}`);
+    }
+    return row;
+  }
+
+  //#endregion
+
   //#endregion
 
   //#region 碰撞盒（#676：碰撞区域从 TMX 搬到后台）
@@ -1270,6 +1727,48 @@ export class MapService {
       `地图 ${mapId} 新增碰撞多边形 #${created.id}：${points.length} 个顶点（by ${actor.username}）`,
     );
     return this.collisionDtoOf(created, mapPixel);
+  }
+
+  /**
+   * 批量新建碰撞多边形（#1560：一张 TMX 复用的多张图共用同一套碰撞）
+   *
+   * 管理端「碰撞盒」清单里的**粘贴**走它 —— 复制一次，粘到多张复用同一份 TMX 的图。
+   *
+   * **先全部校验再动库**（不是边插边校验）：校验是纯计算，一块不合法就直接拒，
+   * 事务里只剩「清空 + 插入」这种不会半路失败的动作。文案带「第 k 块」，几百块里能直接
+   * 定位是哪一块坏了 —— 只说「有个多边形自交」等于没说。
+   *
+   * `mode=replace` 的清空与插入在**同一个事务**里：否则「删完再插失败」会把这张图的碰撞删空。
+   */
+  createCollisions(mapId: string, dto: CreateMapCollisionsDto, actor: AuthenticatedUser): CreateMapCollisionsResultDto {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    if (dto.polygons.length === 0) {
+      throw new BizException(BizCode.PARAM_INVALID, "粘贴的碰撞多边形是空的：至少要有一块");
+    }
+    const polygons = dto.polygons.map((item, index) => {
+      try {
+        return this.requirePolygon(item);
+      } catch (error) {
+        if (error instanceof BizException) {
+          throw new BizException(BizCode.PARAM_INVALID, `第 ${index + 1} 块：${error.message}`);
+        }
+        throw error;
+      }
+    });
+    const mode = dto.mode ?? "append";
+    const now = Date.now();
+    const { created, replaced } = this.collisions.transaction(() => {
+      const removed = mode === "replace" ? this.collisions.removeByMap(mapId) : 0;
+      const rows = polygons.map((points) =>
+        this.collisions.insert({ map_id: mapId, points: polygonPointsJson(points), updated_at: now }),
+      );
+      return { created: rows, replaced: removed };
+    });
+    this.logger.log(
+      `地图 ${mapId} 批量新建碰撞多边形 ${created.length} 块` +
+        `${mode === "replace" ? `（先清空 ${replaced} 块）` : ""}（by ${actor.username}）`,
+    );
+    return { created: created.map((row) => this.collisionDtoOf(row, mapPixel)), replaced };
   }
 
   /**
@@ -1386,8 +1885,16 @@ export class MapService {
     return row;
   }
 
-  /** 资源路径（约定：`resources/map/<id>/<id>.tmx`；客户端按同一规则拼，服务端只回显） */
-  private srcOf(id: string): string {
+  /**
+   * 资源路径（#1401 起以来源地图为准）
+   *
+   * 出厂图 `src_map_id` 为空 → 仍按 `map/<id>/<id>`，与改动前逐字一致；
+   * 派生图指向来源图的 TMX 目录 → `map/<来源id>/<来源id>`，客户端按这个字段加载，
+   * 而不是拿自己的 id 去拼一个不存在的目录（会黑屏）。来源若也是派生图，新增时已经
+   * 展平到最初的 TMX 目录，这里不会链式解析。
+   */
+  private srcOf(row: MapRow): string {
+    const id = row.src_map_id || row.map_id;
     return `map/${id}/${id}`;
   }
 
@@ -1479,7 +1986,7 @@ export class MapService {
     dto.type = row.type;
     dto.typeLabel = MAP_TYPE_LABELS[row.type as MapTypeValue] ?? row.type;
     dto.level = row.level;
-    dto.src = this.srcOf(id);
+    dto.src = this.srcOf(row);
     dto.cols = size.cols;
     dto.rows = size.rows;
     dto.tileWidth = size.tileWidth;
@@ -1492,6 +1999,7 @@ export class MapService {
     dto.collisionCount = collisionCount;
     dto.spawnAreaCount = spawnAreaCount;
     dto.worldMonsterCount = worldMonsterCount;
+    dto.isInitial = row.is_initial === 1;
     return dto;
   }
 
@@ -1548,6 +2056,13 @@ export class MapService {
         note: "在地图页上点放 / 拖动（#672 起归后台）；客户端进游戏按快照摆节点。改动下次进游戏生效。",
       },
       {
+        section: "teleports",
+        label: "传送点（服务端整理后）",
+        origin: "db",
+        ref: "map_teleports 表",
+        note: "在地图页上点放（#1472）；外观（素材 / 光效 / 缩放）取自「传送点管理」的模板（teleports 表）。这里配「本图哪一点通向哪张图」，以及这扇门的**进门站位**（从别处进来站哪，#1587）；落点不在这里配 —— A→B 的落点恒等于 B 图那扇回程门的进门站位。客户端下次进图生效。",
+      },
+      {
         section: "revivePoint",
         label: "复活点（服务端整理后）",
         origin: "db",
@@ -1573,6 +2088,16 @@ export class MapService {
  */
 function round2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * 「一对图」在 Map 里的键（#1587）
+ *
+ * `map_id` 与 `to_map_id` 都是运营可填的字符串，用 `\u0000` 分隔而不是 `|` 或 `:` ——
+ * 那两个字符本身可能在 id 里出现（`00000`、`dungeon:1`），拼出来的键会撞。
+ */
+function pairKey(mapId: string, toMapId: string): string {
+  return `${mapId}\u0000${toMapId}`;
 }
 
 /**

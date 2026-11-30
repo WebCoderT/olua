@@ -1,13 +1,12 @@
 import { Role } from "../../../entities/Role";
 import type { CombatKillReward, RoleAuthorityUpdate } from "../../utils/net/CombatChannel";
-import GameUiHelper from "../../helpers/GameUiHelper";
-import LayerManager from "../LayerManager";
 import SoundManager from "../SoundManager";
 import RoleUIManager from "../RoleUIManager";
 import { BagOrigin, BAG_ORIGIN_TEXT_MAX } from "../../../types/good";
 import { withBagMeta } from "../../../configs/items";
 import { attrAllocationFrom } from "./shared";
 import RoleCache from "./role-cache";
+import { playLevelUpShow } from "./level-up-show";
 import FashionService from "./fashion-service";
 import { updateRoleUi } from "./ui-bridge";
 
@@ -37,11 +36,8 @@ export default class BattleApplier {
       // 顶到当前上限做即时演出，帧到达时以服务端值为准
       role.hp = role.maxHp;
       role.mp = role.maxMp;
-      // 播放升级特效（#594：服务端可关 —— 关了不建节点）
-      const upgradeEffect = GameUiHelper.createUpgradeEffect();
-      if (upgradeEffect) LayerManager.addToUILayer(upgradeEffect);
-      // 升级音效（#683）：与特效同一处触发 —— `leveledUp` 是服务端判的，客户端不自己算
-      void SoundManager.play("level_up");
+      // 升级演出（#594 特效 / #683 音效）：走统一入口，`leveledUp` 是服务端判的，客户端不自己算
+      playLevelUpShow();
     }
     // 保存并刷新（revision 已与服务端对齐，下一次落盘不会撞乐观锁）
     RoleCache.updateOnlineRole(role);
@@ -70,10 +66,9 @@ export default class BattleApplier {
     role.revision = gain.revision;
     if (gain.leveledUp) {
       // 属性不本地重算（#541 服务端权威）：权威值由 roleUpdate 帧带回，也不补满血蓝（见方法注释）
-      const upgradeEffect = GameUiHelper.createUpgradeEffect();
-      if (upgradeEffect) LayerManager.addToUILayer(upgradeEffect);
-      // 升级音效（#683）：队友杀怪我升级，与自己杀怪同一个声音（玩家视角都是「我升级了」）
-      void SoundManager.play("level_up");
+      // 升级演出（#594 特效 / #683 音效）：队友杀怪我升级，与自己杀怪同一个入口
+      // （玩家视角都是「我升级了」，四条路径的表现必须一样）
+      playLevelUpShow();
     }
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
@@ -133,12 +128,22 @@ export default class BattleApplier {
     // 成长线阶位（#551）：运营在后台改了称号 / 战魂 / 军衔，不重进也要看得见。
     // 三者的外显方式不同，所以先记下「哪一项真的变了」：
     // - 军衔 = 头顶那行红字，`updateUi` → `updateRoleData` → `updateHead` 会带出来；
-    // - 称号 / 战魂 = 按角色数据**重建动画**，重建一次就闪一下，只在变了时才调
-    const titleChanged = update.title !== undefined && update.title !== role.title;
-    const soulChanged = update.soulOfWar !== undefined && update.soulOfWar !== role.soulOfWar;
+    // - 称号 / 战魂 = 按角色数据**重建动画**，重建一次就闪一下，只在变了时才调。
+    // #1406 起「变了」还要看双槽位：外显读佩戴槽（titleWorn / soulWorn），进度只管升级链。
+    const titleChanged =
+      (update.title !== undefined && update.title !== role.title) ||
+      (update.titleWorn !== undefined && update.titleWorn !== role.titleWorn);
+    const soulChanged =
+      (update.soulOfWar !== undefined && update.soulOfWar !== role.soulOfWar) ||
+      (update.soulWorn !== undefined && update.soulWorn !== role.soulWorn);
     if (update.title !== undefined) role.title = update.title;
     if (update.soulOfWar !== undefined) role.soulOfWar = update.soulOfWar;
     if (update.rank !== undefined) role.rank = update.rank;
+    // 双槽位（#1406）：帧带回就进本地档（老服务端不带这些键时保持本地值 = 回落兜底）
+    if (typeof update.titleWorn === "number") role.titleWorn = Math.max(0, Math.floor(update.titleWorn));
+    if (typeof update.titleEffective === "number") role.titleEffective = Math.max(0, Math.floor(update.titleEffective));
+    if (typeof update.soulWorn === "number") role.soulWorn = Math.max(0, Math.floor(update.soulWorn));
+    if (typeof update.soulEffective === "number") role.soulEffective = Math.max(0, Math.floor(update.soulEffective));
     // 技能点（#828）：升级在实时进程结算，帧带回的就是最新余额。技能**等级**不在帧里 ——
     // 它只会被 HTTP 的升级接口改（应答里整份 data 带回来），帧再带一份就是两个来源
     if (typeof update.skillPoints === "number") role.skillPoints = Math.max(0, Math.floor(update.skillPoints));
@@ -199,8 +204,10 @@ export default class BattleApplier {
     role.revision = revision;
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
-    // 背包弹窗开着时实时跟上（updateUi 只刷信息栏/底栏/血条，不含背包）；弹窗没开时是 no-op
-    if (placed.length) RoleUIManager.refreshBag();
+    // 背包弹窗开着时实时跟上（updateUi 只刷信息栏/底栏/血条，不含背包）；弹窗没开时是 no-op。
+    // 合帧刷新（#1385）：全屏拾取下同一拍会涌进几十条 picked，逐条 refreshBag 是几十次
+    // 整包 UI 重建 —— 数据已同步落账，只把 UI 重建合并到下一拍一次
+    if (placed.length) RoleUIManager.scheduleBagRefresh();
   }
 
   /**

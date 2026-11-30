@@ -9,7 +9,6 @@
 import { Color, Graphics, Mask, Node, Size, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import LayerManager from "../../core/LayerManager";
-import { T } from "../../../configs/hudLayout";
 
 /**
  * 路线指示线样式（点状线）
@@ -76,29 +75,6 @@ export function drawSmallMapDots(graphics: Graphics, dots: SmallMapDot[]) {
   }
 
   /**
-   * 小地图内容区的径向底色 + 22px 网格（稿 `.map-view` 的 background + .grid）
-   *
-   * Graphics 没有径向渐变：外圈整块 rect（最暗）+ 两层同心圆（逐层提亮）近似；
-   * 网格线是稿 `repeating-linear-gradient` 22px 一道的等价画法（金线 alpha 在配置里已折算）
-   */
-export function createSmallMapBackdrop(name: string, position: Vec2, size: Size, spec: {
-    outer: Color; mid: Color; midRadius: number; inner: Color; innerRadius: number;
-  }) {
-    const node = UiHelper.createNode(name, position, size);
-    const g = node.addComponent(Graphics);
-    g.fillColor = spec.outer;
-    g.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, T.radius.r2);
-    g.fill();
-    g.fillColor = spec.mid;
-    g.circle(0, 0, spec.midRadius);
-    g.fill();
-    g.fillColor = spec.inner;
-    g.circle(0, 0, spec.innerRadius);
-    g.fill();
-    return node;
-  }
-
-  /**
    * 小地图内容区的 22px 网格（稿 `.map-view .grid`）
    *
    * 单独一层、**画在底图之上**：稿里网格在 .terrain 之下（地形只是稀疏折线），客户端底图是满幅
@@ -120,51 +96,6 @@ export function createSmallMapGrid(name: string, position: Vec2, size: Size, spe
       g.lineTo(size.width / 2, y);
     }
     g.stroke();
-    return node;
-  }
-
-  /** 小地图压暗薄纱（稿地形底是近黑；实拍底图半透明贴上去仍偏亮，再压一层才到稿的调子） */
-export function createSmallMapScrim(name: string, position: Vec2, size: Size, color: Color) {
-    const node = UiHelper.createNode(name, position, size);
-    const g = node.addComponent(Graphics);
-    g.fillColor = color;
-    g.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, T.radius.r2);
-    g.fill();
-    return node;
-  }
-
-  /**
-   * 小地图内容区的内暗角（稿 `.map-view .vign` 的 `inset 0 0 26px rgba(0,0,0,.75)`）
-   *
-   * Graphics 没有内阴影：从边缘向内画 steps 圈逐层减淡的描边近似（每层 width px，
-   * alpha 线性衰减到 0），叠出来的观感与 CSS inset shadow 相当
-   */
-export function createSmallMapVignette(name: string, position: Vec2, size: Size, spec: { steps: number; width: number; color: Color }) {
-    const node = UiHelper.createNode(name, position, size);
-    const g = node.addComponent(Graphics);
-    // 四条边各画 steps 条实心窄条，alpha 由外向内线性衰减 → 观感接近 CSS inset shadow；
-    // 用描边圆角矩形叠会留下可见的同心底纹（第一版踩过）
-    const left = -size.width / 2;
-    const bottom = -size.height / 2;
-    for (let i = 0; i < spec.steps; i++) {
-      const inset = i * spec.width;
-      const color = spec.color.clone();
-      color.a = Math.round((spec.color.a * (spec.steps - i)) / spec.steps);
-      g.fillColor = color;
-      // 上 / 下（整幅宽）
-      g.rect(left + inset, bottom + size.height - inset - spec.width, size.width - inset * 2, spec.width);
-      g.fill();
-      g.rect(left + inset, bottom + inset, size.width - inset * 2, spec.width);
-      g.fill();
-      // 左 / 右（跳过上下条占掉的高度，否则四角会叠成明显的三角形）
-      const sideY = bottom + inset + spec.width;
-      const sideH = size.height - (inset + spec.width) * 2;
-      if (sideH <= 0) continue;
-      g.rect(left + inset, sideY, spec.width, sideH);
-      g.fill();
-      g.rect(left + size.width - inset - spec.width, sideY, spec.width, sideH);
-      g.fill();
-    }
     return node;
   }
 
@@ -210,11 +141,13 @@ export function drawRouteLine(graphics: Graphics, points: Vec2[], style: RouteLi
         for (let offset = carried; offset <= length; offset += gap) {
           const ratio = offset / length;
           graphics.circle(from.x + dx * ratio, from.y + dy * ratio, radius);
-          graphics.fill();
         }
         // 段末距本段最后一个点的余量 → 折算成下一段从段首起多远放点
         carried = gap - ((length - carried) % gap);
       }
+      // #1352：所有圆点一次 fill（圆点各自带 moveTo 不会连成多边形）——
+      // 大图整幅路线 270+ 个点逐点 fill 是 30 次重绘/秒 × 270 次提交，批量后一次提交
+      graphics.fill();
     }
     // 终点圆点：比途中的点大一圈，标出目的地
     const end = points[points.length - 1];

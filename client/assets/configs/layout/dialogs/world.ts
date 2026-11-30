@@ -53,6 +53,31 @@ export const mapTeleportDialogLayout = {
   },
 };
 
+/**
+ * 大陆传送官 prefab 的运行时契约（#1582 批 2b）
+ *
+ * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`（`MapTeleportBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**——单测按它解析 prefab，组件按名字在克隆出来的地图格里取按钮与等级行。
+ */
+export const mapTeleportDialogPrefab = {
+  name: "MapTeleportDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 内容示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    scroll: "map_teleport_scroll",
+    content: "map_teleport_content",
+    /** 模板区（整块 inactive）：分组标题 / 网格 / 地图格 */
+    templates: "map_templates",
+    groupTitle: "map_group_title",
+    grid: "map_grid",
+    cell: "map_cell",
+    /** 地图格内的按钮与等级行（克隆后按名字取） */
+    button: "map_button",
+    level: "map_level",
+  },
+};
+
 //#endregion
 
 //#region 小地图弹窗（当前地图的整图预览）
@@ -66,30 +91,120 @@ export const mapPreviewDialogLayout = {
   /** 标题兜底文案（正常显示当前地图名，见 SmallMap 传入） */
   title: "小地图",
   /**
-   * 预览区：地图 preview.jpg 整图铺满；点击按比例换算成世界坐标（左键寻路 / 右键传送）
+   * 预览区：地图 preview.jpg **按图自身比例**等比缩放后居中放进这块最大框
    *
-   * 稿 19-map 的 `.mview`：内容宽 680、高 330，顶边 205（头部下沿）→ 中心 40、底 -125。
-   * 点击换算按**这个尺寸**的比例走，改尺寸不用动代码。
+   * 这是**最大框**而不是最终尺寸：每张图的 preview.jpg 比例不同（例 512×392 ≈ 1.31、
+   * 超宽图 4:1），铺满固定框必然横拉竖压。最终尺寸 = `fitContain(图宽, 图高, maxSize)`
+   * （见 `ui/utils/layout/fit`）；点击换算 / 点位 / 路线 / 标记都按**实际尺寸**走。
+   *
+   * 框的取值（#1494 用户截图反馈「地图宽度没显示满」）：弹窗 720×520，头部下沿 +205、
+   * 页脚分隔线 -236，中间可用 420 高 —— 稿 19-map 只给了 680×330，图缩到 433×330 后
+   * 下方空一大片、横向只占 64%。改成吃满可用区（680×420，中心 -10）后，等比缩放必然
+   * **横向或竖向至少顶满一侧**：1.31 的出生城图 → 548×420（顶满高），超宽图则顶满宽，
+   * 仍然不裁切、不拉伸。
+   *
+   * 这一块同时是**缩放视口**的尺寸（`map_viewport`，Mask 按它裁剪）：放大后的图溢出的部分
+   * 被裁掉，不会盖到标题栏/页脚（#1506）。
    */
-  preview: { name: "map_preview", position: new Vec2(0, 40), size: new Size(680, 330) },
-  /** 操作提示（稿的 `.hint` 叠在预览区底部内侧的渐变带上） */
-  hint: { text: "左键点击自动寻路，右键点击直接传送", position: new Vec2(0, -108), size: new Size(660, 20), fontSize: T.fontSize.f11, color: T.gold[4] },
+  preview: { name: "map_preview", position: new Vec2(0, -10), maxSize: new Size(680, 420) },
+  /**
+   * 视图缩放（#1506 用户要求「可以自由放大缩小拖拽地图」）
+   *
+   * 下限 1 = `fitContain` 后的初始视图（图本来就已经至少铺满一侧，再缩小只会露出空白）；
+   * 上限 4 足够把出生城广场那簇 NPC 拉开到名字互不重叠。`step` 是滚轮一格的比例增量
+   * （乘以当前 zoom，越放大手感越粗），缩放以**指针位置**为锚（缩放前后指针下的地图点不动）。
+   *
+   * 放大后叠加物（白点/红点/名字）**逆缩放**保持屏幕尺寸恒定 —— 只有底图变大，
+   * 点距因此拉开，这才是「不用再怕名字密」的根据（见 MapPreviewDialog.buildMarkers）。
+   */
+  zoom: { min: 1, max: 4, step: 0.15 },
+  /**
+   * 操作提示（稿的 `.hint` 叠在预览图底部内侧）
+   *
+   * 位置不再写死 y：图高随比例变（420 顶满高 / 超宽图更矮），`inset` 是**提示行中心离
+   * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
+   */
+  hint: {
+    text: "左键寻路 · 右键传送 · 滚轮缩放 · 拖拽移动",
+    inset: 16,
+    size: new Size(660, 20),
+    fontSize: T.fontSize.f11,
+    color: T.gold[4],
+  },
   /**
    * 预览图上的静态文字标记（开窗时按配置快照的点位 / 区域建一次，随预览图一起移动/缩放）
    * 三类标记：NPC 白点 + 点上方紧挨着的名称、刷怪区中心的怪物名称
    */
   marker: {
-    /** 名称文字框尺寸（宽 × 高；宽给足避免名称被截断，各标记居中显示） */
-    labelSize: new Size(140, 16),
-    /** NPC 白点半径（像素） */
+    /**
+     * NPC 名称文案模板（#1489：用户 2026-11-30 改口，推翻 #1453「统一叫传送官」的口径）
+     *
+     * `{name}` 换成 `npcs` 表的 `label` —— 小地图弹窗上每个 NPC 显示**自己的真名**
+     * （图 0：大陆传送官 / 任务使者·壹 / 守灯长老·苍梧 / 仓库管理员），
+     * 与世界场景头顶同一来源（`createNpcNode` 也是 `npc.label`）。
+     * 名字**贴白点正上方居中**，一个点一个名字，不做避让排版（#1506 用户定：名字缩小 +
+     * 地图可放大，点距拉开就自然不挤了 —— #1494 的「两列引线」因此退役）。
+     * 模板用 split/join 替换（label 里若出现 `$` 不会被 `String.replace` 当替换模式）。
+     */
+    npcLabelFormat: "{name}",
+    /** 名称文字框尺寸上限（宽按字数收窄、只作上限 —— 「BOSS地图1号」9 字 × 12 ≈ 108） */
+    labelSize: new Size(160, 18),
+    /** NPC 白点半径（像素；屏幕上恒定 —— 随 zoom 逆缩放，见 MapPreviewDialog.buildMarkers） */
     npcDotRadius: 3,
     /** NPC 白点颜色 */
     npcDotColor: Color.WHITE,
-    /** NPC 名称文字颜色与字号 */
-    npcLabelColor: T.text[1],
+    /**
+     * NPC 名称文字颜色与字号（#1506 用户要求「字号缩小」：16 → 12）
+     *
+     * 字号是**屏幕口径**：放大后标签逆缩放（`scale = 1/zoom`），所以放大地图不会把字吹大，
+     * 只是点距拉开 —— 这正是「不用怕名字密」的来源。
+     */
+    npcLabelColor: T.ember[2],
     npcLabelFontSize: 12,
+    /**
+     * NPC 名称描边（预览底图有亮有暗：红字贴亮石板上会糊、贴暗地上会闷，
+     * 加深色描边后任何底图都读得清 —— 同 tipsLayout.outline 的口径）
+     */
+    npcLabelOutline: { width: 2, color: T.surface[0] },
     /** NPC 名称与白点的间距（像素：文字底边到白点边缘的距离） */
     npcLabelGap: 2,
+    /**
+     * 传送点标记（#1541 用户口径：「绿的文字和白色的点」）
+     *
+     * 与 NPC 白点**同一套几何**（点半径 / 名字贴点正上方 / 逆缩放 / 深色描边，见 `buildMarkers`
+     * 里共用的那段），只有颜色不同：NPC 名字是朱红（`npcLabelColor`），门是绿（`T.jade`）——
+     * 一眼分得清「哪个能换图」。白点仍用白色，与角色黑点 / 怪物红点区分开。
+     */
+    teleportDotRadius: 3,
+    teleportDotColor: Color.WHITE,
+    /** 门名字的颜色（绿）与字号（与 NPC 名字同字号；屏幕口径，放大地图不会把字吹大） */
+    teleportLabelColor: T.jade,
+    teleportLabelFontSize: 12,
+    /**
+     * 放置行没填显示名时的兜底文案（`{id}` 换成放置行 id）
+     *
+     * 放这里而不是写在 UI 里：文案硬编码会被 `audit-config-leak` 拦（中文文案要能查、能改）；
+     * 带 id 是为了运营在图上认出「哪个空名字的门」。
+     */
+    teleportFallbackName: "传送点 {id}",
+    /**
+     * 点击命中半径（**屏幕像素**，#1541）
+     *
+     * 点在白点周围这么近就算「点的是这扇门」，不再按点地寻路。取 12 = 白点半径的 4 倍：
+     * 手指点得中，又不至于把门口一小片地面全变成「点不动」。放大后标记逆缩放，
+     * 命中半径也按 `1/zoom` 折算（见 `pickTeleportMark`）—— 屏幕上永远是这 12px。
+     */
+    teleportHitRadius: 12,
+    /**
+     * 走近判定距离（**世界像素**，#1541）：角色离门脚下 ≤ 它，点门直接换图；
+     * 否则先自动走过去，进入这个圈再换（与 NPC 点击交互同一条 `requestMoveToNear` 路径）。
+     *
+     * 120 与 `MapObjectSpawner.POINT_INTERACT_RADIUS` 同值（世界场景点门 #1552 读那一份）：
+     * 门有 100×60 的挡位（#1545，与 NPC 同款），角色最近只能贴到盒子边上 —— 盒半对角约 58px，
+     * 120 仍然留了一半余量，所以「自动走过去」必能进圈。**两处值改一处必须同步另一处**
+     * （`client/tools/test-map-teleports.cjs` 有守点比对）。
+     */
+    teleportNearRadius: 120,
     /** 刷怪区怪物名称文字颜色与字号 */
     monsterLabelColor: T.gold[4],
     monsterLabelFontSize: 12,
@@ -121,7 +236,7 @@ export const mapPreviewDialogLayout = {
 /**
  * 角色信息弹窗（06-role-info 稿）
  *
- * 面板 660×520：五列结构 = 左装备列 / 内观 / 右装备列 / 属性列 / 六入口列
+ * 面板 660×520：五列结构 = 左装备列 / 内观 / 右装备列 / 属性列 / 入口列
  * （装备列与属性列的几何在 layout/panels，内观是服务端 `equip_in_aligns` 的对齐数据，不在这里摆）。
  */
 
@@ -170,6 +285,34 @@ export const zoneSelectLayout = {
   },
   /** 取消按钮（面板底部居中）：打开选服窗不等于必须换区 */
   closeButton: { name: "zone_select_close_button", text: "取消", position: new Vec2(0, -218) },
+};
+
+/**
+ * 选服弹窗**本体** prefab 的节点契约（#1586 批 2c）
+ *
+ * 这个弹窗没有外壳（自己建全屏遮罩 + `VectorPlate` 面板），所以 prefab 是整块弹窗：
+ * 第一个子节点必须是遮罩，`editor_preview` 一律不放（再 mock 一层就是两层叠着）。
+ * 行与角标是 **inactive 模板**：`zone` 数据来自 `GET /zones`，行数不定，运行时克隆。
+ */
+export const zoneSelectDialogPrefab = {
+  name: "ZoneSelectDialog",
+  nodes: {
+    mask: "zone_select_mask",
+    panel: "zone_select_panel",
+    eyebrow: "zone_select_panel_eyebrow",
+    title: "zone_select_title",
+    hint: "zone_select_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "zone_select_list",
+    content: "zone_select_list_content",
+    /** 行模板（inactive）：行底 GlassPanel + 区名 + 状态 + 角标模板 */
+    row: "zone_select_row",
+    rowName: "zone_select_row_name",
+    rowMeta: "zone_select_row_meta",
+    tag: "zone_select_tag",
+    tagLabel: "zone_select_tag_label",
+    close: "zone_select_close_button",
+  },
 };
 
 //#endregion
@@ -223,6 +366,27 @@ export const channelSelectLayout = {
   },
   /** 取消按钮：打开选线窗不等于必须换 */
   closeButton: { name: "channel_select_close_button", text: "取消", position: new Vec2(0, -158) },
+};
+
+/** 选线弹窗**本体** prefab 的节点契约（#1586 批 2c；形态同选服：整块弹窗、行是 inactive 模板） */
+export const channelSelectDialogPrefab = {
+  name: "ChannelSelectDialog",
+  nodes: {
+    mask: "channel_select_mask",
+    panel: "channel_select_panel",
+    eyebrow: "channel_select_panel_eyebrow",
+    title: "channel_select_title",
+    hint: "channel_select_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "channel_select_list",
+    content: "channel_select_list_content",
+    /** 行模板（inactive）：行底 GlassPanel + 线名 + 「当前」角标模板 */
+    row: "channel_select_row",
+    rowName: "channel_select_row_name",
+    tag: "channel_select_tag",
+    tagLabel: "channel_select_tag_label",
+    close: "channel_select_close_button",
+  },
 };
 
 //#endregion

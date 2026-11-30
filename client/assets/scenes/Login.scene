@@ -282,6 +282,14 @@
       "__id__": 2
     },
     "_enabled": true,
+    "announcementNoticePrefab": {
+      "__uuid__": "0ad71471-205f-4909-a7b4-0049f68f92bc",
+      "__expectedType__": "cc.Prefab"
+    },
+    "zoneSelectDialogPrefab": {
+      "__uuid__": "ddbdbef6-02c4-4975-ae82-0e21f7177e49",
+      "__expectedType__": "cc.Prefab"
+    },
     "__prefab": null,
     "_id": "b5a/CvS91FT6HOzPVkmRFQ"
   },

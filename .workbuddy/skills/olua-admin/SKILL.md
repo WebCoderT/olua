@@ -41,7 +41,7 @@ npm run dev                        # 开发；npm run build 产出 dist（= tsc 
 ### 游戏数据：唯一权威是数据库（用户 2026-10-13 定的硬要求，issue #117~#122；#655 收口）
 
 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / 怪物的名字与元数据，权威定义只有一处 —— **数据库**
-（出厂快照 = `server/data/config-sync.sql`）。管理端**没有生成物可读**：`api/gameData.ts` 登录后
+（#1520 起仓库里不存出厂快照，空库靠「系统信息」页导入）。管理端**没有生成物可读**：`api/gameData.ts` 登录后
 `GET /admin/game-data` 拉一次快照（与客户端 `GET /game-config` 同一份、同一个 `snapshot()`），
 之后所有查表都是同步的。代码里没有任何数据副本，`server/src/shared/` 整个目录已删。
 
@@ -51,7 +51,7 @@ npm run dev                        # 开发；npm run build 产出 dist（= tsc 
 - **枚举是例外、必须在两端逐值一致**：职业 / 性别 / 怪物定位的中文名住在服务端 `common/constants/game-enums.ts`
   （客户端 `assets/types/*` 镜像同一批值），管理端按相对路径 import 它 —— 加一个职业码只改一处，两边自动跟着变；
   `audit-shared-data` 会扫 `admin/src` 抓「与枚举同名的字典型定义」（以前这里自己抄过一份 `OCCUPATION_LABELS`）。
-- 改数值 / 改文案 → 在管理端页面上改（就是改库）→ `make config-export` 重导快照提交，别人 `make config-import` 拿到。
+- 改数值 / 改文案 → 在管理端页面上改（就是改库）→ 要给别人就在「系统信息」页导出 `.sql`，对方同页导入。
 - 页面显示名字**一律过 `gameData.ts` 的查表函数**，不要自己拼（装备显示名含前后缀、部位归属都在
   `equipment_variants` 表里逐条写好了；等级表不是「下标 = 等级 - 1」而是按 `level` 列查）。
 - **dev 模式**要读项目外的枚举文件，`vite.config.ts` 放行了上层目录（`server.fs.allow: [".."]`）；构建不受影响。
@@ -104,10 +104,10 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 | `EquipmentTiersPage` | **前后缀管理**（#712 / #714）：前后缀**档位定义**（文案 + 属性倍率，1~10 档，`equipment_meta` 单行整份替换；改档数要回「装备配置」页点重建）+ **两张关联棋盘**（前后缀组合 → 边框 / 背景），棋盘每格只是从清单里**选一个 key**。见「五点十六」 |
 | `EquipmentVariantsDialog`（组件） | **一件装备的全部变体**（#781 从独立页改成弹窗）：入口是装备列表的「N 个变体」列，一屏看 15 行（`baseId` + `size: 100`，不分页）。**每行都是最终值**（#655）：变体 id / 名称（前缀段与后缀段分别按 `equipment_meta` 颜色染）/ 品质（两枚徽章 + 合计倍率）/ 等级 / 回收价 / **八项属性全量**（按元素成对，全 0 压暗）/ 职业性别 / 更新时间。行内「编辑」开 `VariantEditDialog`：上段可改（名称 / 等级 / 回收价 / 八项属性），**下段只读**跟着基础件的字段（图标 / 两套图集 / 缩放 / 旋转 / 内观锚点 / 8 向位置 / 职业性别 / 标签 / 描述）—— 同款变体外观相同，逐个改只会产生 15 份不一致。**嵌套弹窗**：编辑态开着时外层 `onClose` 直接不管（Esc 只关里面那层） |
 | `EquipmentSettingsPage` | **槽位与规则**（#603）：槽位表 13 行（名称 / 底图 / 位置分组 / 排序，排序同时是背包「一键整理」的部位序）+ 装备规则单行。**槽位 key 不可改**（= `EQUIPMENT_TYPE` 枚举值，客户端按它分表与画底图，改 key 等于改代码）；回收价不在这页（逐条在「N 个变体」弹窗里改 `sellPrice`） |
-| `EquipmentAppearanceKindPage` | **装备边框页 / 装备详情背景页**（#714 起是**实体清单**页，两路由 `/equipment-borders` 与 `/equipment-backgrounds` 共用一套编辑器）：清单本体（key + 显示效果 + 可选别名 / 分组）+ 特殊装备绑定（customs）+ **从文件夹同步**（以资源文件夹为准整批增删清单）。保存是**整边替换**（items + assignments + customs 一起提交）。见「五点十六」 |
+| `EquipmentAppearanceKindPage` | **装备边框页 / 装备详情背景页**（#714 起是**实体清单**页，两路由 `/equipment-borders` 与 `/equipment-backgrounds` 共用一套编辑器）：清单本体（key + 显示效果 + 可选别名 / 分组）+ 特殊装备绑定（customs）+ **新增弹窗**（#1590：从服务端扫盘结果里挑一个清单里还没有的 key，选中即预览；#1609 起确认即写库，不用再点「保存全部」）。保存是**整边替换**（items + assignments + customs 一起提交）。见「五点十六」 |
 | `SkillsPage` | **技能配置**（#372）：同表按 `owner` 分两种纪律 —— **角色技能只改**（id 被技能栏 / 快捷键 / 存档引用），**怪物技能（9000 段，`/^9\d{3}$/`）可新增 / 删除**；删被怪物挂载引用中的技能服务端 400 拒。见「五点七」 |
 | `StatusesPage` | **状态配置**（#367）：与技能同一张表的姊妹页，角色与怪物同表（`owner` 区分），**只可编辑不可增删**；修正只有三个维度（格挡概率 / 格挡系数 / 防御倍率），**留空 = 不参与（不是 0）** —— 全空即「纯表现状态」；加维度要同时改客户端 `BattleMath`，否则存了不生效 |
-| `MonstersPage` | **养成配置**（怪物基础数据 #258 / 掉落 #584 / 行为参数 #751）：关键字 / 定位筛选 + 分页；编辑弹窗分三节（**基础数值**：名称 / 定位 / 等级 / 生命上限 / 六项攻防；**行为参数**：主动攻击 / 检测范围 / 移动速度 / 动作速度覆盖；**资源与几何只读**：icon / 图集 / 偏移 / 身体尺寸），区间字段复用 `RANGE_FIELDS`。**一张怪横跨两张表**：`monsters`（数值 + 定位，改完即时生效，世界播种与伤害结算直读）与 `monster_presentation`（行为参数，服务端 AI 有 1 秒 TTL、**画面表现要重进地图**；几何列只归 `gen-monster-config.cjs`）。`speedRate` 留空 = 不覆盖，全空提交 `{}` = 清空回客户端默认。列表定位列带「主动 / 被动」徽标（无表现行时标「无表现行」），另有「掉落」列（来源徽标 + `dropSummaryText`：`common · 2~5 件 · 12 条` / `内联 3 条 · 抽 1~2` / `兜底表 default`）与行内「掉落」按钮 → `components/drop/MonsterDropDialog`（弹窗自己按 key 拉 `GET /admin/monster-drops/:key` + 具名表清单，写入只有 `PATCH /admin/monster-drops/:key` 一条路）。摘要来自服务端 `drop` 字段，**玩家侧快照不带它**（客户端不结算掉落） |
+| `MonstersPage` | **养成配置**（怪物基础数据 #258 / 掉落 #584 / 行为参数 #751）：关键字 / 定位筛选 + 分页；编辑弹窗分三节（**基础数值**：名称 / 定位 / 等级 / 生命上限 / 六项攻防；**行为参数**：主动攻击 / 检测范围 / 移动速度 / 动作速度覆盖；**资源与几何**：icon / 图集 / 偏移 / 身体尺寸，其中目录与图标可改、几何只读），区间字段复用 `RANGE_FIELDS`。**一张怪横跨两张表**：`monsters`（数值 + 定位，改完即时生效，世界播种与伤害结算直读）与 `monster_presentation`（行为参数，服务端 AI 有 1 秒 TTL、**画面表现要重进地图**；几何列由**服务端自己量** —— 提交素材目录时解析 `stand` 图集基准帧，`gen-monster-config.cjs` 只做批量重算与对账，#1556）。`speedRate` 留空 = 不覆盖，全空提交 `{}` = 清空回客户端默认。列表定位列带「主动 / 被动」徽标（无表现行时标「无表现行」），另有「掉落」列（来源徽标 + `dropSummaryText`：`common · 2~5 件 · 12 条` / `内联 3 条 · 抽 1~2` / `兜底表 default`）与行内「掉落」按钮 → `components/drop/MonsterDropDialog`（弹窗自己按 key 拉 `GET /admin/monster-drops/:key` + 具名表清单，写入只有 `PATCH /admin/monster-drops/:key` 一条路）。摘要来自服务端 `drop` 字段，**玩家侧快照不带它**（客户端不结算掉落） |
 | `CombatWeightsPage` | **战斗力权重**（#605）：七项倍率决定「一点属性算多少战力」（区间属性按上下限之和、生命按单值、每秒回血不计），战力又是**地图准入门槛的刻度** —— 改这里等于改全服准入标尺。**没有增删**：权重有哪几项由 `computeCombat` 决定，能加一行就是「存了不生效」的假功能。保存后服务端立刻按新倍率重算属性，客户端下次进图拉快照才同步 |
 | `NpcsPage` | **养成配置**（NPC 基础数据 #258）：关键字筛选 + 分页；编辑弹窗只有名称 / 对话文案（对话 seed 为空串，客户端暂无消费） |
 | `MapsPage` | **地图管理（#571 观测 / #573 玩法配置可改 / #580 可视化 / #667 刷怪区绘制 / #672 NPC 与复活点）**：左侧 11 张图，右侧 = 上半「玩法配置」（可改可存，`PATCH /admin/maps/:id` 落 `maps` 表并进审计）+ 下半 **`components/map/MapCanvas`**（预览图上叠 SVG：刷怪区 + NPC/复活点/碰撞盒，可逐个开关、可「放大」到 72vh、点区域打开 `SpawnAreaForm`、点 NPC 打开点位弹窗）。**刷怪区在图上画**（#667）：切到「绘制刷怪区」模式（`mode="spawn"`，四种模式 `view / spawn / npc / revive` 之一），指针拖矩形（`pointerdown/move/up` + `setPointerCapture`，虚线预览 + 实时尺寸，`Esc` 取消，小于 16px 当没画），松手打开 `components/map/SpawnAreaForm` 填名字 / 怪物（`EntityPickButton kind="monster"`）/ 数量；编辑同一表单，删除也在里面（`ConfirmDialog`）—— **删除路径只留一处**。坐标换算只在 `MapCanvas` 的 `worldBoxOf`（`cx = x + w/2`、`cy = -(y + h/2)`）与 `tiledBoxOf`（反函数），`viewBox` 就是 TMX 像素、`preserveAspectRatio="none"`，屏幕坐标按 `getBoundingClientRect` 各自换算 x/y。**#667 起 TMX 的 monster 组不再是来源**：画布上那层「Tiled 原始矩形虚线」与 `SpawnAreasDialog` 的对照列都删了（没有第二份真相，也就没什么可对）。其余观测块在 `components/map/MapDialogs`（图层 / 点位 / 刷怪区 / 场上怪物 / 对象组 / 数据来源）；**刷怪区越界**由服务端算好后显示（`inBounds/overflow`：弹窗「在图内」列 + 地图上红色虚线 + 卡片 >0 时出徽标）—— 容器 `overflow-hidden` 会把越出 viewBox 的部分裁掉，「区域在图外」在图上表现为「区域不存在」，不能指望眼睛发现。**地图本身仍然不能新建/删除**（一张图存不存在由 TMX 决定，`PATCH /admin/maps/:id` 之外没有 POST/DELETE，`src` 塞进来会被白名单剥掉）。保存成功后要 `refreshMapCatalog()` —— 地图名走 `api/mapCatalog.ts` 的进程内缓存（`Layout` 挂载时 `ensureMapCatalog()`），不刷新的话角色详情与实体选择器还显示旧名字 |
@@ -122,7 +122,7 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 | `AchievementsPage` | **成就配置**（#401）：允许增删，但**有玩家成就记录时拒删**（先清记录）；页面标出「累计型 / 状态型」是因为**进度来源不同** —— 累计型由事件流记账（改门槛只影响「还要做多少次」），状态型每次查询现算（把 10 级改成 1 级，所有人立刻可领） |
 | `UiEffectsPage` | **特效表现参数**（#594 / #634，`game-config:read/write`）：一族一个页签（升级特效 / 掉落光效），左栏预览右栏参数，改一个数左边立刻重画（未保存也生效）。图集路径是两端约定，所以没有新建 / 删除 |
 | `AudioSettingsPage` | **音效配置**（#680）：一个音效项一张卡 —— 文件路径（`audio/xxx-yyy.wav`，**只能英文名**）/ 音量 / 循环 / 启用 + **试听**（按表单当前值播）。路径**入库**（与特效的差别），服务端不查文件存在性，验证靠试听；**分 4 类 tab**（分类随接口下发）、**已下发客户端**（快照 audio 段 + 公开接口）—— 见「五点十五」 |
-| `RuntimeParamsPage` | **运行时参数**（#605）：三组原本写死在客户端源码里的数（掉落手感 / 自动战斗与寻路 / 帮会规则）。**按组保存、不是整页一个保存按钮** —— 三组各管一件事，整页提交会让并发编辑的两个人互相覆盖；数字先按字符串收 |
+| `RuntimeParamsPage` | **运行时参数**（#605）：三组原本写死在客户端源码里的数（掉落手感 / 自动战斗与寻路 / 帮会规则）。**按组保存、不是整页一个保存按钮** —— 三组各管一件事，整页提交会让并发编辑的两个人互相覆盖；数字先按字符串收。自动战斗组里有**走 / 跑两套步长（像素/步）与速度（像素/秒）**（#1564，旧键 `classicStepLength` 已拆成 `walkStepLength` / `runStepLength`；速度上限 400 与服务端移动校验同尺） |
 | `GuideStepsPage` | **新手引导步骤**（#605）：推进逻辑在客户端（走到第几步存存档），服务端只存这张有序小表（出厂 6 步、上限 64 步）。**整份保存**：顺序本身就是要改的内容，逐行存会让「上移 / 下移」变成多次请求且中间态可见；任何一步不合法整份 40000 不落库。id 只给日志与单测用，改 id 会让历史日志对不上 |
 | `MailsPage` | 邮件投递记录（`mail:read` 看记录、`mail:write` 发信，编辑走 `EmailDialog`） |
 | `MailSendPage` | **发消息 / 人工补发**（#437）：单发一封，频道只给 `system` / `reward`（`social` / `combat` 是系统自动产生的事实记录，不许人写）；附件是「预告」，玩家在消息中心点领取才真到手 —— 落库仍走 `GameMailService.send` 同一条口子；附件候选 = 物品总表 + **单独的时装**（时装不在物品表里） |
@@ -228,10 +228,15 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 不是「表单页」也不是「配置页」：它把一批**图片按语义叠在一张 canvas 上**给人眼比对，再把结果导出成
 配置。形状与纪律都跟前面几节不同：
 
-- **数据从哪来**：客户端的 `configs`（管理端 import 不了那些 .ts，它们 `import { Vec2 } from "cc"`）→
-  `tools/gen-equip-align-catalog.cjs` 用 cc 垫片 + tsc 编译出值，快照成
-  `admin/src/data/equip-align.catalog.json`。**这是派生清单，不手改**；`audit-equip-align-catalog.cjs`
-  重生成后逐字节比对（清单过期 = 页面拿旧值给你调、导出写回，第二次悄悄覆盖第一次）。
+- **数据从哪来**（#1614 起）：**`equipments` 表**。工作台清单 = `GET /admin/equipments?slot=cloth|weapon`
+  （`equipAlign/equipment-source.ts`，按页拉满；DTO 已含全部几何列），出厂几何 = 行上的
+  `out_scale` / `out_positions` / `in_pos_x` / `in_pos_y` / `in_scale_x` / `in_scale_y`。
+  所以「新建一件装备 → 工作台立刻能调」，**不需要任何生成器**。
+  静态 `admin/src/data/equip-align.catalog.json` 只剩三样客户端常量：`directions` / `body` / `inShow`，
+  加 `role`（裸模不是装备，库里没有对应行 —— 出厂值来自客户端 `configs/role.ts`）。
+  ⚠️ 历史坑：那份清单以前还带 `clothes` / `weapons` 两段（由已删除的
+  `tools/gen-equip-align-catalog.cjs` 生成），与库脱节到「库里 2 件、清单 31 件、交集 0」，
+  新建的装备一件都调不到。别再往静态文件里加装备清单。
 - **几何必须与游戏同一套语义**：节点框 = `spriteSourceSize`（锚点居中），内容 = `textureRect`，
   内容中心 = 节点中心 + `spriteOffset·scale`（plist 与引擎 `SpriteFrame.offset` 同号同值、y 向上），
   屏幕 y 向下取反。页面自己发明第二种摆法 = 「页面调好了、游戏里歪」。
@@ -247,15 +252,16 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 - **保存直连服务端**（#513）：位置存 `equip_aligns`（`PUT /admin/equip-aligns/:id` 整份覆盖、
   `DELETE` = 回到出厂值且**幂等**），客户端进游戏拉 `GET /game-config/equip-align` 后按 id 覆盖本地几何。
   所以流程是**调 → 保存 → 刷新客户端**，不需要重新打包。
-- **三份数据的优先级**：页面临时改动（localStorage）> 服务端已保存 > `catalog.json`（出厂值）。
+- **三份数据的优先级**：页面临时改动（localStorage）> 服务端已保存 > **`equipments` 行的几何列**（出厂值）。
   少了中间那层，第二次进页面会把上次调好的位置当成没调过；`baseOf(item) = saved[id] ?? item.base`
   是页面里唯一的基线来源（`equipAlign/saved.ts` 的 `useAlignStore`）。
 - **`fetch` 只有两个口子**：`equipAlign/assets.ts`（读静态素材 plist/png）与 `equipAlign/saved.ts`
   （走生成的 `equipAlignsApi`）。`audit-api-hardcode` 按文件放行，页面里直接写 fetch 会被判成
   「请求绕开 `http.ts`」。
-- **导出 JSON 只剩一个用途**：备份 / 把定稿烧进出厂配置（`tools/apply-equip-align.cjs` 写
-  `client/assets/configs`，只改几何字段、注释缩进保留、2 位小数）。**它不是主流程** ——
-  别再把「导出再跑脚本」写进用户文档。页面只改配置，**不碰角色存档**。
+- **导出 JSON 只剩一个用途**：备份 / 换台机器导入草稿。它**不再写回出厂配置** ——
+  `equipments` 行就是出厂值，客户端也没有第二份装备几何可写；`tools/apply-equip-align.cjs`
+  现在只有 `role:` 那半边有效（`cloth:` / `weapon:` 会落进「找不到」名单）。
+  **它不是主流程** —— 别再把「导出再跑脚本」写进用户文档。页面只改配置，**不碰角色存档**。
 - **审计目标类型是派生来的**：`common/decorators/audit-target.decorator.ts` 的
   `AUDIT_TARGET_TYPES` 是唯一来源，`@AuditTarget` 的类型与查询筛选的 `@IsIn` 都从它推导 ——
   加新类型只改那个数组（曾经两处各写一份，查询侧停在 5 种，后面全筛不出来）。
@@ -409,10 +415,10 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 底图用 `gameResUrl(mapPreview(mapId), "jpg")`，`<svg preserveAspectRatio="none">` 铺满，
 半径按 `width / 150` 缩放（写死 40 在 8192 的图上只有半个像素）。
 
-## 五点十三、在图上改点位（`MapCanvas` 五模式 + 拖动，#672 / #676）
+## 五点十三、在图上改点位（`MapCanvas` 六模式 + 拖动，#672 / #676 / #1535）
 
-刷怪区 / NPC / 复活点 / 碰撞盒四样都在**同一张预览图**上改，所以画布不再是「一个绘制开关」，而是
-`mode: "view" | "spawn" | "npc" | "revive" | "collision"`。四个教训与引擎无关，纯粹是「在 SVG 上做编辑器」：
+刷怪区 / NPC / 复活点 / 碰撞盒 / 传送点五样都在**同一张预览图**上改，所以画布不再是「一个绘制开关」，而是
+`mode: "view" | "spawn" | "npc" | "teleport" | "revive" | "collision"`。四个教训与引擎无关，纯粹是「在 SVG 上做编辑器」：
 
 1. **「空白处按下」挂垫底的透明 `<rect>`，不要挂 `<svg>`。** 挂 svg 时点到子元素会**双触发**
    （子元素 handler 先跑，父元素那次渲染还看不到「已被子元素处理」的标记，靠 ref 打补丁只会越补越多）。
@@ -427,6 +433,12 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 
 复活点**没有表单**：它只有一个坐标，所以「点它」的下一步是「切到能拖它的模式」，不是弹一个两个数字的框
 再让人关掉。清除单独一个按钮（`DELETE /revive-point` 幂等，连点两次不报错）。
+
+**三类点位共用一条拖动路径**（#1535）：`drag.subject` 是
+`{ kind: "npc"; npc } | { kind: "teleport"; teleport } | null`（null = 空白处放新点 / 复活点），
+`startDragPoint` 只按 subject 判「这个模式能不能动」。传送点在 `teleport` 模式可拖、松手走
+`updateTeleport` 的**部分更新**（只报 `x / y`，模板与目标图不动）；空白处按下仍然是「放一处新的」。
+点位外观的几何与挡位都只有一份：`SpriteAlignWorkbench` + `POINT_COLLIDER`（NPC 与传送点都传 `collider` 画红框，#1545）。
 
 坐标仍然只走两个口子：`tiledPointOf` / `worldPointOf`（点）、`tiledBoxOf` / `worldBoxOf`（矩形）。
 **页面不重算越界**：`inBounds` 由服务端按地图尺寸算（容差 1px），页面再算一遍就是第二个口径；
@@ -453,7 +465,7 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 5. **迁移与删除工具都要能重跑**：`db:migrate-map-collisions`（幂等判据 = 「这张图已有行则跳过」，
    没有天然唯一键，可能有两个同位置同尺寸的盒子）+ `tools/strip-map-objects.cjs`（删 TMX 的
    `<objectgroup>`，支持 `--dry` / `--dir`）。顺序错了就是「搬出 0 行」：先迁点位 → 再迁碰撞 →
-   再删对象组 → 再 `import-map-resources` 刷 content → 最后 `config-export`。
+   再删对象组 → 最后 `import-map-resources` 刷 content（要交给别人再从「系统信息」页导出快照）。
 
 ## 五点十五、音效配置：路径入库，靠「试听」验证（#680 / #685）
 
@@ -518,7 +530,7 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 | `EquipmentTiersPage` 前后缀管理 | **档位定义**（1~10 档文案 + 属性倍率）+ **两张引用棋盘**（组合 → 边框 / 背景 key） | 档位可增删（1~10），棋盘格子只选 key |
 | 变体弹窗（`EquipmentVariantsDialog`） | 一个**最终组合**（每行都是最终值） | 不能直接增删，走「重新生成变体」 |
 | `EquipmentSettingsPage` 槽位与规则 | 一个**槽位**（13 行）+ 一行装备规则 | 不能 |
-| 装备边框 / 装备详情背景 | 一个**素材实体**（key + 显示效果 + 别名 / 分组） | 能（含「从文件夹同步」整批重建） |
+| 装备边框 / 装备详情背景 | 一个**素材实体**（key + 显示效果 + 别名 / 分组） | 能（「新增」弹窗从扫盘结果里挑素材，确认即写库；删除被引用时禁用） |
 
 三条贯穿这一族的纪律：
 
@@ -526,17 +538,24 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
    说了「游戏里有哪些素材」，关联棋盘与特殊装备绑定**只引用 key**。老数据里可能存在「只有引用、没有清单行」的 key ——
    读的时候并集，**不做迁移**（迁移会把一份可能被回滚的数据写死）。effect 只有清单一处来源，保存时服务端
    **写时传播**进引用处，所以棋盘里看到的效果永远是清单的值。
-2. **被引用的条目禁删，但「从文件夹同步」可以删**（#716）：同步是**唯一**绕开「被引用不可删」的写路径 ——
-   素材文件夹才是真相，删掉素材后引用处显示异常是**接受的口径**。别为了「禁删」给同步加例外判断，
-   那样清单会永远追不上文件夹。
+2. **被引用的条目禁删，没有例外**（#714 / #1605）：老版本有一条「从文件夹同步」绕开这条校验
+   （整批以磁盘为准增删清单，连被引用的也删），用起来比手点「新增」更难预期，已整体删除。
+   要换素材先去引用处（棋盘 / 特殊装备绑定）改掉，再回来删。
 3. **素材目录只有一个来源**：`EQUIPMENT_APPEARANCE_RES_DIR`（缺省 `../client/assets/resources`，
-   compose 里挂 `game/resources`，只给 server 读）。页面上的「扫盘预览」与「同步」都走服务端这条目录，
+   compose 里挂 `game/resources`，只给 server 读）。「新增」弹窗的候选由服务端扫这条目录给出，
    **管理端自己不去扫盘**（浏览器没有文件系统）。
 
-**同步的两个实现细节**（踩过）：① 受控 PATCH 会互相覆盖 —— 清单页保存 items、棋盘页保存 assignments，
-e2e 里断言顺序必须排成「写读 → 清空 → 摆回前提 → 同步」，否则你验的是上一条的残留；
-② spawn 出来的服务端子进程读不到测试中途设的 env，`EQUIPMENT_APPEARANCE_RES_DIR` 必须在起服前定好，
-目录坏 / 空这类场景用**现场增删文件**演（比换目录可靠）。POST 默认 201，断言别写 200。
+**清单的增删**（#714 / #1590 / #1609）：**新增不要退回「追加空行 + 手填 key」** —— 清单 70+ 条分 4 页（每页 20），
+追加在末尾用户在第 1 页根本看不见（只会看到顶部一句「第 N 条没有填 key」），而 key 就是素材文件名、手填必错。
+现在是弹窗：`scanResources()` 的结果里只列**清单里还没有**的 key（本地草稿再加滤一道），选中即 `FrameAnimation`
+预览；确认后**直接写库**（#1609：对齐怪物「创建怪物」，合成一次整边 PATCH，不再需要点「保存全部」），
+再插到最前、清过滤词 / 分组、回第 1 页并 `bg-gold-veil` 高亮 —— 落库成功才关弹窗。预检要用**含新增条**的清单
+（新增的 key 正好补上特殊装备里的悬空引用时不该被拦）。清单上限 100（服务端 `itemMax`）。
+删除保持「被引用禁用」（#1605 起没有绕开的路径）。
+
+**空表就是空**（#1605）：`equipment_appearance` 缺行 / 列是 `[]` → 两页读出来全空，**没有出厂映射
+兜底**（老的 `border-30135…` / `bg-16000…` 常量已删，启动也不补行）。`assignments: []` 允许保存
+（这半边还没配），非空才要求恰好覆盖当前档数；改这块别把「缺行 → 回落默认」加回来。
 
 **档位与颜色**（#697 / #720）：改档数**不会**自动重建变体（要回「装备配置」页点「重新生成变体」），但档位文案、
 `prefix_colors` / `suffix_colors` 是即时生效的显示口径。PATCH 语义要注意「显式传」与「存量漂移」的区别：
@@ -572,7 +591,7 @@ scale 乘在缩进结果上），详情背景走 `width-top`（宽 = 基准框�
 2. `cd server && npm run gen:api` 重新产出文档与两端接口文件（`admin/src/api/endpoints.ts` / `models.ts` / `routes.ts`）。
 3. 管理端：`npx tsc --noEmit` 看报错，按生成的方法签名改调用点；新增页面走 `RequirePermission` 外壳 + `PERMISSION` 常量 + `Layout.tsx` 导航项。
 4. **同步受管文档数字**：接口数 / 路径数 / 模型数 / 管理端分组数变了就改 README / FAQ 双语 / resume / server README（见坑 11）。
-5. 验证：`make admin-build`（= tsc + vite build）+ 服务端 `npm run verify`（e2e 全套 + 契约审计）+ 仓库根 `make audit`（19 项跨端审计）。
+5. 验证：`make admin-build`（= tsc + vite build）+ 服务端 `npm run verify`（e2e 全套 + 契约审计）+ 仓库根 `make audit`（18 项跨端审计）。
 6. 仓库根 Makefile 等价目标：`make admin-build` / `make admin-typecheck` / `make gen-api` / `make verify`（全门禁）；`make help` 列全部。
 
 ## 八、提交纪律（强制，与仓库根纪律一致）

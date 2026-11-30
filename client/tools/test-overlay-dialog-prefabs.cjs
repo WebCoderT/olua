@@ -1,0 +1,297 @@
+#!/usr/bin/env node
+/**
+ * 全屏遮罩类弹窗 prefab 化单测（#1578 批 2a：确认框 / 死亡遮罩 / 登录公告）
+ *
+ * A. prefab 结构（三份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling 引用 /
+ *    第一个子节点是**全屏遮罩**（这三个弹窗整块界面都在 prefab 里，不需要 editor_preview）/
+ *    configs 契约（overlayDialogPrefabs）里的节点名全部在位 / 载体组件对得上
+ *    （遮罩 = FillRect、面板 = VectorPlate 或三张 RoundRect、按钮 = ToneButton 且 label 已绑）
+ * B. 接线：Game / Login / RoleSelector 的 @property + start 注入；三个场景 uuid == prefab meta；
+ *    三个弹窗走 prefab、缺件时 console.warn + 退回旧路径；点击统一走 ToneButton.onTap
+ * C. 反证：节点名 / 契约键 / 脚本 uuid 写错必须拿不到东西（空结果一律判失败）
+ *
+ * 说明：**不锁**配色 / 字号 / 摆位精确值 —— 外观归 prefab，编辑器里随便改（#1359 / #1517 口径）。
+ * 唯一从源码读的数值是设计分辨率（`ScreenLayout.designResolution`）：遮罩必须正好盖满屏幕，
+ * 那是结构而不是外观。
+ *
+ * 用法：node client/tools/test-overlay-dialog-prefabs.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+try {
+  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
+  const game = read("assets/ui/Game.ts");
+  const login = read("assets/ui/Login.ts");
+  const roleSelector = read("assets/ui/RoleSelector.ts");
+  const toneButtonSrc = read("assets/ui/components/common/ToneButton.ts");
+  const scenes = {
+    game: read("assets/scenes/Game.scene"),
+    login: read("assets/scenes/Login.scene"),
+    roleSelector: read("assets/scenes/RoleSelector.scene"),
+  };
+
+  // 设计分辨率（唯一分辨率：遮罩尺寸必须等于它）
+  const resolutionMatch = /export const designResolution = new Size\(\s*(\d+)\s*,\s*(\d+)\s*\)/.exec(screenLayout);
+  if (!resolutionMatch) throw new Error("ScreenLayout.ts 里找不到 designResolution");
+  const screen = { width: Number(resolutionMatch[1]), height: Number(resolutionMatch[2]) };
+
+  // 契约（单一真相在 configs）：`confirm: { name: "ConfirmDialog", nodes: { k: "v", ... } }`
+  const contractSrc = /export const overlayDialogPrefabs = \{([\s\S]*?)\n\};/.exec(systemConfig);
+  if (!contractSrc) throw new Error("system.ts 缺 overlayDialogPrefabs 契约");
+  const groups = {};
+  for (const m of contractSrc[1].matchAll(/\n  (confirm|death|notice): \{\n    name: "([^"]+)",\n    nodes: \{([\s\S]*?)\n    \},\n  \},/g)) {
+    groups[m[1]] = { name: m[2], nodes: Object.fromEntries([...m[3].matchAll(/(\w+): "([^"]+)"/g)].map(([_, k, v]) => [k, JSON.parse(`"${v}"`)])) };
+  }
+  check("契约三组齐全", ["confirm", "death", "notice"].every((k) => !!groups[k]), `拿到 ${Object.keys(groups).join("/")}`);
+  check(
+    "契约节点键齐全",
+    ["mask", "panel", "title"].every((k) => k in (groups.confirm?.nodes ?? {})) &&
+      ["mask", "panel", "base", "band", "border", "title", "subtitle"].every((k) => k in (groups.death?.nodes ?? {})) &&
+      ["mask", "panel", "list", "item", "itemTitle", "itemMeta", "itemBody", "confirm"].every((k) => k in (groups.notice?.nodes ?? {})),
+  );
+
+  const TYPES = {
+    fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
+    roundRect: compressUuid(JSON.parse(read("assets/ui/components/common/RoundRect.ts.meta")).uuid),
+    vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
+    toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
+    confirmBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/ConfirmDialogBody.ts.meta")).uuid),
+    deathBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DeathDialogBody.ts.meta")).uuid),
+    noticeBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/AnnouncementNoticeBody.ts.meta")).uuid),
+  };
+
+  /** Body 的 @property 契约（组件 API 的一部分，测试自己登记，不从源码抽） */
+  const BODY_REFS = {
+    confirm: ["mask", "panel", "eyebrow", "title", "message", "closeButton", "confirmButton", "cancelButton"],
+    death: ["mask", "panel", "eyebrow", "title", "subtitle", "reviveInPlaceButton", "reviveSafeButton"],
+    notice: ["mask", "panel", "eyebrow", "title", "listSlot", "itemTemplate", "confirmButton"],
+  };
+  const BODY_TYPES = { confirm: TYPES.confirmBody, death: TYPES.deathBody, notice: TYPES.noticeBody };
+  /** 指向 Label 组件的引用字段（其余按钮字段指向 ToneButton 组件、节点字段指向 cc.Node） */
+  const LABEL_REFS = {
+    confirm: ["eyebrow", "title", "message"],
+    death: ["eyebrow", "title", "subtitle"],
+    notice: ["eyebrow", "title"],
+  };
+  /** Body 的按钮引用 → 契约里的节点键（两边的命名口径不同：Body 用字段名，契约用节点短名） */
+  const BUTTON_REFS = {
+    confirm: { closeButton: "close", confirmButton: "ok", cancelButton: "cancel" },
+    death: { reviveInPlaceButton: "reviveInPlace", reviveSafeButton: "reviveSafe" },
+    notice: { confirmButton: "confirm" },
+  };
+
+  for (const key of ["confirm", "death", "notice"]) {
+    const group = groups[key];
+    if (!group) continue;
+    console.log(`\n— A. ${group.name} 结构 —`);
+    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+    const byName = (n) => nodes.find((x) => x._name === n);
+    const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+    const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]);
+    const root = byName(group.name);
+
+    check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
+    check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
+    check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
+    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+
+    let dangling = 0;
+    for (const o of objs) {
+      for (const [k, v] of Object.entries(o ?? {})) {
+        if (!v || typeof v !== "object") continue;
+        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
+      }
+    }
+    check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
+
+    // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
+    const indegree = {};
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.Node") {
+        check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root && !!info.asset);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
+        check(`组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
+      }
+    }
+
+    // 第一个子节点 = 全屏遮罩（这三个弹窗整块界面都在 prefab 里，没有 editor_preview）
+    const rootChildren = childrenOf(root);
+    check("第一个子节点是遮罩", rootChildren[0]?._name === group.nodes.mask, `实际是 ${rootChildren[0]?._name}`);
+    check("不该有 editor_preview（会与真界面叠两层）", !byName("editor_preview"));
+    const mask = byName(group.nodes.mask);
+    const maskUt = compsOf(mask).find((c) => c.__type__ === "cc.UITransform");
+    check(
+      "遮罩尺寸 = 设计分辨率",
+      !!maskUt && maskUt._contentSize.width === screen.width && maskUt._contentSize.height === screen.height,
+      `遮罩 ${maskUt?._contentSize.width}×${maskUt?._contentSize.height} / 屏幕 ${screen.width}×${screen.height}`,
+    );
+    check("遮罩用 FillRect 载体（Graphics 不进 prefab）", compsOf(mask).some((c) => c.__type__ === TYPES.fillRect));
+
+    // 契约节点全部在位 + 面板载体
+    for (const [field, nodeName] of Object.entries(group.nodes)) {
+      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 system.ts");
+    }
+    const panel = byName(group.nodes.panel);
+    check("面板是根的直属子节点", panel?._parent?.__id__ === objs.indexOf(root));
+    if (key === "death") {
+      // 死亡面板 = 深底 + 上半亮带 + 描边 三层（绘制顺序 = 子节点顺序）
+      const layerNames = childrenOf(panel).slice(0, 3).map((n) => n._name);
+      check("死亡面板三层顺序 = 底 → 带 → 描边", layerNames.join(",") === [group.nodes.base, group.nodes.band, group.nodes.border].join(","), layerNames.join(","));
+      check("死亡面板三层都是 RoundRect", [group.nodes.base, group.nodes.band, group.nodes.border].every((n) => compsOf(byName(n)).some((c) => c.__type__ === TYPES.roundRect)));
+      check("描边层只描边（填充透明）", (() => {
+        const border = compsOf(byName(group.nodes.border)).find((c) => c.__type__ === TYPES.roundRect);
+        return !!border && border.fillColor.a === 0 && border.lineWidth > 0;
+      })());
+    } else {
+      check("面板用 VectorPlate 载体", compsOf(panel).some((c) => c.__type__ === TYPES.vectorPlate));
+    }
+
+    // 按钮：都是 ToneButton 组件，且 label 指向自己的文案 Label
+    for (const [field, contractKey] of Object.entries(BUTTON_REFS[key])) {
+      const nodeName = group.nodes[contractKey];
+      const button = byName(nodeName);
+      const tone = compsOf(button).find((c) => c.__type__ === TYPES.toneButton);
+      check(`按钮 ${nodeName} 是 ToneButton`, !!tone);
+      const label = tone?.label && objs[tone.label.__id__];
+      check(`按钮 ${nodeName} 的 label 已绑 Label`, !!label && label.__type__ === "cc.Label");
+      check(`按钮 ${nodeName} 的文字节点属于它`, !!label && label.node.__id__ === objs.indexOf(childrenOf(button)[0]));
+    }
+
+    // Body 组件：存在、@property 全绑、指向的类型对
+    const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);
+    check(`${group.name} 有 Body 组件`, !!bodyComp);
+    const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
+    check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[f]).join(","));
+    // 引用缺一个就别继续按 id 取对象 —— 一处缺失报一条，不要拿异常把后面的断言全吞掉
+    if (bodyComp && refsComplete) {
+      for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
+      for (const f of Object.keys(BUTTON_REFS[key])) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton);
+      check("Body.mask 指向遮罩节点", objs[bodyComp.mask.__id__] === mask);
+      check("Body.panel 指向面板节点", objs[bodyComp.panel.__id__] === panel);
+    }
+
+    // 公告列表：槽位 + 条目模板（inactive、纵向 Layout 按内容撑高、三段 Label 换行）
+    if (key === "notice") {
+      const item = byName(group.nodes.item);
+      check("条目模板 inactive", item?._active === false);
+      const layout = compsOf(item).find((c) => c.__type__ === "cc.Layout");
+      check("条目模板是纵向 Layout", !!layout && layout._layoutType === 2);
+      check("条目模板按内容撑高（CONTAINER）", layout?._resizeMode === 1);
+      const itemChildren = childrenOf(item).map((n) => n._name);
+      check(
+        "条目模板三段文案齐全",
+        [group.nodes.itemTitle, group.nodes.itemMeta, group.nodes.itemBody].every((n) => itemChildren.includes(n)),
+        itemChildren.join(","),
+      );
+      for (const n of [group.nodes.itemTitle, group.nodes.itemMeta, group.nodes.itemBody]) {
+        const label = compsOf(byName(n)).find((c) => c.__type__ === "cc.Label");
+        check(`${n} 换行 + 高度自适应`, !!label && label._overflow === 3 && label._enableWrapText === true);
+      }
+      check("列表槽位是面板的直属子节点", byName(group.nodes.list)?._parent?.__id__ === objs.indexOf(panel));
+    }
+
+    // 场景绑定：uuid == meta
+    const fieldOf = key === "confirm" ? "confirmDialogPrefab" : key === "death" ? "deathDialogPrefab" : "announcementNoticePrefab";
+    const sceneText = key === "notice" ? scenes.login : scenes.game;
+    const sceneMatch = new RegExp(`"${fieldOf}": \\{\\s*\\n\\s*"__uuid__": "([0-9a-f-]+)"`).exec(sceneText);
+    check(`场景绑定 ${fieldOf}`, !!sceneMatch, `${key === "notice" ? "Login" : "Game"}.scene 里没绑`);
+    if (sceneMatch) check(`场景 uuid == ${group.name}.prefab.meta`, sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
+  }
+
+  //#region B. 接线
+  console.log("\n— B. 接线 —");
+
+  check("Game 有 confirmDialogPrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*confirmDialogPrefab/.test(game));
+  check("Game 有 deathDialogPrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*deathDialogPrefab/.test(game));
+  check("Game start 注入 ConfirmDialogBody", /ConfirmDialogBody\.setPrefab\(this\.confirmDialogPrefab\)/.test(game));
+  check("Game start 注入 DeathDialogBody", /DeathDialogBody\.setPrefab\(this\.deathDialogPrefab\)/.test(game));
+  check("Login 有 announcementNoticePrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*announcementNoticePrefab/.test(login));
+  check("Login start 注入 AnnouncementNoticeBody", /AnnouncementNoticeBody\.setPrefab\(this\.announcementNoticePrefab\)/.test(login));
+  check("RoleSelector 有 confirmDialogPrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*confirmDialogPrefab/.test(roleSelector));
+  check("RoleSelector start 注入 ConfirmDialogBody", /ConfirmDialogBody\.setPrefab\(this\.confirmDialogPrefab\)/.test(roleSelector));
+  // 确认框在选角页也用：RoleSelector.scene 必须绑定同一份 prefab
+  const rsMatch = /"confirmDialogPrefab": \{\s*\n\s*"__uuid__": "([0-9a-f-]+)"/.exec(scenes.roleSelector);
+  check("RoleSelector.scene 绑定 confirmDialogPrefab", !!rsMatch);
+  if (rsMatch) check("RoleSelector 与 Game 绑的是同一份确认框 prefab", rsMatch[1] === JSON.parse(read("assets/ui/prefabs/dialogs/ConfirmDialog.prefab.meta")).uuid);
+
+  const dialogSources = {
+    confirm: read("assets/ui/components/dialogs/ConfirmDialog.ts"),
+    death: read("assets/ui/components/dialogs/DeathDialog.ts"),
+    notice: read("assets/ui/components/dialogs/AnnouncementNoticeDialog.ts"),
+  };
+  for (const [key, src] of Object.entries(dialogSources)) {
+    const getter = key === "confirm" ? "ConfirmDialogBody" : key === "death" ? "DeathDialogBody" : "AnnouncementNoticeBody";
+    check(`${key}：取 prefab 走 Body.getPrefab`, new RegExp(`${getter}\\.getPrefab\\(\\)`).test(src));
+    check(`${key}：实例化 prefab`, /instantiate\(prefab\)/.test(src));
+    check(`${key}：缺件 console.warn 后降级`, /console\.warn\("/.test(src));
+  }
+  check("确认框保留旧路径 buildLegacy", /private buildLegacy\(options: ConfirmDialogOptions\)/.test(dialogSources.confirm));
+  check("死亡弹窗保留旧路径 buildLegacy", /private buildLegacy\(callbacks: DeathDialogCallbacks\)/.test(dialogSources.death));
+  check("公告提醒保留旧路径 createLegacy", /private createLegacy\(views: AnnouncementView\[\]\): Node/.test(dialogSources.notice));
+
+  check("ToneButton 提供 onTap（prefab 按钮的点击入口）", /public onTap\(handler: \(\) => void, target\?: unknown\): void/.test(toneButtonSrc));
+  check("onTap 里显式补鼠标通道拦截", /onTap[\s\S]{0,200}blockClickThrough\(this\.node\)/.test(toneButtonSrc));
+  check("三个弹窗的按钮都走 onTap", Object.values(dialogSources).every((src) => /\.onTap\(/.test(src)));
+  check("公告条目按模板克隆（不手搭节点）", /cloneItem\(/.test(dialogSources.notice) && /setItemTexts\(/.test(dialogSources.notice));
+
+  //#endregion
+
+  //#region C. 反证
+  console.log("\n— C. 反证 —");
+
+  const confirmObjs = JSON.parse(read("assets/ui/prefabs/dialogs/ConfirmDialog.prefab"));
+  check("反证：不存在的节点名拿不到", !confirmObjs.some((o) => o.__type__ === "cc.Node" && o._name === "不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !confirmObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：契约键写错拿不到", !("nonexistent" in (groups.confirm?.nodes ?? {})));
+  check("反证：错 uuid 的 meta 与场景对不上", "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/DeathDialog.prefab.meta")).uuid);
+
+  //#endregion
+
+  if (failures === 0) {
+    console.log("\nPASS：三个全屏遮罩弹窗的 prefab（结构 / 接线 / 反证）全部通过。");
+  } else {
+    console.log(`\n失败 ${failures} 条`);
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\n测试执行失败：${error.message}`);
+  process.exitCode = 1;
+}

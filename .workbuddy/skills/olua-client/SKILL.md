@@ -114,7 +114,8 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - 提示由请求层弹（`runBagOp` 失败返回 null）；调用方只区分「有没有变动」，**整理无变动才飘 `bag_tidy_noop_tip`**。
 - 沙箱单测：`client/tools/lib/storage-sandbox.cjs` 的 `RoleApi` 替身有 `bagOp`，
   并导出 `installBagOpEcho(RoleApi, StorageManager)` —— 回声桩按 `cells` 重建网格（tidy/move）、
-  discard 清格，**只保证「客户端数据层行为自洽」**；真正的守恒校验由服务端 `e2e-bag` 盯。
+  discard 清格，**只保证「客户端数据层行为自洽」**；真正的守恒校验由服务端 `e2e-bag` 盯
+  （该套件已随 #1529 删除，守恒口径仍适用）。
   新写背包单测时记得装上它，否则 `runBagOp` 拿到 undefined 会一路 return false。
 
 **「使用」道具也是服务端结算（#643 / #785 / #787）**：`StorageManager.useGood` 是唯一分发点 ——
@@ -217,8 +218,8 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - **入口用现成素材**：小地图左侧竖排第二颗 `ui/minimap/achievement` 美术稿本来就有，之前是纯占位。
 - `Game.onDestroy` 里 `AchievementStore.clear()`（成就墙是「这个角色」的，不能带给下一个角色）。
 - **规模 24 条**（battle 10 / growth 8 / explore 6，含 3 条隐藏，#428）：条数由库里的 `achievements` 表决定
-  （管理端「成就配置」增删改，出厂行随 `server/data/config-sync.sql` 灌库）。条数断言只在
-  `e2e-achievement.cjs` 一处（按快照行数算），新增成就**不必改客户端一行**。
+  （管理端「成就配置」增删改；#1520 起没有出厂快照，空库要从管理端导入配置才有行）。条数断言原在
+  `e2e-achievement.cjs` 一处（按快照行数算，套件已随 #1529 删除），新增成就**不必改客户端一行**。
 
 ## 五之六、消息中心：一颗图标装两件事（#429）
 
@@ -362,6 +363,26 @@ RoleApi.select(id)  →  StorageManager.cacheServerRole(detail)   // 连 revisio
 - 并发去重：同一次进图的重复调用共享同一个 Promise。
 - 新增一路的动作见 skill `olua-server` 的「人眼调参类数据不进快照」。
 
+**地图上的对象只从快照 `maps` 段来**（TMX 里早就没有对象组了，#672）：NPC、刷怪区、传送点都是
+「管理端点放 → `MapService.configs()` 下发 → `applyMapRows` 落运行时表 → `MapObjectSpawner` 建节点 →
+`PreloadManager` 预载」。**新增一类地图对象就是这四步**，缺一步的表现都是「后台配了、游戏里看不见」
+（#1502 传送点就是这么接的：服务端把模板外观摊平进行数组，客户端不查模板表）。
+**点位节点的几何只有一套**：NPC 与传送点都是「100×170 flexCol 容器（锚点 0.5/0，底边 = 快照 x/y）
++ 名字条 100×20 + 精灵区 100×150，`posX/posY` 相对精灵区中心」；**挡位也只有一份**（#1545）：
+`POINT_COLLIDER_SIZE/OFFSET`（100×60 贴脚底）+ `AutoBattle.registerStaticObstacle`（寻路烙格），NPC 与门都走这一套。
+改一边必须同步另一边与 `admin/components/SpriteAlignWorkbench`（工作台按这份几何画骨架）。
+**点击交互也只有一份**（#1552）：NPC 是 `TOUCH_END → interactNpc`（对话），门是 `TOUCH_END → interactTeleport`；
+两者都 `markWorldInteractive`（按住不走路、点它不清攻击目标）、都在 `POINT_INTERACT_RADIUS`（120）内直接触发，
+没走近就 `requestMoveToNear` 走过去。门「用一下」的行为在 `ui/utils/map/teleportAction.ts` 的 `useTeleport`，
+**世界里点门与弹窗点白点共用这一份** —— 别在任何一侧再写一份走近判定（写了两边迟早漂成「弹窗能走、世界不能」）。
+
+**小地图弹窗上的门 = 白点 + 绿字**（#1541：NPC 是朱红字，门是绿字，一眼分得清）：`MapPreviewDialog.buildMarkers`
+扫 `config.teleports`，白点坐标同时存进 `teleportMarks`（画出来的与点得中的是同一份）。点中白点
+（12 屏幕像素、随 zoom 折算，纯函数 `ui/utils/map/teleportHit.ts`）= 用这扇门，走的是与世界里点门同一个
+`useTeleport`：走近（120 世界像素）直接换图，走远先 `requestMoveToNear` 过去再换。换图落点用放置行 `toX/toY`：
+`changeOnMap(mapId, landing)` 记「待落点」（放行后才记、进图取走即清），`GameMap` 有落点用落点、
+没有才回复活点 —— **位置只有客户端这一处写**，别在服务端或第二个客户端入口再写一份。
+
 ## 五之九、弹窗的开关语义：一律「再点即关」（#738）
 
 同一类弹窗，有的点一次开一个、有的点一次开一个**再叠一个** —— 后者就是没做开关。范式（背包 / 商城 / 技能 / 快捷键全都这么写）：
@@ -392,6 +413,141 @@ close() {
 - 子节点（子弹窗、悬停提示）由 `close()` 统一收，**不要指望父节点销毁会连带**（悬停提示挂在别的层）。
 - 结构断言（`test-skill-dialog.cjs` 那种）只能守「持有引用 / 有这么一条判据 / close 收了三样」，
   **观感（点一下开、再点一下关）靠人眼**。
+
+## 五之十、走 / 跑步长与速度：管理端配，客户端只做换算（#1564）
+
+- 四个键住在 `runtime_params.auto_battle`：`walkStepLength` / `runStepLength`（像素/步）、
+  `walkSpeed` / `runSpeed`（像素/秒），随快照覆写进 `configs/autoBattle`。**不要**再把速度写回
+  `configs/role.ts` 常量（旧的 `ROLE_WALK_SPEED = 2` / `ROLE_RUN_SPEED = 4` 已退役；`role.ts` 只剩
+  `PHYSICS_PTM_RATIO`）。
+- 刚体速度单位是「米/秒」：`RoleDisplay.updateWorldPosition` 里 `像素/秒 ÷ PHYSICS_PTM_RATIO(32)`
+  再交给 `RigidBody2D`；出厂 64 / 128 与旧常量等价，改 PTM 会让所有移动整体缩放。
+- 鼠标步进制（`RolePointerInput.startStep`）按**当前这一步**是走还是跑取步长；步长只管「一步多远」，
+  一步的耗时由对应速度决定。
+- 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
+- 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
+
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599 / #1603）
+
+先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
+
+| 形状 | 例子 | 界面在哪 | `editor_preview` |
+|---|---|---|---|
+| **壳内本体**（外壳由 `DialogFrame` 提供） | `MapPreviewDialog` / `RoleInfoDialog` / `WorldMapDialog` / `SettingsDialog` / `MapTeleportDialog` | 本体 prefab 只装内容层，壳不在里面 | 要（只 mock 外壳） |
+| **整块弹窗**（不走 `DialogFrame`，面板自己画，盖全屏） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` / `ReportDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** | **不要** |
+| **自绘浮层**（面板自己画，但不盖全屏、位置随锚点） | `HoverTipDialog` | 面板 + 内容全在 prefab，根挂 `VectorPlate` + `Layout` | **不要** |
+
+壳内本体用的三层分工（**别把壳复制第二份**）：
+
+| 层 | 谁提供 | 说明 |
+|---|---|---|
+| 外壳（底板 / 标题 / 眉题 / 关闭键 / 拖拽柄） | `DialogFrame.prefab` + `DialogFrame` 组件 | `GameUiHelper.createDialog` 实例化，代码只写文案与尺寸 |
+| 页脚（分隔线 + 两端小字） | `DialogFoot.prefab` | `createDialogFoot` |
+| **本体（该弹窗独有的内容层）** | `<弹窗>.prefab` + `<弹窗>Body` 组件 | 静态件是实体节点，代码只填数据 |
+
+固定范式（先例：#1490 `MapPreviewBody`、#1517 `RoleInfoBody`、#1572 `WorldMapBody`、
+#1578 `Confirm/Death/AnnouncementNoticeBody`）：
+
+- 组件：`private static prefab` + `setPrefab/getPrefab`（**场景 start 注入，不走 resources.load**）+
+  `@property` 引用 + `isComplete()`（缺一件就退回旧路径，不许半残 prefab 打开后缺件）。
+- **注入点是「谁会开这个弹窗」的场景**，不是一律 `Game`：游戏内弹窗挂 `Game.scene`；
+  登录页的公告提醒挂 `Login.scene`、选角页的删角色确认框挂 `RoleSelector.scene`
+  （`Game` 在这两个场景里根本不在场）。场景里那个 `@property` 没绑也不会崩 —— 退回旧路径。
+- `editor_preview` **只有壳内本体才需要**（壳在另一份 prefab 里，不示意的话编辑器只能看到一堆容器）。
+  它必须是根的**第一个子节点**（#1494 编辑器会把第一个子节点改名成 prefab 名；#1517 预览块盖住真内容），
+  里面放真 `VectorPlate` 底板 + 标题 / 眉题 / 关闭键 / 短金线 / 页脚 + 示意内容；`onLoad` 里
+  `editorPreview.active = false`。
+  **整块弹窗 / 自绘浮层不要 `editor_preview`**：真界面已经在 prefab 里，再加一块示意就是两层叠着；
+  整块弹窗的第一个子节点是**全屏遮罩**（尺寸 = `designResolution`）。
+  #1582 起壳内本体的预览块**只 mock 外壳**（底板 / 标题 / 眉题 / 关闭键 / 标题金线，用
+  `prefab-builder.cjs` 的 `shellPreview()`），真实内容就是根下的实体节点 —— 静态内容不需要再 mock
+  第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
+  **#1593 起 `shellPreview(..., { foot: { left, right, textWidth } })`** 会按 `dialogFootLayout` 的几何
+  补页脚示意（线距底 24 / 字距底 8 / 两端内缘距边 20 / 字块宽 = textWidth）——有页脚的窗别漏这一步，
+  否则编辑器里看不到页脚。
+- **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
+  `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
+  填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
+  （「先填边框色、再内缩 1px 填主体色」）/ `TabItem`（两态页签 / 分类按钮）。默认值取 `T` token。
+- **`createRoundedPanel` / `createGlassPlate` 那一族要用 `GlassPanel`，不能用 `RoundRect`**（#1586）：
+  前者是「填边框色 + 内缩 1px 填底」（1px 描边实机不渲染），`RoundRect` 是 fill + stroke —— 换错就丢边框。
+  `GlassPanel` 的 `fill` / `border` / `radius` 都是 @property，运行时改完调 `repaint()` 即可换色
+  （列表行的「可进入 / 维护中 × 当前 / 非当前」四态就是这么做的）。
+- **选中 / 未选中两态的按钮用 `TabItem`**（#1586 举报的类别按钮）：`activeFill / activeText / idleFill /
+  idleText / idleBorder / radius / fontSize` 全部序列化，运行时 `setActive(bool)`。它自带 `onTap`
+  （同 `ToneButton.onTap`）。守点要断言**两态配色确实不同**（抄成同一份 = 选中态没有视觉反馈）。
+- 按钮一律用 `ToneButton` 组件 + `button.onTap(handler, target)`：`onTap` 里显式
+  `blockClickThrough`（幂等）再听 `TOUCH_END`。**别直接写 `x.node.on(TOUCH_END)`** ——
+  静态审计 `audit-ui-click-through` 看不到 prefab 节点上的登记，会判成「会穿透」。
+- 数据驱动的列表项**不进 prefab**，但可以放一个 **inactive 模板节点**（世界地图的
+  `zone_card_city` / `zone_card`、公告提醒的 `announcement_notice_item`）：运行时
+  `instantiate(template)` + 填文案 + `active = true`。条目里的段落 Label 用
+  `overflow: RESIZE_HEIGHT` + `enableWrapText`，外层 `cc.Layout` 纵向 `CONTAINER` 自动撑高。
+- 滚动区（`Mask` + `ScrollView` + 内容容器）**可以进 prefab**（#1582 大陆传送官）：用
+  `prefab-builder.cjs` 的 `scrollView(nodeId, contentId)`，字段照 `library/**` 里引擎实际落盘的
+  样本写（`_content` / `_horizontalScrollBar` / `_verticalScrollBar` + 行为开关），**别按 `.d.ts` 猜**。
+  `blockClickThrough` 放 Body 的 `onLoad`（prefab 里放不了代码，漏了区内点击会穿透到世界）。
+- **页脚有两种归属，别混**（#1593）：默认走 `openFrame` 的 `foot + footTexts`（`DialogFoot.prefab` 实例化）；
+  少数窗（背包 / 仓库）的页脚本来就是**手工建**的，这类就在本体 prefab 里放实体节点
+  （`warehouse_foot` = `DialogFoot` 组件 + Rule/Left/Right），Body 只 `setTexts` —— 打开 prefab 就能看到真页脚，
+  运行时也不会多出一层。
+- **滚动内容必须挂在 `content` 上，不是视口**（#1593 仓库）：`ScrollView` 只滚 `_content`，挂在视口上的
+  网格会一动不动、还只能看到视口那几行。两件套一起给：`scroll`（拦穿透）+ `content`（挂数据）。
+- **不是每个弹窗都有滚动区**（#1599 背包）：7 行 × 11 列正好一屏，别为套模板硬加 `ScrollView`。
+  这类窗给一个**挂载槽位**就行；**槽位必须 (0,0)** —— `BagGridView` 在构造函数里自己
+  `applyColumnStyle(..., bagGridLayout.position)` 把位置设成 (0,6)，槽位再摆 (0,6) 就叠两次偏移
+  （守点里可以直接断言槽位 y === 0，并且「背包 prefab 不该有 ScrollView」）。
+- prefab 里刻意隐藏的静态件（比如编辑器里与示意内容重叠的「你在」条）：prefab 存 inactive，
+  运行时 `onLoad` 显形，并在注释里写清为什么。
+- **`EditBox` 不进 prefab**（#1586 举报的补充说明）：3.x 的 EditBox 由引擎自建 `TEXT_LABEL` /
+  `PLACEHOLDER_LABEL`，Web 端还有 DOM 覆盖层的既有坑（`UiHelper.keepLabelVisibleWhileEditing`）。
+  prefab 只给一个同尺寸的槽位节点，运行时 `UiHelper.createInputBox(...)` 建进去（同一个工厂 = 观感零变化）。
+- **两条路径共用一段填充循环**（#1586 选服 / 选线 `fillRows`、#1582 传送官 `fillContent`）：
+  把「行怎么造、点击怎么接」抽成生产方（`makeRow`），遍历 / 状态判断只写一份 —— 否则 prefab 与
+  legacy 各写一遍，改一处漏一处。行对象按小接口收口（`{ node, setName, paint, addTag, onTap }`）。
+- 弹窗 `mount()` / `create()` 里 `instantiate` + `getComponent` + `isComplete`，
+  失败 `console.warn`（前缀 `[xxx]`）后走 `buildLegacy` / `createLegacy`。
+- **prefab 化之后别再 `dialog.getChildByName(...)` 取内容**（#1599 自动回收）：prefab 根是弹窗的
+  子节点，里面的滚动区 / 内容容器**不是弹窗的直属子节点**，按名字取会拿到 null（而且只在 prefab
+  路径失效，手拼路径照常 —— 最难查的那类）。做法：`build()` 里把 Body 的引用记到字段
+  （`this.listContent = view.content`），两条路径共用同一个字段。
+- **改按钮文案要认按钮的形态**（#1599）：prefab 路径的按钮是 `ToneButton`（label 子件叫
+  `ButtonLabel`，只能 `tone.setText(...)`）；手拼路径是旧工厂（label 子件叫 `<按钮名>_label`）。
+  两套子件名不一样，别用一个「按名字找子件」的 helper 混着用 —— 抽一个 `setXxxText(text)`
+  在内部按 `prefabTone` 是否存在分流。
+- **没有组件载体的小装饰（矢量图标）→ 空槽位 + Body.onLoad 用原 helper 补画**（#1603 成长线三窗的
+  提示行金勾）：`drawVectorIcon` 也是 Graphics 现画，prefab 里既烘不进去、也没有对应组件。
+  做法是 prefab 留一个同尺寸的空节点（`soul_showline_check` 15×15），Body 从 layout 取尺寸/颜色
+  （`layout.showline.checkSize / checkColor`）在 `onLoad` 里画一遍 —— 运行时与旧工厂一字不差，
+  代价只是编辑器里看不见那枚小勾（可在 `editor_preview` 里画一个示意，别在真实件位置重复）。
+- **同构多窗：一份生成器 + 一张差异表 + 每窗一份 Body / 契约**（#1603 战魂 / 称号 / 军衔）：
+  三窗的容器、消耗行、提示行、按钮几何全部同源（`growth.ts` 的私有常量），生成器只写一张 `KINDS`
+  （节点名前缀 / 中栏槽位 / 文案），几何常量 `GEOM` 共用。契约仍**每窗一份** `export const`
+  （守点按导出名正则解析，别为了省行写成「工厂 + 赋值」）；Body 也每窗一份（静态 `prefab` 槽
+  一个类只有一个，共用类就没法分别注入）。差异只在「中栏槽位」这类名字上时，守点要反证
+  「A 窗不该出现 B 窗的槽位名」—— 复制粘贴最容易漏的就是这一处。
+- **`class Xxx extends Node` 的弹窗要改门面**再 prefab 化（#1582 `HoverTipDialog`）：
+  prefab 实例化出来的是 `Node`，内容挂在它上面的组件里，类继承拿不到那个实例。门面持有
+  `readonly node` + Body 组件，对外保留原来的方法（`placeByAnchor` / `updateDynamicText` /
+  `isValidNode` / `destroy`），调用方把 `addToUILayer(x)` 改成 `addToUILayer(x.node)`。
+  高频路径（悬停 / 拖拽）的缺件警告要做「只报一次」，否则每帧一条冲掉控制台。
+- 生成器：`client/tools/gen-*-prefab.cjs`，公共件在 **`client/tools/lib/prefab-builder.cjs`**
+  （`PrefabBuilder` 自动接 `_children` / `_components`，并自带 dangling / 唯一宿主 / 根排第一的自检；
+  新生成器直接 require 它，别再抄一份内联版）。现成的便利方法：
+  `TOKENS`（令牌镜像，**别在生成器里再抄一遍配色**）/ `shellPreview` / `glassPanel` /
+  `roundRect` / `fillRect` / `vectorPlate` / `toneButton` / `tabItem` / `layout`（含 `type: "grid"`）/
+  `scrollView` / `compIdOf`（**`@property({type: Label})` 要给组件 id，给节点 id 编辑器里显示 Type Error**）。
+- 守点（`client/tools/test-*-prefab.cjs`）：根节点是数组第一个 `cc.Node`、`cc.Prefab.data` 与所有
+  `PrefabInfo.root` 指向它、节点 `_prefab` / 组件 `__prefab` 唯一宿主、第一个子节点是
+  `editor_preview`（壳内本体）或遮罩（整块弹窗）、契约节点名（configs 里的 `xxxPrefab.nodes`
+  是单一真相）、组件 @property 全绑、场景 uuid == meta。**不锁颜色 / 字号 / 坐标精确值**（外观归 prefab）。
+
+已完成：`NpcDialog` / `MapPreviewDialog` / `RoleInfoDialog` / `WardrobeFrame` / `LeaderboardFrame`+
+`LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
+`SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` /
+`ReportDialog` / `SkillListDialog` / `SkillShortcutSettingDialog` / `AutoUseDialog` / `WarehouseDialog` /
+`BagDialog` / `FashionDialog` / `AutoRecycleDialog` / `WarSoulDialog` / `TitleUpgradeDialog` / `RankUpgradeDialog`。
+其余弹窗的分批清单见 issue #1573。
 
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 

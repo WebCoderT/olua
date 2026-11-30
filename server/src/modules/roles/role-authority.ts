@@ -46,6 +46,16 @@ export const LEGACY_LEDGER_FIELDS = ["gold", "silver"] as const;
 export const SERVER_GROWTH_FIELDS = ["title", "soulOfWar", "rank"] as const;
 
 /**
+ * 成长线双槽位（#1406）：佩戴（外显）与属性生效，只有 `RolesService.wearGrowth` 能写
+ *
+ * 与进度字段同一权威（服务端独占）：客户端上报值一律丢弃、按库覆盖。
+ * 唯一的特殊是**空值回填**——老档没有这 4 个键，0 值回填会把老称号玩家的头顶名牌
+ * 集体摘掉（0 = 不佩戴），所以这里只登记清单；「库里没有」的回填值走
+ * `emptyServerValueOf` 的 wear 分支（按回落规则算，title 系回落进度、soul 佩戴槽看旧外显勾选框）。
+ */
+export const SERVER_GROWTH_WEAR_FIELDS = ["titleWorn", "titleEffective", "soulWorn", "soulEffective"] as const;
+
+/**
  * 进度：经验与等级只由服务端结算（#550）
  *
  * `level` 还多一层：它在 `roles` 表里是**索引列**（列表排序 / 筛选都读它），
@@ -68,8 +78,19 @@ export const SERVER_PROGRESS_FIELDS = ["level", "exp"] as const;
  * `attrs` 与 `attrPoints`（#833）同理：四维直接乘进面板（物攻 / 生命 / 物防 / 法力），
  * 属性点只能由升级（每级 +1）产出、由 `POST /roles/:id/attrs/allocate` 分配 ——
  * 客户端能写 `attrs` 等于把「加点」变成「改面板」，加点的意义就没了。
+ *
+ * `warehouse`（#1410）与 `bag` 同权：存 / 取 / 整理三个动作全走 `POST /roles/:id/warehouse-op`，
+ * 仓库里塞一件没拥有的东西同样是「凭空得物」，必须收权。
  */
-export const SERVER_INVENTORY_FIELDS = ["bag", "equipments", "skills", "skillPoints", "attrs", "attrPoints"] as const;
+export const SERVER_INVENTORY_FIELDS = [
+  "bag",
+  "warehouse",
+  "equipments",
+  "skills",
+  "skillPoints",
+  "attrs",
+  "attrPoints",
+] as const;
 
 /**
  * 时装（#596）：穿着态 `fashionCloth` 与拥有清单 `fashionsOwned` 都归服务端
@@ -101,29 +122,12 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  */
 export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt"] as const;
 
-/**
- * 派生值：由 `applyAuthoritativeAttributes` 重算覆盖
- *
- * 这里**只登记**（给文档与审计一个可读清单），回填逻辑不碰它们 ——
- * 顺序上回填在前、重算在后，回填旧属性只会被重算再盖一次，纯属噪音。
- */
-export const SERVER_DERIVED_FIELDS = [
-  "combat",
-  "maxHp",
-  "hpRecover",
-  "maxMp",
-  "physicalAttack",
-  "magicAttack",
-  "taoistAttack",
-  "physicalDefense",
-  "magicDefense",
-  "taoistDefense",
-] as const;
 
-/** 服务端独占的全部字段（= 账本 + 阶位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
+/** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
 export const SERVER_OWNED_FIELDS: readonly string[] = [
   ...SERVER_LEDGER_FIELDS,
   ...SERVER_GROWTH_FIELDS,
+  ...SERVER_GROWTH_WEAR_FIELDS,
   ...SERVER_PROGRESS_FIELDS,
   ...SERVER_INVENTORY_FIELDS,
   ...SERVER_FASHION_FIELDS,
@@ -138,8 +142,6 @@ export interface AuthorityDrift {
   reported: unknown;
 }
 
-/** 建号等级（#597 起由服务端构造初始文档时直接写死，不再有「客户端上报值」这回事） */
-export const ROLE_INITIAL_LEVEL = 1;
 
 /** 只认自有属性（`data.bindGold` 与 `data.toString` 不是一回事） */
 function hasOwn(target: Record<string, unknown>, key: string): boolean {
@@ -152,12 +154,21 @@ function hasOwn(target: Record<string, unknown>, key: string): boolean {
  * 每次都返回**新对象**：`bag` / `equipments` / `skills` 是会被后续步骤就地改写的结构，
  * 共享一个常量会把两个角色的数据串到一起。
  */
-function emptyServerValueOf(field: string): unknown {
-  if (field === "bag") return [];
+function emptyServerValueOf(field: string, stored?: Record<string, unknown>): unknown {
+  if (field === "bag" || field === "warehouse") return [];
   if (field === "equipments" || field === "skills") return {};
   if (field === "fashionCloth") return null;
   // 等级的空值是 1 而不是 0：`normalizeLevel` 的合法区间从 1 起，写 0 会让整次存档 400
   if (field === "level") return 1;
+  // 成长线双槽位（#1406）：0 值回填会把老称号玩家的名牌集体摘掉（0 = 不佩戴）——
+  // 按回落规则取：title 系回落进度；soul 佩戴槽看旧外显勾选框（soulShow），其余回落进度。
+  // 进度本身缺键按 0（与 upgradeGrowth 的容错同一口径）
+  if ((SERVER_GROWTH_WEAR_FIELDS as readonly string[]).includes(field) && stored) {
+    const isTitle = field === "titleWorn" || field === "titleEffective";
+    const progress = Math.max(0, Math.floor(Number(stored[isTitle ? "title" : "soulOfWar"]) || 0));
+    if (field === "soulWorn") return stored.soulShow === true ? progress : 0;
+    return progress;
+  }
   return 0;
 }
 
@@ -169,9 +180,9 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * `bag` 的回填特例：**内容取库里的、尺寸取客户端这次的**
+ * `bag` / `warehouse` 的回填特例：**内容取库里的、尺寸取客户端这次的**
  *
- * 网格尺寸归客户端配置管（`bagRow × bagCol`，服务端不认识它 —— 见
+ * 网格尺寸归客户端配置管（`bagRow × bagCol` / `warehouseRow × warehouseCol`，服务端不认识它 —— 见
  * `role-data.util.normalizeBagCells` 的注释）。整份照抄库里的值，第一次改格子数之后
  * 老角色的背包就永远不长个了；整份照抄客户端的，又等于把背包还给客户端。
  *
@@ -213,11 +224,20 @@ export function enforceServerAuthority(
     if (present && sameValue(stored[field], incoming[field])) continue;
     drift.push({ field, stored: stored[field], reported: incoming[field] });
     if (!present) {
-      // 库里没有这个字段（#819：不再放行客户端那份）→ 按空值回填，并记一条 drift 供排查
-      incoming[field] = emptyServerValueOf(field);
+      if (field === "warehouse") {
+        // 老档没有仓库字段（#1410）：按「内容取库里（没有）、尺寸取客户端」回填出**客户端形状的空仓**。
+        // 不能像其它字段一样直接给空值 —— 服务端的仓库网格本来就靠「客户端上报形状」长出来，
+        // 回填成 [] 的话它永远是个 0 行网格，第一次存入就会误报「仓库已满」。
+        // 形状是结构信息不是内容，采信它不等于放行内容（内容守恒仍由 warehouse-op 把关）。
+        incoming[field] = reconcileBag(stored[field] ?? [], incoming[field]);
+      } else {
+        // 库里没有这个字段（#819：不再放行客户端那份）→ 按空值回填，并记一条 drift 供排查
+        incoming[field] = emptyServerValueOf(field, stored);
+      }
       continue;
     }
-    incoming[field] = field === "bag" ? reconcileBag(stored[field], incoming[field]) : stored[field];
+    incoming[field] =
+      field === "bag" || field === "warehouse" ? reconcileBag(stored[field], incoming[field]) : stored[field];
   }
   for (const field of SERVER_EXCLUSIVE_FIELDS) {
     // 独占字段（#596 时装拥有清单）：库里没有就删掉上报值 —— 没有「老档放行」例外，
@@ -241,14 +261,6 @@ export function enforceServerAuthority(
   return drift;
 }
 
-/** 回复结算的存档字段（服务端独占；客户端那份只是演出预测，save 时整体覆盖） */
-export const SERVER_VITALS_FIELDS = [
-  "hp",
-  "mp",
-  "hpRecoverAccumulator",
-  "mpRecoverAccumulator",
-  "vitalsSettledAt",
-] as const;
 
 /**
  * 血蓝收权（#596）：以**库里上次落账的值**为基线，按经过时间结算自然回复后覆盖上报值

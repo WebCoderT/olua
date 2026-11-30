@@ -85,7 +85,8 @@ export default class HoverTipManager {
     this.dialog = null;
     this.anchor = null;
     this.remainingProvider = null;
-    if (dialog && isValid(dialog)) dialog.destroy();
+    // 门面不是 Node：自己判 isValid（销毁幂等）
+    if (dialog) dialog.destroy();
   }
 
   /** 每帧驱动（组合根 update 调用）：刷新动态行；图标或弹窗失效、状态到期时收起 */
@@ -120,10 +121,10 @@ export default class HoverTipManager {
   private static show(data: HoverTipData, anchor: Node, remainingProvider: () => number, dynamicPrefix: string, hideOnZero: boolean) {
     this.hide();
     const dialog = new HoverTipDialog(data);
-    LayerManager.addToUILayer(dialog);
+    LayerManager.addToUILayer(dialog.node);
     dialog.placeByAnchor(anchor);
     // 详情是被动展示的浮层：不参与 UI 命中判定，悬停期间不遮挡世界点击
-    markClickThrough(dialog);
+    markClickThrough(dialog.node);
     this.dialog = dialog;
     this.anchor = anchor;
     this.remainingProvider = remainingProvider;

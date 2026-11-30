@@ -18,7 +18,7 @@ import { worldMonsterSnapshotOf } from "../world/world-monster";
 import { isInstanceSlot, roomKey, splitRoomKey } from "../../common/utils/room-key.util";
 import { ownsZone, shardCountOf, shardOf, shardSegment } from "../../common/utils/shard.util";
 import { newTicketNonce, sealTicket, openTicket } from "./realtime-ticket.util";
-import { MapService, START_MAP_ID, type MapEnterReject } from "../map/map.service";
+import { MapService, type MapEnterReject } from "../map/map.service";
 import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
 import { RuntimeConfigService } from "../game-config/runtime-config.service";
 import { RolesService } from "../roles/roles.service";
@@ -890,6 +890,12 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         title: Math.max(0, Math.floor(Number(data.title) || 0)),
         soulOfWar: Math.max(0, Math.floor(Number(data.soulOfWar) || 0)),
         rank: Math.max(0, Math.floor(Number(data.rank) || 0)),
+        // 成长线双槽位（#1406）：佩戴（外显）与属性生效各走各的档。老档缺键就不带 ——
+        // 客户端按「缺键回落进度」处理（名牌照常显、灵体照旧勾选语义），行为与升级前一致
+        ...(typeof data.titleWorn === "number" && Number.isFinite(data.titleWorn) ? { titleWorn: Math.max(0, Math.floor(data.titleWorn)) } : {}),
+        ...(typeof data.titleEffective === "number" && Number.isFinite(data.titleEffective) ? { titleEffective: Math.max(0, Math.floor(data.titleEffective)) } : {}),
+        ...(typeof data.soulWorn === "number" && Number.isFinite(data.soulWorn) ? { soulWorn: Math.max(0, Math.floor(data.soulWorn)) } : {}),
+        ...(typeof data.soulEffective === "number" && Number.isFinite(data.soulEffective) ? { soulEffective: Math.max(0, Math.floor(data.soulEffective)) } : {}),
         // 技能点（#828）：升级在本进程结算，帧不带的活面板会停在旧点数
         skillPoints: skillPointsOf(data.skillPoints),
         // 属性点与四维（#833）：同上 —— 升级给点、另一台设备加点，两件事都得让这一端看见
@@ -1035,7 +1041,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       const request = parsePathFind(parsed.data);
       if (!request) return;
       const now = Date.now();
-      // 节流：重寻路的节奏在客户端（repathInterval 400ms），这里只防刷 ——
+      // 节流：重寻路的节奏在客户端（repathInterval 出厂 1000ms），这里只防刷 ——
       // 一条连接 100ms 内重复请求直接丢，回执也就不发了（客户端自己会超时重发）
       if (typeof socket.lastPathFindAt === "number" && now - socket.lastPathFindAt < PATH_FIND_MIN_INTERVAL_MS) return;
       socket.lastPathFindAt = now;
@@ -1242,10 +1248,13 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    * 反过来，「运营刚把门槛调高、人还站在里面」这种事故也由这条挡住 —— 他所在的位置
    * 与目标一致，放行，不会黑屏。
    *
-   * 位置记录还没有（`mapAt` 缺失：刚建号 / 老档第一次上线）时**只准进新手村**（#859）：
+   * 位置记录还没有（`mapAt` 缺失：刚建号 / 老档第一次上线）时**只准进落地图**（#859 / #1449）：
    * 以前是一律放行 —— 那一刻客户端说在哪就在哪，于是「新号直接落到任意图」成了门槛的
    * 永久后门（并且 `setMapAt` 会把这次放行记下来，下一次就按新位置判了）。
-   * 限制成新手村不会挡住任何人：新号本来就在那儿，客户端默认位置也是 `0`。
+   * 限制成落地图不会挡住任何人：新号建号时落的就是它（`RolesService` 读同一个值）。
+   *
+   * 「落地图」是运营在地图列表顶部选的（`maps.is_initial`），没选过是 0 号青溪村 ——
+   * 这里**不能回退成写死的 "0"**：改成别的图之后新号会落过去却被这条闸拒回，卡在加载页。
    */
   private mapEnterRejectOf(accountId: string, mapId: string): MapEnterReject | null {
     const row = this.roles.onlineRoleRow(accountId);
@@ -1253,13 +1262,13 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     if (!row) return null;
     const data = decodeStoredRoleData(row.data);
     const current = typeof data.mapAt === "string" ? data.mapAt : "";
-    // 不认识的图直接拒（#859），且排在「只准进新手村」之前：拼错 id / 地图被删都该报
+    // 不认识的图直接拒（#859），且排在「只准进落地图」之前：拼错 id / 地图被删都该报
     // `unknown`（「没有这张图」），而不是 `start`（「你不在新手村」）—— 后者会把人往错的方向引
     if (!this.maps.exists(mapId)) return { field: "unknown", need: 0, mapLabel: mapId };
-    // 还没有位置记录：只准进新手村（#859）。这一点比「按门槛判」更严 —— 新号 1 级本来也
+    // 还没有位置记录：只准进落地图（#859 / #1449）。这一点比「按门槛判」更严 —— 新号 1 级本来也
     // 只够进 0 图 / 3 图，但那两张不值得开先例：位置从哪来只能由服务端记
     if (!current) {
-      if (mapId === START_MAP_ID) return null;
+      if (mapId === this.maps.startMapId()) return null;
       return { field: "start", need: 0, mapLabel: this.maps.labelOf(mapId) };
     }
     if (current === mapId) return null;
@@ -2403,7 +2412,7 @@ function parsePosition(raw: unknown): ParsedPosition | null {
 /**
  * 一条连接两次寻路请求的最小间隔（毫秒，#811）
  *
- * 客户端重寻路的节奏是 `autoBattle.repathInterval`（出厂 400ms），这里只防刷：
+ * 客户端重寻路的节奏是 `autoBattle.repathInterval`（出厂 1000ms），这里只防刷：
  * 真有实现要更密的节奏（比如边走边修路），先改这个常量，而不是让服务端裸奔。
  */
 const PATH_FIND_MIN_INTERVAL_MS = 100;

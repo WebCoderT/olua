@@ -8,6 +8,29 @@
   ],
   "entries": [
     {
+      "file": "ui/components/dialogs/TabStrip.ts",
+      "rule": "cn",
+      "match": "TabItem.prefab 缺 UITransform 或尺寸为 0",
+      "reason": "场景/prefab 配置错误的抛错信息（#1422，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/TabStrip.ts",
+      "rule": "cn",
+      "match": "TabStrip.prefab 未引用 TabItem.prefab",
+      "reason": "场景/prefab 配置错误的抛错信息（#1422，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/GrowthWardrobeDialog.ts",
+      "rule": "cn",
+      "match": "TabStrip.prefab 未注入",
+      "reason": "场景配置错误的抛错信息（#1417，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/GrowthWardrobeDialog.ts",
+      "rule": "nodeName",
+      "reason": "getChildByName(\"wardrobe_wear_button_label\") / getChildByName(\"wardrobe_effective_button_label\") 取的是本弹窗按钮工厂产物里的文字子节点名（工厂与调用方的内部约定，与 WarSoulDialog / TitleUpgradeDialog 同一款），不是可调配置。"
+    },
+    {
       "file": "ui/core/LayerManager.ts",
       "rule": "nodeName",
       "reason": "层级节点的名字是「引擎侧身份」：LayerManager 本身就是层级的唯一定义处，名字与 Layer 枚举一一对应，且没有任何可调含义。搬进 configs 只会变成「配置定义名字 → 管理器再拿名字建空节点」的空转，反而多一处需要同步的地方。"
@@ -61,11 +84,6 @@
       "file": "ui/components/dialogs/TitleUpgradeDialog.ts",
       "rule": "nodeName",
       "reason": "getChildByName(\"title_upgrade_button_label\") 取的是本弹窗按钮工厂产物里的文字子节点名（工厂与调用方的内部约定，与 WarSoulDialog 同一款），不是可调配置。"
-    },
-    {
-      "file": "ui/components/dialogs/RoleInfoDialog.ts",
-      "rule": "nodeName",
-      "reason": "入口按钮（role_rank_button / role_title_button / role_soul_button）的名字来自 configs/layout/dialogs 的按钮配置，本文件只按名拼按钮，没有可调的数。"
     },
     {
       "file": "ui/components/dialogs/RankUpgradeDialog.ts",
@@ -140,6 +158,35 @@
       "file": "ui/core/storage/auto-bag-service.ts",
       "rule": "magicCompare",
       "reason": "自动使用循环的 64 轮上限是防死循环的工程护栏（背包上限 80 格、每用一格都重扫背包，用不动即 break），不是可调数值 —— 真正的背包容量在服务端配置里，这里只兜底防刷请求。"
+    },
+    {
+      "file": "ui/helpers/parts/dialog-builder.ts",
+      "rule": "cn",
+      "reason": "createDialog / createDialogFoot 的 prefab 未注入 throw：这是「场景配置错误」的开发期报错（fail fast，#1386），不是玩家可见文案——玩家正常流程永远看不到它，报错措辞面向维护者，搬进 configs 只会让文案 key 指向一条不该被运营调的调试信息。"
+    },
+    {
+      "file": "ui/components/dialogs/WorldMapDialog.ts",
+      "rule": "nodeName",
+      "match": "new Node(\"world_map_blobs\")",
+      "reason": "#1423 世界地图弹窗的绘制分层节点名（world_map_blobs）：代码自己的内部身份（blobs/route/zone_labels 三层叠放次序），玩家不可见，非 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/WorldMapDialog.ts",
+      "rule": "nodeName",
+      "match": "new Node(\"world_map_route\")",
+      "reason": "#1423 世界地图弹窗的绘制分层节点名（world_map_route）：代码自己的内部身份（blobs/route/zone_labels 三层叠放次序），玩家不可见，非 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/WorldMapDialog.ts",
+      "rule": "nodeName",
+      "match": "new Node(\"world_map_zone_labels\")",
+      "reason": "#1423 世界地图弹窗的绘制分层节点名（world_map_zone_labels）：代码自己的内部身份（blobs/route/zone_labels 三层叠放次序），玩家不可见，非 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/LeaderboardDialog.ts",
+      "rule": "cn",
+      "match": "prefab 未注入",
+      "reason": "场景/prefab 配置错误的抛错信息（#1474，DialogFrame.createDialog 同款先例）：只进开发者控制台的 fail-fast 诊断，玩家不可见，不是 UI 文案。"
     }
   ]
 }

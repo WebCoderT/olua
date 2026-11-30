@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Max, Min } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsNumber, IsOptional, IsString, Length, Matches, Max, MaxLength, Min, MinLength } from "class-validator";
 import {
   COLLISION_POLY_LIMITS,
   INSTANCE_LIMITS,
@@ -11,6 +11,8 @@ import {
   MapTypeValue,
   SPAWN_AREA_LIMITS,
 } from "../../../common/constants/map-config";
+import { TELEPORT_LABEL_MAX } from "../../../common/constants/teleport";
+import { MapTeleportRow } from "../../../database/rows";
 
 /**
  * 地图管理的 DTO（#571 只读观测 / #573 玩法配置可改 / #676 碰撞盒归后台）
@@ -120,6 +122,53 @@ export class SaveMapCollisionDto {
   points: number[][];
 }
 
+/**
+ * 批量新建碰撞多边形（#1560：一张 TMX 复用的多张图共用同一套碰撞）
+ *
+ * 管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。
+ * 语义上是「批量新建 + 可选的先清空」，与「复制」这个 UI 动作解耦 ——
+ * 导入 / 迁移也能用同一条路，不必再对着几百块循环调单块接口。
+ *
+ * **每块的校验与单块新建完全相同**（`map.service.requirePolygon`：顶点数 / 边长 / 不自交 /
+ * 两位小数），而且**整批在一个事务里**：第 k 块不合法就一块都不落库（贴一半比不贴更难收拾）。
+ */
+export class CreateMapCollisionsDto {
+  @ApiProperty({
+    description:
+      `多边形列表，每项是一份顶点序列（${COLLISION_POLY_LIMITS.minVertices}~${COLLISION_POLY_LIMITS.maxVertices} 点、` +
+      `边长 ≥ ${COLLISION_POLY_LIMITS.minEdge}px、不自交；一次最多 ${COLLISION_POLY_LIMITS.batchMax} 块）`,
+    type: "array",
+    items: { type: "array", items: { type: "array", items: { type: "number" } } },
+  })
+  @IsArray({ message: "polygons 必须是多边形数组" })
+  @ArrayMaxSize(COLLISION_POLY_LIMITS.batchMax, { message: `一次最多粘贴 ${COLLISION_POLY_LIMITS.batchMax} 块碰撞多边形` })
+  polygons: number[][][];
+
+  @ApiPropertyOptional({
+    description:
+      "写入模式：`append` = 追加到本图现有碰撞之后（默认）；`replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）",
+    enum: ["append", "replace"],
+    default: "append",
+  })
+  @IsOptional()
+  @IsIn(["append", "replace"], { message: "写入模式只能是 append（追加）或 replace（先清空本图再贴）" })
+  mode?: "append" | "replace";
+}
+
+/**
+ * 批量新建碰撞多边形的结果（#1560）
+ *
+ * `created` 带 id 回显（前端拿到就能立刻按行定位，不用再拉一次详情）；
+ * `replaced` 只在 `mode=replace` 时非 0 —— 它回答「这次粘贴替换掉了本图原有的几块」。
+ */
+export class CreateMapCollisionsResultDto {
+  @ApiProperty({ description: "新建的行（按提交顺序）", type: [MapCollisionDto] })
+  created: MapCollisionDto[];
+
+  @ApiProperty({ description: "被清掉的旧行数（mode=append 时恒为 0）" })
+  replaced: number;
+}
+
 /** 删除碰撞盒的结果（要回 id：前端靠它从本地列表里摘掉那一行） */
 export class MapCollisionDeletedDto {
   @ApiProperty({ description: "恒为 true（失败会抛 404，不会有 false）" })
@@ -164,25 +213,17 @@ export class MapSpawnAreaDto {
   @ApiProperty({ description: "怪物名（查不到配置时回落成 key）" })
   monsterLabel: string;
 
-  @ApiProperty({ description: "区域允许的最少怪物数（密度目标的下限；表单固定写 0）" })
+  @ApiProperty({ description: "区域允许的最少怪物数（#1559：检查点发现存活数低于它就补足）" })
   min: number;
 
-  @ApiProperty({ description: "区域允许的最多怪物数（密度目标的基准，见 densityPeak / densityOff）" })
+  @ApiProperty({ description: "区域允许的最多怪物数（补足时随机取 min~max；超过它就裁）" })
   max: number;
 
-  @ApiProperty({ description: "高峰系数（null = 1.0；在 peakHours 内乘到上限上）", type: Number, nullable: true })
-  densityPeak: number | null;
-
-  @ApiProperty({ description: "低谷系数（null = 1.0；不在 peakHours 内时乘到上限上）", type: Number, nullable: true })
-  densityOff: number | null;
-
-  @ApiProperty({ description: "高峰时段（null / 空 = 无峰谷，如 \"19:00-23:00\"）", type: String, nullable: true })
-  peakHours: string | null;
-
   @ApiProperty({
-    description: "此刻的目标怪物数（服务端按 max × 时段系数 × 人数系数算，1 人时等于 max × 时段系数）",
+    description:
+      "刷新间隔（秒；#1559）。按自然时间对齐：30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点。到点检查一次：存活数在 min~max 之间跳过，低于 min 随机补到区间内；死亡实例等下一检查点清掉重刷",
   })
-  targetNow: number;
+  refreshSec: number;
 
   @ApiProperty({ description: "区域中心 x（世界坐标；原点 = 地图左上角）" })
   cx: number;
@@ -347,6 +388,60 @@ export class MapNpcPointDto {
   y: number;
 }
 
+/**
+ * 地图上的传送点（下发客户端用，#1502）
+ *
+ * 与 `MapTeleportDto`（管理端详情）的区别：**外观摊平了**。客户端不读「传送点管理」的
+ * 模板表（`teleports` 只在管理端出现），所以素材 / 光效 / 缩放偏移跟着放置行一起下发 ——
+ * 少一次查询、少一份「模板表也要跟着进快照」的负担；运营改模板下次进游戏即生效。
+ *
+ * 坐标是世界坐标（原点左上、y 轴向上，y 为负），与 NPC 点位同一口径；
+ * `posX / posY` 只是外观微调，不改变「门开在哪个点」这个事实（那个点由 `x / y` 决定）。
+ */
+export class MapConfigTeleportDto {
+  @ApiProperty({ description: "放置 id（同一张图内唯一，客户端可拿它做 key）" })
+  id: number;
+
+  @ApiProperty({ description: "引用的传送点模板 id（排查用：这条外观来自哪个模板）" })
+  teleportId: number;
+
+  @ApiProperty({ description: "显示名（运营填，模板名的覆盖值）" })
+  label: string;
+
+  @ApiProperty({ description: "传送点世界坐标 x" })
+  x: number;
+
+  @ApiProperty({ description: "传送点世界坐标 y（为负）" })
+  y: number;
+
+  @ApiProperty({ description: "目标图 id（踩上去要去的那张图）" })
+  toMapId: string;
+
+  @ApiProperty({ description: "落点世界坐标 x（= 目标图那扇回程门的进门站位，服务端派生）" })
+  toX: number;
+
+  @ApiProperty({ description: "落点世界坐标 y（同上；没有回程门时退目标图复活点 / 图心）" })
+  toY: number;
+
+  @ApiProperty({ description: "素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）" })
+  src: string;
+
+  @ApiProperty({ description: "附加光效图集路径（空串 = 不播）" })
+  effect: string;
+
+  @ApiProperty({ description: "横向缩放（1 = 原尺寸）" })
+  scaleX: number;
+
+  @ApiProperty({ description: "纵向缩放" })
+  scaleY: number;
+
+  @ApiProperty({ description: "相对点位的横向偏移（像素）" })
+  posX: number;
+
+  @ApiProperty({ description: "相对点位的纵向偏移（像素）" })
+  posY: number;
+}
+
 /** 场上怪物汇总（按区；**服务端库表** `world_monsters`） */
 export class MapWorldMonsterDto {
   @ApiProperty({ description: "区服 id" })
@@ -390,10 +485,10 @@ export class MapSummaryDto {
   @ApiProperty({ description: "地图名" })
   label: string;
 
-  @ApiProperty({ description: "类型码（0 安全 / 1 野外）" })
+  @ApiProperty({ description: "类型码（0 安全 / 1 野外 / 2 Boss）" })
   type: string;
 
-  @ApiProperty({ description: "类型名（安全地图 / 野外地图）" })
+  @ApiProperty({ description: "类型名（安全地图 / 野外地图 / Boss地图）" })
   typeLabel: string;
 
   @ApiProperty({ description: "进入所需等级（0 = 不限）" })
@@ -438,6 +533,13 @@ export class MapSummaryDto {
 
   @ApiProperty({ description: "服务端场上怪物实例数（world_monsters，全部区合计）" })
   worldMonsterCount: number;
+
+  @ApiProperty({
+    description:
+      "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图",
+  })
+  @IsBoolean()
+  isInitial: boolean;
 }
 
 /**
@@ -451,8 +553,14 @@ export class MapSummaryDto {
  * 对象组里读的，现在归后台了 —— 客户端不再有任何「问你 TMX 在哪」的路径。
  */
 export class MapConfigDto {
-  @ApiProperty({ description: "地图 id（= 角色 onMap 存的值 = resources/map 下的目录名）" })
+  @ApiProperty({ description: "地图 id（= 角色 onMap 存的值）" })
   id: string;
+
+  @ApiProperty({
+    description:
+      "客户端资源路径（#1401）：出厂图 = map/<id>/<id>；派生图的 id 没有同名 TMX 目录，此字段指向来源图的目录。客户端按它加载地图。",
+  })
+  src: string;
 
   @ApiProperty({ description: "地图名" })
   label: string;
@@ -494,6 +602,13 @@ export class MapConfigDto {
 
   @ApiProperty({
     description:
+      "地图上的传送点（#1502；外观已摊平，客户端直接摆节点）。空数组 = 这张图没有传送点",
+    type: [MapConfigTeleportDto],
+  })
+  teleports: MapConfigTeleportDto[];
+
+  @ApiProperty({
+    description:
       "单房间人数上限（#812；0 = 不限）。客户端传送弹窗显示 `23/30` 的分母；**人数**那一半要等分线（#1000）",
   })
   maxPlayersPerRoom: number;
@@ -517,6 +632,34 @@ export class MapTypeGroupDto {
 
   @ApiProperty({ description: "类型名（安全地图 / 野外地图）" })
   label: string;
+}
+
+/**
+ * 「新角色落地地图」当前值（#1449）
+ *
+ * 管理端地图列表顶部那一行下拉的回读：id 是**当前生效**的那张（可能是运营选的，
+ * 也可能是没选过时的兜底 0 号图）—— 所以 `configured` 标明它是不是真的配过。
+ */
+export class MapInitialDto {
+  @ApiProperty({ description: "地图 id（新角色建号落在这张图，也决定「还没有位置记录只准进这张」的准入闸）" })
+  id: string;
+
+  @ApiProperty({ description: "地图名" })
+  label: string;
+
+  @ApiProperty({
+    description: "是否由运营显式指定过（false = 没指定，走兜底 0 号图；下拉据此显示「未设置」态）",
+  })
+  @IsBoolean()
+  configured: boolean;
+}
+
+/** 改「新角色落地地图」（#1449） */
+export class SaveMapInitialDto {
+  @ApiProperty({ description: "地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）" })
+  @IsString({ message: "地图 id 必须是字符串" })
+  @Length(1, 32, { message: "地图 id 不能为空" })
+  mapId: string;
 }
 
 /** 地图列表（全部图，不分页） */
@@ -554,6 +697,12 @@ export class MapDetailDto extends MapSummaryDto {
 
   @ApiProperty({ description: "碰撞盒（服务端库表，世界坐标；可能超出地图边界）", type: [MapCollisionDto] })
   collisions: MapCollisionDto[];
+
+  @ApiProperty({
+    description: "传送点（本图的放置；外观在模板里，见 /admin/teleports）",
+    type: () => [MapTeleportDto],
+  })
+  teleports: MapTeleportDto[];
 
   @ApiProperty({ description: "场上怪物（按区分组；进程未启动过世界时为空）", type: [MapWorldMonsterDto] })
   worldMonsters: MapWorldMonsterDto[];
@@ -609,15 +758,12 @@ export class SaveMapConfigDto {
  * 管理端画布本来就是 Tiled 口径（底图坐标），它负责换算：
  * `cx = x + w/2`、`cy = -(y + h/2)`（#566 后的口径，没有半图偏移）。
  *
- * ## `count` 为什么只有「上限」一个数
+ * ## 数量与间隔（#1559）
  *
- * 表里是 `min` / `max` 两列。**`count` 落的是 `max`**（#852）：密度目标
- * = `max × 时段系数 × 人数系数`，下限留 0 才让低谷 / 稀有度真正降得下来。表单上再摆一个
- * 「最少」只会让人问「填了为什么没反应」。新建行 `min` 落 0；**更新行 `min` 沿用库里旧值**
- * （#1219）—— 运营直接在库里垫的下限不该被「挪个位置 / 改个名」抹掉。
- *
- * 三个密度字段都可空（空 = 1.0 / 无峰谷）：不配时目标恒等于 `max`，行为与加字段前一模一样，
- * 运营可以逐图灰度。
+ * `min` / `count`（落库 `max`）/ `refreshSec` 三个数就是定时刷新口径：每 `refreshSec` 秒
+ * （按自然时间对齐）检查一次，存活数在 `min~max` 之间跳过，低于 `min` 随机补到区间内。
+ * #1559 起不再有峰谷 / 人数系数（用户 2026-11-30 拍板去掉），`min` / `max` 就是绝对值。
+ * 老客户端不传 `min` / `refreshSec` 时沿用库里的旧值（新建缺省 0 / 30）。
  */
 export class SaveSpawnAreaDto {
   @ApiProperty({
@@ -637,7 +783,20 @@ export class SaveSpawnAreaDto {
   monsterKey: string;
 
   @ApiProperty({
-    description: "这一区最多维持多少只（1~200，落库为 max；密度目标以它为基准）",
+    description: `这一区最少维持几只（0~${SPAWN_AREA_LIMITS.minCount.max}，不能大于「最多」；留空 = 0，不保底）`,
+    required: false,
+    minimum: SPAWN_AREA_LIMITS.minCount.min,
+    maximum: SPAWN_AREA_LIMITS.minCount.max,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt({ message: "最少只数必须是整数" })
+  @Min(SPAWN_AREA_LIMITS.minCount.min, { message: `最少只数不能小于 ${SPAWN_AREA_LIMITS.minCount.min}` })
+  @Max(SPAWN_AREA_LIMITS.minCount.max, { message: `最少只数不能大于 ${SPAWN_AREA_LIMITS.minCount.max}` })
+  min?: number;
+
+  @ApiProperty({
+    description: "这一区最多维持多少只（1~200，落库为 max；补足时随机取 min~max）",
     minimum: SPAWN_AREA_LIMITS.count.min,
     maximum: SPAWN_AREA_LIMITS.count.max,
   })
@@ -648,40 +807,18 @@ export class SaveSpawnAreaDto {
   count: number;
 
   @ApiProperty({
-    description: `高峰系数（0~5，留空 = 1.0；在高峰时段内乘到上限上）`,
+    description: `刷新间隔（秒，${SPAWN_AREA_LIMITS.refreshSec.min}~${SPAWN_AREA_LIMITS.refreshSec.max}；留空 = 30）。按自然时间对齐：30 = 每分钟 :00/:30，3600 = 每个整点`,
     required: false,
-    minimum: SPAWN_AREA_LIMITS.density.min,
-    maximum: SPAWN_AREA_LIMITS.density.max,
+    minimum: SPAWN_AREA_LIMITS.refreshSec.min,
+    maximum: SPAWN_AREA_LIMITS.refreshSec.max,
+    example: 30,
   })
   @IsOptional()
   @Type(() => Number)
-  @IsNumber({}, { message: "高峰系数必须是数字" })
-  @Min(SPAWN_AREA_LIMITS.density.min, { message: `高峰系数不能小于 ${SPAWN_AREA_LIMITS.density.min}` })
-  @Max(SPAWN_AREA_LIMITS.density.max, { message: `高峰系数不能大于 ${SPAWN_AREA_LIMITS.density.max}` })
-  densityPeak?: number;
-
-  @ApiProperty({
-    description: `低谷系数（0~5，留空 = 1.0；不在高峰时段内乘到上限上）`,
-    required: false,
-    minimum: SPAWN_AREA_LIMITS.density.min,
-    maximum: SPAWN_AREA_LIMITS.density.max,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber({}, { message: "低谷系数必须是数字" })
-  @Min(SPAWN_AREA_LIMITS.density.min, { message: `低谷系数不能小于 ${SPAWN_AREA_LIMITS.density.min}` })
-  @Max(SPAWN_AREA_LIMITS.density.max, { message: `低谷系数不能大于 ${SPAWN_AREA_LIMITS.density.max}` })
-  densityOff?: number;
-
-  @ApiProperty({
-    description: `高峰时段（如 "19:00-23:00"，支持跨零点 "22:00-02:00"；留空 = 无峰谷）`,
-    required: false,
-    example: "19:00-23:00",
-  })
-  @IsOptional()
-  @IsString({ message: "高峰时段必须是字符串" })
-  @Length(0, 32, { message: "高峰时段写法太长（应为 19:00-23:00 这种）" })
-  peakHours?: string;
+  @IsInt({ message: "刷新间隔必须是整数（秒）" })
+  @Min(SPAWN_AREA_LIMITS.refreshSec.min, { message: `刷新间隔不能小于 ${SPAWN_AREA_LIMITS.refreshSec.min} 秒` })
+  @Max(SPAWN_AREA_LIMITS.refreshSec.max, { message: `刷新间隔不能大于 ${SPAWN_AREA_LIMITS.refreshSec.max} 秒` })
+  refreshSec?: number;
 
   @ApiProperty({ description: "区域中心 x（世界坐标；原点 = 地图左上角）" })
   @Type(() => Number)
@@ -1111,6 +1248,321 @@ export class CloseInstanceDto {
   @IsOptional()
   @IsIn(["cleared", "forced"], { message: "收场原因只能是 cleared 或 forced" })
   reason?: "cleared" | "forced";
+}
+
+//#endregion
+
+//#region 新增 / 删除地图（#1401）
+
+/**
+ * 新增一张地图配置（选一张已有地图作资源来源）
+ *
+ * id 手填不能自动生成：派生图的 id 是运营约定（比如 0 的变体叫 0-2），自动生成的数字
+ * 既没法与资源目录对应，也没法在任务/传送配置里提前写死。
+ */
+export class CreateMapDto {
+  @ApiProperty({ description: "新地图 id（数字串或带后缀的短名，如 0-2；不能与已有地图重复）", maxLength: 32 })
+  @IsString({ message: "地图 id 必须是字符串" })
+  @Length(1, 32, { message: "地图 id 不能为空且不超过 32 个字符" })
+  @Matches(/^[0-9A-Za-z_-]+$/, { message: "地图 id 只能包含数字、字母、下划线和短横线" })
+  id: string;
+
+  @ApiProperty({ description: "地图名称（显示在传送弹窗 / 小地图 / 公告里）", maxLength: MAP_LABEL_MAX_LENGTH })
+  @IsString({ message: "地图名称必须是字符串" })
+  @Length(1, MAP_LABEL_MAX_LENGTH, { message: `地图名称不能为空且不超过 ${MAP_LABEL_MAX_LENGTH} 个字` })
+  label: string;
+
+  @ApiProperty({
+    description: `地图类型（${MAP_TYPE_VALUES.map((type) => `${type} ${MAP_TYPE_LABELS[type as MapTypeValue]}`).join(" / ")}）`,
+    enum: MAP_TYPE_VALUES,
+  })
+  @IsIn(MAP_TYPE_VALUES, { message: `地图类型只能是 ${MAP_TYPE_VALUES.join(" / ")}` })
+  type: string;
+
+  @ApiProperty({ description: "进入所需等级（0 = 不限）", minimum: MAP_ENTER_LIMITS.level.min, maximum: MAP_ENTER_LIMITS.level.max })
+  @IsInt({ message: "进入等级必须是整数" })
+  @Min(MAP_ENTER_LIMITS.level.min, { message: `进入等级不能小于 ${MAP_ENTER_LIMITS.level.min}` })
+  @Max(MAP_ENTER_LIMITS.level.max, { message: `进入等级不能大于 ${MAP_ENTER_LIMITS.level.max}` })
+  level: number;
+
+  @ApiProperty({ description: "客户端资源 TMX 目录 id（map/ 目录下的纯数字目录，如 135；几何与图层从该目录的 TMX 即时解析，#1446）" })
+  @IsString({ message: "TMX 目录 id 必须是字符串" })
+  @Length(1, 32, { message: "TMX 目录 id 不能为空且不超过 32 个字符" })
+  tmxId: string;
+
+  @ApiPropertyOptional({
+    description: "预览图来源目录 id（可选；默认跟随 tmxId 用同目录的 preview.jpg，另选则把那一份复制过来覆盖，#1446）",
+  })
+  @IsOptional()
+  @IsString({ message: "预览图来源目录 id 必须是字符串" })
+  @Length(1, 32, { message: "预览图来源目录 id 不能为空且不超过 32 个字符" })
+  previewFrom?: string;
+}
+
+/** map 目录可选资源清单（GET /admin/maps/resources，#1446） */
+export class MapResourceItemDto {
+  @ApiProperty({ description: "map/ 目录下的 TMX 目录 id（纯数字）", example: "135" })
+  id: string;
+
+  @ApiProperty({ description: "该目录是否带 preview.jpg（预览图下拉只列 true 的）" })
+  @IsBoolean()
+  hasPreview: boolean;
+
+  @ApiProperty({ description: "地图像素宽（TMX 头解析）" })
+  @IsInt()
+  width: number;
+
+  @ApiProperty({ description: "地图像素高（TMX 头解析）" })
+  @IsInt()
+  height: number;
+}
+
+export class MapResourcesDto {
+  @ApiProperty({ description: "实际扫描的 map 目录（排查「为什么扫不到」用，与外观 / 传送动画扫盘同口径）", example: "/app/game-resources/map" })
+  root: string;
+
+  @ApiProperty({ type: [MapResourceItemDto], description: "可选 TMX 清单（按目录 id 数值升序）" })
+  list: MapResourceItemDto[];
+}
+
+/** 换资源入参（PATCH /admin/maps/{id}/resources，#1446）：两选一或都传 */
+export class ChangeMapResourcesDto {
+  @ApiPropertyOptional({ description: "换成的 TMX 目录 id（传了就重算几何 / 图层并把资源目录指过去；越界的刷怪区 / 碰撞盒不删除，管理端标红）" })
+  @IsOptional()
+  @IsString({ message: "TMX 目录 id 必须是字符串" })
+  @Length(1, 32, { message: "TMX 目录 id 不能为空且不超过 32 个字符" })
+  tmxId?: string;
+
+  @ApiPropertyOptional({ description: "预览图来源目录 id（把 map/<id>/preview.jpg 复制覆盖到本图资源目录；影响共用目录的派生图）" })
+  @IsOptional()
+  @IsString({ message: "预览图来源目录 id 必须是字符串" })
+  @Length(1, 32, { message: "预览图来源目录 id 不能为空且不超过 32 个字符" })
+  previewFrom?: string;
+}
+
+/** 换资源结果（#1446） */
+export class MapResourcesChangedDto {
+  @ApiProperty({ description: "操作成功恒为 true" })
+  @IsBoolean()
+  changed: boolean;
+
+  @ApiProperty({ description: "操作后的资源目录（map/<id>/<id> 形状）" })
+  @IsString()
+  src: string;
+
+  @ApiProperty({ description: "本次换过的项（tmx / preview）", type: [String] })
+  @IsArray()
+  applied: string[];
+}
+
+/** 新增结果 = 新行的列表摘要（直接铺回管理端列表，不再多拉一次） */
+export class MapCreatedDto extends MapSummaryDto {}
+
+/** 删除结果（呼应其它域的 *DeletedDto：deleted 恒 true） */
+export class MapDeletedDto {
+  @ApiProperty({ description: "删除成功恒为 true" })
+  @IsBoolean()
+  deleted: boolean;
+
+  @ApiProperty({ description: "被删掉的地图 id" })
+  id: string;
+}
+
+//#endregion
+
+//#region 传送点放置（#1472：模板是「外观」，这里才是「哪张图的哪一点通向哪里」）
+
+/**
+ * 地图上的一处传送点（放置）
+ *
+ * 是「模板 + 放置」两层里的第二层：`teleportId` 指向 `teleports` 模板（素材 / 光效 /
+ * 缩放都在模板上），本行只描述**位置与去向** —— 本图坐标、目标图、进门站位。
+ *
+ * ## 落点是派生的（#1587）
+ *
+ * `toX / toY` **不是这一行存的字段**，而是「目标图里通向本图的那扇门」的 `landX / landY`。
+ * 所以：
+ * - 改对面那扇门的位置或它的进门站位，这里的 `toX / toY` 立刻跟着变；
+ * - 没有回程门（单边先建）时退到目标图复活点（`landingFrom = "revive"`），再退图心（`"center"`）；
+ * - 页面上要把 `landingFrom` 讲出来，否则运营会以为落点是随手填的。
+ */
+export class MapTeleportDto {
+  @ApiProperty({ description: "放置 id（自增主键）" })
+  id: number;
+
+  @ApiProperty({ description: "所在图的 mapId" })
+  mapId: string;
+
+  @ApiProperty({ description: "引用的传送点模板 id" })
+  teleportId: number;
+
+  @ApiProperty({ description: "该放置的显示名（默认取模板名，可改）" })
+  label: string;
+
+  @ApiProperty({ description: "传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）" })
+  x: number;
+
+  @ApiProperty({ description: "传送点世界坐标 y" })
+  y: number;
+
+  @ApiProperty({ description: "目标图的 mapId" })
+  toMapId: string;
+
+  @ApiProperty({ description: "进门站位世界坐标 x（从别处传到这扇门时玩家站这里）" })
+  landX: number;
+
+  @ApiProperty({ description: "进门站位世界坐标 y" })
+  landY: number;
+
+  @ApiProperty({ description: "本图去目标图的落点世界坐标 x（= 目标图回程门的 landX，派生值）" })
+  toX: number;
+
+  @ApiProperty({ description: "落点世界坐标 y（= 目标图回程门的 landY，派生值）" })
+  toY: number;
+
+  @ApiProperty({
+    description: "落点从哪来：pair = 目标图回程门的进门站位；revive = 没有回程门，暂用目标图复活点；center = 连复活点都没有，用图心",
+    enum: ["pair", "revive", "center"],
+  })
+  landingFrom: "pair" | "revive" | "center";
+
+  @ApiProperty({ description: "目标图那扇回程门的放置 id（没有回程门时为 null）", type: Number, nullable: true })
+  backTeleportId: number | null;
+
+  @ApiProperty({ description: "最近更新时间（毫秒）" })
+  updatedAt: number;
+
+  @ApiProperty({
+    description: "入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）",
+  })
+  inBounds: boolean;
+
+  @ApiProperty({ description: "进门站位是否在本图内（同上：兜换小图之后的存量行）" })
+  standInBounds: boolean;
+
+  static from(row: MapTeleportRow): MapTeleportDto {
+    const dto = new MapTeleportDto();
+    dto.id = row.id;
+    dto.mapId = row.map_id;
+    dto.teleportId = row.teleport_id;
+    dto.label = row.label;
+    dto.x = row.x;
+    dto.y = row.y;
+    dto.toMapId = row.to_map_id;
+    dto.landX = row.land_x;
+    dto.landY = row.land_y;
+    dto.updatedAt = row.updated_at;
+    // 下面四项都要读别的行 / 这张图的几何，静态方法拿不到 —— 由 service 的 teleportDtoOf 覆写。
+    // 占位值取「没有回程门、落点从图心来」，避免任何调用方拿到 undefined 后静默算错
+    dto.toX = 0;
+    dto.toY = 0;
+    dto.landingFrom = "center";
+    dto.backTeleportId = null;
+    dto.inBounds = true;
+    dto.standInBounds = true;
+    return dto;
+  }
+}
+
+/**
+ * 在地图上新增一处传送点
+ *
+ * `teleportId` 必须是存在的模板（不存在 → 404 `50052`）；`toMapId` 必须是存在的图
+ * （不存在 → 404 `50032`）；本图坐标由服务端按图尺寸判越界（400，与 NPC 点位同口径）。
+ */
+export class CreateMapTeleportDto {
+  @ApiProperty({ description: "引用的传送点模板 id" })
+  @IsInt({ message: "传送点模板必须是整数 id" })
+  @Min(1, { message: "传送点模板 id 必须大于 0" })
+  teleportId: number;
+
+  @ApiPropertyOptional({
+    description: "显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）",
+    maxLength: TELEPORT_LABEL_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "显示名必须是字符串" })
+  @MaxLength(TELEPORT_LABEL_MAX, { message: `显示名最长 ${TELEPORT_LABEL_MAX} 个字` })
+  label?: string;
+
+  @ApiProperty({ description: "传送点世界坐标 x" })
+  @IsNumber({}, { message: "坐标 x 必须是数字" })
+  x: number;
+
+  @ApiProperty({ description: "传送点世界坐标 y" })
+  @IsNumber({}, { message: "坐标 y 必须是数字" })
+  y: number;
+
+  @ApiProperty({ description: "目标图的 mapId" })
+  @IsString({ message: "目标图必须是字符串" })
+  @MinLength(1, { message: "目标图不能为空" })
+  @MaxLength(64, { message: "目标图最长 64 个字符" })
+  toMapId: string;
+
+  @ApiPropertyOptional({
+    description:
+      "进门站位世界坐标 x（从别处传到这扇门时玩家站这里；不传 = 门下方、贴底边时翻到门后）。" +
+      "别的图那扇「通向本图」的门，落地用的就是这个点（#1587）",
+  })
+  @IsOptional()
+  @IsNumber({}, { message: "进门站位 x 必须是数字" })
+  landX?: number;
+
+  @ApiPropertyOptional({ description: "进门站位世界坐标 y（不传 = 服务端按门位置给默认值）" })
+  @IsOptional()
+  @IsNumber({}, { message: "进门站位 y 必须是数字" })
+  landY?: number;
+}
+
+/** 编辑地图上的一处传送点（部分更新；换模板与挪位置是同一次动作） */
+export class UpdateMapTeleportDto {
+  @ApiPropertyOptional({ description: "引用的传送点模板 id（不传则不改）" })
+  @IsOptional()
+  @IsInt({ message: "传送点模板必须是整数 id" })
+  @Min(1, { message: "传送点模板 id 必须大于 0" })
+  teleportId?: number;
+
+  @ApiPropertyOptional({ description: "显示名（不传则不改）", maxLength: TELEPORT_LABEL_MAX })
+  @IsOptional()
+  @IsString({ message: "显示名必须是字符串" })
+  @MaxLength(TELEPORT_LABEL_MAX, { message: `显示名最长 ${TELEPORT_LABEL_MAX} 个字` })
+  label?: string;
+
+  @ApiPropertyOptional({ description: "传送点世界坐标 x（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "坐标 x 必须是数字" })
+  x?: number;
+
+  @ApiPropertyOptional({ description: "传送点世界坐标 y（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "坐标 y 必须是数字" })
+  y?: number;
+
+  @ApiPropertyOptional({ description: "目标图的 mapId（不传则不改）" })
+  @IsOptional()
+  @IsString({ message: "目标图必须是字符串" })
+  @MinLength(1, { message: "目标图不能为空" })
+  @MaxLength(64, { message: "目标图最长 64 个字符" })
+  toMapId?: string;
+
+  @ApiPropertyOptional({ description: "进门站位世界坐标 x（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "进门站位 x 必须是数字" })
+  landX?: number;
+
+  @ApiPropertyOptional({ description: "进门站位世界坐标 y（不传则不改）" })
+  @IsOptional()
+  @IsNumber({}, { message: "进门站位 y 必须是数字" })
+  landY?: number;
+}
+
+/** 删除地图上的一处传送点 */
+export class RemoveMapTeleportResultDto {
+  @ApiProperty({ description: "被删除的放置 id" })
+  id: number;
+
+  @ApiProperty({ description: "实际删除的行数（正常为 1；0 说明刚被别人删掉了）" })
+  removed: number;
 }
 
 //#endregion

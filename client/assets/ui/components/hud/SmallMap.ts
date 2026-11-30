@@ -1,7 +1,7 @@
-import { Graphics, isValid, Label, Node, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, maps } from "../../../configs/game-config";
+import { Graphics, instantiate, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
+import { mapLabelOf, mapSrcOf, maps } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
-import { T, mapPreviewImage, smallMapLayout } from "../../../configs/hudLayout";
+import { T, mapPreviewImage, smallMapLayout, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
 import { buildAnnouncementViews, countUnread } from "../../../configs/announcement";
 import { getText } from "../../../configs/texts";
 import AutoBattle from "../../core/AutoBattle";
@@ -23,6 +23,7 @@ import AchievementDialog from "../dialogs/AchievementDialog";
 import ChannelSelectDialog from "../dialogs/ChannelSelectDialog";
 import MailDialog from "../dialogs/MailDialog";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
+import WorldMapDialog from "../dialogs/WorldMapDialog";
 import type RoleDisplay from "../role/RoleDisplay";
 
 /**
@@ -32,8 +33,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * - 标题条（.map-head）：图名（gold-5）+「· N 线」副文字（text-4，分线图才显示）+ 下拉箭头
  * - 功能入口 rail（.map-rail）：面板左外侧的 2 列网格，7 个文字按钮
  *   （世界/线路/排行榜/成就/消息+红点/设置/声音；#1310 起由描边图标改为直接写功能名）
- * - 地图区域（.map-view）：280×170 视口 —— 径向底色 + 22px 网格 + 真实底图 preview.jpg（opacity .5）
- *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）+ 内暗角
+ * - 地图区域（.map-view）：280×170 视口 —— 真实底图 preview.jpg（opacity .5）
+ *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
  * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`（排行榜/线路在 rail 里，不在这）
  * 位置、尺寸与配色全部来自 configs/hudLayout.smallMap
  * 地图区域上实时绘制坐标点：角色白点（带外环）固定在内容区中心（底图随之平移，故点位下方永远是角色真实所在位置），
@@ -62,6 +63,8 @@ export default class SmallMap extends Node {
   private roleDisplay: RoleDisplay;
   /** 小地图弹窗（整图预览：左键点击寻路 / 右键点击传送；由本组件驱动点位刷新） */
   private mapPreviewDialog: MapPreviewDialog;
+  /** 世界地图总览（#1423）：rail「世界」入口；点当前图节点时转开本图预览 */
+  private worldMapDialog: WorldMapDialog;
   /** 公告板弹窗（左侧「公告」入口打开；它的未读数回调驱动入口红点） */
   private announcementDialog: AnnouncementBoardDialog;
   /**
@@ -106,29 +109,61 @@ export default class SmallMap extends Node {
   /** 路线当前是否已画出（无路线时据此决定是否要清空绘制层，避免每帧对空层调用 clear） */
   private routeDrawn = false;
 
-  constructor(roleDisplay: RoleDisplay) {
+  constructor(roleDisplay: RoleDisplay, prefab: Prefab, entryPrefab: Prefab) {
     super("small_map");
     this.roleDisplay = roleDisplay;
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay);
+    // 世界地图总览：点「当前所在图」节点先关总览再开本图预览（两窗不叠）
+    this.worldMapDialog = new WorldMapDialog(() => {
+      this.worldMapDialog.close();
+      this.mapPreviewDialog.open();
+    });
     // 公告板自己拉公告；未读数变化通过回调回到这里（红点长什么样是 HUD 的事）
     this.announcementDialog = new AnnouncementBoardDialog((unread) => this.setAnnouncementUnread(unread));
-    // 主体（尺寸与右上角固定位置：见 configs/hudLayout.smallMap，改位置直接改配置）
-    this.addComponent(UITransform).setContentSize(smallMapLayout.size);
-    this.setPosition(smallMapLayout.position.x, smallMapLayout.position.y, 0);
-    // 面板底板（稿 .map .panel：与弹窗同款铆钉面板，只是尺寸 304×250）
-    this.addChild(GameUiHelper.createDialogPanel("small_map_panel", smallMapLayout.size));
-    this.createEntryButtons();
-    this.createHead();
-    this.createMapArea();
-    this.createCoordinate();
+    if (!prefab) {
+      console.warn("[small-map] prefab 未注入：请确认 Game 场景的 smallMapPrefab 字段已绑定");
+      return;
+    }
+    if (!entryPrefab) {
+      console.warn("[small-map] rail 按钮 prefab 未注入：请确认 Game 场景的 mapEntryButtonPrefab 字段已绑定");
+    }
+    // 实例化 prefab：把根节点子树挂到 this（#1361：面板/标题/摆位锚点都在 prefab，编辑器可视化改）
+    const instance = instantiate(prefab) as Node;
+    this.addComponent(UITransform).setContentSize(instance.getComponent(UITransform)!.contentSize);
+    const children = instance.children.slice();
+    for (const child of children) child.setParent(this);
+    // 根位置以 prefab 为准（#1359 口径）
+    this.setPosition(instance.position.x, instance.position.y, 0);
+    const paths = smallMapPrefab.nodes;
+    const nodeOf = (path: string): Node | null => {
+      const found = this.getChildByPath(path);
+      if (!found) console.warn(`[small-map] prefab 缺节点: ${path}`);
+      return found;
+    };
+    const labelOf = (path: string): Label | null => {
+      const comp = nodeOf(path)?.getComponent(Label) ?? null;
+      if (!comp) console.warn(`[small-map] 节点缺 Label 组件: ${path}`);
+      return comp;
+    };
+    this.mapNameLabel = labelOf(paths.mapName)!;
+    this.channelLabel = labelOf(paths.channelLabel)!;
+    this.positionLabel = labelOf(paths.positionText)!;
+    this.createEntryButtons(nodeOf(paths.entryRail)!, entryPrefab);
+    this.createHead(nodeOf(paths.chevron)!);
+    this.createMapArea(nodeOf(paths.mapView)!);
     // 进游戏先探一次未读（失败静默：拉不到就不显示红点）
     void this.refreshAnnouncementUnread();
     void this.refreshMailUnread();
   }
 
-  /** 打开小地图弹窗（整图预览：左键寻路 / 右键传送） */
-  private openMapPreviewDialog() {
-    this.mapPreviewDialog.open();
+  /** 打开世界地图总览（#1423：三主城全图；本图预览由总览里点当前图节点进入） */
+  private openWorldMapDialog() {
+    this.worldMapDialog.open();
+  }
+
+  /** M 键开关世界地图总览（Game 全局监听转发；重复触发即关闭，与点击同一条路） */
+  toggleWorldMap() {
+    this.openWorldMapDialog();
   }
 
   /** 打开公告板（入口在邮件面板里：消息中心 > 公告） */
@@ -190,22 +225,22 @@ export default class SmallMap extends Node {
 
   //#region 结构拼装
 
-  /** 左侧：功能入口按钮（两列文字网格，见 hudLayout.smallMapLayout.entryGrid；顶边与地图面板对齐） */
-  private createEntryButtons() {
+  /** 左侧：功能入口按钮（两列文字网格；容器摆位在 prefab 的 EntryRail 锚点上，这里只管排列与按钮） */
+  private createEntryButtons(anchor: Node, entryPrefab: Prefab) {
     const layout = smallMapLayout;
     const grid = layout.entryGrid;
     const rows = Math.ceil(layout.entries.length / grid.columns);
     const gridWidth = grid.columns * grid.buttonSize.width + (grid.columns - 1) * grid.gap;
     const gridHeight = rows * grid.buttonSize.height + (rows - 1) * grid.gap;
-    // 网格容器：子节点排列完全交给 Layout（按行填充），整体顶边与地图面板顶边对齐
+    // 网格容器：子节点排列完全交给 Layout，贴在 prefab 锚点原点（摆位归 prefab）
     const container = GameUiHelper.createGrid(
-      "small_map_entry_buttons", grid.gap, grid.gap, layout.entryGridPosition, new Size(gridWidth, gridHeight),
+      "small_map_entry_buttons", grid.gap, grid.gap, new Vec2(), new Size(gridWidth, gridHeight),
     );
     // 「世界」打开小地图弹窗、「线路」分线图上开选线弹窗、「排行榜」打开本区榜、
     // 「成就」打开成就面板、「邮件」打开消息中心（邮件 + 公告入口，见 mailDialog）；config/sound 暂为占位
     layout.entries.forEach((key) => {
-      const button = this.createRailTextButton(key);
-      if (key === "world") bindPointerAction(button, () => this.openMapPreviewDialog(), this);
+      const button = this.createRailButton(entryPrefab, key);
+      if (key === "world") bindPointerAction(button, () => this.openWorldMapDialog(), this);
       if (key === "channel") bindPointerAction(button, () => this.openChannelSelect(), this);
       if (key === "ranking") bindPointerAction(button, () => this.leaderboardDialog.open(), this);
       if (key === "achievement") bindPointerAction(button, () => this.achievementDialog.open(), this);
@@ -215,48 +250,42 @@ export default class SmallMap extends Node {
       }
       container.addChild(button);
     });
-    this.addChild(container);
+    anchor.addChild(container);
   }
 
   /**
-   * rail 里的单个入口按钮：矢量玻璃底板 + **功能名文字**（#1310）
+   * rail 里的单个入口按钮：样式来自通用 prefab `MapEntryButton`（#1407，同 #1387 成长线入口口径）
    *
-   * 玩家认不出 .map-rail 那套描边图标，直接写功能名（文案见 texts 的 `map_entry_<key>`）。
-   * 底板沿用 rail 口径（`.map-rail button` ≈ surface-2 深底 + line-2 发丝边 + r-2），
-   * 文字骨白 text-2（同稿图标色）。未知 key 仍建按钮但文案为空，免得新增入口时整列错位
+   * 版式只有一份（玻璃底板 + 功能名文字，外观都在 prefab，编辑器可视化改），
+   * 这里按入口 key 实例化一份并写文案（`map_entry_<key>`，未知 key 文案为空，免得新增入口时整列错位）；
+   * prefab 里序列化的 Label 是系统字体，注入全局默认字体后与旧视觉一致（见 UiHelper.applyDefaultFont）。
    */
-  private createRailTextButton(key: string) {
-    const grid = smallMapLayout.entryGrid;
-    const button = new Node(`small_map_entry_${key}`);
-    button.addComponent(UITransform).setContentSize(grid.buttonSize);
-    button.addChild(GameUiHelper.createGlassPlate(`${key}_plate`, grid.buttonSize, T.radius.r2, T.line[2], T.surface[2]));
-    button.addChild(GameUiHelper.createText(
-      `${key}_text`, getText(`map_entry_${key}`), grid.fontSize, new Vec2(), grid.buttonSize, grid.textColor,
-    ));
+  private createRailButton(entryPrefab: Prefab, key: string): Node {
+    const button = instantiate(entryPrefab) as Node;
+    button.name = `small_map_entry_${key}`;
+    const label = button.getChildByPath(mapEntryButton.labelNode)?.getComponent(Label) ?? null;
+    if (!label) {
+      console.warn(`[small-map] rail 按钮 prefab 缺文字节点: ${mapEntryButton.labelNode}`);
+      return button;
+    }
+    label.string = getText(`map_entry_${key}`);
+    UiHelper.applyDefaultFont(label);
     return button;
   }
 
   /**
-   * 标题条（稿 .map-head：高 40、内容居中）：图名 gold-5 +「· N 线」副文字 + 下拉箭头
+   * 标题条的下拉箭头（稿 `svg 12px color text-3`）
    *
-   * 副文字与图名分两个 Label（稿里 span 与 b 是两种颜色字号）：名字节点够宽居中摆放，
-   * 副文字左对齐、左缘按 3 字图名估算（图名长度变化时会有 ±几像素的间隙差，稿的 flex 居中做不到等价）
+   * 图名与「· N 线」副文字都是 prefab 里的静态 Label；这里只建箭头矢量图标，
+   * 挂在 prefab 的 ChevronAnchor 锚点上 —— 有线号时排在副文字之后（相对锚点 x=0），
+   * 公共线没有副文字，箭头紧跟图名（相对锚点左移）。
    */
-  private createHead() {
+  private createHead(anchor: Node) {
     const head = smallMapLayout.head;
-    this.mapNameLabel = GameUiHelper.createText("small_map_name", "", head.nameFontSize, new Vec2(-14, head.y), new Size(200, 18), head.nameColor).getComponent(Label);
-    // 稿 `.map-head b{letter-spacing:.16em}`：图名要拉开字距，否则和副文字挤成一团
-    this.mapNameLabel.spacingX = head.nameSpacingX;
-    this.addChild(this.mapNameLabel.node);
-    this.channelLabel = GameUiHelper.createText(
-      "small_map_channel", "", head.channel.fontSize, head.channel.position, head.channel.size, head.channel.color,
-      Label.HorizontalAlign.LEFT,
-    ).getComponent(Label);
-    this.addChild(this.channelLabel.node);
-    const chevron = UiHelper.createNode("small_map_chevron", head.chevron.position, head.chevron.size);
+    const chevron = UiHelper.createNode("small_map_chevron", new Vec2(), head.chevron.size);
     drawVectorIcon(chevron, icons.headChevron, head.chevron.size, head.chevron.color, 2);
     this.chevronNode = chevron;
-    this.addChild(chevron);
+    anchor.addChild(chevron);
   }
 
   /** 消息入口的未读红点（常驻子节点，按未读数切显隐；矢量红点，替代 dot 贴图） */
@@ -267,58 +296,62 @@ export default class SmallMap extends Node {
     return dot;
   }
 
-  /** 中部：地图内容区（稿 .map-view：径向底色 + 网格 + 真实底图视口 + 坐标点 + 内暗角） */
-  private createMapArea() {
+  /**
+   * 中部：地图内容区（稿 .map-view：底图视口 + 网格 + 坐标点）
+   *
+   * #1471：静态视觉层烘进 prefab；#1475 起按用户编辑后的版本接线 ——
+   * 视口 / 底图 / 网格 / 路线层 / 坐标点层在 prefab 里（底图默认绑 smallmap-placeholder.jpg，
+   * 运行时按当前地图换图），占位径向底 / 薄纱 / 视口发丝框 / 内暗角四层已删。
+   * 这里只做「接线 + 兜底」（#1436 降级范式）：按 smallMapPrefab.nodes 查节点复用，
+   * 查不到（旧 prefab / 缺件）才走旧工厂重建；**prefab 为唯一来源，用户删掉的层不在运行时加回来**。
+   * 动态数据照旧由 update 系列逐帧写入：底图 spriteFrame / 尺寸 / 缩放 / 位置、坐标点、路线。
+   */
+  private createMapArea(anchor: Node) {
     const layout = smallMapLayout;
     const view = layout.mapView;
-    // 真实小地图：内容区大小的视口（Mask 裁剪）+ 底图（尺寸/缩放/位置由 updateMapImage 逐帧按真实坐标设置）
-    this.mapView = GameUiHelper.createSmallMapMapView(layout.contentPosition, layout.contentSize);
-    // 径向底色（稿 .map-view 的 background）：放在视口**内部** —— 画在外面时半径 125 的径向圆
-    // 会溢出面板下沿、还会盖住标题条（第一版踩过）；视口 Mask 顺带把它裁齐
-    this.mapView.addChild(GameUiHelper.createSmallMapBackdrop("small_map_placeholder", new Vec2(), layout.contentSize, view.backdrop));
-    const mapImage = GameUiHelper.createSmallMapMapImage(layout.contentSize);
-    this.mapImage = mapImage.getComponent(Sprite);
-    // 底图压暗到稿的水平（`.map-view .terrain{opacity:.5}`）：地图原画是亮石地，
-    // 原样贴上去会成为整个 HUD 最亮的一块，跟旁边暖褐面板完全不是一个调子
-    mapImage.addComponent(UIOpacity).opacity = view.imageOpacity;
-    this.mapView.addChild(mapImage);
-    // 压暗薄纱（稿地形底接近纯黑，半透明实拍图还要再压一层才到同一亮度）
-    const scrim = view.scrim.color.clone();
-    scrim.a = view.scrim.alpha;
-    this.mapView.addChild(GameUiHelper.createSmallMapScrim("small_map_scrim", new Vec2(), layout.contentSize, scrim));
+    const paths = smallMapPrefab.nodes;
+    const of = (path: string): Node | null => {
+      const found = this.getChildByPath(path);
+      if (!found) console.warn(`[small-map] prefab 缺节点: ${path}（走旧工厂兜底）`);
+      return found;
+    };
+    // 真实小地图：内容区大小的视口（Mask 裁剪）+ 底图（尺寸/缩放/位置由 updateMapImage 逐帧按真实坐标设置）。
+    // Mask 组件仍由代码补挂：prefab 只烘节点，不猜引擎的 Mask 默认类型枚举
+    const viewNode = of(paths.view);
+    if (viewNode) {
+      this.mapView = viewNode;
+    } else {
+      this.mapView = GameUiHelper.createSmallMapMapView(new Vec2(), layout.contentSize);
+      anchor.addChild(this.mapView);
+    }
+    if (!this.mapView.getComponent(Mask)) this.mapView.addComponent(Mask);
+    const imageNode = of(paths.image);
+    if (imageNode) {
+      this.mapImage = imageNode.getComponent(Sprite);
+      // 底图压暗到稿的水平（`.map-view .terrain{opacity:.5}`）：prefab 已带 UIOpacity，缺才补
+      const opacity = imageNode.getComponent(UIOpacity) ?? imageNode.addComponent(UIOpacity);
+      opacity.opacity = view.imageOpacity;
+    } else {
+      const mapImage = GameUiHelper.createSmallMapMapImage(layout.contentSize);
+      this.mapImage = mapImage.getComponent(Sprite);
+      mapImage.addComponent(UIOpacity).opacity = view.imageOpacity;
+      this.mapView.addChild(mapImage);
+    }
     // 22px 网格：画在底图之上（见 createSmallMapGrid 注释）
-    this.mapView.addChild(GameUiHelper.createSmallMapGrid("small_map_grid", new Vec2(), layout.contentSize, view.grid));
+    if (!of(paths.grid)) {
+      this.mapView.addChild(GameUiHelper.createSmallMapGrid("small_map_grid", new Vec2(), layout.contentSize, view.grid));
+    }
     // 路线指示线层：放在视口内 → 超出内容区的路线被 Mask 裁掉；在底图之上、坐标点之下
-    this.routeGraphics = GameUiHelper.createSmallMapRouteLayer(layout.contentPosition, layout.contentSize);
-    this.mapView.addChild(this.routeGraphics.node);
-    this.addChild(this.mapView);
-    // 内容区发丝线（稿 `.map-view{border:1px solid var(--line-1)}`）：底图是满幅贴图，
-    // 没有这一圈线时地图和面板之间是「硬切」，看不出视口边界
-    const frame = GameUiHelper.createGlassPlate("small_map_view_frame", layout.contentSize, T.radius.r2, view.border, T.overlay.transparent);
-    frame.setPosition(layout.contentPosition.x, layout.contentPosition.y, 0);
-    this.addChild(frame);
+    const routeNode = of(paths.route);
+    this.routeGraphics = routeNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.contentSize);
+    if (!routeNode) this.mapView.addChild(this.routeGraphics.node);
     // 坐标点绘制层（角色白点/怪物红点画在内容区尺寸的矩形内，中心与地图中心一致；在视口之上，故点位永远盖在底图上）
-    this.dotsGraphics = GameUiHelper.createSmallMapDotLayer(layout.contentPosition, layout.contentSize);
-    this.addChild(this.dotsGraphics.node);
-    // 内暗角（稿 .vign：inset 26px 黑 .75）：盖在点位之上，边缘渐暗 —— 层叠描边近似
-    this.addChild(GameUiHelper.createSmallMapVignette("small_map_vignette", layout.contentPosition, layout.contentSize, view.vignette));
+    const dotsNode = of(paths.dots);
+    this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.contentSize);
+    if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
+    else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
     // 点击地图区域打开小地图弹窗（整图预览：左键寻路 / 右键传送）；点位层盖在底图上，点击由它接收
-    bindPointerAction(this.dotsGraphics.node, () => this.openMapPreviewDialog(), this);
-  }
-
-  /**
-   * 底部世界坐标（稿 .map-foot：只剩右下角坐标，格式 `X 128 Y 96`）
-   *
-   * 排行榜 / 线路在左侧 rail 里（稿 .map-rail 的 7 颗图标之一），底部没有胶囊 ——
-   * 早前「胶囊在地图正下方」是看漏稿，已改回（见 createEntryButtons）
-   */
-  private createCoordinate() {
-    const bar = smallMapLayout.positionBar;
-    this.positionLabel = GameUiHelper.createText(
-      "small_map_position_text", "", bar.fontSize, bar.position, bar.size, bar.color,
-      Label.HorizontalAlign.RIGHT,
-    ).getComponent(Label);
-    this.addChild(this.positionLabel.node);
+    bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
   }
 
   //#endregion
@@ -363,9 +396,10 @@ export default class SmallMap extends Node {
     const channel = config && config.maxChannels > 1 ? CombatChannel.currentChannel : 0;
     const suffix = channel > 0 ? getText("map_channel_suffix", { channel: channel + 1 }) : "";
     this.channelLabel.string = suffix;
-    // 没有副文字时箭头紧跟图名，有线号时排在副文字之后（稿是 flex 居中，客户端给两个固定位）
-    const head = smallMapLayout.head.chevron;
-    this.chevronNode?.setPosition(suffix ? head.position.x : head.aloneX, head.position.y, 0);
+    // 没有副文字时箭头紧跟图名，有线号时排在副文字之后 —— ChevronAnchor 锚点停在
+    // prefab 设计的「有线号」位置上，两种状态给相对锚点的两个 x（摆位归 prefab，这里只切换状态）
+    const base = this.chevronNode ? this.chevronNode.parent.position.x : smallMapLayout.head.chevron.position.x;
+    this.chevronNode?.setPosition(suffix ? 0 : smallMapLayout.head.chevron.aloneX - base, 0, 0);
   }
 
   /** 打开选线弹窗（#1016；单线图 / 配置没到时守卫直接 return，标签维持装饰图） */
@@ -411,10 +445,14 @@ export default class SmallMap extends Node {
     image.node.setPosition(-(rolePosition.x - centerX) * scale, -(rolePosition.y - centerY) * scale, 0);
   }
 
-  /** 装载指定地图的小地图底图（map/<id>/preview；失败只提示，小地图退化为占位底图） */
+  /**
+   * 装载指定地图的小地图底图（`map/<资源目录>/preview`；失败只提示，小地图退化为占位底图）
+   *
+   * 路径走 `mapSrcOf(mapId)`（#1401）：派生图的 id 没有同名目录，资源目录由快照 `src` 给。
+   */
   private loadMapImage(mapId: string, image: Sprite) {
     if (!mapId) return;
-    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapId)}/spriteFrame`, SpriteFrame)
+    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapSrcOf(mapId))}/spriteFrame`, SpriteFrame)
       .then((spriteFrame) => {
         // 装载期间可能已换图或组件已销毁：底图不是当初那张 / 已切到别的地图时丢弃
         if (this.mapImage !== image || this.loadedMapId !== mapId || !isValid(image, true)) return;

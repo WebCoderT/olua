@@ -1,4 +1,4 @@
-import { Button, Graphics, Label, Layout, Node, ScrollView, Vec2, isValid } from "cc";
+import { Button, Graphics, instantiate, Label, Layout, Node, ScrollView, Vec2, isValid } from "cc";
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews } from "../../../configs/announcement";
@@ -12,6 +12,7 @@ import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
+import AnnouncementBoardBody from "./AnnouncementBoardBody";
 
 /**
  * 游戏内公告板（左列表 + 右详情）
@@ -59,6 +60,45 @@ export default class AnnouncementBoardDialog {
     // 场景切换时弹窗会被连带销毁，这里清理失效引用（否则会一直以为它还开着）
     if (this.dialog && !isValid(this.dialog)) this.reset();
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    // 本体 prefab（#1617 批 4b）：静态件都在里面，缺件时退回手拼（公告拉不到也不该连窗都打不开）
+    if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
+    this.dialog = dialog;
+    LayerManager.addDialogToUILayer(dialog);
+    // 拉取完成前先给一句兜底说明，免得右侧一片空
+    this.setDetail("", getText("label_announcement_empty"));
+    void this.load();
+  }
+
+  /**
+   * 挂本体 prefab（#1617 批 4b）
+   *
+   * 公告板不是 `BaseDialog`（自己 `createDialog`），所以挂载点在这里手写：
+   * prefab 实例直接挂到弹窗根上，引用从 `AnnouncementBoardBody` 取。
+   */
+  private mountPrefab(dialog: Node): boolean {
+    const prefab = AnnouncementBoardBody.getPrefab();
+    if (!prefab) {
+      console.warn("AnnouncementBoardDialog: announcementBoardDialogPrefab 未注入（Game.announcementBoardDialogPrefab），退回代码手拼（#1617）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(AnnouncementBoardBody);
+    if (!view || !view.isComplete()) {
+      console.warn("AnnouncementBoardDialog: prefab @property 引用不全，退回代码手拼（#1617）");
+      node.destroy();
+      return false;
+    }
+    this.listContent = view.listContent;
+    this.detailTitle = view.detailTitle ? view.detailTitle.node : null;
+    this.detailMeta = view.detailMeta ? view.detailMeta.node : null;
+    this.bodyScroll = view.bodyScroll;
+    this.bodyContent = view.bodyContent;
+    dialog.addChild(node);
+    return true;
+  }
+
+  /** 旧路径：按 layout 现建左列表 + 右栏三件套（prefab 缺件时用） */
+  private buildLegacy(dialog: Node) {
     // 左：公告列表（可上下滑动）
     const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
     this.listContent = list.getComponent(ScrollView).content;
@@ -88,11 +128,6 @@ export default class AnnouncementBoardDialog {
     this.bodyScroll = bodyScroll;
     this.bodyContent = bodyScroll.getComponent(ScrollView).content;
     dialog.addChild(bodyScroll);
-    this.dialog = dialog;
-    LayerManager.addDialogToUILayer(dialog);
-    // 拉取完成前先给一句兜底说明，免得右侧一片空
-    this.setDetail("", getText("label_announcement_empty"));
-    void this.load();
   }
 
   /** 关闭并销毁（入口的红点状态不受影响：那一批已经被记为已读了） */

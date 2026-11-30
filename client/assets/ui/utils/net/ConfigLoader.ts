@@ -5,6 +5,7 @@ import { checkSnapshotContract, snapshotContractMessage } from "../../../configs
 import type { SnapshotProblem } from "../../../configs/game-config";
 import { rebuildSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
+import ApiError, { ApiErrorKind } from "./ApiError";
 
 /**
  * 服务端配置快照加载器（#294 / #513 / #523 / #604）
@@ -21,12 +22,12 @@ import { getText } from "../../../configs/texts";
  *   · `network` —— 请求本身没成（服务端没起、断网、401…），下次进图重试；
  *   · `contract` —— 拿到了但缺段 / 形状不对（服务端代码 bug），逐条列出 key 与中文名。
  *   两类都**不置「已加载」**：一次抖动不该永久退化成空表。
- * - **快照按版本拉（#1280）**：进程内曾经「只拉一次」，管理端改了任何快照配置
- *   （前后缀颜色 / 文案 / 掉落表…）客户端不重启进程就永远看不到 —— 正是「保存没生效」
- *   的一大类假象。现在每次进图先拉轻量版本号（`GET /game-config/version`，几十字节）：
- *   与已加载版本一致就直接放行（不重复拉十几张表），不一致（或从未加载）才拉全量快照
- *   并落库。管理端任何快照配置改动**下次进图即生效**，验收动作仍是「退回选角再进图」，
- *   但不再需要重启进程。
+ * - **快照每次进图都全量重拉（#1461）**：进程内曾经「只拉一次」，管理端改了任何快照配置
+ *   客户端不重启进程就永远看不到；#1280 改成按版本号捷径（先问 `/game-config/version`，
+ *   没变就不拉）。#1461 连版本捷径也去掉：版本号只在管理端写接口 +1，**直接改库的数据
+ *   导入不 bump 版本**，捷径会把旧快照一直留在进程里 —— 表现为「数据明明换了、进图还是旧的」
+ *   （换地图后客户端还在加载 0 号老图，就是这个坑）。现在每次进图都拉全量快照并落库，
+ *   任何来源的数据改动（管理端 / 导入脚本）**下次进图必生效**，验收动作仍是「退回选角再进图」。
  * - 而外观 / 内观几何、装备边框与详情背景的显示效果都是「人眼调一版、立刻要看效果」的东西，
  *   验收动作就是**退回选角再进图**（场景重载，JS 上下文不重来）。只拉一次的话，那种重进看不到新位置，
  *   会被当成「保存没生效」—— 这几个接口都只有几十行数据，每次进图拉一次不值得省。
@@ -56,9 +57,6 @@ export interface GameConfigLoadResult {
   message?: string;
 }
 
-let snapshotLoaded = false;
-/** 已加载快照的配置版本（`GET /game-config/version` 的值；null = 还没成功拉过快照） */
-let snapshotVersion: number | null = null;
 let snapshotLoading: Promise<GameConfigLoadResult> | null = null;
 let alignLoading: Promise<void> | null = null;
 let inAlignLoading: Promise<void> | null = null;
@@ -159,29 +157,17 @@ function fetchInAlignGeometry(): Promise<void> {
 }
 
 /**
- * 快照按版本拉（#1280）：每次进图先问服务端版本号（几十字节的轻量请求），
- * 与已加载的不一致（或从未加载）才拉全量快照 —— 管理端改配置不重启进程也能在下次进图看到。
+ * 拉一次快照（#1461 起每次进图都全量拉，不再有版本捷径 —— 理由见文件头）。
  *
- * 成功才记 `snapshotLoaded` / `snapshotVersion`：失败（网络或契约）下次进图必须重试，
+ * 失败（网络或契约）**不置任何「已加载」标记**（本来也没有了）：下次进图必须重试，
  * 否则一次抖动就永久停在空表上，而玩家只会看到「背包空了」「技能点不出来」。
- * 版本接口失败也按 network 处理（下次进图重试，不挡在半路）。
+ * 同一次进图内的并发调用共享同一个 Promise（去重）。
  */
 function loadSnapshotOnce(): Promise<GameConfigLoadResult> {
   if (snapshotLoading) return snapshotLoading;
   // target 是 ES2015（Cocos 打包基线），Promise 没有 .finally —— 用 then/catch 两段收尾
-  snapshotLoading = GameConfigApi.version({ silent: true })
-    .then(({ version }) => {
-      // 版本没变且已加载成功：与「只拉一次」时代同口径，不重复拉十几张表
-      if (snapshotLoaded && snapshotVersion === version) return { ok: true } as GameConfigLoadResult;
-      return GameConfigApi.snapshot({ silent: true }).then((snapshot: GameConfigSnapshot) => {
-        const result = applyLoadedSnapshot(snapshot);
-        if (result.ok) {
-          snapshotLoaded = true;
-          snapshotVersion = version;
-        }
-        return result;
-      });
-    })
+  snapshotLoading = GameConfigApi.snapshot({ silent: true })
+    .then((snapshot: GameConfigSnapshot) => applyLoadedSnapshot(snapshot))
     .catch((error: unknown) => networkFailure(error))
     .then((result: GameConfigLoadResult) => {
       snapshotLoading = null;
@@ -212,8 +198,27 @@ function applyLoadedSnapshot(snapshot: GameConfigSnapshot): GameConfigLoadResult
   return { ok: true };
 }
 
-/** 请求本身失败（服务端没起 / 断网 / 令牌失效）：可以重试，不渲染成「配置有 bug」 */
+/**
+ * 请求本身失败（服务端没起 / 断网 / 令牌失效 / 服务端拒答）
+ *
+ * **别用 `(error as Error).message` 取明细**（#1523）：请求层抛的是 `ApiError`，它没有
+ * `message` 字段（可读文案在 `describe()` 里），照 Error 取只会得到 `[object Object]` ——
+ * 服务端明明回了「装备规则行缺失…」，界面与日志里却是一团糊，排查时等于没有信息。
+ *
+ * 两类分开报：
+ * - 服务端**拒答**（业务码 ≠ 0）说明配置 / 代码有问题，重试没用 → 按契约类报，文案用服务端原话；
+ * - 传输层失败（连不上 / 超时 / 非包裹响应）→ 按 network 报，下次进图会重试。
+ */
 function networkFailure(error: unknown): GameConfigLoadResult {
+  if (error instanceof ApiError) {
+    if (error.kind === ApiErrorKind.Business) {
+      console.error(`[config] 服务端拒绝下发配置快照（HTTP ${error.status} / 业务码 ${error.code}）：`, error.serverMessage);
+      return { ok: false, reason: "contract", message: error.describe() };
+    }
+    const detail = error.describe();
+    console.warn(`[config] 配置快照拉取失败（${error.kind}，将在下次进图重试）：`, detail);
+    return { ok: false, reason: "network", message: getText("config_snapshot_unreachable_detail", { detail }) };
+  }
   const detail = String((error as Error)?.message ?? error ?? "");
   console.warn("[config] 配置快照拉取失败（将在下次进图重试）：", error);
   return {

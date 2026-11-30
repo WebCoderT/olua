@@ -6,18 +6,9 @@ import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { AdminRole } from "../common/constants/permission";
 import { AnnouncementLevel } from "../common/constants/announcement";
-import { MONEY_ITEM_SEEDS } from "../common/constants/money-items";
-import { LEVEL_SCROLL_SEEDS } from "../common/constants/level-scrolls";
-import { ROLE_LEVEL_CURVE_SEEDS } from "../common/constants/role-level-curve";
-import { DEFAULT_PREFIX_DROP_WEIGHTS, DEFAULT_SUFFIX_DROP_WEIGHTS } from "../common/constants/equipment-appearance";
-import {
-  COMBAT_SKILL_NUMBER_SEEDS,
-  COMBAT_SKILL_STATUS_SEEDS,
-  COMBAT_STATUS_SEEDS,
-} from "../common/constants/combat-status-seed";
 import { resetDayOf } from "../common/utils/daily-clock";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
-import { bootstrapConfigSnapshot } from "./config-snapshot";
+import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -67,17 +58,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 没有这个等待的话偶发的并发写就会变成玩家看到的报错。5 秒足够越过一次备份 checkpoint。
     if (path !== ":memory:") this.db.exec("PRAGMA busy_timeout = 5000;");
     this.migrate();
-    // 建表之后、任何 service 的 onModuleInit 之前：空库先灌出厂快照。
-    // 之后所有配置读的都是库，代码里不再有第二份数值副本（#655）。
-    const bootstrap = bootstrapConfigSnapshot(this.db, this.logger);
-    if (bootstrap.status === "imported") this.logger.log("出厂数据自举完成（空库首启，只发生一次）");
-    // 必须排在自举之后：`config_meta` 由自举创建 —— 排在前面的话空库首启拿不到守门标记，
-    // 第二次启动时迁移会把（运营 / 测试自建的）任务线与刷怪区再清一遍
-    // #1266 修正：本次自举灌进来的库（marker = imported:*）**不清理** —— #1215 的星灯纪
-    // 任务线与刷怪区就在出厂快照里，清理会把「新部署自带任务线 / 刷怪区」整个抹掉；
-    // 清理的语义是「存量库里已被运营下线的那两批旧数据」，只对存量库（skipped:existing）
-    // 生效。这里把标记补写成「已处理」，下次启动不再进这段逻辑。
-    this.clearQuestLinesOnce(bootstrap.status === "imported");
+    // #1518 / #1604：没有首启自举，也没有出厂快照，**启动时一行数据都不写**。
+    // 配置以库为唯一权威 —— 空库只告警，由人在管理端「系统信息」页导入配置快照。
+    const skills = Number(this.db.prepare("SELECT COUNT(1) AS total FROM skills").get()!.total);
+    if (skills === 0) {
+      this.logger.warn("配置表为空：请到管理端「系统信息」页导入配置快照；服务端不灌任何出厂数据。");
+    }
     this.logger.log(`SQLite 就绪：${path}`);
   }
 
@@ -171,6 +157,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         this.db.exec(`ALTER TABLE map_collisions DROP COLUMN ${column}`);
       }
       this.logger.log("map_collisions 已从矩形（cx/cy/w/h）迁到多边形（points JSON，#1190）：存量矩形按四角转 4 点");
+    }
+    // 传送点拆两层（#1472）：老库的 teleports 是「地图上的传送点」（含 map_id / to_map_id），
+    // 新结构里它变成**可复用模板**、放置行搬到 map_teleports。老表先改名让路 —— 下面的大 exec
+    // 用 CREATE TABLE IF NOT EXISTS 建新结构的空表；搬数据放在 exec 之后（那时 map_teleports 已存在）
+    if (this.hasTable("teleports") && this.hasColumn("teleports", "map_id")) {
+      this.db.exec("ALTER TABLE teleports RENAME TO teleports_legacy");
+      // 索引跟着表改名但索引名不变，先摘掉：新表不再有 map_id 列
+      this.db.exec("DROP INDEX IF EXISTS idx_teleports_map");
     }
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS accounts (
@@ -544,10 +538,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         monster_key TEXT    NOT NULL,
         min         INTEGER NOT NULL DEFAULT 0,
         max         INTEGER NOT NULL DEFAULT 0,
+        -- 刷新间隔（秒；#1559）：按自然时间对齐，30 = 每分钟 :00/:30，3600 = 每个整点。
+        -- 0 / NULL 不出现：管理端表单范围 5~86400，存量行补列时垫 30（与旧全局重生同值）
+        refresh_sec INTEGER NOT NULL DEFAULT 30,
         cx          REAL    NOT NULL,
         cy          REAL    NOT NULL,
         w           REAL    NOT NULL,
         h           REAL    NOT NULL,
+        -- 已废弃（#1559）：人数系数与峰谷系数整套去掉，min / max 就是绝对值。
+        -- 三列留给老库与导出兼容，新代码不读不写（见 map-spawn-area.repository）
         density_peak REAL,
         density_off  REAL,
         peak_hours   TEXT,
@@ -616,10 +615,17 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 所以 groups 现在恒为空数组：留着这个键只是为了让老库的 JSON 还能被同一个解析器读。
         -- 刷怪区 / NPC / 碰撞盒各有一张表，不在这里。
         content     TEXT    NOT NULL DEFAULT '{"layers":[],"groups":[]}',
+        -- 客户端资源来源地图（#1401）：空 = 用自身 id；非空 = 指向另一张已有地图的 TMX 目录。
+        -- 允许「一张客户端地图 → 多张服务端配置」，派生图复制几何但玩法配置各自独立。
+        src_map_id  TEXT    NOT NULL DEFAULT '',
         -- 复活点（#672）：每张图最多一个，NULL = 这张图没有复活点（客户端不进图定位、不回点复活）。
         -- 以前是 TMX 里 class=revive 的那个点，现在归后台；单值跟地图同生命周期，就不单开表了
         revive_cx   REAL,
         revive_cy   REAL,
+        -- 新角色落地地图（#1449）：1 = 新角色建号落在这一张（全局唯一，写时用一条 UPDATE 清完全表再置一）。
+        -- 0 或全表都没有 = 回退 DEFAULT_START_MAP_ID（"0"），与 #1449 之前的行为逐字一致 —— 所以
+        -- 出厂快照不需要动，运营在管理端点了下拉才会出现第一行 1。
+        is_initial  INTEGER NOT NULL DEFAULT 0,
         updated_by  TEXT    NOT NULL DEFAULT '',
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
@@ -882,23 +888,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 泡点活动参数（#722）：出厂默认 rate=0（活动关闭）。这里 INSERT OR IGNORE
-      -- 每次启动都跑：存量库（快照灌库早于这两个键）也能拿到可编辑的行，
-      -- 管理端「成长参数」页才改得到（updateScalar 对不存在的键是 404）。
-      INSERT OR IGNORE INTO growth_scalars (key, value, description, updated_at) VALUES
-        ('soakExpPerTick', 0, '泡点活动：在线角色每拍获得的经验（0 = 活动关闭；服务端定时发放，走击杀同一套升级链路）', 0),
-        ('soakTickSeconds', 10, '泡点活动：发经验的拍间隔（秒；与上一条配合出「每 M 秒发 N 点」的速率）', 0),
-        -- 暴击（#826）：出厂 0（新号不暴击，22 篇口径）/ 1.5 倍。
-        -- 这两行同样是 INSERT OR IGNORE —— 存量库也能在「成长参数」页改到
-        ('critRate', 0, '角色基础暴击率（0~1；与技能自带的暴击率相加。出厂 0 = 新号不暴击）', 0),
-        ('critDamage', 1.5, '角色基础暴击倍率（> 1 才生效；技能配了自己的倍率则以技能为准。出厂 1.5 倍）', 0),
-        -- 属性点（#833）：每点加成系数与洗点花费。同样每次启动 INSERT OR IGNORE ——
-        -- 存量库（快照灌库早于这两个键）也能在管理端改到，且改过的值不会被覆盖
-        ('attrPointRatio', 0.005, '属性点：每点加成系数（0.005 = 每点 0.5%；力量→物攻、体质→生命+物防、精神→法攻+道攻+法力按等级曲线基础值放大，敏捷→暴击率按绝对百分点）', 0),
-        ('attrResetCost', 500, '属性点：洗点花费的绑定元宝（0 = 免费洗点；四维归零、已分配点数全部退还）', 0),
-        -- 等级差（#834）：出厂 0.05 = 每越 1 级压 5%（越 20 级打不动）。
-        -- 改动前这个系数是代码里的字面量，运营调不了
-        ('levelGapSuppress', 0.05, '等级差：目标每比角色高 1 级，伤害乘数 −该值（0.05 = 每级 −5%，越 20 级归零；0 = 不压制）', 0);
+      -- 成长标量的**行归运营**（#1604）：启动不补任何键 —— 空表就是没配，
+      -- 「成长参数」页从 0 行起步，点「新增参数」逐个建（PATCH 对不存在的键 = 新建）。
+      -- 以前这里有一组 INSERT OR IGNORE（泡点 / 暴击 / 属性点 / 等级差），2026-12 起删掉：
+      -- 代码里的默认值会让人分不清「这是运营配的」还是「代码替他配的」。
 
       -- 军衔配置（#250）：与 titles / souls 同构（100 阶全量就是成长链，顺序天然按阶，
       -- 没有 upgrade_order 列 —— 军衔不拖动排序）；多 tier 列（大段名），少 animation 两列。
@@ -1068,6 +1061,69 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at  INTEGER NOT NULL DEFAULT 0,
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
+
+      -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
+      -- **不含所在图 / 目标图** —— 那是「地图上的放置」，见 map_teleports。
+      -- 表演配置的定位不变：触发换图的判定归地图模块（后续接），这里只管运营维护
+      CREATE TABLE IF NOT EXISTS teleports (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        label      TEXT    NOT NULL DEFAULT '',
+        -- 素材图集目录（#1472）：resources 相对路径（如 teleport/00001），空串 = 不显示。
+        -- 与 npcs.src 同一口径：只存路径，贴图本身在客户端素材包里
+        src        TEXT    NOT NULL DEFAULT '',
+        -- 附加光效（#1439）：客户端特效图集路径（相对 resources、去扩展名，如
+        -- effect/light/light-1），空串 = 不播
+        effect     TEXT    NOT NULL DEFAULT '',
+        -- 缩放与对齐偏移（#1472，与 npcs 同口径）：pos 是相对落点的像素偏移
+        scale_x    REAL    NOT NULL DEFAULT 1,
+        scale_y    REAL    NOT NULL DEFAULT 1,
+        pos_x      REAL    NOT NULL DEFAULT 0,
+        pos_y      REAL    NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0
+      );
+      -- 地图上的传送点（#1472）：某张图的一扇门 → 目标图。
+      -- 坐标是世界坐标（原点左上、y 轴向上，与地图页画布同一口径）。
+      -- #1587 起**不存落点**：A→B 的落点 = B 图「通向 A 的那扇门」的 land_x / land_y，
+      -- 所以一对图之间只留一扇门（下面的唯一索引兜底），落点永远只有一份。
+      CREATE TABLE IF NOT EXISTS map_teleports (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        map_id      TEXT    NOT NULL,
+        teleport_id INTEGER NOT NULL,
+        -- 该放置的显示名（默认取模板名，可改 —— 同一套外观在图上的两处可以是「东门」「西门」）
+        label       TEXT    NOT NULL DEFAULT '',
+        x           REAL    NOT NULL DEFAULT 0,
+        y           REAL    NOT NULL DEFAULT 0,
+        to_map_id   TEXT    NOT NULL,
+        -- 进门站位：从别处传到这扇门时玩家站哪（世界坐标、角色脚底口径）
+        land_x      REAL    NOT NULL DEFAULT 0,
+        land_y      REAL    NOT NULL DEFAULT 0,
+        updated_at  INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX IF NOT EXISTS idx_map_teleports_map ON map_teleports (map_id);
+      -- 一对图之间只允许一扇门（#1587）：A→B 与 B→A 必须各一条，落点才能反查唯一。
+      -- 唯一索引**不在这里建**：存量库可能有重复配对，建索引会抛错让服务起不来 ——
+      -- 交给 migrateTeleportLanding()（回填站位之后、有重复则告警跳过）
+      -- 世界地图节点（#1470）：库里某张图摆在世界地图画布上的位置
+      -- 画布逻辑坐标 760×560，原点左上、y 轴向上（与地图世界坐标同一惯例）；
+      -- 没摆的图不出现在客户端世界地图弹窗里
+      CREATE TABLE IF NOT EXISTS world_map_nodes (
+        map_id     TEXT    PRIMARY KEY,
+        x          REAL    NOT NULL DEFAULT 380,
+        y          REAL    NOT NULL DEFAULT 280,
+        updated_at INTEGER NOT NULL DEFAULT 0
+      );
+      -- 世界地图连线（#1470）：图与图之间的一条线 = 传送关系（触发逻辑归地图模块，后续接）
+      -- 线是无向的：两端按字典序归一化存储（from < to），同一对图只允许一条线
+      -- curve（#1495）：弧度 = 控制点相对中点的垂直偏移（画布单位，正 = 沿 from→to 左手侧）
+      CREATE TABLE IF NOT EXISTS world_map_edges (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        from_map_id TEXT    NOT NULL,
+        to_map_id   TEXT    NOT NULL,
+        style       TEXT    NOT NULL DEFAULT 'solid',
+        updated_at  INTEGER NOT NULL DEFAULT 0,
+        curve       REAL    NOT NULL DEFAULT 0
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_world_map_edges_pair ON world_map_edges (from_map_id, to_map_id);
       -- 怪物基础数据（#258）：主键是怪物 key（configs/monster 的关联键），清单固定不可增删行；
       -- 战斗数值 seed 自生成物 MONSTERS，世界播种与伤害结算直读本表（改值即时生效）
       CREATE TABLE IF NOT EXISTS monsters (
@@ -1123,6 +1179,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         scale_y    REAL    NOT NULL DEFAULT 1,
         pos_x      REAL    NOT NULL DEFAULT 0,
         pos_y      REAL    NOT NULL DEFAULT 0,
+        feature    TEXT    NOT NULL DEFAULT '',
         updated_at INTEGER NOT NULL DEFAULT 0
       );
 
@@ -1140,7 +1197,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 不在表里的商品不在商城售卖（客户端陈列与购买都以这张表为准）
       --
       -- 限购与库存（#846）是**纯配置**，卖出去的计数不在这张表里（见下面 mall_sales / mall_stock）：
-      -- 这张表进 config-sync.sql，把 sold 写进来会被「导入 / 回滚 / 另一台机器的快照」盖回去。
+      -- 这张表进配置快照，把 sold 写进来会被「导入 / 回滚 / 另一台机器的快照」盖回去。
       -- 语义：daily_limit = 0 = 不限购（与 drugs.cooldown = 0 同口径）；stock = -1 = 不限量，
       -- 0 才是「售罄停售」—— 两者默认值不同是因为「限购 0 次」没有意义，而「库存 0 件」有。
       CREATE TABLE IF NOT EXISTS mall_goods (
@@ -1153,7 +1210,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at     INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 每日限购计数（#846）：**运行时**表，不进 config-sync.sql
+      -- 每日限购计数（#846）：**运行时**表，不进配置快照
       -- 主键 (role_id, good_id, day)：一个角色一件商品一天一行，天号来自 common/utils/daily-clock
       -- （每日 05:00 切日，与日常任务同一把尺子）。跨天不需要结算 —— 天号对不上就是新的一天，
       -- 旧行由购买链路顺手清掉（限购只对今天有意义，留着也没人读）。
@@ -1167,7 +1224,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       );
       CREATE INDEX IF NOT EXISTS idx_mall_sales_day ON mall_sales(day);
 
-      -- 全服库存计数（#846）：**运行时**表，不进 config-sync.sql
+      -- 全服库存计数（#846）：**运行时**表，不进配置快照
       -- 只记「卖了几件」，总量在 mall_goods.stock（运营改小 = 立刻停售，改大 = 续货）。
       -- 单独一张表而不是 mall_goods 一列：同上的快照覆盖问题，且这样「重置库存」= 把这里清零，
       -- 与「改配置」是两件不同的事（后者会让客户端配置版本 +1）。
@@ -1177,7 +1234,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 时装配置（#257）：主键是时装 id（config-sync.sql），清单固定不可增删行；
+      -- 时装配置（#257）：主键是时装 id（配置快照），清单固定不可增删行；
       -- 名称 / 文案 / 售卖价 / 属性 / 获得渠道 seed 自生成物 FASHIONS，运营可改；
       -- icon / in / out 是客户端资源路径（表现层），后台不改
       CREATE TABLE IF NOT EXISTS fashions (
@@ -1206,7 +1263,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at           INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 具名掉落表（#254）：主键是表 id（出厂值见 config-sync.sql 的 common/elite/boss + 兜底 default）；
+      -- 具名掉落表（#254）：主键是表 id（出厂值见配置快照的 common/elite/boss + 兜底 default）；
       -- **允许动态增删**（运营自建新表给多怪复用，同 mall_prices 定位），
       -- 被 monster_drops.table_id 引用中的行在 service 拒删
       CREATE TABLE IF NOT EXISTS drop_tables (
@@ -1584,7 +1641,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 为什么是 KV 行而不是单行宽表：键就是属性名（maxHp / physicalAttack …），
       -- 与快照 combatWeights 段（Record<string, number>）1:1，将来多一个权重属性
       -- 只多一行、不动表结构；读写都是「按 key 取」，不需要知道总共有几列。
-      -- 出厂值在 config-sync.sql（生成物 COMBAT_WEIGHTS 的源头），缺行回落出厂。
+      -- 出厂值在配置快照（生成物 COMBAT_WEIGHTS 的源头），缺行回落出厂。
       CREATE TABLE IF NOT EXISTS combat_weights (
         key        TEXT PRIMARY KEY,
         weight     REAL    NOT NULL DEFAULT 0,
@@ -1736,6 +1793,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("npcs", "scale_y", "REAL NOT NULL DEFAULT 1");
     this.ensureColumn("npcs", "pos_x", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("npcs", "pos_y", "REAL NOT NULL DEFAULT 0");
+    // 入口功能绑定（#1369）：'' = 没绑；'title' 称号 / 'soul' 战魂 / 'rank' 军衔。
+    // 客户端点击该 NPC 直开对应弹窗；一个功能同时只绑一个 NPC（互斥由 updateNpc 维护）
+    this.ensureColumn("npcs", "feature", "TEXT NOT NULL DEFAULT ''");
     // 装备显示与规则字段（#603 第九域）：老库只有名称与数值，补列后由 seedEquipments 的
     // backfillAppearance 一次性回填（只在 icon 还是空串时填 —— 见那个方法的注释）
     this.ensureColumn("equipments", "occupation", "TEXT NOT NULL DEFAULT '4'");
@@ -1792,32 +1852,34 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 会变成「一进图就飞到角上」）。存量库的初值由 migrate-map-points.cjs 从 TMX 对象组灌一次
     this.ensureColumn("maps", "revive_cx", "REAL");
     this.ensureColumn("maps", "revive_cy", "REAL");
-    // 地图类型收敛（#1177）：四类 → 两类（0 安全 / 1 野外）。复用码 "1"（原「等级地图」），
-    // 存量 "2"（战斗力）与 "3"（战魂）就地 UPDATE 成 "1"；两个门槛列没有消费方，删掉
-    // （不删的话 SELECT * 导出会把它们一直带进 config-sync.sql，下一个人以为是旋钮）。
+    // 地图类型收敛（#1177）：四类 → 野外。复用码 "1"（原「等级地图」），
+    // 存量 "3"（战魂）就地 UPDATE 成 "1"；两个门槛列没有消费方，删掉
+    // （不删的话 SELECT * 导出会把它们一直带进配置快照，下一个人以为是旋钮）。
+    // **只迁 '3'，不迁 '2'（#1435）**：'2' 已被 Boss 地图复用，这里再把 '2' 归到 '1' 的话，
+    // 运营在管理端设的 Boss 图会在每次重启被这条无版本管控的迁移悄悄改回野外。
+    // #1177 时代的存量 '2'（战斗力）早已随发布全部迁完，现在库里出现 '2' 只能是 Boss 图。
     if (this.hasTable("maps")) {
-      const converted = this.execute("UPDATE maps SET type = '1' WHERE type IN ('2', '3')").changes;
-      if (converted > 0) this.logger.log(`maps.type：${converted} 行战斗力 / 战魂地图 → 野外（#1177）`);
+      const converted = this.execute("UPDATE maps SET type = '1' WHERE type = '3'").changes;
+      if (converted > 0) this.logger.log(`maps.type：${converted} 行战魂地图 → 野外（#1177）`);
       this.dropColumnIfExists("maps", "combat");
       this.dropColumnIfExists("maps", "soul_of_war");
+      // 新角色落地地图（#1449）：存量库补列后全 0 = 「没指定」，运行期回退 DEFAULT_START_MAP_ID
+      this.ensureColumn("maps", "is_initial", "INTEGER NOT NULL DEFAULT 0");
     }
     // 曲线退场的收尾（#655）：老库的这两张表还留着就会让人以为「还能改」—— 每次启动顺手清掉
     // （`IF EXISTS`，新库就是两条空操作；数据早已由快照灌进 role_levels）
     this.db.exec("DROP TABLE IF EXISTS level_exps; DROP TABLE IF EXISTS growth_segments;");
     // 回收价曲线同样下架（#655）：老库 equipment_meta 里还留着 recycle_curve 列，
-    // 导出是 `SELECT *`，不删列它就会一直躺在 config-sync.sql 里
+    // 导出是 `SELECT *`，不删列它就会一直躺在配置快照里
     this.dropColumnIfExists("equipment_meta", "recycle_curve");
     // 品质文字颜色收管理端（#720）：存量库补列（空数组 = 客户端按内置色渲染，零迁移）
     this.ensureColumn("equipment_meta", "prefix_colors", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("equipment_meta", "suffix_colors", "TEXT NOT NULL DEFAULT '[]'");
-    // 变体掉落权重（#1286）：存量库补列后是空数组，首次启动填出厂递减值。
-    // 条件是「任一边仍为空」—— 运营保存过的非空权重不会被重启盖回来。
+    // 变体掉落权重（#1286）：存量库补列后是空数组。
+    // #1604 起**不再回填出厂递减值** —— 空权重就是「没配」，掉落只出光板（p0s0），
+    // 要前后缀就在管理端「前后缀管理」页自己填权重。
     this.ensureColumn("equipment_meta", "prefix_drop_weights", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("equipment_meta", "suffix_drop_weights", "TEXT NOT NULL DEFAULT '[]'");
-    this.execute(
-      "UPDATE equipment_meta SET prefix_drop_weights = ?, suffix_drop_weights = ? WHERE id = 1 AND (prefix_drop_weights = '[]' OR suffix_drop_weights = '[]')",
-      [JSON.stringify(DEFAULT_PREFIX_DROP_WEIGHTS), JSON.stringify(DEFAULT_SUFFIX_DROP_WEIGHTS)],
-    );
     // 称号成长列表顺序（#230）：存量库补列；部分唯一索引保证 upgrade 渠道的行不重号（可空行不参与）
     this.ensureColumn("titles", "upgrade_order", "INTEGER");
     this.db.exec(
@@ -1831,7 +1893,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_souls_upgrade_order ON souls(upgrade_order) WHERE upgrade_order IS NOT NULL;",
     );
     // 地图几何 / 对象组（#655）：存量库补列，值由 `node scripts/absorb-generated.cjs` 一次性灌；
-    // 新库由 config-sync.sql 直接带过来（快照里就有这几列）
+    // 新库由配置快照直接带过来（快照里就有这几列）
     this.ensureColumn("maps", "grid_cols", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("maps", "grid_rows", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("maps", "tile_width", "INTEGER NOT NULL DEFAULT 128");
@@ -1839,18 +1901,100 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("maps", "pixel_width", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("maps", "pixel_height", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("maps", "content", `TEXT NOT NULL DEFAULT '{"layers":[],"groups":[]}'`);
+    // 资源来源地图（#1401）：存量行补 '' = 用自身 id 拼 TMX 路径，行为与改动前完全一致
+    this.ensureColumn("maps", "src_map_id", "TEXT NOT NULL DEFAULT ''");
     // 怪物 AI 参数（#655）：原本是生成物 `MONSTER_AI` 的六个常量，现在并进运行时参数单行表
     this.ensureColumn("runtime_params", "monster_ai", "TEXT NOT NULL DEFAULT '{}'");
     // 位移校验参数（#811）：存量库补一列空的 '{}'，读取侧缺键按「最小可用值」兜住
-    // （`MovementGuardService`），跑一次 `make config-import` 才有出厂档位 `log`
+    // （`MovementGuardService`），到管理端导入配置快照才有出厂档位 `log`
     this.ensureColumn("runtime_params", "movement", "TEXT NOT NULL DEFAULT '{}'");
     // 出手距离闸（#1030）：存量库补一列空的 '{}'，读取侧缺键按 `off` 兜底
-    // （`CastGuardService`），跑一次 `make config-import` 才有出厂档位 `log`
+    // （`CastGuardService`），到管理端导入配置快照才有出厂档位 `log`
     this.ensureColumn("runtime_params", "cast_range", "TEXT NOT NULL DEFAULT '{}'");
     // AOI 推送口径（#1170）：存量库补一列空的 '{}'，读取侧缺键按历史常量兜底
     // （`AoiService`，512 / 200 / 1000ms / 10Hz 与旧行为完全一致），
-    // 跑一次 `make config-import` 才有出厂值
+    // 到管理端导入配置快照才有出厂值
     this.ensureColumn("runtime_params", "aoi", "TEXT NOT NULL DEFAULT '{}'");
+    // 自动战斗 JSON 列的键迁移：
+    // - #1334 曾加过 `classicWalkMode`（经典 / 连续两种模式），#1514 只保留经典走路，
+    //   模式开关与 #1334 之前连续模式专用的 `waypointTolerance` 一起退役 —— 存量库里
+    //   删掉这两个键，免得管理端/排查时看到「改了没效果」的死配置；
+    // - #1564 把走跑共用的 `classicStepLength` 拆成 `walkStepLength` / `runStepLength`，
+    //   并把原来写死在客户端的走 / 跑速度（2 / 4 物理单位 ≈ 64 / 128 px/s）搬进参数。
+    //   存量库把旧步长同时搬给走与跑，再删旧键；两个速度缺就补 64 / 128（手感与改动前一致）。
+    // 改代码不会让存量库的 JSON 长出新键，而 `RUNTIME_PARAM_KEYS` 启动自检会把缺键点名报错。
+    // 幂等：键已在 / 已删就什么都不做
+    {
+      const row = this.db.prepare("SELECT auto_battle FROM runtime_params WHERE id = 1").get() as
+        | { auto_battle: string }
+        | undefined;
+      if (row) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          const value: unknown = JSON.parse(row.auto_battle || "{}");
+          if (value && typeof value === "object" && !Array.isArray(value)) parsed = value as Record<string, unknown>;
+        } catch {
+          parsed = {};
+        }
+        let changed = false;
+        for (const retired of ["classicWalkMode", "waypointTolerance"]) {
+          if (retired in parsed) {
+            delete parsed[retired];
+            changed = true;
+          }
+        }
+        // 旧步长可能是数字也可能是手改出来的字符串：能转成有限数就搬，否则按出厂 100
+        const legacyNumeric = Number(parsed.classicStepLength);
+        const legacyStep = parsed.classicStepLength !== undefined && Number.isFinite(legacyNumeric) ? legacyNumeric : undefined;
+        if (parsed.classicStepLength !== undefined) {
+          delete parsed.classicStepLength;
+          changed = true;
+        }
+        if (parsed.walkStepLength === undefined) {
+          parsed.walkStepLength = legacyStep ?? 100;
+          changed = true;
+        }
+        if (parsed.runStepLength === undefined) {
+          parsed.runStepLength = parsed.walkStepLength;
+          changed = true;
+        }
+        if (parsed.walkSpeed === undefined) {
+          parsed.walkSpeed = 64;
+          changed = true;
+        }
+        if (parsed.runSpeed === undefined) {
+          parsed.runSpeed = 128;
+          changed = true;
+        }
+        if (changed) {
+          this.db
+            .prepare("UPDATE runtime_params SET auto_battle = ? WHERE id = 1")
+            .run(JSON.stringify(parsed));
+        }
+      }
+    }
+    // 全屏自动拾取（#1380）：drop_params JSON 列里补键（改代码不会让存量库的 JSON 长出新键，
+    // 而 RUNTIME_PARAM_KEYS 启动自检会把缺键点名报错）。缺省 false = 加键前行为完全一致；幂等
+    {
+      const row = this.db.prepare("SELECT drop_params FROM runtime_params WHERE id = 1").get() as
+        | { drop_params: string }
+        | undefined;
+      if (row) {
+        let parsed: Record<string, unknown> = {};
+        try {
+          const value: unknown = JSON.parse(row.drop_params || "{}");
+          if (value && typeof value === "object" && !Array.isArray(value)) parsed = value as Record<string, unknown>;
+        } catch {
+          parsed = {};
+        }
+        if (parsed.fullScreenPickup === undefined) {
+          parsed.fullScreenPickup = false;
+          this.db
+            .prepare("UPDATE runtime_params SET drop_params = ? WHERE id = 1")
+            .run(JSON.stringify(parsed));
+        }
+      }
+    }
     // 掉落强制绑定（#789）：五张道具表各一列「掉出来就绑定」+ 每怪一列「这只怪掉的东西都绑定」。
     // 默认 0 = 不强制 —— 存量库补列后行为与之前完全一样（绑定只由 drop_params.bindChance 掷）
     this.ensureColumn("equipments", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
@@ -1871,10 +2015,43 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("map_spawn_areas", "density_peak", "REAL");
     this.ensureColumn("map_spawn_areas", "density_off", "REAL");
     this.ensureColumn("map_spawn_areas", "peak_hours", "TEXT");
+    // 刷新间隔（#1559）：存量行垫 30 秒 —— 与旧的全局重生时长同值，上线那一刻体感不变。
+    // 三个密度系数列从这一刀起不再读写（min / max 变成绝对值），列留着只为老备份导入
+    this.ensureColumn("map_spawn_areas", "refresh_sec", "INTEGER NOT NULL DEFAULT 30");
     this.ensureColumn("world_monsters", "area_id", "INTEGER");
-    // 老行是「表单只有一个数量框 → min = max」，密度上线后这条下限会把系数顶死
-    // （`density_off` 再小也降不下来）。一次性抹平，幂等：改成 0 之后不再满足 `min = max`
-    this.db.prepare("UPDATE map_spawn_areas SET min = 0 WHERE min = max AND min > 0").run();
+    // 传送点动画帧文件（#1439）：存量库补列（空 = 不播，不改任何既有行为）。
+    // #1472 之后 effect 属新结构，这里是「从 #1439 之前的老库一路升上来」的兜底
+    this.ensureColumn("teleports", "effect", "TEXT NOT NULL DEFAULT ''");
+    // 世界地图连线弧度（#1495）：存量库补列，默认 0 = 直线（不改任何既有线形）
+    this.ensureColumn("world_map_edges", "curve", "REAL NOT NULL DEFAULT 0");
+    // 传送点拆两层的收尾（#1472）：老表的放置行搬进 map_teleports，并留一条默认模板
+    // —— 老数据没有「素材 / 缩放」的概念，新列全部取缺省（空 = 不显示，行为不变）。
+    // 搬完删 legacy 表，所以这段只会跑一次（再启动时 hasTable 为 false）
+    if (this.hasTable("teleports_legacy")) {
+      const now = Date.now();
+      const templateId = this.insertReturningId(
+        "INSERT INTO teleports (label, src, effect, scale_x, scale_y, pos_x, pos_y, updated_at) VALUES (?, ?, ?, 1, 1, 0, 0, ?)",
+        ["传送点", "", "", now],
+      );
+      const moved = this.execute(
+        `INSERT INTO map_teleports (map_id, teleport_id, label, x, y, to_map_id, land_x, land_y, updated_at)
+         SELECT map_id, ?, label, x, y, to_map_id, x,
+                MAX(y - ${TELEPORT_STAND_OFFSET}, -COALESCE((SELECT m.pixel_height FROM maps m WHERE m.map_id = teleports_legacy.map_id), 1000000) + 1),
+                updated_at
+         FROM teleports_legacy`,
+        [templateId],
+      ).changes;
+      this.db.exec("DROP TABLE teleports_legacy");
+      this.logger.log(`传送点已拆成「模板 + 地图放置」（#1472）：${moved} 行放置搬进 map_teleports，留 1 条默认模板`);
+    }
+    // 传送点落点改派生（#1587）：每扇门自带「进门站位」，A→B 的落点不再存
+    this.migrateTeleportLanding();
+    // 这里曾有「老行 min = max 一律抹成 0」的清理（#931 密度时代）：当时 min 是死列、
+    // 管理端刷怪区只有一个数量框（落库 min = max），这条下限会把密度系数顶死。
+    // #1559 起 min / max 是绝对值，min = max 就是「这一区刚好维持 N 只」的**合法配置** ——
+    // 那条 UPDATE 每次启动都会跑一遍，把运营填的下限悄悄改成 0（#1625 实测：6 个区全被抹平）。
+    // **不要再加回来**：启动不写配置行（#1604），存量库也没必要替运营改语义（min = max = N
+    // 在新口径下就是「维持 N 只」，比改成 0 更接近原意）。
 
     // 公告按区投放（#963）：存量库补列，**不加 DEFAULT** —— 存量公告保持「全服可见」，
     // 补成 1 会让历史上所有公告突然只在 1 区出现（2 区的人一条都看不到 = 静默丢功能）
@@ -1885,7 +2062,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.renameColumnIfExists("achievements", "reward_gold", "reward_bind_gold");
     this.renameColumnIfExists("role_mails", "gold", "bind_gold");
     this.db.prepare("UPDATE quest_progress SET reset_day = ? WHERE reset_day = 0").run(resetDayOf(Date.now()));
-    // 配置版本链（#881 / #882）：两张**运行时**表（不进 config-sync.sql）
+    // 一次性标记表（#1518 起建表落在这里，原先由首启自举顺带创建）
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS config_meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL DEFAULT ''
+      );
+    `);
+    // 配置版本链（#881 / #882）：两张**运行时**表
     //
     // - `config_version`：单行自增计数器。每次配置写成功后 +1（`ConfigVersionService`），
     //   快照的 ETag 与客户端的「配置是不是变了」都以它为唯一判据 —— 不按时间、不按内容哈希。
@@ -1914,13 +2098,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.migrateLegacyMallPricing();
     this.ensureRoleNameUnique();
     this.ensureSuperAdmin();
-    this.purgeLegacyMoneyItems();
-    this.seedMoneyItemsOnce();
-    this.seedLevelScrollsOnce();
-    this.seedLevelCurvesOnce();
-    this.seedCombatStatusesOnce();
-    this.seedSkillPointsOnce();
-    this.seedAttrPointsOnce();
   }
 
   /**
@@ -2020,348 +2197,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.db.exec(
       "CREATE UNIQUE INDEX IF NOT EXISTS idx_roles_account_zone_name ON roles(account_id, zone_id, name)",
     );
-  }
-
-  /**
-   * 清掉存量库遗留的 legacy 货币物品行（2026-11-11 货币收敛 #843、#844）
-   *
-   * 货币收敛后 `money_items.currency` 取值域只剩 `bindGold`：旧库里的
-   * 旧币种道具行**直接删除**，不做兼容 —— 玩家背包里
-   * 已持有的这类道具随之变成死道具（使用时按「格子不是货币道具」拒用）。
-   *
-   * **每次启动都跑**（不走 `config_meta` marker）：删除是幂等的，残留行多留一秒
-   * 就多一秒被使用/被管理端看到的机会；删光后此查询零命中，零成本。
-   */
-  private purgeLegacyMoneyItems(): void {
-    const removed = this.execute("DELETE FROM money_items WHERE currency NOT IN ('bindGold')", []).changes;
-    if (removed > 0) this.logger.log(`货币收敛清理：删除旧币种货币物品  条`);
-  }
-
-  /**
-   * 存量库补「货币物品」出厂 8 条（#785；2026-11-11 收敛后只留绑定元宝 8 档）
-   *
-   * 这张表是后加的：已经跑过很久的库不会再自举（`config_meta.bootstrap_at` 有值），
-   * 只改 `config-sync.sql` 的话存量库重启后表是空的 —— 管理端「货币物品」页空白、
-   * 玩家用货币道具也入不了账，而且没有任何报错。
-   *
-   * **只跑一次**，靠 `config_meta` 的 marker 判定：否则运营删掉一条面值，下次重启它又回来了
-   * （INSERT OR IGNORE 只在「已存在」时跳过，管不了「被删过」）。空库不用管 ——
-   * `config_meta` 还不存在时直接跳过，随后自举会把快照整份灌进去（DELETE + INSERT）。
-   */
-  private seedMoneyItemsOnce(): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["money_items_seeded"])) return;
-    let added = 0;
-    // 时间戳取补数据这一刻：管理端「更新时间」列显示 —（1970）会被当成 bug 来报
-    const now = Date.now();
-    for (const item of MONEY_ITEM_SEEDS) {
-      added += this.execute(
-        `INSERT OR IGNORE INTO money_items
-           (id, label, description, icon, currency, amount, max_stack, sell_price, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [item.id, item.label, item.description, item.icon, item.currency, item.amount, item.maxStack, item.sellPrice, now],
-      ).changes;
-    }
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [
-      "money_items_seeded",
-      `count:${added}`,
-    ]);
-    this.logger.log(`存量库补货币物品出厂数据：新增 ${added} 条`);
-  }
-
-  /**
-   * 存量库补「升级卷轴」出厂 7 卷（#787）
-   *
-   * 与货币物品同一个套路（表是后加的，存量库不会再自举）。漏了的表现是
-   * 管理端「升级卷轴」页空白、玩家拿到卷轴点不动，且没有任何报错。
-   *
-   * **只跑一次**（`config_meta.level_scrolls_seeded`）：否则运营调过的区间 / 删掉的卷
-   * 会在下次重启被出厂值悄悄改回去。
-   */
-  private seedLevelScrollsOnce(): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["level_scrolls_seeded"])) return;
-    let added = 0;
-    const now = Date.now();
-    for (const scroll of LEVEL_SCROLL_SEEDS) {
-      added += this.execute(
-        `INSERT OR IGNORE INTO level_scrolls
-           (id, label, description, icon, min_level, max_level, max_stack, sell_price, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          scroll.id,
-          scroll.label,
-          scroll.description,
-          scroll.icon,
-          scroll.minLevel,
-          scroll.maxLevel,
-          scroll.maxStack,
-          scroll.sellPrice,
-          now,
-        ],
-      ).changes;
-    }
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [
-      "level_scrolls_seeded",
-      `count:${added}`,
-    ]);
-    this.logger.log(`存量库补升级卷轴出厂数据：新增 ${added} 条`);
-  }
-
-  /**
-   * 存量库补「等级曲线」出厂 24 段（#786）
-   *
-   * 与货币物品同一个套路：表是后加的，存量库不会再自举；只改 `config-sync.sql`
-   * 的话重启后 `role_level_curves` 是空的 —— 全服角色属性算成 0、升级永远升不动，
-   * 而且没有任何报错（`refreshAll` 只 warn 一行）。
-   *
-   * **只跑一次**（`config_meta.role_level_curves_seeded`）：否则运营调过的段
-   * 会在下次重启被出厂值悄悄改回去。
-   */
-  private seedLevelCurvesOnce(): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["role_level_curves_seeded"])) return;
-    const now = Date.now();
-    let added = 0;
-    for (const segment of ROLE_LEVEL_CURVE_SEEDS) {
-      added += this.execute(
-        `INSERT OR IGNORE INTO role_level_curves
-           (curve, seq, from_level, to_level, start_value, per_level, accel, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          segment.curve,
-          segment.seq,
-          segment.from_level,
-          segment.to_level,
-          segment.start_value,
-          segment.per_level,
-          segment.accel,
-          now,
-        ],
-      ).changes;
-    }
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [
-      "role_level_curves_seeded",
-      `count:${added}`,
-    ]);
-    this.logger.log(`存量库补等级曲线出厂数据：新增 ${added} 段`);
-  }
-
-  /**
-   * 存量库补「战斗状态」三条出厂行 + 技能侧的新列取值（#826 第三批）
-   *
-   * 为什么需要：`statuses` 表里 2003 灼烧 / 2004 眩晕 / 2005 麻痹 是这一批新加的**行**，
-   * 而 `config-sync.sql` 只在**空库首启**时整份灌入（`config_meta.bootstrap_at` 有值之后
-   * 再也不灌）。只改快照的话，存量库重启后的表现是：管理端状态页少三条，
-   * 而 1001 / 1004 / 1007 / 9001 的 `status_id` 指向不存在的状态 —— 技能照放、伤害照出，
-   * **就是不挂状态**，而且没有任何报错。同一批的 `skills.second_hit_ratio` /
-   * `pull_distance` 也吃这个亏（列由 `ensureColumn` 补上了，值还是默认 0）。
-   *
-   * 两条口径：
-   * - 状态行 `INSERT OR IGNORE`：运营自己建过同 id 的行就不动它；
-   * - 技能值**只在还是出厂空值时**才写（`status_id = ''` / 系数 = 0 / 距离 = 0），
-   *   运营调过的（比如把 1004 的拉人距离改成 200）一律不覆盖。
-   *
-   * **只跑一次**（`config_meta.combat_statuses_seeded`）：否则运营删掉「眩晕」这条状态，
-   * 下次重启又会冒出来。
-   */
-  private seedCombatStatusesOnce(): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["combat_statuses_seeded"])) return;
-    const now = Date.now();
-    let added = 0;
-    for (const status of COMBAT_STATUS_SEEDS) {
-      added += this.execute(
-        `INSERT OR IGNORE INTO statuses
-           (id, owner, label, icon, duration, source, description, effect, effect_hold_last, combat, updated_at,
-            kind, max_stacks, tick_ms, tick_effect, control_flags)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [
-          status.id,
-          status.owner,
-          status.label,
-          status.icon,
-          status.duration,
-          status.source,
-          status.description,
-          status.effect,
-          status.effectHoldLast,
-          status.combat,
-          now,
-          status.kind,
-          status.maxStacks,
-          status.tickMs,
-          status.tickEffect,
-          status.controlFlags,
-        ],
-      ).changes;
-    }
-    // 技能侧的出厂接线（只在「运营还没配」时补）：两个 UPDATE 各自带默认值判据
-    let wired = 0;
-    for (const entry of COMBAT_SKILL_STATUS_SEEDS) {
-      wired += this.execute("UPDATE skills SET status_id = ? WHERE id = ? AND status_id = ''", [
-        entry.statusId,
-        entry.id,
-      ]).changes;
-    }
-    for (const entry of COMBAT_SKILL_NUMBER_SEEDS) {
-      // 列名来自本文件的字面量清单（不是外部输入），值走参数绑定
-      wired += this.execute(`UPDATE skills SET ${entry.column} = ? WHERE id = ? AND ${entry.column} = 0`, [
-        entry.value,
-        entry.id,
-      ]).changes;
-    }
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [
-      "combat_statuses_seeded",
-      `statuses:${added},skills:${wired}`,
-    ]);
-    this.logger.log(`存量库补战斗状态出厂数据：新增状态 ${added} 条，补齐技能接线 ${wired} 处`);
-  }
-
-  /**
-   * 存量库一次性清空任务线与怪物生成配置（#1177 全清）
-   *
-   * 什么时候需要：`config-sync.sql` 只在**空库首启**时整份灌入（`config_meta.bootstrap_at`
-   * 有值之后再也不灌），而出厂快照里那批任务（237 条）与刷怪环带（220 区）已经按运营拍板
-   * 全部下线 —— 只改快照的话，跑过很久的存量库重启后这两批数据原样还在，图 0（安全地图）
-   * 照旧长怪、任务使者照旧发任务。
-   *
-   * 三张表一起清：
-   * - `quests`：任务定义（任务使者 NPC 与 map_npcs 保留，布局由运营重排）；
-   * - `map_spawn_areas`：刷怪区（安全地图的「不刷怪」靠接口闸门 + 播种跳过，存量区也必须走）；
-   * - `world_monsters`：**必须跟着清** —— 播种只发生在空房首播，库里已有实例走「库恢复」，
-   *   不清的话安全地图上那些存量怪会被原样救活。
-   *
-   * **只跑一次**（`config_meta.quest_lines_cleared`）：运营之后在管理端重建的任务与刷怪区
-   * 不许被启动逻辑抹掉。`config_meta` 还不存在时直接跳过（那时是空库，自举灌的快照已经是空的了）。
-   *
-   * #1266 修正：`freshlyImported`（本次启动刚自举灌的库）**跳过清理**并直接写标记 ——
-   * #1215 之后出厂快照重新带上了任务线（28 条）与刷怪区（220 区），那正是运营拍板要
-   * 出厂就有的东西；这条清理只对存量库生效（自举 marker 是 `skipped:existing`）。
-   */
-  private clearQuestLinesOnce(freshlyImported = false): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["quest_lines_cleared"])) return;
-    if (freshlyImported) {
-      // 出厂快照自带的新任务线 / 刷怪区不是「要清的旧数据」：记下「已处理」，别的什么都不动
-      this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", ["quest_lines_cleared", "skipped:freshly-imported"]);
-      return;
-    }
-    const has = (table: string) =>
-      this.count(`SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = '${table}'`) > 0;
-    const quests = has("quests") ? this.execute("DELETE FROM quests").changes : 0;
-    const areas = has("map_spawn_areas") ? this.execute("DELETE FROM map_spawn_areas").changes : 0;
-    const monsters = has("world_monsters") ? this.execute("DELETE FROM world_monsters").changes : 0;
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", ["quest_lines_cleared", "1"]);
-    this.logger.log(`存量库清空任务线与怪物生成（#1177 全清）：任务 ${quests} 条 / 刷怪区 ${areas} 个 / 世界怪 ${monsters} 只`);
-  }
-
-  /**
-   * 存量库一次性补发技能点（#828）
-   *
-   * 技能点是「每级 +1」的**累计量**（建号 1 点 + 每升 1 级 +1 ≈ 等级），但 #828 之前
-   * 建的老号存档里根本没有 `skillPoints` 这个键 —— 不补的话，一个 60 级的老号手上是
-   * **0 点**：技能面板里每个技能都只能显示「点数不足」，而按口径他本该有 60 点。
-   * 补发量取 `roles.level` 列（权威、且与「每级 +1」同一条尺子），不是「从 0 开始重新攒」。
-   *
-   * 三条边界：
-   * - **已经有这个键的行一律不碰**：那是玩家真的花过点之后的余额（60 级的号学了几级技能、
-   *   只剩 5 点），按等级重算等于把他花掉的点白送回去；
-   * - **存档解析不出来就跳过**（`roles.corrupted` 那批）：坏 JSON 归人工处理，
-   *   自动改写只会把「还能救的档」变成「救不回来的档」；
-   * - **不推修订号**（只动 `updated_at`）：与存档版本迁移同一纪律 —— 玩家没做任何操作，
-   *   不该让他下一次保存撞 20006。改动落库后，下次选角 / 存档回填就会带上新点数。
-   *
-   * **只跑一次**（`config_meta.skill_points_seeded`）：否则玩家把点花光后重启服务，
-   * 点数又回满 —— 那等于无限技能点。
-   */
-  private seedSkillPointsOnce(): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["skill_points_seeded"])) return;
-    const now = Date.now();
-    let roles = 0;
-    let points = 0;
-    for (const row of this.all<{ id: string; level: number; data: string }>("SELECT id, level, data FROM roles")) {
-      let data: Record<string, unknown>;
-      try {
-        const parsed: unknown = JSON.parse(String(row.data ?? ""));
-        // 数组 / null / 标量都不是存档 —— 与 `decodeStoredRoleDataStrict` 同一条判据
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
-        data = parsed as Record<string, unknown>;
-      } catch {
-        continue;
-      }
-      if (Object.prototype.hasOwnProperty.call(data, "skillPoints")) continue;
-      const level = Math.max(1, Math.floor(Number(row.level) || 1));
-      data.skillPoints = level;
-      this.run("UPDATE roles SET data = ?, updated_at = ? WHERE id = ?", [JSON.stringify(data), now, row.id]);
-      roles += 1;
-      points += level;
-    }
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [
-      "skill_points_seeded",
-      `roles:${roles},points:${points}`,
-    ]);
-    if (roles > 0) this.logger.log(`存量库补发技能点：${roles} 个角色，共 ${points} 点（每级 1 点）`);
-  }
-
-  /**
-   * 存量库一次性补发属性点（#833）
-   *
-   * 与 `seedSkillPointsOnce` 同一个形状、同一个理由：#833 之前的老号存档里没有
-   * `attrPoints`，不补的话 60 级的老号手上是 **0 点** ——「属性点」面板永远是灰的。
-   * 补发量取 `roles.level` 列（与「建号 1 点 + 每级 1 点」同一条尺子，总点数 = 等级）。
-   *
-   * 三条边界与技能点完全一致，只有一处差别值得写下来：
-   * - **只判 `attrPoints` 缺不缺，不看 `attrs`**：`attrs` 缺失本来就等价于「四维全 0」
-   *   （`attrAllocationOf` 按 0 读），补一个全 0 的 `attrs` 进去只是让存档多一行噪音；
-   * - 老号补的是「可分配点数」，**不会**自动帮他加到某一项上 —— 那是玩家的选择。
-   *
-   * **只跑一次**（`config_meta.attr_points_seeded`）：否则玩家点完、洗点、重启，
-   * 点数又按等级补一遍 —— 那等于无限属性点。
-   */
-  private seedAttrPointsOnce(): void {
-    const hasMeta =
-      this.count("SELECT COUNT(1) AS total FROM sqlite_master WHERE type = 'table' AND name = 'config_meta'") > 0;
-    if (!hasMeta) return;
-    if (this.get<{ value: string }>("SELECT value FROM config_meta WHERE key = ?", ["attr_points_seeded"])) return;
-    const now = Date.now();
-    let roles = 0;
-    let points = 0;
-    for (const row of this.all<{ id: string; level: number; data: string }>("SELECT id, level, data FROM roles")) {
-      let data: Record<string, unknown>;
-      try {
-        const parsed: unknown = JSON.parse(String(row.data ?? ""));
-        // 数组 / null / 标量都不是存档 —— 与 `decodeStoredRoleDataStrict` 同一条判据
-        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
-        data = parsed as Record<string, unknown>;
-      } catch {
-        continue;
-      }
-      if (Object.prototype.hasOwnProperty.call(data, "attrPoints")) continue;
-      const level = Math.max(1, Math.floor(Number(row.level) || 1));
-      data.attrPoints = level;
-      this.run("UPDATE roles SET data = ?, updated_at = ? WHERE id = ?", [JSON.stringify(data), now, row.id]);
-      roles += 1;
-      points += level;
-    }
-    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [
-      "attr_points_seeded",
-      `roles:${roles},points:${points}`,
-    ]);
-    if (roles > 0) this.logger.log(`存量库补发属性点：${roles} 个角色，共 ${points} 点（每级 1 点）`);
   }
 
   /**
@@ -2498,6 +2333,60 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.logger.log(`地图原点已改为左上角：平移 ${moved} 条世界坐标（${known.size} 张图）`);
   }
 
+  /**
+   * 传送点落点改派生（#1587）：每扇门自带「进门站位」，A→B 的落点不再存
+   *
+   * 三件事，顺序不能换：
+   * 1. 补 `land_x / land_y`；
+   * 2. 老行按「门下方 48px、夹进图内」回填 —— 老的 `to_x / to_y` 是**目标图**的坐标，
+   *    语义不同，不能拿来当本站位（那是这次要废掉的那份）；
+   * 3. 摘掉 `to_x / to_y`（快照是 `SELECT *` 导出的，留着就会被当成旋钮）。
+   *
+   * 唯一索引放最后：存量库真出现「一对图两扇门」时不能把服务启崩 —— 告警 + 跳过，
+   * 写入仍由 `MapService` 逐条校验；清掉重复行后下次启动自动补上索引。
+   */
+  private migrateTeleportLanding(): void {
+    if (!this.hasTable("map_teleports")) return;
+    this.ensureColumn("map_teleports", "land_x", "REAL NOT NULL DEFAULT 0");
+    this.ensureColumn("map_teleports", "land_y", "REAL NOT NULL DEFAULT 0");
+    if (this.hasColumn("map_teleports", "to_x")) {
+      const heights = new Map(
+        this.all<{ map_id: string; pixel_height: number }>("SELECT map_id, pixel_height FROM maps").map((row) => [
+          row.map_id,
+          row.pixel_height,
+        ]),
+      );
+      const rows = this.all<{ id: number; map_id: string; x: number; y: number }>(
+        "SELECT id, map_id, x, y FROM map_teleports",
+      );
+      this.transaction(() => {
+        for (const row of rows) {
+          const height = heights.get(row.map_id) ?? 0;
+          const down = row.y - TELEPORT_STAND_OFFSET;
+          // 夹到图底（留 1px，与点位越界同一容差）；没有几何的图不夹
+          const floor = height > 0 ? -height + 1 : down;
+          this.run("UPDATE map_teleports SET land_x = ?, land_y = ? WHERE id = ?", [row.x, Math.max(down, floor), row.id]);
+        }
+      });
+      this.dropColumnIfExists("map_teleports", "to_x");
+      this.dropColumnIfExists("map_teleports", "to_y");
+      this.logger.log(
+        `传送点落点改为派生（#1587）：${rows.length} 行按「门下方 ${TELEPORT_STAND_OFFSET}px」回填进门站位，旧的落点列已摘除`,
+      );
+    }
+    const duplicates = this.all<{ map_id: string; to_map_id: string; total: number }>(
+      "SELECT map_id, to_map_id, COUNT(1) AS total FROM map_teleports GROUP BY map_id, to_map_id HAVING COUNT(1) > 1",
+    );
+    if (duplicates.length > 0) {
+      this.logger.warn(
+        "传送点存在重复配对（一对图多扇门），唯一索引未建 —— 这些对要人工各留一条：" +
+          duplicates.map((row) => `${row.map_id}→${row.to_map_id}×${row.total}`).join("、"),
+      );
+      return;
+    }
+    this.db.exec("CREATE UNIQUE INDEX IF NOT EXISTS uq_map_teleports_pair ON map_teleports (map_id, to_map_id)");
+  }
+
   /** 给已有表补一列（列已存在则不动；SQLite 的 ADD COLUMN 带 NOT NULL 必须有默认值） */
   private ensureColumn(table: string, column: string, definition: string): void {
     const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[];
@@ -2521,7 +2410,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * 删掉一张表上已经没有消费方的列（只在列还在时动作）
    *
    * 为什么需要它：配置快照是 `SELECT *` 导出的 —— 表里留着一列没人读的字段，
-   * 它就会一直出现在 `config-sync.sql` 里，下一个人会以为那还是个旋钮。
+   * 它就会一直出现在配置快照里，下一个人会以为那还是个旋钮。
    */
   private dropColumnIfExists(table: string, column: string): void {
     const columns = this.db.prepare(`PRAGMA table_info(${table})`).all() as unknown as { name: string }[];

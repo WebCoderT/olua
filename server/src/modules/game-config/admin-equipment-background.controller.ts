@@ -1,16 +1,11 @@
-import { Body, Controller, Get, Patch, Post } from "@nestjs/common";
+import { Body, Controller, Get, Patch } from "@nestjs/common";
 import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
 import { EquipmentAppearanceService } from "./equipment-appearance.service";
-import {
-  AppearanceResourceScanDto,
-  AppearanceResourceSyncDto,
-  EquipmentBackgroundDto,
-  UpdateEquipmentBackgroundDto,
-} from "./dto/equipment-appearance.dto";
+import { AppearanceResourceScanDto, EquipmentBackgroundDto, UpdateEquipmentBackgroundDto } from "./dto/equipment-appearance.dto";
 
 /**
  * 管理端 · 装备详情背景（#695 出端点、#699 拆成独立页面的半边）
@@ -41,11 +36,12 @@ export class AdminEquipmentBackgroundController {
     summary: "装备详情背景配置",
     description:
       "背景这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n" +
-      "- `assignments`：前后缀组合 → 背景 key，**恰好覆盖当前档数的每种组合**、各一条；\n" +
+      "- `assignments`：前后缀组合 → 背景 key，**稀疏表：没配的组合不显示**、同一组合不重复；\n" +
       "- `customs`：特殊装备 → 背景 key（**优先于**棋盘）。\n\n" +
       "每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配（铺满弹窗面板）。\n" +
       "key 形如 `bg-16000`。服务端只校验 key 格式，**不校验素材存在**。\n\n" +
-      "缺行 / 坏数据：映射表整份回落出厂映射、自定义表坏条目丢弃（effect 坏只丢效果），均有日志可查。",
+      "空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n" +
+      "坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiDataResponse(EquipmentBackgroundDto, { description: "当前装备详情背景配置（含 updatedAt）" })
@@ -61,7 +57,7 @@ export class AdminEquipmentBackgroundController {
     description:
       "**整边替换**：提交的 `assignments` + `customs` 就是背景这半边的新配置，不是增量；\n" +
       "**边框那半边不受影响**（两页各自保存互不覆盖）。\n\n" +
-      "约束：`assignments` 恰好覆盖当前档数的每种组合且不重复；key 形如 `bg-16000`；\n" +
+      "约束：`assignments` 是稀疏表（没配的组合不显示背景），同一组合不可重复、序号在当前档数内；key 形如 `bg-16000`；\n" +
       "`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；自定义表的装备标识唯一、最多 200 条。\n\n" +
       "任何一条不合法 → 40000 且**整边不落库**。\n\n" +
       "改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。",
@@ -73,44 +69,24 @@ export class AdminEquipmentBackgroundController {
   }
 
   /**
-   * 扫描背景资源文件夹（#716「从文件夹同步」的预览）：与边框控制器同构，
+   * 扫描背景资源文件夹（管理端「新增」弹窗的素材候选）：与边框控制器同构，
    * 只是子目录换成 `effect/background/`（key = 图集文件名）。
    */
   @Get("resources")
   @ApiAdminDoc({
     operationId: "adminEquipmentBackground.scanResources",
-    summary: "扫描背景资源文件夹（同步预览）",
+    summary: "扫描背景资源文件夹（新增素材候选）",
     description:
       "扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose\n" +
       "把 `game/resources/` 挂进容器）下的 `effect/background/`，返回：\n\n" +
-      "- `keys`：文件夹里的全部背景 key（sfx 编号升序；帧序列目录才算）\n" +
-      "- `added` / `removed`：与当前清单的差集（同步将新增 / 将移除）\n" +
-      "- `removedReferenced`：removed 里仍被棋盘 / 绑定引用的 key（同步允许移除）\n\n" +
+      "- `dir`：实际扫描的目录（排查挂载用）\n" +
+      "- `keys`：文件夹里的全部背景 key（编号升序；plist + 同名 png 成对才算）\n\n" +
+      "管理端「新增背景」弹窗只列其中**清单里还没有**的 key。\n" +
       "目录读不到 → 40000（错误消息里有实际路径，方便排查挂载）。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
-  @ApiDataResponse(AppearanceResourceScanDto, { description: "文件夹 key 与当前清单的差集" })
+  @ApiDataResponse(AppearanceResourceScanDto, { description: "资源目录与全部素材 key" })
   scanResources(): AppearanceResourceScanDto {
     return this.equipmentAppearanceService.scanResources("background");
-  }
-
-  /** 按资源文件夹同步背景清单（#716）：与边框控制器同构，只动背景这半边的清单列。 */
-  @Post("sync")
-  @AuditTarget("equipmentAppearance")
-  @ApiAdminDoc({
-    operationId: "adminEquipmentBackground.syncResources",
-    summary: "按资源文件夹同步背景清单（以文件夹为准）",
-    description:
-      "**以文件夹为准**重建背景清单：文件夹里的素材全保留（effect 原样），文件夹里没有的\n" +
-      "条目移除——**哪怕仍被棋盘 / 特殊装备绑定引用**（引用处会显示异常，客户端安静跳过，\n" +
-      "读接口会把被引用的 key 自动并回清单，直到引用修好为止）。\n\n" +
-      "只动背景这半边的清单列；棋盘 / 绑定 / 边框那半边都不动。\n\n" +
-      "安全阀：目录读不到 / 空目录（多半是挂载配错）/ 超过清单上限 → 40000 且不落库。\n" +
-      "改完玩家下次进游戏拉配置快照后生效。",
-    permissions: [Permission.GAME_CONFIG_WRITE],
-  })
-  @ApiDataResponse(AppearanceResourceSyncDto, { description: "同步结果（新增 / 移除 / 保留数）" })
-  syncResources(): AppearanceResourceSyncDto {
-    return this.equipmentAppearanceService.syncResources("background");
   }
 }

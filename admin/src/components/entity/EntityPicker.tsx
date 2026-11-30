@@ -36,6 +36,7 @@ export function EntityPicker({
   imageSize,
   onSelect,
   onSelectMany,
+  onClear,
   onClose,
 }: {
   open: boolean;
@@ -53,6 +54,11 @@ export function EntityPicker({
   onSelect?: (id: string) => void;
   /** 多选时的提交回调（与 `onSelect` 二选一，`multiple` 时用它） */
   onSelectMany?: (ids: string[]) => void;
+  /**
+   * 清除回调（可选）：传了才在单选底栏出现「清除」—— 给「这一格可以不填」的调用方用
+   * （#1621 前后缀棋盘：留空 = 这个品质不显示边框 / 背景）。不传的调用方底栏保持原样。
+   */
+  onClear?: () => void;
   onClose: () => void;
 }) {
   usePickerStackEntry(open);
@@ -92,6 +98,24 @@ export function EntityPicker({
               }}
             >
               加入 {picked.length} 项
+            </Button>
+          </>
+        ) : onClear ? (
+          <>
+            <span className="mr-auto text-[11px] text-ink-5">留空 = 不显示</span>
+            <Button variant="outline" onClick={onClose}>
+              取消
+            </Button>
+            <Button
+              variant="outline"
+              disabled={!current}
+              title={current ? "把这一格清空（这个组合不显示）" : "这一格还没选"}
+              onClick={() => {
+                onClear();
+                onClose();
+              }}
+            >
+              清除
             </Button>
           </>
         ) : undefined

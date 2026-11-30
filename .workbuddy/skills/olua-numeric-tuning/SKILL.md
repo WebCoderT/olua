@@ -6,9 +6,9 @@ agent_created: true
 
 # 数值怎么调（olua：逐条配在库里）
 
-**一句话口径**：数值的唯一权威是数据库（出厂快照 `server/data/config-sync.sql`），
-**没有任何曲线在运行时展开**。想改一个数就改那一行 —— 管理端改完即时生效，
-要让改动进「出厂值」就 `make config-export` 重导快照并提交。
+**一句话口径**：数值的唯一权威是数据库，#1520 起仓库里**不存**出厂快照，
+**没有任何曲线在运行时展开**。想改一个数就改那一行 —— 管理端改完即时生效；
+要让改动进「别人的机器」就到管理端「系统信息」页导出 `.sql`，目标机同页导入后重启服务端。
 
 > #655 之前这里是一整套「分段线性曲线 + 各域按曲线派生」的做法。用户明确否掉了它：
 > 「每一条数据都单独配置，而不是通过曲线生成」。**别再引入曲线** —— 一个数改错不该连带十级。
@@ -30,7 +30,7 @@ agent_created: true
 | 前后缀倍率与文案 | `equipment_meta`（单行） | 装备槽位与规则 | 只影响「一张基础件展开成几档」与名字拼接 |
 | 怪物数值 | `monsters` | 怪物配置 | 逐只配好，不再四元组 + 曲线展开 |
 | 怪物行为参数（主动攻击 / 检测范围 / 移动速度 / 动作速度） | `monster_presentation` | 怪物配置 → 编辑 | #751 起可改。服务端 AI 1 秒 TTL，**画面表现要重进地图**；`speed_rate` 只认有帧的五个动作（stand / walk / run / injured / die），传 `{}` = 清空回默认 |
-| 怪物资源几何（icon / out / 偏移 / 身体尺寸） | `monster_presentation` | —（只读） | 素材事实：`client/tools/gen-monster-config.cjs` 从图集 plist 基准帧实测写回；生成器**不再**碰 `aggressive`（写口在管理端） |
+| 怪物资源几何（icon / out / 偏移 / 身体尺寸） | `monster_presentation` | —（只读） | 素材事实：**服务端在提交素材目录时自动量**（解析图集 plist 基准帧，`contentSize` = `spriteSize`、`offset` = `-spriteOffset`，#1556）；`client/tools/gen-monster-config.cjs` 降级为批量重算 / 对账，生成器**不再**碰 `aggressive`（写口在管理端） |
 | 称号 / 战魂 / 军衔各阶属性 | `titles` / `souls` / `ranks` | 对应页面 | 逐阶配好；成长链顺序由 `upgrade_order` 决定 |
 | 掉落 | `monster_drops`（每怪）/ `drop_tables`（具名 + 兜底） | 怪物配置 → 掉落 | 见第二节 |
 | 技能 / 状态 / 物品 / 药品 / 时装 | `skills` / `statuses` / `items` / `drugs` / `fashions` | 对应页面 | 只许改、不许增删（key 是客户端枚举） |
@@ -38,8 +38,8 @@ agent_created: true
 | 升级卷轴（可用等级区间） | `level_scrolls` | 升级卷轴 | #787 起可增删改；`min_level` / `max_level` 是**两列可改的数**，「每 1000 级一卷」只是出厂切法，开怪卷（500~800）合法；改完即时生效 |
 | 全局标量（等级上限 / 经验节奏 / 自然回蓝） | `growth_scalars`（4 行） | 成长参数 | 只有「全线一个数」的语义 |
 
-**改完必做**：`make config-export`（把库重导成快照）→ 提交 `server/data/config-sync.sql`；
-`make config-check` 会告诉你快照是否落后于库。
+**改完必做**：在管理端「系统信息」页导出一份快照留档 / 交给别人导入；
+仓库里不再提交 `server/data/config-sync.sql`（#1520 已删）。
 
 ## 二、掉落：每只怪一份表（配置法）
 
@@ -56,8 +56,8 @@ agent_created: true
   一条条拍权重，最后一定出现「BOSS 掉得比小怪还寒酸」。
 - **窗口口径**：每个部位取 `level ≤ 怪物等级` 且 `怪物等级 − level ≤ 10` 的最近 2 档 ——
   既保证稀疏部位有货，又不让高等级怪掉 1 级垃圾。
-- **想批量改**：写一次性脚本读库 → 算 → 写回（`node --disable-warning=ExperimentalWarning` + `node:sqlite`），
-  别去手改 `config-sync.sql` 的 INSERT 行（那是导出物，下次导出就被覆盖）。
+- **想批量改**：写一次性脚本读库 → 算 → 写回（`node --disable-warning=ExperimentalWarning` + `node:sqlite`）；
+  要挪到别的机器就在管理端导出 `.sql` 再导入。
 
 ## 三、掉落散落：铺点用纯函数，别用随机
 

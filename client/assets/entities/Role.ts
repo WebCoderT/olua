@@ -5,7 +5,7 @@ import { AttrPointKey, NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, SEX
 import { SkillId } from "../types/skill";
 import { MapId } from "../types/map";
 import type { GuideProgress } from "../types/guide";
-import { bagCol, bagRow, defaultRoleSpeedRate } from "../configs/role";
+import { bagCol, bagRow, defaultRoleSpeedRate, warehouseCol, warehouseRow } from "../configs/role";
 
 /**
  * 角色实体
@@ -72,6 +72,8 @@ export class Role implements BattleAttributes {
   mpRecoverAccumulator: number = 0;
   /** 背包：格子只存物品 key 与数量（BagCell），物品数据经 configs/items 实时解析 */
   bag: Array<Array<BagCell | null>>;
+  /** 仓库（#1410）：与背包同形状的网格（尺寸见 configs/role 的 warehouseRow/warehouseCol），存取走 warehouse-op */
+  warehouse: Array<Array<BagCell | null>>;
   combat: number = 0;
   /** 战魂等级（0 = 未激活；升级消耗绑定元宝，见 configs/soul；属性加成由服务端重算（roleUpdate 帧下发），也是地图 soulOfWar 进入条件） */
   soulOfWar: number = 0;
@@ -79,6 +81,22 @@ export class Role implements BattleAttributes {
   soulShow: boolean = false;
   /** 称号等级（0 = 未激活；解锁/升级消耗绑定元宝，见 configs/title；属性加成由服务端重算（roleUpdate 帧下发），解锁后名牌动画常显头顶，见 RoleDisplay.updateTitleShow） */
   title: number = 0;
+  /**
+   * 成长线双槽位（#1406）：佩戴（外显）与属性生效各一个槽位，可分别指向不同档位
+   *
+   * 全部归服务端（`POST /roles/:id/growth-wear` 写入，客户端上报被按库覆盖）；
+   * 帧与读档带回，老档缺键时按回落规则兜底（title 系回落 `title` / `soulOfWar`，
+   * 战魂佩戴槽回落旧的 `soulShow` 勾选语义）—— 所以这里的默认值只是形状占位，
+   * 真值永远来自服务端。
+   */
+  /** 称号佩戴槽：头顶名牌外显档（0 = 不佩戴，隐藏名牌；见 RoleDisplay.updateTitleShow） */
+  titleWorn: number = 0;
+  /** 称号属性生效档：属性按这一档算（角色信息里的称号升级仍推进 `title` 进度） */
+  titleEffective: number = 0;
+  /** 战魂佩戴槽：头顶灵体外显档（0 = 不佩戴，隐藏灵体；见 RoleDisplay.updateSoulShow） */
+  soulWorn: number = 0;
+  /** 战魂属性生效档：属性按这一档算（战魂升级仍推进 `soulOfWar` 进度） */
+  soulEffective: number = 0;
   /**
    * 军衔阶数（0 = 未授衔；晋升消耗绑定元宝，见 configs/rank，共 100 阶）
    * 属性加成由服务端重算（roleUpdate 帧下发）；授衔后军衔名以**红色文字**常显在头顶信息栏血条上方（见 RoleDisplay.updateHead）
@@ -160,6 +178,15 @@ export class Role implements BattleAttributes {
       this.bag[row] = [];
       for (let col = 0; col < bagCol; col++) {
         this.bag[row][col] = null;
+      }
+    }
+
+    // 初始化空仓库（#1410，尺寸是背包的 4 倍；老存档由 ensureRoleDefaults 按当前配置对齐）
+    this.warehouse = [];
+    for (let row = 0; row < warehouseRow; row++) {
+      this.warehouse[row] = [];
+      for (let col = 0; col < warehouseCol; col++) {
+        this.warehouse[row][col] = null;
       }
     }
   }

@@ -105,13 +105,13 @@
 
 ### 后台能自己加一张「装备名 / 职业名」的表吗？
 
-**不能，而且守卫会拦。** 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / NPC / 怪物 / 地图的**名字与数值**只有一个权威：**数据库**（出厂值在 `server/data/config-sync.sql`，三端都从 `GET /game-config` 那一份快照读，客户端 configs 是空运行时表）。`api/gameData.ts` 也是登录后拉 `GET /admin/game-data` 索引成 Map，**代码里没有任何一份数据副本**。
+**不能，而且守卫会拦。** 装备 / 战魂 / 称号 / 军衔 / 技能 / 物品 / NPC / 怪物 / 地图的**名字与数值**只有一个权威：**数据库**（#1520 起仓库里不存出厂快照，三端都从 `GET /game-config` 那一份快照读，客户端 configs 是空运行时表）。`api/gameData.ts` 也是登录后拉 `GET /admin/game-data` 索引成 Map，**代码里没有任何一份数据副本**。
 
 只有**枚举**（职业 / 性别 / 装备部位 / 怪物定位 / 引导位与事件 —— 加一个值就要改代码的那类）是手写的，住在服务端 `server/src/common/constants/game-enums.ts`，客户端 `assets/types/*` 各有一份同名同值的声明。要在 `admin/src` 里再写一份（比如 `SEX_LABELS = { … }`），`make audit-shared-data` 会直接 FAIL 并点出文件行号。此前 `types.ts` 里就手抄过一份职业名与性别名 —— 客户端改了这边不会知道，已经删掉改成引用。
 
 ### 想改装备名 / 称号名，改哪里？
 
-**在管理端改，改完就是最新。** 名字与数值都在配置表里（`/equipments`、`/titles`、`/skills` …），保存即落库；本进程的查表缓存刷新页面即最新，玩家下次进游戏拉快照。改完记得 `make config-export` 把库同步回 `server/data/config-sync.sql`（`make config-check` 会告诉你库与快照是否已经分叉——别人 `config-import` 之后就会回到快照那一份）。
+**在管理端改，改完就是最新。** 名字与数值都在配置表里（`/equipments`、`/titles`、`/skills` …），保存即落库；本进程的查表缓存刷新页面即最新，玩家下次进游戏拉快照。要给别人就在「系统信息」页导出 `.sql`，对方同页导入后重启服务端（仓库里不再提交快照）。
 
 `make audit-shared-data` 守的是另外四件事：快照文件完整（表清单与 `config-tables.cjs` 一致、每张表都有行）、枚举两端逐值一致、枚举没有被抄进业务代码、跨端常量（实时关闭码 / 组队等级门槛）两端对齐。
 

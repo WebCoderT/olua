@@ -9,6 +9,8 @@ agent_created: true
 > 单张入口：`scripts/mir2map_convert.py`（纯 Python + Pillow + numpy）。
 > 批量入口：`scripts/mir2map_batch.py`（带**自动判据**：每张图按候选规则渲染并与官方缩略图算相关性，取最高分；< 0.70 用缩略图放大兜底并标记 `thumb-fallback`）。
 > 已用 62 张（DT2101~DT2162）实测：57 张 > 0.78（多数 0.87~0.999），4 张兜底。
+> **QMTT 批量入口：`scripts/qmtt_batch.py`**（#1432，`<组>/<图目录>/<*.map>` 形态 + 官方参考 PNG 判据；
+> 310 张实测：219 张真渲染 0.70~0.994、91 张参考图兜底、2 张无 WIL 库纯 map 直接兜底）。
 
 ## 用法
 
@@ -18,6 +20,10 @@ python3 scripts/mir2map_convert.py --dir "<地图目录>" --out <输出> --name 
 
 # 批量：原始地图目录 → 客户端 resources/map/<id>（id = DT号-2101，DT2101→0）
 python3 scripts/mir2map_batch.py --src 原始地图 --out client/assets/resources/map [--only DT2101,DT2102] [--dry]
+
+# QMTT 批量：<组>/<图目录> 形态，id 从 --start-id 顺序分配；参考 PNG 目录做判据
+python3 scripts/qmtt_batch.py --src "QMTT01/QMTT01-真彩地图-295张" --refs "QMTT01/QMTT01-参考-PNG" \
+  --out client/assets/resources/map --start-id 62 [--only 目录名] [--dry]
 ```
 
 批量产出（每张图一个目录）：`<id>.tmx`（`<map>` 声明 48×32 格；底图按 2048 分页成若干 `<imagelayer>`，带 `offsetx/offsety`）、
@@ -42,6 +48,23 @@ python3 scripts/mir2map_batch.py --src 原始地图 --out client/assets/resource
 | A′ 偏移库 | 同上但 WIL 张数 > 块数（如 9794 张 / 4897 块） | 仍然 1..块数 取前段；「后半段」是另一套小图，不用 |
 | B 逐格 | 只有 `Objects*.wil`，每张 **48×32**，张数 == `w*h`（或 2×） | 格(i,j) → 第 `i*h+j+1` 张（**列主序**；行主序出来是噪声 0.007，列主序 0.81） |
 | C 大块 96×96 | 有 `SmTiles*.wil`，每张 **96×96** | 值 v（存在 mid 字段）→ 贴到块 `((v-1)%gw, (v-1)//gw)`（行主序摆放），gw = w/2 |
+
+### QMTT 批新增结论（#1432，310 张实测）
+
+- **行主序顺序号是第二主流族**：格(i,j) → 第 `j*stride+i+1` 张（行主序；**行步长 stride 不恒等于 w**——
+  三王洞府 stride=w=40 得 0.994、东海湾 stride=w-1=49 得 0.932、仙剑谷 137、隐藏秘境 25 都出现过）。
+  **逐图搜索 stride ∈ {w-2..w+2}，以参考图相关性取最高**。DT 旧批的列主序（B 族）在同批并存
+  （115 张列主序 0.97+）——两族都做候选，判据说了算。
+- **判据优先官方参考 PNG**（整图渲染，比 bmp 缩略图清晰一个量级）；套图目录（`13合1` 等多张 .map）
+  的参考图 `-<序号>.png` 与 .map 文件名排序**对不上** → 把该目录全部候选参考图都试一遍取最高分。
+- **经验法反推索引**（拼图全错时）：把参考 PNG 按格抠 48×32 小块，在库内做最近邻，直接读出「格→图号」映射，
+  再归纳公式——三王洞府就是靠这个从「列主序假设」修正到行主序的，别对着字段值硬猜。
+- **WIL/WIX 尾部常有 1~2 张越界/损坏图**（Objects15/26 实测 291 张里 2 张越界）→ **单图 try/except 跳过**，
+  别让一张坏图废掉整库；同一目录多张 .map 复用同一批库，解码结果按库路径缓存。
+- **QMTT 的 obj 字段是干扰元数据**（如 1+40i+1600j 的合成序列），不指向渲染索引——顺序号规则根本不读字段值。
+- **库图张数可以少于 w*h**（缺尾部行）→ 行主序渲染「有多少行画多少行」，缺行留黑，判据扣分但候选不跳过。
+- **同图重跑不要 rmtree 输出目录**：页文件名只由画布尺寸决定，同名覆盖无残留；批量 rmtree 会触发
+  沙箱 bulk-delete 守卫把脚本杀掉（实测）。陈旧页清理用「TMX 引用 ↔ 目录文件」交叉核对后**改名移出**（rename 不计删除）。
 
 ### 三条通用坑
 
@@ -74,7 +97,7 @@ python3 scripts/mir2map_batch.py --src 原始地图 --out client/assets/resource
 ## 注意
 
 - 素材目录（`原始地图/【真彩地图】DTxxxx-*/`）与 `client/assets/resources` **都不入库**。
-- 换图后必须：`node tools/import-map-resources.cjs` → `make config-export`（重导后 `-- config-version` 归 0）。
+- 换图后必须：`node tools/import-map-resources.cjs`；要同步给别人则在管理端「系统信息」页导出配置快照。
 - 兜底图（`thumb-fallback`）是视觉降级：形状对、细节糊。重开条件 = 拿到对应共享瓦片库或破译 36 字节格格式。
 
 ## 换图后 e2e 坐标适配（#1150 实测清单）
@@ -84,7 +107,7 @@ python3 scripts/mir2map_batch.py --src 原始地图 --out client/assets/resource
 1. **走管理端 API 的播种/摆点/复活点**（`POST /admin/maps/:id/spawn-areas | npcs | collisions | revive-point`）：
    越界直接 400（刷怪区/NPC/复活点要求在图内；碰撞盒只拒**整块**在外）。改测试里的坐标常量进新图边界。
 2. **pos 帧 / 靶子坐标在图外**：AOI 广播按格子裁剪，图外的靶/玩家收不到帧——表现为「等待超时」且
-   观察窗口内 AI 帧数 = 0（e2e-status 的灼烧靶就是这么定位的）。分成距离闸（party）也量不准。
+   观察窗口内 AI 帧数 = 0（原 `e2e-status` 的灼烧靶就是这么定位的，套件已随 #1529 删除，手法仍适用）。分成距离闸（party）也量不准。
 3. **出厂断言**：原来「每张图都有碰撞盒 / 都有复活点 / 全部 cy ≤ 0」这类全称断言，换图后只有图 0
    带出厂配置（3 刷怪区 / 4 围墙 / 1 复活点 / 1 传送官），要改成「图 0 有 + 其余与快照一致」。
    上墙 cy=24 半截在图内，「全部 cy ≤ 0」要放宽成 `cy < h`。

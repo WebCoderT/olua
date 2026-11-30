@@ -12,6 +12,7 @@ import RoleCache from "./storage/role-cache";
 import GrowthService from "./storage/growth-service";
 import BattleApplier from "./storage/battle-applier";
 import BagService from "./storage/bag-service";
+import WarehouseService from "./storage/warehouse-service";
 import FashionService from "./storage/fashion-service";
 import MallService from "./storage/mall-service";
 import MapTransition from "./storage/map-transition";
@@ -62,6 +63,10 @@ export default class StorageManager {
   static upgradeSoul(): Promise<boolean> { return GrowthService.upgradeSoul(); }
   static upgradeTitle(): Promise<boolean> { return GrowthService.upgradeTitle(); }
   static upgradeRank(): Promise<boolean> { return GrowthService.upgradeRank(); }
+  /** 成长线佩戴切换（#1406 双槽位）：只切槽位不扣费，见 GrowthService.wearGrowth */
+  static wearGrowth(kind: "title" | "soul", slot: "worn" | "effective", level: number): Promise<boolean> {
+    return GrowthService.wearGrowth(kind, slot, level);
+  }
 
   // ── 服务端落账 ────────────────────────────────────────────
   static applyKillReward(reward: Parameters<typeof BattleApplier.applyKillReward>[0]): number { return BattleApplier.applyKillReward(reward); }
@@ -95,6 +100,11 @@ export default class StorageManager {
   static async useMoneyItem(row: number, col: number): Promise<boolean> { return BagService.useMoneyItem(row, col); }
   static async useLevelScroll(row: number, col: number): Promise<boolean> { return BagService.useLevelScroll(row, col); }
 
+  // ── 仓库（#1410：点仓库管理员 NPC 打开；三个写动作都走 warehouse-op） ──
+  static async depositToWarehouse(row: number, col: number): Promise<boolean> { return WarehouseService.depositToWarehouse(row, col); }
+  static async withdrawFromWarehouse(row: number, col: number): Promise<boolean> { return WarehouseService.withdrawFromWarehouse(row, col); }
+  static async tidyWarehouse(): Promise<boolean> { return WarehouseService.tidyWarehouse(); }
+
   // ── 时装 ──────────────────────────────────────────────────
   static ownsFashion(fashionId: string): boolean { return FashionService.ownsFashion(fashionId); }
   static async buyFashion(fashionId: string): Promise<boolean> { return FashionService.buyFashion(fashionId); }
@@ -108,9 +118,13 @@ export default class StorageManager {
   static async loadMallLimits() { return MallService.loadMallLimits(); }
 
   // ── 换图 ──────────────────────────────────────────────────
-  static changeOnMap(mapId: Parameters<typeof MapTransition.changeOnMap>[0]) { MapTransition.changeOnMap(mapId); }
+  static changeOnMap(mapId: Parameters<typeof MapTransition.changeOnMap>[0], landing?: Parameters<typeof MapTransition.changeOnMap>[1]) {
+    MapTransition.changeOnMap(mapId, landing);
+  }
   /** 取走传送标记（Game.start 用；有效期与标记状态在 MapTransition） */
   static consumeTeleportArrival(): boolean { return MapTransition.consumeTeleportArrival(); }
+  /** 取走「这次进图的落点」（传送点 `toX / toY`；GameMap 定位前调一次，取走即清） */
+  static consumeMapLanding(): { x: number; y: number } | null { return MapTransition.consumeLanding(); }
 
   /** 更新UI */
   static updateUi(role: Role) {

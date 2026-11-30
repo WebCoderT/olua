@@ -148,14 +148,9 @@ export class EquipmentRepository {
 
   // —— 槽位表（#603 第九域）——
 
-  /** seed 一个槽位（已存在则跳过，运营改过的名字/底图不会被配置更新覆盖） */
-  seedSlot(row: EquipmentSlotRow): void {
-    this.db.run(
-      `INSERT OR IGNORE INTO equipment_slots (key, label, image_src, position, sort_order, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)`,
-      [row.key, row.label, row.image_src, row.position, row.sort_order, row.updated_at],
-    );
-  }
+  // 槽位行由运营维护（#1604 起启动不再补行）：空表时用 `insertSlot` 逐行新建，
+  // 已有行走 `updateSlot`。key 集仍由客户端枚举写死（`EQUIPMENT_SLOT_KEYS`），
+  // 所以没有 `removeSlot` —— 删掉一个部位等于让客户端那一栏永远空着。
 
   /** 全量槽位（按 sort_order 升序 —— 顺序即角色弹窗排列与背包整理序） */
   listSlots(): EquipmentSlotRow[] {
@@ -164,6 +159,14 @@ export class EquipmentRepository {
 
   findSlot(key: string): EquipmentSlotRow | undefined {
     return this.db.get<EquipmentSlotRow>("SELECT * FROM equipment_slots WHERE key = ?", [key]);
+  }
+
+  /** 新建一行（key 已存在会抛主键冲突；调用方先查再插） */
+  insertSlot(row: EquipmentSlotRow): void {
+    this.db.run(
+      "INSERT INTO equipment_slots (key, label, image_src, position, sort_order, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+      [row.key, row.label, row.image_src, row.position, row.sort_order, row.updated_at],
+    );
   }
 
   updateSlot(row: EquipmentSlotRow): { changes: number } {
@@ -180,10 +183,32 @@ export class EquipmentRepository {
     return this.db.get<EquipmentMetaRow>("SELECT * FROM equipment_meta WHERE id = 1");
   }
 
+  /**
+   * 写规则行（**没有行就建**，#1600）
+   *
+   * 单行表不存在「没有行」的合法状态 —— 以前这里是纯 `UPDATE ... WHERE id = 1`，
+   * 表被清空（新库 / 配置导入 / 手改库）之后写库**影响 0 行且不报错**，
+   * 接口回 200、管理端 toast 成功、刷新回退，用户看到的就是「保存不上」。
+   *
+   * 改成 upsert 之后：即便启动补行没跑到（比如运行中导入把表清了、还没重启），
+   * 保存也能把整行写回去。
+   */
   updateMeta(row: EquipmentMetaRow): { changes: number } {
     return this.db.execute(
-      `UPDATE equipment_meta SET prefix_rates = ?, suffix_rates = ?, prefix_labels = ?, suffix_labels = ?,
-         prefix_colors = ?, suffix_colors = ?, prefix_drop_weights = ?, suffix_drop_weights = ?, updated_at = ? WHERE id = 1`,
+      `INSERT INTO equipment_meta
+         (id, prefix_rates, suffix_rates, prefix_labels, suffix_labels,
+          prefix_colors, suffix_colors, prefix_drop_weights, suffix_drop_weights, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET
+         prefix_rates = excluded.prefix_rates,
+         suffix_rates = excluded.suffix_rates,
+         prefix_labels = excluded.prefix_labels,
+         suffix_labels = excluded.suffix_labels,
+         prefix_colors = excluded.prefix_colors,
+         suffix_colors = excluded.suffix_colors,
+         prefix_drop_weights = excluded.prefix_drop_weights,
+         suffix_drop_weights = excluded.suffix_drop_weights,
+         updated_at = excluded.updated_at`,
       [
         row.prefix_rates, row.suffix_rates, row.prefix_labels, row.suffix_labels,
         row.prefix_colors, row.suffix_colors, row.prefix_drop_weights, row.suffix_drop_weights, row.updated_at,

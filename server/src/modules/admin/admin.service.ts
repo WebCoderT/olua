@@ -12,6 +12,9 @@ import { AdminListOptions, AdminRepository } from "../../database/repositories/a
 import { AuditRepository } from "../../database/repositories/audit.repository";
 import { AuditService } from "../audit/audit.service";
 import { RoleRepository } from "../../database/repositories/role.repository";
+import { SoulRepository } from "../../database/repositories/soul.repository";
+import { TitleRepository } from "../../database/repositories/title.repository";
+import { materializeGrowthWear } from "../roles/role-growth-wear";
 import { AccountRow, AdminRow, RoleRow, RoleWithAccountRow } from "../../database/rows";
 import { AccountDto } from "../auth/dto/account.dto";
 import { AdminRoleDetailDto, AdminRoleDto, RoleSummaryDto } from "../roles/dto/role.dto";
@@ -67,6 +70,9 @@ export class AdminService {
     private readonly roles: RoleRepository,
     private readonly admins: AdminRepository,
     private readonly audit: AuditRepository,
+    /** 成长链（#1406 双槽位）：管理端改进度后把佩戴/生效槽夹回链序合法域 */
+    private readonly titles: TitleRepository,
+    private readonly souls: SoulRepository,
     /**
      * 操作日志**写入**（#885）：批量操作要按目标逐条记明细
      *
@@ -350,6 +356,12 @@ export class AdminService {
     for (const field of ROLE_PATCH_NUMBER_FIELDS) {
       const value = dto[field];
       if (value !== undefined) next[field] = value;
+    }
+    // 成长线双槽位（#1406）：管理端把进度（title / soulOfWar）改小后，佩戴 / 生效槽
+    // 可能越过新进度的链序 —— 按回落规则与链序夹取写实（与玩家侧 save 同一套纯函数）。
+    // 只在动了进度字段时跑：没动进度就不会产生新的越界
+    if (dto.title !== undefined || dto.soulOfWar !== undefined) {
+      materializeGrowthWear(next, this.titles.listUpgrade(), this.souls.listUpgrade());
     }
     // 基础信息里的外观与位置
     if (dto.fashionCloth !== undefined) next.fashionCloth = dto.fashionCloth;

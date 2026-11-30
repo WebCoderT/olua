@@ -150,9 +150,15 @@ export class GrowthConfigService {
     return { list, total: this.growth.countScalars(options), page: options.page, size: options.size };
   }
 
+  /**
+   * 写标量（#1604：**不存在的键 = 新建**）
+   *
+   * 启动不再补 7 个出厂键，空库的「全局参数」是 0 行 —— 管理端点「新增参数」走的也是这一条
+   * （PATCH 同一个路由，key 不存在就插）。只有已经登记了取值域的键（`GROWTH_SCALAR_SPECS`）
+   * 才校验范围；自建的键原样存，说明留空。
+   */
   updateScalar(key: string, dto: UpdateGrowthScalarDto): GrowthScalarDto {
     const existing = this.growth.findScalar(key);
-    if (!existing) throw BizException.notFound(BizCode.GROWTH_SCALAR_NOT_FOUND, `标量参数 ${key} 不存在`);
     const spec = GROWTH_SCALAR_SPECS[key];
     if (spec) {
       if (dto.value < spec.min || dto.value > spec.max) {
@@ -176,7 +182,12 @@ export class GrowthConfigService {
         }
       }
     }
-    const next: GrowthScalarRow = { ...existing, value: dto.value, updated_at: Date.now() };
+    const next: GrowthScalarRow = {
+      key,
+      value: dto.value,
+      description: existing?.description ?? "",
+      updated_at: Date.now(),
+    };
     this.growth.updateScalar(next);
     // 结算层（纯函数）读的是内存里那一份：不重装就是「管理端改了、服务端还算老值」
     this.runtime.refreshAll();

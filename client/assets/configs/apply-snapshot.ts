@@ -33,6 +33,7 @@ import {
   applySoulRows,
   applyStatusRows,
   applyTitleRows,
+  applyWorldMapRows,
   applyUiEffectRows,
   checkSnapshotContract,
   setRoleMaxLevel,
@@ -59,7 +60,7 @@ import { SEX } from "../types/role";
  * 所以弹窗 / 战力计算 / 名牌外显 / 背包 / 图鉴零改动即读新值。
  *
  * #590 起称号 / 战魂 / 军衔 / 等级表是**整表重建**（与地图 #573 同款）：
- * 客户端没有本地数据兜底行（书写处是数据库，出厂那份 = `server/data/config-sync.sql`），
+ * 客户端没有本地数据兜底行（书写处是数据库，出厂那份由管理端导入的配置快照带进来），
  * 快照里没有的阶 / 级客户端就不存在 —— 「管理端删了一行」会如实反映。
  *
  * ## #604 起是**显式契约**，不再有「缺段跳过」
@@ -277,6 +278,8 @@ export function applyConfigSnapshot(snapshot: GameConfigSnapshot): void {
   applyContentSnapshot(snapshot);
   applySkillSnapshot(snapshot);
   applyMapRows(snapshot.maps, snapshot.mapTypes);
+  // #1470：世界地图（节点摆位 + 连线）—— 弹窗只画这两段里出现的东西，空 = 空画布
+  applyWorldMapRows(snapshot.worldMapNodes, snapshot.worldMapEdges);
   applyUiEffectRows(snapshot.uiEffects);
   applyRuntimeParams(snapshot.runtimeParams);
   // #683：音效（文件路径 / 音量 / 循环 / 开关）—— 唯一由服务端覆写的资源路径，见 game-config 区 21
@@ -306,7 +309,7 @@ export function applyAppearanceSection(data: unknown): void {
  * 覆写运行时参数（#605）：掉落手感 + 自动战斗与寻路 + 帮会门槛
  *
  * 这些原本写死在客户端 `configs/drop.ts` / `configs/autoBattle.ts` / `configs/social.ts` 里，
- * 运营改不了；现在服务端存一份（`config-sync.sql` → `runtime_params` 表 → 管理端可改），
+ * 运营改不了；现在服务端存一份（配置快照 → `runtime_params` 表 → 管理端可改），
  * 进游戏拉一次快照就覆写到本地参数对象上。
  *
  * **覆写是「改字段」不是「换对象」**：消费方（DropManager / AutoBattle / GuildPanel）

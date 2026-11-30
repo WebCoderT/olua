@@ -22,11 +22,12 @@ import { tiledBoxOf, worldBoxOf, type DrawBox } from "./MapCanvas";
  * 两者的矩形都在这里被摊平成同一份「四至」显示，提交时统一换回世界坐标 —— 页面上不出现
  * 「这个框是刚画的、那个框是读库的」这种需要用户自己记住的差别。
  *
- * ## 数量是「上限」，密度是「按倍率缩放它」
+ * ## 数量与间隔（#1559）
  *
- * 表里是 `min` / `max` 两列，#852 起 `count` 只落 `max`、`min` 固定 0：世界每秒算
- * `目标 = max × 时段系数 × 人数系数`，下限留 0 才让低谷真的降得下来。三个密度字段全部
- * 可留空（空 = 1.0 / 无峰谷），不填就是「这一区恒定 max 只」，与加密度前完全一样。
+ * `min` / `max` / `刷新间隔` 三个数就是全部口径：每 N 秒（按**自然时间**对齐，30 秒 =
+ * 每分钟 :00/:30，3600 秒 = 每个整点）检查一次 —— 存活数在 `min~max` 之间跳过，
+ * 低于 `min` 就随机补到区间内；死掉的怪等下一个检查点清掉重刷。
+ * 不再有峰谷 / 人数系数（用户 2026-11-30 拍板去掉），`min` / `max` 就是绝对值。
  *
  * ## 区域名
  *
@@ -59,10 +60,9 @@ export function SpawnAreaFormDialog({
   const monsterOptions = entityOptions("monster");
   const [name, setName] = useState("");
   const [monsterKey, setMonsterKey] = useState("");
+  const [minCount, setMinCount] = useState("0");
   const [count, setCount] = useState("1");
-  const [peak, setPeak] = useState("");
-  const [off, setOff] = useState("");
-  const [hours, setHours] = useState("");
+  const [refreshSec, setRefreshSec] = useState("30");
   const [saving, setSaving] = useState(false);
   const [askingDelete, setAskingDelete] = useState(false);
 
@@ -71,10 +71,9 @@ export function SpawnAreaFormDialog({
     if (!open) return;
     setName(area ? area.name : freeName(detail));
     setMonsterKey((previous) => area?.monsterKey ?? previous);
+    setMinCount(String(area ? area.min : 0));
     setCount(String(area ? area.max : 1));
-    setPeak(area && area.densityPeak !== null ? String(area.densityPeak) : "");
-    setOff(area && area.densityOff !== null ? String(area.densityOff) : "");
-    setHours(area?.peakHours ?? "");
+    setRefreshSec(String(area ? area.refreshSec : 30));
     setAskingDelete(false);
     // 只跟开合与目标区域走：把 name / detail 放进依赖会让「用户正在输入」被自己覆盖
   }, [open, area?.id, draft]);
@@ -85,23 +84,16 @@ export function SpawnAreaFormDialog({
   const world = area ? { cx: area.cx, cy: area.cy, w: area.w, h: area.h } : worldBoxOf(box);
 
   const trimmed = name.trim();
+  const minValue = Number(minCount);
   const countValue = Number(count);
-  const peakValue = densityValue(peak);
-  const offValue = densityValue(off);
-  const hoursText = hours.trim();
-  const densityOk = peakValue !== "invalid" && offValue !== "invalid";
-  const hoursOk = hoursText === "" || /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/.test(hoursText);
+  const refreshValue = Number(refreshSec);
+  const minOk = Number.isInteger(minValue) && minValue >= 0 && minValue <= 200;
+  const countOk = Number.isInteger(countValue) && countValue >= 1 && countValue <= 200;
+  const refreshOk = Number.isInteger(refreshValue) && refreshValue >= 5 && refreshValue <= 86400;
+  const rangeOk = minOk && countOk && minValue <= countValue;
   const nameTaken =
     !!detail.spawnAreas.find((item) => item.name.trim() === trimmed && item.id !== (area?.id ?? -1)) && trimmed !== "";
-  const valid =
-    trimmed !== "" &&
-    monsterKey !== "" &&
-    Number.isFinite(countValue) &&
-    countValue >= 1 &&
-    countValue <= 200 &&
-    densityOk &&
-    hoursOk &&
-    !nameTaken;
+  const valid = trimmed !== "" && monsterKey !== "" && rangeOk && refreshOk && !nameTaken;
 
   const submit = async () => {
     if (!valid || saving) return;
@@ -110,18 +102,17 @@ export function SpawnAreaFormDialog({
       const body = {
         name: trimmed,
         monsterKey,
+        min: Math.floor(minValue),
         count: Math.floor(countValue),
-        // 留空就给 undefined：服务端是整份覆盖，空值等于「清掉这一项的密度」
-        densityPeak: typeof peakValue === "number" ? peakValue : undefined,
-        densityOff: typeof offValue === "number" ? offValue : undefined,
-        peakHours: hoursText === "" ? undefined : hoursText,
+        refreshSec: Math.floor(refreshValue),
         ...world,
       };
       const saved = area
         ? await mapsApi.updateSpawnArea(mapId, String(area.id), body)
         : await mapsApi.createSpawnArea(mapId, body);
-      toastSuccess(`刷怪区「${saved.name}」已${area ? "更新" : "新建"}：${saved.monsterLabel} × ${saved.max}`);
-      onSaved(`${area ? "已更新" : "已新建"}刷怪区「${saved.name}」—— ${saved.monsterLabel} × ${saved.max}`);
+      const summary = `${saved.monsterLabel} ${saved.min}~${saved.max} 只 / ${saved.refreshSec} 秒`;
+      toastSuccess(`刷怪区「${saved.name}」已${area ? "更新" : "新建"}：${summary}`);
+      onSaved(`${area ? "已更新" : "已新建"}刷怪区「${saved.name}」—— ${summary}`);
     } catch {
       /* 错误已由请求层统一提示（越界 / 重名 / 怪不存在都有中文文案） */
     } finally {
@@ -151,8 +142,8 @@ export function SpawnAreaFormDialog({
         title={area ? `刷怪区 #${area.id}「${area.name}」` : "新建刷怪区"}
         hint={
           area
-            ? "整份覆盖：名字 / 怪物 / 数量 / 密度 / 位置尺寸一次提交。改完 1 秒内按新配置对齐。"
-            : "画布上拖出来的框已经带上位置与尺寸，这里只填「刷什么、刷几只」。"
+            ? "整份覆盖：名字 / 怪物 / 数量 / 刷新间隔 / 位置尺寸一次提交。上限改小 1 秒内裁到位；下限与间隔在下一个检查点生效。"
+            : "画布上拖出来的框已经带上位置与尺寸，这里只填「刷什么、几只、多久刷一次」。"
         }
         size="md"
         onClose={() => {
@@ -179,7 +170,7 @@ export function SpawnAreaFormDialog({
           {safeMap ? (
             <Notice tone="warn" title="这张图是安全地图，不刷怪">
               类型是<b>安全地图</b>的图不允许配置怪物（服务端会拒），所以这里只能看、能删，不能保存。
-              要在这张图上加怪，先到上面的「玩法配置」把<b>类型</b>改成等级 / 战斗力 / 战魂地图再回来。
+              要在这张图上加怪，先到上面的「玩法配置」把<b>类型</b>改成野外 / Boss 地图再回来。
             </Notice>
           ) : null}
           <div className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-surface-2/40 px-3 py-2 text-[11px] text-ink-4 sm:grid-cols-4">
@@ -187,10 +178,10 @@ export function SpawnAreaFormDialog({
             <Info label="尺寸（像素）" value={`${round(box.width)} × ${round(box.height)}`} />
             <Info label="世界中心" value={`${round(world.cx)}, ${round(world.cy)}`} />
             <Info
-              label={area ? "此刻目标" : "格数"}
+              label={area ? "当前配置" : "格数"}
               value={
                 area
-                  ? `${area.targetNow} 只`
+                  ? `${area.min}~${area.max} 只 / ${area.refreshSec}s`
                   : `约 ${Math.max(1, Math.round(box.width / (detail.tileWidth || 1)))} × ${Math.max(1, Math.round(box.height / (detail.tileHeight || 1)))}`
               }
             />
@@ -213,27 +204,41 @@ export function SpawnAreaFormDialog({
             />
           </Field>
 
-          <Field label="数量上限（1~200，这一区最多维持多少只）">
-            <Input type="number" min={1} max={200} value={count} onChange={(event) => setCount(event.target.value)} />
-          </Field>
-
           <div className="grid gap-2 sm:grid-cols-3">
-            <Field label="高峰系数（留空 = 1.0）">
-              <Input type="number" min={0} max={5} step={0.1} value={peak} placeholder="如 1.5" onChange={(event) => setPeak(event.target.value)} />
+            <Field label="最少几只（0 = 不保底）">
+              <Input type="number" min={0} max={200} value={minCount} onChange={(event) => setMinCount(event.target.value)} />
             </Field>
-            <Field label="低谷系数（留空 = 1.0）">
-              <Input type="number" min={0} max={5} step={0.1} value={off} placeholder="如 0.5" onChange={(event) => setOff(event.target.value)} />
+            <Field label="最多几只（1~200）">
+              <Input type="number" min={1} max={200} value={count} onChange={(event) => setCount(event.target.value)} />
             </Field>
-            <Field label="高峰时段（留空 = 无峰谷）">
-              <Input value={hours} maxLength={32} placeholder="19:00-23:00" onChange={(event) => setHours(event.target.value)} />
+            <Field label="刷新间隔（秒）">
+              <Input
+                type="number"
+                min={5}
+                max={86400}
+                step={1}
+                value={refreshSec}
+                onChange={(event) => setRefreshSec(event.target.value)}
+              />
             </Field>
           </div>
-          {!densityOk ? <p className="-mt-1.5 text-[11px] text-ember-hi">系数要填 0~5 之间的数字，或者留空</p> : null}
-          {!hoursOk ? <p className="-mt-1.5 text-[11px] text-ember-hi">时段要写成 19:00-23:00（可跨零点 22:00-02:00），或者留空</p> : null}
+          {!minOk || !countOk ? (
+            <p className="-mt-1.5 text-[11px] text-ember-hi">只数要是 0~200 的整数，最多至少 1 只</p>
+          ) : !rangeOk ? (
+            <p className="-mt-1.5 text-[11px] text-ember-hi">最少只数不能大于最多只数</p>
+          ) : null}
+          {!refreshOk ? (
+            <p className="-mt-1.5 text-[11px] text-ember-hi">刷新间隔要是 5~86400 秒之间的整数（30 = 半分钟，3600 = 1 小时）</p>
+          ) : null}
 
-          <Notice tone="warn" title="何时生效">
-            世界<b>每秒</b>按「目标只数 vs 场上只数」对齐：少的补（每次最多 2 只）、多的删（先删死亡等重生的，再删最久没被攻击的，
-            5 秒内被打过的保留）。改完<b>1 秒内</b>生效，不用等分域卸载。目标 = 数量上限 × 时段系数 × 人数系数（图上每多一人 +10%，最多 +50%）。
+          <Notice tone="warn" title="怎么刷">
+            每 <b>{refreshOk ? refreshValue : "N"}</b> 秒对齐检查一次（30 秒 = 每分钟 <b>:00 / :30</b>，
+            3600 秒 = 每个<b>整点</b>；9:40 启动也是 10:00 才查）。到点时：存活数在{" "}
+            <b>
+              {minOk ? minValue : "min"}~{countOk ? countValue : "max"}
+            </b>{" "}
+            之间就跳过；低于下限就随机补到区间内；死掉的怪等这一拍清掉重刷。上限改小 1 秒内裁到位，
+            下限与间隔在下一个检查点生效。
           </Notice>
         </div>
       </Modal>
@@ -241,7 +246,7 @@ export function SpawnAreaFormDialog({
       <ConfirmDialog
         open={askingDelete}
         title="删除这个刷怪区？"
-        description={`「${area?.name ?? ""}」会立刻从库里删掉。场上这一区多出来的怪会在 1 秒内被裁掉（正在被打的会留到脱手），之后不再补新怪。`}
+        description={`「${area?.name ?? ""}」会立刻从库里删掉。场上这一区多出来的怪会在 1 秒内被裁掉（正在被打的会留到脱手），之后不再刷新。`}
         confirmText="删除"
         loading={saving}
         onConfirm={() => void remove()}
@@ -261,19 +266,8 @@ function Info({ label, value }: { label: string; value: string }) {
 }
 
 /**
- * 密度输入 → 三态：空 = null（不配这一项）、合法 = 数值、非法 = "invalid"
- *
- * 三态而不是「null / NaN」：空与非法在页面上是两件事 —— 空要提交成「清掉密度」，
- * 非法要拦住不让提交并在框下面报错。
+ * 一个这张图还没用过的默认区域名（`刷怪区 1` / `刷怪区 2` …）
  */
-function densityValue(text: string): number | "invalid" | null {
-  const trimmed = text.trim();
-  if (trimmed === "") return null;
-  const value = Number(trimmed);
-  return Number.isFinite(value) && value >= 0 && value <= 5 ? value : "invalid";
-}
-
-/** 一个这张图还没用过的默认区域名（`刷怪区 1` / `刷怪区 2` …） */
 function freeName(detail: MapDetail): string {
   const used = new Set(detail.spawnAreas.map((item) => item.name));
   for (let index = detail.spawnAreas.length + 1; index < detail.spawnAreas.length + 100; index += 1) {

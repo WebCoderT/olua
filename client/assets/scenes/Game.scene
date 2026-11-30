@@ -286,6 +286,218 @@
     "camera": {
       "__id__": 4
     },
+    "npcDialogPrefab": {
+      "__uuid__": "a641f30c-8daf-40aa-9045-d8e5eb27a148",
+      "__expectedType__": "cc.Prefab"
+    },
+    "roleInfoBarPrefab": {
+      "__uuid__": "802bdcd2-cc9e-491e-9446-01a9bddabad3",
+      "__expectedType__": "cc.Prefab"
+    },
+    "smallMapPrefab": {
+      "__uuid__": "b820f63e-e4e5-4dc5-9103-27a11fa0ac40",
+      "__expectedType__": "cc.Prefab"
+    },
+    "bottomBarPrefab": {
+      "__uuid__": "bc3c8756-d3c0-4ec5-88e7-eab40ffacce7",
+      "__expectedType__": "cc.Prefab"
+    },
+    "messageLogPrefab": {
+      "__uuid__": "c25d9efa-88a8-439b-aedd-bb3458a0ec54",
+      "__expectedType__": "cc.Prefab"
+    },
+    "chatBoxPrefab": {
+      "__uuid__": "9ff32b3b-d11a-4268-b096-2db51457a253",
+      "__expectedType__": "cc.Prefab"
+    },
+    "chatMessageRowPrefab": {
+      "__uuid__": "8e79a6b0-754c-4152-87d1-a6107ca0f548",
+      "__expectedType__": "cc.Prefab"
+    },
+    "growthEntryPrefab": {
+      "__uuid__": "c81eabd0-f29c-4cd0-b236-90d546ae058e",
+      "__expectedType__": "cc.Prefab"
+    },
+    "mapEntryButtonPrefab": {
+      "__uuid__": "88e73bad-b64f-4474-bc85-76be2b53f35a",
+      "__expectedType__": "cc.Prefab"
+    },
+    "dialogFramePrefab": {
+      "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "dialogFootPrefab": {
+      "__uuid__": "64228bff-2772-4b44-9a06-58a6e326913a",
+      "__expectedType__": "cc.Prefab"
+    },
+        "mapPreviewDialogPrefab": {
+          "__uuid__": "7d21c4a8-59be-4c3f-9d10-6e2a8b47c935",
+          "__expectedType__": "cc.Prefab"
+        },
+        "roleInfoDialogPrefab": {
+          "__uuid__": "13ec3d7b-2b68-4452-b75a-6a23ade6db18",
+          "__expectedType__": "cc.Prefab"
+        },
+        "worldMapDialogPrefab": {
+          "__uuid__": "23ba5fd0-73cc-4faf-832f-ffe01238345a",
+          "__expectedType__": "cc.Prefab"
+        },
+    "confirmDialogPrefab": {
+      "__uuid__": "c46a42da-1cc7-4760-a9d0-959b902b1873",
+      "__expectedType__": "cc.Prefab"
+    },
+    "deathDialogPrefab": {
+      "__uuid__": "2eae921f-d3da-493d-967e-0510a016b369",
+      "__expectedType__": "cc.Prefab"
+    },
+    "settingsDialogPrefab": {
+      "__uuid__": "71036ef4-302e-4c9d-8092-0631bd4d0785",
+      "__expectedType__": "cc.Prefab"
+    },
+    "mapTeleportDialogPrefab": {
+      "__uuid__": "5111688c-57fc-405d-b7cb-0a9affc9595c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "hoverTipDialogPrefab": {
+      "__uuid__": "f335cf7c-c73f-411a-87a7-896645810886",
+      "__expectedType__": "cc.Prefab"
+    },
+    "channelSelectDialogPrefab": {
+      "__uuid__": "b917790a-9626-47e7-9318-94267affdd01",
+      "__expectedType__": "cc.Prefab"
+    },
+    "reportDialogPrefab": {
+      "__uuid__": "a1ec39cf-7c62-4e19-a3a5-5092a4fa2e3d",
+      "__expectedType__": "cc.Prefab"
+    },
+    "skillListDialogPrefab": {
+      "__uuid__": "cacc86f4-ac4b-4cea-bd1a-b90d0e40ac64",
+      "__expectedType__": "cc.Prefab"
+    },
+    "skillShortcutSettingDialogPrefab": {
+      "__uuid__": "f41d1730-55db-44ec-b602-097c9a50aa04",
+      "__expectedType__": "cc.Prefab"
+    },
+    "autoUseDialogPrefab": {
+      "__uuid__": "a8a1e987-0a41-4363-ade4-6fbffa7ffa5a",
+      "__expectedType__": "cc.Prefab"
+    },
+    "warehouseDialogPrefab": {
+      "__uuid__": "72edf592-4f2c-4bbc-907b-7bd02cd7b69b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "bagDialogPrefab": {
+      "__uuid__": "763d17b1-d122-418f-81e6-4bf4c0b737b5",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fashionDialogPrefab": {
+      "__uuid__": "c4a1aea8-70cb-49a6-98db-3a9db450fc6e",
+      "__expectedType__": "cc.Prefab"
+    },
+    "autoRecycleDialogPrefab": {
+      "__uuid__": "72981483-6384-40da-98a8-4b6da813be91",
+      "__expectedType__": "cc.Prefab"
+    },
+    "warSoulDialogPrefab": {
+      "__uuid__": "e1241ba3-cea8-4501-91d1-b977ecddf6b4",
+      "__expectedType__": "cc.Prefab"
+    },
+    "titleUpgradeDialogPrefab": {
+      "__uuid__": "e93e3cbc-b87e-4374-a621-675e4946d371",
+      "__expectedType__": "cc.Prefab"
+    },
+    "rankUpgradeDialogPrefab": {
+      "__uuid__": "b42b94ff-096c-42e2-ad0c-f09fd8ad4981",
+      "__expectedType__": "cc.Prefab"
+    },
+    "titleWardrobeDialogPrefab": {
+      "__uuid__": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
+      "__expectedType__": "cc.Prefab"
+    },
+    "soulWardrobeDialogPrefab": {
+      "__uuid__": "54ff8274-f71c-4500-a614-576a0362649c",
+      "__expectedType__": "cc.Prefab"
+    },
+    "attrAllocateDialogPrefab": {
+      "__uuid__": "b99f5c3e-aba1-43cf-98dd-efa0128759f5",
+      "__expectedType__": "cc.Prefab"
+    },
+    "achievementDialogPrefab": {
+      "__uuid__": "3d11f23a-cdd4-40a2-b2ef-66e3514dc91b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "questDialogPrefab": {
+      "__uuid__": "5fdc5454-cb7a-476a-8db0-1eea5822158b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "questDetailDialogPrefab": {
+      "__uuid__": "cd3e7b28-99f6-4003-9d79-1327148156a1",
+      "__expectedType__": "cc.Prefab"
+    },
+    "partyDialogPrefab": {
+      "__uuid__": "43230adc-6918-4d12-a3c4-7ee2b984f680",
+      "__expectedType__": "cc.Prefab"
+    },
+    "announcementBoardDialogPrefab": {
+      "__uuid__": "31d44ad8-73d7-4b68-8b69-44bc706860f4",
+      "__expectedType__": "cc.Prefab"
+    },
+    "socialDialogPrefab": {
+      "__uuid__": "18c6c76e-8a5c-4e4a-89d3-03186a079fa7",
+      "__expectedType__": "cc.Prefab"
+    },
+    "guildPanelPrefab": {
+      "__uuid__": "766587c2-a372-469d-b456-9610c2f13cac",
+      "__expectedType__": "cc.Prefab"
+    },
+    "mailDialogPrefab": {
+      "__uuid__": "d9f2d7d7-37b4-4f48-b233-521aa2cddd0b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "mallDialogPrefab": {
+      "__uuid__": "a225a2fc-29a7-4781-b3bd-d9f341e4cddb",
+      "__expectedType__": "cc.Prefab"
+    },
+    "wardrobeFramePrefab": {
+      "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
+      "__expectedType__": "cc.Prefab"
+    },
+    "tabStripPrefab": {
+      "__uuid__": "7aa6e796-6818-49bc-9b8d-49fc768bc171",
+      "__expectedType__": "cc.Prefab"
+    },
+    "toneButtonPrefab": {
+      "__uuid__": "64e38a47-f8ec-4bde-8abb-a4040bbcb35b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "glassPanelPrefab": {
+      "__uuid__": "512f0cf6-07f6-403b-8679-c2de2c61ed41",
+      "__expectedType__": "cc.Prefab"
+    },
+    "badgePrefab": {
+      "__uuid__": "18bceaa5-0484-4413-951c-b135721db5cf",
+      "__expectedType__": "cc.Prefab"
+    },
+    "slotPrefab": {
+      "__uuid__": "e1838ed4-a86b-4456-94f2-eac9a1c7b8af",
+      "__expectedType__": "cc.Prefab"
+    },
+    "cardPrefab": {
+      "__uuid__": "5762dd83-121c-4d0a-836c-71ccebfd1c52",
+      "__expectedType__": "cc.Prefab"
+    },
+    "listRowPrefab": {
+      "__uuid__": "8b5f6a2c-f847-4df7-9aaf-28ff508c1391",
+      "__expectedType__": "cc.Prefab"
+    },
+    "leaderboardFramePrefab": {
+      "__uuid__": "e09cf9ee-26e9-da42-0e15-cb21dac480d9",
+      "__expectedType__": "cc.Prefab"
+    },
+    "leaderboardRowPrefab": {
+      "__uuid__": "206c9f90-39b2-2164-f112-e7f335e594e5",
+      "__expectedType__": "cc.Prefab"
+    },
     "_id": "baQOg77ZRIe7zEZZ6eNDYe"
   },
   {

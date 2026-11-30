@@ -17,7 +17,104 @@ const POSITION_OPTIONS: Array<{ value: string; label: string }> = [
   { value: "custom", label: "自定义" },
 ];
 
-const isNumber = (value: string): boolean => value.trim() !== "" && Number.isFinite(Number(value));
+/**
+ * 新增槽位弹窗（#1604：启动不再补行，空表靠这一条逐行建）
+ *
+ * key 只能从**还没建过的部位枚举**里挑 —— 客户端按枚举分表与画底图，
+ * 枚举外的 key 建出来客户端不认。名称 / 底图可以先留空（之后在编辑弹窗补），
+ * 服务端不替人填任何出厂名字。
+ */
+function CreateSlotDialog({
+  keys,
+  nextOrder,
+  onCancel,
+  onSubmit,
+}: {
+  keys: string[];
+  nextOrder: number;
+  onCancel: () => void;
+  onSubmit: (value: { key: string; label: string; imageSrc: string; position: string; order?: number }) => Promise<boolean>;
+}) {
+  const [key, setKey] = useState("");
+  const [label, setLabel] = useState("");
+  const [imageSrc, setImageSrc] = useState("");
+  const [position, setPosition] = useState("left");
+  const [order, setOrder] = useState(String(nextOrder));
+  const [submitting, setSubmitting] = useState(false);
+
+  const canSubmit = key !== "" && position !== "" && (order.trim() === "" || Number.isInteger(Number(order))) && !submitting;
+
+  const submit = async () => {
+    setSubmitting(true);
+    const ok = await onSubmit({
+      key,
+      label: label.trim(),
+      imageSrc: imageSrc.trim(),
+      position,
+      ...(order.trim() === "" ? {} : { order: Number(order) }),
+    });
+    setSubmitting(false);
+    if (!ok) return;
+  };
+
+  return (
+    <Modal
+      open
+      title="新增装备槽位"
+      hint="部位 key 只能取自客户端的部位枚举（已建过的不会出现在下拉里）。名称与底图可以先留空，建完在列表里点「编辑」补。"
+      size="md"
+      onClose={() => {
+        if (!anyPickerOpen()) onCancel();
+      }}
+      footer={
+        <>
+          <Button variant="outline" disabled={submitting} onClick={onCancel}>
+            取消
+          </Button>
+          <Button disabled={!canSubmit} loading={submitting} onClick={() => void submit()}>
+            新建
+          </Button>
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="部位 key" hint="客户端部位枚举；建过之后不可改">
+          <Select value={key} onChange={(event) => setKey(event.target.value)}>
+            <option value="">选一个还没建过的部位</option>
+            {keys.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="名称" hint="可留空；角色弹窗与背包里的部位名">
+          <Input value={label} placeholder="如：衣服" onChange={(event) => setLabel(event.target.value)} />
+        </Field>
+        <Field label="排序" hint="从 0 起；也决定背包「一键整理」的部位序（留空 = 枚举下标）">
+          <Input type="number" min={0} value={order} onChange={(event) => setOrder(event.target.value)} />
+        </Field>
+        <IconField
+          label="底图"
+          hint="可留空；resources 相对路径（不含扩展名），如 ui/slot/cloth"
+          rootDir="ui/slot"
+          placeholder="ui/slot/cloth"
+          value={imageSrc}
+          onChange={setImageSrc}
+        />
+        <Field label="位置分组" hint="角色弹窗里这一列画在哪边">
+          <Select value={position} onChange={(event) => setPosition(event.target.value)}>
+            {POSITION_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+    </Modal>
+  );
+}
 
 /**
  * 槽位编辑弹窗
@@ -99,50 +196,40 @@ function SlotEditDialog({
   );
 }
 
-/** 规则草稿：所有数字先按字符串收，保存时统一解析（避免半途写 0） */
-type MetaDraft = {
-  prefixLabels: string[];
-  prefixRates: string[];
-  suffixLabels: string[];
-  suffixRates: string[];
-};
-
-function toMetaDraft(meta: EquipmentMeta): MetaDraft {
-  return {
-    prefixLabels: meta.prefixLabels.map(String),
-    prefixRates: meta.prefixRates.map((rate) => String(rate)),
-    suffixLabels: meta.suffixLabels.map(String),
-    suffixRates: meta.suffixRates.map((rate) => String(rate)),
-  };
-}
-
 /**
- * 装备槽位与规则（#603 第九域）
+ * 装备槽位（#603 第九域）
  *
- * 这一页收的是「以前写死在客户端源码里的两样东西」：
- * - **槽位表**（13 行）：名称 / 底图 / 位置分组 / 排序 —— 排序同时是背包「一键整理」的部位序；
- * - **装备规则**（单行）：前后缀倍率与文案（展开 15 个变体的依据）。
- *   回收价 #655 起不在这一页 —— 逐条在装备列表的「N 个变体」弹窗里改 `sellPrice`。
+ * 这一页管的是「以前写死在客户端源码里的槽位表」：名称 / 底图 / 位置分组 / 排序 ——
+ * 排序同时是背包「一键整理」的部位序。
  *
- * 两个「不能做」的边界写在页面上：槽位不能新增 / 删除（key 是客户端枚举），
- * 倍率不能只改一半（倍率与文案必须等长，服务端会拒）。
+ * #1604 起服务端**启动不补任何行**：空库进来是一张空表，用右上角「新增部位」从
+ * 客户端的部位枚举里逐行建（枚举外的 key 客户端不认，所以没有「自定义部位」）。
+ * 行可以建、可以改，但没有删除 —— 删掉一个部位只会让客户端那一栏永远空着。
+ *
+ * 前后缀档位**不在这一页**（#697 已迁到「前后缀管理」页）：那边支持增删档、颜色与
+ * 掉落权重；这里只留一句指引，避免同一张 `equipment_meta` 有两个半吊子编辑器。
  */
 export function EquipmentSettingsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
   const [slots, setSlots] = useState<EquipmentSlot[] | null>(null);
   const [meta, setMeta] = useState<EquipmentMeta | null>(null);
-  const [draft, setDraft] = useState<MetaDraft | null>(null);
+  /** 部位枚举（建槽位时可选的 key；空表时靠它把下拉填上） */
+  const [slotKeys, setSlotKeys] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState<EquipmentSlot | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [slotRows, metaRow] = await Promise.all([equipmentSlotsApi.list(), equipmentMetaApi.get()]);
+      const [slotRows, metaRow, keys] = await Promise.all([
+        equipmentSlotsApi.list(),
+        equipmentMetaApi.get(),
+        equipmentSlotsApi.keys(),
+      ]);
       setSlots(slotRows);
       setMeta(metaRow);
-      setDraft(toMetaDraft(metaRow));
+      setSlotKeys(keys.map(String));
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -158,7 +245,7 @@ export function EquipmentSettingsPage() {
     if (!editing) return false;
     try {
       await equipmentSlotsApi.update(editing.key, value);
-      toastSuccess(`槽位「${value.label}」已更新`);
+      toastSuccess(`槽位「${value.label || editing.key}」已更新`);
       setEditing(null);
       await load();
       return true;
@@ -167,64 +254,52 @@ export function EquipmentSettingsPage() {
     }
   };
 
-  const patch = (next: Partial<MetaDraft>) => setDraft((current) => (current ? { ...current, ...next } : current));
-
-  /** 前缀/后缀逐项改（下标即枚举序号，长度不变） */
-  const patchRate = (kind: "prefix" | "suffix", index: number, field: "label" | "rate", value: string) => {
-    if (!draft) return;
-    const labels = kind === "prefix" ? draft.prefixLabels.slice() : draft.suffixLabels.slice();
-    const rates = kind === "prefix" ? draft.prefixRates.slice() : draft.suffixRates.slice();
-    if (field === "label") labels[index] = value;
-    else rates[index] = value;
-    patch(kind === "prefix" ? { prefixLabels: labels, prefixRates: rates } : { suffixLabels: labels, suffixRates: rates });
-  };
-
-  const ratesValid =
-    !!draft &&
-    draft.prefixRates.length > 0 &&
-    draft.prefixRates.every((rate) => isNumber(rate) && Number(rate) > 0) &&
-    draft.suffixRates.every((rate) => isNumber(rate) && Number(rate) > 0) &&
-    draft.prefixLabels.every((label) => label.trim() !== "") &&
-    draft.suffixLabels.every((label) => label.trim() !== "");
-  const canSave = !!draft && ratesValid && !saving;
-
-  const saveMeta = async () => {
-    if (!draft) return;
-    setSaving(true);
+  const createSlot = async (value: {
+    key: string;
+    label: string;
+    imageSrc: string;
+    position: string;
+    order?: number;
+  }): Promise<boolean> => {
     try {
-      const payload = {
-        prefixRates: draft.prefixRates.map(Number),
-        suffixRates: draft.suffixRates.map(Number),
-        prefixLabels: draft.prefixLabels.map((label) => label.trim()),
-        suffixLabels: draft.suffixLabels.map((label) => label.trim()),
-      };
-      const saved = await equipmentMetaApi.update(payload);
-      setMeta(saved);
-      setDraft(toMetaDraft(saved));
-      toastSuccess("装备规则已保存（客户端下次进游戏生效）");
+      await equipmentSlotsApi.create(value);
+      toastSuccess(`部位「${value.key}」已新建${value.label ? "" : "（名称还空着，记得点「编辑」补上）"}`);
+      setCreating(false);
+      await load();
+      return true;
     } catch {
-      /* 错误已由请求层统一提示 */
-    } finally {
-      setSaving(false);
+      return false;
     }
   };
+
+  /** 还没建过行的部位枚举（新增下拉的候选） */
+  const availableKeys = slotKeys.filter((key) => !(slots ?? []).some((slot) => slot.key === key));
+  const nextOrder = slots && slots.length > 0 ? Math.max(...slots.map((slot) => slot.order)) + 1 : 0;
 
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="装备槽位与规则"
+        title="装备槽位"
         description={
           <>
-            槽位表与前后缀倍率 / 回收价曲线以前写死在客户端源码里（<span className="font-mono text-xs">configs/equipments</span> 与{" "}
-            <span className="font-mono text-xs">configs/growth</span>），#603 起由服务端下发、这里改。槽位不能新增 / 删除（key 是客户端部位枚举）。
+            槽位表以前写死在客户端源码里（<span className="font-mono text-xs">configs/equipments</span>），#603 起由服务端下发、这里改。
+            key 只能取自客户端的部位枚举；行本身归运营 —— 空表点「新增部位」逐行建。前后缀档位在「前后缀管理」页。
           </>
         }
       />
 
       <Card
         title="装备槽位"
-        actions={loading ? <Spinner /> : null}
-        description={canWrite ? "排序同时是背包「一键整理」的部位序。" : "当前角色没有「修改养成配置」权限，列表只读。"}
+        actions={
+          loading ? (
+            <Spinner />
+          ) : canWrite ? (
+            <Button disabled={availableKeys.length === 0} onClick={() => setCreating(true)}>
+              新增部位
+            </Button>
+          ) : null
+        }
+        description={canWrite ? "排序同时是背包「一键整理」的部位序。名称 / 底图留空的行走客户端时那一栏没有名字或底图。" : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
         {slots && slots.length > 0 ? (
           <div className="overflow-x-auto">
@@ -245,8 +320,8 @@ export function EquipmentSettingsPage() {
                   <tr key={slot.key} className="transition hover:bg-surface-4/30">
                     <td className={tdClass}>{slot.order}</td>
                     <td className={`${tdClass} font-mono text-xs text-ink-3`}>{slot.key}</td>
-                    <td className={`${tdClass} font-medium text-ink-1`}>{slot.label}</td>
-                    <td className={`${tdClass} font-mono text-xs text-ink-4`}>{slot.imageSrc}</td>
+                    <td className={`${tdClass} font-medium text-ink-1`}>{slot.label || <span className="text-ink-5">（未填）</span>}</td>
+                    <td className={`${tdClass} font-mono text-xs text-ink-4`}>{slot.imageSrc || "—"}</td>
                     <td className={tdClass}>
                       <Badge tone="muted">{POSITION_OPTIONS.find((option) => option.value === slot.position)?.label ?? slot.position}</Badge>
                     </td>
@@ -262,71 +337,40 @@ export function EquipmentSettingsPage() {
             </table>
           </div>
         ) : null}
-        {!loading && slots && slots.length === 0 ? <EmptyState title="槽位表为空" description="服务端没 seed 上，先重启一次服务端" /> : null}
+        {!loading && slots && slots.length === 0 ? (
+          <EmptyState
+            title="槽位表为空"
+            description={
+              availableKeys.length > 0
+                ? "点右上角「新增部位」，从客户端的部位枚举里逐行建（服务端不再自动补行）。"
+                : "部位枚举里的 key 都建过了；如果这里是空的，说明客户端的部位清单没拉到。"
+            }
+          />
+        ) : null}
       </Card>
 
       <Card
-        title="前后缀倍率与文案"
-        actions={loading ? <Spinner /> : null}
-        description="变体属性 = 基础件属性 × 前缀倍率 × 后缀倍率（顶配 1.4 × 3 = 4.2 倍）；文案是名称前后缀与品质名。倍率与文案必须等长，服务端会拒不对称的提交。"
+        title="前后缀档位"
+        description="档位定义（文案 / 倍率 / 颜色 / 掉落权重）已迁到「前后缀管理」页 —— 那边支持增删档、也能从 0 档起步；这一页不再放第二个编辑器。"
       >
-        {draft ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            {(["prefix", "suffix"] as const).map((kind) => {
-              const labels = kind === "prefix" ? draft.prefixLabels : draft.suffixLabels;
-              const rates = kind === "prefix" ? draft.prefixRates : draft.suffixRates;
-              return (
-                <div key={kind} className="flex flex-col gap-2">
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-4">{kind === "prefix" ? "前缀（品质）" : "后缀（阶级）"}</h3>
-                  <div className="grid grid-cols-[auto_1fr_7rem] items-center gap-2">
-                    <span className="text-[11px] text-ink-5">序</span>
-                    <span className="text-[11px] text-ink-5">文案</span>
-                    <span className="text-[11px] text-ink-5">倍率</span>
-                    {labels.map((label, index) => (
-                      <div key={index} className="col-span-3 grid grid-cols-[auto_1fr_7rem] items-center gap-2">
-                        <span className="w-4 text-center text-xs text-ink-5">{index}</span>
-                        <Input
-                          value={label}
-                          disabled={!canWrite}
-                          onChange={(event) => patchRate(kind, index, "label", event.target.value)}
-                        />
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={rates[index] ?? ""}
-                          disabled={!canWrite}
-                          onChange={(event) => patchRate(kind, index, "rate", event.target.value)}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        ) : null}
-        {draft && !ratesValid ? (
-          <p className="mt-3 rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
-            倍率必须都是正数、文案不能为空（下标就是前后缀枚举序号，不能少档）。
-          </p>
-        ) : null}
+        <p className="text-xs text-ink-4">
+          {meta && meta.prefixLabels.length > 0
+            ? `当前：前缀 ${meta.prefixLabels.length} 档 × 后缀 ${meta.suffixLabels.length} 档；上次保存 ${formatTime(meta.updatedAt)}。`
+            : "当前库里还没有前后缀档位（0 档）—— 去「前后缀管理」页点「添加第一档」。"}
+        </p>
       </Card>
 
       <Card
         title="回收价"
-        description="逐条配置（#655）：每件变体的回收价在装备列表的「N 个变体」弹窗里改 sellPrice 那一列，服务端结算与客户端背包读的是同一列 —— 这里不再有「按等级取曲线价」。改价去那一页，改完记得 make config-export。"
+        description="逐条配置（#655）：每件变体的回收价在装备列表的「N 个变体」弹窗里改 sellPrice 那一列，服务端结算与客户端背包读的是同一列 —— 这里不再有「按等级取曲线价」。改价去那一页，改完记得在管理端导出配置快照。"
       >
-        <div className="mt-4 flex items-center justify-between gap-3">
-          <p className="text-xs text-ink-5">
-            {meta ? `上次保存：${formatTime(meta.updatedAt)}` : ""}
-          </p>
-          <Button disabled={!canWrite || !canSave} loading={saving} onClick={() => void saveMeta()}>
-            保存倍率与文案
-          </Button>
-        </div>
+        <p className="text-xs text-ink-5">{meta ? `装备规则上次保存：${formatTime(meta.updatedAt)}` : ""}</p>
       </Card>
 
       {editing ? <SlotEditDialog slot={editing} onCancel={() => setEditing(null)} onSubmit={submitSlot} /> : null}
+      {creating ? (
+        <CreateSlotDialog keys={availableKeys} nextOrder={nextOrder} onCancel={() => setCreating(false)} onSubmit={createSlot} />
+      ) : null}
     </div>
   );
 }

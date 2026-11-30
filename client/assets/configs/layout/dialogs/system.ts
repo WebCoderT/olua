@@ -41,6 +41,32 @@ export const settingsDialogLayout = {
   },
 };
 
+/**
+ * 设置弹窗 prefab 的运行时契约（#1582 批 2b）
+ *
+ * 结构在 `ui/prefabs/dialogs/SettingsDialog.prefab`（`SettingsDialogBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**——单测按它解析 prefab，不手抄节点名；改层级/重命名要同步这里。
+ */
+export const settingsDialogPrefab = {
+  name: "SettingsDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 「选择角色」行（行容器 / 玻璃底板 / 名称 / 说明 / 行内按钮） */
+    selectRow: "settings_select_row",
+    selectPlate: "settings_select_row_plate",
+    selectName: "settings_select_name",
+    selectDesc: "settings_select_desc",
+    selectButton: "settings_select_button",
+    /** 「退出登录」行（同上五件） */
+    logoutRow: "settings_logout_row",
+    logoutPlate: "settings_logout_row_plate",
+    logoutName: "settings_logout_name",
+    logoutDesc: "settings_logout_desc",
+    logoutButton: "settings_logout_button",
+  },
+};
+
 //#endregion
 
 //#region 死亡弹窗（全屏遮罩）
@@ -180,6 +206,29 @@ export const announcementBoardDialogLayout = {
     scroll: { name: "announcement_body_scroll", position: new Vec2(147, -24), size: new Size(354, 290) },
     /** 正文：宽度固定、高度按内容自适应（可换行） */
     body: { name: "announcement_body", fontSize: T.fontSize.f13, lineHeight: 22, width: 346, color: T.text[2] },
+  },
+};
+
+/**
+ * 公告板**本体** prefab 的节点契约（#1617 批 4b）
+ *
+ * 结构在 `ui/prefabs/dialogs/AnnouncementBoardDialog.prefab`（`AnnouncementBoardBody` 承载引用）。
+ * 右栏外框 / 标题 / 元信息 / 分隔线都是静态件；公告条目与正文段落是数据驱动的，不在契约里。
+ */
+export const announcementBoardDialogPrefab = {
+  name: "AnnouncementBoardDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三条公告 + 右栏示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 左栏列表视口与顶对齐内容容器 */
+    list: "announcement_list",
+    listContent: "announcement_list_content",
+    /** 右栏标题 / 级别·时间窗（实体 Label） */
+    detailTitle: "announcement_detail_title",
+    detailMeta: "announcement_detail_meta",
+    /** 右栏正文视口与内容容器 */
+    bodyScroll: "announcement_body_scroll",
+    bodyContent: "announcement_body_scroll_content",
   },
 };
 
@@ -327,6 +376,27 @@ export const questDialogLayout = {
   footTexts: { left: "左侧任务追踪整块可点打开本窗", right: "交付奖励由服务端结算" },
 };
 
+/**
+ * 任务弹窗**本体** prefab 的节点契约（#1613 批 4a）
+ *
+ * 结构在 `ui/prefabs/dialogs/QuestDialog.prefab`（`QuestBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 任务行是数据驱动的（`QuestStore` 按页签过滤），不在契约里。
+ */
+export const questDialogPrefab = {
+  name: "QuestDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三行任务 + 页脚示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
+    tabActive: "quest_dialog_tab_active",
+    tabAvailable: "quest_dialog_tab_available",
+    /** 任务滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "quest_list",
+    content: "quest_list_content",
+  },
+};
+
 //#endregion
 
 //#region 任务详情弹窗（#1191，稿 11-quest 的 #state=detail 面板）
@@ -447,6 +517,22 @@ export const questDetailDialogLayout = {
   footTexts: { left: "「放弃」两步确认 · 3 秒未确认复位", right: "交付奖励由服务端结算" },
 };
 
+/**
+ * 任务详情弹窗**本体** prefab 的节点契约（#1613 批 4a）
+ *
+ * 结构在 `ui/prefabs/dialogs/QuestDetailDialog.prefab`（`QuestDetailBody` 的 @property 承载引用）。
+ * 详情卡高度按描述行数现算（一卡一任务），不在契约里。
+ */
+export const questDetailDialogPrefab = {
+  name: "QuestDetailDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    /** 任务卡滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "quest_detail_list",
+    content: "quest_detail_list_content",
+  },
+};
+
 //#endregion
 
 //#region 队伍弹窗（#399）
@@ -467,30 +553,22 @@ export const leaderboardDialogLayout = {
   title: "排 行 榜",
   eyebrow: "荣誉",
   size: new Size(600, 540),
-  /** 页签（三枚 96 宽 + 6 间距，整行居中；头部下沿 225 − 半行高 16 = 209） */
+  /**
+   * 页签条（#1474 起走 TabStrip.prefab + TabItem.prefab，#1417 口径）：
+   * 条内居中排布，条根摆到 columns 首尾中点；单颗尺寸与两态配色/字号归 TabItem.prefab
+   * 的 @property（组件库单一来源，#1422），这里只留条根摆位。
+   */
   tabs: {
     y: 209,
-    size: new Size(96, 32),
     columns: [-102, 0, 102],
-    radius: T.radius.r2,
-    activeFill: T.gold[4],
-    activeText: T.surface[3],
-    idleFill: T.surface[2],
-    idleText: T.text[1],
-    idleBorder: T.surface[3],
-    fontSize: T.fontSize.f14,
   },
-  /** 顶部小结（共几人上榜 + 这份快照的时刻；稿 `.rsum` 在页签下居中） */
+  /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
   summary: {
-    position: new Vec2(0, 175),
-    size: new Size(556, 20),
-    fontSize: T.fontSize.f11,
-    color: T.text[4],
     /** 「刚刚更新」的界线（毫秒）：快照比这个还新就不写时分 */
     freshMs: 60_000,
   },
-  /** 榜单列表（稿 `.rlist` 330 高，中心 -10） */
-  list: { name: "leaderboard_list", position: new Vec2(0, -10), size: new Size(556, 330) },
+  /** 榜单列表：滚动区挂 LeaderboardFrame.prefab 的 list_slot 锚点（摆位/尺寸在 prefab，#1474） */
+  list: { name: "leaderboard_list", size: new Size(556, 330) },
   /** 一条名次：名次（左）+ 名字 + 关键数值（右）；稿 `.rrow` 46 高 */
   row: {
     size: new Size(552, 46),
@@ -520,16 +598,6 @@ export const leaderboardDialogLayout = {
     /** 我自己那一行的底色与边框（滚到哪都认得出来） */
     selfFill: T.surface[3],
     selfBorder: T.gold[4],
-  },
-  /** 底部固定的「我的名次」条（稿 `.rself` 42 高，列表底 -175 − 10 − 21 = -206） */
-  selfRow: {
-    position: new Vec2(0, -206),
-    size: new Size(552, 42),
-    fill: T.surface[2],
-    border: T.gold[2],
-    radius: T.radius.r2,
-    textFontSize: T.fontSize.f11,
-    textColor: T.gold[4],
   },
   /** 页脚（稿 15-rank 的 .panel-foot） */
   foot: dialogFootLayout(new Size(600, 540), 250),
@@ -571,3 +639,65 @@ export const leaderboardDialogLayout = {
  * 带回的 `channel` —— 不需要为开一个弹窗拉接口。行数就是 maxChannels，通常 ≤ 3，
  * 滚动区只是防「运营把某张图开到十几条线」的保底。
  */
+
+//#region 全屏遮罩类弹窗的 prefab 节点名契约（#1578）
+
+/**
+ * 三个「全屏遮罩 + 居中面板」弹窗的本体 prefab 契约（#1578）
+ *
+ * 这三个弹窗不走 `DialogFrame` —— 面板是它们自己画的，所以整块界面都在自己的 prefab 里
+ * （`ui/prefabs/dialogs/{Confirm,Death,AnnouncementNotice}Dialog.prefab`）。
+ * 组件对 prefab 里固定节点的引用**优先走 @property**（编辑器里看得见、改名会变红）；
+ * 本契约是给「运行时按名字找子件」的那一处 + 单测断言用的单一真相：
+ * · `AnnouncementNoticeBody` 按 `itemTitle` / `itemMeta` / `itemBody` 往条目模板里写文案；
+ * · 单测（`test-overlay-dialog-prefabs`）按它断言结构，不手抄节点名。
+ * prefab 改层级 / 重命名节点要同步这里。
+ */
+export const overlayDialogPrefabs = {
+  confirm: {
+    name: "ConfirmDialog",
+    nodes: {
+      mask: "confirm_mask",
+      panel: "confirm_panel",
+      eyebrow: "confirm_eyebrow",
+      title: "confirm_title",
+      underline: "confirm_underline",
+      close: "confirm_close_button",
+      message: "confirm_message",
+      ok: "confirm_ok_button",
+      cancel: "confirm_cancel_button",
+    },
+  },
+  death: {
+    name: "DeathDialog",
+    nodes: {
+      mask: "death_mask",
+      panel: "death_panel",
+      base: "death_panel_base",
+      band: "death_panel_band",
+      border: "death_panel_border",
+      eyebrow: "death_eyebrow",
+      title: "death_title",
+      subtitle: "death_subtitle",
+      reviveInPlace: "revive_in_place_button",
+      reviveSafe: "revive_safe_button",
+    },
+  },
+  notice: {
+    name: "AnnouncementNoticeDialog",
+    nodes: {
+      mask: "announcement_notice_mask",
+      panel: "announcement_notice_panel",
+      eyebrow: "announcement_notice_eyebrow",
+      title: "announcement_notice_title",
+      list: "announcement_notice_list",
+      item: "announcement_notice_item",
+      itemTitle: "item_title",
+      itemMeta: "item_meta",
+      itemBody: "item_body",
+      confirm: "announcement_notice_confirm_button",
+    },
+  },
+};
+
+//#endregion

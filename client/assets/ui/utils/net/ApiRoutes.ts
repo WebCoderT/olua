@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（22 个接口） */
+  /** role 模块（24 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -361,6 +361,12 @@ export const ApiRoutes = {
      */
     growthUpgrade: (id: string) => `/roles/${encodeURIComponent(id)}/growth-upgrade`,
     /**
+     * 成长线佩戴切换（称号 / 战魂；#1406 双槽位）（POST /roles/{id}/growth-wear）
+     *
+     * 佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 元神总览）：
+     */
+    growthWear: (id: string) => `/roles/${encodeURIComponent(id)}/growth-wear`,
+    /**
      * 使用升级卷轴（硬性 +1 级，带等级区间）（POST /roles/{id}/level-scroll-use）
      *
      * 使用后**等级直接 +1**（不看经验够不够，经验原样保留），并按新等级重算战斗属性、补满血蓝。
@@ -408,6 +414,12 @@ export const ApiRoutes = {
      * 把**一个**技能从当前等级升到下一级：花费 `当前等级` 技能点（1→2 花 1 点、2→3 花 2 点），等级 +1，伤害倍率随之取 `damageCoefficients` 的下一档。**客户端报「升哪个技能」，不报等级与花费** —— 改包也跳不了级、定不了价。
      */
     skillUpgrade: (id: string) => `/roles/${encodeURIComponent(id)}/skill-upgrade`,
+    /**
+     * 仓库操作：存入 / 取出 / 整理（#1410）（POST /roles/{id}/warehouse-op）
+     *
+     * 三个动作共用一条写路径，`action` 区分，字段组合在服务端逐条校验。
+     */
+    warehouseOp: (id: string) => `/roles/${encodeURIComponent(id)}/warehouse-op`,
     /**
      * 当前在线角色（GET /roles/online）
      *

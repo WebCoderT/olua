@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { GuildRepository } from "../../database/repositories/guild.repository";
 import { RolePositionRepository } from "../../database/repositories/role-position.repository";
 import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
-import { START_MAP_ID } from "../map/map.service";
+import { MapService } from "../map/map.service";
 import { RolesService } from "../roles/roles.service";
 import { MovementGuardService, MovementRejectReason } from "./movement-guard.service";
 import { AoiService } from "./aoi.service";
@@ -205,6 +205,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     private readonly positions: RolePositionRepository,
     private readonly guard: MovementGuardService,
     private readonly aoi: AoiService,
+    /** 落地地图（#1449）：首帧位置也要对齐服务端配置，别拿写死的 0 号图当唯一答案 */
+    private readonly maps: MapService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -262,11 +264,12 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     if (!existed) {
       // 首帧也要对齐「服务端记的位置」（#861）：条目过期（几秒不报）之后再来一帧伪造的图，
       // 否则又能把人注入到别的图 —— 丢弃只挡得住「条目还在」的那些帧。
-      // 位置还没记下来（刚建号）时只认新手村，与 worldJoin 的放行口径一致。
+      // 位置还没记下来（刚建号）时只认落地图（#1449，运营在地图列表顶部选的那张；
+      // 没选过就是 0 号青溪村），与 worldJoin 的放行口径一致。
       // 代价是「上报先到、worldJoin 后到」那一帧会被丢：下个节拍（4Hz）就补回来了，
       // 换图瞬间最多闪一下 —— 拿它换「幽灵玩家」这条通道很值。
       const registered = this.roles.mapAtOfOnlineRole(accountId);
-      if (registered ? registered !== mapId : mapId !== START_MAP_ID) return;
+      if (registered ? registered !== mapId : mapId !== this.maps.startMapId()) return;
       const role = this.roles.online(accountId);
       const summary = role ? summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data)) : null;
       const maxHp = summary && summary.maxHp > 0 ? summary.maxHp : Math.max(1, hp);

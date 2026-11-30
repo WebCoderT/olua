@@ -18,12 +18,7 @@ export const ZONE_STATUS = {
   CLOSED: "closed",
 } as const;
 
-export type ZoneStatus = (typeof ZONE_STATUS)[keyof typeof ZONE_STATUS];
 
 /** 全部合法取值（DTO 只做字符串校验，取值域由服务层收） */
 export const ZONE_STATUS_ALL: string[] = [ZONE_STATUS.OPEN, ZONE_STATUS.MAINTENANCE, ZONE_STATUS.CLOSED];
 
-/** 这个状态还能不能进（玩家侧唯一判据：`open` 才能进） */
-export function isPlayableStatus(status: string): boolean {
-  return status === ZONE_STATUS.OPEN;
-}

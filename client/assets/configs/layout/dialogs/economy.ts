@@ -71,6 +71,32 @@ export const bagDialogLayout = {
   },
 };
 
+/**
+ * 仓库弹窗布局（#1410）
+ *
+ * 骨架照抄背包弹窗（「布局和背包一样」）：同宽同高 600×540、同款计数行与页脚；
+ * 底部只有一颗「一键整理」（居中），没有自动回收 / 自动使用 / 丢弃。
+ * 打开方式是点城镇的仓库管理员 NPC（npcClicks 按 id 绑定），没有快捷键。
+ */
+export const warehouseDialogLayout = {
+  name: "warehouse_dialog",
+  title: "仓库",
+  eyebrow: "仓库管理员",
+  size: new Size(600, 540),
+  /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
+  countLine: bagDialogLayout.countLine,
+  foot: dialogFootLayout(new Size(600, 540), 250),
+  buttonSize: bagDialogLayout.buttonSize,
+  /** 底部唯一按钮：一键整理（居中摆放，y 与背包按钮条同高） */
+  tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -215) },
+  /** 网格可视区（28 行内容套滚动视图；尺寸比网格可视内容各多 6px —— 四边留 3px 边框余量，#1104 同款坑） */
+  grid: {
+    name: "warehouse_scroll",
+    position: new Vec2(0, 6),
+    size: new Size(576, 368),
+  },
+};
+
 //#endregion
 
 //#region 自动回收弹窗
@@ -149,6 +175,106 @@ export const autoUseDialogLayout = {
     columnGap: 6,
   },
   emptyTip: { position: new Vec2(0, 28), size: new Size(400, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+};
+
+//#endregion
+
+//#region 背包 / 自动回收两窗 prefab 节点契约（#1599 批 3b）
+
+/**
+ * 背包弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；格子网格是数据驱动的（7 行 × 11 列来自 bagGridLayout），不在契约里。
+ * 页脚在本窗是**实体**（`bag_foot` + `DialogFoot` 组件：Rule / Left / Right），不走 openFrame 的 foot。
+ */
+export const bagDialogPrefab = {
+  name: "BagDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 7×11 格子示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 网格挂载槽位（(0,0)；BagGridView 自己带 (0,6) 的行列偏移，槽位不能重复） */
+    gridSlot: "bag_grid_slot",
+    tidyButton: "bag_tidy_button",
+    autoRecycleButton: "bag_auto_recycle_button",
+    autoUseButton: "bag_auto_use_button",
+    discardButton: "bag_discard_button",
+    countLabel: "bag_count_label",
+    countHint: "bag_count_hint",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "bag_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+/**
+ * 自动回收弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`（`AutoRecycleBody` 承载引用）；
+ * 部位 × 等级段的勾选清单是数据驱动的，底部「自动回收」开关是运行时 CheckRow，都不在契约里。
+ */
+export const autoRecycleDialogPrefab = {
+  name: "AutoRecycleDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 勾选清单示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    hint: "auto_recycle_dialog_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "auto_recycle_list",
+    content: "auto_recycle_list_content",
+    recycleButton: "auto_recycle_now_button",
+  },
+};
+
+//#endregion
+
+//#region 背包两窗 prefab 节点契约（#1593 批 3a）
+
+/**
+ * 自动使用弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/AutoUseDialog.prefab`（`AutoUseBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；勾选行是数据驱动的（`appendCheckGrid`），不在契约里。
+ */
+export const autoUseDialogPrefab = {
+  name: "AutoUseDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 勾选网格示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    hint: "auto_use_dialog_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "auto_use_list",
+    content: "auto_use_list_content",
+    /** 空态（没有可勾选物品时显示） */
+    empty: "auto_use_dialog_empty",
+  },
+};
+
+/**
+ * 仓库弹窗**本体** prefab 的节点契约
+ *
+ * 页脚在本窗是**实体**（`warehouse_foot` + `DialogFoot` 组件：Rule / Left / Right），
+ * 不走 `openFrame` 的 foot（本窗的页脚一直由代码手工建）。
+ */
+export const warehouseDialogPrefab = {
+  name: "WarehouseDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 网格示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout；格子网格挂这里） */
+    list: "warehouse_dialog_scroll",
+    content: "warehouse_dialog_scroll_content",
+    tidyButton: "warehouse_dialog_tidy_button",
+    countLabel: "warehouse_count_label",
+    countHint: "warehouse_count_hint",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "warehouse_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
 };
 
 //#endregion
@@ -237,6 +363,32 @@ export const mallDialogLayout = {
   },
   /** 面板页脚（稿 .panel-foot）：顶部 1px 分隔线 + 两端各一行小字 */
   foot: dialogFootLayout(new Size(850, 540)),
+};
+
+/**
+ * 商城窗本体 prefab 的运行时契约（#1627 批 4d）
+ *
+ * 静态件（余额胶囊 / 页签容器 / 卡片区 / 空态提示 / 分页五件）在
+ * `ui/prefabs/dialogs/MallDialog.prefab`，组件引用走 `MallBody` 的 @property；
+ * 本契约是**单测断言 prefab 结构的单一真相**。
+ *
+ * ⚠️ 分类页签与商品卡片**不在** prefab 里（分类数由运营配、卡片每页整批重建），
+ * 所以这里只有两个容器键（`tabsRoot` / `list`），没有具体页签或卡片节点。
+ */
+export const mallDialogPrefab = {
+  name: "MallDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    bindGold: "mall_bind_gold",
+    tabsRoot: "mall_tabs",
+    list: "mall_list",
+    emptyTip: "mall_empty_tip",
+    firstPageButton: "mall_first_page_button",
+    prevPageButton: "mall_prev_page_button",
+    nextPageButton: "mall_next_page_button",
+    lastPageButton: "mall_last_page_button",
+    pageIndicator: "mall_page_indicator",
+  },
 };
 
 //#endregion
@@ -342,6 +494,29 @@ export const hoverTipLayout = {
   row: { fontSize: T.fontSize.f12, size: new Size(220, 16) },
   /** 描述（自动换行，高度按内容自适应） */
   description: { fontSize: T.fontSize.f12, lineHeight: 16, size: new Size(220, 0) },
+};
+
+/**
+ * 悬停详情 prefab 的运行时契约（#1582 批 2b）
+ *
+ * 结构在 `ui/prefabs/dialogs/HoverTipDialog.prefab`（`HoverTipBody` 的 @property 承载引用）。
+ * 这个弹窗**没有外壳**（自己挂 `VectorPlate` + 纵向 `Layout`，高度随内容自适应），
+ * 所以它没有 `editor_preview` —— 面板本身就是真面板，再 mock 一层就叠两层了。
+ */
+export const hoverTipDialogPrefab = {
+  name: "HoverTipDialog",
+  nodes: {
+    /** 眉题（纵向 Layout 的第一行） */
+    eyebrow: "hover_tip_eyebrow",
+    /** 标题行（可选图标 + 加粗标题） */
+    header: "hover_tip_header",
+    icon: "hover_tip_icon",
+    title: "hover_tip_title",
+    /** 模板区（整块 inactive）：信息行与描述各一份，运行时按数据克隆 */
+    templates: "hover_tip_templates",
+    row: "hover_tip_row",
+    description: "hover_tip_description",
+  },
 };
 
 //#endregion

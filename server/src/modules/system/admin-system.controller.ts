@@ -50,10 +50,10 @@ export class AdminSystemController {
     summary: "导出配置快照",
     description:
       "把当前库的全部配置表序列化成 `config-sync.sql` 的**文件内容**（文本随 JSON 信封返回，前端转 Blob 落盘）。\n\n" +
-      "- 内容与 `make config-export` 的产物**完全一致**（同一个脚本生成）：只含配置表，" +
+      "- 内容与 config-export 脚本的产物**完全一致**：只含配置表，" +
       "账号 / 角色存档 / 审计日志不进文件；\n" +
       "- 导出是**只读**的：服务端在跑也能导（WAL 保证读到已提交的一致状态），不需要停服；\n" +
-      "- 拿这份文件可以：留档备份、传到另一台机器 `make config-import`、或在管理端本页导入；\n" +
+      "- 拿这份文件可以：留档备份、传到另一台机器在本页导入；\n" +
       "- `tables` / `rows` / `version` 是给界面展示的统计（张数按 DELETE 段数、行数按 INSERT 条数现算）。\n\n" +
       "内存库部署形态（`:memory:`，e2e / 临时环境）没有文件可导，返回 50151 并说明原因。\n\n" +
       "只读备份不记审计（与「系统信息」同一取向）。",
@@ -71,7 +71,7 @@ export class AdminSystemController {
     summary: "导入配置快照",
     description:
       "上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），" +
-      "整表替换库里的全部配置表。安全语义与 `make config-import` 完全一致（同一个脚本执行）：\n\n" +
+      "整表替换库里的全部配置表。由 config-import 脚本执行（本页是唯一入口）：\n\n" +
       "- **只动配置表**：账号、角色存档、审计日志、世界怪物实例一个字都不碰；\n" +
       "- **导入前自动留档**到 `server/data/backups/config-before-import-<时间>.sql`，导错了指回去就能还原；\n" +
       "- **三道自保**：格式与表清单校验（少一张表就拒绝，否则那张会被清空）、" +

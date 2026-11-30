@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { equipmentSlot, equipmentSlotKeys, slotLabel } from "../../api";
 import { EntityCard } from "./EntityCard";
 import { EntityPicker } from "./EntityPicker";
-import { entityImage, entityLabel, entityNote, entityOptions } from "./catalog";
+import { entityImage, entityLabel, entityNote, useEntityOptions } from "./catalog";
 
 /**
  * 装备槽面板（可视化穿戴）
@@ -34,14 +34,15 @@ export function EquipSlots({
   const [picking, setPicking] = useState<string | null>(null);
   const [anySlot, setAnySlot] = useState(false);
 
+  // 部位表来自异步字典（`useEntityOptions` 已订阅版本号，落地后本组件会重渲）：
+  // 用 `all` 当依赖，别写 `useMemo(() => equipmentSlotKeys(), [])` —— 首渲时字典没到，
+  // 那样会把空清单锁死在整个组件生命周期里（#1376 / #1555）
+  const all = useEntityOptions("equipment");
+  const knownSlots = useMemo(() => equipmentSlotKeys(), [all]);
   const slots = useMemo(() => {
-    const known = equipmentSlotKeys();
-    const extra = Object.keys(value).filter((slot) => !known.includes(slot));
-    return [...known, ...extra];
-  }, [value]);
-
-  const knownSlots = useMemo(() => equipmentSlotKeys(), []);
-  const all = useMemo(() => entityOptions("equipment"), []);
+    const extra = Object.keys(value).filter((slot) => !knownSlots.includes(slot));
+    return [...knownSlots, ...extra];
+  }, [value, knownSlots]);
   // 有装备的槽用大卡（要看得出穿的是哪件），空槽压成一行小按钮 ——
   // 13 个部位里有 11 个通常是空的，全用大卡会平白吃掉四行高度
   const wornSlots = slots.filter((slot) => !!value[slot]);

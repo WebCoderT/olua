@@ -21,6 +21,8 @@ export interface NPC {
 export interface NpcData extends NPC {
   /** NPC 编号（唯一） */
   id: string;
+  /** 入口功能绑定（#1369：'' = 没绑；title 称号 / soul 战魂 / rank 军衔 —— 点击直开对应弹窗） */
+  feature: string;
 }
 
 /** 地图编号
@@ -45,6 +47,45 @@ export interface MapNpcPoint {
 export interface MapRevivePoint {
   x: number;
   y: number;
+}
+
+/**
+ * 地图上的一处传送点（#1502：外观在服务端摊平，客户端不查模板表）
+ *
+ * 坐标是世界坐标（原点 = 地图左上角、y 轴向上故为负），进图直接摆节点。
+ * `posX / posY` 只是外观微调（模板上的偏移），**门开在哪由 `x / y` 决定** ——
+ * 别把偏移算进触发点，那是两件事。
+ *
+ * `toMapId / toX / toY` 随快照一起下来、但目前客户端只有「看得见」这一半在等服务端拍板
+ * （踩上去触发换图还没接，docs/19 §9.13），渲染只用到外观与坐标。
+ */
+export interface MapTeleportPoint {
+  /** 放置 id（同一张图内唯一） */
+  id: number;
+  /** 显示名（运营填的「东门」「西门」这类） */
+  label: string;
+  /** 传送点世界坐标 x */
+  x: number;
+  /** 传送点世界坐标 y（为负） */
+  y: number;
+  /** 目标图 id（踩上去要去的那张图） */
+  toMapId: string;
+  /** 落点世界坐标 x */
+  toX: number;
+  /** 落点世界坐标 y */
+  toY: number;
+  /** 素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不画） */
+  src: string;
+  /** 附加光效图集路径（空串 = 不播） */
+  effect: string;
+  /** 横向缩放（1 = 原尺寸） */
+  scaleX: number;
+  /** 纵向缩放 */
+  scaleY: number;
+  /** 相对点位的横向偏移（像素） */
+  posX: number;
+  /** 相对点位的纵向偏移（像素） */
+  posY: number;
 }
 
 /**
@@ -90,6 +131,8 @@ export interface MapCollisionPolygon {
  * （正在图里的人要换图 / 重进）。
  */
 export interface MapConfig {
+  /** 客户端资源路径（#1401）：出厂图 = map/<id>/<id>，派生图指向来源 TMX 目录；mapSrcOf 读它 */
+  src: string;
   /** 地图名称（传送弹窗 / 小地图 / 预览图标题都读它） */
   label: string;
   /** 类型码（"0" 安全 / "1" 野外；#1177 收敛） */
@@ -104,6 +147,8 @@ export interface MapConfig {
   revive: MapRevivePoint | null;
   /** 刷怪区中心（只给小地图标名字，不含尺寸与数量） */
   spawnAreas: MapSpawnAreaPoint[];
+  /** 传送点（#1502：外观与坐标都由服务端下发；空数组 = 这张图没有） */
+  teleports: MapTeleportPoint[];
   /** 碰撞盒（静态碰撞体 + 自动战斗的静态障碍都用它；空数组 = 这张图没有阻挡） */
   collisions: MapCollisionPolygon[];
   /**

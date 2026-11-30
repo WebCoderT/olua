@@ -1,6 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
-import { MonsterBehaviorRow, MonsterPresentationRow } from "../rows";
+import { MonsterBehaviorRow, MonsterGeometry, MonsterPresentationRow, MonsterResourceRow } from "../rows";
 
 /**
  * 怪物表现 / 资源（`monster_presentation` 表，#655）
@@ -9,9 +9,12 @@ import { MonsterBehaviorRow, MonsterPresentationRow } from "../rows";
  * `monster-presentation.generated.ts`（`client/tools/gen-monster-config.cjs` 从图集
  * 实测 trim）。现在生成器**直接写库**，运行时只读这张表 —— 代码里不再有第三份副本。
  *
- * ⚠️ **两类列、两个写者**（#751）：
- * - **几何**（`icon` / `out` / `out_offset_*` / `content_*`）= 素材事实 → 只有生成器写
- *   （`gen-monster-config.cjs` 直接对这几列 `UPDATE`，不走仓储）；
+ * ⚠️ **三类列、三个写者**：
+ * - **资源路径**（`icon` / `out`）= 运营选择（#1542）→ `updateResource` 写，
+ *   管理端 PATCH /admin/monsters/:id 的 `presentation.resourceDir` / `.icon` 是唯一入口；
+ * - **几何**（`out_offset_*` / `content_*`）= 素材事实 → **服务端量出来**（#1556）：
+ *   提交素材目录时解析图集基准帧，与资源路径同一条 `updateResource` 写入；
+ *   `gen-monster-config.cjs` 降级为批量重算 / 对账（它对这几列直接 `UPDATE`，不走仓储）；
  * - **行为**（`aggressive` / `detect_range` / `move_speed` / `speed_rate`）= 运营旋钮 →
  *   `updateBehavior` 写，管理端 PATCH /admin/monsters/:id 是唯一入口。
  *
@@ -38,6 +41,46 @@ export class MonsterPresentationRepository {
          SET aggressive = ?, detect_range = ?, move_speed = ?, speed_rate = ?, updated_at = ?
        WHERE id = ?`,
       [row.aggressive, row.detect_range, row.move_speed, row.speed_rate, row.updated_at, row.id],
+    );
+  }
+
+  /**
+   * 换素材目录 / 图标（#1542，管理端的唯一写口）
+   *
+   * `geometry` 是**这次量到的值**（#1556，`measureMonsterGeometry` 从图集基准帧算出）：
+   * - 非 null → 四列跟着 icon/out 一起写。提交了目录就来一份新值 —— 换目录是「量新素材」，
+   *   目录没变而再次提交是「素材返工后点重算几何」，同一条路。
+   * - **null → 只写 icon/out，几何一列不动**：只换图标时图标与图集无关（#1542）。
+   *
+   * 「量不出来」写的是全 0（调用方构造），不是保留旧值：旧值属于另一套素材，留着就是错的
+   * 碰撞盒 / 飘走的血条。0 在消费侧本来就有「尺寸未知」的兜底语义。
+   *
+   * 参数做成 `MonsterGeometry | null` 而不是四个裸数字：`null` 与「全 0」是两件事
+   * （不动 vs 清零），用类型把意图写在签名上，SQL 里也看得出走的是哪条。
+   */
+  updateResource(row: MonsterResourceRow, geometry: MonsterGeometry | null): { changes: number } {
+    if (geometry) {
+      return this.db.execute(
+        `UPDATE monster_presentation
+           SET icon = ?, out = ?,
+               out_offset_x = ?, out_offset_y = ?, content_width = ?, content_height = ?,
+               updated_at = ?
+         WHERE id = ?`,
+        [
+          row.icon,
+          row.out,
+          geometry.offsetX,
+          geometry.offsetY,
+          geometry.width,
+          geometry.height,
+          row.updated_at,
+          row.id,
+        ],
+      );
+    }
+    return this.db.execute(
+      "UPDATE monster_presentation SET icon = ?, out = ?, updated_at = ? WHERE id = ?",
+      [row.icon, row.out, row.updated_at, row.id],
     );
   }
 
@@ -70,6 +113,45 @@ export class MonsterPresentationRepository {
 
   getById(id: string): MonsterPresentationRow | null {
     return this.db.get<MonsterPresentationRow>("SELECT * FROM monster_presentation WHERE id = ?", [id]) ?? null;
+  }
+
+  /**
+   * 新建怪物时补一行表现（#1522 / #1542）
+   *
+   * 为什么这一处可以由代码写资源列：`gen-monster-config.cjs` 是**按表现行遍历量图集**的，
+   * 行不存在就永远量不到这只怪；而几何的四个真值（偏移 / 身体尺寸）必须等生成器实测，
+   * 所以这里只落 0 占位 + **运营选中的素材目录**（`monster/out/<目录>` / `monster/icon/<名>`，
+   * 目录名不必等于 key）。生成器一跑就把四个几何列覆盖成实测值。
+   *
+   * **不要把它改成 upsert**：整行覆盖会把运营调过的行为参数写回出厂（见类注释的提醒）。
+   * 这里只在「新建怪物」这一条路径上调用，插入前 service 已确认该 key 没有行。
+   */
+  insert(row: MonsterPresentationRow): void {
+    this.db.run(
+      `INSERT INTO monster_presentation
+        (id, icon, out, out_offset_x, out_offset_y, content_width, content_height,
+         move_speed, aggressive, detect_range, speed_rate, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id,
+        row.icon,
+        row.out,
+        row.out_offset_x,
+        row.out_offset_y,
+        row.content_width,
+        row.content_height,
+        row.move_speed,
+        row.aggressive,
+        row.detect_range,
+        row.speed_rate,
+        row.updated_at,
+      ],
+    );
+  }
+
+  /** 删除怪物时连带清掉表现行（#1522）：留着会变成「有资源没数值」的孤儿，生成器双向对账直接报错 */
+  remove(id: string): { changes: number } {
+    return this.db.execute("DELETE FROM monster_presentation WHERE id = ?", [id]);
   }
 
   count(): number {

@@ -1,0 +1,94 @@
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import ToneButton from "../common/ToneButton";
+import UiHelper from "../../helpers/UiHelper";
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 商城窗**本体**组件（#1627 批 4d）
+ *
+ * 本体是 `ui/prefabs/dialogs/MallDialog.prefab`，由 Game 场景的 `Game.mallDialogPrefab`
+ * 静态注入。外壳（底板 / 标题 / × / 页脚）仍由 `GameUiHelper.createDialog` +
+ * `createDialogFoot` 运行时建 —— 本窗**有页脚**（`mallDialogLayout.foot`）。
+ *
+ * 承载壳内的固定件：绑定元宝胶囊（金点 + 数字）、分类页签容器、卡片区容器、空态提示、
+ * 分页五件（首 / 上 / 页码 / 下 / 末）。
+ *
+ * ## 为什么页签与卡片只有容器
+ *
+ * · 分类个数由运营在管理端增删（`getMallCategories()` 随快照下发）—— 页签数量不定，
+ *   烘不进 prefab，`MallDialog.buildTabs` 仍运行时建到 `tabsRoot` 下；
+ * · 商品卡片按页整批销毁重建（分页的意义，任何时刻只有一页的节点），同样运行时建到 `list` 下。
+ *
+ * 容器进 prefab 的作用是**固定层级与 z 序**：页签挂在 `mall_tabs`（在余额胶囊之后、
+ * 卡片区之前），卡片与分页五件挂在 `mall_list`。旧代码是 `dialog.addChild` / `area.addChild`，
+ * 这里换成同名容器，父子关系与相对坐标都不用换算。
+ */
+@ccclass("MallBody")
+export default class MallBody extends Component {
+  /** 由 Game 场景在 start 时把 prefab 注入进来 */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    MallBody.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return MallBody.prefab;
+  }
+
+  /** 仅编辑器可见的外壳 + 三枚页签 / 三张卡片示意；运行时整块隐藏 */
+  @property({ type: Node })
+  public editorPreview: Node | null = null;
+
+  /** 绑定元宝数字（购买成功后原地刷新） */
+  @property({ type: Label })
+  public bindGold: Label | null = null;
+
+  /** 分类页签容器（页签运行时建到这里；位置取 `mallDialogLayout.tabs.position`） */
+  @property({ type: Node })
+  public tabsRoot: Node | null = null;
+  /** 卡片区（卡片与分页五件都挂在它下面；坐标以它为原点） */
+  @property({ type: Node })
+  public list: Node | null = null;
+  /** 空态提示（当前分类没有上架商品 / 还没建分类时显示） */
+  @property({ type: Label })
+  public emptyTip: Label | null = null;
+
+  //#region 分页五件
+
+  @property({ type: ToneButton })
+  public firstPageButton: ToneButton | null = null;
+  @property({ type: ToneButton })
+  public prevPageButton: ToneButton | null = null;
+  @property({ type: ToneButton })
+  public nextPageButton: ToneButton | null = null;
+  @property({ type: ToneButton })
+  public lastPageButton: ToneButton | null = null;
+  @property({ type: Label })
+  public pageIndicator: Label | null = null;
+
+  //#endregion
+
+  protected onLoad() {
+    if (this.editorPreview) this.editorPreview.active = false;
+    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+    // 空态提示默认 `active: false`（渲染时按当前页是否有货切）—— 关着的节点进不了
+    // `getComponentsInChildren` 的遍历，字体得单独补一次，否则它一亮起来就是系统字体
+    if (this.emptyTip) UiHelper.applyDefaultFont(this.emptyTip);
+  }
+
+  /** @property 引用是否齐全（缺一个就退回旧路径） */
+  public isComplete(): boolean {
+    return [
+      this.editorPreview,
+      this.bindGold,
+      this.tabsRoot,
+      this.list,
+      this.emptyTip,
+      this.firstPageButton,
+      this.prevPageButton,
+      this.nextPageButton,
+      this.lastPageButton,
+      this.pageIndicator,
+    ].every((field) => !!field);
+  }
+}

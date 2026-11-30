@@ -6,6 +6,11 @@
  *   - `cloth:cloth_1` / `weapon:weapon_1` → `client/assets/configs/equipments.ts`
  *   - `role:1` / `role:2`                → `client/assets/configs/role.ts`（默认裸模的 8 向位置）
  *
+ * ⚠️ **#1614 之后只剩 `role:` 那半边有效**：装备已经搬进数据库（#603 第九域），
+ * `client/assets/configs/equipments.ts` 里没有出厂装备行了 —— 传 `cloth:` / `weapon:` 条目
+ * 会全部落进「找不到」名单（退出码 2）。装备的出厂几何就是 `equipments` 表那一行，
+ * 工作台的保存本来就直连服务端，不需要再写回源码。
+ *
  * **只替换几何字段**（`outScale` / `outPositions`，武器再加 `outManual`），
  * 其余字段、注释、格式一字不动；数值等价时不碰原文本（往返导出零 diff）。
  *

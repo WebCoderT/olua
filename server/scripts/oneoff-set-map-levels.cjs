@@ -23,7 +23,7 @@
  *
  * ## 什么时候该跑
  *
- * `config-sync.sql` 只在**空库首启**时整份灌入；升级上来的库（本地 dev / 部署机）不会自动
+ * 配置快照只在建库时由管理端导入一次（#1520 起没有首启自举）；升级上来的库（本地 dev / 部署机）不会自动
  * 获得新等级。运营也可以逐张在管理端点，62 张太费手，所以给这一条命令。
  */
 "use strict";
@@ -115,7 +115,7 @@ function main() {
       db.exec("ROLLBACK");
       throw error;
     }
-    console.log(`\n已写入 ${diffs.length} 行（updated_by = ${SOURCE}）。下一步：make config-export 同步出厂快照。`);
+    console.log(`\n已写入 ${diffs.length} 行（updated_by = ${SOURCE}）。下一步：在管理端重新导出配置快照。`);
   } finally {
     db.close();
   }

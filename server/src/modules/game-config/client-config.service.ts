@@ -27,13 +27,11 @@ const ALL = { page: 1, size: 1_000_000 };
  *
  * 只做**编排**：逐表调各配置服务的列表方法（camelCase DTO 形状与管理端一致），
  * 不引入第二套 row → DTO 映射 —— 管理端看到什么形状，客户端快照就是什么形状。
- * 数据全部来自数据库（出厂快照 `server/data/config-sync.sql` 在空库首启时灌入），
+ * 数据全部来自数据库（出厂行由管理端导入的配置快照带进来），
  * 所以「快照里有几条」就等于「库里有几条」——没有第二份代码常量可能对不上。
  */
 @Injectable()
 export class ClientConfigService {
-  /** 按版本缓存（#881）：`{version, dto}` —— 版本没变就复用，见 snapshot() 的注释 */
-  private cache: { version: number; dto: GameConfigSnapshotDto } | null = null;
 
   constructor(
     private readonly gameConfig: GameConfigService,
@@ -57,23 +55,18 @@ export class ClientConfigService {
   }
 
   /**
-   * 快照（**按版本缓存**，#881）
+   * 快照（**每次现拼**，#1461）
    *
-   * 以前每次请求都把 12 个 service 的列表重新拼一遍（全部配置表 / 约 13k 行）——
-   * 客户端进游戏会连着打十几次，全是重复劳动。现在按 `config_version` 缓存：
-   * 版本没变直接返回同一份物化结果，变了才重拼。
+   * #881 时代按 `config_version` 缓存过（版本没变返回同一份物化结果）。#1461 起去掉：
+   * 版本号只在**管理端写接口**成功时由拦截器 +1，直接改库的数据导入（换地图、批量刷表）
+   * 不 bump 版本 —— 缓存会把改库前的旧快照一直喂出去，表现为「数据明明换了、客户端永远旧的」。
+   * 「永远读最新」比省这一次拼接重要：拼一次是十几个列表查询（本地 SQLite，毫秒级），
+   * 而旧快照是「玩家看不见但一直在」的错误数据。
    *
-   * **为什么不按时间过期**：时间窗内改了配置 → 客户端拿到旧值；一年没改 → 白拼一次。
-   * 版本号是「配置有没有变」的唯一判据（写接口成功后由拦截器 +1，见 ConfigVersionInterceptor）。
-   *
-   * 返回的是同一个对象引用：调用方只做序列化，不许改它。
+   * 不再缓存即不再有「同一对象引用」的语义：调用方只做序列化，照旧不许改它。
    */
   snapshot(): GameConfigSnapshotDto {
-    const version = this.version();
-    if (this.cache && this.cache.version === version) return this.cache.dto;
-    const dto = this.build();
-    this.cache = { version, dto };
-    return dto;
+    return this.build();
   }
 
   private build(): GameConfigSnapshotDto {
@@ -101,7 +94,7 @@ export class ClientConfigService {
       // 客户端拿到段参数后自己按需求值（`levelConfigOf`），与服务端同一套公式。
       levelCurves: this.growth.listLevelCurveRows().map(LevelCurveDto.from),
       growthScalars: this.growth.listScalars({ ...ALL }).list,
-      // #603 战斗力权重 / #605 可配化：出厂值在 `config-sync.sql`，当前值在
+      // #603 战斗力权重 / #605 可配化：出厂值在配置快照，当前值在
       // `combat_weights` 表（管理端「战斗力权重」页可改）。客户端本地只留空 Map ——
       // 「这件装备是不是更好」的提示与服务端算战力用同一组数字
       combatWeights: this.combatWeights.weights(),
@@ -120,6 +113,10 @@ export class ClientConfigService {
       // 客户端 `configs/map.ts` 不再存这些 —— 改一个进入等级不用重打客户端包。
       maps: this.map.configs(),
       mapTypes: MAP_TYPE_GROUPS.map((group) => ({ type: group.type, label: group.label })),
+      // #1470：世界地图（节点摆位 + 连线）。客户端弹窗按这两段画节点与线 ——
+      // 运营在管理端「世界地图」编辑器里摆完连线即生效，不用重打客户端包
+      worldMapNodes: this.gameConfig.listWorldMapNodes(),
+      worldMapEdges: this.gameConfig.listWorldMapEdges(),
       // #594 升级特效 / #634 掉落光效：表现参数（摆位 / 缩放 / 旋转 / 时长 / 开关）—— 特效按服务端参数演
       uiEffects: this.uiEffect.configs(),
       // #603 第九域：槽位表与装备规则（前后缀倍率 / 文案 / 回收价曲线）。
@@ -130,7 +127,7 @@ export class ClientConfigService {
       // #605：运行时参数（掉落手感 / 自动战斗 / 帮会规则）—— 原本写死在客户端的两份参数，
       // 现在由运营在管理端改；客户端进游戏覆写本地（guild 那组同时也是服务端校验门槛）
       runtimeParams: this.runtimeParams.get(),
-      // #605：新手引导步骤（出厂值在 config-sync.sql，运营在管理端「新手引导」页改）。
+      // #605：新手引导步骤（出厂值在配置快照，运营在管理端「新手引导」页改）。
       // 客户端本地不再存这张表 —— 改一句新手文案不用重打客户端包
       guideSteps: this.guide.steps(),
       // #683：音效配置（文件路径 / 音量 / 循环 / 开关）。客户端没有本地兜底表 ——

@@ -1,4 +1,4 @@
-import { BoxCollider2D, game, Node, Rect, Vec2 } from "cc";
+import { Collider2D, game, Node, Rect, Vec2 } from "cc";
 
 /** 预测步长上限（秒）：卡顿帧按上限估算位移，避免一口气跳过阻挡物 */
 const MAX_PREDICT_STEP = 0.05;
@@ -14,9 +14,15 @@ const MAX_PREDICT_STEP = 0.05;
  *   #670 起**没有任何东西**能推动怪物（位置只由服务端 AI 广播决定，击退要服务端先支持）
  */
 
-/** 取节点碰撞盒的世界包围盒（无碰撞体返回 null；返回的是副本，可安全平移做预测） */
+/**
+ * 取节点碰撞体的世界包围盒（无碰撞体返回 null；返回的是副本，可安全平移做预测）
+ *
+ * 取**基类 `Collider2D`** 而不是 `BoxCollider2D`（#1583）：角色碰撞体已是圆，
+ * 按 `BoxCollider2D` 取会拿到 null → 下面的预测直接放行 → **角色穿过怪物**（静默失效）。
+ * 圆的 `worldAABB` 是外接方框（36×36），当作保守的盒判定用 —— 比真实圆形略大一点点。
+ */
 export function getWorldColliderRect(node: Node): Rect | null {
-  const aabb = node.getComponent(BoxCollider2D)?.worldAABB;
+  const aabb = node.getComponent(Collider2D)?.worldAABB;
   return aabb ? new Rect(aabb.x, aabb.y, aabb.width, aabb.height) : null;
 }
 

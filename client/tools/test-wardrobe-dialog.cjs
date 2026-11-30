@@ -1,0 +1,265 @@
+#!/usr/bin/env node
+/**
+ * 成长线总览弹窗单测（#1406 双槽位：称号总览 / 元神总览 + WardrobeFrame prefab 化骨架）
+ *
+ * A. prefab 结构：头部五件 + 四个内容锚点在位、组件引用完整（_prefab / __prefab 全解析）；
+ *    —— 注意**不锁**颜色/字号/位置精确值：外观归 prefab，编辑器里随便改（#1359 口径）
+ * B. 接线：Game 的 wardrobeFramePrefab @property + 场景 uuid == prefab meta；
+ *    WardrobeFrame.start 行为接线（拦截穿透 / 抬升 / 拖拽 / 关闭销毁）
+ * C. 双槽位语义：外显读佩戴槽（titleWorn / soulWorn，0 = 隐藏）、预载读佩戴档；
+ *    wearGrowth 双槽位接口存在；WarSoulDialog 勾选框已废弃（createSoulShowToggle 连根删除）
+ * D. 弹窗引擎：两个总览弹窗共用 GrowthWardrobeDialog、差分参数各传各的链与槽位；
+ *    BottomBar 成长线入口换成总览弹窗；文案 key 已登记
+ * E. TabStrip 页签条 prefab（#1417）+ 组件库基础件（#1422 TabItem/ToneButton/GlassPanel）：
+ *    骨架结构在位、Game 注入 + 场景绑定；引擎按 config.tabStripPrefab 分支（称号 true / 元神缺省 tab-kit）；
+ *    初始选中态有首绘；页签项样式下沉 TabItem、按钮/底板走组件库
+ * F. 反证法：节点名 / 组件 uuid 写错必须拿到空匹配（空串一律判失败）
+ *
+ * 用法：node client/tools/test-wardrobe-dialog.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+try {
+  const prefab = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab"));
+  const prefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab.meta"));
+  const componentMeta = JSON.parse(read("assets/ui/components/dialogs/WardrobeFrame.ts.meta"));
+  const sceneText = read("assets/scenes/Game.scene");
+  const game = read("assets/ui/Game.ts");
+  const frameComponent = read("assets/ui/components/dialogs/WardrobeFrame.ts");
+  const roleDisplay = read("assets/ui/components/role/RoleDisplay.ts");
+  const roleCache = read("assets/ui/core/storage/role-cache.ts");
+  const preload = read("assets/ui/core/PreloadManager.ts");
+  const growthService = read("assets/ui/core/storage/growth-service.ts");
+  const warSoulDialog = read("assets/ui/components/dialogs/WarSoulDialog.ts");
+  const growthParts = read("assets/ui/helpers/parts/growth-parts.ts");
+  const engine = read("assets/ui/components/dialogs/GrowthWardrobeDialog.ts");
+  const titleDialog = read("assets/ui/components/dialogs/TitleWardrobeDialog.ts");
+  const soulDialog = read("assets/ui/components/dialogs/SoulWardrobeDialog.ts");
+  const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
+  const growthLayout = read("assets/configs/layout/dialogs/growth.ts");
+  const gameConfig = read("assets/configs/game-config.ts");
+  const texts = read("assets/configs/texts.ts");
+
+  // ── A. prefab 结构 ──────────────────────────────────────────────
+  const objs = Array.isArray(prefab) ? prefab : prefab.__objects__;
+  const byName = (name) => objs.find((o) => o.__type__ === "cc.Node" && o._name === name);
+  const INFO_TYPES = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);
+  const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+  const comps = objs.filter((o) => o.__type__ !== "cc.Prefab" && o.__type__ !== "cc.Node" && !INFO_TYPES.has(o.__type__));
+
+  check("prefab 根节点为弹窗本体", byName("WardrobeFrame") !== undefined);
+  // 头部五件（DialogFrame 同款）+ 四个内容锚点（#1406 独有）
+  const expectedNodes = ["WardrobeFrame", "HeadDrag", "Eyebrow", "CloseButton", "Title", "TitleRule", "ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"];
+  check("头部五件与四个内容锚点全在位", expectedNodes.every((n) => byName(n) !== undefined), expectedNodes.filter((n) => !byName(n)).join(","));
+
+  // 组件在位：骨架组件 + VectorPlate / Draggable / FillRect / cc.Button（压缩 uuid 从各 meta 现算，不手抄）
+  const wardrobeType = compressUuid(componentMeta.uuid);
+  const vectorPlateType = compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid);
+  const fillRectType = compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid);
+  const draggableType = compressUuid(JSON.parse(read("assets/ui/components/input/Draggable.ts.meta")).uuid);
+  const typeSet = new Set(objs.map((o) => o.__type__));
+  check("骨架组件挂在根节点", typeSet.has(wardrobeType), `缺 ${wardrobeType}`);
+  check("底板/拖拽/金线/关闭键组件全在位", [vectorPlateType, fillRectType, draggableType, "cc.Button", "cc.Label", "cc.UITransform"].every((t) => typeSet.has(t)));
+
+  // 引用完整性：每个节点的 _prefab 与每个组件的 __prefab / node 都能解引，无 dangling __id__
+  const validId = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
+  let dangling = 0;
+  for (const o of objs) {
+    for (const key of ["_prefab", "__prefab", "node", "_parent"]) {
+      if (o[key] && !validId(o[key])) dangling += 1;
+    }
+    for (const key of ["_children", "_components"]) {
+      if (Array.isArray(o[key])) dangling += o[key].filter((r) => !validId(r)).length;
+    }
+  }
+  check("无 dangling __id__ 引用", dangling === 0, `${dangling} 处`);
+  check("每个节点都有 PrefabInfo", nodes.every((n) => validId(n._prefab) && objs[n._prefab.__id__].__type__ === "cc.PrefabInfo"));
+  check("每个组件都有 CompPrefabInfo 与 node 反指", comps.every((c) => validId(c.__prefab) && objs[c.__prefab.__id__].__type__ === "cc.CompPrefabInfo" && validId(c.node)));
+  // 骨架组件的槽位引用：头部五件指向对应节点/Label，内容锚点指向四个 slot 节点
+  const wardrobeComp = objs.find((o) => o.__type__ === wardrobeType);
+  const refNameOf = (key) => {
+    const ref = wardrobeComp[key];
+    if (!validId(ref)) return "";
+    const target = objs[ref.__id__];
+    // Label 的 _name 是空串（?? 不会落空）：空名回落到组件类型名
+    return target._name || target.__type__;
+  };
+  check("头部五件引用齐全", ["HeadDrag", "CloseButton", "TitleRule"].every((k, i) => [refNameOf("headDrag"), refNameOf("closeButtonNode"), refNameOf("titleRule")][i] === k));
+  check("内容锚点四槽位引用齐全", ["ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"].every((k, i) => [refNameOf("listSlot"), refNameOf("centerSlot"), refNameOf("sideSlot"), refNameOf("buttonRowSlot")][i] === k));
+  check("眉题与标题引用指向 cc.Label", refNameOf("eyebrowLabel") === "cc.Label" && refNameOf("titleLabel") === "cc.Label");
+  // 组件含九个 @property 引用 + 头部几何字段（缺省值走 dialogFrame 配置，不锁数值）
+  check("骨架组件含全部槽位与几何字段", ["headDrag", "eyebrowLabel", "closeButtonNode", "titleLabel", "titleRule", "listSlot", "centerSlot", "sideSlot", "buttonRowSlot", "eyebrowLeft", "headDragHeight", "closeButtonInsetX"].every((k) => k in wardrobeComp));
+
+  // ── B. 接线 ─────────────────────────────────────────────────────
+  check("Game 有 wardrobeFramePrefab @property", /wardrobeFramePrefab: Prefab \| null = null;/.test(game));
+  check("Game.start 注入 WardrobeFrame", /WardrobeFrame\.setPrefab\(this\.wardrobeFramePrefab\)/.test(game));
+  check("场景绑定 uuid == prefab meta", new RegExp(`"wardrobeFramePrefab": \\{\\s*"__uuid__": "${prefabMeta.uuid}"`).test(sceneText));
+  // 行为接线在 start（不在 onLoad）：拦截穿透 / 抬升 / 拖拽 / 关闭销毁
+  check("骨架组件行为接线齐全", /blockClickThrough\(this\.node\)/.test(frameComponent) && /bindDialogRaiseOnPress\(this\.node\)/.test(frameComponent) && /draggable\.dragTarget = this\.node/.test(frameComponent) && /this\.closeButtonNode\.on\(Node\.EventType\.TOUCH_END/.test(frameComponent));
+  check("几何重排在 onLoad、行为接线在 start", /protected onLoad\(\)/.test(frameComponent) && /protected start\(\)/.test(frameComponent));
+
+  // ── C. 双槽位语义 ───────────────────────────────────────────────
+  check("头顶名牌读佩戴槽 titleWorn", /getTitleLevel\(role\.titleWorn\)/.test(roleDisplay) && /if \(!role\.titleWorn\) return;/.test(roleDisplay));
+  check("头顶灵体读佩戴槽 soulWorn", /updateSoulShow[\s\S]*?getSoulLevel\(role\.soulWorn\)/.test(roleDisplay), "");
+  check("读档兜底：titleWorn 回落进度、soulWorn 回落旧 soulShow 勾选", /role\.titleWorn = role\.title;/.test(roleCache) && /role\.soulShow \? role\.soulOfWar : 0/.test(roleCache));
+  check("预载读佩戴档帧目录", /getTitleLevel\(role\.titleWorn\)/.test(preload));
+  check("wearGrowth 双槽位接口存在", /static async wearGrowth\(kind: "title" \| "soul", slot: "worn" \| "effective", level: number\): Promise<boolean>/.test(growthService));
+  // 外显勾选框连根删除（零件 + 调用点 + 布局条目）
+  check("createSoulShowToggle 已删（零件与调用点双清）", !/createSoulShowToggle/.test(growthParts) && !/createSoulShowToggle/.test(warSoulDialog));
+  check("WarSoulDialog 不再读写 role.soulShow", !/role\.soulShow/.test(warSoulDialog));
+  check("布局里 toggle 条目已删", !/toggle: \{ position/.test(growthLayout));
+
+  // ── D. 弹窗引擎 ─────────────────────────────────────────────────
+  check("引擎含三栏与双按钮结构", /refreshList/.test(engine) && /attributeList/.test(engine) && /wear\("worn"\)/.test(engine) && /wear\("effective"\)/.test(engine));
+  check("佩戴走 StorageManager.wearGrowth（服务端权威，本地不预检链序）", /StorageManager\.wearGrowth\(this\.config\.kind, slot, level\)/.test(engine));
+  check("佩戴槽变化同步头顶外显", /updateTitleShow\(\)/.test(engine) && /updateSoulShow\(\)/.test(engine));
+  // 差分参数：两个薄壳各传各的链与槽位
+  check("称号总览传称号链与称号槽位", /chain: titleUpgradeChain/.test(titleDialog) && /progressOf: \(role\) => role\.title/.test(titleDialog) && /wornOf: \(role\) => role\.titleWorn/.test(titleDialog) && /effectiveOf: \(role\) => role\.titleEffective/.test(titleDialog));
+  // #1428：称号「全部」页签画 titles 全量（catalog），已获得仍按升级链判（ownedOf 链外档恒 false）
+  check("称号总览传全量清单与已获得判定（#1428）", /catalog: titleWardrobeCatalog/.test(titleDialog) && /ownedOf: \(role, item\) =>/.test(titleDialog) && /if \(index < 0\) return false;/.test(titleDialog));
+  check("game-config 派生全量清单（升级链在前 + 非升级链按等级号在后）", /export const titleWardrobeCatalog: TitleLevelConfig\[\] = \[\];/.test(gameConfig) && /rebuildTitleWardrobeCatalog\(\);/.test(gameConfig) && /titleWardrobeCatalog\.push\(\.\.\.titleUpgradeChain\);/.test(gameConfig) && /acquireChannel !== "upgrade"/.test(gameConfig));
+  check("引擎缺省清单 = chain 且 ownedOf 优先于链序兜底", /const catalog = this\.config\.catalog \?\? this\.config\.chain;/.test(engine) && /this\.config\.ownedOf\s*\?\s*\(item: WardrobeLevelConfig\) => this\.config\.ownedOf!\(role, item\)/.test(engine) && /private isOwned\(role: Role, item: WardrobeLevelConfig\)/.test(engine));
+  check("元神总览传战魂链与战魂槽位", /chain: soulUpgradeChain/.test(soulDialog) && /progressOf: \(role\) => role\.soulOfWar/.test(soulDialog) && /wornOf: \(role\) => role\.soulWorn/.test(soulDialog) && /effectiveOf: \(role\) => role\.soulEffective/.test(soulDialog));
+  check("元神总览不传全量清单（无渠道概念，走缺省链）", !/catalog:/.test(soulDialog) && !/ownedOf:/.test(soulDialog));
+  check("两个总览共用一份引擎", /new GrowthWardrobeDialog\(config\)/.test(titleDialog) && /new GrowthWardrobeDialog\(config\)/.test(soulDialog));
+  check("BottomBar 成长线入口换成总览弹窗", /new TitleWardrobeDialog\(\)/.test(bottomBar) && /new SoulWardrobeDialog\(\)/.test(bottomBar) && !/new TitleUpgradeDialog\(\)/.test(bottomBar) && !/new WarSoulDialog\(\)/.test(bottomBar));
+  check("升级弹窗文件保留（角色信息入口仍在）", fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/TitleUpgradeDialog.ts")) && fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/WarSoulDialog.ts")));
+  // 布局：双按钮 + 页签 + 空卡 + 差值三色
+  check("总览布局含页签/双按钮/空卡/差值三色", /wardrobeTabs/.test(growthLayout) && /wardrobeActions/.test(growthLayout) && /noneCard: \{ stepText/.test(growthLayout) && /diffUp: T\.jade/.test(growthLayout) && /diffDown: T\.ember\[4\]/.test(growthLayout));
+  // 文案 key 全部登记
+  const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_locked", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
+  check("总览文案 key 全部登记", keys.every((k) => new RegExp(`${k}: "`).test(texts)), keys.filter((k) => !new RegExp(`${k}: "`).test(texts)).join(","));
+  // #1430：未解锁档可预览，动作双按钮禁用
+  check("未解锁档可预览（点击守卫不再拦未获得）", /if \(this\.selected === item\.level\) return;/.test(engine) && !/!isOwned \|\| this\.selected === item\.level/.test(engine));
+  check("wear 拒发未获得档（链外/未解锁不发请求）", /!this\.isOwned\(role, item\)/.test(engine) && /label_wardrobe_source_locked/.test(engine));
+  check("双按钮随已获得切可用态", /setInteractable\(selectedOwned\)/.test(engine) && /selectedOwned = this\.selected === 0 \|\|/.test(engine));
+
+  // ── E. TabStrip 页签条 prefab（#1417）+ 组件库基础件（#1422） ────
+  const tabPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab"));
+  const tabPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab.meta"));
+  const tabComponentMeta = JSON.parse(read("assets/ui/components/dialogs/TabStrip.ts.meta"));
+  const tabComponent = read("assets/ui/components/dialogs/TabStrip.ts");
+  const tabObjs = Array.isArray(tabPrefab) ? tabPrefab : tabPrefab.__objects__;
+  const tabByName = (name) => tabObjs.find((o) => o.__type__ === "cc.Node" && o._name === name);
+  const tabTypeSet = new Set(tabObjs.map((o) => o.__type__));
+  const tabCompType = compressUuid(tabComponentMeta.uuid);
+  check("TabStrip prefab 根节点在位", tabByName("TabStrip") !== undefined);
+  check("TabStrip 骨架根只挂 UITransform + 页签组件", tabObjs.filter((o) => o.__type__ === "cc.Node").length === 1 && tabTypeSet.has(tabCompType) && tabTypeSet.has("cc.UITransform"));
+  check("页签项不进 TabStrip.prefab（项归 TabItem.prefab）", !tabObjs.some((o) => o.__type__ === "cc.Graphics" || o.__type__ === "cc.Label" || o.__type__ === "cc.Button"));
+  // 引用完整性（与 WardrobeFrame 段同判据）
+  let tabDangling = 0;
+  for (const o of tabObjs) {
+    for (const key of ["_prefab", "__prefab", "node", "_parent", "_target"]) if (o[key] && !(Number.isInteger(o[key].__id__) && o[key].__id__ >= 0 && o[key].__id__ < tabObjs.length)) tabDangling += 1;
+    for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) tabDangling += o[key].filter((r) => !(Number.isInteger(r.__id__) && r.__id__ >= 0 && r.__id__ < tabObjs.length)).length;
+  }
+  check("TabStrip prefab 无 dangling __id__ 引用", tabDangling === 0, `${tabDangling} 处`);
+  const tabCompObj = tabObjs.find((o) => o.__type__ === tabCompType);
+  check("TabStrip 组件反指根节点", tabCompObj && tabObjs[tabCompObj.node.__id__]?._name === "TabStrip");
+  // #1422：TabStrip 引用 TabItem.prefab（uuid 与 meta 一致），样式字段下沉 TabItem
+  const tabItemMeta = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab.meta"));
+  check("TabStrip 组件带 tabItemPrefab 引用且 uuid == TabItem meta", tabCompObj?.tabItemPrefab?.__uuid__ === tabItemMeta.uuid);
+  check("TabStrip 组件只剩条级几何（配色已下沉）", /public gap/.test(tabComponent) && /public tabItemPrefab/.test(tabComponent) && !/activeFill|idleBorder|fontSize/.test(tabComponent));
+  check("TabStrip build 缺引用时抛错暴露", /TabStrip\.prefab 未引用 TabItem\.prefab/.test(tabComponent));
+  // #1417 接线：Game 注入 + 场景绑定 + 引擎分支 + 初始首绘
+  check("Game 有 tabStripPrefab @property 并注入", /tabStripPrefab: Prefab \| null = null;/.test(game) && /TabStrip\.setPrefab\(this\.tabStripPrefab\)/.test(game));
+  check("场景绑定 TabStrip prefab uuid == meta", new RegExp(`"tabStripPrefab": \\{\\s*"__uuid__": "${tabPrefabMeta.uuid}"`).test(sceneText));
+  check("引擎按 tabStripPrefab 分支", /TabStrip\.getPrefab\(\)/.test(engine) && /instantiate\(prefab\)/.test(engine) && /createTabStrip\(dialog/.test(engine));
+  check("页签条根摆位取布局 columns 中点", /columns\[columns\.length - 1\]/.test(engine) && /layout\.tabs\.y/.test(engine));
+  check("切页签重画走组件 paint / tab-kit / 实体 TabItem 三路径（#1607 加了 prefab 页签）", /this\.tabStrip\.paint\(this\.tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes/.test(engine) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(engine));
+  check("初始选中态有首绘（#1406 漏项顺带修）", /private paintTabs\(\)/.test(engine) && /this\.paintTabs\(\);\s*\n\s*this\.refresh\(\);/.test(engine));
+  check("称号总览开 tabStripPrefab、元神总览保持 tab-kit", /tabStripPrefab: true/.test(titleDialog) && !/tabStripPrefab/.test(soulDialog));
+
+  // ── E2. 组件库基础件（#1422）：TabItem / ToneButton / GlassPanel ──
+  const tabItemMeta2 = JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta"));
+  const toneMeta = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab.meta"));
+  const toneCompMeta = JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta"));
+  const glassMeta = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab.meta"));
+  const glassCompMeta = JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta"));
+  const tabItemPrefab = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab"));
+  const tonePrefab = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab"));
+  const glassPrefab = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab"));
+  const tabItemSource = read("assets/ui/components/dialogs/TabItem.ts");
+  const toneSource = read("assets/ui/components/common/ToneButton.ts");
+  const glassSource = read("assets/ui/components/common/GlassPanel.ts");
+  const sizesSource = read("assets/configs/layout/sizes.ts");
+  /** 通用结构自检：无 dangling、PrefabInfo 数 == 节点数、CompPrefabInfo 数 == 组件数 */
+  const structOk = (name, objs) => {
+    const INFO = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);
+    const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
+    let bad = 0;
+    for (const o of objs) {
+      for (const key of ["_prefab", "__prefab", "node", "_parent", "_target"]) if (o[key] && !valid(o[key])) bad += 1;
+      for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) bad += o[key].filter((r) => !valid(r)).length;
+    }
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node").length;
+    const comps = objs.filter((o) => !INFO.has(o.__type__) && o.__type__ !== "cc.Prefab" && o.__type__ !== "cc.Node").length;
+    const okRefs = bad === 0 && objs.filter((o) => o.__type__ === "cc.PrefabInfo").length === nodes && objs.filter((o) => o.__type__ === "cc.CompPrefabInfo").length === comps;
+    return okRefs && objs.find((o) => o.__type__ === "cc.Node" && o._name === name) !== undefined;
+  };
+  check("TabItem.prefab 结构自检（root + Label 子件 + 信息对象全解析）", structOk("TabItem", tabItemPrefab));
+  check("ToneButton.prefab 结构自检（root + Graphics + Button + Label 子件）", structOk("ToneButton", tonePrefab) && tonePrefab.some((o) => o.__type__ === "cc.Graphics") && tonePrefab.some((o) => o.__type__ === "cc.Button" && o._transition === 3));
+  check("GlassPanel.prefab 结构自检（root + Graphics，无子件）", structOk("GlassPanel", glassPrefab) && glassPrefab.some((o) => o.__type__ === "cc.Graphics") && glassPrefab.filter((o) => o.__type__ === "cc.Node").length === 1);
+  // #1426 回归：cc.Prefab.data 与 PrefabInfo.root 必须指根节点——错指组件会让 instantiate 克隆出非 Node（setPosition 崩溃）
+  const dataOk = (objs) => {
+    const rootIdx = objs.findIndex((o) => o.__type__ === "cc.Node" && o._parent === null);
+    return rootIdx > 0 && objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === rootIdx && objs.every((o) => o.__type__ !== "cc.PrefabInfo" || o.root.__id__ === rootIdx);
+  };
+  check("五个手写 prefab 的 data/root 指根节点（#1426：错指组件会让 instantiate 返回非节点）", [JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab")), JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab")), tabItemPrefab, tonePrefab, glassPrefab].every(dataOk));
+  // TabItem：单颗页签样式全在 @property（token 缺省），executeInEditMode 预览，setText/setActive 运行时接口
+  const tabItemType = compressUuid(tabItemMeta2.uuid);
+  check("TabItem 组件挂在 TabItem.prefab 根节点", tabItemPrefab.some((o) => o.__type__ === tabItemType && tabItemPrefab[o.node.__id__]?._name === "TabItem"));
+  check("TabItem 两态配色 @property 从 token 取（不写裸 RGB）", /T\.gold\[3\]\.clone\(\)/.test(tabItemSource) && /T\.text\.onGold\.clone\(\)/.test(tabItemSource) && /T\.surface\.input\.clone\(\)/.test(tabItemSource));
+  check("TabItem 编辑器预览与运行时接口", /executeInEditMode/.test(tabItemSource) && /public setText/.test(tabItemSource) && /public setActive/.test(tabItemSource) && /1px 描边在实机整条不渲染/.test(tabItemSource));
+  // ToneButton：tone 档位映射 buttonTone、四条 1px 边填充画、行为接线在 start
+  check("ToneButton 色调档位映射 buttonTone", /buttonTone\[this\.tone\]/.test(toneSource) && /public tone: ToneKey = "primary"/.test(toneSource) && /fillTopRatio/.test(toneSource));
+  // #1430：禁用态 = disabled 档配色 + cc.Button 联动；sizes 里要有 disabled 档
+  check("ToneButton 禁用态（disabled 档 + 交互联动）", /public setInteractable\(on: boolean\)/.test(toneSource) && /buttonTone\.disabled/.test(toneSource) && /button\.interactable = on/.test(toneSource) && /disabled: \{/.test(sizesSource));
+  check("ToneButton 绘制与行为接线齐全", /graphics\.rect\(-w \/ 2, h \/ 2 - bw, w, bw\)/.test(toneSource) && /SoundManager\.bindClick\(this\.node\)/.test(toneSource) && /blockClickThrough\(this\.node\)/.test(toneSource) && /executeInEditMode/.test(toneSource));
+  // GlassPanel：尺寸随 UITransform 重画、swallowClick 开关、token 缺省
+  check("GlassPanel 尺寸随 UITransform 重画 + 拦穿透开关", /protected update\(\)/.test(glassSource) && /public swallowClick: boolean = false/.test(glassSource) && /T\.surface\.sunken\.clone\(\)/.test(glassSource) && /T\.line\[1\]\.clone\(\)/.test(glassSource));
+  // Game 注入与场景绑定（两个新 prefab）
+  check("Game 有 toneButtonPrefab/glassPanelPrefab 并注入", /toneButtonPrefab: Prefab \| null = null;/.test(game) && /glassPanelPrefab: Prefab \| null = null;/.test(game) && /ToneButton\.setPrefab\(this\.toneButtonPrefab\)/.test(game) && /GlassPanel\.setPrefab\(this\.glassPanelPrefab\)/.test(game));
+  check("场景绑定两个组件库 prefab（uuid == meta）", new RegExp(`"toneButtonPrefab": \\{\\s*"__uuid__": "${toneMeta.uuid}"`).test(sceneText) && new RegExp(`"glassPanelPrefab": \\{\\s*"__uuid__": "${glassMeta.uuid}"`).test(sceneText));
+  // 引擎接线：两颗按钮走 ToneButton、中栏底走 GlassPanel、文案刷新走 setText
+  check("引擎双按钮/中栏底换组件库", /makeToneButton\("wardrobe_wear_button"/.test(engine) && /makeToneButton\("wardrobe_effective_button"/.test(engine) && /makeGlassPanel\("wardrobe_center"/.test(engine) && !/createToneButton|createGrowthCenter/.test(engine));
+  check("按钮文案刷新走 ToneButton.setText", /getComponent\(ToneButton\)/.test(engine) && /button\.setText/.test(engine));
+  check("引擎未注入组件库 prefab 时抛错暴露", /ToneButton\.prefab 未注入/.test(engine) && /GlassPanel\.prefab 未注入/.test(engine));
+
+  // ── F. 反证法：名字写错必须拿到空匹配 ────────────────────────────
+  const wrong = byName("WardrobeFrameX") || objs.find((o) => o.__type__ === "cc.Node" && o._name === "ListSlotX");
+  check("反证法：错误节点名拿到空匹配", wrong === undefined);
+  const wrongType = compressUuid("00000000-0000-0000-0000-000000000000");
+  check("反证法：错误组件 uuid 不在 prefab 里", !typeSet.has(wrongType) && !tabTypeSet.has(wrongType));
+} catch (error) {
+  failures += 1;
+  console.log(`  [!!] 测试脚本身亡：${error.message}`);
+}
+
+if (failures) {
+  console.log(`\n!! 有 ${failures} 项断言不通过`);
+  process.exit(1);
+} else {
+  console.log("\nPASS：WardrobeFrame prefab 结构、双槽位接线与总览弹窗引擎全部通过。");
+}

@@ -60,7 +60,7 @@ AutoBattle 除了「追怪」还有第三种模式 **pendingPoint（点击寻路
 
 - **共用走位机制**：把原 `approach(target)` 重构成 `advance(roleDisplay, to: Vec2, repath: () => void, onGiveUp: () => void)`，追怪与点击寻路都走它（卡住检测/按需重算/路点推进原样复用）；`repath(target)` → `repathTo(roleDisplay, to: Vec2)`。**不要为静态目标点复制一份卡住检测**。
 - **优先级**：pendingPoint > 战斗（tick 里在选怪之前分支处理）；`requestMoveTo` 清 pendingSkill/target 但**不动挂机开关**——到达或放弃后下一 tick 自动恢复挂机选怪。玩家手动移动（manualMoving）时与 pendingSkill 同待遇：cancel。
-- **到达判定**用新配置 `arriveTolerance`（20px，与 waypointTolerance 分开：一个是整段终点、一个是中间路点）；到达/连续卡住放弃都走 `clearRuntimeState()`（pendingPoint 在这里面清，别漏）+ 提示。
+- **到达判定**用新配置 `arriveTolerance`（20px；#1514 起中间路点没有「判定半径」这个概念了 —— 一格一步，站上格心才切下一个）；到达/连续卡住放弃都走 `clearRuntimeState()`（pendingPoint 在这里面清，别漏）+ 提示。
 - **tick 顶部的零开销返回**要把 pendingPoint 算进去：`if (!hangEnabled && !pendingSkill && !pendingPoint) return;`（漏了就是点击寻路永远不动）。
 - **传送落点吸附**（右键飞过去别飞进墙里）：`PathGrid.findNearestWalkablePoint(x, y, radiusCells)`（nearestWalkableCell 的公开包装）+ `AutoBattle.findWalkablePoint(point)`（ensureGrid + rebuild(含怪物动态障碍) 后吸附），调用方拿 null 就退回原始点；传送本体走 `setWorldPositionByTransfer`（复活传送同一套入口，内部已带 LayerManager.move 相机对齐）。
 - **UI 点击 → 世界坐标**（本工程 UI 层无缩放、UILayer 世界坐标被主相机直接对齐到主角）：`getHitScreenPoint(event)` 屏幕坐标 → `LayerManager.camera.screenToWorld(new Vec3(x, y, 0), new Vec3())`（**必须传 out**）→ 相对预览图中心的比例 → 乘地图像素范围。取件用 `getPointerButton`/`bindPointerAction`（左右键二选一绑定，见 skill `cocos-mouse-button-input`）。

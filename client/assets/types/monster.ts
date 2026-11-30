@@ -13,7 +13,7 @@ export type MonsterTier = "normal" | "elite" | "boss";
 /**
  * 怪物运行时数值（#588 数据归属收口）
  *
- * 唯一来源 = 服务端 `monsters` 表（出厂值由 `server/data/config-sync.sql` 展开 seed，
+ * 唯一来源 = 服务端 `monsters` 表（出厂值由配置快照带进来，
  * 管理端 `PATCH /admin/monsters/:id` 可改），经 `GET /game-config` 快照下发，
  * `configs/monsterRuntime` 的运行时数值表持有 —— 客户端 configs/monster **不再有本地副本**。
  */
@@ -46,12 +46,12 @@ export interface MonsterRuntimeStats {
  * 唯一来源 = 服务端 `monster-presentation.generated.ts`（生成器从图集基准帧实测几何，
  * key 与数值种子双向对账），随 `GET /game-config` 快照的 `monsterPresentations` 段下发，
  * `configs/monsterRuntime` 的运行时资源表持有。客户端**没有怪物数据文件** ——
- * icon / out 是素材包里的路径事实，改素材 = 服务端重跑生成器 + 客户端重新进游戏。
+ * icon / out 是素材包里的路径事实（由管理端选目录写入，#1542），改素材 = 服务端重跑生成器 + 客户端重新进游戏。
  */
 export interface MonsterPresentation {
-  /** 图标（monster/icon/<key> 单图） */
+  /** 图标（`monster/icon/<图标名>` 单图；图标名与怪物 key 无关，#1542） */
   icon: string;
-  /** 外观图集目录（monster/out/<key>，帧动画按动作约定拼） */
+  /** 外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542） */
   out: string;
   /**
    * 外观节点摆放偏移：把**可见身体中心**对准节点原点
@@ -71,8 +71,8 @@ export interface MonsterPresentation {
   speedRate: SpeedRate;
   /**
    * 移动速度（**像素/秒**，服务端 AI 直接按此速度模拟）—— 与玩家速度不同尺：
-   * 玩家走 Box2D 刚体物理单位（ROLE_WALK_SPEED = 2 ≈ 64 px/s、ROLE_RUN_SPEED = 4 ≈ 128 px/s），
-   * 怪物这里没有物理放大，出厂 80 落在玩家步行与跑步之间。
+   * 玩家走 Box2D 刚体物理单位（运营配的 `walkSpeed` / `runSpeed` 是像素/秒，出厂 64 / 128，
+   * 按 PTM 32 折成刚体的 2 / 4，#1564），怪物这里没有物理放大，出厂 80 落在玩家步行与跑步之间。
    * 客户端只用它算「向服务端坐标趋近」的步长（#670：游走与追击都是服务端模拟的），
    * 服务端用它模拟同一只怪同样的速度 —— 两边同速，画面才不会忽快忽慢
    */

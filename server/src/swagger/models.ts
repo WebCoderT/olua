@@ -37,6 +37,8 @@ import { DrugUseDto, DrugUseResultDto } from "../modules/roles/dto/drug-use.dto"
 import { MoneyUseDto, MoneyUseResultDto } from "../modules/roles/dto/money-use.dto";
 import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, RemoveMoneyItemResultDto, UpdateMoneyItemDto } from "../modules/game-config/dto/money-item.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
+import { CreateTeleportDto, RemoveTeleportResultDto, TeleportAnimationsDto, TeleportDto, TeleportPageDto, TeleportQueryDto, UpdateTeleportDto } from "../modules/game-config/dto/teleport.dto";
+import { CreateWorldMapEdgeDto, RemoveWorldMapEdgeResultDto, RemoveWorldMapNodeResultDto, UpdateWorldMapEdgeDto, UpsertWorldMapNodeDto, WorldMapDto, WorldMapEdgeDto, WorldMapNodeDto } from "../modules/game-config/dto/world-map.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "../modules/roles/dto/level-scroll-use.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "../modules/roles/dto/skill-upgrade.dto";
 import {
@@ -77,7 +79,7 @@ import {
 import { SoulDto, SoulPageDto, SoulQueryDto, UpdateSoulDto } from "../modules/game-config/dto/soul.dto";
 import { RankDto, RankPageDto, RankQueryDto, UpdateRankDto } from "../modules/game-config/dto/rank.dto";
 import { CreateEquipmentDto, CreateEquipmentResultDto, EquipmentDto, EquipmentPageDto, EquipmentQueryDto, EquipmentSlotSummaryDto, EquipmentVariantDto, EquipmentVariantPageDto, EquipmentVariantQueryDto, EquipmentVariantRebuildResultDto, RemoveEquipmentResultDto, UpdateEquipmentDto, UpdateEquipmentVariantDto } from "../modules/game-config/dto/equipment.dto";
-import { AppearanceAssignmentDto, AppearanceEffectDto, AppearanceItemDto, AppearanceResourceScanDto, AppearanceResourceSyncDto, CustomAppearanceDto, EquipmentBackgroundDto, EquipmentBorderDto, UpdateEquipmentBackgroundDto, UpdateEquipmentBorderDto } from "../modules/game-config/dto/equipment-appearance.dto";
+import { AppearanceAssignmentDto, AppearanceEffectDto, AppearanceItemDto, AppearanceResourceScanDto, CustomAppearanceDto, EquipmentBackgroundDto, EquipmentBorderDto, UpdateEquipmentBackgroundDto, UpdateEquipmentBorderDto } from "../modules/game-config/dto/equipment-appearance.dto";
 import { DrugDto, DrugPageDto, DrugQueryDto, UpdateDrugDto } from "../modules/game-config/dto/drug.dto";
 import { ItemDto, ItemPageDto, ItemQueryDto, UpdateItemDto } from "../modules/game-config/dto/item.dto";
 import {
@@ -308,6 +310,23 @@ export const SWAGGER_MODELS = [
   CreateLevelScrollDto,
   UpdateLevelScrollDto,
   RemoveLevelScrollResultDto,
+  // 传送点（#1434；表演配置，可增删改）
+  TeleportDto,
+  TeleportPageDto,
+  TeleportQueryDto,
+  CreateTeleportDto,
+  UpdateTeleportDto,
+  RemoveTeleportResultDto,
+  TeleportAnimationsDto,
+  // 世界地图（#1470；画布节点 + 连线，可摆可删）
+  WorldMapDto,
+  WorldMapNodeDto,
+  WorldMapEdgeDto,
+  UpsertWorldMapNodeDto,
+  CreateWorldMapEdgeDto,
+  UpdateWorldMapEdgeDto,
+  RemoveWorldMapNodeResultDto,
+  RemoveWorldMapEdgeResultDto,
   LevelScrollUseDto,
   LevelScrollUseResultDto,
   // 技能升级（#828；技能点 = 每级 +1，花费 = 当前等级）
@@ -474,7 +493,6 @@ export const SWAGGER_MODELS = [
   UpdateEquipmentBorderDto,
   UpdateEquipmentBackgroundDto,
   AppearanceResourceScanDto,
-  AppearanceResourceSyncDto,
   // 养成配置（药品 #253）
   DrugDto,
   DrugPageDto,

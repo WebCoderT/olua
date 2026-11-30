@@ -6,6 +6,7 @@ import { SkillId, SkillTargetType } from "../../types/skill";
 import type RoleDisplay from "../components/role/RoleDisplay";
 import { canAttackTarget } from "../utils/battle/BattleMath";
 import { getMapWorldRect } from "../utils/map/MapPointMath";
+import { getWorldColliderRect } from "../utils/physics/MoveBlocking";
 import PathGrid, { type PolyPoint } from "../utils/map/PathGrid";
 import GameUiHelper from "../helpers/GameUiHelper";
 import MonsterManager from "./MonsterManager";
@@ -52,6 +53,15 @@ export default class AutoBattle {
   private static path: Vec2[] = [];
   /** 正在走向的路点下标 */
   private static pathIndex = 0;
+  /**
+   * 展示路线缓存（#1352）：把逐格路径用视线拉直成关键拐点，
+   * `displayIndices` 是各拐点在 `path` 里的下标。只给指示线/小地图画线用，
+   * 行走数据仍走逐格的 `path`。路径整体替换（本地重算 / 服务端回执）时重建。
+   */
+  private static displayRoute: Vec2[] = [];
+  private static displayIndices: number[] = [];
+  /** 上次重寻路时的目标格（#1352：追怪只在目标换格时重算，不按时间盲算） */
+  private static lastTargetCell: { col: number; row: number } | null = null;
   /** 上次寻路时间戳 */
   private static lastRepathAt = 0;
   /**
@@ -61,10 +71,21 @@ export default class AutoBattle {
    * 照过期路点走会把角色带回上一个目标的方向。
    */
   private static pendingPathSeq = 0;
+
+  /**
+   * 当前图的**静态点位障碍**节点（#1366 起是 NPC，#1545 起含传送点）：它们是物理障碍
+   * （MapObjectSpawner 的 addObstacleCollider，物理引擎挡人）但不在碰撞网格里 ——
+   * A* 路径会径直穿过去，角色顶着障碍一直播走路动画。MapObjectSpawner 生成点位时登记、
+   * spawnAll 开头清（换图重建）；点位静止不动，寻路前与怪物一起烙进网格（与怪物同口径 raw rect）。
+   * 登记在这里而不是 spawner：避免 core → components 的循环依赖（spawner 本就 import AutoBattle）
+   */
+  private static staticObstacles: Node[] = [];
   /** 卡住检测：上次检测时间/位置与连续卡住次数 */
   private static lastStuckCheckAt = 0;
-  private static lastStuckX = 0;
-  private static lastStuckY = 0;
+  /** 上次卡住检查时的当前路点（值快照；判「路点换了要重置基准」用，#1366） */
+  private static lastStuckWaypoint: Vec2 | null = null;
+  /** 上次卡住检查时距当前路点的距离（推进量 = 上次距离 - 这次距离，#1366） */
+  private static lastStuckDist = 0;
   private static stuckCount = 0;
   /** 下次允许自动选目标的时间戳（无怪/目标刚失效时限频，避免每帧全图扫描） */
   private static nextTargetSearchAt = 0;
@@ -192,13 +213,25 @@ export default class AutoBattle {
 
   /**
    * 当前寻路路线（世界坐标，供小地图/大地图/预览弹窗画路线指示线）
-   * 从「正在走向的路点」起，依次为后续 A* 路点，最后补上实时目标点
+   * 返回视线拉直后的关键拐点（跳过已走过的），最后补上实时目标点
    * （点击寻路是下发的固定点，追怪时目标会移动，故终点取实时坐标，线的末端始终指着目标）；
-   * 未在自动走位（当前无路径，例如已进入范围内原地出手）时返回空数组
+   * 未在自动走位（当前无路径，例如已进入范围内原地出手）时返回空数组。
+   * 展示路线只影响画线，行走数据仍走逐格的 `path`
    */
   static getRoutePoints(): Vec2[] {
     if (this.path.length === 0) return [];
     const points: Vec2[] = [];
+    // 展示路线是拉直后的关键拐点（下标升序），跳过已走过的，每帧只复制十几个点
+    if (this.displayRoute.length > 0) {
+      let start = 0;
+      while (start < this.displayIndices.length && this.displayIndices[start] < this.pathIndex) start++;
+      for (let i = start; i < this.displayRoute.length; i++) {
+        points.push(new Vec2(this.displayRoute[i].x, this.displayRoute[i].y));
+      }
+      const destination = this.getDestination();
+      if (destination) points.push(destination);
+      return points;
+    }
     const from = Math.min(this.pathIndex, this.path.length - 1);
     for (let i = from; i < this.path.length; i++) points.push(new Vec2(this.path[i].x, this.path[i].y));
     const destination = this.getDestination();
@@ -226,8 +259,29 @@ export default class AutoBattle {
   static findWalkablePoint(point: Vec2, radius: number = autoBattle.teleportSnapRadius): Vec2 | null {
     const grid = this.ensureGrid();
     if (!grid) return null;
-    grid.rebuild(MonsterManager.getBlockingRects(null));
+    grid.rebuild([...MonsterManager.getBlockingRects(null), ...this.getStaticBlockingRects()]);
     return grid.findNearestWalkablePoint(point.x, point.y, radius);
+  }
+
+  /** 登记一个静态障碍节点（MapObjectSpawner 生成 NPC / 传送点后调用，#1366 / #1545） */
+  static registerStaticObstacle(node: Node) {
+    this.staticObstacles.push(node);
+  }
+
+  /** 清空静态障碍列表（换图 spawnAll 开头调用；旧节点随旧地图销毁，不能留引用） */
+  static clearStaticObstacles() {
+    this.staticObstacles = [];
+  }
+
+  /** 当前图全部静态点位的阻挡矩形（无效节点跳过；寻路烙格与服务端回执校验共用） */
+  private static getStaticBlockingRects(): Rect[] {
+    const rects: Rect[] = [];
+    this.staticObstacles.forEach((node) => {
+      if (!isValid(node)) return;
+      const rect = getWorldColliderRect(node);
+      if (rect) rects.push(rect);
+    });
+    return rects;
   }
 
   /** 每帧驱动（组合根在 Game.update 调用；manualMoving 为玩家是否正在手动移动：键盘方向键或鼠标按下操控） */
@@ -358,7 +412,7 @@ export default class AutoBattle {
       this.finishPointMove();
       return;
     }
-    if (Math.hypot(position.x - to.x, position.y - to.y) <= autoBattle.arriveTolerance) {
+    if (Math.hypot(position.x - to.x, position.y - to.y) <= this.pointArriveTolerance()) {
       this.finishPointMove();
       return;
     }
@@ -383,13 +437,34 @@ export default class AutoBattle {
     GameUiHelper.createErrorTip("map_move_unreachable_tip");
   }
 
+  /**
+   * 点击寻路的到达判定半径
+   *
+   * 要放宽到「半格对角」：终点是目标格的**格心**，而点击点可以在格内任意位置，
+   * 离格心最远 `cellSize × √2 / 2`（出厂 40 格 ≈ 28.3px，大于出厂 arriveTolerance 20px）——
+   * 不放宽的话人已经站上格心还判「没到」，等重寻路找到「自己到自己」的空路径后就永远到不了，
+   * 最后卡住放弃误报「走不到」。
+   */
+  private static pointArriveTolerance(): number {
+    return Math.max(autoBattle.arriveTolerance, (autoBattle.cellSize * Math.SQRT2) / 2);
+  }
+
   /** 朝目标点走位（追怪与点击寻路共用）：卡住检测 → 按需重算路径 → 朝当前路点移动 */
   private static advance(roleDisplay: RoleDisplay, to: Vec2, repath: () => void, onGiveUp: () => void) {
     const now = Date.now();
     const position = roleDisplay.getWorldPosition();
-    // 卡住检测：一段时间几乎没有位移说明被挡住（怪堆/死角），强制重寻路，连续多次就放弃
+    // 卡住检测（#1366 判据改「朝路点推进量」）：一段时间几乎没有朝当前路点推进说明被挡住——
+    // 原地顶住推进为 0；贴着障碍打滑（resolveBlockedMove 分轴滑动/物理滑动）推进也≈0，
+    // 旧判据看「总位移」，贴障滑行时位移不小永远不判卡，角色沿障碍滑出去多远都停在「移动中」。
+    // 路点换了（重寻路/到步切换）重置基准与计数：按坐标值比较（repathTo 每次新建 Vec2，
+    // 按引用比较会把「同一个格心」误判成换路点，fallback 循环里的 give-up 就攒不满了）
+    const stuckWaypoint = this.path[this.pathIndex] ?? to;
+    const stuckDistance = Math.hypot(position.x - stuckWaypoint.x, position.y - stuckWaypoint.y);
     if (now - this.lastStuckCheckAt >= autoBattle.stuckInterval) {
-      if (this.lastStuckCheckAt > 0 && Math.hypot(position.x - this.lastStuckX, position.y - this.lastStuckY) < autoBattle.stuckDistance) {
+      const sameWaypoint =
+        !!this.lastStuckWaypoint &&
+        Math.hypot(stuckWaypoint.x - this.lastStuckWaypoint.x, stuckWaypoint.y - this.lastStuckWaypoint.y) < 1;
+      if (this.lastStuckCheckAt > 0 && sameWaypoint && this.lastStuckDist - stuckDistance < autoBattle.stuckDistance) {
         this.stuckCount++;
         this.lastRepathAt = 0;
         if (this.stuckCount >= autoBattle.stuckRetryLimit) {
@@ -400,26 +475,45 @@ export default class AutoBattle {
         this.stuckCount = 0;
       }
       this.lastStuckCheckAt = now;
-      this.lastStuckX = position.x;
-      this.lastStuckY = position.y;
+      this.lastStuckWaypoint = new Vec2(stuckWaypoint.x, stuckWaypoint.y);
+      this.lastStuckDist = stuckDistance;
     }
-    // 路径按间隔重算：追怪时目标会移动；点击寻路的点不动，重算是廉价的幂等操作
-    if (this.lastRepathAt === 0 || now - this.lastRepathAt >= autoBattle.repathInterval) repath();
-    const waypoint = this.path[this.pathIndex];
+    // 路线按需重算（#1352）：不再按时间盲算——点击寻路有路就不算，追怪目标换格才算；
+    // repathInterval 只是最小节流间隔。卡住检测（上面）会把 lastRepathAt 清零强制重算
+    if (this.needRepath(to, now)) repath();
+    // 到步后会同帧切下一个路点，声明为 let
+    let waypoint = this.path[this.pathIndex];
     if (!waypoint) {
       // 无路可走（寻路失败且直线趋近也为空）：原地等待下一轮重算
       roleDisplay.setAutoMove(null);
       return;
     }
-    const direction = new Vec2(waypoint.x - position.x, waypoint.y - position.y);
-    if (direction.length() < autoBattle.waypointTolerance) {
-      // 到达当前路点：切下一个（本帧先停一步，下一 tick 朝新路点走）
+    // 一格一步（#1334）：一步必须走完才走下一步 —— 到步阈值收紧到「一帧步长」，
+    // 且落点钉在格心。不能提前拐弯：那种口径下方向在步中途切换，
+    // 角色永远站不上格心，格子走动会越走越歪。
+    // 路点是逐格格心（PathGrid 与 服务端 path 同一口径），步长恒定。
+    const run = autoBattle.moveByRun;
+    // 「一帧步长」按像素/秒现算（#1564）：旧代码拿物理单位 2 / 4 直接当像素比，
+    // 速度改成可配的 64 / 128 之后还照抄会把阈值放大 32 倍（每个路点都被提前吸附）。
+    // 分母是物理固定步 60Hz：128 px/s ≈ 2.13 px/帧，与改动前的 4 相近。
+    const frameStep = Math.max(1, (run ? autoBattle.runSpeed : autoBattle.walkSpeed) / 60);
+    const direction = new Vec2();
+    // 一格一步：到步吸附格心后**同帧接下一步**（#1346）——每个路点空停一帧
+    // 在逐格路径上是一路一顿；相邻格心间距恒大于一帧步长，循环至多推进一步
+    while (waypoint) {
+      const remaining = Math.hypot(waypoint.x - position.x, waypoint.y - position.y);
+      if (remaining > frameStep) {
+        direction.set(waypoint.x - position.x, waypoint.y - position.y);
+        direction.multiplyScalar(1 / remaining);
+        roleDisplay.setAutoMove(direction, run);
+        return;
+      }
+      roleDisplay.snapToWorldPosition(waypoint.x, waypoint.y);
       this.pathIndex++;
-      roleDisplay.setAutoMove(null);
-      return;
+      waypoint = this.path[this.pathIndex];
     }
-    direction.normalize();
-    roleDisplay.setAutoMove(direction, autoBattle.moveByRun);
+    // 路点走完：原地等待（点击寻路下帧判到达；追怪下帧判攻击距离或重寻路）
+    roleDisplay.setAutoMove(null);
   }
 
   /** 重算到目标点的路径（追怪与点击寻路共用）：先烙上动态障碍（场上怪物，追击目标自身除外），A* 失败时直线趋近兜底 */
@@ -429,16 +523,91 @@ export default class AutoBattle {
     const grid = this.ensureGrid();
     if (!grid) {
       this.path = [new Vec2(to.x, to.y)];
+      this.displayRoute = [];
+      this.displayIndices = [];
+      this.lastTargetCell = null;
       return;
     }
-    // 动态障碍每次寻路前重烙：怪物围成的「墙」也会被绕开；追击目标自身不算障碍，路径才能通到它身边
-    grid.rebuild(MonsterManager.getBlockingRects(this.target));
+    // 动态障碍每次寻路前重烙：怪物围成的「墙」也会被绕开；追击目标自身不算障碍，路径才能通到它身边。
+    // NPC 同口径烙入（#1366）：NPC 是物理障碍但服务端/本地网格原本都不认识，路径会径直穿过 NPC 格
+    grid.rebuild([...MonsterManager.getBlockingRects(this.target), ...this.getStaticBlockingRects()]);
     const from = roleDisplay.getWorldPosition();
+    // 一格一步：本地预判这份路点保持逐格格心（与服务端权威路径同口径）
     const path = grid.findPath(new Vec2(from.x, from.y), new Vec2(to.x, to.y));
-    this.path = path.length > 0 ? path : [new Vec2(to.x, to.y)];
+    if (path.length > 0) {
+      this.path = path;
+    } else {
+      // findPath 为空多半是「起点格 == 目标格」（A* 不产出路点）：走到目标格心 ——
+      // 格子走动的落点必须是格心
+      const center = grid.findNearestWalkablePoint(to.x, to.y, 0);
+      this.path = [center ?? new Vec2(to.x, to.y)];
+    }
+    this.lastTargetCell = grid.cellIndexOf(to.x, to.y);
+    // #1346/#1349：路点[0] 是当前格的格心，角色步中途可能已越过它——裁掉回头路
+    this.prunePassedWaypoints(new Vec2(from.x, from.y));
+    this.rebuildDisplayRoute(grid);
     // 服务端寻路（#811 第三道）：本地的这一份是**即时预判**（点了就先动，不留 40~80ms 空窗），
     // 服务端回执一到就用它替换 —— 权威路点才算「我走过去没穿墙」。连接不在时（离线）就只走本地
     if (this.mapId) this.pendingPathSeq = CombatChannel.requestPath(this.mapId, { x: to.x, y: to.y });
+  }
+
+  /**
+   * 是否需要重寻路（#1352）：按需而非按时间——
+   * - 首轮 / 卡住检测强制（lastRepathAt 被清零）→ 必算；
+   * - repathInterval 只是**最小节流间隔**，目标再怎么动也不会快过它重算；
+   * - 路已走完还没到（点击寻路被截断 / 追怪目标挪走）→ 必算；
+   * - 点击寻路目标不动：有路就不算（截断 / 卡住兜底）；
+   * - 追怪：目标换了格才算（目标没动，既有路照样走）。
+   */
+  private static needRepath(to: Vec2, now: number): boolean {
+    if (this.lastRepathAt === 0) return true;
+    if (now - this.lastRepathAt < autoBattle.repathInterval) return false;
+    if (this.pathIndex >= this.path.length) return true;
+    if (this.pendingPoint) return false;
+    const grid = this.grid;
+    if (!grid) return true;
+    const cell = grid.cellIndexOf(to.x, to.y);
+    const last = this.lastTargetCell;
+    if (!cell || !last) return true;
+    return cell.col !== last.col || cell.row !== last.row;
+  }
+
+  /** 重建展示路线缓存（#1352）：逐格路径视线拉直成关键拐点，只给画线用 */
+  private static rebuildDisplayRoute(grid: PathGrid) {
+    if (this.path.length === 0) {
+      this.displayRoute = [];
+      this.displayIndices = [];
+      return;
+    }
+    this.displayIndices = grid.simplifyIndices(this.path);
+    this.displayRoute = this.displayIndices.map((index) => new Vec2(this.path[index].x, this.path[index].y));
+  }
+
+  /**
+   * 裁掉已越过的前导路点（#1346 / #1349）
+   *
+   * 服务端权威路径（#811）从**服务端最后一次接受的位置**起算（4Hz pos 上报 + RTT），
+   * 回执到达时角色已经按本地路径走出 0.5~1.5 格甚至更远——回执整体替换本地路径后，
+   * 前 1~2 个路点在角色**身后**，不裁掉就会先走回头路再前进；重寻路 400ms 一次 +
+   * 回执一次，往返形成来回折返。本地重寻路从「当前位置所在格」起算，路点[0] 是
+   * 邻格格心，步中途越过格心时同样适用本判据。
+   *
+   * 判据（#1349 换投影、不限距离）：路点[0]→路点[1] 方向上角色位置的投影分量 > 0
+   * （已越过路点[0]、在其朝向路点[1]的一侧）就裁，循环裁到第一个没越过的路点——
+   * 回执滞后几格都能裁干净，裁完剩余路点全在前方。**严格 > 0 保拐角**：垂直拐弯的
+   * 下一段与来向正交，贴着来向走到拐角前投影恰为 0，不会误裁拐角路点。
+   */
+  private static prunePassedWaypoints(position: Vec2) {
+    while (this.path.length >= 2) {
+      const current = this.path[0];
+      const next = this.path[1];
+      const dx = next.x - current.x;
+      const dy = next.y - current.y;
+      // lenSq === 0 防御：路点不应重复，真重复时不能拿零向量做投影
+      if (dx === 0 && dy === 0) break;
+      if ((position.x - current.x) * dx + (position.y - current.y) * dy <= 0) break;
+      this.path.shift();
+    }
   }
 
   /**
@@ -456,8 +625,30 @@ export default class AutoBattle {
       return;
     }
     if (frame.points.length === 0) return;
+    // 服务端网格不认识 NPC（NPC 是纯客户端演出实体），回执路径可能径直穿过 NPC 格——
+    // 直接采纳会顶掉本地已绕开 NPC 的路径：顶住 → stuck 强制重寻路 → 本地绕开 →
+    // 回执又顶掉 → 无限震荡，路点来回换连 stuckCount 都攒不满（#1366「永远移动中」的元凶）。
+    // 口径：玩家移动本就是客户端演算（#1146），服务端回执是防穿墙的权威路线；NPC 不在
+    // 服务端碰撞模型里，客户端用本地 NPC 知识拒收含 NPC 格的回执、保留本地路径，不触碰服务端校验
+    const npcRects = this.getStaticBlockingRects();
+    if (
+      npcRects.length > 0 &&
+      frame.points.some((point) => npcRects.some((rect) => rect.contains(new Vec2(point.x, point.y))))
+    ) {
+      return;
+    }
     this.path = frame.points.map((point) => new Vec2(point.x, point.y));
     this.pathIndex = 0;
+    // 服务端路径从「服务端最后一次接受的位置」起算（#1349）：4Hz 上报 + RTT，回执到达时
+    // 角色可能已走出 0.5~1.5 格，前几个路点在身后——裁掉已越过的前导路点，别照它走回头路
+    const position = this.roleDisplay && isValid(this.roleDisplay) ? this.roleDisplay.getWorldPosition() : null;
+    if (position) this.prunePassedWaypoints(new Vec2(position.x, position.y));
+    // 展示路线随路径整体替换重建（#1352）；网格不在就清缓存（getRoutePoints 会退回逐格展示）
+    if (this.grid) this.rebuildDisplayRoute(this.grid);
+    else {
+      this.displayRoute = [];
+      this.displayIndices = [];
+    }
   }
 
   /**
@@ -489,11 +680,15 @@ export default class AutoBattle {
   }
 
   /**
-   * 读静态障碍（服务端快照里的碰撞多边形 + NPC 点位按估算体型占位）
+   * 读静态障碍（服务端快照里的碰撞多边形 + NPC / 传送点按估算体型占位）
    *
-   * 两样都读快照（#672 / #676 起那是唯一来源）：地图文件里已经没有对象组，
+   * 三样都读快照（#672 / #676 起那是唯一来源）：地图文件里已经没有对象组，
    * 从 TMX 读会得到空数组 —— 表现为「寻路穿墙」，而页面上看起来一切正常。
-   * #1190 起碰撞是多边形（顶点原样交给 PathGrid 烙格），NPC 占位仍是矩形。
+   * #1190 起碰撞是多边形（顶点原样交给 PathGrid 烙格），点位占位仍是矩形。
+   *
+   * 传送点（#1545）与 NPC 同盒、同偏移：`spawnTeleports` 挂的那个碰撞盒就是这个矩形，
+   * 两边差一格都会出现「看得见的框」与「A* 认的挡位」对不上。**素材为空的放置不烙** ——
+   * 没有节点就没有可见的挡位，与 `spawnTeleports` 跳过空 src 的判据保持一致。
    */
   private static readStaticObstacles(): { rects: Rect[]; polys: PolyPoint[][] } {
     const rects: Rect[] = [];
@@ -503,11 +698,19 @@ export default class AutoBattle {
       // 快照里的碰撞多边形已经是世界坐标顶点序列（首尾自动闭合），原样交给 PathGrid
       polys.push(poly.points.map(([x, y]) => ({ x, y })));
     });
-    layout?.npcs.forEach((point) => {
-      // 点位已经是世界坐标（#672），矩形按「以点为中心」摊开
+    // 点位占位盒（NPC / 传送点）：#1339 起与障碍碰撞盒同形状同位置，
+    // 尺寸/偏移见 configs/autoBattle 的 npcObstacleSize / npcObstacleOffsetY
+    // （盒贴脚下、占立绘最下面 60px，中心在点位上方 30px）
+    const stampPoint = (point: { x: number; y: number }) => {
       const width = autoBattle.npcObstacleSize.width;
       const height = autoBattle.npcObstacleSize.height;
-      rects.push(new Rect(point.x - width / 2, point.y - height / 2, width, height));
+      const centerY = point.y + autoBattle.npcObstacleOffsetY;
+      rects.push(new Rect(point.x - width / 2, centerY - height / 2, width, height));
+    };
+    layout?.npcs.forEach(stampPoint);
+    layout?.teleports.forEach((point) => {
+      if (!point.src) return;
+      stampPoint(point);
     });
     return { rects, polys };
   }

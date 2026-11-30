@@ -1,4 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
+import fs from "node:fs";
+import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
 import { AcquireChannel } from "../../common/constants/game-config";
 import { BizException } from "../../common/errors/biz.exception";
@@ -16,14 +18,18 @@ import { EquipInAlignRepository } from "../../database/repositories/equip-in-ali
 import { FashionRepository, FashionListOptions } from "../../database/repositories/fashion.repository";
 import { ItemRepository, ItemListOptions } from "../../database/repositories/item.repository";
 import { MoneyItemRepository, MoneyItemListOptions } from "../../database/repositories/money-item.repository";
+import { TeleportRepository, TeleportListOptions } from "../../database/repositories/teleport.repository";
+import { WorldMapRepository } from "../../database/repositories/world-map.repository";
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
 import { MonsterDropRepository } from "../../database/repositories/monster-drop.repository";
 import { MonsterPresentationRepository } from "../../database/repositories/monster-presentation.repository";
+import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-area.repository";
 import { SkillRepository, SkillListOptions } from "../../database/repositories/skill.repository";
 import { MonsterSkillRepository } from "../../database/repositories/monster-skill.repository";
 import { StatusRepository, StatusListOptions } from "../../database/repositories/status.repository";
 import { NpcRepository, NpcListOptions } from "../../database/repositories/npc.repository";
+import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
 import { QuestRepository, QuestListOptions } from "../../database/repositories/quest.repository";
 import {
   AchievementRepository,
@@ -35,7 +41,6 @@ import { SoulRepository, SoulListOptions } from "../../database/repositories/sou
 import { TitleRepository, TitleListOptions } from "../../database/repositories/title.repository";
 import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
-import { DEFAULT_PREFIX_DROP_WEIGHTS, DEFAULT_SUFFIX_DROP_WEIGHTS } from "../../common/constants/equipment-appearance";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -48,6 +53,7 @@ import {
   MoneyItemRow,
   MonsterRow,
   MonsterBehaviorRow,
+  MonsterGeometry,
   MonsterPresentationRow,
   MonsterSkillRow,
   NpcRow,
@@ -57,12 +63,17 @@ import {
   SkillRow,
   SoulRow,
   StatusRow,
+  TeleportRow,
   TitleRow,
+  WorldMapEdgeRow,
+  WorldMapNodeRow,
 } from "../../database/rows";
 import {
   CreateEquipmentDto,
   CreateEquipmentResultDto,
+  CreateEquipmentSlotDto,
   EQUIPMENT_DIRECTIONS,
+  EQUIPMENT_SLOT_KEYS,
   EquipmentDto,
   EquipmentListItemDto,
   EquipmentMetaDto,
@@ -97,18 +108,45 @@ import {
   UpdateLevelScrollDto,
 } from "./dto/level-scroll.dto";
 import {
+  CreateTeleportDto,
+  RemoveTeleportResultDto,
+  TeleportAnimationsDto,
+  TeleportDto,
+  TeleportQueryDto,
+  UpdateTeleportDto,
+} from "./dto/teleport.dto";
+import {
+  CreateWorldMapEdgeDto,
+  RemoveWorldMapEdgeResultDto,
+  RemoveWorldMapNodeResultDto,
+  UpdateWorldMapEdgeDto,
+  UpsertWorldMapNodeDto,
+  WorldMapDto,
+  WorldMapEdgeDto,
+  WorldMapNodeDto,
+  WORLD_MAP_CANVAS_HEIGHT,
+  WORLD_MAP_CANVAS_WIDTH,
+} from "./dto/world-map.dto";
+import {
   AdminMonsterDto,
   MONSTER_ACTION_KEYS,
+  MONSTER_DEFAULT_DETECT_RANGE,
+  MONSTER_DEFAULT_MOVE_SPEED,
+  MONSTER_RESOURCE_DIR_MAX,
   MONSTER_SPEED_RATE_MAX,
   MONSTER_SPEED_RATE_MIN,
   MonsterAttributesDto,
   MonsterDto,
+  MonsterIconItemDto,
   MonsterQueryDto,
+  MonsterResourceDirDto,
+  MonsterResourcesDto,
+  CreateMonsterDto,
   UpdateMonsterDto,
   UpdateMonsterPresentationDto,
   monsterAttributesFromRow,
 } from "./dto/monster.dto";
-import { NpcDto, NpcQueryDto, UpdateNpcDto } from "./dto/npc.dto";
+import { CreateNpcDto, NpcDto, NpcQueryDto, UpdateNpcDto } from "./dto/npc.dto";
 import { CreateQuestDto, parseRewardItems, QuestDto, QuestQueryDto, UpdateQuestDto } from "./dto/quest.dto";
 import {
   AchievementDto,
@@ -169,11 +207,17 @@ export class GameConfigService {
     private readonly drugs: DrugRepository,
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
+    private readonly teleports: TeleportRepository,
+    private readonly worldMap: WorldMapRepository,
     private readonly levelScrolls: LevelScrollRepository,
     private readonly monstersRepo: MonsterRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
     private readonly monsterPresentations: MonsterPresentationRepository,
+    /** 删怪物前查「还有没有刷怪区引用它」（#1522） */
+    private readonly mapSpawnAreasRepo: MapSpawnAreaRepository,
     private readonly npcsRepo: NpcRepository,
+    /** 删 NPC 前查「还有没有地图点位引用它」（#1379） */
+    private readonly mapNpcPointsRepo: MapNpcRepository,
     private readonly fashionsRepo: FashionRepository,
     private readonly skillsRepo: SkillRepository,
     private readonly statusesRepo: StatusRepository,
@@ -660,9 +704,35 @@ export class GameConfigService {
 
   // —— 装备槽位与规则（#603 第九域：客户端不再存槽位表 / 倍率 / 回收价曲线）——
 
-  /** 槽位表（13 行，顺序即角色弹窗排列与背包整理序） */
+  /** 槽位表（顺序即角色弹窗排列与背包整理序；空表 = 还没配） */
   listEquipmentSlots(): EquipmentSlotDto[] {
     return this.equipments.listSlots().map(EquipmentSlotDto.from);
+  }
+
+  /**
+   * 新建槽位（#1604：空表起步时用）
+   *
+   * key 必须在 `EQUIPMENT_SLOT_KEYS`（客户端只认这些枚举）且还没建行 ——
+   * 「同一个部位建两次」直接 400，不静默覆盖运营填过的名字 / 底图。
+   * label / imageSrc 可以留空（留空 = 还没填，管理端会提示去编辑），
+   * position 必填（决定角色弹窗里画在哪一列），order 缺省取枚举下标。
+   */
+  createEquipmentSlot(dto: CreateEquipmentSlotDto): EquipmentSlotDto {
+    if (this.equipments.findSlot(dto.key)) {
+      throw new BizException(BizCode.PARAM_INVALID, `装备槽位「${dto.key}」已经建过了 —— 直接编辑那一行，不要再新建`);
+    }
+    this.equipments.insertSlot({
+      key: dto.key,
+      label: dto.label ?? "",
+      image_src: dto.imageSrc ?? "",
+      position: dto.position,
+      sort_order: dto.order ?? EQUIPMENT_SLOT_KEYS.indexOf(dto.key),
+      updated_at: Date.now(),
+    });
+    const created = this.equipments.findSlot(dto.key);
+    if (!created) throw BizException.notFound(BizCode.NOT_FOUND, `装备槽位不存在：${dto.key}`);
+    this.touchRuntime();
+    return EquipmentSlotDto.from(created);
   }
 
   updateEquipmentSlot(key: string, dto: UpdateEquipmentSlotDto): EquipmentSlotDto {
@@ -685,17 +755,30 @@ export class GameConfigService {
   }
 
   /**
-   * 装备规则（单行：前后缀倍率 / 文案 / 回收价曲线）
+   * 装备规则（前后缀档位 / 文案 / 颜色 / 掉落权重）
    *
-   * #655 起这些倍率与曲线**不再参与任何现算**（每个变体各自一行、自带属性与价签），
-   * 它们只剩两个用途：客户端拼「强化的·天级」这类名称时读文案，以及作为「这一档默认长什么样」
-   * 的参考。行由 `config-sync.sql` 建库时灌入，缺行直接报错 —— 造一份假数据返回只会让
-   * 客户端拼出空档名。
+   * **空表不是错误**（#1518 / #1604）：配置以库为唯一权威，启动不补任何行，
+   * 空表就读作**零档** —— `prefixLabels: []` / `suffixLabels: []`，颜色与权重同样空。
+   * 这是「还没配」的如实投影，不是第二份出厂数据（#1604 起代码里没有任何出厂值）。
+   *
+   * 管理端「前后缀管理」页据此从 0 档起步：点「添加一档」填好文案 / 倍率 / 颜色 / 权重，
+   * 保存走 `updateMeta` 的 upsert，第一行就是这一次写入建出来的。
    */
   getEquipmentMeta(): EquipmentMetaDto {
     const row = this.equipments.getMeta();
-    if (!row) throw new BizException(BizCode.INTERNAL, "装备规则行缺失（equipment_meta 被清了？跑 make config-import）");
-    return EquipmentMetaDto.from(row);
+    if (row) return EquipmentMetaDto.from(row);
+    return EquipmentMetaDto.from({
+      id: 1,
+      prefix_rates: "[]",
+      suffix_rates: "[]",
+      prefix_labels: "[]",
+      suffix_labels: "[]",
+      prefix_colors: "[]",
+      suffix_colors: "[]",
+      prefix_drop_weights: "[]",
+      suffix_drop_weights: "[]",
+      updated_at: 0,
+    });
   }
 
   /**
@@ -730,18 +813,18 @@ export class GameConfigService {
     if (dto.suffixColors !== undefined && dto.suffixColors.length > 0 && dto.suffixColors.length !== suffixLabels.length) {
       throw new BizException(BizCode.PARAM_INVALID, `后缀颜色（${dto.suffixColors.length} 项）与文案（${suffixLabels.length} 项）长度必须一致（或传空数组 = 全部用内置色）`);
     }
-    // 掉落权重（#1286）：显式传了非空数组就必须与档数等长；空数组 = 回落到出厂递减值
+    // 权重（#1286 / #1604）：空数组就是「没配」—— 掉落只出光板（p0s0），不回落任何出厂递减值
     if (dto.prefixDropWeights !== undefined && dto.prefixDropWeights.length > 0 && dto.prefixDropWeights.length !== prefixLabels.length) {
-      throw new BizException(BizCode.PARAM_INVALID, `前缀掉落权重（${dto.prefixDropWeights.length} 项）与文案（${prefixLabels.length} 项）长度必须一致（或传空数组 = 用出厂递减权重）`);
+      throw new BizException(BizCode.PARAM_INVALID, `前缀掉落权重（${dto.prefixDropWeights.length} 项）与文案（${prefixLabels.length} 项）长度必须一致（或传空数组 = 该轴不掉非 0 档）`);
     }
     if (dto.suffixDropWeights !== undefined && dto.suffixDropWeights.length > 0 && dto.suffixDropWeights.length !== suffixLabels.length) {
-      throw new BizException(BizCode.PARAM_INVALID, `后缀掉落权重（${dto.suffixDropWeights.length} 项）与文案（${suffixLabels.length} 项）长度必须一致（或传空数组 = 用出厂递减权重）`);
+      throw new BizException(BizCode.PARAM_INVALID, `后缀掉落权重（${dto.suffixDropWeights.length} 项）与文案（${suffixLabels.length} 项）长度必须一致（或传空数组 = 该轴不掉非 0 档）`);
     }
     // 没传颜色而档数变了 → 自动对齐（#720：改档位不该被颜色长度拦住）
     if (dto.prefixColors === undefined) prefixColors = reconcileTierColors(prefixColors, prefixLabels.length);
     if (dto.suffixColors === undefined) suffixColors = reconcileTierColors(suffixColors, suffixLabels.length);
-    prefixDropWeights = reconcileTierWeights(prefixDropWeights, prefixLabels.length, DEFAULT_PREFIX_DROP_WEIGHTS);
-    suffixDropWeights = reconcileTierWeights(suffixDropWeights, suffixLabels.length, DEFAULT_SUFFIX_DROP_WEIGHTS);
+    prefixDropWeights = reconcileTierWeights(prefixDropWeights, prefixLabels.length);
+    suffixDropWeights = reconcileTierWeights(suffixDropWeights, suffixLabels.length);
     this.equipments.updateMeta({
       id: 1,
       prefix_rates: JSON.stringify(prefixRates),
@@ -917,6 +1000,220 @@ export class GameConfigService {
     return { id, removed: changes };
   }
 
+  // —— 传送点模板（#1472：可复用的外观；放在哪张图 / 通向哪里是「地图放置」的事）——
+
+  private requireTeleport(id: number): TeleportRow {
+    const row = this.teleports.findByKey(id);
+    if (!row) {
+      throw BizException.notFound(BizCode.TELEPORT_NOT_FOUND, `传送点 ${id} 不存在`);
+    }
+    return row;
+  }
+
+  listTeleports(query: TeleportQueryDto): PageResult<TeleportDto> {
+    const options: TeleportListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.teleports.list(options);
+    const total = this.teleports.count(options);
+    // 引用数一次 GROUP BY 出来（列表页不逐行查）：删除按钮与「被引用」列都用它
+    const usage = new Map(this.teleports.countPlacementsByTemplate().map((row) => [row.teleport_id, row.total]));
+    return { list: rows.map((row) => TeleportDto.from(row, usage.get(row.id) ?? 0)), total, page: options.page, size: options.size };
+  }
+
+  createTeleport(dto: CreateTeleportDto): TeleportDto {
+    const row: TeleportRow = {
+      id: 0,
+      label: dto.label,
+      src: dto.src ?? "",
+      effect: dto.effect ?? "",
+      scale_x: dto.scaleX ?? 1,
+      scale_y: dto.scaleY ?? 1,
+      pos_x: dto.posX ?? 0,
+      pos_y: dto.posY ?? 0,
+      updated_at: Date.now(),
+    };
+    const newId = this.teleports.insert(row);
+    return TeleportDto.from(this.teleports.findByKey(newId)!);
+  }
+
+  updateTeleport(id: number, dto: UpdateTeleportDto): TeleportDto {
+    const existing = this.requireTeleport(id);
+    const next: TeleportRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      src: dto.src ?? existing.src,
+      effect: dto.effect ?? existing.effect,
+      scale_x: dto.scaleX ?? existing.scale_x,
+      scale_y: dto.scaleY ?? existing.scale_y,
+      pos_x: dto.posX ?? existing.pos_x,
+      pos_y: dto.posY ?? existing.pos_y,
+      updated_at: Date.now(),
+    };
+    this.teleports.update(next);
+    return TeleportDto.from(this.requireTeleport(id));
+  }
+
+  /**
+   * 动画帧文件清单（#1439）：扫 `effect/` 下全部 `<dir>/<name>.plist + 同名 .png` 对
+   *
+   * 资源目录复用 `EQUIPMENT_APPEARANCE_RES_DIR`（compose 里 server 容器挂的
+   * `game/resources` 与管理端 `/game-resources/` 直出的是同一份；本地缺省取隔壁
+   * `client/assets/resources`）。目录读不到 → 40000（多半是挂载配错，与外观扫盘同口径）。
+   */
+  listTeleportAnimations(): TeleportAnimationsDto {
+    const configured = process.env.EQUIPMENT_APPEARANCE_RES_DIR?.trim();
+    const dir = configured || path.resolve(process.cwd(), "..", "client", "assets", "resources");
+    const root = path.join(dir, "effect");
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(root, { withFileTypes: true, recursive: true });
+    } catch {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `特效资源目录读不到：${root} —— 用环境变量 EQUIPMENT_APPEARANCE_RES_DIR 把它指到客户端 resources 目录` +
+          `（本地开发缺省就是 ../client/assets/resources；线上由 compose 把 game/resources 挂进容器）`,
+      );
+    }
+    // 递归扫出「<相对路径>.plist 且有同名 .png」的图集对，key = 相对 resources 的路径去扩展名
+    const files = new Set(entries.filter((entry) => entry.isFile()).map((entry) => entry.name.replaceAll("\\", "/")));
+    const keys: string[] = [];
+    for (const name of files) {
+      if (!name.endsWith(".plist")) continue;
+      const key = `effect/${name.slice(0, -".plist".length)}`;
+      if (files.has(`${name.slice(0, -".plist".length)}.png`)) keys.push(key);
+    }
+    keys.sort();
+    return { dir: root, keys };
+  }
+
+  /**
+   * 删除传送点模板（#1472）
+   *
+   * 还有地图放着它时**不删**（409）：删掉之后那些放置就没东西可画了，
+   * 与 MAP_IN_USE / NPC_IN_USE 同一取向 —— 先让运营去地图详情页清掉放置。
+   */
+  removeTeleport(id: number): RemoveTeleportResultDto {
+    this.requireTeleport(id);
+    const used = this.teleports.countPlacements(id);
+    if (used > 0) {
+      throw BizException.conflict(
+        BizCode.TELEPORT_IN_USE,
+        `传送点 ${id} 还被 ${used} 处地图放置引用 —— 先去对应地图详情页删掉那些放置，再删模板`,
+      );
+    }
+    const { changes } = this.teleports.remove(id);
+    return { id, removed: changes };
+  }
+
+  // —— 世界地图（#1470：节点摆位 + 连线，快照下发客户端弹窗渲染）——
+
+  /** 全量（编辑器与快照同一形状；总量 ≤ 地图数，不分页） */
+  getWorldMap(): WorldMapDto {
+    return {
+      nodes: this.worldMap.listNodes().map(WorldMapNodeDto.from),
+      edges: this.worldMap.listEdges().map(WorldMapEdgeDto.from),
+    };
+  }
+
+  /** 配置快照用：节点 / 连线两段分开列（ClientConfigService 逐段编排） */
+  listWorldMapNodes(): WorldMapNodeDto[] {
+    return this.worldMap.listNodes().map(WorldMapNodeDto.from);
+  }
+
+  listWorldMapEdges(): WorldMapEdgeDto[] {
+    return this.worldMap.listEdges().map(WorldMapEdgeDto.from);
+  }
+
+  /**
+   * 摆节点 / 挪节点（upsert，主键 = mapId）
+   *
+   * 图必须是 `maps` 表里存在的行；坐标钳在画布内 —— 世界地图是**纯画布**，
+   * 越界没有「围墙本来就画在图外」那种正当性，存进去就是看不见的节点。
+   */
+  upsertWorldMapNode(mapId: string, dto: UpsertWorldMapNodeDto): WorldMapNodeDto {
+    if (!this.worldMap.mapExists(mapId)) {
+      throw BizException.notFound(BizCode.MAP_NOT_FOUND, `地图 ${mapId} 不存在，先在地图管理里建图再摆`);
+    }
+    const row: WorldMapNodeRow = {
+      map_id: mapId,
+      x: Math.min(Math.max(dto.x, 0), WORLD_MAP_CANVAS_WIDTH),
+      y: Math.min(Math.max(dto.y, 0), WORLD_MAP_CANVAS_HEIGHT),
+      updated_at: Date.now(),
+    };
+    this.worldMap.upsertNode(row);
+    return WorldMapNodeDto.from(this.worldMap.nodeByKey(mapId)!);
+  }
+
+  /** 删节点（级联删它的连线 —— 悬空边比没有边更坑） */
+  removeWorldMapNode(mapId: string): RemoveWorldMapNodeResultDto {
+    const edgesBefore = this.worldMap.listEdges().filter((e) => e.from_map_id === mapId || e.to_map_id === mapId).length;
+    const { changes } = this.worldMap.removeNode(mapId);
+    return { mapId, removed: changes, removedEdges: edgesBefore };
+  }
+
+  /**
+   * 连线（无向）：两端图必须**已摆上画布** —— 线连的是两个节点，悬在空中的线
+   * 在客户端画不出来。两端按字典序归一化存储，A→B 与 B→A 是同一条线（重复 → 400）。
+   */
+  createWorldMapEdge(dto: CreateWorldMapEdgeDto): WorldMapEdgeDto {
+    if (dto.fromMapId === dto.toMapId) {
+      throw new BizException(BizCode.PARAM_INVALID, "连线的两端不能是同一张图");
+    }
+    for (const mapId of [dto.fromMapId, dto.toMapId]) {
+      if (!this.worldMap.nodeByKey(mapId)) {
+        throw new BizException(BizCode.PARAM_INVALID, `图 ${mapId} 还没摆上世界地图，先摆节点再连线`);
+      }
+    }
+    const row: WorldMapEdgeRow = normalizeEdge(
+      {
+        id: 0,
+        from_map_id: dto.fromMapId,
+        to_map_id: dto.toMapId,
+        style: dto.style ?? "solid",
+        updated_at: Date.now(),
+        curve: 0,
+      },
+    );
+    const dup = this.worldMap
+      .listEdges()
+      .find((e) => e.from_map_id === row.from_map_id && e.to_map_id === row.to_map_id);
+    if (dup) {
+      throw new BizException(BizCode.PARAM_INVALID, `图 ${row.from_map_id} 与 ${row.to_map_id} 之间已经有一条线了`);
+    }
+    const newId = this.worldMap.insertEdge(row);
+    return WorldMapEdgeDto.from(this.worldMap.edgeByKey(newId)!);
+  }
+
+  /** 改连线（#1495：线型与弧度各自独立，至少给一个） */
+  updateWorldMapEdge(id: number, dto: UpdateWorldMapEdgeDto): WorldMapEdgeDto {
+    const existing = this.worldMap.edgeByKey(id);
+    if (!existing) {
+      throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
+    }
+    const patch: { style?: string; curve?: number } = {};
+    if (dto.style !== undefined) patch.style = dto.style;
+    // `curve = 0` 是合法值（拉回直线），不能写成真值判断
+    if (typeof dto.curve === "number" && Number.isFinite(dto.curve)) patch.curve = dto.curve;
+    if (patch.style === undefined && patch.curve === undefined) {
+      throw new BizException(BizCode.PARAM_INVALID, "改连线至少要给一个字段（线型或弧度）");
+    }
+    this.worldMap.updateEdge(id, patch, Date.now());
+    return WorldMapEdgeDto.from(this.worldMap.edgeByKey(id)!);
+  }
+
+  removeWorldMapEdge(id: number): RemoveWorldMapEdgeResultDto {
+    if (!this.worldMap.edgeByKey(id)) {
+      throw BizException.notFound(BizCode.WORLD_MAP_EDGE_NOT_FOUND, `连线 ${id} 不存在`);
+    }
+    const { changes } = this.worldMap.removeEdge(id);
+    return { id, removed: changes };
+  }
+
   // —— 升级卷轴（#787：使用后硬性 +1 级，带等级区间；可增删改行）——
 
   listLevelScrolls(query: LevelScrollQueryDto): PageResult<LevelScrollDto> {
@@ -1049,6 +1346,186 @@ export class GameConfigService {
     };
   }
 
+  // —— 怪物素材清单（#1542：外观目录 / 图标从扫盘清单里选，key 不再代表文件夹名）——
+
+  /**
+   * monster 资源根（`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地缺省）
+   *
+   * 与地图 TMX（`TmxSourceService`）、传送动画、装备外观同一口径：compose 把
+   * `game/resources` 挂进容器，本地缺省取隔壁 `client/assets/resources`。
+   * `MONSTER_RESOURCES_DIR` 是给 e2e / 特殊部署的单独覆盖口（指向只含 monster/ 的临时目录）。
+   */
+  private monsterResourceRoot(): string {
+    const configured =
+      process.env.MONSTER_RESOURCES_DIR?.trim() || process.env.EQUIPMENT_APPEARANCE_RES_DIR?.trim();
+    const base = configured || path.resolve(process.cwd(), "..", "client", "assets", "resources");
+    return path.join(base, "monster");
+  }
+
+  /**
+   * 怪物素材清单（#1542）：`monster/out/` 下的目录 + `monster/icon/` 下的 png
+   *
+   * 每次**现扫现读** —— 目录由部署侧放置，起服后再放进去的素材也要立刻可选
+   * （与地图 `listTmx` 同一条理由）。清单里带 `usedBy`：换皮怪共用同一素材目录是允许的，
+   * 但要让运营看得见「这个目录已经被 3 号怪用着」，否则改一处会同时改两只怪的观感。
+   *
+   * `out/` 读不到 → 400（多半是挂载配错，与地图扫盘同口径）；`icon/` 读不到只是返回空数组
+   * ——图标是后台识别图，缺了不影响建怪（列表会显示占位图）。
+   */
+  listMonsterResources(): MonsterResourcesDto {
+    const root = this.monsterResourceRoot();
+    const outRoot = path.join(root, "out");
+
+    let outEntries: fs.Dirent[];
+    try {
+      outEntries = fs.readdirSync(outRoot, { withFileTypes: true });
+    } catch {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `怪物外观资源目录读不到：${outRoot} —— 用环境变量 MONSTER_RESOURCES_DIR（或 EQUIPMENT_APPEARANCE_RES_DIR）` +
+          `把它指到带 monster/ 子目录的资源根（本地开发缺省就是 ../client/assets/resources；线上由 compose 把 game/resources 挂进容器）`,
+      );
+    }
+
+    // 谁在用：从表现表反查（`monster/out/1` 与 `monster/out/1/` 都按最后一段对齐）
+    const dirUsers = new Map<string, string[]>();
+    const iconUsers = new Map<string, string[]>();
+    for (const row of this.monsterPresentations.listAll()) {
+      const dir = resourceTail(row.out);
+      if (dir) pushToUsers(dirUsers, dir, row.id);
+      const icon = resourceTail(row.icon);
+      if (icon) pushToUsers(iconUsers, icon, row.id);
+    }
+
+    const outDirs: MonsterResourceDirDto[] = [];
+    for (const entry of outEntries) {
+      if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+      const dir = entry.name;
+      const actions: string[] = [];
+      let standReady = false;
+      try {
+        for (const child of fs.readdirSync(path.join(outRoot, dir), { withFileTypes: true })) {
+          if (!child.isDirectory()) continue;
+          actions.push(child.name);
+          if (child.name === "stand" && fs.existsSync(path.join(outRoot, dir, "stand", "stand.plist"))) {
+            standReady = true;
+          }
+        }
+      } catch {
+        // 单个目录读不到（权限 / 扫描期被移走）不该让整份清单报废 —— 照实列出来，动作清单为空
+      }
+      actions.sort();
+      const item = new MonsterResourceDirDto();
+      item.dir = dir;
+      item.actions = actions;
+      item.standReady = standReady;
+      // 顺手量一次几何（#1556）：下拉里选之前就能看见身体多大，量不出来也能当场看出原因。
+      // 这里量到的值与真正保存时算的是同一个函数 —— 不会出现「清单说 42×63，存进去是别的」
+      const measured = measureMonsterGeometry(outRoot, dir);
+      item.geometry = measured.note ? null : measured.geometry;
+      item.geometryNote = measured.note;
+      item.usedBy = (dirUsers.get(dir) ?? []).slice().sort(compareMonsterKeys);
+      outDirs.push(item);
+    }
+    outDirs.sort((a, b) => a.dir.localeCompare(b.dir, "en", { numeric: true }));
+
+    const icons: MonsterIconItemDto[] = [];
+    try {
+      for (const entry of fs.readdirSync(path.join(root, "icon"), { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".png")) continue;
+        const name = entry.name.slice(0, -".png".length);
+        const item = new MonsterIconItemDto();
+        item.name = name;
+        item.usedBy = (iconUsers.get(name) ?? []).slice().sort(compareMonsterKeys);
+        icons.push(item);
+      }
+    } catch {
+      this.logger.warn(`怪物图标目录读不到：${path.join(root, "icon")} —— 清单只返回外观目录`);
+    }
+    icons.sort((a, b) => a.name.localeCompare(b.name, "en", { numeric: true }));
+
+    return { root, outDirs, icons };
+  }
+
+  /**
+   * 解析这次要写进表现行的资源路径（#1542）
+   *
+   * - `resourceDir` 给了 → 必须**逐字命中**扫盘清单（清单是一级目录名，`../` 与绝对路径天然过不去）；
+   *   `icon` 没给就跟随新目录同名。**同时重算几何**（#1556）。
+   * - 只给 `icon` → 只换图标，目录沿用现值；**几何不动**（图标与图集几何无关）。
+   * - 两个都没给 → null，调用方跳过资源写入。
+   *
+   * 几何语义（#1556 取代 #1542 的「换目录清零」）：**提交了目录就重算**，与目录是否变化无关。
+   * 换目录是「量新素材」，目录没变而再次提交是「素材返工后点重算几何」—— 同一个动作，
+   * 不需要两种语义。量不出来（缺 stand.plist / 缺基准帧）写 0 而不是保留旧值：旧值属于
+   * 另一套素材，留着就是错的碰撞盒。只换图标时才真的不碰几何。
+   */
+  private resolveMonsterResource(
+    input: { resourceDir?: string; icon?: string },
+    current: MonsterPresentationRow | null,
+  ): { icon: string; out: string; geometry: MonsterGeometry | null } | null {
+    const dirRaw = (input.resourceDir ?? "").trim();
+    const iconRaw = (input.icon ?? "").trim();
+    if (!dirRaw && !iconRaw) return null;
+
+    const currentDir = resourceTail(current?.out ?? "");
+    const currentIcon = resourceTail(current?.icon ?? "");
+
+    // 清单按需现扫（只改图标时也要扫：图标必须真实存在）
+    let resources: MonsterResourcesDto | null = null;
+    const loadResources = () => (resources ??= this.listMonsterResources());
+
+    let dir = currentDir;
+    /** 只有「提交了目录」才有值；null = 本次不动几何（只换图标） */
+    let geometry: MonsterGeometry | null = null;
+    if (dirRaw) {
+      if (dirRaw.length > MONSTER_RESOURCE_DIR_MAX) {
+        throw new BizException(BizCode.PARAM_INVALID, `素材目录名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符`);
+      }
+      const list = loadResources().outDirs;
+      const hit = list.find((item) => item.dir === dirRaw);
+      if (!hit) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `monster/out/ 下没有素材目录「${dirRaw}」—— 只能选资源清单（GET /admin/monsters/resources）里列出的目录：` +
+            (list.length ? list.map((item) => item.dir).join(" / ") : "（一个都没有，先把素材放进资源根的 monster/out/）"),
+        );
+      }
+      dir = hit.dir;
+      // 清单里已经量过了（同一个函数），直接用 —— 不重复读一遍 plist
+      geometry = hit.geometry ?? { width: 0, height: 0, offsetX: 0, offsetY: 0 };
+    }
+    if (!dir) {
+      throw new BizException(BizCode.PARAM_INVALID, "这只怪还没有外观素材目录 —— 先选一个目录，再单独改图标");
+    }
+
+    let icon: string;
+    if (iconRaw) {
+      if (iconRaw.length > MONSTER_RESOURCE_DIR_MAX) {
+        throw new BizException(BizCode.PARAM_INVALID, `图标名不能超过 ${MONSTER_RESOURCE_DIR_MAX} 个字符`);
+      }
+      const iconsList = loadResources().icons;
+      const hit = iconsList.find((item) => item.name === iconRaw);
+      if (!hit) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `monster/icon/ 下没有图标「${iconRaw}.png」—— 只能选清单里列出的图标：` +
+            (iconsList.length ? iconsList.map((item) => item.name).join(" / ") : "（一个都没有，先把 png 放进资源根的 monster/icon/）"),
+        );
+      }
+      icon = hit.name;
+    } else {
+      // 换了目录 → 图标跟随同名（美术习惯是目录与图标同名）；只改图标模式不会走到这里
+      icon = dirRaw ? dir : currentIcon || dir;
+    }
+
+    return {
+      icon: `monster/icon/${icon}`,
+      out: `monster/out/${dir}`,
+      geometry,
+    };
+  }
+
   /**
    * 改怪物 → 回管理端视图（PATCH 的响应要与管理端列表同形，
    * 否则「刚改完那行」和「刷新后那行」长得不一样）
@@ -1076,6 +1553,10 @@ export class GameConfigService {
     // 行为参数：先取现值（缺行直接 404）+ 校验，再动手写
     const currentPresentation = dto.presentation ? this.requireMonsterPresentation(id) : null;
     if (dto.presentation?.speedRate) assertMonsterSpeedRate(dto.presentation.speedRate);
+    // 资源段（#1542）：换素材目录 / 图标。与行为参数一样先校验后写 ——
+    // 目录不在清单里就直接 400，不会出现「数值改好了、目录报错」的半截提交
+    const resource =
+      dto.presentation && currentPresentation ? this.resolveMonsterResource(dto.presentation, currentPresentation) : null;
 
     const next: MonsterRow = {
       ...existing,
@@ -1092,8 +1573,136 @@ export class GameConfigService {
       this.monsterPresentations.updateBehavior(
         mergeMonsterBehavior(currentPresentation, dto.presentation),
       );
+      if (resource) {
+        this.monsterPresentations.updateResource(
+          { id, icon: resource.icon, out: resource.out, updated_at: Date.now() },
+          resource.geometry,
+        );
+      }
     }
     return MonsterDto.from(this.requireMonster(id));
+  }
+
+  // —— 怪物的新建 / 删除（#1522）——
+
+  /**
+   * 运营新建怪物：key 自动续号，同时补一条表现行
+   *
+   * 为什么表现行必须一起建：`gen-monster-config.cjs` 是**按 `monster_presentation` 的行
+   * 遍历量图集**的 —— 只建数值行的话，这只怪永远量不到几何（地图上身体尺寸 0、点不中）。
+   * 资源路径取运营选中的素材目录（#1542，`monster/out/<目录>` / `monster/icon/<名>`，
+   * **目录名不必等于 key**），几何四列留 0 等生成器实测，行为列给出厂默认。
+   *
+   * 算号与两条插入在同一个事务里（可重入透传在仓储）—— SQLite 单写者，包住就不会撞主键。
+   * 素材目录校验（扫盘 + 命中清单）刻意放在事务**外**：磁盘 IO 不该占着写锁。
+   */
+  createMonsterAdmin(dto: CreateMonsterDto): AdminMonsterDto {
+    const label = dto.label.trim();
+    if (!label) {
+      throw new BizException(BizCode.PARAM_INVALID, "怪物名称不能为空");
+    }
+    // 兜底：DTO 已用 @IsDefined 拦「没传」，这里防内部调用绕过校验时拿 undefined 解属性
+    if (!dto.attributes) {
+      throw new BizException(BizCode.PARAM_INVALID, "六项攻防区间必填");
+    }
+    assertMonsterAttributeRanges(dto.attributes);
+    const tier = dto.tier ?? "normal";
+
+    // 素材目录必填（#1542）：校验全部在事务外做完 —— 扫盘是磁盘 IO，不该占着写锁
+    const resourceDir = (dto.resourceDir ?? "").trim();
+    if (!resourceDir) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        "素材目录必填 —— 从 GET /admin/monsters/resources 的 outDirs 里选一个（目录名不必等于 key）",
+      );
+    }
+    const resource = this.resolveMonsterResource({ resourceDir, icon: dto.icon }, null);
+    if (!resource) {
+      // 上面已确认 resourceDir 非空，走到这里只可能是内部调用把字段清空了
+      throw new BizException(BizCode.PARAM_INVALID, "素材目录必填");
+    }
+
+    const id = this.monstersRepo.transaction(() => {
+      const nextId = this.monstersRepo.nextNumericId();
+      const now = Date.now();
+      this.monstersRepo.insert({
+        id: nextId,
+        label,
+        tier,
+        level: dto.level ?? 1,
+        max_hp: dto.maxHp,
+        ...monsterAttributeColumns(dto.attributes),
+        updated_at: now,
+      });
+      // 几何是选目录时顺手量到的（#1556）—— 建完就是能用的怪，不再需要事后跑生成器。
+      // 量不出来时这里拿到的是全 0（素材缺 stand.plist，允许先建后补素材）
+      const geometry = resource.geometry ?? { width: 0, height: 0, offsetX: 0, offsetY: 0 };
+      this.monsterPresentations.insert({
+        id: nextId,
+        // 资源路径 = 运营选中的素材目录（#1542），**不按 key 推导**：素材目录名是美术给的，
+        // key 是这里续号分配的，两者没有必然关系
+        icon: resource.icon,
+        out: resource.out,
+        out_offset_x: geometry.offsetX,
+        out_offset_y: geometry.offsetY,
+        content_width: geometry.width,
+        content_height: geometry.height,
+        move_speed: MONSTER_DEFAULT_MOVE_SPEED,
+        aggressive: tier === "boss" ? 1 : 0,
+        detect_range: MONSTER_DEFAULT_DETECT_RANGE,
+        speed_rate: "{}",
+        updated_at: now,
+      });
+      return nextId;
+    });
+
+    return AdminMonsterDto.withDrop(
+      MonsterDto.from(this.requireMonster(id)),
+      // 掉落行不自动建：没有行 = 走兜底掉落，与出厂语义一致
+      undefined,
+      this.monsterPresentations.getById(id) ?? undefined,
+    );
+  }
+
+  /**
+   * 运营删除怪物：外部引用在就 409，附属数据连带清
+   *
+   * 引用与附属的分界：
+   * - **外部引用**（刷怪区 / 击杀任务）→ 拒绝。这些地方存着这只怪的 key，
+   *   删了配置它们就指向不存在的怪：世界播种捞不到数值、任务永远打不满。
+   * - **附属数据**（掉落行 / 技能挂载 / 表现行）→ 连带删。它们与怪物一一对应，
+   *   留下就是孤儿行（生成器的双向对账会直接报「有资源没数值」）。
+   *
+   * **为什么不查世界实例**（`world_monsters`）：它是分区运行时投影，配置域跨区读它违反
+   * `audit-zone-scope`（读世界表必须带 zone_id）；而结算侧对「实例在、配置没了」是安全失败
+   * （`unknown_target`），不会崩。运营的正确顺序是先清刷怪区（上一条会拦），删完刷怪区不再
+   * 播种，场上残留实例随重载 / 重启消失 —— 比在这里跨区扫一遍更符合域边界。
+   *
+   * 不碰玩家存档（击杀记录 / 掉落历史里存的是当时的快照，与配置行无关）。
+   */
+  removeMonsterAdmin(id: string): AdminMonsterDto {
+    const existing = this.requireMonster(id);
+    const areas = this.mapSpawnAreasRepo.countByMonster(id);
+    const quests = this.questsRepo.countByKillTarget(id);
+    if (areas > 0 || quests > 0) {
+      const refs = [areas > 0 ? `${areas} 个刷怪区` : "", quests > 0 ? `${quests} 个击杀任务` : ""]
+        .filter(Boolean)
+        .join("、");
+      throw BizException.conflict(
+        BizCode.MONSTER_IN_USE,
+        `怪物「${id} · ${existing.label}」还被 ${refs}引用，先清引用再删`,
+      );
+    }
+
+    const dropRow = this.monsterDropsRepo.findByKey(id);
+    const presentationRow = this.monsterPresentations.getById(id) ?? undefined;
+    this.monstersRepo.transaction(() => {
+      this.monsterSkillsRepo.replaceForMonster(id, []);
+      this.monsterDropsRepo.remove(id);
+      this.monsterPresentations.remove(id);
+      this.monstersRepo.remove(id);
+    });
+    return AdminMonsterDto.withDrop(MonsterDto.from(existing), dropRow, presentationRow);
   }
 
   // —— NPC 基础数据（#258：id 清单固定只改名称与对话；外观资源是表现层不进服务端）——
@@ -1111,6 +1720,53 @@ export class GameConfigService {
     return { list: rows.map(NpcDto.from), total, page: options.page, size: options.size };
   }
 
+  /**
+   * 运营新建 NPC（#1379）：id 手填（保留分段命名习惯），全表唯一。
+   *
+   * 点击功能（#1454）可在建号时就配，缺省空串 = 默认对话；不互斥，不查别的 NPC。
+   * 不 touchRuntime：NPC 是快照下发的数据表，不在结算层覆盖层里。
+   */
+  createNpc(dto: CreateNpcDto): NpcDto {
+    const id = dto.id.trim();
+    if (this.npcsRepo.findByKey(id)) {
+      throw BizException.conflict(BizCode.NPC_ID_EXISTS, `NPC id「${id}」已存在，换个 id`);
+    }
+    const row: NpcRow = {
+      id,
+      label: dto.label.trim(),
+      dialog: dto.dialog ?? "",
+      src: dto.src ?? "",
+      scale_x: dto.scaleX ?? 1,
+      scale_y: dto.scaleY ?? 1,
+      pos_x: dto.posX ?? 0,
+      pos_y: dto.posY ?? 0,
+      feature: dto.feature ?? "",
+      updated_at: Date.now(),
+    };
+    this.npcsRepo.insert(row);
+    return NpcDto.from(this.npcsRepo.findByKey(id)!);
+  }
+
+  /**
+   * 运营删除 NPC（#1379）：只删行，**不连带清引用** ——
+   * 地图点位（map_npcs）或任务（quests.npc_id）还指着它就直接 409，让运营先去对应页删干净，
+   * 避免客户端出现「点位在、名字退回 id」或「任务无处可交」的幽灵状态。
+   * 不碰玩家存档（任务进度里的 questId 与目标 NPC 是两回事）。
+   */
+  removeNpc(id: string): NpcDto {
+    const existing = this.requireNpc(id);
+    const points = this.mapNpcPointsRepo.countByNpc(id);
+    const quests = this.questsRepo.countByNpc(id);
+    if (points > 0 || quests > 0) {
+      throw BizException.conflict(
+        BizCode.NPC_IN_USE,
+        `NPC「${id}」还被 ${points} 个地图点位、${quests} 个任务引用，先删引用再删`,
+      );
+    }
+    this.npcsRepo.remove(id);
+    return NpcDto.from(existing);
+  }
+
   updateNpc(id: string, dto: UpdateNpcDto): NpcDto {
     const existing = this.requireNpc(id);
     const next: NpcRow = {
@@ -1123,6 +1779,8 @@ export class GameConfigService {
       scale_y: dto.scaleY ?? existing.scale_y,
       pos_x: dto.posX ?? existing.pos_x,
       pos_y: dto.posY ?? existing.pos_y,
+      // 点击功能（#1454）：不传则不改；空串 = 默认对话
+      feature: dto.feature ?? existing.feature,
       updated_at: Date.now(),
     };
     this.npcsRepo.update(next);
@@ -1721,13 +2379,17 @@ export class GameConfigService {
   /**
    * 取怪物的表现行（改行为参数的前提）
    *
-   * 行由几何生成器按图集建，与 `monsters` 一一对应；缺行说明这只怪还没量过素材，
-   * 后台也不该凭空造一行（icon / out 是素材事实）—— 直接 404 让运营去跑生成器。
+   * 行与 `monsters` 一一对应，由新建怪物的同一个事务建好（#1522）。缺行只可能是
+   * #1522 之前的历史数据或库被手工改过 —— 后台不该凭空造一行（icon / out 是素材事实，
+   * 得由运营选目录），直接 404 让调用方先把行补上。
    */
   private requireMonsterPresentation(id: string): MonsterPresentationRow {
     const row = this.monsterPresentations.getById(id);
     if (!row) {
-      throw BizException.notFound(BizCode.MONSTER_PRESENTATION_NOT_FOUND, `怪物 ${id} 没有资源表现行，先跑几何生成器`);
+      throw BizException.notFound(
+        BizCode.MONSTER_PRESENTATION_NOT_FOUND,
+        `怪物 ${id} 没有资源表现行（与数值行一一对应，新建怪物时会自动建）—— 先补齐这一行再改行为参数`,
+      );
     }
     return row;
   }
@@ -2073,6 +2735,85 @@ function mergeMonsterBehavior(current: MonsterPresentationRow, patch: UpdateMons
 }
 
 /**
+ * 几何基准帧（#1556）：图集 stand 是 8 向 × 4 帧，帧名 `d<方向>_<序号>`；方向 4 = 正面（DOWN）第 0 帧
+ *
+ * 与 `client/tools/gen-monster-config.cjs` 的 `STAND_BASE_FRAME` **同一口径** —— 改成别的帧
+ * 两边必须一起改，否则「服务端自动量的」和「生成器批量重算的」会给出不同结果。
+ */
+const MONSTER_STAND_BASE_FRAME = "d4_00.png";
+
+/** 量一只怪的表现几何（表里四列的来源，见 `measureMonsterGeometry`） */
+
+/**
+ * 量素材目录 `stand` 图集的基准帧（#1556）
+ *
+ * 表里四列都是这里的纯换算，**没有一处人工判断**：
+ * - `content_width` / `content_height` ← `spriteSize`（裁剪区尺寸 = 可见身体尺寸）
+ * - `out_offset_x` / `out_offset_y` ← `-spriteOffset`（裁剪区中心相对画布中心的反向偏移）
+ *
+ * 量不出来**不抛错**：素材可以先配数值后补，缺一帧不该让人存不了目录。返回原因交给
+ * 管理端显示（`geometryNote`），几何按 0 落库（与「从没量过」同一状态，消费侧本来就有
+ * 「尺寸未知」的兜底）。
+ */
+function measureMonsterGeometry(outRoot: string, dir: string): { geometry: MonsterGeometry; note: string } {
+  const ZERO: MonsterGeometry = { width: 0, height: 0, offsetX: 0, offsetY: 0 };
+  const plistPath = path.join(outRoot, dir, "stand", "stand.plist");
+  let plist: string;
+  try {
+    plist = fs.readFileSync(plistPath, "utf8");
+  } catch {
+    return { geometry: ZERO, note: `缺 stand/stand.plist，量不出几何` };
+  }
+
+  const start = plist.indexOf(`<key>${MONSTER_STAND_BASE_FRAME}</key>`);
+  if (start < 0) return { geometry: ZERO, note: `图集里没有基准帧 ${MONSTER_STAND_BASE_FRAME}` };
+  // 截到这一帧的 `</dict>` 为止：不按固定字符数切窗口，帧块长短变了也不会读到隔壁帧的字段
+  const end = plist.indexOf("</dict>", start);
+  const seg = end > start ? plist.slice(start, end) : plist.slice(start);
+
+  const tuple = (name: string): number[] | null => {
+    const m = new RegExp(`<key>${name}</key>\\s*<string>\\{([^}]+)\\}`).exec(seg);
+    if (!m) return null;
+    const parts = m[1].split(",").map((v) => Number(v.trim()));
+    return parts.length === 2 && parts.every((v) => Number.isFinite(v)) ? parts : null;
+  };
+  const size = tuple("spriteSize");
+  if (!size) return { geometry: ZERO, note: `基准帧缺 spriteSize` };
+  const offset = tuple("spriteOffset") ?? [0, 0];
+  return {
+    geometry: { width: size[0], height: size[1], offsetX: -offset[0], offsetY: -offset[1] },
+    note: "",
+  };
+}
+
+/**
+ * 资源路径的最后一段（`monster/out/1` → `1`；顺手去掉可能带的 `.png` 与尾斜杠）
+ *
+ * 表现表里的 `icon` / `out` 是完整相对路径（`monster/icon/<名>` / `monster/out/<目录>`，
+ * #1542 之前由 key 推导，之后由运营选目录），而清单与扫盘只关心最后一段 ——
+ * 带不带扩展名、带不带尾斜杠两种历史写法在这里统一。
+ */
+function resourceTail(value: string): string {
+  const tail = value.split("/").filter(Boolean).pop() ?? "";
+  return tail.replace(/\.png$/i, "");
+}
+
+/** `Map<string, string[]>` 追加（清单里的 `usedBy` 反查用；表现表按 id 唯一，不会重复） */
+function pushToUsers(map: Map<string, string[]>, key: string, value: string): void {
+  const list = map.get(key);
+  if (list) list.push(value);
+  else map.set(key, [value]);
+}
+
+/** 怪物 key 排序：纯数字按数值（10 排在 2 后面），其余按字典 —— 与管理端列表的 key 口径一致 */
+function compareMonsterKeys(a: string, b: string): number {
+  const na = Number(a);
+  const nb = Number(b);
+  if (a !== "" && b !== "" && Number.isFinite(na) && Number.isFinite(nb)) return na - nb;
+  return a.localeCompare(b, "en", { numeric: true });
+}
+
+/**
  * 档数变化时把颜色数组对齐到新长度（#720）
  *
  * 只在「这次调用没传颜色」时兜：截短（缩档丢掉多余色）/ 用最后一色垫补（扩档新档先沿用
@@ -2085,14 +2826,27 @@ function reconcileTierColors(colors: string[], tierCount: number): string[] {
 }
 
 /**
- * 掉落权重对齐到当前档数（#1286）
+ * 掉落权重对齐到当前档数（#1286 / #1604）
  *
- * 空数组（库里没值 / 运营显式清空）→ 用出厂递减值，避免「权重全空」把全服变成只掉光板；
- * 档数变了 → 截短或用最后一档权重垫补（扩档的新档先沿用最低权重，运营再去管理端调）。
+ * **空数组原样返回**：库里没配权重就是没配 —— 掉落抽档只看非空权重，
+ * 空权重 = 只出光板（p0s0）。#1604 起不再回落出厂递减值（代码里没有那份数字）。
+ * 非空但档数变了 → 截短或用最后一档权重垫补（扩档的新档先沿用最低权重，运营再去调）。
  */
-function reconcileTierWeights(weights: number[], tierCount: number, fallback: number[]): number[] {
-  const source = weights.length > 0 ? weights : fallback;
-  if (source.length === tierCount) return [...source];
-  if (source.length > tierCount) return source.slice(0, tierCount);
-  return [...source, ...Array.from({ length: tierCount - source.length }, () => source[source.length - 1] ?? 1)];
+function reconcileTierWeights(weights: number[], tierCount: number): number[] {
+  if (weights.length === 0) return [];
+  if (weights.length === tierCount) return [...weights];
+  if (weights.length > tierCount) return weights.slice(0, tierCount);
+  return [...weights, ...Array.from({ length: tierCount - weights.length }, () => weights[weights.length - 1])];
+}
+
+/**
+ * 连线两端归一化（#1470）：线是无向的，统一按字典序把较小的一端存进 from_map_id ——
+ * A→B 与 B→A 共用同一把唯一索引 key，重复连线与查重都在归一化后的形状上进行。
+ *
+ * **弧度要跟着翻**（#1495）：`curve` 的正负是相对「from→to 的左手法线」定义的，
+ * 交换两端等于把方向反过来 —— 符号不翻，同一条线换个方向连就跑到另一侧去了。
+ */
+function normalizeEdge(row: WorldMapEdgeRow): WorldMapEdgeRow {
+  if (row.from_map_id <= row.to_map_id) return row;
+  return { ...row, from_map_id: row.to_map_id, to_map_id: row.from_map_id, curve: -(row.curve ?? 0) };
 }

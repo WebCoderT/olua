@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsArray, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
-import { ACQUIRE_CHANNELS, AcquireChannel, AcquireChannelValue } from "../../../common/constants/game-config";
+import { ACQUIRE_CHANNELS } from "../../../common/constants/game-config";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { TitleRow } from "../../../database/rows";
 
@@ -248,5 +248,3 @@ export class UpdateTitleDto {
   attributes?: ConfigAttributesDto;
 }
 
-/** seed 用的默认渠道常量（只想表达「新行都是无法获取」，不想到处写字面量） */
-export const SEED_ACQUIRE_CHANNEL: AcquireChannelValue = AcquireChannel.UNAVAILABLE;

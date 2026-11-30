@@ -56,6 +56,7 @@ const ALLOWED_EDGES = [
   // 管理端改背包 / 装备与玩家共用同一套算子（#836）：元数据认领与叠加上限校验只能有一份，
   // 管理端自己抄一份必然漂移（它漏了 bound 认领，运营一改背包全员绑定件变可交易）
   { from: "modules/admin", to: "modules/roles/role-inventory.ts", why: "背包守恒与元数据认领算子复用（#836）" },
+  { from: "modules/admin", to: "modules/roles/role-growth-wear.ts", why: "改 title/soulOfWar 进度后夹取双槽位复用存档域算子（#1406）" },
   { from: "modules/admin", to: "modules/roles/role-authority.ts", why: "血蓝上限夹取与存档域同一把尺（#836）" },
   // 管理端 PATCH 角色后属性与战斗力当场重算（#836）：与玩家侧 applyAuthoritativeAttributes
   // 同一对纯函数（summarize + apply），两处各抄一份必然漂移
@@ -90,6 +91,12 @@ const ALLOWED_EDGES = [
   { from: "modules/roles", to: "modules/combat/role-attribute-comparison.ts", why: "属性比对纯函数" },
   // 商城购买收权（#304）：扣费与入包在存档域，成交价读 game-config 的定价服务（特殊价/统一价同源）
   { from: "modules/roles", to: "modules/game-config/mall-pricing.service.ts", why: "商城购买读成交价" },
+  // 建号落点（#1449）：新角色 `onMap` 与 #859「还没有位置记录只准进这张」的准入闸
+  // **必须读同一个值**，而这个值的唯一口径在 map 域（`MapService.startMapId()`，
+  // 读 `maps.is_initial` + 回退 0 号图）。roles 自己再存一份「新手村 id」配置就是
+  // 两处真相 —— 运营改了落地图，新号落在 X 图却被闸拒回，卡在加载页。
+  // 只用 startMapId() 一个只读方法，不碰地图的写入口。
+  { from: "modules/roles", to: "modules/map/map.service.ts", why: "建号读新角色落地地图（#1449）" },
   // 限购 / 库存视图（#846）：购买回执与 GET mall-limits 返回的是 game-config 定义的同一个形状，
   // 在 roles 里重新声明一份就等于有了两个会漂移的「限购视图」
   { from: "modules/roles", to: "modules/game-config/dto/mall.dto.ts", why: "商城限购 / 库存视图形状复用（#846）" },
@@ -177,6 +184,17 @@ const ALLOWED_EDGES = [
 
 /** 仓储 → 允许注入它的业务模块（持久化实现不许被表外的文件摸到） */
 const REPO_EDGES = {
+  // 传送点模板（#1434）：归 game-config 域读写（接口 / 管理端页都在那）。
+  // 归属校验（maps 表存在性）在仓储里直接 SQL 查，不开 game-config → map 的跨域边。
+  // #1472 拆出「地图放置」后地图域多了一条**只读**边：摆一处传送点要先确认模板存在
+  // （`findByKey`）才拿得到缺省显示名 —— 模板的写入口仍只在 game-config。
+  "database/repositories/teleport.repository.ts": ["modules/game-config", "modules/map"],
+  // 地图传送点放置（#1472）：只有地图域读写它 —— 「通向哪里」是地图页的事，
+  // 客户端按进图快照消费；模板域的引用计数走 SQL 直查（见上一个仓储的注释）
+  "database/repositories/map-teleport.repository.ts": ["modules/map"],
+  // 世界地图（#1470）：归 game-config 域读写（接口 / 管理端编辑器都在那）——
+  // 存在性校验在仓储里直接 SQL 查，不开 game-config → map 的跨域边
+  "database/repositories/world-map.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",
@@ -243,6 +261,9 @@ const REPO_EDGES = {
     "modules/world",
     // 地图管理（#571）：只读地图页要按图统计刷怪区行数（countByMap），不写任何东西
     "modules/map",
+    // 删怪物前的引用检查（#1522）：与「删 NPC 查 map_npcs」同一范式 —— 配置域删一行之前
+    // 问一次「地图域还有没有引用」，只读计数（countByMonster），不写刷怪区
+    "modules/game-config",
   ],
   // 地图玩法规则（#809）：**两个域各占一半** —— 地图域读写（管理端 `/admin/maps/:id/rules`），
   // 世界域只读（`RoomManager.capacityOf` 每次现读单房间人数上限；改完即生效，不必重载）
@@ -266,7 +287,7 @@ const REPO_EDGES = {
   // 清空某图地面的跨进程待办（#805）：管理端插一行、实时进程轮询执行并回写
   "database/repositories/drop-clear-request.repository.ts": ["modules/drops", "modules/realtime"],
   // NPC 点位（#672）：点位归后台，只有地图域读写（管理端画布 + 配置快照）
-  "database/repositories/map-npc.repository.ts": ["modules/map", "modules/quest"],
+  "database/repositories/map-npc.repository.ts": ["modules/map", "modules/quest", "modules/game-config"],
   // 碰撞盒（#676）：与点位同理 —— 只有地图域读写（画布增删改 + 配置快照下发）；
   // 客户端是从快照里拿矩形自己建碰撞体的，没有第二个模块连这张表
   "database/repositories/map-collision.repository.ts": ["modules/map"],
@@ -287,8 +308,9 @@ const REPO_EDGES = {
   // 「谁能读这张表」与「谁能拿到配音效服务」是两件事，别把后者的便利当理由放开前者。
   // 养成配置（#213）：称号 / 战魂配置的读写只在 game-config 模块内 —— 玩家侧消费走
   // game-data.generated 快照（与角色属性同一来源），不直连这两张表
-  "database/repositories/title.repository.ts": ["modules/game-config", "modules/roles"],
-  "database/repositories/soul.repository.ts": ["modules/game-config", "modules/roles"],
+  // 管理端改 title/soulOfWar 进度后要夹取双槽位（#1406）：夹取算子复用存档域那一份，不复制
+  "database/repositories/title.repository.ts": ["modules/game-config", "modules/roles", "modules/admin"],
+  "database/repositories/soul.repository.ts": ["modules/game-config", "modules/roles", "modules/admin"],
   // 成长曲线（#256）：等级经验 / 曲线分段 / 标量参数同称号 / 战魂；
   // 击杀经验收权（#316）后存档域（roles）与结算（realtime，读标量算经验）也读
   "database/repositories/growth.repository.ts": ["modules/game-config", "modules/roles", "modules/realtime"],

@@ -1,5 +1,6 @@
 import { Camera, isValid, Node, Vec2, Vec3 } from "cc";
 import { isPointOnUi as uiHitTest, isPointOnWorldInteractive as worldInteractiveHitTest } from "../utils/input/UiHit";
+import { DIALOG_CLOSE_EVENT } from "../utils/dialog/DialogEvents";
 
 export enum Layer {
   MAP = 1 << 0,
@@ -217,6 +218,42 @@ export default class LayerManager {
       current = current.parent;
     }
     return null;
+  }
+
+  //#endregion
+
+  //#region ESC 关闭（#1408）
+
+  /** 是否有还活着的已登记弹窗开着（ESC 快捷键据此让位：有弹窗时按键归「关窗」，见 BottomNavButton） */
+  static hasOpenDialog(): boolean {
+    return this.dialogNodes.some((item) => isValid(item));
+  }
+
+  /**
+   * 关掉当前最上层的已登记弹窗（ESC；没有开着弹窗时返回 false）
+   *
+   * 「最上层」与 raiseDialog 同一口径：已登记弹窗里兄弟序号最大的那个。关闭不是直接 destroy ——
+   * 先在弹窗根上广播 DIALOG_CLOSE_EVENT，监听方（BaseDialog）先跑 onClose 钩子（退订/清定时器）
+   * 再自毁；没有监听方或监听方没销毁（自建面板弹窗）时这里兜底销毁，行为与 × 关闭键一致。
+   *
+   * 刻意不进 ESC 范围的层（照旧走 addToUILayer，不在登记清单里）：ConfirmDialog 模态确认框
+   * （要求明确选择，见其文件头）、死亡遮罩、悬停物品详情、飘字提示。
+   */
+  static closeTopDialog(): boolean {
+    this.dialogNodes = this.dialogNodes.filter((item) => isValid(item));
+    let top: Node | null = null;
+    let topIndex = -1;
+    for (const item of this.dialogNodes) {
+      const index = item.getSiblingIndex();
+      if (index > topIndex) {
+        topIndex = index;
+        top = item;
+      }
+    }
+    if (!top) return false;
+    top.emit(DIALOG_CLOSE_EVENT);
+    if (isValid(top)) top.destroy();
+    return true;
   }
 
   //#endregion

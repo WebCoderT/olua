@@ -208,7 +208,7 @@ function saveAudio(key, token, body) {
         JSON.stringify(row.filePath),
       );
       check(typeof row.loop === "boolean" && typeof row.enabled === "boolean", `${row.key}：两个布尔开关`, `${row.loop}/${row.enabled}`);
-      // 追账只锁形状，不锁「必须是 0」：快照（config-sync.sql）跟着库走，运营保存过的行
+      // 追账只锁形状，不锁「必须是 0」：快照由库导出、跟着库走，运营保存过的行
       // 带着操作人/时间戳进来是 #655 定的口径（库里是权威），不能再假设测试库全是出厂行
       check(
         typeof row.updatedAt === "number" && row.updatedAt >= 0 && typeof row.updatedBy === "string",

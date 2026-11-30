@@ -5,7 +5,7 @@ import { Color, Size } from "cc";
  * 快速攻击：释放 canAuto 技能时没有可打目标/目标超出距离，自动选最近怪物走位到范围内连续出手
  * 自动挂机：开关打开后持续自动选目标攻击，目标死亡换下一个，无限重复
  *
- * **#605 起行为数值由运营配置**：`server/data/config-sync.sql` 是唯一书写处，
+ * **#605 起行为数值由运营配置**：数据库是唯一书写处，
  * 管理端「运行时参数」页可改，随 `GET /game-config` 的 `runtimeParams.autoBattle` 段下发，
  * `applyAutoBattleParams` 逐键覆写。
  *
@@ -20,16 +20,34 @@ export const autoBattle = {
   maxTargetDistance: 0,
   /** 自动移动是否使用跑步速度；快照覆写 */
   moveByRun: false,
+  /**
+   * 左键（走）每一步的距离（像素；#1564 快照覆写）：点一下走这么多，
+   * 按住则每走满一步接下一步（方向在步边界切换）。
+   *
+   * 步长与速度分开：步长只管「一步多远」，一步走多久由 `walkSpeed` 决定。
+   */
+  walkStepLength: 0,
+  /** 右键（跑）每一步的距离（像素；#1564）；与走步长独立 */
+  runStepLength: 0,
+  /** 走路速度（像素/秒；#1564）：鼠标左键 / 键盘 / 摇杆 / 自动寻路的走路档共用 */
+  walkSpeed: 0,
+  /** 跑步速度（像素/秒；#1564）：右键 / Shift / 摇杆推满 / 自动寻路的跑步档共用 */
+  runSpeed: 0,
   /** A* 网格单元边长（像素），越小越贴合障碍、搜索越慢；快照覆写 */
   cellSize: 0,
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格，避免自动走位贴墙卡住；快照覆写 */
   clearance: 0,
-  /** NPC 在寻路网格中的占位尺寸（Tiled 点位没有宽高，只能按典型 NPC 体型估算） */
-  npcObstacleSize: new Size(60, 90),
+  /**
+   * 地图点位（NPC **与传送点**，#1545）在寻路网格中的占位盒（#1339：与障碍碰撞盒同形状同位置；#1342 高度收到 60）
+   * 碰撞盒在 `MapObjectSpawner.POINT_COLLIDER_SIZE / POINT_COLLIDER_OFFSET`（100×60、占立绘最下面 60px），
+   * 这里的摊开中心 = 点位 + (0, `npcObstacleOffsetY`)，两边必须一致 —— 否则调试显示的碰撞框
+   * 与 A* 占位是两个形状，「比对」比对出矛盾。键名带 npc 是历史（#1339 先给 NPC 用），别再改回只服务 NPC。
+   */
+  npcObstacleSize: new Size(100, 60),
+  /** NPC 占位盒中心相对点位（脚下）的纵向偏移（引擎 y 向上，正 = 脚下上方，盒占立绘最下面） */
+  npcObstacleOffsetY: 30,
   /** 重新寻路间隔（毫秒）：目标会移动（游走/被击退），路径要定期重算；快照覆写 */
   repathInterval: 0,
-  /** 到达路点的判定半径（像素），进入半径即走向下一个路点；快照覆写 */
-  waypointTolerance: 0,
   /** 卡住检测间隔（毫秒）与该间隔内的最小位移（像素），低于视为卡住；快照覆写 */
   stuckInterval: 0,
   stuckDistance: 0,
@@ -70,10 +88,13 @@ export const autoBattle = {
 export interface AutoBattleTuning {
   maxTargetDistance: number;
   moveByRun: boolean;
+  walkStepLength: number;
+  runStepLength: number;
+  walkSpeed: number;
+  runSpeed: number;
   cellSize: number;
   clearance: number;
   repathInterval: number;
-  waypointTolerance: number;
   stuckInterval: number;
   stuckDistance: number;
   stuckRetryLimit: number;
@@ -106,11 +127,15 @@ export function applyAutoBattleParams(params: Partial<AutoBattleTuning> | undefi
   };
   autoBattle.maxTargetDistance = num(params.maxTargetDistance, autoBattle.maxTargetDistance);
   if (typeof params.moveByRun === "boolean") autoBattle.moveByRun = params.moveByRun;
+  // 走 / 跑步长与速度（#1564）：必须 ≥ 1（步长 0 = 一步都走不完；速度 0 = 迈不动）
+  autoBattle.walkStepLength = rate(params.walkStepLength, autoBattle.walkStepLength);
+  autoBattle.runStepLength = rate(params.runStepLength, autoBattle.runStepLength);
+  autoBattle.walkSpeed = rate(params.walkSpeed, autoBattle.walkSpeed);
+  autoBattle.runSpeed = rate(params.runSpeed, autoBattle.runSpeed);
   // 网格边长与重试次数必须 ≥ 1（0 会让寻路 / 放弃逻辑失去意义）
   autoBattle.cellSize = rate(params.cellSize, autoBattle.cellSize);
   autoBattle.clearance = num(params.clearance, autoBattle.clearance);
   autoBattle.repathInterval = num(params.repathInterval, autoBattle.repathInterval);
-  autoBattle.waypointTolerance = num(params.waypointTolerance, autoBattle.waypointTolerance);
   autoBattle.stuckInterval = num(params.stuckInterval, autoBattle.stuckInterval);
   autoBattle.stuckDistance = num(params.stuckDistance, autoBattle.stuckDistance);
   autoBattle.stuckRetryLimit = rate(params.stuckRetryLimit, autoBattle.stuckRetryLimit);

@@ -1,7 +1,50 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsNumber, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
+import { IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { NpcRow } from "../../../database/rows";
+
+/**
+ * NPC 点击功能取值（#1454 起从「三页入口绑定」扩成「点击动作」）
+ *
+ * 空串 = 不配功能 → 客户端弹默认对话框；其余每个值对应客户端一个现成弹窗，
+ * 点击该 NPC 只开那个窗、不再叠默认对话条（`talk` 型任务进度照旧上报）。
+ *
+ * **不互斥**（#1454）：同一功能可以挂在多个 NPC 上（东西南北各一个传送官是常态），
+ * 写时不再清别的 NPC 的同名绑定。
+ *
+ * 权威映射在 `client/assets/configs/npcClicks.ts`（那边引 UI 链，进不了这里）；
+ * 两端各有 `Record<NonNullable<Npc["feature"]>, ...>` 的类型守点 —— 这里加值后
+ * `gen:api` 一跑，客户端 handler 表与管理端文案表漏补就编译不过。
+ *
+ * `warehouse`（仓库）：#1410 起进 feature 表 —— 仓库是固有行为（没有可配的参数），
+ * 仓库管理员（出厂 9100）绑 `warehouse`，点击开仓库弹窗（再点一次 = 关闭）。
+ */
+export const NPC_FEATURES = [
+  "",
+  "teleport",
+  "mall",
+  "mail",
+  "bag",
+  "worldmap",
+  "achievement",
+  "leaderboard",
+  "quest",
+  "title",
+  "soul",
+  "rank",
+  "party",
+  "social",
+  "settings",
+  "fashion",
+  "titleWardrobe",
+  "soulWardrobe",
+  "attr",
+  "skill",
+  "announcement",
+  "autoRecycle",
+  "autoUse",
+  "warehouse",
+] as const;
 
 /**
  * 管理端看到的一条 NPC 数据（#258 / #603 第七域）
@@ -35,6 +78,12 @@ export class NpcDto {
   @ApiProperty({ description: "精灵纵向偏移（像素，0 = 不偏移）" })
   posY: number;
 
+  @ApiProperty({
+    description: "点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）",
+    enum: NPC_FEATURES,
+  })
+  feature: string;
+
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
@@ -48,6 +97,7 @@ export class NpcDto {
     dto.scaleY = row.scale_y;
     dto.posX = row.pos_x;
     dto.posY = row.pos_y;
+    dto.feature = row.feature;
     dto.updatedAt = row.updated_at;
     return dto;
   }
@@ -74,10 +124,79 @@ const MAX_SCALE = 10;
 const MAX_OFFSET = 4000;
 
 /**
+ * 新建 NPC 入参（#1379：id 手填，保留 0002 / 1001 / 9002 这类分段命名习惯）
+ *
+ * 只有身份与外观必填项；对话 / 入口功能绑定留空，建完走 PATCH 补。
+ * 同名 id 撞车 → 409（`50048`）。id 只限字母数字下划线短横线，避免快照 / 地图 / 前端路由里出现歧义字符。
+ */
+export class CreateNpcDto {
+  @ApiProperty({ description: "NPC id（字母 / 数字 / 下划线 / 短横线，1~32 位；如 9003）" })
+  @IsString({ message: "NPC id 必须是字符串" })
+  @Matches(/^[A-Za-z0-9_-]{1,32}$/, {
+    message: "NPC id 只能由字母、数字、下划线、短横线组成（1~32 位）",
+  })
+  id: string;
+
+  @ApiProperty({ description: "名称", maxLength: 50 })
+  @IsString({ message: "名称必须是字符串" })
+  @MaxLength(50, { message: "名称不能超过 50 字" })
+  label: string;
+
+  @ApiPropertyOptional({ description: "对话文案（缺省空串）", maxLength: 2000 })
+  @IsOptional()
+  @IsString({ message: "对话文案必须是字符串" })
+  @MaxLength(2000, { message: "对话文案不能超过 2000 字" })
+  dialog?: string;
+
+  @ApiPropertyOptional({ description: "素材目录（resources 相对路径；缺省空串 = 不显示）" })
+  @IsOptional()
+  @IsString({ message: "素材目录必须是字符串" })
+  @MaxLength(200, { message: "素材目录不能超过 200 字" })
+  src?: string;
+
+  @ApiPropertyOptional({ description: `横向缩放（${MIN_SCALE}~${MAX_SCALE}，缺省 1）` })
+  @IsOptional()
+  @IsNumber({}, { message: "横向缩放必须是数字" })
+  @Min(MIN_SCALE, { message: `横向缩放不能小于 ${MIN_SCALE}` })
+  @Max(MAX_SCALE, { message: `横向缩放不能大于 ${MAX_SCALE}` })
+  scaleX?: number;
+
+  @ApiPropertyOptional({ description: `纵向缩放（${MIN_SCALE}~${MAX_SCALE}，缺省 1）` })
+  @IsOptional()
+  @IsNumber({}, { message: "纵向缩放必须是数字" })
+  @Min(MIN_SCALE, { message: `纵向缩放不能小于 ${MIN_SCALE}` })
+  @Max(MAX_SCALE, { message: `纵向缩放不能大于 ${MAX_SCALE}` })
+  scaleY?: number;
+
+  @ApiPropertyOptional({ description: `横向偏移（像素，±${MAX_OFFSET}，缺省 0）` })
+  @IsOptional()
+  @IsNumber({}, { message: "横向偏移必须是数字" })
+  @Min(-MAX_OFFSET, { message: `横向偏移不能小于 -${MAX_OFFSET}` })
+  @Max(MAX_OFFSET, { message: `横向偏移不能大于 ${MAX_OFFSET}` })
+  posX?: number;
+
+  @ApiPropertyOptional({ description: `纵向偏移（像素，±${MAX_OFFSET}，缺省 0）` })
+  @IsOptional()
+  @IsNumber({}, { message: "纵向偏移必须是数字" })
+  @Min(-MAX_OFFSET, { message: `纵向偏移不能小于 -${MAX_OFFSET}` })
+  @Max(MAX_OFFSET, { message: `纵向偏移不能大于 ${MAX_OFFSET}` })
+  posY?: number;
+
+  @ApiPropertyOptional({
+    description: "点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）",
+    enum: NPC_FEATURES,
+  })
+  @IsOptional()
+  @IsIn(NPC_FEATURES as unknown as string[], {
+    message: "点击功能取值不在可选范围内（空串 = 默认对话）",
+  })
+  feature?: string;
+}
+
+/**
  * 编辑 NPC 数据入参（**部分更新**）
  *
- * **没有 Create / Delete**：NPC id 被 Tiled 地图对象组引用，清单固定 ——
- * 这是有意不提供的能力，不是漏了（e2e 会固化「POST/DELETE 路由不存在」）。
+ * #1379 起支持手动新建 / 删除；删除有引用检查（地图点位 / 任务），不连带清引用。
  *
  * #603 第七域起外观（src / scale / position）也归这里：运营改完下次进游戏生效
  * （快照整表重建客户端 `npcs`）。要「还原成原尺寸」就传 1 / 0，不需要删列。
@@ -128,4 +247,16 @@ export class UpdateNpcDto {
   @Min(-MAX_OFFSET, { message: `纵向偏移不能小于 -${MAX_OFFSET}` })
   @Max(MAX_OFFSET, { message: `纵向偏移不能大于 ${MAX_OFFSET}` })
   posY?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。" +
+      "同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。",
+    enum: NPC_FEATURES,
+  })
+  @IsOptional()
+  @IsIn(NPC_FEATURES as unknown as string[], {
+    message: "点击功能取值不在可选范围内（空串 = 默认对话）",
+  })
+  feature?: string;
 }

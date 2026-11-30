@@ -20,16 +20,17 @@
  *   1. 静态字面量引用：扫描 client/assets/{configs,ui,types,skills} 的 TS 源码，
  *      所有「一级目录是 resources 顶级目录」的字符串字面量（含 "logo" 特例），
  *      必须命中磁盘上的文件（任一常见扩展名，大小写不敏感）或目录。
- *   2. 展开型引用：路径由模板串在运行时拼接、字面量只在数据表里出现 id 的那几类
- *      （称号 titles/sfx_<id>、详情背景 backgrounds/sfx_<serial>、光柱
- *      effect/light/light_<n>），从配置表的数值字段展开成完整路径逐一核对。
+ *   2. 展开型引用：路径由模板串在运行时拼接、字面量只在配置表里出现 id 的那几类
+ *      （称号 titles.animation、光柱 lightSerials），从配置表展开成完整路径逐一核对。
  *   3. 图集 / 散帧结构对应（磁盘侧自检）：外观树（monster/clothes/weapons）的每个
  *      外观目录 <树>/out/<id> 里必须有至少 1 个 plist 图集；role/<n>、npc/npc_*、
- *      backgrounds/sfx_* 目录里必须有同名 plist（<name>/<name>.plist）。
+ *      backgrounds/sfx_* 目录里必须有同名 plist（<name>/<name>.plist）；
+ *      effect/border、effect/background 下每张 plist 必须有同名 png
+ *      （#1595 起边框 / 背景没有客户端白名单，key 直接拼路径，成对性只能在磁盘侧守）。
  *      #542 起图集与散帧目录同路径（atlas 夹层已移除）；AnimationHelper 的口径是
  *      「图集优先、散帧兜底」，两者全缺 = 该外观整片空白。
- *   4. 服务端快照核对（管理端 / DB 数据层）：#655 起数据只在库里，仓库里那份是
- *      `make config-export` 的投影（server/data/config-sync.sql）。表里带资源路径的
+ *   4. 服务端快照核对（管理端 / DB 数据层）：#655 起数据只在库里，#1520 起仓库里
+ *      连投影都不存（导出走管理端「系统信息」页）。表里带资源路径的
  *      字段（titles.animation、fashions 的 icon/in_res/out_res、monster_presentation.out）
  *      必须同样命中磁盘——客户端 configs 被上面三层守住，这一层守库 / 管理端口径，
  *      资源换版时管理端数据不会悄悄断链。
@@ -44,7 +45,24 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { readRows, readSnapshotText } = require("./lib/snapshot-sql.cjs");
+const { DatabaseSync } = require("node:sqlite");
+
+/** #1518：快照文件已删，展开核对改读当前库；干净 clone 没库就跳过展开核对 */
+function readDbRows() {
+  const dbPath = path.join(ROOT, "server", "data", "olua.db");
+  if (!fs.existsSync(dbPath)) return null;
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    const tables = ["titles", "fashions", "monster_presentation", "equipment_appearance", "equipments", "items", "drugs", "level_scrolls"];
+    const out = {};
+    for (const table of tables) {
+      out[table] = db.prepare(`SELECT * FROM "${table}"`).all();
+    }
+    return out;
+  } finally {
+    db.close();
+  }
+}
 
 const ROOT = path.resolve(__dirname, "..");
 const RES_ROOT = path.join(ROOT, "client", "assets", "resources");
@@ -62,7 +80,7 @@ if (!fs.existsSync(RES_ROOT)) {
 }
 
 /** 常见资源扩展名（大小写不敏感比对；素材包里有 00000.PNG 这类大写扩展名） */
-const EXTS = new Set(["png", "jpg", "jpeg", "plist", "ttf", "fnt", "tmx", "tsx", "json", "mp3", "wav"]);
+const EXTS = new Set(["png", "jpg", "jpeg", "plist", "ttf", "fnt", "tmx", "tsx", "json", "mp3", "wav", "prefab"]);
 
 /** 通用扫描的跳过值：无斜杠（"stand" 这类普通字符串）、引擎类型、代码标识 */
 function looksLikeResourcePath(value) {
@@ -199,40 +217,25 @@ for (const [value, sources] of refs) {
 
 /** 称号：外观路径唯一书写处 = `titles` 表的 `animation` 列（#590 起客户端 title.ts 不再有数据，
  *  #655 起连服务端种子也没有 —— 行在库里）→ `title/<编号>` 平铺图集 */
-const snapshotText = readSnapshotText();
-const snapshotRows = snapshotText
+const dbRows = readDbRows();
+const snapshotRows = dbRows
   ? {
-      titles: readRows(snapshotText, "titles"),
-      fashions: readRows(snapshotText, "fashions"),
-      presentations: readRows(snapshotText, "monster_presentation"),
-      appearances: readRows(snapshotText, "equipment_appearance"),
-      // #777：装备改成按素材目录批量生成（一件一条图标路径），这几张表的 icon 列
-      // 从此是「运营手填得出来、但没有任何编译期报错」的地方 —— 断链的表现是
-      // 装备格 / 材料格 / 药品格一律空白，不报错
-      equipments: readRows(snapshotText, "equipments"),
-      items: readRows(snapshotText, "items"),
-      drugs: readRows(snapshotText, "drugs"),
-      // #787：升级卷轴（图标由运营在管理端填，出厂按卷号指向 item/scroll/level-scroll-N）
-      levelScrolls: readRows(snapshotText, "level_scrolls"),
+      titles: dbRows.titles,
+      fashions: dbRows.fashions,
+      presentations: dbRows.monster_presentation,
+      appearances: dbRows.equipment_appearance,
+      equipments: dbRows.equipments,
+      items: dbRows.items,
+      drugs: dbRows.drugs,
+      levelScrolls: dbRows.level_scrolls,
     }
   : null;
-if (!snapshotRows) failures.push(`展开核对：找不到配置快照 server/data/config-sync.sql（跑一次 make config-export）`);
+if (!snapshotRows) console.log("  · 没有本地数据库，跳过展开型资源核对（客户端静态扫描仍生效）");
 const titleAtlas = (snapshotRows?.titles ?? []).map((row) => String(row.animation ?? "")).filter(Boolean);
-if (!titleAtlas.length) failures.push("展开核对：快照里解析不出称号外观（titles.animation 全空？）");
+if (snapshotRows && !titleAtlas.length) failures.push("展开核对：库里解析不出称号外观（titles.animation 全空？）");
 for (const atlas of titleAtlas) {
   if (resourceExists(atlas)) passed += 1;
   else failures.push(`称号外观断链：${atlas}（titles.animation）`);
-}
-
-/** 详情背景：background.ts 的 detailBackgroundSerials 数组体（编号常多个同行）→ effect/background/bg-<编号> */
-const bgSource = stripComments(fs.readFileSync(path.join(ROOT, "client/assets/configs/background.ts"), "utf8"));
-const bgArray = /detailBackgroundSerials(?::\s*number\[\])?\s*=\s*\[([^\]]+)\]/.exec(bgSource);
-const bgSerials = bgArray ? [...bgArray[1].matchAll(/\b(\d{5})\b/g)].map((m) => Number(m[1])) : [];
-if (!bgSerials.length) failures.push("展开核对：background.ts 里解析不出背景编号（写法变了？）");
-for (const serial of bgSerials) {
-  const atlas = `effect/background/bg-${serial}`;
-  if (resourceExists(atlas)) passed += 1;
-  else failures.push(`详情背景断链：${atlas}（configs/background.ts serial=${serial}）`);
 }
 
 /** 光柱：light.ts 的 lightSerials → effect/light/light-<n>.plist */
@@ -250,6 +253,25 @@ for (const serial of lightSerials) {
 //#endregion
 
 //#region 3. 图集 / 散帧结构对应（磁盘侧自检）
+
+/**
+ * 边框 / 详情背景图集：`effect/border/**`、`effect/background/**` 下每张 plist 必须有同名 png。
+ *
+ * #1595 起客户端没有 `borderSerials` / `detailBackgroundSerials` 白名单 —— key 直接拼
+ * `effect/<家族>/<key>`，加素材不必改代码。于是这条只能反过来守磁盘：图集是 plist + png
+ * 成对使用的，只打进一半时 AnimationHelper 的图集加载会失败，运行时同样是「光效 / 背景消失」。
+ * 「库里配了某个 key、包里到底有没有」由 region 4 的 `APPEARANCE_COLUMN_DIRS` 段点名。
+ */
+let appearanceAtlasPairs = 0;
+for (const family of ["effect/border", "effect/background"]) {
+  for (const file of diskFiles) {
+    if (!file.startsWith(`${family}/`) || !file.endsWith(".plist")) continue;
+    appearanceAtlasPairs += 1;
+    const png = `${file.slice(0, -".plist".length)}.png`;
+    if (diskFiles.has(png)) passed += 1;
+    else failures.push(`图集不完整：${file} 缺同名 png（${png}）`);
+  }
+}
 
 /** 外观树：外观目录 <树>/out/<id> 必须有图集 plist（#542 起图集就在目录里）—— 图集缺 = 外观空白 */
 const OUT_ROOTS = ["monster/out", "equipment/clothes/out", "equipment/weapons/out"];
@@ -301,7 +323,7 @@ for (const tree of ["npc", "effect/background"]) {
 
 //#region 4. 服务端快照核对（管理端 / DB 数据层的资源路径）
 
-// 管理端与 DB 的数据链路：#655 起 data 只在库里，仓库里那份是 `make config-export` 的投影。
+// 管理端与 DB 的数据链路：#655 起 data 只在库里，#1520 起仓库里不再有 config-sync.sql 投影。
 // 表里带资源路径的字段必须与磁盘素材一致，否则资源换版时管理端数据会悄悄断链
 // （客户端 configs 已被上面 1~3 层守住，这一层守服务端 / 库的口径）。
 
@@ -335,8 +357,8 @@ for (const table of ["equipments", "items", "drugs", "levelScrolls"]) {
 // 每行的 out 直接内嵌 key（`monster/out/<id>`），从它取 key 逐一核对磁盘。
 // 表里有行但一条 out 都解析不出来 = 数据不全，必须报红而不是静默跳过。
 const monsterRows = snapshotRows?.presentations ?? [];
-if (monsterRows.length === 0) {
-  failures.push("快照里 monster_presentation 一行都没有（怪物外观无从核对）");
+if (snapshotRows && monsterRows.length === 0) {
+  failures.push("库里 monster_presentation 一行都没有（怪物外观无从核对）");
 }
 for (const row of monsterRows) {
   const out = String(row.out ?? "");
@@ -391,15 +413,14 @@ for (const row of snapshotRows?.appearances ?? []) {
     }
   }
 }
-if (appearanceKeys === 0) failures.push("装备外观：快照里一条 key 都没解析出来（equipment_appearance 全空？）");
+if (snapshotRows && appearanceKeys === 0) failures.push("装备外观：库里一条 key 都没解析出来（equipment_appearance 全空？）");
 
 //#endregion
 
 //#region 汇总
 
-const auditCount = refs.size + titleAtlas.length + bgSerials.length + lightSerials.length;
 console.log(
-  `扫描 ${SCAN_DIRS.length} 个源码目录：静态引用 ${refs.size} · 称号 ${titleAtlas.length} · 详情背景 ${bgSerials.length} · 光柱 ${lightSerials.length} · 装备外观 key ${appearanceKeys}，加磁盘结构核对共 ${passed} 处命中`,
+  `扫描 ${SCAN_DIRS.length} 个源码目录：静态引用 ${refs.size} · 称号 ${titleAtlas.length} · 光柱 ${lightSerials.length} · 边框/背景图集 ${appearanceAtlasPairs} · 装备外观 key ${appearanceKeys}，加磁盘结构核对共 ${passed} 处命中`,
 );
 
 if (failures.length === 0) {

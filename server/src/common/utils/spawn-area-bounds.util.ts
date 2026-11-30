@@ -141,30 +141,50 @@ function round(value: number): number {
 
 //#endregion
 
-//#region 碰撞盒（#676）
+//#region 落点几何（#850 / #1226；原 spawn-density.util，密度曲线已在 #1559 废弃）
 
 /**
- * 矩形是否**整块**落在图外（画面上完全看不到）
+ * 把区域矩形裁进地图范围（#850：越界的区域不再把怪刷到图外）
  *
- * 碰撞盒不做「在图内」判定：每张图的四面围墙本来就画在图外（`x = -64`、宽 8320），
- * 半截在外的矩形是正常数据。但「整块在外」是另一回事 —— 那个盒子对游戏毫无影响，
- * 却会一直躺在列表里，所以要能一眼认出来。
- *
- * 判据是「四条平行线里有一对完全错开」：整个矩形在图左之外、或图右之外、或图上方之外
- * （`bottom >= 0`，y 轴向上所以顶边是 0）、或图下方之外（`top <= -H`）。
- * 这与 `spawnAreaOverflow` 的四个数同源，只是这里要的是布尔而不是越界量。
- *
- * ⚠️ 两条 y 判据的**方向**最容易写反：图占的是 `y ∈ [-H, 0]`，所以
- * 「在图上方的外面」是 `bottom >= 0`（不是 `top <= 0`），
- * 「在图下方的外面」是 `top <= -H`（不是 `bottom >= -H`）。
- * 写反的后果不是报错，是**几乎所有盒子都被标成在图外**（0 号图 99 个里标 97 个）。
+ * 返回 null = 整块在图外（调用方退回原区域取点再 `clampPointToMap`，不让这区消失）。
+ * 用「区域 ∩ 地图」而不是「把每只怪钳到边界上」：后者会把一整区的怪摞在图边一条线上，
+ * 看着比刷在图外更怪。
  */
-export function rectFullyOutside(rect: SpawnAreaRect, map: MapPixelRect): boolean {
-  const left = rect.cx - rect.w / 2;
-  const right = rect.cx + rect.w / 2;
-  const top = rect.cy + rect.h / 2;
-  const bottom = rect.cy - rect.h / 2;
-  return right <= 0 || left >= map.width || bottom >= 0 || top <= -map.height;
+export function clampRectToMap(area: SpawnAreaRect, map: MapPixelRect): SpawnAreaRect | null {
+  const left = Math.max(0, area.cx - area.w / 2);
+  const right = Math.min(map.width, area.cx + area.w / 2);
+  const bottom = Math.max(-map.height, area.cy - area.h / 2);
+  const top = Math.min(0, area.cy + area.h / 2);
+  if (right <= left || top <= bottom) return null;
+  return { cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: top - bottom };
 }
+
+/**
+ * 把一个落点钳进地图范围（#850 的最后一道保险）
+ *
+ * 区域整个在图外、或区域是零面积的「点状区」时，`clampRectToMap` 给不出可用矩形，
+ * 这里保证**落点**仍然在图内：宁可让这一区贴着图边站，也不让它凭空消失。
+ */
+export function clampPointToMap(point: { x: number; y: number }, map: MapPixelRect): { x: number; y: number } {
+  return {
+    x: Math.min(Math.max(point.x, 0), map.width),
+    y: Math.min(Math.max(point.y, -map.height), 0),
+  };
+}
+
+/** 一个点落在哪个刷怪区里（老档反查归属用；重叠时取先建的那个 —— 与播种顺序一致） */
+export function findAreaAt<T extends SpawnAreaRect>(areas: T[], x: number, y: number): T | null {
+  for (const area of areas) {
+    if (x >= area.cx - area.w / 2 && x <= area.cx + area.w / 2 && y >= area.cy - area.h / 2 && y <= area.cy + area.h / 2) {
+      return area;
+    }
+  }
+  return null;
+}
+
+//#endregion
+
+//#region 碰撞盒（#676）
+
 
 //#endregion

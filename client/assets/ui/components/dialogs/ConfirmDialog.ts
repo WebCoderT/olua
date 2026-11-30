@@ -1,4 +1,4 @@
-import { EventTouch, Graphics, Label, Node, Size, UITransform } from "cc";
+import { EventTouch, Graphics, instantiate, Label, Node, Size, UITransform } from "cc";
 import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { confirmDialogLayout } from "../../../configs/hudLayout";
@@ -7,6 +7,7 @@ import { buttonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { designResolution } from "../../utils/layout/ScreenLayout";
+import ConfirmDialogBody from "./ConfirmDialogBody";
 
 /** 确认框的文案与回调（文案由使用方从 configs/texts 取，见 BagDialog 的拖出销毁） */
 export interface ConfirmDialogOptions {
@@ -38,6 +39,13 @@ export interface ConfirmDialogOptions {
  * 全屏尺寸 = 设计分辨率（见 ScreenLayout.designResolution）：本作只有一个分辨率，遮罩正好盖满屏幕。
  *
  * 点遮罩空白处**不做任何事**：销毁类操作必须明确选择，别让「随手点一下」被当成取消/确定。
+ *
+ * ## prefab 化（#1578）
+ * 界面本体是 `ui/prefabs/dialogs/ConfirmDialog.prefab`（遮罩 / 底板 / 眉题 / 标题 / 金线 /
+ * 关闭键 / 正文 / 双按钮），由场景的 `confirmDialogPrefab` 字段静态注入
+ * （游戏内由 `Game.start` 注入，选角页由 `RoleSelector.start` 注入）。
+ * 本类只剩「全屏节点 + 输入归属 + 回调」，几何与配色全在 prefab（编辑器里可改）。
+ * 未注入或 @property 引用不全时退回 `buildLegacy` 的代码工厂 —— 确认框不能打不开。
  */
 export default class ConfirmDialog extends Node {
   /** 点「确定」的回调（构造时注入，见 ConfirmDialogOptions） */
@@ -51,9 +59,52 @@ export default class ConfirmDialog extends Node {
     super(layout.name);
     this.handleConfirm = options.onConfirm;
     this.handleCancel = options.onCancel;
-    // 全屏遮罩：覆盖整个屏幕（黑色半透明，兼作下层点击的拦截层）
+    // 全屏尺寸 = 设计分辨率：遮罩覆盖整个屏幕，兼作下层点击的拦截层
     const screenSize = designResolution;
     this.addComponent(UITransform).setContentSize(screenSize.width, screenSize.height);
+    if (!this.mountPrefab(options)) this.buildLegacy(options);
+    this.setupInputOwnership();
+  }
+
+  /**
+   * prefab 路径：实例化本体、写文案、绑三枚键
+   *
+   * @returns true = 走成了；false = 未注入 / 引用不全（调用方退回旧工厂）
+   */
+  private mountPrefab(options: ConfirmDialogOptions): boolean {
+    const prefab = ConfirmDialogBody.getPrefab();
+    if (!prefab) {
+      console.warn("[confirm-dialog] ConfirmDialog.prefab 未注入：请确认场景的 confirmDialogPrefab 字段已绑定，本次按旧工厂绘制");
+      return false;
+    }
+    const root = instantiate(prefab);
+    const view = root.getComponent(ConfirmDialogBody);
+    if (!view || !view.isComplete()) {
+      console.warn("[confirm-dialog] ConfirmDialog.prefab 引用不全：请检查 ConfirmDialogBody 的 @property，本次按旧工厂绘制");
+      root.destroy();
+      return false;
+    }
+    root.name = `${confirmDialogLayout.name}_body`;
+    this.addChild(root);
+    view.setTexts({
+      eyebrow: confirmDialogLayout.eyebrow,
+      title: options.title,
+      message: options.message,
+      confirm: options.confirmText,
+      cancel: options.cancelText,
+    });
+    // 关闭键与「取消」同义：点哪个都不动数据
+    view.closeButton!.onTap(() => this.finish(this.handleCancel), this);
+    view.confirmButton!.onTap(() => this.finish(this.handleConfirm), this);
+    view.cancelButton!.onTap(() => this.finish(this.handleCancel), this);
+    return true;
+  }
+
+  /** 旧路径：代码手拼遮罩 / 面板 / 文案 / 三枚键（prefab 缺失时的降级，行为与改造前一致） */
+  private buildLegacy(options: ConfirmDialogOptions) {
+    const layout = confirmDialogLayout;
+    // 全屏遮罩：覆盖整个屏幕（黑色半透明，兼作下层点击的拦截层）
+    const screenSize = designResolution;
     const mask = new Node("confirm_mask");
     const graphics = mask.addComponent(Graphics);
     graphics.fillColor = layout.maskColor;
@@ -85,10 +136,9 @@ export default class ConfirmDialog extends Node {
     cancelButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleCancel), this);
     panel.addChild(confirmButton);
     panel.addChild(cancelButton);
-    this.setupInputOwnership();
   }
 
-  /** 正文（宽度固定、高度按内容自适应：文案带物品名与数量，长度不定） */
+  /** 正文（旧路径：宽度固定、高度按内容自适应 —— prefab 里这两个口径写在 Label 上） */
   private createMessage(text: string) {
     const layout = confirmDialogLayout.message;
     const node = UiHelper.createLabel(layout.name, text, layout.color, layout.fontSize, layout.position, new Size(layout.width, 0));

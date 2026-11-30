@@ -909,11 +909,6 @@ const EXPECTED_CONFIG_KEYS = [
   "MAIL_QUEUE_MAX_ROWS",
   // 群发批大小（#438）：行为验证在 e2e-game-mail-broadcast 里做，这里只守白名单
   "GAME_MAIL_BROADCAST_BATCH_SIZE",
-  // 自动备份（启停与产出的验证在 test/backup.cjs 里单独做，这里只守白名单）
-  "BACKUP_INTERVAL_HOURS",
-  "BACKUP_KEEP_COUNT",
-  "BACKUP_RETENTION_DAYS",
-  "BACKUP_DIR",
   // 实时通道（票据一次性 / 心跳 / 优雅关闭的行为验证在 test/e2e-realtime.cjs 里单独做）
   "REALTIME_TICKET_TTL_MS",
   "REALTIME_HEARTBEAT_MS",
@@ -966,7 +961,7 @@ async function runSystemSuite(server, tokens) {
   // —— 每张表都必须归类（`scripts/lib/config-tables.cjs` 的两份清单）——
   // 漏登记是**静默失效**：配置表漏了 → 别人同步过来少一张，界面像「没配数据」；
   // 运行时表误加 → 账号密码哈希跟着 git 走，发出去就收不回。
-  // 那份文件里的 `assertAllClassified()` 只在 `make config-export` 时才跑，
+  // 那份文件里的 `assertAllClassified()` 只在导出配置快照（管理端「系统信息」）时才跑，
   // 这里补一道常驻守点（`zone_world_meta` 就是这么漏掉的：#961 建了表、清单没跟上，
   // 谁去导配置谁当场炸）。
   const { CONFIG_TABLES, RUNTIME_TABLES } = require(path.join(SERVER_DIR, "scripts", "lib", "config-tables.cjs"));
@@ -982,13 +977,8 @@ async function runSystemSuite(server, tokens) {
     "清单里没有库里不存在的表（改名 / 删表后要同步删清单）",
   );
 
-  // —— 自动备份：这台是内存库，**必须**是关着的（没有文件可备份）——
-  // 开关语义与.backup.enabled 真正的启停 / 产出 / 失败可见由 test/backup.cjs 包圆，
-  // 这里只盯着「不该跑的时候别跑」：内存库还去拉 VACUUM INTO 会每 tick 失败一次。
-  checkEqual(info.backup.enabled, false, "内存库没有文件可备份 → 自动备份关闭");
-  check(info.backup.reason.includes(":memory:"), "关着的原因如实说明（是内存库，不是开关没配）");
-  checkEqual(info.backup.lastAttemptAt, null, "关着的时候一次都没尝试过（不是试了又失败）");
-  checkEqual(info.backup.dir, null, "内存库没有备份目录");
+  // 自动备份整条链路已随 #1520 删除（BACKUP_* 配置、service / scheduler、系统页卡片、backup.cjs），
+  // 系统信息里不再有 backup 段 —— 这里也不该再去断言它。
 
   // —— 配置快照：白名单 ——
   const keys = info.config.map((item) => item.key);

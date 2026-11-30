@@ -5,7 +5,7 @@ import { hasPermission } from "../../store/session";
 import { toastSuccess } from "../../store/toast";
 import { Modal } from "../Modal";
 import { anyPickerOpen } from "../pickerStack";
-import { Button, Field, Select, Spinner } from "../ui";
+import { Button, Field, Notice, Select, Spinner } from "../ui";
 import {
   EntriesEditor,
   EntriesPreview,
@@ -53,6 +53,12 @@ export function MonsterDropDialog({
   /** 掉落整体强制绑定（#789）：这只怪掉出来的东西一律绑定角色 */
   const [bindDrops, setBindDrops] = useState(false);
   const [tables, setTables] = useState<DropTable[]>([]);
+  /** 表清单加载失败（#1551）：空下拉有两种原因 —— 没建过表 / 清单没拉到，必须让人分得清 */
+  const [tablesError, setTablesError] = useState(false);
+  /** 这只怪的掉落读不出来：拿不到当前态时保存会整份覆盖，所以禁用保存 */
+  const [detailError, setDetailError] = useState(false);
+  /** 点「重试」时 +1，驱动下面的 effect 重跑 */
+  const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -61,11 +67,25 @@ export function MonsterDropDialog({
     let alive = true;
     setLoading(true);
     setSaving(false);
+    setTablesError(false);
+    setDetailError(false);
     void (async () => {
-      try {
-        const [detail, tableList] = await Promise.all([dropApi.getMonsterDrop(monsterKey), dropApi.listTables()]);
-        if (!alive) return;
-        setTables(tableList.list);
+      // 两个请求**互不连坐**（#1551）：早先用 Promise.all，这只怪的配置一 404 就把整份表清单
+      // 一起丢掉 —— 弹窗看起来正常打开，点「引用具名表」却是空下拉，像是「选不到已建好的表」。
+      const [detailResult, tableResult] = await Promise.allSettled([
+        dropApi.getMonsterDrop(monsterKey),
+        dropApi.listTables(),
+      ]);
+      if (!alive) return;
+      if (tableResult.status === "fulfilled") {
+        setTables(tableResult.value.list);
+      } else {
+        setTablesError(true);
+      }
+      if (detailResult.status !== "fulfilled") {
+        setDetailError(true);
+      } else {
+        const detail = detailResult.value;
         setBindDrops(detail.bindDrops === true);
         if (detail.source === "table") {
           setMode("table");
@@ -82,16 +102,13 @@ export function MonsterDropDialog({
         }
         const rows = entriesOf(detail.entries);
         setDrafts(rows.length > 0 ? rows : [emptyEntryDraft()]);
-      } catch {
-        /* 错误已由请求层统一提示；弹窗保持上次的状态，用户可关掉重开 */
-      } finally {
-        if (alive) setLoading(false);
       }
+      setLoading(false);
     })();
     return () => {
       alive = false;
     };
-  }, [monsterKey]);
+  }, [monsterKey, reloadToken]);
 
   if (!monsterKey) return null;
 
@@ -100,7 +117,13 @@ export function MonsterDropDialog({
   const inlineValid = picksValue !== undefined && drafts.length > 0 && drafts.every((row) => row.goodId.trim()) && errors.length === 0;
   /** 引用具名表时 picks 留空合法（= 用表自己的件数） */
   const tableValid = tableId !== "" && (picks.min.trim() === "" || picksValue !== undefined);
-  const canSubmit = !loading && !saving && canWrite && (mode === "none" || (mode === "inline" ? inlineValid : tableValid));
+  const canSubmit =
+    !loading &&
+    !saving &&
+    canWrite &&
+    /* 读不出当前态时不许存：body 是整份替换，保存上去等于把这只怪的配置覆盖掉（#1551） */
+    !detailError &&
+    (mode === "none" || (mode === "inline" ? inlineValid : tableValid && !tablesError));
   const selectedTable = tables.find((table) => table.id === tableId);
 
   const submit = async () => {
@@ -153,6 +176,14 @@ export function MonsterDropDialog({
         </div>
       ) : (
         <>
+          {detailError ? (
+            <Notice tone="ember" title="这只怪的掉落读不出来">
+              暂时不能保存 —— 保存是整份替换，拿不到当前配置就会把它覆盖成空。
+              <Button variant="outline" className="ml-2 px-2.5 py-1 text-xs" onClick={() => setReloadToken((n) => n + 1)}>
+                重试
+              </Button>
+            </Notice>
+          ) : null}
           <div className="flex flex-wrap items-center gap-2">
             {(
               [
@@ -179,6 +210,14 @@ export function MonsterDropDialog({
 
           {mode === "table" ? (
             <div className="flex flex-col gap-3">
+              {tablesError ? (
+                <Notice tone="warn" title="具名掉落表清单没加载出来">
+                  下拉里一张表都不会有 —— 这不代表你没有建过表。
+                  <Button variant="outline" className="ml-2 px-2.5 py-1 text-xs" onClick={() => setReloadToken((n) => n + 1)}>
+                    重新加载清单
+                  </Button>
+                </Notice>
+              ) : null}
               <div className="flex flex-wrap items-end gap-4">
                 <Field label="具名掉落表" hint="改这张表会影响所有引用它的怪">
                   <Select value={tableId} onChange={(event) => setTableId(event.target.value)}>
@@ -223,7 +262,7 @@ export function MonsterDropDialog({
               当前角色没有「修改养成配置」权限，只能看不能存。
             </p>
           ) : null}
-          {mode === "table" && tableId === "" ? (
+          {mode === "table" && tableId === "" && !tablesError ? (
             <p className="rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">引用具名表要先选一张表。</p>
           ) : null}
           {picksValue === undefined && (mode === "inline" || (mode === "table" && picks.min.trim() !== "")) ? (

@@ -2,7 +2,7 @@ import { sys } from "cc";
 import RoleSync from "../../utils/net/RoleSync";
 import Session from "../../utils/net/Session";
 import { Role } from "../../../entities/Role";
-import { initialShortcutKeys, bagRow, bagCol } from "../../../configs/role";
+import { initialShortcutKeys, bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import { BagCell, EQUIPMENT_TYPE, getGoodCount, Goods } from "../../../types/good";
 import { NeedSetShortcutKeyConfig } from "../../../types/role";
 import MpHelper from "../../utils/battle/MpHelper";
@@ -270,6 +270,8 @@ export default class RoleCache {
     // 背包尺寸对齐当前配置：旧存档的行/列数可能不是 bagRow × bagCol —— 尺寸不符时整理与拖动会按存档尺寸铺回，
     // 而界面格子是按当前配置生成的，两边对不上就会出现「物品铺进界面没有的格子」（见 configs/items.normalizeBagGrid）
     role.bag = normalizeBagGrid(role.bag, bagRow, bagCol);
+    // 仓库尺寸对齐（#1410）：同一条口径 —— 服务端也按「内容取库里、尺寸取客户端」适配仓库（存档同步链路）
+    role.warehouse = normalizeBagGrid(role.warehouse, warehouseRow, warehouseCol);
     const saved: NeedSetShortcutKeyConfig[] = Array.isArray(role.shortcutKeys) ? role.shortcutKeys : [];
     role.shortcutKeys = initialShortcutKeys.map((config) => {
       const exist = saved.find((i) => i.key === config.key);
@@ -282,6 +284,13 @@ export default class RoleCache {
     if (typeof role.title !== "number") role.title = 0;
     // 军衔阶数：旧存档缺失补 0（未授衔）
     if (typeof role.rank !== "number") role.rank = 0;
+    // 成长线双槽位（#1406）：老档缺键按回落规则兜底（与服务端 role-growth-wear 同一套口径）——
+    // title 系回落进度；战魂佩戴槽回落旧的 soulShow 勾选语义（true = 佩戴当前阶），
+    // 战魂生效槽回落进度。服务端写档后会写实这 4 个键，回落只发生在老档第一次进游戏之前
+    if (typeof role.titleWorn !== "number") role.titleWorn = role.title;
+    if (typeof role.titleEffective !== "number") role.titleEffective = role.title;
+    if (typeof role.soulWorn !== "number") role.soulWorn = role.soulShow ? role.soulOfWar : 0;
+    if (typeof role.soulEffective !== "number") role.soulEffective = role.soulOfWar;
     // 时装（#377）：旧存档里的 fashionCloth 是历史遗留的数字（从没有人写过），
     // 或者干脆没有这个字段 —— 一律按「没穿」处理；不是字符串或不在配置表里也按没穿
     const fashion = role.fashionCloth as unknown;

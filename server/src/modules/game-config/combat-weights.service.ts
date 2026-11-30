@@ -19,7 +19,7 @@ import { CombatWeightsDto, CombatWeightsResponseDto, UpdateCombatWeightsDto } fr
  * 3. **管理端**：`get()`，改完立刻回读。
  *
  * ## 键集从库里来，不是从代码里来
- * #655 之前键集与出厂值都在 `config-sync.sql`，于是「加一项权重」= 改代码 + 重生成。
+ * #655 之前键集与出厂值都在配置快照，于是「加一项权重」= 改代码 + 重生成。
  * 现在**行就是键集**：表里有哪几行，战力就算哪几项；运营删掉一行就等于这一项不计入
  * （这也是「七项全为 0 直接拒」这条校验存在的理由）。
  *
@@ -32,7 +32,7 @@ export class CombatWeightsService implements OnApplicationBootstrap {
 
   constructor(private readonly repository: CombatWeightsRepository) {}
 
-  /** 启动时装进结算层（快照与配置服务的 seed 已由 `config-sync.sql` 首启灌好） */
+  /** 启动时装进结算层（表与 seed 已由启动迁移建好；出厂行由导入的配置快照带进来） */
   onApplicationBootstrap(): void {
     this.apply();
   }
@@ -98,7 +98,7 @@ export class CombatWeightsService implements OnApplicationBootstrap {
     const rows = this.repository.listAll();
     if (rows.length === 0) {
       // 空表 = 出厂快照没灌进来。战力会全为 0，地图门槛随之失效 —— 必须喊出来
-      this.logger.warn("combat_weights 表为空：战力权重全按 0 计算（跑 make config-import 恢复出厂值）");
+      this.logger.warn("combat_weights 表为空：战力权重全按 0 计算（到管理端导入配置快照）");
     }
     applyCombatWeights(rows.map((row) => ({ key: row.key, value: Number(row.weight) })));
   }
