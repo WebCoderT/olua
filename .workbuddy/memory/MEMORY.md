@@ -37,6 +37,7 @@
 - 跨进程指令一律落表 + 轮询；管理端不直接改内存、不 DELETE 投影表。
 - **地图碰撞只认 tile 格子**（#1570，作废 #1190 点绘）：管理端刷格子，保存现算多边形走 `collisions/batch` 的 `replace`（服务端零改动）；**格子索引允许为负**；改纯函数必跑 `make admin-test`。
 - **启动一行都不写**（#1604 推翻 #1588/#1600）：启动不补行、不清理、不写 `*_seeded` marker；配置唯一来源是运营录入/导入。**空表不是 bug**（`equipment_meta` 0 档 / `equipment_slots` 0 部位 / `growth_scalars` 0 键 / 等级曲线只走快照导入）。**运行时也不回落出厂值**（空权重只出 `p0s0`、`effectiveAssignments` 不回落）。缺行时纯 `UPDATE ... WHERE id = 1` 影响 0 行**不报错**（接口 200 / 刷新回退）→ 写侧一律 upsert。底图路径 `ui/slot/<key>`。
+- **配置快照跨机导入报「xxx 与文件不一致」先查物理列序**：`config-sql.compare()` 比的是按 `pragma` 列序导出的文本，本地后加列（ALTER 追加在末尾）与线上建表列序不同就误报；**事务已 COMMIT、数据是对的**，用「列名归一化 + 行集合 hash」自证，别回滚重跑。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries`（type-only import 也计数）· `audit-admin-ui`（七条，改守点必须反证）。
 
 ## 客户端 prefab 与引擎坑（展开 → `skills/olua-client`「五之十一」）
