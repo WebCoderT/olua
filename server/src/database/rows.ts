@@ -1602,20 +1602,20 @@ export interface GuideSettingsRow {
  *
  * 四组映射各存一列 JSON 数组（前后缀→边框 / 前后缀→详情背景 / 特殊装备→边框 / 特殊装备→详情背景），
  * 外加两边各自的**实体注册表**（#714：边框 / 背景清单本体，棋盘与自定义表只引用 key）。
- * 出厂值来自服务常量（seed `INSERT OR IGNORE`），缺行由 service 在启动时补上。
+ * **库里的数据是唯一事实来源**（#1605）：空列 = 这半边还没配，启动不补行、读接口不回落出厂映射。
  */
 export interface EquipmentAppearanceRow {
   /** 恒为 1（单行表） */
   id: number;
-  /** `AppearanceAssignmentSeed[]` 的 JSON（`prefix` / `suffix` / `key`，15 条） */
+  /** `{ prefix, suffix, key }[]` 的 JSON（空数组 = 这半边还没配） */
   borders: string;
-  /** 同上，指向详情背景 key（15 条） */
+  /** 同上，指向详情背景 key */
   backgrounds: string;
-  /** `CustomAppearanceSeed[]` 的 JSON（`equipment` / `key`） */
+  /** `{ equipment, key }[]` 的 JSON（空数组 = 没有特殊装备绑定） */
   custom_borders: string;
   /** 同上，指向详情背景 key */
   custom_backgrounds: string;
-  /** 边框条目数组的 JSON（每条 `key` / `effect?`）：边框清单本体（#714；出厂空，读取时自动并入被引用的 key） */
+  /** 边框条目数组的 JSON（每条 `key` / `effect?` / `name?` / `group?`）：边框清单本体（#714；读取时并入被引用的 key） */
   border_items: string;
   /** 同上：详情背景清单本体 */
   background_items: string;

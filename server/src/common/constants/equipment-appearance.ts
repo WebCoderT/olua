@@ -1,5 +1,5 @@
 /**
- * 装备外观（边框 + 详情背景）的 key 口径、出厂值与取值范围（**唯一书写处**）
+ * 装备外观（边框 + 详情背景）的 key 口径与取值范围（**唯一书写处**）
  *
  * ## 管的是什么
  *
@@ -10,13 +10,12 @@
  * 一一对应的守卫）。服务端只存 key 字符串 —— 与音效「路径入库」同一取向：
  * 运营换个组合不用重打客户端包，只要新 key 指向的素材在资源包里。
  *
- * ## 出厂值为什么是常量（而不是配置快照里手写）
+ * ## 没有出厂映射（#1605）
  *
- * 与音效 `AUDIO_DEFAULTS` 同一取向：15 组合的映射跟着客户端的能力走
- * （前缀 5 档 × 后缀 3 档），启动 seed 按 `INSERT OR IGNORE` 补行（幂等，
- * 运营改过的整份配置不会被重启盖回来）。配置快照里的那份是新库
- * 快照导出的同一份数据（管理端从库里导出）—— 两处同源，改默认值
- * **改这里**，再在管理端导出一次配置快照。
+ * 这里**不再有** `border-30135…` / `bg-16000…` 那组出厂映射常量：库里的数据是
+ * 唯一事实来源，空表就是「这半边还没配」，启动不补行、读接口不回落。
+ * 以前那套回落是为了让新库开箱有光效，代价是运营把清单 / 棋盘清空后重启又
+ * 冒出 15 条看不懂的编号 —— 与「配置只由人导入导出」的方向冲突，已删除。
  */
 
 /** 装备前缀档数（0~4：普通的 → 超神的；数值即 `EQUIPMENT_PREFIX` 枚举值，枚举在客户端）。**出厂值** —— 运营可在管理端增删档位（#697），运行时档数以 equipment_meta 文案长度为准 */
@@ -93,67 +92,6 @@ export const EQUIPMENT_APPEARANCE_LIMITS = {
   /** 清单条目分组名（#718）的最大长度：按素材系列 / 品质系列归组过滤用 */
   groupMaxLength: 32,
 } as const;
-
-/** 一条「前缀 × 后缀 → 边框 / 背景 key」的出厂映射 */
-export interface AppearanceAssignmentSeed {
-  /** 装备前缀（0~4） */
-  prefix: number;
-  /** 装备后缀（0~2） */
-  suffix: number;
-  /** 边框 / 背景 key */
-  key: string;
-}
-
-/** 一条「特殊装备 → 边框 / 背景 key」的出厂映射 */
-export interface CustomAppearanceSeed {
-  /** 物品 id（变体 id 或基础件 key） */
-  equipment: string;
-  /** 边框 / 背景 key */
-  key: string;
-}
-
-
-/** 装备外观的整份出厂值 */
-export interface EquipmentAppearanceSeed {
-  /** 前后缀组合 → 边框（15 条，恰好全覆盖） */
-  borders: AppearanceAssignmentSeed[];
-  /** 前后缀组合 → 详情背景（15 条，恰好全覆盖） */
-  backgrounds: AppearanceAssignmentSeed[];
-  /** 特殊装备 → 边框（出厂为空，留给运营） */
-  customBorders: CustomAppearanceSeed[];
-  /** 特殊装备 → 详情背景（出厂为空，留给运营） */
-  customBackgrounds: CustomAppearanceSeed[];
-}
-
-/**
- * 出厂映射（按档数展开，#697 起参数化）
- *
- * 沿用客户端 2026-11 之前的口径：**先按后缀分档、档内按前缀递增**，依次取边框
- * （border-30135 起，#1322：起始家族 91×104 厚框 30123~30134 已整体下线）与背景
- * （bg-16000 起）—— 后缀越强整体越靠后，档内前缀越强越靠后。
- *
- * 档数扩到出厂值之外时公式照样外推（编号顺延）——新编号多半在资源包里没有图集
- * （客户端按 key 拼路径、不会因为「不认识」而丢弃条目，只是加载失败不显示），
- * 运营在「装备外观」页把真实素材 key 填上即可。
- */
-export function buildAppearanceDefaults(prefixCount: number, suffixCount: number): EquipmentAppearanceSeed {
-  const borders: AppearanceAssignmentSeed[] = [];
-  const backgrounds: AppearanceAssignmentSeed[] = [];
-  for (let suffix = 0; suffix < suffixCount; suffix++) {
-    for (let prefix = 0; prefix < prefixCount; prefix++) {
-      const slot = suffix * prefixCount + prefix;
-      borders.push({ prefix, suffix, key: `border-${30135 + slot}` });
-      backgrounds.push({ prefix, suffix, key: `bg-${16000 + slot}` });
-    }
-  }
-  return { borders, backgrounds, customBorders: [], customBackgrounds: [] };
-}
-
-/** 出厂值（模块加载时算一次；档数可在管理端扩，扩出来的组合按上面的公式回落） */
-export const EQUIPMENT_APPEARANCE_DEFAULTS: EquipmentAppearanceSeed = buildAppearanceDefaults(
-  EQUIPMENT_PREFIX_MAX + 1,
-  EQUIPMENT_SUFFIX_MAX + 1,
-);
 
 /** 校验并归一化一个边框 / 背景 key，返回**人话**错误（null = 合法） */
 export function appearanceKeyProblem(rawKey: string, kind: "border" | "background"): string | null {

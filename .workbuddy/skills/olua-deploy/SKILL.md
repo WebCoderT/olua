@@ -52,7 +52,7 @@ compose 里有**五个服务**，但对外只有一个 80（管理端容器当�
   `OLUA_GAME_DOMAIN`）：**换域名改 `deploy.env` 重发，不用重建镜像**。模板与 compose 的两处耦合
   （服务名、`/api/` 前缀）由 `tools/audit-deploy.cjs` 替你对齐 —— 改任何一边都要两边一起改。
 - **`/game-resources/`**：管理端把 game 容器的 `/resources/` 反代出去，图片选择器 / 装备对齐 / 音效清单
-  的生产数据源就在这。服务端「边框 / 背景从文件夹同步」读的是同一份（compose 挂 `./game/resources` 只读）。
+  的生产数据源就在这。服务端「边框 / 背景新增」扫盘读的是同一份（compose 挂 `./game/resources` 只读）。
 - **HTTPS 是可选的一层**（#742，`deploy.env` 里 `OLUA_TLS=on`）：最前面加 `edge` 容器（nginx）
   独占宿主机 `:80`/`:443`，终止 TLS 后把同一个 Host 转给 `admin:80`（三站分流一行不改），
   `certbot` 容器每 12 小时续期。打开后 `deploy.sh` 会自动写 `COMPOSE_PROFILES=tls` 并把 admin

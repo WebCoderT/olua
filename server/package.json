@@ -48,6 +48,7 @@
     "test:e2e:spawn-refresh": "node --disable-warning=ExperimentalWarning test/e2e-spawn-refresh.cjs",
     "test:e2e:map-collision": "node --disable-warning=ExperimentalWarning test/e2e-map-collision.cjs",
     "test:e2e:equipment-slots": "node --disable-warning=ExperimentalWarning test/e2e-equipment-slots.cjs",
+    "test:e2e:equipment-appearance": "node --disable-warning=ExperimentalWarning test/e2e-equipment-appearance.cjs",
     "test:e2e:map-teleport": "node --disable-warning=ExperimentalWarning test/e2e-map-teleport-pair.cjs"
   },
   "dependencies": {
