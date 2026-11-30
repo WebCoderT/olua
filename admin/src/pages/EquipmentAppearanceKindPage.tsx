@@ -7,7 +7,7 @@ import { appearanceOptions } from "../components/entity/catalog";
 import { AppearanceEffectWorkbench, DEFAULT_EFFECT, describeEffect, isDefaultEffect } from "../components/AppearanceEffectWorkbench";
 import type { AppearanceEffectValue } from "../components/AppearanceEffectWorkbench";
 import { Modal } from "../components/Modal";
-import { Badge, Button, Card, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Badge, Button, Card, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { PageHeader } from "../components/PageHeader";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
@@ -22,6 +22,13 @@ import { toastSuccess } from "../store/toast";
  *
  * 保存仍是**整边替换**（items + assignments + customs 一起提交）：assignments
  * 原样透传（棋盘归「前后缀管理」页），customs 在本页编辑。
+ *
+ * ## 新增（#1590）
+ * 老「添加一项」是把一个空行**追加到清单末尾**，而表格分页每页 20 条 —— 72 条边框时新行
+ * 落在第 4 页，用户停在第 1 页看不到任何变化（只有顶部冒一句「第 73 条没有填 key」），
+ * 而且 key 就是素材文件名，手填必错。现在改成弹窗：扫盘结果里只列**清单里还没有**的 key，
+ * 选中即预览；确认后**插到清单最前**、清掉过滤词与分组、回第 1 页并高亮 —— 立刻看得见。
+ * 清单上限 100 条（与服务端 `itemMax` 同口径）。
  *
  * ## 从文件夹同步（#716）
  * 清单条目远少于磁盘素材（边框 84 组、背景 40 组），而且素材以后还会持续增删 ——
@@ -81,7 +88,7 @@ const BORDER_CONFIG: KindConfig = {
     <>
       背包格子与身上装备槽的物品图标上那圈品质光效框。这里是**边框清单本体**：新增 / 删除边框、调显示效果都在表格里；
       哪个前后缀品质用哪个在「前后缀管理」页的棋盘里引用，特殊装备的单独绑定在本页下方。
-      素材增删了别手填 —— 点「从文件夹同步」按磁盘素材整批更新。
+      新素材点「新增边框」从素材里挑，或「从文件夹同步」按磁盘素材整批更新。
       {updatedAt ? <span className="ml-1 text-ink-5">上次修改：{formatTime(updatedAt)}</span> : null}
     </>
   ),
@@ -106,7 +113,7 @@ const BACKGROUND_CONFIG: KindConfig = {
     <>
       物品详情弹窗的品质背景动画。这里是**背景清单本体**：新增 / 删除背景、调显示效果都在表格里；
       哪个前后缀品质用哪个在「前后缀管理」页的棋盘里引用，特殊装备的单独绑定在本页下方。
-      素材增删了别手填 —— 点「从文件夹同步」按磁盘素材整批更新。
+      新素材点「新增背景」从素材里挑，或「从文件夹同步」按磁盘素材整批更新。
       {updatedAt ? <span className="ml-1 text-ink-5">上次修改：{formatTime(updatedAt)}</span> : null}
     </>
   ),
@@ -127,6 +134,9 @@ const BACKGROUND_CONFIG: KindConfig = {
 
 /** 清单表格每页条数（#718 客户端分页：20 条一屏，翻页比滚动省眼） */
 const PAGE_SIZE = 20;
+
+/** 清单上限（与服务端 `EQUIPMENT_APPEARANCE_LIMITS.itemMax` 同口径；护栏不是玩法） */
+const ITEM_MAX = 100;
 
 export function EquipmentBordersPage() {
   return <EquipmentAppearanceKindPage config={BORDER_CONFIG} />;
@@ -160,6 +170,16 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
   const [scan, setScan] = useState<AppearanceResourceScan | null>(null);
   const [scanLoading, setScanLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  /** 新增弹窗（#1590）：从磁盘素材里挑一条加进清单，不再手填 key */
+  const [addOpen, setAddOpen] = useState(false);
+  /** 新增弹窗的扫盘结果（只留清单里还没有的 key） */
+  const [addScan, setAddScan] = useState<AppearanceResourceScan | null>(null);
+  const [addLoading, setAddLoading] = useState(false);
+  const [addKey, setAddKey] = useState("");
+  const [addName, setAddName] = useState("");
+  const [addGroup, setAddGroup] = useState("");
+  /** 刚加进清单的 key：表格里高亮一下，让人确认「确实加上了」 */
+  const [justAdded, setJustAdded] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -169,6 +189,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       setItems(data.items ?? []);
       setAssignments(data.assignments ?? []);
       setCustoms(data.customs ?? []);
+      setJustAdded(null); // 服务端数据回来了，「刚加入」的高亮没意义了
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -183,7 +204,6 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
   const setItem = (index: number, next: Partial<AppearanceItem>) => {
     setItems((current) => (current ? current.map((row, i) => (i === index ? { ...row, ...next } : row)) : current));
   };
-  const appendItem = () => setItems((current) => (current ? [...current, { key: "" }] : current));
   const removeItem = (index: number) => setItems((current) => (current ? current.filter((_, i) => i !== index) : current));
 
   const setCustom = (index: number, next: Partial<CustomAppearance>) => {
@@ -258,6 +278,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       setItems(data.items ?? []);
       setAssignments(data.assignments ?? []);
       setCustoms(data.customs ?? []);
+      setJustAdded(null);
       toastSuccess(config.savedToast);
     } catch {
       /* 错误已由请求层统一提示 */
@@ -301,6 +322,52 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
 
   const effectEntry = effectIndex !== null ? (items?.[effectIndex] ?? null) : null;
 
+  /** 清单是否已满（服务端上限 100） */
+  const listFull = (items?.length ?? 0) >= ITEM_MAX;
+
+  /**
+   * 打开新增弹窗（#1590）：扫盘拿素材清单，只留**清单里还没有**的 key。
+   *
+   * 为什么不用「点一下追加一行手填 key」：清单 70+ 条分 4 页，追加在末尾根本看不见；
+   * 而且 key 就是素材文件名，手填必然打错。与怪物新建（#1522）同一个取向：从磁盘清单里挑。
+   */
+  const openAdd = async () => {
+    setAddOpen(true);
+    setAddScan(null);
+    setAddLoading(true);
+    setAddKey("");
+    setAddName("");
+    setAddGroup("");
+    try {
+      const data = config.kind === "border" ? await equipmentBorderApi.scanResources() : await equipmentBackgroundApi.scanResources();
+      // 只列磁盘上有、本地清单里还没有的 key。
+      // 不用 `data.added`（= 文件夹 − 服务端已存清单）：本地刚删掉还没保存的条目也要能重新加回来。
+      const existing = new Set((items ?? []).map((row) => row.key.trim()));
+      const available = data.keys.filter((key) => !existing.has(key));
+      setAddScan({ ...data, added: available });
+      setAddKey(available[0] ?? "");
+    } catch {
+      setAddOpen(false); // 目录读不到等错误已由请求层提示，弹窗收起
+    } finally {
+      setAddLoading(false);
+    }
+  };
+
+  /** 确认新增：插到清单最前 + 清过滤 + 回第 1 页（否则新行落在最后一页，看着像没反应） */
+  const confirmAdd = () => {
+    const key = addKey.trim();
+    if (!key) return;
+    const name = addName.trim();
+    const group = addGroup.trim();
+    setItems((current) => (current ? [{ key, name: name || undefined, group: group || undefined }, ...current] : current));
+    setQuery("");
+    setGroupFilter("");
+    setPage(0);
+    setJustAdded(key);
+    setAddOpen(false);
+    toastSuccess(`${config.noun}「${key}」已加入清单，点「保存全部」后生效`);
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader title={config.title} description={config.description(updatedAt)} />
@@ -308,7 +375,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       {items ? (
         <Card
           title={`${config.noun}清单（${items.length} 条）`}
-          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（填错了客户端会跳过并留日志），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。被引用的条目不能删（先在引用处换别的${config.noun}；「从文件夹同步」不受这条限制 —— 以磁盘素材为准整批增删，同步会保留已填的别名 / 分组 / 效果）。`}
+          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（填错了客户端会跳过并留日志），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑（加进来还要点「保存全部」）；被引用的条目不能删（先在引用处换别的${config.noun}；「从文件夹同步」不受这条限制 —— 以磁盘素材为准整批增删，同步会保留已填的别名 / 分组 / 效果）。`}
           actions={
             loading ? (
               <Spinner />
@@ -328,8 +395,13 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                     </option>
                   ))}
                 </Select>
-                <Button variant="ghost" disabled={items.length >= 100} onClick={appendItem}>
-                  添加一项
+                <Button
+                  variant="ghost"
+                  disabled={listFull}
+                  title={listFull ? `清单最多 ${ITEM_MAX} 条（与怪物配置同口径：素材是有限的，先删掉不用的）` : `从素材文件夹里挑一条加进清单`}
+                  onClick={() => void openAdd()}
+                >
+                  新增{config.noun}
                 </Button>
                 <Button variant="ghost" onClick={() => void openSync()}>
                   从文件夹同步
@@ -343,7 +415,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
         >
           {invalid ? <p className="text-xs text-warn">{invalid}</p> : null}
           {items.length === 0 ? (
-            <p className="text-sm text-ink-4">清单空着 —— 点「添加一项」或「从文件夹同步」把素材加进来。</p>
+            <p className="text-sm text-ink-4">清单空着 —— 点「新增{config.noun}」或「从文件夹同步」把素材加进来。</p>
           ) : filteredItems.length === 0 ? (
             <p className="text-sm text-ink-4">没有匹配「{query.trim() || groupFilter || "（过滤条件）"}」的条目。</p>
           ) : (
@@ -365,7 +437,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
                     {pagedItems.map(({ row, index }) => {
                       const refs = referenceCount(row.key.trim());
                       return (
-                        <tr key={index}>
+                        <tr key={index} className={row.key.trim() === justAdded ? "bg-gold-veil" : undefined}>
                           <td className={tdClass}>
                             <FrameAnimation atlas={row.key ? config.atlasOf(row.key) : ""} size={40} alt={row.key} />
                           </td>
@@ -525,6 +597,62 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
             hint={`${config.effectHint}（改动实时生效，点「完成」回页面再「保存全部」才会提交；保存后所有引用这条${config.noun}的品质一起变）`}
           />
         ) : null}
+      </Modal>
+
+      {/* 新增（#1590）：从磁盘素材里挑一条 —— 只列清单里还没有的 key，选中即预览 */}
+      <Modal
+        open={addOpen}
+        title={`新增${config.noun}`}
+        hint={`素材来自 ${addScan?.dir ?? "资源文件夹"}（服务端扫盘），只列清单里还没有的 key。点「加入清单」只是加进本页草稿，还要点「保存全部」才落库；玩家退回选角再进图生效。`}
+        size="md"
+        onClose={() => setAddOpen(false)}
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>
+              取消
+            </Button>
+            <Button disabled={addLoading || !addKey} onClick={confirmAdd}>
+              加入清单
+            </Button>
+          </>
+        }
+      >
+        {addLoading || !addScan ? (
+          <div className="flex items-center gap-2 py-6 text-sm text-ink-4">
+            <Spinner /> 正在扫描素材文件夹…
+          </div>
+        ) : addScan.added.length === 0 ? (
+          <p className="text-sm text-ink-4">
+            文件夹里的 {addScan.keys.length} 个{config.noun}素材都已在清单里，没有可新增的。
+            新素材放进资源包（并让服务端扫得到）后再回这里。
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <Field label={`素材（${addScan.added.length} 个可选）`} hint={config.keyHint}>
+              <Select value={addKey} onChange={(event) => setAddKey(event.target.value)}>
+                {addScan.added.map((key) => (
+                  <option key={key} value={key}>
+                    {key}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <div className="flex items-center gap-3 rounded border border-line bg-surface-0/50 p-2">
+              <FrameAnimation atlas={addKey ? config.atlasOf(addKey) : ""} size={56} alt={addKey} />
+              <p className="text-xs leading-relaxed text-ink-4">
+                选中即预览（循环播放）。显示效果先按默认适配，加进清单后在表格里点「效果」调。
+              </p>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="别名（可选）" hint="给人看的名字，客户端不消费">
+                <Input value={addName} maxLength={32} placeholder="如 铁剑·蓝色品质框" onChange={(event) => setAddName(event.target.value)} />
+              </Field>
+              <Field label="分组（可选）" hint="素材系列，表格可按它过滤">
+                <Input value={addGroup} maxLength={32} placeholder="如 品质系列" onChange={(event) => setAddGroup(event.target.value)} />
+              </Field>
+            </div>
+          </div>
+        )}
       </Modal>
 
       <Modal
