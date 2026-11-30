@@ -12,11 +12,9 @@ import { Size, Vec2 } from "cc";
  */
 export const PHYSICS_PTM_RATIO = 32;
 
-/**
- * 角色移动速度不在这里写死（#1564）：走 / 跑两档由运营在管理端「运行时参数」配，
- * 随快照 `runtimeParams.autoBattle` 下发（`walkSpeed` / `runSpeed`，像素/秒）。
- * 换算见 `PHYSICS_PTM_RATIO`，消费点在 `RoleDisplay.updateWorldPosition`。
- */
+// 角色移动速度不在这里写死（#1564）：走 / 跑两档由运营在管理端「运行时参数」配，
+// 随快照 `runtimeParams.autoBattle` 下发（`walkSpeed` / `runSpeed`，像素/秒）。
+// 换算见 `PHYSICS_PTM_RATIO`，消费点在 `RoleDisplay.updateWorldPosition`。
 
 /**
  * 角色体型与碰撞盒（显示与物理共用）
