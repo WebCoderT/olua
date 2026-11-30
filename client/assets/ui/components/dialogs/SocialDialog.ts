@@ -1,4 +1,4 @@
-import { Color, EditBox, Graphics, isValid, Label, Node, ScrollView, Size, Vec2 } from "cc";
+import { Color, EditBox, Graphics, instantiate, isValid, Label, Node, ScrollView, Size, UITransform, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
@@ -16,13 +16,27 @@ import ConfirmDialog from "./ConfirmDialog";
 import ReportDialog from "./ReportDialog";
 import GuildPanel from "./GuildPanel";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
+import SocialBody, { type SocialAddKey, type SocialListKey, type SocialTab } from "./SocialBody";
+import TabItem from "./TabItem";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
-
-/** 社交弹窗的五个页签 */
-type SocialTab = "guild" | "friends" | "enemies" | "nearby" | "blocks";
 
 /** 页签顺序（与 layout.tabs.columns / layout.texts.tabs 一一对应，改这里就三处一起改） */
 const TABS: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
+
+/**
+ * 每块列表的段落标题节点名（`socialDialogPrefab.nodes` 里的同名项）
+ *
+ * prefab 路径下这几个名字只是契约的键，节点本身在 prefab 里；legacy 路径按它现建标题 ——
+ * 两条路用同一份名字，改一处就够。
+ */
+const TITLE_NAMES: Record<SocialListKey, string> = {
+  incoming: "social_incoming_title",
+  friend: "social_friend_title",
+  outgoing: "social_outgoing_title",
+  enemy: "social_enemy_title",
+  nearby: "social_nearby_hint",
+  block: "social_block_title",
+};
 
 /**
  * 社交弹窗（#389：帮会 / 好友 / 敌人 / 附近；#398：黑名单）
@@ -51,6 +65,12 @@ export default class SocialDialog extends BaseDialog {
   private tabNodes = new Map<SocialTab, Node>();
   /** 页签文字（选中态改色，未选中改灰） */
   private tabLabels = new Map<SocialTab, Node>();
+  /** prefab 路径的实体页签（与 tabNodes 二选一） */
+  private tabItems = new Map<SocialTab, TabItem>();
+  /** 本体（prefab 注入成功时非空；缺件时保持 null 走旧路径） */
+  private view: SocialBody | null = null;
+  /** prefab 路径三处「按名加人」的输入框（建在槽位里；legacy 路径每次 render 现建） */
+  private addInputs = new Map<SocialAddKey, Node>();
   /** 帮会页（内嵌；只在「帮会」页签时挂到内容区） */
   private guildPanel = new GuildPanel();
   /** 二次确认框（同一时刻只留一个） */
@@ -59,7 +79,8 @@ export default class SocialDialog extends BaseDialog {
   /** 打开/关闭弹窗 */
   open() {
     this.openFrame(layout, () => {
-      this.createTabs();
+      // prefab 路径：五枚页签与四页的静态件都是实体节点，这里只接线；缺件才退回手拼
+      if (!this.mountPrefab()) this.createTabs();
       this.select("guild");
     });
   }
@@ -72,7 +93,60 @@ export default class SocialDialog extends BaseDialog {
 
   //#region 页签
 
-  /** 建四个页签（位置来自 layout.tabs.columns） */
+  /**
+   * 挂本体 prefab（#1620 批 4c）
+   *
+   * prefab 里五枚页签、五块页容器、四页的段落标题 / 滚动视口 / 输入槽 / 底部小键都是
+   * **实体节点**，这里只接线（文案、点击、切页）与显隐；缺件一律退回旧路径 ——
+   * 弹窗不能因为 prefab 打不开。
+   */
+  private mountPrefab(): boolean {
+    const prefab = SocialBody.getPrefab();
+    if (!prefab) {
+      console.warn("SocialDialog: socialDialogPrefab 未注入（Game.socialDialogPrefab），退回代码手拼（#1620）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(SocialBody);
+    if (!view || !view.isComplete()) {
+      console.warn("SocialDialog: prefab @property 引用不全，退回代码手拼（#1620）");
+      node.destroy();
+      return false;
+    }
+    this.view = view;
+    // 页签：文案唯一来源仍是 texts.tabs（prefab 里烘的是同一份）
+    this.tabItems = new Map();
+    TABS.forEach((tab, index) => {
+      const item = view.tabOf(tab);
+      if (!item) return;
+      item.setText(layout.texts.tabs[index]);
+      item.onTap(() => this.select(tab), this);
+      this.tabItems.set(tab, item);
+    });
+    view.showPage("guild");
+    // 底部三处「按名加人」：输入框建进槽位、键只接一次（onTap 不去重，per-render 接线会叠）
+    this.addInputs.clear();
+    (["friend", "enemy", "block"] as SocialAddKey[]).forEach((kind) => {
+      const row = view.addRowOf(kind);
+      if (!row.slot || !row.button) return;
+      const placeholder = kind === "friend" ? layout.texts.friendInput : kind === "enemy" ? layout.texts.enemyInput : layout.texts.blockInput;
+      this.addInputs.set(kind, this.mountInput(row.slot, `social_add_${kind}_input`, placeholder));
+      row.button.onTap(() => this.submitAddRow(kind), this);
+    });
+    this.dialog!.addChild(node);
+    return true;
+  }
+
+  /** 底部「按名加人」的提交（prefab 路径：输入框在槽位里，点键时现读） */
+  private submitAddRow(kind: SocialAddKey): void {
+    const input = this.addInputs.get(kind);
+    const name = (input?.getComponent(EditBox)?.string ?? "").trim();
+    if (kind === "friend") void this.addFriendByName(name);
+    else if (kind === "enemy") void this.addEnemyByName(name);
+    else void this.addBlockByName(name);
+  }
+
+  /** 建五个页签（位置来自 layout.tabs.columns）—— legacy 路径（prefab 缺件时） */
   private createTabs() {
     const dialog = this.dialog;
     if (!dialog) return;
@@ -86,9 +160,14 @@ export default class SocialDialog extends BaseDialog {
     if (this.tab === "guild" && tab !== "guild") this.guildPanel.unmount();
     this.tab = tab;
     this.paintTabs();
-    const body = this.body;
-    if (!body || !isValid(body)) return;
-    clearChildren(body);
+    if (this.view) {
+      // prefab 路径：页容器靠自己切 active，内容区那块（body）一直是空的
+      this.view.showPage(tab);
+    } else {
+      const body = this.body;
+      if (!body || !isValid(body)) return;
+      clearChildren(body);
+    }
     // 先按现有快照画一遍（有就立刻可见，不必等网络），再拉一次最新覆盖
     this.render();
     void this.reload();
@@ -96,6 +175,11 @@ export default class SocialDialog extends BaseDialog {
 
   /** 页签底/字配色（选中 = 金色实底深色字；未选中 = 暗底灰字） */
   private paintTabs() {
+    // prefab 路径：两态的底与字色由 TabItem 自己画（#1620）；旧路径仍重画手拼页签
+    if (this.view) {
+      TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
+      return;
+    }
     paintTabStrip(this.tabNodes, this.tabLabels, TABS, this.tab, layout.tabs);
   }
 
@@ -103,12 +187,18 @@ export default class SocialDialog extends BaseDialog {
   private refreshTabCaptions() {
     const incoming = SocialStore.incomingCount();
     TABS.forEach((tab, index) => {
+      const base = layout.texts.tabs[index];
+      const text = tab === "friends" && incoming > 0 ? `${base}·${incoming}` : base;
+      const item = this.tabItems.get(tab);
+      if (item) {
+        item.setText(text);
+        return;
+      }
       const labelNode = this.tabLabels.get(tab);
       if (!labelNode || !isValid(labelNode)) return;
       const label = labelNode.getComponent(Label);
       if (!label) return;
-      const base = layout.texts.tabs[index];
-      label.string = tab === "friends" && incoming > 0 ? `${base}·${incoming}` : base;
+      label.string = text;
     });
   }
 
@@ -132,18 +222,33 @@ export default class SocialDialog extends BaseDialog {
 
   /** 按当前页签重画内容区 */
   private render() {
-    const body = this.body;
-    if (!body || !isValid(body)) return;
-    clearChildren(body);
     if (this.tab === "guild") {
-      // 帮会页自带一整套渲染与交互，内容区整块交给它
-      this.guildPanel.mount(body);
+      // 帮会页自带一整套渲染与交互，整块交给它（prefab 路径交给实体页容器）
+      const page = this.guildPage();
+      if (!page) return;
+      clearChildren(page);
+      this.guildPanel.mount(page);
       return;
+    }
+    if (!this.view) {
+      const body = this.body;
+      if (!body || !isValid(body)) return;
+      clearChildren(body);
     }
     if (this.tab === "friends") this.renderFriends();
     else if (this.tab === "enemies") this.renderEnemies();
     else if (this.tab === "blocks") this.renderBlocks();
     else this.renderNearby();
+  }
+
+  /** 帮会页挂载点：prefab → 实体页容器；legacy → 内容区 */
+  private guildPage(): Node | null {
+    if (this.view) {
+      const page = this.view.pageOf("guild");
+      if (page && isValid(page)) return page;
+    }
+    const body = this.body;
+    return body && isValid(body) ? body : null;
   }
 
   //#endregion
@@ -152,36 +257,25 @@ export default class SocialDialog extends BaseDialog {
 
   /** 好友页：别人加我 / 我的好友 / 我发出的申请，三段 + 按名加好友 */
   private renderFriends() {
-    const body = this.body;
-    if (!body) return;
     const snapshot = SocialStore.get();
     const page = layout.friends;
     const texts = layout.texts;
-    body.addChild(this.createSectionTitle("social_incoming_title", this.text(texts.incomingTitle, { count: snapshot?.incoming.length ?? 0 }), page.incomingTitle));
-    const incoming = GameUiHelper.createScrollView(page.incomingList.name, page.incomingList.position, page.incomingList.size);
-    body.addChild(incoming);
-    const incomingContent = incoming.getComponent(ScrollView)?.content;
-    if (incomingContent) {
-      if (!snapshot || snapshot.incoming.length === 0) incomingContent.addChild(this.createEmptyLabel("social_incoming_empty", texts.incomingEmpty));
-      else snapshot.incoming.forEach((entry) => incomingContent.addChild(this.createIncomingRow(entry)));
-    }
-    body.addChild(this.createSectionTitle("social_friend_title", this.text(texts.friendsTitle, { count: snapshot?.friends.length ?? 0 }), page.listTitle));
-    const friends = GameUiHelper.createScrollView(page.list.name, page.list.position, page.list.size);
-    body.addChild(friends);
-    const friendContent = friends.getComponent(ScrollView)?.content;
-    if (friendContent) {
-      if (!snapshot || snapshot.friends.length === 0) friendContent.addChild(this.createEmptyLabel("social_friend_empty", texts.friendsEmpty));
-      else snapshot.friends.forEach((entry) => friendContent.addChild(this.createFriendRow(entry)));
-    }
-    body.addChild(this.createSectionTitle("social_outgoing_title", this.text(texts.outgoingTitle, { count: snapshot?.outgoing.length ?? 0 }), page.outgoingTitle));
-    const outgoing = GameUiHelper.createScrollView(page.outgoingList.name, page.outgoingList.position, page.outgoingList.size);
-    body.addChild(outgoing);
-    const outgoingContent = outgoing.getComponent(ScrollView)?.content;
-    if (outgoingContent) {
-      if (!snapshot || snapshot.outgoing.length === 0) outgoingContent.addChild(this.createEmptyLabel("social_outgoing_empty", texts.outgoingEmpty));
-      else snapshot.outgoing.forEach((entry) => outgoingContent.addChild(this.createOutgoingRow(entry)));
-    }
-    this.addAddRow(body, texts.friendInput, texts.addFriend, "social_add_friend", (name) => this.addFriendByName(name));
+    const incoming = this.section("incoming", this.text(texts.incomingTitle, { count: snapshot?.incoming.length ?? 0 }), page.incomingTitle, page.incomingList.name);
+    if (!incoming) return;
+    clearChildren(incoming);
+    if (!snapshot || snapshot.incoming.length === 0) incoming.addChild(this.createEmptyLabel("social_incoming_empty", texts.incomingEmpty));
+    else snapshot.incoming.forEach((entry) => incoming.addChild(this.createIncomingRow(entry)));
+    const friends = this.section("friend", this.text(texts.friendsTitle, { count: snapshot?.friends.length ?? 0 }), page.listTitle, page.list.name);
+    if (!friends) return;
+    clearChildren(friends);
+    if (!snapshot || snapshot.friends.length === 0) friends.addChild(this.createEmptyLabel("social_friend_empty", texts.friendsEmpty));
+    else snapshot.friends.forEach((entry) => friends.addChild(this.createFriendRow(entry)));
+    const outgoing = this.section("outgoing", this.text(texts.outgoingTitle, { count: snapshot?.outgoing.length ?? 0 }), page.outgoingTitle, page.outgoingList.name);
+    if (!outgoing) return;
+    clearChildren(outgoing);
+    if (!snapshot || snapshot.outgoing.length === 0) outgoing.addChild(this.createEmptyLabel("social_outgoing_empty", texts.outgoingEmpty));
+    else snapshot.outgoing.forEach((entry) => outgoing.addChild(this.createOutgoingRow(entry)));
+    this.addAddRow("friend", texts.friendInput, texts.addFriend, (name) => this.addFriendByName(name));
   }
 
   /** 好友行：名字 / 等级 · 职业 / 删除 */
@@ -223,20 +317,15 @@ export default class SocialDialog extends BaseDialog {
 
   /** 敌人页：我标的敌人 + 按名标敌人 */
   private renderEnemies() {
-    const body = this.body;
-    if (!body) return;
     const snapshot = SocialStore.get();
     const page = layout.enemies;
     const texts = layout.texts;
-    body.addChild(this.createSectionTitle("social_enemy_title", this.text(texts.enemiesTitle, { count: snapshot?.enemies.length ?? 0 }), page.title));
-    const list = GameUiHelper.createScrollView(page.list.name, page.list.position, page.list.size);
-    body.addChild(list);
-    const content = list.getComponent(ScrollView)?.content;
-    if (content) {
-      if (!snapshot || snapshot.enemies.length === 0) content.addChild(this.createEmptyLabel("social_enemy_empty", texts.enemiesEmpty));
-      else snapshot.enemies.forEach((entry) => content.addChild(this.createEnemyRow(entry)));
-    }
-    this.addAddRow(body, texts.enemyInput, texts.addEnemy, "social_add_enemy", (name) => this.addEnemyByName(name));
+    const content = this.section("enemy", this.text(texts.enemiesTitle, { count: snapshot?.enemies.length ?? 0 }), page.title, page.list.name);
+    if (!content) return;
+    clearChildren(content);
+    if (!snapshot || snapshot.enemies.length === 0) content.addChild(this.createEmptyLabel("social_enemy_empty", texts.enemiesEmpty));
+    else snapshot.enemies.forEach((entry) => content.addChild(this.createEnemyRow(entry)));
+    this.addAddRow("enemy", texts.enemyInput, texts.addEnemy, (name) => this.addEnemyByName(name));
   }
 
   /** 敌人行：名字（红）/ 等级 · 职业 / 解除 */
@@ -255,20 +344,15 @@ export default class SocialDialog extends BaseDialog {
 
   /** 黑名单页：我拉黑的人 + 按名拉黑 */
   private renderBlocks() {
-    const body = this.body;
-    if (!body) return;
     const snapshot = SocialStore.get();
     const page = layout.blocks;
     const texts = layout.texts;
-    body.addChild(this.createSectionTitle("social_block_title", this.text(texts.blocksTitle, { count: snapshot?.blocks.length ?? 0 }), page.title));
-    const list = GameUiHelper.createScrollView(page.list.name, page.list.position, page.list.size);
-    body.addChild(list);
-    const content = list.getComponent(ScrollView)?.content;
-    if (content) {
-      if (!snapshot || snapshot.blocks.length === 0) content.addChild(this.createEmptyLabel("social_block_empty", texts.blocksEmpty));
-      else snapshot.blocks.forEach((entry) => content.addChild(this.createBlockRow(entry)));
-    }
-    this.addAddRow(body, texts.blockInput, texts.addBlock, "social_add_block", (name) => this.addBlockByName(name));
+    const content = this.section("block", this.text(texts.blocksTitle, { count: snapshot?.blocks.length ?? 0 }), page.title, page.list.name);
+    if (!content) return;
+    clearChildren(content);
+    if (!snapshot || snapshot.blocks.length === 0) content.addChild(this.createEmptyLabel("social_block_empty", texts.blocksEmpty));
+    else snapshot.blocks.forEach((entry) => content.addChild(this.createBlockRow(entry)));
+    this.addAddRow("block", texts.blockInput, texts.addBlock, (name) => this.addBlockByName(name));
   }
 
   /** 黑名单行：名字（暗灰）/ 等级 · 职业 / 解除 */
@@ -287,15 +371,11 @@ export default class SocialDialog extends BaseDialog {
 
   /** 附近页：此刻同图看得见的人（取源是互见帧，不是服务端名单） */
   private renderNearby() {
-    const body = this.body;
-    if (!body) return;
     const page = layout.nearby;
     const players = OtherPlayerManager.nearby();
-    body.addChild(this.createSectionTitle("social_nearby_hint", this.text(layout.texts.nearbyHint, { count: players.length }), page.hint));
-    const list = GameUiHelper.createScrollView(page.list.name, page.list.position, page.list.size);
-    body.addChild(list);
-    const content = list.getComponent(ScrollView)?.content;
+    const content = this.section("nearby", this.text(layout.texts.nearbyHint, { count: players.length }), page.hint, page.list.name);
     if (!content) return;
+    clearChildren(content);
     if (players.length === 0) {
       content.addChild(this.createEmptyLabel("social_nearby_empty", layout.texts.nearbyEmpty));
       return;
@@ -597,18 +677,64 @@ export default class SocialDialog extends BaseDialog {
     return UiHelper.createLabel(name, text, layout.titleColor, layout.titleFontSize, geometry.position, geometry.size);
   }
 
+  /**
+   * 一块「段落标题 + 滚动列表」的内容容器
+   *
+   * prefab 路径：写实体标题、返回实体 content（标题与视口都留在原地，只重建行）；
+   * legacy 路径：现建标题 + `createScrollView`。返回 null = 弹窗已被销毁（调用方直接退出）。
+   */
+  private section(key: SocialListKey, titleText: string, geometry: { position: Vec2; size: Size }, listName: string): Node | null {
+    if (this.view) {
+      this.view.setTitle(key, titleText);
+      return this.view.contentOf(key);
+    }
+    const body = this.body;
+    if (!body || !isValid(body)) return null;
+    body.addChild(this.createSectionTitle(TITLE_NAMES[key], titleText, geometry));
+    const list = GameUiHelper.createScrollView(listName, geometry.position, geometry.size);
+    body.addChild(list);
+    return list.getComponent(ScrollView)?.content ?? null;
+  }
+
   /** 列表空态（一行灰字；给足高度，否则纵向 Layout 量出来是 0） */
   private createEmptyLabel(name: string, text: string) {
     return createListEmpty(name, text, { color: layout.row.metaColor, fontSize: layout.row.metaFontSize, width: layout.row.size.width, height: layout.row.emptyHeight });
   }
 
-  /** 底部「输入角色名 + 按钮」一行（好友页与敌人页共用） */
-  private addAddRow(body: Node, placeholder: string, buttonText: string, buttonName: string, submit: (name: string) => void) {
+  /**
+   * 底部「输入角色名 + 按钮」一行（好友 / 敌人 / 黑名单三页共用）
+   *
+   * prefab 路径：只写按钮文案（输入框与接线在 `mountPrefab` 里做过一次，per-render 重接会叠监听）；
+   * legacy 路径：现建输入框 + 小键。两条路取名字串一致（`social_add_<kind>` + `_input`）。
+   */
+  private addAddRow(kind: SocialAddKey, placeholder: string, buttonText: string, submit: (name: string) => void) {
+    const buttonName = `social_add_${kind}`;
+    if (this.view) {
+      this.view.addRowOf(kind).button?.setText(buttonText);
+      return;
+    }
+    const body = this.body;
+    if (!body) return;
     const input = UiHelper.createInputBox(`${buttonName}_input`, placeholder, layout.addRow.input.position, layout.addRow.input.size);
     body.addChild(input);
     const button = GameUiHelper.createSmallButtion(buttonName, buttonText, layout.addRow.button.position);
     button.on(Node.EventType.TOUCH_END, () => submit((input.getComponent(EditBox)?.string ?? "").trim()), this);
     body.addChild(button);
+  }
+
+  /**
+   * 把输入框建进 prefab 给的槽位
+   *
+   * `EditBox` 烘不进 prefab（引擎自建 Label + DOM 覆盖层，会与烘进去的 Label 叠成两份文字，
+   * 与举报框的 `reasonSlot` 同一口径）；槽位只提供位置与尺寸，尺寸取槽位的 UITransform。
+   * 每次重画先清空槽位 —— 否则切页回来会叠出第二个输入框。
+   */
+  private mountInput(slot: Node, name: string, placeholder: string): Node {
+    clearChildren(slot);
+    const size = slot.getComponent(UITransform)?.contentSize;
+    const input = UiHelper.createInputBox(name, placeholder, new Vec2(), size ? new Vec2(size.width, size.height) : layout.addRow.input.size);
+    slot.addChild(input);
+    return input;
   }
 
   /** 按钮置灰（已达成的关系：按钮还在原位，但不响应点击 —— 比让玩家点一下拿错误码好） */
@@ -693,6 +819,9 @@ export default class SocialDialog extends BaseDialog {
     this.tab = "guild";
     this.tabNodes.clear();
     this.tabLabels.clear();
+    this.tabItems.clear();
+    this.addInputs.clear();
+    this.view = null;
     this.confirmDialog = null;
   }
 }

@@ -442,6 +442,14 @@
       "__uuid__": "31d44ad8-73d7-4b68-8b69-44bc706860f4",
       "__expectedType__": "cc.Prefab"
     },
+    "socialDialogPrefab": {
+      "__uuid__": "18c6c76e-8a5c-4e4a-89d3-03186a079fa7",
+      "__expectedType__": "cc.Prefab"
+    },
+    "guildPanelPrefab": {
+      "__uuid__": "766587c2-a372-469d-b456-9610c2f13cac",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
