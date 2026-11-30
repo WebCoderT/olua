@@ -20,12 +20,13 @@
  *   1. 静态字面量引用：扫描 client/assets/{configs,ui,types,skills} 的 TS 源码，
  *      所有「一级目录是 resources 顶级目录」的字符串字面量（含 "logo" 特例），
  *      必须命中磁盘上的文件（任一常见扩展名，大小写不敏感）或目录。
- *   2. 展开型引用：路径由模板串在运行时拼接、字面量只在数据表里出现 id 的那几类
- *      （称号 titles/sfx_<id>、详情背景 backgrounds/sfx_<serial>、光柱
- *      effect/light/light_<n>），从配置表的数值字段展开成完整路径逐一核对。
+ *   2. 展开型引用：路径由模板串在运行时拼接、字面量只在配置表里出现 id 的那几类
+ *      （称号 titles.animation、光柱 lightSerials），从配置表展开成完整路径逐一核对。
  *   3. 图集 / 散帧结构对应（磁盘侧自检）：外观树（monster/clothes/weapons）的每个
  *      外观目录 <树>/out/<id> 里必须有至少 1 个 plist 图集；role/<n>、npc/npc_*、
- *      backgrounds/sfx_* 目录里必须有同名 plist（<name>/<name>.plist）。
+ *      backgrounds/sfx_* 目录里必须有同名 plist（<name>/<name>.plist）；
+ *      effect/border、effect/background 下每张 plist 必须有同名 png
+ *      （#1595 起边框 / 背景没有客户端白名单，key 直接拼路径，成对性只能在磁盘侧守）。
  *      #542 起图集与散帧目录同路径（atlas 夹层已移除）；AnimationHelper 的口径是
  *      「图集优先、散帧兜底」，两者全缺 = 该外观整片空白。
  *   4. 服务端快照核对（管理端 / DB 数据层）：#655 起数据只在库里，#1520 起仓库里
@@ -237,17 +238,6 @@ for (const atlas of titleAtlas) {
   else failures.push(`称号外观断链：${atlas}（titles.animation）`);
 }
 
-/** 详情背景：background.ts 的 detailBackgroundSerials 数组体（编号常多个同行）→ effect/background/bg-<编号> */
-const bgSource = stripComments(fs.readFileSync(path.join(ROOT, "client/assets/configs/background.ts"), "utf8"));
-const bgArray = /detailBackgroundSerials(?::\s*number\[\])?\s*=\s*\[([^\]]+)\]/.exec(bgSource);
-const bgSerials = bgArray ? [...bgArray[1].matchAll(/\b(\d{5})\b/g)].map((m) => Number(m[1])) : [];
-if (!bgSerials.length) failures.push("展开核对：background.ts 里解析不出背景编号（写法变了？）");
-for (const serial of bgSerials) {
-  const atlas = `effect/background/bg-${serial}`;
-  if (resourceExists(atlas)) passed += 1;
-  else failures.push(`详情背景断链：${atlas}（configs/background.ts serial=${serial}）`);
-}
-
 /** 光柱：light.ts 的 lightSerials → effect/light/light-<n>.plist */
 const lightSource = stripComments(fs.readFileSync(path.join(ROOT, "client/assets/configs/light.ts"), "utf8"));
 const lightSerials = [...lightSource.matchAll(/^\s*const lightSerials: number\[\] = \[([^\]]+)\]/gm)].flatMap((m) =>
@@ -263,6 +253,25 @@ for (const serial of lightSerials) {
 //#endregion
 
 //#region 3. 图集 / 散帧结构对应（磁盘侧自检）
+
+/**
+ * 边框 / 详情背景图集：`effect/border/**`、`effect/background/**` 下每张 plist 必须有同名 png。
+ *
+ * #1595 起客户端没有 `borderSerials` / `detailBackgroundSerials` 白名单 —— key 直接拼
+ * `effect/<家族>/<key>`，加素材不必改代码。于是这条只能反过来守磁盘：图集是 plist + png
+ * 成对使用的，只打进一半时 AnimationHelper 的图集加载会失败，运行时同样是「光效 / 背景消失」。
+ * 「库里配了某个 key、包里到底有没有」由 region 4 的 `APPEARANCE_COLUMN_DIRS` 段点名。
+ */
+let appearanceAtlasPairs = 0;
+for (const family of ["effect/border", "effect/background"]) {
+  for (const file of diskFiles) {
+    if (!file.startsWith(`${family}/`) || !file.endsWith(".plist")) continue;
+    appearanceAtlasPairs += 1;
+    const png = `${file.slice(0, -".plist".length)}.png`;
+    if (diskFiles.has(png)) passed += 1;
+    else failures.push(`图集不完整：${file} 缺同名 png（${png}）`);
+  }
+}
 
 /** 外观树：外观目录 <树>/out/<id> 必须有图集 plist（#542 起图集就在目录里）—— 图集缺 = 外观空白 */
 const OUT_ROOTS = ["monster/out", "equipment/clothes/out", "equipment/weapons/out"];
@@ -410,9 +419,8 @@ if (snapshotRows && appearanceKeys === 0) failures.push("装备外观：库里�
 
 //#region 汇总
 
-const auditCount = refs.size + titleAtlas.length + bgSerials.length + lightSerials.length;
 console.log(
-  `扫描 ${SCAN_DIRS.length} 个源码目录：静态引用 ${refs.size} · 称号 ${titleAtlas.length} · 详情背景 ${bgSerials.length} · 光柱 ${lightSerials.length} · 装备外观 key ${appearanceKeys}，加磁盘结构核对共 ${passed} 处命中`,
+  `扫描 ${SCAN_DIRS.length} 个源码目录：静态引用 ${refs.size} · 称号 ${titleAtlas.length} · 光柱 ${lightSerials.length} · 边框/背景图集 ${appearanceAtlasPairs} · 装备外观 key ${appearanceKeys}，加磁盘结构核对共 ${passed} 处命中`,
 );
 
 if (failures.length === 0) {

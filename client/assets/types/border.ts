@@ -6,7 +6,7 @@ import type { EQUIPMENT_PREFIX, EQUIPMENT_SUFFIX } from "./good";
  * 整包帧循环播放（原始尺寸随素材家族而异，显示尺寸的适配见 configs/layout/borders）。
  */
 export interface BorderResource {
-  /** 边框 key（= 图集文件名，如 border-30135；配置表之间用它互相关联） */
+  /** 边框 key（= 图集文件名，如 border-30135；`configs/border.borderResource` 按它拼加载路径） */
   key: string;
   /** 图集资源路径（resources 下、不含扩展名，如 effect/border/border-30135） */
   atlas: string;
@@ -18,7 +18,7 @@ export interface BorderAssignment {
   prefix: EQUIPMENT_PREFIX;
   /** 装备后缀（阶级） */
   suffix: EQUIPMENT_SUFFIX;
-  /** 边框 key（configs/border.borders 的键） */
+  /** 边框 key（`border-<编号>`，见 configs/border.borderResource） */
   border: string;
 }
 
@@ -26,6 +26,6 @@ export interface BorderAssignment {
 export interface CustomBorderAssignment {
   /** 装备的物品 id（可以是带 _pXsY 的变体 id，也可以是基础件 key——基础件对其全部变体生效） */
   equipment: string;
-  /** 边框 key（configs/border.borders 的键） */
+  /** 边框 key（`border-<编号>`，见 configs/border.borderResource） */
   border: string;
 }

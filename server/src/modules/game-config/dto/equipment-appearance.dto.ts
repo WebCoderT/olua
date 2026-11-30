@@ -55,7 +55,7 @@ export class AppearanceAssignmentDto {
   @Max(EQUIPMENT_TIER_MAX - 1)
   suffix: number;
 
-  @ApiProperty({ description: "边框 / 背景 key（客户端资源清单里的编号）", example: "border-30123" })
+  @ApiProperty({ description: "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）", example: "border-30123" })
   @IsString()
   @Length(1, EQUIPMENT_APPEARANCE_LIMITS.keyMaxLength)
   key: string;
@@ -94,7 +94,7 @@ export class CustomAppearanceDto {
  * 只**引用**清单里的 key；显示效果等属性改在清单里，服务端保存时传播进引用处。
  */
 export class AppearanceItemDto {
-  @ApiProperty({ description: "边框 / 背景 key（客户端资源清单里的编号）", example: "border-30123" })
+  @ApiProperty({ description: "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）", example: "border-30123" })
   @IsString()
   @Length(1, EQUIPMENT_APPEARANCE_LIMITS.keyMaxLength)
   key: string;

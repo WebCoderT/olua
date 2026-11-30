@@ -375,7 +375,7 @@ function EquipmentAppearanceKindPage({ config }: { config: KindConfig }) {
       {items ? (
         <Card
           title={`${config.noun}清单（${items.length} 条）`}
-          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（填错了客户端会跳过并留日志），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑（加进来还要点「保存全部」）；被引用的条目不能删（先在引用处换别的${config.noun}；「从文件夹同步」不受这条限制 —— 以磁盘素材为准整批增删，同步会保留已填的别名 / 分组 / 效果）。`}
+          description={`游戏里能用的${config.noun}都在这里：key 指向客户端资源包里的素材（key 即路径 = effect/${config.kind === "border" ? "border" : "background"}/<key>，配了包里没有的编号时客户端这一条不显示、make audit 会点名），显示效果是这条素材的属性 —— 改这里，所有引用它的品质 / 特殊装备跟着变。别名 / 分组是给人看的标签（可选，客户端不消费），分组可用来过滤。新增走「新增${config.noun}」从素材里挑（加进来还要点「保存全部」）；被引用的条目不能删（先在引用处换别的${config.noun}；「从文件夹同步」不受这条限制 —— 以磁盘素材为准整批增删，同步会保留已填的别名 / 分组 / 效果）。`}
           actions={
             loading ? (
               <Spinner />
