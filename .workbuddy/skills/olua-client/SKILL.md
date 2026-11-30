@@ -569,6 +569,25 @@ close() {
 场景三处 uuid == meta + 控制器「prefab 优先 / 警告 / 兜底」三段源码断言。生成器
 `client/tools/gen-hud-auto-battle-prefabs.cjs`（几何抄 `configs/hudLayout`，不另起一套数字）。
 
+批 2（`BottomNavButton` / `ShortcutKeySlot` / `RoleExpBar` / `RoleOrb`）另踩到两条，后面照做：
+
+- **一份 prefab 多处用**（`RoleOrb` 血球蓝球只差液面两端色与「生命 / 法力」）时，差异必须走
+  **`@property` + 挂载前赋值**：`mountRoleOrb` 里 `view.setColors(...)` / `view.setCaption(...)`
+  必须排在 `host.addChild(instance)` **之前** —— 进了场景就 `onLoad` 画球了，之后再改色不会重画。
+- **门面构造函数里就 `setValues` 一次**（`new RoleHpOrb(role)` 立刻 `update(role)`），那时节点还没
+  进场景、槽位里的条/球还没画 —— 进度要**先记进 `pendingRate`**，`paint()` 画的时候用它起手，
+  否则血蓝球停在满格、经验条停在 100%，直到下一次数据变化才跳回来。
+
+批 3（`Joystick` / `MonsterInfoPanel` / `StatusIconBar` / `MonsterSelectIndicator`）：
+
+- **贴图（resources 路径）一律空 Sprite + `onLoad` 填帧**：`UiHelper.loadSprite(路径, cb)`，prefab 里
+  `_spriteFrame: null`。图集帧动画的节点**名字就是动画名**（`playLoopWithFrames(name, ...)` 首参），
+  `MonsterSelectIndicator` 的 `monster_select_effect` 改名要同步门面。
+- **prefab 静态件与「清空重建」互斥**：`MonsterInfoPanel.select` 原来把非底板子节点全 destroy，
+  换成 prefab 后必须留一个 keep 集合（底板 + `this.view.node`），否则换目标的瞬间面板就空了。
+- 顺手修的坑：`Joystick` 旧代码 `createImage` 出手柄却**没 `addChild`**，手机端摇杆根本没手柄
+  （摇杆只在 `sys.isMobile` 时创建，桌面上永远看不见这个 bug）。
+
 ## 五之十二、全局字体：改一个常量不够（#1636）
 
 `uiImages.defaultFont`（`configs/layout/images.ts`）是唯一配置点，但**它只对「代码拼的 Label」生效**：
