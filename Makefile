@@ -63,6 +63,7 @@ CREATOR ?= CocosCreator
         docker-build docker-up docker-down docker-logs \
         client-check client-test client-test-one client-gen-monster client-gen-drops \
         client-clean-frames client-clean-frames-apply client-open client-gen-declarations \
+        client-release-sync client-run client-installer \
         server-dev server-build server-start server-e2e server-e2e-roles server-e2e-guard \
         server-e2e-mail server-e2e-account-email server-e2e-realtime server-e2e-combat server-e2e-drop server-e2e-world server-e2e-world-viewers server-e2e-dual server-e2e-game-config server-e2e-config-version server-e2e-event-log server-e2e-backup server-e2e-zone server-e2e-guild server-e2e-social server-e2e-chat server-e2e-quest server-e2e-sell server-e2e-bag server-e2e-blocks server-e2e-party server-e2e-rank server-e2e-achievement server-e2e-game-mail server-e2e-equip-align server-e2e-equip-in-align server-e2e-map server-verify db-backup db-restore config-export config-import config-check gen-api \
         image-manifest \
@@ -222,6 +223,18 @@ client-open: ## 用 Cocos Creator 打开客户端工程（macOS）
 client-gen-declarations: ## 重新生成 client/types/engine/（升级 Cocos 后用；需先打开过编辑器）
 	@echo "==> 重新生成客户端类型声明（vendoring，去绝对路径）"
 	@$(NODE) client/tools/gen-declarations.cjs
+
+#  Windows 原生包（本机专属；构建中断后 data 可能没拷进 exe 目录 → 黑屏，sync 一把即可）
+#  配方刻意用裸 node + 单行简单命令：cmd / PowerShell / Git Bash 三种环境都能跑
+#  （不用 $(NODE)，cmd 下没有 env -u；NODE_OPTIONS 垫片只影响 WorkBuddy 沙箱，不影响本机）
+client-release-sync: ## 增量同步构建 data 到 exe 目录（Windows；黑屏 main.js not found 的补救）
+	@node client/tools/sync-release-data.cjs
+
+client-run: client-release-sync ## 同步后启动 Windows 包（前台运行，Ctrl+C 或关窗口退出）
+	@cd client/build/windows/proj/Release && olua.exe
+
+client-installer: ## 打 Windows 安装包（Inno Setup，产出 client/build/installer/olua-setup-*.exe）
+	@node client/tools/make-installer.cjs $(ARGS)
 
 # ==============================================================================
 #  服务端（server/）
