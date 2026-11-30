@@ -77,29 +77,35 @@ function collectChangedFiles() {
  *
  * 这是一张**人工维护**的表：e2e 是黑盒 HTTP 测试，认不出自己测哪个模块。
  * 新增模块/新增 e2e 时补一行；改了表外的东西宁可全量跑，也不静默漏。
+ *
+ * ⚠ #1529：44 套依赖出厂快照的 e2e 已删除（#1520 删了快照基座，这批套件失去数据底座）。
+ * combat / game-config / zone / quest / sell / achievement / event-log 这七个域**现在没有任何
+ * e2e 套件**，表里写 `ALL` 是如实反映「没覆盖了，只能全量兜底」，不是懒省事。补套件后改回清单。
  */
 const SERVER_MODULE_E2E = [
-  ["src/modules/auth", ["guard", "event-log"]],
-  ["src/modules/roles", ["roles", "role-migration", "role-corrupted", "role-optimistic"]],
-  ["src/modules/mail", ["mail", "game-mail", "event-log"]],
-  ["src/modules/realtime", ["realtime", "combat", "world", "world-viewers", "soak", "map-enter", "monster-ai", "crit", "push", "area-skill", "cast-guard", "map-monitor"]],
-  ["src/modules/world", ["world", "world-viewers", "map-monitor"]],
-  ["src/modules/combat", ["combat", "roles"]],
-  ["src/modules/game-config", ["game-config"]],
-  ["src/modules/zone", ["zone"]],
-  ["src/modules/guild", ["guild"]],
-  ["src/modules/social", ["social"]],
-  ["src/modules/chat", ["chat"]],
-  ["src/modules/quest", ["quest", "event-log"]],
-  ["src/modules/sell", ["sell"]],
-  ["src/modules/blocks", ["blocks"]],
-  ["src/modules/party", ["party", "realtime"]],
-  ["src/modules/leaderboard", ["rank"]],
-  ["src/modules/achievement", ["achievement", "event-log"]],
-  ["src/modules/map", ["map", "map-enter"]],
-  ["src/modules/admin", ["guard", "event-log"]],
-  // 流水模块自己（#886）：改写入路径就重跑流水专项
-  ["src/modules/event-log", ["event-log"]],
+  ["src/modules/auth", ["guard"]],
+  ["src/modules/roles", ["role-optimistic", "role-corrupted"]],
+  ["src/modules/mail", ["mail", "mail-expiry"]],
+  ["src/modules/realtime", ["soak", "protocol-slim"]],
+  ["src/modules/zone", ["zone-roles", "zone-guild", "zone-leaderboard", "zone-migrate", "zone-no-param", "zone-announcement"]],
+  ["src/modules/guild", ["zone-guild"]],
+  ["src/modules/leaderboard", ["zone-leaderboard"]],
+  ["src/modules/admin", ["guard", "admin-zone-context"]],
+  // ⚠ #1529 之后这些域**没有任何 e2e 套件**了（批次性删除，见 docs/13 §九）：
+  // world / combat / game-config / social / chat / quest / sell / blocks / party / achievement / map / event-log
+  // 一律写 ALL 如实反映「没覆盖了，只能全量兜底」；日后补了套件就改回清单。
+  ["src/modules/world", "ALL"],
+  ["src/modules/combat", "ALL"],
+  ["src/modules/game-config", "ALL"],
+  ["src/modules/social", "ALL"],
+  ["src/modules/chat", "ALL"],
+  ["src/modules/quest", "ALL"],
+  ["src/modules/sell", "ALL"],
+  ["src/modules/blocks", "ALL"],
+  ["src/modules/party", "ALL"],
+  ["src/modules/achievement", "ALL"],
+  ["src/modules/map", "ALL"],
+  ["src/modules/event-log", "ALL"],
   // 建库 / 进程装配是「所有套件的底座」—— 动了就全量
   ["src/database", "ALL"],
   ["src/common", "ALL"],
@@ -167,27 +173,19 @@ function buildPlan(files) {
           serverNeedsAllE2E = true;
           plan.notes.push(`server/src 下表外路径 ${rel} —— e2e 回落全量（补进 SERVER_MODULE_E2E 后可收敛）`);
         }
-      } else if (rel === "server/data/config-sync.sql") {
-        // 出厂快照变了 = 全服数据变了（#655：这张文件是配置的唯一书写处），
-        // e2e 的期望值大量取自它，所以按「全量」处理是有道理的，不是保守。
-        plan.audits.add("audit-shared-data");
-        serverNeedsAllE2E = true;
-        plan.notes.push("server/data/config-sync.sql 改动 → e2e 全量（配置数据影响面无法静态收敛）");
       } else if (rel.startsWith("server/test/lib/")) {
-        // 测试共享库（config-snapshot.cjs 等）：被多个 e2e require，不是可执行套件 ——
+        // 测试共享库（place-role.cjs 等）：被多个 e2e require，不是可执行套件 ——
         // 直接按它自己跑会撞上不存在的 `test:<名>` 脚本（#758 实测），回落 e2e 全量。
         serverNeedsAllE2E = true;
-        plan.notes.push(`server/test/lib 改动（${rel}）→ e2e 全量（共享期望值解析，影响面无法静态收敛）`);
+        plan.notes.push(`server/test/lib 改动（${rel}）→ e2e 全量（共享夹具，影响面无法静态收敛）`);
       } else if (rel.startsWith("server/test/")) {
         // 直接改了某个测试：跑它自己。
         // e2e-*.cjs → `test:e2e:<名>`；其余（config-sync.cjs）→ `test:<名>`，它们不起服务
         const m = rel.match(/(?:^|\/)(e2e-)?([\w-]+)\.cjs$/);
         if (m) (m[1] ? plan.e2e : plan.scripts).add(m[2]);
       } else if (rel.startsWith("server/scripts/")) {
-        // 运维脚本：配置同步（config-* + lib/config-*）由 test:config-sync 覆盖；
-        // 备份 / 恢复脚本自己的专项是 e2e backup（它要起真服务验「运行中备份」）
+        // 运维脚本：配置同步（config-* + lib/config-*）由 test:config-sync 覆盖
         if (/config/.test(rel)) plan.scripts.add("config-sync");
-        if (/backup|restore/.test(rel)) plan.e2e.add("backup");
       } else if (rel === "server/package.json" || rel.startsWith("server/tsconfig")) {
         plan.serverTsc = true;
       }
