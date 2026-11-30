@@ -3,7 +3,7 @@ import { monsterInfo, mapPreview, mapPreviewDir } from "../../api";
 import type { MapDetail, MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 import { gameResUrl } from "../GameImage";
 import { overflowText } from "./bounds";
-import { parseCell, rectBetween, type CellRect, type CellSet } from "./collisionGrid";
+import { cellsToRects, rectBetween, rectsInView, type CellRect, type CellSet } from "./collisionGrid";
 
 /**
  * 地图可视化（预览图 + SVG 叠加层 + **在图上改点位**）
@@ -154,6 +154,13 @@ const GRID_MAX_COLS = 120;
 const ZOOM_MAX = 16;
 /** 单次滚轮 / 按钮缩放的步进（1.25 倍：一格一档，走 6 档到 4×，不至于一滚就糊脸） */
 const ZOOM_STEP = 1.25;
+/**
+ * 空格子集合（`collisionCells` 还没加载时用）
+ *
+ * 必须是一个常量引用：写成 `?? new Set()` 每次渲染都换身份，`useMemo` 认不出「没变」，
+ * 拖视图时就会一直重跑合并。
+ */
+const EMPTY_CELLS: CellSet = new Set();
 /** 缩放 / 平移控件的小按钮样式（token 组合，与画布上的提示横幅同一套底） */
 const ZOOM_BUTTON_CLASS =
   "flex h-7 w-7 items-center justify-center rounded-md border border-line bg-surface-0/85 text-sm leading-none text-ink-2 transition-colors hover:border-gold-dim hover:text-ink-1 disabled:cursor-not-allowed disabled:opacity-40";
@@ -306,30 +313,37 @@ export function MapCanvas({
   const editing = mode !== "view";
 
   /**
-   * 碰撞格子 → 一条合并 path
+   * 碰撞格子 → 矩形（合并一次，缩放平移不重算）
    *
-   * 几千个 `<rect>` 会让 SVG 卡住（每格一个节点），合并成单条 path 后 DOM 只有 1 个节点；
-   * 再按视口裁掉画不到的格子（放大到局部时能省掉 90% 的子路径）。
-   * 用 `M x y h w v h h -w Z` 画每格 —— 不走描边，纯填充。
+   * 逐格画一条子路径在视觉上没错，但 138×138 的图刷满就是 1.9 万个格子：
+   * 每格一条 `M…Z`，path 长度上万、SVG 填充要处理上万个轮廓。而「同一行的连续格子」
+   * 与「上下同宽的相邻行」合并后是完全一样的像素块（#1645：实测七千多格落成两三百块）。
+   * 合并只依赖格子集合，所以单独 memo —— 拖视图时只走后面的裁剪与拼串。
+   */
+  const collisionRects = useMemo(() => cellsToRects(collisionCells ?? EMPTY_CELLS), [collisionCells]);
+
+  /**
+   * 碰撞矩形 → 一条合并 path
+   *
+   * 旧实现逐格拼子路径，末尾还有 `if (parts.length > 6000) break` 的兜底 —— 大图刷满
+   * 6000 格以后的部分**静默不画**（#1645：桃源山脉整图掉了一千多格，新刷的格子排在集合
+   * 尾部，反而最先被砍，表现成「刷了没反应」）。合并成矩形后数量由「连通块」决定
+   * （上限是地图面积、实测两个数量级下降），这个兜底既没必要也不再允许 ——
+   * 宁可慢也不能假装没有。
    */
   const collisionPath = useMemo(() => {
-    if (!collisionCells || collisionCells.size === 0) return "";
+    if (collisionRects.length === 0) return "";
     const { tileW, tileH } = gridSpec;
-    const left = view.x;
-    const top = view.y;
-    const right = view.x + view.w;
-    const bottom = view.y + view.h;
     const parts: string[] = [];
-    for (const key of collisionCells) {
-      const { c, r } = parseCell(key);
-      const x = c * tileW;
-      const y = r * tileH;
-      if (x + tileW < left || x > right || y + tileH < top || y > bottom) continue;
-      parts.push(`M${x} ${y}h${tileW}v${tileH}h${-tileW}Z`);
-      if (parts.length > 6000) break; // 兜底：极端数据也不该把标签页拖死
+    for (const rect of rectsInView(collisionRects, view, gridSpec)) {
+      const x = rect.c0 * tileW;
+      const y = rect.r0 * tileH;
+      const w = (rect.c1 - rect.c0 + 1) * tileW;
+      const h = (rect.r1 - rect.r0 + 1) * tileH;
+      parts.push(`M${x} ${y}h${w}v${h}h${-w}Z`);
     }
     return parts.join("");
-  }, [collisionCells, gridSpec, view]);
+  }, [collisionRects, gridSpec, view]);
 
   /**
    * 网格线（仅碰撞模式）
