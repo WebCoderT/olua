@@ -78,6 +78,8 @@ import {
 import {
   CreateMapDto,
   ChangeMapResourcesDto,
+  CreateMapCollisionsDto,
+  CreateMapCollisionsResultDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
   MapCreatedDto,
@@ -1632,6 +1634,48 @@ export class MapService {
       `地图 ${mapId} 新增碰撞多边形 #${created.id}：${points.length} 个顶点（by ${actor.username}）`,
     );
     return this.collisionDtoOf(created, mapPixel);
+  }
+
+  /**
+   * 批量新建碰撞多边形（#1560：一张 TMX 复用的多张图共用同一套碰撞）
+   *
+   * 管理端「碰撞盒」清单里的**粘贴**走它 —— 复制一次，粘到多张复用同一份 TMX 的图。
+   *
+   * **先全部校验再动库**（不是边插边校验）：校验是纯计算，一块不合法就直接拒，
+   * 事务里只剩「清空 + 插入」这种不会半路失败的动作。文案带「第 k 块」，几百块里能直接
+   * 定位是哪一块坏了 —— 只说「有个多边形自交」等于没说。
+   *
+   * `mode=replace` 的清空与插入在**同一个事务**里：否则「删完再插失败」会把这张图的碰撞删空。
+   */
+  createCollisions(mapId: string, dto: CreateMapCollisionsDto, actor: AuthenticatedUser): CreateMapCollisionsResultDto {
+    const { mapPixel } = this.requireDrawableMap(mapId);
+    if (dto.polygons.length === 0) {
+      throw new BizException(BizCode.PARAM_INVALID, "粘贴的碰撞多边形是空的：至少要有一块");
+    }
+    const polygons = dto.polygons.map((item, index) => {
+      try {
+        return this.requirePolygon(item);
+      } catch (error) {
+        if (error instanceof BizException) {
+          throw new BizException(BizCode.PARAM_INVALID, `第 ${index + 1} 块：${error.message}`);
+        }
+        throw error;
+      }
+    });
+    const mode = dto.mode ?? "append";
+    const now = Date.now();
+    const { created, replaced } = this.collisions.transaction(() => {
+      const removed = mode === "replace" ? this.collisions.removeByMap(mapId) : 0;
+      const rows = polygons.map((points) =>
+        this.collisions.insert({ map_id: mapId, points: polygonPointsJson(points), updated_at: now }),
+      );
+      return { created: rows, replaced: removed };
+    });
+    this.logger.log(
+      `地图 ${mapId} 批量新建碰撞多边形 ${created.length} 块` +
+        `${mode === "replace" ? `（先清空 ${replaced} 块）` : ""}（by ${actor.username}）`,
+    );
+    return { created: created.map((row) => this.collisionDtoOf(row, mapPixel)), replaced };
   }
 
   /**
