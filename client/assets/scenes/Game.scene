@@ -342,6 +342,14 @@
       "__uuid__": "7763b922-e27e-4383-a28d-7ce09b13b313",
       "__expectedType__": "cc.Prefab"
     },
+    "roleExpBarPrefab": {
+      "__uuid__": "6fca9c18-59e3-43fb-8116-26039b3644f2",
+      "__expectedType__": "cc.Prefab"
+    },
+    "roleOrbPrefab": {
+      "__uuid__": "dafb27f4-467a-493e-b38f-f2cce949da60",
+      "__expectedType__": "cc.Prefab"
+    },
     "dialogFramePrefab": {
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"

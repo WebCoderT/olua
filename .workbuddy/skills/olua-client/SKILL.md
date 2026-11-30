@@ -569,6 +569,15 @@ close() {
 场景三处 uuid == meta + 控制器「prefab 优先 / 警告 / 兜底」三段源码断言。生成器
 `client/tools/gen-hud-auto-battle-prefabs.cjs`（几何抄 `configs/hudLayout`，不另起一套数字）。
 
+批 2（`BottomNavButton` / `ShortcutKeySlot` / `RoleExpBar` / `RoleOrb`）另踩到两条，后面照做：
+
+- **一份 prefab 多处用**（`RoleOrb` 血球蓝球只差液面两端色与「生命 / 法力」）时，差异必须走
+  **`@property` + 挂载前赋值**：`mountRoleOrb` 里 `view.setColors(...)` / `view.setCaption(...)`
+  必须排在 `host.addChild(instance)` **之前** —— 进了场景就 `onLoad` 画球了，之后再改色不会重画。
+- **门面构造函数里就 `setValues` 一次**（`new RoleHpOrb(role)` 立刻 `update(role)`），那时节点还没
+  进场景、槽位里的条/球还没画 —— 进度要**先记进 `pendingRate`**，`paint()` 画的时候用它起手，
+  否则血蓝球停在满格、经验条停在 100%，直到下一次数据变化才跳回来。
+
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
 
 - `client/tools/lib/net-sandbox.cjs`：把 `configs/network` + `types/common` + `ui/utils/net/*` 编成 CommonJS 塞进沙箱，**`XMLHttpRequest` 由测试注入**，返回 `{ Api, HttpError, Session, RoleSync, ApiRoutes, ApiErrorTextKey, RELOGIN_BIZ_CODES, ROLE_SYNC_BIZ_CODES, getText, sys }`。
