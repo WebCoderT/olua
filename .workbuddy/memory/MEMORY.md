@@ -69,6 +69,10 @@
   `storage/level-up-show.ts`，`storage/` 内只许它建 `createUpgradeEffect` + `addToUILayer`（守点 test-level-up-show）；
   判据只认服务端 `toLevel > fromLevel` / `levelsGained > 0`（不比本地等级，帧可能已经改过），批量多级只演一次；
   音效不受 `ui_effects.enabled` 管（关特效 ≠ 关声音）。
+- **走 / 跑步长与速度是运行时参数不是常量**（#1564）：`autoBattle.walkStepLength` / `runStepLength`（像素/步）+
+  `walkSpeed` / `runSpeed`（像素/秒，上限 400 与 `movement.maxSpeed` 同尺）；客户端刚体 = 像素/秒 ÷ `PHYSICS_PTM_RATIO(32)`，
+  自动寻路到步阈值 = 该档速度 ÷ 60。`configs/role.ts` 只剩 PTM，**别再往里写速度常量**；旧键 `classicStepLength` 已退役，
+  存量库由启动迁移搬值。
 - **地图点位节点几何只有一套**（#1535）：NPC 与传送点都是「100×170 flexCol（锚点 0.5/0，底边 = 快照 x/y）+ 名字条 100×20 + 精灵区 100×150，`posX/posY` 相对精灵区中心」，挡位也只有一份（#1545）：`POINT_COLLIDER_SIZE/OFFSET` 100×60 贴脚底 + `registerStaticObstacle` 烙 A* 网格，NPC 与门同套；改一边必须同步另一边与 `admin/components/SpriteAlignWorkbench`。
 - **手写 prefab：`cc.Prefab.data` 与 `PrefabInfo.root` 必须指向「无父 cc.Node」的真实 id**（#1426，不许按引擎文件「index 1 是根」的惯例写死
   ——生成器把组件排前部时 index 1 是组件，instantiate 会克隆出组件而非节点，`setPosition` 崩溃）。守点：test-wardrobe-dialog dataOk 断言。
