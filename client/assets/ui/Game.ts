@@ -33,6 +33,8 @@ import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
 import GrowthWardrobeBody from "./components/dialogs/GrowthWardrobeBody";
 import AttrAllocateBody from "./components/dialogs/AttrAllocateBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
+import QuestBody from "./components/dialogs/QuestBody";
+import QuestDetailBody from "./components/dialogs/QuestDetailBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -350,6 +352,20 @@ export class Game extends Component {
   achievementDialogPrefab: Prefab | null = null;
 
   /**
+   * 任务弹窗**本体** prefab（#1613 批 4a）：两页签（实体 TabItem）+ 任务滚动列表。
+   * 任务行仍运行时生成（进度来自 realtime 帧）。start 时注入给 QuestBody。
+   */
+  @property({ type: Prefab })
+  questDialogPrefab: Prefab | null = null;
+
+  /**
+   * 任务详情弹窗**本体** prefab（#1613 批 4a）：任务卡滚动列表（本窗无页脚）。
+   * 卡高按描述行数现算，卡本身仍运行时生成。start 时注入给 QuestDetailBody。
+   */
+  @property({ type: Prefab })
+  questDetailDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -486,6 +502,9 @@ export class Game extends Component {
     GrowthWardrobeBody.setPrefab("soul", this.soulWardrobeDialogPrefab);
     AttrAllocateBody.setPrefab(this.attrAllocateDialogPrefab);
     AchievementBody.setPrefab(this.achievementDialogPrefab);
+    // 任务两窗（#1613 批 4a）：页签 / 列表视口在 prefab，行与卡仍运行时生成
+    QuestBody.setPrefab(this.questDialogPrefab);
+    QuestDetailBody.setPrefab(this.questDetailDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
