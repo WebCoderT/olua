@@ -9,7 +9,7 @@ import {
   SPAWN_AREA_LIMITS,
 } from "../../common/constants/map-config";
 import { BizException } from "../../common/errors/biz.exception";
-import { TELEPORT_STAND_BACK_OFFSET, TELEPORT_STAND_OFFSET } from "../../common/constants/teleport";
+import { defaultTeleportStand } from "../../common/constants/teleport";
 import { parseMonitorEvent, parseMonitorSnapshot } from "../../common/map-monitor";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import {
@@ -1640,6 +1640,9 @@ export class MapService {
    * - 请求里 x 与 y 都给 → 按本图边界校验（与入口同一口径）；
    * - 都没给 → 新建按门位置给默认值，编辑保持原值（`fallback`）；
    * - 只给一个 → 视为「没给」：半个坐标没有意义，按默认值走，避免落成一个 (x, 0) 的怪点。
+   *
+   * 默认值来自 `common/constants/teleport` 的 `defaultTeleportStand` —— **管理端预填用的也是
+   * 这一份**（#1649），所以「表单里显示的值」与「不填时落库的值」不可能算岔。
    */
   private standOf(
     mapPixel: MapPixelSize,
@@ -1650,21 +1653,7 @@ export class MapService {
     if (dto.landX !== undefined && dto.landY !== undefined) {
       return this.requirePointInBounds(mapPixel, { cx: dto.landX, cy: dto.landY }, "进门站位");
     }
-    return fallback ?? this.defaultStand(mapPixel, point);
-  }
-
-  /**
-   * 默认进门站位：门下方 `TELEPORT_STAND_OFFSET`，放不下就翻到门后
-   *
-   * 门脚下正中有 100×60 的挡位盒（从脚底往上 60），角色落在那里会被物理推开 ——
-   * 所以默认值一定站在盒子外，运营再按实际地形拖。
-   */
-  private defaultStand(mapPixel: MapPixelSize, point: { cx: number; cy: number }): { cx: number; cy: number } {
-    const down = round2(point.cy - TELEPORT_STAND_OFFSET);
-    if (down >= -mapPixel.height) return { cx: point.cx, cy: down };
-    const up = round2(point.cy + TELEPORT_STAND_BACK_OFFSET);
-    if (up <= 0) return { cx: point.cx, cy: up };
-    return { cx: point.cx, cy: point.cy };
+    return fallback ?? defaultTeleportStand(point, mapPixel);
   }
 
   /** 这对图之间还没放过门（#1587：一对图只允许一扇，落点才能反查唯一） */
