@@ -1,0 +1,139 @@
+#!/usr/bin/env node
+/**
+ * 技能行（`SkillRow`）的节点树构造（#1651）
+ *
+ * `gen-skill-row-prefab.cjs` 与 `gen-simple-list-dialog-prefabs.cjs` 共用这一份：
+ * 前者生成独立的 `ui/prefabs/dialogs/SkillRow.prefab`，后者在 `SkillListDialog.prefab`
+ * 的 `editor_preview` 里摆三行**真实**的技能行。
+ *
+ * 为什么必须共用：两处各写一遍的话，改个间距就会漂 —— 那就又回到 #1651 要修的那个问题上
+ * （改前弹窗里画的三行示意带底板，而真实行没有底板，预览与真实本来就不一致）。
+ *
+ * 几何抄 `configs/layout/dialogs/character.ts` 的 `skillListDialogLayout.row`（本文件是 .cjs，
+ * 读不了 TS，只能常量快照）：改版面改 configs 再同步这里。
+ *
+ * 行高 `previewHeight = 60` 是编的（代表两行说明）；真实行高由 `SkillRow.apply()` 按
+ * `wrappedHeight(说明, 198, 10, 14, 4)` 现算，prefab 里编不出来。
+ */
+const { scriptType, TOKENS } = require("./prefab-builder.cjs");
+
+const T = TOKENS;
+
+/** 技能行几何（= skillListDialogLayout.row 的快照） */
+const SKILL_ROW = {
+  width: 340,
+  previewHeight: 60,
+  iconSize: 40,
+  iconInsetLeft: 8,
+  gap: 10,
+  insetRight: 12,
+  desc: { width: 198, nameHeight: 20, gap: 3, fontSize: 10, lineHeight: 14, paddingY: 3 },
+  upgrade: { width: 56.5, height: 24, label: "升级", fontSize: 10 },
+  shortcut: { width: 90, fontSize: 10 },
+  nameFontSize: 12,
+};
+
+/**
+ * 往 `parentId` 下摆一行技能（含 `SkillRow` 组件与全部子件引用）
+ *
+ * @param opt.name 根节点名（独立 prefab 用 `SkillRow`；弹窗预览用 `preview_skill_row_N`）
+ * @param opt.x / opt.y 行中心（相对父节点）
+ * @returns `{ root, icon, name, desc, shortcut, upgrade, component }`（都是对象下标）
+ */
+function addSkillRow(b, parentId, opt = {}) {
+  const R = SKILL_ROW;
+  const W = R.width;
+  const H = R.previewHeight;
+
+  const root = b.group(opt.name ?? "skill_row", parentId, { x: opt.x, y: opt.y, w: W, h: H });
+
+  const left = -W / 2;
+  const top = H / 2;
+  const iconCenterY = top - R.desc.paddingY - R.iconSize / 2;
+  const descLeft = left + R.iconInsetLeft + R.iconSize + R.gap;
+  const nameCenterY = top - R.desc.paddingY - R.desc.nameHeight / 2;
+  // 预览按两行说明摆（真实位置由 apply 按实测行高重算）
+  const previewDescHeight = R.desc.lineHeight * 2;
+  const descCenterY = top - R.desc.paddingY - R.desc.nameHeight - R.desc.gap - previewDescHeight / 2;
+
+  // 图标：空 Sprite 槽（运行时按技能加载 spriteFrame；未学习置灰）
+  const icon = b.group("skill_icon", root, {
+    x: left + R.iconInsetLeft + R.iconSize / 2,
+    y: iconCenterY,
+    w: R.iconSize,
+    h: R.iconSize,
+  });
+  b.component("cc.Sprite", icon, {
+    _customMaterial: null,
+    _srcBlendFactor: 2,
+    _dstBlendFactor: 4,
+    _color: { __type__: "cc.Color", r: 255, g: 255, b: 255, a: 255 },
+    _spriteFrame: null,
+    _type: 0,
+    _fillType: 0,
+    _sizeMode: 0,
+    _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 },
+    _fillStart: 0,
+    _fillRange: 0,
+    _isTrimmedMode: true,
+    _useGrayscale: false,
+    _atlas: null,
+  });
+
+  // 名称（左对齐，宽度让出快捷键那一列）+ 说明（换行）+ 快捷键（右对齐）
+  const name = b.label("skill_name", root, {
+    x: descLeft + R.desc.width / 2,
+    y: nameCenterY,
+    w: R.desc.width - R.shortcut.width,
+    h: R.desc.nameHeight,
+    text: opt.previewName ?? "烈火剑法 (lv.3)",
+    fontSize: R.nameFontSize,
+    color: T.text[1],
+    hAlign: 0,
+  });
+  const desc = b.label("skill_desc", root, {
+    x: descLeft + R.desc.width / 2,
+    y: descCenterY,
+    w: R.desc.width,
+    h: previewDescHeight,
+    text: opt.previewDesc ?? "向前方挥出一道火焰剑气，对命中的目标造成伤害（示例两行；运行时按字数重算行高）",
+    fontSize: R.desc.fontSize,
+    lineHeight: R.desc.lineHeight,
+    color: T.text[3],
+    hAlign: 0,
+    wrap: true,
+  });
+  const shortcut = b.label("skill_shortcut", root, {
+    x: descLeft + R.desc.width - R.shortcut.width / 2,
+    y: nameCenterY,
+    w: R.shortcut.width,
+    h: R.desc.nameHeight,
+    text: opt.previewShortcut ?? "F1",
+    fontSize: R.shortcut.fontSize,
+    color: T.text[3],
+    hAlign: 2,
+  });
+
+  // 升级按钮：`ToneButton` 组件载体（与旧 createToneButton(..., buttonTone.gold) 同款）
+  const upgrade = b.toneButton("skill_upgrade", root, {
+    x: W / 2 - R.insetRight - R.upgrade.width / 2,
+    y: iconCenterY,
+    w: R.upgrade.width,
+    h: R.upgrade.height,
+    text: R.upgrade.label,
+    fontSize: R.upgrade.fontSize,
+    tone: "gold",
+  });
+
+  const component = b.custom(scriptType("ui/components/dialogs/SkillRow.ts.meta"), root, {
+    iconNode: { __id__: icon },
+    nameLabel: { __id__: b.compIdOf(name, "cc.Label") },
+    descLabel: { __id__: b.compIdOf(desc, "cc.Label") },
+    shortcutLabel: { __id__: b.compIdOf(shortcut, "cc.Label") },
+    upgradeButton: { __id__: upgrade.tone },
+  });
+
+  return { root, icon, name, desc, shortcut, upgrade, component };
+}
+
+module.exports = { addSkillRow, SKILL_ROW };

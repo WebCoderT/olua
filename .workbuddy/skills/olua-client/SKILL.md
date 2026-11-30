@@ -549,6 +549,28 @@ close() {
 `BagDialog` / `FashionDialog` / `AutoRecycleDialog` / `WarSoulDialog` / `TitleUpgradeDialog` / `RankUpgradeDialog`。
 其余弹窗的分批清单见 issue #1573。
 
+### 五之十一·补零：行 prefab（#1651 技能行）
+
+列表行要不要做成 prefab、怎么做，`SkillRow` 是样板（`LeaderboardRow` 同范式）：
+
+- **节点级嵌套 prefab 不做**：仓库里没有 `cc.PrefabInstance` 的先例，格式写错 = prefab 打不开，
+  而本机没有 GUI 验证不了。替代方案是**独立 prefab + 共用构造模块**：`client/tools/lib/skill-row-parts.cjs`
+  的 `addSkillRow()` 同时产出 `ui/prefabs/dialogs/SkillRow.prefab` 和弹窗 `editor_preview` 里的
+  `preview_skill_row_N`，两份树天然同构；再用 `tools/audit-skill-row-prefab.cjs` 比对节点名 / 组件集合，
+  谁单边改了没重跑另一个生成器就红。
+- **几何只能常量快照，就必须有人守**：生成器是 `.cjs`，读不了 TS 的 `configs`，`SKILL_ROW` 是
+  `skillListDialogLayout.row` 的抄本。改 configs 忘了同步 → 编辑器里看到的尺寸与真机不一致，而
+  任何其它测试都不会红。守点逐 key 比对（改完 configs 先改快照，再跑两个生成器）。
+- **生成器不写 `.meta`**：新 prefab 的 `xxx.prefab.meta` 要手写（`importer: "prefab"`、`files: [".json"]`、
+  `userData.syncNodeName` = 根节点名），uuid 用 `uuidgen` 生成；漏了 meta 编辑器会当新资源重发 uuid，
+  场景里的引用就断了。
+- **重跑 `gen-*-prefabs.cjs` 会连无关 prefab 一起重写**（`fileId` 是随机生成的）：只
+  `git add` 目标那个文件，其余 `git checkout --` 还原，否则一个改动带出三个「不明所以的 churn」。
+- **行高不是 prefab 能编出来的**：说明按宽度换行 2~4 行，`apply()` 现算高度再重摆子件；
+  prefab 里的坐标只是编辑器里的示意（`previewHeight` 按两行摆），别把它当契约去断言。
+- **`@property` 的缺省值不是第二份几何**：运行时 `apply()` 一律按 configs 整套覆写，prefab 里的值
+  只决定「打开编辑器时摆得对不对」。
+
 ### 五之十一·补：HUD 固定件 prefab 化（#1632）
 
 弹窗之外，HUD 里「代码拼、外观固定」的件也走同一套。已做（批 1）：`AutoFightButton`（挂机开关）、

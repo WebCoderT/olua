@@ -20,6 +20,7 @@
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addSkillRow, SKILL_ROW } = require("./lib/skill-row-parts.cjs");
 
 const T = TOKENS;
 
@@ -28,7 +29,8 @@ const T = TOKENS;
  * 技能列表：技能点行（左标签 + 右数值 + 行底分隔线）+ 技能滚动列表
  *
  * 点行几何来自 layout.points（行中心 y=165、分隔线 y=147）；列表 340×322 中心 (0,-22)。
- * 技能行是数据驱动的（数量与内容来自 role.skills），prefab 里只在 editor_preview 画三行示意。
+ * 技能行是数据驱动的（数量与内容来自 role.skills），但**行的结构是真 prefab**
+ * （`SkillRow.prefab`，与预览行共用同一份构造）—— 不再是 roundRect 画的示意（#1651）。
  */
 function buildSkillList() {
   const b = new PrefabBuilder("SkillListDialog");
@@ -36,8 +38,8 @@ function buildSkillList() {
   const H = 440;
   /** 技能滚动区（layout.list） */
   const LIST = { width: 340, height: 322, x: 0, y: -22 };
-  /** 技能行示意（layout.row：340 宽、图标 40、说明列 198 / 10 号字、升级键 56.5×24） */
-  const ROW = { width: 340, height: 40, gap: 3, icon: 40, descWidth: 198, upgrade: { width: 56.5, height: 24 } };
+  /** 技能行之间的间距（= 滚动区 Layout 的 spacingY，`createScrollView` 缺省 3） */
+  const ROW_SPACING = 3;
 
   const root = b.node("SkillListDialog", null, {});
   b.ui(root, W, H);
@@ -49,46 +51,13 @@ function buildSkillList() {
     foot: { left: "悬停看详情 · 点图标设置快捷键", right: "升级消耗技能点", textWidth: 160 },
   });
 
-  // 技能行示意（三行）：贴在滚动区顶部，与真实行同一套摆位（图标右一列 = 名称 / 说明 / 升级键）
+  // 技能行：三行**真实**的 SkillRow（与 `SkillRow.prefab` 共用 `lib/skill-row-parts.cjs` 的构造）
+  // 改前这里画的是 roundRect 假示意、而且带底板 —— 真实运行时的行没有底板，
+  // 预览与真实本来就不一致（#1651）。现在打开 prefab 看到的就是运行时那三行的样子。
   const top = LIST.y + LIST.height / 2;
   for (let i = 0; i < 3; i += 1) {
-    const cy = top - ROW.height / 2 - i * (ROW.height + ROW.gap);
-    const row = b.group(`preview_skill_row_${i}`, preview, { x: 0, y: cy, w: ROW.width, h: ROW.height });
-    b.roundRect("row_plate", row, { w: ROW.width, h: ROW.height, fill: T.surface[1], stroke: T.line[1], lineWidth: 1, radius: T.radius.r1 });
-    b.roundRect("row_icon", row, {
-      x: -ROW.width / 2 + 8 + ROW.icon / 2,
-      y: 0,
-      w: ROW.icon,
-      h: ROW.icon,
-      fill: T.surface[3],
-      stroke: T.line[2],
-      lineWidth: 1,
-      radius: T.radius.r1,
-    });
-    const descX = -ROW.width / 2 + 8 + ROW.icon + 10 + ROW.descWidth / 2;
-    b.label("row_name", row, { x: descX, y: 9, w: ROW.descWidth, h: 18, text: "烈火剑法 (lv.3)", fontSize: 12, color: T.text[1], hAlign: 0 });
-    b.label("row_desc", row, {
-      x: descX,
-      y: -9,
-      w: ROW.descWidth,
-      h: 14,
-      text: "向前方挥出一道火焰剑气，对命中的目标造成伤害",
-      fontSize: 10,
-      color: T.text[3],
-      hAlign: 0,
-    });
-    const upgradeX = ROW.width / 2 - 12 - ROW.upgrade.width / 2;
-    b.roundRect("row_upgrade", row, {
-      x: upgradeX,
-      y: 0,
-      w: ROW.upgrade.width,
-      h: ROW.upgrade.height,
-      fill: T.surface[4],
-      stroke: T.line[2],
-      lineWidth: 1,
-      radius: T.radius.r1,
-    });
-    b.label("row_upgrade_label", row, { x: upgradeX, y: 0, w: ROW.upgrade.width, h: ROW.upgrade.height, text: "升级", fontSize: 10, color: T.gold[4] });
+    const cy = top - SKILL_ROW.previewHeight / 2 - i * (SKILL_ROW.previewHeight + ROW_SPACING);
+    addSkillRow(b, preview, { name: `preview_skill_row_${i}`, x: 0, y: cy });
   }
 
   // ① 技能点行（左标签 + 右数值）
