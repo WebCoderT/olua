@@ -7,9 +7,11 @@
  * 另外 `equipment_appearance` 的 6 个 JSON 列里存的是**资源 key**（border-30123 / bg-16000），
  * `ui_effects.effect_key` 存的是光柱 key（light-1…light-6）。
  *
+ * ⚠️ #1520 起仓库里不再提交 `server/data/config-sync.sql`，第 2 步已无默认对象 ——
+ *    要用就把 `--sql` 指向自己导出的文件（或只改库）。
  * 两处一起改：
  *   1. `server/data/olua.db`（运行时真身，改前先 checkpoint WAL）；
- *   2. `server/data/config-sync.sql`（库的投影，随库提交，管理端与 e2e 读它）。
+ *   2. ~~`server/data/config-sync.sql`~~（**已失效**：该文件 #1520 起不再提交）。
  * 两边用**同一套正则**，所以不会出现「库改了、快照没改」的半截状态。
  *
  * 用法：

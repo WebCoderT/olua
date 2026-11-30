@@ -6,6 +6,8 @@ import catalogJson from "../data/equip-align.catalog.json";
 import type { Atlas } from "./equipAlign/atlas";
 import { frameNameOf, measureSolid } from "./equipAlign/atlas";
 import { loadAtlas, probeAtlas } from "./equipAlign/assets";
+import type { LibraryEquipment } from "./equipAlign/equipment-source";
+import { useLibraryEquipments } from "./equipAlign/equipment-source";
 import type { Geometry, ScreenRect, Vec2 } from "./equipAlign/model";
 import {
   adjustedDirections,
@@ -44,9 +46,9 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
  * **调 → 保存 → 刷新客户端**，不再需要导出 JSON + 在项目根跑脚本 + 重新打包。
  *
  * 三份数据的优先级（少一层就会把上次调好的位置当成没调过）：
- *   页面临时改动（localStorage）> 服务端已保存 > catalog.json（出厂值）
- * 「导出 / 导入 JSON」保留下来只做备份与「把定稿烧进出厂配置」，
- * 那条路仍是 `tools/apply-equip-align.cjs`。
+ *   页面临时改动（localStorage）> 服务端已保存 > **库里的 `equipments` 行**（出厂几何，#1614）
+ * 「导出 / 导入 JSON」保留下来只做备份与跨环境搬运 —— 它不再承担「把定稿烧进出厂配置」：
+ * 出厂值就是库里的装备行本身（裸模那两行除外，仍在客户端 `configs/role.ts`）。
  *
  * ===========================================================================
  * 三条设计约束（都是为了「页面上看到的就是游戏里看到的」）
@@ -59,21 +61,6 @@ import { makeAlignWorkbenchActions } from "./equipAlign/workbench-actions";
  *    但站立帧已经把裁剪留白与身体比例定死，其它动作是同一套节点变换。
  */
 
-/** 清单条目（由 tools/gen-equip-align-catalog.cjs 生成） */
-interface CatalogEntry {
-  key: string;
-  label: string;
-  slot?: string;
-  out: string;
-  atlas: string;
-  in?: string;
-  outScale: number;
-  outPositions: Vec2[];
-  manual: boolean;
-  inScale: [number, number];
-  inPosition: Vec2;
-}
-
 interface CatalogRole {
   id: string;
   label: string;
@@ -84,6 +71,7 @@ interface CatalogRole {
   manual: boolean;
 }
 
+/** 静态清单只留「客户端常量」三段（#1614：装备清单改读数据库） */
 interface Catalog {
   generatedBy: string;
   directions: string[];
@@ -96,8 +84,6 @@ interface Catalog {
     colliderOffset: Vec2;
   };
   role: CatalogRole[];
-  clothes: CatalogEntry[];
-  weapons: CatalogEntry[];
 }
 
 const CATALOG = catalogJson as unknown as Catalog;
@@ -114,33 +100,48 @@ interface WorkItem {
   base: Geometry;
 }
 
-function itemsOfKind(kind: Kind): WorkItem[] {
-  if (kind === "role") {
-    return CATALOG.role.map((item) => ({
-      id: `role:${item.id}`,
-      kind,
-      key: item.id,
-      label: item.label,
-      atlas: item.atlas,
-      base: geometryFromCatalog(item, true),
-    }));
-  }
-  const list = kind === "cloth" ? CATALOG.clothes : CATALOG.weapons;
-  return list.map((item) => ({
-    id: `${kind}:${item.key}`,
-    kind,
-    key: item.key,
+/** 裸模条目：出厂值来自静态清单（裸模不是装备，库里没有对应行 —— #1614） */
+function roleItems(): WorkItem[] {
+  return CATALOG.role.map((item) => ({
+    id: `role:${item.id}`,
+    kind: "role" as const,
+    key: item.id,
     label: item.label,
     atlas: item.atlas,
-    // manual 默认 true：工作台对衣服与武器的整套编辑（拖拽 / 按裸模给初值 / 预览）都是**绝对位置**语义
-    // （render.ts 画格子从不看 manual），保存出去就该按绝对位置被客户端读 ——
-    // 默认 false 时「页面上看着对、游戏里不对」（客户端把同一份坐标当微调叠在自动算法上，#541）。
-    // 想要「自动算法 + 微调」再在右栏把勾去掉。
     base: geometryFromCatalog(item, true),
   }));
 }
 
-const ALL_ITEMS: WorkItem[] = [...itemsOfKind("role"), ...itemsOfKind("cloth"), ...itemsOfKind("weapon")];
+/**
+ * 库里的装备 → 条目（#1614：清单与出厂几何来自 `equipments` 表）
+ *
+ * `manual` 默认 true：工作台对衣服与武器的整套编辑（拖拽 / 按裸模给初值 / 预览）都是**绝对位置**
+ * 语义（`render.ts` 画格子从不看 manual），保存出去就该按绝对位置被客户端读 ——
+ * 默认 false 时「页面上看着对、游戏里不对」（客户端把同一份坐标当微调叠在自动算法上，#541）。
+ * 想要「自动算法 + 微调」再在右栏把勾去掉。
+ */
+function libraryItems(list: LibraryEquipment[], kind: "cloth" | "weapon"): WorkItem[] {
+  return list
+    .filter((item) => item.slot === kind)
+    .map((item) => ({
+      id: `${kind}:${item.key}`,
+      kind,
+      key: item.key,
+      label: item.label,
+      atlas: item.atlas,
+      base: geometryFromCatalog(item, true),
+    }));
+}
+
+/** 清单为空时的占位：下游（几何计算 / 素材请求）拿到合法对象，页面走空态分支不渲染 */
+const EMPTY_ITEM: WorkItem = {
+  id: "",
+  kind: "role",
+  key: "",
+  label: "",
+  atlas: "",
+  base: { outScale: 1, outPositions: normalizePositions([]), manual: false },
+};
 
 const KIND_LABELS: Record<Kind, string> = { role: "裸模", cloth: "衣服", weapon: "武器" };
 
@@ -246,7 +247,7 @@ export function EquipAlignPage() {
   const [prefs, setPrefs] = useState<Prefs>(() => readPrefs());
   const [drafts, setDrafts] = useState<Record<string, Geometry>>(() => readJson(DRAFT_KEY, {} as Record<string, Geometry>));
   const [kind, setKind] = useState<Kind>("cloth");
-  const [activeId, setActiveId] = useState<string>("cloth:cloth_1");
+  const [activeId, setActiveId] = useState<string>("");
   const [direction, setDirection] = useState(4); // down
   const [hovered, setHovered] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -255,7 +256,7 @@ export function EquipAlignPage() {
   /**
    * 服务端已保存的对齐（#513）
    *
-   * 页面基线 = `saved[id] ?? catalog.base`。少了 `saved` 这一层，第二次进页面会把上次
+   * 页面基线 = `saved[id] ?? 入库的出厂几何`。少了 `saved` 这一层，第二次进页面会把上次
    * 调好的位置当成出厂值显示，看起来像「保存没成功」。
    */
   const {
@@ -272,6 +273,31 @@ export function EquipAlignPage() {
   const { request, version, failed } = useAtlases(prefs.resRoot);
 
   /**
+   * 可调的装备清单（#1614）
+   *
+   * 裸模是静态的（同步可用），衣服与武器来自 `equipments` 表 —— 管理端新建 / 删除装备后，
+   * 这里跟着变，不用再重新生成任何清单文件。
+   */
+  const library = useLibraryEquipments();
+  const roleList = useMemo(() => roleItems(), []);
+  const allItems = useMemo(
+    () => [...roleList, ...libraryItems(library.items, "cloth"), ...libraryItems(library.items, "weapon")],
+    [roleList, library.items],
+  );
+
+  /**
+   * `activeId` 落在不存在的条目上时（首屏还没加载、刚在装备管理里删掉这件）落到当前分类第一项
+   *
+   * 初始给空串而不是写死某个 id：库里的装备 id 由管理端决定（`clothes_00001` 这种），
+   * 写死任何一个都会在空库 / 改名后指向空气。
+   */
+  useEffect(() => {
+    if (activeId && allItems.some((item) => item.id === activeId)) return;
+    const first = allItems.find((item) => item.kind === kind) ?? allItems[0];
+    setActiveId(first ? first.id : "");
+  }, [allItems, activeId, kind]);
+
+  /**
    * 哪些条目「本机上没有素材」——只在列表上打一个标记，不阻塞渲染。
    *
    * 这件事必须**运行时**问（`probeAtlas`），不能写进生成的清单：`client/assets/resources/`
@@ -282,7 +308,7 @@ export function EquipAlignPage() {
   useEffect(() => {
     let cancelled = false;
     setMissing(new Set());
-    const paths = [...new Set(ALL_ITEMS.map((item) => item.atlas).filter(Boolean))];
+    const paths = [...new Set(allItems.map((item) => item.atlas).filter(Boolean))];
     void (async () => {
       const gone: string[] = [];
       for (const atlasPath of paths) {
@@ -294,7 +320,8 @@ export function EquipAlignPage() {
     return () => {
       cancelled = true;
     };
-  }, [prefs.resRoot]);
+    // 清单是异步来的（#1614）：依赖里少了 allItems，装备读回来之后不会补探测
+  }, [prefs.resRoot, allItems]);
 
   // ---- 持久化 ----
   useEffect(() => {
@@ -304,23 +331,29 @@ export function EquipAlignPage() {
     localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
   }, [drafts]);
 
-  const items = useMemo(() => itemsOfKind(kind), [kind]);
+  const items = useMemo(() => allItems.filter((item) => item.kind === kind), [allItems, kind]);
   const visibleItems = useMemo(() => {
     const keyword = search.trim().toLowerCase();
     if (!keyword) return items;
     return items.filter((item) => item.key.toLowerCase().includes(keyword) || item.label.toLowerCase().includes(keyword));
   }, [items, search]);
 
-  const activeItem = useMemo(() => ALL_ITEMS.find((item) => item.id === activeId) ?? ALL_ITEMS[0], [activeId]);
-  const roleItem = useMemo(() => ALL_ITEMS.find((item) => item.id === `role:${prefs.baseRoleId}`) ?? ALL_ITEMS[0], [prefs.baseRoleId]);
+  const activeItem = useMemo(
+    () => allItems.find((item) => item.id === activeId) ?? allItems[0] ?? EMPTY_ITEM,
+    [allItems, activeId],
+  );
+  const roleItem = useMemo(
+    () => roleList.find((item) => item.id === `role:${prefs.baseRoleId}`) ?? roleList[0] ?? EMPTY_ITEM,
+    [roleList, prefs.baseRoleId],
+  );
 
-  /** 某件的当前基线：服务端存过就用服务端的，否则用 catalog.json 的出厂值 */
+  /** 某件的当前基线：服务端存过就用服务端的，否则用库里的出厂值 */
   const baseOf = useCallback((item: WorkItem): Geometry => saved[item.id] ?? item.base, [saved]);
 
   const geometry = drafts[activeItem.id] ?? baseOf(activeItem);
   const baseRoleGeometry = drafts[roleItem.id] ?? baseOf(roleItem);
   /**
-   * 基准裸模**已提交**的几何（服务端 > catalog）
+   * 基准裸模**已提交**的几何（服务端 > 静态出厂值）
    *
    * 调裸模自己时，幽灵不能跟着目标一起走（那样重叠成一张图，看不出挪了多少），也不能像
    * 以前那样硬写 0 —— 画布中心不是脚下，「幽灵在原点」会把人往「位置 0 就对了」上带。
@@ -336,13 +369,13 @@ export function EquipAlignPage() {
 
   /** 「已调 N / 全部」按**出厂值**算：用户关心的是这件调过没有，不是它有没有未保存 */
   const dirtyCount = useMemo(
-    () => ALL_ITEMS.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, item.base)).length,
-    [drafts, saved],
+    () => allItems.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, item.base)).length,
+    [allItems, drafts, saved],
   );
   /** 未保存的件数（顶部保存按钮上的角标） */
   const unsavedIds = useMemo(
-    () => ALL_ITEMS.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, saved[item.id] ?? item.base)).map((item) => item.id),
-    [drafts, saved],
+    () => allItems.filter((item) => isDirty(drafts[item.id] ?? saved[item.id] ?? item.base, saved[item.id] ?? item.base)).map((item) => item.id),
+    [allItems, drafts, saved],
   );
 
   /** 改当前条目的几何（唯一写入口，保证 8 项长度与吸附一致） */
@@ -538,8 +571,8 @@ export function EquipAlignPage() {
   /** 在「裸模 → 衣服 → 武器」的完整序列里前后切换（`[` / `]`） */
   const stepItem = useCallback(
     (delta: number) => {
-      const index = ALL_ITEMS.findIndex((item) => item.id === activeItem.id);
-      const next = ALL_ITEMS[(index + delta + ALL_ITEMS.length) % ALL_ITEMS.length];
+      const index = allItems.findIndex((item) => item.id === activeItem.id);
+      const next = allItems[(index + delta + allItems.length) % allItems.length];
       setActiveId(next.id);
       setKind(next.kind);
     },
@@ -703,7 +736,7 @@ export function EquipAlignPage() {
   });
   const saveActive = () => workbench.saveActive(activeItem, geometry);
   const resetItem = () => workbench.resetItem(activeItem);
-  const saveAll = () => workbench.saveAll(ALL_ITEMS, unsavedIds);
+  const saveAll = () => workbench.saveAll(allItems, unsavedIds);
 
   /**
    * 按裸模自动给一个初值（免费的人工起点）
@@ -754,13 +787,15 @@ export function EquipAlignPage() {
   /**
    * 导出成 JSON（**备份用**，不是主流程）
    *
-   * 主流程是「保存本件」直接落库；这份导出还留着是因为它还有一个用途：
-   * 把定稿烧进出厂配置（`tools/apply-equip-align.cjs` 写 `equipments.ts` / `role.ts`），
-   * 这样全新装的客户端即使连不上服务端，位置也是对的。
+   * 主流程是「保存本件」直接落库；这份导出只做**备份与跨环境搬运**
+   * （另一台机器上导入草稿，省得重调 8 个方向）。
+   *
+   * 它**不再写回出厂配置**：`equipments` 行就是出厂值（#1614），
+   * 客户端也没有第二份装备几何可写 —— `tools/apply-equip-align.cjs` 现在只剩裸模那段有效。
    */
   const exportJson = () => {
     const entries: Record<string, { outScale: number; outPositions: Vec2[]; manual: boolean }> = {};
-    for (const item of ALL_ITEMS) {
+    for (const item of allItems) {
       const geo = drafts[item.id] ?? saved[item.id] ?? item.base;
       entries[item.id] = {
         outScale: round2(geo.outScale),
@@ -770,7 +805,7 @@ export function EquipAlignPage() {
     }
     const payload = { version: 1, generatedBy: "admin/equip-align", generatedAt: new Date().toISOString(), entries };
     download("equip-align.json", `${JSON.stringify(payload, null, 2)}\n`);
-    setNotice("已导出 equip-align.json（备份 / 烧进出厂配置：node tools/apply-equip-align.cjs <路径>）");
+    setNotice("已导出 equip-align.json（备份 / 换台机器导入，省得重调）");
   };
 
   const importJson = (file: File) => {
@@ -836,7 +871,7 @@ export function EquipAlignPage() {
         </Field>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-5">
-            已保存 {Object.keys(saved).length} 件 · 调过 {dirtyCount} / {ALL_ITEMS.length}
+            已保存 {Object.keys(saved).length} 件 · 调过 {dirtyCount} / {allItems.length}
             {unsavedIds.length ? <span className="ml-1 text-warn">· {unsavedIds.length} 件未保存</span> : null}
           </span>
           <Button variant="primary" onClick={saveAll} loading={Boolean(pending)} disabled={!unsavedIds.length || loadingSaved}>
@@ -874,9 +909,19 @@ export function EquipAlignPage() {
         </div>
       ) : null}
 
-      {loadingSaved ? (
+      {library.error ? (
+        <div className="flex items-start gap-3 rounded-xl border border-ember/40 bg-ember/10 px-4 py-3 text-xs text-ember-hi">
+          <span className="flex-1">{library.error}</span>
+          <button className="shrink-0 underline" onClick={library.reload}>
+            重试
+          </button>
+        </div>
+      ) : null}
+
+      {loadingSaved || library.loading ? (
         <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/40 px-4 py-2 text-xs text-ink-4">
-          <Spinner className="h-3 w-3" /> 正在读取服务端已保存的对齐…
+          <Spinner className="h-3 w-3" />
+          {loadingSaved ? "正在读取服务端已保存的对齐…" : "正在读取装备清单…"}
         </div>
       ) : null}
 
@@ -922,7 +967,7 @@ export function EquipAlignPage() {
                   key={value}
                   onClick={() => {
                     setKind(value);
-                    const first = itemsOfKind(value)[0];
+                    const first = allItems.find((item) => item.kind === value);
                     if (first) setActiveId(first.id);
                   }}
                   className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-medium transition ${
@@ -935,6 +980,15 @@ export function EquipAlignPage() {
             </div>
             <Input placeholder="搜索名称 / key" value={search} onChange={(event) => setSearch(event.target.value)} />
             <div className="mt-2 max-h-[520px] overflow-auto">
+              {items.length === 0 ? (
+                <p className="px-2 py-3 text-xs leading-relaxed text-ink-4">
+                  {library.loading
+                    ? "正在读取装备清单…"
+                    : kind === "role"
+                      ? "静态清单里没有裸模条目。"
+                      : `装备库里还没有${KIND_LABELS[kind]} —— 先去「装备管理」新建一件，回来就能调。`}
+                </p>
+              ) : null}
               {visibleItems.map((item) => {
                 const base = saved[item.id] ?? item.base;
                 const geo = drafts[item.id] ?? base;

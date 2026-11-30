@@ -34,6 +34,8 @@ import type {
   Status as StatusRow,
   Title as TitleRow,
   UiEffectConfig,
+  WorldMapEdge as WorldMapEdgeRow,
+  WorldMapNode as WorldMapNodeRow,
 } from "../ui/utils/net/ApiModels";
 
 /**
@@ -58,7 +60,7 @@ import type {
  *    依赖方向永远是 `apply-snapshot → game-config → types`：`items` 要读药品 / 材料表、
  *    `equipments` 要读装备规则与战斗力权重，反过来引就成环。
  *    （`getMallGoods` 因此住在 `configs/equipments` —— 它要遍历装备的全部位索引。）
- * 3. **加载期这些表都是空的**（唯一书写处是数据库，出厂那份 = `server/data/config-sync.sql`）。
+ * 3. **加载期这些表都是空的**（唯一书写处是数据库，出厂那份由管理端导入的配置快照带进来）。
  *    填充只有一条路：`Loading` 场景 `await loadGameConfig()` → 契约校验 →
  *    `applyConfigSnapshot`（见 `configs/apply-snapshot`）。**没有本地兜底数据**。
  *
@@ -93,6 +95,7 @@ import type {
  * | 16 | 怪物运行时表 | `monsters` / `monsterPresentations` | `applyMonsterRows` / `applyMonsterPresentations` |
  * | 17 | 商城分类与上架商品 | `mallCategories` / `mallGoods` | `applyMallCatalog` |
  * | 18 | 地图 | `maps` / `mapTypes` | `applyMapRows` |
+ * | 18b | 世界地图（节点 + 连线，#1470） | `worldMapNodes` / `worldMapEdges` | `applyWorldMapRows` |
  * | 19 | 界面特效（升级特效 + 掉落光效） | `uiEffects` | `applyUiEffectRows` |
  * | 20 | 装备几何锚点 | `equip-align` / `equip-in-align`（另两个接口） | `applyEquipAlignRows`（在 apply-snapshot） |
  * | 21 | 音效 | `audio` | `applyAudioRows` |
@@ -121,7 +124,11 @@ import type {
  * - **契约破坏**（段缺失 / 不是数组 / 关键段空表）→ 服务端代码有 bug，应该炸在 CI 或登录时，
  *   而不是被客户端兜住 —— 所以这里报错，`ConfigLoader` 把玩家挡在 Loading 界面并给重试；
  * - **合法数据状态**（运营把某张表清空 / 下架全部药品）→ 不是契约问题，`minRows` 只给
- *   那些「空 = 客户端立刻算不出来」的段（等级表、槽位表）留着。
+ *   那些「空 = 客户端立刻算不出来」的段留着。
+ *
+ * #1523：**空库本身也是合法状态**（#1518 起配置以库为唯一权威，运营可以先清空再逐域重建），
+ * 所以「空 = 立刻算不出来」要按「算不出来会不会崩」重新掂量 —— 等级曲线缺了客户端连等级
+ * 都推不出来（留 `minRows`），槽位表空只是没有穿戴格（能进图、别的照常），不该把人挡在 Loading。
  *
  * ## 与哪些地方联动（改这里的清单要一起过一遍）
  * - `tools/audit-snapshot-contract.cjs`：本清单 == 服务端 `GameConfigSnapshotDto` 的字段
@@ -183,8 +190,10 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "achievements", label: "成就配置", kind: "array" },
   { key: "maps", label: "地图玩法配置", kind: "array" },
   { key: "mapTypes", label: "地图类型分组", kind: "array" },
+  { key: "worldMapNodes", label: "世界地图节点", kind: "array" },
+  { key: "worldMapEdges", label: "世界地图连线", kind: "array" },
   { key: "uiEffects", label: "界面特效参数", kind: "array" },
-  { key: "equipmentSlots", label: "装备槽位表", kind: "array", minRows: 1 },
+  { key: "equipmentSlots", label: "装备槽位表", kind: "array" },
   { key: "equipmentMeta", label: "装备规则", kind: "object" },
   { key: "runtimeParams", label: "运行时参数", kind: "object" },
   { key: "guideSteps", label: "新手引导步骤", kind: "array" },
@@ -336,7 +345,7 @@ export function snapshotContractMessage(problems: SnapshotProblem[]): string {
 /**
  * 称号运行时表（#590 起客户端**零本地数据**）
  *
- * 数据唯一来源是服务端 `titles` 表（书写处 = `server/data/config-sync.sql`，
+ * 数据唯一来源是服务端 `titles` 表（书写处 = 数据库，
  * 管理端可改），进游戏时随快照 `titles` 段整表下发 —— 这里只剩运行时容器与取值函数，
  * 不再有任何称号数据或派生公式（等效等级映射搬去了服务端种子）。
  *
@@ -409,6 +418,25 @@ function rebuildTitleUpgradeChain(): void {
   }
   // 链序缺失的行排最前（SQLite 的 `ORDER BY upgrade_order ASC` 也是 NULL 在前）—— 两端顺序一致
   titleUpgradeChain.sort((a, b) => (a.upgradeOrder ?? -1) - (b.upgradeOrder ?? -1));
+  rebuildTitleWardrobeCatalog();
+}
+
+/**
+ * 称号总览「全部」页签的展示清单（#1428）：titles 表**全量**，不只升级链
+ *
+ * 排序：升级链在前（链序），grant（运营发放）/ unavailable（未放出）渠道按等级号在后。
+ * 非升级链档目前没有获得途径（发放流程未做、佩戴校验也只认升级链），
+ * 总览里按「未获得」压暗展示 —— 只做展示，渠道语义与获得途径以后另开。
+ * 与 `titleUpgradeChain` 一样整表重建、数组引用不变。
+ */
+export const titleWardrobeCatalog: TitleLevelConfig[] = [];
+
+/** 从 titleLevels 重建总览全量清单（rebuildTitleUpgradeChain 末尾调用；**不要**在别处 push） */
+function rebuildTitleWardrobeCatalog(): void {
+  titleWardrobeCatalog.length = 0;
+  titleWardrobeCatalog.push(...titleUpgradeChain);
+  const rest = titleLevels.filter((config) => config.acquireChannel !== "upgrade").sort((a, b) => a.level - b.level);
+  titleWardrobeCatalog.push(...rest);
 }
 
 /**
@@ -498,7 +526,7 @@ export function nextTitleUpgrade(current: number): GrowthStep<TitleLevelConfig> 
 /**
  * 战魂运行时表（#590 起客户端**零本地数据**）
  *
- * 数据唯一来源是服务端 `souls` 表（书写处 = `server/data/config-sync.sql`，
+ * 数据唯一来源是服务端 `souls` 表（书写处 = 数据库，
  * 逐级明文表在服务端；管理端可改），进游戏时随快照 `souls` 段整表下发。
  * 这里只剩运行时容器与取值函数，不再有任何战魂数据。
  *
@@ -601,7 +629,7 @@ export function nextSoulUpgrade(current: number): GrowthStep<SoulLevelConfig> {
 /**
  * 军衔运行时表（#590 起客户端**零本地数据**）
  *
- * 数据唯一来源是服务端 `ranks` 表（书写处 = `server/data/config-sync.sql`，
+ * 数据唯一来源是服务端 `ranks` 表（书写处 = 数据库，
  * 10 大段 × 10 阶与等效等级插值公式都在服务端；管理端可改文案与价格），
  * 进游戏时随快照 `ranks` 段整表下发（含 `tier` 大段名）。
  * 这里只剩运行时容器与取值函数，不再有任何军衔数据或插值公式。
@@ -804,7 +832,7 @@ export function getCurrentLevelExpRate(level: number, exp: number): number {
 /**
  * 战斗力权重（#603 起**客户端不再存数值**）
  *
- * 唯一书写处是服务端 `server/data/config-sync.sql`：服务端用它算角色战斗力
+ * 唯一书写处是服务端数据库：服务端用它算角色战斗力
  * （`modules/combat/role-attributes.ts`），客户端只用它算「这件装备是不是更好」
  * （`configs/equipments.equipmentCombatValue`）。进游戏拉配置快照时，
  * `configs/apply-snapshot` 用快照的 `combatWeights` 段把这张表填满。
@@ -849,7 +877,7 @@ export function applyCombatWeights(weights: Record<string, number> | undefined):
  * - #361 时代它是全角色数值的唯一来源（曲线 / 标量 / 属性派生全手写在客户端）；
  * - #590 起曲线、标量、等级表、三条成长线搬去服务端，客户端只剩「装备前后缀倍率 +
  *   回收价曲线 + roleMaxLevel」三样常量；
- * - **#603 起连那三样也不在客户端了**：唯一书写处是 `server/data/config-sync.sql`，进游戏由配置快照下发。
+ * - **#603 起连那三样也不在客户端了**：唯一书写处是数据库，进游戏由配置快照下发。
  * - **#655 起回收价曲线也下架**：每件变体的 `recyclePrice` 是 `equipment_variants` 行里的一列
  *   （服务端 `sellPriceOf` 读同一列）。本文件只剩「倍率 + 品质文案 + roleMaxLevel」三样运行时值，
  *   加一段只给工具链用的装备展开。
@@ -921,7 +949,7 @@ export function applyEquipmentRules(prefixRates: number[], suffixRates: number[]
  * 状态运行时表（#603 起客户端**不存任何状态数据**）
  *
  * 状态表（名称 / 图标 / 时长 / 来源 / 特效 / 战斗数值）的唯一书写处是服务端
- * `server/data/config-sync.sql`：出厂值 seed 进 statuses 表 → 管理端可改 →
+ * 数据库：出厂行由配置快照带进 statuses 表 → 管理端可改 →
  * 随 `GET /game-config` 快照的 `statuses` 段下发，由 `apply-snapshot.applyStatusRows`
  * 灌进这张表（角色与怪物同表，owner 由服务端行带下来）。
  *
@@ -981,7 +1009,7 @@ export function applyStatusRows(rows: StatusRow[]): void {
  * 药品配置（物品大类 GOOD_TYPE.DRUG）—— **客户端没有出厂数据**（#603 第十域）
  *
  * 名称 / 描述 / 图标 / 使用等级 / 售价 / 叠加 / 冷却 / 四段回复量的唯一书写处是
- * 服务端 `server/data/config-sync.sql` → `drugs` 表（管理端「药品配置」可改）→
+ * 服务端数据库（出厂行由配置快照带进 `drugs` 表；管理端「药品配置」可改）→
  * `GET /game-config` 快照的 `drugs` 段 → 这里整表重建（`applyDrugData`）。
  *
  * 以前这里是 8 条写死的行 + 「回复量按成长曲线定标」的注释；那些数字现在只在种子里，
@@ -1204,7 +1232,7 @@ export function applyLevelScrollRows(rows: LevelScrollRow[]): void {
  * 材料配置（物品大类 GOOD_TYPE.MATERIAL）—— **客户端没有出厂数据**（#603 第十域）
  *
  * 名称 / 描述 / 图标 / 等级 / 售价 / 叠加上限的唯一书写处是服务端
- * `server/data/config-sync.sql` → `items` 表（管理端「物品配置」可改）→
+ * 数据库（出厂行由配置快照带进 `items` 表；管理端「物品配置」可改）→
  * `GET /game-config` 快照的 `items` 段 → 这里整表重建（`applyItemBaseData`）。
  *
  * 这张表收的是 **MATERIAL / OTHER** 大类：装备在 `configs/equipments`（服务端 equipments 表）、
@@ -1270,7 +1298,7 @@ export function applyItemRows(rows: ItemRow[]): void {
  * NPC 运行时表（id → 配置）与点击注册表
  *
  * **#603 第七域起客户端不存任何 NPC 数据**（此前是 `configs/npc-data.ts` 的 21 条）：
- * 名称 / 素材目录 / 缩放 / 偏移都在服务端 `npcs` 表（出厂 = `server/data/config-sync.sql`），
+ * 名称 / 素材目录 / 缩放 / 偏移都在服务端 `npcs` 表（出厂 = 管理端导入的配置快照），
  * 进游戏时由 `GET /game-config` 快照的 `npcs` 段**整表重建**（`applyNpcRows`，先 clear）。
  * 运营在管理端改完，下次进游戏生效 —— 客户端不用重打包。
  *
@@ -1287,12 +1315,18 @@ export function applyItemRows(rows: ItemRow[]): void {
 export const npcs = new Map<string, NpcData>();
 
 /**
- * id → 点击行为（由 `configs/npcClicks` 在模块加载时登记）
+ * NPC 点击功能 → 弹窗工厂（#1369 起源，/#1454 扩成 22 个动作）
  *
- * 用注册表而不是直接在本文件 import 弹窗：点击行为是 UI，进了这条链 Node 里就加载不了。
- * `npc.onClick` 是**点击那一刻**才查表，所以「注册表晚于快照填充」也不影响 —— 真点了才解析。
+ * 服务端 `npcs.feature` 存 key，玩家点 NPC 就开对应窗；**空串 = 默认对话**（由
+ * `QuestTalk` 弹底部对话条，不在这里）。点一下**只做一件事**：配了功能就不弹默认对话条，
+ * 但 `talk` 型任务进度照旧上报（见 `MapObjectSpawner.interactNpc`）。
+ *
+ * 与 `npcClicks` 同一取向：注册表在本文件（不引 UI），工厂在 `npcClicks.ts`（那边才引弹窗）。
+ * 完整性由类型守点保证：`npcClicks.ts` 里的表是 `Record<NpcFeatureKey, () => void>`，
+ * 服务端加值 → `gen:api` 后这里联合类型变宽 → 那边漏补直接编译不过。
  */
-export const npcClicks: Record<string, () => void> = {};
+export type NpcFeatureKey = Exclude<NpcRow["feature"], "">;
+export const npcFeatureHandlers: Partial<Record<NpcFeatureKey, () => void>> = {};
 
 /**
  * 快照 npcs 段 → 运行时表（**整表重建**，先 clear）
@@ -1308,12 +1342,14 @@ export function applyNpcRows(rows: NpcRow[]): void {
       id: row.id,
       label: row.label,
       src: row.src,
+      feature: row.feature ?? "",
       scale: new Vec3(row.scaleX, row.scaleY),
       position: new Vec3(row.posX, row.posY),
-      // 延迟解析：行为在 npcClicks 里，那个文件可能比快照晚加载
+      // 延迟解析：行为在 npcClicks 里，那个文件可能比快照晚加载；
+      // #1454 起**只按 feature 路由**（没配功能 = 默认对话，由 QuestTalk 负责，
+      // 原来 0002 / 9002 的 id 硬编码一并退场）
       onClick: () => {
-        const handler = npcClicks[row.id];
-        if (handler) handler();
+        npcFeatureHandlers[row.feature]?.();
       },
     });
   });
@@ -1325,7 +1361,7 @@ export function applyNpcRows(rows: NpcRow[]): void {
  * 任务数据类型与运行时表（#396；#603 起客户端**不存任何任务数据**）
  *
  * 这里只剩类型定义与一张空数组：任务的唯一书写处是服务端
- * `server/data/config-sync.sql` —— 出厂值 seed 进 quests 表 → 管理端可改 →
+ * 数据库 —— 出厂行由配置快照带进 quests 表 → 管理端可改 →
  * 随 `GET /game-config` 快照的 `quests` 段下发，由 `apply-snapshot.applyQuestRows`
  * 灌进这张表（快照里新出现的任务会追加，`quests` Map 由 `rebuildQuests()` 重建）。
  *
@@ -1340,8 +1376,8 @@ export function applyNpcRows(rows: NpcRow[]): void {
  *   collect = 交付时背包持有物品 id ×count（会扣走）；
  * - `rewards.items`：奖励物品（goodId 必须存在于物品总表）。
  *
- * 新增 / 改任务走管理端「任务配置」页；想让改动画进「出厂值」（别人 `make config-import` 之后也有这些行），
- * 改完库跑 `make config-export` 重导 `server/data/config-sync.sql`。
+ * 新增 / 改任务走管理端「任务配置」页；要让别人也有这些行，
+ * 改完库在管理端「系统信息」页导出配置快照、对方同页导入（#1520 起仓库里不存快照）。
  */
 export interface QuestObjective {
   /** kill = 击杀怪物（target = monster key）/ talk = 与 NPC 对话（target = npc id）/ collect = 收集物品（target = 物品 id） */
@@ -1482,7 +1518,7 @@ export const QUEST_KIND_LABELS: Record<string, string> = {
  * ===========================================================================
  * 名称 / 图标 / 分类 / 目标类型 / 动作 / 特效 / 冷却 / 魔法消耗 / 施法距离 / 学习等级 /
  * 描述 / 伤害倍率 / 挂载状态 / 施法锁 / 释放限制 / **职业归属 / 击退距离** 的唯一书写处是
- * 服务端 `server/data/config-sync.sql` → `skills` 表（管理端「技能配置」可改）→
+ * 服务端数据库（出厂行由配置快照带进 `skills` 表；管理端「技能配置」可改）→
  * `GET /game-config` 快照的 `skills` 段 → 这里整表重建（`applySkillData`）。
  *
  * 留在本文件的是**对枚举值的翻译**（技能类型 / 目标类型文案）与**派生规则**（职业 → 技能 id），
@@ -1666,7 +1702,7 @@ export function applySkillRows(rows: SkillRow[]): void {
  * #603 第十二域：数据搬走，取源规则留下
  * ===========================================================================
  * 名称 / 文案 / 图标 / 内观资源 / 外观资源 / 售卖价 / 八项属性加成的唯一书写处是
- * 服务端 `server/data/config-sync.sql` → `fashions` 表（管理端「时装配置」可改）→
+ * 服务端数据库（出厂行由配置快照带进 `fashions` 表；管理端「时装配置」可改）→
  * `GET /game-config` 快照的 `fashions` 段 → 这里整表重建（`applyFashionData`）。
  *
  * 留在本文件的是**取源规则**（外观优先时装、其次装备衣服、最后性别默认外观）与
@@ -1829,7 +1865,7 @@ export function applyFashionRows(rows: FashionRow[]): void {
  * ## 数据在哪（#588 数据归属收口）
  * 怪物的数据客户端一份都不存：
  * - **数值**（label / level / tier / maxHp / 六项攻防）唯一来源 = 服务端 `monsters` 表
- *   （出厂 = `server/data/config-sync.sql` 里 `monsters` 那批行，逐只配好，管理端可改），随 `GET /game-config`
+ *   （出厂 = 配置快照里 `monsters` 那批行，逐只配好，管理端可改），随 `GET /game-config`
  *   快照的 `monsters` 段下发，进本文件下面的怪物运行时表；
  * - **资源与表现**（icon / out / 几何 / 移动 / AI 参数）唯一来源 = 服务端
  *   `monster-presentation.generated.ts`（生成器从图集实测），随同一份快照的
@@ -2135,11 +2171,12 @@ export function getMallStock(id: string): number {
  * **TMX 里只剩瓦片与碰撞**（#667 刷怪区、#672 NPC 与复活点先后搬到后台）：点位这类
  * 「运维天天要调」的东西留在资源包里，等于每改一次都要重打 3G 的包。
  *
- * 客户端要做的只有两件事：**按 id 拼资源路径**（`mapSrcOf`，目录约定）、
- * **进游戏时把服务端那份配置接住**（`configs/apply-snapshot` 的 `applyMapRows`）。
+ * 客户端要做的只有两件事：**按快照 src 加载资源**（`mapSrcOf`，#1401 起出厂图 = 自身 id、
+ * 派生图 = 来源 TMX 目录）、**进游戏时把服务端那份配置接住**（`applyMapRows`）。
  *
  * ⚠ 所以 `maps` 在配置拉回来之前是**空的**，这不是 bug：
- * - 资源预加载 / 进图**不用查它**（路径由 `mapSrcOf` 算，见 ui/Game 与 Loading）；
+ * - 资源预加载 / 进图都在 `loadGameConfig()` **之后**发生（Loading 与 Game 都先 await 再预加载），
+ *   所以 `mapSrcOf` 查得到 src；老服务端不带 src 字段时回退 id 拼路径，行为不变；
  * - 显示层（小地图 / 传送弹窗）读空时用 `mapLabelOf` 的兜底文案，并随快照到达自动更新；
  * - NPC / 复活点 / 刷怪区标签**必须**有它（没有就一个都不摆，见 `MapObjectSpawner`）。
  */
@@ -2156,13 +2193,18 @@ export function getMallStock(id: string): number {
  */
 
 /**
- * 地图资源路径
+ * 地图资源路径（#1401：以服务端下发的 src 为准）
  *
- * 唯一规则：`resources/map/<id>/<id>.tmx`（底图与预览图在同一个目录里）。
- * **只此一处**：客户端、服务端（`MapService.srcOf`）都按这条约定拼，谁都不存一个 `src` 字段 ——
- * 存了就会有人改它，而改它只会把客户端指到一张不存在的图上。
+ * 出厂图：`src_map_id` 为空，服务端下发 `map/<id>/<id>` —— 与旧口径逐字一致；
+ * 派生图：id 没有同名 TMX 目录，服务端下发来源图的目录，客户端照它加载（否则黑屏）。
+ *
+ * 快照还没到（直接从 Game 场景启动、或老服务端不带 src 字段）时回退到 id 拼路径 ——
+ * 老行 / 老服务端行为不变，新图在快照 ready 后才按 src 走。调用方不需要改：
+ * PreloadManager 与 GameMap 都在这之后才加载地图（Game.start 里 `await loadGameConfig()`）。
  */
 export function mapSrcOf(id: MapId): string {
+  const src = maps.get(id)?.src;
+  if (src) return src;
   return `map/${id}/${id}`;
 }
 
@@ -2182,6 +2224,49 @@ export const maps = new Map<MapId, MapConfig>();
  * 新增一种地图类型只改服务端，客户端跟着下发走。
  */
 export const mapTypeGroups: Array<{ type: string; label: string }> = [];
+
+/**
+ * 世界地图运行时表（#1470）：节点（哪张图摆在画布哪）与连线（图与图之间的一条线）
+ *
+ * 画布逻辑坐标 **760×560、原点左上、y 轴向上** —— 与地图世界坐标同一惯例；
+ * 弹窗绘制时翻到引擎口径（y′ = 560 − y，原点改画布中心）。节点样式按 `maps` 的
+ * 图类型派生（安全图 = 主城金点、野外 = 骨白、Boss = 朱红），线分实线 / 虚线两种
+ * （`style` = `solid` / `dashed`）。连线 = 传送关系的**占位**（#1470 拍板先留线，
+ * 触发传送的判定归地图模块，后续接）—— 客户端只照画，不做任何寻路 / 换图联想。
+ *
+ * **没摆上画布的图不进世界地图**；两表都空 = 弹窗画一块空画布（#1470 拍板，
+ * 不兜底旧布局 —— 摆没摆是运营的明确表达，客户端替他兜底反而说不清）。
+ * 内容由快照填充（`applyWorldMapRows`），加载期是空的，**不要往这里写死数据**。
+ */
+export const worldMapNodes: WorldMapNodeRow[] = [];
+export const worldMapEdges: WorldMapEdgeRow[] = [];
+
+/** 覆写世界地图（#1470，整表重建）：行形状不对就丢行（老服务端 / 脏数据宁可少画不炸快照） */
+export function applyWorldMapRows(nodeRows: WorldMapNodeRow[], edgeRows: WorldMapEdgeRow[]): void {
+  worldMapNodes.length = 0;
+  for (const row of nodeRows ?? []) {
+    if (!row || typeof row.mapId !== "string") continue;
+    worldMapNodes.push({
+      mapId: row.mapId,
+      x: Number(row.x) || 0,
+      y: Number(row.y) || 0,
+      updatedAt: Number(row.updatedAt) || 0,
+    });
+  }
+  worldMapEdges.length = 0;
+  for (const row of edgeRows ?? []) {
+    if (!row || typeof row.fromMapId !== "string" || typeof row.toMapId !== "string") continue;
+    worldMapEdges.push({
+      id: Number(row.id) || 0,
+      fromMapId: row.fromMapId,
+      toMapId: row.toMapId,
+      style: row.style === "dashed" ? "dashed" : "solid",
+      // 弧度（#1495）：控制点相对中点的垂直偏移，0 = 直线；老服务端没这段就按直线画
+      curve: Number(row.curve) || 0,
+      updatedAt: Number(row.updatedAt) || 0,
+    });
+  }
+}
 
 /** 地图名（没拉到配置时给一个能看懂的兜底，不显示空白按钮） */
 export function mapLabelOf(id: MapId): string {
@@ -2213,8 +2298,9 @@ export function mapLevelLocked(required: number, roleLevel: number): boolean {
  * 三条口径：
  * - **整表重建**（先 clear 再按行填）：地图行由服务端决定，客户端没有「本地兜底行」可言。
  *   留着旧行会让「服务端没有这张图」在客户端变成幽灵按钮（点开就是黑屏）。
- * - **资源路径不在这里**（`mapSrcOf` 按 `resources/map/<id>/<id>` 拼）：下发方永远改不到
- *   「客户端加载哪张图」—— 与这个文件开头那条「资源路径一律不覆写」完全一致。
+ * - **资源路径在 #1401 起由服务端下发**（`row.src`）：出厂图 = `map/<id>/<id>`，派生图 =
+ *   来源图的 TMX 目录（新 id 没有自己的资源目录，照自己的 id 拼会黑屏）。`mapSrcOf` 读它，
+ *   快照缺字段时回退 id 拼路径（老服务端兼容）。
  * - **类型分组一并替换**：类型码 → 文案的唯一来源在服务端，客户端的 `mapTypeGroups`
  *   只是它的容器（以前这里也存着一份，改一次文案要改两个仓库里的同一个意思）。
  */
@@ -2223,6 +2309,8 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
   for (const row of rows) {
     if (!row || typeof row.id !== "string") continue;
     maps.set(row.id, {
+      // #1401：资源路径以服务端下发为准（老服务端不带 src 时留空，mapSrcOf 回退 id 拼路径）
+      src: String(row.src ?? ""),
       label: String(row.label ?? ""),
       type: String(row.type ?? ""),
       typeLabel: String(row.typeLabel ?? row.type ?? ""),
@@ -2237,6 +2325,27 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
       spawnAreas: (row.spawnAreas ?? [])
         .filter((area) => area && typeof area.monsterKey === "string")
         .map((area) => ({ monsterKey: area.monsterKey, cx: Number(area.cx) || 0, cy: Number(area.cy) || 0 })),
+      // 传送点（#1502）：外观已经在服务端摊平（模板的素材 / 光效 / 缩放偏移跟着放置行走），
+      // 客户端不需要也不该读「传送点管理」那张模板表 —— 这里只做「缺字段当没有」的清洗。
+      // `src` 为空的行照样进表：服务端允许「先放一个门、素材以后再配」，画不画由渲染侧决定
+      teleports: (row.teleports ?? [])
+        .filter((point) => point && typeof point.id === "number" && typeof point.src === "string")
+        .map((point) => ({
+          id: point.id,
+          label: String(point.label ?? ""),
+          x: Number(point.x) || 0,
+          y: Number(point.y) || 0,
+          toMapId: String(point.toMapId ?? ""),
+          toX: Number(point.toX) || 0,
+          toY: Number(point.toY) || 0,
+          src: point.src,
+          effect: String(point.effect ?? ""),
+          // 缩放 0 会让节点整个消失，兜底成 1（服务端下限是 0.1，这里只防字段缺失）
+          scaleX: Number(point.scaleX) || 1,
+          scaleY: Number(point.scaleY) || 1,
+          posX: Number(point.posX) || 0,
+          posY: Number(point.posY) || 0,
+        })),
       // 碰撞多边形（#676 / #1190）：顶点必须 ≥3 —— 封闭不了的多边形在客户端建出来
       // 是个「点了没反应的空形状」，直接丢掉比留着让人以为「这里明明有碰撞」好
       collisions: (row.collisions ?? [])
@@ -2316,7 +2425,7 @@ export const selectIndicator = {
  * 服务端 `UI_EFFECT_KEYS` 登记，两端对上才有东西可演）。
  *
  * **无本地兜底**（#724）：表里没有的 key 一律不演（返回 null）—— 哪些 key 有特效、
- * 参数是什么，唯一来源都是服务端 `ui_effects` 表（出厂那份在 `config-sync.sql`）。
+ * 参数是什么，唯一来源都是服务端 `ui_effects` 表（出厂那份在配置快照里）。
  * 以前客户端还留着一份「出厂参数」当快照缺行时的回落，#724 起删掉：回落会让
  * 「运营删了一行 / 改了没生效」变成一个看不出来的静默状态。
  */

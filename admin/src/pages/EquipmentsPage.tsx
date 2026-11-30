@@ -11,9 +11,10 @@ import type {
 } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
 import { EntityPickButton } from "../components/entity/EntityPickButton";
-import { entityOptions } from "../components/entity/catalog";
+import { useEntityOptions } from "../components/entity/catalog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EquipmentVariantsDialog } from "../components/EquipmentVariantsDialog";
+import { equipmentAssetRoot } from "./equipmentAssetRoot";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
 import { IconField } from "../components/ImagePicker";
@@ -130,23 +131,30 @@ function EquipmentCreateDialog({
    * 走 `catalog` 而不是拉接口：一个部位已经有 100+ 件（戒指 136），列表接口的 `size`
    * 上限就是 100 —— 拉不全，而且下拉里翻 130 项找一件装备本身也没法用。选择器自带
    * 关键字搜索与分组，正好。
+   *
+   * `useEntityOptions` 订阅字典版本（#1555）：字典没到时算出的空清单会在落地后重算，
+   * 不能用 `useMemo(() => entityOptions(…), [slot, slots])` 锁死。
    */
+  const allEquipment = useEntityOptions("equipment");
   const templateOptions = useMemo(() => {
     const group = slots.find((row) => row.slot === slot)?.label ?? slotLabel(slot);
-    return entityOptions("equipment").filter((option) => option.group === group);
-  }, [slot, slots]);
+    return allEquipment.filter((option) => option.group === group);
+  }, [slot, slots, allEquipment]);
 
   /**
    * 换部位就把模板换成该部位第一件（图标 / 图集 / 几何都靠它带出来）。
    *
    * 只在**部位真的变了**时动 `templateId` —— 用 `templateSlot` 记住上次为哪个部位挑过，
    * 这样运营手动选「空白」之后不会被下一帧又塞回第一件。
+   *
+   * 候选为空时**不记账**（#1555）：字典还没落地 / 这个部位真没装备，这时把 `templateSlot`
+   * 记成「已挑过」，字典到了也不会再挑，模板就永远空着。
    */
   const [templateSlot, setTemplateSlot] = useState("");
   useEffect(() => {
-    if (!open || templateSlot === slot) return;
+    if (!open || templateSlot === slot || templateOptions.length === 0) return;
     setTemplateSlot(slot);
-    setTemplateId(templateOptions[0]?.id ?? "");
+    setTemplateId(templateOptions[0].id);
   }, [open, slot, templateOptions, templateSlot]);
 
   if (!open) return null;
@@ -317,6 +325,7 @@ type EquipmentDraft = {
 /** 与服务端 `EQUIPMENT_DIRECTIONS` 同序：up / right_up / right / right_down / down / left_down / left / left_up */
 const POSITION_DIRECTIONS = ["上", "右上", "右", "右下", "下", "左下", "左", "左上"];
 
+
 /** 8 向位置缺省补齐（老行可能只有 4 个或空数组） */
 function padPositions(points: Equipment["outPositions"] | undefined): Array<{ x: string; y: string }> {
   return Array.from({ length: POSITION_DIRECTIONS.length }, (_, index) => {
@@ -398,6 +407,8 @@ function EquipmentEditDialog({
   if (!open || !draft || !initial) return null;
 
   const patch = (next: Partial<EquipmentDraft>) => setDraft({ ...draft, ...next });
+  /** 素材根跟着部位走（#1594）：部位在编辑态不可改，所以这里是稳定的 */
+  const assetRoot = equipmentAssetRoot(initial.slot);
   const numbers = [draft.level, draft.sellPrice, draft.outScale, draft.inScaleX, draft.inScaleY, draft.inRotate, draft.inPosX, draft.inPosY];
   const positionsOk = draft.outPositions.length === POSITION_DIRECTIONS.length && draft.outPositions.every((point) => isNumber(point.x) && isNumber(point.y));
   const levelValid = Number.isInteger(Number(draft.level)) && Number(draft.level) >= 1;
@@ -516,8 +527,9 @@ function EquipmentEditDialog({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <IconField
             label="图标"
-            hint="resources 相对路径（不含扩展名），如 equipment/clothes/icon/005"
-            placeholder="equipment/clothes/icon/005"
+            hint={`resources 相对路径（不含扩展名），如 ${assetRoot}/icon/001`}
+            placeholder={`${assetRoot}/icon/001`}
+            rootDir={`${assetRoot}/icon`}
             value={draft.icon}
             onChange={(path) => patch({ icon: path })}
           />
@@ -525,8 +537,8 @@ function EquipmentEditDialog({
             label="内观图集"
             hint="角色弹窗里穿在身上的那套"
             mode="atlas"
-            rootDir="equipment/clothes/in"
-            placeholder="equipment/clothes/in/005"
+            rootDir={`${assetRoot}/in`}
+            placeholder={`${assetRoot}/in/001`}
             value={draft.inAtlas}
             onChange={(path) => patch({ inAtlas: path })}
           />
@@ -534,8 +546,8 @@ function EquipmentEditDialog({
             label="外观图集"
             hint="场景里跟着角色走的那个（整套动作图集，没有单张封面）"
             mode="atlas"
-            rootDir="equipment/clothes/out"
-            placeholder="equipment/clothes/out/005"
+            rootDir={`${assetRoot}/out`}
+            placeholder={`${assetRoot}/out/001`}
             value={draft.outAtlas}
             onChange={(path) => patch({ outAtlas: path })}
           />

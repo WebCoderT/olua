@@ -2,6 +2,9 @@ import { Injectable } from "@nestjs/common";
 import { DatabaseService } from "../database.service";
 import { MapSpawnAreaRow } from "../rows";
 
+/** 写入形态（#1559：密度三列已废弃，insert / seed 不再要求传） */
+type SpawnAreaWriteRow = Omit<MapSpawnAreaRow, "id" | "density_peak" | "density_off" | "peak_hours">;
+
 /**
  * 刷怪区数据访问（#295 阶段一：刷怪区配置归服务端 / #667 改成后台绘制）
  *
@@ -17,20 +20,18 @@ export class MapSpawnAreaRepository {
   constructor(private readonly db: DatabaseService) {}
 
   /** seed 一行（同图同名已存在则跳过） */
-  seedRow(row: Omit<MapSpawnAreaRow, "id">): void {
+  seedRow(row: SpawnAreaWriteRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO map_spawn_areas
-         (map_id, name, monster_key, min, max, density_peak, density_off, peak_hours, cx, cy, w, h, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.map_id,
         row.name,
         row.monster_key,
         row.min,
         row.max,
-        row.density_peak,
-        row.density_off,
-        row.peak_hours,
+        row.refresh_sec,
         row.cx,
         row.cy,
         row.w,
@@ -53,20 +54,18 @@ export class MapSpawnAreaRepository {
   }
 
   /** 插入一行，返回带 id 的完整行（接口要回显，别让客户端再猜一次 id） */
-  insert(row: Omit<MapSpawnAreaRow, "id">): MapSpawnAreaRow {
+  insert(row: SpawnAreaWriteRow): MapSpawnAreaRow {
     const id = this.db.insertReturningId(
       `INSERT INTO map_spawn_areas
-         (map_id, name, monster_key, min, max, density_peak, density_off, peak_hours, cx, cy, w, h, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (map_id, name, monster_key, min, max, refresh_sec, cx, cy, w, h, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.map_id,
         row.name,
         row.monster_key,
         row.min,
         row.max,
-        row.density_peak,
-        row.density_off,
-        row.peak_hours,
+        row.refresh_sec,
         row.cx,
         row.cy,
         row.w,
@@ -83,8 +82,7 @@ export class MapSpawnAreaRepository {
   update(row: MapSpawnAreaRow): void {
     this.db.run(
       `UPDATE map_spawn_areas
-          SET name = ?, monster_key = ?, min = ?, max = ?,
-              density_peak = ?, density_off = ?, peak_hours = ?,
+          SET name = ?, monster_key = ?, min = ?, max = ?, refresh_sec = ?,
               cx = ?, cy = ?, w = ?, h = ?, updated_at = ?
         WHERE id = ?`,
       [
@@ -92,9 +90,7 @@ export class MapSpawnAreaRepository {
         row.monster_key,
         row.min,
         row.max,
-        row.density_peak,
-        row.density_off,
-        row.peak_hours,
+        row.refresh_sec,
         row.cx,
         row.cy,
         row.w,
@@ -117,6 +113,16 @@ export class MapSpawnAreaRepository {
 
   countAll(): number {
     return this.db.count("SELECT COUNT(1) AS total FROM map_spawn_areas");
+  }
+
+  /**
+   * 引用了某只怪的刷怪区行数（#1522 删怪物前的引用检查）
+   *
+   * 刷怪区是**外部引用**不是附属：删掉怪物而留着区，世界播种会捞到不存在的 key
+   * （客户端画不出来、掉落也查不到），所以有区引用就拒绝删除、让运营先改区。
+   */
+  countByMonster(monsterKey: string): number {
+    return this.db.count("SELECT COUNT(1) AS total FROM map_spawn_areas WHERE monster_key = ?", [monsterKey]);
   }
 
   /**

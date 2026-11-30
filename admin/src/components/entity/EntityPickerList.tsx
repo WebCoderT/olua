@@ -104,7 +104,7 @@ export function EntityPickerList({
                 <button
                   key={option.id}
                   type="button"
-                  title={`${option.label}（${option.id}）\n${option.note}`}
+                  title={[option.label === option.id ? option.id : `${option.label}（${option.id}）`, option.note].filter(Boolean).join("\n")}
                   aria-pressed={multiple ? active : undefined}
                   onClick={() => onPick(option.id)}
                   className={`flex items-center gap-2 rounded-lg border p-2 text-left transition ${
@@ -116,7 +116,7 @@ export function EntityPickerList({
                   <EntityImage image={option.image} alt={option.label} size={imageSize} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs text-ink-1">{option.label}</span>
-                    <span className="block truncate text-[10px] text-ink-5">{option.note}</span>
+                    {option.note ? <span className="block truncate text-[10px] text-ink-5">{option.note}</span> : null}
                   </span>
                   {/* 多选才画勾：单选点一下就走，多选框型对齐与否一眼看不出 */}
                   {multiple ? (

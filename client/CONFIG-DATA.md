@@ -56,28 +56,28 @@
 
 | 快照段 | 落库函数 | 落到哪个客户端表 | 服务端出厂（唯一书写处） | 管理端页面 |
 |---|---|---|---|---|
-| `combatWeights` | `applyCombatWeights` | `game-config` 区 5 `combatCalc` | `config-sync.sql` → `combat_weights` 表 | `/combat-weights` |
-| `titles` | `applyTitleRows` | `game-config` 区 1 `titleLevels`（全量）+ `titleUpgradeChain`（渠道 = upgrade 的行，按 `upgradeOrder`） | `config-sync.sql` → `titles` 表 | `/titles` |
-| `souls` | `applySoulRows` | `game-config` 区 2 `soulLevels`（全量）+ `soulUpgradeChain`（全量，按 `upgradeOrder`） | `config-sync.sql` → `souls` 表 | `/souls` |
-| `ranks` | `applyRankRows` | `game-config` 区 3 `rankLevels`（100 阶按阶就是链） | `config-sync.sql` → `ranks` 表 | `/ranks` |
-| `levels` / `growthScalars` | `applyLevelRows` / `applyGrowthScalars` | `game-config` 区 4 `levelMap`、区 6 `roleMaxLevel` | `config-sync.sql` | `/growth` |
-| `equipments` | `applyEquipments`（→ `applyEquipmentData`） | `configs/equipments.ts` 全部位装备索引 `equipmentBySlot`（`getAllEquipmentVariants`）+ `configs/items.ts` 的装备条目（每件基础件展开 15 个前后缀变体） | `config-sync.sql` → `equipments` 表 | `/equipments` |
-| `equipmentSlots` | `applyEquipmentSlots` | `configs/equipments.ts` `equipmentSlots` / `equipmentSlotOrder` | `config-sync.sql` → `equipment_slots` 表 | `/equipment-settings` |
-| `equipmentMeta` | `applyEquipmentRules`（区 6）/ `applyEquipmentQualityLabels`（equipments） | `game-config` 区 6 的前后缀倍率 + 回收价曲线、`configs/equipments.ts` 的品质文案 | `config-sync.sql` → `equipment_meta` 表 | `/equipment-settings` |
-| `items` | `applyItemRows`（→ `applyItemBaseData`，整表重建） | `game-config` 区 9 `materials` | `config-sync.sql` → `items` 表 | `/items` |
-| `drugs` | `applyDrugRows`（→ `applyDrugData`，整表重建） | `game-config` 区 8 `drugs` | `config-sync.sql` → `drugs` 表 | `/drugs` |
-| `monsters` | `applyMonsterRows` | `game-config` 区 16 `monsterRuntime` | `config-sync.sql` → `monsters` 表 | `/monsters` |
-| `monsterPresentations` | `applyMonsterPresentations` | `game-config` 区 16 `monsterResource` | `config-sync.sql` → `monster_presentation` 表（几何由 `client/tools/gen-monster-config.cjs` 量素材写回） | `/monsters`（掉落弹窗另有摘要） |
-| `npcs` | `applyNpcRows` | `game-config` 区 10 `npcs` | `config-sync.sql` → `npcs` 表 | `/npcs` |
-| `quests` | `applyQuestRows` | `game-config` 区 11 `questData` + 区 12 `quests`（按行派生的注册表） | `config-sync.sql` → `quests` 表 | `/quests` |
-| `skills` | `applySkillRows`（→ `applySkillData`，整表重建） | `game-config` 区 13 `skillData` + `oeccupationSkills`（按行派生的职业映射） | `config-sync.sql` → `skills` 表 | `/skills` |
-| `statuses` | `applyStatusRows` | `game-config` 区 7 `statuses` | `config-sync.sql` | `/statuses` |
-| `fashions` | `applyFashionRows`（→ `applyFashionData`，整表重建） | `game-config` 区 14 `fashionData`（空数组）+ 取源规则 | `config-sync.sql` → `fashions` 表 | `/fashions` |
-| `mallCategories` / `mallGoods` | `applyMallCatalogSnapshot` | `game-config` 区 17（分类 + 上架商品，客户端无出厂值） | `config-sync.sql` → `mall_categories` / `mall_goods` | `/mall` |
-| `maps` / `mapTypes` | `applyMapRows` | `game-config` 区 18 `maps`、`mapTypeGroups` | `config-sync.sql` → `maps` 表 | `/maps` |
+| `combatWeights` | `applyCombatWeights` | `game-config` 区 5 `combatCalc` | 配置快照 → `combat_weights` 表 | `/combat-weights` |
+| `titles` | `applyTitleRows` | `game-config` 区 1 `titleLevels`（全量）+ `titleUpgradeChain`（渠道 = upgrade 的行，按 `upgradeOrder`） | 配置快照 → `titles` 表 | `/titles` |
+| `souls` | `applySoulRows` | `game-config` 区 2 `soulLevels`（全量）+ `soulUpgradeChain`（全量，按 `upgradeOrder`） | 配置快照 → `souls` 表 | `/souls` |
+| `ranks` | `applyRankRows` | `game-config` 区 3 `rankLevels`（100 阶按阶就是链） | 配置快照 → `ranks` 表 | `/ranks` |
+| `levels` / `growthScalars` | `applyLevelRows` / `applyGrowthScalars` | `game-config` 区 4 `levelMap`、区 6 `roleMaxLevel` | 配置快照 | `/growth` |
+| `equipments` | `applyEquipments`（→ `applyEquipmentData`） | `configs/equipments.ts` 全部位装备索引 `equipmentBySlot`（`getAllEquipmentVariants`）+ `configs/items.ts` 的装备条目（每件基础件展开 15 个前后缀变体） | 配置快照 → `equipments` 表 | `/equipments` |
+| `equipmentSlots` | `applyEquipmentSlots` | `configs/equipments.ts` `equipmentSlots` / `equipmentSlotOrder` | 配置快照 → `equipment_slots` 表 | `/equipment-settings` |
+| `equipmentMeta` | `applyEquipmentRules`（区 6）/ `applyEquipmentQualityLabels`（equipments） | `game-config` 区 6 的前后缀倍率 + 回收价曲线、`configs/equipments.ts` 的品质文案 | 配置快照 → `equipment_meta` 表 | `/equipment-settings` |
+| `items` | `applyItemRows`（→ `applyItemBaseData`，整表重建） | `game-config` 区 9 `materials` | 配置快照 → `items` 表 | `/items` |
+| `drugs` | `applyDrugRows`（→ `applyDrugData`，整表重建） | `game-config` 区 8 `drugs` | 配置快照 → `drugs` 表 | `/drugs` |
+| `monsters` | `applyMonsterRows` | `game-config` 区 16 `monsterRuntime` | 配置快照 → `monsters` 表 | `/monsters` |
+| `monsterPresentations` | `applyMonsterPresentations` | `game-config` 区 16 `monsterResource` | 配置快照 → `monster_presentation` 表（几何由 `client/tools/gen-monster-config.cjs` 量素材写回） | `/monsters`（掉落弹窗另有摘要） |
+| `npcs` | `applyNpcRows` | `game-config` 区 10 `npcs` | 配置快照 → `npcs` 表 | `/npcs` |
+| `quests` | `applyQuestRows` | `game-config` 区 11 `questData` + 区 12 `quests`（按行派生的注册表） | 配置快照 → `quests` 表 | `/quests` |
+| `skills` | `applySkillRows`（→ `applySkillData`，整表重建） | `game-config` 区 13 `skillData` + `oeccupationSkills`（按行派生的职业映射） | 配置快照 → `skills` 表 | `/skills` |
+| `statuses` | `applyStatusRows` | `game-config` 区 7 `statuses` | 配置快照 | `/statuses` |
+| `fashions` | `applyFashionRows`（→ `applyFashionData`，整表重建） | `game-config` 区 14 `fashionData`（空数组）+ 取源规则 | 配置快照 → `fashions` 表 | `/fashions` |
+| `mallCategories` / `mallGoods` | `applyMallCatalogSnapshot` | `game-config` 区 17（分类 + 上架商品，客户端无出厂值） | 配置快照 → `mall_categories` / `mall_goods` | `/mall` |
+| `maps` / `mapTypes` | `applyMapRows` | `game-config` 区 18 `maps`、`mapTypeGroups` | 配置快照 → `maps` 表 | `/maps` |
 | `uiEffects` | `applyUiEffectRows` | `game-config` 区 19 `uiEffects`（升级特效 `upgrade` + 掉落光效 `light-1`…`light-6` 七行） | `ui_effects` 表 | `/ui-effects` |
-| `runtimeParams` | `applyRuntimeParams`（→ `applyDropRuntime` / `applyAutoBattleParams`） | `configs/drop.ts` `dropRuntime`（对象引用不变）、`configs/autoBattle.ts` `autoBattle`（只覆写行为参数，`routeLine` 样式不动） | `config-sync.sql` → `runtime_params` 表 | `/runtime-params` |
-| `guideSteps` | `applyGuideSteps`（整表替换） | `configs/guide.ts` `guideSteps`（表现层：遮罩配色 / 节点名 / 排版仍在客户端） | `config-sync.sql` → `guide_settings` 表 | `/guide-steps` |
+| `runtimeParams` | `applyRuntimeParams`（→ `applyDropRuntime` / `applyAutoBattleParams`） | `configs/drop.ts` `dropRuntime`（对象引用不变）、`configs/autoBattle.ts` `autoBattle`（只覆写行为参数，`routeLine` 样式不动） | 配置快照 → `runtime_params` 表 | `/runtime-params` |
+| `guideSteps` | `applyGuideSteps`（整表替换） | `configs/guide.ts` `guideSteps`（表现层：遮罩配色 / 节点名 / 排版仍在客户端） | 配置快照 → `guide_settings` 表 | `/guide-steps` |
 
 ### 3.2 三条成长线的「升级路径」（后台配，客户端照做）
 
@@ -212,8 +212,8 @@
 > `AchievementStore` + `/achievements/me`（进度与达成状态是玩家数据，不是配置）。这一段属于
 > 「发了但没人读」，留着是为了以后要做「成就配置改动即时生效」时不用再改服务端。
 
-**验收口径**：出厂快照 `server/data/config-sync.sql` 必须与库**逐行相同**（`make config-check`）——
-不相等就说明有人在库里改了配置却没重导快照，别人 `config-import` 之后会回到旧值。
+**验收口径**：不再有「仓库里那份与库逐行相同」这条 —— #1520 起仓库不存快照，导出 / 导入都在管理端；
+导入时脚本会重新从库里生成一份、与上传的文件逐字节比对，导错了当场就报错。
 
 ## 七、为什么 21 个域合成一个文件（#626）
 
@@ -232,10 +232,10 @@
    （`audit-world-authority` 的 `regionOf(source, 15)`）。**新增函数要放进它自己的分区里**，
    放到上一个区的尾巴上照样能编译，但按区取源码的守点会读不到。
 
-#655 之后这条链上已经没有「生成物」了：数据只在库 → `config-sync.sql` → 服务端启动灌库 → 快照接口 →
-客户端整表重建。相关工具是 `client/tools/lib/configs-sandbox.cjs`（单测垫片，喂的是快照）、
-`tools/lib/snapshot-sql.cjs`（唯一的快照解析实现）、`tools/audit-snapshot-contract.cjs`（契约守点）、
-`tools/audit-world-authority.cjs`（按区取怪物数值字段）。
+#655 之后这条链上已经没有「生成物」了：数据只在库 → 快照接口 → 客户端整表重建
+（#1520 起仓库里也不存快照；换机器就在管理端导出 / 导入）。
+相关工具是 `client/tools/lib/configs-sandbox.cjs`（单测垫片，喂的是快照）、
+`tools/audit-snapshot-contract.cjs`（契约守点）、`tools/audit-world-authority.cjs`（按区取怪物数值字段）。
 
 **验收**：`make client-check` 0 错、`make client-test` 与合并前基线一致（55 过 / 4 红，红全是素材未入库）、
-`make audit` 15 条全绿；`make config-check` 通过（快照与库逐行一致）。
+`make audit` 15 条全绿；导出一次配置快照能通过（脚本会重新生成并与文件逐字节比对）。

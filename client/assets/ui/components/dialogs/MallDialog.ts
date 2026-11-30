@@ -1,10 +1,11 @@
-import { Button, Color, Graphics, isValid, Label, Node, Size, UIOpacity, UITransform, Vec2 } from "cc";
+import { Button, Color, Graphics, isValid, Label, Node, Size, UIOpacity, UITransform, Vec2, instantiate } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { buttonTone, mallDialogLayout, T } from "../../../configs/hudLayout";
 import LayerManager from "../../core/LayerManager";
 import BaseDialog from "./dialog-kit";
+import MallBody from "./MallBody";
 import { trackUiPress } from "../../utils/input/Pointer";
 import { getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
 import { getEquipmentNameParts } from "../../../configs/equipments";
@@ -74,6 +75,8 @@ export default class MallDialog extends BaseDialog {
    * 买完就地更新。**空 Map 也能正常陈列与购买** —— 拉失败只是卡片上少了那几个小字。
    */
   private limits = new Map<string, MallLimit>();
+  /** prefab 本体（缺件时为 null，走手拼旧路径，#1627） */
+  private view: MallBody | null = null;
 
   /** 打开/关闭弹窗 */
   open() {
@@ -100,6 +103,7 @@ export default class MallDialog extends BaseDialog {
     this.bindGoldLabel = null;
     this.emptyTip = null;
     this.limits = new Map();
+    this.view = null;
   }
 
   //#region 组装
@@ -108,6 +112,73 @@ export default class MallDialog extends BaseDialog {
   private build(dialog: Node) {
     // 标准框的 × 只销毁节点；商城持有一页卡片与悬停详情的引用，走 close() 统一收尾
     dialog.getChildByName(`${layout.name}_close_button`)?.on(Node.EventType.TOUCH_END, () => this.close(), this);
+    // prefab 路径：余额胶囊 / 页签容器 / 卡片区 / 空提示 / 分页五件都是实体节点，只接线；
+    // 缺件才退回逐件手拼（#1627）
+    if (!this.mountPrefab(dialog)) this.buildParts(dialog);
+    // 分类与上架清单各取一次（快照已按 sort_order 排好序）：装备 + 药品（#763），按当前分类陈列
+    //
+    // **必须先于 buildTabs**：页签是按 this.categories 建的，先建页签再取分类，
+    // 建出来的就是零个页签 —— 表现为「客户端商城没有分类」（#765）。
+    this.categories = getMallCategories().map((row) => ({ id: row.id, label: row.label }));
+    this.activeCategory = this.categories[0]?.id ?? "";
+    this.goods = getSellableGoods().filter((good) => isMallGoodListed(good.id ?? ""));
+    this.pageCount = this.pageCountOf(this.activeCategory);
+    // 分类页签（挂在页签容器上、卡片区外 —— 换分类时页签不重建，卡片整页重建）
+    this.buildTabs(this.view?.tabsRoot ?? dialog);
+    // 面板页脚（稿 .panel-foot）：购买扣款口径 + 置灰说明
+    dialog.addChild(GameUiHelper.createDialogFoot("mall_foot", layout.size.width, layout.foot, getText("mall_foot_left"), getText("mall_foot_right")));
+    this.renderPage(0);
+    this.refreshBindGold();
+    // 限购 / 库存在快照里只有配置，「今天买了几个」得问服务端（#846）：
+    // 先按配置把卡片画出来，拉到运行数再重绘一次当前页 —— 不阻塞打开，商城不会因为一次失败请求打不开
+    void this.loadLimits();
+  }
+
+  //#region 本体 prefab（#1627）
+
+  /**
+   * 挂本体 prefab
+   *
+   * prefab 里余额胶囊 / 页签容器 / 卡片区 / 空提示 / 分页五件都是**实体节点**，这里只把
+   * 字段接上、给四枚翻页键接线；缺件一律退回旧路径 —— 商城不能因为 prefab 打不开。
+   *
+   * 分类页签与商品卡片**不在 prefab 里**（分类数由运营配、卡片每页整批重建），
+   * 仍由 `buildTabs` / `renderPage` 建到 `tabsRoot` / `list` 两个容器下 ——
+   * 容器名与层级固定，所以卡片与页脚那套「卡片区相对坐标」不用换算。
+   */
+  private mountPrefab(dialog: Node): boolean {
+    const prefab = MallBody.getPrefab();
+    if (!prefab) {
+      console.warn("MallDialog: mallDialogPrefab 未注入（Game.mallDialogPrefab），退回代码手拼（#1627）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(MallBody);
+    if (!view || !view.isComplete()) {
+      console.warn("MallDialog: prefab @property 引用不全，退回代码手拼（#1627）");
+      node.destroy();
+      return false;
+    }
+    this.view = view;
+    this.cardArea = view.list;
+    this.emptyTip = view.emptyTip ? view.emptyTip.node : null;
+    this.pageIndicator = view.pageIndicator ? view.pageIndicator.node : null;
+    this.firstPageButton = view.firstPageButton ? view.firstPageButton.node : null;
+    this.prevPageButton = view.prevPageButton ? view.prevPageButton.node : null;
+    this.nextPageButton = view.nextPageButton ? view.nextPageButton.node : null;
+    this.lastPageButton = view.lastPageButton ? view.lastPageButton.node : null;
+    this.bindGoldLabel = view.bindGold ? view.bindGold.node : null;
+    // 四枚翻页键：点击时按当前页码算目标页（`renderPage` 自己夹范围）
+    view.firstPageButton?.onTap(() => this.renderPage(0), this);
+    view.prevPageButton?.onTap(() => this.renderPage(this.page - 1), this);
+    view.nextPageButton?.onTap(() => this.renderPage(this.page + 1), this);
+    view.lastPageButton?.onTap(() => this.renderPage(this.pageCount - 1), this);
+    dialog.addChild(node);
+    return true;
+  }
+
+  /** 旧路径：逐件手拼余额胶囊 / 卡片区 / 空提示 / 分页（prefab 缺件时兜底） */
+  private buildParts(dialog: Node) {
     // 余额胶囊（稿 .balance：暗底胶囊 + 金点 + 文字，右上角）
     const balance = GameUiHelper.createGlassPlate("mall_balance", layout.balance.size, layout.balance.size.height / 2, T.line[2], T.surface.scrim);
     balance.setPosition(layout.balance.position.x, layout.balance.position.y, 0);
@@ -129,24 +200,9 @@ export default class MallDialog extends BaseDialog {
     dialog.addChild(this.emptyTip);
     // 页脚翻页控件（首页 / 上一页 / 页码 / 下一页 / 末页）
     this.buildPagination(area);
-    // 分类与上架清单各取一次（快照已按 sort_order 排好序）：装备 + 药品（#763），按当前分类陈列
-    //
-    // **必须先于 buildTabs**：页签是按 this.categories 建的，先建页签再取分类，
-    // 建出来的就是零个页签 —— 表现为「客户端商城没有分类」（#765）。
-    this.categories = getMallCategories().map((row) => ({ id: row.id, label: row.label }));
-    this.activeCategory = this.categories[0]?.id ?? "";
-    this.goods = getSellableGoods().filter((good) => isMallGoodListed(good.id ?? ""));
-    this.pageCount = this.pageCountOf(this.activeCategory);
-    // 分类页签（挂在弹窗上、卡片区外 —— 换分类时页签不重建，卡片整页重建）
-    this.buildTabs(dialog);
-    // 面板页脚（稿 .panel-foot）：购买扣款口径 + 置灰说明
-    dialog.addChild(GameUiHelper.createDialogFoot("mall_foot", layout.size.width, layout.foot, getText("mall_foot_left"), getText("mall_foot_right")));
-    this.renderPage(0);
-    this.refreshBindGold();
-    // 限购 / 库存在快照里只有配置，「今天买了几个」得问服务端（#846）：
-    // 先按配置把卡片画出来，拉到运行数再重绘一次当前页 —— 不阻塞打开，商城不会因为一次失败请求打不开
-    void this.loadLimits();
   }
+
+  //#endregion
 
   /** 拉一次限购 / 库存并重绘当前页（失败时保持着配置视图，不影响陈列与购买） */
   private async loadLimits() {
@@ -359,8 +415,11 @@ export default class MallDialog extends BaseDialog {
    * 分类个数不定（运营随时增删），所以页签宽度按个数压缩：先按配置宽度横排，总宽超过
    * `maxWidth` 就一起收窄，收到 `minWidth` 为止 —— 名字由 Label 的 SHRINK 兜（分类名最长 20 字）。
    * 页签 = ghost 底板按钮：选中金描边金字，未选中灰描边压暗（refreshTabs 重描，不重建节点）。
+   *
+   * @param parent 挂载点：prefab 路径是 `mall_tabs` 容器（纯容器、坐标系与弹窗一致），
+   *               旧路径是弹窗根 —— 两条路径的坐标都不用换算
    */
-  private buildTabs(dialog: Node) {
+  private buildTabs(parent: Node) {
     const t = layout.tabs;
     const count = this.categories.length;
     const pitch = count > 0 ? Math.min(t.size.width + t.gap, (t.maxWidth + t.gap) / count) : t.size.width + t.gap;
@@ -373,7 +432,7 @@ export default class MallDialog extends BaseDialog {
       const tabLabel = tab.getChildByName(`${tab.name}_label`)?.getComponent(Label);
       if (tabLabel) tabLabel.overflow = Label.Overflow.SHRINK;
       tab.on(Node.EventType.TOUCH_END, () => this.switchCategory(category.id), this);
-      dialog.addChild(tab);
+      parent.addChild(tab);
       return tab;
     });
     this.refreshTabs();

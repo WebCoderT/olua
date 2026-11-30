@@ -132,9 +132,9 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 ### 掉落想怎么调？
 
-掉落优先级是 `monster_drops` 每怪独立掉落表 > `drop_tables` 里被引用的具名表（common/elite/boss）> 兜底 `default` 表。**三张表全在服务端**（出厂那份 = `server/data/config-sync.sql`，新装库首启灌进去），线上改走管理端「掉落配置」；客户端只剩 `configs/drop.ts` 的 `dropRuntime` 手感参数。
+掉落优先级是 `monster_drops` 每怪独立掉落表 > `drop_tables` 里被引用的具名表（common/elite/boss）> 兜底 `default` 表。**三张表全在服务端**（出厂那份在配置快照里，空库由管理端导入），线上改走管理端「掉落配置」；客户端只剩 `configs/drop.ts` 的 `dropRuntime` 手感参数。
 
-- 改某只怪掉什么、掉多重、掉几件：管理端「掉落配置」改该怪那一行的 `entries`（每条独立配 `weight` 权重 / `chance` 概率 / `count` 数量区间）与 `picks`。`picks` 支持数字（固定件数）或 `[最小, 最大]` 区间（例 `[1, 10]` = 本次掉 1~10 件；**每次抽取独立随机、可重复命中同一条目**，重复的会合并数量，默认按定位 普通 `[1,3]` / 精英 `[2,6]` / BOSS `[3,10]`）。**想让这个改动进「出厂值」**（别人 `make config-import` 之后也是这套），改完库再 `make config-export` 重导快照。
+- 改某只怪掉什么、掉多重、掉几件：管理端「掉落配置」改该怪那一行的 `entries`（每条独立配 `weight` 权重 / `chance` 概率 / `count` 数量区间）与 `picks`。`picks` 支持数字（固定件数）或 `[最小, 最大]` 区间（例 `[1, 10]` = 本次掉 1~10 件；**每次抽取独立随机、可重复命中同一条目**，重复的会合并数量，默认按定位 普通 `[1,3]` / 精英 `[2,6]` / BOSS `[3,10]`）。**想让别人也有这套**：改完库在管理端「系统信息」页导出配置快照，对方同页导入（#1520 起仓库里不存快照）。
 - 掉落物散落：**坐标由服务端算**（#802 起散落搬到服务端 `server/src/modules/realtime/drop-scatter.ts`，客户端只把帧里的 x/y 摆上去）。算法是同心环贪心，最小间距 `runtime_params.drop.scatterMinDistance`（管理端「运行时参数」下发，出厂 52px = 图标 40 + 12 留白）：以落点为圆心一圈圈找位，保证**任意两件掉落物都不重叠**（世界坐标无额外缩放，圆即屏幕上的圆）；件数越多圈数越大（10 件最外圈半径 ≈ 102）。客户端**不再有** `DropScatter.ts`（#804 删除）
 - 地面掉落名：装备拼成「前缀 + 名称 + 后缀」三段并**分段着色**（前缀/名称用前缀色、后缀用后缀色），取段与取色**与详情弹窗同走 `configs/equipments.getEquipmentNameParts`** —— 两处永远一致，不各写一份色表；非装备仍单行白字，可叠加物品追加「x{数量}」段。几何（图标尺寸 / 名称字号行高 / 段间距 / 名称与数量颜色）全在 `configs/layout/hud.dropItemLayout`；名称行按内容宽度自适应（`Layout` 横向 CONTAINER + 各段 `Overflow.NONE`）并在图标正下方居中
 - 装备条目口径：取「level ≤ 怪物等级且不超过 10 级、每部位最多 2 档」的基础装备，每件展开全部 15 个前后缀变体（`_p前缀s后缀`，普通的·人级沿用基础 id），权重按前后缀稀有度衰减（前缀 ×[1, 0.7, 0.45, 0.25, 0.12]、后缀 ×[1, 0.5, 0.22]、部位 ×1 / 0.9 / 0.8）
@@ -167,7 +167,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **自查（改完跑一下）**：
   - `node ../tools/audit-config-leak.cjs` —— 报出「散落在 ui/ 里的可配置项」+ 反向检查「代码引用的文案 key 是否都已在 `configs/texts` 登记」。开发期日志（`console.*`）与内部节点名不算外泄，前者直接跳过，后者登记在 `../tools/config-leak-allowlist.json` 并写明原因
   - `node tools/test-texts.cjs` —— 文案模板单测（占位符替换、漏参保留、未登记 key 兜底）
-  - `make config-export` —— 在管理端改完数据后跑它，把当前库里的 39 张配置表整份重写成 `server/data/config-sync.sql`（提交这个文件 = 同步给别人；`make config-check` 会告诉你快照有没有落后于库）
+  - 管理端「系统信息」页导出配置快照 —— 在管理端改完数据后，要交给别人就在那一页导出一份 `.sql`（#1520 起仓库里不再提交快照，也没有 `make config-export` 了）
 - **改配置不生效？** 先看这条是不是「配置改了但代码里又存了一份」：审计脚本的第 1 段就是专门抓这个的，报 0 处才算收敛
 
 ### 背包「一键整理」的排序想改（升序 / 部位先后 / 谁排前面）？
@@ -242,31 +242,29 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 ### 装备的发光边框（品质光效）是怎么定的？想换边框 / 给某件装备单独配一个改哪里？
 
-- **显示位置**：背包格子和身上装备槽的物品图标上（唯一挂点 = `GameUiHelper.createGood`，两个入口共用）。边框是 `resources/borders` 下的图集（plist + 同名 png，8~12 帧）整包循环播放，挂在**图标节点**上 —— 拖动压暗图标时边框一起变暗，格子刷新销毁图标时边框随之销毁
-- **哪个前后缀用哪张边框**：`configs/border` 的 `prefixSuffixBorderData` —— 5 前缀 × 3 后缀 = 15 种组合各一张，按强度升序取**前 15 张**（border-30135 ~ border-30149，先按后缀分人级/天级/神级三档、档内按前缀递增）。想换只改这张表
-- **特殊装备自定义边框**：同一文件里的 `customEquipmentBorderData`，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效；剩下的 57 张边框就是留给它的（素材长什么样见 `tools/border-preview.png` 索引图，黄框 = 已分配的 15 张）
-- **全部 72 张边框都登记在系统里**（`configs/border.borderResources`，与磁盘文件一一比对的单测守着），只是暂时只有 15 张被分配
-- **尺寸**：72 张边框分属 5 个原始尺寸家族（200×200 ×2 / 80×80 / 98×92 / 89×88），统一按 **contain**（保持各自宽高比）缩进 `configs/layout/borders.equipmentBorderLayout.size`（默认 56×56 = 格子 50 + 两侧各 3 溢出）里；帧率也在这里调
+- **显示位置**：背包格子和身上装备槽的物品图标上（唯一挂点 = `GameUiHelper.createGood`，两个入口共用）。边框是 `resources/effect/border` 下的图集（plist + 同名 png，8~12 帧）整包循环播放，挂在**图标节点**上 —— 拖动压暗图标时边框一起变暗，格子刷新销毁图标时边框随之销毁
+- **哪个前后缀用哪张边框**：**不在客户端配置里**（#695 起搬到服务端）—— 配置快照的 `equipmentAppearance` 段由管理端「装备边框」页的棋盘维护，客户端 `applyEquipmentAppearance` 收到快照后重建 `prefixSuffixBorders`。快照到达前映射是空的，边框整片不显示（没有本地兜底表）
+- **特殊装备自定义边框**：管理端同一页面的「特殊装备绑定」，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效（素材长什么样见 `tools/border-preview.png` 索引图）
+- **没有本地素材白名单**（#1595）：key 就是图集文件名，`border-30135` 的加载路径 = `effect/border/border-30135`（与地图 `map/<id>`、怪物 `monster/out/<id>` 同口径）。新素材放进资源包就能用，**不必再改 TS 清单重打包**；库里配了资源包里没有的编号时，`node tools/audit-resource-refs.cjs`（`make audit`）会点名，客户端表现为这一条光效不显示
+- **尺寸**：现有 72 张边框分属 5 个原始尺寸家族（200×200 ×2 / 80×80 / 98×92 / 89×88），统一按 **contain**（保持各自宽高比）缩进 `configs/layout/borders.equipmentBorderLayout.size`（默认 56×56 = 格子 50 + 两侧各 3 溢出）里；帧率也在这里调
 - **预加载**：`PreloadManager` 会把前后缀表用到的边框图集**后台**预载（`configs/border.getAssignedBorders`，不阻塞进图），第一次开背包时多半已就绪，没就绪也只是边框晚一拍出现
-- **一个引擎坑（为什么边框精灵 `trim = true`）**：这批边框图集**未裁剪但每帧 offset 全部非 0**，而 offset 只在 `trim = false` 的逆向补边路径里生效 —— 引擎会按它把整帧画面平移出去（边框整体挪出格子）；`trim = true` 时画面取 rect 全帧、完全不看 offset，未裁剪素材的 rect == 原始尺寸，正好铺满节点框且不变形。单测里守着「每帧 rect == 原始尺寸」这条前提，以后真加进来**裁剪过**的边框素材，记得把那件素材改成 `trim = false` 渲染
-- 回归单测：`node tools/test-equipment-border.cjs`（资源表与磁盘一致、15 组合全覆盖且用前 15 张、取用优先级各分支、真实装备表抽查、帧序号/未裁剪守卫、界面接线源码断言；共 46 项）
+- **一个引擎坑（为什么边框精灵 `trim = true`）**：这批边框图集**未裁剪但每帧 offset 全部非 0**，而 offset 只在 `trim = false` 的逆向补边路径里生效 —— 引擎会按它把整帧画面平移出去（边框整体挪出格子）；`trim = true` 时画面取 rect 全帧、完全不看 offset，未裁剪素材的 rect == 原始尺寸，正好铺满节点框且不变形。以后真加进来**裁剪过**的边框素材，记得把那件素材改成 `trim = false` 渲染
 
 ### 装备详情弹窗的背景动画是怎么定的？想换背景 / 给某件装备单独配一个改哪里？
 
-- **显示位置**：物品详情弹窗**自身**（唯一挂点 = `GameUiHelper.createGoodDetailDialog`，背包格子与身上装备槽悬停共用）。背景是 `resources/backgrounds` 下的帧序列目录（每个目录 6~20 帧逐帧 png）整包循环播放，**直接换弹窗节点的 spriteFrame** —— 不是子节点（弹窗是 Layout 容器，背景若作为子节点会被当成一行参与排版还会撑高容器），也不是只盖住局部，而是随弹窗自适应尺寸铺满整个面板；加载完成前先显示静态底图，非装备物品与未分配背景的装备保持静态底图
-- **哪个前后缀用哪个背景**：`configs/background` 的 `prefixSuffixDetailBackgroundData` —— 5 前缀 × 3 后缀 = 15 种组合各一个，按强度升序取**前 15 个**（bg-16000 ~ bg-16014，先按后缀分人级/天级/神级三档、档内按前缀递增）。想换只改这张表
-- **特殊装备自定义背景**：同一文件里的 `customEquipmentDetailBackgroundData`，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效；剩下的 26 个背景就是留给它的
-- **全部 41 个背景目录都登记在系统里**（`configs/background.detailBackgroundResources`，与磁盘目录一一比对的单测守着），只是暂时只有 15 个被分配
+- **显示位置**：物品详情弹窗**自身**（唯一挂点 = `GameUiHelper.createGoodDetailDialog`，背包格子与身上装备槽悬停共用）。背景是 `resources/effect/background` 下的帧序列图集（每个 6~20 帧）整包循环播放，**直接换弹窗节点的 spriteFrame** —— 不是子节点（弹窗是 Layout 容器，背景若作为子节点会被当成一行参与排版还会撑高容器），也不是只盖住局部，而是随弹窗自适应尺寸铺满整个面板；加载完成前先显示静态底图，非装备物品与未分配背景的装备保持静态底图
+- **哪个前后缀用哪个背景**：**不在客户端配置里**（#695 起搬到服务端）—— 配置快照的 `equipmentAppearance` 段由管理端「装备详情背景」页维护，客户端 `applyEquipmentDetailBackgrounds` 收到快照后重建 `prefixSuffixDetailBackgrounds`。快照到达前映射是空的，弹窗保持静态底图
+- **特殊装备自定义背景**：管理端同一页面的「特殊装备绑定」，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效
+- **没有本地素材白名单**（#1595）：`bg-16000` 的加载路径 = `effect/background/bg-16000`；新素材放进资源包就能用，库里配了包里没有的编号由 `make audit` 点名
 - **帧率**在 `configs/layout/backgrounds.equipmentDetailBackgroundLayout`（默认 10 帧/秒，与边框同一档）；背景随面板自适应铺满，没有独立尺寸配置
-- **预加载**：`PreloadManager` 会把前后缀表用到的背景目录**后台**预载（`configs/background.getAssignedDetailBackgrounds`，不阻塞进图），第一次悬停时多半已就绪，没就绪也只是背景动画晚一拍出现
-- **一个引擎坑（为什么背景精灵 `trim = false`，和边框正好相反）**：这批背景帧按 auto-trim 导入（**真裁剪 + 非 0 offset**），`trim = false` 时引擎按 offset 把裁剪内容贴回原始画布 —— 各帧画布一致（单测守着「meta 原始画布 == PNG 尺寸」），画面帧间不跳；若改成 `trim = true` 则每帧只画自己的裁剪矩形并拉伸到面板，每帧裁剪范围不同会导致画面抖动。与边框（未裁剪素材必须 `trim = true`）结论相反，别照搬
-- 回归单测：`node tools/test-equipment-detail-background.cjs`（资源表与磁盘一致、15 组合全覆盖且用前 15 个、取用优先级各分支、真实装备表抽查、帧序号/帧尺寸/画布守卫、界面接线源码断言）
+- **预加载**：`PreloadManager` 会把前后缀表用到的背景**后台**预载（`configs/background.getAssignedDetailBackgrounds`，不阻塞进图），第一次悬停时多半已就绪，没就绪也只是背景动画晚一拍出现
+- **一个引擎坑（为什么背景精灵 `trim = false`，和边框正好相反）**：这批背景帧按 auto-trim 导入（**真裁剪 + 非 0 offset**），`trim = false` 时引擎按 offset 把裁剪内容贴回原始画布 —— 各帧画布一致，画面帧间不跳；若改成 `trim = true` 则每帧只画自己的裁剪矩形并拉伸到面板，每帧裁剪范围不同会导致画面抖动。与边框（未裁剪素材必须 `trim = true`）结论相反，别照搬
 
 ### 称号系统是怎么解锁和升级的？想调称号强度 / 价格改哪里？
 
 - **入口**：角色信息弹窗右下的「称 号」按钮（唯一入口，**不走 NPC**）；称号升级弹窗与战魂弹窗同构（左等级列表 / 中名牌动画与信息 / 右属性 + 绑定元宝 + 升级按钮），但没有「外显」勾选框
 - **显示**：解锁称号（升到 1 阶）后名牌动画**常显**在角色头顶，节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol，`RoleDisplay.updateTitleShow`）：位置由该容器的纵向布局自动排列（插在最上 = 排在名称之上），代码不手动定位、也**不缩放**（按素材原始尺寸显示）；插入位置与占位尺寸见 `configs/layout/hud.roleShowLayout.title`（`siblingIndex` / `size`）。名牌取代了头部信息栏里原来写死的「- 战神 * 女武神 -」文字占位；未激活时不显示
-- **数据**：出厂在库里 `titles` 表（`server/data/config-sync.sql`，管理端「称号配置」页可改），客户端只收快照（`configs/game-config.ts` 区 1 的 `titleLevels`）—— 34 个帧目录（resources/title 全登记）按强度排成 1~34 阶：sfx_13009~13020 江湖系（factor 1）→ 13031~13041 军阶系（1.15）→ 13060~13070「我能打」搞怪系（1.3）；名称与素材画面上烙的字一致
+- **数据**：出厂在库里 `titles` 表（配置快照，管理端「称号配置」页可改），客户端只收快照（`configs/game-config.ts` 区 1 的 `titleLevels`）—— 34 个帧目录（resources/title 全登记）按强度排成 1~34 阶：sfx_13009~13020 江湖系（factor 1）→ 13031~13041 军阶系（1.15）→ 13060~13070「我能打」搞怪系（1.3）；名称与素材画面上烙的字一致
 - **属性逐阶写死在那一行**：每阶八项（`max_hp` / `hp_recover` / 三系攻防）都是自己那一行的列值，#655 起不再由「等效角色等级 × `titleGrowth.rate`」现算 —— 想调哪一阶的强度就改哪一行，改 N 阶不会牵动 N+1
 - **价格也是逐行的**：升到 N 阶要花的绑定元宝 = 那一行的 `bind_gold`（服务端按目标行取，客户端报什么都不算数）；想整体调贵贱就逐行改，或让运营在管理端「称号成长列表」里改价
 - **存档**：旧档缺 `title` 字段自动补 0（`StorageManager.ensureRoleDefaults`）；升级走 `StorageManager.upgradeTitle`，属性与战斗力即时重算，头顶名牌同步刷新
@@ -289,7 +287,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 ### 状态数值（格挡/加防）是怎么参与伤害结算的？想调概率/强度改哪里？
 
-状态在 #14 之前只有名称/图标/时长，之后补上了战斗数值语义。**想调某个状态的强度，去管理端 `/statuses` 改对应条目的 `combat` 字段**（出厂在 `server/data/config-sync.sql`，客户端 `configs/game-config.ts` 区 7 只是快照落下来的运行时表）；结算公式想换口径，改 `ui/utils/battle/BattleMath.ts`（纯函数）。
+状态在 #14 之前只有名称/图标/时长，之后补上了战斗数值语义。**想调某个状态的强度，去管理端 `/statuses` 改对应条目的 `combat` 字段**（出厂在配置快照里，客户端 `configs/game-config.ts` 区 7 只是快照落下来的运行时表）；结算公式想换口径，改 `ui/utils/battle/BattleMath.ts`（纯函数）。
 
 - **数值语义在配置**：`StatusConfig.combat`（`types/status.ts`）三个可选字段——`blockChance`（格挡概率 0-1）、`blockFactor`（格挡触发时伤害乘的系数，0.5 = 减半）、`defenseMultiplier`（防御乘法系数）。不配 `combat` 的状态是纯表现状态，不参与结算
 - **现行口径**：护体神盾（2001）= 30% 概率格挡、格挡时本次伤害 ×0.5；金刚护体（2002）= 防御 ×1.5

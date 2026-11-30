@@ -275,6 +275,18 @@ export default class UiHelper {
     label.verticalAlign = verticalAlign ?? Label.VerticalAlign.CENTER;
     label.color = color;
     label.enableWrapText = false;
+    this.applyDefaultFont(label);
+    return node;
+  }
+
+  /**
+   * 给 Label 注入全局默认字体（微软雅黑；来源见 configs/layout/images 的 uiImages.defaultFont）
+   *
+   * prefab 里序列化的 Label 落盘时 `_font` 为 null（用系统字体）——代码拼的节点走 createLabel
+   * 会异步换字体，prefab 实例（#1387 成长线入口 / #1407 rail 入口）必须显式调用本方法，
+   * 文字才能与整体 HUD 同一字体。加载失败静默（失败时保持系统字体，不阻断界面）。
+   */
+  static applyDefaultFont(label: Label) {
     resources.load(uiImages.defaultFont, Font, (err, font) => {
       // 加载失败（font 为空）或 Label 已随节点销毁（如怪物死亡时销毁身上的文本）时直接跳过：
       // 对已销毁的 Label 写 font 会命中已清空的渲染数据（_renderData 为 null）并抛错
@@ -285,7 +297,6 @@ export default class UiHelper {
       if (!isValid(label) || !isValid(label.node)) return;
       label.font = font;
     });
-    return node;
   }
 
   /**

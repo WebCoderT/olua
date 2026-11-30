@@ -54,7 +54,13 @@ const DEFAULT_SPEED_RATE: Record<string, number> = {
 };
 
 /** 构造一份新角色的初始 data 文档（战斗属性由调用方重算回填） */
-export function buildInitialRoleData(id: string, name: string, occupation: string, sex: string): Record<string, unknown> {
+export function buildInitialRoleData(
+  id: string,
+  name: string,
+  occupation: string,
+  sex: string,
+  initialMapId: string,
+): Record<string, unknown> {
   return {
     // 索引字段与列保持一致（管理端编辑走 parseRoleData，要求文档里带这些键）
     id,
@@ -72,6 +78,8 @@ export function buildInitialRoleData(id: string, name: string, occupation: strin
     // 装备槽全空（槽位名由客户端枚举补齐）；背包空网格（尺寸由客户端配置铺）
     equipments: {},
     bag: [],
+    // 仓库空网格（#1410，尺寸由客户端配置铺：warehouseRow × warehouseCol）；存取走 warehouse-op
+    warehouse: [],
     skills: buildInitialSkills(),
     // 技能点（#828）：技能全是 1 级，这 1 点让开局就能升一级看见效果
     skillPoints: ROLE_INITIAL_SKILL_POINTS,
@@ -82,9 +90,11 @@ export function buildInitialRoleData(id: string, name: string, occupation: strin
     speedRate: { ...DEFAULT_SPEED_RATE },
     fashionCloth: null,
     avatar: 0,
-    // 关系显示位（RELATION_SHIP.SELF）；所在地图出生点（卧龙城）
+    // 关系显示位（RELATION_SHIP.SELF）；所在地图 = 管理端选的「新角色落地地图」（#1449，
+    // 没选过就是 0 号青溪村）。**别在这里写死 id** —— 准入闸读的是同一个值
+    // （`MapService.startMapId()`），两处不一致会让新号落在一张自己进不去的图上。
     relationShip: "1",
-    onMap: "0",
+    onMap: initialMapId,
     soulOfWar: 0,
     soulShow: false,
     title: 0,

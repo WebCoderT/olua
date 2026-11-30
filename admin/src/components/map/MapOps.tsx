@@ -430,7 +430,7 @@ export function MapRulesDialog({
                 hint={
                   mapType === "0"
                     ? "安全地图不允许 PK：开着保存会被服务端拒（409）；真正的玩家互攻等 PK 玩法落地（#403）"
-                    : "野外地图可开。目前只是配置语义：真正的玩家互攻等 PK 玩法落地（#403）后按它放行"
+                    : "野外 / Boss 地图可开。目前只是配置语义：真正的玩家互攻等 PK 玩法落地（#403）后按它放行"
                 }
                 title="允许 PK"
                 onChange={(next) => patch("allowPk", next)}

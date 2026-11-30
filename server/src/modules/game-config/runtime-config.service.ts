@@ -41,8 +41,8 @@ const ALL = { page: 1, size: 1_000_000 };
  * 面板与伤害分裂，且没有任何报错。
  *
  * ## 什么时候装
- * - **启动后**（`onApplicationBootstrap`）：必须晚于出厂快照的自举（`DatabaseService`
- *   构造时就灌完了），否则读到的是空表。
+ * - **启动后**（`onApplicationBootstrap`）：必须晚于 `DatabaseService` 的 `migrate()`
+ *   （构造时就跑完了），否则读到的是空表。
  * - **管理端每次写操作后**：各配置服务的 update / create 末尾调 `refreshAll()`。
  *   数据量小（装备变体万字头 + 等级 60 + 称号 34 + 战魂 37 + 军衔 100 + 技能 15 + 药品 8），
  *   全量重装比逐条增量更好维护，也不会漏（漏一条就是「改了不生效」这种最难查的 bug）。
@@ -121,7 +121,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
           `技能 ${skills.length} 个 · 药品 ${drugs.length} 种 · 货币道具 ${moneyItems.length} 种 · 升级卷轴 ${levelScrolls.length} 卷 · ` +
           `材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · 状态 ${statuses.length} 个`,
       );
-    // 空表 = 出厂快照没灌进来（`server/data/config-sync.sql`）。必须喊出来：
+    // 空表 = 配置快照还没导入（管理端「系统信息」页）。必须喊出来：
     // #655 之后没有「回落生成物」这回事了，空表就是「没配」，属性会算成 0
     this.warnIfEmpty("equipments", equipments.length);
     this.warnIfEmpty("equipment_variants", variants.length);
@@ -132,6 +132,6 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
 
   private warnIfEmpty(table: string, count: number): void {
     if (count > 0) return;
-    this.logger.warn(`${table} 是空表 —— 相关配置按「没配」处理（跑 make config-import 恢复出厂值）`);
+    this.logger.warn(`${table} 是空表 —— 相关配置按「没配」处理（到管理端导入配置快照）`);
   }
 }

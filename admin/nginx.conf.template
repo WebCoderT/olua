@@ -109,9 +109,12 @@ server {
     types {
       audio/wav wav;
     }
-    # 素材只在发版/同步时变，允许缓存但别太久（改完素材不该等一周才看到）。
-    # 只用 `expires`：再叠一条 `add_header Cache-Control` 会让响应带两个 Cache-Control 头。
-    expires 7d;
+    # 素材只在发版/同步时变，但**管理端必须立刻看到刚改的文件**：这里原来是 7d，
+    # 而管理端预览用 `fetch(cache:"no-cache")`，一份 plist 改完最长要等一周才刷新。
+    # 改成 `expires -1` = `Cache-Control: no-cache`，浏览器每次带 If-Modified-Since 验证，
+    # 没变就是 304（几十字节，配合上面的 open_file_cache 不痛）。
+    # 只影响本容器（管理端）；玩家端走 game 容器，缓存策略那边不变。
+    expires -1;
   }
 
   # 实时通道（#1316）：`/api/realtime*` 整段反代到**实时进程**，带 WS 升级头。

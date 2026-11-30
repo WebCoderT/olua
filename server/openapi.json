@@ -656,6 +656,70 @@
         }
       }
     },
+    "/roles/{id}/growth-wear": {
+      "post": {
+        "description": "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 元神总览）：\n\n- `slot = \"worn\"`：头顶名牌 / 灵体外显，`level = 0` 表示不佩戴（隐藏外显）；\n- `slot = \"effective\"`：属性按这一档算，不允许 0；目标档必须已获得（链序 ≤ 进度链序）。\n\n只切槽位不扣费、不动升级链进度。失败路径业务码：20042 目标档不合法（不在链上 / 尚未获得 / 生效档为 0）；乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.growthWear",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrowthWearDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "切换后的角色（effective 变化时八项属性与战斗力已重算）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RoleDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "成长线佩戴切换（称号 / 战魂；#1406 双槽位）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RoleDto"
+        }
+      }
+    },
     "/roles/{id}/mall-purchase": {
       "post": {
         "description": "价格与商城定价管理端同源（特殊价优先，未定价走统一价）；商品只卖装备变体（不在目录 → 404 50021）。\n扣绑定元宝后物品进背包（存档 bag 网格里找空格，装备每件占一格；没有空格 → 20012）。\n每日限购与全服库存在同一事务里占位（#846）：买满 → 50029、售罄 → 50030，两种都不扣钱不发货。\n\n失败路径：20011 绑定元宝不足 / 20012 背包已满 / 50029 今日限购已满 / 50030 售罄；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -1529,6 +1593,70 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/BagOpResultDto"
+        }
+      }
+    },
+    "/roles/{id}/warehouse-op": {
+      "post": {
+        "description": "三个动作共用一条写路径，`action` 区分，字段组合在服务端逐条校验。\n\n**存入 / 取出由服务端找落点**：`deposit` 把背包某一格放进仓库第一个空格（仓库满 20040）；`withdraw` 把仓库某一格放进背包第一个空格（背包满 20012）。绑定与掉落溯源跟着格子走。\n\n**整理只验守恒**：`tidy` 传操作后的完整仓库内容（稀疏格子），服务端只校验「网格形状不变 + 同 id 总件数不变 + 单格不超过 maxStack」—— 多一件少一件都会被拒。存取不动装备槽位（穿戴只能从背包走），因此不重算战斗属性。\n\n失败路径：20040 仓库满 / 20041 目标格为空或整理排布与库里对不上 / 20012 背包满（取出时）；乐观锁语义与 bag-op 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.warehouseOp",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WarehouseOpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "操作后的角色（含背包 / 仓库 / 修订号）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WarehouseOpResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "仓库操作：存入 / 取出 / 整理（#1410）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WarehouseOpResultDto"
         }
       }
     },
@@ -3998,6 +4126,8 @@
                 "equipmentAppearance",
                 "moneyItem",
                 "levelScroll",
+                "teleport",
+                "world_map",
                 "config"
               ]
             }
@@ -4300,6 +4430,8 @@
                 "equipmentAppearance",
                 "moneyItem",
                 "levelScroll",
+                "teleport",
+                "world_map",
                 "config"
               ]
             }
@@ -5562,7 +5694,7 @@
     },
     "/admin/system/config-snapshot/export": {
       "get": {
-        "description": "把当前库的全部配置表序列化成 `config-sync.sql` 的**文件内容**（文本随 JSON 信封返回，前端转 Blob 落盘）。\n\n- 内容与 `make config-export` 的产物**完全一致**（同一个脚本生成）：只含配置表，账号 / 角色存档 / 审计日志不进文件；\n- 导出是**只读**的：服务端在跑也能导（WAL 保证读到已提交的一致状态），不需要停服；\n- 拿这份文件可以：留档备份、传到另一台机器 `make config-import`、或在管理端本页导入；\n- `tables` / `rows` / `version` 是给界面展示的统计（张数按 DELETE 段数、行数按 INSERT 条数现算）。\n\n内存库部署形态（`:memory:`，e2e / 临时环境）没有文件可导，返回 50151 并说明原因。\n\n只读备份不记审计（与「系统信息」同一取向）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:read`（查看系统信息；角色：超级管理员 / 管理员）",
+        "description": "把当前库的全部配置表序列化成 `config-sync.sql` 的**文件内容**（文本随 JSON 信封返回，前端转 Blob 落盘）。\n\n- 内容与 config-export 脚本的产物**完全一致**：只含配置表，账号 / 角色存档 / 审计日志不进文件；\n- 导出是**只读**的：服务端在跑也能导（WAL 保证读到已提交的一致状态），不需要停服；\n- 拿这份文件可以：留档备份、传到另一台机器在本页导入；\n- `tables` / `rows` / `version` 是给界面展示的统计（张数按 DELETE 段数、行数按 INSERT 条数现算）。\n\n内存库部署形态（`:memory:`，e2e / 临时环境）没有文件可导，返回 50151 并说明原因。\n\n只读备份不记审计（与「系统信息」同一取向）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:read`（查看系统信息；角色：超级管理员 / 管理员）",
         "operationId": "adminSystem.exportConfigSnapshot",
         "parameters": [],
         "responses": {
@@ -5609,7 +5741,7 @@
     },
     "/admin/system/config-snapshot/import": {
       "post": {
-        "description": "上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。安全语义与 `make config-import` 完全一致（同一个脚本执行）：\n\n- **只动配置表**：账号、角色存档、审计日志、世界怪物实例一个字都不碰；\n- **导入前自动留档**到 `server/data/backups/config-before-import-<时间>.sql`，导错了指回去就能还原；\n- **三道自保**：格式与表清单校验（少一张表就拒绝，否则那张会被清空）、版本闸（文件比库旧拒绝）、导入后逐字节读回校验；\n- **版本闸拒绝是正常分支**：界面把版本差展示给用户，用户勾「我确认要回退」后带 `?force=true` 重试（留档照做，版本号只升不降）；\n- **成功后必须重启服务端**：进程内存里的配置覆盖层（运行时参数等）不会自动刷新，返回的 `report` 里带脚本自己的这条提醒；\n- 导入全程互斥：已有一次导入进行中返回 409（50153）。\n\n整表替换全服生效，由审计拦截器按 operationId 自动留痕（targetType `config`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:write`（导入配置快照；角色：超级管理员 / 管理员）",
+        "description": "上传一份 `config-sync.sql` 的**文件内容**（请求体就是 SQL 全文，`Content-Type` 不限），整表替换库里的全部配置表。由 config-import 脚本执行（本页是唯一入口）：\n\n- **只动配置表**：账号、角色存档、审计日志、世界怪物实例一个字都不碰；\n- **导入前自动留档**到 `server/data/backups/config-before-import-<时间>.sql`，导错了指回去就能还原；\n- **三道自保**：格式与表清单校验（少一张表就拒绝，否则那张会被清空）、版本闸（文件比库旧拒绝）、导入后逐字节读回校验；\n- **版本闸拒绝是正常分支**：界面把版本差展示给用户，用户勾「我确认要回退」后带 `?force=true` 重试（留档照做，版本号只升不降）；\n- **成功后必须重启服务端**：进程内存里的配置覆盖层（运行时参数等）不会自动刷新，返回的 `report` 里带脚本自己的这条提醒；\n- 导入全程互斥：已有一次导入进行中返回 409（50153）。\n\n整表替换全服生效，由审计拦截器按 operationId 自动留痕（targetType `config`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`system:write`（导入配置快照；角色：超级管理员 / 管理员）",
         "operationId": "adminSystem.importConfigSnapshot",
         "parameters": [
           {
@@ -6084,7 +6216,7 @@
     },
     "/admin/achievements": {
       "get": {
-        "description": "seed 自 server/data/config-sync.sql，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。\n\n`condition` 分两类：`kill` / `quest` 是**累计型**（进度由事件流落库），`level` / `combat` / `collect` 是**状态型**（每次查询按角色当前状态现算，不落进度）。\n\n**排序**：`sort` 取 `id` / `category` / `label` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认分类内顺序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "seed 自管理端导入的配置快照，允许动态增删。`category` 筛 battle / growth / explore，`keyword` 模糊匹配 id / 名称。\n\n`condition` 分两类：`kill` / `quest` 是**累计型**（进度由事件流落库），`level` / `combat` / `collect` 是**状态型**（每次查询按角色当前状态现算，不落进度）。\n\n**排序**：`sort` 取 `id` / `category` / `label` / `sortOrder` / `updatedAt`，`order` 取 asc / desc（默认分类内顺序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminAchievement.list",
         "parameters": [
           {
@@ -8240,7 +8372,7 @@
     },
     "/admin/equipment-slots": {
       "get": {
-        "description": "13 行，**只读清单 + 可改文案/底图/位置分组**，没有创建 / 删除（新增部位属于代码改动）。\n\n`order` 同时是角色弹窗的槽位排列顺序与背包「一键整理」的部位序 —— 客户端 `equipmentSlotOrder` 就是它。\n\nkey 取值：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "**只读清单 + 可改文案/底图/位置分组/排序**，没有删除（新增部位属于代码改动，但行本身归运营）。\n\n`order` 同时是角色弹窗的槽位排列顺序与背包「一键整理」的部位序 —— 客户端 `equipmentSlotOrder` 就是它。\n\nkey 取值：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes。\n\n#1604 起服务端启动不补行：空表就是没配，用 `POST /admin/equipment-slots` 逐行建。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentSlot.list",
         "parameters": [],
         "responses": {
@@ -8284,6 +8416,114 @@
           "type": "array",
           "items": {
             "$ref": "#/components/schemas/EquipmentSlotDto"
+          }
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "post": {
+        "description": "空表起步时用（#1604：启动不再补行）。`key` 必须是部位枚举值且还没建过 —— 同一个部位重复建 → 400（去编辑那一行）。\n\n`label` / `imageSrc` 可以留空（留空 = 还没填，之后在编辑弹窗补）；`position` 必填（left / right / bottom / custom）；`order` 不传 = 该 key 在枚举里的下标。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminEquipmentSlot.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEquipmentSlotDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的槽位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/EquipmentSlotDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建装备槽位",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/EquipmentSlotDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/equipment-slot-keys": {
+      "get": {
+        "description": "客户端 `EQUIPMENT_TYPE` 的封闭集合（other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）。\n\n#1604 起启动不补行：空表时 `GET /admin/equipment-slots` 是空数组，管理端用这一份填「新增部位」的下拉。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminEquipmentSlot.keys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "部位 key 清单（枚举书写序）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/String"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "部位枚举清单（建槽位时可选的 key）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/String"
           }
         },
         "x-olua-permissions": [
@@ -9275,7 +9515,7 @@
         }
       },
       "post": {
-        "description": "**只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/bind-gold-100`）。\n\n- `id` 手填撞已有行 → 409（`50042`）—— 同一个 id 指到哪一档面值就说不清了。\n- `currency` 必须是 bindGold；`amount` 1 ~ 1000000。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/currency/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**只填货币类型与面值就能建**：`id` / 名称 / 描述 / 图标都可省，缺省按「货币 + 面值」派生（`money_bind_gold_100` / 「绑定元宝（100）」/ `item/currency/gold-100`）。\n\n- `id` 手填撞已有行 → 409（`50042`）—— 同一个 id 指到哪一档面值就说不清了。\n- `currency` 必须是 bindGold；`amount` 1 ~ 1000000。\n- `icon` 是 resources 相对路径（不带扩展名），素材放 `client/assets/resources/item/currency/`。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMoneyItem.create",
         "parameters": [],
         "requestBody": {
@@ -9738,9 +9978,745 @@
         ]
       }
     },
-    "/admin/monsters": {
+    "/admin/teleports": {
       "get": {
-        "description": "key 清单固定（seed 自客户端 configs/monster 的 220 只），**没有创建 / 删除**。`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。\n\n战斗数值是「monsterStats(level, tier) 打底 + 条目覆盖」的**展开结果**——改这里的值即时生效（世界播种与伤害结算直读 monsters 表）；`level` 是显示用元数据，改它**不会**重算数值。\n\n**排序**：`sort` 取 `id` / `label` / `tier` / `level` / `maxHp` / `updatedAt`，`order` 取 asc / desc（默认等级升序）。\n\n每行带 `drop` 掉落摘要（来源 / 具名表 id / 抽取次数 / 内联条目数）与 `presentation` 表现参数（几何只读、行为可改，#751）—— 掉落就在这一页改，完整条目池走 `GET /admin/monster-drops/:monsterKey`，写入仍只有 `PATCH /admin/monster-drops/:monsterKey` 一条路。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "分页列出**传送点模板**（可复用的外观）。`keyword` 模糊匹配名字。\n\n`usageCount` 是这个模板被多少个「地图放置」引用 —— 0 才允许删除。\n\n**所在图 / 目标图不在本接口**：模板只描述外观，放置关系（本图哪一点通向哪张图的哪个落点）\n在地图详情 GET /admin/maps/{id} 的 `teleports` 段里，写入入口是 POST /admin/maps/{id}/teleports。\n\n**传送逻辑还没接**：本表当前是表演配置，触发换图的判定归地图模块（后续接入），配置先行不影响现有玩法。\n\n**排序**：`sort` 取 `id` / `label` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminTeleport.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配名字",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "传送点模板列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/TeleportQueryDto"
+        }
+      },
+      "post": {
+        "description": "只填**外观**：名字 + 素材（`teleport/` 下的图集）+ 可选光效 / 缩放 / 偏移。\n\n- **不填所在图 / 目标图**：放在哪张图、通向哪里走地图详情页的「添加传送点」\n  （`POST /admin/maps/{id}/teleports`）。\n- 素材与光效只校验形状 / 长度，**不校验素材存在**（与 `npcs.src` 同口径）。\n- 名字不唯一：两套素材可以叫同一个名字（按 id 区分）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTeleport.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的模板",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建传送点模板",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/teleports/animations": {
+      "get": {
+        "description": "递归扫 `effect/` 下全部「`<目录>/<名>.plist + 同名 .png`」图集对，返回相对 resources 的路径\n\n（去扩展名，如 `effect/light/light-1`），已按路径排序 —— 与客户端播放素材同一份目录，\n由 compose 把 `game/resources` 挂进 server 容器（`EQUIPMENT_APPEARANCE_RES_DIR`）。\n\n`effect` 存的就是这里的某个 key（空串 = 不播）。只校验格式不校验素材存在 ——\n填错的 key 客户端跳过不播（与装备背景 key 同口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminTeleport.animations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "资源目录 + 可选动画 key 清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportAnimationsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "可选动画清单（传送点动画下拉的数据源）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportAnimationsDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
+    "/admin/teleports/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- **`id` 不可改**（路径参数就是主键）。\n- `id` 不存在 → 404（`50052`）。\n- 改模板会同步影响所有引用它的地图放置（显示名在放置里单独存，不会被覆盖）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTeleport.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "模板 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的模板",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑传送点模板",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删模板行。**还被地图放置引用时 → 409（`50054`）**：先删那些放置再删模板。\n\n`id` 不存在 → 404（`50052`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTeleport.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "传送点 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveTeleportResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除传送点模板",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveTeleportResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/world-map": {
+      "get": {
+        "description": "编辑器打开时一次拉全量。`nodes` 按图 id 排序、`edges` 按连线 id 排序。\n\n画布逻辑坐标 **760×560，原点左上、y 轴向上** —— 管理端画布用 SVG viewBox 自适应缩放，提交前把指针坐标除回缩放比即可；客户端弹窗按同一坐标系摆放（y 轴翻转到引擎口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminWorldMap.get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "节点与连线全量",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "世界地图全量（节点 + 连线）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
+    "/admin/world-map/nodes/{id}": {
+      "put": {
+        "description": "`id` 就是 mapId（upsert 语义：没摆过 = 摆上，摆过 = 挪位置）。\n\n- 图必须是 `maps` 表里存在的行（不存在 → 404 `50032`）。\n- 坐标钳在画布内（0–760 / 0–560）；越界值直接被收进来而不是报错 —— 纯画布上越界没有正当性。\n- 画布逻辑尺寸 760×560（原点左上、y 轴向上）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.upsertNode",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "mapId（节点主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertWorldMapNodeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的节点",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapNodeDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "摆节点 / 挪节点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapNodeDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删节点会**级联删掉它的全部连线**（悬空边比没有边更坑）。返回值带 `removedEdges`，前端据此刷新。\n\n节点不存在 → 正常返回 `removed: 0`（幂等，画布刷新后自然一致）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.removeNode",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "mapId（节点主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉的节点与连带连线数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveWorldMapNodeResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "把图从画布上拿下来",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveWorldMapNodeResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/world-map/edges": {
+      "post": {
+        "description": "两端图必须**已摆上画布**（节点存在，否则 40000 —— 悬在空中的线客户端画不出来）。\n\n- 线是**无向**的：`fromMapId` / `toMapId` 谁先谁后都一样（存储时按字典序归一化）。\n- 同一对图只允许一条线（重复 → 40000）；两端是同一张图 → 40000。\n- `style` 缺省 `solid`（实线）；虚线传 `dashed`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.createEdge",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorldMapEdgeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的连线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapEdgeDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "连线",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapEdgeDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/world-map/edges/{id}": {
+      "patch": {
+        "description": "只改 `style`。连线不存在 → 404（`50053`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.updateEdge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "连线 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorldMapEdgeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的连线",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/WorldMapEdgeDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "改线型（实线 ↔ 虚线）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/WorldMapEdgeDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删线本身，两端节点不动。连线不存在 → 404（`50053`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminWorldMap.removeEdge",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "连线 id（自增主键）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveWorldMapEdgeResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删连线",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveWorldMapEdgeResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/monsters": {
+      "post": {
+        "description": "运营手动加一只怪（#1522）。**`id` 不用传**：服务端取当前最大数字 key + 1 分配\n（库为空时是 1），同一个事务里算号 + 插 `monsters` 行 + 插 `monster_presentation` 行。\n\n**素材目录必填**（`resourceDir`，#1542）：从 `GET /admin/monsters/resources` 的 `outDirs`\n里选一个目录名 —— **目录名不必等于 key**（素材目录是美术给的，key 是这里续号分配的）。\n传了清单里没有的目录 → 400，消息里会列出可选目录。`icon` 不传 = 用 `resourceDir` 同名图标。\n\n**表现行是自动建的**：\n- `out` = `monster/out/<resourceDir>`、`icon` = `monster/icon/<icon 或 resourceDir>`。\n- **几何列（偏移 / 身体尺寸）在同一个动作里量好**（#1556）：解析该目录 `stand` 图集的基准帧\n  `d4_00.png`，`contentSize` = `spriteSize`、`offset` = `-spriteOffset` —— 建完就是能用的怪。\n  素材缺 `stand/stand.plist` 或基准帧时四列写 0（**这种怪在地图上是 0 尺寸、点不中**），\n  但建怪不会失败：素材可以先缺后补，补好后在编辑弹窗点「重算几何」。\n- 行为参数给出厂默认：移动 80 / 检测 150 / `aggressive` 只对 boss 置真 / 动作速度不覆盖。\n- 掉落行**不自动建**：没有行 = 走兜底掉落，与出厂语义一致。\n\n建完在「地图管理」把它放进刷怪区，客户端下次进图由快照取到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonster.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMonsterDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建后的怪物（含自动生成的表现行，与管理端列表同形）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AdminMonsterDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建怪物（key 自动续号）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/AdminMonsterDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "get": {
+        "description": "清单 = 出厂 seed 的 220 只 + 运营在管理端新建的行（#1522）。`keyword` 模糊匹配 key / 名称，`tier` 按定位筛。\n\n战斗数值是「monsterStats(level, tier) 打底 + 条目覆盖」的**展开结果**——改这里的值即时生效（世界播种与伤害结算直读 monsters 表）；`level` 是显示用元数据，改它**不会**重算数值。\n\n**排序**：`sort` 取 `id` / `label` / `tier` / `level` / `maxHp` / `updatedAt`，`order` 取 asc / desc（默认等级升序）。\n\n每行带 `drop` 掉落摘要（来源 / 具名表 id / 抽取次数 / 内联条目数）与 `presentation` 表现参数（几何只读、行为可改，#751）—— 掉落就在这一页改，完整条目池走 `GET /admin/monster-drops/:monsterKey`，写入仍只有 `PATCH /admin/monster-drops/:monsterKey` 一条路。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminMonster.list",
         "parameters": [
           {
@@ -9856,9 +10832,56 @@
         }
       }
     },
+    "/admin/monsters/resources": {
+      "get": {
+        "description": "扫资源根的 **`monster/`** 子目录（`MONSTER_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），\n给新建 / 编辑怪物的「外观素材目录」与「图标」下拉当数据源。\n\n- `outDirs`：`monster/out/` 下的一级目录。每项 `actions` 是这套素材有哪些动作子目录、\n  `standReady` 是 `stand/stand.plist` 在不在（不在就量不出几何），\n  `usedBy` 是库里哪些怪物 key 正指向它（换皮怪共用同一目录是允许的，但要看得见）。\n- `icons`：`monster/icon/` 下的 `.png` 去扩展名，`usedBy` 同上。\n- 每次现扫现读 —— 起服后新放进 `monster/out/` 的目录也能立刻被选到。\n- `monster/out/` 读不到 → 400（中文提示挂载口径，与地图 TMX 扫盘一致）；\n  `monster/icon/` 读不到只返回空 `icons`（图标是后台识别图，缺了不影响建怪）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminMonster.resources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "素材清单（root + outDirs + icons）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MonsterResourcesDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "怪物素材清单（monster/out 目录 + monster/icon 图标，#1542）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MonsterResourcesDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
     "/admin/monsters/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n**基础数值与定位**（落在 `monsters` 表，改完即时生效 —— 世界播种与伤害结算直读它）：\n- `label`：名称（头顶名牌）。\n- `level`：显示用元数据，改它**不会**重算战斗数值。\n- `maxHp`：生命上限（已展开值，≥1）。已活着的世界实例沿用出生时的值，重生后用新值。\n- `attributes`：六项攻防区间，**整份提交、整份替换**（0 ≤ min ≤ max）。\n- `tier`：定位 normal / elite / boss。**不**重算已展开的血量 / 攻防，但决定 BOSS 判定（击杀 BOSS 才发的邮件读它）；掉落不随它变（看 `monster_drops` 那张表）。\n\n**行为参数**（落在 `monster_presentation` 表，服务端 AI 有 1 秒缓存 → 最迟 1 秒生效）：\n- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n**基础数值与定位**（落在 `monsters` 表，改完即时生效 —— 世界播种与伤害结算直读它）：\n- `label`：名称（头顶名牌）。\n- `level`：显示用元数据，改它**不会**重算战斗数值。\n- `maxHp`：生命上限（已展开值，≥1）。已活着的世界实例沿用出生时的值，重生后用新值。\n- `attributes`：六项攻防区间，**整份提交、整份替换**（0 ≤ min ≤ max）。\n- `tier`：定位 normal / elite / boss。**不**重算已展开的血量 / 攻防，但决定 BOSS 判定（击杀 BOSS 才发的邮件读它）；掉落不随它变（看 `monster_drops` 那张表）。\n\n**行为参数**（落在 `monster_presentation` 表，服务端 AI 有 1 秒缓存 → 最迟 1 秒生效）：\n- `presentation.aggressive`：是否主动攻击玩家。关掉后只游走，被打才记恨。\n- `presentation.detectRange`：检测范围（像素半径），主动怪在这个距离内发现玩家。\n- `presentation.moveSpeed`：移动速度（像素/秒，出厂 80；玩家步行约 64 / 跑步约 128 px/s，追击速度落在两者之间——走着不跑会被追上、跑起来能脱身）。\n- `presentation.speedRate`：动作速度覆盖（动作键 → 每帧秒数）。键只认 stand / walk / attack / injured / die（怪物素材只有这五个动作有帧）；**传 `{}` = 清空回客户端默认，不传 = 不改**。\n\n**素材目录**（`monster_presentation` 的 `icon` / `out`，#1542）：\n- `presentation.resourceDir`：换成另一个 `monster/out/` 目录（必须逐字命中 `GET /admin/monsters/resources` 的清单）。\n  **提交它就重算几何**（#1556）：服务端解析新目录的 `stand` 图集基准帧，把四列一起写好 ——\n  素材返工（同一个目录再提交一次）也走这条路，不需要另跑脚本。\n  量不出来（缺 stand 图集 / 基准帧）时四列写 0 并照常成功；原因看 `GET resources` 的 `geometryNote`。\n- `presentation.icon`：只换后台图标（`monster/icon/` 下的 png 名），不动目录、不动几何。\n- 两个都不传 = 不改；`resourceDir` 传了但 `icon` 没传 → 图标跟随新目录同名。\n- 目录 / 图标不在清单里 → 400（`40000`，消息列出可选值）。\n\n**生效时间三档**：基础数值即时；行为参数 ≤1 秒（实时进程 AI 缓存 TTL）；**画面表现**（动作速度、外观）要客户端重进地图才会拿到新快照。\n\n- `id` 不存在 → 404（`50019`）；传了 `presentation` 但这只怪没有资源表现行 → 404（`50038`，先去跑几何生成器）。\n- 动作键不在白名单 / 数值越界 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMonster.update",
         "parameters": [
           {
@@ -9910,6 +10933,61 @@
           }
         ],
         "summary": "编辑怪物（数值 / 定位 / 行为参数）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/AdminMonsterDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删一只怪（#1522），返回被删的那一行。\n\n**外部引用在就 409（`50056`）**，消息点名是哪些地方在引用：\n- `map_spawn_areas`：刷怪区还指着它；\n- `quests`：有 `objective_type='kill'` 且目标是它的任务。\n\n无外部引用时**连带清附属数据**：`monster_drops`（掉落配置行）、`monster_skills`\n（技能挂载）、`monster_presentation`（表现行）。这三张表与怪物一一对应，留着就是孤儿行\n（几何生成器的双向对账会报「有资源没数值」）。\n\n**不查世界实例**（`world_monsters`）：那是分区运行时投影，配置域跨区读它违反区边界守点；\n结算侧对「实例在、配置没了」是安全失败（`unknown_target`）。正确顺序是先清刷怪区\n（上一条会拦），删完不再播种，场上残留实例随世界重载 / 重启消失。\n\n不碰玩家存档：击杀记录 / 掉落历史里存的是当时的快照，与配置行无关。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMonster.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "怪物 key（如 \"221\"）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "被删掉的怪物（含删除前的掉落摘要与表现参数）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/AdminMonsterDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除怪物（有外部引用则拒绝）",
         "tags": [
           "管理端"
         ],
@@ -10046,8 +11124,63 @@
       }
     },
     "/admin/npcs": {
+      "post": {
+        "description": "运营手动加一行 NPC（#1379）：`id` 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 这类分段命名习惯。\n\n- 同名 id → 409（`50048`）。\n- `label` 必填；`dialog` / `src` 缺省空串，缩放缺省 1、偏移缺省 0。\n- 建完在「地图管理」把该 NPC 点放到图上，客户端下次进图由快照取到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminNpc.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNpcDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建后的 NPC 基础数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/NpcDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建 NPC（id 手填）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/NpcDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
       "get": {
-        "description": "id 清单固定（seed 自服务端 npc-seed 的 21 个），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称。\n\n`src` / `scaleX` / `scaleY` / `posX` / `posY` 是外观（素材目录 + 缩放 + 偏移）：客户端不再存这份数据，改完下次进游戏由配置快照整表重建。\n\n`dialog` 是对话文案列：客户端目前没有对话数据形态（都写死在弹窗组件里），seed 为空串，在这里运营可改，客户端消费等对接。\n\n**排序**：`sort` 取 `id` / `label` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "清单含出厂 seed 行与运营手动新建的行（#1379）。`keyword` 模糊匹配 id / 名称。\n\n`src` / `scaleX` / `scaleY` / `posX` / `posY` 是外观（素材目录 + 缩放 + 偏移）：客户端不再存这份数据，改完下次进游戏由配置快照整表重建。\n\n`dialog` 是对话文案列：客户端目前没有对话数据形态（都写死在弹窗组件里），seed 为空串，在这里运营可改，客户端消费等对接。\n\n**排序**：`sort` 取 `id` / `label` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminNpc.list",
         "parameters": [
           {
@@ -10156,7 +11289,7 @@
     },
     "/admin/npcs/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `label`：名称（≤50 字）。\n- `dialog`：对话文案（空串 = 清空；≤2000 字）。\n- `src`：素材目录（resources 相对路径；空串 = 该 NPC 不显示）。\n- `scaleX` / `scaleY`：缩放（0.1~10，1 = 原尺寸）。\n- `posX` / `posY`：偏移（像素，±4000，0 = 不偏移）。\n- `id` 不存在 → 404（`50020`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `label`：名称（≤50 字）。\n- `dialog`：对话文案（空串 = 清空；≤2000 字）。\n- `src`：素材目录（resources 相对路径；空串 = 该 NPC 不显示）。\n- `scaleX` / `scaleY`：缩放（0.1~10，1 = 原尺寸）。\n- `posX` / `posY`：偏移（像素，±4000，0 = 不偏移）。\n- `feature`：入口功能绑定（#1369，不传则不改；空串 = 解绑；`title` 称号 / `soul` 战魂 / `rank` 军衔）。绑上后客户端点击该 NPC 直开对应弹窗；同功能在别的 NPC 上的绑定自动清掉（一个功能同时只挂一个 NPC）。\n- `id` 不存在 → 404（`50020`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminNpc.update",
         "parameters": [
           {
@@ -10208,6 +11341,61 @@
           }
         ],
         "summary": "编辑 NPC 基础数据",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/NpcDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删一行 NPC（#1379）。**还有地图点位或任务引用 → 409（`50049`）**，提示先去对应页删干净；不连带删引用、不碰玩家任务进度。无引用时删除成功，返回被删的那一行。\n\n注意：`npcs` 是配置快照整表导入的表——若之后导入了还含这个 id 的旧快照，它会被带回来（与其它可增删配置表一致）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminNpc.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "NPC id（如 \"9003\"）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "被删掉的 NPC 基础数据",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/NpcDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除 NPC（有引用则拒绝）",
         "tags": [
           "管理端"
         ],
@@ -11255,7 +12443,7 @@
     },
     "/admin/fashions": {
       "get": {
-        "description": "id 清单固定（seed 自 config-sync.sql 的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。\n\n属性 seed 时全 0（原配置就是零加成），在这里运营可改；图标 / 内观 / 外观资源路径同样可改（管理端可视化选择器）。\n\n**排序**：`sort` 取 `id` / `label` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "id 清单固定（seed 自配置快照的 20 套），**没有创建 / 删除**。`keyword` 模糊匹配 id / 名称，`acquireChannel` 按获得渠道筛。\n\n属性 seed 时全 0（原配置就是零加成），在这里运营可改；图标 / 内观 / 外观资源路径同样可改（管理端可视化选择器）。\n\n**排序**：`sort` 取 `id` / `label` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminFashion.list",
         "parameters": [
           {
@@ -11791,7 +12979,7 @@
     },
     "/admin/monster-drops/{monsterKey}": {
       "get": {
-        "description": "弹窗回填用（怪物列表点「掉落」时拉这一条）。与列表同形，只是单条。\n\n写入**只有** `PATCH /admin/monster-drops/{monsterKey}` 一条路 —— 这里刻意不提供 PUT，避免两处写入语义漂移。\n`monsterKey` 不存在 → 404（`50024`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "弹窗回填用（怪物列表点「掉落」时拉这一条）。与列表同形，只是单条。\n\n**怪物没有掉落行不是错误**（#1551）：`monster_drops` 的语义是「没有行 = 走兜底」，而新建怪物不建行，所以这里返回 `source = none` 的默认态（`updatedAt = 0` = 从未配置）。只有**怪物本身不存在**才 404（`50019`）。\n\n写入**只有** `PATCH /admin/monster-drops/{monsterKey}` 一条路 —— 这里刻意不提供 PUT，避免两处写入语义漂移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminDrop.getMonsterDrop",
         "parameters": [
           {
@@ -11846,7 +13034,7 @@
         ]
       },
       "patch": {
-        "description": "**三选一**：\n- `tableId` 非空 → 引用具名表（`picks` 可覆盖件数，`entries` 必须不传）；\n- `tableId` 为 null 且 `entries` 非空 → 内联条目池（`picks` 必填）；\n- `tableId` 为 null 且 `entries` 为 null → 清空（走兜底表）。\n\n- `monsterKey` 不存在 → 404（`50024`）；`tableId` 指向的表不存在 → 404（`50023`）。\n- 改完即时生效（服务端掉落结算直读本表）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**三选一**：\n- `tableId` 非空 → 引用具名表（`picks` 可覆盖件数，`entries` 必须不传）；\n- `tableId` 为 null 且 `entries` 非空 → 内联条目池（`picks` 必填）；\n- `tableId` 为 null 且 `entries` 为 null → 清空（走兜底表）。\n\n- `monsterKey` 不存在 → 404（`50019`）；`tableId` 指向的表不存在 → 404（`50023`）。\n- 怪物还没有掉落行时**插入一行**（新建的怪第一次保存走这条路径，#1551）。\n- 改完即时生效（服务端掉落结算直读本表）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminDrop.updateMonsterDrop",
         "parameters": [
           {
@@ -12534,7 +13722,7 @@
     },
     "/admin/runtime-params": {
       "get": {
-        "description": "三个分组一起返回（**单行配置，没有分页**）：\n\n- `drop`：掉落物手感（拾取半径 / 散落间距 / 应答超时 / 满包提示间隔）—— 服务端只下发不消费；\n- `autoBattle`：自动战斗与寻路（目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n- `guild`：帮会规则门槛（名字长度 / 公告长度 / 申请留言长度）—— **服务端校验读它**。\n\n缺键回落出厂值（`config-sync.sql`），所以新增参数不需要迁移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "三个分组一起返回（**单行配置，没有分页**）：\n\n- `drop`：掉落物手感（拾取半径 / 散落间距 / 应答超时 / 满包提示间隔）—— 服务端只下发不消费；\n- `autoBattle`：自动战斗与寻路（走 / 跑步长与速度 / 目标距离 / 网格 / 重寻路节奏 / 卡住判定 / 吸附半径）—— 同上；\n- `guild`：帮会规则门槛（名字长度 / 公告长度 / 申请留言长度）—— **服务端校验读它**。\n\n新增参数由启动迁移补齐存量库（`database.service` 的 JSON 键迁移，幂等），缺键启动自检会点名。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRuntimeParams.get",
         "parameters": [],
         "responses": {
@@ -12840,7 +14028,7 @@
     },
     "/admin/runtime-params/cast-range": {
       "get": {
-        "description": "出手判定链第三道闸的参数（`runtime_params.cast_range` 列，#1030）。与位移校验一样**单独一条接口**、不下发客户端：\n\n- `mode`：`off` 不判（回滚用）/ `log` 只记账放行（**出厂**）/ `enforce` 超距即拒该次出手（`rejected: \"range\"`）；\n- `jitterPx`：抖动余量（出厂 24），抵掉 10Hz 上报的相位差与怪物插值滞后。\n\n判定式与客户端 `canAttackTarget` **同一式**：把两边的碰撞盒（角色 40×70，怪物取 `monster_presentation.content_width/height`）\n换成边缘间距再比 `skills.distance`。`distance ≤ 0` 的技能（不限距离）、范围技能、自身增益技能不走这道闸。\n\n`log` 档跑满一周、超距占比与误伤抽样都为 0 之后再切 `enforce`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "出手判定链第三道闸的参数（`runtime_params.cast_range` 列，#1030）。与位移校验一样**单独一条接口**、不下发客户端：\n\n- `mode`：`off` 不判（回滚用）/ `log` 只记账放行（**出厂**）/ `enforce` 超距即拒该次出手（`rejected: \"range\"`）；\n- `jitterPx`：抖动余量（出厂 24），抵掉 10Hz 上报的相位差与怪物插值滞后。\n\n判定式与客户端 `canAttackTarget` **同一式**：把两边的碰撞盒（角色 40×40 贴地，怪物取 `monster_presentation.content_width/height`）\n换成边缘间距再比 `skills.distance`。`distance ≤ 0` 的技能（不限距离）、范围技能、自身增益技能不走这道闸。\n\n`log` 档跑满一周、超距占比与误伤抽样都为 0 之后再切 `enforce`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRuntimeParams.getCastRange",
         "parameters": [],
         "responses": {
@@ -13044,7 +14232,7 @@
     },
     "/admin/runtime-params/recommended": {
       "get": {
-        "description": "七组运行时参数的**默认推荐值**（`common/constants/runtime-params-recommended.ts` 是它的单一来源）。\n\n三处以它为准：管理端字段 hint 里标的推荐值、每个模块的「一键还原」落点、`config-sync.sql` 的出厂行（e2e 锁死 seed 行与这份常量一致）。\n\n数值口径（2026-11-23 拍板）：以运营现值为底，缺失的键按文档口径补齐 —— 帮会门槛 10 级 / 100000 绑定元宝，两道闸档位 `log`（只记账放行），掉落存活期 / 保护期回 3 分钟 / 30 秒。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "七组运行时参数的**默认推荐值**（`common/constants/runtime-params-recommended.ts` 是它的单一来源）。\n\n三处以它为准：管理端字段 hint 里标的推荐值、每个模块的「一键还原」落点、配置快照的出厂行（e2e 锁死 seed 行与这份常量一致）。\n\n数值口径（2026-11-23 拍板）：以运营现值为底，缺失的键按文档口径补齐 —— 帮会门槛 10 级 / 100000 绑定元宝，两道闸档位 `log`（只记账放行），掉落存活期 / 保护期回 3 分钟 / 30 秒。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminRuntimeParams.getRecommended",
         "parameters": [],
         "responses": {
@@ -13420,7 +14608,7 @@
     },
     "/admin/combat-weights": {
       "get": {
-        "description": "当前生效的七项倍率 + 最后修改时间（**单行配置，没有分页**）。\n\n口径（客户端与服务端一致）：区间属性（三系攻击 / 三系防御）按**上下限之和**乘倍率，生命按单值乘倍率，最后求和。`hpRecover`（每秒回血）**不计入** —— 回血不改变输出与承伤上限，\n算进来会凭空抬高所有地图的门槛。\n\n缺行回落出厂值（`config-sync.sql`），所以这张表不需要迁移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "当前生效的七项倍率 + 最后修改时间（**单行配置，没有分页**）。\n\n口径（客户端与服务端一致）：区间属性（三系攻击 / 三系防御）按**上下限之和**乘倍率，生命按单值乘倍率，最后求和。`hpRecover`（每秒回血）**不计入** —— 回血不改变输出与承伤上限，\n算进来会凭空抬高所有地图的门槛。\n\n缺行回落出厂值（配置快照），所以这张表不需要迁移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminCombatWeights.get",
         "parameters": [],
         "responses": {
@@ -13522,7 +14710,7 @@
     },
     "/admin/guide-steps": {
       "get": {
-        "description": "整份步骤表（数组顺序 = 体验顺序）+ 最后修改时间（**单行配置，没有分页**）。\n\n`spot` / `trigger` 的取值是**客户端能力白名单**：一个新的高亮位要 `GuideOverlay` 认识这个节点，\n一个新的推进事件要在玩法代码里 `notify` 一次 —— 所以它们不能凭运营自由填写。\n\n缺行 / 坏行回落出厂值（`config-sync.sql`），坏行会被丢弃（好行保留）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "整份步骤表（数组顺序 = 体验顺序）+ 最后修改时间（**单行配置，没有分页**）。\n\n`spot` / `trigger` 的取值是**客户端能力白名单**：一个新的高亮位要 `GuideOverlay` 认识这个节点，\n一个新的推进事件要在玩法代码里 `notify` 一次 —— 所以它们不能凭运营自由填写。\n\n缺行 / 坏行回落出厂值（配置快照），坏行会被丢弃（好行保留）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminGuide.get",
         "parameters": [],
         "responses": {
@@ -13624,7 +14812,7 @@
     },
     "/admin/equipment-borders": {
       "get": {
-        "description": "边框这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 边框 key，**恰好覆盖当前档数的每种组合**、各一条\n  （档数可在「装备配置」页的前后缀弹窗里增删，出厂 5 前缀 × 3 后缀 = 15 格）；\n- `customs`：特殊装备 → 边框 key（装备写变体 id 只影响那一个变体，写基础件 key\n  影响其全部变体；**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配结果。\nkey 指向客户端资源包里的素材（如 border-30123），素材长什么样见客户端\n`tools/border-preview.png`（编号索引图）。服务端只校验 key 格式，**不校验素材存在**。\n\n缺行 / 坏数据：映射表整份回落出厂映射、自定义表坏条目丢弃（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "边框这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 边框 key，**稀疏表：没配的组合不显示**、同一组合不重复\n  （档数可在「装备配置」页的前后缀弹窗里增删，出厂 5 前缀 × 3 后缀 = 15 格）；\n- `customs`：特殊装备 → 边框 key（装备写变体 id 只影响那一个变体，写基础件 key\n  影响其全部变体；**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配结果。\nkey 指向客户端资源包里的素材（如 border-30123），素材长什么样见客户端\n`tools/border-preview.png`（编号索引图）。服务端只校验 key 格式，**不校验素材存在**。\n\n空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentBorder.get",
         "parameters": [],
         "responses": {
@@ -13669,7 +14857,7 @@
         ]
       },
       "patch": {
-        "description": "**整边替换**：提交的 `assignments` + `customs` 就是边框这半边的新配置，不是增量；\n**详情背景那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 恰好覆盖当前档数的每种组合且不重复（缺哪个组合，哪个品质就没边框）；\nkey 形如 `border-30123`；`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；\n自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整边替换**：提交的 `assignments` + `customs` 就是边框这半边的新配置，不是增量；\n**详情背景那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 传空数组 = 这半边还没配（允许）；只配一部分也允许（没配的组合不显示边框）、\n同一组合不可重复、序号在当前档数内；\nkey 形如 `border-30123`；`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；\n自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipmentBorder.update",
         "parameters": [],
         "requestBody": {
@@ -13726,12 +14914,12 @@
     },
     "/admin/equipment-borders/resources": {
       "get": {
-        "description": "扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose\n把 `game/resources/` 挂进容器）下的 `effect/border/`，返回：\n\n- `keys`：文件夹里的全部边框 key（sfx 编号升序；plist + 同名 png 成对才算）\n- `added` / `removed`：与当前清单的差集（同步将新增 / 将移除）\n- `removedReferenced`：removed 里仍被棋盘 / 绑定引用的 key（同步允许移除，\n  引用处之后会显示异常 —— 以文件夹为准就是要这个效果）\n\n目录读不到 → 40000（错误消息里有实际路径，方便排查挂载）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose\n把 `game/resources/` 挂进容器）下的 `effect/border/`，返回：\n\n- `dir`：实际扫描的目录（排查挂载用）\n- `keys`：文件夹里的全部边框 key（编号升序；plist + 同名 png 成对才算）\n\n管理端「新增边框」弹窗只列其中**清单里还没有**的 key。\n目录读不到 → 40000（错误消息里有实际路径，方便排查挂载）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentBorder.scanResources",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "文件夹 key 与当前清单的差集",
+            "description": "资源目录与全部素材 key",
             "content": {
               "application/json": {
                 "schema": {
@@ -13757,7 +14945,7 @@
             "admin": []
           }
         ],
-        "summary": "扫描边框资源文件夹（同步预览）",
+        "summary": "扫描边框资源文件夹（新增素材候选）",
         "tags": [
           "管理端"
         ],
@@ -13771,56 +14959,9 @@
         ]
       }
     },
-    "/admin/equipment-borders/sync": {
-      "post": {
-        "description": "**以文件夹为准**重建边框清单：文件夹里的素材全保留（effect 原样），文件夹里没有的\n条目移除——**哪怕仍被棋盘 / 特殊装备绑定引用**（引用处会显示异常，客户端安静跳过，\n读接口会把被引用的 key 自动并回清单，直到引用修好为止）。\n\n只动边框这半边的清单列；棋盘 / 绑定 / 背景那半边都不动。\n\n安全阀：目录读不到 / 空目录（多半是挂载配错）/ 超过清单上限 → 40000 且不落库。\n改完玩家下次进游戏拉配置快照后生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
-        "operationId": "adminEquipmentBorder.syncResources",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "同步结果（新增 / 移除 / 保留数）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiEnvelopeDto"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/AppearanceResourceSyncDto"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "admin": []
-          }
-        ],
-        "summary": "按资源文件夹同步边框清单（以文件夹为准）",
-        "tags": [
-          "管理端"
-        ],
-        "x-olua-audience": "admin",
-        "x-olua-data-nullable": false,
-        "x-olua-data-schema": {
-          "$ref": "#/components/schemas/AppearanceResourceSyncDto"
-        },
-        "x-olua-permissions": [
-          "gameConfig:write"
-        ]
-      }
-    },
     "/admin/equipment-backgrounds": {
       "get": {
-        "description": "背景这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 背景 key，**恰好覆盖当前档数的每种组合**、各一条；\n- `customs`：特殊装备 → 背景 key（**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配（铺满弹窗面板）。\nkey 形如 `bg-16000`。服务端只校验 key 格式，**不校验素材存在**。\n\n缺行 / 坏数据：映射表整份回落出厂映射、自定义表坏条目丢弃（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "背景这半边 + 最后修改时间（**单行配置，没有分页**）：\n\n- `assignments`：前后缀组合 → 背景 key，**稀疏表：没配的组合不显示**、同一组合不重复；\n- `customs`：特殊装备 → 背景 key（**优先于**棋盘）。\n\n每条可带 `effect`（x/y 偏移 + scale 倍率，#700），不传 = 默认适配（铺满弹窗面板）。\nkey 形如 `bg-16000`。服务端只校验 key 格式，**不校验素材存在**。\n\n空表就是空：缺行 / 列是 `[]` → `items` / `assignments` / `customs` 全为空数组（#1605 起不再回退出厂映射）；\n坏条目丢弃、好条目留下（effect 坏只丢效果），均有日志可查。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentBackground.get",
         "parameters": [],
         "responses": {
@@ -13865,7 +15006,7 @@
         ]
       },
       "patch": {
-        "description": "**整边替换**：提交的 `assignments` + `customs` 就是背景这半边的新配置，不是增量；\n**边框那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 恰好覆盖当前档数的每种组合且不重复；key 形如 `bg-16000`；\n`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整边替换**：提交的 `assignments` + `customs` 就是背景这半边的新配置，不是增量；\n**边框那半边不受影响**（两页各自保存互不覆盖）。\n\n约束：`assignments` 是稀疏表（没配的组合不显示背景），同一组合不可重复、序号在当前档数内；key 形如 `bg-16000`；\n`effect` 数值在范围内（偏移 ±2000、倍率 0.1~10）；自定义表的装备标识唯一、最多 200 条。\n\n任何一条不合法 → 40000 且**整边不落库**。\n\n改完玩家下次进游戏拉配置快照后生效；已经在游戏里的那一次不会变。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminEquipmentBackground.update",
         "parameters": [],
         "requestBody": {
@@ -13922,12 +15063,12 @@
     },
     "/admin/equipment-backgrounds/resources": {
       "get": {
-        "description": "扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose\n把 `game/resources/` 挂进容器）下的 `effect/background/`，返回：\n\n- `keys`：文件夹里的全部背景 key（sfx 编号升序；帧序列目录才算）\n- `added` / `removed`：与当前清单的差集（同步将新增 / 将移除）\n- `removedReferenced`：removed 里仍被棋盘 / 绑定引用的 key（同步允许移除）\n\n目录读不到 → 40000（错误消息里有实际路径，方便排查挂载）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "扫资源目录（`EQUIPMENT_APPEARANCE_RES_DIR`，缺省 `../client/assets/resources`；线上 compose\n把 `game/resources/` 挂进容器）下的 `effect/background/`，返回：\n\n- `dir`：实际扫描的目录（排查挂载用）\n- `keys`：文件夹里的全部背景 key（编号升序；plist + 同名 png 成对才算）\n\n管理端「新增背景」弹窗只列其中**清单里还没有**的 key。\n目录读不到 → 40000（错误消息里有实际路径，方便排查挂载）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminEquipmentBackground.scanResources",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "文件夹 key 与当前清单的差集",
+            "description": "资源目录与全部素材 key",
             "content": {
               "application/json": {
                 "schema": {
@@ -13953,7 +15094,7 @@
             "admin": []
           }
         ],
-        "summary": "扫描背景资源文件夹（同步预览）",
+        "summary": "扫描背景资源文件夹（新增素材候选）",
         "tags": [
           "管理端"
         ],
@@ -13964,53 +15105,6 @@
         },
         "x-olua-permissions": [
           "gameConfig:read"
-        ]
-      }
-    },
-    "/admin/equipment-backgrounds/sync": {
-      "post": {
-        "description": "**以文件夹为准**重建背景清单：文件夹里的素材全保留（effect 原样），文件夹里没有的\n条目移除——**哪怕仍被棋盘 / 特殊装备绑定引用**（引用处会显示异常，客户端安静跳过，\n读接口会把被引用的 key 自动并回清单，直到引用修好为止）。\n\n只动背景这半边的清单列；棋盘 / 绑定 / 边框那半边都不动。\n\n安全阀：目录读不到 / 空目录（多半是挂载配错）/ 超过清单上限 → 40000 且不落库。\n改完玩家下次进游戏拉配置快照后生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
-        "operationId": "adminEquipmentBackground.syncResources",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "同步结果（新增 / 移除 / 保留数）",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/ApiEnvelopeDto"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "$ref": "#/components/schemas/AppearanceResourceSyncDto"
-                        }
-                      }
-                    }
-                  ]
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "admin": []
-          }
-        ],
-        "summary": "按资源文件夹同步背景清单（以文件夹为准）",
-        "tags": [
-          "管理端"
-        ],
-        "x-olua-audience": "admin",
-        "x-olua-data-nullable": false,
-        "x-olua-data-schema": {
-          "$ref": "#/components/schemas/AppearanceResourceSyncDto"
-        },
-        "x-olua-permissions": [
-          "gameConfig:write"
         ]
       }
     },
@@ -17229,6 +18323,210 @@
         "x-olua-permissions": [
           "gameConfig:read"
         ]
+      },
+      "post": {
+        "description": "从资源根 **`map/`** 目录的 TMX 清单里选一份（`tmxId`，清单见 `GET /admin/maps/resources`），服务端即时解析该 TMX：几何六列 + 图层结构写进新行，`src_map_id` 指向 TMX 目录。\n\n- `previewFrom` 可选：默认跟随 TMX 目录自带的 `preview.jpg`；另选则把那一份复制覆盖过来（**会影响共用该目录的其它派生图**）；\n- 名称 / 类型 / 等级按入参，复活点不继承（新图从零配）；\n**id 手填**（`50050` = 已被占用），只能是数字 / 字母 / `_` / `-`，不超过 32 字符；TMX 不在清单里 → 400（中文点名缺哪个文件）。校验失败一律 400（中文消息）。\n\n**生效时机**：新行立刻进配置快照，客户端下次进游戏拉到；资源加载按快照的 `src` 走 TMX 目录，所以不需要给新 id 再做一份资源。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMapDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的这一行（列表摘要，计数全 0）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapCreatedDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新增地图配置（从 map 目录选 TMX，#1446）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapCreatedDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/maps/resources": {
+      "get": {
+        "description": "扫资源根的 **`map/`** 子目录（用户拍板的默认地址；`MAP_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），\n\n列出全部带 `<id>.tmx` 的纯数字目录：`width` / `height` 从 TMX 头即时解析，`hasPreview` 标记有没有 `preview.jpg`。\n\n- 新建 / 修改地图的 TMX 下拉与预览图下拉都吃这份清单（预览图只列 `hasPreview` 的）；\n- 每次现扫现读 —— 起服后新放进 map 目录的 TMX 也能被看到；\n- 目录读不到 → 400（中文提示挂载口径，与外观 / 传送动画扫盘一致）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminMap.resources",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "map 目录可选资源清单（root + list）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapResourcesDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "map 目录可选资源清单（#1446）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapResourcesDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
+    "/admin/maps/initial": {
+      "get": {
+        "description": "新角色建号落在哪张图，以及服务端「还没有位置记录只准进这张」的准入闸用的是同一个值。\n\n- 运营没指定过 → 返回兜底的 0 号图，`configured: false`；\n- 指定过 → 返回那张图，`configured: true`；\n- 指定过但那行被删了（不该发生，删图会被拦）→ 回退 0 号图并记 warn。\n\n管理端地图列表顶部那一行下拉读它；可选项来自 `GET /admin/maps` 里 `type = 0` 且 `level ≤ 1` 的行。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminMap.initial",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前落地地图（id / label / configured）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapInitialDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新角色落地地图（#1449）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapInitialDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "patch": {
+        "description": "把「新角色落地地图」换成 `mapId`（全表只有一行，切换是原子的）。\n\n- 只能是**安全地图**且**进入等级 ≤ 1**：新角色恒 1 级，落到有门槛的图上等于「刚建号就进不去」，所以保存口就挡；\n- 图不存在 → 404（`50032`）；类型 / 门槛不合规 → 400（中文点名原因）；\n- 生效时机：**下一次建号**；已在线角色的位置与世界状态不受影响；\n- 当前落地图不能删（`DELETE` 会 409，先换一张再删）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.setInitial",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMapInitialDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "改完的落地地图",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapInitialDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "改新角色落地地图（#1449）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapInitialDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
       }
     },
     "/admin/maps/{id}": {
@@ -17287,8 +18585,63 @@
           "gameConfig:read"
         ]
       },
+      "delete": {
+        "description": "只删 `maps` 表里这一行，**客户端的 TMX / 底图 / 预览图完全不动** —— 那属于资源包，要改得重新打包客户端。\n\n仍被引用时 409 `50051`，消息点名是哪一类引用（刷怪区 / NPC 点位 / 碰撞盒 / 玩法规则 / 副本实例 / 场上怪物 / 角色位置 / 以它为资源来源的派生地图）；不连带删除、不留悬空。地图不存在 → 404 `50032`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "要删除的地图 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除结果（deleted + id）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapDeletedDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除地图配置（只删库里的行，#1401）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapDeletedDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
       "patch": {
-        "description": "改的是**整理结果**：名称 / 类型 / 进入等级 / 进入战斗力 / 进入战魂阶。保存后立刻生效 ——\n客户端下次进游戏拉配置快照时拿到新值，传送弹窗与 `changeOnMap` 的拦截就按新条件判。\n\n- 四个数值字段都允许 `0`，**0 = 不限制**（安全地图就是 0/0/0，不是 1/0/0）；\n- `type` 只能是 `0` 安全 / `1` 等级 / `2` 战斗力 / `3` 战魂；\n- **整份覆盖**，不是部分更新：分字段更新会让两个人同时编辑时互相覆盖一半。\n\n地图 id 不存在 → 404（`50032`）。**没有新建 / 删除接口**：一张图存不存在由客户端的 TMX 决定。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "改的是**整理结果**：名称 / 类型 / 进入等级 / 进入战斗力 / 进入战魂阶。保存后立刻生效 ——\n客户端下次进游戏拉配置快照时拿到新值，传送弹窗与 `changeOnMap` 的拦截就按新条件判。\n\n- 四个数值字段都允许 `0`，**0 = 不限制**（安全地图就是 0/0/0，不是 1/0/0）；\n- `type` 只能是 `0` 安全 / `1` 等级 / `2` 战斗力 / `3` 战魂；\n- **整份覆盖**，不是部分更新：分字段更新会让两个人同时编辑时互相覆盖一半。\n\n地图 id 不存在 → 404（`50032`）。**整图的新增 / 删除**见 `POST /admin/maps` 与 `DELETE /admin/maps/:id`（#1401）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.save",
         "parameters": [
           {
@@ -17447,9 +18800,75 @@
         ]
       }
     },
+    "/admin/maps/{id}/resources": {
+      "patch": {
+        "description": "两件事各自可选、至少传一：\n\n- `tmxId`：从 map 目录清单里换一份 TMX —— 几何 / 图层重算，资源目录（`src_map_id`）指过去。**越界的刷怪区 / 碰撞盒不删除**（用户拍板：直接换，管理端保留红色越界提示）；\n- `previewFrom`：把 `map/<id>/preview.jpg` 复制覆盖到本图资源目录（**会影响共用该目录的其它派生图**；与本图同目录时 400 —— 已经就是这份）。\n\n换 TMX 写库，客户端下次进游戏生效；换预览图动的是 `game/resources` 挂载里的文件，刷新即生效。地图不存在 → 404 `50032`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.changeResources",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMapResourcesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "changed + 操作后的 src + 本次换过的项（tmx / preview）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapResourcesChangedDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "换地图资源（TMX / 预览图，#1446）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapResourcesChangedDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
     "/admin/maps/{id}/reload-world": {
       "post": {
-        "description": "改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 —— 下次有人进图会按新区域播种；\n但在图里的玩家会继续看到改之前的怪，直到换图 / 重进。\n\n三种选择：\n- `mode=reload`：**立刻**执行，连 AI 运行时一起重载。图里的人会看到怪整体重刷一次（掉落 / 血量不保留）；\n- `mode=respawn`（不传 `forceAfterMs`）：**等房里没人**再重载，最多等 5 分钟；\n- 不调 = 不重载。\n\n`forceAfterMs` 是「等空窗的上限」而不是「延迟多久」：房里没人就立刻执行，有人才排队，到点强制\n（`0` = 立刻强制）。每次真正执行完，房里的人都会收到一帧 `world.reload`（`data.forced` 标明是不是\n到点强制），客户端据此提示「本图怪物已重新刷新」。\n\n**一次发给每一个存活区**：刷怪区是全服共用的配置，但每个区各有一份这张图的世界 —— 只重载区 1\n会让其它区继续拿着旧区域。回执里 `items` 每个区一条。\n\n`merged=true` 表示与已有的 pending 请求合并了（运营连点两下只重播一次；合并取最新的 mode，\n`forceAt` 取更早的那个，所以「先排队再点立即」会立刻执行）。\n\n**不受影响的范围**（这是 #669 的核心验收）：其它图、其它区的世界状态、玩家背包与任务进度都不动；\n重载只重建**这一个房间**的怪物实例。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 ——\n上限改小 / 删区 1 秒内裁到位，下限与间隔在下一个检查点生效（#1559：地图常驻，不会靠「下次进图」重播）。\n但要立刻看到整份新配置，就得调它。\n\n三种选择：\n- `mode=reload`：**立刻**执行，连 AI 运行时一起重载。图里的人会看到怪整体重刷一次（掉落 / 血量不保留）；\n- `mode=respawn`（不传 `forceAfterMs`）：**等房里没人**再重载，最多等 5 分钟；\n- 不调 = 不重载。\n\n`forceAfterMs` 是「等空窗的上限」而不是「延迟多久」：房里没人就立刻执行，有人才排队，到点强制\n（`0` = 立刻强制）。每次真正执行完，房里的人都会收到一帧 `world.reload`（`data.forced` 标明是不是\n到点强制），客户端据此提示「本图怪物已重新刷新」。\n\n**一次发给每一个存活区**：刷怪区是全服共用的配置，但每个区各有一份这张图的世界 —— 只重载区 1\n会让其它区继续拿着旧区域。回执里 `items` 每个区一条。\n\n`merged=true` 表示与已有的 pending 请求合并了（运营连点两下只重播一次；合并取最新的 mode，\n`forceAt` 取更早的那个，所以「先排队再点立即」会立刻执行）。\n\n**不受影响的范围**（这是 #669 的核心验收）：其它图、其它区的世界状态、玩家背包与任务进度都不动；\n重载只重建**这一个房间**的怪物实例。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.reloadWorld",
         "parameters": [
           {
@@ -17638,7 +19057,7 @@
     },
     "/admin/maps/{id}/spawn-areas": {
       "post": {
-        "description": "管理端地图页「绘制刷怪区」保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，故 `cy` 为负），\n与读接口的 `spawnAreas` 完全同构 —— 画布（Tiled 口径）负责换算 `cx = x + w/2`、`cy = -(y + h/2)`。\n\n四道校验（失败一律 400，`code` 会区分）：\n- 地图存在且有像素尺寸（没跑过 `import-map-resources` 的图挡住，否则越界会报成一句看不懂的话）；\n- `monsterKey` 在 `monsters` 表里（`50019`）；\n- 同图区域名唯一（`20019`，409）；\n- 宽高 ≥ 16px，且**整个矩形在图内**（`40000`，文案带四边越界量）。\n\n`count` 落库时同时写进 `min` 与 `max`（播种只读 `max`，`min` 留给将来的动态补怪）。\n\n**生效时机**：世界只在该图分域「尚无实例」时按区域播种，所以已有玩家在里面的图不会立刻按新区域补怪 ——\n要立刻看到效果，得等该分域卸载（10 分钟没人）或重启实时进程。页面照实提示这一点。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "管理端地图页「绘制刷怪区」保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，故 `cy` 为负），\n与读接口的 `spawnAreas` 完全同构 —— 画布（Tiled 口径）负责换算 `cx = x + w/2`、`cy = -(y + h/2)`。\n\n四道校验（失败一律 400，`code` 会区分）：\n- 地图存在且有像素尺寸（没跑过 `import-map-resources` 的图挡住，否则越界会报成一句看不懂的话）；\n- `monsterKey` 在 `monsters` 表里（`50019`）；\n- 同图区域名唯一（`20019`，409）；\n- 宽高 ≥ 16px，且**整个矩形在图内**（`40000`，文案带四边越界量）。\n\n`min` / `count` / `refreshSec` 是定时刷新口径（#1559）：间隔按**自然时间**对齐\n（30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点），到点检查一次 ——\n存活数在 `min~count` 之间跳过，低于 `min` 随机补到区间内；死亡实例等下一检查点清掉重刷。\n`min` 不能大于 `count`（400）。\n\n**生效时机**：上限改小 / 删区 1 秒内裁到位；下限与间隔在**下一个检查点**生效\n（间隔 30 秒就等 ≤30 秒，1 小时就等下一个整点）。要立刻看到整份新配置，调 `POST .../reload-world` 重播。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.createSpawnArea",
         "parameters": [
           {
@@ -18050,9 +19469,216 @@
         ]
       }
     },
+    "/admin/maps/{id}/teleports": {
+      "post": {
+        "description": "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n本接口只描述**位置与去向**（本图坐标 + 目标图 + 进门站位）。\n\n落点是派生的（#1587）：A→B 的落点 = B 图「通向 A 的那扇门」的进门站位，本接口**不收落点**。\n`landX / landY` 是这扇门自己的进门站位（从别处传到这扇门时玩家站哪），不传则按门下方 48px 给默认值。\n\n五道校验：\n- 本图与目标图都存在且有像素尺寸（`50032`）；\n- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n- 本图坐标与进门站位都在本图内（`40000`，文案带「往哪边偏了多少」）；\n- **一对图之间只允许一扇门**（`40000`）—— A→B 与 B→A 各一条，落点才能反查唯一；\n- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门各通向不同图）。\n\n**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有），并随 `GET /game-config` 的\n`maps[].teleports` 下发 —— 客户端下次进游戏就能看到门（#1502）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.createTeleport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id（所在图）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMapTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的这一处（含 id / 模板 id / 显示名 / 进门站位 / 派生落点）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapTeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "在地图上放一扇门",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapTeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/maps/{id}/teleports/{teleportRowId}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n放置不属于这张图（或已被别人删掉）→ 404 `50055`；模板不存在 → 404 `50052`；\n坐标越界 → 400 `40000`；**改成指向已有那扇门的目标图** → 400（一对图只允许一扇门，落点靠它反查唯一）。\n\n落点不在这里改（#1587）：它恒等于目标图那扇回程门的进门站位，改对面那扇门的 `landX / landY` 即可。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.updateTeleport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teleportRowId",
+            "required": true,
+            "in": "path",
+            "description": "放置行 id（详情里的 teleports[].id）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMapTeleportDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的这一处",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/MapTeleportDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图 / 拖进门站位，整份覆盖）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/MapTeleportDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n行不存在或不属于这张图 → 404 `50055`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.deleteTeleport",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "teleportRowId",
+            "required": true,
+            "in": "path",
+            "description": "放置行 id",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除结果（id + removed）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveMapTeleportResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除一处传送点",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveMapTeleportResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
     "/admin/maps/{id}/collisions": {
       "post": {
-        "description": "管理端地图页「绘制碰撞多边形」保存时调它。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、\ny 轴向上故 `y` 为负；按绘制顺序、首尾自动闭合），与读接口的 `collisions` 完全同构。\n\n#676 之前碰撞矩形只写在 TMX 的 `collision` 对象组里（客户端两处读：生成静态碰撞体、自动战斗的静态障碍），\n后台只能看。#676 归这张表（TMX 里已经没有对象组）；#1190 起从矩形升级为**任意简单多边形**。\n\n校验：\n- 地图存在且有像素尺寸（`50032`）；\n- 顶点 3~64、相邻顶点间距 ≥ 1px、不自交（`40000`）。\n\n**故意不判「在图内」**：每张图四面围墙本来就画在图外（`x = -64`），那是把玩家关在图里的手段。\n整块在图外的多边形会在详情里标 `fullyOutside`，但不会被拒。\n\n**生效时机**：客户端进游戏时按快照铺碰撞体，图里的人要换图 / 重进才生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "手工 / 脚本补写单块碰撞用。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、\ny 轴向上故 `y` 为负；按绘制顺序、首尾自动闭合），与读接口的 `collisions` 完全同构。\n\n#676 之前碰撞矩形只写在 TMX 的 `collision` 对象组里（客户端两处读：生成静态碰撞体、自动战斗的静态障碍），\n后台只能看。#676 归这张表（TMX 里已经没有对象组）；#1190 起从矩形升级为**任意简单多边形**。\n\n校验：\n- 地图存在且有像素尺寸（`50032`）；\n- 顶点 3~64、相邻顶点间距 ≥ 1px、不自交（`40000`）。\n\n**故意不判「在图内」**：每张图四面围墙本来就画在图外（`x = -64`），那是把玩家关在图里的手段。\n整块在图外的多边形会在详情里标 `fullyOutside`，但不会被拒。\n\n**生效时机**：客户端进游戏时按快照铺碰撞体，图里的人要换图 / 重进才生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminMap.createCollision",
         "parameters": [
           {
@@ -18103,7 +19729,7 @@
             "admin": []
           }
         ],
-        "summary": "画一个碰撞多边形（在图上连点顶点、点第一个点闭合）",
+        "summary": "新建一块碰撞（顶点序列，3~64 点）",
         "tags": [
           "管理端"
         ],
@@ -18111,6 +19737,73 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/MapCollisionDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/maps/{id}/collisions/batch": {
+      "post": {
+        "description": "管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。\n\n`maps.src_map_id`（#1401）让一张客户端 TMX 复用出多张服务端地图，而碰撞盒挂在 `map_id` 上 ——\n同一套墙本来要在每张派生图上各画一遍。这条接口让「画一次、铺开」变成一次请求。\n\n写入模式（`mode`）：\n- `append`（默认）= 追加到本图现有碰撞之后；\n- `replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）。\n\n校验与单块新建同源（每块都过 `requirePolygon`）：顶点 3~64、相邻顶点间距 ≥ 1px、不自交（`40000`）。\n**先全部校验再动库**：任何一块不合法 → 400 且一块都不落库，文案带「第 k 块」；\n`replace` 的清空与插入在同一个事务里。一次最多 500 块。\n\n**生效时机**：与单块相同 —— 客户端进图时按快照铺碰撞体，图里的人要换图 / 重进才生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.createCollisions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id（必须已有对应 TMX 资源）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMapCollisionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的行（按提交顺序）+ 被清掉的旧行数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CreateMapCollisionsResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "批量新建碰撞多边形（粘贴一整批）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/CreateMapCollisionsResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -19360,6 +21053,44 @@
         "required": [
           "kind",
           "targetLevel",
+          "revision"
+        ]
+      },
+      "GrowthWearDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "成长线：title 称号 / soul 战魂（军衔没有双槽位）",
+            "enum": [
+              "title",
+              "soul"
+            ]
+          },
+          "slot": {
+            "type": "string",
+            "description": "槽位：worn 佩戴（外显）/ effective 属性生效",
+            "enum": [
+              "worn",
+              "effective"
+            ]
+          },
+          "level": {
+            "type": "number",
+            "description": "目标档位：worn 允许 0（不佩戴，隐藏外显）；effective 必须 ≥1 且为已获得的档位",
+            "minimum": 0,
+            "maximum": 10000
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "kind",
+          "slot",
+          "level",
           "revision"
         ]
       },
@@ -20849,6 +22580,128 @@
           "revision": {
             "type": "number",
             "description": "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "action",
+          "revision"
+        ]
+      },
+      "WarehouseOpResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "action": {
+            "type": "string",
+            "description": "本次执行的动作",
+            "enum": [
+              "deposit",
+              "withdraw",
+              "tidy"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "action"
+        ]
+      },
+      "WarehouseOpDto": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "动作",
+            "enum": [
+              "deposit",
+              "withdraw",
+              "tidy"
+            ],
+            "example": "deposit"
+          },
+          "row": {
+            "type": "number",
+            "description": "背包行（deposit）或仓库行（withdraw）",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "col": {
+            "type": "number",
+            "description": "背包列（deposit）或仓库列（withdraw）",
+            "minimum": 0,
+            "maximum": 63
+          },
+          "cells": {
+            "description": "操作后的仓库内容（tidy；稀疏格子，只报有东西的格子）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BagOpCellDto"
+            }
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档",
             "minimum": 1
           }
         },
@@ -23745,115 +25598,6 @@
           "tables"
         ]
       },
-      "SystemBackupDto": {
-        "type": "object",
-        "properties": {
-          "enabled": {
-            "type": "boolean",
-            "description": "是否开启了自动备份",
-            "example": true
-          },
-          "reason": {
-            "type": "string",
-            "description": "未启用时给人看的原因（内存库 / 开关关了）",
-            "example": ""
-          },
-          "intervalMs": {
-            "type": "number",
-            "description": "备份间隔（毫秒）；0 = 未启用",
-            "example": 86400000
-          },
-          "intervalText": {
-            "type": "string",
-            "description": "备份间隔的人读文案",
-            "example": "每 1 天"
-          },
-          "dir": {
-            "type": "string",
-            "description": "备份目录（绝对路径）；没有可备份的文件时为 null",
-            "nullable": true
-          },
-          "keepCount": {
-            "type": "number",
-            "description": "保留份数（0 = 不按份数淘汰）",
-            "example": 7
-          },
-          "retentionDays": {
-            "type": "number",
-            "description": "保留天数（0 = 不按天数淘汰）",
-            "example": 30
-          },
-          "lastAttemptAt": {
-            "type": "number",
-            "description": "最后一次尝试备份的时刻；null = 从没跑过",
-            "nullable": true
-          },
-          "lastSuccessAt": {
-            "type": "number",
-            "description": "最后一次成功的时刻；null = 从没成功过",
-            "nullable": true
-          },
-          "lastOk": {
-            "type": "boolean",
-            "description": "最后一次的结果；null = 还没跑过",
-            "nullable": true
-          },
-          "lastFile": {
-            "type": "string",
-            "description": "最后一次产出（或上次成功）的文件名",
-            "nullable": true
-          },
-          "lastSizeBytes": {
-            "type": "number",
-            "description": "最后一次产出（或上次成功）的体积（字节）",
-            "nullable": true
-          },
-          "lastDurationMs": {
-            "type": "number",
-            "description": "最后一次耗时（毫秒）",
-            "nullable": true
-          },
-          "lastError": {
-            "type": "string",
-            "description": "最后一次失败的原因；成功或没跑过时为 null",
-            "nullable": true
-          },
-          "count": {
-            "type": "number",
-            "description": "目录里的备份份数",
-            "example": 7
-          },
-          "totalBytes": {
-            "type": "number",
-            "description": "目录里备份的总体积（字节）",
-            "example": 20971520
-          },
-          "nextAt": {
-            "type": "number",
-            "description": "下一次备份的时刻；未启用为 null",
-            "nullable": true
-          }
-        },
-        "required": [
-          "enabled",
-          "reason",
-          "intervalMs",
-          "intervalText",
-          "dir",
-          "keepCount",
-          "retentionDays",
-          "lastAttemptAt",
-          "lastSuccessAt",
-          "lastOk",
-          "lastFile",
-          "lastSizeBytes",
-          "lastDurationMs",
-          "lastError",
-          "count",
-          "totalBytes",
-          "nextAt"
-        ]
-      },
       "SystemConfigItemDto": {
         "type": "object",
         "properties": {
@@ -23901,14 +25645,6 @@
               }
             ]
           },
-          "backup": {
-            "description": "自动备份状态：不用登机器也能看出它有没有在跑、上一次跑成没跑成",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SystemBackupDto"
-              }
-            ]
-          },
           "config": {
             "description": "脱敏后的配置快照（白名单：不列出 = 不暴露）",
             "type": "array",
@@ -23924,7 +25660,6 @@
         "required": [
           "runtime",
           "database",
-          "backup",
           "config",
           "time"
         ]
@@ -26770,6 +28505,42 @@
           "updatedAt"
         ]
       },
+      "String": {
+        "type": "object",
+        "properties": {}
+      },
+      "CreateEquipmentSlotDto": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "槽位 key（EQUIPMENT_SLOT_KEYS 之一：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）"
+          },
+          "label": {
+            "type": "string",
+            "description": "槽位中文名（可留空，之后在编辑弹窗补；≤20 字）",
+            "maxLength": 20
+          },
+          "imageSrc": {
+            "type": "string",
+            "description": "槽位底图（resources 相对路径；空串 = 不显示底图）",
+            "maxLength": 200
+          },
+          "position": {
+            "type": "string",
+            "description": "位置分组：left / right / bottom / custom"
+          },
+          "order": {
+            "type": "number",
+            "description": "排序序号（不传 = 该 key 在部位枚举里的下标）",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "key",
+          "position"
+        ]
+      },
       "UpdateEquipmentSlotDto": {
         "type": "object",
         "properties": {
@@ -27494,7 +29265,7 @@
           },
           "icon": {
             "type": "string",
-            "description": "图标资源路径（resources 相对路径，如 item/currency/bind-gold-10）"
+            "description": "图标资源路径（resources 相对路径，如 item/currency/gold-10）"
           },
           "currency": {
             "type": "string",
@@ -27896,6 +29667,397 @@
           "removed"
         ]
       },
+      "TeleportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "模板 id（自增主键）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名字（运营文案，如「洞穴入口」）"
+          },
+          "src": {
+            "type": "string",
+            "description": "素材图集目录（resources 相对路径，如 teleport/00001；空串 = 不显示）"
+          },
+          "effect": {
+            "type": "string",
+            "description": "附加光效：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations"
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（1 = 原尺寸）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放"
+          },
+          "posX": {
+            "type": "number",
+            "description": "相对落点的横向偏移（像素）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "相对落点的纵向偏移（像素）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "usageCount": {
+            "type": "number",
+            "description": "被多少个「地图放置」引用（删除前看它；0 = 可以删）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "src",
+          "effect",
+          "scaleX",
+          "scaleY",
+          "posX",
+          "posY",
+          "updatedAt",
+          "usageCount"
+        ]
+      },
+      "TeleportPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的模板",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeleportDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "TeleportAnimationsDto": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "实际扫描的资源目录（排查挂载问题时看它）"
+          },
+          "keys": {
+            "description": "可选动画清单：特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），已按路径排序",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dir",
+          "keys"
+        ]
+      },
+      "CreateTeleportDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名字（如「洞穴入口」）",
+            "maxLength": 50
+          },
+          "src": {
+            "type": "string",
+            "description": "素材图集目录（resources 相对路径，如 teleport/00001；缺省空串 = 不显示）",
+            "maxLength": 200
+          },
+          "effect": {
+            "type": "string",
+            "description": "附加光效：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations",
+            "maxLength": 120
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（0.1~10，缺省 1）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放（0.1~10，缺省 1）"
+          },
+          "posX": {
+            "type": "number",
+            "description": "横向偏移（像素，±4000，缺省 0）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "纵向偏移（像素，±4000，缺省 0）"
+          }
+        },
+        "required": [
+          "label"
+        ]
+      },
+      "UpdateTeleportDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名字（不传则不改）",
+            "maxLength": 50
+          },
+          "src": {
+            "type": "string",
+            "description": "素材图集目录（不传则不改；空串 = 不显示）",
+            "maxLength": 200
+          },
+          "effect": {
+            "type": "string",
+            "description": "附加光效（不传则不改；空串 = 不播）",
+            "maxLength": 120
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（0.1~10，不传则不改）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放（0.1~10，不传则不改）"
+          },
+          "posX": {
+            "type": "number",
+            "description": "横向偏移（像素，±4000，不传则不改）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "纵向偏移（像素，±4000，不传则不改）"
+          }
+        }
+      },
+      "RemoveTeleportResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的模板 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
+      "WorldMapNodeDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "摆上画布的图（maps.map_id）"
+          },
+          "x": {
+            "type": "number",
+            "description": "画布逻辑坐标 x（760×560，原点左上、y 轴向上）"
+          },
+          "y": {
+            "type": "number",
+            "description": "画布逻辑坐标 y"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "mapId",
+          "x",
+          "y",
+          "updatedAt"
+        ]
+      },
+      "WorldMapEdgeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "连线 id（自增主键）"
+          },
+          "fromMapId": {
+            "type": "string",
+            "description": "端点图（归一化后字典序较小的一端）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "端点图（归一化后字典序较大的一端）"
+          },
+          "style": {
+            "type": "string",
+            "description": "线型：solid 实线 / dashed 虚线",
+            "enum": [
+              "solid",
+              "dashed"
+            ]
+          },
+          "curve": {
+            "type": "number",
+            "description": "弧度（#1495）：二次贝塞尔控制点相对连线中点的垂直偏移（画布单位，正 = 沿 fromMapId→toMapId 的左手侧），0 = 直线"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "fromMapId",
+          "toMapId",
+          "style",
+          "curve",
+          "updatedAt"
+        ]
+      },
+      "WorldMapDto": {
+        "type": "object",
+        "properties": {
+          "nodes": {
+            "description": "画布节点（按 mapId 排序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapNodeDto"
+            }
+          },
+          "edges": {
+            "description": "连线（按 id 排序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapEdgeDto"
+            }
+          }
+        },
+        "required": [
+          "nodes",
+          "edges"
+        ]
+      },
+      "UpsertWorldMapNodeDto": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "type": "number",
+            "description": "画布逻辑坐标 x（0–760）"
+          },
+          "y": {
+            "type": "number",
+            "description": "画布逻辑坐标 y（0–560）"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ]
+      },
+      "RemoveWorldMapNodeResultDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "被删除的节点（mapId）"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的节点行数（正常为 1；0 说明刚被别人删掉了）"
+          },
+          "removedEdges": {
+            "type": "number",
+            "description": "连带删除的连线条数"
+          }
+        },
+        "required": [
+          "mapId",
+          "removed",
+          "removedEdges"
+        ]
+      },
+      "CreateWorldMapEdgeDto": {
+        "type": "object",
+        "properties": {
+          "fromMapId": {
+            "type": "string",
+            "description": "端点图的 mapId"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "另一端图的 mapId"
+          },
+          "style": {
+            "type": "string",
+            "description": "线型（默认 solid）",
+            "enum": [
+              "solid",
+              "dashed"
+            ]
+          }
+        },
+        "required": [
+          "fromMapId",
+          "toMapId"
+        ]
+      },
+      "UpdateWorldMapEdgeDto": {
+        "type": "object",
+        "properties": {
+          "style": {
+            "type": "string",
+            "description": "线型（不传则不改）",
+            "enum": [
+              "solid",
+              "dashed"
+            ]
+          },
+          "curve": {
+            "type": "number",
+            "description": "弧度（不传则不改）：控制点相对中点的垂直偏移，0 = 直线，绝对值 ≤ 400"
+          }
+        }
+      },
+      "RemoveWorldMapEdgeResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的连线 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "AttributeRange": {
         "type": "object",
         "properties": {
@@ -28066,11 +30228,11 @@
           },
           "icon": {
             "type": "string",
-            "description": "图标路径（monster/icon/<key> 单图）"
+            "description": "图标路径（`monster/icon/<图标名>` 单图；图标名由管理端选素材时定）"
           },
           "out": {
             "type": "string",
-            "description": "外观图集目录（monster/out/<key>，帧动画按动作约定拼）"
+            "description": "外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542）"
           },
           "outOffset": {
             "description": "外观节点摆放偏移（把可见身体中心对准节点原点）",
@@ -28189,6 +30351,56 @@
           "presentation"
         ]
       },
+      "CreateMonsterDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名称（头顶名牌）",
+            "maxLength": 50
+          },
+          "tier": {
+            "type": "string",
+            "description": "定位（normal / elite / boss，缺省 normal）。只影响 BOSS 判定，不参与数值展开"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级（显示用元数据，缺省 1）",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "maxHp": {
+            "type": "number",
+            "description": "最大生命（≥1）",
+            "minimum": 1,
+            "maximum": 2000000000
+          },
+          "attributes": {
+            "description": "六项攻防区间（要求 0 ≤ min ≤ max）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MonsterAttributesDto"
+              }
+            ]
+          },
+          "resourceDir": {
+            "type": "string",
+            "description": "外观素材目录名（`monster/out/<目录>` 的最后一段，必填）：从 `GET /admin/monsters/resources` 的 outDirs 里选。**目录名不必等于 key**（#1542）—— 素材目录是美术给的，key 是服务端续号分配的",
+            "maxLength": 64
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标名（`monster/icon/<名>` 单图去扩展名）。不传 = 用 `resourceDir` 同名图标",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "label",
+          "maxHp",
+          "attributes",
+          "resourceDir"
+        ]
+      },
       "MonsterPageDto": {
         "type": "object",
         "properties": {
@@ -28222,6 +30434,131 @@
           "list"
         ]
       },
+      "MonsterGeometryDto": {
+        "type": "object",
+        "properties": {
+          "width": {
+            "type": "number",
+            "description": "可见身体宽（像素，= 基准帧 spriteSize[0]）"
+          },
+          "height": {
+            "type": "number",
+            "description": "可见身体高（像素，= 基准帧 spriteSize[1]）"
+          },
+          "offsetX": {
+            "type": "number",
+            "description": "外观偏移 X（= -spriteOffset[0]），外观节点按它回摆"
+          },
+          "offsetY": {
+            "type": "number",
+            "description": "外观偏移 Y（= -spriteOffset[1]）"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "offsetX",
+          "offsetY"
+        ]
+      },
+      "MonsterResourceDirDto": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "目录名（`monster/out/<目录>` 的最后一段；填给 resourceDir）"
+          },
+          "actions": {
+            "description": "这套素材里有几个动作子目录，分别是哪些（stand / walk / attack / injured / die）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "standReady": {
+            "type": "boolean",
+            "description": "有没有 `stand/stand.plist` —— 没有就一定量不出几何（几何由服务端解析它的基准帧算出，#1556）"
+          },
+          "geometry": {
+            "description": "这套素材量到的可见身体尺寸（`stand` 基准帧的 spriteSize；#1556 起服务端在选目录时自动量并落库）。量不出来时为 null，原因见 geometryNote",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/MonsterGeometryDto"
+              }
+            ]
+          },
+          "geometryNote": {
+            "type": "string",
+            "description": "量不出几何的原因（几何正常时为空串）。常见：缺 stand/stand.plist、图集里没有基准帧 d4_00.png"
+          },
+          "usedBy": {
+            "description": "库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dir",
+          "actions",
+          "standReady",
+          "geometry",
+          "geometryNote",
+          "usedBy"
+        ]
+      },
+      "MonsterIconItemDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "图标名（`monster/icon/<名>.png` 去扩展名；填给 icon）"
+          },
+          "usedBy": {
+            "description": "库里哪些怪物 key 的 `icon` 正指向它",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "usedBy"
+        ]
+      },
+      "MonsterResourcesDto": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string",
+            "description": "实际扫描的 monster 目录（排查「为什么扫不到」用）",
+            "example": "/app/game-resources/monster"
+          },
+          "outDirs": {
+            "description": "可选外观素材目录（按目录名升序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterResourceDirDto"
+            }
+          },
+          "icons": {
+            "description": "可选图标（按名字升序，只列 .png）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonsterIconItemDto"
+            }
+          }
+        },
+        "required": [
+          "root",
+          "outDirs",
+          "icons"
+        ]
+      },
       "UpdateMonsterPresentationDto": {
         "type": "object",
         "properties": {
@@ -28247,6 +30584,16 @@
             "additionalProperties": {
               "type": "number"
             }
+          },
+          "resourceDir": {
+            "type": "string",
+            "description": "外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；提交时服务端会解析该目录 `stand` 图集的基准帧，把几何四列一起量好写好（#1556）。把同一个目录再提交一次 = 素材返工后重量几何。不传则不改",
+            "maxLength": 64
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；只传它不改目录时，几何不受影响",
+            "maxLength": 64
           }
         }
       },
@@ -28424,6 +30771,36 @@
             "type": "number",
             "description": "精灵纵向偏移（像素，0 = 不偏移）"
           },
+          "feature": {
+            "type": "string",
+            "description": "点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）",
+            "enum": [
+              "",
+              "teleport",
+              "mall",
+              "mail",
+              "bag",
+              "worldmap",
+              "achievement",
+              "leaderboard",
+              "quest",
+              "title",
+              "soul",
+              "rank",
+              "party",
+              "social",
+              "settings",
+              "fashion",
+              "titleWardrobe",
+              "soulWardrobe",
+              "attr",
+              "skill",
+              "announcement",
+              "autoRecycle",
+              "autoUse",
+              "warehouse"
+            ]
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -28438,7 +30815,81 @@
           "scaleY",
           "posX",
           "posY",
+          "feature",
           "updatedAt"
+        ]
+      },
+      "CreateNpcDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "NPC id（字母 / 数字 / 下划线 / 短横线，1~32 位；如 9003）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名称",
+            "maxLength": 50
+          },
+          "dialog": {
+            "type": "string",
+            "description": "对话文案（缺省空串）",
+            "maxLength": 2000
+          },
+          "src": {
+            "type": "string",
+            "description": "素材目录（resources 相对路径；缺省空串 = 不显示）"
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（0.1~10，缺省 1）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放（0.1~10，缺省 1）"
+          },
+          "posX": {
+            "type": "number",
+            "description": "横向偏移（像素，±4000，缺省 0）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "纵向偏移（像素，±4000，缺省 0）"
+          },
+          "feature": {
+            "type": "string",
+            "description": "点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）",
+            "enum": [
+              "",
+              "teleport",
+              "mall",
+              "mail",
+              "bag",
+              "worldmap",
+              "achievement",
+              "leaderboard",
+              "quest",
+              "title",
+              "soul",
+              "rank",
+              "party",
+              "social",
+              "settings",
+              "fashion",
+              "titleWardrobe",
+              "soulWardrobe",
+              "attr",
+              "skill",
+              "announcement",
+              "autoRecycle",
+              "autoUse",
+              "warehouse"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label"
         ]
       },
       "NpcPageDto": {
@@ -28506,6 +30957,36 @@
           "posY": {
             "type": "number",
             "description": "纵向偏移（像素，±4000，不传则不改；0 = 不偏移）"
+          },
+          "feature": {
+            "type": "string",
+            "description": "点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。",
+            "enum": [
+              "",
+              "teleport",
+              "mall",
+              "mail",
+              "bag",
+              "worldmap",
+              "achievement",
+              "leaderboard",
+              "quest",
+              "title",
+              "soul",
+              "rank",
+              "party",
+              "social",
+              "settings",
+              "fashion",
+              "titleWardrobe",
+              "soulWardrobe",
+              "attr",
+              "skill",
+              "announcement",
+              "autoRecycle",
+              "autoUse",
+              "warehouse"
+            ]
           }
         }
       },
@@ -29244,7 +31725,7 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "时装 id（seed 自 config-sync.sql，如 \"cloth_2\"；序列固定，不可增删行）"
+            "description": "时装 id（由配置快照带进来，如 \"cloth_2\"；序列固定，不可增删行）"
           },
           "label": {
             "type": "string",
@@ -30081,12 +32562,93 @@
           "points"
         ]
       },
+      "MapConfigTeleportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "放置 id（同一张图内唯一，客户端可拿它做 key）"
+          },
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id（排查用：这条外观来自哪个模板）"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示名（运营填，模板名的覆盖值）"
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y（为负）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图 id（踩上去要去的那张图）"
+          },
+          "toX": {
+            "type": "number",
+            "description": "落点世界坐标 x（= 目标图那扇回程门的进门站位，服务端派生）"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y（同上；没有回程门时退目标图复活点 / 图心）"
+          },
+          "src": {
+            "type": "string",
+            "description": "素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）"
+          },
+          "effect": {
+            "type": "string",
+            "description": "附加光效图集路径（空串 = 不播）"
+          },
+          "scaleX": {
+            "type": "number",
+            "description": "横向缩放（1 = 原尺寸）"
+          },
+          "scaleY": {
+            "type": "number",
+            "description": "纵向缩放"
+          },
+          "posX": {
+            "type": "number",
+            "description": "相对点位的横向偏移（像素）"
+          },
+          "posY": {
+            "type": "number",
+            "description": "相对点位的纵向偏移（像素）"
+          }
+        },
+        "required": [
+          "id",
+          "teleportId",
+          "label",
+          "x",
+          "y",
+          "toMapId",
+          "toX",
+          "toY",
+          "src",
+          "effect",
+          "scaleX",
+          "scaleY",
+          "posX",
+          "posY"
+        ]
+      },
       "MapConfigDto": {
         "type": "object",
         "properties": {
           "id": {
             "type": "string",
-            "description": "地图 id（= 角色 onMap 存的值 = resources/map 下的目录名）"
+            "description": "地图 id（= 角色 onMap 存的值）"
+          },
+          "src": {
+            "type": "string",
+            "description": "客户端资源路径（#1401）：出厂图 = map/<id>/<id>；派生图的 id 没有同名 TMX 目录，此字段指向来源图的目录。客户端按它加载地图。"
           },
           "label": {
             "type": "string",
@@ -30135,6 +32697,13 @@
               "$ref": "#/components/schemas/MapCollisionPolygonDto"
             }
           },
+          "teleports": {
+            "description": "地图上的传送点（#1502；外观已摊平，客户端直接摆节点）。空数组 = 这张图没有传送点",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapConfigTeleportDto"
+            }
+          },
           "maxPlayersPerRoom": {
             "type": "number",
             "description": "单房间人数上限（#812；0 = 不限）。客户端传送弹窗显示 `23/30` 的分母；**人数**那一半要等分线（#1000）"
@@ -30150,6 +32719,7 @@
         },
         "required": [
           "id",
+          "src",
           "label",
           "type",
           "typeLabel",
@@ -30158,6 +32728,7 @@
           "revive",
           "spawnAreas",
           "collisions",
+          "teleports",
           "maxPlayersPerRoom",
           "maxChannels",
           "transferCostMoney"
@@ -30280,6 +32851,11 @@
             "type": "boolean",
             "description": "boss 掉落是否发全服公告（30 秒最多一条）",
             "example": true
+          },
+          "fullScreenPickup": {
+            "type": "boolean",
+            "description": "全屏自动拾取（#1380，默认 false）：开启后拾取距离闸放宽到全屏（1200px），屏幕内掉落物自动入包；进游戏会提示一次",
+            "example": false
           }
         },
         "required": [
@@ -30292,7 +32868,8 @@
           "ttlMs",
           "protectMs",
           "maxGroundPerMap",
-          "announceBoss"
+          "announceBoss",
+          "fullScreenPickup"
         ]
       },
       "AutoBattleParamsDto": {
@@ -30308,6 +32885,26 @@
             "description": "自动移动是否使用跑步速度",
             "example": true
           },
+          "walkStepLength": {
+            "type": "number",
+            "description": "左键（走）每一步的距离（像素）：点击一下走一步，按住连续走步",
+            "example": 100
+          },
+          "runStepLength": {
+            "type": "number",
+            "description": "右键（跑）每一步的距离（像素）：与走步长独立",
+            "example": 100
+          },
+          "walkSpeed": {
+            "type": "number",
+            "description": "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度",
+            "example": 64
+          },
+          "runSpeed": {
+            "type": "number",
+            "description": "跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位",
+            "example": 128
+          },
           "cellSize": {
             "type": "number",
             "description": "A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢",
@@ -30322,11 +32919,6 @@
             "type": "number",
             "description": "重新寻路间隔（毫秒）",
             "example": 400
-          },
-          "waypointTolerance": {
-            "type": "number",
-            "description": "到达路点的判定半径（像素）",
-            "example": 14
           },
           "stuckInterval": {
             "type": "number",
@@ -30372,10 +32964,13 @@
         "required": [
           "maxTargetDistance",
           "moveByRun",
+          "walkStepLength",
+          "runStepLength",
+          "walkSpeed",
+          "runSpeed",
           "cellSize",
           "clearance",
           "repathInterval",
-          "waypointTolerance",
           "stuckInterval",
           "stuckDistance",
           "stuckRetryLimit",
@@ -30601,7 +33196,7 @@
           },
           "key": {
             "type": "string",
-            "description": "边框 / 背景 key（客户端资源清单里的编号）",
+            "description": "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）",
             "example": "border-30123"
           },
           "effect": {
@@ -30650,14 +33245,14 @@
         "type": "object",
         "properties": {
           "borders": {
-            "description": "前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
             }
           },
           "backgrounds": {
-            "description": "前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -30679,7 +33274,7 @@
           },
           "updatedAt": {
             "type": "number",
-            "description": "最后修改时间（毫秒，0 = 从未改过、仍是出厂值）",
+            "description": "最后修改时间（毫秒，0 = 从未改过）",
             "example": 1762000000000
           }
         },
@@ -30794,7 +33389,7 @@
           },
           "combatWeights": {
             "type": "object",
-            "description": "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端 config-sync.sql）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）",
+            "description": "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）",
             "additionalProperties": {
               "type": "number"
             }
@@ -30862,6 +33457,20 @@
               "$ref": "#/components/schemas/MapConfigDto"
             }
           },
+          "worldMapNodes": {
+            "description": "世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— 没摆的图不进世界地图；画布逻辑坐标 760×560（原点左上、y 轴向上）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapNodeDto"
+            }
+          },
+          "worldMapEdges": {
+            "description": "世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种；`curve` = 弧度（控制点相对中点的垂直偏移，0 = 直线，#1495）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorldMapEdgeDto"
+            }
+          },
           "mapTypes": {
             "description": "地图类型分组（顺序即传送弹窗的分组顺序；类型文案的唯一来源在服务端）",
             "type": "array",
@@ -30914,7 +33523,7 @@
             }
           },
           "equipmentAppearance": {
-            "description": "装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。\n\n`borders` / `backgrounds` 恰好 15 条（5 前缀 × 3 后缀全覆盖）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。",
+            "description": "装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。\n\n`borders` / `backgrounds` 是稀疏表（#1621：没配的组合不下发，客户端查不到就不显示）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。",
             "allOf": [
               {
                 "$ref": "#/components/schemas/EquipmentAppearanceDto"
@@ -30947,6 +33556,8 @@
           "quests",
           "achievements",
           "maps",
+          "worldMapNodes",
+          "worldMapEdges",
           "mapTypes",
           "uiEffects",
           "equipmentSlots",
@@ -31031,6 +33642,10 @@
           "announceBoss": {
             "type": "boolean",
             "description": "boss 掉落是否发全服公告"
+          },
+          "fullScreenPickup": {
+            "type": "boolean",
+            "description": "全屏自动拾取（#1380，默认 false）"
           }
         }
       },
@@ -31045,6 +33660,22 @@
             "type": "boolean",
             "description": "自动移动是否使用跑步速度"
           },
+          "walkStepLength": {
+            "type": "number",
+            "description": "左键（走）每一步的距离（像素）"
+          },
+          "runStepLength": {
+            "type": "number",
+            "description": "右键（跑）每一步的距离（像素）"
+          },
+          "walkSpeed": {
+            "type": "number",
+            "description": "走路速度（像素/秒）"
+          },
+          "runSpeed": {
+            "type": "number",
+            "description": "跑步速度（像素/秒）"
+          },
           "cellSize": {
             "type": "number",
             "description": "A* 网格单元边长（像素）"
@@ -31056,10 +33687,6 @@
           "repathInterval": {
             "type": "number",
             "description": "重新寻路间隔（毫秒）"
-          },
-          "waypointTolerance": {
-            "type": "number",
-            "description": "到达路点的判定半径（像素）"
           },
           "stuckInterval": {
             "type": "number",
@@ -31696,7 +34323,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "边框 / 背景 key（客户端资源清单里的编号）",
+            "description": "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）",
             "example": "border-30123"
           },
           "effect": {
@@ -31706,18 +34333,6 @@
                 "$ref": "#/components/schemas/AppearanceEffectDto"
               }
             ]
-          },
-          "name": {
-            "type": "string",
-            "description": "别名（#718，可选；给人看的名字，客户端不消费，快照里没有；空串视同没填）",
-            "example": "铁剑·蓝色品质框",
-            "maxLength": 32
-          },
-          "group": {
-            "type": "string",
-            "description": "分组（#718，可选；管理端按组过滤用，客户端不消费，快照里没有；空串视同没填）",
-            "example": "品质系列",
-            "maxLength": 32
           }
         },
         "required": [
@@ -31735,7 +34350,7 @@
             }
           },
           "assignments": {
-            "description": "前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -31750,7 +34365,7 @@
           },
           "updatedAt": {
             "type": "number",
-            "description": "最后修改时间（毫秒，0 = 从未改过、仍是出厂值）",
+            "description": "最后修改时间（毫秒，0 = 从未改过）",
             "example": 1762000000000
           }
         },
@@ -31765,7 +34380,7 @@
         "type": "object",
         "properties": {
           "assignments": {
-            "description": "前后缀组合 → 边框（整边替换，恰好覆盖当前档数的每种组合且不重复）",
+            "description": "前后缀组合 → 边框（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -31812,86 +34427,11 @@
             "items": {
               "type": "string"
             }
-          },
-          "added": {
-            "description": "文件夹有、清单没有的 key（同步会新增）",
-            "example": [],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "removed": {
-            "description": "清单有、文件夹没有的 key（同步会移除）",
-            "example": [],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "removedReferenced": {
-            "description": "removed 里仍被棋盘 / 特殊装备绑定引用的 key（#716 允许移除；引用处会显示异常，客户端安静跳过）",
-            "example": [],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
           }
         },
         "required": [
           "dir",
-          "keys",
-          "added",
-          "removed",
-          "removedReferenced"
-        ]
-      },
-      "AppearanceResourceSyncDto": {
-        "type": "object",
-        "properties": {
-          "added": {
-            "description": "本次新增的 key",
-            "example": [
-              "border-30183"
-            ],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "removed": {
-            "description": "本次移除的 key",
-            "example": [],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "removedReferenced": {
-            "description": "移除的 key 里仍被引用的（引用处待运营修复）",
-            "example": [],
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "kept": {
-            "type": "number",
-            "description": "保留的条目数（存活条目连同已配置的 effect 一起保留）",
-            "example": 84
-          },
-          "updatedAt": {
-            "type": "number",
-            "description": "同步后的最后修改时间（毫秒）",
-            "example": 1762000000000
-          }
-        },
-        "required": [
-          "added",
-          "removed",
-          "removedReferenced",
-          "kept",
-          "updatedAt"
+          "keys"
         ]
       },
       "EquipmentBackgroundDto": {
@@ -31905,7 +34445,7 @@
             }
           },
           "assignments": {
-            "description": "前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）",
+            "description": "前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -31920,7 +34460,7 @@
           },
           "updatedAt": {
             "type": "number",
-            "description": "最后修改时间（毫秒，0 = 从未改过、仍是出厂值）",
+            "description": "最后修改时间（毫秒，0 = 从未改过）",
             "example": 1762000000000
           }
         },
@@ -31935,7 +34475,7 @@
         "type": "object",
         "properties": {
           "assignments": {
-            "description": "前后缀组合 → 详情背景（整边替换，恰好覆盖当前档数的每种组合且不重复）",
+            "description": "前后缀组合 → 详情背景（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AppearanceAssignmentDto"
@@ -34209,11 +36749,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
           },
           "level": {
             "type": "number",
@@ -34270,6 +36810,10 @@
           "worldMonsterCount": {
             "type": "number",
             "description": "服务端场上怪物实例数（world_monsters，全部区合计）"
+          },
+          "isInitial": {
+            "type": "boolean",
+            "description": "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图"
           }
         },
         "required": [
@@ -34290,7 +36834,8 @@
           "hasRevivePoint",
           "collisionCount",
           "spawnAreaCount",
-          "worldMonsterCount"
+          "worldMonsterCount",
+          "isInitial"
         ]
       },
       "MapListDto": {
@@ -34319,6 +36864,89 @@
           "total",
           "list",
           "types"
+        ]
+      },
+      "MapResourceItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "map/ 目录下的 TMX 目录 id（纯数字）",
+            "example": "135"
+          },
+          "hasPreview": {
+            "type": "boolean",
+            "description": "该目录是否带 preview.jpg（预览图下拉只列 true 的）"
+          },
+          "width": {
+            "type": "number",
+            "description": "地图像素宽（TMX 头解析）"
+          },
+          "height": {
+            "type": "number",
+            "description": "地图像素高（TMX 头解析）"
+          }
+        },
+        "required": [
+          "id",
+          "hasPreview",
+          "width",
+          "height"
+        ]
+      },
+      "MapResourcesDto": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string",
+            "description": "实际扫描的 map 目录（排查「为什么扫不到」用，与外观 / 传送动画扫盘同口径）",
+            "example": "/app/game-resources/map"
+          },
+          "list": {
+            "description": "可选 TMX 清单（按目录 id 数值升序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapResourceItemDto"
+            }
+          }
+        },
+        "required": [
+          "root",
+          "list"
+        ]
+      },
+      "MapInitialDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "地图 id（新角色建号落在这张图，也决定「还没有位置记录只准进这张」的准入闸）"
+          },
+          "label": {
+            "type": "string",
+            "description": "地图名"
+          },
+          "configured": {
+            "type": "boolean",
+            "description": "是否由运营显式指定过（false = 没指定，走兜底 0 号图；下拉据此显示「未设置」态）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "configured"
+        ]
+      },
+      "SaveMapInitialDto": {
+        "type": "object",
+        "properties": {
+          "mapId": {
+            "type": "string",
+            "description": "地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）"
+          }
+        },
+        "required": [
+          "mapId"
         ]
       },
       "MapLayerDto": {
@@ -34411,30 +37039,15 @@
           },
           "min": {
             "type": "number",
-            "description": "区域允许的最少怪物数（密度目标的下限；表单固定写 0）"
+            "description": "区域允许的最少怪物数（#1559：检查点发现存活数低于它就补足）"
           },
           "max": {
             "type": "number",
-            "description": "区域允许的最多怪物数（密度目标的基准，见 densityPeak / densityOff）"
+            "description": "区域允许的最多怪物数（补足时随机取 min~max；超过它就裁）"
           },
-          "densityPeak": {
+          "refreshSec": {
             "type": "number",
-            "description": "高峰系数（null = 1.0；在 peakHours 内乘到上限上）",
-            "nullable": true
-          },
-          "densityOff": {
-            "type": "number",
-            "description": "低谷系数（null = 1.0；不在 peakHours 内时乘到上限上）",
-            "nullable": true
-          },
-          "peakHours": {
-            "type": "string",
-            "description": "高峰时段（null / 空 = 无峰谷，如 \"19:00-23:00\"）",
-            "nullable": true
-          },
-          "targetNow": {
-            "type": "number",
-            "description": "此刻的目标怪物数（服务端按 max × 时段系数 × 人数系数算，1 人时等于 max × 时段系数）"
+            "description": "刷新间隔（秒；#1559）。按自然时间对齐：30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点。到点检查一次：存活数在 min~max 之间跳过，低于 min 随机补到区间内；死亡实例等下一检查点清掉重刷"
           },
           "cx": {
             "type": "number",
@@ -34472,10 +37085,7 @@
           "monsterLabel",
           "min",
           "max",
-          "densityPeak",
-          "densityOff",
-          "peakHours",
-          "targetNow",
+          "refreshSec",
           "cx",
           "cy",
           "w",
@@ -34571,6 +37181,99 @@
           "fullyOutside"
         ]
       },
+      "MapTeleportDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "放置 id（自增主键）"
+          },
+          "mapId": {
+            "type": "string",
+            "description": "所在图的 mapId"
+          },
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id"
+          },
+          "label": {
+            "type": "string",
+            "description": "该放置的显示名（默认取模板名，可改）"
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId"
+          },
+          "landX": {
+            "type": "number",
+            "description": "进门站位世界坐标 x（从别处传到这扇门时玩家站这里）"
+          },
+          "landY": {
+            "type": "number",
+            "description": "进门站位世界坐标 y"
+          },
+          "toX": {
+            "type": "number",
+            "description": "本图去目标图的落点世界坐标 x（= 目标图回程门的 landX，派生值）"
+          },
+          "toY": {
+            "type": "number",
+            "description": "落点世界坐标 y（= 目标图回程门的 landY，派生值）"
+          },
+          "landingFrom": {
+            "type": "string",
+            "description": "落点从哪来：pair = 目标图回程门的进门站位；revive = 没有回程门，暂用目标图复活点；center = 连复活点都没有，用图心",
+            "enum": [
+              "pair",
+              "revive",
+              "center"
+            ]
+          },
+          "backTeleportId": {
+            "type": "number",
+            "description": "目标图那扇回程门的放置 id（没有回程门时为 null）",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "inBounds": {
+            "type": "boolean",
+            "description": "入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）"
+          },
+          "standInBounds": {
+            "type": "boolean",
+            "description": "进门站位是否在本图内（同上：兜换小图之后的存量行）"
+          }
+        },
+        "required": [
+          "id",
+          "mapId",
+          "teleportId",
+          "label",
+          "x",
+          "y",
+          "toMapId",
+          "landX",
+          "landY",
+          "toX",
+          "toY",
+          "landingFrom",
+          "backTeleportId",
+          "updatedAt",
+          "inBounds",
+          "standInBounds"
+        ]
+      },
       "MapWorldMonsterDto": {
         "type": "object",
         "properties": {
@@ -34638,11 +37341,11 @@
           },
           "type": {
             "type": "string",
-            "description": "类型码（0 安全 / 1 野外）"
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
           },
           "typeLabel": {
             "type": "string",
-            "description": "类型名（安全地图 / 野外地图）"
+            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
           },
           "level": {
             "type": "number",
@@ -34700,6 +37403,10 @@
             "type": "number",
             "description": "服务端场上怪物实例数（world_monsters，全部区合计）"
           },
+          "isInitial": {
+            "type": "boolean",
+            "description": "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图"
+          },
           "layers": {
             "description": "图层（服务端生成快照，源自 TMX）",
             "type": "array",
@@ -34738,6 +37445,13 @@
               "$ref": "#/components/schemas/MapCollisionDto"
             }
           },
+          "teleports": {
+            "description": "传送点（本图的放置；外观在模板里，见 /admin/teleports）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapTeleportDto"
+            }
+          },
           "worldMonsters": {
             "description": "场上怪物（按区分组；进程未启动过世界时为空）",
             "type": "array",
@@ -34772,11 +37486,13 @@
           "collisionCount",
           "spawnAreaCount",
           "worldMonsterCount",
+          "isInitial",
           "layers",
           "spawnAreas",
           "npcPoints",
           "revivePoint",
           "collisions",
+          "teleports",
           "worldMonsters",
           "sources"
         ]
@@ -35149,6 +37865,208 @@
           "cursor"
         ]
       },
+      "MapCreatedDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "地图 id（= resources/map 下的目录名，也是角色 onMap 存的值）"
+          },
+          "label": {
+            "type": "string",
+            "description": "地图名"
+          },
+          "type": {
+            "type": "string",
+            "description": "类型码（0 安全 / 1 野外 / 2 Boss）"
+          },
+          "typeLabel": {
+            "type": "string",
+            "description": "类型名（安全地图 / 野外地图 / Boss地图）"
+          },
+          "level": {
+            "type": "number",
+            "description": "进入所需等级（0 = 不限）"
+          },
+          "src": {
+            "type": "string",
+            "description": "客户端资源路径（如 map/0/0）"
+          },
+          "cols": {
+            "type": "number",
+            "description": "横向格数"
+          },
+          "rows": {
+            "type": "number",
+            "description": "纵向格数"
+          },
+          "tileWidth": {
+            "type": "number",
+            "description": "单格宽（像素）"
+          },
+          "tileHeight": {
+            "type": "number",
+            "description": "单格高（像素）"
+          },
+          "width": {
+            "type": "number",
+            "description": "地图像素宽"
+          },
+          "height": {
+            "type": "number",
+            "description": "地图像素高"
+          },
+          "layerCount": {
+            "type": "number",
+            "description": "图层数"
+          },
+          "npcPointCount": {
+            "type": "number",
+            "description": "服务端 NPC 点位数（map_npcs；#672 起点位归后台）"
+          },
+          "hasRevivePoint": {
+            "type": "boolean",
+            "description": "服务端是否设了复活点（maps.revive_cx/cy 非空）"
+          },
+          "collisionCount": {
+            "type": "number",
+            "description": "服务端碰撞盒行数（map_collisions；#676 起碰撞归后台）"
+          },
+          "spawnAreaCount": {
+            "type": "number",
+            "description": "服务端刷怪区行数（map_spawn_areas）"
+          },
+          "worldMonsterCount": {
+            "type": "number",
+            "description": "服务端场上怪物实例数（world_monsters，全部区合计）"
+          },
+          "isInitial": {
+            "type": "boolean",
+            "description": "是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "typeLabel",
+          "level",
+          "src",
+          "cols",
+          "rows",
+          "tileWidth",
+          "tileHeight",
+          "width",
+          "height",
+          "layerCount",
+          "npcPointCount",
+          "hasRevivePoint",
+          "collisionCount",
+          "spawnAreaCount",
+          "worldMonsterCount",
+          "isInitial"
+        ]
+      },
+      "CreateMapDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "新地图 id（数字串或带后缀的短名，如 0-2；不能与已有地图重复）",
+            "maxLength": 32
+          },
+          "label": {
+            "type": "string",
+            "description": "地图名称（显示在传送弹窗 / 小地图 / 公告里）",
+            "maxLength": 24
+          },
+          "type": {
+            "type": "string",
+            "description": "地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）",
+            "enum": [
+              "0",
+              "1",
+              "2"
+            ]
+          },
+          "level": {
+            "type": "number",
+            "description": "进入所需等级（0 = 不限）",
+            "minimum": 0,
+            "maximum": 200
+          },
+          "tmxId": {
+            "type": "string",
+            "description": "客户端资源 TMX 目录 id（map/ 目录下的纯数字目录，如 135；几何与图层从该目录的 TMX 即时解析，#1446）"
+          },
+          "previewFrom": {
+            "type": "string",
+            "description": "预览图来源目录 id（可选；默认跟随 tmxId 用同目录的 preview.jpg，另选则把那一份复制过来覆盖，#1446）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "type",
+          "level",
+          "tmxId"
+        ]
+      },
+      "MapResourcesChangedDto": {
+        "type": "object",
+        "properties": {
+          "changed": {
+            "type": "boolean",
+            "description": "操作成功恒为 true"
+          },
+          "src": {
+            "type": "string",
+            "description": "操作后的资源目录（map/<id>/<id> 形状）"
+          },
+          "applied": {
+            "description": "本次换过的项（tmx / preview）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "changed",
+          "src",
+          "applied"
+        ]
+      },
+      "ChangeMapResourcesDto": {
+        "type": "object",
+        "properties": {
+          "tmxId": {
+            "type": "string",
+            "description": "换成的 TMX 目录 id（传了就重算几何 / 图层并把资源目录指过去；越界的刷怪区 / 碰撞盒不删除，管理端标红）"
+          },
+          "previewFrom": {
+            "type": "string",
+            "description": "预览图来源目录 id（把 map/<id>/preview.jpg 复制覆盖到本图资源目录；影响共用目录的派生图）"
+          }
+        }
+      },
+      "MapDeletedDto": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "删除成功恒为 true"
+          },
+          "id": {
+            "type": "string",
+            "description": "被删掉的地图 id"
+          }
+        },
+        "required": [
+          "deleted",
+          "id"
+        ]
+      },
       "MapReloadResultDto": {
         "type": "object",
         "properties": {
@@ -35449,10 +38367,11 @@
           },
           "type": {
             "type": "string",
-            "description": "地图类型（0 安全地图 / 1 野外地图）",
+            "description": "地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）",
             "enum": [
               "0",
-              "1"
+              "1",
+              "2"
             ]
           },
           "level": {
@@ -35482,28 +38401,24 @@
             "description": "怪物 key（monsters 表的 id，必须存在）",
             "example": "1"
           },
+          "min": {
+            "type": "number",
+            "description": "这一区最少维持几只（0~200，不能大于「最多」；留空 = 0，不保底）",
+            "minimum": 0,
+            "maximum": 200
+          },
           "count": {
             "type": "number",
-            "description": "这一区最多维持多少只（1~200，落库为 max；密度目标以它为基准）",
+            "description": "这一区最多维持多少只（1~200，落库为 max；补足时随机取 min~max）",
             "minimum": 1,
             "maximum": 200
           },
-          "densityPeak": {
+          "refreshSec": {
             "type": "number",
-            "description": "高峰系数（0~5，留空 = 1.0；在高峰时段内乘到上限上）",
-            "minimum": 0,
-            "maximum": 5
-          },
-          "densityOff": {
-            "type": "number",
-            "description": "低谷系数（0~5，留空 = 1.0；不在高峰时段内乘到上限上）",
-            "minimum": 0,
-            "maximum": 5
-          },
-          "peakHours": {
-            "type": "string",
-            "description": "高峰时段（如 \"19:00-23:00\"，支持跨零点 \"22:00-02:00\"；留空 = 无峰谷）",
-            "example": "19:00-23:00"
+            "description": "刷新间隔（秒，5~86400；留空 = 30）。按自然时间对齐：30 = 每分钟 :00/:30，3600 = 每个整点",
+            "minimum": 5,
+            "maximum": 86400,
+            "example": 30
           },
           "cx": {
             "type": "number",
@@ -35589,6 +38504,97 @@
           "id"
         ]
       },
+      "CreateMapTeleportDto": {
+        "type": "object",
+        "properties": {
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）",
+            "maxLength": 50
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId"
+          },
+          "landX": {
+            "type": "number",
+            "description": "进门站位世界坐标 x（从别处传到这扇门时玩家站这里；不传 = 门下方、贴底边时翻到门后）。别的图那扇「通向本图」的门，落地用的就是这个点（#1587）"
+          },
+          "landY": {
+            "type": "number",
+            "description": "进门站位世界坐标 y（不传 = 服务端按门位置给默认值）"
+          }
+        },
+        "required": [
+          "teleportId",
+          "x",
+          "y",
+          "toMapId"
+        ]
+      },
+      "UpdateMapTeleportDto": {
+        "type": "object",
+        "properties": {
+          "teleportId": {
+            "type": "number",
+            "description": "引用的传送点模板 id（不传则不改）"
+          },
+          "label": {
+            "type": "string",
+            "description": "显示名（不传则不改）",
+            "maxLength": 50
+          },
+          "x": {
+            "type": "number",
+            "description": "传送点世界坐标 x（不传则不改）"
+          },
+          "y": {
+            "type": "number",
+            "description": "传送点世界坐标 y（不传则不改）"
+          },
+          "toMapId": {
+            "type": "string",
+            "description": "目标图的 mapId（不传则不改）"
+          },
+          "landX": {
+            "type": "number",
+            "description": "进门站位世界坐标 x（不传则不改）"
+          },
+          "landY": {
+            "type": "number",
+            "description": "进门站位世界坐标 y（不传则不改）"
+          }
+        }
+      },
+      "RemoveMapTeleportResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的放置 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "SaveMapCollisionDto": {
         "type": "object",
         "properties": {
@@ -35605,6 +38611,56 @@
         },
         "required": [
           "points"
+        ]
+      },
+      "CreateMapCollisionsResultDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "description": "新建的行（按提交顺序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCollisionDto"
+            }
+          },
+          "replaced": {
+            "type": "number",
+            "description": "被清掉的旧行数（mode=append 时恒为 0）"
+          }
+        },
+        "required": [
+          "created",
+          "replaced"
+        ]
+      },
+      "CreateMapCollisionsDto": {
+        "type": "object",
+        "properties": {
+          "polygons": {
+            "type": "array",
+            "description": "多边形列表，每项是一份顶点序列（3~64 点、边长 ≥ 1px、不自交；一次最多 500 块）",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "mode": {
+            "type": "string",
+            "description": "写入模式：`append` = 追加到本图现有碰撞之后（默认）；`replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）",
+            "enum": [
+              "append",
+              "replace"
+            ],
+            "default": "append"
+          }
+        },
+        "required": [
+          "polygons"
         ]
       },
       "MapCollisionDeletedDto": {
@@ -36193,6 +39249,44 @@
           }
         }
       },
+      "TeleportQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配名字"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
       "StatsTrendQueryDto": {
         "type": "object",
         "properties": {
@@ -36311,6 +39405,8 @@
               "equipmentAppearance",
               "moneyItem",
               "levelScroll",
+              "teleport",
+              "world_map",
               "config"
             ]
           },

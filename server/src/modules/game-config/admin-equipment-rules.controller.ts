@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post } from "@nestjs/common";
 import { ApiParam } from "@nestjs/swagger";
 import { ApiDataResponse } from "../../common/decorators/api-data-response.decorator";
 import { ApiAdminDoc } from "../../common/decorators/api-doc.decorator";
@@ -7,6 +7,7 @@ import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
 import { GameConfigService } from "./game-config.service";
 import {
+  CreateEquipmentSlotDto,
   EquipmentMetaDto,
   EquipmentSlotDto,
   EQUIPMENT_SLOT_KEYS,
@@ -24,8 +25,9 @@ import {
  * 现在客户端两者都是空运行时表，进游戏由 `GET /game-config` 快照整表重建，
  * 改这里就是改全服（回收价曲线同时影响「背包一键回收」与服务端卖装备结算）。
  *
- * **都没有 create / remove**：槽位 key 是 `EQUIPMENT_TYPE` 枚举值（封闭集合），
- * 规则恒为单行（id = 1）。写操作带 `@AuditTarget("equipment")`。
+ * **槽位没有删除**（key 集是客户端的部位枚举，删掉等于让那一栏永远空着），
+ * 但**可以新建**（#1604：启动不再补行，空库靠这一条逐行建起来，key 只许取枚举值）。
+ * 规则恒为单行（id = 1，没有行时读作 0 档）。写操作带 `@AuditTarget("equipment")`。
  */
 @ApiAudience("admin")
 @Controller("admin")
@@ -37,15 +39,47 @@ export class AdminEquipmentRulesController {
     operationId: "adminEquipmentSlot.list",
     summary: "装备槽位表",
     description:
-      "13 行，**只读清单 + 可改文案/底图/位置分组**，没有创建 / 删除（新增部位属于代码改动）。\n\n" +
+      "**只读清单 + 可改文案/底图/位置分组/排序**，没有删除（新增部位属于代码改动，但行本身归运营）。\n\n" +
       "`order` 同时是角色弹窗的槽位排列顺序与背包「一键整理」的部位序 —— " +
       "客户端 `equipmentSlotOrder` 就是它。\n\n" +
-      "key 取值：" + EQUIPMENT_SLOT_KEYS.join(" / ") + "。",
+      "key 取值：" + EQUIPMENT_SLOT_KEYS.join(" / ") + "。\n\n" +
+      "#1604 起服务端启动不补行：空表就是没配，用 `POST /admin/equipment-slots` 逐行建。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiDataResponse(EquipmentSlotDto, { isArray: true, description: "槽位清单（按 order 升序）" })
   listSlots(): EquipmentSlotDto[] {
     return this.gameConfigService.listEquipmentSlots();
+  }
+
+  @Get("equipment-slot-keys")
+  @ApiAdminDoc({
+    operationId: "adminEquipmentSlot.keys",
+    summary: "部位枚举清单（建槽位时可选的 key）",
+    description:
+      "客户端 `EQUIPMENT_TYPE` 的封闭集合（" + EQUIPMENT_SLOT_KEYS.join(" / ") + "）。\n\n" +
+      "#1604 起启动不补行：空表时 `GET /admin/equipment-slots` 是空数组，管理端用这一份填「新增部位」的下拉。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(String, { isArray: true, description: "部位 key 清单（枚举书写序）" })
+  listSlotKeys(): string[] {
+    return [...EQUIPMENT_SLOT_KEYS];
+  }
+
+  @Post("equipment-slots")
+  @AuditTarget("equipment")
+  @ApiAdminDoc({
+    operationId: "adminEquipmentSlot.create",
+    summary: "新建装备槽位",
+    description:
+      "空表起步时用（#1604：启动不再补行）。`key` 必须是部位枚举值且还没建过 —— " +
+      "同一个部位重复建 → 400（去编辑那一行）。\n\n" +
+      "`label` / `imageSrc` 可以留空（留空 = 还没填，之后在编辑弹窗补）；" +
+      "`position` 必填（left / right / bottom / custom）；`order` 不传 = 该 key 在枚举里的下标。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(EquipmentSlotDto, { description: "新建的槽位" })
+  createSlot(@Body() dto: CreateEquipmentSlotDto): EquipmentSlotDto {
+    return this.gameConfigService.createEquipmentSlot(dto);
   }
 
   @Patch("equipment-slots/:key")

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { mapPreview, mapsApi } from "../../api";
+import { mapPreview, mapPreviewDir, mapSummary, mapsApi } from "../../api";
 import type { MapMonitor, MapMonitorEvent, MapMonitorMonster, MapMonitorPlayer } from "../../api";
 import { EntityImage } from "../entity/EntityImage";
 import { entityImage } from "../entity/catalog";
@@ -413,6 +413,8 @@ function LiveMap({
   onPick: (monster: MapMonitorMonster) => void;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
+  // 底图目录取名录里的资源路径（#1493）：派生图 id 不是目录名，拿 id 拼会 404
+  const src = mapSummary(mapId)?.src || mapId;
   const ratio = height > 0 ? width / height : 1;
   // 半径按图宽算（与 MapCanvas 同一条理由：写死 40 在 8192 的图上只有半个像素）
   const radius = Math.max(10, width / 150);
@@ -425,12 +427,12 @@ function LiveMap({
     >
       {imageFailed ? (
         <div className="absolute inset-0 flex items-center justify-center text-[11px] text-ink-6">
-          预览图加载失败（map/{mapId}/preview.jpg）—— 点位照常显示
+          预览图加载失败（{mapPreviewDir(src)}/preview.jpg）—— 点位照常显示
         </div>
       ) : (
         <img
           alt={`${mapId} 地图`}
-          src={gameResUrl(mapPreview(mapId), "jpg")}
+          src={gameResUrl(mapPreview(src), "jpg")}
           onError={() => setImageFailed(true)}
           className="absolute inset-0 h-full w-full object-contain"
           draggable={false}

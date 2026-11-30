@@ -27,13 +27,14 @@ import { toastSuccess } from "../store/toast";
  * 也不带 effect。
  *
  * 棋盘保存仍是**整边替换**：本页只改 assignments，items 与 customs **原样带回**，
- * 与清单页互不覆盖的性质不变。
+ * 与清单页互不覆盖的性质不变。映射表是**稀疏**的（#1621）：格子可以留空 / 清除，
+ * 没配的组合不提交 —— 那个品质就不显示边框 / 背景，别的格照常保存。
  *
  * ## 格子挑法（#749）
- * 每格不再给 key 下拉框：格子本身是「帧动画预览 + 别名 + key」的按钮，点开是
- * `EntityPicker`（搜索 key / 别名 / 分组 + 分组 chips + 大图标），与管理端挑装备、
- * 挑物品用的是同一个选择器。候选池由 `appearanceOptions()` 从清单条目派生 ——
- * 别名当 label、分组当 group，运营不用背 sfx 编号。
+ * 每格不再给 key 下拉框：格子本身是「帧动画预览 + key」的按钮，点开是
+ * `EntityPicker`（搜索 + 大图标，与管理端挑装备、挑物品用的是同一个选择器）。
+ * 候选池由 `appearanceOptions()` 从清单条目派生 —— 清单里只有 key（#1619 起不再有
+ * 别名 / 分组），运营挑的是会动的素材本身，不用背 sfx 编号。
  */
 
 //#region 档位定义（#697 的 TiersDialog 迁出为页内卡片）
@@ -43,26 +44,24 @@ type TierDraft = { label: string; rate: string; color: string; dropWeight: strin
 
 const TIER_LIMITS = { min: 1, max: 10, maxRate: 1000, maxLabelLength: 10, maxDropWeight: 1000 };
 
-/** 颜色的出厂回落值（与客户端内置色同源；老数据没上色时取色器显示它们） */
-const BUILTIN_TIER_COLORS = {
-  prefix: ["#DDDDDD", "#6EE86E", "#4DA6FF", "#C77DFF", "#FFA640"],
-  suffix: ["#B0B0B0", "#4DE3FF", "#FFD700"],
-} as const;
-
-/** 掉落权重的出厂回落值（与服务端 DEFAULT_*_DROP_WEIGHTS 同源；老数据没配时输入框显示它们） */
-const BUILTIN_TIER_DROP_WEIGHTS = {
-  prefix: [100, 50, 25, 12, 6],
-  suffix: [100, 40, 12],
-} as const;
-
 const HEX_COLOR_PATTERN = /^#[0-9A-Fa-f]{6}$/;
 
 /** 输入框里的数字（trim 后能解析成有限数才算） */
 const isNumber = (value: string): boolean => value.trim() !== "" && Number.isFinite(Number(value));
 
-/** 一组档位的就地体检（返回第一条问题；null = 合法） */
+/**
+ * 一组档位的就地体检（返回第一条问题；null = 合法）
+ *
+ * 空表（0 档）也走这里：提示「点添加一档」而不是当成坏数据 —— #1604 起服务端不再补行，
+ * 0 档就是空库的正常首态。
+ *
+ * 两个「可以留空」的字段（都不填默认值）：
+ * - **颜色留空** = 不设自定义色（客户端按内置色渲染）；整组要么都填、要么都留空，
+ *   服务端只接受「等长」或「空数组」两种形状；
+ * - **掉落权重留空** = 这一档不掉（等同 0）。
+ */
 function tierProblem(tiers: TierDraft[], kind: string): string | null {
-  if (tiers.length < TIER_LIMITS.min) return `${kind}至少要留 ${TIER_LIMITS.min} 档`;
+  if (tiers.length === 0) return `${kind}还没有档位 —— 点「添加一档」开始`;
   if (tiers.length > TIER_LIMITS.max) return `${kind}最多 ${TIER_LIMITS.max} 档`;
   const seen = new Set<string>();
   for (const [index, tier] of tiers.entries()) {
@@ -74,12 +73,19 @@ function tierProblem(tiers: TierDraft[], kind: string): string | null {
     if (!isNumber(tier.rate)) return `${kind}第 ${index + 1} 档的倍率不是数字`;
     if (Number(tier.rate) <= 0) return `${kind}第 ${index + 1} 档的倍率必须大于 0`;
     if (Number(tier.rate) > TIER_LIMITS.maxRate) return `${kind}第 ${index + 1} 档的倍率超出防御性上限（${TIER_LIMITS.maxRate}）`;
-    if (!HEX_COLOR_PATTERN.test(tier.color.trim())) return `${kind}第 ${index + 1} 档的颜色要形如 #RRGGBB`;
-    if (!isNumber(tier.dropWeight)) return `${kind}第 ${index + 1} 档的掉落权重不是数字`;
-    if (Number(tier.dropWeight) < 0) return `${kind}第 ${index + 1} 档的掉落权重不能小于 0`;
-    if (Number(tier.dropWeight) > TIER_LIMITS.maxDropWeight) {
-      return `${kind}第 ${index + 1} 档的掉落权重超出上限（${TIER_LIMITS.maxDropWeight}）`;
+    const color = tier.color.trim();
+    if (color && !HEX_COLOR_PATTERN.test(color)) return `${kind}第 ${index + 1} 档的颜色要形如 #RRGGBB（或留空 = 用客户端内置色）`;
+    if (tier.dropWeight.trim() !== "") {
+      if (!isNumber(tier.dropWeight)) return `${kind}第 ${index + 1} 档的掉落权重不是数字`;
+      if (Number(tier.dropWeight) < 0) return `${kind}第 ${index + 1} 档的掉落权重不能小于 0`;
+      if (Number(tier.dropWeight) > TIER_LIMITS.maxDropWeight) {
+        return `${kind}第 ${index + 1} 档的掉落权重超出上限（${TIER_LIMITS.maxDropWeight}）`;
+      }
     }
+  }
+  const colored = tiers.filter((tier) => tier.color.trim() !== "").length;
+  if (colored > 0 && colored < tiers.length) {
+    return `${kind}的颜色要么每档都填，要么全部留空（留空 = 客户端内置色）`;
   }
   return null;
 }
@@ -95,24 +101,22 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
     setLoading(true);
     try {
       const row = await equipmentMetaApi.get();
-      const colorOf = (colors: string[] | undefined, kind: keyof typeof BUILTIN_TIER_COLORS, index: number): string =>
-        colors?.[index] ?? BUILTIN_TIER_COLORS[kind][Math.min(index, BUILTIN_TIER_COLORS[kind].length - 1)];
-      const weightOf = (weights: number[] | undefined, kind: keyof typeof BUILTIN_TIER_DROP_WEIGHTS, index: number): number =>
-        weights?.[index] ?? BUILTIN_TIER_DROP_WEIGHTS[kind][Math.min(index, BUILTIN_TIER_DROP_WEIGHTS[kind].length - 1)];
+      // 库里没有的字段就是空：颜色留空 = 用客户端内置色，权重留空 = 该档不掉。
+      // #1604 起前端不再有「出厂色 / 出厂权重」可回落（默认值只以库里的数据为准）。
       setPrefixTiers(
         row.prefixLabels.map((label, index) => ({
           label,
-          rate: String(row.prefixRates[index] ?? 1),
-          color: colorOf(row.prefixColors, "prefix", index),
-          dropWeight: String(weightOf(row.prefixDropWeights, "prefix", index)),
+          rate: String(row.prefixRates[index] ?? ""),
+          color: row.prefixColors?.[index] ?? "",
+          dropWeight: row.prefixDropWeights?.[index] === undefined ? "" : String(row.prefixDropWeights[index]),
         })),
       );
       setSuffixTiers(
         row.suffixLabels.map((label, index) => ({
           label,
-          rate: String(row.suffixRates[index] ?? 1),
-          color: colorOf(row.suffixColors, "suffix", index),
-          dropWeight: String(weightOf(row.suffixDropWeights, "suffix", index)),
+          rate: String(row.suffixRates[index] ?? ""),
+          color: row.suffixColors?.[index] ?? "",
+          dropWeight: row.suffixDropWeights?.[index] === undefined ? "" : String(row.suffixDropWeights[index]),
         })),
       );
     } catch {
@@ -133,16 +137,8 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
   };
   const appendTier = (kind: "prefix" | "suffix") => {
     const setter = kind === "prefix" ? setPrefixTiers : setSuffixTiers;
-    const builtin = BUILTIN_TIER_COLORS[kind];
-    setter((current) => [
-      ...(current ?? []),
-      {
-        label: "新档",
-        rate: "1",
-        color: builtin[Math.min(current?.length ?? 0, builtin.length - 1)],
-        dropWeight: "1",
-      },
-    ]);
+    // 新档从空白起步（#1604：不预填任何「出厂值」—— 名字 / 倍率 / 颜色 / 权重都自己填）
+    setter((current) => [...(current ?? []), { label: "", rate: "", color: "", dropWeight: "" }]);
   };
   const removeTier = (kind: "prefix" | "suffix", index: number) => {
     const setter = kind === "prefix" ? setPrefixTiers : setSuffixTiers;
@@ -153,15 +149,24 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
     if (!prefixTiers || !suffixTiers || problem) return;
     setSaving(true);
     try {
+      // 颜色整组留空 → 传空数组（服务端口径：空 = 客户端内置色）；权重留空 = 该档不掉（0），
+      // 整组都没填就传空数组（= 这个轴只出 0 档，不产生幽灵变体）。
+      const colorsOf = (tiers: TierDraft[]): string[] => tiers.map((tier) => tier.color.trim());
+      const weightsOf = (tiers: TierDraft[]): number[] =>
+        tiers.map((tier) => (tier.dropWeight.trim() === "" ? 0 : Number(tier.dropWeight)));
+      const prefixColors = colorsOf(prefixTiers);
+      const suffixColors = colorsOf(suffixTiers);
+      const prefixWeights = weightsOf(prefixTiers);
+      const suffixWeights = weightsOf(suffixTiers);
       await equipmentMetaApi.update({
         prefixLabels: prefixTiers.map((tier) => tier.label.trim()),
         prefixRates: prefixTiers.map((tier) => Number(tier.rate)),
-        prefixColors: prefixTiers.map((tier) => tier.color.trim()),
+        prefixColors: prefixColors.some(Boolean) ? prefixColors : [],
         suffixLabels: suffixTiers.map((tier) => tier.label.trim()),
         suffixRates: suffixTiers.map((tier) => Number(tier.rate)),
-        suffixColors: suffixTiers.map((tier) => tier.color.trim()),
-        prefixDropWeights: prefixTiers.map((tier) => Number(tier.dropWeight)),
-        suffixDropWeights: suffixTiers.map((tier) => Number(tier.dropWeight)),
+        suffixColors: suffixColors.some(Boolean) ? suffixColors : [],
+        prefixDropWeights: prefixWeights.some((weight) => weight > 0) ? prefixWeights : [],
+        suffixDropWeights: suffixWeights.some((weight) => weight > 0) ? suffixWeights : [],
       });
       toastSuccess("前后缀档位已保存（档位定义与文字颜色即改即生效；装备变体要回「装备配置」页点「重新生成变体」才会按新档数重建）");
       onChanged();
@@ -181,7 +186,7 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
             {kindLabel}档位（{tiers?.length ?? 0} 档，序号即档位 id）
           </h3>
           <Button variant="ghost" disabled={!canWrite || !tiers || tiers.length >= TIER_LIMITS.max} onClick={() => appendTier(kind)}>
-            添加一档
+            {tiers && tiers.length > 0 ? "添加一档" : "添加第一档"}
           </Button>
         </div>
         <div className="overflow-x-auto">
@@ -226,7 +231,8 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
                       <Input
                         value={tier.color}
                         disabled={!canWrite}
-                        title="品质文字颜色（#RRGGBB），客户端名称与品质文案按它着色"
+                        placeholder="留空 = 内置色"
+                        title="品质文字颜色（#RRGGBB）；整组留空 = 客户端按内置色渲染"
                         className="w-24 font-mono"
                         onChange={(event) => patchTier(kind, index, { color: event.target.value })}
                       />
@@ -240,7 +246,8 @@ function TiersCard({ onChanged }: { onChanged: () => void }) {
                       max={TIER_LIMITS.maxDropWeight}
                       value={tier.dropWeight}
                       disabled={!canWrite}
-                      title="变体掉落权重：组合权重 = 前缀 × 后缀；0 = 不掉这一档"
+                      placeholder="留空 = 不掉"
+                      title="变体掉落权重：组合权重 = 前缀 × 后缀；0 / 留空 = 不掉这一档"
                       onChange={(event) => patchTier(kind, index, { dropWeight: event.target.value })}
                     />
                   </td>
@@ -354,7 +361,9 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
 
   const prefixLabels = meta?.prefixLabels ?? [];
   const suffixLabels = meta?.suffixLabels ?? [];
-  const prefixCount = Math.max(prefixLabels.length, 1);
+  const prefixCount = prefixLabels.length;
+  /** 空表（0 档）时没有棋盘可画：#1604 起库为空就是没配，先去上面把档位建出来 */
+  const noTiers = prefixCount === 0 || suffixLabels.length === 0;
   /** 候选池（#749）：清单条目 → 可视化选项，格子里点开选择器用 */
   const options = useMemo(() => appearanceOptions(config.kind, items ?? []), [config.kind, items]);
 
@@ -389,14 +398,20 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
     });
   };
 
-  /** 逐格体检：每格都得引用清单里的 key —— 服务端也会拒，但先在这里把按钮拦住 */
+  /**
+   * 逐格体检：只查**填了的**格子引用在不在清单里（#1621）
+   *
+   * 空格是合法的配置状态（这个组合不显示）；引用不存在的 key 会在客户端被安静跳过，
+   * 得在这里点名。服务端也会拒，先在这里把按钮拦住。
+   */
   const invalid = (() => {
+    if (noTiers) return null;
     if (!board || !items) return null;
     const known = new Set(items.map((item) => item.key));
     for (const [combo, key] of board.entries()) {
+      if (!key.trim()) continue;
       const where = `第 ${Math.floor(combo / prefixCount) + 1} 行第 ${(combo % prefixCount) + 1} 列`;
-      if (!key.trim()) return `棋盘有一格空着（${where}）—— 缺哪格哪个品质就没${config.noun}。`;
-      if (!known.has(key.trim())) return `棋盘${where}引用的「${key}」不在${config.noun}清单里 —— 先去「${config.listPage}」页添加。`;
+      if (!known.has(key.trim())) return `棋盘${where}引用的「${key}」不在${config.noun}清单里 —— 先去「${config.listPage}」页添加，或清掉这一格。`;
     }
     return null;
   })();
@@ -406,8 +421,11 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
     setSaving(true);
     try {
       const payload = {
-        // 棋盘只是引用：不带 effect（效果归清单，服务端保存时按清单传播）
-        assignments: board.map((key, combo) => ({ prefix: combo % prefixCount, suffix: Math.floor(combo / prefixCount), key: key.trim() })),
+        // 棋盘只是引用：不带 effect（效果归清单，服务端保存时按清单传播）。
+        // #1621 起是稀疏表：空格子不提交 —— 没配的组合客户端查不到映射，自然不会显示。
+        assignments: board
+          .map((key, combo) => ({ prefix: combo % prefixCount, suffix: Math.floor(combo / prefixCount), key: key.trim() }))
+          .filter((row) => row.key),
         customs,
         items,
       };
@@ -426,12 +444,12 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
   return (
     <Card
       title={config.title}
-      description={`哪个前后缀品质用哪个${config.noun}。点格子挑 —— 预览会动，名字是清单里起的别名、底下一行是真实 key（搜索 key / 别名 / 分组都能找到）。清单与显示效果在「${config.listPage}」页管理；每格都必须选：缺哪格，哪个品质就没有${config.noun}。`}
+      description={`哪个前后缀品质用哪个${config.noun}。点格子挑 —— 预览会动，格子下面就是客户端要的 key。清单与显示效果在「${config.listPage}」页管理；**格子可以不填**：留空（或点开选择器「清除」）表示这个品质不显示${config.noun}，不影响其它格保存。`}
       actions={
         loading ? (
           <Spinner />
         ) : canWrite ? (
-          <Button disabled={!board || saving || invalid !== null} loading={saving} onClick={() => void save()}>
+          <Button disabled={noTiers || !board || saving || invalid !== null} loading={saving} onClick={() => void save()}>
             保存全部
           </Button>
         ) : null
@@ -441,6 +459,10 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
         <div className="flex justify-center py-6">
           <Spinner />
         </div>
+      ) : noTiers ? (
+        <p className="text-xs text-ink-4">
+          还没有前后缀档位 —— 先在上面「前后缀档位」里点「添加第一档」并保存，棋盘会按档数长出来。
+        </p>
       ) : (
         <div className="flex flex-col gap-4">
           {invalid ? <p className="text-xs text-warn">{invalid}</p> : null}
@@ -473,6 +495,7 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
                             disabled={!canWrite}
                             alt={`${suffix}·${prefixLabels[p]}`}
                             onPick={(key) => setCell(combo, key)}
+                            onClear={() => setCell(combo, "")}
                           />
                         </td>
                       );
@@ -494,11 +517,12 @@ function AssociationBoard({ config, metaVersion }: { config: BoardConfig; metaVe
  * 棋盘里的一格（#749）：预览 + 点名，点开就是可视化选择器
  *
  * 以前这里是「44px 静态首帧 + 一个 84 项的 key 下拉框」—— 挑边框变成了认编号。现在：
- * - **帧动画**预览（光效 / 流动感看首帧判断不了），下面一行别名、一行 key；
- * - 点整格开 `EntityPicker`（搜索 + 分组 chips + 大图标，与其他页面同一套选择器）；
- * - 没选时是虚线框 + 「点这里挑」，一眼能看出「这一格还空着」（棋盘每格必选，空着会被拦）。
+ * - **帧动画**预览（光效 / 流动感看首帧判断不了），下面一行就是 key；
+ * - 点整格开 `EntityPicker`（搜索 + 大图标，与其他页面同一套选择器）；
+ * - 没选时是虚线框 + 「点这里挑」，一眼能看出「这一格还空着」—— **空着是合法的**（#1621）：
+ *   表示这个组合不显示边框 / 背景，不再拦保存；选择器底栏有「清除」可以把已选的撤掉。
  *
- * key 不在清单里（清单页「从文件夹同步」把素材删了）时照实显示那个 key 并标黄 ——
+ * key 不在清单里（清单页把那条素材删了）时照实显示那个 key 并标黄 ——
  * 这时格子看着有值、客户端却会安静跳过，得让运营看见「该重挑」而不是装作没事。
  */
 function AppearanceCell({
@@ -510,6 +534,7 @@ function AppearanceCell({
   disabled,
   alt,
   onPick,
+  onClear,
 }: {
   value: string;
   options: EntityOption[];
@@ -520,6 +545,8 @@ function AppearanceCell({
   disabled: boolean;
   alt: string;
   onPick: (key: string) => void;
+  /** 清空这一格（#1621）：留空 = 这个组合不显示 */
+  onClear: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const option = options.find((row) => row.id === value);
@@ -530,7 +557,7 @@ function AppearanceCell({
       <button
         type="button"
         disabled={disabled}
-        title={value ? `${option?.label ?? value}（${value}）—— 点击换一个${noun}` : `点击挑一个${noun}`}
+        title={value ? `${option?.label ?? value}（${value}）—— 点击换一个${noun}，或在里面清除` : `点击挑一个${noun}（不挑也可以：这个组合不显示${noun}）`}
         onClick={() => setOpen(true)}
         className={`flex w-full flex-col items-center gap-1 rounded border p-1.5 transition disabled:cursor-not-allowed disabled:opacity-60 ${
           unknown
@@ -549,25 +576,22 @@ function AppearanceCell({
             style={{ width: 56, height: 56 }}
           />
         )}
-        <span className={`w-full truncate text-center text-[11px] ${value ? "text-ink-1" : "text-ink-5"}`}>
-          {option?.label ?? (value || `点这里挑${noun}`)}
+        <span className={`w-full truncate text-center font-mono text-[11px] ${value ? (unknown ? "text-warn-hi/90" : "text-ink-1") : "text-ink-5"}`}>
+          {value || "未选 · 不显示"}
         </span>
-        <span
-          className={`w-full truncate text-center font-mono text-[10px] ${unknown ? "text-warn-hi/90" : "text-ink-5"}`}
-        >
-          {unknown ? "清单里没有" : value || "未选"}
-        </span>
+        {unknown ? <span className="text-[10px] text-warn-hi/90">清单里没有</span> : null}
       </button>
       {open ? (
         <EntityPicker
           open
           title={`选择${noun}`}
-          hint={`点一项即选中。列表里的名字是清单条目上的「别名」，key 是客户端真正要的编号；清单与显示效果都在「${listPage}」页管理。`}
+          hint={`点一项即选中；底栏「清除」= 这一格不显示${noun}（这个品质不配${noun}是合法的）。列表里是素材 key（客户端真正要的编号），预览会动；清单与显示效果都在「${listPage}」页管理。`}
           options={options}
           current={value}
           imageSize={56}
-          emptyHint={`清单里还没有${noun} —— 先去「${listPage}」页添加，或在那里点「从文件夹同步」。`}
+          emptyHint={`清单里还没有${noun} —— 先去「${listPage}」页点「新增${noun}」加一条。`}
           onSelect={onPick}
+          onClear={onClear}
           onClose={() => setOpen(false)}
         />
       ) : null}

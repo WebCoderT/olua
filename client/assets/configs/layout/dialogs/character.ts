@@ -17,23 +17,20 @@ export const roleInfoDialogLayout = {
   // 内观（role_in_show：衣服 + 武器）作为原点包装节点直接挂在弹窗上原样全显；
   // #1089 的层级修复保留（内观最先挂，装备槽等兄弟画在它之上）。
   /**
-   * 六入口按钮的公共外观（稿 `.entries .btn`：76 宽、f12、ghost 档）
-   * 宽度取 84（= 稿的列宽），六个按钮等距排成一列，靠右缘留 3
+   * 三入口按钮的公共外观（稿 `.entries .btn`：76 宽、f12、ghost 档）
+   * 宽度取 84（= 稿的列宽），三个按钮等距排成一列，靠右缘留 3
    */
   entryButton: { size: new Size(84, 32), fontSize: T.fontSize.f12 },
   /**
-   * 六入口（最右一列，从上到下 = 属性 / 社交 / 时装 / 军衔 / 称号 / 战魂，与稿一致）
+   * 三入口（最右一列，从上到下 = 属性 / 社交 / 时装）
    *
-   * 六个按钮 32 高 + 8 间距 → 总高 232，纵向居中（中心 100 / 60 / 20 / -20 / -60 / -100）。
+   * #1512 按用户要求去掉军衔 / 称号 / 战魂三格（升级弹窗本身保留，NPC 入口见 configs/npcClicks）。
+   * 三个按钮 32 高 + 8 间距 → 总高 112，纵向居中（中心 40 / 0 / -40）。
    * 横坐标 285 → 占 x 243~327（面板半宽 330）；属性列右缘 244，**间距 1**，改列宽时两处一起看。
-   * 三个系统（军衔/称号/战魂）都走这里，不走 NPC（战魂使者 NPC 仍保留，见 configs/npc）。
    */
-  attrButton: { name: "role_attr_button", position: new Vec2(285, 100), text: "属 性" },
-  socialButton: { name: "role_social_button", position: new Vec2(285, 60), text: "社 交" },
-  fashionButton: { name: "role_fashion_button", position: new Vec2(285, 20), text: "时 装" },
-  rankButton: { name: "role_rank_button", position: new Vec2(285, -20), text: "军 衔" },
-  titleButton: { name: "role_title_button", position: new Vec2(285, -60), text: "称 号" },
-  soulButton: { name: "role_soul_button", position: new Vec2(285, -100), text: "战 魂" },
+  attrButton: { name: "role_attr_button", position: new Vec2(285, 40), text: "属 性" },
+  socialButton: { name: "role_social_button", position: new Vec2(285, 0), text: "社 交" },
+  fashionButton: { name: "role_fashion_button", position: new Vec2(285, -40), text: "时 装" },
   /**
    * 「自动穿戴」开关行（#1278）：衣服槽正下方
    *
@@ -47,6 +44,29 @@ export const roleInfoDialogLayout = {
    * 几何由面板尺寸算（见 dialogFootLayout），文案进 configs/texts
    */
   foot: dialogFootLayout(new Size(660, 520)),
+};
+
+/**
+ * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
+ *
+ * 与 `dialogFramePrefab` / `dialogFootPrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
+ *
+ * 组件引用（13 个装备槽分组、属性列表、三个入口）**不走名字查找**，而是 prefab 序列化的
+ * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处，以及两处纯结构标记。
+ */
+export const roleInfoDialogPrefab = {
+  nodes: {
+    /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
+    inShowSlot: "in_show_slot",
+    /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/页脚/占位；运行时整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
+    attributeTitle: "role_basic_attributes",
+    /** 属性行内的名称与数值（行节点名 = BattleAttributes 的 key，值是运行时快照） */
+    attributeName: "name",
+    attributeValue: "value",
+  },
 };
 
 /**
@@ -116,6 +136,30 @@ export const fashionDialogLayout = {
   /** 页脚（稿 18-fashion 的 .panel-foot） */
   foot: dialogFootLayout(new Size(600, 500), 250),
   footTexts: { left: "点卡片即穿脱 · 未拥有的看得到穿不了", right: "时装只改外观，不影响属性" },
+};
+
+//#endregion
+
+//#region 时装弹窗 prefab 节点契约（#1599 批 3b）
+
+/**
+ * 时装弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/FashionDialog.prefab`（`FashionBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；卡片是数据驱动的（20 套时装 + 拥有 / 穿戴状态），不在契约里。
+ * 页脚仍走 `openFrame` 的 `foot + footTexts`（`fashionDialogLayout` 自带）。
+ */
+export const fashionDialogPrefab = {
+  name: "FashionDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 两行四列卡片示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 顶部「当前穿戴」行（穿脱后只改这一处文案） */
+    currentLabel: "fashion_current",
+    /** 卡片滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "fashion_list",
+    content: "fashion_list_content",
+  },
 };
 
 //#endregion
@@ -320,6 +364,84 @@ export const skillShortcutSettingDialogLayout = {
     number: { fontSize: T.fontSize.f16, offsetY: 8, color: T.text[1] },
     label: { fontSize: T.fontSize.f10, offsetY: -14, color: T.text[3] },
     selected: { border: T.gold[2], number: T.gold[5], label: T.gold[4] },
+  },
+};
+
+//#endregion
+
+//#region 技能弹窗 prefab 节点契约（#1593 批 3a）
+
+/**
+ * 技能列表弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/SkillListDialog.prefab`（`SkillListBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 技能行是数据驱动的（`role.skills`），不在契约里。
+ */
+export const skillListDialogPrefab = {
+  name: "SkillListDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 页脚 + 三行技能行示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 技能点行（左标签 + 右数值）与行底分隔线 */
+    points: "skill_points",
+    pointsCaption: "skill_points_caption",
+    pointsValue: "skill_points_value",
+    pointsRule: "skill_points_rule",
+    /** 技能滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "skill_list_scroll",
+    content: "skill_list_content",
+  },
+};
+
+/**
+ * 技能快捷键设置弹窗**本体** prefab 的节点契约
+ *
+ * 键位卡固定五张（`initialShortcutKeys` 1..5），节点名 = `shortcut_key_option_<键位数字>`，
+ * 卡内两件 = `<卡名>_num`（数字）/ `<卡名>_skill`（绑定技能名）。
+ */
+export const skillShortcutSettingDialogPrefab = {
+  name: "SkillShortcutSettingDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    hint: "skill_shortcut_setting_dialog_hint",
+    /** 键位卡行（横向 Layout） */
+    options: "shortcut_key_options",
+  },
+  /** 五张键位卡的命名：`${prefix}${键位数字}`，卡内两件 = `<卡名>${numSuffix}` / `<卡名>${skillSuffix}` */
+  cards: { prefix: "shortcut_key_option_", numSuffix: "_num", skillSuffix: "_skill" },
+};
+
+/**
+ * 属性弹窗**本体** prefab 的节点契约（#1607 批 3d）
+ *
+ * 结构在 `ui/prefabs/dialogs/AttrAllocateDialog.prefab`（`AttrAllocateBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 总览 10 行与四维 4 行都是数据驱动的（`ATTR_POINT_KEYS` + 角色快照），只登记两个空容器。
+ */
+export const attrAllocateDialogPrefab = {
+  name: "AttrAllocateDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 两段行示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 剩余点数行（左标签 + 右数值）与行底分隔线 */
+    points: "attr_points",
+    pointsCaption: "attr_points_label",
+    pointsValue: "attr_points_value",
+    pointsRule: "attr_points_divider",
+    /** 战斗属性总览：段标题 + 分隔线 + 两列容器（10 行挂这里） */
+    overviewTitle: "attr_overview_title",
+    overviewRule: "attr_overview_divider",
+    overview: "attr_overview",
+    /** 四维加点：段标题 + 分隔线 + 行容器（4 行挂这里） */
+    allocTitle: "attr_alloc_title",
+    allocRule: "attr_alloc_divider",
+    rows: "attr_rows",
+    /** 底部说明条（分隔线 + 两条小字；不是 panel-foot 页脚） */
+    footRule: "attr_foot_divider",
+    footLeft: "attr_foot_left",
+    footRight: "attr_foot_right",
   },
 };
 

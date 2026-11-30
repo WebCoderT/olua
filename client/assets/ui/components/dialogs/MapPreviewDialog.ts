@@ -1,6 +1,5 @@
-import { EventMouse, EventTouch, Graphics, isValid, Node, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, maps } from "../../../configs/game-config";
-import { monsterLabelOf, monsterResource } from "../../../configs/game-config";
+import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
+import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
 import { mapPreviewImage, mapPreviewDialogLayout } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
@@ -9,32 +8,73 @@ import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
+import MapPreviewBody from "./MapPreviewBody";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
+import { pickTeleportMark, type TeleportMark } from "../../utils/map/teleportHit";
+import { useTeleport as useTeleportTarget } from "../../utils/map/teleportAction";
 import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, PointerButton } from "../../utils/input/Pointer";
+import { layoutNpcLabels, type NpcLabelPlacement } from "../../utils/layout/npcLabelLayout";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
+
+/** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
+const DRAG_THRESHOLD = 6;
 
 /**
  * 小地图弹窗（当前地图的整图预览）
  * 打开方式：点击右上角小地图的地图区域或「世界」入口按钮（见 components/hud/SmallMap，本类只负责弹窗本身）
- * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），整图铺满预览区；
+ * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），
+ * **按图片自身比例**等比缩放（contain）后居中放进内容区的最大框（#1490：铺满固定框会把图横拉竖压）;
+ * 本体的静态件（预览图 + 路线/点位/标记三层 + 提示行）来自 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
+ * （`MapPreviewBody` 组件，Game 场景注入），外壳与页脚复用 DialogFrame / DialogFoot 两份 prefab;
  * 点击按「预览区 ↔ 地图像素范围」的等比映射换算成世界坐标：
  * - 左键：委托 AutoBattle.requestMoveTo 自动寻路走过去（玩家手动移动即打断，到达/放弃有提示）
  * - 右键：落点吸附到最近可站立位置后直接传送（setWorldPositionByTransfer，与复活传送同一套入口）
  * 预览图上实时绘制角色黑点与全图怪物红点（颜色/半径口径沿用 configs/smallMap，刷新频率同 refreshInterval）；
  * 自动寻路期间还会画出路线指示线（角色 → A* 剩余路点 → 目标，与大地图、常驻小地图同一处路线，样式见 layout.route）
  * 另有**静态文字标记层**（开窗时按地图对象组一次性生成，几何见 layout.marker）：
- * - 每个 NPC 一个白点，白点上方紧挨着显示 NPC 名称
+ * - 每个 NPC 一个白点，白点**正上方**显示该 NPC 的真名（`npcs` 表 `label`，与世界场景头顶同一来源；
+ *   #1489 起不再统一叫「传送官」；#1506 起一个点一个名字、小字贴点上方，不做避让排版）
+ * - 每个传送点一个白点 + 正上方**绿色**名字（#1541 用户口径「绿的文字和白色的点」）：
+ *   点中它 = 用这扇门 —— 已走近（120px）直接换图，没走近先自动走过去、进圈再换；
+ *   落点取放置行的 `toX / toY`（见 `useTeleport`）
  * - 每个刷怪区中心显示该区怪物名称
+ *
+ * **缩放与拖拽（#1506）**：滚轮以指针为锚缩放（1~4 倍）、按住拖动平移，视口由 Mask 裁剪；
+ * 白点 / 红点 / 黑点 / 名字在屏幕上**尺寸恒定**（随 zoom 逆缩放），只有底图放大 ——
+ * 点距因此拉开，这就是「不用再为名字太密做排版」的根据。手势与点击判定的分工见 bindViewportInteraction。
+ *
  * 弹窗由 SmallMap 持有并驱动 update（内部按刷新间隔节流）；关闭按钮销毁节点，引用失效自动清理，可反复打开
  */
+/** 本体挂载结果：prefab 路径与降级路径都交同一份句柄（view 为空 = 降级，尺寸不按图比例算、也不支持缩放） */
+type BodyMount = {
+  view: MapPreviewBody | null;
+  /** 裁剪视口（预览图的父节点；点击/滚轮/拖拽都绑它） */
+  viewport: Node;
+  preview: Node;
+  route: Graphics;
+  dots: Graphics;
+  markers: Node;
+};
+
 export default class MapPreviewDialog {
   /** 弹窗节点（open 时创建，关闭后失效，重开重建） */
   private dialog: Node | null = null;
   /** 主角（角色黑点数据来源；右键传送的执行者） */
   private roleDisplay: RoleDisplay;
+  /** 本体组件（缩放/平移状态的持有者；prefab 未注入时为 null = 降级，不支持缩放） */
+  private body: MapPreviewBody | null = null;
   /** 预览图节点（贴图装载、点击换算的载体） */
   private preview: Node | null = null;
+  /** 静态标记层（NPC 白点/名称、传送点白点/绿字、刷怪区名称；预览区尺寸变了要按新尺寸重建） */
+  private markerLayer: Node | null = null;
+  /**
+   * 本图全部门的标记（预览图局部坐标 + 世界坐标 + 换图参数，#1541）
+   *
+   * 只在 `buildMarkers` 里重建（开窗 / 缩放 / 换尺寸都走它），点击命中直接查这份 ——
+   * 与画出来的白点同一份坐标，不会出现「看得见却点不中」。
+   */
+  private teleportMarks: TeleportMark[] = [];
   /** 点位绘制层（预览图的子节点，盖在图上） */
   private dotsGraphics: Graphics | null = null;
   /** 路线指示线绘制层（预览图的子节点；在点位层之下，自动寻路期间画） */
@@ -60,27 +100,81 @@ export default class MapPreviewDialog {
       GameUiHelper.createDialogFoot("map_preview_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
     );
     this.dialog = dialog;
-    // 预览区：整张地图的预览图（贴图异步装载；点击换算与点位层都以它为基准）
-    const preview = GameUiHelper.createImage(layout.preview.name, "", layout.preview.position, layout.preview.size);
-    dialog.addChild(preview);
-    this.preview = preview;
-    // 路线指示线层（预览图的子节点，在点位层之下：自动寻路期间画「角色 → 目标」的路线）
-    this.routeGraphics = GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.preview.size);
-    preview.addChild(this.routeGraphics.node);
-    // 点位绘制层（预览图的子节点：盖在图上，点击事件冒泡到预览节点统一处理）
-    this.dotsGraphics = GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.preview.size);
-    preview.addChild(this.dotsGraphics.node);
-    // 静态标记层（NPC 白点 + 名称、刷怪区怪物名称；盖在动态点之上，只随地图数据建一次）
-    const markerLayer = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), layout.preview.size);
-    preview.addChild(markerLayer);
+    // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
+    const mount = this.mountBody(dialog);
+    this.body = mount.view;
+    this.preview = mount.preview;
+    this.routeGraphics = mount.route;
+    this.dotsGraphics = mount.dots;
+    this.markerLayer = mount.markers;
     this.routeDrawn = false;
-    this.buildMarkers(markerLayer);
-    // 底部操作提示
-    dialog.addChild(GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, layout.hint.position, layout.hint.size, layout.hint.color));
+    this.buildMarkers(mount.markers);
     LayerManager.addDialogToUILayer(dialog);
-    // 装载预览图并绑定点击（图没就绪时弹窗也可正常打开/关闭）
-    this.loadPreviewImage(role ? role.onMap : "", preview);
-    this.bindPreviewClick(preview);
+    // 装载预览图：加载完按图比例定尺寸（层跟着走），再按新尺寸重建静态标记
+    this.loadPreviewImage(role ? role.onMap : "", mount);
+    this.bindViewportInteraction(mount.viewport);
+  }
+
+  /**
+   * 挂载弹窗本体（#1490）：优先实例化 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
+   *
+   * prefab 由 Game 场景静态注入（`Game.mapPreviewDialogPrefab` → `MapPreviewBody.setPrefab`）。
+   * 没注入、或 prefab 里七个 @property 引用有缺（改坏了）时退回工厂绘制 —— 与改造前表现一致，
+   * 不至于因为一份 prefab 没绑就让小地图弹窗打不开（外壳 DialogFrame 的抛错口径不适用于业务弹窗）。
+   *
+   * 缩放与拖拽只有 prefab 路径支持（`view` 非空）：降级路径连图比例都不算，再叠缩放没有意义。
+   */
+  private mountBody(dialog: Node): BodyMount {
+    const prefab = MapPreviewBody.getPrefab();
+    if (prefab) {
+      const body = instantiate(prefab);
+      dialog.addChild(body);
+      const view = body.getComponent(MapPreviewBody);
+      if (view && view.viewport && view.preview && view.routeLayer && view.dotsLayer && view.markerLayer) {
+        view.setHint(mapPreviewDialogLayout.hint.text);
+        // 裁剪视口：Mask 由代码补挂（prefab 只烘节点，不猜引擎的 Mask 枚举 —— 同 SmallMap）
+        view.ensureClip();
+        // 视图变了（缩放/平移/首次装图）：标记按新缩放重建、动态点位下一帧立即重绘
+        view.onViewChanged = () => this.onViewChanged();
+        return {
+          view,
+          viewport: view.viewport,
+          preview: view.preview,
+          route: view.routeLayer,
+          dots: view.dotsLayer,
+          markers: view.markerLayer,
+        };
+      }
+      console.warn("[map-preview] MapPreviewDialog.prefab 引用不全：请检查 MapPreviewBody 的七个 @property（#1490/#1506），本次按旧工厂降级绘制");
+      body.destroy();
+    } else {
+      console.warn("[map-preview] prefab 未注入：请确认 Game 场景的 mapPreviewDialogPrefab 字段已绑定（#1490），本次按旧工厂降级绘制");
+    }
+    return this.mountBodyFallback(dialog);
+  }
+
+  /** 旧工厂降级路径（prefab 不可用时）：铺满最大框、不按图比例缩放、不支持缩放拖拽 —— 与 #1490 之前的观感一致 */
+  private mountBodyFallback(dialog: Node): BodyMount {
+    const layout = mapPreviewDialogLayout;
+    // 视口仍然建（点击与绘制都绑它，坐标口径与 prefab 路径一致），只是图固定铺满、没有缩放。
+    // 直接用常驻小地图的视口工厂（自带 Mask，命名改成弹窗口径便于排查）
+    const viewport = GameUiHelper.createSmallMapMapView(layout.preview.position, layout.preview.maxSize);
+    viewport.name = `${layout.preview.name}_viewport`;
+    dialog.addChild(viewport);
+    const preview = GameUiHelper.createImage(layout.preview.name, "", new Vec2(), layout.preview.maxSize);
+    viewport.addChild(preview);
+    const route = GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.preview.maxSize);
+    preview.addChild(route.node);
+    const dots = GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.preview.maxSize);
+    preview.addChild(dots.node);
+    const markers = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), layout.preview.maxSize);
+    preview.addChild(markers);
+    // 提示行贴图底边内侧（降级路径不按比例缩图，图就是最大框，底边 = 中心 y - 半高）
+    const hintY = layout.preview.position.y - layout.preview.maxSize.height / 2 + layout.hint.inset;
+    dialog.addChild(
+      GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, new Vec2(0, hintY), layout.hint.size, layout.hint.color),
+    );
+    return { view: null, viewport, preview, route, dots, markers };
   }
 
   /** 每帧驱动（由 SmallMap.update 带动，内部按刷新间隔节流）：重绘预览图上的角色黑点与全图怪物红点 */
@@ -96,11 +190,13 @@ export default class MapPreviewDialog {
     // 世界坐标 -> 预览图本地坐标：地图像素范围等比映射到预览区，范围外夹到边缘
     const toPreview = this.createPreviewMapper(this.dotsGraphics.node);
     if (!toPreview) return;
-    const dots: SmallMapDot[] = [{ ...toPreview(rolePosition.x, rolePosition.y), color: smallMapConfig.roleDotColor, radius: smallMapConfig.roleDotRadius }];
+    // 点位半径按缩放逆缩放（#1506）：预览图被放大 zoom 倍，半径除以 zoom 后屏幕上仍是配置值
+    const zoom = this.currentZoom();
+    const dots: SmallMapDot[] = [{ ...toPreview(rolePosition.x, rolePosition.y), color: smallMapConfig.roleDotColor, radius: smallMapConfig.roleDotRadius / zoom }];
     MonsterManager.getMonsterMap().forEach((monster, node) => {
       if (!isValid(node) || monster.hp <= 0) return;
       const position = node.getWorldPosition();
-      dots.push({ ...toPreview(position.x, position.y), color: smallMapConfig.monsterDotColor, radius: smallMapConfig.monsterDotRadius });
+      dots.push({ ...toPreview(position.x, position.y), color: smallMapConfig.monsterDotColor, radius: smallMapConfig.monsterDotRadius / zoom });
     });
     GameUiHelper.drawSmallMapDots(this.dotsGraphics, dots);
     this.updateRoute(toPreview, rolePosition);
@@ -156,14 +252,21 @@ export default class MapPreviewDialog {
   }
 
   /**
-   * 生成预览图上的静态文字标记（开窗时一次性建好，随地图数据固定不变）
-   * - NPC：白点画在标记层的 Graphics 上，名称文字紧贴在白点正上方
+   * 生成预览图上的静态标记（开窗时 + 视图缩放变化时重建）
+   * - NPC：白点画在标记层的 Graphics 上，名称文字贴在白点**正上方**（一个点一个名字）
+   * - 传送点：同样一个白点 + 正上方名字，只是名字用**绿色**（#1541 用户口径「绿的文字和白色的点」）
    * - 刷怪区：区域中心显示该区怪物名称（怪物编号没有配置的跳过，与刷怪生成同一套判据）
    *
-   * 数据来源是**服务端快照**（`maps` 的 `npcs` / `spawnAreas`，#672 / #667）：后台把 NPC 挪个位置，
-   * 这张小地图上的白点跟着动；从 TMX 读则永远停在美术同学最后一次导出时的位置。
+   * 数据来源是**服务端快照**（`maps` 的 `npcs` / `teleports` / `spawnAreas`，#672 / #667 / #1502）：
+   * 后台把 NPC 或门挪个位置，这张小地图上的点跟着动；从 TMX 读则永远停在美术同学最后一次导出时的位置。
    * 坐标是世界坐标，`toPreview` 直接吃 —— 不再经过 `mapPointToWorld` 那次 y 取反。
-   * 坐标一律走 createPreviewMapper（与动态点同一口径），因此标记与红点/黑点位置永远对得上
+   * 坐标一律走 createPreviewMapper（与动态点同一口径），因此标记与红点/黑点位置永远对得上。
+   *
+   * **逆缩放（#1506）**：预览图被放大 zoom 倍，白点半径要除以 zoom、名称节点要 `scale = 1/zoom`，
+   * 屏幕上才是配置里那个大小 —— 放大地图只拉开点距，字不会跟着吹大（否则放大等于没放大）。
+   * 名称节点世界缩放正好抵消成 1，所以它的 fontSize 与 UITransform 直接用屏幕口径的配置值。
+   *
+   * 传送点的白点坐标同时存进 `teleportMarks`（点击命中查这份，#1541）—— 与画出来的是同一份坐标。
    */
   private buildMarkers(markerLayer: Node) {
     const map = AutoBattle.getMapNode();
@@ -173,44 +276,175 @@ export default class MapPreviewDialog {
     const config = maps.get(AutoBattle.getMapId());
     if (!config) return;
     const marker = mapPreviewDialogLayout.marker;
-    const npcDots: SmallMapDot[] = [];
-    // NPC 白点 + 名称（名称取 npcs 表的 label，表里没有的跳过 —— 与 MapObjectSpawner 的判据一致）
+    const zoom = this.currentZoom();
+    const dots: SmallMapDot[] = [];
+    /** 一个标记 = 白点 + 贴点正上方的名字（NPC 与传送点共用一套几何，只有颜色/字号不同） */
+    type MarkerItem = { key: string; label: string; x: number; y: number };
+    const npcMarkers: MarkerItem[] = [];
+    // NPC 白点 + 名称（#1489：每个 NPC 显示自己的真名，模板见 marker.npcLabelFormat ——
+    // `npcs.get` 只做存在性判据，表里没有的跳过，与 MapObjectSpawner 一致）
     config.npcs.forEach((point) => {
       const npc = npcs.get(point.npcId);
       if (!npc) return;
       const local = toPreview(point.x, point.y);
-      npcDots.push({ x: local.x, y: local.y, color: marker.npcDotColor, radius: marker.npcDotRadius });
-      const labelPosition = new Vec2(local.x, local.y + marker.npcDotRadius + marker.npcLabelGap + marker.labelSize.height / 2);
-      markerLayer.addChild(GameUiHelper.createText(`npc_name_${point.npcId}`, npc.label, marker.npcLabelFontSize, labelPosition, marker.labelSize, marker.npcLabelColor));
+      dots.push({ x: local.x, y: local.y, color: marker.npcDotColor, radius: marker.npcDotRadius / zoom });
+      npcMarkers.push({ key: `npc_name_${point.npcId}`, label: npc.label, x: local.x, y: local.y });
     });
-    GameUiHelper.drawSmallMapDots(markerLayer.addComponent(Graphics), npcDots);
+    // 传送点（#1541）：白点 + 绿色名称。`src` 为空的门**既不画也不进命中表** ——
+    // 与 MapObjectSpawner 同一判据（没有素材的门在世界上也不存在），看不见的门不该能被点中。
+    const teleportMarkers: MarkerItem[] = [];
+    this.teleportMarks = [];
+    config.teleports.forEach((point) => {
+      if (!point.src) return;
+      const local = toPreview(point.x, point.y);
+      dots.push({ x: local.x, y: local.y, color: marker.teleportDotColor, radius: marker.teleportDotRadius / zoom });
+      // 显示名空着就用配置里的兜底模板（带 id，运营一眼能认出「哪个空名字的门」）
+      const label = point.label || marker.teleportFallbackName.split("{id}").join(`${point.id}`);
+      teleportMarkers.push({ key: `teleport_name_${point.id}`, label, x: local.x, y: local.y });
+      this.teleportMarks.push({
+        id: point.id,
+        label,
+        wx: point.x,
+        wy: point.y,
+        x: local.x,
+        y: local.y,
+        toMapId: point.toMapId,
+        toX: point.toX,
+        toY: point.toY,
+      });
+    });
+    /**
+     * 画一批「白点正上方的名字」（NPC 与传送点共用）
+     *
+     * 定位（#1506）：一个点一个名字、居中贴白点正上方，**不做避让** —— 挤不挤交给缩放解决。
+     * 几何口径与单测共用一份纯函数，见 ui/utils/layout/npcLabelLayout.ts
+     */
+    const drawNames = (items: MarkerItem[], color: Color, fontSize: number) => {
+      const placements: NpcLabelPlacement[] = layoutNpcLabels(
+        items.map((item) => ({ x: item.x, y: item.y, label: item.label })),
+        marker.npcLabelFormat,
+        {
+          fontSize,
+          boxWidth: marker.labelSize.width,
+          boxHeight: marker.labelSize.height,
+          dotRadius: marker.npcDotRadius,
+          gap: marker.npcLabelGap,
+          outlineWidth: marker.npcLabelOutline.width,
+          zoom,
+        },
+      );
+      placements.forEach((placement, index) => {
+        const labelNode = GameUiHelper.createText(items[index].key, placement.text, fontSize, new Vec2(placement.x, placement.y), new Size(placement.width, placement.height), color);
+        // 逆缩放：父层被放大 zoom 倍，标签自己缩回 1/zoom → 屏幕上字号恒定
+        labelNode.setScale(1 / zoom, 1 / zoom, 1);
+        // 深色描边：彩字在任何底图（亮石板/暗地）上都读得清
+        const labelComp = labelNode.getComponent(Label)!;
+        labelComp.enableOutline = true;
+        labelComp.outlineWidth = marker.npcLabelOutline.width;
+        labelComp.outlineColor = marker.npcLabelOutline.color;
+        markerLayer.addChild(labelNode);
+      });
+    };
+    // 一次画完所有点：`drawSmallMapDots` 内部会 clear，分两次调会把 NPC 白点擦掉
+    GameUiHelper.drawSmallMapDots(markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics), dots);
+    drawNames(npcMarkers, marker.npcLabelColor, marker.npcLabelFontSize);
+    drawNames(teleportMarkers, marker.teleportLabelColor, marker.teleportLabelFontSize);
     // 刷怪区中心的怪物名称（#588：数值走运行时表，快照没到或缺行显示 key）
     config.spawnAreas.forEach((area, index) => {
       if (!monsterResource.has(area.monsterKey)) return;
       const local = toPreview(area.cx, area.cy);
-      markerLayer.addChild(
-        GameUiHelper.createText(`monster_area_name_${area.monsterKey}_${index}`, monsterLabelOf(area.monsterKey), marker.monsterLabelFontSize, local, marker.labelSize, marker.monsterLabelColor),
-      );
+      const areaLabel = GameUiHelper.createText(`monster_area_name_${area.monsterKey}_${index}`, monsterLabelOf(area.monsterKey), marker.monsterLabelFontSize, local, marker.labelSize, marker.monsterLabelColor);
+      areaLabel.setScale(1 / zoom, 1 / zoom, 1);
+      markerLayer.addChild(areaLabel);
     });
   }
 
-  /** 装载预览图（map/<id>/preview/spriteFrame；失败只提示，弹窗仍可正常使用） */
-  private loadPreviewImage(mapId: string, preview: Node) {
+  /**
+   * 装载预览图（`map/<资源目录>/preview/spriteFrame`；失败只提示，弹窗仍可正常使用）
+   *
+   * 资源目录取快照 `src`（`mapSrcOf`，#1401）：派生图的 id 不是目录名（id `00001` / 目录 `40`）。
+   *
+   * 加载完先让本体按**图片自身比例**定尺寸（`fitContain` 到最大框），再按新尺寸重建静态标记 ——
+   * 标记的坐标是「预览区局部坐标」，尺寸变了不重建就会错位。重建由 `applyFrame → resetView →
+   * onViewChanged` 串起来（applyFrame 内部复位缩放，视图变化回调统一重建），这里不再重复调。
+   */
+  private loadPreviewImage(mapId: string, mount: BodyMount) {
     if (!mapId) return;
-    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapId)}/spriteFrame`, SpriteFrame)
+    loadResourceAsync<SpriteFrame>(`${mapPreviewImage(mapSrcOf(mapId))}/spriteFrame`, SpriteFrame)
       .then((spriteFrame) => {
         // 弹窗可能已被关闭甚至重开过：预览图已不是当初发起加载的那个节点就不再贴图（严格模式判据：当帧销毁也拦得住）
-        if (this.preview !== preview || !isValid(preview, true)) return;
-        const sprite = preview.getComponent(Sprite);
+        if (this.preview !== mount.preview || !isValid(mount.preview, true)) return;
+        if (mount.view && isValid(mount.view.node, true)) {
+          mount.view.applyFrame(spriteFrame);
+          return;
+        }
+        const sprite = mount.preview.getComponent(Sprite);
         if (sprite) sprite.spriteFrame = spriteFrame;
       })
       .catch(() => GameUiHelper.createErrorTip("map_preview_load_error_tip"));
   }
 
-  /** 绑定预览图点击：左键寻路 / 右键传送（触屏环境没有右键，统一按左键寻路处理） */
-  private bindPreviewClick(preview: Node) {
+  /** 重建静态标记层（预览区尺寸 / 缩放变化后重算；旧标记与旧白点一并清掉） */
+  private rebuildMarkers(): void {
+    const layer = this.markerLayer;
+    if (!layer || !isValid(layer, true)) return;
+    layer.destroyAllChildren();
+    const graphics = layer.getComponent(Graphics);
+    if (graphics) graphics.clear();
+    // 先清命中表：`buildMarkers` 中途 return（地图还没就绪）时不至于留着上一次的坐标
+    this.teleportMarks = [];
+    this.buildMarkers(layer);
+  }
+
+  /** 当前缩放倍数（降级路径没有本体 → 恒 1，标记按原尺寸画） */
+  private currentZoom(): number {
+    const view = this.body;
+    return view && isValid(view.node, true) ? view.getZoom() : 1;
+  }
+
+  /**
+   * 视图（缩放/平移）变化：标记按新缩放重建（白点半径、名字尺寸都随 zoom 逆缩放），
+   * 动态点位的节流计时清零，下一帧立即重绘（点半径也随缩放变）。
+   */
+  private onViewChanged(): void {
+    this.rebuildMarkers();
+    this.lastRefreshAt = 0;
+  }
+
+  /**
+   * 绑定视口交互（#1506）：点击寻路 / 传送 + 滚轮缩放 + 拖拽平移
+   *
+   * 点击的优先级（#1541）：**先判传送点**（白点周围 12 屏幕像素内 = 点门，走近换图 / 走远先走过去），
+   * 没点中门才按点地处理（左键寻路、右键瞬移）。命中半径很小，门口那一圈地面照旧能寻路。
+   *
+   * 为什么点击从预览图改绑视口：放大后预览图溢出视口的部分被 Mask 裁掉，若命中还挂在 preview 上，
+   * 点标题栏/页脚的位置（视觉上没有图）也会落点；绑视口 + `toWorldPoint` 里「图外不响应」组合起来才准。
+   *
+   * 拖拽为什么走 touch 通道：鼠标环境引擎会把 MOUSE_* 模拟成 TOUCH_*（见 Pointer 的说明），
+   * 一套代码触屏与桌面都能用；而节点上注册 MOUSE_MOVE 会吞掉全局指针追踪（光标样式、按住走路
+   * 都会卡住，见 BagGridView 的长注释）。touch 通道还有「按下节点独占整段触摸」的语义，
+   * 拖到视口外松手也能正常收尾（引擎会改判成 TOUCH_CANCEL 派发，所以两个都收）。
+   */
+  private bindViewportInteraction(viewport: Node) {
+    /** 本次按压是否已算拖拽（超过阈值后置 true，直到下一次按下才清） */
+    let dragged = false;
+    /** 按下后累计的位移（判断阈值用；判过一次就不再累加） */
+    let pressed = false;
+    let accX = 0;
+    let accY = 0;
     const handleClick = (button: PointerButton, screenPoint: Vec2) => {
-      const worldPoint = this.toWorldPoint(preview, screenPoint);
+      // 本次按压是拖拽：抬起只是收尾，不当点击（否则拖完地图就顺带寻路/传送一次）
+      if (dragged) return;
+      // 点中传送点：门优先于寻路（#1541）。只有左键走门的逻辑 —— 右键在既有口径里是
+      // 「地图内原地瞬移」，把它的语义改成换图会让「右键点门口飞过去」变成换地图。
+      if (button === "left") {
+        const mark = this.pickTeleportAt(screenPoint);
+        if (mark) {
+          this.useTeleport(mark);
+          return;
+        }
+      }
+      const worldPoint = this.toWorldPoint(screenPoint);
       if (!worldPoint) return;
       if (button === "left") {
         if (!AutoBattle.requestMoveTo(worldPoint)) GameUiHelper.createTip("map_move_refuse_tip");
@@ -218,42 +452,149 @@ export default class MapPreviewDialog {
       }
       this.teleportTo(worldPoint);
     };
+    viewport.on(
+      Node.EventType.TOUCH_START,
+      () => {
+        pressed = true;
+        dragged = false;
+        accX = 0;
+        accY = 0;
+      },
+      this,
+    );
+    viewport.on(
+      Node.EventType.TOUCH_MOVE,
+      (event: EventTouch) => {
+        if (!pressed) return;
+        const delta = event.getUIDelta();
+        if (!dragged) {
+          accX += delta.x;
+          accY += delta.y;
+          // 阈值内的抖动仍按点击处理（点一下地图不该让视图偏几像素）
+          if (Math.sqrt(accX * accX + accY * accY) < DRAG_THRESHOLD) return;
+          dragged = true;
+        }
+        const view = this.body;
+        if (!view || !isValid(view.node, true)) return;
+        view.panBy(delta.x, delta.y);
+        event.propagationStopped = true;
+      },
+      this,
+    );
+    const endPress = () => {
+      pressed = false;
+    };
+    viewport.on(Node.EventType.TOUCH_END, endPress, this);
+    viewport.on(Node.EventType.TOUCH_CANCEL, endPress, this);
     if (HAS_MOUSE) {
       // PC 只监听鼠标并按左右键区分（引擎会把鼠标事件模拟成 touch，同一节点两套都监听会重复触发）；
-      // 走 bindMousePress：按下起点在预览图上才响应这次抬起，抬起的结束一律交还世界侧收尾（见 utils/input/Pointer）
+      // 走 bindMousePress：按下起点在视口内才响应这次抬起，抬起的结束一律交还世界侧收尾（见 utils/input/Pointer）
       bindMousePress(
-        preview,
+        viewport,
         (event: EventMouse) => {
           const button = getPointerButton(event);
           if (button) handleClick(button, getHitScreenPoint(event));
         },
         this,
       );
+      viewport.on(Node.EventType.MOUSE_WHEEL, (event: EventMouse) => this.onWheel(event, viewport), this);
       return;
     }
-    preview.on(Node.EventType.TOUCH_END, (event: EventTouch) => handleClick("left", event.getLocation()), this);
+    viewport.on(Node.EventType.TOUCH_END, (event: EventTouch) => handleClick("left", event.getLocation()), this);
+  }
+
+  /** 滚轮：以指针位置为锚缩放（向上滚放大）；滚轮事件不再传给上层 */
+  private onWheel(event: EventMouse, viewport: Node): void {
+    const view = this.body;
+    if (!view || !isValid(view.node, true)) return;
+    const scroll = event.getScrollY();
+    if (!scroll) return;
+    const anchor = this.toViewportPoint(viewport, getHitScreenPoint(event));
+    if (!anchor) return;
+    view.zoomAt(anchor, scroll > 0 ? 1 + view.zoomStep : 1 / (1 + view.zoomStep));
+    event.propagationStopped = true;
+  }
+
+  /** 屏幕坐标 -> 视口局部坐标（以视口中心为原点；滚轮缩放的锚点用） */
+  private toViewportPoint(viewport: Node, screenPoint: Vec2): Vec2 | null {
+    const camera = LayerManager.camera;
+    const transform = viewport.getComponent(UITransform);
+    if (!camera || !isValid(camera.node) || !transform) return null;
+    const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
+    const local = transform.convertToNodeSpaceAR(worldPoint, new Vec3());
+    return new Vec2(local.x, local.y);
   }
 
   /**
-   * 预览图上的屏幕点击点 -> 地图世界坐标
-   * 链路：屏幕坐标（主相机 screenToWorld）-> 世界坐标 -> 相对预览图中心的比例 -> 映射到地图像素范围。
-   * 本工程的 UI 层容器被主相机直接对齐到主角（LayerManager.move），UI 节点的世界坐标与世界在同一坐标系且无缩放，
-   * 因此可以直接用「比例 × 地图像素范围」换算，不需要经过 UI 相机
+   * 屏幕点 -> 预览图局部坐标（锚点中心）
+   *
+   * 本工程的 UI 层容器被主相机直接对齐到主角（LayerManager.move），UI 节点的世界坐标与
+   * 世界在同一坐标系，所以先 `screenToWorld` 再 `convertToNodeSpaceAR`（自带缩放/平移）。
+   * 点击寻路与传送点命中（#1541）共用这一处换算 —— 两处各写一份迟早会出现「点得中白点、
+   * 落点却偏一格」。
    */
-  private toWorldPoint(preview: Node, screenPoint: Vec2): Vec2 | null {
+  private toPreviewPoint(screenPoint: Vec2): Vec2 | null {
     const camera = LayerManager.camera;
-    const map = AutoBattle.getMapNode();
-    const transform = preview.getComponent(UITransform);
-    if (!camera || !isValid(camera.node) || !map || !transform) return null;
+    const transform = this.preview ? this.preview.getComponent(UITransform) : null;
+    if (!camera || !isValid(camera.node) || !transform) return null;
     const worldPoint = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
-    const center = preview.getWorldPosition();
+    const local = transform.convertToNodeSpaceAR(worldPoint, new Vec3());
+    return new Vec2(local.x, local.y);
+  }
+
+  /**
+   * 屏幕点击点 -> 地图世界坐标
+   * 链路：屏幕坐标 -> 预览图局部坐标（`toPreviewPoint`，自带缩放/平移，放大后落点依然准）
+   * -> 相对图心的比例 -> 映射到地图像素范围。
+   *
+   * **落在图外返回 null**（不响应）：放大后图溢出视口被 Mask 裁掉的那部分、以及图比视口窄时
+   * 两侧的空白，都不该把玩家传到地图边缘去（#1506 之前是夹到 0~1 取边界落点）。
+   */
+  private toWorldPoint(screenPoint: Vec2): Vec2 | null {
+    const map = AutoBattle.getMapNode();
+    const preview = this.preview;
+    const transform = preview ? preview.getComponent(UITransform) : null;
+    if (!map || !transform) return null;
+    const local = this.toPreviewPoint(screenPoint);
+    if (!local) return null;
     const size = transform.contentSize;
     if (size.width <= 0 || size.height <= 0) return null;
-    // 点击点相对预览图中心的比例（点在预览图边缘外时夹到 0~1，取边界落点）
-    const ratioX = Math.min(1, Math.max(0, (worldPoint.x - center.x) / size.width + 0.5));
-    const ratioY = Math.min(1, Math.max(0, (worldPoint.y - center.y) / size.height + 0.5));
+    const ratioX = local.x / size.width + 0.5;
+    const ratioY = local.y / size.height + 0.5;
+    if (ratioX < 0 || ratioX > 1 || ratioY < 0 || ratioY > 1) return null;
     const bounds = getMapWorldRect(map);
     return new Vec2(bounds.x + ratioX * bounds.width, bounds.y + ratioY * bounds.height);
+  }
+
+  /**
+   * 屏幕点命中的传送点（没点中 / 点在图外 → null，#1541）
+   *
+   * 命中判定在 `ui/utils/map/teleportHit.ts`（纯函数，单测直接跑）：只认「白点周围
+   * `teleportHitRadius` 个屏幕像素」这一小圈 —— 门口的地面照旧可以点地寻路。
+   */
+  private pickTeleportAt(screenPoint: Vec2): TeleportMark | null {
+    if (this.teleportMarks.length === 0) return null;
+    const local = this.toPreviewPoint(screenPoint);
+    if (!local) return null;
+    return pickTeleportMark(this.teleportMarks, local.x, local.y, mapPreviewDialogLayout.marker.teleportHitRadius, this.currentZoom());
+  }
+
+  /**
+   * 用一扇门（#1541）：走近了**直接换图**，没走近就走过去、进入范围再换
+   *
+   * 「走近」的口径与 NPC 点击交互同一套（`AutoBattle.requestMoveToNear`）：门有与 NPC 相同的挡位
+   * （#1545），寻路会把目标格吸附到门边可走格，角色贴到盒子边上就进圈 ——
+   * 玩家在小地图上点它多半就是「想用这扇门」，让他先跑过去再点一次没有意义：
+   * 点一下自动走，进圈即换图（静默，不弹「已到达目的地」）。
+   *
+   * 具体行为在 `ui/utils/map/teleportAction.ts`（#1552 起世界场景点门也走这一份）：
+   * 落点用放置行的 `toX / toY`，由 `MapTransition.changeOnMap` 记成待落点、`GameMap` 进图取 ——
+   * 位置只有客户端这一处写，不让两端各写一份（`docs/19` §9.13 的重开条件）。
+   */
+  private useTeleport(mark: TeleportMark) {
+    const result = useTeleportTarget(mark, mapPreviewDialogLayout.marker.teleportNearRadius);
+    // 受理不了（主角未就绪 / 死亡）才提示，与右键传送同口径；走到门口触发是静默的
+    if (result === "refused" && this.roleDisplay.isDead()) GameUiHelper.createTip("map_teleport_dead_tip");
   }
 
   /** 右键传送：落点吸附到最近可站立位置后直接飞过去（与复活传送同一套入口），并停掉正在进行的自动移动 */

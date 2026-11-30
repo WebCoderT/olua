@@ -10,6 +10,8 @@
  * 客户端加一件装备 / 一个技能，选择器自动多一条。
  */
 
+import { useSyncExternalStore } from "react";
+import { mapSummary } from "../../api/mapCatalog";
 import {
   drugIcon,
   drugIds,
@@ -27,6 +29,7 @@ import {
   fashionIcon,
   fashionIds,
   fashionText,
+  gameDataVersion,
   itemDescription,
   itemIcon,
   itemIds,
@@ -60,6 +63,7 @@ import {
   slotLabel,
   soulMeta,
   soulText,
+  subscribeGameData,
   titleMeta,
   titleText,
 } from "../../api";
@@ -267,7 +271,9 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
       return icon ? { icon } : {};
     }
     case "map": {
-      const preview = mapPreview(id);
+      // 预览图目录取名录里的资源路径（#1493）：派生图 id 不是目录名（id 00001 / 目录 40）。
+      // 名录还没拉到时回落裸 id —— 出厂图 id 与目录同名，显示不受影响
+      const preview = mapPreview(mapSummary(id)?.src || id);
       return preview ? { icon: preview, ext: "jpg" } : {};
     }
     case "monster": {
@@ -331,7 +337,17 @@ function optionOf(kind: EntityKind, id: string, group: string): EntityOption {
  */
 const optionCache = new Map<EntityKind, EntityOption[]>();
 
+/** 上次建缓存时的字典版本（#1376） */
+let cacheVersion = -1;
+
 export function entityOptions(kind: EntityKind): EntityOption[] {
+  // 字典落地会 bump 版本（gameData.index）——数据没到时建出的缓存（往往是**空清单**）
+  // 必须作废重算，否则数据到了下拉还是空的（#1376 地图 NPC 下拉空清单就是这个）
+  const version = gameDataVersion();
+  if (version !== cacheVersion) {
+    optionCache.clear();
+    cacheVersion = version;
+  }
   const cached = optionCache.get(kind);
   if (cached) return cached;
 
@@ -398,6 +414,17 @@ export function entityOptions(kind: EntityKind): EntityOption[] {
   return options;
 }
 
+/**
+ * React 侧取候选清单（#1376）：订阅字典版本，数据落地即重算
+ *
+ * 组件里用 `useMemo(() => entityOptions(kind), [])` 会把**数据没到时**算出的空清单
+ * 锁死在组件生命周期里（Layout 重渲也不会重算）——统一走这里，版本变了自动换新清单。
+ */
+export function useEntityOptions(kind: EntityKind): EntityOption[] {
+  useSyncExternalStore(subscribeGameData, gameDataVersion);
+  return entityOptions(kind);
+}
+
 /** 按分组过滤（`null` = 全部组）；组名按清单里首次出现的顺序返回 */
 export function groupNames(options: EntityOption[]): string[] {
   const seen: string[] = [];
@@ -414,14 +441,30 @@ export function groupNames(options: EntityOption[]): string[] {
  * 判据用 `equipmentBaseId`（基础件返回自身，变体返回它的基础件，非装备返回空）。
  */
 let dropItemCache: EntityOption[] | null = null;
+/** 上次建缓存时的字典版本（#1555：与 `entityOptions` 同一口径，字典落地要作废重建） */
+let dropItemCacheVersion = -1;
 
 export function dropItemOptions(): EntityOption[] {
-  if (dropItemCache) return dropItemCache;
+  // 字典没到时算出的清单往往是**空的**，不能让它留到字典落地之后（#1555）
+  const version = gameDataVersion();
+  if (dropItemCache && version === dropItemCacheVersion) return dropItemCache;
   dropItemCache = entityOptions("item").filter((option) => {
     const base = equipmentBaseId(option.id);
     return !base || base === option.id;
   });
+  dropItemCacheVersion = version;
   return dropItemCache;
+}
+
+/**
+ * React 侧取掉落候选（#1555）：订阅字典版本，落地即重算
+ *
+ * 与 `useEntityOptions` 同一条理由 —— 组件里 `useMemo(() => dropItemOptions(), [])`
+ * 会把首渲时的空清单锁死，字典到了下拉还是空的。
+ */
+export function useDropItemOptions(): EntityOption[] {
+  useSyncExternalStore(subscribeGameData, gameDataVersion);
+  return dropItemOptions();
 }
 
 /** 关键字 + 分组过滤（关键字对 id / 名字 / 副标题都匹配） */
@@ -445,34 +488,28 @@ const APPEARANCE_RES_DIR: Record<AppearanceKind, string> = {
   background: "effect/background",
 };
 
-/** 没有分组的条目落到这一组：分组 chips 里永远有它，不会出现「选了全部却少几条」 */
-export const APPEARANCE_NO_GROUP = "未分组";
-
 /**
  * 边框 / 背景清单 → 可视化选择器的候选
  *
  * 与「实体目录」里其他 kind 的区别：那些是**游戏数据表**（名字 / 图标由 id 查出来），
  * 这里的候选是**运营自己维护的素材清单**（`border_items` / `background_items`），
- * 别名与分组本来就是管理端属性 —— 正好直接当选择器里的 label / group 用。
+ * 没有游戏数据可查 —— 候选就是清单里的 key 本身（#1619 起不再有别名 / 分组）。
  *
  * - `id` = key（要落到库里的就是它，客户端只认这个）；
- * - `label` = 别名（没起别名就退回 key，让人能一眼看出「这条还没取名」）；
- * - `note` = key · 分组（有别名时 key 必须在，不然挑中后不知道存的是什么）；
+ * - `label` = key（素材文件名就是运营认的东西，如 border-30135）；
+ * - `group` 给空串：分组 chips 只在「多于一组」时出现，空串正好让选择器不显示分组栏；
  * - `image.animate` = 逐帧播放：边框光效 / 背景动画看首帧判断不了。
  */
 export function appearanceOptions(kind: AppearanceKind, items: AppearanceItem[]): EntityOption[] {
   return items.map((item) => {
     const key = item.key.trim();
-    const name = (item.name ?? "").trim();
-    const group = (item.group ?? "").trim();
-    const note = name ? [key, group].filter(Boolean).join(" · ") : group ? `${group} · 未起别名` : "未起别名";
     return {
       id: key,
-      label: name || key,
-      note: brief(note),
-      group: group || APPEARANCE_NO_GROUP,
+      label: key,
+      note: "",
+      group: "",
       image: { frame: `${APPEARANCE_RES_DIR[kind]}/${key}`, animate: true },
-      search: `${key} ${name} ${group}`.toLowerCase(),
+      search: key.toLowerCase(),
     };
   });
 }

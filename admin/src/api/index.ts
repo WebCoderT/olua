@@ -35,6 +35,8 @@ export {
   drugsApi,
   moneyItemsApi,
   levelScrollsApi,
+  teleportsApi,
+  worldMapApi,
   itemsApi,
   monstersApi,
   npcsApi,
@@ -118,6 +120,7 @@ export {
   ensureGameData,
   gameDataLoaded,
   gameDataVersion,
+  refreshGameData,
   subscribeGameData,
   drugIcon,
   drugIds,
@@ -148,6 +151,7 @@ export {
   levelScrollRange,
   levelScrollText,
   mapPreview,
+  mapPreviewDir,
   maxStackOf,
   moneyItemAmount,
   moneyItemIcon,
@@ -183,4 +187,4 @@ export {
 } from "./gameData";
 export type { GrowthStepMeta, MonsterInfo, NpcInfo } from "./gameData";
 // 地图名录（#573）：名字只在服务端，这里只是「拉一次 + 进程内缓存」的读口
-export { ensureMapCatalog, mapCatalogLoaded, mapCatalogVersion, mapIds, mapText, refreshMapCatalog, subscribeMapCatalog } from "./mapCatalog";
+export { ensureMapCatalog, mapCatalogLoaded, mapCatalogReady, mapCatalogVersion, mapIds, mapSummary, mapText, refreshMapCatalog, subscribeMapCatalog } from "./mapCatalog";

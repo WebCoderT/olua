@@ -17,11 +17,11 @@ export interface MonsterListOptions {
 }
 
 /**
- * 怪物基础数据访问（#258）
+ * 怪物基础数据访问（#258 / #1522）
  *
- * 与称号 / 战魂 / 军衔 / 装备基础件同一取向：**没有 insert / remove 的对外语义** ——
- * 行只能来自启动 seed（`seedRow`，INSERT OR IGNORE 幂等），后台接口不提供创建与删除
- * （怪物 key 被地图刷怪点 / 掉落表 / 技能引用，id 清单固定）。
+ * 行有两个来源：出厂 seed（`seedRow`，INSERT OR IGNORE 幂等）与运营在管理端新建
+ * （`insert`，key 由 `nextNumericId` 续号）。删除见 `remove`，引用校验在 service ——
+ * 仓储只做「删这一行」，不判断刷怪区 / 任务 / 世界实例还指不指着它。
  *
  * 除管理端读写外，**世界权威（播种）与战斗结算也直读本表** —— 改数值即时生效，
  * 不经任何内存缓存（两进程共享同一个 SQLite 文件，读到的总是最新已提交值）。
@@ -119,6 +119,69 @@ export class MonsterRepository {
 
   findByKey(id: string): MonsterRow | undefined {
     return this.db.get<MonsterRow>("SELECT * FROM monsters WHERE id = ?", [id]);
+  }
+
+  /**
+   * 下一个可用的数字 key（#1522：新建怪物自动续号）
+   *
+   * 只按**纯数字 id** 算最大值（`GLOB '[0-9]*'` 排除以后可能出现的语义化 key ——
+   * CAST('boss' AS INTEGER) 是 0，混进来会把号段压回 1）。库为空时返回 1。
+   *
+   * 算号与插行必须在同一个事务里（service 负责）：SQLite 单写者，包住就不会撞主键。
+   */
+  nextNumericId(): string {
+    const max = this.db.count(
+      "SELECT COALESCE(MAX(CAST(id AS INTEGER)), 0) AS maxId FROM monsters WHERE id GLOB '[0-9]*'",
+    );
+    return String(max + 1);
+  }
+
+  /** 新建一行（#1522）。主键冲突会直接抛 —— 调用方在同一事务里刚算过号，走到这里说明有并发写 */
+  insert(row: MonsterRow): void {
+    this.db.run(
+      `INSERT INTO monsters
+        (id, label, tier, level, max_hp,
+         physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
+         taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id,
+        row.label,
+        row.tier,
+        row.level,
+        row.max_hp,
+        row.physical_attack_min,
+        row.physical_attack_max,
+        row.magic_attack_min,
+        row.magic_attack_max,
+        row.taoist_attack_min,
+        row.taoist_attack_max,
+        row.physical_defense_min,
+        row.physical_defense_max,
+        row.magic_defense_min,
+        row.magic_defense_max,
+        row.taoist_defense_min,
+        row.taoist_defense_max,
+        row.updated_at,
+      ],
+    );
+  }
+
+  /** 删一行（#1522）。返回影响行数 —— 0 表示 key 不存在 */
+  remove(id: string): { changes: number } {
+    return this.db.execute("DELETE FROM monsters WHERE id = ?", [id]);
+  }
+
+  /**
+   * 事务透传（#1522）：新建怪物要「算号 + 插 monsters + 插 monster_presentation」一次成功，
+   * 删除怪物要「清三张附属表 + 删主行」一次成功。
+   *
+   * 放在仓储上而不是让 service 注入 `DatabaseService`：与商城扣款 / 帮会写库同一做法
+   * （`MallRepository.transaction()`），业务 service 不直接摸数据库句柄。可重入。
+   */
+  transaction<T>(work: () => T): T {
+    return this.db.transaction(work);
   }
 
   /**

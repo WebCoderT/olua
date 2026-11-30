@@ -87,7 +87,3 @@ export const UI_EFFECT_DEFAULTS: Record<UiEffectKey, UiEffectDefault> = {
   "light-6": { offsetX: 0, offsetY: 0, scaleX: 1, scaleY: 1, rotate: 0, durationMs: 1500, enabled: true },
 };
 
-/** 有出厂值的 key（seed 用） */
-export function uiEffectDefaultOf(key: string): UiEffectDefault | null {
-  return (UI_EFFECT_DEFAULTS as Record<string, UiEffectDefault | undefined>)[key] ?? null;
-}

@@ -8,23 +8,20 @@
  * 那时三端共用的数据是 `server/src/shared/game-data.generated.ts` —— 从客户端 configs
  * 扫描出来的快照。于是必须有守卫盯着「改了客户端配置、忘了重新生成」。
  *
- * #655 删掉了整条生成链：**数据只在库里，仓库里那份是 `server/data/config-sync.sql`**。
+ * #655 删掉了整条生成链：**数据只在库里**（#1520 起仓库里连快照都不存）。
  * 文件名还叫 shared-data（三端共用的这份数据），守的东西换成了四条：
  *
- *   1. **快照完整性**：文件在、是本工具生成的、表清单与 `config-tables.cjs` 完全一致、
- *      每张配置表都有行。少一张表 = 别人 `config-import` 之后那张表整张空掉，
- *      而界面上只表现为「这一页什么都没有」。
- *   2. **枚举仍然只有一份**：职业 / 性别 / 装备部位 / 引导位与事件 / 怪物定位这几个
+ *   1. **枚举仍然只有一份**：职业 / 性别 / 装备部位 / 引导位与事件 / 怪物定位这几个
  *      **枚举**（加一个值就要改代码的那类）手写在 `common/constants/game-enums.ts`，
  *      客户端 `assets/types/*` 各有一份**同名同值**的声明 —— 这里逐值比对。
  *      「两份声明」没法消掉（一端 TS 编译、一端 Cocos 编译），所以至少要机械对齐。
- *   3. **不许把枚举抄进业务代码**：把 `["1","2","3","4"]` 或 `"1": "战士"` 这类东西写进
+ *   2. **不许把枚举抄进业务代码**：把 `["1","2","3","4"]` 或 `"1": "战士"` 这类东西写进
  *      页面 / DTO / 配置表，是「第二份数据」最常见的复活方式（#122 就是这么来的）。
  *      判据要精确（只认那几组已知键），宁可漏也不许误报 —— 误报的守卫活不过一个季度。
- *   4. **跨端常量**：实时通道关闭码（#111）与组队等级门槛（#497）两端各有一份，
+ *   3. **跨端常量**：实时通道关闭码（#111）与组队等级门槛（#497）两端各有一份，
  *      对不上不会报错，只会让行为悄悄变错（把 4000 当成普通掉线去抢连 = 两个客户端互相踢）。
  *
- * 不查什么：库与快照是否同步（那是 `make config-check` 的活，要连库）；
+ * 不查什么：库里的配置是否完整（那由管理端导出/导入与运营自查负责）；
  * 客户端 configs 自身的完整性（那是 `audit-equip-align-catalog` 与客户端单测的活）。
  *
  * 用法：node tools/audit-shared-data.cjs
@@ -34,8 +31,6 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const { CONFIG_TABLES, FORMAT_TAG, TABLES_LINE_PREFIX } = require("../server/scripts/lib/config-tables.cjs");
-const { readRows, readSnapshotText } = require("./lib/snapshot-sql.cjs");
 
 /**
  * 允许在配置快照里一行都没有的表（空 = 一张图都没单独配过规则，语义就是「全默认」）
@@ -48,7 +43,10 @@ const { readRows, readSnapshotText } = require("./lib/snapshot-sql.cjs");
 // 「每张图都插一行」反而会把「调过」与「没调过」在库里弄得一样。
 // `quests` / `map_spawn_areas`（#1177 全清）出厂就是空的：任务线与刷怪区由运营在管理端
 // 重建，快照带出厂环带反而会在空库自启时把清掉的布局原样灌回来。
-const EMPTY_ALLOWED = new Set(["map_rules", "quests", "map_spawn_areas"]);
+// `world_map_nodes` / `world_map_edges`（#1470）**设计上就是空**：世界地图画布是运营
+// 在管理端编辑器里画出来的 —— 没画 = 客户端弹窗一块空画布（拍板口径），出厂预置摆位
+// 反而会把一套不属于新服的世界灌回去。
+const EMPTY_ALLOWED = new Set(["map_rules", "quests", "map_spawn_areas", "world_map_nodes", "world_map_edges"]);
 
 const ROOT = path.resolve(__dirname, "..");
 const SERVER_SRC = path.join(ROOT, "server", "src");
@@ -86,72 +84,6 @@ function read(file, label) {
 function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 }
-
-//#region 1. 快照完整性
-
-function checkSnapshot() {
-  const text = readSnapshotText();
-  if (!text) {
-    fail("server/data/config-sync.sql 不存在 —— 出厂数据没了，空库启动会直接没有配置（跑一次 make config-export）");
-    return;
-  }
-  if (!text.includes(FORMAT_TAG)) {
-    fail(`快照缺少格式标记（${FORMAT_TAG}）—— 这不是 make config-export 的产物`);
-    return;
-  }
-
-  const header = text.split("\n", 12);
-  const tablesLine = header.find((line) => line.startsWith(TABLES_LINE_PREFIX));
-  const declared = tablesLine ? tablesLine.slice(TABLES_LINE_PREFIX.length).split(",").filter(Boolean) : [];
-  const declaredSet = new Set(declared);
-  const expectedSet = new Set(CONFIG_TABLES);
-  const missing = CONFIG_TABLES.filter((name) => !declaredSet.has(name));
-  const extra = declared.filter((name) => !expectedSet.has(name));
-  if (missing.length || extra.length) {
-    fail(
-      `快照的表清单与 config-tables.cjs 不一致：${[
-        missing.length ? `缺 ${missing.join(", ")}` : "",
-        extra.length ? `多 ${extra.join(", ")}` : "",
-      ]
-        .filter(Boolean)
-        .join("；")}\n  说明这份快照是旧版本导出的（中间加 / 删过配置表）—— 重新 make config-export。`,
-    );
-  }
-
-  // 逐表数行：空表几乎一定是导出前就空着（或表名写错），消费方拿到的是「一页空白」
-  const countsLine = header.find((line) => line.startsWith("-- counts: ")) ?? "";
-  const declaredCounts = new Map(
-    countsLine
-      .slice("-- counts: ".length)
-      .split(",")
-      .filter(Boolean)
-      .map((pair) => [pair.split("=")[0], Number(pair.split("=")[1])]),
-  );
-  const empty = [];
-  let total = 0;
-  for (const table of CONFIG_TABLES) {
-    const rows = readRows(text, table).length;
-    total += rows;
-    // `map_rules`（#809）**允许整张空**，而且是常态：这张表的语义是「一行不存在 = 全默认」，
-    // 绝大多数图不单独配规则。空快照导过去不会让界面空白，只会让那张图的规则回到出厂值 ——
-    // 「每张图都插一行」反而会把「调过」与「没调过」在库里弄得一样。
-    if (rows === 0 && !EMPTY_ALLOWED.has(table)) empty.push(table);
-    const declaredCount = declaredCounts.get(table);
-    if (declaredCount !== undefined && declaredCount !== rows) {
-      fail(`快照头部写的 ${table}=${declaredCount} 与实际行数 ${rows} 不符 —— 文件被手工改过？重新导出`);
-    }
-  }
-  if (empty.length > 0) {
-    fail(
-      `这些配置表在快照里一行都没有：${empty.join(", ")}\n` +
-        `  空表 = 别人 config-import 之后那张表整张空掉，而界面上只表现为「这一页什么都没有」。`,
-    );
-  }
-
-  console.log(`  快照：${CONFIG_TABLES.length} 张配置表 / ${total} 行`);
-}
-
-//#endregion
 
 //#region 2. 枚举逐值比对
 
@@ -409,7 +341,6 @@ function checkPartyMinLevel() {
 //#endregion
 
 console.log("检查数据权威与跨端约定…");
-checkSnapshot();
 checkEnums();
 checkNoCopies();
 checkRealtimeClose();
@@ -417,7 +348,7 @@ checkPartyMinLevel();
 
 if (problems.length === 0) {
   console.log(
-    "✓ 配置快照完整（表齐、每张非空、行数与头部一致）、枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐",
+    "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐",
   );
   process.exit(0);
 }

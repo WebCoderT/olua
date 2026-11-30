@@ -120,7 +120,7 @@ admin/src/api/{routes,models,endpoints}.ts
 
 - `configs/monsterDrops.ts` ← `client/tools/gen-monster-drops.cjs`（掉落表）
 - 怪物表现几何不再有生成物：#655 起 `client/tools/gen-monster-config.cjs` 只**量素材**，
-  把 `outOffset` / `contentSize` / `aggressive` 写回 `monster_presentation` 表的几何列（再 `make config-export`）
+  把 `outOffset` / `contentSize` / `aggressive` 写回 `monster_presentation` 表的几何列（要交付再从管理端导出快照）
 
 这两个的规则写在各自脚本的文件头，改完要重跑脚本，不要直接改产物。
 

@@ -327,6 +327,25 @@ export type GrowthUpgrade = {
   revision: number;
 };
 
+export type GrowthWear = {
+  /**
+   * 成长线：title 称号 / soul 战魂（军衔没有双槽位）
+   */
+  kind: "title" | "soul";
+  /**
+   * 槽位：worn 佩戴（外显）/ effective 属性生效
+   */
+  slot: "worn" | "effective";
+  /**
+   * 目标档位：worn 允许 0（不佩戴，隐藏外显）；effective 必须 ≥1 且为已获得的档位
+   */
+  level: number;
+  /**
+   * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）
+   */
+  revision: number;
+};
+
 export type MallPurchaseResult = {
   /**
    * 角色 id
@@ -1327,6 +1346,84 @@ export type BagOp = {
   cells?: BagOpCell[];
   /**
    * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）
+   */
+  revision: number;
+};
+
+export type WarehouseOpResult = {
+  /**
+   * 角色 id
+   */
+  id: string;
+  /**
+   * 所属账号 id
+   */
+  accountId: string;
+  /**
+   * 所属区 id（展示用；服务端按它判归属，客户端不要回传）
+   */
+  zoneId: number;
+  /**
+   * 角色名
+   */
+  name: string;
+  /**
+   * 职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业
+   */
+  occupation: string;
+  /**
+   * 性别：1 男 / 2 女 / 3 全性别
+   */
+  sex: string;
+  /**
+   * 等级
+   */
+  level: number;
+  /**
+   * 是否当前选中（在线）角色
+   */
+  online: boolean;
+  /**
+   * 修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）
+   */
+  revision: number;
+  /**
+   * 创建时间（毫秒）
+   */
+  createdAt: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）
+   */
+  data: Record<string, unknown>;
+  /**
+   * 本次执行的动作
+   */
+  action: "deposit" | "withdraw" | "tidy";
+};
+
+export type WarehouseOp = {
+  /**
+   * 动作
+   */
+  action: "deposit" | "withdraw" | "tidy";
+  /**
+   * 背包行（deposit）或仓库行（withdraw）
+   */
+  row?: number;
+  /**
+   * 背包列（deposit）或仓库列（withdraw）
+   */
+  col?: number;
+  /**
+   * 操作后的仓库内容（tidy；稀疏格子，只报有东西的格子）
+   */
+  cells?: BagOpCell[];
+  /**
+   * 修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档
    */
   revision: number;
 };
@@ -3132,77 +3229,6 @@ export type SystemDatabase = {
   tables: SystemTableCount[];
 };
 
-export type SystemBackup = {
-  /**
-   * 是否开启了自动备份
-   */
-  enabled: boolean;
-  /**
-   * 未启用时给人看的原因（内存库 / 开关关了）
-   */
-  reason: string;
-  /**
-   * 备份间隔（毫秒）；0 = 未启用
-   */
-  intervalMs: number;
-  /**
-   * 备份间隔的人读文案
-   */
-  intervalText: string;
-  /**
-   * 备份目录（绝对路径）；没有可备份的文件时为 null
-   */
-  dir: string | null;
-  /**
-   * 保留份数（0 = 不按份数淘汰）
-   */
-  keepCount: number;
-  /**
-   * 保留天数（0 = 不按天数淘汰）
-   */
-  retentionDays: number;
-  /**
-   * 最后一次尝试备份的时刻；null = 从没跑过
-   */
-  lastAttemptAt: number | null;
-  /**
-   * 最后一次成功的时刻；null = 从没成功过
-   */
-  lastSuccessAt: number | null;
-  /**
-   * 最后一次的结果；null = 还没跑过
-   */
-  lastOk: boolean | null;
-  /**
-   * 最后一次产出（或上次成功）的文件名
-   */
-  lastFile: string | null;
-  /**
-   * 最后一次产出（或上次成功）的体积（字节）
-   */
-  lastSizeBytes: number | null;
-  /**
-   * 最后一次耗时（毫秒）
-   */
-  lastDurationMs: number | null;
-  /**
-   * 最后一次失败的原因；成功或没跑过时为 null
-   */
-  lastError: string | null;
-  /**
-   * 目录里的备份份数
-   */
-  count: number;
-  /**
-   * 目录里备份的总体积（字节）
-   */
-  totalBytes: number;
-  /**
-   * 下一次备份的时刻；未启用为 null
-   */
-  nextAt: number | null;
-};
-
 export type SystemConfigItem = {
   /**
    * 配置项（环境变量名）
@@ -3231,10 +3257,6 @@ export type SystemInfo = {
    * 数据库信息
    */
   database: SystemDatabase;
-  /**
-   * 自动备份状态：不用登机器也能看出它有没有在跑、上一次跑成没跑成
-   */
-  backup: SystemBackup;
   /**
    * 脱敏后的配置快照（白名单：不列出 = 不暴露）
    */
@@ -5087,6 +5109,32 @@ export type EquipmentSlot = {
   updatedAt: number;
 };
 
+export type String = {
+};
+
+export type CreateEquipmentSlot = {
+  /**
+   * 槽位 key（EQUIPMENT_SLOT_KEYS 之一：other1 / cloth / other2 / weapon / necklace / ring / accessories / shinguard / helmet / scapular / belt / wristband / shoes）
+   */
+  key: string;
+  /**
+   * 槽位中文名（可留空，之后在编辑弹窗补；≤20 字）
+   */
+  label?: string;
+  /**
+   * 槽位底图（resources 相对路径；空串 = 不显示底图）
+   */
+  imageSrc?: string;
+  /**
+   * 位置分组：left / right / bottom / custom
+   */
+  position: string;
+  /**
+   * 排序序号（不传 = 该 key 在部位枚举里的下标）
+   */
+  order?: number;
+};
+
 export type UpdateEquipmentSlot = {
   /**
    * 槽位中文名（不传则不改；≤20 字）
@@ -5532,7 +5580,7 @@ export type MoneyItem = {
    */
   description: string;
   /**
-   * 图标资源路径（resources 相对路径，如 item/currency/bind-gold-10）
+   * 图标资源路径（resources 相对路径，如 item/currency/gold-10）
    */
   icon: string;
   /**
@@ -5812,6 +5860,272 @@ export type RemoveLevelScrollResult = {
   removed: number;
 };
 
+export type Teleport = {
+  /**
+   * 模板 id（自增主键）
+   */
+  id: number;
+  /**
+   * 名字（运营文案，如「洞穴入口」）
+   */
+  label: string;
+  /**
+   * 素材图集目录（resources 相对路径，如 teleport/00001；空串 = 不显示）
+   */
+  src: string;
+  /**
+   * 附加光效：客户端特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），空串 = 不播。可选清单见 GET /admin/teleports/animations
+   */
+  effect: string;
+  /**
+   * 横向缩放（1 = 原尺寸）
+   */
+  scaleX: number;
+  /**
+   * 纵向缩放
+   */
+  scaleY: number;
+  /**
+   * 相对落点的横向偏移（像素）
+   */
+  posX: number;
+  /**
+   * 相对落点的纵向偏移（像素）
+   */
+  posY: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 被多少个「地图放置」引用（删除前看它；0 = 可以删）
+   */
+  usageCount: number;
+};
+
+export type TeleportPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的模板
+   */
+  list: Teleport[];
+};
+
+export type TeleportAnimations = {
+  /**
+   * 实际扫描的资源目录（排查挂载问题时看它）
+   */
+  dir: string;
+  /**
+   * 可选动画清单：特效图集路径（相对 resources、去扩展名，如 `effect/light/light-1`），已按路径排序
+   */
+  keys: string[];
+};
+
+export type CreateTeleport = {
+  /**
+   * 名字（如「洞穴入口」）
+   */
+  label: string;
+  /**
+   * 素材图集目录（resources 相对路径，如 teleport/00001；缺省空串 = 不显示）
+   */
+  src?: string;
+  /**
+   * 附加光效：客户端特效图集路径（如 `effect/light/light-1`），不传或空串 = 不播。可选清单见 GET /admin/teleports/animations
+   */
+  effect?: string;
+  /**
+   * 横向缩放（0.1~10，缺省 1）
+   */
+  scaleX?: number;
+  /**
+   * 纵向缩放（0.1~10，缺省 1）
+   */
+  scaleY?: number;
+  /**
+   * 横向偏移（像素，±4000，缺省 0）
+   */
+  posX?: number;
+  /**
+   * 纵向偏移（像素，±4000，缺省 0）
+   */
+  posY?: number;
+};
+
+export type UpdateTeleport = {
+  /**
+   * 名字（不传则不改）
+   */
+  label?: string;
+  /**
+   * 素材图集目录（不传则不改；空串 = 不显示）
+   */
+  src?: string;
+  /**
+   * 附加光效（不传则不改；空串 = 不播）
+   */
+  effect?: string;
+  /**
+   * 横向缩放（0.1~10，不传则不改）
+   */
+  scaleX?: number;
+  /**
+   * 纵向缩放（0.1~10，不传则不改）
+   */
+  scaleY?: number;
+  /**
+   * 横向偏移（像素，±4000，不传则不改）
+   */
+  posX?: number;
+  /**
+   * 纵向偏移（像素，±4000，不传则不改）
+   */
+  posY?: number;
+};
+
+export type RemoveTeleportResult = {
+  /**
+   * 被删除的模板 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
+export type WorldMapNode = {
+  /**
+   * 摆上画布的图（maps.map_id）
+   */
+  mapId: string;
+  /**
+   * 画布逻辑坐标 x（760×560，原点左上、y 轴向上）
+   */
+  x: number;
+  /**
+   * 画布逻辑坐标 y
+   */
+  y: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type WorldMapEdge = {
+  /**
+   * 连线 id（自增主键）
+   */
+  id: number;
+  /**
+   * 端点图（归一化后字典序较小的一端）
+   */
+  fromMapId: string;
+  /**
+   * 端点图（归一化后字典序较大的一端）
+   */
+  toMapId: string;
+  /**
+   * 线型：solid 实线 / dashed 虚线
+   */
+  style: "solid" | "dashed";
+  /**
+   * 弧度（#1495）：二次贝塞尔控制点相对连线中点的垂直偏移（画布单位，正 = 沿 fromMapId→toMapId 的左手侧），0 = 直线
+   */
+  curve: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type WorldMap = {
+  /**
+   * 画布节点（按 mapId 排序）
+   */
+  nodes: WorldMapNode[];
+  /**
+   * 连线（按 id 排序）
+   */
+  edges: WorldMapEdge[];
+};
+
+export type UpsertWorldMapNode = {
+  /**
+   * 画布逻辑坐标 x（0–760）
+   */
+  x: number;
+  /**
+   * 画布逻辑坐标 y（0–560）
+   */
+  y: number;
+};
+
+export type RemoveWorldMapNodeResult = {
+  /**
+   * 被删除的节点（mapId）
+   */
+  mapId: string;
+  /**
+   * 实际删除的节点行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+  /**
+   * 连带删除的连线条数
+   */
+  removedEdges: number;
+};
+
+export type CreateWorldMapEdge = {
+  /**
+   * 端点图的 mapId
+   */
+  fromMapId: string;
+  /**
+   * 另一端图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 线型（默认 solid）
+   */
+  style?: "solid" | "dashed";
+};
+
+export type UpdateWorldMapEdge = {
+  /**
+   * 线型（不传则不改）
+   */
+  style?: "solid" | "dashed";
+  /**
+   * 弧度（不传则不改）：控制点相对中点的垂直偏移，0 = 直线，绝对值 ≤ 400
+   */
+  curve?: number;
+};
+
+export type RemoveWorldMapEdgeResult = {
+  /**
+   * 被删除的连线 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
 export type AttributeRange = {
   /**
    * 下限（含）
@@ -5901,11 +6215,11 @@ export type MonsterPresentation = {
    */
   id: string;
   /**
-   * 图标路径（monster/icon/<key> 单图）
+   * 图标路径（`monster/icon/<图标名>` 单图；图标名由管理端选素材时定）
    */
   icon: string;
   /**
-   * 外观图集目录（monster/out/<key>，帧动画按动作约定拼）
+   * 外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542）
    */
   out: string;
   /**
@@ -5973,6 +6287,37 @@ export type AdminMonster = {
   presentation: MonsterPresentation | null;
 };
 
+export type CreateMonster = {
+  /**
+   * 名称（头顶名牌）
+   */
+  label: string;
+  /**
+   * 定位（normal / elite / boss，缺省 normal）。只影响 BOSS 判定，不参与数值展开
+   */
+  tier?: string;
+  /**
+   * 等级（显示用元数据，缺省 1）
+   */
+  level?: number;
+  /**
+   * 最大生命（≥1）
+   */
+  maxHp: number;
+  /**
+   * 六项攻防区间（要求 0 ≤ min ≤ max）
+   */
+  attributes: MonsterAttributes;
+  /**
+   * 外观素材目录名（`monster/out/<目录>` 的最后一段，必填）：从 `GET /admin/monsters/resources` 的 outDirs 里选。**目录名不必等于 key**（#1542）—— 素材目录是美术给的，key 是服务端续号分配的
+   */
+  resourceDir: string;
+  /**
+   * 图标名（`monster/icon/<名>` 单图去扩展名）。不传 = 用 `resourceDir` 同名图标
+   */
+  icon?: string;
+};
+
 export type MonsterPage = {
   /**
    * 总条数
@@ -5992,6 +6337,78 @@ export type MonsterPage = {
   list: AdminMonster[];
 };
 
+export type MonsterGeometry = {
+  /**
+   * 可见身体宽（像素，= 基准帧 spriteSize[0]）
+   */
+  width: number;
+  /**
+   * 可见身体高（像素，= 基准帧 spriteSize[1]）
+   */
+  height: number;
+  /**
+   * 外观偏移 X（= -spriteOffset[0]），外观节点按它回摆
+   */
+  offsetX: number;
+  /**
+   * 外观偏移 Y（= -spriteOffset[1]）
+   */
+  offsetY: number;
+};
+
+export type MonsterResourceDir = {
+  /**
+   * 目录名（`monster/out/<目录>` 的最后一段；填给 resourceDir）
+   */
+  dir: string;
+  /**
+   * 这套素材里有几个动作子目录，分别是哪些（stand / walk / attack / injured / die）
+   */
+  actions: string[];
+  /**
+   * 有没有 `stand/stand.plist` —— 没有就一定量不出几何（几何由服务端解析它的基准帧算出，#1556）
+   */
+  standReady: boolean;
+  /**
+   * 这套素材量到的可见身体尺寸（`stand` 基准帧的 spriteSize；#1556 起服务端在选目录时自动量并落库）。量不出来时为 null，原因见 geometryNote
+   */
+  geometry: MonsterGeometry | null;
+  /**
+   * 量不出几何的原因（几何正常时为空串）。常见：缺 stand/stand.plist、图集里没有基准帧 d4_00.png
+   */
+  geometryNote: string;
+  /**
+   * 库里哪些怪物 key 的 `out` 正指向这个目录（换皮怪共用同一目录是允许的，这里如实列出）
+   */
+  usedBy: string[];
+};
+
+export type MonsterIconItem = {
+  /**
+   * 图标名（`monster/icon/<名>.png` 去扩展名；填给 icon）
+   */
+  name: string;
+  /**
+   * 库里哪些怪物 key 的 `icon` 正指向它
+   */
+  usedBy: string[];
+};
+
+export type MonsterResources = {
+  /**
+   * 实际扫描的 monster 目录（排查「为什么扫不到」用）
+   */
+  root: string;
+  /**
+   * 可选外观素材目录（按目录名升序）
+   */
+  outDirs: MonsterResourceDir[];
+  /**
+   * 可选图标（按名字升序，只列 .png）
+   */
+  icons: MonsterIconItem[];
+};
+
 export type UpdateMonsterPresentation = {
   /**
    * 是否主动攻击玩家（不传则不改）
@@ -6009,6 +6426,14 @@ export type UpdateMonsterPresentation = {
    * 动作速度覆盖（动作键 → 每帧秒数）。**传 `{}` = 清空回客户端默认，不传 = 不改**；动作键只认 stand / walk / attack / injured / die（其余动作没有帧）
    */
   speedRate?: Record<string, number>;
+  /**
+   * 外观素材目录名（`monster/out/<目录>` 的最后一段，从 `GET /admin/monsters/resources` 的 outDirs 里选）。**目录名不必等于 key**；提交时服务端会解析该目录 `stand` 图集的基准帧，把几何四列一起量好写好（#1556）。把同一个目录再提交一次 = 素材返工后重量几何。不传则不改
+   */
+  resourceDir?: string;
+  /**
+   * 图标名（`monster/icon/<名>` 单图去扩展名，从清单 icons 里选）。不传 = 跟随 `resourceDir` 同名图标；只传它不改目录时，几何不受影响
+   */
+  icon?: string;
 };
 
 export type UpdateMonster = {
@@ -6132,9 +6557,52 @@ export type Npc = {
    */
   posY: number;
   /**
+   * 点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）
+   */
+  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  /**
    * 最近更新时间（毫秒）
    */
   updatedAt: number;
+};
+
+export type CreateNpc = {
+  /**
+   * NPC id（字母 / 数字 / 下划线 / 短横线，1~32 位；如 9003）
+   */
+  id: string;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 对话文案（缺省空串）
+   */
+  dialog?: string;
+  /**
+   * 素材目录（resources 相对路径；缺省空串 = 不显示）
+   */
+  src?: string;
+  /**
+   * 横向缩放（0.1~10，缺省 1）
+   */
+  scaleX?: number;
+  /**
+   * 纵向缩放（0.1~10，缺省 1）
+   */
+  scaleY?: number;
+  /**
+   * 横向偏移（像素，±4000，缺省 0）
+   */
+  posX?: number;
+  /**
+   * 纵向偏移（像素，±4000，缺省 0）
+   */
+  posY?: number;
+  /**
+   * 点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）
+   */
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
 };
 
 export type NpcPage = {
@@ -6185,6 +6653,10 @@ export type UpdateNpc = {
    * 纵向偏移（像素，±4000，不传则不改；0 = 不偏移）
    */
   posY?: number;
+  /**
+   * 点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。
+   */
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
 };
 
 export type QuestObjective = {
@@ -6676,7 +7148,7 @@ export type MallGoodRemove = {
 
 export type Fashion = {
   /**
-   * 时装 id（seed 自 config-sync.sql，如 "cloth_2"；序列固定，不可增删行）
+   * 时装 id（由配置快照带进来，如 "cloth_2"；序列固定，不可增删行）
    */
   id: string;
   /**
@@ -7174,11 +7646,74 @@ export type MapCollisionPolygon = {
   points: number[][];
 };
 
+export type MapConfigTeleport = {
+  /**
+   * 放置 id（同一张图内唯一，客户端可拿它做 key）
+   */
+  id: number;
+  /**
+   * 引用的传送点模板 id（排查用：这条外观来自哪个模板）
+   */
+  teleportId: number;
+  /**
+   * 显示名（运营填，模板名的覆盖值）
+   */
+  label: string;
+  /**
+   * 传送点世界坐标 x
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y（为负）
+   */
+  y: number;
+  /**
+   * 目标图 id（踩上去要去的那张图）
+   */
+  toMapId: string;
+  /**
+   * 落点世界坐标 x（= 目标图那扇回程门的进门站位，服务端派生）
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y（同上；没有回程门时退目标图复活点 / 图心）
+   */
+  toY: number;
+  /**
+   * 素材图集目录（resources 相对路径，如 teleport/00003；空串 = 不显示）
+   */
+  src: string;
+  /**
+   * 附加光效图集路径（空串 = 不播）
+   */
+  effect: string;
+  /**
+   * 横向缩放（1 = 原尺寸）
+   */
+  scaleX: number;
+  /**
+   * 纵向缩放
+   */
+  scaleY: number;
+  /**
+   * 相对点位的横向偏移（像素）
+   */
+  posX: number;
+  /**
+   * 相对点位的纵向偏移（像素）
+   */
+  posY: number;
+};
+
 export type MapConfig = {
   /**
-   * 地图 id（= 角色 onMap 存的值 = resources/map 下的目录名）
+   * 地图 id（= 角色 onMap 存的值）
    */
   id: string;
+  /**
+   * 客户端资源路径（#1401）：出厂图 = map/<id>/<id>；派生图的 id 没有同名 TMX 目录，此字段指向来源图的目录。客户端按它加载地图。
+   */
+  src: string;
   /**
    * 地图名
    */
@@ -7211,6 +7746,10 @@ export type MapConfig = {
    * 碰撞盒（#676 起归后台；客户端直接建静态碰撞体 + 当自动战斗的静态障碍）。空数组 = 这张图没有阻挡
    */
   collisions: MapCollisionPolygon[];
+  /**
+   * 地图上的传送点（#1502；外观已摊平，客户端直接摆节点）。空数组 = 这张图没有传送点
+   */
+  teleports: MapConfigTeleport[];
   /**
    * 单房间人数上限（#812；0 = 不限）。客户端传送弹窗显示 `23/30` 的分母；**人数**那一半要等分线（#1000）
    */
@@ -7312,6 +7851,10 @@ export type DropRuntimeParams = {
    * boss 掉落是否发全服公告（30 秒最多一条）
    */
   announceBoss: boolean;
+  /**
+   * 全屏自动拾取（#1380，默认 false）：开启后拾取距离闸放宽到全屏（1200px），屏幕内掉落物自动入包；进游戏会提示一次
+   */
+  fullScreenPickup: boolean;
 };
 
 export type AutoBattleParams = {
@@ -7324,6 +7867,22 @@ export type AutoBattleParams = {
    */
   moveByRun: boolean;
   /**
+   * 左键（走）每一步的距离（像素）：点击一下走一步，按住连续走步
+   */
+  walkStepLength: number;
+  /**
+   * 右键（跑）每一步的距离（像素）：与走步长独立
+   */
+  runStepLength: number;
+  /**
+   * 走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度
+   */
+  walkSpeed: number;
+  /**
+   * 跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位
+   */
+  runSpeed: number;
+  /**
    * A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢
    */
   cellSize: number;
@@ -7335,10 +7894,6 @@ export type AutoBattleParams = {
    * 重新寻路间隔（毫秒）
    */
   repathInterval: number;
-  /**
-   * 到达路点的判定半径（像素）
-   */
-  waypointTolerance: number;
   /**
    * 卡住检测间隔（毫秒）
    */
@@ -7490,7 +8045,7 @@ export type AppearanceAssignment = {
    */
   suffix: number;
   /**
-   * 边框 / 背景 key（客户端资源清单里的编号）
+   * 边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）
    */
   key: string;
   /**
@@ -7516,11 +8071,11 @@ export type CustomAppearance = {
 
 export type EquipmentAppearance = {
   /**
-   * 前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   borders: AppearanceAssignment[];
   /**
-   * 前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   backgrounds: AppearanceAssignment[];
   /**
@@ -7532,7 +8087,7 @@ export type EquipmentAppearance = {
    */
   customBackgrounds: CustomAppearance[];
   /**
-   * 最后修改时间（毫秒，0 = 从未改过、仍是出厂值）
+   * 最后修改时间（毫秒，0 = 从未改过）
    */
   updatedAt: number;
 };
@@ -7595,7 +8150,7 @@ export type GameConfigSnapshot = {
    */
   growthScalars: GrowthScalar[];
   /**
-   * 战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端 config-sync.sql）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）
+   * 战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）
    */
   combatWeights: Record<string, number>;
   /**
@@ -7635,6 +8190,14 @@ export type GameConfigSnapshot = {
    */
   maps: MapConfig[];
   /**
+   * 世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— 没摆的图不进世界地图；画布逻辑坐标 760×560（原点左上、y 轴向上）
+   */
+  worldMapNodes: WorldMapNode[];
+  /**
+   * 世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种；`curve` = 弧度（控制点相对中点的垂直偏移，0 = 直线，#1495）
+   */
+  worldMapEdges: WorldMapEdge[];
+  /**
    * 地图类型分组（顺序即传送弹窗的分组顺序；类型文案的唯一来源在服务端）
    */
   mapTypes: MapTypeGroup[];
@@ -7667,7 +8230,7 @@ export type GameConfigSnapshot = {
   /**
    * 装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。
    *
-   * `borders` / `backgrounds` 恰好 15 条（5 前缀 × 3 后缀全覆盖）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。
+   * `borders` / `backgrounds` 是稀疏表（#1621：没配的组合不下发，客户端查不到就不显示）；`customBorders` / `customBackgrounds` 优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。
    */
   equipmentAppearance: EquipmentAppearance;
 };
@@ -7731,6 +8294,10 @@ export type UpdateDropRuntimeParams = {
    * boss 掉落是否发全服公告
    */
   announceBoss?: boolean;
+  /**
+   * 全屏自动拾取（#1380，默认 false）
+   */
+  fullScreenPickup?: boolean;
 };
 
 export type UpdateAutoBattleParams = {
@@ -7743,6 +8310,22 @@ export type UpdateAutoBattleParams = {
    */
   moveByRun?: boolean;
   /**
+   * 左键（走）每一步的距离（像素）
+   */
+  walkStepLength?: number;
+  /**
+   * 右键（跑）每一步的距离（像素）
+   */
+  runStepLength?: number;
+  /**
+   * 走路速度（像素/秒）
+   */
+  walkSpeed?: number;
+  /**
+   * 跑步速度（像素/秒）
+   */
+  runSpeed?: number;
+  /**
    * A* 网格单元边长（像素）
    */
   cellSize?: number;
@@ -7754,10 +8337,6 @@ export type UpdateAutoBattleParams = {
    * 重新寻路间隔（毫秒）
    */
   repathInterval?: number;
-  /**
-   * 到达路点的判定半径（像素）
-   */
-  waypointTolerance?: number;
   /**
    * 卡住检测间隔（毫秒）
    */
@@ -8178,21 +8757,13 @@ export type UpdateGuideSteps = {
 
 export type AppearanceItem = {
   /**
-   * 边框 / 背景 key（客户端资源清单里的编号）
+   * 边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）
    */
   key: string;
   /**
    * 显示效果（#700；不传 = {0,0,1} 即默认适配结果）
    */
   effect?: AppearanceEffect;
-  /**
-   * 别名（#718，可选；给人看的名字，客户端不消费，快照里没有；空串视同没填）
-   */
-  name?: string;
-  /**
-   * 分组（#718，可选；管理端按组过滤用，客户端不消费，快照里没有；空串视同没填）
-   */
-  group?: string;
 };
 
 export type EquipmentBorder = {
@@ -8201,7 +8772,7 @@ export type EquipmentBorder = {
    */
   items: AppearanceItem[];
   /**
-   * 前后缀组合 → 边框（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 边框（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8209,14 +8780,14 @@ export type EquipmentBorder = {
    */
   customs: CustomAppearance[];
   /**
-   * 最后修改时间（毫秒，0 = 从未改过、仍是出厂值）
+   * 最后修改时间（毫秒，0 = 从未改过）
    */
   updatedAt: number;
 };
 
 export type UpdateEquipmentBorder = {
   /**
-   * 前后缀组合 → 边框（整边替换，恰好覆盖当前档数的每种组合且不重复）
+   * 前后缀组合 → 边框（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8242,41 +8813,6 @@ export type AppearanceResourceScan = {
    * 文件夹里的全部 key（按编号升序）
    */
   keys: string[];
-  /**
-   * 文件夹有、清单没有的 key（同步会新增）
-   */
-  added: string[];
-  /**
-   * 清单有、文件夹没有的 key（同步会移除）
-   */
-  removed: string[];
-  /**
-   * removed 里仍被棋盘 / 特殊装备绑定引用的 key（#716 允许移除；引用处会显示异常，客户端安静跳过）
-   */
-  removedReferenced: string[];
-};
-
-export type AppearanceResourceSync = {
-  /**
-   * 本次新增的 key
-   */
-  added: string[];
-  /**
-   * 本次移除的 key
-   */
-  removed: string[];
-  /**
-   * 移除的 key 里仍被引用的（引用处待运营修复）
-   */
-  removedReferenced: string[];
-  /**
-   * 保留的条目数（存活条目连同已配置的 effect 一起保留）
-   */
-  kept: number;
-  /**
-   * 同步后的最后修改时间（毫秒）
-   */
-  updatedAt: number;
 };
 
 export type EquipmentBackground = {
@@ -8285,7 +8821,7 @@ export type EquipmentBackground = {
    */
   items: AppearanceItem[];
   /**
-   * 前后缀组合 → 详情背景（恰好覆盖当前档数的每种组合、各一条）
+   * 前后缀组合 → 详情背景（稀疏表：没配的组合不显示；同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -8293,14 +8829,14 @@ export type EquipmentBackground = {
    */
   customs: CustomAppearance[];
   /**
-   * 最后修改时间（毫秒，0 = 从未改过、仍是出厂值）
+   * 最后修改时间（毫秒，0 = 从未改过）
    */
   updatedAt: number;
 };
 
 export type UpdateEquipmentBackground = {
   /**
-   * 前后缀组合 → 详情背景（整边替换，恰好覆盖当前档数的每种组合且不重复）
+   * 前后缀组合 → 详情背景（整边替换；稀疏表：没配的组合不显示，同一组合不可重复）
    */
   assignments: AppearanceAssignment[];
   /**
@@ -9724,11 +10260,11 @@ export type MapSummary = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外）
+   * 类型码（0 安全 / 1 野外 / 2 Boss）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图）
    */
   typeLabel: string;
   /**
@@ -9787,6 +10323,10 @@ export type MapSummary = {
    * 服务端场上怪物实例数（world_monsters，全部区合计）
    */
   worldMonsterCount: number;
+  /**
+   * 是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图
+   */
+  isInitial: boolean;
 };
 
 export type MapList = {
@@ -9802,6 +10342,58 @@ export type MapList = {
    * 全部地图类型（管理端编辑下拉用；含当前没有地图使用的类型，顺序即传送弹窗分组顺序）
    */
   types: MapTypeGroup[];
+};
+
+export type MapResourceItem = {
+  /**
+   * map/ 目录下的 TMX 目录 id（纯数字）
+   */
+  id: string;
+  /**
+   * 该目录是否带 preview.jpg（预览图下拉只列 true 的）
+   */
+  hasPreview: boolean;
+  /**
+   * 地图像素宽（TMX 头解析）
+   */
+  width: number;
+  /**
+   * 地图像素高（TMX 头解析）
+   */
+  height: number;
+};
+
+export type MapResources = {
+  /**
+   * 实际扫描的 map 目录（排查「为什么扫不到」用，与外观 / 传送动画扫盘同口径）
+   */
+  root: string;
+  /**
+   * 可选 TMX 清单（按目录 id 数值升序）
+   */
+  list: MapResourceItem[];
+};
+
+export type MapInitial = {
+  /**
+   * 地图 id（新角色建号落在这张图，也决定「还没有位置记录只准进这张」的准入闸）
+   */
+  id: string;
+  /**
+   * 地图名
+   */
+  label: string;
+  /**
+   * 是否由运营显式指定过（false = 没指定，走兜底 0 号图；下拉据此显示「未设置」态）
+   */
+  configured: boolean;
+};
+
+export type SaveMapInitial = {
+  /**
+   * 地图 id：必须是安全地图且进入等级 ≤ 1（新角色恒 1 级）
+   */
+  mapId: string;
 };
 
 export type MapLayer = {
@@ -9872,29 +10464,17 @@ export type MapSpawnArea = {
    */
   monsterLabel: string;
   /**
-   * 区域允许的最少怪物数（密度目标的下限；表单固定写 0）
+   * 区域允许的最少怪物数（#1559：检查点发现存活数低于它就补足）
    */
   min: number;
   /**
-   * 区域允许的最多怪物数（密度目标的基准，见 densityPeak / densityOff）
+   * 区域允许的最多怪物数（补足时随机取 min~max；超过它就裁）
    */
   max: number;
   /**
-   * 高峰系数（null = 1.0；在 peakHours 内乘到上限上）
+   * 刷新间隔（秒；#1559）。按自然时间对齐：30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点。到点检查一次：存活数在 min~max 之间跳过，低于 min 随机补到区间内；死亡实例等下一检查点清掉重刷
    */
-  densityPeak: number | null;
-  /**
-   * 低谷系数（null = 1.0；不在 peakHours 内时乘到上限上）
-   */
-  densityOff: number | null;
-  /**
-   * 高峰时段（null / 空 = 无峰谷，如 "19:00-23:00"）
-   */
-  peakHours: string | null;
-  /**
-   * 此刻的目标怪物数（服务端按 max × 时段系数 × 人数系数算，1 人时等于 max × 时段系数）
-   */
-  targetNow: number;
+  refreshSec: number;
   /**
    * 区域中心 x（世界坐标；原点 = 地图左上角）
    */
@@ -9978,6 +10558,73 @@ export type MapCollision = {
   fullyOutside: boolean;
 };
 
+export type MapTeleport = {
+  /**
+   * 放置 id（自增主键）
+   */
+  id: number;
+  /**
+   * 所在图的 mapId
+   */
+  mapId: string;
+  /**
+   * 引用的传送点模板 id
+   */
+  teleportId: number;
+  /**
+   * 该放置的显示名（默认取模板名，可改）
+   */
+  label: string;
+  /**
+   * 传送点世界坐标 x（原点左上、y 轴向上，与地图页画布同一口径）
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y
+   */
+  y: number;
+  /**
+   * 目标图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 进门站位世界坐标 x（从别处传到这扇门时玩家站这里）
+   */
+  landX: number;
+  /**
+   * 进门站位世界坐标 y
+   */
+  landY: number;
+  /**
+   * 本图去目标图的落点世界坐标 x（= 目标图回程门的 landX，派生值）
+   */
+  toX: number;
+  /**
+   * 落点世界坐标 y（= 目标图回程门的 landY，派生值）
+   */
+  toY: number;
+  /**
+   * 落点从哪来：pair = 目标图回程门的进门站位；revive = 没有回程门，暂用目标图复活点；center = 连复活点都没有，用图心
+   */
+  landingFrom: "pair" | "revive" | "center";
+  /**
+   * 目标图那扇回程门的放置 id（没有回程门时为 null）
+   */
+  backTeleportId: number | null;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）
+   */
+  inBounds: boolean;
+  /**
+   * 进门站位是否在本图内（同上：兜换小图之后的存量行）
+   */
+  standInBounds: boolean;
+};
+
 export type MapWorldMonster = {
   /**
    * 区服 id
@@ -10026,11 +10673,11 @@ export type MapDetail = {
    */
   label: string;
   /**
-   * 类型码（0 安全 / 1 野外）
+   * 类型码（0 安全 / 1 野外 / 2 Boss）
    */
   type: string;
   /**
-   * 类型名（安全地图 / 野外地图）
+   * 类型名（安全地图 / 野外地图 / Boss地图）
    */
   typeLabel: string;
   /**
@@ -10090,6 +10737,10 @@ export type MapDetail = {
    */
   worldMonsterCount: number;
   /**
+   * 是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图
+   */
+  isInitial: boolean;
+  /**
    * 图层（服务端生成快照，源自 TMX）
    */
   layers: MapLayer[];
@@ -10109,6 +10760,10 @@ export type MapDetail = {
    * 碰撞盒（服务端库表，世界坐标；可能超出地图边界）
    */
   collisions: MapCollision[];
+  /**
+   * 传送点（本图的放置；外观在模板里，见 /admin/teleports）
+   */
+  teleports: MapTeleport[];
   /**
    * 场上怪物（按区分组；进程未启动过世界时为空）
    */
@@ -10382,6 +11037,149 @@ export type MapMonitor = {
   cursor: number;
 };
 
+export type MapCreated = {
+  /**
+   * 地图 id（= resources/map 下的目录名，也是角色 onMap 存的值）
+   */
+  id: string;
+  /**
+   * 地图名
+   */
+  label: string;
+  /**
+   * 类型码（0 安全 / 1 野外 / 2 Boss）
+   */
+  type: string;
+  /**
+   * 类型名（安全地图 / 野外地图 / Boss地图）
+   */
+  typeLabel: string;
+  /**
+   * 进入所需等级（0 = 不限）
+   */
+  level: number;
+  /**
+   * 客户端资源路径（如 map/0/0）
+   */
+  src: string;
+  /**
+   * 横向格数
+   */
+  cols: number;
+  /**
+   * 纵向格数
+   */
+  rows: number;
+  /**
+   * 单格宽（像素）
+   */
+  tileWidth: number;
+  /**
+   * 单格高（像素）
+   */
+  tileHeight: number;
+  /**
+   * 地图像素宽
+   */
+  width: number;
+  /**
+   * 地图像素高
+   */
+  height: number;
+  /**
+   * 图层数
+   */
+  layerCount: number;
+  /**
+   * 服务端 NPC 点位数（map_npcs；#672 起点位归后台）
+   */
+  npcPointCount: number;
+  /**
+   * 服务端是否设了复活点（maps.revive_cx/cy 非空）
+   */
+  hasRevivePoint: boolean;
+  /**
+   * 服务端碰撞盒行数（map_collisions；#676 起碰撞归后台）
+   */
+  collisionCount: number;
+  /**
+   * 服务端刷怪区行数（map_spawn_areas）
+   */
+  spawnAreaCount: number;
+  /**
+   * 服务端场上怪物实例数（world_monsters，全部区合计）
+   */
+  worldMonsterCount: number;
+  /**
+   * 是不是「新角色落地地图」（#1449）：新角色建号落在这张图，服务端对「还没有位置记录的号」也只准进它。全表最多一条 true；全 false = 回退 0 号图
+   */
+  isInitial: boolean;
+};
+
+export type CreateMap = {
+  /**
+   * 新地图 id（数字串或带后缀的短名，如 0-2；不能与已有地图重复）
+   */
+  id: string;
+  /**
+   * 地图名称（显示在传送弹窗 / 小地图 / 公告里）
+   */
+  label: string;
+  /**
+   * 地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）
+   */
+  type: "0" | "1" | "2";
+  /**
+   * 进入所需等级（0 = 不限）
+   */
+  level: number;
+  /**
+   * 客户端资源 TMX 目录 id（map/ 目录下的纯数字目录，如 135；几何与图层从该目录的 TMX 即时解析，#1446）
+   */
+  tmxId: string;
+  /**
+   * 预览图来源目录 id（可选；默认跟随 tmxId 用同目录的 preview.jpg，另选则把那一份复制过来覆盖，#1446）
+   */
+  previewFrom?: string;
+};
+
+export type MapResourcesChanged = {
+  /**
+   * 操作成功恒为 true
+   */
+  changed: boolean;
+  /**
+   * 操作后的资源目录（map/<id>/<id> 形状）
+   */
+  src: string;
+  /**
+   * 本次换过的项（tmx / preview）
+   */
+  applied: string[];
+};
+
+export type ChangeMapResources = {
+  /**
+   * 换成的 TMX 目录 id（传了就重算几何 / 图层并把资源目录指过去；越界的刷怪区 / 碰撞盒不删除，管理端标红）
+   */
+  tmxId?: string;
+  /**
+   * 预览图来源目录 id（把 map/<id>/preview.jpg 复制覆盖到本图资源目录；影响共用目录的派生图）
+   */
+  previewFrom?: string;
+};
+
+export type MapDeleted = {
+  /**
+   * 删除成功恒为 true
+   */
+  deleted: boolean;
+  /**
+   * 被删掉的地图 id
+   */
+  id: string;
+};
+
 export type MapReloadResult = {
   /**
    * 请求行 id（重复请求合并时是**同一条**的 id）
@@ -10579,9 +11377,9 @@ export type SaveMapConfig = {
    */
   label: string;
   /**
-   * 地图类型（0 安全地图 / 1 野外地图）
+   * 地图类型（0 安全地图 / 1 野外地图 / 2 Boss地图）
    */
-  type: "0" | "1";
+  type: "0" | "1" | "2";
   /**
    * 进入所需等级（0 = 不限）
    */
@@ -10598,21 +11396,17 @@ export type SaveSpawnArea = {
    */
   monsterKey: string;
   /**
-   * 这一区最多维持多少只（1~200，落库为 max；密度目标以它为基准）
+   * 这一区最少维持几只（0~200，不能大于「最多」；留空 = 0，不保底）
+   */
+  min?: number;
+  /**
+   * 这一区最多维持多少只（1~200，落库为 max；补足时随机取 min~max）
    */
   count: number;
   /**
-   * 高峰系数（0~5，留空 = 1.0；在高峰时段内乘到上限上）
+   * 刷新间隔（秒，5~86400；留空 = 30）。按自然时间对齐：30 = 每分钟 :00/:30，3600 = 每个整点
    */
-  densityPeak?: number;
-  /**
-   * 低谷系数（0~5，留空 = 1.0；不在高峰时段内乘到上限上）
-   */
-  densityOff?: number;
-  /**
-   * 高峰时段（如 "19:00-23:00"，支持跨零点 "22:00-02:00"；留空 = 无峰谷）
-   */
-  peakHours?: string;
+  refreshSec?: number;
   /**
    * 区域中心 x（世界坐标；原点 = 地图左上角）
    */
@@ -10668,11 +11462,106 @@ export type MapNpcDeleted = {
   id: number;
 };
 
+export type CreateMapTeleport = {
+  /**
+   * 引用的传送点模板 id
+   */
+  teleportId: number;
+  /**
+   * 显示名（缺省取模板名；想同一套素材叫「东门」「西门」时填它）
+   */
+  label?: string;
+  /**
+   * 传送点世界坐标 x
+   */
+  x: number;
+  /**
+   * 传送点世界坐标 y
+   */
+  y: number;
+  /**
+   * 目标图的 mapId
+   */
+  toMapId: string;
+  /**
+   * 进门站位世界坐标 x（从别处传到这扇门时玩家站这里；不传 = 门下方、贴底边时翻到门后）。别的图那扇「通向本图」的门，落地用的就是这个点（#1587）
+   */
+  landX?: number;
+  /**
+   * 进门站位世界坐标 y（不传 = 服务端按门位置给默认值）
+   */
+  landY?: number;
+};
+
+export type UpdateMapTeleport = {
+  /**
+   * 引用的传送点模板 id（不传则不改）
+   */
+  teleportId?: number;
+  /**
+   * 显示名（不传则不改）
+   */
+  label?: string;
+  /**
+   * 传送点世界坐标 x（不传则不改）
+   */
+  x?: number;
+  /**
+   * 传送点世界坐标 y（不传则不改）
+   */
+  y?: number;
+  /**
+   * 目标图的 mapId（不传则不改）
+   */
+  toMapId?: string;
+  /**
+   * 进门站位世界坐标 x（不传则不改）
+   */
+  landX?: number;
+  /**
+   * 进门站位世界坐标 y（不传则不改）
+   */
+  landY?: number;
+};
+
+export type RemoveMapTeleportResult = {
+  /**
+   * 被删除的放置 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
 export type SaveMapCollision = {
   /**
    * 顶点序列 [[x,y],...]（3~64 点，世界坐标 y 轴向上故 y 为负；相邻顶点间距 ≥ 1px；不自交）
    */
   points: number[][];
+};
+
+export type CreateMapCollisionsResult = {
+  /**
+   * 新建的行（按提交顺序）
+   */
+  created: MapCollision[];
+  /**
+   * 被清掉的旧行数（mode=append 时恒为 0）
+   */
+  replaced: number;
+};
+
+export type CreateMapCollisions = {
+  /**
+   * 多边形列表，每项是一份顶点序列（3~64 点、边长 ≥ 1px、不自交；一次最多 500 块）
+   */
+  polygons: number[][][];
+  /**
+   * 写入模式：`append` = 追加到本图现有碰撞之后（默认）；`replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）
+   */
+  mode?: "append" | "replace";
 };
 
 export type MapCollisionDeleted = {
@@ -11035,6 +11924,29 @@ export type LevelScrollQuery = {
   order?: "asc" | "desc";
 };
 
+export type TeleportQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配名字
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
 export type StatsTrendQuery = {
   /**
    * 统计天数（含今天），最多 90 天
@@ -11085,7 +11997,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

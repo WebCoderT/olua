@@ -1,11 +1,11 @@
 /**
  * 运行时参数的**默认推荐配置**（#1185）
  *
- * 七组的权威推荐值都在这一个常量里 —— 「一键还原」的落点、`config-sync.sql` 的出厂行、
+ * 七组的权威推荐值都在这一个常量里 —— 「一键还原」的落点、配置快照的出厂行、
  * 管理端 hint 里标的推荐值，三处都以它为准（e2e 里有断言锁死 seed 行与常量一致）。
  *
  * 为什么现在代码里可以有值了（#655 说过「值不在这里」）：#655 反对的是**读的时候静默回落**
- * —— 那会让「配漏了」看起来像「配了」。推荐配置是**显式动作**（管理端点「还原」/ 首启灌 seed），
+ * —— 那会让「配漏了」看起来像「配了」。推荐配置是**显式动作**（管理端点「还原」/ 导入配置快照），
  * 不是读路径的隐式兜底；读路径仍然是「库里有什么就是什么」，缺键照旧启动自检点名。
  *
  * 数值口径（用户 2026-11-23 拍板）：以运营在库里的现值为底（scatterMin 30 / ttlMs 10 秒 /
@@ -32,16 +32,23 @@ export const RECOMMENDED_DROP_PARAMS = {
   protectMs: 30000,
   maxGroundPerMap: 1000,
   announceBoss: true,
+  /** 全屏自动拾取出厂关闭（#1380）：与加键前行为完全一致，开启是运营的临时动作 */
+  fullScreenPickup: false,
 } as const;
 
 /** 自动战斗与寻路（`runtime_params.auto_battle` 列；客户端消费） */
 export const RECOMMENDED_AUTO_BATTLE_PARAMS = {
   maxTargetDistance: 0,
   moveByRun: true,
+  // 走 / 跑步长（像素）与速度（像素/秒，#1564）：64 / 128 = 旧写死的 2 / 4 物理单位
+  // 按 PTM 32 换算，出厂手感与加参数之前完全一致
+  walkStepLength: 100,
+  runStepLength: 100,
+  walkSpeed: 64,
+  runSpeed: 128,
   cellSize: 40,
   clearance: 20,
-  repathInterval: 400,
-  waypointTolerance: 14,
+  repathInterval: 1000,
   stuckInterval: 500,
   stuckDistance: 8,
   stuckRetryLimit: 3,
@@ -114,15 +121,4 @@ export const RECOMMENDED_RUNTIME_PARAMS = {
 
 export type RecommendedRuntimeParams = typeof RECOMMENDED_RUNTIME_PARAMS;
 
-/** 可单独还原的模块名（reset 路由与 switch 的判据；顺序即管理端页面顺序） */
-export const RUNTIME_PARAM_MODULE_NAMES = [
-  "drop",
-  "autoBattle",
-  "guild",
-  "monsterAi",
-  "movement",
-  "castRange",
-  "aoi",
-] as const;
 
-export type RuntimeParamModuleName = (typeof RUNTIME_PARAM_MODULE_NAMES)[number];

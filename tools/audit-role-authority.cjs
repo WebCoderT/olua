@@ -173,6 +173,13 @@ const ASSIGNMENT_EXCEPTIONS = [
     why: "网格尺寸对齐当前配置（尺寸归客户端，服务端 reconcileBag 就按这个形状存）",
   },
   {
+    // #1410：仓库与 bag 同一条「尺寸归客户端」特例 —— 服务端 reconcileBag(warehouse) 也按这个形状存
+    file: "ui/core/storage/role-cache.ts",
+    field: "warehouse",
+    match: "role.warehouse = normalizeBagGrid(role.warehouse",
+    why: "网格尺寸对齐当前配置（内容取服务端下发的那份，只重塑行列；内容守恒由 warehouse-op 把关）",
+  },
+  {
     file: "ui/core/storage/bag-service.ts",
     field: "bag",
     match: "role.bag = previous;",
@@ -183,6 +190,32 @@ const ASSIGNMENT_EXCEPTIONS = [
     field: "fashionCloth",
     match: 'role.fashionCloth = typeof fashion === "string"',
     why: "老档清洗（#377 存量）：历史存档里 fashionCloth 是数字 / 未知 id 时收敛成 null —— 不是「换穿着」，穿着态仍只走 fashion-wear",
+  },
+  {
+    // #1406 双槽位读档兜底：老档没有槽位键时回落（title 系回落升级进度、soulWorn 回落旧 soulShow 勾选语义）
+    // 与服务端 emptyServerValueOf 的回落口径一字不差（缺键读档 = 迁移，不是本地造数据）
+    file: "ui/core/storage/role-cache.ts",
+    field: "titleWorn",
+    match: "role.titleWorn = role.title;",
+    why: "老档缺键回落：佩戴槽回落升级进度（服务端 emptyServerValueOf 同口径）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "titleEffective",
+    match: "role.titleEffective = role.title;",
+    why: "老档缺键回落：生效槽回落升级进度（服务端 emptyServerValueOf 同口径）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "soulWorn",
+    match: "role.soulWorn = role.soulShow ? role.soulOfWar : 0;",
+    why: "老档缺键回落：佩戴槽回落旧 soulShow 勾选语义（服务端 emptyServerValueOf 同口径）",
+  },
+  {
+    file: "ui/core/storage/role-cache.ts",
+    field: "soulEffective",
+    match: "role.soulEffective = role.soulOfWar;",
+    why: "老档缺键回落：生效槽回落升级进度（服务端 emptyServerValueOf 同口径）",
   },
 ];
 

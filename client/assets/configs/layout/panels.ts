@@ -37,7 +37,7 @@ export const equipmentSlotLayout = {
    *
    * 几何按 06-role-info 稿的五列结构落（面板 660×520，原点在弹窗中心）：
    * 左装备列 -286 / 内观（服务端 `equip_in_aligns` 的 inPosition，客户端不摆）/ 右装备列 55 /
-   * 属性列 165 / 六入口列 285。**内观是服务端对齐数据，这里不参与重排** ——
+   * 属性列 165 / 入口列 285。**内观是服务端对齐数据，这里不参与重排** ——
    * 衣服中心实测在 x -75~-153，人物本体约占 -190~10，与两列都不会压住。
    * 底部三格（衣服 / 其他1 / 其他2）原在旧版底边横排，稿没有这一列，改放到内观列底部
    * （人物脚下），三格 170×50 与左右两列纵向错开。
@@ -113,6 +113,27 @@ export const bagGridLayout = {
   },
 };
 
+/**
+ * 仓库格子网格布局（#1410）
+ *
+ * 单行尺寸 / 格子尺寸 / 行距 / 角标与背包完全同一套（仓库弹窗「布局和背包一样」），
+ * 差别只有两处：`size` 是**可视区**尺寸（28 行装不下，弹窗把它套进滚动视图，按背包同款 7 行可视）；
+ * 没有 `drag` —— 仓库不支持拖拽换位（整理交给一键整理，跨弹窗移动交给右键存取）。
+ */
+export const warehouseGridLayout = {
+  name: "warehouse_grid",
+  /** 可视区中心（与背包网格同一位置：网格可视高度对齐 05-bag 稿） */
+  position: new Vec2(0, 6),
+  /** 可视区 570×362 = 11 列 × 7 行（与背包同宽同高，内容 28 行向下滚动） */
+  size: new Size(570, 362),
+  rowSpacing: 2,
+  rowSize: new Size(570, 50),
+  cellSize: new Size(50, 50),
+  badge: bagGridLayout.badge,
+  /** 网格装在滚动视图里：按住格子位移超过它视为「滚动」而不是「点击取出」（与背包拖动阈值同一量级） */
+  tapScrollThreshold: 10,
+};
+
 //#endregion
 
 //#region 属性列表
@@ -124,7 +145,7 @@ export const bagGridLayout = {
  * 列宽按 06-role-info 稿（158）；高度是算出来的：1 个标题 + N 行（N 取 `goodShowAttributesLabel` 条目数）
  *   高度 = 2×padding + titleHeight + N×rowHeight + N×spacing
  * 当前 2×8 + 14 + 8×18 + 8×4 = 206 → 底边 y = 205 - 206 = -1。
- * #1059 起六入口整体挪到最右一列（x 285），属性列与入口列不再纵向争位置（旧版要卡「底边不能让按钮」）。
+ * #1059 起入口整体挪到最右一列（x 285），属性列与入口列不再纵向争位置（旧版要卡「底边不能让按钮」）。
  */
 export const roleAttributeListLayout = {
   name: "role_attributes",

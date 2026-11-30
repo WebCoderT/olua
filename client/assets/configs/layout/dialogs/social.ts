@@ -3,7 +3,7 @@
  *
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
-import { Color, Size, Vec2 } from "cc";
+import { Size, Vec2 } from "cc";
 import { T } from "../tokens";
 
 export const guildDialogLayout = {
@@ -118,6 +118,45 @@ export const guildDialogLayout = {
     confirmKickText: "确定把「{name}」踢出帮会吗？",
     confirmTransferTitle: "转让帮主",
     confirmTransferText: "确定把帮主转给「{name}」吗？你会变成普通成员，且自己无法撤回",
+  },
+};
+
+/**
+ * 帮会页**本体** prefab 的节点契约（#1620 批 4c）
+ *
+ * 结构在 `ui/prefabs/dialogs/GuildPanel.prefab`（`GuildBody` 的 @property 承载引用）。
+ * 它是**内嵌页**不是弹窗：没有外壳、没有 `editor_preview`，根尺寸取 `socialDialogLayout.size`
+ * 是为了让 `guildDialogLayout` 那套弹窗坐标原样可用。两形态（`guild_guest` / `guild_member`）
+ * 互为模板 —— 默认亮未加入那块，编辑器里切 active 就能改另一形态。
+ *
+ * 帮会行 / 成员行 / 待审批行是数据驱动的，不在契约里；输入框（建帮名 / 改公告）只给槽位，
+ * `EditBox` 由运行时 `UiHelper.createInputBox` 建进槽位。
+ */
+export const guildPanelPrefab = {
+  name: "GuildPanel",
+  nodes: {
+    guestForm: "guild_guest",
+    memberForm: "guild_member",
+    guestHint: "guild_guest_hint",
+    nameSlot: "guild_name_input_slot",
+    createButton: "guild_create_button",
+    listTitle: "guild_list_title",
+    list: "guild_list",
+    listContent: "guild_list_content",
+    memberName: "guild_member_name",
+    memberSummary: "guild_member_summary",
+    notice: "guild_notice",
+    noticeSlot: "guild_notice_input_slot",
+    saveButton: "guild_notice_save_button",
+    memberTitle: "guild_member_title",
+    memberList: "guild_member_list",
+    memberContent: "guild_member_list_content",
+    applicantTitle: "guild_applicant_title",
+    applicantList: "guild_applicant_list",
+    applicantContent: "guild_applicant_list_content",
+    /** 退出 / 解散同点摆位（服务端 canDisband 决定亮哪一枚） */
+    leaveButton: "guild_leave_button",
+    disbandButton: "guild_disband_button",
   },
 };
 
@@ -270,6 +309,58 @@ export const socialDialogLayout = {
   },
 };
 
+/**
+ * 社交弹窗**本体** prefab 的节点契约（#1620 批 4c）
+ *
+ * 结构在 `ui/prefabs/dialogs/SocialDialog.prefab`（`SocialBody` 的 @property 承载引用），
+ * 这里登记固定节点名 —— 单测按它解析 prefab。行（好友 / 敌人 / 附近 / 黑名单）是数据驱动的，
+ * 不在契约里。
+ *
+ * 五块页容器只有一块 active（默认 `social_page_guild`），其中「帮会」页是**空容器**：
+ * 内容由 `GuildPanel.prefab` 填。底部「按名加人」三处（好友 / 敌人 / 黑名单）的输入框只给槽位，
+ * `EditBox` 由运行时建进去（引擎自建 Label + DOM 覆盖层，烘进 prefab 会叠出两份文字）。
+ */
+export const socialDialogPrefab = {
+  name: "SocialDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    tabGuild: "social_dialog_tab_guild",
+    tabFriends: "social_dialog_tab_friends",
+    tabEnemies: "social_dialog_tab_enemies",
+    tabNearby: "social_dialog_tab_nearby",
+    tabBlocks: "social_dialog_tab_blocks",
+    pageGuild: "social_page_guild",
+    pageFriends: "social_page_friends",
+    pageEnemies: "social_page_enemies",
+    pageNearby: "social_page_nearby",
+    pageBlocks: "social_page_blocks",
+    incomingTitle: "social_incoming_title",
+    incomingList: "social_incoming_list",
+    incomingContent: "social_incoming_list_content",
+    friendTitle: "social_friend_title",
+    friendList: "social_friend_list",
+    friendContent: "social_friend_list_content",
+    outgoingTitle: "social_outgoing_title",
+    outgoingList: "social_outgoing_list",
+    outgoingContent: "social_outgoing_list_content",
+    enemyTitle: "social_enemy_title",
+    enemyList: "social_enemy_list",
+    enemyContent: "social_enemy_list_content",
+    nearbyHint: "social_nearby_hint",
+    nearbyList: "social_nearby_list",
+    nearbyContent: "social_nearby_list_content",
+    blockTitle: "social_block_title",
+    blockList: "social_block_list",
+    blockContent: "social_block_list_content",
+    friendInputSlot: "social_add_friend_input_slot",
+    friendAddButton: "social_add_friend",
+    enemyInputSlot: "social_add_enemy_input_slot",
+    enemyAddButton: "social_add_enemy",
+    blockInputSlot: "social_add_block_input_slot",
+    blockAddButton: "social_add_block",
+  },
+};
+
 //#endregion
 
 //#region 举报弹窗（#398）
@@ -319,6 +410,40 @@ export const reportDialogLayout = {
   },
 };
 
+/**
+ * 举报类别（顺序与 `reportDialogLayout.texts.categories` 一一对应）
+ *
+ * 值必须与服务端 `REPORT_CATEGORIES` 同集 —— 服务端按这几个字符串校验，客户端只做透传。
+ * #1586 起从 `ReportDialog.ts` 挪到这里：prefab 的四个类别按钮按这个顺序对应，
+ * Body 组件与门面都要用同一份顺序（放两处迟早会出现「界面上是外挂、提交的是名字」）。
+ */
+export const reportCategories = ["abuse", "cheat", "name", "other"];
+
+/**
+ * 举报弹窗**本体** prefab 的节点契约（#1586 批 2c）
+ *
+ * 形态同确认框：整块弹窗（全屏遮罩 + `VectorPlate` 面板），不要 `editor_preview`。
+ * 四个类别按钮是 `TabItem` 载体（选中金底 / 未选中暗底两态由组件画，运行时 `setActive`）；
+ * 补充说明的 `EditBox` **不在 prefab 里**（引擎自建 Label + DOM 覆盖层的既有坑），
+ * prefab 只给 `reasonSlot` 槽位，运行时 `UiHelper.createInputBox` 建进去。
+ *
+ * `categories` 的顺序必须与组件里 `CATEGORIES`（服务端 `REPORT_CATEGORIES` 同集）一致。
+ */
+export const reportDialogPrefab = {
+  name: "ReportDialog",
+  nodes: {
+    mask: "report_dialog_mask",
+    panel: "report_panel",
+    eyebrow: "report_panel_eyebrow",
+    title: "report_title",
+    hint: "report_hint",
+    categories: ["report_dialog_category_abuse", "report_dialog_category_cheat", "report_dialog_category_name", "report_dialog_category_other"],
+    reasonSlot: "report_reason_slot",
+    submit: "report_submit_button",
+    cancel: "report_cancel_button",
+  },
+};
+
 //#endregion
 
 //#region 聊天窗（#395；#469 起为常驻左下角小窗）
@@ -341,26 +466,8 @@ export const chatDialogLayout = {
   name: "chat_box",
   /** 稿 `.chat{width:424px;height:302px}` */
   size: new Size(424, 302),
-  /** 常驻停靠：屏幕左下角（稿 left 20 / bottom 18 → 中心 (-960+20+212, -540+18+151)） */
-  position: new Vec2(-728, -371),
-  /**
-   * 窗体底板（稿 `.chat .panel` 是 `panel panel--rivet`：暖炭褐半透明 + 古铜金发丝线 + r-3 + 四角铆钉）
-   *
-   * **必须与其它 HUD 面板同一套**：早前这里是 `scrim`（纯黑 62%）+ `surface[0]` 描边，
-   * 在小地图与底栏旁边看就是「一个没有边框的黑洞」—— 暖褐面板之间夹一块冷黑，
-   * 三处 UI 各说各话（2026-11-17 用户指出）。面板类统一 `surface.glass` + `line[3]`。
-   */
-  box: {
-    /** 稿 `.chat .panel` = `panel--rivet`：linear-gradient(160deg,rgba(28,20,12,.94),rgba(16,11,7,.9)) */
-    fill: new Color(19, 13, 8, 240),
-    /** 渐变亮端（顶）与过渡带占比：Graphics 没有渐变，用「底 + 顶带」近似 */
-    fillTop: new Color(28, 20, 12, 240),
-    fillTopRatio: 0.5,
-    border: T.line[3],
-    radius: T.radius.r3,
-    borderWidth: T.border.width,
-    padding: 12,
-  },
+  /** 常驻停靠位在 prefab 的 ChatBox 根节点上（#1361）：屏幕左下角（稿 left 20 / bottom 18） */
+  /** 窗体底板配色（fill/fillTop/border/radius/铆钉）序列化在 prefab 的 Box 节点 VectorPlate 上（#1361） */
   /**
    * 页签（四个：世界 / 同图 / 帮会 / 私聊；贴窗顶左侧一格排开）
    *
@@ -369,7 +476,7 @@ export const chatDialogLayout = {
    * 未选中 = 半透明黑底 + `line-2` 描边 + `text-3` 字。
    */
   tabs: {
-    y: 131,
+    /** 页签条的摆位在 prefab 的 TabsAnchor 锚点上（#1361）；页签相对锚点 y=0 */
     size: new Size(50, 22),
     columns: [-175, -120, -65, -10],
     radius: T.radius.r2,
@@ -381,12 +488,7 @@ export const chatDialogLayout = {
     idleBorder: T.line[2],
     fontSize: T.fontSize.f11,
   },
-  /**
-   * 头/底的 1px 暗分隔线（稿 `.chat-head{border-bottom:1px solid rgba(0,0,0,.55)}`、
-   * `.chat-in{border-top:1px solid rgba(0,0,0,.55)}`）
-   * 位置是分隔线在面板内的中心 y：头部下沿 = 151 - (9+22+8) = 112，输入行上沿 = -151 + 44 = -107
-   */
-  dividers: { color: new Color(0, 0, 0, 140), headY: 112, inputY: -107 },
+  /** 头/底两条 1px 暗分隔线是 prefab 的静态 Sprite：DividerHead (0,112) / DividerInput (0,-107)（#1361） */
   /** 消息列表（窗体主体，位于两条分隔线之间） */
   list: { name: "chat_message_list", position: new Vec2(0, 2), size: new Size(400, 210) },
   /**
@@ -660,6 +762,32 @@ export const partyDialogLayout = {
     fullTip: "队伍已满（{limit} 人）",
     transferTip: "队长已转给「{name}」",
     disconnectedTip: "实时通道未连接，暂时不能组队",
+  },
+};
+
+/**
+ * 队伍弹窗**本体** prefab 的节点契约（#1617 批 4b）
+ *
+ * 结构在 `ui/prefabs/dialogs/PartyDialog.prefab`（`PartyBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab。成员行 / 候选行是数据驱动的，不在契约里；
+ * 底部三枚键显隐随身份变，但**位置恒定**（= `layout.footer` 三个点）。
+ */
+export const partyDialogPrefab = {
+  name: "PartyDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三行成员（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    tabMembers: "party_dialog_tab_members",
+    tabInvite: "party_dialog_tab_invite",
+    /** 顶部小结（实体 Label，文案运行时写） */
+    summary: "party_summary",
+    /** 成员 / 候选滚动视口与顶对齐内容容器 */
+    list: "party_member_list",
+    content: "party_member_list_content",
+    /** 底部三枚动作键（ToneButton，显隐 = 邀请恒在 / 退出看在队 / 解散看队长） */
+    footInvite: "party_footer_invite",
+    footLeave: "party_footer_leave",
+    footDisband: "party_footer_disband",
   },
 };
 

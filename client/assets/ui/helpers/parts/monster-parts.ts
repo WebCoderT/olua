@@ -6,14 +6,14 @@
  */
 
 
-import { Animation, BoxCollider2D, Color, Graphics, Node, PolygonCollider2D, Size, Sprite, UITransform, Vec2 } from "cc";
+import { Animation, BoxCollider2D, CircleCollider2D, Color, Graphics, Node, PolygonCollider2D, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { debugConfig } from "../../../configs/debug";
 import { getAnimationName } from "../../../configs/animation";
 import { ACTION, DIRECTION } from "../../../types/animation";
 import { Monster } from "../../../types/monster";
-import { NPC } from "../../../types/map";
+import { NPC, MapTeleportPoint } from "../../../types/map";
 import { SkillId } from "../../../types/skill";
 import { skills } from "../../../configs/skill";
 import LayerManager from "../../core/LayerManager";
@@ -66,6 +66,9 @@ export function createMonsterName(monster: Monster) {
   /** 创建NPC节点主体（名字 + 外观动画），位置与点击事件由调用方处理 */
 export function createNpcNode(npc: NPC) {
     const npcNode = UiHelper.createFlexCol("npc_node", 0, new Vec2(), new Size(100, 170));
+    // 锚点在脚下：地图点位 = NPC 脚底（与角色节点「锚点在脚底」同口径，见 configs/game-config 挂点注释），
+    // 碰撞盒底边、头顶任务标记、交互测距、A* 占位盒都以脚下为基准
+    npcNode.getComponent(UITransform).setAnchorPoint(0.5, 0);
     npcNode.addChild(UiHelper.createLabel("npc_label", npc.label, Color.WHITE, 12, new Vec2(), new Size(100, 20)));
     const npcSpriteNode = UiHelper.createSprite("npc_sprite_node", "", new Vec2(), new Size(100, 150));
     const npcSprite = UiHelper.createSprite("npc_sprite", "");
@@ -75,6 +78,45 @@ export function createNpcNode(npc: NPC) {
     npcSpriteNode.addChild(npcSprite);
     npcNode.addChild(npcSpriteNode);
     return npcNode;
+  }
+
+  /**
+   * 创建传送点节点（#1502 引入；#1535 起与 NPC 同构）
+   *
+   * 结构与 `createNpcNode` 逐项相同，两边才能共用一套几何与同一个对齐工作台：
+   * - 容器 `flexCol` 100×170，锚点 0.5/0 —— **容器底边中心 = 快照里的 (x, y) = 门脚下**
+   *   （`MapObjectSpawner` 对它 `setWorldPosition`，与角色 / NPC 同口径）；
+   * - 竖排：名字条 100×20 在顶（中心在脚下上方 160），精灵区 100×150 在下（中心在脚下上方 75）；
+   * - 精灵锚点居中，`posX / posY` 相对**精灵区中心**、`scaleX / scaleY` 是缩放（与 NPC 同义）。
+   *
+   * 名字条画放置行的 `label`（服务端留空时已回落到模板名，见 `MapService.createTeleport`），
+   * 与 NPC 头上那行字同一个口径 —— 玩家据此认门。
+   * 模板的 `posX / posY` 只挪外观，触发点仍是点位本身。
+   *
+   * **挡位与 NPC 完全一致**（#1545）：碰撞盒 / 寻路障碍登记都在 `MapObjectSpawner.spawnTeleports`
+   * 里加（与 `spawnNpc` 同一套常量与方法），本函数只负责外观 —— 门不再「谁都能站进去」。
+   * 光效挂在精灵区里（不是容器的直接子节点），不参与竖排布局，门不会因此被挤歪。
+   */
+  export function createTeleportNode(point: MapTeleportPoint) {
+    const teleportNode = UiHelper.createFlexCol("teleport_node", 0, new Vec2(), new Size(100, 170));
+    // 锚点在脚下：容器底边中心 = 地图点位（与 NPC 逐字同口径，别单独改一边）
+    teleportNode.getComponent(UITransform).setAnchorPoint(0.5, 0);
+    teleportNode.addChild(UiHelper.createLabel("teleport_label", point.label, Color.WHITE, 12, new Vec2(), new Size(100, 20)));
+    const artArea = UiHelper.createSprite("teleport_sprite_node", "", new Vec2(), new Size(100, 150));
+    const art = UiHelper.createSprite("teleport_sprite", "");
+    art.setScale(point.scaleX, point.scaleY, 1);
+    art.setPosition(point.posX, point.posY);
+    AnimationHelper.playLoopWithDir("teleport", art, point.src);
+    artArea.addChild(art);
+    if (point.effect) {
+      // 光效跟着门一起挪（同一套 posX / posY），挂在精灵区里所以不占竖排位
+      const effect = UiHelper.createSprite("teleport_effect", "");
+      effect.setPosition(point.posX, point.posY);
+      AnimationHelper.playLoopAtlasWithDuration("teleport_effect", effect, point.effect);
+      artArea.addChild(effect);
+    }
+    teleportNode.addChild(artArea);
+    return teleportNode;
   }
 
 
@@ -121,6 +163,9 @@ export function showColliderRange(node: Node, name?: string, kind: ColliderRange
     // #1190：碰撞多边形（PolygonCollider2D）优先 —— 顶点是相对量，按顶点画多边形轮廓
     const polygon = node.getComponent(PolygonCollider2D);
     if (polygon) return drawPolygonRange(node, polygon.points, color, name ?? node.name);
+    // #1583：角色的碰撞体是圆（圆也有 offset，位置按 offset 摆）
+    const circle = node.getComponent(CircleCollider2D);
+    if (circle) return drawCircleRange(node, circle.radius, circle.offset, color, name ?? node.name);
     const collider = node.getComponent(BoxCollider2D);
     if (!collider) return null;
     return drawRange(node, collider.size, collider.offset, color, name ?? node.name);
@@ -224,6 +269,45 @@ export function drawPolygonRange(node: Node, points: Vec2[], color: Color, label
     return view;
   }
 
+
+
+  /**
+   * 绘制圆形碰撞范围（#1583：`showColliderRange` 的圆形分支用）
+   *
+   * 与 `drawRange` 同一套样式，差别只在形状：Graphics 按 `radius` 画圆、圆心按 `offset` 摆；
+   * 名称标注成 `r=18` 而不是宽高比 —— 圆只有一个数。
+   * @param node 已挂载 CircleCollider2D 的节点
+   * @param radius 碰撞圆半径（节点空间）
+   * @param offset 圆心相对节点原点的偏移
+   * @param color 范围框与名称颜色
+   * @param label 名称（空串则只画范围框）
+   */
+export function drawCircleRange(node: Node, radius: number, offset: Vec2, color: Color, label: string) {
+    if (radius <= 0) return null;
+    const graphics = node.addComponent(Graphics);
+    graphics.lineWidth = rangeStyle.lineWidth;
+    graphics.strokeColor = color;
+    graphics.fillColor = new Color(color.r, color.g, color.b, rangeStyle.fillAlpha);
+    graphics.circle(offset.x, offset.y, radius);
+    graphics.fill();
+    graphics.stroke();
+
+    const view = UiHelper.createGroupNode("collider_range_view", offset);
+    node.addChild(view);
+    LayerManager.setNodeToLayer(view, node.layer);
+    if (label)
+      view.addChild(
+        UiHelper.createLabel(
+          "collider_range_name",
+          `${label} r=${Math.round(radius)}`,
+          color,
+          rangeStyle.nameFontSize,
+          new Vec2(),
+          rangeStyle.nameSize,
+        ),
+      );
+    return view;
+  }
 
 
   /** 创建怪物头像（左侧，取怪物图标；位置与尺寸见 hudLayout.monsterInfoPanel.avatar） */

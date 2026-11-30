@@ -2,9 +2,8 @@
 /**
  * 导入配置快照（SQL → 库，整表替换）
  *
- *   node scripts/config-import.cjs                  # 用 data/config-sync.sql
- *   node scripts/config-import.cjs --dry-run        # 只看会做什么，不写库
- *   node scripts/config-import.cjs --file /tmp/x.sql
+ * 由管理端「系统信息」页调用：`--file <上传的文件>`（#1518 起命令行 make 入口已移除）。
+ * `--dry-run` 保留给管理端做预检。
  *
  * ## 只动配置表
  *
@@ -41,7 +40,7 @@ function main() {
   const file = configSql.resolveSqlPath(args.file);
 
   if (!fs.existsSync(file)) {
-    throw new Error(`快照文件不存在：${file}\n  从仓库拉一份，或者在改配置的那台机器上跑 make config-export。`);
+    throw new Error(`快照文件不存在：${file}\n  请先在来源机器的管理端「系统信息」页导出配置快照。`);
   }
 
   const text = fs.readFileSync(file, "utf8");

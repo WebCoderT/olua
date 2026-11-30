@@ -4,6 +4,7 @@ import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { DropTableRepository } from "../../database/repositories/drop-table.repository";
 import { MonsterDropRepository, MonsterDropListOptions } from "../../database/repositories/monster-drop.repository";
+import { MonsterRepository } from "../../database/repositories/monster.repository";
 import { DropTableRow, MonsterDropRow } from "../../database/rows";
 import { itemExists } from "../../common/runtime-config-cache";
 import {
@@ -24,9 +25,14 @@ const DEFAULT_PAGE_SIZE = 20;
  *
  * 两张表两种纪律：
  * - `drop_tables` **允许动态增删**（运营自建新表给多怪复用，同 mall_prices 定位）；
- * - `monster_drops` 与怪物一一对应（key 清单固定），只许 PATCH 整份替换。
+ * - `monster_drops` 与怪物一一对应，只许 PATCH 整份替换。
  *
- * 出厂数据由 `server/data/config-sync.sql` 在空库首启时灌入（#655），这里不再有 seed：
+ * **缺行 = 走兜底**（#1551）：新建怪物不建掉落行，所以读接口对「有怪物、没有掉落行」
+ * 返回 `source = 'none'` 的默认态而不是 404 —— 那是合法状态，不是错误；
+ * 写接口缺行时插入（`upsert`），「一一对应」由第一次保存建立，存量库不用迁移。
+ * 只有**怪物本身不存在**才是 404（`MONSTER_NOT_FOUND`）。
+ *
+ * 出厂行由管理端导入的配置快照带进来（#655 / #1520），这里不再有 seed：
  * 代码里没有「第三份掉落表」，库里就是全部。JSON 列（picks / entries）的结构校验收在这里
  * （goodId 要查物品总表、picks 是联合类型），DTO 只负责 whitelist 认键。
  * 服务端掉落结算直读这两张表（与 monsters 表同一读法，改表即时生效）。
@@ -36,6 +42,7 @@ export class DropConfigService {
   constructor(
     private readonly dropTablesRepo: DropTableRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
+    private readonly monstersRepo: MonsterRepository,
   ) {}
 
   // —— 具名掉落表（CRUD）——
@@ -94,9 +101,13 @@ export class DropConfigService {
    * 单只怪的掉落配置（管理端怪物列表的弹窗回填用）
    *
    * 与列表同一个 `MonsterDropDto`，只是单条 —— 写入仍然只有 `updateMonsterDrop` 一条路。
+   *
+   * **缺行不是错误**（#1551）：`monster_drops` 的语义是「没有行 = 走兜底」，
+   * 而新建怪物不建行，所以管理端新加的怪一打开弹窗就会命中「没有行」。
+   * 这里返回 `source = 'none'` 的默认态；只有**怪物本身不存在**才 404。
    */
   getMonsterDrop(monsterKey: string): MonsterDropDto {
-    return MonsterDropDto.from(this.requireMonsterDrop(monsterKey));
+    return MonsterDropDto.from(this.monsterDropOf(monsterKey));
   }
 
   /**
@@ -104,9 +115,12 @@ export class DropConfigService {
    * tableId 非空 → 引用具名表（picks 可覆盖件数，entries 必须不传）；
    * tableId 为 null 且 entries 非空 → 内联条目池（picks 必填）；
    * tableId 为 null 且 entries 为 null → 清空（走兜底表）。
+   *
+   * 怪物没有掉落行时**插入**（`upsert`，#1551）—— 新建的怪第一次保存走的就是这条路径，
+   * 「一一对应」由这次写入建立，存量库不需要 backfill。
    */
   updateMonsterDrop(monsterKey: string, dto: UpdateMonsterDropDto): MonsterDropDto {
-    const existing = this.requireMonsterDrop(monsterKey);
+    const existing = this.monsterDropOf(monsterKey);
 
     const tableId = dto.tableId === undefined ? null : dto.tableId;
     const hasEntries = dto.entries !== undefined && dto.entries !== null;
@@ -146,8 +160,8 @@ export class DropConfigService {
       bind_drops: dto.bindDrops === undefined ? existing.bind_drops : dto.bindDrops ? 1 : 0,
       updated_at: Date.now(),
     };
-    this.monsterDropsRepo.update(next);
-    return MonsterDropDto.from(this.requireMonsterDrop(monsterKey));
+    this.monsterDropsRepo.upsert(next);
+    return MonsterDropDto.from(this.monsterDropOf(monsterKey));
   }
 
   // —— 内部 ——
@@ -158,10 +172,27 @@ export class DropConfigService {
     return row;
   }
 
-  private requireMonsterDrop(monsterKey: string): MonsterDropRow {
+  /**
+   * 取一只怪的掉落行；**没有行时给出「走兜底」的默认行**（#1551）
+   *
+   * 默认行的 `updated_at` 用 0：语义是「从未配置过」，不是「刚改过」。
+   * 只有怪物本身不在 `monsters` 里才 404（与 `game-config.service.ts` 同一口径）。
+   */
+  private monsterDropOf(monsterKey: string): MonsterDropRow {
     const row = this.monsterDropsRepo.findByKey(monsterKey);
-    if (!row) throw BizException.notFound(BizCode.MONSTER_DROP_NOT_FOUND, `怪物 ${monsterKey} 没有掉落配置`);
-    return row;
+    if (row) return row;
+    if (!this.monstersRepo.findByKey(monsterKey)) {
+      throw BizException.notFound(BizCode.MONSTER_NOT_FOUND, `怪物 ${monsterKey} 不存在`);
+    }
+    return {
+      monster_key: monsterKey,
+      source: "none",
+      table_id: null,
+      picks: null,
+      entries: null,
+      bind_drops: 0,
+      updated_at: 0,
+    };
   }
 
   /**

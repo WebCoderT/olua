@@ -44,7 +44,7 @@ export type PreloadProgress = (ratio: number, tip: string) => void;
 export default class PreloadManager {
   /**
    * 预加载进入游戏场景所需的全部资源
-   * @param mapId 当前所在地图的 id（资源路径由 `mapSrcOf` 按目录约定拼；帧动画按快照里的点位取）
+   * @param mapId 当前所在地图的 id（资源路径由 `mapSrcOf` 读快照 src；帧动画按快照里的点位取）
    * @param role 当前在线角色（取其穿戴的衣服/武器外观；无角色时只加载地图部分）
    * @param onProgress 进度回调（可缺省：直接从 Game 场景启动时没有进度界面）
    */
@@ -78,9 +78,9 @@ export default class PreloadManager {
   //#region 任务收集
 
   /**
-   * 地图内需要预加载的帧动画：NPC 外观（整包循环）+ 怪物外观（按怪物动画表切割）
+   * 地图内需要预加载的帧动画：NPC 外观（整包循环）+ 传送点外观与光效（整包循环）+ 怪物外观（按怪物动画表切割）
    *
-   * 数据来自**服务端快照**（`maps` 表的 `npcs` / `spawnAreas`），不读 TMX（#672）：
+   * 数据来自**服务端快照**（`maps` 表的 `npcs` / `teleports` / `spawnAreas`），不读 TMX（#672）：
    * 后台在图上放一个 NPC、拖一个刷怪区，下一次进图就该预加载到它 —— 从 TMX 读做不到这一点。
    * 快照没到达时 `maps.get` 为空，只 warn 一次并跳过（进图照样能玩，NPC 走异步补加载）。
    */
@@ -94,6 +94,12 @@ export default class PreloadManager {
     for (const point of config.npcs) {
       const npc = npcs.get(point.npcId);
       if (npc?.src) tasks.push({ dir: npc.src, kind: "frames" });
+    }
+    // 传送点（#1502）：外观与光效都是整包循环图集（与 NPC 同一套 prepare 口径），
+    // 不预载的话第一次进图会先看到空地、几百毫秒后门才浮现
+    for (const point of config.teleports) {
+      if (point.src) tasks.push({ dir: point.src, kind: "frames" });
+      if (point.effect) tasks.push({ dir: point.effect, kind: "frames" });
     }
     // 怪物：刷怪区的 monsterKey 就是怪物编号（同一个 key 出现在多个区里，靠 uniqueTasks 去重）
     for (const area of config.spawnAreas) {
@@ -112,8 +118,8 @@ export default class PreloadManager {
     const tasks: PreloadTask[] = [{ dir: clothOut, kind: "role", speedRate: role.speedRate }];
     const weaponOut = getEquipment(wornIdOf(role.equipments.weapon))?.out;
     if (weaponOut) tasks.push({ dir: weaponOut, kind: "role", speedRate: role.speedRate });
-    // 称号名牌动画（已激活时头顶常显，进图即出现；未激活跳过）
-    const title = getTitleLevel(role.title);
+    // 称号名牌动画（佩戴槽 #1406：头顶显示的是 titleWorn 不是升级进度；未佩戴跳过，老档读档已按回落规则兜底）
+    const title = getTitleLevel(role.titleWorn);
     if (title) tasks.push({ dir: title.animation, kind: "frames" });
     return tasks;
   }

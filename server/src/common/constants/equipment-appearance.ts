@@ -1,5 +1,5 @@
 /**
- * 装备外观（边框 + 详情背景）的 key 口径、出厂值与取值范围（**唯一书写处**）
+ * 装备外观（边框 + 详情背景）的 key 口径与取值范围（**唯一书写处**）
  *
  * ## 管的是什么
  *
@@ -10,23 +10,15 @@
  * 一一对应的守卫）。服务端只存 key 字符串 —— 与音效「路径入库」同一取向：
  * 运营换个组合不用重打客户端包，只要新 key 指向的素材在资源包里。
  *
- * ## 出厂值为什么是常量（而不是 config-sync.sql 里手写）
+ * ## 这里没有出厂值（#1604 / #1605）
  *
- * 与音效 `AUDIO_DEFAULTS` 同一取向：15 组合的映射跟着客户端的能力走
- * （前缀 5 档 × 后缀 3 档），启动 seed 按 `INSERT OR IGNORE` 补行（幂等，
- * 运营改过的整份配置不会被重启盖回来）。`config-sync.sql` 里的那份是新库
- * 自举用的同一份数据（`make config-export` 从库里导出）—— 两处同源，改默认值
- * **改这里**，再跑一次 `make config-export` 同步快照文件。
+ * 装备规则 / 外观映射全部以**库里的数据**为唯一权威：服务端启动不补任何行，
+ * 代码里也不留「15 个组合默认用哪些 key」「前后缀默认几档」这类副本，
+ * `border-30135…` / `bg-16000…` 那组出厂映射常量也一并删了。空表就是「这半边还没配」——
+ * 管理端从 0 档起步，人自己填，导出一份配置快照即为下一套环境的出厂。
+ * 以前那套回落是为了让新库开箱有光效，代价是运营把清单 / 棋盘清空后重启又
+ * 冒出 15 条看不懂的编号 —— 与「配置只由人导入导出」的方向冲突。
  */
-
-/** 装备前缀档数（0~4：普通的 → 超神的；数值即 `EQUIPMENT_PREFIX` 枚举值，枚举在客户端）。**出厂值** —— 运营可在管理端增删档位（#697），运行时档数以 equipment_meta 文案长度为准 */
-export const EQUIPMENT_PREFIX_MAX = 4;
-
-/** 装备后缀档数（0~2：人级 / 天级 / 神级；数值即 `EQUIPMENT_SUFFIX` 枚举值）。**出厂值**，同上 */
-export const EQUIPMENT_SUFFIX_MAX = 2;
-
-/** 前后缀组合总数（5 × 3 = 15）。**出厂值**，运行时组合数 = 前缀档数 × 后缀档数 */
-export const EQUIPMENT_COMBO_COUNT = (EQUIPMENT_PREFIX_MAX + 1) * (EQUIPMENT_SUFFIX_MAX + 1);
 
 /**
  * 前后缀档位的硬上限（#697）
@@ -36,19 +28,7 @@ export const EQUIPMENT_COMBO_COUNT = (EQUIPMENT_PREFIX_MAX + 1) * (EQUIPMENT_SUF
  */
 export const EQUIPMENT_TIER_MAX = 10;
 
-/**
- * 变体掉落权重（#1286）出厂值：前缀 5 档、后缀 3 档，逐档递减
- *
- * 组合权重 = 前缀权重 × 后缀权重（`rollVariantOfBase` 分别按两组权重独立抽档，
- * 联合概率与组合权重归一化后完全等价）。p0s0 = 100 × 100 = 10000，
- * p4s2 = 6 × 12 = 72（约 0.25%），与「越好的越难掉」的既有口径一致。
- *
- * 存量库补列时填的就是这两组值；运行时若库里解析为空 / 长度与档数不符，
- * 也回落到这里 —— 手滑清空权重不该让全服只掉光板。
- */
-export const DEFAULT_PREFIX_DROP_WEIGHTS: number[] = [100, 50, 25, 12, 6];
-export const DEFAULT_SUFFIX_DROP_WEIGHTS: number[] = [100, 40, 12];
-/** 单档权重硬上限（管理端表单 / DTO / 服务端同一把尺子） */
+/** 单档掉落权重硬上限（管理端表单 / DTO / 服务端同一把尺子） */
 export const EQUIPMENT_DROP_WEIGHT_MAX = 1000;
 
 /** 装备外观配置的取值范围（DTO 校验、服务端兜底、管理端表单提示共用） */
@@ -67,90 +47,7 @@ export const EQUIPMENT_APPEARANCE_LIMITS = {
   customMax: 200,
   /** 边框 / 背景清单（#714 实体注册表）的最大条数（素材是有限的，100 远够用） */
   itemMax: 100,
-  /** 清单条目别名（#718）的最大长度：编号记不住，别名给人看，32 字够起名了 */
-  nameMaxLength: 32,
-  /** 清单条目分组名（#718）的最大长度：按素材系列 / 品质系列归组过滤用 */
-  groupMaxLength: 32,
 } as const;
-
-/** 一条「前缀 × 后缀 → 边框 / 背景 key」的出厂映射 */
-export interface AppearanceAssignmentSeed {
-  /** 装备前缀（0~4） */
-  prefix: number;
-  /** 装备后缀（0~2） */
-  suffix: number;
-  /** 边框 / 背景 key */
-  key: string;
-}
-
-/** 一条「特殊装备 → 边框 / 背景 key」的出厂映射 */
-export interface CustomAppearanceSeed {
-  /** 物品 id（变体 id 或基础件 key） */
-  equipment: string;
-  /** 边框 / 背景 key */
-  key: string;
-}
-
-/**
- * 一条边框 / 背景清单条目（#714 实体注册表）
- *
- * 清单是「这个游戏里有哪些边框 / 背景」的本体：key 指向客户端资源包里的素材，
- * effect 是这条素材的显示效果（缺省 = 客户端默认适配）。棋盘（前后缀组合）与
- * 特殊装备自定义表都只是**引用**清单里的 key，属性（effect）改在清单里、
- * 服务端保存时传播进引用处。
- */
-export interface AppearanceItemSeed {
-  /** 边框 / 背景 key（客户端资源清单里的编号（border-30123 / bg-16000）） */
-  key: string;
-  /** 显示效果（缺省 = {0,0,1} 客户端默认适配） */
-  effect?: AppearanceEffect;
-  /** 别名（#718，可选）：给人看的名字，客户端不消费 */
-  name?: string;
-  /** 分组（#718，可选）：管理端按组过滤用，客户端不消费 */
-  group?: string;
-}
-
-/** 装备外观的整份出厂值 */
-export interface EquipmentAppearanceSeed {
-  /** 前后缀组合 → 边框（15 条，恰好全覆盖） */
-  borders: AppearanceAssignmentSeed[];
-  /** 前后缀组合 → 详情背景（15 条，恰好全覆盖） */
-  backgrounds: AppearanceAssignmentSeed[];
-  /** 特殊装备 → 边框（出厂为空，留给运营） */
-  customBorders: CustomAppearanceSeed[];
-  /** 特殊装备 → 详情背景（出厂为空，留给运营） */
-  customBackgrounds: CustomAppearanceSeed[];
-}
-
-/**
- * 出厂映射（按档数展开，#697 起参数化）
- *
- * 沿用客户端 2026-11 之前的口径：**先按后缀分档、档内按前缀递增**，依次取边框
- * （border-30135 起，#1322：起始家族 91×104 厚框 30123~30134 已整体下线）与背景
- * （bg-16000 起）—— 后缀越强整体越靠后，档内前缀越强越靠后。
- *
- * 档数扩到出厂值之外时公式照样外推（编号顺延）——新编号在客户端资源清单里
- * 多半不存在，客户端 apply 会把不认识的 key 丢掉（那个组合暂时没边框），
- * 运营在「装备外观」页把真实素材 key 填上即可。
- */
-export function buildAppearanceDefaults(prefixCount: number, suffixCount: number): EquipmentAppearanceSeed {
-  const borders: AppearanceAssignmentSeed[] = [];
-  const backgrounds: AppearanceAssignmentSeed[] = [];
-  for (let suffix = 0; suffix < suffixCount; suffix++) {
-    for (let prefix = 0; prefix < prefixCount; prefix++) {
-      const slot = suffix * prefixCount + prefix;
-      borders.push({ prefix, suffix, key: `border-${30135 + slot}` });
-      backgrounds.push({ prefix, suffix, key: `bg-${16000 + slot}` });
-    }
-  }
-  return { borders, backgrounds, customBorders: [], customBackgrounds: [] };
-}
-
-/** 出厂值（模块加载时算一次；档数可在管理端扩，扩出来的组合按上面的公式回落） */
-export const EQUIPMENT_APPEARANCE_DEFAULTS: EquipmentAppearanceSeed = buildAppearanceDefaults(
-  EQUIPMENT_PREFIX_MAX + 1,
-  EQUIPMENT_SUFFIX_MAX + 1,
-);
 
 /** 校验并归一化一个边框 / 背景 key，返回**人话**错误（null = 合法） */
 export function appearanceKeyProblem(rawKey: string, kind: "border" | "background"): string | null {
@@ -162,19 +59,6 @@ export function appearanceKeyProblem(rawKey: string, kind: "border" | "backgroun
       : `背景 key 要形如 bg-16000（resources/effect/background 下的图集文件名），拿到「${rawKey}」`;
   }
   return null;
-}
-
-/**
- * 归一化一个清单条目的文字属性（#718 的别名 / 分组，同一口径）
- *
- * trim 后空串 = 没填 = undefined（落库不存空串，读出来字段干净）；超长返回 null（调用方报 400）。
- */
-export function normalizeAppearanceLabel(value: unknown, maxLength: number): string | null | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return undefined;
-  return trimmed.length > maxLength ? null : trimmed;
 }
 
 /**
@@ -195,8 +79,6 @@ export interface AppearanceEffect {
   scale: number;
 }
 
-/** 效果缺省值（不写 effect 字段就是这个） */
-export const APPEARANCE_EFFECT_DEFAULT: AppearanceEffect = { x: 0, y: 0, scale: 1 };
 
 /** 显示效果的取值范围（防手滑：偏移拖出两千像素没有意义，缩放 10 倍早就糊满屏了） */
 export const APPEARANCE_EFFECT_LIMITS = {

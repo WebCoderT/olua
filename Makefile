@@ -5,7 +5,7 @@
 #    client/  Cocos Creator 3.8.7 + TypeScript 客户端（没有 npm 脚本，用编辑器打开）
 #    server/  NestJS 12 + node:sqlite 服务端（同时是接口契约的唯一源头）
 #    admin/   React 19 + Vite + Tailwind v4 管理端
-#    tools/   跨端脚本（接口生成 + 数据快照生成 + 19 项审计 + e2e 辅助）
+#    tools/   跨端脚本（接口生成 + 数据快照生成 + 18 项审计 + e2e 辅助）
 #
 #  常用：
 #    make install          首次拉仓库：装 server / admin 依赖
@@ -54,22 +54,17 @@ INSTALL ?= install-ci
 # 用编辑器打开客户端工程时的 App 名（macOS）
 CREATOR ?= CocosCreator
 
-.PHONY: help info install install-ci env \
-        dev dev-server dev-admin \
-        check test verify ci ci-static e2e-all server-e2e-shard server-install-ci \
-        audit audit-generated audit-hardcode audit-config audit-click audit-deploy \
-        test-changed \
-        audit-shared-data audit-equip-align-catalog audit-docs-toc audit-count-claims \
-        docker-build docker-up docker-down docker-logs \
-        client-check client-test client-test-one client-gen-monster client-gen-drops \
-        client-clean-frames client-clean-frames-apply client-open client-gen-declarations \
-        client-release-sync client-run client-installer \
-        server-dev server-build server-start server-e2e server-e2e-roles server-e2e-guard \
-        server-e2e-mail server-e2e-account-email server-e2e-realtime server-e2e-combat server-e2e-drop server-e2e-world server-e2e-world-viewers server-e2e-dual server-e2e-game-config server-e2e-config-version server-e2e-event-log server-e2e-backup server-e2e-zone server-e2e-guild server-e2e-social server-e2e-chat server-e2e-quest server-e2e-sell server-e2e-bag server-e2e-blocks server-e2e-party server-e2e-rank server-e2e-achievement server-e2e-game-mail server-e2e-equip-align server-e2e-equip-in-align server-e2e-map server-verify db-backup db-restore config-export config-import config-check gen-api \
-        image-manifest \
-        admin-dev admin-build admin-typecheck admin-preview \
-        icons \
-        clean
+.PHONY: help info install install-ci env dev dev-server dev-admin check test verify ci ci-static \
+        e2e-all server-e2e-shard server-install-ci audit audit-generated audit-hardcode \
+        audit-config audit-click audit-deploy test-changed audit-shared-data \
+        audit-equip-align-catalog audit-docs-toc audit-count-claims docker-build docker-up \
+        docker-down docker-logs client-check client-test client-test-one client-gen-monster \
+        client-gen-drops client-clean-frames client-clean-frames-apply client-open \
+        client-gen-declarations client-release-sync client-run client-installer \
+        server-dev server-build server-start server-e2e server-e2e-guard \
+        server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-equipment-slots server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
+        server-verify gen-api image-manifest admin-dev \
+        admin-build admin-typecheck admin-test admin-preview icons clean
 
 # ==============================================================================
 #  总览
@@ -158,11 +153,15 @@ code-prune: ## 死代码扫描（ts-prune 三端；输出需人工复核，见 s
 		| grep -v "used in module" \
 		| grep -vE "api/models\.ts|ApiModels\.ts|utils/net/Api\.ts" \
 		| grep -vE "configs/(monster|skill-data)\.ts:.*default" \
-		| grep -vE "realtime/realtime\.protocol\.ts" \
-		| grep -v "rate-limit\.util\.ts.*remainingAttempts" \
-		|| true
+	| grep -vE "realtime/realtime\.protocol\.ts" \
+	| grep -vE "game-enums\.ts:.*(MONSTER_TIERS|MONSTER_TIER_LABELS)" \
+	| grep -vE "map-config\.ts:.*MAP_DEFAULTS" \
+	| grep -v "rate-limit\.util\.ts.*remainingAttempts" \
+	|| true
 	@echo "  已过滤：gen-api 双端生成物、Cocos 场景挂载类 default、"
-	@echo "          协议帧 interface（契约文档）、remainingAttempts（e2e-guard 动态引用）"
+	@echo "          协议帧 interface（契约文档）、remainingAttempts（e2e-guard 动态引用）、"
+	@echo "          MONSTER_TIERS/MONSTER_TIER_LABELS（audit-shared-data.cjs 动态读 + admin 直引）、"
+	@echo "          MAP_DEFAULTS（oneoff 脚本 require dist + test-world-map 断言）"
 	@echo "  复核口径：候选还要对 e2e(.cjs 动态 require)、场景组件、模块内自用再查一遍"
 
 code-dup: ## 重复代码扫描（jscpd ≥120 token；数据表/DTO 样板/生成物属合理形态）
@@ -201,7 +200,7 @@ client-test-one: ## 单跑一套客户端单测：make client-test-one T=test-ba
 	@echo "==> $(T)"
 	@$(NODE) client/tools/$(T).cjs
 
-client-gen-monster: ## 重新测量怪物表现几何并写库（monster_presentation 的 content / offset / aggressive）
+client-gen-monster: ## 批量重算怪物表现几何并写库（#1556 起不是必跑步骤：管理端选目录时服务端已自动量）
 	@echo "==> 重新生成怪物配置"
 	@$(NODE) client/tools/gen-monster-config.cjs
 	@echo "  改完务必跑：make client-test-one T=test-monster-config"
@@ -252,14 +251,8 @@ server-start: ## 跑服务端已构建产物（需先 make server-build）
 server-e2e: ## 服务端主 e2e
 	@cd server && $(NPM) run test:e2e
 
-server-e2e-roles: ## 服务端角色管理专项 e2e（186 条）
-	@cd server && $(NPM) run test:e2e:roles
-
 server-e2e-guard: ## 服务端运营与安全底座专项 e2e（283 条）
 	@cd server && $(NPM) run test:e2e:guard
-
-server-e2e-backup: ## 服务端备份 / 恢复 e2e（87 条：运行中备份 / 恢复留档 / 保护性拒绝）
-	@cd server && $(NPM) run test:e2e:backup
 
 server-e2e-mail: ## 服务端邮件通道专项 e2e（假发信器：入队 / 投递 / 重试上限 / 未启用时禁用）
 	@cd server && $(NPM) run test:e2e:mail
@@ -267,110 +260,29 @@ server-e2e-mail: ## 服务端邮件通道专项 e2e（假发信器：入队 / �
 server-e2e-account-email: ## 服务端玩家邮箱字段专项 e2e（可见性 / 补录 / 去重 / 发信兜底）
 	@cd server && $(NPM) run test:e2e:account-email
 
-server-e2e-realtime: ## 服务端实时通道专项 e2e（50 条：票据换连接 / 握手拒连 / 心跳 / 顶连接 / 优雅关闭）
-	@cd server && $(NPM) run test:e2e:realtime
-
-server-e2e-combat: ## 服务端伤害结算专项 e2e（服务端算伤害 / 幂等 / 死亡判定 / 掉落拾取 / 绑定与溯源 / 怪物技能）
-	@cd server && $(NPM) run test:e2e:combat
-
-server-e2e-drop: ## 地面掉落（世界实体）专项 e2e（同图可见 / id 全局唯一 / 投影表 / 保护期 / 过期 / 挤掉 / 重启清场 / 四种终态流水）
-	@cd server && $(NPM) run test:e2e:drop
-
-server-e2e-drop-records: ## 掉落流水读接口与保留闸专项 e2e（筛选 / 分页上限 / 排序白名单 / 缺区头 400 / 条数闸与天数闸）
-	@cd server && $(NPM) run test:e2e:drop-records
-
-server-e2e-drop-admin: ## 管理端掉落三件套专项 e2e（地面/流水/反查的筛选与白名单 + 跨进程清空 + 两个权限点）
-	@cd server && $(NPM) run test:e2e:drop-admin
-
-server-e2e-world: ## 服务端世界权威专项 e2e（22 条：播种 / 共享 / tick 重生 / 优雅关闭与重启恢复；临时文件库）
-	@cd server && $(NPM) run test:e2e:world
-
-server-e2e-world-viewers: ## 服务端世界观看者集合专项 e2e（22 条：换图退出旧图 / 旧图不再采样与卸载 / 卸载不丢状态；临时文件库）
-	@cd server && $(NPM) run test:e2e:world-viewers
-
-server-e2e-dual: ## 服务端双进程形态专项 e2e（14 条：存档/实时分进程 / 跨进程令牌校验 / 踢下线巡检断连 / WAL 跨进程写）
-	@cd server && $(NPM) run test:e2e:dual
-
-server-e2e-game-config: ## 服务端养成配置专项 e2e（44 条：seed 同源 / 只许改不许增删 / 部分更新与权限）
-	@cd server && $(NPM) run test:e2e:game-config
-
-server-e2e-config-version: ## 服务端配置版本链专项 e2e（57 条：版本 +1 / ETag 304 / 历史节流 / 一键回滚 / 保留 20 层）
-	@cd server && $(NPM) run test:e2e:config-version
-
-server-e2e-event-log: ## 服务端流水与审计专项 e2e（121 条：注册留痕 / 八类事件落库 / 批量明细 / 日志表故障不影响主流程）
-	@cd server && $(NPM) run test:e2e:event-log
-
-server-e2e-zone: ## 服务端区服专项 e2e（32 条：注册选区 / 合并区边界 / 世界按区隔离 / 合并生效与代际失效）
-	@cd server && $(NPM) run test:e2e:zone
-
-server-e2e-guild: ## 服务端帮会专项 e2e（79 条：建帮与重名 / 申请覆盖 / 审批权限 / 人数上限 / 踢人转让退出 / 解散级联 / 申请限额）
-	@cd server && $(NPM) run test:e2e:guild
-
-server-e2e-social: ## 服务端社交专项 e2e（47 条：好友申请与互加 / 拒绝不留痕 / 撤回删除 / 敌人单向 / 镜像行 / 互见帧身份）
-	@cd server && $(NPM) run test:e2e:social
-
-server-e2e-chat: ## 服务端聊天专项 e2e（38 条：世界全服广播 / 同图频道 / 净化 / 限频 / 帮会准入 / 私聊与离线拒绝）
-	@cd server && $(NPM) run test:e2e:chat
-
-server-e2e-blocks: ## 服务端屏蔽与举报专项 e2e（50 条：拉黑单向 / 快照不外泄「谁拉黑了我」/ 聊天与互见过滤 / 解除恢复 / 好友被剪 / 举报落库 + 管理端只读列表）
-	@echo "==> 服务端屏蔽与举报 e2e（50 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:blocks
-
-server-e2e-sell: ## 服务端出售专项 e2e（24 条：快照价结算 / 同 id 合并 / 客户端报价无效 / 不可卖 / 整单拒绝 / 乐观锁 / 越权）
-	@echo "==> 服务端出售 e2e（24 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:sell
-
-server-e2e-bag: ## 服务端背包与穿戴专项 e2e（38 条：五个背包操作 / 两条守恒 / 等级门槛 / 回填特例）
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:bag
-
-server-e2e-quest: ## 服务端任务专项 e2e（接取门控 / talk·kill·collect 三目标推进 / daily 日切闸门 / 配置守卫）
-	@cd server && $(NPM) run test:e2e:quest
-
-server-e2e-role-migration: ## 服务端存档版本 e2e（老档进游戏即迁移落库 / 版本超前拒登 20028 / 迁移脚本 dry-run 分布）
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:role-migration
-
 server-e2e-role-corrupted: ## 服务端坏档 e2e（坏档拒登 20029 与 corrupted 标记 / 修好自动解封 / 缺字段不再采信客户端）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:role-corrupted
 
 server-e2e-role-optimistic: ## 服务端乐观锁 e2e（不带 revision 一律 400 / 过期基线 20006 / 并发只一个赢家 / UPDATE 带 revision 条件）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:role-optimistic
 
-server-e2e-party: ## 服务端队伍专项 e2e（105 条：邀请即建队 / 满员与重复 / 权限与转让 / 队长退出移交 / 屏蔽优先 / 互见 partyId / 经验分成（含 800px 距离闸）/ 等级门槛 / 建队事务 / 离线接管）
-	@echo "==> 服务端队伍 e2e（87 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:party
-
-server-e2e-rank: ## 服务端排行榜专项 e2e（55 条：名次与数值 / 并列同名次 1·2·2·4 / 战力独立排序 / 分页边界 / me 榜内榜外 / 快照语义 / 定时重算）
-	@echo "==> 服务端排行榜 e2e（55 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:rank
-
-server-e2e-achievement: ## 服务端成就专项 e2e（39 条：累计型事件记账 / 状态型现算 / 领取与背包满转邮件 / 管理端配置）
-	@echo "==> 服务端成就 e2e（39 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:achievement
-
-server-e2e-game-mail: ## 服务端游戏内邮件专项 e2e（51 条：收件箱与未读未领 / 领取与三种错误码 / 附件没领拒删 / 一键领取 / 成就兜底 / 频道与社交·战斗投递）
-	@echo "==> 服务端游戏内邮件 e2e（51 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:game-mail
-
-server-e2e-equip-align: ## 服务端装备对齐几何 e2e（67 条：保存即下发 / 幂等 / 边界 / 权限与审计 / 文档契约）
-	@echo "==> 服务端装备对齐几何 e2e（67 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:equip-align
-
-server-e2e-equip-in-align: ## 服务端装备内观几何 e2e（73 条：保存即下发 / 幂等 / 与外观独立 / 边界 / 权限与审计 / 文档契约）
-	@echo "==> 服务端装备内观几何 e2e（73 条）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:equip-in-align
-
-server-e2e-map: ## 服务端地图管理 e2e（玩法配置可改 / 两套坐标对账 / 无新建·删除 / 权限 / 文档契约）
-	@echo "==> 服务端地图管理 e2e（只读）"
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:map
-
-server-e2e-admin-mail: ## 服务端管理端邮件 e2e（模板 / 投递记录 / 重发）
-	@cd server && env -u NODE_OPTIONS npm run test:e2e:admin-mail
-
 server-e2e-mail-expiry: ## 服务端邮件过期回收 e2e（到期清理 / 附件回收 / 幂等）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:mail-expiry
 
 server-e2e-ui-effect: ## 服务端界面特效配置 e2e（下发表 / 只许改不许增删 / 权限）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:ui-effect
+
+server-e2e-monster-resource: ## 服务端怪物素材目录 e2e（#1542：扫盘清单 / 新建绑非 key 目录 / 换目录清几何）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:monster-resource
+
+server-e2e-monster-drop: ## 服务端每怪掉落读写 e2e（#1551：缺行 = 走兜底 / 首次保存插入 / 改写同一行）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:monster-drop
+
+server-e2e-spawn-refresh: ## 服务端刷怪区定时刷新 e2e（#1559：检查点对齐 / 到点前不补 / 尸体留到下个点 / 预加载）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:spawn-refresh
+
+server-e2e-equipment-slots: ## 服务端装备槽位 e2e（#1588：空库补 13 行 / 键序 = 枚举 / 快照同源 / 能建装备 / 补行不覆盖）
+	@cd server && env -u NODE_OPTIONS npm run test:e2e:equipment-slots
 
 server-install-ci: ## 只装服务端依赖（CI 的 e2e 分片用，比 install-ci 少装两端的包）
 	@cd server && $(NPM) ci
@@ -385,13 +297,6 @@ server-e2e-shard: ## CI 的 e2e 分片：make server-e2e-shard I=0 N=4（按实�
 server-verify: ## 服务端一条命令全验（编译 + 全部 e2e + 生成物审计）
 	@cd server && $(NPM) run verify
 
-db-backup: ## 备份 SQLite 数据文件（VACUUM INTO，服务运行中也能备；默认留最近 7 份）
-	@cd server && $(NPM) run db:backup
-
-db-restore: ## 恢复数据（用法：make db-restore FILE=server/backups/olua-20261009-153000.db，FORCE=1 跳过在跑检查）
-	@if [ -z "$(FILE)" ]; then echo "  用法：make db-restore FILE=<备份文件>（可加 FORCE=1）"; exit 1; fi
-	@cd server && $(NPM) run db:restore -- $(FILE) $(if $(FORCE),--force,)
-
 db-migrate-map-collisions: ## 一次性：把 maps.content 里的碰撞矩形灌进 map_collisions（#676）
 	cd server && $(NODE) --disable-warning=ExperimentalWarning scripts/migrate-map-collisions.cjs
 
@@ -400,15 +305,6 @@ migrate: server-build ## 存档结构迁移到当前 schemaVersion（发布前�
 
 map-strip-objects: ## 把 TMX 里的对象组整组删掉（地图文件只留瓦片；#676）
 	$(NODE) tools/strip-map-objects.cjs
-
-config-export: ## 把当前库里的配置表覆盖写入 server/data/config-sync.sql（提交它 = 同步给别人）
-	@cd server && $(NPM) run config:export
-
-config-import: ## 把 config-sync.sql 灌进当前库（整表替换；账号与角色存档不动；可加 FILE=...）
-	@cd server && $(NPM) run config:import $(if $(FILE),-- --file $(FILE),)
-
-config-check: ## 检查 config-sync.sql 是否落后于当前库（落后退出码 1）
-	@cd server && $(NPM) run config:check
 
 gen-api: ## 重新生成接口契约（openapi.json + 客户端与管理端生成物）
 	@echo "==> swagger:emit + gen-api"
@@ -422,6 +318,25 @@ gen-api: ## 重新生成接口契约（openapi.json + 客户端与管理端生�
 
 admin-dev: ## 管理端开发服务器（Vite，默认 5173）
 	@cd admin && $(NPM) run dev
+
+admin-test: ## 管理端纯函数单测（tools/test-*.ts，node 直跑 .ts，不进 ci-static 就没价值）
+	@echo "==> 管理端单测"
+	@files=$$(ls tools/test-*.ts 2>/dev/null); \
+	if [ -z "$$files" ]; then echo "  （没有 tools/test-*.ts，跳过）"; exit 0; fi; \
+	pass=0; fail=0; \
+	for t in $$files; do \
+		name=$$(basename $$t); \
+		if $(NODE) --experimental-strip-types --no-warnings "$$t" > "$(LOGDIR)/olua-$$name.log" 2>&1; then \
+			printf '  \033[32mPASS\033[0m %s\n' "$$name"; pass=$$((pass+1)); \
+		else \
+			printf '  \033[31mFAIL\033[0m %s\n' "$$name"; fail=$$((fail+1)); \
+		fi; \
+	done; \
+	printf '  -------------------------------\n'; \
+	printf '  %d 通过 / %d 失败\n' "$$pass" "$$fail"; \
+	if [ $$fail -ne 0 ]; then \
+		echo "  失败现场：$(LOGDIR)/olua-test-*.log（tail 一下即可）"; exit 1; \
+	fi
 
 admin-typecheck: ## 管理端只做类型检查（不产出）
 	@cd admin && $(NPM) run typecheck
@@ -537,7 +452,7 @@ verify: check server-build test admin-build ## 完整门禁：三端静态检查
 #     所以单测仍是「本地专属」，不在 CI 覆盖范围内，别把它当成漏跑。
 # ------------------------------------------------------------------------------
 
-ci-static: $(INSTALL) client-check audit server-build admin-build ## CI 静态半边：类型检查 + 审计 + 两端构建
+ci-static: $(INSTALL) client-check admin-test audit server-build admin-build ## CI 静态半边：类型检查 + 管理端单测 + 审计 + 两端构建
 	@echo ""
 	@echo "✓ 静态半边通过（CI 上它与 4 个 e2e 分片并行跑）"
 

@@ -9,6 +9,10 @@
  *    服务端判定刷怪区越界与客户端摆图都要它；
  * 2. `maps.content` 列 —— **图层结构**（名字 / 格数）。瓦片数据留在客户端资源里，这里只收结构。
  *
+ * **服务端有一份同口径解析实现**（`server/src/modules/map/tmx-parse.util.ts`，#1446
+ * 管理端选 TMX 即时解析用）：`readXmlAttribute` / `parseLayers` 函数体逐行照搬自本文件，
+ * 两边都要改时一起改，防漂移。
+ *
  * ## 它只认「几何 + 图层」（#676）
  *
  * 以前这个工具还解析 TMX 的 `monster` / `npc` / `collision` 对象组，把原始矩形收进
@@ -24,8 +28,8 @@
  * 不碰 `map_spawn_areas` / `map_collisions` / `map_npcs`，也不碰 `maps` 的名称 / 类型 /
  * 进入条件 / 复活点。只在两种时候跑：**换了一张 TMX**（几何变了）或**新加一张图**（要补几何）。
  *
- * 写完之后要 `make config-export` 把几何与 content 带进 `server/data/config-sync.sql`，
- * 否则别人拉下来还是旧数据（`config-sync.sql` 是空库自举的唯一来源）。
+ * 写完之后要在管理端导出配置快照，把几何与 content 带进快照，
+ * 否则别人拉下来还是旧数据（#1520 起仓库里不再存快照，空库也不自举）。
  *
  * 解析口径是正则读 TMX 原文（不用引擎解析 —— 引擎会丢对象类并翻转 y）。
  *
@@ -161,7 +165,7 @@ function main() {
          pixel_width = ?, pixel_height = ?, content = ?
        WHERE map_id = ?`,
     );
-    // 行不存在时补一行（正常情况由 config-sync.sql 带进来；新加一张图时跑本工具也不会漏）
+    // 行不存在时补一行（正常情况由管理端导入的快照带进来；新加一张图时跑本工具也不会漏）
     const insertMissing = db.prepare(
       `INSERT OR IGNORE INTO maps (map_id, label, type, level,
          grid_cols, grid_rows, tile_width, tile_height, pixel_width, pixel_height, content,
@@ -204,7 +208,7 @@ function main() {
     db.exec("COMMIT");
     console.log(`\n已写入 ${dbPath}`);
     console.log(`  maps 几何 + content：${mapSizes.size} 张图${created > 0 ? `（其中新补 ${created} 行）` : ""}`);
-    console.log("\n下一步：make config-export（把值带进 server/data/config-sync.sql）");
+    console.log("\n下一步：在管理端「系统信息」页导出配置快照");
   } catch (error) {
     db.exec("ROLLBACK");
     throw error;

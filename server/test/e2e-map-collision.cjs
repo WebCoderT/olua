@@ -1,513 +1,327 @@
 #!/usr/bin/env node
 /**
- * 服务端 e2e：地图上的碰撞多边形（#676 起归后台；#1190 从矩形升级为多边形）
+ * 批量粘贴碰撞多边形专项 e2e（server/test/e2e-map-collision.cjs，issue #1560）
  *
- * 这一套钉住的是「**地图文件从此只做显示**」这件事的最后一块：
+ * 盯的不变量（改 `POST /admin/maps/:id/collisions/batch` / 粘贴链路后必须全绿）：
+ * 一、鉴权：观察员 403 / 玩家令牌 401 —— 粘贴是写配置，不是看数据
+ * 二、批量新建：一次写 N 块，返回的行与提交的顶点逐块同构（派生图之间搬同一套墙）
+ * 三、两个写入模式：`append` 追加在后（已有块保留）、`replace` 先清空再写（重贴不产生重复块）
+ * 四、原子性：一批里第 k 块不合法 → 400 且**一块都不落库**（文案能指认第几块）
+ * 五、入参：空数组 400、超过 500 块 400、不存在的图 404
+ * 六、文档：新接口落在「管理端」分组、POST 标 gameConfig:write
  *
- * 1. **出厂就有**：0 号图的四面围墙在 `map_collisions` 里（config-sync 灌的，#1150 换图后
- *    只有图 0 带围墙），顶点是 JSON `[[x,y],...]` 世界坐标（y 轴向上，故绝大多数 y 为负）。
- *    断言「所有顶点 y ≤ 1000 且至少一个 y < 0」就是「忘了把 y 取反会整批变正几千」的判据。
- * 2. **能画**：POST 一圈顶点 → 入库、详情多一行、列表 `collisionCount` 跟着变。
- * 3. **语义校验**：顶点 3~64、每个顶点是 [x, y] 数字、相邻顶点间距 ≥ 1px、**不自交**；
- *    图必须存在且有几何。**故意不判「在图内」** —— 见下一条。
- * 4. **越界是合法的，但「整块在图外」要标出来**：四面围墙本来就画在图外（`x = -64`），
- *    半截在外是正常数据；整块在外才是「画面上完全看不到」，只标 `fullyOutside`，不拒。
- * 5. **能改能删**：PATCH 整份覆盖（拖顶点 / 增删点是同一次动作）；删完再删 404；跨图 404。
- * 6. **快照**：玩家侧 `GET /game-config` 的 `maps[].collisions` 跟着改，且字段是
- *    `points`（下发客户端用，客户端拿到直接建多边形碰撞体，不需要任何换算）。
- * 7. **权限与契约**：观察员能读、写 403；三个 operation 在 openapi.json 里，
- *    写模型没有 `mapId` / `id`（路径里已经有了）。
+ * 为什么用临时 TMX 目录：地图行只能由 `POST /admin/maps` 从 `map/<id>/<id>.tmx` 解析后建出来
+ * （#1446），e2e 不能依赖仓库里的真实资源（不同机器上的 map 目录不一样）。
  *
- * ⚠️ 关于 `fullyOutside`：这一栏算错过一次（`top <= 0` 当成「在图上方」，导致 0 号图
- * 99 个里 97 个亮红灯）。所以这里除了「整块在外 → true」，还要有「半截在外 → false」
- * 和「图内的障碍 → false」两条反面判据，方向写反时三条会同时红。
- *
- * 用法：npm run test:e2e:map-collision（前置 npm run build）
+ * 用法：先 `npm run build`，再 `node test/e2e-map-collision.cjs`
  */
-const { spawn } = require("node:child_process");
-const net = require("node:net");
+process.env.DB_PATH = ":memory:";
+process.env.ADMIN_REGISTER_CODE = "test-admin-code";
+process.env.JWT_SECRET = "test-secret";
+process.env.LOG_REQUESTS = "false";
+process.env.CORS_ORIGINS = "*";
+
+const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
-const SERVER_DIR = path.join(__dirname, "..");
-const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
-const ADMIN_CODE = "mapbox-code";
+//#region 临时 TMX fixture（必须在 AppModule 之前定好目录）
 
-//#region 断言小工具（与其余几套同一骨架）
+/**
+ * 两张 TMX 目录：
+ * - `900`：20 × 15 格 × 128 = 2560 × 1920，被 A / B 两张服务端地图**复用**（#1401 的场景）；
+ * - `901`：10 × 8 格 × 128 = 1280 × 1024，尺寸不同（验证接口不按尺寸拦，尺寸只是管理端的提示）。
+ */
+const RES_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "olua-map-e2e-"));
 
-let passed = 0;
-let failed = 0;
-const failures = [];
-
-function group(title) {
-  console.log(`\n▶ ${title}`);
+function writeTmx(id, cols, rows) {
+  const dir = path.join(RES_ROOT, "map", id);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(
+    path.join(dir, `${id}.tmx`),
+    `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<map version="1.10" tiledversion="1.11.0" orientation="orthogonal" renderorder="right-down" ` +
+      `width="${cols}" height="${rows}" tilewidth="128" tileheight="128" infinite="0" nextlayerid="2" nextobjectid="1">\n` +
+      ` <layer id="1" name="ground" width="${cols}" height="${rows}">\n` +
+      `  <data encoding="csv">0</data>\n` +
+      ` </layer>\n` +
+      `</map>\n`,
+    "utf8",
+  );
 }
 
-function check(condition, label) {
+writeTmx("900", 20, 15);
+writeTmx("901", 10, 8);
+process.env.MAP_RESOURCES_DIR = RES_ROOT;
+
+//#endregion
+
+const { NestFactory } = require("@nestjs/core");
+const { AppModule } = require("../dist/app.module");
+const { AllExceptionsFilter } = require("../dist/common/filters/all-exceptions.filter");
+const { httpValidationPipe } = require("../dist/common/validation/validation-pipe.factory");
+const { TransformInterceptor } = require("../dist/common/interceptors/transform.interceptor");
+const { setupSwagger } = require("../dist/swagger/setup");
+
+//#region 断言小工具（与其余 e2e 同款口径）
+
+let passed = 0;
+const failures = [];
+
+function check(condition, label, extra) {
   if (condition) {
     passed += 1;
     return true;
   }
-  failed += 1;
-  failures.push(label);
-  console.log(`  ✗ ${label}`);
+  failures.push(extra === undefined ? label : `${label}（实际：${extra}）`);
   return false;
 }
 
-function checkEqual(actual, expected, label) {
-  return check(actual === expected, `${label}（期望 ${JSON.stringify(expected)}，实际 ${JSON.stringify(actual)}）`);
+function finish(message) {
+  console.log("");
+  if (failures.length === 0) {
+    console.log(`${message}（共 ${passed} 条断言）`);
+    process.exit(0);
+  }
+  console.log(`FAIL：${failures.length} 条断言未通过（通过 ${passed} 条）`);
+  failures.forEach((item, index) => console.log(`  ${index + 1}. ${item}`));
+  process.exit(1);
 }
 
 //#endregion
 
-/** 取一个空闲端口 */
-function freePort() {
-  return new Promise((resolve, reject) => {
-    const server = net.createServer();
-    server.unref();
-    server.on("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      const { port } = server.address();
-      server.close(() => resolve(port));
-    });
-  });
-}
+let baseUrl = "";
 
-/** 起一台服务并等它就绪（内存库：每次跑都是出厂形态，碰撞多边形来自 config-sync.sql） */
-async function startServer(env) {
-  const port = await freePort();
-  const baseUrl = `http://127.0.0.1:${port}`;
-  const child = spawn(process.execPath, ["--disable-warning=ExperimentalWarning", ENTRY], {
-    cwd: SERVER_DIR,
-    env: {
-      ...process.env,
-      NODE_ENV: "test",
-      PORT: String(port),
-      API_PREFIX: "api",
-      DB_PATH: ":memory:",
-      JWT_SECRET: "e2e-map-collision-secret",
-      JWT_EXPIRES_IN: "1h",
-      ADMIN_REGISTER_CODE: ADMIN_CODE,
-      LOG_REQUESTS: "false",
-      ...env,
-    },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const serverErrors = [];
-  child.stderr.on("data", (chunk) => serverErrors.push(String(chunk)));
-
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null) throw new Error(`服务进程提前退出（code=${child.exitCode}）\n${serverErrors.join("")}`);
-    try {
-      const response = await fetch(`${baseUrl}/api/health`);
-      if (response.ok) return { baseUrl, kill: () => child.kill("SIGTERM") };
-    } catch {
-      /* 还没起来 */
-    }
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
-  throw new Error("等待服务启动超时");
-}
-
-/** 发一次请求，返回 { status, body }（body 是唯一包裹体） */
 /** 管理端请求所在的区（#960）：一个 e2e 进程只在一个区里干活，管理端请求统一带它 */
 const ADMIN_ZONE = 1;
 
-async function api(baseUrl, method, route, options = {}) {
-  const headers = { "Content-Type": "application/json" };
+async function api(method, path, options = {}) {
+  const headers = {};
+  if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (options.token) headers.Authorization = `Bearer ${options.token}`;
-  // 管理端单区上下文（#960）：控制台前端在请求拦截器里统一带 X-Zone-Id，测试里对等模拟
   if (options.zoneId !== undefined) headers["X-Zone-Id"] = String(options.zoneId);
-  const response = await fetch(`${baseUrl}${route}`, {
+  const response = await fetch(`${baseUrl}/${path}`, {
     method,
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
-  let body = null;
-  try {
-    body = await response.json();
-  } catch {
-    body = null;
-  }
-  return { status: response.status, body };
+  const envelope = await response.json().catch(() => null);
+  return {
+    status: response.status,
+    code: envelope ? envelope.code : -1,
+    message: envelope ? envelope.message : "",
+    data: envelope ? envelope.data : null,
+  };
 }
 
-/** 注册并登录一个管理员，返回 token（第一个注册者自动是超级管理员） */
-async function registerAdmin(baseUrl, username, password) {
-  const login = await api(baseUrl, "POST", "/api/admin/auth/login", { body: { zoneId: ADMIN_ZONE, username, password } });
-  if (login.body?.data?.token) return login.body.data.token;
-  await api(baseUrl, "POST", "/api/admin/auth/register", { body: { username, password, registerCode: ADMIN_CODE } });
-  const retry = await api(baseUrl, "POST", "/api/admin/auth/login", { body: { zoneId: ADMIN_ZONE, username, password } });
-  return retry.body?.data?.token;
-}
+/** 三块固定多边形（世界坐标 y 向上故为负）：两块图内、一块整块在图外（四面围墙的写法） */
+const POLY_A = [[10, -10], [110, -10], [110, -110], [10, -110]];
+const POLY_B = [[200, -20], [260, -20], [230, -80]];
+const POLY_OUTSIDE = [[3000, -10], [3100, -10], [3100, -110], [3000, -110]];
+/** 蝴蝶形 = 自交（不合法），摆在批量的第 2 位用来验证「文案指认第 k 块 + 整批回滚」 */
+const POLY_SELF_INTERSECT = [[0, 0], [100, -100], [100, 0], [0, -100]];
 
-/** 注册并登录一个玩家，返回 token（配置快照要玩家令牌） */
-async function registerPlayer(baseUrl, username) {
-  const login = await api(baseUrl, "POST", "/api/auth/login", { body: { username, password: "pass1234" } });
-  if (login.body?.data?.token) return login.body.data.token;
-  const registered = await api(baseUrl, "POST", "/api/auth/register", { body: { username, password: "pass1234" } });
-  return registered.body?.data?.token;
-}
-
-/** 矩形（中心 + 宽高）→ 等价四点多边形（造数据用；0 号图 #1150 换图后是 2304×1856） */
-function rectPoints(cx, cy, w, h) {
-  return [
-    [cx - w / 2, cy - h / 2],
-    [cx + w / 2, cy - h / 2],
-    [cx + w / 2, cy + h / 2],
-    [cx - w / 2, cy + h / 2],
-  ];
-}
-
-/** 0 号图上一个图内的多边形（默认 = 中心 (1200, -900) 的 256×128 四边形） */
-function polyOf(overrides = {}) {
-  return { points: rectPoints(1200, -900, 256, 128), ...overrides };
-}
-
-//#region 主流程
-
-async function main() {
-  const server = await startServer({});
-  try {
-    const base = server.baseUrl;
-    const token = await registerAdmin(base, "mapboxroot", "MapBox#1");
-    check(Boolean(token), "超管注册并登录成功");
-
-    //#region 一、出厂状态
-
-    group("一、出厂状态：围墙多边形来自 config-sync，顶点是世界坐标");
-
-    const list = await api(base, "GET", "/api/admin/maps", { token });
-    const rows = list.body?.data?.list ?? [];
-    check(rows.length > 0, "地图列表有行（具体几张由资源清单决定）", String(rows.length));
-    check(
-      rows.some((row) => row.id === "0" && row.collisionCount > 0),
-      "0 号图出厂就有碰撞多边形（#1150 换图后只有图 0 带四面围墙，其余图等运营画）",
-    );
-
-    const detail = await api(base, "GET", "/api/admin/maps/0", { token });
-    checkEqual(detail.status, 200, "能读 0 号图详情");
-    const boxes = detail.body?.data?.collisions ?? [];
-    check(boxes.length > 0, "0 号图出厂就有碰撞多边形");
-    checkEqual(boxes.length, detail.body?.data?.collisionCount, "详情条数与列表计数一致（同一张表，不做两处口径）");
-    // y 轴向上、图占 y ∈ [-H, 0]：忘了取反的话这一批顶点会全变成正几千。
-    // 围墙允许半截在图外（上墙顶点 y 为小正数），所以只判方向口径、不锁 y ≤ 0
-    check(
-      boxes.every((item) => item.points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y) && y <= 1000)),
-      "全部顶点 y ≤ 1000（世界坐标口径：y 轴向上，忘取反会是正几千）",
-    );
-    check(
-      boxes.every((item) => item.points.length >= 3 && item.points.some(([, y]) => y < 0)),
-      "每个多边形 ≥3 个顶点、至少一个顶点 y < 0（图在 y 负半轴）",
-    );
-    check(
-      boxes.every((item) => Number.isInteger(item.id) && item.id > 0),
-      "每行都带库里的 id（改 / 删用它定位 —— 碰撞多边形没有名字）",
-    );
-    // 反面判据：四面围墙是**半截**在图外（x = -64 起），不该被当成「整块在外」
-    checkEqual(
-      boxes.filter((item) => item.fullyOutside).length,
-      0,
-      "0 号图没有整块在图外的多边形（围墙半截在外不算；判据方向写反会整批红）",
-    );
-
-    //#endregion
-
-    //#region 二、画一个
-
-    group("二、画一个：点一圈顶点 → 入库 → 计数跟着变");
-
-    const created = await api(base, "POST", "/api/admin/maps/0/collisions", { token, body: polyOf() });
-    checkEqual(created.status, 201, "绘制返回 201");
-    const box = created.body?.data ?? {};
-    check(Number.isInteger(box.id) && box.id > 0, "返回带库里的行 id");
-    checkEqual(box.points.length, 4, "顶点数原样存下");
-    checkEqual(box.points[0][0], 1072, "顶点 x 原样存下");
-    checkEqual(box.points[0][1], -964, "顶点 y 原样存下（y 轴向上，故为负）");
-    checkEqual(box.fullyOutside, false, "图内的多边形不标「整块在图外」");
-    checkEqual(
-      Object.keys(box).sort().join(","),
-      "fullyOutside,id,points",
-      "回显字段就这三个（没有 inBounds —— 碰撞多边形不做越界判定）",
-    );
-
-    const afterCreate = await api(base, "GET", "/api/admin/maps/0", { token });
-    checkEqual(afterCreate.body?.data?.collisions?.length, boxes.length + 1, "详情多了一行");
-    checkEqual(
-      afterCreate.body?.data?.collisionCount,
-      boxes.length + 1,
-      "列表计数跟着变（详情继承列表字段，不做两处口径）",
-    );
-
-    // 拖出来的浮点收到两位（与刷怪区同口径：`123.4567` 进库没有意义）
-    const rounded = await api(base, "POST", "/api/admin/maps/0/collisions", {
-      token,
-      body: polyOf({ points: rectPoints(1000.123456, -1000.987654, 33.33333, 44.44444) }),
-    });
-    checkEqual(rounded.status, 201, "带小数的顶点也收");
-    checkEqual(rounded.body?.data?.points[0][0], 983.46, "x 收两位小数");
-    checkEqual(rounded.body?.data?.points[0][1], -1023.21, "y 收两位小数（负数不是截断成 -1023.22）");
-    await api(base, "DELETE", `/api/admin/maps/0/collisions/${rounded.body?.data?.id}`, { token });
-
-    //#endregion
-
-    //#region 三、语义校验
-
-    group("三、校验：顶点数 / 边长 / 自交 / 图存在；越界**不**拦");
-
-    const tooFew = await api(base, "POST", "/api/admin/maps/0/collisions", {
-      token,
-      body: polyOf({ points: [[0, -100], [100, -100]] }),
-    });
-    checkEqual(tooFew.status, 400, "2 个顶点 → 400（封闭最少要 3 点）");
-    checkEqual(tooFew.body?.code, 40000, "业务码是 PARAM_INVALID");
-    check(
-      String(tooFew.body?.message ?? "").includes("3"),
-      `文案说得出顶点下限（实际：「${tooFew.body?.message ?? ""}」）`,
-    );
-    checkEqual(
-      (await api(base, "POST", "/api/admin/maps/0/collisions", { token, body: { points: "abc" } })).status,
-      400,
-      "顶点不是数组 → 400（DTO 就拦下了，没进业务层）",
-    );
-    checkEqual(
-      (await api(base, "POST", "/api/admin/maps/0/collisions", {
-        token,
-        body: polyOf({ points: [[0, -100], ["a", -100], [100, -200]] }),
-      })).status,
-      400,
-      "顶点坐标不是数字 → 400",
-    );
-    checkEqual(
-      (await api(base, "POST", "/api/admin/maps/0/collisions", {
-        token,
-        body: polyOf({ points: [[0, -100], [0.5, -100], [100, -200]] }),
-      })).status,
-      400,
-      "相邻顶点间距 0.5px < 1px → 400（重复点 / 抖动点）",
-    );
-    checkEqual(
-      (await api(base, "POST", "/api/admin/maps/0/collisions", {
-        token,
-        // 蝴蝶结：两条对角边相交
-        body: polyOf({ points: [[0, -100], [100, -200], [100, -100], [0, -200]] }),
-      })).status,
-      400,
-      "自交（蝴蝶结）→ 400（射线法判不出哪边是里面）",
-    );
-    check(
-      String(
-        (
-          await api(base, "POST", "/api/admin/maps/0/collisions", {
-            token,
-            body: polyOf({ points: [[0, -100], [100, -200], [100, -100], [0, -200]] }),
-          })
-        ).body?.message ?? "",
-      ).includes("自交"),
-      "自交文案说得出「不能自交」",
-    );
-    checkEqual(
-      (await api(base, "POST", "/api/admin/maps/99/collisions", { token, body: polyOf() })).status,
-      404,
-      "不存在的图 → 404（没有几何就没法判 fullyOutside）",
-    );
-
-    // 越界允许：这是这一轮最容易被「顺手加个校验」破坏的一条
-    const outside = await api(base, "POST", "/api/admin/maps/0/collisions", {
-      token,
-      body: polyOf({ points: rectPoints(20000, -100, 100, 100) }),
-    });
-    checkEqual(outside.status, 201, "整块画在图外 → 仍然收下（围墙就在图外，不能拒）");
-    checkEqual(outside.body?.data?.fullyOutside, true, "但它被标成「整块在图外」（画面上看不到）");
-
-    const straddle = await api(base, "POST", "/api/admin/maps/0/collisions", {
-      token,
-      // 左墙同款：x 从 -64 跨到 128，半截在图外
-      body: polyOf({ points: [[-64, -100], [128, -100], [128, -220], [-64, -220]] }),
-    });
-    checkEqual(straddle.status, 201, "半截在图外的围墙也收");
-    checkEqual(straddle.body?.data?.fullyOutside, false, "半截在外不算「整块在图外」（判据方向就在这里）");
-
-    const belowMap = await api(base, "POST", "/api/admin/maps/0/collisions", {
-      token,
-      body: polyOf({ points: rectPoints(4096, -9000, 200, 200) }),
-    });
-    checkEqual(belowMap.body?.data?.fullyOutside, true, "整块在图下方之外也算整块在外（y 轴向上的那一侧）");
-
-    for (const extra of [outside, straddle, belowMap]) {
-      await api(base, "DELETE", `/api/admin/maps/0/collisions/${extra.body?.data?.id}`, { token });
-    }
-    checkEqual(
-      (await api(base, "GET", "/api/admin/maps/0", { token })).body?.data?.collisions?.length,
-      boxes.length + 1,
-      "失败的请求一次都没写进去（校验在落库之前）",
-    );
-
-    //#endregion
-
-    //#region 四、改与跨图
-
-    group("四、改：整份覆盖，跨图 404");
-
-    const moved = await api(base, "PATCH", `/api/admin/maps/0/collisions/${box.id}`, {
-      token,
-      body: polyOf({ points: rectPoints(2000, -2000, 512, 128) }),
-    });
-    checkEqual(moved.status, 200, "修改返回 200");
-    checkEqual(moved.body?.data?.id, box.id, "改的是同一行（没有变成「删了再建」）");
-    checkEqual(moved.body?.data?.points[0][0], 1744, "顶点已挪");
-    checkEqual(moved.body?.data?.points.length, 4, "顶点数可以一并改（拖顶点 / 增删点是同一次动作）");
-
-    const crossMap = await api(base, "PATCH", `/api/admin/maps/3/collisions/${box.id}`, {
-      token,
-      body: polyOf({ points: rectPoints(1000, -1000, 64, 64) }),
-    });
-    checkEqual(crossMap.status, 404, "拿 0 号图的行 id 去改 3 号图 → 404");
-    checkEqual(crossMap.body?.code, 50036, "业务码是 MAP_COLLISION_NOT_FOUND");
-
-    const sibling = (await api(base, "GET", "/api/admin/maps/3", { token })).body?.data?.collisions ?? [];
-    check(
-      !sibling.some((item) => item.id === box.id),
-      "3 号图里没有这行（改的是 id，不是整表）",
-    );
-
-    //#endregion
-
-    //#region 五、删
-
-    group("五、删除：删掉就少一行，再删 404");
-
-    const removed = await api(base, "DELETE", `/api/admin/maps/0/collisions/${box.id}`, { token });
-    checkEqual(removed.status, 200, "删除返回 200");
-    checkEqual(removed.body?.data?.deleted, true, "返回 deleted=true（不是 204 空响应）");
-    checkEqual(removed.body?.data?.id, box.id, "返回被删掉的行 id");
-
-    const afterDelete = await api(base, "GET", "/api/admin/maps/0", { token });
-    checkEqual(afterDelete.body?.data?.collisions?.length, boxes.length, "详情回到原来的行数");
-    check(
-      !(afterDelete.body?.data?.collisions ?? []).some((item) => item.id === box.id),
-      "删掉的那一行不在列表里",
-    );
-
-    const removeAgain = await api(base, "DELETE", `/api/admin/maps/0/collisions/${box.id}`, { token });
-    checkEqual(removeAgain.status, 404, "再删一次 → 404（不是静默成功）");
-    checkEqual(removeAgain.body?.code, 50036, "同一个业务码");
-
-    //#endregion
-
-    //#region 六、玩家侧快照
-
-    group("六、快照：客户端拿到的碰撞多边形字段是 points");
-
-    const fresh = await api(base, "POST", "/api/admin/maps/0/collisions", {
-      token,
-      body: polyOf({ points: rectPoints(3000, -3000, 64, 64) }),
-    });
-    const freshId = fresh.body?.data?.id;
-    check(Boolean(freshId), "先画一个多边形（后面要在快照里找它）");
-
-    const playerToken = await registerPlayer(base, "mapbox_player");
-    check(Boolean(playerToken), "玩家注册并登录成功");
-
-    const snapshot = await api(base, "GET", "/api/game-config", { token: playerToken });
-    checkEqual(snapshot.status, 200, "玩家令牌拉快照 → 200");
-    const map0 = (snapshot.body?.data?.maps ?? []).find((row) => row.id === "0") ?? {};
-    const snapBoxes = map0.collisions ?? [];
-    checkEqual(snapBoxes.length, boxes.length + 1, "快照里的条数与详情一致（客户端进图就按它铺碰撞体）");
-    const hit = snapBoxes.find((item) => item.points?.[0]?.[0] === 2968 && item.points?.[0]?.[1] === -3032) ?? null;
-    check(Boolean(hit), "刚画的那个多边形出现在快照里（重进游戏就生效）");
-    checkEqual(
-      Object.keys(hit ?? {}).sort().join(","),
-      "points",
-      "下发字段只有 points（客户端直接建多边形碰撞体，不需要 cx/cy 与 x/y/w/h 两套名字）",
-    );
-    check(
-      snapBoxes.every((item) => Array.isArray(item.points) && item.points.length >= 3),
-      "快照里每个多边形 ≥3 个顶点（坏行在下发前就被跳过）",
-    );
-
-    await api(base, "DELETE", `/api/admin/maps/0/collisions/${freshId}`, { token });
-
-    //#endregion
-
-    //#region 七、权限
-
-    group("七、权限：观察员能读，写 403；无令牌 401");
-
-    const viewerToken = await registerAdmin(base, "mapboxviewer", "MapBox#2");
-    const viewerId = (await api(base, "GET", "/api/admin/admins", { token })).body?.data?.list?.find(
-      (row) => row.username === "mapboxviewer",
-    )?.id;
-    const demote = await api(base, "PATCH", `/api/admin/admins/${viewerId}`, { token, body: { role: "viewer" } });
-    checkEqual(demote.status, 200, "把第二个管理员降为只读观察员");
-
-    checkEqual((await api(base, "GET", "/api/admin/maps/0", { token: viewerToken, zoneId: ADMIN_ZONE })).status, 200, "观察员可读详情");
-    checkEqual(
-      (await api(base, "POST", "/api/admin/maps/0/collisions", { token: viewerToken, zoneId: ADMIN_ZONE, body: polyOf() })).status,
-      403,
-      "观察员画碰撞多边形 → 403（他没有 gameConfig:write）",
-    );
-    checkEqual(
-      (await api(base, "DELETE", "/api/admin/maps/0/collisions/1", { token: viewerToken, zoneId: ADMIN_ZONE })).status,
-      403,
-      "观察员删碰撞多边形 → 403",
-    );
-    checkEqual((await api(base, "POST", "/api/admin/maps/0/collisions", { body: polyOf() })).status, 401, "无令牌 → 401");
-
-    //#endregion
-
-    //#region 八、文档契约
-
-    group("八、文档契约：三个 operation + 两个模型");
-
-    const docsResponse = await fetch(`${base}/api-docs-json`);
-    const doc = await docsResponse.json();
-    checkEqual(docsResponse.status, 200, "能取到 openapi.json");
-    const pathNew = doc.paths?.["/api/admin/maps/{id}/collisions"];
-    const pathRow = doc.paths?.["/api/admin/maps/{id}/collisions/{boxId}"];
-    check(Boolean(pathNew?.post), "POST /admin/maps/{id}/collisions 在文档里");
-    check(Boolean(pathRow?.patch), "PATCH /admin/maps/{id}/collisions/{boxId} 在文档里");
-    check(Boolean(pathRow?.delete), "DELETE 同路径也在文档里");
-    checkEqual(pathNew?.post?.operationId, "adminMap.createCollision", "绘制的 operationId 稳定（生成物按它建方法名）");
-    checkEqual(pathRow?.patch?.operationId, "adminMap.updateCollision", "修改的 operationId");
-    checkEqual(pathRow?.delete?.operationId, "adminMap.deleteCollision", "删除的 operationId");
-    checkEqual(pathNew?.post?.["x-olua-permissions"]?.join(","), "gameConfig:write", "绘制要写权限");
-
-    const schemas = doc.components?.schemas ?? {};
-    checkEqual(
-      Object.keys(schemas.SaveMapCollisionDto?.properties ?? {}).sort().join(","),
-      "points",
-      "写模型一个字段：**没有 mapId / id**（路径里已经有了）",
-    );
-    checkEqual(
-      pathNew?.post?.["x-olua-data-schema"]?.$ref,
-      "#/components/schemas/MapCollisionDto",
-      "绘制回显的是这一行的 DTO（前端直接铺回画布）",
-    );
-    checkEqual(
-      Object.keys(schemas.MapCollisionPolygonDto?.properties ?? {}).sort().join(","),
-      "points",
-      "下发模型只有几何（`MapCollisionPolygonDto` 就是客户端那个 `MapCollisionPolygon`）",
-    );
-
-    //#endregion
-  } finally {
-    server.kill();
-  }
-}
-
-//#endregion
-
-main()
-  .then(() => {
-    if (failed) {
-      console.log(`\n❌ 服务端 e2e（地图碰撞多边形）：${passed} 条通过 / ${failed} 条失败`);
-      console.log(failures.map((label) => `   · ${label}`).join("\n"));
-      process.exit(1);
-    }
-    console.log(`\n✅ 服务端 e2e（地图碰撞多边形）：${passed} 条通过 / 0 条失败`);
-  })
-  .catch((error) => {
-    console.error("\n💥 e2e 运行失败：", error);
-    process.exit(1);
+/** 顶点逐块比较：接口是「原样搬运」，所以这里比的是相等（不是近似） */
+function samePolygons(actual, expected) {
+  if (!Array.isArray(actual) || actual.length !== expected.length) return false;
+  return expected.every((poly, i) => {
+    const got = actual[i];
+    if (!Array.isArray(got) || got.length !== poly.length) return false;
+    return poly.every(([x, y], j) => got[j][0] === x && got[j][1] === y);
   });
+}
+
+(async () => {
+  const app = await NestFactory.create(AppModule.register({ realtime: true }), { logger: false });
+  app.setGlobalPrefix("api");
+  app.useGlobalPipes(httpValidationPipe());
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalInterceptors(new TransformInterceptor());
+  setupSwagger(app);
+  await app.listen(0);
+  baseUrl = `${await app.getUrl()}/api`;
+
+  try {
+    //#region 准备
+
+    console.log("— 准备：超管 + 观察员 + 玩家 + 三张地图（两张复用同一份 TMX）—");
+
+    const superAdmin = await api("POST", "admin/auth/register", {
+      body: { username: "gm_collision", password: "pass1234", registerCode: "test-admin-code" },
+    });
+    const adminToken = superAdmin.data.token;
+    check(superAdmin.code === 0 && !!adminToken, "准备：注册超管拿到令牌", superAdmin.message);
+
+    const viewer = await api("POST", "admin/auth/register", { body: { username: "gm_collision_view", password: "pass1234", registerCode: "test-admin-code" } });
+    const viewerToken = viewer.data.token;
+    await api("PATCH", `admin/admins/${viewer.data.admin.id}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { role: "viewer" } });
+    const viewerMe = await api("GET", "admin/auth/me", { token: viewerToken, zoneId: ADMIN_ZONE });
+    check(viewerMe.data.role === "viewer", "准备：只读观察员已就位", viewerMe.data && viewerMe.data.role);
+
+    const player = await api("POST", "auth/register", { body: { username: "collision_player", password: "pass1234" } });
+    const playerToken = player.data.token;
+    check(!!playerToken, "准备：玩家令牌到手", player.message);
+
+    // 三张图：A / B 复用 tmx 900（=#1401 的派生图场景），C 是另一份地图（尺寸不同）
+    const mapA = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { id: "9001", label: "复用图 A", type: "1", level: 0, tmxId: "900" } });
+    const mapB = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { id: "9002", label: "复用图 B", type: "1", level: 0, tmxId: "900" } });
+    const mapC = await api("POST", "admin/maps", { token: adminToken, zoneId: ADMIN_ZONE, body: { id: "9003", label: "另一份地图", type: "1", level: 0, tmxId: "901" } });
+    check(mapA.code === 0 && mapB.code === 0 && mapC.code === 0, "准备：三张地图建好（A/B 共用 TMX 900，C 用 901）", `${mapA.message}|${mapB.message}|${mapC.message}`);
+    check(
+      mapA.data && mapA.data.width === 2560 && mapB.data && mapB.data.width === 2560 && mapC.data && mapC.data.width === 1280,
+      "准备：几何从 TMX 解析（A/B 2560×1920、C 1280×1024）",
+      `${mapA.data && mapA.data.width}|${mapB.data && mapB.data.width}|${mapC.data && mapC.data.width}`,
+    );
+
+    // A 图先有 3 块（走既有的单块新建接口：粘贴的入参与它同源）
+    for (const points of [POLY_A, POLY_B, POLY_OUTSIDE]) {
+      await api("POST", "admin/maps/9001/collisions", { token: adminToken, zoneId: ADMIN_ZONE, body: { points } });
+    }
+    const beforeA = await api("GET", "admin/maps/9001", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(beforeA.data && beforeA.data.collisions.length === 3, "准备：A 图有 3 块（图内 2 + 图外 1）", beforeA.data && beforeA.data.collisions.length);
+
+    //#endregion
+
+    //#region 一、鉴权
+
+    console.log("— 一、鉴权：观察员 403、玩家令牌 401 —");
+
+    const viewerPaste = await api("POST", "admin/maps/9002/collisions/batch", { token: viewerToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A] } });
+    check(viewerPaste.status === 403 && viewerPaste.code === 30006, "观察员粘贴被拒（403 / 30006：没有 gameConfig:write）", `${viewerPaste.status}/${viewerPaste.code}`);
+    const playerPaste = await api("POST", "admin/maps/9002/collisions/batch", { token: playerToken, body: { polygons: [POLY_A] } });
+    check(playerPaste.status === 401, "玩家令牌调粘贴接口被拒（401：audience 不符）", `${playerPaste.status}`);
+
+    //#endregion
+
+    //#region 二、批量新建（append）
+
+    console.log("— 二、批量新建：3 块一次写入，顶点逐块同构 —");
+
+    const pasted = await api("POST", "admin/maps/9002/collisions/batch", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { polygons: [POLY_A, POLY_B, POLY_OUTSIDE] },
+    });
+    check(pasted.code === 0 && pasted.data && pasted.data.created.length === 3, "一次写入 3 块（返回 3 行）", pasted.message || JSON.stringify(pasted.data));
+    check(pasted.data && pasted.data.replaced === 0, "append 模式不删任何旧行（replaced = 0）", pasted.data && pasted.data.replaced);
+    check(pasted.data && samePolygons(pasted.data.created.map((row) => row.points), [POLY_A, POLY_B, POLY_OUTSIDE]), "返回的顶点与提交逐点一致（原样搬运，不做换算）", JSON.stringify(pasted.data && pasted.data.created.map((row) => row.points)));
+
+    const afterB = await api("GET", "admin/maps/9002", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(afterB.data && afterB.data.collisions.length === 3, "B 图落库 3 块", afterB.data && afterB.data.collisions.length);
+    check(
+      afterB.data && samePolygons(afterB.data.collisions.map((row) => row.points), [POLY_A, POLY_B, POLY_OUTSIDE]),
+      "B 图读回来的顶点与 A 图那三块一致（同一份 TMX 的派生图共用同一套墙）",
+      JSON.stringify(afterB.data && afterB.data.collisions.map((row) => row.points)),
+    );
+    check(
+      afterB.data && afterB.data.collisions.map((row) => row.fullyOutside).join(",") === "false,false,true",
+      "fullyOutside 由服务端按目标图尺寸判（第 3 块整块在图外）",
+      afterB.data && afterB.data.collisions.map((row) => row.fullyOutside).join(","),
+    );
+
+    //#endregion
+
+    //#region 三、两个写入模式
+
+    console.log("— 三、写入模式：append 追加 / replace 先清空 —");
+
+    const appended = await api("POST", "admin/maps/9002/collisions/batch", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { polygons: [POLY_B], mode: "append" },
+    });
+    const afterAppend = await api("GET", "admin/maps/9002", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(appended.code === 0 && appended.data.replaced === 0, "append 再贴 1 块：不删旧行", appended.message || JSON.stringify(appended.data));
+    check(afterAppend.data && afterAppend.data.collisions.length === 4, "append 之后共 4 块（3 + 1）", afterAppend.data && afterAppend.data.collisions.length);
+
+    const replaced = await api("POST", "admin/maps/9002/collisions/batch", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { polygons: [POLY_A, POLY_B], mode: "replace" },
+    });
+    const afterReplace = await api("GET", "admin/maps/9002", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(replaced.code === 0 && replaced.data.replaced === 4, "replace 报出被清掉的旧行数（4）", replaced.message || JSON.stringify(replaced.data));
+    check(afterReplace.data && afterReplace.data.collisions.length === 2, "replace 之后只剩 2 块（重贴不产生重复块）", afterReplace.data && afterReplace.data.collisions.length);
+    check(
+      afterReplace.data && samePolygons(afterReplace.data.collisions.map((row) => row.points), [POLY_A, POLY_B]),
+      "replace 之后的内容就是提交的那两份",
+      JSON.stringify(afterReplace.data && afterReplace.data.collisions.map((row) => row.points)),
+    );
+
+    //#endregion
+
+    //#region 四、原子性
+
+    console.log("— 四、原子性：第 2 块不合法 → 400 且一块都不落库 —");
+
+    const partial = await api("POST", "admin/maps/9001/collisions/batch", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { polygons: [POLY_B, POLY_SELF_INTERSECT] },
+    });
+    check(partial.status === 400 && partial.code === 40000, "含自交块 → 400 / 40000", `${partial.status}/${partial.code}`);
+    check(partial.message.includes("第 2 块"), "错误文案指认是第 2 块（几百块里能直接定位）", partial.message);
+    const afterPartial = await api("GET", "admin/maps/9001", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(afterPartial.data && afterPartial.data.collisions.length === 3, "A 图仍是 3 块（合法的那块没有偷偷落库）", afterPartial.data && afterPartial.data.collisions.length);
+
+    const replaceFails = await api("POST", "admin/maps/9001/collisions/batch", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { polygons: [POLY_B, POLY_SELF_INTERSECT], mode: "replace" },
+    });
+    const afterReplaceFails = await api("GET", "admin/maps/9001", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(replaceFails.status === 400, "replace 里有一块不合法 → 400", `${replaceFails.status}`);
+    check(afterReplaceFails.data && afterReplaceFails.data.collisions.length === 3, "replace 失败时旧碰撞一块没少（清空与插入在同一事务）", afterReplaceFails.data && afterReplaceFails.data.collisions.length);
+
+    //#endregion
+
+    //#region 五、入参
+
+    console.log("— 五、入参：空数组 / 超上限 / 图不存在 —");
+
+    const empty = await api("POST", "admin/maps/9003/collisions/batch", { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [] } });
+    check(empty.status === 400 && empty.message.includes("至少要有一块"), "空数组 → 400（文案说清「至少要有一块」）", `${empty.status} ${empty.message}`);
+
+    const tooMany = await api("POST", "admin/maps/9003/collisions/batch", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { polygons: Array.from({ length: 501 }, () => POLY_A) },
+    });
+    check(tooMany.status === 400 && tooMany.message.includes("500"), "超过 500 块 → 400（上限护栏，不是玩法）", `${tooMany.status} ${tooMany.message}`);
+
+    const unknownMap = await api("POST", "admin/maps/9999/collisions/batch", { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A] } });
+    check(unknownMap.status === 404 && unknownMap.code === 50032, "图不存在 → 404 / 50032", `${unknownMap.status}/${unknownMap.code}`);
+
+    const badMode = await api("POST", "admin/maps/9003/collisions/batch", { token: adminToken, zoneId: ADMIN_ZONE, body: { polygons: [POLY_A], mode: "merge" } });
+    check(badMode.status === 400, "mode 只认 append / replace（乱传 → 400）", `${badMode.status}`);
+
+    const afterC = await api("GET", "admin/maps/9003", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(afterC.data && afterC.data.collisions.length === 0, "被拒的请求都没有在 C 图留下数据", afterC.data && afterC.data.collisions.length);
+
+    //#endregion
+
+    //#region 六、文档
+
+    console.log("— 六、文档：分组与权限点标注 —");
+
+    const docResponse = await fetch(`${baseUrl.replace(/\/api$/, "")}/api-docs-json`);
+    const docs = await docResponse.json();
+    const pasteOp = ((docs.paths["/api/admin/maps/{id}/collisions/batch"] || {}).post);
+    check(!!pasteOp, "api-docs-json 里有批量新建碰撞接口", "paths 缺 /api/admin/maps/{id}/collisions/batch");
+    check(
+      !!pasteOp && (pasteOp.tags || []).includes("管理端") && JSON.stringify(pasteOp["x-olua-permissions"] || []).includes("gameConfig:write"),
+      "分组落「管理端」且标 gameConfig:write",
+      JSON.stringify(pasteOp && { tags: pasteOp.tags, permit: pasteOp["x-olua-permissions"] }),
+    );
+
+    //#endregion
+  } catch (error) {
+    console.error("e2e 异常：", error);
+    process.exit(1);
+  } finally {
+    await app.close();
+    fs.rmSync(RES_ROOT, { recursive: true, force: true });
+  }
+
+  finish("批量粘贴碰撞（鉴权 / 批量新建 / append / replace / 原子性 / 入参 / 文档）全部通过");
+})();

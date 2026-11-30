@@ -6,6 +6,7 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { CreateRoleDto, SaveRoleDto } from "./dto/create-role.dto";
 import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
+import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
@@ -13,6 +14,7 @@ import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
 import { GrowthUpgradeDto } from "./dto/growth-upgrade.dto";
+import { GrowthWearDto } from "./dto/growth-wear.dto";
 import { GrowthUpgradeResultDto, RoleDto, RoleSummaryDto } from "./dto/role.dto";
 import { MallPurchaseDto, MallPurchaseResultDto } from "./dto/mall-purchase.dto";
 import { MallLimitsDto } from "../game-config/dto/mall.dto";
@@ -111,6 +113,24 @@ export class RolesController {
   @ApiDataResponse(GrowthUpgradeResultDto, { description: "升级后的角色（含本次消耗与到达阶位）" })
   growthUpgrade(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: GrowthUpgradeDto): GrowthUpgradeResultDto {
     return this.rolesService.upgradeGrowth(user.id, id, dto);
+  }
+
+  @Post(":id/growth-wear")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.growthWear",
+    summary: "成长线佩戴切换（称号 / 战魂；#1406 双槽位）",
+    description:
+      "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同档位（设计稿 25 称号总览 / 26 元神总览）：\n\n" +
+      "- `slot = \"worn\"`：头顶名牌 / 灵体外显，`level = 0` 表示不佩戴（隐藏外显）；\n" +
+      "- `slot = \"effective\"`：属性按这一档算，不允许 0；目标档必须已获得（链序 ≤ 进度链序）。\n\n" +
+      "只切槽位不扣费、不动升级链进度。失败路径业务码：20042 目标档不合法（不在链上 / 尚未获得 / 生效档为 0）；" +
+      "乐观锁语义与 role.save 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(RoleDto, { description: "切换后的角色（effective 变化时八项属性与战斗力已重算）" })
+  growthWear(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: GrowthWearDto): RoleDto {
+    return this.rolesService.wearGrowth(user.id, id, dto);
   }
 
   @Post(":id/mall-purchase")
@@ -391,6 +411,27 @@ export class RolesController {
   @ApiDataResponse(BagOpResultDto, { description: "操作后的角色（含背包 / 装备槽位 / 重算后的战斗属性）" })
   bagOp(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: BagOpDto): BagOpResultDto {
     return this.rolesService.bagOp(user.id, id, dto);
+  }
+
+  @Post(":id/warehouse-op")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.warehouseOp",
+    summary: "仓库操作：存入 / 取出 / 整理（#1410）",
+    description:
+      "三个动作共用一条写路径，`action` 区分，字段组合在服务端逐条校验。\n\n" +
+      "**存入 / 取出由服务端找落点**：`deposit` 把背包某一格放进仓库第一个空格（仓库满 20040）；" +
+      "`withdraw` 把仓库某一格放进背包第一个空格（背包满 20012）。绑定与掉落溯源跟着格子走。\n\n" +
+      "**整理只验守恒**：`tidy` 传操作后的完整仓库内容（稀疏格子），服务端只校验" +
+      "「网格形状不变 + 同 id 总件数不变 + 单格不超过 maxStack」—— 多一件少一件都会被拒。" +
+      "存取不动装备槽位（穿戴只能从背包走），因此不重算战斗属性。\n\n" +
+      "失败路径：20040 仓库满 / 20041 目标格为空或整理排布与库里对不上 / 20012 背包满（取出时）；" +
+      "乐观锁语义与 bag-op 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(WarehouseOpResultDto, { description: "操作后的角色（含背包 / 仓库 / 修订号）" })
+  warehouseOp(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: WarehouseOpDto): WarehouseOpResultDto {
+    return this.rolesService.warehouseOp(user.id, id, dto);
   }
 
   @Delete(":id")

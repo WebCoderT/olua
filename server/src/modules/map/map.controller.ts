@@ -8,26 +8,40 @@ import { CurrentUser } from "../../common/decorators/current-user.decorator";
 import { Permission } from "../../common/constants/permission";
 import { AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import {
+  ChangeMapResourcesDto,
+  CreateMapDto,
+  CreateMapCollisionsDto,
+  CreateMapCollisionsResultDto,
+  CreateMapTeleportDto,
   MapCollisionDeletedDto,
   MapCollisionDto,
+  MapCreatedDto,
+  MapDeletedDto,
   MapDetailDto,
+  MapInitialDto,
   MapListDto,
   MapNpcDeletedDto,
   MapNpcDto,
   MapReloadBatchDto,
+  MapResourcesChangedDto,
+  MapResourcesDto,
   MapRevivePointClearedDto,
   MapRevivePointDto,
   MapRulesDto,
   MapSpawnAreaDeletedDto,
   MapSpawnAreaDto,
   MapSummaryDto,
+  MapTeleportDto,
   ReloadWorldDto,
+  RemoveMapTeleportResultDto,
   SaveMapCollisionDto,
   SaveMapConfigDto,
+  SaveMapInitialDto,
   SaveMapNpcDto,
   SaveMapRulesDto,
   SaveRevivePointDto,
   SaveSpawnAreaDto,
+  UpdateMapTeleportDto,
 } from "./dto/map.dto";
 import { MapMonitorDto, MapMonitorQueryDto } from "./dto/map-monitor.dto";
 import { MapService } from "./map.service";
@@ -44,9 +58,12 @@ import { MapService } from "./map.service";
  * - 碰撞盒 → `POST/PATCH/DELETE .../collisions`（#676，地图页拖框）。
  *
  * 不能改的是**资源本体**：TMX、底图、预览图。服务端连一列都没有 ——
- * 想改地图长什么样，路只有一条：换资源 → `node tools/import-map-resources.cjs` → 重新打包客户端。
- * 所以**没有「新建 / 删除地图」**（e2e 固化它们 404）：一张图存不存在由客户端的 TMX 决定，
- * 后台凭空建一行只会得到一张点开就黑屏的图。
+ * 想换地图长什么样，路只有一条：换资源 → `node tools/import-map-resources.cjs` → 重新打包客户端。
+ *
+ * #1401 起**能新增 / 删除地图行**（但依然不能动客户端资源）：新增时必须选一张已有地图作
+ * 为资源来源，新行复制它的几何、`src_map_id` 指向它的 TMX 目录，客户端按快照下发的 `src`
+ * 加载 —— 同一张客户端地图可以做多份独立玩法配置（刷怪区 / NPC / 规则各自独立）。
+ * 删除只删库里那一行；仍被引用（点位 / 区域 / 副本 / 派生图等）时 409 拒绝，不连带删。
  *
  * 历史：NPC 点位与复活点（#672）、碰撞盒（#676）以前都写在 TMX 的对象组里，客户端按组读。
  * 现在**地图文件里一个对象组都没有**（`tools/strip-map-objects.cjs` 整组删除），
@@ -72,6 +89,58 @@ export class AdminMapController {
   @ApiDataResponse(MapListDto, { description: "地图列表（total / list）" })
   list(): MapListDto {
     return this.mapService.list();
+  }
+
+  @Get("resources")
+  @ApiAdminDoc({
+    operationId: "adminMap.resources",
+    summary: "map 目录可选资源清单（#1446）",
+    description:
+      "扫资源根的 **`map/`** 子目录（用户拍板的默认地址；`MAP_RESOURCES_DIR` > `EQUIPMENT_APPEARANCE_RES_DIR` > 本地 `../client/assets/resources`），\n\n" +
+      "列出全部带 `<id>.tmx` 的纯数字目录：`width` / `height` 从 TMX 头即时解析，`hasPreview` 标记有没有 `preview.jpg`。\n\n" +
+      "- 新建 / 修改地图的 TMX 下拉与预览图下拉都吃这份清单（预览图只列 `hasPreview` 的）；\n" +
+      "- 每次现扫现读 —— 起服后新放进 map 目录的 TMX 也能被看到；\n" +
+      "- 目录读不到 → 400（中文提示挂载口径，与外观 / 传送动画扫盘一致）。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(MapResourcesDto, { description: "map 目录可选资源清单（root + list）" })
+  resources(): MapResourcesDto {
+    return this.mapService.resources();
+  }
+
+  @Get("initial")
+  @ApiAdminDoc({
+    operationId: "adminMap.initial",
+    summary: "新角色落地地图（#1449）",
+    description:
+      "新角色建号落在哪张图，以及服务端「还没有位置记录只准进这张」的准入闸用的是同一个值。\n\n" +
+      "- 运营没指定过 → 返回兜底的 0 号图，`configured: false`；\n" +
+      "- 指定过 → 返回那张图，`configured: true`；\n" +
+      "- 指定过但那行被删了（不该发生，删图会被拦）→ 回退 0 号图并记 warn。\n\n" +
+      "管理端地图列表顶部那一行下拉读它；可选项来自 `GET /admin/maps` 里 `type = 0` 且 `level ≤ 1` 的行。",
+    permissions: [Permission.GAME_CONFIG_READ],
+  })
+  @ApiDataResponse(MapInitialDto, { description: "当前落地地图（id / label / configured）" })
+  initial(): MapInitialDto {
+    return this.mapService.initial();
+  }
+
+  @Patch("initial")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.setInitial",
+    summary: "改新角色落地地图（#1449）",
+    description:
+      "把「新角色落地地图」换成 `mapId`（全表只有一行，切换是原子的）。\n\n" +
+      "- 只能是**安全地图**且**进入等级 ≤ 1**：新角色恒 1 级，落到有门槛的图上等于「刚建号就进不去」，所以保存口就挡；\n" +
+      "- 图不存在 → 404（`50032`）；类型 / 门槛不合规 → 400（中文点名原因）；\n" +
+      "- 生效时机：**下一次建号**；已在线角色的位置与世界状态不受影响；\n" +
+      "- 当前落地图不能删（`DELETE` 会 409，先换一张再删）。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(MapInitialDto, { description: "改完的落地地图" })
+  setInitial(@Body() dto: SaveMapInitialDto, @CurrentUser() actor: AuthenticatedUser): MapInitialDto {
+    return this.mapService.setInitialMap(dto.mapId, actor);
   }
 
   @Get(":id")
@@ -114,14 +183,79 @@ export class AdminMapController {
     return this.mapService.monitor(id, query);
   }
 
+  @Post()
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.create",
+    summary: "新增地图配置（从 map 目录选 TMX，#1446）",
+    description:
+      "从资源根 **`map/`** 目录的 TMX 清单里选一份（`tmxId`，清单见 `GET /admin/maps/resources`），" +
+      "服务端即时解析该 TMX：几何六列 + 图层结构写进新行，`src_map_id` 指向 TMX 目录。\n\n" +
+      "- `previewFrom` 可选：默认跟随 TMX 目录自带的 `preview.jpg`；另选则把那一份复制覆盖过来" +
+      "（**会影响共用该目录的其它派生图**）；\n" +
+      "- 名称 / 类型 / 等级按入参，复活点不继承（新图从零配）；\n" +
+      "**id 手填**（`50050` = 已被占用），只能是数字 / 字母 / `_` / `-`，不超过 32 字符；" +
+      "TMX 不在清单里 → 400（中文点名缺哪个文件）。校验失败一律 400（中文消息）。\n\n" +
+      "**生效时机**：新行立刻进配置快照，客户端下次进游戏拉到；资源加载按快照的 `src` 走 TMX 目录，" +
+      "所以不需要给新 id 再做一份资源。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(MapCreatedDto, { description: "新建的这一行（列表摘要，计数全 0）" })
+  create(@Body() dto: CreateMapDto, @CurrentUser() actor: AuthenticatedUser): MapCreatedDto {
+    return this.mapService.createMap(dto, actor);
+  }
+
+  @Patch(":id/resources")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.changeResources",
+    summary: "换地图资源（TMX / 预览图，#1446）",
+    description:
+      "两件事各自可选、至少传一：\n\n" +
+      "- `tmxId`：从 map 目录清单里换一份 TMX —— 几何 / 图层重算，资源目录（`src_map_id`）指过去。" +
+      "**越界的刷怪区 / 碰撞盒不删除**（用户拍板：直接换，管理端保留红色越界提示）；\n" +
+      "- `previewFrom`：把 `map/<id>/preview.jpg` 复制覆盖到本图资源目录" +
+      "（**会影响共用该目录的其它派生图**；与本图同目录时 400 —— 已经就是这份）。\n\n" +
+      "换 TMX 写库，客户端下次进游戏生效；换预览图动的是 `game/resources` 挂载里的文件，刷新即生效。地图不存在 → 404 `50032`。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiDataResponse(MapResourcesChangedDto, { description: "changed + 操作后的 src + 本次换过的项（tmx / preview）" })
+  changeResources(
+    @Param("id") id: string,
+    @Body() dto: ChangeMapResourcesDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): MapResourcesChangedDto {
+    return this.mapService.changeResources(id, dto, actor);
+  }
+
+  @Delete(":id")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.delete",
+    summary: "删除地图配置（只删库里的行，#1401）",
+    description:
+      "只删 `maps` 表里这一行，**客户端的 TMX / 底图 / 预览图完全不动** —— " +
+      "那属于资源包，要改得重新打包客户端。\n\n" +
+      "仍被引用时 409 `50051`，消息点名是哪一类引用（刷怪区 / NPC 点位 / 碰撞盒 / 玩法规则 / " +
+      "副本实例 / 场上怪物 / 角色位置 / 以它为资源来源的派生地图）；不连带删除、不留悬空。" +
+      "地图不存在 → 404 `50032`。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "要删除的地图 id" })
+  @ApiDataResponse(MapDeletedDto, { description: "删除结果（deleted + id）" })
+  delete(@Param("id") id: string, @CurrentUser() actor: AuthenticatedUser): MapDeletedDto {
+    return this.mapService.deleteMap(id, actor);
+  }
+
   @Post(":id/reload-world")
   @AuditTarget("map")
   @ApiAdminDoc({
     operationId: "adminMap.reloadWorld",
     summary: "让这张图的房间按现在的刷怪区重新播种",
     description:
-      "改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 —— 下次有人进图会按新区域播种；\n" +
-      "但在图里的玩家会继续看到改之前的怪，直到换图 / 重进。\n\n" +
+      "改完刷怪区之后**立刻生效**的那一步（#809，收 #669）。不调它也不会错 ——\n" +
+      "上限改小 / 删区 1 秒内裁到位，下限与间隔在下一个检查点生效（#1559：地图常驻，不会靠「下次进图」重播）。\n" +
+      "但要立刻看到整份新配置，就得调它。\n\n" +
       "三种选择：\n" +
       "- `mode=reload`：**立刻**执行，连 AI 运行时一起重载。图里的人会看到怪整体重刷一次（掉落 / 血量不保留）；\n" +
       "- `mode=respawn`（不传 `forceAfterMs`）：**等房里没人**再重载，最多等 5 分钟；\n" +
@@ -204,7 +338,7 @@ export class AdminMapController {
       "- 四个数值字段都允许 `0`，**0 = 不限制**（安全地图就是 0/0/0，不是 1/0/0）；\n" +
       "- `type` 只能是 `0` 安全 / `1` 等级 / `2` 战斗力 / `3` 战魂；\n" +
       "- **整份覆盖**，不是部分更新：分字段更新会让两个人同时编辑时互相覆盖一半。\n\n" +
-      "地图 id 不存在 → 404（`50032`）。**没有新建 / 删除接口**：一张图存不存在由客户端的 TMX 决定。",
+      "地图 id 不存在 → 404（`50032`）。**整图的新增 / 删除**见 `POST /admin/maps` 与 `DELETE /admin/maps/:id`（#1401）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "地图 id（必须已有对应 TMX 资源）" })
@@ -226,9 +360,12 @@ export class AdminMapController {
       "- `monsterKey` 在 `monsters` 表里（`50019`）；\n" +
       "- 同图区域名唯一（`20019`，409）；\n" +
       "- 宽高 ≥ 16px，且**整个矩形在图内**（`40000`，文案带四边越界量）。\n\n" +
-      "`count` 落库时同时写进 `min` 与 `max`（播种只读 `max`，`min` 留给将来的动态补怪）。\n\n" +
-      "**生效时机**：世界只在该图分域「尚无实例」时按区域播种，所以已有玩家在里面的图不会立刻按新区域补怪 ——\n" +
-      "要立刻看到效果，得等该分域卸载（10 分钟没人）或重启实时进程。页面照实提示这一点。",
+      "`min` / `count` / `refreshSec` 是定时刷新口径（#1559）：间隔按**自然时间**对齐\n" +
+      "（30 = 每分钟 :00/:30，60 = 每分钟 :00，3600 = 每个整点），到点检查一次 ——\n" +
+      "存活数在 `min~count` 之间跳过，低于 `min` 随机补到区间内；死亡实例等下一检查点清掉重刷。\n" +
+      "`min` 不能大于 `count`（400）。\n\n" +
+      "**生效时机**：上限改小 / 删区 1 秒内裁到位；下限与间隔在**下一个检查点**生效\n" +
+      "（间隔 30 秒就等 ≤30 秒，1 小时就等下一个整点）。要立刻看到整份新配置，调 `POST .../reload-world` 重播。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "地图 id（必须已有对应 TMX 资源）" })
@@ -356,13 +493,90 @@ export class AdminMapController {
     return this.mapService.deleteNpc(id, npcRowId, actor);
   }
 
+  @Post(":id/teleports")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.createTeleport",
+    summary: "在地图上放一扇门",
+    description:
+      "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n" +
+      "故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n" +
+      "传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n" +
+      "本接口只描述**位置与去向**（本图坐标 + 目标图 + 进门站位）。\n\n" +
+      "落点是派生的（#1587）：A→B 的落点 = B 图「通向 A 的那扇门」的进门站位，本接口**不收落点**。\n" +
+      "`landX / landY` 是这扇门自己的进门站位（从别处传到这扇门时玩家站哪），不传则按门下方 48px 给默认值。\n\n" +
+      "五道校验：\n" +
+      "- 本图与目标图都存在且有像素尺寸（`50032`）；\n" +
+      "- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n" +
+      "- 本图坐标与进门站位都在本图内（`40000`，文案带「往哪边偏了多少」）；\n" +
+      "- **一对图之间只允许一扇门**（`40000`）—— A→B 与 B→A 各一条，落点才能反查唯一；\n" +
+      "- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门各通向不同图）。\n\n" +
+      "**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有），并随 `GET /game-config` 的\n" +
+      "`maps[].teleports` 下发 —— 客户端下次进游戏就能看到门（#1502）。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id（所在图）" })
+  @ApiDataResponse(MapTeleportDto, { description: "新建的这一处（含 id / 模板 id / 显示名 / 进门站位 / 派生落点）" })
+  createTeleport(
+    @Param("id") id: string,
+    @Body() dto: CreateMapTeleportDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): MapTeleportDto {
+    return this.mapService.createMapTeleport(id, dto, actor);
+  }
+
+  @Patch(":id/teleports/:teleportRowId")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.updateTeleport",
+    summary: "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图 / 拖进门站位，整份覆盖）",
+    description:
+      "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n" +
+      "放置不属于这张图（或已被别人删掉）→ 404 `50055`；模板不存在 → 404 `50052`；\n" +
+      "坐标越界 → 400 `40000`；**改成指向已有那扇门的目标图** → 400（一对图只允许一扇门，落点靠它反查唯一）。\n\n" +
+      "落点不在这里改（#1587）：它恒等于目标图那扇回程门的进门站位，改对面那扇门的 `landX / landY` 即可。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id" })
+  @ApiParam({ name: "teleportRowId", description: "放置行 id（详情里的 teleports[].id）" })
+  @ApiDataResponse(MapTeleportDto, { description: "更新后的这一处" })
+  updateTeleport(
+    @Param("id") id: string,
+    @Param("teleportRowId", ParseIntPipe) teleportRowId: number,
+    @Body() dto: UpdateMapTeleportDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): MapTeleportDto {
+    return this.mapService.updateMapTeleport(id, teleportRowId, dto, actor);
+  }
+
+  @Delete(":id/teleports/:teleportRowId")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.deleteTeleport",
+    summary: "删除一处传送点",
+    description:
+      "删掉这张图上的一处放置（模板本身不动 —— 模板在「传送点管理」页删）。图里的人要换图 / 重进才看不到它。\n\n" +
+      "行不存在或不属于这张图 → 404 `50055`。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id" })
+  @ApiParam({ name: "teleportRowId", description: "放置行 id" })
+  @ApiDataResponse(RemoveMapTeleportResultDto, { description: "删除结果（id + removed）" })
+  deleteTeleport(
+    @Param("id") id: string,
+    @Param("teleportRowId", ParseIntPipe) teleportRowId: number,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): RemoveMapTeleportResultDto {
+    return this.mapService.deleteMapTeleport(id, teleportRowId, actor);
+  }
+
   @Post(":id/collisions")
   @AuditTarget("map")
   @ApiAdminDoc({
     operationId: "adminMap.createCollision",
-    summary: "画一个碰撞多边形（在图上连点顶点、点第一个点闭合）",
+    summary: "新建一块碰撞（顶点序列，3~64 点）",
     description:
-      "管理端地图页「绘制碰撞多边形」保存时调它。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、\n" +
+      "手工 / 脚本补写单块碰撞用。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、\n" +
       "y 轴向上故 `y` 为负；按绘制顺序、首尾自动闭合），与读接口的 `collisions` 完全同构。\n\n" +
       "#676 之前碰撞矩形只写在 TMX 的 `collision` 对象组里（客户端两处读：生成静态碰撞体、自动战斗的静态障碍），\n" +
       "后台只能看。#676 归这张表（TMX 里已经没有对象组）；#1190 起从矩形升级为**任意简单多边形**。\n\n" +
@@ -382,6 +596,34 @@ export class AdminMapController {
     @CurrentUser() actor: AuthenticatedUser,
   ): MapCollisionDto {
     return this.mapService.createCollision(id, dto, actor);
+  }
+
+  @Post(":id/collisions/batch")
+  @AuditTarget("map")
+  @ApiAdminDoc({
+    operationId: "adminMap.createCollisions",
+    summary: "批量新建碰撞多边形（粘贴一整批）",
+    description:
+      "管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。\n\n" +
+      "`maps.src_map_id`（#1401）让一张客户端 TMX 复用出多张服务端地图，而碰撞盒挂在 `map_id` 上 ——\n" +
+      "同一套墙本来要在每张派生图上各画一遍。这条接口让「画一次、铺开」变成一次请求。\n\n" +
+      "写入模式（`mode`）：\n" +
+      "- `append`（默认）= 追加到本图现有碰撞之后；\n" +
+      "- `replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）。\n\n" +
+      "校验与单块新建同源（每块都过 `requirePolygon`）：顶点 3~64、相邻顶点间距 ≥ 1px、不自交（`40000`）。\n" +
+      "**先全部校验再动库**：任何一块不合法 → 400 且一块都不落库，文案带「第 k 块」；\n" +
+      "`replace` 的清空与插入在同一个事务里。一次最多 500 块。\n\n" +
+      "**生效时机**：与单块相同 —— 客户端进图时按快照铺碰撞体，图里的人要换图 / 重进才生效。",
+    permissions: [Permission.GAME_CONFIG_WRITE],
+  })
+  @ApiParam({ name: "id", description: "地图 id（必须已有对应 TMX 资源）" })
+  @ApiDataResponse(CreateMapCollisionsResultDto, { description: "新建的行（按提交顺序）+ 被清掉的旧行数" })
+  createCollisions(
+    @Param("id") id: string,
+    @Body() dto: CreateMapCollisionsDto,
+    @CurrentUser() actor: AuthenticatedUser,
+  ): CreateMapCollisionsResultDto {
+    return this.mapService.createCollisions(id, dto, actor);
   }
 
   @Patch(":id/collisions/:boxId")

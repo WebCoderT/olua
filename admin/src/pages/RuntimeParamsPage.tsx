@@ -200,12 +200,12 @@ export function RuntimeParamsPage() {
   const RESET_MODULES: Record<ModuleKey, { title: string; confirm: string; toast: string }> = {
     drop: {
       title: "还原掉落参数",
-      confirm: "把掉落手感 10 个字段整体写回推荐值，当前的自定义值会被覆盖；其余模块不受影响。",
+      confirm: "把掉落手感 11 个字段整体写回推荐值，当前的自定义值会被覆盖；其余模块不受影响。",
       toast: "掉落参数已还原为推荐配置（玩家下次进游戏拉配置时生效）",
     },
     autoBattle: {
       title: "还原自动战斗参数",
-      confirm: "把自动战斗与寻路 14 个字段整体写回推荐值，当前的自定义值会被覆盖；其余模块不受影响。",
+      confirm: `把自动战斗与寻路 ${AUTO_FIELDS.length + 1} 个字段整体写回推荐值，当前的自定义值会被覆盖；其余模块不受影响。`,
       toast: "自动战斗参数已还原为推荐配置（玩家下次进游戏拉配置时生效）",
     },
     guild: {
@@ -365,6 +365,19 @@ export function RuntimeParamsPage() {
                 <option value="false">不发</option>
               </Select>
             </Field>
+            <Field
+              label="全屏自动拾取"
+              hint={recommended ? "开启后拾取距离闸放宽到全屏（1200 像素），屏幕内掉落物自动入包，玩家进游戏会提示一次；推荐关闭" : "开启后拾取距离闸放宽到全屏（1200 像素），屏幕内掉落物自动入包，玩家进游戏会提示一次"}
+            >
+              <Select
+                value={draft.drop.fullScreenPickup}
+                disabled={!canWrite}
+                onChange={(event) => setField("drop", "fullScreenPickup", event.target.value)}
+              >
+                <option value="true">开启</option>
+                <option value="false">关闭</option>
+              </Select>
+            </Field>
             {DROP_FIELDS.map((field) => (
               <Field key={field.key} label={field.label} hint={hintWith("drop", field)}>
                 <Input
@@ -394,7 +407,7 @@ export function RuntimeParamsPage() {
             </>
           ) : null
         }
-        description="超时类参数是毫秒，半径类是世界像素。网格边长调小会更贴合障碍但搜索变慢；卡住阈值调小会让自动走位更容易放弃目标。"
+        description="超时类参数是毫秒，半径与步长是像素，速度是像素/秒（走 / 跑两档，鼠标左右键、键盘、摇杆、自动寻路共用）。网格边长调小会更贴合障碍但搜索变慢；卡住阈值调小会让自动走位更容易放弃目标。"
       >
         {draft ? (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -702,9 +715,12 @@ const DROP_FIELDS: FieldSpec[] = [
 const AUTO_FIELDS: FieldSpec[] = [
   { key: "maxTargetDistance", label: "选目标最大距离（像素）", hint: "0 = 不限，全图取最近" },
   { key: "cellSize", label: "A* 网格边长（像素）", hint: "越小越贴合障碍、搜索越慢" },
+  { key: "walkStepLength", label: "左键步长（像素）", hint: "走路时点一下走多远；按住则每走满一步接下一步" },
+  { key: "runStepLength", label: "右键步长（像素）", hint: "跑步时点一下跑多远；与走步长独立" },
+  { key: "walkSpeed", label: "走路速度（像素/秒）", hint: "鼠标左键、键盘 WASD、摇杆轻推共用；64 = 旧写死的 2 个物理单位" },
+  { key: "runSpeed", label: "跑步速度（像素/秒）", hint: "鼠标右键、Shift、摇杆推满共用；128 = 旧写死的 4 个物理单位" },
   { key: "clearance", label: "通行余量（像素）", hint: "障碍外扩，避免贴墙卡住" },
-  { key: "repathInterval", label: "重寻路间隔（毫秒）", hint: "目标会移动，路径要定期重算" },
-  { key: "waypointTolerance", label: "路点判定半径（像素）", hint: "进入半径即走向下一个路点" },
+  { key: "repathInterval", label: "重寻路间隔（毫秒）", hint: "最小重算间隔：追怪只在目标换格时重算，点击寻路算一次（卡住会强制重算）" },
   { key: "stuckInterval", label: "卡住检测间隔（毫秒）", hint: "与下一项配合判卡住" },
   { key: "stuckDistance", label: "卡住位移阈值（像素）", hint: "间隔内位移低于它视为卡住" },
   { key: "stuckRetryLimit", label: "卡住重试上限（次）", hint: "超过则放弃当前目标" },
@@ -783,14 +799,18 @@ function toDraft(row: RuntimeParams): Draft {
       protectMs: String(row.drop.protectMs ?? 0),
       maxGroundPerMap: String(row.drop.maxGroundPerMap ?? 0),
       announceBoss: row.drop.announceBoss === false ? "false" : "true",
+      fullScreenPickup: row.drop.fullScreenPickup ? "true" : "false",
     },
     autoBattle: {
       moveByRun: row.autoBattle.moveByRun ? "true" : "false",
+      walkStepLength: String(row.autoBattle.walkStepLength),
+      runStepLength: String(row.autoBattle.runStepLength),
+      walkSpeed: String(row.autoBattle.walkSpeed),
+      runSpeed: String(row.autoBattle.runSpeed),
       maxTargetDistance: String(row.autoBattle.maxTargetDistance),
       cellSize: String(row.autoBattle.cellSize),
       clearance: String(row.autoBattle.clearance),
       repathInterval: String(row.autoBattle.repathInterval),
-      waypointTolerance: String(row.autoBattle.waypointTolerance),
       stuckInterval: String(row.autoBattle.stuckInterval),
       stuckDistance: String(row.autoBattle.stuckDistance),
       stuckRetryLimit: String(row.autoBattle.stuckRetryLimit),
@@ -865,6 +885,7 @@ function buildPayload(
         protectMs,
         maxGroundPerMap,
         announceBoss: values.announceBoss === "true",
+        fullScreenPickup: values.fullScreenPickup === "true",
       },
     };
   }
@@ -888,10 +909,13 @@ function buildPayload(
     return { guild: { nameMin, nameMax, noticeMax, applicationMessageMax, createLevelMin, createCostBindGold } };
   }
   const maxTargetDistance = num("maxTargetDistance");
+  const walkStepLength = num("walkStepLength");
+  const runStepLength = num("runStepLength");
+  const walkSpeed = num("walkSpeed");
+  const runSpeed = num("runSpeed");
   const cellSize = num("cellSize");
   const clearance = num("clearance");
   const repathInterval = num("repathInterval");
-  const waypointTolerance = num("waypointTolerance");
   const stuckInterval = num("stuckInterval");
   const stuckDistance = num("stuckDistance");
   const stuckRetryLimit = num("stuckRetryLimit");
@@ -902,10 +926,13 @@ function buildPayload(
   const dashSnapRadius = num("dashSnapRadius");
   if (
     maxTargetDistance === null ||
+    walkStepLength === null ||
+    runStepLength === null ||
+    walkSpeed === null ||
+    runSpeed === null ||
     cellSize === null ||
     clearance === null ||
     repathInterval === null ||
-    waypointTolerance === null ||
     stuckInterval === null ||
     stuckDistance === null ||
     stuckRetryLimit === null ||
@@ -920,11 +947,14 @@ function buildPayload(
   return {
     autoBattle: {
       moveByRun: values.moveByRun === "true",
+      walkStepLength,
+      runStepLength,
+      walkSpeed,
+      runSpeed,
       maxTargetDistance,
       cellSize,
       clearance,
       repathInterval,
-      waypointTolerance,
       stuckInterval,
       stuckDistance,
       stuckRetryLimit,

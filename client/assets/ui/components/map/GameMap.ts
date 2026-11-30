@@ -40,7 +40,7 @@ export default class GameMap extends Node {
     DropManager.reset();
     OtherPlayerManager.reset();
     LayerManager.clearMapLayer();
-    // 路径按目录约定拼（#573）：玩法配置在服务端，但「加载哪张图」只取决于 id
+    // 路径由快照 src 决定（#1401）：出厂图按 id，派生图按来源 TMX 目录（否则新 id 没资源会黑屏）
     this.loadMap(mapSrcOf(role.onMap));
   }
 
@@ -90,7 +90,10 @@ export default class GameMap extends Node {
     CombatChannel.sendWorldJoin(this.onMapId);
     // 自动战斗的寻路网格以这张地图为基准（换图后旧网格作废，挂机目标重新选取）
     AutoBattle.setMap(this as Node, this.onMapId);
-    this.goToRevivePoint(objectSpawner.getRevivePoint());
+    // 定位：**传送点落点优先**（#1541）—— 从门进来就站运营在管理端配的 `toX / toY`，
+    // 没有落点（登录进图 / 走地图入口换图）才回该图复活点。落点取走即清，不会留到下一次进图。
+    const landing = StorageManager.consumeMapLanding();
+    this.goToRevivePoint(landing ? new Vec3(landing.x, landing.y, 0) : objectSpawner.getRevivePoint());
   }
 
   /**

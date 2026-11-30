@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import type { DropEntry, DropTable, MonsterDropSummary } from "../../api";
 import { EntityImage } from "../entity/EntityImage";
 import { EntityPickButton } from "../entity/EntityPickButton";
 import { EntityPicker } from "../entity/EntityPicker";
-import { dropItemOptions, entityImage, entityLabel } from "../entity/catalog";
+import { entityImage, entityLabel, useDropItemOptions } from "../entity/catalog";
 import { Button, Field, Input } from "../ui";
 
 /**
@@ -133,8 +133,9 @@ export function entryErrors(drafts: EntryDraft[]): string[] {
  * 清空走兜底，走弹窗里「清空（走兜底）」那个模式，不在这里。
  */
 export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onChange: (next: EntryDraft[]) => void }) {
-  // 2200 多条的清单由 catalog 缓存；掉落口径的过滤（去变体）也只算一次
-  const itemOptions = useMemo(() => dropItemOptions(), []);
+  // 2200 多条的清单由 catalog 缓存（按字典版本作废）；这里订阅版本号，
+  // 别用 `useMemo(..., [])` 把首渲时的空清单锁死（#1555）
+  const itemOptions = useDropItemOptions();
   const [bulkOpen, setBulkOpen] = useState(false);
 
   const update = (index: number, patch: Partial<EntryDraft>) => {
@@ -221,7 +222,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
                     kind="item"
                     pickerTitle={`选择条目 ${index + 1} 的物品`}
                     hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料；挑中即存它的 id。"
-                    emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（make config-import）"
+                    emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
                     onChange={(goodId) => update(index, { goodId })}
                   />
                   <Input
@@ -301,7 +302,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
           title="批量添加掉落物品"
           hint="勾选若干项后点「加入」—— 每条按权重 1 / 概率 100% / 数量 1~1 追加，之后逐行改数值即可。"
           options={itemOptions}
-          emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（make config-import）"
+          emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
           onSelectMany={addMany}
           onClose={() => setBulkOpen(false)}
         />

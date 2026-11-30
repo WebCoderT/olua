@@ -13,7 +13,6 @@ export const GUILD_RANK = {
   VICE: "vice",
   MEMBER: "member",
 } as const;
-export type GuildRank = (typeof GUILD_RANK)[keyof typeof GUILD_RANK];
 
 /** 职位的中文名（服务端也用它拼提示语，客户端不另写一套） */
 export const GUILD_RANK_LABELS: Record<string, string> = {
@@ -23,7 +22,7 @@ export const GUILD_RANK_LABELS: Record<string, string> = {
 };
 
 // 帮会名 / 公告 / 入帮留言的长度**不再在这里**（#605）：它们已升级为运行时参数，
-// 出厂值在 `config-sync.sql` 的 `guild` 组，运营在管理端「运行时参数」页改，
+// 出厂值在配置快照的 `guild` 组，运营在管理端「运行时参数」页改，
 // 校验在 `GuildService` 里按当前配置判（DTO 只留宽一点的结构上限）。
 // 常量留在这里的旧写法会变成「第二份真相」—— 改配置不生效，改代码又要发版。
 
@@ -86,7 +85,6 @@ export const FRIEND_STATUS = {
   PENDING: "pending",
   ACCEPTED: "accepted",
 } as const;
-export type FriendStatus = (typeof FRIEND_STATUS)[keyof typeof FRIEND_STATUS];
 
 /** 好友上限（拦住「加一千个好友」的刷子；满了好友列表也没法看） */
 export const FRIEND_LIMIT_DEFAULT = 100;
@@ -147,7 +145,6 @@ export const REPORT_STATUS = {
   HANDLED: "handled",
   DISMISSED: "dismissed",
 } as const;
-export type ReportStatusValue = (typeof REPORT_STATUS)[keyof typeof REPORT_STATUS];
 
 //#endregion
 
@@ -240,8 +237,6 @@ export const PARTY_ACTION = {
   /** 解散（仅队长） */
   DISBAND: "disband",
 } as const;
-export type PartyAction = (typeof PARTY_ACTION)[keyof typeof PARTY_ACTION];
 
-export const PARTY_ACTIONS: PartyAction[] = Object.values(PARTY_ACTION);
 
 //#endregion

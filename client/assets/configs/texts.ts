@@ -79,7 +79,7 @@ export const uiTexts = {
   /** #1289：等级段选项文案（段规则见 configs/equipments.recycleLevelBands） */
   auto_recycle_band: "{min}-{max}级",
   /** 自动回收弹窗的说明行（#1289 重做：按部位 × 等级段勾选 + 开关授权） */
-  auto_recycle_hint: "按部位和等级区间勾选，打开「自动回收」后，背包里符合条件的装备会自动回收成绑定元宝",
+  auto_recycle_hint: "按部位和等级区间勾选，打开「自动回收」后，背包放满时符合条件的装备会一次性回收成绑定元宝",
   /** 自动回收弹窗内「一键回收」按钮（按当前勾选清单立即执行，保留两步确认） */
   label_auto_recycle_now: "一键回收",
   /** 自动使用弹窗的说明行 */
@@ -130,6 +130,29 @@ export const uiTexts = {
   message_log_quest_ready: "「{quest}」已完成目标，可交付",
   /** 已交付领奖 */
   message_log_quest_claimed: "「{quest}」已交付",
+
+  //#region 通用 NPC 对话框（#1337；底部全宽 prefab，文案全部走这里）
+  /** 后台没配对话文案且没有可操作任务时的兜底 */
+  npc_dialog_empty: "（这位 NPC 还没有话要说。）",
+  /** 没配文案但有可接/可交付任务时的引导句 */
+  npc_dialog_intro: "找我有什么事？",
+  /** NPC 名字没进快照时的兜底 */
+  npc_dialog_unknown: "旅人",
+  /** 名牌下的来源标识（{id} = NPC id） */
+  npc_dialog_meta: "NPC {id}",
+  /** 顶部操作提示 */
+  npc_dialog_hint: "点击正文或按 Enter 继续",
+  /** 底部键位提示 */
+  npc_dialog_key_hint: "Enter 继续 · Esc 关闭",
+  label_npc_dialog_accept: "接受任务",
+  label_npc_dialog_submit: "交付任务",
+  /** 底部最后一个按钮（#1513：永远显示、永远在最右） */
+  label_npc_dialog_close: "关闭",
+  /** 配了点击功能的 NPC：点它才开功能窗（#1513） */
+  label_npc_dialog_open: "打开",
+  npc_dialog_accepted_tip: "任务已接取",
+  /** 交付奖励（{exp} 经验 · {bindGold} 绑定元宝，均取服务端结算结果） */
+  npc_dialog_submitted_tip: "任务已交付，获得 {exp} 经验、{bindGold} 绑定元宝",
 
   //#region 消息记录：个人流水（#1229：经验 / 等级 / 货币 / 物品 / 成长；数值自带符号，如 {value} = +3,200）
   /** 经验增减（{value} 带符号） */
@@ -366,6 +389,24 @@ export const uiTexts = {
   label_rank_head: "【{rank}】",
   /** 绑定元宝余额（{value}） */
   label_bind_gold: "绑定元宝：{value}",
+  //#region 界面标签：成长线总览弹窗（#1406 双槽位）
+  /** 左列表页签（{count} = 全链档数 / 已获得档数） */
+  label_wardrobe_tab_all: "全部 {count}",
+  label_wardrobe_tab_owned: "已获得 {count}",
+  /** 右栏属性对比列标题（稿 25/26 的 .wside h4） */
+  label_wardrobe_attr_title: "属性（较生效中档）",
+  /** 中栏来源行的档位与状态（{index} = 链上第几档，{state} = 下方五个状态词之一） */
+  label_wardrobe_source_title: "升级链第 {index} 档 · {state}",
+  label_wardrobe_source_locked: "升级链外称号 · 未获得（发放后可佩戴）",
+  label_wardrobe_source_soul: "第 {index} 阶 · {state}",
+  /** 选中「不佩戴」空卡时的来源行 */
+  label_wardrobe_source_none: "不佩戴 · 名牌与灵体隐藏，属性仍按生效档计算",
+  /** 卡片与来源行共用的槽位状态词 */
+  label_wardrobe_state_worn: "佩戴中",
+  label_wardrobe_state_effective: "生效中",
+  label_wardrobe_state_both: "佩戴中 · 生效中",
+  label_wardrobe_state_owned: "已获得",
+  label_wardrobe_state_locked: "未获得",
   /** 成长线右栏「消耗」行的名称（称号 / 战魂是升级，军衔是晋升） */
   label_growth_cost: "升级消耗",
   label_rank_cost: "晋升消耗",
@@ -447,7 +488,7 @@ export const uiTexts = {
   label_attributes_base: "基础属性",
   /** 角色信息弹窗页脚（稿 06-role-info 的 .panel-foot）：左操作提示 / 右叠放说明 */
   role_info_foot_left: "右键脱下装备 · 点击「换」一键换更好",
-  role_info_foot_right: "六个入口与主窗叠放，点谁谁置顶",
+  role_info_foot_right: "三个入口与主窗叠放，点谁谁置顶",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */
@@ -496,6 +537,15 @@ export const uiTexts = {
   /** 背包页脚（稿 05-bag 的 `.panel-foot` 两端小字） */
   bag_foot_left: "右键穿戴 · 左键使用/喝药 · 拖拽换位",
   bag_foot_right: "回收可得绑定元宝",
+
+  //#region 仓库（#1410：点城镇仓库管理员 NPC 打开；存取走服务端 warehouse-op）
+  /** 仓库底部唯一按钮（没有自动回收 / 自动使用 / 丢弃） */
+  label_warehouse_tidy: "一键整理",
+  /** 仓库计数行右端的操作提示（计数本体复用 bag_count_line） */
+  warehouse_count_hint: "右键取出到背包 · 双开背包后右键背包物品存入",
+  /** 仓库页脚两端小字 */
+  warehouse_foot_left: "28 × 11 = 308 格 · 向下滚动查看",
+  warehouse_foot_right: "绑定与掉落溯源跟着物品走",
 
   //#region 界面标签：通用确认框（几何见 configs/layout/dialogs.confirmDialogLayout）
   /** 「确定」按钮（确认不可恢复的操作） */
@@ -639,6 +689,8 @@ export const uiTexts = {
   net_unknown_tip: "网络异常，请稍后重试",
   /** 实时通道断了（会自动重连；重连成功另有一条提示） */
   realtime_disconnected_tip: "与服务器的连接已断开，正在重新连接…",
+  /** 全屏自动拾取已开启（#1380：运营开关，每次进游戏提示一次） */
+  full_screen_pickup_tip: "全屏自动拾取已开启，屏幕内的掉落物会自动拾取",
   /** 实时通道断线之后又连回来了 */
   realtime_reconnected_tip: "已重新连接服务器",
   /** 实时通道被同账号的另一条连接顶掉（服务端一个账号只留一条连接，见 utils/net/RealtimeClient） */

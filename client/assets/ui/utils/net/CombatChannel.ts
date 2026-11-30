@@ -661,6 +661,16 @@ export interface RoleAuthorityUpdate {
   soulOfWar?: number;
   rank?: number;
   /**
+   * 成长线双槽位（#1406）：佩戴（外显）与属性生效各一个档位
+   *
+   * 可选（老服务端不带）：缺键时保持本地值 —— 老档读档时已按回落规则兜过底。
+   * 外显渲染读 `titleWorn` / `soulWorn`（0 = 隐藏），属性跟服务端重算值走。
+   */
+  titleWorn?: number;
+  titleEffective?: number;
+  soulWorn?: number;
+  soulEffective?: number;
+  /**
    * 剩余技能点（#828）：升级结算发生在实时进程，帧不带它面板会停在旧点数
    * （点了却被服务端接受 —— 服务端按库里的余额判，看起来像「面板算错了」）
    */

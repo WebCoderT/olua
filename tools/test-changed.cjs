@@ -19,6 +19,8 @@
  *     并把缺项补进这张表（宁可全量，不可静默漏）。
  *   - 服务端脚本测试（不起服务，如 `test:config-sync`）单独一类：改 `server/scripts/` 或
  *     改那套测试自己时跑它，别混进 e2e（它们不 build、不占端口）。
+ *   - 管理端单测（`tools/test-*.ts`，纯函数）**不做内容匹配**：套数少、跑一遍几百毫秒，
+ *     改了 `admin/src/` 就全跑（tsc 保证不了算法对不对，审计也不管）。
  *   - 审计按「它守什么」匹配：文档动了跑文档数字审计，env 配置动了跑硬编码审计，
  *     configs 动了跑数据漂移审计；`tools/audit-x.cjs` 自己被改 → 跑它自己。
  *
@@ -77,29 +79,35 @@ function collectChangedFiles() {
  *
  * 这是一张**人工维护**的表：e2e 是黑盒 HTTP 测试，认不出自己测哪个模块。
  * 新增模块/新增 e2e 时补一行；改了表外的东西宁可全量跑，也不静默漏。
+ *
+ * ⚠ #1529：44 套依赖出厂快照的 e2e 已删除（#1520 删了快照基座，这批套件失去数据底座）。
+ * combat / game-config / zone / quest / sell / achievement / event-log 这七个域**现在没有任何
+ * e2e 套件**，表里写 `ALL` 是如实反映「没覆盖了，只能全量兜底」，不是懒省事。补套件后改回清单。
  */
 const SERVER_MODULE_E2E = [
-  ["src/modules/auth", ["guard", "event-log"]],
-  ["src/modules/roles", ["roles", "role-migration", "role-corrupted", "role-optimistic"]],
-  ["src/modules/mail", ["mail", "game-mail", "event-log"]],
-  ["src/modules/realtime", ["realtime", "combat", "world", "world-viewers", "soak", "map-enter", "monster-ai", "crit", "push", "area-skill", "cast-guard", "map-monitor"]],
-  ["src/modules/world", ["world", "world-viewers", "map-monitor"]],
-  ["src/modules/combat", ["combat", "roles"]],
-  ["src/modules/game-config", ["game-config"]],
-  ["src/modules/zone", ["zone"]],
-  ["src/modules/guild", ["guild"]],
-  ["src/modules/social", ["social"]],
-  ["src/modules/chat", ["chat"]],
-  ["src/modules/quest", ["quest", "event-log"]],
-  ["src/modules/sell", ["sell"]],
-  ["src/modules/blocks", ["blocks"]],
-  ["src/modules/party", ["party", "realtime"]],
-  ["src/modules/leaderboard", ["rank"]],
-  ["src/modules/achievement", ["achievement", "event-log"]],
-  ["src/modules/map", ["map", "map-enter"]],
-  ["src/modules/admin", ["guard", "event-log"]],
-  // 流水模块自己（#886）：改写入路径就重跑流水专项
-  ["src/modules/event-log", ["event-log"]],
+  ["src/modules/auth", ["guard"]],
+  ["src/modules/roles", ["role-optimistic", "role-corrupted"]],
+  ["src/modules/mail", ["mail", "mail-expiry"]],
+  ["src/modules/realtime", ["soak", "protocol-slim"]],
+  ["src/modules/zone", ["zone-roles", "zone-guild", "zone-leaderboard", "zone-migrate", "zone-no-param", "zone-announcement"]],
+  ["src/modules/guild", ["zone-guild"]],
+  ["src/modules/leaderboard", ["zone-leaderboard"]],
+  ["src/modules/admin", ["guard", "admin-zone-context"]],
+  // ⚠ #1529 之后这些域**没有任何 e2e 套件**了（批次性删除，见 docs/13 §九）：
+  // world / combat / game-config / social / chat / quest / sell / blocks / party / achievement / map / event-log
+  // 一律写 ALL 如实反映「没覆盖了，只能全量兜底」；日后补了套件就改回清单。
+  ["src/modules/world", "ALL"],
+  ["src/modules/combat", "ALL"],
+  ["src/modules/game-config", "ALL"],
+  ["src/modules/social", "ALL"],
+  ["src/modules/chat", "ALL"],
+  ["src/modules/quest", "ALL"],
+  ["src/modules/sell", "ALL"],
+  ["src/modules/blocks", "ALL"],
+  ["src/modules/party", "ALL"],
+  ["src/modules/achievement", "ALL"],
+  ["src/modules/map", "ALL"],
+  ["src/modules/event-log", "ALL"],
   // 建库 / 进程装配是「所有套件的底座」—— 动了就全量
   ["src/database", "ALL"],
   ["src/common", "ALL"],
@@ -115,7 +123,7 @@ const SERVER_AUDITS = ["audit-server-boundaries", "audit-api-hardcode"];
 
 //#region 计划构造
 
-/** @returns {{ clientTsc: boolean, clientTests: string[], serverTsc: boolean, e2e: string[]|null(=全量), adminTsc: boolean, audits: string[], notes: string[] }} */
+/** @returns {{ clientTsc: boolean, clientTests: string[], serverTsc: boolean, e2e: string[]|null(=全量), adminTsc: boolean, adminTests: boolean, audits: string[], notes: string[] }} */
 function buildPlan(files) {
   const plan = {
     clientTsc: false,
@@ -124,6 +132,7 @@ function buildPlan(files) {
     e2e: new Set(), // null = 全量
     scripts: new Set(), // 不起服务的服务端脚本测试（如 config-sync → npm run test:config-sync）
     adminTsc: false,
+    adminTests: false,
     audits: new Set(),
     notes: [],
   };
@@ -138,7 +147,6 @@ function buildPlan(files) {
       if (rel.startsWith("client/assets/configs/")) {
         // 配置表是三端共享数据的源头：数据漂移审计必须跑
         plan.audits.add("audit-shared-data");
-        plan.audits.add("audit-equip-align-catalog");
       }
       if (rel.startsWith("client/tools/test-")) {
         plan.clientTests.add(path.basename(rel, ".cjs"));
@@ -167,27 +175,19 @@ function buildPlan(files) {
           serverNeedsAllE2E = true;
           plan.notes.push(`server/src 下表外路径 ${rel} —— e2e 回落全量（补进 SERVER_MODULE_E2E 后可收敛）`);
         }
-      } else if (rel === "server/data/config-sync.sql") {
-        // 出厂快照变了 = 全服数据变了（#655：这张文件是配置的唯一书写处），
-        // e2e 的期望值大量取自它，所以按「全量」处理是有道理的，不是保守。
-        plan.audits.add("audit-shared-data");
-        serverNeedsAllE2E = true;
-        plan.notes.push("server/data/config-sync.sql 改动 → e2e 全量（配置数据影响面无法静态收敛）");
       } else if (rel.startsWith("server/test/lib/")) {
-        // 测试共享库（config-snapshot.cjs 等）：被多个 e2e require，不是可执行套件 ——
+        // 测试共享库（place-role.cjs 等）：被多个 e2e require，不是可执行套件 ——
         // 直接按它自己跑会撞上不存在的 `test:<名>` 脚本（#758 实测），回落 e2e 全量。
         serverNeedsAllE2E = true;
-        plan.notes.push(`server/test/lib 改动（${rel}）→ e2e 全量（共享期望值解析，影响面无法静态收敛）`);
+        plan.notes.push(`server/test/lib 改动（${rel}）→ e2e 全量（共享夹具，影响面无法静态收敛）`);
       } else if (rel.startsWith("server/test/")) {
         // 直接改了某个测试：跑它自己。
         // e2e-*.cjs → `test:e2e:<名>`；其余（config-sync.cjs）→ `test:<名>`，它们不起服务
         const m = rel.match(/(?:^|\/)(e2e-)?([\w-]+)\.cjs$/);
         if (m) (m[1] ? plan.e2e : plan.scripts).add(m[2]);
       } else if (rel.startsWith("server/scripts/")) {
-        // 运维脚本：配置同步（config-* + lib/config-*）由 test:config-sync 覆盖；
-        // 备份 / 恢复脚本自己的专项是 e2e backup（它要起真服务验「运行中备份」）
+        // 运维脚本：配置同步（config-* + lib/config-*）由 test:config-sync 覆盖
         if (/config/.test(rel)) plan.scripts.add("config-sync");
-        if (/backup|restore/.test(rel)) plan.e2e.add("backup");
       } else if (rel === "server/package.json" || rel.startsWith("server/tsconfig")) {
         plan.serverTsc = true;
       }
@@ -202,6 +202,10 @@ function buildPlan(files) {
       // CI 才红在 audit-api-hardcode，白跑一趟 CI。
       plan.audits.add("audit-api-hardcode");
       plan.audits.add("audit-admin-ui");
+      // 纯函数单测（tools/test-*.ts，如碰撞格子 collisionGrid.ts）测的就是 admin/src 下的
+      // 业务算法：tsc 保证不了它对不对，`audit-*` 也不管。套数少（跑一次几百毫秒），
+      // 不做内容匹配，改了管理端源码就全跑 —— 宁可多跑一套，不可静默漏（#1570）。
+      plan.adminTests = true;
       continue;
     }
 
@@ -209,6 +213,12 @@ function buildPlan(files) {
     const auditMatch = rel.match(/^tools\/(audit-[\w-]+)\.cjs$/);
     if (auditMatch) {
       plan.audits.add(auditMatch[1]);
+      continue;
+    }
+
+    // ---------- 管理端单测自己被改 ----------
+    if (/^tools\/test-[\w-]+\.ts$/.test(rel)) {
+      plan.adminTests = true;
       continue;
     }
 
@@ -245,6 +255,7 @@ function buildPlan(files) {
     e2e: plan.e2e === null ? null : [...plan.e2e],
     scripts: [...plan.scripts],
     adminTsc: plan.adminTsc,
+    adminTests: plan.adminTests,
     audits: [...plan.audits],
     notes: plan.notes,
   };
@@ -315,6 +326,11 @@ function main() {
   }
   if (plan.adminTsc) {
     step("管理端类型检查", () => sh("npm", ["run", "typecheck"], path.join(ROOT, "admin")));
+  }
+  if (plan.adminTests) {
+    // 走 make 目标而不是在这里再写一遍循环：`ci-static` 跑的是同一条，
+    // 两处若各写一套，迟早一边加了测试另一边没加（静默漏）。
+    step("管理端单测", () => sh("make", ["admin-test"], ROOT));
   }
   if (plan.serverTsc) {
     step("服务端编译（tsc）", () => sh("npm", ["run", "build"], path.join(ROOT, "server")));

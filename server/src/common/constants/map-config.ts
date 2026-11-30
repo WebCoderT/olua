@@ -18,11 +18,12 @@
  */
 
 /**
- * 地图类型（#1177 收敛后只剩两种）
+ * 地图类型（#1177 收敛成安全 / 野外两种，#1435 补回 Boss 第三种）
  *
  * 历史（#1177 前）有四类：安全 / 等级 / 战斗力 / 战魂（码 `"0"`..`"3"`）。
- * 收敛时**复用了码 `"1"`**（原来是等级地图）：存量 `"2"`（战斗力）与 `"3"`（战魂）
- * 由启动迁移 UPDATE 成 `"1"`，本来就是 `"1"` 的行原地变成野外 —— 不用二次改写。
+ * 收敛时**复用了码 `"1"`**（原来是等级地图）：存量 `"3"`（战魂）由启动迁移 UPDATE 成 `"1"`；
+ * `"2"`（战斗力）同样迁移过，但码已被 #1435 的 Boss 地图复用 —— 迁移只剩 `'3'` → `'1'`
+ * （见 `database.service.ts`），别把 `'2'` 加回去，否则会把 Boss 图悄悄改成野外。
  * 进入门槛只保留「进入等级」；战斗力与战魂阶两列已删（#1177），别再加回来。
  */
 export const MapType = {
@@ -30,6 +31,12 @@ export const MapType = {
   NORMAL: "0",
   /** 野外地图：无限制 —— 可刷怪、可开 PK（`map_rules.allow_pk`）、最多一道进入等级门槛 */
   WILD: "1",
+  /**
+   * Boss 地图（#1435）：玩法语义与野外一致 —— 可刷怪（Boss 摆在刷怪区里）、可开 PK、
+   * 最多一道进入等级门槛。区别只在运营分类：管理端可按它筛选，客户端传送弹窗独立分组。
+   * 出厂 `MAP_DEFAULTS` 不预指任何 Boss 图，哪张图是 Boss 图由运营在管理端改。
+   */
+  BOSS: "2",
 } as const;
 
 export type MapTypeValue = (typeof MapType)[keyof typeof MapType];
@@ -41,6 +48,7 @@ export const MAP_TYPE_VALUES: MapTypeValue[] = Object.values(MapType);
 export const MAP_TYPE_LABELS: Record<MapTypeValue, string> = {
   [MapType.NORMAL]: "安全地图",
   [MapType.WILD]: "野外地图",
+  [MapType.BOSS]: "Boss地图",
 };
 
 /** 传送弹窗的分组顺序（= 上面的声明顺序；快照原样下发，客户端不再自己排） */
@@ -75,10 +83,13 @@ export const MAP_LABEL_MAX_LENGTH = 24;
 export const SPAWN_AREA_LIMITS = {
   name: { min: 1, max: 24 },
   count: { min: 1, max: 200 },
-  /** 密度系数取值域（#852）：0 = 清场，1 = 基准，5 = 五倍。再大基本是填错了 */
-  density: { min: 0, max: 5 },
-  /** 高峰时段写法（`"19:00-23:00"`，支持跨零点；空串 = 无峰谷） */
-  peakHours: /^(\d{1,2}):(\d{2})-(\d{1,2}):(\d{2})$/,
+  /** 最少只数（#1559）：0 表示「不保底」，上限与 max 同 */
+  minCount: { min: 0, max: 200 },
+  /**
+   * 刷新间隔（秒；#1559）：5 秒是 tick（1 秒）与「别把库读爆」的折中，
+   * 86400 秒 = 24 小时。间隔按自然时间对齐（30 = 每分钟 :00/:30，3600 = 每个整点）
+   */
+  refreshSec: { min: 5, max: 86400 },
   /** 矩形最短边（像素）；管理端画布也按它做「太小的框不提交」 */
   minSize: 16,
 } as const;
@@ -98,6 +109,13 @@ export const COLLISION_POLY_LIMITS = {
   maxVertices: 64,
   /** 相邻顶点最小间距（像素）：防重复点 / 抖动点 */
   minEdge: 1,
+  /**
+   * 一次批量粘贴最多几块（#1560）
+   *
+   * 一张图实测几十到两百多块，500 够覆盖「最密的图 + 富余」；上限的作用是别让它变成
+   * 批量导入通道 —— 500 块 × 64 顶点已经是一次 3 万点的请求体。
+   */
+  batchMax: 500,
 } as const;
 
 /**
@@ -147,71 +165,67 @@ export interface MapDefault {
  * 运营在管理端填上即可。
  */
 export const MAP_DEFAULTS: MapDefault[] = [
-  { id: "0", label: "望星台", type: MapType.NORMAL, level: 0 },
-  { id: "1", label: "八卦台", type: MapType.WILD, level: 1 },
-  { id: "2", label: "青石校场", type: MapType.WILD, level: 2 },
-  { id: "3", label: "百旗围场", type: MapType.WILD, level: 3 },
-  { id: "4", label: "阎罗大殿", type: MapType.WILD, level: 4 },
-  { id: "5", label: "盘根断崖", type: MapType.WILD, level: 6 },
-  { id: "6", label: "火焰洞窟", type: MapType.WILD, level: 7 },
-  { id: "7", label: "陷坑矿场", type: MapType.WILD, level: 8 },
-  { id: "8", label: "破败庙门", type: MapType.WILD, level: 9 },
-  { id: "9", label: "石栏擂台", type: MapType.NORMAL, level: 10 },
-  { id: "10", label: "紫泉洞窟", type: MapType.WILD, level: 11 },
-  { id: "11", label: "四象圆台", type: MapType.WILD, level: 12 },
-  { id: "12", label: "落日土径", type: MapType.WILD, level: 14 },
-  { id: "13", label: "霜刺长廊", type: MapType.WILD, level: 15 },
-  { id: "14", label: "熔脊浮岛", type: MapType.WILD, level: 16 },
-  { id: "15", label: "金盘石堂", type: MapType.WILD, level: 17 },
-  { id: "16", label: "迷雾柱顶", type: MapType.WILD, level: 19 },
-  { id: "17", label: "绿野迷踪", type: MapType.WILD, level: 20 },
-  { id: "18", label: "晶崖花径", type: MapType.WILD, level: 21 },
-  { id: "19", label: "晶窟祭坛", type: MapType.WILD, level: 22 },
-  { id: "20", label: "碧苔地牢", type: MapType.WILD, level: 24 },
-  { id: "21", label: "紫光悬屿", type: MapType.WILD, level: 25 },
-  { id: "22", label: "青焰石室", type: MapType.WILD, level: 26 },
-  { id: "23", label: "十字水台", type: MapType.WILD, level: 28 },
-  { id: "24", label: "紫曜大殿", type: MapType.WILD, level: 29 },
-  { id: "25", label: "冰封五台", type: MapType.WILD, level: 30 },
-  { id: "26", label: "金阙浮岛", type: MapType.WILD, level: 31 },
-  { id: "27", label: "沉渊残台", type: MapType.WILD, level: 33 },
-  { id: "28", label: "魂旗高台", type: MapType.WILD, level: 34 },
-  { id: "29", label: "浮金迷城", type: MapType.WILD, level: 35 },
-  { id: "30", label: "萤火草坛", type: MapType.WILD, level: 36 },
-  { id: "31", label: "紫电浮阶", type: MapType.WILD, level: 38 },
-  { id: "32", label: "浴龙池", type: MapType.WILD, level: 39 },
-  { id: "33", label: "楼阁石台", type: MapType.NORMAL, level: 40 },
-  { id: "34", label: "废土营寨", type: MapType.WILD, level: 41 },
-  { id: "35", label: "紫晶悬岩", type: MapType.WILD, level: 42 },
-  { id: "36", label: "熔岩祭坛", type: MapType.WILD, level: 43 },
-  { id: "37", label: "寒玉石庭", type: MapType.WILD, level: 44 },
-  { id: "38", label: "云海雷台", type: MapType.WILD, level: 45 },
-  { id: "39", label: "圣翼圆盘", type: MapType.WILD, level: 46 },
-  { id: "40", label: "花溪林地", type: MapType.WILD, level: 47 },
-  { id: "41", label: "藏宝殿", type: MapType.WILD, level: 49 },
-  { id: "42", label: "四方战场", type: MapType.WILD, level: 50 },
-  { id: "43", label: "黑曜王座", type: MapType.WILD, level: 51 },
-  { id: "44", label: "赤焰浮阁", type: MapType.WILD, level: 52 },
-  { id: "45", label: "碧水方城", type: MapType.WILD, level: 53 },
-  { id: "46", label: "沙瀑废村", type: MapType.WILD, level: 54 },
-  { id: "47", label: "冰棘荒原", type: MapType.WILD, level: 55 },
-  { id: "48", label: "星霜六角台", type: MapType.WILD, level: 56 },
-  { id: "49", label: "八阵荒营", type: MapType.WILD, level: 57 },
-  { id: "50", label: "冰湖雪野", type: MapType.WILD, level: 58 },
-  { id: "51", label: "雪河废村", type: MapType.WILD, level: 59 },
-  { id: "52", label: "孤崖木桥", type: MapType.WILD, level: 60 },
-  { id: "53", label: "龙骨冰廊", type: MapType.WILD, level: 61 },
-  { id: "54", label: "冰晶废墟", type: MapType.WILD, level: 63 },
-  { id: "55", label: "幽谷石桥", type: MapType.WILD, level: 64 },
-  { id: "56", label: "褐石残垣", type: MapType.WILD, level: 65 },
-  { id: "57", label: "冰水残城", type: MapType.WILD, level: 66 },
-  { id: "58", label: "幽灯石室", type: MapType.WILD, level: 67 },
-  { id: "59", label: "土堡围城", type: MapType.WILD, level: 68 },
-  { id: "60", label: "木栅庄园", type: MapType.WILD, level: 69 },
-  { id: "61", label: "环水花庭", type: MapType.NORMAL, level: 70 },
+  { id: "0", label: "青溪村(新手村)", type: MapType.NORMAL, level: 0 },
+  { id: "1", label: "青芜道", type: MapType.WILD, level: 1 },
+  { id: "2", label: "落枫坡", type: MapType.WILD, level: 2 },
+  { id: "3", label: "白河渡", type: MapType.WILD, level: 3 },
+  { id: "4", label: "断云峡", type: MapType.WILD, level: 4 },
+  { id: "5", label: "荒祠野径", type: MapType.WILD, level: 6 },
+  { id: "6", label: "苦竹林", type: MapType.WILD, level: 7 },
+  { id: "7", label: "赤石滩", type: MapType.WILD, level: 8 },
+  { id: "8", label: "官道驿亭", type: MapType.WILD, level: 9 },
+  { id: "9", label: "洛阳(主城)", type: MapType.NORMAL, level: 10 },
+  { id: "10", label: "石佛崖", type: MapType.WILD, level: 11 },
+  { id: "11", label: "十里亭", type: MapType.WILD, level: 12 },
+  { id: "12", label: "悬空栈", type: MapType.WILD, level: 14 },
+  { id: "13", label: "千嶂道", type: MapType.WILD, level: 15 },
+  { id: "14", label: "望岳台", type: MapType.WILD, level: 16 },
+  { id: "15", label: "百草崖", type: MapType.WILD, level: 17 },
+  { id: "16", label: "古渡口", type: MapType.WILD, level: 19 },
+  { id: "17", label: "洛水滩", type: MapType.WILD, level: 20 },
+  { id: "18", label: "流沙道", type: MapType.WILD, level: 21 },
+  { id: "19", label: "孤烟城墟", type: MapType.WILD, level: 22 },
+  { id: "20", label: "鸣沙谷", type: MapType.WILD, level: 24 },
+  { id: "21", label: "栈云道", type: MapType.WILD, level: 25 },
+  { id: "22", label: "蜀岗竹海", type: MapType.WILD, level: 26 },
+  { id: "23", label: "石笋坪", type: MapType.WILD, level: 28 },
+  { id: "24", label: "剑门陉", type: MapType.WILD, level: 29 },
+  { id: "25", label: "雁回关", type: MapType.WILD, level: 30 },
+  { id: "26", label: "白桦泽", type: MapType.WILD, level: 31 },
+  { id: "27", label: "冰河渡", type: MapType.WILD, level: 33 },
+  { id: "28", label: "黑水营", type: MapType.WILD, level: 34 },
+  { id: "29", label: "雪鹿原", type: MapType.WILD, level: 35 },
+  { id: "30", label: "松风谷", type: MapType.WILD, level: 36 },
+  { id: "31", label: "苍狼原", type: MapType.WILD, level: 38 },
+  { id: "32", label: "北疆驿", type: MapType.WILD, level: 39 },
+  { id: "33", label: "苏州(主城)", type: MapType.NORMAL, level: 40 },
+  { id: "34", label: "烟波渚", type: MapType.WILD, level: 41 },
+  { id: "35", label: "镜湖湾", type: MapType.WILD, level: 42 },
+  { id: "36", label: "月桥柳岸", type: MapType.WILD, level: 43 },
+  { id: "37", label: "观潮岸", type: MapType.WILD, level: 44 },
+  { id: "38", label: "山塘街市", type: MapType.WILD, level: 45 },
+  { id: "39", label: "梅岭雾径", type: MapType.WILD, level: 46 },
+  { id: "40", label: "杏花村坞", type: MapType.WILD, level: 47 },
+  { id: "41", label: "九曲溪", type: MapType.WILD, level: 49 },
+  { id: "42", label: "青霞岭", type: MapType.WILD, level: 50 },
+  { id: "43", label: "石梁瀑", type: MapType.WILD, level: 51 },
+  { id: "44", label: "海上花屿", type: MapType.WILD, level: 52 },
+  { id: "45", label: "沙洲盐场", type: MapType.WILD, level: 53 },
+  { id: "46", label: "大理(主城)", type: MapType.WILD, level: 54 },
+  { id: "47", label: "月潭畔", type: MapType.WILD, level: 55 },
+  { id: "48", label: "云梯田", type: MapType.WILD, level: 56 },
+  { id: "49", label: "石林阵", type: MapType.WILD, level: 57 },
+  { id: "50", label: "竹溪渡", type: MapType.WILD, level: 58 },
+  { id: "51", label: "花洲水榭", type: MapType.WILD, level: 59 },
+  { id: "52", label: "雾瘴林", type: MapType.WILD, level: 60 },
+  { id: "53", label: "茶马坡", type: MapType.WILD, level: 61 },
+  { id: "54", label: "铁索桥", type: MapType.WILD, level: 63 },
+  { id: "55", label: "雪线垭口", type: MapType.WILD, level: 64 },
+  { id: "56", label: "古城遗垣", type: MapType.WILD, level: 65 },
+  { id: "57", label: "蛮烟地", type: MapType.WILD, level: 66 },
+  { id: "58", label: "藤桥寨", type: MapType.WILD, level: 67 },
+  { id: "59", label: "椰林岸", type: MapType.WILD, level: 68 },
+  { id: "60", label: "珊瑚滩", type: MapType.WILD, level: 69 },
+  { id: "61", label: "摘星台(中立区)", type: MapType.NORMAL, level: 70 },
 ];
 
-/** 按 id 取出厂值（资源清单里有、这里没有的图返回 null，由调用方给空默认） */
-export function mapDefaultOf(id: string): MapDefault | null {
-  return MAP_DEFAULTS.find((item) => item.id === id) ?? null;
-}

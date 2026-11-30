@@ -1,4 +1,4 @@
-import { _decorator, Camera, Component, isValid, Node, screen, sys, Vec3 } from "cc";
+import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, KeyCode, Node, Prefab, screen, sys, Vec3 } from "cc";
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
@@ -12,7 +12,51 @@ import Joystick from "./components/hud/Joystick";
 import RoleDisplay from "./components/role/RoleDisplay";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
+import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
 import DeathDialog from "./components/dialogs/DeathDialog";
+import DeathDialogBody from "./components/dialogs/DeathDialogBody";
+import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
+import MapTeleportBody from "./components/dialogs/MapTeleportBody";
+import HoverTipBody from "./components/dialogs/HoverTipBody";
+import ChannelSelectBody from "./components/dialogs/ChannelSelectBody";
+import ReportDialogBody from "./components/dialogs/ReportDialogBody";
+import SkillListBody from "./components/dialogs/SkillListBody";
+import SkillShortcutSettingBody from "./components/dialogs/SkillShortcutSettingBody";
+import AutoUseBody from "./components/dialogs/AutoUseBody";
+import WarehouseBody from "./components/dialogs/WarehouseBody";
+import BagBody from "./components/dialogs/BagBody";
+import FashionBody from "./components/dialogs/FashionBody";
+import AutoRecycleBody from "./components/dialogs/AutoRecycleBody";
+import WarSoulBody from "./components/dialogs/WarSoulBody";
+import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
+import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
+import GrowthWardrobeBody from "./components/dialogs/GrowthWardrobeBody";
+import AttrAllocateBody from "./components/dialogs/AttrAllocateBody";
+import AchievementBody from "./components/dialogs/AchievementBody";
+import QuestBody from "./components/dialogs/QuestBody";
+import QuestDetailBody from "./components/dialogs/QuestDetailBody";
+import PartyBody from "./components/dialogs/PartyBody";
+import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
+import SocialBody from "./components/dialogs/SocialBody";
+import GuildBody from "./components/dialogs/GuildBody";
+import MailBody from "./components/dialogs/MailBody";
+import MallBody from "./components/dialogs/MallBody";
+import NpcDialog from "./components/dialogs/NpcDialog";
+import DialogFrame from "./components/dialogs/DialogFrame";
+import DialogFoot from "./components/dialogs/DialogFoot";
+import MapPreviewBody from "./components/dialogs/MapPreviewBody";
+import RoleInfoBody from "./components/dialogs/RoleInfoBody";
+import WorldMapBody from "./components/dialogs/WorldMapBody";
+import WardrobeFrame from "./components/dialogs/WardrobeFrame";
+import TabStrip from "./components/dialogs/TabStrip";
+import LeaderboardFrame from "./components/dialogs/LeaderboardFrame";
+import LeaderboardRow from "./components/dialogs/LeaderboardRow";
+import ToneButton from "./components/common/ToneButton";
+import GlassPanel from "./components/common/GlassPanel";
+import Badge from "./components/common/Badge";
+import Slot from "./components/common/Slot";
+import Card from "./components/common/Card";
+import ListRow from "./components/common/ListRow";
 import GameHelper from "./core/GameHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
@@ -50,6 +94,7 @@ import SoundManager from "./core/SoundManager";
 import StatusManager from "./core/StatusManager";
 import HoverTipManager from "./core/HoverTipManager";
 import GameUiHelper from "./helpers/GameUiHelper";
+import { dropRuntime } from "../configs/drop";
 import { RoleApi } from "./utils/net/Api";
 import { partyDialogLayout } from "../configs/hudLayout";
 import RoleSync from "./utils/net/RoleSync";
@@ -79,6 +124,347 @@ const MOVE_LOOP_AFTER_MS = 450;
 export class Game extends Component {
   @property({ type: Camera })
   camera: Camera;
+  /**
+   * 通用 NPC 对话框 prefab（#1348）：代码资产放 ui/prefabs，编辑器里拖引用进来；
+   * start 时注入给 NpcDialog，不再走 resources.load（resources 整体不入库）
+   */
+  @property({ type: Prefab })
+  npcDialogPrefab: Prefab | null = null;
+  /**
+   * 角色信息栏 prefab（#1353 HUD prefab 化样板）：静态外观在编辑器里可视化改，
+   * start 时注入给 RoleInfoBar 构造函数，不再用代码拼节点。
+   */
+  @property({ type: Prefab })
+  roleInfoBarPrefab: Prefab | null = null;
+
+  /** 小地图 prefab（#1361：右上角骨架，编辑器可视化改） */
+  @property({ type: Prefab })
+  smallMapPrefab: Prefab | null = null;
+
+  /** 底部栏 prefab（#1361：底衬锚点 + 七个子组件挂点） */
+  @property({ type: Prefab })
+  bottomBarPrefab: Prefab | null = null;
+
+  /** 消息记录 prefab（#1361：右下角面板与标题/底部注释） */
+  @property({ type: Prefab })
+  messageLogPrefab: Prefab | null = null;
+
+  /** 聊天窗 prefab（#1416：整扇窗静态件都在 prefab，经 BottomBar 转交给 ChatDialog） */
+  @property({ type: Prefab })
+  chatBoxPrefab: Prefab | null = null;
+
+  /** 聊天消息行 prefab（#1416：时间戳/发送者/正文三列，每条消息实例化一份） */
+  @property({ type: Prefab })
+  chatMessageRowPrefab: Prefab | null = null;
+
+  /** 成长线入口单按钮 prefab（#1387：通用胶囊样式一份，运行时按 entries 配置传名称+图标实例化 N 份） */
+  @property({ type: Prefab })
+  growthEntryPrefab: Prefab | null = null;
+
+  /** 小地图 rail 入口单按钮 prefab（#1407：通用玻璃底板样式一份，运行时按 entries 配置传文案实例化 N 份） */
+  @property({ type: Prefab })
+  mapEntryButtonPrefab: Prefab | null = null;
+  /**
+   * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
+   * start 时注入给 DialogFrame 组件；`GameUiHelper.createDialog` 实例化它，代码只写文案与尺寸。
+   */
+  @property({ type: Prefab })
+  dialogFramePrefab: Prefab | null = null;
+
+  /** 弹窗页脚 prefab（#1386：通栏线 + 两端小字的结构，几何与文案运行时写） */
+  @property({ type: Prefab })
+  dialogFootPrefab: Prefab | null = null;
+
+  /**
+   * 小地图弹窗**本体** prefab（#1490）：预览图 + 路线/点位/标记三层 + 提示行在 prefab，
+   * 预览图按图片比例自适应（fitContain）；外壳与页脚仍复用 DialogFrame / DialogFoot 两份 prefab。
+   * start 时注入给 MapPreviewBody。
+   */
+  @property({ type: Prefab })
+  mapPreviewDialogPrefab: Prefab | null = null;
+
+  /**
+   * 角色信息弹窗**本体** prefab（#1517）：13 个装备槽 / 8 行基础属性 / 属性·社交·时装三个入口
+   * 在 prefab，外加一块只在编辑器可见的 `editor_preview` 预览块（真底板 + 标题 + 页脚，
+   * 运行时 RoleInfoBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame / DialogFoot 提供）。
+   * start 时注入给 RoleInfoBody；未注入时 RoleInfoDialog 退回代码手拼（不会打不开）。
+   */
+  @property({ type: Prefab })
+  roleInfoDialogPrefab: Prefab | null = null;
+
+  /**
+   * 世界地图弹窗**本体** prefab（#1572）：地图区 / 右栏 / 城卡与聚合卡模板 / 「你在」条
+   * 在 prefab，外加一块只在编辑器可见的 `editor_preview`（真底板 + 标题 + 示意地图与右栏，
+   * 运行时 WorldMapBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame / DialogFoot 提供）。
+   * start 时注入给 WorldMapBody；未注入时 WorldMapDialog 退回代码手拼（不会打不开）。
+   */
+  @property({ type: Prefab })
+  worldMapDialogPrefab: Prefab | null = null;
+
+  /**
+   * 通用确认框**本体** prefab（#1578）：这块弹窗不走 DialogFrame（面板自己画），
+   * 遮罩 / 底板 / 眉题 / 标题 / 金线 / 关闭键 / 正文 / 双按钮全在 prefab。
+   * start 时注入给 ConfirmDialogBody；未注入时 ConfirmDialog 退回代码手拼（不会打不开）。
+   * 注意：确认框在选角页也用（删角色），那份由 `RoleSelector` 场景自己注入。
+   */
+  @property({ type: Prefab })
+  confirmDialogPrefab: Prefab | null = null;
+
+  /**
+   * 死亡遮罩弹窗**本体** prefab（#1578）：遮罩 / 三层面板（深底 + 上半暗朱亮带 + 描边）/
+   * 眉题 / 标题 / 说明 / 两枚复活键全在 prefab。start 时注入给 DeathDialogBody；
+   * 未注入时 DeathDialog 退回代码手拼（死亡界面不能打不开）。
+   */
+  @property({ type: Prefab })
+  deathDialogPrefab: Prefab | null = null;
+
+  /**
+   * 设置弹窗**本体** prefab（#1582 批 2b）：外壳走 DialogFrame，两行动作
+   * （玻璃底板 / 名称 / 说明 / 行内按钮）在 prefab。start 时注入给 SettingsDialogBody；
+   * 未注入时 SettingsDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  settingsDialogPrefab: Prefab | null = null;
+
+  /**
+   * 大陆传送官**本体** prefab（#1582 批 2b）：外壳走 DialogFrame，滚动视口与
+   * 分组标题 / 网格 / 地图格三份模板在 prefab（地图数据仍按服务端快照克隆）。
+   * start 时注入给 MapTeleportBody；未注入时 MapTeleportDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  mapTeleportDialogPrefab: Prefab | null = null;
+
+  /**
+   * 悬停详情（工具条）**本体** prefab（#1582 批 2b）：这个弹窗**没有外壳**（面板自己画），
+   * 眉题 / 标题行 / 图标 + 信息行与描述两份模板全在 prefab。
+   * start 时注入给 HoverTipBody；未注入时 HoverTipDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  hoverTipDialogPrefab: Prefab | null = null;
+
+  /**
+   * 选线弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 标题说明 / 滚动列表 / 取消键 /
+   * 行与「当前」角标两份模板全在 prefab。由小地图的「N 线」标签打开（Game 场景）。
+   */
+  @property({ type: Prefab })
+  channelSelectDialogPrefab: Prefab | null = null;
+
+  /**
+   * 举报弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 四个类别按钮（TabItem）/ 说明槽位 /
+   * 提交与取消全在 prefab。由社交面板「附近」打开（Game 场景）。
+   */
+  @property({ type: Prefab })
+  reportDialogPrefab: Prefab | null = null;
+
+  /**
+   * 技能列表弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，技能点行与技能滚动列表
+   * 在 prefab（技能行仍按 role.skills 运行时生成）。start 时注入给 SkillListBody；
+   * 未注入时 SkillListDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  skillListDialogPrefab: Prefab | null = null;
+
+  /**
+   * 技能快捷键设置弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，副标题与五张键位卡
+   * 在 prefab（键位固定 1..5，来自 initialShortcutKeys）。start 时注入给 SkillShortcutSettingBody。
+   */
+  @property({ type: Prefab })
+  skillShortcutSettingDialogPrefab: Prefab | null = null;
+
+  /**
+   * 自动使用弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，说明行 / 勾选清单滚动区 /
+   * 空态在 prefab（勾选行仍按物品总表运行时生成）。start 时注入给 AutoUseBody。
+   */
+  @property({ type: Prefab })
+  autoUseDialogPrefab: Prefab | null = null;
+
+  /**
+   * 仓库弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，滚动网格区 / 一键整理 /
+   * 计数行 / 页脚在 prefab（格子网格仍按 role.warehouse 运行时生成）。start 时注入给 WarehouseBody。
+   */
+  @property({ type: Prefab })
+  warehouseDialogPrefab: Prefab | null = null;
+
+  /**
+   * 背包弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，底部四键 / 网格槽位 / 计数行 /
+   * 页脚在 prefab（7×11 格子网格仍按 role.bag 运行时生成）。start 时注入给 BagBody。
+   */
+  @property({ type: Prefab })
+  bagDialogPrefab: Prefab | null = null;
+
+  /**
+   * 时装弹窗**本体** prefab（#1599 批 3b）：外壳与页脚走 DialogFrame / DialogFoot，当前穿戴行与
+   * 卡片滚动区在 prefab（20 套卡片仍按 configs + 拥有状态运行时生成）。start 时注入给 FashionBody。
+   */
+  @property({ type: Prefab })
+  fashionDialogPrefab: Prefab | null = null;
+
+  /**
+   * 自动回收弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，说明行 / 勾选清单滚动区 /
+   * 一键回收在 prefab（部位×等级段清单与自动回收开关仍运行时生成）。start 时注入给 AutoRecycleBody。
+   */
+  @property({ type: Prefab })
+  autoRecycleDialogPrefab: Prefab | null = null;
+
+  /**
+   * 战魂弹窗**本体** prefab（#1603 批 3c）：外壳走 DialogFrame，中栏容器 / 左列表滚动区 /
+   * 三个槽位 / 消耗余额 / 提示行 / 升级按钮 / 页脚在 prefab（卡片、动画、属性行仍运行时生成）。
+   * start 时注入给 WarSoulBody。
+   */
+  @property({ type: Prefab })
+  warSoulDialogPrefab: Prefab | null = null;
+
+  /**
+   * 称号升级弹窗**本体** prefab（#1603 批 3c）：结构与战魂窗同源（中栏换成名牌动画）。
+   * start 时注入给 TitleUpgradeBody。
+   */
+  @property({ type: Prefab })
+  titleUpgradeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 军衔进阶弹窗**本体** prefab（#1603 批 3c）：结构与战魂窗同源（中栏换成军衔徽记）。
+   * start 时注入给 RankUpgradeBody。
+   */
+  @property({ type: Prefab })
+  rankUpgradeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 称号总览弹窗**本体** prefab（#1607 批 3d）：页签 / 中栏容器 / 左列表 / 三个槽位 /
+   * 双槽位按钮 / 提示行 / 页脚在 prefab（档位卡片、动画、属性行仍运行时生成）。
+   * 与元神总览共用 `GrowthWardrobeBody`（静态 prefab 按 kind 存表），start 时注入。
+   */
+  @property({ type: Prefab })
+  titleWardrobeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 元神总览弹窗**本体** prefab（#1607 批 3d）：与称号总览同构，中栏是灵体动画（224 高）。
+   * start 时注入给同一个 `GrowthWardrobeBody`。
+   */
+  @property({ type: Prefab })
+  soulWardrobeDialogPrefab: Prefab | null = null;
+
+  /**
+   * 属性弹窗**本体** prefab（#1607 批 3d）：点数行 / 三条分隔线 / 两个段标题 / 底部说明 +
+   * 两个空容器（总览 10 行、四维 4 行）。start 时注入给 AttrAllocateBody。
+   */
+  @property({ type: Prefab })
+  attrAllocateDialogPrefab: Prefab | null = null;
+
+  /**
+   * 成就弹窗**本体** prefab（#1607 批 3d）：三分类页签 / 顶部小结 / 成就滚动列表。
+   * start 时注入给 AchievementBody。
+   */
+  @property({ type: Prefab })
+  achievementDialogPrefab: Prefab | null = null;
+
+  /**
+   * 任务弹窗**本体** prefab（#1613 批 4a）：两页签（实体 TabItem）+ 任务滚动列表。
+   * 任务行仍运行时生成（进度来自 realtime 帧）。start 时注入给 QuestBody。
+   */
+  @property({ type: Prefab })
+  questDialogPrefab: Prefab | null = null;
+
+  /**
+   * 任务详情弹窗**本体** prefab（#1613 批 4a）：任务卡滚动列表（本窗无页脚）。
+   * 卡高按描述行数现算，卡本身仍运行时生成。start 时注入给 QuestDetailBody。
+   */
+  @property({ type: Prefab })
+  questDetailDialogPrefab: Prefab | null = null;
+
+  /**
+   * 队伍弹窗**本体** prefab（#1617 批 4b）：两页签 + 顶部小结 + 成员/候选列表 + 底部三枚动作键。
+   * 成员行仍运行时生成（`PartyStore`）。start 时注入给 PartyBody。
+   */
+  @property({ type: Prefab })
+  partyDialogPrefab: Prefab | null = null;
+
+  /**
+   * 公告板**本体** prefab（#1617 批 4b）：左公告列表 + 右详情栏（外框 / 标题 / 元信息 / 分隔线 /
+   * 正文滚动区）。公告条目仍运行时生成。start 时注入给 AnnouncementBoardBody。
+   */
+  @property({ type: Prefab })
+  announcementBoardDialogPrefab: Prefab | null = null;
+
+  /**
+   * 社交弹窗**本体** prefab（#1620 批 4c）：五枚页签 + 五块页容器（好友 / 敌人 / 附近 /
+   * 黑名单四页的段落标题、滚动视口、输入槽、底部小键）。行仍运行时生成，
+   * 「帮会」页内容由 `guildPanelPrefab` 填。start 时注入给 SocialBody。
+   */
+  @property({ type: Prefab })
+  socialDialogPrefab: Prefab | null = null;
+
+  /**
+   * 帮会页**本体** prefab（#1620 批 4c）：内嵌在社交窗「帮会」页，未加入 / 已加入两形态。
+   * 帮会行 / 成员 / 待审批行仍运行时生成。start 时注入给 GuildBody。
+   */
+  @property({ type: Prefab })
+  guildPanelPrefab: Prefab | null = null;
+
+  /**
+   * 邮件弹窗**本体** prefab（#1627 批 4d）：小结 / 一键领取 / 公告入口 + 五枚频道页签
+   * （含未读角标）+ 邮件列表视口。邮件行仍运行时生成。start 时注入给 MailBody。
+   */
+  @property({ type: Prefab })
+  mailDialogPrefab: Prefab | null = null;
+
+  /**
+   * 商城弹窗**本体** prefab（#1627 批 4d）：绑定元宝胶囊 + 分类页签容器 + 卡片区 +
+   * 空态提示 + 分页五件。分类页签与商品卡片仍运行时生成。start 时注入给 MallBody。
+   */
+  @property({ type: Prefab })
+  mallDialogPrefab: Prefab | null = null;
+
+  /**
+   * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
+   * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
+   */
+  @property({ type: Prefab })
+  wardrobeFramePrefab: Prefab | null = null;
+
+  /**
+   * 页签条骨架 prefab（#1417）：根节点只挂 TabStrip 组件 + UITransform，
+   * start 时注入给 TabStrip；页签项由各弹窗 build() 按数量代码建。
+   * 先在称号总览弹窗验证（用户拍板「看效果再推广」），元神总览与六个多页弹窗暂走 tab-kit。
+   */
+  @property({ type: Prefab })
+  tabStripPrefab: Prefab | null = null;
+
+  /**
+   * 排行榜弹窗 prefab（#1474）：静态骨架（顶部小结 + 我的名次条 + 列表锚点）与榜单行。
+   * start 时注入给 LeaderboardFrame / LeaderboardRow；页签条走 tabStripPrefab。
+   */
+  @property({ type: Prefab })
+  leaderboardFramePrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  leaderboardRowPrefab: Prefab | null = null;
+
+  /**
+   * 组件库基础件 prefab（#1422）：矢量底板按钮（tone 五档）与玻璃底板，
+   * start 时注入给 ToneButton / GlassPanel；先在称号总览弹窗接入验证，
+   * 推广完成后删除 createToneButton / createGlassPlate / createRoundedPanel / createGrowthCenter 旧工厂。
+   */
+  @property({ type: Prefab })
+  toneButtonPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  glassPanelPrefab: Prefab | null = null;
+
+  /**
+   * 组件库基础件 prefab（#1436 批次二样板）：通用角标（设计稿 BADGE 六档 + 背包数量角标），
+   * start 时注入给 Badge；先在背包数量角标接入验证，旧工厂 createGoodStackBadge 保留降级。
+   */
+  @property({ type: Prefab })
+  badgePrefab: Prefab | null = null;
+
+  /**
+   * 组件库基础件 prefab（#1436 批次二）：物品格 / 成长卡 / 列表行。
+   * start 时分别注入给 Slot / Card / ListRow；旧工厂保留降级。
+   */
+  @property({ type: Prefab })
+  slotPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  cardPrefab: Prefab | null = null;
+  @property({ type: Prefab })
+  listRowPrefab: Prefab | null = null;
 
   /** 地图组件 */
   private gameMap: GameMap;
@@ -128,6 +514,65 @@ export class Game extends Component {
   private static readonly ROLE_SYNC_CONFLICT_WINDOW_MS = 10_000;
 
   async start() {
+    // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/prefabs/NpcDialog 拖到本组件字段
+    NpcDialog.setPrefab(this.npcDialogPrefab);
+    // 弹窗骨架/页脚 prefab 静态注入（#1386）：createDialog / createDialogFoot 实例化它们
+    DialogFrame.setPrefab(this.dialogFramePrefab);
+    DialogFoot.setPrefab(this.dialogFootPrefab);
+    // 小地图弹窗本体（#1490）：预览图按图比例自适应 + 三层绘制层都在这份 prefab 里
+    MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);
+    // 角色信息弹窗本体（#1517）：装备槽 / 属性行 / 三个入口都在 prefab，代码只填数据
+    RoleInfoBody.setPrefab(this.roleInfoDialogPrefab);
+    // 世界地图弹窗本体（#1572）：地图区 / 右栏 / 卡片模板 / 「你在」条都在 prefab
+    WorldMapBody.setPrefab(this.worldMapDialogPrefab);
+    // 确认框 / 死亡遮罩本体（#1578）：这两个弹窗不走 DialogFrame，整块界面都在自己的 prefab 里
+    ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
+    DeathDialogBody.setPrefab(this.deathDialogPrefab);
+    // 壳内本体三窗（#1582 批 2b）：设置 / 大陆传送官走 DialogFrame 外壳，悬停条自己画面板
+    SettingsDialogBody.setPrefab(this.settingsDialogPrefab);
+    MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
+    HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
+    // 整块弹窗两窗（#1586 批 2c）：选线与举报都自己画面板，不走 DialogFrame
+    ChannelSelectBody.setPrefab(this.channelSelectDialogPrefab);
+    ReportDialogBody.setPrefab(this.reportDialogPrefab);
+    // 单列表四窗（#1593 批 3a）：技能列表 / 快捷键设置 / 自动使用 / 仓库都走 DialogFrame 外壳
+    SkillListBody.setPrefab(this.skillListDialogPrefab);
+    SkillShortcutSettingBody.setPrefab(this.skillShortcutSettingDialogPrefab);
+    AutoUseBody.setPrefab(this.autoUseDialogPrefab);
+    WarehouseBody.setPrefab(this.warehouseDialogPrefab);
+    BagBody.setPrefab(this.bagDialogPrefab);
+    FashionBody.setPrefab(this.fashionDialogPrefab);
+    AutoRecycleBody.setPrefab(this.autoRecycleDialogPrefab);
+    WarSoulBody.setPrefab(this.warSoulDialogPrefab);
+    TitleUpgradeBody.setPrefab(this.titleUpgradeDialogPrefab);
+    RankUpgradeBody.setPrefab(this.rankUpgradeDialogPrefab);
+    // 总览双窗（#1607 批 3d）：同一个 Body 按 kind 存两份 prefab（中栏动画高度 / 信息行位置不同）
+    GrowthWardrobeBody.setPrefab("title", this.titleWardrobeDialogPrefab);
+    GrowthWardrobeBody.setPrefab("soul", this.soulWardrobeDialogPrefab);
+    AttrAllocateBody.setPrefab(this.attrAllocateDialogPrefab);
+    AchievementBody.setPrefab(this.achievementDialogPrefab);
+    // 任务两窗（#1613 批 4a）：页签 / 列表视口在 prefab，行与卡仍运行时生成
+    QuestBody.setPrefab(this.questDialogPrefab);
+    QuestDetailBody.setPrefab(this.questDetailDialogPrefab);
+    // 队伍 + 公告板（#1617 批 4b）：页签 / 小结 / 底部三键 / 右栏详情在 prefab，行与条目仍运行时生成
+    PartyBody.setPrefab(this.partyDialogPrefab);
+    AnnouncementBoardBody.setPrefab(this.announcementBoardDialogPrefab);
+    // 社交 + 帮会页（#1620 批 4c）：页签 / 页容器 / 静态件在 prefab，行与帮会页内容仍运行时生成
+    SocialBody.setPrefab(this.socialDialogPrefab);
+    GuildBody.setPrefab(this.guildPanelPrefab);
+    // 邮件 + 商城（#1627 批 4d）：静态件在 prefab，邮件行 / 分类页签 / 商品卡片仍运行时生成
+    MailBody.setPrefab(this.mailDialogPrefab);
+    MallBody.setPrefab(this.mallDialogPrefab);
+    WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
+    TabStrip.setPrefab(this.tabStripPrefab);
+    LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
+    LeaderboardRow.setPrefab(this.leaderboardRowPrefab);
+    ToneButton.setPrefab(this.toneButtonPrefab);
+    GlassPanel.setPrefab(this.glassPanelPrefab);
+    Badge.setPrefab(this.badgePrefab);
+    Slot.setPrefab(this.slotPrefab);
+    Card.setPrefab(this.cardPrefab);
+    ListRow.setPrefab(this.listRowPrefab);
     // 网络层接线（幂等，登录场景已调过一次）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 角色进度同步的失败出口：同步请求是静默的（不弹通用提示），
@@ -338,11 +783,11 @@ export class Game extends Component {
     this.screenClickInput = new ScreenClickInput(this.roleDisplay);
     this.cursorInput = new CursorInput();
     // 初始化底部栏（其内部自行组装功能按键区/血球/经验条/快捷键栏，并持有各弹窗）
-    this.bottomBar = new BottomBar(role);
+    this.bottomBar = new BottomBar(role, this.bottomBarPrefab!, this.chatBoxPrefab!, this.growthEntryPrefab, this.chatMessageRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI */
-    this.roleInfoBar = new RoleInfoBar(role);
+    this.roleInfoBar = new RoleInfoBar(role, this.roleInfoBarPrefab!);
     LayerManager.addToUILayer(this.roleInfoBar);
     RoleUIManager.registerRoleInfoBar(this.roleInfoBar);
     /** 任务追踪栏（左侧常驻；整块点击开任务面板、标题行「详」开任务详情——两个弹窗都归底部栏持有） */
@@ -352,7 +797,7 @@ export class Game extends Component {
     );
     LayerManager.addToUILayer(this.questTracker);
     /** 小地图（右上角常驻，依赖主角组件取世界坐标） */
-    this.smallMap = new SmallMap(this.roleDisplay);
+    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapPrefab!, this.mapEntryButtonPrefab!);
     LayerManager.addToUILayer(this.smallMap);
     /**
      * 消息记录（#1224：右下角常驻，稿 04-hud `.mlog`）
@@ -361,7 +806,7 @@ export class Game extends Component {
      * 数据纯内存（`MessageLogStore`，不落存档、不发请求），离开游戏场景即清空 ——
      * 「重新上线就清空」由 `onDestroy` 里的 dispose + clear 保证。
      */
-    this.messageLog = new MessageLog();
+    this.messageLog = new MessageLog(this.messageLogPrefab!);
     LayerManager.addToUILayer(this.messageLog);
     /**
      * 操作摇杆（左下角常驻；节点归摇杆组件，输入逻辑在下面注入给主角组件）
@@ -377,6 +822,8 @@ export class Game extends Component {
     // 新手引导（#402）：遮罩最后加 → 盖在 HUD 之上；进度从存档读（老档补成「已完成」，不会弹）。
     // 位置解析交给本类（摇杆与底部按钮都在这里持有），所以先注册 provider 再 open
     GuideStore.start(role);
+    // 全屏自动拾取开启提示（#1380）：每次进游戏说一次，屏幕正上方飘字（玩家要知道「为什么我没走过去东西就没了」）
+    if (dropRuntime.fullScreenPickup) GameUiHelper.createTip("full_screen_pickup_tip");
     this.guideOverlay = new GuideOverlay();
     GuideOverlay.setSpotProvider((spot) => this.resolveGuideSpot(spot));
     LayerManager.addToUILayer(this.guideOverlay);
@@ -440,12 +887,30 @@ export class Game extends Component {
     this.cursorInput.init();
     // 挂载活动控制器
     this.node.addComponent(ActivityController);
+    // ESC 全权归这里一处决策（#1408/#1412）：有关着的弹窗就关最上层那扇，一扇都没有 →
+    // 打开设置弹窗。设置入口自己**不再监听** ESC（navKeyCode 对 "ESC" 返回 null）——
+    // 两个监听按注册序各自响应同一次按键，曾出现「入口刚把设置打开、这里随后 closeTopDialog
+    // 把它关掉」的同键竞态，净效果是按 ESC 没反应（#1412）。ConfirmDialog / 死亡遮罩不在关窗范围。
+    input.on(Input.EventType.KEY_DOWN, this.onEscKeyDown, this);
     // 上面全部就绪后才开始驱动每帧逻辑
     this.ready = true;
   }
 
+  /** 全局键盘按下：ESC 先关最上层弹窗，关不掉（没有开着的弹窗）→ 打开设置弹窗（#1412） */
+  private onEscKeyDown(event: EventKeyboard) {
+    if (event.keyCode === KeyCode.ESCAPE) {
+      if (LayerManager.closeTopDialog()) return;
+      this.bottomBar?.openSettings();
+      return;
+    }
+    // M 键：开关世界地图总览（#1423）；有弹窗开着时归 ESC 管关窗，M 仍可开总览
+    if (event.keyCode === KeyCode.KEY_M) this.smallMap?.toggleWorldMap();
+  }
+
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */
   onDestroy() {
+    // ESC 关窗是全局键盘监听（input），节点销毁不自动回收，必须显式摘掉
+    input.off(Input.EventType.KEY_DOWN, this.onEscKeyDown, this);
     // 把防抖窗口里还没推给服务端的角色进度推掉（切地图/退出都会走到这里销毁本场景，
     // 不 flush 的话这几秒内的改动会随场景一起丢；失败与否都由 RoleSync 自己处理，不阻塞卸载）
     void RoleSync.flush();
@@ -515,6 +980,8 @@ export class Game extends Component {
     this.questTracker = null;
     QuestStore.reset();
     QuestNpcMarks.reset();
+    // 通用 NPC 对话条（#1337）：键盘监听是全局的，换场景/换角色前必须摘掉
+    NpcDialog.clear();
     // 消息记录（#1224）：流水不跨会话（重新上线即空仓）。
     // 先退订再清仓（#1188 口径）：clear 会 emit，面板已随场景销毁，回调里摸字段就是 null.xxx
     this.messageLog?.dispose();

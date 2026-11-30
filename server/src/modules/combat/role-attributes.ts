@@ -26,7 +26,7 @@
  * 面板与伤害分裂，且没有任何报错。覆盖层由 `RuntimeConfigService` 在启动时与管理端
  * 每次写操作后装载。
  *
- * 数据来源只有一处：数据库（出厂快照 `server/data/config-sync.sql`）。
+ * 数据来源只有一处：数据库（出厂值由管理端导入的配置快照带进来）。
  */
 
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
@@ -53,9 +53,9 @@ export interface RoleAttributeSource {
    * `WornItem`：战斗模块读的是「存档里有什么」，与背包算子不该有编译期依赖。
    */
   equipments?: Record<string, { id?: unknown } | null> | null;
-  /** 战魂等级（0 = 未激活） */
+  /** 战魂等级（0 = 未激活）。#1406 起这里读的是**属性生效槽**（见 `roleAttributeSourceOf`） */
   soulOfWar?: number;
-  /** 称号等级（0 = 未激活） */
+  /** 称号等级（0 = 未激活）。#1406 起这里读的是**属性生效槽**（见 `roleAttributeSourceOf`） */
   title?: number;
   /** 军衔阶数（0 = 未授衔） */
   rank?: number;
@@ -80,17 +80,37 @@ export interface RoleAttributeSource {
  * @param data 已解码的角色存档（`decodeStoredRoleData` 的产物）
  */
 export function roleAttributeSourceOf(level: number, data: Record<string, unknown>): RoleAttributeSource {
+  // 双槽位（#1406）：属性按**生效槽**算，缺键（老档）回落进度 —— 写入侧已保证槽位合法，
+  // 读侧只做缺键回落兜底。0 也是合法的进度值（未激活），不能被 `??` 误伤（number ?? number 恒取前者）
+  const titleEffective = pickWearLevel(data, "titleEffective", "title");
+  const soulEffective = pickWearLevel(data, "soulEffective", "soulOfWar");
   return {
     level,
     equipments:
       data.equipments && typeof data.equipments === "object" && !Array.isArray(data.equipments)
         ? (data.equipments as Record<string, { id?: unknown } | null>)
         : null,
-    soulOfWar: typeof data.soulOfWar === "number" ? data.soulOfWar : undefined,
-    title: typeof data.title === "number" ? data.title : undefined,
+    soulOfWar: soulEffective,
+    title: titleEffective,
     rank: typeof data.rank === "number" ? data.rank : undefined,
     attrs: attrAllocationOf(data.attrs),
   };
+}
+
+/**
+ * 取「生效槽 ?? 进度」的双槽位值（#1406）
+ *
+ * 缺键 = 老档，回落进度（称号解锁后属性按当前阶、战魂同理的现状不变）；
+ * 键存在但不是有限数 = 脏档，同样回落进度而不是按 0 处理（0 会让整份加成消失，
+ * 「属性突然全没了」比「停在这一档」更难排查）。
+ *
+ * **导出**：不是所有调用方都走 `roleAttributeSourceOf`（如战力榜的 `combatOf` 只拼
+ * 最小入参），它们也要吃到同一套回落口径 —— 分散手写必然漂移。
+ */
+export function pickWearLevel(data: Record<string, unknown>, wearField: string, progressField: string): number | undefined {
+  const wear = data[wearField];
+  if (typeof wear === "number" && Number.isFinite(wear)) return wear;
+  return typeof data[progressField] === "number" ? (data[progressField] as number) : undefined;
 }
 
 /** 汇总结果（八项战斗属性 + 战斗力 + 暴击两项） */

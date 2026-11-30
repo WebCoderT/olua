@@ -1,0 +1,85 @@
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import ToneButton from "../common/ToneButton";
+import UiHelper from "../../helpers/UiHelper";
+
+const { ccclass, property } = _decorator;
+
+/** 一行动作的文案（名称同时写在行内按钮上，见旧工厂 `SettingsDialog.createActionRow` 的口径） */
+export interface SettingsRowTexts {
+  /** 行名称（左侧主文字 = 按钮文案） */
+  name: string;
+  /** 行说明（名称下方一行小字） */
+  desc: string;
+}
+
+/**
+ * 设置弹窗**本体**组件（#1582 批 2b：与 RoleInfoBody / WorldMapBody 同一套 prefab 化做法）
+ *
+ * 本体是 `ui/prefabs/dialogs/SettingsDialog.prefab`，由 Game 场景的
+ * `Game.settingsDialogPrefab` 静态注入（DialogFrame / WorldMapBody 同款，不走 resources.load）。
+ * 外壳与眉题仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` 提供 —— 这里只承载
+ * 外壳**里面**的内容层：两行动作（每行 = 玻璃底板 + 名称 + 说明 + 行内按钮）。
+ *
+ * ## prefab 里能看到什么
+ * 打开 prefab 看到的就是运行时那张设置框：`editor_preview` 是真外壳（底板 / 标题 / 眉题 /
+ * 关闭键 / 标题金线），两行是**真实节点**（不是示意）—— 它们本来就是静态内容，不需要再 mock 一份。
+ * 运行时 `onLoad` 把 `editor_preview` 整块隐藏（否则会和 DialogFrame 的真外壳叠成两层）。
+ *
+ * 本组件只做两件事：**写文案**（`setTexts`）与**报完整性**（`isComplete`）；
+ * 点哪一行算什么语义由 `SettingsDialog` 决定（它拿 `selectButton` / `logoutButton` 绑回调）。
+ */
+@ccclass("SettingsDialogBody")
+export default class SettingsDialogBody extends Component {
+  /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame / WorldMapBody 同款静态引用） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    SettingsDialogBody.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return SettingsDialogBody.prefab;
+  }
+
+  /** 仅编辑器可见的外壳示意（真底板 / 标题 / 眉题 / 关闭键 / 标题金线）；运行时整块隐藏 */
+  @property({ type: Node })
+  public editorPreview: Node | null = null;
+  /** 「选择角色」行名称 */
+  @property({ type: Label })
+  public selectName: Label | null = null;
+  /** 「选择角色」行说明 */
+  @property({ type: Label })
+  public selectDesc: Label | null = null;
+  /** 「选择角色」行内按钮（金键：常规主动作，点了直接执行） */
+  @property({ type: ToneButton })
+  public selectButton: ToneButton | null = null;
+  /** 「退出登录」行名称 */
+  @property({ type: Label })
+  public logoutName: Label | null = null;
+  /** 「退出登录」行说明 */
+  @property({ type: Label })
+  public logoutDesc: Label | null = null;
+  /** 「退出登录」行内按钮（危险档：点了还要过一次确认框） */
+  @property({ type: ToneButton })
+  public logoutButton: ToneButton | null = null;
+
+  protected onLoad() {
+    // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
+    if (this.editorPreview) this.editorPreview.active = false;
+    // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
+    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+  }
+
+  /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
+  public isComplete(): boolean {
+    return !!(this.selectName && this.selectDesc && this.selectButton && this.logoutName && this.logoutDesc && this.logoutButton);
+  }
+
+  /** 写两行文案（摆位与样式归 prefab，这里只改字符串；按钮文案 = 行名称） */
+  public setTexts(select: SettingsRowTexts, logout: SettingsRowTexts): void {
+    if (this.selectName) this.selectName.string = select.name;
+    if (this.selectDesc) this.selectDesc.string = select.desc;
+    if (this.selectButton) this.selectButton.setText(select.name);
+    if (this.logoutName) this.logoutName.string = logout.name;
+    if (this.logoutDesc) this.logoutDesc.string = logout.desc;
+    if (this.logoutButton) this.logoutButton.setText(logout.name);
+  }
+}

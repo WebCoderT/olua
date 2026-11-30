@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { monsterInfo, mapPreview } from "../../api";
-import type { MapCollision, MapDetail, MapNpc, MapRevivePoint, MapSpawnArea } from "../../api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { monsterInfo, mapPreview, mapPreviewDir } from "../../api";
+import type { MapDetail, MapNpc, MapRevivePoint, MapSpawnArea, MapTeleport } from "../../api";
 import { gameResUrl } from "../GameImage";
 import { overflowText } from "./bounds";
+import { parseCell, rectBetween, type CellRect, type CellSet } from "./collisionGrid";
 
 /**
  * 地图可视化（预览图 + SVG 叠加层 + **在图上改点位**）
@@ -29,16 +30,24 @@ import { overflowText } from "./bounds";
  * | `view` | 什么都不做 | 打开编辑弹窗 |
  * | `spawn` | 拖出矩形 → 新建刷怪区 | 拖区体 = 挪位置 · 拖四角手柄 = 改尺寸 · 点击 = 打开表单（#1219） |
  * | `npc` | 松手处 = 新 NPC 点位的坐标 | **拖动**，松手即保存；没拖动就算点击 → 打开编辑 |
+ * | `teleport` | 点一下 = 在该处放一处传送点（坐标还能在表单里改） | **拖动**，松手即保存；没拖动就算点击 → 打开编辑（#1535） |
  * | `revive` | 松手处 = 复活点 | 拖动复活点同理 |
- * | `collision` | 单击 = 加一个顶点；**点第一个点（≥3 点时）= 封闭** → 新建碰撞多边形 | 拖顶点 = 挪；双击顶点 = 删；双击边 = 插点 |
+ * | `collision` | 拖框 = 涂一片格子（右键拖 = 擦）· 单击 = 涂一格 | ——（格子不是节点，底图统一收） |
  *
- * 编辑模式的共同底座：`Esc` 取消、右键撤销上一个顶点、`touchAction: none`（拖拽时别让页面跟着滚）。
+ * 编辑模式的共同底座：`Esc` 取消、`touchAction: none`（拖拽时别让页面跟着滚）。
  *
- * ## 碰撞多边形为什么是「点绘」而不是拖框（#1190）
+ * ## 碰撞为什么是「刷格子」（#1570，取代 #1190 的点绘多边形）
  *
- * 矩形两个角就能画完，多边形不行 —— 用户口径：**连续点击多个点，最后点击第一个点完成封闭**。
- * 点绘的交互重心在「加点多、改点也多」，所以顶点拖拽 / 插点 / 删点直接做在画布上；
- * 精确到像素的微调仍归表单（顶点数值列表），画布负责「大概在哪」。
+ * 客户端 A\* 的 `PathGrid` 内部本来就是格栅，`map_collisions.points` 的多边形只是构造时烙格的
+ * 输入源 —— 让人在图上一顶点一顶点地点，等于**手工把格子翻译成多边形、机器再翻译回格子**。
+ * 372 张地图等着配，这条路撑不住（#1190 的「点第一个点封闭」口径就此作废）。
+ *
+ * 现在画布只认格子：拖框涂黑 / 右键擦除，渲染是一张合并 path（几千个格子也是单个 DOM 节点）。
+ * 合并成矩形、转成世界坐标多边形都在 `collisionGrid.ts` 的纯函数里做，保存时由上层一次提交
+ * （`POST .../collisions/batch` + `replace`）。
+ *
+ * **格子允许在图外**：现网四面围墙画在 `x ≈ -64`（把玩家关在图里），所以格子索引可以是负数，
+ * 渲染时按视口裁掉画不出来的部分，数据一个不丢。
  *
  * ## 别把点击处理挂在 `<svg>` 上，挂在垫底的那块透明矩形上
  *
@@ -81,12 +90,14 @@ export interface MapLayerVisibility {
   npc: boolean;
   /** 复活点 */
   revive: boolean;
+  /** 传送点（#1472：本图的放置，服务端 map_teleports） */
+  teleport: boolean;
   /** 碰撞盒（数量大，默认关） */
   collision: boolean;
 }
 
-/** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点 / 画碰撞盒 */
-export type CanvasMode = "view" | "spawn" | "npc" | "revive" | "collision";
+/** 画布模式：看 / 画刷怪区 / 放 NPC / 设复活点 / 点放传送点 / 画碰撞盒 */
+export type CanvasMode = "view" | "spawn" | "npc" | "revive" | "teleport" | "collision";
 
 /** 画布上拖出来的矩形（**Tiled 口径**：左上角原点、y 向下；可直接对应 `viewBox`） */
 export interface DrawBox {
@@ -112,24 +123,32 @@ const COLOR = {
   npcActive: "var(--color-jade-hi)", // 玉高光：选中 NPC
   revive: "var(--color-warn)", // 注意色：复活点
   reviveActive: "var(--color-warn-hi)", // 注意高光：选中复活点
+  teleport: "var(--color-gold-hi)", // 金亮：传送点（与刷怪区的暗金区分）
+  teleportActive: "var(--color-ember-hi)", // 火高光：选中传送点
+  /** 进门站位（#1587）：空心小圈 + 虚线连到门，与门同色系（表示「是这扇门的一部分」） */
+  land: "var(--color-gold)",
   outside: "var(--color-ember)", // 火：越界点位
-  collision: "var(--color-ember-hi)", // 火高光：碰撞盒
+  /**
+   * 碰撞格子：**深砖红 `ember`**（#1574）
+   *
+   * 原来是 `ember-hi`（亮橙）：叠在彩色地图预览上被底图吃掉，半透明填充看不出哪几格是
+   * 障碍 —— 尤其查看模式的 0.2。深一档的砖红压得住底图的暖色（这张图悬崖外本来就是红的）。
+   */
+  collision: "var(--color-ember)",
 };
 
 /** 点对象的命中半径（按图宽的比例算：8192 的图上约 46，缩到 700px 宽约 4px） */
 const DOT_RADIUS_RATIO = 1 / 175;
-/** 标签字号（同上：8192 的图约 136 单位，缩到 620px 宽约 10px —— 再小就看不清，再大会互相压住） */
+/** 标签字号（8192 的图约 136 单位，千级像素宽的画布上约 10px —— 再小就看不清，再大会互相压住） */
 const LABEL_RATIO = 1 / 60;
 /** 拖出来的框小于这个像素（TMX 单位）就当没画 —— 与 `SPAWN_AREA_LIMITS.minSize` 同一口径 */
 export const MIN_DRAW_PX = 16;
 /**
- * 多边形「点第一个点闭合」的命中半径（TMX 单位，按图宽的比例算）
+ * 碰撞网格线最多画多少列
  *
- * 「最后点击第一个点完成封闭」的落点判定：差这个半径以内都算点中了第一个点。
- * 按图宽比例取（8192 的图约 23 单位，缩到屏幕上就是「光标旁边的那个圈」），写死会在
- * 大图上小到点不中、小图上大到误闭合。
+ * 全图 300 多列时线会糊成一片灰，反而看不清涂了什么 —— 超过就不画线，只留涂色格子。
  */
-export const CLOSE_HIT_RADIUS_RATIO = 1 / 350;
+const GRID_MAX_COLS = 120;
 
 /** 缩放倍率上限（1× = 全图；16× 下一个点位标签能占小半块画布，够用了） */
 const ZOOM_MAX = 16;
@@ -146,21 +165,22 @@ export function MapCanvas({
   onPickNpc,
   onPickRevive,
   onDrawBox,
-  onDrawCollisionPolygon,
-  onPickCollision,
-  onMoveCollisionVertex,
+  onPaintCollision,
+  collisionCells,
   onMoveArea,
   onResizeArea,
-  onInsertCollisionVertex,
-  onDeleteCollisionVertex,
   onPlaceNpc,
   onMoveNpc,
   onPlaceRevive,
+  onPlaceTeleport,
+  onPickTeleport,
+  onMoveTeleport,
+  onMoveTeleportLand,
   mode = "view",
   selectedAreaId,
   selectedNpcId,
-  selectedCollisionId,
-  maxWidth = "min(100%, 62vh)",
+  selectedTeleportId,
+  maxWidth = "100%",
 }: {
   detail: MapDetail;
   visible: MapLayerVisibility;
@@ -173,58 +193,74 @@ export function MapCanvas({
   /** 画完一个矩形（Tiled 口径）；由上层换算成世界坐标并打开表单 */
   onDrawBox?: (box: DrawBox) => void;
   /**
-   * 点绘封闭一个碰撞多边形（Tiled 口径的顶点序列，≥3 点）
-   * —— 与刷怪区分开是因为两边的表单不一样
+   * `collision` 模式刷了一批格子（格矩形，含端点；`erase` = 右键擦除）
+   *
+   * 画布不持有格子集合 —— 它只把「刚刷的这一片」交给上层，由上层合并进自己的 `CellSet`。
+   * 这样保存 / 撤销 / 一键外墙都在同一处，画布保持纯渲染。
    */
-  onDrawCollisionPolygon?: (points: DrawPoint[]) => void;
-  /** 点击一个已有碰撞多边形：打开编辑表单（仅查看模式） */
-  onPickCollision?: (box: MapCollision) => void;
-  /** `collision` 模式拖动已有顶点并松手：上层整份提交新顶点 */
-  onMoveCollisionVertex?: (box: MapCollision, index: number, to: DrawPoint) => void;
+  onPaintCollision?: (rect: CellRect, erase: boolean) => void;
+  /** 当前要画的碰撞格子集合（世界网格，允许负索引）。不传 = 这张图没有碰撞 */
+  collisionCells?: CellSet;
   /** `spawn` 模式拖动已有区域并松手（确实移动了）：上层回传原字段只改 cx/cy */
   onMoveArea?: (area: MapSpawnArea, to: DrawPoint) => void;
   /** `spawn` 模式拖完四角手柄：上层按新 box（Tiled 口径）换算 cx/cy/w/h 提交 */
   onResizeArea?: (area: MapSpawnArea, box: DrawBox) => void;
-  /** `collision` 模式双击一条边：在它的中点插一个顶点（上层整份提交） */
-  onInsertCollisionVertex?: (box: MapCollision, edgeIndex: number) => void;
-  /** `collision` 模式双击一个顶点：删掉它（≤3 点时画布直接忽略，保底封闭） */
-  onDeleteCollisionVertex?: (box: MapCollision, index: number) => void;
   /** `npc` 模式点空白：把落点（Tiled 口径）交给上层打开「放哪个 NPC」的表单 */
   onPlaceNpc?: (point: DrawPoint) => void;
   /** `npc` 模式拖动已有 NPC 点并松手（已经判断过「确实移动了」） */
   onMoveNpc?: (point: MapNpc, to: DrawPoint) => void;
   /** `revive` 模式点空白：直接设 / 挪复活点 */
   onPlaceRevive?: (point: DrawPoint) => void;
+  /** `teleport` 模式点空白：入口交给上层打开「摆哪套传送点、通向哪里」的表单 */
+  onPlaceTeleport?: (point: DrawPoint) => void;
+  /** 点击已有传送点：打开编辑表单 */
+  onPickTeleport?: (row: MapTeleport) => void;
+  /** `teleport` 模式拖动已有传送点并松手（已经判断过「确实移动了」）：上层按新坐标提交（#1535，与 NPC 同口径） */
+  onMoveTeleport?: (row: MapTeleport, to: DrawPoint) => void;
+  /**
+   * `teleport` 模式拖动门旁的「进门站位」并松手（#1587）
+   *
+   * 这个点是**别的图传到这扇门时玩家站的位置**，也是对面那张图「出这张图」的落点。
+   * 单独一条回调而不是复用 `onMoveTeleport`：门与站位是两件事，上层提交的字段也不同
+   * （门走 x/y，站位走 landX/landY）。
+   */
+  onMoveTeleportLand?: (row: MapTeleport, to: DrawPoint) => void;
   /** 当前模式（默认只看） */
   mode?: CanvasMode;
   /** 正在编辑的区域：描边加粗 + 换色（从列表/图上点进来时能一眼找到） */
   selectedAreaId?: number;
   /** 正在编辑的 NPC 点：圈加粗 + 换色 */
   selectedNpcId?: number;
-  /** 正在编辑的碰撞多边形：描边加粗（多边形没有名字，全靠高亮认人） */
-  selectedCollisionId?: number;
-  /** 宽度上限：页面上按视口高度限（一屏能同时看到配置与地图），放大镜里给 100% */
+  /** 正在编辑的传送点：圈加粗 + 换色 */
+  selectedTeleportId?: number;
+  /** 宽度上限：详情页默认占满卡片可用宽度（#1464），放大弹窗按视口高度限（72vh） */
   maxWidth?: string;
 }) {
   const [imageFailed, setImageFailed] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   /** 拖拽中的框草稿（两个角，未必有序） */
   const [draft, setDraft] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null);
-  /** 拖拽中的点（NPC / 复活点）：位置是 Tiled 口径，`moved` 用来区分「点击」与「拖动」 */
-  const [drag, setDrag] = useState<{ npc: MapNpc | null; from: DrawPoint; at: DrawPoint; moved: boolean } | null>(null);
   /**
-   * 点绘中的碰撞多边形草稿（Tiled 口径顶点序列）
-   *
-   * 用户口径：**连续点击多个点，最后点击第一个点完成封闭** —— 点够 3 个后第一个点
-   * 会亮起来，点到它附近就提交整份顶点给上层开表单。
+   * 拖拽中的点位（NPC / 传送点 / 复活点）：位置是 Tiled 口径，`moved` 用来区分「点击」与「拖动」。
+   * `subject` 为 null = 在空白处按下放一个新点（复活点 / NPC）；点位拖动一律带 subject。
    */
-  const [polyDraft, setPolyDraft] = useState<DrawPoint[] | null>(null);
-  /** 点绘时跟着光标的预览点（拖住不放时的预览线终点） */
-  const [polyCursor, setPolyCursor] = useState<DrawPoint | null>(null);
-  /** 拖动中的已有顶点（collision 模式）：松手提交，位置实时跟手 */
-  const [vertexDrag, setVertexDrag] = useState<{ box: MapCollision; index: number; at: DrawPoint; moved: boolean } | null>(
-    null,
-  );
+  const [drag, setDrag] = useState<{
+    subject:
+      | { kind: "npc"; npc: MapNpc }
+      | { kind: "teleport"; teleport: MapTeleport }
+      | { kind: "land"; teleport: MapTeleport }
+      | null;
+    from: DrawPoint;
+    at: DrawPoint;
+    moved: boolean;
+  } | null>(null);
+  /**
+   * 刷格子进行中（collision 模式）：两个角（Tiled 口径）+ 是否擦除
+   *
+   * 与 `draft`（刷怪区拖框）分开存：那个是「松手开表单」的语义，这个是「松手直接涂」，
+   * 而且要多带一个 `erase`（右键 / Alt 按下时为 true）。
+   */
+  const [gridDraft, setGridDraft] = useState<{ from: DrawPoint; at: DrawPoint; erase: boolean } | null>(null);
   /**
    * 拖动中的已有刷怪区（spawn 模式）：整块平移，松手提交新中心；`moved` 区分点击与拖动
    * （点击 = 打开编辑表单，与 NPC 点位同口径）。
@@ -256,10 +292,72 @@ export function MapCanvas({
   const ratio = detail.height > 0 ? detail.width / detail.height : 1;
   const dotRadius = Math.max(8, detail.width * DOT_RADIUS_RATIO);
   const labelSize = Math.max(20, detail.width * LABEL_RATIO);
-  /** 点第一个点闭合的命中半径（随图宽走，见 CLOSE_HIT_RADIUS_RATIO） */
-  const closeRadius = Math.max(8, detail.width * CLOSE_HIT_RADIUS_RATIO);
-  const collisionBoxes = detail.collisions;
+  /** 格子规格（collision 模式刷格用；与 maps 表的 tile 尺寸同源） */
+  const gridSpec = useMemo(
+    () => ({
+      cols: detail.cols,
+      rows: detail.rows,
+      // 兜底 1：tile 尺寸为 0 时后面全是除零（Infinity 索引 → 满图乱涂），宁可一格当整图
+      tileW: Math.max(1, detail.tileWidth),
+      tileH: Math.max(1, detail.tileHeight),
+    }),
+    [detail.cols, detail.rows, detail.tileWidth, detail.tileHeight],
+  );
   const editing = mode !== "view";
+
+  /**
+   * 碰撞格子 → 一条合并 path
+   *
+   * 几千个 `<rect>` 会让 SVG 卡住（每格一个节点），合并成单条 path 后 DOM 只有 1 个节点；
+   * 再按视口裁掉画不到的格子（放大到局部时能省掉 90% 的子路径）。
+   * 用 `M x y h w v h h -w Z` 画每格 —— 不走描边，纯填充。
+   */
+  const collisionPath = useMemo(() => {
+    if (!collisionCells || collisionCells.size === 0) return "";
+    const { tileW, tileH } = gridSpec;
+    const left = view.x;
+    const top = view.y;
+    const right = view.x + view.w;
+    const bottom = view.y + view.h;
+    const parts: string[] = [];
+    for (const key of collisionCells) {
+      const { c, r } = parseCell(key);
+      const x = c * tileW;
+      const y = r * tileH;
+      if (x + tileW < left || x > right || y + tileH < top || y > bottom) continue;
+      parts.push(`M${x} ${y}h${tileW}v${tileH}h${-tileW}Z`);
+      if (parts.length > 6000) break; // 兜底：极端数据也不该把标签页拖死
+    }
+    return parts.join("");
+  }, [collisionCells, gridSpec, view]);
+
+  /**
+   * 网格线（仅碰撞模式）
+   *
+   * 视野里格子密度过高时（全图 300 多列）线会糊成一片灰，反而看不清刷了什么 ——
+   * 超过 `GRID_MAX_COLS` 列就不画线，只留涂色格子。
+   */
+  const gridLines = useMemo(() => {
+    if (mode !== "collision") return "";
+    const { tileW, tileH } = gridSpec;
+    const cols = view.w / tileW;
+    const rows = view.h / tileH;
+    if (cols > GRID_MAX_COLS || rows > GRID_MAX_COLS) return "";
+    const parts: string[] = [];
+    const c0 = Math.floor(view.x / tileW);
+    const c1 = Math.ceil((view.x + view.w) / tileW);
+    const r0 = Math.floor(view.y / tileH);
+    const r1 = Math.ceil((view.y + view.h) / tileH);
+    for (let c = c0; c <= c1; c += 1) {
+      const x = c * tileW;
+      parts.push(`M${x} ${view.y}V${view.y + view.h}`);
+    }
+    for (let r = r0; r <= r1; r += 1) {
+      const y = r * tileH;
+      parts.push(`M${view.x} ${y}H${view.x + view.w}`);
+    }
+    return parts.join("");
+  }, [mode, gridSpec, view]);
 
   /**
    * 屏幕坐标 → viewBox 坐标
@@ -332,9 +430,7 @@ export function MapCanvas({
       if (event.key !== "Escape") return;
       setDraft(null);
       setDrag(null);
-      setPolyDraft(null);
-      setPolyCursor(null);
-      setVertexDrag(null);
+      setGridDraft(null);
       setAreaDrag(null);
       setResizeDrag(null);
       setPan(null);
@@ -348,9 +444,7 @@ export function MapCanvas({
     if (!editing) {
       setDraft(null);
       setDrag(null);
-      setPolyDraft(null);
-      setPolyCursor(null);
-      setVertexDrag(null);
+      setGridDraft(null);
       setAreaDrag(null);
       setResizeDrag(null);
       setPan(null);
@@ -358,15 +452,29 @@ export function MapCanvas({
   }, [editing]);
 
   const draftBox = draft ? normalizeBox(draft) : null;
+  /** 正在拖的格子片（collision 模式）：像素框，松手即提交（不写字，见渲染处 #1579） */
+  const gridPreview = gridDraft
+    ? (() => {
+        const rect = rectBetween(gridDraft.from, gridDraft.at, gridSpec);
+        return {
+          x: rect.c0 * gridSpec.tileW,
+          y: rect.r0 * gridSpec.tileH,
+          w: (rect.c1 - rect.c0 + 1) * gridSpec.tileW,
+          h: (rect.r1 - rect.r0 + 1) * gridSpec.tileH,
+          erase: gridDraft.erase,
+        };
+      })()
+    : null;
 
   /**
    * 空白处按下（垫底透明矩形）
    *
-   * 编辑模式各有含义：画刷怪区 / 点绘碰撞多边形 / 放 NPC / 设复活点。画框与顶点拖拽
+   * 编辑模式各有含义：画刷怪区 / 刷碰撞格子 / 放 NPC / 设复活点。拖框与拖拽
    * 都把指针捕获到 `svg` 上 —— 之后 move / up 统一由 `svg` 收，拖到图外也不会丢事件。
    */
   const onBackgroundDown = (event: React.PointerEvent<SVGRectElement>) => {
-    if (event.button !== 0) return;
+    // 碰撞模式认右键（= 擦除），其余模式只认左键
+    if (event.button !== 0 && !(mode === "collision" && event.button === 2)) return;
     // 放大后的查看模式：拖空白 = 平移视野（编辑模式的按下已被绘制语义占用，不平移）
     if (!editing && zoom > 1) {
       event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
@@ -381,36 +489,41 @@ export function MapCanvas({
       return;
     }
     if (mode === "collision") {
+      // 左键 = 涂、右键（或按住 Alt）= 擦。按下就开始拖框，松手才提交（Esc 能取消）
       event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-      // 用户口径：**连续点击多个点，最后点击第一个点完成封闭** —— 点够 3 个后
-      // 第一个点亮起来，点到它附近就整份提交（换算成世界坐标归上层）
-      if (polyDraft && polyDraft.length >= 3 && Math.hypot(point.x - polyDraft[0].x, point.y - polyDraft[0].y) <= closeRadius) {
-        onDrawCollisionPolygon?.(polyDraft);
-        setPolyDraft(null);
-        setPolyCursor(null);
-        return;
-      }
-      setPolyDraft([...(polyDraft ?? []), point]);
-      setPolyCursor(point);
+      setGridDraft({ from: point, at: point, erase: event.button === 2 || event.altKey });
+      return;
+    }
+    if (mode === "teleport") {
+      // 传送点不做「拖到一半」：点一下就交给上层开表单（坐标在表单里能直接改，比拖更准）
+      onPlaceTeleport?.(point);
       return;
     }
     // 点位模式：按下即落点（松手才提交，见 onPointerUp —— 这样 Esc 还有机会取消）
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-    setDrag({ npc: null, from: point, at: point, moved: true });
+    setDrag({ subject: null, from: point, at: point, moved: true });
   };
 
-  /** 拖动一个已有的点位（NPC / 复活点） */
-  const startDragPoint = (event: React.PointerEvent<SVGElement>, npc: MapNpc | null, at: DrawPoint) => {
-    if (mode !== (npc ? "npc" : "revive") || event.button !== 0) return;
+  /**
+   * 拖动一个已有的点位（NPC / 传送点 / 进门站位 / 复活点）
+   *
+   * 四种点位走同一条路径，只有「哪个模式下能动」不同：NPC 在 `npc` 模式、传送点与它的
+   * 进门站位都在 `teleport` 模式（站位是门的一部分，拆到别的模式只会让人找不到）、
+   * 复活点在 `revive` 模式（复活点没有实体行，subject 恒为 null）。
+   */
+  const startDragPoint = (
+    event: React.PointerEvent<SVGElement>,
+    subject:
+      | { kind: "npc"; npc: MapNpc }
+      | { kind: "teleport"; teleport: MapTeleport }
+      | { kind: "land"; teleport: MapTeleport }
+      | null,
+    at: DrawPoint,
+  ) => {
+    const wanted = subject ? (subject.kind === "npc" ? "npc" : "teleport") : "revive";
+    if (mode !== wanted || event.button !== 0) return;
     event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-    setDrag({ npc, from: at, at, moved: false });
-  };
-
-  /** 拖动一个已有的碰撞顶点（collision 模式；松手整份提交，见 releasePointer） */
-  const startVertexDrag = (event: React.PointerEvent<SVGCircleElement>, box: MapCollision, index: number, at: DrawPoint) => {
-    if (mode !== "collision" || event.button !== 0) return;
-    event.currentTarget.ownerSVGElement?.setPointerCapture(event.pointerId);
-    setVertexDrag({ box, index, at, moved: false });
+    setDrag({ subject, from: at, at, moved: false });
   };
 
   /** 拖动一个已有的刷怪区（spawn 模式）：整块平移；松手见 releasePointer */
@@ -442,10 +555,8 @@ export function MapCanvas({
       }
       return;
     }
-    if (vertexDrag) {
-      const point = pointOf(event);
-      const moved = vertexDrag.moved || Math.hypot(point.x - vertexDrag.at.x, point.y - vertexDrag.at.y) > dotRadius * 0.3;
-      setVertexDrag({ ...vertexDrag, at: point, moved });
+    if (gridDraft) {
+      setGridDraft({ ...gridDraft, at: pointOf(event) });
       return;
     }
     if (areaDrag) {
@@ -458,10 +569,6 @@ export function MapCanvas({
       const point = pointOf(event);
       const moved = resizeDrag.moved || Math.hypot(point.x - resizeDrag.at.x, point.y - resizeDrag.at.y) > dotRadius * 0.3;
       setResizeDrag({ ...resizeDrag, at: point, moved });
-      return;
-    }
-    if (polyDraft) {
-      setPolyCursor(pointOf(event));
       return;
     }
     if (draft) {
@@ -482,11 +589,12 @@ export function MapCanvas({
       return;
     }
     const point = pointOf(event);
-    if (vertexDrag) {
-      const { box, index, moved } = vertexDrag;
-      setVertexDrag(null);
-      // 确实拖动了才提交：点一下顶点不该把它挪走
-      if (moved) onMoveCollisionVertex?.(box, index, point);
+    if (gridDraft) {
+      // 松手把「起止两点覆盖的格子」整片交给上层：涂 / 擦都走这一条
+      const rect = rectBetween(gridDraft.from, point, gridSpec);
+      const erase = gridDraft.erase;
+      setGridDraft(null);
+      onPaintCollision?.(rect, erase);
       return;
     }
     if (areaDrag) {
@@ -516,54 +624,67 @@ export function MapCanvas({
       return;
     }
     if (!drag) return;
-    const { npc, moved } = drag;
+    const { subject, moved } = drag;
     setDrag(null);
 
     // 没拖动 = 点击：打开编辑弹窗（点位模式下也能「点开看看是谁」）
     if (!moved) {
-      if (npc) onPickNpc(npc);
+      if (subject?.kind === "npc") onPickNpc(subject.npc);
+      else if (subject?.kind === "teleport") onPickTeleport?.(subject.teleport);
       else if (detail.revivePoint) onPickRevive?.(detail.revivePoint);
       return;
     }
 
+    // 进门站位（#1587）：拖的是门的位置之外的一个点，只提交 landX / landY
+    if (subject?.kind === "land") {
+      onMoveTeleportLand?.(subject.teleport, point);
+      return;
+    }
+
     if (mode === "npc") {
-      if (npc) onMoveNpc?.(npc, point);
+      if (subject?.kind === "npc") onMoveNpc?.(subject.npc, point);
       else onPlaceNpc?.(point);
+      return;
+    }
+    // 传送点：空白处按下在 onBackgroundDown 里已直接开表单，这里只处理「拖动已有的门」
+    if (mode === "teleport") {
+      if (subject?.kind === "teleport") onMoveTeleport?.(subject.teleport, point);
       return;
     }
     if (mode === "revive") onPlaceRevive?.(point);
   };
 
-  /** 右键 = 撤销上一个顶点（点绘进行中）：不拦浏览器的右键菜单会让这个动作变成「刷新页面」 */
+  /**
+   * 右键：碰撞模式下已经用作「擦除」（见 `onBackgroundDown`），这里只负责拦掉浏览器菜单；
+   * 其余模式没有右键语义，也一律拦掉 —— 编辑时按右键弹出「刷新页面」最伤。
+   */
   const onCanvasContextMenu = (event: React.MouseEvent<SVGSVGElement>) => {
     event.preventDefault();
-    if (!polyDraft) return;
-    if (polyDraft.length <= 1) setPolyDraft(null);
-    else setPolyDraft(polyDraft.slice(0, -1));
   };
 
   const dragging = drag?.moved ? drag : null;
   /** 复活点：库里的世界坐标 → Tiled 口径；拖动中就画在手下的位置 */
   const reviveOrigin = detail.revivePoint ? tiledPointOf(detail.revivePoint) : null;
-  const reviveAt = reviveOrigin ? (dragging && !dragging.npc ? dragging.at : reviveOrigin) : null;
+  const reviveAt = reviveOrigin ? (dragging && !dragging.subject ? dragging.at : reviveOrigin) : null;
 
   return (
     <div
-      className="relative mx-auto w-full overflow-hidden rounded-xl border border-line bg-surface-0"
-      // 限高而不是限宽：11 张图都是正方形，宽度顶到 62vh 时高度也就 62vh ——
-      // 一屏能同时看到「配置改了什么」和「地图变成什么样」，不被一张大图挤走。
-      // 放大镜里传 100%（那里只有一个目的：把标签看大）
+      // `select-none`（#1579）：画布上的一切拖动都是「画」，不是选字。缺了它，桌面 Chrome
+      // 按下就发 `selectstart` 进文本选择（I 型光标 + 选区高亮），手感跟「拖不动」一样。
+      className="relative mx-auto w-full select-none overflow-hidden rounded-xl border border-line bg-surface-0"
+      // 宽度占满容器（#1464）：图是正方形、宽度即高度 —— 画布大一点，拖框 / 点绘
+      // 的可视面积就大一点；放大弹窗传 min(100%, 72vh)，那里按视口高度限。
       style={{ aspectRatio: `${ratio}`, maxWidth }}
     >
       {imageFailed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 text-[11px] text-ink-6">
-          <span>预览图加载失败（map/{detail.id}/preview.jpg）</span>
+          <span>预览图加载失败（{mapPreviewDir(detail.src)}/preview.jpg）</span>
           <span>叠加层照常显示，可以对着坐标核位置</span>
         </div>
       ) : (
         <img
           alt={`${detail.label} 预览`}
-          src={gameResUrl(mapPreview(detail.id), "jpg")}
+          src={gameResUrl(mapPreview(detail.src), "jpg")}
           onError={() => setImageFailed(true)}
           className="absolute inset-0 h-full w-full object-contain"
           style={{
@@ -594,7 +715,7 @@ export function MapCanvas({
         onPointerCancel={() => {
           setDraft(null);
           setDrag(null);
-          setPolyCursor(null);
+          setGridDraft(null);
           setPan(null);
           setAreaDrag(null);
           setResizeDrag(null);
@@ -610,82 +731,33 @@ export function MapCanvas({
           onPointerDown={onBackgroundDown}
         />
 
-        {/* 碰撞多边形（服务端 map_collisions）：垫在最底层，只给轮廓 —— 填充会糊住底图，
-            反而看不出刷怪区压在什么地形上。查看模式下点开可改；collision 模式下顶点可拖、
-            边可双击插点、顶点可双击删除（多边形本体不接事件，防拖顶点时误开表单） */}
-        {visible.collision &&
-          collisionBoxes.map((box) => {
-            const tiled = tiledPointsOf(box);
-            const active = box.id === selectedCollisionId;
-            const draggingVertex = vertexDrag?.box.id === box.id ? vertexDrag : null;
-            // 拖动中的顶点实时跟手：只动被抓住的那一个，其余照旧
-            const shown = draggingVertex ? tiled.map((p, i) => (i === draggingVertex.index ? draggingVertex.at : p)) : tiled;
-            const strokeColor = box.fullyOutside ? COLOR.outside : COLOR.collision;
-            return (
-              <g key={`collision-${box.id}`}>
-                <polygon
-                  points={shown.map((p) => `${p.x},${p.y}`).join(" ")}
-                  fill={COLOR.collision}
-                  fillOpacity={active ? 0.3 : 0.16}
-                  stroke={strokeColor}
-                  strokeOpacity={0.65}
-                  strokeWidth={active ? 2.5 : 1}
-                  strokeDasharray={box.fullyOutside ? `${labelSize * 0.3} ${labelSize * 0.2}` : undefined}
-                  vectorEffect="non-scaling-stroke"
-                  className={mode === "view" ? "cursor-pointer" : undefined}
-                  pointerEvents={editing ? "none" : undefined}
-                  onClick={() => onPickCollision?.(box)}
-                >
-                  <title>{`碰撞多边形 #${box.id}\n${box.points.length} 个顶点${box.fullyOutside ? "\n⚠ 整块落在地图外，画面上看不到它（四面围墙允许超出，但这种是数据错误）" : ""}`}</title>
-                </polygon>
-                {mode === "collision" ? (
-                  <>
-                    {/* 边命中层（透明粗线）：双击在边上插一个顶点 */}
-                    {tiled.map((p, i) => {
-                      const q = tiled[(i + 1) % tiled.length];
-                      return (
-                        <line
-                          key={`edge-${box.id}-${i}`}
-                          x1={p.x}
-                          y1={p.y}
-                          x2={q.x}
-                          y2={q.y}
-                          stroke="transparent"
-                          strokeWidth={Math.max(dotRadius, labelSize)}
-                          pointerEvents="stroke"
-                          style={{ cursor: "copy" }}
-                          onDoubleClick={() => onInsertCollisionVertex?.(box, i)}
-                        >
-                          <title>{`边 ${i + 1}→${(i + 1) % tiled.length + 1}（双击在中点插一个顶点）`}</title>
-                        </line>
-                      );
-                    })}
-                    {/* 顶点手柄：拖动挪位置，双击删除（≤3 点时禁删 —— 封闭保底） */}
-                    {tiled.map((p, i) => (
-                      <circle
-                        key={`vertex-${box.id}-${i}`}
-                        cx={shown[i].x}
-                        cy={shown[i].y}
-                        r={dotRadius * 0.6}
-                        fill={COLOR.collision}
-                        fillOpacity={0.9}
-                        stroke="var(--color-surface-0)"
-                        strokeWidth={1.5}
-                        vectorEffect="non-scaling-stroke"
-                        className="cursor-move"
-                        onPointerDown={(event) => startVertexDrag(event, box, i, p)}
-                        onDoubleClick={() => {
-                          if (tiled.length > 3) onDeleteCollisionVertex?.(box, i);
-                        }}
-                      >
-                        <title>{`顶点 ${i + 1} (${box.points[i][0]}, ${box.points[i][1]})\n拖动挪位置${tiled.length > 3 ? " · 双击删除" : "（保底 3 点，不可删）"}`}</title>
-                      </circle>
-                    ))}
-                  </>
-                ) : null}
-              </g>
-            );
-          })}
+        {/* 碰撞格子（#1570）：库里的多边形在这里按 tile 栅格化后显示。垫在最底层、半透明
+            填充 —— 一图六档并排比对定下的 0.56 / 0.38（#1574）：0.56 是「障碍一眼可辨、
+            地形还看得清」的边界，再往上底图就压死了；查看模式留 0.38，比原来明显、
+            又不至于把整张图染红。 */}
+        {visible.collision && collisionPath ? (
+          <path
+            d={collisionPath}
+            fill={COLOR.collision}
+            fillOpacity={mode === "collision" ? 0.56 : 0.38}
+            stroke="none"
+            pointerEvents="none"
+          />
+        ) : null}
+
+        {/* 网格线：只在碰撞模式画（别的模式没有格子语义，画出来只是干扰），
+            视野内列数过多时 `gridLines` 自己返回空串 */}
+        {visible.collision && gridLines ? (
+          <path
+            d={gridLines}
+            fill="none"
+            stroke="var(--color-line)"
+            strokeOpacity={0.6}
+            strokeWidth={1}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
+          />
+        ) : null}
 
         {/* 服务端刷怪区（实）：查看模式 click 打开编辑弹窗；spawn 模式拖区体 = 挪位置、
             拖四角手柄 = 改尺寸（松手提交，见 startAreaDrag / startResizeDrag）。
@@ -860,7 +932,7 @@ export function MapCanvas({
         {visible.npc &&
           detail.npcPoints.map((point) => {
             const origin = tiledPointOf(point);
-            const moving = dragging?.npc?.id === point.id;
+            const moving = dragging?.subject?.kind === "npc" && dragging.subject.npc.id === point.id;
             const at = moving ? dragging!.at : origin;
             return (
               <PointDot
@@ -874,10 +946,80 @@ export function MapCanvas({
                 inBounds={point.inBounds}
                 draggable={mode === "npc"}
                 openOnClick={mode === "view"}
-                onPointerDown={(event) => startDragPoint(event, point, origin)}
+                onPointerDown={(event) => startDragPoint(event, { kind: "npc", npc: point }, origin)}
                 onOpen={() => onPickNpc(point)}
                 title={`NPC「${point.npcLabel}」(#${point.id} npcId=${point.npcId})\n世界坐标 (${point.cx}, ${point.cy})${point.inBounds ? "" : "\n⚠ 越出地图边界，图上看不到这个点"}`}
               />
+            );
+          })}
+
+        {/* 传送点（服务端 map_teleports，#1472）：点 = 打开编辑；`teleport` 模式下拖动 = 松手即保存（#1535，与 NPC 同口径）
+            #1587 起每扇门还带一个「进门站位」小圈（别的图传到这扇门时玩家站这），
+            `teleport` 模式下单独可拖 —— 它就是对面那张图「出这张图」的落点 */}
+        {visible.teleport &&
+          detail.teleports.map((row) => {
+            const origin = tiledPointOf({ cx: row.x, cy: row.y });
+            const moving = dragging?.subject?.kind === "teleport" && dragging.subject.teleport.id === row.id;
+            const at = moving ? dragging!.at : origin;
+            const standOrigin = tiledPointOf({ cx: row.landX, cy: row.landY });
+            const standMoving = dragging?.subject?.kind === "land" && dragging.subject.teleport.id === row.id;
+            const standAt = standMoving ? dragging!.at : standOrigin;
+            return (
+              <g key={`teleport-${row.id}`}>
+                <PointDot
+                  cx={at.x}
+                  cy={at.y}
+                  color={mode === "teleport" && row.id === selectedTeleportId ? COLOR.teleportActive : COLOR.teleport}
+                  radius={dotRadius}
+                  label={row.label}
+                  labelSize={labelSize}
+                  inBounds={row.inBounds}
+                  draggable={mode === "teleport"}
+                  openOnClick={mode === "view" || mode === "teleport"}
+                  onPointerDown={(event) => startDragPoint(event, { kind: "teleport", teleport: row }, origin)}
+                  onOpen={() => onPickTeleport?.(row)}
+                  title={
+                    `传送点「${row.label}」(#${row.id} · 模板 ${row.teleportId})\n` +
+                    `世界坐标 (${row.x}, ${row.y}) → 地图 ${row.toMapId} 落点 (${row.toX}, ${row.toY})` +
+                    (row.inBounds ? "" : "\n⚠ 越出地图边界，图上看不到这个入口")
+                  }
+                />
+                {mode === "teleport" ? (
+                  <g>
+                    <line
+                      x1={at.x}
+                      y1={at.y}
+                      x2={standAt.x}
+                      y2={standAt.y}
+                      stroke={row.standInBounds ? COLOR.land : COLOR.outside}
+                      strokeWidth={1.5}
+                      strokeDasharray={`${labelSize * 0.4} ${labelSize * 0.3}`}
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="none"
+                    />
+                    <circle
+                      cx={standAt.x}
+                      cy={standAt.y}
+                      r={dotRadius * 0.55}
+                      fill="var(--color-surface-0)"
+                      fillOpacity={0.5}
+                      stroke={row.standInBounds ? COLOR.land : COLOR.outside}
+                      strokeWidth={2}
+                      strokeDasharray={row.standInBounds ? undefined : `${labelSize * 0.25} ${labelSize * 0.2}`}
+                      vectorEffect="non-scaling-stroke"
+                      pointerEvents="auto"
+                      className="cursor-grab"
+                      onPointerDown={(event) => startDragPoint(event, { kind: "land", teleport: row }, standOrigin)}
+                    >
+                      <title>
+                        {`进门站位「${row.label}」\n别的图传到这扇门时玩家站在 (${row.landX}, ${row.landY})；` +
+                          `对面那张图「通向本图」的门落地就落在这里\n拖动可改` +
+                          (row.standInBounds ? "" : "\n⚠ 越出地图边界，客户端会把它夹回图内")}
+                      </title>
+                    </circle>
+                  </g>
+                ) : null}
+              </g>
             );
           })}
 
@@ -896,72 +1038,25 @@ export function MapCanvas({
           />
         ) : null}
 
-        {/* 点绘预览（collision 模式）：已点顶点连成折线 + 光标预览线。
-            点够 3 个后第一个点亮成「可闭合」的圈 —— 点它附近就封闭（用户口径） */}
-        {polyDraft && polyDraft.length > 0 ? (
+        {/* 刷格子预览（collision 模式）：涂 = 火色实线框，擦 = 虚线框 + 浅色挖空。
+            涂的预览填 0.45（正式落地是 0.56）：差太多会「拖的时候淡、松手变深」，看着像没生效。
+            **不写字**（#1579）：原来在框中心打一行「涂挡 N 格」，它正好跟着光标走 —— 桌面 Chrome
+            按下就会出现 `selectstart`，指针一路压着这行 SVG text，手感变成「拖不动」。
+            格数在松手后的工具栏「已涂 N 格」里看，拖的过程中不需要知道。 */}
+        {gridPreview ? (
           <g pointerEvents="none">
-            <polyline
-              points={polyDraft.map((p) => `${p.x},${p.y}`).join(" ")}
-              fill="none"
-              stroke={COLOR.collision}
+            <rect
+              x={gridPreview.x}
+              y={gridPreview.y}
+              width={gridPreview.w}
+              height={gridPreview.h}
+              fill={gridPreview.erase ? "var(--color-surface-0)" : COLOR.collision}
+              fillOpacity={gridPreview.erase ? 0.34 : 0.45}
+              stroke={gridPreview.erase ? "var(--color-ink-4)" : COLOR.collision}
               strokeWidth={2}
+              strokeDasharray={`${labelSize * 0.35} ${labelSize * 0.25}`}
               vectorEffect="non-scaling-stroke"
             />
-            {polyCursor && mode === "collision" ? (
-              <line
-                x1={polyDraft[polyDraft.length - 1].x}
-                y1={polyDraft[polyDraft.length - 1].y}
-                x2={polyCursor.x}
-                y2={polyCursor.y}
-                stroke={COLOR.collision}
-                strokeOpacity={0.5}
-                strokeWidth={1.5}
-                strokeDasharray={`${labelSize * 0.35} ${labelSize * 0.25}`}
-                vectorEffect="non-scaling-stroke"
-              />
-            ) : null}
-            {polyDraft.map((p, i) => (
-              <circle key={`poly-draft-${i}`} cx={p.x} cy={p.y} r={dotRadius * 0.5} fill={COLOR.collision} />
-            ))}
-            {polyDraft.length >= 3 ? (
-              <>
-                <circle
-                  cx={polyDraft[0].x}
-                  cy={polyDraft[0].y}
-                  r={closeRadius}
-                  fill={COLOR.collision}
-                  fillOpacity={0.25}
-                  stroke={COLOR.collision}
-                  strokeWidth={2}
-                  vectorEffect="non-scaling-stroke"
-                />
-                <text
-                  x={polyDraft[0].x}
-                  y={polyDraft[0].y - closeRadius - labelSize * 0.4}
-                  textAnchor="middle"
-                  fontSize={labelSize}
-                  fill="var(--color-ink-1)"
-                  stroke="var(--color-surface-0)"
-                  strokeWidth={labelSize / 22}
-                  paintOrder="stroke"
-                >
-                  {`点这里闭合（已 ${polyDraft.length} 点）`}
-                </text>
-              </>
-            ) : (
-              <text
-                x={polyDraft[0].x}
-                y={polyDraft[0].y - labelSize * 0.8}
-                textAnchor="middle"
-                fontSize={labelSize * 0.9}
-                fill="var(--color-ink-1)"
-                stroke="var(--color-surface-0)"
-                strokeWidth={labelSize / 22}
-                paintOrder="stroke"
-              >
-                {`再点 ${3 - polyDraft.length} 个点开始成面（右键撤销 · Esc 取消）`}
-              </text>
-            )}
           </g>
         ) : null}
 
@@ -1038,8 +1133,9 @@ const MODE_HINT: Record<CanvasMode, { text: string; color: string } | null> = {
   spawn: { text: "拖出矩形 = 新建 · 拖已有区 = 挪位置 · 拖四角手柄 = 改尺寸 · 点已有区 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   npc: { text: "点空白 = 放一个 NPC（再选是谁）· 拖已有点 = 挪位置 · Esc 取消", color: "var(--color-jade-hi)" },
   revive: { text: "点哪里 = 复活点就设在哪里 · 拖动已有点 = 挪位置 · Esc 取消", color: "var(--color-warn-hi)" },
+  teleport: { text: "点空白 = 放一处传送点（再选模板与去向）· 拖大圈 = 挪门 · 拖虚线连着的小圈 = 挪进门站位（对面图的落点）· 点标记 = 打开表单 · Esc 取消", color: "var(--color-gold-hi)" },
   collision: {
-    text: "连续点击加顶点 · 点第一个点（≥3 点）封闭 · 拖顶点挪位 · 双击边插点 / 双击顶点删点 · 右键撤销 · Esc 取消",
+    text: "拖框 = 涂一片格子 · 单击 = 涂一格 · 右键拖 = 擦除 · 松手即生效（点「保存改动」才入库）· Esc 取消",
     color: "var(--color-ember-hi)",
   },
 };
@@ -1161,20 +1257,6 @@ export function tiledPointOf(point: { cx: number; cy: number }): DrawPoint {
 /** Tiled 口径的点 → 提交给服务端的世界坐标（`cx = x`、`cy = -y`） */
 export function worldPointOf(point: DrawPoint): { cx: number; cy: number } {
   return { cx: round2(point.x), cy: round2(-point.y) };
-}
-
-/**
- * 世界坐标的碰撞多边形 → Tiled 口径的顶点序列（#1190）
- *
- * 与点的换算同一条式子（`y = -y`），只是成批做：画布渲染与顶点拖拽都吃这份。
- */
-export function tiledPointsOf(box: { points: Array<readonly number[]> }): DrawPoint[] {
-  return box.points.map((p) => ({ x: p[0], y: -p[1] }));
-}
-
-/** Tiled 口径的顶点序列 → 提交给服务端的世界坐标 `[[x,y],...]`（#1190） */
-export function worldPointsOf(points: DrawPoint[]): Array<[number, number]> {
-  return points.map((p) => [round2(p.x), round2(-p.y)]);
 }
 
 /** 与画布像素对齐到两位小数：拖出来的 1234.5678 进库没有意义，也让 e2e 能直接对数字 */

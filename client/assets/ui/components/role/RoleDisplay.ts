@@ -1,11 +1,11 @@
-import { BoxCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, UITransform, Vec2, Vec3 } from "cc";
+import { CircleCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, UITransform, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
 import { actionFinishTimeoutMarginSeconds } from "../../../configs/animation";
-import { roleBody, roleRigid } from "../../../configs/role";
+import { PHYSICS_PTM_RATIO, roleBody, roleRigid } from "../../../configs/role";
 import { SkillContextInput } from "../../../types/skill";
-import { ROLE_RUN_SPEED, ROLE_WALK_SPEED } from "../../../configs/role";
+import { autoBattle } from "../../../configs/autoBattle";
 import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
@@ -145,14 +145,14 @@ export default class RoleDisplay extends Node {
     this.addChild(this.head);
   }
 
-  /** 增加碰撞 */
+  /** 增加碰撞（#1583：圆，形状理由见 `roleBody` 的注释） */
   private addRigid() {
     const rigidBody = this.addComponent(RigidBody2D);
     rigidBody.gravityScale = roleRigid.gravityScale;
     rigidBody.fixedRotation = roleRigid.fixedRotation;
-    const boxCollider = this.addComponent(BoxCollider2D);
-    boxCollider.size = roleBody.colliderSize;
-    boxCollider.offset = roleBody.colliderOffset;
+    const collider = this.addComponent(CircleCollider2D);
+    collider.radius = roleBody.colliderRadius;
+    collider.offset = roleBody.colliderOffset;
     // 碰撞范围显示（调试用，全部碰撞体共用一套开关；角色自身用另一种配色区分于静态障碍）
     GameUiHelper.showColliderRange(this as Node, this.role.name, "role");
   }
@@ -235,6 +235,8 @@ export default class RoleDisplay extends Node {
     // 选中状态只由鼠标点击改变（点击怪物选中、点击其他位置取消），移动不影响；
     // 但目标本身消失（死亡/移除）时必须同步取消，避免残留无效引用
     if (this.target && this.isTargetGone(this.target)) this.setTarget(null);
+    // 步进推进（鼠标点一下走一步，见 RolePointerInput.tick）
+    this.pointerInput?.tick();
     this.updateWorldPosition();
   }
 
@@ -278,21 +280,27 @@ export default class RoleDisplay extends Node {
     }
     // 玩家操控优先（键盘 > 鼠标按下，随时接管），没有玩家输入时才走自动战斗写入的自动移动方向
     const intent = this.getMoveIntent();
-    let speed: number;
+    // 走 / 跑两档速度是**像素/秒**（运营可配，#1564），刚体要的是物理单位（米/秒）
+    let speedPx: number;
     let moveVector: Vec2;
     if (intent) {
-      speed = intent.run ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
+      speedPx = intent.run ? autoBattle.runSpeed : autoBattle.walkSpeed;
       moveVector = intent.vector;
     } else if (this.autoMove && this.autoMove.lengthSqr() > 0) {
-      speed = this.autoRun ? ROLE_RUN_SPEED : ROLE_WALK_SPEED;
+      speedPx = this.autoRun ? autoBattle.runSpeed : autoBattle.walkSpeed;
       moveVector = this.autoMove;
     } else {
       // 直接赋值速度清零，解决漂移
       rigidBody.linearVelocity = Vec2.ZERO;
       return;
     }
-    // 位移前先做阻挡预测：撞上怪物只取消这一步（怪物不会因此被推动，角色也不会被怪物挤开）
-    const velocity = new Vec2(moveVector.x * speed, moveVector.y * speed);
+    // 位移前先做阻挡预测：撞上怪物只取消这一步（怪物不会因此被推动，角色也不会被怪物挤开）。
+    // 传的是物理单位（÷ PTM，与 #1564 之前传 2 / 4 完全一致）：MoveBlocking 内部把速度
+    // 乘 deltaTime 当像素用，两边口径本来就不一致，改它会让「贴怪停步」的位置整体前移 —— 不在本次范围
+    const velocity = new Vec2(
+      (moveVector.x * speedPx) / PHYSICS_PTM_RATIO,
+      (moveVector.y * speedPx) / PHYSICS_PTM_RATIO,
+    );
     rigidBody.linearVelocity = resolveBlockedVelocity(this as Node, velocity, MonsterManager.getBlockingRects());
     LayerManager.move(this.getWorldPosition());
   }
@@ -301,6 +309,19 @@ export default class RoleDisplay extends Node {
   setWorldPositionByTransfer(worldPosition: Vec3) {
     this.setWorldPosition(worldPosition);
     LayerManager.move(this.getWorldPosition());
+  }
+
+  /**
+   * 到步吸附（#1334）：把角色精确钉在当前步的格心上
+   *
+   * 调用时机是「距路点 ≤ 一帧步长」—— 位移量最大 4px，肉眼无感，但格与格之间
+   * 不会因刚体速度的余量越走越歪。必须同步清刚体速度：不清的话这一帧的
+   * 残余速度会把人往老方向再带一段，吸附就白做了。
+   */
+  snapToWorldPosition(x: number, y: number): void {
+    if (!isValid(this)) return;
+    this.stopRigidBody();
+    this.setWorldPositionByTransfer(new Vec3(x, y, this.getWorldPosition().z));
   }
 
   /**
@@ -390,19 +411,21 @@ export default class RoleDisplay extends Node {
   }
 
   /**
-   * 战魂外显（由战魂弹窗勾选开关与升级后、以及进图时调用）
-   * 按角色数据 role.soulShow 重建右上角的战魂动画节点：
-   * 勾选且已激活战魂（soulOfWar > 0）时挂载，否则摘除；挂载的节点随主角移动（作为子节点跟随）
+   * 战魂外显（由元神总览佩戴后、升级后、以及进图时调用）
+   * 按角色数据 role.soulWorn 重建右上角的战魂动画节点（#1406 双槽位：外显读**佩戴槽**，
+   * 不再读旧的 soulShow 勾选 —— 佩戴槽归服务端 `growth-wear` 接口，0 = 不佩戴隐藏灵体）：
+   * 佩戴且该档在配置表里时挂载，否则摘除；挂载的节点随主角移动（作为子节点跟随）
    * 注意：StorageManager 每次读取都是新 JSON.parse 出来的对象（见 getRoles），this.role 只是进图时的快照，
-   *   弹窗改的是另一份实例并落盘，故这里必须用前重读最新数据，否则勾选后要重进游戏才生效
+   *   弹窗改的是另一份实例并落盘，故这里必须用前重读最新数据，否则佩戴后要重进游戏才生效
    */
   updateSoulShow() {
     if (!isValid(this)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
     if (this.soulShowNode && isValid(this.soulShowNode)) this.soulShowNode.destroy();
     this.soulShowNode = null;
-    if (!role.soulShow) return;
-    const config = getSoulLevel(role.soulOfWar);
+    // 佩戴槽（老档读档时已按回落规则兜底，见 role-cache.ensureDefaults）
+    if (!role.soulWorn) return;
+    const config = getSoulLevel(role.soulWorn);
     if (!config) return;
     // 挂件位置与尺寸见 configs/hudLayout.roleShowLayout.soul（角色锚点 (0.5, 0)、内容 40×70，
     // (26, 62) 约为右上角肩侧；动画帧自带大量透明边距，实际视觉尺寸更小）
@@ -415,8 +438,9 @@ export default class RoleDisplay extends Node {
   }
 
   /**
-   * 称号外显（由称号升级弹窗升级后、以及进图时调用）
-   * 按角色数据 role.title 重建名牌动画：已激活称号（title > 0）时**常显**（无开关），未激活时摘除。
+   * 称号外显（由称号总览佩戴后、升级后、以及进图时调用）
+   * 按角色数据 role.titleWorn 重建名牌动画（#1406 双槽位：外显读**佩戴槽**，
+   * 0 = 不佩戴隐藏名牌，不再是「解锁后常显」）；该档在配置表里时常显。
    * 节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol），位置交给该容器的纵向布局、
    * 不手动定位也**不缩放**（按素材原始尺寸显示）；插入位置见 configs/hudLayout.roleShowLayout.title.siblingIndex
    * 与 updateSoulShow 同一套「用前重读最新角色数据」的口径（见上）
@@ -430,7 +454,9 @@ export default class RoleDisplay extends Node {
       this.titleNode.destroy();
     }
     this.titleNode = null;
-    const config = getTitleLevel(role.title);
+    // 佩戴槽（老档读档时已按回落规则兜底，见 role-cache.ensureDefaults）
+    if (!role.titleWorn) return;
+    const config = getTitleLevel(role.titleWorn);
     if (!config) return;
     const node = GameUiHelper.createTitleAnimation(config, roleShowLayout.title.size);
     node.name = "title_show";

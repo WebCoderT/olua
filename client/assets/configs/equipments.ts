@@ -511,7 +511,7 @@ export function applyEquipmentData(data: EquipmentData[]): Equipment[] {
 }
 
 /**
- * 服务端装备种子的行形状（`server/data/config-sync.sql` 的 `EquipmentSeedRow`）
+ * 服务端装备种子的行形状（配置快照里 `equipments` 那批行的 `EquipmentSeedRow`）
  *
  * 与那边**同形但不 import**（客户端不能依赖服务端源码，服务端也不能依赖客户端）——
  * 这是一份「客户端读种子时需要的字段」的声明，判据是两端字段名一致。

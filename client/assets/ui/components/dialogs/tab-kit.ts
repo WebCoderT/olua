@@ -97,7 +97,10 @@ export function paintTabStrip<T extends string>(
   });
 }
 
-/** 圆角底板（行底 / 面板）：填充 + 1px 边（填两块画，**不用 stroke** —— 1px 描边在实机整条不渲染）+ 挡点击穿透；尺寸与配色由调用方给 */
+/**
+ * ⚠️ 删除条件：#1422 组件库（GlassPanel.prefab）推广到全部调用点后删除本工厂
+ *
+ 圆角底板（行底 / 面板）：填充 + 1px 边（填两块画，**不用 stroke** —— 1px 描边在实机整条不渲染）+ 挡点击穿透；尺寸与配色由调用方给 */
 export function createRoundedPanel(name: string, size: Size, fill: Color, border: Color, radius: number): Node {
   const node = UiHelper.createNode(name, new Vec2(), size);
   const graphics = node.addComponent(Graphics);

@@ -1,6 +1,6 @@
 # 客户端资源目录（`client/assets/resources/`）
 
-> **素材不入库**（约 2.4 GB / 11 651 个文件）。原先「清单 + GitHub Release 分卷」的分发渠道已下线
+> **素材不入库**（当前本地 **737 个文件 / 305 MB**，不含 `.meta`）。原先「清单 + GitHub Release 分卷」的分发渠道已下线
 > （#1293），资源包由维护者自行保管。仓库根的 `resources.manifest.json` 与
 > `client/tools/resources_sync.py`（`manifest` / `verify` / `pack` / `extract`）保留，仅用于本地核对与打包：
 >
@@ -8,52 +8,59 @@
 > python3 client/tools/resources_sync.py verify
 > ```
 >
-> 「资源路径」在代码里分三处出现：客户端 `configs/`（取图函数 + 具名表）、服务端库表
-> （19 个路径列 + `equipment_appearance` 的 6 个 JSON 列 key）、以及
-> `server/data/config-sync.sql`（库的投影）。改名要三处一起动，靠
+> 清单按**完整素材包**出的（历史口径约 2.4 GB / 11 651 个文件），本地若只有部分素材
+> （例如 `equipment/`、`monster/` 为空），`verify` 会报差异，属预期。
+>
+> 「资源路径」在代码里分两处出现：客户端 `configs/`（取图函数 + 具名表）、服务端库表
+> （19 个路径列 + `equipment_appearance` 的 6 个 JSON 列 key）。改名要两处一起动，靠
 > `node tools/audit-resource-refs.cjs` 兜底（它会逐条核对磁盘上真有这个文件）。
 
 ## 一、顶层只分「域」，界面零件全收在 `ui/`
 
 一眼能看清的代价是**同一层不许混两类东西**：界面零件（按钮、底图、图标）全部进 `ui/`，
-实体与特效按域平铺。19 个顶层项 = 14 个目录 + `logo.png` + 两份清单。
+实体与特效按域平铺。17 个顶层项 = 15 个目录 + 两份清单（`image-manifest.json` / `audio-manifest.json`）。
 
-| 目录 | 装什么 | 代码入口 |
-| --- | --- | --- |
-| `audio/` | 12 个音效 / 音乐（`wav` / `mp3`，**文件路径入库**，运营在管理端挑） | `configs/audio`（快照 `audio` 段）→ `ui/core/SoundManager` |
-| `effect/` | 特效图集，按用途八分：`background` / `border` / `light` / `select` / `skill` / `status` / `aura`（氛围光环）/ `upgrade`。`select/` 收**两种地面光标**：`player@0`（选角界面选中角色）与 `monster@0`（地图上点中怪），同类放一起 | `configs/layout/images.effectImage`、`effectSelectImage`、`configs/{border,background,light}` |
-| `equipment/` | 装备，**一个部位一个目录**（目录名用复数）：`clothes/`、`weapons/` 各三套（`icon` 图标 / `in` 内观 / `out` 外观）；`belts/`、`helmets/`、`necklaces/`、`rings/`、`shoes/`、`wristbands/` 只有扁平图标（这批素材没给内外观）。图标一律 `<编号>.png`，编号即装备 id 的数字部分 | 快照 `equipments.{icon,in_atlas,out_atlas}` |
-| `font/` | `msyh.ttf`（Label 未指定字体时的默认字体） | `uiImages.defaultFont` |
-| `item/` | 物品图标，按**大类**分层：`consumable/drugs/` 收全部药品（`drug-hp-1` 这类语义名）、`currency/` 收货币道具（`bind-gold-100` 这类，见下面「六」）、`scroll/` 收升级卷轴（`level-scroll` 一张共用，见下面「七」）。装备图标不放这里 —— 那是 `equipment/<部位>/` 的事（#777 迁走） | 快照 `drugs.icon` / `moneyItems.icon` / `levelScrolls.icon` / `items.icon` |
-| `map/` | 每张地图一个目录：`<id>.tmx` + 图块 `*.tsx` / `*.jpg` + `preview.jpg` | `images.mapPreviewImage`；`map/` **不参与改名**（Tiled 工程内部互相引用） |
-| `monster/` | `icon/` 头像 + `out/` 地图上的八方向动作 | 快照 `monster_presentation.{icon,out}` |
-| `npc/` | NPC 外观图集（`2108.plist` 平铺） | 快照 `npcs.src` |
-| `role/` | 主角本体：`boy/` / `girl/` 各一套动作目录 | `configs/role`、`configs/animation` |
-| `skill/icon/` | 技能图标（1011 个，编号 = 技能 id） | 快照 `skills.icon` |
-| `soul/` | 战魂动画图集（`13001.plist` 平铺） | 快照 `souls.animation` |
-| `title/` | 称号动画图集（`13009.plist` 平铺） | 快照 `titles.animation` |
-| `ui/` | **全部界面零件**，见下表 | `configs/layout/images.ts` 的取图函数 |
-| `wing/` | 翅膀外观图集（`wing_100004@1` 这种多段） | 快照 `fashions.{icon,in_res,out_res}` |
-| `logo.png` | 各端图标统一取这张（官网同款） | 构建脚本 / `admin` / 下载站 |
+下表「当前体积」列为本地实测（737 文件 / 305 MB）；`equipment/` 与 `monster/` 当前为空目录，
+是本地素材未同步，不是目录被废弃。
+
+| 目录 | 体积 / 文件 | 装什么 | 代码入口 |
+| --- | --- | --- | --- |
+| `audio/` | 6.6M / 14 | 14 个音效 / 音乐（`wav` / `mp3`，**文件路径入库**，运营在管理端挑） | 库表 `audio_settings.file_path` → `ui/core/SoundManager` |
+| `effect/` | 101.6M / 316 | 特效图集，按用途八分：`background`（62.3M）/ `skill`（25.7M）/ `border`（5.1M）/ `light`（4.4M）/ `aura`（氛围光环）/ `upgrade` / `status` / `select`。`select/` 收**两种地面光标**：`player@0`（选角界面选中角色）与 `monster@0`（地图上点中怪），同类放一起 | `configs/layout/images.effectImage`、`effectSelectImage`、`configs/{border,background,light}`、库表 `equipment_appearance.borders`（30 个 key）、`ui_effects` |
+| `equipment/` | **0** | 装备，**一个部位一个目录**（目录名用复数）：`clothes/`、`weapons/` 各三套（`icon` 图标 / `in` 内观 / `out` 外观）；`belts/`、`helmets/`、`necklaces/`、`rings/`、`shoes/`、`wristbands/` 只有扁平图标（这批素材没给内外观）。图标一律 `<编号>.png`，编号即装备 id 的数字部分。**当前本地为空目录，素材未同步** | 库表 `equipments.{icon,in_atlas,out_atlas}`、`fashions.{icon,in_res,out_res}`（57 个字段全指向这里） |
+| `font/` | 4.5M / 1 | `msyh.ttf`（Label 未指定字体时的默认字体） | `uiImages.defaultFont` |
+| `item/` | 131K / 34 | 物品图标，按**大类**分层：`consumable/drugs/`（11 张药品，`drug-hp-1` 这类语义名）、`currency/`（16 张货币道具：`gold-*` 8 张在用、`silver-*` 8 张未引用，见「六」）、`scroll/`（7 张升级卷轴，见「七」）。装备图标不放这里 —— 那是 `equipment/<部位>/` 的事（#777 迁走） | 库表 `drugs.icon` / `money_items.icon` / `level_scrolls.icon` / `items.icon` |
+| `map/` | 16.0M / 26 | **资源目录不是地图 id**：`00000/`、`1/`、`40/` 三个，每目录 `<目录名>.tmx` + 图块 `*.tsx` / `*.jpg` + `preview.jpg`。8 张地图经库表 `maps.src_map_id` 多对一映射到这三个目录（`00001 → 40`，`00002~00007 → 1`） | `images.mapPreviewImage`；`map/` **不参与改名**（Tiled 工程内部互相引用） |
+| `monster/` | **0** | `icon/` 头像 + `out/` 地图上的八方向动作。**当前本地为空目录，且库表 `monster_presentation` 0 行** | 库表 `monster_presentation.{icon,out}` |
+| `npc/` | 1.9M / 18 | NPC 外观图集（`2108.plist` 平铺） | 库表 `npcs.src`（14 行；其中 5 行指向 `npc/00040`，本地缺这份素材） |
+| `role/` | 1.9M / 44 | 主角本体：`boy/` / `girl/` 各 11 个动作目录 | `configs/role`、`configs/animation` |
+| `skill/` | 886K / 33 | `icon/` 技能图标（33 个文件，编号 = 技能 id） | 库表 `skills.icon`（15 行，只用到其中 12 个文件） |
+| `soul/` | 82.8M / 74 | 战魂动画图集（`13001.plist` 平铺） | 库表 `souls.animation`（37 行，全覆盖） |
+| `teleport/` | 1019K / 6 | 传送点图标（`00001.plist` 平铺图集） | 库表 `teleports.src`（3 行，全覆盖） |
+| `title/` | 12.6M / 68 | 称号动画图集（`13009.plist` 平铺） | 库表 `titles.animation`（34 行，全覆盖） |
+| `ui/` | 39.1M / 65 | **全部界面零件**，见下表 | `configs/layout/images.ts` 的取图函数 |
+| `wing/` | 36.0M / 36 | 翅膀外观图集（`wing_100004@1` 这种多段） | **当前没有任何引用**：代码无字面量、库表也无字段指向（`fashions` 的 57 个字段全在 `equipment/clothes`） |
+
+> `logo.png` 已经不存在（2026-11-27 那版素材就没有），`ui/Login.ts` 顶部注释里「主标与顶栏品牌共用
+> `resources/logo.png`」是一句过期说明，代码并不加载它。各端图标现在直接用 `admin/` 与官网的资源。
+
 
 `ui/` 之下（每个子目录对应 `images.ts` 里一个取图函数，**代码里不许再出现裸路径字符串**）：
 
-| 子目录 | 取图函数 | 内容 |
-| --- | --- | --- |
-| `ui/avatar/` | `avatarImage(职业, 性别)` | 角色头像 `1-1` ~ `3-2` |
-| `ui/button/` | `uiButton` | 按钮背景 |
-| `ui/common/` | `uiCommon` | 通用框、底图、血条底 / 填充、格子、圆点、关闭键 |
-| `ui/create-role/` | `uiCreateRole` | 选角 / 建角整套；`preview/` 下是 `1-1-stand@0` 这类预览图集 |
-| `ui/dialog/` | `uiDialog` | 通用弹窗的九宫拆块（`popup-{header,body,footer}-{left,center,right}`） |
-| `ui/hud/` | `uiHud` | 主界面：摇杆、挂机开关、头顶血条、`number/` 飘字数字、`panel/` 面板底 |
-| `ui/loading/` | `uiLoading` | 加载界面 |
-| `ui/login/` | `uiLogin` | 登录界面 |
-| `ui/mall/` | `uiMall` | 商城门面背景（`bg`） |
-| `ui/minimap/` | `uiMinimap` | 小地图整套：底图、名称条、线路、排行榜 / 成就 / 邮件等入口图标 |
-| `ui/money/` | `uiMoney` | 货币与 VIP 图标 |
-| `ui/nav/` | `uiNav` | 底部功能栏图标与底图 |
-| `ui/slot/` | —（路径入库） | 各部位底图（`cloth` / `belt` / `accessories` …），由快照 `equipment_slots.image_src` 下发 |
-| `ui/tips/` | `uiTips` | 屏幕中央提示图集（`auto-attack@0` 等） |
+| 子目录 | 体积 / 文件 | 取图函数 | 内容 |
+| --- | --- | --- | --- |
+| `ui/avatar/` | 70K / 6 | `avatarImage(职业, 性别)` | 角色头像 `1-1` ~ `3-2` |
+| `ui/create-role/` | 29.3M / 24 | `uiCreateRole` | 选角 / 建角；`preview/` 下 6 组 `<职业>-<性别>-{stand,show}@0` 图集 |
+| `ui/hud/` | 49K / 2 | `uiHud` | 摇杆底座与手柄 |
+| `ui/login/` | 9.6M / 20 | `uiLogin` | 登录界面（`hero-bg.jpg` + 图标 + 输入框底） |
+| `ui/money/` | 3K / 1 | `uiMoney` | 货币图标（`bind-gold`） |
+| `ui/slot/` | 22K / 12 | —（路径入库） | 各部位底图（`cloth` / `belt` / `accessories` …），由库表 `equipment_slots.image_src` 下发（该表当前 0 行） |
+
+> 「界面零件一律矢量」（#1059）之后，`ui/button/`、`ui/common/`、`ui/dialog/`、`ui/loading/`、`ui/mall/`、
+> `ui/minimap/`、`ui/nav/`、`ui/tips/` 八个目录连同 `uiButton` / `uiCommon` / `uiDialog` / `uiLoading` /
+> `uiMall` / `uiMinimap` / `uiNav` / `uiTips` 八个取图函数**已经全部删除**；弹窗框、按钮、血条、格子、
+> 圆点改由 `Graphics` 现画。现在 `images.ts` 只剩 10 个取图函数 + 一张 `uiImages` 具名表。
+
 
 ## 二、命名规范
 
@@ -98,7 +105,8 @@
 2. **plist 自引用**：`realTextureFileName` / `textureFileName` 与每帧 key 都带图集基名。
    只改文件名不改 plist ⇒ 运行时「图集在、贴图找不到」。按 `oldBase → newBase` 全文替换。
 3. **库**：19 个路径列 + 6 个 JSON 列 key（`tools/oneoff-migrate-resource-paths.cjs`）。
-   同一套正则必须**同时**跑 `server/data/config-sync.sql` 与本地库，否则两边漂移。
+   #1520 起库是唯一权威（`server/data/config-sync.sql` 已删），改路径直接改库，再去管理端对应页面核对一遍，
+   不再有第二份投影需要同步。
 4. **客户端**：`configs/layout/images.ts` 的取图函数与具名表、`configs/{border,background,light,role,animation}`、
    `types/*` 注释。
 5. **门禁**：`node tools/audit-resource-refs.cjs`（静态字面量 + 展开型引用 + 磁盘结构自检 + 快照 key 点名）
@@ -116,16 +124,16 @@
 
 - **放哪里**：`client/assets/resources/item/currency/`（目录已建好，把图丢进去即可）
 - **叫什么**：`<货币>-<面值>.png`
-  - 货币：`bind-gold`（绑定元宝，唯一货币）
+  - 货币：`gold`（绑定元宝，唯一在用的货币）；`silver` 那 8 张目前没有任何数据引用
   - 面值：`10` / `50` / `100` / `200` / `500` / `1000` / `5000` / `100000`
-- **要几张**：1 × 8 = **8 张**（正好是出厂清单的 8 行）
+- **要几张**：1 × 8 = **8 张**（对应库表 `money_items` 的 8 行）
 - **注意**：HUD 的 `ui/money/` 只有 `bind-gold.png` 一张（界面零件，不是背包道具图标）
 - **格式**：`.png`，透明底，正方形（与 `item/consumable/drugs/` 那批同尺寸即可）
 - 全名清单：
 
 ```
-bind-gold-10.png      bind-gold-50.png      bind-gold-100.png      bind-gold-200.png
-bind-gold-500.png     bind-gold-1000.png    bind-gold-5000.png     bind-gold-100000.png
+gold-10.png        gold-50.png        gold-100.png        gold-200.png
+gold-500.png       gold-1000.png      gold-5000.png       gold-100000.png
 ```
 
 > 路径不是写死在代码里的：库表 `money_items.icon` 存的就是上面的相对路径（不含扩展名）。

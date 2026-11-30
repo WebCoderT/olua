@@ -6,7 +6,7 @@ import { Type } from "class-transformer";
  * 客户端运行时参数（#605）：掉落手感 / 自动战斗 / 帮会规则
  *
  * 三个分组各自可**部分更新**（管理端一次只提交改动过的字段），共用一份出厂值
- * （`config-sync.sql`）——缺键回落出厂，所以加参数不用给存量库补列。
+ * （配置快照）——缺键回落出厂，所以加参数不用给存量库补列。
  *
  * 第四组**怪物 AI 参数**（#853 / #854）也在这个文件里，但走**另外两条接口**：
  * 它是纯服务端手感，不下发客户端，见 `MonsterAiParamsDto` 上的说明。
@@ -97,6 +97,14 @@ export class DropRuntimeParamsDto {
   @ApiProperty({ description: "boss 掉落是否发全服公告（30 秒最多一条）", example: true })
   @IsBoolean({ message: "必须是布尔值" })
   announceBoss: boolean;
+
+  @ApiProperty({
+    description:
+      "全屏自动拾取（#1380，默认 false）：开启后拾取距离闸放宽到全屏（1200px），屏幕内掉落物自动入包；进游戏会提示一次",
+    example: false,
+  })
+  @IsBoolean({ message: "全屏自动拾取开关必须是布尔值" })
+  fullScreenPickup: boolean;
 }
 
 /** 自动战斗 / 寻路参数（`configs/autoBattle.ts` 的行为部分，样式与颜色不在其中） */
@@ -110,6 +118,36 @@ export class AutoBattleParamsDto {
   @ApiProperty({ description: "自动移动是否使用跑步速度", example: true })
   @IsBoolean({ message: "必须是布尔值" })
   moveByRun: boolean;
+
+  @ApiProperty({ description: "左键（走）每一步的距离（像素）：点击一下走一步，按住连续走步", example: 100 })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "走步长至少 20 像素" })
+  @Max(600, { message: "走步长不能超过 600 像素" })
+  walkStepLength: number;
+
+  @ApiProperty({ description: "右键（跑）每一步的距离（像素）：与走步长独立", example: 100 })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步长至少 20 像素" })
+  @Max(600, { message: "跑步长不能超过 600 像素" })
+  runStepLength: number;
+
+  @ApiProperty({
+    description: "走路速度（像素/秒）：鼠标左键、键盘 WASD、摇杆轻推、自动寻路的走路档共用；客户端按 PTM 32 换算成刚体速度",
+    example: 64,
+  })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "走路速度至少 20 像素/秒" })
+  @Max(400, { message: "走路速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  walkSpeed: number;
+
+  @ApiProperty({
+    description: "跑步速度（像素/秒）：右键、Shift、摇杆推满、自动寻路的跑步档共用；64 / 128 等于旧写死的 2 / 4 物理单位",
+    example: 128,
+  })
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步速度至少 20 像素/秒" })
+  @Max(400, { message: "跑步速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  runSpeed: number;
 
   @ApiProperty({ description: "A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢", example: 40 })
   @IsInt({ message: "必须是整数" })
@@ -128,12 +166,6 @@ export class AutoBattleParamsDto {
   @Min(50, { message: "重新寻路间隔至少 50 毫秒" })
   @Max(10000, { message: "重新寻路间隔不能超过 10 秒（10000 毫秒）" })
   repathInterval: number;
-
-  @ApiProperty({ description: "到达路点的判定半径（像素）", example: 14 })
-  @IsInt({ message: "必须是整数" })
-  @Min(0, { message: "到达判定半径不能为负" })
-  @Max(200, { message: "到达判定半径不能超过 200 像素" })
-  waypointTolerance: number;
 
   @ApiProperty({ description: "卡住检测间隔（毫秒）", example: 500 })
   @IsInt({ message: "必须是整数" })
@@ -318,6 +350,11 @@ export class UpdateDropRuntimeParamsDto {
   @IsOptional()
   @IsBoolean({ message: "必须是布尔值" })
   announceBoss?: boolean;
+
+  @ApiPropertyOptional({ description: "全屏自动拾取（#1380，默认 false）" })
+  @IsOptional()
+  @IsBoolean({ message: "全屏自动拾取开关必须是布尔值" })
+  fullScreenPickup?: boolean;
 }
 
 /** 部分更新：自动战斗分组 */
@@ -333,6 +370,34 @@ export class UpdateAutoBattleParamsDto {
   @IsOptional()
   @IsBoolean({ message: "必须是布尔值" })
   moveByRun?: boolean;
+
+  @ApiPropertyOptional({ description: "左键（走）每一步的距离（像素）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "走步长至少 20 像素" })
+  @Max(600, { message: "走步长不能超过 600 像素" })
+  walkStepLength?: number;
+
+  @ApiPropertyOptional({ description: "右键（跑）每一步的距离（像素）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步长至少 20 像素" })
+  @Max(600, { message: "跑步长不能超过 600 像素" })
+  runStepLength?: number;
+
+  @ApiPropertyOptional({ description: "走路速度（像素/秒）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "走路速度至少 20 像素/秒" })
+  @Max(400, { message: "走路速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  walkSpeed?: number;
+
+  @ApiPropertyOptional({ description: "跑步速度（像素/秒）" })
+  @IsOptional()
+  @IsInt({ message: "必须是整数" })
+  @Min(20, { message: "跑步速度至少 20 像素/秒" })
+  @Max(400, { message: "跑步速度不能超过 400 像素/秒（与服务端移动校验同尺）" })
+  runSpeed?: number;
 
   @ApiPropertyOptional({ description: "A* 网格单元边长（像素）" })
   @IsOptional()
@@ -354,13 +419,6 @@ export class UpdateAutoBattleParamsDto {
   @Min(50, { message: "重新寻路间隔至少 50 毫秒" })
   @Max(10000, { message: "重新寻路间隔不能超过 10 秒（10000 毫秒）" })
   repathInterval?: number;
-
-  @ApiPropertyOptional({ description: "到达路点的判定半径（像素）" })
-  @IsOptional()
-  @IsInt({ message: "必须是整数" })
-  @Min(0, { message: "到达判定半径不能为负" })
-  @Max(200, { message: "到达判定半径不能超过 200 像素" })
-  waypointTolerance?: number;
 
   @ApiPropertyOptional({ description: "卡住检测间隔（毫秒）" })
   @IsOptional()

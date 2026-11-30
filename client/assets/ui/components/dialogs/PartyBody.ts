@@ -1,0 +1,107 @@
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import TabItem from "./TabItem";
+import ToneButton from "../common/ToneButton";
+import UiHelper from "../../helpers/UiHelper";
+import { blockClickThrough } from "../../utils/input/UiHit";
+
+const { ccclass, property } = _decorator;
+
+/** 本体承载的两个页签（与 `PartyDialog` 的 TABS 同序） */
+export type PartyTab = "members" | "invite";
+
+/**
+ * 队伍弹窗**本体**组件（#1617 批 4b）
+ *
+ * 本体是 `ui/prefabs/dialogs/PartyDialog.prefab`，由 Game 场景的
+ * `Game.partyDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
+ * **本窗没有 `DialogFoot`**（`partyDialogLayout` 不带 foot / footTexts）：
+ * 「邀请 / 退出 / 解散」是本体的三枚行内小键，摆位 = `layout.footer` 的三个点，
+ * 显隐随身份切（邀请恒在 / 退出看是否在队 / 解散只看队长），位置不变。
+ *
+ * 这里承载外壳里的静态件：两颗页签、顶部小结、成员/候选滚动列表、三枚底部动作键。
+ * 成员行与候选行是**数据驱动**的（`PartyStore` + `OtherPlayerManager.nearby()`），
+ * 由 `PartyDialog` 运行时生成到 `content`。
+ */
+@ccclass("PartyBody")
+export default class PartyBody extends Component {
+  /** 由 Game 场景在 start 时把 prefab 注入进来 */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    PartyBody.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return PartyBody.prefab;
+  }
+
+  /** 仅编辑器可见的外壳 + 三行成员；运行时整块隐藏 */
+  @property({ type: Node })
+  public editorPreview: Node | null = null;
+  /** 「队 员」页签 */
+  @property({ type: TabItem })
+  public tabMembers: TabItem | null = null;
+  /** 「邀 请」页签 */
+  @property({ type: TabItem })
+  public tabInvite: TabItem | null = null;
+  /** 顶部小结（在队伍里显示人数 / 同图人数，没队伍显示一句引导） */
+  @property({ type: Label })
+  public summary: Label | null = null;
+  /** 成员 / 候选列表视口（Mask + ScrollView） */
+  @property({ type: Node })
+  public scroll: Node | null = null;
+  /** 列表内容容器（顶对齐 + 纵向 Layout，行挂这里） */
+  @property({ type: Node })
+  public content: Node | null = null;
+  /** 底部「邀 请」（恒在：没队伍时也要能把人拉起来） */
+  @property({ type: ToneButton })
+  public footInvite: ToneButton | null = null;
+  /** 底部「退出队伍」（只在队里时显示） */
+  @property({ type: ToneButton })
+  public footLeave: ToneButton | null = null;
+  /** 底部「解散队伍」（只有队长看得到） */
+  @property({ type: ToneButton })
+  public footDisband: ToneButton | null = null;
+
+  protected onLoad() {
+    if (this.editorPreview) this.editorPreview.active = false;
+    // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
+    if (this.scroll) blockClickThrough(this.scroll);
+    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+  }
+
+  /** @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查） */
+  public isComplete(): boolean {
+    return !!(
+      this.editorPreview &&
+      this.tabMembers &&
+      this.tabInvite &&
+      this.summary &&
+      this.scroll &&
+      this.content &&
+      this.footInvite &&
+      this.footLeave &&
+      this.footDisband
+    );
+  }
+
+  /** 按页签取实体按钮 */
+  public tabOf(tab: PartyTab): TabItem | null {
+    return tab === "members" ? this.tabMembers : this.tabInvite;
+  }
+
+  /** 写顶部小结（只写 string，样式归 prefab） */
+  public setSummary(text: string): void {
+    if (this.summary) this.summary.string = text;
+  }
+
+  /**
+   * 底部三枚键的显隐（**位置恒定**：旧实现也是固定三点，队员/队长看到的是同一处）
+   *
+   * @param inParty 在队伍里（决定「退出」）
+   * @param leader  我是队长（决定「解散」；服务端同样会拒非队长的解散）
+   */
+  public setFooterVisible(inParty: boolean, leader: boolean): void {
+    if (this.footInvite) this.footInvite.node.active = true;
+    if (this.footLeave) this.footLeave.node.active = inParty;
+    if (this.footDisband) this.footDisband.node.active = inParty && leader;
+  }
+}

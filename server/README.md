@@ -50,40 +50,16 @@ npm run dev              # 开发（ts-node 热启动）；npm run build && npm 
 | `npm run swagger:emit` | 编译 + 由源码产出 `openapi.json`（契约的唯一来源） |
 | `npm run gen:api` | `swagger:emit` + `node ../tools/gen-api.cjs` —— **重新生成两端接口文件** |
 | `npm run test:e2e` | 主 e2e |
-| `npm run test:e2e:roles` | 角色管理专项（164 条） |
 | `npm run test:e2e:guard` | 运营与安全底座专项（283 条） |
 | `npm run test:e2e:mail` | 邮件通道专项（120 条；**假发信器**，不需要 SMTP 服务器） |
 | `npm run test:e2e:account-email` | 玩家邮箱字段专项（28 条） |
-| `npm run test:e2e:realtime` | 实时通道专项（72 条；**真实 WebSocket 握手**，不需要浏览器） |
-| `npm run test:e2e:blocks` | 屏蔽与举报专项（50 条；拉黑单向 / 聊天与互见服务端过滤 / 举报落库与去重） |
-| `npm run test:e2e:party` | 队伍专项（105 条；邀请即建队 / 转让与移交 / 经验分成（含距离闸）/ 屏蔽优先 / 建队事务 / 离线接管） |
-| `npm run test:e2e:rank` | 排行榜专项（56 条；三榜名次与数值 / 并列竞赛排名 / 分页与 `me` / 快照与定时重算） |
-| `npm run test:e2e:backup` | 备份 / 恢复专项（87 条） |
-| `npm run test:e2e:bag` | 背包与穿戴专项（40 条；穿戴 / 卸下 / 丢弃 / 整理搬运守恒 / 权威边界 / 网格尺寸 / 槽位存对象） |
-| `npm run test:e2e:status-player` | 角色状态层专项（29 条；#822：状态技能不掷伤害 / `role_status` 落库与刷新 / 格挡 `blocked` / 到期惰性清理 / 死亡清空；#905：格挡段 duration 拉到 60s + 每轮补满血，CI 慢时钟不再偶发红） |
 | `npm run test:e2e:levelup` | 升级路径统一专项（33 条；#899：四条路径共用 `settleLevelUp` / `data.level` 同步 / 满级经验封顶 / 上限缺失兜底） |
-| `npm run test:e2e:status` | 战斗状态专项（55 条；#826 第三批：等级压制 / 两段连击 / 灼烧 / 眩晕与麻痹 / 拉人，两侧都验） |
-| `npm run test:e2e:equip-sanitize` | 装备槽位清洗专项（19 条；#825：同件穿多槽只算一次 / 部位不符不计 / 管理端同口径 / 写入侧仍修档） |
-| `npm run test:e2e:element-damage` | 物法分离专项（12 条；#823：物理打物防 / 法术打魔防 / 法攻配 0 时跳过技能并 warn） |
-| `npm run test:e2e:area-skill` | 自身 / 区域 / 群体技能专项（31 条；#824：非单体技能能过结算 / 服务端算命中集合 / 落点夹取与跨图闸 / 逐只奖励与合并掉落账本） |
-| `npm run test:e2e:crit` | 暴击与破防专项（36 条；#826：`def_ignore` 削的是防御那一项 / `crit_rate` 必爆时伤害整体翻倍 / 角色属性与技能行相加） |
-| `npm run test:e2e:skill-upgrade` | 技能升级专项（54 条；#828：建号 1 点 + 技能全 1 级 / 升级扣点与 revision +1 / 20035 点数不足且一点没动 / 20034 三种目标不合法 / 20036 到顶 / **伤害系数真的取下一档**（两档改成 1× 与 20×，升级前后两刀 15 → 400）/ PUT 存档改技能表被回填） |
 | `npm run test:e2e:attr-points` | 属性点与自由加点专项（70 条；#833：建号 1 点 + 四维全 0 / 20038 空请求不推 revision / **非法入参 40000 + HTTP 400、白名单外字段被丢掉** / 20037 点数不足且一点没动 / PUT 存档改四维被回填 / **泡点升级后「余点 + 已分配 = 等级」** / 四维真的进面板（系数调大后加点，生命上限变大）/ 洗点 20009 · 20039 与扣费归零 / `attrResetCost = 0` 免费 / 存量库按等级补发且重启不重复） |
-| `npm run test:e2e:level-gap` | 等级差压制系数（45 条；#834：`growth_scalars.levelGapSuppress` 出厂 0.05 / 同级不压制（回归）/ 系数 1 → 越 1 级伤害归零 / 系数 0.5 → gap 1 有伤害 · gap 2 归零（线性）/ 出厂口径越 20 级归零 · 越 19 级还有伤害 / 打低级怪不压制（gap 夹 0）/ 系数 0 = 关闭 / 0~1 之外 40000 + HTTP 400 / **区域路径同一个系数**） |
-| `npm run test:e2e:equip-rules` | 装备穿戴规则专项（48 条；#838：出厂全 `4`/`3` 的基线 / **等级优先于性别与职业**（顺序） / 职业不符被拒 · 改成全职业立刻穿得上 / 性别不符被拒 · 改回立刻穿得上 / **配置现读**（穿着时改配置不追溯，卸下不校验，再穿被拒）/ **变体沿用基础件的两列** / 两列被清空 = 不限制（脏数据不误伤）/ 非装备仍 20021 / 角色侧读库（PATCH 改性别立刻生效）） |
-| `npm run test:e2e:push` | 撞飞与群体化专项（25 条；#826：`push_chance` 与等级闸三道闸逐个验 / 回执带 `pushDistance` 且 AI 侧真的推走 / 击杀不推 / 1009 群体化一发多中） |
-| `npm run test:e2e:admin-mail` | 管理端消息补发专项（29 条；#437：鉴权 / 频道收窄 / 附件领到手 / 离线收件 / 审计留痕） |
 | `npm run test:e2e:mail-expiry` | 收件箱保质期专项（15 条；#439：ttl 写入 / 读口即时消失 / 清理判据 / 批量上限） |
 | `npm run test:e2e:ui-effect` | 特效专项（34 条；#594 升级特效 + #634 掉落光效六档：可读不可写 / 出厂值 seed 顺序 / 无新建·删除 / 数值边界 / 快照即最新 / 审计与文档契约） |
-| `npm run test:e2e:map` | 地图管理专项（122 条；**玩法配置可改 / 资源本体不可改** / 两套坐标对账 / 无新建·删除 / 权限与文档契约） |
-| `npm run test:e2e:config-version` | 配置版本链专项（57 条；#881/#882/#883：快照 ETag→304 / 按版本缓存 / 写配置 +1 且公告不 +1 / 节流与跨人不合并 / 回滚单事务且历史不删 / 保留 20 层 / 版本行与导入闸） |
-| `npm run test:e2e:event-log` | 玩家行为流水与审计补口专项（121 条；#884 注册留痕含两种失败 / #885 批量逐条明细 / #886 八类事件落库与三种筛选 + 十类字典 + 日志表故障不影响主流程） |
-| `npm run test:e2e:map-monitor` | 实时地图监控专项（135 条；#665 采样投影 / #745 精细日志四类 / #887 时间闸（死图的历史事件到点就走，落点由行的时间戳决定，不经服务写入）） |
-| `npm run db:backup` | 备份数据文件（`VACUUM INTO`，服务运行中也能备） |
-| `npm run db:restore` | 从备份恢复（带「服务可能在跑」检测与旧库留档） |
-| `npm run config:export` | **把当前库的配置表覆盖写入 `data/config-sync.sql`**（提交它 = 同步给别人） |
-| `npm run config:import` | 把 `config-sync.sql` 灌进当前库（整表替换；账号与角色存档不动） |
-| `npm run config:check` | 检查快照是否落后于当前库（落后时退出码 1） |
+| `npm run test:e2e:equipment-slots` | 装备槽位专项（21 条；#1588：空库启动补 13 行 / 键序 = 客户端枚举 / `updatedAt = 0` / 快照同源 / **能建出第一件装备** / 补行不覆盖改名） |
+| 管理端「系统信息」→ 导出配置快照 | 把当前库的配置表导出成 SQL 文本（账号与角色存档不动） |
+| 管理端「系统信息」→ 导入配置快照 | 把 SQL 文本灌进当前库（整表替换，导入前自动留档） |
 | `npm run test:config-sync` | 配置快照导出 / 导入测试（不起服务） |
 | `npm run verify:api` | `swagger:emit` + 生成物一致性审计 |
 | `npm run verify` | 本地串行全验：编译 + e2e（1 主套 + 37 专项，链里手写） + 生成物审计。**`package.json` 里共 1 主套 + 55 专项** —— 没进这条链的那些由 CI 分片跑（分片清单派生自 `package.json`，新增自动进 CI） |
@@ -206,58 +182,25 @@ server/
 │   │   ├── system/                 系统信息（运行时 / 各表行数 / 脱敏配置快照）
 │   │   ├── token/                  JWT 签发与校验（双受众）
 │   │   └── health/
-│   ├── shared/                     ← #655 起已删除：出厂数据只在库里（server/data/config-sync.sql）
+│   ├── shared/                     ← #655 起已删除：数据在库里，配置同步只走管理端
 │   └── swagger/
 │       ├── setup.ts                文档挂载（抽成函数，好让测试也生成一次来验分组/权限/悬空 $ref）
 │       ├── models.ts               文档用的响应模型
 │       └── emit.ts                 ← 离线产出 openapi.json
-├── scripts/                        备份 / 恢复（VACUUM INTO + 五步恢复，见 lib/db-tooling.cjs）+ 配置同步（lib/config-sql.cjs / 表分组在 lib/config-tables.cjs）
+├── scripts/                        配置同步（config-export / config-import + lib/config-sql.cjs，表分组在 lib/config-tables.cjs）+ 地图/角色迁移脚本
 ├── test/
 │   ├── e2e.cjs（真实起服务 + 真实 HTTP 请求）
-│   ├── e2e-roles.cjs
 │   ├── e2e-guard.cjs
 │   ├── e2e-mail.cjs（假发信器：入队 / 投递 / 重试上限 / 未启用时禁用）
 │   ├── e2e-account-email.cjs（邮箱可见性 / 补录去重 / 发信按账号兜底）
-│   ├── e2e-realtime.cjs（票据换连接 / 握手拒连 / 心跳与顶连接 / 优雅关闭）
-│   ├── e2e-combat.cjs（伤害结算上移：服务端算伤 / 幂等重发 / 目标查世界实例 / 清账不复活）
-│   ├── e2e-cast-guard.cjs（出手判定链六道闸：存活 / 跨图 / 距离 / 冷却 / 耗蓝 / 频率，含扣蓝与幂等的先后顺序）
-│   ├── e2e-status-player.cjs（角色状态层 #822：状态技能不掷伤害 / role_status 落库与刷新 / 格挡 blocked / 到期惰性清理 / 死亡清空）
 │   ├── e2e-levelup.cjs（升级路径统一 #899：四条路共用 settleLevelUp / data.level 同步 / 满级经验封顶 / 上限缺失兜底）
-│   ├── e2e-equip-sanitize.cjs（装备槽位清洗 #825：同件多槽只算一次 / 部位不符不计 / 管理端同口径 / 写入侧仍修档）
-│   ├── e2e-element-damage.cjs（物法分离 #823：物理打物防 / 法术打魔防 / 法攻配 0 时跳过技能并 warn）
-│   ├── e2e-area-skill.cjs（自身 / 区域 / 群体技能 #824：非单体技能过结算 / 服务端算命中集合 / 落点夹取 / 逐只奖励与合并掉落账本）
-│   ├── e2e-crit.cjs（暴击与破防 #826：def_ignore 削防御那一项 / crit_rate 必爆翻倍 / 角色属性与技能行相加）
-│   ├── e2e-config-version.cjs（配置版本链 #881/#882/#883：ETag 与 304 / 按版本缓存 / 写配置 +1 / 节流 / 回滚 / 保留 20 层 / 导入版本闸）
-│   ├── e2e-event-log.cjs（流水与审计补口 #884/#885/#886：注册留痕 / 八类事件落库 / 批量明细 / 表故障不影响主流程）
-│   ├── e2e-push.cjs（撞飞与群体化 #826：push_chance + 等级闸 / 击退位移游标补齐 / 击杀不推 / 1009 群体化）
-│   ├── e2e-status.cjs（战斗状态 #826 第三批：等级压制 / 两段连击 / 灼烧按拍与不致死 / 眩晕拒出手与 pos 帧不被采纳 / 拉人实际位移 / 怪被控不追不打）
-│   ├── e2e-skill-upgrade.cjs（技能升级 #828：建号 1 点 / 升级扣点与 revision +1 / 20035 · 20034 · 20036 三码 / 伤害系数真的取下一档 / PUT 存档改技能表被回填）
 │   ├── e2e-attr-points.cjs（属性点与自由加点 #833：建号 1 点 / 20038 · 20037 两码 / 四维进面板 / 洗点扣费与归零 / 存量补发幂等）
-│   ├── e2e-level-gap.cjs（等级差压制 #834：系数走配置 / 同级与打低级怪不压制 / 线性与越 20 级归零 / 区域路径同一个系数 / 0~1 之外 40000）
-│   ├── e2e-equip-rules.cjs（装备穿戴规则 #838：等级 → 性别 → 职业的顺序 / 职业与性别各自被拒 / 配置现读且不追溯 / 变体沿用基础件 / 空值放行）
-│   ├── e2e-world.cjs（世界权威：服务端按刷怪区自播种 / 结算落世界 / tick 重生 / 关闭落盘 / 重启恢复）
-│   ├── e2e-world-viewers.cjs（观看者集合：换图退出旧图 / 旧图不再投递与采样 / 空闲卸载 / 卸载不丢状态）
-│   ├── e2e-dual.cjs（双进程形态：存档与实时分进程 / 跨进程令牌校验 / 踢下线巡检断连 / WAL 跨进程写）
-│   ├── e2e-zone.cjs（区服：注册选区 / 合并区边界 / 世界按区隔离 / 合并生效与代际失效）
-│   ├── e2e-guild.cjs（帮会：建帮与重名 / 申请覆盖 / 审批权限 / 人数上限 / 踢人转让退出 / 解散级联 / 申请限额）
-│   ├── e2e-social.cjs（社交：好友申请与互加直接同意 / 拒绝不留痕 / 撤回与删除 / 敌人单向 / 镜像行 / 互见帧身份）
-│   ├── e2e-chat.cjs（聊天：世界全服广播 / 同图频道 / 正文净化 / 限频读配置 / 帮会准入查库 / 私聊校验与离线整条拒绝）
-│   ├── e2e-quest.cjs（任务：接取门控 / talk·kill·collect 三目标推进 / 交付发奖一次落库 / 日常领奖后可重接）
-│   ├── e2e-sell.cjs（出售：快照价结算 / 同 id 多格合并 / 客户端报价无效 / 不可卖 / 整单拒绝 / 乐观锁 / 越权 / **入账只进 `bindGold`**（#845）；32 条断言）
-│   ├── e2e-use-cooldown.cjs（道具冷却 #847 / #848：药品按 `drugs.cooldown` 连点被 20030 / 换药不误伤 / 20014 与 20006 不吃冷却 / 货币道具 1 秒 20031；32 条断言）
-│   ├── e2e-blocks.cjs（屏蔽与举报：单向拉黑 / 聊天与互见服务端过滤 / 举报去重与落库 / 管理端只读列表）
-│   ├── e2e-party.cjs（队伍：邀请即建队 / 同意拒绝 / 踢人转让 / 队长退出移交 / 解散 / 经验分成（含 800px 距离闸）/ 屏蔽优先 / 建队事务 / 离线接管）
-│   ├── e2e-rank.cjs（排行榜：三榜名次与数值 / 并列竞赛排名 / 分页与 size 夹上限 / me 榜外名次 / 快照与定时重算 / 条目八字段）
-│   ├── e2e-achievement.cjs（成就：快照下发 / 累计型事件记账 / 状态型现算不落进度 / 领取与背包满转邮件 / 管理端配置与拒删）
-│   ├── e2e-game-mail.cjs（游戏内邮件：收件箱与未读·未领（公告不贡献红点）/ 已读幂等 / 领取与三种错误码 / 奖励没领拒删（绑定元宝·经验·附件任一）/ 领取与标已领同事务回滚 / 一键领取逐封容错 + 失败清单 / 成就兜底转邮件 / 频道：四栏角标·按栏领取·非法频道 40000·社交与战斗投递；71 条断言）
-│   ├── e2e-admin-mail.cjs（管理端消息补发 #437：观察员 403 / 玩家令牌 401 / 频道收窄 / 角色不存在 404 / 形状校验 / 附件领到手 / reward 落位 / 离线收件 / 审计留痕 / 文档分组）
 │   ├── e2e-mail-expiry.cjs（收件箱保质期 #439：ttl 三态写入（不传 = 30 天 · 0 = 永久）/ 读口即时消失 / 过期单封操作按不存在 / 清理判据：没领奖励不删（绑定元宝也算）·三样都没有才删 / 批量上限跨批；17 条断言）
-│   ├── e2e-mail-auto-claim.cjs（过期前自动入包 #867：到点才动 / 纯绑定元宝也入包 / 在线角色不动 / 背包满记次数不删信 / 幂等 / 清理闸 / 默认保质期；32 条断言）
 │   ├── e2e-ui-effect.cjs（特效 #594 升级 + #634 掉落光效六档：观察员可读不可写 / seed 出厂值与顺序 / 没有新建·删除 / 数值边界 / key 404 / 保存追账 / 快照即最新 / 审计 / 文档契约）
-│   ├── config-sync.cjs（配置快照：分类守点 / 值转义 / 往返 / 改动同步 / 坏文件拒绝）
-│   └── backup.cjs（运行中备份 / 恢复留档 / 保护性拒绝 / 自动定时备份）
+│   ├── …（其余 e2e-*.cjs 与 package.json 的 test:e2e* 一一对应，这里只列常用几套）
+│   └── config-sync.cjs（配置快照：分类守点 / 值转义 / 往返 / 改动同步 / 坏文件拒绝）
 ├── openapi.json                    机器可读契约（提交进仓库）
-├── data/                           SQLite 数据文件（不进版本库）；**例外：config-sync.sql 要提交**
+├── data/                           SQLite 数据文件（不进版本库）
 └── .env.example · package.json · tsconfig.json · tsconfig.build.json
 ```
 
@@ -270,20 +213,19 @@ server/
 所以配置走**导入导出 SQL**，不碰种子、也不碰运行时数据：
 
 ```bash
-make config-export     # 管理端改完 → 把库里 39 张配置表覆盖写入 data/config-sync.sql
-git add server/data/config-sync.sql && git commit
-# —— 另一台机器 ——
-git pull && make config-import       # 整表替换配置；账号与角色存档原样保留
+#1518 起没有出厂快照文件，也没有命令行导出/导入入口。
+源机器：管理端「系统信息」→ 导出配置快照（下载 SQL 文本）
+目标机器：管理端「系统信息」→ 导入配置快照（整表替换；账号与角色存档保留）
 # 然后重启服务端（配置在进程内存里有副本）
 ```
 
 | 命令 | 作用 |
 | --- | --- |
-| `make config-export` | 库 → `data/config-sync.sql`（只读导出，服务在跑也能导） |
-| `make config-import` | `data/config-sync.sql` → 库（整表替换，一个事务） |
-| `make config-check` | 快照是否落后于当前库（落后退出码 1，报「哪张表第几行」） |
+| 管理端导出配置快照 | 库 → SQL 文本（只读导出，服务在跑也能导） |
+| 管理端导入配置快照 | SQL 文本 → 库（整表替换，一个事务） |
 
-**哪些表进文件**：唯一分类处是 `scripts/lib/config-tables.cjs` —— 39 张配置表 + 38 张运行时表。
+
+**哪些表进文件**：唯一分类处是 `scripts/lib/config-tables.cjs` —— 43 张配置表 + 38 张运行时表。
 账号 / 角色存档 / 审计 / 世界怪物实例永远不进。库里出现**没归类的表**时导出
 直接报错（新加表忘了分类，比漏同步更难查）。
 
@@ -335,12 +277,12 @@ git pull && make config-import       # 整表替换配置；账号与角色存�
 | `quests` | 任务配置（#396） | 单目标（kill / talk / collect）+ 奖励（绑定元宝 / 经验 / 物品 JSON 列）；`kind` 分主线（一次性）与日常（领奖删行可重接）；`prev_quest_id` 组线性链，环检测在 service（`assertQuestConsistency`）。管理端可增删改，改完随配置快照下发 |
 | `quest_progress` | 玩家任务进度（#396） | `PRIMARY KEY (role_id, quest_id)`；`status`（accepted / ready / claimed）+ `progress` + `reset_day`。kill 由实时进程发 `monster:killed`、任务服务订阅后写（#401 起走总线），talk 由 NPC 对话推进，collect 在交付时查背包；main / daily / weekly 领奖后都留 `claimed` 行（#815：删行会抹掉「这一轮领过」的证据）。`reset_day` 存**本轮起点天号**：日常 = 那天、周常 = 本周周一（#864），落后即过期（`submit` 返 20033），跨轮再接时原地覆盖重置。放弃（#865）删非 claimed 行 |
 | `role_positions` | 角色位置快照（#862/#863） | `PRIMARY KEY (role_id)` + `map_id` / `x` / `y` / `updated_at`。**唯一写者是实时进程**（`PlayerPresenceService` 按 `rolePositionPersistMs` 默认 1 秒节流，坐标没变不写，`dropAccount` 删行），存档进程只读它判「有没有站在 NPC 旁边」（新鲜度窗口 10 秒）。运行时投影，不进 `config-sync` |
-| `achievements` | 成就配置（#401） | 条件（`condition_type` / `target` / `count`）+ 奖励（绑定元宝 / 经验 / 物品 JSON 列）+ `category` / `sort_order` / `hidden`；seed 来自服务端 `config-sync.sql`，管理端可增删改，**有玩家记录拒删** |
+| `achievements` | 成就配置（#401） | 条件（`condition_type` / `target` / `count`）+ 奖励（绑定元宝 / 经验 / 物品 JSON 列）+ `category` / `sort_order` / `hidden`；出厂行由管理端导入的配置快照带进来，管理端可增删改，**有玩家记录拒删** |
 | `role_achievements` | 玩家成就记录（#401） | `PRIMARY KEY (role_id, achievement_id)`；**只有累计型写 `progress`**（状态型查询时现算，故没有行也正常）；`achieved_at` 非空 = 可领、`claimed_at` 非空 = 已领；达成后不再累加，行不会因达成而删除 |
 | `equip_aligns` | 装备外观对齐几何（#513） | 一行 = 一件衣服 / 一把武器 / 一套裸模的**外观**几何：`id` 形如 `cloth:cloth_1` / `weapon:weapon_1` / `role:1`；`out_positions` 是 8 个方向的 `[x, y]` JSON；`out_manual = 1` 表示绝对位置（武器的渐进语义）；**没有行 = 用客户端配置里的值**，所以「重置」就是删行 |
 | `role_mails` | 游戏内邮件（#429 / 频道 #436 / 保质期 #439） | `id` 主键 + `role_id`（外键级联）；`channel`（四枚举：system / reward / social / combat，默认 system，与来源标签 `kind` 分工）/ `kind` / `title` / `body` / 附件（`bind_gold` / `exp` / `attachments` JSON 列）+ `read_at` / `claimed_at` + `expires_at`（毫秒时间戳，NULL = 永不过期，由投递方在 send 时给 `ttlMs`）。**与 `mail_queue` 无关**（那张是外发 SMTP 投递队列，其 `MAIL_RETENTION_DAYS` 是投递记录的保留期，与收件箱保质期是两件事）。附件在领取时才入包；`claimed_at` 为空且带附件的行拒绝删除；**带未领附件的行即使过期也不清理**（过期不等于替玩家扔奖励），清理任务每轮最多删 `MAIL_PURGE_BATCH` 条；索引 `(role_id, created_at DESC)` 取箱、`(role_id, claimed_at)` 数未领 |
 | `world_meta` | 世界代际（#295 阶段二） | 单行表（id 恒为 1）；合并区时 `epoch`+1，两个进程的世界内存靠轮询它作废旧状态（跨进程的「库被改写过」信号） |
-| `map_spawn_areas` | 刷怪区（#295 阶段一 / #667 后台绘制） | **管理端地图页拖框绘制**（`POST/PATCH/DELETE /admin/maps/:id/spawn-areas`），TMX 的 monster 组不再是来源；每区域按**密度目标**（`max × 时段系数 × 人数系数`，`density_peak` / `density_off` / `peak_hours` 三列为空时等于 `max`）在矩形内随机落点播种，`min` 恒为 0；越界区域只告警并把落点钳进图内（#850）。worldJoin 只收 mapId，**改动 1 秒内由 tick 按差量对齐**（补每次最多 2 只、多的删最久没被攻击的，正在打的不删）。实例的归属区记在 `world_monsters.area_id` |
+| `map_spawn_areas` | 刷怪区（#295 阶段一 / #667 后台绘制 / #1559 定时刷新） | **管理端地图页拖框绘制**（`POST/PATCH/DELETE /admin/maps/:id/spawn-areas`），TMX 的 monster 组不再是来源；每区配 `min` / `max` / `refresh_sec`，按**自然时间**对齐检查（30 秒 = 每分钟 `:00/:30`，3600 秒 = 每个整点）：到点清尸体，存活数低于 `min` 随机补到 `min~max`；平时每秒只裁超额与孤儿（改小 / 删区 1 秒内收敛）。启动预加载「本片活区 × 有区的图 × 公共线」，公共线不卸载。实例的归属区记在 `world_monsters.area_id` |
 | `role_level_curves` | 角色等级曲线（#786） | 主键 `(curve, seq)`：4 条独立曲线（`exp` / `hp` / `attack_max` / `defense_max`）× 6 段，每行 = 一段的 `from_level` / `to_level` / `start_value` / `per_level` / `accel`；段内 `start + per_level×k + accel×k(k-1)/2`（`k = level - from_level`），超出末段外推，所以上限调大不用改曲线。蓝 = 血/2、回血 = 血/100、攻防下限 = 上限×0.7、三系同值全是派生的。**只可改不可增删**（非末段改 `to_level` 会联动下一段 `from_level`）。旧的 `level_exps` / `growth_segments` / `role_levels`（#655 逐级 60 行）已随 #786 下线并 `DROP TABLE` |
 | `growth_scalars` | 成长标量参数（#256） | 等级上限 / 经验节奏 / 自然回蓝 / 泡点 / 暴击 / **属性点系数与洗点花费（#833）** / **等级差压制系数（#834）**；各键取值域见 `GROWTH_SCALAR_SPECS`；改 `roleMaxLevel` 会把四条曲线末段 `to_level` 一起拉平 |
 | `ranks` | 军衔配置（#250） | 阶数序列固定（1..100），只可改不可增删；衔名 / 大段名 / 晋升价格 / 八项属性（出厂 = rank-seed 展开，#590） |
@@ -354,7 +296,7 @@ git pull && make config-import       # 整表替换配置；账号与角色存�
 | `skills` | 技能配置（#367） | 主键是技能 id；**角色与怪物同表**，`owner`（`role` / `monster`）区分并可按归属筛选；分类 / 目标类型 / 动作 / 特效 / 冷却 / 耗蓝 / 距离 / 等级 / 伤害系数（JSON，下标 = 等级 - 1）/ 挂载状态 `status_id` / **释放限制**（`cast_lock_ms` 动作锁、`require_target`）/ **战斗扩展**（`crit_rate` / `crit_damage` / `def_ignore` / `push_distance` / `push_chance` / `second_hit_ratio` 两段连击系数 / `pull_distance` 拉人距离，后两者互斥且推优先）；跨字段约束在 service（状态型必须挂状态、主动至少一条倍率、`status_id` 必须存在）；**怪物技能（9000 段）可增删**（角色技能清单固定，id 被技能栏 / 快捷键 / 存档引用；被怪物挂载引用中的行拒删）；**玩家技能等级只由 `POST /roles/:id/skill-upgrade` 推进**（#828：花费 = 当前等级点、上限 = 伤害系数档数） |
 | `statuses` | 状态配置（#367） | 主键是状态 id（被 `skills.status_id` 引用）；`owner` 同上分流；时长 / 来源 / 图标 / 身上特效 / `combat`（JSON：格挡概率、格挡系数、防御倍率、**攻击倍率**，缺省 = 该维度不参与）——**角色侧公式在客户端 `BattleMath`，怪物侧在服务端 `MonsterAiService`**（#372：狂怒乘出手伤害、硬化皮肤乘防御项）；**周期与控制**（#826 第三批，五列）：`kind`（`buff`/`damage`/`control`/`speed`，只用于分组）/ `max_stacks`（叠层封顶）/ `tick_ms` + `tick_effect`（JSON：`hp` / `mp` / `hpPercent` / `mpPercent`，每秒按拍结算且**不推 revision**）/ `control_flags`（JSON：`stun` / `root` / `silence`）；JSON 列的唯一解析出口是 `common/config-json.ts`；id 清单固定，只可改不可增删 |
 | `monster_skills` | 怪物技能挂载（#372） | 复合主键（`monster_key` + `skill_id`）；一只怪放哪些技能、`priority`（越小越先）、`cooldown`（秒，NULL = 用技能自身的冷却）；**整份替换**（PUT 这份清单就是全部，空数组 = 只普攻）；校验技能必须存在且 `owner=monster`、同怪不重复挂 |
-| `fashions` | 时装配置（#257） | 主键是时装 id（出厂在 `config-sync.sql`，如 `cloth_2`）；名称 / 描述 / 售卖价 / 获得渠道（复用 AcquireChannel，seed 默认 unavailable）/ 八项属性（seed 全 0）；`icon` / `in_res` / `out_res` 资源路径可改（管理端图片选择器）；id 清单固定，只可改不可增删；**角色存档的 `fashionCloth` 存的就是这里的 id**（#377 穿戴系统，null = 没穿） |
+| `fashions` | 时装配置（#257） | 主键是时装 id（出厂在配置快照里，如 `cloth_2`）；名称 / 描述 / 售卖价 / 获得渠道（复用 AcquireChannel，seed 默认 unavailable）/ 八项属性（seed 全 0）；`icon` / `in_res` / `out_res` 资源路径可改（管理端图片选择器）；id 清单固定，只可改不可增删；**角色存档的 `fashionCloth` 存的就是这里的 id**（#377 穿戴系统，null = 没穿） |
 | `mall_categories` | 商城分类（#758） | 运营自建的陈列分组（id 服务端生成 `mc_*`），只带显示名与排序；**允许动态增删**的配置表，分类下还有上架商品时拒删（409 50028） |
 | `mall_goods` | 商城上架商品（#758） | 主键是商品 id（装备变体 id）；运营手动上架/下架，只存**售价**与**购买等级**两个运营字段（名称/图标/部位是装备数据）；购买链路与快照同读这张表；**允许动态增删**（同分类一起接手老 mall_prices 的「唯一可增删」定位） |
 | `drop_tables` | 掉落表（#254） | 主键是表 id（`[a-z][a-z0-9_]{0,49}`）；`picks`（捞取次数）与 `entries`（goodId / 权重 / 概率 / 数量区间）都是 JSON 列，结构校验在 service（goodId 必须在生成物 ITEM_LABELS 里）；**允许动态增删的配置表**（同 mall_prices 定位），被 `monster_drops.table_id` 引用中的行拒删；seed 三张具名表 common / elite / boss + default 兜底 |
@@ -540,28 +482,12 @@ admin/src/api/{routes,models,endpoints}.ts
 | 脚本 | 断言数 | 覆盖 |
 | --- | --- | --- |
 | `test/e2e.cjs` | **248** | 注册登录 / 角色 CRUD 与重名 / 保存与切换在线 / 越权与令牌受众隔离 / 管理端全流程 / **文档三组分类与每个接口的权限标注** / 只读观察员越权 / 超管保护 / **公告的公共拉取与生效时间窗** |
-| `test/e2e-roles.cjs` | **186** | 角色管理专项：修订号乐观锁 / 六维筛选 / 结构化字段校验 / 批量与整账号删除 / 只读观察员越权 / 文档 / 角色上限 / 身份独占 / 登出 |
-| `test/e2e-role-vitals.cjs` | **28** | 血蓝收权（#596）：save 上报血蓝一律被服务端结算值覆盖（超上限夹回、负上报不动基线、结算游标伪造无效）/ 复活接口（未死亡 20015、死亡满血、revision 不推进）/ 死亡状态不回复（改包上报满血无效）/ 自然回复 lazy 结算（累加器保留零头）/ 管理端 PATCH hp·mp 运营旁路 / openapi 契约 |
-| `test/e2e-role-fashion.cjs` | **35** | 时装收权（#596）：save 上报穿着被库值回填、拥有清单（独占字段）整份删除 / 老档迁移把当前穿着认领进清单 / 穿·脱接口（未拥有 20017、进度型 revision+1、null 脱下幂等、不动数值）/ 购买接口（未开放渠道 20016、绑定元宝不足 20011、扣费与清单落账、重复购买拒收、乐观锁）/ 管理端 PATCH fashionsOwned 发放 / openapi 契约 |
-| `test/e2e-role-migration.cjs` | **41** | 存档版本（#818）：新号带 `schemaVersion` / 老档进游戏即迁移并落库（绑定元宝·背包·revision 都不变）/ 装备槽裸 id → `{ id }`、空串 → `null`、脚本按库里 `bind_on_drop` 回填 `{ id, bound: true }`（v3 / #816）/ 版本比代码新 → 20028 拒登且不置在线标记 / `make migrate` 的 dry-run 版本分布与「全有或全无」 |
 | `test/e2e-role-corrupted.cjs` | **22** | 坏档（#819）：坏 JSON 拒登 20029 + `corrupted=1` + 字节原样保留 / 修好自动解封 / 在线期间变坏档写入被拒 / 缺字段按空值回填（不再采信客户端那份） |
 | `test/e2e-role-optimistic.cjs` | **27** | 乐观锁（#820）：不带 `revision` → 400/40000（存档 + 商城 + 背包 + 成长线四条路径）/ 过期基线 → 20006 且一行不写库 / 并发两次只有一次成功、revision 只 +1 / `UPDATE … WHERE id = ? AND revision = ?` 的静态断言 |
 | `test/e2e-guard.cjs` | **283** | 运营与安全底座：口令重置与令牌作废 / 自助改密 / 操作日志落库·打码·筛选·导出 / 用户名与 IP 双维度限流 / 踢下线 / 封禁闭环 / 看板 / 列表排序 / 系统信息与启动自检 |
 | `test/e2e-mail.cjs` | **120** | 邮件通道：入队即返回 / 后台投递到已发送 / **指数退避重试与用尽上限后标失败**（原因可查）/ 手动重投把次数归零 / 未配置 SMTP 时整体禁用 / 密钥只报形态 / 模板必填变量缺失即拒发。用**可注入的假发信器**（`MAIL_TRANSPORT=fake|fail`），不需要真实 SMTP |
 | `test/e2e-account-email.cjs` | **28** | 玩家邮箱字段：只读观察员看不到也改不了 / 补录·查看·清空 / 格式校验与同邮去重（大小写不敏感）/ 发信按关联账号邮箱兜底 / 契约权限点标注 |
-| `test/e2e-realtime.cjs` | **84** | 实时通道：票据一次性（换完即焚 / 过期 / 伪造 / 串号都拒）/ **握手被拒时回答的是一个 HTTP 401 包裹体而不是「先建连再关」** / 应用层 ping→pong / 一账号一条连接（新连接顶掉旧的，关闭码 `4000`）/ 协议层存活探测 / SIGTERM 时连接收到 `1001` 且进程立刻退出 / roleUpdate 权威快照（血蓝·时装以服务端为准，体验字段云同步）/ **互见位置仲裁**（瞬移帧屏蔽、持续异常跟随、垃圾坐标拒绝、负血量夹 0） |
-| `test/e2e-combat.cjs` | **179** | 伤害结算上移（世界权威适配）：非法出手全被拒（bad_request / unknown_skill / unknown_target / skill_not_learned）/ **伤害由服务端按快照数值算出**（落点在公式带内、血量算术自洽）/ 同 castId 幂等重发（duplicate、不重掷、不多扣血）/ 死亡由服务端判（killed 恰好一次、之后 target_dead）/ **目标查世界实例**（不存在的 instanceId 拒收）/ 清账不复活死怪 / 快照带重生倒计时 / 换图往返状态保持 / 重连 rejoin 不翻倍 / **绑定与溯源**（掉落三规则判绑定、装备记来源；扣一部分 / 卖一半 / 穿脱都不洗白 —— #789 / #816） |
-| `test/e2e-world.cjs` | **24** | 世界权威：**空图按刷怪区播种**（不认识的怪物 key 跳过、落点在区域矩形内、重复 join 不翻倍、账号间共享同一实例）/ 结算直接落世界（快照血量 = 结算血量、B 视角同步）/ 打死怪进重生队列 / **tick 到点重生并广播** / 优雅关闭全量落盘 / **重启后实例身份与血量原样恢复**（到期重生一次性补处理） |
-| `test/e2e-world-viewers.cjs` | **22** | 观看者集合（#821）：换图即退出旧图（旧图的世界频道不再投递给离开的人）/ 最后一人离开后不再采样（另一张有人的图作为对照）/ 空闲阈值后从内存卸载且还有人在看的图不被卸载 / 卸载不丢状态（实例 id 不变、人回来采样就回来）/ 同图重复进图不会把自己退成无人 / 断线走同一条退出路径 |
-| `test/e2e-dual.cjs` | **14** | 双进程形态（#175）：存档进程（`REALTIME_EMBEDDED=false`）没有实时接口（取票 404）/ 实时进程凭**同一份库**校验令牌（取票 → WS → welcome）/ worldJoin 播种与 cast 结算在实时进程跑通 / 落盘后**测试进程开只读连接可见** `world_monsters`（WAL 承接跨进程写）/ 管理端在存档进程踢下线 → 实时进程巡检间隔内断连（close `4000`）/ 存档进程重置密码 → 旧令牌在实时进程取票被拒（`token_version` 对库比对） |
-| `test/backup.cjs` | **87** | 备份 / 恢复：运行中 `VACUUM INTO` 拿一致快照 / 恢复后旧库留档 / 坏文件与「服务可能在跑」的保护性拒绝 / 自动定时备份（真实进程、失败可见、到点判定纯函数） |
 | `test/config-sync.cjs` | **43** | 配置快照导出 / 导入（**不起服务**）：分类守点（新表漏归类当场报错）/ 值转义（单引号·换行·NULL）/ 往返逐字节等价 / 改值与删行能同步过去 / 有五种坏文件被拒绝 / `compare` 能定位到落后的是哪张表 |
-| `test/e2e-rank.cjs` | **56** | 排行榜（#400）：**三个榜（等级 / 战力 / 击杀）的名次与数值逐个对** / 并列时同名次（竞赛排名，同分再按 roleId 升序）/ 战力榜与等级榜不同序（证明不是照抄等级）/ 分页切片、空页、`size` 夹上限与非法分页 `/ `me` 榜内榜外名次都真实、当前无在线角色时返回「没有名次」、未登录被拒 / 刷新周期设为零时快照不随存档变、`computedAt` 不动 / 条目恰好八个字段且不带 `accountId`·`data`·在线状态 / 周期定时重算真的换了一份 |
-| `test/e2e-bag.cjs` | **40** | 背包与穿戴（#556）：穿戴 / 卸下 / 丢弃 / 整理与搬运全在服务端；**move·tidy 只验两条守恒**（网格形状 + 同 id 总件数）；等级门槛与部位由服务端判（1 级穿 10 级衣服被拒且衣服还在包里）；穿脱当场重算属性（脱掉加血装备血量跟着降）；**装备槽存 `{ id, bound?, from? }`**（#816：槽位值是对象、不再折叠成裸 id）；**`PUT /roles/:id` 改不动背包 / 装备 / 技能**（回填而不是拒收）；**背包尺寸归客户端配置**（改大能长个且不丢东西，存档不重排位置）；错 revision → 20006、别人的角色 → 40300 |
-| `test/e2e-skill-upgrade.cjs` | **54** | 技能升级（#828）：建号 `skillPoints` = 1 且技能全 1 级；升级扣 `当前等级` 点、等级 +1、revision +1（回执与库里同步）；**20035 点数不足时一点都没动**（等级 / 点数 / revision 都不变）；20034 三种目标不合法（怪物技能 / 认不出的 id / 系数为空）；20036 到顶（上限 = 系数档数）；**伤害系数真的取下一档**（把两档改成 1× / 20×，升级前后同一只怪 15 → 400）；`PUT /roles/:id` 带改过的 `skills` / `skillPoints` 被回填成库里的值 |
-| `test/e2e-map.cjs` | **122** | 地图管理（#573，**玩法配置可改、资源本体不可改**）：11 张图按 id **数值**升序（`10` 不排到 `2` 前面）/ 两类计数各归各位（`monsterAreaCount` 是客户端 TMX 的矩形、`spawnAreaCount` 是库表行数）/ **两套坐标对账**（`groups` 是 Tiled 原始口径，`spawnAreas` 是世界坐标 —— 同一个矩形的中心必须对得上）/ **玩法配置保存即生效**（列表 / 详情 / **玩家配置快照**三处同步；请求里塞 `src` 被白名单剥掉，下发方改不到客户端加载哪张图）/ 参数越界（类型 / 等级 / 名称）一律 400 且没写进去 / **POST·PUT·DELETE 一律 404**（没有「新建 / 删除地图」这回事：图存不存在由 TMX 决定）/ 不存在的图 404 + 50032 / 观察员可读、写 403、无令牌 401 / 文档契约与「没有 Map 写模型」 |
-| `test/e2e-map-movement.cjs` | **34** | 移动校验（#811）：`runtime_params.movement` 三档 `mode` 的口子（GET / PATCH / 非法档位 400 / 关掉 `tolerance<1` 的跨字段校验）/ **`log` 档照判照接受**（超速帧仍被采纳，只记账）/ **`enforce` 档单帧即拒 + 立刻回 `posCorrect`**（回的是上一次被接受的坐标，不是本帧夹出来的）/ **正常移动不误判**（4Hz 25px 小步、掉帧 600ms 走 240px 都放行）/ 穿墙判 `reason: "wall"` / 复活（`hp` 从 ≤0 变 >0）那一帧一律接受 / `off` 档完全放行 / 改 `movement` 不清别的分组。观察手段：`players` 帧里**也含自己那一条**，从最近一帧按 `accountId` 取权威 x |
-| `test/e2e-map-path.cjs` | **27** | 服务端寻路（#811）：位置未上报 → `unreachable` / **起点取服务端坐标**（客户端说了不算）/ **逐段 4px 采样证明路点不穿墙**（刻意不复用服务端的 `segmentHitsAabb`，避免自证）/ 拉直有效（开阔直线 < 1.25 倍且 ≤2 个路点）/ 目标在墙里 → `snapped` / 图外 → `unreachable` / `auto_battle.cellSize` 改 80 立刻生效 |
 
 
 ```bash
@@ -569,7 +495,7 @@ cd server && npm run verify          # 编译 + 全套 e2e（清单自动扫 pac
 env -u NODE_OPTIONS npm run verify   # 受限终端里要清掉 NODE_OPTIONS
 ```
 
-改了哪块就优先跑对应那套（改角色接口 → `test:e2e:roles`；改地图 / 刷怪区 → `test:e2e:map`；**改移动 / 寻路 / 位置仲裁 → `test:e2e:map-movement` 与 `test:e2e:map-path`**；改口令 / 审计 / 限流 / 踢下线 → `test:e2e:guard`；改邮件 → `test:e2e:mail`；改屏蔽 / 举报 → `test:e2e:blocks`；改排行榜 → `test:e2e:rank`；改实时通道 → `test:e2e:realtime`），
+改了哪块就优先跑对应那套（改口令 / 审计 / 限流 / 踢下线 / 管理端权限 → `test:e2e:guard`；改邮件 → `test:e2e:mail` 与 `test:e2e:mail-expiry`；改区服 → `test:e2e:zone-*`；改存档迁移 / 乐观锁 → `test:e2e:role-optimistic`、`test:e2e:role-corrupted`；改属性点 / 仓库 → `test:e2e:attr-points`、`test:e2e:warehouse`），
 但**提交前 `npm run verify` 都该过一遍**。
 
 ## 相关文档

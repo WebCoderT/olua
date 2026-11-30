@@ -130,6 +130,12 @@ cd .. && make audit    # 跨端审计，含 tools/audit-admin-ui.cjs
 | 看**动起来**的图集 | `FrameAnimation` | 全帧循环播放，帧率与客户端同档（见第八点五节） |
 | 页面级提示 | `toastSuccess` / `toastError` | 不要自己 setState 一个横幅 |
 
+**「有无」小标签**（地图卡片 `MapCard`，#1565）：存在性用 `text-[11px]` 彩色文字，与「复活点」同款 ——
+同一行、同字号、同透明度，**只换色**；标签在 = 有，没有就不显示，数量留给下面那行灰字
+（标签答「有没有」、灰字答「多少」）。三色是**画布对象色的引用**（`MapCanvas` 的 `COLOR`，
+画布色属数据、不属 UI，见上面规则 3）：刷怪区 `text-gold/70`、碰撞盒 `text-ember-hi/70`、
+复活点 `text-jade/70`。加同类标签照这个来，别改字号、别加底色。
+
 ### 筛选条：块内上下结构，整组一行
 
 ```tsx
@@ -244,24 +250,31 @@ cd .. && make audit    # 跨端审计，含 tools/audit-admin-ui.cjs
   看起来像「动画卡了一下」。
 - **一屏多个播放器不各起一条 `requestAnimationFrame`**：模块级一个共享节拍器，组件挂载订阅、
   卸载退订，最后一个退订时停表；素材（plist 解析 + 图片解码）按路径缓存，翻页来回不打网络。
-- **trim 偏移按 `spriteSourceSize` 摆**，画布取全帧最大原始尺寸 —— 裁剪过的帧不会左右抖。
+- **trim 偏移按 `spriteSourceSize` 摆**，画布取全帧最大原始画布 —— 每帧按**原始画布中心**对齐
+  （等价 Cocos 里 sprite 锚点居中）再叠 trim 偏移；帧尺寸不一致或旋转帧与正排帧混在一张图里时，
+  两分支口径不一致会让播放每帧都左右上下跳（#1508）。
+- **plist 的布尔是空元素**：`<key>rotated</key><true/>` 的 `textContent` 是**空串**，
+  所以 `textContent === "true"` 永远不成立。判断一律走 `components/plistBool.ts` 的 `plistBoolIn()`。
+  #1508 之前两个解析点都写成文本比对，`rotated` 恒 false，NPC / 特效 / 翅膀的旋转帧被按 `w × h`
+  取样 —— 表现为预览「右侧切掉一块 + 底部串进下一帧」的鬼影，而客户端（走 SpriteAtlas）正常。
+  旋转帧在纹理里实际占 `h × w`，取样 + 逆时针摆正只在 `atlasDraw.ts` 实现，别处不许自己 `drawImage`。
 
-## 八点六、清单型候选：别名 / 分组直接当 label / group（#749）
+## 八点六、清单型候选：候选就是 key 本身（#749 / #1619）
 
-运营自己维护的清单（`border_items` / `background_items`）没有游戏数据表可查，但它的
-`name` / `group` 本来就是管理端属性 —— `catalog.appearanceOptions(kind, items)` 直接把清单条目
-映射成 `EntityOption`：**id = key**（客户端只认它）、**label = 别名 || key**、**group = 分组**
-（缺省给「未分组」，否则分组 chips 会漏掉这些条目）、**note = `key · 分组`**、检索串含三者。
+运营自己维护的清单（`border_items` / `background_items`）没有游戏数据表可查，清单条目只有
+`key` + `effect`（#1619 删掉了别名 / 分组）。`catalog.appearanceOptions(kind, items)` 直接把清单条目
+映射成 `EntityOption`：**id = key**（客户端只认它）、**label = key**、**group = ""**
+（分组 chips 只在多于一组时出现，空串正好不显示）、`note` 留空（选择器按「有值才渲染」处理）。
 
 三个开关，都是为「图本身就是内容」开的，缺省不动其他页面：
 
 - `image.animate = true` → `EntityImage` 走 `FrameAnimation`（边框光效 / 背景流动看首帧判断不了）；
 - `EntityPicker` / `EntityPickerList` 的 `imageSize`（默认 32，这类给 56）；
-- 棋盘格 / 表单字段用「预览 + 别名 + key」的**整块按钮**，不用 `<Select>`：84 条 key 的下拉
+- 棋盘格 / 表单字段用「预览 + key」的**整块按钮**，不用 `<Select>`：84 条 key 的下拉
   等于让人背编号，而且 `<Select>` 里放不了图。
 
-反向的一条：**引用已不在清单里时照实显示 key 并标黄**（清单页「从文件夹同步」会连被引用的
-素材一起删）—— 客户端对坏 key 是安静跳过，界面装作没事就等于把「哪个品质没边框」藏起来了。
+反向的一条：**引用已不在清单里时照实显示 key 并标黄**（清单页删掉素材后，棋盘里那一格就落空）——
+客户端对坏 key 是安静跳过，界面装作没事就等于把「哪个品质没边框」藏起来了。
 
 ## 九、禁用清单（= `tools/audit-admin-ui.cjs` 的七条规则）
 

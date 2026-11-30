@@ -1,4 +1,5 @@
-import { Graphics, isValid, Label, Node, ScrollView, Size, Vec2 } from "cc";
+import { Graphics, instantiate, isValid, Label, Node, Prefab, ScrollView, Size, UITransform, Vec2 } from "cc";
+import ListRow from "../../components/common/ListRow";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
@@ -13,6 +14,8 @@ import { buttonTone } from "../../../configs/hudLayout";
 import type { ButtonTone } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog from "./dialog-kit";
+import QuestBody from "./QuestBody";
+import TabItem from "./TabItem";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
 
 /** 两个页签（进行中 / 可接） */
@@ -43,9 +46,13 @@ const TABS: QuestTab[] = ["active", "available"];
 export default class QuestDialog extends BaseDialog {
   /** 当前页签 */
   private tab: QuestTab = "active";
-  /** 页签底图与文字（选中态重画） */
+  /** 页签底图与文字（选中态重画；旧路径 = tab-kit 手拼） */
   private tabNodes = new Map<QuestTab, Node>();
   private tabLabels = new Map<QuestTab, Node>();
+  /** prefab 路径的实体页签（与 tabNodes 二选一，两者不会同时有值） */
+  private tabItems = new Map<QuestTab, TabItem>();
+  /** 本体（prefab 注入成功时非空；缺件时保持 null 走旧路径） */
+  private view: QuestBody | null = null;
   /** QuestStore 订阅（打开期间有效；关闭时退订） */
   private unsubscribe: (() => void) | null = null;
   /** 正在动作中的任务 id（防连点；响应回来后清） */
@@ -54,7 +61,7 @@ export default class QuestDialog extends BaseDialog {
   /** 打开 / 关闭弹窗（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
-      this.createTabs();
+      if (!this.mountPrefab()) this.createTabs();
       this.unsubscribe = QuestStore.onChange(() => {
         this.refreshTabCaptions();
         this.render();
@@ -75,6 +82,39 @@ export default class QuestDialog extends BaseDialog {
 
   //#region 页签
 
+  /**
+   * 挂本体 prefab（#1613 批 4a）
+   *
+   * prefab 里页签 / 列表视口都是**实体节点**，这里只接线不做几何；缺件（场景没绑 /
+   * @property 没连）一律退回旧路径 —— 弹窗不能因为 prefab 打不开。
+   */
+  private mountPrefab(): boolean {
+    const prefab = QuestBody.getPrefab();
+    if (!prefab) {
+      console.warn("QuestDialog: questDialogPrefab 未注入（Game.questDialogPrefab），退回代码手拼（#1613）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(QuestBody);
+    if (!view || !view.isComplete()) {
+      console.warn("QuestDialog: prefab @property 引用不全，退回代码手拼（#1613）");
+      node.destroy();
+      return false;
+    }
+    this.view = view;
+    // 页签：文案唯一来源仍是 texts.tabs（prefab 里烘的是同一份）
+    this.tabItems = new Map();
+    TABS.forEach((tab, index) => {
+      const item = view.tabOf(tab);
+      if (!item) return;
+      item.setText(layout.texts.tabs[index]);
+      item.onTap(() => this.select(tab), this);
+      this.tabItems.set(tab, item);
+    });
+    this.dialog!.addChild(node);
+    return true;
+  }
+
   private createTabs() {
     const dialog = this.dialog;
     if (!dialog) return;
@@ -92,6 +132,11 @@ export default class QuestDialog extends BaseDialog {
   }
 
   private paintTabs() {
+    // prefab 路径：两态的底与字色由 TabItem 自己画（#1613）；旧路径仍重画手拼页签
+    if (this.view) {
+      TABS.forEach((tab) => this.tabItems.get(tab)?.setActive(tab === this.tab));
+      return;
+    }
     paintTabStrip(this.tabNodes, this.tabLabels, TABS, this.tab, layout.tabs);
   }
 
@@ -101,13 +146,19 @@ export default class QuestDialog extends BaseDialog {
     const availableCount = QuestStore.available().length;
     const counts: Record<QuestTab, number> = { active: readyCount, available: availableCount };
     TABS.forEach((tab, index) => {
+      const base = layout.texts.tabs[index];
+      const count = counts[tab];
+      const text = count > 0 ? `${base}·${count}` : base;
+      const item = this.tabItems.get(tab);
+      if (item) {
+        item.setText(text);
+        return;
+      }
       const labelNode = this.tabLabels.get(tab);
       if (!labelNode || !isValid(labelNode)) return;
       const label = labelNode.getComponent(Label);
       if (!label) return;
-      const base = layout.texts.tabs[index];
-      const count = counts[tab];
-      label.string = count > 0 ? `${base}·${count}` : base;
+      label.string = text;
     });
   }
 
@@ -116,20 +167,32 @@ export default class QuestDialog extends BaseDialog {
   //#region 渲染
 
   private render() {
-    const body = this.body;
-    if (!body || !isValid(body)) return;
-    clearChildren(body);
-    const views = this.tab === "active" ? QuestStore.active() : QuestStore.available();
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
-    body.addChild(list);
-    const content = list.getComponent(ScrollView)?.content;
+    const content = this.listContent();
     if (!content) return;
+    const views = this.tab === "active" ? QuestStore.active() : QuestStore.available();
     if (views.length === 0) {
       const emptyText = this.tab === "active" ? layout.texts.activeEmpty : layout.texts.availableEmpty;
       content.addChild(UiHelper.createLabel("quest_empty", emptyText, layout.row.metaColor, layout.row.textFontSize, new Vec2(), new Size(layout.row.size.width, 32)));
       return;
     }
     views.forEach((view) => content.addChild(this.createRow(view)));
+  }
+
+  /**
+   * 内容容器：prefab 路径用实体视口（只清行，滚动位置与视口本身都不重建）；
+   * 旧路径留在 body 里现建一块 —— 两条路都只把行挂到 content 上。
+   */
+  private listContent(): Node | null {
+    if (this.view) {
+      clearChildren(this.view.content!);
+      return this.view.content;
+    }
+    const body = this.body;
+    if (!body || !isValid(body)) return null;
+    clearChildren(body);
+    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
+    body.addChild(list);
+    return list.getComponent(ScrollView)?.content ?? null;
   }
 
   /**
@@ -140,21 +203,6 @@ export default class QuestDialog extends BaseDialog {
   private createRow(view: QuestView) {
     const row = layout.row;
     const ready = view.status === "ready";
-    const node = UiHelper.createNode(`quest_row_${view.quest.id}`, new Vec2(), row.size);
-    const graphics = node.addComponent(Graphics);
-    UiHelper.paintRoundedPanel(graphics, row.size, row.radius, ready ? row.readyFill : row.fill, ready ? row.readyBorder : row.border);
-
-    node.addChild(
-      UiHelper.createLabel(
-        `quest_row_name_${view.quest.id}`,
-        view.quest.label,
-        row.nameColor,
-        row.nameFontSize,
-        new Vec2(row.nameX, row.nameY),
-        row.nameSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
 
     // 第二行：进行中看进度，可交付看「可交付」，可接看目标
     let meta = "";
@@ -173,35 +221,29 @@ export default class QuestDialog extends BaseDialog {
         .split("{count}")
         .join(`${view.quest.objective.count}`);
     }
-    node.addChild(
-      UiHelper.createLabel(
-        `quest_row_meta_${view.quest.id}`,
-        meta,
-        metaColor,
-        row.textFontSize,
-        new Vec2(row.metaX, -12),
-        row.metaSize,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-
     // 奖励列（稿 `.qrow2 .reward`：右对齐两行，经验 + 绑元，零值不显示整块）
     const rewardLines: string[] = [];
     if (view.quest.rewards.exp > 0) rewardLines.push(layout.texts.rewardExp.split("{value}").join(`${view.quest.rewards.exp}`));
     if (view.quest.rewards.bindGold > 0) rewardLines.push(layout.texts.rewardBindGold.split("{value}").join(`${view.quest.rewards.bindGold}`));
-    if (rewardLines.length > 0) {
-      node.addChild(
-        UiHelper.createLabel(
-          `quest_row_reward_${view.quest.id}`,
-          rewardLines.join("\n"),
-          row.rewardColor,
-          row.rewardFontSize,
-          new Vec2(row.rewardX, 0),
-          row.rewardSize,
-          Label.HorizontalAlign.RIGHT,
-          Label.VerticalAlign.CENTER,
-        ),
-      );
+
+    // #1436 批次二：优先 ListRow.prefab（底板 + 三列文字），缺省回退旧工厂。
+    //  动作区（接取/交付按钮、进行中角标）是动态按钮+回调，两种路径都在下面统一 addChild。
+    const prefab: Prefab | null = ListRow.getPrefab();
+    let node: Node;
+    if (prefab && isValid(prefab)) {
+      node = instantiate(prefab);
+      node.name = `quest_row_${view.quest.id}`;
+      node.getComponent(UITransform)?.setContentSize(row.size.width, row.size.height);
+      node.getComponent(ListRow)?.apply(row, view.quest.label, meta, rewardLines.join("\n"), ready, metaColor);
+    } else {
+      node = UiHelper.createNode(`quest_row_${view.quest.id}`, new Vec2(), row.size);
+      const graphics = node.addComponent(Graphics);
+      UiHelper.paintRoundedPanel(graphics, row.size, row.radius, ready ? row.readyFill : row.fill, ready ? row.readyBorder : row.border);
+      node.addChild(UiHelper.createLabel(`quest_row_name_${view.quest.id}`, view.quest.label, row.nameColor, row.nameFontSize, new Vec2(row.nameX, row.nameY), row.nameSize, Label.HorizontalAlign.LEFT));
+      node.addChild(UiHelper.createLabel(`quest_row_meta_${view.quest.id}`, meta, metaColor, row.textFontSize, new Vec2(row.metaX, -12), row.metaSize, Label.HorizontalAlign.LEFT));
+      if (rewardLines.length > 0) {
+        node.addChild(UiHelper.createLabel(`quest_row_reward_${view.quest.id}`, rewardLines.join("\n"), row.rewardColor, row.rewardFontSize, new Vec2(row.rewardX, 0), row.rewardSize, Label.HorizontalAlign.RIGHT, Label.VerticalAlign.CENTER));
+      }
     }
 
     // 动作区（右一）：可接 = ghost 接取；可交付 = 金键交付；进行中 = 灰角标（只示意状态，不可点）
@@ -304,5 +346,7 @@ export default class QuestDialog extends BaseDialog {
     this.busyQuestId = "";
     this.tabNodes.clear();
     this.tabLabels.clear();
+    this.tabItems.clear();
+    this.view = null;
   }
 }

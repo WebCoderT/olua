@@ -30,26 +30,29 @@ export interface Room {
    * 密度裁剪的宽限期截止时刻（毫秒）
    *
    * 合并区会把源区实例整批改牌搬进目标区（24 只 > 目标 12 只）。那是**一次搬迁**，
-   * 不是「配置改小了」—— 立刻按密度裁掉一半等于把源区那份世界状态扔掉。宽限期内只补不裁。
+   * 不是「配置改小了」—— 立刻裁掉一半等于把源区那份世界状态扔掉。宽限期内不裁。
    */
   trimGraceUntil: number;
+  /**
+   * 每个刷怪区的下一个刷新检查点（毫秒；#1559）
+   *
+   * 键是 `map_spawn_areas.id`。房间加载 / 重播时初始化成「下一个未来点」，
+   * 所以 9:40 启动不会立刻刷一次，间隔 1 小时就等 10:00。
+   */
+  refreshAt: Map<number, number>;
   /** 容量（`map_rules.max_players_per_room`，0 = 不限）；第③刀只记录，不据此拒人 */
   capacity: number;
   /**
    * 上一次「空房低频 tick」的时刻（毫秒；#1001）
    *
-   * 只对**空房**有意义：没人看的房间默认冻结（状态留到下一个观看者进图时由
-   * `ensure` 一次性补算），配了 `simulateWhenEmpty` 的图按 `EMPTY_ROOM_TICK_MS`
-   * 推进一次。放房间上而不是全局一个计时器：每间房的节拍互不相干，
+   * 只对**空房**有意义：#1559 起空房也跑定时刷新与裁剪（地图常驻），这个时刻只节制
+   * 「旧式逐只重生」（没有归属区的老实例）—— 配了 `simulateWhenEmpty` 的图按
+   * `EMPTY_ROOM_TICK_MS` 推进一次。放房间上而不是全局一个计时器：每间房的节拍互不相干，
    * 一张图的开线 / 卸载不该牵动别的图。
    */
   lastEmptyTickAt: number;
 }
 
-/** 这间房现在有没有人看（空闲回收与「无人冻结」的判据） */
-export function roomIsEmpty(room: Room): boolean {
-  return room.viewers.size === 0;
-}
 
 /**
  * 这间房是否已满（容量 0 = 不限）
@@ -61,7 +64,3 @@ export function roomIsFull(room: Room): boolean {
   return room.capacity > 0 && room.viewers.size >= room.capacity;
 }
 
-/** 房间的观感摘要（日志与监控用；别拿去当业务字段） */
-export function roomLabelOf(room: Room): string {
-  return `地图 ${room.mapId} / 区 ${room.zoneId} / 线 ${room.slot}（${room.viewers.size} 人看，${room.monsters.size} 只实例）`;
-}

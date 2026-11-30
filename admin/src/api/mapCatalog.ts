@@ -16,6 +16,14 @@ import type { MapSummary } from "./models";
  */
 let catalog: MapSummary[] = [];
 let loading: Promise<void> | null = null;
+/**
+ * 首次拉取是否已**落地**（成功或失败都算）
+ *
+ * 「名录是空的」有两种：还没拉回来 / 库里真的一张图都没有。表单的提示文案要分开
+ * （#1555：「正在读取」不该显示成「还没有地图」），所以这里存一个落地信号，
+ * 而不是拿 `catalog.length === 0` 猜。
+ */
+let settled = false;
 
 //#region 加载信号（#1268：与 gameData 同一套，Layout 订阅后落地时整块重渲）
 
@@ -48,9 +56,30 @@ export function mapIds(): string[] {
   return catalog.map((item) => item.id);
 }
 
+/**
+ * 取整条名录项（画布之外的页面要几何信息时用）
+ *
+ * 传送点放置表单要按**目标图**的尺寸说话（落点必须在 [0,W]×[0,H] 内，且新建时把落点
+ * 预置到图心）—— 目标图不一定是当前页这张，`detail` 里没有它的宽高。
+ * 名录没加载到就返回 undefined，调用方按「不知道尺寸」处理（只是提示少了数字）。
+ */
+export function mapSummary(id: string): MapSummary | undefined {
+  return catalog.find((item) => item.id === id);
+}
+
 /** 名录是否已加载（页面禁用「保存」之类的判据不该用它，只用于展示兜底） */
 export function mapCatalogLoaded(): boolean {
   return catalog.length > 0;
+}
+
+/**
+ * 名录首次拉取是否已落地（成功 / 失败都算；之后 `refreshMapCatalog()` 重拉期间又为 false）
+ *
+ * 与 `mapCatalogLoaded()` 的区别：那个答「有没有图」，这个答「读没读完」。
+ * 异步名单的默认值只能等「读完了」再算 —— 否则会把「还没读到」当成「没有」。
+ */
+export function mapCatalogReady(): boolean {
+  return settled;
 }
 
 /**
@@ -61,19 +90,22 @@ export function mapCatalogLoaded(): boolean {
 export function ensureMapCatalog(): Promise<void> {
   if (catalog.length) return Promise.resolve();
   if (!loading) {
+    // 重拉期间也算「没读完」：订阅者下一次渲染看到的是「正在读」而不是「空库」
+    settled = false;
     loading = mapsApi
       .list()
       .then((result) => {
         catalog = result.list;
-        // 通知订阅者（#1268）：已挂载页面读的还是「名录为空」的首渲态（地图名回落 id）
-        version += 1;
-        for (const listener of listeners) listener();
       })
       .catch(() => {
         // 名录拉不到就按 id 显示：这不是错误状态，只是少了个好听的名字
       })
       .then(() => {
         loading = null;
+        settled = true;
+        // 通知订阅者（#1268）：已挂载页面读的还是「名录为空」的首渲态（地图名回落 id）
+        version += 1;
+        for (const listener of listeners) listener();
       });
   }
   return loading;

@@ -12,6 +12,7 @@ import { GrowthScalarDto, LevelCurveDto } from "./growth.dto";
 import { ItemDto } from "./item.dto";
 import { MallCategoryDto, MallGoodEntryDto } from "./mall.dto";
 import { MapConfigDto, MapTypeGroupDto } from "../../map/dto/map.dto";
+import { WorldMapEdgeDto, WorldMapNodeDto } from "./world-map.dto";
 import { UiEffectConfigDto } from "../../ui-effect/dto/ui-effect.dto";
 import { MonsterDto, MonsterPresentationDto } from "./monster.dto";
 import { NpcDto } from "./npc.dto";
@@ -122,7 +123,7 @@ export class GameConfigSnapshotDto {
 
   @ApiProperty({
     description:
-      "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端 config-sync.sql）。" +
+      "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。" +
       "服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——" +
       "客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）",
     additionalProperties: { type: "number" },
@@ -177,6 +178,25 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => MapConfigDto)
   maps!: MapConfigDto[];
+
+  @ApiProperty({
+    description:
+      "世界地图节点（#1470：哪张图摆在世界地图画布的哪个位置）。客户端弹窗只画这里出现的图 —— " +
+      "没摆的图不进世界地图；画布逻辑坐标 760×560（原点左上、y 轴向上）",
+    type: [WorldMapNodeDto],
+  })
+  @Type(() => WorldMapNodeDto)
+  worldMapNodes!: WorldMapNodeDto[];
+
+  @ApiProperty({
+    description:
+      "世界地图连线（#1470：图与图之间的一条线 = 传送关系，触发逻辑归地图模块后续接）。" +
+      "线无向（两端已归一化）；`style` 分 `solid`（实线）/ `dashed`（虚线）两种；`curve` = 弧度"
+      + "（控制点相对中点的垂直偏移，0 = 直线，#1495）",
+    type: [WorldMapEdgeDto],
+  })
+  @Type(() => WorldMapEdgeDto)
+  worldMapEdges!: WorldMapEdgeDto[];
 
   @ApiProperty({
     description: "地图类型分组（顺序即传送弹窗的分组顺序；类型文案的唯一来源在服务端）",
@@ -246,7 +266,8 @@ export class GameConfigSnapshotDto {
     description:
       "装备外观（#695：哪个前后缀组合 / 哪件特殊装备用哪个边框、详情背景）。素材本体与资源清单在客户端，" +
       "这里只下发 key 映射 —— 运营换品质光效 / 给特殊装备配光效不用重打客户端包。\n\n" +
-      "`borders` / `backgrounds` 恰好 15 条（5 前缀 × 3 后缀全覆盖）；`customBorders` / `customBackgrounds` " +
+      "`borders` / `backgrounds` 是稀疏表（#1621：没配的组合不下发，客户端查不到就不显示）；" +
+      "`customBorders` / `customBackgrounds` " +
       "优先于前后缀表。客户端 `configs/border` / `configs/background` 按它重建映射。",
     type: EquipmentAppearanceDto,
   })

@@ -14,7 +14,7 @@ import { BizException } from "../../common/errors/biz.exception";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { RoleLeaderboardRow } from "../../database/rows";
-import { summarizeRoleAttributes } from "../combat/role-attributes";
+import { pickWearLevel, summarizeRoleAttributes } from "../combat/role-attributes";
 import { RolesService } from "../roles/roles.service";
 import { LeaderboardEntryDto, LeaderboardPageDto, LeaderboardQueryDto, LeaderboardSelfDto } from "./dto/leaderboard.dto";
 
@@ -345,8 +345,9 @@ export class LeaderboardService implements OnApplicationShutdown {
     const summary = summarizeRoleAttributes({
       level: row.level,
       equipments: (data.equipments as Record<string, { id?: unknown } | null> | undefined) ?? null,
-      soulOfWar: typeof data.soulOfWar === "number" ? data.soulOfWar : undefined,
-      title: typeof data.title === "number" ? data.title : undefined,
+      // 双槽位（#1406）：战力按**属性生效槽**算（与面板 / 伤害同一口径），缺键回落进度
+      soulOfWar: pickWearLevel(data, "soulEffective", "soulOfWar"),
+      title: pickWearLevel(data, "titleEffective", "title"),
       rank: typeof data.rank === "number" ? data.rank : undefined,
     });
     return summary ? Math.max(0, Math.floor(summary.combat) || 0) : 0;

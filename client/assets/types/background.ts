@@ -18,7 +18,7 @@ export interface DetailBackgroundAssignment {
   prefix: EQUIPMENT_PREFIX;
   /** 装备后缀（阶级） */
   suffix: EQUIPMENT_SUFFIX;
-  /** 详情背景 key（configs/background.detailBackgrounds 的键） */
+  /** 详情背景 key（`bg-<编号>`，见 configs/background.detailBackgroundResource） */
   background: string;
 }
 
@@ -26,6 +26,6 @@ export interface DetailBackgroundAssignment {
 export interface CustomDetailBackgroundAssignment {
   /** 装备的物品 id（可以是带 _pXsY 的变体 id，也可以是基础件 key——基础件对其全部变体生效） */
   equipment: string;
-  /** 详情背景 key（configs/background.detailBackgrounds 的键） */
+  /** 详情背景 key（`bg-<编号>`，见 configs/background.detailBackgroundResource） */
   background: string;
 }

@@ -18,8 +18,8 @@
  *     洗点后回到基线（不是「字段改了但属性没重算」）
  * 八、**洗点**：四维归零、点数全退、扣绑定元宝；钱不够 20009；没加过点 20039
  * 九、**洗点价格可配**：`attrResetCost = 0` 时免费（价格不写死在代码里）
- * 十、**存量库补发**：老档案没有 `attrPoints` → 按等级补一次；marker 在时重启**不再补**
- *     （否则点完 → 洗点 → 重启，点数又按等级补一遍 = 无限属性点）
+ * 十、**启动零写入**（#1604）：老档案缺 `attrPoints` 时重启**不补发**、不动存档列，
+ *     也不再写 `config_meta.attr_points_seeded` 这类 marker —— 服务端启动一行都不往库里写
  *
  * 数值一律不锁出厂值：系数 / 洗点价格走管理端 PATCH（`growth_scalars` 每拍现查库），
  * 点数用泡点挣、余额用管理端 PATCH 给 —— 不直改库就不会踩「缓存没刷新」那类假红。
@@ -34,6 +34,7 @@ const path = require("node:path");
 const { saveRole } = require("./lib/role-save.cjs");
 
 const SERVER_DIR = path.join(__dirname, "..");
+const { seedGrowthFixture } = require("./lib/config-fixtures.cjs");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 
 /** 四维的键（与服务端 ATTR_KEYS / 客户端 AttrPointKey 逐项一致） */
@@ -194,8 +195,13 @@ async function api(baseUrl, method, route, options = {}) {
 
 (async () => {
   const dbPath = path.join(os.tmpdir(), `olua-e2e-attr-points-${Date.now()}.db`);
-  // `let`：第九段要重启一次服务（存量库补发只有在「启动时」才会跑）
+  // `let`：第十段要重启一次（验「重启不改老档案」）
+  // #1604：服务端启动一行配置都不写 —— 先起一次把表建出来，停服后由夹具写最小曲线 / 标量，再起
   let server = await startServer(dbPath);
+  server.child.kill("SIGTERM");
+  await waitFor("建表进程退出", async () => (server.child.exitCode !== null || server.child.signalCode ? true : null), 10_000);
+  seedGrowthFixture(dbPath, { maxLevel: 200 });
+  server = await startServer(dbPath);
   try {
     const { baseUrl } = server;
 
@@ -471,20 +477,27 @@ async function api(baseUrl, method, route, options = {}) {
 
     //#endregion
 
-    //#region 十、存量库补发
+    //#region 十、启动零写入
 
-    group("十、存量库补发：老档案没有 attrPoints → 按等级补一次，重启不重复补");
+    group("十、启动零写入：老档案缺 attrPoints 时重启不补发，存档列一字不动");
     /**
-     * 造一个「#833 之前的老号」：删掉存档里的 `attrPoints`、等级摆到 7，
-     * 并把一次性迁移的 marker 一起清掉 —— 模拟「第一次升到这一版」。
+     * 造一个「#833 之前的老号」：删掉存档里的 `attrPoints`、等级摆到 7。
+     * #1604 把「启动按等级补一次点数」整段删了 —— 服务端启动不写任何数据，
+     * 这份老档案重启多少次都必须原样躺着（补不补交给运营的导表工具决定）。
      */
-    const makeLegacyRole = (clearMarker) =>
+    const makeLegacyRole = () =>
       withDb(dbPath, (db) => {
         const current = db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId);
         const data = JSON.parse(current.data);
         delete data.attrPoints;
         db.prepare("UPDATE roles SET data = ?, level = 7 WHERE id = ?").run(JSON.stringify(data), roleId);
-        if (clearMarker) db.prepare("DELETE FROM config_meta WHERE key = 'attr_points_seeded'").run();
+      });
+
+    /** 读存档原文（不经过接口），用来比「重启前后一字不动」 */
+    const readRawRole = () =>
+      withDb(dbPath, (db) => {
+        const row = db.prepare("SELECT data, level, revision FROM roles WHERE id = ?").get(roleId);
+        return { data: JSON.parse(row.data), level: Number(row.level), revision: Number(row.revision) };
       });
 
     const restart = async () => {
@@ -494,25 +507,30 @@ async function api(baseUrl, method, route, options = {}) {
       return server.baseUrl;
     };
 
-    // 泡点在第六段末尾已经关掉：补发前后等级不会再被经验节拍改写，断言只看补发这一件事
-
-    await makeLegacyRole(true);
+    // 泡点在第六段末尾已经关掉：重启前后等级不会被经验节拍改写，断言只看「重启做了什么」
+    await makeLegacyRole();
+    const before = readRawRole();
     const url2 = await restart();
     const granted = await api(url2, "GET", `roles/${roleId}`, { token });
-    checkEqual(granted.code, 0, "补发后角色详情可读", granted.message);
-    checkEqual(granted.data.level, 7, "角色还是 7 级（补发不动等级列）");
-    checkEqual(Number(granted.data.data.attrPoints), 7, "补发的点数 = 等级（每级 1 点，与新号口径一致）");
+    checkEqual(granted.code, 0, "老档案重启后角色详情可读", granted.message);
+    checkEqual(granted.data.level, 7, "角色还是 7 级（重启不碰等级列）");
+    checkEqual(typeof granted.data.data.attrPoints, "undefined", "重启不补发点数（存档里的 attrPoints 仍缺省）");
     check(
-      Number(granted.data.data.attrs?.str || 0) === 0 && Number(granted.data.data.attrs?.vit || 0) === 0,
-      "补的是「可分配点数」，不会替玩家加到某一项上",
+      ATTR_KEYS.every((key) => Number(granted.data.data.attrs?.[key] || 0) === 0),
+      "也没替玩家加到某一项上",
       JSON.stringify(granted.data.data.attrs),
     );
 
-    // 反证：marker 在的时候重启不再补 —— 否则点完洗点再重启，点数又按等级补一遍
-    await makeLegacyRole(false);
-    const url3 = await restart();
-    const notGranted = await api(url3, "GET", `roles/${roleId}`, { token });
-    checkEqual(typeof notGranted.data.data.attrPoints, "undefined", "marker 已存在时重启不再补发（点数仍是缺省）");
+    const after = readRawRole();
+    checkEqual(after.data.attrPoints, before.data.attrPoints, "重启前后存档里的 attrPoints 完全一致（仍是 undefined）");
+    checkEqual(after.data.attrs && JSON.stringify(after.data.attrs), before.data.attrs && JSON.stringify(before.data.attrs), "四维也一字不动");
+    checkEqual(after.revision, before.revision, "revision 没被重启推走（启动不写角色行）");
+
+    // 反证：老实现靠 `config_meta.attr_points_seeded` 判断「补过没有」，#1604 起这个 marker 连写都不写
+    const marker = withDb(dbPath, (db) =>
+      db.prepare("SELECT value FROM config_meta WHERE key = 'attr_points_seeded'").get(),
+    );
+    checkEqual(marker, undefined, "启动不再写 `attr_points_seeded` marker（启动零写入）");
 
     //#endregion
 

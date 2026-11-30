@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { drawAtlasFrame } from "./atlasDraw";
+import { plistBoolIn } from "./plistBool";
 
 /**
  * 游戏资源缩略图（列表页「图」列用）
@@ -201,7 +203,7 @@ function parseFirstFrame(xml: string): { x: number; y: number; w: number; h: num
   const first = Array.from(frames.children).find((el) => el.tagName === "dict");
   if (!first) return null;
   const text = (d: Element, key: string) => valueOf(d, key);
-  const rotated = text(first, "textureRotated") === "true" || text(first, "rotated") === "true";
+  const rotated = plistBoolIn(first, "textureRotated") || plistBoolIn(first, "rotated");
   let rect = rectNumbers(text(first, "textureRect"));
   if (rect.length < 4) rect = rectNumbers(text(first, "frame"));
   if (rect.length < 4 || rect[2] <= 0 || rect[3] <= 0) return null;
@@ -222,7 +224,7 @@ export function loadFirstFrame(atlasPath: string): Promise<FirstFrame | null> {
   const task = (async () => {
     for (const candidate of [`${base}/${name}`, base]) {
       try {
-        const response = await fetch(`${GAME_RES_ROOT}/${candidate}.plist`, { cache: "force-cache" });
+        const response = await fetch(`${GAME_RES_ROOT}/${candidate}.plist`, { cache: "no-cache" });
         if (!response.ok) continue;
         const rect = parseFirstFrame(await response.text());
         const image = await loadImage(`${GAME_RES_ROOT}/${candidate}.png`);
@@ -249,24 +251,17 @@ export function loadFirstFrame(atlasPath: string): Promise<FirstFrame | null> {
  * 缩略图和灯箱大图共用：传入的 target 不同而已。
  */
 function drawFrameTo(canvas: HTMLCanvasElement, frame: FirstFrame, target: number): void {
-  const spriteW = frame.rotated ? frame.h : frame.w;
-  const spriteH = frame.rotated ? frame.w : frame.h;
-  const fit = Math.min(target / spriteW, target / spriteH);
+  // 显示尺寸恒为 plist 的 w/h（rotated 帧的 w/h 就是未旋转尺寸），取样区域与旋转
+  // 由 drawAtlasFrame 统一处理 —— 直接按 w×h 取样会「切边 + 串下一帧」，见 atlasDraw.ts
+  const fit = Math.min(target / frame.w, target / frame.h);
   const k = Number.isFinite(fit) && fit > 0 ? fit : 1;
-  canvas.width = Math.max(1, Math.round(spriteW * k));
-  canvas.height = Math.max(1, Math.round(spriteH * k));
+  canvas.width = Math.max(1, Math.round(frame.w * k));
+  canvas.height = Math.max(1, Math.round(frame.h * k));
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const rw = Math.max(1, Math.round(frame.w * k));
-  const rh = Math.max(1, Math.round(frame.h * k));
-  if (frame.rotated) {
-    // 打包时转了 90°：先把画布坐标系转回去再画打包区域
-    ctx.translate(canvas.width, 0);
-    ctx.rotate(Math.PI / 2);
-  }
-  ctx.drawImage(frame.image, frame.x, frame.y, frame.w, frame.h, 0, 0, rw, rh);
+  drawAtlasFrame(ctx, frame.image, frame, 0, 0, canvas.width, canvas.height);
 }
 
 /**

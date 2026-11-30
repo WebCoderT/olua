@@ -37,8 +37,8 @@
 > 3. **画玩法点位**：管理端「地图管理」在预览图上画刷怪区 / NPC / 复活点 / 碰撞盒
 >    （skill `olua-admin` 的五点十三 / 五点十四），存进 `map_spawn_areas` / `map_npcs` /
 >    `maps.revive_*` / `map_collisions`。
-> 4. **导快照**：`make config-export` —— 把几何与 content 带进 `server/data/config-sync.sql`，
->    否则别人拉下来还是旧数据（`config-sync.sql` 是空库自举的唯一来源）。
+> 4. **导快照**：管理端「系统信息」页导出 `.sql` —— 把几何与 content 带进快照，
+>    否则别人拉下来还是旧数据（#1520 起仓库里不再存这份文件，空库也不自举）。
 >
 > 判据都在 `tools/audit-map-origin.cjs`：导入工具不许碰刷怪区表 / 不许自己算世界坐标、
 > 客户端不许再出现 `TiledObjects` / `tiledGroupNames` / `getObjectGroup(`。

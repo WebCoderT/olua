@@ -1,4 +1,4 @@
-import { BoxCollider2D, Node, Vec2 } from "cc";
+import { Collider2D, Node, Vec2 } from "cc";
 import { DIRECTION } from "../../../types/animation";
 import { BattleAttributes } from "../../../types/common";
 import { statuses } from "../../../configs/game-config";
@@ -63,9 +63,9 @@ export function resolveIncomingDamage(damage: number, modifiers: StatusCombatMod
 /** 八分象限 -> 八方向（索引 = atan2 角度 / 45°，0 为 +x 方向） */
 const directionByOctant: DIRECTION[] = [DIRECTION.RIGHT, DIRECTION.RIGHT_UP, DIRECTION.UP, DIRECTION.LEFT_UP, DIRECTION.LEFT, DIRECTION.LEFT_DOWN, DIRECTION.DOWN, DIRECTION.RIGHT_DOWN];
 
-/** 取节点碰撞盒的世界包围盒（无碰撞体返回 null） */
+/** 取节点碰撞体的世界包围盒（无碰撞体返回 null）；用基类 `Collider2D`，圆的 `worldAABB` 是外接方框（#1583） */
 function getWorldBounds(node: Node) {
-  return node.getComponent(BoxCollider2D)?.worldAABB ?? null;
+  return node.getComponent(Collider2D)?.worldAABB ?? null;
 }
 
 /** 在属性区间内随机取整数（区间上下限颠倒时自动纠正） */

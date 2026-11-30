@@ -26,6 +26,9 @@ node_modules/
 # 客户端素材（体积大、不进版本库；删前必备份）
 client/assets/resources/
 
+# 通用 NPC 对话 prefab 是代码资产（要在编辑器里可视化改版式），放 ui/prefabs 正常入库；
+# #1348 起不再借 resources 的白名单特例，resources 目录整体忽略
+
 # resources 分发的分卷 zip 产物（make resources-pack 输出；进 GitHub Release，不进仓库）
 resources_dist/
 # 已图集化的散帧归档（#235：从 assets 移出的原始逐帧素材 + .meta，重新打包或回退时用）
@@ -62,30 +65,21 @@ deploy.env
 *.pem
 admin/tsconfig.tsbuildinfo
 
-# 散帧归档（~40GB，仅本机留底，永不入库；见 #288）
-_loose_frames_archive/
-
-# 本机待办清单（只给自己看，不入库）
-/TODO-FOR-USER.md
-
-# 官网截图的原始大图（PNG，单张 2MB+）—— 站点只用压缩后的 jpg，
-# 原图留本机备查即可，别把 40MB 截图塞进 PUBLIC 仓库
-/_screenshots_src/
-
 #//////////////////////////
 # 本地数据库（玩家账号 / 密码哈希 / 角色存档 / 审计日志 / 世界怪物实例）
 #   **绝不进版本库**：仓库是 PUBLIC，提交一次 hash 就永久留在 git 历史里。
-#   配置同步走 server/data/config-sync.sql（那个文件要提交，不在这里忽略）。
+#   配置也不落地到仓库（#1520 删了 config-sync.sql）：导出的快照只用于导入别人的库，
+#   而 config-export 不带 --out 时默认就写这儿 —— 一并忽略，免得手滑提交。
 #//////////////////////////
 server/data/*.db
 server/data/*.db-wal
 server/data/*.db-shm
 server/data/backups/
+server/data/config-sync.sql
 
 # e2e / 本机运行落在 server 根的运行时库（同上，绝不进版本库）
 server/*.db
 server/*.db-wal
 server/*.db-shm
 
-# 真彩地图源素材（~GB 级 .map + WIL/WIX + 缩略图，仅本机留底，转换产物进 client/resources）
-/原始地图/
+/整理后的所有数据/

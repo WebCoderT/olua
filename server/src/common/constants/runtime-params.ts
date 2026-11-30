@@ -2,7 +2,7 @@
  * 客户端运行时参数的**形状**（值不在这里，#655）
  *
  * 三组参数（掉落手感 / 自动战斗 / 帮会门槛）住在 `runtime_params` 单行表的三列 JSON 里，
- * 出厂值在 `server/data/config-sync.sql`。这里只有类型 —— 因为 JSON 列没法用建表语句约束，
+ * 出厂值在配置快照里（管理端导入）。这里只有类型 —— 因为 JSON 列没法用建表语句约束，
  * 消费方（`guild.service` 校验帮会名长度、快照下发）需要一个编译期形状。
  *
  * 键集也**不在代码里复制一份**：读出来是什么键，就用什么键；缺键由 `RuntimeParamsService`
@@ -54,6 +54,14 @@ export interface DropRuntimeParams {
   maxGroundPerMap: number;
   /** boss 掉落是否发全服公告（默认 true；30 秒最多一条） */
   announceBoss: boolean;
+  /**
+   * 全屏自动拾取（#1380，默认 false = 现状只捡 autoPickupRadius 内）。
+   *
+   * 开启后服务端拾取距离闸放宽到 `FULL_SCREEN_PICK_RANGE`（1200px ≈ 设计分辨率可视半径），
+   * 客户端自动拾取半径同步放宽——屏幕内的掉落物全部自动入包。**两端口径必须一致**
+   * （客户端常量在 configs/drop.ts，注释互指）。
+   */
+  fullScreenPickup: boolean;
 }
 
 /** 自动战斗 / 寻路参数（客户端消费；服务端只负责下发） */
@@ -62,14 +70,32 @@ export interface AutoBattleParams {
   maxTargetDistance: number;
   /** 自动移动是否使用跑步速度 */
   moveByRun: boolean;
+  /**
+   * 左键（走）每一步的距离（像素，#1564）：点一下走这么多，按住则每走满一步接下一步。
+   *
+   * 步长与速度是两件事：步长只决定「一步多远」，走多快由 `walkSpeed` 决定
+   * （`RolePointerInput` 按实际位移扣减步长，速度变了只改变一步的耗时）。
+   * 旧键 `classicStepLength`（走跑共用）已在 #1564 拆成走 / 跑两个，启动迁移会搬值。
+   */
+  walkStepLength: number;
+  /** 右键（跑）每一步的距离（像素，#1564）：与走步长独立，跑一步可以更远 */
+  runStepLength: number;
+  /**
+   * 走路速度（像素/秒，#1564）：所有「走」的输入共用 —— 鼠标左键、键盘 WASD、
+   * 摇杆轻推、自动寻路的走路档。
+   *
+   * 客户端按 PTM 32 换算成 Box2D 刚体速度（64 px/s = 2 物理单位）；
+   * 上限 400 与服务端移动校验 `movement.maxSpeed`（出厂 400 px/s）同尺。
+   */
+  walkSpeed: number;
+  /** 跑步速度（像素/秒，#1564）：右键、Shift、摇杆推满、自动寻路的跑步档共用 */
+  runSpeed: number;
   /** A* 网格单元边长（像素）：越小越贴合障碍、搜索越慢 */
   cellSize: number;
   /** 通行余量（像素）：障碍矩形向外扩张这么多再烙进网格 */
   clearance: number;
   /** 重新寻路间隔（毫秒） */
   repathInterval: number;
-  /** 到达路点的判定半径（像素） */
-  waypointTolerance: number;
   /** 卡住检测间隔（毫秒） */
   stuckInterval: number;
   /** 卡住判定：该间隔内位移小于此值视为卡住（像素） */
@@ -123,7 +149,7 @@ export interface RuntimeParams {
  * 所以这一组刻意不放进 `RuntimeParams` —— 混进去等于让「快照多一段」跟着一起变，
  * 而快照加段要动四处（DTO / snapshot / 客户端 `game-config` / `configs-sandbox`）。
  *
- * 出厂值在 `config-sync.sql`；代码里的 `FALLBACK_AI`（monster-ai.service）只是**读不出来时
+ * 出厂值在配置快照；代码里的 `FALLBACK_AI`（monster-ai.service）只是**读不出来时
  * 兜住进程**的最小可用值，不是第二份出厂值。
  */
 export interface MonsterAiRuntimeParams {
@@ -151,20 +177,6 @@ export interface MonsterAiRuntimeParams {
   returnTimeoutMs: number;
 }
 
-/** 怪物 AI 参数的键清单（管理端「保存后回读」与启动自检用） */
-export const MONSTER_AI_PARAM_KEYS: Array<keyof MonsterAiRuntimeParams> = [
-  "attackInterval",
-  "attackRange",
-  "attackActionTime",
-  "pushDuration",
-  "idleMoveInterval",
-  "idleMoveDuration",
-  "idleMoveSpeedScale",
-  "wanderRadius",
-  "leashRange",
-  "returnSpeedRate",
-  "returnTimeoutMs",
-];
 
 /**
  * 位移校验参数（`runtime_params.movement` 列，#811）
@@ -172,7 +184,7 @@ export const MONSTER_AI_PARAM_KEYS: Array<keyof MonsterAiRuntimeParams> = [
  * **服务端消费，不进客户端快照**：客户端不需要知道闸门开在哪一档 ——
  * 它只认 `posCorrect` 帧（被拉回时照做）。知道档位等于告诉作弊者「现在关着」。
  *
- * 出厂值在 `config-sync.sql`；代码里的 `FALLBACK_MOVEMENT`（`movement-guard.service`）
+ * 出厂值在配置快照；代码里的 `FALLBACK_MOVEMENT`（`movement-guard.service`）
  * 只是**读不出来时兜住进程**的最小可用值，不是第二份出厂值 —— 两处刻意不同：
  * 兜底档位是 `off`（读不到配置就别拦人），出厂档位是 `log`（记账但放行）。
  */
@@ -215,15 +227,6 @@ export interface MovementGuardParams {
   correctIntervalMs: number;
 }
 
-/** 位移校验参数的键清单（启动自检 + 管理端回读用） */
-export const MOVEMENT_GUARD_KEYS: Array<keyof MovementGuardParams> = [
-  "mode",
-  "maxSpeed",
-  "tolerance",
-  "jitterPx",
-  "wallCheck",
-  "correctIntervalMs",
-];
 
 /**
  * 出手距离闸参数（`runtime_params.cast_range` 列，#1030）
@@ -235,7 +238,7 @@ export const MOVEMENT_GUARD_KEYS: Array<keyof MovementGuardParams> = [
  * 为什么单独一列而不是并进 `movement`：两者要能**分别**回滚。距离闸误伤时只关它
  * 一档即可，不必把速度 / 穿墙校验一起关掉。
  *
- * 出厂值在 `config-sync.sql`（`log`）；代码里的 `FALLBACK_CAST_RANGE` 只是读不出来时
+ * 出厂值在配置快照（`log`）；代码里的 `FALLBACK_CAST_RANGE` 只是读不出来时
  * 兜住进程的最小可用值（`off`）—— 两处刻意不同：一个运营口径，一个进程兜底。
  */
 export interface CastRangeParams {
@@ -259,8 +262,6 @@ export interface CastRangeParams {
   jitterPx: number;
 }
 
-/** 出手距离闸的键清单（启动自检 + 管理端回读用） */
-export const CAST_RANGE_KEYS: Array<keyof CastRangeParams> = ["mode", "jitterPx"];
 
 /**
  * AOI 推送口径（`runtime_params.aoi` 列，#1170）
@@ -274,7 +275,7 @@ export const CAST_RANGE_KEYS: Array<keyof CastRangeParams> = ["mode", "jitterPx"
  * 「一半房间按 512 建、一半按新值建」的时段 —— 所以四个参数统一启动时读一次，
  * 管理端改完提示「重启后生效」。
  *
- * 出厂值在 `config-sync.sql`（512 / 200 / 1000 / 10）；代码里的 `AOI_CELL` 等常量
+ * 出厂值在配置快照（512 / 200 / 1000 / 10）；代码里的 `AOI_CELL` 等常量
  * （aoi-math.ts）只是**读不出来时兜住进程**的最小可用值，兼作纯函数的缺省参，
  * 不是第二份出厂值。
  */
@@ -289,13 +290,6 @@ export interface AoiRuntimeParams {
   broadcastHz: number;
 }
 
-/** AOI 参数的键清单（管理端「保存后回读」与启动自检用） */
-export const AOI_PARAM_KEYS: Array<keyof AoiRuntimeParams> = [
-  "cellSize",
-  "maxEntities",
-  "leaveDelayMs",
-  "broadcastHz",
-];
 
 /** 三组的键清单（**启动自检用**：库里少了哪个键就点名报错，不静默补默认值） */
 export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
@@ -311,14 +305,18 @@ export const RUNTIME_PARAM_KEYS: Record<keyof RuntimeParams, string[]> = {
     "protectMs",
     "maxGroundPerMap",
     "announceBoss",
+    "fullScreenPickup",
   ],
   autoBattle: [
     "maxTargetDistance",
     "moveByRun",
+    "walkStepLength",
+    "runStepLength",
+    "walkSpeed",
+    "runSpeed",
     "cellSize",
     "clearance",
     "repathInterval",
-    "waypointTolerance",
     "stuckInterval",
     "stuckDistance",
     "stuckRetryLimit",

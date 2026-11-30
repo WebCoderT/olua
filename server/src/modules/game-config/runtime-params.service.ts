@@ -47,7 +47,7 @@ import {
  * 缓存反而要处理失效，得不偿失。帮会校验每次建帮读一次，量级可忽略。
  *
  * ## #655：不再有「缺键回落出厂值」
- * 以前读的时候与 `config-sync.sql` 的出厂值逐键合并 —— 那份常量是「代码里的第二份
+ * 以前读的时候与配置快照的出厂值逐键合并 —— 那份常量是「代码里的第二份
  * 数值」，与库冲突时永远说不清谁是权威。现在库里有什么就是什么；键不全由启动自检
  * （`onApplicationBootstrap`）点名报错，而不是静默补一个默认值（那会让「配漏了」看起来
  * 像「配了」）。
@@ -62,7 +62,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
   onApplicationBootstrap(): void {
     const row = this.repository.get();
     if (!row) {
-      this.logger.error("runtime_params 没有行（id = 1）—— 掉落 / 自动战斗 / 帮会门槛全部无值。跑 make config-import");
+      this.logger.error("runtime_params 没有行（id = 1）—— 掉落 / 自动战斗 / 帮会门槛全部无值。到管理端导入配置快照");
       return;
     }
     const parsed = this.parseAll(row);
@@ -172,7 +172,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
 
     const row: RuntimeParamsRow = {
       id: 1,
-      // 三列原样保留：这一行的形状由 config-sync.sql 定义，改 AI 参数不该顺手重写别组
+      // 三列原样保留：这一行的形状由配置快照定义，改 AI 参数不该顺手重写别组
       drop_params: existing?.drop_params ?? "{}",
       auto_battle: existing?.auto_battle ?? "{}",
       guild_rules: existing?.guild_rules ?? "{}",
@@ -270,7 +270,7 @@ export class RuntimeParamsService implements OnApplicationBootstrap {
    * 默认推荐配置（#1185）
    *
    * 七组的权威推荐值住在 `common/constants/runtime-params-recommended.ts` —— 这里只是透传。
-   * 管理端 hint 标推荐值、一键还原的落点、`config-sync.sql` 的出厂行，三处都以它为准
+   * 管理端 hint 标推荐值、一键还原的落点、配置快照的出厂行，三处都以它为准
    * （e2e 锁死 seed 行与常量一致，谁漂了直接红）。
    */
   recommended(): RecommendedRuntimeParams {

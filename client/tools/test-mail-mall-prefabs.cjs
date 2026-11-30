@@ -1,0 +1,571 @@
+#!/usr/bin/env node
+/**
+ * 「邮件窗 + 商城窗」prefab 化单测（#1627 批 4d）
+ *
+ * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ *    每条 Info 恰好一个宿主 / 无 dangling / 契约节点在位 / **两窗都有页脚件**（与 4c 相反）/
+ *    邮件五枚页签摆位与载体（TabItem）+ 角标是 FillCircle（不是裸 Graphics）/
+ *    邮件列表三件套（行距 = layout.row.gap）/ 余额胶囊 GlassPanel + 金点 /
+ *    页签容器与卡片区是纯容器 / 分页五件挂在卡片区下且 y = layout /
+ *    空态提示默认隐藏 / 零 cc.EditBox / Body 的 @property 与契约一一对应
+ * B. 接线：Game 两字段 + start 注入 + import、Game.scene 两个 uuid == prefab meta、
+ *    两处都走 prefab 且缺件 console.warn 降级、邮件页签走 TabItem.onTap + 角标走 setDot、
+ *    邮件行仍 createRow 到 listContent、商城卡片仍 createCard 到卡片区、
+ *    商城页签仍 buildTabs 到 tabsRoot、分页四键走 ToneButton.onTap → renderPage
+ * C. 反证：页签顺序 / 角标载体 / 行与卡片不进 prefab / 分页五件的父节点 / 契约键写错
+ *
+ * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
+ *
+ * 用法：node client/tools/test-mail-mall-prefabs.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+/** 抠一个对象常量的正文 */
+const blockOf = (source, name) => {
+  const m = new RegExp(`(?:export )?const ${name}(?:: [\\w.<>\\[\\]| ]+)? = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name}`);
+  return m[1];
+};
+const num = (src, re, label) => {
+  const m = re.exec(src);
+  if (!m) throw new Error(`configs 里读不到 ${label}`);
+  return Number(m[1]);
+};
+/** 从一段源码里抠出 `name: {` 起的字段对象正文（按大括号配对） */
+const fieldBody = (source, name) => {
+  const m = new RegExp(`\\b${name}: \\{`).exec(source);
+  if (!m) throw new Error(`configs 里找不到字段 ${name}`);
+  const start = m.index + m[0].length - 1;
+  let depth = 0;
+  for (let i = start; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start + 1, i);
+    }
+  }
+  throw new Error(`字段 ${name} 的大括号不配对`);
+};
+const contractOf = (source, name) => {
+  const m = new RegExp(`export const ${name} = \\{\\n  name: "([^"]+)",\\n  nodes: \\{([\\s\\S]*?)\\n  \\},`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name} 契约`);
+  return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
+};
+const loadPrefab = (name) => {
+  const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+  const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+  const byName = (n) => nodes.find((x) => x._name === n);
+  const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+  const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+  const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
+  const sizeOf = (node) => {
+    const ut = compOf(node, "cc.UITransform");
+    return ut ? { width: ut._contentSize.width, height: ut._contentSize.height } : null;
+  };
+  return { objs, nodes, byName, childrenOf, compsOf, compOf, sizeOf };
+};
+
+try {
+  const mailConfig = read("assets/configs/layout/dialogs/mail.ts");
+  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  const tokensConfig = read("assets/configs/layout/tokens.ts");
+  const game = read("assets/ui/Game.ts");
+  const gameScene = read("assets/scenes/Game.scene");
+  const mailSource = read("assets/ui/components/dialogs/MailDialog.ts");
+  const mallSource = read("assets/ui/components/dialogs/MallDialog.ts");
+  const mailBodySource = read("assets/ui/components/dialogs/MailBody.ts");
+  const mallBodySource = read("assets/ui/components/dialogs/MallBody.ts");
+
+  //#region A0. 从 configs 读几何
+
+  const mailLayout = blockOf(mailConfig, "mailDialogLayout");
+  const mallLayout = blockOf(economyConfig, "mallDialogLayout");
+
+  const topSize = (block) => {
+    const m = /\n  size: new Size\((\d+), (\d+)\),/.exec(block);
+    if (!m) throw new Error("configs 里读不到顶层 size");
+    return { width: Number(m[1]), height: Number(m[2]) };
+  };
+  const geo = (block, label) => {
+    const pos = /position: new Vec2\((-?\d+), (-?\d+)\)/.exec(block);
+    if (!pos) throw new Error(`configs 里读不到 ${label} 的 position`);
+    const size = /size: new Size\(([\d.]+), ([\d.]+)\)/.exec(block);
+    return { x: Number(pos[1]), y: Number(pos[2]), width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null };
+  };
+
+  const MAIL = topSize(mailLayout);
+  const mailTabs = fieldBody(mailLayout, "tabs");
+  const MAIL_TAB = {
+    y: num(mailTabs, /\n    y: (-?\d+),/, "mail.tabs.y"),
+    width: num(mailTabs, /\n    width: (\d+),/, "mail.tabs.width"),
+    height: num(mailTabs, /\n    height: (\d+),/, "mail.tabs.height"),
+    dotRadius: num(mailTabs, /\n    dotRadius: (\d+),/, "mail.tabs.dotRadius"),
+    dotCap: num(mailTabs, /\n    dotCap: (\d+),/, "mail.tabs.dotCap"),
+  };
+  const mailDotOffset = (() => {
+    const m = /dotOffset: new Vec2\((-?\d+), (-?\d+)\)/.exec(mailTabs);
+    if (!m) throw new Error("configs 里读不到 mail.tabs.dotOffset");
+    return { x: Number(m[1]), y: Number(m[2]) };
+  })();
+  const MAIL_SUMMARY = geo(fieldBody(mailLayout, "summary"), "mail.summary");
+  const MAIL_CLAIM = geo(fieldBody(mailLayout, "claimAll"), "mail.claimAll");
+  const MAIL_ANNOUNCE = geo(fieldBody(mailLayout, "announcement"), "mail.announcement");
+  const MAIL_LIST = geo(fieldBody(mailLayout, "list"), "mail.list");
+  /** 邮件行距 = `T.spacing.sp3`（tokens.ts 里现读，别抄数字） */
+  const SP = {
+    sp2: num(tokensConfig, /\n    sp2: (\d+),/, "tokens.sp2"),
+    sp3: num(tokensConfig, /\n    sp3: (\d+),/, "tokens.sp3"),
+  };
+
+  const MALL = topSize(mallLayout);
+  const mallBalance = fieldBody(mallLayout, "balance");
+  const MALL_BALANCE = {
+    ...geo(mallBalance, "mall.balance"),
+    dot: num(mallBalance, /dot: (\d+),/, "mall.balance.dot"),
+    dotX: num(mallBalance, /dotX: (-?\d+),/, "mall.balance.dotX"),
+    labelX: num(mallBalance, /labelX: (-?\d+),/, "mall.balance.labelX"),
+    labelWidth: num(mallBalance, /labelWidth: (\d+)/, "mall.balance.labelWidth"),
+  };
+  const mallTabs = fieldBody(mallLayout, "tabs");
+  const MALL_TAB = geo(mallTabs, "mall.tabs");
+  const MALL_LIST = geo(fieldBody(mallLayout, "list"), "mall.list");
+  const MALL_EMPTY = geo(fieldBody(mallLayout, "emptyTip"), "mall.emptyTip");
+  const mallPager = fieldBody(mallLayout, "pagination");
+  const MALL_PAGER = {
+    buttonWidth: num(mallPager, /buttonSize: new Size\((\d+), \d+\)/, "mall.pagination.buttonSize.width"),
+    buttonHeight: num(mallPager, /buttonSize: new Size\(\d+, (\d+)\)/, "mall.pagination.buttonSize.height"),
+    indicator: geo(fieldBody(mallPager, "pageIndicator"), "mall.pagination.pageIndicator"),
+    first: geo(fieldBody(mallPager, "firstButton"), "mall.pagination.firstButton"),
+    prev: geo(fieldBody(mallPager, "prevButton"), "mall.pagination.prevButton"),
+    next: geo(fieldBody(mallPager, "nextButton"), "mall.pagination.nextButton"),
+    last: geo(fieldBody(mallPager, "lastButton"), "mall.pagination.lastButton"),
+  };
+
+  const TYPES = {
+    tabItem: compressUuid(JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta")).uuid),
+    toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
+    fillCircle: compressUuid(JSON.parse(read("assets/ui/components/common/FillCircle.ts.meta")).uuid),
+    glassPanel: compressUuid(JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta")).uuid),
+    vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
+    fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
+  };
+
+  //#endregion
+
+  //#region A. prefab 结构
+
+  /**
+   * 三规则 + 外壳 + 契约节点
+   *
+   * @param expectFoot 本窗是否带页脚 —— 邮件与商城**都有**（`layout.foot` 在），
+   *                   与 4c 的社交 / 帮会（无页脚）正好相反，所以这里是必查项而不是反查项
+   */
+  const checkStructure = (contract, expectFoot) => {
+    console.log(`\n— A. ${contract.name} 结构 —`);
+    const p = loadPrefab(contract.name);
+    const { objs, nodes, byName, childrenOf } = p;
+    const root = byName(contract.name);
+
+    check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
+    check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
+    check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
+    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+
+    let dangling = 0;
+    for (const o of objs) {
+      for (const v of Object.values(o ?? {})) {
+        if (!v || typeof v !== "object") continue;
+        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
+      }
+    }
+    check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
+
+    const indegree = {};
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.Node") {
+        check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root && !!info.asset);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
+        check(`组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
+      }
+    }
+
+    const rootChildren = childrenOf(root);
+    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
+    check("外壳示意靠 VectorPlate 画底板", !!p.compOf(byName("preview_plate"), TYPES.vectorPlate));
+    for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
+      check(`外壳示意含 ${sub}`, !!byName(sub));
+    }
+    // 本批两窗都带页脚（`layout.foot` 在）：外壳示意必须有页脚件，否则编辑器里看不到页脚线
+    for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
+      check(`外壳示意含页脚件 ${sub}（本窗带 foot）`, expectFoot ? !!byName(sub) : !byName(sub));
+    }
+    check("真实页脚由 createDialogFoot 运行时建（prefab 里不烘 DialogFoot）", !objs.some((o) => o.__type__ === compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid)));
+    check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
+
+    for (const [field, nodeName] of Object.entries(contract.nodes)) {
+      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+    }
+
+    return p;
+  };
+
+  /** Body 的 @property 与契约键一一对应（少登记 / 多登记都算错） */
+  const checkBody = (p, scriptUuid, contract, label) => {
+    const { objs, byName } = p;
+    const type = compressUuid(scriptUuid);
+    const root = byName(p.nodes[0]._name);
+    const body = (root._components ?? []).map((r) => objs[r.__id__]).find((c) => c && c.__type__ === type);
+    check(`根上挂 ${label}（脚本 uuid = .ts.meta）`, !!body);
+    if (!body) return;
+    const nodeNameOf = (ref) => {
+      const target = ref && objs[ref.__id__];
+      if (!target) return "";
+      if (target.__type__ === "cc.Node") return target._name;
+      return target.node ? objs[target.node.__id__]?._name : "";
+    };
+    for (const [field, nodeName] of Object.entries(contract.nodes)) {
+      check(`${label}.${field} 指向 ${nodeName}`, nodeNameOf(body[field]) === nodeName, `实际是 ${nodeNameOf(body[field])}`);
+    }
+    const declared = [...read(`assets/ui/components/dialogs/${label}.ts`).matchAll(/public (\w+): (?:Node|Label|TabItem|ToneButton) \| null = null;/g)].map((m) => m[1]);
+    check(
+      `${label} 的 @property 数量 = 契约键数（别漏登记）`,
+      declared.length === Object.keys(contract.nodes).length,
+      `@property ${declared.length} 个 / 契约 ${Object.keys(contract.nodes).length} 个`,
+    );
+    check(`${label} 的 @property 全部在契约里`, declared.every((f) => f in contract.nodes), declared.filter((f) => !(f in contract.nodes)).join(","));
+  };
+
+  /** 一份纯容器：只有 UITransform，没有自绘件（内容运行时建） */
+  const checkPureContainer = (p, nodeName, label) => {
+    const node = p.byName(nodeName);
+    check(`${label} ${nodeName} 是纯容器（只挂 UITransform）`, (node?._components ?? []).length === 1, `挂了 ${(node?._components ?? []).length} 个组件`);
+  };
+
+  // A1. MailDialog
+  const mailContract = contractOf(mailConfig, "mailDialogPrefab");
+  const mailPrefab = checkStructure(mailContract, true);
+  check("契约 name = prefab 文件名", mailContract.name === "MailDialog");
+  check(
+    "根尺寸 = layout.size（600×450）",
+    mailPrefab.sizeOf(mailPrefab.byName("MailDialog"))?.width === MAIL.width && mailPrefab.sizeOf(mailPrefab.byName("MailDialog"))?.height === MAIL.height,
+  );
+
+  // 顶部三件：小结（Label，居中）+ 两枚抬头键（TabItem 两态底板 —— 原件是 Graphics 手拼的
+  // 「整块填色 + 居中字」，换 ToneButton 会多出亮带与 1px 边框）
+  const mailSummary = mailPrefab.byName(mailContract.nodes.summary);
+  check("小结是实体 Label", !!mailPrefab.compOf(mailSummary, "cc.Label"));
+  check(`小结摆位 = layout.summary（${MAIL_SUMMARY.x},${MAIL_SUMMARY.y}）`, mailSummary?._lpos.x === MAIL_SUMMARY.x && mailSummary?._lpos.y === MAIL_SUMMARY.y);
+  check("小结居中（与 createLabel 缺省一致，靠左是靠 240 宽块摆出来的）", mailPrefab.compOf(mailSummary, "cc.Label")?._horizontalAlign === 1);
+  for (const [field, expect] of [["claimAll", MAIL_CLAIM], ["announcement", MAIL_ANNOUNCE]]) {
+    const node = mailPrefab.byName(mailContract.nodes[field]);
+    check(`${field} 挂 TabItem（两态底板，不是 ToneButton）`, !!mailPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem));
+    check(`${field} 不挂 ToneButton（会带上亮带与边框，与原稿不是同一颗键）`, !mailPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
+    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
+    const size = mailPrefab.sizeOf(node);
+    check(`${field} 尺寸 = layout（${expect.width}×${expect.height}）`, size?.width === expect.width && size?.height === expect.height, `${size?.width}×${size?.height}`);
+  }
+
+  // 五枚频道页签：TabItem 载体 + 横排居中（宽 + sp2 步长）
+  const MAIL_TAB_FIELDS = ["tabAll", "tabSystem", "tabReward", "tabSocial", "tabCombat"];
+  const tabPitch = MAIL_TAB.width + SP.sp2;
+  const tabStart = -((MAIL_TAB_FIELDS.length * MAIL_TAB.width + (MAIL_TAB_FIELDS.length - 1) * SP.sp2) / 2) + MAIL_TAB.width / 2;
+  MAIL_TAB_FIELDS.forEach((field, index) => {
+    const nodeName = mailContract.nodes[field];
+    const node = mailPrefab.byName(nodeName);
+    check(`页签 ${nodeName} 挂 TabItem`, !!mailPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem));
+    check(
+      `页签 ${nodeName} 摆位 = 横排居中第 ${index} 枚（${tabStart + index * tabPitch}, ${MAIL_TAB.y}）`,
+      node?._lpos.x === tabStart + index * tabPitch && node?._lpos.y === MAIL_TAB.y,
+      `(${node?._lpos.x},${node?._lpos.y})`,
+    );
+    const size = mailPrefab.sizeOf(node);
+    check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === MAIL_TAB.width && size?.height === MAIL_TAB.height, `${size?.width}×${size?.height}`);
+  });
+
+  // 五枚未读角标：FillCircle 载体（Graphics 现画的圆进 prefab 会消失）+ 偏移贴右上 + 数字 Label
+  MAIL_TAB_FIELDS.forEach((field) => {
+    const key = field.slice(3).toLowerCase();
+    const dotName = mailContract.nodes[`dot${field.slice(3)}`];
+    const labelName = mailContract.nodes[`dotLabel${field.slice(3)}`];
+    const dot = mailPrefab.byName(dotName);
+    check(`角标 ${dotName} 是 FillCircle 载体（不是裸 Graphics）`, !!mailPrefab.compOf(dot, TYPES.fillCircle));
+    check(`角标 ${dotName} 尺寸 = dotRadius*2`, mailPrefab.sizeOf(dot)?.width === MAIL_TAB.dotRadius * 2 && mailPrefab.sizeOf(dot)?.height === MAIL_TAB.dotRadius * 2);
+    check(`角标 ${dotName} 偏移 = layout.tabs.dotOffset`, dot?._lpos.x === mailDotOffset.x && dot?._lpos.y === mailDotOffset.y, `(${dot?._lpos.x},${dot?._lpos.y})`);
+    const tabNode = mailPrefab.byName(mailContract.nodes[field]);
+    check(`角标 ${dotName} 挂在页签 ${tabNode?._name} 下`, dot?._parent?.__id__ === mailPrefab.objs.indexOf(tabNode));
+    const label = mailPrefab.byName(labelName);
+    check(`角标数字 ${labelName} 是 Label`, !!mailPrefab.compOf(label, "cc.Label"));
+    check(`角标数字 ${labelName} 是角标的子节点`, label?._parent?.__id__ === mailPrefab.objs.indexOf(dot));
+    check(`角标 ${dotName} 的 key = ${key}（与 mailChannels 同序）`, dotName === `mail_tab_dot_${key}`, dotName);
+  });
+  check(
+    "角标「9+」上限 = layout.tabs.dotCap",
+    MAIL_TAB.dotCap === 9 && /unread > layout\.tabs\.dotCap \? texts\.dotOverflow/.test(mailSource),
+  );
+
+  // 邮件列表：视口 + 顶对齐 content（行距 = layout.row.gap）
+  const mailList = mailPrefab.byName(mailContract.nodes.list);
+  check("列表视口几何 = layout.list", mailPrefab.sizeOf(mailList)?.width === MAIL_LIST.width && mailPrefab.sizeOf(mailList)?.height === MAIL_LIST.height);
+  check("列表视口摆位 = layout.list", mailList?._lpos.x === MAIL_LIST.x && mailList?._lpos.y === MAIL_LIST.y, `(${mailList?._lpos.x},${mailList?._lpos.y})`);
+  check("列表视口有 Mask", mailPrefab.compsOf(mailList).some((c) => c.__type__ === "cc.Mask"));
+  const mailScroll = mailPrefab.compOf(mailList, "cc.ScrollView");
+  const mailContent = mailPrefab.byName(mailContract.nodes.listContent);
+  check("列表视口有 ScrollView 且只纵向", !!mailScroll && mailScroll.horizontal === false && mailScroll.vertical === true);
+  check("ScrollView._content 指向内容容器", !!mailScroll && mailScroll._content.__id__ === mailPrefab.objs.indexOf(mailContent));
+  check("内容容器是视口子节点", mailContent?._parent?.__id__ === mailPrefab.objs.indexOf(mailList));
+  check("内容容器锚点顶对齐", mailPrefab.compOf(mailContent, "cc.UITransform")?._anchorPoint.y === 1);
+  check("内容容器 y = 视口半高（贴顶）", mailContent?._lpos.y === MAIL_LIST.height / 2, `${mailContent?._lpos.y}`);
+  const mailLayoutComp = mailPrefab.compOf(mailContent, "cc.Layout");
+  check("内容容器是纵向 Layout + CONTAINER", mailLayoutComp?._layoutType === 2 && mailLayoutComp?._resizeMode === 1);
+  check("内容容器行距 = layout.row.gap（sp3）", mailLayoutComp?._spacingY === SP.sp3, `${mailLayoutComp?._spacingY} vs ${SP.sp3}`);
+
+  check("外壳示意含三行邮件（列表不空才看得出界面）", ["preview_row_0", "preview_row_1", "preview_row_2"].every((n) => !!mailPrefab.byName(n)));
+  check(
+    "邮件行示意宽 = layout.row.size（示意与真行同尺）",
+    mailPrefab.sizeOf(mailPrefab.byName("preview_row_0"))?.width === num(fieldBody(mailLayout, "row"), /size: new Size\((\d+), \d+\)/, "mail.row.width"),
+  );
+
+  checkBody(mailPrefab, JSON.parse(read("assets/ui/components/dialogs/MailBody.ts.meta")).uuid, mailContract, "MailBody");
+
+  // A2. MallDialog
+  const mallContract = contractOf(economyConfig, "mallDialogPrefab");
+  const mallPrefab = checkStructure(mallContract, true);
+  check("契约 name = prefab 文件名", mallContract.name === "MallDialog");
+  check(
+    "根尺寸 = layout.size（850×540）",
+    mallPrefab.sizeOf(mallPrefab.byName("MallDialog"))?.width === MALL.width && mallPrefab.sizeOf(mallPrefab.byName("MallDialog"))?.height === MALL.height,
+  );
+
+  // 余额胶囊：GlassPanel 载体 + 金点 FillCircle + 数字 Label
+  const balance = mallPrefab.byName("mall_balance");
+  check("余额胶囊挂 GlassPanel", !!mallPrefab.compOf(balance, TYPES.glassPanel));
+  check("余额胶囊几何 = layout.balance（200×30）", mallPrefab.sizeOf(balance)?.width === MALL_BALANCE.width && mallPrefab.sizeOf(balance)?.height === MALL_BALANCE.height);
+  check("余额胶囊摆位 = layout.balance", balance?._lpos.x === MALL_BALANCE.x && balance?._lpos.y === MALL_BALANCE.y, `(${balance?._lpos.x},${balance?._lpos.y})`);
+  check("余额胶囊圆角 = 高一半（胶囊形）", mallPrefab.compOf(balance, TYPES.glassPanel)?.radius === MALL_BALANCE.height / 2);
+  const balanceDot = mallPrefab.byName("mall_balance_dot");
+  check("余额金点是 FillCircle 载体", !!mallPrefab.compOf(balanceDot, TYPES.fillCircle));
+  check("余额金点尺寸 / 偏移 = layout.balance.dot / dotX", mallPrefab.sizeOf(balanceDot)?.width === MALL_BALANCE.dot && balanceDot?._lpos.x === MALL_BALANCE.dotX);
+  const bindGold = mallPrefab.byName(mallContract.nodes.bindGold);
+  check("余额数字是 Label", !!mallPrefab.compOf(bindGold, "cc.Label"));
+  check("余额数字左对齐且宽 = labelWidth", mallPrefab.compOf(bindGold, "cc.Label")?._horizontalAlign === 0 && mallPrefab.sizeOf(bindGold)?.width === MALL_BALANCE.labelWidth);
+
+  // 两个纯容器：页签行 / 卡片区（内容都是运行时建）
+  checkPureContainer(mallPrefab, mallContract.nodes.tabsRoot, "分类页签容器");
+  checkPureContainer(mallPrefab, mallContract.nodes.list, "卡片区");
+  const mallList = mallPrefab.byName(mallContract.nodes.list);
+  check("卡片区几何 = layout.list（802×238）", mallPrefab.sizeOf(mallList)?.width === MALL_LIST.width && mallPrefab.sizeOf(mallList)?.height === MALL_LIST.height);
+  check("卡片区摆位 = layout.list", mallList?._lpos.x === MALL_LIST.x && mallList?._lpos.y === MALL_LIST.y, `(${mallList?._lpos.x},${mallList?._lpos.y})`);
+
+  // 分页五件：挂在卡片区下、y 取 layout.pagination（卡片区相对坐标）
+  check("页码是 Label", !!mallPrefab.compOf(mallPrefab.byName(mallContract.nodes.pageIndicator), "cc.Label"));
+  for (const [field, expect] of [
+    ["firstPageButton", MALL_PAGER.first],
+    ["prevPageButton", MALL_PAGER.prev],
+    ["nextPageButton", MALL_PAGER.next],
+    ["lastPageButton", MALL_PAGER.last],
+  ]) {
+    const node = mallPrefab.byName(mallContract.nodes[field]);
+    check(`${field} 挂 ToneButton`, !!mallPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
+    check(
+      `${field} 摆位 = layout.pagination（${expect.x},${expect.y}）`,
+      node?._lpos.x === expect.x && node?._lpos.y === expect.y,
+      `(${node?._lpos.x},${node?._lpos.y})`,
+    );
+    const size = mallPrefab.sizeOf(node);
+    check(`${field} 尺寸 = pagination.buttonSize`, size?.width === MALL_PAGER.buttonWidth && size?.height === MALL_PAGER.buttonHeight, `${size?.width}×${size?.height}`);
+    check(`${field} 挂在卡片区下（坐标是卡片区相对的）`, node?._parent?.__id__ === mallPrefab.objs.indexOf(mallList));
+  }
+  const indicator = mallPrefab.byName(mallContract.nodes.pageIndicator);
+  check(
+    "页码摆位 / 尺寸 = layout.pagination.pageIndicator",
+    indicator?._lpos.x === MALL_PAGER.indicator.x && indicator?._lpos.y === MALL_PAGER.indicator.y && mallPrefab.sizeOf(indicator)?.width === MALL_PAGER.indicator.width,
+  );
+  check("页码挂在卡片区下", indicator?._parent?.__id__ === mallPrefab.objs.indexOf(mallList));
+
+  // 空态提示：默认隐藏（renderPage 按当前页是否有货切）
+  const emptyTip = mallPrefab.byName(mallContract.nodes.emptyTip);
+  check("空态提示是 Label", !!mallPrefab.compOf(emptyTip, "cc.Label"));
+  check("空态提示默认隐藏（渲染时按有没有货切）", emptyTip?._active === false);
+  check("空态提示摆位 = layout.emptyTip", emptyTip?._lpos.x === MALL_EMPTY.x && emptyTip?._lpos.y === MALL_EMPTY.y);
+
+  check("外壳示意含三枚分类页签示意", ["preview_tab_0", "preview_tab_2"].every((n) => !!mallPrefab.byName(n)));
+  check("外壳示意含三张卡片示意", ["preview_card_0", "preview_card_2"].every((n) => !!mallPrefab.byName(n)));
+  check(
+    "卡片示意宽 ≈ 卡片区均分三列（示意与真卡同尺）",
+    Math.abs(mallPrefab.sizeOf(mallPrefab.byName("preview_card_0"))?.width - (MALL_LIST.width - 2 * num(fieldBody(mallLayout, "card"), /gapX: (\d+),/, "mall.card.gapX")) / 3) < 2,
+  );
+
+  checkBody(mallPrefab, JSON.parse(read("assets/ui/components/dialogs/MallBody.ts.meta")).uuid, mallContract, "MallBody");
+
+  //#endregion
+
+  //#region B. 接线
+
+  console.log("\n— B. 接线 —");
+  for (const field of ["mailDialogPrefab", "mallDialogPrefab"]) {
+    check(`Game 有 ${field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}`).test(game));
+  }
+  check("Game import MailBody", /import MailBody from "\.\/components\/dialogs\/MailBody"/.test(game));
+  check("Game import MallBody", /import MallBody from "\.\/components\/dialogs\/MallBody"/.test(game));
+  check("Game start 注入邮件窗 prefab", /MailBody\.setPrefab\(this\.mailDialogPrefab\)/.test(game));
+  check("Game start 注入商城窗 prefab", /MallBody\.setPrefab\(this\.mallDialogPrefab\)/.test(game));
+
+  for (const [name, source] of Object.entries({ MailBody: mailBodySource, MallBody: mallBodySource })) {
+    check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
+    check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
+    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
+    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+  }
+  check("MailBody: onLoad 拦列表视口穿透", /blockClickThrough\(this\.list\)/.test(mailBodySource));
+  check(
+    "MailBody: 角标默认隐藏，字体单独补一次（否则一亮起来就是系统字体）",
+    /\[this\.dotLabelAll, this\.dotLabelSystem, this\.dotLabelReward, this\.dotLabelSocial, this\.dotLabelCombat\]\.forEach/.test(mailBodySource),
+  );
+  check(
+    "MailBody: 角标走 setDot（数字与显隐，颜色归 prefab）",
+    /public setDot\(key: MailChannelKey, text: string \| null\): void/.test(mailBodySource) && /dot\.active = has/.test(mailBodySource),
+  );
+  check("MailBody: 有 tabOf（按频道取实体页签）", /public tabOf\(key: MailChannelKey\): TabItem \| null/.test(mailBodySource));
+  check("MallBody: 空态提示单独补字体（默认 inactive 进不了遍历）", /if \(this\.emptyTip\) UiHelper\.applyDefaultFont\(this\.emptyTip\)/.test(mallBodySource));
+
+  check("邮件窗取 prefab 走 MailBody.getPrefab()", /MailBody\.getPrefab\(\)/.test(mailSource));
+  check(
+    "邮件窗缺件降级（warn + 退回手拼）",
+    /private mountPrefab\(\): boolean/.test(mailSource) && /instantiate\(prefab\)/.test(mailSource) && /console\.warn\(/.test(mailSource) && /if \(!this\.mountPrefab\(\)\)/.test(mailSource),
+  );
+  check("邮件窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(channel\.key\)/.test(mailSource) && /item\.onTap\(\(\) => MailStore\.setChannel\(channel\.key\), this\)/.test(mailSource));
+  check("邮件窗两态只切 active（TabItem 自己画）", /private paintTabs\(\)/.test(mailSource) && /this\.tabItems\.get\(channel\.key\)\?\.setActive\(channel\.key === current\)/.test(mailSource));
+  check("邮件窗角标走 view.setDot", /view\.setDot\(channel\.key,/.test(mailSource));
+  check(
+    "邮件窗抬头键走 TabItem.onTap + setActive（两态自己画）",
+    /view\.claimAll\?\.onTap\(/.test(mailSource) && /view\.claimAll\?\.setActive\(/.test(mailSource),
+  );
+  check("邮件窗公告入口恒可用（不碰两态）", /view\.announcement\?\.onTap\(\(\) => this\.options\.onOpenAnnouncement/.test(mailSource) && !/announcement\?\.setActive/.test(mailSource));
+  check("邮件行仍由 createRow 建到 listContent", /private fillList\(content: Node/.test(mailSource) && /content\.addChild\(this\.createRow\(/.test(mailSource));
+  check("邮件窗保留旧 renderTabs / createTab（legacy 路径）", /private renderTabs\(body: Node\)/.test(mailSource) && /private createTab\(key: MailChannelKey/.test(mailSource));
+
+  check("商城窗取 prefab 走 MallBody.getPrefab()", /MallBody\.getPrefab\(\)/.test(mallSource));
+  check(
+    "商城窗缺件降级（warn + 退回逐件手拼）",
+    /private mountPrefab\(dialog: Node\): boolean/.test(mallSource) && /instantiate\(prefab\)/.test(mallSource) && /console\.warn\(/.test(mallSource) && /if \(!this\.mountPrefab\(dialog\)\) this\.buildParts\(dialog\)/.test(mallSource),
+  );
+  check("商城窗卡片区与分页五件都来自 Body", /this\.cardArea = view\.list;/.test(mallSource) && /this\.pageIndicator = view\.pageIndicator/.test(mallSource));
+  check("商城窗分页四键走 ToneButton.onTap → renderPage", /view\.firstPageButton\?\.onTap\(\(\) => this\.renderPage\(0\)/.test(mallSource) && /view\.lastPageButton\?\.onTap\(\(\) => this\.renderPage\(this\.pageCount - 1\)/.test(mallSource));
+  check("商城窗页签仍建到 tabsRoot（分类数由运营配）", /this\.buildTabs\(this\.view\?\.tabsRoot \?\? dialog\)/.test(mallSource));
+  check("商城窗卡片仍由 createCard 建到卡片区", /private createCard\(good: Goods, width: number, roleLevel: number\)/.test(mallSource) && /area\.addChild\(card\)/.test(mallSource));
+  check("商城窗保留旧 buildParts / buildPagination（legacy 路径）", /private buildParts\(dialog: Node\)/.test(mallSource) && /private buildPagination\(area: Node\)/.test(mallSource));
+  check("商城窗关窗清 view（不留悬挂引用）", /this\.limits = new Map\(\);\s*\n\s*this\.view = null;/.test(mallSource));
+
+  for (const [field, prefabName] of [
+    ["mailDialogPrefab", "MailDialog"],
+    ["mallDialogPrefab", "MallDialog"],
+  ]) {
+    const uuid = JSON.parse(read(`assets/ui/prefabs/dialogs/${prefabName}.prefab.meta`)).uuid;
+    check(`Game.scene 绑定 ${field} = ${prefabName}.prefab`, new RegExp(`"${field}": \\{\\s*\\n\\s*"__uuid__": "${uuid}"`).test(gameScene), "场景没绑 / uuid 与 meta 不一致");
+  }
+
+  //#endregion
+
+  //#region C. 反证
+
+  console.log("\n— C. 反证 —");
+  const mailObjs = JSON.parse(read("assets/ui/prefabs/dialogs/MailDialog.prefab"));
+  const mallObjs = JSON.parse(read("assets/ui/prefabs/dialogs/MallDialog.prefab"));
+  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
+
+  check("反证：不存在的节点名拿不到", !namesOf(mailObjs).includes("不存在的节点名") && !namesOf(mallObjs).includes("不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !mailObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：契约键写错拿不到", !("nonexistent" in mailContract.nodes) && !("nonexistent" in mallContract.nodes));
+
+  // 页脚归属：本批两窗**有** foot（与 4c 的社交 / 帮会相反）—— 先钉住 configs 侧的前提
+  check("反证：两窗 layout 都有 foot（所以外壳示意必须有页脚件）", /foot: dialogFootLayout\(/.test(mailLayout) && /foot: dialogFootLayout\(/.test(mallLayout));
+
+  // 页签从左到右单调递增
+  const mailTabXs = MAIL_TAB_FIELDS.map((f) => mailPrefab.byName(mailContract.nodes[f])._lpos.x);
+  check("反证：五枚页签从左到右单调递增", mailTabXs.every((x, i) => i === 0 || mailTabXs[i - 1] < x), mailTabXs.join(","));
+  check("反证：页签不与小结 / 抬头键同高（不叠字）", mailTabXs.length > 0 && MAIL_TAB.y < MAIL_SUMMARY.y);
+
+  // 角标载体：不是裸 Graphics
+  const dotNode = mailPrefab.byName(mailContract.nodes.dotAll);
+  const dotTypes = mailPrefab.compsOf(dotNode).map((c) => c.__type__);
+  check("反证：角标节点上有 FillCircle 组件（不是只有 Graphics）", dotTypes.includes(TYPES.fillCircle), dotTypes.join(","));
+  check("反证：角标不是零组件裸节点", dotTypes.length >= 2, dotTypes.join(","));
+
+  // 行 / 页签 / 卡片名不进 prefab
+  const mailRuntimeRows = namesOf(mailObjs).filter((n) => /^mail_(title|desc|flag|meta|action|remove)_/.test(n));
+  check("反证：邮件行名不进 prefab（数据驱动，只在 preview 里示意）", mailRuntimeRows.length === 0, mailRuntimeRows.join(","));
+  const mallRuntimeTabs = namesOf(mallObjs).filter((n) => /^mall_tab_/.test(n));
+  check("反证：分类页签名不进 prefab（数量随运营配）", mallRuntimeTabs.length === 0, mallRuntimeTabs.join(","));
+  const mallRuntimeCards = namesOf(mallObjs).filter((n) => /^mall_(card|good|buy)_/.test(n));
+  check("反证：商品卡片名不进 prefab（每页整批重建）", mallRuntimeCards.length === 0, mallRuntimeCards.join(","));
+
+  // 分页五件必须是卡片区的子节点（否则坐标会偏）
+  const pagerFields = ["firstPageButton", "prevPageButton", "nextPageButton", "lastPageButton", "pageIndicator"];
+  check(
+    "反证：分页五件全部挂在卡片区下（不是弹窗根）",
+    pagerFields.every((f) => mallPrefab.byName(mallContract.nodes[f])?._parent?.__id__ === mallPrefab.objs.indexOf(mallList)),
+  );
+  check(
+    "反证：分页五件不在卡片区可视范围内（y 低于 -119 —— 与卡片不重叠）",
+    pagerFields.every((f) => mallPrefab.byName(mallContract.nodes[f])._lpos.y < -MALL_LIST.height / 2),
+    pagerFields.map((f) => `${f}:${mallPrefab.byName(mallContract.nodes[f])._lpos.y}`).join(" "),
+  );
+
+  // 两个容器确实空（内容运行时建）
+  check("反证：页签容器里没有子节点（页签运行时建）", (mallPrefab.byName(mallContract.nodes.tabsRoot)?._children ?? []).length === 0);
+  check(
+    "反证：卡片区里只有分页五件（没有卡片）",
+    mallPrefab.childrenOf(mallList).length === pagerFields.length,
+    `${mallPrefab.childrenOf(mallList).length} 个子节点`,
+  );
+
+  check("反证：空态提示不是默认可见（否则商店一打开就压在卡片上）", mallPrefab.byName(mallContract.nodes.emptyTip)?._active === false);
+  check("反证：错 uuid 的 meta 与场景对不上", "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/MailDialog.prefab.meta")).uuid);
+  check("反证：两窗 prefab 的 uuid 互不相同", JSON.parse(read("assets/ui/prefabs/dialogs/MailDialog.prefab.meta")).uuid !== JSON.parse(read("assets/ui/prefabs/dialogs/MallDialog.prefab.meta")).uuid);
+
+  //#endregion
+
+  if (failures === 0) {
+    console.log("\nPASS：邮件窗 + 商城窗 prefab（结构 / 接线 / 反证）全部通过。");
+  } else {
+    console.log(`\n失败 ${failures} 条`);
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\n测试执行失败：${error.message}`);
+  process.exitCode = 1;
+}
