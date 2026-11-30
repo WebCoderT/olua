@@ -19729,6 +19729,73 @@
         ]
       }
     },
+    "/admin/maps/{id}/collisions/batch": {
+      "post": {
+        "description": "管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。\n\n`maps.src_map_id`（#1401）让一张客户端 TMX 复用出多张服务端地图，而碰撞盒挂在 `map_id` 上 ——\n同一套墙本来要在每张派生图上各画一遍。这条接口让「画一次、铺开」变成一次请求。\n\n写入模式（`mode`）：\n- `append`（默认）= 追加到本图现有碰撞之后；\n- `replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）。\n\n校验与单块新建同源（每块都过 `requirePolygon`）：顶点 3~64、相邻顶点间距 ≥ 1px、不自交（`40000`）。\n**先全部校验再动库**：任何一块不合法 → 400 且一块都不落库，文案带「第 k 块」；\n`replace` 的清空与插入在同一个事务里。一次最多 500 块。\n\n**生效时机**：与单块相同 —— 客户端进图时按快照铺碰撞体，图里的人要换图 / 重进才生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminMap.createCollisions",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "地图 id（必须已有对应 TMX 资源）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMapCollisionsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的行（按提交顺序）+ 被清掉的旧行数",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/CreateMapCollisionsResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "批量新建碰撞多边形（粘贴一整批）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/CreateMapCollisionsResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
     "/admin/maps/{id}/collisions/{boxId}": {
       "patch": {
         "description": "挪位置与改尺寸是同一次动作，入参与新建完全一致。**整份覆盖**而不是分字段：\n表单一次提交，分字段更新只会让两个标签页同时改时互相截半。\n\n行不属于这张图（或已被别人删掉）→ 404 `50036`。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
@@ -38544,6 +38611,56 @@
         },
         "required": [
           "points"
+        ]
+      },
+      "CreateMapCollisionsResultDto": {
+        "type": "object",
+        "properties": {
+          "created": {
+            "description": "新建的行（按提交顺序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MapCollisionDto"
+            }
+          },
+          "replaced": {
+            "type": "number",
+            "description": "被清掉的旧行数（mode=append 时恒为 0）"
+          }
+        },
+        "required": [
+          "created",
+          "replaced"
+        ]
+      },
+      "CreateMapCollisionsDto": {
+        "type": "object",
+        "properties": {
+          "polygons": {
+            "type": "array",
+            "description": "多边形列表，每项是一份顶点序列（3~64 点、边长 ≥ 1px、不自交；一次最多 500 块）",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "mode": {
+            "type": "string",
+            "description": "写入模式：`append` = 追加到本图现有碰撞之后（默认）；`replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）",
+            "enum": [
+              "append",
+              "replace"
+            ],
+            "default": "append"
+          }
+        },
+        "required": [
+          "polygons"
         ]
       },
       "MapCollisionDeletedDto": {

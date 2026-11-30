@@ -832,7 +832,7 @@ export const routes = {
      */
     resetStock: (id: string) => `/admin/mall/goods/${encodeURIComponent(id)}/stock-reset`,
   },
-  /** adminMap 模块（27 个接口） */
+  /** adminMap 模块（28 个接口） */
   adminMap: {
     /**
      * 地图列表（GET /admin/maps）
@@ -882,6 +882,12 @@ export const routes = {
      * 挪位置与改尺寸是同一次动作，入参与新建完全一致。**整份覆盖**而不是分字段：
      */
     updateCollision: (id: string, boxId: string) => `/admin/maps/${encodeURIComponent(id)}/collisions/${encodeURIComponent(boxId)}`,
+    /**
+     * 批量新建碰撞多边形（粘贴一整批）（POST /admin/maps/{id}/collisions/batch）
+     *
+     * 管理端「碰撞盒」清单里的**粘贴**走它：把另一张图的一整批多边形一次写进来。
+     */
+    createCollisions: (id: string) => `/admin/maps/${encodeURIComponent(id)}/collisions/batch`,
     /**
      * 实时地图监控（GET /admin/maps/{id}/monitor）
      *

@@ -955,6 +955,7 @@ export function MapDetailPage() {
           setDialog(null);
           openCollision(box);
         }}
+        onChanged={() => void refreshDetail()}
         onClose={() => setDialog(null)}
       />
       <SourcesDialog open={dialog === "sources"} detail={detail} onClose={() => setDialog(null)} />

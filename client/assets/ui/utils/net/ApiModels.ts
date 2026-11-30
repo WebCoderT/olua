@@ -11531,6 +11531,28 @@ export type SaveMapCollision = {
   points: number[][];
 };
 
+export type CreateMapCollisionsResult = {
+  /**
+   * 新建的行（按提交顺序）
+   */
+  created: MapCollision[];
+  /**
+   * 被清掉的旧行数（mode=append 时恒为 0）
+   */
+  replaced: number;
+};
+
+export type CreateMapCollisions = {
+  /**
+   * 多边形列表，每项是一份顶点序列（3~64 点、边长 ≥ 1px、不自交；一次最多 500 块）
+   */
+  polygons: number[][][];
+  /**
+   * 写入模式：`append` = 追加到本图现有碰撞之后（默认）；`replace` = 先清空本图的碰撞再写入（重贴同一批不产生重复块）
+   */
+  mode?: "append" | "replace";
+};
+
 export type MapCollisionDeleted = {
   /**
    * 恒为 true（失败会抛 404，不会有 false）
