@@ -68,7 +68,7 @@ export class ConfigAttributesDto {
 
 /** 管理端看到的一条称号配置 */
 export class TitleDto {
-  @ApiProperty({ description: "等级（1 起；序列固定，不可增删行）" })
+  @ApiProperty({ description: "等级（1 起；#1643 起可由运营新建 / 删除，不再固定）" })
   level: number;
 
   @ApiProperty({ description: "名称" })
@@ -194,10 +194,78 @@ export class UpgradeOrderDto {
 }
 
 /**
+ * 新建称号入参（#1643）
+ *
+ * **等级号手填**：不再是「客户端配置定死的序列」，运营想加多少档就加多少档 ——
+ * 唯一的约束是「不许撞已有等级」（撞了 409 `50057`），以及 `≥ 1`。
+ *
+ * 升级顺序与等级号**无关**：`acquireChannel = "upgrade"` 时自动追加到成长列表尾
+ * （`maxUpgradeOrder + 1`），之后要调顺序仍只能拖成长列表。
+ * 资源不校验素材是否存在（与传送点 / NPC 同口径）：填错的 key 客户端跳过不播。
+ */
+export class CreateTitleDto {
+  @ApiProperty({ description: "等级号（手填；≥1 且不与现有等级重复）", minimum: 1 })
+  @IsInt({ message: "等级必须是整数" })
+  @Min(1, { message: "等级从 1 起" })
+  level: number;
+
+  @ApiProperty({ description: "名称", maxLength: TITLE_LABEL_MAX })
+  @IsString({ message: "名称必须是字符串" })
+  @MinLength(1, { message: "名称不能为空" })
+  @MaxLength(TITLE_LABEL_MAX, { message: `名称最长 ${TITLE_LABEL_MAX} 个字` })
+  label: string;
+
+  @ApiPropertyOptional({ description: "描述（缺省空串）", maxLength: TITLE_DESCRIPTION_MAX })
+  @IsOptional()
+  @IsString({ message: "描述必须是字符串" })
+  @MaxLength(TITLE_DESCRIPTION_MAX, { message: `描述最长 ${TITLE_DESCRIPTION_MAX} 个字` })
+  description?: string;
+
+  @ApiProperty({
+    description: "动画资源目录（resources 相对路径，从 GET /admin/titles/animations 的清单里选）",
+    maxLength: TITLE_ANIMATION_MAX,
+  })
+  @IsString({ message: "动画资源必须是字符串" })
+  @MinLength(1, { message: "动画资源不能为空" })
+  @MaxLength(TITLE_ANIMATION_MAX, { message: `动画资源最长 ${TITLE_ANIMATION_MAX} 个字` })
+  animation: string;
+
+  @ApiPropertyOptional({ description: "动画帧率（缺省 10）", minimum: 1 })
+  @IsOptional()
+  @IsInt({ message: "帧率必须是整数" })
+  @Min(1, { message: "帧率至少为 1" })
+  animationFrameRate?: number;
+
+  @ApiPropertyOptional({ description: "升到该级消耗的绑定元宝（缺省 0）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "价格必须是整数" })
+  @Min(0, { message: "价格不能为负" })
+  bindGold?: number;
+
+  @ApiPropertyOptional({
+    description: `获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾`,
+    enum: [...ACQUIRE_CHANNELS],
+  })
+  @IsOptional()
+  @IsString({ message: "获得渠道必须是字符串" })
+  @IsIn([...ACQUIRE_CHANNELS], { message: "获得渠道取值不合法" })
+  acquireChannel?: string;
+
+  @ApiPropertyOptional({
+    description: "八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）",
+    type: ConfigAttributesDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ConfigAttributesDto)
+  attributes?: ConfigAttributesDto;
+}
+
+/**
  * 编辑称号入参（**部分更新**）
  *
- * **没有 Create**：称号等级序列固定，后台只允许改 —— 这是有意不提供的能力，
- * 不是漏了（e2e 会固化「POST/DELETE 路由不存在」）。
+ * 新建走 `CreateTitleDto`（#1643），删除走 `DELETE /admin/titles/{level}` ——
+ * 等级号可以增删，但**升级链仍只由成长列表拖拽决定**（改内容不改顺序）。
  */
 export class UpdateTitleDto {
   @ApiPropertyOptional({ description: "名称（不传则不改）", maxLength: TITLE_LABEL_MAX })

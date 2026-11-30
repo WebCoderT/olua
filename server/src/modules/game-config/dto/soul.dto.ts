@@ -13,7 +13,7 @@ import {
 
 /** 管理端看到的一条战魂配置 */
 export class SoulDto {
-  @ApiProperty({ description: "阶数（1 起；序列固定，不可增删行）" })
+  @ApiProperty({ description: "阶数（1 起；#1643 起可由运营新建 / 删除，不再固定）" })
   level: number;
 
   @ApiProperty({ description: "名称" })
@@ -64,10 +64,66 @@ export class SoulQueryDto extends PageQueryDto {
 }
 
 /**
+ * 新建战魂入参（#1643）
+ *
+ * 与称号同构，只少 `acquireChannel` —— 战魂没有「获得渠道」语义（逐阶购买，全量在链上）。
+ * 新建的行**自动追加到成长列表尾**（`maxUpgradeOrder + 1`）：战魂没有渠道进出，
+ * 每一行都必须在链上，否则玩家升到那一阶会因为「不在链上」卡住。
+ */
+export class CreateSoulDto {
+  @ApiProperty({ description: "阶数（手填；≥1 且不与现有阶数重复）", minimum: 1 })
+  @IsInt({ message: "阶数必须是整数" })
+  @Min(1, { message: "阶数从 1 起" })
+  level: number;
+
+  @ApiProperty({ description: "名称", maxLength: TITLE_LABEL_MAX })
+  @IsString({ message: "名称必须是字符串" })
+  @MinLength(1, { message: "名称不能为空" })
+  @MaxLength(TITLE_LABEL_MAX, { message: `名称最长 ${TITLE_LABEL_MAX} 个字` })
+  label: string;
+
+  @ApiPropertyOptional({ description: "描述（缺省空串）", maxLength: TITLE_DESCRIPTION_MAX })
+  @IsOptional()
+  @IsString({ message: "描述必须是字符串" })
+  @MaxLength(TITLE_DESCRIPTION_MAX, { message: `描述最长 ${TITLE_DESCRIPTION_MAX} 个字` })
+  description?: string;
+
+  @ApiProperty({
+    description: "动画资源目录（resources 相对路径，从 GET /admin/souls/animations 的清单里选）",
+    maxLength: TITLE_ANIMATION_MAX,
+  })
+  @IsString({ message: "动画资源必须是字符串" })
+  @MinLength(1, { message: "动画资源不能为空" })
+  @MaxLength(TITLE_ANIMATION_MAX, { message: `动画资源最长 ${TITLE_ANIMATION_MAX} 个字` })
+  animation: string;
+
+  @ApiPropertyOptional({ description: "动画帧率（缺省 10）", minimum: 1 })
+  @IsOptional()
+  @IsInt({ message: "帧率必须是整数" })
+  @Min(1, { message: "帧率至少为 1" })
+  animationFrameRate?: number;
+
+  @ApiPropertyOptional({ description: "升到该阶消耗的绑定元宝（缺省 0）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "消耗必须是整数" })
+  @Min(0, { message: "消耗不能为负" })
+  bindGold?: number;
+
+  @ApiPropertyOptional({
+    description: "八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）",
+    type: ConfigAttributesDto,
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => ConfigAttributesDto)
+  attributes?: ConfigAttributesDto;
+}
+
+/**
  * 编辑战魂入参（**部分更新**）
  *
- * 与称号同构，只少 `acquireChannel` —— 战魂没有「获得渠道」语义（37 阶逐阶购买）。
- * **没有 Create / Delete**：阶数序列固定，后台只允许改。
+ * 与称号同构，只少 `acquireChannel` —— 战魂没有「获得渠道」语义（逐阶购买）。
+ * 新建走 `CreateSoulDto`（#1643），删除走 `DELETE /admin/souls/{level}`。
  */
 export class UpdateSoulDto {
   @ApiPropertyOptional({ description: "名称（不传则不改）", maxLength: TITLE_LABEL_MAX })

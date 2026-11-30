@@ -6510,7 +6510,7 @@
     },
     "/admin/titles": {
       "get": {
-        "description": "等级序列固定（1..34），**没有创建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。\n\n`bindGold` 是「升到该级」消耗的绑定元宝，仅 `upgrade` 渠道实际使用（升级价目表的语义）。\n\n**排序**：`sort` 取 `level` / `label` / `bindGold` / `acquireChannel` / `updatedAt`，`order` 取 asc / desc（默认 level 升序——列表本身就是价目表）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "等级号由运营手填，**可新建 / 删除**（`POST` / `DELETE` 各自的说明见下）。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。\n\n`bindGold` 是「升到该级」消耗的绑定元宝，仅 `upgrade` 渠道实际使用（升级价目表的语义）。\n\n**排序**：`sort` 取 `level` / `label` / `bindGold` / `acquireChannel` / `updatedAt`，`order` 取 asc / desc（默认 level 升序——列表本身就是价目表）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminTitle.list",
         "parameters": [
           {
@@ -6629,6 +6629,61 @@
         "x-olua-query-schema": {
           "$ref": "#/components/schemas/TitleQueryDto"
         }
+      },
+      "post": {
+        "description": "**等级号手填**（`level`，≥1）：不再是「客户端配置定死的序列」，运营想加多少档就加多少档，唯一约束是不许撞已有等级（撞了 → 409 `50057`）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/titles/animations` 的清单里选。\n- `acquireChannel` 缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时**自动追加到成长列表尾**（与「切到 upgrade」同一口径），顺序号与等级号无关。\n- `attributes` 缺省全 0（不继承上一档 —— 那是猜）；区间型要求 0 ≤ min ≤ max。\n- 动画资源只校验格式，不校验素材存在。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTitle.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTitleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的称号配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TitleDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建称号",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TitleDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
       }
     },
     "/admin/titles/upgrade-list": {
@@ -6678,6 +6733,53 @@
           "items": {
             "$ref": "#/components/schemas/TitleDto"
           }
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
+    "/admin/titles/animations": {
+      "get": {
+        "description": "递归扫资源根 **`title/`** 目录下全部「`<名>.plist` + 同名 `.png`」图集对，返回相对 resources 的路径（去扩展名，如 `title/13009`），已按路径排序。\n\n与地图 `GET /admin/maps/resources`、怪物 `GET /admin/monsters/resources` 同一范式：素材由部署侧放进客户端资源目录（compose 把 `game/resources` 挂进 server 容器），后台只选、不上传。\n\n`animation` 存的就是这里的某个 key。**只校验格式不校验素材存在** —— 填错的 key 客户端跳过不播（与传送点 / 装备背景 key 同口径）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminTitle.animations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "资源目录 + 可选动画 key 清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/GrowthAnimationsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "可选动画清单（称号动画下拉的数据源）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/GrowthAnimationsDto"
         },
         "x-olua-permissions": [
           "gameConfig:read"
@@ -6748,6 +6850,61 @@
       }
     },
     "/admin/titles/{level}": {
+      "delete": {
+        "description": "只删 `titles` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。\n\n已经升到这一档的玩家：进度会停在一个不在成长链上的档号 —— 属性侧查不到那一行（等于没有这份加成），续升会被拒（`20010`）。要留住玩家的加成，先在角色详情页把档位改到相邻档，再删这一行。\n\n返回被删的那一行（删完就查不到了）。等级不存在 → 404（`50010`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminTitle.remove",
+        "parameters": [
+          {
+            "name": "level",
+            "required": true,
+            "in": "path",
+            "description": "称号等级（手填的等级号）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "被删除的称号配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/TitleDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除称号",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/TitleDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
       "patch": {
         "description": "**部分更新**：只改请求体里出现的字段。\n\n- `acquireChannel`：获得渠道（upgrade 称号升级 / grant 系统赠送 / unavailable 无法获取）。**赠送逻辑暂未实现**，标成 grant 只是先把渠道记下来；默认 unavailable。\n- `bindGold`：升级价格，仅渠道为 upgrade 时在玩家侧实际使用；其余渠道数值保留但不展示入口。\n- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max（跨字段校验在服务端）。\n- `level` 不存在 → 404（`50010`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminTitle.update",
@@ -6756,7 +6913,7 @@
             "name": "level",
             "required": true,
             "in": "path",
-            "description": "称号等级（1..34）",
+            "description": "称号等级（手填的等级号）",
             "schema": {
               "type": "number"
             }
@@ -6816,7 +6973,7 @@
     },
     "/admin/souls": {
       "get": {
-        "description": "阶数序列固定（1..37），**没有创建 / 删除**。`keyword` 模糊匹配名称与描述。\n\n`bindGold` 是「升到该阶」消耗的绑定元宝。\n\n**排序**：`sort` 取 `level` / `label` / `bindGold` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "阶数由运营手填，**可新建 / 删除**。`keyword` 模糊匹配名称与描述。\n\n`bindGold` 是「升到该阶」消耗的绑定元宝。\n\n**排序**：`sort` 取 `level` / `label` / `bindGold` / `updatedAt`，`order` 取 asc / desc（默认 level 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminSoul.list",
         "parameters": [
           {
@@ -6921,6 +7078,61 @@
         "x-olua-query-schema": {
           "$ref": "#/components/schemas/SoulQueryDto"
         }
+      },
+      "post": {
+        "description": "**阶数手填**（`level`，≥1）：唯一约束是不许撞已有阶数（撞了 → 409 `50058`）。\n\n- `label` / `animation` 必填；`animation` 从 `GET /admin/souls/animations` 的清单里选。\n- 战魂没有渠道：新建的行**自动追加到成长列表尾**（`maxUpgradeOrder + 1`）——每一行都必须在链上，否则玩家升到这一阶会因为「不在链上」卡住。\n- `attributes` 缺省全 0（不继承上一阶）；区间型要求 0 ≤ min ≤ max。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSoul.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateSoulDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的战魂配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SoulDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建战魂",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SoulDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
       }
     },
     "/admin/souls/upgrade-list": {
@@ -6976,9 +7188,56 @@
         ]
       }
     },
+    "/admin/souls/animations": {
+      "get": {
+        "description": "递归扫资源根 **`soul/`** 目录下全部「`<名>.plist` + 同名 `.png`」图集对，返回相对 resources 的路径（去扩展名，如 `soul/13001`），已按路径排序。\n\n与地图 `GET /admin/maps/resources`、怪物 `GET /admin/monsters/resources` 同一范式：素材由部署侧放进客户端资源目录（compose 把 `game/resources` 挂进 server 容器），后台只选、不上传。\n\n`animation` 存的就是这里的某个 key。**只校验格式不校验素材存在** —— 填错的 key 客户端跳过不播。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminSoul.animations",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "资源目录 + 可选动画 key 清单",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/GrowthAnimationsDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "可选动画清单（战魂动画下拉的数据源）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/GrowthAnimationsDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      }
+    },
     "/admin/souls/upgrade-order": {
       "patch": {
-        "description": "**整串提交**：`levels` 是拖完后的完整阶数顺序。要求**恰好等于全部 37 阶** —— 缺、多、重复都整单拒收（`400` / `40000`），不做增量合并，保证运营看到的顺序就是落库的顺序。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**整串提交**：`levels` 是拖完后的完整阶数顺序。要求**恰好等于当前全部阶数** —— 缺、多、重复都整单拒收（`400` / `40000`），不做增量合并，保证运营看到的顺序就是落库的顺序。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSoul.reorderUpgradeList",
         "parameters": [],
         "requestBody": {
@@ -7040,6 +7299,61 @@
       }
     },
     "/admin/souls/{level}": {
+      "delete": {
+        "description": "只删 `souls` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。\n\n战魂全量在成长链上，删掉后链少一阶 —— 已经升到这一阶的玩家会停在空档（属性按查不到跳过、续升报「不在成长链上」`20010`）。善后：先在角色详情页把档位改到相邻阶，再删。\n\n返回被删的那一行。阶数不存在 → 404（`50011`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminSoul.remove",
+        "parameters": [
+          {
+            "name": "level",
+            "required": true,
+            "in": "path",
+            "description": "战魂阶数（手填的阶数）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "被删除的战魂配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/SoulDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除战魂",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/SoulDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
       "patch": {
         "description": "**部分更新**：只改请求体里出现的字段。\n\n- `bindGold`：升到该阶的消耗（绑定元宝）。\n- `attributes`：八项属性，**整份提交、整份替换**；区间型要求 0 ≤ min ≤ max。\n- `level` 不存在 → 404（`50011`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSoul.update",
@@ -7048,7 +7362,7 @@
             "name": "level",
             "required": true,
             "in": "path",
-            "description": "战魂阶数（1..37）",
+            "description": "战魂阶数（手填的阶数）",
             "schema": {
               "type": "number"
             }
@@ -26368,7 +26682,7 @@
         "properties": {
           "level": {
             "type": "number",
-            "description": "等级（1 起；序列固定，不可增删行）"
+            "description": "等级（1 起；#1643 起可由运营新建 / 删除，不再固定）"
           },
           "label": {
             "type": "string",
@@ -26463,6 +26777,26 @@
           "list"
         ]
       },
+      "GrowthAnimationsDto": {
+        "type": "object",
+        "properties": {
+          "dir": {
+            "type": "string",
+            "description": "实际扫描的资源目录（排查挂载问题时看它）"
+          },
+          "keys": {
+            "description": "可选动画清单：图集路径（相对 resources、去扩展名，如 `title/13009`），已按路径排序",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dir",
+          "keys"
+        ]
+      },
       "UpgradeOrderDto": {
         "type": "object",
         "properties": {
@@ -26476,6 +26810,63 @@
         },
         "required": [
           "levels"
+        ]
+      },
+      "CreateTitleDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number",
+            "description": "等级号（手填；≥1 且不与现有等级重复）",
+            "minimum": 1
+          },
+          "label": {
+            "type": "string",
+            "description": "名称",
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（缺省空串）",
+            "maxLength": 200
+          },
+          "animation": {
+            "type": "string",
+            "description": "动画资源目录（resources 相对路径，从 GET /admin/titles/animations 的清单里选）",
+            "maxLength": 100
+          },
+          "animationFrameRate": {
+            "type": "number",
+            "description": "动画帧率（缺省 10）",
+            "minimum": 1
+          },
+          "bindGold": {
+            "type": "number",
+            "description": "升到该级消耗的绑定元宝（缺省 0）",
+            "minimum": 0
+          },
+          "acquireChannel": {
+            "type": "string",
+            "description": "获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾",
+            "enum": [
+              "upgrade",
+              "grant",
+              "unavailable"
+            ]
+          },
+          "attributes": {
+            "description": "八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributesDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "level",
+          "label",
+          "animation"
         ]
       },
       "UpdateTitleDto": {
@@ -26530,7 +26921,7 @@
         "properties": {
           "level": {
             "type": "number",
-            "description": "阶数（1 起；序列固定，不可增删行）"
+            "description": "阶数（1 起；#1643 起可由运营新建 / 删除，不再固定）"
           },
           "label": {
             "type": "string",
@@ -26612,6 +27003,54 @@
           "page",
           "size",
           "list"
+        ]
+      },
+      "CreateSoulDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number",
+            "description": "阶数（手填；≥1 且不与现有阶数重复）",
+            "minimum": 1
+          },
+          "label": {
+            "type": "string",
+            "description": "名称",
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（缺省空串）",
+            "maxLength": 200
+          },
+          "animation": {
+            "type": "string",
+            "description": "动画资源目录（resources 相对路径，从 GET /admin/souls/animations 的清单里选）",
+            "maxLength": 100
+          },
+          "animationFrameRate": {
+            "type": "number",
+            "description": "动画帧率（缺省 10）",
+            "minimum": 1
+          },
+          "bindGold": {
+            "type": "number",
+            "description": "升到该阶消耗的绑定元宝（缺省 0）",
+            "minimum": 0
+          },
+          "attributes": {
+            "description": "八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigAttributesDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "level",
+          "label",
+          "animation"
         ]
       },
       "UpdateSoulDto": {

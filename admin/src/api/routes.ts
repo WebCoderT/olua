@@ -1351,20 +1351,38 @@ export const routes = {
      */
     update: (id: string) => `/admin/skills/${encodeURIComponent(id)}`,
   },
-  /** adminSoul 模块（4 个接口） */
+  /** adminSoul 模块（7 个接口） */
   adminSoul: {
     /**
      * 战魂配置列表（GET /admin/souls）
      *
-     * 阶数序列固定（1..37），**没有创建 / 删除**。`keyword` 模糊匹配名称与描述。
+     * 阶数由运营手填，**可新建 / 删除**。`keyword` 模糊匹配名称与描述。
      */
     list: "/admin/souls",
+    /**
+     * 新建战魂（POST /admin/souls）
+     *
+     * **阶数手填**（`level`，≥1）：唯一约束是不许撞已有阶数（撞了 → 409 `50058`）。
+     */
+    create: "/admin/souls",
+    /**
+     * 删除战魂（DELETE /admin/souls/{level}）
+     *
+     * 只删 `souls` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。
+     */
+    remove: (level: string) => `/admin/souls/${encodeURIComponent(level)}`,
     /**
      * 编辑战魂配置（PATCH /admin/souls/{level}）
      *
      * **部分更新**：只改请求体里出现的字段。
      */
     update: (level: string) => `/admin/souls/${encodeURIComponent(level)}`,
+    /**
+     * 可选动画清单（战魂动画下拉的数据源）（GET /admin/souls/animations）
+     *
+     * 递归扫资源根 **`soul/`** 目录下全部「`<名>.plist` + 同名 `.png`」图集对，返回相对 resources 的路径（去扩展名，如 `soul/13001`），已按路径排序。
+     */
+    animations: "/admin/souls/animations",
     /**
      * 战魂成长列表（GET /admin/souls/upgrade-list）
      *
@@ -1374,7 +1392,7 @@ export const routes = {
     /**
      * 战魂成长列表重排（拖动排序）（PATCH /admin/souls/upgrade-order）
      *
-     * **整串提交**：`levels` 是拖完后的完整阶数顺序。要求**恰好等于全部 37 阶** —— 缺、多、重复都整单拒收（`400` / `40000`），不做增量合并，保证运营看到的顺序就是落库的顺序。
+     * **整串提交**：`levels` 是拖完后的完整阶数顺序。要求**恰好等于当前全部阶数** —— 缺、多、重复都整单拒收（`400` / `40000`），不做增量合并，保证运营看到的顺序就是落库的顺序。
      */
     reorderUpgradeList: "/admin/souls/upgrade-order",
   },
@@ -1468,20 +1486,38 @@ export const routes = {
      */
     animations: "/admin/teleports/animations",
   },
-  /** adminTitle 模块（4 个接口） */
+  /** adminTitle 模块（7 个接口） */
   adminTitle: {
     /**
      * 称号配置列表（GET /admin/titles）
      *
-     * 等级序列固定（1..34），**没有创建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。
+     * 等级号由运营手填，**可新建 / 删除**（`POST` / `DELETE` 各自的说明见下）。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。
      */
     list: "/admin/titles",
+    /**
+     * 新建称号（POST /admin/titles）
+     *
+     * **等级号手填**（`level`，≥1）：不再是「客户端配置定死的序列」，运营想加多少档就加多少档，唯一约束是不许撞已有等级（撞了 → 409 `50057`）。
+     */
+    create: "/admin/titles",
+    /**
+     * 删除称号（DELETE /admin/titles/{level}）
+     *
+     * 只删 `titles` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。
+     */
+    remove: (level: string) => `/admin/titles/${encodeURIComponent(level)}`,
     /**
      * 编辑称号配置（PATCH /admin/titles/{level}）
      *
      * **部分更新**：只改请求体里出现的字段。
      */
     update: (level: string) => `/admin/titles/${encodeURIComponent(level)}`,
+    /**
+     * 可选动画清单（称号动画下拉的数据源）（GET /admin/titles/animations）
+     *
+     * 递归扫资源根 **`title/`** 目录下全部「`<名>.plist` + 同名 `.png`」图集对，返回相对 resources 的路径（去扩展名，如 `title/13009`），已按路径排序。
+     */
+    animations: "/admin/titles/animations",
     /**
      * 称号成长列表（GET /admin/titles/upgrade-list）
      *

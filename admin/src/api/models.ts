@@ -3699,7 +3699,7 @@ export type ConfigAttributes = {
 
 export type Title = {
   /**
-   * 等级（1 起；序列固定，不可增删行）
+   * 等级（1 起；#1643 起可由运营新建 / 删除，不再固定）
    */
   level: number;
   /**
@@ -3759,11 +3759,57 @@ export type TitlePage = {
   list: Title[];
 };
 
+export type GrowthAnimations = {
+  /**
+   * 实际扫描的资源目录（排查挂载问题时看它）
+   */
+  dir: string;
+  /**
+   * 可选动画清单：图集路径（相对 resources、去扩展名，如 `title/13009`），已按路径排序
+   */
+  keys: string[];
+};
+
 export type UpgradeOrder = {
   /**
    * 重排后的称号等级全序列（须与当前 upgrade 渠道的等级集合完全一致）
    */
   levels: number[];
+};
+
+export type CreateTitle = {
+  /**
+   * 等级号（手填；≥1 且不与现有等级重复）
+   */
+  level: number;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述（缺省空串）
+   */
+  description?: string;
+  /**
+   * 动画资源目录（resources 相对路径，从 GET /admin/titles/animations 的清单里选）
+   */
+  animation: string;
+  /**
+   * 动画帧率（缺省 10）
+   */
+  animationFrameRate?: number;
+  /**
+   * 升到该级消耗的绑定元宝（缺省 0）
+   */
+  bindGold?: number;
+  /**
+   * 获得渠道（缺省 unavailable = 先不放出来）；切到 upgrade 时自动追加到成长列表尾
+   */
+  acquireChannel?: "upgrade" | "grant" | "unavailable";
+  /**
+   * 八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）
+   */
+  attributes?: ConfigAttributes;
 };
 
 export type UpdateTitle = {
@@ -3799,7 +3845,7 @@ export type UpdateTitle = {
 
 export type Soul = {
   /**
-   * 阶数（1 起；序列固定，不可增删行）
+   * 阶数（1 起；#1643 起可由运营新建 / 删除，不再固定）
    */
   level: number;
   /**
@@ -3853,6 +3899,37 @@ export type SoulPage = {
    * 当前页的战魂配置
    */
   list: Soul[];
+};
+
+export type CreateSoul = {
+  /**
+   * 阶数（手填；≥1 且不与现有阶数重复）
+   */
+  level: number;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述（缺省空串）
+   */
+  description?: string;
+  /**
+   * 动画资源目录（resources 相对路径，从 GET /admin/souls/animations 的清单里选）
+   */
+  animation: string;
+  /**
+   * 动画帧率（缺省 10）
+   */
+  animationFrameRate?: number;
+  /**
+   * 升到该阶消耗的绑定元宝（缺省 0）
+   */
+  bindGold?: number;
+  /**
+   * 八项属性（缺省全 0；区间型要求 0 ≤ min ≤ max）
+   */
+  attributes?: ConfigAttributes;
 };
 
 export type UpdateSoul = {
