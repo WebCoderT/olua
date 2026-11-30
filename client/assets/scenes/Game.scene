@@ -450,6 +450,14 @@
       "__uuid__": "766587c2-a372-469d-b456-9610c2f13cac",
       "__expectedType__": "cc.Prefab"
     },
+    "mailDialogPrefab": {
+      "__uuid__": "d9f2d7d7-37b4-4f48-b233-521aa2cddd0b",
+      "__expectedType__": "cc.Prefab"
+    },
+    "mallDialogPrefab": {
+      "__uuid__": "a225a2fc-29a7-4781-b3bd-d9f341e4cddb",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"

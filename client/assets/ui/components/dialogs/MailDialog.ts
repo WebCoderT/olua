@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Layout, Node, ScrollView, Size, Vec2, isValid } from "cc";
+import { Color, Graphics, Label, Layout, Node, ScrollView, Size, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import MailStore from "../../core/MailStore";
@@ -12,6 +12,8 @@ import type { MailChannelKey } from "../../../configs/mail";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { MailView } from "../../utils/net/ApiModels";
+import MailBody from "./MailBody";
+import TabItem from "./TabItem";
 import { createRoundedPanel } from "./tab-kit";
 
 /** 业务码（与 `common/constants/biz-code` 同值）：背包满 / 已领 / 附件没领不能删 */
@@ -52,10 +54,14 @@ export interface MailDialogOptions {
  */
 export default class MailDialog {
   private dialog: Node | null = null;
-  /** 内容容器（数据变化时清空重画） */
+  /** 内容容器（数据变化时清空重画；**prefab 路径为 null** —— 内容都在实体节点上） */
   private body: Node | null = null;
   /** MailStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
+  /** prefab 本体（缺件时为 null，走手拼旧路径，#1627） */
+  private view: MailBody | null = null;
+  /** 五枚频道页签的组件引用（prefab 路径才有；两态靠 `TabItem.setActive`） */
+  private tabItems = new Map<MailChannelKey, TabItem>();
   private readonly options: MailDialogOptions;
 
   constructor(options: MailDialogOptions = {}) {
@@ -77,8 +83,12 @@ export default class MailDialog {
     );
     LayerManager.addDialogToUILayer(dialog);
     this.dialog = dialog;
-    this.body = UiHelper.createGroupNode(`${layout.name}_body`, new Vec2());
-    dialog.addChild(this.body);
+    // prefab 路径：小结 / 两枚抬头键 / 五枚页签（含未读角标）/ 列表视口都是实体节点，
+    // 只接线；缺件才退回手拼（#1627）
+    if (!this.mountPrefab()) {
+      this.body = UiHelper.createGroupNode(`${layout.name}_body`, new Vec2());
+      dialog.addChild(this.body);
+    }
     this.unsubscribe = MailStore.onChange(() => this.render());
     // 每次打开都重拉：邮件是「有没有新的」这件事，缓存一份没有意义
     MailStore.reload();
@@ -98,16 +108,68 @@ export default class MailDialog {
     return !!this.dialog && isValid(this.dialog) && this.dialog.active;
   }
 
+  //#region 本体 prefab（#1627）
+
+  /**
+   * 挂本体 prefab
+   *
+   * prefab 里小结 / 两枚抬头键 / 五枚页签（含未读角标）/ 列表视口都是**实体节点**，
+   * 这里只接线（文案、点击、显隐）；缺件一律退回旧路径 —— 弹窗不能因为 prefab 打不开。
+   */
+  private mountPrefab(): boolean {
+    const prefab = MailBody.getPrefab();
+    if (!prefab) {
+      console.warn("MailDialog: mailDialogPrefab 未注入（Game.mailDialogPrefab），退回代码手拼（#1627）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(MailBody);
+    if (!view || !view.isComplete()) {
+      console.warn("MailDialog: prefab @property 引用不全，退回代码手拼（#1627）");
+      node.destroy();
+      return false;
+    }
+    this.view = view;
+    // 页签：文案唯一来源仍是 mailChannels；`TabItem.onTap` 不去重，接线只做这一次
+    this.tabItems = new Map();
+    mailChannels.forEach((channel) => {
+      const item = view.tabOf(channel.key);
+      if (!item) return;
+      item.setText(channel.label);
+      item.onTap(() => MailStore.setChannel(channel.key), this);
+      this.tabItems.set(channel.key, item);
+    });
+    // 两枚抬头键：一键领取只领当前频道、公告入口转交持有方（与旧路径同一个回调）
+    view.claimAll?.onTap(() => void this.onClaimAll(), this);
+    view.announcement?.onTap(() => this.options.onOpenAnnouncement?.(), this);
+    this.dialog!.addChild(node);
+    return true;
+  }
+
+  //#endregion
+
   //#region 渲染
 
   private render() {
-    const body = this.body;
-    if (!body || !isValid(body)) return;
-    clearChildren(body);
     const state = MailStore.get();
     const box = state.data;
     // 红点跟着这一份走（未读 + 未领都算「有东西要处理」，永远是全量而不是当前频道）
     this.options.onUnreadChange?.(box ? box.unread + box.unclaimed : 0);
+    // prefab 路径：静态件只写文案 / 两态 / 角标，动态行仍重建到实体视口里
+    const view = this.view;
+    if (view) {
+      this.renderHeaderPrefab(box ? box.unclaimed : 0);
+      this.paintTabs();
+      this.refreshTabDots();
+      const content = view.listContent;
+      if (!content || !isValid(content)) return;
+      clearChildren(content);
+      this.fillList(content, state);
+      return;
+    }
+    const body = this.body;
+    if (!body || !isValid(body)) return;
+    clearChildren(body);
     this.renderHeader(body, box ? box.unclaimed : 0);
     this.renderTabs(body);
     const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
@@ -116,6 +178,16 @@ export default class MailDialog {
     if (!content) return;
     const layoutComponent = content.getComponent(Layout);
     if (layoutComponent) layoutComponent.spacingY = layout.row.gap;
+    this.fillList(content, state);
+  }
+
+  /**
+   * 填邮件行（两条路径共用：行都是数据驱动的，一行五件全由 `createRow` 现建）
+   *
+   * 空态分三种（整箱为空 / 这一栏为空 / 加载失败），文案与旧版一致。
+   */
+  private fillList(content: Node, state: ReturnType<typeof MailStore.get>) {
+    const box = state.data;
     const rows = MailStore.visible(state);
     if (rows.length === 0) {
       // 两种空要分开：整箱为空 vs 这一栏为空（后者切到「全部」还能看到别的）
@@ -139,6 +211,54 @@ export default class MailDialog {
       return;
     }
     for (const row of rows) content.addChild(this.createRow(row, state.busyId === row.id || state.busyId === "*"));
+  }
+
+  /** prefab 路径的抬头：小结文案 + 一键领取的两态（键是实体节点，只写这两样） */
+  private renderHeaderPrefab(unclaimed: number) {
+    const view = this.view;
+    if (!view) return;
+    if (view.summary) view.summary.string = this.summaryText(unclaimed);
+    // 一键领取只对「当前这一栏」生效：没有待领就别把它画成能点（TabItem 两态 = 金底 / 暗底）
+    view.claimAll?.setActive(this.unclaimedIn(MailStore.get().channel) > 0);
+  }
+
+  /** 页签两态（prefab 路径：底与字色由 `TabItem` 自己画，这里只切 active） */
+  private paintTabs() {
+    const current = MailStore.get().channel;
+    mailChannels.forEach((channel) => this.tabItems.get(channel.key)?.setActive(channel.key === current));
+  }
+
+  /**
+   * 未读角标（prefab 路径）：`all` 用全量、其余用各自频道的数字；0 就整块隐藏
+   *
+   * 「>9 显示 9+」的上限在 `layout.tabs.dotCap`（两位数会把小圆点撑变形）——
+   * 与旧 `createDot` 同一个判据。
+   */
+  private refreshTabDots() {
+    const view = this.view;
+    if (!view) return;
+    const state = MailStore.get();
+    const counts = new Map<string, number>();
+    for (const summary of state.data?.channels ?? []) counts.set(summary.channel, summary.unread);
+    const total = state.data?.unread ?? 0;
+    mailChannels.forEach((channel) => {
+      const unread = channel.key === "all" ? total : (counts.get(channel.key) ?? 0);
+      if (unread <= 0) {
+        view.setDot(channel.key, null);
+        return;
+      }
+      view.setDot(channel.key, unread > layout.tabs.dotCap ? texts.dotOverflow : `${unread}`);
+    });
+  }
+
+  /** 小结文案（「未读 N · 待领 N」；两条路径共用一份口径） */
+  private summaryText(unclaimed: number): string {
+    const box = MailStore.get().data;
+    return texts.summary
+      .split("{unread}")
+      .join(`${box ? box.unread : 0}`)
+      .split("{unclaimed}")
+      .join(`${unclaimed}`);
   }
 
   /** 频道页签行（五个，横排居中；带未读角标） */
@@ -214,16 +334,10 @@ export default class MailDialog {
   /** 顶部：小结（全量）+ 一键领取（当前频道）+ 公告入口 */
   private renderHeader(body: Node, unclaimed: number) {
     const state = MailStore.get();
-    const box = state.data;
-    const summary = texts.summary
-      .split("{unread}")
-      .join(`${box ? box.unread : 0}`)
-      .split("{unclaimed}")
-      .join(`${unclaimed}`);
     body.addChild(
       UiHelper.createLabel(
         "mail_summary",
-        summary,
+        this.summaryText(unclaimed),
         layout.summary.color,
         layout.summary.fontSize,
         layout.summary.position,
@@ -523,5 +637,7 @@ export default class MailDialog {
   private reset() {
     this.dialog = null;
     this.body = null;
+    this.view = null;
+    this.tabItems.clear();
   }
 }
