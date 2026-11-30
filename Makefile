@@ -63,7 +63,7 @@ CREATOR ?= CocosCreator
         client-gen-declarations server-dev server-build server-start server-e2e server-e2e-guard \
         server-e2e-monster-resource server-e2e-monster-drop server-e2e-spawn-refresh server-e2e-ui-effect server-e2e-mail server-e2e-account-email \
         server-verify gen-api image-manifest admin-dev \
-        admin-build admin-typecheck admin-preview icons clean
+        admin-build admin-typecheck admin-test admin-preview icons clean
 
 # ==============================================================================
 #  总览
@@ -303,6 +303,25 @@ gen-api: ## 重新生成接口契约（openapi.json + 客户端与管理端生�
 admin-dev: ## 管理端开发服务器（Vite，默认 5173）
 	@cd admin && $(NPM) run dev
 
+admin-test: ## 管理端纯函数单测（tools/test-*.ts，node 直跑 .ts，不进 ci-static 就没价值）
+	@echo "==> 管理端单测"
+	@files=$$(ls tools/test-*.ts 2>/dev/null); \
+	if [ -z "$$files" ]; then echo "  （没有 tools/test-*.ts，跳过）"; exit 0; fi; \
+	pass=0; fail=0; \
+	for t in $$files; do \
+		name=$$(basename $$t); \
+		if $(NODE) --experimental-strip-types --no-warnings "$$t" > "$(LOGDIR)/olua-$$name.log" 2>&1; then \
+			printf '  \033[32mPASS\033[0m %s\n' "$$name"; pass=$$((pass+1)); \
+		else \
+			printf '  \033[31mFAIL\033[0m %s\n' "$$name"; fail=$$((fail+1)); \
+		fi; \
+	done; \
+	printf '  -------------------------------\n'; \
+	printf '  %d 通过 / %d 失败\n' "$$pass" "$$fail"; \
+	if [ $$fail -ne 0 ]; then \
+		echo "  失败现场：$(LOGDIR)/olua-test-*.log（tail 一下即可）"; exit 1; \
+	fi
+
 admin-typecheck: ## 管理端只做类型检查（不产出）
 	@cd admin && $(NPM) run typecheck
 
@@ -417,7 +436,7 @@ verify: check server-build test admin-build ## 完整门禁：三端静态检查
 #     所以单测仍是「本地专属」，不在 CI 覆盖范围内，别把它当成漏跑。
 # ------------------------------------------------------------------------------
 
-ci-static: $(INSTALL) client-check audit server-build admin-build ## CI 静态半边：类型检查 + 审计 + 两端构建
+ci-static: $(INSTALL) client-check admin-test audit server-build admin-build ## CI 静态半边：类型检查 + 管理端单测 + 审计 + 两端构建
 	@echo ""
 	@echo "✓ 静态半边通过（CI 上它与 4 个 e2e 分片并行跑）"
 
