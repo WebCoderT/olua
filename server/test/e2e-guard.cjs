@@ -909,11 +909,6 @@ const EXPECTED_CONFIG_KEYS = [
   "MAIL_QUEUE_MAX_ROWS",
   // 群发批大小（#438）：行为验证在 e2e-game-mail-broadcast 里做，这里只守白名单
   "GAME_MAIL_BROADCAST_BATCH_SIZE",
-  // 自动备份（启停与产出的验证在 test/backup.cjs 里单独做，这里只守白名单）
-  "BACKUP_INTERVAL_HOURS",
-  "BACKUP_KEEP_COUNT",
-  "BACKUP_RETENTION_DAYS",
-  "BACKUP_DIR",
   // 实时通道（票据一次性 / 心跳 / 优雅关闭的行为验证在 test/e2e-realtime.cjs 里单独做）
   "REALTIME_TICKET_TTL_MS",
   "REALTIME_HEARTBEAT_MS",
@@ -982,13 +977,10 @@ async function runSystemSuite(server, tokens) {
     "清单里没有库里不存在的表（改名 / 删表后要同步删清单）",
   );
 
-  // —— 自动备份：这台是内存库，**必须**是关着的（没有文件可备份）——
-  // 开关语义与.backup.enabled 真正的启停 / 产出 / 失败可见由 test/backup.cjs 包圆，
-  // 这里只盯着「不该跑的时候别跑」：内存库还去拉 VACUUM INTO 会每 tick 失败一次。
-  checkEqual(info.backup.enabled, false, "内存库没有文件可备份 → 自动备份关闭");
-  check(info.backup.reason.includes(":memory:"), "关着的原因如实说明（是内存库，不是开关没配）");
-  checkEqual(info.backup.lastAttemptAt, null, "关着的时候一次都没尝试过（不是试了又失败）");
-  checkEqual(info.backup.dir, null, "内存库没有备份目录");
+  // —— 自动备份：已经不在了（#1520）——
+  // 备份能力连同 `test/backup.cjs` 一起删了，系统信息里不再有 `backup` 字段，这里没有可断言的。
+  // 注意别和「导入前留档」搞混：那是 `scripts/config-import.cjs` 导入配置快照时写一份
+  // `data/backups/config-before-import-*.sql`，与自动备份无关，现在仍然有效。
 
   // —— 配置快照：白名单 ——
   const keys = info.config.map((item) => item.key);
