@@ -179,6 +179,55 @@ export const autoUseDialogLayout = {
 
 //#endregion
 
+//#region 背包两窗 prefab 节点契约（#1593 批 3a）
+
+/**
+ * 自动使用弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/AutoUseDialog.prefab`（`AutoUseBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；勾选行是数据驱动的（`appendCheckGrid`），不在契约里。
+ */
+export const autoUseDialogPrefab = {
+  name: "AutoUseDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 勾选网格示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    hint: "auto_use_dialog_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "auto_use_list",
+    content: "auto_use_list_content",
+    /** 空态（没有可勾选物品时显示） */
+    empty: "auto_use_dialog_empty",
+  },
+};
+
+/**
+ * 仓库弹窗**本体** prefab 的节点契约
+ *
+ * 页脚在本窗是**实体**（`warehouse_foot` + `DialogFoot` 组件：Rule / Left / Right），
+ * 不走 `openFrame` 的 foot（本窗的页脚一直由代码手工建）。
+ */
+export const warehouseDialogPrefab = {
+  name: "WarehouseDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 网格示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout；格子网格挂这里） */
+    list: "warehouse_dialog_scroll",
+    content: "warehouse_dialog_scroll_content",
+    tidyButton: "warehouse_dialog_tidy_button",
+    countLabel: "warehouse_count_label",
+    countHint: "warehouse_count_hint",
+    /** 页脚（实体）：分隔线与两端小字 */
+    foot: "warehouse_foot",
+    footRule: "Rule",
+    footLeft: "Left",
+    footRight: "Right",
+  },
+};
+
+//#endregion
+
 //#region 商城弹窗
 
 /**
