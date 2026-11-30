@@ -185,13 +185,14 @@ private static playAction(animate, state, action, direction) {
 
 ## 八、验证清单
 
-1. 服务端改完 `npm run build`（e2e 跑 `dist/`），再 `npm run test:e2e:monster-ai`。
+1. 服务端改完 `npm run build`（e2e 跑 `dist/`）。⚠️ 原 `test:e2e:monster-ai` 套件已随 #1529 删除 ——
+   现在怪物 AI 只有 `audit-world-authority`（静态守点）与服务端编译兜底，**改 AI 行为要自己起服务手工验**。
 2. 该套件用 `pickPointInArea(cx, cy, 0, 0)`（恒定落在中心点）把怪钉死，位置断言才可复现；
    断言「停稳后再量距离」（连续两拍位移 < 0.5px），别在半路量 —— 广播 100ms 一拍、击退 200ms，量到的常是推了一半的帧。
 3. 客户端 `make client-check`（0 错）+ `make client-test`；`make audit`（`audit-world-authority` 守着
    「AI 参数不许回到客户端配置」，`BEHAVIOR_FIELDS` 是反向白名单）。
 4. 显示效果（帧率/尺寸/坐标/颜色/对齐）不写断言，人眼看。
-5. 监控日志（#745）走 `npm run test:e2e:map-monitor` 的「二·五」段：站到怪身上 → 打一下 →
+5. 监控日志（#745）原由 `e2e-map-monitor` 的「二·五」段验（套件已随 #1529 删除，手法仍适用）：站到怪身上 → 打一下 →
    断言 `damage`（血量自洽 `hpBefore - hpAfter === amount`）、`chase.start`（成因 `被打之后记恨`）、
    `hit`、`chase.end`（停报 3s 后成因变 `位置上报超时`）。管理端界面只做 build + 人眼看。
 
