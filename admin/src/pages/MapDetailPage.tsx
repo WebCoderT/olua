@@ -997,7 +997,7 @@ function ModeSwitch({
       disabled: spawnBlocked,
       hint: "安全地图不刷怪：先把「类型」改成野外 / Boss 地图",
     },
-    { key: "collision", label: "绘制碰撞多边形", active: "bg-ember/20 text-ember-hi" },
+    { key: "collision", label: "刷碰撞格子", active: "bg-ember/20 text-ember-hi" },
     { key: "npc", label: "放置 NPC", active: "bg-gold/20 text-gold-hi" },
     { key: "revive", label: "设复活点", active: "bg-jade/20 text-jade-hi" },
     { key: "teleport", label: "放置传送点", active: "bg-gold-veil-strong text-gold-hi" },

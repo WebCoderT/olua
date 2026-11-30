@@ -1149,9 +1149,9 @@ export const mapsApi = {
    */
   save: (id: string, body: SaveMapConfig, options?: Options) => http.patch<MapSummary>(routes.adminMap.save(id), body, options),
   /**
-   * 画一个碰撞多边形（在图上连点顶点、点第一个点闭合）（POST /admin/maps/{id}/collisions）
+   * 新建一块碰撞（顶点序列，3~64 点）（POST /admin/maps/{id}/collisions）
    *
-   * 管理端地图页「绘制碰撞多边形」保存时调它。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、
+   * 手工 / 脚本补写单块碰撞用。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、
    *
    * 权限点：gameConfig:write
    */

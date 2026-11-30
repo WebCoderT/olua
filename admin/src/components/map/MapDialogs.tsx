@@ -454,7 +454,7 @@ export function CollisionsDialog({
     if (!detail) return;
     const next = copyMapCollisions(detail);
     if (!next) {
-      toastError("这张图没有碰撞多边形，没有可复制的内容");
+      toastError("这张图还没有碰撞格子，没有可复制的内容");
       return;
     }
     setClip(next);
@@ -507,7 +507,7 @@ export function CollisionsDialog({
               disabled={!detail || (detail.collisions.length === 0)}
               title={
                 !detail || detail.collisions.length === 0
-                  ? "这张图没有碰撞多边形"
+                  ? "这张图还没有碰撞格子"
                   : "把本图全部碰撞放进剪贴板（不写库），可以粘到复用同一份地图的其它图"
               }
               onClick={copyAll}

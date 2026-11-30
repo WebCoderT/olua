@@ -571,9 +571,9 @@ export class AdminMapController {
   @AuditTarget("map")
   @ApiAdminDoc({
     operationId: "adminMap.createCollision",
-    summary: "画一个碰撞多边形（在图上连点顶点、点第一个点闭合）",
+    summary: "新建一块碰撞（顶点序列，3~64 点）",
     description:
-      "管理端地图页「绘制碰撞多边形」保存时调它。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、\n" +
+      "手工 / 脚本补写单块碰撞用。**入参是顶点序列 `points`（世界坐标**：原点 = 地图左上角、\n" +
       "y 轴向上故 `y` 为负；按绘制顺序、首尾自动闭合），与读接口的 `collisions` 完全同构。\n\n" +
       "#676 之前碰撞矩形只写在 TMX 的 `collision` 对象组里（客户端两处读：生成静态碰撞体、自动战斗的静态障碍），\n" +
       "后台只能看。#676 归这张表（TMX 里已经没有对象组）；#1190 起从矩形升级为**任意简单多边形**。\n\n" +
