@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { dropApi, formatTime, MONSTER_TIER_LABELS, monsterIcon, monsterOut, monstersApi, PERMISSION, skillsApi } from "../api";
-import type { AdminMonster, DropTable, Monster, MonsterAttributes, PageResult, Skill, UpdateMonster } from "../api";
+import type { AdminMonster, CreateMonster, DropTable, Monster, MonsterAttributes, PageResult, Skill, UpdateMonster } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "../components/AttributesEditor";
 import { FrameAnimation } from "../components/FrameAnimation";
 import { GameIcon } from "../components/GameImage";
@@ -51,6 +51,28 @@ const ACTION_SPEED_KEYS: { key: string; label: string }[] = [
 const SPEED_RATE_MIN = 0.1;
 const SPEED_RATE_MAX = 10;
 
+/** 新建怪物的六项初值：全 0 区间（0 ≤ 0 合法，填数后由 `crossedRangeKeys` 即时校验） */
+const EMPTY_MONSTER_ATTRIBUTES: MonsterAttributes = {
+  physicalAttack: { min: 0, max: 0 },
+  magicAttack: { min: 0, max: 0 },
+  taoistAttack: { min: 0, max: 0 },
+  physicalDefense: { min: 0, max: 0 },
+  magicDefense: { min: 0, max: 0 },
+  taoistDefense: { min: 0, max: 0 },
+};
+
+/** 深拷一份属性（`AttributesGrid` 是受控组件但会原地改嵌套区间，初值不能共用同一个对象） */
+function cloneAttributes(value: MonsterAttributes): MonsterAttributes {
+  return {
+    physicalAttack: { ...value.physicalAttack },
+    magicAttack: { ...value.magicAttack },
+    taoistAttack: { ...value.taoistAttack },
+    physicalDefense: { ...value.physicalDefense },
+    magicDefense: { ...value.magicDefense },
+    taoistDefense: { ...value.taoistDefense },
+  };
+}
+
 /** 弹窗里的一节（基础 / 行为 / 资源）：分隔线 + 标题 + 一句限定说明 */
 function Section({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
   return (
@@ -65,27 +87,34 @@ function Section({ title, note, children }: { title: string; note?: string; chil
 }
 
 /**
- * 怪物编辑弹窗（#258 / #751）
+ * 怪物新建 / 编辑弹窗（#258 / #751 / #1522）
  *
- * 一张怪的数据分两处，**弹窗里都摆出来**：
+ * 一张怪的数据分两处，**编辑时都摆出来**：
  * - `monsters`（基础）：名称 / 定位 / 等级 / 生命上限 / 六项攻防 —— 属性**整份提交、整份替换**；
  * - `monster_presentation`（行为）：主动攻击 / 检测范围 / 移动速度 / 动作速度覆盖；
  * - 同一张表里的**几何**（icon / out / 偏移 / 身体尺寸）是素材实测值，只读展示 ——
  *   改了图就对不上，只能重跑 `client/tools/gen-monster-config.cjs`。
+ *
+ * **新建模式（#1522）**只摆基础段：key 由服务端续号分配，表现行由服务端按 key 建好
+ * （资源路径 `monster/icon/<key>` / `monster/out/<key>`、几何 0 待生成器、行为给出厂默认）。
+ * 所以新建时既没有「行为参数」也没有「资源与几何」可填 —— 建完再回来编辑。
  *
  * 生效时间三档写进 hint：基础数值即时、行为参数 ≤1 秒（AI 缓存 TTL）、画面表现要重进地图。
  * 校验分工：区间交叉 / 数值区间在这里做即时提示，权威在服务端（DTO 校验 + 40000 / 50019 / 50038）。
  */
 function MonsterEditDialog({
   open,
+  mode,
   initial,
   onCancel,
   onSubmit,
 }: {
   open: boolean;
+  /** create = 新建（`initial` 为 null，只填基础段） */
+  mode: "create" | "edit";
   initial: AdminMonster | null;
   onCancel: () => void;
-  onSubmit: (value: UpdateMonster) => Promise<boolean>;
+  onSubmit: (value: UpdateMonster | CreateMonster) => Promise<boolean>;
 }) {
   const [label, setLabel] = useState("");
   const [tier, setTier] = useState<string>("normal");
@@ -98,6 +127,8 @@ function MonsterEditDialog({
   /** 动作键 → 输入框里的字符串（空串 = 不覆盖，用客户端默认） */
   const [speedRates, setSpeedRates] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  /** 新建模式：只填基础段，表现行由服务端按 key 建 */
+  const creating = mode === "create";
 
   useEffect(() => {
     if (!open) return;
@@ -105,7 +136,7 @@ function MonsterEditDialog({
     setTier(initial?.tier ?? "normal");
     setLevel(initial ? String(initial.level) : "1");
     setMaxHp(initial ? String(initial.maxHp) : "1");
-    setAttributes(initial?.attributes ? { ...initial.attributes } : null);
+    setAttributes(initial?.attributes ? cloneAttributes(initial.attributes) : cloneAttributes(EMPTY_MONSTER_ATTRIBUTES));
     const presentation = initial?.presentation ?? null;
     setAggressive(presentation?.aggressive ?? false);
     setDetectRange(String(presentation?.detectRange ?? 0));
@@ -117,16 +148,18 @@ function MonsterEditDialog({
     }
     setSpeedRates(rates);
     setSubmitting(false);
-  }, [open, initial]);
+  }, [open, initial, mode]);
 
   /** 区间交叉（min > max）的键集合；空 = 合法 */
   const crossedKeys = useMemo(() => (attributes ? crossedRangeKeys(attributes) : []), [attributes]);
 
-  if (!open || !attributes || !initial) return null;
+  if (!open || !attributes) return null;
+  // 编辑模式必须有目标行；新建模式故意允许 initial = null
+  if (mode === "edit" && !initial) return null;
 
   /** 表现行缺失 = 这只怪还没量过素材：行为参数没有落点（服务端 50038），整段禁用 */
-  const presentation = initial.presentation;
-  const behaviorEditable = presentation !== null;
+  const presentation = initial?.presentation ?? null;
+  const behaviorEditable = !creating && presentation !== null;
 
   const levelValid = Number.isInteger(Number(level)) && Number(level) >= 1;
   const maxHpValid = Number.isInteger(Number(maxHp)) && Number(maxHp) >= 1;
@@ -155,35 +188,52 @@ function MonsterEditDialog({
       const raw = (speedRates[key] ?? "").trim();
       if (raw !== "") speedRate[key] = Number(raw);
     }
-    const value: UpdateMonster = {
+    const base = {
       label: label.trim(),
       tier,
       level: Number(level),
       maxHp: Number(maxHp),
       attributes,
     };
-    if (behaviorEditable) {
-      value.presentation = {
-        aggressive,
-        detectRange: Number(detectRange),
-        moveSpeed: Number(moveSpeed),
-        speedRate,
-      };
+    if (creating) {
+      // 新建只提交基础段：表现行由服务端按 key 建，行为参数给出厂默认
+      await onSubmit(base satisfies CreateMonster);
+    } else {
+      const value: UpdateMonster = { ...base };
+      if (behaviorEditable) {
+        value.presentation = {
+          aggressive,
+          detectRange: Number(detectRange),
+          moveSpeed: Number(moveSpeed),
+          speedRate,
+        };
+      }
+      await onSubmit(value);
     }
-    await onSubmit(value);
     setSubmitting(false);
   };
 
   return (
     <Modal
       open
-      title={<>编辑怪物 · {initial.id}</>}
+      title={creating ? <>新建怪物 · key 自动分配</> : <>编辑怪物 · {initial?.id}</>}
       hint={
-        <>
-          三档生效时间：<span className="text-ink-3">基础数值即时</span>（世界播种与伤害结算直读库，
-          已活着的实例血量上限沿用出生值、重生后生效）· <span className="text-ink-3">行为参数 ≤1 秒</span>
-          （实时进程的 AI 缓存）· <span className="text-ink-3">画面表现要重进地图</span>（客户端重拉快照）。
-        </>
+        creating ? (
+          <>
+            保存后由服务端分配 key（当前最大数字 key + 1），并按这个 key 建一条表现行：资源路径
+            <code className="mx-1 text-ink-3">monster/icon/&lt;key&gt;</code> /
+            <code className="mx-1 text-ink-3">monster/out/&lt;key&gt;</code>
+            （素材提前放进 <code className="text-ink-3">client/assets/resources/</code>）。
+            几何列先写 0 —— 跑一次 <code className="text-ink-3">node client/tools/gen-monster-config.cjs</code>
+            才量得出身体尺寸，<span className="text-warn-hi">量之前地图上点不中它</span>。
+          </>
+        ) : (
+          <>
+            三档生效时间：<span className="text-ink-3">基础数值即时</span>（世界播种与伤害结算直读库，
+            已活着的实例血量上限沿用出生值、重生后生效）· <span className="text-ink-3">行为参数 ≤1 秒</span>
+            （实时进程的 AI 缓存）· <span className="text-ink-3">画面表现要重进地图</span>（客户端重拉快照）。
+          </>
+        )
       }
       size="lg"
       onClose={onCancel}
@@ -193,7 +243,7 @@ function MonsterEditDialog({
             取消
           </Button>
           <Button disabled={!canSubmit} loading={submitting} onClick={() => void submit()}>
-            保存修改
+            {creating ? "创建怪物" : "保存修改"}
           </Button>
         </>
       }
@@ -232,102 +282,107 @@ function MonsterEditDialog({
         </p>
       </Section>
 
-      <Section title="行为参数" note="服务端 AI ≤1 秒生效；画面表现要客户端重进地图">
-        {behaviorEditable ? (
-          <div className="rounded-xl border border-line bg-surface-0/40 p-3">
-            <label className="flex items-center gap-2 text-xs text-ink-2">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-gold"
-                checked={aggressive}
-                onChange={(event) => setAggressive(event.target.checked)}
-              />
-              主动攻击玩家（关掉后只游走，被打才记恨）
-            </label>
-            <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field label="检测范围" hint="像素半径；主动怪在这个距离内发现玩家">
-                <Input
-                  type="number"
-                  min={0}
-                  value={detectRange}
-                  onChange={(event) => setDetectRange(event.target.value)}
-                />
-              </Field>
-              <Field label="移动速度" hint="刚体线速度单位；出厂 2，与角色步行同口径">
-                <Input
-                  type="number"
-                  min={0}
-                  step={0.1}
-                  value={moveSpeed}
-                  onChange={(event) => setMoveSpeed(event.target.value)}
-                />
-              </Field>
-            </div>
-            <div className="mt-3">
-              <span className="mb-1 block text-xs font-medium text-ink-4">
-                动作速度覆盖（每帧秒数，数值越小越快；留空 = 用客户端默认。怪物普攻与施法统一播「攻击」段 #1251）
-              </span>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-                {ACTION_SPEED_KEYS.map(({ key, label: actionLabel }) => (
-                  <Field key={key} label={actionLabel} hint={key}>
+      {/* 新建模式没有表现行，这两段都没得填 —— 建完回来编辑 */}
+      {creating ? null : (
+        <>
+          <Section title="行为参数" note="服务端 AI ≤1 秒生效；画面表现要客户端重进地图">
+            {behaviorEditable ? (
+              <div className="rounded-xl border border-line bg-surface-0/40 p-3">
+                <label className="flex items-center gap-2 text-xs text-ink-2">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-gold"
+                    checked={aggressive}
+                    onChange={(event) => setAggressive(event.target.checked)}
+                  />
+                  主动攻击玩家（关掉后只游走，被打才记恨）
+                </label>
+                <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Field label="检测范围" hint="像素半径；主动怪在这个距离内发现玩家">
                     <Input
                       type="number"
-                      min={SPEED_RATE_MIN}
-                      max={SPEED_RATE_MAX}
-                      step={0.1}
-                      placeholder="默认"
-                      aria-label={`${actionLabel}速度`}
-                      value={speedRates[key] ?? ""}
-                      onChange={(event) => setSpeedRates({ ...speedRates, [key]: event.target.value })}
+                      min={0}
+                      value={detectRange}
+                      onChange={(event) => setDetectRange(event.target.value)}
                     />
                   </Field>
-                ))}
+                  <Field label="移动速度" hint="刚体线速度单位；出厂 2，与角色步行同口径">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={0.1}
+                      value={moveSpeed}
+                      onChange={(event) => setMoveSpeed(event.target.value)}
+                    />
+                  </Field>
+                </div>
+                <div className="mt-3">
+                  <span className="mb-1 block text-xs font-medium text-ink-4">
+                    动作速度覆盖（每帧秒数，数值越小越快；留空 = 用客户端默认。怪物普攻与施法统一播「攻击」段 #1251）
+                  </span>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                    {ACTION_SPEED_KEYS.map(({ key, label: actionLabel }) => (
+                      <Field key={key} label={actionLabel} hint={key}>
+                        <Input
+                          type="number"
+                          min={SPEED_RATE_MIN}
+                          max={SPEED_RATE_MAX}
+                          step={0.1}
+                          placeholder="默认"
+                          aria-label={`${actionLabel}速度`}
+                          value={speedRates[key] ?? ""}
+                          onChange={(event) => setSpeedRates({ ...speedRates, [key]: event.target.value })}
+                        />
+                      </Field>
+                    ))}
+                  </div>
+                  <p className="mt-1 text-xs text-ink-5">
+                    只有这五个动作有帧；attack_near / attack_skill_1 等角色专用键怪物素材包没有帧，配了也回退待机。
+                    怪物普攻与技能施法统一播「攻击」段（#1251），调速改这一格即可。
+                  </p>
+                </div>
               </div>
-              <p className="mt-1 text-xs text-ink-5">
-                只有这五个动作有帧；attack_near / attack_skill_1 等角色专用键怪物素材包没有帧，配了也回退待机。
-                怪物普攻与技能施法统一播「攻击」段（#1251），调速改这一格即可。
-              </p>
-            </div>
-          </div>
-        ) : (
-          <Notice tone="warn" title="这只怪还没有资源表现行">
-            行为参数存在 `monster_presentation` 表里，行由几何生成器按图集建。先跑
-            <code className="mx-1 text-ink-2">node client/tools/gen-monster-config.cjs</code>
-            把几何量出来，再回来改行为。
-          </Notice>
-        )}
-      </Section>
+            ) : (
+              <Notice tone="warn" title="这只怪还没有资源表现行">
+                行为参数存在 `monster_presentation` 表里，行由几何生成器按图集建。先跑
+                <code className="mx-1 text-ink-2">node client/tools/gen-monster-config.cjs</code>
+                把几何量出来，再回来改行为。
+              </Notice>
+            )}
+          </Section>
 
-      <Section title="资源与几何（只读）" note="素材实测值，改了图要重跑几何生成器">
-        {presentation ? (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface-0/40 p-3 text-xs sm:grid-cols-3">
-            <div>
-              <dt className="text-ink-5">图标</dt>
-              <dd className="break-all font-mono text-ink-3">{presentation.icon}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-5">外观图集</dt>
-              <dd className="break-all font-mono text-ink-3">{presentation.out}</dd>
-            </div>
-            <div>
-              <dt className="text-ink-5">摆放偏移</dt>
-              <dd className="font-mono text-ink-3">
-                {presentation.outOffset.x}, {presentation.outOffset.y}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-5">身体尺寸</dt>
-              <dd className="font-mono text-ink-3">
-                {presentation.contentSize.width} × {presentation.contentSize.height}
-              </dd>
-            </div>
-          </dl>
-        ) : (
-          <p className="rounded-lg border border-line bg-surface-0/40 px-3 py-2 text-xs text-ink-5">
-            没有资源表现行（地图上这只怪会画不出来，直到跑几何生成器）。
-          </p>
-        )}
-      </Section>
+          <Section title="资源与几何（只读）" note="素材实测值，改了图要重跑几何生成器">
+            {presentation ? (
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-xl border border-line bg-surface-0/40 p-3 text-xs sm:grid-cols-3">
+                <div>
+                  <dt className="text-ink-5">图标</dt>
+                  <dd className="break-all font-mono text-ink-3">{presentation.icon}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-5">外观图集</dt>
+                  <dd className="break-all font-mono text-ink-3">{presentation.out}</dd>
+                </div>
+                <div>
+                  <dt className="text-ink-5">摆放偏移</dt>
+                  <dd className="font-mono text-ink-3">
+                    {presentation.outOffset.x}, {presentation.outOffset.y}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-ink-5">身体尺寸</dt>
+                  <dd className="font-mono text-ink-3">
+                    {presentation.contentSize.width} × {presentation.contentSize.height}
+                  </dd>
+                </div>
+              </dl>
+            ) : (
+              <p className="rounded-lg border border-line bg-surface-0/40 px-3 py-2 text-xs text-ink-5">
+                没有资源表现行（地图上这只怪会画不出来，直到跑几何生成器）。
+              </p>
+            )}
+          </Section>
+        </>
+      )}
 
       {!levelValid || !maxHpValid ? (
         <p className="mt-3 rounded-lg border border-ember/40 bg-ember/10 px-3 py-2 text-xs text-ember-hi">
@@ -550,12 +605,14 @@ function MonsterSkillsDialog({
 }
 
 /**
- * 怪物配置管理（#258 / #751）
+ * 怪物配置管理（#258 / #751 / #1522）
  *
- * key 清单固定（被地图刷怪点 / 掉落表 / 技能引用，启动时 seed 落库）——
- * **没有「新建」「删除」**，只有「编辑」。按关键字 / 定位筛选。
+ * 出厂 220 只由 seed 落库；#1522 起运营也能**新建**（key 自动续号，同时建表现行）与
+ * **删除**（有刷怪区 / 击杀任务 / 世界实例引用会被 409 拒绝并点名）。按关键字 / 定位筛选。
  * 一张怪的数据分两处：`monsters`（数值 / 定位 / 名称，改完即时生效）与
  * `monster_presentation`（几何只读 + 行为可改，服务端 AI ≤1 秒生效）；两段都在编辑弹窗里。
+ * 新建的怪几何列是 0（还没量素材），列表里标「待量几何」—— 跑一次
+ * `node client/tools/gen-monster-config.cjs` 才有身体尺寸。
  * 技能挂载（#372）与每怪掉落（#584）各一个弹窗，都是整份替换 —— 掉落在这一页就能改，
  * 不需要再去「掉落配置」页对着 key 找同一只怪。
  * 写操作要 `gameConfig:write`。
@@ -570,6 +627,10 @@ export function MonstersPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<AdminMonster | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  /** 新建弹窗（#1522）：与编辑共用一个表单，mode 区分 */
+  const [creating, setCreating] = useState(false);
+  /** 删除确认弹窗的目标怪（= null 表示关闭） */
+  const [deleting, setDeleting] = useState<AdminMonster | null>(null);
   /** 技能挂载弹窗的目标怪（= null 表示关闭） */
   const [skillTarget, setSkillTarget] = useState<AdminMonster | null>(null);
 
@@ -668,14 +729,53 @@ export function MonstersPage() {
     }
   };
 
+  /**
+   * 新建：key 由服务端续号分配，表现行同时建好（资源路径按 key 推导、几何 0）
+   *
+   * 提示里点名「跑几何生成器」—— 不跑的话这只怪在地图上身体尺寸 0、点不中，
+   * 运营很容易以为「建了但没生效」。
+   */
+  const submitCreate = async (value: UpdateMonster | CreateMonster): Promise<boolean> => {
+    try {
+      const created = await monstersApi.create(value as CreateMonster);
+      toastSuccess(
+        `怪物「${created.id} · ${created.label}」已新建；放好素材后跑一次几何生成器，再把 key ${created.id} 放进刷怪区`,
+      );
+      setCreating(false);
+      await load();
+      return true;
+    } catch {
+      /* 失败保持弹窗打开，请求层已统一提示 */
+      return false;
+    }
+  };
+
+  /** 删除：外部引用在时服务端 409（中文消息点名刷怪区 / 任务 / 世界实例），弹窗保持打开 */
+  const submitDelete = async () => {
+    if (!deleting) return;
+    try {
+      await monstersApi.delete(deleting.id);
+      toastSuccess(`怪物「${deleting.id} · ${deleting.label}」已删除（掉落 / 技能挂载 / 表现行一并清掉）`);
+      setDeleting(null);
+      await load();
+    } catch {
+      /* 保持弹窗打开 */
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="怪物配置"
-        description={<>key 清单固定（被地图刷怪点 / 掉落表 / 技能引用），只可编辑、不可新增 / 删除。
+        description={<>出厂 220 只由 seed 落库；可以新建（key 自动续号）与删除（有刷怪区 / 击杀任务 / 世界实例引用会被拒绝）。
             数值与定位改完即时生效；<span className="text-ink-3">是否主动攻击 / 检测范围 / 移动速度 / 动作速度</span>
-            也在编辑弹窗里（服务端 AI ≤1 秒生效，画面表现要重进地图）。资源几何是素材实测值，只读。<span className="text-ink-3">死后掉什么就在这一页改</span>（
+            也在编辑弹窗里（服务端 AI ≤1 秒生效，画面表现要重进地图）。资源几何是素材实测值，只读；新建的怪要跑一次几何生成器才有身体尺寸。<span className="text-ink-3">死后掉什么就在这一页改</span>（
             引用具名表 / 内联条目池 / 清空走兜底，三选一，服务端抽表并入包）。</>}
+        actions={
+          <Button disabled={!canWrite} onClick={() => setCreating(true)}>
+            新建怪物
+          </Button>
+        }
       />
 
       <Card>
@@ -729,10 +829,16 @@ export function MonstersPage() {
               </tr>
             </thead>
             <tbody>
-              {data?.list.map((item) => (
+              {data?.list.map((item) => {
+                /**
+                 * 量过几何的怪才播帧动画（#1522）：新建的怪表现行是 0 尺寸占位，
+                 * 图集还没量之前 `FrameAnimation` 只会拿到一张空帧，退回静态头像更诚实。
+                 */
+                const measured = item.presentation !== null && item.presentation.contentSize.width > 0;
+                return (
                 <tr key={item.id} className="transition hover:bg-surface-4/30">
                   <td className={tdClass}>
-                    {monsterOut(item.id) ? (
+                    {measured && monsterOut(item.id) ? (
                       // 站立动画筛 d0（客户端 directions[0] = UP，「朝上站立」那条循环；
                       // 游戏里默认摆的「朝下待机」走的是 d4，见 createMonsterBody）；没配外观的怪退回静态头像
                       <FrameAnimation atlas={`${monsterOut(item.id)}/stand`} alt={item.label} framePrefix="d0" />
@@ -754,6 +860,7 @@ export function MonstersPage() {
                       ) : (
                         <span className="text-xs text-ink-5">无表现行</span>
                       )}
+                      {!measured ? <Badge tone="warn">待量几何</Badge> : null}
                     </div>
                   </td>
                   <td className={tdClass}>{item.level}</td>
@@ -791,10 +898,19 @@ export function MonstersPage() {
                       <Button variant="outline" className="px-2.5 py-1 text-xs" onClick={() => setDropTarget(item)}>
                         掉落
                       </Button>
+                      <Button
+                        variant="ghost"
+                        className="px-2.5 py-1 text-xs text-ember-hi"
+                        disabled={!canWrite}
+                        onClick={() => setDeleting(item)}
+                      >
+                        删除
+                      </Button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -806,6 +922,7 @@ export function MonstersPage() {
 
       <MonsterEditDialog
         open={dialogOpen}
+        mode="edit"
         initial={editing}
         onCancel={() => {
           setDialogOpen(false);
@@ -813,6 +930,43 @@ export function MonstersPage() {
         }}
         onSubmit={submitDialog}
       />
+
+      {/* 新建（#1522）：同一个表单，只摆基础段；key 与表现行都由服务端建 */}
+      <MonsterEditDialog
+        open={creating}
+        mode="create"
+        initial={null}
+        onCancel={() => setCreating(false)}
+        onSubmit={submitCreate}
+      />
+
+      {deleting ? (
+        <Modal
+          open
+          title="删除怪物"
+          hint="有刷怪区 / 击杀任务 / 世界实例引用时会被服务端拒绝（消息里点名是哪几处），不会连带删外部引用。"
+          size="sm"
+          onClose={() => setDeleting(null)}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => setDeleting(null)}>
+                取消
+              </Button>
+              <Button variant="danger" onClick={() => void submitDelete()}>
+                确认删除
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm text-ink-2">
+            确认删除怪物「{deleting.id} · {deleting.label}」？此操作不可撤销。
+          </p>
+          <p className="mt-2 text-xs text-ink-5">
+            掉落配置、技能挂载、表现行会一起删掉。若它已经出现在刷怪区 / 击杀任务 / 世界实例里，
+            先清这些引用（刷怪区在「地图管理」改）。
+          </p>
+        </Modal>
+      ) : null}
 
       <MonsterSkillsDialog
         open={skillTarget !== null}
