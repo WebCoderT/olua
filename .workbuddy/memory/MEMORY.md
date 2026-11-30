@@ -43,7 +43,7 @@
 ## 客户端 prefab 与引擎坑
 - **玩家碰撞体 = 圆 r=18**（#1583，`roleBody.colliderRadius` / `CircleCollider2D`）。**别再提六边形**：同「处处 40 宽」的六边形撞墙步数是方盒的 3 倍（6 个顶点在墙角同时戳两面墙）；换形状的收益全来自「变小」。`00000` 实测：方盒 444 步撞墙 → 圆 0 步。
 - **取碰撞范围一律走基类 `Collider2D`**（`MoveBlocking.getWorldColliderRect` / `BattleMath.getWorldBounds` / `RolePointerInput` 的 offset）：只取 `BoxCollider2D` 的话，换形状后拿到 null、`resolveBlockedVelocity` 直接放行 → **角色穿过怪物**（静默失效）。服务端 `cast-guard` 的 20/20/20 有意不改（往宽偏只是少拦，改窄会误判超距）。
-- **弹窗 prefab 三形态**：①壳内本体（DialogFrame 提供壳，`editor_preview` 是第一子节点且**只 mock 外壳**，用 `shellPreview()`）②整块弹窗（面板自己画 + 全屏遮罩，**不要** editor_preview，第一子节点是遮罩）③自绘浮层（面板自己画但不盖全屏，如 HoverTip，也不要 editor_preview）。`extends Node` 的弹窗要**改门面**（`readonly node` + Body）再 prefab 化。注入点跟「谁会开这个弹窗」的场景走，漏绑退旧路径；按钮一律 `ToneButton.onTap`（审计零白名单）。**载体别选错**：`createRoundedPanel`/`createGlassPlate` 那族用 `GlassPanel`（填边框色 + 内缩 1px；`RoundRect` 是 fill+stroke，换错丢边框），两态按钮用 `TabItem`，`EditBox` 只给槽位（引擎自建 Label + DOM 覆盖层）。`Mask`/`ScrollView` 可进 prefab（字段照 `client/library/**` 落盘样本，别按 .d.ts 猜），拦穿透放 Body.onLoad。范式见 `skills/olua-client`「五之十一」。
+- **弹窗 prefab 三形态**：①壳内本体（DialogFrame 提供壳，`editor_preview` 是第一子节点且**只 mock 外壳**，用 `shellPreview()`，有页脚传 `{foot:{left,right,textWidth}}`）②整块弹窗（面板自己画 + 全屏遮罩，**不要** editor_preview，第一子节点是遮罩）③自绘浮层（面板自己画但不盖全屏，如 HoverTip，也不要 editor_preview）。`extends Node` 的弹窗要**改门面**（`readonly node` + Body）再 prefab 化。注入点跟「谁会开这个弹窗」的场景走，漏绑退旧路径；按钮一律 `ToneButton.onTap`（审计零白名单）。**载体别选错**：`createRoundedPanel`/`createGlassPlate` 那族用 `GlassPanel`（填边框色 + 内缩 1px；`RoundRect` 是 fill+stroke，换错丢边框），两态按钮用 `TabItem`，`EditBox` 只给槽位（引擎自建 Label + DOM 覆盖层）。`Mask`/`ScrollView` 可进 prefab（字段照 `client/library/**` 落盘样本，别按 .d.ts 猜），拦穿透放 Body.onLoad；**数据挂 `content` 不挂视口**（#1593 仓库网格挂错层级，28 行只看得见 7 行）。范式见 `skills/olua-client`「五之十一」。
 - **prefab 数据契约**：`cc.Prefab.data` 与全部 `PrefabInfo.root` 指向「无父 cc.Node」真实 id（#1426，别写死 index 1）；根节点**排数组第一个 cc.Node**（#1494，否则编辑器把第一个子节点改名）；节点必有 `_prefab`、组件必有 `__prefab` 且唯一宿主（#1391）。
 - **代码 Graphics 现画的东西烘进 prefab 必然消失** → 用组件载体：`FillRect` / `FillCircle` / `RoundRect` / `VectorPlate` / `ToneButton`（全 `executeInEditMode`）。prefab 里「看不见」先问这句。
 - 固定节点名进 configs 契约（`dialogFramePrefab` / `roleInfoDialogPrefab` / `worldMapDialogPrefab` 的 `nodes`），组件里不写字面量（audit-config-leak 会拦）。
@@ -62,6 +62,7 @@
 
 ## 素材 / 部署（展开 → `skills/olua-deploy`）
 - 素材缺图看三处：DB 9 张带 icon 表 · `images.ts` · `audit-resource-refs.cjs`；Release 分发已下线（#1293），核对用 `resources_sync.py verify`。
+- **装备素材按部位分树**（#1594）：`weapon` → `equipment/weapons`，其余部位 → `equipment/clothes`（`OUT_ROOTS` 就认这两棵）；管理端资源字段的 `rootDir` 必须走 `equipmentAssetRoot(slot)`，**别再写字面量**（写错不报错，只弹「这个目录下没有动画资源」）。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；`/game-resources/` 由 admin nginx `alias` 直出（#1305/#1307），不许反代 game；本机无 docker/envsubst，模板渲染只能在服务器做。
 
 ## admin 视觉（legend 设计系统，展开 → `skills/olua-admin-ui`）
