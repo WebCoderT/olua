@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   dropApi,
   formatTimeFull,
   itemIconOf,
+  mapCatalogVersion,
   mapIds,
   mapText,
   monsterInfo,
   PERMISSION,
+  subscribeMapCatalog,
 } from "../api";
 import type { DropClearRequestView, DropClearResult, DropGround, DropGroundQuery, DropGroundSummary, PageResult } from "../api";
 import { FilterBar } from "../components/FilterBar";
@@ -63,7 +65,10 @@ export function DropMonitorPage() {
   const [loading, setLoading] = useState(true);
   const [clearOpen, setClearOpen] = useState(false);
 
-  const maps = useMemo(() => mapIds(), []);
+  // 名录是异步的：订阅版本号，落地后重渲再读 —— 不能 `useMemo(() => mapIds(), [])`
+  // 把首渲时的空清单锁死（#1555：刷新进页面时地图筛选下拉会永远是空的）
+  useSyncExternalStore(subscribeMapCatalog, mapCatalogVersion);
+  const maps = mapIds();
 
   const queryParams = useCallback(
     (): DropGroundQuery => ({
