@@ -133,3 +133,40 @@ export const mailDialogLayout = {
   /** 页脚（稿 `.panel-foot`）：左操作提示 / 右一键领取范围说明 */
   foot: dialogFootLayout(new Size(600, 450), 250),
 };
+
+/**
+ * 邮件窗本体 prefab 的运行时契约（#1627 批 4d）
+ *
+ * 静态件（小结 / 两枚抬头键 / 五枚频道页签 + 未读角标 / 列表视口）在
+ * `ui/prefabs/dialogs/MailDialog.prefab`，组件引用走 `MailBody` 的 @property；
+ * 本契约是**单测断言 prefab 结构的单一真相**（`test-mail-mall-prefabs` 按它解析，
+ * 不手抄节点名；prefab 改层级/重命名要同步这里）。
+ *
+ * ⚠️ 邮件行**不在** prefab 里（行数随数据变），所以这里没有 row 相关键。
+ */
+export const mailDialogPrefab = {
+  name: "MailDialog",
+  nodes: {
+    editorPreview: "editor_preview",
+    summary: "mail_summary",
+    claimAll: "mail_claim_all",
+    announcement: "mail_announcement",
+    tabAll: "mail_tab_all",
+    tabSystem: "mail_tab_system",
+    tabReward: "mail_tab_reward",
+    tabSocial: "mail_tab_social",
+    tabCombat: "mail_tab_combat",
+    dotAll: "mail_tab_dot_all",
+    dotSystem: "mail_tab_dot_system",
+    dotReward: "mail_tab_dot_reward",
+    dotSocial: "mail_tab_dot_social",
+    dotCombat: "mail_tab_dot_combat",
+    dotLabelAll: "mail_tab_dot_label_all",
+    dotLabelSystem: "mail_tab_dot_label_system",
+    dotLabelReward: "mail_tab_dot_label_reward",
+    dotLabelSocial: "mail_tab_dot_label_social",
+    dotLabelCombat: "mail_tab_dot_label_combat",
+    list: "mail_list",
+    listContent: "mail_list_content",
+  },
+};

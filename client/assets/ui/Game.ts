@@ -39,6 +39,8 @@ import PartyBody from "./components/dialogs/PartyBody";
 import AnnouncementBoardBody from "./components/dialogs/AnnouncementBoardBody";
 import SocialBody from "./components/dialogs/SocialBody";
 import GuildBody from "./components/dialogs/GuildBody";
+import MailBody from "./components/dialogs/MailBody";
+import MallBody from "./components/dialogs/MallBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -399,6 +401,20 @@ export class Game extends Component {
   guildPanelPrefab: Prefab | null = null;
 
   /**
+   * 邮件弹窗**本体** prefab（#1627 批 4d）：小结 / 一键领取 / 公告入口 + 五枚频道页签
+   * （含未读角标）+ 邮件列表视口。邮件行仍运行时生成。start 时注入给 MailBody。
+   */
+  @property({ type: Prefab })
+  mailDialogPrefab: Prefab | null = null;
+
+  /**
+   * 商城弹窗**本体** prefab（#1627 批 4d）：绑定元宝胶囊 + 分类页签容器 + 卡片区 +
+   * 空态提示 + 分页五件。分类页签与商品卡片仍运行时生成。start 时注入给 MallBody。
+   */
+  @property({ type: Prefab })
+  mallDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -544,6 +560,9 @@ export class Game extends Component {
     // 社交 + 帮会页（#1620 批 4c）：页签 / 页容器 / 静态件在 prefab，行与帮会页内容仍运行时生成
     SocialBody.setPrefab(this.socialDialogPrefab);
     GuildBody.setPrefab(this.guildPanelPrefab);
+    // 邮件 + 商城（#1627 批 4d）：静态件在 prefab，邮件行 / 分类页签 / 商品卡片仍运行时生成
+    MailBody.setPrefab(this.mailDialogPrefab);
+    MallBody.setPrefab(this.mallDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
