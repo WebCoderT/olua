@@ -92,6 +92,10 @@ export class CustomAppearanceDto {
  *
  * 清单是「游戏里有哪些边框 / 背景」的本体：棋盘（前后缀组合）与特殊装备自定义表
  * 只**引用**清单里的 key；显示效果等属性改在清单里，服务端保存时传播进引用处。
+ *
+ * 只有 key + effect：#1619 删掉了 #718 的别名 / 分组（实际没人用的纯管理端标签）。
+ * 老库 JSON 里残留的 `name` / `group` 读时忽略，该边下次保存整列重写后自然消失；
+ * 请求里多带的同名字段由 `whitelist: true` 静默丢弃，老调用方不会被打 400。
  */
 export class AppearanceItemDto {
   @ApiProperty({ description: "边框 / 背景 key（key 即路径：客户端拼 effect/<家族>/<key>，如 effect/border/border-30123）", example: "border-30123" })
@@ -104,26 +108,6 @@ export class AppearanceItemDto {
   @ValidateNested()
   @Type(() => AppearanceEffectDto)
   effect?: AppearanceEffectDto;
-
-  @ApiPropertyOptional({
-    description: "别名（#718，可选；给人看的名字，客户端不消费，快照里没有；空串视同没填）",
-    example: "铁剑·蓝色品质框",
-    maxLength: EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength,
-  })
-  @IsOptional()
-  @IsString()
-  @Length(0, EQUIPMENT_APPEARANCE_LIMITS.nameMaxLength)
-  name?: string;
-
-  @ApiPropertyOptional({
-    description: "分组（#718，可选；管理端按组过滤用，客户端不消费，快照里没有；空串视同没填）",
-    example: "品质系列",
-    maxLength: EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength,
-  })
-  @IsOptional()
-  @IsString()
-  @Length(0, EQUIPMENT_APPEARANCE_LIMITS.groupMaxLength)
-  group?: string;
 }
 
 /** 整份装备外观（GET / PATCH 的响应） */
