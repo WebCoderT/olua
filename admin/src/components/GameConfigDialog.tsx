@@ -1,6 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
-import { ACQUIRE_CHANNEL, ACQUIRE_CHANNEL_LABELS, soulsApi, titlesApi } from "../api";
-import type { ConfigAttributes, Rank, Soul, Title } from "../api";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import {
+  ACQUIRE_CHANNEL,
+  ACQUIRE_CHANNEL_LABELS,
+  atlasCatalogVersion,
+  atlasDir,
+  atlasError,
+  atlasKeys,
+  ensureAtlasCatalog,
+  refreshAtlasCatalog,
+  subscribeAtlasCatalog,
+} from "../api";
+import type { AtlasKind, ConfigAttributes, Rank, Soul, Title } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "./AttributesEditor";
 import { Modal } from "./Modal";
 import { GameFrame } from "./GameImage";
@@ -48,9 +58,10 @@ function zeroAttributes(): ConfigAttributes {
  * `mode = "create"`（#1643）：多一个**可编辑的等级号**，标题与按钮换成「新建 / 创建」；
  * `mode = "edit"`：等级号只读（由路径参数决定），行为与 #1643 之前一致。
  *
- * **动画资源是下拉清单**（#1643）：清单来自 `GET /admin/{titles,souls}/animations` 的现扫结果，
- * 与地图选 TMX、怪物选素材目录同一范式 —— 素材由部署侧放进 resources，后台只选、不上传。
- * 清单拉不到时**退回手填**（Input），不因为一个只读接口挡住保存。
+ * **动画资源是下拉清单**（#1643）：清单由服务端扫 `resources/{title,soul}` 得出，与地图选 TMX、
+ * 怪物选素材目录同一范式 —— 素材由部署侧放进去，后台只选、不上传，只列成套（`.plist` + 同名 `.png`）的图集。
+ * #1646 起清单走模块缓存（`atlasCatalog`）：登录后预拉、弹窗里同步读，打开第一帧就能选；
+ * 素材放完点「重扫」。清单读不到时**退回手填**（Input），不因为一个只读接口挡住保存。
  *
  * 属性**整份提交、整份替换**（服务端口径），所以表单里八项全部展示、全部回填 ——
  * 没有只改一行的快捷路径，避免「以为只改了攻击结果把防御清零」这类事故。
@@ -87,12 +98,12 @@ export function GameConfigDialog({
   const [channel, setChannel] = useState<string>(ACQUIRE_CHANNEL.UNAVAILABLE);
   const [attributes, setAttributes] = useState<ConfigAttributes | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  /** 「重扫」按钮的在途标记（清单本身走模块缓存，不在本地 state） */
+  const [rescanning, setRescanning] = useState(false);
 
-  /** 动画清单（null = 还没拿到 / 读不到 → 退回手填） */
-  const [atlasKeys, setAtlasKeys] = useState<string[] | null>(null);
-  const [atlasDir, setAtlasDir] = useState("");
-  const [atlasLoading, setAtlasLoading] = useState(false);
-  const [atlasError, setAtlasError] = useState("");
+  // 动画图集清单（#1646）：模块缓存 + 登录后预拉，这里**同步读** ——
+  // `Layout` 已经在挂载时拉过一次，弹窗第一帧就能出完整下拉，不再有「正在读」态。
+  useSyncExternalStore(subscribeAtlasCatalog, atlasCatalogVersion);
 
   // 每次打开都按当前记录重置（编辑另一条时不残留上一条的内容；新建时是空表单）
   useEffect(() => {
@@ -109,38 +120,21 @@ export function GameConfigDialog({
     setSubmitting(false);
   }, [open, initial]);
 
-  // 动画清单：每次打开都重新拉（运营的典型动作是「往 resources 里放完素材，回来就选」）
+  // 兜底：清单还没落地就打开弹窗（极少见 —— Layout 比本弹窗先挂载）。
+  // 不设加载态：落地后订阅版本号自动重渲成下拉；这期间可手填，不挡人。
   useEffect(() => {
     if (!open || kind === "rank") return;
-    let cancelled = false;
-    setAtlasLoading(true);
-    setAtlasError("");
-    const api = kind === "soul" ? soulsApi : titlesApi;
-    api
-      .animations()
-      .then((result) => {
-        if (cancelled) return;
-        setAtlasKeys(result.keys ?? []);
-        setAtlasDir(result.dir);
-      })
-      .catch((reason: unknown) => {
-        if (cancelled) return;
-        // 清单接口挂了不能连累保存：退回手填，并把原因摆在字段下面
-        setAtlasKeys(null);
-        setAtlasError(reason instanceof Error ? reason.message : String(reason));
-      })
-      .finally(() => {
-        if (!cancelled) setAtlasLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    void ensureAtlasCatalog();
   }, [open, kind]);
 
   const unit = kind === "title" ? "级" : "阶";
   const kindName = kind === "title" ? "称号" : kind === "soul" ? "战魂" : "军衔";
   /** 军衔没有动画资源（外观是头顶一行红字），弹窗不出现动画两栏 */
   const hasAnimation = kind !== "rank";
+  /** 清单域（军衔取 title 也不读，`hasAnimation` 已经拦住了两个消费点） */
+  const atlasKind: AtlasKind = kind === "soul" ? "soul" : "title";
+  /** 当前域的可选 key（`null` = 清单还没落地 → 退回首填；空数组 = 真的一套都没有） */
+  const atlasList = hasAnimation ? atlasKeys(atlasKind) : null;
 
   /** 区间交叉（min > max）的键集合；空 = 合法 */
   const crossedKeys = useMemo(() => (attributes ? crossedRangeKeys(attributes) : []), [attributes]);
@@ -232,26 +226,24 @@ export function GameConfigDialog({
             <Field
               label="动画资源"
               hint={
-                atlasKeys
-                  ? `素材目录里的 ${atlasKeys.length} 套图集（${atlasDir}）；放完素材重开本弹窗即可刷新`
-                  : atlasLoading
-                    ? "正在读素材清单…"
-                    : "清单读不到，已退回首填：填 resources 相对路径、不带扩展名"
+                atlasList
+                  ? `共 ${atlasList.length} 套（resources/${atlasKind}），放完素材点「重扫」`
+                  : `素材清单还没读到 —— 可先手填 resources 相对路径（不带扩展名）`
               }
             >
               <div className="flex items-center gap-2">
                 <div className="shrink-0">
                   <GameFrame atlas={animation} alt="动画首帧" size={36} zoomable={false} />
                 </div>
-                {atlasKeys ? (
+                {atlasList ? (
                   <div className="min-w-0 flex-1">
                     <Select value={animation} onChange={(event) => setAnimation(event.target.value)}>
                       {!animation ? <option value="">选择一套动画…</option> : null}
                       {/* 已配置但不在清单里（素材被移走 / 老值）：照实列出来，别静默改成第一项 */}
-                      {animation && !atlasKeys.includes(animation) ? (
+                      {animation && !atlasList.includes(animation) ? (
                         <option value={animation}>{animation}（不在清单里）</option>
                       ) : null}
-                      {atlasKeys.map((key) => (
+                      {atlasList.map((key) => (
                         <option key={key} value={key}>
                           {key}
                         </option>
@@ -259,14 +251,28 @@ export function GameConfigDialog({
                     </Select>
                   </div>
                 ) : (
-                  <Input
-                    className="flex-1"
-                    value={animation}
-                    placeholder={kind === "soul" ? "soul/13001" : "title/13009"}
-                    disabled={atlasLoading}
-                    onChange={(event) => setAnimation(event.target.value)}
-                  />
+                  <div className="min-w-0 flex-1">
+                    <Input
+                      value={animation}
+                      placeholder={atlasKind === "soul" ? "soul/13001" : "title/13009"}
+                      onChange={(event) => setAnimation(event.target.value)}
+                    />
+                  </div>
                 )}
+                <Button
+                  variant="ghost"
+                  type="button"
+                  className="shrink-0"
+                  loading={rescanning}
+                  onClick={(event) => {
+                    // `Field` 是 <label>：不拦一下，点击会顺带激活里面的下拉
+                    event.preventDefault();
+                    setRescanning(true);
+                    void refreshAtlasCatalog().finally(() => setRescanning(false));
+                  }}
+                >
+                  重扫
+                </Button>
               </div>
             </Field>
             <Field label="动画帧率">
@@ -280,14 +286,15 @@ export function GameConfigDialog({
           </div>
         ) : null}
 
-        {atlasError ? (
+        {hasAnimation && atlasError(atlasKind) ? (
           <Notice tone="warn">
-            动画清单读不到（{atlasError}）—— 已退回首填；确认部署侧把客户端 resources 挂进了服务端容器。
+            素材清单读不到：{atlasError(atlasKind)}
+            {atlasDir(atlasKind) ? `（扫描目录 ${atlasDir(atlasKind)}）` : ""}—— 字段已退回首填，保存不受影响。
           </Notice>
         ) : null}
-        {atlasKeys && atlasKeys.length === 0 ? (
+        {hasAnimation && atlasList && atlasList.length === 0 ? (
           <Notice tone="muted">
-            {kind === "soul" ? "soul/" : "title/"} 目录里没有「.plist + 同名 .png」的图集对 —— 先把素材放进去，再重开本弹窗。
+            resources/{atlasKind}/ 里还没有成套图集（.plist + 同名 .png）—— 放好素材后点「重扫」。
           </Notice>
         ) : null}
 
