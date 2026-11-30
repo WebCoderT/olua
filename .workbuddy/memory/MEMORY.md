@@ -33,7 +33,8 @@
 - 出厂没有的刷怪区必须在起服后、首次进图前插（#1084，自举会灌 config-sync.sql 抹掉预插行）。
 - 延迟类指标只打印分位数不设阈值（#1043）。
 - 「只有新加的没声音/图片」先查产物新旧（#1301）：`resources/config.json` 映射 + `assets/main/index.js` 调用点两样缺 → 产物旧，重新构建。
-- 合并前类型检查以 `make ci-static` 为准（#804，单跑 client-check 会漏）。
+- 合并前类型检查以 `make ci-static` 为准（#804，单跑 client-check 会漏）；**`pull --ff-only` 同步 master 后必须再跑一次**
+  ——别的会话可能同时改了同一行派生数字（#1542 的 e2e 套数 `--write` 成 23，被并行 #1546 顶回 22，合并后静态门禁红）。
 - 工具链：只信 Grep 工具（BSD grep 不可靠）· 批量替换 `perl -pi -e` · `curl --noproxy '*'` · 判进程 `kill -0`。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
