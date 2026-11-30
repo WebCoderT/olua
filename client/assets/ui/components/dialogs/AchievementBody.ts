@@ -1,0 +1,78 @@
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import TabItem from "./TabItem";
+import UiHelper from "../../helpers/UiHelper";
+import { blockClickThrough } from "../../utils/input/UiHit";
+
+const { ccclass, property } = _decorator;
+
+/**
+ * 成就弹窗**本体**组件（#1607 批 3d）
+ *
+ * 本体是 `ui/prefabs/dialogs/AchievementDialog.prefab`，由 Game 场景的
+ * `Game.achievementDialogPrefab` 静态注入。外壳与页脚仍由 `BaseDialog.openFrame` 提供 ——
+ * 这里承载外壳里的静态件：
+ * - 三颗分类页签（`achievement_dialog_tab_<category>`，实体 `TabItem`，节点名与旧 `createTabStrip` 一致）；
+ * - 顶部小结（`achievement_summary`，一行灰字）；
+ * - 成就滚动列表（`achievement_list` / `achievement_list_content`）。
+ *
+ * 成就行本身是**数据驱动**的（`AchievementStore` 的 `achievements` 按分类过滤），
+ * 由 `AchievementDialog` 运行时生成到 `content`（进度 / 状态按钮 / 已领标记都随快照变），不进 prefab。
+ * `editor_preview` 里画了三行示意 + 页脚示意，只为在编辑器里看得出「这是个成就墙」，运行时整块隐藏。
+ */
+@ccclass("AchievementBody")
+export default class AchievementBody extends Component {
+  /** 由 Game 场景在 start 时把 prefab 注入进来 */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    AchievementBody.prefab = prefab;
+  }
+  public static getPrefab(): Prefab | null {
+    return AchievementBody.prefab;
+  }
+
+  /** 仅编辑器可见的外壳 + 三行成就 + 页脚示意；运行时整块隐藏 */
+  @property({ type: Node })
+  public editorPreview: Node | null = null;
+  /** 「战斗」页签 */
+  @property({ type: TabItem })
+  public tabBattle: TabItem | null = null;
+  /** 「成长」页签 */
+  @property({ type: TabItem })
+  public tabGrowth: TabItem | null = null;
+  /** 「探索」页签 */
+  @property({ type: TabItem })
+  public tabExplore: TabItem | null = null;
+  /** 顶部小结（已达成 / 总数 / 已领） */
+  @property({ type: Label })
+  public summary: Label | null = null;
+  /** 成就列表视口（Mask + ScrollView） */
+  @property({ type: Node })
+  public scroll: Node | null = null;
+  /** 成就列表内容容器（顶对齐 + 纵向 Layout，行挂这里） */
+  @property({ type: Node })
+  public content: Node | null = null;
+
+  protected onLoad() {
+    if (this.editorPreview) this.editorPreview.active = false;
+    // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
+    if (this.scroll) blockClickThrough(this.scroll);
+    this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+  }
+
+  /** @property 引用是否齐全 */
+  public isComplete(): boolean {
+    return !!(this.editorPreview && this.tabBattle && this.tabGrowth && this.tabExplore && this.summary && this.scroll && this.content);
+  }
+
+  /** 按分类取页签（三个页签一一对应 `achievementCategories`） */
+  public tabOf(category: "battle" | "growth" | "explore"): TabItem | null {
+    if (category === "battle") return this.tabBattle;
+    if (category === "growth") return this.tabGrowth;
+    return this.tabExplore;
+  }
+
+  /** 写顶部小结（只写 string，样式归 prefab） */
+  public setSummary(text: string): void {
+    if (this.summary) this.summary.string = text;
+  }
+}

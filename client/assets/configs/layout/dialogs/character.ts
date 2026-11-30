@@ -413,6 +413,38 @@ export const skillShortcutSettingDialogPrefab = {
   cards: { prefix: "shortcut_key_option_", numSuffix: "_num", skillSuffix: "_skill" },
 };
 
+/**
+ * 属性弹窗**本体** prefab 的节点契约（#1607 批 3d）
+ *
+ * 结构在 `ui/prefabs/dialogs/AttrAllocateDialog.prefab`（`AttrAllocateBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 总览 10 行与四维 4 行都是数据驱动的（`ATTR_POINT_KEYS` + 角色快照），只登记两个空容器。
+ */
+export const attrAllocateDialogPrefab = {
+  name: "AttrAllocateDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 两段行示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 剩余点数行（左标签 + 右数值）与行底分隔线 */
+    points: "attr_points",
+    pointsCaption: "attr_points_label",
+    pointsValue: "attr_points_value",
+    pointsRule: "attr_points_divider",
+    /** 战斗属性总览：段标题 + 分隔线 + 两列容器（10 行挂这里） */
+    overviewTitle: "attr_overview_title",
+    overviewRule: "attr_overview_divider",
+    overview: "attr_overview",
+    /** 四维加点：段标题 + 分隔线 + 行容器（4 行挂这里） */
+    allocTitle: "attr_alloc_title",
+    allocRule: "attr_alloc_divider",
+    rows: "attr_rows",
+    /** 底部说明条（分隔线 + 两条小字；不是 panel-foot 页脚） */
+    footRule: "attr_foot_divider",
+    footLeft: "attr_foot_left",
+    footRight: "attr_foot_right",
+  },
+};
+
 //#endregion
 
 //#region 设置弹窗（稿 21-settings）

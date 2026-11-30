@@ -1,8 +1,9 @@
-import { Color, isValid, Label, Node, Size, Vec2 } from "cc";
+import { Color, instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import StorageManager from "../../core/StorageManager";
 import BaseDialog, { createHDivider } from "./dialog-kit";
+import AttrAllocateBody from "./AttrAllocateBody";
 import { attrAllocateDialogLayout, T } from "../../../configs/hudLayout";
 import { goodShowAttributesLabel } from "../../../configs/good";
 import { getText } from "../../../configs/texts";
@@ -26,6 +27,10 @@ type OverviewKey = typeof attrAllocateDialogLayout.overview.keys[number];
  * - **（#1108 推翻）点数为 0 时「＋」置灰不可点**：#833 原为「不禁用、点了收 20037 提示」；
  *   22 稿（06 稿精神行同款）用禁用画法表达「没点可加」，置灰是即时反馈，
  *   不用点一下才知道。服务端校验仍是权威，置灰只是省一次必拒的请求。
+ *
+ * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/AttrAllocateDialog.prefab`（`AttrAllocateBody`）：
+ * 点数行 / 三条分隔线 / 两个段标题 / 底部说明是 prefab 里的实体节点，
+ * 总览与四维两个空容器由 Body 承载引用；prefab 未注入或引用不全时退回「代码手拼」（`buildLegacy`）。
  */
 export default class AttrAllocateDialog extends BaseDialog {
   /** 剩余点数数值标签（加完点改数字用） */
@@ -36,12 +41,50 @@ export default class AttrAllocateDialog extends BaseDialog {
   private listContent: Node | null = null;
   /** 正在等服务端回执：防止连点把同一笔请求发两次（第二个会被服务端按余额拒掉，但界面会闪） */
   private pending = false;
+  /** prefab 路径的本体组件（null = 手拼路径） */
+  private view: AttrAllocateBody | null = null;
 
   /** 打开/关闭（开关：已开则关） */
   open() {
     const cfg = attrAllocateDialogLayout;
     // 该 layout 的 foot 是「底部说明条」不是 panel-foot 页脚，骨架只要 name/title/eyebrow/size
     this.openFrame({ name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size }, (dialog) => {
+      if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
+      this.rebuild();
+    });
+  }
+
+  /**
+   * prefab 路径：实例化本体并接管三个引用
+   *
+   * @returns 成功 true；prefab 未注入 / 引用不全时 false（调用方退回手拼）
+   */
+  private mountPrefab(dialog: Node): boolean {
+    const prefab = AttrAllocateBody.getPrefab();
+    if (!prefab) {
+      console.warn("AttrAllocateDialog: attrAllocateDialogPrefab 未注入（Game.attrAllocateDialogPrefab），退回代码手拼（#1607）");
+      return false;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(AttrAllocateBody);
+    if (!view || !view.isComplete()) {
+      console.warn("AttrAllocateDialog: prefab @property 引用不全，退回代码手拼（#1607）");
+      node.destroy();
+      return false;
+    }
+    this.view = view;
+    this.overviewContent = view.overview;
+    this.listContent = view.rows;
+    // 段标题与底部说明的文案唯一来源仍是 texts（prefab 里烘的是同一份，运行时再写一次防漂移）
+    view.setSectionTitles(getText("label_attributes_combat"), getText("label_attributes_alloc"));
+    view.setFootTexts(getText("label_attr_foot_left"), getText("label_attr_foot_right"));
+    dialog.addChild(node);
+    return true;
+  }
+
+  /** 代码手拼路径（prefab 未注入时的兜底）：与改造前逐节点一致 */
+  private buildLegacy(dialog: Node) {
+    const cfg = attrAllocateDialogLayout;
     const contentWidth = cfg.points.width;
 
     // 剩余点数行（左灰标签 + 右金色数值）+ 行下沿细分隔线
@@ -72,9 +115,6 @@ export default class AttrAllocateDialog extends BaseDialog {
     dialog.addChild(
       this.createNoteLabel(cfg.foot.right.name, getText("label_attr_foot_right"), cfg.foot.right.x, cfg.foot.y, cfg.foot.right.width, cfg.foot.right.fontSize, cfg.foot.right.color),
     );
-
-      this.rebuild();
-    });
   }
 
   /**
@@ -89,9 +129,9 @@ export default class AttrAllocateDialog extends BaseDialog {
     const overview = this.overviewContent;
     const content = this.listContent;
     if (!role || !overview || !isValid(overview) || !content || !isValid(content)) return;
-    if (this.pointsLabel && isValid(this.pointsLabel)) {
-      this.pointsLabel.string = getText("label_attr_points_value", { points: role.attrPoints });
-    }
+    const pointsText = getText("label_attr_points_value", { points: role.attrPoints });
+    if (this.view) this.view.setPoints(pointsText);
+    else if (this.pointsLabel && isValid(this.pointsLabel)) this.pointsLabel.string = pointsText;
     // 总览：行序与列位见 layout.overview（两列 × 5 行，行高固定不用滚动）
     overview.removeAllChildren();
     attrAllocateDialogLayout.overview.keys.forEach((key, index) => {
@@ -167,5 +207,6 @@ export default class AttrAllocateDialog extends BaseDialog {
     this.pointsLabel = null;
     this.overviewContent = null;
     this.listContent = null;
+    this.view = null;
   }
 }

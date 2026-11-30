@@ -9,6 +9,8 @@ import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/layout/icons";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
 import TabStrip from "./TabStrip";
+import TabItem from "./TabItem";
+import GrowthWardrobeBody from "./GrowthWardrobeBody";
 import GlassPanel from "../common/GlassPanel";
 import ToneButton from "../common/ToneButton";
 import type { ToneKey } from "../../../configs/layout/sizes";
@@ -70,6 +72,10 @@ export interface GrowthWardrobeConfig {
  *
  * 佩戴切换走 StorageManager.wearGrowth（服务端权威，本地不预检链序），成功后整体刷新；
  * 佩戴槽变化时 RoleUIManager 同步换主角头顶的名牌 / 灵体。升级仍走升级弹窗，本窗零扣费。
+ *
+ * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/TitleWardrobeDialog.prefab` /
+ * `SoulWardrobeDialog.prefab`（同一个 `GrowthWardrobeBody`，按 `config.kind` 取）；
+ * prefab 未注入或引用不全时退回原来的「代码手拼」路径（`buildLegacy`）。
  */
 export class GrowthWardrobeDialog {
   /** 当前预览的档位（0 = 「不佩戴」空卡；点击左侧卡片切换） */
@@ -82,12 +88,16 @@ export class GrowthWardrobeDialog {
   private tabLabels: Map<"all" | "owned", Node> | null = null;
   /** 页签条 prefab 实例（config.tabStripPrefab 时走它；paint 选中态） */
   private tabStrip: TabStrip | null = null;
+  /** prefab 路径的两颗实体页签（prefab 化后优先；paint 走 TabItem.setActive） */
+  private tabItems: Map<"all" | "owned", TabItem> | null = null;
   private animationSlot: Node | null = null;
   private animationNode: Node | null = null;
   private infoSlot: Node | null = null;
   private attributeSlot: Node | null = null;
   private wearButton: Node | null = null;
   private effectiveButton: Node | null = null;
+  /** prefab 路径的本体组件（null = 手拼路径） */
+  private view: GrowthWardrobeBody | null = null;
 
   constructor(private readonly config: GrowthWardrobeConfig) {}
 
@@ -129,7 +139,91 @@ export class GrowthWardrobeDialog {
     const layout = this.config.layout;
     const role = StorageManager.findOnlineRole();
     this.selected = role ? this.defaultSelected(role) : 0;
+    // 同一实例反复开时先清上一轮的部件引用（prefab / 手拼两条路径共用这些字段）
+    this.view = null;
+    this.listContent = null;
+    this.tabNodes = null;
+    this.tabLabels = null;
+    this.tabStrip = null;
+    this.tabItems = null;
+    this.animationSlot = null;
+    this.animationNode = null;
+    this.infoSlot = null;
+    this.attributeSlot = null;
+    this.wearButton = null;
+    this.effectiveButton = null;
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    // 页签文案（全部 = 展示清单长度；已获得 = 清单里已获得的档数）—— 两条路径都要，先算
+    const catalog = this.config.catalog ?? this.config.chain;
+    const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;
+    const tabTexts = [getText("label_wardrobe_tab_all", { count: `${catalog.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })];
+    this.view = this.mountPrefab(dialog);
+    if (this.view) this.mountFromPrefab(tabTexts);
+    else this.buildLegacy(dialog, tabTexts);
+    LayerManager.addDialogToUILayer(dialog);
+    // 初始选中态首绘（#1417 顺带修：#1406 起两条路径都漏了打开时的首绘，页签要等第一次点击才有底色）
+    this.paintTabs();
+    this.refresh();
+  }
+
+  /**
+   * prefab 路径：实例化本体并按 `config.kind` 取对应那份 prefab
+   *
+   * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
+   */
+  private mountPrefab(dialog: Node): GrowthWardrobeBody | null {
+    const prefab = GrowthWardrobeBody.getPrefab(this.config.kind);
+    if (!prefab) {
+      console.warn(`GrowthWardrobeDialog(${this.config.kind}): ${this.config.kind}WardrobeDialogPrefab 未注入（Game.${this.config.kind}WardrobeDialogPrefab），退回代码手拼（#1607）`);
+      return null;
+    }
+    const node = instantiate(prefab);
+    const view = node.getComponent(GrowthWardrobeBody);
+    if (!view || !view.isComplete()) {
+      console.warn("GrowthWardrobeDialog: prefab @property 引用不全，退回代码手拼（#1607）");
+      node.destroy();
+      return null;
+    }
+    dialog.addChild(node);
+    return view;
+  }
+
+  /** prefab 路径的接线：静态件引用全部来自 Body（别 getChildByName —— prefab 根是弹窗的子节点，#1599） */
+  private mountFromPrefab(tabTexts: readonly string[]) {
+    const view = this.view;
+    if (!view) return;
+    this.listContent = view.content;
+    this.animationSlot = view.stageSlot;
+    this.infoSlot = view.infoSlot;
+    this.attributeSlot = view.attributeSlot;
+    this.wearButton = view.wearButton?.node ?? null;
+    this.effectiveButton = view.effectiveButton?.node ?? null;
+    // 页签：两颗实体 TabItem（prefab 化前称号走 TabStrip.prefab、元神走 tab-kit）
+    if (view.tabAll && view.tabOwned) {
+      this.tabItems = new Map([
+        ["all", view.tabAll],
+        ["owned", view.tabOwned],
+      ]);
+      view.tabAll.setText(tabTexts[0]);
+      view.tabOwned.setText(tabTexts[1]);
+      view.tabAll.onTap(() => this.selectTab("all"), this);
+      view.tabOwned.onTap(() => this.selectTab("owned"), this);
+    }
+    // 双按钮：ToneButton.onTap 自带鼠标通道拦穿透
+    view.wearButton?.onTap(() => void this.wear("worn"), this);
+    view.effectiveButton?.onTap(() => void this.wear("effective"), this);
+    // 提示行与页脚文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
+    view.setShowline(this.config.layout.showline.text);
+    view.setFootTexts(this.config.layout.footTexts.left, this.config.layout.footTexts.right);
+  }
+
+  /**
+   * 代码手拼路径（prefab 未注入时的兜底）：页脚 / 中栏容器 / 页签 / 列表 / 槽位 / 分隔线 / 双按钮 / 提示行
+   *
+   * 与改造前逐节点一致；页签仍按 `config.tabStripPrefab` 分叉（称号走 TabStrip.prefab，元神走 tab-kit）。
+   */
+  private buildLegacy(dialog: Node, tabTexts: readonly string[]) {
+    const layout = this.config.layout;
     // 页脚（稿 25/26 的 .panel-foot：升级入口提示 + 双槽位语义）
     dialog.addChild(
       GameUiHelper.createDialogFoot("wardrobe_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
@@ -139,9 +233,6 @@ export class GrowthWardrobeDialog {
     // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabStrip.prefab 骨架
     // （条根摆位 = 布局 columns 首尾中心的中点，条内居中排布正好落回原 columns），其余走 tab-kit 代码路径
     const wardrobeTabs = ["all", "owned"] as const;
-    const catalog = this.config.catalog ?? this.config.chain;
-    const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;
-    const tabTexts = [getText("label_wardrobe_tab_all", { count: `${catalog.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })];
     if (this.config.tabStripPrefab) {
       const prefab = TabStrip.getPrefab();
       if (!prefab) {
@@ -160,9 +251,6 @@ export class GrowthWardrobeDialog {
       this.tabNodes = nodes;
       this.tabLabels = labels;
     }
-    // 初始选中态首绘（#1417 顺带修：#1406 起两条路径都漏了打开时的首绘，页签要等第一次点击才有底色）
-    if (this.tabStrip) this.tabStrip.paint(this.tab);
-    else if (this.tabNodes && this.tabLabels) paintTabStrip(this.tabNodes, this.tabLabels, wardrobeTabs, this.tab, layout.tabs);
     // 左：档位列表（可上下滑动；位置在页签之下，见 layout.list）
     const list = GameUiHelper.createScrollView(`${layout.list.name}_scroll`, layout.list.position, layout.list.size, layout.list.gap, 3);
     this.listContent = list.getComponent(ScrollView).content;
@@ -183,19 +271,29 @@ export class GrowthWardrobeDialog {
     this.effectiveButton.on(Node.EventType.TOUCH_END, async () => this.wear("effective"), this);
     dialog.addChild(this.effectiveButton);
     dialog.addChild(GameUiHelper.createGrowthShowline("wardrobe_showline", layout.showline.text, layout.showline));
-    LayerManager.addDialogToUILayer(dialog);
-    this.refresh();
+  }
+
+  /** 重画页签选中态（prefab 的 TabItem / TabStrip.prefab / tab-kit 三条路径） */
+  private paintTabs() {
+    if (this.tabStrip) {
+      this.tabStrip.paint(this.tab);
+      return;
+    }
+    if (this.tabItems) {
+      this.tabItems.get("all")?.setActive(this.tab === "all");
+      this.tabItems.get("owned")?.setActive(this.tab === "owned");
+      return;
+    }
+    if (this.tabNodes && this.tabLabels) {
+      paintTabStrip(this.tabNodes, this.tabLabels, ["all", "owned"] as const, this.tab, this.config.layout.tabs);
+    }
   }
 
   /** 切页签：只重画页签与列表（中右两栏与页签无关，不动） */
   private selectTab(tab: "all" | "owned") {
     if (this.tab === tab) return;
     this.tab = tab;
-    if (this.tabStrip) {
-      this.tabStrip.paint(tab);
-    } else if (this.tabNodes && this.tabLabels) {
-      paintTabStrip(this.tabNodes, this.tabLabels, ["all", "owned"] as const, tab, this.config.layout.tabs);
-    }
+    this.paintTabs();
     this.refreshList();
   }
 
