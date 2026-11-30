@@ -378,18 +378,18 @@
       "__uuid__": "64228bff-2772-4b44-9a06-58a6e326913a",
       "__expectedType__": "cc.Prefab"
     },
-        "mapPreviewDialogPrefab": {
-          "__uuid__": "7d21c4a8-59be-4c3f-9d10-6e2a8b47c935",
-          "__expectedType__": "cc.Prefab"
-        },
-        "roleInfoDialogPrefab": {
-          "__uuid__": "13ec3d7b-2b68-4452-b75a-6a23ade6db18",
-          "__expectedType__": "cc.Prefab"
-        },
-        "worldMapDialogPrefab": {
-          "__uuid__": "23ba5fd0-73cc-4faf-832f-ffe01238345a",
-          "__expectedType__": "cc.Prefab"
-        },
+    "mapPreviewDialogPrefab": {
+      "__uuid__": "7d21c4a8-59be-4c3f-9d10-6e2a8b47c935",
+      "__expectedType__": "cc.Prefab"
+    },
+    "roleInfoDialogPrefab": {
+      "__uuid__": "13ec3d7b-2b68-4452-b75a-6a23ade6db18",
+      "__expectedType__": "cc.Prefab"
+    },
+    "worldMapDialogPrefab": {
+      "__uuid__": "23ba5fd0-73cc-4faf-832f-ffe01238345a",
+      "__expectedType__": "cc.Prefab"
+    },
     "confirmDialogPrefab": {
       "__uuid__": "c46a42da-1cc7-4760-a9d0-959b902b1873",
       "__expectedType__": "cc.Prefab"
@@ -420,6 +420,10 @@
     },
     "skillListDialogPrefab": {
       "__uuid__": "cacc86f4-ac4b-4cea-bd1a-b90d0e40ac64",
+      "__expectedType__": "cc.Prefab"
+    },
+    "skillRowPrefab": {
+      "__uuid__": "cef21c83-1d72-43c3-9f77-60885c850f95",
       "__expectedType__": "cc.Prefab"
     },
     "skillShortcutSettingDialogPrefab": {

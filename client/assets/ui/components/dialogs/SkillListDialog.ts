@@ -4,9 +4,12 @@ import HoverTipManager from "../../core/HoverTipManager";
 import StorageManager from "../../core/StorageManager";
 import { oeccupationSkills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
+import type { Role } from "../../../entities/Role";
+import type { SkillId } from "../../../types/skill";
 import BaseDialog from "./dialog-kit";
 import SkillShortcutSettingDialog from "./SkillShortcutSettingDialog";
 import SkillListBody from "./SkillListBody";
+import SkillRow from "./SkillRow";
 import { skillListDialogLayout } from "../../../configs/hudLayout";
 import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
@@ -27,6 +30,10 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * #1593 批 3a 起内容层优先来自 `ui/prefabs/dialogs/SkillListDialog.prefab`（`SkillListBody`）：
  * 技能点行与滚动区几何在 prefab 里，本类只写数字、重建技能行；
  * prefab 未注入或引用不全时退回原来的「代码手拼」路径（`buildLegacy`）。
+ *
+ * #1651 起**技能行本身也是 prefab**（`SkillRow.prefab`）：本类只实例化 + 填数据 + 接两个回调，
+ * 行的结构 / 图标置灰 / 行高随说明换行都在 `SkillRow` 里 —— 打开弹窗 prefab 看到的就是真实行，
+ * 不再是 roundRect 画的示意（改前那三行还带底板，而真实行没有，预览与真实本就不一致）。
  */
 export default class SkillListDialog extends BaseDialog {
   /** 快捷键设置弹窗（子弹窗，由本弹窗持有） */
@@ -108,22 +115,46 @@ export default class SkillListDialog extends BaseDialog {
     oeccupationSkills.get(role.occupation).forEach((skillId) => {
       // 该技能绑在哪个键位上（07 稿 .nm 的 .key）：没绑就不显示
       const bound = role.shortcutKeys.find((config) => config.skillId === skillId);
-      const item = GameUiHelper.createSkillItem(
-        role,
-        skillId,
-        () => this.shortcutKeySettingDialog.open(role, skillId),
-        () => void this.upgrade(skillId),
-        bound ? getText("label_skill_shortcut", { key: bound.label }) : "",
+      content.addChild(
+        this.createRow(role, skillId, bound ? getText("label_skill_shortcut", { key: bound.label }) : ""),
       );
-      // 鼠标悬停技能图标弹出技能详情（图标是技能行的第一个子节点，节点名 = 技能 id）
-      const icon = item.getChildByName(skillId);
-      if (icon) {
-        icon.on(Node.EventType.MOUSE_ENTER, () => HoverTipManager.showSkill(skillId, icon), this);
-        icon.on(Node.EventType.MOUSE_LEAVE, () => HoverTipManager.hide(), this);
-        icon.once(Node.EventType.NODE_DESTROYED, () => HoverTipManager.hide(), this);
-      }
-      content.addChild(item);
     });
+  }
+
+  /**
+   * 建一行技能：instantiate `SkillRow.prefab` + 填数据（#1651）
+   *
+   * 行的结构 / 行高 / 图标置灰都在 `SkillRow` 里，这里只给数据与两个回调。
+   * 悬停详情绑在图标上：点图标是「设快捷键」、悬停是「看详情」，两件事共用同一个节点
+   * （改前绑在 `item.getChildByName(skillId)` 上，靠「图标节点名 = 技能 id」找它，
+   * 现在由 `SkillRow.apply()` 保证节点名，本方法直接用 `row.iconNode`）。
+   */
+  private createRow(role: Role, skillId: SkillId, shortcutText: string): Node {
+    const prefab = SkillRow.getPrefab();
+    if (!prefab) {
+      throw new Error("SkillRow.prefab 未注入：请确认 Game 场景 Game 组件的 skillRowPrefab 字段已绑定（#1651）");
+    }
+    const node = instantiate(prefab);
+    const row = node.getComponent(SkillRow);
+    if (!row || !row.isComplete()) {
+      // 半残 prefab 打开就是一行空白，不如当场报出来（与 LeaderboardRow 同口径）
+      node.destroy();
+      throw new Error("SkillRow.prefab @property 引用不全：iconNode / 三枚 Label / upgradeButton 都要绑（#1651）");
+    }
+    row.apply(
+      role,
+      skillId,
+      shortcutText,
+      () => this.shortcutKeySettingDialog.open(role, skillId),
+      () => void this.upgrade(skillId),
+    );
+    const icon = row.iconNode;
+    if (icon) {
+      icon.on(Node.EventType.MOUSE_ENTER, () => HoverTipManager.showSkill(skillId, icon), this);
+      icon.on(Node.EventType.MOUSE_LEAVE, () => HoverTipManager.hide(), this);
+      icon.once(Node.EventType.NODE_DESTROYED, () => HoverTipManager.hide(), this);
+    }
+    return node;
   }
 
   /**
