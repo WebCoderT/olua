@@ -123,8 +123,10 @@ export class AdminDropController {
     summary: "单只怪的掉落配置",
     description:
       "弹窗回填用（怪物列表点「掉落」时拉这一条）。与列表同形，只是单条。\n\n" +
-      "写入**只有** `PATCH /admin/monster-drops/{monsterKey}` 一条路 —— 这里刻意不提供 PUT，避免两处写入语义漂移。\n" +
-      "`monsterKey` 不存在 → 404（`50024`）。",
+      "**怪物没有掉落行不是错误**（#1551）：`monster_drops` 的语义是「没有行 = 走兜底」，" +
+      "而新建怪物不建行，所以这里返回 `source = none` 的默认态（`updatedAt = 0` = 从未配置）。" +
+      "只有**怪物本身不存在**才 404（`50019`）。\n\n" +
+      "写入**只有** `PATCH /admin/monster-drops/{monsterKey}` 一条路 —— 这里刻意不提供 PUT，避免两处写入语义漂移。",
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiParam({ name: "monsterKey", description: "怪物 key（如 \"1\"）" })
@@ -143,7 +145,8 @@ export class AdminDropController {
       "- `tableId` 非空 → 引用具名表（`picks` 可覆盖件数，`entries` 必须不传）；\n" +
       "- `tableId` 为 null 且 `entries` 非空 → 内联条目池（`picks` 必填）；\n" +
       "- `tableId` 为 null 且 `entries` 为 null → 清空（走兜底表）。\n\n" +
-      "- `monsterKey` 不存在 → 404（`50024`）；`tableId` 指向的表不存在 → 404（`50023`）。\n" +
+      "- `monsterKey` 不存在 → 404（`50019`）；`tableId` 指向的表不存在 → 404（`50023`）。\n" +
+      "- 怪物还没有掉落行时**插入一行**（新建的怪第一次保存走这条路径，#1551）。\n" +
       "- 改完即时生效（服务端掉落结算直读本表）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

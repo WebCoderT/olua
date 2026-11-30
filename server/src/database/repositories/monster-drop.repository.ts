@@ -20,9 +20,10 @@ export interface MonsterDropListOptions {
  * 每怪掉落配置数据访问（#254 / #1522）
  *
  * 行与怪物一一对应（monster_key 主键）——只有 seed（INSERT OR IGNORE 幂等）、
- * update（PATCH 整份替换）与 `remove`（删怪物时连带清附属行）。
+ * upsert（PATCH 整份替换）与 `remove`（删怪物时连带清附属行）。
  * 「清单固定」在 #1522 之后不再成立：怪物本身可以新增 / 删除，掉落行跟着走。
- * 新建怪物时**不**自动建掉落行 —— 没有行 = 走兜底掉落，与出厂语义一致。
+ * 新建怪物时**不**自动建掉落行 —— 没有行 = 走兜底掉落，与出厂语义一致；
+ * 所以第一次 PATCH 必须能从「没有行」插进去（`upsert`，#1551）。
  * 将来的服务端掉落结算直读本表（与 monsters 表同一读法，改表即时生效）。
  */
 @Injectable()
@@ -38,11 +39,25 @@ export class MonsterDropRepository {
     );
   }
 
-  update(row: MonsterDropRow): void {
+  /**
+   * 整份写入（有则改、无则插）
+   *
+   * 必须是 upsert 而不是 UPDATE：`monster_drops` 的设计语义是**缺行 = 走兜底**，
+   * 新建怪物不建行（见类注释），所以第一次保存走的正是「从 0 行到 1 行」的插入路径。
+   * 早先写成 UPDATE 时，新建的怪永远存不进去（`changes = 0` 后再被读接口判成 404，#1551）。
+   */
+  upsert(row: MonsterDropRow): void {
     this.db.execute(
-      `UPDATE monster_drops SET source = ?, table_id = ?, picks = ?, entries = ?, bind_drops = ?, updated_at = ?
-       WHERE monster_key = ?`,
-      [row.source, row.table_id, row.picks, row.entries, row.bind_drops, row.updated_at, row.monster_key],
+      `INSERT INTO monster_drops (monster_key, source, table_id, picks, entries, bind_drops, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(monster_key) DO UPDATE SET
+         source = excluded.source,
+         table_id = excluded.table_id,
+         picks = excluded.picks,
+         entries = excluded.entries,
+         bind_drops = excluded.bind_drops,
+         updated_at = excluded.updated_at`,
+      [row.monster_key, row.source, row.table_id, row.picks, row.entries, row.bind_drops, row.updated_at],
     );
   }
 

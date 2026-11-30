@@ -223,7 +223,8 @@ export class MonsterDropSummaryDto {
  * - `tableId` 非空 → 该怪引用具名表（`picks` 可覆盖件数，`entries` 必须不传）；
  * - `tableId` 为 null 且 `entries` 非空 → 内联条目池（`picks` 必填）；
  * - `tableId` 为 null 且 `entries` 为 null → 清空该怪配置（走兜底表）。
- * `monsterKey` 不存在 → 404（50024）；`tableId` 指向的表不存在 → 404（50023）。
+ * `monsterKey` 不存在 → 404（50019）；`tableId` 指向的表不存在 → 404（50023）。
+ * 怪物还没有掉落行时插入一行（新建的怪第一次保存走这条路径，#1551）。
  */
 export class UpdateMonsterDropDto {
   @ApiPropertyOptional({ description: "引用的具名表 id（null = 不引用具名表）", nullable: true, type: String })
