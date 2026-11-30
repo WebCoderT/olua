@@ -7646,11 +7646,11 @@ export type MapConfigTeleport = {
    */
   toMapId: string;
   /**
-   * 落点世界坐标 x
+   * 落点世界坐标 x（= 目标图那扇回程门的进门站位，服务端派生）
    */
   toX: number;
   /**
-   * 落点世界坐标 y
+   * 落点世界坐标 y（同上；没有回程门时退目标图复活点 / 图心）
    */
   toY: number;
   /**
@@ -10605,13 +10605,29 @@ export type MapTeleport = {
    */
   toMapId: string;
   /**
-   * 落点世界坐标 x
+   * 进门站位世界坐标 x（从别处传到这扇门时玩家站这里）
+   */
+  landX: number;
+  /**
+   * 进门站位世界坐标 y
+   */
+  landY: number;
+  /**
+   * 本图去目标图的落点世界坐标 x（= 目标图回程门的 landX，派生值）
    */
   toX: number;
   /**
-   * 落点世界坐标 y
+   * 落点世界坐标 y（= 目标图回程门的 landY，派生值）
    */
   toY: number;
+  /**
+   * 落点从哪来：pair = 目标图回程门的进门站位；revive = 没有回程门，暂用目标图复活点；center = 连复活点都没有，用图心
+   */
+  landingFrom: "pair" | "revive" | "center";
+  /**
+   * 目标图那扇回程门的放置 id（没有回程门时为 null）
+   */
+  backTeleportId: number | null;
   /**
    * 最近更新时间（毫秒）
    */
@@ -10620,6 +10636,10 @@ export type MapTeleport = {
    * 入口是否在本图内（服务端按这张图的像素尺寸判；写入时越界会被拒，这里只兜「图后来改小了」的存量行）
    */
   inBounds: boolean;
+  /**
+   * 进门站位是否在本图内（同上：兜换小图之后的存量行）
+   */
+  standInBounds: boolean;
 };
 
 export type MapWorldMonster = {
@@ -11481,13 +11501,13 @@ export type CreateMapTeleport = {
    */
   toMapId: string;
   /**
-   * 落点世界坐标 x
+   * 进门站位世界坐标 x（从别处传到这扇门时玩家站这里；不传 = 门下方、贴底边时翻到门后）。别的图那扇「通向本图」的门，落地用的就是这个点（#1587）
    */
-  toX: number;
+  landX?: number;
   /**
-   * 落点世界坐标 y
+   * 进门站位世界坐标 y（不传 = 服务端按门位置给默认值）
    */
-  toY: number;
+  landY?: number;
 };
 
 export type UpdateMapTeleport = {
@@ -11512,13 +11532,13 @@ export type UpdateMapTeleport = {
    */
   toMapId?: string;
   /**
-   * 落点世界坐标 x（不传则不改）
+   * 进门站位世界坐标 x（不传则不改）
    */
-  toX?: number;
+  landX?: number;
   /**
-   * 落点世界坐标 y（不传则不改）
+   * 进门站位世界坐标 y（不传则不改）
    */
-  toY?: number;
+  landY?: number;
 };
 
 export type RemoveMapTeleportResult = {

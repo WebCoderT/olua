@@ -1285,7 +1285,7 @@ export const mapsApi = {
    */
   updateSpawnArea: (id: string, areaId: string, body: SaveSpawnArea, options?: Options) => http.patch<MapSpawnArea>(routes.adminMap.updateSpawnArea(id, areaId), body, options),
   /**
-   * 在地图上放一处传送点（POST /admin/maps/{id}/teleports）
+   * 在地图上放一扇门（POST /admin/maps/{id}/teleports）
    *
    * 管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，
    *
@@ -1301,7 +1301,7 @@ export const mapsApi = {
    */
   deleteTeleport: (id: string, teleportRowId: string, options?: Options) => http.del<RemoveMapTeleportResult>(routes.adminMap.deleteTeleport(id, teleportRowId), options),
   /**
-   * 修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图，整份覆盖）（PATCH /admin/maps/{id}/teleports/{teleportRowId}）
+   * 修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图 / 拖进门站位，整份覆盖）（PATCH /admin/maps/{id}/teleports/{teleportRowId}）
    *
    * **部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。
    *

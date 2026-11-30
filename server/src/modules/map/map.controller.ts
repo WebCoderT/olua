@@ -497,24 +497,26 @@ export class AdminMapController {
   @AuditTarget("map")
   @ApiAdminDoc({
     operationId: "adminMap.createTeleport",
-    summary: "在地图上放一处传送点",
+    summary: "在地图上放一扇门",
     description:
       "管理端地图详情页「传送点」模式点一下、表单保存时调它。**入参是世界坐标**（原点 = 地图左上角、y 轴向上，\n" +
       "故 `y` 为负），与详情读接口的 `teleports` 同构 —— 画布（Tiled 口径）负责换算。\n\n" +
       "传送点拆两层（#1472）：`teleportId` 指向「传送点管理」里的**模板**（素材 / 光效 / 缩放都在模板上），\n" +
-      "本接口只描述**位置与去向**（本图坐标 + 目标图 + 落点）。\n\n" +
-      "四道校验：\n" +
+      "本接口只描述**位置与去向**（本图坐标 + 目标图 + 进门站位）。\n\n" +
+      "落点是派生的（#1587）：A→B 的落点 = B 图「通向 A 的那扇门」的进门站位，本接口**不收落点**。\n" +
+      "`landX / landY` 是这扇门自己的进门站位（从别处传到这扇门时玩家站哪），不传则按门下方 48px 给默认值。\n\n" +
+      "五道校验：\n" +
       "- 本图与目标图都存在且有像素尺寸（`50032`）；\n" +
       "- 模板存在（`50052`，404）—— 先去传送点管理建一个；\n" +
-      "- 本图坐标在图内、落点在**目标图**内（`40000`，文案带「往哪边偏了多少」）；\n" +
-      "- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门）。\n\n" +
+      "- 本图坐标与进门站位都在本图内（`40000`，文案带「往哪边偏了多少」）；\n" +
+      "- **一对图之间只允许一扇门**（`40000`）—— A→B 与 B→A 各一条，落点才能反查唯一；\n" +
+      "- `label` 缺省取模板名；同一套模板在一张图上可以摆多份（南门北门各通向不同图）。\n\n" +
       "**生效时机**：先落在服务端库与管理端（画布 / 清单立刻有），并随 `GET /game-config` 的\n" +
-      "`maps[].teleports` 下发 —— 客户端下次进游戏就能看到门（#1502）。**踩上去触发换图还没接**，\n" +
-      "所以现在门能看不能踩（见 docs/19 §9.13）。",
+      "`maps[].teleports` 下发 —— 客户端下次进游戏就能看到门（#1502）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "地图 id（所在图）" })
-  @ApiDataResponse(MapTeleportDto, { description: "新建的这一处（含 id / 模板 id / 显示名）" })
+  @ApiDataResponse(MapTeleportDto, { description: "新建的这一处（含 id / 模板 id / 显示名 / 进门站位 / 派生落点）" })
   createTeleport(
     @Param("id") id: string,
     @Body() dto: CreateMapTeleportDto,
@@ -527,11 +529,12 @@ export class AdminMapController {
   @AuditTarget("map")
   @ApiAdminDoc({
     operationId: "adminMap.updateTeleport",
-    summary: "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图，整份覆盖）",
+    summary: "修改一处传送点（换模板 / 改名 / 挪位置 / 换目标图 / 拖进门站位，整份覆盖）",
     description:
       "**部分更新**：只改请求体里出现的字段。换模板与挪位置是同一次动作（画布拖动走的也是它）。\n\n" +
       "放置不属于这张图（或已被别人删掉）→ 404 `50055`；模板不存在 → 404 `50052`；\n" +
-      "目标图不存在 → 404 `50032`；坐标越界 → 400 `40000`。",
+      "坐标越界 → 400 `40000`；**改成指向已有那扇门的目标图** → 400（一对图只允许一扇门，落点靠它反查唯一）。\n\n" +
+      "落点不在这里改（#1587）：它恒等于目标图那扇回程门的进门站位，改对面那扇门的 `landX / landY` 即可。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiParam({ name: "id", description: "地图 id" })
