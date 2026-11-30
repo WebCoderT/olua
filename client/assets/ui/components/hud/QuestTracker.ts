@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Node, Size, UITransform, Vec2, isValid } from "cc";
+import { Color, Graphics, instantiate, Label, Node, Prefab, Size, UITransform, Vec2, isValid } from "cc";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
 import SoundManager from "../../core/SoundManager";
@@ -8,7 +8,7 @@ import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
 import { questTrackerLayout as layout } from "../../../configs/hudLayout";
 import { buttonTone } from "../../../configs/hudLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { clearChildren } from "../../utils/node/NodeTree";
+import QuestTrackerView from "./QuestTrackerView";
 
 /**
  * 任务追踪栏（#396：屏幕左侧常驻，显示进行中的任务与进度）
@@ -32,12 +32,20 @@ import { clearChildren } from "../../utils/node/NodeTree";
  * `configs/layout/hud` 的 questTrackerLayout 注释。
  */
 export default class QuestTracker extends Node {
+  /** 由 Game 场景在 start 时注入（同其它 HUD 固定件口径，不走 resources.load） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    QuestTracker.prefab = prefab;
+  }
+
   /** 打开任务面板（由 BottomBar 持有的那个弹窗提供） */
   private readonly onOpen: () => void;
   /** 打开任务详情弹窗（#1191，BottomBar 持有的 QuestDetailDialog） */
   private readonly onOpenDetail: () => void;
   /** QuestStore 订阅（销毁时退订） */
   private unsubscribe: (() => void) | null = null;
+  /** prefab 路径的标题行零件（缺注入时是 null） */
+  private view: QuestTrackerView | null = null;
 
   constructor(onOpen: () => void, onOpenDetail: () => void) {
     super("quest_tracker");
@@ -59,6 +67,8 @@ export default class QuestTracker extends Node {
     this.on(Node.EventType.TOUCH_END, () => this.onOpen(), this);
     // 点击音（#685）：整块追踪栏是「开任务面板」的按钮
     SoundManager.bindClick(this);
+    // 标题行（标题 / 计数 / 渐隐细线 / 「详」按钮）只有一份在 prefab（#1632 批 4）
+    this.view = QuestTracker.mount(this, this.onOpenDetail);
     this.unsubscribe = QuestStore.onChange(() => this.render());
     this.render();
   }
@@ -71,10 +81,44 @@ export default class QuestTracker extends Node {
     }
   }
 
+  /** 挂 prefab（优先）：标题行来自 prefab，「详」按钮的点击在这里接一次（不随重画重复注册） */
+  private static mount(host: Node, onOpenDetail: () => void): QuestTrackerView | null {
+    const prefab = QuestTracker.prefab;
+    if (!prefab) {
+      console.warn("[quest-tracker] prefab 未注入：请确认 Game 场景的 questTrackerPrefab 字段已绑定");
+      return null;
+    }
+    const instance = instantiate(prefab) as Node;
+    const view = instance.getComponent(QuestTrackerView);
+    if (!view || !view.isComplete()) {
+      console.warn("[quest-tracker] prefab 缺 QuestTrackerView 或零件未绑，退回代码绘制");
+      instance.destroy();
+      return null;
+    }
+    host.addChild(instance);
+    // 「详」按钮自己吃点击（ToneButton 自带拦穿透与点击音），不冒泡成整块的「开面板」
+    view.detail!.on(Node.EventType.TOUCH_END, () => onOpenDetail(), host);
+    return view;
+  }
+
+  /**
+   * 清掉运行时生成的行与溢出提示，保留 prefab 实例（标题行）
+   *
+   * 旧实现是 `clearChildren(this)` 整块重建；换成 prefab 后标题行常驻，
+   * 只重建「随任务变」的那部分（行 + 溢出提示）。
+   */
+  private clearRows() {
+    const keep = this.view?.node;
+    this.children.slice().forEach((child) => {
+      if (child === keep) return;
+      child.destroy();
+    });
+  }
+
   /** 整块重画：标题行 + 进行中的任务（可交付排前，最多 layout.maxRows 条）+ 溢出提示 */
   private render() {
     if (!isValid(this)) return;
-    clearChildren(this);
+    this.clearRows();
     const views = QuestStore.active();
     const rows = views.slice(0, layout.maxRows);
     // 一条可显示的都没有就整块收起来：命中区（上面那块 UITransform）是常驻的，
@@ -102,6 +146,12 @@ export default class QuestTracker extends Node {
    */
   private addHead(total: number) {
     const head = layout.head;
+    const count = QuestStore.views().length;
+    if (this.view) {
+      // prefab 路径：标题 / 细线 / 「详」按钮都在 prefab，只填计数
+      this.view.setCount(`${total} / ${count}`);
+      return;
+    }
     const titleNode = UiHelper.createLabel(
       "quest_tracker_head_title",
       head.title,
@@ -114,7 +164,6 @@ export default class QuestTracker extends Node {
     const title = titleNode.getComponent(Label);
     if (title) title.spacingX = head.titleSpacingX;
     this.addChild(titleNode);
-    const count = QuestStore.views().length;
     this.addChild(
       UiHelper.createLabel(
         "quest_tracker_head_count",

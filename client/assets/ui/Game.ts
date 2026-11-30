@@ -228,6 +228,10 @@ export class Game extends Component {
   @property({ type: Prefab })
   monsterSelectIndicatorPrefab: Prefab | null = null;
 
+  /** 任务追踪栏 prefab（#1632 批 4：标题行 / 计数 / 渐隐细线 / 「详」按钮在 prefab，任务行仍运行时生成） */
+  @property({ type: Prefab })
+  questTrackerPrefab: Prefab | null = null;
+
   /**
    * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
    * start 时注入给 DialogFrame 组件；`GameUiHelper.createDialog` 实例化它，代码只写文案与尺寸。
@@ -644,6 +648,8 @@ export class Game extends Component {
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
     StatusIconBar.setPrefab(this.statusIconBarPrefab);
     MonsterSelectIndicator.setPrefab(this.monsterSelectIndicatorPrefab);
+    // HUD 固定件（#1632 批 4）：任务追踪栏（消息日志早已 prefab 化，不改）
+    QuestTracker.setPrefab(this.questTrackerPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
