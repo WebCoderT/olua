@@ -18,6 +18,7 @@ import { blockClickThrough } from "./utils/input/UiHit";
 import AnnouncementNoticeDialog from "./components/dialogs/AnnouncementNoticeDialog";
 import AnnouncementNoticeBody from "./components/dialogs/AnnouncementNoticeBody";
 import ZoneSelectDialog from "./components/dialogs/ZoneSelectDialog";
+import ZoneSelectBody from "./components/dialogs/ZoneSelectBody";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import { buttonTone } from "../configs/layout/sizes";
 import ZoneStore from "./core/ZoneStore";
@@ -65,6 +66,14 @@ export class Login extends Component {
   @property({ type: Prefab })
   announcementNoticePrefab: Prefab | null = null;
 
+  /**
+   * 选服弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 标题说明 / 滚动列表 / 取消键 /
+   * 行与角标两份模板全在 prefab。与公告同一个理由 —— 这个弹窗只在登录页打开（`Game` 不在场），
+   * 注入点在本组件。未绑定时 ZoneSelectDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  zoneSelectDialogPrefab: Prefab | null = null;
+
   accountInput: Node;
   passwordInput: Node;
   /** 舞台容器（1920×1080 画布，四大块挂在它下面） */
@@ -108,6 +117,8 @@ export class Login extends Component {
   start() {
     // 公告提醒弹窗本体 prefab（#1578）：本场景自己注入（Game 不在场）
     AnnouncementNoticeBody.setPrefab(this.announcementNoticePrefab);
+    // 选服弹窗本体 prefab（#1586）：同上，登录页专用
+    ZoneSelectBody.setPrefab(this.zoneSelectDialogPrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
     // 已有登录态（页面被误刷新 / 意外重载）→ 直接回选角，不让人重输账号密码。

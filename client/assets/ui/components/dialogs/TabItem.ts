@@ -1,5 +1,6 @@
 import { _decorator, Color, Component, Graphics, Label, Node, UITransform } from "cc";
 import { T } from "../../../configs/layout/tokens";
+import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 /**
@@ -72,6 +73,17 @@ export default class TabItem extends Component {
   public setActive(active: boolean) {
     this.active = active;
     this.repaint();
+  }
+
+  /**
+   * 绑点击（#1586：prefab 里的页签 / 分类按钮没有 TabStrip 替它登记鼠标通道）
+   *
+   * 与 `ToneButton.onTap` 同一套：显式 `blockClickThrough` 让静态审计在调用点看得见，
+   * 再按项目惯例听 `TOUCH_END`。两次登记幂等。
+   */
+  public onTap(handler: () => void, target?: unknown): void {
+    blockClickThrough(this.node);
+    this.node.on(Node.EventType.TOUCH_END, handler, target);
   }
 
   /** 供调用方读文字子件（旧 paintTabStrip 消费 Map<T, Node> 的兼容口径） */
