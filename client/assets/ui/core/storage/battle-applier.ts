@@ -1,13 +1,12 @@
 import { Role } from "../../../entities/Role";
 import type { CombatKillReward, RoleAuthorityUpdate } from "../../utils/net/CombatChannel";
-import GameUiHelper from "../../helpers/GameUiHelper";
-import LayerManager from "../LayerManager";
 import SoundManager from "../SoundManager";
 import RoleUIManager from "../RoleUIManager";
 import { BagOrigin, BAG_ORIGIN_TEXT_MAX } from "../../../types/good";
 import { withBagMeta } from "../../../configs/items";
 import { attrAllocationFrom } from "./shared";
 import RoleCache from "./role-cache";
+import { playLevelUpShow } from "./level-up-show";
 import FashionService from "./fashion-service";
 import { updateRoleUi } from "./ui-bridge";
 
@@ -37,11 +36,8 @@ export default class BattleApplier {
       // 顶到当前上限做即时演出，帧到达时以服务端值为准
       role.hp = role.maxHp;
       role.mp = role.maxMp;
-      // 播放升级特效（#594：服务端可关 —— 关了不建节点）
-      const upgradeEffect = GameUiHelper.createUpgradeEffect();
-      if (upgradeEffect) LayerManager.addToUILayer(upgradeEffect);
-      // 升级音效（#683）：与特效同一处触发 —— `leveledUp` 是服务端判的，客户端不自己算
-      void SoundManager.play("level_up");
+      // 升级演出（#594 特效 / #683 音效）：走统一入口，`leveledUp` 是服务端判的，客户端不自己算
+      playLevelUpShow();
     }
     // 保存并刷新（revision 已与服务端对齐，下一次落盘不会撞乐观锁）
     RoleCache.updateOnlineRole(role);
@@ -70,10 +66,9 @@ export default class BattleApplier {
     role.revision = gain.revision;
     if (gain.leveledUp) {
       // 属性不本地重算（#541 服务端权威）：权威值由 roleUpdate 帧带回，也不补满血蓝（见方法注释）
-      const upgradeEffect = GameUiHelper.createUpgradeEffect();
-      if (upgradeEffect) LayerManager.addToUILayer(upgradeEffect);
-      // 升级音效（#683）：队友杀怪我升级，与自己杀怪同一个声音（玩家视角都是「我升级了」）
-      void SoundManager.play("level_up");
+      // 升级演出（#594 特效 / #683 音效）：队友杀怪我升级，与自己杀怪同一个入口
+      // （玩家视角都是「我升级了」，四条路径的表现必须一样）
+      playLevelUpShow();
     }
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
