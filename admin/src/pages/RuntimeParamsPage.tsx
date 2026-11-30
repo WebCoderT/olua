@@ -424,23 +424,6 @@ export function RuntimeParamsPage() {
                 <option value="false">走路</option>
               </Select>
             </Field>
-            <Field
-              label="经典走路模式"
-              hint={
-                recommended
-                  ? `开启则一格一步（走完一步才走下一步，停点为格心）；推荐${recommended.autoBattle.classicWalkMode ? "开启" : "关闭（连续移动）"}`
-                  : "开启则一格一步（走完一步才走下一步，停点为格心）；关闭为连续移动"
-              }
-            >
-              <Select
-                value={draft.autoBattle.classicWalkMode}
-                disabled={!canWrite}
-                onChange={(event) => setField("autoBattle", "classicWalkMode", event.target.value)}
-              >
-                <option value="true">开启（格子走动）</option>
-                <option value="false">关闭（连续移动）</option>
-              </Select>
-            </Field>
             {AUTO_FIELDS.map((field) => (
               <Field key={field.key} label={field.label} hint={hintWith("autoBattle", field)}>
                 <Input
@@ -732,10 +715,9 @@ const DROP_FIELDS: FieldSpec[] = [
 const AUTO_FIELDS: FieldSpec[] = [
   { key: "maxTargetDistance", label: "选目标最大距离（像素）", hint: "0 = 不限，全图取最近" },
   { key: "cellSize", label: "A* 网格边长（像素）", hint: "越小越贴合障碍、搜索越慢" },
-  { key: "classicStepLength", label: "经典模式步长（像素）", hint: "经典走路模式下每一步移动的距离；点击一下走一步，按住连续走步" },
+  { key: "classicStepLength", label: "每步距离（像素）", hint: "点击一下走一步的距离；按住连续走步" },
   { key: "clearance", label: "通行余量（像素）", hint: "障碍外扩，避免贴墙卡住" },
   { key: "repathInterval", label: "重寻路间隔（毫秒）", hint: "最小重算间隔：追怪只在目标换格时重算，点击寻路算一次（卡住会强制重算）" },
-  { key: "waypointTolerance", label: "路点判定半径（像素）", hint: "进入半径即走向下一个路点" },
   { key: "stuckInterval", label: "卡住检测间隔（毫秒）", hint: "与下一项配合判卡住" },
   { key: "stuckDistance", label: "卡住位移阈值（像素）", hint: "间隔内位移低于它视为卡住" },
   { key: "stuckRetryLimit", label: "卡住重试上限（次）", hint: "超过则放弃当前目标" },
@@ -818,13 +800,11 @@ function toDraft(row: RuntimeParams): Draft {
     },
     autoBattle: {
       moveByRun: row.autoBattle.moveByRun ? "true" : "false",
-      classicWalkMode: row.autoBattle.classicWalkMode ? "true" : "false",
       classicStepLength: String(row.autoBattle.classicStepLength),
       maxTargetDistance: String(row.autoBattle.maxTargetDistance),
       cellSize: String(row.autoBattle.cellSize),
       clearance: String(row.autoBattle.clearance),
       repathInterval: String(row.autoBattle.repathInterval),
-      waypointTolerance: String(row.autoBattle.waypointTolerance),
       stuckInterval: String(row.autoBattle.stuckInterval),
       stuckDistance: String(row.autoBattle.stuckDistance),
       stuckRetryLimit: String(row.autoBattle.stuckRetryLimit),
@@ -927,7 +907,6 @@ function buildPayload(
   const classicStepLength = num("classicStepLength");
   const clearance = num("clearance");
   const repathInterval = num("repathInterval");
-  const waypointTolerance = num("waypointTolerance");
   const stuckInterval = num("stuckInterval");
   const stuckDistance = num("stuckDistance");
   const stuckRetryLimit = num("stuckRetryLimit");
@@ -942,7 +921,6 @@ function buildPayload(
     classicStepLength === null ||
     clearance === null ||
     repathInterval === null ||
-    waypointTolerance === null ||
     stuckInterval === null ||
     stuckDistance === null ||
     stuckRetryLimit === null ||
@@ -957,13 +935,11 @@ function buildPayload(
   return {
     autoBattle: {
       moveByRun: values.moveByRun === "true",
-      classicWalkMode: values.classicWalkMode === "true",
       classicStepLength,
       maxTargetDistance,
       cellSize,
       clearance,
       repathInterval,
-      waypointTolerance,
       stuckInterval,
       stuckDistance,
       stuckRetryLimit,

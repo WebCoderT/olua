@@ -9,8 +9,8 @@
  *    （刚进图）时回 `unreachable` —— 给一条「从 (0,0) 出发」的路比不给更危险；
  * 2. **绕得开墙**：路点逐段采样，任何一个采样点落在 `map_collisions` 的盒子里就红。
  *    这是这一套的核心断言：算出一条路 ≠ 算出一条能走的路；
- * 3. **拉直有效**：同一条开阔直线上的两点，路点长度贴近直线距离（< 1.25 倍）——
- *    没有拉直的话每个格子一个点，长度会变成阶梯的 ~1.08 倍并多出几十个路点；
+ * 3. **一格一步**：路点逐格格心、不拉直（#1514 起是唯一移动方式）—— 同一片开阔区域也是
+ *    每格一个点（总长仍贴近直线，因为格心都落在直线上）；
  * 4. **吸附**：目标点落在碰撞盒里 → `snapped = true`、路点非空、末点不是原目标（被挪到最近可站立格）；
  * 5. **不可达**：目标在图外 / 起点不在网格内 → `unreachable = true` 且 `points` 为空
  *    （客户端**不许**退化成直线走，那是穿墙）；
@@ -23,7 +23,7 @@
  * - issue 写「(100,-100) → (5000,-5000)，中间 3 个碰撞盒，路点/直线 < 1.5」：那是**合成场景**。
  *   这套跑的是真实地图 1 + 自灌的测试墙（#1150 换图后图 1 不再有出厂碰撞盒，见准备段），
  *   绕行必然更长 → 改锁「逐段不穿墙」
- *   （真正要保证的东西）+「开阔直线 < 1.25」（拉直有效的证明）。硬锁 1.5 只会得到一个
+ *   （真正要保证的东西）+「开阔直线 < 1.25」（逐格路径走直线时总长不会明显变长）。硬锁 1.5 只会得到一个
  *   随地图数据漂移的假红；
  * - issue 写「耗时 > 16ms 记 warn」：日志断言容易假绿（并行跑时抖动），改成**回执成功**即可，
  *   warn 由服务端自己按 16ms 阈值输出（见 `PathService.pathOf`）。
@@ -366,8 +366,8 @@ function polylineLength(points) {
     }
     //#endregion
 
-    //#region 四、拉直有效
-    group("四、拉直有效：同一片开阔区域里两点，路点长度贴近直线");
+    //#region 四、不拉直：一格一步
+    group("四、不拉直：同一片开阔区域也逐格格心（一格一步，#1514 起是唯一移动方式）");
     {
       // (264,-264) → (464,-264)：这一段没有盒子（准备段按「附近 150px 无盒」挑的点）
       const near = { x: 464, y: -264 };
@@ -376,8 +376,11 @@ function polylineLength(points) {
       check(!!pathNear && pathNear.unreachable === false, "短距离也能算出路");
       const total = polylineLength([{ x: 264, y: -264 }, ...(pathNear?.points ?? [])]);
       const straight = Math.hypot(near.x - 264, near.y + 264);
-      check(total <= straight * 1.25, "开阔直线上的路点长度 < 直线 × 1.25（拉直生效）", `路点 ${total.toFixed(0)}px / 直线 ${straight.toFixed(0)}px`);
-      check((pathNear?.points ?? []).length <= 2, "路点不多于 2 个（没有被切成每格一个点）", `points=${pathNear?.points?.length}`);
+      check(total <= straight * 1.25, "格心都落在这条直线上，总长仍贴近直线", `路点 ${total.toFixed(0)}px / 直线 ${straight.toFixed(0)}px`);
+      // 一格一步：不再拉直成「首尾两点」，路点数 ≈ 走过的格数（每格一个格心）
+      const expected = Math.ceil(straight / cellSize);
+      const count = (pathNear?.points ?? []).length;
+      check(count >= expected - 1, "路点按逐格给（每格一个格心，没有被拉直成两三个点）", `points=${count} 期望≥${expected - 1}`);
     }
     //#endregion
 
@@ -423,17 +426,11 @@ function polylineLength(points) {
     }
     //#endregion
 
-    //#region 八、经典走路模式（#1334）：一格一步
-    group("八、classicWalkMode 开启：路点逐格格心、步长不超过一格对角（不拉直、不补精确目标点）");
+    //#region 八、一格一步（#1334；#1514 起是唯一的移动方式）：路点逐格格心
+    group("八、路径恒为逐格格心：步长不超过一格对角（不拉直、不补精确目标点）");
     {
-      const classicOn = await api(baseUrl, "PATCH", "admin/runtime-params", {
-        token: adminToken,
-        zoneId: ADMIN_ZONE,
-        body: { autoBattle: { classicWalkMode: true } },
-      });
-      check(classicOn.body?.data?.autoBattle?.classicWalkMode === true, "经典走路模式开启");
       const classic = await session.requestPath("1", { x: 1200, y: -1200 });
-      check(!!classic && classic.unreachable === false, "经典模式照样能算出路");
+      check(!!classic && classic.unreachable === false, "能算出路径");
       const pts = classic?.points ?? [];
       check(pts.length > 1, "长路径有多于一个路点", `points=${pts.length}`);
       // 拉直会把同方向的格心合并成长直线段；格子走动要求每一步 ≤ 一格对角（√2 × cellSize）
@@ -443,24 +440,14 @@ function polylineLength(points) {
         maxStep = Math.max(maxStep, Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
       }
       check(maxStep <= diagonal + 0.5, "相邻路点步长 ≤ 一格对角（没有拉直成长直线）", `maxStep=${maxStep.toFixed(1)} 对角=${diagonal.toFixed(1)}`);
-      // 全部路点都在同一张网格上（格心两两同余 mod cellSize）：连续模式会在末尾补精确目标点
-      // （1200 在 40 格网里不是格心余数，会破坏同余），经典模式不该有这个点
+      // 全部路点都在同一张网格上（格心两两同余 mod cellSize）：旧的连续移动会在末尾补精确目标点
+      // （1200 在 40 格网里不是格心余数，会破坏同余），一格一步不该有这个点
       const cs = cellSize;
       const mod = (value, n) => ((value % n) + n) % n;
       const ref = pts[0];
       const aligned = pts.every((p) => mod(p.x - ref.x, cs) < 0.01 && mod(p.y - ref.y, cs) < 0.01);
       const last = pts[pts.length - 1];
       check(pts.length === 0 || (aligned && Math.hypot(last.x - 1200, last.y + 1200) > 0.5), "全部路点都是格心（没有补精确目标点）");
-      // 关闭还原：拉直只减路点，格心序列恢复后路点数必然变少
-      const classicOff = await api(baseUrl, "PATCH", "admin/runtime-params", {
-        token: adminToken,
-        zoneId: ADMIN_ZONE,
-        body: { autoBattle: { classicWalkMode: false } },
-      });
-      check(classicOff.body?.data?.autoBattle?.classicWalkMode === false, "经典走路模式关闭还原");
-      const smoothed = await session.requestPath("1", { x: 1200, y: -1200 });
-      check(!!smoothed && smoothed.unreachable === false, "关闭后照样能算出路");
-      check((smoothed?.points ?? []).length < pts.length, "关闭后恢复视线拉直（路点数变少）", `smoothed=${smoothed?.points?.length}`);
     }
     //#endregion
   } finally {
