@@ -370,6 +370,29 @@ export const hoverTipLayout = {
   description: { fontSize: T.fontSize.f12, lineHeight: 16, size: new Size(220, 0) },
 };
 
+/**
+ * 悬停详情 prefab 的运行时契约（#1582 批 2b）
+ *
+ * 结构在 `ui/prefabs/dialogs/HoverTipDialog.prefab`（`HoverTipBody` 的 @property 承载引用）。
+ * 这个弹窗**没有外壳**（自己挂 `VectorPlate` + 纵向 `Layout`，高度随内容自适应），
+ * 所以它没有 `editor_preview` —— 面板本身就是真面板，再 mock 一层就叠两层了。
+ */
+export const hoverTipDialogPrefab = {
+  name: "HoverTipDialog",
+  nodes: {
+    /** 眉题（纵向 Layout 的第一行） */
+    eyebrow: "hover_tip_eyebrow",
+    /** 标题行（可选图标 + 加粗标题） */
+    header: "hover_tip_header",
+    icon: "hover_tip_icon",
+    title: "hover_tip_title",
+    /** 模板区（整块 inactive）：信息行与描述各一份，运行时按数据克隆 */
+    templates: "hover_tip_templates",
+    row: "hover_tip_row",
+    description: "hover_tip_description",
+  },
+};
+
 //#endregion
 
 //#region 公告（玩家侧展示，见 ui/components/dialogs/Announcement*）

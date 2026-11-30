@@ -15,6 +15,9 @@ import CursorInput from "./components/input/CursorInput";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
 import DeathDialog from "./components/dialogs/DeathDialog";
 import DeathDialogBody from "./components/dialogs/DeathDialogBody";
+import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
+import MapTeleportBody from "./components/dialogs/MapTeleportBody";
+import HoverTipBody from "./components/dialogs/HoverTipBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import DialogFoot from "./components/dialogs/DialogFoot";
@@ -193,6 +196,30 @@ export class Game extends Component {
   deathDialogPrefab: Prefab | null = null;
 
   /**
+   * 设置弹窗**本体** prefab（#1582 批 2b）：外壳走 DialogFrame，两行动作
+   * （玻璃底板 / 名称 / 说明 / 行内按钮）在 prefab。start 时注入给 SettingsDialogBody；
+   * 未注入时 SettingsDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  settingsDialogPrefab: Prefab | null = null;
+
+  /**
+   * 大陆传送官**本体** prefab（#1582 批 2b）：外壳走 DialogFrame，滚动视口与
+   * 分组标题 / 网格 / 地图格三份模板在 prefab（地图数据仍按服务端快照克隆）。
+   * start 时注入给 MapTeleportBody；未注入时 MapTeleportDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  mapTeleportDialogPrefab: Prefab | null = null;
+
+  /**
+   * 悬停详情（工具条）**本体** prefab（#1582 批 2b）：这个弹窗**没有外壳**（面板自己画），
+   * 眉题 / 标题行 / 图标 + 信息行与描述两份模板全在 prefab。
+   * start 时注入给 HoverTipBody；未注入时 HoverTipDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  hoverTipDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -306,6 +333,10 @@ export class Game extends Component {
     // 确认框 / 死亡遮罩本体（#1578）：这两个弹窗不走 DialogFrame，整块界面都在自己的 prefab 里
     ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
     DeathDialogBody.setPrefab(this.deathDialogPrefab);
+    // 壳内本体三窗（#1582 批 2b）：设置 / 大陆传送官走 DialogFrame 外壳，悬停条自己画面板
+    SettingsDialogBody.setPrefab(this.settingsDialogPrefab);
+    MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
+    HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);

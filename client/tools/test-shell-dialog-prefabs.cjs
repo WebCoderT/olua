@@ -1,0 +1,488 @@
+#!/usr/bin/env node
+/**
+ * 壳内本体类弹窗 prefab 化单测（#1582 批 2b：设置 / 大陆传送官 / 悬停详情）
+ *
+ * A. prefab 结构（三份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling 引用 / 契约节点全部在位 /
+ *    载体组件对得上（外壳示意 = VectorPlate、行底板 = GlassPanel、按钮 = ToneButton 且 label 已绑）；
+ *    **形态**：设置与传送官『第一子节点 = editor_preview 且真实内容不在它下面』，
+ *    悬停条『没有 editor_preview』（面板自己画，再 mock 就叠两层）；
+ *    **几何与 configs 一致**（滚动视口 / 间距 / 单元格 = 结构，不是外观）
+ * B. 接线：Game 三个 @property + start 注入；Game.scene 三个 uuid == prefab meta；
+ *    三个弹窗走 prefab、缺件时 console.warn + 退回旧路径；
+ *    设置两行按钮走 ToneButton.onTap；传送官两条路径共用一段填充循环；悬停条门面持有 node
+ * C. 反证：节点名 / 契约键 / 脚本 uuid 写错必须拿不到东西（空结果一律判失败）
+ *
+ * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab，编辑器里随便改（#1359 / #1517 口径）。
+ * 从源码读的数值只有两类：外壳尺寸（`tokens.stage`）与「容器怎么排」的几何
+ * （视口 / 内容锚点 / 间距 / 单元格），它们决定 Layout 行为，属于结构。
+ *
+ * 用法：node client/tools/test-shell-dialog-prefabs.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
+  }
+  return out;
+};
+
+/** 从 configs 源码里抠一个布局块的正文（`export const xxxLayout = { ... };`） */
+const blockOf = (source, name) => {
+  const m = new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  if (!m) throw new Error(`configs 里找不到 ${name}`);
+  return m[1];
+};
+const num = (src, re, label) => {
+  const m = re.exec(src);
+  if (!m) throw new Error(`configs 里读不到 ${label}`);
+  return Number(m[1]);
+};
+
+try {
+  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const worldConfig = read("assets/configs/layout/dialogs/world.ts");
+  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  const tokens = read("assets/configs/layout/tokens.ts");
+  const game = read("assets/ui/Game.ts");
+  const gameScene = read("assets/scenes/Game.scene");
+  const toneButtonSrc = read("assets/ui/components/common/ToneButton.ts");
+
+  // 外壳尺寸（tokens.stage）：三个弹窗的根尺寸都必须等于它或各自的 layout.size
+  const stage = { width: num(tokens, /dlgWidthMd:\s*(\d+)/, "stage.dlgWidthMd"), height: num(tokens, /dlgHeightMd:\s*(\d+)/, "stage.dlgHeightMd") };
+
+  // 三份 configs 布局块
+  const settingsBlock = blockOf(systemConfig, "settingsDialogLayout");
+  const teleportBlock = blockOf(worldConfig, "mapTeleportDialogLayout");
+  const hoverTipBlock = blockOf(economyConfig, "hoverTipLayout");
+
+  // 设置：行几何（两行共用）+ 两行的 y
+  const settings = {
+    width: num(settingsBlock, /size: new Size\((\d+),/, "settingsDialogLayout.size.width"),
+    height: num(settingsBlock, /size: new Size\(\d+, (\d+)\)/, "settingsDialogLayout.size.height"),
+    rowWidth: num(settingsBlock, /\n    width: (\d+),/, "rows.width"),
+    rowHeight: num(settingsBlock, /\n    height: (\d+),/, "rows.height"),
+    nameX: num(settingsBlock, /name: \{ x: (-?\d+),/, "rows.name.x"),
+    nameWidth: num(settingsBlock, /name: \{ x: -?\d+, width: (\d+),/, "rows.name.width"),
+    nameHeight: num(settingsBlock, /name: \{ x: -?\d+, width: \d+, height: (\d+),/, "rows.name.height"),
+    nameOffsetY: num(settingsBlock, /name: \{ x: -?\d+, width: \d+, height: \d+, offsetY: (-?\d+),/, "rows.name.offsetY"),
+    descX: num(settingsBlock, /desc: \{ x: (-?\d+),/, "rows.desc.x"),
+    descWidth: num(settingsBlock, /desc: \{ x: -?\d+, width: (\d+),/, "rows.desc.width"),
+    descHeight: num(settingsBlock, /desc: \{ x: -?\d+, width: \d+, height: (\d+),/, "rows.desc.height"),
+    descOffsetY: num(settingsBlock, /desc: \{ x: -?\d+, width: \d+, height: \d+, offsetY: (-?\d+),/, "rows.desc.offsetY"),
+    buttonWidth: num(settingsBlock, /buttonSize: new Size\((\d+),/, "rows.buttonSize.width"),
+    buttonHeight: num(settingsBlock, /buttonSize: new Size\(\d+, (\d+)\)/, "rows.buttonSize.height"),
+    buttonX: num(settingsBlock, /buttonX: (-?\d+),/, "rows.buttonX"),
+    selectY: num(settingsBlock, /\n      y: (-?\d+),\n      button: \{ name: "settings_select_button"/, "settings.rows.select.y"),
+    logoutY: num(settingsBlock, /\n      y: (-?\d+),\n      button: \{ name: "settings_logout_button"/, "settings.rows.logout.y"),
+  };
+
+  // 传送官：视口 / 内容间距 / 网格间距 / 单元格高度（按钮高来自 uiSize，自己按 config 口径算）
+  const teleport = {
+    viewWidth: num(teleportBlock, /content: \{ name: "map_teleport_content", position: new Vec2\(0, 0\), size: new Size\((\d+),/, "content.size.width"),
+    viewHeight: num(teleportBlock, /content: \{ name: "map_teleport_content", position: new Vec2\(0, 0\), size: new Size\(\d+, (\d+)\)/, "content.size.height"),
+    groupSpacing: num(teleportBlock, /size: new Size\(\d+, \d+\), groupSpacing: (\d+) \},/, "content.groupSpacing"),
+    gridSpacingX: num(teleportBlock, /grid: \{ spacingX: (\d+),/, "grid.spacingX"),
+    gridSpacingY: num(teleportBlock, /grid: \{ spacingX: \d+, spacingY: (\d+) \}/, "grid.spacingY"),
+    levelHeight: num(teleportBlock, /levelHeight: (\d+),/, "cell.levelHeight"),
+    levelGap: num(teleportBlock, /levelGap: (\d+),/, "cell.levelGap"),
+  };
+  // 中键按钮尺寸（uiSize.middleButtonSize）——单元格宽 = 按钮宽，高 = 按钮高 + 间距 + 等级行
+  const sizesSrc = read("assets/configs/layout/sizes.ts");
+  const buttonW = num(sizesSrc, /middleButtonSize: new Size\((\d+),/, "uiSize.middleButtonSize.width");
+  const buttonH = num(sizesSrc, /middleButtonSize: new Size\(\d+, (\d+)\)/, "uiSize.middleButtonSize.height");
+  const cell = { width: buttonW, height: buttonH + teleport.levelGap + teleport.levelHeight };
+
+  // 悬停条：面板尺寸 / 内边距 / 行距 / 标题行 / 信息行 / 描述
+  const hoverTip = {
+    width: num(hoverTipBlock, /size: new Size\((\d+), \d+\)/, "hoverTipLayout.size.width"),
+    height: num(hoverTipBlock, /size: new Size\(\d+, (\d+)\)/, "hoverTipLayout.size.height"),
+    padding: num(hoverTipBlock, /padding: (\d+),/, "hoverTipLayout.padding"),
+    rowSpacing: num(hoverTipBlock, /rowSpacing: (\d+),/, "hoverTipLayout.rowSpacing"),
+    iconSize: num(hoverTipBlock, /iconSize: new Size\((\d+),/, "title.iconSize"),
+    rowWidth: num(hoverTipBlock, /row: \{ fontSize: T.fontSize.f12, size: new Size\((\d+),/, "row.size.width"),
+    rowHeight: num(hoverTipBlock, /row: \{ fontSize: T.fontSize.f12, size: new Size\(\d+, (\d+)\) \}/, "row.size.height"),
+    lineHeight: num(hoverTipBlock, /description: \{ fontSize: T.fontSize.f12, lineHeight: (\d+),/, "description.lineHeight"),
+  };
+
+  const TYPES = {
+    fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
+    vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
+    glassPanel: compressUuid(JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta")).uuid),
+    toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
+    settingsBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/SettingsDialogBody.ts.meta")).uuid),
+    teleportBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/MapTeleportBody.ts.meta")).uuid),
+    hoverTipBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/HoverTipBody.ts.meta")).uuid),
+  };
+
+  /** 契约节点名（唯一真相在 configs，这里只登记「该到哪些」与 Body 的 @property 名单） */
+  const contractOf = (source, name) => {
+    const m = new RegExp(`export const ${name} = \\{\\n  name: "([^"]+)",\\n  nodes: \\{([\\s\\S]*?)\\n  \\},\\n\\};`).exec(source);
+    if (!m) throw new Error(`configs 里找不到 ${name} 契约`);
+    return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
+  };
+  const contracts = {
+    settings: contractOf(systemConfig, "settingsDialogPrefab"),
+    teleport: contractOf(worldConfig, "mapTeleportDialogPrefab"),
+    hoverTip: contractOf(economyConfig, "hoverTipDialogPrefab"),
+  };
+
+  const BODY_REFS = {
+    settings: ["editorPreview", "selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
+    teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
+  };
+  const BODY_TYPES = { settings: TYPES.settingsBody, teleport: TYPES.teleportBody, hoverTip: TYPES.hoverTipBody };
+  /** 指向 Label 组件的字段；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
+  const LABEL_REFS = {
+    settings: ["selectName", "selectDesc", "logoutName", "logoutDesc"],
+    teleport: [],
+    hoverTip: ["title", "rowTemplate", "descriptionTemplate"],
+  };
+  const NODE_REFS = {
+    settings: ["editorPreview"],
+    teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    hoverTip: ["header"],
+  };
+  const BUTTON_REFS = { settings: ["selectButton", "logoutButton"], teleport: [], hoverTip: [] };
+  const SPRITE_REFS = { settings: [], teleport: [], hoverTip: ["icon"] };
+
+  for (const key of ["settings", "teleport", "hoverTip"]) {
+    const group = contracts[key];
+    console.log(`\n— A. ${group.name} 结构 —`);
+    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
+    const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+    const byName = (n) => nodes.find((x) => x._name === n);
+    const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+    const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]);
+    const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
+    const sizeOf = (node) => {
+      const ut = compOf(node, "cc.UITransform");
+      return ut ? { width: ut._contentSize.width, height: ut._contentSize.height } : null;
+    };
+    const root = byName(group.name);
+
+    check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
+    check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
+    check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
+    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+
+    let dangling = 0;
+    for (const o of objs) {
+      for (const v of Object.values(o ?? {})) {
+        if (!v || typeof v !== "object") continue;
+        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
+      }
+    }
+    check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
+
+    // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
+    const indegree = {};
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.Node") {
+        check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
+        const info = o._prefab && objs[o._prefab.__id__];
+        check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root && !!info.asset);
+        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+      } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
+        check(`组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
+        const info = o.__prefab && objs[o.__prefab.__id__];
+        check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+      }
+    }
+    for (const [idx, o] of objs.entries()) {
+      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
+      }
+    }
+
+    // 形态：壳内本体有 editor_preview（且必须是第一子节点，压在最底层）；悬停条没有
+    const rootChildren = childrenOf(root);
+    if (key === "hoverTip") {
+      check("悬停条不该有 editor_preview（面板自己画，再 mock 会叠两层）", !byName("editor_preview"));
+      check("根上挂 VectorPlate（面板本体）", !!compOf(root, TYPES.vectorPlate));
+      const layout = compOf(root, "cc.Layout");
+      check("根是纵向 Layout", !!layout && layout._layoutType === 2);
+      check("根按内容自适应高度（CONTAINER）", layout?._resizeMode === 1);
+      check("内边距 = configs.padding", layout?._paddingTop === hoverTip.padding && layout?._paddingLeft === hoverTip.padding, `${layout?._paddingTop}/${layout?._paddingLeft}`);
+      check("行距 = configs.rowSpacing", layout?._spacingY === hoverTip.rowSpacing, `${layout?._spacingY}`);
+      const rootSize = sizeOf(root);
+      check("根尺寸 = configs.size（Layout 首帧前的占位）", rootSize?.width === hoverTip.width && rootSize?.height === hoverTip.height, `${rootSize?.width}×${rootSize?.height}`);
+    } else {
+      check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
+      // 外壳示意里的底板是一块子节点（VectorPlate 载体），不是 editor_preview 本身
+      const preview = byName(group.nodes.editorPreview);
+      check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), TYPES.vectorPlate));
+      check("外壳示意底板铺满弹窗", (() => {
+        const plate = sizeOf(byName("preview_plate"));
+        const rootSize = sizeOf(root);
+        return !!plate && !!rootSize && plate.width === rootSize.width && plate.height === rootSize.height;
+      })());
+      for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
+        check(`外壳示意含 ${sub}`, !!byName(sub));
+      }
+      check("外壳示意里的标题金线用 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_title_rule"), TYPES.fillRect));
+    }
+
+    // 契约节点全部在位
+    for (const [field, nodeName] of Object.entries(group.nodes)) {
+      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+    }
+
+    if (key === "settings") {
+      const rootSize = sizeOf(root);
+      check("根尺寸 = settingsDialogLayout.size", rootSize?.width === settings.width && rootSize?.height === settings.height, `${rootSize?.width}×${rootSize?.height}`);
+      // 两行是**真实节点**（不是示意）：直属根，且不在 editor_preview 里
+      for (const [rowKey, rowName, rowY] of [
+        ["select", group.nodes.selectRow, settings.selectY],
+        ["logout", group.nodes.logoutRow, settings.logoutY],
+      ]) {
+        const row = byName(rowName);
+        check(`${rowKey} 行直属根（真实内容，不是示意）`, row?._parent?.__id__ === objs.indexOf(root));
+        check(`${rowKey} 行 y = configs.rows.${rowKey}.y`, row?._lpos.y === rowY, `${row?._lpos.y}`);
+        const rowSize = sizeOf(row);
+        check(`${rowKey} 行尺寸 = configs.rows`, rowSize?.width === settings.rowWidth && rowSize?.height === settings.rowHeight, `${rowSize?.width}×${rowSize?.height}`);
+        // 行底板 = GlassPanel（createGlassPlate 的组件载体），且填充色 = 玻璃底、直角
+        const plate = byName(rowKey === "select" ? group.nodes.selectPlate : group.nodes.logoutPlate);
+        const glass = compOf(plate, TYPES.glassPanel);
+        check(`${rowKey} 行底板是 GlassPanel`, !!glass);
+        check(`${rowKey} 行底板直角（旧工厂传 0）`, glass?.radius === 0, `${glass?.radius}`);
+        check(`${rowKey} 行底板填充 = surface.glass`, !!glass && glass.fill.a === 219 && glass.fill.r === 25 && glass.fill.g === 18 && glass.fill.b === 9);
+        // 名称 / 说明：左对齐 + 几何与 configs 一致
+        const nameLabel = compOf(byName(rowKey === "select" ? group.nodes.selectName : group.nodes.logoutName), "cc.Label");
+        const descLabel = compOf(byName(rowKey === "select" ? group.nodes.selectDesc : group.nodes.logoutDesc), "cc.Label");
+        check(`${rowKey} 名称左对齐`, nameLabel?._horizontalAlign === 0);
+        check(`${rowKey} 说明左对齐`, descLabel?._horizontalAlign === 0);
+        const nameNode = byName(rowKey === "select" ? group.nodes.selectName : group.nodes.logoutName);
+        const descNode = byName(rowKey === "select" ? group.nodes.selectDesc : group.nodes.logoutDesc);
+        check(
+          `${rowKey} 名称几何 = configs.rows.name`,
+          nameNode?._lpos.x === settings.nameX && nameNode?._lpos.y === settings.nameOffsetY && sizeOf(nameNode)?.width === settings.nameWidth && sizeOf(nameNode)?.height === settings.nameHeight,
+          `${nameNode?._lpos.x},${nameNode?._lpos.y} ${sizeOf(nameNode)?.width}×${sizeOf(nameNode)?.height}`,
+        );
+        check(
+          `${rowKey} 说明几何 = configs.rows.desc`,
+          descNode?._lpos.x === settings.descX && descNode?._lpos.y === settings.descOffsetY && sizeOf(descNode)?.width === settings.descWidth && sizeOf(descNode)?.height === settings.descHeight,
+          `${descNode?._lpos.x},${descNode?._lpos.y} ${sizeOf(descNode)?.width}×${sizeOf(descNode)?.height}`,
+        );
+        // 行内按钮：ToneButton + 文案子件属于它 + 几何与档位
+        const buttonNode = byName(rowKey === "select" ? group.nodes.selectButton : group.nodes.logoutButton);
+        const tone = compOf(buttonNode, TYPES.toneButton);
+        check(`${rowKey} 按钮是 ToneButton`, !!tone);
+        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, tone?.tone === (rowKey === "select" ? "gold" : "danger"), `${tone?.tone}`);
+        check(`${rowKey} 按钮几何 = configs.rows`, buttonNode?._lpos.x === settings.buttonX && sizeOf(buttonNode)?.width === settings.buttonWidth && sizeOf(buttonNode)?.height === settings.buttonHeight, `${buttonNode?._lpos.x} ${sizeOf(buttonNode)?.width}×${sizeOf(buttonNode)?.height}`);
+        const label = tone?.label && objs[tone.label.__id__];
+        check(`${rowKey} 按钮 label 已绑 Label`, !!label && label.__type__ === "cc.Label");
+        check(`${rowKey} 按钮文字节点属于它`, !!label && label.node.__id__ === objs.indexOf(childrenOf(buttonNode)[0]));
+      }
+    }
+
+    if (key === "teleport") {
+      const rootSize = sizeOf(root);
+      check("根尺寸 = dialogFrame.size（tokens.stage）", rootSize?.width === stage.width && rootSize?.height === stage.height, `${rootSize?.width}×${rootSize?.height}`);
+      // 滚动视口：Mask + ScrollView，且 _content 指向内容容器
+      const scroll = byName(group.nodes.scroll);
+      const viewSize = sizeOf(scroll);
+      check("滚动视口尺寸 = configs.content.size", viewSize?.width === teleport.viewWidth && viewSize?.height === teleport.viewHeight, `${viewSize?.width}×${viewSize?.height}`);
+      check("滚动视口有 Mask（裁剪溢出内容）", compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
+      const scrollView = compOf(scroll, "cc.ScrollView");
+      check("滚动视口有 ScrollView", !!scrollView);
+      check("ScrollView 只纵向滚动", scrollView?.horizontal === false && scrollView?.vertical === true);
+      check("ScrollView 关掉惯性 / 回弹（与旧工厂一致）", scrollView?.inertia === false && scrollView?.elastic === false);
+      const content = byName(group.nodes.content);
+      check("ScrollView._content 指向内容容器", !!scrollView && scrollView._content.__id__ === objs.indexOf(content));
+      check("内容容器是滚动视口的子节点", content?._parent?.__id__ === objs.indexOf(scroll));
+      // 内容容器：顶对齐 + 纵向 Layout CONTAINER + 分组间距
+      const ut = compOf(content, "cc.UITransform");
+      check("内容容器锚点顶对齐（新增分组往下排）", ut?._anchorPoint.y === 1, `${ut?._anchorPoint.y}`);
+      check("内容容器 y = 视口半高（贴顶）", content?._lpos.y === teleport.viewHeight / 2, `${content?._lpos.y}`);
+      const contentLayout = compOf(content, "cc.Layout");
+      check("内容容器是纵向 Layout", !!contentLayout && contentLayout._layoutType === 2);
+      check("内容容器按内容撑高（CONTAINER）", contentLayout?._resizeMode === 1);
+      check("分组间距 = configs.content.groupSpacing", contentLayout?._spacingY === teleport.groupSpacing, `${contentLayout?._spacingY}`);
+      // 模板区：整块 inactive，三份模板在位
+      const templates = byName(group.nodes.templates);
+      check("模板区整块 inactive", templates?._active === false);
+      check("模板区直属根", templates?._parent?.__id__ === objs.indexOf(root));
+      // 网格：GRID 布局 + 顶对齐 + 间距与 configs 一致
+      const grid = byName(group.nodes.grid);
+      const gridLayout = compOf(grid, "cc.Layout");
+      check("网格是 GRID 布局", gridLayout?._layoutType === 3, `${gridLayout?._layoutType}`);
+      check("网格按内容撑高（CONTAINER）", gridLayout?._resizeMode === 1);
+      check("网格间距 = configs.grid", gridLayout?._spacingX === teleport.gridSpacingX && gridLayout?._spacingY === teleport.gridSpacingY, `${gridLayout?._spacingX}/${gridLayout?._spacingY}`);
+      check("网格锚点顶对齐", compOf(grid, "cc.UITransform")?._anchorPoint.y === 1);
+      check("网格宽 = 视口宽", sizeOf(grid)?.width === teleport.viewWidth);
+      // 地图格：宽 = 按钮宽、高 = 按钮高 + 间距 + 等级行；按钮与等级行的相对位置
+      const cellNode = byName(group.nodes.cell);
+      const cellSize = sizeOf(cellNode);
+      check("地图格尺寸 = 按钮 + 等级行（configs 口径）", cellSize?.width === cell.width && cellSize?.height === cell.height, `${cellSize?.width}×${cellSize?.height} / 期望 ${cell.width}×${cell.height}`);
+      const cellButton = byName(group.nodes.button);
+      const cellTone = compOf(cellButton, TYPES.toneButton);
+      check("地图按钮是 ToneButton（常规档）", !!cellTone && cellTone.tone === "normal", `${cellTone?.tone}`);
+      check("地图按钮贴格子顶（多出来的高度全给等级行）", cellButton?._lpos.y === (cell.height - buttonH) / 2, `${cellButton?._lpos.y}`);
+      check("地图按钮尺寸 = uiSize.middleButtonSize", sizeOf(cellButton)?.width === buttonW && sizeOf(cellButton)?.height === buttonH);
+      const levelNode = byName(group.nodes.level);
+      check("等级行贴格子底", levelNode?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${levelNode?._lpos.y}`);
+      check("等级行尺寸 = 按钮宽 × configs.levelHeight", sizeOf(levelNode)?.width === buttonW && sizeOf(levelNode)?.height === teleport.levelHeight);
+      check("等级行是 Label", !!compOf(levelNode, "cc.Label"));
+    }
+
+    if (key === "hoverTip") {
+      // 眉题 + 标题行：眉题是 Label，标题行是横向 Layout（图标 + 加粗标题）
+      check("眉题是 Label", !!compOf(byName(group.nodes.eyebrow), "cc.Label"));
+      const header = byName(group.nodes.header);
+      const headerLayout = compOf(header, "cc.Layout");
+      check("标题行是横向 Layout", !!headerLayout && headerLayout._layoutType === 1, `${headerLayout?._layoutType}`);
+      check("标题行宽 = configs.row.size.width", sizeOf(header)?.width === hoverTip.rowWidth, `${sizeOf(header)?.width}`);
+      const iconNode = byName(group.nodes.icon);
+      check("图标是 Sprite（数据没给图标时隐藏）", !!compOf(iconNode, "cc.Sprite"));
+      check("图标尺寸 = configs.title.iconSize", sizeOf(iconNode)?.width === hoverTip.iconSize && sizeOf(iconNode)?.height === hoverTip.iconSize);
+      const titleLabel = compOf(byName(group.nodes.title), "cc.Label");
+      check("标题是 Label", !!titleLabel);
+      check("标题加粗（旧工厂 isBold = true）", titleLabel?._isBold === true);
+      check("标题宽度让出图标位", sizeOf(byName(group.nodes.title))?.width === hoverTip.rowWidth - hoverTip.iconSize - 8, `${sizeOf(byName(group.nodes.title))?.width}`);
+      // 模板区：整块 inactive + 两份模板的排版口径
+      const templates = byName(group.nodes.templates);
+      check("模板区整块 inactive", templates?._active === false);
+      check("模板区是根的最后一个子节点（克隆出来的行排在标题之后）", rootChildren[rootChildren.length - 1]?._name === group.nodes.templates);
+      const rowNode = byName(group.nodes.row);
+      check("信息行模板尺寸 = configs.row.size", sizeOf(rowNode)?.width === hoverTip.rowWidth && sizeOf(rowNode)?.height === hoverTip.rowHeight, `${sizeOf(rowNode)?.width}×${sizeOf(rowNode)?.height}`);
+      check("信息行模板单行不换行", compOf(rowNode, "cc.Label")?._enableWrapText === false);
+      const descNode = byName(group.nodes.description);
+      const descLabel = compOf(descNode, "cc.Label");
+      check("描述模板换行 + 高度自适应", !!descLabel && descLabel._overflow === 3 && descLabel._enableWrapText === true);
+      check("描述模板行高 = configs.description.lineHeight", descLabel?._lineHeight === hoverTip.lineHeight, `${descLabel?._lineHeight}`);
+      check("描述模板初始高度 0（由内容撑开）", sizeOf(descNode)?.height === 0);
+    }
+
+    // Body 组件：存在、@property 全绑、指向的类型对
+    const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);
+    check(`${group.name} 有 Body 组件`, !!bodyComp);
+    const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
+    check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[f]).join(","));
+    // 引用缺一个就别继续按 id 取对象 —— 一处缺失报一条，不要拿异常把后面的断言全吞掉
+    if (bodyComp && refsComplete) {
+      for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
+      for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
+      for (const f of BUTTON_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton);
+      for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Sprite");
+    }
+
+    // 场景绑定：uuid == meta
+    const fieldOf = key === "settings" ? "settingsDialogPrefab" : key === "teleport" ? "mapTeleportDialogPrefab" : "hoverTipDialogPrefab";
+    const sceneMatch = new RegExp(`"${fieldOf}": \\{\\s*\\n\\s*"__uuid__": "([0-9a-f-]+)"`).exec(gameScene);
+    check(`Game.scene 绑定 ${fieldOf}`, !!sceneMatch, "场景里没绑");
+    if (sceneMatch) check(`场景 uuid == ${group.name}.prefab.meta`, sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
+  }
+
+  //#region B. 接线
+  console.log("\n— B. 接线 —");
+
+  for (const [field, bodyClass] of [
+    ["settingsDialogPrefab", "SettingsDialogBody"],
+    ["mapTeleportDialogPrefab", "MapTeleportBody"],
+    ["hoverTipDialogPrefab", "HoverTipBody"],
+  ]) {
+    check(`Game 有 ${field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}`).test(game));
+    check(`Game start 注入 ${bodyClass}`, new RegExp(`${bodyClass}\\.setPrefab\\(this\\.${field}\\)`).test(game));
+    check(`Game import ${bodyClass}`, new RegExp(`import ${bodyClass} from "\\./components/dialogs/${bodyClass}"`).test(game));
+  }
+
+  const dialogSources = {
+    settings: read("assets/ui/components/dialogs/SettingsDialog.ts"),
+    teleport: read("assets/ui/components/dialogs/MapTeleportDialog.ts"),
+    hoverTip: read("assets/ui/components/dialogs/HoverTipDialog.ts"),
+  };
+  const bodySources = {
+    settings: read("assets/ui/components/dialogs/SettingsDialogBody.ts"),
+    teleport: read("assets/ui/components/dialogs/MapTeleportBody.ts"),
+    hoverTip: read("assets/ui/components/dialogs/HoverTipBody.ts"),
+  };
+  const bodyClassOf = { settings: "SettingsDialogBody", teleport: "MapTeleportBody", hoverTip: "HoverTipBody" };
+  for (const key of ["settings", "teleport", "hoverTip"]) {
+    const src = dialogSources[key];
+    const bodyClass = bodyClassOf[key];
+    // 悬停条门面只调 Body.mount（prefab 的取用与自检都在 Body 里），另两个直接取 prefab
+    const prefabEntry = key === "hoverTip" ? new RegExp(`${bodyClass}\\.mount\\(`) : new RegExp(`${bodyClass}\\.getPrefab\\(\\)`);
+    check(`${key}：取 prefab 走 ${bodyClass}（getPrefab / mount）`, prefabEntry.test(src));
+    // 悬停条把「实例化 + 降级警告」放在 Body 里（门面只管摆位），所以两处源码一起看
+    check(`${key}：实例化 prefab`, /instantiate\(prefab\)/.test(src + bodySources[key]));
+    check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src + bodySources[key]));
+    check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
+    check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
+    check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
+  }
+
+  check("设置保留旧路径 createActionRow", /private createActionRow\(/.test(dialogSources.settings));
+  check("设置的按钮走 ToneButton.onTap（prefab 按钮的点击入口）", (dialogSources.settings.match(/\.onTap\(/g) ?? []).length >= 2);
+  check("传送官保留旧路径 mountLegacy", /private mountLegacy\(dialog: Node\): void/.test(dialogSources.teleport));
+  check("传送官两条路径共用一段填充循环", /private fillContent\(content: Node, parts: MapContentParts\): void/.test(dialogSources.teleport));
+  check("传送官 prefab 路径按模板克隆", /view\.createGroupTitle\(|view\.createGrid\(|view\.createCell\(/.test(dialogSources.teleport));
+  check("传送官地图格按契约名字取按钮与等级行", /getChildByName\(mapTeleportDialogPrefab\.nodes\.button\)/.test(bodySources.teleport) && /getChildByName\(mapTeleportDialogPrefab\.nodes\.level\)/.test(bodySources.teleport));
+  check("传送官克隆体置显形（模板是 inactive）", /node\.active = true/.test(bodySources.teleport));
+  check("传送官滚动区在 onLoad 拦穿透（旧工厂 createScrollView 同款）", /blockClickThrough\(this\.scroll\)/.test(bodySources.teleport));
+  check("悬停条是门面：持有 node 而不是继承 Node", /export default class HoverTipDialog \{/.test(dialogSources.hoverTip) && /public readonly node: Node/.test(dialogSources.hoverTip));
+  check("悬停条保留旧路径 buildLegacy", /private buildLegacy\(data: HoverTipData\)/.test(dialogSources.hoverTip));
+  check("悬停条门面自己判有效 / 销毁（不是 Node）", /isValidNode\(\): boolean/.test(dialogSources.hoverTip) && /destroy\(\): void/.test(dialogSources.hoverTip));
+  check("悬停条按模板克隆信息行与描述", /cloneLabel\(this\.rowTemplate/.test(bodySources.hoverTip) && /cloneLabel\(this\.descriptionTemplate/.test(bodySources.hoverTip));
+  check("悬停条 prefab 实例化后自检（缺件退回手拼）", /public static mount\(data: HoverTipData\): HoverTipMount \| null/.test(bodySources.hoverTip));
+  check("悬停条的缺件警告只打一次（悬停是高频路径）", /private static warnMissing\(/.test(bodySources.hoverTip) && /warnedMissing/.test(bodySources.hoverTip));
+
+  const hoverTipManager = read("assets/ui/core/HoverTipManager.ts");
+  check("HoverTipManager 往 UI 层加的是门面的 node", /addToUILayer\(dialog\.node\)/.test(hoverTipManager));
+  check("HoverTipManager 拦穿透也拿 node", /markClickThrough\(dialog\.node\)/.test(hoverTipManager));
+  check("ToneButton 提供 onTap（prefab 按钮的点击入口）", /public onTap\(handler: \(\) => void, target\?: unknown\): void/.test(toneButtonSrc));
+
+  // editor_preview 必须运行时隐藏（否则与 DialogFrame 的真外壳叠两层）
+  for (const key of ["settings", "teleport"]) {
+    check(`${key}：Body.onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+  }
+  check("悬停条 Body 不隐藏任何预览块（它没有）", !/editorPreview/.test(bodySources.hoverTip));
+
+  //#endregion
+
+  //#region C. 反证
+  console.log("\n— C. 反证 —");
+
+  const settingsObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SettingsDialog.prefab"));
+  const hoverTipObjs = JSON.parse(read("assets/ui/prefabs/dialogs/HoverTipDialog.prefab"));
+  check("反证：不存在的节点名拿不到", !settingsObjs.some((o) => o.__type__ === "cc.Node" && o._name === "不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !settingsObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：悬停条确实没有 editor_preview（不是被 byName 放过）", !hoverTipObjs.some((o) => o.__type__ === "cc.Node" && o._name === "editor_preview"));
+  check("反证：契约键写错拿不到", !("nonexistent" in contracts.settings.nodes) && !("nonexistent" in contracts.teleport.nodes));
+  check(
+    "反证：错 uuid 的 meta 与场景对不上",
+    "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/MapTeleportDialog.prefab.meta")).uuid,
+  );
+
+  //#endregion
+
+  if (failures === 0) {
+    console.log("\nPASS：三个壳内本体弹窗的 prefab（结构 / 接线 / 反证）全部通过。");
+  } else {
+    console.log(`\n失败 ${failures} 条`);
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\n测试执行失败：${error.message}`);
+  process.exitCode = 1;
+}

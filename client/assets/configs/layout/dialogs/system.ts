@@ -41,6 +41,32 @@ export const settingsDialogLayout = {
   },
 };
 
+/**
+ * 设置弹窗 prefab 的运行时契约（#1582 批 2b）
+ *
+ * 结构在 `ui/prefabs/dialogs/SettingsDialog.prefab`（`SettingsDialogBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**——单测按它解析 prefab，不手抄节点名；改层级/重命名要同步这里。
+ */
+export const settingsDialogPrefab = {
+  name: "SettingsDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳示意（运行时 Body.onLoad 整块隐藏） */
+    editorPreview: "editor_preview",
+    /** 「选择角色」行（行容器 / 玻璃底板 / 名称 / 说明 / 行内按钮） */
+    selectRow: "settings_select_row",
+    selectPlate: "settings_select_row_plate",
+    selectName: "settings_select_name",
+    selectDesc: "settings_select_desc",
+    selectButton: "settings_select_button",
+    /** 「退出登录」行（同上五件） */
+    logoutRow: "settings_logout_row",
+    logoutPlate: "settings_logout_row_plate",
+    logoutName: "settings_logout_name",
+    logoutDesc: "settings_logout_desc",
+    logoutButton: "settings_logout_button",
+  },
+};
+
 //#endregion
 
 //#region 死亡弹窗（全屏遮罩）

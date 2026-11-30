@@ -427,14 +427,15 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
-## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578）
+## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582）
 
-先判断这个弹窗属于**哪种形状**，两种形状的规则不一样：
+先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
 
-| 形状 | 例子 | 界面在哪 |
-|---|---|---|
-| **壳内本体**（外壳由 `DialogFrame` 提供） | `MapPreviewDialog` / `RoleInfoDialog` / `WorldMapDialog` | 本体 prefab 只装内容层，壳不在里面 |
-| **整块弹窗**（不走 `DialogFrame`，面板自己画） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** |
+| 形状 | 例子 | 界面在哪 | `editor_preview` |
+|---|---|---|---|
+| **壳内本体**（外壳由 `DialogFrame` 提供） | `MapPreviewDialog` / `RoleInfoDialog` / `WorldMapDialog` / `SettingsDialog` / `MapTeleportDialog` | 本体 prefab 只装内容层，壳不在里面 | 要（只 mock 外壳） |
+| **整块弹窗**（不走 `DialogFrame`，面板自己画，盖全屏） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** | **不要** |
+| **自绘浮层**（面板自己画，但不盖全屏、位置随锚点） | `HoverTipDialog` | 面板 + 内容全在 prefab，根挂 `VectorPlate` + `Layout` | **不要** |
 
 壳内本体用的三层分工（**别把壳复制第二份**）：
 
@@ -456,8 +457,11 @@ close() {
   它必须是根的**第一个子节点**（#1494 编辑器会把第一个子节点改名成 prefab 名；#1517 预览块盖住真内容），
   里面放真 `VectorPlate` 底板 + 标题 / 眉题 / 关闭键 / 短金线 / 页脚 + 示意内容；`onLoad` 里
   `editorPreview.active = false`。
-  **整块弹窗不要 `editor_preview`**：真界面已经在 prefab 里，再加一块示意就是两层叠着；
-  这种 prefab 的第一个子节点是**全屏遮罩**（尺寸 = `designResolution`）。
+  **整块弹窗 / 自绘浮层不要 `editor_preview`**：真界面已经在 prefab 里，再加一块示意就是两层叠着；
+  整块弹窗的第一个子节点是**全屏遮罩**（尺寸 = `designResolution`）。
+  #1582 起壳内本体的预览块**只 mock 外壳**（底板 / 标题 / 眉题 / 关闭键 / 标题金线，用
+  `prefab-builder.cjs` 的 `shellPreview()`），真实内容就是根下的实体节点 —— 静态内容不需要再 mock
+  第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）。默认值取 `T` token。
@@ -468,22 +472,33 @@ close() {
   `zone_card_city` / `zone_card`、公告提醒的 `announcement_notice_item`）：运行时
   `instantiate(template)` + 填文案 + `active = true`。条目里的段落 Label 用
   `overflow: RESIZE_HEIGHT` + `enableWrapText`，外层 `cc.Layout` 纵向 `CONTAINER` 自动撑高。
-- 滚动区（`Mask` + `ScrollView` + 内容容器）**不进 prefab**：prefab 只给一个槽位节点，
-  运行时 `UiHelper.createScrollView` 建进去（尺寸取槽位的 `UITransform`）。
+- 滚动区（`Mask` + `ScrollView` + 内容容器）**可以进 prefab**（#1582 大陆传送官）：用
+  `prefab-builder.cjs` 的 `scrollView(nodeId, contentId)`，字段照 `library/**` 里引擎实际落盘的
+  样本写（`_content` / `_horizontalScrollBar` / `_verticalScrollBar` + 行为开关），**别按 `.d.ts` 猜**。
+  `blockClickThrough` 放 Body 的 `onLoad`（prefab 里放不了代码，漏了区内点击会穿透到世界）。
 - prefab 里刻意隐藏的静态件（比如编辑器里与示意内容重叠的「你在」条）：prefab 存 inactive，
   运行时 `onLoad` 显形，并在注释里写清为什么。
 - 弹窗 `mount()` / `create()` 里 `instantiate` + `getComponent` + `isComplete`，
   失败 `console.warn`（前缀 `[xxx]`）后走 `buildLegacy` / `createLegacy`。
+- **`class Xxx extends Node` 的弹窗要改门面**再 prefab 化（#1582 `HoverTipDialog`）：
+  prefab 实例化出来的是 `Node`，内容挂在它上面的组件里，类继承拿不到那个实例。门面持有
+  `readonly node` + Body 组件，对外保留原来的方法（`placeByAnchor` / `updateDynamicText` /
+  `isValidNode` / `destroy`），调用方把 `addToUILayer(x)` 改成 `addToUILayer(x.node)`。
+  高频路径（悬停 / 拖拽）的缺件警告要做「只报一次」，否则每帧一条冲掉控制台。
 - 生成器：`client/tools/gen-*-prefab.cjs`，公共件在 **`client/tools/lib/prefab-builder.cjs`**
   （`PrefabBuilder` 自动接 `_children` / `_components`，并自带 dangling / 唯一宿主 / 根排第一的自检；
-  新生成器直接 require 它，别再抄一份内联版）。
+  新生成器直接 require 它，别再抄一份内联版）。现成的便利方法：
+  `TOKENS`（令牌镜像，**别在生成器里再抄一遍配色**）/ `shellPreview` / `glassPanel` /
+  `roundRect` / `fillRect` / `vectorPlate` / `toneButton` / `layout`（含 `type: "grid"`）/ `scrollView` /
+  `compIdOf`（**`@property({type: Label})` 要给组件 id，给节点 id 编辑器里显示 Type Error**）。
 - 守点（`client/tools/test-*-prefab.cjs`）：根节点是数组第一个 `cc.Node`、`cc.Prefab.data` 与所有
   `PrefabInfo.root` 指向它、节点 `_prefab` / 组件 `__prefab` 唯一宿主、第一个子节点是
   `editor_preview`（壳内本体）或遮罩（整块弹窗）、契约节点名（configs 里的 `xxxPrefab.nodes`
   是单一真相）、组件 @property 全绑、场景 uuid == meta。**不锁颜色 / 字号 / 坐标精确值**（外观归 prefab）。
 
 已完成：`NpcDialog` / `MapPreviewDialog` / `RoleInfoDialog` / `WardrobeFrame` / `LeaderboardFrame`+
-`LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog`。
+`LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
+`SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog`。
 其余弹窗的分批清单见 issue #1573。
 
 ## 七、沙箱单测（不启动 Cocos 也能测请求层）
