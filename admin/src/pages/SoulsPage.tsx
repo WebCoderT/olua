@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatTime, PERMISSION, soulAnimation, soulsApi } from "../api";
+import { formatTime, PERMISSION, refreshGameData, soulsApi } from "../api";
 import type { PageResult, Soul } from "../api";
 import { EntityCard } from "../components/EntityCard";
 import { GameConfigDialog } from "../components/GameConfigDialog";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
 import type { GameConfigFormValue } from "../components/GameConfigDialog";
 import { GameGrowthListDialog } from "../components/GameGrowthListDialog";
@@ -21,9 +22,9 @@ function attributeSummary(item: Soul): string {
 /**
  * 战魂配置管理
  *
- * 与称号页同构：等级（阶）序列固定（1..37，客户端配置 seed 落库），只有编辑、
- * 没有新建 / 删除；写操作要 `gameConfig:write`。战魂没有获得渠道概念
- * （获取走玩法），所以比称号页少一列与一个下拉。
+ * 与称号页同构：可新建 / 编辑 / 删除（#1643 起阶数由运营手填，不再是固定序列），
+ * 写操作要 `gameConfig:write`。战魂没有获得渠道概念（逐阶购买，渠道语义就是升级本身），
+ * 所以比称号页少一列与一个下拉；新建的行一律追加到成长列表尾。
  *
  * 成长列表（升级链：拖动排序 + 行内改消耗）以弹窗形式打开（#239），不在页面上常驻；
  * 升级消耗只在成长列表里显示和修改（#234 口径）。
@@ -37,8 +38,11 @@ export function SoulsPage() {
   const [data, setData] = useState<PageResult<Soul> | null>(null);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Soul | null>(null);
+  const [dialogMode, setDialogMode] = useState<"create" | "edit">("edit");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [growthOpen, setGrowthOpen] = useState(false);
+  const [deleting, setDeleting] = useState<Soul | null>(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -66,25 +70,63 @@ export function SoulsPage() {
     setPage(1);
   };
 
+  /**
+   * 弹窗提交：新建走 `POST`（等级号手填），编辑走 `PATCH`（部分更新，价格原样带回）
+   *
+   * 新建时**不带 `bindGold`**：弹窗没有价格输入，消耗从 0 起，之后在成长列表里改
+   * （#234 口径：价格唯一修改口是成长列表）。
+   */
   const submitDialog = async (value: GameConfigFormValue): Promise<boolean> => {
-    if (!editing) return false;
     try {
-      await soulsApi.update(String(editing.level), {
-        label: value.label,
-        description: value.description,
-        animation: value.animation,
-        animationFrameRate: value.animationFrameRate,
-        // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#234）
-        bindGold: editing.bindGold,
-        attributes: value.attributes,
-      });
-      toastSuccess(`战魂「${value.label}」已更新`);
+      if (dialogMode === "create") {
+        await soulsApi.create({
+          level: value.level,
+          label: value.label,
+          description: value.description,
+          animation: value.animation,
+          animationFrameRate: value.animationFrameRate,
+          attributes: value.attributes,
+        });
+        toastSuccess(`战魂 ${value.level} 阶「${value.label}」已新建（已追加到成长列表尾）`);
+      } else {
+        if (!editing) return false;
+        await soulsApi.update(String(editing.level), {
+          label: value.label,
+          description: value.description,
+          animation: value.animation,
+          animationFrameRate: value.animationFrameRate,
+          // 弹窗没有价格输入：原样带回当前值，价格唯一修改口在成长列表（#234）
+          bindGold: editing.bindGold,
+          attributes: value.attributes,
+        });
+        toastSuccess(`战魂「${value.label}」已更新`);
+      }
       setDialogOpen(false);
       setEditing(null);
       await load();
+      // 角色详情页的档位阶梯读的是这份快照（等级号是手填的，新阶不重拉就够不着）
+      void refreshGameData();
       return true;
     } catch {
       return false;
+    }
+  };
+
+  /** 删除一阶：只删配置行，不碰玩家存档（服务端口径） */
+  const confirmDelete = async () => {
+    if (!deleting) return;
+    setDeleteLoading(true);
+    try {
+      await soulsApi.remove(String(deleting.level));
+      toastSuccess(`战魂「${deleting.label}」已删除`);
+      setDeleting(null);
+      await load();
+      // 删掉的阶要从档位阶梯里消失（否则角色详情页还能选到一个不存在的阶）
+      void refreshGameData();
+    } catch {
+      /* 错误已由请求层统一提示 */
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -92,11 +134,21 @@ export function SoulsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="战魂配置"
-        description={<>阶数序列固定（1..37），只可编辑、不可新增 / 删除；属性加成随阶递增。
+        description={<>阶数由运营维护：可新建 / 删除，新建的阶一律进成长列表尾。属性加成随阶递增；
             升级消耗在「战魂成长列表」弹窗里显示和修改。</>}
         actions={<>
           <Button variant="outline" onClick={() => setGrowthOpen(true)}>
             战魂成长列表
+          </Button>
+          <Button
+            disabled={!canWrite}
+            onClick={() => {
+              setEditing(null);
+              setDialogMode("create");
+              setDialogOpen(true);
+            }}
+          >
+            新建战魂
           </Button>
         </>}
       />
@@ -137,7 +189,7 @@ export function SoulsPage() {
           {data?.list.map((item) => (
             <EntityCard
               key={item.level}
-              preview={<FrameAnimation atlas={soulAnimation(item.level)} alt={item.label} size={64} />}
+              preview={<FrameAnimation atlas={item.animation} alt={item.label} size={64} />}
               title={item.label}
               subtitle={`阶 ${item.level}`}
               details={[
@@ -146,17 +198,28 @@ export function SoulsPage() {
               ]}
               footer={formatTime(item.updatedAt)}
               actions={
-                <Button
-                  variant="outline"
-                  className="px-2.5 py-1 text-xs"
-                  disabled={!canWrite}
-                  onClick={() => {
-                    setEditing(item);
-                    setDialogOpen(true);
-                  }}
-                >
-                  编辑
-                </Button>
+                <>
+                  <Button
+                    variant="outline"
+                    className="px-2.5 py-1 text-xs"
+                    disabled={!canWrite}
+                    onClick={() => {
+                      setEditing(item);
+                      setDialogMode("edit");
+                      setDialogOpen(true);
+                    }}
+                  >
+                    编辑
+                  </Button>
+                  <Button
+                    variant="danger"
+                    className="px-2.5 py-1 text-xs"
+                    disabled={!canWrite}
+                    onClick={() => setDeleting(item)}
+                  >
+                    删除
+                  </Button>
+                </>
               }
             />
           ))}
@@ -169,6 +232,7 @@ export function SoulsPage() {
 
       <GameConfigDialog
         kind="soul"
+        mode={dialogMode}
         open={dialogOpen}
         initial={editing}
         onCancel={() => {
@@ -179,6 +243,23 @@ export function SoulsPage() {
       />
 
       <GameGrowthListDialog kind="soul" open={growthOpen} canWrite={canWrite} onClose={() => setGrowthOpen(false)} />
+
+      <ConfirmDialog
+        open={deleting !== null}
+        title={deleting ? `删除战魂「${deleting.label}」？` : "删除战魂？"}
+        description={
+          deleting
+            ? `会删掉 ${deleting.level} 阶这一行配置，成长列表随之少一阶。已经升到这一阶的玩家会停在空档：` +
+              "属性按查不到跳过（没有这份加成），续升会被拒 —— 先到角色详情页把档位改到相邻阶，再删。"
+            : undefined
+        }
+        confirmText="确认删除"
+        loading={deleteLoading}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => {
+          if (!deleteLoading) setDeleting(null);
+        }}
+      />
     </div>
   );
 }

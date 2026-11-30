@@ -35,7 +35,7 @@ import {
   itemIds,
   itemText,
   itemType,
-  levelCount,
+  growthLevels,
   levelScrollIcon,
   levelScrollRange,
   levelScrollText,
@@ -520,7 +520,8 @@ export function appearanceOptions(kind: AppearanceKind, items: AppearanceItem[])
 
 export function levelOptions(kind: LevelKind): EntityOption[] {
   const options: EntityOption[] = [];
-  for (let level = 1; level <= levelCount(kind); level += 1) {
+  // #1643 起称号 / 战魂的等级号是手填的（可能 1、2、3、40），只能按真实存在的档位列
+  for (const level of growthLevels(kind)) {
     const label = levelLabel(kind, level);
     const note = levelNote(kind, level);
     options.push({

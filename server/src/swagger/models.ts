@@ -70,13 +70,15 @@ import {
 import {
   ConfigAttributeRangeDto,
   ConfigAttributesDto,
+  CreateTitleDto,
   TitleDto,
   TitlePageDto,
   TitleQueryDto,
   UpdateTitleDto,
   UpgradeOrderDto,
 } from "../modules/game-config/dto/title.dto";
-import { SoulDto, SoulPageDto, SoulQueryDto, UpdateSoulDto } from "../modules/game-config/dto/soul.dto";
+import { CreateSoulDto, SoulDto, SoulPageDto, SoulQueryDto, UpdateSoulDto } from "../modules/game-config/dto/soul.dto";
+import { GrowthAnimationsDto } from "../modules/game-config/dto/growth-animation.dto";
 import { RankDto, RankPageDto, RankQueryDto, UpdateRankDto } from "../modules/game-config/dto/rank.dto";
 import { CreateEquipmentDto, CreateEquipmentResultDto, EquipmentDto, EquipmentPageDto, EquipmentQueryDto, EquipmentSlotSummaryDto, EquipmentVariantDto, EquipmentVariantPageDto, EquipmentVariantQueryDto, EquipmentVariantRebuildResultDto, RemoveEquipmentResultDto, UpdateEquipmentDto, UpdateEquipmentVariantDto } from "../modules/game-config/dto/equipment.dto";
 import { AppearanceAssignmentDto, AppearanceEffectDto, AppearanceItemDto, AppearanceResourceScanDto, CustomAppearanceDto, EquipmentBackgroundDto, EquipmentBorderDto, UpdateEquipmentBackgroundDto, UpdateEquipmentBorderDto } from "../modules/game-config/dto/equipment-appearance.dto";
@@ -419,12 +421,15 @@ export const SWAGGER_MODELS = [
   TitleDto,
   TitlePageDto,
   TitleQueryDto,
+  CreateTitleDto,
   UpdateTitleDto,
   UpgradeOrderDto,
   SoulDto,
   SoulPageDto,
   SoulQueryDto,
+  CreateSoulDto,
   UpdateSoulDto,
+  GrowthAnimationsDto,
   ConfigAttributesDto,
   ConfigAttributeRangeDto,
   // 养成配置（成长曲线 #256）

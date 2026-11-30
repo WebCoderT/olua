@@ -19,8 +19,12 @@ export interface TitleListOptions {
 /**
  * 称号配置数据访问
  *
- * **没有 insert / remove 的对外语义**：行只能来自启动 seed（`seedRow`，INSERT OR IGNORE
- * 幂等），后台接口不提供创建与删除 —— 等级序列是固定的，改内容不改行数。
+ * 行有两个来源：#1643 之前只有启动 seed（`seedRow`，INSERT OR IGNORE 幂等），
+ * 之后运营可以在管理端手填等级号**新建**（`insert`）与**删除**（`remove`）。
+ *
+ * 等级号不再是「客户端配置定死的序列」：它是主键，运营想加就加、想删就删；
+ * **升级顺序仍只由 `upgrade_order` 决定**（成长列表拖拽），与等级号大小无关 ——
+ * 新建一行进不进链、排第几，都走 `upgrade_order`，不看 level。
  */
 @Injectable()
 export class TitleRepository {
@@ -61,6 +65,54 @@ export class TitleRepository {
         row.updated_at,
       ],
     );
+  }
+
+  /**
+   * 新建一行（#1643：等级号由运营手填）
+   *
+   * 走普通 `INSERT` 而不是 `INSERT OR IGNORE`：撞主键要**报错**，不能静默跳过 ——
+   * 跳过等于「接口返回 200 但那一行没变成你填的值」。撞车由上层先查一次再给 409
+   * （并发的极端情况落在这里抛 SQLite 约束错，也是失败，不会假成功）。
+   */
+  insert(row: TitleRow): void {
+    this.db.run(
+      `INSERT INTO titles
+        (level, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+         max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
+         taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
+         magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.level,
+        row.label,
+        row.description,
+        row.animation,
+        row.animation_frame_rate,
+        row.bind_gold,
+        row.acquire_channel,
+        row.upgrade_order,
+        row.max_hp,
+        row.hp_recover,
+        row.physical_attack_min,
+        row.physical_attack_max,
+        row.magic_attack_min,
+        row.magic_attack_max,
+        row.taoist_attack_min,
+        row.taoist_attack_max,
+        row.physical_defense_min,
+        row.physical_defense_max,
+        row.magic_defense_min,
+        row.magic_defense_max,
+        row.taoist_defense_min,
+        row.taoist_defense_max,
+        row.updated_at,
+      ],
+    );
+  }
+
+  /** 删除一行（#1643）：只删配置行，不碰玩家存档（与货币物品 / 地图同口径） */
+  remove(level: number): { changes: number } {
+    return this.db.execute("DELETE FROM titles WHERE level = ?", [level]);
   }
 
   update(row: TitleRow): { changes: number } {

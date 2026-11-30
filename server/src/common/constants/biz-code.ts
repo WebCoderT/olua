@@ -357,6 +357,15 @@ export const BizCode = {
    * 世界实例不查（分区运行时投影，配置域跨区读违反区边界守点）—— 见 `removeMonsterAdmin`。
    */
   MONSTER_IN_USE: 50056,
+  /**
+   * 称号等级已被占用（#1643 起可新建，手填等级号撞车）
+   *
+   * 与 `NPC_ID_EXISTS` 同一口径：等级号是主键，撞了只能换一个 —— 不静默覆盖，
+   * 覆盖等于把那一档的名称 / 属性 / 资源一起换掉。
+   */
+  TITLE_LEVEL_EXISTS: 50057,
+  /** 战魂阶数已被占用（#1643 起可新建，手填阶数撞车；与 `TITLE_LEVEL_EXISTS` 同口径） */
+  SOUL_LEVEL_EXISTS: 50058,
   /** 商城商品不在上架清单（#758 起商品 = 运营手动上架的装备变体，清单在 `mall_goods` 表） */
   MALL_GOOD_NOT_FOUND: 50021,
   /** 商城分类不存在（分类由运营自建，id 在 `mall_categories`） */
