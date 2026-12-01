@@ -19,7 +19,7 @@
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, vec3, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -110,19 +110,8 @@ function buildShortcutSetting() {
 
   const root = b.node("SkillShortcutSettingDialog", null, {});
   b.ui(root, W, H);
-  // ⓪ 编辑时可见的完整外壳（#1717）：一枚真的 DialogFrame 嵌套实例，几何 / 标题 / 眉题走 override。
-  // 运行时由 DialogFrame.usePrefabShell() 把这枚实例提升为 dialog 根（不再另建一份壳）——
-  // 编辑器里打开本 prefab 看到的就是运行时那套壳，所见即所得。必须第一个子节点（底板垫在最下）。
-  b.instance(root, {
-    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-    name: "dialog_frame",
-    index: 0,
-    overrides: [
-      { comp: "DialogFrame|cc.UITransform", path: ["_contentSize"], value: { __type__: "cc.Size", width: W, height: H } },
-      { comp: "Title|cc.Label", path: ["_string"], value: "技能快捷键" },
-      { node: "Eyebrow", path: ["_active"], value: false },
-    ],
-  });
+  // ⓪ 编辑时可见的完整外壳（#1717）：一枚真的 DialogFrame 嵌套实例，几何 / 标题 / 眉题走 override
+  addNestedShell(b, root, { width: W, height: H, title: "技能快捷键" });
   // ① 副标题
   const hint = b.text("skill_shortcut_setting_dialog_hint", root, {
     x: 0,
