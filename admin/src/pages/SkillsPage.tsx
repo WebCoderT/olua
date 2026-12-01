@@ -1665,7 +1665,17 @@ export function SkillsPage() {
                       {first ? `${damageBaseLabel(first.baseType)}×${first.baseTypeRate}（共 ${item.damageCoefficients.length} 级）` : "—"}
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
-                      {item.effect ? item.effect.name : <span className="text-ink-6">（无）</span>}
+                      {/* 两栏分开显示（#1752）：只显示动作那栏会让人以为目标那栏没配 */}
+                      {item.effect || item.targetEffect ? (
+                        <span className="space-x-2">
+                          <span>动作：{item.effect ? item.effect.name : "（无）"}</span>
+                          <span className={item.targetEffect ? "" : "text-ink-6"}>
+                            目标：{item.targetEffect ? item.targetEffect.name : "（无）"}
+                          </span>
+                        </span>
+                      ) : (
+                        <span className="text-ink-6">（无）</span>
+                      )}
                     </td>
                     <td className={tdClass}>
                       <Badge tone={item.canAuto ? "jade" : "muted"}>{item.canAuto ? "可自动" : "手动"}</Badge>
