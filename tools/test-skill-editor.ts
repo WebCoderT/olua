@@ -1,0 +1,153 @@
+/**
+ * 技能编辑页的两条呈现纪律 + 旧版单特效下线的回潮守点（#1680）
+ *
+ * 跑法：`node --experimental-strip-types tools/test-skill-editor.ts`（`make admin-test` 会带上）
+ *
+ * 这一份盯的是**删掉的东西会不会被抄回来**。三条都验证过「改坏了就红」，不做纯存在性检查：
+ *
+ * 1. **状态技能没有伤害系数这一块**：隐藏 UI 只是一半，另一半是保存时整份清空 ——
+ *    残留系数会让 `skillMaxLevelOf` 按系数档数封顶（有系数就不看状态档数），
+ *    玩家花技能点升到「状态表允许的等级」之后再点就是 20036「已到顶」。
+ * 2. **旧版单特效整体下线**：`skills` 的六列、DTO 五个字段、客户端的回落分支，
+ *    任何一处漏删都会让「管理端看不见、库里还留着、客户端还在播」重新出现。
+ * 3. **四槽位仍是唯一口径**：别把下线做成「把整块特效区删了」—— 那是另一个方向的错。
+ *
+ * 源码断言按**函数体切片**做（不是整文件正则）：整文件里注释提到旧字段名很常见，
+ * 拿它当判据会得到「注释里写了一句历史就被判红」的假 FAIL，而假 FAIL 会让人学会无视守点。
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+let passed = 0;
+
+function check(condition: boolean, label: string, extra?: unknown): void {
+  if (condition) {
+    passed += 1;
+    return;
+  }
+  console.error(`FAIL：${label}${extra === undefined ? "" : `（实际：${JSON.stringify(extra)}）`}`);
+  process.exit(1);
+}
+
+/** 读仓库里的源文件（源码守点用；路径相对仓库根，与其它 tools/test-*.ts 同口径） */
+function read(relative: string): string {
+  const file = path.join(process.cwd(), relative);
+  assert.ok(fs.existsSync(file), `源文件不存在：${relative}`);
+  return fs.readFileSync(file, "utf8");
+}
+
+/**
+ * 切一段「缩进 2 空格收尾」的类方法体（`\n  }`）
+ *
+ * 不用大括号配对：模板字符串里的 `${...}` 也算花括号，配着配着就串到下一个方法了。
+ * 这里的方法体内部缩进都 ≥ 4 空格，所以第一个 `\n  }` 就是它的结尾。
+ */
+function methodBody(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `找不到 ${marker}`);
+  const end = source.indexOf("\n  }", start);
+  assert.ok(end > start, `${marker} 的方法体没有按 2 空格缩进收尾`);
+  return source.slice(start, end);
+}
+
+/** 切一个 interface 的声明体（开头到顶格收尾的 `}` 之前） */
+function interfaceBody(source: string, name: string): string {
+  const start = source.indexOf(`interface ${name}`);
+  assert.ok(start >= 0, `找不到 interface ${name}`);
+  // interface 的成员缩进 2 空格，顶格 `}` 是它的结尾；内部嵌套的对象类型都更深
+  const end = source.indexOf("\n}", start);
+  assert.ok(end > start, `interface ${name} 没有顶格收尾`);
+  return source.slice(start, end);
+}
+
+//#region 一、状态技能：系数表隐藏 + 保存时清空
+
+const skillsPage = read("admin/src/pages/SkillsPage.tsx");
+
+check(
+  /\{!isStatusSkill \? \(/.test(skillsPage),
+  "伤害系数表被 !isStatusSkill 包住（状态技能的编辑页里不该出现这一步）",
+);
+check(
+  /const isStatusSkill = form\.category === "2";/.test(skillsPage),
+  "判据是分类 = 状态（\"2\"），与行为 status 由校验绑成一一对应",
+);
+check(
+  /damageCoefficients: isStatusSkill\s*\?\s*\[\]/.test(skillsPage),
+  "保存时状态技能整份清空系数（只隐藏 UI 不够：残留系数会把等级上限压在那几档）",
+);
+check(
+  /if \(!isStatusSkill\) \{\s*\n\s*form\.coefficients\.forEach/.test(skillsPage),
+  "系数校验也跳过（否则改分类后会卡在「第 N 级的倍率」这种与本次改动无关的红字上）",
+);
+
+//#endregion
+
+//#region 二、旧版单特效：管理端入口彻底不在
+
+check(!/form\.effectOnSelf/.test(skillsPage), "编辑页不再有「特效播在自己身上」的旧勾选（#1652 的 effect_on_self）");
+check(!/set\("effectOnSelf"/.test(skillsPage), "表单里也没有 effectOnSelf 的 setter");
+check(!/form\.effect\b/.test(skillsPage), "编辑页不再有旧版单特效选择器（form.effect）");
+check(!/SkillEffectPlacement/.test(skillsPage), "SkillEffectPlacement（#1652 的挂点工作台）已整体删除");
+check(!/旧版特效（兼容存量/.test(skillsPage), "「旧版特效」折叠区不再存在（那是给迁移漏了时对照的，列已删）");
+check(/SkillEffectSlots/.test(skillsPage), "四槽位组件仍在 —— 下线旧版不等于把整块特效区删掉");
+
+//#endregion
+
+//#region 三、客户端：EffectManager 只有槽位一条路
+
+const effectManager = read("client/assets/ui/core/EffectManager.ts");
+
+check(!/playLegacy/.test(effectManager), "EffectManager 不再有 playLegacy（旧版单特效的播放实现）");
+check(!/legacyScaleOf/.test(effectManager), "也没有旧版缩放的兜底函数");
+
+const playBody = methodBody(effectManager, "static play(");
+check(/if \(!slots\) return;/.test(playBody), "play：一条槽位都没配就直接返回（不回落旧 effect）");
+check(!/config\.effect\b/.test(playBody), "play：不再读 config.effect");
+
+const playAtBody = methodBody(effectManager, "static playAt(");
+check(
+  /const area = config\.effectSlots\?\.area;/.test(playAtBody) && /if \(!area\) return;/.test(playAtBody),
+  "playAt：没有区域槽位就直接返回（不回落旧 effect）",
+);
+
+const skillType = read("client/assets/types/skill.ts");
+check(!/effectIsOnSelf\??: boolean/.test(skillType), "SkillConfig 不再声明 effectIsOnSelf");
+check(!/effectOffsetX\??: number/.test(skillType), "SkillConfig 不再声明 effectOffsetX / effectOffsetY / effectScale");
+
+const clientConfig = read("client/assets/configs/game-config.ts");
+const skillSeed = interfaceBody(clientConfig, "SkillSeedLike");
+check(!/effectOnSelf/.test(skillSeed), "SkillSeedLike 不再声明 effectOnSelf（旧快照多带的键也不认）");
+check(!/effectOffsetX/.test(skillSeed), "SkillSeedLike 不再声明 effectOffsetX");
+check(!/^\s*effect: string;/m.test(skillSeed), "SkillSeedLike 不再声明 effect（旧特效资源路径）");
+
+//#endregion
+
+//#region 四、服务端：六列下线、迁移删掉、DTO 不再收
+
+const dbSource = read("server/src/database/database.service.ts");
+
+check(!/private migrateSkillEffects\(/.test(dbSource), "旧 effect 的启动迁移已删（列没了，迁移也没意义）");
+check(/this\.dropLegacySkillEffectColumns\(\);/.test(dbSource), "启动时确实调用了删列（只写函数不调用 = 列还在库里）");
+
+const dropBody = methodBody(dbSource, "private dropLegacySkillEffectColumns(");
+for (const column of ["effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated"]) {
+  check(dropBody.includes(`"${column}"`), `删列清单包含 ${column}`);
+}
+check(!/^\s*effect_on_self\s+INTEGER/m.test(dbSource), "建表语句里不再有 effect_on_self 列（新库不该长出它）");
+check(!/^\s*effect_scale\s+REAL/m.test(dbSource.split("CREATE TABLE IF NOT EXISTS statuses")[0]), "skills 建表段不再有 effect_scale");
+
+const dtoSource = read("server/src/modules/game-config/dto/skill.dto.ts");
+check(!/effectOnSelf\??:/.test(dtoSource), "SkillDto / UpdateSkillDto 不再有 effectOnSelf");
+check(!/effectOffsetX\??:/.test(dtoSource), "SkillDto / UpdateSkillDto 不再有 effectOffsetX");
+check(!/effect\?: string;/.test(dtoSource), "UpdateSkillDto 不再接 effect 字符串");
+
+const runtimeCache = read("server/src/common/runtime-config-cache.ts");
+check(!/effect_on_self/.test(runtimeCache), "运行时缓存的 SkillSource 不再读 effect_on_self");
+check(!/^\s*effect: row\.effect,/m.test(runtimeCache), "运行时缓存不再把旧 effect 塞进技能行");
+
+//#endregion
+
+console.log(`技能编辑页守点全部通过（共 ${passed} 条断言）`);

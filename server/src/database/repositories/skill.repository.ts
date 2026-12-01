@@ -31,8 +31,6 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["category", (row) => row.category],
   ["target_type", (row) => row.target_type],
   ["action", (row) => row.action],
-  ["effect", (row) => row.effect],
-  ["effect_on_self", (row) => row.effect_on_self],
   ["cooldown", (row) => row.cooldown],
   ["mp_cost", (row) => row.mp_cost],
   ["distance", (row) => row.distance],
@@ -58,17 +56,13 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   // 释放行为（#1166）：attack / status / dash。漏登记同样「PATCH 200 但库没变」，
   // 而且客户端按它分发释放实现 —— 漏了就是快照里行为永远是老值
   ["behavior", (row) => row.behavior],
-  // 特效挂点（#1652）：漏登记同样是「PATCH 200 但库没变」，客户端读快照还是老位置
-  ["effect_offset_x", (row) => row.effect_offset_x],
-  ["effect_offset_y", (row) => row.effect_offset_y],
-  ["effect_scale", (row) => row.effect_scale],
   // 技能特效槽位（#1656）：漏登记同样是「PATCH 200 但库没变」——
-  // 技能页四个下拉保存后，客户端读快照还是旧特效（状态特效在 statuses.effect，#1670）
+  // 技能页四个下拉保存后，客户端读快照还是旧特效（状态特效在 statuses.effect，#1670）。
+  // 这是技能特效的唯一口径（#1680 起旧版单特效五列已删，不再有回落）
   ["effect_attack_id", (row) => row.effect_attack_id],
   ["effect_skill_id", (row) => row.effect_skill_id],
   ["effect_target_id", (row) => row.effect_target_id],
   ["effect_area_id", (row) => row.effect_area_id],
-  ["effect_migrated", (row) => row.effect_migrated],
   // 按等级冷却（#1674 第二步）：漏登记就是「技能页保存了按等级冷却，闸门还在用单值」
   ["cooldowns", (row) => row.cooldowns],
   ["updated_at", (row) => row.updated_at],

@@ -25,7 +25,6 @@ import {
   SKILL_TARGET_TYPE_VALUES,
 } from "../../../common/constants/game-config";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
-import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import {
   parseCooldownsJson,
   SKILL_COOLDOWN_LIMIT,
@@ -89,22 +88,6 @@ export class SkillDto {
 
   @ApiProperty({ description: "施法动作（客户端动画动作键，如 attack_near；空串 = 不播动作）" })
   action: string;
-
-  @ApiProperty({ description: "技能特效图集路径（空串 = 无特效）" })
-  effect: string;
-
-  @ApiProperty({ description: "特效是否播在自己身上" })
-  @IsBoolean()
-  effectOnSelf: boolean;
-
-  @ApiProperty({ description: "技能特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）" })
-  effectOffsetX: number;
-
-  @ApiProperty({ description: "技能特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）" })
-  effectOffsetY: number;
-
-  @ApiProperty({ description: "技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）" })
-  effectScale: number;
 
   @ApiPropertyOptional({
     description: "攻击槽位引用的特效记录（null = 未配；#1656）",
@@ -241,14 +224,8 @@ export class SkillDto {
     dto.targetType = row.target_type;
     dto.behavior = row.behavior;
     dto.action = row.action;
-    dto.effect = row.effect;
-    dto.effectOnSelf = row.effect_on_self === 1;
-    // 特效挂点（#1652）：存量行是 0 / 0 / 1（DDL 默认值），与改动前逐像素一致
-    dto.effectOffsetX = row.effect_offset_x;
-    dto.effectOffsetY = row.effect_offset_y;
-    dto.effectScale = row.effect_scale;
     // 技能特效槽位（#1656）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
-    // 记录被删 / 没配 → null；客户端在四槽位全空时回落旧 effect（#1652 的兜底）。
+    // 记录被删 / 没配 → null；这是技能特效的**唯一**口径（#1680 起旧版单特效已下线）。
     // 状态特效不在这四个槽位里（#1670）：身上那一层由 `statuses.effect` 下发
     const effectOf = (id: number): SkillEffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
     dto.effectAttack = effectOf(row.effect_attack_id);
@@ -342,50 +319,6 @@ export class UpdateSkillDto {
   @IsString({ message: "动作必须是字符串" })
   @MaxLength(50, { message: "动作键不能超过 50 字" })
   action?: string;
-
-  @ApiPropertyOptional({ description: "技能特效图集路径（≤200 字；空串 = 无特效）", maxLength: 200 })
-  @IsOptional()
-  @IsString({ message: "特效必须是字符串" })
-  @MaxLength(200, { message: "特效路径不能超过 200 字" })
-  effect?: string;
-
-  @ApiPropertyOptional({ description: "特效是否播在自己身上" })
-  @IsOptional()
-  @IsBoolean({ message: "effectOnSelf 必须是布尔值" })
-  effectOnSelf?: boolean;
-
-  @ApiPropertyOptional({
-    description: "技能特效水平偏移（像素，右为正；±2000）",
-    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
-    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: "effectOffsetX 必须是数字" })
-  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  effectOffsetX?: number;
-
-  @ApiPropertyOptional({
-    description: "技能特效垂直偏移（像素，上为正；±2000）",
-    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
-    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: "effectOffsetY 必须是数字" })
-  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  effectOffsetY?: number;
-
-  @ApiPropertyOptional({
-    description: `技能特效等比缩放（${EFFECT_PLACEMENT_LIMITS.scaleMin} ~ ${EFFECT_PLACEMENT_LIMITS.scaleMax}；1 = 原始尺寸）`,
-    minimum: EFFECT_PLACEMENT_LIMITS.scaleMin,
-    maximum: EFFECT_PLACEMENT_LIMITS.scaleMax,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: "effectScale 必须是数字" })
-  @Min(EFFECT_PLACEMENT_LIMITS.scaleMin, { message: `effectScale 不能小于 ${EFFECT_PLACEMENT_LIMITS.scaleMin}` })
-  @Max(EFFECT_PLACEMENT_LIMITS.scaleMax, { message: `effectScale 不能大于 ${EFFECT_PLACEMENT_LIMITS.scaleMax}` })
-  effectScale?: number;
 
   @ApiPropertyOptional({ description: "攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
   @IsOptional()

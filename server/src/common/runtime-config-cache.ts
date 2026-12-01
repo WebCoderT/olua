@@ -118,8 +118,6 @@ export interface SkillSource {
   category: string;
   target_type: string;
   action: string;
-  effect: string;
-  effect_on_self: number;
   cooldown: number;
   mp_cost: number;
   distance: number;
@@ -454,8 +452,6 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       category: row.category,
       targetType: row.target_type,
       action: row.action,
-      effect: row.effect,
-      effectOnSelf: row.effect_on_self === 1,
       cooldown: numberOr(row.cooldown),
       mpCost: numberOr(row.mp_cost),
       distance: numberOr(row.distance),

@@ -1565,13 +1565,6 @@ export interface SkillSeedLike {
   targetType: string;
   /** 客户端动画动作键（如 attack_near） */
   action: string;
-  /** 特效图集路径（空串 = 无） */
-  effect: string;
-  effectOnSelf: boolean;
-  /** 施法瞬间特效的挂点（#1652；旧快照缺这三列时按 0 / 0 / 1 兜底，与改动前一致） */
-  effectOffsetX?: number;
-  effectOffsetY?: number;
-  effectScale?: number;
   cooldown: number;
   /** 按等级的冷却（#1674 第二步；旧快照缺这一项时按空数组兜底 = 全等级用 cooldown） */
   cooldowns?: number[];
@@ -1716,13 +1709,8 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 击退（row.pushDistance）**不在客户端**：#670 起位移由服务端模拟并广播，
     // 客户端连字段都不需要 —— 留着它就等于给本地再开一条推动怪物的路
     canAuto: row.canAuto === true,
-    effect: row.effect || undefined,
-    effectIsOnSelf: row.effectOnSelf === true,
-    // 特效挂点（#1652）：管理端拖出来的偏移 / 缩放。缺省 0 / 0 / 1 = 与改动前逐像素一致
-    effectOffsetX: Number(row.effectOffsetX) || 0,
-    effectOffsetY: Number(row.effectOffsetY) || 0,
-    effectScale: Number(row.effectScale) > 0 ? Number(row.effectScale) : 1,
-    // 四槽位（#1656）：有槽位按槽位演，一条都没有才回落到上面的旧版单特效
+    // 四槽位（#1656）：技能特效的**唯一**口径（#1680 起旧版单特效不再随快照下发，
+    // 客户端也不回落它）；一条都没配 = 这次施法不播特效
     effectSlots: toSkillEffectSlots(row),
     statusId: row.statusId || undefined,
     castLockMs: Number(row.castLockMs) || 0,
@@ -2474,13 +2462,13 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
 
 /**
  * 特效配置
- * 技能特效的资源路径与作用对象见 configs/skill 的 effect / effectIsOnSelf（每个技能各自配置），
- * 这里只放**统一的挂点口径**：特效节点与角色外观节点同一套规则（锚点居中、原始尺寸），
- * 因此特效与角色美术天然对齐，通常不需要偏移；需要整体上下/左右微调时改下面的偏移量。
+ * 技能特效的资源路径、播放形态与 8 方向偏移见「技能特效」表的记录（技能行按四槽位引用，
+ * #1656 / #1680），这里只放**统一的挂点口径**：特效节点与角色外观节点同一套规则
+ * （锚点居中、原始尺寸），因此特效与角色美术天然对齐，通常不需要偏移；
+ * 需要整体上下/左右微调时改下面的偏移量。
  *
- * **单条技能的微调不写在这里**（#1652）：技能行的 `effectOffsetX/Y` 与 `effectScale`
- * 与这里的偏移**叠加**，管理端「特效挂点工作台」拖出来的值落那一份。全局这份只在
- * 「所有技能都要一起挪」时才改。
+ * **单条技能的微调不写在这里**：那是 `skill_effects.offsets` 那八组方向偏移；
+ * 这里的两份只作「贴人 / 贴目标」的全局基准，与记录的偏移**叠加**。
  */
 export const skillEffect = {
   /** 挂在释放者身上时的世界坐标偏移（角色节点锚点在脚底，正数向上/向右） */

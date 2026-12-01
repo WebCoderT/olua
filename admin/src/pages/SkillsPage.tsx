@@ -15,7 +15,6 @@ import {
 } from "../api";
 import type { CreateSkill, DamageCoefficient, PageResult, Skill, SkillEffect, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
-import { EffectPlacementWorkbench, describePlacement, type EffectPlacementValue } from "../components/EffectPlacementWorkbench";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -68,17 +67,11 @@ interface SkillForm {
   /** 释放行为（#1166）：attack 单体攻击 / status 自身状态 / dash 自身突进 */
   behavior: string;
   action: string;
-  effect: string;
-  effectOnSelf: boolean;
-  /** 施法瞬间特效的挂点（#1652）：工作台拖出来的偏移 / 缩放，0 / 0 / 1 = 居中原始尺寸 */
-  effectOffsetX: string;
-  effectOffsetY: string;
-  effectScale: string;
   /**
    * 技能特效槽位（#1656）：四类各引用一条 `skill_effects` 的 id（字符串 "0" = 未配）
    *
-   * 旧 `effect` 那三列仍在表单里（提交时原样带回），但页面只在「旧版特效」折叠区暴露 ——
-   * 存量由启动迁移搬进槽位，新配置一律走这四个下拉。状态技能的身上的特效不在这里
+   * 这是技能特效的**唯一**口径（#1680 起旧版单特效 `effect` / `effect_on_self` +
+   * 行上的偏移缩放已从库到客户端整体下线）。状态技能的身上的特效不在这里
    * （#1670）：那是 `statuses.effect`，在状态页配。
    */
   effectAttackId: string;
@@ -129,11 +122,6 @@ function toForm(item: Skill): SkillForm {
     targetType: item.targetType,
     behavior: item.behavior || "attack",
     action: item.action,
-    effect: item.effect,
-    effectOnSelf: item.effectOnSelf,
-    effectOffsetX: String(item.effectOffsetX ?? 0),
-    effectOffsetY: String(item.effectOffsetY ?? 0),
-    effectScale: String(item.effectScale ?? 1),
     // 槽位（#1656）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
     effectAttackId: String(item.effectAttack?.id ?? 0),
     effectSkillId: String(item.effectSkill?.id ?? 0),
@@ -287,7 +275,6 @@ function SkillEditDialog({
   open,
   initial,
   statusOptions,
-  onStatusSaved,
   onCancel,
   onSubmit,
 }: {
@@ -295,8 +282,6 @@ function SkillEditDialog({
   initial: Skill | null;
   /** 可挂载的状态（来自状态表，**两种归属都列**：怪物技能要挂怪物状态） */
   statusOptions: Status[];
-  /** 在技能弹窗里改完「身上特效挂点」并保存到状态之后，让页面刷新状态清单 */
-  onStatusSaved: () => Promise<void> | void;
   onCancel: () => void;
   onSubmit: (value: UpdateSkill) => Promise<boolean>;
 }) {
@@ -349,6 +334,15 @@ function SkillEditDialog({
     return texts.map((text) => Number(text));
   };
 
+  /**
+   * 分类 = 状态（"2"）：没有伤害系数这一块（#1680）
+   *
+   * 与服务端 `assertSkillConsistency` 的判据同一个：状态技能的收益写在
+   * `statuses.levels` 里，`damage_coefficients` 对它没有意义 —— 留着反而是坑，
+   * `skillMaxLevelOf` 见到非空系数就按系数档数封顶，状态技能会被压得升不上去。
+   */
+  const isStatusSkill = form.category === "2";
+
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("技能名不能为空");
@@ -365,26 +359,27 @@ function SkillEditDialog({
     checkNumber(form.defIgnore, { name: "无视防御比例", min: 0, max: 1 }),
     checkNumber(form.secondHitRatio, { name: "两段连击系数", min: 0, max: 2 }),
     checkNumber(form.pullDistance, { name: "拉人距离", min: 0, max: 2_000, int: true }),
-    // 特效挂点（#1652）：与服务端 EFFECT_PLACEMENT_LIMITS 同口径，先在这里拦
-    checkNumber(form.effectOffsetX, { name: "特效水平偏移", min: -2_000, max: 2_000 }),
-    checkNumber(form.effectOffsetY, { name: "特效垂直偏移", min: -2_000, max: 2_000 }),
-    checkNumber(form.effectScale, { name: "特效缩放", min: 0.1, max: 10 }),
   ];
   for (const message of numberChecks) {
     if (message) problems.push(message);
   }
-  if (form.category === "2" && !form.statusId) problems.push("状态型技能必须指定要挂载的状态");
-  if (form.category !== "2" && form.coefficients.length === 0) problems.push("主动 / 回复类技能至少要有一条伤害系数");
+  if (isStatusSkill && !form.statusId) problems.push("状态型技能必须指定要挂载的状态");
+  if (!isStatusSkill && form.coefficients.length === 0) problems.push("主动 / 回复类技能至少要有一条伤害系数");
   // 行为与分类 / 目标类型的联动（#1166；与服务端 assertSkillConsistency 同口径，
   // 这里做即时提示，权威拒绝在服务端 40000）
   if (form.behavior === "status" && form.category !== "2") problems.push("行为是「自身状态」的技能，分类必须是状态");
   if (form.behavior !== "status" && form.category === "2") problems.push("状态型技能（分类 2）的行为必须是「自身状态」");
   if (form.behavior === "dash" && form.targetType !== "0") problems.push("行为是「自身突进」的技能，目标类型必须是区域（服务端按它走「不查目标」的分流）");
-  form.coefficients.forEach((entry, index) => {
-    if (!entry.baseType) problems.push(`第 ${index + 1} 级的收益基数没选`);
-    const message = checkNumber(String(entry.baseTypeRate), { name: `第 ${index + 1} 级的倍率`, min: 0, max: 100 });
-    if (message) problems.push(message);
-  });
+  // 伤害系数只属于伤害技能（#1680）：状态技能没有这一块，提交时会被统一清空，
+  // 所以**不校验**它的残留档位 —— 否则运营把一条技能从主动改成状态后，
+  // 会卡在「第 3 级的倍率必须是数字」这种跟自己刚做的改动无关的红字上。
+  if (!isStatusSkill) {
+    form.coefficients.forEach((entry, index) => {
+      if (!entry.baseType) problems.push(`第 ${index + 1} 级的收益基数没选`);
+      const message = checkNumber(String(entry.baseTypeRate), { name: `第 ${index + 1} 级的倍率`, min: 0, max: 100 });
+      if (message) problems.push(message);
+    });
+  }
   // 按等级冷却（#1674）：尾部空行提交时裁掉（点多了「加一级」不算错），
   // 但**中间**留空必须拦 —— 数组按下标取档，剔掉中间那格会让后面整体前移，运营以为自己配了 4 档其实只存了 3 档
   if (form.cooldowns.length > SKILL_COOLDOWN_MAX_LEVELS) {
@@ -413,12 +408,8 @@ function SkillEditDialog({
       targetType: form.targetType as UpdateSkill["targetType"],
       behavior: form.behavior as UpdateSkill["behavior"],
       action: form.action.trim(),
-      effect: form.effect.trim(),
-      effectOnSelf: form.effectOnSelf,
-      effectOffsetX: Number(form.effectOffsetX) || 0,
-      effectOffsetY: Number(form.effectOffsetY) || 0,
-      effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
-      // 技能特效槽位（#1656）：0 = 取消配置；类别不匹配由服务端 400 拦
+      // 技能特效槽位（#1656）：0 = 取消配置；类别不匹配由服务端 400 拦。
+      // 旧版单特效（#1680）已整体下线，这里不再带 effect / effectOnSelf / 挂点三项
       effectAttackId: Number(form.effectAttackId) || 0,
       effectSkillId: Number(form.effectSkillId) || 0,
       effectTargetId: Number(form.effectTargetId) || 0,
@@ -441,7 +432,11 @@ function SkillEditDialog({
       secondHitRatio: Number(form.secondHitRatio),
       pullDistance: Number(form.pullDistance),
       description: form.description.trim(),
-      damageCoefficients: form.coefficients.map((entry) => ({ baseType: entry.baseType, baseTypeRate: entry.baseTypeRate })),
+      // 状态技能**整份清空**（#1680）：残留系数会让 skillMaxLevelOf 按系数档数封顶，
+      // 状态技能就再也升不上去了 —— 隐藏 UI 还不够，必须把库里的值一起抹掉
+      damageCoefficients: isStatusSkill
+        ? []
+        : form.coefficients.map((entry) => ({ baseType: entry.baseType, baseTypeRate: entry.baseTypeRate })),
     });
     setSubmitting(false);
   };
@@ -562,33 +557,6 @@ function SkillEditDialog({
         }}
         onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
       />
-      {/*
-        旧版单特效（#1652）：列还在库里，客户端在四槽位全空时回落到它。
-        存量已由启动迁移搬进槽位，这里折叠起来只给「迁移漏了 / 要对照老配置」时看。
-      */}
-      <details className="rounded-xl border border-line bg-surface-0/30 p-4">
-        <summary className="cursor-pointer text-xs font-medium text-ink-4">旧版特效（兼容存量，新配置请用上面的四个槽位）</summary>
-        <div className="mt-3 flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <IconField
-              label="旧版技能特效"
-              hint="#1656 之前的单特效字段；客户端在四个槽位全空时才回落它"
-              mode="atlas"
-              rootDir="effect/skill"
-              placeholder="effect/skill/1001"
-              value={form.effect}
-              onChange={(path) => set("effect", path)}
-            />
-            <Field label="旧版特效挂载位置">
-              <label className="mt-2 flex items-center gap-2 text-xs text-ink-3">
-                <input type="checkbox" checked={form.effectOnSelf} onChange={(event) => set("effectOnSelf", event.target.checked)} />
-                特效播在自己身上
-              </label>
-            </Field>
-          </div>
-          <SkillEffectPlacement form={form} setForm={setForm} statusOptions={statusOptions} onStatusSaved={onStatusSaved} />
-        </div>
-      </details>
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
@@ -679,10 +647,6 @@ function SkillEditDialog({
               要求有合法目标
             </label>
             <label className="flex items-center gap-2 text-xs text-ink-3">
-              <input type="checkbox" checked={form.effectOnSelf} onChange={(event) => set("effectOnSelf", event.target.checked)} />
-              特效播在自己身上
-            </label>
-            <label className="flex items-center gap-2 text-xs text-ink-3">
               <input type="checkbox" checked={form.canAuto} onChange={(event) => set("canAuto", event.target.checked)} />
               可被自动战斗释放
             </label>
@@ -740,177 +704,69 @@ function SkillEditDialog({
           ))}
         </div>
       </div>
-      <div>
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-xs font-medium text-ink-4">伤害系数（下标 = 技能等级 - 1，整份替换）</span>
-          <Button
-            variant="outline"
-            className="px-2.5 py-1 text-xs"
-            disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
-            onClick={() => set("coefficients", [...form.coefficients, { baseType: "physicalAttack", baseTypeRate: 1 }])}
-          >
-            加一级
-          </Button>
-        </div>
-        <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
-          {form.coefficients.length === 0 ? (
-            <p className="text-xs text-ink-5">没有配置倍率：状态型技能可以为空，主动 / 回复类技能至少一条。</p>
-          ) : null}
-          {form.coefficients.map((entry, index) => (
-            <div key={index} className="flex items-center gap-2">
-              <span className="w-12 shrink-0 text-xs text-ink-5">Lv.{index + 1}</span>
-              <div className="w-32">
-                <Select
-                  value={entry.baseType}
-                  onChange={(event) => setCoefficient(index, { baseType: event.target.value })}
+      {!isStatusSkill ? (
+        <div>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-xs font-medium text-ink-4">伤害系数（下标 = 技能等级 - 1，整份替换）</span>
+            <Button
+              variant="outline"
+              className="px-2.5 py-1 text-xs"
+              disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
+              onClick={() => set("coefficients", [...form.coefficients, { baseType: "physicalAttack", baseTypeRate: 1 }])}
+            >
+              加一级
+            </Button>
+          </div>
+          <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
+            {form.coefficients.length === 0 ? (
+              <p className="text-xs text-ink-5">没有配置倍率：状态型技能可以为空，主动 / 回复类技能至少一条。</p>
+            ) : null}
+            {form.coefficients.map((entry, index) => (
+              <div key={index} className="flex items-center gap-2">
+                <span className="w-12 shrink-0 text-xs text-ink-5">Lv.{index + 1}</span>
+                <div className="w-32">
+                  <Select
+                    value={entry.baseType}
+                    onChange={(event) => setCoefficient(index, { baseType: event.target.value })}
+                  >
+                    {DAMAGE_BASE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <span className="text-xs text-ink-6">×</span>
+                <div className="w-24">
+                  <Input
+                    type="number"
+                    min={0}
+                    step={0.05}
+                    aria-label={`第 ${index + 1} 级倍率`}
+                    value={entry.baseTypeRate}
+                    onChange={(event) => setCoefficient(index, { baseTypeRate: Number(event.target.value) || 0 })}
+                  />
+                </div>
+                <Button
+                  variant="ghost"
+                  className="px-2 py-1 text-xs text-ember-hi"
+                  onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
                 >
-                  {DAMAGE_BASE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
+                  删除
+                </Button>
               </div>
-              <span className="text-xs text-ink-6">×</span>
-              <div className="w-24">
-                <Input
-                  type="number"
-                  min={0}
-                  step={0.05}
-                  aria-label={`第 ${index + 1} 级倍率`}
-                  value={entry.baseTypeRate}
-                  onChange={(event) => setCoefficient(index, { baseTypeRate: Number(event.target.value) || 0 })}
-                />
-              </div>
-              <Button
-                variant="ghost"
-                className="px-2 py-1 text-xs text-ember-hi"
-                onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
-              >
-                删除
-              </Button>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <p className="rounded-xl border border-line bg-surface-0/30 p-4 text-xs text-ink-5">
+          状态技能没有伤害系数：收益写在「状态配置」的等级加成表里，这一页不配。
+          保存时库里若有残留系数会被一并清空 —— 留着它们会把等级上限压在那几档上。
+        </p>
+      )}
       <DescriptionField value={form.description} onChange={(value) => set("description", value)} />
       <ProblemList problems={problems} />
     </Modal>
-  );
-}
-
-/**
- * 特效挂点（#1652）：**施法瞬间特效**（本技能）与**身上持续特效**（挂载的那个状态）分开摆
- *
- * 两层特效在客户端是两套代码播的 —— `EffectManager` 播技能的 `effect`（一次性），
- * `StatusManager` 播状态的 `effect`（循环 / 停尾帧）。管理端以前只看得见前者，
- * 于是出现「技能特效是空的，游戏里护体神盾却有一圈光」这种对不上的现象。
- *
- * 这里：
- * - 技能特效 → 直接编辑本行（随技能一起保存）；
- * - 身上特效 → **只读预览 + 独立保存**（写的是状态那一行，不跟着技能保存 —— 同一个状态可能被
- *   多个技能挂载，跟着技能存会各存各的）。
- */
-function SkillEffectPlacement({
-  form,
-  setForm,
-  statusOptions,
-  onStatusSaved,
-}: {
-  form: SkillForm;
-  setForm: (next: SkillForm) => void;
-  statusOptions: Status[];
-  onStatusSaved: () => Promise<void> | void;
-}) {
-  const status = statusOptions.find((item) => item.id === form.statusId) ?? null;
-  const statusValue: EffectPlacementValue = {
-    x: Number(status?.effectOffsetX) || 0,
-    y: Number(status?.effectOffsetY) || 0,
-    scale: Number(status?.effectScale) > 0 ? Number(status?.effectScale) : 1,
-  };
-  const [draft, setDraft] = useState<EffectPlacementValue>(statusValue);
-  const [saving, setSaving] = useState(false);
-  // 换了状态 / 状态被重新拉到：草稿回到库里的值（未保存的改动会被覆盖，这是有意的 —— 切状态就是换对象）
-  useEffect(() => {
-    setDraft({
-      x: Number(status?.effectOffsetX) || 0,
-      y: Number(status?.effectOffsetY) || 0,
-      scale: Number(status?.effectScale) > 0 ? Number(status?.effectScale) : 1,
-    });
-  }, [status?.id, status?.effectOffsetX, status?.effectOffsetY, status?.effectScale]);
-  const dirty = draft.x !== statusValue.x || draft.y !== statusValue.y || draft.scale !== statusValue.scale;
-
-  const skillValue: EffectPlacementValue = {
-    x: Number(form.effectOffsetX) || 0,
-    y: Number(form.effectOffsetY) || 0,
-    scale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
-  };
-  const setSkillValue = (next: EffectPlacementValue) =>
-    setForm({ ...form, effectOffsetX: String(next.x), effectOffsetY: String(next.y), effectScale: String(next.scale) });
-
-  const saveStatus = async () => {
-    if (!status) return;
-    setSaving(true);
-    try {
-      await statusesApi.update(status.id, { effectOffsetX: draft.x, effectOffsetY: draft.y, effectScale: draft.scale });
-      toastSuccess(`状态「${status.label}」的身上特效挂点已保存`);
-      await onStatusSaved();
-    } catch {
-      /* 错误已由请求层统一提示 */
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div>
-      <span className="mb-2 block text-xs font-medium text-ink-4">特效挂点（拖特效对到人物身上；蓝十字 = 角色脚底）</span>
-      <div className="flex flex-col gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
-        <div>
-          <p className="mb-2 text-xs text-ink-3">
-            施法瞬间特效 · <span className="text-ink-5">随本技能保存</span>
-            {form.effect.trim() ? <span className="ml-2 text-ink-5">{describePlacement(skillValue)}</span> : null}
-          </p>
-          {form.effect.trim() ? (
-            <EffectPlacementWorkbench
-              atlas={form.effect.trim()}
-              value={skillValue}
-              onChange={setSkillValue}
-              holdLast={false}
-              hint="挂在施法者（或目标）身上播一次；这里循环播是为了看全貌。人物是战士朝下站立，仅作尺寸对照。"
-            />
-          ) : (
-            <p className="text-xs text-ink-5">
-              这条技能没有施法瞬间特效。若游戏里放技能能看到光效，那是下面「身上持续特效」在播。
-            </p>
-          )}
-        </div>
-        {status ? (
-          <div className="border-t border-line pt-3">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-ink-3">
-                身上持续特效 · 状态 <span className="text-ink-2">{status.id} {status.label}</span>
-                <span className="ml-2 text-ink-5">（挂在状态行上，改它要单独保存）</span>
-              </p>
-              <Button variant="ghost" disabled={!dirty || saving} onClick={() => void saveStatus()}>
-                {saving ? "保存中…" : dirty ? `保存到状态 ${status.id}` : "已保存"}
-              </Button>
-            </div>
-            {status.effect ? (
-              <EffectPlacementWorkbench
-                atlas={status.effect}
-                value={draft}
-                onChange={setDraft}
-                holdLast={status.effectHoldLast}
-                hint="状态身上特效：客户端跟着角色走并循环播放（勾了「停尾帧」的播一遍停住）。同一个状态被多个技能挂载时共用这一份挂点。"
-              />
-            ) : (
-              <p className="text-xs text-ink-5">这个状态没有配身上特效（只显示图标）。</p>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -924,9 +780,7 @@ function emptyCreateForm() {
     targetType: "1",
     behavior: "attack",
     action: "attack",
-    // 新行一律走四槽位（#1656）：旧版单特效留空，客户端在四槽位全空时才回落到它；
-    // 状态特效在状态页配（#1670）
-    effect: "",
+    // 新行一律走四槽位（#1656）；状态特效在状态页配（#1670），旧版单特效已下线（#1680）
     effectAttackId: "0",
     effectSkillId: "0",
     effectTargetId: "0",
@@ -1006,8 +860,6 @@ function SkillCreateDialog({
       targetType: form.targetType as CreateSkill["targetType"],
       behavior: form.behavior as CreateSkill["behavior"],
       action: form.action.trim(),
-      effect: form.effect.trim(),
-      effectOnSelf: stateful,
       cooldown: Number(form.cooldown),
       distance: Number(form.distance),
       castLockMs: Number(form.castLockMs),
@@ -1169,7 +1021,7 @@ export function SkillsPage() {
   /** 可挂载的状态清单（挂载状态下拉用；状态数量很少，一次拉满） */
   const [statusOptions, setStatusOptions] = useState<Status[]>([]);
 
-  /** 拉状态清单（挂载状态下拉 + 身上特效挂点预览用） */
+  /** 拉状态清单（「挂载状态」下拉用） */
   const reloadStatuses = useCallback(async () => {
     try {
       const result = await statusesApi.list({ page: 1, size: 100 });
@@ -1196,7 +1048,7 @@ export function SkillsPage() {
 
   useEffect(() => {
     void reloadStatuses();
-    // 只在挂载时拉一次；弹窗里改完状态挂点会显式再拉（reloadStatuses）
+    // 只在挂载时拉一次（状态数量很少，不需要随筛选变化重拉）
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1413,7 +1265,6 @@ export function SkillsPage() {
         open={dialogOpen}
         initial={editing}
         statusOptions={statusOptions}
-        onStatusSaved={reloadStatuses}
         onCancel={() => {
           setDialogOpen(false);
           setEditing(null);
