@@ -139,8 +139,6 @@ interface CastPlan {
   cooldown: number;
   /** 施法距离（像素；状态型忽略距离） */
   distance: number;
-  /** 施法硬直（毫秒）：0 = 回落到普攻动作时长 this.ai.attackActionTime */
-  castLockMs: number;
   /** 伤害系数（取等级 1 的第一条；怪物不练级） */
   baseType: string;
   rate: number;
@@ -348,7 +346,6 @@ function buildCastPlan(skill: SkillRow, priority: number, cooldownOverride: numb
     // 否则怪物技能配了「按等级冷却」会被 AI 静默无视（怪物没有技能等级概念，按第 1 档算）
     cooldown: cooldownOverride ?? cooldownSecondsOf(skill, 1),
     distance: Number(skill.distance) || 0,
-    castLockMs: Number(skill.cast_lock_ms) || 0,
     baseType: String(first?.baseType ?? "physicalAttack"),
     rate,
     statusId: skill.status_id,
@@ -453,15 +450,16 @@ export type MonsterAiLogEvent =
  * 技能（#372）
  * ===========================================================================
  * 依据三张表（都读库、1 秒 TTL）：`monster_skills`（哪只怪放哪些、优先级、冷却覆写）、
- * `skills`（owner=monster 的技能行：动作 / 特效 / 倍率 / 距离 / 施法硬直 / 挂载状态）、
+ * `skills`（owner=monster 的技能行：动作 / 特效 / 倍率 / 距离 / 挂载状态）、
  * `statuses`（状态持续时长与控制标记）。
  *
  * - **顺序**：状态型整体先于伤害型（buff 先上），同类型内按 priority 升序；
  *   已经在身上的状态不重复放（等它到期）；
  * - **距离**：伤害型要够得着（技能 distance，钳到普攻距离下限）；状态型不看距离 ——
  *   追击路上就能给自己上 buff；
- * - **硬直**：`castLockMs`（0 回落 `this.ai.attackActionTime`）期间不移动不出手，
- *   同时把普攻间隔一并推后（普攻与施法共用同一个「出手」窗口）；
+ * - **硬直**：动作锁字段已下线（#1749），一律用 `this.ai.attackActionTime`（服务端不知道
+ *   客户端动画有多长）—— 期间不移动不出手，同时把普攻间隔一并推后（普攻与施法共用同一个
+ *   「出手」窗口）；
  * - **状态生效**（#1713）：不再有攻防倍率，只留控制标记（晕 / 定身 / 沉默）与持续时间，
  *   到期惰性清理。面板倍率由 `RolesService.statusModifiersOf` 在属性汇总里统一处理。
  *
@@ -1433,8 +1431,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
 
     runtime.movingNow = false;
     runtime.skillReadyAt.set(plan.skillId, now + plan.cooldown * 1000);
-    // 硬直：配置值优先；0 回落到普攻动作时长（服务端不知道客户端动画有多长）
-    runtime.castEndAt = now + (plan.castLockMs > 0 ? plan.castLockMs : this.ai.attackActionTime);
+    // 硬直恒定跟随动画：动作锁字段已下线（#1749），这里只认运行时兜底的动作时长
+    runtime.castEndAt = now + this.ai.attackActionTime;
     // 普攻与施法共用同一个出手窗口：技能放完不会立刻接一记普攻
     runtime.nextAttackAt = Math.max(runtime.nextAttackAt, now + this.ai.attackInterval);
 

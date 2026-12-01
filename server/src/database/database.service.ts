@@ -1325,7 +1325,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         description         TEXT    NOT NULL DEFAULT '',
         damage_coefficients TEXT    NOT NULL DEFAULT '[]',
         status_id           TEXT    NOT NULL DEFAULT '',
-        cast_lock_ms        INTEGER NOT NULL DEFAULT 0,
         require_target      INTEGER NOT NULL DEFAULT 1,
         can_auto            INTEGER NOT NULL DEFAULT 0,
         occupation          TEXT    NOT NULL DEFAULT '4',
@@ -1360,7 +1359,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         cooldowns           TEXT    NOT NULL DEFAULT '[]',
         mp_costs            TEXT    NOT NULL DEFAULT '[]',
         -- 基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪那一发）。
-        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 动作锁 / 冷却 / 蓝耗 /
+        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 冷却 / 蓝耗 /
         -- 系数档数 / 挂载状态 / 特效 / 特殊效果全部由服务端归一（见 game-config.service
         -- 的 normalizeBasicAttack），客户端不出升级按钮、也不允许放快捷键。
         -- 放在最后与 ALTER 补列顺序对齐
@@ -2183,6 +2182,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.migrateSkillEffectStatusSlotAway();
     // 四槽位合并成「动作伴随特效」一列（#1742）：旧四列的值一律不搬，清空后删列
     this.migrateSkillEffectSlotsToOne();
+    // 动作锁下线（#1749）：所有技能一律跟随动画，旧列删掉（删前 Warn 配了非 0 的行数）
+    this.migrateSkillCastLockAway();
     // 状态身上特效收口到「关联一条 skill_effects 记录」（#1685）：旧五列折成记录后删列。
     // 必须在 `migrateSkillEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
     // 「状态」槽位记录回填到 `statuses.effect_id`，先搬旧值再补槽位不会互相盖掉
@@ -2770,6 +2771,32 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.run("UPDATE skills SET effect_id = 0 WHERE effect_id <> 0");
     for (const column of present) this.dropColumnIfExists("skills", column);
     this.logger.log("技能特效四槽位已合并为「动作伴随特效」（#1742）：skills.effect_id，0 = 只播动作");
+  }
+
+  /**
+   * 动作锁下线（#1749，幂等）
+   *
+   * 「动作锁」以前是每个技能手填的硬直毫秒数：0 = 跟随动画时长，> 0 = 覆写成固定毫秒。
+   * 用户口径改成**所有技能一律跟随动画**、不再由人填，所以这个旋钮整个下线 ——
+   * 留一个恒 0 的列只会让人以为还能改，而且导出是 `SELECT *`，它会一直躺在配置快照里。
+   *
+   * 删之前先点一次数：配了非 0 的行删列后硬直会变成跟随动画（出手后锁得更短 / 更贴动画）。
+   * 这是有意的行为变更，但静默改行为比改行为更糟 —— 把条数与 id 打进日志，
+   * 让人能回去逐个确认手感（要保留更长的硬直，只能改动作帧时长，那是素材层的事）。
+   */
+  private migrateSkillCastLockAway(): void {
+    if (!this.hasTable("skills") || !this.hasColumn("skills", "cast_lock_ms")) return;
+    const customised = this.all<{ id: string; cast_lock_ms: number }>(
+      "SELECT id, cast_lock_ms FROM skills WHERE cast_lock_ms > 0 ORDER BY id",
+    );
+    if (customised.length > 0) {
+      const detail = customised.map((row) => `${row.id}=${row.cast_lock_ms}ms`).join(" / ");
+      this.logger.warn(
+        `动作锁下线：${customised.length} 条技能原本配了固定硬直，现在一律跟随动画 —— ${detail}`,
+      );
+    }
+    this.dropColumnIfExists("skills", "cast_lock_ms");
+    this.logger.log("技能动作锁已下线（#1749）：所有技能一律跟随动画，skills.cast_lock_ms 已删除");
   }
 
   /**

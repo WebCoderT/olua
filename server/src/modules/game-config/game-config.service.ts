@@ -2050,7 +2050,6 @@ export class GameConfigService {
       );
     }
     if (dto.statusId !== undefined) next.status_id = dto.statusId;
-    if (dto.castLockMs !== undefined) next.cast_lock_ms = dto.castLockMs;
     if (dto.requireTarget !== undefined) next.require_target = dto.requireTarget ? 1 : 0;
     if (dto.canAuto !== undefined) next.can_auto = dto.canAuto ? 1 : 0;
     // #603 第十一域：职业归属与击退距离也可改（前者决定技能栏归谁，后者只对单体技能生效）
@@ -2142,7 +2141,6 @@ export class GameConfigService {
         coefficients.map((entry) => ({ baseType: entry.baseType, baseTypeRate: entry.baseTypeRate })),
       ),
       status_id: dto.statusId ?? "",
-      cast_lock_ms: dto.castLockMs ?? 0,
       require_target: dto.requireTarget === false ? 0 : 1,
       can_auto: dto.canAuto === true ? 1 : 0,
       // 怪物技能没有「归哪个职业」的语义（服务端 AI 释放），一律全职业；
@@ -2705,12 +2703,11 @@ export class GameConfigService {
         `基础攻击技能只能有 1 级伤害系数（技能 ${row.id} 现在有 ${coefficients.length} 级），请先删到 1 档再勾选`,
       );
     }
-    // 分类主动 / 目标单体 / 行为单体攻击 / 等级 1 / 动作锁跟动画（0）
+    // 分类主动 / 目标单体 / 行为单体攻击 / 等级 1
     row.category = "0";
     row.target_type = "1";
     row.behavior = "attack";
     row.level_req = 1;
-    row.cast_lock_ms = 0;
     row.require_target = 1;
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);

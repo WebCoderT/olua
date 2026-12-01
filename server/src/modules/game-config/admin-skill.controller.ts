@@ -65,7 +65,7 @@ export class AdminSkillController {
       "**部分更新**：只改请求体里出现的字段。\n\n" +
       "- `damageCoefficients`：**整份替换**（下标 = 技能等级 - 1）；状态型技能可为空数组，主动技能至少一条。\n" +
       "- `statusId`：释放成功后给自己挂的状态；**状态型技能（category=2）必填**，其它分类填了也生效（回蓝 / 回血类同理）。\n" +
-      "- `castLockMs`：释放动作锁时长，0 = 跟动画时长走；调大 = 出手后硬直更久（本次施法期间锁移动由动作锁统一保证）。\n" +
+      "- `castLockMs` **已下线**（#1749）：动作锁一律跟随动画，传了也不认（字段不在白名单里）。\n" +
       "- `requireTarget`：关掉后自身 / 状态型技能不再要求选中目标。\n" +
       "- `owner` 与 `id` **不可改**（行身份）；`id` 不存在 → 404（`50029`）；`statusId` 不存在 → 404（`50030`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
