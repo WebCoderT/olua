@@ -1,10 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_KIND_LABELS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
-import type { PageResult, Status, StatusCombat, StatusLevel, UpdateStatus } from "../api";
+import type { PageResult, SkillEffect, Status, StatusCombat, StatusLevel, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
-import { EffectPlacementWorkbench, describePlacement } from "../components/EffectPlacementWorkbench";
+import { loadSkillEffects } from "../components/effect-library";
+import {
+  SKILL_EFFECT_CATEGORY_LABELS,
+  SKILL_EFFECT_CATEGORY_VALUES,
+  SKILL_EFFECT_DIRECTION_COUNT,
+  SKILL_EFFECT_LAYER_LABELS,
+  SKILL_EFFECT_PLAY_MODE_LABELS,
+  countConfiguredSkillEffectDirections,
+  normalizeSkillEffectOffsets,
+  type SkillEffectLayer,
+  type SkillEffectPlayMode,
+} from "../../../server/src/common/constants/skill-effect";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { DescriptionField, FormFooter, ProblemList } from "../components/form-bits";
@@ -19,12 +30,13 @@ interface StatusForm {
   icon: string;
   duration: string;
   source: string;
-  effect: string;
-  effectHoldLast: boolean;
-  /** 身上特效的挂点（#1652）：工作台拖出来的偏移 / 缩放，0 / 0 / 1 = 居中原始尺寸 */
-  effectOffsetX: string;
-  effectOffsetY: string;
-  effectScale: string;
+  /**
+   * 身上持续特效（#1685）：选一条「技能特效」记录（**不限类别**），0 = 没配。
+   *
+   * 资源 / 8 方向偏移 / 缩放 / 播放形态全在记录里配 —— 这一页只做选择，
+   * 想把光挪到胸口就去「技能特效」页拖那条记录。
+   */
+  effectId: string;
   description: string;
   blockChance: string;
   blockFactor: string;
@@ -91,11 +103,7 @@ function toForm(item: Status): StatusForm {
     icon: item.icon,
     duration: String(item.duration),
     source: item.source,
-    effect: item.effect,
-    effectHoldLast: item.effectHoldLast,
-    effectOffsetX: String(item.effectOffsetX ?? 0),
-    effectOffsetY: String(item.effectOffsetY ?? 0),
-    effectScale: String(item.effectScale ?? 1),
+    effectId: String(item.effectId ?? 0),
     description: item.description,
     blockChance: item.combat.blockChance === undefined ? "" : String(item.combat.blockChance),
     blockFactor: item.combat.blockFactor === undefined ? "" : String(item.combat.blockFactor),
@@ -122,6 +130,84 @@ function checkNumber(text: string, options: { min: number; max: number; name: st
   if (value < options.min) return `${options.name}不能小于 ${options.min}`;
   if (value > options.max) return `${options.name}不能大于 ${options.max}`;
   return null;
+}
+
+/**
+ * 身上持续特效：从「技能特效」库里选一条记录（#1685）
+ *
+ * 用户口径：「状态配置中，是关联特效，不是自成一派，关联的就是技能特效中的数据」。
+ * 所以这里**只做选择**：资源 / 8 方向偏移 / 缩放 / 播放形态全在「技能特效」页配一次，
+ * 状态行只存一个 id —— 同一个「身上有光」不再有两份配置可以对不齐。
+ *
+ * **不限类别**（用户已确认）：类别决定的是技能侧「贴谁 + 用哪个参考物对齐」，
+ * 而状态特效永远贴在自己身上，选哪一类是运营的美术选择。所以下拉把全部记录按类别分组列出来。
+ *
+ * 选中的记录在这里给一行摘要（类别 / 播放形态 / 层级 / 缩放 / 已配方向数 / 资源路径）：
+ * 去掉挂点工作台之后，运营至少要能一眼看出「这条是不是那个会动的东西」。
+ */
+function StatusEffectField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  const [list, setList] = useState<SkillEffect[]>([]);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    loadSkillEffects()
+      .then((items) => {
+        if (!cancelled) setList(items);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const selected = list.find((item) => String(item.id) === value) ?? null;
+  const configured = selected ? countConfiguredSkillEffectDirections(normalizeSkillEffectOffsets(selected.offsets)) : 0;
+  return (
+    <Field
+      label="身上特效"
+      hint="关联一条「技能特效」记录（不限类别）；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。0 = 只在图标栏显示"
+    >
+      <Select value={value} onChange={(event) => onChange(event.target.value)}>
+        <option value="0">（不配置）</option>
+        {SKILL_EFFECT_CATEGORY_VALUES.map((category) => {
+          const options = list.filter((item) => item.category === category);
+          if (options.length === 0) return null;
+          return (
+            <optgroup key={category} label={SKILL_EFFECT_CATEGORY_LABELS[category]}>
+              {options.map((item) => (
+                <option key={item.id} value={String(item.id)}>
+                  {item.name}（#{item.id}）
+                </option>
+              ))}
+            </optgroup>
+          );
+        })}
+        {/* 记录被删 / 列表还没拉到：保留原值，避免保存时被悄悄清空 */}
+        {value !== "0" && !selected ? <option value={value}>#{value}（未在列表中）</option> : null}
+      </Select>
+      {failed ? (
+        <p className="mt-2 text-xs text-ember-hi">特效库读取失败：稍后重开弹窗再试（不影响保存其它字段）</p>
+      ) : null}
+      {selected ? (
+        <p className="mt-2 text-xs text-ink-5">
+          {SKILL_EFFECT_CATEGORY_LABELS[selected.category as keyof typeof SKILL_EFFECT_CATEGORY_LABELS] ?? selected.category}
+          {" · "}
+          {SKILL_EFFECT_PLAY_MODE_LABELS[selected.playMode as SkillEffectPlayMode] ?? selected.playMode}
+          {" · "}
+          {SKILL_EFFECT_LAYER_LABELS[selected.layer as SkillEffectLayer] ?? selected.layer}
+          {" · 缩放 ×"}
+          {selected.scale}
+          {" · 已配 "}
+          {configured}/{SKILL_EFFECT_DIRECTION_COUNT} 个方向
+          {" · "}
+          <code className="text-ink-4">{selected.resource}</code>
+        </p>
+      ) : value === "0" && !failed ? (
+        <p className="mt-2 text-xs text-ink-5">没配身上特效：只在图标栏显示图标。</p>
+      ) : null}
+    </Field>
+  );
 }
 
 /**
@@ -207,15 +293,8 @@ function StatusEditDialog({
     // 配了间隔却没有任何每拍效果 = 每秒白跑一次扫描（服务端只 warn，运营看不见）
     if (!anyTick) problems.push("配了周期间隔，但每一拍什么都不做（补一个每拍效果，或把间隔改成 0）");
   }
-  // 特效挂点（#1652）：与服务端 EFFECT_PLACEMENT_LIMITS 同口径，先在这里拦
-  for (const [text, name, min, max] of [
-    [form.effectOffsetX, "特效水平偏移", -2_000, 2_000],
-    [form.effectOffsetY, "特效垂直偏移", -2_000, 2_000],
-    [form.effectScale, "特效缩放", 0.1, 10],
-  ] as const) {
-    const message = checkNumber(text, { name, min, max });
-    if (message) problems.push(message);
-  }
+  // 身上特效（#1685）：只存记录 id，没有可校验的数值 —— 记录存不存在由服务端拦
+  // （下拉里也列不出不存在的 id，只有「记录被删」那种历史值会留在表单里）
 
   // 按等级的比例（#1674）：逐格校验，消息带「第几级 + 哪一项」——
   // 「有一格不合法」而说不出是哪一格，运营只能一行行试
@@ -252,11 +331,7 @@ function StatusEditDialog({
       icon: form.icon.trim(),
       duration: Number(form.duration),
       source: form.source as UpdateStatus["source"],
-      effect: form.effect.trim(),
-      effectHoldLast: form.effectHoldLast,
-      effectOffsetX: Number(form.effectOffsetX) || 0,
-      effectOffsetY: Number(form.effectOffsetY) || 0,
-      effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
+      effectId: Number(form.effectId) || 0,
       description: form.description.trim(),
       combat,
       // 空串不写（= 该级该维度不参与）；整表为空数组 = 没有等级曲线
@@ -325,41 +400,7 @@ function StatusEditDialog({
           value={form.icon}
           onChange={(path) => set("icon", path)}
         />
-        <IconField
-          label="身上特效"
-          hint="特效图集（一套动画）；空 = 只在图标栏显示"
-          mode="atlas"
-          rootDir="effect/status"
-          placeholder="effect/status/2004@0"
-          value={form.effect}
-          onChange={(path) => set("effect", path)}
-        />
-      </div>
-      <label className="flex items-center gap-2 text-xs text-ink-3">
-        <input type="checkbox" checked={form.effectHoldLast} onChange={(event) => set("effectHoldLast", event.target.checked)} />
-        身上特效只播一遍并停在尾帧（脉冲类特效勾上）
-      </label>
-      <div>
-        <span className="mb-2 block text-xs font-medium text-ink-4">特效挂点（拖特效对到人物身上；蓝十字 = 角色脚底）</span>
-        <div className="rounded-xl border border-line bg-surface-0/40 p-4">
-          {form.effect.trim() ? (
-            <EffectPlacementWorkbench
-              atlas={form.effect.trim()}
-              value={{
-                x: Number(form.effectOffsetX) || 0,
-                y: Number(form.effectOffsetY) || 0,
-                scale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
-              }}
-              onChange={(next) =>
-                setForm({ ...form, effectOffsetX: String(next.x), effectOffsetY: String(next.y), effectScale: String(next.scale) })
-              }
-              holdLast={form.effectHoldLast}
-              hint="身上特效跟着角色走：护体神盾这类「盾」要罩在胸口就把 y 调正；留 0 / 1 即客户端原来的居中原始尺寸。"
-            />
-          ) : (
-            <p className="text-xs text-ink-5">没配身上特效时没有可摆的东西（只显示图标栏里的图标）。</p>
-          )}
-        </div>
+        <StatusEffectField value={form.effectId} onChange={(next) => set("effectId", next)} />
       </div>
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">战斗数值修正（整份替换；留空 = 该维度不参与，全空 = 纯表现状态）</span>
@@ -752,13 +793,12 @@ export function StatusesPage() {
                       {levelsSummary(item.levels ?? []) || <span className="text-ink-6">（无等级曲线）</span>}
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{behaviourSummary(item)}</td>
-                    <td className={`${tdClass} max-w-[220px] truncate text-xs text-ink-4`} title={item.effect}>
+                    <td className={`${tdClass} max-w-[220px] truncate text-xs text-ink-4`} title={item.effect?.resource ?? ""}>
                       {item.effect ? (
                         <>
-                          {item.effect}
-                          {item.effectHoldLast ? <span className="ml-1 text-ink-5">（停尾帧）</span> : null}
+                          {item.effect.name}
                           <span className="ml-1 text-ink-5">
-                            · {describePlacement({ x: item.effectOffsetX, y: item.effectOffsetY, scale: item.effectScale })}
+                            · #{item.effect.id} · {SKILL_EFFECT_PLAY_MODE_LABELS[item.effect.playMode as SkillEffectPlayMode] ?? item.effect.playMode}
                           </span>
                         </>
                       ) : (

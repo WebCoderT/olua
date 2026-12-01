@@ -1890,10 +1890,14 @@ export interface StatusRow {
   source: string;
   /** 描述文案（后台可改） */
   description: string;
-  /** 身上特效图集路径（空串 = 只在图标栏显示） */
-  effect: string;
-  /** 身上特效是否只播一遍停在尾帧（1 = 是） */
-  effect_hold_last: number;
+  /**
+   * 身上持续特效：关联的 `skill_effects` 记录 id（#1685；0 = 没配，只在图标栏显示）
+   *
+   * #1685 之前这是 `effect`（资源路径）+ `effect_hold_last` + 三个挂点列，状态自己一套口径；
+   * 现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，与技能的四个槽位**同一个库**。
+   * 「状态特效」与「技能特效」不再有第二份配置。
+   */
+  effect_id: number;
   /** 战斗数值修正 JSON（{blockChance, blockFactor, defenseMultiplier, attackMultiplier}） */
   combat: string;
   /**
@@ -1911,12 +1915,6 @@ export interface StatusRow {
   tick_effect: string;
   /** 控制标记 JSON（`{stun:1, root:1, silence:1}`；stun 既禁移动也禁出手） */
   control_flags: string;
-  /** 身上特效的水平偏移（像素，右为正；#1652） */
-  effect_offset_x: number;
-  /** 身上特效的垂直偏移（像素，上为正；#1652） */
-  effect_offset_y: number;
-  /** 身上特效的等比缩放（1 = 原始尺寸；#1652） */
-  effect_scale: number;
   /**
    * 按等级的属性提高比例 JSON（#1674）
    *

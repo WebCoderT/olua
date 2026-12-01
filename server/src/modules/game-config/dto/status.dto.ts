@@ -16,8 +16,8 @@ import {
   parseStatusLevelsJson,
 } from "../../../common/constants/status-level-ratio";
 import { SKILL_OWNER_VALUES, STATUS_KIND_VALUES, STATUS_SOURCE_VALUES } from "../../../common/constants/game-config";
-import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import { StatusRow } from "../../../database/rows";
+import { SkillEffectDto } from "./skill-effect.dto";
 
 /**
  * 状态等级表最多几档（#1674）
@@ -228,21 +228,20 @@ export class StatusDto {
   @ApiProperty({ description: "描述文案" })
   description: string;
 
-  @ApiProperty({ description: "身上特效图集路径（空串 = 只在图标栏显示）" })
-  effect: string;
+  @ApiProperty({
+    description:
+      "身上持续特效：关联的「技能特效」记录 id（#1685；0 = 没配，只在图标栏显示）。" +
+      "资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录 —— 状态侧不再有自己的资源路径与挂点",
+  })
+  effectId: number;
 
-  @ApiProperty({ description: "身上特效是否只播一遍并停在尾帧（脉冲类特效配 true）" })
-  @IsBoolean()
-  effectHoldLast: boolean;
-
-  @ApiProperty({ description: "身上特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）" })
-  effectOffsetX: number;
-
-  @ApiProperty({ description: "身上特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）" })
-  effectOffsetY: number;
-
-  @ApiProperty({ description: "身上特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）" })
-  effectScale: number;
+  @ApiPropertyOptional({
+    description: "被引用的那条特效记录（id 展开；0 或记录已删 = null）",
+    type: SkillEffectDto,
+    nullable: true,
+  })
+  @Type(() => SkillEffectDto)
+  effect: SkillEffectDto | null;
 
   @ApiProperty({ description: "战斗数值修正（缺省 = 纯表现状态）", type: StatusCombatDto })
   combat: StatusCombatDto;
@@ -271,7 +270,7 @@ export class StatusDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: StatusRow): StatusDto {
+  static from(row: StatusRow, effectsById?: Map<number, SkillEffectDto>): StatusDto {
     const dto = new StatusDto();
     dto.id = row.id;
     dto.owner = row.owner;
@@ -280,12 +279,10 @@ export class StatusDto {
     dto.duration = row.duration;
     dto.source = row.source;
     dto.description = row.description;
-    dto.effect = row.effect;
-    dto.effectHoldLast = row.effect_hold_last === 1;
-    // 特效挂点（#1652）：存量行是 0 / 0 / 1（DDL 默认值），与改动前逐像素一致
-    dto.effectOffsetX = row.effect_offset_x;
-    dto.effectOffsetY = row.effect_offset_y;
-    dto.effectScale = row.effect_scale;
+    // 身上特效（#1685）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
+    // 记录被删 / 没配 → null；这是状态特效的**唯一**口径
+    dto.effectId = Number(row.effect_id) || 0;
+    dto.effect = dto.effectId ? (effectsById?.get(dto.effectId) ?? null) : null;
     dto.combat = parseCombat(row.combat);
     dto.levels = parseLevels(row.levels);
     dto.kind = row.kind || "buff";
@@ -354,49 +351,16 @@ export class UpdateStatusDto {
   @MaxLength(500, { message: "描述不能超过 500 字" })
   description?: string;
 
-  @ApiPropertyOptional({ description: "身上特效图集路径（≤200 字；空串 = 只在图标栏显示）", maxLength: 200 })
-  @IsOptional()
-  @IsString({ message: "特效必须是字符串" })
-  @MaxLength(200, { message: "特效路径不能超过 200 字" })
-  effect?: string;
-
-  @ApiPropertyOptional({ description: "身上特效是否只播一遍停在尾帧" })
-  @IsOptional()
-  @IsBoolean({ message: "effectHoldLast 必须是布尔值" })
-  effectHoldLast?: boolean;
-
   @ApiPropertyOptional({
-    description: "身上特效水平偏移（像素，右为正；±2000）",
-    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
-    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
+    description:
+      "身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / " +
+      "播放形态都在记录里配）。0 = 取消配置。不传 = 不改",
+    minimum: 0,
   })
   @IsOptional()
-  @IsNumber({}, { message: "effectOffsetX 必须是数字" })
-  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetX 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  effectOffsetX?: number;
-
-  @ApiPropertyOptional({
-    description: "身上特效垂直偏移（像素，上为正；±2000）",
-    minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax,
-    maximum: EFFECT_PLACEMENT_LIMITS.offsetMax,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: "effectOffsetY 必须是数字" })
-  @Min(-EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能小于 -${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  @Max(EFFECT_PLACEMENT_LIMITS.offsetMax, { message: `effectOffsetY 不能大于 ${EFFECT_PLACEMENT_LIMITS.offsetMax}` })
-  effectOffsetY?: number;
-
-  @ApiPropertyOptional({
-    description: `身上特效等比缩放（${EFFECT_PLACEMENT_LIMITS.scaleMin} ~ ${EFFECT_PLACEMENT_LIMITS.scaleMax}；1 = 原始尺寸）`,
-    minimum: EFFECT_PLACEMENT_LIMITS.scaleMin,
-    maximum: EFFECT_PLACEMENT_LIMITS.scaleMax,
-  })
-  @IsOptional()
-  @IsNumber({}, { message: "effectScale 必须是数字" })
-  @Min(EFFECT_PLACEMENT_LIMITS.scaleMin, { message: `effectScale 不能小于 ${EFFECT_PLACEMENT_LIMITS.scaleMin}` })
-  @Max(EFFECT_PLACEMENT_LIMITS.scaleMax, { message: `effectScale 不能大于 ${EFFECT_PLACEMENT_LIMITS.scaleMax}` })
-  effectScale?: number;
+  @IsNumber({}, { message: "effectId 必须是数字" })
+  @Min(0, { message: "effectId 不能小于 0" })
+  effectId?: number;
 
   @ApiPropertyOptional({ description: "战斗数值修正（整份替换：不传则不改）", type: StatusCombatDto })
   @IsOptional()

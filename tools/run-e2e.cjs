@@ -66,8 +66,8 @@ const WEIGHT = {
   "test:e2e:equipment-slots": 1,
   // 同款内存库启动 + 临时素材目录 fixture：空表读写 / 扫盘 / 已删的同步接口
   "test:e2e:equipment-appearance": 1,
-  // 内存库起服 + 一次建号：技能 / 状态各一段 PATCH 往返 + 快照断言，无等待窗（#1652）
-  "test:e2e:effect-placement": 1,
+  // 文件库起服 **三次**（准备 + 迁移 + 幂等，进程内 Nest 重启）+ 八段断言，无等待窗（#1685）
+  "test:e2e:status-effect": 2,
   // 文件库起服 **三次**（第一次准备 + 验证，后两次验存量迁移与幂等）+ 一次直写库，
   // 每段都是纯 HTTP，无等待窗（#1656）
   "test:e2e:skill-effect": 2,
