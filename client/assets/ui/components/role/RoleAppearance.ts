@@ -47,7 +47,7 @@ export default class RoleAppearance {
   private weapon: Node;
   /** 衣服动画组件（无衣服时回退默认外观，因此加载后必有值） */
   private clothAnimate: Animation | null = null;
-  /** 武器动画组件（未装备武器或该武器没有外观时为 null，需要武器的动作将保持原动画） */
+  /** 武器动画组件（未装备武器或该武器没有外观时为 null —— 只是少一个跟手的图层，与身体动作无关） */
   private weaponAnimate: Animation | null = null;
   /** 衣服当前装载的外观目录（换装后先比较，没变就不重复装载） */
   private clothSrc = "";
@@ -160,7 +160,7 @@ export default class RoleAppearance {
    * 会触发 onAttackFinished，远端视图的回调是空实现，无副作用）。
    * 与 playInjured 的差别：**不跳过正在播的同名动画** —— 出手者是按攻击间隔出手的，
    * 上一段还没播完就来了下一次出手，重启动画才是对的（playInjured 的「连环挨打不重启」
-   * 是防抖口径，这里恰恰相反）。外观缺这段动画（缺段 / 该动作需要武器而没拿）时静默跳过。
+   * 是防抖口径，这里恰恰相反）。外观缺这段动画（缺段）时静默跳过 —— 武器有没有外观不影响这个判断。
    */
   playRemoteAction(action: ACTION, direction: DIRECTION) {
     if (this.dead) return;
