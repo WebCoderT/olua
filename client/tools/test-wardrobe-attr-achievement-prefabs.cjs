@@ -20,7 +20,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { previewRemnantErrors, instanceOverride } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors, instanceOverride , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 const { instanceInfoOf, buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
@@ -284,7 +284,7 @@ try {
     const rootChildren = childrenOf(root);
     check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
     check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
-    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name, allowShell: NESTED_SHELL_PREFABS.includes(contract.name) });
     check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));

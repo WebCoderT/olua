@@ -46,7 +46,34 @@ const LEGACY_FOOT_UUID = "64228bff-2772-4b44-9a06-58a6e326913a";
  * 清单里的窗口运行时走 `mountShellBody()`（不再 createDialog 另建壳）；清单外的窗口若出现
  * 壳实例 = 第二份外壳，立即红。铺开新窗口时先在此登记，再改生成器 / 运行时。
  */
-const NESTED_SHELL_PREFABS = ["SkillShortcutSettingDialog"];
+const NESTED_SHELL_PREFABS = [
+  "AchievementDialog",
+  "AnnouncementBoardDialog",
+  "AttrAllocateDialog",
+  "AutoRecycleDialog",
+  "AutoUseDialog",
+  "BagDialog",
+  "FashionDialog",
+  "MailDialog",
+  "MallDialog",
+  "MapPreviewDialog",
+  "MapTeleportDialog",
+  "PartyDialog",
+  "QuestDetailDialog",
+  "QuestDialog",
+  "RankUpgradeDialog",
+  "RoleInfoDialog",
+  "SettingsDialog",
+  "SkillDetailDialog",
+  "SkillListDialog",
+  "SkillShortcutSettingDialog",
+  "SocialDialog",
+  "TitleUpgradeDialog",
+  "WarSoulDialog",
+  "WardrobeOverviewDialog",
+  "WarehouseDialog",
+  "WorldMapDialog",
+];
 
 /** 节点上挂的实例的资产 uuid（不是实例返回 null） */
 function instanceUuidOf(objs, id) {

@@ -3,7 +3,7 @@ import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews } from "../../../configs/announcement";
 import { announcementBoardDialogLayout as layout, T } from "../../../configs/hudLayout";
-import { createHDivider } from "./dialog-kit";
+import { createHDivider, adoptNestedShell } from "./dialog-kit";
 import { getText } from "../../../configs/texts";
 import AnnouncementReadStore from "../../core/AnnouncementReadStore";
 import LayerManager from "../../core/LayerManager";
@@ -63,6 +63,8 @@ export default class AnnouncementBoardDialog {
     // 本体 prefab（#1617 批 4b）：静态件都在里面，缺件时退回手拼（公告拉不到也不该连窗都打不开）
     if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
     this.dialog = dialog;
+    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
+    adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
     // 拉取完成前先给一句兜底说明，免得右侧一片空
     this.setDetail("", getText("label_announcement_empty"));

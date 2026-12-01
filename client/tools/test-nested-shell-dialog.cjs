@@ -102,21 +102,30 @@ try {
   check("adoptNestedShell 排除外层壳 + 绑内层壳", /frame\.node === dialog\) continue/.test(kitSrc) && /frame\.bindDialogRoot\(dialog\)/.test(kitSrc));
   check("openFrame 在 build 后调 adoptNestedShell", /build\(this\.dialog, this\.body\);[\s\S]{0,200}adoptNestedShell\(this\.dialog\)/.test(kitSrc));
 
-  // ── C. 各窗口接线（源码断言） ──
-  console.log("\n— C. 清单内窗口源码接线 —");
-  const windowSources = {
-    SkillShortcutSettingDialog: "assets/ui/components/dialogs/SkillShortcutSettingDialog.ts",
-  };
+  // ── C. 运行时接线覆盖 ──
+  // BASE 窗口（extends BaseDialog）：openFrame 统一在 build 后调 adoptNestedShell，子类零改动；
+  // DIRECT 窗口（自己 createDialog）：必须显式调 adoptNestedShell / mountShellBody。
+  // 两种路径都归到同一个断言：每个清单内窗口要么走 BaseDialog，要么源码里有 adopt* 接线。
+  console.log("\n— C. 清单内窗口运行时接线（BASE 自动 / DIRECT 显式）—");
+  const dialogsDir = path.join(ASSETS, "ui/components/dialogs");
+  // prefab 名 ≠ 源码名的少数窗口（守点按源码名反查）
+  const SRC_ALIAS = { WardrobeOverviewDialog: "GrowthWardrobeDialog" };
   for (const name of NESTED_SHELL_PREFABS) {
-    const rel = windowSources[name];
-    if (!rel) {
-      check(`${name} 有源码映射（守点要能查接线）`, false, "补 windowSources");
+    const srcName = SRC_ALIAS[name] ?? name;
+    const rel = `assets/ui/components/dialogs/${srcName}.ts`;
+    if (!fs.existsSync(path.join(PROJECT_ROOT, rel))) {
+      check(`${name} 有源码（守点要能查接线）`, false, "清单里的窗口源码不存在");
       continue;
     }
     const src = read(rel);
-    check(`${name} prefab 路径调 mountShellBody`, /mountShellBody\(/.test(src), "加了壳却没用上 = 运行时仍另建壳，编辑器与真机不一致");
-    check(`${name} 保留无壳兜底（createDialog）`, /createDialog\(/.test(src));
+    const isBase = /extends BaseDialog/.test(src);
+    const explicit = /mountShellBody\(|adoptNestedShell\(/.test(src);
+    check(`${name} 运行时接线到位（BASE 或显式 adopt）`, isBase || explicit, "既非 BaseDialog 子类、也没显式接线 = prefab 里的壳运行时没被复用");
+    check(`${name} 保留无壳兜底（createDialog）`, isBase || /createDialog\(|createShellDialog\(/.test(src));
   }
+  // 统一入口本身必须接线（BASE 窗口靠它）
+  const kitSrc2 = read("assets/ui/components/dialogs/dialog-kit.ts");
+  check("openFrame 统一调 adoptNestedShell（覆盖所有 BASE 窗口）", /build\(this\.dialog, this\.body\);[\s\S]{0,200}adoptNestedShell\(this\.dialog\)/.test(kitSrc2));
 
   // ── D. 反证 ──
   console.log("\n— D. 反证 —");
