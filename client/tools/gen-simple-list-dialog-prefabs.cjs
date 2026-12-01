@@ -19,8 +19,8 @@
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
-const { addSkillRow, SKILL_ROW } = require("./lib/skill-row-parts.cjs");
+const { PrefabBuilder, scriptType, shellPreview, vec3, TOKENS } = require("./lib/prefab-builder.cjs");
+const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -66,15 +66,27 @@ function buildSkillList() {
     title: "技能",
     eyebrow: "快捷键 · K",
     foot: { left: "悬停看详情 · 点图标设置快捷键", right: "升级消耗技能点", textWidth: 160 },
+    // 壳子用 `DialogFrame.prefab` 的嵌套实例（#1659）：编辑器里看到的是真骨架，
+    // 改 DialogFrame 这里跟着变；只覆盖尺寸 / 标题 / 眉题
+    shellInstance: true,
   });
 
   // 技能行：三行**真实**的 SkillRow（与 `SkillRow.prefab` 共用 `lib/skill-row-parts.cjs` 的构造）
   // 改前这里画的是 roundRect 假示意、而且带底板 —— 真实运行时的行没有底板，
   // 预览与真实本来就不一致（#1651）。现在打开 prefab 看到的就是运行时那三行的样子。
+  // 三行 = `SkillRow.prefab` 的**嵌套实例**（#1659）：只覆盖位置与名字，
+  // 行结构 / 文案 / 置灰全在目标 prefab 里 —— 改 `SkillRow.prefab` 三行预览跟着变，
+  // 不再靠「两边共用同一个构造脚本」保证同构（那种同构要靠人记得重跑另一个生成器）。
   const top = LIST.y + LIST.height / 2;
   for (let i = 0; i < 3; i += 1) {
     const cy = top - SKILL_ROW.previewHeight / 2 - i * (SKILL_ROW.previewHeight + ROW_SPACING);
-    addSkillRow(b, preview, { name: `preview_skill_row_${i}`, x: 0, y: cy });
+    b.instance(preview, {
+      rel: "ui/prefabs/dialogs/SkillRow.prefab",
+      overrides: [
+        { node: "SkillRow", path: ["_name"], value: `preview_skill_row_${i}` },
+        { node: "SkillRow", path: ["_lpos"], value: vec3(0, cy, 0) },
+      ],
+    });
   }
 
   // ① 技能点行（左标签 + 右数值）

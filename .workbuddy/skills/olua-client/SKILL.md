@@ -553,18 +553,34 @@ close() {
 
 列表行要不要做成 prefab、怎么做，`SkillRow` 是样板（`LeaderboardRow` 同范式）：
 
-- **节点级嵌套 prefab 不做**：仓库里没有 `cc.PrefabInstance` 的先例，格式写错 = prefab 打不开，
-  而本机没有 GUI 验证不了。替代方案是**独立 prefab + 共用构造模块**：`client/tools/lib/skill-row-parts.cjs`
-  的 `addSkillRow()` 同时产出 `ui/prefabs/dialogs/SkillRow.prefab` 和弹窗 `editor_preview` 里的
-  `preview_skill_row_N`，两份树天然同构；再用 `tools/audit-skill-row-prefab.cjs` 比对节点名 / 组件集合，
-  谁单边改了没重跑另一个生成器就红。
+- **嵌套 prefab 实例（`cc.PrefabInstance`）已打通（#1659）**：序列化形状照抄 Cocos 3.8.7 编辑器
+  自己写出来的样本，之后由 `client/tools/lib/prefab-builder.cjs` 的 `b.instance(parent, { rel, overrides })`
+  生成，一行挂一个。编辑器里它就是目标 prefab 本体（底板/子节点/组件都是真的），改标题/位置/尺寸
+  只落一条 `propertyOverride` —— 这才是「Web 组件库」那种引用，`#1655` 的字段引用只是「一个能点开的槽」。
+  - 占位节点只有 `__type__/_objFlags/_parent/_prefab/__editorExtras__`，**没有** `_name`/`_children`/
+    `_components`/`_lpos`；名字与摆位来自目标 prefab，要改就写 override（有 `_name` 就是被展开了的复制）
+  - `cc.PrefabInfo { root: 占位节点, asset: {__uuid__}, fileId: **目标 prefab 根节点的 fileId**, instance }`
+    —— 这个 `fileId` 不是随机值，override 的 `localID` 也用目标 prefab 内部那一套
+  - `cc.PrefabInstance { fileId: 随机, prefabRootNode: {__id__: 本 prefab 根节点}, propertyOverrides,
+    mountedChildren: [], mountedComponents: [], removedComponents: [] }`
+  - **根 PrefabInfo 的 `nestedPrefabInstanceRoots` 必须列出每个占位节点**，否则编辑器按普通空节点处理
+  - override = `CCPropertyOverrideInfo { targetInfo: cc.TargetInfo { localID: [fileId] }, propertyPath, value }`；
+    覆盖 `_contentSize` 这类会触发 relayout 的属性（`DialogFrame.onLoad/update` 按 UITransform 重排）
+    在编辑器里就能得到正确摆位 —— prefab 默认尺寸与弹窗尺寸不同时必须覆盖。
+- **编辑器「保存全部」会静默丢节点**（#1659 实测，代价最大的一条）：批量重存 7 个 dialog prefab 后
+  `BagDialog` 少了 `Left`/`Right`（`DialogFoot.leftLabel/rightLabel` 变成 **null**）、`AttrAllocateDialog`
+  少了 `attr_rows`（`Body.rows` = null）、`AchievementDialog` / `AutoRecycleDialog` 的节点位置被 Layout
+  重算（出现 `-141.223` / `210.257` 这种小数）。表现是 prefab 单测红；修法是
+  `git checkout <重存提交>~1 -- <那个 prefab>`，**别跟着改测试的期望值**。
+- 存量弹窗的外壳仍是 `shellPreview()` 照着 `DialogFrame.prefab` **画的第二份**（改目标不跟着变）；
+  `shellPreview(..., { shellInstance: true })` 走实例路径，#1659 只迁了 `SkillListDialog`，其余逐批迁。
 - **行 prefab 的引用挂在本体 prefab 的字段上，不在场景里**（#1655，`TabStrip.tabItemPrefab` 同款）：
   `SkillListBody` 上 `@property({type: Prefab}) rowPrefab`，生成器把 `SkillRow.prefab.meta` 的 uuid
   现读出来写成 `{__uuid__, __expectedType__: "cc.Prefab"}` 塞进组件的序列化。效果是：打开
   `SkillListDialog.prefab` 选中根节点，**右侧属性面板直接看到「技能行 Prefab」并点它跳过去**。
   同一件事只许一处 —— 场景上的 `Game.skillRowPrefab` 静态注入已删，守点会拒绝场景里再出现该字段。
-  要「就像 Web 组件库那样在属性面板里引用」，这是本仓库能做到的形态；节点级嵌套（子节点真的长成
-  另一个 prefab）仍然不做（见上一条）。
+  两种引用各管一段：**字段引用**决定「运行时实例化哪份 prefab」（`createRow` 用），**嵌套实例**决定
+  「编辑器里看到什么」（`editor_preview` 里的三行）。前者手写进组件序列化，后者由 `b.instance()` 生成。
 - **几何只能常量快照，就必须有人守**：生成器是 `.cjs`，读不了 TS 的 `configs`，`SKILL_ROW` 是
   `skillListDialogLayout.row` 的抄本。改 configs 忘了同步 → 编辑器里看到的尺寸与真机不一致，而
   任何其它测试都不会红。守点逐 key 比对（改完 configs 先改快照，再跑两个生成器）。
