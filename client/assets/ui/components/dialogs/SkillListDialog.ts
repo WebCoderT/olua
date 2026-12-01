@@ -8,6 +8,7 @@ import type { Role } from "../../../entities/Role";
 import type { SkillId } from "../../../types/skill";
 import BaseDialog from "./dialog-kit";
 import SkillShortcutSettingDialog from "./SkillShortcutSettingDialog";
+import SkillDetailDialog from "./SkillDetailDialog";
 import SkillListBody from "./SkillListBody";
 import SkillRow from "./SkillRow";
 import { skillListDialogLayout } from "../../../configs/hudLayout";
@@ -42,6 +43,8 @@ import { GUIDE_EVENT } from "../../../types/guide";
 export default class SkillListDialog extends BaseDialog {
   /** 快捷键设置弹窗（子弹窗，由本弹窗持有） */
   private shortcutKeySettingDialog = new SkillShortcutSettingDialog();
+  /** 技能详情弹窗（#1711：点行内名称 / 说明打开；本弹窗关闭时一并收掉） */
+  private skillDetailDialog = new SkillDetailDialog();
   /** 技能点标签（升级成功后改数字用） */
   private pointsLabel: Label | null = null;
   /** 技能列表的滚动内容节点（升级成功后重建行用） */
@@ -164,6 +167,7 @@ export default class SkillListDialog extends BaseDialog {
       shortcutText,
       () => this.shortcutKeySettingDialog.open(role, skillId),
       () => void this.upgrade(skillId),
+      () => this.skillDetailDialog.open(skillId, () => this.rebuild()),
     );
     const icon = row.iconNode;
     if (icon) {
@@ -186,7 +190,11 @@ export default class SkillListDialog extends BaseDialog {
     this.upgrading = true;
     try {
       const ok = await StorageManager.upgradeSkillOnServer(skillId);
-      if (ok) this.rebuild();
+      if (ok) {
+        this.rebuild();
+        // 详情若开着也跟着变（它可能在列表里升的级，也可能自己升的）
+        this.skillDetailDialog.refresh();
+      }
     } finally {
       this.upgrading = false;
     }
@@ -195,6 +203,7 @@ export default class SkillListDialog extends BaseDialog {
   /** 关闭弹窗（销毁与清引用在 BaseDialog.close）：快捷键子弹窗与悬停提示不随列表销毁，要显式收 */
   protected onClose() {
     this.shortcutKeySettingDialog.close();
+    this.skillDetailDialog.close();
     HoverTipManager.hide();
     this.pointsLabel = null;
     this.listContent = null;
