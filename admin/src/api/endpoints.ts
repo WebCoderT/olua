@@ -1783,7 +1783,7 @@ export const skillEffectsApi = {
   /**
    * 删除技能特效（DELETE /admin/skill-effects/{id}）
    *
-   * 仍被技能槽位引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把槽位清空再删。
+   * 仍被技能 / 状态引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把「动作伴随特效」清空再删。
    *
    * 权限点：gameConfig:write
    */

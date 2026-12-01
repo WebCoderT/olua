@@ -107,7 +107,7 @@ const NAV_GROUPS: NavBranch[] = [
         children: [
           { to: "/monsters", label: "怪物配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/skills", label: "技能配置", permission: PERMISSION.GAME_CONFIG_READ },
-          // 技能特效库（#1656）：独立记录，技能页按四个槽位引用；放在技能配置旁边
+          // 技能特效库（#1656）：独立记录，技能页按「动作伴随特效」引用（#1742）；放在技能配置旁边
           { to: "/skill-effects", label: "技能特效", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/statuses", label: "状态配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/combat-weights", label: "战斗力权重", permission: PERMISSION.GAME_CONFIG_READ },

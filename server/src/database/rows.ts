@@ -1807,14 +1807,8 @@ export interface SkillRow {
    * 伤害分流仍走 target_type / require_target（dash 的校验约束保证它 targetType = "0"）。
    */
   behavior: string;
-  /** 攻击槽位引用的特效记录 id（0 = 未配；#1656） */
-  effect_attack_id: number;
-  /** 技能槽位引用的特效记录 id（0 = 未配；#1656） */
-  effect_skill_id: number;
-  /** 目标槽位引用的特效记录 id（0 = 未配；#1656） */
-  effect_target_id: number;
-  /** 区域槽位引用的特效记录 id（0 = 未配；#1656） */
-  effect_area_id: number;
+  /** 动作伴随特效引用的记录 id（0 = 不播特效，只播动作；#1742） */
+  effect_id: number;
   /**
    * 按等级的冷却（#1674）：JSON 数组（秒），下标 = 技能等级 - 1
    *
@@ -1844,13 +1838,13 @@ export interface SkillRow {
 /**
  * 技能特效记录（#1656）：`skill_effects` 表的一行
  *
- * 一条记录 = 一套特效图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能行按四个槽位引用它，
- * 所以同一条特效可被多个技能复用。`offsets` 是 JSON（`[{x,y} × 8]`，下标同
- * `client/assets/configs/animation.directions`）；全 0 存 `[]`，读侧用
+ * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放。技能行（`effect_id`）与状态行
+ * （`statuses.effect_id`）都按记录 id 引用它，所以同一条特效可被多处复用。`offsets` 是 JSON
+ * （`[{x,y} × 8]`，下标同 `client/assets/configs/animation.directions`）；全 0 存 `[]`，读侧用
  * `parseSkillEffectOffsets` 补定长。
  */
 export interface SkillEffectRow {
-  /** 自增主键（技能槽位引用它；客户端不查表，配置快照里展开成完整对象） */
+  /** 自增主键（技能的伴随特效与状态的伴随特效共用，都按 id 引用；客户端不查表，配置快照里展开成完整对象） */
   id: number;
   /** 显示名（运营填；列表与技能页下拉显示它） */
   name: string;
@@ -1899,7 +1893,7 @@ export interface StatusRow {
    * 身上持续特效：关联的 `skill_effects` 记录 id（#1685；0 = 没配，只在图标栏显示）
    *
    * #1685 之前这是 `effect`（资源路径）+ `effect_hold_last` + 三个挂点列，状态自己一套口径；
-   * 现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，与技能的四个槽位**同一个库**。
+   * 现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，与技能的伴随特效**同一个库**。
    * 「状态特效」与「技能特效」不再有第二份配置。
    */
   effect_id: number;

@@ -4,7 +4,6 @@ import { SkillContext } from "../types/skill";
 import { OECCUPATION } from "../types/role";
 import AutoBattle from "../ui/core/AutoBattle";
 import CursorManager from "../ui/core/CursorManager";
-import EffectManager from "../ui/core/EffectManager";
 import LayerManager from "../ui/core/LayerManager";
 import SoundManager from "../ui/core/SoundManager";
 import CombatChannel from "../ui/utils/net/CombatChannel";
@@ -73,8 +72,8 @@ export function skillStatus(context: SkillContext) {
  * 自身突进（behavior = "dash"，十步一杀等）：朝鼠标悬停位置瞬移
  * - 悬停点在施法距离（config.distance）内：瞬移到鼠标位置
  * - 悬停点在范围外：沿「角色 → 悬停点」方向取距离上限处为落点
- * 落点先吸附到最近可行走位置（避免扎进墙/障碍），瞬移后面向突进方向播放技能动作，
- * 并在落点播放一次特效（区域技能的特效位置由技能实现决定，SkillManager 不代播）
+ * 落点先吸附到最近可行走位置（避免扎进墙/障碍），瞬移后面向突进方向播放技能动作；
+ * 动作伴随特效由 SkillManager 在释放流程末尾贴着施法者播（#1742 起突进不再单播落点特效）
  *
  * **出手也要报给服务端**（#824）：突进技能 `damage_coefficients` 是空数组（纯位移、不掷伤害），
  * 但冷却与法力是服务端的账 —— 不报等于「服务端不知道他放过这一手」，改包就能无限突进。
@@ -82,7 +81,7 @@ export function skillStatus(context: SkillContext) {
  * 位移本身仍在本地（落点校验要等 #811 位置源收口，服务端现在没有权威坐标可比）。
  */
 export function skillDash(context: SkillContext) {
-  const { config, role, caster } = context;
+  const { config, caster } = context;
   // 定向依赖鼠标悬停位置：触屏环境与开局未动过鼠标时没有悬停点，放弃本次释放
   if (!HAS_MOUSE) return;
   const screenPoint = CursorManager.getMouseScreenPoint();
@@ -100,12 +99,12 @@ export function skillDash(context: SkillContext) {
   // 落点吸附到可行走位置（网格未就绪或附近没有可站立位置时保持原落点）
   const walkable = AutoBattle.findWalkablePoint(new Vec2(landing.x, landing.y), autoBattle.dashSnapRadius);
   if (walkable) landing.set(walkable.x, walkable.y, 0);
-  // 瞬移（相机同步跟随）→ 面向突进方向播放技能动作 → 落点特效
+  // 瞬移（相机同步跟随）→ 面向突进方向播放技能动作
   caster.setWorldPositionByTransfer(landing);
   const dashDirection = getDirectionByVector(offset);
   caster.playSkillAttack(config.action, dashDirection);
-  // 区域槽位（#1656）落在这个真实落点上：偏移按突进方向取，与人物朝向一致
-  EffectManager.playAt(config, landing, role, dashDirection);
+  // 突进不再单播落点特效（#1742）：技能只有一个「动作伴随特效」，由 SkillManager
+  // 在释放流程末尾贴着施法者播
   // 落点一并上报：服务端会按施法距离再夹一次（与上面 travel 的截断同一口径），
   // 所以两端算出的是同一个点；改包报一个远处落点也打不到射程外
   CombatChannel.sendCast(config.id, "", "", { x: landing.x, y: landing.y });

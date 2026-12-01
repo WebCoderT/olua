@@ -370,7 +370,7 @@ export default class OtherPlayerManager {
    *
    * - 动画：按技能配置的 action 走 `playRemoteAction`（一次性，播完自动续播走 / 站）；
    * - 朝向：带 targetId 且目标怪还在场上时，面向目标（打向哪就面向哪）；取不到保持当前朝向；
-   * - 特效：配置带 effect 就播（落点 = 目标怪物节点，取不到时 EffectManager 自己退回释放者身上）；
+   * - 特效：配置带「动作伴随特效」就在他**自己身上**播（#1742：不再贴目标）；
    * - 静默降级：技能配置查不到（快照落后 / 技能被删）、外观缺动作段时跳过 —— 演不出可以接受，
    *   报错不行。人不在场上（动作到之前他换图 / 掉线了）同样跳过。
    */
@@ -387,8 +387,8 @@ export default class OtherPlayerManager {
       direction = getDirectionByVector(new Vec2(to.x - from.x, to.y - from.y));
     }
     view.appearance.playRemoteAction(config.action, direction);
-    // 特效：四槽位（#1656）按同一朝向取偏移；没有槽位时回落旧版单特效
-    EffectManager.play(config, view.node, target && isValid(target) ? target : null, { speedRate: defaultRoleSpeedRate }, direction);
+    // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移
+    EffectManager.play(config, view.node, { speedRate: defaultRoleSpeedRate }, direction);
   }
 
   private static create(entry: PlayerEntry, t: number): OtherPlayerView {

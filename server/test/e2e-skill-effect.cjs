@@ -4,20 +4,21 @@
  *
  * 盯的不变量（改技能特效 / 技能槽位 / 迁移逻辑时必须全绿）：
  *
- * 一、**默认值**：只给 名称 / 资源 / 类别 就能建行 —— playMode = once、duration = 0（跟施法动作）、
- *    区域类 layer = under（地面圈压脚下）、offsets 回读定长 8 项全 0、scale = 1
+ * 一、**默认值**：只给 名称 / 资源 就能建行 —— playMode = once、duration = 0（跟施法动作）、
+ *    layer = over（#1736 起手选）、offsets 回读定长 8 项全 0、scale = 1
  * 二、**8 方向偏移往返**：只传改动过的那几个方向，读回来是定长 8 项且位置不错位
  *    —— 存 `[]` 的约定与「补定长」的约定必须同时成立，否则客户端整体错位
  * 三、**校验**：类别 / 资源 / 偏移 / 时长 / 缩放越界一律 400，且**每次都不改库**
- * 四、**槽位与类别必须匹配**：把「区域」类配进「攻击」槽位 → 400（消息点名两个类别）；
- *    引用不存在的 id → 400。这条挡的是「客户端按地面点摆一套本该贴人身上的特效」
- * 五、**引用了就删不掉**：被技能槽位引用 → 409（50155）且消息里带技能 id；解绑后能删
- * 六、**快照展开**：`GET /game-config` 的 skills 段把四个槽位展开成完整记录
+ * 四、**一个伴随特效**（#1742）：任意记录都能挂上；引用不存在的 id → 400；
+ *    旧的四个 effect*Id 字段是未知字段（白名单静默剔除，不改现值）
+ * 五、**引用了就删不掉**：被技能引用 → 409（50155）且消息里带技能 id；解绑后能删
+ * 六、**快照展开**：`GET /game-config` 的 skills 段把 `effect` 展开成完整记录
  *    （客户端 EffectManager 直接读它，不用二次查表）
- * 七、**旧版单特效下线**（#1680）：停机把六列 ALTER 加回来、塞一条「旧 effect 非空」的行 →
- *    重启后六列被删、旧值**不再**搬进槽位；回执里没有旧字段，PATCH 旧字段被白名单静默剔除。
+ * 七、**旧版单特效下线 + 四槽位合并**（#1680 / #1742）：停机把六列与四个槽位列 ALTER 加回来、
+ *    配上一个值 → 重启后全部删列、`effect_id` 一律清空（不搬运）；回执里没有旧字段，
+ *    PATCH 旧字段被白名单静默剔除。
  *    另含 #1670 的收口：启动后 `skills` 不再有 `effect_status_id` 列，
- *    旧 status 类记录改成 skill，状态行自己的特效不被覆盖
+ *    状态行自己的特效不被覆盖
  * 九、**列表分页契约**（#1693）：`size=100` 合法、`size=200` 整页 400（`data` 为 null）、
  *    `page=2&size=1` 能翻页 —— 管理端「特效库读取失败」正是栽在把 size 写成 200
  *
@@ -436,9 +437,9 @@ async function api(method, url, options = {}) {
 
     //#endregion
 
-    //#region 四、技能槽位（记录没有类别，#1736 起任意记录都能进任意槽位）
+    //#region 四、动作伴随特效（#1742：四槽位合并成一列）
 
-    group("四、技能槽位：任意记录都能进任意槽位，引用不存在要挡住");
+    group("四、动作伴随特效：任意记录都能挂，引用不存在要挡住");
 
     const skillCreated = await api("POST", "admin/skills", {
       token: adminToken,
@@ -453,57 +454,52 @@ async function api(method, url, options = {}) {
       },
     });
     check(skillCreated.code === 0, "新建怪物技能成功", skillCreated.message);
+    const createdEffectKeys = Object.keys(skillCreated.data || {}).filter((key) => key.startsWith("effect"));
     check(
-      skillCreated.data
-        && !("effectStatus" in skillCreated.data)
-        && !skillCreated.data.effectAttack
-        && !skillCreated.data.effectSkill
-        && !skillCreated.data.effectTarget
-        && !skillCreated.data.effectArea,
-      "新建技能的四个槽位都是空（0 展开成 null），且回执里不再有 effectStatus 字段",
-      JSON.stringify(skillCreated.data && {
-        a: skillCreated.data.effectAttack,
-        ar: skillCreated.data.effectArea,
-      }),
+      !!skillCreated.data && skillCreated.data.effect === null && createdEffectKeys.join(",") === "effect",
+      "新建技能的动作伴随特效是 null，且回执里只有一个 effect 字段（四个槽位字段不再存在）",
+      JSON.stringify(createdEffectKeys),
     );
 
-    // #1736 之前这里会 400（「区域」类不能放进「攻击」槽位）；类别删掉后归属只由槽位列
-    // 表达，把同一条记录挂到不同槽位必须放行 —— 否则「地面圈临时当攻击特效」这类配法
-    // 就得先改记录，而记录已经没有那个字段可改
-    const crossSlot = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+    // #1742 之前这里是四个槽位（attack / skill / target / area 各一列）；合并后只剩一个，
+    // 同一条记录既能当「攻击时亮一下」也能当「施法时亮一下」—— 没有类别 / 槽位可比对
+    const bound = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectAttackId: areaId },
+      body: { effectId: areaId },
     });
-    check(crossSlot.code === 0, "任意记录都能进任意槽位（不再比对类别）", `${crossSlot.status}/${crossSlot.message}`);
+    check(bound.code === 0, "任意记录都能挂成动作伴随特效（不再比对类别）", `${bound.status}/${bound.message}`);
     check(
-      !!crossSlot.data && !!crossSlot.data.effectAttack && crossSlot.data.effectAttack.id === areaId,
-      "跨槽位绑定后回执展开的是同一条记录",
-      JSON.stringify(crossSlot.data && crossSlot.data.effectAttack && crossSlot.data.effectAttack.id),
+      !!bound.data && !!bound.data.effect && bound.data.effect.id === areaId
+        && bound.data.effect.resource === "effect/skill/1102",
+      "绑定后回执把 id 展开成整条记录（客户端不用二次查表）",
+      JSON.stringify(bound.data && bound.data.effect),
+    );
+    check(
+      !!bound.data && Array.isArray(bound.data.effect.offsets) && bound.data.effect.offsets.length === 8,
+      "展开出来的 offsets 也是定长 8 项（客户端按定长取值）",
+      JSON.stringify(bound.data && bound.data.effect && bound.data.effect.offsets),
     );
 
     const ghost = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectTargetId: 999999 },
+      body: { effectId: 999999 },
     });
     check(ghost.status === 400 && ghost.message.includes("999999"), "引用不存在的特效 → 400 且带 id", `${ghost.status}/${ghost.message}`);
 
-    const bound = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+    // 旧字段名（effectAttackId …）现在是**未知字段**：DTO 白名单静默剔除，落不了库也不改现值。
+    // 断言写「回执里还是原来那条」，而不是「回 400」—— whitelist 没开 forbidNonWhitelisted
+    const legacyBind = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectAttackId: attackEffectId, effectAreaId: areaId },
+      body: { effectAttackId: attackEffectId, effectSkillId: attackEffectId },
     });
-    check(bound.code === 0, "攻击 / 区域两个槽位都绑上", `${bound.status}/${bound.message}`);
     check(
-      bound.data && bound.data.effectAttack && bound.data.effectAttack.id === attackEffectId,
-      "回执里攻击槽位展开成整条记录（客户端不用二次查表）",
-      JSON.stringify(bound.data && bound.data.effectAttack),
-    );
-    check(
-      bound.data && bound.data.effectArea && bound.data.effectArea.id === areaId,
-      "回执里区域槽位同样展开",
-      JSON.stringify(bound.data && bound.data.effectArea),
+      legacyBind.status === 200 && !!legacyBind.data && !!legacyBind.data.effect
+        && legacyBind.data.effect.id === areaId,
+      "旧的四个 effect*Id 字段被白名单静默剔除（回执里仍是已绑的那条）",
+      JSON.stringify(legacyBind.data && legacyBind.data.effect && legacyBind.data.effect.id),
     );
 
     const refList = await api("GET", `admin/skill-effects?keyword=${encodeURIComponent("落点圈")}`, {
@@ -526,9 +522,9 @@ async function api(method, url, options = {}) {
     const unbind = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { effectAreaId: 0 },
+      body: { effectId: 0 },
     });
-    check(unbind.code === 0 && unbind.data && unbind.data.effectArea === null, "槽位传 0 = 取消引用", unbind.message);
+    check(unbind.code === 0 && !!unbind.data && unbind.data.effect === null, "effectId 传 0 = 取消引用（只播动作）", unbind.message);
 
     const removed = await api("DELETE", `admin/skill-effects/${areaId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(removed.code === 0 && removed.data && removed.data.deleted === true, "解绑后能删", `${removed.status}/${removed.message}`);
@@ -543,43 +539,46 @@ async function api(method, url, options = {}) {
 
     //#region 六、快照展开
 
-    group("六、快照：客户端读到的 skills 段带展开后的槽位");
+    group("六、快照：客户端读到的 skills 段带展开后的动作伴随特效");
+
+    const rebind = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { effectId: attackEffectId },
+    });
+    check(rebind.code === 0 && !!rebind.data && !!rebind.data.effect, "重新绑一条给快照段用", rebind.message);
 
     const snapshot = await api("GET", "game-config", { token: playerToken });
     check(snapshot.code === 0, "玩家能拉到配置快照", `${snapshot.status}/${snapshot.message}`);
     const snapshotSkill = ((snapshot.data && snapshot.data.skills) || []).find((row) => row.id === SKILL_ID);
     check(!!snapshotSkill, "快照里有这条技能", snapshot.message);
+    const snapshotEffectKeys = Object.keys(snapshotSkill || {}).filter((key) => key.startsWith("effect"));
     check(
-      !!snapshotSkill && !("effectStatus" in snapshotSkill),
-      "快照里没有第 5 类槽位（#1670 下线，客户端不再有 effectStatus 可读）",
-      JSON.stringify(snapshotSkill && Object.keys(snapshotSkill).filter((key) => key.startsWith("effect"))),
+      snapshotEffectKeys.join(",") === "effect",
+      "快照里只有一个 effect 键（effectStatus / 四个槽位都不再下发）",
+      JSON.stringify(snapshotEffectKeys),
     );
     check(
-      !!snapshotSkill && snapshotSkill.effectAttack && snapshotSkill.effectAttack.resource === "effect/skill/1002",
-      "快照里攻击槽位是完整记录（含 resource）",
-      JSON.stringify(snapshotSkill && snapshotSkill.effectAttack),
+      !!snapshotSkill && !!snapshotSkill.effect && snapshotSkill.effect.resource === "effect/skill/1002",
+      "快照里的动作伴随特效是完整记录（含 resource）",
+      JSON.stringify(snapshotSkill && snapshotSkill.effect),
     );
     check(
-      !!snapshotSkill && snapshotSkill.effectAttack.offsets.length === 8,
+      !!snapshotSkill && !!snapshotSkill.effect && snapshotSkill.effect.offsets.length === 8,
       "快照里的 offsets 也是定长 8 项（客户端按定长取值）",
-      JSON.stringify(snapshotSkill && snapshotSkill.effectAttack.offsets),
-    );
-    check(
-      !!snapshotSkill && snapshotSkill.effectArea === null,
-      "被解绑的区域槽位在快照里是 null（客户端按「没配」处理）",
-      JSON.stringify(snapshotSkill && snapshotSkill.effectArea),
+      JSON.stringify(snapshotSkill && snapshotSkill.effect && snapshotSkill.effect.offsets),
     );
 
     //#endregion
 
-    //#region 七、旧版单特效下线（#1680，停机改库 → 重启 → 六列被删）
+    //#region 七、旧版单特效下线 + 四槽位合并（#1680 / #1742）
 
-    group("七、旧版单特效下线：启动删掉六列，四槽位是唯一口径");
+    group("七、启动迁移：旧单特效六列与四槽位列被删，伴随特效一律清空");
 
     // 造一条 #1680 之前的库形态（**测试自己的输入**，不是抄出厂表）：六列在首启已被删，
-    // 这里 ALTER 加回来，再给一条技能配上「旧 effect 非空、四槽位全空」—— 正是当初
-    // 客户端回落分支服务的那种行。期望：启动后列被删，且**不再**把它搬进槽位
-    // （#1656 的启动迁移随列一起下线）。
+    // 这里 ALTER 加回来；再把 #1742 删掉的四个槽位列也加回来并配上一个值，
+    // 同时把 effect_id 也设成一个值 —— 用户口径是「四槽位一律清空、人工重配」，
+    // 所以重启后 effect_id 必须回到 0（不是「保留其中一个槽位」）。
     await stopServer(server);
     server = null;
     withDb(dbPath, (db) => {
@@ -591,6 +590,10 @@ async function api(method, url, options = {}) {
         ["effect_offset_y", "REAL NOT NULL DEFAULT 0"],
         ["effect_scale", "REAL NOT NULL DEFAULT 1"],
         ["effect_migrated", "INTEGER NOT NULL DEFAULT 0"],
+        ["effect_attack_id", "INTEGER NOT NULL DEFAULT 0"],
+        ["effect_skill_id", "INTEGER NOT NULL DEFAULT 0"],
+        ["effect_target_id", "INTEGER NOT NULL DEFAULT 0"],
+        ["effect_area_id", "INTEGER NOT NULL DEFAULT 0"],
       ];
       for (const [name, ddl] of legacy) {
         if (!columns.has(name)) db.exec(`ALTER TABLE skills ADD COLUMN ${name} ${ddl}`);
@@ -599,56 +602,68 @@ async function api(method, url, options = {}) {
         `UPDATE skills
             SET effect = ?, effect_on_self = 1, effect_offset_x = 12.5, effect_offset_y = -8,
                 effect_scale = 1.25, effect_migrated = 0,
-                effect_attack_id = 0, effect_skill_id = 0, effect_target_id = 0, effect_area_id = 0
+                effect_attack_id = ?, effect_skill_id = ?, effect_target_id = ?, effect_area_id = ?,
+                effect_id = ?
           WHERE id = ?`,
-      ).run("effect/status/9002@0", SKILL_ID);
+      ).run(
+        "effect/status/9002@0",
+        areaId,
+        areaId,
+        areaId,
+        areaId,
+        areaId,
+        SKILL_ID,
+      );
     });
 
     server = await startServer(dbPath);
     baseUrl = server.baseUrl;
-    check(true, "重启完成（删列迁移在启动期跑完）");
+    check(true, "重启完成（删列 / 合并迁移在启动期跑完）");
 
-    // 表结构收口（#1680 + #1670）：旧版六列与第 5 个槽位列都不该在表里 ——
-    // 留着的话配置快照（SELECT *）会一直带着没人读的旋钮，下一个人以为还能配
+    // 表结构收口（#1680 + #1670 + #1742）：旧单特效六列、第 5 个槽位列、四个旧槽位列都不该在表里
     withDb(dbPath, (db) => {
       const columns = db.prepare("PRAGMA table_info(skills)").all().map((row) => row.name);
-      const leftover = ["effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated"]
-        .filter((name) => columns.includes(name));
-      check(leftover.length === 0, "启动后 skills 表里不再有旧版单特效的六列（#1680 下线）", leftover.join(",") || "（无残留）");
-      check(
-        !columns.includes("effect_status_id"),
-        "第 5 个槽位列 effect_status_id 也不在（#1670 下线）",
-        columns.filter((name) => name.startsWith("effect")).join(","),
-      );
-      check(
-        ["effect_attack_id", "effect_skill_id", "effect_target_id", "effect_area_id"].every((name) => columns.includes(name)),
-        "四个槽位列一个不少",
-        columns.filter((name) => name.startsWith("effect")).join(","),
-      );
+      const leftover = [
+        "effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated",
+        "effect_status_id",
+        "effect_attack_id", "effect_skill_id", "effect_target_id", "effect_area_id",
+      ].filter((name) => columns.includes(name));
+      check(leftover.length === 0, "启动后 skills 表里不再有旧单特效 / 旧槽位的任何一列", leftover.join(",") || "（无残留）");
+      check(columns.includes("effect_id"), "只留下 effect_id 这一列（#1742）", columns.filter((name) => name.startsWith("effect")).join(","));
+
+      const row = db.prepare("SELECT effect_id FROM skills WHERE id = ?").get(SKILL_ID);
+      check(!!row && row.effect_id === 0, "四个旧槽位的值一律清空（不搬运最新/任意一个）", JSON.stringify(row));
     });
 
     const afterDrop = await api("GET", `admin/skills?keyword=${SKILL_ID}`, { token: adminToken, zoneId: ADMIN_ZONE });
     const droppedRow = ((afterDrop.data && afterDrop.data.list) || []).find((row) => row.id === SKILL_ID);
+    // 注意别把新的 `effect` 当旧字段：这里是「旧版单特效 / 旧四槽位」的键名清单
     const legacyKeys = Object.keys(droppedRow || {}).filter((key) =>
-      ["effect", "effectOnSelf", "effectOffsetX", "effectOffsetY", "effectScale"].includes(key),
+      ["effectOnSelf", "effectOffsetX", "effectOffsetY", "effectScale",
+        "effectAttack", "effectSkill", "effectTarget", "effectArea"].includes(key),
     );
     check(
       !!droppedRow && legacyKeys.length === 0,
-      "技能回执里不再有旧特效字段（DTO 已删，客户端拿不到）",
+      "技能回执里不再有旧特效 / 旧槽位字段（DTO 已删，客户端拿不到）",
       legacyKeys.join(",") || "（无残留）",
     );
     check(
-      !!droppedRow && droppedRow.effectAttack === null && droppedRow.effectSkill === null
-        && droppedRow.effectTarget === null && droppedRow.effectArea === null,
-      "旧 effect 不再被搬进槽位（#1656 的启动迁移随列下线，四槽位保持空）",
-      JSON.stringify(droppedRow && { a: droppedRow.effectAttack, s: droppedRow.effectSkill }),
+      !!droppedRow && droppedRow.effect === null,
+      "旧 effect 与旧四槽位都不再搬进伴随特效（#1742：存量一律清空、人工重配）",
+      JSON.stringify(droppedRow && droppedRow.effect),
     );
 
     // 旧字段现在只是**未知字段**：DTO 的 whitelist 静默剔除 —— 落不了库，也不影响同一请求里的其它字段
     const patchLegacy = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { label: "旧特效下线后的技能", effect: "effect/skill/1002", effectOnSelf: true, effectOffsetX: 30 },
+      body: {
+        label: "旧特效下线后的技能",
+        effect: "effect/skill/1002",
+        effectOnSelf: true,
+        effectOffsetX: 30,
+        effectAttackId: attackEffectId,
+      },
     });
     check(
       patchLegacy.status === 200 && !!patchLegacy.data && patchLegacy.data.label === "旧特效下线后的技能",
@@ -656,21 +671,22 @@ async function api(method, url, options = {}) {
       `${patchLegacy.status} ${patchLegacy.message}`,
     );
     check(
-      !!patchLegacy.data && !("effect" in patchLegacy.data) && !("effectOnSelf" in patchLegacy.data),
-      "PATCH 回执里同样没有旧字段（写不进、也读不出）",
-      JSON.stringify(Object.keys(patchLegacy.data || {}).filter((key) => key.startsWith("effect"))),
+      !!patchLegacy.data && patchLegacy.data.effect === null
+        && !("effectOnSelf" in patchLegacy.data) && !("effectAttack" in patchLegacy.data),
+      "PATCH 回执里旧的 effect 是字符串也写不进去（伴随特效仍是 null）",
+      JSON.stringify({ effect: patchLegacy.data && patchLegacy.data.effect, keys: Object.keys(patchLegacy.data || {}).filter((key) => key.startsWith("effect")) }),
     );
 
     //#endregion
 
     //#region 八、旧「状态」槽位的存量迁移（#1670）
 
-    group("八、旧 status 槽位下线：状态技能清槽位、其余搬进 skill、状态行已有的光不被覆盖");
+    group("八、旧 status 槽位下线：状态型技能清槽位、普通技能也不再回填（#1742 清空口径）");
 
     // 老库形态（这是**测试自己的输入**，模拟 #1656 ~ #1670 之间运营配过的行）：
     // - 三条技能都还挂着 `effect_status_id`（列已被首启删掉，这里 ALTER 加回来）
     // - 状态型技能：一条对应「状态行还没配光」，一条对应「状态行已经配了光」
-    // - 普通技能：槽位里的资源要归位到 effect_skill_id
+    // - 普通技能：旧 status 槽位**不再**搬进伴随特效（#1742 用户口径：一律清空）
     const STATUS_WITH_FX = "9901";
     const STATUS_WITHOUT_FX = "9902";
     await stopServer(server);
@@ -713,19 +729,19 @@ async function api(method, url, options = {}) {
       // 原行 → 状态型（状态行还没配光）
       db.prepare(
         `UPDATE skills SET behavior = 'status', category = '2', status_id = ?, effect_status_id = ?,
-                effect_attack_id = 0, effect_skill_id = 0, effect_target_id = 0, effect_area_id = 0
+                effect_id = 0
           WHERE id = ?`,
       ).run(STATUS_WITHOUT_FX, staleOnce, SKILL_ID);
-      // 克隆一 → 普通技能（槽位里的资源要搬到 skill 槽位）
+      // 克隆一 → 普通技能（#1742：旧 status 槽位不再搬进伴随特效）
       db.prepare(
         `UPDATE skills SET behavior = 'attack', category = '0', status_id = '', effect_status_id = ?,
-                effect_attack_id = 0, effect_skill_id = 0, effect_target_id = 0, effect_area_id = 0
+                effect_id = 0
           WHERE id = ?`,
       ).run(stalePlain, PLAIN_SKILL_ID);
       // 克隆二 → 状态型（状态行已经有光，迁移不许覆盖）
       db.prepare(
         `UPDATE skills SET behavior = 'status', category = '2', status_id = ?, effect_status_id = ?,
-                effect_attack_id = 0, effect_skill_id = 0, effect_target_id = 0, effect_area_id = 0
+                effect_id = 0
           WHERE id = ?`,
       ).run(STATUS_WITH_FX, staleLoop, KEEP_STATUS_SKILL_ID);
     });
@@ -742,20 +758,19 @@ async function api(method, url, options = {}) {
     const keepStatusSkillRow = byId.get(KEEP_STATUS_SKILL_ID);
 
     check(
-      !!statusSkillRow && statusSkillRow.effectSkill === null && statusSkillRow.effectAttack === null
-        && statusSkillRow.effectTarget === null && statusSkillRow.effectArea === null,
-      "状态型技能：旧 status 槽位被清空，四个槽位都是空的（不搬到 skill 槽位）",
-      JSON.stringify(statusSkillRow && { s: statusSkillRow.effectSkill, a: statusSkillRow.effectAttack }),
+      !!statusSkillRow && statusSkillRow.effect === null,
+      "状态型技能：旧 status 槽位被清空，伴随特效仍是空",
+      JSON.stringify(statusSkillRow && statusSkillRow.effect),
     );
     check(
-      !!plainSkillRow && plainSkillRow.effectSkill && plainSkillRow.effectSkill.resource === "effect/skill/1002",
-      "普通技能的旧 status 槽位搬进了 skill 槽位（贴施法者、同时刻播，行为不变）",
-      JSON.stringify(plainSkillRow && plainSkillRow.effectSkill),
+      !!plainSkillRow && plainSkillRow.effect === null,
+      "普通技能的旧 status 槽位也不再搬进伴随特效（#1742：存量一律清空）",
+      JSON.stringify(plainSkillRow && plainSkillRow.effect),
     );
     check(
-      !!keepStatusSkillRow && keepStatusSkillRow.effectSkill === null,
+      !!keepStatusSkillRow && keepStatusSkillRow.effect === null,
       "另一条状态型技能同样只清槽位、不搬资源",
-      JSON.stringify(keepStatusSkillRow && keepStatusSkillRow.effectSkill),
+      JSON.stringify(keepStatusSkillRow && keepStatusSkillRow.effect),
     );
 
     const statusList = await api("GET", "admin/statuses?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });

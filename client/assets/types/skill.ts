@@ -97,18 +97,6 @@ export type SkillContextInput = Omit<SkillContext, "config" | "level">;
 
 //#region 技能特效库（#1656）
 
-/**
- * 技能的四个特效槽位（与服务端 `SKILL_EFFECT_SLOT_VALUES` 逐值一致）
- *
- * 槽位在**技能行的四列上**（`effect_<slot>_id`），决定贴谁：attack / skill 挂施法者，
- * target 挂目标（无目标退回施法者），area 落地面点。**特效记录本身没有类别**（#1736）：
- * 同一条记录可以被任意槽位引用，管理端的预览参考物由运营自选 —— 客户端不参与那份口径。
- *
- * 状态技能的**身上持续特效不在这里**（#1670）：那是 `statuses.effect`，
- * 由 `StatusManager` 播；技能侧原先的 `status` 槽位与它重复，已下线。
- */
-export type SkillEffectSlot = "attack" | "skill" | "target" | "area";
-
 /** 播放形态（与服务端 `SKILL_EFFECT_PLAY_MODE_VALUES` 逐值一致） */
 export type SkillEffectPlayMode = "once" | "loop" | "hold_last";
 
@@ -116,10 +104,14 @@ export type SkillEffectPlayMode = "once" | "loop" | "hold_last";
 export type SkillEffectLayer = "over" | "under";
 
 /**
- * 一条特效记录（快照里嵌在技能的槽位上，客户端只取「怎么演」这几项）
+ * 动作伴随特效（#1742）：释放技能时在施法者身上播的那一条记录
  *
- * `offsets` 是 8 方向偏移，下标顺序 = `configs/animation.directions`（上 / 右上 / 右 / 右下 /
- * 下 / 左下 / 左 / 左上）；服务端「全 0 存空数组」省体积，所以读侧必须按定长补 0。
+ * 快照里嵌在技能行上（`effect`），**只有一个**：不分攻击 / 技能 / 目标 / 区域，不管
+ * 技能是什么动作、有没有目标、是不是突进，都只播这一条、只贴在施法者身上。
+ * 记 `undefined` 就表示这次释放只播动作、不播特效。
+ *
+ * 状态技能的**身上持续特效不在这里**（#1670）：那是 `statuses.effect`，
+ * 由 `StatusManager` 播。
  */
 export interface SkillEffectConfig {
   /** 特效图集路径（resources 下 plist，不含扩展名；多页 @0/@1 由 AnimationHelper 拼） */
@@ -136,14 +128,16 @@ export interface SkillEffectConfig {
   duration: number;
   /** 层级 */
   layer: SkillEffectLayer;
-  /** 8 方向偏移（长度恒为 8，缺项由 toSkillEffect 补 0） */
+  /**
+   * 8 方向偏移（长度恒为 8，缺项由 toSkillEffect 补 0）
+   *
+   * 下标顺序 = `configs/animation.directions`（上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上）；
+   * 服务端「全 0 存空数组」省体积，读侧按定长补 0。
+   */
   offsets: Array<{ x: number; y: number }>;
   /** 等比缩放（1 = 原始尺寸） */
   scale: number;
 }
-
-/** 技能挂的四个特效槽位（哪个槽位没配就没有这个键） */
-export type SkillEffectSlots = Partial<Record<SkillEffectSlot, SkillEffectConfig>>;
 
 //#endregion
 
@@ -199,13 +193,13 @@ export interface SkillConfig {
   /** 是否可自动释放 */
   canAuto: boolean;
   /**
-   * 四个特效槽位（#1656）：攻击 / 技能 / 目标 / 区域，各自引用一条特效记录。
+   * 动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录。
    *
-   * 这是技能特效的**唯一**口径：有槽位就按槽位演（见 core/EffectManager），一条都没配
-   * 就什么都不播。旧版单特效（`effect` / `effectIsOnSelf` + 行上的偏移缩放）已随
-   * #1680 整体下线，客户端不再回落它 —— 状态技能的持续特效走 `statuses.effect`。
+   * 技能特效的**唯一**口径（见 core/EffectManager）：配了就播，`undefined` = 只播动作。
+   * 旧版单特效（`effect` / `effectIsOnSelf` + 行上的偏移缩放）已随 #1680 整体下线，
+   * #1656 的四个槽位也在 #1742 合并成这一个字段 —— 状态技能的持续特效走 `statuses.effect`。
    */
-  effectSlots?: SkillEffectSlots;
+  effect?: SkillEffectConfig;
   /**
    * 释放成功后给**自己**挂的状态 id（#367：替代原来手写在 configs/status 的 skillStatusMap）
    * 状态型技能必填；普通伤害技能留空

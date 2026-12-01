@@ -267,7 +267,7 @@ export class GameConfigService {
     private readonly fashionsRepo: FashionRepository,
     private readonly skillsRepo: SkillRepository,
     private readonly statusesRepo: StatusRepository,
-    /** 技能特效库（#1656）：技能槽位引用它，删除前要查引用 */
+    /** 技能特效库（#1656）：技能 / 状态引用它，删除前要查引用（#1742 起技能只有一个伴随特效） */
     private readonly skillEffectsRepo: SkillEffectRepository,
     private readonly monsterSkillsRepo: MonsterSkillRepository,
     private readonly questsRepo: QuestRepository,
@@ -2035,13 +2035,9 @@ export class GameConfigService {
     if (dto.targetType !== undefined) next.target_type = dto.targetType;
     if (dto.behavior !== undefined) next.behavior = dto.behavior;
     if (dto.action !== undefined) next.action = dto.action;
-    // 技能特效槽位（#1656）：0 = 取消配置；非 0 时记录必须存在且类别与槽位一致
-    // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）。
-    // 状态特效不在这四个槽位里（#1670 / #1685）：身上那一层是 statuses.effect_id 指向的记录 id
-    if (dto.effectAttackId !== undefined) next.effect_attack_id = this.skillEffectSlotValue(dto.effectAttackId);
-    if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue(dto.effectSkillId);
-    if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue(dto.effectTargetId);
-    if (dto.effectAreaId !== undefined) next.effect_area_id = this.skillEffectSlotValue(dto.effectAreaId);
+    // 动作伴随特效（#1742）：0 = 取消配置（只播动作）；非 0 时记录必须存在。
+    // 状态特效不在这里（#1670 / #1685）：身上那一层是 statuses.effect_id 指向的记录 id
+    if (dto.effectId !== undefined) next.effect_id = this.skillEffectValue(dto.effectId);
     // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
@@ -2134,11 +2130,8 @@ export class GameConfigService {
       category: dto.category ?? "0",
       target_type: dto.targetType ?? "1",
       action: dto.action ?? "",
-      // 技能特效槽位（#1656）：新建时可直接带；0 = 未配。类别不匹配当场拒
-      effect_attack_id: this.skillEffectSlotValue(dto.effectAttackId ?? 0),
-      effect_skill_id: this.skillEffectSlotValue(dto.effectSkillId ?? 0),
-      effect_target_id: this.skillEffectSlotValue(dto.effectTargetId ?? 0),
-      effect_area_id: this.skillEffectSlotValue(dto.effectAreaId ?? 0),
+      // 动作伴随特效（#1742）：新建时可直接带；0 = 不播特效（只播动作）
+      effect_id: this.skillEffectValue(dto.effectId ?? 0),
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
       cooldowns: serializeCooldowns(dto.cooldowns),
       mp_costs: serializeMpCosts(dto.mpCosts),
@@ -2302,12 +2295,12 @@ export class GameConfigService {
   }
 
   /**
-   * 槽位引用的校验：0 = 取消配置；非 0 时记录必须存在，且类别与槽位一致
+   * 动作伴随特效引用的校验（#1742）：0 = 取消配置（只播动作）；非 0 时记录必须存在
    *
-   * 类别不匹配必须挡住：把「目标」类配进「区域」槽位不会让任何地方报错，但客户端会按
-   * 地面点去摆一套本该贴人身上的特效 —— 运营只会看到「它怎么跑到地上了」。
+   * 记录本身没有类别（#1736），所以这里只查存在性 —— 任意特效都能挂到任意技能上，
+   * 「往哪摆、怎么演」全由记录自己的配置决定。
    */
-  private skillEffectSlotValue(id: number): number {
+  private skillEffectValue(id: number): number {
     if (!id) return 0;
     const row = this.skillEffectsRepo.findById(id);
     if (!row) throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${id} 不存在`);
@@ -2722,12 +2715,9 @@ export class GameConfigService {
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);
     row.mp_costs = serializeMpCosts([0]);
-    // 不挂状态、四个特效槽位全空
+    // 不挂状态、也不配动作伴随特效（#1742：只有一列，0 = 只播动作）
     row.status_id = "";
-    row.effect_attack_id = 0;
-    row.effect_skill_id = 0;
-    row.effect_target_id = 0;
-    row.effect_area_id = 0;
+    row.effect_id = 0;
     // 特殊效果全 0：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人
     row.push_distance = 0;
     row.push_chance = 0;

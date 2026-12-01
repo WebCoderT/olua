@@ -24,12 +24,6 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
-import {
-  SKILL_EFFECT_SLOT_HINTS,
-  SKILL_EFFECT_SLOT_LABELS,
-  SKILL_EFFECT_SLOT_VALUES,
-  type SkillEffectSlot,
-} from "../../../server/src/common/constants/skill-effect";
 // 按等级冷却（#1674）：档数上限 / 单档限界**直引服务端常量**，页面里不另写一份数字 ——
 // 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
 import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server/src/common/constants/skill-cooldown";
@@ -80,16 +74,13 @@ interface SkillForm {
   behavior: string;
   action: string;
   /**
-   * 技能特效槽位（#1656）：四类各引用一条 `skill_effects` 的 id（字符串 "0" = 未配）
+   * 动作伴随特效（#1742）：引用一条 `skill_effects` 的 id（字符串 "0" = 不选，只播动作）
    *
-   * 这是技能特效的**唯一**口径（#1680 起旧版单特效 `effect` / `effect_on_self` +
-   * 行上的偏移缩放已从库到客户端整体下线）。状态技能的身上的特效不在这里
-   * （#1670）：那是 `statuses.effect`，在状态页配。
+   * 这是技能特效的**唯一**口径：释放时在施法者身上播，与技能动作同时开始。
+   * #1656 的四个槽位（攻击 / 技能 / 目标 / 区域）已合并成这一个字段；
+   * 状态技能的身上的特效不在这里（#1670）：那是 `statuses.effect`，在状态页配。
    */
-  effectAttackId: string;
-  effectSkillId: string;
-  effectTargetId: string;
-  effectAreaId: string;
+  effectId: string;
   /**
    * 按等级的冷却与蓝耗（#1674 / #1684）：下标 + 1 = 技能等级，整份替换
    *
@@ -171,11 +162,8 @@ function toForm(item: Skill): SkillForm {
     targetType: item.targetType,
     behavior: item.behavior || "attack",
     action: item.action,
-    // 槽位（#1656）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
-    effectAttackId: String(item.effectAttack?.id ?? 0),
-    effectSkillId: String(item.effectSkill?.id ?? 0),
-    effectTargetId: String(item.effectTarget?.id ?? 0),
-    effectAreaId: String(item.effectArea?.id ?? 0),
+    // 动作伴随特效（#1742）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
+    effectId: String(item.effect?.id ?? 0),
     tiers: mergeSkillTiers(item.cooldowns ?? [], item.mpCosts ?? []),
     distance: String(item.distance),
     levelReq: String(item.levelReq),
@@ -227,10 +215,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     castLockMs: "0",
     requireTarget: true,
     statusId: "",
-    effectAttackId: "0",
-    effectSkillId: "0",
-    effectTargetId: "0",
-    effectAreaId: "0",
+    // 动作伴随特效（#1742）：基础攻击不配，0 = 只播动作
+    effectId: "0",
     // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级
     tiers: [{ cooldown: "1", mpCost: "0" }],
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
@@ -259,31 +245,21 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 校验分工：跨字段约束（状态型技能必须有状态、主动技能至少一条倍率）在这里做**即时提示**，
  * 权威在服务端（`assertSkillConsistency`：40000）。`owner` / `id` 是行身份，不可改。
  */
-/** 技能特效的四个槽位（#1656）：键名 = `skills.effect_<槽位>_id`（记录侧不带类别，#1736） */
-type SkillEffectSlotKey = SkillEffectSlot;
-
-/** 表单字段名（槽位 → SkillForm 的键） */
-const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectAttackId" | "effectSkillId" | "effectTargetId" | "effectAreaId"> = {
-  attack: "effectAttackId",
-  skill: "effectSkillId",
-  target: "effectTargetId",
-  area: "effectAreaId",
-};
-
 /**
- * 技能页的五个特效下拉（#1656）
+ * 动作伴随特效（#1742）
  *
- * 选项按类别过滤 —— 每个槽位只列同类记录，避免「把区域特效配进目标槽位」这种一眼看不出的错。
- * 记录本身（资源 / 8 方向偏移 / 播放形态）在「技能特效」页维护，这里只做选择。
+ * 只有一个下拉：记录本身（资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放）在「技能特效」页维护，
+ * 这里只做选择；**不选 = 只播动作**。特效永远在施法者身上播、与技能动作同时开始 ——
+ * #1656 的四个槽位（攻击 / 技能 / 目标 / 区域）已合并，不再区分贴谁 / 落点。
  */
-function SkillEffectSlots({
-  slots,
+function SkillEffectField({
+  value,
   onChange,
   disabled = false,
 }: {
-  slots: Record<SkillEffectSlotKey, string>;
-  onChange: (key: SkillEffectSlotKey, value: string) => void;
-  /** 基础攻击技能（#1743）：四个槽位一律不许配，整块只读 */
+  value: string;
+  onChange: (value: string) => void;
+  /** 基础攻击技能（#1743）：不配技能特效，整块只读 */
   disabled?: boolean;
 }) {
   const [list, setList] = useState<SkillEffect[]>([]);
@@ -294,48 +270,38 @@ function SkillEffectSlots({
         if (!cancelled) setList(items);
       })
       .catch(() => {
-        /* 拉不到就只显示「（未配置）」，不影响保存其它字段 */
+        /* 拉不到就只显示「（不选择）」，不影响保存其它字段 */
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  // 记录被删 / 列表还没拉到：保留原值，避免保存时被悄悄清空
+  const known = list.some((item) => String(item.id) === value);
   return (
     <div>
-      <span className="mb-2 block text-xs font-medium text-ink-4">
-        技能特效（四个槽位各选一条；资源与挂点在「技能特效」页维护，任意特效都能选）
-      </span>
+      <span className="mb-2 block text-xs font-medium text-ink-4">技能特效</span>
       {disabled ? (
         <p className="mb-2 rounded-lg border border-dashed border-line px-3 py-2 text-xs text-ink-5">
-          基础攻击技能不配技能特效：四个槽位保存时一律清空。普通攻击的表现靠施法动作本身。
+          基础攻击技能不配技能特效：保存时一律清空。普通攻击的表现靠施法动作本身。
         </p>
       ) : null}
-      <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
-        {SKILL_EFFECT_SLOT_VALUES.map((key) => {
-          // #1736 起记录上没有类别：四个槽位都列全部特效（服务端只校验记录存在）
-          const options = list;
-          const value = slots[key];
-          const known = options.some((item) => String(item.id) === value);
-          return (
-            <Field
-              key={key}
-              label={`${SKILL_EFFECT_SLOT_LABELS[key]}特效`}
-              hint={SKILL_EFFECT_SLOT_HINTS[key]}
-            >
-              <Select value={value} disabled={disabled} onChange={(event) => onChange(key, event.target.value)}>
-                <option value="0">（不配置）</option>
-                {options.map((item) => (
-                  <option key={item.id} value={String(item.id)}>
-                    {item.name}（#{item.id}）
-                  </option>
-                ))}
-                {/* 记录被删 / 列表还没拉到 / 类别被改过：保留原值，避免保存时被悄悄清空 */}
-                {value !== "0" && !known ? <option value={value}>#{value}（未在列表中）</option> : null}
-              </Select>
-            </Field>
-          );
-        })}
+      <div className="rounded-xl border border-line bg-surface-0/40 p-4">
+        <Field
+          label="动作伴随特效"
+          hint="释放动作时在自身表演；资源与挂点在「技能特效」页维护。不选 = 只播动作"
+        >
+          <Select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+            <option value="0">（不选择，只播动作）</option>
+            {list.map((item) => (
+              <option key={item.id} value={String(item.id)}>
+                {item.name}（#{item.id}）
+              </option>
+            ))}
+            {value !== "0" && !known ? <option value={value}>#{value}（未在列表中）</option> : null}
+          </Select>
+        </Field>
       </div>
     </div>
   );
@@ -587,12 +553,9 @@ function SkillEditDialog({
       targetType: form.targetType as UpdateSkill["targetType"],
       behavior: form.behavior as UpdateSkill["behavior"],
       action: form.action.trim(),
-      // 技能特效槽位（#1656）：0 = 取消配置；类别不匹配由服务端 400 拦。
+      // 动作伴随特效（#1742）：0 = 不选（只播动作）；记录不存在由服务端 400 拦。
       // 旧版单特效（#1680）已整体下线，这里不再带 effect / effectOnSelf / 挂点三项
-      effectAttackId: Number(form.effectAttackId) || 0,
-      effectSkillId: Number(form.effectSkillId) || 0,
-      effectTargetId: Number(form.effectTargetId) || 0,
-      effectAreaId: Number(form.effectAreaId) || 0,
+      effectId: Number(form.effectId) || 0,
       cooldowns: tierRows.map((row) => Number(row.cooldown)),
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       distance: Number(form.distance),
@@ -748,16 +711,7 @@ function SkillEditDialog({
           </Select>
         </Field>
       </div>
-      <SkillEffectSlots
-        slots={{
-          attack: form.effectAttackId,
-          skill: form.effectSkillId,
-          target: form.effectTargetId,
-          area: form.effectAreaId,
-        }}
-        onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
-        disabled={locked}
-      />
+      <SkillEffectField value={form.effectId} onChange={(value) => set("effectId", value)} disabled={locked} />
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
@@ -1073,11 +1027,8 @@ function emptyCreateForm() {
     targetType: "1",
     behavior: "attack",
     action: "attack",
-    // 新行一律走四槽位（#1656）；状态特效在状态页配（#1670），旧版单特效已下线（#1680）
-    effectAttackId: "0",
-    effectSkillId: "0",
-    effectTargetId: "0",
-    effectAreaId: "0",
+    // 新行默认不播特效（#1742）；状态特效在状态页配（#1670），旧版单特效已下线（#1680）
+    effectId: "0",
     cooldown: "8",
     distance: "80",
     castLockMs: "800",
@@ -1138,10 +1089,7 @@ function SkillCreateDialog({
       cooldown: "1",
       castLockMs: "0",
       statusId: "",
-      effectAttackId: "0",
-      effectSkillId: "0",
-      effectTargetId: "0",
-      effectAreaId: "0",
+      effectId: "0",
     });
   };
 
@@ -1218,11 +1166,8 @@ function SkillCreateDialog({
       levelReq: form.isBasicAttack ? 1 : undefined,
       statusId: form.isBasicAttack ? "" : form.statusId,
       requireTarget: form.isBasicAttack ? true : !stateful,
-      // 四个特效槽位（#1656）：0 = 不配置；基础攻击一律不配（#1743）
-      effectAttackId: form.isBasicAttack ? 0 : Number(form.effectAttackId),
-      effectSkillId: form.isBasicAttack ? 0 : Number(form.effectSkillId),
-      effectTargetId: form.isBasicAttack ? 0 : Number(form.effectTargetId),
-      effectAreaId: form.isBasicAttack ? 0 : Number(form.effectAreaId),
+      // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
+      effectId: form.isBasicAttack ? 0 : Number(form.effectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
@@ -1363,16 +1308,11 @@ function SkillCreateDialog({
           <Input value={form.rate} onChange={(event) => set("rate", event.target.value)} disabled={stateful} />
         </Field>
       </div>
-      {/* 特效资源与 8 方向偏移在「技能特效」页维护，这里只选（#1656） */}
+      {/* 特效资源与 8 方向偏移在「技能特效」页维护，这里只选（#1742） */}
       <div className="mt-4">
-        <SkillEffectSlots
-          slots={{
-            attack: form.effectAttackId,
-            skill: form.effectSkillId,
-            target: form.effectTargetId,
-            area: form.effectAreaId,
-          }}
-          onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
+        <SkillEffectField
+          value={form.effectId}
+          onChange={(value) => set("effectId", value)}
           disabled={form.isBasicAttack}
         />
       </div>

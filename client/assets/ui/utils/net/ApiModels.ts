@@ -4048,7 +4048,7 @@ export type SkillEffectOffset = {
 
 export type SkillEffect = {
   /**
-   * 自增 id（技能槽位引用它）
+   * 自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）
    */
   id: number;
   /**
@@ -4092,7 +4092,7 @@ export type SkillEffect = {
    */
   updatedAt: number;
   /**
-   * 被多少个技能槽位引用（列表页用；详情 / 客户端配置里不带）
+   * 被多少个技能 / 状态引用（列表页用；详情 / 客户端配置里不带）
    */
   refCount?: number;
 };
@@ -4148,21 +4148,9 @@ export type Skill = {
    */
   action: string;
   /**
-   * 攻击槽位引用的特效记录（null = 未配；#1656）
+   * 动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录（null = 不播，只播动作）。资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放 / 时长全部取记录自己的配置
    */
-  effectAttack?: SkillEffect | null;
-  /**
-   * 技能槽位引用的特效记录（null = 未配；#1656）
-   */
-  effectSkill?: SkillEffect | null;
-  /**
-   * 目标槽位引用的特效记录（null = 未配；#1656）
-   */
-  effectTarget?: SkillEffect | null;
-  /**
-   * 区域槽位引用的特效记录（null = 未配；#1656）
-   */
-  effectArea?: SkillEffect | null;
+  effect?: SkillEffect | null;
   /**
    * 按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）
    *
@@ -4296,21 +4284,9 @@ export type UpdateSkill = {
    */
   action?: string;
   /**
-   * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   * 动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改
    */
-  effectAttackId?: number;
-  /**
-   * 技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
-   */
-  effectSkillId?: number;
-  /**
-   * 目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
-   */
-  effectTargetId?: number;
-  /**
-   * 区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
-   */
-  effectAreaId?: number;
+  effectId?: number;
   /**
    * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。
    *
@@ -4421,21 +4397,9 @@ export type CreateSkill = {
    */
   action?: string;
   /**
-   * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   * 动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改
    */
-  effectAttackId?: number;
-  /**
-   * 技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
-   */
-  effectSkillId?: number;
-  /**
-   * 目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
-   */
-  effectTargetId?: number;
-  /**
-   * 区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
-   */
-  effectAreaId?: number;
+  effectId?: number;
   /**
    * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。
    *
