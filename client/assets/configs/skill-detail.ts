@@ -13,14 +13,13 @@
  * 字段口径唯一来源：服务端 `SkillDto`（server/src/modules/game-config/dto/skill.dto.ts）→
  * `GET /game-config` 快照 `skills` 段。本文件不写任何出厂值、不按 id 特判。
  */
-import type { SkillEffectCategory, SkillId } from "../types/skill";
+import type { SkillEffectSlot, SkillId } from "../types/skill";
 
 /** 快照里嵌在技能槽位上的特效记录（只取展示需要的字段；与 SkillEffectSeedLike 结构兼容） */
 export interface SkillDetailEffectSeedLike {
   id?: number;
   name?: string;
   resource?: string;
-  category?: string;
   playMode?: string;
   duration?: number;
   layer?: string;
@@ -68,7 +67,7 @@ export interface SkillDetailSeedLike {
 
 /** 一条特效槽位的展示数据（slot = 归属槽，name / 形态等都来自服务端记录） */
 export interface SkillDetailEffect {
-  slot: SkillEffectCategory;
+  slot: SkillEffectSlot;
   name: string;
   resource: string;
   playMode: string;
@@ -119,7 +118,7 @@ export interface SkillDetailData {
 export const skillDetails = new Map<SkillId, SkillDetailData>();
 
 /** 快照里四个特效槽位的字段名（顺序 = 展示顺序，与服务端 skill_effects 的类别一致） */
-const DETAIL_EFFECT_SLOTS: Array<[SkillEffectCategory, keyof SkillDetailSeedLike]> = [
+const DETAIL_EFFECT_SLOTS: Array<[SkillEffectSlot, keyof SkillDetailSeedLike]> = [
   ["attack", "effectAttack"],
   ["skill", "effectSkill"],
   ["target", "effectTarget"],

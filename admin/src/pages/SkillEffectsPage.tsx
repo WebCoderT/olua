@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { CreateSkillEffect, SkillEffect, SkillEffectQuery, UpdateSkillEffect } from "../api";
+import type { CreateSkillEffect, SkillEffect, UpdateSkillEffect } from "../api";
 import { formatTime, PERMISSION, skillEffectsApi } from "../api";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { EntityCard } from "../components/EntityCard";
@@ -15,9 +15,6 @@ import { toastError, toastSuccess } from "../store/toast";
 import { invalidateSkillEffects } from "../components/effect-library";
 import { atlasActionsOf, loadPlacedAnimation } from "../components/effectAtlas";
 import {
-  SKILL_EFFECT_CATEGORY_HINTS,
-  SKILL_EFFECT_CATEGORY_LABELS,
-  SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_COUNT,
   SKILL_EFFECT_DURATION_MAX,
   SKILL_EFFECT_LAYER_LABELS,
@@ -28,10 +25,8 @@ import {
   countConfiguredSkillEffectDirections,
   emptySkillEffectOffsets,
   normalizeSkillEffectOffsets,
-  skillEffectDefaultLayer,
   skillEffectActionProblem,
   skillEffectResourceProblem,
-  type SkillEffectCategory,
   type SkillEffectLayer,
   type SkillEffectOffset,
   type SkillEffectPlayMode,
@@ -40,14 +35,15 @@ import {
 /**
  * 技能特效库（#1656）
  *
- * 一条记录 = 一套图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能页按四个槽位引用它，
+ * 一条记录 = 一套图集 + 播放形态 + 8 方向偏移 + 缩放。技能页按四个槽位引用它，
  * 所以「护盾光」这种被多个技能共用的特效只需要调一次位置。
  *
- * ## 为什么类别要做成「必选」
+ * ## 记录上没有「类别」（#1736）
  *
- * 类别决定客户端把特效贴在谁身上（自己 / 目标 / 地面），也决定工作台用哪个参考物对齐
- * （待机 / 8 向攻击 / 8 向施法 / 地面点）。选错不会报错，只会「看着配好了、进游戏飘在
- * 地上」—— 所以表单里每个类别都带一句说明，不让运营靠猜。
+ * 原来这里有个必选的类别（攻击 / 技能 / 目标 / 区域），既声明归属又决定工作台参考物。
+ * 库里长期只有一两条、技能槽位大多为 0，它退化成一个徽章 —— 现在归属只由技能行的那一列
+ * 表达（同一条特效可以被任意槽位引用），工作台参考物在预览区自己选（攻击 / 施法 / 待机 /
+ * 地面点，纯预览不落库）。
  *
  * ## 删除的代价
  *
@@ -61,7 +57,6 @@ type EffectForm = {
   resource: string;
   /** 动作分组（#1726）：空 = 整包（把图集里所有帧串成一条序列） */
   action: string;
-  category: SkillEffectCategory;
   playMode: SkillEffectPlayMode;
   duration: string;
   layer: SkillEffectLayer;
@@ -76,7 +71,6 @@ function emptyForm(): EffectForm {
     name: "",
     resource: "",
     action: "",
-    category: "skill",
     playMode: "once",
     duration: "0",
     layer: "over",
@@ -92,7 +86,6 @@ function formOf(item: SkillEffect): EffectForm {
     name: item.name,
     resource: item.resource,
     action: item.action ?? "",
-    category: item.category as SkillEffectCategory,
     playMode: item.playMode as SkillEffectPlayMode,
     duration: String(item.duration ?? 0),
     layer: item.layer as SkillEffectLayer,
@@ -102,18 +95,10 @@ function formOf(item: SkillEffect): EffectForm {
   };
 }
 
-/** 类别徽章配色：贴人的两种偏金、目标的偏蓝、地面的偏绿 */
-const CATEGORY_TONE: Record<SkillEffectCategory, "gold" | "jade" | "muted"> = {
-  attack: "gold",
-  skill: "gold",
-  target: "jade",
-  area: "muted",
-};
-
 export function SkillEffectsPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
-  const [draft, setDraft] = useState({ keyword: "", category: "" });
-  const [query, setQuery] = useState({ keyword: "", category: "" });
+  const [draft, setDraft] = useState({ keyword: "" });
+  const [query, setQuery] = useState({ keyword: "" });
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(12);
   const [data, setData] = useState<{ list: SkillEffect[]; total: number } | null>(null);
@@ -134,7 +119,6 @@ export function SkillEffectsPage() {
         page,
         size,
         keyword: query.keyword || undefined,
-        category: (query.category || undefined) as SkillEffectQuery["category"],
       });
       setData({ list: result.list, total: result.total });
     } catch {
@@ -167,13 +151,13 @@ export function SkillEffectsPage() {
 
   const submitSearch = () => {
     setPage(1);
-    setQuery({ keyword: draft.keyword.trim(), category: draft.category });
+    setQuery({ keyword: draft.keyword.trim() });
   };
 
   const resetSearch = () => {
-    setDraft({ keyword: "", category: "" });
+    setDraft({ keyword: "" });
     setPage(1);
-    setQuery({ keyword: "", category: "" });
+    setQuery({ keyword: "" });
   };
 
   const handleSizeChange = (next: number) => {
@@ -191,15 +175,6 @@ export function SkillEffectsPage() {
     setEditing(item);
     setForm(formOf(item));
     setDialogOpen(true);
-  };
-
-  /** 类别变了：层级跟着默认值走（区域 → 下方），但运营改过就不硬拽 */
-  const changeCategory = (category: SkillEffectCategory) => {
-    setForm((prev) => ({
-      ...prev,
-      category,
-      layer: prev.layer === skillEffectDefaultLayer(prev.category) ? skillEffectDefaultLayer(category) : prev.layer,
-    }));
   };
 
   /** 表单校验：返回错误文案（null = 通过）。服务端还会再校验一次 */
@@ -231,7 +206,6 @@ export function SkillEffectsPage() {
         name: form.name.trim(),
         resource: form.resource.trim(),
         action: form.action.trim(),
-        category: form.category,
         playMode: form.playMode,
         duration: Number(form.duration) || 0,
         layer: form.layer,
@@ -305,16 +279,6 @@ export function SkillEffectsPage() {
               }}
             />
           </Field>
-          <Field width="w-40" label="类别">
-            <Select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>
-              <option value="">全部</option>
-              {SKILL_EFFECT_CATEGORY_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {SKILL_EFFECT_CATEGORY_LABELS[value]}
-                </option>
-              ))}
-            </Select>
-          </Field>
           <Button onClick={submitSearch}>查询</Button>
           <Button variant="outline" onClick={resetSearch}>
             重置
@@ -329,7 +293,6 @@ export function SkillEffectsPage() {
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {data?.list.map((item) => {
-            const category = item.category as SkillEffectCategory;
             const configured = countConfiguredSkillEffectDirections(normalizeSkillEffectOffsets(item.offsets));
             return (
               <EntityCard
@@ -337,7 +300,7 @@ export function SkillEffectsPage() {
                 preview={<FrameAnimation atlas={item.resource} alt={item.name} size={72} action={item.action ?? ""} />}
                 title={item.name}
                 subtitle={`#${item.id} · ${item.resource}`}
-                badge={<Badge tone={CATEGORY_TONE[category] ?? "muted"}>{SKILL_EFFECT_CATEGORY_LABELS[category] ?? item.category}</Badge>}
+                badge={<Badge tone="muted">{SKILL_EFFECT_PLAY_MODE_LABELS[item.playMode as SkillEffectPlayMode] ?? item.playMode}</Badge>}
                 details={[
                   {
                     node: `播放：${SKILL_EFFECT_PLAY_MODE_LABELS[item.playMode as SkillEffectPlayMode] ?? item.playMode} · 动作 ${
@@ -383,7 +346,7 @@ export function SkillEffectsPage() {
       <Modal
         open={dialogOpen}
         title={editing ? `编辑特效 #${editing.id}` : "新建技能特效"}
-        hint="类别决定贴谁与预览参考物；8 个方向各拖一次，客户端按施法方向取对应那一组"
+        hint="8 个方向各拖一次，客户端按施法方向取对应那一组；预览区自己选参考物（攻击 / 施法 / 待机 / 地面点）"
         size="xl"
         footer={
           <>
@@ -408,15 +371,6 @@ export function SkillEffectsPage() {
                 placeholder="如：烈火剑法 · 武器火"
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
               />
-            </Field>
-            <Field label="类别" hint={SKILL_EFFECT_CATEGORY_HINTS[form.category]}>
-              <Select value={form.category} onChange={(event) => changeCategory(event.target.value as SkillEffectCategory)}>
-                {SKILL_EFFECT_CATEGORY_VALUES.map((value) => (
-                  <option key={value} value={value}>
-                    {SKILL_EFFECT_CATEGORY_LABELS[value]}
-                  </option>
-                ))}
-              </Select>
             </Field>
             <IconField
               label="特效资源"
@@ -495,7 +449,6 @@ export function SkillEffectsPage() {
           <SkillEffectWorkbench
             atlas={form.resource.trim()}
             action={form.action.trim()}
-            category={form.category}
             playMode={form.playMode}
             layer={form.layer}
             offsets={form.offsets}

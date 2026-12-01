@@ -7,8 +7,6 @@ import { ApiAudience } from "../../common/decorators/audience.decorator";
 import { AuditTarget } from "../../common/decorators/audit-target.decorator";
 import { Permission } from "../../common/constants/permission";
 import {
-  SKILL_EFFECT_CATEGORY_LABELS,
-  SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_LABELS,
   SKILL_EFFECT_PLAY_MODE_LABELS,
   SKILL_EFFECT_PLAY_MODE_VALUES,
@@ -26,15 +24,14 @@ import {
   UpdateSkillEffectDto,
 } from "./dto/skill-effect.dto";
 
-/** 类别 / 播放形态的中文对照（写进接口文档） */
-const LABEL_HINT =
-  `category：${SKILL_EFFECT_CATEGORY_VALUES.map((value) => `${value}（${SKILL_EFFECT_CATEGORY_LABELS[value]}）`).join(" / ")}；` +
-  `playMode：${SKILL_EFFECT_PLAY_MODE_VALUES.map((value) => `${value}（${SKILL_EFFECT_PLAY_MODE_LABELS[value]}）`).join(" / ")}。`;
+/** 播放形态的中文对照（写进接口文档） */
+const LABEL_HINT = `playMode：${SKILL_EFFECT_PLAY_MODE_VALUES.map((value) => `${value}（${SKILL_EFFECT_PLAY_MODE_LABELS[value]}）`).join(" / ")}。`;
 
 /**
  * 管理端 · 技能特效库（#1656）
  *
- * 一条记录 = 一套特效图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放；技能页按四个槽位引用它。
+ * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放；技能页按四个槽位引用它。
+ * 记录**不带类别**（#1736）：归属只由技能行的四列表达，工作台参考物由运营自选。
  * 这是**允许增删**的表（记录不被存档引用），唯一保护是「仍被技能引用时拒删」。
  *
  * 资源目录固定 `effect/skill/`（管理端选择器只列这一个目录）；服务端校验放宽到 `effect/`，
@@ -71,11 +68,11 @@ export class AdminSkillEffectController {
     operationId: "adminSkillEffect.create",
     summary: "新建技能特效",
     description:
-      "`name` / `resource` / `category` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、" +
-      `\`layer\` 按类别（区域 = under，其余 over）、\`offsets\` 全 0、\`scale = 1\`。\n\n` +
+      "`name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、" +
+      `\`layer = over\`、\`offsets\` 全 0、\`scale = 1\`。\n\n` +
       `- \`resource\` 是 resources 相对路径（不带扩展名），管理端只从 ${SKILL_EFFECT_RESOURCE_PREFIX} 选；\n` +
       "- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n" +
-      "建完在技能页的对应类别下拉里就能选到。",
+      "建完在技能页的四个槽位下拉里都能选到（不再按类别限制，见 #1736）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(SkillEffectDto, { description: "新建的特效记录" })
@@ -92,7 +89,6 @@ export class AdminSkillEffectController {
       "**部分更新**：只改请求体里出现的字段。\n\n" +
       "- `offsets`：**整份替换**；不传则不改。可以只传改动过的那几个方向（缺项按 0），" +
       "但传了就必须是完整意图 —— 客户端按 8 项取用。\n" +
-      "- `category`：改了类别不会动技能槽位；若某技能把它放在不匹配的槽位，保存技能时会报 400。\n" +
       "- id 不存在 → 404（`50154`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

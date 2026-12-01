@@ -17,8 +17,6 @@ import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto"
 import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import {
   SKILL_EFFECT_ACTION_MAX,
-  SKILL_EFFECT_CATEGORY_LABELS,
-  SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_COUNT,
   SKILL_EFFECT_DURATION_MAX,
   SKILL_EFFECT_LAYER_LABELS,
@@ -33,14 +31,18 @@ import { SkillEffectRow } from "../../../database/rows";
 /**
  * 技能特效记录（#1656）
  *
- * 一条记录 = 一套特效图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能行按四个槽位引用它，
+ * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放。技能行按四个槽位引用它，
  * 同一条特效可以被多个技能复用（例：多个技能共用同一圈护盾光）。
  *
- * ## 类别决定「贴谁」与「用哪个参考物对齐」
+ * ## 没有「类别」字段（#1736）
  *
- * - `attack` / `skill`：挂在施法者，分别按 8 方向攻击 / 施法动作对齐
- * - `target`：挂在目标（无有效目标退回施法者）
- * - `area`：落在地面点，默认人物下方（不然地面圈会盖住脚）
+ * 原来 `category` 既声明「这条特效属于哪个槽位」又决定工作台参考物。库里长期只有一两条、
+ * 技能槽位大多为 0，它退化成一个徽章。现在：
+ *
+ * - **归属只由技能行的那一列表达**（`effect_attack_id` / `effect_skill_id` /
+ *   `effect_target_id` / `effect_area_id`），同一记录可以被任意槽位引用；
+ * - 贴谁由槽位列决定：`target` 贴目标、`area` 落地，其余贴施法者；
+ * - 挂点工作台的参考物由运营在下拉里自选（纯预览，不落库）。
  *
  * 状态身上那层持续光**引用的是同一张表的记录**（#1685，`statuses.effect_id`）：状态侧
  * 不再有自己的资源路径与挂点，运营在这里配一次、状态页只做选择。
@@ -87,12 +89,6 @@ export class SkillEffectDto {
   action: string;
 
   @ApiProperty({
-    description: `类别：${SKILL_EFFECT_CATEGORY_VALUES.map((value) => `${value}（${SKILL_EFFECT_CATEGORY_LABELS[value]}）`).join(" / ")}`,
-    enum: SKILL_EFFECT_CATEGORY_VALUES,
-  })
-  category: string;
-
-  @ApiProperty({
     description: `播放形态：${SKILL_EFFECT_PLAY_MODE_VALUES.map((value) => `${value}（${SKILL_EFFECT_PLAY_MODE_LABELS[value]}）`).join(" / ")}`,
     enum: SKILL_EFFECT_PLAY_MODE_VALUES,
   })
@@ -131,7 +127,6 @@ export class SkillEffectDto {
     dto.name = row.name;
     dto.resource = row.resource;
     dto.action = row.action ?? "";
-    dto.category = row.category;
     dto.playMode = row.play_mode;
     dto.duration = Number(row.duration) || 0;
     dto.layer = row.layer;
@@ -146,14 +141,6 @@ export class SkillEffectDto {
 
 /** 特效列表查询入参 */
 export class SkillEffectQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({
-    description: `类别筛选：${SKILL_EFFECT_CATEGORY_VALUES.join(" / ")}（不传 = 全部）`,
-    enum: SKILL_EFFECT_CATEGORY_VALUES,
-  })
-  @IsOptional()
-  @IsIn(SKILL_EFFECT_CATEGORY_VALUES, { message: `category 必须是 ${SKILL_EFFECT_CATEGORY_VALUES.join(" / ")} 之一` })
-  declare category?: string;
-
   @ApiPropertyOptional({ description: "关键字：模糊匹配名称与资源路径" })
   @IsOptional()
   @IsString({ message: "关键字必须是字符串" })
@@ -191,11 +178,6 @@ export class UpdateSkillEffectDto {
   @IsString({ message: "动作分组必须是字符串" })
   @MaxLength(SKILL_EFFECT_ACTION_MAX, { message: `动作分组不能超过 ${SKILL_EFFECT_ACTION_MAX} 字` })
   action?: string;
-
-  @ApiPropertyOptional({ description: "类别", enum: SKILL_EFFECT_CATEGORY_VALUES })
-  @IsOptional()
-  @IsIn(SKILL_EFFECT_CATEGORY_VALUES, { message: `category 必须是 ${SKILL_EFFECT_CATEGORY_VALUES.join(" / ")} 之一` })
-  category?: string;
 
   @ApiPropertyOptional({ description: "播放形态", enum: SKILL_EFFECT_PLAY_MODE_VALUES })
   @IsOptional()
@@ -243,7 +225,7 @@ export class UpdateSkillEffectDto {
   note?: string;
 }
 
-/** 新建特效入参：名称 / 资源 / 类别必填，其余取默认值 */
+/** 新建特效入参：名称 / 资源必填，其余取默认值 */
 export class CreateSkillEffectDto extends UpdateSkillEffectDto {
   @ApiProperty({ description: "显示名（≤50 字）", maxLength: 50 })
   @IsString({ message: "名称必须是字符串" })
@@ -254,10 +236,6 @@ export class CreateSkillEffectDto extends UpdateSkillEffectDto {
   @IsString({ message: "资源必须是字符串" })
   @MaxLength(200, { message: "资源路径不能超过 200 字" })
   declare resource: string;
-
-  @ApiProperty({ description: "类别", enum: SKILL_EFFECT_CATEGORY_VALUES })
-  @IsIn(SKILL_EFFECT_CATEGORY_VALUES, { message: `category 必须是 ${SKILL_EFFECT_CATEGORY_VALUES.join(" / ")} 之一` })
-  declare category: string;
 }
 
 /** 删除结果 */

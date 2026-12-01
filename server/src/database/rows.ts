@@ -1849,8 +1849,6 @@ export interface SkillEffectRow {
   resource: string;
   /** 动作分组（#1726）：图集里一套动作的分组名（帧路径中间那段，如 casting / loop）；空串 = 整包 */
   action: string;
-  /** 类别：status | attack | skill | target | area（决定宿主与预览参考物） */
-  category: string;
   /** 播放形态：once | loop | hold_last */
   play_mode: string;
   /** 持续时长（秒；0 = 跟施法动作时长） */

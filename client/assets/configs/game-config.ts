@@ -11,7 +11,7 @@ import { OECCUPATION } from "../types/role";
 import type { SpeedRate } from "../types/animation";
 import { ACTION } from "../types/animation";
 import { directions } from "./animation";
-import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectCategory, SkillEffectConfig, SkillEffectSlots, SkillId } from "../types/skill";
+import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectSlot, SkillEffectConfig, SkillEffectSlots, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
 import { applySkillDetailRows } from "./skill-detail";
 import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster";
@@ -1540,8 +1540,6 @@ export interface SkillEffectSeedLike {
   resource: string;
   /** 动作分组（#1726）：帧路径中间那段（casting / loop …）；空串 = 整包（旧快照没有这个键） */
   action?: string;
-  /** status / attack / skill / target / area */
-  category: string;
   /** once / loop / hold_last */
   playMode: string;
   /** 驻留时长（秒；0 = 跟施法动作） */
@@ -1642,7 +1640,7 @@ export const skillTargetTypeLabels: Record<SkillTargetType, string> = {
 };
 
 /** 槽位键 → 快照里的字段名（#1656；顺序与 `skill_effects` 的类别一致，状态特效不在其中，#1670） */
-const SKILL_EFFECT_SLOT_FIELDS: Array<[SkillEffectCategory, keyof SkillSeedLike]> = [
+const SKILL_EFFECT_SLOT_FIELDS: Array<[SkillEffectSlot, keyof SkillSeedLike]> = [
   ["attack", "effectAttack"],
   ["skill", "effectSkill"],
   ["target", "effectTarget"],
@@ -1683,10 +1681,10 @@ function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffect
 function toSkillEffectSlots(row: SkillSeedLike): SkillEffectSlots | undefined {
   const slots: SkillEffectSlots = {};
   let count = 0;
-  for (const [category, field] of SKILL_EFFECT_SLOT_FIELDS) {
+  for (const [slot, field] of SKILL_EFFECT_SLOT_FIELDS) {
     const effect = toSkillEffect(row[field] as SkillEffectSeedLike | null | undefined);
     if (!effect) continue;
-    slots[category] = effect;
+    slots[slot] = effect;
     count += 1;
   }
   return count > 0 ? slots : undefined;

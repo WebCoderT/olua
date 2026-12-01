@@ -98,15 +98,16 @@ export type SkillContextInput = Omit<SkillContext, "config" | "level">;
 //#region 技能特效库（#1656）
 
 /**
- * 特效类别 = 技能的四个槽位（与服务端 `SKILL_EFFECT_CATEGORY_VALUES` 逐值一致）
+ * 技能的四个特效槽位（与服务端 `SKILL_EFFECT_SLOT_VALUES` 逐值一致）
  *
- * 类别决定**贴谁**：attack / skill 挂施法者，target 挂目标（无目标退回施法者），
- * area 落地面点。类别同时决定管理端预览用哪个参考物对齐 —— 客户端不参与那份口径。
+ * 槽位在**技能行的四列上**（`effect_<slot>_id`），决定贴谁：attack / skill 挂施法者，
+ * target 挂目标（无目标退回施法者），area 落地面点。**特效记录本身没有类别**（#1736）：
+ * 同一条记录可以被任意槽位引用，管理端的预览参考物由运营自选 —— 客户端不参与那份口径。
  *
  * 状态技能的**身上持续特效不在这里**（#1670）：那是 `statuses.effect`，
  * 由 `StatusManager` 播；技能侧原先的 `status` 槽位与它重复，已下线。
  */
-export type SkillEffectCategory = "attack" | "skill" | "target" | "area";
+export type SkillEffectSlot = "attack" | "skill" | "target" | "area";
 
 /** 播放形态（与服务端 `SKILL_EFFECT_PLAY_MODE_VALUES` 逐值一致） */
 export type SkillEffectPlayMode = "once" | "loop" | "hold_last";
@@ -141,8 +142,8 @@ export interface SkillEffectConfig {
   scale: number;
 }
 
-/** 技能挂的四个特效槽位（哪一类没配就没有这个键） */
-export type SkillEffectSlots = Partial<Record<SkillEffectCategory, SkillEffectConfig>>;
+/** 技能挂的四个特效槽位（哪个槽位没配就没有这个键） */
+export type SkillEffectSlots = Partial<Record<SkillEffectSlot, SkillEffectConfig>>;
 
 //#endregion
 

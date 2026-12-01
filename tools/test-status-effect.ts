@@ -24,10 +24,8 @@ import fs from "node:fs";
 import path from "node:path";
 
 import {
-  isSkillEffectCategory,
   parseSkillEffectOffsets,
   serializeSkillEffectOffsets,
-  SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_COUNT,
 } from "../server/src/common/constants/skill-effect.ts";
 
@@ -106,10 +104,8 @@ check(
   offsetsLegacy[0],
 );
 
-// 迁移写死 category = 'skill'；status 已经不是合法类别（#1670 下线），写错了整条记录会被管理端筛不出来
-check(isSkillEffectCategory("skill"), "迁移用的 category = skill 是合法类别");
-check(!isSkillEffectCategory("status"), "status 不再是合法类别（#1670 已下线）", SKILL_EFFECT_CATEGORY_VALUES);
-
+// 状态 → 特效记录的迁移（#1685）在 #1736 起不再写 category：那一列已从表上删掉，
+// 迁移 INSERT 里若还带着它，老库升级时会直接 "no such column"（守点在 test-skill-effect.ts）
 //#endregion
 
 //#region 二、建表：statuses 只有 effect_id，旧五列不许回来

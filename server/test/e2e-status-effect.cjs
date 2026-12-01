@@ -12,8 +12,8 @@
  * 二、**旧五列已下线**：回执与快照里都没有 `effect`（字符串）/ `effectHoldLast` /
  *    `effectOffsetX` / `effectOffsetY` / `effectScale` 五个旧键，`effect` 这个键现在是
  *    **记录对象**。留一半就是「管理端看不见、游戏里还在播另一套」
- * 三、**不限类别**：状态侧选记录时**不看类别**（attack / skill / target / area 都能关联）——
- *    状态不是一个「施法瞬间」，四类的语义在这里都不成立，硬卡类别只会让人配不出来
+ * 三、**不限归属**：状态侧选记录时**不看它属于哪个槽位**（任意记录都能关联）——
+ *    状态不是一个「施法瞬间」，四类槽位的语义在这里都不成立；#1736 起记录上连类别都没有了
  * 四、**校验且不改库**：`effectId` 指向不存在的记录 → 400 / 40000；负数同样 400；
  *    而且**失败那次不能顺带改库**
  * 五、**被引用拒删**：状态引用的记录不能删 → 409 / 50155，文案点名「状态 9501 xxx」
@@ -203,15 +203,14 @@ async function fetchStatus(adminToken, id) {
     playerToken = player.data && player.data.token;
     check(player.code === 0 && !!playerToken, "注册玩家拿到令牌（快照要玩家身份）", player.message);
 
-    // 三条不同类别的记录：第一节用 attack 那条验往返，第二节证明四类都能被状态关联
+    // 三条记录（#1736 起没有类别）：第一节用第一条验往返，第二节证明「任意记录都能被状态关联」
     const customOffsets = Array.from({ length: 8 }, () => ({ x: 5, y: -6 }));
     const attackEffect = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
-        name: "状态身上的光（攻击类）",
+        name: "状态身上的光（停尾帧）",
         resource: "effect/skill/1002",
-        category: "attack",
         playMode: "hold_last",
         duration: 0,
         layer: "over",
@@ -221,7 +220,7 @@ async function fetchStatus(adminToken, id) {
       },
     });
     effectAttackId = (attackEffect.data && attackEffect.data.id) || 0;
-    check(attackEffect.code === 0 && effectAttackId > 0, "新建 attack 类记录", `${attackEffect.status}/${attackEffect.message}`);
+    check(attackEffect.code === 0 && effectAttackId > 0, "新建记录（停尾帧）", `${attackEffect.status}/${attackEffect.message}`);
     check(
       !!attackEffect.data && attackEffect.data.offsets.length === 8 && attackEffect.data.scale === 1.25,
       "记录带上了自定义的 8 方向偏移与缩放（后面靠它判「状态读的是记录」）",
@@ -231,18 +230,18 @@ async function fetchStatus(adminToken, id) {
     const areaEffect = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "状态身上的光（区域类）", resource: "effect/status/2004", category: "area", playMode: "loop" },
+      body: { name: "状态身上的光（循环）", resource: "effect/status/2004", playMode: "loop" },
     });
     effectAreaId = (areaEffect.data && areaEffect.data.id) || 0;
-    check(areaEffect.code === 0 && effectAreaId > 0, "新建 area 类记录", `${areaEffect.status}/${areaEffect.message}`);
+    check(areaEffect.code === 0 && effectAreaId > 0, "新建记录（循环）", `${areaEffect.status}/${areaEffect.message}`);
 
     const skillEffect = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "状态身上的光（技能类）", resource: "effect/skill/1008", category: "skill", playMode: "once" },
+      body: { name: "状态身上的光（播一次）", resource: "effect/skill/1008", playMode: "once" },
     });
     effectSkillId = (skillEffect.data && skillEffect.data.id) || 0;
-    check(skillEffect.code === 0 && effectSkillId > 0, "新建 skill 类记录", `${skillEffect.status}/${skillEffect.message}`);
+    check(skillEffect.code === 0 && effectSkillId > 0, "新建记录（播一次）", `${skillEffect.status}/${skillEffect.message}`);
 
     //#endregion
 
@@ -325,14 +324,14 @@ async function fetchStatus(adminToken, id) {
 
     //#endregion
 
-    //#region 二、不限类别（用户口径：任意选）
+    //#region 二、任意记录都能关联（#1736 起记录连类别都没有）
 
-    group("二、不限类别：attack / skill / target / area 四类都能被状态关联");
+    group("二、任意记录都能被状态关联（记录上没有类别，只按 id 关联）");
 
     for (const [label, id] of [
-      ["attack", effectAttackId],
-      ["area", effectAreaId],
-      ["skill", effectSkillId],
+      ["停尾帧", effectAttackId],
+      ["循环", effectAreaId],
+      ["播一次", effectSkillId],
     ]) {
       const saved = await api("PATCH", `admin/statuses/${STATUS_ID}`, {
         token: adminToken,
@@ -341,7 +340,7 @@ async function fetchStatus(adminToken, id) {
       });
       check(
         saved.code === 0 && !!saved.data && saved.data.effectId === id,
-        `${label} 类记录能被状态关联（状态不是一个「施法瞬间」，类别在这里没有意义）`,
+        `${label}那条记录能被状态关联（状态不是一个「施法瞬间」，归属在这里没有意义）`,
         `${saved.status}/${saved.code}/${saved.message}`,
       );
     }
@@ -512,11 +511,10 @@ async function fetchStatus(adminToken, id) {
       JSON.stringify(migratedA && migratedA.effect),
     );
     check(
-      !!migratedA && migratedA.effect.category === "skill" && migratedA.effect.layer === "over"
+      !!migratedA && migratedA.effect.layer === "over"
         && migratedA.effect.duration === 0 && migratedA.effect.scale === 1,
-      "类别 skill / 层级 over / 时长 0（跟状态时长走）/ 缩放原样",
+      "层级 over / 时长 0（跟状态时长走）/ 缩放原样（记录不再有类别，#1736）",
       JSON.stringify(migratedA && migratedA.effect && {
-        c: migratedA.effect.category,
         l: migratedA.effect.layer,
         d: migratedA.effect.duration,
         s: migratedA.effect.scale,

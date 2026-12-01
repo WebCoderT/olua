@@ -1,23 +1,27 @@
 /**
- * 技能特效（#1656）：技能四类特效的类别 / 播放形态 / 8 方向偏移
+ * 技能特效（#1656）：技能四个特效槽位的播放形态 / 8 方向偏移
  *
  * ## 为什么要有这一层
  *
  * #1652 之前，一个技能只有一条 `skills.effect` + `effect_on_self`：运营既配不出
  * 「武器上火 + 命中爆点 + 地面焦痕」这种多层演出，也没法说清「这条特效是贴人还是贴地、
  * 跟攻击动作还是施法动作」。这里把特效做成独立记录（`skill_effects`），技能行按
- * **四个槽位**引用它 —— 类别既是「贴哪」的语义，也决定管理端预览用哪个参考物对齐。
+ * **四个槽位**引用它 —— 同一条记录可以被多个技能、多个槽位共用。
  *
- * ## 类别与宿主
+ * ## 四个槽位（在 `skills` 表的四列上，不是记录字段）
  *
- * - `attack`：挂在施法者，偏移按**8 方向普通攻击**动作对齐
- * - `skill`：挂在施法者，偏移按**8 方向施法**动作对齐
+ * - `attack`：挂在施法者，工作台建议用 **8 方向普通攻击**动作当参考物
+ * - `skill`：挂在施法者，工作台建议用 **8 方向施法**动作当参考物
  * - `target`：挂在**目标**身上（没有有效目标时退回施法者）
- * - `area`：落在**地面点**（PLACE / dash 用技能给的落点，其余用目标位置），默认人物下方
+ * - `area`：落在**地面点**（PLACE / dash 用技能给的落点，其余用目标位置）
+ *
+ * **记录上不再有「类别」**（#1736）：原来 `skill_effects.category` 既是槽位归属又是
+ * 工作台参考物的来源，库里长期只有一两条、且技能槽位大多为 0 —— 它退化成一个徽章，
+ * 还逼着「想把地面圈临时挂到攻击槽」这类操作先改记录。现在归属只由技能行的那一列表达，
+ * 工作台参考物由运营在下拉里自选（不落库）。
  *
  * **状态身上那层持续光也引用这里**（#1685）：`statuses.effect_id` 指向同一条记录。状态侧
- * 不再有自己的资源路径与单组偏移 —— 同一个「身上有光」只有一份配置，状态页只做选择
- * （不限类别：类别决定的是技能侧贴谁 + 用哪个参考物对齐，状态永远贴自己身上）。
+ * 不再有自己的资源路径与单组偏移 —— 同一个「身上有光」只有一份配置，状态页只做选择。
  *
  * ## 8 方向偏移
  *
@@ -32,25 +36,25 @@
  * `tools/test-*.ts` 用 node 直跑引用它。加字段时别在这里 import 别的常量文件。
  */
 
-/** 特效类别（= 技能页的四个槽位，顺序与表单一致） */
-export const SKILL_EFFECT_CATEGORY_VALUES = ["attack", "skill", "target", "area"] as const;
+/** 技能的四个特效槽位（= `skills.effect_<slot>_id` 四列，顺序与表单一致） */
+export const SKILL_EFFECT_SLOT_VALUES = ["attack", "skill", "target", "area"] as const;
 
-export type SkillEffectCategory = (typeof SKILL_EFFECT_CATEGORY_VALUES)[number];
+export type SkillEffectSlot = (typeof SKILL_EFFECT_SLOT_VALUES)[number];
 
-/** 类别中文名 */
-export const SKILL_EFFECT_CATEGORY_LABELS: Record<SkillEffectCategory, string> = {
+/** 槽位中文名 */
+export const SKILL_EFFECT_SLOT_LABELS: Record<SkillEffectSlot, string> = {
   attack: "攻击",
   skill: "技能",
   target: "目标",
   area: "区域",
 };
 
-/** 类别说明（管理端表单提示与接口文档共用） */
-export const SKILL_EFFECT_CATEGORY_HINTS: Record<SkillEffectCategory, string> = {
-  attack: "挂在施法者身上，偏移按 8 方向普通攻击动作对齐",
-  skill: "挂在施法者身上，偏移按 8 方向施法动作对齐",
-  target: "挂在目标身上；没有有效目标时退回施法者",
-  area: "落在地面点（突进 / 区域技能用技能给的落点，其余用目标位置）",
+/** 槽位说明（管理端表单提示与接口文档共用） */
+export const SKILL_EFFECT_SLOT_HINTS: Record<SkillEffectSlot, string> = {
+  attack: "挂在施法者身上；工作台建议用「8 向攻击」当参考物对齐偏移",
+  skill: "挂在施法者身上；工作台建议用「8 向施法」当参考物对齐偏移",
+  target: "挂在目标身上；没有有效目标时退回施法者（参考物用「待机」）",
+  area: "落在地面点（突进 / 区域技能用技能给的落点，其余用目标位置）；参考物选「地面点」",
 };
 
 /** 播放形态：播一次 / 循环 / 播一遍停在尾帧 */
@@ -107,12 +111,12 @@ export interface SkillEffectOffset {
   y: number;
 }
 
-/** 技能表的四个槽位列（顺序与 `SKILL_EFFECT_CATEGORY_VALUES` 一致） */
-export const SKILL_EFFECT_SLOTS: ReadonlyArray<{ category: SkillEffectCategory; column: string }> = [
-  { category: "attack", column: "effect_attack_id" },
-  { category: "skill", column: "effect_skill_id" },
-  { category: "target", column: "effect_target_id" },
-  { category: "area", column: "effect_area_id" },
+/** 技能表的四个槽位列（顺序与 `SKILL_EFFECT_SLOT_VALUES` 一致） */
+export const SKILL_EFFECT_SLOTS: ReadonlyArray<{ slot: SkillEffectSlot; column: string }> = [
+  { slot: "attack", column: "effect_attack_id" },
+  { slot: "skill", column: "effect_skill_id" },
+  { slot: "target", column: "effect_target_id" },
+  { slot: "area", column: "effect_area_id" },
 ];
 
 /** 全 0 的一组偏移（8 方向） */
@@ -249,22 +253,8 @@ export function skillEffectResourceProblem(resource: string): string | null {
   return null;
 }
 
-/** 类别决定「贴谁」：自己 / 目标 / 地面 */
-export function skillEffectHostOf(category: SkillEffectCategory): "self" | "target" | "ground" {
-  if (category === "target") return "target";
-  if (category === "area") return "ground";
-  return "self";
-}
-
-/** 类别默认层级：区域类压人物下方，其余在上方 */
-export function skillEffectDefaultLayer(category: SkillEffectCategory): SkillEffectLayer {
-  return category === "area" ? "under" : "over";
-}
-
-/** 类别是否合法（表单 / 接口共用） */
-export function isSkillEffectCategory(value: unknown): value is SkillEffectCategory {
-  return typeof value === "string" && (SKILL_EFFECT_CATEGORY_VALUES as readonly string[]).includes(value);
-}
+/** 新建记录的默认层级：人物上方（#1736 之前由「区域」类别给 `under`，现在一律手选） */
+export const SKILL_EFFECT_DEFAULT_LAYER: SkillEffectLayer = "over";
 
 /**
  * 动作分组校验（#1726）：空 = 整包（合法），其余只允许字母 / 数字 / 下划线 / 连字符
