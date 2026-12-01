@@ -53,10 +53,10 @@ export interface SkillCaster extends Node {
   isAttacking(): boolean;
   /**
    * 面向指定方向播放技能配置的动作动画（技能表现），动画播放完成前锁定移动与再次攻击
+   * 动作锁一律跟随动画（#1749 起技能不再配硬直毫秒数）
    * @param action 技能配置的动作（config.action）
-   * @param lockMs 动作锁时长（毫秒；缺省 / 0 = 跟动画时长走，见 config.castLockMs）
    */
-  playSkillAttack(action: ACTION, direction: DIRECTION, lockMs?: number): boolean;
+  playSkillAttack(action: ACTION, direction: DIRECTION): boolean;
   /** 设置角色世界坐标（瞬移/传送，相机同步跟随，见 RoleDisplay.setWorldPositionByTransfer） */
   setWorldPositionByTransfer(worldPosition: Vec3): void;
   /**
@@ -207,14 +207,9 @@ export interface SkillConfig {
   statusId?: StatusId;
   /**
    * 归属（#372）：缺省 role
-   * 怪物技能不在技能栏里，客户端只按它的 action / effect / castLockMs 演服务端广播的释放
+   * 怪物技能不在技能栏里，客户端只按它的 action / effect 演服务端广播的释放
    */
   owner?: SkillOwner;
-  /**
-   * 释放动作锁时长（毫秒；#367，0 / 缺省 = 跟动画时长走）
-   * 调大 = 出手后硬直更久，客户端在锁内不接受移动与再次出手
-   */
-  castLockMs?: number;
   /**
    * 是否要求有合法目标（#367，缺省 true）
    * 自身 / 状态型技能配 false：没有敌人时也能给自己上状态

@@ -542,7 +542,7 @@ export class MonsterAiParamsDto {
   @Max(2000, { message: "普攻距离不能超过 2000 像素" })
   attackRange: number;
 
-  @ApiProperty({ description: "施法硬直兜底（毫秒）：技能没配 cast_lock_ms 时用它", example: 400 })
+  @ApiProperty({ description: "施法硬直（毫秒）：所有技能的动作锁都跟随动画，服务端统一用它算出手后的硬直（#1749）", example: 400 })
   @IsInt({ message: "必须是整数" })
   @Min(0, { message: "施法硬直兜底不能为负" })
   @Max(5000, { message: "施法硬直兜底不能超过 5 秒（5000 毫秒）" })
