@@ -383,8 +383,6 @@ function SkillEditDialog({
    * 取消：只放开控件，**已压平的值留着** —— 运营要改回去自己改，不替他恢复旧配置。
    */
   const toggleBasicAttack = () => {
-    // 基础攻击只属于角色技能（#1748）：怪物技能由服务端 AI 释放，客户端也按 owner 过滤
-    if (form.owner !== "role") return;
     setForm(form.isBasicAttack ? { ...form, isBasicAttack: false } : lockBasicAttack(form));
   };
 
@@ -612,14 +610,8 @@ function SkillEditDialog({
       }
     >
       {/* 基础攻击技能（#1743）：勾上即把这一整片字段压成固定值，见 lockBasicAttack */}
-      <label className={`mb-1 flex items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4 ${form.owner === "role" ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={form.isBasicAttack}
-          disabled={form.owner !== "role"}
-          onChange={toggleBasicAttack}
-        />
+      <label className="mb-1 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
+        <input type="checkbox" className="mt-0.5" checked={form.isBasicAttack} onChange={toggleBasicAttack} />
         <span className="text-xs">
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
@@ -631,9 +623,6 @@ function SkillEditDialog({
             <b className="font-medium text-ink-4">不挂状态</b>、<b className="font-medium text-ink-4">不配特效</b>、
             <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
             （玩家侧没有升级按钮、也不能放快捷键）。
-            {form.owner === "role" ? null : (
-              <span className="mt-1 block text-ink-5">怪物技能不能勾：基础攻击只属于角色技能（#1748）。</span>
-            )}
           </span>
         </span>
       </label>
@@ -1091,8 +1080,6 @@ function SkillCreateDialog({
    * 免得让人以为「填了算数」。
    */
   const toggleBasicAttack = () => {
-    // 基础攻击只属于角色技能（#1748）：怪物技能由服务端 AI 释放，客户端也按 owner 过滤
-    if (form.owner !== "role") return;
     if (form.isBasicAttack) {
       setForm({ ...form, isBasicAttack: false });
       return;
@@ -1127,8 +1114,6 @@ function SkillCreateDialog({
     const next = { ...form, owner };
     if (owner === "role" && form.id === "9004") next.id = "1012";
     if (owner === "monster" && form.id === "1012") next.id = "9004";
-    // 基础攻击只属于角色技能（#1748）：切到怪物时把标记清掉，否则提交必 400
-    if (owner !== "role") next.isBasicAttack = false;
     setForm(next);
   };
 
@@ -1220,18 +1205,8 @@ function SkillCreateDialog({
       }
     >
       {/* 基础攻击技能（#1743）：勾上后下面几项锁定、提交时按固定值写 */}
-      <label
-        className={`mt-5 flex items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4 ${
-          form.owner === "role" ? "cursor-pointer" : "cursor-not-allowed opacity-60"
-        }`}
-      >
-        <input
-          type="checkbox"
-          className="mt-0.5"
-          checked={form.isBasicAttack}
-          disabled={form.owner !== "role"}
-          onChange={toggleBasicAttack}
-        />
+      <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
+        <input type="checkbox" className="mt-0.5" checked={form.isBasicAttack} onChange={toggleBasicAttack} />
         <span className="text-xs">
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
@@ -1239,9 +1214,6 @@ function SkillCreateDialog({
             勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、冷却 1 秒、
             蓝耗 0 点、倍率只有 1 级、不挂状态、不配特效、没有任何特殊效果；该技能永远 1 级，
             玩家侧没有升级按钮、也不能放快捷键。
-            {form.owner === "role" ? null : (
-              <span className="mt-1 block">怪物技能不能勾：基础攻击只属于角色技能（#1748），先把归属选成「角色」。</span>
-            )}
           </span>
         </span>
       </label>
@@ -1547,10 +1519,13 @@ export function SkillsPage() {
                 <th className={thClass}>归属</th>
                 <th className={thClass}>分类</th>
                 <th className={thClass}>职业</th>
+                <th className={thClass}>等级</th>
                 <th className={thClass}>目标</th>
                 <th className={thClass}>行为</th>
                 <th className={thClass}>消耗</th>
                 <th className={thClass}>倍率</th>
+                <th className={thClass}>特效</th>
+                <th className={thClass}>自动</th>
                 <th className={thClass}>挂载状态</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -1577,6 +1552,7 @@ export function SkillsPage() {
                     </td>
                     <td className={tdClass}>{SKILL_CATEGORY_LABELS[item.category] ?? item.category}</td>
                     <td className={tdClass}>{OCCUPATION_LABELS[item.occupation] ?? item.occupation}</td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>{item.levelReq > 0 ? `Lv.${item.levelReq}` : "—"}</td>
                     <td className={tdClass}>{SKILL_TARGET_TYPE_LABELS[item.targetType] ?? item.targetType}</td>
                     <td className={tdClass}>{SKILL_BEHAVIOR_LABELS[item.behavior] ?? item.behavior}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
@@ -1595,6 +1571,12 @@ export function SkillsPage() {
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       {first ? `${damageBaseLabel(first.baseType)}×${first.baseTypeRate}（共 ${item.damageCoefficients.length} 级）` : "—"}
+                    </td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>
+                      {item.effect ? item.effect.name : <span className="text-ink-6">（无）</span>}
+                    </td>
+                    <td className={tdClass}>
+                      <Badge tone={item.canAuto ? "jade" : "muted"}>{item.canAuto ? "可自动" : "手动"}</Badge>
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       {item.statusId ? item.statusId : <span className="text-ink-6">（不挂）</span>}

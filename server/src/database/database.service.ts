@@ -2185,7 +2185,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 动作锁下线（#1749）：所有技能一律跟随动画，旧列删掉（删前 Warn 配了非 0 的行数）
     this.migrateSkillCastLockAway();
     // 基础攻击固定自动释放（#1748）：普攻就是自动战斗的默认出手技能
-    this.migrateBasicAttackOwner();
     this.migrateBasicAttackAutoCast();
     // 状态身上特效收口到「关联一条 skill_effects 记录」（#1685）：旧五列折成记录后删列。
     // 必须在 `migrateSkillEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
@@ -2800,27 +2799,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     }
     this.dropColumnIfExists("skills", "cast_lock_ms");
     this.logger.log("技能动作锁已下线（#1749）：所有技能一律跟随动画，skills.cast_lock_ms 已删除");
-  }
-
-  /**
-   * 怪物技能上的「基础攻击」标记清掉（#1748，幂等）
-   *
-   * 基础攻击只属于角色技能：客户端 `rebuildBasicAttacks` 按 `owner !== 'monster'` 过滤，
-   * 勾在怪物行上就是「管理端有徽章、客户端拿不到」—— 魔法师的普攻曾因此消失
-   * （#1743 之后把怪物段 9004 勾上标记、职业填成魔法师）。接口现在会 400 拦住这种组合，
-   * 这里清存量；要普攻就按角色段（1000–8999）建一条。
-   */
-  private migrateBasicAttackOwner(): void {
-    if (!this.hasTable("skills") || !this.hasColumn("skills", "is_basic_attack")) return;
-    const rows = this.all<{ id: string; label: string }>(
-      "SELECT id, label FROM skills WHERE is_basic_attack = 1 AND owner <> 'role'",
-    );
-    if (!rows.length) return;
-    this.logger.warn(
-      `基础攻击标记只属于角色技能（#1748）：清掉 ${rows.length} 条怪物行 —— ` +
-        rows.map((row) => `${row.id} ${row.label}`).join(" / "),
-    );
-    this.run("UPDATE skills SET is_basic_attack = 0 WHERE is_basic_attack = 1 AND owner <> 'role'");
   }
 
   /**
