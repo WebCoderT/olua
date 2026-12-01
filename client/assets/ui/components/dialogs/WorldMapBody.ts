@@ -22,7 +22,7 @@ export interface WorldMapCardInfo {
  *
  * ## prefab 里能看到什么
  * 编辑器打开 prefab 会看到完整一张世界地图：`editor_preview` 里是真底板 / 标题 / 眉题 /
- * 关闭键 / 页脚 + 一版示意地图（圆点 + 连线 + 名字）与示意右栏（两张卡 + 「你在」条）；
+ * 关闭键 + 一版示意地图（圆点 + 连线 + 名字）与示意右栏（两张卡 + 「你在」条）；
  * 运行时 `onLoad` 整块隐藏（外壳由 DialogFrame 提供）。
  *
  * 真实的静态件全部是**可编辑的实体节点**：
@@ -49,7 +49,7 @@ export default class WorldMapBody extends Component {
     return WorldMapBody.prefab;
   }
 
-  /** 仅编辑器可见的预览块（真底板 / 标题 / 页脚 / 示意地图与右栏）；运行时整块隐藏 */
+  /** 仅编辑器可见的预览块（真底板 / 标题 / 示意地图与右栏）；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 地图区容器（760×560；连线 / 图节点 / 选中圈都画在它下面） */

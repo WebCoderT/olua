@@ -12,14 +12,14 @@ export type QuestTab = "active" | "available";
  * 任务弹窗**本体**组件（#1613 批 4a）
  *
  * 本体是 `ui/prefabs/dialogs/QuestDialog.prefab`，由 Game 场景的
- * `Game.questDialogPrefab` 静态注入。外壳与页脚仍由 `BaseDialog.openFrame` 提供 ——
+ * `Game.questDialogPrefab` 静态注入。外壳由 `BaseDialog.openFrame` 提供 ——
  * 这里承载外壳里的静态件：
  * - 两颗页签（`quest_dialog_tab_active` / `quest_dialog_tab_available`，实体 `TabItem`）；
  * - 任务滚动列表（`quest_list` / `quest_list_content`）。
  *
  * 任务行是**数据驱动**的（`QuestStore.active()` / `available()`，进度来自 realtime 帧），
  * 由 `QuestDialog` 运行时生成到 `content`，不进 prefab。`editor_preview` 里画了三行示意 +
- * 页脚示意，只为在编辑器里看得出「这是个任务列表」，运行时整块隐藏。
+ * 只为在编辑器里看得出「这是个任务列表」，运行时整块隐藏。
  */
 @ccclass("QuestBody")
 export default class QuestBody extends Component {
@@ -32,7 +32,7 @@ export default class QuestBody extends Component {
     return QuestBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三行任务 + 页脚示意；运行时整块隐藏 */
+  /** 仅编辑器可见的外壳 + 三行任务示意；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 「进行中」页签 */

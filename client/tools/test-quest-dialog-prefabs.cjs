@@ -205,10 +205,10 @@ try {
     // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
-    // 两窗都有页脚（questDialogLayout / questDetailDialogLayout 都带 foot + footTexts）
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name, foot: true });
-    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役（Foot 子树 / footTexts 全删）
+    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
+    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
 
     // 预览里的任务行 = `lib/ListRow.prefab` 嵌套实例（#1667）：底板 / 三列文字 / ready 态
     // 全在目标 prefab 里，生成器只覆盖行数据与 configs 来的列几何（详情窗没有行，跳过）

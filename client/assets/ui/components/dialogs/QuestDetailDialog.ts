@@ -70,7 +70,7 @@ export default class QuestDetailDialog extends BaseDialog {
   /**
    * 挂本体 prefab（#1613 批 4a）
    *
-   * 本窗没有页签、没有页脚，prefab 里就是一块实体滚动列表；缺件时退回旧路径（现建滚动区）。
+   * 本窗没有页签，prefab 里就是一块实体滚动列表；缺件时退回旧路径（现建滚动区）。
    */
   private mountPrefab(): boolean {
     const prefab = QuestDetailBody.getPrefab();

@@ -9,7 +9,7 @@ const { ccclass, property } = _decorator;
  * 成就弹窗**本体**组件（#1607 批 3d）
  *
  * 本体是 `ui/prefabs/dialogs/AchievementDialog.prefab`，由 Game 场景的
- * `Game.achievementDialogPrefab` 静态注入。外壳与页脚仍由 `BaseDialog.openFrame` 提供 ——
+ * `Game.achievementDialogPrefab` 静态注入。外壳由 `BaseDialog.openFrame` 提供 ——
  * 这里承载外壳里的静态件：
  * - 三颗分类页签（`achievement_dialog_tab_<category>`，实体 `TabItem`，节点名与旧 `createTabStrip` 一致）；
  * - 顶部小结（`achievement_summary`，一行灰字）；
@@ -17,7 +17,7 @@ const { ccclass, property } = _decorator;
  *
  * 成就行本身是**数据驱动**的（`AchievementStore` 的 `achievements` 按分类过滤），
  * 由 `AchievementDialog` 运行时生成到 `content`（进度 / 状态按钮 / 已领标记都随快照变），不进 prefab。
- * `editor_preview` 里画了三行示意 + 页脚示意，只为在编辑器里看得出「这是个成就墙」，运行时整块隐藏。
+ * `editor_preview` 里画了三行示意，只为在编辑器里看得出「这是个成就墙」，运行时整块隐藏。
  */
 @ccclass("AchievementBody")
 export default class AchievementBody extends Component {
@@ -30,7 +30,7 @@ export default class AchievementBody extends Component {
     return AchievementBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三行成就 + 页脚示意；运行时整块隐藏 */
+  /** 仅编辑器可见的外壳 + 三行成就示意；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 「战斗」页签 */

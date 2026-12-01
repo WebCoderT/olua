@@ -2,7 +2,7 @@
  * 弹窗共用件（与 tab-kit 同层）：标准弹窗的开关骨架 + 列表空态 + 1px 横向分隔线
  *
  * BaseDialog 收编各弹窗 open/close 的逐字重复（#1115 批次 4）：
- * toggle（重复点即关）→ 清残留引用 → createDialog 骨架 → 页脚 → 防穿透 → 进 UI 图层
+ * toggle（重复点即关）→ 清残留引用 → createDialog 骨架 → 防穿透 → 进 UI 图层
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
@@ -13,16 +13,12 @@ import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 
-/** 弹窗骨架入参：name/title/eyebrow/size 必给；有页脚的弹窗给 footTexts（#1669 页脚并入外壳） */
+/** 弹窗骨架入参：name/title/eyebrow/size 必给（#1673 页脚已整体退役） */
 export interface DialogFrameConfig {
   name: string;
   title: string;
   eyebrow?: string;
   size: Size;
-  /** 页脚两句提示；不传则整块不出现 */
-  footTexts?: { left: string; right: string };
-  /** 单侧页脚文字块宽（各 layout 的 `footTextWidth`；不传用外壳缺省 300） */
-  footTextWidth?: number;
 }
 
 export default abstract class BaseDialog {
@@ -43,15 +39,7 @@ export default abstract class BaseDialog {
       this.dialog = null;
       this.body = null;
     }
-    // 页脚（稿 .panel-foot）随外壳一起实例化：有 footTexts 才亮，几何由 DialogFrame 按 size 算
-    this.dialog = GameUiHelper.createDialog(
-      config.name,
-      config.title,
-      new Vec2(),
-      config.size,
-      config.eyebrow,
-      config.footTexts && { ...config.footTexts, textWidth: config.footTextWidth },
-    );
+    this.dialog = GameUiHelper.createDialog(config.name, config.title, new Vec2(), config.size, config.eyebrow);
     // 弹窗整体吃掉点击：否则点在卡片之间的空隙会穿透到下层 UI（见 audit-ui-click-through）
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);

@@ -240,7 +240,7 @@ try {
     if (expectPreview) {
       const rootChildren = childrenOf(root);
       check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；社交窗没有页脚
+      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役（本窗本来也没有）
       const shellErrs = shellPreviewErrors(objs, { label: contract.name });
       check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
     } else {
@@ -249,11 +249,12 @@ try {
       check("内嵌页没有外壳底板 preview_plate", !byName("preview_plate"));
     }
 
-    // 两窗都没有 DialogFoot 页脚（layout 都不带 foot / footTexts）
+    // 两窗都没有页脚（layout 都不带 foot / footTexts；#1673 起这个概念整体退役了）
     check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
     for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
       check(`外壳示意不含页脚件 ${sub}（无页脚的窗别 mock 页脚）`, !byName(sub));
     }
+    check("外壳实例上没有 Foot* override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
 
     for (const [field, nodeName] of Object.entries(contract.nodes)) {

@@ -8,8 +8,7 @@ const { ccclass, property } = _decorator;
  * 任务详情弹窗**本体**组件（#1613 批 4a）
  *
  * 本体是 `ui/prefabs/dialogs/QuestDetailDialog.prefab`，由 Game 场景的
- * `Game.questDetailDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供
- * （本窗**没有页脚**：`questDetailDialogLayout` 不带 `footTexts`）——
+ * `Game.questDetailDialogPrefab` 静态注入。外壳由 `DialogFrame.prefab` 提供 ——
  * 这里承载外壳里的静态件：任务卡滚动列表（`quest_detail_list` / `quest_detail_list_content`）。
  *
  * 详情卡是**数据驱动**的（一卡一任务，卡高按描述行数现算），由 `QuestDetailDialog`

@@ -7,7 +7,7 @@ import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
 import { items } from "../../../configs/items";
 import { mailDialogLayout as layout } from "../../../configs/hudLayout";
-import { mailChannels, mailFootTexts, mailKindLabels, mailTexts as texts } from "../../../configs/mail";
+import { mailChannels, mailKindLabels, mailTexts as texts } from "../../../configs/mail";
 import type { MailChannelKey } from "../../../configs/mail";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -75,11 +75,7 @@ export default class MailDialog {
       return;
     }
     if (this.dialog && !isValid(this.dialog)) this.reset();
-    // 页脚（稿 09-mail 的 .panel-foot）：左操作提示 / 右一键领取范围 —— 随外壳一起建（#1669）
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
-      ...mailFootTexts,
-      textWidth: layout.footTextWidth,
-    });
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
     blockClickThrough(dialog);
     LayerManager.addDialogToUILayer(dialog);
     this.dialog = dialog;

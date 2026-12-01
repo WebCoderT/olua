@@ -7,10 +7,7 @@
  *   + 邮件滚动列表）
  * - `MallDialog.prefab`（850×540：绑定元宝胶囊 + 分类页签容器 + 卡片区 + 空态提示 + 分页五件）
  *
- * **两窗都带页脚**（`mailDialogLayout.footTexts` + `footTextWidth: 250`、
- * `mallDialogLayout.footTexts`），所以 `shellPreview` 都传 `foot`，
- * override 打在外壳实例内部的 `Foot*` 节点上（#1669 起页脚并入 DialogFrame）——
- * 与 4c（社交 / 帮会，无页脚）的反向断言正好相反，守点按窗各自钉住。
+ * 两窗都**没有页脚**（#1673 起页脚整体退役），`shellPreview` 只给尺寸 / 标题 / 眉题。
  *
  * 两窗都是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点、第一子节点是
  * `editor_preview`（真外壳 + 内容示意），运行时 `Body.onLoad` 整块隐藏。外壳仍由
@@ -47,9 +44,6 @@ const { PrefabBuilder, scriptType, shellPreview, TOKENS, color } = require("./li
 const T = TOKENS;
 /** `text.onEmber`（金/朱底上的亮字，tokens.ts 里的第 92 行；TOKENS 快照未收，按值抄） */
 const ON_EMBER = color(255, 246, 232);
-/** 页脚两端文案（`configs/mail.ts` 的 mailFootTexts、`configs/texts.ts` 的 mall_foot_*） */
-const MAIL_FOOT = { left: "点行即标已读 · 未领附件就删除会二次提醒", right: "一键领取只作用于当前频道" };
-const MALL_FOOT = { left: "购买直接扣绑定元宝 · 服务端权威扣款", right: "等级 / 售罄 / 买满 自动置灰" };
 /** 滚动区行距（`GameUiHelper.createScrollView` 缺省 3；邮件行距走 `layout.row.gap` = 6） */
 const GAP = 3;
 
@@ -137,13 +131,12 @@ function buildMailDialog() {
   const root = b.node("MailDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例（本窗有页脚 → 传 foot，textWidth 取 dialogFootLayout 的第二参数 250）
+  // ① 外壳实例
   const preview = shellPreview(b, root, {
     width: W,
     height: H,
     title: "消 息",
     eyebrow: "信 箱",
-    foot: { textWidth: 250, left: MAIL_FOOT.left, right: MAIL_FOOT.right },
   });
 
   // ② 三行邮件示意（只画在 preview 里：真列表视口是空容器，会透出底下的示意）
@@ -435,13 +428,12 @@ function buildMallDialog() {
   const root = b.node("MallDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例（有页脚 → 传 foot，textWidth 取 dialogFootLayout 缺省 300）
+  // ① 外壳实例
   const preview = shellPreview(b, root, {
     width: W,
     height: H,
     title: "商 城",
     eyebrow: "快捷键 · M",
-    foot: { textWidth: 300, left: MALL_FOOT.left, right: MALL_FOOT.right },
   });
 
   // ② 三枚分类页签示意 + 三张商品卡片示意（真件是空容器，编辑器里靠它们看版式）

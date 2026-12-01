@@ -52,10 +52,7 @@ export default class RankUpgradeDialog {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前军衔（尚未授衔时预览 1 阶）
     this.selectedLevel = Math.max(1, role?.rank ?? 1);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
-      ...layout.footTexts,
-      textWidth: layout.footTextWidth,
-    });
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
     this.view = this.mountPrefab(dialog);
     if (this.view) {
       // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName，#1599）
@@ -102,7 +99,7 @@ export default class RankUpgradeDialog {
   }
 
   /**
-   * 代码手拼路径（prefab 未注入时的兜底）：页脚 / 中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
+   * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
    *
    * 建完把各部件记进字段（refreshDetail 两条路径共用同一批字段）。
    */

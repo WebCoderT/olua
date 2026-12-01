@@ -25,7 +25,7 @@ import { getText } from "../../../configs/texts";
  * RoleUIManager（存取成功后两边网格都要刷新，refresh 未打开时自动忽略）。
  *
  * #1593 批 3a 起内容层优先来自 `ui/prefabs/dialogs/WarehouseDialog.prefab`（`WarehouseBody`）：
- * 滚动区 / 一键整理 / 计数行 / 页脚在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时退回手拼。
+ * 滚动区 / 一键整理 / 计数行在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时退回手拼。
  * 两条路径都把网格挂到**滚动内容容器**上（改造前挂在视口上，28 行只能看见前 7 行且无法滚动）。
  */
 export default class WarehouseDialog extends BaseDialog {
@@ -41,12 +41,7 @@ export default class WarehouseDialog extends BaseDialog {
 
   /** 打开/关闭弹窗（再点 NPC = 关） */
   open() {
-    // 页脚随外壳一起建（#1669）：文案在 configs/texts，宽度在 layout.footTextWidth
-    const config = {
-      ...warehouseDialogLayout,
-      footTexts: { left: getText("warehouse_foot_left"), right: getText("warehouse_foot_right") },
-    };
-    if (this.openFrame(config, (dialog) => this.build(dialog))) {
+    if (this.openFrame(warehouseDialogLayout, (dialog) => this.build(dialog))) {
       // 注册要在真打开之后：关闭态的实例不该占着 RoleUIManager 的刷新口
       RoleUIManager.registerWarehouseDialog(this);
     }
@@ -93,7 +88,7 @@ export default class WarehouseDialog extends BaseDialog {
   }
 
   /**
-   * 代码手拼路径（prefab 未注入时的兜底）：底部按钮 + 滚动区 + 计数行 + 页脚
+   * 代码手拼路径（prefab 未注入时的兜底）：底部按钮 + 滚动区 + 计数行
    *
    * @returns 网格要挂的内容容器
    */
@@ -119,8 +114,8 @@ export default class WarehouseDialog extends BaseDialog {
       3,
     );
     dialog.addChild(scroll);
-    // 计数行 + 页脚（稿 05-bag 的 .count-line 与 .panel-foot 同款）
-    this.buildCountAndFoot(dialog);
+    // 计数行（稿 05-bag 的 .count-line 同款）
+    this.buildCountLine(dialog);
     return scroll.getComponent(ScrollView)?.content ?? null;
   }
 
@@ -147,9 +142,8 @@ export default class WarehouseDialog extends BaseDialog {
    * 计数行（代码手拼路径；与背包弹窗同款几何）
    *
    * 计数行：左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示。
-   * 页脚不在这里（#1669 起它随外壳走 `footTexts`，见本类顶部的 `openFrame` 配置）。
    */
-  private buildCountAndFoot(dialog: Node) {
+  private buildCountLine(dialog: Node) {
     const line = warehouseDialogLayout.countLine;
     const countNode = UiHelper.createLabel(
       "warehouse_count_label",

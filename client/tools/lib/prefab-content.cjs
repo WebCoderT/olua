@@ -1,7 +1,7 @@
 /**
  * 弹窗预览区「内容块」的引用清单 + 断言（#1667）
  *
- * 背景：#1662 把**外壳**（`DialogFrame` / `DialogFoot`）收口成嵌套实例，但 `editor_preview`
+ * 背景：#1662 把**外壳**（`DialogFrame`；`DialogFoot` 在 #1673 已删）收口成嵌套实例，但 `editor_preview`
  * 里的**内容块**（行 / 卡 / 格子）还是一份份手画的复制 —— 改 `lib/ListRow.prefab` 的行高，
  * 二十多份弹窗的预览不会跟着变；一份行的五件在生成器与 `createRow()` 里各写一遍。
  * 唯一做对的是 `SkillListDialog`（#1659，3 行是 `SkillRow.prefab` 实例），它的守点

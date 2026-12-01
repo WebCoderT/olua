@@ -125,7 +125,6 @@ export default class MallDialog extends BaseDialog {
     this.pageCount = this.pageCountOf(this.activeCategory);
     // 分类页签（挂在页签容器上、卡片区外 —— 换分类时页签不重建，卡片整页重建）
     this.buildTabs(this.view?.tabsRoot ?? dialog);
-    // 面板页脚（稿 .panel-foot）：购买扣款口径 + 置灰说明 —— 已在 createDialog 里随外壳建（#1669）
     this.renderPage(0);
     this.refreshBindGold();
     // 限购 / 库存在快照里只有配置，「今天买了几个」得问服务端（#846）：

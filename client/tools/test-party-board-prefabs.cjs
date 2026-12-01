@@ -236,7 +236,9 @@ try {
       const rowErrs = contentInstanceErrors(objs, rowSpec);
       check("预览行是 ListRow.prefab 实例且文案 / 几何走属性传递", rowErrs.length === 0, rowErrs.join("；"));
     }
+    // 页脚自 #1673 起整体退役；底部三键（footInvite / footLeave / footDisband）是本体动作键，与页脚无关
     check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
+    check("外壳实例上没有 Foot* override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
 
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
       check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");

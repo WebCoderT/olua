@@ -26,7 +26,7 @@ const DRAG_THRESHOLD = 6;
  * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），
  * **按图片自身比例**等比缩放（contain）后居中放进内容区的最大框（#1490：铺满固定框会把图横拉竖压）;
  * 本体的静态件（预览图 + 路线/点位/标记三层 + 提示行）来自 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
- * （`MapPreviewBody` 组件，Game 场景注入），外壳（含页脚）复用 DialogFrame.prefab；
+ * （`MapPreviewBody` 组件，Game 场景注入），外壳复用 DialogFrame.prefab；
  * 点击按「预览区 ↔ 地图像素范围」的等比映射换算成世界坐标：
  * - 左键：委托 AutoBattle.requestMoveTo 自动寻路走过去（玩家手动移动即打断，到达/放弃有提示）
  * - 右键：落点吸附到最近可站立位置后直接传送（setWorldPositionByTransfer，与复活传送同一套入口）
@@ -94,15 +94,7 @@ export default class MapPreviewDialog {
     const layout = mapPreviewDialogLayout;
     const role = StorageManager.findOnlineRole();
     // 标题用当前地图名（configs/map.ts 登记），没读到数据时退回兜底文案
-    // 页脚（稿 19-map 的 .panel-foot）随外壳一起建（#1669）
-    const dialog = GameUiHelper.createDialog(
-      layout.name,
-      role ? mapLabelOf(role.onMap) : layout.title,
-      new Vec2(),
-      layout.size,
-      layout.eyebrow,
-      { ...layout.footTexts, textWidth: layout.footTextWidth },
-    );
+    const dialog = GameUiHelper.createDialog(layout.name, role ? mapLabelOf(role.onMap) : layout.title, new Vec2(), layout.size, layout.eyebrow);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
     const mount = this.mountBody(dialog);
@@ -422,7 +414,7 @@ export default class MapPreviewDialog {
    * 没点中门才按点地处理（左键寻路、右键瞬移）。命中半径很小，门口那一圈地面照旧能寻路。
    *
    * 为什么点击从预览图改绑视口：放大后预览图溢出视口的部分被 Mask 裁掉，若命中还挂在 preview 上，
-   * 点标题栏/页脚的位置（视觉上没有图）也会落点；绑视口 + `toWorldPoint` 里「图外不响应」组合起来才准。
+   * 点标题栏 / 底部空白（视觉上没有图）也会落点；绑视口 + `toWorldPoint` 里「图外不响应」组合起来才准。
    *
    * 拖拽为什么走 touch 通道：鼠标环境引擎会把 MOUSE_* 模拟成 TOUCH_*（见 Pointer 的说明），
    * 一套代码触屏与桌面都能用；而节点上注册 MOUSE_MOVE 会吞掉全局指针追踪（光标样式、按住走路
