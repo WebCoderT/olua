@@ -40,6 +40,7 @@
 - HUD 固定件全 prefab（#1632）：留空槽位 + `onLoad` 现画；一份多用走 `@property` 且必须在 `addChild` 前给；「清空重建」留 keep 集合。
 - **弹窗 prefab 只留静态件**（#1689）：`editor_preview` / `preview_*` 全仓零命中，外壳只在运行时 `createDialog` 建（prefab 里 0 枚 `DialogFrame`）；滚动框 `content` 恰好一枚行 prefab 实例。页脚整体退役（#1673），守点反向。
 - **按钮 = `lib/ToneButton.prefab` 实例**（#1689）：生成器用 `b.toneButton()`（6 条 override：name/lpos/size/tone/fontSize/text）；**文案与字号必须收成组件 props**（实例改不到内部 `TextLabel`，第二层嵌套），`onLoad` 落到 Label；宿主写 `xxxButtonNode` + getter。守点 `audit-ui-library` 扫裸 `ToneButton` + override 里的 `tone`。
+- **按钮底板只画一次**（#1697）：唯一实现是 `ToneButton.paintTonePlate()`；三条路径共用 —— prefab 实例 / `ToneButton.getPrefab()`+instantiate / `ToneButton.create()`（纯代码，**不依赖 prefab 注入**，Login·RoleSelector 靠它）。工厂（`createToneButton`/`Big`/`Middle`/`Small`）只组装不画，末参是 **`ToneKey`（`"ghost"`）不是色板对象**；点击音与拦穿透在组件 `start()`，调用点别再绑。守点 `audit-ui-library` 第 2b 段（文件级 `roundRect`+`fillTopRatio`+≥4 次 `.rect(`）。
 - 契约 `nodes` 表的键是**逻辑名**（`closeButton`），`@property` 侧才带 `Node` 后缀（`closeButtonNode`）；断言比对时去后缀，别拿改名去「对齐」两边。
 - **组件库只有一份**（`ui/prefabs/lib/`，11 枚：`TextLabel`/`TabBar`/`TabItem`/`Dot`/`ToneButton`/`Badge`/`Card`/`Slot`/`ListRow`/`GlassPanel`/`ShowLine`）。页签条生成器只许调 `lib/tab-bar-part.cjs`，断言只许用 `lib/tab-bar-assert.cjs`；守点 `audit-ui-library`。
 - 按钮色板：六档暗底彩字 + 四档实底语义色（`solidJade`/`solidEmber`/`solidGold`/`solidStone`）；`ToneButton.onTap` 禁用态不触发。
