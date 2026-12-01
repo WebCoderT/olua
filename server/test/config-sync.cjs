@@ -235,6 +235,76 @@ check(exported.sql.includes("NULL"), "NULL 写成 NULL 而不是空字符串");
 const again = configSql.build(source, { tables: TEST_TABLES });
 checkEqual(again.sql, exported.sql, "同一份数据两次导出逐字节一致");
 
+// 列顺序与建表历史无关（#1708）：存量库的增量列是 `ALTER TABLE ADD COLUMN` 追加在表尾，
+// 新建库按 `CREATE TABLE` 建 —— 同一份数据、同一张表，物理列顺序不同。若导出直接吃物理顺序，
+// 跨机导入的「导入后读回校验」会拿两份不同的字节去比，明明导对了也报失败。
+const legacy = path.join(TEMP_DIR, "legacy.db");
+{
+  const db = new DatabaseSync(legacy);
+  try {
+    db.exec(`
+      CREATE TABLE drugs (
+        id      TEXT PRIMARY KEY,
+        label   TEXT NOT NULL,
+        hp      INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE items (
+        id          TEXT PRIMARY KEY,
+        sell_price  INTEGER NOT NULL DEFAULT 0,
+        label       TEXT NOT NULL
+      );
+      CREATE TABLE monsters (
+        id    TEXT PRIMARY KEY,
+        label TEXT NOT NULL,
+        level INTEGER NOT NULL DEFAULT 1
+      );
+    `);
+    // 老库长出来的样子：description 是后来加的，追加在表尾
+    db.exec("ALTER TABLE items ADD COLUMN description TEXT");
+  } finally {
+    db.close();
+  }
+}
+exec(
+  legacy,
+  `
+  INSERT INTO drugs (id, label, hp) VALUES ('drug_hp_1', '金创药（小）', 60);
+  INSERT INTO items (id, label, sell_price, description) VALUES ('item_iron', '铁矿', 12, '锻造用的基础材料');
+  INSERT INTO items (id, label, sell_price, description) VALUES ('item_gem', '宝石', 500, NULL);
+  INSERT INTO items (id, label, sell_price, description) VALUES ('item_quote', 'O''Brien 的剑', 88, '第一行
+第二行');
+  INSERT INTO monsters (id, label, level) VALUES ('m_1', '鸡', 1);
+  INSERT INTO monsters (id, label, level) VALUES ('m_2', '鹿', 3);
+`,
+);
+
+function columnOrderOf(file, table) {
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    return db
+      .prepare(`PRAGMA table_info(${table})`)
+      .all()
+      .map((column) => column.name)
+      .join(",");
+  } finally {
+    db.close();
+  }
+}
+
+check(
+  columnOrderOf(legacy, "items") !== columnOrderOf(source, "items"),
+  "前置条件：两个库的物理列顺序确实不同（否则下一条是空转）",
+);
+check(
+  exported.sql.includes('INSERT INTO "items" ("id", "description", "label", "sell_price") VALUES'),
+  "列按固定顺序输出（主键在前，其余按列名）——不跟物理顺序走",
+);
+checkEqual(
+  configSql.build(legacy, { tables: TEST_TABLES }).sql,
+  exported.sql,
+  "老库（追加列）与新库（建表列）导出的快照逐字节一致",
+);
+
 //#endregion
 
 //#region 三 · 往返
@@ -371,8 +441,8 @@ group("六 · compare（报告哪张表落后了）");
 checkEqual(configSql.compare(good, good), null, "内容一致时返回 null");
 
 const drifted = good.replace(
-  "INSERT INTO \"items\" (\"id\", \"label\", \"sell_price\", \"description\") VALUES ('item_iron', '铁矿（精炼）', 999, '锻造用的基础材料');",
-  "INSERT INTO \"items\" (\"id\", \"label\", \"sell_price\", \"description\") VALUES ('item_iron', '铁矿（精炼）', 1, '锻造用的基础材料');",
+  "INSERT INTO \"items\" (\"id\", \"description\", \"label\", \"sell_price\") VALUES ('item_iron', '锻造用的基础材料', '铁矿（精炼）', 999);",
+  "INSERT INTO \"items\" (\"id\", \"description\", \"label\", \"sell_price\") VALUES ('item_iron', '锻造用的基础材料', '铁矿（精炼）', 1);",
 );
 const diff = configSql.compare(drifted, good);
 check(diff !== null, "内容不一致时返回差异");

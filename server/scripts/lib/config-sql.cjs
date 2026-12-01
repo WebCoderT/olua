@@ -110,6 +110,24 @@ function orderClause(columns, createSql) {
 }
 
 /**
+ * 列的输出顺序（#1708）
+ *
+ * **不能直接用物理列顺序**：存量库的增量列走 `ensureColumn`（`ALTER TABLE ADD COLUMN`），
+ * 一律追加在表尾；新建库按 `CREATE TABLE` 里写的顺序建。同一张表、同一份数据，两台机器
+ * 导出的字节就不一样 —— 于是「导入后读回校验」（逐字节比对）明明导对了也报失败，两台机器
+ * 各导一次更会让这些表整片 diff，把三方合并彻底作废。
+ *
+ * 固定成「主键列在前（按 pk 序）+ 其余按列名字典序」：与机器、与建表历史都无关。
+ * 导入侧本来就显式写列名，这个顺序只是文件排版，不改变语义。
+ */
+function canonicalColumns(columns) {
+  const byName = (left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0);
+  const primary = columns.filter((column) => Number(column.pk) > 0).sort((left, right) => Number(left.pk) - Number(right.pk));
+  const others = columns.filter((column) => !(Number(column.pk) > 0)).sort(byName);
+  return [...primary, ...others];
+}
+
+/**
  * 从数据文件生成快照 SQL
  *
  * `options.tables` 只给测试用（注入小规模清单）；生产路径不传，走全量 `CONFIG_TABLES`。
@@ -134,17 +152,20 @@ function build(dbPath, options = {}) {
     for (const table of config) {
       const columns = db.prepare(`PRAGMA table_info(${quoteIdent(table)})`).all();
       if (columns.length === 0) throw new Error(`表 ${table} 没有列信息（PRAGMA table_info 返回空）`);
+      // 列只按 `orderColumns` 的固定顺序输出，物理列顺序不参与（#1708）
+      const ordered = canonicalColumns(columns);
       const createSql =
         db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table)?.sql ?? "";
-      const select = `SELECT ${columns.map((column) => quoteIdent(column.name)).join(", ")} FROM ${quoteIdent(table)}${orderClause(columns, createSql)}`;
+      const select = `SELECT ${ordered.map((column) => quoteIdent(column.name)).join(", ")} FROM ${quoteIdent(table)}${orderClause(columns, createSql)}`;
       const rows = db.prepare(select).all();
 
       const lines = [`-- ===== ${table}（${rows.length} 行）=====`, `DELETE FROM ${quoteIdent(table)};`];
-      const columnNames = columns.map((column) => column.name);
+      const columnNames = ordered.map((column) => column.name);
       // 列名必须显式写出来：**表的物理列顺序不是契约**。存量库是用 `ALTER TABLE ADD COLUMN`
       // 一路长出来的（新列追加在末尾），而新建库按 `CREATE TABLE` 里写的顺序建 —— 两边一旦
       // 不同，位置式 `INSERT INTO t VALUES (…)` 就会把值塞进别的列（`souls.upgrade_order`
       // 撞唯一索引就是这么炸的，见 #655）。写列名之后，追加列 / 调顺序都不再影响导入。
+      // 列的顺序也一并钉死在 `canonicalColumns`，否则同一份数据在两台机器导出的字节不同（#1708）。
       const columnList = columnNames.map((name) => quoteIdent(name)).join(", ");
       for (const row of rows) {
         lines.push(
