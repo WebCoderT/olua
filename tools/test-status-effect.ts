@@ -302,7 +302,7 @@ for (const page of ["StatusesPage.tsx", "SkillsPage.tsx", "SkillEffectsPage.tsx"
 const configSource = read("client/assets/configs/game-config.ts");
 const statusRowToConfigBody = bodyOf(configSource, "function statusRowToConfig(row: StatusRow): StatusConfig");
 check(statusRowToConfigBody.includes("effectId: Number(row.effectId) || 0"), "快照转换读 effectId");
-check(statusRowToConfigBody.includes("toSkillEffect(row.effect)"), "快照转换用的是同一个 toSkillEffect（与技能槽位同口径）");
+check(statusRowToConfigBody.includes("toSkillEffect(row.effect)"), "快照转换用的是同一个 toSkillEffect（与技能伴随特效用同一套记录 → 演出配置的转换）");
 
 const statusManager = read("client/assets/ui/core/StatusManager.ts");
 check(

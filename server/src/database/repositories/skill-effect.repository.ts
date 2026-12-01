@@ -18,14 +18,14 @@ export interface SkillEffectListOptions {
  * 技能特效记录（#1656）
  *
  * 与技能 / 状态不同，这张表**允许增删**：一条记录只是「一套特效 + 怎么摆」，
- * 不被存档引用。唯一的保护是「仍被技能槽位引用时拒删」—— 删了会让技能指向一个
+ * 不被存档引用。唯一的保护是「仍被技能 / 状态的伴随特效引用时拒删」—— 删了会让技能指向一个
  * 不存在的 id，客户端表现为「这个技能的特效突然没了」，且没有任何报错。
  */
 @Injectable()
 export class SkillEffectRepository {
   constructor(private readonly db: DatabaseService) {}
 
-  /** 全量（技能 DTO 展开槽位时一次读全表建 Map，避免 N+1） */
+  /** 全量（技能 DTO 展开伴随特效时一次读全表建 Map，避免 N+1） */
   listAll(): SkillEffectRow[] {
     return this.db.all<SkillEffectRow>("SELECT * FROM skill_effects ORDER BY id ASC");
   }
@@ -101,15 +101,14 @@ export class SkillEffectRepository {
   /**
    * 被多少个地方引用（删除前的守点，也是列表上的「引用数」）
    *
-   * 两处宿主：#1656 起是技能的四个槽位；#1685 起状态行自己的身上特效（`statuses.effect_id`）
-   * 也算引用 —— 漏掉这一路的表现是「状态的特效被删了」，而状态页上那行仍然指着旧 id。
+   * 两处宿主：#1742 起是技能行自己的「动作伴随特效」（`skills.effect_id`，四槽位合并成
+   * 一列）；#1685 起状态行自己的身上特效（`statuses.effect_id`）也算引用 —— 漏掉这一路
+   * 的表现是「状态的特效被删了」，而状态页上那行仍然指着旧 id。
    */
   countReferences(id: number): number {
     const skills = this.db.count(
-      `SELECT COUNT(1) AS total FROM skills
-        WHERE effect_attack_id = ? OR effect_skill_id = ?
-           OR effect_target_id = ? OR effect_area_id = ?`,
-      [id, id, id, id],
+      "SELECT COUNT(1) AS total FROM skills WHERE effect_id = ?",
+      [id],
     );
     const statuses = this.db.count(
       "SELECT COUNT(1) AS total FROM statuses WHERE effect_id = ?",
@@ -122,10 +121,9 @@ export class SkillEffectRepository {
   referencingSkills(id: number): Array<{ id: string; label: string }> {
     return this.db.all<{ id: string; label: string }>(
       `SELECT id, label FROM skills
-        WHERE effect_attack_id = ? OR effect_skill_id = ?
-           OR effect_target_id = ? OR effect_area_id = ?
+        WHERE effect_id = ?
         ORDER BY id ASC`,
-      [id, id, id, id],
+      [id],
     );
   }
 

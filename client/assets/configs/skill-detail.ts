@@ -13,9 +13,9 @@
  * 字段口径唯一来源：服务端 `SkillDto`（server/src/modules/game-config/dto/skill.dto.ts）→
  * `GET /game-config` 快照 `skills` 段。本文件不写任何出厂值、不按 id 特判。
  */
-import type { SkillEffectSlot, SkillId } from "../types/skill";
+import type { SkillId } from "../types/skill";
 
-/** 快照里嵌在技能槽位上的特效记录（只取展示需要的字段；与 SkillEffectSeedLike 结构兼容） */
+/** 快照里嵌在技能行上的特效记录（只取展示需要的字段；与 SkillEffectSeedLike 结构兼容） */
 export interface SkillDetailEffectSeedLike {
   id?: number;
   name?: string;
@@ -59,15 +59,11 @@ export interface SkillDetailSeedLike {
   defIgnore?: number;
   secondHitRatio?: number;
   pullDistance?: number;
-  effectAttack?: SkillDetailEffectSeedLike | null;
-  effectSkill?: SkillDetailEffectSeedLike | null;
-  effectTarget?: SkillDetailEffectSeedLike | null;
-  effectArea?: SkillDetailEffectSeedLike | null;
+  effect?: SkillDetailEffectSeedLike | null;
 }
 
-/** 一条特效槽位的展示数据（slot = 归属槽，name / 形态等都来自服务端记录） */
+/** 动作伴随特效的展示数据（name / 形态等都来自服务端记录；#1742 起只有一条） */
 export interface SkillDetailEffect {
-  slot: SkillEffectSlot;
   name: string;
   resource: string;
   playMode: string;
@@ -107,7 +103,8 @@ export interface SkillDetailData {
   defIgnore: number;
   secondHitRatio: number;
   pullDistance: number;
-  effects: SkillDetailEffect[];
+  /** 动作伴随特效（null = 这个技能不播特效，只播动作） */
+  effect: SkillDetailEffect | null;
 }
 
 /**
@@ -116,14 +113,6 @@ export interface SkillDetailData {
  * 与 `skillData` 一样整表重建：后台删掉的技能不该在详情里残留。
  */
 export const skillDetails = new Map<SkillId, SkillDetailData>();
-
-/** 快照里四个特效槽位的字段名（顺序 = 展示顺序，与服务端 skill_effects 的类别一致） */
-const DETAIL_EFFECT_SLOTS: Array<[SkillEffectSlot, keyof SkillDetailSeedLike]> = [
-  ["attack", "effectAttack"],
-  ["skill", "effectSkill"],
-  ["target", "effectTarget"],
-  ["area", "effectArea"],
-];
 
 /** 非有限数一律归零：后台脏数据不该让详情显示 NaN / Infinity */
 const finite = (value: unknown, fallback = 0): number => {
@@ -136,21 +125,19 @@ export function applySkillDetailRows(rows: SkillDetailSeedLike[]): void {
   skillDetails.clear();
   for (const row of rows) {
     if (!row || typeof row.id !== "string" || !row.id) continue;
-    const effects: SkillDetailEffect[] = [];
-    for (const [slot, field] of DETAIL_EFFECT_SLOTS) {
-      const raw = row[field] as SkillDetailEffectSeedLike | null | undefined;
-      if (!raw || !raw.resource) continue;
-      effects.push({
-        slot,
-        name: String(raw.name ?? ""),
-        resource: String(raw.resource),
-        playMode: String(raw.playMode ?? "once"),
-        layer: String(raw.layer ?? "over"),
-        duration: finite(raw.duration),
-        scale: finite(raw.scale, 1) || 1,
-        hasOffsets: Array.isArray(raw.offsets) && raw.offsets.length > 0,
-      });
-    }
+    const raw = row.effect as SkillDetailEffectSeedLike | null | undefined;
+    const effect: SkillDetailEffect | null =
+      raw && raw.resource
+        ? {
+            name: String(raw.name ?? ""),
+            resource: String(raw.resource),
+            playMode: String(raw.playMode ?? "once"),
+            layer: String(raw.layer ?? "over"),
+            duration: finite(raw.duration),
+            scale: finite(raw.scale, 1) || 1,
+            hasOffsets: Array.isArray(raw.offsets) && raw.offsets.length > 0,
+          }
+        : null;
     skillDetails.set(row.id as SkillId, {
       id: row.id as SkillId,
       label: String(row.label ?? ""),
@@ -182,7 +169,7 @@ export function applySkillDetailRows(rows: SkillDetailSeedLike[]): void {
       defIgnore: finite(row.defIgnore),
       secondHitRatio: finite(row.secondHitRatio),
       pullDistance: finite(row.pullDistance),
-      effects,
+      effect,
     });
   }
 }

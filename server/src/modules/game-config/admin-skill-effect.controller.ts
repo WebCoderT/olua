@@ -30,7 +30,7 @@ const LABEL_HINT = `playMode：${SKILL_EFFECT_PLAY_MODE_VALUES.map((value) => `$
 /**
  * 管理端 · 技能特效库（#1656）
  *
- * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放；技能页按四个槽位引用它。
+ * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放；技能页的「动作伴随特效」引用它（#1742）。
  * 记录**不带类别**（#1736）：归属只由技能行的四列表达，工作台参考物由运营自选。
  * 这是**允许增删**的表（记录不被存档引用），唯一保护是「仍被技能引用时拒删」。
  *
@@ -50,7 +50,7 @@ export class AdminSkillEffectController {
     summary: "技能特效列表",
     description:
       `${LABEL_HINT}\n\n` +
-      "`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被几个技能槽位引用），" +
+      "`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被技能 / 状态的伴随特效引用了几处），" +
       "删除前运营可以先看它是不是公共特效。\n\n" +
       `\`offsets\` 是定长 8 项（下标：${SKILL_EFFECT_DIRECTION_LABELS.join(" / ")}），全 0 落库为 \`[]\`。\n\n` +
       `**排序**：\`sort\` 取 ${sortFieldNames(SKILL_EFFECT_SORT)}，\`order\` 取 asc / desc（默认最近更新在前）。`,
@@ -72,7 +72,7 @@ export class AdminSkillEffectController {
       `\`layer = over\`、\`offsets\` 全 0、\`scale = 1\`。\n\n` +
       `- \`resource\` 是 resources 相对路径（不带扩展名），管理端只从 ${SKILL_EFFECT_RESOURCE_PREFIX} 选；\n` +
       "- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n" +
-      "建完在技能页的四个槽位下拉里都能选到（不再按类别限制，见 #1736）。",
+      "建完在技能页的「动作伴随特效」下拉里就能选到（不再按类别限制，见 #1736）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(SkillEffectDto, { description: "新建的特效记录" })
@@ -104,7 +104,7 @@ export class AdminSkillEffectController {
     operationId: "adminSkillEffect.delete",
     summary: "删除技能特效",
     description:
-      "仍被技能槽位引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把槽位清空再删。\n\n" +
+      "仍被技能 / 状态引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把「动作伴随特效」清空再删。\n\n" +
       "删除不可恢复（配置版本链里还能找回上一层）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

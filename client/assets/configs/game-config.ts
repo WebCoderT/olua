@@ -11,7 +11,7 @@ import { OECCUPATION } from "../types/role";
 import type { SpeedRate } from "../types/animation";
 import { ACTION } from "../types/animation";
 import { directions } from "./animation";
-import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectSlot, SkillEffectConfig, SkillEffectSlots, SkillId } from "../types/skill";
+import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectConfig, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
 import { applySkillDetailRows } from "./skill-detail";
 import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster";
@@ -976,7 +976,7 @@ function statusRowToConfig(row: StatusRow): StatusConfig {
     duration: row.duration,
     source: row.source as StatusSource,
     description: row.description,
-    // 身上特效（#1685）：服务端下发的是「关联的那条 skill_effects 记录」，与技能的四个槽位
+    // 身上特效（#1685）：服务端下发的是「关联的那条 skill_effects 记录」，与技能的动作伴随特效
     // 同一个库。资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里，客户端不再自己拼一套
     effectId: Number(row.effectId) || 0,
     effect: toSkillEffect(row.effect),
@@ -1532,7 +1532,7 @@ export const QUEST_KIND_LABELS: Record<string, string> = {
  * 那只是快照还没到。
  */
 
-/** 快照里嵌在技能槽位上的一条特效记录（服务端 `SkillEffectDto`；#1656） */
+/** 快照里嵌在技能行上的一条特效记录（服务端 `SkillEffectDto`；#1656 / #1742） */
 export interface SkillEffectSeedLike {
   id: number;
   name: string;
@@ -1595,11 +1595,8 @@ export interface SkillSeedLike {
   pullDistance?: number;
   /** 释放行为（#1166：attack | status | dash；旧快照缺这列时按 attack 兜底） */
   behavior: string;
-  /** 四个特效槽位（#1656）：服务端把 id 展开成完整记录，旧快照没有这四个键（状态特效走 statuses.effect，#1670） */
-  effectAttack?: SkillEffectSeedLike | null;
-  effectSkill?: SkillEffectSeedLike | null;
-  effectTarget?: SkillEffectSeedLike | null;
-  effectArea?: SkillEffectSeedLike | null;
+  /** 动作伴随特效（#1742）：服务端把 id 展开成完整记录；旧快照没有这个键（状态特效走 statuses.effect，#1670） */
+  effect?: SkillEffectSeedLike | null;
 }
 
 /** 技能数值表（内容全部来自服务端；加载期为空） */
@@ -1639,14 +1636,6 @@ export const skillTargetTypeLabels: Record<SkillTargetType, string> = {
   [SkillTargetType.SELF]: "自身",
 };
 
-/** 槽位键 → 快照里的字段名（#1656；顺序与 `skill_effects` 的类别一致，状态特效不在其中，#1670） */
-const SKILL_EFFECT_SLOT_FIELDS: Array<[SkillEffectSlot, keyof SkillSeedLike]> = [
-  ["attack", "effectAttack"],
-  ["skill", "effectSkill"],
-  ["target", "effectTarget"],
-  ["area", "effectArea"],
-];
-
 /**
  * 快照里的一条特效记录 → 客户端演出配置（#1656）
  *
@@ -1655,7 +1644,7 @@ const SKILL_EFFECT_SLOT_FIELDS: Array<[SkillEffectSlot, keyof SkillSeedLike]> = 
  *   否则某个方向配过偏移、其它方向全空时下标会整体错位；
  * - **枚举兜底**：不认识的 playMode / layer 落到 once / over（= #1652 之前的老行为），
  *   坏配置演得不对可以接受，演不出来或者播不停不行；
- * - **空资源返回 undefined**：槽位引用的记录被删 / 资源清空时当作没配。
+ * - **空资源返回 undefined**：引用的记录被删 / 资源清空时当作没配。
  */
 function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffectConfig | undefined {
   const resource = String(row?.resource ?? "").trim();
@@ -1675,19 +1664,6 @@ function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffect
     offsets,
     scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
   };
-}
-
-/** 技能行 → 四个槽位（只保留真的配了资源的槽位；一条都没有返回 undefined = 走旧版单特效） */
-function toSkillEffectSlots(row: SkillSeedLike): SkillEffectSlots | undefined {
-  const slots: SkillEffectSlots = {};
-  let count = 0;
-  for (const [slot, field] of SKILL_EFFECT_SLOT_FIELDS) {
-    const effect = toSkillEffect(row[field] as SkillEffectSeedLike | null | undefined);
-    if (!effect) continue;
-    slots[slot] = effect;
-    count += 1;
-  }
-  return count > 0 ? slots : undefined;
 }
 
 /** 服务端行 → 客户端数值行（不含 onClick：释放实现由 configs/skill 按 id 接上） */
@@ -1722,9 +1698,9 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 击退（row.pushDistance）**不在客户端**：#670 起位移由服务端模拟并广播，
     // 客户端连字段都不需要 —— 留着它就等于给本地再开一条推动怪物的路
     canAuto: row.canAuto === true,
-    // 四槽位（#1656）：技能特效的**唯一**口径（#1680 起旧版单特效不再随快照下发，
-    // 客户端也不回落它）；一条都没配 = 这次施法不播特效
-    effectSlots: toSkillEffectSlots(row),
+    // 动作伴随特效（#1742）：技能特效的**唯一**口径（#1680 起旧版单特效不再随快照下发，
+    // 客户端也不回落它）；没配 = 这次施法只播动作
+    effect: toSkillEffect(row.effect),
     statusId: row.statusId || undefined,
     castLockMs: Number(row.castLockMs) || 0,
     // 缺省 true：绝大多数技能都要有目标才能放；自身 / 状态型技能在表里显式写 false
@@ -2478,19 +2454,18 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
 
 /**
  * 特效配置
- * 技能特效的资源路径、播放形态与 8 方向偏移见「技能特效」表的记录（技能行按四槽位引用，
- * #1656 / #1680），这里只放**统一的挂点口径**：特效节点与角色外观节点同一套规则
+ * 技能特效的资源路径、播放形态与 8 方向偏移见「技能特效」表的记录（技能行只引用一条
+ * 「动作伴随特效」，#1742），这里只放**统一的挂点口径**：特效节点与角色外观节点同一套规则
  * （锚点居中、原始尺寸），因此特效与角色美术天然对齐，通常不需要偏移；
  * 需要整体上下/左右微调时改下面的偏移量。
  *
- * **单条技能的微调不写在这里**：那是 `skill_effects.offsets` 那八组方向偏移；
- * 这里的两份只作「贴人 / 贴目标」的全局基准，与记录的偏移**叠加**。
+ * **单条特效的微调不写在这里**：那是 `skill_effects.offsets` 那八组方向偏移；
+ * 这里那份是「贴施法者」的全局基准，与记录的偏移**叠加**。
+ * （#1742 起技能特效只贴施法者，原来那份 `targetOffset` 已随「目标槽位」一起下线。）
  */
 export const skillEffect = {
   /** 挂在释放者身上时的世界坐标偏移（角色节点锚点在脚底，正数向上/向右） */
   selfOffset: new Vec2(0, 0),
-  /** 挂在目标（怪物）身上时的世界坐标偏移 */
-  targetOffset: new Vec2(0, 0),
 };
 
 /**

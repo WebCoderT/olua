@@ -96,32 +96,13 @@ export class SkillDto {
   action: string;
 
   @ApiPropertyOptional({
-    description: "攻击槽位引用的特效记录（null = 未配；#1656）",
+    description:
+      "动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录（null = 不播，只播动作）。" +
+      "资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放 / 时长全部取记录自己的配置",
     type: () => SkillEffectDto,
     nullable: true,
   })
-  effectAttack: SkillEffectDto | null;
-
-  @ApiPropertyOptional({
-    description: "技能槽位引用的特效记录（null = 未配；#1656）",
-    type: () => SkillEffectDto,
-    nullable: true,
-  })
-  effectSkill: SkillEffectDto | null;
-
-  @ApiPropertyOptional({
-    description: "目标槽位引用的特效记录（null = 未配；#1656）",
-    type: () => SkillEffectDto,
-    nullable: true,
-  })
-  effectTarget: SkillEffectDto | null;
-
-  @ApiPropertyOptional({
-    description: "区域槽位引用的特效记录（null = 未配；#1656）",
-    type: () => SkillEffectDto,
-    nullable: true,
-  })
-  effectArea: SkillEffectDto | null;
+  effect: SkillEffectDto | null;
 
   @ApiProperty({
     description:
@@ -232,14 +213,11 @@ export class SkillDto {
     dto.targetType = row.target_type;
     dto.behavior = row.behavior;
     dto.action = row.action;
-    // 技能特效槽位（#1656）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
+    // 动作伴随特效（#1742）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
     // 记录被删 / 没配 → null；这是技能特效的**唯一**口径（#1680 起旧版单特效已下线）。
-    // 状态特效不在这四个槽位里（#1670）：身上那一层由 `statuses.effect` 下发
+    // 状态特效不在这里（#1670）：身上那一层由 `statuses.effect` 下发
     const effectOf = (id: number): SkillEffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
-    dto.effectAttack = effectOf(row.effect_attack_id);
-    dto.effectSkill = effectOf(row.effect_skill_id);
-    dto.effectTarget = effectOf(row.effect_target_id);
-    dto.effectArea = effectOf(row.effect_area_id);
+    dto.effect = effectOf(row.effect_id);
     dto.cooldowns = parseCooldownsJson(row.cooldowns);
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
     dto.distance = row.distance;
@@ -327,29 +305,15 @@ export class UpdateSkillDto {
   @MaxLength(50, { message: "动作键不能超过 50 字" })
   action?: string;
 
-  @ApiPropertyOptional({ description: "攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
+  @ApiPropertyOptional({
+    description:
+      "动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改",
+    minimum: 0,
+  })
   @IsOptional()
-  @IsInt({ message: "effectAttackId 必须是整数" })
-  @Min(0, { message: "effectAttackId 不能小于 0" })
-  effectAttackId?: number;
-
-  @ApiPropertyOptional({ description: "技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
-  @IsOptional()
-  @IsInt({ message: "effectSkillId 必须是整数" })
-  @Min(0, { message: "effectSkillId 不能小于 0" })
-  effectSkillId?: number;
-
-  @ApiPropertyOptional({ description: "目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
-  @IsOptional()
-  @IsInt({ message: "effectTargetId 必须是整数" })
-  @Min(0, { message: "effectTargetId 不能小于 0" })
-  effectTargetId?: number;
-
-  @ApiPropertyOptional({ description: "区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
-  @IsOptional()
-  @IsInt({ message: "effectAreaId 必须是整数" })
-  @Min(0, { message: "effectAreaId 不能小于 0" })
-  effectAreaId?: number;
+  @IsInt({ message: "effectId 必须是整数" })
+  @Min(0, { message: "effectId 不能小于 0" })
+  effectId?: number;
 
   @ApiPropertyOptional({
     description:
