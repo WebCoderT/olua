@@ -27,12 +27,7 @@
 //#region 类型（DB 行的形状；只依赖结构化类型，不引 database 层）
 
 import { buildRoleLevelRow, RoleLevelCurveSegment } from "./constants/role-level-curve";
-import {
-  CombatValue,
-  parseCombatJson,
-  parseControlFlagsJson,
-  parseTickEffectJson,
-} from "./config-json";
+import { parseControlFlagsJson } from "./config-json";
 import { parseStatusLevelsJson, StatusLevelRatio } from "./constants/status-level-ratio";
 import { parseCooldownsJson } from "./constants/skill-cooldown";
 import { parseMpCostsJson } from "./constants/skill-mp-cost";
@@ -149,11 +144,11 @@ export interface SkillSource {
   mp_costs: string;
 }
 
-/** 状态行（#822：角色侧状态要在结算层回答「防御倍率 / 格挡多少」）
+/** 状态行（#822；#1713 起只保留面板倍率与控制标记）
  *
  * 只进结算要用的几列。怪物 AI 另有一份整表缓存（它还要 duration 来给怪挂状态、按状态
- * 类型排序），两份读的是**同一张表的同一批行**、解析走同一个 `parseCombatJson`，
- * 口径不会分叉 —— 分开的原因是加载时机不同（AI 用 1 秒 TTL 自取，结算层跟着管理端写操作重装）。
+ * 类型排序），两份读的是**同一张表的同一批行**，口径不会分叉 —— 分开的原因是加载时机不同
+ * （AI 用 1 秒 TTL 自取，结算层跟着管理端写操作重装）。
  */
 export interface StatusSource {
   id: string;
@@ -162,32 +157,10 @@ export interface StatusSource {
   icon: string;
   /** 持续时间（秒；重复获得从头计时） */
   duration: number;
-  /** 战斗数值修正（JSON 字符串，解析走 parseCombatJson） */
-  combat: string;
-  /** 分类：damage / control / speed / buff（#826 第三批，只用于分组，判据看 flags 与 tick） */
-  kind: string;
-  /** 最大层数（1 = 不叠） */
-  max_stacks: number;
-  /** 周期触发间隔（毫秒；0 = 无周期） */
-  tick_ms: number;
-  /** 每拍做什么（JSON 字符串） */
-  tick_effect: string;
   /** 控制标记（JSON 字符串：{stun, root, silence}） */
   control_flags: string;
-  /** 按等级的属性提高比例（JSON 字符串，数组；解析走 parseStatusLevelsJson；#1674） */
+  /** 按等级的属性调整倍率（JSON 字符串，数组；解析走 parseStatusLevelsJson；#1674 / #1713） */
   levels: string;
-}
-
-/** 周期效果的每拍内容（#826 第三批；缺键 = 这一项不生效） */
-export interface StatusTickEffect {
-  /** 每拍掉多少血（负数扣血；正数当治疗） */
-  hp?: number;
-  /** 每拍回多少蓝 */
-  mp?: number;
-  /** 每拍按**最大血量**的比例变化（-0.02 = 每拍掉 2% 最大血量） */
-  hpPercent?: number;
-  /** 每拍按最大蓝量的比例变化 */
-  mpPercent?: number;
 }
 
 /** 控制标记（#826 第三批）：stun 既禁移动也禁出手，root 只禁移动，silence 只禁出手 */
@@ -199,12 +172,8 @@ export interface StatusControlFlags {
 
 /** 解析后的状态定义（缓存里放的就是这个形状） */
 export type ResolvedStatus = StatusSource & {
-  combatValue: CombatValue;
-  /** 按等级的属性提高比例（#1674）：下标 = 等级 - 1，空数组 = 没有等级曲线 */
+  /** 按等级的属性调整倍率（#1674 / #1713）：下标 = 等级 - 1，空数组 = 没有等级曲线 */
   levelRatios: StatusLevelRatio[];
-  maxStacks: number;
-  tickMs: number;
-  tickEffect: StatusTickEffect;
   control: StatusControlFlags;
 };
 
@@ -291,11 +260,11 @@ let soulBundles: Map<number, AttributeBundle> | null = null;
 let rankBundles: Map<number, AttributeBundle> | null = null;
 let skillRows: Map<string, Record<string, unknown>> | null = null;
 /**
- * 状态定义（#822 / #826 第三批）：结算层要回答「防御倍率 / 格挡多少 / 能不能动 / 这一拍掉多少」
+ * 状态定义（#822）：结算层要回答「面板倍率 / 能不能动」
  *
- * `maxStacks` / `tickMs` / `tickEffect` / `control` 是**从 JSON 列解析出来的派生字段**：
- * 消费方（状态层、出手闸、周期结算）只读这几个 camelCase 字段，不再各自 `JSON.parse` ——
- * 各写一份必然在「坏 JSON 怎么办」上分叉。
+ * `levelRatios` 与 `control` 都是**从 JSON 列解析出来的派生字段**：消费方（状态层、
+ * 出手闸）只读这两个 camelCase 字段，不再各自 `JSON.parse` —— 各写一份必然在
+ * 「坏 JSON 怎么办」上分叉。
  */
 let statusRows: Map<string, ResolvedStatus> | null = null;
 let drugRows: Map<string, Record<string, unknown>> | null = null;
@@ -484,8 +453,8 @@ export function applySkillOverrides(rows: SkillSource[]): void {
 /**
  * 装进状态定义（#822：角色侧状态参与结算）
  *
- * 与怪物 AI 各自持有一份的理由见 `StatusSource` 的注释。这里预先解析 `combat` 列：
- * 结算里每次受击都要问一次，JSON.parse 放在装载时做，读的时候只剩字段访问。
+ * 与怪物 AI 各自持有一份的理由见 `StatusSource` 的注释。这里预先解析 `levels` 与
+ * `control_flags`：结算每次重算属性都要问一次，JSON.parse 放在装载时做，读的时候只剩字段访问。
  */
 export function applyStatusOverrides(rows: StatusSource[]): void {
   if (!rows.length) {
@@ -496,11 +465,7 @@ export function applyStatusOverrides(rows: StatusSource[]): void {
   for (const row of rows) {
     map.set(row.id, {
       ...row,
-      combatValue: parseCombatJson(row.combat),
       levelRatios: parseStatusLevelsJson(row.levels),
-      maxStacks: Math.max(1, Math.floor(numberOr(row.max_stacks) || 1)),
-      tickMs: Math.max(0, Math.floor(numberOr(row.tick_ms) || 0)),
-      tickEffect: parseTickEffectJson(row.tick_effect),
       control: parseControlFlagsJson(row.control_flags),
     });
   }
@@ -803,8 +768,7 @@ export function skillOf(id: string): Record<string, unknown> | null {
 /**
  * 状态定义（#822）：`null` = 没这个状态（没装载 / 配置里删了）
  *
- * 返回 `combatValue` 已解析好；`duration` 用秒，调用方自己乘 1000 换成到期时刻。
- * `maxStacks` / `tickMs` / `tickEffect` / `control` 也是解析好的派生字段（#826 第三批）。
+ * 返回 `levelRatios` / `control` 已解析好；`duration` 用秒，调用方自己乘 1000 换成到期时刻。
  */
 export function statusOf(id: string): ResolvedStatus | null {
   return statusRows?.get(id) ?? null;

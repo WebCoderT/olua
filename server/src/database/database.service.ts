@@ -34,6 +34,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   private db!: DatabaseSync;
   /** 当前事务嵌套深度（见 `transaction`）：0 = 不在事务里，> 0 = 已在事务里，再调并入外层 */
   private txDepth = 0;
+  /**
+   * #1713：本次启动的库是否还是「旧口径」（`statuses.combat` 列还在）。
+   *
+   * 判据必须是**列是否存在**，不能只看 `config_meta` 标记：新库导入 `config-sync.sql` 时
+   * `levels` 已经是直接倍率（1.05），但快照不带 `config_meta`，只看标记会把 1.05 再
+   * 转成 1.0105。老库的 combat 列在 `dropStatusLegacyColumns()` 里被删掉，所以要在删之前
+   * 把这个信号记下来。
+   */
+  private legacyStatusRatios = false;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -1343,8 +1352,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         mp_costs            TEXT    NOT NULL DEFAULT '[]'
       );
 
-      -- 状态（#367）：同样 owner 区分角色 / 怪物；combat 是 JSON 数值修正
-      -- （格挡概率 / 格挡系数 / 防御倍率，口径见客户端 types/status 与 BattleMath）
+      -- 状态（#367 / #1713）：同样 owner 区分角色 / 怪物；原先的 combat 数值修正整块下线
       CREATE TABLE IF NOT EXISTS statuses (
         id               TEXT    PRIMARY KEY,
         owner            TEXT    NOT NULL DEFAULT 'role',
@@ -1353,22 +1361,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         duration         REAL    NOT NULL DEFAULT 0,
         source           TEXT    NOT NULL DEFAULT 'skill',
         description      TEXT    NOT NULL DEFAULT '',
-        combat           TEXT    NOT NULL DEFAULT '{}',
-        -- 三类状态 + 周期效果 + 控制（#826 第三批，docs/22 §2.3）
-        -- kind：damage（周期伤害）/ control（控制）/ speed（加减速）/ buff（纯数值，默认）
-        kind             TEXT    NOT NULL DEFAULT 'buff',
-        -- 最大层数：1 = 不叠（旧行为）。同 id 再加一层 → +1 并刷新到期，不超过这个数
-        max_stacks       INTEGER NOT NULL DEFAULT 1,
-        -- 周期触发间隔（毫秒，0 = 无周期）与每拍做什么：{hp:-50} / {mp:+20} / {hpPercent:-0.02}
-        tick_ms          INTEGER NOT NULL DEFAULT 0,
-        tick_effect      TEXT    NOT NULL DEFAULT '{}',
         -- 控制标记：{stun:1, root:1, silence:1}。stun = 禁移动 + 禁出手，root = 只禁移动，
         -- silence = 只禁出手。眩晕与麻痹在服务端是同一条判据（都是 stun），只是来源 / 图标不同
         control_flags    TEXT    NOT NULL DEFAULT '{}',
         updated_at       INTEGER NOT NULL DEFAULT 0,
-        -- 按等级的属性提高比例（#1674）：JSON 数组，index + 1 = 技能等级，
-        -- 元素是 STATUS_LEVEL_RATIO_KEYS 那 11 项的可选子集（值 = 比例，0.05 = +5%）。
-        -- 空数组 = 所有等级都没有加成（= #1674 之前的行为），所以存量行零迁移
+        -- 按等级的属性调整倍率（#1674 / #1713）：JSON 数组，index + 1 = 技能等级，
+        -- 元素是 STATUS_LEVEL_RATIO_KEYS 那 11 项的可选子集（值 = 直接倍率：1.1 = ×1.1，100 血 → 110）。
+        -- 空数组 = 所有等级都不调整（= #1674 之前的行为），所以存量行零迁移
         levels           TEXT    NOT NULL DEFAULT '[]',
         -- 身上持续特效（#1685）：关联一条 skill_effects 记录，0 = 没配。
         -- #1685 之前这里是 effect（资源路径）+ effect_hold_last + 三个挂点列，
@@ -1725,8 +1724,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         stacks       INTEGER NOT NULL DEFAULT 1,
         expire_at    INTEGER NOT NULL,          -- 毫秒；服务端权威时间，不看客户端时钟
         source_skill TEXT    NOT NULL DEFAULT '',
-        -- 周期效果的记账（#826 第三批）：上一次结算到的时刻（毫秒）。用「上次结算点 + tick_ms」
-        -- 而不是「到期时间取模」—— 后者在重复获得刷新到期后，会把已经算过的拍子重算一遍
+        -- 历史列：#1713 起叠层与周期结算整块下线，本列不再被写入或读取（保留兼容旧存档）
         ticked_at    INTEGER NOT NULL DEFAULT 0,
         -- 挂上这个状态时技能是几级（#1674）：按等级取 statuses.levels 的那一档。
         -- 0 = 不知道（老行 / 怪物顺手挂的），读侧按第 1 档
@@ -1890,18 +1888,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "mp_costs", "TEXT NOT NULL DEFAULT '[]'");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
-    // 状态的三类 + 层数 + 周期 + 控制（#826 第三批）：默认值都是「旧行为」——
-    // kind=buff（不参与任何分流）、max_stacks=1（不叠）、tick_ms=0（无周期）、flags 空（无控制）
-    this.ensureColumn("statuses", "kind", "TEXT NOT NULL DEFAULT 'buff'");
-    this.ensureColumn("statuses", "max_stacks", "INTEGER NOT NULL DEFAULT 1");
-    this.ensureColumn("statuses", "tick_ms", "INTEGER NOT NULL DEFAULT 0");
-    this.ensureColumn("statuses", "tick_effect", "TEXT NOT NULL DEFAULT '{}'");
+    // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线
     this.ensureColumn("statuses", "control_flags", "TEXT NOT NULL DEFAULT '{}'");
     // 身上特效改为关联 skill_effects 记录（#1685）：0 = 没配。
     // 旧五列（effect / effect_hold_last / 三个挂点）由后面的 migrateStatusEffects 折成记录后删掉
     this.ensureColumn("statuses", "effect_id", "INTEGER NOT NULL DEFAULT 0");
-    // 按等级的属性提高比例（#1674）：空数组 = 所有等级都没加成（= 存量行为），零迁移
+    // 按等级的属性调整比例（#1674 / #1713）：空数组 = 所有等级都没调整（= 存量行为）
     this.ensureColumn("statuses", "levels", "TEXT NOT NULL DEFAULT '[]'");
+    // 状态的类型 / 层数 / 周期四列（#826 第三批）整块下线（#1713）
+    this.dropStatusLegacyColumns();
     this.ensureColumn("role_status", "ticked_at", "INTEGER NOT NULL DEFAULT 0");
     // 挂状态时的技能等级（#1674）：0 = 不知道（老行），读侧按第 1 档
     this.ensureColumn("role_status", "skill_level", "INTEGER NOT NULL DEFAULT 0");
@@ -2129,6 +2124,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         value TEXT NOT NULL DEFAULT ''
       );
     `);
+    // 把运营误按「百分比整数」填进来的等级值还原成小数（#1713，跑一次）
+    this.restoreStatusLevelRatios();
     // 配置版本链（#881 / #882）：两张**运行时**表
     //
     // - `config_version`：单行自增计数器。每次配置写成功后 +1（`ConfigVersionService`），
@@ -2504,6 +2501,85 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         (reused > 0 ? `（${reused} 条复用同一条）` : ""),
     );
     this.dropStatusEffectColumns();
+  }
+
+  /**
+   * 一次性把老口径的等级调整值换成倍率（#1713）
+   *
+   * 老口径是「加成量」：0.05 = +5%，结算时 `1 + 0.05`；新口径是**直接倍率**：1.05 = ×1.05。
+   * 运营还曾把 5% 直接填成整数 5 —— 两种写法都转成 1.05：
+   * - `0 < v < 1` → `1 + v`（0.05 → 1.05）；
+   * - `v > 1`     → `1 + v / 100`（5 → 1.05）；
+   * - `v === 1`   → 原样（本来就是 ×1）。
+   * 跑完打标记，只跑一次。
+   */
+  private restoreStatusLevelRatios(): void {
+    // 新库（含导入快照的库）levels 已是直接倍率，绝不能再套一次旧口径转换
+    if (!this.legacyStatusRatios) return;
+    const marker = "status_level_multiplier_v1";
+    if (this.count("SELECT COUNT(1) AS total FROM config_meta WHERE key = ?", [marker]) > 0) return;
+    const rows = this.db.prepare("SELECT id, levels FROM statuses").all() as Array<{ id: string; levels: string }>;
+    let converted = 0;
+    for (const row of rows) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(row.levels || "[]");
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(parsed)) continue;
+      let dirty = false;
+      const next = parsed.map((item) => {
+        if (!item || typeof item !== "object" || Array.isArray(item)) return item;
+        const out: Record<string, unknown> = { ...(item as Record<string, unknown>) };
+        for (const [key, value] of Object.entries(out)) {
+          if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || value === 1) continue;
+          out[key] = value > 1 ? 1 + value / 100 : 1 + value;
+          dirty = true;
+        }
+        return out;
+      });
+      if (!dirty) continue;
+      this.run("UPDATE statuses SET levels = ? WHERE id = ?", [JSON.stringify(next), row.id]);
+      converted += 1;
+    }
+    this.run("INSERT OR REPLACE INTO config_meta (key, value) VALUES (?, ?)", [marker, String(Date.now())]);
+    if (converted > 0) {
+      this.logger.warn(`状态等级调整值已换成直接倍率：${converted} 行（0.05 或 5 → 1.05）`);
+    }
+  }
+
+  /**
+   * 删掉状态的「分类 / 层数 / 周期」四列（#1713）：这些配置连同叠层与每拍结算整块下线。
+   *
+   * 删之前先数一遍非零配置并 warn —— 运营可能真的配过周期伤害，静默删列会让人以为
+   * 「还在配置里写着，怎么不掉了」。列不存在（新库 / 已迁移）就直接跳过。
+   */
+  private dropStatusLegacyColumns(): void {
+    // 先记下「这是老口径的库」—— 删列之后就再也看不出来了（迁移判据见字段注释）
+    this.legacyStatusRatios = this.hasColumn("statuses", "combat");
+    if (!this.hasColumn("statuses", "tick_ms") && !this.hasColumn("statuses", "combat")) return;
+    const typed = this.hasColumn("statuses", "kind")
+      ? this.count("SELECT COUNT(1) AS total FROM statuses WHERE kind <> 'buff'")
+      : 0;
+    const stacked = this.hasColumn("statuses", "max_stacks")
+      ? this.count("SELECT COUNT(1) AS total FROM statuses WHERE max_stacks > 1")
+      : 0;
+    const periodic = this.hasColumn("statuses", "tick_ms")
+      ? this.count("SELECT COUNT(1) AS total FROM statuses WHERE tick_ms > 0 OR tick_effect <> '{}'")
+      : 0;
+    const combat = this.hasColumn("statuses", "combat")
+      ? this.count("SELECT COUNT(1) AS total FROM statuses WHERE combat <> '{}'")
+      : 0;
+    if (typed + stacked + periodic + combat > 0) {
+      this.logger.warn(
+        `状态下线「分类 / 层数 / 周期 / 战斗数值修正」：仍有 ${typed} 条非 buff 分类、${stacked} 条多层、` +
+          `${periodic} 条周期配置、${combat} 条战斗修正 —— 这些效果不再结算，数据随列一起删除`,
+      );
+    }
+    for (const column of ["kind", "max_stacks", "tick_ms", "tick_effect", "combat"]) {
+      this.dropColumnIfExists("statuses", column);
+    }
   }
 
   /** 删掉状态特效的旧五列（`migrateStatusEffects` 的最后一步，单独抽出来给「无需迁移」分支复用） */

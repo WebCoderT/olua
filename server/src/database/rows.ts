@@ -1867,13 +1867,9 @@ export interface SkillEffectRow {
 /**
  * 状态（#367）：`statuses` 表的一行
  *
- * 状态 = 一段持续效果（身上特效 + 图标栏徽标 + 战斗数值修正）。与技能同一取向：
+ * 状态 = 一段持续效果（身上特效 + 图标栏徽标 + 按等级属性调整 + 控制标记）。与技能同一取向：
  * **角色与怪物同表，靠 `owner` 区分** —— 怪物状态要参与服务端伤害结算，角色状态目前
- * 仍由客户端口径消费（服务端权威化另开一刀）。
- *
- * `combat` 存 JSON（`{blockChance, blockFactor, defenseMultiplier, attackMultiplier}`，见
- * `client/assets/types/status.StatusCombatConfig`）：状态在数值上意味着什么，
- * 角色侧的结算口径在客户端 BattleMath，怪物侧在 `MonsterAiService`（#372）。
+ * 仍由客户端口径消费（服务端权威化另开一刀）。原先的 `combat` 数值修正已随 #1713 下线。
  */
 export interface StatusRow {
   /** 状态 id（如 "2001"；主键，角色行不可增删） */
@@ -1898,28 +1894,13 @@ export interface StatusRow {
    * 「状态特效」与「技能特效」不再有第二份配置。
    */
   effect_id: number;
-  /** 战斗数值修正 JSON（{blockChance, blockFactor, defenseMultiplier, attackMultiplier}） */
-  combat: string;
-  /**
-   * 分类（#826 第三批）：`damage` 周期伤害 / `control` 控制 / `speed` 加减速 / `buff` 纯数值
-   *
-   * 只用于分流与前端分组，**判据不靠它**：控制看 `control_flags`、周期看 `tick_ms`。
-   * 分类和实际行为不一致时，行为按 flags / tick 走 —— 那是运营手滑，不该让玩家技能失灵。
-   */
-  kind: string;
-  /** 最大层数（1 = 不叠。同 id 再加一层 → +1 并刷新到期，不超过这个数） */
-  max_stacks: number;
-  /** 周期触发间隔（毫秒；0 = 无周期） */
-  tick_ms: number;
-  /** 每拍做什么 JSON（`{hp:-50}` / `{mp:+20}` / `{hpPercent:-0.02}`；`hpPercent` 按最大血量的比例） */
-  tick_effect: string;
   /** 控制标记 JSON（`{stun:1, root:1, silence:1}`；stun 既禁移动也禁出手） */
   control_flags: string;
   /**
-   * 按等级的属性提高比例 JSON（#1674）
+   * 按等级的属性调整倍率 JSON（#1674 / #1713）
    *
    * 数组，`index + 1` = 技能等级，元素是 `STATUS_LEVEL_RATIO_KEYS` 那 11 项的可选子集
-   * （值 = 比例，`0.05` = +5%）。空数组 = 所有等级都没加成，与 #1674 之前逐值一致。
+   * （值 = 直接倍率，`1.1` = ×1.1，100 血 → 110；`0.9` = 降低）。空数组 = 所有等级都不调整。
    */
   levels: string;
   updated_at: number;

@@ -877,7 +877,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    */
   private buildRoleUpdate(row: RoleRow): RealtimeRoleUpdateMessage | null {
     const data = decodeStoredRoleData(row.data);
-    // 面板属性吃状态的比例加成（#1674）：与出伤 / 受击同一份口径（`summarizeOnlineAttributes`）
+    // 面板属性吃状态的倍率调整（#1674 / #1713）：与出伤 / 受击同一份口径（`summarizeOnlineAttributes`）
     const summary = summarizeOnlineAttributes(
       roleAttributeSourceOf(row.level, data),
       this.roles.statusModifiersOf(row.account_id).ratios,

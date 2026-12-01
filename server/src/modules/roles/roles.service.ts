@@ -542,7 +542,7 @@ export class RolesService {
     // （客户端那份只是血条平滑用的演出预测）。死亡不回复 —— 满血复活必须走 revive 接口。
     // 必须在重算之后：回复上限要用刚算出的 maxHp / maxMp
     //
-    // 上限吃状态加成（#1674）：上面那步重算写进文档的是**基数**（存档只放基数，理由见
+    // 上限吃状态倍率（#1674 / #1713）：上面那步重算写进文档的是**基数**（存档只放基数，理由见
     // `summarizeOnlineAttributes`），而这一次结算必须按**在线上限**夹 —— 否则挂着「+30% 血」
     // 的盾存一次档，血条就从 1300 掉回 1000，玩家看到的是「存档偷偷掉血」。
     // 所以把在线上限塞进一份临时对象里结算，结算完只把结果抄回 `data`（`maxHp` / `maxMp`
@@ -2120,7 +2120,7 @@ export class RolesService {
     data: Record<string, unknown>,
     levelOverride?: number,
   ): { maxHp: number; maxMp: number; hpRecover: number } {
-    // 上限吃状态的比例加成（#1674）：护体神盾写着「+20% 血」就该在血条上看得见，
+    // 上限吃状态的倍率调整（#1674 / #1713）：护体神盾写着「×1.2 血」就该在血条上看得见，
     // 而存档里的 `data.maxHp` 仍然是基数（见 `summarizeOnlineAttributes` 的注释）
     const summary = summarizeOnlineAttributes(
       roleAttributeSourceOf(levelOverride ?? existing.level, data),
@@ -2188,7 +2188,7 @@ export class RolesService {
   /**
    * 给本账号在线角色施加一个状态（状态型技能的唯一落点）
    *
-   * @param skillLevel 释放这个状态的技能等级（#1674）：决定按 `statuses.levels` 的哪一档加成。
+   * @param skillLevel 释放这个状态的技能等级（#1674）：决定按 `statuses.levels` 的哪一档倍率。
    *                   `0` = 不知道（老调用方 / 怪物顺手挂的），读侧按第 1 档
    * @returns 施加后的完整快照；`null` = 不在线，或配置里没有这个状态 / 持续时间配成 0
    *          （后者是运营配错，调用方应当当场报错而不是静默放行）
@@ -2217,9 +2217,9 @@ export class RolesService {
   }
 
   /**
-   * 本账号在线角色的状态数值修正（受击算格挡 / 防御倍率、出伤算攻击倍率）
+   * 本账号在线角色的状态面板倍率（#1713 起不再有格挡 / 攻防倍率）
    *
-   * 不在线 → 中性值（没人可打，调用方前面的闸已经拒了，这里只是不给 undefined）
+   * 不在线 → 中性值（全 1；调用方前面的闸已经拒了，这里只是不给 undefined）
    */
   statusModifiersOf(accountId: string): RoleStatusModifiers {
     const row = this.onlineRoleRow(accountId);
@@ -2254,7 +2254,7 @@ export class RolesService {
    * 回复之后，库里的血蓝必须由服务端自己持续更新 —— 否则空闲挂机时（没有任何写档）
    * `roleUpdate` 轮询比不出变化，血蓝条就停住不动了。
    *
-   * 为什么走 `updateDataKeepRevision`：与 `applyStatusTicks` 同一条「实时型状态」通道，
+   * 为什么走 `updateDataKeepRevision`：这是「实时型状态」写入通道，
    * 推 revision 会跟客户端的防抖存档撞乐观锁（#1133 的「已在后台被修改」误报就是这么来的）。
    *
    * **只在 hp / mp 整数位有变化时写库**：累加器的零头（不足 1 点）不值得每秒一次写，
@@ -2289,71 +2289,6 @@ export class RolesService {
         continue;
       }
       results.push({ accountId: account.id, roleId: row.id, hp, mp });
-    }
-    return results;
-  }
-
-  /**
-   * 周期状态结算（#826 第三批）：把状态层算出的「该结算的拍」扣成血量变化
-   *
-   * 为什么放在 RolesService：血量是存档字段，只有这里有写入通道，而且必须走
-   * **不推 revision** 的写法（`updateDataKeepRevision`）—— 周期伤害每拍推一次 revision，
-   * 客户端那边的 `roleUpdate` 会把「血量变化」当成「存档被改」，滚动条与属性面板一起抖。
-   *
-   * 打死不给经验 / 不判击杀：这是状态伤害，不是谁的一刀，`killer` 无从谈起。
-   * 返回每人扣了多少（实时进程据此决定要不要广播血量帧）。
-   */
-  applyStatusTicks(now = Date.now()): Array<{ accountId: string; roleId: string; hp: number; mp: number; dead: boolean }> {
-    const results: Array<{ accountId: string; roleId: string; hp: number; mp: number; dead: boolean }> = [];
-    const dueRows = this.statuses.dueTicks(now);
-    if (!dueRows.length) return results;
-    // 在线账号一次扫出来建成映射：每条 due 各查一次库在「几十人在线 × 多条状态」时是几百次查询。
-    // 在线真相由 #547 的心跳清算兜着（这里只读它标记出来的结果）
-    const online = new Map<string, { id: string }>();
-    for (const account of this.accounts.listOnline()) {
-      if (account.online_role_id) online.set(account.online_role_id, { id: account.id });
-    }
-    for (const due of dueRows) {
-      // 只有在线角色才结算：离线的人没有「每秒一拍」的时间源，若按挂上的时刻补，
-      // 会在他不在的时候被烧死 —— 那不是玩法，是数据事故
-      const account = online.get(due.roleId);
-      if (!account) continue;
-      // 这条路径拿到的是一批「到期状态」，角色已在在线表里核对过账号；区从角色行上取
-      const row = this.roles.findByIdAnyZone(due.roleId);
-      if (!row) continue;
-      const effect = due.effect;
-      const data = decodeStoredRoleData(row.data);
-      const maxHp = Math.max(1, Math.floor(Number(data.maxHp) || 0) || 1);
-      const maxMp = Math.max(0, Math.floor(Number(data.maxMp) || 0));
-      let hpDelta = (Number(effect.hp) || 0) * due.ticks;
-      let mpDelta = (Number(effect.mp) || 0) * due.ticks;
-      if (Number(effect.hpPercent)) hpDelta += Math.round(maxHp * Number(effect.hpPercent) * due.ticks);
-      if (Number(effect.mpPercent)) mpDelta += Math.round(maxMp * Number(effect.mpPercent) * due.ticks);
-      // 层数乘在总量上：五层灼烧就是五倍，而不是「每拍扣五次」（后者让 ticked_at 记不过来）
-      hpDelta *= due.stacks;
-      mpDelta *= due.stacks;
-      const hpBefore = Math.max(0, Math.floor(Number(data.hp) || 0));
-      const mpBefore = Math.max(0, Math.floor(Number(data.mp) || 0));
-      const hpAfter = Math.max(0, Math.min(maxHp, hpBefore + hpDelta));
-      const mpAfter = Math.max(0, Math.min(maxMp || mpBefore, mpBefore + mpDelta));
-      if (hpAfter === hpBefore && mpAfter === mpBefore) {
-        this.statuses.markTicked(due.roleId, due.statusId, due.nextTickedAt);
-        continue;
-      }
-      data.hp = hpAfter;
-      data.mp = mpAfter;
-      // 不推 revision：血量型写入（与自然回复同一条通道）。写失败只跳过这一拍 ——
-      // 周期伤害晚一拍不会破坏什么，抛出去会让整轮扫描断掉（后面的人全都不结算）
-      const written = this.roles.updateDataKeepRevision(row.id, JSON.stringify(data), Date.now());
-      if (!written) {
-        this.logger.warn(`周期状态结算写库失败（角色 ${due.roleId} / 状态 ${due.statusId}）—— 这一拍跳过`);
-        continue;
-      }
-      this.statuses.markTicked(due.roleId, due.statusId, due.nextTickedAt);
-      // 被烧死 = 与「被怪打死」同一个收尾（docs/22 §5）：清空状态，复活不带旧 buff。
-      // 放在落库之后：清状态失败不影响这一拍的血量（血量是权威，状态是演出侧的事实）
-      if (hpAfter <= 0) this.statuses.clearOfRole(due.roleId);
-      results.push({ accountId: account.id, roleId: row.id, hp: hpAfter, mp: mpAfter, dead: hpAfter <= 0 });
     }
     return results;
   }

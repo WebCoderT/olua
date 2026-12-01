@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * 状态「按等级属性加成」专项 e2e（server/test/e2e-status-levels.cjs，issue #1674）
+ * 状态「按等级属性调整」专项 e2e（server/test/e2e-status-levels.cjs，issue #1674 / #1713）
  *
  * 盯的不变量（改状态数值 / 属性汇总 / 技能等级上限时必须全绿）：
  *
- * 一、**配置口径**：管理端 PATCH 的 `levels` 是「行 = 等级、整份替换」；越界（>±10）与
- *    超长（>50 档）一律 400，且**每次都不改库**；清成 `[]` 就是没有等级曲线
+ * 一、**配置口径**：管理端 PATCH 的 `levels` 是「行 = 等级、整份替换」；值本身就是倍率
+ *    （1.1 = ×1.1，100 血 → 110），越界（<0 或 >10）与超长（>50 档）一律 400，且**每次都不改库**；
+ *    清成 `[]` 就是没有等级曲线
  * 二、**等级上限**：状态技能没有伤害系数，上限由 `statuses.levels` 的档数决定 ——
  *    #1674 之前这里恒为 0，状态技能在服务端**根本升不了级**
- * 三、**按等级取档**：同一状态挂 1 级 / 2 级 / 3 级，面板血量上限按对应那一档涨；
+ * 三、**按等级取档**：同一状态挂 1 级 / 2 级 / 3 级，面板血量上限按对应那一档乘倍率；
  *    等级超出档数时取**最后一档**（升级与挂状态是两条时序，不能按「没配」处理）
- * 四、**不进存档**：上限的加成是「在线一层」，存档里的 `data.maxHp` 仍是基数 ——
+ * 四、**不进存档**：上限的调整是「在线一层」，存档里的 `data.maxHp` 仍是基数 ——
  *    否则挂一分钟盾就把血上限永久写高了，掉状态之后也降不回来
  * 五、**无状态 = 旧行为**：`levels` 空的状态、以及根本没有状态时，上限与 #1674 之前逐值一致
  *
@@ -230,12 +231,12 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     await stopServer(server);
     server = null;
     // 等级曲线必须先有：服务端启动一行数据都不写，曲线空着时 `summarizeRoleAttributes`
-    // 返回 null，上限会走「兜底 1 点」——那时 +10% 也还是 1，整节断言会假绿（实测踩过）
+    // 返回 null，上限会走「兜底 1 点」——那时 ×1.1 也还是 1，整节断言会假绿（实测踩过）
     seedGrowthFixture(dbPath, { maxLevel: 200 });
     withDb(dbPath, (db) => {
       // 状态行没有「新建」接口（配置表由导入 / 运营录入进来），这里直插 —— 这是**测试的输入**
       const insert = db.prepare(
-        "INSERT INTO statuses (id, owner, label, duration, source, combat, levels, updated_at) VALUES (?, 'role', ?, 10, 'skill', '{}', '[]', ?)",
+        "INSERT INTO statuses (id, owner, label, duration, source, levels, updated_at) VALUES (?, 'role', ?, 10, 'skill', '[]', ?)",
       );
       insert.run(SHIELD, "测试护盾", Date.now());
       insert.run(PLAIN, "无曲线状态", Date.now());
@@ -260,7 +261,7 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     const saved = await api("PATCH", `admin/statuses/${SHIELD}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { levels: [{ maxHp: 0.1 }, { maxHp: 0.2, physicalAttack: 0.05 }, { maxHp: 0.3 }] },
+      body: { levels: [{ maxHp: 1.1 }, { maxHp: 1.2, physicalAttack: 1.05 }, { maxHp: 1.3 }] },
     });
     check(saved.code === 0, "写入 3 档曲线成功", `${saved.status}/${saved.message}`);
     check(
@@ -269,7 +270,7 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
       JSON.stringify(saved.data && saved.data.levels),
     );
     check(
-      saved.data && saved.data.levels[1].maxHp === 0.2 && saved.data.levels[1].physicalAttack === 0.05,
+      saved.data && saved.data.levels[1].maxHp === 1.2 && saved.data.levels[1].physicalAttack === 1.05,
       "第 2 档的两项原样回来（整份替换不丢项）",
       JSON.stringify(saved.data && saved.data.levels && saved.data.levels[1]),
     );
@@ -279,20 +280,27 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
       zoneId: ADMIN_ZONE,
       body: { levels: [{ maxHp: 10.5 }] },
     });
-    check(tooBig.status === 400, "单项比例超过 ±10 → 400", `${tooBig.status}`);
+    check(tooBig.status === 400, "单项倍率超过 10 → 400", `${tooBig.status}`);
+
+    const negative = await api("PATCH", `admin/statuses/${SHIELD}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { levels: [{ maxHp: -1 }] },
+    });
+    check(negative.status === 400, "负倍率 → 400（降低填 0~1，不用负数）", `${negative.status}`);
 
     const tooLong = await api("PATCH", `admin/statuses/${SHIELD}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { levels: Array.from({ length: 51 }, () => ({ maxHp: 0.01 })) },
+      body: { levels: Array.from({ length: 51 }, () => ({ maxHp: 1.01 })) },
     });
     check(tooLong.status === 400, "档数超过 50 → 400", `${tooLong.status}`);
 
     const afterRejects = await api("GET", `admin/statuses?keyword=${SHIELD}`, { token: adminToken, zoneId: ADMIN_ZONE });
     const keptRow = ((afterRejects.data && afterRejects.data.list) || []).find((row) => row.id === SHIELD);
     check(
-      !!keptRow && keptRow.levels.length === 3 && keptRow.levels[2].maxHp === 0.3,
-      "两次非法请求都没动库（仍是那 3 档）",
+      !!keptRow && keptRow.levels.length === 3 && keptRow.levels[2].maxHp === 1.3,
+      "三次非法请求都没动库（仍是那 3 档）",
       JSON.stringify(keptRow && keptRow.levels),
     );
 
@@ -391,13 +399,13 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
 
     const level1 = await maxHpWithStatus(SHIELD, 1);
     check(!level1.error, "挂 1 级状态后复活成功", level1.error);
-    check(level1.maxHp === Math.round(base * 1.1), "1 级取第 1 档（+10% 血上限）", `${base} → ${level1.maxHp}`);
+    check(level1.maxHp === Math.round(base * 1.1), "1 级取第 1 档（×1.1 血上限）", `${base} → ${level1.maxHp}`);
 
     const level2 = await maxHpWithStatus(SHIELD, 2);
-    check(level2.maxHp === Math.round(base * 1.2), "2 级取第 2 档（+20%）", `${base} → ${level2.maxHp}`);
+    check(level2.maxHp === Math.round(base * 1.2), "2 级取第 2 档（×1.2）", `${base} → ${level2.maxHp}`);
 
     const level3 = await maxHpWithStatus(SHIELD, 3);
-    check(level3.maxHp === Math.round(base * 1.3), "3 级取第 3 档（+30%）", `${base} → ${level3.maxHp}`);
+    check(level3.maxHp === Math.round(base * 1.3), "3 级取第 3 档（×1.3）", `${base} → ${level3.maxHp}`);
 
     const overLevel = await maxHpWithStatus(SHIELD, 99);
     check(
@@ -414,16 +422,16 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     );
 
     const cleared = await maxHpWithStatus(null, 0);
-    check(cleared.maxHp === base, "清掉状态后回到基线（加成是实时的，不掉链子）", `${cleared.maxHp} vs ${base}`);
+    check(cleared.maxHp === base, "清掉状态后回到基线（调整是实时的，不掉链子）", `${cleared.maxHp} vs ${base}`);
 
     //#endregion
 
-    //#region 四、不进存档：加成只存在于「在线那一层」
+    //#region 四、不进存档：调整只存在于「在线那一层」
 
     group("四、不进存档：回执里的上限变了，存档里的 data.maxHp 仍是基数");
 
     const withStatus = await maxHpWithStatus(SHIELD, 3);
-    check(withStatus.maxHp === Math.round(base * 1.3), "挂着 3 级状态时上限是 +30%", withStatus.maxHp);
+    check(withStatus.maxHp === Math.round(base * 1.3), "挂着 3 级状态时上限是 ×1.3", withStatus.maxHp);
     const doc = await roleDoc();
     check(
       !!doc && doc.maxHp === base,
@@ -432,7 +440,7 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     );
     check(
       !!doc && doc.hp === Math.round(base * 1.3),
-      "但当前血量可以到加成后的上限（复活补的就是加成后的值）",
+      "但当前血量可以到调整后的上限（复活补的就是调整后的值）",
       JSON.stringify(doc && doc.hp),
     );
 
@@ -449,7 +457,7 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     );
     check(
       !!docAfterSave && docAfterSave.maxHp === base,
-      "存完档 maxHp 仍是基数（加成不进文档，永远不会沉淀）",
+      "存完档 maxHp 仍是基数（调整不进文档，永远不会沉淀）",
       JSON.stringify(docAfterSave && docAfterSave.maxHp),
     );
 
@@ -472,7 +480,7 @@ function makeDeadWithStatus(dbPath, statusId, skillLevel) {
     fs.rmSync(dbDir, { recursive: true, force: true });
   }
 
-  finish("状态按等级加成 e2e 全绿");
+  finish("状态按等级调整 e2e 全绿");
 })().catch((error) => {
   console.error(error);
   process.exit(1);

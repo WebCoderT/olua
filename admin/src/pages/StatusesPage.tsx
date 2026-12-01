@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_KIND_LABELS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
-import type { CreateStatus, PageResult, SkillEffect, Status, StatusCombat, StatusLevel, UpdateStatus } from "../api";
+import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
+import type { CreateStatus, PageResult, SkillEffect, Status, StatusLevel, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
@@ -26,7 +26,7 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 
-/** 弹窗表单值：三个修正维度以字符串承载，空串 = 该维度不参与（不是 0） */
+/** 弹窗表单值：等级倍率以字符串承载，空串 = 该格不调整（不是 0） */
 interface StatusForm {
   label: string;
   icon: string;
@@ -40,48 +40,33 @@ interface StatusForm {
    */
   effectId: string;
   description: string;
-  blockChance: string;
-  blockFactor: string;
-  defenseMultiplier: string;
-  attackMultiplier: string;
-  /** 分类（#826 第三批）：只用于分组，行为看 tickMs 与 controlFlags */
-  kind: string;
-  /** 最大层数（1 = 不叠） */
-  maxStacks: string;
-  /** 周期触发间隔（毫秒，0 = 无周期） */
-  tickMs: string;
-  /** 每拍的四个修正维度（空串 = 不参与） */
-  tickHp: string;
-  tickMp: string;
-  tickHpPercent: string;
-  tickMpPercent: string;
   /** 控制标记 */
   stun: boolean;
   root: boolean;
   silence: boolean;
-  /** 按等级的面板属性比例（#1674）：行 = 等级，每格是字符串（空串 = 这一项该级不参与） */
+  /** 按等级的面板属性调整值（#1674 / #1713）：行 = 等级，每格是字符串（空串 = 这一项该级不调整） */
   levels: LevelRowForm[];
 }
 
-/** 11 项比例的列定义（顺序 = 服务端 `STATUS_LEVEL_RATIO_KEYS`，两边一致别各自排） */
+/** 11 项倍率的列定义（顺序 = 服务端 `STATUS_LEVEL_RATIO_KEYS`，两边一致别各自排） */
 const RATIO_FIELDS: Array<{ key: keyof StatusLevel; label: string; hint: string }> = [
-  { key: "maxHp", label: "血上限", hint: "0.05 = +5%" },
-  { key: "maxMp", label: "法上限", hint: "0.05 = +5%" },
+  { key: "maxHp", label: "血上限", hint: "1.1 = 100 血变 110；0.9 = 降低" },
+  { key: "maxMp", label: "法上限", hint: "1.1 = ×1.1；小于 1 就是降低" },
   { key: "physicalAttack", label: "物攻", hint: "区间两端同时乘" },
   { key: "magicAttack", label: "魔攻", hint: "" },
   { key: "taoistAttack", label: "道攻", hint: "" },
   { key: "physicalDefense", label: "物防", hint: "" },
   { key: "magicDefense", label: "魔防", hint: "" },
   { key: "taoistDefense", label: "道防", hint: "" },
-  { key: "critRate", label: "暴击率", hint: "加在基础暴击率上" },
+  { key: "critRate", label: "暴击率", hint: "乘在基础暴击率上，结果裁到 0~1" },
   { key: "critDamage", label: "暴伤", hint: "结果不低于 1" },
   { key: "hpRecover", label: "回血", hint: "每秒回血" },
 ];
 
-/** 一格比例（字符串：空串 = 不参与，0 与空是两件事） */
+/** 一格倍率（字符串：空串 = 该格不调整） */
 type LevelRowForm = Record<string, string>;
 
-/** 比例限界（与 `STATUS_LEVEL_RATIO_LIMIT` 一致：±1000%） */
+/** 倍率上限（与 `STATUS_LEVEL_RATIO_LIMIT` 一致：10，界面与库里同一个数；下限 0） */
 const RATIO_LIMIT = 10;
 
 /** 等级档数上限（与接口的 `STATUS_LEVEL_MAX` 一致） */
@@ -98,7 +83,6 @@ function toLevelRow(level: StatusLevel): LevelRowForm {
 }
 
 function toForm(item: Status): StatusForm {
-  const tick = item.tickEffect ?? {};
   const control = item.controlFlags ?? { stun: false, root: false, silence: false };
   return {
     label: item.label,
@@ -107,17 +91,6 @@ function toForm(item: Status): StatusForm {
     source: item.source,
     effectId: String(item.effectId ?? 0),
     description: item.description,
-    blockChance: item.combat.blockChance === undefined ? "" : String(item.combat.blockChance),
-    blockFactor: item.combat.blockFactor === undefined ? "" : String(item.combat.blockFactor),
-    defenseMultiplier: item.combat.defenseMultiplier === undefined ? "" : String(item.combat.defenseMultiplier),
-    attackMultiplier: item.combat.attackMultiplier === undefined ? "" : String(item.combat.attackMultiplier),
-    kind: item.kind || "buff",
-    maxStacks: String(item.maxStacks ?? 1),
-    tickMs: String(item.tickMs ?? 0),
-    tickHp: tick.hp === undefined ? "" : String(tick.hp),
-    tickMp: tick.mp === undefined ? "" : String(tick.mp),
-    tickHpPercent: tick.hpPercent === undefined ? "" : String(tick.hpPercent),
-    tickMpPercent: tick.mpPercent === undefined ? "" : String(tick.mpPercent),
     stun: control.stun === true,
     root: control.root === true,
     silence: control.silence === true,
@@ -213,20 +186,19 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
 }
 
 /**
- * 状态配置编辑弹窗（#367）
+ * 状态配置编辑弹窗（#367 / #1713）
  *
- * 状态 = 一段持续效果：图标 + 身上特效 + **战斗数值修正**。修正只有三个维度
- * （格挡概率 / 格挡系数 / 防御倍率），由客户端的 `BattleMath` 纯函数消费 ——
- * 这里存的是什么，战斗里就按什么算；加新维度要同时改 BattleMath，否则存了也不生效。
+ * 状态 = 一段持续效果：图标 + 身上特效 + **按等级的属性调整倍率** + 控制标记。
+ * 等级表每格填的是直接倍率（1.1 = 面板 ×1.1），多条状态相乘；留空 = 该格不调整。
+ * 格挡 / 攻防倍率与叠层 / 周期已整块下线，这里不再有那些维度。
  *
- * 三个维度**留空 = 不参与**（不是 0）：全部留空即「纯表现状态」（只显示图标与特效）。
  * `owner` / `id` 是行身份，不可改；状态 id 被技能 `statusId` 引用，删行会让引用方变隐形状态。
  */
 /**
  * 新建状态（#1696）
  *
- * 只开基础六项：id / 归属 / 名称 / 持续 / 来源 / 分类。等级曲线、战斗修正、周期效果、
- * 身上特效都在「编辑」里配 —— 新建时一次铺 20 个输入框，运营填完还是得回去看一遍。
+ * 只开基础六项：id / 归属 / 名称 / 持续 / 来源 / 分类。等级曲线、控制标记、身上特效
+ * 都在「编辑」里配 —— 新建时一次铺 20 个输入框，运营填完还是得回去看一遍。
  *
  * id 段位与归属必须一致（角色 2000~8999 / 怪物 9000~9999）：校验读的是服务端
  * `config-id` 那份规则，与接口 400 是同一句话。
@@ -240,7 +212,7 @@ function StatusCreateDialog({
   onCancel: () => void;
   onSubmit: (value: CreateStatus) => Promise<boolean>;
 }) {
-  const emptyForm = () => ({ id: "2003", owner: "role", label: "", duration: "10", source: "skill", kind: "buff" });
+  const emptyForm = () => ({ id: "2003", owner: "role", label: "", duration: "10", source: "skill" });
   const [form, setForm] = useState(emptyForm);
   const [submitting, setSubmitting] = useState(false);
 
@@ -283,7 +255,6 @@ function StatusCreateDialog({
       label: form.label.trim(),
       duration: Number(form.duration),
       source: form.source as CreateStatus["source"],
-      kind: form.kind as CreateStatus["kind"],
     });
     setSubmitting(false);
   };
@@ -295,7 +266,7 @@ function StatusCreateDialog({
       hint={
         <>
           id 按归属分段：角色状态 2000~8999、怪物状态 9000~9999（段位与归属必须一致）。
-          建完进「编辑」配等级曲线 / 战斗修正 / 周期效果 / 身上特效 —— 刚建出来是一个不参与战斗的纯表现状态。
+          建完进「编辑」配按等级属性调整 / 控制标记 / 身上特效 —— 刚建出来是一个纯表现状态。
         </>
       }
       size="md"
@@ -332,15 +303,6 @@ function StatusCreateDialog({
         <Field label="来源">
           <Select value={form.source} onChange={(event) => set("source", event.target.value)}>
             {Object.entries(STATUS_SOURCE_LABELS).map(([value, text]) => (
-              <option key={value} value={value}>
-                {text}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="分类" hint="只用于分组；真正生效的是编辑里的「周期间隔」与「控制标记」">
-          <Select value={form.kind} onChange={(event) => set("kind", event.target.value)}>
-            {Object.entries(STATUS_KIND_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
               </option>
@@ -390,52 +352,20 @@ function StatusEditDialog({
   if (!form.label.trim()) problems.push("状态名不能为空");
   const durationProblem = checkNumber(form.duration, { name: "持续时间", min: 0, max: 86400 });
   if (durationProblem) problems.push(durationProblem);
-  for (const [key, name] of [
-    ["blockChance", "格挡概率"],
-    ["blockFactor", "格挡系数"],
-  ] as const) {
-    if (form[key].trim() === "") continue;
-    const message = checkNumber(form[key], { name, min: 0, max: 1 });
-    if (message) problems.push(message);
-  }
-  for (const [key, name] of [
-    ["defenseMultiplier", "防御倍率"],
-    ["attackMultiplier", "攻击倍率"],
-  ] as const) {
-    if (form[key].trim() === "") continue;
-    const message = checkNumber(form[key], { name, min: 0, max: 10 });
-    if (message) problems.push(message);
-  }
-  const maxStacksProblem = checkNumber(form.maxStacks, { name: "最大层数", min: 1, max: 99 });
-  if (maxStacksProblem) problems.push(maxStacksProblem);
-  const tickProblem = checkNumber(form.tickMs, { name: "周期间隔", min: 0, max: 600_000 });
-  if (tickProblem) problems.push(tickProblem);
-  for (const [key, name] of [
-    ["tickHp", "每拍生命变化"],
-    ["tickMp", "每拍法力变化"],
-    ["tickHpPercent", "每拍生命百分比"],
-    ["tickMpPercent", "每拍法力百分比"],
-  ] as const) {
-    if (form[key].trim() === "") continue;
-    const message = checkNumber(form[key], { name, min: -1, max: 1_000_000 });
-    if (message) problems.push(message);
-  }
-  if (Number(form.tickMs) > 0) {
-    const anyTick =
-      form.tickHp.trim() !== "" || form.tickMp.trim() !== "" || form.tickHpPercent.trim() !== "" || form.tickMpPercent.trim() !== "";
-    // 配了间隔却没有任何每拍效果 = 每秒白跑一次扫描（服务端只 warn，运营看不见）
-    if (!anyTick) problems.push("配了周期间隔，但每一拍什么都不做（补一个每拍效果，或把间隔改成 0）");
-  }
   // 身上特效（#1685）：只存记录 id，没有可校验的数值 —— 记录存不存在由服务端拦
   // （下拉里也列不出不存在的 id，只有「记录被删」那种历史值会留在表单里）
 
-  // 按等级的比例（#1674）：逐格校验，消息带「第几级 + 哪一项」——
+  // 按等级的属性调整值（#1713）：逐格校验，消息带「第几级 + 哪一项」——
   // 「有一格不合法」而说不出是哪一格，运营只能一行行试
   form.levels.forEach((row, index) => {
     for (const field of RATIO_FIELDS) {
       const text = row[field.key as string] ?? "";
       if (text.trim() === "") continue;
-      const message = checkNumber(text, { name: `第 ${index + 1} 级的「${field.label}」`, min: -RATIO_LIMIT, max: RATIO_LIMIT });
+      const message = checkNumber(text, {
+        name: `第 ${index + 1} 级的「${field.label}」`,
+        min: 0,
+        max: RATIO_LIMIT,
+      });
       if (message) problems.push(message);
     }
   });
@@ -443,21 +373,6 @@ function StatusEditDialog({
   const canSubmit = problems.length === 0 && !submitting;
 
   const submit = async () => {
-    // 整份替换：留空的维度不写键（= 不参与），全空就是 {}
-    const combat: StatusCombat = {};
-    if (form.blockChance.trim() !== "") combat.blockChance = Number(form.blockChance);
-    if (form.blockFactor.trim() !== "") combat.blockFactor = Number(form.blockFactor);
-    if (form.defenseMultiplier.trim() !== "") combat.defenseMultiplier = Number(form.defenseMultiplier);
-    if (form.attackMultiplier.trim() !== "") combat.attackMultiplier = Number(form.attackMultiplier);
-
-    // 周期效果：留空 = 这一项不参与（不是 0）—— 0 会被当成「配了但恒等于 0」，
-    // 而服务端的每拍结算对 0 与缺省的处理是一样的，区别只在导出后看得见
-    const tickEffect: NonNullable<UpdateStatus["tickEffect"]> = {};
-    if (form.tickHp.trim() !== "") tickEffect.hp = Number(form.tickHp);
-    if (form.tickMp.trim() !== "") tickEffect.mp = Number(form.tickMp);
-    if (form.tickHpPercent.trim() !== "") tickEffect.hpPercent = Number(form.tickHpPercent);
-    if (form.tickMpPercent.trim() !== "") tickEffect.mpPercent = Number(form.tickMpPercent);
-
     setSubmitting(true);
     await onSubmit({
       label: form.label.trim(),
@@ -466,8 +381,7 @@ function StatusEditDialog({
       source: form.source as UpdateStatus["source"],
       effectId: Number(form.effectId) || 0,
       description: form.description.trim(),
-      combat,
-      // 空串不写（= 该级该维度不参与）；整表为空数组 = 没有等级曲线
+      // 空串不写（= 该级该维度不调整）；整表为空数组 = 没有等级曲线
       levels: form.levels.map((row) => {
         const level: StatusLevel = {};
         for (const field of RATIO_FIELDS) {
@@ -477,10 +391,6 @@ function StatusEditDialog({
         }
         return level;
       }),
-      kind: form.kind as UpdateStatus["kind"],
-      maxStacks: Number(form.maxStacks),
-      tickMs: Number(form.tickMs),
-      tickEffect,
       controlFlags: { stun: form.stun, root: form.root, silence: form.silence },
     });
     setSubmitting(false);
@@ -498,7 +408,7 @@ function StatusEditDialog({
         </>
       }
       hint="归属与 id 是行身份，不可改。状态 id 被技能的「挂载状态」引用，改名不影响引用，改 id 不行（没有改 id 的入口）。"
-      /* 宽表：下面「按等级属性加成」是 11 个比例列 + 等级 + 删除（#1706）——
+      /* 宽表：下面「按等级属性调整」是 11 个倍率列 + 等级 + 删除（#1706）——
          `lg`（768px）还要横向滚，`xl` 才装得下；页面里其余弹窗仍是各自的档 */
       size="xl"
       /* Esc 先到编辑弹窗：图片选择器开着时不能让弹窗一起关（改了一半的内容会丢） */
@@ -538,58 +448,9 @@ function StatusEditDialog({
         <StatusEffectField value={form.effectId} onChange={(next) => set("effectId", next)} />
       </div>
       <div>
-        <span className="mb-2 block text-xs font-medium text-ink-4">战斗数值修正（整份替换；留空 = 该维度不参与，全空 = 纯表现状态）</span>
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="格挡概率" hint="0~1，如 0.2">
-            <Input
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              placeholder="不参与"
-              value={form.blockChance}
-              onChange={(event) => set("blockChance", event.target.value)}
-            />
-          </Field>
-          <Field label="格挡系数" hint="0~1，0.5 = 本次伤害减半">
-            <Input
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              placeholder="不参与"
-              value={form.blockFactor}
-              onChange={(event) => set("blockFactor", event.target.value)}
-            />
-          </Field>
-          <Field label="防御倍率" hint="≥1，1.5 = 防御 ×1.5">
-            <Input
-              type="number"
-              min={0}
-              max={10}
-              step={0.05}
-              placeholder="不参与"
-              value={form.defenseMultiplier}
-              onChange={(event) => set("defenseMultiplier", event.target.value)}
-            />
-          </Field>
-          <Field label="攻击倍率" hint="≥1，1.5 = 攻击 ×1.5（#1674 补：模型与接口一直支持，表单缺这一格）">
-            <Input
-              type="number"
-              min={0}
-              max={10}
-              step={0.05}
-              placeholder="不参与"
-              value={form.attackMultiplier}
-              onChange={(event) => set("attackMultiplier", event.target.value)}
-            />
-          </Field>
-        </div>
-      </div>
-      <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
-            按等级属性加成（#1674）：行 = 技能等级，整份替换；每格是提高比例（0.05 = +5%），留空 = 该级该项不参与
+            按等级属性调整（#1674 / #1713）：行 = 技能等级，整份替换；每格填倍率（1.1 = 面板 ×1.1，0.9 = 降低），留空 = 该级该项不调整
           </span>
           <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={form.levels.length >= LEVEL_MAX} onClick={addLevel}>
             加一级
@@ -598,7 +459,7 @@ function StatusEditDialog({
         <div className="rounded-xl border border-line bg-surface-0/40 p-4">
           {form.levels.length === 0 ? (
             <p className="text-xs text-ink-5">
-              没有等级曲线：这个状态在任何技能等级下都不改面板属性（只按上面的「战斗数值修正」算）。
+              没有等级曲线：这个状态在任何技能等级下都不调整面板属性。
               状态技能想做「越练越厚」，就在这里每级加一行。
             </p>
           ) : (
@@ -623,12 +484,12 @@ function StatusEditDialog({
                         <td key={field.key} className="px-1 py-1">
                           <Input
                             type="number"
-                            min={-RATIO_LIMIT}
+                            min={0}
                             max={RATIO_LIMIT}
                             step={0.01}
                             placeholder="—"
                             /* 11 列并排（#1706）：`w-20` 时 13 列要 ~1080px，`xl` 也装不满；
-                               比例值最多 `-10` / `0.05` 这种宽度，`w-16` 够放且一屏不横滚 */
+                               数值最多 `-10` / `0.05` 这种宽度，`w-16` 够放且一屏不横滚 */
                             className="w-16"
                             aria-label={`第 ${index + 1} 级的「${field.label}」`}
                             value={row[field.key as string] ?? ""}
@@ -657,65 +518,10 @@ function StatusEditDialog({
             </div>
           )}
           <p className="mt-2 text-xs text-ink-6">
-            这一层是「面板百分比」：作用在角色面板（血 / 蓝 / 三攻三防 / 暴击 / 回血）上，
-            多个状态同时挂着时是<b>相加</b>。上面的「战斗数值修正」是另一套 —— 那是战斗结算里的乘数（格挡 / 攻防倍率）。
+            这一层填的是<b>直接倍率</b>：1.1 = 面板 ×1.1（100 血变 110），0.9 = ×0.9（降低），
+            作用在血 / 蓝 / 三攻三防 / 暴击 / 回血上；多个状态同时挂着时<b>相乘</b>。
+            #1713 起状态不再有格挡 / 攻防倍率，也不再叠层与周期结算。
           </p>
-        </div>
-      </div>
-      <div>
-        <span className="mb-2 block text-xs font-medium text-ink-4">层数与周期（#826 第三批）</span>
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
-          <Field label="分类" hint="只用于分组；真正生效的是下面的「周期间隔」与「控制标记」">
-            <Select value={form.kind} onChange={(event) => set("kind", event.target.value)}>
-              {Object.entries(STATUS_KIND_LABELS).map(([value, text]) => (
-                <option key={value} value={value}>
-                  {text}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label="最大层数" hint="1 = 不叠；同 id 再加一层 → +1 并刷新持续时间，到期按整层消失">
-            <Input type="number" min={1} max={99} value={form.maxStacks} onChange={(event) => set("maxStacks", event.target.value)} />
-          </Field>
-          <Field label="周期间隔（毫秒）" hint="0 = 无周期；1000 = 每秒结算一次（层数乘在每拍总量上）">
-            <Input type="number" min={0} step={100} value={form.tickMs} onChange={(event) => set("tickMs", event.target.value)} />
-          </Field>
-          <Field label="每拍生命变化" hint="负数扣血（-50）、正数治疗；留空 = 不参与">
-            <Input
-              type="number"
-              step={1}
-              placeholder="不参与"
-              value={form.tickHp}
-              onChange={(event) => set("tickHp", event.target.value)}
-            />
-          </Field>
-          <Field label="每拍生命百分比" hint="-0.02 = 每拍掉 2% 最大生命；留空 = 不参与">
-            <Input
-              type="number"
-              step={0.01}
-              placeholder="不参与"
-              value={form.tickHpPercent}
-              onChange={(event) => set("tickHpPercent", event.target.value)}
-            />
-          </Field>
-          <Field label="每拍法力变化" hint="负数扣蓝、正数回蓝；留空 = 不参与">
-            <Input
-              type="number"
-              step={1}
-              placeholder="不参与"
-              value={form.tickMp}
-              onChange={(event) => set("tickMp", event.target.value)}
-            />
-          </Field>
-          <Field label="每拍法力百分比" hint="-0.05 = 每拍掉 5% 最大法力；留空 = 不参与">
-            <Input
-              type="number"
-              step={0.01}
-              placeholder="不参与"
-              value={form.tickMpPercent}
-              onChange={(event) => set("tickMpPercent", event.target.value)}
-            />
-          </Field>
         </div>
       </div>
       <div>
@@ -742,7 +548,7 @@ function StatusEditDialog({
 }
 
 /**
- * 按等级加成的列表摘要（#1674）
+ * 按等级调整的列表摘要（#1674）
  *
  * 只报「几档 + 最高一级那几项」，不把 11 项全铺开：列表这一格是用来回答
  * 「这个状态有没有等级曲线 / 大概多强」的，细节进编辑弹窗看。
@@ -754,32 +560,18 @@ function levelsSummary(levels: StatusLevel[]): string {
   for (const field of RATIO_FIELDS) {
     const value = top[field.key];
     if (typeof value !== "number" || value === 0) continue;
-    const sign = value > 0 ? "+" : "";
-    parts.push(`${field.label} ${sign}${Math.round(value * 100)}%`);
+    parts.push(`${field.label} ×${value}`);
   }
   return `${levels.length} 档${parts.length ? ` · 满级 ${parts.join(" / ")}` : ""}`;
 }
 
-/** 战斗修正的列表摘要（空 = 纯表现状态） */
-function combatSummary(combat: StatusCombat): string {
-  const parts: string[] = [];
-  if (combat.blockChance !== undefined) parts.push(`格挡 ${combat.blockChance}`);
-  if (combat.blockFactor !== undefined) parts.push(`格挡系数 ${combat.blockFactor}`);
-  if (combat.defenseMultiplier !== undefined) parts.push(`防御 ×${combat.defenseMultiplier}`);
-  if (combat.attackMultiplier !== undefined) parts.push(`攻击 ×${combat.attackMultiplier}`);
-  return parts.join(" · ");
-}
-
 /**
- * 层数 / 周期 / 控制的列表摘要（#826 第三批）
+ * 控制标记的列表摘要（#826 第三批；#1713 起层数与周期已下线）
  *
- * 与 `combatSummary` 分开一列：那三个维度是「受击时怎么算」，这三个是「挂着的这段时间
- * 会发生什么」—— 混在一格里，运营看不出「这个状态到底每秒做了什么」。
+ * 与「等级调整」分开一列：那边是「面板怎么变」，这里是「挂着的这段时间能不能动」。
  */
 function behaviourSummary(status: Status): string {
   const parts: string[] = [];
-  if (status.maxStacks > 1) parts.push(`最多 ${status.maxStacks} 层`);
-  if (status.tickMs > 0) parts.push(`每 ${Math.round(status.tickMs / 100) / 10}s 结算`);
   const control = status.controlFlags ?? { stun: false, root: false, silence: false };
   if (control.stun) parts.push("眩晕");
   else if (control.root) parts.push("定身");
@@ -792,7 +584,7 @@ function behaviourSummary(status: Status): string {
  *
  * 与技能同一张表的姊妹页：**角色与怪物同表**（`owner` 区分），#1696 起可新增 / 删除 ——
  * id 按归属分段（角色 2000~8999 / 怪物 9000~9999），删除时被技能 `statusId` 引用的会被
- * 拒绝并点名。战斗修正三件套由客户端 `BattleMath` 消费，改完随快照下发即生效。
+ * 拒绝并点名。等级倍率由服务端在属性汇总时消费，改完随快照下发即生效。
  */
 export function StatusesPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -901,7 +693,7 @@ export function StatusesPage() {
         title="状态配置"
         description={<>角色与怪物同一张表（归属区分），可新增 / 删除（#1696）—— id 按归属分段：角色 2000~8999、
             怪物 9000~9999。删除时被技能「挂载状态」引用的会被拒绝并点名。
-            战斗修正只声明「这个状态在数值上意味着什么」，公式在客户端 BattleMath；留空 = 该维度不参与。</>}
+            等级表填的是直接倍率（1.1 = ×1.1），多条状态相乘；留空 = 该格不调整。</>}
       />
 
       <Card>
@@ -955,8 +747,8 @@ export function StatusesPage() {
                 <th className={thClass}>归属</th>
                 <th className={thClass}>来源</th>
                 <th className={thClass}>持续</th>
-                <th className={thClass}>战斗修正</th>
-                <th className={thClass}>等级加成</th>
+                <th className={thClass}>等级调整</th>
+                <th className={thClass}>控制</th>
                 <th className={thClass}>特效</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -964,7 +756,6 @@ export function StatusesPage() {
             </thead>
             <tbody>
               {data?.list.map((item) => {
-                const summary = combatSummary(item.combat);
                 return (
                   <tr key={item.id} className="transition hover:bg-surface-4/30">
                     <td className={tdClass}>
@@ -977,11 +768,10 @@ export function StatusesPage() {
                     </td>
                     <td className={tdClass}>{STATUS_SOURCE_LABELS[item.source] ?? item.source}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{item.duration}s</td>
-                    <td className={`${tdClass} text-xs text-ink-4`}>{summary || <span className="text-ink-6">（纯表现）</span>}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       {levelsSummary(item.levels ?? []) || <span className="text-ink-6">（无等级曲线）</span>}
                     </td>
-                    <td className={`${tdClass} text-xs text-ink-4`}>{behaviourSummary(item)}</td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>{behaviourSummary(item) || <span className="text-ink-6">（无控制）</span>}</td>
                     <td className={`${tdClass} max-w-[220px] truncate text-xs text-ink-4`} title={item.effect?.resource ?? ""}>
                       {item.effect ? (
                         <>

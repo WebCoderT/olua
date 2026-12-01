@@ -1,5 +1,5 @@
 /**
- * 状态「按等级属性加成」的单测（#1674）
+ * 状态「按等级属性调整」的单测（#1674 / #1713）
  *
  * 跑法：`node --experimental-strip-types tools/test-status-levels.ts`（`make admin-test` 会带上）
  *
@@ -12,8 +12,8 @@
  *    也不该让读取方抛错（结算热路径）。
  * 3. **越档取最后一档**：状态技能的等级上限由档数决定，但「升级」与「挂状态」是两条时序，
  *    客户端可能拿着旧等级发一次出手。取最后一档 = 多给一点；取 0 = 盾突然变薄（致命）。
- * 4. **相加而不是连乘**：+10% 与 +5% 同时挂着必须是 +15%。写成连乘在单条状态时看不出来。
- * 5. **夹取**：负比例把血上限乘成 0 / 暴击率超过 1 / 暴伤低于 1 —— 每一条都会让战斗
+ * 4. **相乘**：倍率 1.1 与 1.05 同时挂着必须是 1.155。写成相加（2.15）在单条状态时看不出来。
+ * 5. **夹取**：极小倍率把血上限乘成 0 / 暴击率超过 1 / 暴伤低于 1 —— 每一条都会让战斗
  *    出现「必爆」「必不爆」「上限 0」这类怪事，而配置页面上一切正常。
  */
 
@@ -67,7 +67,7 @@ check(
   "管理端表格的列顺序与服务端 key 顺序逐项一致",
   { admin: adminKeys, server: [...STATUS_LEVEL_RATIO_KEYS] },
 );
-check(adminSource.includes("const RATIO_LIMIT = 10"), "管理端比例限界与服务端的 10 同值", STATUS_LEVEL_RATIO_LIMIT);
+check(adminSource.includes("const RATIO_LIMIT = 10"), "管理端倍率上限与服务端的 10 同值", STATUS_LEVEL_RATIO_LIMIT);
 
 //#endregion
 
@@ -80,46 +80,48 @@ check(parseStatusLevelsJson("null").length === 0, "null 按空表");
 
 const parsed = parseStatusLevelsJson(
   JSON.stringify([
-    { maxHp: 0.1, physicalAttack: 0.05 },
-    { maxHp: "0.2", magicDefense: 0.3, hpRecover: 0 },
-    { critRate: 0.5, taotistAttack: 0.4 },
+    { maxHp: 1.1, physicalAttack: 1.05 },
+    { maxHp: "1.2", magicDefense: 0.9, hpRecover: 0 },
+    { critRate: 1.5, taotistAttack: 0.4, maxMp: -1 },
   ]),
 );
 check(parsed.length === 3, "档数 = 数组长度（不裁不补）", parsed.length);
-check(parsed[0].maxHp === 0.1 && parsed[0].physicalAttack === 0.05, "正常值原样读出", parsed[0]);
-check(parsed[1].maxHp === undefined, "非数值的格子丢掉（不猜、不按 0 参与）", parsed[1]);
-check(parsed[1].magicDefense === 0.3, "同一档里其它合法格子保留", parsed[1]);
+check(parsed[0].maxHp === 1.1 && parsed[0].physicalAttack === 1.05, "正常倍率原样读出（1.1 = ×1.1）", parsed[0]);
+check(parsed[1].maxHp === undefined, "非数值的格子丢掉（不猜、不按 1 参与）", parsed[1]);
+check(parsed[1].magicDefense === 0.9, "同一档里其它合法格子保留（小于 1 = 降低）", parsed[1]);
 check(parsed[1].hpRecover === undefined, "值为 0 的格子不写（0 = 不参与，省出来的 JSON 更短）", parsed[1]);
 check(parsed[2].taotistAttack === undefined, "拼错的 key 被忽略（不会偷偷变成第 12 项）", parsed[2]);
+check(parsed[2].maxMp === undefined, "负数倍率丢掉（降低用 0~1，不用负数）", parsed[2]);
 
 const overLimit = parseStatusLevelsJson(JSON.stringify([{ maxHp: STATUS_LEVEL_RATIO_LIMIT, critDamage: STATUS_LEVEL_RATIO_LIMIT + 0.01 }]));
-check(overLimit[0].maxHp === STATUS_LEVEL_RATIO_LIMIT, "正好等于限界的保留（+1000% 仍是合法语义）", overLimit[0]);
-check(overLimit[0].critDamage === undefined, "超限的格子丢掉（再大就不是「比例」了）", overLimit[0]);
+check(overLimit[0].maxHp === STATUS_LEVEL_RATIO_LIMIT, "正好等于上限的保留（10 倍仍是合法语义）", overLimit[0]);
+check(overLimit[0].critDamage === undefined, "超限的格子丢掉（再大就不是「调整」了）", overLimit[0]);
 
 //#endregion
 
 //#region 三、取档：超出取最后一档，0 / 负数 / 小数按第 1 档
 
-const levels = parseStatusLevelsJson(JSON.stringify([{ maxHp: 0.1 }, { maxHp: 0.2 }, { maxHp: 0.3 }]));
-check(statusLevelRatioOf(levels, 1).maxHp === 0.1, "1 级取第 1 档");
-check(statusLevelRatioOf(levels, 3).maxHp === 0.3, "3 级取第 3 档");
-check(statusLevelRatioOf(levels, 9).maxHp === 0.3, "超出档数取最后一档（不按 0 算）");
-check(statusLevelRatioOf(levels, 0).maxHp === 0.1, "skill_level = 0（老行 / 怪物挂的）按第 1 档");
-check(statusLevelRatioOf(levels, -5).maxHp === 0.1, "负数等级按第 1 档");
-check(statusLevelRatioOf(levels, 2.7).maxHp === 0.2, "小数等级向下取整到第 2 档");
+const levels = parseStatusLevelsJson(JSON.stringify([{ maxHp: 1.1 }, { maxHp: 1.2 }, { maxHp: 1.3 }]));
+check(statusLevelRatioOf(levels, 1).maxHp === 1.1, "1 级取第 1 档");
+check(statusLevelRatioOf(levels, 3).maxHp === 1.3, "3 级取第 3 档");
+check(statusLevelRatioOf(levels, 9).maxHp === 1.3, "超出档数取最后一档（不按 1 算）");
+check(statusLevelRatioOf(levels, 0).maxHp === 1.1, "skill_level = 0（老行 / 怪物挂的）按第 1 档");
+check(statusLevelRatioOf(levels, -5).maxHp === 1.1, "负数等级按第 1 档");
+check(statusLevelRatioOf(levels, 2.7).maxHp === 1.2, "小数等级向下取整到第 2 档");
 check(Object.keys(statusLevelRatioOf([], 1)).length === 0, "空表（没有等级曲线）返回空对象");
 
 //#endregion
 
-//#region 四、叠加：相加不是连乘
+//#region 四、叠加：倍率相乘（不是相加）
 
-const stacked = accumulateStatusRatios([{ maxHp: 0.1 }, { maxHp: 0.05 }]);
-check(stacked.maxHp === 0.15000000000000002 || Math.abs(stacked.maxHp - 0.15) < 1e-9, "+10% 与 +5% 相加 = +15%（不是 15.5%）", stacked.maxHp);
-const negated = accumulateStatusRatios([{ physicalAttack: 0.2 }, { physicalAttack: -0.1 }]);
-check(Math.abs(negated.physicalAttack - 0.1) < 1e-9, "正负抵消（+20% 与 -10% = +10%）", negated.physicalAttack);
+const stacked = accumulateStatusRatios([{ maxHp: 1.1 }, { maxHp: 1.05 }]);
+check(Math.abs(stacked.maxHp - 1.155) < 1e-9, "1.1 与 1.05 相乘 = 1.155（不是相加的 2.15）", stacked.maxHp);
+const lowered = accumulateStatusRatios([{ physicalAttack: 1.2 }, { physicalAttack: 0.9 }]);
+check(Math.abs(lowered.physicalAttack - 1.08) < 1e-9, "提高与降低相乘（1.2 × 0.9 = 1.08）", lowered.physicalAttack);
 check(isNeutralRatios(NO_STATUS_RATIOS), "中性值判定为「没配」（快路径不乘）");
 check(isNeutralRatios(accumulateStatusRatios([{}, null, undefined])), "空表 / null 叠加后仍是中性");
-check(!isNeutralRatios(accumulateStatusRatios([{ hpRecover: 0.01 }])), "只有一项非 0 也算配了");
+check(!isNeutralRatios(accumulateStatusRatios([{ hpRecover: 1.1 }])), "只有一项非 1 也算配了");
+check(isNeutralRatios(accumulateStatusRatios([{ maxHp: -1 }, { maxHp: 0 }])), "负数与 0 都按「不参与」，不会把倍率乘成 0");
 
 //#endregion
 
@@ -140,22 +142,22 @@ const baseAttributes = {
   combat: 12345,
 };
 
-const scaled = applyStatusRatios(baseAttributes, accumulateStatusRatios([{ maxHp: 0.1, physicalAttack: 0.1, critRate: 0.5 }]));
-check(scaled.maxHp === 1100, "血上限 ×1.1", scaled.maxHp);
+const scaled = applyStatusRatios(baseAttributes, accumulateStatusRatios([{ maxHp: 1.1, physicalAttack: 1.1, critRate: 1.5 }]));
+check(scaled.maxHp === 1100, "血上限 ×1.1（1000 → 1100，不再额外 +1 变成 2100）", scaled.maxHp);
 check(scaled.physicalAttack[0] === 110 && scaled.physicalAttack[1] === 220, "攻击区间**两端**同时乘（只乘最大值会反转）", scaled.physicalAttack);
-check(Math.abs(scaled.critRate - 0.3) < 1e-9, "暴击率在基础值上按比例加（0.2 ×1.5 = 0.3）", scaled.critRate);
+check(Math.abs(scaled.critRate - 0.3) < 1e-9, "暴击率就是直接乘（0.2 ×1.5 = 0.3）", scaled.critRate);
 check(scaled.combat === baseAttributes.combat, "战斗力原样透传（它是派生标量，不参与逐项乘法）", scaled.combat);
 check(baseAttributes.maxHp === 1000 && baseAttributes.physicalAttack[1] === 200, "不改传入对象（纯函数）", baseAttributes);
 
-const clamped = applyStatusRatios(baseAttributes, accumulateStatusRatios([{ maxHp: -1.5, critRate: 9, critDamage: -0.9, hpRecover: -3, maxMp: -2 }]));
-check(clamped.maxHp >= 1, "血上限被夹到 ≥ 1（-150% 不能把角色判死）", clamped.maxHp);
-check(clamped.maxMp >= 1, "法上限同样夹到 ≥ 1", clamped.maxMp);
-check(clamped.critRate === 1, "暴击率夹到 ≤ 1（+900% 不能变成「必爆」的口径漏洞）", clamped.critRate);
-check(clamped.critDamage >= 1, "暴击倍率夹到 ≥ 1（低于 1 等于把暴击机制废掉）", clamped.critDamage);
-check(clamped.hpRecover === 0, "回血夹到 ≥ 0（负回血是周期效果的职责，不该在这里扣血）", clamped.hpRecover);
+const reduced = applyStatusRatios(baseAttributes, accumulateStatusRatios([{ maxHp: 0.5 }, { maxHp: 0.9 }]));
+check(reduced.maxHp === 450, "降低倍率连乘（1000 ×0.5 ×0.9 = 450）", reduced.maxHp);
 
-const negative = applyStatusRatios(baseAttributes, accumulateStatusRatios([{ critRate: -9 }]));
-check(negative.critRate === 0, "暴击率同样夹到 ≥ 0（-900% 不能变成负数概率）", negative.critRate);
+const clamped = applyStatusRatios(baseAttributes, accumulateStatusRatios([{ maxHp: 0.001, critRate: 9, critDamage: 0.1, hpRecover: 0.001, maxMp: 0.001 }]));
+check(clamped.maxHp >= 1, "血上限被夹到 ≥ 1（极小倍率也不能把角色判死）", clamped.maxHp);
+check(clamped.maxMp >= 1, "法上限同样夹到 ≥ 1", clamped.maxMp);
+check(clamped.critRate === 1, "暴击率夹到 ≤ 1（9 倍不能变成「必爆」的口径漏洞）", clamped.critRate);
+check(clamped.critDamage >= 1, "暴击倍率夹到 ≥ 1（0.1 倍等于把暴击机制废掉）", clamped.critDamage);
+check(clamped.hpRecover === 0, "回血夹到 ≥ 0（极小倍率四舍五入归 0，不会变负）", clamped.hpRecover);
 
 //#endregion
 
@@ -180,4 +182,4 @@ check(skillMaxLevelOf({ coefficients: "坏值", statusLevels: 2.9 }) === 2, "坏
 
 //#endregion
 
-console.log(`状态按等级加成单测全绿（${passed} 条断言）`);
+console.log(`状态按等级调整单测全绿（${passed} 条断言）`);
