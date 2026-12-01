@@ -1,3 +1,5 @@
+import { NO_STATUS_RATIOS, StatusRatios } from "../../common/constants/status-level-ratio";
+
 /**
  * 状态数值的战斗修正（#822：角色侧状态参与结算）
  *
@@ -19,6 +21,13 @@ export interface RoleStatusModifiers {
   defenseMultiplier: number;
   /** 攻击乘法系数（出伤时乘在技能伤害上） */
   attackMultiplier: number;
+  /**
+   * 面板属性提高比例（#1674，按状态等级取档后相加）
+   *
+   * 与上面四项**同一次读库**算出来：它们都只依赖「此刻挂着哪些状态」，
+   * 分成两个方法会变成每次结算读两遍 `role_status`，而且迟早有人只调其中一个。
+   */
+  ratios: StatusRatios;
 }
 
 /** 无状态时的中性修正值（行为与没有状态层时完全一致） */
@@ -27,6 +36,7 @@ export const NO_STATUS_MODIFIERS: RoleStatusModifiers = {
   blockFactor: 1,
   defenseMultiplier: 1,
   attackMultiplier: 1,
+  ratios: { ...NO_STATUS_RATIOS },
 };
 
 /**

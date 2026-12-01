@@ -1919,6 +1919,13 @@ export interface StatusRow {
   effect_offset_y: number;
   /** 身上特效的等比缩放（1 = 原始尺寸；#1652） */
   effect_scale: number;
+  /**
+   * 按等级的属性提高比例 JSON（#1674）
+   *
+   * 数组，`index + 1` = 技能等级，元素是 `STATUS_LEVEL_RATIO_KEYS` 那 11 项的可选子集
+   * （值 = 比例，`0.05` = +5%）。空数组 = 所有等级都没加成，与 #1674 之前逐值一致。
+   */
+  levels: string;
   updated_at: number;
 }
 
@@ -2389,6 +2396,13 @@ export interface RoleStatusRow {
    * 表现是「叠了一层就多掉一次血」。0 表示「下一次结算从挂上的那一刻开始算」。
    */
   ticked_at: number;
+  /**
+   * 挂上这个状态时技能是几级（#1674）
+   *
+   * 0 = 不知道（#1674 之前挂上的老行、怪物顺手挂的）—— 读侧按第 1 档，与「没有等级曲线」
+   * 的状态等价。重复获得会覆盖成这次的等级（与 `source_skill` 记最后一个同一口径）。
+   */
+  skill_level: number;
 }
 
 //#endregion

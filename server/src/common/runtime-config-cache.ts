@@ -33,6 +33,7 @@ import {
   parseControlFlagsJson,
   parseTickEffectJson,
 } from "./config-json";
+import { parseStatusLevelsJson, StatusLevelRatio } from "./constants/status-level-ratio";
 
 /** 结算用的一份属性包：单值 + 六项区间元组（键是 camelCase，与客户端配置同形） */
 export type AttributeBundle = Record<string, unknown>;
@@ -171,6 +172,8 @@ export interface StatusSource {
   tick_effect: string;
   /** 控制标记（JSON 字符串：{stun, root, silence}） */
   control_flags: string;
+  /** 按等级的属性提高比例（JSON 字符串，数组；解析走 parseStatusLevelsJson；#1674） */
+  levels: string;
 }
 
 /** 周期效果的每拍内容（#826 第三批；缺键 = 这一项不生效） */
@@ -195,6 +198,8 @@ export interface StatusControlFlags {
 /** 解析后的状态定义（缓存里放的就是这个形状） */
 export type ResolvedStatus = StatusSource & {
   combatValue: CombatValue;
+  /** 按等级的属性提高比例（#1674）：下标 = 等级 - 1，空数组 = 没有等级曲线 */
+  levelRatios: StatusLevelRatio[];
   maxStacks: number;
   tickMs: number;
   tickEffect: StatusTickEffect;
@@ -490,6 +495,7 @@ export function applyStatusOverrides(rows: StatusSource[]): void {
     map.set(row.id, {
       ...row,
       combatValue: parseCombatJson(row.combat),
+      levelRatios: parseStatusLevelsJson(row.levels),
       maxStacks: Math.max(1, Math.floor(numberOr(row.max_stacks) || 1)),
       tickMs: Math.max(0, Math.floor(numberOr(row.tick_ms) || 0)),
       tickEffect: parseTickEffectJson(row.tick_effect),
