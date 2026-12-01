@@ -1,6 +1,7 @@
 import { HttpStatus, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BizCode } from "../../common/constants/biz-code";
+import { NO_STATUS_RATIOS } from "../../common/constants/status-level-ratio";
 import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
@@ -2217,7 +2218,9 @@ export class RolesService {
    */
   statusModifiersOf(accountId: string): RoleStatusModifiers {
     const row = this.onlineRoleRow(accountId);
-    return row ? this.statuses.modifiersOf(row.id) : { ...NO_STATUS_MODIFIERS };
+    // 中性值也要给**新对象**（`ratios` 单独摊开）：共享 `NO_STATUS_MODIFIERS` 里的那个子对象
+    // 等于把常量本身漏给调用方，谁就地改一格就会污染所有后续结算
+    return row ? this.statuses.modifiersOf(row.id) : { ...NO_STATUS_MODIFIERS, ratios: { ...NO_STATUS_RATIOS } };
   }
 
   /** 清空本账号在线角色的状态（下线 / 被踢；换图不清 —— 换图不是死亡） */

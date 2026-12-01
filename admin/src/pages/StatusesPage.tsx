@@ -29,6 +29,7 @@ interface StatusForm {
   blockChance: string;
   blockFactor: string;
   defenseMultiplier: string;
+  attackMultiplier: string;
   /** 分类（#826 第三批）：只用于分组，行为看 tickMs 与 controlFlags */
   kind: string;
   /** 最大层数（1 = 不叠） */
@@ -99,6 +100,7 @@ function toForm(item: Status): StatusForm {
     blockChance: item.combat.blockChance === undefined ? "" : String(item.combat.blockChance),
     blockFactor: item.combat.blockFactor === undefined ? "" : String(item.combat.blockFactor),
     defenseMultiplier: item.combat.defenseMultiplier === undefined ? "" : String(item.combat.defenseMultiplier),
+    attackMultiplier: item.combat.attackMultiplier === undefined ? "" : String(item.combat.attackMultiplier),
     kind: item.kind || "buff",
     maxStacks: String(item.maxStacks ?? 1),
     tickMs: String(item.tickMs ?? 0),
@@ -177,8 +179,12 @@ function StatusEditDialog({
     const message = checkNumber(form[key], { name, min: 0, max: 1 });
     if (message) problems.push(message);
   }
-  if (form.defenseMultiplier.trim() !== "") {
-    const message = checkNumber(form.defenseMultiplier, { name: "防御倍率", min: 0, max: 10 });
+  for (const [key, name] of [
+    ["defenseMultiplier", "防御倍率"],
+    ["attackMultiplier", "攻击倍率"],
+  ] as const) {
+    if (form[key].trim() === "") continue;
+    const message = checkNumber(form[key], { name, min: 0, max: 10 });
     if (message) problems.push(message);
   }
   const maxStacksProblem = checkNumber(form.maxStacks, { name: "最大层数", min: 1, max: 99 });
@@ -230,6 +236,7 @@ function StatusEditDialog({
     if (form.blockChance.trim() !== "") combat.blockChance = Number(form.blockChance);
     if (form.blockFactor.trim() !== "") combat.blockFactor = Number(form.blockFactor);
     if (form.defenseMultiplier.trim() !== "") combat.defenseMultiplier = Number(form.defenseMultiplier);
+    if (form.attackMultiplier.trim() !== "") combat.attackMultiplier = Number(form.attackMultiplier);
 
     // 周期效果：留空 = 这一项不参与（不是 0）—— 0 会被当成「配了但恒等于 0」，
     // 而服务端的每拍结算对 0 与缺省的处理是一样的，区别只在导出后看得见
@@ -356,7 +363,7 @@ function StatusEditDialog({
       </div>
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">战斗数值修正（整份替换；留空 = 该维度不参与，全空 = 纯表现状态）</span>
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="格挡概率" hint="0~1，如 0.2">
             <Input
               type="number"
@@ -388,6 +395,17 @@ function StatusEditDialog({
               placeholder="不参与"
               value={form.defenseMultiplier}
               onChange={(event) => set("defenseMultiplier", event.target.value)}
+            />
+          </Field>
+          <Field label="攻击倍率" hint="≥1，1.5 = 攻击 ×1.5（#1674 补：模型与接口一直支持，表单缺这一格）">
+            <Input
+              type="number"
+              min={0}
+              max={10}
+              step={0.05}
+              placeholder="不参与"
+              value={form.attackMultiplier}
+              onChange={(event) => set("attackMultiplier", event.target.value)}
             />
           </Field>
         </div>
@@ -462,7 +480,7 @@ function StatusEditDialog({
           )}
           <p className="mt-2 text-xs text-ink-6">
             这一层是「面板百分比」：作用在角色面板（血 / 蓝 / 三攻三防 / 暴击 / 回血）上，
-            多个状态同时挂着时**相加**。上面的「战斗数值修正」是另一套 —— 那是战斗结算里的乘数（格挡 / 攻防倍率）。
+            多个状态同时挂着时是<b>相加</b>。上面的「战斗数值修正」是另一套 —— 那是战斗结算里的乘数（格挡 / 攻防倍率）。
           </p>
         </div>
       </div>
@@ -570,6 +588,7 @@ function combatSummary(combat: StatusCombat): string {
   if (combat.blockChance !== undefined) parts.push(`格挡 ${combat.blockChance}`);
   if (combat.blockFactor !== undefined) parts.push(`格挡系数 ${combat.blockFactor}`);
   if (combat.defenseMultiplier !== undefined) parts.push(`防御 ×${combat.defenseMultiplier}`);
+  if (combat.attackMultiplier !== undefined) parts.push(`攻击 ×${combat.attackMultiplier}`);
   return parts.join(" · ");
 }
 

@@ -127,6 +127,9 @@ async function api(method, path, options = {}) {
       effect_offset_x: 0,
       effect_offset_y: 0,
       effect_scale: 1,
+      // 按等级的属性加成（#1674）：空数组 = 没有等级曲线。`StatusRow` 的每一列都要给 ——
+      // `seedRow` 是位置参数绑定，漏一个就是「参数 19 不能绑定」
+      levels: "[]",
       updated_at: now,
     });
     const seeded = await api("GET", `admin/statuses?keyword=${STATUS_ID}`, { token: adminToken, zoneId: ADMIN_ZONE });
