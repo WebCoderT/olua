@@ -1,23 +1,23 @@
 /**
- * 技能特效（#1656）：技能四个特效槽位的播放形态 / 8 方向偏移
+ * 技能特效：技能行的「动作伴随特效」引用记录 + 记录的播放形态 / 8 方向偏移
  *
  * ## 为什么要有这一层
  *
  * #1652 之前，一个技能只有一条 `skills.effect` + `effect_on_self`：运营既配不出
- * 「武器上火 + 命中爆点 + 地面焦痕」这种多层演出，也没法说清「这条特效是贴人还是贴地、
- * 跟攻击动作还是施法动作」。这里把特效做成独立记录（`skill_effects`），技能行按
- * **四个槽位**引用它 —— 同一条记录可以被多个技能、多个槽位共用。
+ * 「武器上火 + 命中爆点 + 地面焦痕」这种多层演出，也没法说清「这条特效是贴人还是贴地」。
+ * 这里把特效做成独立记录（`skill_effects`），技能行引用它 —— 同一条记录可以被多个技能共用。
  *
- * ## 四个槽位（在 `skills` 表的四列上，不是记录字段）
+ * ## 只有一个位置（#1742 起）
  *
- * - `attack`：挂在施法者，工作台建议用 **8 方向普通攻击**动作当参考物
- * - `skill`：挂在施法者，工作台建议用 **8 方向施法**动作当参考物
- * - `target`：挂在**目标**身上（没有有效目标时退回施法者）
- * - `area`：落在**地面点**（PLACE / dash 用技能给的落点，其余用目标位置）
+ * `skills.effect_id` = 这次释放时**在施法者身上**播的那一条，与技能动作同时开始
+ * （`duration = 0` 跟动作时长）。没有「攻击 / 技能 / 目标 / 区域」的分槽：不管技能
+ * 是什么动作、有没有目标、是不是突进，都只播这一条、只贴在施法者身上。
  *
- * **记录上不再有「类别」**（#1736）：原来 `skill_effects.category` 既是槽位归属又是
- * 工作台参考物的来源，库里长期只有一两条、且技能槽位大多为 0 —— 它退化成一个徽章，
- * 还逼着「想把地面圈临时挂到攻击槽」这类操作先改记录。现在归属只由技能行的那一列表达，
+ * #1656 的四个槽位（`effect_attack_id` / `effect_skill_id` / `effect_target_id` /
+ * `effect_area_id`）在 #1742 合并成这一列：库里那四列长期全 0，而「目标 / 区域」
+ * 两路把「往哪摆」的知识拆成了三份，运营实际只想表达「放技能时身上亮一下」。
+ *
+ * **记录上也没有「类别」**（#1736）：归属只由技能行（或 `statuses.effect_id`）表达，
  * 工作台参考物由运营在下拉里自选（不落库）。
  *
  * **状态身上那层持续光也引用这里**（#1685）：`statuses.effect_id` 指向同一条记录。状态侧
@@ -36,26 +36,8 @@
  * `tools/test-*.ts` 用 node 直跑引用它。加字段时别在这里 import 别的常量文件。
  */
 
-/** 技能的四个特效槽位（= `skills.effect_<slot>_id` 四列，顺序与表单一致） */
-export const SKILL_EFFECT_SLOT_VALUES = ["attack", "skill", "target", "area"] as const;
-
-export type SkillEffectSlot = (typeof SKILL_EFFECT_SLOT_VALUES)[number];
-
-/** 槽位中文名 */
-export const SKILL_EFFECT_SLOT_LABELS: Record<SkillEffectSlot, string> = {
-  attack: "攻击",
-  skill: "技能",
-  target: "目标",
-  area: "区域",
-};
-
-/** 槽位说明（管理端表单提示与接口文档共用） */
-export const SKILL_EFFECT_SLOT_HINTS: Record<SkillEffectSlot, string> = {
-  attack: "挂在施法者身上；工作台建议用「8 向攻击」当参考物对齐偏移",
-  skill: "挂在施法者身上；工作台建议用「8 向施法」当参考物对齐偏移",
-  target: "挂在目标身上；没有有效目标时退回施法者（参考物用「待机」）",
-  area: "落在地面点（突进 / 区域技能用技能给的落点，其余用目标位置）；参考物选「地面点」",
-};
+/** 技能的「动作伴随特效」列（#1742：四槽位合并后的唯一一列；0 = 不播特效） */
+export const SKILL_EFFECT_COLUMN = "effect_id";
 
 /** 播放形态：播一次 / 循环 / 播一遍停在尾帧 */
 export const SKILL_EFFECT_PLAY_MODE_VALUES = ["once", "loop", "hold_last"] as const;
@@ -110,14 +92,6 @@ export interface SkillEffectOffset {
   /** 垂直偏移（像素，上为正） */
   y: number;
 }
-
-/** 技能表的四个槽位列（顺序与 `SKILL_EFFECT_SLOT_VALUES` 一致） */
-export const SKILL_EFFECT_SLOTS: ReadonlyArray<{ slot: SkillEffectSlot; column: string }> = [
-  { slot: "attack", column: "effect_attack_id" },
-  { slot: "skill", column: "effect_skill_id" },
-  { slot: "target", column: "effect_target_id" },
-  { slot: "area", column: "effect_area_id" },
-];
 
 /** 全 0 的一组偏移（8 方向） */
 export function emptySkillEffectOffsets(): SkillEffectOffset[] {

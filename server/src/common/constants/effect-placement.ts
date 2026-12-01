@@ -2,7 +2,7 @@
  * 特效挂点（#1652）：技能「施法瞬间特效」与状态「身上持续特效」的偏移 / 缩放
  *
  * 客户端的两套特效原本只有**全局写死的挂点**（`configs/game-config.ts` 的
- * `skillEffect.selfOffset/targetOffset` 与 `statusEffect.offset`，全是 0 偏移、1 倍），
+ * `skillEffect.selfOffset` 与 `statusEffect.offset`，全是 0 偏移、1 倍），
  * 于是「这个盾要罩在胸口还是脚下」「这个大特效要缩到几成」只能改代码。
  *
  * 现在这两层各有一份行配置（`skills` / `statuses` 的 `effect_offset_x/y` + `effect_scale`），

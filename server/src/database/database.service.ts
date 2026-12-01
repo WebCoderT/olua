@@ -1348,12 +1348,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 客户端按它分发释放实现；默认 attack 与 #1166 之前所有单体技能的老行为一致。
         -- 放在 updated_at 之后：与存量库 ALTER TABLE ADD COLUMN 补出来的列序一致
         behavior            TEXT    NOT NULL DEFAULT 'attack',
-        -- 技能特效槽位（#1656）：四类各引用一条 skill_effects，0 = 未配。
-        -- 这是技能特效的**唯一**口径（#1680 起旧版单特效五列已下线，不再有回落）。
-        effect_attack_id    INTEGER NOT NULL DEFAULT 0,
-        effect_skill_id     INTEGER NOT NULL DEFAULT 0,
-        effect_target_id    INTEGER NOT NULL DEFAULT 0,
-        effect_area_id      INTEGER NOT NULL DEFAULT 0,
+        -- 动作伴随特效（#1742）：释放技能时在施法者身上播的那一条 skill_effects，0 = 不播。
+        -- #1656 的四槽位（攻击 / 技能 / 目标 / 区域）在这里合并成一列 —— 技能特效不再分
+        -- 「贴谁、落在哪」，资源与挂点全走记录自己的配置。
+        effect_id           INTEGER NOT NULL DEFAULT 0,
         -- 按等级的冷却与蓝耗（#1674 / #1684）：JSON 数组，下标 + 1 = 技能等级。
         -- #1684 起单值 cooldown / mp_cost 已下线（启动迁移把旧单值写成第 1 档再删列），
         -- 空数组 = 0（不限制冷却 / 不消耗法力）；越档取最后一档
@@ -1387,10 +1385,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect_id        INTEGER NOT NULL DEFAULT 0
       );
 
-      -- 技能特效库（#1656）：一条记录 = 一套图集 + 类别 + 8 方向偏移 + 缩放 + 播放形态。
-      -- 技能行按四个槽位（effect_attack_id 等）引用它，所以同一条特效可以被多个技能复用；
-      -- 类别决定「贴谁」（自己 / 目标 / 地面）与管理端预览用哪个参考物对齐
-      -- （攻击 = 8 向普攻，技能 = 8 向施法，目标 = 待机，区域 = 地面点）。
+      -- 技能特效库（#1656）：一条记录 = 一套图集 + 8 方向偏移 + 缩放 + 播放形态。
+      -- 技能行（effect_id）与状态行（statuses.effect_id）按 id 引用它，同一条特效可以被
+      -- 多处复用；「往哪摆」全在记录自己的偏移里（#1742 起技能侧只有一个「动作伴随特效」槽，
+      -- 永远贴施法者；#1736 起记录上没有类别，管理端参考物由运营自选）。
       -- **状态技能的身上持续特效也是引用这里的记录**（#1685 起 statuses.effect_id），
       -- 状态侧不再有第二套「资源路径 + 单组偏移」的配置。
       -- offsets 是 JSON（[{x,y} × 8]，下标同客户端 configs/animation.directions）；
@@ -1893,12 +1891,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // category=2 的行一直是自身状态。条件限定 behavior 还是默认值：
     // 运营在管理端显式改过的行为不会被启动回填覆盖。
     this.ensureColumn("skills", "behavior", "TEXT NOT NULL DEFAULT 'attack'");
-    // 技能特效槽位（#1656）：四类各引用一条 `skill_effects`，0 = 未配。
-    // 默认 0 = 存量行行为不变（存量旧 effect 由 #1656 的启动迁移搬过一次，那段随旧列一起下线）
-    this.ensureColumn("skills", "effect_attack_id", "INTEGER NOT NULL DEFAULT 0");
-    this.ensureColumn("skills", "effect_skill_id", "INTEGER NOT NULL DEFAULT 0");
-    this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
-    this.ensureColumn("skills", "effect_area_id", "INTEGER NOT NULL DEFAULT 0");
+    // 动作伴随特效（#1742）：四槽位合并成一列，0 = 只播动作。
+    // 默认 0 = 存量行行为不变；旧四列的值由 migrateSkillEffectSlotsToOne 清空后删列
+    this.ensureColumn("skills", "effect_id", "INTEGER NOT NULL DEFAULT 0");
     // 按等级的冷却与蓝耗（#1674 / #1684）：默认 '[]' = 不限制 / 不消耗。
     // 存量行由后面的 migrateSkillLevelTiers 把旧单值搬进第 1 档，不是靠默认值兜
     this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
@@ -2172,12 +2167,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.migrateLegacyMallPricing();
     // 冷却 / 蓝耗收口到「按等级」（#1684）：旧的单值 cooldown / mp_cost 搬进第 1 档后删列
     this.migrateSkillLevelTiers();
-    // 旧版单特效下线（#1680）：四槽位（#1656）成为技能特效的唯一口径。
+    // 旧版单特效下线（#1680）：技能特效只剩 `skill_effects` 一套记录口径。
     // 必须在 `migrateSkillEffectStatusSlotAway` 之前跑完 —— 那个迁移要读 `effect_status_id`
-    // 与四槽位，但不读这次要删的五列。
+    // 与 `effect_id`，但不读这次要删的五列。
     this.dropLegacySkillEffectColumns();
-    // 下线「状态」槽位（#1670）：把已经落进 effect_status_id 的存量行分流到 skill 槽位 / 状态特效
+    // 下线「状态」槽位（#1670）：把已经落进 effect_status_id 的存量行分流到状态特效
     this.migrateSkillEffectStatusSlotAway();
+    // 四槽位合并成「动作伴随特效」一列（#1742）：旧四列的值一律不搬，清空后删列
+    this.migrateSkillEffectSlotsToOne();
     // 状态身上特效收口到「关联一条 skill_effects 记录」（#1685）：旧五列折成记录后删列。
     // 必须在 `migrateSkillEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
     // 「状态」槽位记录回填到 `statuses.effect_id`，先搬旧值再补槽位不会互相盖掉
@@ -2340,19 +2337,20 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *
    * 理论上 #1656 的启动迁移已经把每个非空 `effect` 搬进槽位了（迁过的行 `effect_migrated = 1`）。
    * 但手工改库 / 从备份恢复的行可能漏掉 —— 这些行删列后会**彻底没有施法特效**。
-   * 这里不拦截（四槽位是唯一口径，运营去「技能特效」页补配即可），只把条数打进日志：
+   * 这里不拦截（伴随特效是唯一口径，运营去「技能特效」页补配即可），只把条数打进日志：
    * 静默丢配置比丢配置更糟。
+   *
+   * #1742 起判据是 `effect_id`（四槽位已合并），warn 文案也随之改成「伴随特效」。
    */
   private dropLegacySkillEffectColumns(): void {
     if (!this.hasColumn("skills", "effect")) return;
     const orphan = this.count(
       `SELECT COUNT(1) AS total FROM skills
-        WHERE effect <> '' AND effect_attack_id = 0 AND effect_skill_id = 0
-          AND effect_target_id = 0 AND effect_area_id = 0`,
+        WHERE effect <> '' AND effect_id = 0`,
     );
     if (orphan > 0) {
       this.logger.warn(
-        `旧版技能特效下线：${orphan} 条技能只有旧 effect、四个槽位全空，删列后这些技能没有施法特效（去「技能特效」页补配）`,
+        `旧版技能特效下线：${orphan} 条技能只有旧 effect、动作伴随特效为空，删列后这些技能没有施法特效（去「技能特效」页补配）`,
       );
     }
     for (const column of ["effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated"]) {
@@ -2615,10 +2613,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   /**
    * 删掉 `skill_effects.category`（#1736）
    *
-   * 归属改由技能行的四列表达（`effect_<slot>_id`），工作台参考物改成运营自选。
-   * 删之前先把行数打进日志：这是唯一一次能从启动日志确认「删字段带走了什么」的机会 ——
-   * 已经挂进槽位的记录不受影响（槽位列还在），但「只靠类别被找到、从没挂进任何技能」的
-   * 记录从此没有任何归属信息。
+   * 归属改由技能行 / 状态行的引用表达（#1742 起技能侧只有 `effect_id` 一列），
+   * 工作台参考物改成运营自选。删之前先把行数打进日志：这是唯一一次能从启动日志确认
+   * 「删字段带走了什么」的机会 —— 已经被引用的记录不受影响，但「只靠类别被找到、
+   * 从没挂进任何技能 / 状态」的记录从此没有任何归属信息。
    *
    * 幂等判据是**列是否存在**：新库建表就没有这一列，直接 no-op。
    */
@@ -2627,7 +2625,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     const total = this.count("SELECT COUNT(1) AS total FROM skill_effects");
     if (total > 0) {
       this.logger.warn(
-        `技能特效下线「类别」字段：${total} 条记录不再带类别（归属由技能槽位表达，工作台参考物改为自选）`,
+        `技能特效下线「类别」字段：${total} 条记录不再带类别（归属由技能 / 状态行的引用表达，工作台参考物改为自选）`,
       );
     }
     this.dropColumnIfExists("skill_effects", "category");
@@ -2673,8 +2671,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * - **状态型技能**（behavior=status / category=2）：清槽位。状态行没配特效的，
    *   把槽位那条记录直接关联过去（`statuses.effect_id`，#1685 起状态只存记录 id），
    *   保证「原来有光、迁移后变成没光」不会发生；
-   * - **其余技能**：搬到 `effect_skill_id`（空才搬）。两者都贴施法者、同时刻播，
-   *   只是语义从「状态」归位到「技能」。
+   * - **其余技能**：不清也不搬 —— #1742 起四槽位合并成一条「动作伴随特效」，用户口径是
+   *   **一律清空、人工重配**，所以这里不再往 `effect_skill_id` 回填（那一列随后被删）。
    *
    * 幂等判据是**列是否存在**：删列之后这段整体 no-op。
    *
@@ -2724,16 +2722,46 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
            )
       `);
     }
-    // 2) 其余技能：搬到「技能」槽位（已有 skill 槽位的让位给运营配的那个）
-    this.run(`
-      UPDATE skills SET effect_skill_id = effect_status_id
-       WHERE effect_status_id > 0 AND effect_skill_id = 0
-         AND NOT (behavior = 'status' OR category = '2')
-    `);
-    // 3) 清空并删列（列留着会让配置快照一直带一个没人读的旋钮）
+    // 2) 清空并删列（列留着会让配置快照一直带一个没人读的旋钮）。
+    // 非状态型技能的那条槽位值不再搬进任何地方（#1742：伴随特效四槽位合并、存量一律清空）
     this.run("UPDATE skills SET effect_status_id = 0 WHERE effect_status_id <> 0");
     this.dropColumnIfExists("skills", "effect_status_id");
-    this.logger.log("技能侧「状态」特效槽位已下线（#1670）：自身特效归 skill 槽位，状态特效只在 statuses.effect_id");
+    this.logger.log("技能侧「状态」特效槽位已下线（#1670）：状态特效只在 statuses.effect_id");
+  }
+
+  /**
+   * 四槽位合并成「动作伴随特效」（#1742）
+   *
+   * ## 为什么
+   *
+   * 用户口径：「技能管理中，将技能特效下的 4 个位置合并成 1 个，改名为动作伴随特效
+   * （释放动作时在自身表演）……其他参数全部走特效的配置」，并且明确**可以不选**——
+   * 不选就是「只播动作」。四个槽位（攻击 / 技能 / 目标 / 区域）里只有「贴施法者」
+   * 是真实用到的语义，其余两路把「往哪摆」拆成了第二份知识，运营在技能页只能看到
+   * 四个都空的下拉。
+   *
+   * ## 存量
+   *
+   * 用户选择：**全部清空、人工重配**。所以这里不搬运任何一条旧槽位值，只把它们归 0
+   * 后删列；删前列出「本次会丢配置」的技能条数，避免静默。
+   *
+   * 幂等判据是**列是否存在**：四列都删掉之后这段整体 no-op。
+   */
+  private migrateSkillEffectSlotsToOne(): void {
+    const legacy = ["effect_attack_id", "effect_skill_id", "effect_target_id", "effect_area_id"];
+    const present = legacy.filter((column) => this.hasColumn("skills", column));
+    if (!present.length) return;
+    const configured = this.count(
+      `SELECT COUNT(1) AS total FROM skills WHERE ${present.map((column) => `${column} <> 0`).join(" OR ")}`,
+    );
+    if (configured > 0) {
+      this.logger.warn(
+        `技能特效四槽位合并：${configured} 条技能配了的旧槽位按口径清空（人工重配「动作伴随特效」），涉及列 ${present.join(" / ")}`,
+      );
+    }
+    this.run("UPDATE skills SET effect_id = 0 WHERE effect_id <> 0");
+    for (const column of present) this.dropColumnIfExists("skills", column);
+    this.logger.log("技能特效四槽位已合并为「动作伴随特效」（#1742）：skills.effect_id，0 = 只播动作");
   }
 
   /**

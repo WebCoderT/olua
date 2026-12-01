@@ -31,17 +31,17 @@ import { SkillEffectRow } from "../../../database/rows";
 /**
  * 技能特效记录（#1656）
  *
- * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放。技能行按四个槽位引用它，
- * 同一条特效可以被多个技能复用（例：多个技能共用同一圈护盾光）。
+ * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放。技能行（`effect_id`）与状态行
+ * （`statuses.effect_id`）按 id 引用它，同一条特效可以被多处复用（例：多个技能共用同一圈护盾光）。
  *
  * ## 没有「类别」字段（#1736）
  *
  * 原来 `category` 既声明「这条特效属于哪个槽位」又决定工作台参考物。库里长期只有一两条、
- * 技能槽位大多为 0，它退化成一个徽章。现在：
+ * 技能侧引用大多为 0，它退化成一个徽章。现在：
  *
- * - **归属只由技能行的那一列表达**（`effect_attack_id` / `effect_skill_id` /
- *   `effect_target_id` / `effect_area_id`），同一记录可以被任意槽位引用；
- * - 贴谁由槽位列决定：`target` 贴目标、`area` 落地，其余贴施法者；
+ * - **归属只由引用它的那一行表达**（技能 `effect_id` / 状态 `effect_id`），
+ *   同一记录可以被任意技能 / 状态引用；
+ * - 技能侧只在**施法者身上**播（#1742 起四槽位合并成「动作伴随特效」，不再贴目标 / 落地面）；
  * - 挂点工作台的参考物由运营在下拉里自选（纯预览，不落库）。
  *
  * 状态身上那层持续光**引用的是同一张表的记录**（#1685，`statuses.effect_id`）：状态侧
@@ -73,7 +73,7 @@ export class SkillEffectOffsetDto {
 
 /** 管理端 / 客户端看到的一条特效记录 */
 export class SkillEffectDto {
-  @ApiProperty({ description: "自增 id（技能槽位引用它）" })
+  @ApiProperty({ description: "自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）" })
   id: number;
 
   @ApiProperty({ description: "显示名（技能页下拉与列表显示它）" })
@@ -118,7 +118,7 @@ export class SkillEffectDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  @ApiPropertyOptional({ description: "被多少个技能槽位引用（列表页用；详情 / 客户端配置里不带）" })
+  @ApiPropertyOptional({ description: "被多少个技能 / 状态引用（列表页用；详情 / 客户端配置里不带）" })
   refCount?: number;
 
   static from(row: SkillEffectRow, refCount?: number): SkillEffectDto {

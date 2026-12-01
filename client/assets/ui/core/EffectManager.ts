@@ -1,9 +1,9 @@
-import { isValid, Node, Vec2, Vec3 } from "cc";
+import { isValid, Node, Vec3 } from "cc";
 import { getDirectionIndex } from "../../configs/animation";
 import { skillEffect } from "../../configs/game-config";
 import { DIRECTION } from "../../types/animation";
 import type { Role } from "../../entities/Role";
-import type { SkillConfig, SkillEffectSlot, SkillEffectConfig, SkillEffectSlots } from "../../types/skill";
+import type { SkillConfig, SkillEffectConfig } from "../../types/skill";
 import AnimationHelper from "../helpers/AnimationHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
 import LayerManager from "./LayerManager";
@@ -22,26 +22,22 @@ export type SkillEffectActor = Pick<Role, "speedRate">;
  * 收窄到 `SkillData` 也能传（#372：怪物技能的配置来自数值表 + 快照，没有本地 release 实现，
  * 所以没有 `onClick`）；角色侧传完整 `SkillConfig` 仍然成立。
  */
-export type EffectPlayableConfig = Pick<SkillConfig, "action" | "effectSlots" | "behavior">;
-
-/** 「贴人物」的三个槽位（区域槽位单独处理：落点要等技能实现算完）。
- *  状态技能的持续特效不在这里 —— 那是 `statuses.effect`（#1670） */
-const HOST_SLOTS: SkillEffectSlot[] = ["attack", "skill", "target"];
-
-/** 零偏移（全局挂点缺省值 / 区域类不加挂点偏移，避免每次播放都 new） */
-const ZERO_OFFSET = new Vec2(0, 0);
-const ZERO_OFFSET_OBJ = { x: 0, y: 0 };
+export type EffectPlayableConfig = Pick<SkillConfig, "action" | "effect">;
 
 /**
  * 技能特效管理器（静态类）
  *
- * **只有一套口径**（#1680 收口）：技能行按四个槽位（#1656）引用「技能特效」页维护的记录 ——
- * 攻击 / 技能 / 目标 / 区域各一条，每条自带图集、8 方向偏移、播放形态（once / loop / hold_last）、
- * 持续时长、层级与缩放。客户端只负责照演；一条槽位都没配 = 这次施法不播特效。
+ * **只有一条口径**（#1742 收口）：技能行只引用一条「动作伴随特效」（`skills.effect_id`）——
+ * 释放时**在施法者身上**播，与技能动作同时开始。没有「攻击 / 技能 / 目标 / 区域」的分槽：
+ * 不管这次是什么动作、有没有目标、是不是突进，都只播这一条、只贴自己。
+ * 没配 = 只播动作，不播特效。
  *
- * #1652 的旧版单特效（`effect` / `effectIsOnSelf` + 行上的偏移与缩放）已整体下线：
- * 库里那五列删了，快照不再下发，客户端也不再有回落分支 —— 两套口径并存的代价是
- * 「管理端配了 A、游戏里播的是 B」，而槽位非空时旧值根本不会生效。
+ * 记录自带图集、动作分组、8 方向偏移、播放形态（once / loop / hold_last）、持续时长、
+ * 层级与缩放，客户端只负责照演。
+ *
+ * #1652 的旧版单特效（`effect` / `effectIsOnSelf` + 行上的偏移与缩放）已整体下线；
+ * #1656 起的四槽位也在 #1742 合并成这一条 —— 两套口径并存的代价是「管理端配了 A、
+ * 游戏里播的是 B」。
  *
  * 播放时长口径：`duration = 0` 表示「跟施法动作」—— 一拍动作的时长 = 1 / 动作速度倍率
  * （speedRate 是「每秒循环几次」，见 configs/role 的 defaultRoleSpeedRate），
@@ -49,91 +45,50 @@ const ZERO_OFFSET_OBJ = { x: 0, y: 0 };
  */
 export default class EffectManager {
   /**
-   * 播放一次施法特效（只认四槽位；没配就不播）
-   * @param config 技能配置（effectSlots 四槽位）
-   * @param caster 施法者节点
-   * @param target 本次技能的目标节点（群体 / 无目标技能为 null）
+   * 播放一次技能的动作伴随特效（没配就不播）
+   * @param config 技能配置（`effect` 那一条记录）
+   * @param caster 施法者节点（特效永远贴它）
    * @param role 释放时读取的角色数据（动作速度倍率的来源）
    * @param direction 施法时施法者面向的方向（决定取哪个方向的偏移；缺省向下 = 待机默认朝向）
    */
-  static play(config: EffectPlayableConfig, caster: Node, target: Node | null, role: SkillEffectActor, direction: DIRECTION = DIRECTION.DOWN) {
-    if (!isValid(caster)) return;
-    const slots = config.effectSlots;
-    if (!slots) return;
-    // 目标无效（无选中目标 / 目标已死亡）时退回施法者身上，避免特效出现在无效位置
-    const targetNode = target && isValid(target) ? target : null;
-    this.playSlots(slots, config, caster, targetNode, role, direction);
-  }
-
-  /**
-   * 在指定世界坐标播放这次施法的**落地表现**（区域槽位）
-   *
-   * 位置由技能实现决定的场景用它（位移技能的落点特效等，见 skills/warrior 的十步一杀）；
-   * 没配区域槽位就什么都不播。
-   * @param config 技能配置
-   * @param position 特效中心的世界坐标
-   * @param role 释放时读取的角色数据（动作速度倍率的来源）
-   * @param direction 施法时施法者面向的方向
-   */
-  static playAt(config: EffectPlayableConfig, position: Vec3, role: SkillEffectActor, direction: DIRECTION = DIRECTION.DOWN) {
-    const area = config.effectSlots?.area;
-    if (!area) return;
-    // 区域类落在「地面点」：不加全局挂点偏移（那是给「贴人物」用的），
-    // 位置完全由记录的 8 方向偏移微调
-    this.spawn(area, position, ZERO_OFFSET, role, config, direction);
-  }
-
-  //#region 槽位
-
-  /** 四个「贴人物」的槽位（区域槽位不在这里：落点由技能实现或目标位置决定） */
-  private static playSlots(
-    slots: SkillEffectSlots,
+  static play(
     config: EffectPlayableConfig,
     caster: Node,
-    targetNode: Node | null,
     role: SkillEffectActor,
-    direction: DIRECTION,
+    direction: DIRECTION = DIRECTION.DOWN,
   ) {
-    for (const slot of HOST_SLOTS) {
-      const record = slots[slot];
-      if (!record) continue;
-      // 目标槽位贴目标；没有有效目标时退回施法者身上（覆盖群体技能与无目标技能）
-      const onTarget = slot === "target" && !!targetNode;
-      const owner = onTarget ? targetNode! : caster;
-      this.spawn(record, owner.getWorldPosition(), onTarget ? skillEffect.targetOffset : skillEffect.selfOffset, role, config, direction);
-    }
-    // 区域槽位：突进类（dash）的落点由技能实现自己播（见 skills/warrior 的十步一杀 ——
-    // 落点要等鼠标方向算完、还要吸附到可行走格），这里代播只会播在施法起点。
-    // 其余技能（含目标类型 = 区域的群体技能）落在目标位置，无目标时落施法者脚下。
-    if (slots.area && config.behavior !== "dash") {
-      const anchor = targetNode ?? caster;
-      this.spawn(slots.area, anchor.getWorldPosition(), ZERO_OFFSET, role, config, direction);
-    }
+    if (!isValid(caster)) return;
+    const record = config.effect;
+    if (!record) return;
+    this.spawn(record, caster.getWorldPosition(), role, config, direction);
   }
 
   /**
    * 播一条特效记录
    * @param record 特效记录（图集 / 播放形态 / 8 方向偏移 / 层级 / 缩放）
-   * @param position 宿主（或落点）的世界坐标
-   * @param baseOffset 全局基准挂点偏移（`configs/effect` 的 skillEffect；区域类传 0）
+   * @param position 施法者的世界坐标
    * @param direction 取哪个方向的偏移（下标口径同 `configs/animation.directions`）
    */
   private static spawn(
     record: SkillEffectConfig,
     position: Vec3,
-    baseOffset: Vec2,
     role: SkillEffectActor,
     config: EffectPlayableConfig,
     direction: DIRECTION,
   ) {
     // 记录自带的 8 方向偏移（下标 = configs/animation.directions 的顺序）
-    const directional = record.offsets[getDirectionIndex(direction)] ?? ZERO_OFFSET_OBJ;
+    const directional = record.offsets[getDirectionIndex(direction)] ?? { x: 0, y: 0 };
     const name = `skill_effect_${this.effectName(record.resource)}`;
     const node = GameUiHelper.createSkillEffect(name);
     // 地面圈必须压在脚下：under 走「人物下方」那层（在角色层之前绘制）
     if (record.layer === "under") LayerManager.addToEffectUnderLayer(node);
     else LayerManager.addToEffectLayer(node);
-    node.setWorldPosition(position.x + baseOffset.x + directional.x, position.y + baseOffset.y + directional.y, position.z);
+    // 全局挂点基准（configs/effect 的 skillEffect）+ 记录自己的方向偏移
+    node.setWorldPosition(
+      position.x + skillEffect.selfOffset.x + directional.x,
+      position.y + skillEffect.selfOffset.y + directional.y,
+      position.z,
+    );
     node.setScale(record.scale, record.scale, 1);
     // 存在时长：配了按配的，没配 = 一拍动作（= 旧版单特效的时长，行为与 #1652 一致）
     const actionSeconds = this.actionDuration(role, config);
@@ -150,8 +105,6 @@ export default class EffectManager {
       AnimationHelper.playFramesWithMode(name, node, frames, record.playMode, clipSeconds, lifeSeconds);
     });
   }
-
-  //#endregion
 
   /** 技能动作动画的总时长（秒）：与 AnimationHelper 的片段切割同一口径（速度倍率 = 每秒循环数） */
   private static actionDuration(role: SkillEffectActor, config: EffectPlayableConfig) {

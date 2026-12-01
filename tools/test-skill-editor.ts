@@ -10,7 +10,8 @@
  *    玩家花技能点升到「状态表允许的等级」之后再点就是 20036「已到顶」。
  * 2. **旧版单特效整体下线**：`skills` 的六列、DTO 五个字段、客户端的回落分支，
  *    任何一处漏删都会让「管理端看不见、库里还留着、客户端还在播」重新出现。
- * 3. **四槽位仍是唯一口径**：别把下线做成「把整块特效区删了」—— 那是另一个方向的错。
+ * 3. **伴随特效仍是唯一口径**：别把下线做成「把整块特效区删了」—— 那是另一个方向的错。
+ *    #1742 起四个槽位合并成一个「动作伴随特效」（`skills.effect_id`），客户端也只有一条播放路径。
  * 4. **释放限制只有三项，特殊效果按需勾选**（#1691）：击退 / 拉人 / 暴击 / 破防 / 连击
  *    不许再混回「释放限制」块；状态技能整段不渲染且七项提交为 0
  *    （技能只负责释放，属性在状态页配）。
@@ -92,10 +93,12 @@ check(
 
 check(!/form\.effectOnSelf/.test(skillsPage), "编辑页不再有「特效播在自己身上」的旧勾选（#1652 的 effect_on_self）");
 check(!/set\("effectOnSelf"/.test(skillsPage), "表单里也没有 effectOnSelf 的 setter");
-check(!/form\.effect\b/.test(skillsPage), "编辑页不再有旧版单特效选择器（form.effect）");
+check(!/form\.effect\b/.test(skillsPage), "编辑页不再有旧版单特效选择器（form.effect；form.effectId 是新字段，不在此列）");
 check(!/SkillEffectPlacement/.test(skillsPage), "SkillEffectPlacement（#1652 的挂点工作台）已整体删除");
 check(!/旧版特效（兼容存量/.test(skillsPage), "「旧版特效」折叠区不再存在（那是给迁移漏了时对照的，列已删）");
-check(/SkillEffectSlots/.test(skillsPage), "四槽位组件仍在 —— 下线旧版不等于把整块特效区删掉");
+check(/SkillEffectField/.test(skillsPage), "「动作伴随特效」下拉仍在 —— 下线旧版不等于把整块特效区删掉");
+check(!/SLOT_FORM_KEYS/.test(skillsPage), "四个槽位的表单映射已删（#1742 合并成一列）");
+check(!/skillEffectSlotValue/.test(read("server/src/modules/game-config/game-config.service.ts")), "服务端不再有按槽位取值的校验（只查记录存在）");
 
 //#endregion
 
@@ -107,14 +110,12 @@ check(!/playLegacy/.test(effectManager), "EffectManager 不再有 playLegacy（�
 check(!/legacyScaleOf/.test(effectManager), "也没有旧版缩放的兜底函数");
 
 const playBody = methodBody(effectManager, "static play(");
-check(/if \(!slots\) return;/.test(playBody), "play：一条槽位都没配就直接返回（不回落旧 effect）");
-check(!/config\.effect\b/.test(playBody), "play：不再读 config.effect");
+check(/const record = config\.effect;/.test(playBody), "play：只读一条伴随特效（config.effect）");
+check(/if \(!record\) return;/.test(playBody), "play：没配就直接返回（只播动作，不回落任何旧字段）");
+check(/caster\.getWorldPosition\(\)/.test(playBody), "play：永远贴在施法者身上（不再按目标 / 落点换宿主）");
 
-const playAtBody = methodBody(effectManager, "static playAt(");
-check(
-  /const area = config\.effectSlots\?\.area;/.test(playAtBody) && /if \(!area\) return;/.test(playAtBody),
-  "playAt：没有区域槽位就直接返回（不回落旧 effect）",
-);
+check(!/static playAt\(/.test(effectManager), "playAt 整条下线（#1742：突进不再单播落点特效）");
+check(!/HOST_SLOTS/.test(effectManager), "HOST_SLOTS（攻击 / 技能 / 目标三槽）已删");
 
 const skillType = read("client/assets/types/skill.ts");
 check(!/effectIsOnSelf\??: boolean/.test(skillType), "SkillConfig 不再声明 effectIsOnSelf");
