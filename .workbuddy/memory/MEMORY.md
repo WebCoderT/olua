@@ -64,6 +64,8 @@
 ## 素材 / 部署 / admin（全量 → `skills/olua-deploy`、`skills/olua-admin-ui`）
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs`；border/bg 的 key 就是资源名；装备素材按部位分树。`resources` 目录存在 ≠ 素材在位（#1658）：守卫看四棵素材树。
 - **`client/assets/resources` 2026-12-01 起全量入库**（450 素材 122.6M + 578 个 `.meta` 6.36M，`.DS_Store` 仍忽略）；`.meta` 必随素材提交保 Cocos UUID。双远端 Gitee 个人版单仓 1GB 硬限：按文件增删改没问题，别整包替换（旧 blob 留历史），近上限时先 `git count-objects -vH` 量再决定清历史 / 迁 LFS（GitHub only）/ 拆仓。
+- **「全量入库」其实漏了 312 个文件**（2026-12-01 晚查实）：`.git/info/exclude` 里有 `client/assets/resources`（还重复三次，本机私有、不进库），它让整棵素材树对 git 隐形 → `soul/` 148、`title/` 136、`ui/hud/`（摇杆）、`ui/login/`（背景按钮）从未被 tracked。用户口径「client 下的 resources 与远程完全一致」= **删本地**，已按此执行：本地 = 远程 = 1029 个文件，`info/exclude` 那三行已删。**代价：客户端现在缺登录界面 / HUD 摇杆 / 称号 / 战魂素材**；312 个文件备份在 `~/olua-resources-extra-20261201.tar.gz`（105M，解压到 `client/assets/resources` 即还原）。
+- `image-manifest.json` / `audio-manifest.json` 是 `make image-manifest` 的生成产物、不入库；dev 选择器现扫目录，删掉不影响开发。
 - **素材目录改名 = 三处同批**（#1702）：管理端 `rootDir` + 库里存量的完整路径（启动迁移按前缀收平，漏了 = 客户端静默空白）+ 文档/夹具；`audit-resource-refs` 第 5 层扫 `admin/src` 的 `rootDir="..."` 核对磁盘（只扫 rootDir，placeholder 是示例不扫）。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板在服务器渲染。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器 `select-none`；`Field` 是 `<label>`，放按钮要 `preventDefault`。
