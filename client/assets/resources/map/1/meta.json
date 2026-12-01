@@ -1,0 +1,19 @@
+{
+ "id": "1",
+ "label": "泡点、擂台",
+ "source": "【真彩地图】DT2102-泡点、擂台",
+ "map": "真彩418.map",
+ "cells": [
+  39,
+  42
+ ],
+ "cellFormat": 12,
+ "pixel": [
+  1872,
+  1344
+ ],
+ "rule": "B",
+ "thumbScore": 0.809,
+ "objects": 0,
+ "pages": 1
+}

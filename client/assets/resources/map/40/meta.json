@@ -1,0 +1,19 @@
+{
+ "id": "40",
+ "label": "DT2141",
+ "source": "【真彩地图】DT2141",
+ "map": "真彩地砖451.map",
+ "cells": [
+  138,
+  138
+ ],
+ "cellFormat": 14,
+ "pixel": [
+  6624,
+  4416
+ ],
+ "rule": "A",
+ "thumbScore": 0.843,
+ "objects": 145,
+ "pages": 12
+}
