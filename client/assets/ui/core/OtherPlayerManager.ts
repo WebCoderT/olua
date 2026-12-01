@@ -387,7 +387,8 @@ export default class OtherPlayerManager {
       direction = getDirectionByVector(new Vec2(to.x - from.x, to.y - from.y));
     }
     view.appearance.playRemoteAction(config.action, direction);
-    if (config.effect) EffectManager.play(config, view.node, target && isValid(target) ? target : null, { speedRate: defaultRoleSpeedRate });
+    // 特效：五槽位（#1656）按同一朝向取偏移；没有槽位时回落旧版单特效
+    EffectManager.play(config, view.node, target && isValid(target) ? target : null, { speedRate: defaultRoleSpeedRate }, direction);
   }
 
   private static create(entry: PlayerEntry, t: number): OtherPlayerView {

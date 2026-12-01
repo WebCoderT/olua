@@ -1821,6 +1821,50 @@ export interface SkillRow {
   effect_offset_y: number;
   /** 施法瞬间特效的等比缩放（1 = 原始尺寸；#1652） */
   effect_scale: number;
+  /** 状态槽位引用的特效记录 id（`skill_effects.id`；0 = 未配；#1656） */
+  effect_status_id: number;
+  /** 攻击槽位引用的特效记录 id（0 = 未配；#1656） */
+  effect_attack_id: number;
+  /** 技能槽位引用的特效记录 id（0 = 未配；#1656） */
+  effect_skill_id: number;
+  /** 目标槽位引用的特效记录 id（0 = 未配；#1656） */
+  effect_target_id: number;
+  /** 区域槽位引用的特效记录 id（0 = 未配；#1656） */
+  effect_area_id: number;
+  /** 旧 `effect` 是否已迁到槽位（1 = 迁过；#1656 幂等键，运营清空槽位后重启不会长回来） */
+  effect_migrated: number;
+  updated_at: number;
+}
+
+/**
+ * 技能特效记录（#1656）：`skill_effects` 表的一行
+ *
+ * 一条记录 = 一套特效图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能行按五个槽位引用它，
+ * 所以同一条特效可被多个技能复用。`offsets` 是 JSON（`[{x,y} × 8]`，下标同
+ * `client/assets/configs/animation.directions`）；全 0 存 `[]`，读侧用
+ * `parseSkillEffectOffsets` 补定长。
+ */
+export interface SkillEffectRow {
+  /** 自增主键（技能槽位引用它；客户端不查表，配置快照里展开成完整对象） */
+  id: number;
+  /** 显示名（运营填；列表与技能页下拉显示它） */
+  name: string;
+  /** 图集路径（resources 相对路径，不含扩展名；管理端只从 effect/skill 选） */
+  resource: string;
+  /** 类别：status | attack | skill | target | area（决定宿主与预览参考物） */
+  category: string;
+  /** 播放形态：once | loop | hold_last */
+  play_mode: string;
+  /** 持续时长（秒；0 = 跟施法动作时长） */
+  duration: number;
+  /** 层级：over（人物上方）| under（人物下方） */
+  layer: string;
+  /** 8 方向偏移 JSON（`[{x,y} × 8]`，全 0 存 `[]`） */
+  offsets: string;
+  /** 等比缩放（1 = 原始尺寸） */
+  scale: number;
+  /** 备注 */
+  note: string;
   updated_at: number;
 }
 

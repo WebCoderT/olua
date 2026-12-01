@@ -26,7 +26,9 @@ import {
 } from "../../../common/constants/game-config";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
 import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
+import { SKILL_EFFECT_CATEGORY_VALUES } from "../../../common/constants/skill-effect";
 import { SkillRow } from "../../../database/rows";
+import { SkillEffectDto } from "./skill-effect.dto";
 
 /**
  * 技能配置（#367）
@@ -99,6 +101,41 @@ export class SkillDto {
 
   @ApiProperty({ description: "技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）" })
   effectScale: number;
+
+  @ApiPropertyOptional({
+    description: "状态槽位引用的特效记录（null = 未配；#1656）",
+    type: () => SkillEffectDto,
+    nullable: true,
+  })
+  effectStatus: SkillEffectDto | null;
+
+  @ApiPropertyOptional({
+    description: "攻击槽位引用的特效记录（null = 未配；#1656）",
+    type: () => SkillEffectDto,
+    nullable: true,
+  })
+  effectAttack: SkillEffectDto | null;
+
+  @ApiPropertyOptional({
+    description: "技能槽位引用的特效记录（null = 未配；#1656）",
+    type: () => SkillEffectDto,
+    nullable: true,
+  })
+  effectSkill: SkillEffectDto | null;
+
+  @ApiPropertyOptional({
+    description: "目标槽位引用的特效记录（null = 未配；#1656）",
+    type: () => SkillEffectDto,
+    nullable: true,
+  })
+  effectTarget: SkillEffectDto | null;
+
+  @ApiPropertyOptional({
+    description: "区域槽位引用的特效记录（null = 未配；#1656）",
+    type: () => SkillEffectDto,
+    nullable: true,
+  })
+  effectArea: SkillEffectDto | null;
 
   @ApiProperty({ description: "冷却（秒）" })
   cooldown: number;
@@ -189,7 +226,7 @@ export class SkillDto {
   @ApiProperty({ description: "最近更新时间（毫秒）" })
   updatedAt: number;
 
-  static from(row: SkillRow): SkillDto {
+  static from(row: SkillRow, effectsById?: Map<number, SkillEffectDto>): SkillDto {
     const dto = new SkillDto();
     dto.id = row.id;
     dto.owner = row.owner;
@@ -205,6 +242,14 @@ export class SkillDto {
     dto.effectOffsetX = row.effect_offset_x;
     dto.effectOffsetY = row.effect_offset_y;
     dto.effectScale = row.effect_scale;
+    // 技能特效槽位（#1656）：id 展开成完整记录，客户端拿到就能播（不用再查一遍）。
+    // 记录被删 / 没配 → null；客户端在五槽位全空时回落旧 effect（#1652 的兜底）
+    const effectOf = (id: number): SkillEffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
+    dto.effectStatus = effectOf(row.effect_status_id);
+    dto.effectAttack = effectOf(row.effect_attack_id);
+    dto.effectSkill = effectOf(row.effect_skill_id);
+    dto.effectTarget = effectOf(row.effect_target_id);
+    dto.effectArea = effectOf(row.effect_area_id);
     dto.cooldown = row.cooldown;
     dto.mpCost = row.mp_cost;
     dto.distance = row.distance;
@@ -335,6 +380,39 @@ export class UpdateSkillDto {
   @Min(EFFECT_PLACEMENT_LIMITS.scaleMin, { message: `effectScale 不能小于 ${EFFECT_PLACEMENT_LIMITS.scaleMin}` })
   @Max(EFFECT_PLACEMENT_LIMITS.scaleMax, { message: `effectScale 不能大于 ${EFFECT_PLACEMENT_LIMITS.scaleMax}` })
   effectScale?: number;
+
+  @ApiPropertyOptional({
+    description: `状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 ${SKILL_EFFECT_CATEGORY_VALUES[0]}`,
+    minimum: 0,
+  })
+  @IsOptional()
+  @IsInt({ message: "effectStatusId 必须是整数" })
+  @Min(0, { message: "effectStatusId 不能小于 0" })
+  effectStatusId?: number;
+
+  @ApiPropertyOptional({ description: "攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "effectAttackId 必须是整数" })
+  @Min(0, { message: "effectAttackId 不能小于 0" })
+  effectAttackId?: number;
+
+  @ApiPropertyOptional({ description: "技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "effectSkillId 必须是整数" })
+  @Min(0, { message: "effectSkillId 不能小于 0" })
+  effectSkillId?: number;
+
+  @ApiPropertyOptional({ description: "目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "effectTargetId 必须是整数" })
+  @Min(0, { message: "effectTargetId 不能小于 0" })
+  effectTargetId?: number;
+
+  @ApiPropertyOptional({ description: "区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "effectAreaId 必须是整数" })
+  @Min(0, { message: "effectAreaId 不能小于 0" })
+  effectAreaId?: number;
 
   @ApiPropertyOptional({ description: "冷却（秒，0 = 不限制）", minimum: 0, maximum: 3600 })
   @IsOptional()

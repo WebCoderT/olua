@@ -28,6 +28,7 @@ import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-ar
 import { SkillRepository, SkillListOptions } from "../../database/repositories/skill.repository";
 import { MonsterSkillRepository } from "../../database/repositories/monster-skill.repository";
 import { StatusRepository, StatusListOptions } from "../../database/repositories/status.repository";
+import { SkillEffectRepository, SkillEffectListOptions } from "../../database/repositories/skill-effect.repository";
 import { NpcRepository, NpcListOptions } from "../../database/repositories/npc.repository";
 import { MapNpcRepository } from "../../database/repositories/map-npc.repository";
 import { QuestRepository, QuestListOptions } from "../../database/repositories/quest.repository";
@@ -41,6 +42,13 @@ import { SoulRepository, SoulListOptions } from "../../database/repositories/sou
 import { TitleRepository, TitleListOptions } from "../../database/repositories/title.repository";
 import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { roundEffectPlacement } from "../../common/constants/effect-placement";
+import {
+  SKILL_EFFECT_CATEGORY_LABELS,
+  SkillEffectCategory,
+  serializeSkillEffectOffsets,
+  skillEffectDefaultLayer,
+  skillEffectResourceProblem,
+} from "../../common/constants/skill-effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
@@ -62,6 +70,7 @@ import {
   AchievementRow,
   RankRow,
   SkillRow,
+  SkillEffectRow,
   SoulRow,
   StatusRow,
   TeleportRow,
@@ -156,6 +165,13 @@ import {
   UpdateAchievementDto,
 } from "./dto/achievement.dto";
 import { CreateSkillDto, parseDamageCoefficients, SkillDto, SkillQueryDto, UpdateSkillDto } from "./dto/skill.dto";
+import {
+  CreateSkillEffectDto,
+  SkillEffectDeletedDto,
+  SkillEffectDto,
+  SkillEffectQueryDto,
+  UpdateSkillEffectDto,
+} from "./dto/skill-effect.dto";
 import { MonsterSkillDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skill.dto";
 import {
   serializeCombat,
@@ -247,6 +263,8 @@ export class GameConfigService {
     private readonly fashionsRepo: FashionRepository,
     private readonly skillsRepo: SkillRepository,
     private readonly statusesRepo: StatusRepository,
+    /** 技能特效库（#1656）：技能槽位引用它，删除前要查引用 */
+    private readonly skillEffectsRepo: SkillEffectRepository,
     private readonly monsterSkillsRepo: MonsterSkillRepository,
     private readonly questsRepo: QuestRepository,
     private readonly questProgressRepo: QuestProgressRepository,
@@ -2000,7 +2018,10 @@ export class GameConfigService {
     };
     const rows = this.skillsRepo.list(options);
     const total = this.skillsRepo.count(options);
-    return { list: rows.map(SkillDto.from), total, page: options.page, size: options.size };
+    // 槽位展开（#1656）：一次读全表建 Map，避免每条技能五次点查。
+    // 客户端拿到的是**完整记录**（含 8 方向偏移），所以配置快照里技能自带特效定义
+    const effectsById = this.skillEffectsMap();
+    return { list: rows.map((row) => SkillDto.from(row, effectsById)), total, page: options.page, size: options.size };
   }
 
   updateSkill(id: string, dto: UpdateSkillDto): SkillDto {
@@ -2018,6 +2039,13 @@ export class GameConfigService {
     if (dto.effectOffsetX !== undefined) next.effect_offset_x = roundEffectPlacement(dto.effectOffsetX);
     if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
     if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
+    // 技能特效槽位（#1656）：0 = 取消配置；非 0 时记录必须存在且类别与槽位一致
+    // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）
+    if (dto.effectStatusId !== undefined) next.effect_status_id = this.skillEffectSlotValue("status", dto.effectStatusId);
+    if (dto.effectAttackId !== undefined) next.effect_attack_id = this.skillEffectSlotValue("attack", dto.effectAttackId);
+    if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue("skill", dto.effectSkillId);
+    if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue("target", dto.effectTargetId);
+    if (dto.effectAreaId !== undefined) next.effect_area_id = this.skillEffectSlotValue("area", dto.effectAreaId);
     if (dto.cooldown !== undefined) next.cooldown = dto.cooldown;
     if (dto.mpCost !== undefined) next.mp_cost = dto.mpCost;
     if (dto.distance !== undefined) next.distance = dto.distance;
@@ -2059,7 +2087,7 @@ export class GameConfigService {
     next.updated_at = Date.now();
     this.skillsRepo.update(next);
     this.touchRuntime();
-    return SkillDto.from(this.requireSkill(id));
+    return SkillDto.from(this.requireSkill(id), this.skillEffectsMap());
   }
 
   /**
@@ -2095,6 +2123,14 @@ export class GameConfigService {
       effect_offset_x: roundEffectPlacement(dto.effectOffsetX ?? 0),
       effect_offset_y: roundEffectPlacement(dto.effectOffsetY ?? 0),
       effect_scale: roundEffectPlacement(dto.effectScale ?? 1),
+      // 技能特效槽位（#1656）：新建时可直接带；0 = 未配。类别不匹配当场拒
+      effect_status_id: this.skillEffectSlotValue("status", dto.effectStatusId ?? 0),
+      effect_attack_id: this.skillEffectSlotValue("attack", dto.effectAttackId ?? 0),
+      effect_skill_id: this.skillEffectSlotValue("skill", dto.effectSkillId ?? 0),
+      effect_target_id: this.skillEffectSlotValue("target", dto.effectTargetId ?? 0),
+      effect_area_id: this.skillEffectSlotValue("area", dto.effectAreaId ?? 0),
+      // 新行没有旧 effect 要迁，直接打标记（迁移只扫存量行）
+      effect_migrated: 1,
       cooldown: dto.cooldown ?? 0,
       mp_cost: dto.mpCost ?? 0,
       distance: dto.distance ?? 0,
@@ -2126,7 +2162,7 @@ export class GameConfigService {
     this.assertSkillConsistency(row);
     this.skillsRepo.insert(row);
     this.touchRuntime();
-    return SkillDto.from(this.requireSkill(dto.id));
+    return SkillDto.from(this.requireSkill(dto.id), this.skillEffectsMap());
   }
 
   /**
@@ -2149,6 +2185,124 @@ export class GameConfigService {
     this.skillsRepo.remove(id);
     this.touchRuntime();
     return { deleted: true };
+  }
+
+  // —— 技能特效库（#1656：独立记录，技能按五个槽位引用）——
+
+  listSkillEffects(query: SkillEffectQueryDto): PageResult<SkillEffectDto> {
+    const options: SkillEffectListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      category: query.category,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.skillEffectsRepo.list(options);
+    const total = this.skillEffectsRepo.count(options);
+    return {
+      // 引用数是列表上的「被几个技能用着」：删除前运营先能看到它是不是公共特效
+      list: rows.map((row) => SkillEffectDto.from(row, this.skillEffectsRepo.countReferences(row.id))),
+      total,
+      page: options.page,
+      size: options.size,
+    };
+  }
+
+  createSkillEffect(dto: CreateSkillEffectDto): SkillEffectDto {
+    const problem = skillEffectResourceProblem(dto.resource);
+    if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
+    const category = dto.category as SkillEffectCategory;
+    const id = this.skillEffectsRepo.insert({
+      name: dto.name.trim() || "未命名特效",
+      resource: dto.resource.trim(),
+      category,
+      play_mode: dto.playMode ?? "once",
+      duration: roundEffectPlacement(dto.duration ?? 0),
+      // 区域类默认压人物下方（地面圈盖住脚是可见的错），其余在上方
+      layer: dto.layer ?? skillEffectDefaultLayer(category),
+      offsets: serializeSkillEffectOffsets(dto.offsets),
+      scale: roundEffectPlacement(dto.scale ?? 1),
+      note: dto.note ?? "",
+      updated_at: Date.now(),
+    });
+    return SkillEffectDto.from(this.requireSkillEffect(id), 0);
+  }
+
+  updateSkillEffect(id: number, dto: UpdateSkillEffectDto): SkillEffectDto {
+    const existing = this.requireSkillEffect(id);
+    const next: SkillEffectRow = { ...existing };
+    if (dto.resource !== undefined) {
+      const problem = skillEffectResourceProblem(dto.resource);
+      if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
+      next.resource = dto.resource.trim();
+    }
+    if (dto.name !== undefined) next.name = dto.name.trim() || existing.name;
+    if (dto.category !== undefined) next.category = dto.category;
+    if (dto.playMode !== undefined) next.play_mode = dto.playMode;
+    if (dto.duration !== undefined) next.duration = roundEffectPlacement(dto.duration);
+    if (dto.layer !== undefined) next.layer = dto.layer;
+    if (dto.offsets !== undefined) next.offsets = serializeSkillEffectOffsets(dto.offsets);
+    if (dto.scale !== undefined) next.scale = roundEffectPlacement(dto.scale);
+    if (dto.note !== undefined) next.note = dto.note;
+    next.updated_at = Date.now();
+    this.skillEffectsRepo.update(next);
+    return SkillEffectDto.from(this.requireSkillEffect(id), this.skillEffectsRepo.countReferences(id));
+  }
+
+  /**
+   * 删除一条特效记录
+   *
+   * **仍被技能引用时拒删**，并把引用的技能列出来：直接删会让技能的槽位指向一个不存在的
+   * id，客户端表现为「这个技能的特效突然没了」，且没有任何报错 —— 与 NPC / 地图的
+   * 「被引用中拒删」同一纪律。
+   */
+  deleteSkillEffect(id: number): SkillEffectDeletedDto {
+    this.requireSkillEffect(id);
+    const refs = this.skillEffectsRepo.referencingSkills(id);
+    if (refs.length > 0) {
+      const names = refs.map((row) => `${row.id}${row.label ? ` ${row.label}` : ""}`).join("、");
+      // 409（不是 400）：与 MONSTER_IN_USE / MAP_IN_USE 同一口径 —— 请求本身没错，
+      // 是「这东西还在被用」。前端据此能把它和「填错了」区分开
+      throw BizException.conflict(
+        BizCode.SKILL_EFFECT_IN_USE,
+        `特效 #${id} 仍被 ${refs.length} 个技能引用（${names}），先取消引用再删`,
+      );
+    }
+    this.skillEffectsRepo.remove(id);
+    return { id, deleted: true };
+  }
+
+  /**
+   * 槽位引用的校验：0 = 取消配置；非 0 时记录必须存在，且类别与槽位一致
+   *
+   * 类别不匹配必须挡住：把「目标」类配进「区域」槽位不会让任何地方报错，但客户端会按
+   * 地面点去摆一套本该贴人身上的特效 —— 运营只会看到「它怎么跑到地上了」。
+   */
+  private skillEffectSlotValue(category: SkillEffectCategory, id: number): number {
+    if (!id) return 0;
+    const row = this.skillEffectsRepo.findById(id);
+    if (!row) throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${id} 不存在`);
+    if (row.category !== category) {
+      const actual = SKILL_EFFECT_CATEGORY_LABELS[row.category as SkillEffectCategory] ?? row.category;
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `技能特效 #${id}「${row.name}」属于「${actual}」类，不能放进「${SKILL_EFFECT_CATEGORY_LABELS[category]}」槽位`,
+      );
+    }
+    return id;
+  }
+
+  /** 技能槽位展开用：一次读全表（列表 / 快照都走它，避免 N+1） */
+  private skillEffectsMap(): Map<number, SkillEffectDto> {
+    return new Map(this.skillEffectsRepo.listAll().map((row) => [row.id, SkillEffectDto.from(row)]));
+  }
+
+  /** 技能特效记录（不存在 → 404；可增删的表，两个人同时编辑会撞到） */
+  private requireSkillEffect(id: number): SkillEffectRow {
+    const row = this.skillEffectsRepo.findById(id);
+    if (!row) throw BizException.notFound(BizCode.SKILL_EFFECT_NOT_FOUND, `技能特效 #${id} 不存在`);
+    return row;
   }
 
   // —— 怪物技能挂载（#372：整份替换，与每怪掉落表同形态）——

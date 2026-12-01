@@ -10,9 +10,10 @@ import {
   SKILL_OWNER_OPTIONS,
   SKILL_TARGET_TYPE_LABELS,
   skillsApi,
+  skillEffectsApi,
   statusesApi,
 } from "../api";
-import type { CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
+import type { CreateSkill, DamageCoefficient, PageResult, Skill, SkillEffect, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
 import { EffectPlacementWorkbench, describePlacement, type EffectPlacementValue } from "../components/EffectPlacementWorkbench";
 import { IconField } from "../components/ImagePicker";
@@ -24,6 +25,12 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableCl
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
+import {
+  SKILL_EFFECT_CATEGORY_HINTS,
+  SKILL_EFFECT_CATEGORY_LABELS,
+  SKILL_EFFECT_CATEGORY_VALUES,
+  type SkillEffectCategory,
+} from "../../../server/src/common/constants/skill-effect";
 
 /**
  * 伤害系数的收益基数（**与服务端 `DAMAGE_BASE_TYPES` 同集合**：
@@ -64,6 +71,17 @@ interface SkillForm {
   effectOffsetX: string;
   effectOffsetY: string;
   effectScale: string;
+  /**
+   * 技能特效槽位（#1656）：五类各引用一条 `skill_effects` 的 id（字符串 "0" = 未配）
+   *
+   * 旧 `effect` 那三列仍在表单里（提交时原样带回），但页面只在「旧版特效」折叠区暴露 ——
+   * 存量由启动迁移搬进槽位，新配置一律走这五个下拉。
+   */
+  effectStatusId: string;
+  effectAttackId: string;
+  effectSkillId: string;
+  effectTargetId: string;
+  effectAreaId: string;
   cooldown: string;
   mpCost: string;
   distance: string;
@@ -106,6 +124,12 @@ function toForm(item: Skill): SkillForm {
     effectOffsetX: String(item.effectOffsetX ?? 0),
     effectOffsetY: String(item.effectOffsetY ?? 0),
     effectScale: String(item.effectScale ?? 1),
+    // 槽位（#1656）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
+    effectStatusId: String(item.effectStatus?.id ?? 0),
+    effectAttackId: String(item.effectAttack?.id ?? 0),
+    effectSkillId: String(item.effectSkill?.id ?? 0),
+    effectTargetId: String(item.effectTarget?.id ?? 0),
+    effectAreaId: String(item.effectArea?.id ?? 0),
     cooldown: String(item.cooldown),
     mpCost: String(item.mpCost),
     distance: String(item.distance),
@@ -148,6 +172,108 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 校验分工：跨字段约束（状态型技能必须有状态、主动技能至少一条倍率）在这里做**即时提示**，
  * 权威在服务端（`assertSkillConsistency`：40000）。`owner` / `id` 是行身份，不可改。
  */
+/** 技能特效的五个槽位（#1656）：类别就是槽位，键名 = `skills.effect_<类别>_id` */
+type SkillEffectSlotKey = SkillEffectCategory;
+
+/** 表单字段名（槽位 → SkillForm 的键） */
+const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectStatusId" | "effectAttackId" | "effectSkillId" | "effectTargetId" | "effectAreaId"> = {
+  status: "effectStatusId",
+  attack: "effectAttackId",
+  skill: "effectSkillId",
+  target: "effectTargetId",
+  area: "effectAreaId",
+};
+
+/** 拉一次特效库（两个弹窗共用；页面级缓存，弹窗每次打开不重复打接口） */
+let skillEffectCache: SkillEffect[] | null = null;
+let skillEffectTask: Promise<SkillEffect[]> | null = null;
+
+function loadSkillEffects(): Promise<SkillEffect[]> {
+  if (skillEffectCache) return Promise.resolve(skillEffectCache);
+  if (skillEffectTask) return skillEffectTask;
+  skillEffectTask = skillEffectsApi
+    .list({ page: 1, size: 100, sort: "updatedAt", order: "desc" })
+    .then((result) => {
+      skillEffectCache = result.list;
+      skillEffectTask = null;
+      return result.list;
+    })
+    .catch((error: unknown) => {
+      // 失败不缓存：技能特效页刚建完、接口恢复后再打开能选到
+      skillEffectTask = null;
+      throw error;
+    });
+  return skillEffectTask;
+}
+
+/** 新建 / 编辑完特效后调它，下次打开技能弹窗能选到最新记录 */
+export function invalidateSkillEffects(): void {
+  skillEffectCache = null;
+  skillEffectTask = null;
+}
+
+/**
+ * 技能页的五个特效下拉（#1656）
+ *
+ * 选项按类别过滤 —— 每个槽位只列同类记录，避免「把区域特效配进目标槽位」这种一眼看不出的错。
+ * 记录本身（资源 / 8 方向偏移 / 播放形态）在「技能特效」页维护，这里只做选择。
+ */
+function SkillEffectSlots({
+  slots,
+  onChange,
+}: {
+  slots: Record<SkillEffectSlotKey, string>;
+  onChange: (key: SkillEffectSlotKey, value: string) => void;
+}) {
+  const [list, setList] = useState<SkillEffect[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    loadSkillEffects()
+      .then((items) => {
+        if (!cancelled) setList(items);
+      })
+      .catch(() => {
+        /* 拉不到就只显示「（未配置）」，不影响保存其它字段 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <div>
+      <span className="mb-2 block text-xs font-medium text-ink-4">
+        技能特效（五类各选一条；资源与挂点在「技能特效」页维护）
+      </span>
+      <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
+        {SKILL_EFFECT_CATEGORY_VALUES.map((key) => {
+          const options = list.filter((item) => item.category === key);
+          const value = slots[key];
+          const known = options.some((item) => String(item.id) === value);
+          return (
+            <Field
+              key={key}
+              label={`${SKILL_EFFECT_CATEGORY_LABELS[key]}特效`}
+              hint={SKILL_EFFECT_CATEGORY_HINTS[key]}
+            >
+              <Select value={value} onChange={(event) => onChange(key, event.target.value)}>
+                <option value="0">（不配置）</option>
+                {options.map((item) => (
+                  <option key={item.id} value={String(item.id)}>
+                    {item.name}（#{item.id}）
+                  </option>
+                ))}
+                {/* 记录被删 / 列表还没拉到 / 类别被改过：保留原值，避免保存时被悄悄清空 */}
+                {value !== "0" && !known ? <option value={value}>#{value}（未在列表中）</option> : null}
+              </Select>
+            </Field>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function SkillEditDialog({
   open,
   initial,
@@ -250,6 +376,12 @@ function SkillEditDialog({
       effectOffsetX: Number(form.effectOffsetX) || 0,
       effectOffsetY: Number(form.effectOffsetY) || 0,
       effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
+      // 技能特效槽位（#1656）：0 = 取消配置；类别不匹配由服务端 400 拦
+      effectStatusId: Number(form.effectStatusId) || 0,
+      effectAttackId: Number(form.effectAttackId) || 0,
+      effectSkillId: Number(form.effectSkillId) || 0,
+      effectTargetId: Number(form.effectTargetId) || 0,
+      effectAreaId: Number(form.effectAreaId) || 0,
       cooldown: Number(form.cooldown),
       mpCost: Number(form.mpCost),
       distance: Number(form.distance),
@@ -364,15 +496,6 @@ function SkillEditDialog({
             ) : null}
           </Select>
         </Field>
-        <IconField
-          label="技能特效"
-          hint="特效图集（一套动画）；空 = 无特效"
-          mode="atlas"
-          rootDir="effect/skill"
-          placeholder="effect/skill/1001@0"
-          value={form.effect}
-          onChange={(path) => set("effect", path)}
-        />
         <Field label="挂载状态" hint="释放成功后给自身挂的状态；状态型技能必填">
           <Select value={form.statusId} onChange={(event) => set("statusId", event.target.value)}>
             <option value="">（不挂状态）</option>
@@ -388,7 +511,43 @@ function SkillEditDialog({
           </Select>
         </Field>
       </div>
-      <SkillEffectPlacement form={form} setForm={setForm} statusOptions={statusOptions} onStatusSaved={onStatusSaved} />
+      <SkillEffectSlots
+        slots={{
+          status: form.effectStatusId,
+          attack: form.effectAttackId,
+          skill: form.effectSkillId,
+          target: form.effectTargetId,
+          area: form.effectAreaId,
+        }}
+        onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
+      />
+      {/*
+        旧版单特效（#1652）：列还在库里，客户端在五槽位全空时回落到它。
+        存量已由启动迁移搬进槽位，这里折叠起来只给「迁移漏了 / 要对照老配置」时看。
+      */}
+      <details className="rounded-xl border border-line bg-surface-0/30 p-4">
+        <summary className="cursor-pointer text-xs font-medium text-ink-4">旧版特效（兼容存量，新配置请用上面的五个槽位）</summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <IconField
+              label="旧版技能特效"
+              hint="#1656 之前的单特效字段；客户端在五个槽位全空时才回落它"
+              mode="atlas"
+              rootDir="effect/skill"
+              placeholder="effect/skill/1001"
+              value={form.effect}
+              onChange={(path) => set("effect", path)}
+            />
+            <Field label="旧版特效挂载位置">
+              <label className="mt-2 flex items-center gap-2 text-xs text-ink-3">
+                <input type="checkbox" checked={form.effectOnSelf} onChange={(event) => set("effectOnSelf", event.target.checked)} />
+                特效播在自己身上
+              </label>
+            </Field>
+          </div>
+          <SkillEffectPlacement form={form} setForm={setForm} statusOptions={statusOptions} onStatusSaved={onStatusSaved} />
+        </div>
+      </details>
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
@@ -673,7 +832,13 @@ function emptyCreateForm() {
     targetType: "1",
     behavior: "attack",
     action: "attack",
-    effect: "effect/skill/1008@0",
+    // 新行一律走五槽位（#1656）：旧版单特效留空，客户端在五槽位全空时才回落到它
+    effect: "",
+    effectStatusId: "0",
+    effectAttackId: "0",
+    effectSkillId: "0",
+    effectTargetId: "0",
+    effectAreaId: "0",
     cooldown: "8",
     distance: "80",
     castLockMs: "800",
@@ -756,6 +921,12 @@ function SkillCreateDialog({
       castLockMs: Number(form.castLockMs),
       statusId: form.statusId,
       requireTarget: !stateful,
+      // 五个特效槽位（#1656）：0 = 不配置
+      effectStatusId: Number(form.effectStatusId),
+      effectAttackId: Number(form.effectAttackId),
+      effectSkillId: Number(form.effectSkillId),
+      effectTargetId: Number(form.effectTargetId),
+      effectAreaId: Number(form.effectAreaId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
@@ -838,15 +1009,6 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <IconField
-          label="技能特效"
-          hint="特效图集（一套动画）；空 = 无特效"
-          mode="atlas"
-          rootDir="effect/skill"
-          placeholder="effect/skill/1001@0"
-          value={form.effect}
-          onChange={(path) => set("effect", path)}
-        />
         <Field label="冷却（秒）">
           <Input value={form.cooldown} onChange={(event) => set("cooldown", event.target.value)} />
         </Field>
@@ -869,6 +1031,19 @@ function SkillCreateDialog({
         <Field label="等级 1 倍率" hint="仅伤害型要填；状态型留空">
           <Input value={form.rate} onChange={(event) => set("rate", event.target.value)} disabled={stateful} />
         </Field>
+      </div>
+      {/* 特效资源与 8 方向偏移在「技能特效」页维护，这里只选（#1656） */}
+      <div className="mt-4">
+        <SkillEffectSlots
+          slots={{
+            status: form.effectStatusId,
+            attack: form.effectAttackId,
+            skill: form.effectSkillId,
+            target: form.effectTargetId,
+            area: form.effectAreaId,
+          }}
+          onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
+        />
       </div>
       <ProblemList problems={problems} tone="warn" />
     </Modal>

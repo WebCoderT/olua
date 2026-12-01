@@ -1,0 +1,255 @@
+/**
+ * 技能特效库（#1656）的单测
+ *
+ * 跑法：`node --experimental-strip-types tools/test-skill-effect.ts`
+ *
+ * 这一份盯的是**不会报错、只会悄悄错**的四处：
+ *
+ * 1. **8 方向的下标口径**：服务端只存一个数组，客户端按 `configs/animation.directions`
+ *    的下标取值。两边顺序一旦不一致，运营拖「往右」的偏移就跑到「往左下」上去，
+ *    画面上看着像"歪了一点"，没有任何报错。所以第一段直接读客户端源文件逐项比对。
+ * 2. **定长补 0**：全 0 存 `[]` 是省体积的约定，读侧不补齐就会让「只配了第 3 个方向」
+ *    的数组把 0..7 整体错位。
+ * 3. **迁移口径**：旧行只有一组 x/y，`repeatSkillEffectOffsets` 把它铺满 8 个方向 ——
+ *    铺错（少一位 / 只是引用同一个对象）会让存量技能的特效整体漂移或互相污染。
+ * 4. **资源校验的松紧**：管理端只列 `effect/skill/`，服务端放到 `effect/`。
+ *    收紧到 skill 会让 9002 狂怒那条存量记录"怎么改都红"。
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+import {
+  countConfiguredSkillEffectDirections,
+  emptySkillEffectOffsets,
+  isDefaultSkillEffectOffsets,
+  isSkillEffectCategory,
+  isSkillEffectLayer,
+  isSkillEffectPlayMode,
+  normalizeSkillEffectOffsets,
+  parseSkillEffectOffsets,
+  repeatSkillEffectOffsets,
+  serializeSkillEffectOffsets,
+  skillEffectDefaultLayer,
+  skillEffectDirectionName,
+  skillEffectHostOf,
+  skillEffectOffsetAt,
+  skillEffectResourceProblem,
+  SKILL_EFFECT_CATEGORY_VALUES,
+  SKILL_EFFECT_DIRECTION_COUNT,
+  SKILL_EFFECT_DIRECTION_LABELS,
+  SKILL_EFFECT_LAYER_VALUES,
+  SKILL_EFFECT_PLAY_MODE_VALUES,
+  SKILL_EFFECT_RESOURCE_PREFIX,
+  SKILL_EFFECT_SLOTS,
+} from "../server/src/common/constants/skill-effect.ts";
+
+let passed = 0;
+function ok(name: string, fn: () => void) {
+  try {
+    fn();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    console.error(`  ✗ ${name}`);
+    throw err;
+  }
+}
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
+
+/** DIRECTION 枚举成员 → 中文方向（客户端 `types/animation.ts` 的取值顺序） */
+const DIRECTION_LABELS: Record<string, string> = {
+  UP: "上",
+  RIGHT_UP: "右上",
+  RIGHT: "右",
+  RIGHT_DOWN: "右下",
+  DOWN: "下",
+  LEFT_DOWN: "左下",
+  LEFT: "左",
+  LEFT_UP: "左上",
+};
+
+console.log("方向口径（服务端 8 项 vs 客户端 configs/animation.directions）");
+
+ok("两边都是 8 个方向", () => {
+  const source = fs.readFileSync(path.join(ROOT, "client/assets/configs/animation.ts"), "utf8");
+  const line = /export const directions:\s*DIRECTION\[\]\s*=\s*\[([^\]]+)\]/.exec(source);
+  assert.ok(line, "客户端 directions 的声明写法变了（本断言读不到）");
+  const tokens = [...line![1].matchAll(/DIRECTION\.(\w+)/g)].map((m) => m[1]);
+  assert.equal(tokens.length, SKILL_EFFECT_DIRECTION_COUNT);
+  assert.equal(SKILL_EFFECT_DIRECTION_LABELS.length, SKILL_EFFECT_DIRECTION_COUNT);
+  // 逐项对名字：顺序错位是最难发现的一种错（拖「右」跑到「左下」，画面只是歪一点）
+  tokens.forEach((token, index) => {
+    assert.equal(DIRECTION_LABELS[token], SKILL_EFFECT_DIRECTION_LABELS[index], `第 ${index} 个方向对不上（客户端 ${token}）`);
+  });
+});
+
+ok("方向名越界按「上」兜底（管理端按钮标题用，不能返回 undefined）", () => {
+  assert.equal(skillEffectDirectionName(0), "上");
+  assert.equal(skillEffectDirectionName(99), "上");
+  assert.equal(skillEffectDirectionName(-1), "上");
+});
+
+console.log("parseSkillEffectOffsets（读落库 JSON）");
+
+ok("空值 / 空数组 → 定长 8 项全 0", () => {
+  for (const raw of [null, undefined, "", "[]"]) {
+    const offsets = parseSkillEffectOffsets(raw);
+    assert.equal(offsets.length, 8);
+    assert.ok(offsets.every((entry) => entry.x === 0 && entry.y === 0), `输入 ${String(raw)} 应全 0`);
+  }
+});
+
+ok("脏 JSON / 非数组 / 非对象项 → 全 0（不抛错）", () => {
+  for (const raw of ["{", "null", '{"x":1}', "[1,2,3]", '[{"x":"abc","y":null}]']) {
+    const offsets = parseSkillEffectOffsets(raw);
+    assert.equal(offsets.length, 8);
+    assert.ok(offsets.every((entry) => entry.x === 0 && entry.y === 0), `输入 ${raw} 应全 0`);
+  }
+});
+
+ok("只有第 3 个方向有值：其余补 0、位置不错位", () => {
+  const offsets = parseSkillEffectOffsets('[{"x":0,"y":0},{"x":0,"y":0},{"x":12,"y":-3}]');
+  assert.equal(offsets.length, 8);
+  assert.deepEqual(offsets[2], { x: 12, y: -3 });
+  assert.deepEqual(offsets[3], { x: 0, y: 0 });
+});
+
+ok("多余项截断到 8、数字保留两位小数（防浮点尾巴进出库）", () => {
+  const raw = JSON.stringify(Array.from({ length: 12 }, () => ({ x: 1.23456, y: -0.005 })));
+  const offsets = parseSkillEffectOffsets(raw);
+  assert.equal(offsets.length, 8);
+  assert.deepEqual(offsets[0], { x: 1.23, y: 0 });
+});
+
+console.log("serializeSkillEffectOffsets（写落库 JSON）");
+
+ok("全 0 存 []（省体积的约定，读侧会补齐）", () => {
+  assert.equal(serializeSkillEffectOffsets(emptySkillEffectOffsets()), "[]");
+  assert.equal(serializeSkillEffectOffsets([]), "[]");
+  assert.equal(serializeSkillEffectOffsets(null), "[]");
+});
+
+ok("有一个方向非 0 就存满 8 项", () => {
+  const offsets = emptySkillEffectOffsets();
+  offsets[5] = { x: -20, y: 8 };
+  const raw = serializeSkillEffectOffsets(offsets);
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.length, 8);
+  assert.deepEqual(parsed[5], { x: -20, y: 8 });
+});
+
+ok("序列化 → 解析 往返稳定（写进去什么读出来什么）", () => {
+  const offsets = emptySkillEffectOffsets();
+  offsets[0] = { x: 1.5, y: -2.25 };
+  offsets[7] = { x: -300, y: 41 };
+  assert.deepEqual(parseSkillEffectOffsets(serializeSkillEffectOffsets(offsets)), offsets);
+});
+
+console.log("offsetAt / isDefault / count / repeat");
+
+ok("越界方向一律 0（不返回 undefined 让调用方算 NaN）", () => {
+  const offsets = repeatSkillEffectOffsets(10, 20);
+  assert.deepEqual(skillEffectOffsetAt(offsets, 8), { x: 0, y: 0 });
+  assert.deepEqual(skillEffectOffsetAt(offsets, -1), { x: 0, y: 0 });
+  assert.deepEqual(skillEffectOffsetAt(offsets, 1.5), { x: 0, y: 0 });
+  assert.deepEqual(skillEffectOffsetAt(null, 0), { x: 0, y: 0 });
+});
+
+ok("「配了几个方向」按非零项算（列表摘要：已配 2/8）", () => {
+  const offsets = emptySkillEffectOffsets();
+  assert.equal(countConfiguredSkillEffectDirections(offsets), 0);
+  offsets[2] = { x: 1, y: 0 };
+  offsets[4] = { x: 0, y: 1 };
+  assert.equal(countConfiguredSkillEffectDirections(offsets), 2);
+  assert.equal(isDefaultSkillEffectOffsets(offsets, 2), false);
+  assert.equal(isDefaultSkillEffectOffsets(offsets, 3), true);
+});
+
+ok("repeat 铺满 8 个方向，且每一项是独立对象（改一个不能牵动其它）", () => {
+  const offsets = repeatSkillEffectOffsets(-2000, 2000);
+  assert.equal(offsets.length, 8);
+  assert.ok(offsets.every((entry) => entry.x === -2000 && entry.y === 2000));
+  offsets[0].x = 0;
+  assert.equal(offsets[1].x, -2000, "同一个对象被 8 个方向共用（迁移后改一个方向会牵动全部）");
+});
+
+ok("normalize 补齐定长（接口返回 / 表单状态用）", () => {
+  const offsets = normalizeSkillEffectOffsets([{ x: 1 }, { y: 2 }, undefined, { x: "3" as unknown as number }]);
+  assert.equal(offsets.length, 8);
+  assert.deepEqual(offsets[0], { x: 1, y: 0 });
+  assert.deepEqual(offsets[1], { x: 0, y: 2 });
+  assert.deepEqual(offsets[2], { x: 0, y: 0 });
+  assert.deepEqual(offsets[3], { x: 3, y: 0 });
+});
+
+console.log("skillEffectResourceProblem（资源路径校验）");
+
+ok("effect/skill/ 下放行，且管理端选择器的前缀就是它", () => {
+  assert.equal(SKILL_EFFECT_RESOURCE_PREFIX, "effect/skill/");
+  assert.equal(skillEffectResourceProblem("effect/skill/1102"), null);
+});
+
+ok("存量 effect/status/ 与多页基名也放行（收紧会让老记录怎么改都红）", () => {
+  assert.equal(skillEffectResourceProblem("effect/status/9002"), null);
+  assert.equal(skillEffectResourceProblem("effect/skill/1102@0"), null);
+});
+
+ok("不在 effect/ 下、空、缺文件名、带 .. 一律拒", () => {
+  assert.match(String(skillEffectResourceProblem("")), /不能为空/);
+  assert.match(String(skillEffectResourceProblem("skill/icon/1001")), /effect\//);
+  assert.match(String(skillEffectResourceProblem("effect/")), /缺少文件名/);
+  assert.match(String(skillEffectResourceProblem("effect/../configs")), /\.\./);
+  assert.match(String(skillEffectResourceProblem("effect//abs")), /\.\.|开头/);
+  assert.match(String(skillEffectResourceProblem(`effect/skill/${"x".repeat(200)}`)), /200/);
+});
+
+console.log("类别 → 宿主 / 默认层级");
+
+ok("五类各自的宿主：status/attack/skill 自己、target 目标、area 地面", () => {
+  assert.deepEqual(SKILL_EFFECT_CATEGORY_VALUES.map((category) => skillEffectHostOf(category)), [
+    "self",
+    "self",
+    "self",
+    "target",
+    "ground",
+  ]);
+});
+
+ok("区域类默认压在人物下方（地面圈盖住脚 = 一眼可见的错），其余在上方", () => {
+  assert.deepEqual(SKILL_EFFECT_CATEGORY_VALUES.map((category) => skillEffectDefaultLayer(category)), [
+    "over",
+    "over",
+    "over",
+    "over",
+    "under",
+  ]);
+});
+
+ok("五个槽位列与类别一一对应（拼 SQL 的列名不能少 / 错位）", () => {
+  assert.deepEqual(
+    SKILL_EFFECT_SLOTS.map((slot) => [slot.category, slot.column]),
+    SKILL_EFFECT_CATEGORY_VALUES.map((category) => [category, `effect_${category}_id`]),
+  );
+});
+
+console.log("枚举守卫（表单 / 接口共用，认不出就拒）");
+
+ok("合法值放行、大小写 / 别名 / 非字符串一律拒", () => {
+  assert.ok(isSkillEffectCategory("area"));
+  assert.equal(isSkillEffectCategory("Area"), false);
+  assert.equal(isSkillEffectCategory("effect"), false);
+  assert.equal(isSkillEffectCategory(1), false);
+
+  assert.ok(isSkillEffectPlayMode("hold_last"));
+  assert.equal(isSkillEffectPlayMode("holdlast"), false);
+  assert.deepEqual([...SKILL_EFFECT_PLAY_MODE_VALUES], ["once", "loop", "hold_last"]);
+
+  assert.ok(isSkillEffectLayer("under"));
+  assert.equal(isSkillEffectLayer("UNDER"), false);
+  assert.deepEqual([...SKILL_EFFECT_LAYER_VALUES], ["over", "under"]);
+});
+
+console.log(`\n✓ ${passed} 项通过`);

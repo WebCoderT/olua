@@ -115,10 +115,12 @@ export default class SkillManager {
     // 服务端施法闸（#813 spendCastMp）扣，权威值经 roleUpdate 帧回传刷蓝条。
     // 上面的 hasEnough 只是快捷预判（省一次注定失败的出手），判准以服务端为准。
     GameUiHelper.showSkillTip(context.caster, config.label);
-    // 技能特效（配置的 effect / effectIsOnSelf）：与动作动画同时开始播放，见 core/EffectManager
-    // 区域（PLACE）技能例外：特效位置由技能实现决定（如十步一杀播在突进落点），不在施法起点代播
-    if (config.targetType !== SkillTargetType.PLACE) EffectManager.play(config, context.caster, target, context.role);
     config.onClick({ ...context, target, config, level });
+    // 技能特效（五槽位 #1656 / 旧版单特效 #1652）：**在技能实现之后**播 ——
+    // 实现里 `playSkillAttack` 已经把朝向定下来了（攻击面向目标 / 突进面向鼠标），
+    // 五槽位的 8 方向偏移按「此刻面向哪」取；先播就只能拿到上一拍的朝向。
+    // 区域槽位不在这里：突进技能由实现按真实落点自己播（见 EffectManager.playSlots 的说明）
+    EffectManager.play(config, context.caster, target, context.role, context.caster.facing);
     return true;
   }
 

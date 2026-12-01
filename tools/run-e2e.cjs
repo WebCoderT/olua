@@ -68,6 +68,9 @@ const WEIGHT = {
   "test:e2e:equipment-appearance": 1,
   // 内存库起服 + 一次建号：技能 / 状态各一段 PATCH 往返 + 快照断言，无等待窗（#1652）
   "test:e2e:effect-placement": 1,
+  // 文件库起服 **三次**（第一次准备 + 验证，后两次验存量迁移与幂等）+ 一次直写库，
+  // 每段都是纯 HTTP，无等待窗（#1656）
+  "test:e2e:skill-effect": 2,
 };
 
 function weightOf(script) {
