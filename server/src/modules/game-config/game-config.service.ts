@@ -2038,6 +2038,9 @@ export class GameConfigService {
     // 动作伴随特效（#1742）：0 = 取消配置（只播动作）；非 0 时记录必须存在。
     // 状态特效不在这里（#1670 / #1685）：身上那一层是 statuses.effect_id 指向的记录 id
     if (dto.effectId !== undefined) next.effect_id = this.skillEffectValue(dto.effectId);
+    // 目标伴随特效（#1752）：与上一行同一套存在性校验，0 = 取消配置。
+    // 「自身技能不能配」那道约束在 assertSkillTargetEffect（跨字段，跟 targetType 一起判）
+    if (dto.targetEffectId !== undefined) next.target_effect_id = this.skillEffectValue(dto.targetEffectId);
     // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
@@ -2083,6 +2086,9 @@ export class GameConfigService {
     }
     if (touchesBehavior) this.assertSkillBehavior(next);
     if (touchesConsistency) this.assertSkillConsistency(next);
+    // 只改目标伴随特效（#1752）时只跑它自己那条：整条一致性会连历史行的「倍率空」
+    // 一起拦（1008 那类），不该挡住「只换一个特效」
+    else if (dto.targetEffectId !== undefined) this.assertSkillTargetEffect(next);
     next.updated_at = Date.now();
     this.skillsRepo.update(next);
     this.touchRuntime();
@@ -2131,6 +2137,9 @@ export class GameConfigService {
       action: dto.action ?? "",
       // 动作伴随特效（#1742）：新建时可直接带；0 = 不播特效（只播动作）
       effect_id: this.skillEffectValue(dto.effectId ?? 0),
+      // 目标伴随特效（#1752）：新建时可直接带；0 = 不播。自身 / 状态技能会被下面
+      // 的 assertSkillTargetEffect 按 target_type 拒掉
+      target_effect_id: this.skillEffectValue(dto.targetEffectId ?? 0),
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
       cooldowns: serializeCooldowns(dto.cooldowns),
       mp_costs: serializeMpCosts(dto.mpCosts),
@@ -2278,7 +2287,12 @@ export class GameConfigService {
     const statusRefs = this.skillEffectsRepo.referencingStatuses(id);
     if (refs.length > 0 || statusRefs.length > 0) {
       const names = [
-        ...refs.map((row) => `技能 ${row.id}${row.label ? ` ${row.label}` : ""}`),
+        // 技能侧要标出是哪一栏（#1752 起同一技能有两处引用），否则运营只看到
+        // 「技能 1000 在引用」，把动作伴随那栏取消掉后仍然删不掉
+        ...refs.map(
+          (row) =>
+            `技能 ${row.id}${row.label ? ` ${row.label}` : ""}（${row.slot === "target" ? "目标伴随" : "动作伴随"}）`,
+        ),
         ...statusRefs.map((row) => `状态 ${row.id}${row.label ? ` ${row.label}` : ""}`),
       ].join("、");
       // 409（不是 400）：与 MONSTER_IN_USE / MAP_IN_USE 同一口径 —— 请求本身没错，
@@ -2718,7 +2732,9 @@ export class GameConfigService {
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);
     row.mp_costs = serializeMpCosts([0]);
-    // 不挂状态；动作伴随特效**可以配**（#1755：0 仍然合法 = 只播动作，只是不再强制清 0）
+    // 不挂状态。两条特效**都不清**：动作伴随（#1755 起可配，0 仍合法 = 只播动作）、
+    // 目标伴随（#1752 同一取向）—— 普攻同样是主动技，配不配特效是运营的表现选择，
+    // 不是安全边界。这里只归一「会让伤害 / 判定变样」的字段
     row.status_id = "";
     // 特殊效果全 0：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人
     row.push_distance = 0;
@@ -2775,6 +2791,37 @@ export class GameConfigService {
     }
     // 释放行为与分类 / 目标类型的联动（#1166）也归这条链：改分类 / 目标类型同样要保证三者一致
     this.assertSkillBehavior(row);
+    // 目标伴随特效的适用范围（#1752）：自身 / 状态技能没有目标，怪物技能拿不到目标位置
+    this.assertSkillTargetEffect(row);
+  }
+
+  /**
+   * 目标伴随特效能配在哪（#1752）
+   *
+   * 这一列只贴**目标**，所以两条限制都是「有没有目标、客户端知不知道目标在哪」：
+   *
+   * 1. 自身技能（target_type = 3，状态技能在配置约束下必然是 3）没有目标可贴；
+   * 2. 怪物技能没有目标位置可算 —— 怪物施法的广播帧（`RealtimeMonsterCast`）只有
+   *    `i` / `s` / `st`，不带被打的玩家、也不带落点，客户端拿到技能 id 也无从知道贴谁。
+   *
+   * 两条都直接 400。允许配却不播是**最坏的一种**：运营看到下拉里明明选上了，
+   * 游戏里什么都没有，还查不出原因。
+   */
+  private assertSkillTargetEffect(row: SkillRow): void {
+    if (!row.target_effect_id) return;
+    if (row.owner !== "role") {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `技能 ${row.id} 是怪物技能：怪物施法只广播「怪 + 技能 id」，没有目标与落点的位置可算，` +
+          "目标伴随特效播不出来 —— 怪物技能请用「动作伴随特效」",
+      );
+    }
+    if (row.target_type === "3" || row.category === "2") {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `技能 ${row.id} 是自身技能（目标类型 3），没有「目标」可贴 —— 目标伴随特效请改用「动作伴随特效」`,
+      );
+    }
   }
 
   /**

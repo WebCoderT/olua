@@ -114,6 +114,16 @@ export class SkillDto {
   })
   effect: SkillEffectDto | null;
 
+  @ApiPropertyOptional({
+    description:
+      "目标伴随特效（#1752）：释放后在**目标那边**播的那一条记录（null = 不播）。" +
+      "与 effect 的分工只有「贴谁」—— effect 只贴施法者，这一条只贴目标：" +
+      "单体贴被打的那只怪，区域 / 群体贴落点。自身技能没有目标，配了会被校验拒掉。",
+    type: () => SkillEffectDto,
+    nullable: true,
+  })
+  targetEffect: SkillEffectDto | null;
+
   @ApiProperty({
     description:
       "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）\n\n" +
@@ -226,6 +236,9 @@ export class SkillDto {
     // 状态特效不在这里（#1670）：身上那一层由 `statuses.effect` 下发
     const effectOf = (id: number): SkillEffectDto | null => (id ? (effectsById?.get(id) ?? null) : null);
     dto.effect = effectOf(row.effect_id);
+    // 目标伴随特效（#1752）：与 effect 同一套展开口径（id → 完整记录，0 → null）。
+    // 两条各自独立：可以只配动作、只配目标，也可以两条都配
+    dto.targetEffect = effectOf(row.target_effect_id);
     dto.cooldowns = parseCooldownsJson(row.cooldowns);
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
     dto.distance = row.distance;
@@ -332,6 +345,18 @@ export class UpdateSkillDto {
   @IsInt({ message: "effectId 必须是整数" })
   @Min(0, { message: "effectId 不能小于 0" })
   effectId?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n" +
+      "与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— " +
+      "单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。",
+    minimum: 0,
+  })
+  @IsOptional()
+  @IsInt({ message: "targetEffectId 必须是整数" })
+  @Min(0, { message: "targetEffectId 不能小于 0" })
+  targetEffectId?: number;
 
   @ApiPropertyOptional({
     description:

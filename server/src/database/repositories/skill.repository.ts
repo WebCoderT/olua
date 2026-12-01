@@ -57,6 +57,8 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   // 技能页保存后，客户端读快照还是旧特效（状态特效在 statuses.effect_id，#1670）。
   // 这是技能特效的唯一口径（#1680 起旧版单特效五列已删，不再有回落）
   ["effect_id", (row) => row.effect_id],
+  // 目标伴随特效（#1752）：与 effect_id 同一类登记 —— 漏了就是「管理端配好、游戏里不播」
+  ["target_effect_id", (row) => row.target_effect_id],
   // 按等级冷却与蓝耗（#1674 / #1684）：漏登记就是「技能页保存了等级表，闸门还在用旧值」
   ["cooldowns", (row) => row.cooldowns],
   ["mp_costs", (row) => row.mp_costs],

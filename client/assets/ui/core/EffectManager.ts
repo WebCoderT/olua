@@ -3,7 +3,8 @@ import { getDirectionIndex } from "../../configs/animation";
 import { skillEffect } from "../../configs/game-config";
 import { DIRECTION } from "../../types/animation";
 import type { Role } from "../../entities/Role";
-import type { SkillConfig, SkillEffectConfig } from "../../types/skill";
+import type { SkillConfig, SkillEffectConfig, SkillContext } from "../../types/skill";
+import { SkillTargetType } from "../../types/skill";
 import AnimationHelper from "../helpers/AnimationHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
 import LayerManager from "./LayerManager";
@@ -22,22 +23,23 @@ export type SkillEffectActor = Pick<Role, "speedRate">;
  * 收窄到 `SkillData` 也能传（#372：怪物技能的配置来自数值表 + 快照，没有本地 release 实现，
  * 所以没有 `onClick`）；角色侧传完整 `SkillConfig` 仍然成立。
  */
-export type EffectPlayableConfig = Pick<SkillConfig, "action" | "effect">;
+export type EffectPlayableConfig = Pick<SkillConfig, "action" | "effect" | "targetEffect" | "targetType">;
 
 /**
  * 技能特效管理器（静态类）
  *
- * **只有一条口径**（#1742 收口）：技能行只引用一条「动作伴随特效」（`skills.effect_id`）——
- * 释放时**在施法者身上**播，与技能动作同时开始。没有「攻击 / 技能 / 目标 / 区域」的分槽：
- * 不管这次是什么动作、有没有目标、是不是突进，都只播这一条、只贴自己。
- * 没配 = 只播动作，不播特效。
+ * **两条口径，按「贴谁」分工**：
+ * - 动作伴随特效（`skills.effect_id`，#1742）：释放时在**施法者身上**播，与技能动作同时开始；
+ * - 目标伴随特效（`skills.target_effect_id`，#1752）：在**目标那边**播 —— 单体贴被打的怪、
+ *   区域 / 群体贴落点。
  *
- * 记录自带图集、动作分组、8 方向偏移、播放形态（once / loop / hold_last）、持续时长、
- * 层级与缩放，客户端只负责照演。
+ * 两条各自独立：可以只配一条，也可以两条都配（施法者身上一个、目标身上一个）。
+ * 都没有 = 只播动作。记录自带图集、动作分组、8 方向偏移、播放形态（once / loop / hold_last）、
+ * 持续时长、层级与缩放，客户端只负责照演。
  *
  * #1652 的旧版单特效（`effect` / `effectIsOnSelf` + 行上的偏移与缩放）已整体下线；
- * #1656 起的四槽位也在 #1742 合并成这一条 —— 两套口径并存的代价是「管理端配了 A、
- * 游戏里播的是 B」。
+ * #1656 起的四槽位也在 #1742 合并成「动作伴随」这一条 —— 两套口径并存的代价是
+ * 「管理端配了 A、游戏里播的是 B」。
  *
  * 播放时长口径：`duration = 0` 表示「跟施法动作」—— 一拍动作的时长 = 1 / 动作速度倍率
  * （speedRate 是「每秒循环几次」，见 configs/role 的 defaultRoleSpeedRate），
@@ -61,6 +63,38 @@ export default class EffectManager {
     const record = config.effect;
     if (!record) return;
     this.spawn(record, caster.getWorldPosition(), role, config, direction);
+  }
+
+  /**
+   * 播放一次技能的目标伴随特效（#1752；没配就不播）
+   *
+   * 位置只有两种来源，**调用方不许自己算**：
+   * - 单体（targetType = 1）：目标怪物节点的世界坐标 —— 打谁演谁；
+   * - 区域 / 群体（0 / 2）：`context.groundPoint` —— 就是 `skillAttack` 上报服务端的
+   *   同一个落点。这里再算一遍的话，特效与伤害圈迟早会漂到两个地方。
+   *
+   * 自身 / 突进没有「目标」：服务端配不上这一栏（`assertSkillTargetEffect`），这里也不播。
+   *
+   * @param config 技能配置（取 `targetEffect` 与 `targetType`）
+   * @param context 释放上下文（取目标节点与落点）
+   */
+  static playTarget(config: EffectPlayableConfig, context: SkillContext) {
+    const record = config.targetEffect;
+    if (!record) return;
+    const position = this.targetPositionOf(config, context);
+    if (!position) return;
+    // 方向固定 down：8 方向偏移在「贴目标」这个语义下没有「朝哪」可讲 ——
+    // 取第一条偏移组，与施法者朝向无关（运营在记录里配的偏移量照样生效）
+    this.spawn(record, position, context.role, config, DIRECTION.DOWN);
+  }
+
+  /** 目标特效的落点（单体取目标节点、区域 / 群体取 groundPoint；都没有 → null） */
+  private static targetPositionOf(config: EffectPlayableConfig, context: SkillContext): Vec3 | null {
+    if (config.targetType === SkillTargetType.SINGLE) {
+      const target = context.target;
+      return target && isValid(target) ? target.getWorldPosition() : null;
+    }
+    return context.groundPoint ?? null;
   }
 
   /**
