@@ -12,8 +12,8 @@ import {
 } from "../api";
 import type { AtlasKind, ConfigAttributes, Rank, Soul, Title } from "../api";
 import { AttributesGrid, crossedRangeKeys } from "./AttributesEditor";
+import { FrameAnimation } from "./FrameAnimation";
 import { Modal } from "./Modal";
-import { GameFrame } from "./GameImage";
 import { anyPickerOpen } from "./pickerStack";
 import { Button, Field, Input, Notice, Select } from "./ui";
 
@@ -233,7 +233,7 @@ export function GameConfigDialog({
             >
               <div className="flex items-center gap-2">
                 <div className="shrink-0">
-                  <GameFrame atlas={animation} alt="动画首帧" size={36} zoomable={false} />
+                  <FrameAnimation atlas={animation} alt="动画预览" size={36} zoomable={false} />
                 </div>
                 {atlasList ? (
                   <div className="min-w-0 flex-1">
