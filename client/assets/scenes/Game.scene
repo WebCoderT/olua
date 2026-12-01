@@ -358,10 +358,6 @@
       "__uuid__": "98ff8dbd-231f-43fc-9966-45d58eaf44da",
       "__expectedType__": "cc.Prefab"
     },
-    "statusIconBarPrefab": {
-      "__uuid__": "c0b58a55-f2af-40b5-8818-8047c29e6855",
-      "__expectedType__": "cc.Prefab"
-    },
     "monsterSelectIndicatorPrefab": {
       "__uuid__": "a4cd1742-33a9-416c-982b-14149f2b7f12",
       "__expectedType__": "cc.Prefab"

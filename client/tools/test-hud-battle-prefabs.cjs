@@ -2,12 +2,15 @@
 /**
  * HUD 战斗浮层 prefab 化单测（#1632 批 3）
  *
- * A. 四份 prefab 的结构：根排第一 / data 与 PrefabInfo.root 指向真实根 / 每条 Info 恰好一个宿主 /
+ * A. 三份 prefab 的结构：根排第一 / data 与 PrefabInfo.root 指向真实根 / 每条 Info 恰好一个宿主 /
  *    无 dangling / 契约节点在位 / 组件 @property 全绑且类型正确
  * B. 载体与槽位口径：底板是 GlassPanel、血条槽只有 UITransform（矢量条现画）、
- *    两张贴图是空 Sprite（运行时按 configs 填帧）、状态行带横向 Layout、光圈名 == 动画名
- * C. 接线：Game 四个 @property + start 四处注入 + import；Game.scene 四个 uuid == prefab meta
- * D. 控制器：四条都「prefab 优先、缺件 console.warn 后退回旧工厂」；摇杆手柄必须挂进场景
+ *    两张贴图是空 Sprite（运行时按 configs 填帧）、光圈名 == 动画名
+ * C. 接线：Game 三个 @property + start 三处注入 + import；Game.scene 三个 uuid == prefab meta
+ * D. 控制器：三条都「prefab 优先、缺件 console.warn 后退回旧工厂」；摇杆手柄必须挂进场景
+ *
+ * 状态图标条不在本册（#1760）：图标直接挂 `RoleInfoBar.prefab` 的 `StatusIcons`，
+ * 归 `test-role-info-bar.cjs` 守。
  *
  * 说明：**不锁**精确像素与配色值（外观归 prefab），只锁结构与绑定。
  *
@@ -90,7 +93,6 @@ try {
   const gameScene = read("assets/scenes/Game.scene");
   const joystickSource = read("assets/ui/components/hud/Joystick.ts");
   const infoSource = read("assets/ui/components/hud/MonsterInfoPanel.ts");
-  const statusSource = read("assets/ui/components/hud/StatusIconBar.ts");
   const indicatorSource = read("assets/ui/components/hud/MonsterSelectIndicator.ts");
   const glassType = compressUuid(metaUuid("assets/ui/components/common/GlassPanel.ts.meta"));
   const viewType = (file) => compressUuid(metaUuid(`assets/ui/components/hud/${file}.ts.meta`));
@@ -141,18 +143,7 @@ try {
 
   //#endregion
 
-  //#region A. StatusIconBar / MonsterSelectIndicator
-
-  const status = checkStructure("StatusIconBar", "StatusIconBar");
-  const statusRow = status.byName("StatusIcons");
-  check("StatusIconBar：行容器在位", Boolean(statusRow));
-  check("StatusIconBar：根 240×26（角色信息栏状态条尺寸）", status.sizeOf(status.root)?.width === 240 && status.sizeOf(status.root)?.height === 26);
-  check("StatusIconBar：行容器 26×26（单图标尺寸，首个图标中心落在原点）", status.sizeOf(statusRow)?.width === 26 && status.sizeOf(statusRow)?.height === 26);
-  const layoutComp = status.compOf(statusRow, "cc.Layout");
-  check("StatusIconBar：行是横向 Layout 且间距 4", layoutComp?._layoutType === 1 && layoutComp?._spacingX === 4);
-  check("StatusIconBar：横向对齐打开（图标从容器左边界起排）", layoutComp?._isAlign === true);
-  const statusView = status.compOf(status.root, viewType("StatusIconBarView"));
-  check("StatusIconBar：视图组件在根上且 row 已绑", Boolean(statusView) && status.objs[statusView?.row?.__id__] === statusRow);
+  //#region A. MonsterSelectIndicator
 
   const indicator = checkStructure("MonsterSelectIndicator", "MonsterSelectIndicator");
   const effect = indicator.byName("monster_select_effect");
@@ -167,13 +158,14 @@ try {
 
   //#region B. 接线
 
-  for (const field of ["joystickPrefab", "monsterInfoPanelPrefab", "statusIconBarPrefab", "monsterSelectIndicatorPrefab"]) {
+  for (const field of ["joystickPrefab", "monsterInfoPanelPrefab", "monsterSelectIndicatorPrefab"]) {
     check(`Game：声明 @property ${field}`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}: Prefab \\| null`).test(game));
   }
-  for (const [cls, field] of [["Joystick", "joystickPrefab"], ["MonsterInfoPanel", "monsterInfoPanelPrefab"], ["StatusIconBar", "statusIconBarPrefab"], ["MonsterSelectIndicator", "monsterSelectIndicatorPrefab"]]) {
+  for (const [cls, field] of [["Joystick", "joystickPrefab"], ["MonsterInfoPanel", "monsterInfoPanelPrefab"], ["MonsterSelectIndicator", "monsterSelectIndicatorPrefab"]]) {
     check(`Game：start 注入 ${cls}`, new RegExp(`${cls}\\.setPrefab\\(this\\.${field}\\)`).test(game));
   }
-  check("Game：四个门面都已 import", /import Joystick from "\.\/components\/hud\/Joystick"/.test(game) && /import StatusIconBar from "\.\/components\/hud\/StatusIconBar"/.test(game) && /import MonsterInfoPanel from/.test(game) && /import MonsterSelectIndicator from/.test(game));
+  check("Game：三个门面都已 import", /import Joystick from "\.\/components\/hud\/Joystick"/.test(game) && /import MonsterInfoPanel from/.test(game) && /import MonsterSelectIndicator from/.test(game));
+  check("Game：状态图标条不再注入 prefab（#1760：直接住 RoleInfoBar）", !/statusIconBarPrefab/.test(game));
 
   const sceneUuidOf = (field) => {
     const m = new RegExp(`"${field}": \\{\\s*\\n\\s*"__uuid__": "([^"]+)",\\s*\\n\\s*"__expectedType__": "cc\\.Prefab"`).exec(gameScene);
@@ -182,7 +174,6 @@ try {
   for (const [field, meta] of [
     ["joystickPrefab", "Joystick.prefab.meta"],
     ["monsterInfoPanelPrefab", "MonsterInfoPanel.prefab.meta"],
-    ["statusIconBarPrefab", "StatusIconBar.prefab.meta"],
     ["monsterSelectIndicatorPrefab", "MonsterSelectIndicator.prefab.meta"],
   ]) {
     const bound = sceneUuidOf(field);
@@ -206,10 +197,6 @@ try {
   check("MonsterInfoPanel：清内容时跳过 prefab 实例节点", /if \(this\.view\) keep\.add\(this\.view\.node\);/.test(infoSource));
   check("MonsterInfoPanel：prefab 路径换目标只填值不重建", /this\.view\.setMonster\(monster\.label/.test(infoSource));
   check("MonsterInfoPanel：每帧血量刷新两条路都覆盖", /this\.view\.setHp\(rate, text\)/.test(infoSource) && /legacy\.setProgress\(rate\)/.test(infoSource));
-
-  check("StatusIconBar：prefab 优先", /const view = StatusIconBar\.mount\(this\)/.test(statusSource));
-  check("StatusIconBar：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[status-icon-bar\] prefab 未注入[\s\S]{0,400}console\.warn\("\[status-icon-bar\] prefab 缺[\s\S]{0,120}return null;/.test(statusSource));
-  check("StatusIconBar：关系走视图组件的 row", /this\.row = view\.row!;/.test(statusSource));
 
   check("MonsterSelectIndicator：prefab 优先", /const view = MonsterSelectIndicator\.mount\(this\)/.test(indicatorSource));
   check("MonsterSelectIndicator：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[monster-select\] prefab 未注入[\s\S]{0,400}console\.warn\("\[monster-select\] prefab 缺[\s\S]{0,120}return null;/.test(indicatorSource));

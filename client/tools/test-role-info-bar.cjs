@@ -122,9 +122,32 @@ try {
   check("头像换图保留（数据内容而非样式）", /applyAvatar\(/.test(bar));
   check("节点名不外泄到组件", !/getChildByName\(["']/.test(bar));
 
-  // StatusIconBar 也不自定位：摆位归 prefab 的 StatusIcons 锚点
+  // 状态图标条（#1760）：图标直接挂 StatusIcons，排列 / 尺寸都在这个节点的 Layout 上，
+  // 代码里不再有「门面壳 + 第二份 prefab」两层空节点
+  const iconUt = comp("StatusIcons", "cc.UITransform");
+  const iconLayout = comp("StatusIcons", "cc.Layout") || {};
+  check("StatusIcons 带 cc.Layout（排列归 prefab，不在代码拼行）", !!iconLayout.__type__);
+  check("StatusIcons 是网格布局（3 = GRID）", iconLayout._layoutType === 3, String(iconLayout._layoutType));
+  check(
+    "StatusIcons 起始轴水平 + 从左往右（先横着填，满了换行）",
+    iconLayout._startAxis === 0 && iconLayout._horizontalDirection === 0,
+    `${iconLayout._startAxis}/${iconLayout._horizontalDirection}`,
+  );
+  check(
+    "StatusIcons 不锁固定行列（0 = NONE：按容器宽度换行，而不是按条数均分）",
+    iconLayout._constraint === 0,
+    String(iconLayout._constraint),
+  );
+  check("StatusIcons 间距 4（稿 .buffs gap:4px）", iconLayout._spacingX === 4 && iconLayout._spacingY === 4, `${iconLayout._spacingX}/${iconLayout._spacingY}`);
+  check("StatusIcons 锚点 x = 0（图标从节点位置向右长）", iconUt?._anchorPoint?.x === 0, String(iconUt?._anchorPoint?.x));
+  check("StatusIcons 容器高 = 3 行（26×3 + 4×2 = 86）", iconUt?._contentSize?.height === 86, String(iconUt?._contentSize?.height));
+  check("StatusIcons 不再有子节点（图标全是运行时重建的）", (pathOf("StatusIcons")._children || []).length === 0);
+
   const iconBar = read("assets/ui/components/hud/StatusIconBar.ts");
   check("StatusIconBar 不自定位", !/setPosition/.test(iconBar));
+  check("StatusIconBar 不再 extends Node（只是往给定节点里重建图标）", !/extends Node/.test(iconBar));
+  check("StatusIconBar 不再实例化 prefab / 不再 setPrefab", !/instantiate\(|setPrefab/.test(iconBar));
+  check("RoleInfoBar 把 StatusIcons 这个节点直接交给 StatusIconBar", /new StatusIconBar\(statusRow\)/.test(bar));
 
   // 配置里不再有运行时样式覆写项
   const hudCfg = read("assets/configs/layout/hud.ts");

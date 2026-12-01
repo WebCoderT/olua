@@ -14,7 +14,6 @@ import SmallMap from "./components/hud/SmallMap";
 import QuestTracker from "./components/hud/QuestTracker";
 import MessageLog from "./components/hud/MessageLog";
 import Joystick from "./components/hud/Joystick";
-import StatusIconBar from "./components/hud/StatusIconBar";
 import RoleDisplay from "./components/role/RoleDisplay";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
@@ -220,10 +219,6 @@ export class Game extends Component {
   /** 怪物信息面板 prefab（#1632 批 3：底板 / 名称 / 等级 / 血条槽 / 血量文字在 prefab，头像与技能行仍运行时生成） */
   @property({ type: Prefab })
   monsterInfoPanelPrefab: Prefab | null = null;
-
-  /** 状态图标条 prefab（#1632 批 3：行容器与 Layout 在 prefab，图标仍运行时生成） */
-  @property({ type: Prefab })
-  statusIconBarPrefab: Prefab | null = null;
 
   /** 选中怪物指示器 prefab（#1632 批 3：光圈节点在 prefab，图集帧运行时播） */
   @property({ type: Prefab })
@@ -640,10 +635,9 @@ export class Game extends Component {
     // HUD 固定件（#1632 批 2 收口）：经验条 / 血球蓝球（血蓝共用一份 prefab，故注入挂在视图上）
     RoleExpBarView.setPrefab(this.roleExpBarPrefab);
     RoleOrbView.setPrefab(this.roleOrbPrefab);
-    // HUD 固定件（#1632 批 3）：摇杆 / 怪物信息面板 / 状态图标条 / 选中光圈
+    // HUD 固定件（#1632 批 3）：摇杆 / 怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
     Joystick.setPrefab(this.joystickPrefab);
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
-    StatusIconBar.setPrefab(this.statusIconBarPrefab);
     MonsterSelectIndicator.setPrefab(this.monsterSelectIndicatorPrefab);
     // HUD 固定件（#1632 批 4）：任务追踪栏（消息日志早已 prefab 化，不改）
     QuestTracker.setPrefab(this.questTrackerPrefab);

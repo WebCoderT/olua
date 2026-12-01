@@ -111,9 +111,9 @@ export default class RoleInfoBar extends Node {
     }
 
     // 状态图标条（头像正下方，进行中状态的图标；由 StatusManager 经 RoleUIManager 刷新）
-    const statusIconBar = new StatusIconBar();
-    node(nodes.statusIcons)!.addChild(statusIconBar);
-    RoleUIManager.registerStatusIconBar(statusIconBar);
+    // 图标直接挂 prefab 的 StatusIcons（#1760：排列交给该节点上的 Layout，中间不留空层）
+    const statusRow = node(nodes.statusIcons);
+    if (statusRow) RoleUIManager.registerStatusIconBar(new StatusIconBar(statusRow));
   }
 
   /**
