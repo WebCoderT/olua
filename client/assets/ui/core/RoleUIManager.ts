@@ -42,8 +42,8 @@ interface WarehouseDialogView {
   isOpen: () => boolean;
 }
 
-/** 状态图标条视图（状态增删后重建图标） */
-interface StatusIconBarView {
+/** 状态图标条视图（状态增删后重建图标；实现在 ui/components/hud/StatusIconBar） */
+interface StatusIconView {
   updateStatuses: (badges: StatusBadge[]) => void;
 }
 
@@ -91,7 +91,7 @@ export default class RoleUIManager {
   /** 仓库弹窗视图（#1410；由 WarehouseDialog.open() 自注册 —— 它的实例由 NPC 点击按需创建） */
   private static warehouseDialog: WarehouseDialogView | null = null;
   /** 状态图标条视图 */
-  private static statusIconBar: StatusIconBarView | null = null;
+  private static statusIconBar: StatusIconView | null = null;
   /** 当前存活的怪物信息面板（未选中怪物时为 null） */
   private static monsterInfo: MonsterInfoView | null = null;
   private static monsterInfoFactory: MonsterInfoFactory | null = null;
@@ -140,7 +140,7 @@ export default class RoleUIManager {
   }
 
   /** 注册状态图标条视图（由 RoleInfoBar 注册，状态增删后重建图标） */
-  static registerStatusIconBar(view: StatusIconBarView) {
+  static registerStatusIconBar(view: StatusIconView) {
     this.statusIconBar = view;
   }
 

@@ -221,8 +221,13 @@ export const roleInfoBarLayout = {
       disconnected: T.ember[3],
     },
   },
-  /** 状态图标条（首个图标中心对齐头像中心、向右排开，横向布局；稿 `.buff` 26×26 带金线框） */
-  statusBar: { size: new Size(240, 26), spacing: 4, iconSize: new Size(26, 26) },
+  /**
+   * 状态图标（稿 `.buff` 26×26 带金线框）
+   *
+   * 只留单图标尺寸：容器尺寸 / 排列（从左往右、满 240 宽换行、3 行高）/ 间距 4 全在
+   * `ui/prefabs/hud/RoleInfoBar.prefab` 的 `StatusIcons` Layout 里（#1760：prefab 为准）
+   */
+  statusBar: { iconSize: new Size(26, 26) },
 };
 
 //#endregion
