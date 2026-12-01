@@ -340,15 +340,114 @@ function checkPartyMinLevel() {
 
 //#endregion
 
+//#region 5. 裸模出厂几何（管理端对齐清单 ↔ 客户端 role.ts）
+
+/**
+ * 裸模的两个「出厂值」副本必须逐值一致（#1656）
+ *
+ * 裸模的**当前**几何在库里（`equip_aligns` 的 `role:1|2`，对齐工作台保存，运行时覆盖出厂值）；
+ * 出厂值本身在客户端 `configs/role.ts` 的 `roleDefaultCloths`。管理端要能画「没调过时的裸模」，
+ * 又不能 import Cocos 工程里的那个文件，于是 `admin/src/data/equip-align.catalog.json` 的
+ * `role` 段是它的同价副本 —— 这份副本没有生成器（`gen-equip-align-catalog.cjs` 早就不在了），
+ * 只能靠这条守点盯着：改了 role.ts 没同步 catalog，症状是「没调过裸模的服上，管理端参考物
+ * 比游戏里高/偏十几像素」，而且画面上看不出谁错了。
+ *
+ * 同时守一个更根本的错法：**工作台不许再抄一份坐标**（#1656 修的就是这个）。两个以裸模为
+ * 参考物的预览必须走 `useRoleAlign()`（库里优先、catalog 兜底），抄死的副本不会跟着调整变。
+ */
+function checkRoleDefaultGeometry() {
+  const roleSource = read(path.join(ASSETS, "configs", "role.ts"), "configs/role.ts");
+  const catalogFile = path.join(ADMIN_SRC, "data", "equip-align.catalog.json");
+  let catalog;
+  try {
+    catalog = JSON.parse(fs.readFileSync(catalogFile, "utf8"));
+  } catch (error) {
+    fail(`读不了管理端对齐清单 admin/src/data/equip-align.catalog.json（${error.message}）`);
+    return;
+  }
+
+  /** 从 `roleDefaultCloths.set(SEX.X, { … outPositions: roleGroundPositions([ … ]) … })` 里取 8 组坐标 */
+  function readRolePositions(sex) {
+    const anchor = roleSource.indexOf(`roleDefaultCloths.set(SEX.${sex}`);
+    if (anchor < 0) return null;
+    const call = roleSource.indexOf("roleGroundPositions([", anchor);
+    if (call < 0) return null;
+    const close = roleSource.indexOf("])", call);
+    if (close < 0) return null;
+    const points = [...stripComments(roleSource.slice(call, close)).matchAll(/\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/g)].map(
+      (match) => [Number(match[1]), Number(match[2])],
+    );
+    return points.length ? points : null;
+  }
+
+  const rows = Array.isArray(catalog?.role) ? catalog.role : null;
+  if (!rows || rows.length === 0) {
+    fail("admin/src/data/equip-align.catalog.json 里没有 role 段 —— 管理端裸模参考物失去出厂值");
+    return;
+  }
+
+  for (const [sex, id, label] of [
+    ["BOY", "1", "男"],
+    ["GRIL", "2", "女"],
+  ]) {
+    const client = readRolePositions(sex);
+    if (!client) {
+      fail(`configs/role.ts 里解析不出 roleDefaultCloths 的 ${sex} outPositions（写法变了？改了就同步改本审计）`);
+      continue;
+    }
+    const row = rows.find((entry) => String(entry?.id) === id);
+    if (!row || !Array.isArray(row.outPositions)) {
+      fail(`equip-align.catalog.json 的 role 段缺 ${label}裸模（id = "${id}"）—— 对齐工作台会少一格基准`);
+      continue;
+    }
+    const admin = row.outPositions.map((point) => [Number(point?.[0]), Number(point?.[1])]);
+    if (admin.length !== client.length) {
+      fail(
+        `裸模出厂几何方向数不一致（${label}）：role.ts ${client.length} 项、catalog.json ${admin.length} 项` +
+          " —— 少一个方向那个朝向的裸模会整体歪掉",
+      );
+      continue;
+    }
+    client.forEach((point, index) => {
+      const [cx, cy] = point;
+      const [ax, ay] = admin[index] ?? [];
+      if (cx !== ax || cy !== ay) {
+        fail(
+          `裸模出厂几何漂了（${label} · 方向下标 ${index}）：role.ts [${cx}, ${cy}] vs catalog.json [${ax}, ${ay}]` +
+            " —— 改 role.ts 之后要同步 admin/src/data/equip-align.catalog.json",
+        );
+      }
+    });
+  }
+
+  // 抄死的坐标 = 下一次漂移的起点（#1656：工作台抄了出厂值，库里调成 x=16 后参考物差 15px）
+  for (const [file, label] of [
+    ["components/SkillEffectWorkbench.tsx", "技能特效工作台"],
+    ["components/EffectPlacementWorkbench.tsx", "特效挂点工作台"],
+  ]) {
+    const source = read(path.join(ADMIN_SRC, file), `admin/src/${file}`);
+    if (!source.includes("useRoleAlign(")) {
+      fail(
+        `${label}（admin/src/${file}）没有读 useRoleAlign() —— 裸模位置必须取库里的对齐几何，` +
+          "抄一份出厂值会让参考物与游戏错位（#1656）",
+      );
+    }
+  }
+}
+
+//#endregion
+
 console.log("检查数据权威与跨端约定…");
 checkEnums();
 checkNoCopies();
 checkRealtimeClose();
 checkPartyMinLevel();
+checkRoleDefaultGeometry();
 
 if (problems.length === 0) {
   console.log(
-    "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐",
+    "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐、" +
+      "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值",
   );
   process.exit(0);
 }

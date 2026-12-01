@@ -4,6 +4,7 @@ import { drawAtlasFrame } from "./atlasDraw";
 import { loadPlacedAnimation } from "./effectAtlas";
 import type { PlacedAnimation } from "./effectAtlas";
 import { Button, Field, Input } from "./ui";
+import { useRoleAlign } from "./useRoleAlign";
 import {
   SKILL_EFFECT_DIRECTION_LABELS,
   SKILL_EFFECT_PLAY_MODE_LABELS,
@@ -36,8 +37,10 @@ import {
  * ## 坐标系（与客户端逐项对齐）
  *
  * - **原点 = 参考物脚底**：状态 / 攻击 / 技能是角色脚底，区域是地面点；
- * - **角色外观节点位置按方向取**：`roleDefaultCloths` 的 `outPositions` 八个方向不同
- *   （朝下 `(0,31)`、朝上 `(1,31)`…），照抄一份在下面，换裸模素材要同步；
+ * - **角色外观节点位置按方向取**：**读库里的对齐几何**（`equip_aligns` 的 `role:1`，
+ *   由「装备对齐」工作台保存），没调过才用客户端 `configs/role.ts` 的出厂值 ——
+ *   这两份数据在游戏里是「后者覆盖前者」，抄死一份的后果是运营对着偏了 15px 的裸模
+ *   把特效拖到位，进游戏整体错位且不报错（#1656 修）；
  * - **特效节点中心 = 原画布中心**（#1652 已定的口径）：按原画布几何画，不按裁剪内容居中；
  * - **y 向上为正**：与引擎世界坐标一致；画布 y 向下，画和拖的时候翻转。
  *
@@ -55,18 +58,6 @@ import {
 const OFFSET_MAX = 2000;
 const SCALE_MIN = 0.1;
 const SCALE_MAX = 10;
-
-/** 裸模各方向的外观节点位置（来源 `client/assets/configs/role.ts` 的 `roleDefaultCloths` BOY） */
-const ROLE_POSITIONS: ReadonlyArray<readonly [number, number]> = [
-  [1, 31], // 上
-  [-0.5, 31], // 右上
-  [-1.5, 31], // 右
-  [0.5, 30], // 右下
-  [0, 31], // 下
-  [-1.5, 32], // 左下
-  [-1, 32], // 左
-  [1.5, 31], // 左上
-];
 
 /** 裸模画布尺寸（BOY：150×132）—— 用于预览取景，不是碰撞体尺寸 */
 const ROLE_CANVAS = { width: 150, height: 132 };
@@ -124,6 +115,9 @@ export function SkillEffectWorkbench({
   const dragRef = useRef<{ lastX: number; lastY: number } | null>(null);
 
   const reference = referenceOf(category);
+  /** 裸模几何：库里的对齐值优先（见文件头），八方向一起取 */
+  const roleAlign = useRoleAlign("1");
+  const rolePositions = roleAlign.positions;
   const current = offsets[direction] ?? { x: 0, y: 0 };
 
   // 画布尺寸：所有方向的角色包围盒 + 特效跨度（固定布局，切方向不跳尺寸）
@@ -132,7 +126,7 @@ export function SkillEffectWorkbench({
     let maxX = ROLE_CANVAS.width / 2;
     let minY = -ROLE_CANVAS.height / 2;
     let maxY = ROLE_CANVAS.height / 2;
-    for (const [x, y] of ROLE_POSITIONS) {
+    for (const [x, y] of rolePositions) {
       minX = Math.min(minX, x - ROLE_CANVAS.width / 2);
       maxX = Math.max(maxX, x + ROLE_CANVAS.width / 2);
       minY = Math.min(minY, y - ROLE_CANVAS.height / 2);
@@ -156,7 +150,7 @@ export function SkillEffectWorkbench({
         height: Math.max(1, ...(effect?.frames ?? []).map((frame) => frame.oh)),
       },
     };
-  }, [effect]);
+  }, [effect, rolePositions]);
 
   // 参考物图集：按方向前缀只留这一条（图集里 8 个方向挤在一张表）
   useEffect(() => {
@@ -284,8 +278,9 @@ export function SkillEffectWorkbench({
       };
       const drawBody = () => {
         if (!body || hideBody) return;
-        const [x, y] = ROLE_POSITIONS[direction];
-        drawLayer(body, frameIndex.body, x, y, 1);
+        const [x, y] = rolePositions[direction] ?? [0, 0];
+        // 缩放也取库里的（对齐工作台能改裸模大小），不然参考物与游戏里差一圈
+        drawLayer(body, frameIndex.body, x, y, roleAlign.outScale);
       };
 
       // 层级：人物下方（地面圈）先画特效，人物上方后画
@@ -293,7 +288,7 @@ export function SkillEffectWorkbench({
       drawBody();
       if (layer === "over") drawEffect();
     },
-    [layout, body, effect, hideBody, scale, current.x, current.y, direction, layer, reference],
+    [layout, body, effect, hideBody, scale, current.x, current.y, direction, layer, reference, rolePositions, roleAlign.outScale],
   );
 
   // 共享节拍：角色按动作速度（每秒循环数）走，特效按 12 fps；停尾帧的那条播完冻在尾帧
@@ -416,6 +411,15 @@ export function SkillEffectWorkbench({
           </span>{" "}
           · 蓝十字 = 脚底（挂点原点）· 虚线框 = 特效原画布 ·{" "}
           <span className="text-ink-3">层级：{layer === "under" ? "人物下方" : "人物上方"}</span>
+          {reference ? (
+            <>
+              {" "}
+              · 裸模位置：
+              <span className={roleAlign.adjusted ? "text-ink-3" : "text-ink-5"}>
+                {roleAlign.adjusted ? "库里已调（装备对齐）" : "出厂值"}
+              </span>
+            </>
+          ) : null}
         </span>
         {reference ? (
           <label className="flex items-center gap-1.5">
