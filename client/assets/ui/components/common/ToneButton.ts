@@ -109,8 +109,9 @@ export default class ToneButton extends Component {
     this.repaint();
   }
 
-  /** 写文案 */
+  /** 写文案（同时更新 `text`：运行时建的按钮与静态实例共用同一份来源） */
   public setText(text: string) {
+    this.text = text;
     if (this.label) this.label.string = text;
   }
 
