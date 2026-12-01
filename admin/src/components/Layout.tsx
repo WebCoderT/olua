@@ -7,6 +7,7 @@ import {
   ensureAtlasCatalog,
   ensureGameData,
   ensureMapCatalog,
+  ensureRoleAlign,
   gameDataVersion,
   mapCatalogVersion,
   PERMISSION,
@@ -349,6 +350,13 @@ export function Layout() {
   // 与上面两份缓存同一个套路 —— 预拉一次，弹窗里同步读，不再每次现拉。
   useEffect(() => {
     void ensureAtlasCatalog();
+  }, []);
+
+  // 裸模对齐几何（#1656）：技能特效 / 特效挂点两个工作台都以裸模为参考物，
+  // 而裸模位置有两份数据（库里的 `role:1|2` 覆盖客户端出厂值）。预拉一次让参考物
+  // 与游戏同源，工作台挂载时读内存（读不到才是出厂值）。
+  useEffect(() => {
+    void ensureRoleAlign();
   }, []);
 
   // 订阅两份模块缓存的落地信号（#1268）：它们都是异步拉、同步读 —— 页面首渲时快照还没到，
