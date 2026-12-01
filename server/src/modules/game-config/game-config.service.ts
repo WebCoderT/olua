@@ -2,7 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
+import { AcquireChannel, SKILL_OWNER_LABELS, SkillOwnerValue } from "../../common/constants/game-config";
 import { ConfigOwnerValue, idRuleText, ownerOfConfigId } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
@@ -2079,6 +2079,7 @@ export class GameConfigService {
     // 否则运营勾上标记、表单里还留着旧分类（比如状态 2）时，会先撞 assertSkillBehavior
     // 报「分类必须是状态」这种跟自己刚做的改动无关的红字
     if (next.is_basic_attack === 1) {
+      this.assertBasicAttackOwner(next);
       this.normalizeBasicAttack(next);
       this.assertSingleBasicAttack(next);
     }
@@ -2166,6 +2167,7 @@ export class GameConfigService {
       updated_at: Date.now(),
     };
     if (row.is_basic_attack === 1) {
+      this.assertBasicAttackOwner(row);
       this.normalizeBasicAttack(row);
       this.assertSingleBasicAttack(row);
     }
@@ -2676,6 +2678,24 @@ export class GameConfigService {
   }
 
   // —— 内部 ——
+
+  /**
+   * 基础攻击只能是角色技能（#1748）
+   *
+   * 怪物技能由服务端 AI 释放，没有「该职业的普通攻击」这个语义；客户端
+   * `rebuildBasicAttacks` 也按 `owner !== 'monster'` 过滤 —— 勾在怪物行上等于
+   * 「管理端显示徽章、客户端拿不到这条」，魔法师的普攻就是这样消失过一次
+   * （9004 是怪物段，勾了标记、职业填了魔法师，客户端按 owner 过滤掉，
+   * 新号就只看到道士那条）。
+   */
+  private assertBasicAttackOwner(row: SkillRow): void {
+    if (row.owner === "role") return;
+    throw new BizException(
+      BizCode.PARAM_INVALID,
+      `基础攻击技能只能是角色技能（技能 ${row.id} 的归属是${SKILL_OWNER_LABELS[row.owner as SkillOwnerValue] ?? row.owner}）——` +
+        ` 怪物技能由服务端 AI 释放，不需要基础攻击`,
+    );
+  }
 
   /**
    * 基础攻击技能的固定值（#1743 / #1748）

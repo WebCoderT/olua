@@ -23,7 +23,8 @@
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
  * 八、**基础攻击技能**（#1743 / #1748）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
  *    动作锁 / 冷却 / 蓝耗 / 自动释放 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
- *    同职业第二条 400，升级被拒（20034 而不是 20036）；启动期把存量行的 `can_auto` 补成 1
+ *    同职业第二条 400，升级被拒（20034 而不是 20036）；**只能是角色技能**（怪物技能 400）；
+ *    启动期把存量行的 `can_auto` 补成 1、把怪物行上的标记清掉
  *
  * 进程内起 Nest（与 `e2e-skill-cooldowns` 同款）：这一套全是 HTTP 管理端接口，不需要 WS 夹具，
  * 进程内起服省掉一个子进程与端口等待。走的是 `dist/`，前置是 `npm run build`。
@@ -147,6 +148,8 @@ async function startApp() {
       db.prepare("INSERT INTO statuses (id, label, icon) VALUES ('2301', '旧目录探针', 'skill/icon/8888')").run();
       // 基础攻击固定自动释放（#1748）：同样只在启动期跑 —— 标记勾上但 can_auto 还是 0 的老行
       db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1302', 'role', '自动释放探针', 1, 0)").run();
+      // 基础攻击只属于角色技能（#1748）：怪物行上勾过的存量标记，启动期清掉
+      db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('9503', 'monster', '怪物普攻探针', 1, 1)").run();
     });
 
     app = await startApp();
@@ -156,6 +159,7 @@ async function startApp() {
       skill: db.prepare("SELECT icon FROM skills WHERE id = '1301'").get(),
       status: db.prepare("SELECT icon FROM statuses WHERE id = '2301'").get(),
       basicAuto: db.prepare("SELECT can_auto FROM skills WHERE id = '1302'").get(),
+      basicMonster: db.prepare("SELECT is_basic_attack FROM skills WHERE id = '9503'").get(),
       leftover:
         db.prepare("SELECT COUNT(1) AS total FROM skills WHERE icon LIKE 'skill/icon/%'").get()?.total ??
         -1,
@@ -168,11 +172,16 @@ async function startApp() {
       "基础攻击技能启动期补齐 can_auto = 1（#1748：老行标记勾了、自动释放还是 0）",
       String(migrated.basicAuto?.can_auto),
     );
+    check(
+      Number(migrated.basicMonster?.is_basic_attack) === 0,
+      "怪物行上的基础攻击标记启动期清掉（#1748：客户端按 owner 过滤，勾了等于没有）",
+      String(migrated.basicMonster?.is_basic_attack),
+    );
 
     const cleaned = withDb((db) => {
-      db.prepare("DELETE FROM skills WHERE id IN ('1301', '1302')").run();
+      db.prepare("DELETE FROM skills WHERE id IN ('1301', '1302', '9503')").run();
       db.prepare("DELETE FROM statuses WHERE id = '2301'").run();
-      return db.prepare("SELECT COUNT(1) AS total FROM skills WHERE id IN ('1301', '1302')").get()?.total ?? -1;
+      return db.prepare("SELECT COUNT(1) AS total FROM skills WHERE id IN ('1301', '1302', '9503')").get()?.total ?? -1;
     });
     check(Number(cleaned) === 0, "探针行清掉（不影响后面的列表计数）", String(cleaned));
 
@@ -394,6 +403,33 @@ async function startApp() {
       },
     });
     check(basicOtherOccupation.code === 0, "换个职业（道士）能建第二条", `${basicOtherOccupation.status}/${basicOtherOccupation.message}`);
+
+    // 基础攻击只属于角色技能（#1748）：怪物技能由服务端 AI 释放，客户端 `rebuildBasicAttacks`
+    // 也按 owner 过滤 —— 勾在怪物行上等于「管理端有徽章、客户端拿不到」
+    const basicOnMonster = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "9502",
+        owner: "monster",
+        label: "怪物普攻探针",
+        occupation: "4",
+        isBasicAttack: true,
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }],
+      },
+    });
+    check(basicOnMonster.status === 400, "怪物技能勾基础攻击被拒", `${basicOnMonster.status}/${basicOnMonster.message}`);
+    check(basicOnMonster.message.includes("只能是角色技能"), "文案说明「只能是角色技能」", basicOnMonster.message);
+
+    const plainMonster = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { id: "9502", label: "怪物普通技能", category: "0", damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }] },
+    });
+    check(plainMonster.code === 0, "怪物技能（不勾标记）能建", `${plainMonster.status}/${plainMonster.message}`);
+    const basicMonsterPatch = await api("PATCH", "admin/skills/9502", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: true } });
+    check(basicMonsterPatch.status === 400, "PATCH 把怪物技能改成基础攻击同样被拒", `${basicMonsterPatch.status}/${basicMonsterPatch.message}`);
+    await api("DELETE", "admin/skills/9502", { token: adminToken, zoneId: ADMIN_ZONE });
 
     // 升级：20034「目标不合法」而不是 20036「已到顶」—— 后者暗示「加档就能升」，而档数被锁在 1
     const roleId = role.data && role.data.id;

@@ -336,6 +336,17 @@ check(
   /canAuto: form\.isBasicAttack \? true : undefined/.test(createSubmitBody),
   "新建表单：基础攻击提交 canAuto = true（此前根本没提交这个字段，落库变 0）",
 );
+// 基础攻击只属于角色技能（#1748）：怪物行勾了，客户端按 owner 过滤 → 管理端有徽章、游戏里没有
+const basicOwnerGuards = skillsPage.match(/disabled=\{form\.owner !== "role"\}/g) || [];
+check(basicOwnerGuards.length >= 2, "编辑 / 新建两处都把「基础攻击」复选框按归属禁用", String(basicOwnerGuards.length));
+check(
+  /if \(form\.owner !== "role"\) return;/.test(skillsPage),
+  "勾选处理本身也有归属守卫（禁用只管住鼠标，键盘 / 脚本还能触发 change）",
+);
+check(
+  /if \(owner !== "role"\) next\.isBasicAttack = false;/.test(skillsPage),
+  "新建时把归属切到怪物会清掉标记（否则提交必被服务端 400）",
+);
 check(
   /isBasicAttack: form\.isBasicAttack,/.test(submitBody),
   "提交时带上标记（否则勾了保存下去还是 0）",
