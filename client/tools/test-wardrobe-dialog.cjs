@@ -179,7 +179,16 @@ try {
   const tabInstances = tabObjs.filter((o) => o.__type__ === "cc.PrefabInstance");
   check("TabBar 烘了 6 颗页签（TabItem 嵌套实例）", tabInstances.length === 6);
   check("TabBar 槽位名 Tab0~Tab5", [0, 1, 2, 3, 4, 5].every((i) => tabByName(`Tab${i}`) !== undefined));
-  check("TabBar 根 PrefabInfo 登记了全部嵌套实例（否则编辑器按空节点处理）", tabObjs.some((o) => o.__type__ === "cc.PrefabInfo" && (o.nestedPrefabInstanceRoots ?? []).length === 6));
+  // #1686：必须是**根节点 `_prefab` 指向的那一份** —— 引擎展开只读 `node.prefab`。
+  // 写成 `some(...length === 6)` 会让「登记在别的 PrefabInfo 上」也过（12 份 prefab 就是这么漏的）。
+  const tabRootIdx = tabObjs.findIndex((o) => o.__type__ === "cc.Node" && o._parent === null);
+  const tabRegistered = tabObjs[tabObjs[tabRootIdx]._prefab.__id__].nestedPrefabInstanceRoots ?? [];
+  const tabStubIds = tabObjs.map((o, i) => (o.__type__ === "cc.Node" && tabObjs[o._prefab?.__id__]?.instance ? i : -1)).filter((i) => i >= 0);
+  check(
+    "TabBar 根 PrefabInfo 登记了全部 6 枚占位节点（引擎只读根那份）",
+    tabRegistered.length === 6 && tabStubIds.length === 6 && tabStubIds.every((id) => tabRegistered.some((r) => r.__id__ === id)),
+    `登记 ${tabRegistered.length} / 占位 ${tabStubIds.length}`,
+  );
   // 引用完整性（与 WardrobeFrame 段同判据）
   let tabDangling = 0;
   for (const o of tabObjs) {

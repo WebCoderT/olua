@@ -74,7 +74,18 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "TiYNRZeR4Of25AxP32SRsM"
+    "fileId": "TiYNRZeR4Of25AxP32SRsM",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 3
+      },
+      {
+        "__id__": 5
+      },
+      {
+        "__id__": 7
+      }
+    ]
   },
   {
     "__type__": "cc.Node",
@@ -150,17 +161,6 @@
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "GoyGkRcvtZg44PQthWv/vt",
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 3
-      },
-      {
-        "__id__": 5
-      },
-      {
-        "__id__": 7
-      }
-    ],
     "instance": {
       "__id__": 49
     }

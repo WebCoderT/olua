@@ -159,7 +159,7 @@ def main():
         tmx_obj = (f'\n <objectgroup id="2" name="objects" draworder="topdown">\n'
                    f"{objs_xml}\n </objectgroup>")
     tmx = f'''<?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" orientation="orthogonal" renderorder="right-down" width="{mw}" height="{mh}" tilewidth="{CELL_W}" tileheight="{CELL_H}" infinite="0" nextlayerid="3" nextobjectid="{len(obj_records) + 1}">
+<map version="1.0" orientation="orthogonal" renderorder="right-down" width="{mw}" height="{mh}" tilewidth="{CELL_W}" tileheight="{CELL_H}" infinite="0" nextlayerid="3" nextobjectid="{len(obj_records) + 1}">
  <imagelayer id="1" name="ground"><image source="{name}-纯地面.png" width="{px_w}" height="{px_h}"/></imagelayer>{tmx_obj}
 </map>
 '''

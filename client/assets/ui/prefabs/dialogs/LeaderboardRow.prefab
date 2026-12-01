@@ -279,7 +279,18 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "070d9GsXTRXVuk3EmWRwOG6"
+    "fileId": "070d9GsXTRXVuk3EmWRwOG6",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 5
+      },
+      {
+        "__id__": 6
+      },
+      {
+        "__id__": 7
+      }
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -319,17 +330,6 @@
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "GoyGkRcvtZg44PQthWv/vt",
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 5
-      },
-      {
-        "__id__": 6
-      },
-      {
-        "__id__": 7
-      }
-    ],
     "instance": {
       "__id__": 51
     }

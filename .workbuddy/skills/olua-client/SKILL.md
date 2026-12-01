@@ -617,7 +617,14 @@ close() {
     —— 这个 `fileId` 不是随机值，override 的 `localID` 也用目标 prefab 内部那一套
   - `cc.PrefabInstance { fileId: 随机, prefabRootNode: {__id__: 本 prefab 根节点}, propertyOverrides,
     mountedChildren: [], mountedComponents: [], removedComponents: [] }`
-  - **根 PrefabInfo 的 `nestedPrefabInstanceRoots` 必须列出每个占位节点**，否则编辑器按普通空节点处理
+  - **根 PrefabInfo 的 `nestedPrefabInstanceRoots` 必须列出每个占位节点**，否则编辑器按普通空节点处理。
+    而且必须写在**根节点 `_prefab` 指向的那一份**上 —— 引擎展开只有一条路
+    （`expandNestedPrefabInstanceNode(node)` → `node.prefab.nestedPrefabInstanceRoots`，`node` = 根节点），
+    写到别的 PrefabInfo 上（尤其是某个占位节点自己那份）= 引擎当没有实例，`instantiate()` 后占位节点仍是空壳，
+    `getComponent(Label)` 一律 null：HUD 文字整片消失、`MessageLog.render()` 抛异常把 `Game.start` 打断（#1686）。
+    断言也别写 `some(o => o.nestedPrefabInstanceRoots.length === n)`（「某一份有」就过，恰好漏掉错位），
+    要写成「根那份的集合 == 全部占位节点」—— `tools/audit-prefab-nesting.cjs` 守这一条，
+    数据修补脚本是 `client/tools/fix-nested-roots.cjs`（幂等，`--write` 才落盘）
   - override = `CCPropertyOverrideInfo { targetInfo: cc.TargetInfo { localID: [fileId] }, propertyPath, value }`；
     覆盖 `_contentSize` 这类会触发 relayout 的属性（`DialogFrame.onLoad/update` 按 UITransform 重排）
     在编辑器里就能得到正确摆位 —— prefab 默认尺寸与弹窗尺寸不同时必须覆盖。

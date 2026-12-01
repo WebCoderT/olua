@@ -631,7 +631,24 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "hSi8+nTWNK31lBAyJ5wPELRO"
+    "fileId": "hSi8+nTWNK31lBAyJ5wPELRO",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 6
+      },
+      {
+        "__id__": 7
+      },
+      {
+        "__id__": 8
+      },
+      {
+        "__id__": 18
+      },
+      {
+        "__id__": 19
+      }
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -749,23 +766,6 @@
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "GoyGkRcvtZg44PQthWv/vt",
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 6
-      },
-      {
-        "__id__": 7
-      },
-      {
-        "__id__": 8
-      },
-      {
-        "__id__": 18
-      },
-      {
-        "__id__": 19
-      }
-    ],
     "instance": {
       "__id__": 117
     }

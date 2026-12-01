@@ -40,9 +40,14 @@ export default class MessageLog extends Node {
   private collapsed = false;
   /** 面板底板节点（VectorPlate 随尺寸重画；收起/展开只改它的 contentSize） */
   private plateNode: Node;
-  /** 计数 / 上限文本 */
-  private countLabel: Label;
-  private denLabel: Label;
+  /**
+   * 计数 / 上限文本
+   *
+   * 可空：#1686 之前 prefab 的嵌套实例没展开时这里拿到 null，`render()` 直接抛
+   * `Cannot set properties of null` 把整个 `Game.start` 打断。缺件只该少一行数字，不该进不去游戏。
+   */
+  private countLabel: Label | null;
+  private denLabel: Label | null;
   /** 容量条绘制层（挂 CapBarAnchor 原点） */
   private capGraphics: Graphics;
   /** 收起钮零件（挂 CollapseAnchor 原点；hover 重绘走 Graphics） */
@@ -85,8 +90,8 @@ export default class MessageLog extends Node {
       return comp;
     };
     this.plateNode = nodeOf(paths.plate)!;
-    this.countLabel = labelOf(paths.count)!;
-    this.denLabel = labelOf(paths.den)!;
+    this.countLabel = labelOf(paths.count);
+    this.denLabel = labelOf(paths.den);
     this.rowsAnchor = nodeOf(paths.rows)!;
     const headTitle = nodeOf(paths.headTitle);
     if (headTitle) this.headNodes.push(headTitle);
@@ -138,8 +143,8 @@ export default class MessageLog extends Node {
     this.rowsAnchor.active = !this.collapsed;
     this.footNodes.forEach((node) => (node.active = !this.collapsed));
     // 计数：当前条数（金）+ ` / 1000`（弱化）。数字右对齐到固定槽位，位数变化时后缀不跟着跳
-    this.countLabel.string = `${MessageLogStore.count()}`;
-    this.denLabel.string = ` / ${MessageLogStore.CAPACITY}`;
+    if (this.countLabel) this.countLabel.string = `${MessageLogStore.count()}`;
+    if (this.denLabel) this.denLabel.string = ` / ${MessageLogStore.CAPACITY}`;
     this.repaintCapBar();
     if (!this.collapsed) this.renderRows();
     // 收起钮文字随状态切（文案属内容；按钮底板样式由 Graphics 绘制，不随数据变）

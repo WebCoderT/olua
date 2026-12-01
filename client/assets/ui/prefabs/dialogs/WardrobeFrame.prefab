@@ -845,6 +845,17 @@
       "__id__": 0
     },
     "fileId": "5h2/wckWnCEJPw1YfheVnQ",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 8
+      },
+      {
+        "__id__": 12
+      },
+      {
+        "__id__": 66
+      }
+    ],
     "instance": null,
     "targetOverrides": null
   },
@@ -960,18 +971,7 @@
     },
     "fileId": "2M7OFv5CuvlE598LLmieMS",
     "instance": null,
-    "targetOverrides": null,
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 8
-      },
-      {
-        "__id__": 66
-      },
-      {
-        "__id__": 12
-      }
-    ]
+    "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",
