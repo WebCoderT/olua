@@ -1,4 +1,4 @@
-import { Animation, AnimationClip, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
+import { Animation, AnimationClip, AnimationState, isValid, Node, resources, SpriteAtlas, SpriteFrame } from "cc";
 import { BLANK_FRAME_MAX_AREA, getAnimationName, getAnimationFrameBase, directions, monsterActionAtlas, monsterAnimation, roleActionAtlas, roleAnimationMap } from "../../configs/animation";
 import { AnimationKind, SpeedRate } from "../../types/animation";
 import { getFrameIndex, getFrameOrder } from "../utils/animation/FrameOrder";
@@ -285,14 +285,46 @@ export default class AnimationHelper {
    * 逐个 `state.stop()` 而不是 `animate.stop()`：后者只停 cross-fade 内部那套权重，
    * 不会把状态从全局 AnimationManager 摘掉（论坛里「我先 stop 了还照样崩」就是这个原因）。
    * 片段是**缓存共享**的，这里只停状态、不碰 clips 资源。
+   *
+   * **状态名不等于片段名**（#1716）：`addClip(clip, name)` 的状态名是调用方给的别名，而片段按
+   * 「资源 + 帧率」跨节点共享缓存，`clip.name` 只记得**第一个**创建它的别名。所以按
+   * `getState(clip.name)` 反查，在「同一套图集被多个节点用不同别名播」时会查错或查空 ——
+   * 角色选择界面的预览帧 / 选中光圈就是这样（别名带节点名、图集按职业 + 性别共享）。
+   * 漏停的状态在节点销毁后仍每帧往死精灵写 `spriteFrame`：`Sprite._applySpriteSize` 读
+   * `node._uiProps.uiTransformComp`（UITransform 已随节点销毁）→ 控制台一帧一条
+   * `Cannot read properties of null (reading 'setContentSize')`，渲染侧同栈再报一条 `width`。
+   * 因此这里直接读组件自己的状态表（键 = 真实状态名），不再按片段名猜。
    */
   static stopStates(animate: Animation | null | undefined) {
     if (!animate) return;
+    for (const state of this.statesOf(animate)) {
+      if (state.isPlaying) state.stop();
+    }
+  }
+
+  /**
+   * 取一个动画组件上的**全部**状态
+   *
+   * 优先读引擎的状态表：它是唯一「状态名 → 状态」的全量表（`clips` 给不出别名，
+   * `getState(name)` 又要求先知道名字）。`_nameToState` 在声明里是 protected，这里按内部字段读；
+   * 读不到时退回「按片段名反查」的老路径（常规同一别名场景仍然有效），保证不空转。
+   */
+  private static statesOf(animate: Animation): AnimationState[] {
+    const table = (animate as unknown as { _nameToState?: Record<string, AnimationState | null> })._nameToState;
+    const states: AnimationState[] = [];
+    if (table) {
+      for (const name in table) {
+        const state = table[name];
+        if (state) states.push(state);
+      }
+      if (states.length) return states;
+    }
     for (const clip of animate.clips) {
       if (!clip) continue;
       const state = animate.getState(clip.name);
-      if (state && state.isPlaying) state.stop();
+      if (state) states.push(state);
     }
+    return states;
   }
 
   /** 这个节点还允不允许起动画：已进销毁队列（`ToDestroy`）的节点不行 —— 起了就停不掉，只会留残留状态 */
