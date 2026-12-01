@@ -4064,10 +4064,6 @@ export type SkillEffect = {
    */
   action: string;
   /**
-   * 类别：attack（攻击） / skill（技能） / target（目标） / area（区域）
-   */
-  category: "attack" | "skill" | "target" | "area";
-  /**
    * 播放形态：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）
    */
   playMode: "once" | "loop" | "hold_last";
@@ -4751,10 +4747,6 @@ export type CreateSkillEffect = {
    */
   action?: string;
   /**
-   * 类别
-   */
-  category?: "attack" | "skill" | "target" | "area";
-  /**
    * 播放形态
    */
   playMode?: "once" | "loop" | "hold_last";
@@ -4793,10 +4785,6 @@ export type UpdateSkillEffect = {
    * 动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）
    */
   action?: string;
-  /**
-   * 类别
-   */
-  category?: "attack" | "skill" | "target" | "area";
   /**
    * 播放形态
    */
@@ -12889,10 +12877,6 @@ export type SkillEffectQuery = {
    * 排序方向：asc 升序 / desc 降序
    */
   order?: "asc" | "desc";
-  /**
-   * 类别筛选：attack / skill / target / area（不传 = 全部）
-   */
-  category?: "attack" | "skill" | "target" | "area";
 };
 
 export type QuestQuery = {

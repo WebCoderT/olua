@@ -3,7 +3,7 @@ import { skillDetailOf, type SkillDetailData } from "../../../configs/skill-deta
 import { skillDetailDialogLayout } from "../../../configs/hudLayout";
 import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../../configs/skill";
 import { getText, type uiTexts } from "../../../configs/texts";
-import type { SkillEffectCategory, SkillId } from "../../../types/skill";
+import type { SkillEffectSlot, SkillId } from "../../../types/skill";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { wrappedHeight } from "../../helpers/TextLayout";
@@ -387,7 +387,7 @@ export default class SkillDetailDialog extends BaseDialog {
 }
 
 /** 特效槽位 → 文案 key（四个槽位与服务端 skill_effects 类别逐值一致） */
-function effectSlotKey(slot: SkillEffectCategory): TextKey {
+function effectSlotKey(slot: SkillEffectSlot): TextKey {
   if (slot === "attack") return "skill_detail_slot_attack";
   if (slot === "skill") return "skill_detail_slot_skill";
   if (slot === "target") return "skill_detail_slot_target";

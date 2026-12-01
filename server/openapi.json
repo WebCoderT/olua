@@ -8205,7 +8205,7 @@
     },
     "/admin/skill-effects": {
       "get": {
-        "description": "category：attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被几个技能槽位引用），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `category` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被几个技能槽位引用），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminSkillEffect.list",
         "parameters": [
           {
@@ -8265,21 +8265,6 @@
                 "desc"
               ]
             }
-          },
-          {
-            "name": "category",
-            "required": false,
-            "in": "query",
-            "description": "类别筛选：attack / skill / target / area（不传 = 全部）",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "attack",
-                "skill",
-                "target",
-                "area"
-              ]
-            }
           }
         ],
         "responses": {
@@ -8327,7 +8312,7 @@
         }
       },
       "post": {
-        "description": "`name` / `resource` / `category` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer` 按类别（区域 = under，其余 over）、`offsets` 全 0、`scale = 1`。\n\n- `resource` 是 resources 相对路径（不带扩展名），管理端只从 effect/skill/ 选；\n- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n建完在技能页的对应类别下拉里就能选到。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。\n\n- `resource` 是 resources 相对路径（不带扩展名），管理端只从 effect/skill/ 选；\n- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n建完在技能页的四个槽位下拉里都能选到（不再按类别限制，见 #1736）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkillEffect.create",
         "parameters": [],
         "requestBody": {
@@ -8384,7 +8369,7 @@
     },
     "/admin/skill-effects/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `offsets`：**整份替换**；不传则不改。可以只传改动过的那几个方向（缺项按 0），但传了就必须是完整意图 —— 客户端按 8 项取用。\n- `category`：改了类别不会动技能槽位；若某技能把它放在不匹配的槽位，保存技能时会报 400。\n- id 不存在 → 404（`50154`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `offsets`：**整份替换**；不传则不改。可以只传改动过的那几个方向（缺项按 0），但传了就必须是完整意图 —— 客户端按 8 项取用。\n- id 不存在 → 404（`50154`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkillEffect.update",
         "parameters": [
           {
@@ -27660,16 +27645,6 @@
             "type": "string",
             "description": "动作分组（#1726）：图集里一套动作的分组名（帧路径中间那段，如 casting / loop）。空串 = 整包播（把图集里所有帧当一条序列）"
           },
-          "category": {
-            "type": "string",
-            "description": "类别：attack（攻击） / skill（技能） / target（目标） / area（区域）",
-            "enum": [
-              "attack",
-              "skill",
-              "target",
-              "area"
-            ]
-          },
           "playMode": {
             "type": "string",
             "description": "播放形态：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）",
@@ -27720,7 +27695,6 @@
           "name",
           "resource",
           "action",
-          "category",
           "playMode",
           "duration",
           "layer",
@@ -28763,16 +28737,6 @@
             "description": "动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）",
             "maxLength": 40
           },
-          "category": {
-            "type": "string",
-            "description": "类别",
-            "enum": [
-              "attack",
-              "skill",
-              "target",
-              "area"
-            ]
-          },
           "playMode": {
             "type": "string",
             "description": "播放形态",
@@ -28833,16 +28797,6 @@
             "type": "string",
             "description": "动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）",
             "maxLength": 40
-          },
-          "category": {
-            "type": "string",
-            "description": "类别",
-            "enum": [
-              "attack",
-              "skill",
-              "target",
-              "area"
-            ]
           },
           "playMode": {
             "type": "string",
@@ -41600,16 +41554,6 @@
               "desc"
             ],
             "default": "desc"
-          },
-          "category": {
-            "type": "string",
-            "description": "类别筛选：attack / skill / target / area（不传 = 全部）",
-            "enum": [
-              "attack",
-              "skill",
-              "target",
-              "area"
-            ]
           }
         }
       },

@@ -6,8 +6,6 @@ import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
 import { loadSkillEffects } from "../components/effect-library";
 import {
-  SKILL_EFFECT_CATEGORY_LABELS,
-  SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_COUNT,
   SKILL_EFFECT_LAYER_LABELS,
   SKILL_EFFECT_PLAY_MODE_LABELS,
@@ -141,23 +139,18 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
   return (
     <Field
       label="身上特效"
-      hint="关联一条「技能特效」记录（不限类别）；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。0 = 只在图标栏显示"
+      hint="关联一条「技能特效」记录；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。0 = 只在图标栏显示"
     >
       <Select value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="0">（不配置）</option>
-        {SKILL_EFFECT_CATEGORY_VALUES.map((category) => {
-          const options = list.filter((item) => item.category === category);
-          if (options.length === 0) return null;
-          return (
-            <optgroup key={category} label={SKILL_EFFECT_CATEGORY_LABELS[category]}>
-              {options.map((item) => (
-                <option key={item.id} value={String(item.id)}>
-                  {item.name}（#{item.id}）
-                </option>
-              ))}
-            </optgroup>
-          );
-        })}
+        {/* 记录上没有类别（#1736）：平铺按名称排序，找一条驻场光就靠名字 */}
+        {[...list]
+          .sort((left, right) => left.name.localeCompare(right.name, "zh-Hans-CN"))
+          .map((item) => (
+            <option key={item.id} value={String(item.id)}>
+              {item.name}（#{item.id}）
+            </option>
+          ))}
         {/* 记录被删 / 列表还没拉到：保留原值，避免保存时被悄悄清空 */}
         {value !== "0" && !selected ? <option value={value}>#{value}（未在列表中）</option> : null}
       </Select>
@@ -166,8 +159,6 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
       ) : null}
       {selected ? (
         <p className="mt-2 text-xs text-ink-5">
-          {SKILL_EFFECT_CATEGORY_LABELS[selected.category as keyof typeof SKILL_EFFECT_CATEGORY_LABELS] ?? selected.category}
-          {" · "}
           {SKILL_EFFECT_PLAY_MODE_LABELS[selected.playMode as SkillEffectPlayMode] ?? selected.playMode}
           {" · "}
           {SKILL_EFFECT_LAYER_LABELS[selected.layer as SkillEffectLayer] ?? selected.layer}

@@ -25,10 +25,10 @@ import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
 import {
-  SKILL_EFFECT_CATEGORY_HINTS,
-  SKILL_EFFECT_CATEGORY_LABELS,
-  SKILL_EFFECT_CATEGORY_VALUES,
-  type SkillEffectCategory,
+  SKILL_EFFECT_SLOT_HINTS,
+  SKILL_EFFECT_SLOT_LABELS,
+  SKILL_EFFECT_SLOT_VALUES,
+  type SkillEffectSlot,
 } from "../../../server/src/common/constants/skill-effect";
 // 按等级冷却（#1674）：档数上限 / 单档限界**直引服务端常量**，页面里不另写一份数字 ——
 // 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
@@ -217,8 +217,8 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 校验分工：跨字段约束（状态型技能必须有状态、主动技能至少一条倍率）在这里做**即时提示**，
  * 权威在服务端（`assertSkillConsistency`：40000）。`owner` / `id` 是行身份，不可改。
  */
-/** 技能特效的四个槽位（#1656）：类别就是槽位，键名 = `skills.effect_<类别>_id` */
-type SkillEffectSlotKey = SkillEffectCategory;
+/** 技能特效的四个槽位（#1656）：键名 = `skills.effect_<槽位>_id`（记录侧不带类别，#1736） */
+type SkillEffectSlotKey = SkillEffectSlot;
 
 /** 表单字段名（槽位 → SkillForm 的键） */
 const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectAttackId" | "effectSkillId" | "effectTargetId" | "effectAreaId"> = {
@@ -259,18 +259,19 @@ function SkillEffectSlots({
   return (
     <div>
       <span className="mb-2 block text-xs font-medium text-ink-4">
-        技能特效（四类各选一条；资源与挂点在「技能特效」页维护）
+        技能特效（四个槽位各选一条；资源与挂点在「技能特效」页维护，任意特效都能选）
       </span>
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
-        {SKILL_EFFECT_CATEGORY_VALUES.map((key) => {
-          const options = list.filter((item) => item.category === key);
+        {SKILL_EFFECT_SLOT_VALUES.map((key) => {
+          // #1736 起记录上没有类别：四个槽位都列全部特效（服务端只校验记录存在）
+          const options = list;
           const value = slots[key];
           const known = options.some((item) => String(item.id) === value);
           return (
             <Field
               key={key}
-              label={`${SKILL_EFFECT_CATEGORY_LABELS[key]}特效`}
-              hint={SKILL_EFFECT_CATEGORY_HINTS[key]}
+              label={`${SKILL_EFFECT_SLOT_LABELS[key]}特效`}
+              hint={SKILL_EFFECT_SLOT_HINTS[key]}
             >
               <Select value={value} onChange={(event) => onChange(key, event.target.value)}>
                 <option value="0">（不配置）</option>

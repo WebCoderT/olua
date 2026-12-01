@@ -214,12 +214,12 @@ async function api(method, url, options = {}) {
 
     //#region 一、建记录 + 默认值
 
-    group("一、建记录：只给名称 / 资源 / 类别，其余按类别取默认");
+    group("一、建记录：只给名称 / 资源，其余取默认（记录上没有类别，#1736）");
 
     const created = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "落点圈", resource: "effect/skill/1102", category: "area" },
+      body: { name: "落点圈", resource: "effect/skill/1102" },
     });
     check(created.code === 0, "新建区域类特效成功", `${created.status}/${created.message}`);
     const areaId = created.data && created.data.id;
@@ -230,8 +230,8 @@ async function api(method, url, options = {}) {
       JSON.stringify(created.data && { playMode: created.data.playMode, duration: created.data.duration }),
     );
     check(
-      created.data && created.data.layer === "under",
-      "区域类默认压在人物下方（地面圈盖住脚是可见的错）",
+      created.data && created.data.layer === "over",
+      "新建默认层级 over（#1736 之前「区域」类给 under，现在一律手选）",
       created.data && created.data.layer,
     );
     check(
@@ -246,17 +246,17 @@ async function api(method, url, options = {}) {
       created.data && JSON.stringify(created.data.action),
     );
 
-    // 再建一条攻击类，给「槽位与类别匹配」那段用（状态类已随 #1670 下线）
+    // 再建一条，给下面「任何槽位都能引它」那段用（#1736：记录不再有类别）
     const attackEffect = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "挥砍光", resource: "effect/skill/1002", category: "attack" },
+      body: { name: "挥砍光", resource: "effect/skill/1002" },
     });
     const attackEffectId = attackEffect.data && attackEffect.data.id;
-    check(attackEffect.code === 0 && typeof attackEffectId === "number", "新建攻击类特效成功", attackEffect.message);
+    check(attackEffect.code === 0 && typeof attackEffectId === "number", "再建一条特效成功", attackEffect.message);
     check(
       attackEffect.data && attackEffect.data.layer === "over",
-      "非区域类默认在人物上方",
+      "默认层级同样是 over",
       attackEffect.data && attackEffect.data.layer,
     );
 
@@ -363,29 +363,28 @@ async function api(method, url, options = {}) {
 
     group("三、校验：越界 / 非法一律 400，且不动库");
 
-    const badCategory = await api("POST", "admin/skill-effects", {
+    // #1736 从记录上删掉了 category：旧客户端 / 旧脚本再传这个键不会报错（DTO 白名单
+    // 丢掉未知字段），但回执里不能再有它 —— 断言「没有」比断言「有默认值」更诚实
+    const legacyCategory = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "坏类别", resource: "effect/skill/1102", category: "effect" },
-    });
-    check(badCategory.status === 400 && badCategory.code === 40000, "category 不在四类里 → 400 / 40000", `${badCategory.status}/${badCategory.code}`);
-
-    // #1670 下线了第 5 类（status）：状态特效只在状态行上配，槽位再收就是两处重复
-    const retiredStatus = await api("POST", "admin/skill-effects", {
-      token: adminToken,
-      zoneId: ADMIN_ZONE,
-      body: { name: "退休类别", resource: "effect/status/2004", category: "status" },
+      body: { name: "旧客户端载荷", resource: "effect/skill/1102", category: "area" },
     });
     check(
-      retiredStatus.status === 400 && retiredStatus.code === 40000,
-      "category = status 已下线 → 400（存量行由启动期迁移改成 skill）",
-      `${retiredStatus.status}/${retiredStatus.code}`,
+      legacyCategory.code === 0,
+      "带 category 的旧载荷仍能建（未知字段被白名单忽略，不该 400）",
+      `${legacyCategory.status}/${legacyCategory.message}`,
+    );
+    check(
+      legacyCategory.data && !("category" in legacyCategory.data),
+      "回执里不再有 category（#1736 已从记录上删掉）",
+      JSON.stringify(legacyCategory.data && Object.keys(legacyCategory.data)),
     );
 
     const badResource = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "坏资源", resource: "skill/1001", category: "attack" },
+      body: { name: "坏资源", resource: "skill/1001" },
     });
     check(badResource.status === 400, "资源不在 effect/ 下 → 400（服务端放宽到 effect/ 但不放开整个 resources）", `${badResource.status}`);
 
@@ -437,9 +436,9 @@ async function api(method, url, options = {}) {
 
     //#endregion
 
-    //#region 四、技能槽位（类别必须匹配）
+    //#region 四、技能槽位（记录没有类别，#1736 起任意记录都能进任意槽位）
 
-    group("四、技能槽位：类别不匹配 / 引用不存在都要挡住");
+    group("四、技能槽位：任意记录都能进任意槽位，引用不存在要挡住");
 
     const skillCreated = await api("POST", "admin/skills", {
       token: adminToken,
@@ -468,16 +467,19 @@ async function api(method, url, options = {}) {
       }),
     );
 
-    const mismatched = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+    // #1736 之前这里会 400（「区域」类不能放进「攻击」槽位）；类别删掉后归属只由槽位列
+    // 表达，把同一条记录挂到不同槽位必须放行 —— 否则「地面圈临时当攻击特效」这类配法
+    // 就得先改记录，而记录已经没有那个字段可改
+    const crossSlot = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { effectAttackId: areaId },
     });
-    check(mismatched.status === 400, "把「区域」类记录放进「攻击」槽位 → 400", `${mismatched.status}`);
+    check(crossSlot.code === 0, "任意记录都能进任意槽位（不再比对类别）", `${crossSlot.status}/${crossSlot.message}`);
     check(
-      mismatched.message.includes("区域") && mismatched.message.includes("攻击"),
-      "报错消息点名「是哪一类配进哪一类」（运营照着就能改对）",
-      mismatched.message,
+      !!crossSlot.data && !!crossSlot.data.effectAttack && crossSlot.data.effectAttack.id === areaId,
+      "跨槽位绑定后回执展开的是同一条记录",
+      JSON.stringify(crossSlot.data && crossSlot.data.effectAttack && crossSlot.data.effectAttack.id),
     );
 
     const ghost = await api("PATCH", `admin/skills/${SKILL_ID}`, {
@@ -679,8 +681,8 @@ async function api(method, url, options = {}) {
       const ownEffect = Number(
         db
           .prepare(
-            `INSERT INTO skill_effects (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
-             VALUES (?, ?, 'skill', 'loop', 0, 'over', '[]', 1, ?, ?)`,
+            `INSERT INTO skill_effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+             VALUES (?, ?, 'loop', 0, 'over', '[]', 1, ?, ?)`,
           )
           .run("运营自己配的光", "effect/status/2005@0", "#1670 迁移测试", Date.now()).lastInsertRowid,
       );
@@ -693,8 +695,8 @@ async function api(method, url, options = {}) {
       // 老库的第 5 个槽位列（#1670 已经删了它，加回来才走得到那条迁移）
       db.exec("ALTER TABLE skills ADD COLUMN effect_status_id INTEGER NOT NULL DEFAULT 0");
       const insertEffect = db.prepare(
-        `INSERT INTO skill_effects (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
-         VALUES (?, ?, 'status', ?, 0, 'over', '[]', 1, ?, ?)`,
+        `INSERT INTO skill_effects (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+         VALUES (?, ?, ?, 0, 'over', '[]', 1, ?, ?)`,
       );
       const staleOnce = Number(
         insertEffect.run("旧状态槽位特效", "effect/skill/1008", "once", "#1670 迁移测试", Date.now()).lastInsertRowid,
@@ -779,14 +781,14 @@ async function api(method, url, options = {}) {
     const effectListAfter = await api("GET", "admin/skill-effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
     const effectRowsAfter = (effectListAfter.data && effectListAfter.data.list) || [];
     check(
-      effectRowsAfter.every((row) => row.category !== "status"),
-      "库里不再有任何 status 类特效记录（存量行一律归位到 skill）",
-      effectRowsAfter.filter((row) => row.category === "status").map((row) => row.id).join(","),
+      effectRowsAfter.some((row) => row.resource === "effect/status/2004"),
+      "被迁移的旧状态槽位记录仍在库里（资源不变；记录没有类别可断言了）",
+      effectRowsAfter.map((row) => row.resource).join(","),
     );
     check(
-      effectRowsAfter.some((row) => row.resource === "effect/status/2004" && row.category === "skill"),
-      "被迁移的那几条旧记录现在读出来是 skill 类",
-      effectRowsAfter.filter((row) => row.resource === "effect/status/2004").map((row) => row.category).join(","),
+      effectRowsAfter.every((row) => !("category" in row)),
+      "列表回执的每条记录都不再有 category（#1736 下线）",
+      JSON.stringify(effectRowsAfter.map((row) => Object.keys(row))),
     );
 
     withDb(dbPath, (db) => {
@@ -795,6 +797,12 @@ async function api(method, url, options = {}) {
         !columns.includes("effect_status_id"),
         "迁移跑完又把列删掉了（下次启动是 no-op）",
         columns.filter((name) => name.startsWith("effect")).join(","),
+      );
+      const effectColumns = db.prepare("PRAGMA table_info(skill_effects)").all().map((row) => row.name);
+      check(
+        !effectColumns.includes("category"),
+        "skill_effects 的 category 列已被启动期删掉（#1736）",
+        effectColumns.join(","),
       );
     });
 
