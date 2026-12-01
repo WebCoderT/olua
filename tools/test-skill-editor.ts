@@ -1,9 +1,9 @@
 /**
- * 技能编辑页的两条呈现纪律 + 旧版单特效下线的回潮守点（#1680）
+ * 技能编辑页的呈现纪律 + 旧版单特效下线的回潮守点（#1680 / #1691）
  *
  * 跑法：`node --experimental-strip-types tools/test-skill-editor.ts`（`make admin-test` 会带上）
  *
- * 这一份盯的是**删掉的东西会不会被抄回来**。三条都验证过「改坏了就红」，不做纯存在性检查：
+ * 这一份盯的是**删掉的东西会不会被抄回来**。每一条都验证过「改坏了就红」，不做纯存在性检查：
  *
  * 1. **状态技能没有伤害系数这一块**：隐藏 UI 只是一半，另一半是保存时整份清空 ——
  *    残留系数会让 `skillMaxLevelOf` 按系数档数封顶（有系数就不看状态档数），
@@ -11,6 +11,9 @@
  * 2. **旧版单特效整体下线**：`skills` 的六列、DTO 五个字段、客户端的回落分支，
  *    任何一处漏删都会让「管理端看不见、库里还留着、客户端还在播」重新出现。
  * 3. **四槽位仍是唯一口径**：别把下线做成「把整块特效区删了」—— 那是另一个方向的错。
+ * 4. **释放限制只有三项，特殊效果按需勾选**（#1691）：击退 / 拉人 / 暴击 / 破防 / 连击
+ *    不许再混回「释放限制」块；状态技能整段不渲染且七项提交为 0
+ *    （技能只负责释放，属性在状态页配）。
  *
  * 源码断言按**函数体切片**做（不是整文件正则）：整文件里注释提到旧字段名很常见，
  * 拿它当判据会得到「注释里写了一句历史就被判红」的假 FAIL，而假 FAIL 会让人学会无视守点。
@@ -147,6 +150,105 @@ check(!/effect\?: string;/.test(dtoSource), "UpdateSkillDto 不再接 effect 字
 const runtimeCache = read("server/src/common/runtime-config-cache.ts");
 check(!/effect_on_self/.test(runtimeCache), "运行时缓存的 SkillSource 不再读 effect_on_self");
 check(!/^\s*effect: row\.effect,/m.test(runtimeCache), "运行时缓存不再把旧 effect 塞进技能行");
+
+//#endregion
+
+//#region 五、释放限制只有三项，特殊效果按需勾选（#1691）
+
+/** 七个「这个技能做了什么」的字段：全部属于特殊效果，不属于释放限制 */
+const SPECIAL_FIELDS = [
+  "pushDistance",
+  "pushChance",
+  "critRate",
+  "critDamage",
+  "defIgnore",
+  "secondHitRatio",
+  "pullDistance",
+] as const;
+
+/** 五组特殊效果：勾选开关 → 组内字段 */
+const SPECIAL_GROUPS = [
+  ["push", ["pushDistance", "pushChance"]],
+  ["pull", ["pullDistance"]],
+  ["crit", ["critRate", "critDamage"]],
+  ["defIgnore", ["defIgnore"]],
+  ["secondHit", ["secondHitRatio"]],
+] as const;
+
+const releaseStart = skillsPage.indexOf("释放限制（动作锁同时锁移动与再次出手）");
+const releaseEnd = skillsPage.indexOf("释放前提");
+check(releaseStart > 0 && releaseEnd > releaseStart, "「释放限制」与「释放前提」两块都在（顺序不能反）");
+const releaseBlock = skillsPage.slice(releaseStart, releaseEnd);
+for (const field of ["distance", "levelReq", "castLockMs"]) {
+  check(releaseBlock.includes(`set("${field}"`), `释放限制块里保留 ${field}`);
+}
+for (const field of SPECIAL_FIELDS) {
+  check(!releaseBlock.includes(`set("${field}"`), `${field} 不许再出现在释放限制块里（它属于特殊效果）`);
+}
+
+const prerequisiteStart = releaseEnd;
+const prerequisiteEnd = skillsPage.indexOf("特殊效果（按需勾选");
+check(prerequisiteEnd > prerequisiteStart, "「释放前提」后面才是特殊效果段");
+const prerequisiteBlock = skillsPage.slice(prerequisiteStart, prerequisiteEnd);
+check(
+  prerequisiteBlock.includes("要求有合法目标") && prerequisiteBlock.includes("可被自动战斗释放"),
+  "释放前提块里是那两个复选（从释放限制块搬出来的）",
+);
+
+const statusHint = skillsPage.indexOf("状态型技能只负责释放");
+check(statusHint > 0, "状态技能给了一句「只负责释放、属性在状态页配」的说明");
+check(
+  skillsPage.slice(Math.max(0, statusHint - 2000), statusHint).includes("{isStatusSkill ? ("),
+  "整段特殊效果包在 isStatusSkill 分支里（状态技能根本看不到那五组）",
+);
+
+for (const [flag, fields] of SPECIAL_GROUPS) {
+  const marker = `on={form.special.${flag}}`;
+  const start = skillsPage.indexOf(marker);
+  check(start > 0, `特殊效果里有「${flag}」组`);
+  const end = skillsPage.indexOf("</SpecialEffectGroup>", start);
+  check(end > start, `「${flag}」组按 SpecialEffectGroup 收尾`);
+  const group = skillsPage.slice(start, end);
+  for (const field of fields) {
+    check(group.includes(`set("${field}"`), `「${flag}」组里是 ${field}`);
+  }
+  check(group.includes(`toggleSpecial("${flag}")`), `「${flag}」组的勾选走 toggleSpecial("${flag}")`);
+}
+
+const validationStart = skillsPage.indexOf("const numberChecks");
+const validationEnd = skillsPage.indexOf("for (const message of numberChecks)");
+check(validationStart > 0 && validationEnd > validationStart, "常规校验段可以切片");
+const validation = skillsPage.slice(validationStart, validationEnd);
+check(/if \(!isStatusSkill\) \{/.test(validation), "特殊效果的校验整段在「非状态技能」条件里");
+for (const [flag, fields] of SPECIAL_GROUPS) {
+  check(validation.includes(`if (form.special.${flag}) {`), `校验按「${flag}」是否勾选分岔`);
+  for (const field of fields) {
+    check(validation.includes(`form.${field}`), `勾了「${flag}」才校验 ${field}`);
+  }
+}
+
+const submitStart = skillsPage.indexOf("const submit = async");
+const submitEnd = skillsPage.indexOf("setSubmitting(false);", submitStart);
+check(submitStart > 0 && submitEnd > submitStart, "提交段可以切片");
+const submitBody = skillsPage.slice(submitStart, submitEnd);
+for (const field of SPECIAL_FIELDS) {
+  check(
+    new RegExp(`\\b${field}: specialValue\\(form\\.special\\.`).test(submitBody),
+    `${field} 提交时过 specialValue（状态技能 / 未勾选一律 0）`,
+  );
+}
+check(
+  /const specialValue = \(on: boolean, text: string\): number => \(!isStatusSkill && on \? Number\(text\) : 0\);/.test(skillsPage),
+  "specialValue 的唯一判据：非状态技能 + 已勾选，否则 0（只隐藏 UI 不抹值 = 库里还留着击退）",
+);
+check(
+  /push: \(Number\(item\.pushDistance\) \|\| 0\) > 0,/.test(skillsPage),
+  "打开页面时按「配了值」决定勾选（0 = 没配，不该凭空多出五个已勾选的组）",
+);
+check(
+  /\{on \? <div className="mt-3 grid[^>]*>\{children\}<\/div> : null\}/.test(skillsPage),
+  "SpecialEffectGroup 未勾选时不渲染组内输入（看不见却还提交 = 又踩回老路）",
+);
 
 //#endregion
 
