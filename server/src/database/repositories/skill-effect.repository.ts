@@ -100,14 +100,24 @@ export class SkillEffectRepository {
     return this.db.execute("DELETE FROM skill_effects WHERE id = ?", [id]);
   }
 
-  /** 被多少个技能槽位引用（删除前的守点，也是列表上的「引用数」） */
+  /**
+   * 被多少个地方引用（删除前的守点，也是列表上的「引用数」）
+   *
+   * 两处宿主：#1656 起是技能的四个槽位；#1685 起状态行自己的身上特效（`statuses.effect_id`）
+   * 也算引用 —— 漏掉这一路的表现是「状态的特效被删了」，而状态页上那行仍然指着旧 id。
+   */
   countReferences(id: number): number {
-    return this.db.count(
+    const skills = this.db.count(
       `SELECT COUNT(1) AS total FROM skills
         WHERE effect_attack_id = ? OR effect_skill_id = ?
            OR effect_target_id = ? OR effect_area_id = ?`,
       [id, id, id, id],
     );
+    const statuses = this.db.count(
+      "SELECT COUNT(1) AS total FROM statuses WHERE effect_id = ?",
+      [id],
+    );
+    return skills + statuses;
   }
 
   /** 引用此特效的技能（拒删时列给运营看，免得他们去猜「谁在用它」） */
@@ -118,6 +128,14 @@ export class SkillEffectRepository {
            OR effect_target_id = ? OR effect_area_id = ?
         ORDER BY id ASC`,
       [id, id, id, id],
+    );
+  }
+
+  /** 引用此特效的状态（#1685：身上持续特效也是这里的一条记录） */
+  referencingStatuses(id: number): Array<{ id: string; label: string }> {
+    return this.db.all<{ id: string; label: string }>(
+      "SELECT id, label FROM statuses WHERE effect_id = ? ORDER BY id ASC",
+      [id],
     );
   }
 

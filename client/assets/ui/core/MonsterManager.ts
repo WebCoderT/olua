@@ -4,8 +4,9 @@ import { findSkillConfig, skills } from "../../configs/skill";
 import { statuses } from "../../configs/game-config";
 import { statusEffect } from "../../configs/game-config";
 import { Monster } from "../../types/monster";
-import { SkillId } from "../../types/skill";
+import { SkillId, type SkillEffectConfig } from "../../types/skill";
 import { ACTION } from "../../types/animation";
+import { getDirectionIndex } from "../../configs/animation";
 import { skillDamageBand } from "../utils/battle/BattleMath";
 import { cursorConfig } from "../../configs/cursor";
 import LayerManager from "./LayerManager";
@@ -318,14 +319,18 @@ export default class MonsterManager {
   }
 
   /**
-   * 给怪物挂状态特效（#372）
+   * 给怪物挂状态特效（#372；#1685 起按关联的「技能特效」记录播）
    *
    * 同一状态重复获得只刷新到期时间、不重建节点（与 `StatusManager.apply` 同一语义）。
    * 节点挂成怪物子节点：怪物移动时自动跟随，怪物销毁时一并回收。
+   *
+   * 资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录 —— 与角色身上那一层同一个库，
+   * 区别只在「朝向从哪来」：角色读 `RoleDisplay.facing`，怪物读 `MonsterAI.directionOf`。
    */
   private static applyStatusEffect(instanceId: string, node: Node, statusId: string) {
     const config = statuses.get(statusId);
-    if (!config || !config.effect) return;
+    const record = config?.effect;
+    if (!record || !record.resource) return;
     let map = this.statusEffects.get(instanceId);
     if (!map) {
       map = new Map<string, { node: Node; expireAt: number }>();
@@ -333,27 +338,46 @@ export default class MonsterManager {
     }
     const existing = map.get(statusId);
     if (existing && isValid(existing.node)) {
-      existing.expireAt = Date.now() + config.duration * 1000;
+      existing.expireAt = Date.now() + config!.duration * 1000;
       return;
     }
     const effectNode = GameUiHelper.createSkillEffect(`monster_status_${statusId}`);
     effectNode.parent = node;
-    // 挂点 = 全局基准（statusEffect.offset）+ 状态行自己的偏移与缩放（#1652）；
-    // 节点是怪物子节点，所以 x 也要一起给 —— 以前只给 y
-    const scale = Number(config.effectScale) > 0 ? Number(config.effectScale) : 1;
-    effectNode.setPosition(statusEffect.offset.x + (Number(config.effectOffsetX) || 0), statusEffect.offset.y + (Number(config.effectOffsetY) || 0), 0);
+    const scale = record.scale > 0 ? record.scale : 1;
     effectNode.setScale(scale, scale, 1);
-    const entry = { node: effectNode, expireAt: Date.now() + config.duration * 1000 };
+    this.placeStatusEffect(effectNode, record);
+    const entry = { node: effectNode, expireAt: Date.now() + config!.duration * 1000 };
     map.set(statusId, entry);
-    AnimationHelper.loadFramesFromAtlas(config.effect).then((frames) => {
+    AnimationHelper.loadFramesFromAtlas(record.resource).then((frames) => {
       // 场景可能已切换 / 状态已到期：节点失效就不再装载
       if (!isValid(effectNode)) return;
       if (!frames.length) {
         effectNode.destroy();
         return;
       }
-      AnimationHelper.playLoopWithFrames(`monster_status_${statusId}`, effectNode, frames, statusEffect.frameRate);
+      // 与 StatusManager 同一口径：驻留时长归状态的 duration，这里 lifeSeconds = 0；
+      // once 在「持续表现」上等于「亮一下就没了」，按停尾帧处理
+      const frameRate = statusEffect.frameRate > 0 ? statusEffect.frameRate : 12;
+      const clipSeconds = frames.length / frameRate;
+      const mode = record.playMode === "loop" ? "loop" : "hold_last";
+      AnimationHelper.playFramesWithMode(`monster_status_${statusId}`, effectNode, frames, mode, clipSeconds, 0);
     });
+  }
+
+  /**
+   * 按怪物当前朝向摆状态特效（#1685）
+   *
+   * 节点是怪物子节点，所以坐标是**相对**怪物锚点的：全局基准（`statusEffect.offset`）
+   * 叠加记录里该朝向的偏移。朝向每帧都可能变，由 `cleanupStatusEffects` 顺带刷新。
+   */
+  private static placeStatusEffect(effectNode: Node, record: SkillEffectConfig) {
+    const direction = getDirectionIndex(MonsterAI.directionOf(effectNode.parent as Node));
+    const offset = record.offsets[direction] ?? { x: 0, y: 0 };
+    effectNode.setPosition(
+      statusEffect.offset.x + (Number(offset.x) || 0),
+      statusEffect.offset.y + (Number(offset.y) || 0),
+      0,
+    );
   }
 
   /** 状态到期 / 怪物已离场的清理（每帧到达时做一次，不另起定时器） */
@@ -368,7 +392,12 @@ export default class MonsterManager {
         continue;
       }
       for (const [statusId, entry] of Array.from(map)) {
-        if (now < entry.expireAt && isValid(entry.node)) continue;
+        if (now < entry.expireAt && isValid(entry.node)) {
+          // 顺带刷新朝向（#1685）：怪物转身后 8 方向偏移要跟着换
+          const record = statuses.get(statusId)?.effect;
+          if (record) this.placeStatusEffect(entry.node, record);
+          continue;
+        }
         if (isValid(entry.node)) entry.node.destroy();
         map.delete(statusId);
       }
