@@ -327,11 +327,32 @@ for (const [token, label] of [
 ] as const) {
   check(lockBlock.includes(token), `基础攻击：${label}（缺了就是「管理端看不出、库里却不同」）`);
 }
-// #1755 起两条特效都**不再**被压平（动作伴随）或清空（目标伴随）：普攻也是主动技，
+// 两条特效都不再被压平或清空（#1755 动作伴随 / #1752 目标伴随）：普攻也是主动技，
 // 配不配特效是表现选择。这里反向钉住 —— 别把「不配特效」当成归一项抄回来
 check(
   !/effectId: "0"/.test(lockBlock) && !/targetEffectId: "0"/.test(lockBlock),
-  "基础攻击不再强制清空两条特效（#1755 / #1752：勾一次标记不该丢掉已配的特效）",
+  "基础攻击不再强制清空两条特效（勾一次标记不该丢掉已配的特效）",
+);
+// 按标签切（不能用 `[^>]*`：`onChange={(value) => …}` 里的 `>` 会让正则提前收尾，
+// 那样「把 disabled 加回去」也照样判绿 —— 守点自己假绿比漏守点更糟）
+const effectFieldTags: string[] = [];
+for (let from = 0; ; ) {
+  const start = skillsPage.indexOf("<SkillEffectField", from);
+  if (start < 0) break;
+  const end = skillsPage.indexOf("/>", start);
+  effectFieldTags.push(skillsPage.slice(start, end + 2));
+  from = end + 2;
+}
+check(effectFieldTags.length >= 2, "编辑 / 新建两处技能特效字段都找得到", String(effectFieldTags.length));
+check(
+  // 判据是 ` disabled={`（属性名边界）：`targetDisabled` 是 #1752 的合法属性，
+  // 用 includes("disabled") 会把「目标那栏置灰」误判成「整块又锁上了」
+  effectFieldTags.every((tag) => !/\sdisabled=\{/.test(tag)),
+  "动作伴随那栏不再接受 disabled（#1755：基础攻击也能配）",
+);
+check(
+  !/effectId: form\.isBasicAttack \? 0 :/.test(createSubmitBody),
+  "新建提交不再按基础攻击把 effectId 强制写 0",
 );
 check(
   /tiers: \[\{ cooldown: "1", mpCost: "0" \}\]/.test(lockBlock),

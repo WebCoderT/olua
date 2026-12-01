@@ -21,10 +21,11 @@
  *    先删技能再删状态才成功
  * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
- * 八、**基础攻击技能**（#1743 / #1748 / #1753）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
+ * 八、**基础攻击技能**（#1743 / #1748 / #1753 / #1755）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
  *    冷却 / 蓝耗 / 自动释放 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
  *    同职业第二条 400，升级被拒（20034 而不是 20036）；
  *    **归属不设限**（#1753）：怪物行勾基础攻击照样落库，归属保持原样；
+ *    **动作伴随特效可配**（#1755）：传了 `effectId` 就落库、传 0 能清空；
  *    启动期把存量行的 `can_auto` 补成 1（不看归属），怪物行上的标记不再清掉。
  *    动作锁已下线（#1749）：传 `castLockMs` 被 whitelist 剥掉、回执里没有这个键
  *
@@ -275,6 +276,11 @@ async function startApp() {
 
     group("一·五、基础攻击技能：字段全锁、只能 1 档、同职业唯一、不能升级");
 
+    // 动作伴随特效放开（#1755）：先放一条特效记录，验证基础攻击也能引用它
+    withDb((db) => {
+      db.prepare("INSERT INTO skill_effects (id, name, resource) VALUES (9001, '普攻特效探针', 'effect/skill/1008')").run();
+    });
+
     // 故意把所有「该被锁死」的字段都填成冲突值：服务端应当**归一**（不是逐字段报错），
     // 因为管理端本来就是靠归一保证「勾上标记就等于那一套固定值」
     const basicCreated = await api("POST", "admin/skills", {
@@ -286,6 +292,7 @@ async function startApp() {
         label: "基础攻击探针",
         occupation: "2",
         isBasicAttack: true,
+        effectId: 9001,
         category: "2",
         targetType: "0",
         behavior: "status",
@@ -351,12 +358,19 @@ async function startApp() {
       JSON.stringify(basic.damageCoefficients),
     );
     check(basic.distance === 88 && basic.action === "attack_near", "距离 / 动作仍可配（它们不在锁死列表里）", `${basic.distance}/${basic.action}`);
+    // 动作伴随特效（#1755）：基础攻击不再被清 0 —— 配了就落库、回执也带记录
+    check(
+      basic.effect && basic.effect.id === 9001 && basic.effect.name === "普攻特效探针",
+      "基础攻击也能配动作伴随特效（#1755：此前 effect_id 被强制归一为 0）",
+      JSON.stringify(basic.effect && [basic.effect.id, basic.effect.name]),
+    );
 
     const basicPatched = await api("PATCH", "admin/skills/1016", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       // castLockMs 已下线（#1749）：同样故意传，验证 PATCH 也写不进去
-      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4], canAuto: false },
+      // effectId 传 0（#1755）：0 仍是合法值 = 只播动作，PATCH 能把它清掉
+      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4], canAuto: false, effectId: 0 },
     });
     check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
     check(
@@ -378,6 +392,11 @@ async function startApp() {
       basicPatched.data && basicPatched.data.canAuto === true,
       "PATCH canAuto: false 后仍是 true（#1748：自动释放不是可选项）",
       JSON.stringify(basicPatched.data && basicPatched.data.canAuto),
+    );
+    check(
+      basicPatched.data && basicPatched.data.effect === null,
+      "PATCH effectId: 0 能清空动作伴随特效（0 = 只播动作，仍然合法）",
+      JSON.stringify(basicPatched.data && basicPatched.data.effect),
     );
 
     // 唯一会被「拒」的是系数档数：静默截断等于丢配置（运营以为还留着 11 档）
@@ -500,6 +519,9 @@ async function startApp() {
 
     await api("DELETE", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE });
     await api("DELETE", "admin/skills/1017", { token: adminToken, zoneId: ADMIN_ZONE });
+    withDb((db) => {
+      db.prepare("DELETE FROM skill_effects WHERE id = 9001").run();
+    });
 
     //#endregion
 

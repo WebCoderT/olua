@@ -673,7 +673,7 @@ function SkillEditDialog({
             行为 <b className="font-medium text-ink-4">单体攻击</b>、等级需求 <b className="font-medium text-ink-4">1</b>、
             冷却 <b className="font-medium text-ink-4">1 秒</b>、
             蓝耗 <b className="font-medium text-ink-4">0 点</b>、倍率 <b className="font-medium text-ink-4">只有 1 级</b>、
-            <b className="font-medium text-ink-4">不挂状态</b>、<b className="font-medium text-ink-4">不配特效</b>、
+            <b className="font-medium text-ink-4">不挂状态</b>、
             <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
             （玩家侧没有升级按钮、也不能放快捷键）。
           </span>
@@ -1237,9 +1237,9 @@ function SkillCreateDialog({
       // 自动释放（#1748）：基础攻击固定开 —— 它是自动战斗的默认出手技能。
       // 普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
       canAuto: form.isBasicAttack ? true : undefined,
-      // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
-      effectId: form.isBasicAttack ? 0 : Number(form.effectId),
-      // 目标伴随特效（#1752）：基础攻击不配、自身 / 状态技能没有目标可贴 —— 都压成 0
+      // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击也能配（#1755）
+      effectId: Number(form.effectId),
+      // 目标伴随特效（#1752）：自身 / 状态技能没有目标可贴、怪物技能拿不到目标位置 —— 压成 0
       targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
@@ -1281,7 +1281,7 @@ function SkillCreateDialog({
           <span className="mt-1 block leading-relaxed text-ink-5">
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。
             勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、冷却 1 秒、
-            蓝耗 0 点、倍率只有 1 级、不挂状态、不配特效、没有任何特殊效果；该技能永远 1 级，
+            蓝耗 0 点、倍率只有 1 级、不挂状态、没有任何特殊效果；该技能永远 1 级，
             玩家侧没有升级按钮、也不能放快捷键。
           </span>
         </span>
