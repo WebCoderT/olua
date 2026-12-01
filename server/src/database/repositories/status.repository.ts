@@ -31,10 +31,9 @@ export class StatusRepository {
   seedRow(row: StatusRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO statuses
-         (id, owner, label, icon, duration, source, description, effect, effect_hold_last, combat,
-          kind, max_stacks, tick_ms, tick_effect, control_flags,
-          effect_offset_x, effect_offset_y, effect_scale, levels, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, owner, label, icon, duration, source, description, effect_id, combat,
+          kind, max_stacks, tick_ms, tick_effect, control_flags, levels, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.owner,
@@ -43,17 +42,13 @@ export class StatusRepository {
         row.duration,
         row.source,
         row.description,
-        row.effect,
-        row.effect_hold_last,
+        row.effect_id,
         row.combat,
         row.kind,
         row.max_stacks,
         row.tick_ms,
         row.tick_effect,
         row.control_flags,
-        row.effect_offset_x,
-        row.effect_offset_y,
-        row.effect_scale,
         row.levels,
         row.updated_at,
       ],
@@ -64,9 +59,8 @@ export class StatusRepository {
     return this.db.execute(
       `UPDATE statuses SET
          label = ?, icon = ?, duration = ?, source = ?, description = ?,
-         effect = ?, effect_hold_last = ?, combat = ?,
-         kind = ?, max_stacks = ?, tick_ms = ?, tick_effect = ?, control_flags = ?,
-         effect_offset_x = ?, effect_offset_y = ?, effect_scale = ?, levels = ?,
+         effect_id = ?, combat = ?,
+         kind = ?, max_stacks = ?, tick_ms = ?, tick_effect = ?, control_flags = ?, levels = ?,
          updated_at = ?
        WHERE id = ?`,
       [
@@ -75,17 +69,13 @@ export class StatusRepository {
         row.duration,
         row.source,
         row.description,
-        row.effect,
-        row.effect_hold_last,
+        row.effect_id,
         row.combat,
         row.kind,
         row.max_stacks,
         row.tick_ms,
         row.tick_effect,
         row.control_flags,
-        row.effect_offset_x,
-        row.effect_offset_y,
-        row.effect_scale,
         row.levels,
         row.updated_at,
         row.id,

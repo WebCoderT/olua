@@ -4631,25 +4631,13 @@ export type Status = {
    */
   description: string;
   /**
-   * 身上特效图集路径（空串 = 只在图标栏显示）
+   * 身上持续特效：关联的「技能特效」记录 id（#1685；0 = 没配，只在图标栏显示）。资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录 —— 状态侧不再有自己的资源路径与挂点
    */
-  effect: string;
+  effectId: number;
   /**
-   * 身上特效是否只播一遍并停在尾帧（脉冲类特效配 true）
+   * 被引用的那条特效记录（id 展开；0 或记录已删 = null）
    */
-  effectHoldLast: boolean;
-  /**
-   * 身上特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）
-   */
-  effectOffsetX: number;
-  /**
-   * 身上特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）
-   */
-  effectOffsetY: number;
-  /**
-   * 身上特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）
-   */
-  effectScale: number;
+  effect?: SkillEffect | null;
   /**
    * 战斗数值修正（缺省 = 纯表现状态）
    */
@@ -4725,25 +4713,9 @@ export type UpdateStatus = {
    */
   description?: string;
   /**
-   * 身上特效图集路径（≤200 字；空串 = 只在图标栏显示）
+   * 身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改
    */
-  effect?: string;
-  /**
-   * 身上特效是否只播一遍停在尾帧
-   */
-  effectHoldLast?: boolean;
-  /**
-   * 身上特效水平偏移（像素，右为正；±2000）
-   */
-  effectOffsetX?: number;
-  /**
-   * 身上特效垂直偏移（像素，上为正；±2000）
-   */
-  effectOffsetY?: number;
-  /**
-   * 身上特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
-   */
-  effectScale?: number;
+  effectId?: number;
   /**
    * 战斗数值修正（整份替换：不传则不改）
    */

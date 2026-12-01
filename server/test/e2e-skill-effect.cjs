@@ -30,7 +30,7 @@ const path = require("node:path");
 const SERVER_DIR = path.join(__dirname, "..");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 
-//#region 断言小工具（与 e2e-effect-placement 同款口径）
+//#region 断言小工具（与 e2e-status-effect 同款口径）
 
 let passed = 0;
 const failures = [];
@@ -622,12 +622,22 @@ async function api(method, url, options = {}) {
     await stopServer(server);
     server = null;
     withDb(dbPath, (db) => {
-      // 两条状态行：一条已经有身上的光（必须原样保留），一条还没有（要保底抄过去）
-      const insertStatus = db.prepare(
-        `INSERT INTO statuses (id, label, duration, effect, effect_hold_last, updated_at) VALUES (?, ?, 10, ?, ?, ?)`,
+      // 「已经有光」的状态行要指向一条真实记录（#1685 之后状态只存 `effect_id`），先造这一条。
+      // 它是**运营自己配的那份**，迁移不许覆盖
+      const ownEffect = Number(
+        db
+          .prepare(
+            `INSERT INTO skill_effects (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
+             VALUES (?, ?, 'skill', 'loop', 0, 'over', '[]', 1, ?, ?)`,
+          )
+          .run("运营自己配的光", "effect/status/2005@0", "#1670 迁移测试", Date.now()).lastInsertRowid,
       );
-      insertStatus.run(STATUS_WITH_FX, "已有身上的光", "effect/status/2004@0", 1, Date.now());
-      insertStatus.run(STATUS_WITHOUT_FX, "还没配光", "", 0, Date.now());
+      // 两条状态行：一条已经有身上的光（必须原样保留），一条还没有（要保底补上）
+      const insertStatus = db.prepare(
+        `INSERT INTO statuses (id, label, duration, effect_id, updated_at) VALUES (?, ?, 10, ?, ?)`,
+      );
+      insertStatus.run(STATUS_WITH_FX, "已有身上的光", ownEffect, Date.now());
+      insertStatus.run(STATUS_WITHOUT_FX, "还没配光", 0, Date.now());
       // 老库的第 5 个槽位列（#1670 已经删了它，加回来才走得到那条迁移）
       db.exec("ALTER TABLE skills ADD COLUMN effect_status_id INTEGER NOT NULL DEFAULT 0");
       const insertEffect = db.prepare(
@@ -698,20 +708,20 @@ async function api(method, url, options = {}) {
     const statusById = new Map(((statusList.data && statusList.data.list) || []).map((row) => [row.id, row]));
     const filledStatus = statusById.get(STATUS_WITHOUT_FX);
     check(
-      !!filledStatus && filledStatus.effect === "effect/skill/1008",
-      "状态行没配光时，槽位里的资源被抄进 statuses.effect（不会「迁移后变成没光」）",
+      !!filledStatus && !!filledStatus.effect && filledStatus.effect.resource === "effect/skill/1008",
+      "状态行没配光时，槽位那条记录被关联到 statuses.effect_id（不会「迁移后变成没光」）",
       JSON.stringify(filledStatus && filledStatus.effect),
     );
     check(
-      !!filledStatus && filledStatus.effectHoldLast === true,
-      "抄过去的特效按原记录的播放形态决定停不停尾帧（once → 停在尾帧）",
-      JSON.stringify(filledStatus && filledStatus.effectHoldLast),
+      !!filledStatus && !!filledStatus.effect && filledStatus.effect.playMode === "once",
+      "关联的就是同一份记录，播放形态不改（once → 客户端按停尾帧演）",
+      JSON.stringify(filledStatus && filledStatus.effect && filledStatus.effect.playMode),
     );
     const untouchedStatus = statusById.get(STATUS_WITH_FX);
     check(
-      !!untouchedStatus && untouchedStatus.effect === "effect/status/2004@0" && untouchedStatus.effectHoldLast === true,
+      !!untouchedStatus && !!untouchedStatus.effect && untouchedStatus.effect.resource === "effect/status/2005@0",
       "状态行本来就有光的不被覆盖（运营自己配的那份优先）",
-      JSON.stringify(untouchedStatus && { e: untouchedStatus.effect, h: untouchedStatus.effectHoldLast }),
+      JSON.stringify(untouchedStatus && untouchedStatus.effect),
     );
 
     const effectListAfter = await api("GET", "admin/skill-effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });

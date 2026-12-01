@@ -1,6 +1,7 @@
 import { isValid, Node } from "cc";
 import { statuses } from "../../configs/game-config";
 import { statusEffect } from "../../configs/game-config";
+import type { SkillEffectConfig } from "../../types/skill";
 import { StatusBadge, StatusConfig, StatusId } from "../../types/status";
 import AnimationHelper from "../helpers/AnimationHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
@@ -12,9 +13,10 @@ import RoleUIManager from "./RoleUIManager";
  * 状态 = 角色身上的一段持续效果，来源不限（技能/装备/VIP 等增值属性），添加入口统一是 apply：
  * - 同一状态重复获得时只刷新持续时间（到期时间 = 获得时刻 + 配置的 duration），不叠加层数
  * - 到期由 tick 自动移除（移除时同步销毁身上特效、刷新图标栏）
- * - 身上特效：配置了 effect 的状态在特效层挂一个循环播放的图集帧动画节点，
- *   每帧跟随角色；挂点 = 全局基准（configs/effect 的 statusEffect.offset）+ 状态行自己的
- *   偏移与缩放（`effectOffsetX/Y` / `effectScale`，管理端「特效挂点工作台」拖出来的；#1652）
+ * - 身上特效：状态关联一条「技能特效」记录（#1685），**资源 / 8 方向偏移 / 缩放 / 播放形态
+ *   全部读记录**，这里只负责「按角色当前朝向取哪一组偏移」与跟随。挂点仍叠加
+ *   `configs/effect` 的 `statusEffect.offset` 这一份全局基准；播放帧率取 `statusEffect.frameRate`
+ *   （记录里没有帧率这一列，不为状态单独加）
  * - 图标：头像下方的状态图标条（见 ui/components/hud/StatusIconBar，经 RoleUIManager 刷新）
  *
  * **数据来源（#822 起）：技能状态以服务端为准**。放技能只发 `cast` 帧，状态由服务端落库后
@@ -27,17 +29,34 @@ export default class StatusManager {
   /** 进行中的状态（状态编号 -> 到期时间戳，毫秒） */
   private static expireAt = new Map<StatusId, number>();
   /**
-   * 状态身上特效（状态编号 -> 特效节点 + 该状态的挂点偏移）
+   * 状态身上特效（状态编号 -> 特效节点 + 记录 + 当前挂点）
    *
-   * 偏移要跟着节点一起存：`tick` 每帧按它摆位置，光有节点就只能用全局那一份（#1652）。
+   * 偏移要跟着节点一起存：`tick` 每帧按它摆位置，而角色朝向会变（8 方向偏移各不同）。
    */
-  private static effectNodes = new Map<StatusId, { node: Node; offsetX: number; offsetY: number }>();
+  private static effectNodes = new Map<
+    StatusId,
+    { node: Node; record: SkillEffectConfig; offsetX: number; offsetY: number; direction: number }
+  >();
   /** 状态归属的角色节点（由组合根注入，特效跟随它移动） */
   private static owner: Node | null = null;
+  /**
+   * 角色当前朝向（组合根注入；#1685）
+   *
+   * 记录的 8 方向偏移按**当前朝向**取值 —— 同一套偏移是给「人物朝上 / 朝下」的不同重心准备，
+   * 写死取下标 0 会让朝下站着的人身上的光整体偏几十像素。取不到朝向时按 0（上）兜底。
+   */
+  private static facing: (() => number) | null = null;
 
   /** 注入状态归属的角色节点（组合根在创建主角后调用） */
   static setOwner(node: Node | null) {
     this.owner = node;
+  }
+
+  /** 注入「当前朝向」的读取器（参数是 `configs/animation.directions` 的下标） */
+  static setFacingProvider(getter: (() => number) | null) {
+    this.facing = getter;
+    // 立刻按新朝向重算一遍，免得换场景后第一帧还有一条按旧朝向摆着的特效
+    for (const entry of this.effectNodes.values()) this.applyOffset(entry);
   }
 
   /**
@@ -158,9 +177,10 @@ export default class StatusManager {
     if (this.owner && isValid(this.owner) && this.effectNodes.size) {
       const position = this.owner.getWorldPosition();
       for (const entry of this.effectNodes.values()) {
-        if (isValid(entry.node)) {
-          entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
-        }
+        if (!isValid(entry.node)) continue;
+        // 朝向变了要换一组偏移（#1685：记录的 8 方向）
+        this.applyOffset(entry);
+        entry.node.setWorldPosition(position.x + entry.offsetX, position.y + entry.offsetY, position.z);
       }
     }
   }
@@ -184,19 +204,21 @@ export default class StatusManager {
 
   /** 确保身上特效节点存在（重复获得刷新时特效已在播，直接复用） */
   private static ensureEffect(statusId: StatusId, config: StatusConfig) {
-    if (!config.effect || this.effectNodes.has(statusId)) return;
-    const node = GameUiHelper.createSkillEffect(`status_effect_${statusId}`);
-    LayerManager.addToEffectLayer(node);
-    // 挂点 = 全局基准（statusEffect.offset）+ 状态行自己的偏移（#1652 管理端拖出来的）
-    const offsetX = statusEffect.offset.x + (Number(config.effectOffsetX) || 0);
-    const offsetY = statusEffect.offset.y + (Number(config.effectOffsetY) || 0);
-    const scale = Number(config.effectScale) > 0 ? Number(config.effectScale) : 1;
+    const record = config.effect;
+    if (!record || !record.resource || this.effectNodes.has(statusId)) return;
+    const name = `status_effect_${statusId}`;
+    const node = GameUiHelper.createSkillEffect(name);
+    // 地面圈这类必须压在脚下：记录的 layer 决定挂在哪一层（#1685 起状态也认这一列）
+    if (record.layer === "under") LayerManager.addToEffectUnderLayer(node);
+    else LayerManager.addToEffectLayer(node);
+    const scale = record.scale > 0 ? record.scale : 1;
     node.setScale(scale, scale, 1);
-    const entry = { node, offsetX, offsetY };
+    // 挂点一次算好（不用「先填 0 再立刻重算」）：朝向取不到就按记录的第 0 组兜底
+    const entry = { node, record, ...this.offsetOf(record, this.facing ? this.facing() : 0) };
     this.effectNodes.set(statusId, entry);
     // 先摆到角色当前位置，加载完成前不至于出现在原点
     this.followOwner(entry);
-    AnimationHelper.loadFramesFromAtlas(config.effect).then((frames) => {
+    AnimationHelper.loadFramesFromAtlas(record.resource).then((frames) => {
       // 场景可能已切换/状态可能已被移除：节点失效就不再装载
       if (!isValid(node) || this.effectNodes.get(statusId)?.node !== node) {
         if (isValid(node)) node.destroy();
@@ -206,10 +228,42 @@ export default class StatusManager {
         node.destroy();
         return;
       }
-      // 护体神盾这类「播完即完整形态」的特效只播一遍停在尾帧；其余循环播放
-      if (config.effectHoldLast) AnimationHelper.playOnceHoldWithFrames(node.name, node, frames, statusEffect.frameRate);
-      else AnimationHelper.playLoopWithFrames(node.name, node, frames, statusEffect.frameRate);
+      // 状态是**持续表现**，驻留时长归状态的 duration 管，所以这里 lifeSeconds 传 0（不自行销毁）：
+      // - loop：一直循环（护体光这类）
+      // - hold_last：播一遍停在尾帧（脉冲类）
+      // - once：技能侧是「播完即销毁」，在状态上等于「亮一下就没了」→ 按停尾帧处理
+      const frameRate = statusEffect.frameRate > 0 ? statusEffect.frameRate : 12;
+      const clipSeconds = frames.length / frameRate;
+      const mode = record.playMode === "loop" ? "loop" : "hold_last";
+      AnimationHelper.playFramesWithMode(name, node, frames, mode, clipSeconds, 0);
     });
+  }
+
+  /**
+   * 按朝向算挂点（#1685）
+   *
+   * 挂点 = 全局基准（`statusEffect.offset`）+ 记录里该朝向的偏移。记录是技能特效库里的那一行，
+   * 状态侧不再有自己的偏移列 —— 同一套特效在技能槽位与状态身上摆的是同一个位置。
+   */
+  private static offsetOf(
+    record: SkillEffectConfig,
+    direction: number,
+  ): { offsetX: number; offsetY: number; direction: number } {
+    const offset = record.offsets[direction] ?? { x: 0, y: 0 };
+    return {
+      offsetX: statusEffect.offset.x + (Number(offset.x) || 0),
+      offsetY: statusEffect.offset.y + (Number(offset.y) || 0),
+      direction,
+    };
+  }
+
+  private static applyOffset(entry: { record: SkillEffectConfig; offsetX: number; offsetY: number; direction: number }) {
+    const direction = this.facing ? this.facing() : 0;
+    if (direction === entry.direction) return;
+    const next = this.offsetOf(entry.record, direction);
+    entry.direction = next.direction;
+    entry.offsetX = next.offsetX;
+    entry.offsetY = next.offsetY;
   }
 
   /** 销毁状态身上特效 */

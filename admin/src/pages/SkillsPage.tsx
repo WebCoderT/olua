@@ -10,11 +10,11 @@ import {
   SKILL_OWNER_OPTIONS,
   SKILL_TARGET_TYPE_LABELS,
   skillsApi,
-  skillEffectsApi,
   statusesApi,
 } from "../api";
 import type { CreateSkill, DamageCoefficient, PageResult, Skill, SkillEffect, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
+import { loadSkillEffects } from "../components/effect-library";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -196,34 +196,6 @@ const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectAttackId" | "effectSkill
   target: "effectTargetId",
   area: "effectAreaId",
 };
-
-/** 拉一次特效库（两个弹窗共用；页面级缓存，弹窗每次打开不重复打接口） */
-let skillEffectCache: SkillEffect[] | null = null;
-let skillEffectTask: Promise<SkillEffect[]> | null = null;
-
-function loadSkillEffects(): Promise<SkillEffect[]> {
-  if (skillEffectCache) return Promise.resolve(skillEffectCache);
-  if (skillEffectTask) return skillEffectTask;
-  skillEffectTask = skillEffectsApi
-    .list({ page: 1, size: 100, sort: "updatedAt", order: "desc" })
-    .then((result) => {
-      skillEffectCache = result.list;
-      skillEffectTask = null;
-      return result.list;
-    })
-    .catch((error: unknown) => {
-      // 失败不缓存：技能特效页刚建完、接口恢复后再打开能选到
-      skillEffectTask = null;
-      throw error;
-    });
-  return skillEffectTask;
-}
-
-/** 新建 / 编辑完特效后调它，下次打开技能弹窗能选到最新记录 */
-export function invalidateSkillEffects(): void {
-  skillEffectCache = null;
-  skillEffectTask = null;
-}
 
 /**
  * 技能页的五个特效下拉（#1656）
