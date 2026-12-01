@@ -5,7 +5,7 @@
  * A. prefab 结构：根排第一 / PrefabInfo 唯一宿主 / 无预览块·外壳·页脚 / 契约节点在位 /
  *    根与滚动区尺寸来自 configs / 图标是空 Sprite 槽 / 升级按钮是 lib 实例 / Body @property 全绑
  * B. 接线：Game 注入 prefab + scene uuid == meta；列表点名称开详情、升级后双向刷新；
- *    行组件两枚文字节点都绑定详情入口
+ *    行组件两枚文字节点都绑定详情入口；#1718 悬停图标开详情 / 移出只收悬停那一份
  * C. 数据口径：详情表与玩法表同批重建，但**玩法表不含**击退/暴击等服务端结算字段；
  *    详情映射覆盖后台 DTO 的全量字段；文案 key 全部登记
  * D. 反证：错误节点名 / 错 uuid / 契约键写错必须拿不到东西
@@ -85,6 +85,7 @@ try {
   const texts = read("assets/configs/texts.ts");
 
   const layoutBlock = blockOf(character, "skillDetailDialogLayout");
+  const listBlock = blockOf(character, "skillListDialogLayout");
   const W = num(layoutBlock, /size: new Size\((\d+),/, "size.width");
   const H = num(layoutBlock, /size: new Size\(\d+, (\d+)\)/, "size.height");
   const LIST_W = num(layoutBlock, /list: \{ name: "skill_detail_scroll", position: new Vec2\(0, -?\d+\), size: new Size\((\d+),/, "list.width");
@@ -151,6 +152,10 @@ try {
   }
   const rootSize = sizeOf(root);
   check("根尺寸 = configs.layout.size", rootSize?.width === W && rootSize?.height === H, `${rootSize?.width}×${rootSize?.height} / ${W}×${H}`);
+  // #1718：悬停落点必须在技能列表右缘之外，否则开窗当场 MOUSE_LEAVE = 闪一下就关
+  const hoverX = num(layoutBlock, /hoverPosition: new Vec2\((-?\d+),/, "hoverPosition.x");
+  const listW = num(listBlock, /size: new Size\((\d+),/, "skill list width");
+  check("悬停落点不盖住技能列表（图标始终在窗左）", hoverX - W / 2 > listW / 2, `详情左缘 ${hoverX - W / 2} / 列表右缘 ${listW / 2}`);
 
   const scroll = byName(contract.nodes.scroll);
   const content = byName(contract.nodes.content);
@@ -209,6 +214,17 @@ try {
   check("名称 / 说明两枚节点都绑详情入口", /\[this\.nameLabelNode, this\.descLabelNode\]/.test(row) && /node\.on\(Node\.EventType\.TOUCH_END, onOpenDetail, this\)/.test(row));
   check("详情入口重绑前先摘旧监听（行实例会复用）", /node\.targetOff\(this\)/.test(row));
   check("详情弹窗关闭清状态", /this\.skillId = null/.test(detailDialog));
+
+  // #1718：悬停图标开详情，移出即关；两条入口的收尾互不串台
+  const createRow = methodBody(listDialog, "private createRow(");
+  check("图标 MOUSE_ENTER 打开详情并先收轻量 hover 提示", /MOUSE_ENTER[\s\S]{0,200}HoverTipManager\.hide\(\)[\s\S]{0,200}this\.skillDetailDialog\.show\(skillId, \(\) => this\.rebuild\(\)\)/.test(createRow));
+  check("图标 MOUSE_LEAVE 只收悬停打开的那一份", /MOUSE_LEAVE, \(\) => this\.skillDetailDialog\.closeIfHovered\(\)/.test(createRow));
+  check("行被销毁时也收悬停详情（不留孤儿窗）", /NODE_DESTROYED, \(\) => this\.skillDetailDialog\.closeIfHovered\(\)/.test(createRow));
+  check("图标上不再挂轻量 showSkill（避免两份浮层叠加）", !/HoverTipManager\.showSkill/.test(createRow));
+  check("悬停入口走独立 show，不复用「再点即关」的 open", /show\(skillId: SkillId, onUpgraded\?: \(\) => void\): void/.test(detailDialog));
+  check("closeIfHovered 只认悬停来源", /closeIfHovered\(\): void \{\s*\n\s*if \(!this\.hovered\) return;/.test(detailDialog));
+  check("悬停窗开窗后挪到列表右侧落点", /if \(hovered && this\.dialog[\s\S]{0,240}setPosition\(cfg\.hoverPosition\.x, cfg\.hoverPosition\.y, 0\)/.test(detailDialog));
+  check("关闭时清 hovered 来源标记", /this\.hovered = false/.test(methodBody(detailDialog, "protected onClose()")));
   //#endregion
 
   //#region C. 数据口径

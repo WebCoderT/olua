@@ -362,6 +362,13 @@ export const skillDetailDialogLayout = {
   title: "技能详情",
   eyebrow: "技能 · 详情",
   size: new Size(620, 560),
+  /**
+   * #1718 悬停图标开详情时的落点：挪到技能列表右侧，不盖住图标 —— 指针停在图标上，
+   * `MOUSE_LEAVE` 才会按「移出即关」触发（若压在图标上，开窗当场就 leave，会闪一下就关）。
+   * 列表中心 x=0 / 宽 380 → 右缘 190；间隔 20 + 本窗半宽 310 = 520（设计分辨率 1920×1080，
+   * 右缘 830 仍在 ±960 内）。点名称 / 说明打开的窗保持居中，不走这个偏移。
+   */
+  hoverPosition: new Vec2(520, 0),
   /** 头部三件：图标 + 技能名 + 熟练等级（头部下沿距顶 44 → 内容从 y=236 起） */
   icon: { name: "skill_detail_icon", position: new Vec2(-258, 195), size: new Size(64, 64) },
   titleLabel: { name: "skill_detail_title", position: new Vec2(-82, 205), size: new Size(380, 26), fontSize: T.fontSize.f16, color: T.text[1] },
