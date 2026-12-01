@@ -29,13 +29,13 @@ function attributeSummary(item: Title): string {
 /**
  * 称号配置管理（养成配置第一页）
  *
- * #1643 起可新建 / 编辑 / 删除：等级号由运营手填（不再是「客户端配置定死的 1..34」），
- * 唯一约束是不许撞已有等级。写操作要 `gameConfig:write`，只读观察员能看不能改；
+ * #1727 起**没有等级号**了：行 id 由服务端分配（`max(id)+1`），运营只写「叫什么、长什么样、
+ * 给什么属性」。档位的先后完全由成长列表的 `upgrade_order` 决定，页面不再展示任何编号。
+ * 可新建 / 编辑 / 删除。写操作要 `gameConfig:write`，只读观察员能看不能改；
  * 越权会被服务端拦成 403 / 30006。
  *
  * **获得渠道与升级链的做法不变**：渠道仍是三个枚举，只有 `upgrade` 的行进成长列表；
- * 新建时选 upgrade 自动追加到列表尾，之后顺序只能拖成长列表（`upgrade_order`），
- * 与等级号大小无关。
+ * 新建时选 upgrade 自动追加到列表尾，之后顺序只能拖成长列表。
  *
  * 成长列表（升级链：拖动排序 + 行内改价）以弹窗形式打开（#239），不在页面上常驻。
  */
@@ -94,7 +94,7 @@ export function TitlesPage() {
   };
 
   /**
-   * 弹窗提交：新建走 `POST`（等级号手填），编辑走 `PATCH`（部分更新；属性整份替换）
+   * 弹窗提交：新建走 `POST`（不带编号，服务端分配 id），编辑走 `PATCH`（部分更新；属性整份替换）
    *
    * 新建时**不带 `bindGold`**：弹窗没有价格输入，价格从 0 起，之后在成长列表里改（#232）。
    * 渠道照旧提交：选 `upgrade` 时服务端自动追加到成长列表尾。
@@ -103,7 +103,6 @@ export function TitlesPage() {
     try {
       if (dialogMode === "create") {
         await titlesApi.create({
-          level: value.level,
           label: value.label,
           description: value.description,
           animation: value.animation,
@@ -111,10 +110,10 @@ export function TitlesPage() {
           acquireChannel: value.acquireChannel as Title["acquireChannel"],
           attributes: value.attributes,
         });
-        toastSuccess(`称号 ${value.level} 级「${value.label}」已新建`);
+        toastSuccess(`称号「${value.label}」已新建`);
       } else {
         if (!editing) return false;
-        await titlesApi.update(String(editing.level), {
+        await titlesApi.update(String(editing.id), {
           label: value.label,
           description: value.description,
           animation: value.animation,
@@ -129,7 +128,7 @@ export function TitlesPage() {
       setDialogOpen(false);
       setEditing(null);
       await load();
-      // 角色详情页的档位阶梯读的是这份快照（等级号是手填的，新档不重拉就够不着）
+      // 角色详情页的档位阶梯读的是这份快照（新档不重拉就够不着）
       void refreshGameData();
       return true;
     } catch {
@@ -142,11 +141,11 @@ export function TitlesPage() {
     if (!deleting) return;
     setDeleteLoading(true);
     try {
-      await titlesApi.remove(String(deleting.level));
+      await titlesApi.remove(String(deleting.id));
       toastSuccess(`称号「${deleting.label}」已删除`);
       setDeleting(null);
       await load();
-      // 删掉的等级要从档位阶梯里消失（否则角色详情页还能选到一个不存在的档）
+      // 删掉的档要从档位阶梯里消失（否则角色详情页还能选到一个不存在的档）
       void refreshGameData();
     } catch {
       /* 错误已由请求层统一提示 */
@@ -159,7 +158,7 @@ export function TitlesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="称号配置"
-        description={<>等级号由运营维护：可新建 / 删除，撞已有等级会被拒。获得渠道默认「无法获取」，由运营逐个开放（系统赠送的发放逻辑暂未实现）；
+        description={<>档位由运营维护：可新建 / 删除，编号由系统分配、不用填。获得渠道默认「无法获取」，由运营逐个开放（系统赠送的发放逻辑暂未实现）；
             只有「称号升级」渠道的档进成长列表，顺序靠拖拽决定。升级价格在「称号成长列表」弹窗里改。</>}
         actions={<>
           <Button variant="outline" onClick={() => setGrowthOpen(true)}>
@@ -216,10 +215,9 @@ export function TitlesPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {data?.list.map((item) => (
             <EntityCard
-              key={item.level}
+              key={item.id}
               preview={<FrameAnimation atlas={item.animation} alt={item.label} size={64} />}
               title={item.label}
-              subtitle={`Lv.${item.level}`}
               badge={
                 <Badge tone={CHANNEL_TONE[item.acquireChannel] ?? "muted"}>
                   {ACQUIRE_CHANNEL_LABELS[item.acquireChannel] ?? item.acquireChannel}
@@ -282,7 +280,7 @@ export function TitlesPage() {
         title={deleting ? `删除称号「${deleting.label}」？` : "删除称号？"}
         description={
           deleting
-            ? `会删掉 ${deleting.level} 级这一行配置；若是「称号升级」渠道，成长列表也会少一档。` +
+            ? `会删掉「${deleting.label}」这一行配置；若是「称号升级」渠道，成长列表也会少一档。` +
               "已经升到这一级的玩家会停在空档：属性按查不到跳过（没有这份加成），续升会被拒 —— " +
               "先到角色详情页把档位改到相邻级，再删。"
             : undefined

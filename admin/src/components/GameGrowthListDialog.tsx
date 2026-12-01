@@ -4,9 +4,14 @@ import { Modal } from "./Modal";
 import { Button, EmptyState, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "./ui";
 import { toastError, toastSuccess } from "../store/toast";
 
-/** 成长列表一行的最小形状（Title / Soul / Rank 在这里的字段同构） */
+/**
+ * 成长列表一行
+ *
+ * `key` 是「这一行的身份」：称号用行 `id`（#1727 起没有等级号）、战魂 / 军衔用阶数。
+ * 表格里**不展示**它 —— 顺序由「顺序」列（拖动后的位置）说，编号对运营没有意义。
+ */
 interface GrowthItem {
-  level: number;
+  key: number;
   label: string;
   bindGold: number;
 }
@@ -14,14 +19,16 @@ interface GrowthItem {
 /** 一种成长列表的文案与接口适配（title/soul 可拖动排序；rank 顺序天然按阶，只做价格视图） */
 interface GrowthKindConf {
   heading: string;
-  levelLabel: string;
+  /** 档位列的表头；`null` = 不展示（称号的行 id 是内部编号，运营不需要看） */
+  levelLabel: string | null;
   priceLabel: string;
   saveLabel: string;
   priceInvalid: string;
-  savedPrice: (level: number) => string;
+  savedPrice: (item: GrowthItem) => string;
   fetch: () => Promise<GrowthItem[]>;
-  reorder: (levels: number[]) => Promise<unknown>;
-  updatePrice: (level: number, bindGold: number) => Promise<unknown>;
+  /** 提交整串顺序（称号传 ids、战魂传阶数、军衔不排序） */
+  reorder: (keys: number[]) => Promise<unknown>;
+  updatePrice: (key: number, bindGold: number) => Promise<unknown>;
   /** 是否允许拖动排序（军衔顺序天然按阶，不允许） */
   sortable: boolean;
   empty: { title: string; description: string };
@@ -30,14 +37,15 @@ interface GrowthKindConf {
 const KIND_CONF: Record<"title" | "soul" | "rank", GrowthKindConf> = {
   title: {
     heading: "称号成长列表",
-    levelLabel: "等级",
+    // #1727 起称号没有等级号：行 id 是内部编号，「第几档」只由顺序列体现
+    levelLabel: null,
     priceLabel: "升级价格",
     saveLabel: "保存价格",
     priceInvalid: "升级价格必须是不小于 0 的整数",
-    savedPrice: (level: number) => `等级 ${level} 的升级价格已保存`,
-    fetch: () => titlesApi.upgradeList(),
-    reorder: (levels: number[]) => titlesApi.reorderUpgradeList({ levels }),
-    updatePrice: (level: number, bindGold: number) => titlesApi.update(String(level), { bindGold }),
+    savedPrice: (item) => `称号「${item.label}」的升级价格已保存`,
+    fetch: async () => (await titlesApi.upgradeList()).map((row) => ({ key: row.id, label: row.label, bindGold: row.bindGold })),
+    reorder: (ids: number[]) => titlesApi.reorderUpgradeList({ ids }),
+    updatePrice: (id: number, bindGold: number) => titlesApi.update(String(id), { bindGold }),
     sortable: true,
     empty: {
       title: "成长列表还是空的",
@@ -50,8 +58,8 @@ const KIND_CONF: Record<"title" | "soul" | "rank", GrowthKindConf> = {
     priceLabel: "升级消耗",
     saveLabel: "保存消耗",
     priceInvalid: "升级消耗必须是不小于 0 的整数",
-    savedPrice: (level: number) => `阶数 ${level} 的升级消耗已保存`,
-    fetch: () => soulsApi.upgradeList(),
+    savedPrice: (item) => `战魂「${item.label}」的升级消耗已保存`,
+    fetch: async () => (await soulsApi.upgradeList()).map((row) => ({ key: row.level, label: row.label, bindGold: row.bindGold })),
     reorder: (levels: number[]) => soulsApi.reorderUpgradeList({ levels }),
     updatePrice: (level: number, bindGold: number) => soulsApi.update(String(level), { bindGold }),
     sortable: true,
@@ -66,9 +74,9 @@ const KIND_CONF: Record<"title" | "soul" | "rank", GrowthKindConf> = {
     priceLabel: "晋升消耗",
     saveLabel: "保存消耗",
     priceInvalid: "晋升消耗必须是不小于 0 的整数",
-    savedPrice: (level: number) => `阶数 ${level} 的晋升消耗已保存`,
+    savedPrice: (item) => `军衔「${item.label}」的晋升消耗已保存`,
     // 军衔 100 阶全量就是成长链，顺序天然按阶（#250）：走主列表接口取全量一页
-    fetch: async () => (await ranksApi.list({ page: 1, size: 100 })).list,
+    fetch: async () => (await ranksApi.list({ page: 1, size: 100 })).list.map((row) => ({ key: row.level, label: row.label, bindGold: row.bindGold })),
     // 军衔不需要拖动排序（sortable: false，handleDrop 不会走到这里）
     reorder: async () => undefined,
     updatePrice: (level: number, bindGold: number) => ranksApi.update(String(level), { bindGold }),
@@ -83,7 +91,7 @@ const KIND_CONF: Record<"title" | "soul" | "rank", GrowthKindConf> = {
 /**
  * 成长列表弹窗（称号 / 战魂 / 军衔共用，#239/#250）
  *
- * 独立于主列表的「升级链」视图：拖动整行调顺序（与等级号解耦）+ 行内改价格。
+ * 独立于主列表的「升级链」视图：拖动整行调顺序（顺序只由 `upgrade_order` 决定）+ 行内改价格。
  * 军衔（#250）顺序天然按阶，**不可拖动**（`sortable: false`），弹窗只做价格与属性视图。
  * 价格唯一显示/修改口就在这里（#232/#234）；数据在**每次打开时**现拉，
  * 弹窗自己管自己的状态，页面只负责开关 —— 主列表的编辑保存不影响它。
@@ -106,16 +114,16 @@ export function GameGrowthListDialog({
   const [loading, setLoading] = useState(true);
   /** 正在拖动的行下标（dragstart 记下、drop 消费） */
   const dragFrom = useRef<number | null>(null);
-  /** 行内价格草稿：等级 → 输入框里的字符串（未碰过的行跟随服务端值） */
+  /** 行内价格草稿：行键 → 输入框里的字符串（未碰过的行跟随服务端值） */
   const [priceDraft, setPriceDraft] = useState<Record<number, string>>({});
-  const [savingPriceLevel, setSavingPriceLevel] = useState<number | null>(null);
+  const [savingPriceKey, setSavingPriceKey] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const list = await conf.fetch();
       setItems(list);
-      setPriceDraft(Object.fromEntries(list.map((item) => [item.level, String(item.bindGold)])));
+      setPriceDraft(Object.fromEntries(list.map((item) => [item.key, String(item.bindGold)])));
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
@@ -138,7 +146,7 @@ export function GameGrowthListDialog({
     next.splice(to, 0, moved);
     setItems(next);
     try {
-      await conf.reorder(next.map((item) => item.level));
+      await conf.reorder(next.map((item) => item.key));
       toastSuccess("成长列表顺序已保存");
     } catch {
       await load();
@@ -146,21 +154,21 @@ export function GameGrowthListDialog({
   };
 
   /** 行内保存价格（走主列表的部分更新接口，只改 bindGold） */
-  const savePrice = async (level: number) => {
-    const value = Number(priceDraft[level]);
+  const savePrice = async (item: GrowthItem) => {
+    const value = Number(priceDraft[item.key]);
     if (!Number.isInteger(value) || value < 0) {
       toastError(conf.priceInvalid);
       return;
     }
-    setSavingPriceLevel(level);
+    setSavingPriceKey(item.key);
     try {
-      await conf.updatePrice(level, value);
-      toastSuccess(conf.savedPrice(level));
+      await conf.updatePrice(item.key, value);
+      toastSuccess(conf.savedPrice(item));
       await load();
     } catch {
       /* 错误已由请求层统一提示 */
     } finally {
-      setSavingPriceLevel(null);
+      setSavingPriceKey(null);
     }
   };
 
@@ -193,7 +201,7 @@ export function GameGrowthListDialog({
             <thead className={theadClass}>
               <tr>
                 <th className={thClass}>顺序</th>
-                <th className={thClass}>{conf.levelLabel}</th>
+                {conf.levelLabel ? <th className={thClass}>{conf.levelLabel}</th> : null}
                 <th className={thClass}>名称</th>
                 <th className={thClass}>{conf.priceLabel}</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -202,7 +210,7 @@ export function GameGrowthListDialog({
             <tbody>
               {items.map((item, index) => (
                 <tr
-                  key={item.level}
+                  key={item.key}
                   draggable={canWrite && conf.sortable}
                   onDragStart={() => {
                     dragFrom.current = index;
@@ -214,7 +222,7 @@ export function GameGrowthListDialog({
                   className={`transition hover:bg-surface-4/30 ${canWrite && conf.sortable ? "cursor-grab active:cursor-grabbing" : ""}`}
                 >
                   <td className={`${tdClass} tabular-nums text-ink-4`}>{index + 1}</td>
-                  <td className={tdClass}>{item.level}</td>
+                  {conf.levelLabel ? <td className={tdClass}>{item.key}</td> : null}
                   <td className={tdClass}>
                     <span className="font-medium text-ink-1">{item.label}</span>
                   </td>
@@ -224,17 +232,17 @@ export function GameGrowthListDialog({
                         <Input
                           type="number"
                           min={0}
-                          value={priceDraft[item.level] ?? String(item.bindGold)}
+                          value={priceDraft[item.key] ?? String(item.bindGold)}
                           disabled={!canWrite}
-                          onChange={(event) => setPriceDraft({ ...priceDraft, [item.level]: event.target.value })}
+                          onChange={(event) => setPriceDraft({ ...priceDraft, [item.key]: event.target.value })}
                         />
                       </div>
                       <Button
                         variant="outline"
                         className="px-2.5 py-1 text-xs"
-                        loading={savingPriceLevel === item.level}
-                        disabled={!canWrite || Number(priceDraft[item.level]) === item.bindGold}
-                        onClick={() => void savePrice(item.level)}
+                        loading={savingPriceKey === item.key}
+                        disabled={!canWrite || Number(priceDraft[item.key]) === item.bindGold}
+                        onClick={() => void savePrice(item)}
                       >
                         {conf.saveLabel}
                       </Button>

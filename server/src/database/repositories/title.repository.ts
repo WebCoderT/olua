@@ -19,12 +19,12 @@ export interface TitleListOptions {
 /**
  * 称号配置数据访问
  *
- * 行有两个来源：#1643 之前只有启动 seed（`seedRow`，INSERT OR IGNORE 幂等），
- * 之后运营可以在管理端手填等级号**新建**（`insert`）与**删除**（`remove`）。
+ * 行有两个来源：启动 seed（`seedRow`，INSERT OR IGNORE 幂等）与运营在管理端**新建**（`insert`）。
+ * 删除（`remove`）只删配置行，不碰玩家存档。
  *
- * 等级号不再是「客户端配置定死的序列」：它是主键，运营想加就加、想删就删；
- * **升级顺序仍只由 `upgrade_order` 决定**（成长列表拖拽），与等级号大小无关 ——
- * 新建一行进不进链、排第几，都走 `upgrade_order`，不看 level。
+ * 主键 `id` 由服务端分配（`maxId() + 1`，#1727 起等级号下线）：运营不填、也改不了。
+ * **升级顺序仍只由 `upgrade_order` 决定**（成长列表拖拽），与 id 大小毫无关系 ——
+ * 新建一行进不进链、排第几，都走 `upgrade_order`。
  */
 @Injectable()
 export class TitleRepository {
@@ -34,13 +34,13 @@ export class TitleRepository {
   seedRow(row: TitleRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO titles
-        (level, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+        (id, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        row.level,
+        row.id,
         row.label,
         row.description,
         row.animation,
@@ -68,22 +68,21 @@ export class TitleRepository {
   }
 
   /**
-   * 新建一行（#1643：等级号由运营手填）
+   * 新建一行（#1727：id 由上层算好传进来）
    *
    * 走普通 `INSERT` 而不是 `INSERT OR IGNORE`：撞主键要**报错**，不能静默跳过 ——
-   * 跳过等于「接口返回 200 但那一行没变成你填的值」。撞车由上层先查一次再给 409
-   * （并发的极端情况落在这里抛 SQLite 约束错，也是失败，不会假成功）。
+   * 跳过等于「接口返回 201 但那一行没进库」。
    */
   insert(row: TitleRow): void {
     this.db.run(
       `INSERT INTO titles
-        (level, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+        (id, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        row.level,
+        row.id,
         row.label,
         row.description,
         row.animation,
@@ -111,8 +110,8 @@ export class TitleRepository {
   }
 
   /** 删除一行（#1643）：只删配置行，不碰玩家存档（与货币物品 / 地图同口径） */
-  remove(level: number): { changes: number } {
-    return this.db.execute("DELETE FROM titles WHERE level = ?", [level]);
+  remove(id: number): { changes: number } {
+    return this.db.execute("DELETE FROM titles WHERE id = ?", [id]);
   }
 
   update(row: TitleRow): { changes: number } {
@@ -124,7 +123,7 @@ export class TitleRepository {
          taoist_attack_min = ?, taoist_attack_max = ?, physical_defense_min = ?, physical_defense_max = ?,
          magic_defense_min = ?, magic_defense_max = ?, taoist_defense_min = ?, taoist_defense_max = ?,
          updated_at = ?
-       WHERE level = ?`,
+       WHERE id = ?`,
       [
         row.label,
         row.description,
@@ -148,20 +147,30 @@ export class TitleRepository {
         row.taoist_defense_min,
         row.taoist_defense_max,
         row.updated_at,
-        row.level,
+        row.id,
       ],
     );
   }
 
-  findByLevel(level: number): TitleRow | undefined {
-    return this.db.get<TitleRow>("SELECT * FROM titles WHERE level = ?", [level]);
+  findById(id: number): TitleRow | undefined {
+    return this.db.get<TitleRow>("SELECT * FROM titles WHERE id = ?", [id]);
   }
 
-  /** 称号成长列表：upgrade 渠道、按顺序号升序（序号与等级号解耦，见 upgrade_order 列注释） */
+  /** 称号成长列表：upgrade 渠道、按顺序号升序（序号与行 id 解耦，见 upgrade_order 列注释） */
   listUpgrade(): TitleRow[] {
     return this.db.all<TitleRow>(
       "SELECT * FROM titles WHERE acquire_channel = 'upgrade' ORDER BY upgrade_order ASC",
     );
+  }
+
+  /**
+   * 当前最大行 id（空表返回 0，方便直接 +1 分配）
+   *
+   * #1727 起新建不再让运营填号：id 只是行身份，用 max+1 递增分配。
+   * 删除的行**不复用**号码 —— 玩家存档里可能还留着那个数，复用会让「已删档」突然对上另一行。
+   */
+  maxId(): number {
+    return Number(this.db.get<{ value: number | null }>("SELECT MAX(id) AS value FROM titles")?.value ?? 0);
   }
 
   /** 当前列表里的最大顺序号（空列表返回 0，方便直接 +1 追加） */
@@ -177,11 +186,11 @@ export class TitleRepository {
    * 先全部清空再按新序写回：否则交换两行的中间态会撞部分唯一索引（两个同号）。
    * 调用方（service）负责校验传入集合与 upgrade 渠道的行完全一致。
    */
-  reassignUpgradeOrders(orders: { level: number; order: number }[]): void {
+  reassignUpgradeOrders(orders: { id: number; order: number }[]): void {
     this.db.transaction(() => {
       this.db.run("UPDATE titles SET upgrade_order = NULL WHERE upgrade_order IS NOT NULL");
-      for (const { level, order } of orders) {
-        this.db.run("UPDATE titles SET upgrade_order = ? WHERE level = ?", [order, level]);
+      for (const { id, order } of orders) {
+        this.db.run("UPDATE titles SET upgrade_order = ? WHERE id = ?", [order, id]);
       }
     });
   }

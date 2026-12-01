@@ -19,11 +19,14 @@ export default class TitleWardrobeDialog {
       chain: titleUpgradeChain,
       // #1428：「全部」页签画 titles 全量（升级链在前，发放/未放出渠道压暗在后）；已获得仍按升级链进度判
       catalog: titleWardrobeCatalog,
+      // 称号的身份键是行 id（#1727 起没有等级号），引擎里一律走 keyOf
+      keyOf: (item) => (item as TitleLevelConfig).id,
       ownedOf: (role, item) => {
-        const index = titleUpgradeChain.findIndex((chainItem) => chainItem.level === item.level);
+        const id = (item as TitleLevelConfig).id;
+        const index = titleUpgradeChain.findIndex((chainItem) => chainItem.id === id);
         if (index < 0) return false; // 非升级链档（发放/未放出）目前没有获得途径
-        const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.level === role.title);
-        return currentIndex >= 0 ? index <= currentIndex : item.level <= role.title;
+        const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.id === role.title);
+        return currentIndex >= 0 ? index <= currentIndex : id <= role.title;
       },
       getLevel: getTitleLevel,
       attributeLabels: titleAttributeLabels,

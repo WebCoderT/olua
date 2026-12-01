@@ -96,16 +96,21 @@ export const MAIL_SORT: SortSpec<"toEmail" | "status" | "attempts" | "sentAt" | 
   defaultOrder: "desc",
 };
 
-/** 称号配置列表：默认按等级升序 —— 列表本身就是一张「升级价目表」（1 级在最上面） */
-export const TITLE_SORT: SortSpec<"level" | "label" | "bindGold" | "acquireChannel" | "updatedAt"> = {
+/**
+ * 称号配置列表：默认按 id 升序（= 创建顺序，新的在最后）
+ *
+ * #1727 起没有「等级号」这一层语义了：档位的先后只由成长列表的 `upgrade_order` 决定，
+ * 这里排序只是让列表稳定、好找人。要按升级链看就开「称号成长列表」。
+ */
+export const TITLE_SORT: SortSpec<"id" | "label" | "bindGold" | "acquireChannel" | "updatedAt"> = {
   columns: {
-    level: "level",
+    id: "id",
     label: "label",
     bindGold: "bind_gold",
     acquireChannel: "acquire_channel",
     updatedAt: "updated_at",
   },
-  default: "level",
+  default: "id",
   defaultOrder: "asc",
 };
 

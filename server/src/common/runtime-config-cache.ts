@@ -100,9 +100,18 @@ export interface ItemSource {
   bind_on_drop?: number;
 }
 
-/** 称号 / 战魂 / 军衔的一行（level 是主键，1 起） */
+/** 战魂 / 军衔的一行（`level` 是主键，1 起） */
 export interface LevelSource extends AttributeColumns {
   level: number;
+}
+
+/**
+ * 称号的一行（主键是行 `id`，由服务端分配）
+ *
+ * #1727 起称号没有「等级号」了：属性包按 `id` 索引，玩家的 `title` 记的也是这个 id。
+ */
+export interface TitleLevelSource extends AttributeColumns {
+  id: number;
 }
 
 /** 技能行（服务端结算读冷却 / 伤害系数 / 耗蓝） */
@@ -394,17 +403,17 @@ export function applyItemOverrides(rows: ItemSource[]): void {
   itemRows = map;
 }
 
-/** 装进称号 / 战魂 / 军衔（键 = 等级，1 起） */
-export function applyTitleOverrides(rows: LevelSource[]): void {
-  titleBundles = rows.length ? bundleMapOf(rows) : null;
+/** 装进称号（键 = 行 id）/ 战魂 / 军衔（键 = 阶数，1 起） */
+export function applyTitleOverrides(rows: TitleLevelSource[]): void {
+  titleBundles = rows.length ? bundleMapOf(rows, (row) => (row as TitleLevelSource).id) : null;
 }
 
 export function applySoulOverrides(rows: LevelSource[]): void {
-  soulBundles = rows.length ? bundleMapOf(rows) : null;
+  soulBundles = rows.length ? bundleMapOf(rows, (row) => (row as LevelSource).level) : null;
 }
 
 export function applyRankOverrides(rows: LevelSource[]): void {
-  rankBundles = rows.length ? bundleMapOf(rows) : null;
+  rankBundles = rows.length ? bundleMapOf(rows, (row) => (row as LevelSource).level) : null;
 }
 
 /** 装进技能（整行；结算读冷却 / 伤害系数 / 耗蓝 / 施法硬直） */
@@ -729,7 +738,7 @@ export function equipmentSexOf(id: string): string | null {
   return sex ? sex : null;
 }
 
-/** 某级称号的当前属性（1 起；未激活传 0 / 负数 → null） */
+/** 某个称号（按行 id）的当前属性；未佩戴 / 已删档传 0 / 负数 → null */
 export function titleAttributesOf(level: number | undefined): AttributeBundle | null {
   return bundleAt(titleBundles, level);
 }
@@ -918,9 +927,9 @@ function baseKeyOf(id: string): string | null {
   return match[1] ? match[1] : null;
 }
 
-function bundleMapOf(rows: LevelSource[]): Map<number, AttributeBundle> {
+function bundleMapOf(rows: readonly AttributeColumns[], keyOf: (row: AttributeColumns) => unknown): Map<number, AttributeBundle> {
   const map = new Map<number, AttributeBundle>();
-  for (const row of rows) map.set(numberOr(row.level), attributeBundleOf(row));
+  for (const row of rows) map.set(numberOr(keyOf(row)), attributeBundleOf(row));
   return map;
 }
 

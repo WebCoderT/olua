@@ -3699,9 +3699,9 @@ export type ConfigAttributes = {
 
 export type Title = {
   /**
-   * 等级（1 起；#1643 起可由运营新建 / 删除，不再固定）
+   * 行 id（#1727 起由服务端分配，运营不填也改不了；序号本身没有业务含义）
    */
-  level: number;
+  id: number;
   /**
    * 名称
    */
@@ -3770,18 +3770,14 @@ export type GrowthAnimations = {
   keys: string[];
 };
 
-export type UpgradeOrder = {
+export type TitleUpgradeOrder = {
   /**
-   * 重排后的称号等级全序列（须与当前 upgrade 渠道的等级集合完全一致）
+   * 重排后的称号行 id 全序列（须与当前 upgrade 渠道的 id 集合完全一致）
    */
-  levels: number[];
+  ids: number[];
 };
 
 export type CreateTitle = {
-  /**
-   * 等级号（手填；≥1 且不与现有等级重复）
-   */
-  level: number;
   /**
    * 名称
    */
@@ -3899,6 +3895,13 @@ export type SoulPage = {
    * 当前页的战魂配置
    */
   list: Soul[];
+};
+
+export type UpgradeOrder = {
+  /**
+   * 重排后的阶数全序列（须与当前阶数集合完全一致）
+   */
+  levels: number[];
 };
 
 export type CreateSoul = {

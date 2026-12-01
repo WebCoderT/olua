@@ -182,7 +182,7 @@ export const uiTexts = {
   /** 战魂阶位变化（{level} 新阶数） */
   message_log_soul: "战魂 Lv.{level}",
   /** 称号阶位变化（{level} 新阶数） */
-  message_log_title: "称号 Lv.{level}",
+  message_log_title: "称号「{label}」",
   /** 军衔阶位变化（{level} 新阶数） */
   message_log_rank: "军衔 第 {level} 阶",
   /** 穿上一件装备（{name} 装备名） */
@@ -372,7 +372,7 @@ export const uiTexts = {
   label_title_active: "已激活",
   label_title_locked: "未激活",
   /** 当前称号（未激活时用 label_title_none） */
-  label_title_current: "当前称号：{level} 阶 · {label}",
+  label_title_current: "当前称号：{label}",
   label_title_none: "尚未激活称号",
   /** 军衔卡片状态（已授衔 / 未授衔） */
   label_rank_active: "已授衔",

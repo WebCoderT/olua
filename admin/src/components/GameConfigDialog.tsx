@@ -18,10 +18,12 @@ import { Button, Field, Input, Notice, Select } from "./ui";
 /**
  * 弹窗表单值（channel 仅称号、tier 仅军衔有；不相关的 kind 传过来时忽略）。
  *
- * `level` 只在「新建」时有意义（等级号手填，#1643）；编辑时等级由调用方的路径参数决定，
- * 提交时原样带回当前值。价格不在这里 —— 唯一修改口在成长列表（#232/#234/#250）。
+ * `level` 只在「新建战魂 / 军衔」时有意义（阶数手填，#1643）；**称号不再填编号**
+ * （#1727 起 id 由服务端分配）。编辑时档位由调用方的路径参数决定，提交时原样带回当前值。
+ * 价格不在这里 —— 唯一修改口在成长列表（#232/#234/#250）。
  */
 export interface GameConfigFormValue {
+  /** 阶数（仅战魂 / 军衔新建时用；称号传 0 表示「让服务端分配」） */
   level: number;
   label: string;
   tier: string;
@@ -53,8 +55,9 @@ function zeroAttributes(): ConfigAttributes {
  * 三份配置的字段几乎同构（称号多获得渠道、战魂/军衔无渠道、军衔无动画只有大段名），
  * 共用一个弹窗，`kind` 只影响：标题文案 + 渠道下拉 / 动画字段是否出现 + 大段名输入是否出现。
  *
- * `mode = "create"`（#1643）：多一个**可编辑的等级号**，标题与按钮换成「新建 / 创建」；
- * `mode = "edit"`：等级号只读（由路径参数决定），行为与 #1643 之前一致。
+ * `mode = "create"`：标题与按钮换成「新建 / 创建」。战魂 / 军衔多一个**可编辑的阶数**；
+ * 称号没有这一栏（#1727：行 id 服务端分配，「第几档」只由成长列表决定）。
+ * `mode = "edit"`：档位只读（由路径参数决定）。
  *
  * **动画资源是可视化选择器**（#1700，替掉 #1643 的原生下拉）：候选仍由服务端现扫
  * `resources/{title,soul}` 得出（与地图选 TMX、怪物选素材目录同一范式 —— 素材由部署侧放进去，
@@ -106,7 +109,8 @@ export function GameConfigDialog({
   // 每次打开都按当前记录重置（编辑另一条时不残留上一条的内容；新建时是空表单）
   useEffect(() => {
     if (!open) return;
-    setLevel(initial?.level != null ? String(initial.level) : "");
+    // 称号没有阶数（#1727：id 服务端分配），只有战魂 / 军衔带 level
+    setLevel("level" in (initial ?? {}) ? String((initial as Soul | Rank).level) : "");
     setLabel(initial?.label ?? "");
     setTier("tier" in (initial ?? {}) ? String((initial as Rank).tier) : "");
     setDescription(initial?.description ?? "");
@@ -129,7 +133,6 @@ export function GameConfigDialog({
     void refreshAtlasCatalog();
   }, [open, kind]);
 
-  const unit = kind === "title" ? "级" : "阶";
   const kindName = kind === "title" ? "称号" : kind === "soul" ? "战魂" : "军衔";
   /** 军衔没有动画资源（外观是头顶一行红字），弹窗不出现动画两栏 */
   const hasAnimation = kind !== "rank";
@@ -145,15 +148,16 @@ export function GameConfigDialog({
 
   const numbersValid = !hasAnimation || (Number.isInteger(Number(frameRate)) && Number(frameRate) >= 1);
   const animationValid = !hasAnimation || animation.trim().length > 0;
-  /** 新建时等级号手填：必须是 ≥1 的整数（撞已有等级由服务端判 409） */
-  const levelValid = mode !== "create" || (Number.isInteger(Number(level)) && Number(level) >= 1);
+  /** 新建称号不需要编号（服务端分配）；其余新建时阶数手填，必须是 ≥1 的整数 */
+  const levelValid = mode !== "create" || kind === "title" || (Number.isInteger(Number(level)) && Number(level) >= 1);
   const canSubmit =
     label.trim().length > 0 && animationValid && numbersValid && levelValid && crossedKeys.length === 0 && !submitting;
 
   const submit = async () => {
     setSubmitting(true);
     const ok = await onSubmit({
-      level: Number(level),
+      // 称号没有编号可填（服务端分配），这里给 0 免得把 NaN 传出去
+      level: kind === "title" ? 0 : Number(level),
       label: label.trim(),
       tier: tier.trim(),
       description: description.trim(),
@@ -170,11 +174,13 @@ export function GameConfigDialog({
     <Modal
       open
       size="md"
-      title={mode === "create" ? `新建${kindName}` : `编辑${kindName} · ${level} ${unit}`}
+      title={mode === "create" ? `新建${kindName}` : `编辑${kindName}${initial?.label ? ` · ${initial.label}` : ""}`}
       hint={
         mode === "create"
-          ? `${unit === "级" ? "等级号" : "阶数"}手填，与已有${unit === "级" ? "等级" : "阶数"}重复会被服务端拒绝（不会覆盖那一档）。`
-          : `等级序列由运营维护（可新建 / 删除）。属性整份替换：下方八项会一起提交，改错请整行对照。`
+          ? kind === "title"
+            ? "编号由系统分配，不用填；档位的先后在「称号成长列表」里拖拽决定。"
+            : "阶数手填，与已有阶数重复会被服务端拒绝（不会覆盖那一档）。"
+          : `档位由运营维护（可新建 / 删除）。属性整份替换：下方八项会一起提交，改错请整行对照。`
       }
       /* Esc 先到编辑弹窗：图片选择器开着时不能让弹窗一起关（改了一半的内容会丢） */
       onClose={() => {
@@ -193,8 +199,8 @@ export function GameConfigDialog({
     >
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {mode === "create" ? (
-            <Field label={unit === "级" ? "等级号" : "阶数"} hint="手填任意正整数；不与现有重复即可">
+          {mode === "create" && kind !== "title" ? (
+            <Field label="阶数" hint="手填任意正整数；不与现有重复即可">
               <Input type="number" min={1} value={level} onChange={(event) => setLevel(event.target.value)} />
             </Field>
           ) : null}
@@ -274,7 +280,7 @@ export function GameConfigDialog({
 
         <AttributesGrid attributes={attributes} onChange={setAttributes} header="属性加成（整份替换）" crossed={crossedKeys} />
 
-        {!levelValid ? <Notice tone="ember">等级号需为 ≥1 的整数。</Notice> : null}
+        {!levelValid ? <Notice tone="ember">阶数需为 ≥1 的整数。</Notice> : null}
         {!numbersValid ? <Notice tone="ember">帧率需为 ≥1 的整数。</Notice> : null}
       </div>
     </Modal>

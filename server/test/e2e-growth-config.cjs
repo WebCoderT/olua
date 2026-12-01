@@ -1,24 +1,25 @@
 #!/usr/bin/env node
 /**
- * 战魂 / 称号「新建 + 删除 + 动画清单」专项 e2e（server/test/e2e-growth-config.cjs，issue #1643）
+ * 战魂 / 称号「新建 + 删除 + 动画清单」专项 e2e（server/test/e2e-growth-config.cjs）
  *
  * ## 这一套在测什么
  *
- * #1643 之前两张表只有 `GET` / `PATCH`：等级是主键、行只来自 seed，管理端只能改不能加。
- * 现在运营可以手填等级号新建、可以删，动画资源改成「扫盘下拉」（与地图 / 怪物同一范式）。
+ * 两张表都是完整 CRUD：运营可以新建、可以删，动画资源是「扫盘下拉」（与地图 / 怪物同一范式）。
+ * **称号的行 id 由服务端分配**（#1727 起等级号下线），战魂仍是手填阶数。
  *
  * 钉住六件事：
  *
  * 1. **动画清单**：`GET /admin/{titles,souls}/animations` 现扫 `resources/{title,soul}`，
  *    `<名>.plist` + 同名 `.png` 才算一套（只有一半的不进清单），**子目录保留在 key 里**
  *    （`title/boss/20001` —— 递归扫时把目录压平就会得到一条指向不存在路径的 key）；
- * 2. **新建**：等级号手填、名称 / 动画必填；撞已有等级 → 409（`50057` / `50058`），不静默覆盖；
+ * 2. **新建称号不带编号**：回执的 `id` = 当前 `max(id)+1`；传 `level` 是未知字段、不生效
+ *    （回执里没有这个键）；战魂仍是阶数手填，撞已有阶 → 409（`50058`），不静默覆盖；
  * 3. **进链**：称号只在 `acquireChannel = upgrade` 时追加链尾，战魂一律追加链尾；
- *    顺序号取 `max + 1`，**与等级号大小无关**（新建 7 级排在 2 级后面，不是按数字插进去）；
- * 4. **顺序与等级解耦**：新建之后照样能拖成长列表，`upgrade-list` 按新顺序返回；
+ *    顺序号取 `max + 1`，**与 id / 阶数大小无关**；
+ * 4. **顺序与编号解耦**：新建之后照样能拖成长列表，`upgrade-list` 按新顺序返回；
  * 5. **删除**：只少一行，再删 → 404（`50010` / `50011`）；删完成长列表少一档，
- *    拿旧集合去重排 → 400（服务端要求「恰好等于当前链上的档号」）；
- * 6. **入参校验**：`level < 1` / 非整数 / 缺 `animation` / 属性下限大于上限 → 400。
+ *    拿旧集合去重排 → 400（服务端要求「恰好等于当前链上的 id 集合」）；
+ * 6. **入参校验**：缺 `animation` / 属性下限大于上限 → 400。
  *
  * ## 为什么 fixture 里放一个嵌套目录和一对「半套」图集
  *
@@ -192,9 +193,9 @@ const ZERO_ATTRIBUTES = {
 
 /** 夹具里的三行称号：1、2 在链上，3 是「放出来了但没上链」 */
 const TITLE_SEEDS = [
-  { level: 1, label: "初出茅庐", animation: "title/13001", acquireChannel: "upgrade", upgradeOrder: 1, bindGold: 100 },
-  { level: 2, label: "小有名气", animation: "title/13002", acquireChannel: "upgrade", upgradeOrder: 2, bindGold: 200 },
-  { level: 3, label: "江湖人士", animation: "title/13001", acquireChannel: "unavailable", upgradeOrder: null },
+  { id: 1, label: "初出茅庐", animation: "title/13001", acquireChannel: "upgrade", upgradeOrder: 1, bindGold: 100 },
+  { id: 2, label: "小有名气", animation: "title/13002", acquireChannel: "upgrade", upgradeOrder: 2, bindGold: 200 },
+  { id: 3, label: "江湖人士", animation: "title/13001", acquireChannel: "unavailable", upgradeOrder: null },
 ];
 
 /** 夹具里的两行战魂：都在链上（战魂没有渠道进出） */
@@ -242,70 +243,48 @@ const SOUL_SEEDS = [
 
     //#endregion
 
-    //#region 二、新建称号：等级号手填，撞车 409，选 upgrade 才进链
+    //#region 二、新建称号：不带编号，id 由服务端分配，选 upgrade 才进链
 
-    group("二、新建称号：等级号手填 / 撞车 409 / 选 upgrade 追加链尾");
+    group("二、新建称号：不带编号 / id = max+1 / 选 upgrade 追加链尾");
     const noAnimation = await call("POST", "/api/admin/titles", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { level: 5, label: "没资源" },
+      body: { label: "没资源" },
     });
     checkEqual(noAnimation.status, 400, "缺 animation → 400");
     check(String(noAnimation.body?.message ?? "").includes("动画资源"), "400 消息点名动画资源");
 
-    const zeroLevel = await call("POST", "/api/admin/titles", {
-      token,
-      zoneId: ADMIN_ZONE,
-      body: { level: 0, label: "零级", animation: "title/13001" },
-    });
-    checkEqual(zeroLevel.status, 400, "level = 0 → 400");
-    check(String(zeroLevel.body?.message ?? "").includes("等级从 1 起"), "400 消息说明等级从 1 起");
-
-    const fraction = await call("POST", "/api/admin/titles", {
-      token,
-      zoneId: ADMIN_ZONE,
-      body: { level: 1.5, label: "半级", animation: "title/13001" },
-    });
-    checkEqual(fraction.status, 400, "level = 1.5 → 400（等级是整数）");
-
-    const duplicate = await call("POST", "/api/admin/titles", {
-      token,
-      zoneId: ADMIN_ZONE,
-      body: { level: 2, label: "撞车", animation: "title/13002" },
-    });
-    checkEqual(duplicate.status, 409, "撞已有等级 2 → 409");
-    checkEqual(duplicate.body?.code, 50057, "冲突码是 TITLE_LEVEL_EXISTS(50057)");
-    const unchanged = await call("GET", "/api/admin/titles?keyword=小有名气", { token, zoneId: ADMIN_ZONE });
-    checkEqual(unchanged.body?.data?.list?.[0]?.label, "小有名气", "409 不静默覆盖原行（名称还是原来的）");
-
     const createdUpgrade = await call("POST", "/api/admin/titles", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { level: 7, label: "后来居上", animation: "title/boss/20001", acquireChannel: "upgrade", bindGold: 700 },
+      body: { label: "后来居上", animation: "title/boss/20001", acquireChannel: "upgrade", bindGold: 700 },
     });
     checkEqual(createdUpgrade.status, 201, "新建 upgrade 渠道的称号 201");
     const created = createdUpgrade.body?.data ?? {};
-    checkEqual(created.level, 7, "等级号就是手填的 7");
+    checkEqual(created.id, 4, "id 由服务端分配：max(3) + 1");
     checkEqual(created.animation, "title/boss/20001", "动画存的是清单里的子目录 key");
     checkEqual(created.acquireChannel, "upgrade", "渠道按入参落库");
-    checkEqual(created.upgradeOrder, 3, "顺序号 = 链上 max(2) + 1，不是按等级号插到 7 前面");
+    checkEqual(created.upgradeOrder, 3, "顺序号 = 链上 max(2) + 1（与 id 无关）");
     checkEqual(created.bindGold, 700, "价格按入参落库");
     checkEqual(created.attributes, ZERO_ATTRIBUTES, "属性缺省全 0（不继承上一档）");
 
+    // 老客户端会顺手带 `level`：DTO 里已经没有这个字段，回执里也不许冒出来
     const createdIdle = await call("POST", "/api/admin/titles", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { level: 8, label: "待放出", animation: "title/13001" },
+      body: { level: 99, label: "待放出", animation: "title/13001" },
     });
     checkEqual(createdIdle.status, 201, "不传渠道也能建（201）");
+    checkEqual(createdIdle.body?.data?.id, 5, "传了 level 也不认：id 仍是 max+1");
+    checkEqual("level" in (createdIdle.body?.data ?? {}), false, "回执里没有 level 键");
     checkEqual(createdIdle.body?.data?.acquireChannel, "unavailable", "渠道缺省 unavailable（先建出来再决定放不放）");
     checkEqual(createdIdle.body?.data?.upgradeOrder, null, "不在链上的行没有顺序号");
 
     const titleChain = await call("GET", "/api/admin/titles/upgrade-list", { token, zoneId: ADMIN_ZONE });
     checkEqual(
-      (titleChain.body?.data ?? []).map((row) => row.level),
-      [1, 2, 7],
-      "成长列表按顺序号排：新建的 7 级排在 2 级后面（顺序与等级号无关）",
+      (titleChain.body?.data ?? []).map((row) => row.id),
+      [1, 2, 4],
+      "成长列表按顺序号排：新建的那一行排在 2 后面（顺序与 id 大小无关）",
     );
     const titlePage = await call("GET", "/api/admin/titles", { token, zoneId: ADMIN_ZONE });
     checkEqual(titlePage.body?.data?.total, 5, "主列表 5 行（3 行夹具 + 2 行新建）");
@@ -314,7 +293,7 @@ const SOUL_SEEDS = [
 
     //#region 三、新建战魂：阶数手填，一律追加链尾
 
-    group("三、新建战魂：阶数手填 / 撞车 409 / 一律追加链尾（战魂没有渠道）");
+    group("三、新建战魂：阶数手填 / 撞车 409 / 一律追加链尾（战魂没有渠道，阶数手填）");
     const soulDuplicate = await call("POST", "/api/admin/souls", {
       token,
       zoneId: ADMIN_ZONE,
@@ -359,17 +338,17 @@ const SOUL_SEEDS = [
     //#region 五、删除：少一行、再删 404、链少一档
 
     group("五、删除：只删配置行，再删 404，链上少一档");
-    const removed = await call("DELETE", "/api/admin/titles/7", { token, zoneId: ADMIN_ZONE });
+    const removed = await call("DELETE", "/api/admin/titles/4", { token, zoneId: ADMIN_ZONE });
     checkEqual(removed.status, 200, "删称号 200");
-    checkEqual(removed.body?.data?.level, 7, "返回被删的那一行（删完就查不到了）");
-    const removedAgain = await call("DELETE", "/api/admin/titles/7", { token, zoneId: ADMIN_ZONE });
+    checkEqual(removed.body?.data?.id, 4, "返回被删的那一行（删完就查不到了）");
+    const removedAgain = await call("DELETE", "/api/admin/titles/4", { token, zoneId: ADMIN_ZONE });
     checkEqual(removedAgain.status, 404, "再删同一条 → 404");
     checkEqual(removedAgain.body?.code, 50010, "404 码是 TITLE_NOT_FOUND(50010)");
     const titleChainAfter = await call("GET", "/api/admin/titles/upgrade-list", { token, zoneId: ADMIN_ZONE });
     checkEqual(
-      (titleChainAfter.body?.data ?? []).map((row) => row.level),
+      (titleChainAfter.body?.data ?? []).map((row) => row.id),
       [1, 2],
-      "链上少一档（7 级那行没了）",
+      "链上少一档（新建那行删掉了）",
     );
     const titlePageAfter = await call("GET", "/api/admin/titles", { token, zoneId: ADMIN_ZONE });
     checkEqual(titlePageAfter.body?.data?.total, 4, "主列表少一行（3 夹具 + 1 新建）");
@@ -377,20 +356,20 @@ const SOUL_SEEDS = [
     const staleReorder = await call("PATCH", "/api/admin/titles/upgrade-order", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { levels: [1, 2, 7] },
+      body: { ids: [1, 2, 4] },
     });
-    checkEqual(staleReorder.status, 400, "拿含已删档号的旧集合重排 → 400");
+    checkEqual(staleReorder.status, 400, "拿含已删 id 的旧集合重排 → 400");
     checkEqual(staleReorder.body?.code, 40000, "400 码是 PARAM_INVALID(40000)");
     const reorder = await call("PATCH", "/api/admin/titles/upgrade-order", {
       token,
       zoneId: ADMIN_ZONE,
-      body: { levels: [2, 1] },
+      body: { ids: [2, 1] },
     });
     checkEqual(reorder.status, 200, "按当前集合重排 200");
     checkEqual(
-      (reorder.body?.data ?? []).map((row) => row.level),
+      (reorder.body?.data ?? []).map((row) => row.id),
       [2, 1],
-      "成长列表按提交顺序返回（等级号大小不参与排序）",
+      "成长列表按提交顺序返回（id 大小不参与排序）",
     );
 
     const soulRemoved = await call("DELETE", "/api/admin/souls/9", { token, zoneId: ADMIN_ZONE });
