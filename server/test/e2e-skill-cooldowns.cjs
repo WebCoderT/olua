@@ -151,9 +151,9 @@ async function startApp() {
     group("零、准备：灌状态行 → 起服 → 注册 → 建技能");
 
     // 状态行没有「新建」接口（配置表由导入 / 运营录入进来），这里直插 —— 这是**测试的输入**。
-    // 只用它来满足「状态技能必须挂状态」，`levels` 留空（这一套不验按等级加成）
+    // 只用它来满足「状态技能必须挂状态」，`levels` 留空（这一套不验按等级调整）
     withDb((db) => {
-      db.prepare("INSERT INTO statuses (id, owner, label, duration, source, combat, levels, updated_at) VALUES (?, 'role', ?, 10, 'skill', '{}', '[]', ?)").run(
+      db.prepare("INSERT INTO statuses (id, owner, label, duration, source, levels, updated_at) VALUES (?, 'role', ?, 10, 'skill', '[]', ?)").run(
         STATUS_ID,
         "成本测试状态",
         Date.now(),

@@ -131,7 +131,7 @@ export interface RealtimeTargetsResetMessage {
 export interface RealtimeStatusEntry {
   /** 状态 id（statuses.id，客户端据此查图标 / 特效 / 名称） */
   id: string;
-  /** 层数（#826 第三批起是真层数，封顶 `statuses.max_stacks`；周期伤害按层数乘总量） */
+  /** 层数（#1713 起叠层下线，恒 1；字段保留兼容还没更新协议的旧客户端） */
   stacks: number;
   /** 还剩多少毫秒（客户端按它本地倒计时，不必服务端再推一次到期帧） */
   remainingMs: number;
@@ -833,10 +833,10 @@ export interface RealtimeMonsterHit {
   /** 血量上限（缩写 `m`） */
   m: number;
   /**
-   * 这一下被格挡了（缩写 `bl`，#822：护体神盾 `blockChance` / `blockFactor` 在服务端掷骰）
+   * 这一下被格挡了（缩写 `bl`；#1713 起格挡整块下线，服务端不再下发）
    *
-   * `d` 已经是格挡后的值，这个标记只给表现用（飘字 / 音效走既有那些口子，
-   * 本轮不做专门的格挡演出 —— 见 docs/37 B5 的验收）。
+   * 字段保留只为兼容还没更新协议的旧客户端：它收到 undefined 就走普通伤害飘字。
+   * 新代码不要读它，也别再往回接格挡判定。
    */
   bl?: boolean;
 }

@@ -7,13 +7,12 @@ import { MonsterSkillRepository } from "../../database/repositories/monster-skil
 import { SkillRepository } from "../../database/repositories/skill.repository";
 import { StatusRepository } from "../../database/repositories/status.repository";
 import { MonsterRow, SkillRow, StatusRow } from "../../database/rows";
-import { parseCoefficientsJson, parseCombatJson, parseControlFlagsJson, parseTickEffectJson } from "../../common/config-json";
+import { parseCoefficientsJson, parseControlFlagsJson } from "../../common/config-json";
 import { pointInPolygon, type PolyPoint } from "../../common/utils/polygon.util";
 import { DEFENSE_BY_ATTACK, MONSTER_STAT_COLUMN } from "../../common/constants/game-enums";
 import { cooldownSecondsOf } from "../../common/constants/skill-cooldown";
 import type { MonsterAiRuntimeParams } from "../../common/constants/runtime-params";
 import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
-import { resolveIncomingDamage } from "../combat/status-combat";
 import { RolesService } from "../roles/roles.service";
 import { WorldService } from "../world/world.service";
 import type { WorldMonster } from "../world/world-monster";
@@ -117,16 +116,6 @@ interface MonsterAiConfig {
 const SKILL_CACHE_TTL_MS = 1000;
 
 /**
- * 怪物侧周期状态一次最多补几拍（#826 第三批）
- *
- * 图没人看时 AI 冻结（进度严格停住），回来时 `tickedAt` 可能落后很多拍。
- * 一次补齐会让「离开十分钟再回来」变成「怪被烧掉半管血」，所以设上限 ——
- * 与角色侧 `RoleStatusService.MAX_CATCH_UP_TICKS` 取同一个数（两端口径必须一致，
- * 否则同一次灼烧在两种实体上算出不同的总伤害）。
- */
-const MAX_MONSTER_CATCH_UP_TICKS = 5;
-
-/**
  * 没有任何运行时的房间返回它（共享的空 Map，别改）
  *
  * `liveRuntimesOf` 每 100ms 会被 AOI 调一次（包括「图里没人看、运行时已回收」的情形），
@@ -167,18 +156,11 @@ interface CastPlan {
  * （见 `RoleStatusService` 类注释的对照），重生即重建、图没人看就冻结 —— 存库反而要
  * 处理「重启后凭空多一个 buff」与「冻结期间到期算不算」两件事。
  *
- * 记 `sourceAccountId` 是为了「谁烧的」能追溯（周期伤害日志与后续接击杀归属都要它）；
- * 怪物自己放的状态型技能没有施加者，留空串。
+ * #1713 起只记到期时刻：叠层与周期结算（含「谁烧的」账本）整块下线。
  */
 interface MonsterStatusEffect {
   /** 到期时刻（毫秒） */
   expiresAt: number;
-  /** 层数（1 ~ `statuses.max_stacks`） */
-  stacks: number;
-  /** 上一次周期结算的时刻（毫秒；0 = 还没结算过） */
-  tickedAt: number;
-  /** 施加者账号（空串 = 怪物自己 / 无主） */
-  sourceAccountId: string;
 }
 
 /** 一只怪的服务端 AI 运行时（内存态，**不落盘**：坐标的持久真相是出生点，见 world.service） */
@@ -463,15 +445,16 @@ export type MonsterAiLogEvent =
  *   冻结超过 `FREEZE_RECYCLE_MS` 才回收（运行时本来不落盘，回收不需要持久化）；
  *   速度用快照里每只怪的 `moveSpeed`（像素/秒，与客户端同一数值）；
  * - 出手：进入距离后**先试技能、再普攻**（#372，见下节）；普攻伤害 = 怪物物攻区间随机值
- *   （monsters 表，#258 起读库即时生效）× 攻击倍率 − 玩家物防区间随机值 × 玩家防御倍率，
- *   再过一道格挡（#822），受击走 `RolesService.applyMonsterHit` 落账（血量权威在服务端，revision 不推进）。
+ *   （monsters 表，#258 起读库即时生效）− 玩家物防区间随机值（玩家面板倍率已在属性汇总里
+ *   算过），受击走 `RolesService.applyMonsterHit` 落账（血量权威在服务端，revision 不推进）。
+ *   #1713 起状态不再给攻防倍率，也不再掷格挡。
  *
  * ===========================================================================
  * 技能（#372）
  * ===========================================================================
  * 依据三张表（都读库、1 秒 TTL）：`monster_skills`（哪只怪放哪些、优先级、冷却覆写）、
  * `skills`（owner=monster 的技能行：动作 / 特效 / 倍率 / 距离 / 施法硬直 / 挂载状态）、
- * `statuses`（状态持续时长与战斗修正）。
+ * `statuses`（状态持续时长与控制标记）。
  *
  * - **顺序**：状态型整体先于伤害型（buff 先上），同类型内按 priority 升序；
  *   已经在身上的状态不重复放（等它到期）；
@@ -479,14 +462,14 @@ export type MonsterAiLogEvent =
  *   追击路上就能给自己上 buff；
  * - **硬直**：`castLockMs`（0 回落 `this.ai.attackActionTime`）期间不移动不出手，
  *   同时把普攻间隔一并推后（普攻与施法共用同一个「出手」窗口）；
- * - **状态生效**：`attackMultiplier` 乘伤害、`defenseMultiplier` 乘被玩家打时的防御
- *   （`CombatSettlementService` 通过 `defenseMultiplierOf` 取），到期惰性清理。
+ * - **状态生效**（#1713）：不再有攻防倍率，只留控制标记（晕 / 定身 / 沉默）与持续时间，
+ *   到期惰性清理。面板倍率由 `RolesService.statusModifiersOf` 在属性汇总里统一处理。
  *
  * ===========================================================================
  * 刻意不做的
  * ===========================================================================
  * - **玩家侧状态由 `role_status` 提供，不在本服务里存**（#822）：本服务只调
- *   `RolesService.statusModifiersOf` 拿防御倍率与格挡，状态的施加 / 到期 / 清空都在存档域 ——
+ *   `RolesService.statusModifiersOf` 拿面板倍率，状态的施加 / 到期 / 清空都在存档域 ——
  *   人物的状态要跨进程、跨重启活着，放这里会与存档进程各执一份。
  * - **位置只有一份**（#855）：在场表（`PlayerPresenceService`）是位置与血量的唯一副本，
  *   本服务只读不存。曾经这里也有一张 `positions`，问题是它存的是**客户端原始坐标** ——
@@ -792,39 +775,7 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
 
   //#endregion
 
-  //#region 状态修正（#372：结算侧查询怪物身上的 buff）
-
-  /**
-   * 怪物当前受到的攻击倍率（多个状态连乘；没有状态 = 1）
-   *
-   * 与客户端 `BattleMath.collectStatusCombatModifiers` 同口径：越界 / 非数字忽略，
-   * 到期立即不计入（惰性清理，不靠定时器）。
-   */
-  attackMultiplierOf(instanceId: string): number {
-    return this.statusMultiplier(instanceId, "attackMultiplier");
-  }
-
-  /**
-   * 怪物当前的防御倍率（玩家打它时乘在防御项上）
-   *
-   * `CombatSettlementService` 在算「攻击 - 防御」时取它 —— 没有这条，
-   * 怪物放「硬化皮肤」就只是客户端动画。
-   */
-  defenseMultiplierOf(instanceId: string): number {
-    return this.statusMultiplier(instanceId, "defenseMultiplier");
-  }
-
-  private statusMultiplier(instanceId: string, key: "attackMultiplier" | "defenseMultiplier"): number {
-    const runtime = this.findRuntime(instanceId);
-    if (!runtime || runtime.statuses.size === 0) return 1;
-    this.refreshSkillCache(Date.now());
-    let multiplier = 1;
-    for (const entry of this.activeStatuses(runtime, Date.now())) {
-      const value = parseCombatJson(entry.row.combat)[key];
-      if (typeof value === "number" && Number.isFinite(value) && value > 0) multiplier *= value;
-    }
-    return multiplier;
-  }
+  //#region 状态查询（#1713 起只留控制标记与图标，不再有攻防倍率）
 
   /**
    * 怪物身上**当前生效**的状态（顺手剔掉已到期的行）
@@ -854,18 +805,16 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
   /**
    * 给怪物挂一个状态（#826 第三批：玩家技能命中时由结算侧调用）
    *
-   * 与角色侧 `RoleStatusService.apply` 同一套叠层口径：同 id 再加一层 → +1（封顶
-   * `max_stacks`），**刷新到期**，到期按整层一起消失。`tickedAt` 只在第一次挂上时初始化，
-   * 重复施加不重置 —— 否则每刷新一层就多结算一拍，五层 = 五倍伤害的错觉。
+   * #1713 起不再叠层：同 id 重复施加只**刷新到期**。
    *
-   * @returns 挂上后的层数与持续时长；`null` = 怪物不在 / 已死 / 状态不存在 / 持续时间为 0
+   * @returns 挂上后的状态 id 与持续时长；`null` = 怪物不在 / 已死 / 状态不存在 / 持续时间为 0
    *          （后者是配置错误，调用方**不要**静默当成已生效）
    */
   applyStatusToMonster(
     instanceId: string,
     statusId: string,
-    sourceAccountId = "",
-  ): { statusId: string; stacks: number; durationMs: number } | null {
+    _sourceAccountId = "",
+  ): { statusId: string; durationMs: number } | null {
     if (!statusId) return null;
     const monster = this.world.find(instanceId);
     if (!monster || !monster.alive) return null;
@@ -875,20 +824,8 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     const durationMs = Math.round((Number(row.duration) || 0) * 1000);
     if (!(durationMs > 0)) return null;
 
-    const now = Date.now();
-    const runtime = this.runtimeOf(monster);
-    const previous = runtime.statuses.get(statusId);
-    const maxStacks = Math.max(1, Math.floor(Number(row.max_stacks) || 1));
-    const stacks = Math.min(maxStacks, Math.max(1, (previous?.stacks ?? 0) + 1));
-    runtime.statuses.set(statusId, {
-      expiresAt: now + durationMs,
-      stacks,
-      tickedAt: previous ? previous.tickedAt : now,
-      // 施加者只在第一次记下：后续叠层的人是同一个人（同一发技能的连击），
-      // 换人叠层时更新成新的施加者会让「谁烧死的」这件事在日志里来回跳
-      sourceAccountId: sourceAccountId || previous?.sourceAccountId || "",
-    });
-    return { statusId, stacks, durationMs };
+    this.runtimeOf(monster).statuses.set(statusId, { expiresAt: Date.now() + durationMs });
+    return { statusId, durationMs };
   }
 
   /**
@@ -908,46 +845,6 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
       if (flags.silence) silenced = true;
     }
     return { stunned, rooted: rooted || stunned, silenced: silenced || stunned };
-  }
-
-  /**
-   * 周期状态结算（#826 第三批）：灼烧这类 DoT 打在怪身上
-   *
-   * 三条口径：
-   * - **补拍**：按 `tickedAt` 算「过了几拍」，最多补 `MAX_MONSTER_CATCH_UP_TICKS` 拍 ——
-   *   图没人看时 AI 冻结，回来一口气补十拍会把怪秒了；
-   * - **不致死**：伤害夹到「至少留 1 血」。理由不是手感而是**归属**：掉落账本按 `castId`
-   *   记账，而状态伤害发生在 tick 里、没有 settle 帧可发 —— 让它打死就只剩「地上有东西
-   *   但客户端不知道 castId」的死账。最后一击必须有人打（重开条件：出现一条不依赖 settle
-   *   帧的掉落下发通道）；
-   * - **层数乘在总量上**：五层灼烧 = 五倍，不是「每拍扣五次」（后者 tickedAt 记不过来）。
-   */
-  private applyStatusTicks(runtime: MonsterRuntime, monster: WorldMonster, now: number): void {
-    if (runtime.statuses.size === 0) return;
-    const entries = this.activeStatuses(runtime, now);
-    if (entries.length === 0) return;
-    let total = 0;
-    for (const entry of entries) {
-      const interval = Math.max(0, Math.floor(Number(entry.row.tick_ms) || 0));
-      if (interval <= 0) continue;
-      const start = entry.effect.tickedAt > 0 ? entry.effect.tickedAt : now;
-      const elapsed = now - start;
-      if (elapsed < interval) continue;
-      const ticks = Math.min(MAX_MONSTER_CATCH_UP_TICKS, Math.floor(elapsed / interval));
-      if (ticks <= 0) continue;
-      const effect = parseTickEffectJson(entry.row.tick_effect);
-      const amount =
-        ((Number(effect.hp) || 0) + Math.round(monster.maxHp * (Number(effect.hpPercent) || 0))) * ticks * entry.effect.stacks;
-      entry.effect.tickedAt = start + ticks * interval;
-      if (amount < 0) total += -amount;
-    }
-    if (total <= 0) return;
-    // 留 1 血：见上面「不致死」那一条
-    const damage = Math.min(Math.floor(total), Math.max(0, monster.hp - 1));
-    if (damage <= 0) return;
-    this.world.applyDamage(monster.instanceId, damage);
-    runtime.hp = Math.max(1, monster.hp);
-    this.logger.debug(`怪物 ${monster.instanceId}(${monster.monsterKey}) 被周期状态扣 ${damage} 血 → ${runtime.hp}/${monster.maxHp}`);
   }
 
   private findRuntime(instanceId: string): MonsterRuntime | undefined {
@@ -1031,10 +928,6 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     mapKey: string,
     geometry: WalkGeometry | null,
   ): void {
-    // 周期状态（#826 第三批）：灼烧这类 DoT 按 `tick_ms` 结算，**与控制无关** ——
-    // 被定住的目标照样在烧。放在最前面：击退 / 硬直 / 回家 / 被控那几条早退都不会漏掉它。
-    this.applyStatusTicks(runtime, monster, now);
-
     // 击退优先于一切（#670）：期间只按击退方向位移，目标 / 技能 / 硬直都往后放 ——
     // 被推着的怪继续放技能会看起来像「飘着打人」，而且落点会与施法者的预期错开。
     //
@@ -1547,7 +1440,7 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
 
     const cast: RealtimeMonsterCast = { i: monster.instanceId, s: plan.skillId };
     if (plan.category === "2") {
-      // 自己上 buff：走统一的挂状态入口（叠层 / 刷新到期 / tickedAt 三件事只写一份）
+      // 自己上 buff：走统一的挂状态入口（#1713 起只刷新到期）
       this.applyStatusToMonster(monster.instanceId, plan.statusId);
       cast.st = plan.statusId;
     } else if (hit && victim && plan.statusId) {
@@ -1613,18 +1506,15 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     if (!role) return null;
     const stats = this.monsterConfigs.findByKey(monster.monsterKey);
     if (!stats) return null;
-    // 玩家身上的状态（#822）：防御倍率乘在防御项上，格挡在算完之后掷一次。
-    // #1674 起状态还会给面板防御一个比例 —— 那一层在 summary 里就乘掉了（与玩家出伤同一份数）
-    const modifiers = this.roles.statusModifiersOf(accountId);
+    // 玩家身上的状态（#1674 / #1713）：只给面板倍率，在 summary 里一次算清
+    const ratios = this.roles.statusModifiersOf(accountId).ratios;
     // RoleDto 要摊平（装备/成长线在 data 里），否则玩家的防御只剩等级那一档
-    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
-    const attack = rollRange(monsterAttackRange(stats, baseType)) * this.attackMultiplierOf(monster.instanceId);
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), ratios);
+    const attack = rollRange(monsterAttackRange(stats, baseType));
     const defenseKey = DEFENSE_BY_ATTACK[baseType] ?? "physicalDefense";
     const defenseRange = summary ? (summary[defenseKey as keyof typeof summary] as [number, number]) : null;
-    const defense = Math.round((defenseRange ? rollRange(defenseRange) : 0) * modifiers.defenseMultiplier);
-    // 格挡的随机数在这里掷（`resolveIncomingDamage` 是纯函数，e2e 才敢按固定 roll 断言）
-    const resolved = resolveIncomingDamage(Math.max(0, Math.round(attack * rate - defense)), modifiers, Math.random());
-    const damage = resolved.damage;
+    const defense = Math.round(defenseRange ? rollRange(defenseRange) : 0);
+    const damage = Math.max(0, Math.round(attack * rate - defense));
     const applied = this.roles.applyMonsterHit(accountId, damage);
     if (!applied) return null;
     // 权威血量回填到在场表（#855）：AI 与互见帧都只读那一份 —— 不写的话，
@@ -1636,7 +1526,6 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
       d: damage,
       hp: applied.hp,
       m: applied.maxHp,
-      ...(resolved.blocked ? { bl: true } : {}),
     };
   }
 

@@ -8027,7 +8027,7 @@
         }
       },
       "post": {
-        "description": "id 由运营手填，按归属分段（角色状态 2000~8999 / 怪物状态 9000~9999 的四位数字）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。\n\n没传的字段走建行默认值：持续 10 秒 / 来源 skill / 分类 buff / 不叠层 / 无周期 / 无控制 /\n无等级曲线 / 无特效 —— 建完进「编辑」逐项配。\n\n`effectId` 必须查得到（不限类别）；`id` 已存在 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "id 由运营手填，按归属分段（四位数字：角色状态 2000~8999 / 怪物状态 9000~9999）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。\n\n没传的字段走建行默认值：持续 10 秒 / 来源 skill / 分类 buff / 不叠层 / 无周期 / 无控制 /\n无等级曲线 / 无特效 —— 建完进「编辑」逐项配。\n\n`effectId` 必须查得到（不限类别）；`id` 已存在 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminStatus.create",
         "parameters": [],
         "requestBody": {
@@ -28361,132 +28361,74 @@
           "id"
         ]
       },
-      "StatusCombatDto": {
-        "type": "object",
-        "properties": {
-          "blockChance": {
-            "type": "number",
-            "description": "格挡触发概率 0~1（缺省 = 不参与格挡判定）",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "blockFactor": {
-            "type": "number",
-            "description": "格挡触发时本次伤害的乘数（0~1，0.5 = 减半）",
-            "minimum": 0,
-            "maximum": 1
-          },
-          "defenseMultiplier": {
-            "type": "number",
-            "description": "防御乘法系数（≥1，1.5 = 防御 ×1.5；多个状态连乘）",
-            "minimum": 0,
-            "maximum": 10
-          },
-          "attackMultiplier": {
-            "type": "number",
-            "description": "攻击乘法系数（≥1，1.5 = 攻击 ×1.5；多个状态连乘）",
-            "minimum": 0,
-            "maximum": 10
-          }
-        }
-      },
       "StatusLevelDto": {
         "type": "object",
         "properties": {
           "maxHp": {
             "type": "number",
-            "description": "血量上限提高比例（0.05 = +5%）",
-            "minimum": -10,
+            "description": "血量上限倍率（1.1 = 面板 ×1.1，100 血 → 110）",
+            "minimum": 0,
             "maximum": 10
           },
           "maxMp": {
             "type": "number",
-            "description": "法力上限提高比例（0.05 = +5%）",
-            "minimum": -10,
+            "description": "法力上限倍率（1.1 = 面板 ×1.1）",
+            "minimum": 0,
             "maximum": 10
           },
           "physicalAttack": {
             "type": "number",
-            "description": "物理攻击提高比例（区间两端同时乘）",
-            "minimum": -10,
+            "description": "物理攻击倍率（区间两端同时乘）",
+            "minimum": 0,
             "maximum": 10
           },
           "magicAttack": {
             "type": "number",
-            "description": "魔法攻击提高比例",
-            "minimum": -10,
+            "description": "魔法攻击倍率",
+            "minimum": 0,
             "maximum": 10
           },
           "taoistAttack": {
             "type": "number",
-            "description": "道术攻击提高比例",
-            "minimum": -10,
+            "description": "道术攻击倍率",
+            "minimum": 0,
             "maximum": 10
           },
           "physicalDefense": {
             "type": "number",
-            "description": "物理防御提高比例",
-            "minimum": -10,
+            "description": "物理防御倍率",
+            "minimum": 0,
             "maximum": 10
           },
           "magicDefense": {
             "type": "number",
-            "description": "魔法防御提高比例",
-            "minimum": -10,
+            "description": "魔法防御倍率",
+            "minimum": 0,
             "maximum": 10
           },
           "taoistDefense": {
             "type": "number",
-            "description": "道术防御提高比例",
-            "minimum": -10,
+            "description": "道术防御倍率",
+            "minimum": 0,
             "maximum": 10
           },
           "critRate": {
             "type": "number",
-            "description": "暴击率提高比例（作用在角色基础暴击率上，结果裁到 0~1）",
-            "minimum": -10,
+            "description": "暴击率倍率（作用在角色基础暴击率上，结果裁到 0~1）",
+            "minimum": 0,
             "maximum": 10
           },
           "critDamage": {
             "type": "number",
-            "description": "暴击倍率提高比例（结果不低于 1）",
-            "minimum": -10,
+            "description": "暴击倍率倍率（结果不低于 1）",
+            "minimum": 0,
             "maximum": 10
           },
           "hpRecover": {
             "type": "number",
-            "description": "回血提高比例（每秒回血，结果不低于 0）",
-            "minimum": -10,
+            "description": "回血倍率（每秒回血，结果不低于 0）",
+            "minimum": 0,
             "maximum": 10
-          }
-        }
-      },
-      "StatusTickDto": {
-        "type": "object",
-        "properties": {
-          "hp": {
-            "type": "number",
-            "description": "每拍掉多少血（负数扣血，正数当治疗）",
-            "minimum": -1000000,
-            "maximum": 1000000
-          },
-          "mp": {
-            "type": "number",
-            "description": "每拍回多少蓝（负数扣蓝）",
-            "minimum": -1000000,
-            "maximum": 1000000
-          },
-          "hpPercent": {
-            "type": "number",
-            "description": "每拍按最大血量的比例变化（-0.02 = 每拍掉 2%）",
-            "minimum": -1,
-            "maximum": 1
-          },
-          "mpPercent": {
-            "type": "number",
-            "description": "每拍按最大蓝量的比例变化",
-            "minimum": -1,
-            "maximum": 1
           }
         }
       },
@@ -28562,40 +28504,12 @@
               }
             ]
           },
-          "combat": {
-            "description": "战斗数值修正（缺省 = 纯表现状态）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StatusCombatDto"
-              }
-            ]
-          },
           "levels": {
-            "description": "按技能等级的面板属性提高比例（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）",
+            "description": "按技能等级的面板属性倍率（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StatusLevelDto"
             }
-          },
-          "kind": {
-            "type": "string",
-            "description": "分类：buff / damage / control / speed（只用于分组，判据看 controlFlags 与 tickMs）"
-          },
-          "maxStacks": {
-            "type": "number",
-            "description": "最大层数（1 = 不叠；同 id 再加一层 → +1 并刷新到期）"
-          },
-          "tickMs": {
-            "type": "number",
-            "description": "周期触发间隔（毫秒；0 = 无周期）"
-          },
-          "tickEffect": {
-            "description": "每拍做什么",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StatusTickDto"
-              }
-            ]
           },
           "controlFlags": {
             "description": "控制标记",
@@ -28619,12 +28533,7 @@
           "source",
           "description",
           "effectId",
-          "combat",
           "levels",
-          "kind",
-          "maxStacks",
-          "tickMs",
-          "tickEffect",
           "controlFlags",
           "updatedAt"
         ]
@@ -28701,50 +28610,12 @@
             "description": "身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改",
             "minimum": 0
           },
-          "combat": {
-            "description": "战斗数值修正（整份替换：不传则不改）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StatusCombatDto"
-              }
-            ]
-          },
           "levels": {
-            "description": "按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）",
+            "description": "按技能等级的面板属性倍率（整份替换：不传则不改；最多 50 档）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StatusLevelDto"
             }
-          },
-          "kind": {
-            "type": "string",
-            "description": "分类：buff / damage / control / speed",
-            "enum": [
-              "buff",
-              "damage",
-              "control",
-              "speed"
-            ]
-          },
-          "maxStacks": {
-            "type": "number",
-            "description": "最大层数（1~99，1 = 不叠）",
-            "minimum": 1,
-            "maximum": 99
-          },
-          "tickMs": {
-            "type": "number",
-            "description": "周期触发间隔（毫秒；0 = 无周期，最小 100）",
-            "minimum": 0,
-            "maximum": 600000
-          },
-          "tickEffect": {
-            "description": "每拍做什么（整份替换：不传则不改）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StatusTickDto"
-              }
-            ]
           },
           "controlFlags": {
             "description": "控制标记（整份替换：不传则不改）",
@@ -28795,50 +28666,12 @@
             "description": "身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改",
             "minimum": 0
           },
-          "combat": {
-            "description": "战斗数值修正（整份替换：不传则不改）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StatusCombatDto"
-              }
-            ]
-          },
           "levels": {
-            "description": "按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）",
+            "description": "按技能等级的面板属性倍率（整份替换：不传则不改；最多 50 档）",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StatusLevelDto"
             }
-          },
-          "kind": {
-            "type": "string",
-            "description": "分类：buff / damage / control / speed",
-            "enum": [
-              "buff",
-              "damage",
-              "control",
-              "speed"
-            ]
-          },
-          "maxStacks": {
-            "type": "number",
-            "description": "最大层数（1~99，1 = 不叠）",
-            "minimum": 1,
-            "maximum": 99
-          },
-          "tickMs": {
-            "type": "number",
-            "description": "周期触发间隔（毫秒；0 = 无周期，最小 100）",
-            "minimum": 0,
-            "maximum": 600000
-          },
-          "tickEffect": {
-            "description": "每拍做什么（整份替换：不传则不改）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/StatusTickDto"
-              }
-            ]
           },
           "controlFlags": {
             "description": "控制标记（整份替换：不传则不改）",

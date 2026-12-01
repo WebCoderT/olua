@@ -168,9 +168,19 @@ check(createStatus.includes("statusesRepo.insert(row)"), "createStatus 插行");
 check(createStatus.includes("touchRuntime()"), "createStatus 建完要重装运行期配置");
 check(createStatus.includes("duration: dto.duration ?? 10"), "建行默认持续 10 秒");
 check(createStatus.includes('source: dto.source ?? "skill"'), "建行默认来源 skill");
-check(createStatus.includes('kind: dto.kind ?? "buff"'), "建行默认分类 buff");
-check(createStatus.includes("max_stacks: dto.maxStacks ?? 1"), "建行默认不叠层");
+// #1713：分类 / 层数 / 周期整块下线，建行与 DTO 都不该再出现
+check(!/^\s*kind\?: string;/m.test(statusDto), "状态 DTO 不再暴露 kind");
+check(!/^\s*maxStacks\?: number;/m.test(statusDto), "状态 DTO 不再暴露 maxStacks");
+check(!/^\s*tickMs\?: number;/m.test(statusDto), "状态 DTO 不再暴露 tickMs");
+check(!/^\s*tickEffect\?:/m.test(statusDto), "状态 DTO 不再暴露 tickEffect");
+check(!/^\s*combat\?:/m.test(statusDto), "状态 DTO 不再暴露 combat（格挡 / 攻防倍率整块下线）");
+check(!createStatus.includes("max_stacks:"), "建行不再写 max_stacks");
+check(!createStatus.includes("tick_ms:"), "建行不再写 tick_ms");
+check(!createStatus.includes("combat:"), "建行不再写 combat");
 check(createStatus.includes("this.statusEffectIdValue(dto.effectId ?? 0)"), "建行时 effectId 也走「查得到才收」");
+
+const updateStatus = bodyOf(service, "updateStatus(id: string, dto: UpdateStatusDto): StatusDto {");
+check(!updateStatus.includes("combat"), "改状态也不再写 combat");
 
 const deleteStatus = bodyOf(service, "deleteStatus(id: string): { deleted: boolean } {", 1);
 check(deleteStatus.includes("listByStatusId(id)"), "deleteStatus 查「被哪些技能引用」");

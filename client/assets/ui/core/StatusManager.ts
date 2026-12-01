@@ -115,12 +115,12 @@ export default class StatusManager {
     this.refreshIconBar();
   }
 
-  /** 角色是否拥有某状态（后续的减伤/属性加成结算用它查询） */
+  /** 角色是否拥有某状态（控制判定与图标栏刷新用它查询；#1713 起不再参与减伤结算） */
   static has(statusId: StatusId): boolean {
     return this.expireAt.has(statusId);
   }
 
-  /** 当前进行中的状态编号列表（伤害结算经 collectStatusCombatModifiers 汇总防御修正用） */
+  /** 当前进行中的状态编号列表（图标栏与控制判定用；#1713 起不再汇总防御修正） */
   static getActiveIds(): StatusId[] {
     return Array.from(this.expireAt.keys());
   }

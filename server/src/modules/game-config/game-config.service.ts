@@ -178,10 +178,8 @@ import {
 import { MonsterSkillDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skill.dto";
 import {
   CreateStatusDto,
-  serializeCombat,
   serializeControl,
   serializeLevels,
-  serializeTick,
   StatusDto,
   StatusQueryDto,
   UpdateStatusDto,
@@ -2387,24 +2385,14 @@ export class GameConfigService {
     if (dto.description !== undefined) next.description = dto.description;
     // 身上特效（#1685）：只认记录 id，资源 / 8 方向偏移 / 缩放 / 播放形态都读记录
     if (dto.effectId !== undefined) next.effect_id = this.statusEffectIdValue(dto.effectId);
-    if (dto.combat !== undefined) next.combat = serializeCombat(dto.combat);
-    // 按等级的属性提高比例（#1674）：整份替换。空数组 = 没有等级曲线（= 旧行为）
+    // 按等级的属性调整倍率（#1674 / #1713）：整份替换。空数组 = 没有等级曲线（= 旧行为）
     if (dto.levels !== undefined) next.levels = serializeLevels(dto.levels);
-    // #826 第三批：三类 + 层数 + 周期 + 控制。四组都是「整份替换」，不传不改
-    if (dto.kind !== undefined) next.kind = dto.kind;
-    if (dto.maxStacks !== undefined) next.max_stacks = dto.maxStacks;
-    // tickMs 与 tickEffect 必须成对生效：只配间隔而每拍什么都不做，等于每秒空跑一次扫描。
-    // 这里不做拒绝（运营可能分两次填），但配了间隔却没有效果时 warn 一次，免得静默空转
-    if (dto.tickMs !== undefined) next.tick_ms = dto.tickMs;
-    if (dto.tickEffect !== undefined) next.tick_effect = serializeTick(dto.tickEffect);
+    // 控制标记是「整份替换」，不传不改
     if (dto.controlFlags !== undefined) next.control_flags = serializeControl(dto.controlFlags);
-    if (next.tick_ms > 0 && next.tick_effect === "{}") {
-      this.logger.warn(`状态 ${id} 配了周期间隔 ${next.tick_ms}ms，但每拍效果是空的 —— 周期扫描会空转，检查「每拍效果」`);
-    }
     next.updated_at = Date.now();
     this.statusesRepo.update(next);
-    // 状态的 combat 从 #822 起进了结算层（`runtime-config-cache` 的 statusOf）——
-    // 不重装就是「管理端把格挡改成 100%、服务端还按老值掷骰」，而且没有任何报错
+    // 状态的倍率 / 控制标记从 #822 起进了结算层（`runtime-config-cache` 的 statusOf）——
+    // 不重装就是「管理端改了倍率、服务端还按老值算面板」，而且没有任何报错
     this.touchRuntime();
     return StatusDto.from(this.requireStatus(id), this.skillEffectsMap());
   }
@@ -2414,7 +2402,7 @@ export class GameConfigService {
    *
    * id 分段由 `common/constants/config-id` 决定（角色 2000–8999 / 怪物 9000–9999），
    * `owner` 与段位不一致当场 400。建行默认值是「一个不参与战斗的纯表现状态」：
-   * 持续 10 秒、来源 skill、分类 buff、不叠层、无周期、无控制、无加成 ——
+   * 持续 10 秒、来源 skill、无控制、无倍率调整 ——
    * 运营建完进编辑再逐项配（想省事的可以直接在创建时一并带上）。
    */
   createStatus(dto: CreateStatusDto): StatusDto {
@@ -2441,19 +2429,10 @@ export class GameConfigService {
       source: dto.source ?? "skill",
       description: dto.description ?? "",
       effect_id: this.statusEffectIdValue(dto.effectId ?? 0),
-      combat: serializeCombat(dto.combat),
       levels: serializeLevels(dto.levels),
-      kind: dto.kind ?? "buff",
-      max_stacks: dto.maxStacks ?? 1,
-      tick_ms: dto.tickMs ?? 0,
-      tick_effect: serializeTick(dto.tickEffect),
       control_flags: serializeControl(dto.controlFlags),
       updated_at: Date.now(),
     };
-    // 与 update 同一条提醒：只配间隔、不配每拍效果 = 每秒空跑一次扫描（服务端只 warn）
-    if (row.tick_ms > 0 && row.tick_effect === "{}") {
-      this.logger.warn(`状态 ${row.id} 配了周期间隔 ${row.tick_ms}ms，但每拍效果是空的 —— 周期扫描会空转，检查「每拍效果」`);
-    }
     this.statusesRepo.insert(row);
     this.touchRuntime();
     return StatusDto.from(this.requireStatus(dto.id), this.skillEffectsMap());

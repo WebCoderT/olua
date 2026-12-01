@@ -285,18 +285,22 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **显示**：装备详情与角色信息弹窗的「基础属性」列表按 `configs/good.goodShowAttributes`（哪些部位列出这一项）与 `goodShowAttributesLabel`（标签文案「每秒回血」、以及列表顺序）渲染，界面代码里没有写死的属性表。
 - 回归单测：`node tools/test-hp-recover.cjs`（每级 `hp_recover` 是数字且逐级不降、五处来源的字段形态、显示口径、真实 `HpHelper` 行为：满血/死亡/封顶/余数/旧档补齐、全部接线源码断言）—— **不比对任何基准数值**，运营在后台改了哪一级都照绿
 
-### 状态数值（格挡/加防）是怎么参与伤害结算的？想调概率/强度改哪里？
+### 状态数值（按等级属性调整倍率）是怎么参与结算的？想调强度改哪里？
 
-状态在 #14 之前只有名称/图标/时长，之后补上了战斗数值语义。**想调某个状态的强度，去管理端 `/statuses` 改对应条目的 `combat` 字段**（出厂在配置快照里，客户端 `configs/game-config.ts` 区 7 只是快照落下来的运行时表）；结算公式想换口径，改 `ui/utils/battle/BattleMath.ts`（纯函数）。
+状态在 #14 之前只有名称/图标/时长，#1674 起补了按等级属性调整，#1713 起收敛为**直接倍率**。
+**想调某个状态的强度，去管理端 `/statuses` 改对应条目的 `levels` 表格**（出厂在配置快照里，
+客户端 `configs/game-config.ts` 只是快照落下来的运行时表）。数值相关字段现在只剩 `levels`、
+`control_flags`（控制标记）与 `effect_id`（关联 `skill_effects` 的身上特效，#1685，不受本次改动影响）。
 
-- **数值语义在配置**：`StatusConfig.combat`（`types/status.ts`）三个可选字段——`blockChance`（格挡概率 0-1）、`blockFactor`（格挡触发时伤害乘的系数，0.5 = 减半）、`defenseMultiplier`（防御乘法系数）。不配 `combat` 的状态是纯表现状态，不参与结算
-- **现行口径**：护体神盾（2001）= 30% 概率格挡、格挡时本次伤害 ×0.5；金刚护体（2002）= 防御 ×1.5
-- **结算位置**：只作用于「玩家受到怪物伤害」这一条路（`MonsterAI.hitPlayer → applyHitDamage`）——#596 血蓝收权后这份结算是**演出预测**（权威血量以服务端 hit 帧为准，见 `roles.applyMonsterHit`）；玩家打怪的伤害已上移服务端（#34），状态不加在输出侧。注意：服务端侧的受击结算（`realtime/monster-ai.service`）目前**不带**状态修正，服务端模式下格挡 / 加防状态对受击不生效 —— 已知口径差，收口时两端要么都带要么都不带
-- **公式**：防御项 = 防御区间随机值 × `defenseMultiplier`（四舍五入），伤害 = max(0, 攻 - 防)；格挡在命中后掷一次 0-1，< `blockChance` 即触发，触发时伤害 × `blockFactor`（四舍五入，不为负）
-- **多状态叠加**：格挡概率取**最大值**（不叠概率）、格挡系数取**最小值**（取更保护的一个）、防御系数**连乘**——汇总逻辑在 `BattleMath.collectStatusCombatModifiers`（纯函数）
-- **随机数**：格挡判定核心 `resolveIncomingDamage(damage, modifiers, roll)` 的 roll 由调用方给，单测给定值即可复现；运行期 `applyHitDamage` 掷 `Math.random`
-- **展示**：状态图标的悬停详情会列出数值行（「格挡概率 30%，触发时本次伤害 ×0.5」/「防御 ×1.5」，文案键 `hover_status_block` / `hover_status_defense`）；格挡飘字走 `label_damage_block`（「格挡 {value}」），颜色 `configs/layout/theme.ts` 的 `floatingText.damage.blockedColor`
-- 回归单测：`node tools/test-status-combat.cjs`（配置语义与文案一致、叠加口径、格挡判定可复现、防御乘法真的进公式、接线静态断言）
+- **数值语义在配置**：每格填 `1.1` = 面板 ×1.1（100 血 → 110），`0.9` = ×0.9 降低，`1` = 不变；
+  管理端填写的就是这个数，库里是同一个数，全程**没有百分比口径**。
+  11 项（八项面板 + `critRate` / `critDamage` / `hpRecover`），行 = 技能等级，越档取最后一档
+- **多条相乘**：1.1 与 1.05 同时挂着得 1.155，不是相加的 2.15
+- **结算位置**：服务端在 `summarizeOnlineAttributes` 里一次算清在线面板，出伤 / 受击都读这一份；客户端只照搬 `hits` 帧数值，不本地再算
+- **不写回存档**：存档里的 `data.maxHp` 一直是基数，掉状态后自然回落
+- **控制标记**：`control_flags`（stun / root / silence）在服务端出手闸与 `pos` 帧各判一次
+- ~~格挡 / 攻防倍率 / 叠层 / 周期~~（#1713 暂时放置）：`combat` / `kind` / `max_stacks` / `tick_ms` / `tick_effect` 不再使用；重复获得只刷新持续时间，不再叠层、不再有每秒 tick 伤害 / 回血，`role_status.stacks` / `ticked_at` 只是历史存档列、已无人消费。重开条件：格挡若要恢复，需要重新设计状态战斗修正字段与两端结算口径；层数 / 周期若要恢复，需要重新引入对应配置字段并补回两端结算（见 [22 篇](../docs/22-战斗与技能重构设计.md) §2.3）。怪物命中帧的 `bl`（blocked）字段保留只为兼容旧客户端，服务端恒不下发
+- 回归单测：`node tools/test-status-levels.ts`（倍率相乘、降低、夹取、越档、DTO 守点）
 
 ### 鼠标放在装备上，详情弹窗出现在哪？为什么以前会偏到屏幕外？
 

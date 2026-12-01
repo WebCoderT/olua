@@ -4501,89 +4501,51 @@ export type CreateSkill = {
   owner?: "role" | "monster";
 };
 
-export type StatusCombat = {
-  /**
-   * 格挡触发概率 0~1（缺省 = 不参与格挡判定）
-   */
-  blockChance?: number;
-  /**
-   * 格挡触发时本次伤害的乘数（0~1，0.5 = 减半）
-   */
-  blockFactor?: number;
-  /**
-   * 防御乘法系数（≥1，1.5 = 防御 ×1.5；多个状态连乘）
-   */
-  defenseMultiplier?: number;
-  /**
-   * 攻击乘法系数（≥1，1.5 = 攻击 ×1.5；多个状态连乘）
-   */
-  attackMultiplier?: number;
-};
-
 export type StatusLevel = {
   /**
-   * 血量上限提高比例（0.05 = +5%）
+   * 血量上限倍率（1.1 = 面板 ×1.1，100 血 → 110）
    */
   maxHp?: number;
   /**
-   * 法力上限提高比例（0.05 = +5%）
+   * 法力上限倍率（1.1 = 面板 ×1.1）
    */
   maxMp?: number;
   /**
-   * 物理攻击提高比例（区间两端同时乘）
+   * 物理攻击倍率（区间两端同时乘）
    */
   physicalAttack?: number;
   /**
-   * 魔法攻击提高比例
+   * 魔法攻击倍率
    */
   magicAttack?: number;
   /**
-   * 道术攻击提高比例
+   * 道术攻击倍率
    */
   taoistAttack?: number;
   /**
-   * 物理防御提高比例
+   * 物理防御倍率
    */
   physicalDefense?: number;
   /**
-   * 魔法防御提高比例
+   * 魔法防御倍率
    */
   magicDefense?: number;
   /**
-   * 道术防御提高比例
+   * 道术防御倍率
    */
   taoistDefense?: number;
   /**
-   * 暴击率提高比例（作用在角色基础暴击率上，结果裁到 0~1）
+   * 暴击率倍率（作用在角色基础暴击率上，结果裁到 0~1）
    */
   critRate?: number;
   /**
-   * 暴击倍率提高比例（结果不低于 1）
+   * 暴击倍率倍率（结果不低于 1）
    */
   critDamage?: number;
   /**
-   * 回血提高比例（每秒回血，结果不低于 0）
+   * 回血倍率（每秒回血，结果不低于 0）
    */
   hpRecover?: number;
-};
-
-export type StatusTick = {
-  /**
-   * 每拍掉多少血（负数扣血，正数当治疗）
-   */
-  hp?: number;
-  /**
-   * 每拍回多少蓝（负数扣蓝）
-   */
-  mp?: number;
-  /**
-   * 每拍按最大血量的比例变化（-0.02 = 每拍掉 2%）
-   */
-  hpPercent?: number;
-  /**
-   * 每拍按最大蓝量的比例变化
-   */
-  mpPercent?: number;
 };
 
 export type StatusControl = {
@@ -4639,29 +4601,9 @@ export type Status = {
    */
   effect?: SkillEffect | null;
   /**
-   * 战斗数值修正（缺省 = 纯表现状态）
-   */
-  combat: StatusCombat;
-  /**
-   * 按技能等级的面板属性提高比例（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）
+   * 按技能等级的面板属性倍率（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）
    */
   levels: StatusLevel[];
-  /**
-   * 分类：buff / damage / control / speed（只用于分组，判据看 controlFlags 与 tickMs）
-   */
-  kind: string;
-  /**
-   * 最大层数（1 = 不叠；同 id 再加一层 → +1 并刷新到期）
-   */
-  maxStacks: number;
-  /**
-   * 周期触发间隔（毫秒；0 = 无周期）
-   */
-  tickMs: number;
-  /**
-   * 每拍做什么
-   */
-  tickEffect: StatusTick;
   /**
    * 控制标记
    */
@@ -4717,29 +4659,9 @@ export type UpdateStatus = {
    */
   effectId?: number;
   /**
-   * 战斗数值修正（整份替换：不传则不改）
-   */
-  combat?: StatusCombat;
-  /**
-   * 按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）
+   * 按技能等级的面板属性倍率（整份替换：不传则不改；最多 50 档）
    */
   levels?: StatusLevel[];
-  /**
-   * 分类：buff / damage / control / speed
-   */
-  kind?: "buff" | "damage" | "control" | "speed";
-  /**
-   * 最大层数（1~99，1 = 不叠）
-   */
-  maxStacks?: number;
-  /**
-   * 周期触发间隔（毫秒；0 = 无周期，最小 100）
-   */
-  tickMs?: number;
-  /**
-   * 每拍做什么（整份替换：不传则不改）
-   */
-  tickEffect?: StatusTick;
   /**
    * 控制标记（整份替换：不传则不改）
    */
@@ -4772,29 +4694,9 @@ export type CreateStatus = {
    */
   effectId?: number;
   /**
-   * 战斗数值修正（整份替换：不传则不改）
-   */
-  combat?: StatusCombat;
-  /**
-   * 按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）
+   * 按技能等级的面板属性倍率（整份替换：不传则不改；最多 50 档）
    */
   levels?: StatusLevel[];
-  /**
-   * 分类：buff / damage / control / speed
-   */
-  kind?: "buff" | "damage" | "control" | "speed";
-  /**
-   * 最大层数（1~99，1 = 不叠）
-   */
-  maxStacks?: number;
-  /**
-   * 周期触发间隔（毫秒；0 = 无周期，最小 100）
-   */
-  tickMs?: number;
-  /**
-   * 每拍做什么（整份替换：不传则不改）
-   */
-  tickEffect?: StatusTick;
   /**
    * 控制标记（整份替换：不传则不改）
    */

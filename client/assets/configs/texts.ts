@@ -687,11 +687,7 @@ export const uiTexts = {
   skill_detail_upgrade: "升级",
   skill_detail_empty: "暂无这条技能的后台配置",
 
-  //#region 悬停详情行模板：状态数值（{percent}/{factor}/{multiplier} 来自 configs/status 的 combat 字段）
-  /** 格挡类状态（{percent} = 触发概率百分数，{factor} = 触发时伤害乘的系数） */
-  hover_status_block: "格挡概率 {percent}%，触发时本次伤害 ×{factor}",
-  /** 防御类状态（{multiplier} = 防御乘法系数） */
-  hover_status_defense: "防御 ×{multiplier}",
+  // #1713 起状态数值只剩「按等级的属性调整倍率」，格挡 / 防御倍率文案随 combat 一起下线
 
   //#region 加载进度
   /** 加载中（{percent}），无阶段说明时用 */
