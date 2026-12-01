@@ -53,6 +53,7 @@
 - 契约 `nodes` 表的键是**逻辑名**（`closeButton`），`@property` 侧才带 `Node` 后缀。
 - 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`；Graphics 现画的烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
 - **全局字体** `font/global`（#1641）：换字体只覆盖 `resources/font/global.ttf`；`Login`/`RoleSelector`/`Loading` 与 `createLabel` 仍要 `defaultFont`；换字体必查缺字。
+- **怪物锚点在脚底**（#1758，与角色 / NPC / 传送点同口径）：服务端落点是地面点 → 外观节点抬 `monsterBodyLift`(半高)、血条按**整高**+14、名称抬半高、碰撞盒 `offset.y = 半高`、光圈偏移 0；飘字 / 技能/状态特效**只认锚点**（工作台原点就是脚底），别再按体型写死补偿。守点 `test-monster-anchor`。
 - 状态身上特效按**记录**演（#1685）：`playMode` 只有 `loop` 循环、其余按停尾帧，`lifeSeconds` 传 0 由 duration 管销毁；偏移 = 全局基准 + 当前朝向那一组。
 - **自绘浮层锚点恒 0.5/0.5**（#1746）：`VectorPlate` 按节点原点为中心画，纵向 `Layout` 排版框按锚点算（`_doLayoutVertically` 的 `u = (verticalDirection - anchorY) * height`）→ 改锚点会让底板不动、文字偏半个面板高。要上下长就补 `±高度/2`，撑开后按 `SIZE_CHANGED` 复摆（首帧用估算高度）；守点 `test-hover-tip-placement`。
 
