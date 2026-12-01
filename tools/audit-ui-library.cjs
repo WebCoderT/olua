@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/**
+ * 「prefab 组件库」守点（#1681）
+ *
+ * 库 = `client/assets/ui/prefabs/lib/` 下那几枚公共 prefab（TextLabel / TabItem / TabBar / Dot /
+ * ToneButton / Badge / Card / Slot / ListRow / GlassPanel）。它们的价值全在「一份」——
+ * 一旦某个弹窗又照着画了第二份，改公共组件时就有一半界面不跟着变，而且看不出来
+ * （编辑器里都在，只是长得像）。
+ *
+ * 本守点查三件事：
+ * 1. **页签只能来自 `TabBar.prefab`**：`ui/prefabs/dialogs/` 下任何一份 prefab 的节点表里
+ *    都不许挂裸 `TabItem` 组件 —— 页签全在 TabBar 实例内部（挂了就是半套迁移：改 TabBar
+ *    的槽位几何，这一颗不跟着动）。
+ * 2. **库里的 prefab 不许变成死件**：每份 lib prefab 必须被 ≥1 份别的 prefab 引用
+ *    （`__uuid__` 出现即算，节点级嵌套与字段级资源引用都覆盖）。没人引用的库件等于
+ *    「以为在用、其实某处画了第二份」。
+ * 3. **按钮配色只认白名单**：`ToneButton` 的 `tone` 必须是 `sizes.ts` 的 `buttonTone` 键。
+ *    写错一个字（`solidJade` → `solidjade`）运行时不会报错，只是回落成默认色 ——
+ *    界面上少一个绿按钮，没人会发现。
+ *
+ * 红了怎么修：
+ *   裸 TabItem      → 重跑对应生成器（`client/tools/gen-*-prefab*.cjs`，里面用 `addTabBar`）
+ *   库件没人引用    → 要么接上调用点，要么删掉这枚 prefab（别留「备着以后用」）
+ *   tone 不在白名单 → 改回 `buttonTone` 里已有的键；确实要新档就先加进 `sizes.ts`
+ */
+const fs = require("fs");
+const path = require("path");
+
+const ROOT = path.resolve(__dirname, "..");
+const CLIENT = path.join(ROOT, "client");
+const ASSETS = path.join(CLIENT, "assets");
+const LIB = path.join(ASSETS, "ui/prefabs/lib");
+const DIALOGS = path.join(ASSETS, "ui/prefabs/dialogs");
+
+const errors = [];
+
+/** 压缩 uuid（`xxxxx` + base64 变体），与 prefab 里的 `__type__` 写法一致 */
+const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const compressUuid = (uuid) => {
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const v = parseInt(s.slice(i, i + 3), 16);
+    out += B64[v >> 6] + B64[v & 63];
+  }
+  return out;
+};
+const metaOf = (file) => JSON.parse(fs.readFileSync(`${file}.meta`, "utf8"));
+const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
+
+/** 递归列出某目录下指定扩展名的资源（不含 `.meta`） */
+const listAssets = (dir, ext) => {
+  const out = [];
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) out.push(...listAssets(full, ext));
+    else if (ent.name.endsWith(ext)) out.push(full);
+  }
+  return out;
+};
+const listPrefabs = (dir) => listAssets(dir, ".prefab");
+
+// ── 0. 前置：三样东西必须都在，否则下面的断言会「因为什么都不存在而全绿」 ──
+for (const rel of ["ui/prefabs/lib/TabBar.prefab", "ui/prefabs/lib/TabItem.prefab", "ui/prefabs/lib/ToneButton.prefab"]) {
+  if (!fs.existsSync(path.join(ASSETS, rel))) errors.push(`${rel} 不在库里 —— 路径变了就同步本守点，别静默跳过`);
+}
+const tabItemType = compressUuid(metaOf(path.join(ASSETS, "ui/components/dialogs/TabItem.ts")).uuid);
+const toneButtonType = compressUuid(metaOf(path.join(ASSETS, "ui/components/common/ToneButton.ts")).uuid);
+
+/** `buttonTone` 的键（从源码抠：这是唯一来源，别在守点里抄第二份名单） */
+const sizesSrc = fs.readFileSync(path.join(ASSETS, "configs/layout/sizes.ts"), "utf8");
+const buttonToneBody = (() => {
+  const m = /export const buttonTone = \{([\s\S]*?)\n\} as const;/.exec(sizesSrc);
+  if (!m) throw new Error("sizes.ts 里找不到 buttonTone");
+  return m[1];
+})();
+const TONES = [...buttonToneBody.matchAll(/^ {2}(\w+): \{/gm)].map((m) => m[1]);
+if (TONES.length < 6) errors.push(`buttonTone 只解析出 ${TONES.length} 档（${TONES.join(",")}）—— 解析写坏了会让白名单变成空壳`);
+
+// ── 1. dialogs/ 下不许裸 TabItem ──
+let dialogCount = 0;
+for (const file of listPrefabs(DIALOGS)) {
+  dialogCount += 1;
+  const objs = readJson(file);
+  const rel = path.relative(ASSETS, file);
+  const stubs = objs.filter((o) => o && o.__type__ === tabItemType).length;
+  if (stubs) errors.push(`${rel}：还有 ${stubs} 处裸 TabItem 组件 —— 页签要收进一条 TabBar 实例（生成器用 addTabBar）`);
+}
+if (dialogCount === 0) errors.push("ui/prefabs/dialogs/ 下一份 prefab 都没扫到 —— 路径是不是变了？");
+
+// ── 2. 库件不许是死件 ──
+// 引用有两种形态：prefab 里的节点级嵌套 / 字段级资源引用，以及**场景**里挂到 `@property`
+// （`Badge` / `Card` / `GlassPanel` / `Slot` / `ToneButton` 都是运行时 instantiate 的，
+// 只在 Game.scene 里绑一次）—— 两种都算「有人用」。
+const libFiles = fs.readdirSync(LIB).filter((f) => f.endsWith(".prefab")).sort();
+const libUuids = new Map(libFiles.map((f) => [metaOf(path.join(LIB, f)).uuid, f]));
+const referenced = new Set();
+for (const file of [...listPrefabs(ASSETS), ...listAssets(ASSETS, ".scene")]) {
+  const selfUuid = fs.existsSync(`${file}.meta`) ? metaOf(file).uuid : null;
+  const text = fs.readFileSync(file, "utf8");
+  for (const [uuid, name] of libUuids) {
+    if (uuid === selfUuid) continue;
+    if (text.includes(uuid)) referenced.add(name);
+  }
+}
+for (const file of libFiles) {
+  if (!referenced.has(file)) errors.push(`ui/prefabs/lib/${file} 没有任何 prefab / 场景引用 —— 要么接上调用点，要么删掉`);
+}
+
+// ── 3. ToneButton 的 tone 必须在白名单 ──
+// 空串是合法档：`ToneButton.ts` 里 `tone` 缺省空串 = 用 `normal`，
+// 库本体（`lib/ToneButton.prefab`）就是这种形态，实例想换色才写具体键。
+let toneCount = 0;
+const seenTones = new Set();
+for (const file of listPrefabs(ASSETS)) {
+  const objs = readJson(file);
+  const rel = path.relative(ASSETS, file);
+  for (const obj of objs) {
+    if (!obj || obj.__type__ !== toneButtonType) continue;
+    toneCount += 1;
+    const tone = obj.tone;
+    if (tone == null || tone === "") continue;
+    seenTones.add(tone);
+    if (!TONES.includes(tone)) errors.push(`${rel}：tone = "${tone}" 不在 buttonTone 白名单（${TONES.join(" / ")}）`);
+  }
+}
+
+// ── 反证：改动真的会被看见（守点自己也要能被证明不是恒绿） ──
+const guard = [];
+guard.push(["白名单解析", TONES.includes("solidJade") && !TONES.includes("solidjade")]);
+guard.push(["TabItem 类型压缩", tabItemType.length > 5 && tabItemType !== toneButtonType]);
+guard.push(["库件引用扫描", referenced.has("TextLabel.prefab") && libFiles.length >= 5]);
+for (const [name, ok] of guard) if (!ok) errors.push(`自检失败（${name}）—— 守点本身失效了，先修它`);
+
+if (errors.length) {
+  console.log("✗ prefab 组件库守点");
+  for (const e of errors) console.log("  - " + e);
+  process.exit(1);
+}
+
+const toneList = [...seenTones].sort().join(" / ");
+console.log(
+  `✓ 组件库：${libFiles.length} 枚库件全被引用；${dialogCount} 份弹窗无裸 TabItem；${toneCount} 个按钮 tone 全在白名单（用到 ${toneList}）`,
+);

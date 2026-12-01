@@ -15,7 +15,7 @@ const { ccclass, property } = _decorator;
  *   有编辑器崩溃风险（#1391 两次教训），滚动容器保留代码建，摆位归 prefab）。
  *
  * 由 Game 场景的 `Game.leaderboardFramePrefab` 静态注入（DialogFrame 同款，不走 resources.load）；
- * 动态件（页签条、榜单行）不进本 prefab：页签走 TabStrip.prefab（#1417），行走
+ * 动态件（页签条、榜单行）不进本 prefab：页签走 TabBar.prefab（#1417），行走
  * LeaderboardRow.prefab（#1436）—— 该拆的拆开，骨架对内容零假设。
  */
 @ccclass("LeaderboardFrame")

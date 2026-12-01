@@ -95,7 +95,16 @@ export default class ToneButton extends Component {
    */
   public onTap(handler: () => void, target?: unknown): void {
     blockClickThrough(this.node);
-    this.node.on(Node.EventType.TOUCH_END, handler, target);
+    // disabled 态不触发回调（#1681）：`setInteractable(false)` 只改外观与 cc.Button 的
+    // 交互反馈，挂在 TOUCH_END 上的监听照旧会响 —— 「灰色不可点」的按钮点下去仍然执行
+    // 是最难查的一类 bug（看起来点了没反应，其实请求已经发出去了）
+    this.node.on(
+      Node.EventType.TOUCH_END,
+      () => {
+        if (this.interactable) handler.call(target);
+      },
+      target,
+    );
   }
 
   /** 换色调档位（重画） */

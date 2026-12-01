@@ -5,10 +5,10 @@
  * A. prefab 结构（四份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
  *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling / 契约节点全部在位 /
  *    第一子节点 = editor_preview / 根与关键件几何 = configs / 滚动区三件套 / 槽位位置 = layout /
- *    页签是实体 TabItem 且摆位 = layout.tabs / 页脚的归属（总览双窗实体、属性与成就只在 preview）
+ *    页签 = 一枚 TabBar 实例且摆位 = layout.tabs / 页脚的归属（总览双窗实体、属性与成就只在 preview）
  * B. 接线：Game 四个 @property + start 注入 + import；Game.scene 四个 uuid == prefab meta；
  *    总览双窗按 kind 取 Body 的 prefab 表；属性 / 成就走 prefab、缺件时 console.warn + 退回旧路径；
- *    属性窗点数走 Body 写入口；成就窗页签走 TabItem.onTap、小结走 Body
+ *    属性窗点数走 Body 写入口；成就窗页签走 TabBar.setup、小结走 Body
  * C. 反证：节点名 / 契约键 / 脚本 uuid 写错必须拿不到东西；称号与元神的中栏动画高度不同；
  *    属性窗有两条说明、成就窗没有；三窗的页签名互不串
  *
@@ -21,6 +21,7 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -120,6 +121,7 @@ try {
   const tabY = num(wardrobeTabs, /\n  y: (-?\d+),/, "tabs.y");
   const tabWidth = num(wardrobeTabs, /size: new Size\((\d+), \d+\)/, "tabs.width");
   const tabHeight = num(wardrobeTabs, /size: new Size\(\d+, (\d+)\)/, "tabs.height");
+  const tabFontSize = num(wardrobeTabs, /fontSize: T\.fontSize\.f(\d+)/, "tabs.fontSize");
   const tabColumnsMatch = /columns: \[(-?\d+), (-?\d+)\]/.exec(wardrobeTabs);
   const tabColumns = tabColumnsMatch ? [Number(tabColumnsMatch[1]), Number(tabColumnsMatch[2])] : null;
 
@@ -202,6 +204,7 @@ try {
     tabY: num(achievementConfig, /tabs: \{\n    y: (-?\d+),/, "ach.tabs.y"),
     tabWidth: num(achievementConfig, /tabs: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.tabs.width"),
     tabHeight: num(achievementConfig, /tabs: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.tabs.height"),
+    tabFontSize: num(achievementConfig, /tabs: \{[\s\S]*?fontSize: T\.fontSize\.f(\d+)/, "ach.tabs.fontSize"),
     summaryY: num(achievementConfig, /summary: \{\n    position: new Vec2\(\d+, (-?\d+)\)/, "ach.summary.y"),
     summaryWidth: num(achievementConfig, /summary: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.summary.width"),
     summaryHeight: num(achievementConfig, /summary: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.summary.height"),
@@ -344,7 +347,7 @@ try {
   ];
 
   const BODY_REFS = [
-    "editorPreview", "center", "tabAll", "tabOwned", "scroll", "content",
+    "editorPreview", "center", "tabBarNode", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
     "showlineTextNode", "wearButton", "effectiveButton",
   ];
@@ -359,20 +362,18 @@ try {
     const rootSize = sizeOf(p.root);
     check("根尺寸 = 880×540", rootSize?.width === 880 && rootSize?.height === 540, `${rootSize?.width}×${rootSize?.height}`);
 
-    // ① 页签：实体 TabItem，摆位 = wardrobeTabs.columns / y
-    for (const [field, columnIndex] of [["tabAll", 0], ["tabOwned", 1]]) {
-      const tab = byName(g[field]);
-      check(`${field} 挂 TabItem 组件`, !!compOf(tab, TYPES.tabItem));
-      check(
-        `${field} 摆位 = layout.tabs.columns[${columnIndex}] / y`,
-        tab?._lpos.x === tabColumns?.[columnIndex] && tab?._lpos.y === tabY,
-        `(${tab?._lpos.x},${tab?._lpos.y})`,
-      );
-      check(`${field} 尺寸 = layout.tabs.size`, sizeOf(tab)?.width === tabWidth && sizeOf(tab)?.height === tabHeight, `${sizeOf(tab)?.width}×${sizeOf(tab)?.height}`);
-      const item = compOf(tab, TYPES.tabItem);
-      const tabLabel = item?.labelNode && objs[item.labelNode.__id__];
-      check(`${field} 的 TabItem.labelNode 已绑（TextLabel 实例，带 Label）`, !!tabLabel && tabLabel.__type__ === "cc.Node" && !!compOf(tabLabel, "cc.Label"));
-    }
+    // ① 页签（#1681）：两窗各一枚 `TabBar.prefab` 嵌套实例，槽位 Tab0/Tab1 承载
+    const wardrobeTabsResult = tabBarErrors(p, {
+      name: g.tabBar,
+      // 两窗页签是左对齐的一排（columns 不对称），条中心 = 两列的中点
+      x: (tabColumns[0] + tabColumns[1]) / 2,
+      y: tabY,
+      itemWidth: tabWidth,
+      itemHeight: tabHeight,
+      gap: tabColumns[1] - tabColumns[0] - tabWidth,
+      fontSize: tabFontSize,
+    });
+    check("页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", wardrobeTabsResult.ok, wardrobeTabsResult.errors.join("；"));
 
     // ② 中栏容器 = growthCenter
     const center = byName(g.center);
@@ -450,8 +451,7 @@ try {
       for (const f of ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"]) {
         check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       }
-      check("Body.tabAll 指向 TabItem", objs[bodyComp.tabAll.__id__].__type__ === TYPES.tabItem, `${objs[bodyComp.tabAll.__id__].__type__}`);
-      check("Body.tabOwned 指向 TabItem", objs[bodyComp.tabOwned.__id__].__type__ === TYPES.tabItem, `${objs[bodyComp.tabOwned.__id__].__type__}`);
+      check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", objs[bodyComp.tabBarNode.__id__]?.__type__ === "cc.Node", `${objs[bodyComp.tabBarNode.__id__]?.__type__}`);
       for (const f of ["wearButton", "effectiveButton"]) {
         check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
       }
@@ -535,20 +535,23 @@ try {
     }
     // 成就窗的专属几何
     if (kind.key === "achievement") {
-      const tabFields = [["tabBattle", 0], ["tabGrowth", 1], ["tabExplore", 2]];
-      for (const [field, index] of tabFields) {
-        const tab = byName(g[field]);
-        check(`${field} 挂 TabItem 组件`, !!compOf(tab, TYPES.tabItem));
-        check(`${field} 摆位 = layout.tabs.columns[${index}] / y`, tab?._lpos.x === ACH_TAB_COLUMNS?.[index] && tab?._lpos.y === ACH.tabY, `(${tab?._lpos.x},${tab?._lpos.y})`);
-        check(`${field} 尺寸 = layout.tabs.size`, sizeOf(tab)?.width === ACH.tabWidth && sizeOf(tab)?.height === ACH.tabHeight, `${sizeOf(tab)?.width}×${sizeOf(tab)?.height}`);
-      }
+      const achTabsResult = tabBarErrors(p, {
+        name: g.tabBar,
+        x: 0,
+        y: ACH.tabY,
+        itemWidth: ACH.tabWidth,
+        itemHeight: ACH.tabHeight,
+        gap: ACH_TAB_COLUMNS[1] - ACH_TAB_COLUMNS[0] - ACH.tabWidth,
+        fontSize: ACH.tabFontSize,
+      });
+      check("成就窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", achTabsResult.ok, achTabsResult.errors.join("；"));
       check("小结位置/尺寸 = layout.summary", byName(g.summary)?._lpos.x === 0 && byName(g.summary)?._lpos.y === ACH.summaryY && sizeOf(byName(g.summary))?.width === ACH.summaryWidth && sizeOf(byName(g.summary))?.height === ACH.summaryHeight, `${byName(g.summary)?._lpos.x},${byName(g.summary)?._lpos.y}`);
       check("小结是 Label", !!compOf(byName(g.summary), "cc.Label"));
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
       check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
       // 页脚自 #1673 起整体退役：preview 里也不再 mock 页脚（由 checkStructure 的 Foot* 反向断言统一挡）
-      check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summaryNode && bodyComp?.scroll && bodyComp?.content));
+      check("Body 页签条 + 小结 + 滚动区都在", !!(bodyComp?.tabBarNode && bodyComp?.summaryNode && bodyComp?.scroll && bodyComp?.content));
     }
   }
 
@@ -596,7 +599,7 @@ try {
   check("总览引擎按 kind 取 prefab", /GrowthWardrobeBody\.getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
   check("总览引擎实例化 prefab 并降级", /instantiate\(prefab\)/.test(wardrobeSource) && /console\.warn\(/.test(wardrobeSource) && /private buildLegacy\(dialog: Node, tabTexts: readonly string\[\]\)/.test(wardrobeSource));
   check("总览引擎的静态件引用全部来自 Body（不再按名字取）", /this\.listContent = view\.content;/.test(wardrobeSource) && /this\.wearButton = view\.wearButton\?\.node \?\? null;/.test(wardrobeSource));
-  check("总览引擎的页签走实体 TabItem（prefab 路径）", /view\.tabAll\.onTap\(\(\) => this\.selectTab\("all"\), this\)/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
+  check("总览引擎的页签走 TabBar.setup（prefab 路径，仍留 tabItems 表给重画）", /const tabBar = view\.tabBar;/.test(wardrobeSource) && /tabBar\.setup\(\{/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
   check("总览引擎保留旧的 TabStrip / tab-kit 分叉（legacy 路径）", /TabStrip\.getPrefab\(\)/.test(wardrobeSource) && /createTabStrip\(dialog/.test(wardrobeSource));
   check("总览引擎双按钮走 ToneButton.onTap", /view\.wearButton\?\.onTap\(\(\) => void this\.wear\("worn"\), this\)/.test(wardrobeSource));
   check("总览引擎不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(wardrobeSource), "调用点还在传页脚参数");
@@ -611,7 +614,7 @@ try {
   const achSource = read("assets/ui/components/dialogs/AchievementDialog.ts");
   check("成就窗取 prefab 走 AchievementBody.getPrefab()", /AchievementBody\.getPrefab\(\)/.test(achSource));
   check("成就窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(achSource) && /console\.warn\(/.test(achSource) && /private buildLegacy\(\)/.test(achSource));
-  check("成就窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(category\)/.test(achSource) && /item\.onTap\(\(\) => this\.select\(category\), this\)/.test(achSource));
+  check("成就窗页签走 TabBar.setup + Body.tabOf", /const tabBar = view\.tabBar;/.test(achSource) && /tabBar\.setup\(\{/.test(achSource) && /const item = view\.tabOf\(category\)/.test(achSource));
   check("成就窗小结走 Body 写入口", /if \(this\.view\) this\.view\.setSummary\(text\)/.test(achSource));
   check("成就窗 render 只重建 content（不再 clearChildren(body)）", /clearChildren\(content\)/.test(achSource) && !/clearChildren\(body\)/.test(achSource));
   check("成就窗仍保留旧 createTabStrip（legacy 路径）", /createTabStrip\(dialog/.test(achSource));
@@ -643,11 +646,11 @@ try {
   check("反证：属性窗有 attr_rows、成就窗没有", namesOf(attrObjs).includes("attr_rows") && !namesOf(achObjs).includes("attr_rows"));
   check("反证：成就窗有 summary 页脚示意、属性窗没有", namesOf(achObjs).includes("achievement_summary") && !namesOf(attrObjs).includes("achievement_summary"));
   check(
-    "反证：三窗的页签名互不串",
-    namesOf(titleObjs).includes("title_wardrobe_list_tab_all") &&
-      !namesOf(titleObjs).includes("achievement_dialog_tab_battle") &&
-      namesOf(achObjs).includes("achievement_dialog_tab_battle") &&
-      !namesOf(achObjs).includes("title_wardrobe_list_tab_all"),
+    "反证：三窗的页签条名互不串",
+    namesOf(titleObjs).includes("title_wardrobe_list_tabs") &&
+      !namesOf(titleObjs).includes("achievement_dialog_tabs") &&
+      namesOf(achObjs).includes("achievement_dialog_tabs") &&
+      !namesOf(achObjs).includes("title_wardrobe_list_tabs"),
   );
   check(
     "反证：错 uuid 的 meta 与场景对不上",

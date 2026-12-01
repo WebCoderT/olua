@@ -96,9 +96,8 @@ export const achievementDialogPrefab = {
     /** 仅编辑器可见的外壳 + 三行成就示意（运行时 Body.onLoad 整块隐藏） */
     editorPreview: "editor_preview",
     /** 三分类页签（实体 TabItem，节点名 = `<弹窗名>_tab_<分类>`） */
-    tabBattle: "achievement_dialog_tab_battle",
-    tabGrowth: "achievement_dialog_tab_growth",
-    tabExplore: "achievement_dialog_tab_explore",
+    // #1681：三颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "achievement_dialog_tabs",
     /** 顶部小结 */
     summary: "achievement_summary",
     /** 成就滚动视口与顶对齐的内容容器（纵向 Layout） */

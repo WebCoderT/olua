@@ -1,5 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab, Size } from "cc";
-import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
@@ -44,15 +44,21 @@ export default class GrowthWardrobeBody extends Component {
   /** 仅编辑器可见的外壳 + 三栏示意；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
+  /**
+   * 页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 两颗页签从「各一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
+   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
   /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
   @property({ type: Node })
   public center: Node | null = null;
-  /** 「全部」页签 */
-  @property({ type: TabItem })
-  public tabAll: TabItem | null = null;
-  /** 「已获得」页签 */
-  @property({ type: TabItem })
-  public tabOwned: TabItem | null = null;
   /** 左侧列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;
@@ -105,8 +111,7 @@ export default class GrowthWardrobeBody extends Component {
     return !!(
       this.editorPreview &&
       this.center &&
-      this.tabAll &&
-      this.tabOwned &&
+      this.tabBar &&
       this.scroll &&
       this.content &&
       this.stageSlot &&

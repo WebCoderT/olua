@@ -22,6 +22,7 @@
  * 用法：node client/tools/gen-modal-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 /** 屏幕尺寸 = configs/utils/layout/ScreenLayout.designResolution（本项目只有一个分辨率） */
 const SCREEN = { width: 1920, height: 1080 };
@@ -329,7 +330,8 @@ function buildReport() {
     color: TOKENS.text[2],
   });
 
-  // 四个类别按钮（TabItem 载体：选中金底深色字 / 未选中暗底灰字，与社交页签同一套观感）
+  // 四个类别页签（#1681：一条 `TabBar.prefab` 实例装四颗页签，款式统一取邮件窗基准；
+  // 文案不进 prefab —— `Body.setup()` 里用 `layout.texts.categories` 运行时写）
   const CATEGORY = {
     y: 44,
     columns: [-135, -45, 45, 135],
@@ -337,25 +339,16 @@ function buildReport() {
     radius: TOKENS.radius.r2,
     fontSize: 12,
   };
-  const texts = ["骚扰辱骂", "外挂刷资源", "名字违规", "其他"];
-  const keys = ["abuse", "cheat", "name", "other"];
-  const categories = texts.map((text, index) =>
-    b.tabItem(`report_dialog_category_${keys[index]}`, panel, {
-      x: CATEGORY.columns[index],
-      y: CATEGORY.y,
-      w: CATEGORY.size.width,
-      h: CATEGORY.size.height,
-      text,
-      fontSize: CATEGORY.fontSize,
-      radius: CATEGORY.radius,
-      activeFill: TOKENS.gold[4],
-      activeText: TOKENS.surface[3],
-      idleFill: TOKENS.surface[2],
-      idleText: TOKENS.text[1],
-      idleBorder: TOKENS.surface[3],
-    }),
-  );
-
+  // 类别页签条（#1681：一条 `TabBar.prefab` 实例装四颗页签；款式统一取邮件窗基准）
+  const tabBar = addTabBar(b, panel, {
+    name: "report_dialog_categories",
+    x: 0,
+    y: CATEGORY.y,
+    itemWidth: CATEGORY.size.width,
+    itemHeight: CATEGORY.size.height,
+    gap: CATEGORY.columns[1] - CATEGORY.columns[0] - CATEGORY.size.width,
+    fontSize: CATEGORY.fontSize,
+  });
   // 补充说明：只给槽位，EditBox 运行时由 UiHelper.createInputBox 建进去
   // （引擎自建 TEXT_LABEL / PLACEHOLDER_LABEL + Web 端 DOM 覆盖层的既有坑，序列化进 prefab 风险高、收益低）
   const reasonSlot = b.group("report_reason_slot", panel, { x: 0, y: -14, w: 400, h: 30 });
@@ -382,7 +375,7 @@ function buildReport() {
   b.custom(BODY.report, root, {
     titleNode: { __id__: title },
     hintNode: { __id__: hint },
-    categories: categories.map((c) => ({ __id__: c.item })),
+    tabBarNode: { __id__: tabBar },
     reasonSlot: { __id__: reasonSlot },
     submitButton: { __id__: submit.tone },
     cancelButton: { __id__: cancel.tone },

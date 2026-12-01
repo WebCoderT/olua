@@ -83,6 +83,48 @@ export const buttonTone = {
     text: T.text[4],
     fillTopRatio: 0,
   },
+  // ── 四色实底按钮组（#1681） ─────────────────────────────────────────
+  // 与上面六档的区别：**底色本身就是语义色**（绿 / 红 / 黄 / 灰各占一大块面积），
+  // 一眼能认出「确认 / 删除 / 警示 / 次要」。上面那六档是暗色底 + 彩色字，
+  // 同一排按钮并排时靠字色区分，远看全是一个颜色 —— 邮件窗的「一键领取」当时
+  // 只能借 `TabItem` 的 active 态拼出实底金，正是缺这一组（#1681 实测）。
+  // 亮带压到 0.35：实底不需要强渐变，只留一点上缘受光，否则按钮看着像塑料。
+  /**
+   * 绿（确认 / 领取 / 正向）：深玉底 + 玉绿亮带 + 浅玉字
+   *
+   * 别用 `T.jade` 当底色：那档是为「描边 / 文字」调的亮玉，铺满一整块按钮会发荧光。
+   */
+  solidJade: {
+    fill: T.jadeDeep,
+    fillTop: new Color(89, 158, 116, 255), // #599E74 jadeDeep → jade 之间的中间档
+    border: T.jade,
+    text: new Color(234, 247, 239, 255), // #EAF7EF 浅玉字
+    fillTopRatio: 0.35,
+  },
+  /** 红（删除 / 危险 / 扣除）：深朱底 + 朱红亮带 + 暖白字 */
+  solidEmber: {
+    fill: T.ember[1],
+    fillTop: T.ember[2],
+    border: T.ember[3],
+    text: T.text.onEmber,
+    fillTopRatio: 0.35,
+  },
+  /** 黄（警示 / 待确认 / 花费用）：深琥珀底 + 琥珀亮带 + 骨白字 */
+  solidGold: {
+    fill: T.amberDeep,
+    fillTop: T.amber,
+    border: T.gold[4],
+    text: T.text[1],
+    fillTopRatio: 0.35,
+  },
+  /** 灰（次要 / 取消 / 关闭）：暗面板底 + 弱金线 + 次级字，与 `normal` 同源但更平 */
+  solidStone: {
+    fill: T.surface[3],
+    fillTop: T.surface[4],
+    border: T.line[3],
+    text: T.text[2],
+    fillTopRatio: 0.35,
+  },
 } as const;
 
 /** 档位键（ToneButton 组件的 tone @property 用字符串存档位名，运行时按键查配色） */

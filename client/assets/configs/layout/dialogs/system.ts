@@ -385,8 +385,8 @@ export const questDialogPrefab = {
     /** 仅编辑器可见的外壳 + 三行任务示意（运行时 Body.onLoad 整块隐藏） */
     editorPreview: "editor_preview",
     /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
-    tabActive: "quest_dialog_tab_active",
-    tabAvailable: "quest_dialog_tab_available",
+    // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "quest_dialog_tabs",
     /** 任务滚动视口与顶对齐的内容容器（纵向 Layout） */
     list: "quest_list",
     content: "quest_list_content",

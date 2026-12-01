@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -43,19 +44,21 @@ export default class SocialBody extends Component {
   /** 仅编辑器可见的外壳 + 帮会页示意；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
+  /**
+   * 页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
+   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
 
   //#region 页签与页容器
 
-  @property({ type: TabItem })
-  public tabGuild: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabFriends: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabEnemies: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabNearby: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabBlocks: TabItem | null = null;
 
   /** 帮会页容器（空容器：`GuildPanel` 挂进来） */
   @property({ type: Node })
@@ -188,11 +191,7 @@ export default class SocialBody extends Component {
   public isComplete(): boolean {
     return [
       this.editorPreview,
-      this.tabGuild,
-      this.tabFriends,
-      this.tabEnemies,
-      this.tabNearby,
-      this.tabBlocks,
+      this.tabBar,
       this.pageGuild,
       this.pageFriends,
       this.pageEnemies,
@@ -226,19 +225,16 @@ export default class SocialBody extends Component {
   }
 
   /** 按页签取实体按钮 */
+  /**
+   * 按页签取实体按钮
+   *
+   * #1681：页签本体在 `TabBar.prefab` 实例里，顺序 = `TabStrip.setup({ keys })` 的 keys 顺序
+   * （页签条的声明序），两处必须一致。
+   */
   public tabOf(tab: SocialTab): TabItem | null {
-    switch (tab) {
-      case "guild":
-        return this.tabGuild;
-      case "friends":
-        return this.tabFriends;
-      case "enemies":
-        return this.tabEnemies;
-      case "nearby":
-        return this.tabNearby;
-      default:
-        return this.tabBlocks;
-    }
+    const order: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
+    const index = order.indexOf(tab);
+    return index < 0 ? null : this.tabBar?.itemAt(index) ?? null;
   }
 
   /** 按页签取页容器（只有一块 active） */

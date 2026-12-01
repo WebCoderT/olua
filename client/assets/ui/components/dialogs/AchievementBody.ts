@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -33,15 +34,18 @@ export default class AchievementBody extends Component {
   /** 仅编辑器可见的外壳 + 三行成就示意；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
-  /** 「战斗」页签 */
-  @property({ type: TabItem })
-  public tabBattle: TabItem | null = null;
-  /** 「成长」页签 */
-  @property({ type: TabItem })
-  public tabGrowth: TabItem | null = null;
-  /** 「探索」页签 */
-  @property({ type: TabItem })
-  public tabExplore: TabItem | null = null;
+  /**
+   * 页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
+   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
   /** 顶部小结（已达成 / 总数 / 已领） */
   @property({ type: Node })
   public summaryNode: Node | null = null;
@@ -65,14 +69,14 @@ export default class AchievementBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.editorPreview && this.tabBattle && this.tabGrowth && this.tabExplore && this.summary && this.scroll && this.content);
+    return !!(this.editorPreview && this.tabBar && this.summary && this.scroll && this.content);
   }
 
   /** 按分类取页签（三个页签一一对应 `achievementCategories`） */
   public tabOf(category: "battle" | "growth" | "explore"): TabItem | null {
-    if (category === "battle") return this.tabBattle;
-    if (category === "growth") return this.tabGrowth;
-    return this.tabExplore;
+    const order = ["battle", "growth", "explore"] as const;
+    const index = order.indexOf(category);
+    return index < 0 ? null : this.tabBar?.itemAt(index) ?? null;
   }
 
   /** 写顶部小结（只写 string，样式归 prefab） */

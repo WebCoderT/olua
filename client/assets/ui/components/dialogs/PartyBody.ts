@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -35,12 +36,18 @@ export default class PartyBody extends Component {
   /** 仅编辑器可见的外壳 + 三行成员；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
-  /** 「队 员」页签 */
-  @property({ type: TabItem })
-  public tabMembers: TabItem | null = null;
-  /** 「邀 请」页签 */
-  @property({ type: TabItem })
-  public tabInvite: TabItem | null = null;
+  /**
+   * 页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
+   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
   /** 顶部小结（在队伍里显示人数 / 同图人数，没队伍显示一句引导） */
   @property({ type: Node })
   public summaryNode: Node | null = null;
@@ -75,8 +82,7 @@ export default class PartyBody extends Component {
   public isComplete(): boolean {
     return !!(
       this.editorPreview &&
-      this.tabMembers &&
-      this.tabInvite &&
+      this.tabBar &&
       this.summary &&
       this.scroll &&
       this.content &&
@@ -88,7 +94,7 @@ export default class PartyBody extends Component {
 
   /** 按页签取实体按钮 */
   public tabOf(tab: PartyTab): TabItem | null {
-    return tab === "members" ? this.tabMembers : this.tabInvite;
+    return this.tabBar?.itemAt(tab === "members" ? 0 : 1) ?? null;
   }
 
   /** 写顶部小结（只写 string，样式归 prefab） */

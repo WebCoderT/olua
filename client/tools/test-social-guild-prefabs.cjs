@@ -3,11 +3,11 @@
  * 「社交窗 + 帮会页」prefab 化单测（#1620 批 4c）
  *
  * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
- *    每条 Info 恰好一个宿主 / 无 dangling / 契约节点在位 / 页签摆位 / 五块页容器只亮一块 /
+ *    每条 Info 恰好一个宿主 / 无 dangling / 契约节点在位 / 页签条摆位 = layout / 五块页容器只亮一块 /
  *    九块滚动区三件套（社交六 + 帮会三）/ 输入槽只给槽位（不带 EditBox）/
  *    帮会两形态互斥 / 底部退出·解散同点 / Body 的 @property 全部指向契约节点
  * B. 接线：Game 两字段 + start 注入 + import、Game.scene 两个 uuid == prefab meta、
- *    两处都走 prefab 且缺件 console.warn 降级、页签走 TabItem.onTap、切页只切 active、
+ *    两处都走 prefab 且缺件 console.warn 降级、页签走 TabBar.setup、切页只切 active、
  *    列表只重建 content、canManage / canDisband 走显隐
  * C. 反证：两窗都没有页脚（页脚归属）/ 页签顺序 / 两页同时 active /
  *    把 EditBox 烘进 prefab / 契约键与脚本 uuid 写错拿不到东西
@@ -20,6 +20,7 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -126,6 +127,7 @@ try {
     y: num(socialTabs, /\n    y: (-?\d+),/, "social.tabs.y"),
     width: num(socialTabs, /size: new Size\((\d+), \d+\)/, "social.tabs.width"),
     height: num(socialTabs, /size: new Size\(\d+, (\d+)\)/, "social.tabs.height"),
+    fontSize: num(socialTabs, /fontSize: T\.fontSize\.f(\d+)/, "social.tabs.fontSize"),
   };
   const tabColumnsMatch = /columns: \[(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/.exec(socialTabs);
   if (!tabColumnsMatch) throw new Error("configs 里读不到 social.tabs.columns");
@@ -318,19 +320,17 @@ try {
   check("契约 name = prefab 文件名", socialContract.name === "SocialDialog");
   check("根尺寸 = layout.size（600×560）", socialPrefab.sizeOf(socialPrefab.byName("SocialDialog"))?.width === SOCIAL.width && socialPrefab.sizeOf(socialPrefab.byName("SocialDialog"))?.height === SOCIAL.height);
 
-  // 五枚页签：TabItem + 摆位 = tabs.columns / y + 尺寸 = tabs.size
-  ["tabGuild", "tabFriends", "tabEnemies", "tabNearby", "tabBlocks"].forEach((field, index) => {
-    const nodeName = socialContract.nodes[field];
-    const node = socialPrefab.byName(nodeName);
-    check(`页签 ${nodeName} 挂 TabItem`, !!socialPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem));
-    check(
-      `页签 ${nodeName} 摆位 = layout.tabs.columns[${index}] / y`,
-      node?._lpos.x === TAB_COLUMNS[index] && node?._lpos.y === TAB.y,
-      `(${node?._lpos.x},${node?._lpos.y})`,
-    );
-    const size = socialPrefab.sizeOf(node);
-    check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === TAB.width && size?.height === TAB.height);
+  // 五颗页签（#1681）：收成「一枚 `TabBar.prefab` 嵌套实例」，槽位 Tab0~Tab4 承载
+  const socialTabsResult = tabBarErrors(socialPrefab, {
+    name: socialContract.nodes.tabBar,
+    x: 0,
+    y: TAB.y,
+    itemWidth: TAB.width,
+    itemHeight: TAB.height,
+    gap: TAB_COLUMNS[1] - TAB_COLUMNS[0] - TAB.width,
+    fontSize: TAB.fontSize,
   });
+  check("社交窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", socialTabsResult.ok, socialTabsResult.errors.join("；"));
 
   // 五块页容器：只有「帮会」亮着
   const PAGES = ["pageGuild", "pageFriends", "pageEnemies", "pageNearby", "pageBlocks"];
@@ -527,7 +527,7 @@ try {
   const socialSource = read("assets/ui/components/dialogs/SocialDialog.ts");
   check("社交窗取 prefab 走 SocialBody.getPrefab()", /SocialBody\.getPrefab\(\)/.test(socialSource));
   check("社交窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(socialSource) && /console\.warn\(/.test(socialSource) && /if \(!this\.mountPrefab\(\)\) this\.createTabs\(\)/.test(socialSource));
-  check("社交窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(tab\)/.test(socialSource) && /item\.onTap\(\(\) => this\.select\(tab\), this\)/.test(socialSource));
+  check("社交窗页签走 TabBar.setup + Body.tabOf（旧路径仍留 createTabStrip）", /tabBar\.setup\(\{/.test(socialSource) && /const item = view\.tabOf\(tab\)/.test(socialSource) && /createTabStrip\(dialog/.test(socialSource));
   check("社交窗切页走实体页容器（showPage）", /this\.view\.showPage\(tab\)/.test(socialSource) && /private guildPage\(\): Node \| null/.test(socialSource));
   check("社交窗保留旧 createTabStrip / paintTabStrip（legacy 路径）", /createTabStrip\(dialog/.test(socialSource) && /paintTabStrip\(this\.tabNodes/.test(socialSource));
   check("社交窗列表只重建 content（不重建标题与视口）", /private section\(key: SocialListKey/.test(socialSource) && /clearChildren\(incoming\)/.test(socialSource));
@@ -567,10 +567,20 @@ try {
   check("反证：不存在的节点名拿不到", !namesOf(socialObjs).includes("不存在的节点名"));
   check("反证：不存在的脚本 uuid 判不出", !socialObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in socialContract.nodes) && !("nonexistent" in guildContract.nodes));
+  // 页签顺序归 `TabBar.prefab` 的槽位下标：五颗槽位 x 递增 + configs.columns 也递增
+  const tabBarObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  const slotX = (i) => {
+    const stub = tabBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
+    const info = tabBarObjs[stub._prefab.__id__];
+    return tabBarObjs[info.instance.__id__].propertyOverrides
+      .map((r) => tabBarObjs[r.__id__])
+      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"])).value.x;
+  };
+  const slotXs = [0, 1, 2, 3, 4].map(slotX);
   check(
     "反证：页签从左到右单调递增（帮会最左、黑名单最右）",
-    TAB_COLUMNS.every((x, i) => i === 0 || TAB_COLUMNS[i - 1] < x) &&
-      socialPrefab.byName(socialContract.nodes.tabGuild)._lpos.x < socialPrefab.byName(socialContract.nodes.tabBlocks)._lpos.x,
+    TAB_COLUMNS.every((x, i) => i === 0 || TAB_COLUMNS[i - 1] < x) && slotXs.every((x, i) => i === 0 || slotXs[i - 1] < x),
+    `槽位 x = ${slotXs.join(",")}`,
   );
   check(
     "反证：五块页容器不可能同时亮（active 计数恰为 1）",

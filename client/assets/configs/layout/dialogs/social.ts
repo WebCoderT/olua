@@ -324,11 +324,8 @@ export const socialDialogPrefab = {
   name: "SocialDialog",
   nodes: {
     editorPreview: "editor_preview",
-    tabGuild: "social_dialog_tab_guild",
-    tabFriends: "social_dialog_tab_friends",
-    tabEnemies: "social_dialog_tab_enemies",
-    tabNearby: "social_dialog_tab_nearby",
-    tabBlocks: "social_dialog_tab_blocks",
+    // #1681：五颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "social_dialog_tabs",
     pageGuild: "social_page_guild",
     pageFriends: "social_page_friends",
     pageEnemies: "social_page_enemies",
@@ -437,7 +434,9 @@ export const reportDialogPrefab = {
     eyebrow: "report_panel_eyebrow",
     title: "report_title",
     hint: "report_hint",
-    categories: ["report_dialog_category_abuse", "report_dialog_category_cheat", "report_dialog_category_name", "report_dialog_category_other"],
+    // #1681：四颗类别按钮收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`；
+    // 类别值与 `reportCategories` 一一对应，错位就是「界面上写外挂、提交的却是骚扰」）
+    tabBar: "report_dialog_categories",
     reasonSlot: "report_reason_slot",
     submit: "report_submit_button",
     cancel: "report_cancel_button",
@@ -777,8 +776,8 @@ export const partyDialogPrefab = {
   nodes: {
     /** 仅编辑器可见的外壳 + 三行成员（运行时 Body.onLoad 整块隐藏） */
     editorPreview: "editor_preview",
-    tabMembers: "party_dialog_tab_members",
-    tabInvite: "party_dialog_tab_invite",
+    // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "party_dialog_tabs",
     /** 顶部小结（实体 Label，文案运行时写） */
     summary: "party_summary",
     /** 成员 / 候选滚动视口与顶对齐内容容器 */

@@ -20,6 +20,7 @@
  * 用法：node client/tools/gen-quest-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addTabBar } = require("./lib/tab-bar-part.cjs");
 const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
 
 const T = TOKENS;
@@ -141,34 +142,15 @@ function buildQuestDialog() {
     }
   });
 
-  // ② 两颗实体页签（prefab 路径由 Body.tabOf 取；旧路径仍走 tab-kit）
-  const tabActive = b.tabItem("quest_dialog_tab_active", root, {
-    x: TAB.columns[0],
+  // ② 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签；款式统一取邮件窗基准）
+  const tabBar = addTabBar(b, root, {
+    name: "quest_dialog_tabs",
+    x: 0,
     y: TAB.y,
-    w: TAB.width,
-    h: TAB.height,
-    text: "进行中",
+    itemWidth: TAB.width,
+    itemHeight: TAB.height,
+    gap: TAB.columns[1] - TAB.columns[0] - TAB.width,
     fontSize: TAB.fontSize,
-    activeFill: T.gold[4],
-    activeText: T.surface[3],
-    idleFill: T.surface[2],
-    idleText: T.text[1],
-    idleBorder: T.surface[3],
-    radius: T.radius.r2,
-  });
-  const tabAvailable = b.tabItem("quest_dialog_tab_available", root, {
-    x: TAB.columns[1],
-    y: TAB.y,
-    w: TAB.width,
-    h: TAB.height,
-    text: "可 接",
-    fontSize: TAB.fontSize,
-    activeFill: T.gold[4],
-    activeText: T.surface[3],
-    idleFill: T.surface[2],
-    idleText: T.text[1],
-    idleBorder: T.surface[3],
-    radius: T.radius.r2,
   });
 
   // ③ 任务列表（视口 + 顶对齐内容容器）
@@ -186,8 +168,7 @@ function buildQuestDialog() {
   // ④ 本体组件（@property 引用全部落在同一份 prefab 里，运行时由 Game 注入的 prefab 实例化）
   b.custom(scriptType("ui/components/dialogs/QuestBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    tabActive: { __id__: tabActive.item },
-    tabAvailable: { __id__: tabAvailable.item },
+    tabBarNode: { __id__: tabBar },
     scroll: { __id__: scroll },
     content: { __id__: content },
   });
