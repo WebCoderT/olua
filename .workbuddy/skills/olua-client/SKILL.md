@@ -469,6 +469,14 @@ close() {
   `shellPreview` 的 `foot` 参数现在只用于「运行时由 `openFrame` / `createDialogFoot` 建页脚」的窗；
   页脚是**根下实体**的窗（`warehouse_foot` 这类，Body 用 `@property` 引用组件）不要传，
   否则编辑器里会看到两层页脚。
+  **#1667 起内容块（行 / 卡 / 格子）同样只引用**：预览里的一行 = `lib/ListRow.prefab` 实例，
+  只覆盖行数据（`nameText` / `metaText` / `rewardText` / `ready`）与**来自 configs** 的列几何
+  （`nameX` / `rewardX` / 字号…），构造走 `lib/prefab-content.cjs` 的 `listRowOverrides()` +
+  `CONTENT_INSTANCES` 清单（加一份弹窗就加一行，`tools/audit-dialog-preview.cjs` 按清单全量扫）。
+  两条硬约束：① 嵌套实例的**占位节点不能挂 children**，动作区（按钮 / 角标）必须作**兄弟节点**
+  摆在绝对坐标上（`ListRow` 刻意不含动作区）；② 占位节点在 JSON 里**没有 `_name`**，
+  名字只能靠 `_name` override，断言也只能按 override 找 —— 按节点名找永远是空。
+  还没迁的弹窗必须在审计的 `REMAINING` 里登记「为什么仍是手画 + 重开条件」，漏登记即红。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
@@ -580,6 +588,11 @@ close() {
   守点 `tools/audit-dialog-shell.cjs` 扫全部 `ui/prefabs/dialogs/*.prefab`，要求各 1 枚
   `DialogFrame` 实例（override 必须有尺寸 + 标题）、`preview_plate` / `preview_title` / … 一个都不许留。
   手工在编辑器里把实例「展开」或断链会立刻红 —— 那时预览又变成不再更新的复制。
+- **内容块按清单逐批迁**（#1667）：`lib/prefab-content.cjs` 的 `CONTENT_INSTANCES` 是「哪份弹窗的
+  哪个块引用哪份 prefab、几枚、必须有哪些 override」，`tools/audit-dialog-preview.cjs` 按它全量扫；
+  没迁的在审计的 `REMAINING` 里带理由登记（分批见 issue #1667：批二 `lib/Card`、批三 `lib/TabItem`、
+  批四要新建行 / 卡 prefab、批五格子）。判据只有一条：**预览里看到的就是运行时那一块** —— 
+  行结构与配色由目标 prefab 决定，只有「这一行是什么数据」写在生成器里。
 - **行 prefab 的引用挂在本体 prefab 的字段上，不在场景里**（#1655，`TabStrip.tabItemPrefab` 同款）：
   `SkillListBody` 上 `@property({type: Prefab}) rowPrefab`，生成器把 `SkillRow.prefab.meta` 的 uuid
   现读出来写成 `{__uuid__, __expectedType__: "cc.Prefab"}` 塞进组件的序列化。效果是：打开

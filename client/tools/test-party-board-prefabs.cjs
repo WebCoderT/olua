@@ -18,6 +18,7 @@
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { CONTENT_INSTANCES, contentInstanceErrors } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -230,6 +231,12 @@ try {
     // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；两窗都没有页脚
     const shellErrs = shellPreviewErrors(objs, { label: contract.name });
     check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    // 预览里的成员行 = `lib/ListRow.prefab` 嵌套实例（#1667）；公告板的条目还没迁（#1667 批四）
+    const rowSpec = CONTENT_INSTANCES.find((spec) => spec.prefab === `${contract.name}.prefab`);
+    if (rowSpec) {
+      const rowErrs = contentInstanceErrors(objs, rowSpec);
+      check("预览行是 ListRow.prefab 实例且文案 / 几何走属性传递", rowErrs.length === 0, rowErrs.join("；"));
+    }
     check("没有 DialogFoot 页脚（两窗 layout 都不带 foot）", !byName(`${contract.name}_foot`) && !objs.some((o) => o.__type__ === TYPES.dialogFoot));
 
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
@@ -447,6 +454,17 @@ try {
 
   console.log("\n— C. 反证 —");
   const partyObjs = JSON.parse(read("assets/ui/prefabs/dialogs/PartyDialog.prefab"));
+
+  // 预览内容块是引用：拿掉行上的一条 nameText override 必须被 contentInstanceErrors 检出（#1667）
+  const previewRowSpec = CONTENT_INSTANCES.find((spec) => spec.prefab === "PartyDialog.prefab");
+  const brokenRow = JSON.parse(JSON.stringify(partyObjs));
+  for (const inst of brokenRow.filter((o) => o?.__type__ === "cc.PrefabInstance")) {
+    const ref = inst.propertyOverrides.find((r) => brokenRow[r.__id__].propertyPath.join(".") === "nameText");
+    if (!ref) continue;
+    inst.propertyOverrides.splice(inst.propertyOverrides.indexOf(ref), 1);
+    break;
+  }
+  check("反证：行少了 nameText override 必须被检出", contentInstanceErrors(brokenRow, previewRowSpec).length > 0);
   const boardObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AnnouncementBoardDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);

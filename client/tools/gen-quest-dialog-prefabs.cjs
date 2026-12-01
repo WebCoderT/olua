@@ -20,6 +20,7 @@
  * 用法：node client/tools/gen-quest-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
 
 const T = TOKENS;
 /** 玉色（可交付行 / 进度条填充；`tokens.ts` 的 jade 族，本生成器只用到两个档） */
@@ -76,50 +77,43 @@ function buildQuestDialog() {
   ];
   previewRows.forEach((row, index) => {
     const cy = top - ROW.height / 2 - index * (ROW.height + ROW.gap);
-    const node = b.group(`preview_quest_row_${index}`, preview, { x: 0, y: cy, w: ROW.width, h: ROW.height });
-    b.roundRect("row_plate", node, {
-      w: ROW.width,
-      h: ROW.height,
-      fill: row.ready ? JADE_FILL : T.surface[1],
-      stroke: row.ready ? JADE_BORDER : T.surface[3],
-      lineWidth: 1,
-      radius: T.radius.r2,
+    // 行本体 = `lib/ListRow.prefab` 的嵌套实例（#1667）：底板 / 三列文字 / ready 态全在
+    // 目标 prefab 里，这里只覆盖行数据与**来自 configs** 的列几何。
+    // 改 `ListRow.prefab` 的圆角或字号，这份预览跟着变 —— 这就是引用与复制的区别。
+    b.instance(preview, {
+      rel: LIST_ROW_REL,
+      overrides: listRowOverrides({
+        name: `preview_quest_row_${index}`,
+        x: 0,
+        y: cy,
+        w: ROW.width,
+        h: ROW.height,
+        nameText: row.name,
+        metaText: row.meta,
+        rewardText: row.reward,
+        ready: row.ready,
+        geom: {
+          nameX: ROW.name.x,
+          nameY: ROW.name.y,
+          metaY: ROW.meta.y,
+          nameWidth: ROW.name.width,
+          metaWidth: ROW.meta.width,
+          rewardX: ROW.reward.x,
+          rewardWidth: ROW.reward.width,
+          rewardHeight: ROW.reward.height,
+          nameFontSize: 14,
+          textFontSize: 11,
+          rewardFontSize: 10,
+          radius: T.radius.r2,
+        },
+      }),
     });
-    b.label("row_name", node, {
-      x: ROW.name.x,
-      y: ROW.name.y,
-      w: ROW.name.width,
-      h: ROW.name.height,
-      text: row.name,
-      fontSize: 14,
-      color: T.gold[5],
-      hAlign: 0,
-    });
-    b.label("row_meta", node, {
-      x: ROW.meta.x,
-      y: ROW.meta.y,
-      w: ROW.meta.width,
-      h: ROW.meta.height,
-      text: row.meta,
-      fontSize: 11,
-      color: row.ready ? JADE : T.text[3],
-      hAlign: 0,
-    });
-    b.label("row_reward", node, {
-      x: ROW.reward.x,
-      y: 0,
-      w: ROW.reward.width,
-      h: ROW.reward.height,
-      text: row.reward,
-      fontSize: 10,
-      color: T.text[4],
-      hAlign: 2,
-      lineHeight: 17,
-    });
+    // 动作区（交付 / 接取键、「进行中」角标）**不进 ListRow**（类注释：动作按数据动态挂），
+    // 而且嵌套实例的占位节点不能挂 children —— 所以它们是实例的**兄弟**，摆在绝对坐标上。
     if (row.action) {
-      b.toneButton("row_action", node, {
+      b.toneButton(`preview_quest_row_${index}_action`, preview, {
         x: ROW.action.x,
-        y: 0,
+        y: cy,
         w: ROW.action.width,
         h: ROW.action.height,
         text: row.action,
@@ -128,15 +122,23 @@ function buildQuestDialog() {
       });
     } else {
       // 「进行中」灰角标（稿 .badge--muted：fill 与 border 同色 = 一块均匀淡染）
-      b.roundRect("row_badge", node, {
+      b.roundRect(`preview_quest_row_${index}_badge`, preview, {
         x: ROW.action.x,
-        y: 0,
+        y: cy,
         w: 46,
         h: 18,
         fill: T.surface[3],
         radius: 2,
       });
-      b.label("row_badge_text", node, { w: 46, h: 18, text: "进行中", fontSize: 10, color: T.text[3] });
+      b.label(`preview_quest_row_${index}_badge_text`, preview, {
+        x: ROW.action.x,
+        y: cy,
+        w: 46,
+        h: 18,
+        text: "进行中",
+        fontSize: 10,
+        color: T.text[3],
+      });
     }
   });
 

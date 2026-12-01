@@ -22,6 +22,7 @@
  * 用法：node client/tools/gen-party-board-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
 
 const T = TOKENS;
 /** 页签两态配色（`layout.tabs` 的五个字段，队伍窗沿用「金底深字 / 暗底亮字」） */
@@ -79,32 +80,52 @@ function buildPartyDialog() {
   ];
   members.forEach((member, index) => {
     const cy = top - ROW.height / 2 - index * (ROW.height + ROW.gap);
-    const node = b.group(`preview_party_row_${index}`, preview, { x: 0, y: cy, w: ROW.width, h: ROW.height });
-    b.roundRect("row_plate", node, { w: ROW.width, h: ROW.height, fill: T.surface[1], stroke: T.surface[3], lineWidth: 1, radius: T.radius.r2 });
-    b.label("row_name", node, {
-      x: -100,
-      y: 12,
-      w: 320,
-      h: 20,
-      text: member.name,
-      fontSize: 13,
-      color: member.leader ? T.gold[4] : T.text[1],
-      hAlign: 0,
+    // 行本体 = `lib/ListRow.prefab` 嵌套实例（#1667）：底板 + 两列文字都在目标 prefab 里，
+    // `reward` 留空（队伍行没有奖励列）。队长 / 离线的颜色差异走 override。
+    b.instance(preview, {
+      rel: LIST_ROW_REL,
+      overrides: listRowOverrides({
+        name: `preview_party_row_${index}`,
+        x: 0,
+        y: cy,
+        w: ROW.width,
+        h: ROW.height,
+        nameText: member.name,
+        metaText: member.meta,
+        geom: {
+          nameX: -100,
+          nameWidth: 320,
+          metaWidth: 320,
+          nameFontSize: 13,
+          textFontSize: 11,
+        },
+        colors: {
+          nameColor: member.leader ? T.gold[4] : T.text[1],
+          metaColor: member.offline ? T.text[4] : T.text[3],
+        },
+      }),
     });
-    b.label("row_meta", node, {
-      x: -100,
-      y: -12,
-      w: 320,
-      h: 18,
-      text: member.meta,
-      fontSize: 11,
-      color: member.offline ? T.text[4] : T.text[3],
-      hAlign: 0,
-    });
-    // 队长对自己那行不画键；给别人画「转让 / 踢出」两枚
+    // 「转让 / 踢出」是 ListRow 之外的**动作区**（类注释：动作不进 prefab），而且嵌套实例的
+    // 占位节点不能挂 children —— 两位兄弟键摆在绝对坐标上。队长对自己那行不画键。
     if (member.leader) return;
-    b.toneButton("row_transfer", node, { x: 244, y: 0, w: FOOT.size.width, h: FOOT.size.height, text: "转 让", fontSize: FOOT.fontSize, tone: "normal" });
-    b.toneButton("row_kick", node, { x: 184, y: 0, w: FOOT.size.width, h: FOOT.size.height, text: "踢 出", fontSize: FOOT.fontSize, tone: "normal" });
+    b.toneButton(`preview_party_row_${index}_transfer`, preview, {
+      x: 244,
+      y: cy,
+      w: FOOT.size.width,
+      h: FOOT.size.height,
+      text: "转 让",
+      fontSize: FOOT.fontSize,
+      tone: "normal",
+    });
+    b.toneButton(`preview_party_row_${index}_kick`, preview, {
+      x: 184,
+      y: cy,
+      w: FOOT.size.width,
+      h: FOOT.size.height,
+      text: "踢 出",
+      fontSize: FOOT.fontSize,
+      tone: "normal",
+    });
   });
 
   // ③ 两颗实体页签
