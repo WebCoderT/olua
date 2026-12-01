@@ -1344,7 +1344,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect_target_id    INTEGER NOT NULL DEFAULT 0,
         effect_area_id      INTEGER NOT NULL DEFAULT 0,
         -- 迁移标记（#1656）：1 = 旧 effect 已经迁过。运营事后清空槽位不会在重启时又长回来
-        effect_migrated     INTEGER NOT NULL DEFAULT 0
+        effect_migrated     INTEGER NOT NULL DEFAULT 0,
+        -- 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 + 1 = 技能等级。
+        -- 空数组 = 所有等级都用 cooldown 单值（= 改动前逐值一致，存量行零迁移）；
+        -- 非空则以数组为准，等级超出长度取最后一档（见 common/constants/skill-cooldown）。
+        -- 放在最后与 ALTER 补列顺序对齐
+        cooldowns           TEXT    NOT NULL DEFAULT '[]'
       );
 
       -- 状态（#367）：同样 owner 区分角色 / 怪物；combat 是 JSON 数值修正
@@ -1376,7 +1381,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 默认 0 / 0 / 1 = 与 #1652 之前完全一致；放在最后与 ALTER 补列顺序对齐
         effect_offset_x  REAL    NOT NULL DEFAULT 0,
         effect_offset_y  REAL    NOT NULL DEFAULT 0,
-        effect_scale     REAL    NOT NULL DEFAULT 1
+        effect_scale     REAL    NOT NULL DEFAULT 1,
+        -- 按等级的属性提高比例（#1674）：JSON 数组，index + 1 = 技能等级，
+        -- 元素是 STATUS_LEVEL_RATIO_KEYS 那 11 项的可选子集（值 = 比例，0.05 = +5%）。
+        -- 空数组 = 所有等级都没有加成（= #1674 之前的行为），所以存量行零迁移
+        levels           TEXT    NOT NULL DEFAULT '[]'
       );
 
       -- 技能特效库（#1656）：一条记录 = 一套图集 + 类别 + 8 方向偏移 + 缩放 + 播放形态。
@@ -1729,6 +1738,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 周期效果的记账（#826 第三批）：上一次结算到的时刻（毫秒）。用「上次结算点 + tick_ms」
         -- 而不是「到期时间取模」—— 后者在重复获得刷新到期后，会把已经算过的拍子重算一遍
         ticked_at    INTEGER NOT NULL DEFAULT 0,
+        -- 挂上这个状态时技能是几级（#1674）：按等级取 statuses.levels 的那一档。
+        -- 0 = 不知道（老行 / 怪物顺手挂的），读侧按第 1 档
+        skill_level  INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (role_id, status_id)
       );
       -- 清扫与「这个角色现在还有什么」都按这两列走
@@ -1888,6 +1900,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_area_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_migrated", "INTEGER NOT NULL DEFAULT 0");
+    // 按等级的冷却（#1674 第二步）：默认 '[]' = 所有等级用 cooldown 单值（存量行行为不变）
+    this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 状态的三类 + 层数 + 周期 + 控制（#826 第三批）：默认值都是「旧行为」——
@@ -1901,7 +1915,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("statuses", "effect_offset_x", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("statuses", "effect_offset_y", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("statuses", "effect_scale", "REAL NOT NULL DEFAULT 1");
+    // 按等级的属性提高比例（#1674）：空数组 = 所有等级都没加成（= 存量行为），零迁移
+    this.ensureColumn("statuses", "levels", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("role_status", "ticked_at", "INTEGER NOT NULL DEFAULT 0");
+    // 挂状态时的技能等级（#1674）：0 = 不知道（老行），读侧按第 1 档
+    this.ensureColumn("role_status", "skill_level", "INTEGER NOT NULL DEFAULT 0");
     // 世界坐标口径（#566）：存量库补列时落到旧口径 'center'，紧接着由 migrateMapCoordinateOrigin 抹平
     this.ensureColumn("world_meta", "coord_origin", "TEXT NOT NULL DEFAULT 'center'");
     this.migrateMapCoordinateOrigin();

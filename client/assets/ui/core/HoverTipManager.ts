@@ -1,5 +1,5 @@
 import { isValid, Node } from "cc";
-import { skillTargetTypeLabels, skillTypeLabels, skills } from "../../configs/skill";
+import { cooldownSecondsOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../configs/skill";
 import { getText, uiTexts } from "../../configs/texts";
 import { statuses } from "../../configs/game-config";
 import { SkillId } from "../../types/skill";
@@ -40,7 +40,8 @@ export default class HoverTipManager {
       getText("hover_skill_type", { type: skillTypeLabels[skill.type], target: skillTargetTypeLabels[skill.targetType] }),
       getText("hover_skill_level", { level: skill.level }),
       getText("hover_skill_mp", { cost: skill.mpCost }),
-      getText("hover_skill_cooldown", { seconds: skill.cooldown }),
+      // 冷却按等级展示（#1674 第二步）：与服务端闸门同一套取档规则，否则「写着 8 秒、实际 3 秒」
+      getText("hover_skill_cooldown", { seconds: cooldownSecondsOf(skill, role?.skills[skillId] ?? 1) }),
       getText("hover_skill_distance", { distance: skill.distance }),
       getText("hover_skill_mastery", { level: role?.skills[skillId] ? getText("label_skill_level", { level: role.skills[skillId] }) : getText("label_skill_unlearned") }),
     ];

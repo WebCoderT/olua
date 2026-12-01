@@ -22,6 +22,8 @@
 - e2e 前 `rm -rf server/dist && make server-build`（`make e2e-all` **自己不构建**：主仓旧 dist 会让 `test:e2e:guard` 报「清单里有库里不存在的表」）；e2e 自己塞配置（`server/test/lib/config-fixtures.cjs`），`:memory:` 库没法提前塞 → 改文件库。
 - `configs-sandbox.check` 条件在前（写反 = 假绿）；主仓 `audit-resource-refs` 读本地 dev 库会误报断链，worktree 无库才是 CI 形态。
 - 合并前 / 同步 master 后 / PR 合并后各跑一次 `make ci-static`；工具链：只信 Grep 工具、`perl -pi -e`、`curl --noproxy '*'`。
+- **只有 WS 入口的路（出手判定链 / 实时帧）不要造 WS 夹具**：抄 `e2e-soak` 的进程内起 Nest（`ensureSchema` + `NestFactory.create(AppModule.register({realtime:true}))`）+ `app.get(Service)` 直调，判的仍是生产代码（#1678）。两次判定要互不污染就用服务自带的 `dropAccount`；`remainMs` 断言取 `Math.round(x/1000)`，不赌 wall-clock。
+- 反证也可以打在 **`dist/`** 上（改一行编译产物再 `cp` 回备份），省掉两轮 build；但之后必须重新 build 才能跑正式门禁。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底；移动是刻意例外（客户端演算 + 4Hz 上报）。
@@ -32,6 +34,10 @@
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries` · `audit-admin-ui`（七条）。
 - 成长线等级号手填（#1643）：新建一律 `max(upgrade_order)+1` 进链（称号仅 `upgrade` 渠道，战魂全量），顺序与等级号解耦；删行只删配置不碰存档，要在确认框写明善后。
 - 递归 `readdirSync({withFileTypes,recursive})` 的 `Dirent.name` **只有文件名**、目录在 `parentPath` 上：扫盘 key 一律 `path.relative(root, path.join(parentPath,name))`，否则子目录被压平且不报错。
+- **按等级的三张表同一套下标口径**（`statuses.levels` / `skills.cooldowns` / `damage_coefficients`，index+1 = 技能等级）：空表 = 旧行为（零迁移），非空就以表为准、越档取**最后一档**。
+- `skillMaxLevelOf` **有伤害系数就按系数档数封顶**（没系数才取状态/冷却档数的 max）：取 max 会让伤害技能练过最后一档 → `readDamageCoefficient` 取不到 → 每发判 `no_coefficient`（花技能点把技能升坏）。
+- 「0 = 不限制」类字段（冷却 / 时长）解析**不许 coerce**：`Number(null)/Number("")/Number(true)` = 0/0/1，脏值必须整档丢，否则一格脏数据 = 无限放。
+- `Record<string, unknown>` 形参**吃不了 interface**（`SkillRow` 无索引签名 → TS2345）：吃「行 + DTO 两种形态」的函数用结构类型 `{ a?: unknown }`，别用 Record。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` 会静默放行 → 穿怪）。
@@ -72,4 +78,5 @@
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 单测按 `make client-test`、表数按 `config-tables.cjs`）；派生数字守点 `audit-docs-toc` + `audit-count-claims`。
 - 新 PR 预判三处登记：`.env.example` + `config-leak-allowlist.json` 顶层 `entries` + `EXPECTED_CONFIG_KEYS`；新 e2e 脚本补 `run-e2e.cjs` 的 `WEIGHT`。
+- `audit-count-claims --write` **只改它认的写法**：词序一变（「`ls server/test/e2e*.cjs` 也是 N 个文件」「N 个管理端页面 / M 条路由」「脚本 N 个」）就静默过期 → **审绿 ≠ 全仓数字对**，改完自己 grep 一遍旧数字（#1678 顺手修了 81/43 张表、56 页面）。
 - 收口类 issue 关了就回去划文档缺口表（`~~原文~~` + 已修 #nnnn）。

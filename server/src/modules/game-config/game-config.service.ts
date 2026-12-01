@@ -50,6 +50,7 @@ import {
   skillEffectResourceProblem,
 } from "../../common/constants/skill-effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
+import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -176,6 +177,7 @@ import { MonsterSkillDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from ".
 import {
   serializeCombat,
   serializeControl,
+  serializeLevels,
   serializeTick,
   StatusDto,
   StatusQueryDto,
@@ -2047,6 +2049,8 @@ export class GameConfigService {
     if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue("target", dto.effectTargetId);
     if (dto.effectAreaId !== undefined) next.effect_area_id = this.skillEffectSlotValue("area", dto.effectAreaId);
     if (dto.cooldown !== undefined) next.cooldown = dto.cooldown;
+    // 按等级冷却（#1674 第二步）：整份替换；传空数组 = 回到 `cooldown` 单值（不是「不改」）
+    if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCost !== undefined) next.mp_cost = dto.mpCost;
     if (dto.distance !== undefined) next.distance = dto.distance;
     if (dto.levelReq !== undefined) next.level_req = dto.levelReq;
@@ -2131,6 +2135,8 @@ export class GameConfigService {
       // 新行没有旧 effect 要迁，直接打标记（迁移只扫存量行）
       effect_migrated: 1,
       cooldown: dto.cooldown ?? 0,
+      // 按等级冷却（#1674 第二步）：新建时可直接带；空 = 全等级用 cooldown 单值
+      cooldowns: serializeCooldowns(dto.cooldowns),
       mp_cost: dto.mpCost ?? 0,
       distance: dto.distance ?? 0,
       level_req: dto.levelReq ?? 1,
@@ -2374,6 +2380,8 @@ export class GameConfigService {
     if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
     if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
     if (dto.combat !== undefined) next.combat = serializeCombat(dto.combat);
+    // 按等级的属性提高比例（#1674）：整份替换。空数组 = 没有等级曲线（= 旧行为）
+    if (dto.levels !== undefined) next.levels = serializeLevels(dto.levels);
     // #826 第三批：三类 + 层数 + 周期 + 控制。四组都是「整份替换」，不传不改
     if (dto.kind !== undefined) next.kind = dto.kind;
     if (dto.maxStacks !== undefined) next.max_stacks = dto.maxStacks;

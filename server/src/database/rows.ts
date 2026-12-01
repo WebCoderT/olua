@@ -1831,6 +1831,13 @@ export interface SkillRow {
   effect_area_id: number;
   /** 旧 `effect` 是否已迁到槽位（1 = 迁过；#1656 幂等键，运营清空槽位后重启不会长回来） */
   effect_migrated: number;
+  /**
+   * 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 = 技能等级 - 1
+   *
+   * 空数组 = 所有等级都用 `cooldown` 单值（存量行零迁移）；非空则以数组为准，
+   * 等级超出长度取最后一档。取档与解析的唯一实现是 `common/constants/skill-cooldown`。
+   */
+  cooldowns: string;
   updated_at: number;
 }
 
@@ -1919,6 +1926,13 @@ export interface StatusRow {
   effect_offset_y: number;
   /** 身上特效的等比缩放（1 = 原始尺寸；#1652） */
   effect_scale: number;
+  /**
+   * 按等级的属性提高比例 JSON（#1674）
+   *
+   * 数组，`index + 1` = 技能等级，元素是 `STATUS_LEVEL_RATIO_KEYS` 那 11 项的可选子集
+   * （值 = 比例，`0.05` = +5%）。空数组 = 所有等级都没加成，与 #1674 之前逐值一致。
+   */
+  levels: string;
   updated_at: number;
 }
 
@@ -2389,6 +2403,13 @@ export interface RoleStatusRow {
    * 表现是「叠了一层就多掉一次血」。0 表示「下一次结算从挂上的那一刻开始算」。
    */
   ticked_at: number;
+  /**
+   * 挂上这个状态时技能是几级（#1674）
+   *
+   * 0 = 不知道（#1674 之前挂上的老行、怪物顺手挂的）—— 读侧按第 1 档，与「没有等级曲线」
+   * 的状态等价。重复获得会覆盖成这次的等级（与 `source_skill` 记最后一个同一口径）。
+   */
+  skill_level: number;
 }
 
 //#endregion

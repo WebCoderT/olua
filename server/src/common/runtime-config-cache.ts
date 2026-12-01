@@ -33,6 +33,8 @@ import {
   parseControlFlagsJson,
   parseTickEffectJson,
 } from "./config-json";
+import { parseStatusLevelsJson, StatusLevelRatio } from "./constants/status-level-ratio";
+import { parseCooldownsJson } from "./constants/skill-cooldown";
 
 /** 结算用的一份属性包：单值 + 六项区间元组（键是 camelCase，与客户端配置同形） */
 export type AttributeBundle = Record<string, unknown>;
@@ -144,6 +146,8 @@ export interface SkillSource {
   pull_distance: number;
   /** 释放行为（#1166：attack | status | dash；结算用它兜住「突进不该找目标」） */
   behavior: string;
+  /** 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 = 技能等级 - 1；`'[]'` = 用 `cooldown` 单值 */
+  cooldowns: string;
 }
 
 /** 状态行（#822：角色侧状态要在结算层回答「防御倍率 / 格挡多少」）
@@ -171,6 +175,8 @@ export interface StatusSource {
   tick_effect: string;
   /** 控制标记（JSON 字符串：{stun, root, silence}） */
   control_flags: string;
+  /** 按等级的属性提高比例（JSON 字符串，数组；解析走 parseStatusLevelsJson；#1674） */
+  levels: string;
 }
 
 /** 周期效果的每拍内容（#826 第三批；缺键 = 这一项不生效） */
@@ -195,6 +201,8 @@ export interface StatusControlFlags {
 /** 解析后的状态定义（缓存里放的就是这个形状） */
 export type ResolvedStatus = StatusSource & {
   combatValue: CombatValue;
+  /** 按等级的属性提高比例（#1674）：下标 = 等级 - 1，空数组 = 没有等级曲线 */
+  levelRatios: StatusLevelRatio[];
   maxStacks: number;
   tickMs: number;
   tickEffect: StatusTickEffect;
@@ -469,6 +477,9 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       pullDistance: numberOr(row.pull_distance),
       // #1166：释放行为。旧快照没有这列时按 attack 兜底（= 所有单体技能的老行为）
       behavior: row.behavior || "attack",
+      // 按等级冷却（#1674 第二步）：这里就解析成数组 —— 读侧（闸门 / 快照帧）每次出手都要取档，
+      // 让它每次自己 JSON.parse 等于把同一份解析写两遍
+      cooldowns: parseCooldownsJson(row.cooldowns),
     });
   }
   skillRows = map;
@@ -490,6 +501,7 @@ export function applyStatusOverrides(rows: StatusSource[]): void {
     map.set(row.id, {
       ...row,
       combatValue: parseCombatJson(row.combat),
+      levelRatios: parseStatusLevelsJson(row.levels),
       maxStacks: Math.max(1, Math.floor(numberOr(row.max_stacks) || 1)),
       tickMs: Math.max(0, Math.floor(numberOr(row.tick_ms) || 0)),
       tickEffect: parseTickEffectJson(row.tick_effect),

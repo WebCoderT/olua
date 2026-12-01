@@ -10,8 +10,9 @@ import { MonsterRow, SkillRow, StatusRow } from "../../database/rows";
 import { parseCoefficientsJson, parseCombatJson, parseControlFlagsJson, parseTickEffectJson } from "../../common/config-json";
 import { pointInPolygon, type PolyPoint } from "../../common/utils/polygon.util";
 import { DEFENSE_BY_ATTACK, MONSTER_STAT_COLUMN } from "../../common/constants/game-enums";
+import { cooldownSecondsOf } from "../../common/constants/skill-cooldown";
 import type { MonsterAiRuntimeParams } from "../../common/constants/runtime-params";
-import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
+import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { resolveIncomingDamage } from "../combat/status-combat";
 import { RolesService } from "../roles/roles.service";
 import { WorldService } from "../world/world.service";
@@ -360,7 +361,10 @@ function buildCastPlan(skill: SkillRow, priority: number, cooldownOverride: numb
     label: String(skill.label ?? ""),
     category: skill.category,
     priority,
-    cooldown: cooldownOverride ?? (Number(skill.cooldown) || 0),
+    // 冷却（#1674 第二步）：挂载表给的单怪覆写优先（`monster_skills.cooldown`，秒），
+    // 没配才用技能行 —— 走 `cooldownSecondsOf` 而不是裸 `skill.cooldown`，
+    // 否则怪物技能配了「按等级冷却」会被 AI 静默无视（怪物没有技能等级概念，按第 1 档算）
+    cooldown: cooldownOverride ?? cooldownSecondsOf(skill, 1),
     distance: Number(skill.distance) || 0,
     castLockMs: Number(skill.cast_lock_ms) || 0,
     baseType: String(first?.baseType ?? "physicalAttack"),
@@ -1609,10 +1613,11 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     if (!role) return null;
     const stats = this.monsterConfigs.findByKey(monster.monsterKey);
     if (!stats) return null;
-    // RoleDto 要摊平（装备/成长线在 data 里），否则玩家的防御只剩等级那一档
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data));
-    // 玩家身上的状态（#822）：防御倍率乘在防御项上，格挡在算完之后掷一次
+    // 玩家身上的状态（#822）：防御倍率乘在防御项上，格挡在算完之后掷一次。
+    // #1674 起状态还会给面板防御一个比例 —— 那一层在 summary 里就乘掉了（与玩家出伤同一份数）
     const modifiers = this.roles.statusModifiersOf(accountId);
+    // RoleDto 要摊平（装备/成长线在 data 里），否则玩家的防御只剩等级那一档
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
     const attack = rollRange(monsterAttackRange(stats, baseType)) * this.attackMultiplierOf(monster.instanceId);
     const defenseKey = DEFENSE_BY_ATTACK[baseType] ?? "physicalDefense";
     const defenseRange = summary ? (summary[defenseKey as keyof typeof summary] as [number, number]) : null;

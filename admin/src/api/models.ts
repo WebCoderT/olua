@@ -4175,9 +4175,15 @@ export type Skill = {
    */
   effectArea?: SkillEffect | null;
   /**
-   * 冷却（秒）
+   * 冷却（秒）—— 全等级同值时用它
    */
   cooldown: number;
+  /**
+   * 按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 全等级用 `cooldown`）
+   *
+   * 非空时**以数组为准**，等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。
+   */
+  cooldowns: number[];
   /**
    * 释放一次消耗的魔法值
    */
@@ -4337,6 +4343,12 @@ export type UpdateSkill = {
    */
   cooldown?: number;
   /**
+   * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。
+   *
+   * 最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。
+   */
+  cooldowns?: number[];
+  /**
    * 释放消耗魔法值（0 = 不消耗）
    */
   mpCost?: number;
@@ -4472,6 +4484,12 @@ export type CreateSkill = {
    */
   cooldown?: number;
   /**
+   * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。
+   *
+   * 最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。
+   */
+  cooldowns?: number[];
+  /**
    * 释放消耗魔法值（0 = 不消耗）
    */
   mpCost?: number;
@@ -4568,6 +4586,53 @@ export type StatusCombat = {
   attackMultiplier?: number;
 };
 
+export type StatusLevel = {
+  /**
+   * 血量上限提高比例（0.05 = +5%）
+   */
+  maxHp?: number;
+  /**
+   * 法力上限提高比例（0.05 = +5%）
+   */
+  maxMp?: number;
+  /**
+   * 物理攻击提高比例（区间两端同时乘）
+   */
+  physicalAttack?: number;
+  /**
+   * 魔法攻击提高比例
+   */
+  magicAttack?: number;
+  /**
+   * 道术攻击提高比例
+   */
+  taoistAttack?: number;
+  /**
+   * 物理防御提高比例
+   */
+  physicalDefense?: number;
+  /**
+   * 魔法防御提高比例
+   */
+  magicDefense?: number;
+  /**
+   * 道术防御提高比例
+   */
+  taoistDefense?: number;
+  /**
+   * 暴击率提高比例（作用在角色基础暴击率上，结果裁到 0~1）
+   */
+  critRate?: number;
+  /**
+   * 暴击倍率提高比例（结果不低于 1）
+   */
+  critDamage?: number;
+  /**
+   * 回血提高比例（每秒回血，结果不低于 0）
+   */
+  hpRecover?: number;
+};
+
 export type StatusTick = {
   /**
    * 每拍掉多少血（负数扣血，正数当治疗）
@@ -4655,6 +4720,10 @@ export type Status = {
    * 战斗数值修正（缺省 = 纯表现状态）
    */
   combat: StatusCombat;
+  /**
+   * 按技能等级的面板属性提高比例（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）
+   */
+  levels: StatusLevel[];
   /**
    * 分类：buff / damage / control / speed（只用于分组，判据看 controlFlags 与 tickMs）
    */
@@ -4745,6 +4814,10 @@ export type UpdateStatus = {
    * 战斗数值修正（整份替换：不传则不改）
    */
   combat?: StatusCombat;
+  /**
+   * 按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）
+   */
+  levels?: StatusLevel[];
   /**
    * 分类：buff / damage / control / speed
    */

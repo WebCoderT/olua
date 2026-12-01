@@ -9,7 +9,7 @@ import { MonsterDropRepository } from "../../database/repositories/monster-drop.
 import { MonsterRepository } from "../../database/repositories/monster.repository";
 import { RuntimeParamsRepository } from "../../database/repositories/runtime-params.repository";
 import { MonsterRow } from "../../database/rows";
-import { DEFAULT_CRIT_DAMAGE, roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
+import { DEFAULT_CRIT_DAMAGE, roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { RolesService } from "../roles/roles.service";
 import { GameEventsService } from "../../common/events/game-events.service";
 import { GameConfigService } from "../game-config/game-config.service";
@@ -218,7 +218,8 @@ export class CombatSettlementService {
       };
     }
 
-    const statuses = this.roles.applyStatusToOnlineRole(accountId, statusId, cast.skillId);
+    // 技能等级一并落库（#1674）：状态按等级取加成档，`skill_level` 是那一档的唯一依据
+    const statuses = this.roles.applyStatusToOnlineRole(accountId, statusId, cast.skillId, skillLevel);
     // null = 配置里没这个状态 / 持续时间配成 0：运营配错要当场报出来，不能静默放行
     // （静默的后果是「放了技能什么都不发生」，玩家只会以为技能坏了）
     if (!statuses) return fail("bad_request", `状态 ${statusId} 不存在或持续时间为 0（检查 statuses 表）`);
@@ -279,7 +280,9 @@ export class CombatSettlementService {
 
     const role = this.roles.online(accountId);
     if (!role) return fail("no_role", "当前没有在线角色，无法结算");
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data));
+    // 属性吃状态的比例加成（#1674）：面板与出伤必须同一份数，否则「面板加了攻、伤害没变」
+    const modifiers = this.roles.statusModifiersOf(accountId);
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
     if (!summary) return fail("no_role", `角色等级 ${role.level} 不在成长曲线里，算不出属性`);
     const skillLevel = readSkillLevel(role.data, cast.skillId);
     if (!skillLevel) return fail("skill_not_learned", `技能 ${cast.skillId} 尚未学习`);
@@ -374,7 +377,7 @@ export class CombatSettlementService {
       // 拿一次掷骰套到 N 只身上，会让「同一刀打死五只」变成可预测的结果。
       const { damage, critical, suppressed } = rollCastDamage({
         attackRange: readRange(summary, coefficient.baseType),
-        attackMultiplier: this.roles.statusModifiersOf(accountId).attackMultiplier,
+        attackMultiplier: modifiers.attackMultiplier,
         rate: coefficient.baseTypeRate,
         defenseRange: monsterDefenseRange(stats, coefficient.baseType),
         defenseMultiplier: this.monsterAi.defenseMultiplierOf(entry.monster.instanceId),
@@ -628,7 +631,9 @@ export class CombatSettlementService {
     const role = this.roles.online(accountId);
     if (!role) return fail("no_role", "当前没有在线角色，无法结算");
     // RoleDto 顶层数据在 `data` 里，必须摊平后再汇总 —— 直接传 DTO 只会按裸等级算（装备/成长线全丢）
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data));
+    // 属性吃状态的比例加成（#1674）：与区域路径同一份口径
+    const modifiers = this.roles.statusModifiersOf(accountId);
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
     if (!summary) return fail("no_role", `角色等级 ${role.level} 不在成长曲线里，算不出属性`);
     const skillLevel = readSkillLevel(role.data, cast.skillId);
     if (!skillLevel) return fail("skill_not_learned", `技能 ${cast.skillId} 尚未学习`);
@@ -675,7 +680,6 @@ export class CombatSettlementService {
     // 攻击用哪项属性以**生成物里系数的 baseType** 为准（不信任客户端传参），防御按同名映射取
     // 玩家身上的状态修正（#822）：攻击倍率乘在出伤上，与受击侧的防御倍率同一个来源
     // 暴击与破防（#826）收在 `rollCastDamage` 里，与区域路径共用一条公式
-    const modifiers = this.roles.statusModifiersOf(accountId);
     const { damage, critical, suppressed } = rollCastDamage({
       attackRange: readRange(summary, coefficient.baseType),
       attackMultiplier: modifiers.attackMultiplier,
