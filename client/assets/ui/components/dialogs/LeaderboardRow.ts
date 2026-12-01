@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, Prefab, Size, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform } from "cc";
 import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -117,12 +117,24 @@ export default class LeaderboardRow extends Component {
   public metaHeight: number = 18;
 
   // ── 子件 ──
-  @property({ type: Label })
-  public rankLabel: Label | null = null;
-  @property({ type: Label })
-  public nameLabel: Label | null = null;
-  @property({ type: Label })
-  public metaLabel: Label | null = null;
+  @property({ type: Node })
+  public rankLabelNode: Node | null = null;
+  /** `rankLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get rankLabel(): Label | null {
+    return this.rankLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public nameLabelNode: Node | null = null;
+  /** `nameLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get nameLabel(): Label | null {
+    return this.nameLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public metaLabelNode: Node | null = null;
+  /** `metaLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get metaLabel(): Label | null {
+    return this.metaLabelNode?.getComponent(Label) ?? null;
+  }
 
   /** 上次画板时的尺寸（未变化不重画） */
   private lastWidth = 0;

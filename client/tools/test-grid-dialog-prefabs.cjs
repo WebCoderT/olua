@@ -16,6 +16,9 @@
  *
  * 用法：node client/tools/test-grid-dialog-prefabs.cjs
  */
+const { flattenText, textLabelUuid } = require("./lib/prefab-text-assert.cjs");
+/** 文字基础 prefab（#1676）：断言文字实例时比对 asset uuid */
+const TEXT_LABEL_UUID = textLabelUuid();
 const fs = require("fs");
 const path = require("path");
 
@@ -139,12 +142,13 @@ try {
   };
 
   const BODY_REFS = {
-    bag: ["editorPreview", "gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabel", "countHint"],
-    fashion: ["editorPreview", "currentLabel", "scroll", "content"],
-    recycle: ["editorPreview", "hint", "scroll", "content", "recycleButton"],
+    bag: ["editorPreview", "gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabelNode", "countHintNode"],
+    fashion: ["editorPreview", "currentLabelNode", "scroll", "content"],
+    recycle: ["editorPreview", "hintNode", "scroll", "content", "recycleButton"],
   };
   const BODY_TYPES = { bag: TYPES.bagBody, fashion: TYPES.fashionBody, recycle: TYPES.recycleBody };
-  const LABEL_REFS = { bag: ["countLabel", "countHint"], fashion: ["currentLabel"], recycle: ["hint"] };
+  /** 文字实例根节点的字段（#1676：Label 由 getter 现取，prefab 里绑的是节点） */
+  const TEXT_REFS = { bag: ["countLabelNode", "countHintNode"], fashion: ["currentLabelNode"], recycle: ["hintNode"] };
   const NODE_REFS = { bag: ["editorPreview", "gridSlot"], fashion: ["editorPreview", "scroll", "content"], recycle: ["editorPreview", "scroll", "content"] };
   const COMP_REFS = {
     bag: [
@@ -166,7 +170,7 @@ try {
   for (const key of ["bag", "fashion", "recycle"]) {
     const group = contracts[key];
     console.log(`\n— A. ${group.name} 结构 —`);
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
     const byName = (n) => nodes.find((x) => x._name === n);
@@ -200,6 +204,8 @@ try {
     // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -214,6 +220,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -286,8 +295,8 @@ try {
         check(`${field} 档位 = ${tone}`, toneComp?.tone === tone, `${toneComp?.tone}`);
         check(`${field} 位置 = configs`, node?._lpos.x === x && node?._lpos.y === bag.tidyY, `(${node?._lpos.x},${node?._lpos.y}) / 期望 (${x},${bag.tidyY})`);
         check(`${field} 尺寸 = configs.buttonSize`, sizeOf(node)?.width === bag.buttonWidth && sizeOf(node)?.height === bag.buttonHeight, `${sizeOf(node)?.width}×${sizeOf(node)?.height}`);
-        const label = toneComp?.label && objs[toneComp.label.__id__];
-        check(`${field} label 已绑 Label`, !!label && label.__type__ === "cc.Label");
+        const label = toneComp?.labelNode && objs[toneComp.labelNode.__id__];
+        check(`${field} labelNode 已绑文字实例`, !!label && label.__textInstanceOf === TEXT_LABEL_UUID);
       }
 
       // 计数行两端：对齐 + 宽 = countLine.width
@@ -342,7 +351,10 @@ try {
     const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => (bodyComp[f] && typeof bodyComp[f].__id__ === "number") || (Array.isArray(bodyComp[f]) && bodyComp[f].length > 0));
     check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[f] || (Array.isArray(bodyComp[f]) && bodyComp[f].length === 0)).join(","));
     if (bodyComp && refsComplete) {
-      for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
+      for (const f of TEXT_REFS[key]) {
+        const node = objs[bodyComp[f].__id__];
+        check(`Body.${f} 指向 TextLabel 实例根节点`, !!node && node.__textInstanceOf === TEXT_LABEL_UUID);
+      }
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向组件 ${type}`, objs[bodyComp[f].__id__].__type__ === type);
     }

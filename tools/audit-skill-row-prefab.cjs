@@ -148,8 +148,9 @@ for (const id of previewChildren) {
 
 for (const row of rows) {
   const stub = dialog.objs[row.id];
-  // 实例占位节点只有 _parent/_prefab/__editorExtras__；出现 _name/_children/_components 就是被展开了
-  for (const key of ["_name", "_children", "_components"]) {
+  // 实例占位节点只有 _parent/_prefab/__editorExtras__(+ _name 供静态工具读)；
+  // 出现 _children/_components 就是被展开成复制节点了
+  for (const key of ["_children", "_components"]) {
     if (key in stub) errors.push(`预览行的实例占位节点带了 "${key}" —— 它已经不是引用，是被展开的复制节点了`);
   }
   if (!registered.has(row.id)) errors.push(`预览行没有登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
@@ -200,7 +201,8 @@ if (!rowType) {
   if (!comp) {
     errors.push("SkillRow.prefab 根节点上没有 SkillRow 组件");
   } else {
-    for (const key of ["iconNode", "nameLabel", "descLabel", "shortcutLabel", "upgradeButton"]) {
+    // #1676：文字 @property 改成 `<name>Node`（Label 在 TextLabel.prefab 里现取）
+    for (const key of ["iconNode", "nameLabelNode", "descLabelNode", "shortcutLabelNode", "upgradeButton"]) {
       if (!comp[key] || typeof comp[key].__id__ !== "number") {
         errors.push(`SkillRow.prefab 的 ${key} 引用为空 —— 打开弹窗会是一行空白，且 isComplete() 会挡下来`);
       }

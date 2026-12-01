@@ -14,6 +14,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -43,7 +44,8 @@ try {
   const trackerSource = read("assets/ui/components/hud/QuestTracker.ts");
   const viewSource = read("assets/ui/components/hud/QuestTrackerView.ts");
 
-  const objs = JSON.parse(read("assets/ui/prefabs/hud/QuestTracker.prefab"));
+  // #1676：文字是 `TextLabel.prefab` 的嵌套实例，展开成实体节点 + Label 后再断言（读的就是盘上 override）
+  const objs = flattenText(read("assets/ui/prefabs/hud/QuestTracker.prefab"));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const root = nodes[0];
   const rootIdx = objs.indexOf(root);
@@ -56,9 +58,10 @@ try {
   check("QuestTracker：根节点排第一个 cc.Node 且无父", Boolean(root) && root._parent === null);
   check("QuestTracker：Prefab.data 指向根", objs[0]?.data?.__id__ === rootIdx);
   const infos = objs.filter((o) => o.__type__ === "cc.PrefabInfo");
-  check("QuestTracker：每条 PrefabInfo.root 都指向根", infos.every((info) => info.root.__id__ === rootIdx));
+  check("QuestTracker：每条 PrefabInfo.root 都指向根", infos.filter((info) => !info.instance).every((info) => info.root.__id__ === rootIdx));
   check("QuestTracker：PrefabInfo 数 == 节点数", infos.length === nodes.length);
-  const comps = objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__));
+  // flattenText 展开出来的文字组件来自 TextLabel.prefab（CompPrefabInfo 在那边），不参与统计
+  const comps = objs.filter((o) => o && !o.__textInstanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
   check("QuestTracker：CompPrefabInfo 数 == 组件数", objs.filter((o) => o.__type__ === "cc.CompPrefabInfo").length === comps.length);
   const indegree = new Map();
   for (const o of objs) {
@@ -67,7 +70,7 @@ try {
       if (ref && typeof ref === "object" && "__id__" in ref) indegree.set(ref.__id__, (indegree.get(ref.__id__) ?? 0) + 1);
     }
   }
-  const badHosts = objs.filter((o, i) => (o?.__type__ === "cc.PrefabInfo" || o?.__type__ === "cc.CompPrefabInfo") && indegree.get(i) !== 1);
+  const badHosts = objs.filter((o, i) => (o?.__type__ === "cc.PrefabInfo" || o?.__type__ === "cc.CompPrefabInfo") && !(o.__type__ === "cc.PrefabInfo" && o.instance) && indegree.get(i) !== 1);
   check("QuestTracker：每条 Info 恰好一个宿主", badHosts.length === 0, `异常 ${badHosts.length} 条`);
   let dangling = 0;
   objs.forEach((o) => {
@@ -104,7 +107,8 @@ try {
 
   const view = compOf(root, compressUuid(metaUuid("assets/ui/components/hud/QuestTrackerView.ts.meta")));
   check("QuestTracker：视图组件在根上", Boolean(view));
-  for (const [key, type, nodeName] of [["titleLabel", "cc.Label", title], ["countLabel", "cc.Label", count], ["rule", "cc.Node", rule], ["detail", "cc.Node", detail]]) {
+  // #1676：文字 @property 改成 `xxxNode: Node`（Label 在 TextLabel.prefab 里）
+  for (const [key, type, nodeName] of [["titleLabelNode", "cc.Node", title], ["countLabelNode", "cc.Node", count], ["rule", "cc.Node", rule], ["detail", "cc.Node", detail]]) {
     const target = objs[view?.[key]?.__id__];
     check(`QuestTracker：@property ${key} 已绑且指向 ${nodeName?._name}`, Boolean(target) && target.__type__ === type && (type !== "cc.Node" || target._name === nodeName._name), key);
   }

@@ -42,8 +42,12 @@ export default class SkillListBody extends Component {
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 技能点数值（右对齐；升级成功后只改这一处） */
-  @property({ type: Label })
-  public pointsValue: Label | null = null;
+  @property({ type: Node })
+  public pointsValueNode: Node | null = null;
+  /** `pointsValue` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get pointsValue(): Label | null {
+    return this.pointsValueNode?.getComponent(Label) ?? null;
+  }
   /** 技能列表视口（Mask + ScrollView；运行时拦鼠标穿透，旧工厂 createScrollView 同款） */
   @property({ type: Node })
   public scroll: Node | null = null;

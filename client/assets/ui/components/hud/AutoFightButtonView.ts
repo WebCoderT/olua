@@ -30,8 +30,12 @@ export default class AutoFightButtonView extends Component {
   @property(Node)
   public ring: Node | null = null;
   /** 「挂机」文字 */
-  @property(Label)
-  public label: Label | null = null;
+  @property({ type: Node })
+  public labelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get label(): Label | null {
+    return this.labelNode?.getComponent(Label) ?? null;
+  }
   /** 图标槽位（矢量刀剑现画在这里） */
   @property(Node)
   public icon: Node | null = null;

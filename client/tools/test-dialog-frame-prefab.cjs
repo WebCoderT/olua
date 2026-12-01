@@ -11,6 +11,7 @@
  *
  * 用法：node client/tools/test-dialog-frame-prefab.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -70,7 +71,7 @@ try {
   };
 
   const loadPrefab = (name) => {
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab.meta`));
     return { objs, meta };
   };
@@ -81,6 +82,8 @@ try {
   const checkWiring = (name, objs) => {
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab（Info 在那边），不参与接线统计
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`${name} 节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o), "cc.Node 不该有 __prefab（那是组件专属，出现即引用错乱）");
         const info = o._prefab && objs[o._prefab.__id__];
@@ -108,6 +111,8 @@ try {
       }
     }
     for (const [idx, o] of objs.entries()) {
+      // 嵌套实例（含文字实例）的 Info 归属由 `cc.PrefabInstance` 表达，展开后节点上已没有 `_prefab`
+      if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
         check(`${name} ${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用（必须恰好 1 个）`);
       }

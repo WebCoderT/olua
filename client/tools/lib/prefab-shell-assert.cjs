@@ -108,12 +108,15 @@ function shellPreviewErrors(objs, opt = {}) {
     return label ? label._string : null;
   };
 
-  // 占位节点被「展开成复制」：`_prefab` 指向带 instance 的 Info 却长出了 `_name` / `_children` /
-  // `_components` —— 那就不再是实例了，改目标 prefab 这份不会跟着变（#1659 判据）
+  // 占位节点被「展开成复制」：`_prefab` 指向带 instance 的 Info 却长出了 `_children` / `_components`
+  // —— 那就不再是实例了，改目标 prefab 这份不会跟着变（#1659 判据）
+  //
+  // `_name` 不算判据（#1676）：文字实例需要节点名可静态读，`appendPrefabInstance` 会同时写
+  // stub 的 `_name` 字段与 override，两份同值 —— 只有**子节点 / 组件**才是「展开了」的铁证。
   for (const { id, node } of nodes) {
     const info = node._prefab && objs[node._prefab.__id__];
     if (!info || !info.instance) continue;
-    const grown = ["_name", "_children", "_components"].filter((k) => k in node);
+    const grown = ["_children", "_components"].filter((k) => k in node);
     if (grown.length) {
       errors.push(`${tag}嵌套实例的占位节点（#${id}）长出了 ${grown.join(" / ")} —— 实例被展开成复制了，重跑生成器`);
     }

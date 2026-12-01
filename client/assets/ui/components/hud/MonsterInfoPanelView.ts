@@ -23,17 +23,29 @@ export default class MonsterInfoPanelView extends Component {
   @property(GlassPanel)
   public plate: GlassPanel | null = null;
   /** 怪物名称（左对齐） */
-  @property(Label)
-  public nameLabel: Label | null = null;
+  @property({ type: Node })
+  public nameLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get nameLabel(): Label | null {
+    return this.nameLabelNode?.getComponent(Label) ?? null;
+  }
   /** 等级（`N 级`） */
-  @property(Label)
-  public levelLabel: Label | null = null;
+  @property({ type: Node })
+  public levelLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get levelLabel(): Label | null {
+    return this.levelLabelNode?.getComponent(Label) ?? null;
+  }
   /** 血条槽位（尺寸 = 条宽 × 条高，矢量条画在它下面） */
   @property(Node)
   public hpBar: Node | null = null;
   /** 血量文字（盖在条上居中） */
-  @property(Label)
-  public hpText: Label | null = null;
+  @property({ type: Node })
+  public hpTextNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get hpText(): Label | null {
+    return this.hpTextNode?.getComponent(Label) ?? null;
+  }
   /** 血条填充色（敌人 = 朱红） */
   @property(Color)
   public hpFill: Color = T.ember[2].clone();

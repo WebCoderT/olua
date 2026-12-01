@@ -48,15 +48,27 @@ export default class ConfirmDialogBody extends Component {
   /** 居中面板（矢量底板 + 四角铆钉） */
   @property({ type: Node })
   public panel: Node | null = null;
-  /** 左上角眉题 */
-  @property({ type: Label })
-  public eyebrow: Label | null = null;
-  /** 面板标题 */
-  @property({ type: Label })
-  public title: Label | null = null;
-  /** 标题下的正文（换行 + 高度自适应） */
-  @property({ type: Label })
-  public message: Label | null = null;
+  /** 左上角眉题（`TextLabel.prefab` 的实例根节点，Label 在它自己身上 —— 见下方 getter） */
+  @property({ type: Node })
+  public eyebrowNode: Node | null = null;
+  /** 面板标题（`TextLabel.prefab` 实例） */
+  @property({ type: Node })
+  public titleNode: Node | null = null;
+  /** 标题下的正文（`TextLabel.prefab` 实例，换行 + 高度自适应） */
+  @property({ type: Node })
+  public messageNode: Node | null = null;
+  /** 眉题 Label（#1676：文字统一走 `TextLabel` 实例，引用按节点给、Label 现取） */
+  public get eyebrow(): Label | null {
+    return this.eyebrowNode?.getComponent(Label) ?? null;
+  }
+  /** 面板标题 Label */
+  public get title(): Label | null {
+    return this.titleNode?.getComponent(Label) ?? null;
+  }
+  /** 正文 Label */
+  public get message(): Label | null {
+    return this.messageNode?.getComponent(Label) ?? null;
+  }
   /** 右上角关闭键（ghost「×」，与「取消」同义） */
   @property({ type: ToneButton })
   public closeButton: ToneButton | null = null;

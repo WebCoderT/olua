@@ -62,11 +62,19 @@ export default class WorldMapBody extends Component {
   @property({ type: Node })
   public hereBar: Node | null = null;
   /** 「你在 X」正文 */
-  @property({ type: Label })
-  public hereLabel: Label | null = null;
+  @property({ type: Node })
+  public hereLabelNode: Node | null = null;
+  /** `hereLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hereLabel(): Label | null {
+    return this.hereLabelNode?.getComponent(Label) ?? null;
+  }
   /** 「你在 X」右侧动作文字（步行前往 / 本图预览） */
-  @property({ type: Label })
-  public hereGo: Label | null = null;
+  @property({ type: Node })
+  public hereGoNode: Node | null = null;
+  /** `hereGo` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hereGo(): Label | null {
+    return this.hereGoNode?.getComponent(Label) ?? null;
+  }
   /** 城卡模板（inactive；金描边 + 微金底） */
   @property({ type: Node })
   public cityCardTemplate: Node | null = null;

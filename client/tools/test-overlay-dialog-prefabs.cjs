@@ -17,11 +17,14 @@
  *
  * 用法：node client/tools/test-overlay-dialog-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+/** 文字基础 prefab（#1676）：所有文字节点的实例都指向它 */
+const TEXT_LABEL_UUID = JSON.parse(read("assets/ui/prefabs/lib/TextLabel.prefab.meta")).uuid;
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -39,6 +42,24 @@ const compressUuid = (uuid) => {
     out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
   }
   return out;
+};
+
+/**
+ * 从「某个嵌套实例」的 propertyOverrides 里读一个属性值（#1676）
+ *
+ * 文字改成 `TextLabel.prefab` 实例后，`_overflow` / `_enableWrapText` / 文案这些都在
+ * override 上，Label 组件本身不在宿主 prefab 里 —— 断言必须按路径去 override 里读。
+ */
+const textOverride = (objs, node, path) => {
+  const info = node && node._prefab ? objs[node._prefab.__id__] : null;
+  const inst = info && info.instance ? objs[info.instance.__id__] : null;
+  if (!inst) return undefined;
+  const want = JSON.stringify(path);
+  for (const ref of inst.propertyOverrides ?? []) {
+    const ov = objs[ref.__id__];
+    if (ov && JSON.stringify(ov.propertyPath) === want) return ov.value;
+  }
+  return undefined;
 };
 
 try {
@@ -86,16 +107,16 @@ try {
 
   /** Body 的 @property 契约（组件 API 的一部分，测试自己登记，不从源码抽） */
   const BODY_REFS = {
-    confirm: ["mask", "panel", "eyebrow", "title", "message", "closeButton", "confirmButton", "cancelButton"],
-    death: ["mask", "panel", "eyebrow", "title", "subtitle", "reviveInPlaceButton", "reviveSafeButton"],
-    notice: ["mask", "panel", "eyebrow", "title", "listSlot", "itemTemplate", "confirmButton"],
+    confirm: ["mask", "panel", "eyebrowNode", "titleNode", "messageNode", "closeButton", "confirmButton", "cancelButton"],
+    death: ["mask", "panel", "eyebrowNode", "titleNode", "subtitleNode", "reviveInPlaceButton", "reviveSafeButton"],
+    notice: ["mask", "panel", "eyebrowNode", "titleNode", "listSlot", "itemTemplate", "confirmButton"],
   };
   const BODY_TYPES = { confirm: TYPES.confirmBody, death: TYPES.deathBody, notice: TYPES.noticeBody };
-  /** 指向 Label 组件的引用字段（其余按钮字段指向 ToneButton 组件、节点字段指向 cc.Node） */
-  const LABEL_REFS = {
-    confirm: ["eyebrow", "title", "message"],
-    death: ["eyebrow", "title", "subtitle"],
-    notice: ["eyebrow", "title"],
+  /** 指向**文字实例根节点**的引用字段（#1676：文字统一是 `TextLabel.prefab` 实例，Body 按节点引用） */
+  const TEXT_REFS = {
+    confirm: ["eyebrowNode", "titleNode", "messageNode"],
+    death: ["eyebrowNode", "titleNode", "subtitleNode"],
+    notice: ["eyebrowNode", "titleNode"],
   };
   /** Body 的按钮引用 → 契约里的节点键（两边的命名口径不同：Body 用字段名，契约用节点短名） */
   const BUTTON_REFS = {
@@ -108,7 +129,7 @@ try {
     const group = groups[key];
     if (!group) continue;
     console.log(`\n— A. ${group.name} 结构 —`);
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
     const byName = (n) => nodes.find((x) => x._name === n);
@@ -119,13 +140,19 @@ try {
     check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
     check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
     check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+    // 嵌套实例的 PrefabInfo.root 指向**实例根**（stub），不是 prefab 根 —— 只有非实例的那些才指向根
+    check(
+      "全部 PrefabInfo.root 指向根节点（嵌套实例的指向实例根）",
+      objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance).every((o) => o.root.__id__ === objs.indexOf(root)) &&
+        objs.filter((o) => o.__type__ === "cc.PrefabInfo" && o.instance).every((o) => typeof o.root.__id__ === "number"),
+    );
 
     let dangling = 0;
     for (const o of objs) {
       for (const [k, v] of Object.entries(o ?? {})) {
         if (!v || typeof v !== "object") continue;
-        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        // 数组元素可能是字符串（`cc.TargetInfo.localID` 是 fileId 字符串数组），先判类型再查 `__id__`
+        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
         else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
       }
     }
@@ -134,6 +161,8 @@ try {
     // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -148,6 +177,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -190,9 +222,10 @@ try {
       const button = byName(nodeName);
       const tone = compsOf(button).find((c) => c.__type__ === TYPES.toneButton);
       check(`按钮 ${nodeName} 是 ToneButton`, !!tone);
-      const label = tone?.label && objs[tone.label.__id__];
-      check(`按钮 ${nodeName} 的 label 已绑 Label`, !!label && label.__type__ === "cc.Label");
-      check(`按钮 ${nodeName} 的文字节点属于它`, !!label && label.node.__id__ === objs.indexOf(childrenOf(button)[0]));
+      // #1676：按钮文字是 `TextLabel.prefab` 的实例，ToneButton 按**节点**引用（label 是 getter）
+      const labelNode = tone?.labelNode && objs[tone.labelNode.__id__];
+      check(`按钮 ${nodeName} 的 labelNode 指向 TextLabel 实例`, !!labelNode && labelNode.__textInstanceOf === TEXT_LABEL_UUID);
+      check(`按钮 ${nodeName} 的文字节点属于它`, !!labelNode && objs.indexOf(labelNode) === childrenOf(button).map((n) => objs.indexOf(n))[0]);
     }
 
     // Body 组件：存在、@property 全绑、指向的类型对
@@ -202,7 +235,11 @@ try {
     check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[f]).join(","));
     // 引用缺一个就别继续按 id 取对象 —— 一处缺失报一条，不要拿异常把后面的断言全吞掉
     if (bodyComp && refsComplete) {
-      for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
+      for (const f of TEXT_REFS[key]) {
+        const node = objs[bodyComp[f].__id__];
+        // flattenText 会把文字实例展开成实体节点，并打上 __textInstanceOf 标记
+        check(`Body.${f} 指向 TextLabel 实例根节点`, !!node && node.__textInstanceOf === TEXT_LABEL_UUID);
+      }
       for (const f of Object.keys(BUTTON_REFS[key])) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton);
       check("Body.mask 指向遮罩节点", objs[bodyComp.mask.__id__] === mask);
       check("Body.panel 指向面板节点", objs[bodyComp.panel.__id__] === panel);
@@ -222,8 +259,11 @@ try {
         itemChildren.join(","),
       );
       for (const n of [group.nodes.itemTitle, group.nodes.itemMeta, group.nodes.itemBody]) {
-        const label = compsOf(byName(n)).find((c) => c.__type__ === "cc.Label");
-        check(`${n} 换行 + 高度自适应`, !!label && label._overflow === 3 && label._enableWrapText === true);
+        const node = byName(n);
+        // flattenText 已把实例展开成实体 Label（值来自 override），直接读组件即可
+        const label = compsOf(node).find((c) => c.__type__ === "cc.Label");
+        check(`${n} 是 TextLabel 实例`, node?.__textInstanceOf === TEXT_LABEL_UUID, `${node?.__textInstanceOf}`);
+        check(`${n} 换行 + 高度自适应`, label?._overflow === 3 && label?._enableWrapText === true);
       }
       check("列表槽位是面板的直属子节点", byName(group.nodes.list)?._parent?.__id__ === objs.indexOf(panel));
     }

@@ -160,7 +160,7 @@ function buildMailDialog() {
       h: ROW.flag.size,
       fill: row.read ? T.line[1] : T.gold[4],
     });
-    b.label("preview_row_title", plate, {
+    b.text("preview_row_title", plate, {
       x: ROW.title.x,
       y: ROW.title.y,
       w: ROW.title.width,
@@ -170,7 +170,7 @@ function buildMailDialog() {
       color: row.read ? T.text[2] : T.gold[5],
       hAlign: 0,
     });
-    b.label("preview_row_desc", plate, {
+    b.text("preview_row_desc", plate, {
       x: ROW.desc.x,
       y: ROW.desc.y,
       w: ROW.desc.width,
@@ -180,7 +180,7 @@ function buildMailDialog() {
       color: T.text[3],
       hAlign: 0,
     });
-    b.label("preview_row_meta_kind", plate, {
+    b.text("preview_row_meta_kind", plate, {
       x: ROW.meta.x,
       y: ROW.meta.y,
       w: ROW.meta.width,
@@ -190,7 +190,7 @@ function buildMailDialog() {
       color: T.text[4],
       hAlign: 2,
     });
-    b.label("preview_row_meta_time", plate, {
+    b.text("preview_row_meta_time", plate, {
       x: ROW.meta.x,
       y: -ROW.meta.y,
       w: ROW.meta.width,
@@ -209,7 +209,7 @@ function buildMailDialog() {
       lineWidth: 0,
       radius: T.radius.r1,
     });
-    b.label("preview_row_action_label", action, {
+    b.text("preview_row_action_label", action, {
       x: 0,
       y: 0,
       w: ROW.action.width,
@@ -227,7 +227,7 @@ function buildMailDialog() {
       lineWidth: 0,
       radius: T.radius.r1,
     });
-    b.label("preview_row_remove_label", remove, {
+    b.text("preview_row_remove_label", remove, {
       x: 0,
       y: 0,
       w: ROW.remove.width,
@@ -243,7 +243,7 @@ function buildMailDialog() {
   // 两颗键用 `TabItem`（两态底板）而不是 `ToneButton`：旧代码是 `Graphics.roundRect + fill`
   // 手拼的「整块填色 + 居中字」，`TabItem` 的 active / idle 两态正是这个画法（无亮带、无描边）；
   // `ToneButton` 会带上半亮带与 1px 边框，一换就与原稿不是同一颗键。
-  const summary = b.label("mail_summary", root, {
+  const summary = b.text("mail_summary", root, {
     x: SUMMARY.x,
     y: SUMMARY.y,
     w: SUMMARY.width,
@@ -309,7 +309,7 @@ function buildMailDialog() {
       fill: T.ember[2],
       active: demo !== null,
     });
-    const dotLabel = b.label(`mail_tab_dot_label_${key}`, dot, {
+    const dotLabel = b.text(`mail_tab_dot_label_${key}`, dot, {
       x: 0,
       y: 0,
       w: DOT.radius * 2,
@@ -318,7 +318,8 @@ function buildMailDialog() {
       fontSize: DOT.fontSize,
       color: ON_EMBER,
     });
-    return { ...item, dot, dotLabel: b.compIdOf(dotLabel, "cc.Label") };
+    // #1676：节点引用（Body 侧 label 走 getter）
+    return { ...item, dot, dotLabelNode: dotLabel };
   });
 
   // ⑤ 邮件列表（视口 + 顶对齐内容容器；行运行时挂 content）
@@ -326,7 +327,7 @@ function buildMailDialog() {
 
   b.custom(scriptType("ui/components/dialogs/MailBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    summary: { __id__: b.compIdOf(summary, "cc.Label") },
+    summaryNode: { __id__: summary },
     claimAll: { __id__: claimAll.item },
     announcement: { __id__: announcement.item },
     tabAll: { __id__: tabs[0].item },
@@ -339,11 +340,11 @@ function buildMailDialog() {
     dotReward: { __id__: tabs[2].dot },
     dotSocial: { __id__: tabs[3].dot },
     dotCombat: { __id__: tabs[4].dot },
-    dotLabelAll: { __id__: tabs[0].dotLabel },
-    dotLabelSystem: { __id__: tabs[1].dotLabel },
-    dotLabelReward: { __id__: tabs[2].dotLabel },
-    dotLabelSocial: { __id__: tabs[3].dotLabel },
-    dotLabelCombat: { __id__: tabs[4].dotLabel },
+    dotLabelAllNode: { __id__: tabs[0].dotLabelNode },
+    dotLabelSystemNode: { __id__: tabs[1].dotLabelNode },
+    dotLabelRewardNode: { __id__: tabs[2].dotLabelNode },
+    dotLabelSocialNode: { __id__: tabs[3].dotLabelNode },
+    dotLabelCombatNode: { __id__: tabs[4].dotLabelNode },
     list: { __id__: list.scroll },
     listContent: { __id__: list.content },
   });
@@ -471,7 +472,7 @@ function buildMallDialog() {
       lineWidth: 1,
       radius: T.radius.r2,
     });
-    b.label("card_name", plate, {
+    b.text("card_name", plate, {
       x: CARD.textX,
       y: CARD.nameY,
       w: CARD.textWidth,
@@ -481,7 +482,7 @@ function buildMallDialog() {
       color: T.gold[4],
       hAlign: 0,
     });
-    b.label("card_kind", plate, {
+    b.text("card_kind", plate, {
       x: CARD.textX,
       y: CARD.kindY,
       w: CARD.textWidth,
@@ -491,7 +492,7 @@ function buildMallDialog() {
       color: T.text[4],
       hAlign: 0,
     });
-    b.label("card_price", plate, {
+    b.text("card_price", plate, {
       x: CARD.priceX,
       y: CARD.buyY,
       w: 120,
@@ -523,7 +524,7 @@ function buildMallDialog() {
     fill: T.surface.scrim,
   });
   b.fillCircle("mall_balance_dot", balance, { x: BALANCE.dotX, y: 0, w: BALANCE.dot, h: BALANCE.dot, fill: T.gold[3] });
-  const bindGold = b.label("mall_bind_gold", balance, {
+  const bindGold = b.text("mall_bind_gold", balance, {
     x: BALANCE.labelX,
     y: 0,
     w: BALANCE.labelWidth,
@@ -557,7 +558,7 @@ function buildMallDialog() {
     fontSize: PAGER.fontSize,
     tone: "ghost",
   });
-  const pageIndicator = b.label("mall_page_indicator", list, {
+  const pageIndicator = b.text("mall_page_indicator", list, {
     x: 0,
     y: PAGER.y,
     w: PAGER.indicator.width,
@@ -586,7 +587,7 @@ function buildMallDialog() {
   });
 
   // ⑥ 空态提示（默认隐藏：renderPage 按当前页是否有货切）
-  const emptyTip = b.label("mall_empty_tip", root, {
+  const emptyTip = b.text("mall_empty_tip", root, {
     x: EMPTY.x,
     y: EMPTY.y,
     w: EMPTY.width,
@@ -599,15 +600,15 @@ function buildMallDialog() {
 
   b.custom(scriptType("ui/components/dialogs/MallBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    bindGold: { __id__: b.compIdOf(bindGold, "cc.Label") },
+    bindGoldNode: { __id__: bindGold },
     tabsRoot: { __id__: tabsRoot },
     list: { __id__: list },
-    emptyTip: { __id__: b.compIdOf(emptyTip, "cc.Label") },
+    emptyTipNode: { __id__: emptyTip },
     firstPageButton: { __id__: firstPage.tone },
     prevPageButton: { __id__: prevPage.tone },
     nextPageButton: { __id__: nextPage.tone },
     lastPageButton: { __id__: lastPage.tone },
-    pageIndicator: { __id__: b.compIdOf(pageIndicator, "cc.Label") },
+    pageIndicatorNode: { __id__: pageIndicator },
   });
 
   return b.finish("ui/prefabs/dialogs");

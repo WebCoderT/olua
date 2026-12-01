@@ -188,7 +188,9 @@ function contentInstanceErrors(objs, spec) {
   const seen = new Set();
   for (const item of found) {
     const stub = objs[item.id];
-    for (const key of ["_name", "_children", "_components"]) {
+    // #1676：占位节点允许带 `_name`（生成器会写一份，让静态工具能按名找到），
+    // 真正的判据是「有没有被展开成复制节点」——那会带上 `_children` / `_components`
+    for (const key of ["_children", "_components"]) {
       if (key in stub) {
         errors.push(`实例占位节点带了 "${key}" —— 它已经不是引用，是被展开的复制节点了`);
       }

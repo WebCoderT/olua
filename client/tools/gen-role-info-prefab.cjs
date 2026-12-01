@@ -16,6 +16,7 @@
 const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -418,6 +419,8 @@ class PrefabBuilder {
       persistent: false,
       __editorExtras__: {},
     };
+    // #1676：裸 `cc.Label` 节点就地换成 `TextLabel.prefab` 实例（值逐项搬进 override）
+    convertTextNodes(this.objs, { label: this.name });
     const objs = this.objs;
     const errs = [];
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;

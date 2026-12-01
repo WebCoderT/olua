@@ -129,7 +129,7 @@ function buildQuestDialog() {
         fill: T.surface[3],
         radius: 2,
       });
-      b.label(`preview_quest_row_${index}_badge_text`, preview, {
+      b.text(`preview_quest_row_${index}_badge_text`, preview, {
         x: ROW.action.x,
         y: cy,
         w: 46,
@@ -281,7 +281,7 @@ function buildQuestDetailDialog() {
     const cardTop = cardHeight / 2;
     const left = -CARD.width / 2 + CARD.paddingX;
     const headY = cardTop - CARD.padTop - CARD.nameHeight / 2;
-    b.label("card_name", node, {
+    b.text("card_name", node, {
       x: left + CARD.nameWidth / 2,
       y: headY,
       w: CARD.nameWidth,
@@ -301,7 +301,7 @@ function buildQuestDetailDialog() {
       fill: card.ready ? JADE_FILL : T.surface[3],
       radius: 2,
     });
-    b.label("card_badge_text", node, {
+    b.text("card_badge_text", node, {
       x: left + CARD.nameWidth + 10 + badgeWidth / 2,
       y: headY,
       w: badgeWidth,
@@ -321,7 +321,7 @@ function buildQuestDetailDialog() {
     });
     const textWidth = CARD.width - CARD.paddingX * 2;
     const descY = headY - CARD.nameHeight / 2 - CARD.descGapTop - descHeight / 2;
-    b.label("card_desc", node, {
+    b.text("card_desc", node, {
       x: left + textWidth / 2,
       y: descY,
       w: textWidth,
@@ -335,7 +335,7 @@ function buildQuestDetailDialog() {
     });
     // 目标行：左侧「目标」+ 值 + 中间进度条 + 右侧进度数
     const objY = descY - descHeight / 2 - CARD.descGapBottom - CARD.objHeight / 2;
-    b.label("card_obj_label", node, {
+    b.text("card_obj_label", node, {
       x: left + 18,
       y: objY,
       w: 36,
@@ -346,7 +346,7 @@ function buildQuestDetailDialog() {
       hAlign: 0,
     });
     const objValueWidth = card.obj.length * CARD.descFontSize + 8;
-    b.label("card_obj_value", node, {
+    b.text("card_obj_value", node, {
       x: left + 40 + objValueWidth / 2,
       y: objY,
       w: objValueWidth,
@@ -367,7 +367,7 @@ function buildQuestDetailDialog() {
       fill: card.ready ? JADE : T.gold[3],
       radius: CARD.barHeight / 2,
     });
-    b.label("card_obj_num", node, {
+    b.text("card_obj_num", node, {
       x: CARD.width / 2 - CARD.paddingX - 18,
       y: objY,
       w: 40,
@@ -392,7 +392,7 @@ function buildQuestDetailDialog() {
         lineWidth: 1,
         radius: 2,
       });
-      b.label(`card_chip_text_${chipIndex}`, node, {
+      b.text(`card_chip_text_${chipIndex}`, node, {
         x: chipX + chipWidth / 2,
         y: chipY,
         w: chipWidth,
@@ -407,7 +407,7 @@ function buildQuestDetailDialog() {
     const dividerY = cardTop - cardHeight + CARD.padBottom + CARD.goHeight + CARD.goGapTop + 0.5;
     b.fillRect("card_divider", node, { x: 0, y: dividerY, w: CARD.width - CARD.paddingX * 2, h: 1, fill: T.line[1] });
     const goY = dividerY - CARD.goGapTop - CARD.goHeight / 2;
-    b.label("card_go", node, {
+    b.text("card_go", node, {
       x: left + (textWidth - CARD.goButtonWidth - 10) / 2,
       y: goY,
       w: textWidth - CARD.goButtonWidth - 10,

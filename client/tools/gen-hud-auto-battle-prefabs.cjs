@@ -65,7 +65,7 @@ function buildAutoFightButton() {
   const icon = b.group("AutoFightIcon", root, { x: AUTO.icon.x, y: AUTO.icon.y, w: AUTO.icon.size, h: AUTO.icon.size });
   b.graphics(icon);
   // 「挂机」文字
-  const label = b.label("Label", root, {
+  const label = b.text("Label", root, {
     x: AUTO.label.x,
     y: AUTO.label.y,
     w: AUTO.label.w,
@@ -74,15 +74,14 @@ function buildAutoFightButton() {
     fontSize: AUTO.label.fontSize,
     color: T.text[2],
     overflow: 1,
+    // 字距（稿 `.auto` 的 letter-spacing: 1）—— 实例化后组件不在宿主 prefab 里，走 text() 选项
+    spacingX: AUTO.label.spacingX,
   });
-  const labelComp = b.compIdOf(label, "cc.Label");
-  // 字距（稿 `.auto` 的 letter-spacing: 1）—— builder 的缺省是 0，这里单独写
-  b.objs[labelComp]._spacingX = AUTO.label.spacingX;
 
   b.custom(scriptType("ui/components/hud/AutoFightButtonView.ts.meta"), root, {
     plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
     ring: { __id__: ring },
-    label: { __id__: labelComp },
+    labelNode: { __id__: label },
     icon: { __id__: icon },
     onBorder: AUTO.onBorder,
     onColor: T.gold[5],
@@ -124,7 +123,7 @@ function buildAutoBattleTip() {
     fill: T.gold[3],
   });
   // 文字（运行时由控制器按状态覆盖，prefab 里放示意文案）
-  const label = b.label("Label", root, {
+  const label = b.text("Label", root, {
     x: TIP.label.x,
     y: TIP.label.y,
     w: TIP.label.w,
@@ -139,7 +138,7 @@ function buildAutoBattleTip() {
     plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
     dotGlow: { __id__: b.compIdOf(glow, scriptType("ui/components/common/FillCircle.ts.meta")) },
     dot: { __id__: b.compIdOf(dot, scriptType("ui/components/common/FillCircle.ts.meta")) },
-    label: { __id__: b.compIdOf(label, "cc.Label") },
+    labelNode: { __id__: label },
   });
 
   return b.finish("ui/prefabs/hud");

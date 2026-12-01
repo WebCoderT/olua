@@ -148,7 +148,7 @@ function buildPartyDialog() {
   });
 
   // ④ 顶部小结（实体 Label：文案运行时写）
-  const summary = b.label("party_summary", root, {
+  const summary = b.text("party_summary", root, {
     x: SUMMARY.x,
     y: SUMMARY.y,
     w: SUMMARY.width,
@@ -197,7 +197,7 @@ function buildPartyDialog() {
     editorPreview: { __id__: preview },
     tabMembers: { __id__: tabMembers.item },
     tabInvite: { __id__: tabInvite.item },
-    summary: { __id__: b.compIdOf(summary, "cc.Label") },
+    summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },
     footInvite: { __id__: footInvite.tone },
@@ -267,7 +267,7 @@ function buildAnnouncementBoard() {
     if (item.unread) {
       b.fillCircle("item_dot", node, { x: 118, y: 22, w: 8, h: 8, fill: T.ember[3] });
     }
-    b.label("item_title", node, {
+    b.text("item_title", node, {
       x: 4,
       y: 14,
       w: 244,
@@ -279,7 +279,7 @@ function buildAnnouncementBoard() {
       lineHeight: 18,
       wrap: true,
     });
-    b.label("item_meta", node, { x: 4, y: -22, w: 244, h: 16, text: item.meta, fontSize: 10, color: T.text[4], hAlign: 0 });
+    b.text("item_meta", node, { x: 4, y: -22, w: 244, h: 16, text: item.meta, fontSize: 10, color: T.text[4], hAlign: 0 });
   });
 
   // ③ 右栏外框（GlassPanel：先填边框色、再内缩 1px 填底）
@@ -294,7 +294,7 @@ function buildAnnouncementBoard() {
   });
 
   // ④ 标题 / 元信息 / 分隔线（分隔线是 FillRect：1px 描边实机不渲染）
-  const title = b.label("announcement_detail_title", root, {
+  const title = b.text("announcement_detail_title", root, {
     x: DETAIL.title.x,
     y: DETAIL.title.y,
     w: DETAIL.title.width,
@@ -303,7 +303,7 @@ function buildAnnouncementBoard() {
     fontSize: 16,
     color: T.gold[5],
   });
-  const meta = b.label("announcement_detail_meta", root, {
+  const meta = b.text("announcement_detail_meta", root, {
     x: DETAIL.meta.x,
     y: DETAIL.meta.y,
     w: DETAIL.meta.width,
@@ -341,8 +341,8 @@ function buildAnnouncementBoard() {
     editorPreview: { __id__: preview },
     list: { __id__: listScroll },
     listContent: { __id__: listContent },
-    detailTitle: { __id__: b.compIdOf(title, "cc.Label") },
-    detailMeta: { __id__: b.compIdOf(meta, "cc.Label") },
+    detailTitleNode: { __id__: title },
+    detailMetaNode: { __id__: meta },
     bodyScroll: { __id__: bodyScroll },
     bodyContent: { __id__: bodyContent },
   });

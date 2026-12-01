@@ -13,6 +13,7 @@
  *
  * 用法：node client/tools/test-hud-auto-battle-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -39,7 +40,7 @@ const compressUuid = (uuid) => {
 const metaUuid = (rel) => JSON.parse(read(rel)).uuid;
 
 const loadPrefab = (file) => {
-  const objs = JSON.parse(read(`assets/ui/prefabs/hud/${file}.prefab`));
+  const objs = flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
@@ -60,9 +61,9 @@ const checkStructure = (name, file, scriptRel) => {
   check(`${name}：根节点排第一个 cc.Node`, Boolean(root) && root._parent === null);
   check(`${name}：Prefab.data 指向根`, p.objs[0]?.data?.__id__ === rootIdx, `data=${p.objs[0]?.data?.__id__} root=${rootIdx}`);
   const infos = p.objs.filter((o) => o.__type__ === "cc.PrefabInfo");
-  check(`${name}：每条 PrefabInfo.root 都指向根`, infos.every((info) => info.root.__id__ === rootIdx));
+  check(`${name}：每条 PrefabInfo.root 都指向根`, infos.filter((info) => !info.instance).every((info) => info.root.__id__ === rootIdx));
   check(`${name}：PrefabInfo 数 == 节点数`, infos.length === p.nodes.length, `${infos.length} vs ${p.nodes.length}`);
-  const comps = p.objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__));
+  const comps = p.objs.filter((o) => o && !o.__textInstanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
   const cinfos = p.objs.filter((o) => o.__type__ === "cc.CompPrefabInfo");
   check(`${name}：CompPrefabInfo 数 == 组件数`, cinfos.length === comps.length, `${cinfos.length} vs ${comps.length}`);
   // 宿主唯一：每条 Info 只被一个对象引用
@@ -73,7 +74,7 @@ const checkStructure = (name, file, scriptRel) => {
       if (ref && typeof ref === "object" && "__id__" in ref) indegree.set(ref.__id__, (indegree.get(ref.__id__) ?? 0) + 1);
     }
   }
-  const badHosts = p.objs.filter((o, i) => (o?.__type__ === "cc.PrefabInfo" || o?.__type__ === "cc.CompPrefabInfo") && indegree.get(i) !== 1);
+  const badHosts = p.objs.filter((o, i) => (o?.__type__ === "cc.PrefabInfo" || o?.__type__ === "cc.CompPrefabInfo") && !(o.__type__ === "cc.PrefabInfo" && o.instance) && indegree.get(i) !== 1);
   check(`${name}：每条 Info 恰好一个宿主`, badHosts.length === 0, `异常 ${badHosts.length} 条`);
   // dangling
   let dangling = 0;
@@ -132,7 +133,7 @@ try {
   viewProp("plate", glassType);
   viewProp("ring", "cc.Node");
   viewProp("icon", "cc.Node");
-  viewProp("label", "cc.Label");
+  viewProp("labelNode", "cc.Node");
 
   //#endregion
 
@@ -160,7 +161,7 @@ try {
   tipProp("plate", glassType);
   tipProp("dotGlow", circleType);
   tipProp("dot", circleType);
-  tipProp("label", "cc.Label");
+  tipProp("labelNode", "cc.Node");
 
   //#endregion
 

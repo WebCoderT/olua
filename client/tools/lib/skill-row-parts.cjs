@@ -81,7 +81,7 @@ function addSkillRow(b, parentId, opt = {}) {
   });
 
   // 名称（左对齐，宽度让出快捷键那一列）+ 说明（换行）+ 快捷键（右对齐）
-  const name = b.label("skill_name", root, {
+  const name = b.text("skill_name", root, {
     x: descLeft + R.desc.width / 2,
     y: nameCenterY,
     w: R.desc.width - R.shortcut.width,
@@ -91,7 +91,7 @@ function addSkillRow(b, parentId, opt = {}) {
     color: T.text[1],
     hAlign: 0,
   });
-  const desc = b.label("skill_desc", root, {
+  const desc = b.text("skill_desc", root, {
     x: descLeft + R.desc.width / 2,
     y: descCenterY,
     w: R.desc.width,
@@ -103,7 +103,7 @@ function addSkillRow(b, parentId, opt = {}) {
     hAlign: 0,
     wrap: true,
   });
-  const shortcut = b.label("skill_shortcut", root, {
+  const shortcut = b.text("skill_shortcut", root, {
     x: descLeft + R.desc.width - R.shortcut.width / 2,
     y: nameCenterY,
     w: R.shortcut.width,
@@ -127,9 +127,10 @@ function addSkillRow(b, parentId, opt = {}) {
 
   const component = b.custom(scriptType("ui/components/dialogs/SkillRow.ts.meta"), root, {
     iconNode: { __id__: icon },
-    nameLabel: { __id__: b.compIdOf(name, "cc.Label") },
-    descLabel: { __id__: b.compIdOf(desc, "cc.Label") },
-    shortcutLabel: { __id__: b.compIdOf(shortcut, "cc.Label") },
+    // #1676：文字是 TextLabel 实例，@property 按**节点**引用（Label 组件在目标 prefab 里）
+    nameLabelNode: { __id__: name },
+    descLabelNode: { __id__: desc },
+    shortcutLabelNode: { __id__: shortcut },
     upgradeButton: { __id__: upgrade.tone },
   });
 

@@ -60,14 +60,26 @@ export default class TitleUpgradeBody extends Component {
   @property({ type: Node })
   public showlineCheck: Node | null = null;
   /** 提示行文本 */
-  @property({ type: Label })
-  public showlineText: Label | null = null;
+  @property({ type: Node })
+  public showlineTextNode: Node | null = null;
+  /** `showlineText` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get showlineText(): Label | null {
+    return this.showlineTextNode?.getComponent(Label) ?? null;
+  }
   /** 消耗行的数值（下一阶价格） */
-  @property({ type: Label })
-  public costValue: Label | null = null;
+  @property({ type: Node })
+  public costValueNode: Node | null = null;
+  /** `costValue` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get costValue(): Label | null {
+    return this.costValueNode?.getComponent(Label) ?? null;
+  }
   /** 余额行的数值（绑定元宝） */
-  @property({ type: Label })
-  public balanceValue: Label | null = null;
+  @property({ type: Node })
+  public balanceValueNode: Node | null = null;
+  /** `balanceValue` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get balanceValue(): Label | null {
+    return this.balanceValueNode?.getComponent(Label) ?? null;
+  }
   /** 升级按钮 */
   @property({ type: ToneButton })
   public upgradeButton: ToneButton | null = null;

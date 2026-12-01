@@ -1,4 +1,4 @@
-import { _decorator, Component, Label, Sprite } from "cc";
+import { _decorator, Component, Label, Node, Sprite } from "cc";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
@@ -19,14 +19,26 @@ export default class ShortcutKeySlotView extends Component {
   @property(Sprite)
   public icon: Sprite | null = null;
   /** 空槽占位字（未绑技能时显示，绑上后隐藏） */
-  @property(Label)
-  public emptyLabel: Label | null = null;
+  @property({ type: Node })
+  public emptyLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get emptyLabel(): Label | null {
+    return this.emptyLabelNode?.getComponent(Label) ?? null;
+  }
   /** 按键名（1~5） */
-  @property(Label)
-  public keyLabel: Label | null = null;
+  @property({ type: Node })
+  public keyLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get keyLabel(): Label | null {
+    return this.keyLabelNode?.getComponent(Label) ?? null;
+  }
   /** 冷却倒计时（最多两位小数） */
-  @property(Label)
-  public cooldownLabel: Label | null = null;
+  @property({ type: Node })
+  public cooldownLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get cooldownLabel(): Label | null {
+    return this.cooldownLabelNode?.getComponent(Label) ?? null;
+  }
 
   /** 缺件判据：任一零件没绑就退回旧路径（不许半残 prefab 打开后缺件） */
   public isComplete(): boolean {

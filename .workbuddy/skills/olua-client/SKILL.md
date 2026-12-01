@@ -489,6 +489,18 @@ close() {
 - **选中 / 未选中两态的按钮用 `TabItem`**（#1586 举报的类别按钮）：`activeFill / activeText / idleFill /
   idleText / idleBorder / radius / fontSize` 全部序列化，运行时 `setActive(bool)`。它自带 `onTap`
   （同 `ToneButton.onTap`）。守点要断言**两态配色确实不同**（抄成同一份 = 选中态没有视觉反馈）。
+- **UI 文字只有一个来源：`ui/prefabs/lib/TextLabel.prefab` 的嵌套实例**（#1676）。本体把 `_font`
+  烘成 `resources/font/global.ttf`（换字体只覆盖那一个 ttf），文案 / 字号 / 行高 / 颜色 / 对齐 /
+  尺寸 / 位置全走 `propertyOverrides`。**不许再有裸 `cc.Label` 节点**：有生成器的用
+  `b.text(parent, name, opts)`（自建 builder 的老生成器调 `lib/prefab-builder.cjs` 的
+  `appendTextInstance`，或在 `finish()` 里调 `convertTextNodes`），手建 prefab 跑
+  `client/tools/migrate-text-instances.cjs`（逐字段比对，值不一致就不落盘）。
+  配套的 `@property` 一律写 `xxxNode: Node` + `get xxx(): Label` —— 嵌套实例里的组件**引用不到**，
+  能存的只有节点。守点 `tools/audit-text-label.cjs`：裸 `cc.Label`、实例缺 `_string` / `_fontSize`
+  override、本体 `_font` 不指向 global.ttf 全红；唯一豁免是 `DialogFrame` 的 `Title` / `Eyebrow`
+  （25 份弹窗在 `editor_preview` 里靠 `Title|cc.Label` 的 `_string` override 写标题，两层 `localID` 未验证）。
+  单测读文字一律走 `lib/prefab-text-assert.cjs` 的 `flattenText()`（做运行时那件事：把实例展开成
+  实体节点 + Label，读的就是盘上 override），**别在单测里手写过滤规则**。
 - 按钮一律用 `ToneButton` 组件 + `button.onTap(handler, target)`：`onTap` 里显式
   `blockClickThrough`（幂等）再听 `TOUCH_END`。**别直接写 `x.node.on(TOUCH_END)`** ——
   静态审计 `audit-ui-click-through` 看不到 prefab 节点上的登记，会判成「会穿透」。

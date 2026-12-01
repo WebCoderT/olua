@@ -32,11 +32,19 @@ export default class RoleExpBarView extends Component {
   @property(Node)
   public bar: Node | null = null;
   /** 等级文字（`42 级`） */
-  @property(Label)
-  public levelLabel: Label | null = null;
+  @property({ type: Node })
+  public levelLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get levelLabel(): Label | null {
+    return this.levelLabelNode?.getComponent(Label) ?? null;
+  }
   /** 百分比文字（`63%`） */
-  @property(Label)
-  public percentLabel: Label | null = null;
+  @property({ type: Node })
+  public percentLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get percentLabel(): Label | null {
+    return this.percentLabelNode?.getComponent(Label) ?? null;
+  }
   /** 填充色（经验 = 金） */
   @property(Color)
   public fillColor: Color = T.gold[3].clone();

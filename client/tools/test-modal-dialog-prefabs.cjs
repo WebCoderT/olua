@@ -19,6 +19,7 @@
  *
  * 用法：node client/tools/test-modal-dialog-prefabs.cjs
  */
+const { flattenText, textLabelUuid } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -229,7 +230,7 @@ try {
   for (const key of ["zone", "channel", "report"]) {
     const group = contracts[key];
     console.log(`\n— A. ${group.name} 结构 —`);
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
     prefabs[key] = { objs, meta, nodes: nodesOf[key] };
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
@@ -241,19 +242,27 @@ try {
       const ut = compOf(node, "cc.UITransform");
       return ut ? { width: ut._contentSize.width, height: ut._contentSize.height } : null;
     };
+    /** 文字节点上的 `cc.Label`（#1676：展开后的实例，组件挂在节点上） */
+    const labelOf = (node) => compOf(node, "cc.Label");
+    /** 该字段是不是一枚 `TextLabel` 实例（契约里的文字引用全走它） */
+    const isTextRef = (ref) => {
+      const target = ref ? objs[ref.__id__] : null;
+      return !!target && target.__type__ === "cc.Node" && target.__textInstanceOf === textLabelUuid() && !!labelOf(target);
+    };
     const root = byName(group.name);
 
     // —— 三条硬规则 ——
     check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
     check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
     check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance).every((o) => o.root.__id__ === objs.indexOf(root)));
 
     let dangling = 0;
     for (const o of objs) {
       for (const v of Object.values(o ?? {})) {
         if (!v || typeof v !== "object") continue;
-        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        // 注意：`cc.TargetInfo.localID` 是 fileId 字符串数组，元素不是对象（直接 `in` 会抛）
+        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
         else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
       }
     }
@@ -261,6 +270,8 @@ try {
 
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -275,6 +286,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -361,8 +375,8 @@ try {
     check("取消按钮是 ToneButton", !!closeTone);
     check("取消按钮位置 = configs", closeNode?._lpos.x === closeCfg.x && closeNode?._lpos.y === closeCfg.y, `${closeNode?._lpos.x},${closeNode?._lpos.y}`);
     check("取消按钮尺寸 = uiSize.middleButtonSize", sizeOf(closeNode)?.width === middleButton.width && sizeOf(closeNode)?.height === middleButton.height, `${sizeOf(closeNode)?.width}×${sizeOf(closeNode)?.height}`);
-    const closeLabel = closeTone?.label && objs[closeTone.label.__id__];
-    check("取消按钮 label 已绑 Label", !!closeLabel && closeLabel.__type__ === "cc.Label");
+    const closeLabel = closeTone?.labelNode && objs[closeTone.labelNode.__id__];
+    check("取消按钮 labelNode 已绑（TextLabel 实例，带 Label）", !!closeLabel && closeLabel.__type__ === "cc.Node" && !!labelOf(closeLabel), `实际 ${closeLabel?.__type__}`);
 
     // —— 举报：类别按钮 / 输入框槽位 / 提交 ——
     if (key === "report") {
@@ -389,9 +403,9 @@ try {
           !!item && !!item.activeFill && !!item.idleFill && JSON.stringify(item.activeFill) !== JSON.stringify(item.idleFill),
         );
         check(`类别[${index}] 选中态字色与未选中不同`, !!item && JSON.stringify(item.activeText) !== JSON.stringify(item.idleText));
-        const label = item?.label && objs[item.label.__id__];
-        check(`类别[${index}] label 已绑 Label`, !!label && label.__type__ === "cc.Label");
-        check(`类别[${index}] 文案节点属于它`, !!label && label.node.__id__ === objs.indexOf(childrenOf(node)[0]));
+        const label = item?.labelNode && objs[item.labelNode.__id__];
+        check(`类别[${index}] labelNode 已绑（TextLabel 实例，带 Label）`, !!label && label.__type__ === "cc.Node" && !!labelOf(label));
+        check(`类别[${index}] 文案节点属于它`, !!label && label._parent.__id__ === objs.indexOf(node));
       });
 
       const slot = byName(nodesOf.report.reasonSlot);
@@ -415,7 +429,10 @@ try {
       const target = objs[ref.__id__];
       return !!target && target.__type__ === expectType;
     };
-    for (const field of group.labelRefs) check(`Body.${field} 指向 Label`, refOk(field, "cc.Label"), `实际 ${body?.[field] ? objs[body[field].__id__]?.__type__ : "缺失"}`);
+    for (const field of group.labelRefs) {
+      const nodeField = `${field}Node`;
+      check(`Body.${nodeField} 指向 TextLabel 实例`, isTextRef(body?.[nodeField]), `实际 ${body?.[nodeField] ? objs[body[nodeField].__id__]?.__type__ : "缺失"}`);
+    }
     for (const field of group.nodeRefs) check(`Body.${field} 指向 Node`, refOk(field, "cc.Node"));
     for (const field of group.buttonRefs) check(`Body.${field} 指向 ToneButton`, refOk(field, TYPES.toneButton), `实际 ${body?.[field] ? objs[body[field].__id__]?.__type__ : "缺失"}`);
     if (key === "report") {

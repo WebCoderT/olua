@@ -42,14 +42,26 @@ export default class DeathDialogBody extends Component {
   @property({ type: Node })
   public panel: Node | null = null;
   /** 左上角眉题 */
-  @property({ type: Label })
-  public eyebrow: Label | null = null;
+  @property({ type: Node })
+  public eyebrowNode: Node | null = null;
+  /** `eyebrow` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get eyebrow(): Label | null {
+    return this.eyebrowNode?.getComponent(Label) ?? null;
+  }
   /** 「您已死亡」 */
-  @property({ type: Label })
-  public title: Label | null = null;
+  @property({ type: Node })
+  public titleNode: Node | null = null;
+  /** `title` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get title(): Label | null {
+    return this.titleNode?.getComponent(Label) ?? null;
+  }
   /** 标题下的一句说明（复活代价与去处） */
-  @property({ type: Label })
-  public subtitle: Label | null = null;
+  @property({ type: Node })
+  public subtitleNode: Node | null = null;
+  /** `subtitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get subtitle(): Label | null {
+    return this.subtitleNode?.getComponent(Label) ?? null;
+  }
   /** 原地复活（主行动档） */
   @property({ type: ToneButton })
   public reviveInPlaceButton: ToneButton | null = null;

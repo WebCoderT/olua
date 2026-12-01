@@ -39,11 +39,19 @@ export default class AnnouncementBoardBody extends Component {
   @property({ type: Node })
   public listContent: Node | null = null;
   /** 右栏标题（单行，放不下缩字号） */
-  @property({ type: Label })
-  public detailTitle: Label | null = null;
+  @property({ type: Node })
+  public detailTitleNode: Node | null = null;
+  /** `detailTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get detailTitle(): Label | null {
+    return this.detailTitleNode?.getComponent(Label) ?? null;
+  }
   /** 右栏「级别 · 时间窗」（没选中时兼作空态 / 失败提示） */
-  @property({ type: Label })
-  public detailMeta: Label | null = null;
+  @property({ type: Node })
+  public detailMetaNode: Node | null = null;
+  /** `detailMeta` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get detailMeta(): Label | null {
+    return this.detailMetaNode?.getComponent(Label) ?? null;
+  }
   /** 右栏正文视口（Mask + ScrollView） */
   @property({ type: Node })
   public bodyScroll: Node | null = null;

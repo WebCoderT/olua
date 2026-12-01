@@ -18,6 +18,7 @@
  *
  * 用法：node client/tools/test-mail-mall-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
@@ -75,7 +76,7 @@ const contractOf = (source, name) => {
   return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
 };
 const loadPrefab = (name) => {
-  const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+  const objs = flattenText(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
@@ -204,6 +205,8 @@ try {
 
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -218,6 +221,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -253,10 +259,17 @@ try {
       if (target.__type__ === "cc.Node") return target._name;
       return target.node ? objs[target.node.__id__]?._name : "";
     };
+    // #1676：文字类 @property 改成 `<name>Node: Node`（Label 在 TextLabel.prefab 里），
+    // 契约键仍是逻辑名 —— 取字段时先试 `<name>Node`，没有再退回原名
+    const fieldOf = (f) => (body && `${f}Node` in body ? `${f}Node` : f);
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
-      check(`${label}.${field} 指向 ${nodeName}`, nodeNameOf(body[field]) === nodeName, `实际是 ${nodeNameOf(body[field])}`);
+      const got = nodeNameOf(body[fieldOf(field)]);
+      check(`${label}.${field} 指向 ${nodeName}`, got === nodeName, `实际是 ${got}`);
     }
-    const declared = [...read(`assets/ui/components/dialogs/${label}.ts`).matchAll(/public (\w+): (?:Node|Label|TabItem|ToneButton) \| null = null;/g)].map((m) => m[1]);
+    // #1676：文字字段改名成 `<name>Node`（Label 走 getter），契约里仍是节点名 —— 比对时去后缀
+    const declared = [...read(`assets/ui/components/dialogs/${label}.ts`).matchAll(/public (\w+): (?:Node|Label|TabItem|ToneButton) \| null = null;/g)]
+      .map((m) => m[1].replace(/Node$/, ""))
+      .filter((f, i, arr) => arr.indexOf(f) === i);
     check(
       `${label} 的 @property 数量 = 契约键数（别漏登记）`,
       declared.length === Object.keys(contract.nodes).length,

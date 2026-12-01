@@ -35,8 +35,12 @@ export default class FashionBody extends Component {
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 顶部「当前穿戴」行（文案随穿脱变） */
-  @property({ type: Label })
-  public currentLabel: Label | null = null;
+  @property({ type: Node })
+  public currentLabelNode: Node | null = null;
+  /** `currentLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get currentLabel(): Label | null {
+    return this.currentLabelNode?.getComponent(Label) ?? null;
+  }
   /** 卡片滚动视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;

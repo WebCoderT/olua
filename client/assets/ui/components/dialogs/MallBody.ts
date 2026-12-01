@@ -40,8 +40,12 @@ export default class MallBody extends Component {
   public editorPreview: Node | null = null;
 
   /** 绑定元宝数字（购买成功后原地刷新） */
-  @property({ type: Label })
-  public bindGold: Label | null = null;
+  @property({ type: Node })
+  public bindGoldNode: Node | null = null;
+  /** `bindGold` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get bindGold(): Label | null {
+    return this.bindGoldNode?.getComponent(Label) ?? null;
+  }
 
   /** 分类页签容器（页签运行时建到这里；位置取 `mallDialogLayout.tabs.position`） */
   @property({ type: Node })
@@ -50,8 +54,12 @@ export default class MallBody extends Component {
   @property({ type: Node })
   public list: Node | null = null;
   /** 空态提示（当前分类没有上架商品 / 还没建分类时显示） */
-  @property({ type: Label })
-  public emptyTip: Label | null = null;
+  @property({ type: Node })
+  public emptyTipNode: Node | null = null;
+  /** `emptyTip` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get emptyTip(): Label | null {
+    return this.emptyTipNode?.getComponent(Label) ?? null;
+  }
 
   //#region 分页五件
 
@@ -63,8 +71,12 @@ export default class MallBody extends Component {
   public nextPageButton: ToneButton | null = null;
   @property({ type: ToneButton })
   public lastPageButton: ToneButton | null = null;
-  @property({ type: Label })
-  public pageIndicator: Label | null = null;
+  @property({ type: Node })
+  public pageIndicatorNode: Node | null = null;
+  /** `pageIndicator` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get pageIndicator(): Label | null {
+    return this.pageIndicatorNode?.getComponent(Label) ?? null;
+  }
 
   //#endregion
 

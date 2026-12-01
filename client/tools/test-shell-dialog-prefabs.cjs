@@ -19,6 +19,7 @@
  *
  * 用法：node client/tools/test-shell-dialog-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
@@ -144,18 +145,24 @@ try {
     hoverTip: contractOf(economyConfig, "hoverTipDialogPrefab"),
   };
 
+  /**
+   * 文字类 @property（#1676：改成 `<name>Node: Node`，Label 在 `TextLabel.prefab` 里现取）。
+   * 名单按**逻辑名**写，取字段时统一加 Node 后缀。
+   */
+  const TEXT_FIELDS = {
+    settings: ["selectName", "selectDesc", "logoutName", "logoutDesc"],
+    teleport: [],
+    hoverTip: ["title", "rowTemplate", "descriptionTemplate"],
+  };
+  const bodyFieldOf = (key, f) => (TEXT_FIELDS[key].includes(f) ? `${f}Node` : f);
   const BODY_REFS = {
     settings: ["editorPreview", "selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
     teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
     hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
   };
   const BODY_TYPES = { settings: TYPES.settingsBody, teleport: TYPES.teleportBody, hoverTip: TYPES.hoverTipBody };
-  /** 指向 Label 组件的字段；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
-  const LABEL_REFS = {
-    settings: ["selectName", "selectDesc", "logoutName", "logoutDesc"],
-    teleport: [],
-    hoverTip: ["title", "rowTemplate", "descriptionTemplate"],
-  };
+  /** 指向文字的字段（节点 + Label）；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
+  const LABEL_REFS = TEXT_FIELDS;
   const NODE_REFS = {
     settings: ["editorPreview"],
     teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
@@ -167,7 +174,7 @@ try {
   for (const key of ["settings", "teleport", "hoverTip"]) {
     const group = contracts[key];
     console.log(`\n— A. ${group.name} 结构 —`);
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
     const byName = (n) => nodes.find((x) => x._name === n);
@@ -201,6 +208,8 @@ try {
     // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -215,6 +224,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -288,9 +300,9 @@ try {
         check(`${rowKey} 按钮是 ToneButton`, !!tone);
         check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, tone?.tone === (rowKey === "select" ? "gold" : "danger"), `${tone?.tone}`);
         check(`${rowKey} 按钮几何 = configs.rows`, buttonNode?._lpos.x === settings.buttonX && sizeOf(buttonNode)?.width === settings.buttonWidth && sizeOf(buttonNode)?.height === settings.buttonHeight, `${buttonNode?._lpos.x} ${sizeOf(buttonNode)?.width}×${sizeOf(buttonNode)?.height}`);
-        const label = tone?.label && objs[tone.label.__id__];
-        check(`${rowKey} 按钮 label 已绑 Label`, !!label && label.__type__ === "cc.Label");
-        check(`${rowKey} 按钮文字节点属于它`, !!label && label.node.__id__ === objs.indexOf(childrenOf(buttonNode)[0]));
+        const label = tone?.labelNode && objs[tone.labelNode.__id__];
+        check(`${rowKey} 按钮 labelNode 已绑（TextLabel 实例，带 Label）`, !!label && label.__type__ === "cc.Node" && !!compOf(label, "cc.Label"));
+        check(`${rowKey} 按钮文字节点属于它`, !!label && label._parent.__id__ === objs.indexOf(buttonNode));
       }
     }
 
@@ -375,14 +387,17 @@ try {
     // Body 组件：存在、@property 全绑、指向的类型对
     const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);
     check(`${group.name} 有 Body 组件`, !!bodyComp);
-    const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
-    check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[f]).join(","));
+    const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => bodyComp[bodyFieldOf(key, f)] && typeof bodyComp[bodyFieldOf(key, f)].__id__ === "number");
+    check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[bodyFieldOf(key, f)]).join(","));
     // 引用缺一个就别继续按 id 取对象 —— 一处缺失报一条，不要拿异常把后面的断言全吞掉
     if (bodyComp && refsComplete) {
-      for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
-      for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
-      for (const f of BUTTON_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton);
-      for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Sprite");
+      for (const f of LABEL_REFS[key]) {
+        const target = objs[bodyComp[bodyFieldOf(key, f)].__id__];
+        check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
+      }
+      for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Node");
+      for (const f of BUTTON_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === TYPES.toneButton);
+      for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Sprite");
     }
 
     // 场景绑定：uuid == meta

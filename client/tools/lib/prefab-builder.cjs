@@ -89,7 +89,9 @@ function appendPrefabInstance(b, parentId, opt) {
   const rootIdx = b.objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
   if (rootIdx < 1) throw new Error(`${b.name}: 挂嵌套实例前必须先建根节点`);
   const rootName = path.basename(opt.rel, ".prefab");
-  const stub = b.add({ __type__: "cc.Node", _objFlags: 0, _parent: { __id__: parentId }, __editorExtras__: {} });
+  // `_name` 写两份：stub 字段（静态工具 / 编辑器节点树可读）+ override（运行时真名）。
+  // 只写 override 的话，prefab 文件里这个节点的 `_name` 是空串，单测与审计按名字根本找不到它。
+  const stub = b.add({ __type__: "cc.Node", _name: opt.name ?? "", _objFlags: 0, _parent: { __id__: parentId }, __editorExtras__: {} });
   const inst = b.add({
     __type__: "cc.PrefabInstance",
     fileId: fileId(),
@@ -120,10 +122,68 @@ function appendPrefabInstance(b, parentId, opt) {
   }
   const parent = b.objs[parentId];
   if (!Array.isArray(parent._children)) parent._children = [];
-  parent._children.push({ __id__: stub });
+  // #1676：插入位置要能指定 —— 文字换成嵌套实例后，`_children` 顺序 = 渲染顺序，
+  // 一律 append 会让「文字被后画的底板盖住」这类视觉回归无声发生
+  if (typeof opt.index === "number") parent._children.splice(opt.index, 0, { __id__: stub });
+  else parent._children.push({ __id__: stub });
   if (!Array.isArray(b.nestedRoots)) b.nestedRoots = [];
   b.nestedRoots.push(stub);
   return stub;
+}
+
+/**
+ * 文字实例（#1676）—— `PrefabBuilder.text()` 的实现，抽成独立函数让**自建 builder 的老生成器**也能调
+ *
+ * 与 `appendPrefabInstance` 同一套路：只依赖 `b.add()` / `b.objs` / `b.name`。
+ * 老 builder 调它之前要把 `nestedRoots` 和 `finish()` 里的 `nestedPrefabInstanceRoots` 补齐，
+ * 否则编辑器按普通空节点处理（#1659 的坑）。
+ *
+ * @param b builder
+ * @param parentId 挂到哪个节点下
+ * @param name 节点名（写两份：stub 的 `_name` 供静态工具读，override 供运行时）
+ * @param opt 见 `PrefabBuilder.text()`
+ * @returns stub 节点 id
+ */
+function appendTextInstance(b, parentId, name, opt = {}) {
+  const parent = b.objs[parentId];
+  if (!parent) throw new Error(`${b.name}: text() 的父节点 #${parentId} 不存在`);
+  const index = typeof opt.index === "number" ? opt.index : parent._children.length;
+  const fontSize = opt.fontSize ?? 14;
+  const overflow = opt.overflow ?? 1;
+  const lineHeight = opt.lineHeight ?? (overflow === 0 ? fontSize : opt.h || fontSize);
+  const LABEL = `${TEXT_LABEL_ROOT}|cc.Label`;
+  const UI = `${TEXT_LABEL_ROOT}|cc.UITransform`;
+
+  const overrides = [
+    { node: TEXT_LABEL_ROOT, path: ["_name"], value: name },
+    { node: TEXT_LABEL_ROOT, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) },
+    { comp: UI, path: ["_contentSize"], value: size(opt.w ?? 0, opt.h ?? 0) },
+    { comp: LABEL, path: ["_string"], value: opt.text ?? "" },
+    // `_actualFontSize` 是 Label 渲染时的实际字号，只改 `_fontSize` 会让首帧按本体 14 号排版
+    { comp: LABEL, path: ["_fontSize"], value: fontSize },
+    { comp: LABEL, path: ["_actualFontSize"], value: fontSize },
+    { comp: LABEL, path: ["_lineHeight"], value: lineHeight },
+    { comp: LABEL, path: ["_color"], value: opt.color ?? color(255, 255, 255) },
+  ];
+  if (opt.anchor && (opt.anchor[0] !== 0.5 || opt.anchor[1] !== 0.5)) {
+    overrides.push({ comp: UI, path: ["_anchorPoint"], value: vec2(opt.anchor[0], opt.anchor[1]) });
+  }
+  if (opt.hAlign != null && opt.hAlign !== 1) overrides.push({ comp: LABEL, path: ["_horizontalAlign"], value: opt.hAlign });
+  if (opt.vAlign != null && opt.vAlign !== 1) overrides.push({ comp: LABEL, path: ["_verticalAlign"], value: opt.vAlign });
+  if (overflow !== 1) overrides.push({ comp: LABEL, path: ["_overflow"], value: overflow });
+  if (opt.wrap === true) overrides.push({ comp: LABEL, path: ["_enableWrapText"], value: true });
+  if (opt.bold === true) overrides.push({ comp: LABEL, path: ["_isBold"], value: true });
+  // 字距 / 描边这些「`label()` 时代建完再改组件字段」的项：实例化后组件不在宿主 prefab 里，
+  // 只能走 override —— 所以收成 text() 的选项，别在调用点直接改 Label
+  if (opt.spacingX) overrides.push({ comp: LABEL, path: ["_spacingX"], value: opt.spacingX });
+  if (opt.outline === true) {
+    overrides.push({ comp: LABEL, path: ["_enableOutline"], value: true });
+    overrides.push({ comp: LABEL, path: ["_outlineWidth"], value: opt.outlineWidth ?? 2 });
+    overrides.push({ comp: LABEL, path: ["_outlineColor"], value: opt.outlineColor ?? color(0, 0, 0) });
+  }
+  if (opt.active === false) overrides.push({ node: TEXT_LABEL_ROOT, path: ["_active"], value: false });
+
+  return appendPrefabInstance(b, parentId, { rel: TEXT_LABEL_REL, name, overrides, index });
 }
 
 /** 脚本组件的序列化类型名 = 它 .meta 里 uuid 的压缩形式（传相对 assets 的 .ts.meta 路径） */
@@ -189,6 +249,15 @@ const SCALE = { __type__: "cc.Vec3", x: 1, y: 1, z: 1 };
 const EULER = { __type__: "cc.Vec3", x: 0, y: 0, z: 0 };
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
+
+/**
+ * 文字基础 prefab（#1676）：UI 里每一处文字都是它的嵌套实例
+ *
+ * 根节点名必须等于文件名 —— `appendPrefabInstance` 按 `path.basename(rel, ".prefab")`
+ * 去目标 prefab 里找根 fileId，改名会让它抛「找不到根节点 fileId」。
+ */
+const TEXT_LABEL_REL = "ui/prefabs/lib/TextLabel.prefab";
+const TEXT_LABEL_ROOT = "TextLabel";
 
 class PrefabBuilder {
   /**
@@ -284,8 +353,14 @@ class PrefabBuilder {
   /**
    * 文本节点（对齐/溢出口径与 `UiHelper.createLabel` 一致：默认 CLAMP + 不换行 + 行高 = 框高）
    *
+   * ⚠️ 本项目 UI prefab 里的文字**一律走 `text()`**（`TextLabel.prefab` 的嵌套实例，字体烘在
+   * 本体里）；这个方法只给 `TextLabel.prefab` 本体自己用（还有 `lib/` 里那些「整块被实例化」
+   * 的零件，它们的 Label 会被上层连根实例化，不需要再套一层）。
+   * `tools/audit-text-label.cjs` 会把「UI prefab 里裸 `cc.Label` 节点」全挡下来。
+   *
    * @param opt.overflow 0=NONE 1=CLAMP 2=SHRINK 3=RESIZE_HEIGHT
    * @param opt.wrap 是否换行（RESIZE_HEIGHT 的段落必须 true）
+   * @param opt.font 字体资源 uuid；给了就写 `_font` 且关掉系统字体（#1676 起 `TextLabel` 本体用）
    */
   label(name, parentId, opt = {}) {
     const id = this.group(name, parentId, { x: opt.x, y: opt.y, w: opt.w ?? 0, h: opt.h ?? 0, anchor: opt.anchor, active: opt.active });
@@ -295,7 +370,9 @@ class PrefabBuilder {
     // 自适应文字没有框，退回字号（否则单行文字会按框高撑出一个空的上下留白）
     const lineHeight = opt.lineHeight ?? (overflow === 0 ? fontSize : opt.h || fontSize);
     this.component("cc.Label", id, {
-      _customMaterial: null,
+      // 字段名对齐 Cocos 3.8.7 的真实落盘（`_customMaterial` 是 3.0 时代的旧字段，写了也被忽略）
+      _sharedMaterial: null,
+      _useOriginalSize: true,
       _srcBlendFactor: 2,
       _dstBlendFactor: 4,
       _color: opt.color ?? color(255, 255, 255),
@@ -308,8 +385,10 @@ class PrefabBuilder {
       _lineHeight: lineHeight,
       _overflow: overflow,
       _enableWrapText: opt.wrap === true,
-      _font: null,
-      _isSystemFontUsed: true,
+      // #1676：给了 font 就把字体烘进本体 —— 实例天然继承，不需要任何 `_font` override
+      // （现存 0 条资源引用 override 先例，不赌那条路径）
+      _font: opt.font ? { __uuid__: opt.font, __expectedType__: "cc.TTFFont" } : null,
+      _isSystemFontUsed: !opt.font,
       _spacingX: 0,
       _isItalic: false,
       _isBold: opt.bold === true,
@@ -511,8 +590,8 @@ class PrefabBuilder {
       _zoomScale: 1.05,
       _target: { __id__: node },
     });
-    // 文案子件：overflow NONE（按文字自适应，与 ToneButton.prefab 一致）
-    const labelId = this.label("ButtonLabel", node, {
+    // 文案子件（#1676）：`TextLabel.prefab` 的实例，overflow NONE（按文字自适应，与 ToneButton.prefab 一致）
+    const labelNode = this.text("ButtonLabel", node, {
       text: opt.text ?? "",
       fontSize: opt.fontSize ?? 14,
       w,
@@ -520,13 +599,12 @@ class PrefabBuilder {
       overflow: 0,
       color: color(255, 255, 255),
     });
-    const labelComp = this.objs[labelId]._components[1];
     const toneId = this.component(scriptType("ui/components/common/ToneButton.ts.meta"), node, {
       tone: opt.tone ?? "primary",
       fontSize: opt.fontSize ?? 14,
-      label: { __id__: labelComp.__id__ },
+      labelNode: { __id__: labelNode },
     });
-    return { node, tone: toneId, label: labelComp.__id__ };
+    return { node, tone: toneId, label: labelNode };
   }
 
   /**
@@ -539,7 +617,7 @@ class PrefabBuilder {
    * 配色缺省取 token（与 lib 版缺省同源），调用方按 layout 覆盖。
    *
    * @returns `{ node, item, label }` —— `node` 节点 id、`item` 组件 id（Body 的 @property 引用它）、
-   *          `label` 文案子件的 Label 组件 id
+   *          `label` 文案子件的**实例根节点** id（#1676）
    */
   tabItem(name, parentId, opt = {}) {
     const w = opt.w ?? 105;
@@ -547,7 +625,8 @@ class PrefabBuilder {
     const fontSize = opt.fontSize ?? 11;
     const node = this.group(name, parentId, { x: opt.x, y: opt.y, w, h });
     this.graphics(node);
-    const labelId = this.label("TabLabel", node, {
+    // #1676：页签文字也是 TextLabel 实例，组件按**节点**引用
+    const labelNode = this.text("TabLabel", node, {
       text: opt.text ?? "",
       fontSize,
       w,
@@ -555,7 +634,6 @@ class PrefabBuilder {
       overflow: 0,
       color: opt.idleText ?? TOKENS.text[3],
     });
-    const labelComp = this.compIdOf(labelId, "cc.Label");
     const item = this.component(scriptType("ui/components/dialogs/TabItem.ts.meta"), node, {
       activeFill: opt.activeFill ?? TOKENS.gold[3],
       activeText: opt.activeText ?? TOKENS.text.onGold,
@@ -564,9 +642,9 @@ class PrefabBuilder {
       idleBorder: opt.idleBorder ?? TOKENS.line[1],
       radius: opt.radius ?? TOKENS.radius.r2,
       fontSize,
-      label: { __id__: labelComp },
+      labelNode: { __id__: labelNode },
     });
-    return { node, item, label: labelComp };
+    return { node, item, label: labelNode };
   }
 
   /** 任意自定义组件（Body 组件 / 将来其它载体）；组件引用用 `{ __id__ }` 直接给 */
@@ -597,6 +675,36 @@ class PrefabBuilder {
    */
   instance(parentId, opt) {
     return appendPrefabInstance(this, parentId, opt);
+  }
+
+  /**
+   * 文字节点 = `TextLabel.prefab` 的嵌套实例（#1676，全项目 UI 文字的**唯一**来源）
+   *
+   * 字体不在 override 里：`TextLabel.prefab` 本体就带 `font/global`，实例天然继承 ——
+   * 换字体只改那一份 prefab。这里只传每处文字自己的差异。
+   *
+   * 只 override **与本体缺省不同**的项（本体：14 号 / 行高 = 框高 / 白 / 居中 / CLAMP / 不换行）：
+   * 全量写会多出近一倍对象（575 个文字 × 每条 override 2 个对象），prefab 体积和编辑器加载都会疼。
+   *
+   * @param opt.text 文案（缺省 ""）
+   * @param opt.w / opt.h 框尺寸（Label 的 contentSize）
+   * @param opt.x / opt.y 位置
+   * @param opt.fontSize 缺省 14（tokens.fontSize.f14）
+   * @param opt.lineHeight 缺省 = 框高（与 `UiHelper.createLabel` 同口径）；overflow NONE 时退回字号
+   * @param opt.color 缺省白
+   * @param opt.hAlign 0=LEFT 1=CENTER 2=RIGHT（缺省 1）
+   * @param opt.vAlign 0=TOP 1=CENTER 2=BOTTOM（缺省 1）
+   * @param opt.overflow 0=NONE 1=CLAMP 2=SHRINK 3=RESIZE_HEIGHT（缺省 1）
+   * @param opt.wrap 换行（缺省 false；RESIZE_HEIGHT 的段落必须 true）
+   * @param opt.bold 粗体（缺省 false）
+   * @param opt.spacingX 字距（缺省 0）
+   * @param opt.outline 描边开关；配 `outlineWidth` / `outlineColor`
+   * @param opt.active false 时首帧隐藏
+   * @param opt.index 在父节点 `_children` 里的插入位置（缺省末尾）；渲染顺序敏感时必须给
+   * @returns 占位节点 id（stub —— 要绑 `@property({type: Node})` 就用它）
+   */
+  text(name, parentId, opt = {}) {
+    return appendTextInstance(this, parentId, name, opt);
   }
 
   /**
@@ -739,12 +847,15 @@ module.exports = {
   metaOf,
   prefabFileIds,
   appendPrefabInstance,
+  appendTextInstance,
   scriptType,
   color,
   vec2,
   vec3,
   size,
   TOKENS,
+  TEXT_LABEL_REL,
+  TEXT_LABEL_ROOT,
   shellOverrides,
   shellPreview,
 };

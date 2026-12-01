@@ -43,8 +43,12 @@ export default class AchievementBody extends Component {
   @property({ type: TabItem })
   public tabExplore: TabItem | null = null;
   /** 顶部小结（已达成 / 总数 / 已领） */
-  @property({ type: Label })
-  public summary: Label | null = null;
+  @property({ type: Node })
+  public summaryNode: Node | null = null;
+  /** `summary` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get summary(): Label | null {
+    return this.summaryNode?.getComponent(Label) ?? null;
+  }
   /** 成就列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;

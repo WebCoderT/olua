@@ -50,12 +50,24 @@ export default class SkillRow extends Component {
   // ── 子件（prefab 里引用；缺一个就退回不了，`isComplete()` 会挡） ──
   @property({ type: Node })
   public iconNode: Node | null = null;
-  @property({ type: Label })
-  public nameLabel: Label | null = null;
-  @property({ type: Label })
-  public descLabel: Label | null = null;
-  @property({ type: Label })
-  public shortcutLabel: Label | null = null;
+  @property({ type: Node })
+  public nameLabelNode: Node | null = null;
+  /** `nameLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get nameLabel(): Label | null {
+    return this.nameLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public descLabelNode: Node | null = null;
+  /** `descLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get descLabel(): Label | null {
+    return this.descLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public shortcutLabelNode: Node | null = null;
+  /** `shortcutLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get shortcutLabel(): Label | null {
+    return this.shortcutLabelNode?.getComponent(Label) ?? null;
+  }
   @property({ type: ToneButton })
   public upgradeButton: ToneButton | null = null;
 

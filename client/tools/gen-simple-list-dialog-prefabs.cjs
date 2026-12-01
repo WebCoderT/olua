@@ -87,8 +87,8 @@ function buildSkillList() {
 
   // ① 技能点行（左标签 + 右数值）
   const points = b.group("skill_points", root, { x: 0, y: 165, w: 340, h: 20 });
-  b.label("skill_points_caption", points, { x: -110, y: 0, w: 120, h: 20, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
-  const value = b.label("skill_points_value", points, { x: 110, y: 0, w: 120, h: 20, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
+  b.text("skill_points_caption", points, { x: -110, y: 0, w: 120, h: 20, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
+  const value = b.text("skill_points_value", points, { x: 110, y: 0, w: 120, h: 20, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
   // ② 行底分隔线（通栏 = 列表宽）
   b.fillRect("skill_points_rule", root, { x: 0, y: 147, w: 340, h: 1, fill: T.line[1] });
   // ③ 技能滚动区（视口 + 顶对齐内容容器；默认间距 3，与 createScrollView 同款）
@@ -99,7 +99,7 @@ function buildSkillList() {
 
   b.custom(scriptType("ui/components/dialogs/SkillListBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    pointsValue: { __id__: b.compIdOf(value, "cc.Label") },
+    pointsValueNode: { __id__: value },
     scroll: { __id__: scroll },
     listContent: { __id__: content },
     // #1655：技能行的引用挂在本体上（Inspector 里可见、点开就是 SkillRow.prefab）
@@ -130,7 +130,7 @@ function buildShortcutSetting() {
   const preview = shellPreview(b, root, { width: W, height: H, title: "设置快捷键", eyebrow: "技能 · 键位" });
 
   // ① 副标题
-  const hint = b.label("skill_shortcut_setting_dialog_hint", root, {
+  const hint = b.text("skill_shortcut_setting_dialog_hint", root, {
     x: 0,
     y: 15,
     w: ROW.width,
@@ -147,14 +147,14 @@ function buildShortcutSetting() {
     const name = `shortcut_key_option_${i}`;
     const card = b.group(name, options, { x: 0, y: 0, w: ROW.key.width, h: ROW.key.height });
     b.glassPanel(`${name}_plate`, card, { w: ROW.key.width, h: ROW.key.height, radius: 0, fill: T.surface[3], border: T.line[2] });
-    b.label(`${name}_num`, card, { x: 0, y: 8, w: ROW.key.width, h: 20, text: `${i}`, fontSize: 16, color: T.text[1] });
-    b.label(`${name}_skill`, card, { x: 0, y: -14, w: ROW.key.width - 6, h: 14, text: "空", fontSize: 10, color: T.text[3] });
+    b.text(`${name}_num`, card, { x: 0, y: 8, w: ROW.key.width, h: 20, text: `${i}`, fontSize: 16, color: T.text[1] });
+    b.text(`${name}_skill`, card, { x: 0, y: -14, w: ROW.key.width - 6, h: 14, text: "空", fontSize: 10, color: T.text[3] });
     cards.push(card);
   }
 
   b.custom(scriptType("ui/components/dialogs/SkillShortcutSettingBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    hint: { __id__: b.compIdOf(hint, "cc.Label") },
+    hintNode: { __id__: hint },
     options: { __id__: options },
     cards: cards.map((id) => ({ __id__: id })),
   });
@@ -201,12 +201,12 @@ function buildAutoUse() {
         lineWidth: 1,
         radius: T.radius.r1,
       });
-      b.label(`${cellName}_label`, cell, { x: 8, y: 0, w: cellWidth - 24, h: LIST.rowHeight, text: names[index] ?? "物品", fontSize: 12, color: T.text[1], hAlign: 0 });
+      b.text(`${cellName}_label`, cell, { x: 8, y: 0, w: cellWidth - 24, h: LIST.rowHeight, text: names[index] ?? "物品", fontSize: 12, color: T.text[1], hAlign: 0 });
     }
   }
 
   // ① 说明行
-  const hint = b.label("auto_use_dialog_hint", root, {
+  const hint = b.text("auto_use_dialog_hint", root, {
     x: 0,
     y: 196,
     w: 480,
@@ -227,7 +227,7 @@ function buildAutoUse() {
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: LIST.rowSpacing });
   b.scrollView(scroll, content);
   // ③ 空态（没有可勾选物品时显示；prefab 里默认隐藏）
-  const empty = b.label("auto_use_dialog_empty", root, {
+  const empty = b.text("auto_use_dialog_empty", root, {
     x: 0,
     y: LIST.y,
     w: 400,
@@ -240,7 +240,7 @@ function buildAutoUse() {
 
   b.custom(scriptType("ui/components/dialogs/AutoUseBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    hint: { __id__: b.compIdOf(hint, "cc.Label") },
+    hintNode: { __id__: hint },
     scroll: { __id__: scroll },
     content: { __id__: content },
     emptyTip: { __id__: empty },
@@ -309,7 +309,7 @@ function buildWarehouse() {
   // ② 底部唯一按钮「一键整理」（ghost 档，118×36，居中 y=-215）
   const tidy = b.toneButton("warehouse_dialog_tidy_button", root, { x: 0, y: -215, w: 118, h: 36, text: "一键整理", fontSize: 12, tone: "ghost" });
   // ③ 计数行两端
-  const count = b.label("warehouse_count_label", root, {
+  const count = b.text("warehouse_count_label", root, {
     x: COUNT.leftX,
     y: COUNT.y,
     w: COUNT.width,
@@ -319,7 +319,7 @@ function buildWarehouse() {
     color: T.text[4],
     hAlign: 0,
   });
-  const countHint = b.label("warehouse_count_hint", root, {
+  const countHint = b.text("warehouse_count_hint", root, {
     x: COUNT.rightX,
     y: COUNT.y,
     w: COUNT.width,
@@ -334,8 +334,8 @@ function buildWarehouse() {
     scroll: { __id__: scroll },
     content: { __id__: content },
     tidyButton: { __id__: tidy.tone },
-    countLabel: { __id__: b.compIdOf(count, "cc.Label") },
-    countHint: { __id__: b.compIdOf(countHint, "cc.Label") },
+    countLabelNode: { __id__: count },
+    countHintNode: { __id__: countHint },
   });
   return b;
 }

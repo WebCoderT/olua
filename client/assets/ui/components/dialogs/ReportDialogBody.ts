@@ -70,11 +70,19 @@ export default class ReportDialogBody extends Component {
   }
 
   /** 标题（「举报「{name}」」，prefab 里是编辑器占位） */
-  @property({ type: Label })
-  public title: Label | null = null;
+  @property({ type: Node })
+  public titleNode: Node | null = null;
+  /** `title` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get title(): Label | null {
+    return this.titleNode?.getComponent(Label) ?? null;
+  }
   /** 提示行（「举报只提交给管理端人工处理」） */
-  @property({ type: Label })
-  public hint: Label | null = null;
+  @property({ type: Node })
+  public hintNode: Node | null = null;
+  /** `hint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hint(): Label | null {
+    return this.hintNode?.getComponent(Label) ?? null;
+  }
   /** 四个类别按钮（顺序 = `reportCategories`） */
   @property({ type: [TabItem] })
   public categories: TabItem[] = [];
