@@ -10,9 +10,8 @@
  * 子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`（真外壳 + 数据区示意），
  * 运行时 `Body.onLoad` 整块隐藏。
  *
- * **两窗都没有 `DialogFoot`**（`partyDialogLayout` / `announcementBoardDialogLayout` 都不带
- * foot / footTexts）：队伍窗的「邀请 / 退出 / 解散」是本体里的三枚行内小键（`layout.footer`），
- * 公告板则压根没有页脚 —— 所以这里也不给 `shellPreview` 传 foot。
+ * 两窗都**没有页脚**（#1673 起页脚整体退役）：队伍窗的「邀请 / 退出 / 解散」是本体里的
+ * 三枚行内小键（`layout.footer`）。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/social.ts` 的 partyDialogLayout、
  * `configs/layout/dialogs/system.ts` 的 announcementBoardDialogLayout、`tokens.ts` 配色、
@@ -68,7 +67,7 @@ function buildPartyDialog() {
   const root = b.node("PartyDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例（两窗都无页脚 → 不传 foot）
+  // ① 外壳实例
   const preview = shellPreview(b, root, { width: W, height: H, title: "队 伍", eyebrow: "快捷键 · G" });
 
   // ② 三行成员示意（几何 = layout.row；贴列表顶部）

@@ -34,15 +34,10 @@ export const roleInfoDialogLayout = {
    * 「自动穿戴」开关行（#1278）：衣服槽正下方
    *
    * 底部三格（衣服 / 其他1 / 其他2）在 equipmentSlotLayout.groups.bottom（-126, -150）横排，
-   * 槽 50 高 → 组底 -175；开关行高 20，中心 -192，距页脚分隔线（-236）留 44。
+   * 槽 50 高 → 组底 -175；开关行高 20，中心 -192。
    * 行宽取组宽 170（与三格对齐）。勾上后自动换上背包里更好的装备（AutoBagService 触发）。
    */
   autoWearRow: { name: "auto_wear_row", position: new Vec2(-126, -192), width: 170, height: 20, fontSize: T.fontSize.f11, hintWidth: 240, hintColor: T.text[4] },
-  /**
-   * 页脚（稿 `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
-   * 几何由外壳 `DialogFrame` 按面板尺寸算（#1669），文案进 configs/texts
-   */
-  footTextWidth: 300,
 };
 
 /**
@@ -58,7 +53,7 @@ export const roleInfoDialogPrefab = {
   nodes: {
     /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
     inShowSlot: "in_show_slot",
-    /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/页脚/占位；运行时整块隐藏） */
+    /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/占位；运行时整块隐藏） */
     editorPreview: "editor_preview",
     /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
     attributeTitle: "role_basic_attributes",
@@ -132,9 +127,6 @@ export const fashionDialogLayout = {
   },
   /** 顶部提示文案（{label} 替换为时装名） */
   currentText: { worn: "当前穿戴：{label}", none: "当前没有穿时装" },
-  /** 页脚（稿 18-fashion 的 .panel-foot） */
-  footTextWidth: 250,
-  footTexts: { left: "点卡片即穿脱 · 未拥有的看得到穿不了", right: "时装只改外观，不影响属性" },
 };
 
 //#endregion
@@ -146,7 +138,6 @@ export const fashionDialogLayout = {
  *
  * 结构在 `ui/prefabs/dialogs/FashionDialog.prefab`（`FashionBody` 的 @property 承载引用），
  * 这里登记**固定节点名**；卡片是数据驱动的（20 套时装 + 拥有 / 穿戴状态），不在契约里。
- * 页脚随外壳走（`fashionDialogLayout.footTexts` / `footTextWidth`，#1669）。
  */
 export const fashionDialogPrefab = {
   name: "FashionDialog",
@@ -235,8 +226,6 @@ export const skillListDialogLayout = {
     /** 名称行右端的快捷键标注（07 稿 `.key`：右对齐、f10、暗字；没绑键位时不画） */
     shortcut: { width: 90, fontSize: T.fontSize.f10 },
   },
-  /** 页脚（稿 `.panel-foot`）：左操作提示 / 右升级说明；两块各 160 宽不重叠 */
-  footTextWidth: 160,
 };
 
 //#endregion
@@ -247,8 +236,8 @@ export const skillListDialogLayout = {
  * 属性弹窗布局（22-attributes 稿：420×460，panel--rivet）
  *
  * 替换 06 稿时代的 320×300 加点小弹窗：角色信息「属性」入口改开本窗。
- * 三段自上而下（一屏看完）：剩余属性点 → 战斗属性总览（两列 10 项）→ 四维加点，
- * 底部一条说明（稿 .panel-foot）。战斗属性数值全部来自服务端 roleUpdate 下发的
+ * 三段自上而下（一屏看完）：剩余属性点 → 战斗属性总览（两列 10 项）→ 四维加点。
+ * 战斗属性数值全部来自服务端 roleUpdate 下发的
  * `BattleAttributes`（装备/称号/战魂/军衔加成已汇总），客户端零计算、只展示。
  *
  * 洗点条已移除（#1113）：客户端不再提供洗点入口（服务端接口保留）；
@@ -323,15 +312,6 @@ export const attrAllocateDialogLayout = {
     /** 「+」按钮：贴行右缘 */
     add: { width: 30, height: 24, label: "+" },
   },
-  /** 底部说明条（稿 .panel-foot）：两行小字（距底 36 / 18，同 580 版比例；上方即加点行末） */
-  foot: {
-    dividerY: -194,
-    y: -212,
-    /** 说明行文本框高（#1115 批次 3 收编组件内联的 16） */
-    noteHeight: 16,
-    left: { name: "attr_foot_left", x: -84, width: 260, fontSize: T.fontSize.f11, color: T.text[4] },
-    right: { name: "attr_foot_right", x: 118, width: 150, fontSize: T.fontSize.f11, color: T.text[4] },
-  },
 };
 
 //#endregion
@@ -380,7 +360,7 @@ export const skillShortcutSettingDialogLayout = {
 export const skillListDialogPrefab = {
   name: "SkillListDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 页脚 + 三行技能行示意（运行时 Body.onLoad 整块隐藏） */
+    /** 仅编辑器可见的外壳 + 三行技能行示意（运行时 Body.onLoad 整块隐藏） */
     editorPreview: "editor_preview",
     /** 技能点行（左标签 + 右数值）与行底分隔线 */
     points: "skill_points",
@@ -437,10 +417,6 @@ export const attrAllocateDialogPrefab = {
     allocTitle: "attr_alloc_title",
     allocRule: "attr_alloc_divider",
     rows: "attr_rows",
-    /** 底部说明条（分隔线 + 两条小字；不是 panel-foot 页脚） */
-    footRule: "attr_foot_divider",
-    footLeft: "attr_foot_left",
-    footRight: "attr_foot_right",
   },
 };
 

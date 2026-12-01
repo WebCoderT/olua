@@ -81,9 +81,6 @@ export const achievementDialogLayout = {
     lockedTextColor: T.text[4],
     actionFontSize: T.fontSize.f11,
   },
-  /** 页脚（稿 16-achievement 的 .panel-foot） */
-  footTextWidth: 240,
-  footTexts: { left: "达成即自动记录，奖励要点一下才进包", right: "隐藏成就达成后才揭晓条件" },
 };
 
 /**
@@ -96,7 +93,7 @@ export const achievementDialogLayout = {
 export const achievementDialogPrefab = {
   name: "AchievementDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 三行成就 + 页脚示意（运行时 Body.onLoad 整块隐藏） */
+    /** 仅编辑器可见的外壳 + 三行成就示意（运行时 Body.onLoad 整块隐藏） */
     editorPreview: "editor_preview",
     /** 三分类页签（实体 TabItem，节点名 = `<弹窗名>_tab_<分类>`） */
     tabBattle: "achievement_dialog_tab_battle",

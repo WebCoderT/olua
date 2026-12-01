@@ -156,7 +156,7 @@ export const announcementBoardDialogLayout = {
   size: new Size(720, 500),
   /**
    * 左右两栏（稿 10-announcement 的 `.board-body`）：左 280 列表 + 14 间距 + 右 390 详情，
-   * 两栏同高 388（面板 500 − 头部 45 − 页脚下留白），顶边 205。
+   * 两栏同高 388（面板 500 − 头部 45 − 底留白），顶边 205。
    * 左列中心 -202、右列中心 147。
    */
   /** 左：公告条目滚动列表（行高固定，正文在右栏） */
@@ -370,9 +370,6 @@ export const questDialogLayout = {
     /** 接取成功的飘字（{name} = 任务名） */
     acceptedTip: "已接取「{name}」",
   },
-  /** 页脚（稿 11-quest 的 .panel-foot）：左入口说明 / 右结算说明 */
-  footTextWidth: 250,
-  footTexts: { left: "左侧任务追踪整块可点打开本窗", right: "交付奖励由服务端结算" },
 };
 
 /**
@@ -385,7 +382,7 @@ export const questDialogLayout = {
 export const questDialogPrefab = {
   name: "QuestDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 三行任务 + 页脚示意（运行时 Body.onLoad 整块隐藏） */
+    /** 仅编辑器可见的外壳 + 三行任务示意（运行时 Body.onLoad 整块隐藏） */
     editorPreview: "editor_preview",
     /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
     tabActive: "quest_dialog_tab_active",
@@ -415,7 +412,7 @@ export const questDetailDialogLayout = {
   eyebrow: "任务",
   /** 稿 `.qdetail{width:480px;height:560px}` */
   size: new Size(480, 560),
-  /** 任务卡列表（稿 `.qlist` 420 高；头部下沿 ≈ 232、页脚分隔线在 -256，居中取 -10） */
+  /** 任务卡列表（稿 `.qlist` 420 高；头部下沿 ≈ 232、面板底 -256，居中取 -10） */
   list: { name: "quest_detail_list", position: new Vec2(0, -10), size: new Size(444, 420) },
   /** 详情卡（稿 `.qcard`）：名称+角标+放弃 / 描述 / 目标+进度条 / 奖励 chip / 交付 NPC+前往 */
   card: {
@@ -511,9 +508,6 @@ export const questDetailDialogLayout = {
     /** 放弃成功的飘字（{name} = 任务名） */
     abandonedTip: "已放弃「{name}」",
   },
-  /** 页脚（稿 `.qdetail` 的 .panel-foot 三段并两段） */
-  footTextWidth: 210,
-  footTexts: { left: "「放弃」两步确认 · 3 秒未确认复位", right: "交付奖励由服务端结算" },
 };
 
 /**
@@ -598,9 +592,6 @@ export const leaderboardDialogLayout = {
     selfFill: T.surface[3],
     selfBorder: T.gold[4],
   },
-  /** 页脚（稿 15-rank 的 .panel-foot） */
-  footTextWidth: 250,
-  footTexts: { left: "每小时刷新一次 · 只列在线过的角色", right: "点击页签切换维度" },
   /** 文案 */
   texts: {
     tabs: ["等 级", "战 力", "击 杀"],

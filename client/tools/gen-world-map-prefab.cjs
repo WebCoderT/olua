@@ -6,7 +6,7 @@
 // - #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
 //
 // 「编辑器里能看到 UI」的做法（与 #1517 角色信息同一套）：
-// 外壳（底板 / 标题 / 眉题 / 关闭键 / 页脚）由 DialogFrame / DialogFoot 两份 prefab 提供，
+// 外壳（底板 / 标题 / 眉题 / 关闭键）由 DialogFrame.prefab 的嵌套实例提供（页脚 #1673 已整体退役），
 // 但它们的**行为接线在 start 里，start 不进编辑器执行路径**；同理本体的数据填充也不在编辑器跑。
 // 所以本 prefab 自带一块 `editor_preview`：真 VectorPlate 底板 + 真 FillRect 金线 + 真 Label 文案
 // + 一版示意地图（FillCircle 圆点 + 旋转 FillRect 连线）与示意右栏，运行时 WorldMapBody.onLoad 整块隐藏。
@@ -18,7 +18,7 @@
 // 用法：node client/tools/gen-world-map-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
-const { appendPrefabInstance, footOverrides, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -311,21 +311,14 @@ const preview = b.node("editor_preview", root, [], [], 0, 0);
 const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
 const previewChildren = [];
 
-// 外壳（含页脚，自 #1669）= `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
+// 外壳 = `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
 //
 // 改前这里照着公共 prefab 画了 8 个节点：公共组件改版式时这份不会跟着变，而且文案是
-// 烘死的字符串，与运行时 `createDialog({title, eyebrow, footTexts})` 传的各写了一遍。
-// 页脚宽度按 `worldMapLayout.footTextWidth`（380；画的那份是 460）。
+// 烘死的字符串，与运行时 `createDialog({title, eyebrow})` 传的各写了一遍。
+// 页脚 #1673 已整体退役（外壳里不再有 `Foot` 子树）。
 const shellStub = appendPrefabInstance(b, preview, {
   rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-  overrides: [
-    ...shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · MAP"),
-    ...footOverrides(PANEL.width, PANEL.height, {
-      left: "M 键开关 · 点节点看详情",
-      right: "图与图之间步行衔接，暂无传送",
-      textWidth: 380,
-    }),
-  ],
+  overrides: shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · MAP"),
 });
 previewChildren.push(shellStub);
 

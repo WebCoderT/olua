@@ -34,7 +34,7 @@ const TABS: LeaderboardBoard[] = [LEADERBOARD_BOARD.LEVEL, LEADERBOARD_BOARD.COM
  * 榜一分钟才重算一次，把这件事说出来比让玩家怀疑「我升级了怎么没动」要好。
  *
  * ## UI 拆成四层 prefab（#1474，该拆的拆）
- * - 弹窗外框：`DialogFrame.prefab`（#1386，openFrame 统一走；页脚自 #1669 起在外壳里）；
+ * - 弹窗外框：`DialogFrame.prefab`（#1386，openFrame 统一走；页脚 #1673 已整体退役）；
  * - 静态骨架：`LeaderboardFrame.prefab`（顶部小结 + 底部「我的名次」条 + 列表锚点，
  *   摆位在 prefab，代码只写文案；滚动容器是 Mask/ScrollView/Layout 引擎组件，代码建 ——
  *   手写其序列化无先例、有编辑器崩溃风险，挂进 prefab 的列表锚点）；

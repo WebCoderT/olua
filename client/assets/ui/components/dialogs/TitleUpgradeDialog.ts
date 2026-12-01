@@ -31,7 +31,7 @@ function defaultSelectedLevel(current: number): number {
  * 升级消耗绑定元宝与「下一档是哪一档」都来自服务端配置（`upgradeOrder` 链，见 configs/game-config），
  * 成功后整体刷新弹窗并刷新头顶名牌；入口在角色信息弹窗的「称号」按钮（不走 NPC，见 RoleInfoDialog）
  *
- * 静态件（中栏容器 / 左列表滚动区 / 三个槽位 / 消耗与余额 / 提示行 / 升级按钮 / 页脚）在
+ * 静态件（中栏容器 / 左列表滚动区 / 三个槽位 / 消耗与余额 / 提示行 / 升级按钮）在
  * `ui/prefabs/dialogs/TitleUpgradeDialog.prefab`（#1603 批 3c）；降级路径见 `mountPrefab`。
  * 卡片、动画、信息行、属性行仍是数据驱动的，运行时重建。
  */
@@ -55,10 +55,7 @@ export default class TitleUpgradeDialog {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前称号（不在链上时停在链首 —— 列表里本来就没有它）
     this.selectedLevel = defaultSelectedLevel(role?.title ?? 0);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
-      ...layout.footTexts,
-      textWidth: layout.footTextWidth,
-    });
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
     this.view = this.mountPrefab(dialog);
     if (this.view) {
       // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName —— prefab 根是弹窗的子节点，
@@ -70,7 +67,7 @@ export default class TitleUpgradeDialog {
       this.upgradeButton = this.view.upgradeButton?.node ?? null;
       this.costValue = this.view.costValue;
       this.bindGoldLabel = this.view.balanceValue;
-      // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）；页脚随外壳建（#1669）
+      // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
       this.view.setShowline(layout.showline.text);
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.upgradeButton?.onTap(() => this.upgrade(), this);
@@ -104,7 +101,7 @@ export default class TitleUpgradeDialog {
   }
 
   /**
-   * 代码手拼路径（prefab 未注入时的兜底）：页脚 / 中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
+   * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
    *
    * 建完把各部件记进字段（refresh 两条路径共用同一批字段）。
    */

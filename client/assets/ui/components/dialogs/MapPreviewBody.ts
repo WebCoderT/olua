@@ -9,14 +9,14 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/MapPreviewDialog.prefab`（改版式在 Cocos 编辑器里改），由 Game 场景的
  * `Game.mapPreviewDialogPrefab` 静态注入（与 DialogFrame / NpcDialog 同一套，不走 resources.load）。
- * 弹窗外壳（含页脚）由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
+ * 弹窗外壳由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
  * 这里只承载「这张弹窗独有」的内容层，不复制第二份壳。
  *
  * ## 为什么预览图要按比例算
  * `preview.jpg` 是地图像素的等比缩略（例 00000 = 512×392 ≈ 1.31），而内容区只有一块最大框
  * （`mapPreviewDialogLayout.preview.maxSize`，680×420 ≈ 1.62）。铺满必然横拉竖压（实测横向拉伸 32%），
  * 所以最终尺寸 = `fitContain(图宽, 图高, 最大框)`：完整可见、不裁切、不拉伸，居中摆位不动。
- * 框取的是内容区**实际可用高度**（头部下沿 205 → 页脚分隔线 -236），所以等比缩放后
+ * 框取的是内容区**实际可用高度**（头部下沿 205 → 面板底 -236），所以等比缩放后
  * 横向或竖向**至少顶满一侧**（#1494：旧框 680×330 比可用区矮 90，图只占 64% 宽 + 下方留大片空）。
  * 三层绘制层与预览图同尺寸 —— 它们的坐标换算本来就按自身 contentSize 走（见 MapPreviewDialog
  * 的 createPreviewMapper），尺寸一变自然对齐。
@@ -25,7 +25,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * `viewport` 是固定尺寸的裁剪窗（Mask 由 `ensureClip` 在运行时补挂 —— prefab 只烘节点，
  * 不猜引擎的 Mask 默认类型枚举，与 SmallMap 同一约定）；`preview` 是它的子节点，缩放/平移
  * 直接改 preview 的 `scale` / `position`：
- * - 放大后图溢出视口的部分被 Mask 裁掉，不会盖到标题栏/页脚；
+ * - 放大后图溢出视口的部分被 Mask 裁掉，不会盖到标题栏；
  * - 平移夹取（`clampPan`）：图比视口小的方向居中不动，比视口大的方向最多拖到图边贴住视口边。
  * 缩放本身由弹窗驱动（滚轮 / 拖拽手势在 MapPreviewDialog，因为要区分「点击寻路」与「拖拽平移」），
  * 这里只提供状态与几何约束；`onViewChanged` 供弹窗在视图变化后重排 NPC 名字、立即重绘点位。

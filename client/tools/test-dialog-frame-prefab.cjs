@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * 弹窗骨架 prefab 化单测（#1386 第一期 DialogFrame；#1669 页脚并入外壳、DialogFoot 删除）
+ * 弹窗骨架 prefab 化单测（#1386 第一期 DialogFrame；#1669 页脚并入外壳；#1673 页脚整体退役）
  *
- * A. prefab 结构：节点契约齐全（frame.ts 的 dialogFramePrefab.nodes 为单一真相，含 Foot 四件）、
+ * A. prefab 结构：节点契约齐全（frame.ts 的 dialogFramePrefab.nodes 为单一真相，**只剩头部五件**）、
  *    组件在位（VectorPlate / DialogFrame / Draggable / FillRect / cc.Button）、引用完整；
  *    —— 注意**不锁**颜色/字号/位置精确值：外观归 prefab，编辑器里随便改（#1359 口径）
  * B. 接线：Game 的 dialogFramePrefab @property + 场景 uuid == prefab meta；createDialog 只写
- *    文案 / 尺寸 / 页脚文案（零样式覆写），行为接线在 DialogFrame.start()
+ *    文案 / 尺寸（零样式覆写），行为接线在 DialogFrame.start()
  * C. 反证：节点名/组件 uuid 写错必须拿到空匹配（空串一律判失败）
  *
  * 用法：node client/tools/test-dialog-frame-prefab.cjs
@@ -50,12 +50,15 @@ try {
     return Object.fromEntries(entries.map(([_, k, v]) => [k, JSON.parse(v)]));
   };
   const dialogFrameContract = contractOf("dialogFramePrefab");
-  // 头部五件 + 页脚四件（#1669 页脚并入外壳：Foot 整块 + 线 + 两端小字）
+  // 只剩下头部五件（#1673 页脚整体退役：Foot 整块 + 线 + 两端小字都不要了）
   check(
-    "dialogFramePrefab 契约九件",
-    ["headDrag", "eyebrow", "closeButton", "title", "titleRule", "foot", "footRule", "footLeft", "footRight"].every(
-      (k) => k in dialogFrameContract,
-    ),
+    "dialogFramePrefab 契约五件",
+    ["headDrag", "eyebrow", "closeButton", "title", "titleRule"].every((k) => k in dialogFrameContract),
+  );
+  check(
+    "dialogFramePrefab 契约不再含页脚四件（#1673）",
+    !["foot", "footRule", "footLeft", "footRight"].some((k) => k in dialogFrameContract),
+    "契约里还留着页脚键 = 生成器会重新长出 Foot 子树",
   );
   check("DialogFoot 组件与 prefab 都已删除（#1669）", !fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/DialogFoot.ts")) && !fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/prefabs/dialogs/DialogFoot.prefab")));
 
@@ -143,14 +146,23 @@ try {
     // @property 引用绑定齐全（引用字段非空 —— 走序列化绑定，不做名字查找）
     const comp = objs.find((o) => o.__type__ === TYPES.dialogFrame);
     check(
-      "DialogFrame 组件九件引用已绑定（头部五件 + 页脚四件）",
-      ["headDrag", "eyebrowLabel", "closeButtonNode", "titleLabel", "titleRule", "foot", "footRule", "footLeftLabel", "footRightLabel"].every(
+      "DialogFrame 组件五件引用已绑定（头部五件）",
+      ["headDrag", "eyebrowLabel", "closeButtonNode", "titleLabel", "titleRule"].every(
         (k) => comp[k] && typeof comp[k].__id__ === "number",
       ),
       "组件引用字段缺失（prefab 里没绑上）",
     );
-    // 页脚缺省关：没有页脚的窗（社交 / 公告板）不该看见它
-    check("DialogFrame 的 Foot 缺省 inactive", !!byName("Foot") && byName("Foot")._active === false);
+    // #1673：页脚整块退役 —— 组件上不该再有 foot* 字段、prefab 里不该再有 Foot* 节点
+    check(
+      "DialogFrame 组件不再有 foot 字段（#1673）",
+      !["foot", "footRule", "footLeftLabel", "footRightLabel", "footTextWidth"].some((k) => k in comp),
+      "组件还留着页脚字段 = 页脚没退役干净",
+    );
+    check(
+      "DialogFrame.prefab 不再有 Foot* 节点（#1673）",
+      !nodes.some((n) => /^Foot/.test(n._name ?? "")),
+      nodes.filter((n) => /^Foot/.test(n._name ?? "")).map((n) => n._name).join(" / "),
+    );
     check("DialogFrame 组件无空引用", !JSON.stringify(comp).includes('"__id__": null'));
     // #1391：节点必须有 PrefabInfo、组件必须有 CompPrefabInfo（漏接线 = 编辑器一运行 instantiate 就崩 isChildOf）
     // 且每个 PrefabInfo/CompPrefabInfo 恰好被一个宿主引用（一物二主 = 克隆错乱，node/组件共享 CompPrefabInfo 同样崩）
@@ -183,7 +195,19 @@ try {
   check("createDialog 不再碰样式", !/createLabel|addComponent\(Graphics\)|fillColor|fontSize/.test(createDialogBody), "工厂里出现样式调用 = 双路径回潮");
   check("createDialog 未注入时抛错", /getPrefab\(\)/.test(createDialogBody) && /throw new Error/.test(createDialogBody), "prefab 未注入必须当场暴露，不许静默兜底");
   check("createDialogFoot 已删（页脚并入外壳）", !/export function createDialogFoot/.test(builder));
-  check("createDialog 页脚走 setFootTexts", /setFootTexts\(footTexts\.left, footTexts\.right, footTexts\.textWidth\)/.test(createDialogBody));
+  // #1673：页脚整体退役 —— createDialog 回到 5 参，不再有 footTexts 这第六个参数
+  check(
+    "createDialog 已无 footTexts 参数（#1673）",
+    !/footTexts/.test(builder) && !/setFootTexts/.test(frameComponent),
+    "工厂 / 外壳组件里还能搜到 footTexts = 页脚没退役干净",
+  );
+  check(
+    "createDialog 签名回到 5 参",
+    /export function createDialog\(name: string, title: string, position: Vec2 = new Vec2\(\), size: Size = dialogFrame\.size, eyebrow = ""\)/.test(
+      builder,
+    ),
+    "签名里还有第六参（或参数顺序变了）",
+  );
   check("createDialogBg 已删（骨架工厂只剩 prefab 一条路径）", !/function createDialogBg/.test(builder));
   check("bindDialogRaiseOnPress 由 DialogBehavior re-export（无循环依赖）", /export \{ bindDialogRaiseOnPress \} from "\.\.\/\.\.\/utils\/input\/DialogBehavior"/.test(builder));
   // 行为接线在组件 start()（编辑器 executeInEditMode 不跑 start）
@@ -207,7 +231,7 @@ try {
   //#endregion
 
   if (failures === 0) {
-    console.log("\nPASS：弹窗骨架 prefab 化（DialogFrame 含页脚）结构、接线、反证全部通过。");
+    console.log("\nPASS：弹窗骨架 prefab 化（DialogFrame，头部五件、页脚已退役）结构、接线、反证全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

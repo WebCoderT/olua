@@ -17,7 +17,6 @@ const { ccclass, property } = _decorator;
  * - 中栏容器（`soul_center`：深底 + 1px 边）、左列表滚动区（`soul_list` / `..._content`）；
  * - 中栏动画槽位 / 信息槽位、右栏属性槽位（内容随选中等级重建，槽位只是锚点）；
  * - 消耗与余额两行、按钮下的提示行、升级按钮；
-* - 页脚：由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：实体页脚节点与独立页脚组件都已删除）
  *
  * 左侧 37 张战魂卡片、中栏动画、右栏属性行仍由 `WarSoulDialog` 运行时重建
  * （数据来自 `soulUpgradeChain` / 角色快照），`editor_preview` 里放的是示意图，运行时隐藏。

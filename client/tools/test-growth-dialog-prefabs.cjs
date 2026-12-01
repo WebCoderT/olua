@@ -18,7 +18,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { FRAME_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -108,8 +108,6 @@ try {
   };
   /** 内容容器 y（createScrollView 传 padding 3） */
   const LIST_PADDING = 3;
-  /** 页脚 textWidth（三窗都是 300，走外壳实例的 footTextWidth override） */
-  const FOOT_TEXT_WIDTH = 300;
 
   const TYPES = {
     fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
@@ -216,8 +214,8 @@ try {
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
     // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：标题 / 眉题走 override，不再手画。
-    // 三窗页脚都是**根下实体** `*_foot`（Body 的 @property 组件引用），预览里不该再挂实例。
-    const shellErrs = shellPreviewErrors(objs, { label: group.name, foot: true });
+    // 页脚自 #1673 起整体退役：外壳实例上不许再有 Foot* override，根下也不许有实体 `*_foot`。
+    const shellErrs = shellPreviewErrors(objs, { label: group.name });
     check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
 
     // 契约节点全部在位
@@ -329,15 +327,9 @@ try {
     );
     check("升级按钮 label 已绑 Label", !!tone?.label && objs[tone.label.__id__].__type__ === "cc.Label");
 
-    // 页脚：自 #1669 起在外壳实例里（几何与文案都在 override 上，实体节点已删）
-    check("外壳页脚已打开", instanceOverride(objs, FRAME_REL, "Foot", "_active") === true);
-    check("页脚分隔线是 FillRect（目标 prefab 里）", objs.some((o) => o && o.__type__ === TYPES.fillRect));
-    check("页脚分隔线 y = -H/2 + 24", instanceOverride(objs, FRAME_REL, "FootRule", "_lpos")?.y === -GEOM.height / 2 + 24);
-    check("页脚分隔线宽 = 300", instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize")?.width === FOOT_TEXT_WIDTH);
-    check("页脚左字 x = -W/2 + 20 + 150", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.x === -GEOM.width / 2 + 20 + FOOT_TEXT_WIDTH / 2);
-    check("页脚右字 x = W/2 - 20 - 150", instanceOverride(objs, FRAME_REL, "FootRight", "_lpos")?.x === GEOM.width / 2 - 20 - FOOT_TEXT_WIDTH / 2);
-    check("页脚字 y = -H/2 + 8", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.y === -GEOM.height / 2 + 8);
-    check("外壳 footTextWidth = 300", instanceOverride(objs, FRAME_REL, `DialogFrame|${TYPES.dialogFrame}`, "footTextWidth") === FOOT_TEXT_WIDTH);
+    // 页脚：自 #1673 起整体退役（Foot 子树 / foot 字段 / footTexts 全删）—— 钉住「不许长回来」
+    check("外壳实例上没有任何指向 Foot* 的 override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
+    check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
     // Body 组件：存在、@property 全绑、指向的类型对
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
@@ -376,7 +368,7 @@ try {
     check(`${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`, /this\.costValue = this\.view\.costValue;/.test(dialogSource) && /this\.bindGoldLabel = this\.view\.balanceValue;/.test(dialogSource));
     check(`${kind.key}：按钮文案按 prefab / 手拼分流`, /private setUpgradeText\(text: string\)/.test(dialogSource) && /this\.view\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
     check(`${kind.key}：升级按钮走 ToneButton.onTap`, /\.onTap\(\(\) => this\.upgrade\(\), this\)/.test(dialogSource));
-    check(`${kind.key}：页脚文案走 createDialog 的 footTexts`, /\.\.\.layout\.footTexts,[\s\S]{0,80}textWidth: layout\.footTextWidth/.test(dialogSource));
+    check(`${kind.key}：不再传页脚文案（#1673）`, !/footTexts|footTextWidth/.test(dialogSource), "调用点还在传页脚参数");
 
     check(`${kind.key}：Body 有 setPrefab/getPrefab`, /static setPrefab\(prefab: Prefab \| null\): void/.test(bodySource) && /static getPrefab\(\): Prefab \| null/.test(bodySource));
     check(`${kind.key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySource));
@@ -405,7 +397,11 @@ try {
   check("反证：契约键写错拿不到", !("nonexistent" in KINDS[0].contract.nodes) && !("nonexistent" in KINDS[2].contract.nodes));
   check("反证：军衔的槽位是 badge_slot，不该出现 animation_slot", namesOf(rankObjs).includes("rank_badge_slot") && !namesOf(rankObjs).includes("rank_animation_slot"));
   check("反证：战魂 / 称号的槽位是 animation_slot，不该出现 badge_slot", namesOf(soulObjs).includes("soul_animation_slot") && !namesOf(soulObjs).includes("soul_badge_slot") && namesOf(titleObjs).includes("title_animation_slot") && !namesOf(titleObjs).includes("title_badge_slot"));
-  check("反证：三窗的旧页脚实体节点都已删除", !["war_soul_foot", "title_upgrade_foot", "rank_upgrade_foot"].some((n) => [soulObjs, titleObjs, rankObjs].some((objs) => namesOf(objs).includes(n))));
+  check(
+    "反证：三窗的旧页脚实体节点都已删除（#1673）",
+    !["war_soul_foot", "title_upgrade_foot", "rank_upgrade_foot"].some((n) => [soulObjs, titleObjs, rankObjs].some((objs) => namesOf(objs).includes(n))),
+  );
+  check("反证：三窗外壳实例上都没有 Foot* override（#1673）", ![soulObjs, titleObjs, rankObjs].some((objs) => /Foot/.test(JSON.stringify(objs))));
   check(
     "反证：错 uuid 的 meta 与场景对不上",
     "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/WarSoulDialog.prefab.meta")).uuid,

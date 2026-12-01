@@ -152,10 +152,7 @@ export class GrowthWardrobeDialog {
     this.attributeSlot = null;
     this.wearButton = null;
     this.effectiveButton = null;
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
-      ...layout.footTexts,
-      textWidth: layout.footTextWidth,
-    });
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
     // 页签文案（全部 = 展示清单长度；已获得 = 清单里已获得的档数）—— 两条路径都要，先算
     const catalog = this.config.catalog ?? this.config.chain;
     const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;
@@ -215,12 +212,12 @@ export class GrowthWardrobeDialog {
     // 双按钮：ToneButton.onTap 自带鼠标通道拦穿透
     view.wearButton?.onTap(() => void this.wear("worn"), this);
     view.effectiveButton?.onTap(() => void this.wear("effective"), this);
-    // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）；页脚随外壳建（#1669）
+    // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
     view.setShowline(this.config.layout.showline.text);
   }
 
   /**
-   * 代码手拼路径（prefab 未注入时的兜底）：页脚 / 中栏容器 / 页签 / 列表 / 槽位 / 分隔线 / 双按钮 / 提示行
+   * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 页签 / 列表 / 槽位 / 分隔线 / 双按钮 / 提示行
    *
    * 与改造前逐节点一致；页签仍按 `config.tabStripPrefab` 分叉（称号走 TabStrip.prefab，元神走 tab-kit）。
    */

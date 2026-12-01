@@ -14,9 +14,7 @@
  *
  * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），所以根尺寸 = 弹窗尺寸、
  * 子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`（真外壳 + 数据区示意，运行时 Body.onLoad 整块隐藏）。
- * 页脚的归属按原有代码分：
- * - 总览两窗本来就手工 `createDialogFoot` → prefab 里是**实体** `DialogFoot`（运行时只 setTexts）；
- * - 属性 / 成就走 `openFrame`（页脚由 `DialogFoot.prefab` 实例化）→ prefab 里**只 mock 在 editor_preview**。
+ * 页脚（`DialogFoot` / `Foot` 子树 / `footTexts`）自 #1673 起整体退役，四窗的预览里都不再有页脚件。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/growth.ts` 的 title/soulWardrobeLayout、
  * `character.ts` 的 attrAllocateDialogLayout、`achievement.ts` 的 achievementDialogLayout、
@@ -51,8 +49,6 @@ const WARDROBE = {
   effective: { x: 367.5, y: -90, width: 109, height: 38, fontSize: 13 },
   /** growthShowline：224×44 @(310,-140)，内边距 8、勾与字间距 8、勾 15 */
   showline: { x: 310, y: -140, width: 224, height: 44, padding: 8, gap: 8, checkSize: 15, lineHeight: 13 },
-  /** 单侧页脚文字块宽（几何由 `footOverrides()` 按 880×540 现算，不在这里抄坐标 —— #1669） */
-  footTextWidth: 300,
 };
 
 /**
@@ -80,10 +76,6 @@ const WARDROBE_KINDS = [
     wearText: "佩戴外显",
     effectiveText: "属性生效",
     showlineText: "佩戴只管外显，属性按生效档计算",
-    footTexts: {
-      left: "升级仍走称号升级弹窗（角色信息 → 称号），佩戴切换不影响升级链进度",
-      right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同称号",
-    },
   },
   {
     key: "soul",
@@ -103,10 +95,6 @@ const WARDROBE_KINDS = [
     wearText: "佩戴外显",
     effectiveText: "属性生效",
     showlineText: "佩戴只管头顶灵体，属性按生效档计算",
-    footTexts: {
-      left: "升级仍走战魂升级弹窗（角色信息 → 战魂），佩戴切换不影响筑基进度",
-      right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同灵体",
-    },
   },
 ];
 
@@ -272,14 +260,7 @@ function buildWardrobe(k) {
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
   // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
-  // 页脚自 #1669 起在外壳里：文案与宽度走 override，不再有实体 wardrobe_foot 节点。
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: k.title,
-    eyebrow: k.eyebrow,
-    foot: { ...k.footTexts, textWidth: WARDROBE.footTextWidth },
-  });
+  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
   buildWardrobePreview(b, preview, k);
 
   // ① 页签（两颗实体 TabItem：prefab 化前称号走 TabStrip.prefab、元神走 tab-kit 手拼）
@@ -441,8 +422,7 @@ function buildAttrAllocate() {
   const WIDTH = 388;
   const root = b.node("AttrAllocateDialog", null, {});
   b.ui(root, W, H);
-  // 第一子节点：外壳实例。**不传 foot** —— 本窗的「底部说明条」是内容的一部分（第 ⑤ 段是实体），
-  // 页脚压根不走 openFrame 的 foot（layout 注释：该 layout 的 foot 不是 panel-foot 页脚）。
+  // 第一子节点：外壳实例
   const preview = shellPreview(b, root, { width: W, height: H, title: "属性", eyebrow: "角色" });
   buildAttrPreview(b, preview);
 
@@ -481,29 +461,6 @@ function buildAttrAllocate() {
   b.fillRect("attr_alloc_divider", root, { x: 0, y: 12, w: WIDTH, h: 1, fill: T.line[1] });
   const rows = b.group("attr_rows", root, { x: 0, y: 0, w: WIDTH, h: 190 });
 
-  // ⑤ 底部说明条（两条小字 + 上方分隔线；位置见 layout.foot）
-  b.fillRect("attr_foot_divider", root, { x: 0, y: -194, w: WIDTH, h: 1, fill: T.line[1] });
-  const footLeft = b.label("attr_foot_left", root, {
-    x: -84,
-    y: -212,
-    w: 260,
-    h: 16,
-    text: "加点后即时生效，由服务端结算",
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 0,
-  });
-  const footRight = b.label("attr_foot_right", root, {
-    x: 118,
-    y: -212,
-    w: 150,
-    h: 16,
-    text: "点数用尽后加号置灰",
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 0,
-  });
-
   b.custom(scriptType("ui/components/dialogs/AttrAllocateBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
     pointsValue: { __id__: b.compIdOf(pointsValue, "cc.Label") },
@@ -511,8 +468,6 @@ function buildAttrAllocate() {
     rows: { __id__: rows },
     overviewTitle: { __id__: b.compIdOf(overviewTitle, "cc.Label") },
     allocTitle: { __id__: b.compIdOf(allocTitle, "cc.Label") },
-    footLeft: { __id__: b.compIdOf(footLeft, "cc.Label") },
-    footRight: { __id__: b.compIdOf(footRight, "cc.Label") },
   });
   return b;
 }
@@ -588,9 +543,6 @@ function buildAchievement() {
   const H = 440;
   /** achievementDialogLayout.list：536×300 @(0,-27) */
   const LIST = { x: 0, y: -27, width: 536, height: 300 };
-  /** 页脚 textWidth（dialogFootLayout(580×440, 240)） */
-  const FOOT_TEXT_WIDTH = 240;
-
   const root = b.node("AchievementDialog", null, {});
   b.ui(root, W, H);
   const preview = shellPreview(b, root, {
@@ -598,7 +550,6 @@ function buildAchievement() {
     height: H,
     title: "成就",
     eyebrow: "荣誉",
-    foot: { left: "达成即自动记录，奖励要点一下才进包", right: "隐藏成就达成后才揭晓条件", textWidth: FOOT_TEXT_WIDTH },
   });
   buildAchievementPreview(b, preview, LIST);
 

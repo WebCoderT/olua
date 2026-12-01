@@ -11,7 +11,7 @@
  * growthAttribute / growthCost / growthUpgradeButton / growthShowline 一处改三窗同变），
  * 所以本文件只有一张差异表 `KINDS`，几何常量 `GEOM` 三窗共用。
  *
- * 三个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供、页脚是实体 `DialogFoot`），
+ * 三个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
  * （真外壳 + 三栏示意，运行时 Body.onLoad 整块隐藏）。
  *
@@ -79,7 +79,6 @@ const KINDS = [
     showlineText: "勾选「外显」后，当前战魂挂在主角右上角",
     button: "soul_upgrade_button",
     buttonText: "升 级",
-    footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
   },
   {
     key: "title",
@@ -108,7 +107,6 @@ const KINDS = [
     showlineText: "称号解锁后常显头顶，全服可见",
     button: "title_upgrade_button",
     buttonText: "升 级",
-    footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
   },
   {
     key: "rank",
@@ -137,7 +135,6 @@ const KINDS = [
     showlineText: "晋升后头顶军衔红字同步更换",
     button: "rank_upgrade_button",
     buttonText: "晋 升",
-    footTexts: { left: "左栏列出全部阶位 · 点一档看差异", right: "晋升消耗绑定元宝，由服务端结算" },
   },
 ];
 
@@ -301,9 +298,7 @@ function buildKind(k) {
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
   // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
-  // 页脚不在这里 mock —— 三窗的页脚都是**实体** DialogFoot（在根下，打开 prefab 就能看见）。
-  // 页脚随外壳（#1669）：文案与单侧宽度走 override，不再画实体
-  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow, foot: { ...k.footTexts, textWidth: 300 } });
+  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
   buildPreview(b, preview, k);
 
   // ① 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的 paintRoundedPanel）

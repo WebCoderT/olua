@@ -7,7 +7,7 @@
  * - `FashionDialog.prefab`（600×500：当前穿戴行 + 四列卡片滚动区 + 页脚）
  * - `AutoRecycleDialog.prefab`（520×540：说明行 + 部位×等级段勾选清单 + 一键回收）
  *
- * 三个都是**壳内本体**（外壳 / 页脚由 `DialogFrame.prefab` / `DialogFoot.prefab` 提供），
+ * 三个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
  * （真外壳 + 数据区示意，运行时 Body.onLoad 整块隐藏）。
  *
@@ -37,9 +37,8 @@ function buildBag() {
   const H = 540;
   /** 网格槽位（bagGridLayout.position 由 BagGridView 自己设，槽位保持 0） */
   const GRID = { width: 570, height: 362, x: 0, y: 0 };
-  /** 计数行（layout.countLine）与页脚（dialogFootLayout(600×540, 250)） */
+  /** 计数行（layout.countLine） */
   const COUNT = { y: 206, leftX: -160, rightX: 160, width: 250, height: 14, fontSize: 11 };
-  const FOOT = { lineY: -246, textY: -262, leftX: -155, rightX: 155, width: 250, height: 14 };
   /** 格子（bagGridLayout.cellSize / rowSpacing）与按钮（layout.buttonSize / 四键中心） */
   const CELL = { size: 50, gap: 2, columns: 11, rows: 7 };
   const BUTTON = { width: 118, height: 36, y: -215, xs: [-198, -66, 66, 198] };
@@ -51,8 +50,6 @@ function buildBag() {
     height: H,
     title: "背包",
     eyebrow: "快捷键 · B",
-    // 页脚随外壳（#1669）：文案与单侧宽度走 override，不再有实体 bag_foot 节点
-    foot: { left: "右键穿戴 · 左键使用/喝药 · 拖拽换位", right: "回收可得绑定元宝", textWidth: FOOT.width },
   });
 
   // 网格示意：7 行 × 11 列（与真实网格同尺寸，空格只有 1px 弱金线）
@@ -175,7 +172,6 @@ function buildFashion() {
     height: H,
     title: "衣 柜",
     eyebrow: "时装",
-    foot: { left: "点卡片即穿脱 · 未拥有的看得到穿不了", right: "时装只改外观，不影响属性", textWidth: 250 },
   });
 
   // 卡片示意：两行 × 四列（网格中心为原点、行号越大越负，与 createCard 同款）

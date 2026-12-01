@@ -8,7 +8,7 @@ const { ccclass, property } = _decorator;
  * 自动使用弹窗**本体**组件（#1593 批 3a）
  *
  * 本体是 `ui/prefabs/dialogs/AutoUseDialog.prefab`，由 Game 场景的
- * `Game.autoUseDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供（本窗无页脚）——
+ * `Game.autoUseDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
  * 这里承载外壳里的静态件：
  * - 顶部说明行（`auto_use_dialog_hint`）；
  * - 可使用物品滚动清单的视口与内容容器（`auto_use_list` / `auto_use_list_content`）；

@@ -47,13 +47,13 @@ const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof t
  *
  * 本体是 `ui/prefabs/dialogs/RoleInfoDialog.prefab`，由 Game 场景的
  * `Game.roleInfoDialogPrefab` 静态注入（DialogFrame / NpcDialog 同一套，不走 resources.load）。
- * 弹窗外壳（含页脚）由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
+ * 弹窗外壳由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
  * 与 MapPreviewDialog 同口径：这里只承载
  * 「角色信息弹窗独有」的内容层，不复制第二份壳。
  *
  * ## prefab 里能看到什么
  * 编辑器打开 prefab 会看到完整的一张「角色信息」：`editor_preview` 子节点里放的是
- * 仅供预览的底板 / 标题 / 眉题 / 关闭键 / 页脚 / 内观占位与「自动穿戴」勾选行
+ * 仅供预览的底板 / 标题 / 眉题 / 关闭键 / 内观占位与「自动穿戴」勾选行
  * （运行时 `onLoad` 整块隐藏，外壳由 DialogFrame 提供）；真实内容（13 个装备槽、
  * 8 行基础属性、属性 / 社交 / 时装三个入口按钮）全部是**可编辑的实体节点**，
  * 运行时只往这些节点里填数据，不再按配置重建。
@@ -74,7 +74,7 @@ export default class RoleInfoBody extends Component {
     return RoleInfoBody.prefab;
   }
 
-  /** 仅编辑器可见的预览块（底板 / 标题 / 页脚 / 内观占位 / 自动穿戴占位）；运行时整块隐藏 */
+  /** 仅编辑器可见的预览块（底板 / 标题 / 内观占位 / 自动穿戴占位）；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 内观容器（RoleInShowView 运行时挂进来；prefab 里的角色剪影在 editorPreview 里） */

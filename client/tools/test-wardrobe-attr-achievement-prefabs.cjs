@@ -19,7 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { FRAME_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -162,9 +162,6 @@ try {
   const titleInfo = infoOf(wardrobeInfo, "wardrobeInfo");
   const soulInfo = infoOf(soulLayout, "soulWardrobe");
 
-  /** 页脚 textWidth（两窗都是 300，走外壳实例的 footTextWidth override） */
-  const FOOT_TEXT_WIDTH = 300;
-
   // 属性窗
   const attrLayout = blockOf(characterConfig, "attrAllocateDialogLayout");
   const attrPoints = fieldBody(attrLayout, "points");
@@ -173,7 +170,6 @@ try {
   const attrList = fieldBody(attrLayout, "list");
   /** 顶层 row 在 list 之后（overview 里也有一个 row，从 list 起点往后找才是顶层那个） */
   const attrRow = fieldBody(attrLayout.slice(attrLayout.indexOf("list: {")), "row");
-  const attrFoot = fieldBody(attrLayout, "foot");
   const ATTR = {
     /** 弹窗尺寸是**顶层** size（sectionTitle 里也有一个 Size，别拿错） */
     width: num(attrLayout, /\n  size: new Size\((\d+), \d+\),/, "attr.size.width"),
@@ -194,13 +190,6 @@ try {
     rowWidth: num(attrRow, /width: (\d+),/, "row.width"),
     rowHeight: num(attrRow, /height: (\d+),/, "row.height"),
     rowGap: num(attrList, /\n    gap: (\d+),/, "list.gap"),
-    footDividerY: num(attrFoot, /dividerY: (-?\d+),/, "foot.dividerY"),
-    footY: num(attrFoot, /\n    y: (-?\d+),/, "foot.y"),
-    footNoteHeight: num(attrFoot, /noteHeight: (\d+),/, "foot.noteHeight"),
-    footLeftX: num(attrFoot, /left: \{ name: "attr_foot_left", x: (-?\d+),/, "foot.left.x"),
-    footLeftWidth: num(attrFoot, /left: \{[^}]*width: (\d+),/, "foot.left.width"),
-    footRightX: num(attrFoot, /right: \{[^}]*x: (-?\d+),/, "foot.right.x"),
-    footRightWidth: num(attrFoot, /right: \{[^}]*width: (\d+),/, "foot.right.width"),
     /** 段标题 x（sectionTitle.x） */
     sectionX: num(attrLayout, /sectionTitle: \{ x: (-?\d+),/, "sectionTitle.x"),
   };
@@ -220,7 +209,6 @@ try {
     listHeight: num(achievementConfig, /list: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.list.height"),
     /** 成就行行距 = layout.row.gap = T.spacing.sp3（令牌是数值来源，layout 引用它） */
     rowGap: num(tokensConfig, /sp3: (\d+),/, "spacing.sp3"),
-    footTextWidth: 240,
   };
   const achTabColumns = /columns: \[(-?\d+), (\d+), (\d+)\]/.exec(achievementConfig);
   const ACH_TAB_COLUMNS = achTabColumns ? [Number(achTabColumns[1]), Number(achTabColumns[2]), Number(achTabColumns[3])] : null;
@@ -235,9 +223,8 @@ try {
     dialogFrame: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFrame.ts.meta")).uuid),
   };
 
-  /** 四份 prefab 的公共结构守点 */
-  // foot：本窗预览里该不该打开外壳的 Foot（有 footTexts 的窗传 true）
-  const checkStructure = (name, contract, foot = false) => {
+  /** 四份 prefab 的公共结构守点（页脚自 #1673 起整体退役，所有窗一律不许有） */
+  const checkStructure = (name, contract) => {
     console.log(`\n— A. ${contract.name} 结构 —`);
     const p = loadPrefab(contract.name);
     const { objs, nodes, byName, childrenOf, compsOf, compOf, sizeOf } = p;
@@ -286,9 +273,11 @@ try {
     // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name, foot });
-    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役
+    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
+    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
+    check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
@@ -355,8 +344,8 @@ try {
   ];
 
   for (const kind of WARDROBE_KINDS) {
-    // 三窗页脚都是根下实体 `wardrobe_foot`（Body 的 @property 组件引用），预览里不挂实例
-    const p = checkStructure(kind.key, kind.contract, true); // 总览双窗都有页脚（#1669 在外壳里）
+    // 页脚自 #1673 起整体退役（三窗都不再有 `wardrobe_foot`，外壳里也没有 Foot 子树）
+    const p = checkStructure(kind.key, kind.contract);
     const { objs, byName, childrenOf, compOf, sizeOf, meta } = p;
     const g = kind.contract.nodes;
 
@@ -443,15 +432,6 @@ try {
       `${sizeOf(showlineText)?.width}`,
     );
 
-    // ⑦ 页脚：自 #1669 起在外壳实例里（几何与文案都在 override 上，实体节点已删）
-    check("外壳页脚已打开", instanceOverride(objs, FRAME_REL, "Foot", "_active") === true);
-    check("页脚分隔线 y = -H/2 + 24", instanceOverride(objs, FRAME_REL, "FootRule", "_lpos")?.y === -540 / 2 + 24);
-    check("页脚分隔线宽 = 300", instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize")?.width === FOOT_TEXT_WIDTH);
-    check("页脚左字 x = -W/2 + 20 + 150", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.x === -880 / 2 + 20 + FOOT_TEXT_WIDTH / 2);
-    check("页脚右字 x = W/2 - 20 - 150", instanceOverride(objs, FRAME_REL, "FootRight", "_lpos")?.x === 880 / 2 - 20 - FOOT_TEXT_WIDTH / 2);
-    check("页脚字 y = -H/2 + 8", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.y === -540 / 2 + 8);
-    check("外壳 footTextWidth = 300", instanceOverride(objs, FRAME_REL, `DialogFrame|${TYPES.dialogFrame}`, "footTextWidth") === FOOT_TEXT_WIDTH);
-
     // ⑧ Body 组件：存在、@property 全绑、指向的类型对
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
     const bodyComp = objs.find((o) => o.__type__ === bodyType);
@@ -491,8 +471,6 @@ try {
       contract: contractOf(characterConfig, "attrAllocateDialogPrefab"),
       width: ATTR.width,
       height: ATTR.height,
-      /** 属性窗走 openFrame 的「无 foot」骨架：页脚不进 prefab */
-      footInPrefab: false,
     },
     {
       key: "achievement",
@@ -502,20 +480,17 @@ try {
       contract: contractOf(achievementConfig, "achievementDialogPrefab"),
       width: ACH.width,
       height: ACH.height,
-      /** 成就窗走 openFrame 的 foot：页脚由 DialogFoot.prefab 实例化，prefab 里只在 preview mock */
-      footInPrefab: false,
     },
   ];
 
   for (const kind of SIMPLE) {
-    const p = checkStructure(kind.key, kind.contract, kind.key === "achievement");
+    const p = checkStructure(kind.key, kind.contract);
     const { objs, byName, compOf, sizeOf, meta } = p;
     const g = kind.contract.nodes;
     const rootSize = sizeOf(p.root);
     check(`根尺寸 = ${kind.width}×${kind.height}`, rootSize?.width === kind.width && rootSize?.height === kind.height, `${rootSize?.width}×${rootSize?.height}`);
-    // 页脚归属：两窗都不在 prefab 里放实体 DialogFoot（只在 editor_preview mock）
-    check("prefab 里没有实体 DialogFoot（页脚归 openFrame / 或本窗无 panel-foot）", !objs.some((o) => o.__type__ === TYPES.dialogFoot));
-    // 页脚已由 checkStructure 的 shellPreviewErrors(foot) 覆盖
+    // 页脚自 #1673 起整体退役：两窗连 mock 都不许有（外壳 Foot* override / 实体 `*_foot` 都不许）
+    check("两窗连页脚 mock 都不许有（#1673）", !/Foot/.test(JSON.stringify(objs)) && !/foot/i.test(JSON.stringify(objs)), "prefab 里还能搜到 foot = 页脚回潮");
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
     const bodyComp = objs.find((o) => o.__type__ === bodyType);
     check(`${kind.contract.name} 有 ${kind.body} 组件`, !!bodyComp);
@@ -533,7 +508,6 @@ try {
         ["pointsRule", ATTR.pointsDividerY, "points.dividerY"],
         ["overviewRule", ATTR.overviewDividerY, "overview.dividerY"],
         ["allocRule", ATTR.allocDividerY, "list.dividerY"],
-        ["footRule", ATTR.footDividerY, "foot.dividerY"],
       ]) {
         const rule = byName(g[field]);
         check(`${field} 是 FillRect`, !!compOf(rule, TYPES.fillRect));
@@ -544,13 +518,12 @@ try {
       check("两个段标题 y = layout", byName(g.overviewTitle)?._lpos.y === ATTR.overviewTitleY && byName(g.allocTitle)?._lpos.y === ATTR.allocTitleY, `${byName(g.overviewTitle)?._lpos.y} / ${byName(g.allocTitle)?._lpos.y}`);
       check("总览容器 = 整幅（420×460 在原点）", sizeOf(byName(g.overview))?.width === ATTR.width && sizeOf(byName(g.overview))?.height === ATTR.height && byName(g.overview)?._lpos.x === 0 && byName(g.overview)?._lpos.y === 0);
       check("四维容器 = layout.list.size（388×190 在原点）", sizeOf(byName(g.rows))?.width === ATTR.allocSizeWidth && sizeOf(byName(g.rows))?.height === ATTR.allocSizeHeight && byName(g.rows)?._lpos.x === 0 && byName(g.rows)?._lpos.y === 0);
-      check("底部左说明 x/y/宽 = layout.foot", byName(g.footLeft)?._lpos.x === ATTR.footLeftX && byName(g.footLeft)?._lpos.y === ATTR.footY && sizeOf(byName(g.footLeft))?.width === ATTR.footLeftWidth, `${byName(g.footLeft)?._lpos.x},${byName(g.footLeft)?._lpos.y} ${sizeOf(byName(g.footLeft))?.width}`);
-      check("底部右说明 x/y/宽 = layout.foot", byName(g.footRight)?._lpos.x === ATTR.footRightX && byName(g.footRight)?._lpos.y === ATTR.footY && sizeOf(byName(g.footRight))?.width === ATTR.footRightWidth, `${byName(g.footRight)?._lpos.x},${byName(g.footRight)?._lpos.y} ${sizeOf(byName(g.footRight))?.width}`);
-      check("底部说明行高 = layout.foot.noteHeight", sizeOf(byName(g.footLeft))?.height === ATTR.footNoteHeight && sizeOf(byName(g.footRight))?.height === ATTR.footNoteHeight);
+      // 底部说明条（`attr_foot_divider` + 两行小字）自 #1673 起整块删除 —— 这时只钉「不许回来」
+      check("属性窗底部说明条已删（#1673）", !["attrFootDivider", "attrFootLeft", "attrFootRight"].some((k) => k in g), Object.keys(g).filter((k) => /foot/i.test(k)).join(","));
       // 预览里画了两段示意（总览 10 行 + 四维 4 行）
       check("editor_preview 里有总览行示意", !!byName("preview_overview_0_dot") && !!byName("preview_overview_9_value"));
       check("editor_preview 里有四维行示意", !!byName("preview_attr_row_0") && !!byName("preview_attr_row_3"));
-      check("Body 四个写入口都在", !!bodyComp?.pointsValue && !!bodyComp?.overviewTitle && !!bodyComp?.allocTitle && !!bodyComp?.footLeft && !!bodyComp?.footRight);
+      check("Body 三个写入口都在", !!bodyComp?.pointsValue && !!bodyComp?.overviewTitle && !!bodyComp?.allocTitle);
     }
     // 成就窗的专属几何
     if (kind.key === "achievement") {
@@ -566,11 +539,7 @@ try {
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
       check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
-      // 页脚几何在外壳实例的 override 里（#1669 并入 DialogFrame）—— 从 override 读值，仍然守几何公式
-      const ruleSize = instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize");
-      const leftPos = instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos");
-      check("preview 页脚线宽 = dialogFootLayout 的 textWidth", ruleSize?.width === ACH.footTextWidth, `${ruleSize?.width}`);
-      check("preview 页脚左字 x = -W/2 + 20 + textWidth/2", leftPos?.x === -ACH.width / 2 + 20 + ACH.footTextWidth / 2, `${leftPos?.x}`);
+      // 页脚自 #1673 起整体退役：preview 里也不再 mock 页脚（由 checkStructure 的 Foot* 反向断言统一挡）
       check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summary && bodyComp?.scroll && bodyComp?.content));
     }
   }
@@ -609,7 +578,8 @@ try {
   check("GrowthWardrobeBody: 静态 prefab 按 kind 存表", /prefabs: Partial<Record<GrowthWardrobeKind, Prefab>>/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 补画金勾（Graphics 现画不进 prefab）", /drawVectorIcon\(this\.showlineCheck, icons\.growthCheck/.test(bodySources.GrowthWardrobeBody));
-  check("AttrAllocateBody: 有 setPoints / setSectionTitles / setFootTexts", /public setPoints\(/.test(bodySources.AttrAllocateBody) && /public setSectionTitles\(/.test(bodySources.AttrAllocateBody) && /public setFootTexts\(/.test(bodySources.AttrAllocateBody));
+  check("AttrAllocateBody: 有 setPoints / setSectionTitles", /public setPoints\(/.test(bodySources.AttrAllocateBody) && /public setSectionTitles\(/.test(bodySources.AttrAllocateBody));
+  check("AttrAllocateBody: 底部说明条写入口已删（#1673）", !/setFootTexts|footLeft|footRight/.test(bodySources.AttrAllocateBody), "Body 还留着页脚写入口");
   check("AchievementBody: 有 tabOf / setSummary", /public tabOf\(/.test(bodySources.AchievementBody) && /public setSummary\(/.test(bodySources.AchievementBody));
   check("AchievementBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.AchievementBody));
 
@@ -621,13 +591,14 @@ try {
   check("总览引擎的页签走实体 TabItem（prefab 路径）", /view\.tabAll\.onTap\(\(\) => this\.selectTab\("all"\), this\)/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
   check("总览引擎保留旧的 TabStrip / tab-kit 分叉（legacy 路径）", /TabStrip\.getPrefab\(\)/.test(wardrobeSource) && /createTabStrip\(dialog/.test(wardrobeSource));
   check("总览引擎双按钮走 ToneButton.onTap", /view\.wearButton\?\.onTap\(\(\) => void this\.wear\("worn"\), this\)/.test(wardrobeSource));
-  check("总览引擎页脚文案随外壳建", /\.\.\.layout\.footTexts,[\s\S]{0,60}textWidth: layout\.footTextWidth/.test(wardrobeSource));
+  check("总览引擎不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(wardrobeSource), "调用点还在传页脚参数");
 
   const attrSource = read("assets/ui/components/dialogs/AttrAllocateDialog.ts");
   check("属性窗取 prefab 走 AttrAllocateBody.getPrefab()", /AttrAllocateBody\.getPrefab\(\)/.test(attrSource));
   check("属性窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(attrSource) && /console\.warn\(/.test(attrSource) && /private buildLegacy\(dialog: Node\)/.test(attrSource));
   check("属性窗点数走 Body 写入口", /if \(this\.view\) this\.view\.setPoints\(pointsText\)/.test(attrSource));
-  check("属性窗段标题 / 底部说明走 Body", /view\.setSectionTitles\(/.test(attrSource) && /view\.setFootTexts\(/.test(attrSource));
+  check("属性窗段标题走 Body", /view\.setSectionTitles\(/.test(attrSource));
+  check("属性窗不再写底部说明（#1673）", !/setFootTexts|attr_foot_/.test(attrSource), "编排类还在建底部说明条");
 
   const achSource = read("assets/ui/components/dialogs/AchievementDialog.ts");
   check("成就窗取 prefab 走 AchievementBody.getPrefab()", /AchievementBody\.getPrefab\(\)/.test(achSource));
