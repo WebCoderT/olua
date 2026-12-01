@@ -12,7 +12,7 @@ import { SkillEffectWorkbench } from "../components/SkillEffectWorkbench";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
-import { invalidateSkillEffects } from "./SkillsPage";
+import { invalidateSkillEffects } from "../components/effect-library";
 import {
   SKILL_EFFECT_CATEGORY_HINTS,
   SKILL_EFFECT_CATEGORY_LABELS,

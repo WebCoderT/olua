@@ -250,4 +250,27 @@ ok("合法值放行、大小写 / 别名 / 非字符串一律拒", () => {
   assert.deepEqual([...SKILL_EFFECT_LAYER_VALUES], ["over", "under"]);
 });
 
+console.log("\n管理端共用加载器（技能页四槽位 + 状态页身上特效）");
+
+/** 两段源码断言共用：读 `effect-library.ts` 的当前内容 */
+function effectLibrarySource(): string {
+  return fs.readFileSync(path.join(ROOT, "admin/src/components/effect-library.ts"), "utf8");
+}
+
+ok("每页 100 条（PageQueryDto 的 @Max(100)），不是 200", () => {
+  const source = effectLibrarySource();
+  const pageSize = /const PAGE_SIZE = (\d+);/.exec(source);
+  assert.ok(pageSize, "PAGE_SIZE 的声明写法变了（本断言读不到）");
+  assert.equal(Number(pageSize![1]), 100);
+  assert.ok(!/size:\s*200/.test(source), "不许再出现 size: 200 —— 整页 400，状态页会显示「特效库读取失败」（#1693）");
+  assert.ok(/size: PAGE_SIZE/.test(source), "请求里用 PAGE_SIZE 常量，别再另写一个字面量");
+});
+
+ok("超过一页时按 total 翻页取全量（第 101 条也要能选到）", () => {
+  const source = effectLibrarySource();
+  assert.ok(/all\.length >= result\.total/.test(source), "翻页判据是「已取条数 >= total 就停」");
+  assert.ok(/for \(let page = 1; page <= MAX_PAGES; page \+= 1\)/.test(source), "翻页有上限（MAX_PAGES），不靠后端 total 保证收敛");
+  assert.ok(/result\.list\.length < PAGE_SIZE/.test(source), "短页也停（total 算多了时不至于多打空请求）");
+});
+
 console.log(`\n✓ ${passed} 项通过`);

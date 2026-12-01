@@ -2038,7 +2038,7 @@ export class GameConfigService {
     if (dto.action !== undefined) next.action = dto.action;
     // 技能特效槽位（#1656）：0 = 取消配置；非 0 时记录必须存在且类别与槽位一致
     // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）。
-    // 状态特效不在这四个槽位里（#1670）：身上那一层写 statuses.effect
+    // 状态特效不在这四个槽位里（#1670 / #1685）：身上那一层是 statuses.effect_id 指向的记录 id
     if (dto.effectAttackId !== undefined) next.effect_attack_id = this.skillEffectSlotValue("attack", dto.effectAttackId);
     if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue("skill", dto.effectSkillId);
     if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue("target", dto.effectTargetId);
@@ -2250,13 +2250,17 @@ export class GameConfigService {
   deleteSkillEffect(id: number): SkillEffectDeletedDto {
     this.requireSkillEffect(id);
     const refs = this.skillEffectsRepo.referencingSkills(id);
-    if (refs.length > 0) {
-      const names = refs.map((row) => `${row.id}${row.label ? ` ${row.label}` : ""}`).join("、");
+    const statusRefs = this.skillEffectsRepo.referencingStatuses(id);
+    if (refs.length > 0 || statusRefs.length > 0) {
+      const names = [
+        ...refs.map((row) => `技能 ${row.id}${row.label ? ` ${row.label}` : ""}`),
+        ...statusRefs.map((row) => `状态 ${row.id}${row.label ? ` ${row.label}` : ""}`),
+      ].join("、");
       // 409（不是 400）：与 MONSTER_IN_USE / MAP_IN_USE 同一口径 —— 请求本身没错，
       // 是「这东西还在被用」。前端据此能把它和「填错了」区分开
       throw BizException.conflict(
         BizCode.SKILL_EFFECT_IN_USE,
-        `特效 #${id} 仍被 ${refs.length} 个技能引用（${names}），先取消引用再删`,
+        `特效 #${id} 仍被 ${refs.length + statusRefs.length} 处引用（${names}），先取消引用再删`,
       );
     }
     this.skillEffectsRepo.remove(id);
@@ -2347,7 +2351,14 @@ export class GameConfigService {
     };
     const rows = this.statusesRepo.list(options);
     const total = this.statusesRepo.count(options);
-    return { list: rows.map(StatusDto.from), total, page: options.page, size: options.size };
+    // 身上特效（#1685）：一次读全表再把 id 展开成记录，避免逐行回查
+    const effectsById = this.skillEffectsMap();
+    return {
+      list: rows.map((row) => StatusDto.from(row, effectsById)),
+      total,
+      page: options.page,
+      size: options.size,
+    };
   }
 
   updateStatus(id: string, dto: UpdateStatusDto): StatusDto {
@@ -2358,12 +2369,8 @@ export class GameConfigService {
     if (dto.duration !== undefined) next.duration = dto.duration;
     if (dto.source !== undefined) next.source = dto.source;
     if (dto.description !== undefined) next.description = dto.description;
-    if (dto.effect !== undefined) next.effect = dto.effect;
-    if (dto.effectHoldLast !== undefined) next.effect_hold_last = dto.effectHoldLast ? 1 : 0;
-    // 特效挂点（#1652）：只影响表现，不参与结算；默认 0 / 0 / 1 与改动前完全一致
-    if (dto.effectOffsetX !== undefined) next.effect_offset_x = roundEffectPlacement(dto.effectOffsetX);
-    if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
-    if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
+    // 身上特效（#1685）：只认记录 id，资源 / 8 方向偏移 / 缩放 / 播放形态都读记录
+    if (dto.effectId !== undefined) next.effect_id = this.statusEffectIdValue(dto.effectId);
     if (dto.combat !== undefined) next.combat = serializeCombat(dto.combat);
     // 按等级的属性提高比例（#1674）：整份替换。空数组 = 没有等级曲线（= 旧行为）
     if (dto.levels !== undefined) next.levels = serializeLevels(dto.levels);
@@ -2383,7 +2390,23 @@ export class GameConfigService {
     // 状态的 combat 从 #822 起进了结算层（`runtime-config-cache` 的 statusOf）——
     // 不重装就是「管理端把格挡改成 100%、服务端还按老值掷骰」，而且没有任何报错
     this.touchRuntime();
-    return StatusDto.from(this.requireStatus(id));
+    return StatusDto.from(this.requireStatus(id), this.skillEffectsMap());
+  }
+
+  /**
+   * 状态身上特效的引用校验（#1685）
+   *
+   * 0 = 取消配置；非 0 时记录必须存在。**不校验类别** —— 用户口径是「关联的就是技能特效
+   * 中的数据」，任意类别的记录都能挂到状态上（类别决定的是技能侧「贴谁 + 用哪个参考物对齐」，
+   * 而状态特效永远贴在自己身上，用哪条是运营的美术选择）。
+   */
+  private statusEffectIdValue(id: number): number {
+    const value = Math.floor(Number(id) || 0);
+    if (value <= 0) return 0;
+    if (!this.skillEffectsRepo.findById(value)) {
+      throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${value} 不存在`);
+    }
+    return value;
   }
 
   // —— 任务配置（#396：允许动态增删；被进度 / 链前置引用中的行拒删）——

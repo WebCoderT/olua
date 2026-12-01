@@ -968,12 +968,10 @@ function statusRowToConfig(row: StatusRow): StatusConfig {
     duration: row.duration,
     source: row.source as StatusSource,
     description: row.description,
-    effect: row.effect || undefined,
-    effectHoldLast: row.effectHoldLast,
-    // 特效挂点（#1652）：管理端拖出来的偏移 / 缩放。缺省 0 / 0 / 1 = 与改动前逐像素一致
-    effectOffsetX: Number(row.effectOffsetX) || 0,
-    effectOffsetY: Number(row.effectOffsetY) || 0,
-    effectScale: Number(row.effectScale) > 0 ? Number(row.effectScale) : 1,
+    // 身上特效（#1685）：服务端下发的是「关联的那条 skill_effects 记录」，与技能的四个槽位
+    // 同一个库。资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里，客户端不再自己拼一套
+    effectId: Number(row.effectId) || 0,
+    effect: toSkillEffect(row.effect),
     // 四个维度全缺省 = 纯表现状态（与 StatusCombatConfig 的「缺省不参与」一致）
     combat: {
       blockChance: row.combat?.blockChance,

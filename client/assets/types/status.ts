@@ -2,6 +2,9 @@
  * 状态来源（状态如何获得：技能 / 装备 / VIP 等增值属性 / 其他）
  * 状态的添加入口统一是 core/StatusManager.apply，来源只作标记（供后续按来源查询/过滤）
  */
+// 身上特效与技能的四个槽位是同一个记录类型（#1685）；`import type` 不会造出运行期循环
+import type { SkillEffectConfig } from "./skill";
+
 export enum StatusSource {
   /** 主动/被动技能释放时获得 */
   SKILL = "skill",
@@ -83,28 +86,15 @@ export interface StatusConfig {
    */
   control?: StatusControlConfig;
   /**
-   * 身上循环播放的特效图集（resources 下 TexturePacker 图集路径，不含扩展名，
-   * 如 "effect/skill/2009"）；不配置则只在图标栏显示、身上不播特效。
-   * 播放帧率与挂点偏移统一在 configs/effect 的 statusEffect（所有状态同一口径）
-   */
-  effect?: string;
-  /**
-   * 身上特效是否「只播一遍并停在尾帧」（缺省 false = 循环播放）。
-   * 适合护体神盾这类播完就是完整形态的驻场特效；循环类特效不要配
-   */
-  effectHoldLast?: boolean;
-  /**
-   * 身上特效相对锚点的水平偏移（像素，右为正；#1652）
+   * 身上持续特效：关联的那条「技能特效」记录（#1685；没配就是 undefined，只在图标栏显示）
    *
-   * 与 `configs/effect` 的 `statusEffect.offset` 是**叠加**关系：全局那份是所有状态的
-   * 基准口径，这里是这一条状态自己的微调（管理端「特效挂点工作台」拖出来的值）。
-   * 缺省 0 = 与 #1652 之前完全一致。
+   * 资源 / 8 方向偏移 / 缩放 / 播放形态全在这里，与技能的四个槽位**同一个库** ——
+   * 状态侧不再有自己的资源路径与挂点（#1652 那套单组偏移已随 #1685 下线）。
+   * 服务端只下发一项：`effectId` 指向的记录本体（快照里直接展开）。
    */
-  effectOffsetX?: number;
-  /** 身上特效相对锚点的垂直偏移（像素，上为正；#1652） */
-  effectOffsetY?: number;
-  /** 身上特效的等比缩放（1 = 原始尺寸；#1652） */
-  effectScale?: number;
+  effectId?: number;
+  /** 身上持续特效的记录（见 `SkillEffectConfig`）；缺省 = 不播 */
+  effect?: SkillEffectConfig;
 }
 
 /**

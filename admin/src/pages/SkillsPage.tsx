@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   formatTime,
   OCCUPATION_LABELS,
@@ -10,11 +10,11 @@ import {
   SKILL_OWNER_OPTIONS,
   SKILL_TARGET_TYPE_LABELS,
   skillsApi,
-  skillEffectsApi,
   statusesApi,
 } from "../api";
 import type { CreateSkill, DamageCoefficient, PageResult, Skill, SkillEffect, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
+import { loadSkillEffects } from "../components/effect-library";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -110,6 +110,25 @@ interface SkillForm {
   secondHitRatio: string;
   /** 拉人距离（像素，0 = 不拉；#826 第三批） */
   pullDistance: string;
+  /**
+   * 特殊效果开关（#1691）：勾中才渲染、才校验、才提交
+   *
+   * 释放限制只有「施法距离 / 等级需求 / 动作锁」三项；击退 / 拉人 / 暴击 / 无视防御 /
+   * 两段连击都是「这个技能做了什么」，按需勾选 —— 不勾 = 没有该项（提交 0）。
+   * 状态技能整段不渲染：技能只负责释放，属性在状态页配。
+   */
+  special: {
+    /** 击退（距离 + 撞飞概率） */
+    push: boolean;
+    /** 拉人（距离） */
+    pull: boolean;
+    /** 暴击（自带暴击率 + 暴击倍率） */
+    crit: boolean;
+    /** 无视防御比例 */
+    defIgnore: boolean;
+    /** 两段连击（第二段系数） */
+    secondHit: boolean;
+  };
   description: string;
   coefficients: DamageCoefficient[];
 }
@@ -160,6 +179,15 @@ function toForm(item: Skill): SkillForm {
     defIgnore: String(item.defIgnore),
     secondHitRatio: String(item.secondHitRatio),
     pullDistance: String(item.pullDistance),
+    // 特殊效果开关（#1691）：以「配了值」为开 —— 击退距离 0 就是没配，
+    // 打开页面时不该凭空多出五个已勾选的组（那会让人以为每个技能都会击退）
+    special: {
+      push: (Number(item.pushDistance) || 0) > 0,
+      pull: (Number(item.pullDistance) || 0) > 0,
+      crit: (Number(item.critRate) || 0) > 0 || (Number(item.critDamage) || 0) > 0,
+      defIgnore: (Number(item.defIgnore) || 0) > 0,
+      secondHit: (Number(item.secondHitRatio) || 0) > 0,
+    },
     description: item.description,
     coefficients: item.damageCoefficients.map((entry) => ({ ...entry })),
   };
@@ -196,34 +224,6 @@ const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectAttackId" | "effectSkill
   target: "effectTargetId",
   area: "effectAreaId",
 };
-
-/** 拉一次特效库（两个弹窗共用；页面级缓存，弹窗每次打开不重复打接口） */
-let skillEffectCache: SkillEffect[] | null = null;
-let skillEffectTask: Promise<SkillEffect[]> | null = null;
-
-function loadSkillEffects(): Promise<SkillEffect[]> {
-  if (skillEffectCache) return Promise.resolve(skillEffectCache);
-  if (skillEffectTask) return skillEffectTask;
-  skillEffectTask = skillEffectsApi
-    .list({ page: 1, size: 100, sort: "updatedAt", order: "desc" })
-    .then((result) => {
-      skillEffectCache = result.list;
-      skillEffectTask = null;
-      return result.list;
-    })
-    .catch((error: unknown) => {
-      // 失败不缓存：技能特效页刚建完、接口恢复后再打开能选到
-      skillEffectTask = null;
-      throw error;
-    });
-  return skillEffectTask;
-}
-
-/** 新建 / 编辑完特效后调它，下次打开技能弹窗能选到最新记录 */
-export function invalidateSkillEffects(): void {
-  skillEffectCache = null;
-  skillEffectTask = null;
-}
 
 /**
  * 技能页的五个特效下拉（#1656）
@@ -287,6 +287,40 @@ function SkillEffectSlots({
   );
 }
 
+/**
+ * 一组「特殊效果」（#1691）：勾中才渲染组内输入
+ *
+ * 五组都是「这个技能做了什么」，不属于释放限制（那是施法距离 / 等级需求 / 动作锁三项）。
+ * 抽一个小组件省掉五份重复的边框 + 复选框 + 两列栅格；未勾选时用虚线框，一眼能看出
+ * 「这组没开」而不是「这组填了 0」。
+ */
+function SpecialEffectGroup({
+  label,
+  hint,
+  on,
+  onToggle,
+  children,
+}: {
+  label: string;
+  hint: string;
+  on: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className={on ? "rounded-lg border border-line bg-surface-1/60 p-3" : "rounded-lg border border-dashed border-line p-3"}>
+      <label className="flex items-start gap-2 text-xs">
+        <input type="checkbox" className="mt-0.5" checked={on} onChange={onToggle} />
+        <span>
+          <span className="text-ink-2">{label}</span>
+          <span className="ml-2 text-ink-5">{hint}</span>
+        </span>
+      </label>
+      {on ? <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">{children}</div> : null}
+    </div>
+  );
+}
+
 function SkillEditDialog({
   open,
   initial,
@@ -342,6 +376,16 @@ function SkillEditDialog({
   };
 
   /**
+   * 勾选 / 取消一组特殊效果（#1691）
+   *
+   * 只切可见性，输入框里的值留着 —— 取消再勾回来不用重填。真正的「不做」是提交时写 0，
+   * 所以取消勾选不需要在这里清输入（也就不会把运营刚填的值抹掉）。
+   */
+  const toggleSpecial = (key: keyof SkillForm["special"]) => {
+    setForm({ ...form, special: { ...form.special, [key]: !form.special[key] } });
+  };
+
+  /**
    * 提交用的行：裁掉**尾部整行为空**的行（用户点了「加一级」还没填）
    *
    * 中间的空格不能在这里悄悄剔掉 —— 剔掉就是「第 3 级的值变成了第 2 级」，而运营以为自己配了 3 档。
@@ -367,18 +411,35 @@ function SkillEditDialog({
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("技能名不能为空");
+  // 释放限制只有三项（#1691）：距离 / 等级 / 动作锁 —— 其余七项是「这个技能做了什么」，
+  // 归下面的特殊效果组，勾中才校验
   const numberChecks: (string | null)[] = [
     checkNumber(form.distance, { name: "施法距离", min: 0, max: 100_000 }),
     checkNumber(form.levelReq, { name: "等级需求", min: 1, max: 200, int: true }),
     checkNumber(form.castLockMs, { name: "动作锁", min: 0, max: 10_000, int: true }),
-    checkNumber(form.pushDistance, { name: "击退距离", min: 0, max: 2_000, int: true }),
-    checkNumber(form.pushChance, { name: "撞飞概率", min: 0, max: 1 }),
-    checkNumber(form.critRate, { name: "暴击率", min: 0, max: 1 }),
-    checkNumber(form.critDamage, { name: "暴击倍率", min: 0, max: 10 }),
-    checkNumber(form.defIgnore, { name: "无视防御比例", min: 0, max: 1 }),
-    checkNumber(form.secondHitRatio, { name: "两段连击系数", min: 0, max: 2 }),
-    checkNumber(form.pullDistance, { name: "拉人距离", min: 0, max: 2_000, int: true }),
   ];
+  // 特殊效果（#1691）：状态技能整段不渲染、未勾选的组不渲染 —— 这两种都**不校验**，
+  // 提交时一律写 0。理由与 #1680「状态技能不校验残留倍率」同一条：隐藏的输入框里
+  // 留着旧值时，别让运营卡在跟自己刚做的改动无关的红字上。
+  if (!isStatusSkill) {
+    if (form.special.push) {
+      numberChecks.push(checkNumber(form.pushDistance, { name: "击退距离", min: 0, max: 2_000, int: true }));
+      numberChecks.push(checkNumber(form.pushChance, { name: "撞飞概率", min: 0, max: 1 }));
+    }
+    if (form.special.pull) {
+      numberChecks.push(checkNumber(form.pullDistance, { name: "拉人距离", min: 0, max: 2_000, int: true }));
+    }
+    if (form.special.crit) {
+      numberChecks.push(checkNumber(form.critRate, { name: "暴击率", min: 0, max: 1 }));
+      numberChecks.push(checkNumber(form.critDamage, { name: "暴击倍率", min: 0, max: 10 }));
+    }
+    if (form.special.defIgnore) {
+      numberChecks.push(checkNumber(form.defIgnore, { name: "无视防御比例", min: 0, max: 1 }));
+    }
+    if (form.special.secondHit) {
+      numberChecks.push(checkNumber(form.secondHitRatio, { name: "两段连击系数", min: 0, max: 2 }));
+    }
+  }
   for (const message of numberChecks) {
     if (message) problems.push(message);
   }
@@ -422,6 +483,16 @@ function SkillEditDialog({
 
   const canSubmit = problems.length === 0 && !submitting;
 
+  /**
+   * 特殊效果的提交值（#1691）
+   *
+   * 状态技能整段不配 / 未勾选 → 0；勾中才发原值。`pushChance` 跟着「击退」走：
+   * 库里默认是 1（必撞，旧行为），但没配击退距离时它没有任何作用，写 0 更像「没有这项」。
+   * 状态技能这里不看勾选状态，直接 0 —— 运营把一条技能改成状态分类后，残留的七个值
+   * 必须跟着一起抹掉，否则库里的击退/暴击仍然在，只是页面上看不见。
+   */
+  const specialValue = (on: boolean, text: string): number => (!isStatusSkill && on ? Number(text) : 0);
+
   const submit = async () => {
     setSubmitting(true);
     await onSubmit({
@@ -446,13 +517,14 @@ function SkillEditDialog({
       canAuto: form.canAuto,
       statusId: form.statusId,
       occupation: form.occupation as UpdateSkill["occupation"],
-      pushDistance: Number(form.pushDistance),
-      pushChance: Number(form.pushChance),
-      critRate: Number(form.critRate),
-      critDamage: Number(form.critDamage),
-      defIgnore: Number(form.defIgnore),
-      secondHitRatio: Number(form.secondHitRatio),
-      pullDistance: Number(form.pullDistance),
+      // 特殊效果（#1691）：状态技能 / 未勾选一律 0；勾中才发原值
+      pushDistance: specialValue(form.special.push, form.pushDistance),
+      pushChance: specialValue(form.special.push, form.pushChance),
+      critRate: specialValue(form.special.crit, form.critRate),
+      critDamage: specialValue(form.special.crit, form.critDamage),
+      defIgnore: specialValue(form.special.defIgnore, form.defIgnore),
+      secondHitRatio: specialValue(form.special.secondHit, form.secondHitRatio),
+      pullDistance: specialValue(form.special.pull, form.pullDistance),
       description: form.description.trim(),
       // 状态技能**整份清空**（#1680）：残留系数会让 skillMaxLevelOf 按系数档数封顶，
       // 状态技能就再也升不上去了 —— 隐藏 UI 还不够，必须把库里的值一起抹掉
@@ -591,84 +663,129 @@ function SkillEditDialog({
           <Field label="动作锁（毫秒）" hint="0 = 跟动画时长走">
             <Input type="number" min={0} value={form.castLockMs} onChange={(event) => set("castLockMs", event.target.value)} />
           </Field>
-          <Field label="击退距离（像素）" hint="0 = 不击退；只对单体技能生效，是场上唯一能推动怪物的途径">
-            <Input
-              type="number"
-              min={0}
-              value={form.pushDistance}
-              onChange={(event) => set("pushDistance", event.target.value)}
-            />
-          </Field>
-          <Field label="撞飞概率" hint="0~1（0.65 = 65%）；还要满足「施法者等级 > 怪物等级」才会真的撞飞">
-            <Input
-              type="number"
-              min={0}
-              max={1}
-              step={0.01}
-              value={form.pushChance}
-              onChange={(event) => set("pushChance", event.target.value)}
-            />
-          </Field>
-          <Field label="暴击率" hint="0~1（0.15 = 15%）；与角色基础暴击率**相加**，不是替换">
-            <Input
-              type="number"
-              min={0}
-              max={1}
-              step={0.01}
-              value={form.critRate}
-              onChange={(event) => set("critRate", event.target.value)}
-            />
-          </Field>
-          <Field label="暴击倍率" hint="> 1 才生效（如 2 = 双倍）；留 0 = 用角色那一份（出厂 1.5）">
-            <Input
-              type="number"
-              min={0}
-              max={10}
-              step={0.1}
-              value={form.critDamage}
-              onChange={(event) => set("critDamage", event.target.value)}
-            />
-          </Field>
-          <Field label="无视防御比例" hint="0~1（1 = 完全无视目标防御）；只影响这一发">
-            <Input
-              type="number"
-              min={0}
-              max={1}
-              step={0.05}
-              value={form.defIgnore}
-              onChange={(event) => set("defIgnore", event.target.value)}
-            />
-          </Field>
-          <Field label="两段连击系数" hint="0 = 只有一段；0.5 = 第一段伤害的一半再打一次。第二段不单独掷区间、不单独判暴击，第一段打死就不补">
-            <Input
-              type="number"
-              min={0}
-              max={2}
-              step={0.05}
-              value={form.secondHitRatio}
-              onChange={(event) => set("secondHitRatio", event.target.value)}
-            />
-          </Field>
-          <Field label="拉人距离（像素）" hint="0 = 不拉；把目标朝施法者拽回来这么多，贴到 40px 就停。与击退互斥（击退优先）">
-            <Input
-              type="number"
-              min={0}
-              value={form.pullDistance}
-              onChange={(event) => set("pullDistance", event.target.value)}
-            />
-          </Field>
-          <div className="flex flex-col justify-center gap-2">
-            <label className="flex items-center gap-2 text-xs text-ink-3">
-              <input type="checkbox" checked={form.requireTarget} onChange={(event) => set("requireTarget", event.target.checked)} />
-              要求有合法目标
-            </label>
-            <label className="flex items-center gap-2 text-xs text-ink-3">
-              <input type="checkbox" checked={form.canAuto} onChange={(event) => set("canAuto", event.target.checked)} />
-              可被自动战斗释放
-            </label>
-          </div>
         </div>
       </div>
+      <div>
+        <span className="mb-2 block text-xs font-medium text-ink-4">释放前提</span>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line bg-surface-0/40 p-4">
+          <label className="flex items-center gap-2 text-xs text-ink-3">
+            <input type="checkbox" checked={form.requireTarget} onChange={(event) => set("requireTarget", event.target.checked)} />
+            要求有合法目标
+          </label>
+          <label className="flex items-center gap-2 text-xs text-ink-3">
+            <input type="checkbox" checked={form.canAuto} onChange={(event) => set("canAuto", event.target.checked)} />
+            可被自动战斗释放
+          </label>
+        </div>
+      </div>
+      {/*
+        特殊效果（#1691）：释放限制只有距离 / 等级 / 动作锁，其余都是「这个技能做了什么」，
+        按需勾选 —— 勾中才出现对应输入，不勾 = 没有该项（提交 0）。
+        状态技能整段不渲染：技能只负责释放，属性在状态页按等级配。
+      */}
+      {isStatusSkill ? (
+        <p className="rounded-xl border border-dashed border-line bg-surface-0/40 px-4 py-3 text-xs text-ink-4">
+          状态型技能只负责释放：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人都由状态结算，
+          在「状态」页按等级配。保存时这七项一律写 0。
+        </p>
+      ) : (
+        <div>
+          <span className="mb-2 block text-xs font-medium text-ink-4">特殊效果（按需勾选；不勾 = 这个技能没有该项）</span>
+          <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
+            <SpecialEffectGroup
+              label="击退"
+              hint="把目标朝远离施法者的方向推开（只对单体技能生效）"
+              on={form.special.push}
+              onToggle={() => toggleSpecial("push")}
+            >
+              <Field label="击退距离（像素）" hint="0 = 不击退；场上唯一能推动怪物的途径">
+                <Input type="number" min={0} value={form.pushDistance} onChange={(event) => set("pushDistance", event.target.value)} />
+              </Field>
+              <Field label="撞飞概率" hint="0~1（0.65 = 65%）；还要满足「施法者等级 > 怪物等级」才会真的撞飞">
+                <Input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={form.pushChance}
+                  onChange={(event) => set("pushChance", event.target.value)}
+                />
+              </Field>
+            </SpecialEffectGroup>
+            <SpecialEffectGroup
+              label="拉人"
+              hint="把目标朝施法者拽回来（与击退互斥，击退优先）"
+              on={form.special.pull}
+              onToggle={() => toggleSpecial("pull")}
+            >
+              <Field label="拉人距离（像素）" hint="0 = 不拉；贴到 40px 就停">
+                <Input type="number" min={0} value={form.pullDistance} onChange={(event) => set("pullDistance", event.target.value)} />
+              </Field>
+            </SpecialEffectGroup>
+            <SpecialEffectGroup
+              label="暴击"
+              hint="技能自带的暴击率与暴击倍率，只影响这一发"
+              on={form.special.crit}
+              onToggle={() => toggleSpecial("crit")}
+            >
+              <Field label="暴击率" hint="0~1（0.15 = 15%）；与角色基础暴击率**相加**，不是替换">
+                <Input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.01}
+                  value={form.critRate}
+                  onChange={(event) => set("critRate", event.target.value)}
+                />
+              </Field>
+              <Field label="暴击倍率" hint="> 1 才生效（如 2 = 双倍）；留 0 = 用角色那一份（出厂 1.5）">
+                <Input
+                  type="number"
+                  min={0}
+                  max={10}
+                  step={0.1}
+                  value={form.critDamage}
+                  onChange={(event) => set("critDamage", event.target.value)}
+                />
+              </Field>
+            </SpecialEffectGroup>
+            <SpecialEffectGroup
+              label="无视防御"
+              hint="按比例削目标防御，只影响这一发"
+              on={form.special.defIgnore}
+              onToggle={() => toggleSpecial("defIgnore")}
+            >
+              <Field label="无视防御比例" hint="0~1（1 = 完全无视目标防御）">
+                <Input
+                  type="number"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={form.defIgnore}
+                  onChange={(event) => set("defIgnore", event.target.value)}
+                />
+              </Field>
+            </SpecialEffectGroup>
+            <SpecialEffectGroup
+              label="两段连击"
+              hint="第一段打完再补一段（第二段不单独掷区间、不判暴击）"
+              on={form.special.secondHit}
+              onToggle={() => toggleSpecial("secondHit")}
+            >
+              <Field label="第二段系数" hint="0.5 = 第一段伤害的一半再打一次；第一段打死就不补">
+                <Input
+                  type="number"
+                  min={0}
+                  max={2}
+                  step={0.05}
+                  value={form.secondHitRatio}
+                  onChange={(event) => set("secondHitRatio", event.target.value)}
+                />
+              </Field>
+            </SpecialEffectGroup>
+          </div>
+        </div>
+      )}
       {/*
         按等级配置（#1684）：冷却与蓝耗排在同一张表里 —— 运营的心智是「这个技能每一级什么成本」，
         而不是两张互不相干的曲线。与「伤害系数」同一套下标口径（第 N 行 = 第 N 级），整份替换。
