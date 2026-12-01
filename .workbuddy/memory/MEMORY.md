@@ -23,7 +23,7 @@
 - 只有 WS 入口的路（出手判定 / 实时帧）不要造 WS 夹具：抄 `e2e-soak` 进程内起 Nest + `app.get(Service)` 直调；用自带 `dropAccount` 隔离；不赌 wall-clock（#1678）。要验启动期迁移就在**同一进程里** `app.close()` + 重新 `NestFactory.create`（文件库），比 spawn 子进程轻一档（#1684 / #1685）。
 - 反证也可以打在 `dist/` 上（改一行编译产物，完了 `cp` 回备份）省两轮 build；之后必须重新 build 再跑正式门禁。
 - 下线旧字段 = 三处同批删（建表 + `dropColumnIfExists`（删前打 warn 行数）+ DTO/仓储/缓存 + 客户端回落分支）；e2e 旧迁移断言改写成反向守点；守点用**方法体切片 + 行首列定义匹配**（注释里提旧列名会假红）；`whitelist` 没开 `forbidNonWhitelisted` 时 PATCH 未知字段是 200，断言写「回执里没这个键」。#1670 #1680 #1685
-- 管理端列表接口 `size` 上限 100（`PageQueryDto`）：写 200 是整页 400、`data` 为 null → e2e 断言会整片假红。
+- 管理端列表接口 `size` 上限 100（`PageQueryDto`）：写 200 是整页 400、`data` 为 null → e2e 断言整片假红、页面只显示「读取失败」（#1693）。前端要全量就 `PAGE_SIZE=100` + 按 `total` 翻页；守点 `audit-admin-list-size`（扫 `.list(` 括号里的字面量，注释不算）。
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底；移动是刻意例外（客户端演算 + 4Hz 上报）。
