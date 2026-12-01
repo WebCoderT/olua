@@ -1821,8 +1821,6 @@ export interface SkillRow {
   effect_offset_y: number;
   /** 施法瞬间特效的等比缩放（1 = 原始尺寸；#1652） */
   effect_scale: number;
-  /** 状态槽位引用的特效记录 id（`skill_effects.id`；0 = 未配；#1656） */
-  effect_status_id: number;
   /** 攻击槽位引用的特效记录 id（0 = 未配；#1656） */
   effect_attack_id: number;
   /** 技能槽位引用的特效记录 id（0 = 未配；#1656） */
@@ -1839,7 +1837,7 @@ export interface SkillRow {
 /**
  * 技能特效记录（#1656）：`skill_effects` 表的一行
  *
- * 一条记录 = 一套特效图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能行按五个槽位引用它，
+ * 一条记录 = 一套特效图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能行按四个槽位引用它，
  * 所以同一条特效可被多个技能复用。`offsets` 是 JSON（`[{x,y} × 8]`，下标同
  * `client/assets/configs/animation.directions`）；全 0 存 `[]`，读侧用
  * `parseSkillEffectOffsets` 补定长。

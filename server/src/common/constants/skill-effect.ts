@@ -1,20 +1,23 @@
 /**
- * 技能特效（#1656）：技能五类特效的类别 / 播放形态 / 8 方向偏移
+ * 技能特效（#1656）：技能四类特效的类别 / 播放形态 / 8 方向偏移
  *
  * ## 为什么要有这一层
  *
  * #1652 之前，一个技能只有一条 `skills.effect` + `effect_on_self`：运营既配不出
  * 「武器上火 + 命中爆点 + 地面焦痕」这种多层演出，也没法说清「这条特效是贴人还是贴地、
  * 跟攻击动作还是施法动作」。这里把特效做成独立记录（`skill_effects`），技能行按
- * **五个槽位**引用它 —— 类别既是「贴哪」的语义，也决定管理端预览用哪个参考物对齐。
+ * **四个槽位**引用它 —— 类别既是「贴哪」的语义，也决定管理端预览用哪个参考物对齐。
  *
  * ## 类别与宿主
  *
- * - `status`：施法瞬间挂在**施法者**身上（配合「停在尾帧」就是护体神盾那类驻场形态）
  * - `attack`：挂在施法者，偏移按**8 方向普通攻击**动作对齐
  * - `skill`：挂在施法者，偏移按**8 方向施法**动作对齐
  * - `target`：挂在**目标**身上（没有有效目标时退回施法者）
  * - `area`：落在**地面点**（PLACE / dash 用技能给的落点，其余用目标位置），默认人物下方
+ *
+ * **状态技能的持续特效不在这里**（#1670）：`statuses.effect` + `effect_hold_last`
+ * 才是身上那一层（循环 / 播一遍停尾帧），技能侧不再有「状态」槽位 —— 原先那个槽位
+ * 与状态行重复，且客户端的四个「贴人」槽位本来就在同一时刻一起播。
  *
  * ## 8 方向偏移
  *
@@ -29,14 +32,13 @@
  * `tools/test-*.ts` 用 node 直跑引用它。加字段时别在这里 import 别的常量文件。
  */
 
-/** 特效类别（= 技能页的五个槽位，顺序与表单一致） */
-export const SKILL_EFFECT_CATEGORY_VALUES = ["status", "attack", "skill", "target", "area"] as const;
+/** 特效类别（= 技能页的四个槽位，顺序与表单一致） */
+export const SKILL_EFFECT_CATEGORY_VALUES = ["attack", "skill", "target", "area"] as const;
 
 export type SkillEffectCategory = (typeof SKILL_EFFECT_CATEGORY_VALUES)[number];
 
 /** 类别中文名 */
 export const SKILL_EFFECT_CATEGORY_LABELS: Record<SkillEffectCategory, string> = {
-  status: "状态",
   attack: "攻击",
   skill: "技能",
   target: "目标",
@@ -45,7 +47,6 @@ export const SKILL_EFFECT_CATEGORY_LABELS: Record<SkillEffectCategory, string> =
 
 /** 类别说明（管理端表单提示与接口文档共用） */
 export const SKILL_EFFECT_CATEGORY_HINTS: Record<SkillEffectCategory, string> = {
-  status: "施法瞬间挂在施法者身上；配「停在尾帧 + 持续时长」就是护盾那类驻场形态",
   attack: "挂在施法者身上，偏移按 8 方向普通攻击动作对齐",
   skill: "挂在施法者身上，偏移按 8 方向施法动作对齐",
   target: "挂在目标身上；没有有效目标时退回施法者",
@@ -87,7 +88,7 @@ export function skillEffectDirectionName(index: number): string {
 /** 资源目录前缀（管理端选择器只列这一个目录） */
 export const SKILL_EFFECT_RESOURCE_PREFIX = "effect/skill/";
 
-/** 持续时长上限（秒；0 = 跟施法动作）—— 状态类驻场最多一小时，再长请用状态表那层 */
+/** 持续时长上限（秒；0 = 跟施法动作）—— 单条特效最多一小时，更久的驻场形态请用状态表那一层 */
 export const SKILL_EFFECT_DURATION_MAX = 3600;
 
 /** 一条记录的方向偏移 */
@@ -98,9 +99,8 @@ export interface SkillEffectOffset {
   y: number;
 }
 
-/** 技能表的五个槽位列（顺序与 `SKILL_EFFECT_CATEGORY_VALUES` 一致） */
+/** 技能表的四个槽位列（顺序与 `SKILL_EFFECT_CATEGORY_VALUES` 一致） */
 export const SKILL_EFFECT_SLOTS: ReadonlyArray<{ category: SkillEffectCategory; column: string }> = [
-  { category: "status", column: "effect_status_id" },
   { category: "attack", column: "effect_attack_id" },
   { category: "skill", column: "effect_skill_id" },
   { category: "target", column: "effect_target_id" },

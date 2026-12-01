@@ -2040,8 +2040,8 @@ export class GameConfigService {
     if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
     if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
     // 技能特效槽位（#1656）：0 = 取消配置；非 0 时记录必须存在且类别与槽位一致
-    // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）
-    if (dto.effectStatusId !== undefined) next.effect_status_id = this.skillEffectSlotValue("status", dto.effectStatusId);
+    // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）。
+    // 状态特效不在这四个槽位里（#1670）：身上那一层写 statuses.effect
     if (dto.effectAttackId !== undefined) next.effect_attack_id = this.skillEffectSlotValue("attack", dto.effectAttackId);
     if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue("skill", dto.effectSkillId);
     if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue("target", dto.effectTargetId);
@@ -2124,7 +2124,6 @@ export class GameConfigService {
       effect_offset_y: roundEffectPlacement(dto.effectOffsetY ?? 0),
       effect_scale: roundEffectPlacement(dto.effectScale ?? 1),
       // 技能特效槽位（#1656）：新建时可直接带；0 = 未配。类别不匹配当场拒
-      effect_status_id: this.skillEffectSlotValue("status", dto.effectStatusId ?? 0),
       effect_attack_id: this.skillEffectSlotValue("attack", dto.effectAttackId ?? 0),
       effect_skill_id: this.skillEffectSlotValue("skill", dto.effectSkillId ?? 0),
       effect_target_id: this.skillEffectSlotValue("target", dto.effectTargetId ?? 0),
@@ -2187,7 +2186,7 @@ export class GameConfigService {
     return { deleted: true };
   }
 
-  // —— 技能特效库（#1656：独立记录，技能按五个槽位引用）——
+  // —— 技能特效库（#1656：独立记录，技能按四个槽位引用）——
 
   listSkillEffects(query: SkillEffectQueryDto): PageResult<SkillEffectDto> {
     const options: SkillEffectListOptions = {

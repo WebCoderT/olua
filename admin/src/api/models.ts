@@ -4057,9 +4057,9 @@ export type SkillEffect = {
    */
   resource: string;
   /**
-   * 类别：status（状态） / attack（攻击） / skill（技能） / target（目标） / area（区域）
+   * 类别：attack（攻击） / skill（技能） / target（目标） / area（区域）
    */
-  category: "status" | "attack" | "skill" | "target" | "area";
+  category: "attack" | "skill" | "target" | "area";
   /**
    * 播放形态：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）
    */
@@ -4158,10 +4158,6 @@ export type Skill = {
    * 技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）
    */
   effectScale: number;
-  /**
-   * 状态槽位引用的特效记录（null = 未配；#1656）
-   */
-  effectStatus?: SkillEffect | null;
   /**
    * 攻击槽位引用的特效记录（null = 未配；#1656）
    */
@@ -4321,10 +4317,6 @@ export type UpdateSkill = {
    */
   effectScale?: number;
   /**
-   * 状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 status
-   */
-  effectStatusId?: number;
-  /**
    * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
    */
   effectAttackId?: number;
@@ -4459,10 +4451,6 @@ export type CreateSkill = {
    * 技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
    */
   effectScale?: number;
-  /**
-   * 状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 status
-   */
-  effectStatusId?: number;
   /**
    * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
    */
@@ -4810,7 +4798,7 @@ export type CreateSkillEffect = {
   /**
    * 类别
    */
-  category?: "status" | "attack" | "skill" | "target" | "area";
+  category?: "attack" | "skill" | "target" | "area";
   /**
    * 播放形态
    */
@@ -4849,7 +4837,7 @@ export type UpdateSkillEffect = {
   /**
    * 类别
    */
-  category?: "status" | "attack" | "skill" | "target" | "area";
+  category?: "attack" | "skill" | "target" | "area";
   /**
    * 播放形态
    */
@@ -12943,9 +12931,9 @@ export type SkillEffectQuery = {
    */
   order?: "asc" | "desc";
   /**
-   * 类别筛选：status / attack / skill / target / area（不传 = 全部）
+   * 类别筛选：attack / skill / target / area（不传 = 全部）
    */
-  category?: "status" | "attack" | "skill" | "target" | "area";
+  category?: "attack" | "skill" | "target" | "area";
 };
 
 export type QuestQuery = {

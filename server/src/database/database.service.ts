@@ -1337,9 +1337,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect_offset_x     REAL    NOT NULL DEFAULT 0,
         effect_offset_y     REAL    NOT NULL DEFAULT 0,
         effect_scale        REAL    NOT NULL DEFAULT 1,
-        -- 技能特效槽位（#1656）：五类各引用一条 skill_effects，0 = 未配。
+        -- 技能特效槽位（#1656）：四类各引用一条 skill_effects，0 = 未配。
         -- 默认 0 = 与改动前一致（旧 effect 由 migrateSkillEffects 一次性迁到对应槽位）
-        effect_status_id    INTEGER NOT NULL DEFAULT 0,
         effect_attack_id    INTEGER NOT NULL DEFAULT 0,
         effect_skill_id     INTEGER NOT NULL DEFAULT 0,
         effect_target_id    INTEGER NOT NULL DEFAULT 0,
@@ -1381,9 +1380,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       );
 
       -- 技能特效库（#1656）：一条记录 = 一套图集 + 类别 + 8 方向偏移 + 缩放 + 播放形态。
-      -- 技能行按五个槽位（effect_status_id 等）引用它，所以同一条特效可以被多个技能复用；
+      -- 技能行按四个槽位（effect_attack_id 等）引用它，所以同一条特效可以被多个技能复用；
       -- 类别决定「贴谁」（自己 / 目标 / 地面）与管理端预览用哪个参考物对齐
-      -- （状态 / 目标 = 待机，攻击 = 8 向攻击，技能 = 8 向施法，区域 = 地面点）。
+      -- （攻击 = 8 向普攻，技能 = 8 向施法，目标 = 待机，区域 = 地面点）。
+      -- **状态技能的身上的持续特效在 statuses.effect**（#1670），这里没有「状态」槽位。
       -- offsets 是 JSON（[{x,y} × 8]，下标同客户端 configs/animation.directions）；
       -- 全 0 存 []（读侧补定长），存量行因此只占一个空数组。
       -- 删除受引用保护：仍被技能引用时服务端拒绝（配置表不建外键，SQLite 外键不校验 ORM 侧语义）
@@ -1881,9 +1881,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "effect_offset_x", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_offset_y", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_scale", "REAL NOT NULL DEFAULT 1");
-    // 技能特效槽位（#1656）：五类各引用一条 `skill_effects`，0 = 未配。
+    // 技能特效槽位（#1656）：四类各引用一条 `skill_effects`，0 = 未配。
     // 默认 0 = 存量行行为不变；旧 `effect` 由 migrateSkillEffects 迁走。
-    this.ensureColumn("skills", "effect_status_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_attack_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_skill_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
@@ -2157,6 +2156,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 技能特效槽位（#1656）：把存量 `skills.effect` 迁成 `skill_effects` 记录并回填槽位。
     // 放在所有 ensureColumn 之后 —— 它要读写这次新补的六列
     this.migrateSkillEffects();
+    // 下线「状态」槽位（#1670）：必须在 migrateSkillEffects 之后 —— 它要把那一批
+    // 已经落进 effect_status_id 的存量行分流到 skill 槽位 / 状态特效
+    this.migrateSkillEffectStatusSlotAway();
     this.ensureRoleNameUnique();
     this.ensureSuperAdmin();
   }
@@ -2301,8 +2303,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *
    * ## 为什么迁
    *
-   * #1656 起技能按五个槽位引用特效记录；旧行只有一条 `effect` 资源路径 + `effect_on_self`。
-   * 不迁的话，运营打开技能页会看到「五个槽位全空」，而游戏里明明有光 —— 正是 #1652
+   * #1656 起技能按四个槽位引用特效记录；旧行只有一条 `effect` 资源路径 + `effect_on_self`。
+   * 不迁的话，运营打开技能页会看到「四个槽位全空」，而游戏里明明有光 —— 正是 #1652
    * 之前那种「管理端看不见、客户端在播」的错位。迁完旧列仍留在库里（不删、不清空），
    * 客户端在槽位为空时才回落它，作为异常数据的最后一道兜底。
    *
@@ -2336,7 +2338,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     if (rows.length > 0) {
       const now = Date.now();
       for (const row of rows) {
-        const category = row.effect_on_self === 1 ? "status" : "target";
+        // 贴自己的进「技能」槽位（#1670：原先放 status 槽位，但那个槽位已下线 ——
+        // 状态技能的持续特效归 `statuses.effect`，施法瞬间的自身特效归 skill）
+        const category = row.effect_on_self === 1 ? "skill" : "target";
         const label = (row.label || `技能 ${row.id}`).trim().slice(0, 46);
         const scale = Number(row.effect_scale);
         const recordId = this.insertReturningId(
@@ -2352,13 +2356,67 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
             now,
           ],
         );
-        // 列名只可能拼出 status / target 两种（category 由 effect_on_self 二元决定）
+        // 列名只可能拼出 skill / target 两种（category 由 effect_on_self 二元决定）
         this.run(`UPDATE skills SET effect_${category}_id = ?, effect_migrated = 1 WHERE id = ?`, [recordId, row.id]);
       }
       this.logger.log(`技能特效槽位迁移完成：${rows.length} 条旧 effect 已生成特效记录并回填槽位`);
     }
     // 没有旧 effect 的行打标记（一次性；之后这段 SQL 每次启动都是 0 行）
     this.run("UPDATE skills SET effect_migrated = 1 WHERE effect_migrated = 0");
+  }
+
+  /**
+   * 下线技能侧「状态」特效槽位（#1670）
+   *
+   * 为什么下线：`status` 槽位与状态行自己的 `effect` 是同一层表现（#1656 之后
+   * 9002 狂怒 / 9003 硬化皮肤 两处配了同一个资源，施法瞬间 + 持续期间各播一遍），
+   * 而客户端本来就把四个「贴人」槽位在同一时刻一起播 —— 类别名与行为对不上。
+   *
+   * 存量分两路，客户端行为都不变：
+   * - **状态型技能**（behavior=status / category=2）：清槽位。状态行没配特效的，
+   *   把槽位记录的 resource 抄进 `statuses.effect`（按记录的播放形态决定是否停尾帧），
+   *   保证「原来有光、迁移后变成没光」不会发生；
+   * - **其余技能**：搬到 `effect_skill_id`（空才搬）。两者都贴施法者、同时刻播，
+   *   只是语义从「状态」归位到「技能」。
+   *
+   * 幂等判据是**列是否存在**：删列之后这段整体 no-op；类别纠正那条放在守卫之前，
+   * 新库 / 手工塞进来的旧值也会被掰回去。
+   */
+  private migrateSkillEffectStatusSlotAway(): void {
+    // 类别归位：status 已不是合法类别（常量里只剩 attack / skill / target / area）
+    this.run("UPDATE skill_effects SET category = 'skill' WHERE category = 'status'");
+    if (!this.hasColumn("skills", "effect_status_id")) return;
+    const statusSkill = "(s.behavior = 'status' OR s.category = '2')";
+    // 1) 状态型技能：状态行还没有身上特效时，把槽位里的资源抄过去（保底不丢表现）
+    this.run(`
+      UPDATE statuses SET
+        effect = (
+          SELECT e.resource FROM skills s JOIN skill_effects e ON e.id = s.effect_status_id
+           WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+           LIMIT 1
+        ),
+        effect_hold_last = (
+          SELECT CASE WHEN e.play_mode = 'loop' THEN 0 ELSE 1 END
+            FROM skills s JOIN skill_effects e ON e.id = s.effect_status_id
+           WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+           LIMIT 1
+        )
+       WHERE effect = ''
+         AND EXISTS (
+           SELECT 1 FROM skills s JOIN skill_effects e ON e.id = s.effect_status_id
+            WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
+         )
+    `);
+    // 2) 其余技能：搬到「技能」槽位（已有 skill 槽位的让位给运营配的那个）
+    this.run(`
+      UPDATE skills SET effect_skill_id = effect_status_id
+       WHERE effect_status_id > 0 AND effect_skill_id = 0
+         AND NOT (behavior = 'status' OR category = '2')
+    `);
+    // 3) 清空并删列（列留着会让配置快照一直带一个没人读的旋钮）
+    this.run("UPDATE skills SET effect_status_id = 0 WHERE effect_status_id <> 0");
+    this.dropColumnIfExists("skills", "effect_status_id");
+    this.logger.log("技能侧「状态」特效槽位已下线（#1670）：自身特效归 skill 槽位，状态特效只在 statuses.effect");
   }
 
   /**

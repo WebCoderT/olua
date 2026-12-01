@@ -116,9 +116,9 @@ export default class SkillManager {
     // 上面的 hasEnough 只是快捷预判（省一次注定失败的出手），判准以服务端为准。
     GameUiHelper.showSkillTip(context.caster, config.label);
     config.onClick({ ...context, target, config, level });
-    // 技能特效（五槽位 #1656 / 旧版单特效 #1652）：**在技能实现之后**播 ——
+    // 技能特效（四槽位 #1656 / 旧版单特效 #1652）：**在技能实现之后**播 ——
     // 实现里 `playSkillAttack` 已经把朝向定下来了（攻击面向目标 / 突进面向鼠标），
-    // 五槽位的 8 方向偏移按「此刻面向哪」取；先播就只能拿到上一拍的朝向。
+    // 四槽位的 8 方向偏移按「此刻面向哪」取；先播就只能拿到上一拍的朝向。
     // 区域槽位不在这里：突进技能由实现按真实落点自己播（见 EffectManager.playSlots 的说明）
     EffectManager.play(config, context.caster, target, context.role, context.caster.facing);
     return true;

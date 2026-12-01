@@ -1590,8 +1590,7 @@ export interface SkillSeedLike {
   pushDistance: number;
   /** 释放行为（#1166：attack | status | dash；旧快照缺这列时按 attack 兜底） */
   behavior: string;
-  /** 五个特效槽位（#1656）：服务端把 id 展开成完整记录，旧快照没有这五个键 */
-  effectStatus?: SkillEffectSeedLike | null;
+  /** 四个特效槽位（#1656）：服务端把 id 展开成完整记录，旧快照没有这四个键（状态特效走 statuses.effect，#1670） */
   effectAttack?: SkillEffectSeedLike | null;
   effectSkill?: SkillEffectSeedLike | null;
   effectTarget?: SkillEffectSeedLike | null;
@@ -1635,9 +1634,8 @@ export const skillTargetTypeLabels: Record<SkillTargetType, string> = {
   [SkillTargetType.SELF]: "自身",
 };
 
-/** 槽位键 → 快照里的字段名（#1656；顺序与 `skill_effects` 的类别一致） */
+/** 槽位键 → 快照里的字段名（#1656；顺序与 `skill_effects` 的类别一致，状态特效不在其中，#1670） */
 const SKILL_EFFECT_SLOT_FIELDS: Array<[SkillEffectCategory, keyof SkillSeedLike]> = [
-  ["status", "effectStatus"],
   ["attack", "effectAttack"],
   ["skill", "effectSkill"],
   ["target", "effectTarget"],
@@ -1673,7 +1671,7 @@ function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffect
   };
 }
 
-/** 技能行 → 五个槽位（只保留真的配了资源的槽位；一条都没有返回 undefined = 走旧版单特效） */
+/** 技能行 → 四个槽位（只保留真的配了资源的槽位；一条都没有返回 undefined = 走旧版单特效） */
 function toSkillEffectSlots(row: SkillSeedLike): SkillEffectSlots | undefined {
   const slots: SkillEffectSlots = {};
   let count = 0;
@@ -1718,7 +1716,7 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     effectOffsetX: Number(row.effectOffsetX) || 0,
     effectOffsetY: Number(row.effectOffsetY) || 0,
     effectScale: Number(row.effectScale) > 0 ? Number(row.effectScale) : 1,
-    // 五槽位（#1656）：有槽位按槽位演，一条都没有才回落到上面的旧版单特效
+    // 四槽位（#1656）：有槽位按槽位演，一条都没有才回落到上面的旧版单特效
     effectSlots: toSkillEffectSlots(row),
     statusId: row.statusId || undefined,
     castLockMs: Number(row.castLockMs) || 0,
