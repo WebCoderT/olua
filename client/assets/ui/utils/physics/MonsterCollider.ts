@@ -1,4 +1,4 @@
-import { BoxCollider2D, ERigidBody2DType, Node, RigidBody2D, UITransform } from "cc";
+import { BoxCollider2D, ERigidBody2DType, Node, RigidBody2D, UITransform, Vec2 } from "cc";
 
 /**
  * 怪物碰撞体
@@ -10,11 +10,17 @@ import { BoxCollider2D, ERigidBody2DType, Node, RigidBody2D, UITransform } from 
  * - 怪与角色之间"不可穿越"由 MoveBlocking 手动补上（只取消移动，不挤开对方）；
  *   #670 起没有任何东西能推动怪物（位置只由服务端 AI 广播决定，见 core/MonsterAI）
  * 碰撞范围与节点尺寸一致，与静态障碍（addObstacleCollider）区分开
+ *
+ * **盒子从脚下铺到头顶**（#1758）：怪物节点锚点在脚底（见 GameUiHelper.createMonsterBody），
+ * 碰撞体的 offset 是「相对节点原点」的，所以必须抬半高 —— 留在 0 就是以脚底为中心，
+ * 半个盒子在地下、头顶那半截点不中（开着调试框一眼就能看出来）。
  */
 export function addMonsterCollider(node: Node) {
   const rigidBody = node.addComponent(RigidBody2D);
   rigidBody.type = ERigidBody2DType.Kinematic;
   const collider = node.addComponent(BoxCollider2D);
-  collider.size = node.getComponent(UITransform).contentSize;
+  const size = node.getComponent(UITransform).contentSize;
+  collider.size = size;
+  collider.offset = new Vec2(0, size.height / 2);
   collider.sensor = true;
 }

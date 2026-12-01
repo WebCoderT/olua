@@ -26,14 +26,29 @@ const rangeStyle = debugConfig.rangeStyle;
 /** 碰撞范围显示类别（决定配色：静态障碍 / 角色自身） */
 export type ColliderRangeKind = "obstacle" | "role";
 
+  /**
+   * 身体中心相对脚下锚点的高度（#1758）
+   *
+   * 怪物节点锚点在**脚底**（见 createMonsterBody），所以凡是「贴身体」的东西都要从这里取高度：
+   * 名称（身体正中心）、头顶血条（身体上缘 + 间距）。写成写死的数字就等于把「怪物多高」
+   * 抄了第二份 —— 换素材（contentSize 跟着变）时全错，而且错得没有报错。
+   */
+export function monsterBodyLift(monster: Monster): number {
+    return monster.contentSize.height / 2;
+  }
+
   /** 创建怪物节点主体（身体 + 待机动画），碰撞体与点击事件由调用方处理 */
 export function createMonsterBody(monster: Monster): { node: Node; animate: Animation } {
     const node = UiHelper.createNode("monster", new Vec2(), monster.contentSize);
+    // 锚点在脚下（#1758，与角色 `RoleDisplay` / NPC `createNpcNode` / 传送点逐字同口径）：
+    // 服务端下发的落点就是**地面点**，节点原点落在脚底才对得上地图与其它实体。
+    // 默认锚点（0.5/0.5）会把身体中心压在落点上 —— 越高的怪陷得越深。
+    node.getComponent(UITransform).setAnchorPoint(0.5, 0);
     const animationNode = UiHelper.createNode("monster_animation");
     animationNode.addComponent(Sprite);
-    // 外观偏移：画布中心默认落在节点原点，身体在画布里不居中 → 外观节点按 outOffset 回摆，
-    // 让可见身体中心正好落在节点原点（碰撞盒/点选/头顶血条/名字全都以原点为基准，见 configs/monster）
-    animationNode.setPosition(monster.outOffset.x, monster.outOffset.y, 0);
+    // 外观偏移：画布中心默认落在外观节点原点，身体在画布里不居中 → 按 outOffset 回摆，
+    // 再把可见身体中心抬到脚下之上半高 —— 身体**底边**正好落在脚下 y=0
+    animationNode.setPosition(monster.outOffset.x, monster.outOffset.y + monsterBodyLift(monster), 0);
     const animate = AnimationHelper.useMonsterAnimation(getAnimationName(ACTION.STAND, DIRECTION.DOWN), animationNode, monster.out, monster.speedRate);
     node.addChild(animationNode);
     return { node, animate };
@@ -41,11 +56,12 @@ export function createMonsterBody(monster: Monster): { node: Node; animate: Anim
 
   /**
    * 创建怪物头顶信息栏（只有血条与血量文字；名称单独显示在身体正中心，见 createMonsterName）
-   * 位置在怪物上缘之外一点：怪物节点锚点居中（即身体中心），按 contentSize 高度的一半上移
+   * 位置在怪物上缘之外一点：锚点在脚下（#1758），所以按**整高** + 间距上移
+   * （原来是「锚点居中 + 半高」，锚点改到脚下时一并改，别拿半高去凑）
    * 结构固定：children[0]=血条 children[1]=血量文字（MonsterManager.updateHead 按此刷新）
    */
 export function createMonsterHead(monster: Monster) {
-    const head = UiHelper.createFlexCol("monster_head", 3, new Vec2(0, monster.contentSize.height / 2 + 14), new Size(100, 0));
+    const head = UiHelper.createFlexCol("monster_head", 3, new Vec2(0, monster.contentSize.height + 14), new Size(100, 0));
     head.getComponent(UITransform).setAnchorPoint(0.5, 0);
     const hpBar = createHpBar("monster_hp_bar", monster.hp / monster.maxHp, new Vec2(), new Size(80, 4));
     head.addChild(hpBar);
@@ -55,12 +71,12 @@ export function createMonsterHead(monster: Monster) {
   }
 
   /**
-   * 创建怪物名称（显示在怪物正中心：怪物节点锚点居中，名称挂在原点即身体中心）
+   * 创建怪物名称（显示在怪物正中心：锚点在脚底（#1758），所以名称要抬半高）
    * 主动攻击的怪物红色、不主动攻击的黄色（aggressive，见 types/monster）
    */
 export function createMonsterName(monster: Monster) {
     const color = monster.aggressive ? Color.RED : Color.YELLOW;
-    return UiHelper.createLabel("monster_name", monster.label, color, 12, new Vec2(), new Size(120, 14));
+    return UiHelper.createLabel("monster_name", monster.label, color, 12, new Vec2(0, monsterBodyLift(monster)), new Size(120, 14));
   }
 
   /** 创建NPC节点主体（名字 + 外观动画），位置与点击事件由调用方处理 */

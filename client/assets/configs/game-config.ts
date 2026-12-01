@@ -2528,7 +2528,7 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
  * （#1742 起技能特效只贴施法者，原来那份 `targetOffset` 已随「目标槽位」一起下线。）
  */
 export const skillEffect = {
-  /** 挂在释放者身上时的世界坐标偏移（角色节点锚点在脚底，正数向上/向右） */
+  /** 挂在释放者身上时的世界坐标偏移（角色 / 怪物锚点都在脚底，#1758，正数向上/向右） */
   selfOffset: new Vec2(0, 0),
 };
 
@@ -2540,7 +2540,7 @@ export const skillEffect = {
  * 与这里的偏移**叠加**，管理端「特效挂点工作台」拖出来的值落那一份。
  */
 export const statusEffect = {
-  /** 相对角色锚点（脚底）的世界坐标偏移 */
+  /** 相对锚点（脚底；角色与怪物同口径，#1758）的世界坐标偏移 */
   offset: new Vec2(0, 0),
   /** 循环播放帧率（每秒帧数） */
   frameRate: 12,
@@ -2553,8 +2553,14 @@ export const statusEffect = {
 export const selectIndicator = {
   /** 光圈图集（resources 路径，不含扩展名；TexturePacker 图集 plist + png 同名） */
   atlas: "effect/select/monster@0",
-  /** 相对怪物节点锚点的世界坐标偏移：怪物节点锚点居中（身体中心），负数向下压向脚底 */
-  offset: new Vec2(0, -40),
+  /**
+   * 相对怪物锚点的世界坐标偏移。
+   *
+   * #1758 起怪物锚点在**脚底**（与角色 / NPC 同口径），所以这里恒为 0：光圈压在脚下，
+   * 不随体型补偿。此前的 `-40` 是「锚点在身体中心」时按 80 高的怪凑出来的数 ——
+   * 矮怪会漏到地下、高怪会浮到半腰，换素材还要重对。
+   */
+  offset: new Vec2(0, 0),
   /** 循环播放帧率（每秒帧数） */
   frameRate: 10,
 };
