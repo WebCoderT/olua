@@ -213,7 +213,7 @@ def emit_tmx(out_dir, base, w, h, layers):
             f'<image source="{l["src"]}" width="{l["w"]}" height="{l["h"]}"/></imagelayer>')
     tmx = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        f'<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" '
+        f'<map version="1.0" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" '
         f'width="{w}" height="{h}" tilewidth="{CELL_W}" tileheight="{CELL_H}" infinite="0" '
         f'nextlayerid="{len(layers) + 1}" nextobjectid="1">\n'
         + "\n".join(xml_layers) + "\n</map>\n")

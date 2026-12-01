@@ -273,12 +273,19 @@ function convertTextNodes(objs, opts = {}) {
     objs.push(o);
     return objs.length - 1;
   };
-  let rootInfo = null;
-  for (const o of objs) {
-    if (o && o.__type__ === "cc.PrefabInfo" && !o.instance && o.root && objs[o.root.__id__]?._parent === null) rootInfo = o;
+  // #1686：只认「根节点 `_prefab` 指向的那一份」—— 引擎 expandNestedPrefabInstanceNode 只读它
+  // (`node.prefab.nestedPrefabInstanceRoots`)。旧判据「root 指向无父节点 + 没有 instance」对每个
+  // 普通节点的 PrefabInfo 都成立、循环又没 break，于是落到**最后一个**（往往正是某个文字节点，
+  // 转换后它自己变成实例的 info）→ 列表写错对象，整份 prefab 的嵌套实例运行时根本不展开。
+  const rootIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+  if (rootIdx < 0) throw new Error(`${where}: 找不到无父根节点`);
+  const rootInfoIdx = objs[rootIdx]._prefab?.__id__;
+  const rootInfo = rootInfoIdx == null ? null : objs[rootInfoIdx];
+  if (!rootInfo || rootInfo.__type__ !== "cc.PrefabInfo") throw new Error(`${where}: 根节点没有 PrefabInfo`);
+  if (rootInfo.root?.__id__ !== rootIdx) {
+    throw new Error(`${where}: 根的 PrefabInfo.root 不指向根（${rootInfo.root?.__id__} != ${rootIdx}）`);
   }
-  if (!rootInfo) throw new Error(`${where}: 找不到根的 PrefabInfo`);
-  const newRootIdx = objs.indexOf(objs[rootInfo.root.__id__]);
+  const newRootIdx = rootIdx;
   if (!Array.isArray(rootInfo.nestedPrefabInstanceRoots)) rootInfo.nestedPrefabInstanceRoots = [];
 
   const converted = [];
