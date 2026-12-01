@@ -618,7 +618,6 @@ export const uiTexts = {
   hover_row_seconds: "{prefix}：{seconds} 秒",
   hover_row_ready: "{prefix}：就绪",
 
-<<<<<<< HEAD
   //#region 技能详情弹窗（#1711：后台技能配置的全量展示；hover 仍是轻量提示，两者不互相膨胀）
   /** 四个分段标题（按后台配置分区，缺项的那段仍显示标题，让「这里没有配」也可见） */
   skill_detail_section_basic: "基础信息",
