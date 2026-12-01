@@ -18,6 +18,8 @@
  *    重启后六列被删、旧值**不再**搬进槽位；回执里没有旧字段，PATCH 旧字段被白名单静默剔除。
  *    另含 #1670 的收口：启动后 `skills` 不再有 `effect_status_id` 列，
  *    旧 status 类记录改成 skill，状态行自己的特效不被覆盖
+ * 九、**列表分页契约**（#1693）：`size=100` 合法、`size=200` 整页 400（`data` 为 null）、
+ *    `page=2&size=1` 能翻页 —— 管理端「特效库读取失败」正是栽在把 size 写成 200
  *
  * 走的是 `dist/`，前置是 `npm run build`。用法：npm run test:e2e:skill-effect
  */
@@ -745,6 +747,39 @@ async function api(method, url, options = {}) {
         columns.filter((name) => name.startsWith("effect")).join(","),
       );
     });
+
+    //#endregion
+
+    //#region 九、列表分页契约（#1693）
+
+    group("九、列表分页契约：size 上限 100，写大了是整页 400");
+
+    const fullPage = await api("GET", "admin/skill-effects?page=1&size=100", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      fullPage.status === 200 && fullPage.code === 0,
+      "size=100 是合法上限（管理端特效库正是按它拉）",
+      `${fullPage.status}/${fullPage.message}`,
+    );
+    check(
+      !!fullPage.data && Array.isArray(fullPage.data.list) && fullPage.data.size === 100,
+      "回执带 size=100 与 list（前端翻页判据读这两个）",
+      JSON.stringify(fullPage.data && { size: fullPage.data.size, len: fullPage.data.list && fullPage.data.list.length }),
+    );
+
+    const overPage = await api("GET", "admin/skill-effects?page=1&size=200", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      overPage.status === 400,
+      "size=200 一律 400（前端写大 = 整页读不到，页面只能报「特效库读取失败」）",
+      `${overPage.status}/${overPage.message}`,
+    );
+    check(overPage.data === null, "越界时 data 为 null —— 不是「少给几条」，是整页失败", JSON.stringify(overPage.data));
+
+    const secondPage = await api("GET", "admin/skill-effects?page=2&size=1", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      secondPage.status === 200 && !!secondPage.data && Array.isArray(secondPage.data.list) && secondPage.data.list.length <= 1,
+      "page=2&size=1 能翻页（加载器拼全量依赖它）",
+      `${secondPage.status}/${JSON.stringify(secondPage.data && secondPage.data.list && secondPage.data.list.length)}`,
+    );
 
     //#endregion
   } finally {
