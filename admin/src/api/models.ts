@@ -4139,26 +4139,6 @@ export type Skill = {
    */
   action: string;
   /**
-   * 技能特效图集路径（空串 = 无特效）
-   */
-  effect: string;
-  /**
-   * 特效是否播在自己身上
-   */
-  effectOnSelf: boolean;
-  /**
-   * 技能特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）
-   */
-  effectOffsetX: number;
-  /**
-   * 技能特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）
-   */
-  effectOffsetY: number;
-  /**
-   * 技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）
-   */
-  effectScale: number;
-  /**
    * 攻击槽位引用的特效记录（null = 未配；#1656）
    */
   effectAttack?: SkillEffect | null;
@@ -4303,26 +4283,6 @@ export type UpdateSkill = {
    */
   action?: string;
   /**
-   * 技能特效图集路径（≤200 字；空串 = 无特效）
-   */
-  effect?: string;
-  /**
-   * 特效是否播在自己身上
-   */
-  effectOnSelf?: boolean;
-  /**
-   * 技能特效水平偏移（像素，右为正；±2000）
-   */
-  effectOffsetX?: number;
-  /**
-   * 技能特效垂直偏移（像素，上为正；±2000）
-   */
-  effectOffsetY?: number;
-  /**
-   * 技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
-   */
-  effectScale?: number;
-  /**
    * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
    */
   effectAttackId?: number;
@@ -4443,26 +4403,6 @@ export type CreateSkill = {
    * 施法动作（≤50 字；空串 = 不播动作）
    */
   action?: string;
-  /**
-   * 技能特效图集路径（≤200 字；空串 = 无特效）
-   */
-  effect?: string;
-  /**
-   * 特效是否播在自己身上
-   */
-  effectOnSelf?: boolean;
-  /**
-   * 技能特效水平偏移（像素，右为正；±2000）
-   */
-  effectOffsetX?: number;
-  /**
-   * 技能特效垂直偏移（像素，上为正；±2000）
-   */
-  effectOffsetY?: number;
-  /**
-   * 技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
-   */
-  effectScale?: number;
   /**
    * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
    */

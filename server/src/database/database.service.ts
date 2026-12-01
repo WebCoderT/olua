@@ -9,7 +9,6 @@ import { AnnouncementLevel } from "../common/constants/announcement";
 import { resetDayOf } from "../common/utils/daily-clock";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
 import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
-import { repeatSkillEffectOffsets, serializeSkillEffectOffsets } from "../common/constants/skill-effect";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -1300,8 +1299,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         category            TEXT    NOT NULL DEFAULT 'attack',
         target_type         TEXT    NOT NULL DEFAULT 'single',
         action              TEXT    NOT NULL DEFAULT '',
-        effect              TEXT    NOT NULL DEFAULT '',
-        effect_on_self      INTEGER NOT NULL DEFAULT 0,
         cooldown            REAL    NOT NULL DEFAULT 1,
         mp_cost             INTEGER NOT NULL DEFAULT 0,
         distance            REAL    NOT NULL DEFAULT 0,
@@ -1332,19 +1329,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 客户端按它分发释放实现；默认 attack 与 #1166 之前所有单体技能的老行为一致。
         -- 放在 updated_at 之后：与存量库 ALTER TABLE ADD COLUMN 补出来的列序一致
         behavior            TEXT    NOT NULL DEFAULT 'attack',
-        -- 特效挂点（#1652）：施法瞬间特效相对宿主（施法者 / 目标）的偏移与缩放。
-        -- 默认 0 / 0 / 1 = 与 #1652 之前完全一致；同样放在最后，与 ALTER 补列的顺序对齐
-        effect_offset_x     REAL    NOT NULL DEFAULT 0,
-        effect_offset_y     REAL    NOT NULL DEFAULT 0,
-        effect_scale        REAL    NOT NULL DEFAULT 1,
         -- 技能特效槽位（#1656）：四类各引用一条 skill_effects，0 = 未配。
-        -- 默认 0 = 与改动前一致（旧 effect 由 migrateSkillEffects 一次性迁到对应槽位）
+        -- 这是技能特效的**唯一**口径（#1680 起旧版单特效五列已下线，不再有回落）。
         effect_attack_id    INTEGER NOT NULL DEFAULT 0,
         effect_skill_id     INTEGER NOT NULL DEFAULT 0,
         effect_target_id    INTEGER NOT NULL DEFAULT 0,
         effect_area_id      INTEGER NOT NULL DEFAULT 0,
-        -- 迁移标记（#1656）：1 = 旧 effect 已经迁过。运营事后清空槽位不会在重启时又长回来
-        effect_migrated     INTEGER NOT NULL DEFAULT 0,
         -- 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 + 1 = 技能等级。
         -- 空数组 = 所有等级都用 cooldown 单值（= 改动前逐值一致，存量行零迁移）；
         -- 非空则以数组为准，等级超出长度取最后一档（见 common/constants/skill-cooldown）。
@@ -1888,18 +1878,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // category=2 的行一直是自身状态。条件限定 behavior 还是默认值：
     // 运营在管理端显式改过的行为不会被启动回填覆盖。
     this.ensureColumn("skills", "behavior", "TEXT NOT NULL DEFAULT 'attack'");
-    // 特效挂点（#1652）：施法瞬间特效的偏移 / 缩放。默认 0 / 0 / 1 = 存量行行为不变
-    // （#1652 之前客户端只有全局 0 偏移、1 倍缩放）；管理端「特效挂点工作台」拖出来的值落这三列
-    this.ensureColumn("skills", "effect_offset_x", "REAL NOT NULL DEFAULT 0");
-    this.ensureColumn("skills", "effect_offset_y", "REAL NOT NULL DEFAULT 0");
-    this.ensureColumn("skills", "effect_scale", "REAL NOT NULL DEFAULT 1");
     // 技能特效槽位（#1656）：四类各引用一条 `skill_effects`，0 = 未配。
-    // 默认 0 = 存量行行为不变；旧 `effect` 由 migrateSkillEffects 迁走。
+    // 默认 0 = 存量行行为不变（存量旧 effect 由 #1656 的启动迁移搬过一次，那段随旧列一起下线）
     this.ensureColumn("skills", "effect_attack_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_skill_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_area_id", "INTEGER NOT NULL DEFAULT 0");
-    this.ensureColumn("skills", "effect_migrated", "INTEGER NOT NULL DEFAULT 0");
     // 按等级的冷却（#1674 第二步）：默认 '[]' = 所有等级用 cooldown 单值（存量行行为不变）
     this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
@@ -2171,11 +2155,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     `);
     this.db.exec("INSERT OR IGNORE INTO config_version (id, version, updated_at, updated_by) VALUES (1, 0, 0, '');");
     this.migrateLegacyMallPricing();
-    // 技能特效槽位（#1656）：把存量 `skills.effect` 迁成 `skill_effects` 记录并回填槽位。
-    // 放在所有 ensureColumn 之后 —— 它要读写这次新补的六列
-    this.migrateSkillEffects();
-    // 下线「状态」槽位（#1670）：必须在 migrateSkillEffects 之后 —— 它要把那一批
-    // 已经落进 effect_status_id 的存量行分流到 skill 槽位 / 状态特效
+    // 旧版单特效下线（#1680）：四槽位（#1656）成为技能特效的唯一口径。
+    // 必须在 `migrateSkillEffectStatusSlotAway` 之前跑完 —— 那个迁移要读 `effect_status_id`
+    // 与四槽位，但不读这次要删的五列。
+    this.dropLegacySkillEffectColumns();
+    // 下线「状态」槽位（#1670）：把已经落进 effect_status_id 的存量行分流到 skill 槽位 / 状态特效
     this.migrateSkillEffectStatusSlotAway();
     this.ensureRoleNameUnique();
     this.ensureSuperAdmin();
@@ -2317,70 +2301,40 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * 技能特效槽位迁移（#1656，幂等）：把存量 `skills.effect` 迁成 `skill_effects` 记录
+   * 旧版单特效下线（#1680，幂等）：删掉 `skills` 上已经没有消费方的六列
    *
-   * ## 为什么迁
+   * ## 为什么删
    *
-   * #1656 起技能按四个槽位引用特效记录；旧行只有一条 `effect` 资源路径 + `effect_on_self`。
-   * 不迁的话，运营打开技能页会看到「四个槽位全空」，而游戏里明明有光 —— 正是 #1652
-   * 之前那种「管理端看不见、客户端在播」的错位。迁完旧列仍留在库里（不删、不清空），
-   * 客户端在槽位为空时才回落它，作为异常数据的最后一道兜底。
+   * #1652 的单特效（`effect` / `effect_on_self` + 行上的偏移与缩放）在 #1656 被四槽位取代，
+   * 当时刻意留着旧列当「客户端兜底」。#1680 把兜底也删了：两套口径并存的代价是运营在
+   * 管理端看到四个下拉，却还有一个「旧版特效」折叠区能改另一套值 —— 而槽位非空时改了
+   * 也不生效。配置快照是 `SELECT *` 导出的，留着一列没人读的字段，下一个人会以为那还是
+   * 个旋钮（与 `dropColumnIfExists` 的注释同一条理由）。
    *
-   * ## 怎么迁
+   * `effect_migrated` 是 #1656 迁移的幂等键，迁移本身随列一起下线，它也没有意义了。
    *
-   * - 类别按旧 `effect_on_self` 定：1 → 状态（挂自己），0 → 目标（挂目标）；
-   * - 旧的**单组**偏移铺到全部八个方向（旧行为八个方向本来就一样）；
-   * - `effect_migrated` 是幂等键：迁过的行置 1，运营事后把槽位清空也不会在重启时长回来。
-   *   没有旧 effect 的行同样置 1 —— 否则每次启动都要把它们扫一遍。
+   * ## 删之前先点一次数
    *
-   * 资源前缀原样搬运（可能有 `effect/status/...` 的历史值）：迁移只保证「表现不变」，
-   * 要不要换到 `effect/skill/` 由运营在新页面里决定。
+   * 理论上 #1656 的启动迁移已经把每个非空 `effect` 搬进槽位了（迁过的行 `effect_migrated = 1`）。
+   * 但手工改库 / 从备份恢复的行可能漏掉 —— 这些行删列后会**彻底没有施法特效**。
+   * 这里不拦截（四槽位是唯一口径，运营去「技能特效」页补配即可），只把条数打进日志：
+   * 静默丢配置比丢配置更糟。
    */
-  private migrateSkillEffects(): void {
-    const rows = this.db
-      .prepare(
-        `SELECT id, label, effect, effect_on_self, effect_offset_x, effect_offset_y, effect_scale
-           FROM skills
-          WHERE effect <> '' AND effect_migrated = 0
-          ORDER BY id ASC`,
-      )
-      .all() as Array<{
-      id: string;
-      label: string;
-      effect: string;
-      effect_on_self: number;
-      effect_offset_x: number;
-      effect_offset_y: number;
-      effect_scale: number;
-    }>;
-    if (rows.length > 0) {
-      const now = Date.now();
-      for (const row of rows) {
-        // 贴自己的进「技能」槽位（#1670：原先放 status 槽位，但那个槽位已下线 ——
-        // 状态技能的持续特效归 `statuses.effect`，施法瞬间的自身特效归 skill）
-        const category = row.effect_on_self === 1 ? "skill" : "target";
-        const label = (row.label || `技能 ${row.id}`).trim().slice(0, 46);
-        const scale = Number(row.effect_scale);
-        const recordId = this.insertReturningId(
-          `INSERT INTO skill_effects (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
-           VALUES (?, ?, ?, 'once', 0, 'over', ?, ?, ?, ?)`,
-          [
-            `${label} 特效`,
-            row.effect,
-            category,
-            serializeSkillEffectOffsets(repeatSkillEffectOffsets(row.effect_offset_x, row.effect_offset_y)),
-            Number.isFinite(scale) && scale > 0 ? scale : 1,
-            `#1656 由技能 ${row.id} 的旧 effect 迁移`,
-            now,
-          ],
-        );
-        // 列名只可能拼出 skill / target 两种（category 由 effect_on_self 二元决定）
-        this.run(`UPDATE skills SET effect_${category}_id = ?, effect_migrated = 1 WHERE id = ?`, [recordId, row.id]);
-      }
-      this.logger.log(`技能特效槽位迁移完成：${rows.length} 条旧 effect 已生成特效记录并回填槽位`);
+  private dropLegacySkillEffectColumns(): void {
+    if (!this.hasColumn("skills", "effect")) return;
+    const orphan = this.count(
+      `SELECT COUNT(1) AS total FROM skills
+        WHERE effect <> '' AND effect_attack_id = 0 AND effect_skill_id = 0
+          AND effect_target_id = 0 AND effect_area_id = 0`,
+    );
+    if (orphan > 0) {
+      this.logger.warn(
+        `旧版技能特效下线：${orphan} 条技能只有旧 effect、四个槽位全空，删列后这些技能没有施法特效（去「技能特效」页补配）`,
+      );
     }
-    // 没有旧 effect 的行打标记（一次性；之后这段 SQL 每次启动都是 0 行）
-    this.run("UPDATE skills SET effect_migrated = 1 WHERE effect_migrated = 0");
+    for (const column of ["effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated"]) {
+      this.dropColumnIfExists("skills", column);
+    }
   }
 
   /**

@@ -2035,12 +2035,6 @@ export class GameConfigService {
     if (dto.targetType !== undefined) next.target_type = dto.targetType;
     if (dto.behavior !== undefined) next.behavior = dto.behavior;
     if (dto.action !== undefined) next.action = dto.action;
-    if (dto.effect !== undefined) next.effect = dto.effect;
-    if (dto.effectOnSelf !== undefined) next.effect_on_self = dto.effectOnSelf ? 1 : 0;
-    // 特效挂点（#1652）：只影响表现，不参与结算；默认 0 / 0 / 1 与改动前完全一致
-    if (dto.effectOffsetX !== undefined) next.effect_offset_x = roundEffectPlacement(dto.effectOffsetX);
-    if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
-    if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
     // 技能特效槽位（#1656）：0 = 取消配置；非 0 时记录必须存在且类别与槽位一致
     // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）。
     // 状态特效不在这四个槽位里（#1670）：身上那一层写 statuses.effect
@@ -2121,19 +2115,11 @@ export class GameConfigService {
       category: dto.category ?? "0",
       target_type: dto.targetType ?? "1",
       action: dto.action ?? "",
-      effect: dto.effect ?? "",
-      effect_on_self: dto.effectOnSelf === true ? 1 : 0,
-      // 特效挂点（#1652）：新建技能默认居中、原始尺寸（与改动前一致）
-      effect_offset_x: roundEffectPlacement(dto.effectOffsetX ?? 0),
-      effect_offset_y: roundEffectPlacement(dto.effectOffsetY ?? 0),
-      effect_scale: roundEffectPlacement(dto.effectScale ?? 1),
       // 技能特效槽位（#1656）：新建时可直接带；0 = 未配。类别不匹配当场拒
       effect_attack_id: this.skillEffectSlotValue("attack", dto.effectAttackId ?? 0),
       effect_skill_id: this.skillEffectSlotValue("skill", dto.effectSkillId ?? 0),
       effect_target_id: this.skillEffectSlotValue("target", dto.effectTargetId ?? 0),
       effect_area_id: this.skillEffectSlotValue("area", dto.effectAreaId ?? 0),
-      // 新行没有旧 effect 要迁，直接打标记（迁移只扫存量行）
-      effect_migrated: 1,
       cooldown: dto.cooldown ?? 0,
       // 按等级冷却（#1674 第二步）：新建时可直接带；空 = 全等级用 cooldown 单值
       cooldowns: serializeCooldowns(dto.cooldowns),

@@ -180,28 +180,12 @@ export interface SkillConfig {
   onClick: (context: SkillContext) => void;
   /** 是否可自动释放 */
   canAuto: boolean;
-  /** 技能特效 */
-  effect?: string;
-  /** 特效是否在自己身上 */
-  effectIsOnSelf?: boolean;
-  /**
-   * 技能特效相对宿主的水平偏移（像素，右为正；#1652）
-   *
-   * 与 `configs/effect` 的 `skillEffect.selfOffset/targetOffset` 是**叠加**关系：
-   * 全局那份是基准口径，这里是这一条技能自己的微调（管理端「特效挂点工作台」拖出来的值）。
-   * 缺省 0 = 与 #1652 之前完全一致。
-   */
-  effectOffsetX?: number;
-  /** 技能特效相对宿主的垂直偏移（像素，上为正；#1652） */
-  effectOffsetY?: number;
-  /** 技能特效的等比缩放（1 = 原始尺寸；#1652） */
-  effectScale?: number;
   /**
    * 四个特效槽位（#1656）：攻击 / 技能 / 目标 / 区域，各自引用一条特效记录。
    *
-   * 有槽位就按槽位演（见 core/EffectManager）；**一条都没有时**才回落到上面的旧版单特效
-   * （`effect` / `effectIsOnSelf` / `effectOffsetX` / `effectOffsetY` / `effectScale`）——
-   * 那五项是 #1652 的单特效口径，和槽位里的记录各存一份偏移，不会叠加。
+   * 这是技能特效的**唯一**口径：有槽位就按槽位演（见 core/EffectManager），一条都没配
+   * 就什么都不播。旧版单特效（`effect` / `effectIsOnSelf` + 行上的偏移缩放）已随
+   * #1680 整体下线，客户端不再回落它 —— 状态技能的持续特效走 `statuses.effect`。
    */
   effectSlots?: SkillEffectSlots;
   /**

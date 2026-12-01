@@ -1752,10 +1752,6 @@ export interface SkillRow {
   target_type: string;
   /** 施法动作（客户端动画动作键，如 attack_near） */
   action: string;
-  /** 技能特效图集路径（空串 = 无） */
-  effect: string;
-  /** 特效是否播在自己身上（1 = 是） */
-  effect_on_self: number;
   /** 冷却（秒） */
   cooldown: number;
   /** 释放一次消耗的魔法值 */
@@ -1815,12 +1811,6 @@ export interface SkillRow {
    * 伤害分流仍走 target_type / require_target（dash 的校验约束保证它 targetType = "0"）。
    */
   behavior: string;
-  /** 施法瞬间特效的水平偏移（像素，右为正；#1652） */
-  effect_offset_x: number;
-  /** 施法瞬间特效的垂直偏移（像素，上为正；#1652） */
-  effect_offset_y: number;
-  /** 施法瞬间特效的等比缩放（1 = 原始尺寸；#1652） */
-  effect_scale: number;
   /** 攻击槽位引用的特效记录 id（0 = 未配；#1656） */
   effect_attack_id: number;
   /** 技能槽位引用的特效记录 id（0 = 未配；#1656） */
@@ -1829,8 +1819,6 @@ export interface SkillRow {
   effect_target_id: number;
   /** 区域槽位引用的特效记录 id（0 = 未配；#1656） */
   effect_area_id: number;
-  /** 旧 `effect` 是否已迁到槽位（1 = 迁过；#1656 幂等键，运营清空槽位后重启不会长回来） */
-  effect_migrated: number;
   /**
    * 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 = 技能等级 - 1
    *
