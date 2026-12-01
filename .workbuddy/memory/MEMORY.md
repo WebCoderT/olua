@@ -38,10 +38,12 @@
 ## 客户端 / 引擎（全量 → `skills/olua-client` + `topics/踩坑速查.md`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` → 穿怪）。
 - HUD 固定件全 prefab（#1632）：留空槽位 + `onLoad` 现画；一份多用走 `@property` 且必须在 `addChild` 前给；「清空重建」留 keep 集合。
-- 弹窗外壳全实例（#1662）：外壳 = 1 枚 `DialogFrame` 实例，override 只放尺寸/标题/眉题；**页脚已整体退役**（#1673），守点反向（不许 `Foot*` 节点 / `foot` 字样 / 孤儿 override）。
-- **组件库只有一份**（`ui/prefabs/lib/`，10 枚：`TextLabel`/`TabBar`/`TabItem`/`Dot`/`ToneButton`/`Badge`/`Card`/`Slot`/`ListRow`/`GlassPanel`）。页签条生成器只许调 `lib/tab-bar-part.cjs`，断言只许用 `lib/tab-bar-assert.cjs`；守点 `audit-ui-library`。
+- **弹窗 prefab 只留静态件**（#1689）：`editor_preview` / `preview_*` 全仓零命中，外壳只在运行时 `createDialog` 建（prefab 里 0 枚 `DialogFrame`）；滚动框 `content` 恰好一枚行 prefab 实例。页脚整体退役（#1673），守点反向。
+- **按钮 = `lib/ToneButton.prefab` 实例**（#1689）：生成器用 `b.toneButton()`（6 条 override：name/lpos/size/tone/fontSize/text）；**文案与字号必须收成组件 props**（实例改不到内部 `TextLabel`，第二层嵌套），`onLoad` 落到 Label；宿主写 `xxxButtonNode` + getter。守点 `audit-ui-library` 扫裸 `ToneButton` + override 里的 `tone`。
+- 契约 `nodes` 表的键是**逻辑名**（`closeButton`），`@property` 侧才带 `Node` 后缀（`closeButtonNode`）；断言比对时去后缀，别拿改名去「对齐」两边。
+- **组件库只有一份**（`ui/prefabs/lib/`，11 枚：`TextLabel`/`TabBar`/`TabItem`/`Dot`/`ToneButton`/`Badge`/`Card`/`Slot`/`ListRow`/`GlassPanel`/`ShowLine`）。页签条生成器只许调 `lib/tab-bar-part.cjs`，断言只许用 `lib/tab-bar-assert.cjs`；守点 `audit-ui-library`。
 - 按钮色板：六档暗底彩字 + 四档实底语义色（`solidJade`/`solidEmber`/`solidGold`/`solidStone`）；`ToneButton.onTap` 禁用态不触发。
-- 嵌套实例：`appendPrefabInstance`；占位节点无 `_name/_children/_components`、override 走 `localID`、`builder.add()` 返 index、生成器不写 `.meta`；**override 要查值不只查存在**；预览内容块按 `CONTENT_INSTANCES` 引用，没迁的进 `REMAINING` 登记重开条件。
+- 嵌套实例：`appendPrefabInstance`；占位节点无 `_name/_children/_components`、override 走 `localID`、`builder.add()` 返 index、生成器不写 `.meta`；**override 要查值不只查存在**；列表样板行按 `prefab-content.cjs` 的 `CONTENT_SAMPLES` 登记，没有行 prefab 的 content 留空。
 - **`nestedPrefabInstanceRoots` 只能写在「根节点 `_prefab` 指向的那份 PrefabInfo」上**（#1686）：写错位置 = 实例不展开、`getComponent(Label)` 全 null。断言禁写 `some(o => nested.length === n)`；守点 `audit-prefab-nesting`，修补 `fix-nested-roots.cjs`。
 - 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`。**代码 Graphics 现画的烘进 prefab 会消失** → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
 - prefab 引用 prefab = 字段级资源引用（`@property({type: Prefab})` + `{__uuid__, __expectedType__:"cc.Prefab"}`），别放场景静态注入（#1655）。
