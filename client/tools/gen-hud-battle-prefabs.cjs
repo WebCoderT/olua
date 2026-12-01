@@ -149,9 +149,11 @@ function buildStatusIconBar() {
 /** 选中怪物指示器（组件 `MonsterSelectIndicatorView`） */
 function buildMonsterSelectIndicator() {
   const b = new PrefabBuilder("MonsterSelectIndicator");
-  // 根没有 UITransform（位置每帧按目标脚下算），光圈原始尺寸（RAW）随帧自带画布
+  // 根没有 UITransform（位置每帧按目标脚下算）；光圈节点**必须有** ——
+  // 它是 RAW 精灵，帧动画每帧写 spriteFrame 时引擎要走 `_applySpriteSize` →
+  // `node._uiProps.uiTransformComp.setContentSize`，没有 UITransform 就是每帧一条空指针（#1729）
   const root = b.node("MonsterSelectIndicator", null, {});
-  const effect = b.node("monster_select_effect", root, {});
+  const effect = b.group("monster_select_effect", root, { w: 100, h: 100 });
   sprite(b, effect, 2);
 
   b.custom(scriptType("ui/components/hud/MonsterSelectIndicatorView.ts.meta"), root, {
