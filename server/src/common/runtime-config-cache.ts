@@ -151,6 +151,8 @@ export interface SkillSource {
   cooldowns: string;
   /** 按等级的蓝耗（#1684）：JSON 数组（点法力），下标 = 技能等级 - 1；`'[]'` = 0（不消耗） */
   mp_costs: string;
+  /** 基础攻击技能标记（#1743；1 = 是。升级接口据此直接拒，不走「已到顶」） */
+  is_basic_attack: number;
 }
 
 /** 状态行（#822；#1713 起只保留面板倍率与控制标记）
@@ -454,6 +456,8 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       // 每次出手都要取档，让它每次自己 JSON.parse 等于把同一份解析写两遍
       cooldowns: parseCooldownsJson(row.cooldowns),
       mpCosts: parseMpCostsJson(row.mp_costs),
+      // 基础攻击技能（#1743）：技能升级接口读它拒掉「升级普通攻击」这类请求
+      isBasicAttack: row.is_basic_attack === 1,
     });
   }
   skillRows = map;

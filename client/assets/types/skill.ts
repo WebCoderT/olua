@@ -180,6 +180,14 @@ export interface SkillConfig {
   description: string;
   /** 技能类型 */
   type: SkillType;
+  /**
+   * 是否为基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪放的那一发）
+   *
+   * 标上之后服务端已经把字段锁死（1 级、冷却 1 秒、蓝耗 0、无状态 / 无特效 / 无特殊效果），
+   * 客户端据此做三件事：**不出升级按钮**、**不允许放快捷键**、左键普通攻击按
+   * `basicAttackSkillOf(职业)` 解析到它。缺省（老快照 / 怪物技能）按不是处理。
+   */
+  isBasicAttack?: boolean;
   /** 技能等级与伤害系数 */
   damageCoefficients: DamageCoefficient[];
   /** 使用距离 */

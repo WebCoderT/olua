@@ -1829,6 +1829,15 @@ export interface SkillRow {
    * `common/constants/skill-mp-cost`。
    */
   mp_costs: string;
+  /**
+   * 是否为基础攻击技能（#1743；1 = 是）
+   *
+   * 每个职业的「普通攻击」（客户端左键点怪那一发）。标上之后，分类 / 目标类型 /
+   * 释放行为 / 等级需求 / 动作锁 / 冷却 / 蓝耗 / 系数档数 / 挂载状态 / 特效 /
+   * 特殊效果**全部固定**，写入时由 `GameConfigService` 归一；技能升级接口直接拒。
+   * 物理列序在表尾（与启动期 `ensureColumn` 的追加顺序对齐）。
+   */
+  is_basic_attack: number;
   updated_at: number;
 }
 

@@ -64,6 +64,14 @@ const COEFFICIENT_MAX_LEVELS = 20;
 
 /** 弹窗表单值：数字字段一律以字符串承载（空串 / 非法输入不静默变 0），提交前统一校验 */
 interface SkillForm {
+  /**
+   * 是否为基础攻击技能（#1743）：每个职业的「普通攻击」（客户端左键点怪那一发）
+   *
+   * 勾上之后下面一大片字段是**锁死的**（分类 / 目标 / 行为 / 等级 / 动作锁 / 冷却 /
+   * 蓝耗 / 系数档数 / 挂载状态 / 特效 / 特殊效果）。锁定口径与服务端
+   * `normalizeBasicAttack` 逐项一致 —— 服务端会再归一一次，表单只是别让人白填。
+   */
+  isBasicAttack: boolean;
   label: string;
   icon: string;
   category: string;
@@ -156,6 +164,7 @@ function mergeSkillTiers(
 /** 由一条技能配置展开成表单 */
 function toForm(item: Skill): SkillForm {
   return {
+    isBasicAttack: item.isBasicAttack,
     label: item.label,
     icon: item.icon,
     category: item.category,
@@ -193,6 +202,39 @@ function toForm(item: Skill): SkillForm {
     },
     description: item.description,
     coefficients: item.damageCoefficients.map((entry) => ({ ...entry })),
+  };
+}
+
+/**
+ * 基础攻击技能的固定值（#1743）
+ *
+ * 与服务端 `normalizeBasicAttack` **逐项一致**：一次性把整份表单压成「普通攻击该有的样子」，
+ * 而不是只禁用控件 —— 禁用只管住眼前这个界面，表单里残留的旧值（比如原来是 11 档倍率的
+ * 单体技能）照样会被提交上去，服务端只能按 400 打回。
+ *
+ * 伤害系数保留**第一档**（倍率可调，档数不能加）；一条都没有就补一条物攻 ×1：
+ * 空表提交必然被服务端拒，而「勾了基础攻击却没有任何倍率」本来也不是一个可用的技能。
+ */
+function lockBasicAttack(form: SkillForm): SkillForm {
+  const first = form.coefficients[0];
+  return {
+    ...form,
+    isBasicAttack: true,
+    category: "0",
+    targetType: "1",
+    behavior: "attack",
+    levelReq: "1",
+    castLockMs: "0",
+    requireTarget: true,
+    statusId: "",
+    effectAttackId: "0",
+    effectSkillId: "0",
+    effectTargetId: "0",
+    effectAreaId: "0",
+    // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级
+    tiers: [{ cooldown: "1", mpCost: "0" }],
+    special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
+    coefficients: first ? [{ ...first }] : [{ baseType: "physicalAttack", baseTypeRate: 1 }],
   };
 }
 
@@ -237,9 +279,12 @@ const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectAttackId" | "effectSkill
 function SkillEffectSlots({
   slots,
   onChange,
+  disabled = false,
 }: {
   slots: Record<SkillEffectSlotKey, string>;
   onChange: (key: SkillEffectSlotKey, value: string) => void;
+  /** 基础攻击技能（#1743）：四个槽位一律不许配，整块只读 */
+  disabled?: boolean;
 }) {
   const [list, setList] = useState<SkillEffect[]>([]);
   useEffect(() => {
@@ -261,6 +306,11 @@ function SkillEffectSlots({
       <span className="mb-2 block text-xs font-medium text-ink-4">
         技能特效（四个槽位各选一条；资源与挂点在「技能特效」页维护，任意特效都能选）
       </span>
+      {disabled ? (
+        <p className="mb-2 rounded-lg border border-dashed border-line px-3 py-2 text-xs text-ink-5">
+          基础攻击技能不配技能特效：四个槽位保存时一律清空。普通攻击的表现靠施法动作本身。
+        </p>
+      ) : null}
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
         {SKILL_EFFECT_SLOT_VALUES.map((key) => {
           // #1736 起记录上没有类别：四个槽位都列全部特效（服务端只校验记录存在）
@@ -273,7 +323,7 @@ function SkillEffectSlots({
               label={`${SKILL_EFFECT_SLOT_LABELS[key]}特效`}
               hint={SKILL_EFFECT_SLOT_HINTS[key]}
             >
-              <Select value={value} onChange={(event) => onChange(key, event.target.value)}>
+              <Select value={value} disabled={disabled} onChange={(event) => onChange(key, event.target.value)}>
                 <option value="0">（不配置）</option>
                 {options.map((item) => (
                   <option key={item.id} value={String(item.id)}>
@@ -344,13 +394,29 @@ function SkillEditDialog({
 
   useEffect(() => {
     if (!open || !initial) return;
-    setForm(toForm(initial));
+    // 基础攻击（#1743）：老行可能还留着多档倍率 / 非固定值，打开时就按固定值显示 ——
+    // 否则运营看到一堆禁用的「第 2 级」控件，不知道它到底会不会被提交
+    const next = toForm(initial);
+    setForm(next.isBasicAttack ? lockBasicAttack(next) : next);
     setSubmitting(false);
   }, [open, initial]);
 
   if (!open || !form || !initial) return null;
 
   const set = <K extends keyof SkillForm>(key: K, value: SkillForm[K]) => setForm({ ...form, [key]: value });
+
+  /** 基础攻击技能 = 一大片字段只读（#1743，口径见 lockBasicAttack） */
+  const locked = form.isBasicAttack;
+
+  /**
+   * 勾选 / 取消「基础攻击技能」
+   *
+   * 勾上：整份表单压成固定值（保留第一档倍率，可继续调数值）；
+   * 取消：只放开控件，**已压平的值留着** —— 运营要改回去自己改，不替他恢复旧配置。
+   */
+  const toggleBasicAttack = () => {
+    setForm(form.isBasicAttack ? { ...form, isBasicAttack: false } : lockBasicAttack(form));
+  };
 
   /**
    * 切换释放行为（#1166）：带出与分类 / 目标类型的联动 ——
@@ -497,9 +563,24 @@ function SkillEditDialog({
    */
   const specialValue = (on: boolean, text: string): number => (!isStatusSkill && on ? Number(text) : 0);
 
+  /** 提交用的伤害系数（见 submit 里的说明：状态清空 / 基础攻击留一档 / 其余照发） */
+  const coefficientPayload: DamageCoefficient[] = isStatusSkill
+    ? []
+    : locked
+      ? [
+          {
+            baseType: form.coefficients[0]?.baseType ?? "physicalAttack",
+            baseTypeRate: form.coefficients[0]?.baseTypeRate ?? 1,
+          },
+        ]
+      : form.coefficients.map((entry) => ({ baseType: entry.baseType, baseTypeRate: entry.baseTypeRate }));
+
   const submit = async () => {
     setSubmitting(true);
     await onSubmit({
+      // 基础攻击技能（#1743）：标记本身 + 固定值。表单已经压过一遍，这里再兜一次 ——
+      // 只要勾着，提交上去的就一定是那套值（服务端还会归一，三层同口径）
+      isBasicAttack: form.isBasicAttack,
       label: form.label.trim(),
       icon: form.icon.trim(),
       category: form.category as UpdateSkill["category"],
@@ -530,11 +611,11 @@ function SkillEditDialog({
       secondHitRatio: specialValue(form.special.secondHit, form.secondHitRatio),
       pullDistance: specialValue(form.special.pull, form.pullDistance),
       description: form.description.trim(),
-      // 状态技能**整份清空**（#1680）：残留系数会让 skillMaxLevelOf 按系数档数封顶，
-      // 状态技能就再也升不上去了 —— 隐藏 UI 还不够，必须把库里的值一起抹掉
-      damageCoefficients: isStatusSkill
-        ? []
-        : form.coefficients.map((entry) => ({ baseType: entry.baseType, baseTypeRate: entry.baseTypeRate })),
+      // 伤害系数（#1680 / #1743）：
+      // - 状态技能**整份清空**——残留系数会让 skillMaxLevelOf 按系数档数封顶，状态技能再也升不上去；
+      // - 基础攻击**只留第一档**——档数被锁死，倍率本身仍可调；
+      // - 其余照发。
+      damageCoefficients: coefficientPayload,
     });
     setSubmitting(false);
   };
@@ -565,12 +646,29 @@ function SkillEditDialog({
         <FormFooter submitting={submitting} canSubmit={canSubmit} onCancel={onCancel} onSubmit={() => void submit()} />
       }
     >
+      {/* 基础攻击技能（#1743）：勾上即把这一整片字段压成固定值，见 lockBasicAttack */}
+      <label className="mb-1 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
+        <input type="checkbox" className="mt-0.5" checked={form.isBasicAttack} onChange={toggleBasicAttack} />
+        <span className="text-xs">
+          <span className="font-medium text-ink-1">是否为基础攻击技能</span>
+          <span className="mt-1 block leading-relaxed text-ink-5">
+            每个职业的「普通攻击」（客户端左键点怪放的那一发）。勾上后固定为：
+            分类 <b className="font-medium text-ink-4">主动</b>、目标 <b className="font-medium text-ink-4">单体</b>、
+            行为 <b className="font-medium text-ink-4">单体攻击</b>、等级需求 <b className="font-medium text-ink-4">1</b>、
+            动作锁 <b className="font-medium text-ink-4">跟动画</b>、冷却 <b className="font-medium text-ink-4">1 秒</b>、
+            蓝耗 <b className="font-medium text-ink-4">0 点</b>、倍率 <b className="font-medium text-ink-4">只有 1 级</b>、
+            <b className="font-medium text-ink-4">不挂状态</b>、<b className="font-medium text-ink-4">不配特效</b>、
+            <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
+            （玩家侧没有升级按钮、也不能放快捷键）。
+          </span>
+        </span>
+      </label>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="技能名">
           <Input value={form.label} onChange={(event) => set("label", event.target.value)} />
         </Field>
-        <Field label="分类" hint="决定释放后做什么">
-          <Select value={form.category} onChange={(event) => set("category", event.target.value)}>
+        <Field label="分类" hint={locked ? "基础攻击固定为主动" : "决定释放后做什么"}>
+          <Select value={form.category} disabled={locked} onChange={(event) => set("category", event.target.value)}>
             {Object.entries(SKILL_CATEGORY_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -578,8 +676,8 @@ function SkillEditDialog({
             ))}
           </Select>
         </Field>
-        <Field label="目标类型">
-          <Select value={form.targetType} onChange={(event) => set("targetType", event.target.value)}>
+        <Field label="目标类型" hint={locked ? "基础攻击固定为单体" : undefined}>
+          <Select value={form.targetType} disabled={locked} onChange={(event) => set("targetType", event.target.value)}>
             {Object.entries(SKILL_TARGET_TYPE_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -589,9 +687,13 @@ function SkillEditDialog({
         </Field>
         <Field
           label="释放行为"
-          hint="客户端「释放后做什么」的分发依据（#1166）：突进要目标类型为区域、状态要分类为状态，切换时自动带出"
+          hint={
+            locked
+              ? "基础攻击固定为单体攻击"
+              : "客户端「释放后做什么」的分发依据（#1166）：突进要目标类型为区域、状态要分类为状态，切换时自动带出"
+          }
         >
-          <Select value={form.behavior} onChange={(event) => setBehavior(event.target.value)}>
+          <Select value={form.behavior} disabled={locked} onChange={(event) => setBehavior(event.target.value)}>
             {Object.entries(SKILL_BEHAVIOR_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -631,8 +733,8 @@ function SkillEditDialog({
             ) : null}
           </Select>
         </Field>
-        <Field label="挂载状态" hint="释放成功后给自身挂的状态；状态型技能必填">
-          <Select value={form.statusId} onChange={(event) => set("statusId", event.target.value)}>
+        <Field label="挂载状态" hint={locked ? "基础攻击不挂状态" : "释放成功后给自身挂的状态；状态型技能必填"}>
+          <Select value={form.statusId} disabled={locked} onChange={(event) => set("statusId", event.target.value)}>
             <option value="">（不挂状态）</option>
             {statusOptions.map((item) => (
               <option key={item.id} value={item.id}>
@@ -654,6 +756,7 @@ function SkillEditDialog({
           area: form.effectAreaId,
         }}
         onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
+        disabled={locked}
       />
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
@@ -661,11 +764,11 @@ function SkillEditDialog({
           <Field label="施法距离" hint="0 = 不限">
             <Input type="number" min={0} value={form.distance} onChange={(event) => set("distance", event.target.value)} />
           </Field>
-          <Field label="等级需求">
-            <Input type="number" min={1} value={form.levelReq} onChange={(event) => set("levelReq", event.target.value)} />
+          <Field label="等级需求" hint={locked ? "基础攻击固定为 1" : undefined}>
+            <Input type="number" min={1} value={form.levelReq} disabled={locked} onChange={(event) => set("levelReq", event.target.value)} />
           </Field>
-          <Field label="动作锁（毫秒）" hint="0 = 跟动画时长走">
-            <Input type="number" min={0} value={form.castLockMs} onChange={(event) => set("castLockMs", event.target.value)} />
+          <Field label="动作锁（毫秒）" hint={locked ? "基础攻击固定跟动画时长走" : "0 = 跟动画时长走"}>
+            <Input type="number" min={0} value={form.castLockMs} disabled={locked} onChange={(event) => set("castLockMs", event.target.value)} />
           </Field>
         </div>
       </div>
@@ -673,8 +776,14 @@ function SkillEditDialog({
         <span className="mb-2 block text-xs font-medium text-ink-4">释放前提</span>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-line bg-surface-0/40 p-4">
           <label className="flex items-center gap-2 text-xs text-ink-3">
-            <input type="checkbox" checked={form.requireTarget} onChange={(event) => set("requireTarget", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={form.requireTarget}
+              disabled={locked}
+              onChange={(event) => set("requireTarget", event.target.checked)}
+            />
             要求有合法目标
+            {locked ? <span className="text-ink-5">（基础攻击固定要求目标）</span> : null}
           </label>
           <label className="flex items-center gap-2 text-xs text-ink-3">
             <input type="checkbox" checked={form.canAuto} onChange={(event) => set("canAuto", event.target.checked)} />
@@ -691,6 +800,10 @@ function SkillEditDialog({
         <p className="rounded-xl border border-dashed border-line bg-surface-0/40 px-4 py-3 text-xs text-ink-4">
           状态型技能只负责释放：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人都由状态结算，
           在「状态」页按等级配。保存时这七项一律写 0。
+        </p>
+      ) : locked ? (
+        <p className="rounded-xl border border-dashed border-line bg-surface-0/40 px-4 py-3 text-xs text-ink-4">
+          基础攻击技能没有任何特殊效果：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人在保存时一律写 0。
         </p>
       ) : (
         <div>
@@ -798,23 +911,27 @@ function SkillEditDialog({
       <div>
         <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-medium text-ink-4">
-            按等级配置（下标 = 技能等级 - 1，整份替换；0 = 不限制冷却 / 不消耗法力）
+            {locked
+              ? "按等级配置（基础攻击固定：1 级、冷却 1 秒、蓝耗 0 点，不能加档）"
+              : "按等级配置（下标 = 技能等级 - 1，整份替换；0 = 不限制冷却 / 不消耗法力）"}
           </span>
-          <Button
-            variant="outline"
-            className="px-2.5 py-1 text-xs"
-            disabled={form.tiers.length >= SKILL_COOLDOWN_MAX_LEVELS}
-            // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
-            onClick={() => {
-              const last = form.tiers[form.tiers.length - 1];
-              setForm({
-                ...form,
-                tiers: [...form.tiers, { cooldown: last?.cooldown ?? "1", mpCost: last?.mpCost ?? "0" }],
-              });
-            }}
-          >
-            加一级
-          </Button>
+          {locked ? null : (
+            <Button
+              variant="outline"
+              className="px-2.5 py-1 text-xs"
+              disabled={form.tiers.length >= SKILL_COOLDOWN_MAX_LEVELS}
+              // 新档默认复制上一行（改哪级就填哪级，没改的档行为与上一级一致）
+              onClick={() => {
+                const last = form.tiers[form.tiers.length - 1];
+                setForm({
+                  ...form,
+                  tiers: [...form.tiers, { cooldown: last?.cooldown ?? "1", mpCost: last?.mpCost ?? "0" }],
+                });
+              }}
+            >
+              加一级
+            </Button>
+          )}
         </div>
         <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
           {form.tiers.length === 0 ? (
@@ -839,6 +956,7 @@ function SkillEditDialog({
                   step={0.1}
                   aria-label={`第 ${index + 1} 级冷却`}
                   value={row.cooldown}
+                  disabled={locked}
                   onChange={(event) => setTier(index, "cooldown", event.target.value)}
                 />
               </div>
@@ -848,16 +966,19 @@ function SkillEditDialog({
                   min={0}
                   aria-label={`第 ${index + 1} 级耗蓝`}
                   value={row.mpCost}
+                  disabled={locked}
                   onChange={(event) => setTier(index, "mpCost", event.target.value)}
                 />
               </div>
-              <Button
-                variant="ghost"
-                className="px-2 py-1 text-xs text-ember-hi"
-                onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
-              >
-                删除
-              </Button>
+              {locked ? null : (
+                <Button
+                  variant="ghost"
+                  className="px-2 py-1 text-xs text-ember-hi"
+                  onClick={() => setForm({ ...form, tiers: form.tiers.filter((_, i) => i !== index) })}
+                >
+                  删除
+                </Button>
+              )}
             </div>
           ))}
         </div>
@@ -865,15 +986,21 @@ function SkillEditDialog({
       {!isStatusSkill ? (
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium text-ink-4">伤害系数（下标 = 技能等级 - 1，整份替换）</span>
-            <Button
-              variant="outline"
-              className="px-2.5 py-1 text-xs"
-              disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
-              onClick={() => set("coefficients", [...form.coefficients, { baseType: "physicalAttack", baseTypeRate: 1 }])}
-            >
-              加一级
-            </Button>
+            <span className="text-xs font-medium text-ink-4">
+              {locked
+                ? "伤害系数（基础攻击只有 1 级：倍率可调，不能加档）"
+                : "伤害系数（下标 = 技能等级 - 1，整份替换）"}
+            </span>
+            {locked ? null : (
+              <Button
+                variant="outline"
+                className="px-2.5 py-1 text-xs"
+                disabled={form.coefficients.length >= COEFFICIENT_MAX_LEVELS}
+                onClick={() => set("coefficients", [...form.coefficients, { baseType: "physicalAttack", baseTypeRate: 1 }])}
+              >
+                加一级
+              </Button>
+            )}
           </div>
           <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
             {form.coefficients.length === 0 ? (
@@ -905,13 +1032,15 @@ function SkillEditDialog({
                     onChange={(event) => setCoefficient(index, { baseTypeRate: Number(event.target.value) || 0 })}
                   />
                 </div>
-                <Button
-                  variant="ghost"
-                  className="px-2 py-1 text-xs text-ember-hi"
-                  onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
-                >
-                  删除
-                </Button>
+                {locked ? null : (
+                  <Button
+                    variant="ghost"
+                    className="px-2 py-1 text-xs text-ember-hi"
+                    onClick={() => set("coefficients", form.coefficients.filter((_, i) => i !== index))}
+                  >
+                    删除
+                  </Button>
+                )}
               </div>
             ))}
           </div>
@@ -934,6 +1063,8 @@ function emptyCreateForm() {
     id: "9004",
     // 归属（#1696）：角色也能建。id 段位就是归属的另一种写法，两者必须一致
     owner: "monster",
+    /** 基础攻击技能（#1743）：勾上后固定值由 submit 写死 */
+    isBasicAttack: false,
     // 角色技能归哪个职业（全职业 = 三栏都有）；怪物技能服务端固定按全职业处理
     occupation: "4",
     label: "",
@@ -985,6 +1116,34 @@ function SkillCreateDialog({
   if (!open) return null;
 
   const set = <K extends keyof ReturnType<typeof emptyCreateForm>>(key: K, value: string) => setForm({ ...form, [key]: value });
+
+  /**
+   * 勾选「是否为基础攻击技能」（#1743）
+   *
+   * 勾上时把整份表单压成普通攻击该有的样子（与编辑弹窗的 `lockBasicAttack` 同一套值），
+   * 取消只放开控件、不恢复旧值。新建表单刻意比编辑弹窗更窄：锁定项直接不渲染，
+   * 免得让人以为「填了算数」。
+   */
+  const toggleBasicAttack = () => {
+    if (form.isBasicAttack) {
+      setForm({ ...form, isBasicAttack: false });
+      return;
+    }
+    setForm({
+      ...form,
+      isBasicAttack: true,
+      category: "0",
+      targetType: "1",
+      behavior: "attack",
+      cooldown: "1",
+      castLockMs: "0",
+      statusId: "",
+      effectAttackId: "0",
+      effectSkillId: "0",
+      effectTargetId: "0",
+      effectAreaId: "0",
+    });
+  };
 
   /** 切换释放行为（#1166）：与编辑弹窗同一联动 —— status 带出分类 2，dash 带出目标类型 0 */
   const setBehavior = (behavior: string) => {
@@ -1044,24 +1203,28 @@ function SkillCreateDialog({
       icon: form.icon.trim(),
       // 角色技能靠这一列进对应职业的技能列表；怪物技能服务端按全职业处理
       occupation: (form.owner === "role" ? form.occupation : "4") as CreateSkill["occupation"],
-      category: form.category as CreateSkill["category"],
-      targetType: form.targetType as CreateSkill["targetType"],
-      behavior: form.behavior as CreateSkill["behavior"],
+      // 基础攻击（#1743）：标记 + 固定值一起发，不依赖表单里残留的字符串
+      isBasicAttack: form.isBasicAttack,
+      category: (form.isBasicAttack ? "0" : form.category) as CreateSkill["category"],
+      targetType: (form.isBasicAttack ? "1" : form.targetType) as CreateSkill["targetType"],
+      behavior: (form.isBasicAttack ? "attack" : form.behavior) as CreateSkill["behavior"],
       action: form.action.trim(),
-      // 冷却 / 蓝耗按等级（#1684）：这个简易表单只给 1 级，细调进「编辑」
-      cooldowns: [Number(form.cooldown)],
+      // 冷却 / 蓝耗按等级（#1684）：这个简易表单只给 1 级，细调进「编辑」；
+      // 基础攻击固定 1 秒 / 0 点（#1743）
+      cooldowns: [form.isBasicAttack ? 1 : Number(form.cooldown)],
       mpCosts: [0],
       distance: Number(form.distance),
-      castLockMs: Number(form.castLockMs),
-      statusId: form.statusId,
-      requireTarget: !stateful,
-      // 四个特效槽位（#1656）：0 = 不配置
-      effectAttackId: Number(form.effectAttackId),
-      effectSkillId: Number(form.effectSkillId),
-      effectTargetId: Number(form.effectTargetId),
-      effectAreaId: Number(form.effectAreaId),
+      castLockMs: form.isBasicAttack ? 0 : Number(form.castLockMs),
+      levelReq: form.isBasicAttack ? 1 : undefined,
+      statusId: form.isBasicAttack ? "" : form.statusId,
+      requireTarget: form.isBasicAttack ? true : !stateful,
+      // 四个特效槽位（#1656）：0 = 不配置；基础攻击一律不配（#1743）
+      effectAttackId: form.isBasicAttack ? 0 : Number(form.effectAttackId),
+      effectSkillId: form.isBasicAttack ? 0 : Number(form.effectSkillId),
+      effectTargetId: form.isBasicAttack ? 0 : Number(form.effectTargetId),
+      effectAreaId: form.isBasicAttack ? 0 : Number(form.effectAreaId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
-      damageCoefficients: stateful ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
+      damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
     setSubmitting(false);
   };
@@ -1092,6 +1255,20 @@ function SkillCreateDialog({
         />
       }
     >
+      {/* 基础攻击技能（#1743）：勾上后下面几项锁定、提交时按固定值写 */}
+      <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
+        <input type="checkbox" className="mt-0.5" checked={form.isBasicAttack} onChange={toggleBasicAttack} />
+        <span className="text-xs">
+          <span className="font-medium text-ink-1">是否为基础攻击技能</span>
+          <span className="mt-1 block leading-relaxed text-ink-5">
+            每个职业的「普通攻击」（客户端左键点怪放的那一发）。
+            勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、动作锁跟动画、冷却 1 秒、
+            蓝耗 0 点、倍率只有 1 级、不挂状态、不配特效、没有任何特殊效果；该技能永远 1 级，
+            玩家侧没有升级按钮、也不能放快捷键。
+          </span>
+        </span>
+      </label>
+
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="归属" hint="角色技能进技能栏（客户端按配置渲染）；怪物技能由服务端 AI 释放">
           <Select value={form.owner} onChange={(event) => setOwner(event.target.value)}>
@@ -1119,8 +1296,8 @@ function SkillCreateDialog({
             </Select>
           </Field>
         ) : null}
-        <Field label="分类" hint="释放后做什么">
-          <Select value={form.category} onChange={(event) => set("category", event.target.value)}>
+        <Field label="分类" hint={form.isBasicAttack ? "基础攻击固定为主动" : "释放后做什么"}>
+          <Select value={form.category} disabled={form.isBasicAttack} onChange={(event) => set("category", event.target.value)}>
             {Object.entries(SKILL_CATEGORY_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -1128,8 +1305,8 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <Field label="目标类型">
-          <Select value={form.targetType} onChange={(event) => set("targetType", event.target.value)}>
+        <Field label="目标类型" hint={form.isBasicAttack ? "基础攻击固定为单体" : undefined}>
+          <Select value={form.targetType} disabled={form.isBasicAttack} onChange={(event) => set("targetType", event.target.value)}>
             {Object.entries(SKILL_TARGET_TYPE_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -1137,8 +1314,8 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <Field label="释放行为" hint="#1166：突进带出区域目标、状态带出状态分类">
-          <Select value={form.behavior} onChange={(event) => setBehavior(event.target.value)}>
+        <Field label="释放行为" hint={form.isBasicAttack ? "基础攻击固定为单体攻击" : "#1166：突进带出区域目标、状态带出状态分类"}>
+          <Select value={form.behavior} disabled={form.isBasicAttack} onChange={(event) => setBehavior(event.target.value)}>
             {Object.entries(SKILL_BEHAVIOR_LABELS).map(([value, text]) => (
               <option key={value} value={value}>
                 {text}
@@ -1163,17 +1340,17 @@ function SkillCreateDialog({
             ))}
           </Select>
         </Field>
-        <Field label="1 级冷却（秒）" hint="建行后进「编辑」按等级继续加档；0 = 不限制">
-          <Input value={form.cooldown} onChange={(event) => set("cooldown", event.target.value)} />
+        <Field label="1 级冷却（秒）" hint={form.isBasicAttack ? "基础攻击固定 1 秒" : "建行后进「编辑」按等级继续加档；0 = 不限制"}>
+          <Input value={form.cooldown} disabled={form.isBasicAttack} onChange={(event) => set("cooldown", event.target.value)} />
         </Field>
         <Field label="施法距离" hint="状态型忽略距离">
           <Input value={form.distance} onChange={(event) => set("distance", event.target.value)} />
         </Field>
-        <Field label="动作锁（毫秒）" hint="0 = 跟动画">
-          <Input value={form.castLockMs} onChange={(event) => set("castLockMs", event.target.value)} />
+        <Field label="动作锁（毫秒）" hint={form.isBasicAttack ? "基础攻击固定跟动画" : "0 = 跟动画"}>
+          <Input value={form.castLockMs} disabled={form.isBasicAttack} onChange={(event) => set("castLockMs", event.target.value)} />
         </Field>
-        <Field label="挂载状态" hint="状态型必填">
-          <Select value={form.statusId} onChange={(event) => set("statusId", event.target.value)}>
+        <Field label="挂载状态" hint={form.isBasicAttack ? "基础攻击不挂状态" : "状态型必填"}>
+          <Select value={form.statusId} disabled={form.isBasicAttack} onChange={(event) => set("statusId", event.target.value)}>
             <option value="">（不挂状态）</option>
             {statusOptions.map((item) => (
               <option key={item.id} value={item.id}>
@@ -1196,6 +1373,7 @@ function SkillCreateDialog({
             area: form.effectAreaId,
           }}
           onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
+          disabled={form.isBasicAttack}
         />
       </div>
       <ProblemList problems={problems} tone="warn" />
@@ -1345,7 +1523,8 @@ export function SkillsPage() {
         description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— id 按归属分段：
             角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
             要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
-            动作锁同时锁移动与再次出手，状态型技能必须指定要挂载的状态。</>}
+            动作锁同时锁移动与再次出手，状态型技能必须指定要挂载的状态。
+            「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：字段全锁、永远 1 级。</>}
       />
 
       <Card>
@@ -1418,7 +1597,13 @@ export function SkillsPage() {
                       <GameIcon path={item.icon} alt={item.label} />
                     </td>
                     <td className={`${tdClass} font-mono text-xs text-ink-3`}>{item.id}</td>
-                    <td className={`${tdClass} font-medium text-ink-1`}>{item.label}</td>
+                    <td className={`${tdClass} font-medium text-ink-1`}>
+                      <span className="flex items-center gap-2">
+                        {item.label}
+                        {/* 基础攻击（#1743）：每个职业的普通攻击，字段全锁、不能升级 */}
+                        {item.isBasicAttack ? <Badge tone="jade">基础攻击</Badge> : null}
+                      </span>
+                    </td>
                     <td className={tdClass}>
                       <Badge tone={item.owner === "monster" ? "warn" : "gold"}>{SKILL_OWNER_LABELS[item.owner] ?? item.owner}</Badge>
                     </td>

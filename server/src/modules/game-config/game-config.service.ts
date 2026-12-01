@@ -2028,6 +2028,9 @@ export class GameConfigService {
     const next: SkillRow = { ...existing };
     if (dto.label !== undefined) next.label = dto.label;
     if (dto.icon !== undefined) next.icon = dto.icon;
+    // 基础攻击技能（#1743）：勾上 / 取消。勾上之后的字段锁定在下面统一归一 ——
+    // 这里只落标记本身，归一放在所有字段赋值之后，免得「后来加的字段」绕过它
+    if (dto.isBasicAttack !== undefined) next.is_basic_attack = dto.isBasicAttack ? 1 : 0;
     if (dto.category !== undefined) next.category = dto.category;
     if (dto.targetType !== undefined) next.target_type = dto.targetType;
     if (dto.behavior !== undefined) next.behavior = dto.behavior;
@@ -2076,6 +2079,13 @@ export class GameConfigService {
       dto.damageCoefficients !== undefined ||
       dto.statusId !== undefined ||
       dto.targetType !== undefined;
+    // 基础攻击（#1743）：先归一固定值、再查「同职业只一条」—— 归一在跨字段校验之前，
+    // 否则运营勾上标记、表单里还留着旧分类（比如状态 2）时，会先撞 assertSkillBehavior
+    // 报「分类必须是状态」这种跟自己刚做的改动无关的红字
+    if (next.is_basic_attack === 1) {
+      this.normalizeBasicAttack(next);
+      this.assertSingleBasicAttack(next);
+    }
     if (touchesBehavior) this.assertSkillBehavior(next);
     if (touchesConsistency) this.assertSkillConsistency(next);
     next.updated_at = Date.now();
@@ -2155,10 +2165,17 @@ export class GameConfigService {
       // 两段连击 / 拉人默认 0：新建的技能在运营配之前与改动前一致
       second_hit_ratio: dto.secondHitRatio ?? 0,
       pull_distance: dto.pullDistance ?? 0,
+      // 基础攻击技能（#1743）：新建时就能直接勾 —— 勾上后其余字段在下面归一，
+      // 「同职业只一条」也在这里查（空表第一条永远放行）
+      is_basic_attack: dto.isBasicAttack === true ? 1 : 0,
       // 释放行为（#1166）默认 attack：新建的怪物技能绝大多数是「放一次伤害」
       behavior: dto.behavior ?? "attack",
       updated_at: Date.now(),
     };
+    if (row.is_basic_attack === 1) {
+      this.normalizeBasicAttack(row);
+      this.assertSingleBasicAttack(row);
+    }
     this.assertSkillConsistency(row);
     this.skillsRepo.insert(row);
     this.touchRuntime();
@@ -2666,6 +2683,81 @@ export class GameConfigService {
   }
 
   // —— 内部 ——
+
+  /**
+   * 基础攻击技能的固定值（#1743）
+   *
+   * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级、消耗、状态、特效，
+   * 也不该击退 / 暴击 / 破防 —— 这些「都是这个技能做了什么」的开关一旦打开，普通攻击就
+   * 变成了第二条成长线（玩家点一下就带走一片）。所以标记一勾，**服务端直接把这些字段
+   * 写死**，不依赖管理端有没有禁用控件：后台绕过表单直接 PATCH 也归一。
+   *
+   * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
+   * `description` / `can_auto` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   *
+   * 伤害系数**只允许 1 档**且不能为空：截断是静默丢配置（运营以为还留着 11 档），
+   * 所以多档直接 400；空表则普通攻击恒 0 伤害，同样 400。
+   */
+  private normalizeBasicAttack(row: SkillRow): void {
+    const coefficients = parseDamageCoefficients(row.damage_coefficients);
+    if (coefficients.length === 0) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `基础攻击技能必须配 1 级伤害系数（技能 ${row.id}）—— 没有倍率就没有伤害`,
+      );
+    }
+    if (coefficients.length > 1) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `基础攻击技能只能有 1 级伤害系数（技能 ${row.id} 现在有 ${coefficients.length} 级），请先删到 1 档再勾选`,
+      );
+    }
+    // 分类主动 / 目标单体 / 行为单体攻击 / 等级 1 / 动作锁跟动画（0）
+    row.category = "0";
+    row.target_type = "1";
+    row.behavior = "attack";
+    row.level_req = 1;
+    row.cast_lock_ms = 0;
+    row.require_target = 1;
+    // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
+    row.cooldowns = serializeCooldowns([1]);
+    row.mp_costs = serializeMpCosts([0]);
+    // 不挂状态、四个特效槽位全空
+    row.status_id = "";
+    row.effect_attack_id = 0;
+    row.effect_skill_id = 0;
+    row.effect_target_id = 0;
+    row.effect_area_id = 0;
+    // 特殊效果全 0：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人
+    row.push_distance = 0;
+    row.push_chance = 0;
+    row.crit_rate = 0;
+    row.crit_damage = 0;
+    row.def_ignore = 0;
+    row.second_hit_ratio = 0;
+    row.pull_distance = 0;
+  }
+
+  /**
+   * 同一职业只能有一条基础攻击技能（#1743）
+   *
+   * 普通攻击的解析是「角色职业 → 该职业的基础攻击」，两条就不知道该用哪条 ——
+   * 客户端会按 id 取第一条，运营却在另一条上改数值，表现是「改了没生效」。
+   * 比较的是**完全相同的 occupation**：`全职业(4)` 与具体职业不算冲突，
+   * 具体职业的那条优先（见客户端 `basicAttackSkillOf`）。
+   */
+  private assertSingleBasicAttack(row: SkillRow): void {
+    const others = this.skillsRepo
+      .listAll()
+      .filter((item) => item.id !== row.id && item.is_basic_attack === 1 && item.occupation === row.occupation);
+    if (!others.length) return;
+    const first = others[0];
+    throw new BizException(
+      BizCode.PARAM_INVALID,
+      `职业 ${row.occupation} 已经有基础攻击技能「${first.label}」（${first.id}），每个职业只能有一条` +
+        `（要换的话先把「${first.label}」的标记取消）`,
+    );
+  }
 
   /**
    * 技能跨字段约束（单字段上下限在 DTO，这里管「字段之间」）

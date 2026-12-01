@@ -64,6 +64,9 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   // 按等级冷却与蓝耗（#1674 / #1684）：漏登记就是「技能页保存了等级表，闸门还在用旧值」
   ["cooldowns", (row) => row.cooldowns],
   ["mp_costs", (row) => row.mp_costs],
+  // 基础攻击技能标记（#1743）：漏登记 = 勾了保存、库里还是 0，客户端照旧给升级按钮，
+  // 而管理端看起来「已经勾上了」—— 最典型的那种静默漂移
+  ["is_basic_attack", (row) => row.is_basic_attack],
   ["updated_at", (row) => row.updated_at],
 ];
 

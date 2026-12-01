@@ -2,7 +2,7 @@ import { instantiate, isValid, Label, Node, Prefab, ScrollView } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import StorageManager from "../../core/StorageManager";
-import { oeccupationSkills } from "../../../configs/skill";
+import { oeccupationSkills, skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import type { SkillId } from "../../../types/skill";
@@ -169,7 +169,14 @@ export default class SkillListDialog extends BaseDialog {
       role,
       skillId,
       shortcutText,
-      () => this.shortcutKeySettingDialog.open(role, skillId),
+      // 基础攻击技能不能放快捷键（#1743）：它是左键普攻，不该占键位 —— 点了只给一句提示
+      () => {
+        if (skills.get(skillId)?.isBasicAttack) {
+          GameUiHelper.createTip("skill_basic_no_shortcut_tip");
+          return;
+        }
+        this.shortcutKeySettingDialog.open(role, skillId);
+      },
       () => void this.upgrade(skillId),
       () => this.skillDetailDialog.open(skillId, () => this.rebuild()),
     );
