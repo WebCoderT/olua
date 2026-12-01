@@ -2732,10 +2732,10 @@ export class GameConfigService {
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);
     row.mp_costs = serializeMpCosts([0]);
-    // 不挂状态、也不配特效（#1742 动作伴随 / #1752 目标伴随：0 = 只播动作）
+    // 不挂状态。两条特效**都不清**（#1755 起动作伴随可配，目标伴随同一取向）：
+    // 普攻同样是主动技，配不配特效是运营的表现选择，不是安全边界。
+    // 这里只归一「会让伤害 / 判定变样」的字段
     row.status_id = "";
-    row.effect_id = 0;
-    row.target_effect_id = 0;
     // 特殊效果全 0：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人
     row.push_distance = 0;
     row.push_chance = 0;

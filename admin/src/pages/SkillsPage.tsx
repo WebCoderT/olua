@@ -227,10 +227,6 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 动作伴随特效（#1742）：基础攻击不配，0 = 只播动作
-    effectId: "0",
-    // 目标伴随特效（#1752）：同样不配，0 = 不播
-    targetEffectId: "0",
     // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级
     tiers: [{ cooldown: "1", mpCost: "0" }],
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
@@ -277,7 +273,6 @@ function SkillEffectField({
   onChange,
   targetValue,
   onTargetChange,
-  disabled = false,
   targetDisabled = false,
   targetDisabledHint,
 }: {
@@ -286,8 +281,6 @@ function SkillEffectField({
   /** 目标伴随特效（#1752） */
   targetValue: string;
   onTargetChange: (value: string) => void;
-  /** 基础攻击技能（#1743）：不配技能特效，整块只读 */
-  disabled?: boolean;
   /** 自身 / 状态技能、怪物技能（#1752）：没有目标可贴，目标那一栏只读 */
   targetDisabled?: boolean;
   /** 置灰的具体原因（两类技能的说法不一样，别让人猜） */
@@ -325,17 +318,12 @@ function SkillEffectField({
   return (
     <div>
       <span className="mb-2 block text-xs font-medium text-ink-4">技能特效</span>
-      {disabled ? (
-        <p className="mb-2 rounded-lg border border-dashed border-line px-3 py-2 text-xs text-ink-5">
-          基础攻击技能不配技能特效：保存时一律清空。普通攻击的表现靠施法动作本身。
-        </p>
-      ) : null}
       <div className="space-y-3 rounded-xl border border-line bg-surface-0/40 p-4">
         <Field
           label="动作伴随特效"
           hint="释放动作时在自身表演；资源与挂点在「技能特效」页维护。不选 = 只播动作"
         >
-          <Select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <Select value={value} onChange={(event) => onChange(event.target.value)}>
             {options(value)}
           </Select>
         </Field>
@@ -350,7 +338,7 @@ function SkillEffectField({
         >
           <Select
             value={targetValue}
-            disabled={disabled || targetDisabled}
+            disabled={targetDisabled}
             onChange={(event) => onTargetChange(event.target.value)}
           >
             {options(targetValue)}
@@ -781,7 +769,6 @@ function SkillEditDialog({
         onChange={(value) => set("effectId", value)}
         targetValue={form.targetEffectId}
         onTargetChange={(value) => set("targetEffectId", value)}
-        disabled={locked}
         targetDisabled={selfTargeted || form.owner !== "role"}
         targetDisabledHint={
           form.owner !== "role"
@@ -1171,8 +1158,6 @@ function SkillCreateDialog({
       behavior: "attack",
       cooldown: "1",
       statusId: "",
-      effectId: "0",
-      targetEffectId: "0",
     });
   };
 
@@ -1255,7 +1240,7 @@ function SkillCreateDialog({
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
       effectId: form.isBasicAttack ? 0 : Number(form.effectId),
       // 目标伴随特效（#1752）：基础攻击不配、自身 / 状态技能没有目标可贴 —— 都压成 0
-      targetEffectId: form.isBasicAttack || selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId),
+      targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
@@ -1400,7 +1385,6 @@ function SkillCreateDialog({
           onChange={(value) => set("effectId", value)}
           targetValue={form.targetEffectId}
           onTargetChange={(value) => set("targetEffectId", value)}
-          disabled={form.isBasicAttack}
           targetDisabled={selfTargeted || form.owner !== "role"}
           targetDisabledHint={
             form.owner !== "role"

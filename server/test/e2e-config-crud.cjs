@@ -621,25 +621,31 @@ async function startApp() {
       monsterTargetEffect.message,
     );
 
-    // 基础攻击（#1743）会整份归一，**两栏特效一起清**（否则「普攻身上挂着一条目标特效」）。
-    // 这一段排在拒删之前：归一之后 1020 就不再引用任何记录了，拒绝那条断言会失去前提
+    // 基础攻击（#1743）会整份归一，但**两条特效都不清**（#1755 起动作伴随可配，#1752 的目标伴随
+    // 同一取向）：普攻也是主动技，配不配特效是表现选择，不是安全边界。这里钉住「勾上标记不会
+    // 顺手把已配的特效抹掉」—— 抹掉的话运营会以为「标记是单向门」，勾一次就永久丢配置
     const basicWithTarget = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: true } });
     check(
-      basicWithTarget.code === 0 && !!basicWithTarget.data && basicWithTarget.data.targetEffect === null,
-      "勾上基础攻击标记后目标伴随特效被归一清空（与动作伴随同一口径）",
+      basicWithTarget.code === 0 && !!basicWithTarget.data && !!basicWithTarget.data.targetEffect,
+      "勾上基础攻击标记后目标伴随特效保留（与动作伴随同一取向，不静默清配置）",
       JSON.stringify(basicWithTarget.data && basicWithTarget.data.targetEffect),
     );
     check(
-      !!basicWithTarget.data && basicWithTarget.data.effect === null,
-      "动作伴随那栏也一起被清（归一归一整份，不是只清新列）",
+      !!basicWithTarget.data && !!basicWithTarget.data.effect,
+      "动作伴随那栏同样保留",
       JSON.stringify(basicWithTarget.data && basicWithTarget.data.effect),
+    );
+    check(
+      !!basicWithTarget.data && basicWithTarget.data.isBasicAttack === true,
+      "标记真的生效了（不是被 400 拦掉后什么都看着像「保留」）",
+      JSON.stringify(basicWithTarget.data && basicWithTarget.data.isBasicAttack),
     );
     const basicUnmarkTarget = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: false } });
     check(basicUnmarkTarget.code === 0, "取消标记（归一只对基础攻击生效）", basicUnmarkTarget.message);
-    // 归一清空后要能配回来，才说明「清空」不是「这一栏从此锁死」
+    // 取消标记后两栏都还在：说明上面「保留」不是靠标记期间的特例存下来的
     const rearmTarget = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId } });
-    check(rearmTarget.code === 0 && !!rearmTarget.data && !!rearmTarget.data.targetEffect, "取消标记后能配回来", rearmTarget.message);
-    // 动作那栏同样配回来：下面拒删那段要验「两栏说法不一样」
+    check(rearmTarget.code === 0 && !!rearmTarget.data && !!rearmTarget.data.targetEffect, "取消标记后目标那栏仍在", rearmTarget.message);
+    // 动作那栏显式配回来（上面可能已被归一过）：下面拒删那段要验「两栏说法不一样」
     await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { effectId: actionEffectId } });
 
     // 拒删：两栏各引用一条，点名必须说清是哪一栏

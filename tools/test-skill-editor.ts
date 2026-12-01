@@ -324,10 +324,15 @@ for (const [token, label] of [
   ['requireTarget: true', "永远要求有合法目标"],
   ['canAuto: true', "永远可被自动战斗释放（#1748：普攻就是自动出手的那一发）"],
   ['statusId: ""', "永远不挂载状态"],
-  ['effectId: "0"', "永远不配技能特效"],
 ] as const) {
   check(lockBlock.includes(token), `基础攻击：${label}（缺了就是「管理端看不出、库里却不同」）`);
 }
+// #1755 起两条特效都**不再**被压平（动作伴随）或清空（目标伴随）：普攻也是主动技，
+// 配不配特效是表现选择。这里反向钉住 —— 别把「不配特效」当成归一项抄回来
+check(
+  !/effectId: "0"/.test(lockBlock) && !/targetEffectId: "0"/.test(lockBlock),
+  "基础攻击不再强制清空两条特效（#1755 / #1752：勾一次标记不该丢掉已配的特效）",
+);
 check(
   /tiers: \[\{ cooldown: "1", mpCost: "0" \}\]/.test(lockBlock),
   "冷却固定 1 秒、蓝耗 0 点，且只有 1 档（多一档 = 能升级）",
@@ -406,8 +411,8 @@ check(
   "目标那栏有独立的值与 setter（两栏互不影响，可以只配一条）",
 );
 check(
-  /disabled=\{disabled \|\| targetDisabled\}/.test(targetEffectField),
-  "目标那栏的禁用以 targetDisabled 为准（基础攻击 / 自身 / 怪物三类都要能锁）",
+  /disabled=\{targetDisabled\}/.test(targetEffectField),
+  "目标那栏的禁用以 targetDisabled 为准（自身 / 怪物两类；基础攻击已不再整块锁，#1755）",
 );
 
 // 提交口径：禁用不等于不提交 —— 禁用的控件里残留的旧值照样会发出去，所以必须压 0
@@ -417,8 +422,8 @@ check(
   "编辑提交：自身 / 怪物技能一律压 0（禁用不禁提交 = 残留旧值照样发）",
 );
 check(
-  /targetEffectId: form\.isBasicAttack \|\| selfTargeted \|\| form\.owner !== "role" \? 0 :/.test(skillsPage),
-  "新建提交：基础攻击同样压 0（与归一同一口径）",
+  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? 0 : Number\(form\.targetEffectId\)/.test(skillsPage),
+  "新建提交：同一判据压 0（基础攻击不在其中 —— #1755 起两条特效都可配）",
 );
 check(
   (skillsPage.match(/targetDisabled=\{selfTargeted \|\| form\.owner !== "role"\}/g) || []).length === 2,
