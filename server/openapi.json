@@ -27682,26 +27682,6 @@
             "type": "string",
             "description": "施法动作（客户端动画动作键，如 attack_near；空串 = 不播动作）"
           },
-          "effect": {
-            "type": "string",
-            "description": "技能特效图集路径（空串 = 无特效）"
-          },
-          "effectOnSelf": {
-            "type": "boolean",
-            "description": "特效是否播在自己身上"
-          },
-          "effectOffsetX": {
-            "type": "number",
-            "description": "技能特效的水平偏移（像素，右为正；#1652 管理端「特效挂点工作台」拖出来的值）"
-          },
-          "effectOffsetY": {
-            "type": "number",
-            "description": "技能特效的垂直偏移（像素，上为正，与引擎世界坐标同口径）"
-          },
-          "effectScale": {
-            "type": "number",
-            "description": "技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）"
-          },
           "effectAttack": {
             "description": "攻击槽位引用的特效记录（null = 未配；#1656）",
             "nullable": true,
@@ -27850,11 +27830,6 @@
           "targetType",
           "behavior",
           "action",
-          "effect",
-          "effectOnSelf",
-          "effectOffsetX",
-          "effectOffsetY",
-          "effectScale",
           "cooldown",
           "cooldowns",
           "mpCost",
@@ -27956,33 +27931,6 @@
             "type": "string",
             "description": "施法动作（≤50 字；空串 = 不播动作）",
             "maxLength": 50
-          },
-          "effect": {
-            "type": "string",
-            "description": "技能特效图集路径（≤200 字；空串 = 无特效）",
-            "maxLength": 200
-          },
-          "effectOnSelf": {
-            "type": "boolean",
-            "description": "特效是否播在自己身上"
-          },
-          "effectOffsetX": {
-            "type": "number",
-            "description": "技能特效水平偏移（像素，右为正；±2000）",
-            "minimum": -2000,
-            "maximum": 2000
-          },
-          "effectOffsetY": {
-            "type": "number",
-            "description": "技能特效垂直偏移（像素，上为正；±2000）",
-            "minimum": -2000,
-            "maximum": 2000
-          },
-          "effectScale": {
-            "type": "number",
-            "description": "技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）",
-            "minimum": 0.1,
-            "maximum": 10
           },
           "effectAttackId": {
             "type": "number",
@@ -28165,33 +28113,6 @@
             "type": "string",
             "description": "施法动作（≤50 字；空串 = 不播动作）",
             "maxLength": 50
-          },
-          "effect": {
-            "type": "string",
-            "description": "技能特效图集路径（≤200 字；空串 = 无特效）",
-            "maxLength": 200
-          },
-          "effectOnSelf": {
-            "type": "boolean",
-            "description": "特效是否播在自己身上"
-          },
-          "effectOffsetX": {
-            "type": "number",
-            "description": "技能特效水平偏移（像素，右为正；±2000）",
-            "minimum": -2000,
-            "maximum": 2000
-          },
-          "effectOffsetY": {
-            "type": "number",
-            "description": "技能特效垂直偏移（像素，上为正；±2000）",
-            "minimum": -2000,
-            "maximum": 2000
-          },
-          "effectScale": {
-            "type": "number",
-            "description": "技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）",
-            "minimum": 0.1,
-            "maximum": 10
           },
           "effectAttackId": {
             "type": "number",
