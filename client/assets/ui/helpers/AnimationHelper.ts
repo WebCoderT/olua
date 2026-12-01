@@ -388,6 +388,19 @@ export default class AnimationHelper {
   }
 
   /**
+   * 取一条特效记录要播的帧（#1726）：配了动作分组就只取那一组，其余整包
+   *
+   * 分组取不到（素材换过 / 名字写错 / 图集同名）时**回落整包**，不是空数组：
+   * 配置写坏的表现应该是「演得不对」，而不是「这个技能彻底没特效」——后者没人会怀疑是配置。
+   */
+  static async loadFramesForEffect(atlasSrc: string, action?: string): Promise<SpriteFrame[]> {
+    const group = String(action ?? "").trim();
+    if (!group) return this.loadFramesFromAtlas(atlasSrc);
+    const frames = await this.loadFramesFromAtlasByAction(atlasSrc, group);
+    return frames.length ? frames : this.loadFramesFromAtlas(atlasSrc);
+  }
+
+  /**
    * 取同名图集的全部分页路径（含传入的那一页，如 effect/skill/1102@0 / 1102@1）
    * 目录索引是同步查询：不加载资源、缺页也不会报错；索引拿不到时只加载传入的那一页
    */

@@ -57,11 +57,12 @@ export class SkillEffectRepository {
   insert(row: Omit<SkillEffectRow, "id">): number {
     return this.db.insertReturningId(
       `INSERT INTO skill_effects
-         (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (name, resource, action, category, play_mode, duration, layer, offsets, scale, note, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.name,
         row.resource,
+        row.action,
         row.category,
         row.play_mode,
         row.duration,
@@ -77,12 +78,13 @@ export class SkillEffectRepository {
   update(row: SkillEffectRow): { changes: number } {
     return this.db.execute(
       `UPDATE skill_effects SET
-         name = ?, resource = ?, category = ?, play_mode = ?, duration = ?,
+         name = ?, resource = ?, action = ?, category = ?, play_mode = ?, duration = ?,
          layer = ?, offsets = ?, scale = ?, note = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.name,
         row.resource,
+        row.action,
         row.category,
         row.play_mode,
         row.duration,

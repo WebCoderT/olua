@@ -4057,6 +4057,10 @@ export type SkillEffect = {
    */
   resource: string;
   /**
+   * 动作分组（#1726）：图集里一套动作的分组名（帧路径中间那段，如 casting / loop）。空串 = 整包播（把图集里所有帧当一条序列）
+   */
+  action: string;
+  /**
    * 类别：attack（攻击） / skill（技能） / target（目标） / area（区域）
    */
   category: "attack" | "skill" | "target" | "area";
@@ -4740,6 +4744,10 @@ export type CreateSkillEffect = {
    */
   resource?: string;
   /**
+   * 动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）
+   */
+  action?: string;
+  /**
    * 类别
    */
   category?: "attack" | "skill" | "target" | "area";
@@ -4778,6 +4786,10 @@ export type UpdateSkillEffect = {
    * 图集路径（≤200 字；必须落在 effect/ 下，管理端只列 effect/skill/）
    */
   resource?: string;
+  /**
+   * 动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）
+   */
+  action?: string;
   /**
    * 类别
    */

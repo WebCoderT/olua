@@ -123,6 +123,12 @@ export type SkillEffectLayer = "over" | "under";
 export interface SkillEffectConfig {
   /** 特效图集路径（resources 下 plist，不含扩展名；多页 @0/@1 由 AnimationHelper 拼） */
   resource: string;
+  /**
+   * 动作分组（#1726）：图集里一套动作的分组名（帧名 `2004/casting/00000.png` 里的 `casting`）
+   *
+   * 空串 = 整包（把图集所有帧按帧号串成一条序列，多动作图集会串）；取不到该组时也回落整包。
+   */
+  action: string;
   /** 播放形态 */
   playMode: SkillEffectPlayMode;
   /** 驻留时长（秒；0 = 跟施法动作，即一拍动作的时长） */
