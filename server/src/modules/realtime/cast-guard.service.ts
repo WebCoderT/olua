@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { CastRangeParams } from "../../common/constants/runtime-params";
+import { cooldownSecondsOf, skillLevelOf } from "../../common/constants/skill-cooldown";
 import { skillOf } from "../../common/runtime-config-cache";
 import { RuntimeParamsRepository } from "../../database/repositories/runtime-params.repository";
 import { RolesService } from "../roles/roles.service";
@@ -258,7 +259,7 @@ export class CastGuardService {
     if (rangeReject) return rangeReject;
 
     // —— 四、冷却（配置冷却 ÷ 动作速度倍率，与客户端 getEffectiveCooldown 同式）——
-    const cooldownMs = this.cooldownMsOf(input.skill, input.roleData);
+    const cooldownMs = this.cooldownMsOf(input.skill, input.roleData, input.skillId);
     if (cooldownMs > 0) {
       const key = `${input.accountId}:${input.skillId}`;
       const last = this.lastCastAt.get(key);
@@ -347,7 +348,7 @@ export class CastGuardService {
       if (!key.startsWith(prefix)) continue;
       const skill = skillOf(key.slice(prefix.length));
       if (!skill) continue;
-      const cooldownMs = this.cooldownMsOf(skill, roleData);
+      const cooldownMs = this.cooldownMsOf(skill, roleData, key.slice(prefix.length));
       if (cooldownMs <= 0) continue;
       const remainMs = Math.ceil(cooldownMs - (now - last));
       if (remainMs > 0) snapshot[key.slice(prefix.length)] = remainMs;
@@ -438,13 +439,18 @@ export class CastGuardService {
   }
 
   /**
-   * 这个技能的实际冷却（毫秒）= `cooldown × 1000 ÷ speedRate[action]`
+   * 这个技能在**某一级**的实际冷却（毫秒）= `冷却秒数 × 1000 ÷ speedRate[action]`
+   *
+   * 秒数按等级取（#1674 第二步）：`skills.cooldowns` 非空就以数组为准（越档取最后一档），
+   * 空才回落到 `skills.cooldown` 单值 —— 取档规则在 `common/constants/skill-cooldown`
+   * （与 `statuses.levels` 同一套下标口径，别在这里再写一遍）。
    *
    * speedRate 是「每秒循环数」（客户端 `EffectManager.actionDuration` 用 `1 / rate` 算
    * 动作时长，同一口径）。缺这个键 / 值 <= 0 时按 1 处理，与客户端 `(rate > 0 ? rate : 1)` 一致。
    */
-  private cooldownMsOf(skill: Record<string, unknown>, roleData: Record<string, unknown>): number {
-    const seconds = Number(skill.cooldown);
+  private cooldownMsOf(skill: Record<string, unknown>, roleData: Record<string, unknown>, skillId: string): number {
+    // 等级读不到按 1 级（最长的那一档）——「不知道他练到几级」不该等于「没有冷却」
+    const seconds = cooldownSecondsOf(skill, skillLevelOf(roleData, skillId));
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
     const action = typeof skill.action === "string" ? skill.action : "";
     const rates = roleData.speedRate;

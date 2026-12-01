@@ -1831,6 +1831,13 @@ export interface SkillRow {
   effect_area_id: number;
   /** 旧 `effect` 是否已迁到槽位（1 = 迁过；#1656 幂等键，运营清空槽位后重启不会长回来） */
   effect_migrated: number;
+  /**
+   * 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 = 技能等级 - 1
+   *
+   * 空数组 = 所有等级都用 `cooldown` 单值（存量行零迁移）；非空则以数组为准，
+   * 等级超出长度取最后一档。取档与解析的唯一实现是 `common/constants/skill-cooldown`。
+   */
+  cooldowns: string;
   updated_at: number;
 }
 
