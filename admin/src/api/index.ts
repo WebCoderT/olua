@@ -198,3 +198,6 @@ export {
   subscribeAtlasCatalog,
 } from "./atlasCatalog";
 export type { AtlasKind } from "./atlasCatalog";
+// 裸模对齐几何（#1656）：库里 `role:<性别>` 优先、出厂值兜底 —— 所有「以裸模为参考物」的预览读它
+export { ensureRoleAlign, invalidateRoleAlign, roleAlignOf, roleAlignVersion, subscribeRoleAlign } from "./roleAlign";
+export type { RoleAlignSex } from "./roleAlign";

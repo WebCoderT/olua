@@ -4,6 +4,7 @@ import { drawAtlasFrame } from "./atlasDraw";
 import { loadPlacedAnimation } from "./effectAtlas";
 import type { PlacedAnimation } from "./effectAtlas";
 import { Button, Field, Input } from "./ui";
+import { useRoleAlign } from "./useRoleAlign";
 
 /**
  * 特效挂点工作台（#1652）：**拖特效对齐到人物身上**，改的是技能 / 状态行的偏移与缩放
@@ -26,10 +27,11 @@ import { Button, Field, Input } from "./ui";
  *
  * ## 人物
  *
- * 背景播 `role/boy/stand` 的**朝下**站立（图集里 8 个方向挤在一张表，按帧名前缀 `d0_` 筛），
- * 画布中心相对脚底 `(0, +31)` —— 取自 `client/assets/configs/role.ts` 的 `roleDefaultCloths`
- * （BOY / down 方向），换裸模素材要同步这个常量。帧速 1 秒/帧也是客户端 `defaultRoleSpeedRate`
- * 的 STAND 值；看着慢是游戏里本来就慢。
+ * 背景播 `role/boy/stand` 的**朝下**站立（图集里 8 个方向挤在一张表，按帧名前缀 `d0_` 筛）。
+ * 站姿位置 / 缩放**读库里的对齐几何**（`equip_aligns` 的 `role:1`，由「装备对齐」工作台保存），
+ * 没调过才用客户端出厂值 —— 游戏里就是「库里的值覆盖 `role.ts`」，抄死一份会让参考物
+ * 与游戏差十几像素，拖得再准也是错的（#1656 修）。帧速 1 秒/帧是客户端
+ * `defaultRoleSpeedRate` 的 STAND 值；看着慢是游戏里本来就慢。
  *
  * ## 特效播放
  *
@@ -43,8 +45,10 @@ const OFFSET_MAX = 2000;
 const SCALE_MIN = 0.1;
 const SCALE_MAX = 10;
 
-/** 裸模站立：画布中心相对脚底的偏移（来源见文件头注释） */
-const ROLE_CANVAS = { width: 150, height: 132, centerY: 31 };
+/** 裸模站立画布尺寸（BOY：150×132）—— 只用于取景，位置与缩放取库里的对齐几何 */
+const ROLE_CANVAS = { width: 150, height: 132 };
+/** 正面 = 朝向表下标 4（up / right_up / right / right_down / **down** / …） */
+const FRONT_DIRECTION = 4;
 /** 裸模站立图集与帧名前缀（朝向下方） */
 const ROLE_STAND_ATLAS = "role/boy/stand";
 const ROLE_STAND_PREFIX = "d0_";
@@ -98,12 +102,16 @@ export function EffectPlacementWorkbench({
   const [replayToken, setReplayToken] = useState(0);
   const dragRef = useRef<{ lastX: number; lastY: number } | null>(null);
 
+  /** 裸模几何：库里的对齐值优先（与技能特效工作台同源，见文件头） */
+  const roleAlign = useRoleAlign("1");
+  const [roleX, roleY] = roleAlign.positions[FRONT_DIRECTION] ?? [0, 0];
+
   // 画布尺寸由特效内容的实际跨度决定（不随拖动变，拖起来不会突然缩放）
   const layout = useMemo(() => {
-    let minX = -ROLE_CANVAS.width / 2;
+    let minX = ROLE_CANVAS.width / -2;
     let maxX = ROLE_CANVAS.width / 2;
-    let minY = ROLE_CANVAS.centerY - ROLE_CANVAS.height / 2;
-    let maxY = ROLE_CANVAS.centerY + ROLE_CANVAS.height / 2;
+    let minY = roleY - ROLE_CANVAS.height / 2;
+    let maxY = roleY + ROLE_CANVAS.height / 2;
     for (const frame of effect?.frames ?? []) {
       minX = Math.min(minX, frame.cx - frame.w / 2);
       maxX = Math.max(maxX, frame.cx + frame.w / 2);
@@ -122,7 +130,7 @@ export function EffectPlacementWorkbench({
         height: Math.max(1, ...(effect?.frames ?? []).map((frame) => frame.oh)),
       },
     };
-  }, [effect]);
+  }, [effect, roleY]);
 
   // 人物与特效各自加载（一个失败不影响另一个）
   useEffect(() => {
@@ -229,10 +237,10 @@ export function EffectPlacementWorkbench({
         ctx.restore();
       }
 
-      if (body && !hideBody) drawLayer(body, frameIndex.body, 0, ROLE_CANVAS.centerY, 1, false);
+      if (body && !hideBody) drawLayer(body, frameIndex.body, roleX, roleY, roleAlign.outScale, false);
       if (effect) drawLayer(effect, frameIndex.effect, value.x, value.y, value.scale, true);
     },
-    [layout, body, effect, hideBody, value.x, value.y, value.scale],
+    [layout, body, effect, hideBody, value.x, value.y, value.scale, roleX, roleY, roleAlign.outScale],
   );
 
   // 共享节拍：人物按 1 秒/帧（客户端 STAND 速度），特效按 12 fps；停尾帧的那条播完就冻在尾帧
@@ -307,7 +315,10 @@ export function EffectPlacementWorkbench({
       {hint ? <p className="text-xs text-ink-5">{hint}</p> : null}
       <div className="flex flex-wrap items-center gap-3 text-xs text-ink-4">
         <span>
-          参照：<span className="text-ink-3">蓝十字 = 角色脚底（挂点原点）</span> · 虚线框 = 特效原画布
+          参照：<span className="text-ink-3">蓝十字 = 角色脚底（挂点原点）</span> · 虚线框 = 特效原画布 · 裸模位置：
+          <span className={roleAlign.adjusted ? "text-ink-3" : "text-ink-5"}>
+            {roleAlign.adjusted ? "库里已调（装备对齐）" : "出厂值"}
+          </span>
         </span>
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={hideBody} onChange={(event) => setHideBody(event.target.checked)} />

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, equipAlignsApi } from "../../api";
+import { ApiError, equipAlignsApi, invalidateRoleAlign } from "../../api";
 import type { EquipAlign, SaveEquipAlign } from "../../api";
 import type { Geometry, Vec2 } from "./model";
 import { normalizePositions, round2 } from "./model";
@@ -88,6 +88,9 @@ export function useAlignStore(): AlignStore {
     try {
       const row = await equipAlignsApi.save(id, toPayload(geometry));
       setSaved((prev) => ({ ...prev, [id]: fromRow(row) }));
+      // 裸模（`role:1|2`）是对齐工作台的**基准**，别的预览也读它（技能特效 / 特效挂点工作台）——
+      // 存完得作废那份缓存，否则同一次会话里打开工作台，参考物还停在旧位置
+      if (id.startsWith("role:")) invalidateRoleAlign();
       return true;
     } catch (reason) {
       setError(`保存 ${id} 失败：${errorText(reason)}`);
@@ -106,6 +109,8 @@ export function useAlignStore(): AlignStore {
         delete next[id];
         return next;
       });
+      // 重置 = 回到出厂值，别的预览的缓存同样要作废
+      if (id.startsWith("role:")) invalidateRoleAlign();
       return true;
     } catch (reason) {
       setError(`重置 ${id} 失败：${errorText(reason)}`);
