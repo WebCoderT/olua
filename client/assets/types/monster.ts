@@ -54,9 +54,11 @@ export interface MonsterPresentation {
   /** 外观图集目录（`monster/out/<目录名>`，帧动画按动作约定拼；目录名不必等于 key，#1542） */
   out: string;
   /**
-   * 外观节点摆放偏移：把**可见身体中心**对准节点原点
+   * 外观节点摆放偏移：把**可见身体中心**对准外观节点原点
    * （外观画布中心默认落在原点，身体在画布里不居中 → 外观节点按此偏移回摆；
-   * 生成器按基准帧 trim 实测，消费点 GameUiHelper.createMonsterBody）
+   * 生成器按基准帧 trim 实测，消费点 GameUiHelper.createMonsterBody）。
+   * #1758 起怪物根节点锚点在脚底，外观节点在它之上再抬半高（`contentSize.height / 2`），
+   * 这个偏移本身的语义没变 —— 是「相对外观节点」而不是「相对脚下」。
    */
   outOffset: Vec2;
   /**
