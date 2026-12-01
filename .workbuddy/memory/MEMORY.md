@@ -56,6 +56,7 @@
 - **怪物锚点在脚底**（#1758，与角色 / NPC / 传送点同口径）：服务端落点是地面点 → 外观节点抬 `monsterBodyLift`(半高)、血条按**整高**+14、名称抬半高、碰撞盒 `offset.y = 半高`、光圈偏移 0；飘字 / 技能/状态特效**只认锚点**（工作台原点就是脚底），别再按体型写死补偿。守点 `test-monster-anchor`。
 - 状态身上特效按**记录**演（#1685）：`playMode` 只有 `loop` 循环、其余按停尾帧，`lifeSeconds` 传 0 由 duration 管销毁；偏移 = 全局基准 + 当前朝向那一组。
 - **自绘浮层锚点恒 0.5/0.5**（#1746）：`VectorPlate` 按节点原点为中心画，纵向 `Layout` 排版框按锚点算（`_doLayoutVertically` 的 `u = (verticalDirection - anchorY) * height`）→ 改锚点会让底板不动、文字偏半个面板高。要上下长就补 `±高度/2`，撑开后按 `SIZE_CHANGED` 复摆（首帧用估算高度）；守点 `test-hover-tip-placement`。
+- **一份 prefab 只值一层容器**（#1760）：内容全运行时生成的件（状态图标）别再单出 prefab + 门面节点两层空壳，直接挂宿主 prefab 已有的锚点节点（`RoleInfoBar/StatusIcons` 自己带 `cc.Layout`：网格 / 起始轴水平 / 约束 NONE / 间距 4 / 锚点 x=0 / 高 3 行 86 / 节点 y -93 保首行原位）。GRID + `FIXED_ROW` **不是**「最多 N 行」（按 `ceil(条数/行数)` 算列，2 个图标会竖排）→ 满了换行必须 `constraint = NONE` + 固定宽度；守点 `test-role-info-bar`。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`。**别信本地 `origin/master` 的 ahead/behind** → 先 fetch 再判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref` 对齐。
