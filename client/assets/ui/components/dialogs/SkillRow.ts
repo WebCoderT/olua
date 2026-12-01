@@ -92,6 +92,7 @@ export default class SkillRow extends Component {
    *
    * @param onOpenShortcut 点图标 → 打开快捷键设置弹窗（**只有已学的技能**会绑）
    * @param onUpgrade      点「升级」→ 走服务端（扣点与等级推进都在服务端）
+   * @param onOpenDetail   点技能名 / 说明 → 打开技能详情弹窗（#1711；未学的也能看后台配置）
    */
   public apply(
     role: Role,
@@ -99,6 +100,7 @@ export default class SkillRow extends Component {
     shortcutText: string,
     onOpenShortcut: () => void,
     onUpgrade: () => void,
+    onOpenDetail: () => void,
   ): void {
     const cfg = skillListDialogLayout.row;
     const descCfg = cfg.desc;
@@ -183,6 +185,15 @@ export default class SkillRow extends Component {
         const nameWidth = shortcutText ? descCfg.width - shortcutCfg.width : descCfg.width;
         this.nameLabel.node.getComponent(UITransform)?.setContentSize(nameWidth, descCfg.nameHeight);
       }
+    }
+
+    // ── 详情入口（#1711）：名称与说明都能点，未学技能也给看后台配置 ──
+    // 行实例会被 rebuild 复用，先摘旧监听再绑；blockClickThrough 保证点文字只开详情、不穿透到世界
+    for (const node of [this.nameLabelNode, this.descLabelNode]) {
+      if (!node) continue;
+      blockClickThrough(node);
+      node.targetOff(this);
+      node.on(Node.EventType.TOUCH_END, onOpenDetail, this);
     }
 
     // ── 升级按钮（只有学过的技能才有；到顶的也留着 —— 点了服务端回 20036 比少个按钮好懂） ──

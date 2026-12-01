@@ -346,6 +346,71 @@ export const skillShortcutSettingDialogLayout = {
 
 //#endregion
 
+//#region 技能详情弹窗（#1711）
+
+/**
+ * 技能详情弹窗布局（07-skill 稿的扩展窗）
+ *
+ * 620×560：比技能列表大一圈，因为要把后台「技能配置」里的字段尽量摊开 ——
+ * 基础信息 / 成长数值 / 战斗特效 / 特效槽位四段都在一个滚动区里，下面留技能点与升级。
+ *
+ * 数值全部来自服务端快照；这里只放**几何与分段方式**，没有一个字段是「出厂配置」。
+ * 详情行是数据驱动的（段数随后台配的特效槽位 / 系数档数变），不烘进 prefab。
+ */
+export const skillDetailDialogLayout = {
+  name: "skill_detail_dialog",
+  title: "技能详情",
+  eyebrow: "技能 · 详情",
+  size: new Size(620, 560),
+  /** 头部三件：图标 + 技能名 + 熟练等级（头部下沿距顶 44 → 内容从 y=236 起） */
+  icon: { name: "skill_detail_icon", position: new Vec2(-258, 195), size: new Size(64, 64) },
+  titleLabel: { name: "skill_detail_title", position: new Vec2(-82, 205), size: new Size(380, 26), fontSize: T.fontSize.f16, color: T.text[1] },
+  level: { name: "skill_detail_level", position: new Vec2(-82, 178), size: new Size(380, 20), fontSize: T.fontSize.f12, color: T.gold[4] },
+  /** 详情滚动区（视口 + 顶对齐内容容器，行数据运行时铺） */
+  list: { name: "skill_detail_scroll", position: new Vec2(0, -10), size: new Size(576, 370) },
+  /** 底部：左「剩余技能点」+ 右升级按钮（与技能列表的「升级」同一条服务端链路） */
+  points: { name: "skill_detail_points", position: new Vec2(-150, -232), size: new Size(240, 24), fontSize: T.fontSize.f12, color: T.text[3] },
+  upgrade: { name: "skill_detail_upgrade_button", position: new Vec2(160, -232), size: new Size(120, 36), label: "升级" },
+  /**
+   * 动态行几何：左列字段名 + 右列值，段标题独占整行。
+   * 行高给两段文字留 20，段间额外 gap；说明文字按 descWidth 换行最多 descMaxLines 行。
+   */
+  row: {
+    width: 552,
+    labelWidth: 132,
+    valueWidth: 408,
+    height: 22,
+    gap: 4,
+    fontSize: T.fontSize.f11,
+    sectionFontSize: T.fontSize.f12,
+    /** 字段列 / 值列 / 段标题 / 描述正文配色（运行时建行用，颜色不写在组件里） */
+    labelColor: T.text[3],
+    valueColor: T.text[1],
+    sectionColor: T.gold[4],
+    descColor: T.text[2],
+    sectionGap: 12,
+    descWidth: 552,
+    descLineHeight: 16,
+    descMaxLines: 12,
+  },
+};
+
+/** 技能详情弹窗**本体** prefab 的运行时契约（#1711） */
+export const skillDetailDialogPrefab = {
+  name: "SkillDetailDialog",
+  nodes: {
+    icon: "skill_detail_icon",
+    title: "skill_detail_title",
+    level: "skill_detail_level",
+    scroll: "skill_detail_scroll",
+    content: "skill_detail_content",
+    points: "skill_detail_points",
+    upgradeButton: "skill_detail_upgrade_button",
+  },
+};
+
+//#endregion
+
 //#region 技能弹窗 prefab 节点契约（#1593 批 3a）
 
 /**

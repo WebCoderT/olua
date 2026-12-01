@@ -27,6 +27,7 @@ import HoverTipBody from "./components/dialogs/HoverTipBody";
 import ChannelSelectBody from "./components/dialogs/ChannelSelectBody";
 import ReportDialogBody from "./components/dialogs/ReportDialogBody";
 import SkillListBody from "./components/dialogs/SkillListBody";
+import SkillDetailBody from "./components/dialogs/SkillDetailBody";
 import SkillShortcutSettingBody from "./components/dialogs/SkillShortcutSettingBody";
 import AutoUseBody from "./components/dialogs/AutoUseBody";
 import WarehouseBody from "./components/dialogs/WarehouseBody";
@@ -329,6 +330,13 @@ export class Game extends Component {
   skillListDialogPrefab: Prefab | null = null;
 
   /**
+   * 技能详情弹窗**本体** prefab（#1711）：展示后台全量技能配置 + 升级入口。
+   * 外壳走 DialogFrame，四段详情行按快照运行时铺；未注入时 SkillDetailDialog 退回代码手拼。
+   */
+  @property({ type: Prefab })
+  skillDetailDialogPrefab: Prefab | null = null;
+
+  /**
    * 技能快捷键设置弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，副标题与五张键位卡
    * 在 prefab（键位固定 1..5，来自 initialShortcutKeys）。start 时注入给 SkillShortcutSettingBody。
    */
@@ -595,6 +603,8 @@ export class Game extends Component {
     ReportDialogBody.setPrefab(this.reportDialogPrefab);
     // 单列表四窗（#1593 批 3a）：技能列表 / 快捷键设置 / 自动使用 / 仓库都走 DialogFrame 外壳
     SkillListBody.setPrefab(this.skillListDialogPrefab);
+    // 技能详情弹窗本体（#1711）：与技能列表同场景注入，缺注入时走代码手拼
+    SkillDetailBody.setPrefab(this.skillDetailDialogPrefab);
     SkillShortcutSettingBody.setPrefab(this.skillShortcutSettingDialogPrefab);
     AutoUseBody.setPrefab(this.autoUseDialogPrefab);
     WarehouseBody.setPrefab(this.warehouseDialogPrefab);

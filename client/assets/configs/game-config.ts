@@ -13,6 +13,7 @@ import { ACTION } from "../types/animation";
 import { directions } from "./animation";
 import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectCategory, SkillEffectConfig, SkillEffectSlots, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
+import { applySkillDetailRows } from "./skill-detail";
 import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster";
 import type {
   AudioConfig as AudioConfigRow,
@@ -1579,8 +1580,19 @@ export interface SkillSeedLike {
   canAuto: boolean;
   /** 职业归属（"1" 战士 / "2" 法师 / "3" 道士 / "4" 全职业） */
   occupation: string;
-  /** 击退距离（像素；0 = 不击退） */
+  /** 击退距离（像素；0 = 不击退）。#1711：玩法表仍不收这个字段，只在详情展示表里留一份 */
   pushDistance: number;
+  /**
+   * 以下六个是服务端结算用的战斗特效字段（#1711）：
+   * 详情弹窗要「后台配了什么就显示什么」，所以快照行里必须收下；它们**不会**被带进
+   * `toSkillData()` 的玩法表 —— 展示与结算各走一张表，避免 #670 那条本地推动的路回来。
+   */
+  pushChance?: number;
+  critRate?: number;
+  critDamage?: number;
+  defIgnore?: number;
+  secondHitRatio?: number;
+  pullDistance?: number;
   /** 释放行为（#1166：attack | status | dash；旧快照缺这列时按 attack 兜底） */
   behavior: string;
   /** 四个特效槽位（#1656）：服务端把 id 展开成完整记录，旧快照没有这四个键（状态特效走 statuses.effect，#1670） */
@@ -1737,6 +1749,9 @@ export function applySkillData(rows: SkillSeedLike[]): void {
     if (!row || typeof row.id !== "string" || !row.id) continue;
     skillData.push(toSkillData(row));
   }
+  // #1711：详情展示表与玩法表同批重建。它是**只读**的那一份 —— 玩法字段一个都不从这里读，
+  // 于是「后台的全量配置能看见」与「客户端不本地结算」两件事可以同时成立。
+  applySkillDetailRows(rows);
   rebuildOccupationSkills();
 }
 
