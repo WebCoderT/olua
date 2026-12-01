@@ -98,3 +98,42 @@ export function frameGeometry(input: FrameGeometryInput): FrameGeometry | null {
     cy: oh / 2 - (oy + h / 2),
   };
 }
+
+/** 多帧内容的并集包围盒（相对**原画布中心**，y 向上）—— 缩略图按它取景 */
+export type ContentBounds = { left: number; right: number; bottom: number; top: number };
+
+/**
+ * 所有帧内容的并集包围盒（#1664）
+ *
+ * ## 为什么缩略图不能按原画布取景
+ *
+ * 特效图集是「一张大画布 + 一小块内容」：`effect/skill/1002@0` 原画布 800×700，
+ * 首帧内容 3×3、offset `{-398.5, 348.5}`。按原画布缩到 44px 的格子里，内容不足 1px ——
+ * 播起来也是一个空框。取内容并集才是「这套特效长什么样」。
+ *
+ * ## 为什么是并集而不是逐帧各自裁剪
+ *
+ * 逐帧裁到自身内容会让帧间相对位置丢失（`d0` 的马头在左、`d1` 在右，各自居中后看起来
+ * 像在原地抖）。并集裁剪**只去掉四周的空白**，帧与帧的相对位置一格不动。
+ *
+ * 像素素材（怪物 / 装备 / 称号）内容本来就占满画布，并集≈原画布，与旧口径逐像素一致；
+ * 只有 trim 过的大画布素材会因此变「紧」，那正是它该有的样子。
+ *
+ * 调用方传入的是 `PlacedFrame`（`w/h` 内容尺寸、`cx/cy` 内容中心相对原画布中心，y 向上）。
+ */
+export function contentBounds(
+  frames: ReadonlyArray<{ w: number; h: number; cx: number; cy: number }>,
+): ContentBounds | null {
+  let left = Infinity;
+  let right = -Infinity;
+  let bottom = Infinity;
+  let top = -Infinity;
+  for (const frame of frames) {
+    if (!(frame.w > 0) || !(frame.h > 0)) continue;
+    left = Math.min(left, frame.cx - frame.w / 2);
+    right = Math.max(right, frame.cx + frame.w / 2);
+    bottom = Math.min(bottom, frame.cy - frame.h / 2);
+    top = Math.max(top, frame.cy + frame.h / 2);
+  }
+  return Number.isFinite(left) && Number.isFinite(top) ? { left, right, bottom, top } : null;
+}

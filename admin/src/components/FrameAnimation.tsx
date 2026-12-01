@@ -1,155 +1,105 @@
 import { useEffect, useRef, useState } from "react";
 import { GAME_RES_ROOT, Lightbox, Zoomable, loadImage } from "./GameImage";
 import { drawAtlasFrame } from "./atlasDraw";
-import { plistBoolIn } from "./plistBool";
+import type { PlacedFrame } from "./effectAtlas";
+import { loadPlacedAnimation } from "./effectAtlas";
+import { contentBounds, type ContentBounds } from "./effectFrameGeometry";
 
 /**
- * 帧动画播放（#732）
+ * 帧动画播放（#732 / 全局统一 #1664）
  *
- * 与 `GameFrame`（首帧缩略图）同一套素材口径：`/game-resources` 同源直读
- * `目录/同名.plist + .png`（TexturePacker format 2 / 3 两套方言），区别是这里解析
- * **全部帧**并循环播放 —— 装备边框 / 详情背景这类动画素材，看首帧判断不了动起来的效果。
+ * 动画资源的**唯一播放入口**：素材走 `/game-resources` 同源直读 `目录/同名.plist + .png`，
+ * 解析全部帧循环播放 —— 首帧判断不了「动起来长什么样」。
  *
- * ## 与客户端播放口径对齐（管理端预览要播得跟游戏里一致）
- * - **帧序 = plist 文档序**：Cocos `SpriteAtlas.getSpriteFrames()` 就是这个顺序，
- *   客户端 `loadFramesFromAtlas` 不重排；帧名里的 `_0000` 序号保证文档序即播放序；
- * - **空帧过滤**：裁剪面积 ≤ 4 px² 的占位空图跳过（与客户端 `BLANK_FRAME_MAX_AREA` 同阈值，
- *   不过滤会夹空白闪帧）；
+ * ## 几何解析不在这里（#1664）
+ *
+ * 原来这里有一份自己的 plist 解析（`parseAtlasFrames`），只认 format 2 的
+ * `spriteSourceSize`：遇到特效图集的 Cocos format 3（`frame` + `sourceColorRect` + `offset`）
+ * 会把 trim 偏移当 0，帧间内容位置直接错乱。`effectAtlas.parsePlacedFrames`（#1652）
+ * 已经按四种方言算过「原画布 + 内容中心」，这里改成**直接用它**，一份解析两处共用。
+ *
+ * ## 取景按「所有帧内容的并集」（#1664）
+ *
+ * 特效是「一张大画布 + 一小块内容」：`effect/skill/1002@0` 原画布 800×700，首帧内容 3×3。
+ * 按原画布缩到 44px 的格子里，内容不足 1px —— 播起来仍是一个空框。改成按内容并集取景后，
+ * 缩略图填满、落点相对关系不变（只去掉四周空白，见 `contentBounds` 的注释）。
+ * 像素素材内容本来就占满画布，观感与旧口径一致。
+ *
+ * ## 与客户端播放口径对齐
+ * - **帧序 = plist 文档序**：Cocos `SpriteAtlas.getSpriteFrames()` 就是这个顺序；
+ *   多页图集按页号拼接（`atlasPages.ts`）、页内按文档序；
+ * - **空帧过滤**：裁剪面积 ≤ 4 px² 的占位空图跳过（与客户端 `BLANK_FRAME_MAX_AREA` 同阈值）；
  * - **帧率 10 fps**：与 `equipmentBorderLayout` / `equipmentDetailBackgroundLayout` 同档；
- * - **trim 偏移**：帧按 `spriteSourceSize`（在原始画布里的位置）摆放，画布取全帧最大
- *   原始尺寸 —— 裁剪过的帧不会左右抖（当前边框 / 背景素材没有裁剪，属防御性实现）。
+ *   特效的实际播放速度由记录里的 `duration` 决定（`EffectManager`），选择器里还没有
+ *   duration，统一按 10 fps 预览。
  *
  * ## 性能
  * 一屏最多 20 个播放器（清单分页），不各起一条 `requestAnimationFrame`：
  * 模块级一个共享节拍器，组件挂载订阅、卸载退订，最后一个退订时停表。
  * 素材按路径缓存（plist 解析 + 图片解码只做一次，列表翻页来回不打网络）。
+ * 选择器那种「一屏几十上百项」的场合传 `lazy`，进视口才加载。
  */
 
 /** 空帧判据（与客户端 configs/animation.BLANK_FRAME_MAX_AREA 同值）：裁剪面积不超过它的帧是占位空图 */
 const BLANK_FRAME_MAX_AREA = 4;
 
-/** 一帧：图集里的打包区域 + 摆放信息（rotated = 打包时转了 90°） */
-export type AtlasFrame = {
-  /** plist frames 里的帧名（前缀过滤用，如怪物 stand 表的 `d0_00.png`） */
-  key: string;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  rotated: boolean;
-  /** 裁剪帧在原始画布里的位置（未裁剪 = 0,0；y 向下，与 plist 口径一致） */
-  ox: number;
-  oy: number;
-  /** 原始画布尺寸（未裁剪 = 打包区域尺寸） */
-  sw: number;
-  sh: number;
-};
+/**
+ * 一帧：取样区 + 内容在原画布里的位置（几何全部来自 `effectAtlas.parsePlacedFrames`）
+ *
+ * `image` 是这一帧所属的那一页图片 —— 多页图集（`1102@0` / `1102@1`）每页各一张 png。
+ */
+export type AtlasFrame = PlacedFrame;
 
 export type AtlasAnimation = { image: HTMLImageElement; frames: AtlasFrame[] };
 
 const animationCache = new Map<string, Promise<AtlasAnimation | null>>();
 
-/** plist dict 的取值小工具（与 GameImage.parseFirstFrame 同一套遍历方式，见那里的注释） */
-function plistHelpers() {
-  const subDict = (parent: Element, name: string): Element | null => {
-    for (const child of Array.from(parent.children)) {
-      if (child.tagName === "key" && child.textContent === name) {
-        let el = child.nextElementSibling;
-        while (el && el.tagName !== "dict") el = el.nextElementSibling;
-        return el;
-      }
-    }
-    return null;
-  };
-  const valueOf = (parent: Element, name: string): string => {
-    for (const child of Array.from(parent.children)) {
-      if (child.tagName === "key" && child.textContent === name) {
-        return child.nextElementSibling?.textContent ?? "";
-      }
-    }
-    return "";
-  };
-  return { subDict, valueOf };
-}
-
-/** "{{x,y},{w,h}" 里抠出数字 */
-function rectNumbers(text: string): number[] {
-  return (text.match(/-?\d+/g) ?? []).slice(0, 4).map(Number);
-}
-
 /**
- * 解析 plist 里的**全部帧**（文档序）：format 3 读 textureRect/textureRotated，
- * format 2 读 frame/rotated；trim 信息读 spriteSourceSize（缺省按未裁剪处理）。
- * 解析不出任何帧返回 null（调用方落「无图」占位）。
- */
-export function parseAtlasFrames(xml: string): AtlasFrame[] | null {
-  const doc = new DOMParser().parseFromString(xml, "application/xml");
-  const root = doc.getElementsByTagName("dict")[0];
-  if (!root) return null;
-  const { subDict, valueOf } = plistHelpers();
-  const framesDict = subDict(root, "frames");
-  if (!framesDict) return null;
-  const frames: AtlasFrame[] = [];
-  for (const node of Array.from(framesDict.children)) {
-    if (node.tagName !== "dict") continue; // key 与 dict 交替，只处理 dict（即按文档序取帧）
-    const rotated = plistBoolIn(node, "textureRotated") || plistBoolIn(node, "rotated");
-    let rect = rectNumbers(valueOf(node, "textureRect"));
-    if (rect.length < 4) rect = rectNumbers(valueOf(node, "frame"));
-    if (rect.length < 4 || rect[2] <= 0 || rect[3] <= 0) continue;
-    // trim：spriteSourceSize 是裁剪区域在原始画布里的位置与尺寸；老图集没有这组字段 = 未裁剪
-    let placed = rectNumbers(valueOf(node, "spriteSourceSize"));
-    if (placed.length < 4) placed = [0, 0, rect[2], rect[3]];
-    let source = rectNumbers(valueOf(node, "sourceSize"));
-    if (source.length < 2) source = [placed[2], placed[3]];
-    frames.push({
-      key: node.previousElementSibling?.textContent ?? "",
-      x: rect[0],
-      y: rect[1],
-      w: rect[2],
-      h: rect[3],
-      rotated,
-      ox: placed[0],
-      oy: placed[1],
-      sw: source[0],
-      sh: source[1],
-    });
-  }
-  // 空帧过滤（与客户端同口径）：占位空图 1×1 / 2×2 进了图集，不滤会闪帧
-  const solid = frames.filter((frame) => frame.w * frame.h > BLANK_FRAME_MAX_AREA);
-  return solid.length > 0 ? solid : null;
-}
-
-/**
- * 载入一份图集动画（模块级缓存）：路径拼法两级尝试（`目录/同名` 优先、退回「路径即基名」），
- * 与 `GameFrame.loadFirstFrame` 同一套 —— 边框 `effect/border/border-30135` 与背景
- * `effect/background/bg-16000` 都是「`目录/同名` 优先、退回「路径即基名」」两级尝试。全都不存在返回 null。
+ * 载入一份图集动画（模块级缓存）
  *
- * `framePrefix`：只播 plist 文档序里帧名以它开头的帧。怪物 / 装备的 `stand` 表把
- * **8 个方向挤在一张图集里**（`d0_00 … d7_xx`），不筛就八方向来回翻；筛 `d0` 才是
- * 客户端里「朝下站立」那一条循环。缓存键带上前缀，同一图集可以同时播多个方向。
+ * 帧过滤两件事：
+ * - `framePrefix`：只播帧名以它开头的帧（怪物 / 装备的 `stand` 表把 8 个方向挤在一张
+ *   图集里，`d0_00 … d7_xx`，不筛就八方向来回翻）；缓存键带前缀，同一图集可同时播多个方向；
+ * - 空帧：裁剪面积 ≤ 4 px² 的占位图跳过（不过滤会夹空白闪帧）。
+ *
+ * 没有 plist 时退回把 `基名.png` 当一帧整图 —— 与 `GameFrame.loadFirstFrame` 同口径。
+ * 否则「选择器里本来能显示的项」换成动画播放器后会变成「无图」。
  */
 export function loadAtlasAnimation(atlasPath: string, framePrefix = ""): Promise<AtlasAnimation | null> {
   const base = atlasPath.replace(/^\/+|\/+$/g, "");
   const cacheKey = `${base}#${framePrefix}`;
   const cached = animationCache.get(cacheKey);
   if (cached) return cached;
-  const name = base.split("/").pop() ?? base;
-  const task = (async () => {
-    for (const candidate of [`${base}/${name}`, base]) {
-      try {
-        const response = await fetch(`${GAME_RES_ROOT}/${candidate}.plist`, { cache: "no-cache" });
-        if (!response.ok) continue;
-        const parsed = parseAtlasFrames(await response.text());
-        if (!parsed) continue;
-        const frames = framePrefix ? parsed.filter((frame) => frame.key.startsWith(framePrefix)) : parsed;
-        if (frames.length === 0) continue;
-        const image = await loadImage(`${GAME_RES_ROOT}/${candidate}.png`);
-        return { image, frames };
-      } catch {
-        /* 这个候选不行，试下一个 */
-      }
+  const task = (async (): Promise<AtlasAnimation | null> => {
+    const loaded = await loadPlacedAnimation(base);
+    if (loaded) {
+      const frames = (framePrefix ? loaded.frames.filter((frame) => frame.key.startsWith(framePrefix)) : loaded.frames).filter(
+        (frame) => frame.w * frame.h > BLANK_FRAME_MAX_AREA,
+      );
+      if (frames.length) return { image: frames[0].image ?? loaded.image, frames };
     }
-    return null;
+    if (framePrefix) return null;
+    try {
+      const image = await loadImage(`${GAME_RES_ROOT}/${base}.png`);
+      const width = image.naturalWidth;
+      const height = image.naturalHeight;
+      const frame: AtlasFrame = {
+        key: "",
+        x: 0,
+        y: 0,
+        w: width,
+        h: height,
+        rotated: false,
+        ow: width,
+        oh: height,
+        cx: 0,
+        cy: 0,
+        image,
+      };
+      return { image, frames: [frame] };
+    } catch {
+      return null;
+    }
   })();
   animationCache.set(cacheKey, task);
   return task;
@@ -192,31 +142,72 @@ function frameSmoothOf(atlas: string, explicit?: boolean): boolean {
   return explicit ?? atlas.replace(/^\/+/, "").startsWith("effect/");
 }
 
+/** 一次取景：画布尺寸 + 缩放系数 + 内容并集（缩略图与灯箱共用，只差目标方框） */
+type Framing = { width: number; height: number; k: number; bounds: ContentBounds };
+
 /**
- * 把一帧画上画布：画布是全帧最大**原始画布**，每帧按原始画布中心对齐（等价 Cocos 里 sprite
- * 锚点居中），裁剪帧再按 trim 偏移 (ox, oy) 摆内容。采样口径由 `smooth` 决定（像素风不平滑，
- * 光效图集平滑，见 frameSmoothOf）。
+ * 按「所有帧内容的并集」算画布与缩放（contain 进 `box`）
  *
- * 为什么不是「左上角贴 0,0」：同一张图集里帧尺寸可以不一样（NPC 00033 是 112×159 / 114×159 /
- * 117×170 混着），而且旋转帧与正排帧各占一半 —— 两分支摆放口径不一致时，播放起来每一帧都在
- * 左右上下跳（#1508）。
+ * `maxScale` 上限是给灯箱用的：小图（3×3 的帧）放到 60vmin 会糊成一团噪点，限到 3 倍。
  */
-function drawFrame(canvas: HTMLCanvasElement, image: HTMLImageElement, frame: AtlasFrame, k: number, smooth: boolean): void {
+function framingOf(frames: AtlasFrame[], box: number, maxScale = Number.POSITIVE_INFINITY): Framing | null {
+  const bounds = contentBounds(frames);
+  if (!bounds) return null;
+  const spanW = Math.max(1, bounds.right - bounds.left);
+  const spanH = Math.max(1, bounds.top - bounds.bottom);
+  const k = Math.min(box / spanW, box / spanH, maxScale);
+  return {
+    width: Math.max(1, Math.round(spanW * k)),
+    height: Math.max(1, Math.round(spanH * k)),
+    k,
+    bounds,
+  };
+}
+
+/**
+ * 把一帧画上画布：画布是内容并集（不是原画布），每帧按内容中心在并集里的位置摆 ——
+ * 帧与帧的相对位置一格不动。
+ *
+ * 取样区域宽高互换 + 逆时针摆正见 atlasDraw.ts；这里只管摆在哪。
+ */
+function drawFrame(
+  canvas: HTMLCanvasElement,
+  frame: AtlasFrame,
+  framing: Framing,
+  smooth: boolean,
+  fallbackImage: HTMLImageElement,
+): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   ctx.imageSmoothingEnabled = smooth;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const dw = Math.max(1, Math.round(frame.w * k));
-  const dh = Math.max(1, Math.round(frame.h * k));
-  const dx = Math.round((canvas.width - frame.sw * k) / 2 + frame.ox * k);
-  const dy = Math.round((canvas.height - frame.sh * k) / 2 + frame.oy * k);
-  // 取样区域宽高互换 + 逆时针摆正见 atlasDraw.ts；这里只管摆在哪
-  drawAtlasFrame(ctx, image, frame, dx, dy, dw, dh);
+  const dw = Math.max(1, Math.round(frame.w * framing.k));
+  const dh = Math.max(1, Math.round(frame.h * framing.k));
+  // plist 口径 y 向上，画布 y 向下：内容上边 = bounds.top − 内容高度
+  const dx = Math.round((frame.cx - frame.w / 2 - framing.bounds.left) * framing.k);
+  const dy = Math.round((framing.bounds.top - (frame.cy + frame.h / 2)) * framing.k);
+  drawAtlasFrame(ctx, frame.image ?? fallbackImage, frame, dx, dy, dw, dh);
+}
+
+/** 加载失败时的占位（与 `GameFrame` 的「无图」同款） */
+function NoImage({ size }: { size: number }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex items-center justify-center rounded border border-line bg-surface-2/60 text-[10px] text-ink-6"
+      style={{ width: size, height: size }}
+    >
+      无图
+    </span>
+  );
 }
 
 /**
- * 帧动画播放器：atlas 是 resources 相对目录（同 GameFrame 的 atlas 入参）。
+ * 帧动画播放器：atlas 是 resources 相对目录（同 `GameFrame` 的 atlas 入参）。
  * 默认自动循环播放；点击可在灯箱里播大图（同一份缓存帧，不是把小画布拉大）。
+ *
+ * `lazy`：进视口才加载。选择器网格一屏几十项（上限 240），一起挂播放器会同时发上百个
+ * plist 请求 —— 首次打开时滚动都卡。清单 / 卡片这种一屏十来个的场合不用开。
  */
 export function FrameAnimation({
   atlas,
@@ -228,10 +219,12 @@ export function FrameAnimation({
   zoomable = true,
   /** 覆盖平滑采样判定（缺省按图集路径：`effect/` 开头 = 光效图集 = 平滑，见 frameSmoothOf） */
   smooth: smoothOverride,
+  /** 进视口才加载（选择器网格那种一屏几十项的地方传 true） */
+  lazy = false,
 }: {
   atlas: string;
   alt?: string;
-  /** 显示方框边长（contain；多帧尺寸不一致时画布取全帧最大者，不跳画布） */
+  /** 显示方框边长（contain；画布取「所有帧内容的并集」，不跳画布） */
   size?: number;
   smooth?: boolean;
   /** 每秒帧数（与客户端同素材的播放帧率保持一致，边框 / 背景都是 10） */
@@ -245,17 +238,44 @@ export function FrameAnimation({
   /** 只播帧名以它开头的帧（怪物 / 装备 stand 表按方向切，见 loadAtlasAnimation） */
   framePrefix?: string;
   zoomable?: boolean;
+  lazy?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const hostRef = useRef<HTMLSpanElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(false);
+  const [mounted, setMounted] = useState(!lazy);
   // 光效图集（边框 / 详情背景）平滑采样，像素素材保持最近邻 —— 判据见 frameSmoothOf
   const smooth = frameSmoothOf(atlas, smoothOverride);
 
   useEffect(() => {
+    if (!lazy || mounted) return;
+    const host = hostRef.current;
+    if (!host) return;
+    // 老浏览器 / jsdom 没有 IntersectionObserver：直接加载，别让预览永远空着
+    if (typeof IntersectionObserver === "undefined") {
+      setMounted(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting)) return;
+        setMounted(true);
+        observer.disconnect();
+      },
+      { rootMargin: "160px" },
+    );
+    observer.observe(host);
+    return () => observer.disconnect();
+    // 带 atlas：值从空变成有值时占位框才第一次挂上 ref，不重跑就一直等不到观察
+  }, [lazy, mounted, atlas]);
+
+  useEffect(() => {
+    if (!mounted) return;
     let cancelled = false;
     setFailed(false);
     let animation: AtlasAnimation | null = null;
+    let framing: Framing | null = null;
     let unsubscribe: (() => void) | null = null;
     let lastSlot = -1;
     void loadAtlasAnimation(atlas, framePrefix).then((loaded) => {
@@ -267,19 +287,20 @@ export function FrameAnimation({
       animation = loaded;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      // 画布按全帧最大原始尺寸 contain 缩进方框：不同帧尺寸有差异时节点不跳
-      const maxW = Math.max(...loaded.frames.map((frame) => frame.sw));
-      const maxH = Math.max(...loaded.frames.map((frame) => frame.sh));
-      const k = Math.min(size / maxW, size / maxH);
-      canvas.width = Math.max(1, Math.round(maxW * k));
-      canvas.height = Math.max(1, Math.round(maxH * k));
+      framing = framingOf(loaded.frames, size);
+      if (!framing) {
+        setFailed(true);
+        return;
+      }
+      canvas.width = framing.width;
+      canvas.height = framing.height;
       const ms = frameMs ?? Math.max(1, 1000 / Math.max(1, frameRate));
       const tick: Tick = (now: number) => {
-        if (!animation) return;
+        if (!animation || !framing) return;
         const slot = Math.floor(now / ms) % animation.frames.length;
         if (slot === lastSlot) return; // 帧没换就不重画（一屏 20 个播放器时省一大半绘制）
         lastSlot = slot;
-        drawFrame(canvas, animation.image, animation.frames[slot], k, smooth);
+        drawFrame(canvas, animation.frames[slot], framing, smooth, animation.image);
       };
       unsubscribe = subscribe(tick);
     });
@@ -287,17 +308,19 @@ export function FrameAnimation({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [atlas, size, frameRate, frameMs, framePrefix]);
+  }, [atlas, size, frameRate, frameMs, framePrefix, smooth, mounted]);
 
-  if (!atlas || failed) {
+  if (!atlas || failed) return <NoImage size={size} />;
+
+  // 还没进视口：同尺寸空框占位（不拉图、不起播放器），滚到附近再换画布
+  if (!mounted) {
     return (
       <span
+        ref={hostRef}
         aria-hidden="true"
-        className="inline-flex items-center justify-center rounded border border-line bg-surface-2/60 text-[10px] text-ink-6"
+        className="inline-block rounded border border-line bg-surface-2/60"
         style={{ width: size, height: size }}
-      >
-        无图
-      </span>
+      />
     );
   }
 
@@ -317,7 +340,15 @@ export function FrameAnimation({
         {canvas}
       </Zoomable>
       {zoom ? (
-        <AnimationLightbox atlas={atlas} alt={alt} frameRate={frameRate} frameMs={frameMs} framePrefix={framePrefix} smooth={smooth} onClose={() => setZoom(false)} />
+        <AnimationLightbox
+          atlas={atlas}
+          alt={alt}
+          frameRate={frameRate}
+          frameMs={frameMs}
+          framePrefix={framePrefix}
+          smooth={smooth}
+          onClose={() => setZoom(false)}
+        />
       ) : null}
     </>
   );
@@ -350,18 +381,17 @@ function AnimationLightbox({
       if (cancelled || !loaded) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
-      const maxW = Math.max(...loaded.frames.map((frame) => frame.sw));
-      const maxH = Math.max(...loaded.frames.map((frame) => frame.sh));
-      const k = Math.min(640 / maxW, 640 / maxH, 3);
-      canvas.width = Math.max(1, Math.round(maxW * k));
-      canvas.height = Math.max(1, Math.round(maxH * k));
+      const framing = framingOf(loaded.frames, 640, 3);
+      if (!framing) return;
+      canvas.width = framing.width;
+      canvas.height = framing.height;
       const ms = frameMs ?? Math.max(1, 1000 / Math.max(1, frameRate));
       const tick = (now: number) => {
         if (!canvas) return;
         const slot = Math.floor(now / ms) % loaded.frames.length;
         if (slot === lastSlot) return;
         lastSlot = slot;
-        drawFrame(canvas, loaded.image, loaded.frames[slot], k, smooth);
+        drawFrame(canvas, loaded.frames[slot], framing, smooth, loaded.image);
       };
       unsubscribe = subscribe(tick);
     });

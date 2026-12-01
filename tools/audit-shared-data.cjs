@@ -437,17 +437,73 @@ function checkRoleDefaultGeometry() {
 
 //#endregion
 
+//#region 6. 动画资源的预览必须播起来（管理端 ↔ 素材约定）
+
+/**
+ * 动画资源在管理端只许有一种呈现：`FrameAnimation` 循环播（#1664）
+ *
+ * 首帧判断不了「动起来长什么样」—— 这条从 #732 起就在列表 / 卡片上执行，但资源选择器
+ * （`ImagePicker` 的 atlas 网格、`IconField` 字段预览）与 `GameConfigDialog` 的动画下拉
+ * 一直停在首帧，同一个「动画资源」两处待遇不同。修完若没有守点，下一次「照旧代码抄一遍」
+ * 就会把它们改回去。
+ *
+ * 同时守「解析只有一份」：`FrameAnimation` 原来自己写了一份 plist 解析，只认 format 2 的
+ * `spriteSourceSize`，特效的 Cocos format 3（`sourceColorRect` + `offset`）会被它当成
+ * 无偏移 —— 帧间内容错乱，播了也是花屏。现在统一走 `effectAtlas.loadPlacedAnimation`，
+ * 这里断言它没有把 `DOMParser` 加回来。
+ */
+function checkAnimationPreview() {
+  const targets = [
+    ["components/ImagePicker.tsx", "动画资源选择器 / 字段预览", 2],
+    ["components/GameConfigDialog.tsx", "动画资源下拉的预览", 1],
+  ];
+  for (const [file, label, least] of targets) {
+    const source = read(path.join(ADMIN_SRC, file), `admin/src/${file}`);
+    const plays = (source.match(/<FrameAnimation\b/g) ?? []).length;
+    if (plays < least) {
+      fail(
+        `${label}（admin/src/${file}）里只有 ${plays} 处 <FrameAnimation —— 动画资源必须循环播；` +
+          "只画首帧等于让运营盲选（#1664）",
+      );
+    }
+    if (/<GameFrame\b/.test(source)) {
+      fail(
+        `${label}（admin/src/${file}）还在用 <GameFrame> 画静态首帧 —— 动画资源一律 <FrameAnimation>；` +
+          "单张 PNG 用 <GameIcon>（#1664）",
+      );
+    }
+  }
+
+  const player = read(path.join(ADMIN_SRC, "components", "FrameAnimation.tsx"), "admin/src/components/FrameAnimation.tsx");
+  if (!player.includes("loadPlacedAnimation(")) {
+    fail(
+      "FrameAnimation 没有走 effectAtlas 的几何解析 —— 特效是 Cocos format 3（sourceColorRect + offset），" +
+        "自己解析会把 trim 偏移当 0（#1664）",
+    );
+  }
+  if (player.includes("DOMParser")) {
+    fail(
+      "FrameAnimation 又自己解析 plist 了 —— 图集几何只能有一份（effectAtlas.parsePlacedFrames），" +
+        "两份解析就会有两种播放效果（#1664）",
+    );
+  }
+}
+
+//#endregion
+
 console.log("检查数据权威与跨端约定…");
 checkEnums();
 checkNoCopies();
 checkRealtimeClose();
 checkPartyMinLevel();
 checkRoleDefaultGeometry();
+checkAnimationPreview();
 
 if (problems.length === 0) {
   console.log(
     "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐、" +
-      "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值",
+      "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值、" +
+      "动画资源预览统一走帧动画且只有一份 plist 解析",
   );
   process.exit(0);
 }
