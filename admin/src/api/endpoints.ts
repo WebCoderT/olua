@@ -1767,7 +1767,7 @@ export const skillEffectsApi = {
   /**
    * 技能特效列表（GET /admin/skill-effects）
    *
-   * category：status（状态） / attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
+   * category：attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
    *
    * 权限点：gameConfig:read
    */

@@ -27,8 +27,9 @@ export type EffectPlayableConfig = Pick<
   "effect" | "effectIsOnSelf" | "action" | "effectOffsetX" | "effectOffsetY" | "effectScale" | "effectSlots" | "behavior"
 >;
 
-/** 槽位里「贴谁」的三种宿主（= 服务端 `skillEffectHostOf` 的口径，客户端只是照做） */
-const HOST_CATEGORIES: SkillEffectCategory[] = ["status", "attack", "skill", "target"];
+/** 「贴人物」的三个槽位（区域槽位单独处理：落点要等技能实现算完）。
+ *  状态技能的持续特效不在这里 —— 那是 `statuses.effect`（#1670） */
+const HOST_CATEGORIES: SkillEffectCategory[] = ["attack", "skill", "target"];
 
 /** 零偏移（全局挂点缺省值 / 区域类不加挂点偏移，避免每次播放都 new） */
 const ZERO_OFFSET = new Vec2(0, 0);
@@ -38,11 +39,11 @@ const ZERO_OFFSET_OBJ = { x: 0, y: 0 };
  * 技能特效管理器（静态类）
  *
  * 两套配置口径，**槽位优先**：
- * 1. 五槽位（#1656）：技能行引用「技能特效」页维护的记录 —— 状态 / 攻击 / 技能 / 目标 / 区域
+ * 1. 四槽位（#1656）：技能行引用「技能特效」页维护的记录 —— 攻击 / 技能 / 目标 / 区域
  *    各一条，每条自带图集、8 方向偏移、播放形态（once / loop / hold_last）、持续时长、层级与缩放。
  *    这一类把「特效长什么样、往哪偏、播多久」全部收进配置，客户端只负责照演。
  * 2. 旧版单特效（#1652）：`effect` / `effectIsOnSelf` + 行上的偏移与缩放。
- *    只在**五槽位一条都没配**时回落（存量行已由服务端启动迁移搬进槽位，这里只是兜底）。
+ *    只在**四槽位一条都没配**时回落（存量行已由服务端启动迁移搬进槽位，这里只是兜底）。
  *
  * 两套口径的偏移**不叠加**：迁移把行上的旧偏移原样抄进了记录，再叠一次就是双倍位移。
  *
@@ -53,7 +54,7 @@ const ZERO_OFFSET_OBJ = { x: 0, y: 0 };
 export default class EffectManager {
   /**
    * 播放一次施法特效（槽位优先，回落旧版单特效）
-   * @param config 技能配置（effectSlots 五槽位 / effect 旧版单特效）
+   * @param config 技能配置（effectSlots 四槽位 / effect 旧版单特效）
    * @param caster 施法者节点
    * @param target 本次技能的目标节点（群体 / 无目标技能为 null）
    * @param role 释放时读取的角色数据（动作速度倍率的来源）

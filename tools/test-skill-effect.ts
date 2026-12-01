@@ -208,9 +208,8 @@ ok("不在 effect/ 下、空、缺文件名、带 .. 一律拒", () => {
 
 console.log("类别 → 宿主 / 默认层级");
 
-ok("五类各自的宿主：status/attack/skill 自己、target 目标、area 地面", () => {
+ok("四类各自的宿主：attack/skill 自己、target 目标、area 地面（状态特效不在技能槽位，#1670）", () => {
   assert.deepEqual(SKILL_EFFECT_CATEGORY_VALUES.map((category) => skillEffectHostOf(category)), [
-    "self",
     "self",
     "self",
     "target",
@@ -223,12 +222,11 @@ ok("区域类默认压在人物下方（地面圈盖住脚 = 一眼可见的错�
     "over",
     "over",
     "over",
-    "over",
     "under",
   ]);
 });
 
-ok("五个槽位列与类别一一对应（拼 SQL 的列名不能少 / 错位）", () => {
+ok("四个槽位列与类别一一对应（拼 SQL 的列名不能少 / 错位）", () => {
   assert.deepEqual(
     SKILL_EFFECT_SLOTS.map((slot) => [slot.category, slot.column]),
     SKILL_EFFECT_CATEGORY_VALUES.map((category) => [category, `effect_${category}_id`]),

@@ -8096,7 +8096,7 @@
     },
     "/admin/skill-effects": {
       "get": {
-        "description": "category：status（状态） / attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被几个技能槽位引用），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `category` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "category：attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被几个技能槽位引用），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `category` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminSkillEffect.list",
         "parameters": [
           {
@@ -8161,11 +8161,10 @@
             "name": "category",
             "required": false,
             "in": "query",
-            "description": "类别筛选：status / attack / skill / target / area（不传 = 全部）",
+            "description": "类别筛选：attack / skill / target / area（不传 = 全部）",
             "schema": {
               "type": "string",
               "enum": [
-                "status",
                 "attack",
                 "skill",
                 "target",
@@ -27541,9 +27540,8 @@
           },
           "category": {
             "type": "string",
-            "description": "类别：status（状态） / attack（攻击） / skill（技能） / target（目标） / area（区域）",
+            "description": "类别：attack（攻击） / skill（技能） / target（目标） / area（区域）",
             "enum": [
-              "status",
               "attack",
               "skill",
               "target",
@@ -27703,16 +27701,6 @@
           "effectScale": {
             "type": "number",
             "description": "技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）"
-          },
-          "effectStatus": {
-            "description": "状态槽位引用的特效记录（null = 未配；#1656）",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SkillEffectDto"
-              }
-            ]
           },
           "effectAttack": {
             "description": "攻击槽位引用的特效记录（null = 未配；#1656）",
@@ -27988,11 +27976,6 @@
             "minimum": 0.1,
             "maximum": 10
           },
-          "effectStatusId": {
-            "type": "number",
-            "description": "状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 status",
-            "minimum": 0
-          },
           "effectAttackId": {
             "type": "number",
             "description": "攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
@@ -28194,11 +28177,6 @@
             "description": "技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）",
             "minimum": 0.1,
             "maximum": 10
-          },
-          "effectStatusId": {
-            "type": "number",
-            "description": "状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 status",
-            "minimum": 0
           },
           "effectAttackId": {
             "type": "number",
@@ -28734,7 +28712,6 @@
             "type": "string",
             "description": "类别",
             "enum": [
-              "status",
               "attack",
               "skill",
               "target",
@@ -28801,7 +28778,6 @@
             "type": "string",
             "description": "类别",
             "enum": [
-              "status",
               "attack",
               "skill",
               "target",
@@ -41567,9 +41543,8 @@
           },
           "category": {
             "type": "string",
-            "description": "类别筛选：status / attack / skill / target / area（不传 = 全部）",
+            "description": "类别筛选：attack / skill / target / area（不传 = 全部）",
             "enum": [
-              "status",
               "attack",
               "skill",
               "target",

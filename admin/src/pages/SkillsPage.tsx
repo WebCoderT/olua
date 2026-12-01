@@ -72,12 +72,12 @@ interface SkillForm {
   effectOffsetY: string;
   effectScale: string;
   /**
-   * 技能特效槽位（#1656）：五类各引用一条 `skill_effects` 的 id（字符串 "0" = 未配）
+   * 技能特效槽位（#1656）：四类各引用一条 `skill_effects` 的 id（字符串 "0" = 未配）
    *
    * 旧 `effect` 那三列仍在表单里（提交时原样带回），但页面只在「旧版特效」折叠区暴露 ——
-   * 存量由启动迁移搬进槽位，新配置一律走这五个下拉。
+   * 存量由启动迁移搬进槽位，新配置一律走这四个下拉。状态技能的身上的特效不在这里
+   * （#1670）：那是 `statuses.effect`，在状态页配。
    */
-  effectStatusId: string;
   effectAttackId: string;
   effectSkillId: string;
   effectTargetId: string;
@@ -125,7 +125,6 @@ function toForm(item: Skill): SkillForm {
     effectOffsetY: String(item.effectOffsetY ?? 0),
     effectScale: String(item.effectScale ?? 1),
     // 槽位（#1656）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
-    effectStatusId: String(item.effectStatus?.id ?? 0),
     effectAttackId: String(item.effectAttack?.id ?? 0),
     effectSkillId: String(item.effectSkill?.id ?? 0),
     effectTargetId: String(item.effectTarget?.id ?? 0),
@@ -172,12 +171,11 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 校验分工：跨字段约束（状态型技能必须有状态、主动技能至少一条倍率）在这里做**即时提示**，
  * 权威在服务端（`assertSkillConsistency`：40000）。`owner` / `id` 是行身份，不可改。
  */
-/** 技能特效的五个槽位（#1656）：类别就是槽位，键名 = `skills.effect_<类别>_id` */
+/** 技能特效的四个槽位（#1656）：类别就是槽位，键名 = `skills.effect_<类别>_id` */
 type SkillEffectSlotKey = SkillEffectCategory;
 
 /** 表单字段名（槽位 → SkillForm 的键） */
-const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectStatusId" | "effectAttackId" | "effectSkillId" | "effectTargetId" | "effectAreaId"> = {
-  status: "effectStatusId",
+const SLOT_FORM_KEYS: Record<SkillEffectSlotKey, "effectAttackId" | "effectSkillId" | "effectTargetId" | "effectAreaId"> = {
   attack: "effectAttackId",
   skill: "effectSkillId",
   target: "effectTargetId",
@@ -243,7 +241,7 @@ function SkillEffectSlots({
   return (
     <div>
       <span className="mb-2 block text-xs font-medium text-ink-4">
-        技能特效（五类各选一条；资源与挂点在「技能特效」页维护）
+        技能特效（四类各选一条；资源与挂点在「技能特效」页维护）
       </span>
       <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
         {SKILL_EFFECT_CATEGORY_VALUES.map((key) => {
@@ -377,7 +375,6 @@ function SkillEditDialog({
       effectOffsetY: Number(form.effectOffsetY) || 0,
       effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
       // 技能特效槽位（#1656）：0 = 取消配置；类别不匹配由服务端 400 拦
-      effectStatusId: Number(form.effectStatusId) || 0,
       effectAttackId: Number(form.effectAttackId) || 0,
       effectSkillId: Number(form.effectSkillId) || 0,
       effectTargetId: Number(form.effectTargetId) || 0,
@@ -513,7 +510,6 @@ function SkillEditDialog({
       </div>
       <SkillEffectSlots
         slots={{
-          status: form.effectStatusId,
           attack: form.effectAttackId,
           skill: form.effectSkillId,
           target: form.effectTargetId,
@@ -522,16 +518,16 @@ function SkillEditDialog({
         onChange={(key, value) => set(SLOT_FORM_KEYS[key], value)}
       />
       {/*
-        旧版单特效（#1652）：列还在库里，客户端在五槽位全空时回落到它。
+        旧版单特效（#1652）：列还在库里，客户端在四槽位全空时回落到它。
         存量已由启动迁移搬进槽位，这里折叠起来只给「迁移漏了 / 要对照老配置」时看。
       */}
       <details className="rounded-xl border border-line bg-surface-0/30 p-4">
-        <summary className="cursor-pointer text-xs font-medium text-ink-4">旧版特效（兼容存量，新配置请用上面的五个槽位）</summary>
+        <summary className="cursor-pointer text-xs font-medium text-ink-4">旧版特效（兼容存量，新配置请用上面的四个槽位）</summary>
         <div className="mt-3 flex flex-col gap-3">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <IconField
               label="旧版技能特效"
-              hint="#1656 之前的单特效字段；客户端在五个槽位全空时才回落它"
+              hint="#1656 之前的单特效字段；客户端在四个槽位全空时才回落它"
               mode="atlas"
               rootDir="effect/skill"
               placeholder="effect/skill/1001"
@@ -832,9 +828,9 @@ function emptyCreateForm() {
     targetType: "1",
     behavior: "attack",
     action: "attack",
-    // 新行一律走五槽位（#1656）：旧版单特效留空，客户端在五槽位全空时才回落到它
+    // 新行一律走四槽位（#1656）：旧版单特效留空，客户端在四槽位全空时才回落到它；
+    // 状态特效在状态页配（#1670）
     effect: "",
-    effectStatusId: "0",
     effectAttackId: "0",
     effectSkillId: "0",
     effectTargetId: "0",
@@ -921,8 +917,7 @@ function SkillCreateDialog({
       castLockMs: Number(form.castLockMs),
       statusId: form.statusId,
       requireTarget: !stateful,
-      // 五个特效槽位（#1656）：0 = 不配置
-      effectStatusId: Number(form.effectStatusId),
+      // 四个特效槽位（#1656）：0 = 不配置
       effectAttackId: Number(form.effectAttackId),
       effectSkillId: Number(form.effectSkillId),
       effectTargetId: Number(form.effectTargetId),
@@ -1036,7 +1031,6 @@ function SkillCreateDialog({
       <div className="mt-4">
         <SkillEffectSlots
           slots={{
-            status: form.effectStatusId,
             attack: form.effectAttackId,
             skill: form.effectSkillId,
             target: form.effectTargetId,
