@@ -140,7 +140,7 @@ export default class EffectManager {
     const lifeSeconds = record.duration > 0 ? record.duration : actionSeconds;
     // 这一遍动画的时长：once 拉伸到整个驻留期（老行为）；loop / hold_last 走动作节奏
     const clipSeconds = record.playMode === "once" ? lifeSeconds : actionSeconds;
-    AnimationHelper.loadFramesFromAtlas(record.resource).then((frames) => {
+    AnimationHelper.loadFramesForEffect(record.resource, record.action).then((frames) => {
       // 场景可能已切换：节点失效就不再装载
       if (!isValid(node)) return;
       if (!frames.length) {

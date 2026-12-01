@@ -52,6 +52,26 @@ export type PlacedFrame = {
 
 export type PlacedAnimation = { image: HTMLImageElement; frames: PlacedFrame[] };
 
+/**
+ * 图集里出现过的「动作分组」（#1726）
+ *
+ * 帧名形如 `2004/casting/00000.png` → `casting`；没有分组层（`1002/00000.png`）返回空数组。
+ * **倒数第二段等于图集基名时不算分组**：素材习惯把图集名也放一层目录（`1002/00000`），
+ * 那不是动作 —— 把它列进下拉会让运营选到一个「看起来像动作」的目录名，播出来是整包。
+ */
+export function atlasActionsOf(frames: readonly PlacedFrame[], atlasPath: string): string[] {
+  const base = (atlasPath.split("/").pop() ?? "").split("@")[0];
+  const actions = new Set<string>();
+  for (const frame of frames) {
+    const segments = frame.key.split("/");
+    if (segments.length < 3) continue;
+    const action = segments[segments.length - 2];
+    if (!action || action === base) continue;
+    actions.add(action);
+  }
+  return [...actions].sort();
+}
+
 const cache = new Map<string, Promise<PlacedAnimation | null>>();
 
 /** plist dict 里按 key 找兄弟节点（与 FrameAnimation 同一套遍历方式） */

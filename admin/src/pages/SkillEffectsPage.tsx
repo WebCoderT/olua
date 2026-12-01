@@ -13,6 +13,7 @@ import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner } from "
 import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
 import { invalidateSkillEffects } from "../components/effect-library";
+import { atlasActionsOf, loadPlacedAnimation } from "../components/effectAtlas";
 import {
   SKILL_EFFECT_CATEGORY_HINTS,
   SKILL_EFFECT_CATEGORY_LABELS,
@@ -28,6 +29,7 @@ import {
   emptySkillEffectOffsets,
   normalizeSkillEffectOffsets,
   skillEffectDefaultLayer,
+  skillEffectActionProblem,
   skillEffectResourceProblem,
   type SkillEffectCategory,
   type SkillEffectLayer,
@@ -57,6 +59,8 @@ import {
 type EffectForm = {
   name: string;
   resource: string;
+  /** 动作分组（#1726）：空 = 整包（把图集里所有帧串成一条序列） */
+  action: string;
   category: SkillEffectCategory;
   playMode: SkillEffectPlayMode;
   duration: string;
@@ -71,6 +75,7 @@ function emptyForm(): EffectForm {
   return {
     name: "",
     resource: "",
+    action: "",
     category: "skill",
     playMode: "once",
     duration: "0",
@@ -86,6 +91,7 @@ function formOf(item: SkillEffect): EffectForm {
   return {
     name: item.name,
     resource: item.resource,
+    action: item.action ?? "",
     category: item.category as SkillEffectCategory,
     playMode: item.playMode as SkillEffectPlayMode,
     duration: String(item.duration ?? 0),
@@ -115,6 +121,8 @@ export function SkillEffectsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<SkillEffect | null>(null);
   const [form, setForm] = useState<EffectForm>(emptyForm());
+  /** 当前图集扫出来的动作分组（#1726）：弹窗打开 / 换资源时重扫 */
+  const [actionOptions, setActionOptions] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState<SkillEffect | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
@@ -139,6 +147,23 @@ export function SkillEffectsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // 动作分组（#1726）：从所选图集现扫 —— 选项来自素材本身，运营不用背帧名
+  useEffect(() => {
+    let cancelled = false;
+    const atlas = form.resource.trim();
+    if (!dialogOpen || !atlas) {
+      setActionOptions([]);
+      return;
+    }
+    void loadPlacedAnimation(atlas).then((loaded) => {
+      if (cancelled) return;
+      setActionOptions(loaded ? atlasActionsOf(loaded.frames, atlas) : []);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [dialogOpen, form.resource]);
 
   const submitSearch = () => {
     setPage(1);
@@ -182,6 +207,8 @@ export function SkillEffectsPage() {
     if (!value.name.trim()) return "名称不能为空";
     const resourceProblem = skillEffectResourceProblem(value.resource.trim());
     if (resourceProblem) return resourceProblem;
+    const actionProblem = skillEffectActionProblem(value.action);
+    if (actionProblem) return actionProblem;
     const duration = Number(value.duration);
     if (!Number.isFinite(duration) || duration < 0 || duration > SKILL_EFFECT_DURATION_MAX) {
       return `持续时长要是 0 ~ ${SKILL_EFFECT_DURATION_MAX} 秒`;
@@ -203,6 +230,7 @@ export function SkillEffectsPage() {
       const body: CreateSkillEffect = {
         name: form.name.trim(),
         resource: form.resource.trim(),
+        action: form.action.trim(),
         category: form.category,
         playMode: form.playMode,
         duration: Number(form.duration) || 0,
@@ -312,9 +340,9 @@ export function SkillEffectsPage() {
                 badge={<Badge tone={CATEGORY_TONE[category] ?? "muted"}>{SKILL_EFFECT_CATEGORY_LABELS[category] ?? item.category}</Badge>}
                 details={[
                   {
-                    node: `播放：${SKILL_EFFECT_PLAY_MODE_LABELS[item.playMode as SkillEffectPlayMode] ?? item.playMode} · 持续 ${
-                      item.duration > 0 ? `${item.duration} 秒` : "跟施法动作"
-                    }`,
+                    node: `播放：${SKILL_EFFECT_PLAY_MODE_LABELS[item.playMode as SkillEffectPlayMode] ?? item.playMode} · 动作 ${
+                      item.action || "整包"
+                    } · 持续 ${item.duration > 0 ? `${item.duration} 秒` : "跟施法动作"}`,
                   },
                   {
                     node: `层级：${SKILL_EFFECT_LAYER_LABELS[item.layer as SkillEffectLayer] ?? item.layer} · 偏移 ${configured}/${SKILL_EFFECT_DIRECTION_COUNT} 个方向 · 缩放 ×${item.scale}`,
@@ -399,6 +427,30 @@ export function SkillEffectsPage() {
               value={form.resource}
               onChange={(path) => setForm((prev) => ({ ...prev, resource: path }))}
             />
+            <Field
+              label="动作分组"
+              hint={
+                actionOptions.length > 0
+                  ? `图集里有 ${actionOptions.length} 组动作：选一组只播它；「整包」会按帧号把各组串起来播（多动作图集会串）`
+                  : "当前图集没扫到分组（只有一套动作，或素材还没导出）—— 留空即整包"
+              }
+            >
+              <Select
+                value={form.action}
+                onChange={(event) => setForm({ ...form, action: event.target.value })}
+              >
+                <option value="">整包（全部帧）</option>
+                {actionOptions.map((action) => (
+                  <option key={action} value={action}>
+                    {action}
+                  </option>
+                ))}
+                {/* 存量值不在扫出来的清单里（素材换过 / 手填过）：保留它，别让「打开再保存」静默改值 */}
+                {form.action && !actionOptions.includes(form.action) ? (
+                  <option value={form.action}>{form.action}（未扫到）</option>
+                ) : null}
+              </Select>
+            </Field>
             <Field label="播放形态" hint="状态类常配「停在尾帧」做驻场；区域类常配「循环」">
               <Select
                 value={form.playMode}
@@ -442,6 +494,7 @@ export function SkillEffectsPage() {
 
           <SkillEffectWorkbench
             atlas={form.resource.trim()}
+            action={form.action.trim()}
             category={form.category}
             playMode={form.playMode}
             layer={form.layer}

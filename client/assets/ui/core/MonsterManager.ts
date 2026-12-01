@@ -348,7 +348,7 @@ export default class MonsterManager {
     this.placeStatusEffect(effectNode, record);
     const entry = { node: effectNode, expireAt: Date.now() + config!.duration * 1000 };
     map.set(statusId, entry);
-    AnimationHelper.loadFramesFromAtlas(record.resource).then((frames) => {
+    AnimationHelper.loadFramesForEffect(record.resource, record.action).then((frames) => {
       // 场景可能已切换 / 状态已到期：节点失效就不再装载
       if (!isValid(effectNode)) return;
       if (!frames.length) {

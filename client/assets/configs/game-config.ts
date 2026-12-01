@@ -1531,6 +1531,8 @@ export interface SkillEffectSeedLike {
   name: string;
   /** 图集路径（resources 下 plist，不含扩展名） */
   resource: string;
+  /** 动作分组（#1726）：帧路径中间那段（casting / loop …）；空串 = 整包（旧快照没有这个键） */
+  action?: string;
   /** status / attack / skill / target / area */
   category: string;
   /** once / loop / hold_last */
@@ -1661,6 +1663,7 @@ function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffect
   const scale = Number(row?.scale);
   return {
     resource,
+    action: String(row?.action ?? "").trim(),
     playMode: row?.playMode === "loop" || row?.playMode === "hold_last" ? row.playMode : "once",
     duration: Math.max(0, Number(row?.duration) || 0),
     layer: row?.layer === "under" ? "under" : "over",

@@ -1206,7 +1206,7 @@ INSERT INTO "runtime_params" ("id", "aoi", "auto_battle", "cast_range", "drop_pa
 
 -- ===== skill_effects（1 行）=====
 DELETE FROM "skill_effects";
-INSERT INTO "skill_effects" ("id", "category", "duration", "layer", "name", "note", "offsets", "play_mode", "resource", "scale", "updated_at") VALUES (14, 'target', 0, 'over', '金盾', '#1685 迁移自状态 2002 的旧特效配置', '[{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23}]', 'hold_last', 'effect/skill/2004', 0.85, 1796140634529);
+INSERT INTO "skill_effects" ("id", "action", "category", "duration", "layer", "name", "note", "offsets", "play_mode", "resource", "scale", "updated_at") VALUES (14, '', 'target', 0, 'over', '金盾', '#1685 迁移自状态 2002 的旧特效配置', '[{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23},{"x":0,"y":23}]', 'hold_last', 'effect/skill/2004', 0.85, 1796140634529);
 
 -- ===== skills（2 行）=====
 DELETE FROM "skills";
