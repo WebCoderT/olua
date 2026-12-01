@@ -13,6 +13,7 @@
 - 现状 ≠ 正确：先按行号实测 `server/src` + `admin/src`；待决定项实时问；文档禁写「不做」，写「暂时放置 + 重开条件」。
 - 日日志先 `tail` 再 `cat >>`；`git fetch && reset --hard` 之后才写记忆，单独 `memory: #nnnn …` 提交。
 - 跑 `--write` 脚本后必须 `git add -A`（自动 stage 过的文件改了不进 index）。
+- 反证（故意弄红验证守点）**先 `cp` 备份原文件、结束 `cp` 回来**；别用 `git checkout -- <file>` 还原 —— 那会把该文件**尚未提交的真实改动**一起回滚（#1669 实测丢了 `BagDialog.prefab` + `prefab-builder.cjs`）。伪造「旧实例」要连同 `instance` 一起克隆（只塞 `asset.__uuid__` 会被前置过滤挡掉 → 假绿）。
 
 ## 测试与门禁
 - 只校验代码不校验数据：形状 / 字段名 / 映射 / 状态机 / 存在性进断言，数值 / 次数 / 位移不进；`waitFor` 验「确实发生」，准备用 `changes` 别事后 `COUNT`。
@@ -35,14 +36,14 @@
 ## 客户端 / 引擎（全量 → `skills/olua-client`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` 会静默放行 → 穿怪）。
 - HUD 固定件全 prefab（#1632 收口）：矢量/贴图留空槽位 + 视图 `onLoad` 现画/填帧；一份多用时差异走 `@property` 且必须在 `addChild` 前给；「清空重建」要留 keep 集合。
-- 弹窗外壳 / 页脚全实例（#1662 收口）：25 份带 `editor_preview` 的弹窗，外壳 = 1 枚 `DialogFrame` 实例（override 只放尺寸 / 标题 / 眉题）、页脚 = 1 枚 `DialogFoot` 实例（几何 + 两端文案）；**文案只许在 override 里**，`preview_plate` / `preview_title` / `preview_foot_*` 一个不留（守点 `audit-dialog-shell`）。
-- **页脚三归属别混**：运行时建（`openFrame`/`createDialogFoot`）→ 预览挂实例；根下**实体**页脚（Body 用 `@property` 引用组件 + `setTexts`）→ 预览**不许**挂（否则两层），且实体不能改实例（`@property` 只引用本 prefab 内的组件）；无页脚 → 不挂。判断：`grep setFootTexts` + `*_foot` 是根的子节点。
+- 弹窗外壳全实例（#1662 收口）：25 份带 `editor_preview` 的弹窗，外壳 = 1 枚 `DialogFrame` 实例（override 放尺寸 / 标题 / 眉题，有页脚再加 `Foot*`）；**文案只许在 override 里**，`preview_plate` / `preview_title` / `preview_foot_*` 一个不留（守点 `audit-dialog-shell`）。
+- **页脚属于外壳，不是独立零件**（#1669 收口）：`DialogFrame` 的 `Foot` 子树 + `setFootTexts(l,r,w)`；单窗只给 `footTextWidth`。`@property` 只能引用**本 prefab 内**的组件 —— 这就是它当初无法复用、被迫分三种归属的根因；并进外壳后限制自动消失。守点分工：审计用 `foot:"auto"` 只校验「打开了的」，**「本窗该有页脚却被关掉」只有各窗单测的 `foot:true` 能抓**；预览 override 里必须单打一条 `DialogFrame.footTextWidth`（`@executeInEditMode` 的 `relayout()` 读组件字段）。
 - 嵌套实例：`appendPrefabInstance(b,parentId,opt)`（从 `instance()` 抽出的独立函数，自建 builder 的老生成器也能调 → 补 `nestedRoots=[]` + finish 里登记 + 组件计数用 `o.node`）；占位节点无 `_name/_children/_components`、`PrefabInfo.fileId`=目标根 fileId、override 走 `cc.TargetInfo.localID`（格式全量见 `skills/olua-client`）。生成器不写 `.meta`（手补 uuid）；重跑 `gen-*-prefabs.cjs` 会把无关 prefab 的 `fileId` 一起重写，只 `git add` 目标文件；`builder.add()` 返回 **index** 不是对象。
 - **override 要查值不只要查存在**：写回目标 prefab 的占位文案（`标题` / `左键操作`）等于没传；反证前先打印实际值确认改对了（带空格的中文容易找不中 → 假绿）。
 - 预览内容块按清单引用（#1667）：`client/tools/lib/prefab-content.cjs` 的 `CONTENT_INSTANCES` + `listRowOverrides()`，审计 `audit-dialog-preview` 按清单全量扫；**占位节点不能挂 children**（动作区只能作兄弟）且**没有 `_name`**（名字只能靠 `_name` override，按节点名找永远是空）；override 可打**脚本组件 @property**（comp key = `节点名|<scriptType 压缩 uuid>`）。没迁的弹窗必须进 `REMAINING` 登记「为什么手画 + 重开条件」。
-- 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659 实测丢过 `Body.rows` / `DialogFoot.leftLabel`）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`，别改测试期望值。
+- 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659 实测丢过 `Body.rows` / `DialogFrame.footLeftLabel` 前身）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`，别改测试期望值。
 - prefab 引用另一个 prefab = **字段级资源引用**（`@property({type: Prefab})` + `{__uuid__, __expectedType__: "cc.Prefab"}`，`TabStrip.tabItemPrefab` 先例），属性面板可见可跳转；与节点级嵌套是两件事。引用别放场景静态注入（#1655）—— 一处引用，生成器从目标 `.prefab.meta` 现读 uuid。
-- prefab 三形态 + 内嵌页：页脚归属按「谁建的」分；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
+- prefab 三形态 + 内嵌页：`onLoad` 整块隐藏 `editor_preview`；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
 - ValueType 子类（Color / Vec3 / Size）的 `@property` 不写 `type`；`BaseDialog.render` 不能 `clearChildren(body)`。
 - 代码 Graphics 现画的东西烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
 - **声音「卡住一直响」只可能是循环音**（游戏内唯一循环 = `loop` 路的移动脚步音）：`stopLoop` 只在真 `playing` 时 `stop()`、正常停止保留 clip；Cocos Web 的 `stop()` 打断未落地的 `play()` 会被引擎在**下次点击补播**，而 `destroy()` 不 pause → 留下停不掉的 `<audio loop>`（#1631）。
