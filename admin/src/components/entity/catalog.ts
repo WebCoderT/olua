@@ -520,13 +520,13 @@ export function appearanceOptions(kind: AppearanceKind, items: AppearanceItem[])
 
 export function levelOptions(kind: LevelKind): EntityOption[] {
   const options: EntityOption[] = [];
-  // #1643 起称号 / 战魂的等级号是手填的（可能 1、2、3、40），只能按真实存在的档位列
+  // 只能按「表里真实存在的档位键」列：称号是行 id（#1727）、战魂是可跳号的阶数
   for (const level of growthLevels(kind)) {
     const label = levelLabel(kind, level);
     const note = levelNote(kind, level);
     options.push({
       id: String(level),
-      label: label || `第 ${level} 档`,
+      label: label || (kind === "title" ? "（未配置名称）" : `第 ${level} 档`),
       note,
       group: kind === "title" ? "称号" : kind === "soul" ? "战魂" : "军衔",
       image: levelImage(kind, level),
@@ -546,7 +546,7 @@ export function levelLabel(kind: LevelKind, level: number): string {
 export function levelNote(kind: LevelKind, level: number): string {
   if (kind === "title") {
     const meta = titleMeta(level);
-    return meta ? `升到该级需 ${meta.bindGold} 绑定元宝` : "";
+    return meta ? `升到该档需 ${meta.bindGold} 绑定元宝` : "";
   }
   if (kind === "soul") {
     const meta = soulMeta(level);

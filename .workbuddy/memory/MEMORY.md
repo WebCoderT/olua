@@ -33,7 +33,8 @@
 - **配置快照入库**（#1704）：`server/data/config-sync.sql` 跟 git 走，是**多端协作的版本基线**；但启动一行不读、导入只能在管理端点。流程固定 `git pull` → 导入 → 改 → 导出 → 提交；**跳过导入直接改 = 导出时整份覆盖别人的改动**。守点 `audit-config-snapshot`（INSERT/DELETE 落在 `RUNTIME_TABLES` 就红）。`.db` 永远不能提交：二进制不可合并 + 148M 里 147M 是 freelist 空洞 + 含 hash/存档/审计。
 - 老库的增量列由 `ensureColumn` 追加在表尾，新库是建表顺序 → **同一份数据的快照字节因机器而异**；跨机比对要比内容（忽略列顺序），别只信 `--check` 的逐字节。
 - 地图碰撞只认 tile 格子（索引可为负）；跨进程指令落表 + 轮询；管理端不直接改内存。
-- 成长线等级号手填（#1643）：新建一律 `max(upgrade_order)+1` 进链（称号仅 `upgrade` 渠道，战魂全量）；删行只删配置不碰存档，确认框写明善后。
+- 成长线新建一律 `max(upgrade_order)+1` 进链（#1643：称号仅 `upgrade` 渠道，战魂全量）；删行只删配置不碰存档，确认框写明善后。
+- **称号没有等级号**（#1727）：`titles` 主键 `id`、新建 `maxId()+1`、删号不复用；战魂/军衔仍手填 `level`。行身份归一走 `growthChainKeys()` + `GrowthTarget.key` + `growthStepOf(chain, cur, keyOf?)`，客户端 `GrowthWardrobeConfig.keyOf` 必填 —— 写死 `item.level` 在称号上读 `undefined` → 全判未拥有。「第几档」只看 `upgrade_order`，圆徽用 `index+1` 不用 id。列改名是**原地 RENAME**（存档三个字段记的就是这个数，重新编号 = 全员错档）。
 - 状态技能（分类 2）没有伤害系数、也没有战斗效果（#1680/#1691）：管理端不渲染、保存强制 0（残留会让 `skillMaxLevelOf` 按系数封顶 → 升级判 20036）、校验跳过。**释放限制只有施法距离 / 等级需求 / 动作锁**；击退 / 拉人 / 暴击 / 破防 / 连击一律走「特殊效果」按需勾选。守点 `tools/test-skill-editor.ts`。
 - **状态数值只剩一条线**（#1713）：`statuses.levels` 是**直接倍率**（`1.1` = ×1.1，100 血 → 110；`0.9` 降低；`1` 不变），多条状态**相乘**，UI / 库 / 接口 / 快照同一个数、**全系统没有百分比口径**（问需求先确认「填 1.1 期望变多少」）；`combat`（格挡 / 攻防倍率）与层数 / 周期（`kind` / `max_stacks` / `tick_ms` / `tick_effect`）已整块下线，只剩 `control_flags` + `effect_id`；`role_status.stacks` / `ticked_at` 是历史列、无消费方。启动迁移的老口径转换判据是**「库里还有 `combat` 列」**（新库导入快照不能被二次转成 1.0105）。
 - 技能数值四条：**四张**按等级的表同一口径（index+1、空表 = 0、越档取末档）；`skillMaxLevelOf` 有系数就按系数档数封顶；「0 = 不限制」字段**不许 coerce**；**成本类单值已全部下线**（#1684），别把「表空回落单值」加回来。

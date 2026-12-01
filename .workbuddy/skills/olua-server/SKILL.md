@@ -941,12 +941,16 @@ e2e 写法（原 `e2e-map-monitor` 的「二·五」段，套件已随 #1529 删
    `path.relative(root, path.join(entry.parentPath, entry.name))` 再统一成 `/`。同一处还要判「`.plist` **且**同名 `.png` 都在」：
    半套图集列进清单等于让人选一个不播的值。`listTeleportAnimations` 早已有同样的压平 bug（`effect/light/light-1` 被报成
    `effect/light-1`），#1643 顺手合并成同一个 `listAtlasKeys()`。
-27. **手填等级号的配置，新建时**必须**给 `upgrade_order`，且顺序号取 `max+1` 而不是按等级号插**（#1643 战魂 / 称号）：
+27. **成长线配置行，新建时**必须**给 `upgrade_order`，且顺序号取 `max+1` 而不是按行身份插**（#1643 战魂 / 称号）：
    链上找不到这一档的后果是玩家升到该阶时 `resolveGrowthTarget` 抛 `GROWTH_CHANNEL_LOCKED(20010)` ——
    「阶数有了但升不上去」，而管理端看起来一切正常。称号只在 `acquire_channel='upgrade'` 时给序号（其余为 null），
-   战魂**一律**给（全量行都在链上）。`maxUpgradeOrder()` 空表返回 0，所以从 1 起；新行与等级号大小**解耦**
-   （加个 40 级排在 2 级后面，要靠拖成长列表而不是改等级号）。删除只删配置行、不碰存档 —— 但要在接口文档与
+   战魂**一律**给（全量行都在链上）。`maxUpgradeOrder()` 空表返回 0，所以从 1 起；新行与行身份大小**解耦**
+   （加个 40 阶排在 2 阶后面，要靠拖成长列表而不是改阶号）。删除只删配置行、不碰存档 —— 但要在接口文档与
    管理端确认框里写明「已升到该档的玩家会停在空档、先到角色详情页改档再删」，这是运营的取舍不是 bug。
+   **称号没有等级号（#1727）**：`titles` 主键是 `id`，新建时服务端 `maxId()+1` 分配（`CreateTitleDto` 里没有这个字段，
+   传了也不认），删掉的号**不复用**；战魂/军衔仍是手填 `level`（撞车 409）。三家的行身份统一走 `growthChainKeys()` +
+   `GrowthTarget.key`，客户端靠 `growthStepOf(chain, current, keyOf)` 的第三参切字（称号 `item.id`、战魂 `item.level`）——
+   别在客户端写死 `item.level`，称号那边会读出 `undefined`。
 
 ## 七、验证闭环
 

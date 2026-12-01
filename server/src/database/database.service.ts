@@ -112,6 +112,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       }
       this.ensureColumn("accounts", "active_zone_id", "INTEGER NOT NULL DEFAULT 1");
     }
+    // 称号等级号下线（#1727）：主键 `level` → `id`，新建由服务端分配（max(id)+1）。
+    // **只改列名、值不动** —— 玩家存档里的 `title` / `titleWorn` / `titleEffective` 记的是这个数，
+    // 原地改名等于「老档零迁移」；一旦改成从 1 重新编号，所有人的称号都会指到别的档上去。
+    // 判断条件是「有 level 且没有 id」：新库直接建 `id`，跑不到这一段。
+    if (this.hasTable("titles") && this.hasColumn("titles", "level") && !this.hasColumn("titles", "id")) {
+      this.db.exec("ALTER TABLE titles RENAME COLUMN level TO id");
+      this.logger.log("titles.level → id（等级号下线，新建走 max(id)+1，#1727）");
+    }
     // 角色带区（#957）：加列 + 按「账号当时的区」回填。只在**第一次**加列时回填 ——
     // 之后再跑会拿账号的当前浏览区覆盖角色的真实归属（合并区之后就错得更远）。
     if (this.hasTable("roles") && !this.hasColumn("roles", "zone_id")) {
@@ -780,11 +788,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at  INTEGER NOT NULL
       );
 
-      -- 养成配置（#213）：称号 / 战魂的等级序列**固定**（level 是主键，行只能来自 seed，
-      -- 后台只改内容），所以没有 created_at，只有 updated_at。
+      -- 养成配置（#213）：称号 / 战魂两个序列（#1727 起称号的行 id 自动分配，战魂仍是手填阶数），
+      -- 行可新建 / 删除；没有 created_at，只有 updated_at。
       -- 八项属性拍平成 min/max 两列（区间型六项 + 单值两项），避免 JSON 列没法建索引与校验。
       CREATE TABLE IF NOT EXISTS titles (
-        level                INTEGER PRIMARY KEY,
+        -- 行 id（#1727 起自动分配，不再叫「等级号」）：不可改、不可填，删除后不复用。
+        -- 玩家的 title / titleWorn / titleEffective 存的就是它 —— 序号本身没有业务含义，
+        -- 「哪一档在前」只由 upgrade_order 决定。
+        id                   INTEGER PRIMARY KEY,
         label                TEXT    NOT NULL,
         description          TEXT    NOT NULL DEFAULT '',
         animation            TEXT    NOT NULL DEFAULT '',

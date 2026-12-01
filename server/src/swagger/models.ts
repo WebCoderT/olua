@@ -74,6 +74,7 @@ import {
   TitleDto,
   TitlePageDto,
   TitleQueryDto,
+  TitleUpgradeOrderDto,
   UpdateTitleDto,
   UpgradeOrderDto,
 } from "../modules/game-config/dto/title.dto";
@@ -432,6 +433,7 @@ export const SWAGGER_MODELS = [
   TitleQueryDto,
   CreateTitleDto,
   UpdateTitleDto,
+  TitleUpgradeOrderDto,
   UpgradeOrderDto,
   SoulDto,
   SoulPageDto,

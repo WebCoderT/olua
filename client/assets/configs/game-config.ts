@@ -382,17 +382,24 @@ export type GrowthStep<T> =
  * `chain` 必须**已经按运营配置的顺序排好**（调用方传 `titleUpgradeChain` /
  * `soulUpgradeChain` / `rankLevels`）。`current = 0` 表示还没开始（返回链首）；
  * 当前档在链上找不到 = 断链（locked），不是满级；链为空 = 未开放（closed）。
+ *
+ * `keyOf` 是「这一档的身份」：称号取 `id`（#1727 起没有等级号）、战魂 / 军衔取 `level`。
+ * 默认按 `level` 取，老调用点不用改。
  */
-export function growthStepOf<T extends { level: number }>(chain: readonly T[], current: number): GrowthStep<T> {
+export function growthStepOf<T>(
+  chain: readonly T[],
+  current: number,
+  keyOf: (item: T) => number = (item) => (item as { level: number }).level,
+): GrowthStep<T> {
   if (chain.length === 0) return { kind: "closed" };
   if (current <= 0) return { kind: "next", config: chain[0] };
-  const index = chain.findIndex((config) => config.level === current);
+  const index = chain.findIndex((config) => keyOf(config) === current);
   if (index < 0) return { kind: "locked" };
   const next = chain[index + 1];
   return next ? { kind: "next", config: next } : { kind: "maxed" };
 }
 
-/** 称号等级序列（level 从 1 开始连续；快照到达前为空表） */
+/** 称号档位序列（按行 id 排；快照到达前为空表） */
 export const titleLevels: TitleLevelConfig[] = [];
 
 /**
@@ -437,7 +444,7 @@ export const titleWardrobeCatalog: TitleLevelConfig[] = [];
 function rebuildTitleWardrobeCatalog(): void {
   titleWardrobeCatalog.length = 0;
   titleWardrobeCatalog.push(...titleUpgradeChain);
-  const rest = titleLevels.filter((config) => config.acquireChannel !== "upgrade").sort((a, b) => a.level - b.level);
+  const rest = titleLevels.filter((config) => config.acquireChannel !== "upgrade").sort((a, b) => a.id - b.id);
   titleWardrobeCatalog.push(...rest);
 }
 
@@ -449,10 +456,10 @@ function rebuildTitleWardrobeCatalog(): void {
 export function applyTitleRows(rows: TitleRow[]): void {
   titleLevels.length = 0;
   for (const row of rows) {
-    if (!row || typeof row.level !== "number") continue;
+    if (!row || typeof row.id !== "number") continue;
     const range = (source: { min: number; max: number }): [number, number] => [source.min, source.max];
     titleLevels.push({
-      level: row.level,
+      id: row.id,
       label: String(row.label ?? ""),
       description: String(row.description ?? ""),
       bindGold: Number(row.bindGold) || 0,
@@ -473,14 +480,14 @@ export function applyTitleRows(rows: TitleRow[]): void {
       } satisfies TitleAttributes,
     });
   }
-  titleLevels.sort((a, b) => a.level - b.level);
+  titleLevels.sort((a, b) => a.id - b.id);
   rebuildTitleUpgradeChain();
 }
 
 /**
- * 称号表内的最大阶号（快照到达前为 0）
+ * 称号表里有多少档（快照到达前为 0）
  *
- * **不是升级链的上限**：链可能只开放了其中几阶（见 `titleUpgradeChain`），
+ * **不是升级链的上限**：链可能只开放了其中几档（见 `titleUpgradeChain`），
  * 「还能不能升级」一律问 `nextTitleUpgrade(role.title).kind`。
  */
 export function titleMaxLevel(): number {
@@ -503,23 +510,23 @@ export const titleAttributeLabels: { key: keyof TitleAttributes; label: string }
 ];
 
 /**
- * 取某等级的称号配置
- * @param level 称号等级（0 或负数返回 null，表示尚未激活称号；快照未到时也返回 null）
+ * 取某个称号（按行 id）
+ * @param id 称号行 id（0 或负数返回 null，表示尚未激活称号；快照未到时也返回 null）
  */
-export function getTitleLevel(level: number): TitleLevelConfig | null {
-  if (level < 1) return null;
-  return titleLevels.find((config) => config.level === level) ?? null;
+export function getTitleLevel(id: number): TitleLevelConfig | null {
+  if (id < 1) return null;
+  return titleLevels.find((config) => config.id === id) ?? null;
 }
 
 /**
  * 称号的下一步：链上下一档 / 已到链尾 / 断链
  *
  * 弹窗、价格预检、服务端请求的 `targetLevel` 全部走这里 ——
- * **不要写 `role.title + 1`**：等级号与链序解耦，运营拖过顺序或没放出中间等级时，
- * `level + 1` 会指向一个不在链上的等级，服务端会以「目标阶位不合法」拒绝。
+ * **不要写 `role.title + 1`**：行 id 只是身份，运营拖过顺序或没放出中间档时，
+ * `id + 1` 会指向一个不在链上的档，服务端会以「目标档位不合法」拒绝。
  */
 export function nextTitleUpgrade(current: number): GrowthStep<TitleLevelConfig> {
-  return growthStepOf(titleUpgradeChain, current);
+  return growthStepOf(titleUpgradeChain, current, (item) => item.id);
 }
 //#endregion
 

@@ -782,15 +782,15 @@ export interface AudioSettingRow {
 //#region 养成配置（称号 / 战魂）
 
 /**
- * 称号一行（`titles` 表；一行 = 一个等级）
+ * 称号一行（`titles` 表；一行 = 一个档）
  *
- * `level` 是**主键且序列固定**（1..34）：表里永远只有客户端 configs 定义的那 34 行，
- * 后台只能改内容。`acquire_channel` 的取值域见 common/constants/game-config。
+ * `id` 是主键、由服务端分配（#1727：等级号下线，新建取 `max(id)+1`）：**序号没有业务含义**，
+ * 「哪一档在前」只由 `upgrade_order` 决定。`acquire_channel` 的取值域见 common/constants/game-config。
  * 八项属性按「min / max 两列」拍平（区间型六项 + 单值两项 maxHp / hpRecover）。
  */
 export interface TitleRow {
-  /** 等级（1 起；主键，不可增删行） */
-  level: number;
+  /** 行 id（主键；由服务端分配，运营不填也改不了） */
+  id: number;
   label: string;
   description: string;
   /** 动画资源目录（resources 相对路径，如 title/13009） */
@@ -803,7 +803,7 @@ export interface TitleRow {
   /**
    * 称号成长列表顺序（1 起；**仅 `upgrade` 渠道的行持有**，其余行为 null）
    *
-   * 升级链顺序与等级号解耦：运营在后台拖动成长列表就是在改这一列。
+   * 升级链顺序与行 id 完全无关：运营在后台拖动成长列表就是在改这一列。
    * 渠道切到 upgrade 时追加到列表尾（max+1）；切走时清空（价格保留）。
    */
   upgrade_order: number | null;

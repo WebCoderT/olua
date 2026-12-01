@@ -23,7 +23,12 @@ import type { SoulLevelConfig } from "../../../types/soul";
 import type { TitleLevelConfig } from "../../../types/title";
 import type { WardrobeBadge } from "../../helpers/parts/growth-parts";
 
-/** 总览列表里的档位配置（称号 / 元神字段同形：level/label/description/attributes） */
+/**
+ * 总览列表里的档位配置（称号 / 元神：label / description / attributes 同形）
+ *
+ * 两者的**身份字段不同名**：称号是行 `id`（#1727 起没有等级号）、元神是 `level`。
+ * 所以引擎不直接读它，一律走 `config.keyOf(item)`。
+ */
 type WardrobeLevelConfig = TitleLevelConfig | SoulLevelConfig;
 
 /**
@@ -47,7 +52,13 @@ export interface GrowthWardrobeConfig {
    * 缺省按 chain 链序 ≤ 进度（与升级弹窗同一口径）。
    */
   ownedOf?: (role: Role, item: WardrobeLevelConfig) => boolean;
-  getLevel(level: number): WardrobeLevelConfig | null;
+  /**
+   * 这一档的身份键：称号取 `id`、元神取 `level`
+   *
+   * 槽位（progress / worn / effective）与选中态用的都是这个数 —— 引擎里不许出现 `item.level`。
+   */
+  keyOf: (item: WardrobeLevelConfig) => number;
+  getLevel(key: number): WardrobeLevelConfig | null;
   /** 右栏属性行的键与文案（titleAttributeLabels / soulAttributeLabels） */
   attributeLabels: ReadonlyArray<{ key: string; label: string }>;
   /** 中栏预览动画（createTitleAnimation / createSoulAnimation） */
@@ -319,12 +330,13 @@ export class GrowthWardrobeDialog {
 
   /** 打开时默认选中的档：佩戴档 → 生效档 → 进度档 → 「不佩戴」空卡（都不在链上时） */
   private defaultSelected(role: Role): number {
+    const onChain = (key: number) => key > 0 && this.config.chain.some((item) => this.config.keyOf(item) === key);
     const worn = this.config.wornOf(role);
-    if (worn > 0 && this.config.chain.some((item) => item.level === worn)) return worn;
+    if (onChain(worn)) return worn;
     const effective = this.config.effectiveOf(role);
-    if (effective > 0 && this.config.chain.some((item) => item.level === effective)) return effective;
+    if (onChain(effective)) return effective;
     const progress = this.config.progressOf(role);
-    if (progress > 0 && this.config.chain.some((item) => item.level === progress)) return progress;
+    if (onChain(progress)) return progress;
     return 0;
   }
 
@@ -385,26 +397,28 @@ export class GrowthWardrobeDialog {
       }, true),
     );
     const catalog = this.config.catalog ?? this.config.chain;
-    /** 进度档在链上的位置（-1 = 不在链上，按等级号兜底判定「已获得」，同升级弹窗口径） */
+    /** 进度档在链上的位置（-1 = 不在链上，按档位键兜底判定「已获得」，同升级弹窗口径） */
     const progress = this.config.progressOf(role);
-    const currentIndex = this.config.chain.findIndex((item) => item.level === progress);
+    const currentIndex = this.config.chain.findIndex((item) => this.config.keyOf(item) === progress);
     // ownedOf 优先（#1428 全量清单里的链外档不能走链序兜底——indexOf 会拿到 -1 而误判已获得）
     const owned = this.config.ownedOf
       ? (item: WardrobeLevelConfig) => this.config.ownedOf!(role, item)
-      : (item: WardrobeLevelConfig) => (currentIndex >= 0 ? this.config.chain.indexOf(item) <= currentIndex : item.level <= progress);
+      : (item: WardrobeLevelConfig) => (currentIndex >= 0 ? this.config.chain.indexOf(item) <= currentIndex : this.config.keyOf(item) <= progress);
     const worn = this.config.wornOf(role);
     const effective = this.config.effectiveOf(role);
     const items = this.tab === "all" ? catalog : catalog.filter(owned);
-    items.forEach((item) => {
+    items.forEach((item, index) => {
       const isOwned = owned(item);
       // 徽标优先级：佩戴 pill > 生效 pill > 已获得圆点 > 无（未获得）
-      const badge: WardrobeBadge = isOwned && item.level === worn ? "wear" : isOwned && item.level === effective ? "effective" : isOwned ? "dot" : null;
+      const key = this.config.keyOf(item);
+      const badge: WardrobeBadge = isOwned && key === worn ? "wear" : isOwned && key === effective ? "effective" : isOwned ? "dot" : null;
       this.listContent.addChild(
-        GameUiHelper.createWardrobeCard(`${layout.list.name}_${item.level}`, `${item.level}`, item.label, badge, isOwned, item.level === this.selected, layout.list, () => {
+        // 圆徽显示「第几档」（列表位置，1 起）：称号的 key 是内部行 id，不能拿去当编号给人看
+        GameUiHelper.createWardrobeCard(`${layout.list.name}_${key}`, `${index + 1}`, item.label, badge, isOwned, key === this.selected, layout.list, () => {
           // #1430：未获得档也可以预览（压暗但可选，paintWardrobeCard 选中保持全亮）；
           // 动作双按钮由 paintButtons 置禁用态拦住，服务端校验兜底
-          if (this.selected === item.level) return;
-          this.selected = item.level;
+          if (this.selected === key) return;
+          this.selected = key;
           this.refresh();
         }),
       );
@@ -415,7 +429,7 @@ export class GrowthWardrobeDialog {
   private sourceText(role: Role): string {
     const key = this.config.kind === "title" ? "label_wardrobe_source_title" : "label_wardrobe_source_soul";
     if (this.selected === 0) return getText("label_wardrobe_source_none");
-    const index = this.config.chain.findIndex((item) => item.level === this.selected);
+    const index = this.config.chain.findIndex((item) => this.config.keyOf(item) === this.selected);
     if (index < 0) return getText("label_wardrobe_source_locked");
     const worn = this.config.wornOf(role);
     const effective = this.config.effectiveOf(role);
@@ -433,18 +447,18 @@ export class GrowthWardrobeDialog {
   }
 
   /** 所选档是否已获得（按链序，与列表同判定） */
-  private chainOwned(role: Role, level: number): boolean {
+  private chainOwned(role: Role, key: number): boolean {
     const progress = this.config.progressOf(role);
-    const currentIndex = this.config.chain.findIndex((item) => item.level === progress);
-    const index = this.config.chain.findIndex((item) => item.level === level);
+    const currentIndex = this.config.chain.findIndex((item) => this.config.keyOf(item) === progress);
+    const index = this.config.chain.findIndex((item) => this.config.keyOf(item) === key);
     if (index < 0) return false;
-    return currentIndex >= 0 ? index <= currentIndex : level <= progress;
+    return currentIndex >= 0 ? index <= currentIndex : key <= progress;
   }
 
   /** 单档「已获得」判定（#1428）：config.ownedOf 优先（全量清单的链外档不走链序），缺省按 chain 链序 */
   private isOwned(role: Role, item: WardrobeLevelConfig): boolean {
     if (this.config.ownedOf) return this.config.ownedOf(role, item);
-    return this.chainOwned(role, item.level);
+    return this.chainOwned(role, this.config.keyOf(item));
   }
 
   /** 右栏属性对比列表：所选档数值 + 较生效档差值（方向三色）；

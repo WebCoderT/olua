@@ -361,7 +361,12 @@ export class AdminService {
     // 可能越过新进度的链序 —— 按回落规则与链序夹取写实（与玩家侧 save 同一套纯函数）。
     // 只在动了进度字段时跑：没动进度就不会产生新的越界
     if (dto.title !== undefined || dto.soulOfWar !== undefined) {
-      materializeGrowthWear(next, this.titles.listUpgrade(), this.souls.listUpgrade());
+      // 称号链的键是行 id（#1727 起没有等级号），战魂是阶数 —— 与玩家侧 roles.service 同一口径
+      materializeGrowthWear(
+        next,
+        this.titles.listUpgrade().map((row) => row.id),
+        this.souls.listUpgrade().map((row) => row.level),
+      );
     }
     // 基础信息里的外观与位置
     if (dto.fashionCloth !== undefined) next.fashionCloth = dto.fashionCloth;

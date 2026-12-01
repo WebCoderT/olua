@@ -202,10 +202,11 @@ await authApi.login({ username, password }, { silent: true }); // 表单自己�
 
 **`GameGrowthListDialog`（成长列表弹窗，两 kind 共用）**：
 
-- 成长列表 = 独立于主列表的「升级链」视图，**顺序与等级号解耦**（后端 `upgrade_order` 列）；称号按渠道进出（改成「称号升级」自动追加尾、切走清序号价格保留），战魂 37 阶全量；
+- 成长列表 = 独立于主列表的「升级链」视图，**顺序与行身份解耦**（后端 `upgrade_order` 列）；称号按渠道进出（改成「称号升级」自动追加尾、切走清序号价格保留），战魂 37 阶全量；
+- **行身份两种写法**（#1727）：称号是 `row.id`（服务端 `max(id)+1` 分配，`CreateTitleDto` 没有这个字段），战魂/军衔是手填的 `row.level`。弹窗里统一收成 `GrowthItem.key`（`GrowthItem.level` 已改名），并按 `levelLabel: string | null` 决定渲染不渲染编号列 —— 称号传 `null`（界面上不出现任何编号，圆徽只显示链上第几档）；
 - 顶部按钮唤起弹窗，**每次打开现拉数据**（不被主列表编辑弄脏），页面只管开关；
-- **拖拽排序**：原生 HTML5 drag（`draggable` 行 + `dragFrom` ref），**乐观更新**——先改本地顺序再调接口，失败回滚重拉；重排接口是**整串提交**（`reorder({ levels })`，levels 必须与集合完全一致）；
-- **行内改价**：每行价格输入框 + 保存按钮（未改动时禁用），保存调 `update(level, { bindGold })`；
+- **拖拽排序**：原生 HTML5 drag（`draggable` 行 + `dragFrom` ref），**乐观更新**——先改本地顺序再调接口，失败回滚重拉；重排接口是**整串提交**（称号 `reorder({ ids })`、战魂/军衔 `reorder({ levels })`，数组必须与集合完全一致，否则 400）；
+- **行内改价**：每行价格输入框 + 保存按钮（未改动时禁用），保存调 `update(String(key), { bindGold })`；
 - 观察员（无 `gameConfig:write`）可看顺序与价格，拖动与改价都禁用（`canWrite` 一个开关收敛）；
 - **两种配置的差异收敛在 `KIND_CONF`**：文案（等级/阶数、价格/消耗）+ 三个接口适配函数（`fetch` / `reorder` / `updatePrice`）。新增第三种养成配置时扩展 `KIND_CONF` 即可，弹窗主体不用动。
 

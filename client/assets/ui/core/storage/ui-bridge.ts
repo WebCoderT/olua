@@ -3,7 +3,7 @@ import { Role } from "../../../entities/Role";
 import RoleDeltaLog from "./role-delta-log";
 import { getItem } from "../../../configs/items";
 import { skills } from "../../../configs/skill";
-import { getFashion } from "../../../configs/game-config";
+import { getFashion, getTitleLevel } from "../../../configs/game-config";
 import type { SkillId } from "../../../types/skill";
 
 /**
@@ -18,6 +18,7 @@ RoleDeltaLog.configure({
   itemName: (id) => getItem(id)?.label ?? id,
   skillName: (id) => skills.get(id as SkillId)?.label ?? id,
   fashionName: (id) => getFashion(id)?.label ?? id,
+  titleName: (id) => getTitleLevel(id)?.label ?? String(id),
 });
 
 export function updateRoleUi(role: Role) {

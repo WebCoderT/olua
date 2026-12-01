@@ -43,7 +43,7 @@ import { UseCooldown } from "./use-cooldown";
 import { NO_STATUS_MODIFIERS, RoleStatusModifiers } from "../combat/status-combat";
 import { SoulRepository } from "../../database/repositories/soul.repository";
 import { TitleRepository } from "../../database/repositories/title.repository";
-import { AccountRow, RankRow, RoleRow, SoulRow, TitleRow } from "../../database/rows";
+import { AccountRow, RoleRow } from "../../database/rows";
 import { CreateRoleDto, SaveRoleDto } from "./dto/create-role.dto";
 import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
 import { EventLogService } from "../event-log/event-log.service";
@@ -64,6 +64,7 @@ import { GrowthWearDto } from "./dto/growth-wear.dto";
 import {
   GROWTH_WEAR_FIELD,
   growthProgressOf,
+  type GrowthTarget,
   growthWearFollowsUpgrade,
   growthWearRejectReason,
   materializeGrowthWear,
@@ -617,10 +618,10 @@ export class RolesService {
     const current = Math.max(0, Math.floor(Number(data[field]) || 0));
     const target = this.resolveGrowthTarget(dto.kind, current);
     // 链上没有下一阶（已满阶）或目标与算出的下一阶不一致 → 同一个失败语义（目标不合法）
-    if (!target || target.level !== dto.targetLevel) {
+    if (!target || target.key !== dto.targetLevel) {
       throw BizException.conflict(
         BizCode.GROWTH_TARGET_INVALID,
-        target ? `目标阶位不合法：下一阶是 ${target.level} 阶（${target.label}）` : "已处于成长链顶端，没有下一阶",
+        target ? `目标档位不合法：下一档是 ${target.key}（${target.label}）` : "已处于成长链顶端，没有下一档",
       );
     }
 
@@ -629,7 +630,7 @@ export class RolesService {
       throw BizException.conflict(BizCode.GROWTH_BIND_GOLD_NOT_ENOUGH, `绑定元宝不足：还需 ${target.bind_gold - bindGold}`);
     }
 
-    data[field] = target.level;
+    data[field] = target.key;
     data.bindGold = bindGold - target.bind_gold;
     // 双槽位跟随（#1406）：从未手动切换过的槽位（仍等于推进前进度）跟着进度走到新阶，
     // 与「升级称号头顶立刻变新的」现状体验一致；手动切到别的档之后进度再涨，槽位留在手选值。
@@ -638,7 +639,7 @@ export class RolesService {
     for (const kind of ["title", "soul"] as const) {
       for (const slot of ["worn", "effective"] as const) {
         const key = GROWTH_WEAR_FIELD[kind][slot];
-        if (growthWearFollowsUpgrade(Number(data[key]) || 0, current)) data[key] = target.level;
+        if (growthWearFollowsUpgrade(Number(data[key]) || 0, current)) data[key] = target.key;
       }
     }
     // 阶位变了，属性与战斗力跟着变 —— 同样由服务端重算落库
@@ -651,7 +652,7 @@ export class RolesService {
       updated_at: Date.now(),
     };
     this.persistOrConflict(row, existing.revision, "成长线升级");
-    return GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.level, target.label);
+    return GrowthUpgradeResultDto.fromRow(row, account.online_role_id, target.bind_gold, target.key, target.label);
   }
 
   /**
@@ -680,7 +681,7 @@ export class RolesService {
     const data = decodeStoredRoleData(existing.data);
     this.materializeWearSlots(data);
     const kind = dto.kind;
-    const chain = kind === "title" ? this.titles.listUpgrade() : this.souls.listUpgrade();
+    const chain = this.growthChainKeys(kind);
     const progress = growthProgressOf(data, kind);
     const reason = growthWearRejectReason(kind, dto.slot, dto.level, progress, chain);
     if (reason) {
@@ -709,24 +710,41 @@ export class RolesService {
    * 只做缺键回落兜底、不再各自 clamp。
    */
   private materializeWearSlots(data: Record<string, unknown>): void {
-    materializeGrowthWear(data, this.titles.listUpgrade(), this.souls.listUpgrade());
+    materializeGrowthWear(data, this.growthChainKeys("title"), this.growthChainKeys("soul"));
+  }
+
+  /**
+   * 一条成长线的「链序键序列」（严格按运营拖出来的顺序）
+   *
+   * 称号的键是 `titles.id`（#1727：等级号已下线，行 id 只是身份）、战魂是阶数。
+   * 链序只认 `upgrade_order` —— 键的大小与先后无关，别在这里排序。
+   */
+  private growthChainKeys(kind: "title" | "soul"): number[] {
+    return kind === "title"
+      ? this.titles.listUpgrade().map((row) => row.id)
+      : this.souls.listUpgrade().map((row) => row.level);
   }
 
   /**
    * 算出某条成长线从 current 出发的下一阶
    *
-   * @returns 下一阶配置行；已满阶返回 null
-   * @throws GROWTH_CHANNEL_LOCKED 称号当前阶不在升级链上（运营把玩家已获得的称号切出了
+   * @returns 下一阶的 `{ key, label, bind_gold }`（key = 称号 id / 战魂阶数 / 军衔阶数）；
+   *   已满阶返回 null
+   * @throws GROWTH_CHANNEL_LOCKED 称号当前档不在升级链上（运营把玩家已获得的称号切出了
    *   upgrade 渠道，upgrade_order 已清空）——此时无法定位下一阶，拒绝续升
    */
-  private resolveGrowthTarget(kind: GrowthKind, current: number): TitleRow | SoulRow | RankRow | null {
+  private resolveGrowthTarget(kind: GrowthKind, current: number): GrowthTarget | null {
     if (kind === "rank") {
       // 军衔天然按阶：下一阶 = level + 1，没有 0 阶行（1 阶即起点）
-      return this.ranks.findByLevel(current + 1) ?? null;
+      const row = this.ranks.findByLevel(current + 1);
+      return row ? { key: row.level, label: row.label, bind_gold: row.bind_gold } : null;
     }
-    const chain = kind === "title" ? this.titles.listUpgrade() : this.souls.listUpgrade();
+    const chain: GrowthTarget[] =
+      kind === "title"
+        ? this.titles.listUpgrade().map((row) => ({ key: row.id, label: row.label, bind_gold: row.bind_gold }))
+        : this.souls.listUpgrade().map((row) => ({ key: row.level, label: row.label, bind_gold: row.bind_gold }));
     if (current <= 0) return chain[0] ?? null;
-    const currentIndex = chain.findIndex((row) => row.level === current);
+    const currentIndex = chain.findIndex((row) => row.key === current);
     if (currentIndex < 0) {
       throw BizException.conflict(
         BizCode.GROWTH_CHANNEL_LOCKED,

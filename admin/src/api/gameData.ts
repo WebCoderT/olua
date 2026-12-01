@@ -205,7 +205,8 @@ function index(data: GameConfigSnapshot): void {
   statuses = new Map(data.statuses.map((row) => [row.id, row]));
   fashions = new Map(data.fashions.map((row) => [row.id, row]));
 
-  titles = [...data.titles].sort((a, b) => a.level - b.level);
+  // 称号按行 id（= 创建顺序）；档位先后看「称号成长列表」，这里只是让列表稳定
+  titles = [...data.titles].sort((a, b) => a.id - b.id);
   souls = [...data.souls].sort((a, b) => a.level - b.level);
   ranks = [...data.ranks].sort((a, b) => a.level - b.level);
 
@@ -514,20 +515,27 @@ function stepOf(list: { level: number }[], level: string | number): number {
   return list.findIndex((row) => row.level === value);
 }
 
+/** 称号行 id → 数组下标（#1727 起称号没有等级号，键是服务端分配的行 id） */
+function titleIndexOf(id: string | number): number {
+  const value = Number(id);
+  if (!Number.isFinite(value) || value < 1) return -1;
+  return titles.findIndex((row) => row.id === value);
+}
+
 function stepMeta(row: { description: string; bindGold: number; animation?: string } | undefined): GrowthStepMeta | null {
   if (!row) return null;
   return { description: row.description, bindGold: row.bindGold, animation: row.animation ?? "" };
 }
 
-/** 称号等级 → 名 */
-export function titleText(level: string | number): string {
-  const index = stepOf(titles, level);
+/** 称号行 id → 名 */
+export function titleText(id: string | number): string {
+  const index = titleIndexOf(id);
   return index < 0 ? "" : titles[index].label;
 }
 
-/** 称号等级 → 元数据（说明文案 + 升级消耗 + 动画图集） */
-export function titleMeta(level: string | number): GrowthStepMeta | null {
-  const index = stepOf(titles, level);
+/** 称号行 id → 元数据（说明文案 + 升级消耗 + 动画图集） */
+export function titleMeta(id: string | number): GrowthStepMeta | null {
+  const index = titleIndexOf(id);
   return index < 0 ? null : stepMeta(titles[index]);
 }
 
@@ -558,13 +566,14 @@ export function rankMeta(level: string | number): { tier: string; label: string 
 /**
  * 已配置的档位（等级选择器的选项来源，不是页面写死的数字）
  *
- * #1643 起称号 / 战魂的等级号是运营手填的 —— 可能不连续（1、2、3、40），也可能比行数大。
- * 所以选项只能按「表里真实有的等级」列，不能按 `1..行数` 遍历：那样会给出 4 这种
- * 根本不存在的档，同时把 40 藏起来（角色详情页改档时够不着）。
- * 军衔仍是固定序列，走 1..行数。
+ * 选项只能按「表里真实有的键」列，不能按 `1..行数` 遍历：那样会给出根本不存在的档，
+ * 同时把真实存在的跳号档藏起来（角色详情页改档时够不着）。
+ * - 称号：键是行 id（#1727 起由服务端分配，与「第几档」无关）
+ * - 战魂：阶数手填，可能不连续
+ * - 军衔：固定序列，走 1..行数
  */
 export function growthLevels(kind: "title" | "soul" | "rank"): number[] {
-  if (kind === "title") return titles.map((row) => row.level);
+  if (kind === "title") return titles.map((row) => row.id);
   if (kind === "soul") return souls.map((row) => row.level);
   return ranks.map((row) => row.level);
 }

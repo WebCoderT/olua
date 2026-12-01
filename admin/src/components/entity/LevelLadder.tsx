@@ -57,11 +57,12 @@ export function LevelLadder({
           <div className="flex items-center gap-2">
             <p className="text-[10px] leading-tight text-ink-5">{label}</p>
             <Badge tone={active ? "gold" : "muted"}>
-              <span className="whitespace-nowrap">{active ? `${value} 档` : "未激活"}</span>
+              {/* 称号没有「第几档」这个数了（#1727 行 id 是内部编号），只报有没有激活 */}
+              <span className="whitespace-nowrap">{active ? (kind === "title" ? "已激活" : `${value} 档`) : "未激活"}</span>
             </Badge>
           </div>
           <p className={`truncate text-xs font-medium ${active ? "text-ink-1" : "text-ink-6"}`}>
-            {active ? levelLabel(kind, value) || `第 ${value} 档` : "点此选择档位"}
+            {active ? levelLabel(kind, value) || "（未配置名称）" : "点此选择档位"}
           </p>
           {compact ? null : (
             <p className="truncate text-[10px] text-ink-5">{active ? levelDescription(kind, value) : "0 = 未激活"}</p>
@@ -101,5 +102,5 @@ export function levelSummary(kind: LevelKind, value: number): string {
   if (value < 1) return kind === "rank" ? "0 = 未授衔" : "0 = 未激活";
   const label = levelLabel(kind, value);
   const note = levelNote(kind, value);
-  return [label || `第 ${value} 档`, note].filter(Boolean).join(" · ");
+  return [label || (kind === "title" ? "（未配置名称）" : `第 ${value} 档`), note].filter(Boolean).join(" · ");
 }
