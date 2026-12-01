@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_KIND_LABELS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
-import type { PageResult, SkillEffect, Status, StatusCombat, StatusLevel, UpdateStatus } from "../api";
+import type { CreateStatus, PageResult, SkillEffect, Status, StatusCombat, StatusLevel, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
@@ -17,6 +17,8 @@ import {
   type SkillEffectPlayMode,
 } from "../../../server/src/common/constants/skill-effect";
 import { IconField } from "../components/ImagePicker";
+// id 段位规则（#1696）：与接口 400 同一份正则、同一句提示 —— 别在页面里另写一套
+import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
 import { anyPickerOpen } from "../components/pickerStack";
 import { DescriptionField, FormFooter, ProblemList } from "../components/form-bits";
 import { Badge, Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
@@ -220,6 +222,137 @@ function StatusEffectField({ value, onChange }: { value: string; onChange: (next
  * 三个维度**留空 = 不参与**（不是 0）：全部留空即「纯表现状态」（只显示图标与特效）。
  * `owner` / `id` 是行身份，不可改；状态 id 被技能 `statusId` 引用，删行会让引用方变隐形状态。
  */
+/**
+ * 新建状态（#1696）
+ *
+ * 只开基础六项：id / 归属 / 名称 / 持续 / 来源 / 分类。等级曲线、战斗修正、周期效果、
+ * 身上特效都在「编辑」里配 —— 新建时一次铺 20 个输入框，运营填完还是得回去看一遍。
+ *
+ * id 段位与归属必须一致（角色 2000~8999 / 怪物 9000~9999）：校验读的是服务端
+ * `config-id` 那份规则，与接口 400 是同一句话。
+ */
+function StatusCreateDialog({
+  open,
+  onCancel,
+  onSubmit,
+}: {
+  open: boolean;
+  onCancel: () => void;
+  onSubmit: (value: CreateStatus) => Promise<boolean>;
+}) {
+  const emptyForm = () => ({ id: "2003", owner: "role", label: "", duration: "10", source: "skill", kind: "buff" });
+  const [form, setForm] = useState(emptyForm);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setForm(emptyForm());
+    setSubmitting(false);
+  }, [open]);
+
+  if (!open) return null;
+
+  const set = (key: keyof ReturnType<typeof emptyForm>, value: string) => setForm({ ...form, [key]: value });
+  /** 切换归属时把「还没改过的默认 id」换到对应段（只换默认值，手填的不动） */
+  const setOwner = (owner: string) => {
+    const next = { ...form, owner };
+    if (owner === "role" && form.id === "9003") next.id = "2003";
+    if (owner === "monster" && form.id === "2003") next.id = "9003";
+    setForm(next);
+  };
+
+  const problems: string[] = [];
+  // id 段位与归属必须一致（#1696）：段位就是归属的另一种写法，配错了就是「配了但没效果」
+  const idOwner = ownerOfConfigId(form.id.trim(), "status");
+  if (!idOwner) {
+    problems.push(`id 必须是${idRuleText("status")}`);
+  } else if (idOwner !== form.owner) {
+    problems.push(
+      `id ${form.id.trim()} 属于${SKILL_OWNER_LABELS[idOwner]}段，归属要选「${SKILL_OWNER_LABELS[idOwner]}」（或换个 id）`,
+    );
+  }
+  if (!form.label.trim()) problems.push("状态名不能为空");
+  const durationProblem = checkNumber(form.duration, { name: "持续时间", min: 0, max: 86400 });
+  if (durationProblem) problems.push(durationProblem);
+
+  const submit = async () => {
+    setSubmitting(true);
+    await onSubmit({
+      id: form.id.trim(),
+      owner: form.owner as CreateStatus["owner"],
+      label: form.label.trim(),
+      duration: Number(form.duration),
+      source: form.source as CreateStatus["source"],
+      kind: form.kind as CreateStatus["kind"],
+    });
+    setSubmitting(false);
+  };
+
+  return (
+    <Modal
+      open
+      title="新增状态"
+      hint={
+        <>
+          id 按归属分段：角色状态 2000~8999、怪物状态 9000~9999（段位与归属必须一致）。
+          建完进「编辑」配等级曲线 / 战斗修正 / 周期效果 / 身上特效 —— 刚建出来是一个不参与战斗的纯表现状态。
+        </>
+      }
+      size="md"
+      onClose={onCancel}
+      footer={
+        <FormFooter
+          submitting={submitting}
+          canSubmit={problems.length === 0 && !submitting}
+          onCancel={onCancel}
+          onSubmit={() => void submit()}
+          label="创建"
+        />
+      }
+    >
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="归属" hint="角色状态挂给玩家 / 怪物状态挂给怪物">
+          <Select value={form.owner} onChange={(event) => setOwner(event.target.value)}>
+            {SKILL_OWNER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="id" hint={form.owner === "monster" ? "怪物状态：9000~9999" : "角色状态：2000~8999"}>
+          <Input value={form.id} onChange={(event) => set("id", event.target.value)} />
+        </Field>
+        <Field label="状态名">
+          <Input value={form.label} onChange={(event) => set("label", event.target.value)} />
+        </Field>
+        <Field label="持续时间（秒）" hint="重复获得时从获得时刻重新计时，不叠层">
+          <Input type="number" min={0} value={form.duration} onChange={(event) => set("duration", event.target.value)} />
+        </Field>
+        <Field label="来源">
+          <Select value={form.source} onChange={(event) => set("source", event.target.value)}>
+            {Object.entries(STATUS_SOURCE_LABELS).map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="分类" hint="只用于分组；真正生效的是编辑里的「周期间隔」与「控制标记」">
+          <Select value={form.kind} onChange={(event) => set("kind", event.target.value)}>
+            {Object.entries(STATUS_KIND_LABELS).map(([value, text]) => (
+              <option key={value} value={value}>
+                {text}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <ProblemList problems={problems} tone="warn" />
+    </Modal>
+  );
+}
+
 function StatusEditDialog({
   open,
   initial,
@@ -653,9 +786,9 @@ function behaviourSummary(status: Status): string {
 /**
  * 状态配置管理（#367，养成配置第十页）
  *
- * 与技能同一张表的姊妹页：**角色与怪物同表**（`owner` 区分），只可编辑、不可新增 / 删除
- * （状态 id 被技能 `statusId` 引用）。战斗修正三件套由客户端 `BattleMath` 消费，
- * 改完随快照下发即生效。
+ * 与技能同一张表的姊妹页：**角色与怪物同表**（`owner` 区分），#1696 起可新增 / 删除 ——
+ * id 按归属分段（角色 2000~8999 / 怪物 9000~9999），删除时被技能 `statusId` 引用的会被
+ * 拒绝并点名。战斗修正三件套由客户端 `BattleMath` 消费，改完随快照下发即生效。
  */
 export function StatusesPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -667,6 +800,10 @@ export function StatusesPage() {
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Status | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  /** 新建弹窗（#1696） */
+  const [creating, setCreating] = useState(false);
+  /** 删除中的状态 id（行内按钮 loading，防重复点） */
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -714,11 +851,52 @@ export function StatusesPage() {
     }
   };
 
+  /** 新建状态（#1696）：成功后就地翻到第 1 页，再进「编辑」细调 */
+  const submitCreate = async (value: CreateStatus): Promise<boolean> => {
+    try {
+      const created = await statusesApi.create(value);
+      toastSuccess(`已新增状态「${created.label}」（${created.id}），进「编辑」配等级曲线与身上特效`);
+      setCreating(false);
+      setPage(1);
+      await load();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /**
+   * 删除状态（#1696）
+   *
+   * 被技能 `statusId` 引用时服务端会 400 并点名是哪个技能 —— 这句提示先讲清楚，
+   * 免得运营点完才发现「删不掉」却不知道该改哪。
+   */
+  const removeStatus = async (item: Status) => {
+    if (
+      !window.confirm(
+        `确定删除状态「${item.label}」（${item.id}）？被技能的「挂载状态」引用时会被拒绝（会点名是哪个技能），需先改技能再删。`,
+      )
+    ) {
+      return;
+    }
+    setRemovingId(item.id);
+    try {
+      await statusesApi.remove(item.id);
+      toastSuccess(`状态「${item.label}」已删除`);
+      await load();
+    } catch {
+      /* 错误已由请求层统一提示 */
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
         title="状态配置"
-        description={<>角色与怪物同一张表（归属区分），只可编辑、不可新增 / 删除；状态 id 被技能的「挂载状态」引用。
+        description={<>角色与怪物同一张表（归属区分），可新增 / 删除（#1696）—— id 按归属分段：角色 2000~8999、
+            怪物 9000~9999。删除时被技能「挂载状态」引用的会被拒绝并点名。
             战斗修正只声明「这个状态在数值上意味着什么」，公式在客户端 BattleMath；留空 = 该维度不参与。</>}
       />
 
@@ -753,7 +931,14 @@ export function StatusesPage() {
 
       <Card
         title="状态列表"
-        actions={loading ? <Spinner /> : null}
+        actions={
+          <>
+            {loading ? <Spinner /> : null}
+            <Button className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setCreating(true)}>
+              新增状态
+            </Button>
+          </>
+        }
         description={canWrite ? undefined : "当前角色没有「修改养成配置」权限，列表只读。"}
       >
         <div className="overflow-x-auto">
@@ -807,17 +992,28 @@ export function StatusesPage() {
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
-                      <Button
-                        variant="outline"
-                        className="px-2.5 py-1 text-xs"
-                        disabled={!canWrite}
-                        onClick={() => {
-                          setEditing(item);
-                          setDialogOpen(true);
-                        }}
-                      >
-                        编辑
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          className="px-2.5 py-1 text-xs"
+                          disabled={!canWrite}
+                          onClick={() => {
+                            setEditing(item);
+                            setDialogOpen(true);
+                          }}
+                        >
+                          编辑
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          className="px-2.5 py-1 text-xs text-ember-hi"
+                          disabled={!canWrite || removingId === item.id}
+                          loading={removingId === item.id}
+                          onClick={() => void removeStatus(item)}
+                        >
+                          删除
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -830,6 +1026,8 @@ export function StatusesPage() {
 
         <Pagination page={page} size={size} total={data?.total ?? 0} onChange={setPage} onSizeChange={handleSizeChange} />
       </Card>
+
+      <StatusCreateDialog open={creating} onCancel={() => setCreating(false)} onSubmit={submitCreate} />
 
       <StatusEditDialog
         open={dialogOpen}
