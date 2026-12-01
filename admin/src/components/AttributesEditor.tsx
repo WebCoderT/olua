@@ -2,15 +2,18 @@ import { Input, Notice } from "./ui";
 
 /** 区间型属性的六项（与 ConfigAttributes / MonsterAttributes 的区间字段一一对应；展示名在这里） */
 export const RANGE_FIELDS = [
-  { key: "physicalAttack", label: "物攻" },
-  { key: "magicAttack", label: "魔攻" },
-  { key: "taoistAttack", label: "道攻" },
-  { key: "physicalDefense", label: "物防" },
-  { key: "magicDefense", label: "魔防" },
-  { key: "taoistDefense", label: "道防" },
+  { key: "physicalAttack", label: "物攻", full: "物理攻击" },
+  { key: "magicAttack", label: "魔攻", full: "魔法攻击" },
+  { key: "taoistAttack", label: "道攻", full: "道术攻击" },
+  { key: "physicalDefense", label: "物防", full: "物理防御" },
+  { key: "magicDefense", label: "魔防", full: "魔法防御" },
+  { key: "taoistDefense", label: "道防", full: "道术防御" },
 ] as const;
 
 export type RangeKey = (typeof RANGE_FIELDS)[number]["key"];
+
+/** 单值属性的两个键（`maxHp` / `hpRecover`） */
+export type ScalarKey = "maxHp" | "hpRecover";
 
 /** 区间交叉（min > max）的键集合；空 = 合法（即时提示用，权威在服务端 DTO） */
 export function crossedRangeKeys(attributes: Record<RangeKey, { min: number; max: number }>): string[] {
@@ -20,10 +23,16 @@ export function crossedRangeKeys(attributes: Record<RangeKey, { min: number; max
 /** 数值输入统一口径：非负整数 */
 const toCount = (value: string) => Math.max(0, Math.floor(Number(value) || 0));
 
-/** 标量行（有 maxHp 字段的配置才显示；怪物属性只有六项区间） */
-const SCALAR_ROWS: ReadonlyArray<{ key: "maxHp" | "hpRecover"; label: string }> = [
-  { key: "maxHp", label: "生命上限" },
-  { key: "hpRecover", label: "每 5 秒回血" },
+/**
+ * 标量行（有 maxHp 字段的配置才显示；怪物属性只有六项区间）
+ *
+ * `label` 给编辑表单（写全「每 5 秒回血」，让人明白单位不是每秒）；
+ * `short` 给窄地方用的两列对比网格（卡片里那一格只有 ~70px，全名会截成「每 5 …」）。
+ * 同一属性的两个名字定义在同一行，**卡片与表单不许各写一份**（#1733）。
+ */
+export const SCALAR_ROWS: ReadonlyArray<{ key: ScalarKey; label: string; short: string }> = [
+  { key: "maxHp", label: "生命上限", short: "生命" },
+  { key: "hpRecover", label: "每 5 秒回血", short: "回血" },
 ];
 
 /**

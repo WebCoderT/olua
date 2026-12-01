@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ACQUIRE_CHANNEL_LABELS, formatTime, PERMISSION, refreshGameData, titlesApi } from "../api";
 import type { PageResult, Title, TitleQuery } from "../api";
 import { EntityCard } from "../components/EntityCard";
+import { AttributeStats } from "../components/AttributeStats";
 import { GameConfigDialog } from "../components/GameConfigDialog";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { FrameAnimation } from "../components/FrameAnimation";
@@ -20,12 +21,6 @@ const CHANNEL_TONE: Record<string, "jade" | "gold" | "muted"> = {
   unavailable: "muted",
 };
 
-/** 属性摘要（列表列太窄，只报几个关键数；完整数值在编辑弹窗里） */
-function attributeSummary(item: Title): string {
-  const a = item.attributes;
-  return `生命 ${a.maxHp} · 物攻 ${a.physicalAttack.min}~${a.physicalAttack.max} · 物防 ${a.physicalDefense.min}~${a.physicalDefense.max}`;
-}
-
 /**
  * 称号配置管理（养成配置第一页）
  *
@@ -38,6 +33,9 @@ function attributeSummary(item: Title): string {
  * 新建时选 upgrade 自动追加到列表尾，之后顺序只能拖成长列表。
  *
  * 成长列表（升级链：拖动排序 + 行内改价）以弹窗形式打开（#239），不在页面上常驻。
+ *
+ * **卡片里八项属性全摆出来**（#1733）：原来的三项摘要省掉的恰好是对比重心（魔攻魔防、道攻道防、
+ * 回血），要对比就得逐个点开编辑弹窗 —— 而弹窗是整份替换的编辑态，一次只能看一个。
  */
 export function TitlesPage() {
   const canWrite = hasPermission(PERMISSION.GAME_CONFIG_WRITE);
@@ -225,8 +223,8 @@ export function TitlesPage() {
               }
               details={[
                 { node: item.description || <span className="text-ink-6">（描述未配置）</span>, title: item.description },
-                { node: attributeSummary(item) },
               ]}
+              body={<AttributeStats attributes={item.attributes} className="gap-y-0.5" />}
               footer={formatTime(item.updatedAt)}
               actions={
                 <>
