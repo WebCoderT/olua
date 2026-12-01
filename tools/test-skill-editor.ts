@@ -256,6 +256,12 @@ const submitStart = skillsPage.indexOf("const submit = async");
 const submitEnd = skillsPage.indexOf("setSubmitting(false);", submitStart);
 check(submitStart > 0 && submitEnd > submitStart, "提交段可以切片");
 const submitBody = skillsPage.slice(submitStart, submitEnd);
+// 新建技能弹窗的提交是第二个 `const submit = async`（第一个是编辑弹窗）。
+// 它刻意比编辑弹窗窄：锁死项直接不渲染，但**该归一的值仍要发**（#1748）。
+const createSubmitStart = skillsPage.indexOf("const submit = async", submitEnd);
+const createSubmitEnd = skillsPage.indexOf("setSubmitting(false);", createSubmitStart);
+check(createSubmitStart > submitEnd && createSubmitEnd > createSubmitStart, "新建弹窗的提交段可以切片");
+const createSubmitBody = skillsPage.slice(createSubmitStart, createSubmitEnd);
 check(
   /damageCoefficients: coefficientPayload,/.test(submitBody),
   "提交的系数就是那份载荷（不是 form.coefficients 原样上去）",
@@ -301,6 +307,7 @@ for (const [token, label] of [
   ['behavior: "attack"', "释放行为永远单体攻击"],
   ['levelReq: "1"', "需求等级永远是 1"],
   ['requireTarget: true', "永远要求有合法目标"],
+  ['canAuto: true', "永远可被自动战斗释放（#1748：普攻就是自动出手的那一发）"],
   ['statusId: ""', "永远不挂载状态"],
   ['effectId: "0"', "永远不配技能特效"],
 ] as const) {
@@ -321,6 +328,25 @@ check(
 check(
   /isBasicAttack \? lockBasicAttack\(next\) : next/.test(skillsPage),
   "打开编辑弹窗时就压平（不是等用户点到某个控件才生效）",
+);
+check(
+  /checked=\{locked \? true : form\.canAuto\}\s+disabled=\{locked\}/.test(skillsPage),
+  "「可被自动战斗释放」对基础攻击是勾死（#1748：checked 归一 + disabled，两条缺一条都能改回去）",
+);
+check(
+  /canAuto: form\.isBasicAttack \? true : undefined/.test(createSubmitBody),
+  "新建表单：基础攻击提交 canAuto = true（此前根本没提交这个字段，落库变 0）",
+);
+// 基础攻击只属于角色技能（#1748）：怪物行勾了，客户端按 owner 过滤 → 管理端有徽章、游戏里没有
+const basicOwnerGuards = skillsPage.match(/disabled=\{form\.owner !== "role"\}/g) || [];
+check(basicOwnerGuards.length >= 2, "编辑 / 新建两处都把「基础攻击」复选框按归属禁用", String(basicOwnerGuards.length));
+check(
+  /if \(form\.owner !== "role"\) return;/.test(skillsPage),
+  "勾选处理本身也有归属守卫（禁用只管住鼠标，键盘 / 脚本还能触发 change）",
+);
+check(
+  /if \(owner !== "role"\) next\.isBasicAttack = false;/.test(skillsPage),
+  "新建时把归属切到怪物会清掉标记（否则提交必被服务端 400）",
 );
 check(
   /isBasicAttack: form\.isBasicAttack,/.test(submitBody),

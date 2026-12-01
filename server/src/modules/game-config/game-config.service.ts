@@ -2,7 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
+import { AcquireChannel, SKILL_OWNER_LABELS, SkillOwnerValue } from "../../common/constants/game-config";
 import { ConfigOwnerValue, idRuleText, ownerOfConfigId } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
@@ -2078,6 +2078,7 @@ export class GameConfigService {
     // 否则运营勾上标记、表单里还留着旧分类（比如状态 2）时，会先撞 assertSkillBehavior
     // 报「分类必须是状态」这种跟自己刚做的改动无关的红字
     if (next.is_basic_attack === 1) {
+      this.assertBasicAttackOwner(next);
       this.normalizeBasicAttack(next);
       this.assertSingleBasicAttack(next);
     }
@@ -2164,6 +2165,7 @@ export class GameConfigService {
       updated_at: Date.now(),
     };
     if (row.is_basic_attack === 1) {
+      this.assertBasicAttackOwner(row);
       this.normalizeBasicAttack(row);
       this.assertSingleBasicAttack(row);
     }
@@ -2676,7 +2678,25 @@ export class GameConfigService {
   // —— 内部 ——
 
   /**
-   * 基础攻击技能的固定值（#1743）
+   * 基础攻击只能是角色技能（#1748）
+   *
+   * 怪物技能由服务端 AI 释放，没有「该职业的普通攻击」这个语义；客户端
+   * `rebuildBasicAttacks` 也按 `owner !== 'monster'` 过滤 —— 勾在怪物行上等于
+   * 「管理端显示徽章、客户端拿不到这条」，魔法师的普攻就是这样消失过一次
+   * （9004 是怪物段，勾了标记、职业填了魔法师，客户端按 owner 过滤掉，
+   * 新号就只看到道士那条）。
+   */
+  private assertBasicAttackOwner(row: SkillRow): void {
+    if (row.owner === "role") return;
+    throw new BizException(
+      BizCode.PARAM_INVALID,
+      `基础攻击技能只能是角色技能（技能 ${row.id} 的归属是${SKILL_OWNER_LABELS[row.owner as SkillOwnerValue] ?? row.owner}）——` +
+        ` 怪物技能由服务端 AI 释放，不需要基础攻击`,
+    );
+  }
+
+  /**
+   * 基础攻击技能的固定值（#1743 / #1748）
    *
    * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级、消耗、状态、特效，
    * 也不该击退 / 暴击 / 破防 —— 这些「都是这个技能做了什么」的开关一旦打开，普通攻击就
@@ -2684,7 +2704,11 @@ export class GameConfigService {
    * 写死**，不依赖管理端有没有禁用控件：后台绕过表单直接 PATCH 也归一。
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
-   * `description` / `can_auto` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   * `description` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   *
+   * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要
+   * 「已学习且 canAuto 的技能」才肯开（`AutoBattle`），`findAutoSkill()` 也按这一列挑默认
+   * 出手技能。允许它关掉，等于允许配出一个「能点、但永远挂不了机」的普攻。
    *
    * 伤害系数**只允许 1 档**且不能为空：截断是静默丢配置（运营以为还留着 11 档），
    * 所以多档直接 400；空表则普通攻击恒 0 伤害，同样 400。
@@ -2709,6 +2733,8 @@ export class GameConfigService {
     row.behavior = "attack";
     row.level_req = 1;
     row.require_target = 1;
+    // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能
+    row.can_auto = 1;
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);
     row.mp_costs = serializeMpCosts([0]);

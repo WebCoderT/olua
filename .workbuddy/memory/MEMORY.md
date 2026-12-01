@@ -41,7 +41,7 @@
 - 配置行增删（#1696）：技能 / 状态都能建删，**id 段位 = 归属**（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`。删除一律**拒删并点名引用方**。
 - **状态身上特效 = `statuses.effect_id` 关联 `skill_effects` 一行**（#1685，不限类别）：资源 / 8 方向偏移 / 缩放 / 播放形态全读记录；迁移按四元组**复用**同一条；删特效前连状态引用一起查（409 点名）。
 - **技能特效只剩一条「动作伴随特效」**（#1742）：`skills.effect_id`，释放时**只贴施法者**、与技能动作同时开始，`0` = 只播动作；四槽位已合并，启动迁移**一律清空不搬运**后删四列；`EffectManager.playAt` 与 `HOST_SLOTS` 已删。记录侧没有类别，任意记录能被任意技能 / 状态引用。
-- **基础攻击技能**（#1743）：`skills.is_basic_attack=1` 后服务端 `normalizeBasicAttack` **整份归一**（主动 / 单体 / attack / 等级 1 / 动作锁 0 / 冷却 1 秒 / 蓝耗 0 / 系数只 1 档 / 不挂状态 / 无特效 / 七项特殊效果 0），只有「系数档数 > 1」「系数为空」会 400（静默截断 = 丢配置）；同 `occupation` 只能一条（全职业(4) 不算冲突，具体职业优先）；升级拒 **20034** 而不是 20036；客户端 `basicAttackSkillOf(职业)` 按「该职业 → 全职业(4) → 1000」解析、无升级按钮、不能绑快捷键；管理端 `lockBasicAttack()` 压平整份表单（**不能只 disabled** —— 残留旧值照样提交）。新建职业号自带：`buildInitialRoleData` 现读 `playerSkillIds()`，不用读档补发。
+- **基础攻击技能**（#1743 / #1748）：`skills.is_basic_attack=1` 后服务端 `normalizeBasicAttack` **整份归一**（主动 / 单体 / attack / 等级 1 / 动作锁 0 / 冷却 1 秒 / 蓝耗 0 / 系数只 1 档 / 不挂状态 / 无特效 / 七项特殊效果 0 / **`can_auto` 恒 1**），只有「系数档数 > 1」「系数为空」会 400（静默截断 = 丢配置）；**只能角色技能**（`owner=monster` 勾了 400 + 启动清存量，客户端按 owner 过滤——勾在怪物行上 = 管理端有徽章、游戏里没有）；同 `occupation` 只能一条（全职业(4) 不算冲突，具体职业优先）；升级拒 **20034** 而不是 20036；客户端 `basicAttackSkillOf(职业)` 按「该职业 → 全职业(4) → 1000」解析、无升级按钮、不能绑快捷键；管理端 `lockBasicAttack()` 压平整份表单（**不能只 disabled** —— 残留旧值照样提交），复选框按归属禁用。新建职业号自带：`buildInitialRoleData` 现读 `playerSkillIds()`，不用读档补发。
 - **特效「动作分组」是可选过滤**（#1726）：`skill_effects.action` 空串 = 整包，填了就只播帧名含 `/<action>/` 的帧；客户端唯一入口 `AnimationHelper.loadFramesForEffect`，EffectManager / StatusManager / MonsterManager 三处都要传。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client` + `topics/踩坑速查.md`）
