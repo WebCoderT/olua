@@ -1,4 +1,5 @@
 import { GAME_RES_ROOT, loadImage } from "./GameImage";
+import { atlasCandidates } from "./atlasPages";
 import { frameGeometry } from "./effectFrameGeometry";
 import { plistBoolIn } from "./plistBool";
 
@@ -135,44 +136,48 @@ function frameOrder(key: string): number {
  *
  * 分页与客户端同口径：`effect/skill/1002@0` 是第 0 页，同一个动画被切多页时依次拼成
  * 一整条帧序列（`@0`、`@1`…，探到缺页即停）。每页的图片尺寸独立，画的时候各用各的 frame。
+ *
+ * 候选顺序见 `atlasPages.ts`（与 `FrameAnimation` 共用，不再各写一份）。
  */
 export function loadPlacedAnimation(atlasPath: string): Promise<PlacedAnimation | null> {
   const base = atlasPath.replace(/^\/+|\/+$/g, "");
   const cached = cache.get(base);
   if (cached) return cached;
   const task = (async (): Promise<PlacedAnimation | null> => {
-    const slash = base.lastIndexOf("/");
-    const dir = slash < 0 ? "" : base.slice(0, slash);
-    const page = slash < 0 ? base : base.slice(slash + 1);
-    const name = page.split("@")[0];
-    const prefix = dir ? `${dir}/` : "";
-    // 分页候选：@0/@1… 优先（与客户端一致），再退回不带页码的名字与「路径即基名」
-    const candidates: string[] = [];
-    for (let i = 0; i < 6; i += 1) candidates.push(`${prefix}${name}@${i}`);
-    candidates.push(`${prefix}${name}`, base, `${base}/${name}`);
+    const { pages, plain } = atlasCandidates(base);
     const frames: PlacedFrame[] = [];
     let image: HTMLImageElement | null = null;
     const visited = new Set<string>();
-    for (const candidate of candidates) {
-      if (visited.has(candidate)) continue;
+    /** 读一页 plist + 它的 png；这一页不存在 / 解析不出帧返回 false */
+    const readPage = async (candidate: string): Promise<boolean> => {
+      if (visited.has(candidate)) return false;
       visited.add(candidate);
       let xml: string;
       try {
         const response = await fetch(`${GAME_RES_ROOT}/${candidate}.plist`, { cache: "no-cache" });
-        if (!response.ok) continue;
+        if (!response.ok) return false;
         xml = await response.text();
       } catch {
-        continue;
+        return false;
       }
       const parsed = parsePlacedFrames(xml);
-      if (!parsed) continue;
+      if (!parsed) return false;
       // 每页各自一张 png：帧上记着自己的图，多页特效才不会把第 1 页的帧画到第 0 页的图上
       const pageImage = await loadImage(`${GAME_RES_ROOT}/${candidate}.png`);
       for (const frame of parsed) frame.image = pageImage;
       frames.push(...parsed);
       image = image ?? pageImage;
-      // 只有 @n 分页才继续探下一页；探到不带页码的普通图集就到此为止
-      if (!candidate.includes("@")) break;
+      return true;
+    };
+    // 分页族：@0 命中才继续 @1…（缺页即停，普通图集只多一个 404）
+    for (const candidate of pages) {
+      if (!(await readPage(candidate))) break;
+    }
+    // 一页都没命中才退回不带页码的形态（命中族之后不再混入，那是另一个资源）
+    if (!frames.length) {
+      for (const candidate of plain) {
+        if (await readPage(candidate)) break;
+      }
     }
     if (!frames.length || !image) return null;
     frames.sort((a, b) => frameOrder(a.key) - frameOrder(b.key));

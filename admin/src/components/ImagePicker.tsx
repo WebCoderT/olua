@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { GAME_RES_ROOT, GameFrame, GameIcon } from "./GameImage";
+import { FrameAnimation } from "./FrameAnimation";
+import { GAME_RES_ROOT, GameIcon } from "./GameImage";
 import { Modal } from "./Modal";
 import { usePickerStackEntry } from "./pickerStack";
 import { Button, Field, Input, Spinner } from "./ui";
@@ -24,7 +25,7 @@ import { Button, Field, Input, Spinner } from "./ui";
  * 动画模式的「一套」有两种磁盘形态：`equipment/clothes/in/001` 是**文件**（`001.png` + `001.plist`），
  * `equipment/clothes/out/001` 是**目录**（里面再分 `stand` / `run` / 八方向子目录，本体没有单张封面）。
  * 清单里没有目录项，所以目录集由图片路径的各级父目录反推（`indexCatalog`），
- * 判定见 `kindOf`：能出缩略图的（自身是图 / 目录里有同名图集本体）照旧画首帧，
+ * 判定见 `kindOf`：能出缩略图的（自身是图 / 目录里有同名图集本体）**循环播帧动画**（#1664），
  * 纯目录画**文件夹图标** —— 别让「图集目录」长得像「素材缺失」。
  *
  * ## 与 EntityPicker 的分工
@@ -77,13 +78,27 @@ function indexCatalog(images: string[]): CatalogIndex {
 }
 
 /**
+ * 两个值是不是同一套图集（`effect/skill/1102` 与 `effect/skill/1102@0`）
+ *
+ * 库里存量记录存的是带页码的路径（`effect/skill/1002@0`），而动画模式的候选把多页
+ * 归并成基名（`effect/skill/1002`）—— 直接 `===` 会让「当前选中的那套」高亮不上，
+ * 运营以为没选中。
+ */
+function sameAtlas(current: string | undefined, value: string): boolean {
+  if (!current) return false;
+  if (current === value) return true;
+  const strip = (path: string) => path.replace(/^\/+|\/+$/g, "").replace(/@\d+$/, "");
+  return strip(current) === strip(value);
+}
+
+/**
  * 这个值在磁盘上是什么：一张图 / 一个目录 / 清单里根本没有
  *
  * - `files.has(value)`：路径本身就是图（`equipment/clothes/in/001` → `equipment/clothes/in/001.png`）；
  * - `files.has(value/同名)`：目录里放着**同名**图集本体（`title/13009/13009.png`、
  *   `npc/2108/npc_2108.png`）—— 那张就是封面，按「图」处理；
  * - 目录里只有子目录（`equipment/clothes/out/001` 的 `stand` / `run` / 八方向）→ 目录；
- * - 连目录都不是（库里留着已删素材的路径）→ missing，交给 `GameFrame` 显示「无图」。
+ * - 连目录都不是（库里留着已删素材的路径）→ missing，交给 `FrameAnimation` 显示「无图」。
  */
 type PathKind = "file" | "folder" | "missing";
 
@@ -286,7 +301,7 @@ function ImagePickerList({
         ) : (
           <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8">
             {shown.map(({ path, value, name, thumb, files }) => {
-              const active = current === value;
+              const active = sameAtlas(current, value);
               return (
                 <button
                   key={path}
@@ -300,14 +315,16 @@ function ImagePickerList({
                   }`}
                 >
                   {/*
-                    能出缩略图的画图（图集取首帧：它可能就是一张整张拼图，直接 <img> 看不出是什么）；
+                    能出缩略图的**播起来**（#1664：动画资源看首帧判断不了动起来什么样 ——
+                    传送门 / 边框那套早就在播了，选择器里却停在首帧）；
                     纯目录画文件夹 —— 外观那种一套八个方向子目录、本体没有单张封面，
                     以前会显示灰字「无图」，看起来像素材缺了。
+                    `lazy`：一屏最多 240 项，进视口才拉图，不然打开选择器就发几百个请求。
                   */}
                   {!thumb ? (
                     <FolderGlyph size={44} />
                   ) : mode === "atlas" ? (
-                    <GameFrame atlas={value} alt={name} size={44} zoomable={false} />
+                    <FrameAnimation atlas={value} alt={name} size={44} zoomable={false} lazy />
                   ) : (
                     <GameIcon path={value} alt={name} size={44} zoomable={false} />
                   )}
@@ -559,14 +576,15 @@ export function IconField({
       <Field label={label} hint={hint}>
         <div className="flex items-center gap-2">
           {/*
-            预览随模式走：图标看这张图；动画看首帧。有图集本体的（`title/x/x.png`）出首帧，
-            纯目录的（外观那种「按动作 / 方向分子目录」）画文件夹 —— 以前这里显示「无图」，
-            看着像素材丢了。清单还没问到 / 拉不到时按原行为走，不硬改。
+            预览随模式走：图标看这张图；**动画资源循环播**（#1664，与传送门的素材列表同口径）。
+            有图集本体的（`title/x/x.png`）直接播，纯目录的（外观那种「按动作 / 方向分子目录」）
+            画文件夹 —— 以前这里显示「无图」，看着像素材丢了。
+            清单还没问到 / 拉不到时按原行为走，不硬改。
           */}
           {mode === "atlas" && kind === "folder" ? (
             <FolderGlyph size={36} />
           ) : mode === "atlas" ? (
-            <GameFrame atlas={value} alt={label} size={36} zoomable={false} />
+            <FrameAnimation atlas={value} alt={label} size={36} zoomable={false} />
           ) : (
             <GameIcon path={value} alt={label} size={36} zoomable={false} />
           )}
