@@ -28,20 +28,16 @@ node_modules/
 #//////////////////////////
 .idea/
 
-# 客户端素材（体积大、不进版本库；删前必备份）
-# 唯一例外：全局字体 resources/font/global.ttf（#1641）。它的路径写死在
-# `uiImages.defaultFont`，缺了不报错、只会静默退回系统字体 —— 必须随仓库走。
-# 写法讲究：先按「目录内容」排除（resources/*），再放行子目录；
-# 直接用 `resources/` 排除整个目录时，Git 不允许在排除目录内再放行文件。
-client/assets/resources/*
-!client/assets/resources/font/
+# 客户端素材：2026-12-01 起全量纳入版本控制（约 129MB，含 .meta）。
+# .meta 必须一起提交（Cocos UUID）；.DS_Store / ._* 由下方 macOS 规则忽略。
+# 双远端 Gitee 个人版单仓 1GB 硬限：日常按文件增删改没问题，
+# 但避免整包替换素材（旧 blob 会留在历史里），接近上限时见当日工作日志。
 
 # 原生包 wss 根证书：按约定不入库（本机专属），打包脚本会在缺失时告警
 client/assets/configs/native-ca.ts
 client/assets/configs/native-ca.ts.meta
 
 # 通用 NPC 对话 prefab 是代码资产（要在编辑器里可视化改版式），放 ui/prefabs 正常入库；
-# #1348 起不再借 resources 的白名单特例，resources 目录整体忽略
 
 # resources 分发的分卷 zip 产物（make resources-pack 输出；进 GitHub Release，不进仓库）
 resources_dist/

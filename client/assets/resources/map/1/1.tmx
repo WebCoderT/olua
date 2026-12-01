@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="39" height="42" tilewidth="48" tileheight="32" infinite="0" nextlayerid="2" nextobjectid="1">
+ <imagelayer id="1" name="ground" offsetx="0" offsety="0"><image source="1_p00.jpg" width="1872" height="1344"/></imagelayer>
+</map>

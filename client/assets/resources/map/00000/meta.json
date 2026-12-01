@@ -1,0 +1,19 @@
+{
+ "id": "241",
+ "label": "轩辕太庙",
+ "group": "2",
+ "source": "QMTT01-真彩地图-295张/2/轩辕太庙/MJ011.map",
+ "cells": [
+  81,
+  93
+ ],
+ "cellFormat": 12,
+ "pixel": [
+  3888,
+  2976
+ ],
+ "rule": "R(stride=81,Objects31.wil)",
+ "refScore": 0.985,
+ "judge": "ref-png",
+ "pages": 4
+}

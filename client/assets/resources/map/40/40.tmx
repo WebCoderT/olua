@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="138" height="138" tilewidth="48" tileheight="32" infinite="0" nextlayerid="13" nextobjectid="1">
+ <imagelayer id="1" name="ground" offsetx="0" offsety="0"><image source="40_p00.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="2" name="ground_p01" offsetx="2048" offsety="0"><image source="40_p01.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="3" name="ground_p02" offsetx="4096" offsety="0"><image source="40_p02.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="4" name="ground_p03" offsetx="6144" offsety="0"><image source="40_p03.jpg" width="480" height="2048"/></imagelayer>
+ <imagelayer id="5" name="ground_p04" offsetx="0" offsety="2048"><image source="40_p04.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="6" name="ground_p05" offsetx="2048" offsety="2048"><image source="40_p05.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="7" name="ground_p06" offsetx="4096" offsety="2048"><image source="40_p06.jpg" width="2048" height="2048"/></imagelayer>
+ <imagelayer id="8" name="ground_p07" offsetx="6144" offsety="2048"><image source="40_p07.jpg" width="480" height="2048"/></imagelayer>
+ <imagelayer id="9" name="ground_p08" offsetx="0" offsety="4096"><image source="40_p08.jpg" width="2048" height="320"/></imagelayer>
+ <imagelayer id="10" name="ground_p09" offsetx="2048" offsety="4096"><image source="40_p09.jpg" width="2048" height="320"/></imagelayer>
+ <imagelayer id="11" name="ground_p10" offsetx="4096" offsety="4096"><image source="40_p10.jpg" width="2048" height="320"/></imagelayer>
+ <imagelayer id="12" name="ground_p11" offsetx="6144" offsety="4096"><image source="40_p11.jpg" width="480" height="320"/></imagelayer>
+</map>
