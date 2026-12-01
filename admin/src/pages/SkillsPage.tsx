@@ -84,6 +84,14 @@ interface SkillForm {
    */
   effectId: string;
   /**
+   * 目标伴随特效（#1752）：引用一条 `skill_effects` 的 id（"0" = 不播）
+   *
+   * 与 `effectId` 的分工只有「贴谁」：`effectId` 贴施法者，这一条贴**目标** ——
+   * 单体贴被打的那只怪，区域 / 群体贴落点。自身 / 状态技能没有目标，服务端会 400，
+   * 所以表单里按目标类型禁用（别让人选了保存时才被拒）。
+   */
+  targetEffectId: string;
+  /**
    * 按等级的冷却与蓝耗（#1674 / #1684）：下标 + 1 = 技能等级，整份替换
    *
    * 两列排在同一张表里（运营心智是「这个技能每一级什么成本」，不是两张互不相干的曲线）。
@@ -167,6 +175,8 @@ function toForm(item: Skill): SkillForm {
     action: item.action,
     // 动作伴随特效（#1742）：接口把 id 展开成完整对象了，这里只取 id 回填下拉
     effectId: String(item.effect?.id ?? 0),
+    // 目标伴随特效（#1752）：同一套回填，接口已把 id 展开成记录
+    targetEffectId: String(item.targetEffect?.id ?? 0),
     tiers: mergeSkillTiers(item.cooldowns ?? [], item.mpCosts ?? []),
     distance: String(item.distance),
     levelReq: String(item.levelReq),
@@ -222,6 +232,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     statusId: "",
     // 动作伴随特效（#1742）：基础攻击不配，0 = 只播动作
     effectId: "0",
+    // 目标伴随特效（#1752）：同样不配，0 = 不播
+    targetEffectId: "0",
     // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级
     tiers: [{ cooldown: "1", mpCost: "0" }],
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
@@ -251,21 +263,38 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 权威在服务端（`assertSkillConsistency`：40000）。`owner` / `id` 是行身份，不可改。
  */
 /**
- * 动作伴随特效（#1742）
+ * 技能的两条特效（#1742 动作伴随 / #1752 目标伴随）
  *
- * 只有一个下拉：记录本身（资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放）在「技能特效」页维护，
- * 这里只做选择；**不选 = 只播动作**。特效永远在施法者身上播、与技能动作同时开始 ——
- * #1656 的四个槽位（攻击 / 技能 / 目标 / 区域）已合并，不再区分贴谁 / 落点。
+ * 两个下拉，两条记录互不影响：资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放都在「技能特效」页
+ * 维护，这里只做选择。分工只有「贴谁」——
+ * - 动作伴随：在**施法者**身上播，与技能动作同时开始，不选 = 只播动作；
+ * - 目标伴随：在**目标那边**播，单体贴被打的怪、区域 / 群体贴落点，不选 = 不播。
+ *
+ * 目标那一栏在「自身 / 状态技能」与「怪物技能」上禁用：前者没有目标可贴，后者
+ * 的施法广播里根本没有目标与落点（只有怪 + 技能 id），客户端算不出贴哪。服务端
+ * `assertSkillTargetEffect` 也是同样的 400 —— 与其让人保存时才被打回，不如就地
+ * 置灰并说清该用哪一栏。
  */
 function SkillEffectField({
   value,
   onChange,
+  targetValue,
+  onTargetChange,
   disabled = false,
+  targetDisabled = false,
+  targetDisabledHint,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** 目标伴随特效（#1752） */
+  targetValue: string;
+  onTargetChange: (value: string) => void;
   /** 基础攻击技能（#1743）：不配技能特效，整块只读 */
   disabled?: boolean;
+  /** 自身 / 状态技能、怪物技能（#1752）：没有目标可贴，目标那一栏只读 */
+  targetDisabled?: boolean;
+  /** 置灰的具体原因（两类技能的说法不一样，别让人猜） */
+  targetDisabledHint?: string;
 }) {
   const [list, setList] = useState<SkillEffect[]>([]);
   useEffect(() => {
@@ -283,7 +312,19 @@ function SkillEffectField({
   }, []);
 
   // 记录被删 / 列表还没拉到：保留原值，避免保存时被悄悄清空
-  const known = list.some((item) => String(item.id) === value);
+  const known = (candidate: string) => list.some((item) => String(item.id) === candidate);
+  /** 两条共用同一个下拉（选项完全一样，只有值不同） */
+  const options = (current: string) => (
+    <>
+      <option value="0">（不选择）</option>
+      {list.map((item) => (
+        <option key={item.id} value={String(item.id)}>
+          {item.name}（#{item.id}）
+        </option>
+      ))}
+      {current !== "0" && !known(current) ? <option value={current}>#{current}（未在列表中）</option> : null}
+    </>
+  );
   return (
     <div>
       <span className="mb-2 block text-xs font-medium text-ink-4">技能特效</span>
@@ -292,19 +333,30 @@ function SkillEffectField({
           基础攻击技能不配技能特效：保存时一律清空。普通攻击的表现靠施法动作本身。
         </p>
       ) : null}
-      <div className="rounded-xl border border-line bg-surface-0/40 p-4">
+      <div className="space-y-3 rounded-xl border border-line bg-surface-0/40 p-4">
         <Field
           label="动作伴随特效"
           hint="释放动作时在自身表演；资源与挂点在「技能特效」页维护。不选 = 只播动作"
         >
           <Select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-            <option value="0">（不选择，只播动作）</option>
-            {list.map((item) => (
-              <option key={item.id} value={String(item.id)}>
-                {item.name}（#{item.id}）
-              </option>
-            ))}
-            {value !== "0" && !known ? <option value={value}>#{value}（未在列表中）</option> : null}
+            {options(value)}
+          </Select>
+        </Field>
+        <Field
+          label="目标伴随特效"
+          hint={
+            targetDisabled
+              ? (targetDisabledHint ??
+                "这一栏在自身 / 状态技能上用不了：它们没有目标可贴 —— 请改用「动作伴随特效」")
+              : "在目标那边表演：单体贴被打的怪、区域 / 群体贴落点。不选 = 不播"
+          }
+        >
+          <Select
+            value={targetValue}
+            disabled={disabled || targetDisabled}
+            onChange={(event) => onTargetChange(event.target.value)}
+          >
+            {options(targetValue)}
           </Select>
         </Field>
       </div>
@@ -451,6 +503,16 @@ function SkillEditDialog({
    */
   const isStatusSkill = form.category === "2";
 
+  /**
+   * 「这个技能没有目标可贴」（#1752）
+   *
+   * 目标伴随特效只贴目标：单体贴被打的怪、区域 / 群体贴落点。目标类型 = 自身（3）
+   * 两者都没有，状态技能（分类 2）在配置约束下也必然是自身 —— 这两种情况下
+   * 服务端的 `assertSkillTargetEffect` 会 400。表单先把它禁用并压成 0，
+   * 别让人选了到保存才被打回。
+   */
+  const selfTargeted = form.targetType === "3" || isStatusSkill;
+
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("技能名不能为空");
@@ -563,6 +625,9 @@ function SkillEditDialog({
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；记录不存在由服务端 400 拦。
       // 旧版单特效（#1680）已整体下线，这里不再带 effect / effectOnSelf / 挂点三项
       effectId: Number(form.effectId) || 0,
+      // 目标伴随特效（#1752）：0 = 不播。自身 / 状态技能、以及怪物技能提交非 0 会被服务端
+      // 400，所以下面那个字段在这些情况下是禁用的，值也一并压成 0（禁用不禁提交 = 残留旧值照样发）
+      targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId) || 0,
       cooldowns: tierRows.map((row) => Number(row.cooldown)),
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       distance: Number(form.distance),
@@ -727,7 +792,19 @@ function SkillEditDialog({
           </Select>
         </Field>
       </div>
-      <SkillEffectField value={form.effectId} onChange={(value) => set("effectId", value)} disabled={locked} />
+      <SkillEffectField
+        value={form.effectId}
+        onChange={(value) => set("effectId", value)}
+        targetValue={form.targetEffectId}
+        onTargetChange={(value) => set("targetEffectId", value)}
+        disabled={locked}
+        targetDisabled={selfTargeted || form.owner !== "role"}
+        targetDisabledHint={
+          form.owner !== "role"
+            ? "怪物技能的施法广播里只有「怪 + 技能 id」，没有目标与落点的位置 —— 客户端算不出贴哪。请改用「动作伴随特效」"
+            : undefined
+        }
+      />
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
@@ -1051,6 +1128,8 @@ function emptyCreateForm() {
     action: "attack",
     // 新行默认不播特效（#1742）；状态特效在状态页配（#1670），旧版单特效已下线（#1680）
     effectId: "0",
+    // 目标伴随特效（#1752）：默认不播。自身 / 状态技能配非 0 会被服务端 400 拒掉
+    targetEffectId: "0",
     cooldown: "8",
     distance: "80",
     castLockMs: "800",
@@ -1114,6 +1193,7 @@ function SkillCreateDialog({
       castLockMs: "0",
       statusId: "",
       effectId: "0",
+      targetEffectId: "0",
     });
   };
 
@@ -1153,6 +1233,8 @@ function SkillCreateDialog({
   }
   if (!form.label.trim()) problems.push("技能名不能为空");
   const stateful = form.category === "2";
+  /** 自身 / 状态技能没有目标可贴（#1752）：目标伴随特效那一栏禁用并压成 0 */
+  const selfTargeted = form.targetType === "3" || stateful;
   if (stateful && !form.statusId) problems.push("状态型技能必须指定要挂载的状态");
   // 行为联动校验（#1166）：与服务端 assertSkillConsistency 同口径
   if (form.behavior === "status" && form.category !== "2") problems.push("行为是「自身状态」的技能，分类必须是状态");
@@ -1197,6 +1279,8 @@ function SkillCreateDialog({
       canAuto: form.isBasicAttack ? true : undefined,
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
       effectId: form.isBasicAttack ? 0 : Number(form.effectId),
+      // 目标伴随特效（#1752）：基础攻击不配、自身 / 状态技能没有目标可贴 —— 都压成 0
+      targetEffectId: form.isBasicAttack || selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
@@ -1355,7 +1439,15 @@ function SkillCreateDialog({
         <SkillEffectField
           value={form.effectId}
           onChange={(value) => set("effectId", value)}
+          targetValue={form.targetEffectId}
+          onTargetChange={(value) => set("targetEffectId", value)}
           disabled={form.isBasicAttack}
+          targetDisabled={selfTargeted || form.owner !== "role"}
+          targetDisabledHint={
+            form.owner !== "role"
+              ? "怪物技能的施法广播里只有「怪 + 技能 id」，没有目标与落点的位置 —— 客户端算不出贴哪。请改用「动作伴随特效」"
+              : undefined
+          }
         />
       </div>
       <ProblemList problems={problems} tone="warn" />

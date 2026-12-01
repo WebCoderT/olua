@@ -66,6 +66,21 @@ function interfaceBody(source: string, name: string): string {
   return source.slice(start, end);
 }
 
+/**
+ * 切一个**顶格 function**的声明体（到下一个顶格 `function ` 为止）
+ *
+ * `methodBody` 认的是 `\n  }` 收尾（类内方法），顶格的函数组件收尾是 `}` 顶格，
+ * 用它切会切在第一个 2 空格缩进的块上 —— 对带解构参数的组件（`function X({ a, b }: {...})`）
+ * 尤其容易切碎，切出来的片段少一半还照样能跑出一条「看起来通过」的假断言。
+ */
+function topLevelFunction(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `找不到 ${marker}`);
+  const rest = source.slice(start + marker.length);
+  const next = rest.search(/\n(?:export )?function /);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
 //#region 一、状态技能：系数表隐藏 + 保存时清空
 
 const skillsPage = read("admin/src/pages/SkillsPage.tsx");
@@ -350,6 +365,49 @@ check(
 check(
   /isBasicAttack: form\.isBasicAttack,/.test(submitBody),
   "提交时带上标记（否则勾了保存下去还是 0）",
+);
+
+//#endregion
+
+//#region 七、目标伴随特效：第二条槽位（#1752）
+
+// 这一段的判据都是「配了会不会静默失效」：特效配错不报错、只是不播，只能靠静态钉住。
+// 两栏的字段名必须一路对上（表单 → 提交 → DTO → 客户端 SkillConfig），少一环就是静默丢弃。
+const targetEffectField = topLevelFunction(skillsPage, "function SkillEffectField(");
+check(!!targetEffectField, "SkillEffectField 仍在（两栏共用同一个组件）");
+check(
+  (targetEffectField.match(/<Select\b/g) || []).length === 2,
+  "两条下拉：动作伴随 + 目标伴随（不是把旧槽位删了了事）",
+);
+check(
+  /targetValue: string/.test(targetEffectField) && /onTargetChange/.test(targetEffectField),
+  "目标那栏有独立的值与 setter（两栏互不影响，可以只配一条）",
+);
+check(
+  /disabled=\{disabled \|\| targetDisabled\}/.test(targetEffectField),
+  "目标那栏的禁用以 targetDisabled 为准（基础攻击 / 自身 / 怪物三类都要能锁）",
+);
+
+// 提交口径：禁用不等于不提交 —— 禁用的控件里残留的旧值照样会发出去，所以必须压 0
+const editSubmit = methodBody(skillsPage, "const submit = async");
+check(
+  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? 0 :/.test(editSubmit),
+  "编辑提交：自身 / 怪物技能一律压 0（禁用不禁提交 = 残留旧值照样发）",
+);
+check(
+  /targetEffectId: form\.isBasicAttack \|\| selfTargeted \|\| form\.owner !== "role" \? 0 :/.test(skillsPage),
+  "新建提交：基础攻击同样压 0（与归一同一口径）",
+);
+check(
+  (skillsPage.match(/targetDisabled=\{selfTargeted \|\| form\.owner !== "role"\}/g) || []).length === 2,
+  "两处调用都把「怪物技能」算进禁用条件（服务端 400 不该等到保存才发现）",
+);
+
+// 归属 / 目标类型变了要能看见即时反馈，否则运营改完目标类型还以为目标那栏配着
+check(
+  /const selfTargeted = form\.targetType === "3" \|\| isStatusSkill;/.test(skillsPage) &&
+    /const selfTargeted = form\.targetType === "3" \|\| stateful;/.test(skillsPage),
+  "编辑与新建都按「目标类型 3 或状态技能」派生禁用条件（两处口径一致）",
 );
 
 //#endregion

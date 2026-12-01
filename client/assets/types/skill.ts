@@ -90,6 +90,14 @@ export interface SkillContext {
   config: SkillConfig;
   /** 怪物容器能力 */
   monsters: SkillMonsterProvider;
+  /**
+   * 本次释放的落点（#1752，世界坐标）
+   *
+   * 由 `skillAttack` 的区域 / 群体分支写回，消费方只有两个：上报服务端（`cast.x/y`）
+   * 和播「目标伴随特效」—— 落点必须**只算一次**，否则特效演在 A、伤害打在 B。
+   * 单体 / 自身 / 突进不写它（没有「一块地」的概念）。
+   */
+  groundPoint?: Vec3;
 }
 
 /** 技能触发输入（由 RoleDisplay 组装，config/level 由 SkillManager 补全） */
@@ -200,6 +208,14 @@ export interface SkillConfig {
    * #1656 的四个槽位也在 #1742 合并成这一个字段 —— 状态技能的持续特效走 `statuses.effect`。
    */
   effect?: SkillEffectConfig;
+  /**
+   * 目标伴随特效（#1752）：释放后在**目标那边**播的那一条记录。
+   *
+   * 与 `effect` 的分工只有「贴谁」—— `effect` 只贴施法者，这一条只贴目标：
+   * 单体贴被打的那只怪，区域 / 群体贴落点（`SkillContext.groundPoint`）。
+   * 服务端保证自身技能（targetType = 3）配不上这一栏，所以这里不用再判。
+   */
+  targetEffect?: SkillEffectConfig;
   /**
    * 释放成功后给**自己**挂的状态 id（#367：替代原来手写在 configs/status 的 skillStatusMap）
    * 状态型技能必填；普通伤害技能留空

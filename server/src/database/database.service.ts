@@ -1363,8 +1363,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 动作锁 / 冷却 / 蓝耗 /
         -- 系数档数 / 挂载状态 / 特效 / 特殊效果全部由服务端归一（见 game-config.service
         -- 的 normalizeBasicAttack），客户端不出升级按钮、也不允许放快捷键。
+        is_basic_attack     INTEGER NOT NULL DEFAULT 0,
+        -- 目标伴随特效（#1752）：释放后在**目标那边**播的那一条 skill_effects，0 = 不播。
+        -- 与 effect_id 的分工是「贴谁」：effect_id 只贴施法者（动作伴随），这一列只贴目标。
+        -- 单体（target_type = 1）贴被打的那只怪；区域 / 群体（0 / 2）贴落点。
+        -- 自身（3）没有目标 —— 配了会被校验拒掉，而不是配了不生效（静默失效最坏）。
         -- 放在最后与 ALTER 补列顺序对齐
-        is_basic_attack     INTEGER NOT NULL DEFAULT 0
+        target_effect_id    INTEGER NOT NULL DEFAULT 0
       );
 
       -- 状态（#367 / #1713）：同样 owner 区分角色 / 怪物；原先的 combat 数值修正整块下线
@@ -1906,6 +1911,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "mp_costs", "TEXT NOT NULL DEFAULT '[]'");
     // 基础攻击技能标记（#1743）：存量行补 0 = 都不是基础攻击，行为与改动前一致
     this.ensureColumn("skills", "is_basic_attack", "INTEGER NOT NULL DEFAULT 0");
+    // 目标伴随特效（#1752）：0 = 不播。存量行补 0 后行为与改动前完全一致
+    // （只有动作伴随特效那一条，不额外多播一条贴在目标身上的）
+    this.ensureColumn("skills", "target_effect_id", "INTEGER NOT NULL DEFAULT 0");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线

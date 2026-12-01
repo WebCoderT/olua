@@ -475,6 +475,163 @@ async function startApp() {
 
     //#endregion
 
+    //#region 一·六、目标伴随特效（#1752）
+
+    group("一·六、目标伴随特效：单体贴目标、区域贴落点，自身与怪物技能配不上");
+
+    // 两条记录分开放：拒删那一段要验「点名的是哪一栏」，同一条被两栏引用时最容易含糊
+    const actionEffect = await api("POST", "admin/skill-effects", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { name: "动作伴随探针", resource: "effect/skill/1201" },
+    });
+    const targetEffectRecord = await api("POST", "admin/skill-effects", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { name: "目标伴随探针", resource: "effect/skill/1202" },
+    });
+    check(
+      actionEffect.code === 0 && targetEffectRecord.code === 0,
+      "准备：建两条特效记录（动作 / 目标各一条）",
+      `${actionEffect.status}/${actionEffect.message} · ${targetEffectRecord.status}/${targetEffectRecord.message}`,
+    );
+    const actionEffectId = actionEffect.data && actionEffect.data.id;
+    const targetEffectId = targetEffectRecord.data && targetEffectRecord.data.id;
+
+    // 角色单体技能：两栏同配 —— 这一行是「贴施法者 + 贴目标」都在的样子
+    const targetSkillCreated = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "1020",
+        owner: "role",
+        label: "目标伴随探针",
+        occupation: "1",
+        category: "0",
+        targetType: "1",
+        behavior: "attack",
+        levelReq: 1,
+        effectId: actionEffectId,
+        targetEffectId,
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1.1 }],
+      },
+    });
+    check(targetSkillCreated.code === 0, "角色单体技能能带目标伴随特效建出来", `${targetSkillCreated.status}/${targetSkillCreated.message}`);
+    const targetSkill = targetSkillCreated.data || {};
+    check(
+      !!targetSkill.targetEffect && targetSkill.targetEffect.id === targetEffectId,
+      "回执把 targetEffectId 展开成完整记录（客户端读快照要用）",
+      JSON.stringify(targetSkill.targetEffect),
+    );
+    check(
+      !!targetSkill.effect && targetSkill.effect.id === actionEffectId,
+      "动作伴随那条不受影响（两栏各自独立，不是二选一）",
+      JSON.stringify(targetSkill.effect),
+    );
+
+    // 快照是客户端唯一的输入：这里没有就等于「管理端配好、游戏里不播」
+    const targetSnapshot = await snapshot();
+    const snapshotTargetSkill = ((targetSnapshot.data && targetSnapshot.data.skills) || []).find((row) => row.id === "1020");
+    check(
+      !!snapshotTargetSkill && !!snapshotTargetSkill.targetEffect && snapshotTargetSkill.targetEffect.id === targetEffectId,
+      "配置快照的 skills 段里带 targetEffect（客户端特效播放只认这一条）",
+      JSON.stringify(snapshotTargetSkill && snapshotTargetSkill.targetEffect),
+    );
+
+    // 只改这一栏：不传别的字段也要生效（历史行「倍率空」不该挡住换一个特效）
+    const clearedTargetEffect = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId: 0 } });
+    check(
+      clearedTargetEffect.code === 0 && !!clearedTargetEffect.data && clearedTargetEffect.data.targetEffect === null,
+      "targetEffectId 传 0 = 取消（回执里是 null，不是「不改」）",
+      `${clearedTargetEffect.status}/${clearedTargetEffect.message}`,
+    );
+    const restoredTargetEffect = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId } });
+    check(
+      restoredTargetEffect.code === 0 && !!restoredTargetEffect.data && !!restoredTargetEffect.data.targetEffect,
+      "只改这一栏也能配回去（单独那条校验没把整条一致性带上）",
+      `${restoredTargetEffect.status}/${restoredTargetEffect.message}`,
+    );
+
+    // 引用不存在的记录：与动作伴随同一道存在性校验
+    const ghostEffect = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId: 999999 } });
+    check(ghostEffect.code !== 0, "引用不存在的特效记录 → 400（不是静默存下再播放时找不到）", `${ghostEffect.status}/${ghostEffect.code}`);
+
+    // 自身技能（目标类型 3）：没有「目标」可贴 —— 配了必须被打回，而不是配了不播
+    const selfSkill = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "1021",
+        owner: "role",
+        label: "自身技能探针",
+        occupation: "1",
+        category: "0",
+        targetType: "3",
+        behavior: "attack",
+        levelReq: 1,
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }],
+      },
+    });
+    check(selfSkill.code === 0, "准备：自身技能 1021 建出来", `${selfSkill.status}/${selfSkill.message}`);
+    const selfTargetEffect = await api("PATCH", "admin/skills/1021", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId } });
+    check(selfTargetEffect.code !== 0, "自身技能配目标伴随特效 → 拒绝", `${selfTargetEffect.status}/${selfTargetEffect.code}`);
+    check(selfTargetEffect.message.includes("自身技能"), "文案点名「自身技能」（说清是哪一类配不上）", selfTargetEffect.message);
+    check(selfTargetEffect.message.includes("动作伴随特效"), "文案给出出路：改用动作伴随特效", selfTargetEffect.message);
+
+    // 怪物技能：施法广播里只有「怪 + 技能 id」，客户端算不出贴谁 —— 同样不许配
+    const monsterTargetProbe = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { id: "9510", label: "怪物目标特效探针", category: "0", targetType: "1", behavior: "attack", damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }] },
+    });
+    check(monsterTargetProbe.code === 0, "准备：怪物技能 9510 建出来", `${monsterTargetProbe.status}/${monsterTargetProbe.message}`);
+    const monsterTargetEffect = await api("PATCH", "admin/skills/9510", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId } });
+    check(monsterTargetEffect.code !== 0, "怪物技能配目标伴随特效 → 拒绝", `${monsterTargetEffect.status}/${monsterTargetEffect.code}`);
+    check(
+      monsterTargetEffect.message.includes("怪物技能") && monsterTargetEffect.message.includes("动作伴随特效"),
+      "文案点名「怪物技能」并指向动作伴随特效",
+      monsterTargetEffect.message,
+    );
+
+    // 基础攻击（#1743）会整份归一，**两栏特效一起清**（否则「普攻身上挂着一条目标特效」）。
+    // 这一段排在拒删之前：归一之后 1020 就不再引用任何记录了，拒绝那条断言会失去前提
+    const basicWithTarget = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: true } });
+    check(
+      basicWithTarget.code === 0 && !!basicWithTarget.data && basicWithTarget.data.targetEffect === null,
+      "勾上基础攻击标记后目标伴随特效被归一清空（与动作伴随同一口径）",
+      JSON.stringify(basicWithTarget.data && basicWithTarget.data.targetEffect),
+    );
+    check(
+      !!basicWithTarget.data && basicWithTarget.data.effect === null,
+      "动作伴随那栏也一起被清（归一归一整份，不是只清新列）",
+      JSON.stringify(basicWithTarget.data && basicWithTarget.data.effect),
+    );
+    const basicUnmarkTarget = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: false } });
+    check(basicUnmarkTarget.code === 0, "取消标记（归一只对基础攻击生效）", basicUnmarkTarget.message);
+    // 归一清空后要能配回来，才说明「清空」不是「这一栏从此锁死」
+    const rearmTarget = await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId } });
+    check(rearmTarget.code === 0 && !!rearmTarget.data && !!rearmTarget.data.targetEffect, "取消标记后能配回来", rearmTarget.message);
+    // 动作那栏同样配回来：下面拒删那段要验「两栏说法不一样」
+    await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { effectId: actionEffectId } });
+
+    // 拒删：两栏各引用一条，点名必须说清是哪一栏
+    const targetInUse = await api("DELETE", `admin/skill-effects/${targetEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    check(targetInUse.status === 409 && targetInUse.code === 50155, "目标伴随特效被引用 → 409 / 50155", `${targetInUse.status}/${targetInUse.code}`);
+    check(targetInUse.message.includes("1020") && targetInUse.message.includes("目标伴随"), "消息点名技能 1020（目标伴随）", targetInUse.message);
+    const actionInUse = await api("DELETE", `admin/skill-effects/${actionEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    check(actionInUse.status === 409 && actionInUse.message.includes("动作伴随"), "消息点名技能 1020（动作伴随）—— 两栏说法不一样", actionInUse.message);
+
+    // 解绑后能删：证明 409 判的是真引用，不是「有人用过就永久锁死」
+    await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId: 0 } });
+    const targetRemoved = await api("DELETE", `admin/skill-effects/${targetEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    check(targetRemoved.code === 0 && !!targetRemoved.data && targetRemoved.data.deleted === true, "取消引用后能删", `${targetRemoved.status}/${targetRemoved.message}`);
+
+    await api("DELETE", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE });
+    await api("DELETE", "admin/skills/1021", { token: adminToken, zoneId: ADMIN_ZONE });
+    await api("DELETE", "admin/skills/9510", { token: adminToken, zoneId: ADMIN_ZONE });
+
+    //#endregion
+
     //#region 二、技能 id 段位：归属与段位必须一致
 
     group("二、技能 id 段位：归属与段位必须一致");

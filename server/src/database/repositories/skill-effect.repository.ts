@@ -118,12 +118,21 @@ export class SkillEffectRepository {
   }
 
   /** 引用此特效的技能（拒删时列给运营看，免得他们去猜「谁在用它」） */
-  referencingSkills(id: number): Array<{ id: string; label: string }> {
-    return this.db.all<{ id: string; label: string }>(
-      `SELECT id, label FROM skills
-        WHERE effect_id = ?
+  /**
+   * 引用此特效的技能（#1742 动作伴随 / #1752 目标伴随）
+   *
+   * 一列一行地返回：同一个技能两栏都引用同一条记录时会出现两行（`slot` 不同）——
+   * 那不是重复，是该删两次引用。拒删文案要能指出是哪一栏，所以 `slot` 跟着回来，
+   * 让调用方拼「（动作伴随）」这种后缀；只给 id 的话运营得自己猜。
+   */
+  referencingSkills(id: number): Array<{ id: string; label: string; slot: string }> {
+    return this.db.all<{ id: string; label: string; slot: string }>(
+      `SELECT id, label,
+              CASE WHEN effect_id = ? THEN 'effect' ELSE 'target' END AS slot
+         FROM skills
+        WHERE effect_id = ? OR target_effect_id = ?
         ORDER BY id ASC`,
-      [id],
+      [id, id, id],
     );
   }
 
