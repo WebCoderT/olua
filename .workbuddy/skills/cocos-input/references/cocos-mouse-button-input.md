@@ -462,8 +462,9 @@ private checkClickTarget(event: EventMouse) {
 - **事件**：`Node.EventType.MOUSE_ENTER / MOUSE_LEAVE`，DOM 式 enter/leave 语义（移入子节点不触发父 LEAVE），且不受"鼠标→touch 成对模拟"影响，PC 专属、手机整体不绑即可。
 - **创建/销毁用图标侧事件对**：MOUSE_ENTER 里创建弹窗，MOUSE_LEAVE **和** NODE_DESTROYED（`once`）都调 hide——背包/图标条是重建式刷新，图标被销毁时不会触发 MOUSE_LEAVE，只绑 LEAVE 弹窗会永久残留（物品详情弹窗当年就踩过）。
 - **动态行（剩余时间/冷却）**：悬停期间每帧刷新，别在 MOUSE_MOVE 里做；项目做法 = 静态管理器持 `remainingProvider` + 组合根 update 调 `tick()`，状态到期（归零）整体收起、技能冷却结束改文案「就绪」不收。
-- **定位别走 worldToScreen**：`camera.worldToScreen` 出来的是画布物理像素，与设计分辨率换算在 NO_BORDER 下必有偏差。UI 层容器与主相机对齐且无缩放时，**弹窗坐标 = 锚点世界坐标 − UILayer 世界坐标**（逐分量相减即屏幕中心系坐标），再用可见尺寸夹边：优先图标上方（anchorY=0 向上生长）→ 放不下摆下方（anchorY=1）→ 都放不下贴屏幕上沿。
-- **高度自适应的时序坑**：纵向 Layout `ResizeMode.CONTAINER` 的容器高度要到下一帧才撑开，首帧摆放用**内容估算高度**（padding + 标题行 + 行数×行高 + 描述估算行数），别指望 `contentSize` 立即可用。
+- **定位别走 worldToScreen**：`camera.worldToScreen` 出来的是画布物理像素，与设计分辨率换算在 NO_BORDER 下必有偏差。UI 层容器与主相机对齐且无缩放时，**弹窗坐标 = 锚点世界坐标 − UILayer 世界坐标**（逐分量相减即屏幕中心系坐标），再用可见尺寸夹边：优先图标上方 → 放不下摆下方 → 都放不下贴屏幕上沿。
+- **锚点恒为 0.5/0.5，别拿 anchorY 当「往上长 / 往下长」的开关**（#1746 踩过）：底板 `VectorPlate` 永远以节点原点为中心画（`left = -w/2`），而纵向 `Layout` 的排版框是**按锚点**算的（引擎 `_doLayoutVertically`：`u = (verticalDirection - anchorY) * height`）—— 摆下方时把锚点改成 `(0.5, 1)`，底板不动、排版框整体下移半个高度，表现是**文字比面板低 50%**，且不报任何错。改成固定锚点 + 位置里补 `± 高度/2`（面板边缘贴图标边缘）即可，与物品详情的 `placeGoodDetailDialog` 同一套口径。
+- **高度自适应的时序坑**：纵向 Layout `ResizeMode.CONTAINER` 的容器高度要到下一帧才撑开，首帧摆放用**内容估算高度**（padding + 标题行 + 行数×行高 + 描述估算行数），别指望 `contentSize` 立即可用；随后监听根的 `Node.EventType.SIZE_CHANGED` 按真实高度**复摆一次**（描述是 `RESIZE_HEIGHT`，换行后更高）。
 - **弹窗标记 markClickThrough**：详情是被动浮层，不参与 UI 命中判定，不挡世界点击。
 - **循环依赖**：GameUiHelper（helpers）不要 import HoverTipManager（core）来绑事件——在**调用方组件**（StatusIconBar/ShortcutKeySlot/SkillListDialog）里绑，GameUiHelper 只出样式零件。
 - 参考实现：olua `ui/core/HoverTipManager` + `ui/components/dialogs/HoverTipDialog` + `configs/layout/dialogs.hoverTipLayout`；更早的 `createGoodDetailDialog`（GameUiHelper）是同一模式的简化版。
