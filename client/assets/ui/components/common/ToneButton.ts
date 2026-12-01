@@ -47,9 +47,13 @@ export default class ToneButton extends Component {
   /** 字号 */
   @property
   public fontSize: number = T.fontSize.f14;
-  /** 文字子件（prefab 里引用；文案由调用方 setText 运行时写） */
-  @property({ type: Label })
-  public label: Label | null = null;
+  /** 文字子件（`TextLabel.prefab` 实例根节点，Label 见下方 getter） */
+  @property({ type: Node })
+  public labelNode: Node | null = null;
+  /** 文字子件的 Label（#1676：文字统一走 `TextLabel` 实例，引用按节点给、Label 现取） */
+  public get label(): Label | null {
+    return this.labelNode?.getComponent(Label) ?? null;
+  }
 
   /** 上次重画时的尺寸（未变化不重画） */
   private lastWidth = 0;

@@ -66,8 +66,12 @@ export default class MapPreviewBody extends Component {
   @property({ type: Node })
   public markerLayer: Node | null = null;
   /** 底部操作提示（文案由弹窗按 configs 写入） */
-  @property({ type: Label })
-  public hintLabel: Label | null = null;
+  @property({ type: Node })
+  public hintLabelNode: Node | null = null;
+  /** `hintLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hintLabel(): Label | null {
+    return this.hintLabelNode?.getComponent(Label) ?? null;
+  }
 
   //#region 几何（prefab 为准；缺省值 = configs，改造期旧读数零行为变化）
 

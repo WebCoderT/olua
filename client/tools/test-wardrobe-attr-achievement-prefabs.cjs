@@ -17,6 +17,7 @@
  *
  * 用法：node client/tools/test-wardrobe-attr-achievement-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
@@ -80,7 +81,7 @@ const contractOf = (source, name) => {
 };
 /** prefab 的解析助手 */
 const loadPrefab = (name) => {
-  const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+  const objs = flattenText(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
@@ -252,6 +253,8 @@ try {
     // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -266,6 +269,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -340,7 +346,7 @@ try {
   const BODY_REFS = [
     "editorPreview", "center", "tabAll", "tabOwned", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
-    "showlineText", "wearButton", "effectiveButton",
+    "showlineTextNode", "wearButton", "effectiveButton",
   ];
 
   for (const kind of WARDROBE_KINDS) {
@@ -364,7 +370,8 @@ try {
       );
       check(`${field} 尺寸 = layout.tabs.size`, sizeOf(tab)?.width === tabWidth && sizeOf(tab)?.height === tabHeight, `${sizeOf(tab)?.width}×${sizeOf(tab)?.height}`);
       const item = compOf(tab, TYPES.tabItem);
-      check(`${field} 的 TabItem.label 已绑`, !!item?.label && objs[item.label.__id__].__type__ === "cc.Label");
+      const tabLabel = item?.labelNode && objs[item.labelNode.__id__];
+      check(`${field} 的 TabItem.labelNode 已绑（TextLabel 实例，带 Label）`, !!tabLabel && tabLabel.__type__ === "cc.Node" && !!compOf(tabLabel, "cc.Label"));
     }
 
     // ② 中栏容器 = growthCenter
@@ -410,7 +417,8 @@ try {
       check(`${field} 是 ToneButton`, !!tone);
       check(`${field} 档位 = primary（与旧 createToneButton 实参一致）`, tone?.tone === "primary", `${tone?.tone}`);
       check(`${field} 几何 = wardrobeActions`, button?._lpos.x === x && button?._lpos.y === y && sizeOf(button)?.width === w && sizeOf(button)?.height === h, `(${button?._lpos.x},${button?._lpos.y}) ${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
-      check(`${field}.label 已绑 Label`, !!tone?.label && objs[tone.label.__id__].__type__ === "cc.Label");
+      const toneLabel = tone?.labelNode && objs[tone.labelNode.__id__];
+      check(`${field}.labelNode 已绑（TextLabel 实例，带 Label）`, !!toneLabel && toneLabel.__type__ === "cc.Node" && !!compOf(toneLabel, "cc.Label"));
     }
 
     // ⑥ 提示行 = growthShowline
@@ -447,7 +455,7 @@ try {
       for (const f of ["wearButton", "effectiveButton"]) {
         check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
       }
-      check("Body.showlineText 指向 Label", objs[bodyComp.showlineText.__id__].__type__ === "cc.Label");
+      check("Body.showlineTextNode 指向文字节点（节点 + Label）", objs[bodyComp.showlineTextNode.__id__]?.__type__ === "cc.Node" && !!compOf(objs[bodyComp.showlineTextNode.__id__], "cc.Label"));
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);
       check("Body.content 是 Body.scroll 的子节点", objs[bodyComp.content.__id__]?._parent?.__id__ === objs.indexOf(objs[bodyComp.scroll.__id__]));
     }
@@ -523,7 +531,7 @@ try {
       // 预览里画了两段示意（总览 10 行 + 四维 4 行）
       check("editor_preview 里有总览行示意", !!byName("preview_overview_0_dot") && !!byName("preview_overview_9_value"));
       check("editor_preview 里有四维行示意", !!byName("preview_attr_row_0") && !!byName("preview_attr_row_3"));
-      check("Body 三个写入口都在", !!bodyComp?.pointsValue && !!bodyComp?.overviewTitle && !!bodyComp?.allocTitle);
+      check("Body 三个写入口都在", !!bodyComp?.pointsValueNode && !!bodyComp?.overviewTitleNode && !!bodyComp?.allocTitleNode);
     }
     // 成就窗的专属几何
     if (kind.key === "achievement") {
@@ -540,7 +548,7 @@ try {
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
       check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
       // 页脚自 #1673 起整体退役：preview 里也不再 mock 页脚（由 checkStructure 的 Foot* 反向断言统一挡）
-      check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summary && bodyComp?.scroll && bodyComp?.content));
+      check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summaryNode && bodyComp?.scroll && bodyComp?.content));
     }
   }
 

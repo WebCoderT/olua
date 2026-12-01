@@ -36,14 +36,22 @@ export default class WardrobeFrame extends Component {
   @property({ type: Node })
   public headDrag: Node | null = null;
   /** 左上角眉题（`TITLE · WARDROBE` 这类；文案为空整块隐藏） */
-  @property({ type: Label })
-  public eyebrowLabel: Label | null = null;
+  @property({ type: Node })
+  public eyebrowLabelNode: Node | null = null;
+  /** `eyebrowLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get eyebrowLabel(): Label | null {
+    return this.eyebrowLabelNode?.getComponent(Label) ?? null;
+  }
   /** 右上角关闭键（点击销毁弹窗） */
   @property({ type: Node })
   public closeButtonNode: Node | null = null;
   /** 居中标题 */
-  @property({ type: Label })
-  public titleLabel: Label | null = null;
+  @property({ type: Node })
+  public titleLabelNode: Node | null = null;
+  /** `titleLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get titleLabel(): Label | null {
+    return this.titleLabelNode?.getComponent(Label) ?? null;
+  }
   /** 标题下的短金线（FillRect） */
   @property({ type: Node })
   public titleRule: Node | null = null;

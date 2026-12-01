@@ -57,7 +57,7 @@ function buildZone() {
   const panel = b.vectorPlate("zone_select_panel", root, { w: W, h: H });
 
   const eyebrow = eyebrowAt(W, H);
-  b.label("zone_select_panel_eyebrow", panel, {
+  b.text("zone_select_panel_eyebrow", panel, {
     x: eyebrow.x,
     y: eyebrow.y,
     w: EYEBROW.width,
@@ -67,7 +67,7 @@ function buildZone() {
     color: TOKENS.gold[2],
     hAlign: 0,
   });
-  const title = b.label("zone_select_title", panel, {
+  const title = b.text("zone_select_title", panel, {
     x: 0,
     y: 220,
     w: 480,
@@ -76,7 +76,7 @@ function buildZone() {
     fontSize: 18,
     color: TOKENS.ember[4],
   });
-  const hint = b.label("zone_select_hint", panel, {
+  const hint = b.text("zone_select_hint", panel, {
     x: 0,
     y: 188,
     w: 500,
@@ -112,7 +112,7 @@ function buildZone() {
     border: TOKENS.surface[3],
     radius: 6,
   });
-  const rowName = b.label("zone_select_row_name", row, {
+  const rowName = b.text("zone_select_row_name", row, {
     x: -178,
     y: 0,
     w: 200,
@@ -121,7 +121,7 @@ function buildZone() {
     fontSize: 16,
     color: TOKENS.text[1],
   });
-  const rowMeta = b.label("zone_select_row_meta", row, {
+  const rowMeta = b.text("zone_select_row_meta", row, {
     x: -18,
     y: 0,
     w: 220,
@@ -140,7 +140,7 @@ function buildZone() {
     border: TOKENS.line[3],
     radius: TAG.height / 2,
   });
-  const tagLabel = b.label("zone_select_tag_label", tag, {
+  const tagLabel = b.text("zone_select_tag_label", tag, {
     x: 0,
     y: 0,
     w: TAG.width,
@@ -161,8 +161,8 @@ function buildZone() {
   });
 
   b.custom(BODY.zone, root, {
-    title: { __id__: b.compIdOf(title, "cc.Label") },
-    hint: { __id__: b.compIdOf(hint, "cc.Label") },
+    titleNode: { __id__: title },
+    hintNode: { __id__: hint },
     list: { __id__: list },
     content: { __id__: content },
     rowTemplate: { __id__: row },
@@ -183,7 +183,7 @@ function buildChannel() {
   const panel = b.vectorPlate("channel_select_panel", root, { w: W, h: H });
 
   const eyebrow = eyebrowAt(W, H);
-  b.label("channel_select_panel_eyebrow", panel, {
+  b.text("channel_select_panel_eyebrow", panel, {
     x: eyebrow.x,
     y: eyebrow.y,
     w: EYEBROW.width,
@@ -193,7 +193,7 @@ function buildChannel() {
     color: TOKENS.gold[2],
     hAlign: 0,
   });
-  const title = b.label("channel_select_title", panel, {
+  const title = b.text("channel_select_title", panel, {
     x: 0,
     y: 170,
     w: 360,
@@ -202,7 +202,7 @@ function buildChannel() {
     fontSize: 18,
     color: TOKENS.ember[4],
   });
-  const hint = b.label("channel_select_hint", panel, {
+  const hint = b.text("channel_select_hint", panel, {
     x: 0,
     y: 142,
     w: 380,
@@ -238,7 +238,7 @@ function buildChannel() {
     border: TOKENS.surface[3],
     radius: 6,
   });
-  const rowName = b.label("channel_select_row_name", row, {
+  const rowName = b.text("channel_select_row_name", row, {
     x: -120,
     y: 0,
     w: 180,
@@ -257,7 +257,7 @@ function buildChannel() {
     border: TOKENS.line[3],
     radius: TAG.height / 2,
   });
-  const tagLabel = b.label("channel_select_tag_label", tag, {
+  const tagLabel = b.text("channel_select_tag_label", tag, {
     x: 0,
     y: 0,
     w: TAG.width,
@@ -278,8 +278,8 @@ function buildChannel() {
   });
 
   b.custom(BODY.channel, root, {
-    title: { __id__: b.compIdOf(title, "cc.Label") },
-    hint: { __id__: b.compIdOf(hint, "cc.Label") },
+    titleNode: { __id__: title },
+    hintNode: { __id__: hint },
     list: { __id__: list },
     content: { __id__: content },
     rowTemplate: { __id__: row },
@@ -300,7 +300,7 @@ function buildReport() {
   const panel = b.vectorPlate("report_panel", root, { w: W, h: H });
 
   const eyebrow = eyebrowAt(W, H);
-  b.label("report_panel_eyebrow", panel, {
+  b.text("report_panel_eyebrow", panel, {
     x: eyebrow.x,
     y: eyebrow.y,
     w: EYEBROW.width,
@@ -310,7 +310,7 @@ function buildReport() {
     color: TOKENS.gold[2],
     hAlign: 0,
   });
-  const title = b.label("report_title", panel, {
+  const title = b.text("report_title", panel, {
     x: 0,
     y: 122,
     w: 400,
@@ -319,7 +319,7 @@ function buildReport() {
     fontSize: 16,
     color: TOKENS.ember[4],
   });
-  const hint = b.label("report_hint", panel, {
+  const hint = b.text("report_hint", panel, {
     x: 0,
     y: 86,
     w: 400,
@@ -380,8 +380,8 @@ function buildReport() {
   });
 
   b.custom(BODY.report, root, {
-    title: { __id__: b.compIdOf(title, "cc.Label") },
-    hint: { __id__: b.compIdOf(hint, "cc.Label") },
+    titleNode: { __id__: title },
+    hintNode: { __id__: hint },
     categories: categories.map((c) => ({ __id__: c.item })),
     reasonSlot: { __id__: reasonSlot },
     submitButton: { __id__: submit.tone },

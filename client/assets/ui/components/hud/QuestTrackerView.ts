@@ -20,11 +20,19 @@ const RULE_STEPS = 12;
 @executeInEditMode
 export default class QuestTrackerView extends Component {
   /** 标题（「任务」，金-4、字距拉开） */
-  @property(Label)
-  public titleLabel: Label | null = null;
+  @property({ type: Node })
+  public titleLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get titleLabel(): Label | null {
+    return this.titleLabelNode?.getComponent(Label) ?? null;
+  }
   /** 计数（`进行中 / 全部`，如 `3 / 8`） */
-  @property(Label)
-  public countLabel: Label | null = null;
+  @property({ type: Node })
+  public countLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get countLabel(): Label | null {
+    return this.countLabelNode?.getComponent(Label) ?? null;
+  }
   /** 渐隐细线槽位（矢量现画） */
   @property(Node)
   public rule: Node | null = null;

@@ -103,7 +103,7 @@ function buildSocialDialog() {
   const preview = shellPreview(b, root, { width: W, height: H, title: "社 交", eyebrow: "好友 · 帮会" });
 
   // ② 帮会页示意：一句提示 + 建帮行 + 三行帮会（默认页是「帮会」，空着就看不见界面）
-  b.label("preview_guild_hint", preview, {
+  b.text("preview_guild_hint", preview, {
     x: GUILD.hint.x,
     y: GUILD.hint.y,
     w: GUILD.hint.width,
@@ -122,7 +122,7 @@ function buildSocialDialog() {
     lineWidth: 1,
     radius: T.radius.r2,
   });
-  b.label("preview_guild_name_text", preview, {
+  b.text("preview_guild_name_text", preview, {
     x: GUILD.name.x,
     y: GUILD.name.y,
     w: GUILD.name.width - 20,
@@ -157,9 +157,9 @@ function buildSocialDialog() {
       lineWidth: 1,
       radius: GUILD.row.radius,
     });
-    b.label("row_name", node, { x: -180, y: 0, w: 100, h: 20, text: row.name, fontSize: 14, color: T.text[1], hAlign: 0 });
-    b.label("row_leader", node, { x: -40, y: 0, w: 170, h: 18, text: row.leader, fontSize: 11, color: T.text[3], hAlign: 0 });
-    b.label("row_count", node, { x: 90, y: 0, w: 90, h: 18, text: row.count, fontSize: 11, color: T.text[3], hAlign: 0 });
+    b.text("row_name", node, { x: -180, y: 0, w: 100, h: 20, text: row.name, fontSize: 14, color: T.text[1], hAlign: 0 });
+    b.text("row_leader", node, { x: -40, y: 0, w: 170, h: 18, text: row.leader, fontSize: 11, color: T.text[3], hAlign: 0 });
+    b.text("row_count", node, { x: 90, y: 0, w: 90, h: 18, text: row.count, fontSize: 11, color: T.text[3], hAlign: 0 });
     b.toneButton("row_apply", node, { x: 210, y: 0, w: SMALL.width, h: SMALL.height, text: "申请", fontSize: SMALL.fontSize, tone: "normal" });
   });
 
@@ -188,7 +188,7 @@ function buildSocialDialog() {
   const pageBlocks = pageOf("blocks", false);
 
   // ⑤ 好友页：三段「标题 + 列表」+ 按名加好友
-  const incomingTitle = b.label("social_incoming_title", pageFriends, {
+  const incomingTitle = b.text("social_incoming_title", pageFriends, {
     x: FRIENDS.incomingTitle.x,
     y: FRIENDS.incomingTitle.y,
     w: FRIENDS.incomingTitle.width,
@@ -198,7 +198,7 @@ function buildSocialDialog() {
     color: TITLE.color,
   });
   const incoming = scrollList(b, pageFriends, "social_incoming_list", FRIENDS.incoming);
-  const friendTitle = b.label("social_friend_title", pageFriends, {
+  const friendTitle = b.text("social_friend_title", pageFriends, {
     x: FRIENDS.friendTitle.x,
     y: FRIENDS.friendTitle.y,
     w: FRIENDS.friendTitle.width,
@@ -208,7 +208,7 @@ function buildSocialDialog() {
     color: TITLE.color,
   });
   const friend = scrollList(b, pageFriends, "social_friend_list", FRIENDS.friend);
-  const outgoingTitle = b.label("social_outgoing_title", pageFriends, {
+  const outgoingTitle = b.text("social_outgoing_title", pageFriends, {
     x: FRIENDS.outgoingTitle.x,
     y: FRIENDS.outgoingTitle.y,
     w: FRIENDS.outgoingTitle.width,
@@ -230,7 +230,7 @@ function buildSocialDialog() {
   });
 
   // ⑥ 敌人页
-  const enemyTitle = b.label("social_enemy_title", pageEnemies, {
+  const enemyTitle = b.text("social_enemy_title", pageEnemies, {
     x: PAGE.title.x,
     y: PAGE.title.y,
     w: PAGE.title.width,
@@ -252,7 +252,7 @@ function buildSocialDialog() {
   });
 
   // ⑦ 附近页（没有底部输入行：加人是点行内按钮）
-  const nearbyHint = b.label("social_nearby_hint", pageNearby, {
+  const nearbyHint = b.text("social_nearby_hint", pageNearby, {
     x: PAGE.title.x,
     y: PAGE.title.y,
     w: PAGE.title.width,
@@ -264,7 +264,7 @@ function buildSocialDialog() {
   const nearby = scrollList(b, pageNearby, "social_nearby_list", PAGE.list);
 
   // ⑧ 黑名单页
-  const blockTitle = b.label("social_block_title", pageBlocks, {
+  const blockTitle = b.text("social_block_title", pageBlocks, {
     x: PAGE.title.x,
     y: PAGE.title.y,
     w: PAGE.title.width,
@@ -297,22 +297,22 @@ function buildSocialDialog() {
     pageEnemies: { __id__: pageEnemies },
     pageNearby: { __id__: pageNearby },
     pageBlocks: { __id__: pageBlocks },
-    incomingTitle: { __id__: b.compIdOf(incomingTitle, "cc.Label") },
+    incomingTitleNode: { __id__: incomingTitle },
     incomingList: { __id__: incoming.scroll },
     incomingContent: { __id__: incoming.content },
-    friendTitle: { __id__: b.compIdOf(friendTitle, "cc.Label") },
+    friendTitleNode: { __id__: friendTitle },
     friendList: { __id__: friend.scroll },
     friendContent: { __id__: friend.content },
-    outgoingTitle: { __id__: b.compIdOf(outgoingTitle, "cc.Label") },
+    outgoingTitleNode: { __id__: outgoingTitle },
     outgoingList: { __id__: outgoing.scroll },
     outgoingContent: { __id__: outgoing.content },
-    enemyTitle: { __id__: b.compIdOf(enemyTitle, "cc.Label") },
+    enemyTitleNode: { __id__: enemyTitle },
     enemyList: { __id__: enemy.scroll },
     enemyContent: { __id__: enemy.content },
-    nearbyHint: { __id__: b.compIdOf(nearbyHint, "cc.Label") },
+    nearbyHintNode: { __id__: nearbyHint },
     nearbyList: { __id__: nearby.scroll },
     nearbyContent: { __id__: nearby.content },
-    blockTitle: { __id__: b.compIdOf(blockTitle, "cc.Label") },
+    blockTitleNode: { __id__: blockTitle },
     blockList: { __id__: block.scroll },
     blockContent: { __id__: block.content },
     friendInputSlot: { __id__: friendInputSlot },
@@ -372,7 +372,7 @@ function buildGuildPanel() {
 
   // ① 未加入（默认形态）
   const guest = b.group("guild_guest", root, { x: 0, y: 0, w: W, h: H });
-  const guestHint = b.label("guild_guest_hint", guest, {
+  const guestHint = b.text("guild_guest_hint", guest, {
     x: GUEST.hint.x,
     y: GUEST.hint.y,
     w: GUEST.hint.width,
@@ -391,7 +391,7 @@ function buildGuildPanel() {
     fontSize: MIDDLE.fontSize,
     tone: "normal",
   });
-  const listTitle = b.label("guild_list_title", guest, {
+  const listTitle = b.text("guild_list_title", guest, {
     x: GUEST.listTitle.x,
     y: GUEST.listTitle.y,
     w: GUEST.listTitle.width,
@@ -404,7 +404,7 @@ function buildGuildPanel() {
 
   // ② 已加入（inactive 模板：编辑器里切 active 就能改）
   const member = b.group("guild_member", root, { x: 0, y: 0, w: W, h: H, active: false });
-  const memberName = b.label("guild_member_name", member, {
+  const memberName = b.text("guild_member_name", member, {
     x: MEMBER.name.x,
     y: MEMBER.name.y,
     w: MEMBER.name.width,
@@ -413,7 +413,7 @@ function buildGuildPanel() {
     fontSize: MEMBER.name.fontSize,
     color: MEMBER.name.color,
   });
-  const memberSummary = b.label("guild_member_summary", member, {
+  const memberSummary = b.text("guild_member_summary", member, {
     x: MEMBER.summary.x,
     y: MEMBER.summary.y,
     w: MEMBER.summary.width,
@@ -422,7 +422,7 @@ function buildGuildPanel() {
     fontSize: MEMBER.summary.fontSize,
     color: MEMBER.summary.color,
   });
-  const notice = b.label("guild_notice", member, {
+  const notice = b.text("guild_notice", member, {
     x: MEMBER.notice.x,
     y: MEMBER.notice.y,
     w: MEMBER.notice.width,
@@ -446,7 +446,7 @@ function buildGuildPanel() {
     fontSize: SMALL_BTN.fontSize,
     tone: "normal",
   });
-  const memberTitle = b.label("guild_member_title", member, {
+  const memberTitle = b.text("guild_member_title", member, {
     x: MEMBER.memberTitle.x,
     y: MEMBER.memberTitle.y,
     w: MEMBER.memberTitle.width,
@@ -456,7 +456,7 @@ function buildGuildPanel() {
     color: MEMBER.memberTitle.color,
   });
   const memberList = scrollList(b, member, "guild_member_list", MEMBER.memberList);
-  const applicantTitle = b.label("guild_applicant_title", member, {
+  const applicantTitle = b.text("guild_applicant_title", member, {
     x: MEMBER.applicantTitle.x,
     y: MEMBER.applicantTitle.y,
     w: MEMBER.applicantTitle.width,
@@ -489,21 +489,21 @@ function buildGuildPanel() {
   b.custom(scriptType("ui/components/dialogs/GuildBody.ts.meta"), root, {
     guestForm: { __id__: guest },
     memberForm: { __id__: member },
-    guestHint: { __id__: b.compIdOf(guestHint, "cc.Label") },
+    guestHintNode: { __id__: guestHint },
     nameSlot: { __id__: nameSlot },
     createButton: { __id__: createButton.tone },
-    listTitle: { __id__: b.compIdOf(listTitle, "cc.Label") },
+    listTitleNode: { __id__: listTitle },
     list: { __id__: list.scroll },
     listContent: { __id__: list.content },
-    memberName: { __id__: b.compIdOf(memberName, "cc.Label") },
-    memberSummary: { __id__: b.compIdOf(memberSummary, "cc.Label") },
-    notice: { __id__: b.compIdOf(notice, "cc.Label") },
+    memberNameNode: { __id__: memberName },
+    memberSummaryNode: { __id__: memberSummary },
+    noticeNode: { __id__: notice },
     noticeSlot: { __id__: noticeSlot },
     saveButton: { __id__: saveButton.tone },
-    memberTitle: { __id__: b.compIdOf(memberTitle, "cc.Label") },
+    memberTitleNode: { __id__: memberTitle },
     memberList: { __id__: memberList.scroll },
     memberContent: { __id__: memberList.content },
-    applicantTitle: { __id__: b.compIdOf(applicantTitle, "cc.Label") },
+    applicantTitleNode: { __id__: applicantTitle },
     applicantList: { __id__: applicantList.scroll },
     applicantContent: { __id__: applicantList.content },
     leaveButton: { __id__: leaveButton.tone },

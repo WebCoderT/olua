@@ -65,7 +65,7 @@ function buildConfirm() {
   const panelW = 420;
   const panelH = 210;
   const panel = b.vectorPlate("confirm_panel", root, { w: panelW, h: panelH });
-  const eyebrow = b.label("confirm_eyebrow", panel, {
+  const eyebrow = b.text("confirm_eyebrow", panel, {
     ...eyebrowAt(panelW, panelH),
     w: EYEBROW.width,
     h: EYEBROW.height,
@@ -74,11 +74,11 @@ function buildConfirm() {
     color: GOLD_2,
     hAlign: 0,
   });
-  const title = b.label("confirm_title", panel, { x: 0, y: 72, w: 360, h: 26, text: "确认标题", fontSize: 12, color: TEXT_1 });
+  const title = b.text("confirm_title", panel, { x: 0, y: 72, w: 360, h: 26, text: "确认标题", fontSize: 12, color: TEXT_1 });
   // 标题下 44×1 短金线（fill 画，不用 1px 描边）
   b.fillRect("confirm_underline", panel, { x: 0, y: 47, w: 44, h: 1, fill: GOLD_3 });
   const close = b.toneButton("confirm_close_button", panel, { x: 183, y: 80, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
-  const message = b.label("confirm_message", panel, {
+  const message = b.text("confirm_message", panel, {
     x: 0,
     y: 6,
     w: 336,
@@ -96,9 +96,10 @@ function buildConfirm() {
   b.custom(bodyOf.confirm, root, {
     mask: { __id__: mask },
     panel: { __id__: panel },
-    eyebrow: { __id__: labelComp(b, eyebrow) },
-    title: { __id__: labelComp(b, title) },
-    message: { __id__: labelComp(b, message) },
+    // #1676：文字一律是 `TextLabel.prefab` 的嵌套实例，Body 按**节点**引用（Label 用 getter 现取）
+    eyebrowNode: { __id__: eyebrow },
+    titleNode: { __id__: title },
+    messageNode: { __id__: message },
     closeButton: { __id__: close.tone },
     confirmButton: { __id__: ok.tone },
     cancelButton: { __id__: cancel.tone },
@@ -121,7 +122,7 @@ function buildDeath() {
   b.roundRect("death_panel_base", panel, { w: panelW, h: panelH, fill: SURFACE_0, radius, lineWidth: 0 });
   b.roundRect("death_panel_band", panel, { y: panelH / 2 - bandH / 2, w: panelW, h: bandH, fill: EMBER_1, radius, lineWidth: 0 });
   b.roundRect("death_panel_border", panel, { w: panelW, h: panelH, fill: TRANSPARENT, stroke: LINE_2, lineWidth: 2, radius });
-  const eyebrow = b.label("death_eyebrow", panel, {
+  const eyebrow = b.text("death_eyebrow", panel, {
     ...eyebrowAt(panelW, panelH),
     w: EYEBROW.width,
     h: EYEBROW.height,
@@ -130,8 +131,8 @@ function buildDeath() {
     color: GOLD_2,
     hAlign: 0,
   });
-  const title = b.label("death_title", panel, { x: 0, y: 64, w: 520, h: 48, text: "您已死亡", fontSize: 40, color: EMBER_4 });
-  const subtitle = b.label("death_subtitle", panel, {
+  const title = b.text("death_title", panel, { x: 0, y: 64, w: 520, h: 48, text: "您已死亡", fontSize: 40, color: EMBER_4 });
+  const subtitle = b.text("death_subtitle", panel, {
     x: 0,
     y: 20,
     w: 500,
@@ -146,9 +147,9 @@ function buildDeath() {
   b.custom(bodyOf.death, root, {
     mask: { __id__: mask },
     panel: { __id__: panel },
-    eyebrow: { __id__: labelComp(b, eyebrow) },
-    title: { __id__: labelComp(b, title) },
-    subtitle: { __id__: labelComp(b, subtitle) },
+    eyebrowNode: { __id__: eyebrow },
+    titleNode: { __id__: title },
+    subtitleNode: { __id__: subtitle },
     reviveInPlaceButton: { __id__: inPlace.tone },
     reviveSafeButton: { __id__: safe.tone },
   });
@@ -164,7 +165,7 @@ function buildNotice() {
   const panelW = 640;
   const panelH = 460;
   const panel = b.vectorPlate("announcement_notice_panel", root, { w: panelW, h: panelH });
-  const eyebrow = b.label("announcement_notice_eyebrow", panel, {
+  const eyebrow = b.text("announcement_notice_eyebrow", panel, {
     ...eyebrowAt(panelW, panelH),
     w: EYEBROW.width,
     h: EYEBROW.height,
@@ -173,15 +174,15 @@ function buildNotice() {
     color: GOLD_2,
     hAlign: 0,
   });
-  const title = b.label("announcement_notice_title", panel, { x: 0, y: 200, w: 560, h: 26, text: "公告", fontSize: 16, color: EMBER_4 });
+  const title = b.text("announcement_notice_title", panel, { x: 0, y: 200, w: 560, h: 26, text: "公告", fontSize: 16, color: EMBER_4 });
   // 列表槽位：运行时把滚动区（Mask + ScrollView + 内容容器）挂进来，摆位与尺寸归这里
   const list = b.group("announcement_notice_list", panel, { x: 0, y: 20, w: 576, h: 350 });
   // 条目模板（inactive）：三段文案 + 纵向 Layout，按内容撑高（口径 = UiHelper.createFlexCol）
   const item = b.group("announcement_notice_item", panel, { x: 0, y: 195, w: 568, h: 0, anchor: [0.5, 1], active: false });
   b.layout(item, { type: "vertical", resizeMode: 1, spacingY: 6 });
-  b.label("item_title", item, { w: 568, h: 21, text: "", fontSize: 14, lineHeight: 21, color: GOLD_4, vAlign: 0, overflow: 3, wrap: true });
-  b.label("item_meta", item, { w: 568, h: 16, text: "", fontSize: 11, lineHeight: 16, color: TEXT_4, vAlign: 0, overflow: 3, wrap: true });
-  b.label("item_body", item, { w: 568, h: 20, text: "", fontSize: 13, lineHeight: 20, color: TEXT_1, vAlign: 0, overflow: 3, wrap: true });
+  b.text("item_title", item, { w: 568, h: 21, text: "", fontSize: 14, lineHeight: 21, color: GOLD_4, vAlign: 0, overflow: 3, wrap: true });
+  b.text("item_meta", item, { w: 568, h: 16, text: "", fontSize: 11, lineHeight: 16, color: TEXT_4, vAlign: 0, overflow: 3, wrap: true });
+  b.text("item_body", item, { w: 568, h: 20, text: "", fontSize: 13, lineHeight: 20, color: TEXT_1, vAlign: 0, overflow: 3, wrap: true });
   const confirm = b.toneButton("announcement_notice_confirm_button", panel, {
     x: 0,
     y: -200,
@@ -195,8 +196,8 @@ function buildNotice() {
   b.custom(bodyOf.notice, root, {
     mask: { __id__: mask },
     panel: { __id__: panel },
-    eyebrow: { __id__: labelComp(b, eyebrow) },
-    title: { __id__: labelComp(b, title) },
+    eyebrowNode: { __id__: eyebrow },
+    titleNode: { __id__: title },
     listSlot: { __id__: list },
     itemTemplate: { __id__: item },
     confirmButton: { __id__: confirm.tone },
@@ -205,12 +206,6 @@ function buildNotice() {
 }
 
 //#endregion
-
-/** label() 建的节点里，第 2 个组件就是 Label（第 1 个是 UITransform） */
-function labelComp(builder, nodeId) {
-  const comps = builder.objs[nodeId]._components;
-  return comps[comps.length - 1].__id__;
-}
 
 for (const build of [buildConfirm, buildDeath, buildNotice]) {
   const result = build();

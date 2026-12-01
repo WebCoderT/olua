@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Label } from "cc";
+import { _decorator, Color, Component, Label, Node } from "cc";
 import { tipsLayout } from "../../../configs/hudLayout";
 import FillCircle from "../common/FillCircle";
 import GlassPanel from "../common/GlassPanel";
@@ -28,8 +28,12 @@ export default class AutoBattleTipView extends Component {
   @property(FillCircle)
   public dot: FillCircle | null = null;
   /** 状态文字 */
-  @property(Label)
-  public label: Label | null = null;
+  @property({ type: Node })
+  public labelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get label(): Label | null {
+    return this.labelNode?.getComponent(Label) ?? null;
+  }
 
   /** 缺件判据：任一零件没绑就退回旧路径（不许半残 prefab 打开后缺件） */
   public isComplete(): boolean {

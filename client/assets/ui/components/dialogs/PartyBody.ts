@@ -42,8 +42,12 @@ export default class PartyBody extends Component {
   @property({ type: TabItem })
   public tabInvite: TabItem | null = null;
   /** 顶部小结（在队伍里显示人数 / 同图人数，没队伍显示一句引导） */
-  @property({ type: Label })
-  public summary: Label | null = null;
+  @property({ type: Node })
+  public summaryNode: Node | null = null;
+  /** `summary` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get summary(): Label | null {
+    return this.summaryNode?.getComponent(Label) ?? null;
+  }
   /** 成员 / 候选列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;

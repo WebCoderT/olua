@@ -40,8 +40,12 @@ export default class MailBody extends Component {
   public editorPreview: Node | null = null;
 
   /** 顶部小结（「未读 N · 待领 N」；居中于靠左的 240 宽块，与 createLabel 缺省一致） */
-  @property({ type: Label })
-  public summary: Label | null = null;
+  @property({ type: Node })
+  public summaryNode: Node | null = null;
+  /** `summary` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get summary(): Label | null {
+    return this.summaryNode?.getComponent(Label) ?? null;
+  }
   /**
    * 一键领取（只领当前频道）
    *
@@ -83,16 +87,36 @@ export default class MailBody extends Component {
   @property({ type: Node })
   public dotCombat: Node | null = null;
 
-  @property({ type: Label })
-  public dotLabelAll: Label | null = null;
-  @property({ type: Label })
-  public dotLabelSystem: Label | null = null;
-  @property({ type: Label })
-  public dotLabelReward: Label | null = null;
-  @property({ type: Label })
-  public dotLabelSocial: Label | null = null;
-  @property({ type: Label })
-  public dotLabelCombat: Label | null = null;
+  @property({ type: Node })
+  public dotLabelAllNode: Node | null = null;
+  /** `dotLabelAll` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get dotLabelAll(): Label | null {
+    return this.dotLabelAllNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public dotLabelSystemNode: Node | null = null;
+  /** `dotLabelSystem` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get dotLabelSystem(): Label | null {
+    return this.dotLabelSystemNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public dotLabelRewardNode: Node | null = null;
+  /** `dotLabelReward` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get dotLabelReward(): Label | null {
+    return this.dotLabelRewardNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public dotLabelSocialNode: Node | null = null;
+  /** `dotLabelSocial` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get dotLabelSocial(): Label | null {
+    return this.dotLabelSocialNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public dotLabelCombatNode: Node | null = null;
+  /** `dotLabelCombat` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get dotLabelCombat(): Label | null {
+    return this.dotLabelCombatNode?.getComponent(Label) ?? null;
+  }
 
   //#endregion
 

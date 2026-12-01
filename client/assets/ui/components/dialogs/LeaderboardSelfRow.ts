@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, Label, Node, UITransform } from "cc";
 import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -35,8 +35,12 @@ export default class LeaderboardSelfRow extends Component {
   @property
   public textFontSize: number = T.fontSize.f11;
   /** 文字子件（prefab 里引用；文案由 LeaderboardDialog 写） */
-  @property({ type: Label })
-  public selfLabel: Label | null = null;
+  @property({ type: Node })
+  public selfLabelNode: Node | null = null;
+  /** `selfLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get selfLabel(): Label | null {
+    return this.selfLabelNode?.getComponent(Label) ?? null;
+  }
 
   /** 上次画板时的尺寸（未变化不重画） */
   private lastWidth = 0;

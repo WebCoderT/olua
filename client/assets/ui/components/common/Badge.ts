@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, Prefab, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, Label, Node, Prefab, UITransform } from "cc";
 import { T } from "../../../configs/layout/tokens";
 import { markClickThrough } from "../../utils/input/UiHit";
 
@@ -53,8 +53,12 @@ export default class Badge extends Component {
   @property
   public fontSize: number = T.fontSize.f10;
   /** 文字子件 */
-  @property({ type: Label })
-  public label: Label | null = null;
+  @property({ type: Node })
+  public labelNode: Node | null = null;
+  /** `label` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get label(): Label | null {
+    return this.labelNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);

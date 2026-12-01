@@ -141,7 +141,7 @@ function buildWardrobePreview(b, preview, k) {
       h: 22,
       fill: card.tone === 0 ? T.gold[3] : T.surface[3],
     });
-    b.label(`${cardName}_step_label`, group, {
+    b.text(`${cardName}_step_label`, group, {
       x: -list.cardWidth / 2 + 10 + 12,
       y: 0,
       w: 24,
@@ -150,7 +150,7 @@ function buildWardrobePreview(b, preview, k) {
       fontSize: 11,
       color: card.tone === 0 ? T.text.onGold : T.text[3],
     });
-    b.label(`${cardName}_name`, group, {
+    b.text(`${cardName}_name`, group, {
       x: -4,
       y: 0,
       w: 100,
@@ -160,7 +160,7 @@ function buildWardrobePreview(b, preview, k) {
       color: card.tone === 0 ? T.gold[4] : card.tone === 1 ? T.text[1] : T.text[4],
       hAlign: 0,
     });
-    b.label(`${cardName}_state`, group, {
+    b.text(`${cardName}_state`, group, {
       x: 62,
       y: 0,
       w: 60,
@@ -183,7 +183,7 @@ function buildWardrobePreview(b, preview, k) {
     lineWidth: 1,
     radius: T.radius.r2,
   });
-  b.label("preview_stage_text", preview, {
+  b.text("preview_stage_text", preview, {
     x: stage.x,
     y: stage.y,
     w: stage.width,
@@ -194,7 +194,7 @@ function buildWardrobePreview(b, preview, k) {
   });
 
   // ③ 中栏信息三行（名称 / 描述 / 来源行：金勾点 + 组合文案）
-  b.label("preview_name", preview, {
+  b.text("preview_name", preview, {
     x: k.info.name.x,
     y: k.info.name.y,
     w: 340,
@@ -203,7 +203,7 @@ function buildWardrobePreview(b, preview, k) {
     fontSize: 16,
     color: T.gold[4],
   });
-  b.label("preview_desc", preview, {
+  b.text("preview_desc", preview, {
     x: k.info.desc.x,
     y: k.info.desc.y,
     w: 340,
@@ -221,7 +221,7 @@ function buildWardrobePreview(b, preview, k) {
     h: 14,
     fill: T.gold[3],
   });
-  b.label("preview_source_text", preview, {
+  b.text("preview_source_text", preview, {
     x: k.info.source.x,
     y: k.info.source.y,
     w: 340,
@@ -235,7 +235,7 @@ function buildWardrobePreview(b, preview, k) {
   // ④ 右栏属性对比三行（标题 + 两行 kv，行距 24）
   const attr = WARDROBE.attribute;
   ["属性（较生效中档）", "攻击　　　+12", "生命　　　+80"].forEach((text, index) => {
-    b.label(`preview_attr_${index}`, preview, {
+    b.text(`preview_attr_${index}`, preview, {
       x: attr.x,
       y: attr.y - 9 - index * 24,
       w: 224,
@@ -372,7 +372,7 @@ function buildWardrobe(k) {
   });
   const textLeft = -WARDROBE.showline.width / 2 + WARDROBE.showline.padding + WARDROBE.showline.checkSize + WARDROBE.showline.gap;
   const textWidth = WARDROBE.showline.width - WARDROBE.showline.padding * 2 - WARDROBE.showline.checkSize - WARDROBE.showline.gap;
-  const showlineText = b.label("wardrobe_showline_text", showline, {
+  const showlineText = b.text("wardrobe_showline_text", showline, {
     x: textLeft + textWidth / 2,
     y: 0,
     w: textWidth,
@@ -397,7 +397,7 @@ function buildWardrobe(k) {
     attributeSlot: { __id__: attributeSlot },
     showline: { __id__: showline },
     showlineCheck: { __id__: check },
-    showlineText: { __id__: b.compIdOf(showlineText, "cc.Label") },
+    showlineTextNode: { __id__: showlineText },
     wearButton: { __id__: wear.tone },
     effectiveButton: { __id__: effective.tone },
   });
@@ -428,13 +428,13 @@ function buildAttrAllocate() {
 
   // ① 剩余点数行（左灰标签 + 右金色数值）
   const points = b.group("attr_points", root, { x: 0, y: 211, w: WIDTH, h: 18 });
-  b.label("attr_points_label", points, { x: -119, y: 0, w: 150, h: 18, text: "剩余属性点", fontSize: 13, color: T.text[3], hAlign: 0 });
-  const pointsValue = b.label("attr_points_value", points, { x: 144, y: 0, w: 100, h: 18, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
+  b.text("attr_points_label", points, { x: -119, y: 0, w: 150, h: 18, text: "剩余属性点", fontSize: 13, color: T.text[3], hAlign: 0 });
+  const pointsValue = b.text("attr_points_value", points, { x: 144, y: 0, w: 100, h: 18, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
   // ② 点数行下的分隔线
   b.fillRect("attr_points_divider", root, { x: 0, y: 194, w: WIDTH, h: 1, fill: T.line[1] });
 
   // ③ 战斗属性总览：段标题 + 分隔线 + 两列容器
-  const overviewTitle = b.label("attr_overview_title", root, {
+  const overviewTitle = b.text("attr_overview_title", root, {
     x: -134,
     y: 186,
     w: 120,
@@ -448,7 +448,7 @@ function buildAttrAllocate() {
   const overview = b.group("attr_overview", root, { x: 0, y: 0, w: W, h: H });
 
   // ④ 四维加点：段标题 + 分隔线 + 行容器
-  const allocTitle = b.label("attr_alloc_title", root, {
+  const allocTitle = b.text("attr_alloc_title", root, {
     x: -134,
     y: 22,
     w: 120,
@@ -463,11 +463,11 @@ function buildAttrAllocate() {
 
   b.custom(scriptType("ui/components/dialogs/AttrAllocateBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    pointsValue: { __id__: b.compIdOf(pointsValue, "cc.Label") },
+    pointsValueNode: { __id__: pointsValue },
     overview: { __id__: overview },
     rows: { __id__: rows },
-    overviewTitle: { __id__: b.compIdOf(overviewTitle, "cc.Label") },
-    allocTitle: { __id__: b.compIdOf(allocTitle, "cc.Label") },
+    overviewTitleNode: { __id__: overviewTitle },
+    allocTitleNode: { __id__: allocTitle },
   });
   return b;
 }
@@ -487,8 +487,8 @@ function buildAttrPreview(b, preview) {
     const y = 158 - Math.floor(index / 2) * 24;
     const row = `preview_overview_${index}`;
     b.fillCircle(`${row}_dot`, preview, { x: x - 88, y, w: 10, h: 10, fill: T.gold[3] });
-    b.label(`${row}_label`, preview, { x: x - 93 + 20 + 25, y, w: 50, h: 18, text, fontSize: 12, color: T.text[1], hAlign: 0 });
-    b.label(`${row}_value`, preview, {
+    b.text(`${row}_label`, preview, { x: x - 93 + 20 + 25, y, w: 50, h: 18, text, fontSize: 12, color: T.text[1], hAlign: 0 });
+    b.text(`${row}_value`, preview, {
       x: x - 93 + 20 + 50 + 10 + 53,
       y,
       w: 106,
@@ -511,9 +511,9 @@ function buildAttrPreview(b, preview) {
     const y = -9 - index * (34 + 9);
     const row = `preview_attr_row_${index}`;
     const group = b.group(row, preview, { x: 0, y, w: 388, h: 34 });
-    b.label(`${row}_name`, group, { x: left + 26, y: 0, w: 52, h: 34, text: attr.name, fontSize: 13, color: T.text[1], hAlign: 0 });
-    b.label(`${row}_value`, group, { x: left + 52 + 29, y: 0, w: 58, h: 34, text: `${index}`, fontSize: 13, color: T.text[1] });
-    b.label(`${row}_desc`, group, { x: left + 52 + 58 + 100, y: 0, w: 200, h: 34, text: attr.desc, fontSize: 10, color: T.text[3], hAlign: 0 });
+    b.text(`${row}_name`, group, { x: left + 26, y: 0, w: 52, h: 34, text: attr.name, fontSize: 13, color: T.text[1], hAlign: 0 });
+    b.text(`${row}_value`, group, { x: left + 52 + 29, y: 0, w: 58, h: 34, text: `${index}`, fontSize: 13, color: T.text[1] });
+    b.text(`${row}_desc`, group, { x: left + 52 + 58 + 100, y: 0, w: 200, h: 34, text: attr.desc, fontSize: 10, color: T.text[3], hAlign: 0 });
     b.roundRect(`${row}_add`, group, {
       x: 194 - 15,
       y: 0,
@@ -524,7 +524,7 @@ function buildAttrPreview(b, preview) {
       lineWidth: 1,
       radius: T.radius.r1,
     });
-    b.label(`${row}_add_label`, group, { x: 194 - 15, y: 0, w: 30, h: 24, text: "+", fontSize: 12, color: T.gold[4] });
+    b.text(`${row}_add_label`, group, { x: 194 - 15, y: 0, w: 30, h: 24, text: "+", fontSize: 12, color: T.gold[4] });
   });
 }
 
@@ -575,7 +575,7 @@ function buildAchievement() {
   );
 
   // ② 顶部小结（一行灰字，居中）
-  const summary = b.label("achievement_summary", root, {
+  const summary = b.text("achievement_summary", root, {
     x: 0,
     y: 133,
     w: 500,
@@ -602,7 +602,7 @@ function buildAchievement() {
     tabBattle: { __id__: tabs[0].item },
     tabGrowth: { __id__: tabs[1].item },
     tabExplore: { __id__: tabs[2].item },
-    summary: { __id__: b.compIdOf(summary, "cc.Label") },
+    summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },
   });
@@ -636,9 +636,9 @@ function buildAchievementPreview(b, preview, LIST) {
       lineWidth: 1,
       radius: T.radius.r2,
     });
-    b.label(`${plate}_name`, group, { x: -110, y: 12, w: 280, h: 20, text: row.name, fontSize: 13, color: T.text[1], hAlign: 0 });
-    b.label(`${plate}_desc`, group, { x: -110, y: -12, w: 280, h: 18, text: row.desc, fontSize: 11, color: T.text[3], hAlign: 0 });
-    b.label(`${plate}_progress`, group, { x: 120, y: 0, w: 80, h: 20, text: row.progress, fontSize: 13, color: T.text[2] });
+    b.text(`${plate}_name`, group, { x: -110, y: 12, w: 280, h: 20, text: row.name, fontSize: 13, color: T.text[1], hAlign: 0 });
+    b.text(`${plate}_desc`, group, { x: -110, y: -12, w: 280, h: 18, text: row.desc, fontSize: 11, color: T.text[3], hAlign: 0 });
+    b.text(`${plate}_progress`, group, { x: 120, y: 0, w: 80, h: 20, text: row.progress, fontSize: 13, color: T.text[2] });
     b.roundRect(`${plate}_action`, group, {
       x: 196,
       y: 0,
@@ -648,7 +648,7 @@ function buildAchievementPreview(b, preview, LIST) {
       lineWidth: 0,
       radius: T.radius.r1,
     });
-    b.label(`${plate}_action_label`, group, {
+    b.text(`${plate}_action_label`, group, {
       x: 196,
       y: 0,
       w: 72,

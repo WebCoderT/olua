@@ -25,11 +25,19 @@ export default class BottomNavButtonView extends Component {
   @property(Node)
   public icon: Node | null = null;
   /** 功能名（底栏那一行小字） */
-  @property(Label)
-  public label: Label | null = null;
+  @property({ type: Node })
+  public labelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get label(): Label | null {
+    return this.labelNode?.getComponent(Label) ?? null;
+  }
   /** 快捷键字样（右上角） */
-  @property(Label)
-  public keyLabel: Label | null = null;
+  @property({ type: Node })
+  public keyLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get keyLabel(): Label | null {
+    return this.keyLabelNode?.getComponent(Label) ?? null;
+  }
   /** 解锁态名称色 */
   @property(Color)
   public idleColor: Color = T.text[2].clone();

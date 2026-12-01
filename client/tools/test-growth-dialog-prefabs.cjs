@@ -16,6 +16,7 @@
  *
  * 用法：node client/tools/test-growth-dialog-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
@@ -147,10 +148,17 @@ try {
     },
   ];
 
-  /** Body 上的引用名单（与各 Body 的 @property 对齐） */
-  const BODY_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton"];
-  const NODE_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"];
-  const LABEL_REFS = ["showlineText", "costValue", "balanceValue"];
+  /**
+   * Body 上的引用名单（与各 Body 的 @property 对齐）
+   *
+   * #1676：文字类字段改成 `xxxNode: Node`（Label 在 `TextLabel.prefab` 里，宿主拿不到组件，
+   * 只能按节点引用再 `getComponent(Label)`）。名单仍按**逻辑名**写，取字段时统一加 Node 后缀。
+   */
+  const TEXT_FIELDS = new Set(["showlineText", "costValue", "balanceValue"]);
+  const nodeFieldOf = (f) => (TEXT_FIELDS.has(f) ? `${f}Node` : f);
+  const BODY_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton"].map(nodeFieldOf);
+  const NODE_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"].map(nodeFieldOf);
+  const LABEL_REFS = ["showlineText", "costValue", "balanceValue"].map(nodeFieldOf);
   const COMP_REFS = [
     ["upgradeButton", "toneButton"],
   ];
@@ -158,7 +166,7 @@ try {
   for (const kind of KINDS) {
     const group = kind.contract;
     console.log(`\n— A. ${group.name} 结构 —`);
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${group.name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
     const byName = (n) => nodes.find((x) => x._name === n);
@@ -192,6 +200,8 @@ try {
     // #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好一个宿主
     const indegree = {};
     for (const [idx, o] of objs.entries()) {
+      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
+      if (o.__textInstanceOf) continue;
       if (o.__type__ === "cc.Node") {
         check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
         const info = o._prefab && objs[o._prefab.__id__];
@@ -206,6 +216,9 @@ try {
     }
     for (const [idx, o] of objs.entries()) {
       if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
+        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
+        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
+        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
         check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
       }
     }
@@ -325,7 +338,7 @@ try {
       button?._lpos.x === GEOM.buttonX && button?._lpos.y === GEOM.buttonY && sizeOf(button)?.width === GEOM.buttonWidth && sizeOf(button)?.height === GEOM.buttonHeight,
       `(${button?._lpos.x},${button?._lpos.y}) ${sizeOf(button)?.width}×${sizeOf(button)?.height}`,
     );
-    check("升级按钮 label 已绑 Label", !!tone?.label && objs[tone.label.__id__].__type__ === "cc.Label");
+    check("升级按钮 labelNode 已绑（TextLabel 实例，带 Label）", !!tone?.labelNode && objs[tone.labelNode.__id__].__type__ === "cc.Node" && !!compOf(objs[tone.labelNode.__id__], "cc.Label"));
 
     // 页脚：自 #1673 起整体退役（Foot 子树 / foot 字段 / footTexts 全删）—— 钉住「不许长回来」
     check("外壳实例上没有任何指向 Foot* 的 override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
@@ -339,7 +352,10 @@ try {
     check("Body @property 全绑", refsComplete, BODY_REFS.filter((f) => !bodyComp?.[f]).join(","));
     if (bodyComp && refsComplete) {
       for (const f of NODE_REFS) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
-      for (const f of LABEL_REFS) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
+      for (const f of LABEL_REFS) {
+        const target = objs[bodyComp[f].__id__];
+        check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
+      }
       for (const [f, type] of COMP_REFS) check(`Body.${f} 指向 ${type}`, objs[bodyComp[f].__id__].__type__ === TYPES[type]);
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);
       check("Body.scroll / content 指到同一颗滚动区", objs[bodyComp.content.__id__]?._parent?.__id__ === objs.indexOf(objs[bodyComp.scroll.__id__]));

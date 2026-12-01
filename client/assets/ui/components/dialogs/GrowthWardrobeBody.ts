@@ -75,8 +75,12 @@ export default class GrowthWardrobeBody extends Component {
   @property({ type: Node })
   public showlineCheck: Node | null = null;
   /** 提示行文本 */
-  @property({ type: Label })
-  public showlineText: Label | null = null;
+  @property({ type: Node })
+  public showlineTextNode: Node | null = null;
+  /** `showlineText` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get showlineText(): Label | null {
+    return this.showlineTextNode?.getComponent(Label) ?? null;
+  }
   /** 佩戴（外显）按钮 */
   @property({ type: ToneButton })
   public wearButton: ToneButton | null = null;

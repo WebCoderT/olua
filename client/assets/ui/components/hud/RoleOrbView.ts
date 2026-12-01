@@ -32,11 +32,19 @@ export default class RoleOrbView extends Component {
   @property(Node)
   public orb: Node | null = null;
   /** 球心数值文字（`120 / 120`） */
-  @property(Label)
-  public valueLabel: Label | null = null;
+  @property({ type: Node })
+  public valueLabelNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get valueLabel(): Label | null {
+    return this.valueLabelNode?.getComponent(Label) ?? null;
+  }
   /** 球下小标题（生命 / 法力） */
-  @property(Label)
-  public caption: Label | null = null;
+  @property({ type: Node })
+  public captionNode: Node | null = null;
+  /** 文案（#1676：宿主只拿节点，Label 在 `TextLabel.prefab` 里） */
+  public get caption(): Label | null {
+    return this.captionNode?.getComponent(Label) ?? null;
+  }
   /** 液面亮端（血 = hpHi / 法力 = mpHi） */
   @property(Color)
   public fillTop: Color = T.hpHi.clone();

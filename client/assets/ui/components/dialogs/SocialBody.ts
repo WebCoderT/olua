@@ -73,22 +73,34 @@ export default class SocialBody extends Component {
 
   //#region 好友页三段
 
-  @property({ type: Label })
-  public incomingTitle: Label | null = null;
+  @property({ type: Node })
+  public incomingTitleNode: Node | null = null;
+  /** `incomingTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get incomingTitle(): Label | null {
+    return this.incomingTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public incomingList: Node | null = null;
   @property({ type: Node })
   public incomingContent: Node | null = null;
 
-  @property({ type: Label })
-  public friendTitle: Label | null = null;
+  @property({ type: Node })
+  public friendTitleNode: Node | null = null;
+  /** `friendTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get friendTitle(): Label | null {
+    return this.friendTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public friendList: Node | null = null;
   @property({ type: Node })
   public friendContent: Node | null = null;
 
-  @property({ type: Label })
-  public outgoingTitle: Label | null = null;
+  @property({ type: Node })
+  public outgoingTitleNode: Node | null = null;
+  /** `outgoingTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get outgoingTitle(): Label | null {
+    return this.outgoingTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public outgoingList: Node | null = null;
   @property({ type: Node })
@@ -98,22 +110,34 @@ export default class SocialBody extends Component {
 
   //#region 敌人 / 附近 / 黑名单各一块
 
-  @property({ type: Label })
-  public enemyTitle: Label | null = null;
+  @property({ type: Node })
+  public enemyTitleNode: Node | null = null;
+  /** `enemyTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get enemyTitle(): Label | null {
+    return this.enemyTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public enemyList: Node | null = null;
   @property({ type: Node })
   public enemyContent: Node | null = null;
 
-  @property({ type: Label })
-  public nearbyHint: Label | null = null;
+  @property({ type: Node })
+  public nearbyHintNode: Node | null = null;
+  /** `nearbyHint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get nearbyHint(): Label | null {
+    return this.nearbyHintNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public nearbyList: Node | null = null;
   @property({ type: Node })
   public nearbyContent: Node | null = null;
 
-  @property({ type: Label })
-  public blockTitle: Label | null = null;
+  @property({ type: Node })
+  public blockTitleNode: Node | null = null;
+  /** `blockTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get blockTitle(): Label | null {
+    return this.blockTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public blockList: Node | null = null;
   @property({ type: Node })

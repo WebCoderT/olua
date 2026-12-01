@@ -36,8 +36,12 @@ export default class SkillShortcutSettingBody extends Component {
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 副标题（标题下方一行灰字） */
-  @property({ type: Label })
-  public hint: Label | null = null;
+  @property({ type: Node })
+  public hintNode: Node | null = null;
+  /** `hint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hint(): Label | null {
+    return this.hintNode?.getComponent(Label) ?? null;
+  }
   /** 键位卡容器（横向 Layout，间距 = layout.optionsRow.spacing） */
   @property({ type: Node })
   public options: Node | null = null;

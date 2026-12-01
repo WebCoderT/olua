@@ -44,14 +44,22 @@ export default class GuildBody extends Component {
 
   //#region 未加入页
 
-  @property({ type: Label })
-  public guestHint: Label | null = null;
+  @property({ type: Node })
+  public guestHintNode: Node | null = null;
+  /** `guestHint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get guestHint(): Label | null {
+    return this.guestHintNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public nameSlot: Node | null = null;
   @property({ type: ToneButton })
   public createButton: ToneButton | null = null;
-  @property({ type: Label })
-  public listTitle: Label | null = null;
+  @property({ type: Node })
+  public listTitleNode: Node | null = null;
+  /** `listTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get listTitle(): Label | null {
+    return this.listTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public list: Node | null = null;
   @property({ type: Node })
@@ -61,24 +69,44 @@ export default class GuildBody extends Component {
 
   //#region 已加入页
 
-  @property({ type: Label })
-  public memberName: Label | null = null;
-  @property({ type: Label })
-  public memberSummary: Label | null = null;
-  @property({ type: Label })
-  public notice: Label | null = null;
+  @property({ type: Node })
+  public memberNameNode: Node | null = null;
+  /** `memberName` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get memberName(): Label | null {
+    return this.memberNameNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public memberSummaryNode: Node | null = null;
+  /** `memberSummary` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get memberSummary(): Label | null {
+    return this.memberSummaryNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public noticeNode: Node | null = null;
+  /** `notice` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get notice(): Label | null {
+    return this.noticeNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public noticeSlot: Node | null = null;
   @property({ type: ToneButton })
   public saveButton: ToneButton | null = null;
-  @property({ type: Label })
-  public memberTitle: Label | null = null;
+  @property({ type: Node })
+  public memberTitleNode: Node | null = null;
+  /** `memberTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get memberTitle(): Label | null {
+    return this.memberTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public memberList: Node | null = null;
   @property({ type: Node })
   public memberContent: Node | null = null;
-  @property({ type: Label })
-  public applicantTitle: Label | null = null;
+  @property({ type: Node })
+  public applicantTitleNode: Node | null = null;
+  /** `applicantTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get applicantTitle(): Label | null {
+    return this.applicantTitleNode?.getComponent(Label) ?? null;
+  }
   @property({ type: Node })
   public applicantList: Node | null = null;
   @property({ type: Node })

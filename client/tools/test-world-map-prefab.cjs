@@ -16,6 +16,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { isTextNode } = require("./lib/prefab-text-assert.cjs");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -167,17 +168,19 @@ try {
     const names = childrenOf(tpl).map((n) => n._name);
     check(`${contract[key]} 三段文案齐全`, [contract.cardTitle, contract.cardDesc, contract.cardCount].every((n) => names.includes(n)));
     check(`${contract[key]} 底板 = RoundRect`, (tpl?._components ?? []).some((r) => objs[r.__id__].__type__ === TYPES.roundRect));
-    check(`${contract[key]} 三段文案都是 Label`, childrenOf(tpl).filter((n) => [contract.cardTitle, contract.cardDesc, contract.cardCount].includes(n._name)).every((n) => (n._components ?? []).some((r) => objs[r.__id__].__type__ === "cc.Label")));
+    // #1676：三段文案都是 TextLabel 实例（Label 在目标 prefab 里，宿主只有占位节点）
+    check(`${contract[key]} 三段文案都是 TextLabel 实例`, childrenOf(tpl).filter((n) => [contract.cardTitle, contract.cardDesc, contract.cardCount].includes(n._name)).every((n) => isTextNode(objs, n)));
   }
 
   // WorldMapBody 引用
   const bodyComp = objs.find((o) => o.__type__ === TYPES.body);
   check("WorldMapBody 组件在位", !!bodyComp);
-  const refs = ["editorPreview", "mapArea", "side", "hereBar", "hereLabel", "hereGo", "cityCardTemplate", "fieldCardTemplate"];
+  // #1676：文字 @property 改成 `<name>Node`（Label 在 TextLabel.prefab 里现取）
+  const refs = ["editorPreview", "mapArea", "side", "hereBar", "hereLabelNode", "hereGoNode", "cityCardTemplate", "fieldCardTemplate"];
   check("WorldMapBody 八件引用已绑定", !!bodyComp && refs.every((k) => bodyComp[k] && typeof bodyComp[k].__id__ === "number"), "组件引用字段缺失（prefab 里没绑上）");
   if (bodyComp) {
-    check("WorldMapBody.hereLabel 指向 Label 组件", objs[bodyComp.hereLabel.__id__].__type__ === "cc.Label");
-    check("WorldMapBody.hereGo 指向 Label 组件", objs[bodyComp.hereGo.__id__].__type__ === "cc.Label");
+    check("WorldMapBody.hereLabelNode 指向文字实例", isTextNode(objs, objs[bodyComp.hereLabelNode.__id__]));
+    check("WorldMapBody.hereGoNode 指向文字实例", isTextNode(objs, objs[bodyComp.hereGoNode.__id__]));
     check("WorldMapBody.mapArea 指向 mapArea 节点", objs[bodyComp.mapArea.__id__] === areaNode);
     check("WorldMapBody.cityCardTemplate 指向城卡模板", objs[bodyComp.cityCardTemplate.__id__] === byName(contract.cityCard));
   }

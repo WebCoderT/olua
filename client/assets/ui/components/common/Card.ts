@@ -108,12 +108,24 @@ export default class Card extends Component {
   public bgGfx: Graphics | null = null;
   @property({ type: Node })
   public stepNode: Node | null = null;
-  @property({ type: Label })
-  public stepLabel: Label | null = null;
-  @property({ type: Label })
-  public nameLabel: Label | null = null;
-  @property({ type: Label })
-  public stateLabel: Label | null = null;
+  @property({ type: Node })
+  public stepLabelNode: Node | null = null;
+  /** `stepLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get stepLabel(): Label | null {
+    return this.stepLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public nameLabelNode: Node | null = null;
+  /** `nameLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get nameLabel(): Label | null {
+    return this.nameLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public stateLabelNode: Node | null = null;
+  /** `stateLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get stateLabel(): Label | null {
+    return this.stateLabelNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     this.repaint();
