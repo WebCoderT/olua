@@ -498,7 +498,9 @@ function StatusEditDialog({
         </>
       }
       hint="归属与 id 是行身份，不可改。状态 id 被技能的「挂载状态」引用，改名不影响引用，改 id 不行（没有改 id 的入口）。"
-      size="md"
+      /* 宽表：下面「按等级属性加成」是 11 个比例列 + 等级 + 删除（#1706）——
+         `lg`（768px）还要横向滚，`xl` 才装得下；页面里其余弹窗仍是各自的档 */
+      size="xl"
       /* Esc 先到编辑弹窗：图片选择器开着时不能让弹窗一起关（改了一半的内容会丢） */
       onClose={() => {
         if (!anyPickerOpen()) onCancel();
@@ -625,7 +627,9 @@ function StatusEditDialog({
                             max={RATIO_LIMIT}
                             step={0.01}
                             placeholder="—"
-                            className="w-20"
+                            /* 11 列并排（#1706）：`w-20` 时 13 列要 ~1080px，`xl` 也装不满；
+                               比例值最多 `-10` / `0.05` 这种宽度，`w-16` 够放且一屏不横滚 */
+                            className="w-16"
                             aria-label={`第 ${index + 1} 级的「${field.label}」`}
                             value={row[field.key as string] ?? ""}
                             onChange={(event) => setRatio(index, field.key as string, event.target.value)}
