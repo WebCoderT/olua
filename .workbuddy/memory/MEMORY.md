@@ -7,7 +7,7 @@
 - 门禁 = `make ci-static` + `make e2e-all` + `make client-test`；用户不说「你自己测试」就只到 `make client-check`。
 - 要跑 e2e：分支先 `merge --no-ff` 进本地 master 再跑，绿了才 PR（不许先合远程）。
 - 主仓只停 master，改动在 `~/worktrees/olua-<issue>`；合并后立刻同步 + 删分支/worktree。并行会话会 reset 主仓 → 验证一律在 worktree，feature 写完立刻 push。
-- 多会话：动笔前 `git status` 认领，只 `git add <明确路径>`；worktree 补 `client/temp/declarations`（`cp -R`）与 `client/assets/resources`（整树 `cp -al`，禁 `ln -s`）。
+- 多会话：动笔前 `git status` 认领，只 `git add <明确路径>`；worktree 补 `client/temp/declarations`（`cp -R`）。**`client/assets/resources` 2026-12-01 起全量入库，worktree 自带，别再 `cp -al`**（目标目录已存在会多套一层，#1700 就是这么 404 的）。
 - 仓库 PUBLIC：密钥 / IP / 邀请码 / JWT / 证书不进库；`website/` 默认不动（改数字前跑 `project.html` 注释里的复算命令）。
 - 现状 ≠ 正确：先按行号实测 `server/src` + `admin/src`；待决定项实时问；文档禁写「不做」，写「暂时放置 + 重开条件」。
 - **同步主仓顺序只能是「先 `reset --hard` → 再写记忆 → 立刻 `memory: #nnnn` 提交」**：`reset --hard` 会连未提交的记忆一起冲掉（#1681、#1685 各丢一次）；中途要 reset 先 `git stash -u`。日日志先 `tail` 再 `cat >>`。
