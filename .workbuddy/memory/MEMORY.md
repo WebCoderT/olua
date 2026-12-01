@@ -58,6 +58,7 @@
 - **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅，别在弹窗 `useEffect` 里现拉**（#1646）：现拉第一帧只能写「正在读…」；`ensure…()` 判据写「数据到手」不写「拉过一次」（失败要能重试）。清单旁给「重扫」；`Field` 是 `<label>`，里面放按钮必须 `preventDefault`。
 - admin 的 `gameData` 是登录时快照：写完配置行必须 `refreshGameData()`；档位选项按「表里真实有的等级」列（`growthLevels`，别用 `1..行数`）。
 - 整边替换页新增即落库；对齐工作台装备清单读 `equipments`；边框/背景清单只有 key + effect，无别名/分组。
+- **预览的参考物必须读库里的当前值，不许抄出厂值**（#1661）：裸模几何 = 库 `equip_aligns` 的 `role:1|2` 覆盖 `role.ts` 出厂值，技能特效 / 挂点工作台都走 `useRoleAlign()`（Layout 预拉 + 版本号订阅 + 对齐页保存后 invalidate）；裸模的**缩放**也取库值。`equip-align.catalog.json` 的 `role` 段与 `role.ts` 逐值一致由 `audit-shared-data` 守着。
 - 画布上的「格子级」覆盖层先合并矩形再画（`cellsToRects`），**禁止「超过 N 个就不画」的静默兜底**：#1645 的 6000 格上限让大图下半整块消失、新刷的（排在 Set 尾部）反而最先丢。
 - 两端共用的算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（`tools/test-*.ts` 用 node 直跑，ESM 不容忍无扩展名的相对 import），admin 直引不复制 —— 位置写错就变「表单显示 A、落库 B」。#1649
 - 特效：技能侧 = `skill_effects` 五类槽位（`status`/`attack`/`skill`/`target`/`area`，类别决定宿主与参考物，五槽全空才回落旧 `skills.effect`；两套偏移**不叠加**），状态侧 = 身上持续的 `effect` —— 「技能特效空着但游戏里有光」先看状态页。施法特效必须在 `config.onClick(...)` 之后播（`caster.facing` 那里才定），8 方向偏移错一格就是它。管理端预览特效**按原画布中心**摆（`RAW`+`trim=false`）。#1652 #1656
