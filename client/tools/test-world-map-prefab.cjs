@@ -137,7 +137,7 @@ try {
   // editor_preview 必须是第一个子节点（#1494/#1517：否则改名或盖住真内容）
   const rootChildren = childrenOf(root);
   check("editor_preview 是根的**第一个**子节点", rootChildren[0]?._name === "editor_preview", `实际是 ${rootChildren[0]?._name}`);
-  // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
+  // 外壳 = 1 枚 DialogFrame 实例，页脚是它的 Foot 子树（#1662 / #1669）
   const shellErrs = shellPreviewErrors(objs, { label: "WorldMapDialog", foot: true });
   check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
   check("editor_preview 有示意地图（FillCircle 圆点）", !!objs.find((o) => o.__type__ === TYPES.fillCircle));

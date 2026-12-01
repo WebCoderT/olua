@@ -9,7 +9,7 @@
  * B. 接线：Game 两字段 + start 注入 + import、Game.scene 两个 uuid == prefab meta、
  *    两处都走 prefab 且缺件 console.warn 降级、页签走 TabItem.onTap、切页只切 active、
  *    列表只重建 content、canManage / canDisband 走显隐
- * C. 反证：两窗都没有 DialogFoot（页脚归属）/ 页签顺序 / 两页同时 active /
+ * C. 反证：两窗都没有页脚（页脚归属）/ 页签顺序 / 两页同时 active /
  *    把 EditBox 烘进 prefab / 契约键与脚本 uuid 写错拿不到东西
  *
  * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
@@ -186,7 +186,6 @@ try {
     toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
     fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
     vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
-    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
     roundRect: compressUuid(JSON.parse(read("assets/ui/components/common/RoundRect.ts.meta")).uuid),
   };
 
@@ -251,7 +250,7 @@ try {
     }
 
     // 两窗都没有 DialogFoot 页脚（layout 都不带 foot / footTexts）
-    check("没有 DialogFoot 页脚（两窗 layout 都不带 foot）", !byName(`${contract.name}_foot`) && !objs.some((o) => o.__type__ === TYPES.dialogFoot));
+    check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
     for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
       check(`外壳示意不含页脚件 ${sub}（无页脚的窗别 mock 页脚）`, !byName(sub));
     }

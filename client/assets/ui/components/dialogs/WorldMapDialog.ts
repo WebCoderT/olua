@@ -20,7 +20,6 @@
 import { Color, Graphics, instantiate, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
 import { toAreaPoint, worldMapLayout } from "../../../configs/layout/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
-import { dialogFootLayout } from "../../../configs/layout/dialogs/frame";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
 import StorageManager from "../../core/StorageManager";
 import { T } from "../../../configs/layout/tokens";
@@ -68,8 +67,8 @@ export default class WorldMapDialog extends BaseDialog {
         title: worldMapLayout.title,
         eyebrow: worldMapLayout.eyebrow,
         size: worldMapLayout.size,
-        foot: dialogFootLayout(worldMapLayout.size, 380),
-        footTexts: { left: worldMapLayout.foot.left, right: worldMapLayout.foot.right },
+        footTexts: worldMapLayout.footTexts,
+        footTextWidth: worldMapLayout.footTextWidth,
       },
       (dialog) => this.mount(dialog),
     );

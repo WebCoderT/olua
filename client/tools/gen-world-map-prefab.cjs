@@ -311,24 +311,23 @@ const preview = b.node("editor_preview", root, [], [], 0, 0);
 const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
 const previewChildren = [];
 
-// 外壳与页脚 = `DialogFrame.prefab` / `DialogFoot.prefab` 的**嵌套实例**（#1662）
+// 外壳（含页脚，自 #1669）= `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
 //
-// 改前这里照着两份公共 prefab 画了 8 个节点：公共组件改版式时这份不会跟着变，而且文案是
-// 烘死的字符串，与运行时 `createDialog({title, eyebrow})` / `createDialogFoot(left, right)`
-// 传的各写了一遍。页脚宽度按运行时的 `dialogFootLayout(size, 380)` —— 画的那份是 460。
+// 改前这里照着公共 prefab 画了 8 个节点：公共组件改版式时这份不会跟着变，而且文案是
+// 烘死的字符串，与运行时 `createDialog({title, eyebrow, footTexts})` 传的各写了一遍。
+// 页脚宽度按 `worldMapLayout.footTextWidth`（380；画的那份是 460）。
 const shellStub = appendPrefabInstance(b, preview, {
   rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-  overrides: shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · MAP"),
+  overrides: [
+    ...shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · MAP"),
+    ...footOverrides(PANEL.width, PANEL.height, {
+      left: "M 键开关 · 点节点看详情",
+      right: "图与图之间步行衔接，暂无传送",
+      textWidth: 380,
+    }),
+  ],
 });
-const footStub = appendPrefabInstance(b, preview, {
-  rel: "ui/prefabs/dialogs/DialogFoot.prefab",
-  overrides: footOverrides(PANEL.width, PANEL.height, {
-    left: "M 键开关 · 点节点看详情",
-    right: "图与图之间步行衔接，暂无传送",
-    textWidth: 380,
-  }),
-});
-previewChildren.push(shellStub, footStub);
+previewChildren.push(shellStub);
 
 // 示意地图：圆点 + 连线 + 名字（坐标是示意，不来自快照；运行时这一整块隐藏）
 const pMap = b.node("preview_map", preview, [], [], AREA.x, AREA.y);

@@ -483,25 +483,24 @@ class PrefabBuilder {
   const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
   const previewChildren = [];
 
-  // 外壳与页脚 = `DialogFrame.prefab` / `DialogFoot.prefab` 的**嵌套实例**（#1662）
+  // 外壳（含页脚，自 #1669）= `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
   //
-  // 改前这里照着两份公共 prefab 画了 8 个节点（VectorPlate 底板 + 标题 / 眉题 / 关闭键 /
+  // 改前这里照着公共 prefab 画了 8 个节点（VectorPlate 底板 + 标题 / 眉题 / 关闭键 /
   // 金线 + 页脚线 / 两端小字）：公共组件改版式时这份不会跟着变，而且文案是烘死的字符串，
-  // 与运行时 `createDialog({title, eyebrow})` / `createDialogFoot(left, right)` 传的
-  // 各写了一遍。现在只覆盖本窗不同的值（尺寸 / 文案 / 页脚几何），其余全部来自目标 prefab。
+  // 与运行时 `createDialog({title, eyebrow, footTexts})` 传的各写了一遍。
+  // 现在只覆盖本窗不同的值（尺寸 / 文案 / 页脚文案与宽度），其余全部来自目标 prefab。
   const shellStub = appendPrefabInstance(b, preview, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息", "快捷键 · C"),
+    overrides: [
+      ...shellOverrides(PANEL.width, PANEL.height, "角色信息", "快捷键 · C"),
+      ...footOverrides(PANEL.width, PANEL.height, {
+        left: "右键脱下装备 · 点击「换」一键换更好",
+        right: "三个入口与主窗叠放，点谁谁置顶",
+        textWidth: 300,
+      }),
+    ],
   });
-  const footStub = appendPrefabInstance(b, preview, {
-    rel: "ui/prefabs/dialogs/DialogFoot.prefab",
-    overrides: footOverrides(PANEL.width, PANEL.height, {
-      left: "右键脱下装备 · 点击「换」一键换更好",
-      right: "三个入口与主窗叠放，点谁谁置顶",
-      textWidth: 300,
-    }),
-  });
-  previewChildren.push(shellStub, footStub);
+  previewChildren.push(shellStub);
 
   // 内观占位：运行时是 RoleInShowView（角色立绘），编辑器里给一块淡板 + 说明，别看起来像空的。
   // 宽度 140（人物本体实际只占 x -190~10，见 equipmentSlotLayout.groups 的注释）—— 再宽就压到右槽位列了

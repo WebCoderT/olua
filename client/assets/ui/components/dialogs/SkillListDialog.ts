@@ -56,7 +56,14 @@ export default class SkillListDialog extends BaseDialog {
     const cfg = skillListDialogLayout;
     const opened = this.openFrame(
       // 页脚文案走 texts（skill_foot_left/right），不在 layout.footTexts
-      { name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size, foot: cfg.foot, footTexts: { left: getText("skill_foot_left"), right: getText("skill_foot_right") } },
+      {
+        name: cfg.name,
+        title: cfg.title,
+        eyebrow: cfg.eyebrow,
+        size: cfg.size,
+        footTexts: { left: getText("skill_foot_left"), right: getText("skill_foot_right") },
+        footTextWidth: cfg.footTextWidth,
+      },
       (dialog) => {
         if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
         this.rebuild();

@@ -9,7 +9,7 @@ const { ccclass, property } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/SkillListDialog.prefab`，由 Game 场景的
  * `Game.skillListDialogPrefab` 静态注入（DialogFrame / SettingsDialogBody 同款，不走 resources.load）。
- * 外壳与页脚仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` / `DialogFoot.prefab` 提供 ——
+ * 外壳与页脚仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` 提供（页脚自 #1669 起在外壳里） ——
  * 这里只承载外壳**里面**的两件静态件：
  * - 技能点行（`skill_points`：左「技能点」标签 + 右数值）；
  * - 技能滚动列表的视口与内容容器（`skill_list_scroll` / `skill_list_content`）。

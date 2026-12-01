@@ -92,8 +92,9 @@ export const worldMapLayout = {
   here: { size: new Size(192, 44), fontSize: T.fontSize.f11, color: T.text[2], nameColor: T.gold[4],
           goText: "步行前往", goSize: new Size(64, 22), goFontSize: 10 },
 
-  /** 页脚提示 */
-  foot: { left: "M 键开关 · 点节点看详情", right: "图与图之间步行衔接，暂无传送" },
+  /** 页脚（稿 19-map 的 .panel-foot）：文案 + 单侧文字块宽（1000 宽窗，两块各 380） */
+  footTexts: { left: "M 键开关 · 点节点看详情", right: "图与图之间步行衔接，暂无传送" },
+  footTextWidth: 380,
 
   /** 节点详情（点节点后显示在右栏底部条） */
   texts: {

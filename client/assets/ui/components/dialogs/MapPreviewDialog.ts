@@ -26,7 +26,7 @@ const DRAG_THRESHOLD = 6;
  * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），
  * **按图片自身比例**等比缩放（contain）后居中放进内容区的最大框（#1490：铺满固定框会把图横拉竖压）;
  * 本体的静态件（预览图 + 路线/点位/标记三层 + 提示行）来自 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
- * （`MapPreviewBody` 组件，Game 场景注入），外壳与页脚复用 DialogFrame / DialogFoot 两份 prefab;
+ * （`MapPreviewBody` 组件，Game 场景注入），外壳（含页脚）复用 DialogFrame.prefab；
  * 点击按「预览区 ↔ 地图像素范围」的等比映射换算成世界坐标：
  * - 左键：委托 AutoBattle.requestMoveTo 自动寻路走过去（玩家手动移动即打断，到达/放弃有提示）
  * - 右键：落点吸附到最近可站立位置后直接传送（setWorldPositionByTransfer，与复活传送同一套入口）
@@ -94,10 +94,14 @@ export default class MapPreviewDialog {
     const layout = mapPreviewDialogLayout;
     const role = StorageManager.findOnlineRole();
     // 标题用当前地图名（configs/map.ts 登记），没读到数据时退回兜底文案
-    const dialog = GameUiHelper.createDialog(layout.name, role ? mapLabelOf(role.onMap) : layout.title, new Vec2(), layout.size, layout.eyebrow);
-    // 页脚（稿 19-map 的 .panel-foot）
-    dialog.addChild(
-      GameUiHelper.createDialogFoot("map_preview_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
+    // 页脚（稿 19-map 的 .panel-foot）随外壳一起建（#1669）
+    const dialog = GameUiHelper.createDialog(
+      layout.name,
+      role ? mapLabelOf(role.onMap) : layout.title,
+      new Vec2(),
+      layout.size,
+      layout.eyebrow,
+      { ...layout.footTexts, textWidth: layout.footTextWidth },
     );
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
