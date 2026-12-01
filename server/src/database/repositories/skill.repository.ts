@@ -36,7 +36,6 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["description", (row) => row.description],
   ["damage_coefficients", (row) => row.damage_coefficients],
   ["status_id", (row) => row.status_id],
-  ["cast_lock_ms", (row) => row.cast_lock_ms],
   ["require_target", (row) => row.require_target],
   ["can_auto", (row) => row.can_auto],
   ["occupation", (row) => row.occupation],

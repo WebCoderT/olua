@@ -51,7 +51,6 @@ export interface SkillDetailSeedLike {
   mpCosts?: number[];
   damageCoefficients?: Array<{ baseType: string; baseTypeRate: number }>;
   statusId?: string;
-  castLockMs?: number;
   requireTarget?: boolean;
   canAuto?: boolean;
   pushDistance?: number;
@@ -95,7 +94,6 @@ export interface SkillDetailData {
   mpCosts: number[];
   damageCoefficients: Array<{ baseType: string; baseTypeRate: number }>;
   statusId: string;
-  castLockMs: number;
   /** 是否为基础攻击技能（#1743）：详情据此不出升级按钮 */
   isBasicAttack: boolean;
   requireTarget: boolean;
@@ -164,7 +162,6 @@ export function applySkillDetailRows(rows: SkillDetailSeedLike[]): void {
           }))
         : [],
       statusId: String(row.statusId ?? ""),
-      castLockMs: finite(row.castLockMs),
       requireTarget: row.requireTarget !== false,
       canAuto: row.canAuto === true,
       pushDistance: finite(row.pushDistance),
