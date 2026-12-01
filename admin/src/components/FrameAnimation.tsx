@@ -4,6 +4,7 @@ import { drawAtlasFrame } from "./atlasDraw";
 import type { PlacedFrame } from "./effectAtlas";
 import { loadPlacedAnimation } from "./effectAtlas";
 import { contentBounds, type ContentBounds } from "./effectFrameGeometry";
+import { framesOfAction } from "./effectAction";
 
 /**
  * 帧动画播放（#732 / 全局统一 #1664）
@@ -57,25 +58,27 @@ const animationCache = new Map<string, Promise<AtlasAnimation | null>>();
 /**
  * 载入一份图集动画（模块级缓存）
  *
- * 帧过滤两件事：
+ * 帧过滤三件事：
  * - `framePrefix`：只播帧名以它开头的帧（怪物 / 装备的 `stand` 表把 8 个方向挤在一张
  *   图集里，`d0_00 … d7_xx`，不筛就八方向来回翻）；缓存键带前缀，同一图集可同时播多个方向；
+ * - `action`：只播指定动作分组（#1731，多动作技能特效 `2004/casting`、`2004/loop`、
+ *   `2004/track` 不筛就按帧号把三组串起来播）；判据与工作台、客户端同一份
+ *   （`framesOfAction`）；缓存键带 action，列表里「整包」和「loop」两条不会共用一份帧；
  * - 空帧：裁剪面积 ≤ 4 px² 的占位图跳过（不过滤会夹空白闪帧）。
  *
  * 没有 plist 时退回把 `基名.png` 当一帧整图 —— 与 `GameFrame.loadFirstFrame` 同口径。
  * 否则「选择器里本来能显示的项」换成动画播放器后会变成「无图」。
  */
-export function loadAtlasAnimation(atlasPath: string, framePrefix = ""): Promise<AtlasAnimation | null> {
+export function loadAtlasAnimation(atlasPath: string, framePrefix = "", action = ""): Promise<AtlasAnimation | null> {
   const base = atlasPath.replace(/^\/+|\/+$/g, "");
-  const cacheKey = `${base}#${framePrefix}`;
+  const cacheKey = `${base}#${framePrefix}#${action}`;
   const cached = animationCache.get(cacheKey);
   if (cached) return cached;
   const task = (async (): Promise<AtlasAnimation | null> => {
     const loaded = await loadPlacedAnimation(base);
     if (loaded) {
-      const frames = (framePrefix ? loaded.frames.filter((frame) => frame.key.startsWith(framePrefix)) : loaded.frames).filter(
-        (frame) => frame.w * frame.h > BLANK_FRAME_MAX_AREA,
-      );
+      const prefixed = framePrefix ? loaded.frames.filter((frame) => frame.key.startsWith(framePrefix)) : loaded.frames;
+      const frames = framesOfAction(prefixed, action).filter((frame) => frame.w * frame.h > BLANK_FRAME_MAX_AREA);
       if (frames.length) return { image: frames[0].image ?? loaded.image, frames };
     }
     if (framePrefix) return null;
@@ -216,6 +219,7 @@ export function FrameAnimation({
   frameRate = 10,
   frameMs,
   framePrefix,
+  action,
   zoomable = true,
   /** 覆盖平滑采样判定（缺省按图集路径：`effect/` 开头 = 光效图集 = 平滑，见 frameSmoothOf） */
   smooth: smoothOverride,
@@ -237,6 +241,11 @@ export function FrameAnimation({
   frameMs?: number;
   /** 只播帧名以它开头的帧（怪物 / 装备 stand 表按方向切，见 loadAtlasAnimation） */
   framePrefix?: string;
+  /**
+   * 只播这个动作分组的帧（#1731；技能特效 `casting` / `loop` / `track`）。
+   * 空串 = 整包；扫不到该分组回落整包（与客户端 `loadFramesForEffect` 同口径）。
+   */
+  action?: string;
   zoomable?: boolean;
   lazy?: boolean;
 }) {
@@ -278,7 +287,7 @@ export function FrameAnimation({
     let framing: Framing | null = null;
     let unsubscribe: (() => void) | null = null;
     let lastSlot = -1;
-    void loadAtlasAnimation(atlas, framePrefix).then((loaded) => {
+    void loadAtlasAnimation(atlas, framePrefix, action).then((loaded) => {
       if (cancelled) return;
       if (!loaded) {
         setFailed(true);
@@ -308,7 +317,7 @@ export function FrameAnimation({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [atlas, size, frameRate, frameMs, framePrefix, smooth, mounted]);
+  }, [atlas, size, frameRate, frameMs, framePrefix, action, smooth, mounted]);
 
   if (!atlas || failed) return <NoImage size={size} />;
 
@@ -349,6 +358,7 @@ export function FrameAnimation({
           frameRate={frameRate}
           frameMs={frameMs}
           framePrefix={framePrefix}
+          action={action}
           smooth={smooth}
           onClose={() => setZoom(false)}
         />
@@ -364,6 +374,7 @@ function AnimationLightbox({
   frameRate,
   frameMs,
   framePrefix,
+  action,
   smooth,
   onClose,
 }: {
@@ -372,6 +383,7 @@ function AnimationLightbox({
   frameRate: number;
   frameMs?: number;
   framePrefix?: string;
+  action?: string;
   smooth: boolean;
   onClose: () => void;
 }) {
@@ -380,7 +392,7 @@ function AnimationLightbox({
     let cancelled = false;
     let unsubscribe: (() => void) | null = null;
     let lastSlot = -1;
-    void loadAtlasAnimation(atlas, framePrefix).then((loaded) => {
+    void loadAtlasAnimation(atlas, framePrefix, action).then((loaded) => {
       if (cancelled || !loaded) return;
       const canvas = canvasRef.current;
       if (!canvas) return;
@@ -402,7 +414,7 @@ function AnimationLightbox({
       cancelled = true;
       unsubscribe?.();
     };
-  }, [atlas, frameRate, frameMs, framePrefix, smooth]);
+  }, [atlas, frameRate, frameMs, framePrefix, action, smooth]);
   return (
     <Lightbox alt={alt} onClose={onClose}>
       <canvas
