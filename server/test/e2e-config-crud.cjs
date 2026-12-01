@@ -21,6 +21,9 @@
  *    先删技能再删状态才成功
  * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
+ * 八、**基础攻击技能**（#1743）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
+ *    动作锁 / 冷却 / 蓝耗 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
+ *    同职业第二条 400，升级被拒（20034 而不是 20036）
  *
  * 进程内起 Nest（与 `e2e-skill-cooldowns` 同款）：这一套全是 HTTP 管理端接口，不需要 WS 夹具，
  * 进程内起服省掉一个子进程与端口等待。走的是 `dist/`，前置是 `npm run build`。
@@ -240,6 +243,172 @@ async function startApp() {
     const snapshotAfterRemove = await snapshot();
     const skillsAfterRemove = (snapshotAfterRemove.data && snapshotAfterRemove.data.skills) || [];
     check(!skillsAfterRemove.some((row) => row.id === "1012"), "删掉后快照里也没有了（客户端下次拉配置就看不见）");
+
+    //#endregion
+
+    //#region 一·五、基础攻击技能：字段全锁、只能 1 档、同职业唯一、不能升级（#1743）
+
+    group("一·五、基础攻击技能：字段全锁、只能 1 档、同职业唯一、不能升级");
+
+    // 故意把所有「该被锁死」的字段都填成冲突值：服务端应当**归一**（不是逐字段报错），
+    // 因为管理端本来就是靠归一保证「勾上标记就等于那一套固定值」
+    const basicCreated = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "1016",
+        owner: "role",
+        label: "基础攻击探针",
+        occupation: "2",
+        isBasicAttack: true,
+        category: "2",
+        targetType: "0",
+        behavior: "status",
+        levelReq: 9,
+        castLockMs: 800,
+        statusId: "9999",
+        cooldowns: [5, 4],
+        mpCosts: [9, 8],
+        distance: 88,
+        action: "attack_near",
+        pushDistance: 120,
+        pushChance: 1,
+        critRate: 0.5,
+        critDamage: 2,
+        defIgnore: 0.5,
+        secondHitRatio: 0.5,
+        pullDistance: 60,
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1.5 }],
+      },
+    });
+    check(basicCreated.code === 0, "带冲突字段也能建（服务端归一，不逐字段打回）", `${basicCreated.status}/${basicCreated.message}`);
+    const basic = basicCreated.data || {};
+    check(basic.isBasicAttack === true, "回执带 isBasicAttack = true", JSON.stringify(basic.isBasicAttack));
+    check(
+      basic.category === "0" && basic.targetType === "1" && basic.behavior === "attack",
+      "分类 / 目标 / 行为被强制成 主动 / 单体 / 单体攻击",
+      `${basic.category}/${basic.targetType}/${basic.behavior}`,
+    );
+    check(basic.levelReq === 1 && basic.castLockMs === 0, "等级需求 = 1、动作锁 = 0（跟动画）", `${basic.levelReq}/${basic.castLockMs}`);
+    check(basic.statusId === "", "挂载状态被清空（永远不挂状态）", JSON.stringify(basic.statusId));
+    check(
+      JSON.stringify(basic.cooldowns) === "[1]" && JSON.stringify(basic.mpCosts) === "[0]",
+      "冷却固定 [1] 秒、蓝耗固定 [0] 点（只有 1 档）",
+      `${JSON.stringify(basic.cooldowns)}/${JSON.stringify(basic.mpCosts)}`,
+    );
+    check(
+      basic.pushDistance === 0 &&
+        basic.pushChance === 0 &&
+        basic.critRate === 0 &&
+        basic.critDamage === 0 &&
+        basic.defIgnore === 0 &&
+        basic.secondHitRatio === 0 &&
+        basic.pullDistance === 0,
+      "六个特殊效果全 0（不允许任何特殊效果）",
+      JSON.stringify([basic.pushDistance, basic.pushChance, basic.critRate, basic.critDamage, basic.defIgnore, basic.secondHitRatio, basic.pullDistance]),
+    );
+    check(
+      Array.isArray(basic.damageCoefficients) && basic.damageCoefficients.length === 1 && basic.damageCoefficients[0].baseTypeRate === 1.5,
+      "伤害系数只有 1 档，倍率本身保留（1.5）",
+      JSON.stringify(basic.damageCoefficients),
+    );
+    check(basic.distance === 88 && basic.action === "attack_near", "距离 / 动作仍可配（它们不在锁死列表里）", `${basic.distance}/${basic.action}`);
+
+    const basicPatched = await api("PATCH", "admin/skills/1016", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4] },
+    });
+    check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
+    check(
+      basicPatched.data && basicPatched.data.category === "0" && basicPatched.data.behavior === "attack" && basicPatched.data.levelReq === 1,
+      "改完还是 主动 / 单体攻击 / 1 级",
+      JSON.stringify(basicPatched.data && [basicPatched.data.category, basicPatched.data.behavior, basicPatched.data.levelReq]),
+    );
+    check(
+      basicPatched.data && JSON.stringify(basicPatched.data.cooldowns) === "[1]" && basicPatched.data.mpCosts.join(",") === "0",
+      "冷却 / 蓝耗仍是 [1] / [0]（传 3 档也不认）",
+      JSON.stringify(basicPatched.data && [basicPatched.data.cooldowns, basicPatched.data.mpCosts]),
+    );
+
+    // 唯一会被「拒」的是系数档数：静默截断等于丢配置（运营以为还留着 11 档）
+    const basicMulti = await api("PATCH", "admin/skills/1016", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }, { baseType: "physicalAttack", baseTypeRate: 2 }] },
+    });
+    check(basicMulti.status === 400, "2 档倍率被拒（不静默截断）", `${basicMulti.status}/${basicMulti.message}`);
+    check(basicMulti.message.includes("只能有 1 级"), "文案说「只能有 1 级」", basicMulti.message);
+    const basicAfterReject = await api("GET", "admin/skills?page=1&size=100&keyword=1016", { token: adminToken, zoneId: ADMIN_ZONE });
+    check(
+      basicAfterReject.data && basicAfterReject.data.list[0] && basicAfterReject.data.list[0].damageCoefficients.length === 1,
+      "被拒的那次一个字节都没写进库",
+      JSON.stringify(basicAfterReject.data && basicAfterReject.data.list[0] && basicAfterReject.data.list[0].damageCoefficients),
+    );
+
+    const basicDuplicate = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "1017",
+        owner: "role",
+        label: "第二个法师普攻",
+        occupation: "2",
+        isBasicAttack: true,
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }],
+      },
+    });
+    check(basicDuplicate.status === 400, "同职业第二条被拒（不知道该用哪条）", `${basicDuplicate.status}/${basicDuplicate.message}`);
+    check(basicDuplicate.message.includes("已经有基础攻击技能"), "文案点名已有的那一条", basicDuplicate.message);
+
+    const basicOtherOccupation = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "1017",
+        owner: "role",
+        label: "道士普攻",
+        occupation: "3",
+        isBasicAttack: true,
+        damageCoefficients: [{ baseType: "taoistAttack", baseTypeRate: 1 }],
+      },
+    });
+    check(basicOtherOccupation.code === 0, "换个职业（道士）能建第二条", `${basicOtherOccupation.status}/${basicOtherOccupation.message}`);
+
+    // 升级：20034「目标不合法」而不是 20036「已到顶」—— 后者暗示「加档就能升」，而档数被锁在 1
+    const roleId = role.data && role.data.id;
+    withDb((db) => {
+      const row = db.prepare("SELECT data, account_id FROM roles WHERE id = ?").get(roleId);
+      const doc = JSON.parse(row.data);
+      doc.skills = { ...(doc.skills || {}), "1016": 1 };
+      doc.skillPoints = 10;
+      db.prepare("UPDATE roles SET data = ? WHERE id = ?").run(JSON.stringify(doc), roleId);
+      db.prepare("UPDATE accounts SET online_role_id = ?, active_zone_id = ? WHERE id = ?").run(roleId, ADMIN_ZONE, row.account_id);
+    });
+    const basicRoleDetail = await api("GET", `roles/${roleId}`, { token: playerToken });
+    check(
+      !!(basicRoleDetail.data && basicRoleDetail.data.data && basicRoleDetail.data.data.skills["1016"]),
+      "准备：存档里已学会基础攻击（学技能没有接口，直改库）",
+    );
+    const basicUpgrade = await api("POST", `roles/${roleId}/skill-upgrade`, {
+      token: playerToken,
+      body: { skillId: "1016", revision: basicRoleDetail.data && basicRoleDetail.data.revision },
+    });
+    check(basicUpgrade.code === 20034, "升级被拒（20034 目标不合法，不是 20036 已到顶）", `${basicUpgrade.status}/${basicUpgrade.code}/${basicUpgrade.message}`);
+    check(basicUpgrade.message.includes("永远是 1 级"), "文案说「永远是 1 级，不能升级」", basicUpgrade.message);
+    const basicLevelAfter = await api("GET", `roles/${roleId}`, { token: playerToken });
+    check(
+      basicLevelAfter.data && basicLevelAfter.data.data && basicLevelAfter.data.data.skills["1016"] === 1,
+      "等级没动（还是 1）、技能点没扣",
+      JSON.stringify(basicLevelAfter.data && basicLevelAfter.data.data && basicLevelAfter.data.data.skills),
+    );
+
+    // 取消标记后就能正常升级 / 又能被别的技能占用同职业（标记是开关，不是单向门）
+    const basicUnmarked = await api("PATCH", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: false } });
+    check(basicUnmarked.code === 0 && basicUnmarked.data && basicUnmarked.data.isBasicAttack === false, "取消标记成功", `${basicUnmarked.status}/${basicUnmarked.message}`);
+
+    await api("DELETE", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE });
+    await api("DELETE", "admin/skills/1017", { token: adminToken, zoneId: ADMIN_ZONE });
 
     //#endregion
 

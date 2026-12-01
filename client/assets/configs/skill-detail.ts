@@ -41,6 +41,8 @@ export interface SkillDetailSeedLike {
   category?: string;
   targetType?: string;
   behavior?: string;
+  /** 是否为基础攻击技能（#1743；旧快照缺这个键 → 按不是处理） */
+  isBasicAttack?: boolean;
   action?: string;
   occupation?: string;
   levelReq?: number;
@@ -94,6 +96,8 @@ export interface SkillDetailData {
   damageCoefficients: Array<{ baseType: string; baseTypeRate: number }>;
   statusId: string;
   castLockMs: number;
+  /** 是否为基础攻击技能（#1743）：详情据此不出升级按钮 */
+  isBasicAttack: boolean;
   requireTarget: boolean;
   canAuto: boolean;
   pushDistance: number;
@@ -146,6 +150,7 @@ export function applySkillDetailRows(rows: SkillDetailSeedLike[]): void {
       category: String(row.category ?? ""),
       targetType: String(row.targetType ?? ""),
       behavior: String(row.behavior ?? "attack"),
+      isBasicAttack: row.isBasicAttack === true,
       action: String(row.action ?? ""),
       occupation: String(row.occupation ?? ""),
       levelReq: finite(row.levelReq, 1) || 1,
