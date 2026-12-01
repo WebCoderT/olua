@@ -26,6 +26,7 @@ export function EntityCard({
   subtitle,
   badge,
   details,
+  body,
   footer,
   actions,
 }: {
@@ -39,6 +40,14 @@ export function EntityCard({
   badge?: ReactNode;
   /** 中部明细行 */
   details?: EntityCardDetail[];
+  /**
+   * 明细行之后的自由区（#1733）
+   *
+   * `details` 每行都是「单行 + truncate」，放不下网格 / 多列对齐的东西 —— 称号卡片要把
+   * 八项属性摆成两列对比网格（`AttributeStats`），塞进 `details` 会被截断成一行字。
+   * 只有需要网格的页面传它，其余三页维持原样。
+   */
+  body?: ReactNode;
   /** 底部左侧的脚注（通常是更新时间） */
   footer?: ReactNode;
   /** 底部右侧的操作按钮 */
@@ -74,6 +83,8 @@ export function EntityCard({
           ))}
         </div>
       ) : null}
+
+      {body !== undefined ? <div className="min-w-0">{body}</div> : null}
 
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-2">
         <span className="legend-num min-w-0 truncate text-[11px] text-ink-5">{footer}</span>
