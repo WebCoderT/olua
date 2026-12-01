@@ -19,6 +19,8 @@
  * 五、**状态段位**：1500（1xxx 段）与 9001 配 role 都 400；9001 配 monster 能建
  * 六、**状态被技能引用拒删**：`skills.status_id` 指向它时 400，消息点名「1015 xxx」；
  *    先删技能再删状态才成功
+ * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
+ *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
  *
  * 进程内起 Nest（与 `e2e-skill-cooldowns` 同款）：这一套全是 HTTP 管理端接口，不需要 WS 夹具，
  * 进程内起服省掉一个子进程与端口等待。走的是 `dist/`，前置是 `npm run build`。
@@ -133,10 +135,35 @@ async function startApp() {
   try {
     //#region 零、准备：起服 → 超管 / 玩家 / 角色
 
-    group("零、准备：起服 → 注册超管与玩家 → 建号");
+    group("零、准备：技能图标目录迁移探针 → 起服 → 注册超管与玩家 → 建号");
+
+    // 技能图标目录收平（#1702）：迁移只在**启动期**跑，探针必须早于 `startApp()`。
+    // 用 1301 / 2301 两个空段位（1013 / 2003 都被后面的用例占着），避免把别人的断言撞掉。
+    withDb((db) => {
+      db.prepare("INSERT INTO skills (id, owner, label, icon) VALUES ('1301', 'role', '旧目录探针', 'skill/icon/8888')").run();
+      db.prepare("INSERT INTO statuses (id, label, icon) VALUES ('2301', '旧目录探针', 'skill/icon/8888')").run();
+    });
 
     app = await startApp();
     check(true, "进程内起服（realtime 入口）成功");
+
+    const migrated = withDb((db) => ({
+      skill: db.prepare("SELECT icon FROM skills WHERE id = '1301'").get(),
+      status: db.prepare("SELECT icon FROM statuses WHERE id = '2301'").get(),
+      leftover:
+        db.prepare("SELECT COUNT(1) AS total FROM skills WHERE icon LIKE 'skill/icon/%'").get()?.total ??
+        -1,
+    }));
+    check(migrated.skill?.icon === "skill/8888", "skills.icon 的 skill/icon/ 前缀被收平", String(migrated.skill?.icon));
+    check(migrated.status?.icon === "skill/8888", "statuses.icon 同样收平", String(migrated.status?.icon));
+    check(Number(migrated.leftover) === 0, "迁移后没有残留 skill/icon/ 行", String(migrated.leftover));
+
+    const cleaned = withDb((db) => {
+      db.prepare("DELETE FROM skills WHERE id = '1301'").run();
+      db.prepare("DELETE FROM statuses WHERE id = '2301'").run();
+      return db.prepare("SELECT COUNT(1) AS total FROM skills WHERE id = '1301'").get()?.total ?? -1;
+    });
+    check(Number(cleaned) === 0, "探针行清掉（不影响后面的列表计数）", String(cleaned));
 
     const superAdmin = await api("POST", "admin/auth/register", {
       body: { username: "gm_config_crud", password: "pass1234", registerCode: "test-admin-code" },

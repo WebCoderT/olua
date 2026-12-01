@@ -2168,6 +2168,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 必须在 `migrateSkillEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
     // 「状态」槽位记录回填到 `statuses.effect_id`，先搬旧值再补槽位不会互相盖掉
     this.migrateStatusEffects();
+    // 技能图标目录收平（#1702）：素材从 `skill/icon/` 提到了 `skill/`
+    this.migrateSkillIconDir();
     this.ensureRoleNameUnique();
     this.ensureSuperAdmin();
   }
@@ -2514,6 +2516,35 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       "effect",
     ]) {
       this.dropColumnIfExists("statuses", column);
+    }
+  }
+
+  /**
+   * 技能图标目录收平（#1702）：`skill/icon/<编号>` → `skill/<编号>`
+   *
+   * 素材包把技能图标从 `resources/skill/icon/` 提到了 `resources/skill/`（`icon/` 这层没了）。
+   * 库里存的是**完整路径**（`skills.icon` / `statuses.icon`），不改的话客户端 `resources.load`
+   * 一路静默空白 —— 没有报错、没有兜底，只有图标位置空着。
+   *
+   * 状态图标本来就选的是同一批技能图标（状态页的图标字段指向 `skill/`），两个表一起改。
+   * 幂等判据是**前缀**：只动 `skill/icon/` 开头的行，跑第二次 0 条。
+   */
+  private migrateSkillIconDir(): void {
+    const legacy = "skill/icon/";
+    const skills = this.execute(
+      `UPDATE skills
+          SET icon = 'skill/' || substr(icon, ${legacy.length + 1})
+        WHERE icon LIKE '${legacy}%'`,
+    ).changes;
+    const statuses = this.execute(
+      `UPDATE statuses
+          SET icon = 'skill/' || substr(icon, ${legacy.length + 1})
+        WHERE icon LIKE '${legacy}%'`,
+    ).changes;
+    if (skills + statuses > 0) {
+      this.logger.log(
+        `技能图标目录迁移：skills ${skills} 行 / statuses ${statuses} 行 skill/icon/ → skill/`,
+      );
     }
   }
 
