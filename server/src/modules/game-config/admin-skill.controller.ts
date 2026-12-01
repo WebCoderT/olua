@@ -29,9 +29,9 @@ const LABEL_HINT =
  * **角色与怪物同一张表**，`owner` 区分、可筛选 —— 技能对两边完全同构（一个动作 + 一套倍率，
  * 或一段状态），分表只会让「同一个技能既给人又给怪」变成复制两份、还必然漂移。
  *
- * 与称号 / 装备 / 怪物同一取向：**只有 list / update，没有 create / remove** ——
- * 角色技能 id 被技能栏 / 快捷键 / 角色存档引用，行清单固定在生成物里。
- * 怪物技能的可增删随 #12 主体那一刀开（同表 `owner=monster`），不在这个入口放行。
+ * #1696 起 **list / create / update / remove 齐备**：角色技能也能从后台造、也能删
+ * （客户端技能列表按快照的 `occupation` 重建，新建的角色技能会直接出现在对应职业里）。
+ * id 分段见 `common/constants/config-id`：角色 1000–8999 / 怪物 9000–9999。
  * 写操作带 `@AuditTarget("skill")`。
  */
 @ApiAudience("admin")
@@ -80,14 +80,16 @@ export class AdminSkillController {
   @AuditTarget("skill")
   @ApiAdminDoc({
     operationId: "adminSkill.create",
-    summary: "新增怪物技能",
+    summary: "新增技能",
     description:
-      "**只支持怪物技能**：`id` 必须是 9000~9999 的四位数字，`owner` 只能是 monster。\n" +
-      "角色技能的 id 被技能栏 / 快捷键 / 角色存档引用，清单固定在生成物里，不能从后台造出来。\n\n" +
-      "没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 冷却 0 / 开启等级 1）。\n" +
+      "id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，\n" +
+      "填了但与段位不一致 → 400（`40000`）。\n\n" +
+      "角色技能（#1696）建完会出现在「技能列表」里，玩家按 `levelReq` / 技能点升级，\n" +
+      "和出厂技能走同一条 `POST /roles/:id/skill-upgrade`；`occupation` 决定它归哪个职业（缺省全职业）。\n\n" +
+      "没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 行为 attack / 冷却 0 / 开启等级 1）。\n" +
       "创建时**全量校验跨字段约束**（与编辑不同：新行没有历史包袱）：状态型要有 statusId、" +
       "主动技能至少一条倍率、statusId 必须真实存在，任一不满足 → 400（`40000`）。\n\n" +
-      "新建的技能还没有任何怪挂载 —— 要在「怪物配置」页给具体的怪挂上技能后才会被释放（挂载接口在怪物控制器里）。",
+      "怪物技能新建后还没有任何怪挂载 —— 要在「怪物配置」页给具体的怪挂上技能后才会被释放（挂载接口在怪物控制器里）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })
   @ApiDataResponse(SkillDto, { description: "创建后的技能配置" })
@@ -99,10 +101,11 @@ export class AdminSkillController {
   @AuditTarget("skill")
   @ApiAdminDoc({
     operationId: "adminSkill.remove",
-    summary: "删除怪物技能",
+    summary: "删除技能",
     description:
-      "两条拒绝（400 `40000`）：**角色技能不可删**（技能栏 / 存档引用）、" +
-      "**被怪物挂载引用中的技能不可删**（先在该怪的挂载里解绑）。\n" +
+      "**被怪物挂载引用中的技能不可删**（400 `40000`，先在该怪的挂载里解绑）。\n\n" +
+      "角色技能也能删（#1696）：已学过它的角色存档里会留下一个查不到配置的键 —— 客户端不显示、" +
+      "不参与战斗，`skill-upgrade` 打过去是 404（`50029`），存档本身不会坏。\n\n" +
       "`id` 不存在 → 404（`50029`）。",
     permissions: [Permission.GAME_CONFIG_WRITE],
   })

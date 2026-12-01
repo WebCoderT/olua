@@ -25,6 +25,7 @@ import {
   SKILL_TARGET_TYPE_VALUES,
 } from "../../../common/constants/game-config";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
+import { SKILL_ID_PATTERN, idRuleText } from "../../../common/constants/config-id";
 import {
   parseCooldownsJson,
   SKILL_COOLDOWN_LIMIT,
@@ -511,21 +512,25 @@ export class UpdateSkillDto {
 }
 
 /**
- * 新增技能的入参（#372：**只给怪物技能开**）
+ * 新增技能的入参（#372 怪物技能 / #1696 起角色技能也开）
  *
- * 角色技能不提供创建：id 被技能栏 / 快捷键 / 角色存档引用，清单固定在生成物里。
- * 所以这里把 id 限制在 **9000 段**（怪物技能段位）—— 运营不可能靠这个接口造出一个
- * 「客户端永远学不会」的 1xxx 技能行。
+ * 角色技能曾经不许从后台造，理由是「id 被技能栏 / 快捷键 / 存档引用，清单固定在生成物里」。
+ * 这半句**已经过期**：客户端 `oeccupationSkills` 现在按配置快照的 `occupation` 重建，
+ * 新建一个 `owner=role` 的技能会直接出现在对应职业的技能列表里（升级走
+ * `POST /roles/:id/skill-upgrade`，不再需要改客户端代码）。
+ *
+ * id 仍然分段（见 `common/constants/config-id`）：角色 1000–8999 / 怪物 9000–9999，
+ * 归属与段位不一致由 service 拒掉 —— 段位就是归属的另一种写法。
  *
  * 其余字段继承 `UpdateSkillDto`（可选）：没传的走建行默认值（见 service 的 `createSkill`）。
  */
 export class CreateSkillDto extends UpdateSkillDto {
-  @ApiProperty({ description: "技能 id（怪物技能段：9000~9999 的四位数字，如 \"9001\"）" })
+  @ApiProperty({ description: "技能 id（角色 1000~8999 / 怪物 9000~9999），如 \"9012\" / \"1012\"" })
   @IsString({ message: "技能 id 必须是字符串" })
-  @Matches(/^9\d{3}$/, { message: "怪物技能 id 必须是 9000~9999 的四位数字（角色技能段 1xxx 不开放创建）" })
+  @Matches(SKILL_ID_PATTERN, { message: `技能 id 必须是${idRuleText("skill")}` })
   id!: string;
 
-  @ApiPropertyOptional({ description: "归属：只能 monster（缺省 monster）", enum: SKILL_OWNER_VALUES })
+  @ApiPropertyOptional({ description: "归属：role / monster（缺省按 id 段推断）", enum: SKILL_OWNER_VALUES })
   @IsOptional()
   @IsIn(SKILL_OWNER_VALUES, { message: `owner 必须是 ${SKILL_OWNER_VALUES.join(" / ")} 之一` })
   owner?: string;

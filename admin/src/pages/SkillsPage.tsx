@@ -34,6 +34,9 @@ import {
 // 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
 import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server/src/common/constants/skill-cooldown";
 import { SKILL_MP_COST_LIMIT } from "../../../server/src/common/constants/skill-mp-cost";
+// id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
+// 比「两边都拦」更难查
+import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
 
 /**
  * 伤害系数的收益基数（**与服务端 `DAMAGE_BASE_TYPES` 同集合**：
@@ -928,6 +931,10 @@ function SkillEditDialog({
 function emptyCreateForm() {
   return {
     id: "9004",
+    // 归属（#1696）：角色也能建。id 段位就是归属的另一种写法，两者必须一致
+    owner: "monster",
+    // 角色技能归哪个职业（全职业 = 三栏都有）；怪物技能服务端固定按全职业处理
+    occupation: "4",
     label: "",
     icon: "",
     category: "0",
@@ -948,10 +955,11 @@ function emptyCreateForm() {
 }
 
 /**
- * 新建怪物技能（#372）
+ * 新建技能（#372 怪物技能；#1696 起角色技能也开）
  *
  * 只开放必要字段（建行默认值由服务端补），建出来之后进「编辑」细调。
- * `id` 限 9000~9999 —— 与 DTO 的 `Matches(/^9\d{3}$/)` 同一口径：角色技能不允许从后台造。
+ * `id` 分段与归属必须一致（角色 1000~8999 / 怪物 9000~9999）—— 校验读的是服务端
+ * `config-id` 那份规则，与接口 400 同一句话。
  */
 function SkillCreateDialog({
   open,
@@ -985,8 +993,30 @@ function SkillCreateDialog({
     setForm(next);
   };
 
+  /**
+   * 切换归属（#1696）：顺手把「还没改过的默认 id」换到对应段
+   *
+   * 不这么做的话，点开「角色」立刻红一条「id 属于怪物段」—— 而这个 id 是表单自己填的。
+   * 只换默认值：运营手填过的 id 一个字都不动（错就让人自己看见）。
+   */
+  const setOwner = (owner: string) => {
+    const next = { ...form, owner };
+    if (owner === "role" && form.id === "9004") next.id = "1012";
+    if (owner === "monster" && form.id === "1012") next.id = "9004";
+    setForm(next);
+  };
+
   const problems: string[] = [];
-  if (!/^9\d{3}$/.test(form.id.trim())) problems.push("id 必须是 9000~9999 的四位数字（怪物技能段）");
+  // id 段位与归属必须一致（#1696）：段位就是归属的另一种写法，配错了会造出
+  // 「客户端按角色技能显示、服务端 AI 从不释放」的行
+  const idOwner = ownerOfConfigId(form.id.trim(), "skill");
+  if (!idOwner) {
+    problems.push(`id 必须是${idRuleText("skill")}`);
+  } else if (idOwner !== form.owner) {
+    problems.push(
+      `id ${form.id.trim()} 属于${SKILL_OWNER_LABELS[idOwner]}段，归属要选「${SKILL_OWNER_LABELS[idOwner]}」（或换个 id）`,
+    );
+  }
   if (!form.label.trim()) problems.push("技能名不能为空");
   const stateful = form.category === "2";
   if (stateful && !form.statusId) problems.push("状态型技能必须指定要挂载的状态");
@@ -1007,9 +1037,12 @@ function SkillCreateDialog({
     setSubmitting(true);
     await onSubmit({
       id: form.id.trim(),
-      owner: "monster",
+      // 归属由 form 决定，id 段位已经在校验段对齐过（#1696）
+      owner: form.owner as CreateSkill["owner"],
       label: form.label.trim(),
       icon: form.icon.trim(),
+      // 角色技能靠这一列进对应职业的技能列表；怪物技能服务端按全职业处理
+      occupation: (form.owner === "role" ? form.occupation : "4") as CreateSkill["occupation"],
       category: form.category as CreateSkill["category"],
       targetType: form.targetType as CreateSkill["targetType"],
       behavior: form.behavior as CreateSkill["behavior"],
@@ -1035,11 +1068,12 @@ function SkillCreateDialog({
   return (
     <Modal
       open
-      title="新增怪物技能"
+      title="新增技能"
       hint={
         <>
-          只能建怪物技能（9000 段）：角色技能的 id 被技能栏 / 快捷键 / 角色存档引用，清单固定在客户端配置里。
-          建完要去「怪物配置」把它挂到具体的怪，服务端 AI 才会释放。
+          id 按归属分段：角色技能 1000~8999、怪物技能 9000~9999（段位与归属必须一致）。
+          角色技能建完直接进对应职业的技能列表，玩家按技能点升级；怪物技能建完要去「怪物配置」
+          挂到具体的怪，服务端 AI 才会释放。
         </>
       }
       size="md"
@@ -1058,12 +1092,32 @@ function SkillCreateDialog({
       }
     >
       <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="id" hint="9000~9999">
+        <Field label="归属" hint="角色技能进技能栏（客户端按配置渲染）；怪物技能由服务端 AI 释放">
+          <Select value={form.owner} onChange={(event) => setOwner(event.target.value)}>
+            {SKILL_OWNER_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="id" hint={form.owner === "monster" ? "怪物技能：9000~9999" : "角色技能：1000~8999"}>
           <Input value={form.id} onChange={(event) => set("id", event.target.value)} />
         </Field>
         <Field label="技能名">
           <Input value={form.label} onChange={(event) => set("label", event.target.value)} />
         </Field>
+        {form.owner === "role" ? (
+          <Field label="职业归属" hint="决定它出现在哪个职业的技能列表里（全职业 = 三栏都有）">
+            <Select value={form.occupation} onChange={(event) => set("occupation", event.target.value)}>
+              {Object.entries(OCCUPATION_LABELS).map(([value, text]) => (
+                <option key={value} value={value}>
+                  {text}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        ) : null}
         <Field label="分类" hint="释放后做什么">
           <Select value={form.category} onChange={(event) => set("category", event.target.value)}>
             {Object.entries(SKILL_CATEGORY_LABELS).map(([value, text]) => (
@@ -1154,10 +1208,10 @@ function SkillCreateDialog({
  * **角色与怪物同一张表**（`owner` 区分）：技能对两边完全同构 —— 一个动作 + 一套倍率，
  * 或一段状态；分表只会让「同一个技能既给人又给怪」变成复制两份并必然漂移。
  *
- * 两种纪律（#372 起）：
- * - **角色技能**：只有「编辑」—— id 被技能栏 / 快捷键 / 角色存档引用，行清单固定；
- * - **怪物技能**：可「新建」「删除」—— 怪物技能随玩法加，id 限 9000 段；
- *   删被怪物挂载引用中的技能会被服务端拒绝（先去怪物页解绑）。
+ * 两种归属都能新增 / 删除（#1696）：
+ * - **角色技能**：id 1000–8999，`occupation` 决定进哪个职业的技能列表（客户端按快照重建，
+ *   新技能不需要改客户端代码）；删除不拦已学档案 —— 配置没了只是不再显示；
+ * - **怪物技能**：id 9000–9999；删被怪物挂载引用中的技能会被服务端拒绝（先去怪物页解绑）。
  * 写操作要 `gameConfig:write`。
  */
 export function SkillsPage() {
@@ -1239,11 +1293,16 @@ export function SkillsPage() {
     }
   };
 
-  /** 新建怪物技能：成功后就地翻到第 1 页（新 id 未必落在当前页的第几条） */
+  /** 新建技能：成功后就地翻到第 1 页（新 id 未必落在当前页的第几条） */
   const submitCreate = async (value: CreateSkill): Promise<boolean> => {
     try {
       const created = await skillsApi.create(value);
-      toastSuccess(`已新增怪物技能「${created.label}」，去「怪物配置」挂到具体的怪才会释放`);
+      // 角色技能建完就能用（客户端按配置渲染技能列表），怪物技能还得挂到具体的怪
+      toastSuccess(
+        created.owner === "monster"
+          ? `已新增怪物技能「${created.label}」，去「怪物配置」挂到具体的怪才会释放`
+          : `已新增角色技能「${created.label}」，玩家现在就能在技能列表里看到并升级`,
+      );
       setCreating(false);
       setPage(1);
       await load();
@@ -1260,7 +1319,12 @@ export function SkillsPage() {
    * 这里只做一次二次确认 —— 删掉后客户端快照里就没了，怪物挂载会成为悬空引用。
    */
   const removeSkill = async (item: Skill) => {
-    if (!window.confirm(`确定删除技能「${item.label}」（${item.id}）？被怪物挂载引用中的技能会被拒绝，需先在「怪物配置」解绑。`)) return;
+    // 角色技能也能删（#1696）：说清「已学过的角色只会不再显示」，免得以为会坏档
+    const extra =
+      item.owner === "monster"
+        ? "被怪物挂载引用中的技能会被拒绝，需先在「怪物配置」解绑。"
+        : "已经学过它的角色存档会留下一个无效条目 —— 不再显示、不参与战斗，存档不会坏。";
+    if (!window.confirm(`确定删除技能「${item.label}」（${item.id}）？${extra}`)) return;
     setRemovingId(item.id);
     try {
       await skillsApi.remove(item.id);
@@ -1277,8 +1341,9 @@ export function SkillsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="技能配置"
-        description={<>角色与怪物同一张表（归属区分）。角色技能只可编辑；怪物技能（9000 段）可新增 / 删除，
-            新建后要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
+        description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— id 按归属分段：
+            角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
+            要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
             动作锁同时锁移动与再次出手，状态型技能必须指定要挂载的状态。</>}
       />
 
@@ -1317,7 +1382,7 @@ export function SkillsPage() {
           <>
             {loading ? <Spinner /> : null}
             <Button className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => setCreating(true)}>
-              新增怪物技能
+              新增技能
             </Button>
           </>
         }
@@ -1395,18 +1460,16 @@ export function SkillsPage() {
                         >
                           编辑
                         </Button>
-                        {/* 角色技能的行清单固定（被技能栏 / 快捷键 / 存档引用），不给删除入口 */}
-                        {item.owner === "monster" ? (
-                          <Button
-                            variant="ghost"
-                            className="px-2.5 py-1 text-xs text-ember-hi"
-                            disabled={!canWrite || removingId === item.id}
-                            loading={removingId === item.id}
-                            onClick={() => void removeSkill(item)}
-                          >
-                            删除
-                          </Button>
-                        ) : null}
+                        {/* 角色技能也能删（#1696）：已学过的存档只留一个查不到配置的键，不显示也不参战 */}
+                        <Button
+                          variant="ghost"
+                          className="px-2.5 py-1 text-xs text-ember-hi"
+                          disabled={!canWrite || removingId === item.id}
+                          loading={removingId === item.id}
+                          onClick={() => void removeSkill(item)}
+                        >
+                          删除
+                        </Button>
                       </div>
                     </td>
                   </tr>

@@ -7729,7 +7729,7 @@
         }
       },
       "post": {
-        "description": "**只支持怪物技能**：`id` 必须是 9000~9999 的四位数字，`owner` 只能是 monster。\n角色技能的 id 被技能栏 / 快捷键 / 角色存档引用，清单固定在生成物里，不能从后台造出来。\n\n没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 冷却 0 / 开启等级 1）。\n创建时**全量校验跨字段约束**（与编辑不同：新行没有历史包袱）：状态型要有 statusId、主动技能至少一条倍率、statusId 必须真实存在，任一不满足 → 400（`40000`）。\n\n新建的技能还没有任何怪挂载 —— 要在「怪物配置」页给具体的怪挂上技能后才会被释放（挂载接口在怪物控制器里）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，\n填了但与段位不一致 → 400（`40000`）。\n\n角色技能（#1696）建完会出现在「技能列表」里，玩家按 `levelReq` / 技能点升级，\n和出厂技能走同一条 `POST /roles/:id/skill-upgrade`；`occupation` 决定它归哪个职业（缺省全职业）。\n\n没传的字段走建行默认值（分类 0 主动 / 目标类型 1 单体 / 行为 attack / 冷却 0 / 开启等级 1）。\n创建时**全量校验跨字段约束**（与编辑不同：新行没有历史包袱）：状态型要有 statusId、主动技能至少一条倍率、statusId 必须真实存在，任一不满足 → 400（`40000`）。\n\n怪物技能新建后还没有任何怪挂载 —— 要在「怪物配置」页给具体的怪挂上技能后才会被释放（挂载接口在怪物控制器里）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkill.create",
         "parameters": [],
         "requestBody": {
@@ -7770,7 +7770,7 @@
             "admin": []
           }
         ],
-        "summary": "新增怪物技能",
+        "summary": "新增技能",
         "tags": [
           "管理端"
         ],
@@ -7851,7 +7851,7 @@
         ]
       },
       "delete": {
-        "description": "两条拒绝（400 `40000`）：**角色技能不可删**（技能栏 / 存档引用）、**被怪物挂载引用中的技能不可删**（先在该怪的挂载里解绑）。\n`id` 不存在 → 404（`50029`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**被怪物挂载引用中的技能不可删**（400 `40000`，先在该怪的挂载里解绑）。\n\n角色技能也能删（#1696）：已学过它的角色存档里会留下一个查不到配置的键 —— 客户端不显示、不参与战斗，`skill-upgrade` 打过去是 404（`50029`），存档本身不会坏。\n\n`id` 不存在 → 404（`50029`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkill.remove",
         "parameters": [
           {
@@ -7894,7 +7894,7 @@
             "admin": []
           }
         ],
-        "summary": "删除怪物技能",
+        "summary": "删除技能",
         "tags": [
           "管理端"
         ],
@@ -8025,6 +8025,61 @@
         "x-olua-query-schema": {
           "$ref": "#/components/schemas/StatusQueryDto"
         }
+      },
+      "post": {
+        "description": "id 由运营手填，按归属分段（角色状态 2000~8999 / 怪物状态 9000~9999 的四位数字）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。\n\n没传的字段走建行默认值：持续 10 秒 / 来源 skill / 分类 buff / 不叠层 / 无周期 / 无控制 /\n无等级曲线 / 无特效 —— 建完进「编辑」逐项配。\n\n`effectId` 必须查得到（不限类别）；`id` 已存在 → 400（`40000`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminStatus.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStatusDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "创建后的状态配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/StatusDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新增状态配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/StatusDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
       }
     },
     "/admin/statuses/{id}": {
@@ -8089,6 +8144,60 @@
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/StatusDto"
         },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "被技能 `statusId` 引用时拒删（400 `40000`），文案会点名「状态 2001 仍被 2 个技能引用（1008 十步一杀 …）」。\n\n运行中的角色状态行（`role_status`）**不拦** —— 它们带过期时间，配置没了只是不再显示。\n`id` 不存在 → 404（`50030`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminStatus.remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "状态 id（如 \"2001\"）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删除成功（data 为 null）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "type": "object",
+                          "nullable": true,
+                          "additionalProperties": true
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除状态配置",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": true,
         "x-olua-permissions": [
           "gameConfig:write"
         ]
@@ -28237,11 +28346,11 @@
           },
           "id": {
             "type": "string",
-            "description": "技能 id（怪物技能段：9000~9999 的四位数字，如 \"9001\"）"
+            "description": "技能 id（角色 1000~8999 / 怪物 9000~9999），如 \"9012\" / \"1012\""
           },
           "owner": {
             "type": "string",
-            "description": "归属：只能 monster（缺省 monster）",
+            "description": "归属：role / monster（缺省按 id 段推断）",
             "enum": [
               "role",
               "monster"
@@ -28646,6 +28755,115 @@
             ]
           }
         }
+      },
+      "CreateStatusDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "状态名（≤50 字）",
+            "maxLength": 50
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（≤200 字；空串 = 不显示图标）",
+            "maxLength": 200
+          },
+          "duration": {
+            "type": "number",
+            "description": "持续时间（秒，>0）",
+            "minimum": 0,
+            "maximum": 86400
+          },
+          "source": {
+            "type": "string",
+            "description": "来源：skill / equipment / privilege / other",
+            "enum": [
+              "skill",
+              "equipment",
+              "privilege",
+              "other"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "描述文案（≤500 字）",
+            "maxLength": 500
+          },
+          "effectId": {
+            "type": "number",
+            "description": "身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改",
+            "minimum": 0
+          },
+          "combat": {
+            "description": "战斗数值修正（整份替换：不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StatusCombatDto"
+              }
+            ]
+          },
+          "levels": {
+            "description": "按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusLevelDto"
+            }
+          },
+          "kind": {
+            "type": "string",
+            "description": "分类：buff / damage / control / speed",
+            "enum": [
+              "buff",
+              "damage",
+              "control",
+              "speed"
+            ]
+          },
+          "maxStacks": {
+            "type": "number",
+            "description": "最大层数（1~99，1 = 不叠）",
+            "minimum": 1,
+            "maximum": 99
+          },
+          "tickMs": {
+            "type": "number",
+            "description": "周期触发间隔（毫秒；0 = 无周期，最小 100）",
+            "minimum": 0,
+            "maximum": 600000
+          },
+          "tickEffect": {
+            "description": "每拍做什么（整份替换：不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StatusTickDto"
+              }
+            ]
+          },
+          "controlFlags": {
+            "description": "控制标记（整份替换：不传则不改）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/StatusControlDto"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "状态 id（角色 2000~8999 / 怪物 9000~9999），如 \"2003\" / \"9003\""
+          },
+          "owner": {
+            "type": "string",
+            "description": "归属：role / monster（缺省按 id 段推断）",
+            "enum": [
+              "role",
+              "monster"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
       },
       "SkillEffectPageDto": {
         "type": "object",

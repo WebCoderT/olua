@@ -111,6 +111,17 @@ export class SkillRepository {
     return this.db.get<SkillRow>("SELECT * FROM skills WHERE id = ?", [id]);
   }
 
+  /**
+   * 引用了某个状态的技能（#1696：删状态前的引用闸）
+   *
+   * 状态只被 `skills.status_id` 这一列引用（运行时的 `role_status` 不算配置引用）。
+   * 返回整行是为了让 400 文案能点名「1008 十步一杀」—— 只说「被 2 个技能引用」，
+   * 运营还得自己一页页找。
+   */
+  listByStatusId(statusId: string): SkillRow[] {
+    return this.db.all<SkillRow>("SELECT * FROM skills WHERE status_id = ? ORDER BY id ASC", [statusId]);
+  }
+
   /** 全量（服务端 AI 的缓存来源：#372 起怪物技能也从 `skills` 表读，表很小一次读全） */
   listAll(): SkillRow[] {
     return this.db.all<SkillRow>("SELECT * FROM skills ORDER BY id ASC");

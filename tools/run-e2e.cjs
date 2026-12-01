@@ -68,6 +68,8 @@ const WEIGHT = {
   "test:e2e:equipment-appearance": 1,
   // 文件库起服 **三次**（准备 + 迁移 + 幂等，进程内 Nest 重启）+ 八段断言，无等待窗（#1685）
   "test:e2e:status-effect": 2,
+  // 进程内起服一次 + 一次直改库（怪物挂载夹具）+ 六段断言，无等待窗（#1696）
+  "test:e2e:config-crud": 1,
   // 文件库起服 **三次**（第一次准备 + 验证，后两次验存量迁移与幂等）+ 一次直写库，
   // 每段都是纯 HTTP，无等待窗（#1656）
   "test:e2e:skill-effect": 2,
