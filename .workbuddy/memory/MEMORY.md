@@ -39,6 +39,7 @@
 - **页脚三归属别混**：运行时建（`openFrame`/`createDialogFoot`）→ 预览挂实例；根下**实体**页脚（Body 用 `@property` 引用组件 + `setTexts`）→ 预览**不许**挂（否则两层），且实体不能改实例（`@property` 只引用本 prefab 内的组件）；无页脚 → 不挂。判断：`grep setFootTexts` + `*_foot` 是根的子节点。
 - 嵌套实例：`appendPrefabInstance(b,parentId,opt)`（从 `instance()` 抽出的独立函数，自建 builder 的老生成器也能调 → 补 `nestedRoots=[]` + finish 里登记 + 组件计数用 `o.node`）；占位节点无 `_name/_children/_components`、`PrefabInfo.fileId`=目标根 fileId、override 走 `cc.TargetInfo.localID`（格式全量见 `skills/olua-client`）。生成器不写 `.meta`（手补 uuid）；重跑 `gen-*-prefabs.cjs` 会把无关 prefab 的 `fileId` 一起重写，只 `git add` 目标文件；`builder.add()` 返回 **index** 不是对象。
 - **override 要查值不只要查存在**：写回目标 prefab 的占位文案（`标题` / `左键操作`）等于没传；反证前先打印实际值确认改对了（带空格的中文容易找不中 → 假绿）。
+- 预览内容块按清单引用（#1667）：`client/tools/lib/prefab-content.cjs` 的 `CONTENT_INSTANCES` + `listRowOverrides()`，审计 `audit-dialog-preview` 按清单全量扫；**占位节点不能挂 children**（动作区只能作兄弟）且**没有 `_name`**（名字只能靠 `_name` override，按节点名找永远是空）；override 可打**脚本组件 @property**（comp key = `节点名|<scriptType 压缩 uuid>`）。没迁的弹窗必须进 `REMAINING` 登记「为什么手画 + 重开条件」。
 - 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659 实测丢过 `Body.rows` / `DialogFoot.leftLabel`）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`，别改测试期望值。
 - prefab 引用另一个 prefab = **字段级资源引用**（`@property({type: Prefab})` + `{__uuid__, __expectedType__: "cc.Prefab"}`，`TabStrip.tabItemPrefab` 先例），属性面板可见可跳转；与节点级嵌套是两件事。引用别放场景静态注入（#1655）—— 一处引用，生成器从目标 `.prefab.meta` 现读 uuid。
 - prefab 三形态 + 内嵌页：页脚归属按「谁建的」分；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
