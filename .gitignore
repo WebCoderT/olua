@@ -76,16 +76,20 @@ deploy.env
 admin/tsconfig.tsbuildinfo
 
 #//////////////////////////
-# 本地数据库（玩家账号 / 密码哈希 / 角色存档 / 审计日志 / 世界怪物实例）
+# 运行时数据库（玩家账号 / 密码哈希 / 角色存档 / 审计日志 / 世界怪物实例）
 #   **绝不进版本库**：仓库是 PUBLIC，提交一次 hash 就永久留在 git 历史里。
-#   配置也不落地到仓库（#1520 删了 config-sync.sql）：导出的快照只用于导入别人的库，
-#   而 config-export 不带 --out 时默认就写这儿 —— 一并忽略，免得手滑提交。
 #//////////////////////////
 server/data/*.db
 server/data/*.db-wal
 server/data/*.db-shm
 server/data/backups/
-server/data/config-sync.sql
+
+# 配置快照**入库**（2026-12-01 起）：`config-sync.sql` 是纯配置的 SQL 文本
+#   （44 张表、一行一条 INSERT、白名单不含账号/存档/审计），多端协作的版本基线。
+#   它只给人导入用 —— 服务端**启动不读它**，不自举、不回落出厂值（#1520 的结论不变）。
+#   流程：git pull → 管理端「系统信息」导入 → 改 → 导出 → 提交。
+#   校验：tools/audit-config-snapshot.cjs（含「不许出现运行时表」这条）。
+#//////////////////////////
 
 # e2e / 本机运行落在 server 根的运行时库（同上，绝不进版本库）
 server/*.db
