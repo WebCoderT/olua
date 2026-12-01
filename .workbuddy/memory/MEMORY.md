@@ -62,6 +62,7 @@
 
 ## 素材 / 部署 / admin（全量 → `skills/olua-deploy`、`skills/olua-admin-ui`）
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs`；border/bg 的 key 就是资源名；装备素材按部位分树。`resources` 目录存在 ≠ 素材在位（#1658）：守卫看四棵素材树。
+- **素材目录改名 = 三处同批**（#1702）：管理端 `rootDir` + 库里存量的完整路径（启动迁移按前缀收平，漏了 = 客户端静默空白）+ 文档/夹具；`audit-resource-refs` 第 5 层扫 `admin/src` 的 `rootDir="..."` 核对磁盘（只扫 rootDir，placeholder 是示例不扫）。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板在服务器渲染。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器 `select-none`；`Field` 是 `<label>`，放按钮要 `preventDefault`。
 - **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅**（#1646）；`ensure…()` 判据写「数据到手」；`gameData` 是登录快照，写完必须 `refreshGameData()`；档位选项按 `growthLevels`。
