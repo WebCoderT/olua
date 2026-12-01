@@ -19,7 +19,7 @@ import { isInstanceSlot, roomKey, splitRoomKey } from "../../common/utils/room-k
 import { ownsZone, shardCountOf, shardOf, shardSegment } from "../../common/utils/shard.util";
 import { newTicketNonce, sealTicket, openTicket } from "./realtime-ticket.util";
 import { MapService, type MapEnterReject } from "../map/map.service";
-import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
+import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { RuntimeConfigService } from "../game-config/runtime-config.service";
 import { RolesService } from "../roles/roles.service";
 import { decodeStoredRoleData } from "../roles/role-data.util";
@@ -852,7 +852,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     for (const socket of this.connections.values()) {
       const row = this.roles.onlineRoleRow(socket.identity.id);
       if (!row) continue; // 没有在线角色：踢下线巡检会处理连接，这里无事可推
-      const signature = `${row.revision}:${row.updated_at}`;
+      // 状态签名也要进判据（#1674）：挂上 / 掉状态不改角色行，只比 revision 的话
+      // 「+20% 血」要等到下一次角色行变化才刷到面板上
+      const signature = `${row.revision}:${row.updated_at}:${this.roles.statusStateSignatureOf(row.account_id)}`;
       if (socket.roleSyncSignature === signature) continue;
       socket.roleSyncSignature = signature;
       const frame = this.buildRoleUpdate(row);
@@ -864,7 +866,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private pushRoleUpdate(socket: TrackedSocket): void {
     const row = this.roles.onlineRoleRow(socket.identity.id);
     if (!row) return;
-    socket.roleSyncSignature = `${row.revision}:${row.updated_at}`;
+    socket.roleSyncSignature = `${row.revision}:${row.updated_at}:${this.roles.statusStateSignatureOf(row.account_id)}`;
     const frame = this.buildRoleUpdate(row);
     if (frame) this.send(socket, frame);
   }
@@ -875,7 +877,11 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
    */
   private buildRoleUpdate(row: RoleRow): RealtimeRoleUpdateMessage | null {
     const data = decodeStoredRoleData(row.data);
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, data));
+    // 面板属性吃状态的比例加成（#1674）：与出伤 / 受击同一份口径（`summarizeOnlineAttributes`）
+    const summary = summarizeOnlineAttributes(
+      roleAttributeSourceOf(row.level, data),
+      this.roles.statusModifiersOf(row.account_id).ratios,
+    );
     return {
       type: "roleUpdate",
       data: {

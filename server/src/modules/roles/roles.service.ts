@@ -1,12 +1,13 @@
 import { HttpStatus, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { BizCode } from "../../common/constants/biz-code";
+import { NO_STATUS_RATIOS } from "../../common/constants/status-level-ratio";
 import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
 import { bindOnDropOf } from "../../common/runtime-config-cache";
 import { compareRoleAttributesOfRole } from "../combat/role-attribute-comparison";
-import { roleAttributeSourceOf, summarizeRoleAttributes, applyAttributeSummary } from "../combat/role-attributes";
+import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
 import { MallPricingService } from "../game-config/mall-pricing.service";
 import {
   equipmentLevelOf,
@@ -22,6 +23,7 @@ import {
   roleLevelExpOf,
   sellPriceOf,
   skillOf,
+  statusOf,
 } from "../../common/runtime-config-cache";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { DrugRepository } from "../../database/repositories/drug.repository";
@@ -537,9 +539,25 @@ export class RolesService {
     // 血蓝收权（#596）：以库里上次落账值为基线，按经过时间结算自然回复后**覆盖**客户端上报值
     // （客户端那份只是血条平滑用的演出预测）。死亡不回复 —— 满血复活必须走 revive 接口。
     // 必须在重算之后：回复上限要用刚算出的 maxHp / maxMp
-    settleVitalsAuthority(stored, data, Date.now(), this.mpRecoverPerSecond());
-    // 上限是上面那步算出来的，夹在它之后；血蓝已由 settleVitalsAuthority 结算（这里纯防御）
-    clampVitals(data);
+    //
+    // 上限吃状态加成（#1674）：上面那步重算写进文档的是**基数**（存档只放基数，理由见
+    // `summarizeOnlineAttributes`），而这一次结算必须按**在线上限**夹 —— 否则挂着「+30% 血」
+    // 的盾存一次档，血条就从 1300 掉回 1000，玩家看到的是「存档偷偷掉血」。
+    // 所以把在线上限塞进一份临时对象里结算，结算完只把结果抄回 `data`（`maxHp` / `maxMp`
+    // 仍是基数，上限永远由这里现算，不由文档记住）。
+    const onlineLimits = this.resolveResourceLimits(existing, data, level);
+    const settled: Record<string, unknown> = {
+      ...data,
+      maxHp: onlineLimits.maxHp,
+      maxMp: onlineLimits.maxMp,
+      hpRecover: onlineLimits.hpRecover,
+    };
+    settleVitalsAuthority(stored, settled, Date.now(), this.mpRecoverPerSecond());
+    // 上限是上面那步算出来的（在线上限），夹在它之后；血蓝已由 settle 结算（这里纯防御）
+    clampVitals(settled);
+    for (const key of ["hp", "mp", "hpRecoverAccumulator", "mpRecoverAccumulator", "vitalsSettledAt"]) {
+      data[key] = settled[key];
+    }
     const row: RoleRow = {
       ...existing,
       // 身份三字段取库里的（#879）：`fields` 里那份已经把客户端上报值换成了库值，两者同源 ——
@@ -1599,7 +1617,8 @@ export class RolesService {
    *
    * 成功路径只改两个值：`data.skills[id]` +1、`data.skillPoints` 扣掉花费，
    * revision 原子 +1（与升级卷轴 / 背包操作同一纪律：失败一律不落库）。
-   * 不重算属性、不补血蓝 —— 技能等级只影响下一次出手的倍率，不影响面板数值。
+   * 不重算属性、不补血蓝 —— 升级只改「下一次出手」用的档位；已经挂在身上的状态留着它
+   * 挂上时的 `skill_level`（#1674），所以面板不会因为升了一级就跳动。
    */
   upgradeSkill(accountId: string, roleId: string, dto: SkillUpgradeDto): SkillUpgradeResultDto {
     const account = this.mustAccount(accountId);
@@ -1617,11 +1636,13 @@ export class RolesService {
       throw new BizException(BizCode.SKILL_UPGRADE_TARGET_INVALID, `认不出的技能：${dto.skillId}`);
     }
     const label = typeof skill.label === "string" && skill.label ? skill.label : dto.skillId;
-    const maxLevel = skillMaxLevelOf(skill.damageCoefficients);
+    // 状态技能的档位在状态行上（#1674）：它们没有伤害系数，只认系数的话永远升不了级
+    const statusLevels = typeof skill.statusId === "string" && skill.statusId ? (statusOf(skill.statusId)?.levelRatios.length ?? 0) : 0;
+    const maxLevel = skillMaxLevelOf({ coefficients: skill.damageCoefficients, statusLevels });
     if (maxLevel <= 0) {
       throw new BizException(
         BizCode.SKILL_UPGRADE_TARGET_INVALID,
-        `「${label}」没有可升的档位（伤害系数为空），升级不会让它变强`,
+        `「${label}」没有可升的档位（伤害系数与状态等级表都是空的），升级不会让它变强`,
       );
     }
 
@@ -2093,12 +2114,18 @@ export class RolesService {
     existing: RoleRow,
     data: Record<string, unknown>,
     levelOverride?: number,
-  ): { maxHp: number; maxMp: number } {
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(levelOverride ?? existing.level, data));
-    if (summary) return { maxHp: summary.maxHp, maxMp: summary.maxMp };
+  ): { maxHp: number; maxMp: number; hpRecover: number } {
+    // 上限吃状态的比例加成（#1674）：护体神盾写着「+20% 血」就该在血条上看得见，
+    // 而存档里的 `data.maxHp` 仍然是基数（见 `summarizeOnlineAttributes` 的注释）
+    const summary = summarizeOnlineAttributes(
+      roleAttributeSourceOf(levelOverride ?? existing.level, data),
+      this.statuses.modifiersOf(existing.id).ratios,
+    );
+    if (summary) return { maxHp: summary.maxHp, maxMp: summary.maxMp, hpRecover: summary.hpRecover };
     return {
       maxHp: Math.max(1, Math.floor(Number(data.maxHp) || 0)),
       maxMp: Math.max(1, Math.floor(Number(data.maxMp) || 0)),
+      hpRecover: Math.max(0, Math.floor(Number(data.hpRecover) || 0)),
     };
   }
 
@@ -2156,14 +2183,32 @@ export class RolesService {
   /**
    * 给本账号在线角色施加一个状态（状态型技能的唯一落点）
    *
+   * @param skillLevel 释放这个状态的技能等级（#1674）：决定按 `statuses.levels` 的哪一档加成。
+   *                   `0` = 不知道（老调用方 / 怪物顺手挂的），读侧按第 1 档
    * @returns 施加后的完整快照；`null` = 不在线，或配置里没有这个状态 / 持续时间配成 0
    *          （后者是运营配错，调用方应当当场报错而不是静默放行）
    */
-  applyStatusToOnlineRole(accountId: string, statusId: string, skillId: string): Array<{ id: string; stacks: number; remainingMs: number }> | null {
+  applyStatusToOnlineRole(
+    accountId: string,
+    statusId: string,
+    skillId: string,
+    skillLevel = 0,
+  ): Array<{ id: string; stacks: number; remainingMs: number }> | null {
     const row = this.onlineRoleRow(accountId);
     if (!row) return null;
-    const applied = this.statuses.apply(row.id, statusId, { skillId });
+    const applied = this.statuses.apply(row.id, statusId, { skillId, skillLevel });
     return applied ? this.statuses.snapshotOf(row.id) : null;
+  }
+
+  /**
+   * 本账号在线角色的状态签名（#1674）：挂上 / 掉 / 叠层 / 等级变化都会变
+   *
+   * roleUpdate 的轮询判据只比角色行（`revision:updated_at`），而**挂状态不改角色行** ——
+   * 没有这个签名，「+20% 血」的状态挂上去之后面板要等到下一次角色行变化才刷新。
+   */
+  statusStateSignatureOf(accountId: string): string {
+    const row = this.onlineRoleRow(accountId);
+    return row ? this.statuses.stateSignatureOf(row.id) : "";
   }
 
   /**
@@ -2173,7 +2218,9 @@ export class RolesService {
    */
   statusModifiersOf(accountId: string): RoleStatusModifiers {
     const row = this.onlineRoleRow(accountId);
-    return row ? this.statuses.modifiersOf(row.id) : { ...NO_STATUS_MODIFIERS };
+    // 中性值也要给**新对象**（`ratios` 单独摊开）：共享 `NO_STATUS_MODIFIERS` 里的那个子对象
+    // 等于把常量本身漏给调用方，谁就地改一格就会污染所有后续结算
+    return row ? this.statuses.modifiersOf(row.id) : { ...NO_STATUS_MODIFIERS, ratios: { ...NO_STATUS_RATIOS } };
   }
 
   /** 清空本账号在线角色的状态（下线 / 被踢；换图不清 —— 换图不是死亡） */
@@ -2220,9 +2267,11 @@ export class RolesService {
       const row = this.onlineRoleRow(account.id);
       if (!row) continue;
       const stored = decodeStoredRoleData(row.data);
-      const { maxHp, maxMp } = this.resolveResourceLimits(row, stored);
-      // 上限要先进 incoming 再结算：settleVitalsAuthority 用 incoming 里的上限做夹取
-      const incoming: Record<string, unknown> = { ...stored, maxHp, maxMp };
+      const { maxHp, maxMp, hpRecover } = this.resolveResourceLimits(row, stored);
+      // 上限要先进 incoming 再结算：settleVitalsAuthority 用 incoming 里的上限做夹取；
+      // `hpRecover` 同样要进（#1674）：回血比例只在上限里生效而不进这里，
+      // 表现就是「面板写着回血 +30%，实际一点没快」
+      const incoming: Record<string, unknown> = { ...stored, maxHp, maxMp, hpRecover };
       settleVitalsAuthority(stored, incoming, now, this.mpRecoverPerSecond());
       const hp = Math.max(0, Math.floor(Number(incoming.hp) || 0));
       const mp = Math.max(0, Math.floor(Number(incoming.mp) || 0));

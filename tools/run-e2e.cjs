@@ -71,6 +71,8 @@ const WEIGHT = {
   // 文件库起服 **三次**（第一次准备 + 验证，后两次验存量迁移与幂等）+ 一次直写库，
   // 每段都是纯 HTTP，无等待窗（#1656）
   "test:e2e:skill-effect": 2,
+  // 文件库起服两次（首启建表 → 灌夹具 → 再启）+ 五段断言，无等待窗（#1674）
+  "test:e2e:status-levels": 2,
 };
 
 function weightOf(script) {

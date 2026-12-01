@@ -31,6 +31,7 @@
 
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
 import { type AttrAllocation, type AttrKey, attrAllocationOf, attrPointRatio } from "../../common/utils/attr-points.util";
+import { applyStatusRatios, StatusRatios } from "../../common/constants/status-level-ratio";
 import {
   combatWeightsOf,
   equipmentAttributesOf,
@@ -175,6 +176,22 @@ export interface RoleAttributeNotes {
  */
 export function summarizeRoleAttributes(source: RoleAttributeSource): RoleAttributeSummary | null {
   return summarizeRoleAttributesWithNotes(source).summary;
+}
+
+/**
+ * 在线角色的属性汇总：在存档属性之上叠一层**状态的比例加成**（#1674）
+ *
+ * 为什么要单独一个入口，而不是给 `summarizeRoleAttributes` 加参数：
+ * 那份汇总会被 `applyAttributeSummary` **写回存档**（后台改档、玩家写档重算）。
+ * 一旦状态加成混进那个返回值，护体神盾挂一分钟就能把 `maxHp` 永久写高 —— 而且
+ * 存档里的数一旦变大，掉状态之后也不会自己降回来（下次汇总用的是存档里的旧基数）。
+ *
+ * 所以口径是：**存档属性 = 纯函数算出来的那份；在线属性 = 它再乘一次状态比例**。
+ * 只有「此刻在战斗 / 要显示面板」的地方调这个函数（roleUpdate / 出伤 / 受击 / 用药上限）。
+ */
+export function summarizeOnlineAttributes(source: RoleAttributeSource, ratios: StatusRatios): RoleAttributeSummary | null {
+  const summary = summarizeRoleAttributes(source);
+  return summary ? applyStatusRatios(summary, ratios) : null;
 }
 
 /**

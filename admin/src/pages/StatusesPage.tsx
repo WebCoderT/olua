@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_KIND_LABELS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
-import type { PageResult, Status, StatusCombat, UpdateStatus } from "../api";
+import type { PageResult, Status, StatusCombat, StatusLevel, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
@@ -29,6 +29,7 @@ interface StatusForm {
   blockChance: string;
   blockFactor: string;
   defenseMultiplier: string;
+  attackMultiplier: string;
   /** 分类（#826 第三批）：只用于分组，行为看 tickMs 与 controlFlags */
   kind: string;
   /** 最大层数（1 = 不叠） */
@@ -44,6 +45,42 @@ interface StatusForm {
   stun: boolean;
   root: boolean;
   silence: boolean;
+  /** 按等级的面板属性比例（#1674）：行 = 等级，每格是字符串（空串 = 这一项该级不参与） */
+  levels: LevelRowForm[];
+}
+
+/** 11 项比例的列定义（顺序 = 服务端 `STATUS_LEVEL_RATIO_KEYS`，两边一致别各自排） */
+const RATIO_FIELDS: Array<{ key: keyof StatusLevel; label: string; hint: string }> = [
+  { key: "maxHp", label: "血上限", hint: "0.05 = +5%" },
+  { key: "maxMp", label: "法上限", hint: "0.05 = +5%" },
+  { key: "physicalAttack", label: "物攻", hint: "区间两端同时乘" },
+  { key: "magicAttack", label: "魔攻", hint: "" },
+  { key: "taoistAttack", label: "道攻", hint: "" },
+  { key: "physicalDefense", label: "物防", hint: "" },
+  { key: "magicDefense", label: "魔防", hint: "" },
+  { key: "taoistDefense", label: "道防", hint: "" },
+  { key: "critRate", label: "暴击率", hint: "加在基础暴击率上" },
+  { key: "critDamage", label: "暴伤", hint: "结果不低于 1" },
+  { key: "hpRecover", label: "回血", hint: "每秒回血" },
+];
+
+/** 一格比例（字符串：空串 = 不参与，0 与空是两件事） */
+type LevelRowForm = Record<string, string>;
+
+/** 比例限界（与 `STATUS_LEVEL_RATIO_LIMIT` 一致：±1000%） */
+const RATIO_LIMIT = 10;
+
+/** 等级档数上限（与接口的 `STATUS_LEVEL_MAX` 一致） */
+const LEVEL_MAX = 50;
+
+/** 一档模型 → 表单行 */
+function toLevelRow(level: StatusLevel): LevelRowForm {
+  const row: LevelRowForm = {};
+  for (const field of RATIO_FIELDS) {
+    const value = level[field.key];
+    row[field.key as string] = typeof value === "number" ? String(value) : "";
+  }
+  return row;
 }
 
 function toForm(item: Status): StatusForm {
@@ -63,6 +100,7 @@ function toForm(item: Status): StatusForm {
     blockChance: item.combat.blockChance === undefined ? "" : String(item.combat.blockChance),
     blockFactor: item.combat.blockFactor === undefined ? "" : String(item.combat.blockFactor),
     defenseMultiplier: item.combat.defenseMultiplier === undefined ? "" : String(item.combat.defenseMultiplier),
+    attackMultiplier: item.combat.attackMultiplier === undefined ? "" : String(item.combat.attackMultiplier),
     kind: item.kind || "buff",
     maxStacks: String(item.maxStacks ?? 1),
     tickMs: String(item.tickMs ?? 0),
@@ -73,6 +111,7 @@ function toForm(item: Status): StatusForm {
     stun: control.stun === true,
     root: control.root === true,
     silence: control.silence === true,
+    levels: (item.levels ?? []).map(toLevelRow),
   };
 }
 
@@ -118,6 +157,15 @@ function StatusEditDialog({
   if (!open || !form || !initial) return null;
 
   const set = <K extends keyof StatusForm>(key: K, value: StatusForm[K]) => setForm({ ...form, [key]: value });
+  /** 改某一级的某一格（`key` 是 RATIO_FIELDS 里的属性名） */
+  const setRatio = (index: number, key: string, value: string) =>
+    set(
+      "levels",
+      form.levels.map((row, i) => (i === index ? { ...row, [key]: value } : row)),
+    );
+  /** 新加一档：11 格全空（= 这一级暂不改任何属性） */
+  const addLevel = () =>
+    set("levels", [...form.levels, Object.fromEntries(RATIO_FIELDS.map((field) => [field.key as string, ""]))]);
 
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("状态名不能为空");
@@ -131,8 +179,12 @@ function StatusEditDialog({
     const message = checkNumber(form[key], { name, min: 0, max: 1 });
     if (message) problems.push(message);
   }
-  if (form.defenseMultiplier.trim() !== "") {
-    const message = checkNumber(form.defenseMultiplier, { name: "防御倍率", min: 0, max: 10 });
+  for (const [key, name] of [
+    ["defenseMultiplier", "防御倍率"],
+    ["attackMultiplier", "攻击倍率"],
+  ] as const) {
+    if (form[key].trim() === "") continue;
+    const message = checkNumber(form[key], { name, min: 0, max: 10 });
     if (message) problems.push(message);
   }
   const maxStacksProblem = checkNumber(form.maxStacks, { name: "最大层数", min: 1, max: 99 });
@@ -165,6 +217,17 @@ function StatusEditDialog({
     if (message) problems.push(message);
   }
 
+  // 按等级的比例（#1674）：逐格校验，消息带「第几级 + 哪一项」——
+  // 「有一格不合法」而说不出是哪一格，运营只能一行行试
+  form.levels.forEach((row, index) => {
+    for (const field of RATIO_FIELDS) {
+      const text = row[field.key as string] ?? "";
+      if (text.trim() === "") continue;
+      const message = checkNumber(text, { name: `第 ${index + 1} 级的「${field.label}」`, min: -RATIO_LIMIT, max: RATIO_LIMIT });
+      if (message) problems.push(message);
+    }
+  });
+
   const canSubmit = problems.length === 0 && !submitting;
 
   const submit = async () => {
@@ -173,6 +236,7 @@ function StatusEditDialog({
     if (form.blockChance.trim() !== "") combat.blockChance = Number(form.blockChance);
     if (form.blockFactor.trim() !== "") combat.blockFactor = Number(form.blockFactor);
     if (form.defenseMultiplier.trim() !== "") combat.defenseMultiplier = Number(form.defenseMultiplier);
+    if (form.attackMultiplier.trim() !== "") combat.attackMultiplier = Number(form.attackMultiplier);
 
     // 周期效果：留空 = 这一项不参与（不是 0）—— 0 会被当成「配了但恒等于 0」，
     // 而服务端的每拍结算对 0 与缺省的处理是一样的，区别只在导出后看得见
@@ -195,6 +259,16 @@ function StatusEditDialog({
       effectScale: Number(form.effectScale) > 0 ? Number(form.effectScale) : 1,
       description: form.description.trim(),
       combat,
+      // 空串不写（= 该级该维度不参与）；整表为空数组 = 没有等级曲线
+      levels: form.levels.map((row) => {
+        const level: StatusLevel = {};
+        for (const field of RATIO_FIELDS) {
+          const text = (row[field.key as string] ?? "").trim();
+          if (text === "") continue;
+          (level as Record<string, number>)[field.key as string] = Number(text);
+        }
+        return level;
+      }),
       kind: form.kind as UpdateStatus["kind"],
       maxStacks: Number(form.maxStacks),
       tickMs: Number(form.tickMs),
@@ -289,7 +363,7 @@ function StatusEditDialog({
       </div>
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">战斗数值修正（整份替换；留空 = 该维度不参与，全空 = 纯表现状态）</span>
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="格挡概率" hint="0~1，如 0.2">
             <Input
               type="number"
@@ -323,6 +397,91 @@ function StatusEditDialog({
               onChange={(event) => set("defenseMultiplier", event.target.value)}
             />
           </Field>
+          <Field label="攻击倍率" hint="≥1，1.5 = 攻击 ×1.5（#1674 补：模型与接口一直支持，表单缺这一格）">
+            <Input
+              type="number"
+              min={0}
+              max={10}
+              step={0.05}
+              placeholder="不参与"
+              value={form.attackMultiplier}
+              onChange={(event) => set("attackMultiplier", event.target.value)}
+            />
+          </Field>
+        </div>
+      </div>
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-medium text-ink-4">
+            按等级属性加成（#1674）：行 = 技能等级，整份替换；每格是提高比例（0.05 = +5%），留空 = 该级该项不参与
+          </span>
+          <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={form.levels.length >= LEVEL_MAX} onClick={addLevel}>
+            加一级
+          </Button>
+        </div>
+        <div className="rounded-xl border border-line bg-surface-0/40 p-4">
+          {form.levels.length === 0 ? (
+            <p className="text-xs text-ink-5">
+              没有等级曲线：这个状态在任何技能等级下都不改面板属性（只按上面的「战斗数值修正」算）。
+              状态技能想做「越练越厚」，就在这里每级加一行。
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-xs">
+                <thead>
+                  <tr className="text-ink-5">
+                    <th className="px-1 pb-2 text-left font-medium">等级</th>
+                    {RATIO_FIELDS.map((field) => (
+                      <th key={field.key} className="px-1 pb-2 text-left font-medium" title={field.hint}>
+                        {field.label}
+                      </th>
+                    ))}
+                    <th className="px-1 pb-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {form.levels.map((row, index) => (
+                    <tr key={index}>
+                      <td className="whitespace-nowrap px-1 py-1 text-ink-5">Lv.{index + 1}</td>
+                      {RATIO_FIELDS.map((field) => (
+                        <td key={field.key} className="px-1 py-1">
+                          <Input
+                            type="number"
+                            min={-RATIO_LIMIT}
+                            max={RATIO_LIMIT}
+                            step={0.01}
+                            placeholder="—"
+                            className="w-20"
+                            aria-label={`第 ${index + 1} 级的「${field.label}」`}
+                            value={row[field.key as string] ?? ""}
+                            onChange={(event) => setRatio(index, field.key as string, event.target.value)}
+                          />
+                        </td>
+                      ))}
+                      <td className="px-1 py-1">
+                        <Button
+                          variant="ghost"
+                          className="px-2 py-1 text-xs text-ember-hi"
+                          onClick={() =>
+                            set(
+                              "levels",
+                              form.levels.filter((_, i) => i !== index),
+                            )
+                          }
+                        >
+                          删除
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-2 text-xs text-ink-6">
+            这一层是「面板百分比」：作用在角色面板（血 / 蓝 / 三攻三防 / 暴击 / 回血）上，
+            多个状态同时挂着时是<b>相加</b>。上面的「战斗数值修正」是另一套 —— 那是战斗结算里的乘数（格挡 / 攻防倍率）。
+          </p>
         </div>
       </div>
       <div>
@@ -404,12 +563,32 @@ function StatusEditDialog({
   );
 }
 
+/**
+ * 按等级加成的列表摘要（#1674）
+ *
+ * 只报「几档 + 最高一级那几项」，不把 11 项全铺开：列表这一格是用来回答
+ * 「这个状态有没有等级曲线 / 大概多强」的，细节进编辑弹窗看。
+ */
+function levelsSummary(levels: StatusLevel[]): string {
+  if (levels.length === 0) return "";
+  const top = levels[levels.length - 1] ?? {};
+  const parts: string[] = [];
+  for (const field of RATIO_FIELDS) {
+    const value = top[field.key];
+    if (typeof value !== "number" || value === 0) continue;
+    const sign = value > 0 ? "+" : "";
+    parts.push(`${field.label} ${sign}${Math.round(value * 100)}%`);
+  }
+  return `${levels.length} 档${parts.length ? ` · 满级 ${parts.join(" / ")}` : ""}`;
+}
+
 /** 战斗修正的列表摘要（空 = 纯表现状态） */
 function combatSummary(combat: StatusCombat): string {
   const parts: string[] = [];
   if (combat.blockChance !== undefined) parts.push(`格挡 ${combat.blockChance}`);
   if (combat.blockFactor !== undefined) parts.push(`格挡系数 ${combat.blockFactor}`);
   if (combat.defenseMultiplier !== undefined) parts.push(`防御 ×${combat.defenseMultiplier}`);
+  if (combat.attackMultiplier !== undefined) parts.push(`攻击 ×${combat.attackMultiplier}`);
   return parts.join(" · ");
 }
 
@@ -547,6 +726,7 @@ export function StatusesPage() {
                 <th className={thClass}>来源</th>
                 <th className={thClass}>持续</th>
                 <th className={thClass}>战斗修正</th>
+                <th className={thClass}>等级加成</th>
                 <th className={thClass}>特效</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -568,6 +748,9 @@ export function StatusesPage() {
                     <td className={tdClass}>{STATUS_SOURCE_LABELS[item.source] ?? item.source}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{item.duration}s</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{summary || <span className="text-ink-6">（纯表现）</span>}</td>
+                    <td className={`${tdClass} text-xs text-ink-4`}>
+                      {levelsSummary(item.levels ?? []) || <span className="text-ink-6">（无等级曲线）</span>}
+                    </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{behaviourSummary(item)}</td>
                     <td className={`${tdClass} max-w-[220px] truncate text-xs text-ink-4`} title={item.effect}>
                       {item.effect ? (

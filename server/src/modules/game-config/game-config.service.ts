@@ -176,6 +176,7 @@ import { MonsterSkillDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from ".
 import {
   serializeCombat,
   serializeControl,
+  serializeLevels,
   serializeTick,
   StatusDto,
   StatusQueryDto,
@@ -2374,6 +2375,8 @@ export class GameConfigService {
     if (dto.effectOffsetY !== undefined) next.effect_offset_y = roundEffectPlacement(dto.effectOffsetY);
     if (dto.effectScale !== undefined) next.effect_scale = roundEffectPlacement(dto.effectScale);
     if (dto.combat !== undefined) next.combat = serializeCombat(dto.combat);
+    // 按等级的属性提高比例（#1674）：整份替换。空数组 = 没有等级曲线（= 旧行为）
+    if (dto.levels !== undefined) next.levels = serializeLevels(dto.levels);
     // #826 第三批：三类 + 层数 + 周期 + 控制。四组都是「整份替换」，不传不改
     if (dto.kind !== undefined) next.kind = dto.kind;
     if (dto.maxStacks !== undefined) next.max_stacks = dto.maxStacks;
