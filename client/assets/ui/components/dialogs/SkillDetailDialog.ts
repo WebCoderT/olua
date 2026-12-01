@@ -27,17 +27,23 @@ interface DetailView {
 /**
  * 技能详情弹窗（#1711）
  *
- * 从技能列表点技能名称 / 说明打开；**hover 提示仍是轻量那一份**，本窗不顶掉它。
+ * 两条入口：技能列表点技能名称 / 说明打开（开关语义，#1711）；
+ * 鼠标停在技能行图标上打开（#1718，`show()`），移出图标即关（`closeIfHovered()`）。
+ * 悬停入口不与轻量 hover 提示叠在一起 —— 图标上只出这一份详情。
  * 这里只做展示：四段字段（基础 / 成长 / 战斗特效 / 特效槽位）全部来自
  * `configs/skill-detail` 的只读快照，升级走服务端 `upgradeSkillOnServer` ——
  * 客户端不按后台字段算任何战斗数值（#670 / 服务端权威）。
  *
  * 开关语义：同一技能再点一次 = 关；点另一个技能 = 收起旧的再开新的（不叠窗）。
+ * 悬停语义相反：再次进入同一个图标仍要显示（不能被「再点即关」当成关窗），
+ * 由 `hovered` 单独记来源，只让 `closeIfHovered()` 收悬停打开的那一份。
  * 升级成功后就地重绘本窗并回调列表重建（技能行上的等级 / 技能点要跟着变）。
  */
 export default class SkillDetailDialog extends BaseDialog {
   /** 当前展示的技能（关闭时清掉，用于「同技能再点即关」） */
   private skillId: SkillId | null = null;
+  /** 本次是否由「悬停图标」打开（只由 closeIfHovered 收，点开的窗不受移出影响） */
+  private hovered = false;
   /** 升级成功后的外部刷新（技能列表就地重建，不重开列表弹窗） */
   private onUpgraded: (() => void) | null = null;
   /** 两条路径共用的视图引用 */
@@ -52,14 +58,30 @@ export default class SkillDetailDialog extends BaseDialog {
    * @param onUpgraded 升级成功后回调（列表重建）
    */
   open(skillId: SkillId, onUpgraded?: () => void): void {
+    // 点击入口保留 #1711 的开关语义：同一技能再点 = 关
     if (this.skillId === skillId && this.dialog && isValid(this.dialog) && this.dialog.active) {
       this.close();
       return;
     }
-    // 切技能 / 残留引用：先收旧的，避免两个详情叠在一起
+    this.showDetail(skillId, onUpgraded, false);
+  }
+
+  /**
+   * 悬停入口（#1718）：移出图标由 `closeIfHovered()` 收，不参与「再点即关」
+   *
+   * 再次进入同一个图标时 `open()` 的判据会把窗关掉，所以这里走独立的 show ——
+   * 悬停是「指到哪看哪」，不是开关。
+   */
+  show(skillId: SkillId, onUpgraded?: () => void): void {
+    this.showDetail(skillId, onUpgraded, true);
+  }
+
+  /** 两种入口共用的开窗路径（先收旧窗，避免两个详情叠在一起） */
+  private showDetail(skillId: SkillId, onUpgraded: (() => void) | undefined, hovered: boolean): void {
     this.close();
     this.skillId = skillId;
     this.onUpgraded = onUpgraded ?? null;
+    this.hovered = hovered;
     const cfg = skillDetailDialogLayout;
     this.openFrame(
       { name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size },
@@ -68,6 +90,16 @@ export default class SkillDetailDialog extends BaseDialog {
         this.render();
       },
     );
+    // 悬停窗挪到技能列表右侧：盖住图标的话开窗当场就 MOUSE_LEAVE，会闪一下就关（#1718）
+    if (hovered && this.dialog && isValid(this.dialog)) {
+      this.dialog.setPosition(cfg.hoverPosition.x, cfg.hoverPosition.y, 0);
+    }
+  }
+
+  /** 鼠标移出图标（#1718）：只收悬停打开的那一份，点名称打开的窗不受影响 */
+  closeIfHovered(): void {
+    if (!this.hovered) return;
+    this.close();
   }
 
   /** prefab 路径：实例化本体；缺注入 / 缺件返回 null，由手拼路径兜底 */
@@ -350,6 +382,7 @@ export default class SkillDetailDialog extends BaseDialog {
     this.view = null;
     this.skillId = null;
     this.onUpgraded = null;
+    this.hovered = false;
   }
 }
 
