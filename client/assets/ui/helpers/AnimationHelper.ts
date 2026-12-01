@@ -570,6 +570,58 @@ export default class AnimationHelper {
   }
 
   /**
+   * 按**播放形态**播放一组帧（#1656 技能特效的 once / loop / hold_last 三态）
+   *
+   * 与 playOnceWithFrames 的分工：那个只管「播一遍即销毁」（旧版单特效的行为，逐像素不变）；
+   * 这里多出「循环」与「播一遍停尾帧」，两者的结束时刻都不是片段播完，只能自己计时回收 ——
+   * Loop 的 FINISHED 永远不会来，停尾帧的那个**不能**销毁（要驻留画面）。
+   *
+   * @param name 动画名称（addClip 的别名，同一节点内需唯一）
+   * @param node 播放动画的节点
+   * @param spriteFrames 帧列表（顺序即播放顺序）
+   * @param mode 播放形态：once 播一遍即销毁 / loop 循环到点销毁 / hold_last 播一遍停尾帧、到点销毁
+   * @param clipSeconds 这一遍动画的时长（秒；帧率 = 帧数 / clipSeconds）
+   * @param lifeSeconds 节点存在时长（秒；<= 0 且 mode = once 时交给片段播完销毁）
+   */
+  static playFramesWithMode(
+    name: string,
+    node: Node,
+    spriteFrames: SpriteFrame[],
+    mode: "once" | "loop" | "hold_last",
+    clipSeconds: number,
+    lifeSeconds: number,
+  ) {
+    if (!spriteFrames.length || !this.animatable(node)) return;
+    const animate = this.useAnimation(node);
+    const duration = clipSeconds > 0 ? clipSeconds : spriteFrames.length;
+    const clip = AnimationClip.createWithSpriteFrames(spriteFrames, spriteFrames.length / duration);
+    clip.enableTrsBlending = false;
+    clip.name = name;
+    // once / hold_last 都是 Normal（播完停尾帧）：once 靠 FINISHED 销毁，hold_last 故意不销毁
+    clip.wrapMode = mode === "loop" ? AnimationClip.WrapMode.Loop : AnimationClip.WrapMode.Normal;
+    animate.addClip(clip, name);
+    animate.play(name);
+    if (mode === "once") {
+      animate.once(
+        Animation.EventType.FINISHED,
+        () => {
+          if (isValid(node, true)) node.destroy();
+        },
+        node,
+      );
+      return;
+    }
+    // loop / hold_last：到点回收。循环的 FINISHED 不会来，停尾帧的不该被 FINISHED 清掉 ——
+    // 二者都只能靠这一拍计时器收尾，否则就是一个永远留在场景树里、再也停不掉的动画。
+    // 计时挂动画组件（Node 上没有 scheduleOnce）：组件随节点销毁，不存在「节点没了回调还在跑」
+    if (lifeSeconds > 0) {
+      animate.scheduleOnce(() => {
+        if (isValid(node, true)) node.destroy();
+      }, lifeSeconds);
+    }
+  }
+
+  /**
    * 使用已有帧列表播放一次并停在尾帧（图集帧等非目录来源，如状态特效）
    * 与 playOnceWithFrames 的区别：播完后**不销毁节点**，保留尾帧画面（护体神盾这类「驻场」特效用）
    * @param name 动画名称

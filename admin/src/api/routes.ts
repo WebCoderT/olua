@@ -1324,6 +1324,33 @@ export const routes = {
      */
     getRecommended: "/admin/runtime-params/recommended",
   },
+  /** adminSkillEffect 模块（4 个接口） */
+  adminSkillEffect: {
+    /**
+     * 技能特效列表（GET /admin/skill-effects）
+     *
+     * category：status（状态） / attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
+     */
+    list: "/admin/skill-effects",
+    /**
+     * 新建技能特效（POST /admin/skill-effects）
+     *
+     * `name` / `resource` / `category` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer` 按类别（区域 = under，其余 over）、`offsets` 全 0、`scale = 1`。
+     */
+    create: "/admin/skill-effects",
+    /**
+     * 删除技能特效（DELETE /admin/skill-effects/{id}）
+     *
+     * 仍被技能槽位引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把槽位清空再删。
+     */
+    delete: (id: string) => `/admin/skill-effects/${encodeURIComponent(id)}`,
+    /**
+     * 编辑技能特效（PATCH /admin/skill-effects/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。
+     */
+    update: (id: string) => `/admin/skill-effects/${encodeURIComponent(id)}`,
+  },
   /** adminSkill 模块（4 个接口） */
   adminSkill: {
     /**

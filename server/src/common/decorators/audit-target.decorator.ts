@@ -42,6 +42,8 @@ export const AUDIT_TARGET_TYPES = [
   "equipmentVariant",
   "growthScalar",
   "skill",
+  // 技能特效库（#1656）：独立记录、可增删；调挂点要能按它单独筛出来
+  "skillEffect",
   "status",
   "zone",
   "guild",

@@ -59,6 +59,13 @@ export interface SkillCaster extends Node {
   playSkillAttack(action: ACTION, direction: DIRECTION, lockMs?: number): boolean;
   /** 设置角色世界坐标（瞬移/传送，相机同步跟随，见 RoleDisplay.setWorldPositionByTransfer） */
   setWorldPositionByTransfer(worldPosition: Vec3): void;
+  /**
+   * 当前面向（#1656）
+   *
+   * 技能特效的 8 方向偏移按它取值。读的时机是「技能实现跑完之后」——
+   * 那时 `playSkillAttack` 已经把朝向改成出手方向，与画面上的动作一致。
+   */
+  readonly facing: DIRECTION;
 }
 
 /** 怪物管理器为技能提供的能力（由 MonsterManager 实现；#670 起只剩「查目标」两件，没有位移） */
@@ -87,6 +94,48 @@ export interface SkillContext {
 
 /** 技能触发输入（由 RoleDisplay 组装，config/level 由 SkillManager 补全） */
 export type SkillContextInput = Omit<SkillContext, "config" | "level">;
+
+//#region 技能特效库（#1656）
+
+/**
+ * 特效类别 = 技能的五个槽位（与服务端 `SKILL_EFFECT_CATEGORY_VALUES` 逐值一致）
+ *
+ * 类别决定**贴谁**：status / attack / skill 挂施法者，target 挂目标（无目标退回施法者），
+ * area 落地面点。类别同时决定管理端预览用哪个参考物对齐 —— 客户端不参与那份口径。
+ */
+export type SkillEffectCategory = "status" | "attack" | "skill" | "target" | "area";
+
+/** 播放形态（与服务端 `SKILL_EFFECT_PLAY_MODE_VALUES` 逐值一致） */
+export type SkillEffectPlayMode = "once" | "loop" | "hold_last";
+
+/** 层级：人物上方 / 人物下方（与服务端 `SKILL_EFFECT_LAYER_VALUES` 逐值一致；地面圈必须在下） */
+export type SkillEffectLayer = "over" | "under";
+
+/**
+ * 一条特效记录（快照里嵌在技能的槽位上，客户端只取「怎么演」这几项）
+ *
+ * `offsets` 是 8 方向偏移，下标顺序 = `configs/animation.directions`（上 / 右上 / 右 / 右下 /
+ * 下 / 左下 / 左 / 左上）；服务端「全 0 存空数组」省体积，所以读侧必须按定长补 0。
+ */
+export interface SkillEffectConfig {
+  /** 特效图集路径（resources 下 plist，不含扩展名；多页 @0/@1 由 AnimationHelper 拼） */
+  resource: string;
+  /** 播放形态 */
+  playMode: SkillEffectPlayMode;
+  /** 驻留时长（秒；0 = 跟施法动作，即一拍动作的时长） */
+  duration: number;
+  /** 层级 */
+  layer: SkillEffectLayer;
+  /** 8 方向偏移（长度恒为 8，缺项由 toSkillEffect 补 0） */
+  offsets: Array<{ x: number; y: number }>;
+  /** 等比缩放（1 = 原始尺寸） */
+  scale: number;
+}
+
+/** 技能挂的五个特效槽位（哪一类没配就没有这个键） */
+export type SkillEffectSlots = Partial<Record<SkillEffectCategory, SkillEffectConfig>>;
+
+//#endregion
 
 // 技能接口
 export interface SkillConfig {
@@ -136,6 +185,14 @@ export interface SkillConfig {
   effectOffsetY?: number;
   /** 技能特效的等比缩放（1 = 原始尺寸；#1652） */
   effectScale?: number;
+  /**
+   * 五个特效槽位（#1656）：状态 / 攻击 / 技能 / 目标 / 区域，各自引用一条特效记录。
+   *
+   * 有槽位就按槽位演（见 core/EffectManager）；**一条都没有时**才回落到上面的旧版单特效
+   * （`effect` / `effectIsOnSelf` / `effectOffsetX` / `effectOffsetY` / `effectScale`）——
+   * 那五项是 #1652 的单特效口径，和槽位里的记录各存一份偏移，不会叠加。
+   */
+  effectSlots?: SkillEffectSlots;
   /**
    * 释放成功后给**自己**挂的状态 id（#367：替代原来手写在 configs/status 的 skillStatusMap）
    * 状态型技能必填；普通伤害技能留空

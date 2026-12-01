@@ -62,6 +62,14 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["effect_offset_x", (row) => row.effect_offset_x],
   ["effect_offset_y", (row) => row.effect_offset_y],
   ["effect_scale", (row) => row.effect_scale],
+  // 技能特效槽位（#1656）：漏登记同样是「PATCH 200 但库没变」——
+  // 技能页五个下拉保存后，客户端读快照还是旧特效
+  ["effect_status_id", (row) => row.effect_status_id],
+  ["effect_attack_id", (row) => row.effect_attack_id],
+  ["effect_skill_id", (row) => row.effect_skill_id],
+  ["effect_target_id", (row) => row.effect_target_id],
+  ["effect_area_id", (row) => row.effect_area_id],
+  ["effect_migrated", (row) => row.effect_migrated],
   ["updated_at", (row) => row.updated_at],
 ];
 

@@ -10,7 +10,8 @@ import type { MapConfig, MapId, NpcData } from "../types/map";
 import { OECCUPATION } from "../types/role";
 import type { SpeedRate } from "../types/animation";
 import { ACTION } from "../types/animation";
-import type { DamageCoefficient, SkillBehavior, SkillData, SkillId } from "../types/skill";
+import { directions } from "./animation";
+import type { DamageCoefficient, SkillBehavior, SkillData, SkillEffectCategory, SkillEffectConfig, SkillEffectSlots, SkillId } from "../types/skill";
 import { SkillTargetType, SkillType } from "../types/skill";
 import type { MonsterPresentation, MonsterRuntimeStats } from "../types/monster";
 import type {
@@ -1532,6 +1533,25 @@ export const QUEST_KIND_LABELS: Record<string, string> = {
  * 那只是快照还没到。
  */
 
+/** 快照里嵌在技能槽位上的一条特效记录（服务端 `SkillEffectDto`；#1656） */
+export interface SkillEffectSeedLike {
+  id: number;
+  name: string;
+  /** 图集路径（resources 下 plist，不含扩展名） */
+  resource: string;
+  /** status / attack / skill / target / area */
+  category: string;
+  /** once / loop / hold_last */
+  playMode: string;
+  /** 驻留时长（秒；0 = 跟施法动作） */
+  duration: number;
+  /** over / under */
+  layer: string;
+  /** 8 方向偏移（全 0 时服务端存空数组；快照类型里 x / y 可选，读侧补 0） */
+  offsets: Array<{ x?: number; y?: number }>;
+  scale: number;
+}
+
 /** 服务端技能行（快照 `skills` 段；与 `skill-seed.ts` 的 `SkillSeedRow` 同形） */
 export interface SkillSeedLike {
   id: string;
@@ -1570,6 +1590,12 @@ export interface SkillSeedLike {
   pushDistance: number;
   /** 释放行为（#1166：attack | status | dash；旧快照缺这列时按 attack 兜底） */
   behavior: string;
+  /** 五个特效槽位（#1656）：服务端把 id 展开成完整记录，旧快照没有这五个键 */
+  effectStatus?: SkillEffectSeedLike | null;
+  effectAttack?: SkillEffectSeedLike | null;
+  effectSkill?: SkillEffectSeedLike | null;
+  effectTarget?: SkillEffectSeedLike | null;
+  effectArea?: SkillEffectSeedLike | null;
 }
 
 /** 技能数值表（内容全部来自服务端；加载期为空） */
@@ -1609,6 +1635,57 @@ export const skillTargetTypeLabels: Record<SkillTargetType, string> = {
   [SkillTargetType.SELF]: "自身",
 };
 
+/** 槽位键 → 快照里的字段名（#1656；顺序与 `skill_effects` 的类别一致） */
+const SKILL_EFFECT_SLOT_FIELDS: Array<[SkillEffectCategory, keyof SkillSeedLike]> = [
+  ["status", "effectStatus"],
+  ["attack", "effectAttack"],
+  ["skill", "effectSkill"],
+  ["target", "effectTarget"],
+  ["area", "effectArea"],
+];
+
+/**
+ * 快照里的一条特效记录 → 客户端演出配置（#1656）
+ *
+ * 三件事都在这里做完，EffectManager 只照着演：
+ * - **定长补 0**：服务端「全 0 存空数组」省体积，读侧一律补成 8 项，
+ *   否则某个方向配过偏移、其它方向全空时下标会整体错位；
+ * - **枚举兜底**：不认识的 playMode / layer 落到 once / over（= #1652 之前的老行为），
+ *   坏配置演得不对可以接受，演不出来或者播不停不行；
+ * - **空资源返回 undefined**：槽位引用的记录被删 / 资源清空时当作没配。
+ */
+function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffectConfig | undefined {
+  const resource = String(row?.resource ?? "").trim();
+  if (!resource) return undefined;
+  const raw = Array.isArray(row?.offsets) ? row!.offsets : [];
+  const offsets = directions.map((_, index) => {
+    const item = raw[index];
+    return { x: Number(item?.x) || 0, y: Number(item?.y) || 0 };
+  });
+  const scale = Number(row?.scale);
+  return {
+    resource,
+    playMode: row?.playMode === "loop" || row?.playMode === "hold_last" ? row.playMode : "once",
+    duration: Math.max(0, Number(row?.duration) || 0),
+    layer: row?.layer === "under" ? "under" : "over",
+    offsets,
+    scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
+  };
+}
+
+/** 技能行 → 五个槽位（只保留真的配了资源的槽位；一条都没有返回 undefined = 走旧版单特效） */
+function toSkillEffectSlots(row: SkillSeedLike): SkillEffectSlots | undefined {
+  const slots: SkillEffectSlots = {};
+  let count = 0;
+  for (const [category, field] of SKILL_EFFECT_SLOT_FIELDS) {
+    const effect = toSkillEffect(row[field] as SkillEffectSeedLike | null | undefined);
+    if (!effect) continue;
+    slots[category] = effect;
+    count += 1;
+  }
+  return count > 0 ? slots : undefined;
+}
+
 /** 服务端行 → 客户端数值行（不含 onClick：释放实现由 configs/skill 按 id 接上） */
 function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
   return {
@@ -1641,6 +1718,8 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     effectOffsetX: Number(row.effectOffsetX) || 0,
     effectOffsetY: Number(row.effectOffsetY) || 0,
     effectScale: Number(row.effectScale) > 0 ? Number(row.effectScale) : 1,
+    // 五槽位（#1656）：有槽位按槽位演，一条都没有才回落到上面的旧版单特效
+    effectSlots: toSkillEffectSlots(row),
     statusId: row.statusId || undefined,
     castLockMs: Number(row.castLockMs) || 0,
     // 缺省 true：绝大多数技能都要有目标才能放；自身 / 状态型技能在表里显式写 false

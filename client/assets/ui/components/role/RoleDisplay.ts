@@ -492,6 +492,17 @@ export default class RoleDisplay extends Node {
     return this.attacking;
   }
 
+  /**
+   * 当前面向（#1656）
+   *
+   * 技能特效的 8 方向偏移按它取值（`EffectManager.play` 的 direction 入参）。
+   * 读的时机是技能实现跑完之后：那时 `startAttack` 已经把 direction 改成出手方向，
+   * 「特效往哪偏」与「人物朝哪打」是同一个方向。
+   */
+  get facing(): DIRECTION {
+    return this.direction;
+  }
+
   /** 攻击动画播放完成：解锁、回到待机/恢复移动，并执行待结算回调 */
   private onAttackFinished() {
     if (!this.attacking) return;

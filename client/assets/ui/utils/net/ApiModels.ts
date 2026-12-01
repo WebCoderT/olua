@@ -4032,6 +4032,68 @@ export type UpdateRank = {
   attributes?: ConfigAttributes;
 };
 
+export type SkillEffectOffset = {
+  /**
+   * 水平偏移（像素，右为正）
+   */
+  x?: number;
+  /**
+   * 垂直偏移（像素，上为正，与引擎世界坐标同口径）
+   */
+  y?: number;
+};
+
+export type SkillEffect = {
+  /**
+   * 自增 id（技能槽位引用它）
+   */
+  id: number;
+  /**
+   * 显示名（技能页下拉与列表显示它）
+   */
+  name: string;
+  /**
+   * 图集路径（resources 相对路径，不含扩展名；管理端只从 effect/skill/ 选）
+   */
+  resource: string;
+  /**
+   * 类别：status（状态） / attack（攻击） / skill（技能） / target（目标） / area（区域）
+   */
+  category: "status" | "attack" | "skill" | "target" | "area";
+  /**
+   * 播放形态：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）
+   */
+  playMode: "once" | "loop" | "hold_last";
+  /**
+   * 持续时长（秒；0 = 跟施法动作时长）。播一次 / 停尾帧都按它决定何时销毁
+   */
+  duration: number;
+  /**
+   * 层级：over（人物上方） / under（人物下方）
+   */
+  layer: "over" | "under";
+  /**
+   * 8 方向偏移（定长 8 项，下标 = 上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上）
+   */
+  offsets: SkillEffectOffset[];
+  /**
+   * 等比缩放（1 = 原始尺寸；0.1 ~ 10）
+   */
+  scale: number;
+  /**
+   * 备注
+   */
+  note: string;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 被多少个技能槽位引用（列表页用；详情 / 客户端配置里不带）
+   */
+  refCount?: number;
+};
+
 export type DamageCoefficient = {
   /**
    * 收益基数属性（maxHp / hpRecover / physicalAttack / magicAttack / taoistAttack / physicalDefense / magicDefense / taoistDefense）
@@ -4096,6 +4158,26 @@ export type Skill = {
    * 技能特效的等比缩放（1 = 原始尺寸；0.1 ~ 10）
    */
   effectScale: number;
+  /**
+   * 状态槽位引用的特效记录（null = 未配；#1656）
+   */
+  effectStatus?: SkillEffect | null;
+  /**
+   * 攻击槽位引用的特效记录（null = 未配；#1656）
+   */
+  effectAttack?: SkillEffect | null;
+  /**
+   * 技能槽位引用的特效记录（null = 未配；#1656）
+   */
+  effectSkill?: SkillEffect | null;
+  /**
+   * 目标槽位引用的特效记录（null = 未配；#1656）
+   */
+  effectTarget?: SkillEffect | null;
+  /**
+   * 区域槽位引用的特效记录（null = 未配；#1656）
+   */
+  effectArea?: SkillEffect | null;
   /**
    * 冷却（秒）
    */
@@ -4239,6 +4321,26 @@ export type UpdateSkill = {
    */
   effectScale?: number;
   /**
+   * 状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 status
+   */
+  effectStatusId?: number;
+  /**
+   * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectAttackId?: number;
+  /**
+   * 技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectSkillId?: number;
+  /**
+   * 目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectTargetId?: number;
+  /**
+   * 区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectAreaId?: number;
+  /**
    * 冷却（秒，0 = 不限制）
    */
   cooldown?: number;
@@ -4357,6 +4459,26 @@ export type CreateSkill = {
    * 技能特效等比缩放（0.1 ~ 10；1 = 原始尺寸）
    */
   effectScale?: number;
+  /**
+   * 状态槽位：引用一条特效记录的 id（0 = 取消配置；#1656）。记录类别必须是 status
+   */
+  effectStatusId?: number;
+  /**
+   * 攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectAttackId?: number;
+  /**
+   * 技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectSkillId?: number;
+  /**
+   * 目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectTargetId?: number;
+  /**
+   * 区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）
+   */
+  effectAreaId?: number;
   /**
    * 冷却（秒，0 = 不限制）
    */
@@ -4655,6 +4777,114 @@ export type UpdateStatus = {
    * 控制标记（整份替换：不传则不改）
    */
   controlFlags?: StatusControl;
+};
+
+export type SkillEffectPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的特效记录
+   */
+  list: SkillEffect[];
+};
+
+export type CreateSkillEffect = {
+  /**
+   * 显示名（≤50 字）
+   */
+  name?: string;
+  /**
+   * 图集路径（必须落在 effect/ 下，管理端只列 effect/skill/）
+   */
+  resource?: string;
+  /**
+   * 类别
+   */
+  category?: "status" | "attack" | "skill" | "target" | "area";
+  /**
+   * 播放形态
+   */
+  playMode?: "once" | "loop" | "hold_last";
+  /**
+   * 持续时长（秒；0 = 跟施法动作；上限 3600）
+   */
+  duration?: number;
+  /**
+   * 层级
+   */
+  layer?: "over" | "under";
+  /**
+   * 8 方向偏移（整份替换；最多 8 项，缺项按 0）
+   */
+  offsets?: SkillEffectOffset[];
+  /**
+   * 等比缩放（0.1 ~ 10；1 = 原始尺寸）
+   */
+  scale?: number;
+  /**
+   * 备注（≤200 字）
+   */
+  note?: string;
+};
+
+export type UpdateSkillEffect = {
+  /**
+   * 显示名（≤50 字）
+   */
+  name?: string;
+  /**
+   * 图集路径（≤200 字；必须落在 effect/ 下，管理端只列 effect/skill/）
+   */
+  resource?: string;
+  /**
+   * 类别
+   */
+  category?: "status" | "attack" | "skill" | "target" | "area";
+  /**
+   * 播放形态
+   */
+  playMode?: "once" | "loop" | "hold_last";
+  /**
+   * 持续时长（秒；0 = 跟施法动作；上限 3600）
+   */
+  duration?: number;
+  /**
+   * 层级
+   */
+  layer?: "over" | "under";
+  /**
+   * 8 方向偏移（整份替换；最多 8 项，缺项按 0）
+   */
+  offsets?: SkillEffectOffset[];
+  /**
+   * 等比缩放（0.1 ~ 10；1 = 原始尺寸）
+   */
+  scale?: number;
+  /**
+   * 备注（≤200 字）
+   */
+  note?: string;
+};
+
+export type SkillEffectDeleted = {
+  /**
+   * 被删掉的记录 id
+   */
+  id: number;
+  /**
+   * 是否删除成功（引用检查通过才会走到这里）
+   */
+  deleted: boolean;
 };
 
 export type EquipmentPoint = {
@@ -12134,7 +12364,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */
@@ -12689,6 +12919,33 @@ export type StatusQuery = {
    * 归属筛选：role / monster（不传 = 两边都要）
    */
   owner?: "role" | "monster";
+};
+
+export type SkillEffectQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配名称与资源路径
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+  /**
+   * 类别筛选：status / attack / skill / target / area（不传 = 全部）
+   */
+  category?: "status" | "attack" | "skill" | "target" | "area";
 };
 
 export type QuestQuery = {
