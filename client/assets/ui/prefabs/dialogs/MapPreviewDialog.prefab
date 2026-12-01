@@ -689,6 +689,11 @@
       "__id__": 0
     },
     "fileId": "5JvGbrDNnTmZIok2qun2Yw",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 17
+      }
+    ],
     "instance": null,
     "targetOverrides": null
   },
@@ -765,12 +770,7 @@
     "instance": {
       "__id__": 37
     },
-    "targetOverrides": null,
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 17
-      }
-    ]
+    "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",

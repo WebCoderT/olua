@@ -181,7 +181,12 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "TxtlvtkacYWgaFg0rLxCqu"
+    "fileId": "TxtlvtkacYWgaFg0rLxCqu",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 5
+      }
+    ]
   },
   {
     "__type__": "cc.CompPrefabInfo",
@@ -205,11 +210,6 @@
       "__expectedType__": "cc.Prefab"
     },
     "fileId": "GoyGkRcvtZg44PQthWv/vt",
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 5
-      }
-    ],
     "instance": {
       "__id__": 11
     }

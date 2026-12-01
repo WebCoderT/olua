@@ -337,7 +337,15 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "dbe6fXWxh0StW6CMdd0BHCc"
+    "fileId": "dbe6fXWxh0StW6CMdd0BHCc",
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 4
+      },
+      {
+        "__id__": 8
+      }
+    ]
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -385,15 +393,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "d47f7lT4m7bFpNsvGj6VTJp",
-    "nestedPrefabInstanceRoots": [
-      {
-        "__id__": 4
-      },
-      {
-        "__id__": 8
-      }
-    ]
+    "fileId": "d47f7lT4m7bFpNsvGj6VTJp"
   },
   {
     "__type__": "cc.CompPrefabInfo",
