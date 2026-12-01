@@ -35,7 +35,10 @@
 ## 客户端 / 引擎（全量 → `skills/olua-client`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` 会静默放行 → 穿怪）。
 - HUD 固定件全 prefab（#1632 收口）：矢量/贴图留空槽位 + 视图 `onLoad` 现画/填帧；一份多用时差异走 `@property` 且必须在 `addChild` 前给；「清空重建」要留 keep 集合。
-- 行 prefab（#1651/#1659）：**嵌套实例已打通** —— `builder.instance(parent,{rel,overrides})`，占位节点无 `_name/_children/_components`、`PrefabInfo.fileId`=目标根 fileId、根 `nestedPrefabInstanceRoots` 必登记、override 走 `cc.TargetInfo.localID`（格式全量见 `skills/olua-client` 五之十一·补零）；`shellPreview(...,{shellInstance:true})` 默认关，只迁了 SkillListDialog 其余逐批迁。生成器不写 `.meta`（手补 uuid）；重跑 `gen-*-prefabs.cjs` 会把无关 prefab 的 `fileId` 一起重写，只 `git add` 目标文件；`builder.add()` 返回 **index** 不是对象。
+- 弹窗外壳 / 页脚全实例（#1662 收口）：25 份带 `editor_preview` 的弹窗，外壳 = 1 枚 `DialogFrame` 实例（override 只放尺寸 / 标题 / 眉题）、页脚 = 1 枚 `DialogFoot` 实例（几何 + 两端文案）；**文案只许在 override 里**，`preview_plate` / `preview_title` / `preview_foot_*` 一个不留（守点 `audit-dialog-shell`）。
+- **页脚三归属别混**：运行时建（`openFrame`/`createDialogFoot`）→ 预览挂实例；根下**实体**页脚（Body 用 `@property` 引用组件 + `setTexts`）→ 预览**不许**挂（否则两层），且实体不能改实例（`@property` 只引用本 prefab 内的组件）；无页脚 → 不挂。判断：`grep setFootTexts` + `*_foot` 是根的子节点。
+- 嵌套实例：`appendPrefabInstance(b,parentId,opt)`（从 `instance()` 抽出的独立函数，自建 builder 的老生成器也能调 → 补 `nestedRoots=[]` + finish 里登记 + 组件计数用 `o.node`）；占位节点无 `_name/_children/_components`、`PrefabInfo.fileId`=目标根 fileId、override 走 `cc.TargetInfo.localID`（格式全量见 `skills/olua-client`）。生成器不写 `.meta`（手补 uuid）；重跑 `gen-*-prefabs.cjs` 会把无关 prefab 的 `fileId` 一起重写，只 `git add` 目标文件；`builder.add()` 返回 **index** 不是对象。
+- **override 要查值不只要查存在**：写回目标 prefab 的占位文案（`标题` / `左键操作`）等于没传；反证前先打印实际值确认改对了（带空格的中文容易找不中 → 假绿）。
 - 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659 实测丢过 `Body.rows` / `DialogFoot.leftLabel`）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`，别改测试期望值。
 - prefab 引用另一个 prefab = **字段级资源引用**（`@property({type: Prefab})` + `{__uuid__, __expectedType__: "cc.Prefab"}`，`TabStrip.tabItemPrefab` 先例），属性面板可见可跳转；与节点级嵌套是两件事。引用别放场景静态注入（#1655）—— 一处引用，生成器从目标 `.prefab.meta` 现读 uuid。
 - prefab 三形态 + 内嵌页：页脚归属按「谁建的」分；常驻节点 `onTap` 只在 `mountPrefab` 接一次；默认 inactive 节点要单独 `applyDefaultFont`。
