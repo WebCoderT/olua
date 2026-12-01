@@ -45,6 +45,7 @@
 ## 客户端 / 引擎（全量 → `skills/olua-client` + `topics/踩坑速查.md`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` → 穿怪）。
 - HUD 固定件全 prefab（#1632）：留空槽位 + `onLoad` 现画；一份多用走 `@property` 且必须在 `addChild` 前给；「清空重建」留 keep 集合。
+- **脚本生成的 prefab 里，渲染组件必须自带 `cc.UITransform`**（#1729）：编辑器手拖的节点引擎会补，脚本写的不会；缺了就是 RAW/TRIMMED 精灵**每次写 `spriteFrame` 一条** `_applySpriteSize → setContentSize` 空指针（帧动画 = 每帧一条）。守点 `test-prefab-uitransform`（全量扫 prefab + scene）。
 - **弹窗 prefab 只留静态件**（#1689）：外壳只在运行时 `createDialog` 建，滚动框 `content` 恰好一枚行 prefab 实例；页脚整体退役（#1673）。
 - **按钮 = `lib/ToneButton.prefab` 实例**（#1689）：文案与字号必须收成组件 props（实例改不到内部 `TextLabel`），`onLoad` 落到 Label。**底板只画一次**（#1697）：唯一实现 `paintTonePlate()`，三条路径共用；工厂末参是 `ToneKey` 不是色板对象；点击音与拦穿透在组件 `start()`。守点 `audit-ui-library`。
 - 契约 `nodes` 表的键是**逻辑名**（`closeButton`），`@property` 侧才带 `Node` 后缀；断言比对时去后缀。
