@@ -14,7 +14,6 @@ const { ccclass, property } = _decorator;
  * - 仓库格子滚动区的视口与内容容器（`warehouse_dialog_scroll` / `..._content`）；
  * - 底部唯一按钮「一键整理」（`warehouse_dialog_tidy_button`）；
  * - 计数行两端标签（已用 / 总数 格 + 操作提示）；
-* - 页脚：由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：实体页脚节点与独立页脚组件都已删除）
  *
  * 格子网格仍是**数据驱动**的（28 行 × 11 列，物品来自 `role.warehouse`），由
  * `WarehouseGridView` 运行时生成并挂到 `content`；`editor_preview` 里画了网格示意图，运行时隐藏。

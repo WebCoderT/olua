@@ -4,9 +4,9 @@
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `QuestDialog.prefab`（600×540：两页签「进行中 / 可接」+ 任务滚动列表 + 页脚）
- * - `QuestDetailDialog.prefab`（480×560：任务卡滚动列表，**无页脚**）
+ * - `QuestDetailDialog.prefab`（480×560：任务卡滚动列表）
  *
- * 两个都是**壳内本体**（外壳 / 页脚由 `DialogFrame.prefab` / `DialogFoot.prefab` 提供），
+ * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
  * （真外壳 + 数据区示意，运行时 `Body.onLoad` 整块隐藏）。
  *
@@ -67,7 +67,6 @@ function buildQuestDialog() {
     height: H,
     title: "任 务",
     eyebrow: "冒险",
-    foot: { left: "左侧任务追踪整块可点打开本窗", right: "交付奖励由服务端结算", textWidth: 250 },
   });
   const top = LIST.y + LIST.height / 2;
   const previewRows = [
@@ -201,7 +200,7 @@ function buildQuestDialog() {
 //#region QuestDetailDialog（configs/layout/dialogs/system.ts 的 questDetailDialogLayout）
 
 /**
- * 任务详情弹窗本体（480×560，页脚由 `DialogFoot.prefab` 提供）
+ * 任务详情弹窗本体（480×560，外壳由 `DialogFrame.prefab` 提供）
  *
  * 只有一块列表体（444×420 中心 (0,-10)）。详情卡高度按描述行数算（组件里现算），
  * 所以 prefab 里两张示意卡是**固定高度**的样本，运行时一律由代码重建到 content 里。
@@ -254,13 +253,12 @@ function buildQuestDetailDialog() {
   const root = b.node("QuestDetailDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例（本窗有页脚：`questDetailDialogLayout.foot` = dialogFootLayout(480×560, 210)）
+  // ① 外壳实例
   const preview = shellPreview(b, root, {
     width: W,
     height: H,
     title: "任 务 详 情",
     eyebrow: "任务",
-    foot: { left: "「放弃」两步确认 · 3 秒未确认复位", right: "交付奖励由服务端结算", textWidth: 210 },
   });
 
   // ② 两张示意卡（几何公式与 QuestDetailDialog.createCard 一致）

@@ -7,7 +7,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 满色矩形填充组件（#1386 弹窗骨架 prefab 化：Graphics 绘制指令不序列化的组件化载体）
  *
  * 承载「固定尺寸、纯色填充」的小零件：弹窗标题下的短金线（`.panel-title::after` 44×1）、
- * 弹窗页脚的通栏分隔线。按自身 UITransform 的 contentSize 画满色矩形，
+ * 通栏分隔线（标题下短金线 / 面板内的细分隔线）。按自身 UITransform 的 contentSize 画满色矩形，
  * 尺寸变化自动重画 —— 布局由 prefab 决定，这里只负责把色块画出来。
  *
  * #1386：外观参数改为 **@property**，prefab 可以序列化本组件，

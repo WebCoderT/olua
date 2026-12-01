@@ -1,5 +1,5 @@
 /**
- * 通用弹窗框与页脚几何（createDialog 系列零件的缺省几何，所有弹窗共用）
+ * 通用弹窗框几何（createDialog 系列零件的缺省几何，所有弹窗共用）
  *
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
@@ -26,10 +26,6 @@ export const dialogFramePrefab = {
     closeButton: "CloseButton",
     title: "Title",
     titleRule: "TitleRule",
-    foot: "Foot",
-    footRule: "FootRule",
-    footLeft: "FootLeft",
-    footRight: "FootRight",
   },
 };
 
@@ -123,26 +119,6 @@ export const dialogFrame = {
     fontSize: T.fontSize.f18,
     color: T.text[3],
     hoverColor: T.text[1],
-  },
-  /**
-   * 页脚几何（ui.css `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
-   *
-   * #1669 起页脚并入外壳（`DialogFrame.prefab` 的 `Foot` 子树），不再有独立组件：
-   * 结构/字号/颜色在 prefab，**随面板尺寸变的摆位**由 `DialogFrame.relayout` 用本段常量算。
-   * 线距面板底 24（`--sp-6` + 字高的一半）、字中心距底 8；两端文字块宽 `textWidth`，
-   * 内缘距面板边 `T.spacing.padDialog`（20）→ 左块中心 = -半宽 + inset + 文字块半宽。
-   */
-  foot: {
-    /** 分隔线中心距面板底边 */
-    insetBottom: 24,
-    /** 文字中心距面板底边 */
-    textInsetBottom: 8,
-    /** 页脚整体块高（Label 行高） */
-    height: 14,
-    /** 单侧文字块内缘距面板左右边（= `--pad-dialog`） */
-    insetX: T.spacing.padDialog,
-    /** 单侧文字块宽（两端各一块；每窗可覆盖 —— 长句给宽、窄窗给窄） */
-    textWidth: 300,
   },
 };
 

@@ -486,9 +486,6 @@ export const uiTexts = {
   //#region 界面标签：属性与装备
   /** 属性分组标题（特殊属性暂未接入，等有行可填时再加回来，见 GameUiHelper.applyRoleAttributeListStyle 的注释） */
   label_attributes_base: "基础属性",
-  /** 角色信息弹窗页脚（稿 06-role-info 的 .panel-foot）：左操作提示 / 右叠放说明 */
-  role_info_foot_left: "右键脱下装备 · 点击「换」一键换更好",
-  role_info_foot_right: "三个入口与主窗叠放，点谁谁置顶",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */
@@ -534,18 +531,12 @@ export const uiTexts = {
    */
   bag_count_line: "{used} / {total} 格",
   bag_count_hint: "拖到窗口外丢弃 · 右键穿戴 · 左键使用",
-  /** 背包页脚（稿 05-bag 的 `.panel-foot` 两端小字） */
-  bag_foot_left: "右键穿戴 · 左键使用/喝药 · 拖拽换位",
-  bag_foot_right: "回收可得绑定元宝",
 
   //#region 仓库（#1410：点城镇仓库管理员 NPC 打开；存取走服务端 warehouse-op）
   /** 仓库底部唯一按钮（没有自动回收 / 自动使用 / 丢弃） */
   label_warehouse_tidy: "一键整理",
   /** 仓库计数行右端的操作提示（计数本体复用 bag_count_line） */
   warehouse_count_hint: "右键取出到背包 · 双开背包后右键背包物品存入",
-  /** 仓库页脚两端小字 */
-  warehouse_foot_left: "28 × 11 = 308 格 · 向下滚动查看",
-  warehouse_foot_right: "绑定与掉落溯源跟着物品走",
 
   //#region 界面标签：通用确认框（几何见 configs/layout/dialogs.confirmDialogLayout）
   /** 「确定」按钮（确认不可恢复的操作） */
@@ -589,11 +580,6 @@ export const uiTexts = {
   label_shortcut_empty: "空",
   /** 技能点行的左标签（稿 07-skill 的 `.pt-line`；数值是同行右侧的数字，不带前缀） */
   label_skill_points: "技能点",
-  /** 技能弹窗页脚（稿 07-skill 的 .panel-foot）：左操作提示 / 右升级说明 */
-  skill_foot_left: "悬停看详情 · 点图标设置快捷键",
-  skill_foot_right: "升级消耗技能点",
-  mall_foot_left: "购买直接扣绑定元宝 · 服务端权威扣款",
-  mall_foot_right: "等级 / 售罄 / 买满 自动置灰",
   /** 技能升级成功的浮动提示（{skill} 技能名 / {level} 新等级 / {cost} 花费 / {remain} 剩余点数） */
   label_skill_upgrade_tip: "「{skill}」升到 {level} 级（花 {cost} 点，剩 {remain} 点）",
   /** 四维名称（#833 属性加点；键与服务端 ATTR_KEYS / 存档 data.attrs 逐项一致） */
@@ -615,9 +601,6 @@ export const uiTexts = {
   label_attr_combat_power: "战斗力",
   /** 四维加点段标题 */
   label_attributes_alloc: "四维加点",
-  /** 底部说明条两行（稿 .panel-foot；走 createLabel（CLAMP + 不换行），文案必须单行放得下，余量 ≥ 40px） */
-  label_attr_foot_left: "数值由服务端汇总下发 · 含装备称号军衔加成",
-  label_attr_foot_right: "点数为 0 时「＋」置灰",
   /** 加点成功的浮动提示（{attr} 四维名 / {points} 剩余点数） */
   label_attr_allocate_tip: "{attr} +1（剩 {points} 点）",
 

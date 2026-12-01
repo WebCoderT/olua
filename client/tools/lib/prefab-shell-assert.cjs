@@ -8,10 +8,9 @@
  * - `editor_preview` 下**有且只有 1 枚** `DialogFrame.prefab` 实例，override 里必须有
  *   尺寸（否则预览按目标 prefab 的默认 600×500 画）与标题文案；眉题要么给文案、
  *   要么 `Eyebrow._active = false`（原口径：不传则不画）
- * - 有页脚的窗：**同一枚实例**上要有 `Foot._active = true` + `FootLeft/FootRight._string`
- *   （#1669 页脚并入外壳，不再有第二枚 `DialogFoot` 实例，文案照样走属性传递）
- * - 不许再出现画出来的外壳节点（`preview_plate` / `preview_title` / …），也不许
- *   实体页脚（`*_foot`）与预览页脚两份同时存在（编辑器里会看到两层）
+ * - **页脚已整体退役**（#1673）：外壳实例上不许再有任何指向不存在节点的 override
+ *   （`Foot*` 那些的 fileId 随节点删除了 → 只能是孤儿），根下也不许有实体页脚 `*_foot`
+ * - 不许再出现画出来的外壳节点（`preview_plate` / `preview_title` / …）
  * - 旧 `DialogFoot.prefab` 的实例：一个都不许有（该 prefab 已删，留着即回潮）
  *
  * 用 `asset.__uuid__` 认实例、用目标 prefab 的 fileId 反查 override 打到了哪个组件 ——
@@ -48,7 +47,6 @@ const LEGACY_FOOT_UUID = "64228bff-2772-4b44-9a06-58a6e326913a";
  * 校验一份弹窗 prefab 的预览区外壳
  *
  * @param objs prefab 的反序列化数组
- * @param opt.foot `true` = 必须有页脚 override / `false`（缺省）= 不许有 / `"auto"` = 有则校验
  * @param opt.label 报错前缀（一般给弹窗名）
  * @returns 错误描述数组（空数组 = 通过）
  */
@@ -124,7 +122,7 @@ function shellPreviewErrors(objs, opt = {}) {
   // 旧 DialogFoot 实例：该 prefab 已删（#1669），一个都不许有
   const legacyFeet = instancesOf(LEGACY_FOOT_UUID);
   if (legacyFeet.length) {
-    errors.push(`${tag}还挂着 ${legacyFeet.length} 枚已删除的 DialogFoot.prefab 实例（#1669 页脚已并入 DialogFrame，重跑生成器）`);
+    errors.push(`${tag}还挂着 ${legacyFeet.length} 枚已删除的 DialogFoot.prefab 实例（#1669 并入外壳、#1673 整体删除，重跑生成器）`);
   }
 
   // ── 外壳 ──
@@ -151,44 +149,17 @@ function shellPreviewErrors(objs, opt = {}) {
       errors.push(`${tag}DialogFrame 实例的眉题还是目标 prefab 的占位文案「${eyebrowText}」`);
     }
 
-    // ── 页脚（在外壳实例里）──
-    // opt.foot：true = 必须有页脚 override / false = 不许有 / "auto"（守点用）= 有则校验
-    const footMode = opt.foot === undefined ? false : opt.foot;
-    const footOn = (paths.get(frame.nodes["Foot"]) ?? new Map()).get("_active");
-    const hasFoot = footOn === true;
+    // ── 页脚已整体退役（#1673）──
+    // 外壳里不该再有 `Foot*` 的 override（它们指向的 fileId 已随节点删除 → 只能是孤儿），
+    // 根下也不该画一份实体页脚 —— 两样都是「旧分支合回来」的信号。
+    const live = new Set([...Object.values(frame.nodes), ...Object.values(frame.comps)]);
+    const orphan = [...paths.keys()].filter((id) => id && !live.has(id));
+    if (orphan.length) {
+      errors.push(`${tag}外壳实例上有 ${orphan.length} 条 override 指向已不存在的节点（页脚 #1673 已删，重跑生成器）`);
+    }
     const entityFoot = nodes.filter((n) => n.name && /^[a-z][a-z0-9_]*_foot$/.test(n.name));
-
-    const checkFootOverrides = () => {
-      for (const [comp, node, what] of [
-        ["FootLeft|cc.Label", "FootLeft", "左端文案"],
-        ["FootRight|cc.Label", "FootRight", "右端文案"],
-      ]) {
-        const value = get(comp, "_string");
-        if (!value) {
-          errors.push(`${tag}外壳实例没覆盖页脚${what}（页脚文案应通过属性传递）`);
-        } else if (value === labelDefaultOf(FRAME_REL, node)) {
-          errors.push(`${tag}外壳实例的页脚${what}还是目标 prefab 的占位文案「${value}」`);
-        }
-      }
-    };
-
-    if (footMode === true) {
-      if (!hasFoot) errors.push(`${tag}本窗有页脚，但外壳实例没打开 Foot（${footOn === undefined ? "没有 _active override" : "_active 不是 true"}）`);
-      else checkFootOverrides();
-      if (entityFoot.length) {
-        errors.push(
-          `${tag}根下有实体页脚 ${entityFoot.map((n) => n.name).join(" / ")}，外壳自带页脚了，不该再画一份（编辑器里会看到两层）`,
-        );
-      }
-    } else if (footMode === false) {
-      if (hasFoot) errors.push(`${tag}本窗没有页脚，却把外壳的 Foot 打开了（凭空多一条页脚）`);
-    } else {
-      if (hasFoot) checkFootOverrides();
-      if (hasFoot && entityFoot.length) {
-        errors.push(
-          `${tag}根下有实体页脚 ${entityFoot.map((n) => n.name).join(" / ")}，外壳又打开了 Foot（编辑器里会看到两层）`,
-        );
-      }
+    if (entityFoot.length) {
+      errors.push(`${tag}根下还有实体页脚 ${entityFoot.map((n) => n.name).join(" / ")}（#1673 已删，重跑生成器）`);
     }
   }
 

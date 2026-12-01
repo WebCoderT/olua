@@ -7,10 +7,9 @@
  *   段落标题、滚动视口、输入槽、底部小键都是实体节点）
  * - `GuildPanel.prefab`（内嵌页，不是弹窗；未加入 / 已加入两形态，默认只亮未加入）
  *
- * **两窗都没有 `DialogFoot`**：`socialDialogLayout` / `guildDialogLayout` 都不带 foot / footTexts ——
- * 社交窗底部的「输入角色名 + 按钮」是本体的实体节点（`layout.addRow`），帮会页底部的
- * 「退出 / 解散」也是本体节点（`layout.member.singleButtonPosition`）。所以 `shellPreview`
- * 一律**不传** foot，prefab 里也不该出现 `preview_foot_*`（守点用反向断言钉住）。
+ * 两窗都**没有页脚**（#1673 起页脚整体退役）—— 社交窗底部的「输入角色名 + 按钮」是本体的
+ * 实体节点（`layout.addRow`），帮会页底部的「退出 / 解散」也是本体节点
+ * （`layout.member.singleButtonPosition`）。
  *
  * `SocialDialog` 是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点、第一子节点是
  * `editor_preview`（真外壳 + 帮会页示意），运行时 `Body.onLoad` 整块隐藏。
@@ -100,7 +99,7 @@ function buildSocialDialog() {
   const root = b.node("SocialDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例（社交窗没有页脚 → 不传 foot）
+  // ① 外壳实例
   const preview = shellPreview(b, root, { width: W, height: H, title: "社 交", eyebrow: "好友 · 帮会" });
 
   // ② 帮会页示意：一句提示 + 建帮行 + 三行帮会（默认页是「帮会」，空着就看不见界面）

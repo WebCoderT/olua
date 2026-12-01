@@ -137,9 +137,10 @@ try {
   // editor_preview 必须是第一个子节点（#1494/#1517：否则改名或盖住真内容）
   const rootChildren = childrenOf(root);
   check("editor_preview 是根的**第一个**子节点", rootChildren[0]?._name === "editor_preview", `实际是 ${rootChildren[0]?._name}`);
-  // 外壳 = 1 枚 DialogFrame 实例，页脚是它的 Foot 子树（#1662 / #1669）
-  const shellErrs = shellPreviewErrors(objs, { label: "WorldMapDialog", foot: true });
-  check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+  // 外壳 = 1 枚 DialogFrame 实例（#1662）；页脚自 #1673 起整体退役
+  const shellErrs = shellPreviewErrors(objs, { label: "WorldMapDialog" });
+  check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+  check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
   check("editor_preview 有示意地图（FillCircle 圆点）", !!objs.find((o) => o.__type__ === TYPES.fillCircle));
   check("editor_preview 有示意连线（FillRect）", !!objs.find((o) => o.__type__ === TYPES.fillRect));
 

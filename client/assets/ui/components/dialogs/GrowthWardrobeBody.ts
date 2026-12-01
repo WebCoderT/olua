@@ -25,7 +25,6 @@ export type GrowthWardrobeKind = "title" | "soul";
  * - 中栏容器（`wardrobe_center`）、左列表滚动区（`<list>` / `<list>_content`）；
  * - 中栏动画槽 / 信息槽、右栏属性槽（内容随选中档重建，槽位只是锚点）；
  * - 动作分隔线、佩戴 / 生效双按钮、按钮下提示行；
-* - 页脚：由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：实体页脚节点与独立页脚组件都已删除）
  *
  * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行仍由 `GrowthWardrobeDialog` 运行时重建
  * （数据来自升级链 / 角色快照），`editor_preview` 里放的是示意图，运行时隐藏。

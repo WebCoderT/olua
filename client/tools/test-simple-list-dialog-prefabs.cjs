@@ -18,7 +18,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { FRAME_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -99,14 +99,6 @@ try {
     height: num(warehouseBlock, /size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.size.height"),
     scrollWidth: num(warehouseBlock, /name: "warehouse_scroll",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\((\d+),/, "warehouseDialogLayout.grid.size.width"),
     scrollHeight: num(warehouseBlock, /name: "warehouse_scroll",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.grid.size.height"),
-  };
-  // 仓库页脚几何 = dialogFootLayout(600×540, 250)：线距底 24、字距底 8、两端内缘距边 20
-  const foot = {
-    width: 250,
-    lineY: -warehouse.height / 2 + 24,
-    textY: -warehouse.height / 2 + 8,
-    leftX: -warehouse.width / 2 + 20 + 250 / 2,
-    rightX: warehouse.width / 2 - 20 - 250 / 2,
   };
 
   const TYPES = {
@@ -231,10 +223,11 @@ try {
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
     const preview = byName(group.nodes.editorPreview);
-    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662，四窗统一）
-    // 只有技能窗的页脚在预览里（运行时由 openFrame 建）；仓库窗的页脚是根下实体 `warehouse_foot`
-    const shellErrs = shellPreviewErrors(objs, { label: group.name, foot: key === "skillList" || key === "warehouse" });
-    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662，四窗统一）；页脚自 #1673 起整体退役
+    const shellErrs = shellPreviewErrors(objs, { label: group.name });
+    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
+    check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(group.nodes)) {
@@ -330,17 +323,9 @@ try {
       check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
       check("计数行右端右对齐", compOf(byName(group.nodes.countHint), "cc.Label")?._horizontalAlign === 2);
       check("计数行宽 = 250（configs.countLine.width）", sizeOf(byName(group.nodes.countLabel))?.width === 250);
-      // 页脚：自 #1669 起在外壳实例里（几何与文案都在 override 上，实体节点已删）
-      check("外壳页脚已打开", instanceOverride(objs, FRAME_REL, "Foot", "_active") === true);
-      check("页脚分隔线 y = -H/2 + 24", instanceOverride(objs, FRAME_REL, "FootRule", "_lpos")?.y === foot.lineY);
-      check("页脚分隔线宽 = textWidth（250）", instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize")?.width === foot.width);
-      check("页脚左字 x = -W/2 + 20 + textWidth/2", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.x === foot.leftX);
-      check("页脚右字 x = W/2 - 20 - textWidth/2", instanceOverride(objs, FRAME_REL, "FootRight", "_lpos")?.x === foot.rightX);
-      check("页脚字 y = -H/2 + 8", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.y === foot.textY);
-      check("外壳 footTextWidth = 250", instanceOverride(objs, FRAME_REL, `DialogFrame|${TYPES.dialogFrame}`, "footTextWidth") === 250);
+      // 页脚：自 #1673 起整体退役（Foot 子树 / footTextWidth / footTexts 全删）—— 只剩「不许长回来」
+      check("仓库窗也没有页脚几何 override（#1673）", !/Foot/.test(JSON.stringify(objs)));
     }
-
-    // 页脚本体已由 shellPreviewErrors(foot) 覆盖（外壳实例上的 Foot override）
 
     // Body 组件：存在、@property 全绑、指向的类型对
     const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);
@@ -350,7 +335,7 @@ try {
     if (bodyComp && refsComplete) {
       for (const f of LABEL_REFS[key]) check(`Body.${f} 指向 Label 组件`, objs[bodyComp[f].__id__].__type__ === "cc.Label");
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
-      for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向 ${type === TYPES.toneButton ? "ToneButton" : "DialogFoot"} 组件`, objs[bodyComp[f].__id__].__type__ === type);
+      for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === type);
       if (key === "shortcut") {
         check("Body.cards 是五个节点引用", Array.isArray(bodyComp.cards) && bodyComp.cards.length === 5 && bodyComp.cards.every((r) => objs[r.__id__].__type__ === "cc.Node"), `${bodyComp.cards?.length}`);
       }
@@ -419,7 +404,7 @@ try {
   }
 
   check("技能列表保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\)/.test(dialogSources.skillList));
-  check("技能列表页脚走 openFrame 的 footTexts", /footTexts: \{ left: getText\("skill_foot_left"\)/.test(dialogSources.skillList));
+  check("技能列表不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(dialogSources.skillList), "调用点还在传页脚参数");
   check("快捷键设置保留旧路径 createLegacy", /private createLegacy\(role: Role, skillId: SkillId\): Node/.test(dialogSources.shortcut));
   check("快捷键设置按 index 写卡片（数量不足时克隆）", /while \(view\.cardCount\(\) <= index\)/.test(dialogSources.shortcut));
   check("自动使用保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node, empty: boolean\): Node \| null/.test(dialogSources.autoUse));
@@ -427,7 +412,7 @@ try {
   check("仓库保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \| null/.test(dialogSources.warehouse));
   check("仓库网格挂内容容器（修正：改造前挂视口，滚不动）", /host\?\.addChild\(this\.grid\)/.test(dialogSources.warehouse));
   check("仓库不再把网格挂在滚动视口上", !/scroll\.addChild\(this\.grid\)/.test(dialogSources.warehouse));
-  check("仓库页脚文案随外壳建", /footTexts: \{ left: getText\("warehouse_foot_left"\)/.test(dialogSources.warehouse));
+  check("仓库不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(dialogSources.warehouse), "调用点还在传页脚参数");
   check("仓库整理走 ToneButton.onTap", /view\.tidyButton\?\.onTap\(/.test(dialogSources.warehouse));
   check("仓库网格挂在内容的 content 上（Body.content）", /host = view\.content;/.test(dialogSources.warehouse));
 
