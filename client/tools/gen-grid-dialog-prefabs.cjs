@@ -17,7 +17,7 @@
  *
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 底部分区按钮字号（configs/layout/sizes.uiSize.middleButtonFontSize = T.fontSize.f14） */
@@ -45,6 +45,8 @@ function buildBag() {
 
   const root = b.node("BagDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "背包", eyebrow: "BAG · B" });
   // ① 网格槽位（(0,0)；BagGridView 挂这里）
   const gridSlot = b.group("bag_grid_slot", root, { x: GRID.x, y: GRID.y, w: GRID.width, h: GRID.height });
   // ② 底部四键（档位与 05 稿一致：整理 ghost、两个自动金键、丢弃危险）
@@ -137,6 +139,8 @@ function buildFashion() {
 
   const root = b.node("FashionDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "衣 柜", eyebrow: "FASHION · F" });
   // ① 当前穿戴行
   const current = b.text("fashion_current", root, {
     x: CURRENT.x,
@@ -191,6 +195,8 @@ function buildAutoRecycle() {
 
   const root = b.node("AutoRecycleDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "自动回收", eyebrow: "RECYCLE · R" });
   // ① 说明行
   const hint = b.text("auto_recycle_dialog_hint", root, {
     x: HINT.x,

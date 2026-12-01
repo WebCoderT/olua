@@ -8,10 +8,51 @@
  */
 import { Color, Graphics, Node, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
+
+/**
+ * 把「带壳实例」的本体节点装配成可直接入 UI 层的 dialog（#1717 嵌套真壳）
+ *
+ * 壳内本体弹窗的 prefab 根下第一枚子节点是一枚真的 `DialogFrame` 嵌套实例 —— 编辑器里
+ * 打开 prefab 就能看到完整外壳（底板 / 标题 / 关闭键），不再飘在空白上。运行时不再另建壳：
+ * 本函数找出那枚壳，把整窗行为（关闭 / 拖拽 / 置顶 / 拦截）改挂到 body 根上，然后把 root
+ * 直接当 dialog 用。Body 组件的 `@property` 引用的是 root 下的内容节点，完全不受影响。
+ *
+ * 文案与尺寸烘在实例的 propertyOverrides 里（与 layout 同源），运行时零覆写 —— 编辑器里
+ * 看到的标题 / 眉题 / 尺寸就是真机那一份。
+ *
+ * @returns body 根（已绑壳）；没有壳实例时返回 null（走旧 createDialog 路径）
+ */
+export function mountShellBody(body: Node, hostDialog: Node = body): Node | null {
+  const frame = body.getComponentInChildren(DialogFrame);
+  if (!frame) return null;
+  // body 作为 dialog 子节点时（BaseDialog 路径），整窗行为要作用于外层 dialog：
+  // 点 × 销毁整窗而不是只销毁本体内那枚壳实例。默认 body 自身即 dialog（样板路径）。
+  frame.bindDialogRoot(hostDialog);
+  return body;
+}
+
+/**
+ * 在一个已建好的 dialog 里，把本体自带的壳实例绑到整窗根（#1717）。
+ *
+ * BaseDialog.openFrame 统一调用：build() 之后扫描 dialog 子树里的 DialogFrame 实例，
+ * 排除 createDialog 建的外层壳（它就是 dialog 自己挂的那枚），把其余的（body prefab 里
+ * 那枚可见壳）的整窗行为改挂到 dialog。内层壳的不透明底板盖住外层壳 = 编辑器所见即所得。
+ * 没有壳实例时是空操作 —— 老 prefab / 手拼路径行为完全不变。
+ *
+ * @param dialog 整窗根（createDialog 的返回值）
+ */
+export function adoptNestedShell(dialog: Node): void {
+  const frames = dialog.getComponentsInChildren(DialogFrame);
+  for (const frame of frames) {
+    if (frame.node === dialog) continue; // createDialog 挂在外层 dialog 自己的那枚：行为已作用本节点
+    frame.bindDialogRoot(dialog);
+  }
+}
 
 /** 弹窗骨架入参：name/title/eyebrow/size 必给（#1673 页脚已整体退役） */
 export interface DialogFrameConfig {
@@ -50,6 +91,8 @@ export default abstract class BaseDialog {
     this.body = UiHelper.createGroupNode(`${config.name}_body`, new Vec2());
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);
+    // #1717：本体 prefab 若带真壳实例，把它的整窗行为绑到外层 dialog（关闭 / 拖拽 / 置顶）
+    adoptNestedShell(this.dialog);
     this.onOpen();
     return true;
   }

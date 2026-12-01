@@ -18,7 +18,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 /** #1689：按钮是 lib 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { CONTENT_SAMPLES, contentSampleErrors } = require("./lib/prefab-content.cjs");
@@ -239,7 +239,7 @@ try {
     check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
     check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
     // 外壳由运行时 createDialog 建；两窗都没有页脚
-    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name, allowShell: NESTED_SHELL_PREFABS.includes(contract.name) });
     check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     // 队伍窗滚动框里那枚成员行 = `lib/ListRow.prefab` 嵌套实例（#1689）
     const rowSpec = CONTENT_SAMPLES.find((spec) => spec.prefab === `${contract.name}.prefab`);

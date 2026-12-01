@@ -22,7 +22,7 @@ const TEXT_LABEL_UUID = textLabelUuid();
 const fs = require("fs");
 const path = require("path");
 
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 /** #1689：按钮是 `lib/ToneButton.prefab` 的实例，组件不在宿主 prefab 里 —— 读 override 的有效值 */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
@@ -229,7 +229,7 @@ try {
     const rootChildren = childrenOf(root);
     check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
     check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
-    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name, allowShell: NESTED_SHELL_PREFABS.includes(group.name) });
     check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
     // 契约节点全部在位

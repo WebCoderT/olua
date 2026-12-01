@@ -30,7 +30,7 @@ const DIALOGS = path.join(ASSETS, "ui/prefabs/dialogs");
 const { CONTENT_SAMPLES, contentSampleErrors, scrollContentErrors, readPrefab } = require(
   path.join(ROOT, "client/tools/lib/prefab-content.cjs"),
 );
-const { previewRemnantErrors } = require(path.join(ROOT, "client/tools/lib/prefab-shell-assert.cjs"));
+const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require(path.join(ROOT, "client/tools/lib/prefab-shell-assert.cjs"));
 
 const errors = [];
 const files = fs.readdirSync(DIALOGS).filter((f) => f.endsWith(".prefab")).sort();
@@ -39,7 +39,7 @@ if (files.length === 0) errors.push("ui/prefabs/dialogs/ 下一份 prefab 都没
 for (const file of files) {
   const objs = readPrefab(`ui/prefabs/dialogs/${file}`);
   const label = file.replace(/\.prefab$/, "");
-  errors.push(...previewRemnantErrors(objs, { label }));
+  errors.push(...previewRemnantErrors(objs, { label, allowShell: NESTED_SHELL_PREFABS.includes(label) }));
   errors.push(...scrollContentErrors(objs).map((message) => `${label}：${message}`));
 }
 

@@ -19,7 +19,7 @@
  *
  * 用法：node client/tools/gen-shell-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
@@ -62,6 +62,8 @@ function buildSettings() {
 
   const root = b.node("SettingsDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "设置", eyebrow: "SETTINGS · ESC" });
   // 外壳 = DialogFrame.prefab 的嵌套实例（底板 / 标题 / 眉题 / 关闭键 / 金线全来自目标 prefab），运行时整块隐藏
   const rows = {};
   for (const row of ROWS) {
@@ -117,6 +119,8 @@ function buildTeleport() {
 
   const root = b.node("MapTeleportDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "大陆传送官" });
   // ② 滚动区（Mask + ScrollView；内容顶对齐、纵向 Layout 自适应）
   const scroll = b.group("map_teleport_scroll", root, { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
   const content = b.group("map_teleport_content", scroll, {

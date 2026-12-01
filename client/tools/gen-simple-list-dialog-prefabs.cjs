@@ -19,7 +19,7 @@
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, vec3, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -60,6 +60,8 @@ function buildSkillList() {
 
   const root = b.node("SkillListDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "技能", eyebrow: "快捷键 · K" });
   // ① 技能点行（左标签 + 右数值）
   const points = b.group("skill_points", root, { x: 0, y: 165, w: 340, h: 20 });
   b.text("skill_points_caption", points, { x: -110, y: 0, w: 120, h: 20, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
@@ -110,6 +112,8 @@ function buildShortcutSetting() {
 
   const root = b.node("SkillShortcutSettingDialog", null, {});
   b.ui(root, W, H);
+  // ⓪ 编辑时可见的完整外壳（#1717）：一枚真的 DialogFrame 嵌套实例，几何 / 标题 / 眉题走 override
+  addNestedShell(b, root, { width: W, height: H, title: "技能快捷键" });
   // ① 副标题
   const hint = b.text("skill_shortcut_setting_dialog_hint", root, {
     x: 0,
@@ -159,6 +163,8 @@ function buildAutoUse() {
 
   const root = b.node("AutoUseDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "自动使用", eyebrow: "AUTO · U" });
   // ① 说明行
   const hint = b.text("auto_use_dialog_hint", root, {
     x: 0,
@@ -221,6 +227,8 @@ function buildWarehouse() {
 
   const root = b.node("WarehouseDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "仓库", eyebrow: "WAREHOUSE · W" });
   // ① 滚动网格（视口 + 顶对齐内容容器；网格在运行时挂到 content 上，才随 ScrollView 滚动）
   const scroll = b.group("warehouse_dialog_scroll", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });
   const content = b.group("warehouse_dialog_scroll_content", scroll, {

@@ -10,6 +10,7 @@ import { getText } from "../../../configs/texts";
 import { skills } from "../../../configs/skill";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SkillShortcutSettingBody from "./SkillShortcutSettingBody";
+import { mountShellBody } from "./dialog-kit";
 
 /**
  * 技能快捷键设置弹窗（稿 07-skill 的 .key-dlg）
@@ -49,8 +50,13 @@ export default class SkillShortcutSettingDialog {
       body.destroy();
       return null;
     }
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
-    dialog.addChild(body);
+    // #1717：prefab 根下带了真的外壳实例，直接当 dialog 用（编辑器所见即运行时所得），不再另建壳
+    let dialog = mountShellBody(body);
+    if (!dialog) {
+      // 旧 prefab / 编辑期残件没带壳：退回标准壳，把本体塞进去（改造前的行为）
+      dialog = this.createShellDialog();
+      dialog.addChild(body);
+    }
     view.setHint(getText("label_shortcut_hint"));
     role.shortcutKeys.forEach((config, index) => {
       // 键位数超过 prefab 里的五张时现克隆（配置改多键位的兜底）
@@ -73,6 +79,11 @@ export default class SkillShortcutSettingDialog {
       );
     });
     return dialog;
+  }
+
+  /** prefab 没带壳实例时的兜底（旧 prefab / 编辑期残件）：按 layout 建一枚标准壳 */
+  private createShellDialog(): Node {
+    return GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
   }
 
   /** 代码手拼路径（prefab 未注入时的兜底）：与改造前逐节点一致 */

@@ -30,7 +30,7 @@ const ROOT = path.resolve(__dirname, "..");
 const CLIENT = path.join(ROOT, "client");
 const DIALOGS = path.join(CLIENT, "assets/ui/prefabs/dialogs");
 
-const { previewRemnantErrors } = require(path.join(CLIENT, "tools/lib/prefab-shell-assert.cjs"));
+const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require(path.join(CLIENT, "tools/lib/prefab-shell-assert.cjs"));
 
 const errors = [];
 
@@ -57,7 +57,8 @@ const files = fs.readdirSync(DIALOGS).filter((f) => f.endsWith(".prefab")).sort(
 if (files.length === 0) errors.push("一份弹窗 prefab 都没扫到 —— 路径是不是变了？");
 for (const file of files) {
   const objs = JSON.parse(fs.readFileSync(path.join(DIALOGS, file), "utf8"));
-  errors.push(...previewRemnantErrors(objs, { label: file.replace(/\.prefab$/, "") }));
+  const name = file.replace(/\.prefab$/, "");
+  errors.push(...previewRemnantErrors(objs, { label: name, allowShell: NESTED_SHELL_PREFABS.includes(name) }));
 }
 
 if (errors.length) {
@@ -66,4 +67,4 @@ if (errors.length) {
   process.exit(1);
 }
 
-console.log(`✓ ${files.length} 份弹窗 prefab 里一个外壳实例都没有（外壳只在运行时 createDialog 建）；页脚已彻底退役（无 Foot 节点 / 无旧 DialogFoot 实例）`);
+console.log(`✓ ${files.length} 份弹窗 prefab：${NESTED_SHELL_PREFABS.length} 份壳内本体各带一枚真 DialogFrame 实例（#1717 编辑时可见、运行时复用），其余外壳只在运行时 createDialog 建；页脚已彻底退役（无 Foot 节点 / 无旧 DialogFoot 实例）`);
