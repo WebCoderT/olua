@@ -73,8 +73,8 @@ export interface GrowthWardrobeConfig {
  * 佩戴切换走 StorageManager.wearGrowth（服务端权威，本地不预检链序），成功后整体刷新；
  * 佩戴槽变化时 RoleUIManager 同步换主角头顶的名牌 / 灵体。升级仍走升级弹窗，本窗零扣费。
  *
- * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/TitleWardrobeDialog.prefab` /
- * `SoulWardrobeDialog.prefab`（同一个 `GrowthWardrobeBody`，按 `config.kind` 取）；
+ * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`
+ * （同一份 prefab + 同一个 `GrowthWardrobeBody`，两窗只差 `GrowthWardrobeConfig`，#1689 合并）；
  * prefab 未注入或引用不全时退回原来的「代码手拼」路径（`buildLegacy`）。
  */
 export class GrowthWardrobeDialog {
@@ -167,14 +167,14 @@ export class GrowthWardrobeDialog {
   }
 
   /**
-   * prefab 路径：实例化本体并按 `config.kind` 取对应那份 prefab
+   * prefab 路径：实例化本体（两窗共用一份 prefab）
    *
    * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
    */
   private mountPrefab(dialog: Node): GrowthWardrobeBody | null {
-    const prefab = GrowthWardrobeBody.getPrefab(this.config.kind);
+    const prefab = GrowthWardrobeBody.getPrefab();
     if (!prefab) {
-      console.warn(`GrowthWardrobeDialog(${this.config.kind}): ${this.config.kind}WardrobeDialogPrefab 未注入（Game.${this.config.kind}WardrobeDialogPrefab），退回代码手拼（#1607）`);
+      console.warn(`GrowthWardrobeDialog(${this.config.kind}): wardrobeOverviewDialogPrefab 未注入（Game.wardrobeOverviewDialogPrefab），退回代码手拼（#1607）`);
       return null;
     }
     const node = instantiate(prefab);

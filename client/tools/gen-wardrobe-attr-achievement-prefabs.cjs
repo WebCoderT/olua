@@ -3,13 +3,13 @@
  * 「总览双窗 / 属性加点 / 成就」四份 prefab 的生成器（#1607 批 3d）
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
- * - `TitleWardrobeDialog.prefab`（880×540：页签 + 左列表 + 中名牌动画/信息 + 右属性/双槽位按钮 + 页脚）
- * - `SoulWardrobeDialog.prefab`（同构；中栏灵体动画 224 高、信息三行整体下移）
+ * - `WardrobeOverviewDialog.prefab`（880×540：页签 + 左列表 + 中栏三槽位 + 右属性/双按钮 + 提示行）
  * - `AttrAllocateDialog.prefab`（420×460：剩余点数 + 战斗属性两列 10 项 + 四维加点 + 底部说明）
  * - `AchievementDialog.prefab`（580×440：三分类页签 + 顶部小结 + 成就滚动列表）
  *
- * 总览两窗是**同一个引擎、两份几何**（`GrowthWardrobeDialog` 按 `GrowthWardrobeConfig` 差分），
- * 所以本文件用一张 `WARDROBE_KINDS` 差异表 + 一份共用几何 `WARDROBE`。
+ * 总览两窗（称号 / 元神）是**同一个引擎、同一份 prefab**（`GrowthWardrobeDialog` 按
+ * `GrowthWardrobeConfig` 差分，静态件几何完全相同 —— #1689 起两份同构 prefab 合成一份），
+ * 所以本文件只有一份共用几何 `WARDROBE` + 一份 prefab。
  * 属性 / 成就都是各自独立的 `BaseDialog` 子类，各一段。
  *
  * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），所以根尺寸 = 弹窗尺寸、
@@ -42,6 +42,8 @@ const WARDROBE = {
   list: { x: -314, y: 7, width: 216, height: 360, gap: 6, cardWidth: 212, cardHeight: 42, padding: 3 },
   /** growthCenter：368×392 @(-4,29) */
   center: { x: -4, y: 29, width: 368, height: 392 },
+  /** 中栏动画槽位锚点（两窗同值；动画高度由运行时按档位定） */
+  stage: { x: -4, y: 102 },
   /** growthAttribute：右栏属性列顶边 (310,213) */
   attribute: { x: 310, y: 213 },
   /** wardrobeActions.divider：y=-63、宽 224、中心 310 */
@@ -54,69 +56,32 @@ const WARDROBE = {
 };
 
 /**
- * 两窗差异表（其余全部同源）
+ * 总览窗的静态件文案（几何见 WARDROBE）
  *
- * 差异只有三处：**中栏动画槽高度**（称号名牌 110 / 灵体帧 224）、**中栏信息三行的 y**
- * （动画更高 → 名称/描述/来源整体下移）、以及文案（按钮 / 提示行 / 页脚 / 页签示意数字）。
+ * 标题 / 眉题 / 页签数字 / 提示行 / 按钮文案都是**运行时**按 `GrowthWardrobeConfig` 写的
+ * （`createDialog({title, eyebrow})` + `setShowline` + `setText`），prefab 里只烘占位值 ——
+ * 两窗共用这份 prefab，文案烘死就会串味。
  */
-const WARDROBE_KINDS = [
-  {
-    key: "title",
-    prefab: "TitleWardrobeDialog",
-    title: "称号总览",
-    eyebrow: "TITLE · WARDROBE",
-    list: "title_wardrobe_list",
-    stage: { x: -4, y: 102, width: 300, height: 110, text: "称号名牌（帧）" },
-    info: { name: { x: -4, y: 5 }, desc: { x: -4, y: -37 }, source: { x: -4, y: -95 } },
-    sample: {
-      name: "御前行走",
-      desc: "可自由出入内廷的称号，全服可见。\n解锁后常显于角色头顶。",
-      source: "第 7 档 · 佩戴中 · 属性生效中",
-      tabAll: "全部 24",
-      tabOwned: "已获得 7",
-    },
-    wearText: "佩戴外显",
-    effectiveText: "属性生效",
-    showlineText: "佩戴只管外显，属性按生效档计算",
-  },
-  {
-    key: "soul",
-    prefab: "SoulWardrobeDialog",
-    title: "元神总览",
-    eyebrow: "SOUL · WARDROBE",
-    list: "soul_wardrobe_list",
-    stage: { x: -4, y: 102, width: 300, height: 224, text: "灵体动画（帧）" },
-    info: { name: { x: -4, y: -35 }, desc: { x: -4, y: -77 }, source: { x: -4, y: -132 } },
-    sample: {
-      name: "烈焰元神",
-      desc: "以火为躯的灵体，攻击附带灼烧。\n进阶后灼烧层数与上限同步提升。",
-      source: "第 3 档 · 佩戴中 · 属性生效中",
-      tabAll: "全部 12",
-      tabOwned: "已获得 3",
-    },
-    wearText: "佩戴外显",
-    effectiveText: "属性生效",
-    showlineText: "佩戴只管头顶灵体，属性按生效档计算",
-  },
-];
+const WARDROBE_TEXT = {
+  wear: "佩戴外显",
+  effective: "属性生效",
+  showline: "佩戴只管外显，属性按生效档计算",
+};
 
-/**
- * 生成一个总览窗
- * @param k WARDROBE_KINDS 里的一项
- */
-function buildWardrobe(k) {
-  const b = new PrefabBuilder(k.prefab);
+/** 生成总览窗（称号 / 元神共用） */
+function buildWardrobe() {
+  const b = new PrefabBuilder("WardrobeOverviewDialog");
   const W = WARDROBE.width;
   const H = WARDROBE.height;
 
-  const root = b.node(k.prefab, null, {});
+  const root = b.node("WardrobeOverviewDialog", null, {});
   b.ui(root, W, H);
   // ① 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签）
   //
   // 原先是两颗实体 `TabItem`。衣柜的页签是**左栏**里的两枚（不居中于整窗），所以条根摆在
   // 两列的中点、条内居中排布正好落回 columns —— 与旧摆位逐像素一致。
   const tabBar = addTabBar(b, root, {
-    name: `${k.list}_tabs`,
+    name: "wardrobe_list_tabs",
     x: (WARDROBE.tabs.columns[0] + WARDROBE.tabs.columns[1]) / 2,
     y: WARDROBE.tabs.y,
     itemWidth: WARDROBE.tabs.width,
@@ -136,8 +101,8 @@ function buildWardrobe(k) {
   });
 
   // ③ 左列表滚动区（视口 + 顶对齐内容容器；间距 / 内边距与 createScrollView 同款）
-  const scroll = b.group(k.list, root, { x: WARDROBE.list.x, y: WARDROBE.list.y, w: WARDROBE.list.width, h: WARDROBE.list.height });
-  const content = b.group(`${k.list}_content`, scroll, {
+  const scroll = b.group("wardrobe_list", root, { x: WARDROBE.list.x, y: WARDROBE.list.y, w: WARDROBE.list.width, h: WARDROBE.list.height });
+  const content = b.group("wardrobe_list_content", scroll, {
     x: 0,
     y: WARDROBE.list.height / 2 - WARDROBE.list.padding,
     w: WARDROBE.list.width,
@@ -148,7 +113,7 @@ function buildWardrobe(k) {
   b.scrollView(scroll, content);
 
   // ④ 三个槽位（运行时往里建动画 / 信息 / 属性行；空节点只提供位置锚点）
-  const stageSlot = b.group("wardrobe_animation_slot", root, { x: k.stage.x, y: k.stage.y });
+  const stageSlot = b.group("wardrobe_animation_slot", root, { x: WARDROBE.stage.x, y: WARDROBE.stage.y });
   const infoSlot = b.group("wardrobe_info_slot", root, { x: 0, y: 0 });
   const attributeSlot = b.group("wardrobe_attribute_slot", root, { x: WARDROBE.attribute.x, y: WARDROBE.attribute.y });
 
@@ -165,7 +130,7 @@ function buildWardrobe(k) {
     y: WARDROBE.wear.y,
     w: WARDROBE.wear.width,
     h: WARDROBE.wear.height,
-    text: k.wearText,
+    text: WARDROBE_TEXT.wear,
     fontSize: WARDROBE.wear.fontSize,
     tone: "primary",
   });
@@ -174,7 +139,7 @@ function buildWardrobe(k) {
     y: WARDROBE.effective.y,
     w: WARDROBE.effective.width,
     h: WARDROBE.effective.height,
-    text: k.effectiveText,
+    text: WARDROBE_TEXT.effective,
     fontSize: WARDROBE.effective.fontSize,
     tone: "primary",
   });
@@ -208,7 +173,7 @@ function buildWardrobe(k) {
     y: 0,
     w: textWidth,
     h: WARDROBE.showline.height - WARDROBE.showline.padding * 2,
-    text: k.showlineText,
+    text: WARDROBE_TEXT.showline,
     fontSize: 11,
     color: T.text[3],
     hAlign: 0,
@@ -358,9 +323,9 @@ function buildAchievement() {
 
 //#endregion
 
-for (const kind of WARDROBE_KINDS) {
-  const out = buildWardrobe(kind).finish();
-  console.log(`${kind.prefab}: ${out.nodes} 节点 / ${out.components} 组件`);
+{
+  const out = buildWardrobe().finish();
+  console.log(`WardrobeOverviewDialog: ${out.nodes} 节点 / ${out.components} 组件`);
 }
 for (const [name, build] of [
   ["AttrAllocateDialog", buildAttrAllocate],

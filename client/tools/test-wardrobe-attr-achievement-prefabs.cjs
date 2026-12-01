@@ -325,24 +325,16 @@ try {
 
   //#region A1. 总览双窗
 
+  // #1689：称号 / 元神两窗合成**一份** prefab（静态件几何完全一致，差异只在 GrowthWardrobeConfig）
   const WARDROBE_KINDS = [
     {
-      key: "title",
+      key: "overview",
       body: "GrowthWardrobeBody",
-      dialog: "TitleWardrobeDialog",
-      field: "titleWardrobeDialogPrefab",
-      contract: contractOf(growthConfig, "titleWardrobeDialogPrefab"),
+      dialog: "WardrobeOverviewDialog",
+      field: "wardrobeOverviewDialogPrefab",
+      contract: contractOf(growthConfig, "wardrobeOverviewDialogPrefab"),
       anim: titleAnim,
       info: titleInfo,
-    },
-    {
-      key: "soul",
-      body: "GrowthWardrobeBody",
-      dialog: "SoulWardrobeDialog",
-      field: "soulWardrobeDialogPrefab",
-      contract: contractOf(growthConfig, "soulWardrobeDialogPrefab"),
-      anim: soulAnim,
-      info: soulInfo,
     },
   ];
 
@@ -568,10 +560,8 @@ try {
   check("Game import GrowthWardrobeBody", /import GrowthWardrobeBody from "\.\/components\/dialogs\/GrowthWardrobeBody"/.test(game));
   check("Game import AttrAllocateBody", /import AttrAllocateBody from "\.\/components\/dialogs\/AttrAllocateBody"/.test(game));
   check("Game import AchievementBody", /import AchievementBody from "\.\/components\/dialogs\/AchievementBody"/.test(game));
-  check(
-    "Game start 按 kind 注入总览双窗的 prefab",
-    /GrowthWardrobeBody\.setPrefab\("title", this\.titleWardrobeDialogPrefab\)/.test(game) && /GrowthWardrobeBody\.setPrefab\("soul", this\.soulWardrobeDialogPrefab\)/.test(game),
-  );
+  check("Game start 注入总览窗 prefab（两窗共用一份）", /GrowthWardrobeBody\.setPrefab\(this\.wardrobeOverviewDialogPrefab\)/.test(game));
+  check("Game 只剩一个总览 prefab 字段（不再按 kind 分两份）", !/titleWardrobeDialogPrefab|soulWardrobeDialogPrefab/.test(game));
   check("Game start 注入属性窗 prefab", /AttrAllocateBody\.setPrefab\(this\.attrAllocateDialogPrefab\)/.test(game));
   check("Game start 注入成就窗 prefab", /AchievementBody\.setPrefab\(this\.achievementDialogPrefab\)/.test(game));
 
@@ -586,7 +576,7 @@ try {
     check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
-  check("GrowthWardrobeBody: 静态 prefab 按 kind 存表", /prefabs: Partial<Record<GrowthWardrobeKind, Prefab>>/.test(bodySources.GrowthWardrobeBody));
+  check("GrowthWardrobeBody: 静态 prefab 只有一份（两窗共用）", /private static prefab: Prefab \| null = null;/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 补画金勾（Graphics 现画不进 prefab）", /drawVectorIcon\(this\.showlineCheck, icons\.growthCheck/.test(bodySources.GrowthWardrobeBody));
   check("AttrAllocateBody: 有 setPoints / setSectionTitles", /public setPoints\(/.test(bodySources.AttrAllocateBody) && /public setSectionTitles\(/.test(bodySources.AttrAllocateBody));
@@ -596,7 +586,7 @@ try {
 
   // 三个编排类
   const wardrobeSource = read("assets/ui/components/dialogs/GrowthWardrobeDialog.ts");
-  check("总览引擎按 kind 取 prefab", /GrowthWardrobeBody\.getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
+  check("总览引擎取那一份共用 prefab（不再按 kind）", /GrowthWardrobeBody\.getPrefab\(\)/.test(wardrobeSource) && !/getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
   check("总览引擎实例化 prefab 并降级", /instantiate\(prefab\)/.test(wardrobeSource) && /console\.warn\(/.test(wardrobeSource) && /private buildLegacy\(dialog: Node, tabTexts: readonly string\[\]\)/.test(wardrobeSource));
   check("总览引擎的静态件引用全部来自 Body（不再按名字取）", /this\.listContent = view\.content;/.test(wardrobeSource) && /this\.wearButton = view\.wearButton\?\.node \?\? null;/.test(wardrobeSource));
   check("总览引擎的页签走 TabBar.setup（prefab 路径，仍留 tabItems 表给重画）", /const tabBar = view\.tabBar;/.test(wardrobeSource) && /tabBar\.setup\(\{/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
@@ -624,33 +614,33 @@ try {
   //#region C. 反证
 
   console.log("\n— C. 反证 —");
-  const titleObjs = JSON.parse(read("assets/ui/prefabs/dialogs/TitleWardrobeDialog.prefab"));
-  const soulObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SoulWardrobeDialog.prefab"));
+  const wardrobeObjs = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeOverviewDialog.prefab"));
   const attrObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab"));
   const achObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AchievementDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
 
-  check("反证：不存在的节点名拿不到", !namesOf(titleObjs).includes("不存在的节点名"));
-  check("反证：不存在的脚本 uuid 判不出", !titleObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：不存在的节点名拿不到", !namesOf(wardrobeObjs).includes("不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !wardrobeObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in WARDROBE_KINDS[0].contract.nodes) && !("nonexistent" in SIMPLE[0].contract.nodes));
   check(
-    "反证：称号 / 元神的左列表前缀不同（title_ / soul_）",
-    namesOf(titleObjs).includes("title_wardrobe_list") && !namesOf(titleObjs).includes("soul_wardrobe_list") && namesOf(soulObjs).includes("soul_wardrobe_list") && !namesOf(soulObjs).includes("title_wardrobe_list"),
+    "反证：总览 prefab 只有一份，节点名不带 kind 前缀（不再有 title_ / soul_ 两套）",
+    namesOf(wardrobeObjs).includes("wardrobe_list") &&
+      !namesOf(wardrobeObjs).some((n) => n.startsWith("title_") || n.startsWith("soul_")),
   );
   check(
-    "反证：两窗的中栏动画高度不同（称号 110 / 元神 224）",
-    titleAnim.height !== soulAnim.height && titleAnim.height === 110 && soulAnim.height === 224,
+    "反证：两窗的中栏动画高度差异留在 configs（称号 110 / 元神 224），prefab 只给锚点",
+    titleAnim.height !== soulAnim.height && titleAnim.height === 110 && soulAnim.height === 224 && titleAnim.x === soulAnim.x && titleAnim.y === soulAnim.y,
     `${titleAnim.height} / ${soulAnim.height}`,
   );
   check("反证：属性窗有 attr_rows、成就窗没有", namesOf(attrObjs).includes("attr_rows") && !namesOf(achObjs).includes("attr_rows"));
   check("反证：成就窗有 summary 页脚示意、属性窗没有", namesOf(achObjs).includes("achievement_summary") && !namesOf(attrObjs).includes("achievement_summary"));
   check(
     "反证：三窗的页签条名互不串",
-    namesOf(titleObjs).includes("title_wardrobe_list_tabs") &&
-      !namesOf(titleObjs).includes("achievement_dialog_tabs") &&
+    namesOf(wardrobeObjs).includes("wardrobe_list_tabs") &&
+      !namesOf(wardrobeObjs).includes("achievement_dialog_tabs") &&
       namesOf(achObjs).includes("achievement_dialog_tabs") &&
-      !namesOf(achObjs).includes("title_wardrobe_list_tabs"),
+      !namesOf(achObjs).includes("wardrobe_list_tabs"),
   );
   check(
     "反证：错 uuid 的 meta 与场景对不上",

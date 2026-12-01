@@ -13,13 +13,13 @@ const { ccclass, property } = _decorator;
 export type GrowthWardrobeKind = "title" | "soul";
 
 /**
- * 成长总览弹窗**本体**组件（#1607 批 3d）
+ * 成长总览弹窗**本体**组件（#1607 批 3d → #1689 合并）
  *
- * 两个总览窗（称号 / 元神）是**同一个引擎** `GrowthWardrobeDialog` 的两份配置，
- * 静态件几何只有中栏动画高度与信息三行的位置不同 —— 所以是**两份 prefab、一个 Body 类**：
- * 静态 prefab 按 kind 存一张表（`setPrefab(kind, prefab)`），`Game.start` 两次注入。
+ * 两个总览窗（称号 / 元神）是**同一个引擎** `GrowthWardrobeDialog` 的两份配置，静态件
+ * 几何与结构完全一致 —— 所以是**一份 prefab、一个 Body 类**（#1689 前是两份同构 prefab，
+ * 只有节点前缀 `title_*` / `soul_*` 与提示行文案不同，那正是重复）。
  *
- * 本体是 `ui/prefabs/dialogs/TitleWardrobeDialog.prefab` / `SoulWardrobeDialog.prefab`。
+ * 本体是 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`，`Game.start` 注入一次。
  * 外壳仍由 `DialogFrame.prefab` 提供 —— 这里承载外壳里的静态件：
  * - 两颗页签（`title_wardrobe_list_tab_all` / `..._tab_owned`，实体 `TabItem`）；
  * - 中栏容器（`wardrobe_center`）、左列表滚动区（`<list>` / `<list>_content`）；
@@ -31,14 +31,13 @@ export type GrowthWardrobeKind = "title" | "soul";
  */
 @ccclass("GrowthWardrobeBody")
 export default class GrowthWardrobeBody extends Component {
-  /** 由 Game 场景在 start 时按 kind 注入（两个总览窗各一份 prefab） */
-  private static prefabs: Partial<Record<GrowthWardrobeKind, Prefab>> = {};
-  public static setPrefab(kind: GrowthWardrobeKind, prefab: Prefab | null): void {
-    if (prefab) GrowthWardrobeBody.prefabs[kind] = prefab;
-    else delete GrowthWardrobeBody.prefabs[kind];
+  /** 由 Game 场景在 start 时注入（两窗共用一份 prefab） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    GrowthWardrobeBody.prefab = prefab;
   }
-  public static getPrefab(kind: GrowthWardrobeKind): Prefab | null {
-    return GrowthWardrobeBody.prefabs[kind] ?? null;
+  public static getPrefab(): Prefab | null {
+    return GrowthWardrobeBody.prefab;
   }
 
   /**
