@@ -7,7 +7,7 @@
  * B. 接线：Game 四个 @property + 场景 uuid == prefab meta；代码不再自定位/自配色
  *    （根位置与子组件摆位全部由 prefab 承载，配置里不留死字段）
  */
-const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { flattenText, isTextNode } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -29,6 +29,8 @@ const check = (name, ok, detail) => {
  * 漏接线编辑器里看不出问题，一运行 instantiate 就崩 isChildOf。
  */
 const assertPrefabWiring = (objs, label) => {
+  // 传进来的可能是 flattenText 展开后的视图（文字节点的 Info 在 TextLabel.prefab 里）
+  const flattened = objs.some((o) => o && o.__textInstanceOf);
   let bad = 0;
   for (const o of objs) {
     const walk = (v) => {
@@ -42,6 +44,7 @@ const assertPrefabWiring = (objs, label) => {
   check(`${label} 引用完整`, bad === 0, `非法引用 ${bad} 处`);
   const indegree = {};
   for (const [idx, o] of objs.entries()) {
+    if (o.__textInstanceOf) continue;
     if (o.__type__ === "cc.Node") {
       check(`${label} 节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
       const info = o._prefab && objs[o._prefab.__id__];
@@ -58,6 +61,7 @@ const assertPrefabWiring = (objs, label) => {
     }
   }
   for (const [idx, o] of objs.entries()) {
+    if (flattened && o.__type__ === "cc.PrefabInfo" && o.instance) continue;
     if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
       check(`${label} ${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用（必须恰好 1 个）`);
     }
@@ -239,7 +243,8 @@ try {
     check(`MapEntryButton 文字节点 ${labelPath} 在位`, !!byName(labelPath));
     const types = objs.map((o) => o.__type__);
     check("MapEntryButton 底板组件在位", types.includes(mapEntryButtonType), "外观组件缺失（prefab 改脚本 uuid 要同步 meta）");
-    check("MapEntryButton 有 cc.Label", types.includes("cc.Label"));
+    // #1676：文案是 TextLabel.prefab 的实例（Label 在目标 prefab 里，宿主只有占位节点）
+    check("MapEntryButton 文字节点是 TextLabel 实例", isTextNode(objs, byName(labelPath)));
     check("MapEntryButton 有 cc.Graphics", types.includes("cc.Graphics"));
     assertPrefabWiring(objs, "MapEntryButton");
     // 外观组件 executeInEditMode（编辑器里底板可见，prefab 所见即运行时所得）
@@ -283,10 +288,8 @@ try {
     const byName = (n) => nodes.find((x) => x._name === n);
     check("ChatMessageRow 有根节点", !!byName("ChatMessageRow") && !byName("ChatMessageRow")._parent);
     for (const p of rowNodes) check(`ChatMessageRow 缺契约节点 ${p}`, !!byName(p));
-    check("ChatMessageRow 三列都是 cc.Label", ["Time", "Name", "Text"].every((p) => {
-      const n = byName(p);
-      return n && n._components.some((c) => objs[c.__id__].__type__ === "cc.Label");
-    }));
+    // #1676：三列文案都是 TextLabel 实例
+    check("ChatMessageRow 三列都是 TextLabel 实例", ["Time", "Name", "Text"].every((p) => isTextNode(objs, byName(p))));
     assertPrefabWiring(objs, "ChatMessageRow");
     const sceneUuid = /"chatMessageRowPrefab"\s*:\s*\{\s*"__uuid__"\s*:\s*"([0-9a-f-]+)"/.exec(sceneText);
     check("Game.scene 注入 chatMessageRowPrefab", !!sceneUuid);

@@ -318,7 +318,8 @@ function buildMailDialog() {
       fontSize: DOT.fontSize,
       color: ON_EMBER,
     });
-    return { ...item, dot, dotLabel: b.compIdOf(dotLabel, "cc.Label") };
+    // #1676：节点引用（Body 侧 label 走 getter）
+    return { ...item, dot, dotLabelNode: dotLabel };
   });
 
   // ⑤ 邮件列表（视口 + 顶对齐内容容器；行运行时挂 content）
@@ -339,11 +340,11 @@ function buildMailDialog() {
     dotReward: { __id__: tabs[2].dot },
     dotSocial: { __id__: tabs[3].dot },
     dotCombat: { __id__: tabs[4].dot },
-    dotLabelAll: { __id__: tabs[0].dotLabel },
-    dotLabelSystem: { __id__: tabs[1].dotLabel },
-    dotLabelReward: { __id__: tabs[2].dotLabel },
-    dotLabelSocial: { __id__: tabs[3].dotLabel },
-    dotLabelCombat: { __id__: tabs[4].dotLabel },
+    dotLabelAllNode: { __id__: tabs[0].dotLabelNode },
+    dotLabelSystemNode: { __id__: tabs[1].dotLabelNode },
+    dotLabelRewardNode: { __id__: tabs[2].dotLabelNode },
+    dotLabelSocialNode: { __id__: tabs[3].dotLabelNode },
+    dotLabelCombatNode: { __id__: tabs[4].dotLabelNode },
     list: { __id__: list.scroll },
     listContent: { __id__: list.content },
   });

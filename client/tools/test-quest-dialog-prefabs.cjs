@@ -302,9 +302,20 @@ try {
     );
     const size = questPrefab.sizeOf(node);
     check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === QUEST_TAB.width && size?.height === QUEST_TAB.height, `${size?.width}×${size?.height}`);
-    check(`页签 ${nodeName} 文案子件是 Label`, !!item?.label && questPrefab.objs[item.label.__id__].__type__ === "cc.Label");
+    // #1676：`TabItem.label` 改成 `labelNode: Node`（Label 在 TextLabel.prefab 里，现取）
+    const tabLabelNode = item?.labelNode && questPrefab.objs[item.labelNode.__id__];
+    check(
+      `页签 ${nodeName} 文案子件是 TextLabel 实例（节点 + Label）`,
+      !!tabLabelNode && tabLabelNode.__type__ === "cc.Node" && questPrefab.compsOf(tabLabelNode).some((c) => c.__type__ === "cc.Label"),
+    );
   });
-  check("页签文案「进行中」在左、「可 接」在右", questPrefab.objs[questPrefab.compsOf(questPrefab.byName(tabNames[0])).find((c) => c.__type__ === TYPES.tabItem).label.__id__]._string === "进行中");
+  // #1676：文案在 `TextLabel.prefab` 里，读展开后的 Label
+  check(
+    "页签文案「进行中」在左、「可 接」在右",
+    questPrefab
+      .compsOf(questPrefab.objs[questPrefab.compsOf(questPrefab.byName(tabNames[0])).find((c) => c.__type__ === TYPES.tabItem).labelNode.__id__])
+      .find((c) => c.__type__ === "cc.Label")?._string === "进行中",
+  );
 
   checkBody(questPrefab, JSON.parse(read("assets/ui/components/dialogs/QuestBody.ts.meta")).uuid, {
     label: "QuestBody",

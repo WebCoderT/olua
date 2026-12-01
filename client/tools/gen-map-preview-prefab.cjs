@@ -3,6 +3,7 @@
 //
 // 用法：node client/tools/gen-map-preview-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
+const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
 const path = require("path");
 
 const ASSETS = path.resolve(__dirname, "../assets");
@@ -109,12 +110,14 @@ class PrefabBuilder {
       this.objs[cid].__prefab = { __id__: pid };
     }
     this.objs[0] = { __type__: "cc.Prefab", _name: this.name, _objFlags: 0, _native: "", data: { __id__: rootIdx }, optimizationPolicy: 0, asyncLoadAssets: false, persistent: false, __editorExtras__: {} };
+    // #1676：裸 `cc.Label` 节点就地换成 `TextLabel.prefab` 实例（值逐项搬进 override）
+    convertTextNodes(this.objs, { label: this.name });
     const objs = this.objs;
     const errs = [];
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
     const refKeys = [
       "_prefab", "__prefab", "node", "_parent", "_target",
-      "viewport", "preview", "previewSprite", "routeLayer", "dotsLayer", "markerLayer", "hintLabel",
+      "viewport", "preview", "previewSprite", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -126,7 +129,9 @@ class PrefabBuilder {
     const nInfo = objs.filter((o) => o && o.__type__ === "cc.PrefabInfo").length;
     const cInfo = objs.filter((o) => o && o.__type__ === "cc.CompPrefabInfo").length;
     const nodes = objs.filter((o) => o && o.__type__ === "cc.Node").length;
-    const comps = objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__)).length;
+    // 「组件」= 挂在节点上的对象（有 `node` 字段）。按类型排除会漏掉嵌套实例的
+    // `cc.PrefabInstance` / `cc.TargetInfo` / `CCPropertyOverrideInfo`（它们不挂节点）
+    const comps = objs.filter((o) => o && o.node).length;
     if (nInfo !== nodes) errs.push(`${this.name} PrefabInfo ${nInfo} != nodes ${nodes}`);
     if (cInfo !== comps) errs.push(`${this.name} CompPrefabInfo ${cInfo} != comps ${comps}`);
     objs.forEach((o, i) => {

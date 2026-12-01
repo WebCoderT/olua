@@ -5,7 +5,7 @@
 #    client/  Cocos Creator 3.8.7 + TypeScript 客户端（没有 npm 脚本，用编辑器打开）
 #    server/  NestJS 12 + node:sqlite 服务端（同时是接口契约的唯一源头）
 #    admin/   React 19 + Vite + Tailwind v4 管理端
-#    tools/   跨端脚本（接口生成 + 数据快照生成 + 21 项审计 + e2e 辅助）
+#    tools/   跨端脚本（接口生成 + 数据快照生成 + 22 项审计 + e2e 辅助）
 #
 #  常用：
 #    make install          首次拉仓库：装 server / admin 依赖

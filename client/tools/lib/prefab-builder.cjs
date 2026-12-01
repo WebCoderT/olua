@@ -173,6 +173,14 @@ function appendTextInstance(b, parentId, name, opt = {}) {
   if (overflow !== 1) overrides.push({ comp: LABEL, path: ["_overflow"], value: overflow });
   if (opt.wrap === true) overrides.push({ comp: LABEL, path: ["_enableWrapText"], value: true });
   if (opt.bold === true) overrides.push({ comp: LABEL, path: ["_isBold"], value: true });
+  // 字距 / 描边这些「`label()` 时代建完再改组件字段」的项：实例化后组件不在宿主 prefab 里，
+  // 只能走 override —— 所以收成 text() 的选项，别在调用点直接改 Label
+  if (opt.spacingX) overrides.push({ comp: LABEL, path: ["_spacingX"], value: opt.spacingX });
+  if (opt.outline === true) {
+    overrides.push({ comp: LABEL, path: ["_enableOutline"], value: true });
+    overrides.push({ comp: LABEL, path: ["_outlineWidth"], value: opt.outlineWidth ?? 2 });
+    overrides.push({ comp: LABEL, path: ["_outlineColor"], value: opt.outlineColor ?? color(0, 0, 0) });
+  }
   if (opt.active === false) overrides.push({ node: TEXT_LABEL_ROOT, path: ["_active"], value: false });
 
   return appendPrefabInstance(b, parentId, { rel: TEXT_LABEL_REL, name, overrides, index });
@@ -609,7 +617,7 @@ class PrefabBuilder {
    * 配色缺省取 token（与 lib 版缺省同源），调用方按 layout 覆盖。
    *
    * @returns `{ node, item, label }` —— `node` 节点 id、`item` 组件 id（Body 的 @property 引用它）、
-   *          `label` 文案子件的 Label 组件 id
+   *          `label` 文案子件的**实例根节点** id（#1676）
    */
   tabItem(name, parentId, opt = {}) {
     const w = opt.w ?? 105;
@@ -617,7 +625,8 @@ class PrefabBuilder {
     const fontSize = opt.fontSize ?? 11;
     const node = this.group(name, parentId, { x: opt.x, y: opt.y, w, h });
     this.graphics(node);
-    const labelId = this.label("TabLabel", node, {
+    // #1676：页签文字也是 TextLabel 实例，组件按**节点**引用
+    const labelNode = this.text("TabLabel", node, {
       text: opt.text ?? "",
       fontSize,
       w,
@@ -625,7 +634,6 @@ class PrefabBuilder {
       overflow: 0,
       color: opt.idleText ?? TOKENS.text[3],
     });
-    const labelComp = this.compIdOf(labelId, "cc.Label");
     const item = this.component(scriptType("ui/components/dialogs/TabItem.ts.meta"), node, {
       activeFill: opt.activeFill ?? TOKENS.gold[3],
       activeText: opt.activeText ?? TOKENS.text.onGold,
@@ -634,9 +642,9 @@ class PrefabBuilder {
       idleBorder: opt.idleBorder ?? TOKENS.line[1],
       radius: opt.radius ?? TOKENS.radius.r2,
       fontSize,
-      label: { __id__: labelComp },
+      labelNode: { __id__: labelNode },
     });
-    return { node, item, label: labelComp };
+    return { node, item, label: labelNode };
   }
 
   /** 任意自定义组件（Body 组件 / 将来其它载体）；组件引用用 `{ __id__ }` 直接给 */
@@ -689,6 +697,8 @@ class PrefabBuilder {
    * @param opt.overflow 0=NONE 1=CLAMP 2=SHRINK 3=RESIZE_HEIGHT（缺省 1）
    * @param opt.wrap 换行（缺省 false；RESIZE_HEIGHT 的段落必须 true）
    * @param opt.bold 粗体（缺省 false）
+   * @param opt.spacingX 字距（缺省 0）
+   * @param opt.outline 描边开关；配 `outlineWidth` / `outlineColor`
    * @param opt.active false 时首帧隐藏
    * @param opt.index 在父节点 `_children` 里的插入位置（缺省末尾）；渲染顺序敏感时必须给
    * @returns 占位节点 id（stub —— 要绑 `@property({type: Node})` 就用它）

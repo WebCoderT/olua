@@ -74,15 +74,14 @@ function buildAutoFightButton() {
     fontSize: AUTO.label.fontSize,
     color: T.text[2],
     overflow: 1,
+    // 字距（稿 `.auto` 的 letter-spacing: 1）—— 实例化后组件不在宿主 prefab 里，走 text() 选项
+    spacingX: AUTO.label.spacingX,
   });
-  const labelComp = b.compIdOf(label, "cc.Label");
-  // 字距（稿 `.auto` 的 letter-spacing: 1）—— builder 的缺省是 0，这里单独写
-  b.objs[labelComp]._spacingX = AUTO.label.spacingX;
 
   b.custom(scriptType("ui/components/hud/AutoFightButtonView.ts.meta"), root, {
     plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
     ring: { __id__: ring },
-    label: { __id__: labelComp },
+    labelNode: { __id__: label },
     icon: { __id__: icon },
     onBorder: AUTO.onBorder,
     onColor: T.gold[5],

@@ -59,9 +59,9 @@ const checkStructure = (name, file) => {
   check(`${name}：根节点排第一个 cc.Node`, Boolean(root) && root._parent === null);
   check(`${name}：Prefab.data 指向根`, p.objs[0]?.data?.__id__ === rootIdx);
   const infos = p.objs.filter((o) => o.__type__ === "cc.PrefabInfo");
-  check(`${name}：每条 PrefabInfo.root 都指向根`, infos.every((info) => info.root.__id__ === rootIdx));
+  check(`${name}：每条 PrefabInfo.root 都指向根`, infos.filter((info) => !info.instance).every((info) => info.root.__id__ === rootIdx));
   check(`${name}：PrefabInfo 数 == 节点数`, infos.length === p.nodes.length);
-  const comps = p.objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__));
+  const comps = p.objs.filter((o) => o && !o.__textInstanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
   check(`${name}：CompPrefabInfo 数 == 组件数`, p.objs.filter((o) => o.__type__ === "cc.CompPrefabInfo").length === comps.length);
   const indegree = new Map();
   for (const o of p.objs) {
@@ -70,7 +70,7 @@ const checkStructure = (name, file) => {
       if (ref && typeof ref === "object" && "__id__" in ref) indegree.set(ref.__id__, (indegree.get(ref.__id__) ?? 0) + 1);
     }
   }
-  const badHosts = p.objs.filter((o, i) => (o?.__type__ === "cc.PrefabInfo" || o?.__type__ === "cc.CompPrefabInfo") && indegree.get(i) !== 1);
+  const badHosts = p.objs.filter((o, i) => (o?.__type__ === "cc.PrefabInfo" || o?.__type__ === "cc.CompPrefabInfo") && !(o.__type__ === "cc.PrefabInfo" && o.instance) && indegree.get(i) !== 1);
   check(`${name}：每条 Info 恰好一个宿主`, badHosts.length === 0, `异常 ${badHosts.length} 条`);
   let dangling = 0;
   p.objs.forEach((o) => {
@@ -133,7 +133,7 @@ try {
 
   const infoView = info.compOf(info.root, viewType("MonsterInfoPanelView"));
   check("MonsterInfoPanel：视图组件在根上", Boolean(infoView));
-  for (const [key, type] of [["plate", glassType], ["nameLabel", "cc.Label"], ["levelLabel", "cc.Label"], ["hpBar", "cc.Node"], ["hpText", "cc.Label"]]) {
+  for (const [key, type] of [["plate", glassType], ["nameLabelNode", "cc.Node"], ["levelLabelNode", "cc.Node"], ["hpBar", "cc.Node"], ["hpTextNode", "cc.Node"]]) {
     const target = info.objs[infoView?.[key]?.__id__];
     check(`MonsterInfoPanel：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === type, key);
   }

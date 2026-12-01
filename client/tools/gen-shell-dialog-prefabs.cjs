@@ -83,11 +83,11 @@ function buildSettings() {
   const logout = rows.settings_logout_row;
   b.custom(scriptType("ui/components/dialogs/SettingsDialogBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    selectName: { __id__: b.compIdOf(select.name, "cc.Label") },
-    selectDesc: { __id__: b.compIdOf(select.desc, "cc.Label") },
+    selectNameNode: { __id__: select.name },
+    selectDescNode: { __id__: select.desc },
     selectButton: { __id__: select.button.tone },
-    logoutName: { __id__: b.compIdOf(logout.name, "cc.Label") },
-    logoutDesc: { __id__: b.compIdOf(logout.desc, "cc.Label") },
+    logoutNameNode: { __id__: logout.name },
+    logoutDescNode: { __id__: logout.desc },
     logoutButton: { __id__: logout.button.tone },
   });
   return b;

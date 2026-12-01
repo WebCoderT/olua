@@ -346,7 +346,7 @@ try {
   const BODY_REFS = [
     "editorPreview", "center", "tabAll", "tabOwned", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
-    "showlineText", "wearButton", "effectiveButton",
+    "showlineTextNode", "wearButton", "effectiveButton",
   ];
 
   for (const kind of WARDROBE_KINDS) {
@@ -370,7 +370,8 @@ try {
       );
       check(`${field} 尺寸 = layout.tabs.size`, sizeOf(tab)?.width === tabWidth && sizeOf(tab)?.height === tabHeight, `${sizeOf(tab)?.width}×${sizeOf(tab)?.height}`);
       const item = compOf(tab, TYPES.tabItem);
-      check(`${field} 的 TabItem.label 已绑`, !!item?.label && objs[item.label.__id__].__type__ === "cc.Label");
+      const tabLabel = item?.labelNode && objs[item.labelNode.__id__];
+      check(`${field} 的 TabItem.labelNode 已绑（TextLabel 实例，带 Label）`, !!tabLabel && tabLabel.__type__ === "cc.Node" && !!compOf(tabLabel, "cc.Label"));
     }
 
     // ② 中栏容器 = growthCenter
@@ -416,7 +417,8 @@ try {
       check(`${field} 是 ToneButton`, !!tone);
       check(`${field} 档位 = primary（与旧 createToneButton 实参一致）`, tone?.tone === "primary", `${tone?.tone}`);
       check(`${field} 几何 = wardrobeActions`, button?._lpos.x === x && button?._lpos.y === y && sizeOf(button)?.width === w && sizeOf(button)?.height === h, `(${button?._lpos.x},${button?._lpos.y}) ${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
-      check(`${field}.label 已绑 Label`, !!tone?.label && objs[tone.label.__id__].__type__ === "cc.Label");
+      const toneLabel = tone?.labelNode && objs[tone.labelNode.__id__];
+      check(`${field}.labelNode 已绑（TextLabel 实例，带 Label）`, !!toneLabel && toneLabel.__type__ === "cc.Node" && !!compOf(toneLabel, "cc.Label"));
     }
 
     // ⑥ 提示行 = growthShowline
@@ -453,7 +455,7 @@ try {
       for (const f of ["wearButton", "effectiveButton"]) {
         check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
       }
-      check("Body.showlineText 指向 Label", objs[bodyComp.showlineText.__id__].__type__ === "cc.Label");
+      check("Body.showlineTextNode 指向文字节点（节点 + Label）", objs[bodyComp.showlineTextNode.__id__]?.__type__ === "cc.Node" && !!compOf(objs[bodyComp.showlineTextNode.__id__], "cc.Label"));
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);
       check("Body.content 是 Body.scroll 的子节点", objs[bodyComp.content.__id__]?._parent?.__id__ === objs.indexOf(objs[bodyComp.scroll.__id__]));
     }
@@ -529,7 +531,7 @@ try {
       // 预览里画了两段示意（总览 10 行 + 四维 4 行）
       check("editor_preview 里有总览行示意", !!byName("preview_overview_0_dot") && !!byName("preview_overview_9_value"));
       check("editor_preview 里有四维行示意", !!byName("preview_attr_row_0") && !!byName("preview_attr_row_3"));
-      check("Body 三个写入口都在", !!bodyComp?.pointsValue && !!bodyComp?.overviewTitle && !!bodyComp?.allocTitle);
+      check("Body 三个写入口都在", !!bodyComp?.pointsValueNode && !!bodyComp?.overviewTitleNode && !!bodyComp?.allocTitleNode);
     }
     // 成就窗的专属几何
     if (kind.key === "achievement") {
@@ -546,7 +548,7 @@ try {
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
       check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
       // 页脚自 #1673 起整体退役：preview 里也不再 mock 页脚（由 checkStructure 的 Foot* 反向断言统一挡）
-      check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summary && bodyComp?.scroll && bodyComp?.content));
+      check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summaryNode && bodyComp?.scroll && bodyComp?.content));
     }
   }
 

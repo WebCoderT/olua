@@ -35,12 +35,6 @@ const ORB = {
   caption: { x: 0, y: -56, w: 60, h: 12, fontSize: 10, text: "生命", spacingX: 2 },
 };
 
-/** 给节点上的 Label 补几个 `label()` 没暴露的字段（描边 / 字距） */
-function patchLabel(b, nodeId, extra) {
-  const label = b.objs[b.compIdOf(nodeId, "cc.Label")];
-  Object.assign(label, extra);
-}
-
 /** 经验条行（组件 `RoleExpBarView`） */
 function buildRoleExpBar() {
   const b = new PrefabBuilder("RoleExpBar");
@@ -98,8 +92,12 @@ function buildRoleOrb() {
     text: "100 / 100",
     fontSize: ORB.value.fontSize,
     color: WHITE,
+    // 描边（稿上数值压在槽位上，需要一圈暗底才压得住）
+    outline: true,
+    outlineWidth: 2,
+    outlineColor: T.surface[0],
   });
-  patchLabel(b, value, { _enableOutline: true, _outlineWidth: 2, _outlineColor: T.surface[0] });
+
   // 球下小标题（稿 .orb-cap：10px、字距拉开、text-3）
   const caption = b.text("OrbCaption", root, {
     x: ORB.caption.x,
@@ -109,8 +107,9 @@ function buildRoleOrb() {
     text: ORB.caption.text,
     fontSize: ORB.caption.fontSize,
     color: T.text[3],
+    spacingX: ORB.caption.spacingX,
   });
-  patchLabel(b, caption, { _spacingX: ORB.caption.spacingX });
+
 
   b.custom(scriptType("ui/components/hud/RoleOrbView.ts.meta"), root, {
     orb: { __id__: slot },

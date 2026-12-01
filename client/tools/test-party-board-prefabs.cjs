@@ -285,8 +285,12 @@ try {
       if (target.__type__ === "cc.Node") return target._name;
       return target.node ? objs[target.node.__id__]?._name : "";
     };
+    // #1676：文字类 @property 改成 `<name>Node: Node`（Label 在 TextLabel.prefab 里），
+    // 契约键仍是逻辑名 —— 取字段时先试 `<name>Node`，没有再退回原名
+    const fieldOf = (f) => (`${f}Node` in body ? `${f}Node` : f);
     for (const [field, nodeName] of Object.entries(expected.nodes)) {
-      check(`Body.${field} 指向 ${nodeName}`, nodeNameOf(body[field]) === nodeName, `实际是 ${nodeNameOf(body[field])}`);
+      const got = nodeNameOf(body[fieldOf(field)]);
+      check(`Body.${field} 指向 ${nodeName}`, got === nodeName, `实际是 ${got}`);
     }
   };
 

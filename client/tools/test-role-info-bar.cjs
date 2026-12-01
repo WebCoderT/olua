@@ -10,6 +10,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -26,7 +27,8 @@ const check = (name, ok, detail) => {
 try {
   // ── A. prefab 结构 ──
   const prefabPath = path.join(PROJECT_ROOT, "assets/ui/prefabs/hud/RoleInfoBar.prefab");
-  const objs = JSON.parse(fs.readFileSync(prefabPath, "utf8"));
+  // #1676：文案是 `TextLabel.prefab` 的实例，展开成实体节点 + Label 后再断言（读的是盘上 override）
+  const objs = flattenText(fs.readFileSync(prefabPath, "utf8"));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (name) => nodes.find((n) => n._name === name);
   const childrenOf = (name) => (byName(name)._children || []).map((c) => objs[c.__id__]);

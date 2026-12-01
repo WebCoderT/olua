@@ -40,8 +40,8 @@ const title = b.text("QuestHeadTitle", root, {
   fontSize: LAYOUT.title.fontSize,
   color: T.gold[4],
   hAlign: 0,
+  spacingX: LAYOUT.title.spacingX,
 });
-b.objs[b.compIdOf(title, "cc.Label")]._spacingX = LAYOUT.title.spacingX;
 const count = b.text("QuestHeadCount", root, {
   x: LAYOUT.count.x,
   y: LAYOUT.count.y,

@@ -19,6 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { isTextNode } = require("./lib/prefab-text-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -67,7 +68,9 @@ try {
   const byName = (name) => objs.find((o) => o.__type__ === "cc.Node" && o._name === name);
   const INFO_TYPES = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
-  const comps = objs.filter((o) => o.__type__ !== "cc.Prefab" && o.__type__ !== "cc.Node" && !INFO_TYPES.has(o.__type__));
+  // 「组件」= 挂在节点上的对象（有 `node` 字段）：按类型排除会漏掉嵌套实例的
+  // `cc.PrefabInstance` / `cc.TargetInfo` / `CCPropertyOverrideInfo`（它们不挂节点）
+  const comps = objs.filter((o) => o.node);
 
   check("prefab 根节点为弹窗本体", byName("WardrobeFrame") !== undefined);
   // 头部五件（DialogFrame 同款）+ 四个内容锚点（#1406 独有）
@@ -81,7 +84,12 @@ try {
   const draggableType = compressUuid(JSON.parse(read("assets/ui/components/input/Draggable.ts.meta")).uuid);
   const typeSet = new Set(objs.map((o) => o.__type__));
   check("骨架组件挂在根节点", typeSet.has(wardrobeType), `缺 ${wardrobeType}`);
-  check("底板/拖拽/金线/关闭键组件全在位", [vectorPlateType, fillRectType, draggableType, "cc.Button", "cc.Label", "cc.UITransform"].every((t) => typeSet.has(t)));
+  check("底板/拖拽/金线/关闭键组件全在位", [vectorPlateType, fillRectType, draggableType, "cc.Button", "cc.UITransform"].every((t) => typeSet.has(t)));
+  // #1676：文案（眉题 / 标题 / 关闭键的「×」）都是 TextLabel 实例，宿主里已经没有裸 cc.Label
+  check(
+    "眉题 / 标题 / 关闭键文案都是 TextLabel 实例",
+    ["Eyebrow", "Title", "CloseButton"].every((n) => isTextNode(objs, byName(n)) || (byName(n)?._children ?? []).some((r) => isTextNode(objs, objs[r.__id__]))),
+  );
 
   // 引用完整性：每个节点的 _prefab 与每个组件的 __prefab / node 都能解引，无 dangling __id__
   const validId = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
@@ -108,9 +116,10 @@ try {
   };
   check("头部五件引用齐全", ["HeadDrag", "CloseButton", "TitleRule"].every((k, i) => [refNameOf("headDrag"), refNameOf("closeButtonNode"), refNameOf("titleRule")][i] === k));
   check("内容锚点四槽位引用齐全", ["ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"].every((k, i) => [refNameOf("listSlot"), refNameOf("centerSlot"), refNameOf("sideSlot"), refNameOf("buttonRowSlot")][i] === k));
-  check("眉题与标题引用指向 cc.Label", refNameOf("eyebrowLabel") === "cc.Label" && refNameOf("titleLabel") === "cc.Label");
+  // #1676：文字引用改成 `xxxLabelNode: Node`（Label 在 TextLabel.prefab 里现取）
+  check("眉题与标题引用节点在位", ["Eyebrow", "Title"].every((k, i) => [refNameOf("eyebrowLabelNode"), refNameOf("titleLabelNode")][i] === k));
   // 组件含九个 @property 引用 + 头部几何字段（缺省值走 dialogFrame 配置，不锁数值）
-  check("骨架组件含全部槽位与几何字段", ["headDrag", "eyebrowLabel", "closeButtonNode", "titleLabel", "titleRule", "listSlot", "centerSlot", "sideSlot", "buttonRowSlot", "eyebrowLeft", "headDragHeight", "closeButtonInsetX"].every((k) => k in wardrobeComp));
+  check("骨架组件含全部槽位与几何字段", ["headDrag", "eyebrowLabelNode", "closeButtonNode", "titleLabelNode", "titleRule", "listSlot", "centerSlot", "sideSlot", "buttonRowSlot", "eyebrowLeft", "headDragHeight", "closeButtonInsetX"].every((k) => k in wardrobeComp));
 
   // ── B. 接线 ─────────────────────────────────────────────────────
   check("Game 有 wardrobeFramePrefab @property", /wardrobeFramePrefab: Prefab \| null = null;/.test(game));
@@ -214,7 +223,9 @@ try {
       for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) bad += o[key].filter((r) => !valid(r)).length;
     }
     const nodes = objs.filter((o) => o.__type__ === "cc.Node").length;
-    const comps = objs.filter((o) => !INFO.has(o.__type__) && o.__type__ !== "cc.Prefab" && o.__type__ !== "cc.Node").length;
+    // 「组件」= 挂在节点上的对象（有 `node` 字段）：按类型排除会漏掉嵌套实例的
+    // `cc.PrefabInstance` / `cc.TargetInfo` / `CCPropertyOverrideInfo`（它们不挂节点）
+    const comps = objs.filter((o) => o.node).length;
     const okRefs = bad === 0 && objs.filter((o) => o.__type__ === "cc.PrefabInfo").length === nodes && objs.filter((o) => o.__type__ === "cc.CompPrefabInfo").length === comps;
     return okRefs && objs.find((o) => o.__type__ === "cc.Node" && o._name === name) !== undefined;
   };
@@ -224,7 +235,8 @@ try {
   // #1426 回归：cc.Prefab.data 与 PrefabInfo.root 必须指根节点——错指组件会让 instantiate 克隆出非 Node（setPosition 崩溃）
   const dataOk = (objs) => {
     const rootIdx = objs.findIndex((o) => o.__type__ === "cc.Node" && o._parent === null);
-    return rootIdx > 0 && objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === rootIdx && objs.every((o) => o.__type__ !== "cc.PrefabInfo" || o.root.__id__ === rootIdx);
+    // 嵌套实例（含 #1676 的文字实例）的 PrefabInfo.root 指向占位节点，不是本 prefab 的根
+    return rootIdx > 0 && objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === rootIdx && objs.every((o) => o.__type__ !== "cc.PrefabInfo" || o.instance || o.root.__id__ === rootIdx);
   };
   check("五个手写 prefab 的 data/root 指根节点（#1426：错指组件会让 instantiate 返回非节点）", [JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab")), JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab")), tabItemPrefab, tonePrefab, glassPrefab].every(dataOk));
   // TabItem：单颗页签样式全在 @property（token 缺省），executeInEditMode 预览，setText/setActive 运行时接口

@@ -170,7 +170,11 @@ function flattenText(input) {
         _isUnderline: false,
         _cacheMode: 0,
         _id: "",
-        _spacingX: 0,
+        _spacingX: ov("_spacingX") ?? 0,
+        // 描边 / 阴影（`label()` 时代建完再改的字段，现在走 override）
+        _enableOutline: ov("_enableOutline") ?? false,
+        _outlineColor: ov("_outlineColor") ?? { __type__: "cc.Color", r: 0, g: 0, b: 0, a: 255 },
+        _outlineWidth: ov("_outlineWidth") ?? 2,
         __prefab: null,
         /** 展开产物（结构类断言据此跳过） */
         __textInstanceOf: uuid,
