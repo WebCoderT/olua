@@ -3,6 +3,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { drawAtlasFrame } from "./atlasDraw";
 import { loadPlacedAnimation } from "./effectAtlas";
 import type { PlacedAnimation } from "./effectAtlas";
+import { framesOfAction } from "./effectAction";
 import { Button, Field, Input } from "./ui";
 import { useRoleAlign } from "./useRoleAlign";
 import {
@@ -185,9 +186,10 @@ export function SkillEffectWorkbench({
         setFailed(true);
         return;
       }
-      // 动作分组（#1726）：与游戏内同一个判据（帧名含 `/<action>/`）；扫不到就回落整包 ——
-      // 素材换过 / 分组名写错时，预览宁可整包也不该一片空白
-      const frames = action ? loaded.frames.filter((frame) => frame.key.includes(`/${action}/`)) : loaded.frames;
+      // 动作分组（#1726 / #1731）：判据在 `effectAction.framesOfAction`，与列表卡片 /
+      // 客户端同一个写法；扫不到就回落整包 —— 素材换过 / 分组名写错时，
+      // 预览宁可整包也不该一片空白
+      const frames = framesOfAction(loaded.frames, action);
       setEffect(frames.length ? { image: loaded.image, frames } : loaded);
     });
     return () => {
