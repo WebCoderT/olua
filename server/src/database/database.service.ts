@@ -1358,7 +1358,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- （见 common/constants/skill-cooldown 与 skill-mp-cost）。
         -- 放在最后与 ALTER 补列顺序对齐
         cooldowns           TEXT    NOT NULL DEFAULT '[]',
-        mp_costs            TEXT    NOT NULL DEFAULT '[]'
+        mp_costs            TEXT    NOT NULL DEFAULT '[]',
+        -- 基础攻击技能（#1743）：每个职业的「普通攻击」（左键点怪那一发）。
+        -- 1 = 该行是基础攻击：分类 / 目标 / 行为 / 等级 / 动作锁 / 冷却 / 蓝耗 /
+        -- 系数档数 / 挂载状态 / 特效 / 特殊效果全部由服务端归一（见 game-config.service
+        -- 的 normalizeBasicAttack），客户端不出升级按钮、也不允许放快捷键。
+        -- 放在最后与 ALTER 补列顺序对齐
+        is_basic_attack     INTEGER NOT NULL DEFAULT 0
       );
 
       -- 状态（#367 / #1713）：同样 owner 区分角色 / 怪物；原先的 combat 数值修正整块下线
@@ -1898,6 +1904,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 存量行由后面的 migrateSkillLevelTiers 把旧单值搬进第 1 档，不是靠默认值兜
     this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("skills", "mp_costs", "TEXT NOT NULL DEFAULT '[]'");
+    // 基础攻击技能标记（#1743）：存量行补 0 = 都不是基础攻击，行为与改动前一致
+    this.ensureColumn("skills", "is_basic_attack", "INTEGER NOT NULL DEFAULT 0");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线

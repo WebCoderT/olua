@@ -1595,6 +1595,8 @@ export interface SkillSeedLike {
   pullDistance?: number;
   /** 释放行为（#1166：attack | status | dash；旧快照缺这列时按 attack 兜底） */
   behavior: string;
+  /** 是否为基础攻击技能（#1743；旧快照没有这个键 —— 按 false，行为与改动前一致） */
+  isBasicAttack?: boolean;
   /** 动作伴随特效（#1742）：服务端把 id 展开成完整记录；旧快照没有这个键（状态特效走 statuses.effect，#1670） */
   effect?: SkillEffectSeedLike | null;
 }
@@ -1615,10 +1617,61 @@ const SKILL_BAR_OCCUPATIONS: OECCUPATION[] = [OECCUPATION.ZHAN, OECCUPATION.FA, 
 export const oeccupationSkills = new Map<OECCUPATION, SkillId[]>();
 
 /**
- * 普攻技能（左键点击怪物直接释放的那个技能，见 components/input/ScreenClickInput）
- * 走 SkillManager.release 统一入口：冷却/魔法值/距离校验都在里面，超出距离时 canAuto 会委托 AutoBattle 走过去继续打
+ * 普通攻击的**回落 id**（#1743）
+ *
+ * 一个职业都没配「基础攻击」时左键点怪放哪个技能。改动前写死就是 `1000`（基础剑术），
+ * 这里保留同一个数 —— 老库 / 空配置（#1523 空库也是合法状态）下的行为与改动前逐帧一致，
+ * 不会因为「还没人勾标记」变成左键没反应。
  */
-export const basicAttackSkillId: SkillId = "1000";
+export const FALLBACK_BASIC_ATTACK_ID: SkillId = "1000";
+
+/**
+ * 基础攻击技能表（#1743）：`occupation → 技能 id` + 全部 id 的集合
+ *
+ * 来源是 `skillData` 里 `isBasicAttack === true` 的行（服务端已把这类行的字段锁死）。
+ * 每职业**至多一条**（服务端写入时拦第二条），所以这里是 Map 而不是数组；
+ * 同一 id 排序取最小，纯为「万一库里真出现两条」时行为可预期（不会随装载顺序抖动）。
+ *
+ * `全职业(4)` 那条会补齐到没单独配的职业 —— 但具体职业的那条永远优先，
+ * 与 `rebuildOccupationSkills` 的「具体职业 / ALL」是同一个优先级方向。
+ */
+const basicAttackByOccupation = new Map<OECCUPATION, SkillId>();
+const basicAttackIds = new Set<SkillId>();
+
+/**
+ * 某职业的普通攻击技能 id（#1743）
+ *
+ * 解析顺序：该职业自己的那条 → `全职业` 那条 → `FALLBACK_BASIC_ATTACK_ID`。
+ * 调用方只拿 id，不关心来源（左键点怪 / 自动战斗都走同一个 SkillManager 入口）。
+ */
+export function basicAttackSkillOf(occupation: OECCUPATION): SkillId {
+  return basicAttackByOccupation.get(occupation) ?? FALLBACK_BASIC_ATTACK_ID;
+}
+
+/** 这个技能是不是「基础攻击」（#1743）：客户端据此不出升级按钮、不允许放快捷键 */
+export function isBasicAttackSkill(id: SkillId): boolean {
+  return basicAttackIds.has(id);
+}
+
+/** 按当前 `skillData` 重建基础攻击表（`applySkillData` 每次整表重建后调一次） */
+export function rebuildBasicAttacks(): void {
+  basicAttackByOccupation.clear();
+  basicAttackIds.clear();
+  const rows = skillData
+    .filter((skill) => skill.owner !== "monster" && skill.isBasicAttack === true)
+    // 数值序而不是字典序：id 是数字字符串，字典序会把 "900" 排在 "1000" 后面
+    .sort((a, b) => Number(a.id) - Number(b.id));
+  for (const skill of rows) {
+    basicAttackIds.add(skill.id);
+    if (!basicAttackByOccupation.has(skill.oeccupation)) basicAttackByOccupation.set(skill.oeccupation, skill.id);
+  }
+  const all = basicAttackByOccupation.get(OECCUPATION.ALL);
+  if (all) {
+    for (const code of SKILL_BAR_OCCUPATIONS) {
+      if (!basicAttackByOccupation.has(code)) basicAttackByOccupation.set(code, all);
+    }
+  }
+}
 
 /** 技能类型文案（技能详情弹窗用，见 ui/core/HoverTipManager） */
 export const skillTypeLabels: Record<SkillType, string> = {
@@ -1708,6 +1761,8 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 释放行为（#1166）：客户端按它分发释放实现。旧快照没有这列时按 attack 兜底
     // （= #1166 之前所有单体技能的老行为，与状态型的区分仍有 type=2 可查）
     behavior: (row.behavior || "attack") as SkillBehavior,
+    // 基础攻击技能（#1743）：旧快照没有这个键 → false（= 改动前「1000 硬编码为普攻」的行为）
+    isBasicAttack: row.isBasicAttack === true,
   };
 }
 
@@ -1730,6 +1785,9 @@ export function applySkillData(rows: SkillSeedLike[]): void {
   // 于是「后台的全量配置能看见」与「客户端不本地结算」两件事可以同时成立。
   applySkillDetailRows(rows);
   rebuildOccupationSkills();
+  // 基础攻击表（#1743）：与技能表同批重建 —— 它是左键普攻 / 升级按钮 / 快捷键三处的判据，
+  // 落后一拍就是「运营刚勾上标记，客户端还把它当普通技能」
+  rebuildBasicAttacks();
 }
 
 /**

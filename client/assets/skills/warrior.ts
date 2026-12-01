@@ -1,6 +1,7 @@
 import { isValid, Vec2, Vec3 } from "cc";
 import { autoBattle } from "../configs/autoBattle";
 import { SkillContext } from "../types/skill";
+import { OECCUPATION } from "../types/role";
 import AutoBattle from "../ui/core/AutoBattle";
 import CursorManager from "../ui/core/CursorManager";
 import LayerManager from "../ui/core/LayerManager";
@@ -24,9 +25,14 @@ export function skillAttack(context: SkillContext) {
   const { config, caster, target, monsters } = context;
   if (!target) return;
   // 普攻音效（#683）：只有**战士的普通攻击**响这一声。
-  // 按 `config.id` 过滤而不是按函数：#1166 起所有单体攻击共用本实现（配置里换的是动作与数值），
-  // 而「战士普通攻击」这个音效项指的就是 id 1000（基础剑术，occupation = 战士）。
-  if (config.id === "1000") void SoundManager.play("warrior_attack");
+  // 判据不能只看函数：#1166 起所有单体攻击共用本实现（配置里换的是动作与数值）。
+  // #1743 起「普通攻击」是配置标记（每个职业一条），可能不再是 1000 —— 所以先看标记 + 职业；
+  // 老快照没有这个标记时仍按 id 1000 兜底（= 改动前的行为）。
+  // 音效资源就叫 `warrior_attack`（skills/warrior.skill_1000），本来只有战士这一份
+  const isWarriorBasicAttack = config.isBasicAttack
+    ? config.oeccupation === OECCUPATION.ZHAN
+    : config.id === "1000";
+  if (isWarriorBasicAttack) void SoundManager.play("warrior_attack");
   // 面向目标播放技能配置的动作动画（config.action）——表现立刻走，不等服务端的往返
   caster.playSkillAttack(config.action, getDirectionToTarget(target, caster), config.castLockMs);
   const monster = monsters.getMonsterData(target);
