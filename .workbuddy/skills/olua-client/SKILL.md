@@ -455,16 +455,20 @@ close() {
   （`Game` 在这两个场景里根本不在场）。场景里那个 `@property` 没绑也不会崩 —— 退回旧路径。
 - `editor_preview` **只有壳内本体才需要**（壳在另一份 prefab 里，不示意的话编辑器只能看到一堆容器）。
   它必须是根的**第一个子节点**（#1494 编辑器会把第一个子节点改名成 prefab 名；#1517 预览块盖住真内容），
-  里面放真 `VectorPlate` 底板 + 标题 / 眉题 / 关闭键 / 短金线 / 页脚 + 示意内容；`onLoad` 里
-  `editorPreview.active = false`。
+  里面放**两枚公共 prefab 的嵌套实例**（外壳 `DialogFrame` + 页脚 `DialogFoot`）+ 内容示意；
+  `onLoad` 里 `editorPreview.active = false`。
   **整块弹窗 / 自绘浮层不要 `editor_preview`**：真界面已经在 prefab 里，再加一块示意就是两层叠着；
   整块弹窗的第一个子节点是**全屏遮罩**（尺寸 = `designResolution`）。
-  #1582 起壳内本体的预览块**只 mock 外壳**（底板 / 标题 / 眉题 / 关闭键 / 标题金线，用
-  `prefab-builder.cjs` 的 `shellPreview()`），真实内容就是根下的实体节点 —— 静态内容不需要再 mock
+  #1582 起壳内本体的预览块**只放外壳**，真实内容就是根下的实体节点 —— 静态内容不需要再 mock
   第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
-  **#1593 起 `shellPreview(..., { foot: { left, right, textWidth } })`** 会按 `dialogFootLayout` 的几何
-  补页脚示意（线距底 24 / 字距底 8 / 两端内缘距边 20 / 字块宽 = textWidth）——有页脚的窗别漏这一步，
-  否则编辑器里看不到页脚。
+  **#1662 起外壳与页脚都是嵌套实例**（`prefab-builder.cjs` 的 `shellPreview()` 内部调 `b.instance`）：
+  外壳 = 1 枚 `DialogFrame.prefab`，只覆盖尺寸 / 标题 / 眉题；有页脚的窗再挂 1 枚
+  `DialogFoot.prefab`，只覆盖几何（`footLayout()` 按 `dialogFootLayout` 算）与两端文案。
+  **不许再照着公共 prefab 画第二份** —— 改 `DialogFrame` 的标题位置、这份画出来的不会跟着变，
+  而且文案是烘死的字符串，与运行时 `createDialog({title, eyebrow})` 各写一遍。
+  `shellPreview` 的 `foot` 参数现在只用于「运行时由 `openFrame` / `createDialogFoot` 建页脚」的窗；
+  页脚是**根下实体**的窗（`warehouse_foot` 这类，Body 用 `@property` 引用组件）不要传，
+  否则编辑器里会看到两层页脚。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
@@ -572,8 +576,10 @@ close() {
   少了 `attr_rows`（`Body.rows` = null）、`AchievementDialog` / `AutoRecycleDialog` 的节点位置被 Layout
   重算（出现 `-141.223` / `210.257` 这种小数）。表现是 prefab 单测红；修法是
   `git checkout <重存提交>~1 -- <那个 prefab>`，**别跟着改测试的期望值**。
-- 存量弹窗的外壳仍是 `shellPreview()` 照着 `DialogFrame.prefab` **画的第二份**（改目标不跟着变）；
-  `shellPreview(..., { shellInstance: true })` 走实例路径，#1659 只迁了 `SkillListDialog`，其余逐批迁。
+- **25 份带 `editor_preview` 的弹窗外壳全部是实例**（#1662 收口，没有「画的那份」了）：
+  守点 `tools/audit-dialog-shell.cjs` 扫全部 `ui/prefabs/dialogs/*.prefab`，要求各 1 枚
+  `DialogFrame` 实例（override 必须有尺寸 + 标题）、`preview_plate` / `preview_title` / … 一个都不许留。
+  手工在编辑器里把实例「展开」或断链会立刻红 —— 那时预览又变成不再更新的复制。
 - **行 prefab 的引用挂在本体 prefab 的字段上，不在场景里**（#1655，`TabStrip.tabItemPrefab` 同款）：
   `SkillListBody` 上 `@property({type: Prefab}) rowPrefab`，生成器把 `SkillRow.prefab.meta` 的 uuid
   现读出来写成 `{__uuid__, __expectedType__: "cc.Prefab"}` 塞进组件的序列化。效果是：打开

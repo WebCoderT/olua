@@ -16,6 +16,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -94,7 +95,9 @@ try {
   check("根节点 WorldMapDialog 存在且无父", !!root && !root._parent);
   check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
   check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-  check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+  // 嵌套实例的 PrefabInfo.root 指向**占位节点**（不是本 prefab 的根），要排除（#1662）
+  const ownInfos = objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance);
+  check("全部 PrefabInfo.root 指向根节点", ownInfos.every((o) => o.root.__id__ === objs.indexOf(root)), `${ownInfos.length} 条`);
 
   let dangling = 0;
   for (const o of objs) {
@@ -134,8 +137,9 @@ try {
   // editor_preview 必须是第一个子节点（#1494/#1517：否则改名或盖住真内容）
   const rootChildren = childrenOf(root);
   check("editor_preview 是根的**第一个**子节点", rootChildren[0]?._name === "editor_preview", `实际是 ${rootChildren[0]?._name}`);
-  const previewPlate = byName("preview_plate");
-  check("editor_preview 带 VectorPlate 底板", !!previewPlate && (previewPlate._components ?? []).some((r) => objs[r.__id__].__type__ === TYPES.vectorPlate));
+  // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
+  const shellErrs = shellPreviewErrors(objs, { label: "WorldMapDialog", foot: true });
+  check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
   check("editor_preview 有示意地图（FillCircle 圆点）", !!objs.find((o) => o.__type__ === TYPES.fillCircle));
   check("editor_preview 有示意连线（FillRect）", !!objs.find((o) => o.__type__ === TYPES.fillRect));
 

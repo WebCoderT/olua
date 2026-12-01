@@ -100,7 +100,7 @@ function buildSocialDialog() {
   const root = b.node("SocialDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳示意（社交窗没有页脚 → 不传 foot）
+  // ① 外壳实例（社交窗没有页脚 → 不传 foot）
   const preview = shellPreview(b, root, { width: W, height: H, title: "社 交", eyebrow: "好友 · 帮会" });
 
   // ② 帮会页示意：一句提示 + 建帮行 + 三行帮会（默认页是「帮会」，空着就看不见界面）

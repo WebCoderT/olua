@@ -271,7 +271,7 @@ function buildWardrobe(k) {
 
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
-  // 第一子节点：外壳示意（真 VectorPlate / 真金线 / 真标题），运行时 Body.onLoad 隐藏。
+  // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
   // 页脚不在这里 mock —— 两窗的页脚都是**实体** DialogFoot（在根下）。
   const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
   buildWardrobePreview(b, preview, k);
@@ -465,7 +465,7 @@ function buildAttrAllocate() {
   const WIDTH = 388;
   const root = b.node("AttrAllocateDialog", null, {});
   b.ui(root, W, H);
-  // 第一子节点：外壳示意。**不传 foot** —— 本窗的「底部说明条」是内容的一部分（第 ⑤ 段是实体），
+  // 第一子节点：外壳实例。**不传 foot** —— 本窗的「底部说明条」是内容的一部分（第 ⑤ 段是实体），
   // 页脚压根不走 openFrame 的 foot（layout 注释：该 layout 的 foot 不是 panel-foot 页脚）。
   const preview = shellPreview(b, root, { width: W, height: H, title: "属性", eyebrow: "角色" });
   buildAttrPreview(b, preview);

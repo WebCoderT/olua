@@ -15,6 +15,7 @@
 // 用法：node client/tools/gen-role-info-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
+const { appendPrefabInstance, footOverrides, shellOverrides } = require("./lib/prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -120,6 +121,8 @@ class PrefabBuilder {
     this.objs = [null];
     this.nodePrefabSlots = [];
     this.compPrefabSlots = [];
+    /** 嵌套 prefab 实例的占位节点（要在根 PrefabInfo 的 nestedPrefabInstanceRoots 里登记，#1662） */
+    this.nestedRoots = [];
   }
   add(o) {
     this.objs.push(o);
@@ -395,6 +398,11 @@ class PrefabBuilder {
       const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null });
       this.objs[nid]._prefab = { __id__: pid };
     }
+    // 嵌套实例的占位节点要在**根**的 PrefabInfo 上登记，否则编辑器不认这是实例（#1659 实测）
+    if (this.nestedRoots.length) {
+      const rootInfo = this.objs[this.objs[rootIdx]._prefab.__id__];
+      rootInfo.nestedPrefabInstanceRoots = this.nestedRoots.map((id) => ({ __id__: id }));
+    }
     for (const cid of this.compPrefabSlots) {
       const pid = this.add({ __type__: "cc.CompPrefabInfo", fileId: fileId() });
       this.objs[cid].__prefab = { __id__: pid };
@@ -444,7 +452,9 @@ class PrefabBuilder {
     const nInfo = objs.filter((o) => o && o.__type__ === "cc.PrefabInfo").length;
     const cInfo = objs.filter((o) => o && o.__type__ === "cc.CompPrefabInfo").length;
     const nodes = objs.filter((o) => o && o.__type__ === "cc.Node").length;
-    const comps = objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__)).length;
+    // 组件 = 挂在节点上的那些；`cc.PrefabInstance` / `cc.TargetInfo` / `CCPropertyOverrideInfo`
+    // 不挂节点（按 __type__ 排除会把它们算成组件 —— #1659 在 lib 侧踩过这个坑）
+    const comps = objs.filter((o) => o && o.node).length;
     if (nInfo !== nodes) errs.push(`${this.name} PrefabInfo ${nInfo} != nodes ${nodes}`);
     if (cInfo !== comps) errs.push(`${this.name} CompPrefabInfo ${cInfo} != comps ${comps}`);
     objs.forEach((o, i) => {
@@ -473,60 +483,25 @@ class PrefabBuilder {
   const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
   const previewChildren = [];
 
-  // 真底板（DiaogFrame 用的是同一个组件，所以编辑器里看到的就是运行时那张板）
-  const plate = b.node("preview_plate", preview, [], [], 0, 0);
-  const plateUt = b.uiTransform(PANEL.width, PANEL.height, plate);
-  const plateGfx = b.graphics(plate);
-  const plateComp = b.vectorPlate(plate);
-  b.objs[plate]._components = [{ __id__: plateUt }, { __id__: plateGfx }, { __id__: plateComp }];
-  previewChildren.push(plate);
-
-  // 标题 / 眉题 / 关闭键 / 短金线（几何 = DialogFrame.relayout 在 660×520 下的取值）
-  const title = b.node("preview_title", preview, [], [], 0, 235);
-  const titleUt = b.uiTransform(PANEL.width - 120, 24, title);
-  const titleLabel = b.label(title, "角色信息", 12, 24, 1, 1, TEXT_1);
-  b.objs[title]._components = [{ __id__: titleUt }, { __id__: titleLabel }];
-  previewChildren.push(title);
-
-  // 眉题左缘距弹窗左边 padDialog 20、文本框 240 宽 → 中心 -330 + 20 + 120
-  const eyebrow = b.node("preview_eyebrow", preview, [], [], -PANEL.width / 2 + 20 + 120, 234);
-  const eyebrowUt = b.uiTransform(240, 14, eyebrow);
-  const eyebrowLabel = b.label(eyebrow, "快捷键 · C", 10, 14, 0, 1, GOLD_2);
-  b.objs[eyebrow]._components = [{ __id__: eyebrowUt }, { __id__: eyebrowLabel }];
-  previewChildren.push(eyebrow);
-
-  const close = b.node("preview_close", preview, [], [], PANEL.width / 2 - 27, 235);
-  const closeUt = b.uiTransform(30, 30, close);
-  const closeLabel = b.label(close, "×", 18, 30, 1, 1, TEXT_3);
-  b.objs[close]._components = [{ __id__: closeUt }, { __id__: closeLabel }];
-  previewChildren.push(close);
-
-  const titleRule = b.node("preview_title_rule", preview, [], [], 0, 216);
-  const titleRuleUt = b.uiTransform(44, 1, titleRule);
-  const titleRuleGfx = b.graphics(titleRule);
-  const titleRuleComp = b.fillRect(titleRule, GOLD_3);
-  b.objs[titleRule]._components = [{ __id__: titleRuleUt }, { __id__: titleRuleGfx }, { __id__: titleRuleComp }];
-  previewChildren.push(titleRule);
-
-  // 页脚三件（几何 = dialogFootLayout(660×520)：线 -236、字 -252、两侧各 300 宽、内缘内缩 20）
-  const footRule = b.node("preview_foot_rule", preview, [], [], 0, -236);
-  const footRuleUt = b.uiTransform(PANEL.width - 40, 1, footRule);
-  const footRuleGfx = b.graphics(footRule);
-  const footRuleComp = b.fillRect(footRule, LINE_1);
-  b.objs[footRule]._components = [{ __id__: footRuleUt }, { __id__: footRuleGfx }, { __id__: footRuleComp }];
-  previewChildren.push(footRule);
-
-  const footLeft = b.node("preview_foot_left", preview, [], [], -160, -252);
-  const footLeftUt = b.uiTransform(300, 14, footLeft);
-  const footLeftLabel = b.label(footLeft, "右键脱下装备 · 点击「换」一键换更好", 11, 14, 0, 1, TEXT_4);
-  b.objs[footLeft]._components = [{ __id__: footLeftUt }, { __id__: footLeftLabel }];
-  previewChildren.push(footLeft);
-
-  const footRight = b.node("preview_foot_right", preview, [], [], 160, -252);
-  const footRightUt = b.uiTransform(300, 14, footRight);
-  const footRightLabel = b.label(footRight, "三个入口与主窗叠放，点谁谁置顶", 11, 14, 2, 1, TEXT_4);
-  b.objs[footRight]._components = [{ __id__: footRightUt }, { __id__: footRightLabel }];
-  previewChildren.push(footRight);
+  // 外壳与页脚 = `DialogFrame.prefab` / `DialogFoot.prefab` 的**嵌套实例**（#1662）
+  //
+  // 改前这里照着两份公共 prefab 画了 8 个节点（VectorPlate 底板 + 标题 / 眉题 / 关闭键 /
+  // 金线 + 页脚线 / 两端小字）：公共组件改版式时这份不会跟着变，而且文案是烘死的字符串，
+  // 与运行时 `createDialog({title, eyebrow})` / `createDialogFoot(left, right)` 传的
+  // 各写了一遍。现在只覆盖本窗不同的值（尺寸 / 文案 / 页脚几何），其余全部来自目标 prefab。
+  const shellStub = appendPrefabInstance(b, preview, {
+    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
+    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息", "快捷键 · C"),
+  });
+  const footStub = appendPrefabInstance(b, preview, {
+    rel: "ui/prefabs/dialogs/DialogFoot.prefab",
+    overrides: footOverrides(PANEL.width, PANEL.height, {
+      left: "右键脱下装备 · 点击「换」一键换更好",
+      right: "三个入口与主窗叠放，点谁谁置顶",
+      textWidth: 300,
+    }),
+  });
+  previewChildren.push(shellStub, footStub);
 
   // 内观占位：运行时是 RoleInShowView（角色立绘），编辑器里给一块淡板 + 说明，别看起来像空的。
   // 宽度 140（人物本体实际只占 x -190~10，见 equipmentSlotLayout.groups 的注释）—— 再宽就压到右槽位列了
