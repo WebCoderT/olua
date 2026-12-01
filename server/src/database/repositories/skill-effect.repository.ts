@@ -8,8 +8,6 @@ import { resolveSort } from "../sort.util";
 export interface SkillEffectListOptions {
   page: number;
   size: number;
-  /** 类别筛选（status / attack / skill / target / area；不传 = 全部） */
-  category?: string;
   /** 关键字：模糊匹配名称与资源路径 */
   keyword?: string;
   sort?: string;
@@ -57,13 +55,12 @@ export class SkillEffectRepository {
   insert(row: Omit<SkillEffectRow, "id">): number {
     return this.db.insertReturningId(
       `INSERT INTO skill_effects
-         (name, resource, action, category, play_mode, duration, layer, offsets, scale, note, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (name, resource, action, play_mode, duration, layer, offsets, scale, note, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.name,
         row.resource,
         row.action,
-        row.category,
         row.play_mode,
         row.duration,
         row.layer,
@@ -78,14 +75,13 @@ export class SkillEffectRepository {
   update(row: SkillEffectRow): { changes: number } {
     return this.db.execute(
       `UPDATE skill_effects SET
-         name = ?, resource = ?, action = ?, category = ?, play_mode = ?, duration = ?,
+         name = ?, resource = ?, action = ?, play_mode = ?, duration = ?,
          layer = ?, offsets = ?, scale = ?, note = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.name,
         row.resource,
         row.action,
-        row.category,
         row.play_mode,
         row.duration,
         row.layer,
@@ -145,10 +141,6 @@ export class SkillEffectRepository {
   private where(options: SkillEffectListOptions): { clause: string; params: SqlParam[] } {
     const where: string[] = [];
     const params: SqlParam[] = [];
-    if (options.category) {
-      where.push("category = ?");
-      params.push(options.category);
-    }
     if (options.keyword) {
       const like = `%${options.keyword.replace(/[\\%_]/g, "\\$&")}%`;
       where.push("(name LIKE ? ESCAPE '\\' OR resource LIKE ? ESCAPE '\\')");

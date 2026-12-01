@@ -3,7 +3,7 @@ import { getDirectionIndex } from "../../configs/animation";
 import { skillEffect } from "../../configs/game-config";
 import { DIRECTION } from "../../types/animation";
 import type { Role } from "../../entities/Role";
-import type { SkillConfig, SkillEffectCategory, SkillEffectConfig, SkillEffectSlots } from "../../types/skill";
+import type { SkillConfig, SkillEffectSlot, SkillEffectConfig, SkillEffectSlots } from "../../types/skill";
 import AnimationHelper from "../helpers/AnimationHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
 import LayerManager from "./LayerManager";
@@ -26,7 +26,7 @@ export type EffectPlayableConfig = Pick<SkillConfig, "action" | "effectSlots" | 
 
 /** 「贴人物」的三个槽位（区域槽位单独处理：落点要等技能实现算完）。
  *  状态技能的持续特效不在这里 —— 那是 `statuses.effect`（#1670） */
-const HOST_CATEGORIES: SkillEffectCategory[] = ["attack", "skill", "target"];
+const HOST_SLOTS: SkillEffectSlot[] = ["attack", "skill", "target"];
 
 /** 零偏移（全局挂点缺省值 / 区域类不加挂点偏移，避免每次播放都 new） */
 const ZERO_OFFSET = new Vec2(0, 0);
@@ -94,11 +94,11 @@ export default class EffectManager {
     role: SkillEffectActor,
     direction: DIRECTION,
   ) {
-    for (const category of HOST_CATEGORIES) {
-      const record = slots[category];
+    for (const slot of HOST_SLOTS) {
+      const record = slots[slot];
       if (!record) continue;
       // 目标槽位贴目标；没有有效目标时退回施法者身上（覆盖群体技能与无目标技能）
-      const onTarget = category === "target" && !!targetNode;
+      const onTarget = slot === "target" && !!targetNode;
       const owner = onTarget ? targetNode! : caster;
       this.spawn(record, owner.getWorldPosition(), onTarget ? skillEffect.targetOffset : skillEffect.selfOffset, role, config, direction);
     }

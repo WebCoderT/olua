@@ -1767,7 +1767,7 @@ export const skillEffectsApi = {
   /**
    * 技能特效列表（GET /admin/skill-effects）
    *
-   * category：attack（攻击） / skill（技能） / target（目标） / area（区域）；playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
+   * playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。
    *
    * 权限点：gameConfig:read
    */
@@ -1775,7 +1775,7 @@ export const skillEffectsApi = {
   /**
    * 新建技能特效（POST /admin/skill-effects）
    *
-   * `name` / `resource` / `category` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer` 按类别（区域 = under，其余 over）、`offsets` 全 0、`scale = 1`。
+   * `name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。
    *
    * 权限点：gameConfig:write
    */

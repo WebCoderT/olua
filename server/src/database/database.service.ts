@@ -1403,7 +1403,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 动作分组（#1726）：图集里一套动作的分组名（帧路径中间那一段，如 casting / loop）。
         -- 空串 = 整包播（#1726 之前的所有行都是这个语义，零迁移）
         action      TEXT    NOT NULL DEFAULT '',
-        category    TEXT    NOT NULL DEFAULT 'skill',
         play_mode   TEXT    NOT NULL DEFAULT 'once',
         duration    REAL    NOT NULL DEFAULT 0,
         layer       TEXT    NOT NULL DEFAULT 'over',
@@ -1761,6 +1760,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("equipment_appearance", "background_items", "TEXT NOT NULL DEFAULT '[]'");
     // 技能特效的动作分组（#1726）：存量行补空串 = 继续整包播，行为与改动前逐帧一致
     this.ensureColumn("skill_effects", "action", "TEXT NOT NULL DEFAULT ''");
+    // 技能特效下线「类别」（#1736）：归属改由技能行的四列表达，工作台参考物改自选
+    this.dropSkillEffectCategoryColumn();
     // 暴击 / 破防（#826）：存量库补列后默认 0 —— 老行等于「不暴击、不破防」，行为与改动前一致
     this.ensureColumn("skills", "crit_rate", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "crit_damage", "REAL NOT NULL DEFAULT 0");
@@ -2494,8 +2495,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       if (effectId === undefined) {
         effectId = this.insertReturningId(
           `INSERT INTO skill_effects
-             (name, resource, category, play_mode, duration, layer, offsets, scale, note, updated_at)
-           VALUES (?, ?, 'skill', ?, 0, 'over', ?, ?, ?, ?)`,
+             (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
+           VALUES (?, ?, ?, 0, 'over', ?, ?, ?, ?)`,
           [
             `${row.label || row.id}（身上特效）`.slice(0, 50),
             row.effect,
@@ -2612,6 +2613,27 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
+   * 删掉 `skill_effects.category`（#1736）
+   *
+   * 归属改由技能行的四列表达（`effect_<slot>_id`），工作台参考物改成运营自选。
+   * 删之前先把行数打进日志：这是唯一一次能从启动日志确认「删字段带走了什么」的机会 ——
+   * 已经挂进槽位的记录不受影响（槽位列还在），但「只靠类别被找到、从没挂进任何技能」的
+   * 记录从此没有任何归属信息。
+   *
+   * 幂等判据是**列是否存在**：新库建表就没有这一列，直接 no-op。
+   */
+  private dropSkillEffectCategoryColumn(): void {
+    if (!this.hasColumn("skill_effects", "category")) return;
+    const total = this.count("SELECT COUNT(1) AS total FROM skill_effects");
+    if (total > 0) {
+      this.logger.warn(
+        `技能特效下线「类别」字段：${total} 条记录不再带类别（归属由技能槽位表达，工作台参考物改为自选）`,
+      );
+    }
+    this.dropColumnIfExists("skill_effects", "category");
+  }
+
+  /**
    * 技能图标目录收平（#1702）：`skill/icon/<编号>` → `skill/<编号>`
    *
    * 素材包把技能图标从 `resources/skill/icon/` 提到了 `resources/skill/`（`icon/` 这层没了）。
@@ -2654,12 +2676,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * - **其余技能**：搬到 `effect_skill_id`（空才搬）。两者都贴施法者、同时刻播，
    *   只是语义从「状态」归位到「技能」。
    *
-   * 幂等判据是**列是否存在**：删列之后这段整体 no-op；类别纠正那条放在守卫之前，
-   * 新库 / 手工塞进来的旧值也会被掰回去。
+   * 幂等判据是**列是否存在**：删列之后这段整体 no-op。
+   *
+   * 「类别归位」那句（`category = 'status'` → `'skill'`）随 #1736 一起删了：这一列已经
+   * 下线，而 `status` 在 #1670 那一轮就搬走了 —— 留着只会在新库上撞「no such column」。
    */
   private migrateSkillEffectStatusSlotAway(): void {
-    // 类别归位：status 已不是合法类别（常量里只剩 attack / skill / target / area）
-    this.run("UPDATE skill_effects SET category = 'skill' WHERE category = 'status'");
     if (!this.hasColumn("skills", "effect_status_id")) return;
     const statusSkill = "(s.behavior = 'status' OR s.category = '2')";
     // 1) 状态型技能：状态行还没有身上特效时，把槽位里的资源补过去（保底不丢表现）

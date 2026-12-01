@@ -24,27 +24,25 @@ import {
   countConfiguredSkillEffectDirections,
   emptySkillEffectOffsets,
   isDefaultSkillEffectOffsets,
-  isSkillEffectCategory,
   isSkillEffectLayer,
   isSkillEffectPlayMode,
   normalizeSkillEffectOffsets,
   parseSkillEffectOffsets,
   repeatSkillEffectOffsets,
   serializeSkillEffectOffsets,
-  skillEffectDefaultLayer,
   skillEffectDirectionName,
-  skillEffectHostOf,
   skillEffectOffsetAt,
   skillEffectActionProblem,
   normalizeSkillEffectAction,
   skillEffectResourceProblem,
   SKILL_EFFECT_ACTION_MAX,
-  SKILL_EFFECT_CATEGORY_VALUES,
+  SKILL_EFFECT_DEFAULT_LAYER,
   SKILL_EFFECT_DIRECTION_COUNT,
   SKILL_EFFECT_DIRECTION_LABELS,
   SKILL_EFFECT_LAYER_VALUES,
   SKILL_EFFECT_PLAY_MODE_VALUES,
   SKILL_EFFECT_RESOURCE_PREFIX,
+  SKILL_EFFECT_SLOT_VALUES,
   SKILL_EFFECT_SLOTS,
 } from "../server/src/common/constants/skill-effect.ts";
 
@@ -209,41 +207,48 @@ ok("不在 effect/ 下、空、缺文件名、带 .. 一律拒", () => {
   assert.match(String(skillEffectResourceProblem(`effect/skill/${"x".repeat(200)}`)), /200/);
 });
 
-console.log("类别 → 宿主 / 默认层级");
+console.log("四个槽位（记录侧不带类别，#1736）");
 
-ok("四类各自的宿主：attack/skill 自己、target 目标、area 地面（状态特效不在技能槽位，#1670）", () => {
-  assert.deepEqual(SKILL_EFFECT_CATEGORY_VALUES.map((category) => skillEffectHostOf(category)), [
-    "self",
-    "self",
-    "target",
-    "ground",
-  ]);
-});
-
-ok("区域类默认压在人物下方（地面圈盖住脚 = 一眼可见的错），其余在上方", () => {
-  assert.deepEqual(SKILL_EFFECT_CATEGORY_VALUES.map((category) => skillEffectDefaultLayer(category)), [
-    "over",
-    "over",
-    "over",
-    "under",
-  ]);
-});
-
-ok("四个槽位列与类别一一对应（拼 SQL 的列名不能少 / 错位）", () => {
+ok("四个槽位列与槽位名一一对应（拼 SQL 的列名不能少 / 错位）", () => {
   assert.deepEqual(
-    SKILL_EFFECT_SLOTS.map((slot) => [slot.category, slot.column]),
-    SKILL_EFFECT_CATEGORY_VALUES.map((category) => [category, `effect_${category}_id`]),
+    SKILL_EFFECT_SLOTS.map((slot) => [slot.slot, slot.column]),
+    SKILL_EFFECT_SLOT_VALUES.map((slot) => [slot, `effect_${slot}_id`]),
   );
+});
+
+ok("新建默认层级恒为 over（#1736 之前「区域」类给 under）", () => {
+  assert.equal(SKILL_EFFECT_DEFAULT_LAYER, "over");
+});
+
+ok("记录上没有「类别」：DTO / 建表 / 仓储 / 快照四处都不许再出现这一列", () => {
+  const dto = fs.readFileSync(path.join(ROOT, "server/src/modules/game-config/dto/skill-effect.dto.ts"), "utf8");
+  assert.ok(!/^\s*(?:declare )?category\??: string;/m.test(dto), "DTO 里还有 category 字段声明");
+
+  const db = fs.readFileSync(path.join(ROOT, "server/src/database/database.service.ts"), "utf8");
+  const ddlStart = db.indexOf("CREATE TABLE IF NOT EXISTS skill_effects");
+  assert.ok(ddlStart >= 0, "建表语句找不到了（本断言读不到）");
+  const ddl = db.slice(ddlStart, db.indexOf(");", ddlStart) + 2);
+  assert.ok(!/\bcategory\b/.test(ddl), "skill_effects 建表里还有 category 列");
+
+  const repo = fs.readFileSync(
+    path.join(ROOT, "server/src/database/repositories/skill-effect.repository.ts"),
+    "utf8",
+  );
+  for (const statement of ["INSERT INTO skill_effects", "UPDATE skill_effects SET"]) {
+    const start = repo.indexOf(statement);
+    assert.ok(start >= 0, `仓储里找不到「${statement}」（本断言读不到）`);
+    const body = repo.slice(start, repo.indexOf(")", start));
+    assert.ok(!/\bcategory\b/.test(body), `${statement} 还在写 category`);
+  }
+
+  const snapshot = fs.readFileSync(path.join(ROOT, "server/data/config-sync.sql"), "utf8");
+  const insert = snapshot.split("\n").find((line) => line.startsWith('INSERT INTO "skill_effects"'));
+  if (insert) assert.ok(!/\bcategory\b/.test(insert.split(" VALUES ")[0]), "配置快照的列清单里还有 category");
 });
 
 console.log("枚举守卫（表单 / 接口共用，认不出就拒）");
 
-ok("合法值放行、大小写 / 别名 / 非字符串一律拒", () => {
-  assert.ok(isSkillEffectCategory("area"));
-  assert.equal(isSkillEffectCategory("Area"), false);
-  assert.equal(isSkillEffectCategory("effect"), false);
-  assert.equal(isSkillEffectCategory(1), false);
-
+ok("播放形态枚举：合法值放行、大小写 / 别名 / 非字符串一律拒", () => {
   assert.ok(isSkillEffectPlayMode("hold_last"));
   assert.equal(isSkillEffectPlayMode("holdlast"), false);
   assert.deepEqual([...SKILL_EFFECT_PLAY_MODE_VALUES], ["once", "loop", "hold_last"]);

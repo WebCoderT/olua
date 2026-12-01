@@ -45,11 +45,9 @@ import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { roundEffectPlacement } from "../../common/constants/effect-placement";
 import {
   normalizeSkillEffectAction,
-  SKILL_EFFECT_CATEGORY_LABELS,
-  SkillEffectCategory,
   serializeSkillEffectOffsets,
+  SKILL_EFFECT_DEFAULT_LAYER,
   skillEffectActionProblem,
-  skillEffectDefaultLayer,
   skillEffectResourceProblem,
 } from "../../common/constants/skill-effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
@@ -2037,10 +2035,10 @@ export class GameConfigService {
     // 技能特效槽位（#1656）：0 = 取消配置；非 0 时记录必须存在且类别与槽位一致
     // （把「目标」类配进「区域」槽位不会报错，但客户端会按错误的位置播 —— 进库前挡掉）。
     // 状态特效不在这四个槽位里（#1670 / #1685）：身上那一层是 statuses.effect_id 指向的记录 id
-    if (dto.effectAttackId !== undefined) next.effect_attack_id = this.skillEffectSlotValue("attack", dto.effectAttackId);
-    if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue("skill", dto.effectSkillId);
-    if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue("target", dto.effectTargetId);
-    if (dto.effectAreaId !== undefined) next.effect_area_id = this.skillEffectSlotValue("area", dto.effectAreaId);
+    if (dto.effectAttackId !== undefined) next.effect_attack_id = this.skillEffectSlotValue(dto.effectAttackId);
+    if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue(dto.effectSkillId);
+    if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue(dto.effectTargetId);
+    if (dto.effectAreaId !== undefined) next.effect_area_id = this.skillEffectSlotValue(dto.effectAreaId);
     // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
@@ -2127,10 +2125,10 @@ export class GameConfigService {
       target_type: dto.targetType ?? "1",
       action: dto.action ?? "",
       // 技能特效槽位（#1656）：新建时可直接带；0 = 未配。类别不匹配当场拒
-      effect_attack_id: this.skillEffectSlotValue("attack", dto.effectAttackId ?? 0),
-      effect_skill_id: this.skillEffectSlotValue("skill", dto.effectSkillId ?? 0),
-      effect_target_id: this.skillEffectSlotValue("target", dto.effectTargetId ?? 0),
-      effect_area_id: this.skillEffectSlotValue("area", dto.effectAreaId ?? 0),
+      effect_attack_id: this.skillEffectSlotValue(dto.effectAttackId ?? 0),
+      effect_skill_id: this.skillEffectSlotValue(dto.effectSkillId ?? 0),
+      effect_target_id: this.skillEffectSlotValue(dto.effectTargetId ?? 0),
+      effect_area_id: this.skillEffectSlotValue(dto.effectAreaId ?? 0),
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
       cooldowns: serializeCooldowns(dto.cooldowns),
       mp_costs: serializeMpCosts(dto.mpCosts),
@@ -2195,7 +2193,6 @@ export class GameConfigService {
     const options: SkillEffectListOptions = {
       page: query.page ?? 1,
       size: query.size ?? DEFAULT_PAGE_SIZE,
-      category: query.category,
       keyword: query.keyword,
       sort: query.sort,
       order: query.order,
@@ -2217,16 +2214,14 @@ export class GameConfigService {
     const action = normalizeSkillEffectAction(dto.action);
     const actionProblem = skillEffectActionProblem(action);
     if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
-    const category = dto.category as SkillEffectCategory;
     const id = this.skillEffectsRepo.insert({
       name: dto.name.trim() || "未命名特效",
       resource: dto.resource.trim(),
       action,
-      category,
       play_mode: dto.playMode ?? "once",
       duration: roundEffectPlacement(dto.duration ?? 0),
-      // 区域类默认压人物下方（地面圈盖住脚是可见的错），其余在上方
-      layer: dto.layer ?? skillEffectDefaultLayer(category),
+      // 默认人物上方（#1736 之前「区域」类默认 under；现在层级一律手选）
+      layer: dto.layer ?? SKILL_EFFECT_DEFAULT_LAYER,
       offsets: serializeSkillEffectOffsets(dto.offsets),
       scale: roundEffectPlacement(dto.scale ?? 1),
       note: dto.note ?? "",
@@ -2251,7 +2246,6 @@ export class GameConfigService {
       if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
       next.action = action;
     }
-    if (dto.category !== undefined) next.category = dto.category;
     if (dto.playMode !== undefined) next.play_mode = dto.playMode;
     if (dto.duration !== undefined) next.duration = roundEffectPlacement(dto.duration);
     if (dto.layer !== undefined) next.layer = dto.layer;
@@ -2296,17 +2290,10 @@ export class GameConfigService {
    * 类别不匹配必须挡住：把「目标」类配进「区域」槽位不会让任何地方报错，但客户端会按
    * 地面点去摆一套本该贴人身上的特效 —— 运营只会看到「它怎么跑到地上了」。
    */
-  private skillEffectSlotValue(category: SkillEffectCategory, id: number): number {
+  private skillEffectSlotValue(id: number): number {
     if (!id) return 0;
     const row = this.skillEffectsRepo.findById(id);
     if (!row) throw new BizException(BizCode.PARAM_INVALID, `技能特效 #${id} 不存在`);
-    if (row.category !== category) {
-      const actual = SKILL_EFFECT_CATEGORY_LABELS[row.category as SkillEffectCategory] ?? row.category;
-      throw new BizException(
-        BizCode.PARAM_INVALID,
-        `技能特效 #${id}「${row.name}」属于「${actual}」类，不能放进「${SKILL_EFFECT_CATEGORY_LABELS[category]}」槽位`,
-      );
-    }
     return id;
   }
 
