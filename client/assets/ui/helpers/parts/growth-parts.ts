@@ -353,16 +353,17 @@ export function createSoulAnimation(config: SoulLevelConfig, size: Size = soul.a
 
 
   /**
-   * 创建称号等级卡片（左侧列表行）：等级 + 名称 + 激活状态，选中加金色描边
-   * @param config 该等级的称号配置
-   * @param activated 是否已到达 —— **由调用方按升级链序判定**（链序 ≠ 等级号，这里不做比较）
+   * 创建称号档位卡片（左侧列表行）：序号 + 名称 + 激活状态，选中加金色描边
+   * @param config 该档的称号配置
+   * @param step 卡片圆徽里的序号（= 链上第几档，1 起；#1727 起称号没有「等级号」可显示）
+   * @param activated 是否已到达 —— **由调用方按升级链序判定**（链序 ≠ 行 id，这里不做比较）
    * @param selected 是否为当前选中项
    * @param onClick 点击回调（切换选中预览）
    */
-export function createTitleCard(config: TitleLevelConfig, activated: boolean, selected: boolean, onClick: () => void) {
+export function createTitleCard(config: TitleLevelConfig, step: number, activated: boolean, selected: boolean, onClick: () => void) {
     return createGrowthCard(
-      `title_card_${config.level}`,
-      config.level,
+      `title_card_${config.id}`,
+      step,
       config.label,
       activated ? getText("label_title_active") : getText("label_title_locked"),
       activated,

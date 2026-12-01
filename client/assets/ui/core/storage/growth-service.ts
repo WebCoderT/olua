@@ -114,7 +114,8 @@ export default class GrowthService {
       GameUiHelper.createTip("title_bind_gold_tip", { need: next.bindGold });
       return false;
     }
-    return GrowthService.upgradeGrowthOnServer(role, "title", next.level, "title_upgrade_tip");
+    // 服务端要的是「目标档的键」：称号是行 id（#1727）
+    return GrowthService.upgradeGrowthOnServer(role, "title", next.id, "title_upgrade_tip");
   }
 
   /**

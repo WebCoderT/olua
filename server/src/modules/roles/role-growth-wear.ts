@@ -55,14 +55,26 @@ export const GROWTH_PROGRESS_FIELD: Record<GrowthWearKind, string> = {
   soul: "soulOfWar",
 };
 
-/** 链上行的最小形状（titles / souls 行都有 level） */
-export interface GrowthChainRow {
-  level: number;
+/**
+ * 一条成长链 = **按链序排好的档位键数组**
+ *
+ * 键是什么由各自决定：称号是行 `id`（#1727 起没有等级号了），战魂是阶数。
+ * 本模块只做「查位置 / 比先后」，不关心这个数是什么，所以收成纯数字数组 ——
+ * 拿行对象进来会让两张表的字段名绑在一起（称号一改名这里就全红）。
+ */
+export type GrowthChain = readonly number[];
+
+/** 成长链上的一档（升级目标）：键 + 展示文案 + 价格 */
+export interface GrowthTarget {
+  /** 该档的键（称号 = `titles.id`、战魂/军衔 = 阶数） */
+  key: number;
+  label: string;
+  bind_gold: number;
 }
 
-/** level 在链上的位置（0 起）；不在链上返回 -1 */
-export function growthChainIndexOf(chain: readonly GrowthChainRow[], level: number): number {
-  return chain.findIndex((row) => row.level === level);
+/** 档位键在链上的位置（0 起）；不在链上返回 -1 */
+export function growthChainIndexOf(chain: GrowthChain, key: number): number {
+  return chain.indexOf(key);
 }
 
 /** 从存档读进度（缺键 / 非数按 0 —— 与 upgradeGrowth 的容错同一口径） */
@@ -80,14 +92,14 @@ export function growthProgressOf(data: Record<string, unknown>, kind: GrowthWear
  * @param data 已解码的角色存档
  * @param kind 称号 / 战魂
  * @param slot 佩戴 / 生效
- * @param chain 该线的成长链（链序合法域的依据）
+ * @param chain 该线的成长链键序列（链序合法域的依据）
  * @returns 槽位值（worn 可为 0 = 不佩戴；effective 恒 ≥1 —— 链首必然 ≥1）
  */
 export function growthWearValue(
   data: Record<string, unknown>,
   kind: GrowthWearKind,
   slot: GrowthWearSlot,
-  chain: readonly GrowthChainRow[],
+  chain: GrowthChain,
 ): number {
   const progress = growthProgressOf(data, kind);
   // 进度为 0 = 这一阶都没获得 → 两个槽位都必须是 0（effective=0 只在「进度清零」时出现：
@@ -123,13 +135,13 @@ export function growthWearValue(
  * 帧与属性读取也不必各自做一遍「缺键回落」。
  *
  * @param data 已解码的角色存档（就地改写）
- * @param titleChain 称号成长链（listUpgrade 的产物）
- * @param soulChain 战魂成长链
+ * @param titleChain 称号成长链的键序列（`titles.listUpgrade().map(r => r.id)`）
+ * @param soulChain 战魂成长链的键序列（`souls.listUpgrade().map(r => r.level)`）
  */
 export function materializeGrowthWear(
   data: Record<string, unknown>,
-  titleChain: readonly GrowthChainRow[],
-  soulChain: readonly GrowthChainRow[],
+  titleChain: GrowthChain,
+  soulChain: GrowthChain,
 ): void {
   for (const kind of ["title", "soul"] as const) {
     const chain = kind === "title" ? titleChain : soulChain;
@@ -149,7 +161,7 @@ export function growthWearRejectReason(
   slot: GrowthWearSlot,
   level: number,
   progress: number,
-  chain: readonly GrowthChainRow[],
+  chain: GrowthChain,
 ): string | null {
   if (slot === "effective" && level <= 0) {
     return "属性生效档不能为空：请先选择一个已获得的档位";

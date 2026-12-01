@@ -17,17 +17,19 @@ const layout = titleUpgradeDialogLayout;
 
 /**
  * 打开时默认选中的档：当前已获得且在链上 → 它自己；否则链首（链为空时回落到当前档，列表会是空的）
+ *
+ * `current` 是角色存档里的 `title`，即称号**行 id**（#1727 起没有等级号）。
  */
-function defaultSelectedLevel(current: number): number {
-  if (titleUpgradeChain.some((config) => config.level === current)) return current;
-  return titleUpgradeChain[0]?.level ?? Math.max(1, current);
+function defaultSelectedTitle(current: number): number {
+  if (titleUpgradeChain.some((config) => config.id === current)) return current;
+  return titleUpgradeChain[0]?.id ?? Math.max(1, current);
 }
 
 /**
  * 称号升级弹窗（左中右三栏，结构与战魂弹窗一致）
- * 左：**升级链上的**称号卡片竖向滚动列表（34 个称号，顺序由管理端拖动决定）
- * 中：所选等级的称号名牌动画 + 名称/描述/当前称号信息
- * 右：所选等级的称号属性（带链上下一阶的增量）+ 绑定元宝余额 + 升级按钮
+ * 左：**升级链上的**称号卡片竖向滚动列表（顺序由管理端拖动决定）
+ * 中：所选档的称号名牌动画 + 名称/描述/当前称号信息
+ * 右：所选档的称号属性（带链上下一档的增量）+ 绑定元宝余额 + 升级按钮
  * 升级消耗绑定元宝与「下一档是哪一档」都来自服务端配置（`upgradeOrder` 链，见 configs/game-config），
  * 成功后整体刷新弹窗并刷新头顶名牌；入口在角色信息弹窗的「称号」按钮（不走 NPC，见 RoleInfoDialog）
  *
@@ -36,8 +38,8 @@ function defaultSelectedLevel(current: number): number {
  * 卡片、动画、信息行、属性行仍是数据驱动的，运行时重建。
  */
 export default class TitleUpgradeDialog {
-  /** 当前预览的称号等级（点击左侧卡片切换） */
-  private selectedLevel = 1;
+  /** 当前预览的称号（行 id；点击左侧卡片切换） */
+  private selectedId = 1;
   /** 弹窗内的可刷新部件 */
   private listContent: Node | null = null;
   private animationSlot: Node | null = null;
@@ -54,7 +56,7 @@ export default class TitleUpgradeDialog {
   open() {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前称号（不在链上时停在链首 —— 列表里本来就没有它）
-    this.selectedLevel = defaultSelectedLevel(role?.title ?? 0);
+    this.selectedId = defaultSelectedTitle(role?.title ?? 0);
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
     this.view = this.mountPrefab(dialog);
     if (this.view) {
@@ -167,10 +169,10 @@ export default class TitleUpgradeDialog {
     const role = StorageManager.findOnlineRole();
     if (!role || !this.listContent || !this.animationSlot || !this.infoSlot || !this.attributeSlot) return;
     // 选中档被运营从链上摘掉时回落到链首（同一份快照不会中途变，但刷新路径不止一条）
-    if (!titleUpgradeChain.some((item) => item.level === this.selectedLevel)) {
-      this.selectedLevel = defaultSelectedLevel(role.title);
+    if (!titleUpgradeChain.some((item) => item.id === this.selectedId)) {
+      this.selectedId = defaultSelectedTitle(role.title);
     }
-    const config = getTitleLevel(this.selectedLevel);
+    const config = getTitleLevel(this.selectedId);
     if (!config) return;
     // 左列表：只列升级链上的档（运营没放出的等级不出现），点击切换预览
     clearChildren(this.listContent);
@@ -180,18 +182,19 @@ export default class TitleUpgradeDialog {
       );
     }
     /** 当前称号在链上的位置（-1 = 不在链上，例如运营把已获得的称号切去了「系统赠送」渠道） */
-    const currentIndex = titleUpgradeChain.findIndex((item) => item.level === role.title);
+    const currentIndex = titleUpgradeChain.findIndex((item) => item.id === role.title);
     /**
      * 是否已到达：当前档在链上时按**链序**比（运营拖过顺序也准），
-     * 不在链上时按等级号兜底 —— 玩家手上确实有这个称号，列表里比它低的不该显示成未解锁
+     * 不在链上时按行 id 兜底 —— 玩家手上确实有这个称号，列表里比它低的不该显示成未解锁
      */
     const reached = (item: TitleLevelConfig) =>
-      currentIndex >= 0 ? titleUpgradeChain.indexOf(item) <= currentIndex : item.level <= role.title;
-    titleUpgradeChain.forEach((item) =>
+      currentIndex >= 0 ? titleUpgradeChain.indexOf(item) <= currentIndex : item.id <= role.title;
+    titleUpgradeChain.forEach((item, index) =>
       this.listContent!.addChild(
-        GameUiHelper.createTitleCard(item, reached(item), item.level === this.selectedLevel, () => {
-          if (this.selectedLevel === item.level) return;
-          this.selectedLevel = item.level;
+        // 圆徽显示「链上第几档」（1 起），不是行 id —— 号本身对玩家没有意义
+        GameUiHelper.createTitleCard(item, index + 1, reached(item), item.id === this.selectedId, () => {
+          if (this.selectedId === item.id) return;
+          this.selectedId = item.id;
           this.refresh();
         }),
       ),
@@ -210,11 +213,11 @@ export default class TitleUpgradeDialog {
     );
     const current = getTitleLevel(role.title);
     this.infoSlot.addChild(
-      UiHelper.createLabel("title_current", current ? getText("label_title_current", { level: role.title, label: current.label }) : getText("label_title_none"), info.current.color, info.current.fontSize, info.current.position, info.current.size),
+      UiHelper.createLabel("title_current", current ? getText("label_title_current", { label: current.label }) : getText("label_title_none"), info.current.color, info.current.fontSize, info.current.position, info.current.size),
     );
-    // 右侧属性：所选等级属性 + 链上下一个的增量（不是「等级 + 1」—— 链上可能跳号）
+    // 右侧属性：所选档属性 + 链上下一个的增量（不是「id + 1」—— 链上可能跳档）
     clearChildren(this.attributeSlot);
-    const nextStep = nextTitleUpgrade(this.selectedLevel);
+    const nextStep = nextTitleUpgrade(this.selectedId);
     this.attributeSlot.addChild(GameUiHelper.createTitleAttributeList(config, nextStep.kind === "next" ? nextStep.config : null));
     // 升级按钮与消耗/余额（按钮始终针对当前称号在链上的下一档；到链尾 / 断链都置灰，文案分开）
     const step = nextTitleUpgrade(role.title);

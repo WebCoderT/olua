@@ -197,6 +197,7 @@ import {
   TitleDto,
   TitleQueryDto,
   UpdateTitleDto,
+  TitleUpgradeOrderDto,
   UpgradeOrderDto,
 } from "./dto/title.dto";
 import { GrowthAnimationsDto } from "./dto/growth-animation.dto";
@@ -363,25 +364,20 @@ export class GameConfigService {
   }
 
   /**
-   * 新建称号（#1643）
+   * 新建称号（#1727：行 id 由服务端分配，运营不填号）
    *
-   * 等级号手填；撞已有等级 → 409（**不覆盖**：覆盖等于把那一档的名称 / 属性 / 资源一起换掉）。
+   * id 取 `max(id)+1`（删除的行不复用号码 —— 玩家存档里可能还留着那个数）。
    * 渠道缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时按「切到 upgrade」
-   * 同一口径追加到成长列表尾 —— 顺序号与等级号无关。
+   * 同一口径追加到成长列表尾 —— 顺序号与 id 无关。
    */
   createTitle(dto: CreateTitleDto): TitleDto {
-    if (this.titles.findByLevel(dto.level)) {
-      throw BizException.conflict(
-        BizCode.TITLE_LEVEL_EXISTS,
-        `称号等级 ${dto.level} 已被占用 —— 换一个等级号，或直接编辑那一档`,
-      );
-    }
     const attributes = dto.attributes ?? zeroAttributes();
     assertAttributeRanges(attributes);
     const channel = dto.acquireChannel ?? AcquireChannel.UNAVAILABLE;
     const now = Date.now();
+    const id = this.titles.maxId() + 1;
     this.titles.insert({
-      level: dto.level,
+      id,
       label: dto.label,
       description: dto.description ?? "",
       animation: dto.animation,
@@ -393,11 +389,11 @@ export class GameConfigService {
       updated_at: now,
     });
     this.touchRuntime();
-    return TitleDto.from(this.requireTitle(dto.level));
+    return TitleDto.from(this.requireTitle(id));
   }
 
-  updateTitle(level: number, dto: UpdateTitleDto): TitleDto {
-    const existing = this.requireTitle(level);
+  updateTitle(id: number, dto: UpdateTitleDto): TitleDto {
+    const existing = this.requireTitle(id);
     const attributes = dto.attributes ?? attributesFromRow(existing);
     assertAttributeRanges(attributes);
     const nextChannel = dto.acquireChannel ?? existing.acquire_channel;
@@ -418,11 +414,11 @@ export class GameConfigService {
     };
     this.titles.update(next);
     this.touchRuntime();
-    return TitleDto.from(this.requireTitle(level));
+    return TitleDto.from(this.requireTitle(id));
   }
 
   /**
-   * 删除称号（#1643）
+   * 删除称号（#1727）
    *
    * 只删配置行，**不碰玩家存档**：已经升到这一档的玩家进度会停在一个不在链上的档号 ——
    * 属性侧查不到那一行（等于没有这份加成），续升会被 `GROWTH_CHANNEL_LOCKED` 拒。
@@ -430,9 +426,9 @@ export class GameConfigService {
    *
    * 返回被删的那一行（删完就查不到了，先取再删）。
    */
-  removeTitle(level: number): TitleDto {
-    const existing = this.requireTitle(level);
-    this.titles.remove(level);
+  removeTitle(id: number): TitleDto {
+    const existing = this.requireTitle(id);
+    this.titles.remove(id);
     this.touchRuntime();
     return TitleDto.from(existing);
   }
@@ -450,25 +446,25 @@ export class GameConfigService {
   /**
    * 称号成长列表重排（拖动排序的落库口）
    *
-   * `levels` 必须恰好等于当前 upgrade 渠道的等级集合：缺失说明漏传、多出说明传了
+   * `ids` 必须恰好等于当前 upgrade 渠道的行 id 集合：缺失说明漏传、多出说明传了
    * 不在列表里的行、重复说明前端状态脏了 —— 三种都整单拒收，不做增量合并。
    */
-  reorderUpgradeTitles(dto: UpgradeOrderDto): TitleDto[] {
+  reorderUpgradeTitles(dto: TitleUpgradeOrderDto): TitleDto[] {
     const current = this.titles.listUpgrade();
-    const currentLevels = current.map((row) => row.level).sort((a, b) => a - b);
-    const submitted = [...dto.levels].sort((a, b) => a - b);
+    const currentIds = current.map((row) => row.id).sort((a, b) => a - b);
+    const submitted = [...dto.ids].sort((a, b) => a - b);
     if (
-      dto.levels.length !== new Set(dto.levels).size ||
-      submitted.length !== currentLevels.length ||
-      submitted.some((value, index) => value !== currentLevels[index])
+      dto.ids.length !== new Set(dto.ids).size ||
+      submitted.length !== currentIds.length ||
+      submitted.some((value, index) => value !== currentIds[index])
     ) {
       throw new BizException(
         BizCode.PARAM_INVALID,
-        "levels 必须与当前升级渠道的称号等级集合完全一致（不多、不少、不重复）",
+        "ids 必须与当前升级渠道的称号 id 集合完全一致（不多、不少、不重复）",
       );
     }
-    const orderByLevel = new Map(dto.levels.map((value, index) => [value, index + 1]));
-    this.titles.reassignUpgradeOrders([...orderByLevel].map(([value, order]) => ({ level: value, order })));
+    const orderById = new Map(dto.ids.map((value, index) => [value, index + 1]));
+    this.titles.reassignUpgradeOrders([...orderById].map(([value, order]) => ({ id: value, order })));
     this.touchRuntime();
     return this.listUpgradeTitles();
   }
@@ -2747,9 +2743,9 @@ export class GameConfigService {
     return row;
   }
 
-  private requireTitle(level: number): TitleRow {
-    const row = this.titles.findByLevel(level);
-    if (!row) throw BizException.notFound(BizCode.TITLE_NOT_FOUND, `称号等级 ${level} 不存在`);
+  private requireTitle(id: number): TitleRow {
+    const row = this.titles.findById(id);
+    if (!row) throw BizException.notFound(BizCode.TITLE_NOT_FOUND, `称号 ${id} 不存在`);
     return row;
   }
 
