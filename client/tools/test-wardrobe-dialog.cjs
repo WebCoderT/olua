@@ -161,7 +161,9 @@ try {
   const keys = ["label_wardrobe_tab_all", "label_wardrobe_tab_owned", "label_wardrobe_attr_title", "label_wardrobe_source_title", "label_wardrobe_source_locked", "label_wardrobe_source_soul", "label_wardrobe_source_none", "label_wardrobe_state_worn", "label_wardrobe_state_effective", "label_wardrobe_state_both", "label_wardrobe_state_owned", "label_wardrobe_state_locked"];
   check("总览文案 key 全部登记", keys.every((k) => new RegExp(`${k}: "`).test(texts)), keys.filter((k) => !new RegExp(`${k}: "`).test(texts)).join(","));
   // #1430：未解锁档可预览，动作双按钮禁用
-  check("未解锁档可预览（点击守卫不再拦未获得）", /if \(this\.selected === item\.level\) return;/.test(engine) && !/!isOwned \|\| this\.selected === item\.level/.test(engine));
+  // #1727 起档位标识由 `item.level` 换成 `config.keyOf(item)` 给的 key（称号主键改内部行 id），
+  // 守点跟着换名字，判的仍是「点击守卫只比选中项、不看 isOwned」
+  check("未解锁档可预览（点击守卫不再拦未获得）", /if \(this\.selected === key\) return;/.test(engine) && !/!isOwned \|\| this\.selected === key/.test(engine));
   check("wear 拒发未获得档（链外/未解锁不发请求）", /!this\.isOwned\(role, item\)/.test(engine) && /label_wardrobe_source_locked/.test(engine));
   check("双按钮随已获得切可用态", /setInteractable\(selectedOwned\)/.test(engine) && /selectedOwned = this\.selected === 0 \|\|/.test(engine));
 
