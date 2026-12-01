@@ -85,15 +85,22 @@ export default class AchievementDialog extends BaseDialog {
       return false;
     }
     this.view = view;
-    // 页签：三颗实体 TabItem，文案唯一来源仍是 texts.tabs（prefab 里烘的是同一份）
+    // 页签（#1681）：一条 TabBar.prefab 实例装三颗页签，文案 / 选中 / 回调一次交全
     this.tabItems = new Map();
-    achievementCategories.forEach((category, index) => {
-      const item = view.tabOf(category);
-      if (!item) return;
-      item.setText(texts.tabs[index]);
-      item.onTap(() => this.select(category), this);
-      this.tabItems!.set(category, item);
-    });
+    const tabBar = view.tabBar;
+    if (tabBar) {
+      tabBar.setup({
+        keys: achievementCategories,
+        texts: texts.tabs,
+        active: this.category,
+        namePrefix: layout.name,
+        onSelect: (category) => this.select(category),
+      });
+      achievementCategories.forEach((category) => {
+        const item = view.tabOf(category);
+        if (item) this.tabItems!.set(category, item);
+      });
+    }
     this.summaryLabel = view.summary;
     this.listContent = view.content;
     this.dialog!.addChild(node);

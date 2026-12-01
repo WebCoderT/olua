@@ -20,6 +20,7 @@ const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 const { CONTENT_INSTANCES, contentInstanceErrors } = require("./lib/prefab-content.cjs");
+const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -138,6 +139,7 @@ try {
     y: num(partyTabs, /\n    y: (-?\d+),/, "party.tabs.y"),
     width: num(partyTabs, /size: new Size\((\d+), \d+\)/, "party.tabs.width"),
     height: num(partyTabs, /size: new Size\(\d+, (\d+)\)/, "party.tabs.height"),
+    fontSize: num(partyTabs, /fontSize: T\.fontSize\.f(\d+)/, "party.tabs.fontSize"),
   };
   const tabColumns = /columns: \[(-?\d+), (-?\d+)\]/.exec(partyTabs);
   if (!tabColumns) throw new Error("configs 里读不到 party.tabs.columns");
@@ -305,18 +307,17 @@ try {
     partyPrefab.byName(partyContract.nodes.list)?._lpos.x === PARTY_LIST.x && partyPrefab.byName(partyContract.nodes.list)?._lpos.y === PARTY_LIST.y,
   );
 
-  [partyContract.nodes.tabMembers, partyContract.nodes.tabInvite].forEach((nodeName, index) => {
-    const node = partyPrefab.byName(nodeName);
-    const item = partyPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem);
-    check(`页签 ${nodeName} 挂 TabItem`, !!item);
-    check(
-      `页签 ${nodeName} 摆位 = layout.tabs.columns[${index}] / y`,
-      node?._lpos.x === PARTY_TAB_COLUMNS[index] && node?._lpos.y === PARTY_TAB.y,
-      `(${node?._lpos.x},${node?._lpos.y})`,
-    );
-    const size = partyPrefab.sizeOf(node);
-    check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === PARTY_TAB.width && size?.height === PARTY_TAB.height);
+  // 页签（#1681）：两颗页签现在是「一枚 `TabBar.prefab` 嵌套实例」里的 Tab0/Tab1
+  const partyTabsResult = tabBarErrors(partyPrefab, {
+    name: partyContract.nodes.tabBar,
+    x: 0,
+    y: PARTY_TAB.y,
+    itemWidth: PARTY_TAB.width,
+    itemHeight: PARTY_TAB.height,
+    gap: PARTY_TAB_COLUMNS[1] - PARTY_TAB_COLUMNS[0] - PARTY_TAB.width,
+    fontSize: PARTY_TAB.fontSize,
   });
+  check("队伍窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", partyTabsResult.ok, partyTabsResult.errors.join("；"));
 
   check(
     "顶部小结是实体 Label 且位置 = layout.summary",
@@ -340,8 +341,7 @@ try {
     label: "PartyBody",
     nodes: {
       editorPreview: partyContract.nodes.editorPreview,
-      tabMembers: partyContract.nodes.tabMembers,
-      tabInvite: partyContract.nodes.tabInvite,
+      tabBar: partyContract.nodes.tabBar,
       summary: partyContract.nodes.summary,
       scroll: partyContract.nodes.list,
       content: partyContract.nodes.content,
@@ -439,7 +439,7 @@ try {
   const partySource = read("assets/ui/components/dialogs/PartyDialog.ts");
   check("队伍窗取 prefab 走 PartyBody.getPrefab()", /PartyBody\.getPrefab\(\)/.test(partySource));
   check("队伍窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(partySource) && /console\.warn\(/.test(partySource) && /if \(!this\.mountPrefab\(\)\)/.test(partySource));
-  check("队伍窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(tab\)/.test(partySource) && /item\.onTap\(\(\) => this\.select\(tab\), this\)/.test(partySource));
+  check("队伍窗页签走 TabBar.setup + Body.tabOf（旧路径仍留 createTabStrip）", /tabBar\.setup\(\{/.test(partySource) && /view\.tabOf\(tab\)/.test(partySource) && /const item = view\.tabOf\(tab\)/.test(partySource));
   check("队伍窗底部三键走 ToneButton.onTap", /view\.footInvite\?\.onTap\(/.test(partySource) && /view\.footLeave\?\.onTap\(/.test(partySource) && /view\.footDisband\?\.onTap\(/.test(partySource));
   check("队伍窗 footer 在 prefab 路径只切显隐", /this\.view\.setFooterVisible\(inParty, inParty && PartyStore\.isLeader\(\)\)/.test(partySource));
   check("队伍窗保留旧 createTabStrip / paintFooter 重建（legacy 路径）", /createTabStrip\(dialog/.test(partySource) && /footer\.addChild\(this\.createAction\("party_footer_invite"/.test(partySource));
@@ -490,9 +490,21 @@ try {
       !namesOf(boardObjs).includes(partyContract.nodes.list) &&
       !namesOf(partyObjs).includes(boardContract.nodes.list),
   );
+  // 页签顺序现在归 `TabBar.prefab` 的槽位下标（弹窗只决定前 N 颗显示）：
+  // 反证改成「槽位 x 单调递增」+「configs 的 columns 也递增」两侧都成立
+  const tabBarObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  const slotXs = [0, 1].map((i) => {
+    const stub = tabBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
+    const info = tabBarObjs[stub._prefab.__id__];
+    const lpos = tabBarObjs[info.instance.__id__].propertyOverrides
+      .map((r) => tabBarObjs[r.__id__])
+      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"]));
+    return lpos.value.x;
+  });
   check(
-    "反证：页签顺序反了必须失败（成员在左 = -51 < 邀请在右 = 51）",
-    PARTY_TAB_COLUMNS[0] < PARTY_TAB_COLUMNS[1] && partyPrefab.byName(partyContract.nodes.tabMembers)._lpos.x < partyPrefab.byName(partyContract.nodes.tabInvite)._lpos.x,
+    "反证：页签顺序反了必须失败（槽位 x 递增 + configs.columns 递增，成员在左 / 邀请在右）",
+    PARTY_TAB_COLUMNS[0] < PARTY_TAB_COLUMNS[1] && slotXs[0] < slotXs[1],
+    `槽位 x = ${slotXs.join(",")}`,
   );
   check(
     "反证：底部三键位置互不重合（-150 / 0 / 150）",

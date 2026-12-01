@@ -1,4 +1,4 @@
-import { Color, Graphics, Label, Layout, Node, ScrollView, Size, Vec2, instantiate, isValid } from "cc";
+import { Color, Graphics, Label, Layout, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import MailStore from "../../core/MailStore";
@@ -8,12 +8,14 @@ import UiHelper from "../../helpers/UiHelper";
 import { items } from "../../../configs/items";
 import { mailDialogLayout as layout } from "../../../configs/hudLayout";
 import { mailChannels, mailKindLabels, mailTexts as texts } from "../../../configs/mail";
+import type { ToneKey } from "../../../configs/layout/sizes";
 import type { MailChannelKey } from "../../../configs/mail";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { MailView } from "../../utils/net/ApiModels";
 import MailBody from "./MailBody";
-import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
+import ToneButton from "../common/ToneButton";
 import { createRoundedPanel } from "./tab-kit";
 
 /** 业务码（与 `common/constants/biz-code` 同值）：背包满 / 已领 / 附件没领不能删 */
@@ -60,8 +62,8 @@ export default class MailDialog {
   private unsubscribe: (() => void) | null = null;
   /** prefab 本体（缺件时为 null，走手拼旧路径，#1627） */
   private view: MailBody | null = null;
-  /** 五枚频道页签的组件引用（prefab 路径才有；两态靠 `TabItem.setActive`） */
-  private tabItems = new Map<MailChannelKey, TabItem>();
+  /** 频道页签条（#1681：`TabBar.prefab` 实例的组件；prefab 路径才有） */
+  private tabBar: TabStrip | null = null;
   private readonly options: MailDialogOptions;
 
   constructor(options: MailDialogOptions = {}) {
@@ -126,14 +128,17 @@ export default class MailDialog {
       return false;
     }
     this.view = view;
-    // 页签：文案唯一来源仍是 mailChannels；`TabItem.onTap` 不去重，接线只做这一次
-    this.tabItems = new Map();
-    mailChannels.forEach((channel) => {
-      const item = view.tabOf(channel.key);
-      if (!item) return;
-      item.setText(channel.label);
-      item.onTap(() => MailStore.setChannel(channel.key), this);
-      this.tabItems.set(channel.key, item);
+    // 页签条（#1681）：一条 `TabBar.prefab` 实例装下五枚页签 + 未读红点。
+    // 文案唯一来源仍是 mailChannels；`TabStrip.setup` 内部对每个槽位只登记一次点击，重复调安全。
+    const bar = view.tabBar;
+    if (!bar) return false;
+    this.tabBar = bar;
+    bar.setup({
+      keys: mailChannels.map((channel) => channel.key),
+      texts: mailChannels.map((channel) => channel.label),
+      active: MailStore.get().channel,
+      namePrefix: layout.name,
+      onSelect: (key) => MailStore.setChannel(key),
     });
     // 两枚抬头键：一键领取只领当前频道、公告入口转交持有方（与旧路径同一个回调）
     view.claimAll?.onTap(() => void this.onClaimAll(), this);
@@ -214,14 +219,13 @@ export default class MailDialog {
     const view = this.view;
     if (!view) return;
     if (view.summary) view.summary.string = this.summaryText(unclaimed);
-    // 一键领取只对「当前这一栏」生效：没有待领就别把它画成能点（TabItem 两态 = 金底 / 暗底）
-    view.claimAll?.setActive(this.unclaimedIn(MailStore.get().channel) > 0);
+    // 一键领取只对「当前这一栏」生效：没有待领就别把它画成能点（solidGold 的禁用档 = 暗底弱边）
+    view.claimAll?.setInteractable(this.unclaimedIn(MailStore.get().channel) > 0);
   }
 
   /** 页签两态（prefab 路径：底与字色由 `TabItem` 自己画，这里只切 active） */
   private paintTabs() {
-    const current = MailStore.get().channel;
-    mailChannels.forEach((channel) => this.tabItems.get(channel.key)?.setActive(channel.key === current));
+    this.tabBar?.paint(MailStore.get().channel);
   }
 
   /**
@@ -342,9 +346,9 @@ export default class MailDialog {
     );
     // 一键领取只对「当前这一栏」生效：没有待领就别把它画成能点
     const pending = this.unclaimedIn(state.channel);
-    body.addChild(this.createButton("mail_claim_all", texts.claimAll, layout.claimAll, pending > 0, () => void this.onClaimAll()));
+    body.addChild(this.createButton("mail_claim_all", texts.claimAll, layout.claimAll, "solidGold", pending > 0, () => void this.onClaimAll()));
     body.addChild(
-      this.createButton("mail_announcement", texts.announcement, layout.announcement, true, () => this.options.onOpenAnnouncement?.()),
+      this.createButton("mail_announcement", texts.announcement, layout.announcement, "solidStone", true, () => this.options.onOpenAnnouncement?.()),
     );
   }
 
@@ -529,14 +533,37 @@ export default class MailDialog {
     return node;
   }
 
-  /** 通用小按钮（顶部那两颗） */
+  /**
+   * 通用小按钮（顶部那两颗）
+   *
+   * #1681：优先走 `ToneButton.prefab` 实例（`solidGold` / `solidStone` 两档实底），
+   * 与 prefab 路径同一份外观 —— 两条路径不会再「长得不一样」。prefab 未注入时退回手画，
+   * 保证降级路径仍能开窗。
+   */
   private createButton(
     name: string,
     text: string,
     config: { position: Vec2; size: Size; radius: number; fill: Color; textColor: Color; fontSize: number },
+    tone: ToneKey,
     enabled: boolean,
     onTap: () => void,
   ) {
+    const prefab = ToneButton.getPrefab();
+    if (prefab) {
+      const node = instantiate(prefab);
+      node.name = name;
+      node.setPosition(config.position.x, config.position.y, 0);
+      node.getComponent(UITransform)?.setContentSize(config.size);
+      const button = node.getComponent(ToneButton);
+      if (button) {
+        button.setTone(tone);
+        button.setText(text);
+        button.setInteractable(enabled);
+        if (enabled) button.onTap(onTap, this);
+        return node;
+      }
+      node.destroy();
+    }
     const node = UiHelper.createNode(name, config.position, config.size);
     const size = config.size;
     const graphics = node.addComponent(Graphics);
@@ -634,6 +661,6 @@ export default class MailDialog {
     this.dialog = null;
     this.body = null;
     this.view = null;
-    this.tabItems.clear();
+    this.tabBar = null;
   }
 }

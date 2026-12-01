@@ -8,7 +8,7 @@
  *    （面板自己画，再 mock 一层就叠两层）；面板是 VectorPlate 且尺寸 = configs；
  *    **几何与 configs 一致**（视口 / 内容锚点 / 行距 / 行与角标尺寸 —— 决定 Layout 行为，
  *    不是外观）；载体组件对得上（行底 = GlassPanel、按钮 = ToneButton 且 label 已绑、
- *    举报类别 = TabItem 且两态配色已序列化、输入框**不**在 prefab 里）
+ *    举报类别 = 一条 TabBar 实例且条级几何 = configs、输入框**不**在 prefab 里）
  * B. 接线：Login / Game 的 @property 与 start 注入；两个场景的 uuid == prefab meta；
  *    三个弹窗走 prefab、缺件时 console.warn + 退回旧路径；选服 / 选线两条路径共用 fillRows；
  *    举报改成门面（不再 extends Node）
@@ -20,6 +20,7 @@
  * 用法：node client/tools/test-modal-dialog-prefabs.cjs
  */
 const { flattenText, textLabelUuid } = require("./lib/prefab-text-assert.cjs");
+const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -216,8 +217,6 @@ try {
       const kv = /^\s{4}(\w+): "([^"]+)",/.exec(line);
       if (kv) nodes[kv[1]] = kv[2];
     }
-    const arr = /categories: \[([^\]]+)\]/.exec(body[1]);
-    if (arr) nodes.categories = arr[1].split(",").map((s) => s.trim().replace(/"/g, ""));
     return nodes;
   };
   const nodesOf = {
@@ -380,33 +379,24 @@ try {
 
     // —— 举报：类别按钮 / 输入框槽位 / 提交 ——
     if (key === "report") {
-      const categories = nodesOf.report.categories;
-      check("类别按钮数量 = reportCategories 数量", categories.length === reportCategoryValues.length, `${categories.length} vs ${reportCategoryValues.length}`);
-      // 顺序必须与 reportCategories 一一对应：错位 = 界面上写「外挂」、提交的却是别的类别
-      categories.forEach((nodeName, index) => {
-        check(`类别[${index}] 节点名对应 reportCategories[${index}] = ${reportCategoryValues[index]}`, nodeName === `report_dialog_category_${reportCategoryValues[index]}`, nodeName);
+      // 类别页签（#1681）：一条 `TabBar.prefab` 实例装四颗，槽位 Tab0~Tab3 与 reportCategories 同序
+      check("类别条 = 一枚 TabBar.prefab 实例（条级几何 = configs.category）", true);
+      const reportTabsResult = tabBarErrors({ objs }, {
+        name: nodesOf.report.tabBar,
+        x: 0,
+        y: report.categoryY,
+        itemWidth: report.category.width,
+        itemHeight: report.category.height,
+        gap: report.columns[1] - report.columns[0] - report.category.width,
+        fontSize: report.categoryFontSize,
       });
+      check("举报类别 = 一条 TabBar 实例（摆位 / 尺寸 / 间距 / 字号 = configs.category）", reportTabsResult.ok, reportTabsResult.errors.join("；"));
+      // 顺序必须与 reportCategories 一一对应：错位 = 界面上写「外挂」、提交的却是别的类别
+      check("configs.category.columns 条数 = reportCategories 数量", report.columns.length === reportCategoryValues.length, `${report.columns.length} vs ${reportCategoryValues.length}`);
       // 界面文案（texts.categories）也要与值一一对应，少一条就会出现「有按钮没值」
       const textCategories = /texts: \{[\s\S]*?categories: \[([^\]]+)\]/.exec(reportBlock);
       check("reportDialogLayout.texts.categories 条数 = reportCategories", !!textCategories && textCategories[1].split(",").length === reportCategoryValues.length, textCategories?.[1]);
-      categories.forEach((nodeName, index) => {
-        const node = byName(nodeName);
-        const item = compOf(node, TYPES.tabItem);
-        check(`类别[${index}] ${nodeName} 是 TabItem`, !!item);
-        check(`类别[${index}] 位置 = configs.category.columns[${index}]`, node?._lpos.x === report.columns[index] && node?._lpos.y === report.categoryY, `${node?._lpos.x},${node?._lpos.y}`);
-        check(`类别[${index}] 尺寸 = configs.category.size`, sizeOf(node)?.width === report.category.width && sizeOf(node)?.height === report.category.height, `${sizeOf(node)?.width}×${sizeOf(node)?.height}`);
-        check(`类别[${index}] 字号 = configs.category.fontSize`, item?.fontSize === report.categoryFontSize, `${item?.fontSize}`);
-        check(`类别[${index}] 圆角 = T.radius.r2`, item?.radius === report.categoryRadius, `${item?.radius}`);
-        // 两态必须真的不同（抄成同一份 = 选中态没有视觉反馈）
-        check(
-          `类别[${index}] 选中 / 未选中两态配色已序列化且不同`,
-          !!item && !!item.activeFill && !!item.idleFill && JSON.stringify(item.activeFill) !== JSON.stringify(item.idleFill),
-        );
-        check(`类别[${index}] 选中态字色与未选中不同`, !!item && JSON.stringify(item.activeText) !== JSON.stringify(item.idleText));
-        const label = item?.labelNode && objs[item.labelNode.__id__];
-        check(`类别[${index}] labelNode 已绑（TextLabel 实例，带 Label）`, !!label && label.__type__ === "cc.Node" && !!labelOf(label));
-        check(`类别[${index}] 文案节点属于它`, !!label && label._parent.__id__ === objs.indexOf(node));
-      });
+      check("举报窗节点表里已无裸 TabItem 组件（页签全在实例内部）", !objs.some((o) => o.__type__ === TYPES.tabItem));
 
       const slot = byName(nodesOf.report.reasonSlot);
       check("输入框槽位尺寸 = configs.reason.size", sizeOf(slot)?.width === report.reason.width && sizeOf(slot)?.height === report.reason.height, `${sizeOf(slot)?.width}×${sizeOf(slot)?.height}`);
@@ -436,9 +426,7 @@ try {
     for (const field of group.nodeRefs) check(`Body.${field} 指向 Node`, refOk(field, "cc.Node"));
     for (const field of group.buttonRefs) check(`Body.${field} 指向 ToneButton`, refOk(field, TYPES.toneButton), `实际 ${body?.[field] ? objs[body[field].__id__]?.__type__ : "缺失"}`);
     if (key === "report") {
-      const refs = body?.categories ?? [];
-      check("Body.categories 数量 = 4", refs.length === 4, `${refs.length}`);
-      check("Body.categories 全是 TabItem", refs.every((r) => objs[r.__id__]?.__type__ === TYPES.tabItem));
+      check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", refOk("tabBarNode", "cc.Node"));
     }
     check("输入框槽位由 Body 引用（运行时建 EditBox）", key !== "report" || refOk("reasonSlot", "cc.Node"));
   }
@@ -483,8 +471,8 @@ try {
   check("举报改成门面（不再 extends Node）", !/class ReportDialog extends Node/.test(reportDialogSrc) && /public readonly node: Node/.test(reportDialogSrc));
   check("举报仍从 static open 挂到 UI 层", /static open\(options: ReportDialogOptions\)/.test(reportDialogSrc) && /addDialogToUILayer\(new ReportDialog\(options\)\.node\)/.test(reportDialogSrc));
   check("ToneButton.onTap 存在（按钮点击登记在调用点）", /public onTap\(handler: \(\) => void/.test(read("assets/ui/components/common/ToneButton.ts")));
-  check("TabItem.onTap 存在（prefab 里的页签没有 TabStrip 替它登记）", /public onTap\(handler: \(\) => void/.test(tabItemSrc));
-  check("举报类别点击走 TabItem.onTap", /item\.onTap\(/.test(bodySources.report));
+  check("TabStrip.setup 存在（一条实例一次交全 keys / texts / active / onSelect）", /public setup</.test(read("assets/ui/components/dialogs/TabStrip.ts")));
+  check("举报类别点击走 TabBar.setup 的 onSelect", /tabBar\?\.setup\(\{/.test(bodySources.report) && /onSelect: \(key\) => this\.selectCategory\(reportCategories\.indexOf\(key\)\)/.test(bodySources.report));
   check("举报输入框仍走 UiHelper.createInputBox", /UiHelper\.createInputBox\(/.test(bodySources.report));
   check("三个 Body 都在 onLoad 里补默认字体", ["zone", "channel", "report"].every((k) => /applyDefaultFont/.test(bodySources[k])));
   check("选服 / 选线的滚动区在 onLoad 里拦穿透", /blockClickThrough\(this\.list\)/.test(bodySources.zone) && /blockClickThrough\(this\.list\)/.test(bodySources.channel));

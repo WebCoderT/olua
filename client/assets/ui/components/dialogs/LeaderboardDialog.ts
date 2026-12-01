@@ -38,7 +38,7 @@ const TABS: LeaderboardBoard[] = [LEADERBOARD_BOARD.LEVEL, LEADERBOARD_BOARD.COM
  * - 静态骨架：`LeaderboardFrame.prefab`（顶部小结 + 底部「我的名次」条 + 列表锚点，
  *   摆位在 prefab，代码只写文案；滚动容器是 Mask/ScrollView/Layout 引擎组件，代码建 ——
  *   手写其序列化无先例、有编辑器崩溃风险，挂进 prefab 的列表锚点）；
- * - 页签条：`TabStrip.prefab` + `TabItem.prefab`（#1417/#1422，两态样式归 TabItem 单一来源）；
+ * - 页签条：`TabBar.prefab` + `TabItem.prefab`（#1417/#1422，两态样式归 TabItem 单一来源）；
  * - 榜单行：`LeaderboardRow.prefab`（一行一份样式，运行时按 entries 实例化 N 份，
  *   外观规格由 configs 的 `layout.row` 走 `apply()` 覆写 —— configs 是唯一来源）。
  *
@@ -53,7 +53,7 @@ export default class LeaderboardDialog extends BaseDialog {
   private frame: LeaderboardFrame | null = null;
   /** 滚动列表的内容容器（renderRows 往里铺行） */
   private listContent: Node | null = null;
-  /** 页签条（TabStrip.prefab 骨架，#1417） */
+  /** 页签条（TabBar.prefab 骨架，#1417） */
   private tabStrip: TabStrip | null = null;
   /** LeaderboardStore 订阅（打开期间有效） */
   private unsubscribe: (() => void) | null = null;
@@ -104,10 +104,10 @@ export default class LeaderboardDialog extends BaseDialog {
   }
 
   private createTabs() {
-    // 页签条骨架（#1417）：TabStrip.prefab + TabItem.prefab，两态配色字号归 TabItem 单一来源
+    // 页签条骨架（#1417）：TabBar.prefab + TabItem.prefab，两态配色字号归 TabItem 单一来源
     const prefab = TabStrip.getPrefab();
     if (!prefab) {
-      throw new Error("TabStrip.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
+      throw new Error("TabBar.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
     }
     if (!this.dialog) return;
     const stripNode = instantiate(prefab);

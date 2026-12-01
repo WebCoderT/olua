@@ -21,6 +21,7 @@
  * 用法：node client/tools/gen-party-board-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addTabBar } = require("./lib/tab-bar-part.cjs");
 const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
 
 const T = TOKENS;
@@ -127,24 +128,15 @@ function buildPartyDialog() {
     });
   });
 
-  // ③ 两颗实体页签
-  const tabMembers = b.tabItem("party_dialog_tab_members", root, {
-    x: TAB.columns[0],
+  // ③ 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签；款式统一取邮件窗基准）
+  const tabBar = addTabBar(b, root, {
+    name: "party_dialog_tabs",
+    x: 0,
     y: TAB.y,
-    w: TAB.width,
-    h: TAB.height,
-    text: "队 员",
+    itemWidth: TAB.width,
+    itemHeight: TAB.height,
+    gap: TAB.columns[1] - TAB.columns[0] - TAB.width,
     fontSize: TAB.fontSize,
-    ...TAB_STYLE,
-  });
-  const tabInvite = b.tabItem("party_dialog_tab_invite", root, {
-    x: TAB.columns[1],
-    y: TAB.y,
-    w: TAB.width,
-    h: TAB.height,
-    text: "邀 请",
-    fontSize: TAB.fontSize,
-    ...TAB_STYLE,
   });
 
   // ④ 顶部小结（实体 Label：文案运行时写）
@@ -195,8 +187,7 @@ function buildPartyDialog() {
 
   b.custom(scriptType("ui/components/dialogs/PartyBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    tabMembers: { __id__: tabMembers.item },
-    tabInvite: { __id__: tabInvite.item },
+    tabBarNode: { __id__: tabBar },
     summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },

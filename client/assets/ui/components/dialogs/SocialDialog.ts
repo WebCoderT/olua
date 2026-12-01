@@ -114,15 +114,23 @@ export default class SocialDialog extends BaseDialog {
       return false;
     }
     this.view = view;
-    // 页签：文案唯一来源仍是 texts.tabs（prefab 里烘的是同一份）
+    // 页签（#1681）：一条 TabBar.prefab 实例装五颗页签，文案 / 选中 / 回调一次交全；
+    // 仍留 tabItems 这张表 —— paintTabs() 与 tab-kit 旧路径共用同一套重画口径。
     this.tabItems = new Map();
-    TABS.forEach((tab, index) => {
-      const item = view.tabOf(tab);
-      if (!item) return;
-      item.setText(layout.texts.tabs[index]);
-      item.onTap(() => this.select(tab), this);
-      this.tabItems.set(tab, item);
-    });
+    const tabBar = view.tabBar;
+    if (tabBar) {
+      tabBar.setup({
+        keys: TABS,
+        texts: layout.texts.tabs,
+        active: this.tab,
+        namePrefix: layout.name,
+        onSelect: (tab) => this.select(tab),
+      });
+      TABS.forEach((tab) => {
+        const item = view.tabOf(tab);
+        if (item) this.tabItems.set(tab, item);
+      });
+    }
     view.showPage("guild");
     // 底部三处「按名加人」：输入框建进槽位、键只接一次（onTap 不去重，per-render 接线会叠）
     this.addInputs.clear();

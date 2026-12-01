@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
-import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
+import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import type { MailChannelKey } from "../../../configs/mail";
@@ -7,22 +8,26 @@ import type { MailChannelKey } from "../../../configs/mail";
 const { ccclass, property } = _decorator;
 
 /**
- * 邮件窗**本体**组件（#1627 批 4d）
+ * 邮件窗**本体**组件（#1627 批 4d；#1681 页签与抬头键改用库 prefab）
  *
  * 本体是 `ui/prefabs/dialogs/MailDialog.prefab`，由 Game 场景的 `Game.mailDialogPrefab`
  * 静态注入。外壳（底板 / 标题 / ×）由 `GameUiHelper.createDialog` 实例化
  * `DialogFrame.prefab` —— 底部那两行操作提示（原 `footTexts`）自 #1673 起整体删除，
  * 外壳只剩头部五件。
  *
- * 承载壳内的固定件：顶部小结、一键领取、公告入口、五枚频道页签（各自的未读角标）、
- * 邮件列表视口。**邮件行是数据驱动的**（`MailStore.visible()` + 频道筛选），
- * 由 `MailDialog` 运行时生成到 `listContent`。
+ * 承载壳内的固定件：顶部小结、一键领取、公告入口、频道页签条、邮件列表视口。
+ * **邮件行是数据驱动的**（`MailStore.visible()` + 频道筛选），由 `MailDialog` 运行时生成到
+ * `listContent`。
  *
- * ## 角标为什么是组件而不是 Graphics
+ * ## #1681：三处「借来的组件」各归其位
  *
- * 旧代码 `createDot` 用 `graphics.circle + fill` 现画圆点 —— 代码 Graphics 现画的东西
- * 烘进 prefab 必然消失（引擎坑）。这里换成 `FillCircle` 组件载体，`setDot()` 只写
- * 数字与显隐，颜色与半径归 prefab。
+ * | 原来 | 现在 |
+ * | --- | --- |
+ * | 五枚页签各是一个手摆的 `TabItem` 节点 | 一条 `TabBar.prefab` 实例（内部 6 个槽位取自 `TabItem.prefab`） |
+ * | 十枚未读角标各是 `FillCircle` + 数字 Label | `TabItem` 自带的 `Dot.prefab`（`TabStrip.setDot` 按 key 写） |
+ * | 一键领取 / 公告入口借 `TabItem` 的 active 态拼实底 | `ToneButton` 的 `solidGold` / `solidStone` 档 |
+ *
+ * 字段因此从 17 个引用收成 5 个（小结 / 两枚键 / 页签条 / 列表两件）。
  */
 @ccclass("MailBody")
 export default class MailBody extends Component {
@@ -49,76 +54,36 @@ export default class MailBody extends Component {
   /**
    * 一键领取（只领当前频道）
    *
-   * 用 `TabItem` 而不是 `ToneButton`：旧代码是 `Graphics.roundRect + fill` 手拼的
-   * 「整块填色 + 居中字」，`TabItem` 的 active / idle 两态正是这个画法（无亮带无描边）。
-   * 可点 = 金底深字（active），没有待领 = 暗底灰字（idle），两态配色都烘在 prefab 里。
+   * #1681 起是 `ToneButton` 的 `solidGold` 档（实底金按钮）—— 原来借 `TabItem` 的
+   * active / idle 两态拼「金底 / 暗底」，那是把页签当按钮用。可用性走
+   * `setInteractable()`（`ToneButton.onTap` 在 disabled 态不触发回调）。
    */
-  @property({ type: TabItem })
-  public claimAll: TabItem | null = null;
+  @property({ type: Node })
+  public claimAllNode: Node | null = null;
+  /** `claimAll` 的按钮组件 */
+  public get claimAll(): ToneButton | null {
+    return this.claimAllNode?.getComponent(ToneButton) ?? null;
+  }
   /** 公告入口（公告板从邮件面板打开；恒可用，两态同色，Body 不用碰它） */
-  @property({ type: TabItem })
-  public announcement: TabItem | null = null;
-
-  //#region 五枚频道页签
-
-  @property({ type: TabItem })
-  public tabAll: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabSystem: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabReward: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabSocial: TabItem | null = null;
-  @property({ type: TabItem })
-  public tabCombat: TabItem | null = null;
-
-  //#endregion
-
-  //#region 五枚未读角标（圆点 + 数字）
-
   @property({ type: Node })
-  public dotAll: Node | null = null;
-  @property({ type: Node })
-  public dotSystem: Node | null = null;
-  @property({ type: Node })
-  public dotReward: Node | null = null;
-  @property({ type: Node })
-  public dotSocial: Node | null = null;
-  @property({ type: Node })
-  public dotCombat: Node | null = null;
-
-  @property({ type: Node })
-  public dotLabelAllNode: Node | null = null;
-  /** `dotLabelAll` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get dotLabelAll(): Label | null {
-    return this.dotLabelAllNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public dotLabelSystemNode: Node | null = null;
-  /** `dotLabelSystem` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get dotLabelSystem(): Label | null {
-    return this.dotLabelSystemNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public dotLabelRewardNode: Node | null = null;
-  /** `dotLabelReward` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get dotLabelReward(): Label | null {
-    return this.dotLabelRewardNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public dotLabelSocialNode: Node | null = null;
-  /** `dotLabelSocial` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get dotLabelSocial(): Label | null {
-    return this.dotLabelSocialNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public dotLabelCombatNode: Node | null = null;
-  /** `dotLabelCombat` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get dotLabelCombat(): Label | null {
-    return this.dotLabelCombatNode?.getComponent(Label) ?? null;
+  public announcementNode: Node | null = null;
+  /** `announcement` 的按钮组件 */
+  public get announcement(): ToneButton | null {
+    return this.announcementNode?.getComponent(ToneButton) ?? null;
   }
 
-  //#endregion
+  /**
+   * 频道页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 五枚页签 + 各自的未读红点都在这一条里：文案 / 选中态 / 角标全走 `TabStrip` 的
+   * `setup()` / `paint()` / `setDot()`，本组件不再逐个持有。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
 
   /** 邮件列表视口（Mask + ScrollView） */
   @property({ type: Node })
@@ -131,18 +96,14 @@ export default class MailBody extends Component {
     if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.list) blockClickThrough(this.list);
+    // prefab 里的文字都是 TextLabel 实例（字体烘在本体），这里只兜底代码现建的节点
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
-    // 五枚未读角标默认隐藏（未读为 0 就整块藏起来）—— 关着的节点进不了上面的遍历，
-    // 字体得单独补一次，否则它一亮起来就是系统字体
-    [this.dotLabelAll, this.dotLabelSystem, this.dotLabelReward, this.dotLabelSocial, this.dotLabelCombat].forEach((label) => {
-      if (label) UiHelper.applyDefaultFont(label);
-    });
   }
 
   /**
    * @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查）
    *
-   * 三枚抬头件 + 五页签 + 五角标 + 五角标数字 + 列表两件。
+   * 四枚固定件 + 列表两件。
    */
   public isComplete(): boolean {
     return [
@@ -150,84 +111,19 @@ export default class MailBody extends Component {
       this.summary,
       this.claimAll,
       this.announcement,
-      this.tabAll,
-      this.tabSystem,
-      this.tabReward,
-      this.tabSocial,
-      this.tabCombat,
-      this.dotAll,
-      this.dotSystem,
-      this.dotReward,
-      this.dotSocial,
-      this.dotCombat,
-      this.dotLabelAll,
-      this.dotLabelSystem,
-      this.dotLabelReward,
-      this.dotLabelSocial,
-      this.dotLabelCombat,
+      this.tabBar,
       this.list,
       this.listContent,
     ].every((field) => !!field);
-  }
-
-  /** 按频道取实体页签 */
-  public tabOf(key: MailChannelKey): TabItem | null {
-    switch (key) {
-      case "all":
-        return this.tabAll;
-      case "system":
-        return this.tabSystem;
-      case "reward":
-        return this.tabReward;
-      case "social":
-        return this.tabSocial;
-      default:
-        return this.tabCombat;
-    }
   }
 
   /**
    * 写未读角标：`text` 为 null / 空串 = 整块隐藏
    *
    * 数字的格式化（`>dotCap` 换成「9+」）归调用方 —— 上限在 `mailDialogLayout.tabs.dotCap`，
-   * 这里只管把字写进 Label。
+   * 这里只管把字交给页签条。
    */
   public setDot(key: MailChannelKey, text: string | null): void {
-    const dot = this.dotOf(key);
-    const label = this.dotLabelOf(key);
-    if (!dot || !label) return;
-    const has = !!text;
-    dot.active = has;
-    if (has) label.string = text;
-  }
-
-  private dotOf(key: MailChannelKey): Node | null {
-    switch (key) {
-      case "all":
-        return this.dotAll;
-      case "system":
-        return this.dotSystem;
-      case "reward":
-        return this.dotReward;
-      case "social":
-        return this.dotSocial;
-      default:
-        return this.dotCombat;
-    }
-  }
-
-  private dotLabelOf(key: MailChannelKey): Label | null {
-    switch (key) {
-      case "all":
-        return this.dotLabelAll;
-      case "system":
-        return this.dotLabelSystem;
-      case "reward":
-        return this.dotLabelReward;
-      case "social":
-        return this.dotLabelSocial;
-      default:
-        return this.dotLabelCombat;
-    }
+    this.tabBar?.setDot(key, text);
   }
 }

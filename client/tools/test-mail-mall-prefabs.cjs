@@ -123,6 +123,7 @@ try {
     y: num(mailTabs, /\n    y: (-?\d+),/, "mail.tabs.y"),
     width: num(mailTabs, /\n    width: (\d+),/, "mail.tabs.width"),
     height: num(mailTabs, /\n    height: (\d+),/, "mail.tabs.height"),
+    fontSize: num(mailTabs, /\n    fontSize: T\.fontSize\.f(\d+),/, "mail.tabs.fontSize"),
     dotRadius: num(mailTabs, /\n    dotRadius: (\d+),/, "mail.tabs.dotRadius"),
     dotCap: num(mailTabs, /\n    dotCap: (\d+),/, "mail.tabs.dotCap"),
   };
@@ -293,58 +294,40 @@ try {
     mailPrefab.sizeOf(mailPrefab.byName("MailDialog"))?.width === MAIL.width && mailPrefab.sizeOf(mailPrefab.byName("MailDialog"))?.height === MAIL.height,
   );
 
-  // 顶部三件：小结（Label，居中）+ 两枚抬头键（TabItem 两态底板 —— 原件是 Graphics 手拼的
-  // 「整块填色 + 居中字」，换 ToneButton 会多出亮带与 1px 边框）
+  // 顶部三件：小结（TextLabel 实例）+ 两枚抬头键
+  // #1681：两枚抬头键从「借 TabItem 的 active 态拼实底」换成 ToneButton 的四色实底档 ——
+  // 金 = 一键领取（主行动），灰 = 公告入口（次要）
   const mailSummary = mailPrefab.byName(mailContract.nodes.summary);
   check("小结是实体 Label", !!mailPrefab.compOf(mailSummary, "cc.Label"));
   check(`小结摆位 = layout.summary（${MAIL_SUMMARY.x},${MAIL_SUMMARY.y}）`, mailSummary?._lpos.x === MAIL_SUMMARY.x && mailSummary?._lpos.y === MAIL_SUMMARY.y);
   check("小结居中（与 createLabel 缺省一致，靠左是靠 240 宽块摆出来的）", mailPrefab.compOf(mailSummary, "cc.Label")?._horizontalAlign === 1);
-  for (const [field, expect] of [["claimAll", MAIL_CLAIM], ["announcement", MAIL_ANNOUNCE]]) {
+  for (const [field, expect, tone] of [["claimAll", MAIL_CLAIM, "solidGold"], ["announcement", MAIL_ANNOUNCE, "solidStone"]]) {
     const node = mailPrefab.byName(mailContract.nodes[field]);
-    check(`${field} 挂 TabItem（两态底板，不是 ToneButton）`, !!mailPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem));
-    check(`${field} 不挂 ToneButton（会带上亮带与边框，与原稿不是同一颗键）`, !mailPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
+    const button = mailPrefab.compOf(node, TYPES.toneButton);
+    check(`${field} 挂 ToneButton（实底档，不再借 TabItem 的 active 态）`, !!button);
+    check(`${field} 档位 = ${tone}（绿/红/黄/灰四实底色之一）`, button?.tone === tone, `${button?.tone}`);
     check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
     const size = mailPrefab.sizeOf(node);
     check(`${field} 尺寸 = layout（${expect.width}×${expect.height}）`, size?.width === expect.width && size?.height === expect.height, `${size?.width}×${size?.height}`);
   }
 
-  // 五枚频道页签：TabItem 载体 + 横排居中（宽 + sp2 步长）
-  const MAIL_TAB_FIELDS = ["tabAll", "tabSystem", "tabReward", "tabSocial", "tabCombat"];
-  const tabPitch = MAIL_TAB.width + SP.sp2;
-  const tabStart = -((MAIL_TAB_FIELDS.length * MAIL_TAB.width + (MAIL_TAB_FIELDS.length - 1) * SP.sp2) / 2) + MAIL_TAB.width / 2;
-  MAIL_TAB_FIELDS.forEach((field, index) => {
-    const nodeName = mailContract.nodes[field];
-    const node = mailPrefab.byName(nodeName);
-    check(`页签 ${nodeName} 挂 TabItem`, !!mailPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem));
-    check(
-      `页签 ${nodeName} 摆位 = 横排居中第 ${index} 枚（${tabStart + index * tabPitch}, ${MAIL_TAB.y}）`,
-      node?._lpos.x === tabStart + index * tabPitch && node?._lpos.y === MAIL_TAB.y,
-      `(${node?._lpos.x},${node?._lpos.y})`,
-    );
-    const size = mailPrefab.sizeOf(node);
-    check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === MAIL_TAB.width && size?.height === MAIL_TAB.height, `${size?.width}×${size?.height}`);
-  });
-
-  // 五枚未读角标：FillCircle 载体（Graphics 现画的圆进 prefab 会消失）+ 偏移贴右上 + 数字 Label
-  MAIL_TAB_FIELDS.forEach((field) => {
-    const key = field.slice(3).toLowerCase();
-    const dotName = mailContract.nodes[`dot${field.slice(3)}`];
-    const labelName = mailContract.nodes[`dotLabel${field.slice(3)}`];
-    const dot = mailPrefab.byName(dotName);
-    check(`角标 ${dotName} 是 FillCircle 载体（不是裸 Graphics）`, !!mailPrefab.compOf(dot, TYPES.fillCircle));
-    check(`角标 ${dotName} 尺寸 = dotRadius*2`, mailPrefab.sizeOf(dot)?.width === MAIL_TAB.dotRadius * 2 && mailPrefab.sizeOf(dot)?.height === MAIL_TAB.dotRadius * 2);
-    check(`角标 ${dotName} 偏移 = layout.tabs.dotOffset`, dot?._lpos.x === mailDotOffset.x && dot?._lpos.y === mailDotOffset.y, `(${dot?._lpos.x},${dot?._lpos.y})`);
-    const tabNode = mailPrefab.byName(mailContract.nodes[field]);
-    check(`角标 ${dotName} 挂在页签 ${tabNode?._name} 下`, dot?._parent?.__id__ === mailPrefab.objs.indexOf(tabNode));
-    const label = mailPrefab.byName(labelName);
-    check(`角标数字 ${labelName} 是 Label`, !!mailPrefab.compOf(label, "cc.Label"));
-    check(`角标数字 ${labelName} 是角标的子节点`, label?._parent?.__id__ === mailPrefab.objs.indexOf(dot));
-    check(`角标 ${dotName} 的 key = ${key}（与 mailChannels 同序）`, dotName === `mail_tab_dot_${key}`, dotName);
-  });
+  // 频道页签条（#1681）：一枚 `TabBar.prefab` 实例装下五枚页签 + 未读红点
+  const tabBarMeta = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab.meta"));
+  const tabBarInfo = mailPrefab.objs.find((o) => o.__type__ === "cc.PrefabInfo" && o.asset?.__uuid__ === tabBarMeta.uuid);
+  check("页签条是 TabBar.prefab 的嵌套实例", !!tabBarInfo);
+  const tabBarStubId = tabBarInfo?.root.__id__;
+  check(`页签条节点名 = ${mailContract.nodes.tabBar}`, mailPrefab.objs[tabBarStubId]?._name === mailContract.nodes.tabBar, `${mailPrefab.objs[tabBarStubId]?._name}`);
+  check("页签条挂在弹窗根节点下", mailPrefab.objs[tabBarStubId]?._parent?.__id__ === mailPrefab.objs.indexOf(mailPrefab.byName("MailDialog")));
+  const tabBarOverrides = tabBarInfo ? mailPrefab.objs[tabBarInfo.instance.__id__].propertyOverrides.map((r) => mailPrefab.objs[r.__id__]) : [];
+  const tabOverride = (path) => tabBarOverrides.find((o) => JSON.stringify(o.propertyPath) === JSON.stringify([path]))?.value;
+  check(`页签条摆位 y = layout.tabs.y（${MAIL_TAB.y}）`, tabOverride("_lpos")?.y === MAIL_TAB.y, `${tabOverride("_lpos")?.y}`);
   check(
-    "角标「9+」上限 = layout.tabs.dotCap",
-    MAIL_TAB.dotCap === 9 && /unread > layout\.tabs\.dotCap \? texts\.dotOverflow/.test(mailSource),
+    `页签条条级几何 = layout.tabs（${MAIL_TAB.width}×${MAIL_TAB.height} / 间距 ${SP.sp2} / 字号 ${MAIL_TAB.fontSize}）`,
+    tabOverride("itemWidth") === MAIL_TAB.width && tabOverride("itemHeight") === MAIL_TAB.height && tabOverride("gap") === SP.sp2 && tabOverride("fontSize") === MAIL_TAB.fontSize,
+    `${tabOverride("itemWidth")}×${tabOverride("itemHeight")} / ${tabOverride("gap")} / ${tabOverride("fontSize")}`,
   );
+  check("页签条不自己画页签（弹窗里已无 TabItem 组件）", !mailPrefab.objs.some((o) => o?.__type__ === TYPES.tabItem));
+  check("角标「9+」上限 = layout.tabs.dotCap", MAIL_TAB.dotCap === 9 && /unread > layout\.tabs\.dotCap \? texts\.dotOverflow/.test(mailSource));
 
   // 邮件列表：视口 + 顶对齐 content（行距 = layout.row.gap）
   const mailList = mailPrefab.byName(mailContract.nodes.list);
@@ -460,15 +443,20 @@ try {
     check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
   }
   check("MailBody: onLoad 拦列表视口穿透", /blockClickThrough\(this\.list\)/.test(mailBodySource));
+  // #1681：角标不再逐个持字段 —— 十枚 `dotXxx` / `dotLabelXxx` 收成页签条一条
   check(
-    "MailBody: 角标默认隐藏，字体单独补一次（否则一亮起来就是系统字体）",
-    /\[this\.dotLabelAll, this\.dotLabelSystem, this\.dotLabelReward, this\.dotLabelSocial, this\.dotLabelCombat\]\.forEach/.test(mailBodySource),
+    "MailBody: 页签条走 TabStrip（节点 + getter，嵌套实例里的组件引用不到）",
+    /property\(\{ type: Node \}\)\s*\n\s*public tabBarNode: Node \| null = null;/.test(mailBodySource) &&
+      /get tabBar\(\): TabStrip \| null/.test(mailBodySource),
   );
   check(
-    "MailBody: 角标走 setDot（数字与显隐，颜色归 prefab）",
-    /public setDot\(key: MailChannelKey, text: string \| null\): void/.test(mailBodySource) && /dot\.active = has/.test(mailBodySource),
+    "MailBody: 角标走 tabBar.setDot（数字与显隐、颜色归 Dot.prefab）",
+    /public setDot\(key: MailChannelKey, text: string \| null\): void/.test(mailBodySource) && /this\.tabBar\?\.setDot\(key, text\)/.test(mailBodySource),
   );
-  check("MailBody: 有 tabOf（按频道取实体页签）", /public tabOf\(key: MailChannelKey\): TabItem \| null/.test(mailBodySource));
+  check(
+    "MailBody: 抬头两键是 ToneButton（不再借 TabItem 两态）",
+    /get claimAll\(\): ToneButton \| null/.test(mailBodySource) && /get announcement\(\): ToneButton \| null/.test(mailBodySource),
+  );
   check("MallBody: 空态提示单独补字体（默认 inactive 进不了遍历）", /if \(this\.emptyTip\) UiHelper\.applyDefaultFont\(this\.emptyTip\)/.test(mallBodySource));
 
   check("邮件窗取 prefab 走 MailBody.getPrefab()", /MailBody\.getPrefab\(\)/.test(mailSource));
@@ -476,14 +464,17 @@ try {
     "邮件窗缺件降级（warn + 退回手拼）",
     /private mountPrefab\(\): boolean/.test(mailSource) && /instantiate\(prefab\)/.test(mailSource) && /console\.warn\(/.test(mailSource) && /if \(!this\.mountPrefab\(\)\)/.test(mailSource),
   );
-  check("邮件窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(channel\.key\)/.test(mailSource) && /item\.onTap\(\(\) => MailStore\.setChannel\(channel\.key\), this\)/.test(mailSource));
-  check("邮件窗两态只切 active（TabItem 自己画）", /private paintTabs\(\)/.test(mailSource) && /this\.tabItems\.get\(channel\.key\)\?\.setActive\(channel\.key === current\)/.test(mailSource));
+  check(
+    "邮件窗页签条走 TabStrip.setup（文案 / 选中 / 回调一次给全）",
+    /bar\.setup\(\{/.test(mailSource) && /keys: mailChannels\.map\(\(channel\) => channel\.key\)/.test(mailSource) && /onSelect: \(key\) => MailStore\.setChannel\(key\)/.test(mailSource),
+  );
+  check("邮件窗两态只切 active（TabItem 自己画）", /private paintTabs\(\)/.test(mailSource) && /this\.tabBar\?\.paint\(MailStore\.get\(\)\.channel\)/.test(mailSource));
   check("邮件窗角标走 view.setDot", /view\.setDot\(channel\.key,/.test(mailSource));
   check(
-    "邮件窗抬头键走 TabItem.onTap + setActive（两态自己画）",
-    /view\.claimAll\?\.onTap\(/.test(mailSource) && /view\.claimAll\?\.setActive\(/.test(mailSource),
+    "邮件窗抬头键走 ToneButton.onTap + setInteractable（禁用的键点了不触发）",
+    /view\.claimAll\?\.onTap\(/.test(mailSource) && /view\.claimAll\?\.setInteractable\(/.test(mailSource),
   );
-  check("邮件窗公告入口恒可用（不碰两态）", /view\.announcement\?\.onTap\(\(\) => this\.options\.onOpenAnnouncement/.test(mailSource) && !/announcement\?\.setActive/.test(mailSource));
+  check("邮件窗公告入口恒可用（不碰可用态）", /view\.announcement\?\.onTap\(\(\) => this\.options\.onOpenAnnouncement/.test(mailSource) && !/announcement\?\.setInteractable/.test(mailSource));
   check("邮件行仍由 createRow 建到 listContent", /private fillList\(content: Node/.test(mailSource) && /content\.addChild\(this\.createRow\(/.test(mailSource));
   check("邮件窗保留旧 renderTabs / createTab（legacy 路径）", /private renderTabs\(body: Node\)/.test(mailSource) && /private createTab\(key: MailChannelKey/.test(mailSource));
 
@@ -528,16 +519,33 @@ try {
     "configs 里还能搜到页脚键 = 页脚没退役干净",
   );
 
-  // 页签从左到右单调递增
-  const mailTabXs = MAIL_TAB_FIELDS.map((f) => mailPrefab.byName(mailContract.nodes[f])._lpos.x);
-  check("反证：五枚页签从左到右单调递增", mailTabXs.every((x, i) => i === 0 || mailTabXs[i - 1] < x), mailTabXs.join(","));
-  check("反证：页签不与小结 / 抬头键同高（不叠字）", mailTabXs.length > 0 && MAIL_TAB.y < MAIL_SUMMARY.y);
+  // 页签条（#1681）：槽位从左到右单调递增，且不压到抬头那一行
+  const tabBarPrefabObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  const slotXs = [0, 1, 2, 3, 4, 5].map((i) => {
+    const stub = tabBarPrefabObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
+    const info = tabBarPrefabObjs[stub._prefab.__id__];
+    const lpos = tabBarPrefabObjs[info.instance.__id__].propertyOverrides
+      .map((r) => tabBarPrefabObjs[r.__id__])
+      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"]));
+    return lpos.value.x;
+  });
+  check("反证：TabBar 六个槽位从左到右单调递增", slotXs.every((x, i) => i === 0 || slotXs[i - 1] < x), slotXs.join(","));
+  check("反证：六个槽位关于 0 对称居中", slotXs[0] === -slotXs[5] && slotXs[1] === -slotXs[4] && slotXs[2] === -slotXs[3], slotXs.join(","));
+  check("反证：页签条不与小结 / 抬头键同高（不叠字）", MAIL_TAB.y < MAIL_SUMMARY.y && MAIL_TAB.y < MAIL_CLAIM.y);
 
-  // 角标载体：不是裸 Graphics
-  const dotNode = mailPrefab.byName(mailContract.nodes.dotAll);
-  const dotTypes = mailPrefab.compsOf(dotNode).map((c) => c.__type__);
-  check("反证：角标节点上有 FillCircle 组件（不是只有 Graphics）", dotTypes.includes(TYPES.fillCircle), dotTypes.join(","));
-  check("反证：角标不是零组件裸节点", dotTypes.length >= 2, dotTypes.join(","));
+  // 角标载体：Dot.prefab 实例（TabItem.prefab 的 TabDot 子件），不是裸 Graphics
+  const tabItemPrefabObjs = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab"));
+  const tabDotStub = tabItemPrefabObjs.find((o) => o.__type__ === "cc.Node" && o._name === "TabDot");
+  const tabDotInfo = tabItemPrefabObjs[tabDotStub._prefab.__id__];
+  const dotPrefabMeta = JSON.parse(read("assets/ui/prefabs/lib/Dot.prefab.meta"));
+  check("反证：TabItem 的红点子件是 Dot.prefab 实例（不是 FillCircle）", tabDotInfo.asset.__uuid__ === dotPrefabMeta.uuid);
+  const tabDotOverrides = tabItemPrefabObjs[tabDotInfo.instance.__id__].propertyOverrides.map((r) => tabItemPrefabObjs[r.__id__]);
+  const tabDotPos = tabDotOverrides.find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"]))?.value;
+  check(`反证：红点偏移 = layout.tabs.dotOffset（${mailDotOffset.x},${mailDotOffset.y}）`, tabDotPos?.x === mailDotOffset.x && tabDotPos?.y === mailDotOffset.y, `${tabDotPos?.x},${tabDotPos?.y}`);
+  check(
+    "反证：红点缺省隐藏（否则每颗页签都挂一个点）",
+    tabDotOverrides.some((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_active"]) && o.value === false),
+  );
 
   // 行 / 页签 / 卡片名不进 prefab
   const mailRuntimeRows = namesOf(mailObjs).filter((n) => /^mail_(title|desc|flag|meta|action|remove)_/.test(n));

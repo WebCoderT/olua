@@ -1,5 +1,5 @@
 import { _decorator, Component, EditBox, instantiate, Label, Node, Prefab, Vec2 } from "cc";
-import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -84,8 +84,18 @@ export default class ReportDialogBody extends Component {
     return this.hintNode?.getComponent(Label) ?? null;
   }
   /** 四个类别按钮（顺序 = `reportCategories`） */
-  @property({ type: [TabItem] })
-  public categories: TabItem[] = [];
+  /**
+   * 类别页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 四颗类别从「一个 `TabItem` 数组」收成一条库 prefab：文案 / 选中态由
+   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
   /** 补充说明的槽位（EditBox 运行时建进去） */
   @property({ type: Node })
   public reasonSlot: Node | null = null;
@@ -110,7 +120,7 @@ export default class ReportDialogBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */
   public isComplete(): boolean {
-    return !!(this.title && this.hint && this.categories.length >= reportCategories.length && this.reasonSlot && this.submitButton && this.cancelButton);
+    return !!(this.title && this.hint && this.tabBar && this.reasonSlot && this.submitButton && this.cancelButton);
   }
 
   /** 装配：文案 / 输入框 / 点击（只跑一次，`mount` 里调） */
@@ -123,9 +133,13 @@ export default class ReportDialogBody extends Component {
       this.reasonSlot.addChild(reason);
       this.reasonBox = reason.getComponent(EditBox);
     }
-    this.categories.forEach((item, index) => {
-      item.setActive(index === this.selected);
-      item.onTap(() => this.selectCategory(index), this);
+    // 类别页签（#1681）：一条 TabBar 实例，文案 / 选中 / 回调一次交全
+    this.tabBar?.setup({
+      keys: reportCategories,
+      texts: layout.texts.categories,
+      active: reportCategories[this.selected],
+      namePrefix: layout.name,
+      onSelect: (key) => this.selectCategory(reportCategories.indexOf(key)),
     });
     if (this.submitButton) {
       this.submitButton.setText(layout.texts.submit);
@@ -141,7 +155,7 @@ export default class ReportDialogBody extends Component {
   private selectCategory(index: number): void {
     if (this.selected === index) return;
     this.selected = index;
-    this.categories.forEach((item, i) => item.setActive(i === index));
+    this.tabBar?.paint(reportCategories[index]);
   }
 
   /** 提交：类别必选（默认已选第一项），说明可空 —— 校验与失败处理都在门面（请求层） */
