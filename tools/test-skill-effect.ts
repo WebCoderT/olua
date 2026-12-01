@@ -199,7 +199,7 @@ ok("存量 effect/status/ 与多页基名也放行（收紧会让老记录怎么
 
 ok("不在 effect/ 下、空、缺文件名、带 .. 一律拒", () => {
   assert.match(String(skillEffectResourceProblem("")), /不能为空/);
-  assert.match(String(skillEffectResourceProblem("skill/icon/1001")), /effect\//);
+  assert.match(String(skillEffectResourceProblem("skill/1001")), /effect\//);
   assert.match(String(skillEffectResourceProblem("effect/")), /缺少文件名/);
   assert.match(String(skillEffectResourceProblem("effect/../configs")), /\.\./);
   assert.match(String(skillEffectResourceProblem("effect//abs")), /\.\.|开头/);

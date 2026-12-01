@@ -335,7 +335,7 @@ async function api(method, url, options = {}) {
     const badResource = await api("POST", "admin/skill-effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { name: "坏资源", resource: "skill/icon/1001", category: "attack" },
+      body: { name: "坏资源", resource: "skill/1001", category: "attack" },
     });
     check(badResource.status === 400, "资源不在 effect/ 下 → 400（服务端放宽到 effect/ 但不放开整个 resources）", `${badResource.status}`);
 

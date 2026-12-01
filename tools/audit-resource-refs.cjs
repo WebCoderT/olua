@@ -34,6 +34,9 @@
  *      字段（titles.animation、fashions 的 icon/in_res/out_res、monster_presentation.out）
  *      必须同样命中磁盘——客户端 configs 被上面三层守住，这一层守库 / 管理端口径，
  *      资源换版时管理端数据不会悄悄断链。
+ *   5. 管理端选择器目录：`admin/src` 里 `rootDir="<资源目录>"` 的每个字面量都必须在磁盘上
+ *      存在（#1702 起）。素材按域重组时这里最先空掉——客户端字面量有第 1 层守，管理端
+ *      没有任何编译期约束，坏掉的表现是「选择器一打开就是空的」，同样是静默失败。
  *
  * 不查什么：resources 里存在但代码没引用的素材（噪音大，增删素材不等于要改代码）；
  * DB 运行时数据（fashions 等表的存量行是 seed 的镜像 + 运营手改，快照一致则 seed 一致）。
@@ -106,9 +109,12 @@ function looksLikeResourcePath(value) {
 /**
  * 剥掉 TS 注释（// 与 /* *\/），只留代码与字符串字面量
  *
- * 不剥的话注释里的示例路径（types/status.ts 曾写过「如 "skill/2009"」）会被当成真实引用误报。
+ * 不剥的话注释里的示例路径（types/status.ts 写过「如 "skill/1001"」）会被当成真实引用误报。
  * 状态机逐字符走：字符串字面量（' " `，含转义）原样保留——资源路径里不会出现 // 或 /*，
  * 反过来注释里出现引号（中文引号除外）也被字符串态吃掉，两不误伤。
+ *
+ * **换行照留**：块注释里的内容丢掉、`\n` 保留，报告里的「文件:行号」才对得上源码
+ * （否则前面有一段块注释，行号就会往前漂几十行）。
  */
 function stripComments(source) {
   let out = "";
@@ -124,7 +130,11 @@ function stripComments(source) {
       continue;
     }
     if (state === "line") { if (ch === "\n") { state = "code"; out += ch; } continue; }
-    if (state === "block") { if (ch === "*" && next === "/") { state = "code"; i++; } continue; }
+    if (state === "block") {
+      if (ch === "\n") out += ch; // 行号要对得上源码
+      if (ch === "*" && next === "/") { state = "code"; i++; }
+      continue;
+    }
     // 字符串态：转义原样吞两字符；回到 code
     if (ch === "\\") { out += ch + (next ?? ""); i++; continue; }
     if (ch === state) state = "code";
@@ -426,10 +436,56 @@ if (snapshotRows && appearanceKeys === 0) failures.push("装备外观：库里�
 
 //#endregion
 
+//#region 5. 管理端选择器目录（`rootDir`）
+
+/**
+ * `admin/src` 里 `rootDir="<资源目录>"` 的每个字面量都必须指向磁盘上存在的目录
+ *
+ * 素材按域重组时（`skill/icon/` → `skill/`，#1702）这里最先空掉：客户端字面量有第 1 层守，
+ * 管理端没有任何编译期约束，坏掉的表现是「选择器一打开就是这个目录下没有图片」——
+ * 和客户端断链同一类静默失败，所以并进这份审计。
+ *
+ * 只扫 `rootDir`，不扫 `placeholder`：占位符是给人看的示例（`item/2010210` 这类），
+ * 素材没放齐时不该让它把审计刷红。
+ */
+const ADMIN_SRC = path.join(ROOT, "admin", "src");
+const adminRootDirs = new Map(); // 值 → [文件:行]
+
+function collectAdminRootDirs(relative) {
+  const source = stripComments(fs.readFileSync(path.join(ROOT, relative), "utf8"));
+  for (const match of [...source.matchAll(/rootDir="([^"]*)"/g)]) {
+    const value = match[1].replace(/\/+$/, "");
+    if (!value || value.includes("${")) continue;
+    const line = source.slice(0, match.index).split("\n").length;
+    if (!adminRootDirs.has(value)) adminRootDirs.set(value, []);
+    adminRootDirs.get(value).push(`${relative}:${line}`);
+  }
+}
+
+(function walkAdmin(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkAdmin(full);
+    else if (/\.tsx?$/.test(entry.name)) collectAdminRootDirs(path.relative(ROOT, full));
+  }
+})(ADMIN_SRC);
+
+for (const [value, sources] of adminRootDirs) {
+  if (dirExists(value)) {
+    passed += 1;
+    continue;
+  }
+  failures.push(
+    `管理端选择器目录不存在：rootDir="${value}"（${sources.slice(0, 3).join(", ")}${sources.length > 3 ? " 等" : ""}）—— 打开就是「这个目录下没有图片」`,
+  );
+}
+
+//#endregion
+
 //#region 汇总
 
 console.log(
-  `扫描 ${SCAN_DIRS.length} 个源码目录：静态引用 ${refs.size} · 称号 ${titleAtlas.length} · 光柱 ${lightSerials.length} · 边框/背景图集 ${appearanceAtlasPairs} · 装备外观 key ${appearanceKeys}，加磁盘结构核对共 ${passed} 处命中`,
+  `扫描 ${SCAN_DIRS.length} 个源码目录：静态引用 ${refs.size} · 称号 ${titleAtlas.length} · 光柱 ${lightSerials.length} · 边框/背景图集 ${appearanceAtlasPairs} · 装备外观 key ${appearanceKeys} · 管理端 rootDir ${adminRootDirs.size}，加磁盘结构核对共 ${passed} 处命中`,
 );
 
 if (failures.length === 0) {
