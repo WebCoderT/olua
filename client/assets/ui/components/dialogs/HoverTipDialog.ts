@@ -11,9 +11,13 @@ export type { HoverTipData } from "./HoverTipBody";
 /**
  * 悬停详情弹窗（自身即弹窗节点，随鼠标悬停动态创建/销毁，见 ui/core/HoverTipManager）
  * 展示：标题（可带图标）+ 信息行 + 动态行（每帧刷新）+ 描述
- * 容器为纵向 Layout 自适应高度（首帧用估算高度摆放，下一帧内容撑开后视觉差在一行以内）
+ * 容器为纵向 Layout 自适应高度（首帧按估算高度摆，撑开后的真实高度由 SIZE_CHANGED 复摆一次）
  * 位置摆放在锚点图标旁（优先上方、放不下摆下方、水平夹在屏幕内），见 configs/hudLayout 的 hoverTipLayout
  * 标记了点击穿透：悬停期间不遮挡世界点击
+ *
+ * **锚点恒为 0.5/0.5**（prefab 作者值，也是底板 `VectorPlate` 的绘制口径）：要「往上长 / 往下长」
+ * 只能改位置里的 ±高度/2，动锚点会让纵向 Layout 的排版框跟着挪、底板却仍按中心画 → 文字偏半个面板高
+ * （#1746）。同理见 dialog-builder 的 `placeGoodDetailDialog`。
  *
  * #1582 起内容层来自 `ui/prefabs/dialogs/HoverTipDialog.prefab`（`HoverTipBody` 组件）：
  * 本类退化成**门面** —— 持有一个节点 + 摆位与刷新，两种来源（prefab / 代码手拼）对外完全一样。
@@ -25,8 +29,10 @@ export default class HoverTipDialog {
   public readonly node: Node;
   /** 动态行标签（`data.dynamicRow` 存在时才有） */
   private dynamicLabel: Label | null = null;
-  /** 内容高度估算值（Layout 自适应要到下一帧，摆放位置先用它） */
+  /** 内容高度估算值（Layout 自适应要到下一帧，首帧摆放先用它） */
   private readonly estimatedHeight: number;
+  /** 锚点图标的几何（屏幕中心系；内容撑开后按同一份几何复摆） */
+  private anchorGeometry: { centerX: number; centerY: number; halfHeight: number } | null = null;
 
   constructor(data: HoverTipData) {
     // 挂载失败（prefab 未注入 / 引用不全）时 Body 会打一条警告并返回 null，这里退回手拼
@@ -64,9 +70,37 @@ export default class HoverTipDialog {
     // UI 层与相机对齐且无缩放（见 MapPreviewDialog）：锚点世界坐标减 UI 层世界坐标即屏幕中心系坐标
     const layerPosition = LayerManager.UILayer.getWorldPosition();
     const anchorWorld = anchor.getWorldPosition();
-    const centerX = anchorWorld.x - layerPosition.x;
-    const centerY = anchorWorld.y - layerPosition.y;
-    const anchorHalfHeight = (anchor.getComponent(UITransform)?.contentSize.height ?? 0) / 2;
+    this.anchorGeometry = {
+      centerX: anchorWorld.x - layerPosition.x,
+      centerY: anchorWorld.y - layerPosition.y,
+      // 半高：弹窗要避开整块图标，而不是只避开它中心那一个点
+      halfHeight: (anchor.getComponent(UITransform)?.contentSize.height ?? 0) / 2,
+    };
+    // 首帧只能按估算高度摆：描述那行是 RESIZE_HEIGHT，要等渲染数据算完（下一帧）才定下真实高度
+    this.applyPlacement(this.estimatedHeight);
+    // 撑开后按真实高度复摆一次（可能来两三帧，内容稳定后不再触发）
+    this.node.on(Node.EventType.SIZE_CHANGED, this.reflow, this);
+  }
+
+  /** Layout 撑开后的复摆：用真实高度重算贴边位置（高度还没量出来就不动） */
+  private reflow() {
+    if (!isValid(this.node)) return;
+    const height = this.node.getComponent(UITransform)?.contentSize.height ?? 0;
+    if (height > 0) this.applyPlacement(height);
+  }
+
+  /**
+   * 按「图标几何 + 弹窗高度」摆放（锚点恒为 0.5/0.5）
+   *
+   * **不许动锚点**（#1746）：底板 `VectorPlate` 永远以节点原点为中心画（`left = -w/2`、
+   * `bottom = -h/2`），而纵向 Layout 的排版框是按锚点算的 —— 锚点 Y 改成 1，排版框变成
+   * `[-h, 0]`、底板仍是 `[-h/2, h/2]`，文字就整体偏了半个面板高。要「往上长 / 往下长」
+   * 就补 `± 高度/2` 到位置里（与物品详情的 `placeGoodDetailDialog` 同一套口径）。
+   */
+  private applyPlacement(height: number) {
+    const geometry = this.anchorGeometry;
+    if (!geometry) return;
+    const { centerX, centerY, halfHeight: anchorHalfHeight } = geometry;
     const width = hoverTipLayout.size.width;
     const { anchorGap, screenMargin } = hoverTipLayout;
     const halfWidth = designResolution.width / 2;
@@ -74,20 +108,15 @@ export default class HoverTipDialog {
     // 图标上方/下方的空闲高度（屏幕中心系：上为正）
     const topFree = halfHeight - (centerY + anchorHalfHeight) - anchorGap;
     const bottomFree = centerY - anchorHalfHeight - anchorGap;
-    let anchorY: number;
     let y: number;
-    if (topFree >= this.estimatedHeight) {
-      anchorY = 0;
-      y = centerY + anchorHalfHeight + anchorGap;
-    } else if (bottomFree >= this.estimatedHeight) {
-      anchorY = 1;
-      y = centerY - anchorHalfHeight - anchorGap;
+    if (topFree >= height) {
+      y = centerY + anchorHalfHeight + anchorGap + height / 2; // 面板底边贴图标上沿
+    } else if (bottomFree >= height) {
+      y = centerY - anchorHalfHeight - anchorGap - height / 2; // 面板顶边贴图标下沿
     } else {
-      anchorY = 1;
-      y = halfHeight - screenMargin;
+      y = halfHeight - screenMargin - height / 2; // 上下都放不下：贴屏幕上沿（先保证顶部能看见）
     }
     const x = Math.min(Math.max(centerX, -halfWidth + screenMargin + width / 2), halfWidth - screenMargin - width / 2);
-    this.node.getComponent(UITransform)!.setAnchorPoint(0.5, anchorY);
     this.node.setPosition(x, y, 0);
   }
 
