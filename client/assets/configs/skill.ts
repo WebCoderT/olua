@@ -48,7 +48,7 @@ export function skillHandlerOf(id: SkillId): ((context: SkillContext) => void) |
 /**
  * 按 id 查技能数值（含怪物技能）
  *
- * 演出侧用（`MonsterManager` 收到 casts 帧后按 action / effect / castLockMs 播给怪物看），
+ * 演出侧用（`MonsterManager` 收到 casts 帧后按 action / effect 播给怪物看），
  * 与 `skills` Map 的区别是：不要求有本地释放实现。
  */
 export function findSkillConfig(id: string): SkillData | undefined {

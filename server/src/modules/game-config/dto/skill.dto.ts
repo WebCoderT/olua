@@ -156,9 +156,6 @@ export class SkillDto {
   @ApiProperty({ description: "释放成功后给自身挂的状态 id（空串 = 不挂）" })
   statusId: string;
 
-  @ApiProperty({ description: "释放动作锁时长（毫秒；0 = 跟动画时长走）" })
-  castLockMs: number;
-
   @ApiProperty({ description: "是否要求有合法目标（自身 / 状态型技能可关）" })
   @IsBoolean()
   requireTarget: boolean;
@@ -249,7 +246,6 @@ export class SkillDto {
     dto.description = row.description;
     dto.damageCoefficients = parseDamageCoefficients(row.damage_coefficients);
     dto.statusId = row.status_id;
-    dto.castLockMs = row.cast_lock_ms;
     dto.requireTarget = row.require_target === 1;
     dto.canAuto = row.can_auto === 1;
     dto.occupation = row.occupation;
@@ -422,13 +418,6 @@ export class UpdateSkillDto {
   @IsOptional()
   @IsString({ message: "statusId 必须是字符串" })
   statusId?: string;
-
-  @ApiPropertyOptional({ description: "动作锁时长（毫秒；0 = 跟动画时长走）", minimum: 0, maximum: 10000 })
-  @IsOptional()
-  @IsInt({ message: "castLockMs 必须是整数" })
-  @Min(0, { message: "castLockMs 不能小于 0" })
-  @Max(10000, { message: "castLockMs 不能大于 10000 毫秒" })
-  castLockMs?: number;
 
   @ApiPropertyOptional({ description: "是否要求有合法目标" })
   @IsOptional()

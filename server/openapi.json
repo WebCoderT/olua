@@ -7786,7 +7786,7 @@
     },
     "/admin/skills/{id}": {
       "patch": {
-        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `damageCoefficients`：**整份替换**（下标 = 技能等级 - 1）；状态型技能可为空数组，主动技能至少一条。\n- `statusId`：释放成功后给自己挂的状态；**状态型技能（category=2）必填**，其它分类填了也生效（回蓝 / 回血类同理）。\n- `castLockMs`：释放动作锁时长，0 = 跟动画时长走；调大 = 出手后硬直更久（本次施法期间锁移动由动作锁统一保证）。\n- `requireTarget`：关掉后自身 / 状态型技能不再要求选中目标。\n- `owner` 与 `id` **不可改**（行身份）；`id` 不存在 → 404（`50029`）；`statusId` 不存在 → 404（`50030`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `damageCoefficients`：**整份替换**（下标 = 技能等级 - 1）；状态型技能可为空数组，主动技能至少一条。\n- `statusId`：释放成功后给自己挂的状态；**状态型技能（category=2）必填**，其它分类填了也生效（回蓝 / 回血类同理）。\n- `castLockMs` **已下线**（#1749）：动作锁一律跟随动画，传了也不认（字段不在白名单里）。\n- `requireTarget`：关掉后自身 / 状态型技能不再要求选中目标。\n- `owner` 与 `id` **不可改**（行身份）；`id` 不存在 → 404（`50029`）；`statusId` 不存在 → 404（`50030`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkill.update",
         "parameters": [
           {
@@ -27840,10 +27840,6 @@
             "type": "string",
             "description": "释放成功后给自身挂的状态 id（空串 = 不挂）"
           },
-          "castLockMs": {
-            "type": "number",
-            "description": "释放动作锁时长（毫秒；0 = 跟动画时长走）"
-          },
           "requireTarget": {
             "type": "boolean",
             "description": "是否要求有合法目标（自身 / 状态型技能可关）"
@@ -27918,7 +27914,6 @@
           "description",
           "damageCoefficients",
           "statusId",
-          "castLockMs",
           "requireTarget",
           "canAuto",
           "occupation",
@@ -28067,12 +28062,6 @@
           "statusId": {
             "type": "string",
             "description": "释放后挂载的状态 id（空串 = 不挂；状态型技能必填）"
-          },
-          "castLockMs": {
-            "type": "number",
-            "description": "动作锁时长（毫秒；0 = 跟动画时长走）",
-            "minimum": 0,
-            "maximum": 10000
           },
           "requireTarget": {
             "type": "boolean",
@@ -28238,12 +28227,6 @@
           "statusId": {
             "type": "string",
             "description": "释放后挂载的状态 id（空串 = 不挂；状态型技能必填）"
-          },
-          "castLockMs": {
-            "type": "number",
-            "description": "动作锁时长（毫秒；0 = 跟动画时长走）",
-            "minimum": 0,
-            "maximum": 10000
           },
           "requireTarget": {
             "type": "boolean",
@@ -34975,7 +34958,7 @@
           },
           "attackActionTime": {
             "type": "number",
-            "description": "施法硬直兜底（毫秒）：技能没配 cast_lock_ms 时用它",
+            "description": "施法硬直（毫秒）：所有技能的动作锁都跟随动画，服务端统一用它算出手后的硬直（#1749）",
             "example": 400
           },
           "pushDuration": {

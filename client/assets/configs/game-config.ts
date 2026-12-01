@@ -1575,7 +1575,6 @@ export interface SkillSeedLike {
   damageCoefficients: Array<{ baseType: string; baseTypeRate: number }>;
   /** 挂载的状态 id（空串 = 不挂） */
   statusId: string;
-  castLockMs: number;
   requireTarget: boolean;
   canAuto: boolean;
   /** 职业归属（"1" 战士 / "2" 法师 / "3" 道士 / "4" 全职业） */
@@ -1760,7 +1759,6 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 客户端也不回落它）；没配 = 这次施法只播动作
     effect: toSkillEffect(row.effect),
     statusId: row.statusId || undefined,
-    castLockMs: Number(row.castLockMs) || 0,
     // 缺省 true：绝大多数技能都要有目标才能放；自身 / 状态型技能在表里显式写 false
     requireTarget: row.requireTarget !== false,
     // 释放行为（#1166）：客户端按它分发释放实现。旧快照没有这列时按 attack 兜底
