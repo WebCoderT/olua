@@ -66,6 +66,21 @@ function interfaceBody(source: string, name: string): string {
   return source.slice(start, end);
 }
 
+/**
+ * 切一个**顶格 function**的声明体（到下一个顶格 `function ` 为止）
+ *
+ * `methodBody` 认的是 `\n  }` 收尾（类内方法），顶格的函数组件收尾是 `}` 顶格，
+ * 用它切会切在第一个 2 空格缩进的块上 —— 对带解构参数的组件（`function X({ a, b }: {...})`）
+ * 尤其容易切碎，切出来的片段少一半还照样能跑出一条「看起来通过」的假断言。
+ */
+function topLevelFunction(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `找不到 ${marker}`);
+  const rest = source.slice(start + marker.length);
+  const next = rest.search(/\n(?:export )?function /);
+  return next < 0 ? rest : rest.slice(0, next);
+}
+
 //#region 一、状态技能：系数表隐藏 + 保存时清空
 
 const skillsPage = read("admin/src/pages/SkillsPage.tsx");
@@ -312,9 +327,12 @@ for (const [token, label] of [
 ] as const) {
   check(lockBlock.includes(token), `基础攻击：${label}（缺了就是「管理端看不出、库里却不同」）`);
 }
-// 动作伴随特效放开（#1755）：普攻也能带特效 —— 压平块里不许再把它清 0，
-// 两处字段都不许按基础攻击 / locked 禁用，新建提交也不许再按标记强制 0
-check(!lockBlock.includes('effectId: "0"'), "压平块里不再把动作伴随特效清 0（#1755 已放开）");
+// 两条特效都不再被压平或清空（#1755 动作伴随 / #1752 目标伴随）：普攻也是主动技，
+// 配不配特效是表现选择。这里反向钉住 —— 别把「不配特效」当成归一项抄回来
+check(
+  !/effectId: "0"/.test(lockBlock) && !/targetEffectId: "0"/.test(lockBlock),
+  "基础攻击不再强制清空两条特效（勾一次标记不该丢掉已配的特效）",
+);
 // 按标签切（不能用 `[^>]*`：`onChange={(value) => …}` 里的 `>` 会让正则提前收尾，
 // 那样「把 disabled 加回去」也照样判绿 —— 守点自己假绿比漏守点更糟）
 const effectFieldTags: string[] = [];
@@ -327,8 +345,10 @@ for (let from = 0; ; ) {
 }
 check(effectFieldTags.length >= 2, "编辑 / 新建两处技能特效字段都找得到", String(effectFieldTags.length));
 check(
-  effectFieldTags.every((tag) => !tag.includes("disabled")),
-  "动作伴随特效字段不再接受 disabled（#1755：基础攻击也能配）",
+  // 判据是 ` disabled={`（属性名边界）：`targetDisabled` 是 #1752 的合法属性，
+  // 用 includes("disabled") 会把「目标那栏置灰」误判成「整块又锁上了」
+  effectFieldTags.every((tag) => !/\sdisabled=\{/.test(tag)),
+  "动作伴随那栏不再接受 disabled（#1755：基础攻击也能配）",
 );
 check(
   !/effectId: form\.isBasicAttack \? 0 :/.test(createSubmitBody),
@@ -394,6 +414,49 @@ for (const [token, label] of [
 ] as const) {
   check(skillsPage.includes(token), `技能表格有「${label}」列`);
 }
+
+//#endregion
+
+//#region 七、目标伴随特效：第二条槽位（#1752）
+
+// 这一段的判据都是「配了会不会静默失效」：特效配错不报错、只是不播，只能靠静态钉住。
+// 两栏的字段名必须一路对上（表单 → 提交 → DTO → 客户端 SkillConfig），少一环就是静默丢弃。
+const targetEffectField = topLevelFunction(skillsPage, "function SkillEffectField(");
+check(!!targetEffectField, "SkillEffectField 仍在（两栏共用同一个组件）");
+check(
+  (targetEffectField.match(/<Select\b/g) || []).length === 2,
+  "两条下拉：动作伴随 + 目标伴随（不是把旧槽位删了了事）",
+);
+check(
+  /targetValue: string/.test(targetEffectField) && /onTargetChange/.test(targetEffectField),
+  "目标那栏有独立的值与 setter（两栏互不影响，可以只配一条）",
+);
+check(
+  /disabled=\{targetDisabled\}/.test(targetEffectField),
+  "目标那栏的禁用以 targetDisabled 为准（自身 / 怪物两类；基础攻击已不再整块锁，#1755）",
+);
+
+// 提交口径：禁用不等于不提交 —— 禁用的控件里残留的旧值照样会发出去，所以必须压 0
+const editSubmit = methodBody(skillsPage, "const submit = async");
+check(
+  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? 0 :/.test(editSubmit),
+  "编辑提交：自身 / 怪物技能一律压 0（禁用不禁提交 = 残留旧值照样发）",
+);
+check(
+  /targetEffectId: selfTargeted \|\| form\.owner !== "role" \? 0 : Number\(form\.targetEffectId\)/.test(skillsPage),
+  "新建提交：同一判据压 0（基础攻击不在其中 —— #1755 起两条特效都可配）",
+);
+check(
+  (skillsPage.match(/targetDisabled=\{selfTargeted \|\| form\.owner !== "role"\}/g) || []).length === 2,
+  "两处调用都把「怪物技能」算进禁用条件（服务端 400 不该等到保存才发现）",
+);
+
+// 归属 / 目标类型变了要能看见即时反馈，否则运营改完目标类型还以为目标那栏配着
+check(
+  /const selfTargeted = form\.targetType === "3" \|\| isStatusSkill;/.test(skillsPage) &&
+    /const selfTargeted = form\.targetType === "3" \|\| stateful;/.test(skillsPage),
+  "编辑与新建都按「目标类型 3 或状态技能」派生禁用条件（两处口径一致）",
+);
 
 //#endregion
 

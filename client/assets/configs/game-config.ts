@@ -1598,6 +1598,11 @@ export interface SkillSeedLike {
   isBasicAttack?: boolean;
   /** 动作伴随特效（#1742）：服务端把 id 展开成完整记录；旧快照没有这个键（状态特效走 statuses.effect，#1670） */
   effect?: SkillEffectSeedLike | null;
+  /**
+   * 目标伴随特效（#1752）：单体贴被打的那只怪、区域 / 群体贴落点。
+   * 旧快照没有这个键 —— 按「不播」处理，行为与改动前一致
+   */
+  targetEffect?: SkillEffectSeedLike | null;
 }
 
 /** 技能数值表（内容全部来自服务端；加载期为空） */
@@ -1761,6 +1766,9 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     behavior: (row.behavior || "attack") as SkillBehavior,
     // 基础攻击技能（#1743）：旧快照没有这个键 → false（= 改动前「1000 硬编码为普攻」的行为）
     isBasicAttack: row.isBasicAttack === true,
+    // 目标伴随特效（#1752）：与上面 effect 同一套展开。两条互不影响 ——
+    // 没配这条就只播动作那条；旧快照没有这个键 → 不播
+    targetEffect: toSkillEffect(row.targetEffect),
   };
 }
 

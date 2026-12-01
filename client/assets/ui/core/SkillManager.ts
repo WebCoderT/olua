@@ -1,6 +1,6 @@
 import { isValid } from "cc";
 import { basicAttackSkillOf, mpCostOf, skills } from "../../configs/skill";
-import { SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
+import { SkillContext, SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { canAttackTarget } from "../utils/battle/BattleMath";
 import MpHelper from "../utils/battle/MpHelper";
@@ -133,11 +133,18 @@ export default class SkillManager {
     // 服务端施法闸（#813 spendCastMp）扣，权威值经 roleUpdate 帧回传刷蓝条。
     // 上面的 hasEnough 只是快捷预判（省一次注定失败的出手），判准以服务端为准。
     GameUiHelper.showSkillTip(context.caster, config.label);
-    config.onClick({ ...context, target, config, level });
+    // 传给实现的必须是**同一个对象**：`skillAttack` 的区域 / 群体分支会把落点写回
+    // `groundPoint`（#1752），下面播目标伴随特效要读它 —— 浅拷贝后丢掉就等于落点白算了，
+    // 特效会退回到「没有位置、不播」
+    const castContext: SkillContext = { ...context, target, config, level };
+    config.onClick(castContext);
     // 动作伴随特效（#1742）：**在技能实现之后**播 —— 实现里 `playSkillAttack` 已经把朝向
     // 定下来了（攻击面向目标 / 突进面向鼠标），8 方向偏移按「此刻面向哪」取；
     // 先播就只能拿到上一拍的朝向。特效永远贴施法者，突进也不再单播落点特效。
     EffectManager.play(config, context.caster, context.role, context.caster.facing);
+    // 目标伴随特效（#1752）：单体贴目标怪、区域 / 群体贴 `castContext.groundPoint`。
+    // 放在动作特效之后：两条互不影响，但先贴自己再贴目标，目标那一条压在上面才看得见
+    EffectManager.playTarget(config, castContext);
     return true;
   }
 

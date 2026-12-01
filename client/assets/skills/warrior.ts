@@ -1,6 +1,6 @@
 import { isValid, Vec2, Vec3 } from "cc";
 import { autoBattle } from "../configs/autoBattle";
-import { SkillContext } from "../types/skill";
+import { SkillConfig, SkillContext, SkillTargetType } from "../types/skill";
 import { OECCUPATION } from "../types/role";
 import AutoBattle from "../ui/core/AutoBattle";
 import CursorManager from "../ui/core/CursorManager";
@@ -20,9 +20,23 @@ import { HAS_MOUSE } from "../ui/utils/input/Pointer";
  * 文件名保留 warrior.ts（历史起点；换名要连 Cocos 的 .meta 一起动，收益不值得）。
  */
 
-/** 单体攻击（behavior = "attack"）：对目标造成一次伤害（伤害与配置的收益基数相关） */
+/**
+ * 攻击（behavior = "attack"）：按目标类型分两条路
+ * - 单体（targetType = 1）：对选中的那只怪出手，`SkillManager` 已经补好 target；
+ * - 区域 / 群体（0 / 2）：朝落点出手，见 `skillArea`（#1752）。
+ *
+ * 两条路都只是「演 + 上报」，伤害全在服务端算。
+ */
 export function skillAttack(context: SkillContext) {
   const { config, caster, target, monsters } = context;
+  // 区域 / 群体（#1752）：目标是「一块地」不是一只怪，走落点分支。
+  // 判据必须与 `SkillManager.tryCast` 找不找目标的判据同源（都看 targetType）——
+  // 那边只在 SINGLE 才补 target，这边却按 `!target return` 的话，AOE 会整条空转：
+  // 不播动作、不出手、什么都不发生（#1752 之前就是这个状态）
+  if (config.targetType === SkillTargetType.PLACE || config.targetType === SkillTargetType.MUTIPLE) {
+    skillArea(context);
+    return;
+  }
   if (!target) return;
   // 普攻音效（#683）：只有**战士的普通攻击**响这一声。
   // 判据不能只看函数：#1166 起所有单体攻击共用本实现（配置里换的是动作与数值）。
@@ -44,6 +58,63 @@ export function skillAttack(context: SkillContext) {
   // 通道不在线时场上根本没有怪可打，所以「关掉开关回到纯客户端」那条路不是降级，是空转；
   // 留着它只会让人以为客户端还能自己打怪。真断线时出手会走 sendCast 的失败提示。
   CombatChannel.sendCast(config.id, monster.instanceId, monster.id);
+}
+
+/**
+ * 区域 / 群体释放（#1752）：朝落点播动作 + 上报落点，伤害由服务端按半径结算
+ *
+ * 落点 = 鼠标悬停位置夹到 `config.distance` 内（与 `skillDash` 同一套换算，服务端
+ * `areaSpotOf` 用的也是这份数学）。**夹取的原点不同**：客户端用本地位置（移动本来就是
+ * 客户端演算 + 4Hz 上报，见架构不变量里那条例外），服务端用最后一次上报的位置。所以
+ * - 落点在半径内（绝大多数情况）：两端都原样采用同一个坐标，**完全重合**；
+ * - 落点被夹到半径上：各自沿同一条方向截到自己那侧的半径处，可能差几像素。
+ *
+ * 伤害圈以服务端那个点为准；特效只要「演在圈里」就够 —— 为几像素改协议（回执带落点）
+ * 不值。没有悬停点（触屏 / 开局没动过鼠标）或 `distance` 配 0 时退回以施法者为中心：
+ * 客户端送的落点就是脚下，服务端距离为 0 会原样采用，位置照样重合。
+ *
+ * 落点写回 `context.groundPoint`：目标伴随特效就从这里取位置，与上报出去的
+ * `cast.x/y` 是**同一份**，特效不会演到伤害圈外面去。
+ */
+function skillArea(context: SkillContext) {
+  const { config, caster } = context;
+  if (!isValid(caster)) return;
+  const origin = caster.getWorldPosition();
+  const point = areaPointOf(config, origin);
+  // 先转向落点再播动作：动作与特效同一拍，玩家看到的是「朝那儿放」
+  const facing =
+    point.x === origin.x && point.y === origin.y
+      ? caster.facing
+      : getDirectionByVector(new Vec2(point.x - origin.x, point.y - origin.y));
+  caster.playSkillAttack(config.action, facing);
+  context.groundPoint = point;
+  // 落点一并上报：服务端会按施法距离再夹一次（与上面 travel 的截断同一口径）
+  CombatChannel.sendCast(config.id, "", "", { x: point.x, y: point.y });
+}
+
+/**
+ * AOE 落点（#1752）
+ *
+ * `skills.distance` 在区域 / 群体技能上同时是「半径」和「可达距离」（服务端
+ * `areaSpotOf` 的 `radius` 就是它），所以夹取上限也只用它。配 0 的语义是「不限距离」，
+ * 对一块地不成立 —— 两端都退回以施法者为中心（服务端按默认半径兜底，客户端特效
+ * 演在脚下），位置照样重合。
+ */
+function areaPointOf(config: SkillConfig, origin: Vec3): Vec3 {
+  const standing = new Vec3(origin.x, origin.y, 0);
+  const limit = config.distance;
+  if (!(limit > 0) || !HAS_MOUSE) return standing;
+  const screenPoint = CursorManager.getMouseScreenPoint();
+  const camera = LayerManager.camera;
+  if (!screenPoint || !camera) return standing;
+  const pointerWorld = camera.screenToWorld(new Vec3(screenPoint.x, screenPoint.y, 0), new Vec3());
+  const dx = pointerWorld.x - origin.x;
+  const dy = pointerWorld.y - origin.y;
+  const distance = Math.hypot(dx, dy);
+  // 鼠标踩在角色身上：没有方向可讲，落点就是脚下
+  if (distance <= 0.001) return standing;
+  const travel = Math.min(distance, limit);
+  return new Vec3(origin.x + (dx / distance) * travel, origin.y + (dy / distance) * travel, 0);
 }
 
 /**
@@ -105,6 +176,11 @@ export function skillDash(context: SkillContext) {
   caster.playSkillAttack(config.action, dashDirection);
   // 突进不再单播落点特效（#1742）：技能只有一个「动作伴随特效」，由 SkillManager
   // 在释放流程末尾贴着施法者播
+  //
+  // 落点也交给「目标伴随特效」（#1752）：突进同样没有怪可贴，但它有一块地 ——
+  // 不写这一行，运营给突进配的那条目标特效就是**配了不播**（最坏的一种）。
+  // 必须在 setWorldPositionByTransfer 之后取：传进去的是同一个 Vec3，别让特效跟着人走
+  context.groundPoint = new Vec3(landing.x, landing.y, 0);
   // 落点一并上报：服务端会按施法距离再夹一次（与上面 travel 的截断同一口径），
   // 所以两端算出的是同一个点；改包报一个远处落点也打不到射程外
   CombatChannel.sendCast(config.id, "", "", { x: landing.x, y: landing.y });
