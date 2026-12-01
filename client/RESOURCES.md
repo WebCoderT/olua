@@ -34,7 +34,7 @@
 | `monster/` | **0** | `icon/` 头像 + `out/` 地图上的八方向动作。**当前本地为空目录，且库表 `monster_presentation` 0 行** | 库表 `monster_presentation.{icon,out}` |
 | `npc/` | 1.9M / 18 | NPC 外观图集（`2108.plist` 平铺） | 库表 `npcs.src`（14 行；其中 5 行指向 `npc/00040`，本地缺这份素材） |
 | `role/` | 1.9M / 44 | 主角本体：`boy/` / `girl/` 各 11 个动作目录 | `configs/role`、`configs/animation` |
-| `skill/` | 886K / 33 | `icon/` 技能图标（33 个文件，编号 = 技能 id） | 库表 `skills.icon`（15 行，只用到其中 12 个文件） |
+| `skill/` | 886K / 33 | 技能图标（33 个文件平铺，编号 = 技能 id；#1702 起**没有 `icon/` 子目录**） | 库表 `skills.icon` / `statuses.icon`（状态图标选的是同一批图） |
 | `soul/` | 82.8M / 74 | 战魂动画图集（`13001.plist` 平铺） | 库表 `souls.animation`（37 行，全覆盖） |
 | `teleport/` | 1019K / 6 | 传送点图标（`00001.plist` 平铺图集） | 库表 `teleports.src`（3 行，全覆盖） |
 | `title/` | 12.6M / 68 | 称号动画图集（`13009.plist` 平铺） | 库表 `titles.animation`（34 行，全覆盖） |
@@ -73,7 +73,7 @@
 | 一套画多张表时加 `@<序号>` | `wing_100004@0` / `@1`、`monster@0` | 序号是**表**的序号，不是帧号 |
 | 语义前缀代替原始编号 | `border-30135` / `bg-16000` / `light-1` | 原来是 `sfx_30123_0`（`sfx` = sound effect，被错用在图上）；现在前缀说清用途，编号（美术资产号）保留 |
 | 光柱六档 | `light-1` … `light-6` | key 同时是 `ui_effects` 的行键与素材名，**不含斜杠**（会拼进节点名） |
-| 纯数字名保留 | `title/13009`、`soul/13001`、`npc/2108`、`equipment/rings/2010210`、`monster/1`、`skill/icon/1001`、`map/1` | 这些编号是配置里的 id（装备的编号就是 id 的数字部分），改名等于改数据；只把它们**收进有意义的目录** |
+| 纯数字名保留 | `title/13009`、`soul/13001`、`npc/2108`、`equipment/rings/2010210`、`monster/1`、`skill/1001`、`map/1` | 这些编号是配置里的 id（装备的编号就是 id 的数字部分），改名等于改数据；只把它们**收进有意义的目录** |
 | 禁止出现的东西 | `sfx_` 前缀、非 ASCII、空格 | 审计会拦 |
 
 ## 三、图集在磁盘上有两种形态

@@ -612,8 +612,8 @@ function SkillEditDialog({
         <IconField
           label="图标路径"
           hint="resources 相对路径，不含扩展名；空 = 不显示"
-          rootDir="skill/icon"
-          placeholder="skill/icon/1001"
+          rootDir="skill"
+          placeholder="skill/1001"
           value={form.icon}
           onChange={(path) => set("icon", path)}
         />
@@ -1148,8 +1148,8 @@ function SkillCreateDialog({
         <IconField
           label="图标"
           hint="空 = 不显示；建完也能在编辑弹窗里改"
-          rootDir="skill/icon"
-          placeholder="skill/icon/1001"
+          rootDir="skill"
+          placeholder="skill/1001"
           value={form.icon}
           onChange={(path) => set("icon", path)}
         />

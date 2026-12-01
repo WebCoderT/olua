@@ -528,8 +528,8 @@ function StatusEditDialog({
         <IconField
           label="图标路径"
           hint="resources 相对路径，不含扩展名"
-          rootDir="skill/icon"
-          placeholder="skill/icon/2009"
+          rootDir="skill"
+          placeholder="skill/2009"
           value={form.icon}
           onChange={(path) => set("icon", path)}
         />

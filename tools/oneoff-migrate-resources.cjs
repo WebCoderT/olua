@@ -201,7 +201,7 @@ function mapAsset(rel) {
   if (ARCHIVE.some((re) => re.test(rel))) return { to: null, drop: false, archive: true };
 
   const rule = matchRule(rel);
-  if (!rule) return { to: rel, drop: false, archive: false }; // 不在规则里 = 原样保留（map/、skill/icon/ 等）
+  if (!rule) return { to: rel, drop: false, archive: false }; // 不在规则里 = 原样保留（map/、skill/ 等）
 
   const ext = path.posix.extname(rel);
   const withinDir = path.posix.relative(rule.from, rel).slice(0, -ext.length);
