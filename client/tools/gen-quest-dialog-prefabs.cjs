@@ -252,7 +252,7 @@ function buildQuestDetailDialog() {
   const root = b.node("QuestDetailDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳示意（本窗有页脚：`questDetailDialogLayout.foot` = dialogFootLayout(480×560, 210)）
+  // ① 外壳实例（本窗有页脚：`questDetailDialogLayout.foot` = dialogFootLayout(480×560, 210)）
   const preview = shellPreview(b, root, {
     width: W,
     height: H,
@@ -440,7 +440,7 @@ function buildQuestDetailDialog() {
   b.layout(content, { type: "vertical", spacingY: CARD.gap, resizeMode: 1 });
   b.scrollView(scroll, content);
 
-  // ④ 本体组件（本窗无页脚：只有外壳示意 + 列表）
+  // ④ 本体组件（本窗无页脚：只有外壳实例 + 列表）
   b.custom(scriptType("ui/components/dialogs/QuestDetailBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
     scroll: { __id__: scroll },

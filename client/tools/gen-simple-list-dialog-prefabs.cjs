@@ -66,9 +66,6 @@ function buildSkillList() {
     title: "技能",
     eyebrow: "快捷键 · K",
     foot: { left: "悬停看详情 · 点图标设置快捷键", right: "升级消耗技能点", textWidth: 160 },
-    // 壳子用 `DialogFrame.prefab` 的嵌套实例（#1659）：编辑器里看到的是真骨架，
-    // 改 DialogFrame 这里跟着变；只覆盖尺寸 / 标题 / 眉题
-    shellInstance: true,
   });
 
   // 技能行：三行**真实**的 SkillRow（与 `SkillRow.prefab` 共用 `lib/skill-row-parts.cjs` 的构造）
@@ -281,7 +278,8 @@ function buildWarehouse() {
     height: H,
     title: "仓库",
     eyebrow: "仓库管理员",
-    foot: { left: "28 × 11 = 308 格 · 向下滚动查看", right: "绑定与掉落溯源跟着物品走", textWidth: FOOT.width },
+    // 本窗页脚是**根下的实体** `warehouse_foot`（`WarehouseBody.foot` 是 @property 组件引用，
+    // 运行时 `setFootTexts` 写文案）—— 预览里不再挂第二枚，否则编辑器里会看到两层页脚。
   });
 
   // 网格示意：7 行 × 11 列（正好填满视口），空格只有 1px 弱金线

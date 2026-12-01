@@ -18,6 +18,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -230,26 +231,10 @@ try {
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
     const preview = byName(group.nodes.editorPreview);
-    if (key === "skillList") {
-      // #1659：外壳是 `DialogFrame.prefab` 的**嵌套实例**，不再是照着壳子画的第二份
-      const frameUuid = JSON.parse(read("assets/ui/prefabs/dialogs/DialogFrame.prefab.meta")).uuid;
-      const shell = childrenOf(preview).find((child) => objs[child?._prefab?.__id__]?.asset?.__uuid__ === frameUuid);
-      check("外壳 = DialogFrame.prefab 的嵌套实例", !!shell, "editor_preview 第一子节点应该是壳子实例");
-      const meta = objs[shell?._prefab?.__id__];
-      const inst = meta?.instance && objs[meta.instance.__id__];
-      check("外壳实例有自己的 cc.PrefabInstance", !!inst && inst.__type__ === "cc.PrefabInstance");
-      const overrides = (inst?.propertyOverrides ?? []).map((r) => objs[r.__id__]);
-      const byPath = (p) => overrides.find((ov) => ov.propertyPath?.[0] === p);
-      check("外壳实例覆盖了尺寸（否则预览按 DialogFrame 默认 600×500 画）", !!byPath("_contentSize"));
-      check("外壳实例覆盖了标题文案", !!byPath("_string"));
-      check("editor_preview 下没有手画的外壳节点", !byName("preview_plate") && !byName("preview_title"));
-    } else {
-      check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid)));
-      for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
-        check(`外壳示意含 ${sub}`, !!byName(sub));
-      }
-      check("外壳示意里的标题金线用 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_title_rule"), TYPES.fillRect));
-    }
+    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662，四窗统一）
+    // 只有技能窗的页脚在预览里（运行时由 openFrame 建）；仓库窗的页脚是根下实体 `warehouse_foot`
+    const shellErrs = shellPreviewErrors(objs, { label: group.name, foot: key === "skillList" });
+    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(group.nodes)) {
@@ -362,12 +347,7 @@ try {
       }
     }
 
-    // 有页脚的窗：外壳示意里要有页脚（批 3 起 shellPreview 支持 foot）
-    if (key === "skillList" || key === "warehouse") {
-      check("外壳示意含页脚分隔线", !!byName("preview_foot_rule"));
-      check("外壳示意含页脚两端小字", !!byName("preview_foot_left") && !!byName("preview_foot_right"));
-      check("外壳示意页脚线用 FillRect", !!compOf(byName("preview_foot_rule"), TYPES.fillRect));
-    }
+    // 页脚（预览实例 / 根下实体）已由 shellPreviewErrors 与上面的 DialogFoot 组件断言覆盖
 
     // Body 组件：存在、@property 全绑、指向的类型对
     const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);

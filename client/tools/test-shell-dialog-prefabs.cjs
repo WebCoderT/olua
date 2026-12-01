@@ -21,6 +21,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -182,13 +183,16 @@ try {
     check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
     check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
     check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+    // 嵌套实例的 PrefabInfo.root 指向**占位节点**（不是本 prefab 的根），要排除（#1662）
+    const ownInfos = objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance);
+    check("全部 PrefabInfo.root 指向根节点", ownInfos.every((o) => o.root.__id__ === objs.indexOf(root)), `${ownInfos.length} 条`);
 
     let dangling = 0;
     for (const o of objs) {
       for (const v of Object.values(o ?? {})) {
         if (!v || typeof v !== "object") continue;
-        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        // 数组里可能是字符串（`propertyPath`）—— 直接 `in` 会抛 TypeError
+        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
         else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
       }
     }
@@ -231,16 +235,10 @@ try {
       check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
       // 外壳示意里的底板是一块子节点（VectorPlate 载体），不是 editor_preview 本身
       const preview = byName(group.nodes.editorPreview);
-      check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), TYPES.vectorPlate));
-      check("外壳示意底板铺满弹窗", (() => {
-        const plate = sizeOf(byName("preview_plate"));
-        const rootSize = sizeOf(root);
-        return !!plate && !!rootSize && plate.width === rootSize.width && plate.height === rootSize.height;
-      })());
-      for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
-        check(`外壳示意含 ${sub}`, !!byName(sub));
-      }
-      check("外壳示意里的标题金线用 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_title_rule"), TYPES.fillRect));
+      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：底板 / 关闭键 / 金线全来自目标 prefab，
+      // 预览只覆盖尺寸与标题文案。两窗都没有页脚。
+      const shellErrs = shellPreviewErrors(objs, { label: group.name });
+      check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
     }
 
     // 契约节点全部在位
