@@ -176,17 +176,17 @@ function attributeColumnValues(attributes = {}) {
 }
 
 /**
- * 称号：等级 / 名称 / 渠道 / 顺序号由测试自己给（服务端不再补 34 级）
+ * 称号：行 id / 名称 / 渠道 / 顺序号由测试自己给（服务端不再补 34 级）
  *
- * #1643 起等级号是运营手填的，测试要什么序列就写什么序列 —— 这里刻意只给三行，
- * 「新建一档 = 链尾追加」才有 max+1 可断言（37 行全量会把断言变成凑数字）。
+ * #1727 起称号没有等级号：`id` 是主键、由服务端在新建时分配（`max+1`），
+ * 夹具里显式写死 id（1、2、3）才好断言「新建那一行拿到的是 4」。
  */
 function seedTitles(dbPath, rows) {
   const now = Date.now();
   withDb(dbPath, (db) => {
     const stmt = db.prepare(
       `INSERT INTO titles
-        (level, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
+        (id, label, description, animation, animation_frame_rate, bind_gold, acquire_channel, upgrade_order,
          max_hp, hp_recover, physical_attack_min, physical_attack_max, magic_attack_min, magic_attack_max,
          taoist_attack_min, taoist_attack_max, physical_defense_min, physical_defense_max,
          magic_defense_min, magic_defense_max, taoist_defense_min, taoist_defense_max, updated_at)
@@ -194,10 +194,10 @@ function seedTitles(dbPath, rows) {
     );
     for (const row of rows) {
       stmt.run(
-        row.level,
-        row.label ?? `称号 ${row.level}`,
+        row.id,
+        row.label ?? `称号 ${row.id}`,
         row.description ?? "",
-        row.animation ?? `title/${row.level}`,
+        row.animation ?? `title/${row.id}`,
         row.animationFrameRate ?? 10,
         row.bindGold ?? 0,
         row.acquireChannel ?? "unavailable",

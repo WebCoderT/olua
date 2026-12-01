@@ -1530,27 +1530,27 @@ export const routes = {
     /**
      * 称号配置列表（GET /admin/titles）
      *
-     * 等级号由运营手填，**可新建 / 删除**（`POST` / `DELETE` 各自的说明见下）。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。
+     * 行 id 由服务端分配（`POST` 不带编号，见下），**可新建 / 删除**。`keyword` 模糊匹配名称与描述，`acquireChannel` 按获得渠道筛（upgrade=称号升级 / grant=系统赠送 / unavailable=无法获取；新库 seed 后全部为 unavailable）。
      */
     list: "/admin/titles",
     /**
      * 新建称号（POST /admin/titles）
      *
-     * **等级号手填**（`level`，≥1）：不再是「客户端配置定死的序列」，运营想加多少档就加多少档，唯一约束是不许撞已有等级（撞了 → 409 `50057`）。
+     * **不带行 id**（#1727 起等级号下线）：服务端取 `max(id)+1` 分配，运营想加多少档就加多少档，没有撞号这回事（删除的号码也不复用）。
      */
     create: "/admin/titles",
     /**
-     * 删除称号（DELETE /admin/titles/{level}）
+     * 删除称号（DELETE /admin/titles/{id}）
      *
      * 只删 `titles` 表里这一行，**不碰玩家存档**（与货币物品 / 地图同口径）。
      */
-    remove: (level: string) => `/admin/titles/${encodeURIComponent(level)}`,
+    remove: (id: string) => `/admin/titles/${encodeURIComponent(id)}`,
     /**
-     * 编辑称号配置（PATCH /admin/titles/{level}）
+     * 编辑称号配置（PATCH /admin/titles/{id}）
      *
      * **部分更新**：只改请求体里出现的字段。
      */
-    update: (level: string) => `/admin/titles/${encodeURIComponent(level)}`,
+    update: (id: string) => `/admin/titles/${encodeURIComponent(id)}`,
     /**
      * 可选动画清单（称号动画下拉的数据源）（GET /admin/titles/animations）
      *
@@ -1560,13 +1560,13 @@ export const routes = {
     /**
      * 称号成长列表（GET /admin/titles/upgrade-list）
      *
-     * 独立于主列表的「升级链」视图：只返回获得渠道为 `upgrade` 的称号，按**成长顺序**升序（顺序由 `upgradeOrder` 决定，与等级号解耦 —— 运营拖动排序改的就是它）。
+     * 独立于主列表的「升级链」视图：只返回获得渠道为 `upgrade` 的称号，按**成长顺序**升序（顺序由 `upgradeOrder` 决定，与行 id 解耦 —— 运营拖动排序改的就是它）。
      */
     upgradeList: "/admin/titles/upgrade-list",
     /**
      * 称号成长列表重排（拖动排序）（PATCH /admin/titles/upgrade-order）
      *
-     * **整串提交**：`levels` 就是拖完后的完整顺序（第 1 个是列表第 1 位）。
+     * **整串提交**：`ids` 就是拖完后的完整顺序（第 1 个是列表第 1 位）。
      */
     reorderUpgradeList: "/admin/titles/upgrade-order",
   },

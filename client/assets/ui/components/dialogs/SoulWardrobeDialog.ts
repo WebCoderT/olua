@@ -18,6 +18,8 @@ export default class SoulWardrobeDialog {
       kind: "soul",
       layout: soulWardrobeLayout,
       chain: soulUpgradeChain,
+      // 战魂的身份键仍是阶数
+      keyOf: (item) => (item as SoulLevelConfig).level,
       getLevel: getSoulLevel,
       attributeLabels: soulAttributeLabels,
       createAnimation: (config) => GameUiHelper.createSoulAnimation(config as SoulLevelConfig),

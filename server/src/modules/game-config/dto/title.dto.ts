@@ -68,8 +68,8 @@ export class ConfigAttributesDto {
 
 /** 管理端看到的一条称号配置 */
 export class TitleDto {
-  @ApiProperty({ description: "等级（1 起；#1643 起可由运营新建 / 删除，不再固定）" })
-  level: number;
+  @ApiProperty({ description: "行 id（#1727 起由服务端分配，运营不填也改不了；序号本身没有业务含义）" })
+  id: number;
 
   @ApiProperty({ description: "名称" })
   label: string;
@@ -104,7 +104,7 @@ export class TitleDto {
 
   static from(row: TitleRow): TitleDto {
     const dto = new TitleDto();
-    dto.level = row.level;
+    dto.id = row.id;
     dto.label = row.label;
     dto.description = row.description;
     dto.animation = row.animation;
@@ -179,36 +179,47 @@ export class TitlePageDto extends PageMetaDto {
 }
 
 /**
- * 称号成长列表重排入参（**整串提交**）
+ * 成长列表重排入参（**整串提交**；战魂用这一份，字段是阶数）
  *
- * `levels` 就是拖完后的完整顺序（按等级号列出，第 1 个是列表第 1 位）。
- * 服务端要求它**恰好等于**当前 upgrade 渠道的等级集合 —— 多、少、重复、混入非 upgrade
- * 渠道的等级都拒收：整串提交保证运营看到的顺序就是落库的顺序，没有增量合并的歧义。
+ * `levels` 就是拖完后的完整顺序（按阶数列出，第 1 个是列表第 1 位）。
+ * 服务端要求它**恰好等于**全部阶数集合 —— 多、少、重复都拒收：整串提交保证运营
+ * 看到的顺序就是落库的顺序，没有增量合并的歧义。
  */
 export class UpgradeOrderDto {
-  @ApiProperty({ description: "重排后的称号等级全序列（须与当前 upgrade 渠道的等级集合完全一致）", type: [Number] })
+  @ApiProperty({ description: "重排后的阶数全序列（须与当前阶数集合完全一致）", type: [Number] })
   @IsArray({ message: "levels 必须是数组" })
-  @IsInt({ each: true, message: "levels 里必须是整数等级" })
-  @Min(1, { each: true, message: "levels 里的等级从 1 起" })
+  @IsInt({ each: true, message: "levels 里必须是整数阶数" })
+  @Min(1, { each: true, message: "levels 从 1 起" })
   levels: number[];
 }
 
 /**
- * 新建称号入参（#1643）
+ * 称号成长列表重排入参（**整串提交**，#1727：行 id 替代等级号）
  *
- * **等级号手填**：不再是「客户端配置定死的序列」，运营想加多少档就加多少档 ——
- * 唯一的约束是「不许撞已有等级」（撞了 409 `50057`），以及 `≥ 1`。
+ * `ids` 就是拖完后的完整顺序（按行 id 列出，第 1 个是列表第 1 位）。
+ * 服务端要求它**恰好等于**当前 upgrade 渠道的行 id 集合 —— 多、少、重复、混入非 upgrade
+ * 渠道的行都拒收：整串提交保证运营看到的顺序就是落库的顺序，没有增量合并的歧义。
+ */
+export class TitleUpgradeOrderDto {
+  @ApiProperty({ description: "重排后的称号行 id 全序列（须与当前 upgrade 渠道的 id 集合完全一致）", type: [Number] })
+  @IsArray({ message: "ids 必须是数组" })
+  @IsInt({ each: true, message: "ids 里必须是整数" })
+  @Min(1, { each: true, message: "ids 从 1 起" })
+  ids: number[];
+}
+
+/**
+ * 新建称号入参（#1727 起**不带行 id**）
  *
- * 升级顺序与等级号**无关**：`acquireChannel = "upgrade"` 时自动追加到成长列表尾
+ * 行 id 由服务端分配（`max(id)+1`）：运营只需要写「叫什么、长什么样、给什么属性」，
+ * 序号没有任何业务含义（哪一档在前只由成长列表决定）。所以这里没有可填的编号，
+ * 也没有「撞号 409」这回事。
+ *
+ * 升级顺序与 id 无关：`acquireChannel = "upgrade"` 时自动追加到成长列表尾
  * （`maxUpgradeOrder + 1`），之后要调顺序仍只能拖成长列表。
  * 资源不校验素材是否存在（与传送点 / NPC 同口径）：填错的 key 客户端跳过不播。
  */
 export class CreateTitleDto {
-  @ApiProperty({ description: "等级号（手填；≥1 且不与现有等级重复）", minimum: 1 })
-  @IsInt({ message: "等级必须是整数" })
-  @Min(1, { message: "等级从 1 起" })
-  level: number;
-
   @ApiProperty({ description: "名称", maxLength: TITLE_LABEL_MAX })
   @IsString({ message: "名称必须是字符串" })
   @MinLength(1, { message: "名称不能为空" })
@@ -264,8 +275,8 @@ export class CreateTitleDto {
 /**
  * 编辑称号入参（**部分更新**）
  *
- * 新建走 `CreateTitleDto`（#1643），删除走 `DELETE /admin/titles/{level}` ——
- * 等级号可以增删，但**升级链仍只由成长列表拖拽决定**（改内容不改顺序）。
+ * 新建走 `CreateTitleDto`（#1727），删除走 `DELETE /admin/titles/{id}` ——
+ * 行可以增删，但**升级链仍只由成长列表拖拽决定**（改内容不改顺序）。
  */
 export class UpdateTitleDto {
   @ApiPropertyOptional({ description: "名称（不传则不改）", maxLength: TITLE_LABEL_MAX })

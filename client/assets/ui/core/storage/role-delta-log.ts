@@ -46,6 +46,8 @@ export interface RoleDeltaResolvers {
   skillName: (id: string) => string;
   /** 时装名字 */
   fashionName: (id: string) => string;
+  /** 称号名字（存的是称号行 id，#1727 起没有等级号可报） */
+  titleName: (id: number) => string;
 }
 
 /** 一份用于对比的角色快照（只留会进流水的字段，且全部是值拷贝） */
@@ -76,6 +78,7 @@ export default class RoleDeltaLog {
     itemName: (id) => id,
     skillName: (id) => id,
     fashionName: (id) => id,
+    titleName: (id) => String(id),
   };
 
   /** 注入名称解析器（ui 层接线时调用一次；只覆盖给了的那几项） */
@@ -203,7 +206,7 @@ function report(prev: RoleSnapshot, next: RoleSnapshot, resolvers: RoleDeltaReso
   }
   reportSkills(prev.skills, next.skills, resolvers);
   if (prev.soulOfWar !== next.soulOfWar) push("growth", getText("message_log_soul", { level: next.soulOfWar }));
-  if (prev.title !== next.title) push("growth", getText("message_log_title", { level: next.title }));
+  if (prev.title !== next.title) push("growth", getText("message_log_title", { label: resolvers.titleName(next.title) }));
   if (prev.rank !== next.rank) push("growth", getText("message_log_rank", { level: next.rank }));
 
   reportWorn(prev.worn, next.worn, resolvers);

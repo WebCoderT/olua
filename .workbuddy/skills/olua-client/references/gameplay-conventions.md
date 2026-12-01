@@ -35,7 +35,10 @@
   顺序取 `upgrade_order`（称号/战魂可拖动，军衔没有这一列）→ 客户端 `titleUpgradeChain` / `soulUpgradeChain` / `nextXxxUpgrade`。
   **弹窗列表只列链上的档、下一档取链上下一个（禁 `level + 1`）**；`growthStepOf` 分四态 next / maxed / locked / closed，
   满级 / 断链（当前档被移出链）/ 未开放（链空）**不许互相冒充**（提示与按钮文案各不相同）。守卫 `test-growth-chain.cjs`。
-  `getTitleLevel` 等仍按等级号读全表（头顶名牌 / 当前称号不看链序）。
+  `getTitleLevel` 等仍按存档里的值读全表（头顶名牌 / 当前称号不看链序）；**称号那边按 `config.id` 查**（#1727
+  起称号没有等级号，行身份 = `id`），战魂/军衔仍按 `level`。链上匹配一律走 `growthStepOf(chain, current, keyOf)`
+  的第三参（`TitleWardrobeDialog` / `SoulWardrobeDialog` 各自把 `keyOf` 塞进 `GrowthWardrobeConfig`），
+  写死 `item.level` 在称号上会读出 `undefined` → 全部判成未拥有。
 - **`hpRecover`（点/秒）**：单值属性（**不进 `attributeKeys` 区间循环**）。五来源 = 等级（`maxHp × hpRecoverRate`，默认 0.01）+ **防御装备**（衣 40% / 头 20% / 腰带 20% / 鞋 20%，**不保底 1**）+ 战魂 / 称号 / 军衔。汇总在 `combatCalc`、结算 `HpHelper.recover`（`hp<=0` 不回、攒余数）、与 `MpHelper` 共用一次落盘。**不计战斗力**、怪物恒 0。守卫 `test-hp-recover.cjs`。
 
 ## 显示与交互
