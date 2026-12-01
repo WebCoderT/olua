@@ -31,7 +31,7 @@
 - 地图碰撞只认 tile 格子（索引可为负）；跨进程指令落表 + 轮询；管理端不直接改内存。
 - 成长线等级号手填（#1643）：新建一律 `max(upgrade_order)+1` 进链（称号仅 `upgrade` 渠道，战魂全量）；删行只删配置不碰存档，确认框写明善后。
 - **状态技能（分类 2）没有伤害系数**（#1680）：管理端不渲染、保存强制 `[]`（残留系数会让 `skillMaxLevelOf` 按系数封顶 → 之后升级判 20036）；校验跳过。守点 `tools/test-skill-editor.ts`。
-- 技能数值 + 递归扫盘 key + `Record` 形参吃不了 interface → `topics/踩坑速查.md`「技能数值三条 / 递归扫盘」（三条记牢：三张按等级的表同一口径 index+1；`skillMaxLevelOf` 有系数就按系数档数封顶；「0 = 不限制」字段**不许 coerce**）。
+- 技能数值 + 递归扫盘 key + `Record` 形参吃不了 interface → `topics/踩坑速查.md`「技能数值四条 / 递归扫盘」（四条记牢：**四张**按等级的表同一口径 index+1、空表 = 0；`skillMaxLevelOf` 有系数就按系数档数封顶；「0 = 不限制」字段**不许 coerce**；**成本类单值已全部下线**（#1684 删了 `cooldown` / `mp_cost`，别再把「表空回落单值」加回来））。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` → 穿怪）。
