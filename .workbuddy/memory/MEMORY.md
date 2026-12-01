@@ -52,6 +52,7 @@
 - 编辑器「保存全部」会**静默删节点 + 置空引用**（#1659）：prefab 单测红先 `git checkout <重存提交>~1 -- <prefab>`；Graphics 现画的烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
 - **全局字体** `font/global`（#1641）：换字体只覆盖 `resources/font/global.ttf`；`Login`/`RoleSelector`/`Loading` 与 `createLabel` 仍要 `defaultFont`；换字体必查缺字。
 - 状态身上特效按**记录**演（#1685）：`playMode` 只有 `loop` 循环、其余按停尾帧，`lifeSeconds` 传 0 由 duration 管销毁；偏移 = 全局基准 + 当前朝向那一组。
+- **自绘浮层锚点恒 0.5/0.5**（#1746）：`VectorPlate` 按节点原点为中心画，纵向 `Layout` 排版框按锚点算（`_doLayoutVertically` 的 `u = (verticalDirection - anchorY) * height`）→ 改锚点会让底板不动、文字偏半个面板高。要上下长就补 `±高度/2`，撑开后按 `SIZE_CHANGED` 复摆（首帧用估算高度）；守点 `test-hover-tip-placement`。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`。**别信本地 `origin/master` 的 ahead/behind** → 先 fetch 再判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref` 对齐。
