@@ -189,13 +189,17 @@ try {
     check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
     check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
     check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+    // 嵌套实例的 PrefabInfo 例外：它的 root 指向自己的占位节点（`instance` 非空）
+    check(
+      "全部 PrefabInfo.root 指向根节点（嵌套实例指向自己的占位节点）",
+      objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.instance || o.root.__id__ === objs.indexOf(root)),
+    );
 
     let dangling = 0;
     for (const o of objs) {
       for (const v of Object.values(o ?? {})) {
         if (!v || typeof v !== "object") continue;
-        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
         else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
       }
     }
@@ -226,11 +230,26 @@ try {
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
     const preview = byName(group.nodes.editorPreview);
-    check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid)));
-    for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
-      check(`外壳示意含 ${sub}`, !!byName(sub));
+    if (key === "skillList") {
+      // #1659：外壳是 `DialogFrame.prefab` 的**嵌套实例**，不再是照着壳子画的第二份
+      const frameUuid = JSON.parse(read("assets/ui/prefabs/dialogs/DialogFrame.prefab.meta")).uuid;
+      const shell = childrenOf(preview).find((child) => objs[child?._prefab?.__id__]?.asset?.__uuid__ === frameUuid);
+      check("外壳 = DialogFrame.prefab 的嵌套实例", !!shell, "editor_preview 第一子节点应该是壳子实例");
+      const meta = objs[shell?._prefab?.__id__];
+      const inst = meta?.instance && objs[meta.instance.__id__];
+      check("外壳实例有自己的 cc.PrefabInstance", !!inst && inst.__type__ === "cc.PrefabInstance");
+      const overrides = (inst?.propertyOverrides ?? []).map((r) => objs[r.__id__]);
+      const byPath = (p) => overrides.find((ov) => ov.propertyPath?.[0] === p);
+      check("外壳实例覆盖了尺寸（否则预览按 DialogFrame 默认 600×500 画）", !!byPath("_contentSize"));
+      check("外壳实例覆盖了标题文案", !!byPath("_string"));
+      check("editor_preview 下没有手画的外壳节点", !byName("preview_plate") && !byName("preview_title"));
+    } else {
+      check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid)));
+      for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
+        check(`外壳示意含 ${sub}`, !!byName(sub));
+      }
+      check("外壳示意里的标题金线用 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_title_rule"), TYPES.fillRect));
     }
-    check("外壳示意里的标题金线用 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_title_rule"), TYPES.fillRect));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(group.nodes)) {
