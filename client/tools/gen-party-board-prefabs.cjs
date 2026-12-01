@@ -19,7 +19,7 @@
  *
  * 用法：node client/tools/gen-party-board-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
 
@@ -66,6 +66,8 @@ function buildPartyDialog() {
 
   const root = b.node("PartyDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "队 伍", eyebrow: "PARTY · T" });
 
   // ③ 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签；款式统一取邮件窗基准）
   const tabBar = addTabBar(b, root, {
@@ -183,6 +185,8 @@ function buildAnnouncementBoard() {
 
   const root = b.node("AnnouncementBoardDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "公告", eyebrow: "NOTICE · N" });
 
   // ③ 右栏外框（GlassPanel：先填边框色、再内缩 1px 填底）
   b.glassPanel("announcement_detail_frame", root, {

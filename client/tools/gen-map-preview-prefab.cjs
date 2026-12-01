@@ -4,6 +4,7 @@
 // 用法：node client/tools/gen-map-preview-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
+const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
 const path = require("path");
 
 const ASSETS = path.resolve(__dirname, "../assets");
@@ -37,6 +38,7 @@ class PrefabBuilder {
     this.objs = [null];
     this.nodePrefabSlots = [];
     this.compPrefabSlots = [];
+    this.nestedRoots = []; // #1717：嵌套真壳实例占位节点
   }
   add(o) { this.objs.push(o); return this.objs.length - 1; }
   node(name, parentId, children, components, x = 0, y = 0) {
@@ -102,7 +104,12 @@ class PrefabBuilder {
     const rootIdx = this.objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
     if (rootIdx < 1) { console.log("ERROR: 找不到无父根节点"); process.exit(1); }
     for (const nid of this.nodePrefabSlots) {
-      const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null });
+      const info = { __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null };
+      // #1717：根节点的 PrefabInfo 要列出嵌进来的实例（引擎只从根那份展开，#1686）
+      if (nid === rootIdx && this.nestedRoots.length) {
+        info.nestedPrefabInstanceRoots = this.nestedRoots.map((id) => ({ __id__: id }));
+      }
+      const pid = this.add(info);
       this.objs[nid]._prefab = { __id__: pid };
     }
     for (const cid of this.compPrefabSlots) {
@@ -206,6 +213,13 @@ class PrefabBuilder {
   });
 
   b.objs[root]._children = [{ __id__: viewport }, { __id__: hint }];
+  // #1717 编辑时可见真壳：root 的 children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
+  appendPrefabInstance(b, root, {
+    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
+    name: "dialog_frame",
+    index: 0,
+    overrides: shellOverrides(720, 520, "小地图", "MAP · V"),
+  });
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].viewport = { __id__: viewport };
   b.objs[body].preview = { __id__: preview };
