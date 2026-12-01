@@ -162,6 +162,10 @@ function trimSlashes(value: string): string {
   return value.replace(/^\/+|\/+$/g, "");
 }
 
+/** 候选由调用方给（`values` / `atlasKeys`）时用不到图片清单：给空集，别为它拉一遍几万条 */
+const EMPTY_IMAGES: string[] = [];
+const EMPTY_INDEX: CatalogIndex = { files: new Set(), dirs: new Set() };
+
 /**
  * 候选网格（搜索 + 分组 + 缩略图）—— 没有弹窗外壳
  *
@@ -170,6 +174,9 @@ function trimSlashes(value: string): string {
  *
  * 每一项带 `thumb`：能不能出缩略图。不能 = 纯目录（外观那种「只有动作子目录」的一套），
  * 画文件夹图标并标出里面的文件数 —— 让「图集目录」和「素材缺失」一眼可分。
+ *
+ * `values` 是调用方直接给的候选（服务端现扫的图集 key，见 `ImagePicker` 的 `atlasKeys`）：
+ * 给了就跳过「从图片清单反推一套」的全部逻辑 —— 什么算一套由服务端一处判定，前端不复制。
  */
 function ImagePickerList({
   images,
@@ -179,6 +186,8 @@ function ImagePickerList({
   current,
   onPick,
   max = 240,
+  values,
+  tileSize = 44,
 }: {
   images: string[];
   /** 清单索引（文件集 / 目录集），由 `loadImageCatalog` 一并建好 */
@@ -190,6 +199,10 @@ function ImagePickerList({
   onPick: (path: string) => void;
   /** 渲染上限：素材目录动辄几万张，一次性铺完会卡住主线程 */
   max?: number;
+  /** 调用方给的候选（图集 key，已是最终存储值）；给了就不看 `images` / `index` */
+  values?: string[];
+  /** 每格缩略图边长（默认 44；名牌 / 立绘那种大素材看不清字时可以放大） */
+  tileSize?: number;
 }) {
   const [keyword, setKeyword] = useState("");
   const [group, setGroup] = useState<string | null>(null);
@@ -199,12 +212,22 @@ function ImagePickerList({
   /**
    * 候选集
    *
+   * - 调用方给 `values`：一项 = 一个 key，原样用（服务端已经按「.plist + 同名 .png 成对」筛过）；
    * - 图标模式：一项 = 一个清单项，选中值就是它；
    * - 动画模式：一项 = `rootDir` 下的一套（按第一段归并、去重），选中值是**锚点 + 第一段**。
    *   归并是必须的 —— 否则外观 `equipment/clothes/out/001` 会铺出几十个动作目录（`001/a1`、
    *   `001/attack_far` …）让运营以为要挑其中一个。
    */
   const candidates = useMemo(() => {
+    if (values) {
+      return values.map((value) => ({
+        path: value,
+        value,
+        name: value.slice(value.lastIndexOf("/") + 1),
+        thumb: true,
+        files: 1,
+      }));
+    }
     const scoped = prefix ? images.filter((path) => path.startsWith(prefix)) : images;
     if (mode === "image" || !prefix) {
       return scoped.map((path) => ({
@@ -232,8 +255,8 @@ function ImagePickerList({
     // 文件数要等整目录扫完才知道：第二遍补上（只补「一套」的行，量级是个位数）
     for (const row of rows) row.files = counts.get(row.value) ?? row.files;
     return rows;
-    // index 与 images 是一份清单的两半，同进同出
-  }, [images, index, prefix, mode, rootDir]);
+    // index 与 images 是一份清单的两半，同进同出；values 是另一条来源（给了就不看前两者）
+  }, [images, index, prefix, mode, rootDir, values]);
 
   /** 相对 rootDir 的路径（分组用） */
   const relativeOf = (path: string): string => (prefix && path.startsWith(prefix) ? path.slice(prefix.length) : path);
@@ -293,9 +316,11 @@ function ImagePickerList({
         {shown.length === 0 ? (
           <p className="py-8 text-center text-xs text-ink-5">
             {candidates.length === 0
-              ? mode === "atlas"
-                ? "这个目录下没有动画资源"
-                : "这个目录下没有图片"
+              ? values
+                ? "服务端没有扫到成对的图集（.plist + 同名 .png）"
+                : mode === "atlas"
+                  ? "这个目录下没有动画资源"
+                  : "这个目录下没有图片"
               : "没有匹配的图片"}
           </p>
         ) : (
@@ -322,11 +347,11 @@ function ImagePickerList({
                     `lazy`：一屏最多 240 项，进视口才拉图，不然打开选择器就发几百个请求。
                   */}
                   {!thumb ? (
-                    <FolderGlyph size={44} />
+                    <FolderGlyph size={tileSize} />
                   ) : mode === "atlas" ? (
-                    <FrameAnimation atlas={value} alt={name} size={44} zoomable={false} lazy />
+                    <FrameAnimation atlas={value} alt={name} size={tileSize} zoomable={false} lazy />
                   ) : (
-                    <GameIcon path={value} alt={name} size={44} zoomable={false} />
+                    <GameIcon path={value} alt={name} size={tileSize} zoomable={false} />
                   )}
                   <span className="w-full truncate text-center text-[10px] text-ink-4">{name}</span>
                   {!thumb ? <span className="text-[9px] text-warn-hi/70">{files} 个文件</span> : null}
@@ -416,6 +441,10 @@ function usePathKind(value: string, mode: ImagePickMode): PathKind | null {
  * `value` 传当前值（高亮用），`onSelect` 收到的是 resources 相对路径（不带扩展名）——
  * 正是数据库 `icon` 字段要存的东西。`mode="atlas"` 时收到的是**图集目录**（`animation` /
  * 内观 / 外观 / NPC `src` 的存法）。清空不在这里做：调用方保留输入框，清空就是删掉路径。
+ *
+ * `atlasKeys` 是**第二来源**：称号 / 战魂的动画清单由服务端现扫 `resources/{title,soul}` 得出
+ * （只列 `.plist` + 同名 `.png` 成对的图集，子目录 key 保留）。给了它就不读图片清单 ——
+ * 「什么算一套」只在服务端判一次（#1700），前端不复制那套规则。
  */
 export function ImagePicker({
   open,
@@ -424,6 +453,8 @@ export function ImagePicker({
   rootDir,
   mode = "image",
   value,
+  atlasKeys,
+  tileSize,
   onSelect,
   onClose,
 }: {
@@ -436,6 +467,10 @@ export function ImagePicker({
   mode?: ImagePickMode;
   /** 当前值（高亮） */
   value?: string;
+  /** 服务端现扫的图集候选（给 `mode="atlas"` 用；给了就不读图片清单） */
+  atlasKeys?: string[];
+  /** 每格缩略图边长（默认 44） */
+  tileSize?: number;
   onSelect: (path: string) => void;
   onClose: () => void;
 }) {
@@ -445,11 +480,14 @@ export function ImagePicker({
   // 每次打开 / 点「重新扫描」都重新拉（素材可能在两次打开之间更新过）
   const [reloadKey, setReloadKey] = useState(0);
 
+  /** 有服务端清单时，弹窗要的只是「一格一套、播起来」—— 图片清单 / 目录反推全部不参与 */
+  const fixedValues = mode === "atlas" && atlasKeys ? atlasKeys : null;
+
   // 开着的选择器数量（`pickerStack`）：编辑弹窗靠 `anyPickerOpen()` 判断「Esc 该不该放行」
   usePickerStackEntry(open);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || fixedValues) return;
     let cancelled = false;
     setLoading(true);
     setError("");
@@ -469,7 +507,8 @@ export function ImagePicker({
     return () => {
       cancelled = true;
     };
-  }, [open, reloadKey]);
+    // fixedValues 在「有服务端清单」时恒真，这里只是让依赖如实（真跑了也会被上面挡掉）
+  }, [open, reloadKey, fixedValues]);
 
   const refresh = () => {
     invalidateImageCatalog();
@@ -482,31 +521,50 @@ export function ImagePicker({
       title={title}
       hint={
         hint ??
-        (mode === "atlas"
-          ? "点一套即选中（存的是图集**目录**）。来源是客户端素材目录（开发直读 client/assets/resources；生产读 image-manifest.json）。"
-          : "点一张即选中。来源是客户端素材目录（开发直读 client/assets/resources；生产读 image-manifest.json）。")
+        (fixedValues
+          ? "点一套即选中（存的是图集路径）。清单由服务端现扫 resources：只列 .plist + 同名 .png 成对的图集。"
+          : mode === "atlas"
+            ? "点一套即选中（存的是图集**目录**）。来源是客户端素材目录（开发直读 client/assets/resources；生产读 image-manifest.json）。"
+            : "点一张即选中。来源是客户端素材目录（开发直读 client/assets/resources；生产读 image-manifest.json）。")
       }
       size="xl"
       onClose={onClose}
       footer={
         <>
           <span className="mr-auto text-[11px] text-ink-5">
-            {catalog
-              ? catalog.source === "list"
-                ? "开发模式：直接扫本地素材目录"
-                : "生产模式：读落盘清单（素材更新后跑 make image-manifest）"
-              : ""}
+            {fixedValues
+              ? "服务端现扫素材目录（放完素材重开编辑弹窗即重新扫）"
+              : catalog
+                ? catalog.source === "list"
+                  ? "开发模式：直接扫本地素材目录"
+                  : "生产模式：读落盘清单（素材更新后跑 make image-manifest）"
+                : ""}
           </span>
-          <Button variant="outline" onClick={refresh} loading={loading}>
-            重新扫描
-          </Button>
+          {fixedValues ? null : (
+            <Button variant="outline" onClick={refresh} loading={loading}>
+              重新扫描
+            </Button>
+          )}
           <Button variant="outline" onClick={onClose}>
             取消
           </Button>
         </>
       }
     >
-      {error ? (
+      {fixedValues ? (
+        <ImagePickerList
+          images={EMPTY_IMAGES}
+          index={EMPTY_INDEX}
+          mode="atlas"
+          current={value}
+          values={fixedValues}
+          tileSize={tileSize}
+          onPick={(path) => {
+            onSelect(path);
+            onClose();
+          }}
+        />
+      ) : error ? (
         <div className="rounded-lg border border-warn/30 bg-warn/10 p-3 text-xs text-warn-hi">
           <p className="font-medium">拿不到图片清单：{error}</p>
           <p className="mt-1 text-warn-hi/80">
@@ -525,6 +583,7 @@ export function ImagePicker({
           rootDir={rootDir}
           mode={mode}
           current={value}
+          tileSize={tileSize}
           onPick={(path) => {
             onSelect(path);
             onClose();
@@ -536,7 +595,7 @@ export function ImagePicker({
 }
 
 /**
- * 图标 / 动画资源字段：缩略预览 + 路径输入 + 「选择图片」按钮（选择器内嵌，不用父级接线）
+ * 图标 / 动画资源字段：缩略预览 + 路径输入 + 「选择图片」/「选择动画」按钮（选择器内嵌，不用父级接线）
  *
  * 为什么要这么一层：管理端有十来处「填一个 resources 路径」的字段（物品、装备、技能、状态、
  * NPC、部位底图、称号 / 战魂 / 军衔动画、时装…）。每处都手写「预览 + 输入框 + 按钮 + 弹窗 +
@@ -544,6 +603,9 @@ export function ImagePicker({
  * 这里做一次，调用方只留 `<IconField …/>`。
  *
  * 手填路径仍然保留（输入框就在那儿）：素材还没进客户端时可以先填上，或者粘贴一批同目录的值。
+ *
+ * `atlasKeys`（#1700）：候选不由图片清单反推，而是调用方给的现扫清单（称号 / 战魂）。
+ * 字段旁的 36px 预览、选择器里的网格都还是同一套 `FrameAnimation`，只是「有哪些套」换了来源。
  */
 export function IconField({
   label,
@@ -554,6 +616,9 @@ export function IconField({
   mode = "image",
   placeholder,
   pickerTitle,
+  pickLabel,
+  atlasKeys,
+  tileSize,
   disabled = false,
 }: {
   label: string;
@@ -567,6 +632,12 @@ export function IconField({
   placeholder?: string;
   /** 选择器标题（默认「选择<label>」） */
   pickerTitle?: string;
+  /** 按钮文案（默认按模式：图标「选择图片」、动画「选择动画」） */
+  pickLabel?: string;
+  /** 服务端现扫的图集候选（`mode="atlas"` 时给，给了就不读图片清单） */
+  atlasKeys?: string[];
+  /** 每格缩略图边长（默认 44） */
+  tileSize?: number;
   disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -596,7 +667,7 @@ export function IconField({
             onChange={(event) => onChange(event.target.value)}
           />
           <Button variant="outline" className="shrink-0" disabled={disabled} onClick={() => setOpen(true)}>
-            选择图片
+            {pickLabel ?? (mode === "atlas" ? "选择动画" : "选择图片")}
           </Button>
         </div>
       </Field>
@@ -607,6 +678,8 @@ export function IconField({
           rootDir={rootDir}
           mode={mode}
           value={value}
+          atlasKeys={atlasKeys}
+          tileSize={tileSize}
           onSelect={onChange}
           onClose={() => setOpen(false)}
         />

@@ -190,7 +190,6 @@ export { ensureMapCatalog, mapCatalogLoaded, mapCatalogReady, mapCatalogVersion,
 // 动画图集清单（#1646）：与地图名录同一个套路，弹窗里同步读，打开就能选
 export {
   atlasCatalogVersion,
-  atlasDir,
   atlasError,
   atlasKeys,
   ensureAtlasCatalog,
