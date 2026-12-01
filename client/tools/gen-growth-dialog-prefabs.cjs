@@ -12,12 +12,12 @@
  * 所以本文件只有一张差异表 `KINDS`，几何常量 `GEOM` 三窗共用。
  *
  * 三个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
- * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
- * （真外壳 + 三栏示意，运行时 Body.onLoad 整块隐藏）。
+ * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
+ * 左列表 / 中栏展示物 / 属性行都是运行时生成，prefab 只留空槽位与静态件。
  *
  * 用法：node client/tools/gen-growth-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 玉色（tokens 的 jade，生成器其它批没抄，这里按令牌补一个） */
@@ -49,7 +49,7 @@ const GEOM = {
  * 三窗差异表（其余全部同源）
  *
  * `stage` 是「中栏展示物」：战魂/称号是动画槽位（尺寸不同），军衔是徽记（圆形）。
- * `stageShape` 只影响 `editor_preview` 里的示意图画法，运行时槽位是空节点。
+ * `stageShape` 的 `x` / `y` 是空槽位的位置（槽位本身是空节点，展示物运行时挂进来）。
  */
 const KINDS = [
   {
@@ -139,154 +139,6 @@ const KINDS = [
 ];
 
 /**
- * `editor_preview` 里的三栏示意
- *
- * 只画「外壳看不到、运行时才生成」的东西：左列表卡片、中栏展示物、中栏信息三行、
- * 右栏属性三行。真实静态件（中栏容器 / 消耗行 / 提示行 / 按钮 / 页脚）就在根下，
- * 打开 prefab 时本来就能看见 —— 再 mock 一份就叠两层（#1582 起的口径）。
- *
- * 中栏容器是半透明深底（`surface.sunken` alpha 140），示意会被它压暗一点 —— 可接受：
- * 示意本身是「这里将来会出现动画」的提示，不是像素级预览。
- */
-function buildPreview(b, preview, k) {
-  const { list } = GEOM;
-  const cardX = list.x;
-  const top = list.y + list.height / 2 - list.padding;
-  // ① 左列表：三张卡片示意（与真实卡片同尺寸 / 同间距 / 同三件结构）
-  ["一阶", "二阶", "三阶"].forEach((name, index) => {
-    const y = top - list.cardHeight / 2 - index * (list.cardHeight + list.gap);
-    const cardName = `preview_card_${index + 1}`;
-    const card = b.group(cardName, preview, { x: cardX, y, w: list.cardWidth, h: list.cardHeight });
-    b.roundRect(`${cardName}_bg`, card, {
-      x: 0,
-      y: 0,
-      w: list.cardWidth,
-      h: list.cardHeight,
-      fill: index === 0 ? T.line[1] : T.surface.input,
-      stroke: index === 0 ? T.gold[3] : T.line[1],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    b.fillCircle(`${cardName}_step`, card, {
-      x: -list.cardWidth / 2 + 12 + 13,
-      y: 0,
-      w: 26,
-      h: 26,
-      fill: index === 0 ? T.gold[3] : T.surface[3],
-    });
-    b.text(`${cardName}_step_label`, card, {
-      x: -list.cardWidth / 2 + 12 + 13,
-      y: 0,
-      w: 26,
-      h: 26,
-      text: `${index + 1}`,
-      fontSize: 11,
-      color: index === 0 ? T.text.onGold : T.text[3],
-    });
-    b.text(`${cardName}_name`, card, {
-      x: -10,
-      y: 0,
-      w: 96,
-      h: list.cardHeight,
-      text: name,
-      fontSize: 13,
-      color: index === 0 ? T.gold[4] : T.text[3],
-      hAlign: 0,
-    });
-    b.text(`${cardName}_state`, card, {
-      x: 66,
-      y: 0,
-      w: 56,
-      h: list.cardHeight,
-      text: index === 0 ? "已激活" : "未激活",
-      fontSize: 11,
-      color: index === 0 ? TOKENS_JADE : T.text[4],
-    });
-  });
-
-  // ② 中栏展示物（矩形 = 动画槽位；圆形 = 军衔徽记）
-  const stage = k.stageShape;
-  if (stage.kind === "circle") {
-    b.fillCircle("preview_stage", preview, { x: stage.x, y: stage.y, w: stage.diameter, h: stage.diameter, fill: T.surface[2] });
-    b.text("preview_stage_text", preview, {
-      x: stage.x,
-      y: stage.y,
-      w: stage.diameter,
-      h: 20,
-      text: stage.text,
-      fontSize: 11,
-      color: T.gold[2],
-    });
-  } else {
-    b.roundRect("preview_stage", preview, {
-      x: stage.x,
-      y: stage.y,
-      w: stage.width,
-      h: stage.height,
-      fill: color(0, 0, 0, 0),
-      stroke: T.line[2],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    b.text("preview_stage_text", preview, {
-      x: stage.x,
-      y: stage.y,
-      w: stage.width,
-      h: 20,
-      text: stage.text,
-      fontSize: 11,
-      color: T.text[4],
-    });
-  }
-
-  // ③ 中栏信息三行（名称 / 描述 / 当前）
-  b.text("preview_name", preview, {
-    x: k.info.name.x,
-    y: k.info.name.y,
-    w: 340,
-    h: 26,
-    text: k.info.sample.name,
-    fontSize: 20,
-    color: T.gold[5],
-  });
-  b.text("preview_desc", preview, {
-    x: k.info.desc.x,
-    y: k.info.desc.y,
-    w: 340,
-    h: 34,
-    text: k.info.sample.desc,
-    fontSize: 11,
-    color: T.text[3],
-    wrap: true,
-    lineHeight: 15,
-  });
-  b.text("preview_current", preview, {
-    x: k.info.current.x,
-    y: k.info.current.y,
-    w: 340,
-    h: 18,
-    text: k.info.sample.current,
-    fontSize: 11,
-    color: T.gold[4],
-  });
-
-  // ④ 右栏属性三行示意（标题 + 两行 kv，行距 = 18 + spacing 6）
-  const attr = GEOM.attribute;
-  ["属性（较下一阶）", "攻击　　　+12", "生命　　　+80"].forEach((text, index) => {
-    b.text(`preview_attr_${index}`, preview, {
-      x: attr.x,
-      y: attr.y - 9 - index * 24,
-      w: 224,
-      h: 18,
-      text,
-      fontSize: index === 0 ? 13 : 12,
-      color: index === 0 ? T.gold[4] : T.text[3],
-      hAlign: 0,
-    });
-  });
-}
-
-/**
  * 生成一窗
  * @param k KINDS 里的一项
  */
@@ -297,10 +149,6 @@ function buildKind(k) {
 
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
-  // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
-  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
-  buildPreview(b, preview, k);
-
   // ① 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的 paintRoundedPanel）
   const center = b.glassPanel(k.center, root, {
     x: GEOM.center.x,
@@ -380,7 +228,6 @@ function buildKind(k) {
   });
 
   b.custom(scriptType(`ui/components/dialogs/${k.body}.ts.meta`), root, {
-    editorPreview: { __id__: preview },
     center: { __id__: center },
     scroll: { __id__: scroll },
     content: { __id__: content },

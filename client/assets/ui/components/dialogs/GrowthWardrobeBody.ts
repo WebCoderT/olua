@@ -41,9 +41,6 @@ export default class GrowthWardrobeBody extends Component {
     return GrowthWardrobeBody.prefabs[kind] ?? null;
   }
 
-  /** 仅编辑器可见的外壳 + 三栏示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /**
    * 页签条（`TabBar.prefab` 实例，#1681）
    *
@@ -94,7 +91,6 @@ export default class GrowthWardrobeBody extends Component {
   @property({ type: ToneButton })
   public effectiveButton: ToneButton | null = null;
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     // 提示行的金勾是 Graphics 现画的（绘制指令不进 prefab，与 #1603 同一个坑）：
@@ -109,7 +105,6 @@ export default class GrowthWardrobeBody extends Component {
   /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
   public isComplete(): boolean {
     return !!(
-      this.editorPreview &&
       this.center &&
       this.tabBar &&
       this.scroll &&

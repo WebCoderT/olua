@@ -8,8 +8,8 @@
  * - `AutoRecycleDialog.prefab`（520×540：说明行 + 部位×等级段勾选清单 + 一键回收）
  *
  * 三个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
- * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
- * （真外壳 + 数据区示意，运行时 Body.onLoad 整块隐藏）。
+ * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
+ * prefab 只留真实静态件，格子 / 卡片 / 勾选行都是运行时铺。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/economy.ts` 的 bagDialogLayout /
  * autoRecycleDialogLayout、`character.ts` 的 fashionDialogLayout、`configs/layout/panels.ts` 的
@@ -17,7 +17,7 @@
  *
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 底部分区按钮字号（configs/layout/sizes.uiSize.middleButtonFontSize = T.fontSize.f14） */
@@ -29,7 +29,7 @@ const BUTTON_FONT = 14;
  *
  * 网格**不是滚动区**（7 行 × 11 列正好一屏，来自 bagGridLayout），槽位摆 (0,0) ——
  * `BagGridView` 自己在构造函数里把位置设成 (0,6)，槽位不能重复同一个偏移。
- * `editor_preview` 画满 7 行 × 11 格示意，运行时由 BagGridView 全量铺。
+ * 格子由 BagGridView 运行时全量铺（`Slot.prefab` 是单格组件），prefab 里不放示意格。
  */
 function buildBag() {
   const b = new PrefabBuilder("BagDialog");
@@ -45,34 +45,6 @@ function buildBag() {
 
   const root = b.node("BagDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "背包",
-    eyebrow: "快捷键 · B",
-  });
-
-  // 网格示意：7 行 × 11 列（与真实网格同尺寸，空格只有 1px 弱金线）
-  // 网格节点自身位置 (0,6)（bagGridLayout.position），示意要按同一个中心摆
-  const gridCenterY = 6;
-  const top = gridCenterY + GRID.height / 2;
-  for (let row = 0; row < CELL.rows; row += 1) {
-    for (let col = 0; col < CELL.columns; col += 1) {
-      const x = (col - (CELL.columns - 1) / 2) * (CELL.size + CELL.gap);
-      const y = top - CELL.size / 2 - row * (CELL.size + CELL.gap);
-      b.roundRect(`preview_cell_${row}_${col}`, preview, {
-        x,
-        y,
-        w: CELL.size,
-        h: CELL.size,
-        fill: T.surface[1],
-        stroke: T.line[1],
-        lineWidth: 1,
-        radius: T.radius.r1,
-      });
-    }
-  }
-
   // ① 网格槽位（(0,0)；BagGridView 挂这里）
   const gridSlot = b.group("bag_grid_slot", root, { x: GRID.x, y: GRID.y, w: GRID.width, h: GRID.height });
   // ② 底部四键（档位与 05 稿一致：整理 ghost、两个自动金键、丢弃危险）
@@ -134,7 +106,6 @@ function buildBag() {
     hAlign: 2,
   });
   b.custom(scriptType("ui/components/dialogs/BagBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     gridSlot: { __id__: gridSlot },
     tidyButton: { __id__: tidy.tone },
     autoRecycleButton: { __id__: autoRecycle.tone },
@@ -152,8 +123,7 @@ function buildBag() {
 /**
  * 时装：当前穿戴行 + 四列卡片滚动区 + 页脚
  *
- * 卡片是数据驱动的（20 套，拥有 / 穿戴状态运行时算），`editor_preview` 画两行四列示意：
- * 卡片 = 圆角底板 + 图标 + 名称 + 状态角标（几何同 layout.card）。
+ * 卡片是数据驱动的（20 套，拥有 / 穿戴状态运行时算），prefab 里不放示意卡。
  */
 function buildFashion() {
   const b = new PrefabBuilder("FashionDialog");
@@ -167,57 +137,6 @@ function buildFashion() {
 
   const root = b.node("FashionDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "衣 柜",
-    eyebrow: "时装",
-  });
-
-  // 卡片示意：两行 × 四列（网格中心为原点、行号越大越负，与 createCard 同款）
-  const top = LIST.y + LIST.height / 2;
-  const stepX = CARD.width + CARD.gap;
-  const stepY = CARD.height + CARD.gap;
-  const names = ["布衣", "轻盔", "战袍", "夜行衣", "金缕衣", "道袍", "重铠", "锦袍"];
-  const states = ["已穿戴", "点击穿上", "380 绑定元宝", "未开放"];
-  for (let row = 0; row < 2; row += 1) {
-    for (let col = 0; col < CARD.columns; col += 1) {
-      const index = row * CARD.columns + col;
-      const cardName = `preview_card_${row}_${col}`;
-      const x = (col - (CARD.columns - 1) / 2) * stepX;
-      const y = top - CARD.height / 2 - row * stepY;
-      const card = b.group(cardName, preview, { x, y, w: CARD.width, h: CARD.height });
-      b.roundRect(`${cardName}_plate`, card, {
-        w: CARD.width,
-        h: CARD.height,
-        fill: row === 0 && col === 0 ? T.surface[2] : T.surface[1],
-        stroke: row === 0 && col === 0 ? T.gold[3] : T.surface[3],
-        lineWidth: row === 0 && col === 0 ? 2 : 1,
-        radius: CARD.radius,
-      });
-      b.roundRect(`${cardName}_icon`, card, {
-        x: 0,
-        y: 36,
-        w: 64,
-        h: 64,
-        fill: T.surface[3],
-        stroke: T.line[2],
-        lineWidth: 1,
-        radius: T.radius.r1,
-      });
-      b.text(`${cardName}_name`, card, { x: 0, y: -20, w: 120, h: 20, text: names[index], fontSize: 13, color: T.text[1] });
-      b.text(`${cardName}_state`, card, {
-        x: 0,
-        y: -50,
-        w: 122,
-        h: 18,
-        text: states[index % states.length],
-        fontSize: 10,
-        color: index === 0 ? T.gold[3] : T.text[3],
-      });
-    }
-  }
-
   // ① 当前穿戴行
   const current = b.text("fashion_current", root, {
     x: CURRENT.x,
@@ -241,7 +160,6 @@ function buildFashion() {
   b.scrollView(scroll, content);
 
   b.custom(scriptType("ui/components/dialogs/FashionBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     currentLabelNode: { __id__: current },
     scroll: { __id__: scroll },
     content: { __id__: content },
@@ -255,8 +173,8 @@ function buildFashion() {
 /**
  * 自动回收：说明行 + 部位×等级段勾选清单 + 底部「一键回收」
  *
- * 清单是数据驱动的（部位来自装备槽配置、等级段来自 recycleLevelBands，一行三列），
- * `editor_preview` 画两节示意（节标题 + 三列勾选行）。底部「自动回收」开关是运行时
+ * 清单是数据驱动的（部位来自装备槽配置、等级段来自 recycleLevelBands，一行三列）。
+ * 底部「自动回收」开关是运行时
  * CheckRow（自带勾选态），不进 prefab —— 只留出它该占的横向位置（按钮在左、开关在右）。
  */
 function buildAutoRecycle() {
@@ -273,55 +191,6 @@ function buildAutoRecycle() {
 
   const root = b.node("AutoRecycleDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, { width: W, height: H, title: "自动回收", eyebrow: "自动 · 背包" });
-
-  // 清单示意：两节（节标题 + 三列 × 三行勾选行），从内容容器顶边往下排
-  const top = LIST.y + LIST.height / 2 - LIST.padding;
-  let cursor = top;
-  const sectionNames = ["武器", "衣服"];
-  sectionNames.forEach((sectionName, sectionIndex) => {
-    b.text(`preview_section_${sectionIndex}`, preview, {
-      x: 0,
-      y: cursor - SECTION.height / 2,
-      w: LIST.width - LIST.padding * 2,
-      h: SECTION.height,
-      text: sectionName,
-      fontSize: SECTION.fontSize,
-      color: T.gold[3],
-      hAlign: 0,
-    });
-    cursor -= SECTION.height;
-    for (let row = 0; row < 3; row += 1) {
-      for (let col = 0; col < LIST.columns; col += 1) {
-        const cellName = `preview_band_${sectionIndex}_${row}_${col}`;
-        const x = (col - (LIST.columns - 1) / 2) * (cellWidth + LIST.columnGap);
-        const y = cursor - LIST.rowHeight / 2 - row * (LIST.rowHeight + LIST.rowSpacing);
-        const cell = b.group(cellName, preview, { x, y, w: cellWidth, h: LIST.rowHeight });
-        b.roundRect(`${cellName}_box`, cell, {
-          x: -cellWidth / 2 + 8,
-          y: 0,
-          w: 14,
-          h: 14,
-          fill: sectionIndex === 0 && row === 0 && col === 0 ? T.gold[3] : T.surface[2],
-          stroke: T.line[3],
-          lineWidth: 1,
-          radius: T.radius.r1,
-        });
-        b.text(`${cellName}_label`, cell, {
-          x: 8,
-          y: 0,
-          w: cellWidth - 24,
-          h: LIST.rowHeight,
-          text: `${sectionIndex === 0 ? 1 : 16}-${sectionIndex === 0 ? row * 5 + 10 : row * 5 + 25}级`,
-          fontSize: 12,
-          color: T.text[1],
-          hAlign: 0,
-        });
-      }
-    }
-    cursor -= 3 * (LIST.rowHeight + LIST.rowSpacing);
-  });
-
   // ① 说明行
   const hint = b.text("auto_recycle_dialog_hint", root, {
     x: HINT.x,
@@ -355,7 +224,6 @@ function buildAutoRecycle() {
   });
 
   b.custom(scriptType("ui/components/dialogs/AutoRecycleBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     hintNode: { __id__: hint },
     scroll: { __id__: scroll },
     content: { __id__: content },

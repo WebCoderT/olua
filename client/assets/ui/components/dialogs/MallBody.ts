@@ -35,9 +35,6 @@ export default class MallBody extends Component {
     return MallBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三枚页签 / 三张卡片示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
 
   /** 绑定元宝数字（购买成功后原地刷新） */
   @property({ type: Node })
@@ -81,7 +78,6 @@ export default class MallBody extends Component {
   //#endregion
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
     // 空态提示默认 `active: false`（渲染时按当前页是否有货切）—— 关着的节点进不了
     // `getComponentsInChildren` 的遍历，字体得单独补一次，否则它一亮起来就是系统字体
@@ -91,7 +87,6 @@ export default class MallBody extends Component {
   /** @property 引用是否齐全（缺一个就退回旧路径） */
   public isComplete(): boolean {
     return [
-      this.editorPreview,
       this.bindGold,
       this.tabsRoot,
       this.list,

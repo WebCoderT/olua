@@ -30,9 +30,6 @@ export default class AttrAllocateBody extends Component {
     return AttrAllocateBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 两段行示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 剩余点数的数值（右对齐；加完点只改这一处） */
   @property({ type: Node })
   public pointsValueNode: Node | null = null;
@@ -63,14 +60,13 @@ export default class AttrAllocateBody extends Component {
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
-    if (this.editorPreview) this.editorPreview.active = false;
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(this.editorPreview && this.pointsValue && this.overview && this.rows);
+    return !!(this.pointsValue && this.overview && this.rows);
   }
 
   /** 写剩余点数（只写 string，样式归 prefab） */

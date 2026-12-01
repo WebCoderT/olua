@@ -19,7 +19,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -245,23 +245,15 @@ try {
       }
     }
 
-    if (expectPreview) {
-      const rootChildren = childrenOf(root);
-      check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役（本窗本来也没有）
-      const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-      check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
-    } else {
-      // 内嵌页没有外壳：不该出现外壳示意的任何一件
-      check("内嵌页没有 editor_preview（它不自带外壳）", !byName("editor_preview"));
-      check("内嵌页没有外壳底板 preview_plate", !byName("preview_plate"));
-    }
+    // 形态（#1689）：两窗都只留真实静态件 —— 内嵌页本来就没有外壳，主窗的外壳由运行时 createDialog 建
+    const rootChildren = childrenOf(root);
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
     // 两窗都没有页脚（layout 都不带 foot / footTexts；#1673 起这个概念整体退役了）
     check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
-    for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
-      check(`外壳示意不含页脚件 ${sub}（无页脚的窗别 mock 页脚）`, !byName(sub));
-    }
     check("外壳实例上没有 Foot* override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
 
@@ -384,13 +376,14 @@ try {
     check(`小键 ${socialContract.nodes[buttonField]} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
   }
 
-  // 帮会页示意（默认页不能空着：编辑器里要看得见界面）
-  check("外壳示意含帮会页提示（默认页不空）", !!socialPrefab.byName("preview_guild_hint"));
-  check("外壳示意含帮会列表首行示意", !!socialPrefab.byName("preview_guild_row_0") && !!socialPrefab.byName("preview_guild_row_2"));
-  check(
-    "帮会行示意宽 = guildDialogLayout.row.size（示意与真页同尺）",
-    socialPrefab.sizeOf(socialPrefab.byName("preview_guild_row_0"))?.width === num(fieldBody(guildLayout, "row"), /size: new Size\((\d+), \d+\)/, "guild.row.width"),
-  );
+  // 帮会行 prefab 还没建（#1689 登记待办）：六块滚动框全部留空，prefab 里不许有手画行
+  for (const nodeName of Object.values(socialContract.nodes)) {
+    if (!/_(list)$/.test(nodeName)) continue;
+    const list = socialPrefab.byName(nodeName);
+    const view = socialPrefab.compOf(list, "cc.ScrollView");
+    const content = view?._content && socialPrefab.objs[view._content.__id__];
+    check(`${nodeName} 的 content 留空（行 prefab 待建）`, (content?._children ?? []).length === 0, `实际 ${(content?._children ?? []).length} 个子节点`);
+  }
 
   checkBody(socialPrefab, JSON.parse(read("assets/ui/components/dialogs/SocialBody.ts.meta")).uuid, {
     label: "SocialBody",
@@ -493,7 +486,7 @@ try {
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
-  check("SocialBody: onLoad 隐藏 editor_preview", /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(read("assets/ui/components/dialogs/SocialBody.ts")));
+  check("SocialBody: onLoad 不再有预览块引用（#1689）", !/editorPreview/.test(read("assets/ui/components/dialogs/SocialBody.ts")));
   check(
     "SocialBody: onLoad 拦六块滚动区穿透",
     /blockClickThrough\(scroll\)/.test(read("assets/ui/components/dialogs/SocialBody.ts")) &&
@@ -604,7 +597,7 @@ try {
   );
   /** 旧实现按 roleId 建的行名（`social_friend_row_<roleId>` 等）与帮会行名 */
   const runtimeRowNames = namesOf(socialObjs).filter((n) => /_row_\d+$/.test(n) && !n.startsWith("preview_"));
-  check("反证：行名不进 prefab（数据驱动，只在 preview 里示意）", runtimeRowNames.length === 0, runtimeRowNames.join(","));
+  check("反证：行名不进 prefab（数据驱动，运行时按好友 / 帮会数据建）", runtimeRowNames.length === 0, runtimeRowNames.join(","));
   const guildRuntimeRows = namesOf(guildObjs).filter((n) => /^guild_(row|member_row|applicant_row)_/.test(n));
   check("反证：帮会行名不进 prefab", guildRuntimeRows.length === 0, guildRuntimeRows.join(","));
   check("反证：错 uuid 的 meta 与场景对不上", "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/SocialDialog.prefab.meta")).uuid);

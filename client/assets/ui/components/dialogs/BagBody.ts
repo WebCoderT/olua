@@ -30,9 +30,6 @@ export default class BagBody extends Component {
     return BagBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 格子示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 网格挂载槽位（(0,0)，`BagGridView` 挂这里；网格自己带 (0,6) 的行列偏移） */
   @property({ type: Node })
   public gridSlot: Node | null = null;
@@ -63,7 +60,6 @@ export default class BagBody extends Component {
     return this.countHintNode?.getComponent(Label) ?? null;
   }
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }

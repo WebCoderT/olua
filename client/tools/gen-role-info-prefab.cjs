@@ -1,16 +1,12 @@
-// #1517 角色信息弹窗**本体** prefab 生成器（编辑器预览块 + 13 装备槽 + 8 属性行 + 3 入口按钮）
+// #1517 角色信息弹窗**本体** prefab 生成器（13 装备槽 + 8 属性行 + 3 入口按钮）
 //
 // 复用 #1422 PrefabBuilder 模板。三条教训写在最前面：
 // - #1426：`cc.Prefab.data` 与每个 `PrefabInfo.root` 必须指向「无父 cc.Node」的真实 id，不能按 index 写死
 // - #1494：根节点**先建、排数组里第一个 cc.Node** —— 根排最后时 Cocos 编辑器会把第一个子节点改名成 prefab 名
 // - #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
 //
-// 「编辑器里能看到 UI」的做法（用户原话：要像 NpcDialog 一样看得到正常 UI，而不是一个空的）：
-// 外壳（底板 / 标题 / 眉题 / 关闭键）由 DialogFrame.prefab 的嵌套实例提供（页脚 #1673 已整体退役），
-// 但它们的**行为接线在 start 里，start 不进编辑器执行路径**；同理本体的数据填充也不在编辑器跑。
-// 所以本 prefab 自带一块 `editor_preview`：真 VectorPlate 底板 + 真 FillRect 金线 + 真 Label 文案 +
-// 内观占位 + 自动穿戴占位，运行时 RoleInfoBody.onLoad 整块隐藏（否则会跟 DialogFrame 叠出第二层壳）。
-// 13 个装备槽 / 8 行基础属性 / 3 个入口按钮则是**真实的实体节点**（运行时只往里填数据，不重建）。
+// #1689 起没有 `editor_preview`：prefab 只留真实静态件 —— 13 个装备槽 /
+// 8 行基础属性 / 3 个入口按钮。外壳由运行时 `createDialog` 建，内观与自动穿戴行由运行时挂。
 //
 // 用法：node client/tools/gen-role-info-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
@@ -114,7 +110,6 @@ const ENTRIES = [
   { name: "role_fashion_button", x: 285, y: -40, text: "时 装" },
 ];
 const ENTRY_SIZE = { width: 84, height: 32, fontSize: 12 };
-const AUTO_WEAR = { name: "preview_auto_wear", x: -126, y: -192, width: 170, height: 20, fontSize: 11 };
 
 class PrefabBuilder {
   constructor(name) {
@@ -432,7 +427,6 @@ class PrefabBuilder {
       "_parent",
       "_target",
       "label",
-      "editorPreview",
       "inShowSlot",
       "leftSlots",
       "rightSlots",
@@ -481,58 +475,6 @@ class PrefabBuilder {
   const root = b.node("RoleInfoDialog", null, [], [], 0, 0);
   const rootUt = b.uiTransform(PANEL.width, PANEL.height, root);
 
-  //#region editor_preview：只在编辑器可见的一整块「外壳 + 占位」（运行时 onLoad 整块隐藏）
-  const preview = b.node("editor_preview", root, [], [], 0, 0);
-  const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
-  const previewChildren = [];
-
-  // 外壳 = `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
-  //
-  // 改前这里照着公共 prefab 画了 8 个节点（VectorPlate 底板 + 标题 / 眉题 / 关闭键 /
-  // 金线 + 页脚线 / 两端小字）：公共组件改版式时这份不会跟着变，而且文案是烘死的字符串，
-  // 与运行时 `createDialog({title, eyebrow})` 传的各写了一遍。
-  // 现在只覆盖本窗不同的值（尺寸 / 文案），其余全部来自目标 prefab。页脚 #1673 已整体退役。
-  const shellStub = appendPrefabInstance(b, preview, {
-    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息", "快捷键 · C"),
-  });
-  previewChildren.push(shellStub);
-
-  // 内观占位：运行时是 RoleInShowView（角色立绘），编辑器里给一块淡板 + 说明，别看起来像空的。
-  // 宽度 140（人物本体实际只占 x -190~10，见 equipmentSlotLayout.groups 的注释）—— 再宽就压到右槽位列了
-  const inShowPreview = b.node("preview_in_show", preview, [], [], -40, 53);
-  const inShowPreviewUt = b.uiTransform(200, 300, inShowPreview);
-  b.objs[inShowPreview]._components = [{ __id__: inShowPreviewUt }];
-  const inShowPlate = b.node("preview_in_show_plate", inShowPreview, [], [], 0, 0);
-  const inShowPlateUt = b.uiTransform(140, 300, inShowPlate);
-  const inShowPlateGfx = b.graphics(inShowPlate);
-  const inShowPlateComp = b.fillRect(inShowPlate, SURFACE_3);
-  b.objs[inShowPlate]._components = [{ __id__: inShowPlateUt }, { __id__: inShowPlateGfx }, { __id__: inShowPlateComp }];
-  const inShowHint = b.node("preview_in_show_hint", inShowPreview, [], [], 0, -130);
-  const inShowHintUt = b.uiTransform(200, 20, inShowHint);
-  const inShowHintLabel = b.label(inShowHint, "内观 · 运行时显示角色立绘", 11, 20, 1, 1, TEXT_4);
-  b.objs[inShowHint]._components = [{ __id__: inShowHintUt }, { __id__: inShowHintLabel }];
-  b.objs[inShowPreview]._children = [{ __id__: inShowPlate }, { __id__: inShowHint }];
-  previewChildren.push(inShowPreview);
-
-  // 「自动穿戴」占位行（运行时由 CheckRow 现建在 body 本体上，这一行只是编辑器里的样子）
-  const autoWear = b.node(AUTO_WEAR.name, preview, [], [], AUTO_WEAR.x, AUTO_WEAR.y);
-  const autoWearUt = b.uiTransform(AUTO_WEAR.width, AUTO_WEAR.height, autoWear);
-  b.objs[autoWear]._components = [{ __id__: autoWearUt }];
-  const awBox = b.node("preview_auto_wear_checkbox", autoWear, [], [], -AUTO_WEAR.width / 2 + 4, 0);
-  const awBoxUt = b.uiTransform(16, 16, awBox, anchorLeft);
-  const awBoxSprite = b.sprite(awBox, frameOf("resources/ui/login/icon-checkbox.png.meta"));
-  b.objs[awBox]._components = [{ __id__: awBoxUt }, { __id__: awBoxSprite }];
-  const awLabel = b.node("preview_auto_wear_label", autoWear, [], [], -AUTO_WEAR.width / 2 + 24, 0);
-  const awLabelUt = b.uiTransform(AUTO_WEAR.width - 24, AUTO_WEAR.height, awLabel, anchorLeft);
-  const awLabelComp = b.label(awLabel, "自动穿戴", AUTO_WEAR.fontSize, AUTO_WEAR.height, 0, 1, TEXT_4);
-  b.objs[awLabel]._components = [{ __id__: awLabelUt }, { __id__: awLabelComp }];
-  b.objs[autoWear]._children = [{ __id__: awBox }, { __id__: awLabel }];
-  previewChildren.push(autoWear);
-
-  b.objs[preview]._children = previewChildren.map((id) => ({ __id__: id }));
-  b.objs[preview]._components = [{ __id__: previewUt }];
-  //#endregion
 
   //#region 内观容器（运行时 RoleInShowView 挂进来，位置即改造前 dialog 上的 (-40, 53)）
   const inShowSlot = b.node("in_show_slot", root, [], [], -40, 53);
@@ -624,7 +566,6 @@ class PrefabBuilder {
 
   // 本体组件（八个 @property 引用；引用不全时 RoleInfoDialog 会退回旧工厂）
   const body = b.custom(BODY, root, {
-    editorPreview: null,
     inShowSlot: null,
     leftSlots: null,
     rightSlots: null,
@@ -635,9 +576,8 @@ class PrefabBuilder {
     fashionButton: null,
   });
 
-  b.objs[root]._children = [preview, inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
+  b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
-  b.objs[body].editorPreview = { __id__: preview };
   b.objs[body].inShowSlot = { __id__: inShowSlot };
   b.objs[body].leftSlots = { __id__: groupIds.left };
   b.objs[body].rightSlots = { __id__: groupIds.right };

@@ -19,8 +19,8 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
-const { CONTENT_INSTANCES, contentInstanceErrors } = require("./lib/prefab-content.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { CONTENT_SAMPLES, contentSampleErrors } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -210,19 +210,19 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役（Foot 子树 / footTexts 全删）
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
 
-    // 预览里的任务行 = `lib/ListRow.prefab` 嵌套实例（#1667）：底板 / 三列文字 / ready 态
+    // 任务行 = `lib/ListRow.prefab` 嵌套实例（#1689）：底板 / 三列文字 / ready 态
     // 全在目标 prefab 里，生成器只覆盖行数据与 configs 来的列几何（详情窗没有行，跳过）
-    const rowSpec = CONTENT_INSTANCES.find((spec) => spec.prefab === `${contract.name}.prefab`);
+    const rowSpec = CONTENT_SAMPLES.find((spec) => spec.prefab === `${contract.name}.prefab`);
     if (rowSpec) {
-      const rowErrs = contentInstanceErrors(objs, rowSpec);
+      const rowErrs = contentSampleErrors(objs, rowSpec);
       check("预览行是 ListRow.prefab 实例且文案 / 几何走属性传递", rowErrs.length === 0, rowErrs.join("；"));
     }
 
@@ -259,7 +259,7 @@ try {
     check("内容容器行距 = 旧工厂缺省 spacing", layout?._spacingY === gap, `${layout?._spacingY}`);
   };
 
-  /** Body 组件（根上唯一带 editorPreview 的组件）的引用守点 */
+  /** Body 组件（根上唯一挂着弹窗脚本的那个组件）的引用守点 */
   const checkBody = (p, scriptUuid, expected) => {
     const { objs, root } = p;
     const type = compressUuid(scriptUuid);
@@ -307,7 +307,6 @@ try {
   checkBody(questPrefab, JSON.parse(read("assets/ui/components/dialogs/QuestBody.ts.meta")).uuid, {
     label: "QuestBody",
     nodes: {
-      editorPreview: questContract.nodes.editorPreview,
       tabBarNode: questContract.nodes.tabBar,
       scroll: questContract.nodes.list,
       content: questContract.nodes.content,
@@ -326,11 +325,12 @@ try {
     `(${detailPrefab.byName(detailContract.nodes.list)?._lpos.x},${detailPrefab.byName(detailContract.nodes.list)?._lpos.y})`,
   );
   check("详情窗没有页签（单列表窗）", !detailPrefab.nodes.some((n) => (n._components ?? []).some((r) => detailPrefab.objs[r.__id__]?.__type__ === TYPES.tabItem)));
-  check("示意卡宽 = layout.card.width（440）", detailPrefab.sizeOf(detailPrefab.byName("preview_quest_card_0"))?.width === CARD_WIDTH);
+  // 任务卡 prefab 还没建（#1689 登记待办）：详情窗滚动框留空
+  const detailContent = detailPrefab.byName(detailContract.nodes.content);
+  check("详情窗 content 留空（任务卡 prefab 待建）", (detailContent?._children ?? []).length === 0, `实际 ${(detailContent?._children ?? []).length} 个子节点`);
   checkBody(detailPrefab, JSON.parse(read("assets/ui/components/dialogs/QuestDetailBody.ts.meta")).uuid, {
     label: "QuestDetailBody",
     nodes: {
-      editorPreview: detailContract.nodes.editorPreview,
       scroll: detailContract.nodes.list,
       content: detailContract.nodes.content,
     },
@@ -355,7 +355,7 @@ try {
   })) {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
-    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
     check(`${name}: onLoad 拦滚动区穿透`, /blockClickThrough\(this\.scroll\)/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
@@ -386,8 +386,8 @@ try {
   console.log("\n— C. 反证 —");
   const questObjs = JSON.parse(read("assets/ui/prefabs/dialogs/QuestDialog.prefab"));
 
-  // 预览内容块是引用：拿掉行上的一条 nameText override 必须被 contentInstanceErrors 检出（#1667）
-  const previewRowSpec = CONTENT_INSTANCES.find((spec) => spec.prefab === "QuestDialog.prefab");
+  // 样板行是引用：拿掉行上的一条 nameText override 必须被 contentSampleErrors 检出（#1689）
+  const previewRowSpec = CONTENT_SAMPLES.find((spec) => spec.prefab === "QuestDialog.prefab");
   const brokenRow = JSON.parse(JSON.stringify(questObjs));
   for (const inst of brokenRow.filter((o) => o?.__type__ === "cc.PrefabInstance")) {
     const ref = inst.propertyOverrides.find((r) => brokenRow[r.__id__].propertyPath.join(".") === "nameText");
@@ -395,7 +395,7 @@ try {
     inst.propertyOverrides.splice(inst.propertyOverrides.indexOf(ref), 1);
     break;
   }
-  check("反证：行少了 nameText override 必须被检出", contentInstanceErrors(brokenRow, previewRowSpec).length > 0);
+  check("反证：行少了 nameText override 必须被检出", contentSampleErrors(brokenRow, previewRowSpec).length > 0);
   const detailObjs = JSON.parse(read("assets/ui/prefabs/dialogs/QuestDetailDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
@@ -429,7 +429,7 @@ try {
     namesOf(questObjs).includes(questContract.nodes.tabBar) && !namesOf(detailObjs).includes(questContract.nodes.tabBar),
   );
   check(
-    "反证：任务行 / 详情卡名不进 prefab（数据驱动，只在 preview 里示意）",
+    "反证：任务行 / 详情卡名不进 prefab（数据驱动，运行时按 QuestStore 建）",
     !namesOf(questObjs).some((n) => n.startsWith("quest_row_")) && !namesOf(detailObjs).some((n) => n.startsWith("quest_detail_card_")),
   );
   check(

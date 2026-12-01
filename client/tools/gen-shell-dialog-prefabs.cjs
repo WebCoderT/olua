@@ -10,10 +10,8 @@
  * 壳体由 `DialogFrame.prefab` 提供（`createDialog` / `BaseDialog.openFrame` 实例化它），
  * 本 prefab 只承载外壳**里面**的那一层。所以：
  * - 根尺寸 = 弹窗尺寸，子节点坐标以弹窗中心为原点（与旧代码 `dialog.addChild(...)` 同坐标系）；
- * - 第一子节点是 `editor_preview`（外壳实例，运行时 Body.onLoad 整块隐藏）——
- *   它只 mock **外壳**，真实内容就是根下带 @property 引用的实体节点。这与 #1572 世界地图
- *   把内容也 mock 一份不同：那里的地图区/右栏是运行时按快照建的，编辑器里本来没东西可看；
- *   这两个弹窗的内容是静态的（两行动作 / 三个模板），再 mock 一遍就是把同一份内容抄两遍。
+ * - 根下只有**真实静态件**（设置窗两行动作 / 传送窗滚动区与三份模板）。#1689 起没有
+ *   `editor_preview`：外壳由运行时 `createDialog` 建，prefab 里再摆一个壳就是第二份复制。
  *
  * 几何与配色的**唯一来源**是 configs（`configs/layout/dialogs/system.ts` 的
  * settingsDialogLayout、`world.ts` 的 mapTeleportDialogLayout、`tokens.ts` 的配色、
@@ -21,7 +19,7 @@
  *
  * 用法：node client/tools/gen-shell-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
@@ -65,8 +63,6 @@ function buildSettings() {
   const root = b.node("SettingsDialog", null, {});
   b.ui(root, W, H);
   // 外壳 = DialogFrame.prefab 的嵌套实例（底板 / 标题 / 眉题 / 关闭键 / 金线全来自目标 prefab），运行时整块隐藏
-  const preview = shellPreview(b, root, { width: W, height: H, title: "设置", eyebrow: "系统" });
-
   const rows = {};
   for (const row of ROWS) {
     const rowNode = b.group(row.node, root, { x: 0, y: row.y, w: 400, h: 52 });
@@ -82,7 +78,6 @@ function buildSettings() {
   const select = rows.settings_select_row;
   const logout = rows.settings_logout_row;
   b.custom(scriptType("ui/components/dialogs/SettingsDialogBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     selectNameNode: { __id__: select.name },
     selectDescNode: { __id__: select.desc },
     selectButton: { __id__: select.button.tone },
@@ -122,8 +117,6 @@ function buildTeleport() {
 
   const root = b.node("MapTeleportDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, { width: W, height: H, title: "大陆传送官", eyebrow: "世界地图" });
-
   // ② 滚动区（Mask + ScrollView；内容顶对齐、纵向 Layout 自适应）
   const scroll = b.group("map_teleport_scroll", root, { x: 0, y: 0, w: VIEW.width, h: VIEW.height });
   const content = b.group("map_teleport_content", scroll, {
@@ -170,12 +163,8 @@ function buildTeleport() {
     color: T.text[3],
   });
 
-  // ④ editor_preview 里的内容示意（两块分组各 4 个格）：只是给编辑器看的静帧
-  paintTeleportPreview(b, preview, { VIEW, GROUP_TITLE, GRID, CELL });
-
   // 根挂 Body 组件：@property 回填（六项全是**节点**引用；按钮与等级行由 Body 按契约名字在克隆体里取）
   b.custom(scriptType("ui/components/dialogs/MapTeleportBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     scroll: { __id__: scroll },
     content: { __id__: content },
     groupTitleTemplate: { __id__: groupTitle },
@@ -183,69 +172,6 @@ function buildTeleport() {
     cellTemplate: { __id__: cell },
   });
   return b;
-}
-
-/**
- * 传送官的内容示意（`editor_preview` 内）：两块分组 × 每行 4 格
- *
- * 只用 `RoundRect` + `Label` 拼静态静帧（不是 `ToneButton`）：mock 不该带 cc.Button，
- * 也不该有被误接线的 @property —— 它运行时整块隐藏，只是让编辑器里看得出「满屏地图格」。
- */
-function paintTeleportPreview(b, preview, geo) {
-  const { VIEW, GROUP_TITLE, GRID, CELL } = geo;
-  /** 内容顶边（预览块坐标：视口居中在 (0,0)，顶边 = +215） */
-  const top = VIEW.height / 2;
-  /** 每行 4 格：4×123 + 3×20 = 552，行宽不足 580，居中后首格中心在 -214.5 */
-  const rowWidth = 4 * CELL.width + 3 * GRID.spacingX;
-  const cellXs = [0, 1, 2, 3].map((i) => -rowWidth / 2 + CELL.width / 2 + i * (CELL.width + GRID.spacingX));
-  const groups = [
-    { title: "主城", names: ["比奇城", "沙巴克", "苍月岛", "白日门"], levels: ["不限", "不限", "Lv.15", "Lv.20"], locked: [false, false, true, true], top },
-    { title: "野外", names: ["沃玛森林", "祖玛寺庙", "赤月峡谷", "石墓阵"], levels: ["Lv.10", "Lv.22", "Lv.30", "Lv.26"], locked: [false, true, true, true], top: top - 140 },
-  ];
-  groups.forEach((group, gi) => {
-    b.text(`preview_group_title_${gi}`, preview, {
-      x: 0,
-      y: group.top - GROUP_TITLE.height / 2,
-      w: VIEW.width,
-      h: GROUP_TITLE.height,
-      text: group.title,
-      fontSize: GROUP_TITLE.fontSize,
-      color: T.gold[4],
-    });
-    const rowCenter = group.top - GROUP_TITLE.height - GRID.spacingY - CELL.height / 2;
-    group.names.forEach((name, i) => {
-      const x = cellXs[i];
-      const cellNode = b.group(`preview_cell_${gi}_${i}`, preview, { x, y: rowCenter, w: CELL.width, h: CELL.height });
-      b.roundRect("cell_plate", cellNode, {
-        x: 0,
-        y: (CELL.height - 36) / 2,
-        w: CELL.width,
-        h: 36,
-        fill: group.locked[i] ? T.surface[1] : T.surface[3],
-        stroke: T.line[2],
-        lineWidth: 1,
-        radius: T.radius.r2,
-      });
-      b.text("cell_name", cellNode, {
-        x: 0,
-        y: (CELL.height - 36) / 2,
-        w: CELL.width,
-        h: 36,
-        text: name,
-        fontSize: 14,
-        color: group.locked[i] ? T.text[4] : T.text[1],
-      });
-      b.text("cell_level", cellNode, {
-        x: 0,
-        y: -(CELL.height - CELL.levelHeight) / 2,
-        w: CELL.width,
-        h: CELL.levelHeight,
-        text: group.levels[i],
-        fontSize: CELL.levelFontSize,
-        color: group.locked[i] ? T.amber : T.text[3],
-      });
-    });
-  });
 }
 
 //#endregion

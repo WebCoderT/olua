@@ -22,7 +22,7 @@ const TEXT_LABEL_UUID = textLabelUuid();
 const fs = require("fs");
 const path = require("path");
 
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -142,14 +142,14 @@ try {
   };
 
   const BODY_REFS = {
-    bag: ["editorPreview", "gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabelNode", "countHintNode"],
-    fashion: ["editorPreview", "currentLabelNode", "scroll", "content"],
-    recycle: ["editorPreview", "hintNode", "scroll", "content", "recycleButton"],
+    bag: ["gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabelNode", "countHintNode"],
+    fashion: ["currentLabelNode", "scroll", "content"],
+    recycle: ["hintNode", "scroll", "content", "recycleButton"],
   };
   const BODY_TYPES = { bag: TYPES.bagBody, fashion: TYPES.fashionBody, recycle: TYPES.recycleBody };
   /** 文字实例根节点的字段（#1676：Label 由 getter 现取，prefab 里绑的是节点） */
   const TEXT_REFS = { bag: ["countLabelNode", "countHintNode"], fashion: ["currentLabelNode"], recycle: ["hintNode"] };
-  const NODE_REFS = { bag: ["editorPreview", "gridSlot"], fashion: ["editorPreview", "scroll", "content"], recycle: ["editorPreview", "scroll", "content"] };
+  const NODE_REFS = { bag: ["gridSlot"], fashion: ["scroll", "content"], recycle: ["scroll", "content"] };
   const COMP_REFS = {
     bag: [
       ["tidyButton", TYPES.toneButton],
@@ -227,13 +227,12 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层），真实内容不在它下面
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：标题 / 眉题走 override，prefab 里不再有画出来的外壳件
-    // #1673 页脚整体退役：外壳实例上不许再有指向 `/^Foot/` 的 override，根下也不许有实体页脚
-    const shellErrs = shellPreviewErrors(objs, { label: group.name });
-    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(group.nodes)) {
@@ -311,12 +310,8 @@ try {
       check("外壳实例上没有任何指向 Foot* 的 override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
       check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
-      // 示意：7 行 × 11 列（与真实网格同尺寸，看得出是背包）
-      const previewCells = nodes.filter((n) => /^preview_cell_\d+_\d+$/.test(n._name));
-      check("外壳示意画满 7×11 格", previewCells.length === 77, `${previewCells.length}`);
-      const firstCell = byName("preview_cell_0_0");
-      check("示意格尺寸 = bagGridLayout.cellSize", sizeOf(firstCell)?.width === bag.cellSize && sizeOf(firstCell)?.height === bag.cellSize);
-      check("示意格间距 = bagGridLayout.rowSpacing", byName("preview_cell_0_1")?._lpos.x - firstCell?._lpos.x === bag.cellSize + bag.cellGap, `${byName("preview_cell_0_1")?._lpos.x - firstCell?._lpos.x}`);
+      // 格子在运行时铺（`BagGridView`）：prefab 里只有空槽位，不许有示意格
+      check("prefab 里没有示意格（格子运行时铺）", !nodes.some((n) => /^preview_cell_/.test(n._name ?? "")));
     }
 
     if (key === "fashion") {
@@ -324,10 +319,8 @@ try {
       check("当前穿戴行 y = configs.current.position", current?._lpos.y === fashion.currentY, `${current?._lpos.y}`);
       check("当前穿戴行尺寸 = configs.current.size", sizeOf(current)?.width === fashion.currentWidth && sizeOf(current)?.height === fashion.currentHeight, `${sizeOf(current)?.width}×${sizeOf(current)?.height}`);
       check("当前穿戴行是 Label", !!compOf(current, "cc.Label"));
-      // 示意：两行 × 四列卡片
-      const previewCards = nodes.filter((n) => /^preview_card_\d+_\d+$/.test(n._name));
-      check("外壳示意画两行四列卡片", previewCards.length === 2 * fashion.columns, `${previewCards.length} / 期望 ${2 * fashion.columns}`);
-      // 页脚（#1673 已整体退役）：本窗也不该有实体 `*_foot`，由上面的 shellPreviewErrors 统一挡
+      // 卡片是运行时生成的（20 套）：prefab 里不许有示意卡
+      check("prefab 里没有示意卡（卡片运行时生成）", !nodes.some((n) => /^preview_card_/.test(n._name ?? "")));
     }
 
     if (key === "recycle") {
@@ -340,9 +333,8 @@ try {
       check("一键回收档位 = gold", tone?.tone === "gold", `${tone?.tone}`);
       check("一键回收位置 = configs.recycleButton.position", button?._lpos.x === recycle.buttonX && button?._lpos.y === recycle.buttonY, `(${button?._lpos.x},${button?._lpos.y})`);
       check("一键回收尺寸 = 160×36（与旧工厂一致）", sizeOf(button)?.width === recycleButtonSize.width && sizeOf(button)?.height === recycleButtonSize.height, `${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
-      // 示意：两节，每节 3 列 × 3 行勾选
-      const previewBands = nodes.filter((n) => /^preview_band_\d+_\d+_\d+$/.test(n._name));
-      check("外壳示意画两节 × 3 列 × 3 行勾选", previewBands.length === 2 * 3 * 3, `${previewBands.length}`);
+      // 勾选格是数据驱动的（部位 × 等级区间）：prefab 里不许有示意格
+      check("prefab 里没有示意勾选格（运行时铺）", !nodes.some((n) => /^preview_band_/.test(n._name ?? "")));
     }
 
     // Body 组件：存在、@property 全绑、指向的类型对
@@ -399,7 +391,7 @@ try {
     check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
     check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
-    check(`${key}：Body onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+    check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
 
   check("背包保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \{/.test(dialogSources.bag));

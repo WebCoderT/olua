@@ -11,20 +11,19 @@
  * 实体节点（`layout.addRow`），帮会页底部的「退出 / 解散」也是本体节点
  * （`layout.member.singleButtonPosition`）。
  *
- * `SocialDialog` 是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点、第一子节点是
- * `editor_preview`（真外壳 + 帮会页示意），运行时 `Body.onLoad` 整块隐藏。
+ * `SocialDialog` 是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。
+ * #1689 起**没有 `editor_preview`**：prefab 只留真实静态件（页签条 / 段落标题 / 滚动视口 /
+ * 输入槽 / 底部小键），行是数据驱动的，滚动框里不放任何手画副本。
  *
  * `GuildPanel` 是**内嵌页**：它自己没有外壳，根尺寸也取 `socialDialogLayout.size`，
- * 这样 `guildDialogLayout` 那套「弹窗坐标」可以原样用（编辑器里打开就是它在社交窗里的位置），
- * 不需要 `editor_preview`（两形态本身互为模板）。
+ * 这样 `guildDialogLayout` 那套「弹窗坐标」可以原样用（编辑器里打开就是它在社交窗里的位置）。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/social.ts` 的 socialDialogLayout /
- * guildDialogLayout、`tokens.ts` 配色、`sizes.ts` 的按钮档）。行是**数据驱动**的，
- * prefab 里只在 `editor_preview` 画几行示意。
+ * guildDialogLayout、`tokens.ts` 配色、`sizes.ts` 的按钮档）。
  *
  * 用法：node client/tools/gen-social-guild-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
@@ -88,83 +87,11 @@ function buildSocialDialog() {
   const PAGE = { title: { x: 0, y: 200, width: 560, height: 20 }, list: { x: 0, y: 40, width: 556, height: 312 } };
   /** 底部「按名加人」一行（layout.addRow） */
   const ADD = { input: { x: -70, y: -226, width: 400, height: 30 }, button: { x: 195, y: -226 } };
-  /** 帮会页示意（guildDialogLayout：提示 / 建帮行 / 列表首三行）—— 真页在 GuildPanel.prefab */
-  const GUILD = {
-    hint: { x: 0, y: 148, width: 560, height: 22 },
-    name: { x: -60, y: 110, width: 360, height: 34 },
-    create: { x: 195, y: 110 },
-    listTop: 64,
-    row: { width: 556, height: 48, radius: 6 },
-  };
 
   const root = b.node("SocialDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例
-  const preview = shellPreview(b, root, { width: W, height: H, title: "社 交", eyebrow: "好友 · 帮会" });
-
-  // ② 帮会页示意：一句提示 + 建帮行 + 三行帮会（默认页是「帮会」，空着就看不见界面）
-  b.text("preview_guild_hint", preview, {
-    x: GUILD.hint.x,
-    y: GUILD.hint.y,
-    w: GUILD.hint.width,
-    h: GUILD.hint.height,
-    text: "你还没有加入帮会：可以自己创建一个，或申请加入下面任意一个",
-    fontSize: 14,
-    color: T.text[1],
-  });
-  b.roundRect("preview_guild_name_plate", preview, {
-    x: GUILD.name.x,
-    y: GUILD.name.y,
-    w: GUILD.name.width,
-    h: GUILD.name.height,
-    fill: T.surface.input,
-    stroke: T.line[2],
-    lineWidth: 1,
-    radius: T.radius.r2,
-  });
-  b.text("preview_guild_name_text", preview, {
-    x: GUILD.name.x,
-    y: GUILD.name.y,
-    w: GUILD.name.width - 20,
-    h: 18,
-    text: "输入帮会名（2~12 字）",
-    fontSize: 14,
-    color: T.text[4],
-    hAlign: 0,
-  });
-  b.toneButton("preview_guild_create", preview, {
-    x: GUILD.create.x,
-    y: GUILD.create.y,
-    w: MIDDLE.width,
-    h: MIDDLE.height,
-    text: "创建帮会",
-    fontSize: MIDDLE.fontSize,
-    tone: "normal",
-  });
-  const guildRows = [
-    { name: "铁血盟", leader: "帮主 铁头", count: "12 人" },
-    { name: "青云阁", leader: "帮主 小满", count: "7 人" },
-    { name: "夜行人", leader: "帮主 夜行者", count: "3 人" },
-  ];
-  guildRows.forEach((row, index) => {
-    const cy = GUILD.listTop - GUILD.row.height / 2 - index * (GUILD.row.height + GAP);
-    const node = b.group(`preview_guild_row_${index}`, preview, { x: 0, y: cy, w: GUILD.row.width, h: GUILD.row.height });
-    b.roundRect("row_plate", node, {
-      w: GUILD.row.width,
-      h: GUILD.row.height,
-      fill: T.surface[1],
-      stroke: T.surface[3],
-      lineWidth: 1,
-      radius: GUILD.row.radius,
-    });
-    b.text("row_name", node, { x: -180, y: 0, w: 100, h: 20, text: row.name, fontSize: 14, color: T.text[1], hAlign: 0 });
-    b.text("row_leader", node, { x: -40, y: 0, w: 170, h: 18, text: row.leader, fontSize: 11, color: T.text[3], hAlign: 0 });
-    b.text("row_count", node, { x: 90, y: 0, w: 90, h: 18, text: row.count, fontSize: 11, color: T.text[3], hAlign: 0 });
-    b.toneButton("row_apply", node, { x: 210, y: 0, w: SMALL.width, h: SMALL.height, text: "申请", fontSize: SMALL.fontSize, tone: "normal" });
-  });
-
-  // ③ 页签条（#1681：一条 `TabBar.prefab` 实例装下五颗页签；款式统一取邮件窗基准）
+  // ① 页签条（#1681：一条 `TabBar.prefab` 实例装下五颗页签；款式统一取邮件窗基准）
   const tabBar = addTabBar(b, root, {
     name: "social_dialog_tabs",
     x: 0,
@@ -283,7 +210,6 @@ function buildSocialDialog() {
   });
 
   b.custom(scriptType("ui/components/dialogs/SocialBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     tabBarNode: { __id__: tabBar },
     pageGuild: { __id__: pageGuild },
     pageFriends: { __id__: pageFriends },

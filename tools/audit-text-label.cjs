@@ -138,8 +138,10 @@ for (const file of walk(PREFABS)) {
 }
 
 // ── 空扫自证：扫描逻辑写错时「0 处违规」会伪装成通过 ──
+// 门槛只是「扫描器还活着」的下限，不是目标值：#1689 删掉 25 份弹窗的 editor_preview 后
+// 文字实例从 400+ 降到 250 上下（预览里那些示意文案整块消失），门槛跟着降一档。
 if (prefabCount < 50) errors.push(`只扫到 ${prefabCount} 个 prefab（预期 ≥50）—— 路径或扩展名判断写错了`);
-if (instances < 400) errors.push(`只扫到 ${instances} 个文字实例（预期 ≥400）—— 实例判据写错了`);
+if (instances < 200) errors.push(`只扫到 ${instances} 个文字实例（预期 ≥200）—— 实例判据写错了`);
 
 if (errors.length) {
   console.error("✗ 文字单一来源（TextLabel.prefab）：\n");

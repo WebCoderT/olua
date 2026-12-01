@@ -13,8 +13,9 @@
  * 属性 / 成就都是各自独立的 `BaseDialog` 子类，各一段。
  *
  * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），所以根尺寸 = 弹窗尺寸、
- * 子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`（真外壳 + 数据区示意，运行时 Body.onLoad 整块隐藏）。
- * 页脚（`DialogFoot` / `Foot` 子树 / `footTexts`）自 #1673 起整体退役，四窗的预览里都不再有页脚件。
+ * 子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：卡片 / 属性行 / 成就行都是
+ * 运行时生成，prefab 只留静态件（页签 / 空槽位 / 消耗行 / 按钮 / 勾选行）。
+ * 页脚（`DialogFoot` / `Foot` 子树 / `footTexts`）自 #1673 起整体退役。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/growth.ts` 的 title/soulWardrobeLayout、
  * `character.ts` 的 attrAllocateDialogLayout、`achievement.ts` 的 achievementDialogLayout、
@@ -22,7 +23,7 @@
  *
  * 用法：node client/tools/gen-wardrobe-attr-achievement-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
@@ -100,156 +101,6 @@ const WARDROBE_KINDS = [
 ];
 
 /**
- * 总览窗的 `editor_preview` 示意
- *
- * 只画「运行时才生成」的东西：左列表卡片、中栏动画、中栏信息三行、右栏属性三行。
- * 真实静态件（页签 / 中栏容器 / 双按钮 / 提示行 / 页脚）就在根下，打开 prefab 时本来就能看见。
- */
-function buildWardrobePreview(b, preview, k) {
-  const { list } = WARDROBE;
-  const top = list.y + list.height / 2 - list.padding;
-  // ① 左列表三张卡片（212×42：圆徽 24 + 名称 + 右缘状态）
-  [
-    { name: "一档", state: "佩戴中", tone: 0 },
-    { name: "二档", state: "已获得", tone: 1 },
-    { name: "三档", state: "未获得", tone: 2 },
-  ].forEach((card, index) => {
-    const y = top - list.cardHeight / 2 - index * (list.cardHeight + list.gap);
-    const cardName = `preview_card_${index + 1}`;
-    const group = b.group(cardName, preview, { x: list.x, y, w: list.cardWidth, h: list.cardHeight });
-    b.roundRect(`${cardName}_bg`, group, {
-      x: 0,
-      y: 0,
-      w: list.cardWidth,
-      h: list.cardHeight,
-      fill: card.tone === 0 ? T.line[1] : T.surface.input,
-      stroke: card.tone === 0 ? T.gold[3] : T.line[1],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    // 圆徽（外环 + 内底两块填充拼 1px 环）
-    b.fillCircle(`${cardName}_step_ring`, group, {
-      x: -list.cardWidth / 2 + 10 + 12,
-      y: 0,
-      w: 24,
-      h: 24,
-      fill: card.tone === 0 ? T.gold[3] : T.line[2],
-    });
-    b.fillCircle(`${cardName}_step`, group, {
-      x: -list.cardWidth / 2 + 10 + 12,
-      y: 0,
-      w: 22,
-      h: 22,
-      fill: card.tone === 0 ? T.gold[3] : T.surface[3],
-    });
-    b.text(`${cardName}_step_label`, group, {
-      x: -list.cardWidth / 2 + 10 + 12,
-      y: 0,
-      w: 24,
-      h: 24,
-      text: `${index + 1}`,
-      fontSize: 11,
-      color: card.tone === 0 ? T.text.onGold : T.text[3],
-    });
-    b.text(`${cardName}_name`, group, {
-      x: -4,
-      y: 0,
-      w: 100,
-      h: list.cardHeight,
-      text: card.name,
-      fontSize: 13,
-      color: card.tone === 0 ? T.gold[4] : card.tone === 1 ? T.text[1] : T.text[4],
-      hAlign: 0,
-    });
-    b.text(`${cardName}_state`, group, {
-      x: 62,
-      y: 0,
-      w: 60,
-      h: list.cardHeight,
-      text: card.state,
-      fontSize: 10,
-      color: card.tone === 0 ? T.gold[4] : T.text[4],
-    });
-  });
-
-  // ② 中栏动画槽示意（1px 边 + 居中说明字）
-  const stage = k.stage;
-  b.roundRect("preview_stage", preview, {
-    x: stage.x,
-    y: stage.y,
-    w: stage.width,
-    h: stage.height,
-    fill: color(0, 0, 0, 0),
-    stroke: T.line[2],
-    lineWidth: 1,
-    radius: T.radius.r2,
-  });
-  b.text("preview_stage_text", preview, {
-    x: stage.x,
-    y: stage.y,
-    w: stage.width,
-    h: 20,
-    text: stage.text,
-    fontSize: 11,
-    color: T.text[4],
-  });
-
-  // ③ 中栏信息三行（名称 / 描述 / 来源行：金勾点 + 组合文案）
-  b.text("preview_name", preview, {
-    x: k.info.name.x,
-    y: k.info.name.y,
-    w: 340,
-    h: 26,
-    text: k.sample.name,
-    fontSize: 16,
-    color: T.gold[4],
-  });
-  b.text("preview_desc", preview, {
-    x: k.info.desc.x,
-    y: k.info.desc.y,
-    w: 340,
-    h: 34,
-    text: k.sample.desc,
-    fontSize: 11,
-    color: T.text[3],
-    wrap: true,
-    lineHeight: 15,
-  });
-  b.fillCircle("preview_source_check", preview, {
-    x: k.info.source.x - 170 + 7,
-    y: k.info.source.y,
-    w: 14,
-    h: 14,
-    fill: T.gold[3],
-  });
-  b.text("preview_source_text", preview, {
-    x: k.info.source.x,
-    y: k.info.source.y,
-    w: 340,
-    h: 18,
-    text: k.sample.source,
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 0,
-  });
-
-  // ④ 右栏属性对比三行（标题 + 两行 kv，行距 24）
-  const attr = WARDROBE.attribute;
-  ["属性（较生效中档）", "攻击　　　+12", "生命　　　+80"].forEach((text, index) => {
-    b.text(`preview_attr_${index}`, preview, {
-      x: attr.x,
-      y: attr.y - 9 - index * 24,
-      w: 224,
-      h: 18,
-      text,
-      fontSize: index === 0 ? 13 : 12,
-      color: index === 0 ? T.gold[4] : T.text[3],
-      hAlign: 0,
-    });
-  });
-}
-
-/**
  * 生成一个总览窗
  * @param k WARDROBE_KINDS 里的一项
  */
@@ -260,10 +111,6 @@ function buildWardrobe(k) {
 
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
-  // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
-  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
-  buildWardrobePreview(b, preview, k);
-
   // ① 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签）
   //
   // 原先是两颗实体 `TabItem`。衣柜的页签是**左栏**里的两枚（不居中于整窗），所以条根摆在
@@ -370,7 +217,6 @@ function buildWardrobe(k) {
   });
 
   b.custom(scriptType("ui/components/dialogs/GrowthWardrobeBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     center: { __id__: center },
     tabBarNode: { __id__: tabBar },
     scroll: { __id__: scroll },
@@ -406,9 +252,6 @@ function buildAttrAllocate() {
   const root = b.node("AttrAllocateDialog", null, {});
   b.ui(root, W, H);
   // 第一子节点：外壳实例
-  const preview = shellPreview(b, root, { width: W, height: H, title: "属性", eyebrow: "角色" });
-  buildAttrPreview(b, preview);
-
   // ① 剩余点数行（左灰标签 + 右金色数值）
   const points = b.group("attr_points", root, { x: 0, y: 211, w: WIDTH, h: 18 });
   b.text("attr_points_label", points, { x: -119, y: 0, w: 150, h: 18, text: "剩余属性点", fontSize: 13, color: T.text[3], hAlign: 0 });
@@ -445,7 +288,6 @@ function buildAttrAllocate() {
   const rows = b.group("attr_rows", root, { x: 0, y: 0, w: WIDTH, h: 190 });
 
   b.custom(scriptType("ui/components/dialogs/AttrAllocateBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     pointsValueNode: { __id__: pointsValue },
     overview: { __id__: overview },
     rows: { __id__: rows },
@@ -455,62 +297,6 @@ function buildAttrAllocate() {
   return b;
 }
 
-/**
- * 属性窗的 `editor_preview` 示意：总览两列 10 行 + 四维四行（都贴真实行的几何）
- *
- * 真实行由代码生成（`createAttrOverviewRow` / `createAttrPointRow`），示意只为在编辑器里
- * 看得出「这两块将来有什么」。金点用 FillCircle 画（真行是 `createVectorDot` 的 Graphics）。
- */
-function buildAttrPreview(b, preview) {
-  // ① 战斗属性：两列 × 5 行（colX ±101、firstY 158、pitch 24、行宽 186；行内 dot 10 + label 50 + value 106）
-  const labels = ["物攻", "魔攻", "道攻", "物防", "魔防", "道防", "生命", "回血", "法力", "战力"];
-  const colX = [-101, 101];
-  labels.forEach((text, index) => {
-    const x = colX[index % 2];
-    const y = 158 - Math.floor(index / 2) * 24;
-    const row = `preview_overview_${index}`;
-    b.fillCircle(`${row}_dot`, preview, { x: x - 88, y, w: 10, h: 10, fill: T.gold[3] });
-    b.text(`${row}_label`, preview, { x: x - 93 + 20 + 25, y, w: 50, h: 18, text, fontSize: 12, color: T.text[1], hAlign: 0 });
-    b.text(`${row}_value`, preview, {
-      x: x - 93 + 20 + 50 + 10 + 53,
-      y,
-      w: 106,
-      h: 18,
-      text: index === 9 ? "12,480" : index === 6 ? "1,260" : "168",
-      fontSize: 12,
-      color: index === 9 ? T.gold[4] : T.text[1],
-      hAlign: 2,
-    });
-  });
-  // ② 四维四行（388×34 @y -9 / -52 / -95 / -138：名称 52 / 点数 58 / 说明 200 / 加号 30×24 贴右缘）
-  const attrs = [
-    { name: "力量", desc: "物理攻击" },
-    { name: "敏捷", desc: "命中和闪避" },
-    { name: "体质", desc: "生命上限" },
-    { name: "精神", desc: "法力与回蓝" },
-  ];
-  const left = -388 / 2;
-  attrs.forEach((attr, index) => {
-    const y = -9 - index * (34 + 9);
-    const row = `preview_attr_row_${index}`;
-    const group = b.group(row, preview, { x: 0, y, w: 388, h: 34 });
-    b.text(`${row}_name`, group, { x: left + 26, y: 0, w: 52, h: 34, text: attr.name, fontSize: 13, color: T.text[1], hAlign: 0 });
-    b.text(`${row}_value`, group, { x: left + 52 + 29, y: 0, w: 58, h: 34, text: `${index}`, fontSize: 13, color: T.text[1] });
-    b.text(`${row}_desc`, group, { x: left + 52 + 58 + 100, y: 0, w: 200, h: 34, text: attr.desc, fontSize: 10, color: T.text[3], hAlign: 0 });
-    b.roundRect(`${row}_add`, group, {
-      x: 194 - 15,
-      y: 0,
-      w: 30,
-      h: 24,
-      fill: T.surface[4],
-      stroke: T.line[2],
-      lineWidth: 1,
-      radius: T.radius.r1,
-    });
-    b.text(`${row}_add_label`, group, { x: 194 - 15, y: 0, w: 30, h: 24, text: "+", fontSize: 12, color: T.gold[4] });
-  });
-}
-
 //#endregion
 
 //#region 成就弹窗（achievement.ts 的 achievementDialogLayout）
@@ -518,7 +304,7 @@ function buildAttrPreview(b, preview) {
  * 成就面板：三分类页签（96×32 @±102 / 0、y 159）+ 顶部小结 + 成就滚动列表（536×300 @(0,-27)）
  *
  * 成就行是数据驱动的（`AchievementStore` 的 achievements 按分类过滤），prefab 只带
- * 页签 / 小结 / 滚动区三件静态件；`editor_preview` 里画三行成就与页脚示意。
+ * 页签 / 小结 / 滚动区三件静态件；成就行运行时生成。
  */
 function buildAchievement() {
   const b = new PrefabBuilder("AchievementDialog");
@@ -528,14 +314,6 @@ function buildAchievement() {
   const LIST = { x: 0, y: -27, width: 536, height: 300 };
   const root = b.node("AchievementDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "成就",
-    eyebrow: "荣誉",
-  });
-  buildAchievementPreview(b, preview, LIST);
-
   // ① 分类页签条（#1681：一条 `TabBar.prefab` 实例装下三颗页签）
   const tabBar = addTabBar(b, root, {
     name: "achievement_dialog_tabs",
@@ -570,64 +348,12 @@ function buildAchievement() {
   b.scrollView(scroll, content);
 
   b.custom(scriptType("ui/components/dialogs/AchievementBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     tabBarNode: { __id__: tabBar },
     summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },
   });
   return b;
-}
-
-/**
- * 成就窗的 `editor_preview` 示意：三行成就（532×60，行距 6）
- *
- * 行内四件与真实行同几何（名称 / 描述左对齐、进度居中、状态按钮贴右）；
- * 首行画成「可领取」态（暖底 + 金边 + 绿键），与另两行一眼分得开。
- */
-function buildAchievementPreview(b, preview, LIST) {
-  const top = LIST.y + LIST.height / 2;
-  const rows = [
-    { name: "初出茅庐", desc: "完成第一次击杀", progress: "1/1", action: "领取", claimable: true },
-    { name: "小有名气", desc: "累计击杀 100 只怪物", progress: "37/100", action: "未达成", claimable: false },
-    { name: "行遍大陆", desc: "踏足全部 6 张地图", progress: "1/6", action: "未达成", claimable: false },
-  ];
-  rows.forEach((row, index) => {
-    const y = top - 30 - index * (60 + 6);
-    const plate = `preview_row_${index}`;
-    const group = b.group(plate, preview, { x: 0, y, w: 532, h: 60 });
-    b.roundRect(`${plate}_bg`, group, {
-      x: 0,
-      y: 0,
-      w: 532,
-      h: 60,
-      fill: row.claimable ? T.surface[3] : T.surface[1],
-      stroke: row.claimable ? T.gold[2] : T.surface[3],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    b.text(`${plate}_name`, group, { x: -110, y: 12, w: 280, h: 20, text: row.name, fontSize: 13, color: T.text[1], hAlign: 0 });
-    b.text(`${plate}_desc`, group, { x: -110, y: -12, w: 280, h: 18, text: row.desc, fontSize: 11, color: T.text[3], hAlign: 0 });
-    b.text(`${plate}_progress`, group, { x: 120, y: 0, w: 80, h: 20, text: row.progress, fontSize: 13, color: T.text[2] });
-    b.roundRect(`${plate}_action`, group, {
-      x: 196,
-      y: 0,
-      w: 72,
-      h: 24,
-      fill: row.claimable ? T.jadeDeep : T.surface[2],
-      lineWidth: 0,
-      radius: T.radius.r1,
-    });
-    b.text(`${plate}_action_label`, group, {
-      x: 196,
-      y: 0,
-      w: 72,
-      h: 24,
-      text: row.action,
-      fontSize: 11,
-      color: row.claimable ? T.text.onEmber : T.text[4],
-    });
-  });
 }
 
 //#endregion

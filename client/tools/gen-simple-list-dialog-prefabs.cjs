@@ -9,8 +9,8 @@
  * - `WarehouseDialog.prefab`（600×540：计数行 + 28×11 格滚动网格 + 一键整理）
  *
  * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
- * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
- * （真外壳 + 数据区示意，运行时 Body.onLoad 整块隐藏）。
+ * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
+ * prefab 只留真实静态件，技能列表的滚动框里放一枚 `SkillRow` 实例当静态样板。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/character.ts` 的
  * skillListDialogLayout / skillShortcutSettingDialogLayout、`economy.ts` 的
@@ -19,7 +19,7 @@
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, vec3, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS } = require("./lib/prefab-builder.cjs");
 const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -60,31 +60,6 @@ function buildSkillList() {
 
   const root = b.node("SkillListDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "技能",
-    eyebrow: "快捷键 · K",
-  });
-
-  // 技能行：三行**真实**的 SkillRow（与 `SkillRow.prefab` 共用 `lib/skill-row-parts.cjs` 的构造）
-  // 改前这里画的是 roundRect 假示意、而且带底板 —— 真实运行时的行没有底板，
-  // 预览与真实本来就不一致（#1651）。现在打开 prefab 看到的就是运行时那三行的样子。
-  // 三行 = `SkillRow.prefab` 的**嵌套实例**（#1659）：只覆盖位置与名字，
-  // 行结构 / 文案 / 置灰全在目标 prefab 里 —— 改 `SkillRow.prefab` 三行预览跟着变，
-  // 不再靠「两边共用同一个构造脚本」保证同构（那种同构要靠人记得重跑另一个生成器）。
-  const top = LIST.y + LIST.height / 2;
-  for (let i = 0; i < 3; i += 1) {
-    const cy = top - SKILL_ROW.previewHeight / 2 - i * (SKILL_ROW.previewHeight + ROW_SPACING);
-    b.instance(preview, {
-      rel: "ui/prefabs/dialogs/SkillRow.prefab",
-      overrides: [
-        { node: "SkillRow", path: ["_name"], value: `preview_skill_row_${i}` },
-        { node: "SkillRow", path: ["_lpos"], value: vec3(0, cy, 0) },
-      ],
-    });
-  }
-
   // ① 技能点行（左标签 + 右数值）
   const points = b.group("skill_points", root, { x: 0, y: 165, w: 340, h: 20 });
   b.text("skill_points_caption", points, { x: -110, y: 0, w: 120, h: 20, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
@@ -96,9 +71,17 @@ function buildSkillList() {
   const content = b.group("skill_list_content", scroll, { x: 0, y: LIST.height / 2, w: LIST.width, h: LIST.height, anchor: [0.5, 1] });
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 3 });
   b.scrollView(scroll, content);
+  // 滚动框里放**一枚**真实行 prefab 实例（#1689）：静态样板，运行时 clearChildren 后按数据重建
+  b.instance(content, {
+    rel: "ui/prefabs/dialogs/SkillRow.prefab",
+    overrides: [
+      { node: "SkillRow", path: ["_name"], value: "skill_row_sample" },
+      // 内容容器顶对齐：首行中心 = 行高一半往下（60 高 → -30）
+      { node: "SkillRow", path: ["_lpos"], value: vec3(0, -SKILL_ROW.previewHeight / 2, 0) },
+    ],
+  });
 
   b.custom(scriptType("ui/components/dialogs/SkillListBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     pointsValueNode: { __id__: value },
     scroll: { __id__: scroll },
     listContent: { __id__: content },
@@ -127,8 +110,6 @@ function buildShortcutSetting() {
 
   const root = b.node("SkillShortcutSettingDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, { width: W, height: H, title: "设置快捷键", eyebrow: "技能 · 键位" });
-
   // ① 副标题
   const hint = b.text("skill_shortcut_setting_dialog_hint", root, {
     x: 0,
@@ -153,7 +134,6 @@ function buildShortcutSetting() {
   }
 
   b.custom(scriptType("ui/components/dialogs/SkillShortcutSettingBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     hintNode: { __id__: hint },
     options: { __id__: options },
     cards: cards.map((id) => ({ __id__: id })),
@@ -168,7 +148,7 @@ function buildShortcutSetting() {
  * 自动使用：说明行 + 三列勾选清单（滚动）+ 空态
  *
  * 勾选行是数据驱动的（可使用物品 = 药品 / 货币 / 卷轴，数量由物品总表决定），
- * editor_preview 画 4 行 × 3 列示意（154×24 一格，列距 6、行距 3）。
+ * prefab 里只留滚动视口，格子运行时铺。
  */
 function buildAutoUse() {
   const b = new PrefabBuilder("AutoUseDialog");
@@ -179,32 +159,6 @@ function buildAutoUse() {
 
   const root = b.node("AutoUseDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, { width: W, height: H, title: "自动使用", eyebrow: "自动 · 背包" });
-
-  // 勾选网格示意（4 行 × 3 列）：勾选框 + 物品名
-  const top = LIST.y + LIST.height / 2 - LIST.padding;
-  const names = ["金创药（小）", "魔法药（小）", "回城卷", "金币袋", "经验卷轴", "太阳水", "祝福油", "随机传送卷", "修复油", "金创药（大）", "魔法药（大）", "行会令牌"];
-  for (let row = 0; row < 4; row += 1) {
-    for (let col = 0; col < LIST.columns; col += 1) {
-      const index = row * LIST.columns + col;
-      const x = (col - (LIST.columns - 1) / 2) * (cellWidth + LIST.columnGap);
-      const y = top - LIST.rowHeight / 2 - row * (LIST.rowHeight + LIST.rowSpacing);
-      const cellName = `preview_check_${row}_${col}`;
-      const cell = b.group(cellName, preview, { x, y, w: cellWidth, h: LIST.rowHeight });
-      b.roundRect(`${cellName}_box`, cell, {
-        x: -cellWidth / 2 + 8,
-        y: 0,
-        w: 14,
-        h: 14,
-        fill: row === 0 && col === 0 ? T.gold[3] : T.surface[2],
-        stroke: T.line[3],
-        lineWidth: 1,
-        radius: T.radius.r1,
-      });
-      b.text(`${cellName}_label`, cell, { x: 8, y: 0, w: cellWidth - 24, h: LIST.rowHeight, text: names[index] ?? "物品", fontSize: 12, color: T.text[1], hAlign: 0 });
-    }
-  }
-
   // ① 说明行
   const hint = b.text("auto_use_dialog_hint", root, {
     x: 0,
@@ -239,7 +193,6 @@ function buildAutoUse() {
   });
 
   b.custom(scriptType("ui/components/dialogs/AutoUseBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     hintNode: { __id__: hint },
     scroll: { __id__: scroll },
     content: { __id__: content },
@@ -254,8 +207,7 @@ function buildAutoUse() {
 /**
  * 仓库：计数行 + 28×11 格滚动网格 + 一键整理
  *
- * 网格是数据驱动的（`WarehouseGridView` 建 28 行 × 11 列），editor_preview 画满 7 行 × 11 列
- * （正好填满可视区，看得出「继续往下滚」）。
+ * 网格是数据驱动的（`WarehouseGridView` 建 28 行 × 11 列），prefab 里只留滚动视口。
  */
 function buildWarehouse() {
   const b = new PrefabBuilder("WarehouseDialog");
@@ -269,32 +221,6 @@ function buildWarehouse() {
 
   const root = b.node("WarehouseDialog", null, {});
   b.ui(root, W, H);
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "仓库",
-    eyebrow: "仓库管理员",
-  });
-
-  // 网格示意：7 行 × 11 列（正好填满视口），空格只有 1px 弱金线
-  const top = LIST.y + LIST.height / 2 - LIST.padding;
-  for (let row = 0; row < 7; row += 1) {
-    for (let col = 0; col < CELL.columns; col += 1) {
-      const x = (col - (CELL.columns - 1) / 2) * (CELL.size + CELL.gap);
-      const y = top - CELL.size / 2 - row * (CELL.size + CELL.gap);
-      b.roundRect(`preview_cell_${row}_${col}`, preview, {
-        x,
-        y,
-        w: CELL.size,
-        h: CELL.size,
-        fill: T.surface[1],
-        stroke: T.line[1],
-        lineWidth: 1,
-        radius: T.radius.r1,
-      });
-    }
-  }
-
   // ① 滚动网格（视口 + 顶对齐内容容器；网格在运行时挂到 content 上，才随 ScrollView 滚动）
   const scroll = b.group("warehouse_dialog_scroll", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });
   const content = b.group("warehouse_dialog_scroll_content", scroll, {
@@ -330,7 +256,6 @@ function buildWarehouse() {
     hAlign: 2,
   });
   b.custom(scriptType("ui/components/dialogs/WarehouseBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     scroll: { __id__: scroll },
     content: { __id__: content },
     tidyButton: { __id__: tidy.tone },

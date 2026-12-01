@@ -19,7 +19,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -127,10 +127,10 @@ try {
   })();
 
   const BODY_REFS = {
-    skillList: ["editorPreview", "pointsValue", "scroll", "listContent"],
-    shortcut: ["editorPreview", "hint", "options", "cards"],
-    autoUse: ["editorPreview", "hint", "scroll", "content", "emptyTip"],
-    warehouse: ["editorPreview", "scroll", "content", "tidyButton", "countLabel", "countHint"],
+    skillList: ["pointsValue", "scroll", "listContent"],
+    shortcut: ["hint", "options", "cards"],
+    autoUse: ["hint", "scroll", "content", "emptyTip"],
+    warehouse: ["scroll", "content", "tidyButton", "countLabel", "countHint"],
   };
   const BODY_TYPES = {
     skillList: TYPES.skillListBody,
@@ -147,10 +147,10 @@ try {
   };
   const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) ? `${f}Node` : f);
   const NODE_REFS = {
-    skillList: ["editorPreview", "scroll", "listContent"],
-    shortcut: ["editorPreview", "options"],
-    autoUse: ["editorPreview", "scroll", "content", "emptyTip"],
-    warehouse: ["editorPreview", "scroll", "content"],
+    skillList: ["scroll", "listContent"],
+    shortcut: ["options"],
+    autoUse: ["scroll", "content", "emptyTip"],
+    warehouse: ["scroll", "content"],
   };
   const COMP_REFS = {
     skillList: [],
@@ -227,13 +227,12 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层），真实内容不在它下面
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    const preview = byName(group.nodes.editorPreview);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662，四窗统一）；页脚自 #1673 起整体退役
-    const shellErrs = shellPreviewErrors(objs, { label: group.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
@@ -411,7 +410,7 @@ try {
     check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
     check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
-    check(`${key}：Body onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+    check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
 
   check("技能列表保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\)/.test(dialogSources.skillList));

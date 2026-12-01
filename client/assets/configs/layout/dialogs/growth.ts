@@ -413,7 +413,6 @@ export const warSoulDialogPrefab = {
   name: "WarSoulDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
     center: "soul_center",
     /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
@@ -451,7 +450,6 @@ export const titleUpgradeDialogPrefab = {
   name: "TitleUpgradeDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
     center: "title_center",
     /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
@@ -492,7 +490,6 @@ export const rankUpgradeDialogPrefab = {
   name: "RankUpgradeDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
     center: "rank_center",
     /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
@@ -537,7 +534,6 @@ export const titleWardrobeDialogPrefab = {
   name: "TitleWardrobeDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
     center: "wardrobe_center",
     /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
@@ -570,7 +566,6 @@ export const titleWardrobeDialogPrefab = {
 export const soulWardrobeDialogPrefab = {
   name: "SoulWardrobeDialog",
   nodes: {
-    editorPreview: "editor_preview",
     center: "wardrobe_center",
     /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
     tabBar: "soul_wardrobe_list_tabs",

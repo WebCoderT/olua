@@ -41,9 +41,6 @@ export default class SocialBody extends Component {
     return SocialBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 帮会页示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /**
    * 页签条（`TabBar.prefab` 实例，#1681）
    *
@@ -168,7 +165,6 @@ export default class SocialBody extends Component {
   //#endregion
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     [
       this.incomingList,
@@ -190,7 +186,6 @@ export default class SocialBody extends Component {
    */
   public isComplete(): boolean {
     return [
-      this.editorPreview,
       this.tabBar,
       this.pageGuild,
       this.pageFriends,

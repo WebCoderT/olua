@@ -20,7 +20,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -279,12 +279,12 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
@@ -347,7 +347,7 @@ try {
   ];
 
   const BODY_REFS = [
-    "editorPreview", "center", "tabBarNode", "scroll", "content",
+    "center", "tabBarNode", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
     "showlineTextNode", "wearButton", "effectiveButton",
   ];
@@ -448,7 +448,7 @@ try {
     const refsComplete = !!bodyComp && BODY_REFS.every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
     check("Body @property 全绑", refsComplete, BODY_REFS.filter((f) => !bodyComp?.[f]).join(","));
     if (bodyComp && refsComplete) {
-      for (const f of ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"]) {
+      for (const f of ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"]) {
         check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       }
       check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", objs[bodyComp.tabBarNode.__id__]?.__type__ === "cc.Node", `${objs[bodyComp.tabBarNode.__id__]?.__type__}`);
@@ -528,9 +528,8 @@ try {
       check("四维容器 = layout.list.size（388×190 在原点）", sizeOf(byName(g.rows))?.width === ATTR.allocSizeWidth && sizeOf(byName(g.rows))?.height === ATTR.allocSizeHeight && byName(g.rows)?._lpos.x === 0 && byName(g.rows)?._lpos.y === 0);
       // 底部说明条（`attr_foot_divider` + 两行小字）自 #1673 起整块删除 —— 这时只钉「不许回来」
       check("属性窗底部说明条已删（#1673）", !["attrFootDivider", "attrFootLeft", "attrFootRight"].some((k) => k in g), Object.keys(g).filter((k) => /foot/i.test(k)).join(","));
-      // 预览里画了两段示意（总览 10 行 + 四维 4 行）
-      check("editor_preview 里有总览行示意", !!byName("preview_overview_0_dot") && !!byName("preview_overview_9_value"));
-      check("editor_preview 里有四维行示意", !!byName("preview_attr_row_0") && !!byName("preview_attr_row_3"));
+      // 属性行是运行时生成的（总览 10 行 + 四维 4 行）：prefab 里只有容器与段标题
+      check("prefab 里没有属性行示意（运行时生成）", !p.nodes.some((n) => /^preview_(overview|attr_row)_/.test(n._name ?? "")));
       check("Body 三个写入口都在", !!bodyComp?.pointsValueNode && !!bodyComp?.overviewTitleNode && !!bodyComp?.allocTitleNode);
     }
     // 成就窗的专属几何
@@ -549,8 +548,9 @@ try {
       check("小结是 Label", !!compOf(byName(g.summary), "cc.Label"));
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
-      check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
-      // 页脚自 #1673 起整体退役：preview 里也不再 mock 页脚（由 checkStructure 的 Foot* 反向断言统一挡）
+      // 成就行是运行时生成的：滚动框留空（行 prefab 待建），prefab 里不许有示意行
+      const achContent = byName(g.content);
+      check("成就列表 content 留空（行 prefab 待建）", (achContent?._children ?? []).length === 0, `实际 ${(achContent?._children ?? []).length} 个子节点`);
       check("Body 页签条 + 小结 + 滚动区都在", !!(bodyComp?.tabBarNode && bodyComp?.summaryNode && bodyComp?.scroll && bodyComp?.content));
     }
   }
@@ -583,7 +583,7 @@ try {
   for (const [name, source] of Object.entries(bodySources)) {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
-    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
   check("GrowthWardrobeBody: 静态 prefab 按 kind 存表", /prefabs: Partial<Record<GrowthWardrobeKind, Prefab>>/.test(bodySources.GrowthWardrobeBody));

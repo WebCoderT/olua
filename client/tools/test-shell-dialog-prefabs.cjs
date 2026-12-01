@@ -22,7 +22,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -156,16 +156,16 @@ try {
   };
   const bodyFieldOf = (key, f) => (TEXT_FIELDS[key].includes(f) ? `${f}Node` : f);
   const BODY_REFS = {
-    settings: ["editorPreview", "selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
-    teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
+    teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
     hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
   };
   const BODY_TYPES = { settings: TYPES.settingsBody, teleport: TYPES.teleportBody, hoverTip: TYPES.hoverTipBody };
   /** 指向文字的字段（节点 + Label）；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
   const LABEL_REFS = TEXT_FIELDS;
   const NODE_REFS = {
-    settings: ["editorPreview"],
-    teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    settings: [],
+    teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
     hoverTip: ["header"],
   };
   const BUTTON_REFS = { settings: ["selectButton", "logoutButton"], teleport: [], hoverTip: [] };
@@ -231,10 +231,12 @@ try {
       }
     }
 
-    // 形态：壳内本体有 editor_preview（且必须是第一子节点，压在最底层）；悬停条没有
+    // 形态（#1689）：三份 prefab 都只留真实静态件 —— 没有 editor_preview，也没有外壳实例
     const rootChildren = childrenOf(root);
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     if (key === "hoverTip") {
-      check("悬停条不该有 editor_preview（面板自己画，再 mock 会叠两层）", !byName("editor_preview"));
       check("根上挂 VectorPlate（面板本体）", !!compOf(root, TYPES.vectorPlate));
       const layout = compOf(root, "cc.Layout");
       check("根是纵向 Layout", !!layout && layout._layoutType === 2);
@@ -244,13 +246,7 @@ try {
       const rootSize = sizeOf(root);
       check("根尺寸 = configs.size（Layout 首帧前的占位）", rootSize?.width === hoverTip.width && rootSize?.height === hoverTip.height, `${rootSize?.width}×${rootSize?.height}`);
     } else {
-      check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-      // 外壳示意里的底板是一块子节点（VectorPlate 载体），不是 editor_preview 本身
-      const preview = byName(group.nodes.editorPreview);
-      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：底板 / 关闭键 / 金线全来自目标 prefab，
-      // 预览只覆盖尺寸与标题文案。两窗都没有页脚。
-      const shellErrs = shellPreviewErrors(objs, { label: group.name });
-      check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+      check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
     }
 
     // 契约节点全部在位
@@ -261,7 +257,7 @@ try {
     if (key === "settings") {
       const rootSize = sizeOf(root);
       check("根尺寸 = settingsDialogLayout.size", rootSize?.width === settings.width && rootSize?.height === settings.height, `${rootSize?.width}×${rootSize?.height}`);
-      // 两行是**真实节点**（不是示意）：直属根，且不在 editor_preview 里
+      // 两行是**真实节点**：直属根（外壳由运行时 createDialog 建）
       for (const [rowKey, rowName, rowY] of [
         ["select", group.nodes.selectRow, settings.selectY],
         ["logout", group.nodes.logoutRow, settings.logoutY],
@@ -465,11 +461,10 @@ try {
   check("HoverTipManager 拦穿透也拿 node", /markClickThrough\(dialog\.node\)/.test(hoverTipManager));
   check("ToneButton 提供 onTap（prefab 按钮的点击入口）", /public onTap\(handler: \(\) => void, target\?: unknown\): void/.test(toneButtonSrc));
 
-  // editor_preview 必须运行时隐藏（否则与 DialogFrame 的真外壳叠两层）
-  for (const key of ["settings", "teleport"]) {
-    check(`${key}：Body.onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+  // 预览块自 #1689 起整体删除：三份 Body 里都不许再有 editorPreview 引用
+  for (const key of ["settings", "teleport", "hoverTip"]) {
+    check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
-  check("悬停条 Body 不隐藏任何预览块（它没有）", !/editorPreview/.test(bodySources.hoverTip));
 
   //#endregion
 

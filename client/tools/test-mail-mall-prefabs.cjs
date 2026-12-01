@@ -21,7 +21,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -230,10 +230,11 @@ try {
     }
 
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    // 外壳由运行时 createDialog 建；页脚自 #1673 起整体退役
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("prefab 里没有已删除的 DialogFoot 组件（#1669）", !JSON.stringify(objs).includes("68e5fUsxkFP4ZZJMD6CoUCh"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")));
@@ -345,11 +346,8 @@ try {
   check("内容容器是纵向 Layout + CONTAINER", mailLayoutComp?._layoutType === 2 && mailLayoutComp?._resizeMode === 1);
   check("内容容器行距 = layout.row.gap（sp3）", mailLayoutComp?._spacingY === SP.sp3, `${mailLayoutComp?._spacingY} vs ${SP.sp3}`);
 
-  check("外壳示意含三行邮件（列表不空才看得出界面）", ["preview_row_0", "preview_row_1", "preview_row_2"].every((n) => !!mailPrefab.byName(n)));
-  check(
-    "邮件行示意宽 = layout.row.size（示意与真行同尺）",
-    mailPrefab.sizeOf(mailPrefab.byName("preview_row_0"))?.width === num(fieldBody(mailLayout, "row"), /size: new Size\((\d+), \d+\)/, "mail.row.width"),
-  );
+  // 邮件行 prefab（MailRow）还没建（#1689 登记待办）：滚动框留空，prefab 里不许有手画行
+  check("邮件列表 content 留空（行 prefab 待建）", (mailContent?._children ?? []).length === 0, `实际 ${(mailContent?._children ?? []).length} 个子节点`);
 
   checkBody(mailPrefab, JSON.parse(read("assets/ui/components/dialogs/MailBody.ts.meta")).uuid, mailContract, "MailBody");
 
@@ -414,12 +412,8 @@ try {
   check("空态提示默认隐藏（渲染时按有没有货切）", emptyTip?._active === false);
   check("空态提示摆位 = layout.emptyTip", emptyTip?._lpos.x === MALL_EMPTY.x && emptyTip?._lpos.y === MALL_EMPTY.y);
 
-  check("外壳示意含三枚分类页签示意", ["preview_tab_0", "preview_tab_2"].every((n) => !!mallPrefab.byName(n)));
-  check("外壳示意含三张卡片示意", ["preview_card_0", "preview_card_2"].every((n) => !!mallPrefab.byName(n)));
-  check(
-    "卡片示意宽 ≈ 卡片区均分三列（示意与真卡同尺）",
-    Math.abs(mallPrefab.sizeOf(mallPrefab.byName("preview_card_0"))?.width - (MALL_LIST.width - 2 * num(fieldBody(mallLayout, "card"), /gapX: (\d+),/, "mall.card.gapX")) / 3) < 2,
-  );
+  // 商品卡 prefab 还没建（#1689 登记待办）：滚动框留空，prefab 里不许有手画卡
+  check("商城 prefab 里没有示意页签 / 示意卡", !["preview_tab_0", "preview_tab_2", "preview_card_0", "preview_card_2"].some((n) => !!mallPrefab.byName(n)));
 
   checkBody(mallPrefab, JSON.parse(read("assets/ui/components/dialogs/MallBody.ts.meta")).uuid, mallContract, "MallBody");
 
@@ -440,7 +434,7 @@ try {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
-    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
   }
   check("MailBody: onLoad 拦列表视口穿透", /blockClickThrough\(this\.list\)/.test(mailBodySource));
   // #1681：角标不再逐个持字段 —— 十枚 `dotXxx` / `dotLabelXxx` 收成页签条一条
@@ -549,7 +543,7 @@ try {
 
   // 行 / 页签 / 卡片名不进 prefab
   const mailRuntimeRows = namesOf(mailObjs).filter((n) => /^mail_(title|desc|flag|meta|action|remove)_/.test(n));
-  check("反证：邮件行名不进 prefab（数据驱动，只在 preview 里示意）", mailRuntimeRows.length === 0, mailRuntimeRows.join(","));
+  check("反证：邮件行名不进 prefab（数据驱动，运行时按 MailStore 建）", mailRuntimeRows.length === 0, mailRuntimeRows.join(","));
   const mallRuntimeTabs = namesOf(mallObjs).filter((n) => /^mall_tab_/.test(n));
   check("反证：分类页签名不进 prefab（数量随运营配）", mallRuntimeTabs.length === 0, mallRuntimeTabs.join(","));
   const mallRuntimeCards = namesOf(mallObjs).filter((n) => /^mall_(card|good|buy)_/.test(n));

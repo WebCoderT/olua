@@ -19,7 +19,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -156,8 +156,8 @@ try {
    */
   const TEXT_FIELDS = new Set(["showlineText", "costValue", "balanceValue"]);
   const nodeFieldOf = (f) => (TEXT_FIELDS.has(f) ? `${f}Node` : f);
-  const BODY_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton"].map(nodeFieldOf);
-  const NODE_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"].map(nodeFieldOf);
+  const BODY_REFS = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton"].map(nodeFieldOf);
+  const NODE_REFS = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"].map(nodeFieldOf);
   const LABEL_REFS = ["showlineText", "costValue", "balanceValue"].map(nodeFieldOf);
   const COMP_REFS = [
     ["upgradeButton", "toneButton"],
@@ -223,13 +223,12 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：标题 / 眉题走 override，不再手画。
-    // 页脚自 #1673 起整体退役：外壳实例上不许再有 Foot* override，根下也不许有实体 `*_foot`。
-    const shellErrs = shellPreviewErrors(objs, { label: group.name });
-    check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(group.nodes)) {
@@ -388,7 +387,7 @@ try {
 
     check(`${kind.key}：Body 有 setPrefab/getPrefab`, /static setPrefab\(prefab: Prefab \| null\): void/.test(bodySource) && /static getPrefab\(\): Prefab \| null/.test(bodySource));
     check(`${kind.key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySource));
-    check(`${kind.key}：Body onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySource));
+    check(`${kind.key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySource));
     check(`${kind.key}：Body onLoad 拦滚动区穿透`, /blockClickThrough\(this\.scroll\)/.test(bodySource));
     check(`${kind.key}：Body onLoad 补画金勾（Graphics 现画不进 prefab）`, /drawVectorIcon\(this\.showlineCheck, icons\.growthCheck/.test(bodySource));
     check(`${kind.key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySource));

@@ -186,7 +186,6 @@ export const bagDialogPrefab = {
   name: "BagDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 7×11 格子示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 网格挂载槽位（(0,0)；BagGridView 自己带 (0,6) 的行列偏移，槽位不能重复） */
     gridSlot: "bag_grid_slot",
     tidyButton: "bag_tidy_button",
@@ -208,7 +207,6 @@ export const autoRecycleDialogPrefab = {
   name: "AutoRecycleDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 勾选清单示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     hint: "auto_recycle_dialog_hint",
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     list: "auto_recycle_list",
@@ -231,7 +229,6 @@ export const autoUseDialogPrefab = {
   name: "AutoUseDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 勾选网格示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     hint: "auto_use_dialog_hint",
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     list: "auto_use_list",
@@ -248,7 +245,6 @@ export const warehouseDialogPrefab = {
   name: "WarehouseDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 网格示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout；格子网格挂这里） */
     list: "warehouse_dialog_scroll",
     content: "warehouse_dialog_scroll_content",
@@ -357,7 +353,6 @@ export const mallDialogLayout = {
 export const mallDialogPrefab = {
   name: "MallDialog",
   nodes: {
-    editorPreview: "editor_preview",
     bindGold: "mall_bind_gold",
     tabsRoot: "mall_tabs",
     list: "mall_list",

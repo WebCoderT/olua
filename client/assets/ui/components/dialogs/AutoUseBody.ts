@@ -28,9 +28,6 @@ export default class AutoUseBody extends Component {
     return AutoUseBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 勾选网格示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 顶部说明行 */
   @property({ type: Node })
   public hintNode: Node | null = null;
@@ -49,7 +46,6 @@ export default class AutoUseBody extends Component {
   public emptyTip: Node | null = null;
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));

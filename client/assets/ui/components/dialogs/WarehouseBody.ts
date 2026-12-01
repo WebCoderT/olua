@@ -32,9 +32,6 @@ export default class WarehouseBody extends Component {
     return WarehouseBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 网格示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 滚动视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;
@@ -59,7 +56,6 @@ export default class WarehouseBody extends Component {
     return this.countHintNode?.getComponent(Label) ?? null;
   }
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
