@@ -318,7 +318,7 @@ export function FrameAnimation({
       <span
         ref={hostRef}
         aria-hidden="true"
-        className="inline-block rounded border border-line bg-surface-2/60"
+        className="inline-block shrink-0 rounded border border-line bg-surface-2/60"
         style={{ width: size, height: size }}
       />
     );
@@ -329,8 +329,11 @@ export function FrameAnimation({
       ref={canvasRef}
       role="img"
       aria-label={alt ?? ""}
-      className="rounded border border-line bg-surface-2/60"
-      style={{ imageRendering: smooth ? "auto" : "pixelated" }}
+      // `framingOf` 已把内容并集 contain 进 `size`（宽高都 ≤ size），这里再上一道上限：
+      // 首帧还没画上来时 canvas 默认是 300×150，宽表里会把「图」列临时撑开、把邻居列
+      // 挤窄（#1720）。同 `GameFrame` 的处理，别改成 `max-w-[100%]`。
+      className="shrink-0 rounded border border-line bg-surface-2/60"
+      style={{ imageRendering: smooth ? "auto" : "pixelated", maxWidth: size, maxHeight: size }}
     />
   );
   if (!zoomable) return canvas;
