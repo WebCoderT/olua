@@ -106,8 +106,8 @@ function seedStatuses(dbPath, rows) {
   withDb(dbPath, (db) => {
     const stmt = db.prepare(
       `INSERT INTO statuses (id, owner, label, icon, duration, source, description, effect_id,
-                             combat, updated_at, kind, max_stacks, tick_ms, tick_effect, control_flags)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                             updated_at, control_flags)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET label = excluded.label, duration = excluded.duration, updated_at = excluded.updated_at`,
     );
     for (const row of rows) {
@@ -122,12 +122,7 @@ function seedStatuses(dbPath, rows) {
         // 身上特效（#1685）：状态只存「关联的技能特效记录 id」，0 = 没配。
         // 资源 / 偏移 / 缩放全在 `skill_effects` 里 —— 状态侧没有第二套
         row.effectId ?? 0,
-        row.combat ?? "{}",
         now,
-        row.kind ?? "buff",
-        row.maxStacks ?? 1,
-        row.tickMs ?? 0,
-        row.tickEffect ?? "{}",
         row.controlFlags ?? "{}",
       );
     }

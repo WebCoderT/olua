@@ -917,7 +917,7 @@ function SkillEditDialog({
         </div>
       ) : (
         <p className="rounded-xl border border-line bg-surface-0/30 p-4 text-xs text-ink-5">
-          状态技能没有伤害系数：收益写在「状态配置」的等级加成表里，这一页不配。
+          状态技能没有伤害系数：收益写在「状态配置」的等级调整表里，这一页不配。
           保存时库里若有残留系数会被一并清空 —— 留着它们会把等级上限压在那几档上。
         </p>
       )}

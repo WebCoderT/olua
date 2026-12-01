@@ -3,7 +3,7 @@
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：管理端「系统信息」页（整表替换；账号与角色存档不受影响）
 -- 表 44 张 / 行 1118 条
--- config-version: 730
+-- config-version: 732
 -- olua config snapshot v1
 -- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,role_level_curves,runtime_params,skill_effects,skills,souls,statuses,teleports,world_map_edges,world_map_nodes,titles,ui_effects
 -- counts: achievements=24,audio_settings=14,combat_weights=7,drop_tables=1,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=30,equipments=2,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=3,map_collisions=706,map_npcs=10,map_rules=0,map_spawn_areas=6,map_teleports=14,maps=8,money_items=8,monster_drops=6,monster_presentation=6,monster_skills=0,monsters=6,npcs=9,quests=28,ranks=100,role_level_curves=24,runtime_params=1,skill_effects=1,skills=2,souls=0,statuses=1,teleports=3,world_map_edges=7,world_map_nodes=8,titles=0,ui_effects=7
@@ -1211,14 +1211,14 @@ INSERT INTO "skill_effects" ("id", "category", "duration", "layer", "name", "not
 -- ===== skills（2 行）=====
 DELETE FROM "skills";
 INSERT INTO "skills" ("id", "action", "behavior", "can_auto", "cast_lock_ms", "category", "cooldowns", "crit_damage", "crit_rate", "damage_coefficients", "def_ignore", "description", "distance", "effect_area_id", "effect_attack_id", "effect_skill_id", "effect_target_id", "icon", "label", "level_req", "mp_costs", "occupation", "owner", "pull_distance", "push_chance", "push_distance", "require_target", "second_hit_ratio", "status_id", "target_type", "updated_at") VALUES ('1000', 'attack_near', 'attack', 1, 0, '0', '[1.0]', 0, 0, '[{"baseType":"physicalAttack","baseTypeRate":1},{"baseType":"physicalAttack","baseTypeRate":1.1},{"baseType":"physicalAttack","baseTypeRate":1.2},{"baseType":"physicalAttack","baseTypeRate":1.3},{"baseType":"physicalAttack","baseTypeRate":1.4},{"baseType":"physicalAttack","baseTypeRate":1.5},{"baseType":"physicalAttack","baseTypeRate":1.6},{"baseType":"physicalAttack","baseTypeRate":1.7},{"baseType":"physicalAttack","baseTypeRate":1.8},{"baseType":"physicalAttack","baseTypeRate":1.9},{"baseType":"physicalAttack","baseTypeRate":2}]', 0, '普通单体攻击技能，通过挥砍手中武器，对敌人直接造成普通物理伤害，伤害与物理攻击相关', 10, 0, 0, 0, 0, 'skill/1001', '‌基础剑术', 1, '[0]', '1', 'role', 0, 1, 0, 1, 0, '', '1', 0);
-INSERT INTO "skills" ("id", "action", "behavior", "can_auto", "cast_lock_ms", "category", "cooldowns", "crit_damage", "crit_rate", "damage_coefficients", "def_ignore", "description", "distance", "effect_area_id", "effect_attack_id", "effect_skill_id", "effect_target_id", "icon", "label", "level_req", "mp_costs", "occupation", "owner", "pull_distance", "push_chance", "push_distance", "require_target", "second_hit_ratio", "status_id", "target_type", "updated_at") VALUES ('1011', 'attack_far', 'status', 0, 0, '2', '[1]', 0, 0, '[]', 0, '主动防御buff，开启后短时间内可提升40%物防、30%魔防，附带25%减伤效果，能硬抗法师多套技能，打BOSS和团战前必开', 0, 0, 0, 0, 0, 'skill/0002', '金刚护体', 1, '[15]', '1', 'role', 0, 0, 0, 0, 0, '2002', '3', 1796140222970);
+INSERT INTO "skills" ("id", "action", "behavior", "can_auto", "cast_lock_ms", "category", "cooldowns", "crit_damage", "crit_rate", "damage_coefficients", "def_ignore", "description", "distance", "effect_area_id", "effect_attack_id", "effect_skill_id", "effect_target_id", "icon", "label", "level_req", "mp_costs", "occupation", "owner", "pull_distance", "push_chance", "push_distance", "require_target", "second_hit_ratio", "status_id", "target_type", "updated_at") VALUES ('1011', 'attack_far', 'status', 0, 0, '2', '[10,9,8,7,6]', 0, 0, '[]', 0, '主动防御buff，开启后短时间内可提升40%物防、30%魔防，附带25%减伤效果，能硬抗法师多套技能，打BOSS和团战前必开', 0, 0, 0, 0, 0, 'skill/0002', '金刚护体', 1, '[10,11,12,13,14]', '1', 'role', 0, 0, 0, 0, 0, '2002', '3', 1796142585888);
 
 -- ===== souls（0 行）=====
 DELETE FROM "souls";
 
 -- ===== statuses（1 行）=====
 DELETE FROM "statuses";
-INSERT INTO "statuses" ("id", "combat", "control_flags", "description", "duration", "effect_id", "icon", "kind", "label", "levels", "max_stacks", "owner", "source", "tick_effect", "tick_ms", "updated_at") VALUES ('2002', '{}', '{}', '金刚护体：释放技能后获得，持续时间内防御 ×1.5；重复释放刷新持续时间', 8, 14, 'skill/0002', 'buff', '金刚护体', '[{"maxHp":0.05}]', 1, 'role', 'skill', '{}', 0, 1796140285791);
+INSERT INTO "statuses" ("id", "control_flags", "description", "duration", "effect_id", "icon", "label", "levels", "owner", "source", "updated_at") VALUES ('2002', '{}', '金刚护体：释放技能后获得，持续时间内按等级提升面板属性；重复释放刷新持续时间', 8, 14, 'skill/0002', '金刚护体', '[{"maxHp":1.05},{"maxHp":1.06},{"maxHp":1.07},{"maxHp":1.08},{"maxHp":1.1}]', 'role', 'skill', 1796142845093);
 
 -- ===== teleports（3 行）=====
 DELETE FROM "teleports";

@@ -218,7 +218,7 @@ export class CombatSettlementService {
       };
     }
 
-    // 技能等级一并落库（#1674）：状态按等级取加成档，`skill_level` 是那一档的唯一依据
+    // 技能等级一并落库（#1674）：状态按等级取倍率档，`skill_level` 是那一档的唯一依据
     const statuses = this.roles.applyStatusToOnlineRole(accountId, statusId, cast.skillId, skillLevel);
     // null = 配置里没这个状态 / 持续时间配成 0：运营配错要当场报出来，不能静默放行
     // （静默的后果是「放了技能什么都不发生」，玩家只会以为技能坏了）
@@ -280,9 +280,9 @@ export class CombatSettlementService {
 
     const role = this.roles.online(accountId);
     if (!role) return fail("no_role", "当前没有在线角色，无法结算");
-    // 属性吃状态的比例加成（#1674）：面板与出伤必须同一份数，否则「面板加了攻、伤害没变」
-    const modifiers = this.roles.statusModifiersOf(accountId);
-    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
+    // 属性吃状态的倍率调整（#1674 / #1713）：面板与出伤必须同一份数，否则「面板乘了攻、伤害没变」
+    const ratios = this.roles.statusModifiersOf(accountId).ratios;
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), ratios);
     if (!summary) return fail("no_role", `角色等级 ${role.level} 不在成长曲线里，算不出属性`);
     const skillLevel = readSkillLevel(role.data, cast.skillId);
     if (!skillLevel) return fail("skill_not_learned", `技能 ${cast.skillId} 尚未学习`);
@@ -373,14 +373,12 @@ export class CombatSettlementService {
       // 数值表里没有这只 = 不是可战对象（配置漏了），跳过而不是按 0 防算出一刀秒杀
       if (!stats) continue;
 
-      // 每一只独立掷骰：攻击区间各自随机，防御也吃各自的状态修正，暴击也各掷一次。
+      // 每一只独立掷骰：攻击区间与防御区间各自随机，暴击也各掷一次。
       // 拿一次掷骰套到 N 只身上，会让「同一刀打死五只」变成可预测的结果。
       const { damage, critical, suppressed } = rollCastDamage({
         attackRange: readRange(summary, coefficient.baseType),
-        attackMultiplier: modifiers.attackMultiplier,
         rate: coefficient.baseTypeRate,
         defenseRange: monsterDefenseRange(stats, coefficient.baseType),
-        defenseMultiplier: this.monsterAi.defenseMultiplierOf(entry.monster.instanceId),
         defIgnore: readNumber(skill, "defIgnore"),
         crit: critProfileOf(summary, skill),
         // 等级压制逐只算（#826 第三批）：一片怪里等级可能不同，拿主目标那一份套全片会算错
@@ -631,9 +629,9 @@ export class CombatSettlementService {
     const role = this.roles.online(accountId);
     if (!role) return fail("no_role", "当前没有在线角色，无法结算");
     // RoleDto 顶层数据在 `data` 里，必须摊平后再汇总 —— 直接传 DTO 只会按裸等级算（装备/成长线全丢）
-    // 属性吃状态的比例加成（#1674）：与区域路径同一份口径
-    const modifiers = this.roles.statusModifiersOf(accountId);
-    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
+    // 属性吃状态的倍率调整（#1674 / #1713）：与区域路径同一份口径
+    const ratios = this.roles.statusModifiersOf(accountId).ratios;
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), ratios);
     if (!summary) return fail("no_role", `角色等级 ${role.level} 不在成长曲线里，算不出属性`);
     const skillLevel = readSkillLevel(role.data, cast.skillId);
     if (!skillLevel) return fail("skill_not_learned", `技能 ${cast.skillId} 尚未学习`);
@@ -678,14 +676,12 @@ export class CombatSettlementService {
     // 伤害公式与客户端 BattleMath.calcSkillDamage 同一口径：
     //   round(攻击区间随机值 × 倍率 − 防御区间随机值)，下限 0
     // 攻击用哪项属性以**生成物里系数的 baseType** 为准（不信任客户端传参），防御按同名映射取
-    // 玩家身上的状态修正（#822）：攻击倍率乘在出伤上，与受击侧的防御倍率同一个来源
+    // #1713 起状态只给面板倍率（已在 summary 里算过），伤害公式不再读格挡 / 攻防倍率
     // 暴击与破防（#826）收在 `rollCastDamage` 里，与区域路径共用一条公式
     const { damage, critical, suppressed } = rollCastDamage({
       attackRange: readRange(summary, coefficient.baseType),
-      attackMultiplier: modifiers.attackMultiplier,
       rate: coefficient.baseTypeRate,
       defenseRange: monsterDefenseRange(stats, coefficient.baseType),
-      defenseMultiplier: this.monsterAi.defenseMultiplierOf(cast.targetId),
       defIgnore: readNumber(skill, "defIgnore"),
       crit: critProfileOf(summary, skill),
       // 等级压制（#826 第三批）：单体只算这一只，与区域路径的逐只算法是同一个函数
@@ -1486,35 +1482,34 @@ function suppressionOf(attackerLevel: number, targetLevel: number): number {
  * 一次出手的伤害（#826：暴击与破防都收在这里，单体与区域共用一条公式）
  *
  * ```
- * 防御 = round(掷防御区间 × 怪物状态倍率 × (1 − 破防比例))
- * 基础 = max(0, round(掷攻击区间 × 状态攻击倍率 × 技能倍率 × 等级压制 − 防御))
+ * 防御 = round(掷防御区间 × (1 − 破防比例))
+ * 基础 = max(0, round(掷攻击区间 × 技能倍率 × 等级压制 − 防御))
  * 暴击 = 基础 > 0 && rand < 暴击率  →  伤害 = round(基础 × 暴击倍率)
  * ```
  *
- * 四处顺序都是刻意的：
+ * #1713 起状态不再参与出伤公式：面板倍率在 `summarizeOnlineAttributes` 里一次算清，
+ * 格挡 / 攻防倍率整块下线。三处顺序都是刻意的：
  * - **破防削的是防御那一项**，不是最终伤害 —— 「无视防御」对高防目标收益更大，
  *   与 `desc` 里「目标防御越高增幅越明显」是同一个方向。
  * - **等级压制乘在扣防之前**（#826 第三批）：先按等级把「能打出多少」压下来，再减防御。
  *   反过来（先扣防再压制）会让 `sup=0` 时减完防御的 0 变成负数再被夹成 0，
  *   结果一样但语义混乱 —— 「越 20 级伤害为 0」应该是压制本身的结果。
  * - **基础伤害为 0 时不判暴击**（22 篇第 26 条）：0 伤害暴击只会让客户端播一个空特效。
- * - **暴击乘在最后**（22 篇第 23 条）：受击侧的格挡乘在它之后，顺序固定两端才不会算出不同数。
+ * - **暴击乘在最后**（22 篇第 23 条）：#1713 起它已是最后一道乘数（格挡下线）。
  */
 function rollCastDamage(input: {
   attackRange: [number, number];
-  attackMultiplier: number;
   rate: number;
   defenseRange: [number, number];
-  defenseMultiplier: number;
   defIgnore: number;
   crit: CritProfile;
   /** 等级压制系数（1 = 无压制；0 = 打不动）。缺省 1，老调用方行为不变 */
   suppression?: number;
 }): { damage: number; critical: boolean; suppressed: boolean } {
   const suppression = Math.max(0, Math.min(1, input.suppression ?? 1));
-  const attack = rollRange(input.attackRange) * input.attackMultiplier * suppression;
+  const attack = rollRange(input.attackRange) * suppression;
   const ignore = Math.min(1, Math.max(0, input.defIgnore));
-  const defense = Math.round(rollRange(input.defenseRange) * input.defenseMultiplier * (1 - ignore));
+  const defense = Math.round(rollRange(input.defenseRange) * (1 - ignore));
   const base = Math.max(0, Math.round(attack * input.rate - defense));
   const critical = base > 0 && input.crit.rate > 0 && Math.random() < input.crit.rate;
   return {

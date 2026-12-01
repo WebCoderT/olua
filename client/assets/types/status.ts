@@ -17,29 +17,6 @@ export enum StatusSource {
 }
 
 /**
- * 状态的战斗数值语义（configs/status 的 StatusConfig.combat）
- * 口径（详见 client/FAQ.md「状态数值怎么参与伤害结算」）：
- * - 格挡 = 概率触发，触发时本次伤害乘 blockFactor（0.5 = 减半），未触发全额
- * - 防御类 = 乘法系数（1.5 = 防御 ×1.5），在「攻 - 防」的防御项上生效
- * - 多个状态叠加：格挡概率取最大值（不叠概率）、格挡系数取最小值（取更保护的一个）、防御系数连乘
- */
-export interface StatusCombatConfig {
-  /** 格挡触发概率（0-1；缺省 = 该状态不参与格挡判定） */
-  blockChance?: number;
-  /** 格挡触发时伤害乘的系数（0 < factor <= 1；0.5 = 减半；缺省 1 = 不减伤） */
-  blockFactor?: number;
-  /** 防御乘法系数（>= 1；缺省 1 = 防御不变） */
-  defenseMultiplier?: number;
-  /**
-   * 攻击乘法系数（>= 1；缺省 1 = 攻击不变）
-   *
-   * #372 起有真实消费方：怪物状态技能（如「狂怒」）靠它抬高自己的普攻 / 技能伤害，
-   * 由服务端 `MonsterAiService` 在算伤害时连乘；角色侧同一维度也走 BattleMath
-   */
-  attackMultiplier?: number;
-}
-
-/**
  * 控制标记（#826 第三批；配置在 `statuses.control_flags`）
  *
  * 口径与服务端 `RoleStatusService.controlOf` 完全一致：`stun` 包含 `root` 与 `silence`
@@ -74,12 +51,6 @@ export interface StatusConfig {
   source: StatusSource;
   /** 状态描述 */
   description?: string;
-  /**
-   * 战斗数值语义（缺省 = 纯表现状态，不参与伤害结算）。
-   * 结算唯一入口是 ui/utils/battle/BattleMath（纯函数，可单测）；
-   * 这里的字段只描述「这个状态在数值上意味着什么」，改口径去 BattleMath
-   */
-  combat?: StatusCombatConfig;
   /**
    * 控制标记（缺省 = 不控制）。`stun` / `root` 会让 StatusManager.isMoveLocked() 为真，
    * 组合根据此停掉本地输入 —— 服务端同时也在丢弃眩晕期间的 `pos` 帧，这里是表现层双保险

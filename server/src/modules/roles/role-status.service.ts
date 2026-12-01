@@ -1,8 +1,7 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { statusLevelRatioOf } from "../../common/constants/status-level-ratio";
-import { ResolvedStatus, statusOf, StatusTickEffect } from "../../common/runtime-config-cache";
-import { NO_STATUS_MODIFIERS, RoleStatusModifiers } from "../combat/status-combat";
-import { accumulateStatusRatios } from "../../common/constants/status-level-ratio";
+import { accumulateStatusRatios, statusLevelRatioOf } from "../../common/constants/status-level-ratio";
+import { ResolvedStatus, statusOf } from "../../common/runtime-config-cache";
+import { RoleStatusModifiers } from "../combat/status-combat";
 import { RoleStatusRepository } from "../../database/repositories/role-status.repository";
 import { RoleStatusRow } from "../../database/rows";
 
@@ -17,17 +16,17 @@ import { RoleStatusRow } from "../../database/rows";
  *
  * - 结算不认 `category`：`1010 护体神盾`（category=2，配了 `damageCoefficients`）
  *   被当伤害技能结算，「护体神盾」变成 300% 核弹；
- * - 受击不认状态：`MonsterAiService.attack` 按裸属性算，护体神盾的 30% 格挡、
- *   金刚护体的防御 ×1.5 永远只在客户端动画里。
+ * - 面板不认状态：护体神盾写着「+20% 血」，血条上根本看不见。
  *
  * 这一层把「谁此刻挂着什么、还剩多久」搬成服务端权威（表 `role_status`），
- * 结算与受击都从这里读数值；数值口径在 `modules/combat/status-combat`（纯函数）。
+ * 属性汇总从这里读倍率；数值口径在 `common/constants/status-level-ratio`（纯函数）。
+ *
+ * #1713 起格挡 / 攻防倍率整块下线，这里只汇总面板倍率与控制标记。
  *
  * ===========================================================================
  * 生命周期（docs/22 §5 已定）
  * ===========================================================================
- * - **重复获得**：叠一层（封顶 `statuses.max_stacks`）并刷新到期 —— 到期按整层一起消失，
- *   不按层单独计时（按层计时会让客户端图标栏与结算对不上）；
+ * - **重复获得**：刷新到期（#1713 起不再叠层 —— 层数与周期效果整块下线）；
  * - **到期**：读取前惰性清理（判据绝不吃旧行），另有 5 秒一次的全表清扫兜住没人读的行；
  * - **死亡**：清空（复活不带旧 buff）—— 由 `RolesService.applyMonsterHit` 在血量归零时调；
  * - **下线**：清空（离线不保留 buff）；
@@ -43,9 +42,6 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
 
   /** 全表清扫间隔：到期判定本身是惰性的，这个只负责把「再没人读过」的行删掉 */
   private static readonly SWEEP_MS = 5_000;
-
-  /** 周期结算一次最多补几拍（进程卡顿 / 重启后 `ticked_at` 会落后好几拍） */
-  private static readonly MAX_CATCH_UP_TICKS = 5;
 
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -77,25 +73,17 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
 
     const now = options?.now ?? Date.now();
     const skillId = options?.skillId ?? "";
-    const existing = this.repo.listByRole(roleId).find((row) => row.status_id === statusId);
-    // 叠层（#826 第三批）：同 id 再加一层 → +1，封顶 `max_stacks`，并**刷新持续时间**；
-    // 到期按整层一起消失（不按层单独计时 —— 按层计时会让客户端显示与结算对不上）
-    const previous = existing ? Math.max(1, Number(existing.stacks) || 1) : 0;
-    const stacks = Math.min(config.maxStacks, Math.max(1, previous + 1));
-    // `ticked_at` 只在**第一次挂上**时初始化；重复获得不重置它 —— 否则每次刷新都把这一拍
-    // 重新计一遍，叠满五层就等于「一拍掉一次血 × 5 次刷新」
-    const tickedAt = existing ? Number(existing.ticked_at) || 0 : now;
-    // 技能等级（#1674）：决定这一层按 `statuses.levels` 的哪一档加成。
+    // 技能等级（#1674）：决定这一层按 `statuses.levels` 的哪一档倍率。
     // 重复获得会覆盖成这次的等级 —— 与 `source_skill` 记最后一个同一口径
     // （「高级盾盖掉低级盾」比「低级盾把高级盾刷成低级」更符合直觉）
     const skillLevel = Math.max(0, Math.floor(Number(options?.skillLevel) || 0));
     const row: RoleStatusRow = {
       role_id: roleId,
       status_id: statusId,
-      stacks,
+      stacks: 1,
       expire_at: now + durationMs,
       source_skill: skillId,
-      ticked_at: tickedAt,
+      ticked_at: 0,
       skill_level: skillLevel,
     };
     this.repo.upsert(row);
@@ -150,35 +138,19 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * 汇总成结算用的数值修正（口径见类注释）
+   * 汇总成结算用的面板倍率（口径见类注释）
    *
-   * 没有状态时返回中性值（格挡 0 / 系数 1 / 倍率 1）—— 与 `NO_STATUS_MODIFIERS` 一致，
+   * 没有状态时返回全 1 倍率 —— 与 `NO_STATUS_MODIFIERS` 一致，
    * 这样「接上状态层」对没 buff 的玩家是零行为变化。
    */
   modifiersOf(roleId: string, now = Date.now()): RoleStatusModifiers {
-    const modifiers: RoleStatusModifiers = { ...NO_STATUS_MODIFIERS, ratios: { ...NO_STATUS_MODIFIERS.ratios } };
     const entries = this.activeEntriesOf(roleId, now);
-    // 等级曲线（#1674）：按每条状态自己的 skill_level 取档，再整体相加
-    modifiers.ratios = accumulateStatusRatios(
-      entries.map(({ row, config }) => statusLevelRatioOf(config.levelRatios, Number(row.skill_level) || 0)),
-    );
-    for (const { config } of entries) {
-      const combat = config.combatValue;
-      if (!combat) continue;
-      if (typeof combat.blockChance === "number" && Number.isFinite(combat.blockChance)) {
-        modifiers.blockChance = Math.max(modifiers.blockChance, combat.blockChance);
-      }
-      if (typeof combat.blockFactor === "number" && Number.isFinite(combat.blockFactor)) {
-        modifiers.blockFactor = Math.min(modifiers.blockFactor, combat.blockFactor);
-      }
-      if (typeof combat.defenseMultiplier === "number" && Number.isFinite(combat.defenseMultiplier) && combat.defenseMultiplier > 0) {
-        modifiers.defenseMultiplier *= combat.defenseMultiplier;
-      }
-      if (typeof combat.attackMultiplier === "number" && Number.isFinite(combat.attackMultiplier) && combat.attackMultiplier > 0) {
-        modifiers.attackMultiplier *= combat.attackMultiplier;
-      }
-    }
-    return modifiers;
+    // 等级曲线（#1674 / #1713）：按每条状态自己的 skill_level 取档，再整体相乘
+    return {
+      ratios: accumulateStatusRatios(
+        entries.map(({ row, config }) => statusLevelRatioOf(config.levelRatios, Number(row.skill_level) || 0)),
+      ),
+    };
   }
 
   /** 清空一个角色的全部状态（死亡 / 下线；换图不清） */
@@ -207,46 +179,6 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
     }
     // stun 包含 root 与 silence 的全部含义：既不能动也不能出手
     return { stunned, rooted: rooted || stunned, silenced: silenced || stunned };
-  }
-
-  /**
-   * 周期效果结算（#826 第三批）：把「从上次结算到现在过了几拍」算出来，交给调用方扣血
-   *
-   * 为什么算拍数而不是「每拍结算一次」：进程卡顿 / 服务重启后，`ticked_at` 会落后好几拍，
-   * 只结算一拍等于**周期效果被时间飘移吃掉**。这里一次补齐，最多补 `MAX_CATCH_UP_TICKS` 拍
-   * （防止一个挂了三天的状态在登录瞬间把角色打死）。
-   *
-   * 返回的是「这一轮要结算的拍」清单，**扣血由调用方做**：血量是角色存档的一部分，
-   * 只有 `RolesService` 有写入通道（且要保证不推 revision），状态层不该自己去改存档。
-   */
-  dueTicks(now = Date.now()): Array<{ roleId: string; statusId: string; stacks: number; ticks: number; effect: StatusTickEffect; nextTickedAt: number }> {
-    const due: Array<{ roleId: string; statusId: string; stacks: number; ticks: number; effect: StatusTickEffect; nextTickedAt: number }> = [];
-    for (const row of this.repo.listTicking(now)) {
-      const interval = Math.max(0, Math.floor(Number(row.tick_ms) || 0));
-      if (interval <= 0) continue;
-      const config = statusOf(row.status_id);
-      if (!config) continue;
-      // 没记过（老行 / 刚挂上）= 从挂上那一刻算；`ticked_at=0` 时用 `expire_at - duration`
-      const start = Number(row.ticked_at) > 0 ? Number(row.ticked_at) : now;
-      const elapsed = now - start;
-      if (elapsed < interval) continue;
-      const ticks = Math.min(RoleStatusService.MAX_CATCH_UP_TICKS, Math.floor(elapsed / interval));
-      if (ticks <= 0) continue;
-      due.push({
-        roleId: row.role_id,
-        statusId: row.status_id,
-        stacks: Math.max(1, Math.floor(Number(row.stacks) || 1)),
-        ticks,
-        effect: config.tickEffect,
-        nextTickedAt: start + ticks * interval,
-      });
-    }
-    return due;
-  }
-
-  /** 记录某个角色某条状态的周期结算点（由调用方在扣血成功后调） */
-  markTicked(roleId: string, statusId: string, tickedAt: number): void {
-    this.repo.markTicked(roleId, statusId, tickedAt);
   }
 
   /** 全表清扫过期行（定时器调用；两个进程各自扫也不会互相踩 —— 只删已过期的） */

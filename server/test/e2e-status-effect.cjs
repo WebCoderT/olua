@@ -145,9 +145,9 @@ function withDb(run) {
 function insertStatusRow(db, id, label, effectId) {
   db.prepare(
     `INSERT INTO statuses
-       (id, owner, label, icon, duration, source, description, effect_id, combat,
-        kind, max_stacks, tick_ms, tick_effect, control_flags, levels, updated_at)
-     VALUES (?, 'role', ?, '', 10, 'skill', '', ?, '{}', 'buff', 1, 0, '{}', '{}', '[]', ?)`,
+       (id, owner, label, icon, duration, source, description, effect_id,
+        control_flags, levels, updated_at)
+     VALUES (?, 'role', ?, '', 10, 'skill', '', ?, '{}', '[]', ?)`,
   ).run(id, label, effectId, Date.now());
 }
 

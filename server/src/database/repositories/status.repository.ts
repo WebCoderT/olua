@@ -32,9 +32,9 @@ export class StatusRepository {
   seedRow(row: StatusRow): void {
     this.db.run(
       `INSERT OR IGNORE INTO statuses
-         (id, owner, label, icon, duration, source, description, effect_id, combat,
-          kind, max_stacks, tick_ms, tick_effect, control_flags, levels, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, owner, label, icon, duration, source, description, effect_id,
+          control_flags, levels, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.owner,
@@ -44,11 +44,6 @@ export class StatusRepository {
         row.source,
         row.description,
         row.effect_id,
-        row.combat,
-        row.kind,
-        row.max_stacks,
-        row.tick_ms,
-        row.tick_effect,
         row.control_flags,
         row.levels,
         row.updated_at,
@@ -65,9 +60,9 @@ export class StatusRepository {
   insert(row: StatusRow): void {
     this.db.run(
       `INSERT INTO statuses
-         (id, owner, label, icon, duration, source, description, effect_id, combat,
-          kind, max_stacks, tick_ms, tick_effect, control_flags, levels, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, owner, label, icon, duration, source, description, effect_id,
+          control_flags, levels, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.owner,
@@ -77,11 +72,6 @@ export class StatusRepository {
         row.source,
         row.description,
         row.effect_id,
-        row.combat,
-        row.kind,
-        row.max_stacks,
-        row.tick_ms,
-        row.tick_effect,
         row.control_flags,
         row.levels,
         row.updated_at,
@@ -98,8 +88,8 @@ export class StatusRepository {
     return this.db.execute(
       `UPDATE statuses SET
          label = ?, icon = ?, duration = ?, source = ?, description = ?,
-         effect_id = ?, combat = ?,
-         kind = ?, max_stacks = ?, tick_ms = ?, tick_effect = ?, control_flags = ?, levels = ?,
+         effect_id = ?,
+         control_flags = ?, levels = ?,
          updated_at = ?
        WHERE id = ?`,
       [
@@ -109,11 +99,6 @@ export class StatusRepository {
         row.source,
         row.description,
         row.effect_id,
-        row.combat,
-        row.kind,
-        row.max_stacks,
-        row.tick_ms,
-        row.tick_effect,
         row.control_flags,
         row.levels,
         row.updated_at,

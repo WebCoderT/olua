@@ -71,7 +71,7 @@ export function skillUpgradeCost(currentLevel: number): number {
  * 等级上限的三个来源（#1674 起不止一个）
  *
  * - `coefficients`：伤害系数档数（伤害技能的老口径，玩家技能现在都是 11 档 = 11 级）；
- * - `statusLevels`：状态等级档数（状态技能没有系数，加成写在 `statuses.levels` 里，
+ * - `statusLevels`：状态等级档数（状态技能没有系数，倍率写在 `statuses.levels` 里，
  *   档数由那张表决定 —— 不给这个来源的话，状态技能永远升不了级）；
  * - `cooldownLevels`：按等级冷却的档数（`skills.cooldowns` 的长度，状态技能也常有）。
  */
@@ -94,7 +94,7 @@ export interface SkillLevelSources {
  * - **有系数**（伤害技能）：上限就是**系数档数**。每一级都必须有倍率 —— 越过最后一档，
  *   `readDamageCoefficient` 取不到倍率，出手会被判 `no_coefficient`：那不是「升了没用」，
  *   是「花技能点把技能升坏」。所以这个形态下 `statusLevels` / `cooldownLevels` 再长也不放行
- *   （它们只决定「同一级的加成 / 冷却」，不决定「能练到第几级」）。
+ *   （它们只决定「同一级的倍率 / 冷却」，不决定「能练到第几级」）。
  * - **没有系数**（状态 / 纯增益技能）：上限取 `statusLevels` / `cooldownLevels` / `mpCostLevels`
  *   三者的较大者 —— 它们的档位都是「第 N 级那一行」，配了第 N 档就该练得到。都空则返回 **0**，
  *   表示「这个技能没有可升的档位」，调用方据此返 20034「目标不合法」而不是 20036「已到顶」：

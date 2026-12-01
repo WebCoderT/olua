@@ -618,6 +618,7 @@ export const uiTexts = {
   hover_row_seconds: "{prefix}：{seconds} 秒",
   hover_row_ready: "{prefix}：就绪",
 
+<<<<<<< HEAD
   //#region 技能详情弹窗（#1711：后台技能配置的全量展示；hover 仍是轻量提示，两者不互相膨胀）
   /** 四个分段标题（按后台配置分区，缺项的那段仍显示标题，让「这里没有配」也可见） */
   skill_detail_section_basic: "基础信息",
@@ -687,11 +688,7 @@ export const uiTexts = {
   skill_detail_upgrade: "升级",
   skill_detail_empty: "暂无这条技能的后台配置",
 
-  //#region 悬停详情行模板：状态数值（{percent}/{factor}/{multiplier} 来自 configs/status 的 combat 字段）
-  /** 格挡类状态（{percent} = 触发概率百分数，{factor} = 触发时伤害乘的系数） */
-  hover_status_block: "格挡概率 {percent}%，触发时本次伤害 ×{factor}",
-  /** 防御类状态（{multiplier} = 防御乘法系数） */
-  hover_status_defense: "防御 ×{multiplier}",
+  // #1713 起状态数值只剩「按等级的属性调整倍率」，格挡 / 防御倍率文案随 combat 一起下线
 
   //#region 加载进度
   /** 加载中（{percent}），无阶段说明时用 */

@@ -338,8 +338,12 @@ async function startApp() {
     check(createdStatus.owner === "role", "回执归属是角色", JSON.stringify(createdStatus.owner));
     check(createdStatus.duration === 10, "建行默认持续 10 秒", JSON.stringify(createdStatus.duration));
     check(createdStatus.source === "skill", "建行默认来源 skill", JSON.stringify(createdStatus.source));
-    check(createdStatus.kind === "buff", "建行默认分类 buff", JSON.stringify(createdStatus.kind));
-    check(createdStatus.maxStacks === 1, "建行默认不叠层", JSON.stringify(createdStatus.maxStacks));
+    // #1713 起「分类 / 层数 / 周期」整块下线：回执里连字段都不该再有
+    check(
+      !("kind" in createdStatus) && !("maxStacks" in createdStatus) && !("tickMs" in createdStatus) && !("tickEffect" in createdStatus) && !("combat" in createdStatus),
+      "状态回执不再带 kind / maxStacks / tickMs / tickEffect / combat",
+      JSON.stringify(createdStatus),
+    );
     check(createdStatus.effectId === 0 && createdStatus.effect === null, "建行默认没有身上特效", JSON.stringify(createdStatus.effectId));
 
     const statusList = await api("GET", "admin/statuses?page=1&size=100&keyword=2003", { token: adminToken, zoneId: ADMIN_ZONE });

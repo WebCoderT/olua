@@ -95,7 +95,7 @@ import {
 import { NpcDto, NpcPageDto, NpcQueryDto, UpdateNpcDto } from "../modules/game-config/dto/npc.dto";
 import { CreateSkillDto, DamageCoefficientDto, SkillDto, SkillPageDto, SkillQueryDto, UpdateSkillDto } from "../modules/game-config/dto/skill.dto";
 import { MonsterSkillDto, MonsterSkillItemDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from "../modules/game-config/dto/monster-skill.dto";
-import { StatusCombatDto, StatusDto, StatusPageDto, StatusQueryDto, UpdateStatusDto } from "../modules/game-config/dto/status.dto";
+import { StatusDto, StatusPageDto, StatusQueryDto, UpdateStatusDto } from "../modules/game-config/dto/status.dto";
 import {
   CreateSkillEffectDto,
   SkillEffectDeletedDto,
@@ -541,7 +541,6 @@ export const SWAGGER_MODELS = [
   MonsterSkillListDto,
   ReplaceMonsterSkillsDto,
   StatusDto,
-  StatusCombatDto,
   StatusPageDto,
   StatusQueryDto,
   UpdateStatusDto,

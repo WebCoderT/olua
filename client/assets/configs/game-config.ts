@@ -955,7 +955,7 @@ export function applyEquipmentRules(prefixRates: number[], suffixRates: number[]
  * 随 `GET /game-config` 快照的 `statuses` 段下发，由 `apply-snapshot.applyStatusRows`
  * 灌进这张表（角色与怪物同表，owner 由服务端行带下来）。
  *
- * 用法不变：消费方（StatusManager / BattleMath / HoverTipManager / MonsterManager）
+ * 用法不变：消费方（StatusManager / HoverTipManager / MonsterManager）
  * 照旧 `statuses.get(id)`。快照到达前表是空的 —— 与怪物数据同一口径
  * （登录时 `loadGameConfig()` 是必经 await，进游戏前快照一定已灌好）。
  */
@@ -973,13 +973,6 @@ function statusRowToConfig(row: StatusRow): StatusConfig {
     // 同一个库。资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里，客户端不再自己拼一套
     effectId: Number(row.effectId) || 0,
     effect: toSkillEffect(row.effect),
-    // 四个维度全缺省 = 纯表现状态（与 StatusCombatConfig 的「缺省不参与」一致）
-    combat: {
-      blockChance: row.combat?.blockChance,
-      blockFactor: row.combat?.blockFactor,
-      defenseMultiplier: row.combat?.defenseMultiplier,
-      attackMultiplier: row.combat?.attackMultiplier,
-    },
     // 控制标记（#826 第三批）：眩晕 / 麻痹 / 定身 → 本地停输入（服务端同时丢弃 pos 帧）
     control: {
       stun: row.controlFlags?.stun,
