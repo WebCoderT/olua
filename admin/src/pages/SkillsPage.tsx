@@ -61,7 +61,7 @@ interface SkillForm {
   /**
    * 是否为基础攻击技能（#1743）：每个职业的「普通攻击」（客户端左键点怪那一发）
    *
-   * 勾上之后下面一大片字段是**锁死的**（分类 / 目标 / 行为 / 等级 / 动作锁 / 冷却 /
+   * 勾上之后下面一大片字段是**锁死的**（分类 / 目标 / 行为 / 等级 / 冷却 /
    * 蓝耗 / 系数档数 / 挂载状态 / 特效 / 特殊效果）。锁定口径与服务端
    * `normalizeBasicAttack` 逐项一致 —— 服务端会再归一一次，表单只是别让人白填。
    */
@@ -94,7 +94,6 @@ interface SkillForm {
   tiers: Array<{ cooldown: string; mpCost: string }>;
   distance: string;
   levelReq: string;
-  castLockMs: string;
   requireTarget: boolean;
   canAuto: boolean;
   statusId: string;
@@ -117,7 +116,7 @@ interface SkillForm {
   /**
    * 特殊效果开关（#1691）：勾中才渲染、才校验、才提交
    *
-   * 释放限制只有「施法距离 / 等级需求 / 动作锁」三项；击退 / 拉人 / 暴击 / 无视防御 /
+   * 释放限制只有「施法距离 / 等级需求」两项（动作锁 #1749 起一律跟随动画、不可配）；击退 / 拉人 / 暴击 / 无视防御 /
    * 两段连击都是「这个技能做了什么」，按需勾选 —— 不勾 = 没有该项（提交 0）。
    * 状态技能整段不渲染：技能只负责释放，属性在状态页配。
    */
@@ -170,7 +169,6 @@ function toForm(item: Skill): SkillForm {
     tiers: mergeSkillTiers(item.cooldowns ?? [], item.mpCosts ?? []),
     distance: String(item.distance),
     levelReq: String(item.levelReq),
-    castLockMs: String(item.castLockMs),
     requireTarget: item.requireTarget,
     canAuto: item.canAuto,
     statusId: item.statusId,
@@ -215,7 +213,6 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     targetType: "1",
     behavior: "attack",
     levelReq: "1",
-    castLockMs: "0",
     requireTarget: true,
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
@@ -243,7 +240,7 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 技能配置编辑弹窗（#367）
  *
  * 一次展示**整条技能配置**：表现（图标 / 动作 / 特效）、释放限制（冷却 / 耗蓝 / 距离 /
- * 等级 / 动作锁 / 是否要求目标 / 是否可自动）、结算（伤害系数）与挂载状态。
+ * 等级 / 是否要求目标 / 是否可自动）、结算（伤害系数）与挂载状态。
  * 部分更新只是协议形态，这里按「整份提交」处理 —— 少一个回填字段就会出现
  * 「以为只改了冷却结果把倍率清零」这类事故。
  *
@@ -315,7 +312,7 @@ function SkillEffectField({
 /**
  * 一组「特殊效果」（#1691）：勾中才渲染组内输入
  *
- * 五组都是「这个技能做了什么」，不属于释放限制（那是施法距离 / 等级需求 / 动作锁三项）。
+ * 五组都是「这个技能做了什么」，不属于释放限制（那是施法距离 / 等级需求两项）。
  * 抽一个小组件省掉五份重复的边框 + 复选框 + 两列栅格；未勾选时用虚线框，一眼能看出
  * 「这组没开」而不是「这组填了 0」。
  */
@@ -454,12 +451,11 @@ function SkillEditDialog({
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("技能名不能为空");
-  // 释放限制只有三项（#1691）：距离 / 等级 / 动作锁 —— 其余七项是「这个技能做了什么」，
-  // 归下面的特殊效果组，勾中才校验
+  // 释放限制只有两项（#1749 起动作锁下线，不再可填）：距离 / 等级 —— 其余七项是
+  // 「这个技能做了什么」，归下面的特殊效果组，勾中才校验
   const numberChecks: (string | null)[] = [
     checkNumber(form.distance, { name: "施法距离", min: 0, max: 100_000 }),
     checkNumber(form.levelReq, { name: "等级需求", min: 1, max: 200, int: true }),
-    checkNumber(form.castLockMs, { name: "动作锁", min: 0, max: 10_000, int: true }),
   ];
   // 特殊效果（#1691）：状态技能整段不渲染、未勾选的组不渲染 —— 这两种都**不校验**，
   // 提交时一律写 0。理由与 #1680「状态技能不校验残留倍率」同一条：隐藏的输入框里
@@ -567,7 +563,6 @@ function SkillEditDialog({
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       distance: Number(form.distance),
       levelReq: Number(form.levelReq),
-      castLockMs: Number(form.castLockMs),
       requireTarget: form.requireTarget,
       canAuto: form.canAuto,
       statusId: form.statusId,
@@ -631,7 +626,7 @@ function SkillEditDialog({
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。勾上后固定为：
             分类 <b className="font-medium text-ink-4">主动</b>、目标 <b className="font-medium text-ink-4">单体</b>、
             行为 <b className="font-medium text-ink-4">单体攻击</b>、等级需求 <b className="font-medium text-ink-4">1</b>、
-            动作锁 <b className="font-medium text-ink-4">跟动画</b>、冷却 <b className="font-medium text-ink-4">1 秒</b>、
+            冷却 <b className="font-medium text-ink-4">1 秒</b>、
             蓝耗 <b className="font-medium text-ink-4">0 点</b>、倍率 <b className="font-medium text-ink-4">只有 1 级</b>、
             <b className="font-medium text-ink-4">不挂状态</b>、<b className="font-medium text-ink-4">不配特效</b>、
             <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
@@ -729,16 +724,15 @@ function SkillEditDialog({
       </div>
       <SkillEffectField value={form.effectId} onChange={(value) => set("effectId", value)} disabled={locked} />
       <div>
-        <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
-        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
+        <span className="mb-2 block text-xs font-medium text-ink-4">
+          释放限制（动作锁一律跟随动画，出手期间锁移动与再次出手）
+        </span>
+        <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-2">
           <Field label="施法距离" hint="0 = 不限">
             <Input type="number" min={0} value={form.distance} onChange={(event) => set("distance", event.target.value)} />
           </Field>
           <Field label="等级需求" hint={locked ? "基础攻击固定为 1" : undefined}>
             <Input type="number" min={1} value={form.levelReq} disabled={locked} onChange={(event) => set("levelReq", event.target.value)} />
-          </Field>
-          <Field label="动作锁（毫秒）" hint={locked ? "基础攻击固定跟动画时长走" : "0 = 跟动画时长走"}>
-            <Input type="number" min={0} value={form.castLockMs} disabled={locked} onChange={(event) => set("castLockMs", event.target.value)} />
           </Field>
         </div>
       </div>
@@ -768,7 +762,7 @@ function SkillEditDialog({
         </div>
       </div>
       {/*
-        特殊效果（#1691）：释放限制只有距离 / 等级 / 动作锁，其余都是「这个技能做了什么」，
+        特殊效果（#1691）：释放限制只有距离 / 等级，其余都是「这个技能做了什么」，
         按需勾选 —— 勾中才出现对应输入，不勾 = 没有该项（提交 0）。
         状态技能整段不渲染：技能只负责释放，属性在状态页按等级配。
       */}
@@ -1053,7 +1047,6 @@ function emptyCreateForm() {
     effectId: "0",
     cooldown: "8",
     distance: "80",
-    castLockMs: "800",
     statusId: "",
     rate: "1.5",
   };
@@ -1111,7 +1104,6 @@ function SkillCreateDialog({
       targetType: "1",
       behavior: "attack",
       cooldown: "1",
-      castLockMs: "0",
       statusId: "",
       effectId: "0",
     });
@@ -1161,7 +1153,6 @@ function SkillCreateDialog({
   for (const message of [
     checkNumber(form.cooldown, { name: "1 级冷却", min: 0, max: SKILL_COOLDOWN_LIMIT }),
     checkNumber(form.distance, { name: "施法距离", min: 0, max: 100_000 }),
-    checkNumber(form.castLockMs, { name: "动作锁", min: 0, max: 10_000, int: true }),
     stateful ? null : checkNumber(form.rate, { name: "倍率", min: 0, max: 100 }),
   ]) {
     if (message) problems.push(message);
@@ -1188,7 +1179,6 @@ function SkillCreateDialog({
       cooldowns: [form.isBasicAttack ? 1 : Number(form.cooldown)],
       mpCosts: [0],
       distance: Number(form.distance),
-      castLockMs: form.isBasicAttack ? 0 : Number(form.castLockMs),
       levelReq: form.isBasicAttack ? 1 : undefined,
       statusId: form.isBasicAttack ? "" : form.statusId,
       requireTarget: form.isBasicAttack ? true : !stateful,
@@ -1246,7 +1236,7 @@ function SkillCreateDialog({
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。
-            勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、动作锁跟动画、冷却 1 秒、
+            勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、冷却 1 秒、
             蓝耗 0 点、倍率只有 1 级、不挂状态、不配特效、没有任何特殊效果；该技能永远 1 级，
             玩家侧没有升级按钮、也不能放快捷键。
             {form.owner === "role" ? null : (
@@ -1332,9 +1322,6 @@ function SkillCreateDialog({
         </Field>
         <Field label="施法距离" hint="状态型忽略距离">
           <Input value={form.distance} onChange={(event) => set("distance", event.target.value)} />
-        </Field>
-        <Field label="动作锁（毫秒）" hint={form.isBasicAttack ? "基础攻击固定跟动画" : "0 = 跟动画"}>
-          <Input value={form.castLockMs} disabled={form.isBasicAttack} onChange={(event) => set("castLockMs", event.target.value)} />
         </Field>
         <Field label="挂载状态" hint={form.isBasicAttack ? "基础攻击不挂状态" : "状态型必填"}>
           <Select value={form.statusId} disabled={form.isBasicAttack} onChange={(event) => set("statusId", event.target.value)}>
@@ -1505,7 +1492,7 @@ export function SkillsPage() {
         description={<>角色与怪物同一张表（归属区分），都能新增 / 删除（#1696）—— id 按归属分段：
             角色 1000~8999、怪物 9000~9999。角色技能建完直接进对应职业的技能列表；怪物技能建完
             要在「怪物配置」里挂到具体的怪才会被释放。保存后随配置快照下发客户端 ——
-            动作锁同时锁移动与再次出手，状态型技能必须指定要挂载的状态。
+            动作锁一律跟随动画（全技能通用，不可配），状态型技能必须指定要挂载的状态。
             「基础攻击」是该职业的普通攻击（客户端左键点怪放的那一发）：字段全锁、永远 1 级。</>}
       />
 
@@ -1564,7 +1551,6 @@ export function SkillsPage() {
                 <th className={thClass}>行为</th>
                 <th className={thClass}>消耗</th>
                 <th className={thClass}>倍率</th>
-                <th className={thClass}>动作锁</th>
                 <th className={thClass}>挂载状态</th>
                 <th className={thClass}>更新时间</th>
                 <th className={`${thClass} text-right`}>操作</th>
@@ -1610,7 +1596,6 @@ export function SkillsPage() {
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       {first ? `${damageBaseLabel(first.baseType)}×${first.baseTypeRate}（共 ${item.damageCoefficients.length} 级）` : "—"}
                     </td>
-                    <td className={`${tdClass} text-xs text-ink-4`}>{item.castLockMs > 0 ? `${item.castLockMs}ms` : "跟动画"}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       {item.statusId ? item.statusId : <span className="text-ink-6">（不挂）</span>}
                     </td>

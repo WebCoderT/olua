@@ -4184,10 +4184,6 @@ export type Skill = {
    */
   statusId: string;
   /**
-   * 释放动作锁时长（毫秒；0 = 跟动画时长走）
-   */
-  castLockMs: number;
-  /**
    * 是否要求有合法目标（自身 / 状态型技能可关）
    */
   requireTarget: boolean;
@@ -4320,10 +4316,6 @@ export type UpdateSkill = {
    */
   statusId?: string;
   /**
-   * 动作锁时长（毫秒；0 = 跟动画时长走）
-   */
-  castLockMs?: number;
-  /**
    * 是否要求有合法目标
    */
   requireTarget?: boolean;
@@ -4432,10 +4424,6 @@ export type CreateSkill = {
    * 释放后挂载的状态 id（空串 = 不挂；状态型技能必填）
    */
   statusId?: string;
-  /**
-   * 动作锁时长（毫秒；0 = 跟动画时长走）
-   */
-  castLockMs?: number;
   /**
    * 是否要求有合法目标
    */
@@ -8711,7 +8699,7 @@ export type MonsterAiParams = {
    */
   attackRange: number;
   /**
-   * 施法硬直兜底（毫秒）：技能没配 cast_lock_ms 时用它
+   * 施法硬直（毫秒）：所有技能的动作锁都跟随动画，服务端统一用它算出手后的硬直（#1749）
    */
   attackActionTime: number;
   /**

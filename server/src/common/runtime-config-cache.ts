@@ -128,7 +128,6 @@ export interface SkillSource {
   description: string;
   damage_coefficients: string;
   status_id: string;
-  cast_lock_ms: number;
   require_target: number;
   can_auto: number;
   /** 击退距离（#670：客户端不再有这份配置，结算后用它在服务端位移怪物） */
@@ -438,7 +437,6 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       description: row.description,
       damageCoefficients: parseDamageCoefficients(row.damage_coefficients),
       statusId: row.status_id,
-      castLockMs: numberOr(row.cast_lock_ms),
       requireTarget: row.require_target === 1,
       canAuto: row.can_auto === 1,
       pushDistance: numberOr(row.push_distance),

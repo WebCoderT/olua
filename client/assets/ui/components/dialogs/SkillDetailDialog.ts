@@ -261,7 +261,6 @@ export default class SkillDetailDialog extends BaseDialog {
     this.addField("skill_detail_field_push_chance", detail.pushChance > 0 ? getText("skill_detail_value_percent", { value: +(detail.pushChance * 100).toFixed(2) }) : getText("skill_detail_value_none"));
     this.addField("skill_detail_field_pull", detail.pullDistance > 0 ? getText("skill_detail_value_px", { value: detail.pullDistance }) : getText("skill_detail_value_none"));
     this.addField("skill_detail_field_status", detail.statusId || getText("skill_detail_status_none"));
-    this.addField("skill_detail_field_cast_lock", detail.castLockMs > 0 ? getText("skill_detail_value_ms", { value: detail.castLockMs }) : getText("skill_detail_value_none"));
     this.addField("skill_detail_field_require_target", detail.requireTarget ? getText("skill_detail_value_yes") : getText("skill_detail_value_no"));
     this.addField("skill_detail_field_can_auto", detail.canAuto ? getText("skill_detail_value_yes") : getText("skill_detail_value_no"));
 

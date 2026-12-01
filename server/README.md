@@ -293,7 +293,7 @@ server/
 | `level_scrolls` | 升级卷轴（#787） | 主键是道具 id（`level_scroll_1` … 出厂 7 卷，或按区间派生的 `level_scroll_<下限>_<上限>`）；`min_level` / `max_level` 是**可用等级区间**（两列可改的数，「每 1000 级一卷」只是出厂切法）；`max_stack` / `sell_price` / 描述 / 图标。使用走 `POST roles/:id/level-scroll-use`：**硬性 +1 级、不扣经验**，区间与 +1 一律读本表；区间外 `20025`、到等级上限 `20026`、格子不是卷轴或区间配置坏 `20024`；**允许增删改**，改区间即时生效，`id` 不可改（改 id = 换一件物品） |
 | `monsters` | 怪物基础数据（#258） | 主键是怪物 key（怪物种子 `monster-seed.ts` 的关联键，被地图刷怪点 / 掉落表引用；#588 起客户端无副本，数值随快照下发）；名称 / 等级 / 定位 / 生命 / 六项攻防区间；**世界播种与伤害结算直读本表（改值即时生效）**；key 清单固定，只可改不可增删 |
 | `npcs` | NPC 基础数据（#258） | 主键是 NPC id（Tiled 对象组的关联键）；名称 / 对话文案（seed 为空串，客户端暂无对话数据形态）；id 清单固定，只可改不可增删 |
-| `skills` | 技能配置（#367） | 主键是技能 id；**角色与怪物同表**，`owner`（`role` / `monster`）区分并可按归属筛选；分类 / 目标类型 / 动作 / 特效 / 冷却 / 耗蓝 / 距离 / 等级 / 伤害系数（JSON，下标 = 等级 - 1）/ 挂载状态 `status_id` / **释放限制**（`cast_lock_ms` 动作锁、`require_target`）/ **战斗扩展**（`crit_rate` / `crit_damage` / `def_ignore` / `push_distance` / `push_chance` / `second_hit_ratio` 两段连击系数 / `pull_distance` 拉人距离，后两者互斥且推优先）；跨字段约束在 service（状态型必须挂状态、主动至少一条倍率、`status_id` 必须存在）；**怪物技能（9000 段）可增删**（角色技能清单固定，id 被技能栏 / 快捷键 / 存档引用；被怪物挂载引用中的行拒删）；**玩家技能等级只由 `POST /roles/:id/skill-upgrade` 推进**（#828：花费 = 当前等级点、上限 = 伤害系数档数） |
+| `skills` | 技能配置（#367） | 主键是技能 id；**角色与怪物同表**，`owner`（`role` / `monster`）区分并可按归属筛选；分类 / 目标类型 / 动作 / 特效 / 冷却 / 耗蓝 / 距离 / 等级 / 伤害系数（JSON，下标 = 等级 - 1）/ 挂载状态 `status_id` / **释放限制**（`require_target`；动作锁 #1749 起一律跟随动画、已不可配）/ **战斗扩展**（`crit_rate` / `crit_damage` / `def_ignore` / `push_distance` / `push_chance` / `second_hit_ratio` 两段连击系数 / `pull_distance` 拉人距离，后两者互斥且推优先）；跨字段约束在 service（状态型必须挂状态、主动至少一条倍率、`status_id` 必须存在）；**怪物技能（9000 段）可增删**（角色技能清单固定，id 被技能栏 / 快捷键 / 存档引用；被怪物挂载引用中的行拒删）；**玩家技能等级只由 `POST /roles/:id/skill-upgrade` 推进**（#828：花费 = 当前等级点、上限 = 伤害系数档数） |
 | `statuses` | 状态配置（#367 / #1713） | 主键是状态 id（被 `skills.status_id` 引用）；`owner` 同上分流；时长 / 来源 / 图标 / 身上特效（`effect_id` 关联 `skill_effects` 的一行，#1685，不受本次改动影响）/ **按等级属性调整倍率** `levels`（`1.1` = ×1.1，100 血 → 110；`0.9` = ×0.9；多条相乘，管理端填的就是库里那个数）/ `control_flags`（`stun` / `root` / `silence`）；~~`combat`（格挡概率 / 格挡系数 / 防御倍率 / 攻击倍率）与 `kind` / `max_stacks` / `tick_ms` / `tick_effect`~~ 暂时放置：重复获得只刷新持续时间，不再叠层与周期结算。重开条件见 [22 篇](../docs/22-战斗与技能重构设计.md) §2.3；JSON 列解析出口是 `common/config-json.ts` 与 `common/constants/status-level-ratio.ts`；id 清单固定，只可改不可增删 |
 | `monster_skills` | 怪物技能挂载（#372） | 复合主键（`monster_key` + `skill_id`）；一只怪放哪些技能、`priority`（越小越先）、`cooldown`（秒，NULL = 用技能自身的冷却）；**整份替换**（PUT 这份清单就是全部，空数组 = 只普攻）；校验技能必须存在且 `owner=monster`、同怪不重复挂 |
 | `fashions` | 时装配置（#257） | 主键是时装 id（出厂在配置快照里，如 `cloth_2`）；名称 / 描述 / 售卖价 / 获得渠道（复用 AcquireChannel，seed 默认 unavailable）/ 八项属性（seed 全 0）；`icon` / `in_res` / `out_res` 资源路径可改（管理端图片选择器）；id 清单固定，只可改不可增删；**角色存档的 `fashionCloth` 存的就是这里的 id**（#377 穿戴系统，null = 没穿） |
@@ -359,7 +359,7 @@ server/
 - **控制标记（#826 第三批 / #1713 收口）**：`control_flags` 的 `stun` 既禁移动也禁出手、
   `root` 只禁移动、`silence` 只禁出手；~~周期伤害（`tick_ms` / `StatusTickService`）与叠层~~
   暂时放置：`role_status.stacks` / `ticked_at` 只是历史存档列，已无人消费；重开条件见 [22 篇](../docs/22-战斗与技能重构设计.md) §2.3；
-- **施法硬直**：`castLockMs`（0 回落到普攻动作时长）期间既不移动也不出手，普攻间隔一并推后；
+- **施法硬直**：动作锁一律跟随动画（#1749，`cast_lock_ms` 已下线），服务端按运行时 `attackActionTime` 算 —— 期间既不移动也不出手，普攻间隔一并推后；
 - **刻意不做的**：怪物位置不落盘（持久真相是出生点）、玩家位置不权威（客户端节流上报当 AI 输入）、
   怪物不消耗魔法值。
 

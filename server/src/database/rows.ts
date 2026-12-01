@@ -1734,8 +1734,8 @@ export interface FashionRow {
  *
  * `damage_coefficients` 存 JSON（`[{baseType, baseTypeRate}]`，下标 = 技能等级）；
  * `status_id` 非空 = 释放成功后给**自身**挂这个状态（替代客户端原来手写的 skillStatusMap）。
- * `cast_lock_ms` 是释放动作锁（0 = 跟动画时长，>0 = 覆写），`require_target` 关掉后
- * 自身 / 状态型技能不再要求选中目标。
+ * 动作锁不再可配（#1749）：所有技能一律跟随动画时长，`cast_lock_ms` 列已删除
+ * （见 `migrateSkillCastLockAway`）；`require_target` 关掉后自身 / 状态型技能不再要求选中目标。
  */
 export interface SkillRow {
   /** 技能 id（如 "1000"；主键，角色行不可增删） */
@@ -1762,8 +1762,6 @@ export interface SkillRow {
   damage_coefficients: string;
   /** 释放成功后给自身挂的状态 id（空串 = 不挂） */
   status_id: string;
-  /** 释放动作锁时长（毫秒；0 = 跟动画时长） */
-  cast_lock_ms: number;
   /** 是否要求有合法目标（0 = 自身 / 状态型技能，不需要目标） */
   require_target: number;
   /** 是否可被自动战斗 / 挂机释放（1 = 可以） */
@@ -1827,7 +1825,7 @@ export interface SkillRow {
    * 是否为基础攻击技能（#1743；1 = 是）
    *
    * 每个职业的「普通攻击」（客户端左键点怪那一发）。标上之后，分类 / 目标类型 /
-   * 释放行为 / 等级需求 / 动作锁 / 冷却 / 蓝耗 / 系数档数 / 挂载状态 / 特效 /
+   * 释放行为 / 等级需求 / 冷却 / 蓝耗 / 系数档数 / 挂载状态 / 特效 /
    * 特殊效果**全部固定**，写入时由 `GameConfigService` 归一；技能升级接口直接拒。
    * 物理列序在表尾（与启动期 `ensureColumn` 的追加顺序对齐）。
    */
