@@ -16,7 +16,6 @@ import Session from "./utils/net/Session";
 import ZoneStore from "./core/ZoneStore";
 import { blockClickThrough } from "./utils/input/UiHit";
 import { T } from "../configs/layout/tokens";
-import { buttonTone } from "../configs/layout/sizes";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
@@ -290,7 +289,7 @@ export class RoleSelector extends Component {
       topbar.logoutButton.position,
       topbar.logoutButton.size,
       topbar.logoutButton.fontSize,
-      buttonTone.ghost,
+      "ghost",
     );
     logout.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
     this.stage!.addChild(logout);
@@ -328,13 +327,13 @@ export class RoleSelector extends Component {
     this.stage!.addChild(chips);
     // 进游戏（主行动档，未选中置灰）
     const enter = hero.cta.enter;
-    const beginGameButton = GameUiHelper.createToneButton(enter.name, getText(enter.textKey), enter.position, enter.size, enter.fontSize, buttonTone.primary);
+    const beginGameButton = GameUiHelper.createToneButton(enter.name, getText(enter.textKey), enter.position, enter.size, enter.fontSize, "primary");
     beginGameButton.on(Node.EventType.TOUCH_END, () => this.beginGame(), this);
     this.beginGameNode = beginGameButton;
     this.stage!.addChild(beginGameButton);
     // 返回登录（ghost 档，带一个左向箭头）
     const back = hero.cta.back;
-    const backButton = GameUiHelper.createToneButton(back.name, getText(back.textKey), back.position, back.size, back.fontSize, buttonTone.ghost);
+    const backButton = GameUiHelper.createToneButton(back.name, getText(back.textKey), back.position, back.size, back.fontSize, "ghost");
     this.drawBackArrow(backButton, back.arrowWidth);
     backButton.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
     this.stage!.addChild(backButton);
@@ -399,7 +398,7 @@ export class RoleSelector extends Component {
       layout.head.manageButton.position,
       layout.head.manageButton.size,
       layout.head.manageButton.fontSize,
-      buttonTone.ghost,
+      "ghost",
     );
     manageButton.on(Node.EventType.TOUCH_END, () => this.toggleManageRole(), this);
     panel.addChild(manageButton);
@@ -437,7 +436,7 @@ export class RoleSelector extends Component {
       createButtonLayout.position,
       createButtonLayout.size,
       createButtonLayout.fontSize,
-      buttonTone.gold,
+      "gold",
     );
     createButton.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
     this.stage!.addChild(createButton);
@@ -463,7 +462,7 @@ export class RoleSelector extends Component {
       new Vec2(0, emptyLayout.buttonPosition.y - layout.position.y),
       emptyLayout.buttonSize,
       emptyLayout.buttonFontSize,
-      buttonTone.gold,
+      "gold",
     );
     emptyButton.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
     emptyNode.addChild(emptyButton);
@@ -819,7 +818,7 @@ export class RoleSelector extends Component {
         deleteLayout.offset,
         deleteLayout.size,
         deleteLayout.fontSize,
-        buttonTone.primary,
+        "primary",
       );
       button.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
         event.propagationStopped = true;
@@ -944,11 +943,11 @@ export class RoleSelector extends Component {
     dialog.addChild(nameInput.node);
     // 创建按钮（矢量朱红主按钮；默认压暗，输入名称后恢复）+ 取消按钮（ghost，关闭弹窗）
     const createLayout = layout.createButton;
-    const createButton = GameUiHelper.createToneButton(createLayout.name, getText("label_role_create"), createLayout.position, createLayout.size, createLayout.fontSize, buttonTone.primary);
+    const createButton = GameUiHelper.createToneButton(createLayout.name, getText("label_role_create"), createLayout.position, createLayout.size, createLayout.fontSize, "primary");
     createButton.on(Node.EventType.TOUCH_END, () => void this.createRole());
     dialog.addChild(createButton);
     const cancelLayout = layout.cancelButton;
-    const cancelButton = GameUiHelper.createToneButton(cancelLayout.name, getText("label_confirm_cancel"), cancelLayout.position, cancelLayout.size, cancelLayout.fontSize, buttonTone.ghost);
+    const cancelButton = GameUiHelper.createToneButton(cancelLayout.name, getText("label_confirm_cancel"), cancelLayout.position, cancelLayout.size, cancelLayout.fontSize, "ghost");
     cancelButton.on(Node.EventType.TOUCH_END, () => this.cancelCreateRoleUI());
     dialog.addChild(cancelButton);
 

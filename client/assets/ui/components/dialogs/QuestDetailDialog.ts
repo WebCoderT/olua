@@ -8,7 +8,6 @@ import { QuestApi } from "../../utils/net/Api";
 import { QUEST_OBJECTIVE_LABELS, maps, monsterLabelOf, npcs } from "../../../configs/game-config";
 import { items } from "../../../configs/items";
 import { questDetailDialogLayout as layout } from "../../../configs/hudLayout";
-import { buttonTone } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
 import QuestDetailBody from "./QuestDetailBody";
@@ -279,7 +278,7 @@ export default class QuestDetailDialog extends BaseDialog {
       new Vec2(card.width / 2 - card.paddingX - card.goButtonSize.width / 2, goY),
       card.goButtonSize,
       card.goButtonFontSize,
-      ready ? buttonTone.gold : buttonTone.ghost,
+      ready ? "gold" : "ghost",
     );
     goButton.on(Node.EventType.TOUCH_END, () => this.go(view), this);
     node.addChild(goButton);
@@ -382,7 +381,7 @@ export default class QuestDetailDialog extends BaseDialog {
       position,
       layout.abandon.size,
       layout.abandon.fontSize,
-      armed ? buttonTone.gold : buttonTone.danger,
+      armed ? "gold" : "danger",
     );
     button.on(
       Node.EventType.TOUCH_END,

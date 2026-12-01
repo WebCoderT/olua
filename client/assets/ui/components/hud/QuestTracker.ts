@@ -6,7 +6,6 @@ import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
 import { questTrackerLayout as layout } from "../../../configs/hudLayout";
-import { buttonTone } from "../../../configs/hudLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import QuestTrackerView from "./QuestTrackerView";
 
@@ -200,7 +199,7 @@ export default class QuestTracker extends Node {
       new Vec2(layout.width / 2 - head.detailButton.size.width / 2, -head.height / 2),
       head.detailButton.size,
       head.detailButton.fontSize,
-      buttonTone.gold,
+      "gold",
     );
     blockClickThrough(detail);
     detail.on(Node.EventType.TOUCH_END, () => this.onOpenDetail(), this);

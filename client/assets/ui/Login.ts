@@ -20,7 +20,6 @@ import AnnouncementNoticeBody from "./components/dialogs/AnnouncementNoticeBody"
 import ZoneSelectDialog from "./components/dialogs/ZoneSelectDialog";
 import ZoneSelectBody from "./components/dialogs/ZoneSelectBody";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
-import { buttonTone } from "../configs/layout/sizes";
 import ZoneStore from "./core/ZoneStore";
 const { ccclass, property } = _decorator;
 
@@ -356,7 +355,7 @@ export class Login extends Component {
       panel.loginButton.position,
       panel.loginButton.size,
       panel.loginButton.fontSize,
-      buttonTone.primary,
+      "primary",
     );
     // 点击音与鼠标通道拦截已在按钮工厂里登记（再调 bindClick 会响两声）
     button.on(Node.EventType.TOUCH_END, () => void this.login(), this);
