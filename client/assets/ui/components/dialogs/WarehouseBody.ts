@@ -39,8 +39,12 @@ export default class WarehouseBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
   /** 底部唯一按钮「一键整理」 */
-  @property({ type: ToneButton })
-  public tidyButton: ToneButton | null = null;
+  @property({ type: Node })
+  public tidyButtonNode: Node | null = null;
+  /** `tidyButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get tidyButton(): ToneButton | null {
+    return this.tidyButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 计数行左端（已用 / 总数 格） */
   @property({ type: Node })
   public countLabelNode: Node | null = null;

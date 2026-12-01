@@ -21,7 +21,7 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { previewRemnantErrors, instanceOverride } = require("./lib/prefab-shell-assert.cjs");
-const { instanceInfoOf } = require("./lib/prefab-content.cjs");
+const { instanceInfoOf, buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -345,7 +345,7 @@ try {
   const BODY_REFS = [
     "center", "tabBarNode", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline",
-    "wearButton", "effectiveButton",
+    "wearButtonNode", "effectiveButtonNode",
   ];
 
   for (const kind of WARDROBE_KINDS) {
@@ -409,13 +409,12 @@ try {
       ["wearButton", wearX, wearY, wearWidth, wearHeight],
       ["effectiveButton", effX, effY, wearWidth, wearHeight],
     ]) {
-      const button = byName(g[field]);
-      const tone = compOf(button, TYPES.toneButton);
-      check(`${field} 是 ToneButton`, !!tone);
-      check(`${field} 档位 = primary（与旧 createToneButton 实参一致）`, tone?.tone === "primary", `${tone?.tone}`);
-      check(`${field} 几何 = wardrobeActions`, button?._lpos.x === x && button?._lpos.y === y && sizeOf(button)?.width === w && sizeOf(button)?.height === h, `(${button?._lpos.x},${button?._lpos.y}) ${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
-      const toneLabel = tone?.labelNode && objs[tone.labelNode.__id__];
-      check(`${field}.labelNode 已绑（TextLabel 实例，带 Label）`, !!toneLabel && toneLabel.__type__ === "cc.Node" && !!compOf(toneLabel, "cc.Label"));
+      // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+      const tone = buttonPropsOf(objs, byName(g[field]));
+      check(`${field} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, tone.isInstance);
+      check(`${field} 档位 = primary（与旧 createToneButton 实参一致）`, tone.tone === "primary", `${tone.tone}`);
+      check(`${field} 几何 = wardrobeActions`, tone.pos?.x === x && tone.pos?.y === y && tone.size?.w === w && tone.size?.h === h, `(${tone.pos?.x},${tone.pos?.y}) ${tone.size?.w}×${tone.size?.h}`);
+      check(`${field} 文案 override 非空（静态件要看得见字）`, !!tone.text, `${tone.text}`);
     }
 
     // ⑥ 提示行 = `lib/ShowLine.prefab` 实例（#1689）：框 / 金勾 / 文字几何全在库件里
@@ -441,8 +440,9 @@ try {
         check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       }
       check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", objs[bodyComp.tabBarNode.__id__]?.__type__ === "cc.Node", `${objs[bodyComp.tabBarNode.__id__]?.__type__}`);
-      for (const f of ["wearButton", "effectiveButton"]) {
-        check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
+      // #1689：按钮是 lib 实例，@property 只能指节点
+      for (const f of ["wearButtonNode", "effectiveButtonNode"]) {
+        check(`Body.${f} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[f].__id__]).isInstance);
       }
       check("Body.showline 指向 ShowLine 实例根（文字由组件现取）", objs[bodyComp.showline.__id__]?.__type__ === "cc.Node" && instanceInfoOf(objs, bodyComp.showline.__id__)?.uuid === showLineMeta.uuid);
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);

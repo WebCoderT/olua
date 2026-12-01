@@ -44,8 +44,12 @@ export default class AutoRecycleBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
   /** 底部「一键回收」（金键；两步确认时文案变「确认回收」） */
-  @property({ type: ToneButton })
-  public recycleButton: ToneButton | null = null;
+  @property({ type: Node })
+  public recycleButtonNode: Node | null = null;
+  /** `recycleButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get recycleButton(): ToneButton | null {
+    return this.recycleButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）

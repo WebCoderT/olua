@@ -96,7 +96,8 @@ if (!rowType) {
     errors.push("SkillRow.prefab 根节点上没有 SkillRow 组件");
   } else {
     // #1676：文字 @property 改成 `<name>Node`（Label 在 TextLabel.prefab 里现取）
-    for (const key of ["iconNode", "nameLabelNode", "descLabelNode", "shortcutLabelNode", "upgradeButton"]) {
+    // #1689：按钮同理改成 `upgradeButtonNode`（组件在 ToneButton.prefab 实例内部）
+    for (const key of ["iconNode", "nameLabelNode", "descLabelNode", "shortcutLabelNode", "upgradeButtonNode"]) {
       if (!comp[key] || typeof comp[key].__id__ !== "number") {
         errors.push(`SkillRow.prefab 的 ${key} 引用为空 —— 打开弹窗会是一行空白，且 isComplete() 会挡下来`);
       }

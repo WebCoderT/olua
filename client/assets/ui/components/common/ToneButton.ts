@@ -16,12 +16,19 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 1px 描边在实机整条不渲染，引擎坑）。`executeInEditMode` + 重画随尺寸：
  * 编辑器里改 prefab（档位 / 圆角 / 字号 / 文案占位）所见即运行时所得。
  *
- * 摆位、文案、点击回调归调用方（instantiate 后 setContentSize / setText / onTouch）；
- * 点击音与鼠标通道拦穿透在 start 接线（运行时行为，与 createPlateButton 同款）。
- * prefab 由 Game 场景的 `Game.toneButtonPrefab` 静态注入（DialogFrame 同款，不走 resources.load）。
+ * **两种用法，一份定义**（#1689）：
+ * - 弹窗 prefab 里静态摆的按钮 = 这枚 prefab 的**嵌套实例**，调用方只传 props
+ *   （`_name` / `_lpos` / `_contentSize` / `tone` / `fontSize` / `text`），不再照着画第二份；
+ * - 运行时动态建的按钮（列表行里的按钮）= `ToneButton.getPrefab()` + instantiate，
+ *   随后 `setText` / `setContentSize` / `onTap`。
  *
- * 推广路径：先在称号总览弹窗接入（#1422 验证场）；createToneButton 的其它调用点
- * （Login / RoleSelector / 五个弹窗）迁移完成后删除旧工厂（「换完就删」）。
+ * 摆位、文案、点击回调归调用方；点击音与鼠标通道拦穿透在 start 接线（运行时行为，
+ * 与 createPlateButton 同款）。prefab 由 Game 场景的 `Game.toneButtonPrefab` 静态注入
+ * （DialogFrame 同款，不走 resources.load）。
+ *
+ * 为什么 `text` / `fontSize` 要自己写一遍到 Label 上：嵌套实例只能 override **本组件**的
+ * 字段，碰不到实例内部的 Label 子件（那是第二层嵌套）。所以文案与字号必须收成 props
+ * 由本组件在 `onLoad` 落到 Label —— 与 `ListRow` 的 `nameText` / `metaText` 同一套做法。
  */
 @ccclass("ToneButton")
 @executeInEditMode
@@ -47,6 +54,9 @@ export default class ToneButton extends Component {
   /** 字号 */
   @property
   public fontSize: number = T.fontSize.f14;
+  /** 文案（#1689：嵌套实例改不到内部的 Label，文案收成 props 由 `onLoad` 写下去） */
+  @property
+  public text: string = "";
   /** 文字子件（`TextLabel.prefab` 实例根节点，Label 见下方 getter） */
   @property({ type: Node })
   public labelNode: Node | null = null;
@@ -63,7 +73,25 @@ export default class ToneButton extends Component {
 
   protected onLoad() {
     if (!this.node.getComponent(Graphics)) this.node.addComponent(Graphics);
+    this.applyLabel();
     this.repaint();
+  }
+
+  /**
+   * 把 `text` / `fontSize` 落到 Label 上（#1689）
+   *
+   * 嵌套实例只能 override **本组件**的字段 —— 内部的 `TextLabel` 子件是第二层嵌套，
+   * 调用方碰不到它的 `_string` / `_fontSize`。所以弹窗只传 props，落笔在这里。
+   * `lineHeight` 跟字号走：内联时代的按钮就是 `lineHeight = fontSize`（overflow NONE 单行）。
+   */
+  private applyLabel(): void {
+    const label = this.label;
+    if (!label) return;
+    if (this.fontSize > 0) {
+      label.fontSize = this.fontSize;
+      label.lineHeight = this.fontSize;
+    }
+    if (this.text) label.string = this.text;
   }
 
   protected start() {

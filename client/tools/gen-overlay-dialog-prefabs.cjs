@@ -100,9 +100,9 @@ function buildConfirm() {
     eyebrowNode: { __id__: eyebrow },
     titleNode: { __id__: title },
     messageNode: { __id__: message },
-    closeButton: { __id__: close.tone },
-    confirmButton: { __id__: ok.tone },
-    cancelButton: { __id__: cancel.tone },
+    closeButtonNode: { __id__: close.node },
+    confirmButtonNode: { __id__: ok.node },
+    cancelButtonNode: { __id__: cancel.node },
   });
   return b.finish();
 }
@@ -150,8 +150,8 @@ function buildDeath() {
     eyebrowNode: { __id__: eyebrow },
     titleNode: { __id__: title },
     subtitleNode: { __id__: subtitle },
-    reviveInPlaceButton: { __id__: inPlace.tone },
-    reviveSafeButton: { __id__: safe.tone },
+    reviveInPlaceButtonNode: { __id__: inPlace.node },
+    reviveSafeButtonNode: { __id__: safe.node },
   });
   return b.finish();
 }
@@ -200,7 +200,7 @@ function buildNotice() {
     titleNode: { __id__: title },
     listSlot: { __id__: list },
     itemTemplate: { __id__: item },
-    confirmButton: { __id__: confirm.tone },
+    confirmButtonNode: { __id__: confirm.node },
   });
   return b.finish();
 }

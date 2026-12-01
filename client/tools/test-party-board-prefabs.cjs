@@ -19,6 +19,8 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { CONTENT_SAMPLES, contentSampleErrors } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
@@ -333,13 +335,14 @@ try {
 
   // 底部三键：ToneButton + 摆位 = layout.footer + 尺寸 = sizes.smallButtonSize
   for (const [field, point] of Object.entries(PARTY_FOOT)) {
-    const nodeName = partyContract.nodes[`foot${field[0].toUpperCase()}${field.slice(1)}`];
+    const fieldName = `foot${field[0].toUpperCase()}${field.slice(1)}`;
+    const nodeName = partyContract.nodes[fieldName];
     const node = partyPrefab.byName(nodeName);
+    const btn = buttonPropsOf(partyPrefab.objs, node);
     check(`底部键 ${nodeName} 在位`, !!node);
-    check(`底部键 ${nodeName} 挂 ToneButton`, !!partyPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
-    check(`底部键 ${nodeName} 摆位 = layout.footer.${field}`, node?._lpos.x === point.x && node?._lpos.y === point.y, `(${node?._lpos.x},${node?._lpos.y})`);
-    const size = partyPrefab.sizeOf(node);
-    check(`底部键 ${nodeName} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+    check(`底部键 ${nodeName} 是 lib/ToneButton.prefab 实例（#1689）`, btn.isInstance);
+    check(`底部键 ${nodeName} 摆位 = layout.footer.${field}`, btn.pos?.x === point.x && btn.pos?.y === point.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(`底部键 ${nodeName} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
   }
 
   checkBody(partyPrefab, JSON.parse(read("assets/ui/components/dialogs/PartyBody.ts.meta")).uuid, {
@@ -349,9 +352,9 @@ try {
       summary: partyContract.nodes.summary,
       scroll: partyContract.nodes.list,
       content: partyContract.nodes.content,
-      footInvite: partyContract.nodes.footInvite,
-      footLeave: partyContract.nodes.footLeave,
-      footDisband: partyContract.nodes.footDisband,
+      footInviteNode: partyContract.nodes.footInvite,
+      footLeaveNode: partyContract.nodes.footLeave,
+      footDisbandNode: partyContract.nodes.footDisband,
     },
   });
 

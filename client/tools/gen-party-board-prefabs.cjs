@@ -144,9 +144,9 @@ function buildPartyDialog() {
     summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },
-    footInvite: { __id__: footInvite.tone },
-    footLeave: { __id__: footLeave.tone },
-    footDisband: { __id__: footDisband.tone },
+    footInviteNode: { __id__: footInvite.node },
+    footLeaveNode: { __id__: footLeave.node },
+    footDisbandNode: { __id__: footDisband.node },
   });
 
   return b.finish("ui/prefabs/dialogs");

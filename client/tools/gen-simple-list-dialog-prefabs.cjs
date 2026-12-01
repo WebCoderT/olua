@@ -258,7 +258,7 @@ function buildWarehouse() {
   b.custom(scriptType("ui/components/dialogs/WarehouseBody.ts.meta"), root, {
     scroll: { __id__: scroll },
     content: { __id__: content },
-    tidyButton: { __id__: tidy.tone },
+    tidyButtonNode: { __id__: tidy.node },
     countLabelNode: { __id__: count },
     countHintNode: { __id__: countHint },
   });

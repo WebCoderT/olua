@@ -304,10 +304,10 @@ function buildMallDialog() {
     tabsRoot: { __id__: tabsRoot },
     list: { __id__: list },
     emptyTipNode: { __id__: emptyTip },
-    firstPageButton: { __id__: firstPage.tone },
-    prevPageButton: { __id__: prevPage.tone },
-    nextPageButton: { __id__: nextPage.tone },
-    lastPageButton: { __id__: lastPage.tone },
+    firstPageButtonNode: { __id__: firstPage.node },
+    prevPageButtonNode: { __id__: prevPage.node },
+    nextPageButtonNode: { __id__: nextPage.node },
+    lastPageButtonNode: { __id__: lastPage.node },
     pageIndicatorNode: { __id__: pageIndicator },
   });
 

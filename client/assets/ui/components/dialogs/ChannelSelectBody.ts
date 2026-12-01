@@ -68,8 +68,12 @@ export default class ChannelSelectBody extends Component {
   @property({ type: Node })
   public tagTemplate: Node | null = null;
   /** 取消按钮 */
-  @property({ type: ToneButton })
-  public closeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public closeButtonNode: Node | null = null;
+  /** `closeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get closeButton(): ToneButton | null {
+    return this.closeButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // 滚动区点击不穿透到世界（弹窗下面是摇杆 / 技能钮 / 地图点击寻路）

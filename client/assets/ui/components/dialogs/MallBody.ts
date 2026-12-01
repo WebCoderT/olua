@@ -60,14 +60,30 @@ export default class MallBody extends Component {
 
   //#region 分页五件
 
-  @property({ type: ToneButton })
-  public firstPageButton: ToneButton | null = null;
-  @property({ type: ToneButton })
-  public prevPageButton: ToneButton | null = null;
-  @property({ type: ToneButton })
-  public nextPageButton: ToneButton | null = null;
-  @property({ type: ToneButton })
-  public lastPageButton: ToneButton | null = null;
+  @property({ type: Node })
+  public firstPageButtonNode: Node | null = null;
+  /** `firstPageButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get firstPageButton(): ToneButton | null {
+    return this.firstPageButtonNode?.getComponent(ToneButton) ?? null;
+  }
+  @property({ type: Node })
+  public prevPageButtonNode: Node | null = null;
+  /** `prevPageButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get prevPageButton(): ToneButton | null {
+    return this.prevPageButtonNode?.getComponent(ToneButton) ?? null;
+  }
+  @property({ type: Node })
+  public nextPageButtonNode: Node | null = null;
+  /** `nextPageButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get nextPageButton(): ToneButton | null {
+    return this.nextPageButtonNode?.getComponent(ToneButton) ?? null;
+  }
+  @property({ type: Node })
+  public lastPageButtonNode: Node | null = null;
+  /** `lastPageButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get lastPageButton(): ToneButton | null {
+    return this.lastPageButtonNode?.getComponent(ToneButton) ?? null;
+  }
   @property({ type: Node })
   public pageIndicatorNode: Node | null = null;
   /** `pageIndicator` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */

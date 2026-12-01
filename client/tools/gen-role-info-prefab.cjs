@@ -11,7 +11,7 @@
 // 用法：node client/tools/gen-role-info-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
-const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { appendPrefabInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
@@ -32,7 +32,6 @@ const uuidOf = (rel) => compressUuid(metaOf(rel).uuid);
 const frameOf = (rel) => ({ __uuid__: `${metaOf(rel).uuid}@f9941`, __expectedType__: "cc.SpriteFrame" });
 
 const BODY = uuidOf("ui/components/dialogs/RoleInfoBody.ts.meta");
-const TONE_BUTTON = uuidOf("ui/components/common/ToneButton.ts.meta");
 const VECTOR_PLATE = uuidOf("ui/components/common/VectorPlate.ts.meta");
 const FILL_RECT = uuidOf("ui/components/common/FillRect.ts.meta");
 const FILL_CIRCLE = uuidOf("ui/components/common/FillCircle.ts.meta");
@@ -40,10 +39,8 @@ const FILL_CIRCLE = uuidOf("ui/components/common/FillCircle.ts.meta");
 // ── 配色（唯一来源是 configs/layout/tokens.ts 的 T；这里只做 prefab 落盘需要的常量快照）──
 const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
 const TEXT_1 = color(237, 226, 204); // T.text[1] 主文字
-const TEXT_2 = color(237, 226, 204, 204); // T.text[2] 正文
 const TEXT_3 = color(237, 226, 204, 148); // T.text[3] 次要说明
 const TEXT_4 = color(237, 226, 204, 87); // T.text[4] 占位
-const GOLD_2 = color(140, 106, 51); // T.gold[2] 眉题
 const GOLD_3 = color(194, 146, 69); // T.gold[3] 主金
 const LINE_1 = color(194, 146, 69, 36); // T.line[1] 极弱分隔线
 const SURFACE_3 = color(34, 26, 17, 140); // T.surface[3]，内观占位块（半透明）
@@ -320,34 +317,6 @@ class PrefabBuilder {
     this.compPrefabSlots.push(id);
     return id;
   }
-  /** 按钮交互反馈（SCALE 档，与 createPlateButton / ToneButton.prefab 同一套） */
-  button(nodeId) {
-    const id = this.add({
-      __type__: "cc.Button",
-      _name: "",
-      _objFlags: 0,
-      node: { __id__: nodeId },
-      _enabled: true,
-      clickEvents: [],
-      _interactable: true,
-      _transition: 3,
-      _normalColor: white,
-      _hoverColor: GOLD_3,
-      _pressedColor: GOLD_2,
-      _disabledColor: color(110, 82, 40),
-      _normalSprite: null,
-      _hoverSprite: null,
-      _pressedSprite: null,
-      _disabledSprite: null,
-      _duration: 0.1,
-      _zoomScale: 1.05,
-      _target: { __id__: nodeId },
-      _id: "",
-      __prefab: null,
-    });
-    this.compPrefabSlots.push(id);
-    return id;
-  }
   graphics(nodeId) {
     const id = this.add({
       __type__: "cc.Graphics",
@@ -545,22 +514,25 @@ class PrefabBuilder {
   b.objs[list]._children = listChildren.map((id) => ({ __id__: id }));
   //#endregion
 
-  //#region 三个入口按钮（ghost 档 ToneButton：底板由组件现画，prefab 只烘节点与档位）
+  //#region 三个入口按钮 = `lib/ToneButton.prefab` 实例（#1689：只传 props，外形归库件）
   const entryIds = [];
   for (const entry of ENTRIES) {
-    const btnId = b.node(entry.name, root, [], [], entry.x, entry.y);
-    const btnUt = b.uiTransform(ENTRY_SIZE.width, ENTRY_SIZE.height, btnId);
-    const btnGfx = b.graphics(btnId);
-    const btnComp = b.button(btnId);
-    const labelId = b.node(`${entry.name}_label`, btnId, [], [], 0, 0);
-    const labelUt = b.uiTransform(ENTRY_SIZE.width, ENTRY_SIZE.height, labelId);
-    const labelComp = b.label(labelId, entry.text, ENTRY_SIZE.fontSize, ENTRY_SIZE.height, 1, 1, TEXT_2);
-    b.objs[labelId]._components = [{ __id__: labelUt }, { __id__: labelComp }];
-    // tone = ghost：与旧路径 createToneButton(..., buttonTone.ghost) 同档
-    const toneComp = b.custom(TONE_BUTTON, btnId, { tone: "ghost", fontSize: ENTRY_SIZE.fontSize, label: { __id__: labelComp } });
-    b.objs[btnId]._children = [{ __id__: labelId }];
-    b.objs[btnId]._components = [{ __id__: btnUt }, { __id__: btnGfx }, { __id__: btnComp }, { __id__: toneComp }];
-    entryIds.push(btnId);
+    const toneComp = scriptType("ui/components/common/ToneButton.ts.meta");
+    entryIds.push(
+      appendPrefabInstance(b, root, {
+        rel: "ui/prefabs/lib/ToneButton.prefab",
+        name: entry.name,
+        overrides: [
+          { node: "ToneButton", path: ["_name"], value: entry.name },
+          { node: "ToneButton", path: ["_lpos"], value: vec3(entry.x, entry.y) },
+          { comp: `ToneButton|cc.UITransform`, path: ["_contentSize"], value: size(ENTRY_SIZE.width, ENTRY_SIZE.height) },
+          // tone = ghost：与旧路径 createToneButton(..., buttonTone.ghost) 同档
+          { comp: `ToneButton|${toneComp}`, path: ["tone"], value: "ghost" },
+          { comp: `ToneButton|${toneComp}`, path: ["fontSize"], value: ENTRY_SIZE.fontSize },
+          { comp: `ToneButton|${toneComp}`, path: ["text"], value: entry.text },
+        ],
+      }),
+    );
   }
   //#endregion
 

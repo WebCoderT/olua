@@ -54,8 +54,12 @@ export default class SettingsDialogBody extends Component {
     return this.selectDescNode?.getComponent(Label) ?? null;
   }
   /** 「选择角色」行内按钮（金键：常规主动作，点了直接执行） */
-  @property({ type: ToneButton })
-  public selectButton: ToneButton | null = null;
+  @property({ type: Node })
+  public selectButtonNode: Node | null = null;
+  /** `selectButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get selectButton(): ToneButton | null {
+    return this.selectButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 「退出登录」行名称 */
   @property({ type: Node })
   public logoutNameNode: Node | null = null;
@@ -71,8 +75,12 @@ export default class SettingsDialogBody extends Component {
     return this.logoutDescNode?.getComponent(Label) ?? null;
   }
   /** 「退出登录」行内按钮（危险档：点了还要过一次确认框） */
-  @property({ type: ToneButton })
-  public logoutButton: ToneButton | null = null;
+  @property({ type: Node })
+  public logoutButtonNode: Node | null = null;
+  /** `logoutButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get logoutButton(): ToneButton | null {
+    return this.logoutButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题

@@ -213,7 +213,7 @@ function buildKind(k) {
     showline: { __id__: showline },
     costValueNode: { __id__: costValue },
     balanceValueNode: { __id__: balanceValue },
-    upgradeButton: { __id__: button.tone },
+    upgradeButtonNode: { __id__: button.node },
   });
   return b;
 }

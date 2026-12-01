@@ -107,10 +107,10 @@ function buildBag() {
   });
   b.custom(scriptType("ui/components/dialogs/BagBody.ts.meta"), root, {
     gridSlot: { __id__: gridSlot },
-    tidyButton: { __id__: tidy.tone },
-    autoRecycleButton: { __id__: autoRecycle.tone },
-    autoUseButton: { __id__: autoUse.tone },
-    discardButton: { __id__: discard.tone },
+    tidyButtonNode: { __id__: tidy.node },
+    autoRecycleButtonNode: { __id__: autoRecycle.node },
+    autoUseButtonNode: { __id__: autoUse.node },
+    discardButtonNode: { __id__: discard.node },
     countLabelNode: { __id__: count },
     countHintNode: { __id__: countHint },
   });
@@ -227,7 +227,7 @@ function buildAutoRecycle() {
     hintNode: { __id__: hint },
     scroll: { __id__: scroll },
     content: { __id__: content },
-    recycleButton: { __id__: recycle.tone },
+    recycleButtonNode: { __id__: recycle.node },
   });
   return b;
 }

@@ -23,6 +23,8 @@ const fs = require("fs");
 const path = require("path");
 
 const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 `lib/ToneButton.prefab` 的实例，组件不在宿主 prefab 里 —— 读 override 的有效值 */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -142,23 +144,19 @@ try {
   };
 
   const BODY_REFS = {
-    bag: ["gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabelNode", "countHintNode"],
+    bag: ["gridSlot", "tidyButtonNode", "autoRecycleButtonNode", "autoUseButtonNode", "discardButtonNode", "countLabelNode", "countHintNode"],
     fashion: ["currentLabelNode", "scroll", "content"],
-    recycle: ["hintNode", "scroll", "content", "recycleButton"],
+    recycle: ["hintNode", "scroll", "content", "recycleButtonNode"],
   };
   const BODY_TYPES = { bag: TYPES.bagBody, fashion: TYPES.fashionBody, recycle: TYPES.recycleBody };
   /** 文字实例根节点的字段（#1676：Label 由 getter 现取，prefab 里绑的是节点） */
   const TEXT_REFS = { bag: ["countLabelNode", "countHintNode"], fashion: ["currentLabelNode"], recycle: ["hintNode"] };
   const NODE_REFS = { bag: ["gridSlot"], fashion: ["scroll", "content"], recycle: ["scroll", "content"] };
-  const COMP_REFS = {
-    bag: [
-      ["tidyButton", TYPES.toneButton],
-      ["autoRecycleButton", TYPES.toneButton],
-      ["autoUseButton", TYPES.toneButton],
-      ["discardButton", TYPES.toneButton],
-    ],
+  /** 按钮槽位（#1689：@property 收成 Node，组件在 `ToneButton.prefab` 实例内部） */
+  const BUTTON_REFS = {
+    bag: ["tidyButtonNode", "autoRecycleButtonNode", "autoUseButtonNode", "discardButtonNode"],
     fashion: [],
-    recycle: [["recycleButton", TYPES.toneButton]],
+    recycle: ["recycleButtonNode"],
   };
 
   /** 两窗的滚动区三件套（Bag 本来就不滚，不在此列） */
@@ -289,13 +287,12 @@ try {
       ];
       for (const [field, x, tone] of buttonChecks) {
         const node = byName(group.nodes[field]);
-        const toneComp = compOf(node, TYPES.toneButton);
-        check(`${field} 是 ToneButton`, !!toneComp);
-        check(`${field} 档位 = ${tone}`, toneComp?.tone === tone, `${toneComp?.tone}`);
-        check(`${field} 位置 = configs`, node?._lpos.x === x && node?._lpos.y === bag.tidyY, `(${node?._lpos.x},${node?._lpos.y}) / 期望 (${x},${bag.tidyY})`);
-        check(`${field} 尺寸 = configs.buttonSize`, sizeOf(node)?.width === bag.buttonWidth && sizeOf(node)?.height === bag.buttonHeight, `${sizeOf(node)?.width}×${sizeOf(node)?.height}`);
-        const label = toneComp?.labelNode && objs[toneComp.labelNode.__id__];
-        check(`${field} labelNode 已绑文字实例`, !!label && label.__textInstanceOf === TEXT_LABEL_UUID);
+        const props = buttonPropsOf(objs, node);
+        check(`${field} 是 lib/ToneButton.prefab 实例（#1689：不许再手搓一份）`, props.isInstance);
+        check(`${field} 档位 = ${tone}`, props.tone === tone, `${props.tone}`);
+        check(`${field} 位置 = configs`, props.pos?.x === x && props.pos?.y === bag.tidyY, `(${props.pos?.x},${props.pos?.y}) / 期望 (${x},${bag.tidyY})`);
+        check(`${field} 尺寸 = configs.buttonSize`, props.size?.w === bag.buttonWidth && props.size?.h === bag.buttonHeight, `${props.size?.w}×${props.size?.h}`);
+        check(`${field} 文案 override 非空（静态件要看得见字）`, !!props.text, `${props.text}`);
       }
 
       // 计数行两端：对齐 + 宽 = countLine.width
@@ -328,11 +325,11 @@ try {
       check("说明行 y = configs.hint.y", hint?._lpos.y === recycle.hintY, `${hint?._lpos.y}`);
       check("说明行宽 = configs.hint.width", sizeOf(hint)?.width === recycle.hintWidth, `${sizeOf(hint)?.width}`);
       const button = byName(group.nodes.recycleButton);
-      const tone = compOf(button, TYPES.toneButton);
-      check("一键回收是 ToneButton", !!tone);
-      check("一键回收档位 = gold", tone?.tone === "gold", `${tone?.tone}`);
-      check("一键回收位置 = configs.recycleButton.position", button?._lpos.x === recycle.buttonX && button?._lpos.y === recycle.buttonY, `(${button?._lpos.x},${button?._lpos.y})`);
-      check("一键回收尺寸 = 160×36（与旧工厂一致）", sizeOf(button)?.width === recycleButtonSize.width && sizeOf(button)?.height === recycleButtonSize.height, `${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
+      const tone = buttonPropsOf(objs, button);
+      check("一键回收是 lib/ToneButton.prefab 实例", tone.isInstance);
+      check("一键回收档位 = gold", tone.tone === "gold", `${tone.tone}`);
+      check("一键回收位置 = configs.recycleButton.position", tone.pos?.x === recycle.buttonX && tone.pos?.y === recycle.buttonY, `(${tone.pos?.x},${tone.pos?.y})`);
+      check("一键回收尺寸 = 160×36（与旧工厂一致）", tone.size?.w === recycleButtonSize.width && tone.size?.h === recycleButtonSize.height, `${tone.size?.w}×${tone.size?.h}`);
       // 勾选格是数据驱动的（部位 × 等级区间）：prefab 里不许有示意格
       check("prefab 里没有示意勾选格（运行时铺）", !nodes.some((n) => /^preview_band_/.test(n._name ?? "")));
     }
@@ -348,7 +345,10 @@ try {
         check(`Body.${f} 指向 TextLabel 实例根节点`, !!node && node.__textInstanceOf === TEXT_LABEL_UUID);
       }
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
-      for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向组件 ${type}`, objs[bodyComp[f].__id__].__type__ === type);
+      for (const f of BUTTON_REFS[key]) {
+        const linked = bodyComp[f] && objs[bodyComp[f].__id__];
+        check(`Body.${f} 指向 ToneButton 实例`, !!linked && buttonPropsOf(objs, linked).isInstance);
+      }
     }
 
     // 场景绑定：uuid == meta

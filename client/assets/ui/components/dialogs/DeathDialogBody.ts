@@ -63,11 +63,19 @@ export default class DeathDialogBody extends Component {
     return this.subtitleNode?.getComponent(Label) ?? null;
   }
   /** 原地复活（主行动档） */
-  @property({ type: ToneButton })
-  public reviveInPlaceButton: ToneButton | null = null;
+  @property({ type: Node })
+  public reviveInPlaceButtonNode: Node | null = null;
+  /** `reviveInPlaceButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get reviveInPlaceButton(): ToneButton | null {
+    return this.reviveInPlaceButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 安全复活（ghost 档） */
-  @property({ type: ToneButton })
-  public reviveSafeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public reviveSafeButtonNode: Node | null = null;
+  /** `reviveSafeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get reviveSafeButton(): ToneButton | null {
+    return this.reviveSafeButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）

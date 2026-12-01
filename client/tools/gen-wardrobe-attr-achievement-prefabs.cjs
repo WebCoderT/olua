@@ -163,8 +163,8 @@ function buildWardrobe() {
     infoSlot: { __id__: infoSlot },
     attributeSlot: { __id__: attributeSlot },
     showline: { __id__: showline },
-    wearButton: { __id__: wear.tone },
-    effectiveButton: { __id__: effective.tone },
+    wearButtonNode: { __id__: wear.node },
+    effectiveButtonNode: { __id__: effective.node },
   });
   return b;
 }

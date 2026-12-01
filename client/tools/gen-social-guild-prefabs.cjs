@@ -235,11 +235,11 @@ function buildSocialDialog() {
     blockList: { __id__: block.scroll },
     blockContent: { __id__: block.content },
     friendInputSlot: { __id__: friendInputSlot },
-    friendAddButton: { __id__: friendAddButton.tone },
+    friendAddButtonNode: { __id__: friendAddButton.node },
     enemyInputSlot: { __id__: enemyInputSlot },
-    enemyAddButton: { __id__: enemyAddButton.tone },
+    enemyAddButtonNode: { __id__: enemyAddButton.node },
     blockInputSlot: { __id__: blockInputSlot },
-    blockAddButton: { __id__: blockAddButton.tone },
+    blockAddButtonNode: { __id__: blockAddButton.node },
   });
 
   return b.finish("ui/prefabs/dialogs");
@@ -410,7 +410,7 @@ function buildGuildPanel() {
     memberForm: { __id__: member },
     guestHintNode: { __id__: guestHint },
     nameSlot: { __id__: nameSlot },
-    createButton: { __id__: createButton.tone },
+    createButtonNode: { __id__: createButton.node },
     listTitleNode: { __id__: listTitle },
     list: { __id__: list.scroll },
     listContent: { __id__: list.content },
@@ -418,15 +418,15 @@ function buildGuildPanel() {
     memberSummaryNode: { __id__: memberSummary },
     noticeNode: { __id__: notice },
     noticeSlot: { __id__: noticeSlot },
-    saveButton: { __id__: saveButton.tone },
+    saveButtonNode: { __id__: saveButton.node },
     memberTitleNode: { __id__: memberTitle },
     memberList: { __id__: memberList.scroll },
     memberContent: { __id__: memberList.content },
     applicantTitleNode: { __id__: applicantTitle },
     applicantList: { __id__: applicantList.scroll },
     applicantContent: { __id__: applicantList.content },
-    leaveButton: { __id__: leaveButton.tone },
-    disbandButton: { __id__: disbandButton.tone },
+    leaveButtonNode: { __id__: leaveButton.node },
+    disbandButtonNode: { __id__: disbandButton.node },
   });
 
   return b.finish("ui/prefabs/dialogs");

@@ -85,11 +85,19 @@ export default class GrowthWardrobeBody extends Component {
     return this.showlineView?.label ?? null;
   }
   /** 佩戴（外显）按钮 */
-  @property({ type: ToneButton })
-  public wearButton: ToneButton | null = null;
+  @property({ type: Node })
+  public wearButtonNode: Node | null = null;
+  /** `wearButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get wearButton(): ToneButton | null {
+    return this.wearButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 属性生效按钮 */
-  @property({ type: ToneButton })
-  public effectiveButton: ToneButton | null = null;
+  @property({ type: Node })
+  public effectiveButtonNode: Node | null = null;
+  /** `effectiveButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get effectiveButton(): ToneButton | null {
+    return this.effectiveButtonNode?.getComponent(ToneButton) ?? null;
+  }
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);

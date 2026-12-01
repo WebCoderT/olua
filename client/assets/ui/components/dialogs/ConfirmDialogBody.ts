@@ -70,14 +70,26 @@ export default class ConfirmDialogBody extends Component {
     return this.messageNode?.getComponent(Label) ?? null;
   }
   /** 右上角关闭键（ghost「×」，与「取消」同义） */
-  @property({ type: ToneButton })
-  public closeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public closeButtonNode: Node | null = null;
+  /** `closeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get closeButton(): ToneButton | null {
+    return this.closeButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 「确定」（危险档：不可恢复的操作才用它） */
-  @property({ type: ToneButton })
-  public confirmButton: ToneButton | null = null;
+  @property({ type: Node })
+  public confirmButtonNode: Node | null = null;
+  /** `confirmButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get confirmButton(): ToneButton | null {
+    return this.confirmButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 「取消」（ghost 档） */
-  @property({ type: ToneButton })
-  public cancelButton: ToneButton | null = null;
+  @property({ type: Node })
+  public cancelButtonNode: Node | null = null;
+  /** `cancelButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get cancelButton(): ToneButton | null {
+    return this.cancelButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）

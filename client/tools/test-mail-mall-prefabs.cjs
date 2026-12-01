@@ -22,6 +22,8 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -303,13 +305,12 @@ try {
   check(`小结摆位 = layout.summary（${MAIL_SUMMARY.x},${MAIL_SUMMARY.y}）`, mailSummary?._lpos.x === MAIL_SUMMARY.x && mailSummary?._lpos.y === MAIL_SUMMARY.y);
   check("小结居中（与 createLabel 缺省一致，靠左是靠 240 宽块摆出来的）", mailPrefab.compOf(mailSummary, "cc.Label")?._horizontalAlign === 1);
   for (const [field, expect, tone] of [["claimAll", MAIL_CLAIM, "solidGold"], ["announcement", MAIL_ANNOUNCE, "solidStone"]]) {
-    const node = mailPrefab.byName(mailContract.nodes[field]);
-    const button = mailPrefab.compOf(node, TYPES.toneButton);
-    check(`${field} 挂 ToneButton（实底档，不再借 TabItem 的 active 态）`, !!button);
-    check(`${field} 档位 = ${tone}（绿/红/黄/灰四实底色之一）`, button?.tone === tone, `${button?.tone}`);
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-    const size = mailPrefab.sizeOf(node);
-    check(`${field} 尺寸 = layout（${expect.width}×${expect.height}）`, size?.width === expect.width && size?.height === expect.height, `${size?.width}×${size?.height}`);
+    // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+    const button = buttonPropsOf(mailPrefab.objs, mailPrefab.byName(mailContract.nodes[field]));
+    check(`${field} 是 lib/ToneButton.prefab 实例（实底档，不再借 TabItem 的 active 态）`, button.isInstance);
+    check(`${field} 档位 = ${tone}（绿/红/黄/灰四实底色之一）`, button.tone === tone, `${button.tone}`);
+    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, button.pos?.x === expect.x && button.pos?.y === expect.y, `(${button.pos?.x},${button.pos?.y})`);
+    check(`${field} 尺寸 = layout（${expect.width}×${expect.height}）`, button.size?.w === expect.width && button.size?.h === expect.height, `${button.size?.w}×${button.size?.h}`);
   }
 
   // 频道页签条（#1681）：一枚 `TabBar.prefab` 实例装下五枚页签 + 未读红点
@@ -389,14 +390,14 @@ try {
     ["lastPageButton", MALL_PAGER.last],
   ]) {
     const node = mallPrefab.byName(mallContract.nodes[field]);
-    check(`${field} 挂 ToneButton`, !!mallPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
+    const btn = buttonPropsOf(mallPrefab.objs, node);
+    check(`${field} 是 lib/ToneButton.prefab 实例（#1689）`, btn.isInstance);
     check(
       `${field} 摆位 = layout.pagination（${expect.x},${expect.y}）`,
-      node?._lpos.x === expect.x && node?._lpos.y === expect.y,
-      `(${node?._lpos.x},${node?._lpos.y})`,
+      btn.pos?.x === expect.x && btn.pos?.y === expect.y,
+      `(${btn.pos?.x},${btn.pos?.y})`,
     );
-    const size = mallPrefab.sizeOf(node);
-    check(`${field} 尺寸 = pagination.buttonSize`, size?.width === MALL_PAGER.buttonWidth && size?.height === MALL_PAGER.buttonHeight, `${size?.width}×${size?.height}`);
+    check(`${field} 尺寸 = pagination.buttonSize`, btn.size?.w === MALL_PAGER.buttonWidth && btn.size?.h === MALL_PAGER.buttonHeight);
     check(`${field} 挂在卡片区下（坐标是卡片区相对的）`, node?._parent?.__id__ === mallPrefab.objs.indexOf(mallList));
   }
   const indicator = mallPrefab.byName(mallContract.nodes.pageIndicator);
@@ -551,14 +552,20 @@ try {
 
   // 分页五件必须是卡片区的子节点（否则坐标会偏）
   const pagerFields = ["firstPageButton", "prevPageButton", "nextPageButton", "lastPageButton", "pageIndicator"];
+  /** #1689：四枚分页键是 lib 实例（摆位在 override 里），页码是实体 Label（摆位在节点上） */
+  const pagerPosOf = (f) => {
+    const node = mallPrefab.byName(mallContract.nodes[f]);
+    const btn = buttonPropsOf(mallPrefab.objs, node);
+    return btn.isInstance ? btn.pos : node?._lpos;
+  };
   check(
     "反证：分页五件全部挂在卡片区下（不是弹窗根）",
     pagerFields.every((f) => mallPrefab.byName(mallContract.nodes[f])?._parent?.__id__ === mallPrefab.objs.indexOf(mallList)),
   );
   check(
     "反证：分页五件不在卡片区可视范围内（y 低于 -119 —— 与卡片不重叠）",
-    pagerFields.every((f) => mallPrefab.byName(mallContract.nodes[f])._lpos.y < -MALL_LIST.height / 2),
-    pagerFields.map((f) => `${f}:${mallPrefab.byName(mallContract.nodes[f])._lpos.y}`).join(" "),
+    pagerFields.every((f) => (pagerPosOf(f)?.y ?? 0) < -MALL_LIST.height / 2),
+    pagerFields.map((f) => `${f}:${pagerPosOf(f)?.y}`).join(" "),
   );
 
   // 两个容器确实空（内容运行时建）

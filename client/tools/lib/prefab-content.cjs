@@ -24,6 +24,18 @@ const { scriptType, vec3, size } = require("./prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
+/** 按钮的唯一来源（#1689：弹窗不再手搓按钮，全部是这枚 prefab 的实例） */
+const TONE_BUTTON_REL = "ui/prefabs/lib/ToneButton.prefab";
+
+/** 读某个资源的 uuid（换成 lazy 免得循环 require `prefab-builder`） */
+let toneButtonUuidCache = null;
+function toneButtonUuid() {
+  if (!toneButtonUuidCache) {
+    toneButtonUuidCache = JSON.parse(fs.readFileSync(path.join(ASSETS, TONE_BUTTON_REL + ".meta"), "utf8")).uuid;
+  }
+  return toneButtonUuidCache;
+}
+
 const LIST_ROW_REL = "ui/prefabs/lib/ListRow.prefab";
 const LIST_ROW_COMP = scriptType("ui/components/common/ListRow.ts.meta");
 const SKILL_ROW_REL = "ui/prefabs/dialogs/SkillRow.prefab";
@@ -291,10 +303,38 @@ function contentSampleErrors(objs, spec) {
   return errors.map((message) => `${spec.prefab}: ${message}`);
 }
 
+/**
+ * 按钮节点 → 它**实际会渲染成什么**（`{ isInstance, tone, fontSize, text, pos, size }`）
+ *
+ * #1689：按钮收口成 `lib/ToneButton.prefab` 的嵌套实例，`ToneButton` 组件不再挂在宿主
+ * prefab 上 —— 按老办法 `compOf(node, ToneButton)` 找组件永远是 undefined。组件的**有效值**
+ * 现在全在实例的 override 里，断言要读 override，不然「档位写错一个字」这类漂移没人发现。
+ *
+ * @param objs prefab 的 `__type__` 数组
+ * @param idOrNode 节点下标或节点对象
+ */
+function buttonPropsOf(objs, idOrNode) {
+  const id = typeof idOrNode === "number" ? idOrNode : objs.indexOf(idOrNode);
+  const node = objs[id];
+  const out = { isInstance: false, name: node?._name ?? null, tone: null, fontSize: null, text: null, pos: null, size: null };
+  const info = instanceInfoOf(objs, id);
+  if (!info || info.uuid !== toneButtonUuid()) return out;
+  out.isInstance = true;
+  for (const ov of overridesOf(objs, info.inst)) {
+    if (ov.path === "tone") out.tone = ov.value;
+    else if (ov.path === "fontSize") out.fontSize = ov.value;
+    else if (ov.path === "text") out.text = ov.value;
+    else if (ov.path === "_contentSize") out.size = { w: ov.value.width, h: ov.value.height };
+    else if (ov.path === "_lpos") out.pos = { x: ov.value.x, y: ov.value.y };
+  }
+  return out;
+}
+
 module.exports = {
   LIST_ROW_REL,
   LIST_ROW_COMP,
   SKILL_ROW_REL,
+  TONE_BUTTON_REL,
   CONTENT_SAMPLES,
   listRowOverrides,
   baseOverrides,
@@ -303,5 +343,7 @@ module.exports = {
   scrollViewsOf,
   instanceInfoOf,
   overridesOf,
+  buttonPropsOf,
+  toneButtonUuid,
   readPrefab,
 };

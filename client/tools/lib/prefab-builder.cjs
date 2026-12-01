@@ -259,6 +259,17 @@ const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random
 const TEXT_LABEL_REL = "ui/prefabs/lib/TextLabel.prefab";
 const TEXT_LABEL_ROOT = "TextLabel";
 
+/** 按钮的唯一来源（#1689：以前每颗按钮都在生成器里照着搭一份，改 lib 不跟着变） */
+const TONE_BUTTON_REL = "ui/prefabs/lib/ToneButton.prefab";
+const TONE_BUTTON_ROOT = "ToneButton";
+
+/** 会用到 `ToneButton` 组件类型名的只有生成器，lazy 一次即可（`scriptType` 要读 meta） */
+let toneButtonCompCache = null;
+const toneButtonComp = () => {
+  if (!toneButtonCompCache) toneButtonCompCache = scriptType("ui/components/common/ToneButton.ts.meta");
+  return toneButtonCompCache;
+};
+
 class PrefabBuilder {
   /**
    * @param {string} name prefab 名（= 根节点名 = 落盘文件名）
@@ -560,51 +571,36 @@ class PrefabBuilder {
   }
 
   /**
-   * 矢量底板按钮（`ToneButton` 组件载体，结构与 `ui/prefabs/lib/ToneButton.prefab` 一致）
+   * 矢量底板按钮 = **`ui/prefabs/lib/ToneButton.prefab` 的嵌套实例**（#1689）
    *
-   * 外观由 `tone` 档位决定（`configs/layout/sizes.buttonTone`），圆角/线宽取组件缺省值
-   * （= `buttonStyle`，与旧工厂 `createToneButton` 同源，**不在生成器里再抄一份数字**）。
+   * 以前这里照着「按钮长什么样」现场搭一份（节点 + cc.Button + Graphics + Label 子件）——
+   * 那就是第二份定义：改 `ToneButton.prefab` 的圆角或边框，弹窗里那 39 颗不会跟着变，
+   * 编辑器里也看不出来。现在只传 props，外形归 lib。
    *
-   * @returns `{ node, tone, label }` —— `node` 节点 id、`tone` 组件 id（Body 的 @property 引用它）、
-   *          `label` 文案子件的 Label 组件 id
+   * 只 override 每颗按钮**自己的差异**：
+   * - `_name` / `_lpos` / `_contentSize` 打在根节点与根 UITransform 上
+   * - `tone` / `fontSize` / `text` 打在 `ToneButton` 组件上 —— 内部 `TextLabel` 子件是
+   *   第二层嵌套，碰不到，由组件的 `onLoad` 把后两个落到 Label（见 ToneButton.ts）
+   *
+   * 圆角 / 线宽 / 渐变 / 配色一律不传（= lib 缺省，改一处全变）。
+   *
+   * @returns `{ node }` —— 实例**占位节点** id；Body 上按 `@property({type: Node})` 引它，
+   *          组件用 getter 现取（`ToneButton.prefab` 内部的组件不能被宿主 @property 引）
    */
   toneButton(name, parentId, opt = {}) {
     const w = opt.w ?? 123;
     const h = opt.h ?? 36;
-    const node = this.node(name, parentId, { x: opt.x, y: opt.y });
-    this.ui(node, w, h);
-    this.graphics(node);
-    this.component("cc.Button", node, {
-      clickEvents: [],
-      _interactable: true,
-      _transition: 3,
-      _normalColor: color(255, 255, 255),
-      _hoverColor: color(232, 200, 135),
-      _pressedColor: color(194, 146, 69),
-      _disabledColor: color(110, 82, 40),
-      _normalSprite: null,
-      _hoverSprite: null,
-      _pressedSprite: null,
-      _disabledSprite: null,
-      _duration: 0.1,
-      _zoomScale: 1.05,
-      _target: { __id__: node },
-    });
-    // 文案子件（#1676）：`TextLabel.prefab` 的实例，overflow NONE（按文字自适应，与 ToneButton.prefab 一致）
-    const labelNode = this.text("ButtonLabel", node, {
-      text: opt.text ?? "",
-      fontSize: opt.fontSize ?? 14,
-      w,
-      h,
-      overflow: 0,
-      color: color(255, 255, 255),
-    });
-    const toneId = this.component(scriptType("ui/components/common/ToneButton.ts.meta"), node, {
-      tone: opt.tone ?? "primary",
-      fontSize: opt.fontSize ?? 14,
-      labelNode: { __id__: labelNode },
-    });
-    return { node, tone: toneId, label: labelNode };
+    const comp = toneButtonComp();
+    const overrides = [
+      { node: TONE_BUTTON_ROOT, path: ["_name"], value: name },
+      { node: TONE_BUTTON_ROOT, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) },
+      { comp: `${TONE_BUTTON_ROOT}|cc.UITransform`, path: ["_contentSize"], value: size(w, h) },
+      { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["tone"], value: opt.tone ?? "primary" },
+      { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["fontSize"], value: opt.fontSize ?? 14 },
+      { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["text"], value: opt.text ?? "" },
+    ];
+    const node = this.instance(parentId, { rel: TONE_BUTTON_REL, name, overrides, index: opt.index });
+    return { node };
   }
 
   /**

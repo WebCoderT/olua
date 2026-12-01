@@ -168,7 +168,7 @@ function buildZone() {
     content: { __id__: content },
     rowTemplate: { __id__: row },
     tagTemplate: { __id__: tag },
-    closeButton: { __id__: close.tone },
+    closeButtonNode: { __id__: close.node },
   });
   return b;
 }
@@ -285,7 +285,7 @@ function buildChannel() {
     content: { __id__: content },
     rowTemplate: { __id__: row },
     tagTemplate: { __id__: tag },
-    closeButton: { __id__: close.tone },
+    closeButtonNode: { __id__: close.node },
   });
   return b;
 }
@@ -377,8 +377,8 @@ function buildReport() {
     hintNode: { __id__: hint },
     tabBarNode: { __id__: tabBar },
     reasonSlot: { __id__: reasonSlot },
-    submitButton: { __id__: submit.tone },
-    cancelButton: { __id__: cancel.tone },
+    submitButtonNode: { __id__: submit.node },
+    cancelButtonNode: { __id__: cancel.node },
   });
   return b;
 }

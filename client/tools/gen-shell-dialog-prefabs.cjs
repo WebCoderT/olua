@@ -80,10 +80,10 @@ function buildSettings() {
   b.custom(scriptType("ui/components/dialogs/SettingsDialogBody.ts.meta"), root, {
     selectNameNode: { __id__: select.name },
     selectDescNode: { __id__: select.desc },
-    selectButton: { __id__: select.button.tone },
+    selectButtonNode: { __id__: select.button.node },
     logoutNameNode: { __id__: logout.name },
     logoutDescNode: { __id__: logout.desc },
-    logoutButton: { __id__: logout.button.tone },
+    logoutButtonNode: { __id__: logout.button.node },
   });
   return b;
 }

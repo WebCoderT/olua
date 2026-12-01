@@ -20,6 +20,8 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -145,18 +147,14 @@ try {
     autoUse: ["hint"],
     warehouse: ["countLabel", "countHint"],
   };
-  const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) ? `${f}Node` : f);
+  /** #1689：按钮也收成 Node（组件在 `ToneButton.prefab` 实例里） */
+  const BUTTON_REFS = { skillList: [], shortcut: [], autoUse: [], warehouse: ["tidyButton"] };
+  const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) || BUTTON_REFS[key].includes(f) ? `${f}Node` : f);
   const NODE_REFS = {
     skillList: ["scroll", "listContent"],
     shortcut: ["options"],
     autoUse: ["scroll", "content", "emptyTip"],
     warehouse: ["scroll", "content"],
-  };
-  const COMP_REFS = {
-    skillList: [],
-    shortcut: [],
-    autoUse: [],
-    warehouse: [["tidyButton", TYPES.toneButton]],
   };
 
   /** 四份 prefab 的滚动区三件套（节点名、期望尺寸） */
@@ -319,13 +317,13 @@ try {
     if (key === "warehouse") {
       // 一键整理：ToneButton（ghost 档）+ 几何与 configs 一致
       const tidy = byName(group.nodes.tidyButton);
-      const tone = compOf(tidy, TYPES.toneButton);
-      check("一键整理是 ToneButton", !!tone);
-      check("一键整理档位 = ghost（次要动作）", tone?.tone === "ghost", `${tone?.tone}`);
-      check("一键整理 y = -215（与背包按钮条同高）", tidy?._lpos.y === -215, `${tidy?._lpos.y}`);
-      check("一键整理宽 = 背包按钮宽（118）", sizeOf(tidy)?.width === 118, `${sizeOf(tidy)?.width}`);
-      const label = tone?.labelNode && objs[tone.labelNode.__id__];
-      check("一键整理 labelNode 已绑（TextLabel 实例，带 Label）", !!label && label.__type__ === "cc.Node" && !!compOf(label, "cc.Label"));
+      // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+      const tone = buttonPropsOf(objs, tidy);
+      check("一键整理是 lib/ToneButton.prefab 实例（不许再手搓一份）", tone.isInstance);
+      check("一键整理档位 = ghost（次要动作）", tone.tone === "ghost", `${tone.tone}`);
+      check("一键整理 y = -215（与背包按钮条同高）", tone.pos?.y === -215, `${tone.pos?.y}`);
+      check("一键整理宽 = 背包按钮宽（118）", tone.size?.w === 118, `${tone.size?.w}`);
+      check("一键整理文案 override 非空（静态件要看得见字）", !!tone.text, `${tone.text}`);
       // 计数行两端：左对齐 / 右对齐 + 宽 = configs.countLine.width
       check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
       check("计数行右端右对齐", compOf(byName(group.nodes.countHint), "cc.Label")?._horizontalAlign === 2);
@@ -345,7 +343,10 @@ try {
         check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
       }
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
-      for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === type);
+      // #1689：按钮是 lib 实例，@property 只能指节点
+      for (const f of BUTTON_REFS[key]) {
+        check(`Body.${f}Node 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[`${f}Node`].__id__]).isInstance);
+      }
       if (key === "shortcut") {
         check("Body.cards 是五个节点引用", Array.isArray(bodyComp.cards) && bodyComp.cards.length === 5 && bodyComp.cards.every((r) => objs[r.__id__].__type__ === "cc.Node"), `${bodyComp.cards?.length}`);
       }

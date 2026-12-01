@@ -21,6 +21,8 @@ const fs = require("fs");
 const path = require("path");
 const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -369,11 +371,12 @@ try {
     check(`输入槽 ${socialContract.nodes[slotField]} 几何 = layout.addRow.input`, socialPrefab.sizeOf(slot)?.width === ADD.input.width && socialPrefab.sizeOf(slot)?.height === ADD.input.height);
     check(`输入槽 ${socialContract.nodes[slotField]} 摆位 = layout.addRow.input`, slot?._lpos.x === ADD.input.x && slot?._lpos.y === ADD.input.y);
     check(`输入槽 ${socialContract.nodes[slotField]} 是空槽位（不带 UITransform 以外的自绘件）`, (slot?._components ?? []).length === 1);
+    // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
     const button = socialPrefab.byName(socialContract.nodes[buttonField]);
-    check(`小键 ${socialContract.nodes[buttonField]} 挂 ToneButton`, !!socialPrefab.compsOf(button).find((c) => c.__type__ === TYPES.toneButton));
-    check(`小键 ${socialContract.nodes[buttonField]} 摆位 = layout.addRow.button`, button?._lpos.x === ADD.buttonX && button?._lpos.y === ADD.input.y, `(${button?._lpos.x},${button?._lpos.y})`);
-    const size = socialPrefab.sizeOf(button);
-    check(`小键 ${socialContract.nodes[buttonField]} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+    const btn = buttonPropsOf(socialPrefab.objs, button);
+    check(`小键 ${socialContract.nodes[buttonField]} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
+    check(`小键 ${socialContract.nodes[buttonField]} 摆位 = layout.addRow.button`, btn.pos?.x === ADD.buttonX && btn.pos?.y === ADD.input.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(`小键 ${socialContract.nodes[buttonField]} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
   }
 
   // 帮会行 prefab 还没建（#1689 登记待办）：六块滚动框全部留空，prefab 里不许有手画行
@@ -415,13 +418,14 @@ try {
   }
   const nameSlot = guildPrefab.byName(guildContract.nodes.nameSlot);
   check("建帮名输入槽几何 = layout.guest.nameInput", guildPrefab.sizeOf(nameSlot)?.width === GUEST.nameInput.width && guildPrefab.sizeOf(nameSlot)?.height === GUEST.nameInput.height);
-  const createButton = guildPrefab.byName(guildContract.nodes.createButton);
-  check("「创建帮会」挂 ToneButton", !!guildPrefab.compsOf(createButton).find((c) => c.__type__ === TYPES.toneButton));
-  check("「创建帮会」摆位 = layout.guest.createButton", createButton?._lpos.x === GUEST.create.x && createButton?._lpos.y === GUEST.create.y);
+  // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+  const createButton = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.createButton));
+  check("「创建帮会」是 lib/ToneButton.prefab 实例（不许再手搓一份）", createButton.isInstance);
+  check("「创建帮会」摆位 = layout.guest.createButton", createButton.pos?.x === GUEST.create.x && createButton.pos?.y === GUEST.create.y, `(${createButton.pos?.x},${createButton.pos?.y})`);
   check(
     "「创建帮会」尺寸 = sizes.middleButtonSize（中键档）",
-    guildPrefab.sizeOf(createButton)?.width === MIDDLE_BUTTON.width && guildPrefab.sizeOf(createButton)?.height === MIDDLE_BUTTON.height,
-    `${guildPrefab.sizeOf(createButton)?.width}×${guildPrefab.sizeOf(createButton)?.height}`,
+    createButton.size?.w === MIDDLE_BUTTON.width && createButton.size?.h === MIDDLE_BUTTON.height,
+    `${createButton.size?.w}×${createButton.size?.h}`,
   );
   checkScroll(guildPrefab, guildContract.nodes.list, guildContract.nodes.listContent, GUEST.list);
 
@@ -448,16 +452,17 @@ try {
     ["leaveButton", SINGLE_BUTTON],
     ["disbandButton", SINGLE_BUTTON],
   ]) {
-    const node = guildPrefab.byName(guildContract.nodes[field]);
-    check(`${field} 挂 ToneButton`, !!guildPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-    const size = guildPrefab.sizeOf(node);
-    check(`${field} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+    const btn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes[field]));
+    check(`${field} 是 lib/ToneButton.prefab 实例`, btn.isInstance);
+    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, btn.pos?.x === expect.x && btn.pos?.y === expect.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(`${field} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
   }
+  const leaveBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.leaveButton));
+  const disbandBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.disbandButton));
   check(
     "退出 / 解散同点摆位（服务端 canDisband 只亮一枚）",
-    guildPrefab.byName(guildContract.nodes.leaveButton)?._lpos.x === guildPrefab.byName(guildContract.nodes.disbandButton)?._lpos.x &&
-      guildPrefab.byName(guildContract.nodes.leaveButton)?._lpos.y === guildPrefab.byName(guildContract.nodes.disbandButton)?._lpos.y,
+    leaveBtn.pos?.x === disbandBtn.pos?.x && leaveBtn.pos?.y === disbandBtn.pos?.y,
+    `(${leaveBtn.pos?.x},${leaveBtn.pos?.y}) vs (${disbandBtn.pos?.x},${disbandBtn.pos?.y})`,
   );
 
   checkBody(guildPrefab, JSON.parse(read("assets/ui/components/dialogs/GuildBody.ts.meta")).uuid, {

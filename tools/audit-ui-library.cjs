@@ -7,10 +7,14 @@
  * 一旦某个弹窗又照着画了第二份，改公共组件时就有一半界面不跟着变，而且看不出来
  * （编辑器里都在，只是长得像）。
  *
- * 本守点查三件事：
+ * 本守点查四件事：
  * 1. **页签只能来自 `TabBar.prefab`**：`ui/prefabs/dialogs/` 下任何一份 prefab 的节点表里
  *    都不许挂裸 `TabItem` 组件 —— 页签全在 TabBar 实例内部（挂了就是半套迁移：改 TabBar
  *    的槽位几何，这一颗不跟着动）。
+ * 1b. **按钮只能来自 `ToneButton.prefab`**（#1689）：同理，`dialogs/` 与 `hud/` 下的 prefab
+ *     里不许挂裸 `ToneButton` 组件 —— 摆一颗按钮 = 挂一枚 `lib/ToneButton.prefab` 实例、传
+ *    `tone` / `fontSize` / `text` 三个 props。以前 39 颗按钮是生成器照着库件现场搭的，
+ *    改库件的圆角 / 边框，弹窗里那些一颗都不跟着变。
  * 2. **库里的 prefab 不许变成死件**：每份 lib prefab 必须被 ≥1 份别的 prefab 引用
  *    （`__uuid__` 出现即算，节点级嵌套与字段级资源引用都覆盖）。没人引用的库件等于
  *    「以为在用、其实某处画了第二份」。
@@ -20,6 +24,7 @@
  *
  * 红了怎么修：
  *   裸 TabItem      → 重跑对应生成器（`client/tools/gen-*-prefab*.cjs`，里面用 `addTabBar`）
+ *   裸 ToneButton   → 生成器里改用 `b.toneButton()`（它落的是 `lib/ToneButton.prefab` 实例）
  *   库件没人引用    → 要么接上调用点，要么删掉这枚 prefab（别留「备着以后用」）
  *   tone 不在白名单 → 改回 `buttonTone` 里已有的键；确实要新档就先加进 `sizes.ts`
  */
@@ -31,6 +36,7 @@ const CLIENT = path.join(ROOT, "client");
 const ASSETS = path.join(CLIENT, "assets");
 const LIB = path.join(ASSETS, "ui/prefabs/lib");
 const DIALOGS = path.join(ASSETS, "ui/prefabs/dialogs");
+const HUD = path.join(ASSETS, "ui/prefabs/hud");
 
 const errors = [];
 
@@ -88,6 +94,15 @@ for (const file of listPrefabs(DIALOGS)) {
 }
 if (dialogCount === 0) errors.push("ui/prefabs/dialogs/ 下一份 prefab 都没扫到 —— 路径是不是变了？");
 
+// ── 1b. dialogs/ + hud/ 下不许裸 ToneButton（#1689：按钮 = lib 实例 + 三个 props） ──
+let bareToneButtons = 0;
+for (const file of [...listPrefabs(DIALOGS), ...listPrefabs(HUD)]) {
+  const rel = path.relative(ASSETS, file);
+  const stubs = readJson(file).filter((o) => o && o.__type__ === toneButtonType).length;
+  bareToneButtons += stubs;
+  if (stubs) errors.push(`${rel}：还有 ${stubs} 处裸 ToneButton 组件 —— 按钮要用 lib/ToneButton.prefab 实例（生成器里 b.toneButton）`);
+}
+
 // ── 2. 库件不许是死件 ──
 // 引用有两种形态：prefab 里的节点级嵌套 / 字段级资源引用，以及**场景**里挂到 `@property`
 // （`Badge` / `Card` / `GlassPanel` / `Slot` / `ToneButton` 都是运行时 instantiate 的，
@@ -110,26 +125,37 @@ for (const file of libFiles) {
 // ── 3. ToneButton 的 tone 必须在白名单 ──
 // 空串是合法档：`ToneButton.ts` 里 `tone` 缺省空串 = 用 `normal`，
 // 库本体（`lib/ToneButton.prefab`）就是这种形态，实例想换色才写具体键。
+//
+// #1689 之后 `tone` 有两种来源：库本体里的组件字段（只有 1 处），以及**实例的 override**
+// （39 颗按钮各自的档位都在这里）。只扫前者会变成「永远只有 1 个按钮」的假绿。
 let toneCount = 0;
 const seenTones = new Set();
+const checkTone = (rel, tone) => {
+  toneCount += 1;
+  if (tone == null || tone === "") return;
+  seenTones.add(tone);
+  if (!TONES.includes(tone)) errors.push(`${rel}：tone = "${tone}" 不在 buttonTone 白名单（${TONES.join(" / ")}）`);
+};
 for (const file of listPrefabs(ASSETS)) {
   const objs = readJson(file);
   const rel = path.relative(ASSETS, file);
   for (const obj of objs) {
-    if (!obj || obj.__type__ !== toneButtonType) continue;
-    toneCount += 1;
-    const tone = obj.tone;
-    if (tone == null || tone === "") continue;
-    seenTones.add(tone);
-    if (!TONES.includes(tone)) errors.push(`${rel}：tone = "${tone}" 不在 buttonTone 白名单（${TONES.join(" / ")}）`);
+    if (!obj) continue;
+    if (obj.__type__ === toneButtonType) checkTone(rel, obj.tone);
+    // 实例 override：`{ propertyPath: ["tone"], value: "solidGold" }`
+    if (obj.__type__ === "CCPropertyOverrideInfo" && obj.propertyPath?.[0] === "tone") checkTone(rel, obj.value);
   }
 }
 
 // ── 反证：改动真的会被看见（守点自己也要能被证明不是恒绿） ──
+// 1b 是「不许出现」型断言，全仓零命中时会恒绿 —— 用「实际有多少份 prefab 引了库件」当活性证据
+const toneButtonUuid = metaOf(path.join(LIB, "ToneButton.prefab")).uuid;
+const toneButtonUsers = [...listPrefabs(DIALOGS), ...listPrefabs(HUD)].filter((file) => fs.readFileSync(file, "utf8").includes(toneButtonUuid)).length;
 const guard = [];
 guard.push(["白名单解析", TONES.includes("solidJade") && !TONES.includes("solidjade")]);
 guard.push(["TabItem 类型压缩", tabItemType.length > 5 && tabItemType !== toneButtonType]);
 guard.push(["库件引用扫描", referenced.has("TextLabel.prefab") && libFiles.length >= 5]);
+guard.push(["按钮实例扫描", toneButtonUsers >= 15, `只有 ${toneButtonUsers} 份 prefab 引了 ToneButton.prefab`]);
 for (const [name, ok] of guard) if (!ok) errors.push(`自检失败（${name}）—— 守点本身失效了，先修它`);
 
 if (errors.length) {

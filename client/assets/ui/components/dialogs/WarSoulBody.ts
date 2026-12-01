@@ -79,8 +79,12 @@ export default class WarSoulBody extends Component {
     return this.balanceValueNode?.getComponent(Label) ?? null;
   }
   /** 升级按钮 */
-  @property({ type: ToneButton })
-  public upgradeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public upgradeButtonNode: Node | null = null;
+  /** `upgradeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get upgradeButton(): ToneButton | null {
+    return this.upgradeButtonNode?.getComponent(ToneButton) ?? null;
+  }
   protected onLoad() {
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);

@@ -34,17 +34,33 @@ export default class BagBody extends Component {
   @property({ type: Node })
   public gridSlot: Node | null = null;
   /** 底部「一键整理」（ghost 档） */
-  @property({ type: ToneButton })
-  public tidyButton: ToneButton | null = null;
+  @property({ type: Node })
+  public tidyButtonNode: Node | null = null;
+  /** `tidyButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get tidyButton(): ToneButton | null {
+    return this.tidyButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「自动回收」（金键） */
-  @property({ type: ToneButton })
-  public autoRecycleButton: ToneButton | null = null;
+  @property({ type: Node })
+  public autoRecycleButtonNode: Node | null = null;
+  /** `autoRecycleButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get autoRecycleButton(): ToneButton | null {
+    return this.autoRecycleButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「自动使用」（金键） */
-  @property({ type: ToneButton })
-  public autoUseButton: ToneButton | null = null;
+  @property({ type: Node })
+  public autoUseButtonNode: Node | null = null;
+  /** `autoUseButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get autoUseButton(): ToneButton | null {
+    return this.autoUseButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「丢弃」（危险档；开关式，文案在「丢弃 / 退出丢弃」间切换） */
-  @property({ type: ToneButton })
-  public discardButton: ToneButton | null = null;
+  @property({ type: Node })
+  public discardButtonNode: Node | null = null;
+  /** `discardButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get discardButton(): ToneButton | null {
+    return this.discardButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 计数行左端（已用 / 总数 格） */
   @property({ type: Node })
   public countLabelNode: Node | null = null;

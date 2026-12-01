@@ -23,6 +23,8 @@ const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -154,7 +156,13 @@ try {
     teleport: [],
     hoverTip: ["title", "rowTemplate", "descriptionTemplate"],
   };
-  const bodyFieldOf = (key, f) => (TEXT_FIELDS[key].includes(f) ? `${f}Node` : f);
+  /** #1689：文字与按钮都收成 Node（Label / ToneButton 组件在 lib 实例里，宿主引不到） */
+  const bodyFieldOf = (key, f) => (NODE_FIELDS[key].includes(f) ? `${f}Node` : f);
+  const NODE_FIELDS = {
+    settings: [...TEXT_FIELDS.settings, "selectButton", "logoutButton"],
+    teleport: [],
+    hoverTip: [...TEXT_FIELDS.hoverTip],
+  };
   const BODY_REFS = {
     settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
     teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
@@ -292,13 +300,12 @@ try {
         );
         // 行内按钮：ToneButton + 文案子件属于它 + 几何与档位
         const buttonNode = byName(rowKey === "select" ? group.nodes.selectButton : group.nodes.logoutButton);
-        const tone = compOf(buttonNode, TYPES.toneButton);
-        check(`${rowKey} 按钮是 ToneButton`, !!tone);
-        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, tone?.tone === (rowKey === "select" ? "gold" : "danger"), `${tone?.tone}`);
-        check(`${rowKey} 按钮几何 = configs.rows`, buttonNode?._lpos.x === settings.buttonX && sizeOf(buttonNode)?.width === settings.buttonWidth && sizeOf(buttonNode)?.height === settings.buttonHeight, `${buttonNode?._lpos.x} ${sizeOf(buttonNode)?.width}×${sizeOf(buttonNode)?.height}`);
-        const label = tone?.labelNode && objs[tone.labelNode.__id__];
-        check(`${rowKey} 按钮 labelNode 已绑（TextLabel 实例，带 Label）`, !!label && label.__type__ === "cc.Node" && !!compOf(label, "cc.Label"));
-        check(`${rowKey} 按钮文字节点属于它`, !!label && label._parent.__id__ === objs.indexOf(buttonNode));
+        // #1689：按钮是 lib/ToneButton.prefab 实例，组件与文字子件都在实例内部，有效值读 override
+        const btn = buttonPropsOf(objs, buttonNode);
+        check(`${rowKey} 按钮是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
+        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, btn.tone === (rowKey === "select" ? "gold" : "danger"), `${btn.tone}`);
+        check(`${rowKey} 按钮几何 = configs.rows`, btn.pos?.x === settings.buttonX && btn.size?.w === settings.buttonWidth && btn.size?.h === settings.buttonHeight, `${btn.pos?.x} ${btn.size?.w}×${btn.size?.h}`);
+        check(`${rowKey} 按钮文案 override 非空（静态件要看得见字）`, !!btn.text, `${btn.text}`);
       }
     }
 
@@ -342,10 +349,10 @@ try {
       const cellSize = sizeOf(cellNode);
       check("地图格尺寸 = 按钮 + 等级行（configs 口径）", cellSize?.width === cell.width && cellSize?.height === cell.height, `${cellSize?.width}×${cellSize?.height} / 期望 ${cell.width}×${cell.height}`);
       const cellButton = byName(group.nodes.button);
-      const cellTone = compOf(cellButton, TYPES.toneButton);
-      check("地图按钮是 ToneButton（常规档）", !!cellTone && cellTone.tone === "normal", `${cellTone?.tone}`);
-      check("地图按钮贴格子顶（多出来的高度全给等级行）", cellButton?._lpos.y === (cell.height - buttonH) / 2, `${cellButton?._lpos.y}`);
-      check("地图按钮尺寸 = uiSize.middleButtonSize", sizeOf(cellButton)?.width === buttonW && sizeOf(cellButton)?.height === buttonH);
+      const cellTone = buttonPropsOf(objs, cellButton);
+      check("地图按钮是 lib/ToneButton.prefab 实例（常规档）", cellTone.isInstance && cellTone.tone === "normal", `${cellTone.tone}`);
+      check("地图按钮贴格子顶（多出来的高度全给等级行）", cellTone.pos?.y === (cell.height - buttonH) / 2, `${cellTone.pos?.y}`);
+      check("地图按钮尺寸 = uiSize.middleButtonSize", cellTone.size?.w === buttonW && cellTone.size?.h === buttonH, `${cellTone.size?.w}×${cellTone.size?.h}`);
       const levelNode = byName(group.nodes.level);
       check("等级行贴格子底", levelNode?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${levelNode?._lpos.y}`);
       check("等级行尺寸 = 按钮宽 × configs.levelHeight", sizeOf(levelNode)?.width === buttonW && sizeOf(levelNode)?.height === teleport.levelHeight);
@@ -392,7 +399,10 @@ try {
         check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
       }
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Node");
-      for (const f of BUTTON_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === TYPES.toneButton);
+      // #1689：按钮是 lib 实例，@property 只能指节点
+      for (const f of BUTTON_REFS[key]) {
+        check(`Body.${bodyFieldOf(key, f)} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[bodyFieldOf(key, f)].__id__]).isInstance);
+      }
       for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Sprite");
     }
 

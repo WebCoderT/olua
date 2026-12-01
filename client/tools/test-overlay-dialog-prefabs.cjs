@@ -18,6 +18,8 @@
  * 用法：node client/tools/test-overlay-dialog-prefabs.cjs
  */
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -107,9 +109,9 @@ try {
 
   /** Body 的 @property 契约（组件 API 的一部分，测试自己登记，不从源码抽） */
   const BODY_REFS = {
-    confirm: ["mask", "panel", "eyebrowNode", "titleNode", "messageNode", "closeButton", "confirmButton", "cancelButton"],
-    death: ["mask", "panel", "eyebrowNode", "titleNode", "subtitleNode", "reviveInPlaceButton", "reviveSafeButton"],
-    notice: ["mask", "panel", "eyebrowNode", "titleNode", "listSlot", "itemTemplate", "confirmButton"],
+    confirm: ["mask", "panel", "eyebrowNode", "titleNode", "messageNode", "closeButtonNode", "confirmButtonNode", "cancelButtonNode"],
+    death: ["mask", "panel", "eyebrowNode", "titleNode", "subtitleNode", "reviveInPlaceButtonNode", "reviveSafeButtonNode"],
+    notice: ["mask", "panel", "eyebrowNode", "titleNode", "listSlot", "itemTemplate", "confirmButtonNode"],
   };
   const BODY_TYPES = { confirm: TYPES.confirmBody, death: TYPES.deathBody, notice: TYPES.noticeBody };
   /** 指向**文字实例根节点**的引用字段（#1676：文字统一是 `TextLabel.prefab` 实例，Body 按节点引用） */
@@ -120,9 +122,9 @@ try {
   };
   /** Body 的按钮引用 → 契约里的节点键（两边的命名口径不同：Body 用字段名，契约用节点短名） */
   const BUTTON_REFS = {
-    confirm: { closeButton: "close", confirmButton: "ok", cancelButton: "cancel" },
-    death: { reviveInPlaceButton: "reviveInPlace", reviveSafeButton: "reviveSafe" },
-    notice: { confirmButton: "confirm" },
+    confirm: { closeButtonNode: "close", confirmButtonNode: "ok", cancelButtonNode: "cancel" },
+    death: { reviveInPlaceButtonNode: "reviveInPlace", reviveSafeButtonNode: "reviveSafe" },
+    notice: { confirmButtonNode: "confirm" },
   };
 
   for (const key of ["confirm", "death", "notice"]) {
@@ -220,12 +222,11 @@ try {
     for (const [field, contractKey] of Object.entries(BUTTON_REFS[key])) {
       const nodeName = group.nodes[contractKey];
       const button = byName(nodeName);
-      const tone = compsOf(button).find((c) => c.__type__ === TYPES.toneButton);
-      check(`按钮 ${nodeName} 是 ToneButton`, !!tone);
-      // #1676：按钮文字是 `TextLabel.prefab` 的实例，ToneButton 按**节点**引用（label 是 getter）
-      const labelNode = tone?.labelNode && objs[tone.labelNode.__id__];
-      check(`按钮 ${nodeName} 的 labelNode 指向 TextLabel 实例`, !!labelNode && labelNode.__textInstanceOf === TEXT_LABEL_UUID);
-      check(`按钮 ${nodeName} 的文字节点属于它`, !!labelNode && objs.indexOf(labelNode) === childrenOf(button).map((n) => objs.indexOf(n))[0]);
+      // #1689：按钮是 `lib/ToneButton.prefab` 的实例，组件与文字子件都在实例内部
+      const tone = buttonPropsOf(objs, button);
+      check(`按钮 ${nodeName} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, tone.isInstance);
+      check(`按钮 ${nodeName} 的档位 override 在位`, !!tone.tone, `${tone.tone}`);
+      check(`按钮 ${nodeName} 的文案 override 在位`, !!tone.text, `${tone.text}`);
     }
 
     // Body 组件：存在、@property 全绑、指向的类型对
@@ -240,7 +241,10 @@ try {
         // flattenText 会把文字实例展开成实体节点，并打上 __textInstanceOf 标记
         check(`Body.${f} 指向 TextLabel 实例根节点`, !!node && node.__textInstanceOf === TEXT_LABEL_UUID);
       }
-      for (const f of Object.keys(BUTTON_REFS[key])) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton);
+      // #1689：按钮是 lib 实例，@property 只能指节点（组件在实例内部，宿主引不到）
+      for (const f of Object.keys(BUTTON_REFS[key])) {
+        check(`Body.${f} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[f].__id__]).isInstance);
+      }
       check("Body.mask 指向遮罩节点", objs[bodyComp.mask.__id__] === mask);
       check("Body.panel 指向面板节点", objs[bodyComp.panel.__id__] === panel);
     }
