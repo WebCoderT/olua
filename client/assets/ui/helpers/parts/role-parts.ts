@@ -24,7 +24,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { goodShowAttributesLabel } from "../../../configs/good";
 import { getRankLevel } from "../../../configs/game-config";
 import { clearChildren } from "../../utils/node/NodeTree";
-import { avatarImage, bottomBarLayout, buttonTone, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleAttributeListLayout, roleInfoBarLayout, roleSelectorLayout, attrAllocateDialogLayout, T, uiSize } from "../../../configs/hudLayout";
+import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleAttributeListLayout, roleInfoBarLayout, roleSelectorLayout, attrAllocateDialogLayout, T, uiSize } from "../../../configs/hudLayout";
 import { applyColumnStyle, createText } from "./ui-parts";
 import { createGlassPlate, createToneButton } from "./dialog-builder";
 import { formatAttributeValue } from "./item-parts";
@@ -859,7 +859,7 @@ export function createAttrPointRow(role: Role, key: AttrPointKey, onAdd: () => v
       new Vec2(cfg.width / 2 - addCfg.width / 2, 0),
       new Size(addCfg.width, addCfg.height),
       uiSize.smallButtonFontSize,
-      buttonTone.normal,
+      "normal",
     );
     addButton.on(Node.EventType.TOUCH_END, onAdd);
     // 剩余点数为 0：「＋」置灰不可点（22 稿的禁用画法，06 稿精神行同款）。

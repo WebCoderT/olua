@@ -7,7 +7,6 @@ import UiHelper from "../../helpers/UiHelper";
 import { getSoulLevel, nextSoulUpgrade, soulUpgradeChain } from "../../../configs/game-config";
 import type { SoulLevelConfig } from "../../../types/soul";
 import { warSoulDialogLayout } from "../../../configs/hudLayout";
-import { buttonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import WarSoulBody from "./WarSoulBody";
@@ -132,7 +131,7 @@ export default class WarSoulDialog {
       layout.upgradeButton.position,
       layout.upgradeButton.size,
       layout.upgradeButton.fontSize,
-      buttonTone.primary,
+      "primary",
     );
     this.upgradeButton.on(Node.EventType.TOUCH_END, () => this.upgrade(), this);
     dialog.addChild(this.upgradeButton);

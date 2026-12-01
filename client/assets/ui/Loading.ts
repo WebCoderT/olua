@@ -4,7 +4,7 @@ import PreloadManager from "./core/PreloadManager";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import StorageManager from "./core/StorageManager";
-import { buttonTone, loadingLayout, T } from "../configs/hudLayout";
+import { loadingLayout, T } from "../configs/hudLayout";
 import { getText } from "../configs/texts";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import { loadGameConfig } from "./utils/net/ConfigLoader";
@@ -324,7 +324,7 @@ export class Loading extends Component {
       layout.retryPosition,
       layout.retrySize,
       T.fontSize.f16,
-      buttonTone.primary,
+      "primary",
     );
     retry.on(Node.EventType.TOUCH_END, () => this.retryIfFailed(), this);
     panel.addChild(retry);

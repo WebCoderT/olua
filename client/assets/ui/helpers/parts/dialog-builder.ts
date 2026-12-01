@@ -19,7 +19,9 @@ import { goodShowAttributes } from "../../../configs/good";
 import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
 import { getPopupPosition } from "../../utils/layout/ScreenLayout";
-import { ButtonTone, buttonStyle, buttonTone, dialogFrame, goodDetailLayout, hoverTipLayout, T, uiSize } from "../../../configs/hudLayout";
+import { dialogFrame, goodDetailLayout, hoverTipLayout, T, uiSize } from "../../../configs/hudLayout";
+import type { ToneKey } from "../../../configs/layout/sizes";
+import ToneButton from "../../components/common/ToneButton";
 import { BagCellMeta } from "../../../configs/items";
 import { createRow } from "./ui-parts";
 import { applyBackgroundEffect, createEquipmentDetailBackground, createGoodTagRow, formatAttributeValue, formatOriginTime } from "./item-parts";
@@ -222,73 +224,30 @@ export function createVectorButton(name: string, text: string, position: Vec2, s
    * 创建游戏大按钮（主行动档：朱红渐变 + 亮朱描边，ui.css .btn--primary）
    */
 export function createBigButton(name: string, text: string, position: Vec2 = new Vec2()) {
-    return createPlateButton(name, text, "", position, uiSize.bigButtonSize, uiSize.bigButtonFontSize, buttonTone.primary);
+    return ToneButton.create({ name, text, position, size: uiSize.bigButtonSize, fontSize: uiSize.bigButtonFontSize, tone: "primary" });
   }
 
   /** 创建游戏中按钮（常规档：暗褐金属 + 金线，ui.css .btn） */
 export function createMiddleButton(name: string, text: string, position: Vec2 = new Vec2()) {
-    return createPlateButton(name, text, "", position, uiSize.middleButtonSize, uiSize.middleButtonFontSize, buttonTone.normal);
+    return ToneButton.create({ name, text, position, size: uiSize.middleButtonSize, fontSize: uiSize.middleButtonFontSize, tone: "normal" });
   }
 
   /** 创建游戏小按钮（行内档：24 高，ui.css .btn--xs） */
 export function createSmallButtion(name: string, text: string, position: Vec2 = new Vec2()) {
-    return createPlateButton(name, text, "", position, uiSize.smallButtonSize, uiSize.smallButtonFontSize, buttonTone.normal);
+    return ToneButton.create({ name, text, position, size: uiSize.smallButtonSize, fontSize: uiSize.smallButtonFontSize, tone: "normal" });
   }
 
   /**
-   * ⚠️ 删除条件：#1422 组件库（ToneButton.prefab）推广到全部调用点后删除本工厂
-   *
-
    * 矢量底板按钮（对外入口：#1059 起界面上新增的按钮走这里，色调由调用方指定）
    *
-   * 与 createBigButton / createMiddleButton / createSmallButtion 同一套绘制，只是尺寸与色调自由给。
-   */
-export function createToneButton(name: string, text: string, position: Vec2, size: Size, fontSize: number, tone: ButtonTone) {
-    return createPlateButton(name, text, "", position, size, fontSize, tone);
-  }
-
-  /**
-   * ⚠️ 删除条件：同 createToneButton（#1422 组件库推广完成后删除）
+   * #1697：外观不再在这里画 —— 转调 `ToneButton.create`，与 `lib/ToneButton.prefab` 同一份
+   * 实现（`paintTonePlate`）。“画”与“组装”分家之后，改圆角 / 亮带比例只需改组件那一处。
    *
-
-   * 矢量底板按钮（三档按钮共用）
-   *
-   * 底板由 Graphics 现画：主色整块 + 上半一条亮带（模拟 180deg 渐变）+ 一圈描边；
-   * 文字居中。色调与几何见 configs/layout/sizes 的 buttonTone / buttonStyle。
-   * @param image 兼容旧调用：底板已改为矢量，图片参数不再参与绘制（保留形参避免改一圈调用点）
+   * 档位收的是 **`ToneKey`**（`"primary"` / `"ghost"` …），不是已解析的色板对象：
+   * 组件的 `tone` 字段就是键，传对象等于在调用点提前把 `buttonTone` 摊平，两套口径。
    */
-export function createPlateButton(name: string, text: string, image: string, position: Vec2, size: Size, fontSize: number, tone: ButtonTone) {
-    const node = UiHelper.createNode(name, position, size);
-    node.addComponent(Button).transition = Button.Transition.SCALE;
-    SoundManager.bindClick(node);
-    blockClickThrough(node);
-    const graphics = node.addComponent(Graphics);
-    const w = size.width;
-    const h = size.height;
-    const radius = buttonStyle.radius;
-    const bw = buttonStyle.borderWidth;
-    // 底色 + 上半亮带（模拟 180deg 渐变）：内缩 bw，把一圈边框让出来
-    if (tone.fill.a > 0) {
-      graphics.fillColor = tone.fill;
-      graphics.roundRect(-w / 2 + bw, -h / 2 + bw, w - bw * 2, h - bw * 2, radius);
-      graphics.fill();
-      if (tone.fillTopRatio > 0) {
-        const bandH = (h - bw * 2) * tone.fillTopRatio;
-        graphics.fillColor = tone.fillTop;
-        graphics.roundRect(-w / 2 + bw, h / 2 - bw - bandH, w - bw * 2, bandH, radius);
-        graphics.fill();
-      }
-    }
-    // 边框：**不能用 stroke** —— 1px 描边在 web 构建里整条不渲染（引擎坑，见 tab-kit 同款注释），
-    // 用四条 1px 填充代替。ghost 档没有底色，边框就是它全部的可见部分
-    graphics.fillColor = tone.border;
-    graphics.rect(-w / 2, h / 2 - bw, w, bw);
-    graphics.rect(-w / 2, -h / 2, w, bw);
-    graphics.rect(-w / 2, -h / 2 + bw, bw, h - bw * 2);
-    graphics.rect(w / 2 - bw, -h / 2 + bw, bw, h - bw * 2);
-    graphics.fill();
-    node.addChild(UiHelper.createLabel(`${name}_label`, text, tone.text, fontSize, new Vec2(), size));
-    return node;
+export function createToneButton(name: string, text: string, position: Vec2, size: Size, fontSize: number, tone: ToneKey) {
+    return ToneButton.create({ name, text, position, size, fontSize, tone });
   }
 
   /**

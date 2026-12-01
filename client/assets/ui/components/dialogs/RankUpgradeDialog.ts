@@ -5,7 +5,6 @@ import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { getRankLevel, nextRankUpgrade, rankLevels, rankMaxLevel } from "../../../configs/game-config";
 import { rankUpgradeDialogLayout } from "../../../configs/hudLayout";
-import { buttonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import RankUpgradeBody from "./RankUpgradeBody";
@@ -132,7 +131,7 @@ export default class RankUpgradeDialog {
       layout.upgradeButton.position,
       layout.upgradeButton.size,
       layout.upgradeButton.fontSize,
-      buttonTone.primary,
+      "primary",
     );
     this.upgradeButton.on(Node.EventType.TOUCH_END, () => this.upgrade(), this);
     dialog.addChild(this.upgradeButton);

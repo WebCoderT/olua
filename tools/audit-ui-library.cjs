@@ -7,7 +7,7 @@
  * 一旦某个弹窗又照着画了第二份，改公共组件时就有一半界面不跟着变，而且看不出来
  * （编辑器里都在，只是长得像）。
  *
- * 本守点查四件事：
+ * 本守点查五件事：
  * 1. **页签只能来自 `TabBar.prefab`**：`ui/prefabs/dialogs/` 下任何一份 prefab 的节点表里
  *    都不许挂裸 `TabItem` 组件 —— 页签全在 TabBar 实例内部（挂了就是半套迁移：改 TabBar
  *    的槽位几何，这一颗不跟着动）。
@@ -15,6 +15,9 @@
  *     里不许挂裸 `ToneButton` 组件 —— 摆一颗按钮 = 挂一枚 `lib/ToneButton.prefab` 实例、传
  *    `tone` / `fontSize` / `text` 三个 props。以前 39 颗按钮是生成器照着库件现场搭的，
  *    改库件的圆角 / 边框，弹窗里那些一颗都不跟着变。
+ * 2b. **按钮底板只许画一次**（#1697）：`roundRect` + 亮带 + 四条 1px 填充边这套几何只允许在
+ *     `ToneButton.ts` 的 `paintTonePlate()` 里出现 —— 它曾经在组件 / 旧工厂 / 聊天框各画一遍，
+ *     改圆角要同时改三处。
  * 2. **库里的 prefab 不许变成死件**：每份 lib prefab 必须被 ≥1 份别的 prefab 引用
  *    （`__uuid__` 出现即算，节点级嵌套与字段级资源引用都覆盖）。没人引用的库件等于
  *    「以为在用、其实某处画了第二份」。
@@ -27,6 +30,7 @@
  *   裸 ToneButton   → 生成器里改用 `b.toneButton()`（它落的是 `lib/ToneButton.prefab` 实例）
  *   库件没人引用    → 要么接上调用点，要么删掉这枚 prefab（别留「备着以后用」）
  *   tone 不在白名单 → 改回 `buttonTone` 里已有的键；确实要新档就先加进 `sizes.ts`
+ *   自画按钮底板    → 改调 `ToneButton` 导出的 `paintTonePlate()`（组件、旧工厂、聊天框共用这一份）
  */
 const fs = require("fs");
 const path = require("path");
@@ -120,6 +124,35 @@ for (const file of [...listPrefabs(ASSETS), ...listAssets(ASSETS, ".scene")]) {
 }
 for (const file of libFiles) {
   if (!referenced.has(file)) errors.push(`ui/prefabs/lib/${file} 没有任何 prefab / 场景引用 —— 要么接上调用点，要么删掉`);
+}
+
+// ── 2b. 按钮底板只许画一次（#1697） ──
+// 「底色圆角块 + 上半亮带 + 四条 1px 填充边」这份几何曾经在三个地方各画一遍：
+// `ToneButton.repaint()`、旧工厂 `createPlateButton()`、聊天框 `paintTone()`。三份靠人工
+// 保持一致 —— 改圆角或亮带比例，漏一处就是「弹窗里的按钮是圆角、登录页是直角」，
+// 而且编辑器里看着都在，没人会发现。现在只允许 `ToneButton.ts` 的 `paintTonePlate()` 画。
+//
+// 判据（文件级，宁可漏也不误报）：同一个 .ts 里同时出现
+//   ① `roundRect(` ② `fillTopRatio` ③ ≥4 次 `.rect(`
+// 三条都中才算「按钮底板」：玻璃板 `drawGlassPlate` 有 ①③ 但没有亮带 ②；
+// 面板底板 `VectorPlate` 有 ② 但只有 1 次 `.rect(`（内侧高光）。
+const PLATE_PAINT_ALLOW = new Set(["ui/components/common/ToneButton.ts"]);
+for (const file of listAssets(ASSETS, ".ts")) {
+  const rel = path.relative(ASSETS, file);
+  if (PLATE_PAINT_ALLOW.has(rel)) continue;
+  const src = fs.readFileSync(file, "utf8");
+  const rects = (src.match(/\.rect\(/g) || []).length;
+  if (src.includes("roundRect(") && src.includes("fillTopRatio") && rects >= 4) {
+    errors.push(`${rel}：又画了一份按钮底板（roundRect + 亮带 + 四条 1px 边）—— 改调 ToneButton 导出的 paintTonePlate()`);
+  }
+}
+// 反向自证：允许名单里那处必须命中同一套判据 —— 否则「零命中」可能只是判据本身失效了
+{
+  const src = fs.readFileSync(path.join(ASSETS, "ui/components/common/ToneButton.ts"), "utf8");
+  const rects = (src.match(/\.rect\(/g) || []).length;
+  if (!(src.includes("roundRect(") && src.includes("fillTopRatio") && rects >= 4)) {
+    errors.push("反证失败：ToneButton.ts 没命中「按钮底板」判据 —— 本段的字符串判据失效了，改判据前先确认还能抓到真实副本");
+  }
 }
 
 // ── 3. ToneButton 的 tone 必须在白名单 ──

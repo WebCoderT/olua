@@ -14,7 +14,7 @@ import {
   recycleLevelBands,
 } from "../../../configs/equipments";
 import type { EQUIPMENT_TYPE } from "../../../types/good";
-import { autoRecycleDialogLayout, buttonTone, uiSize } from "../../../configs/hudLayout";
+import { autoRecycleDialogLayout, uiSize } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 
@@ -141,7 +141,7 @@ export default class AutoRecycleDialog extends BaseDialog {
       layout.recycleButton.position,
       new Size(160, 36),
       uiSize.middleButtonFontSize,
-      buttonTone.gold,
+      "gold",
     );
     recycleButton.on(Node.EventType.TOUCH_END, () => this.onRecycleClick(), this);
     dialog.addChild(recycleButton);
