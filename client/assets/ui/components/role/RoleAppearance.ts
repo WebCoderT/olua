@@ -2,7 +2,7 @@ import { Animation, Node, Vec2, isValid } from "cc";
 import { OutTransform, WornItem } from "../../../types/good";
 import { ACTION, DIRECTION, SpeedRate } from "../../../types/animation";
 import { SEX } from "../../../types/role";
-import { actionNeedWeapon, getAnimationName, getDirectionIndex } from "../../../configs/animation";
+import { getAnimationName, getDirectionIndex } from "../../../configs/animation";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashionOut } from "../../../configs/game-config";
 import { getRoleDefaultCloth } from "../../../configs/role";
@@ -91,7 +91,12 @@ export default class RoleAppearance {
 
   /**
    * 播放指定动作与朝向的动画
-   * 需要武器的动作在未装备武器时不切换（保持当前动画）
+   *
+   * **衣服（身体）动作永远照播**，武器有外观才跟着切（#1710）。
+   * 早先这里有一条「需要武器的动作在未装备武器时不切换」的守卫，`!weaponAnimate` 时直接
+   * `return` —— 把衣服动画也一起跳过了，于是空手角色按普攻 / 状态技能**完全看不到动作**
+   * （连动画的 FINISHED 都不来，`startAttack` 的兜底解锁要等满 5 秒，那 5 秒里再按技能被
+   * `isAttacking()` 拦掉，体感是「技能卡住」）。武器本来就有 `?.`，缺它只是少一个跟手的图层。
    */
   play(action: ACTION, direction: DIRECTION) {
     // 死亡期间动作切换全部冻结：死亡动画播完后一直停最后一帧，直到复活
@@ -102,7 +107,6 @@ export default class RoleAppearance {
     // 衣服与武器同一套摆法（#541：外观只认数据 —— 工作台/服务端的 8 向绝对位置，武器没有独立的算法路径）
     this.applyOutTransform(this.cloth, this.clothTransform);
     this.applyOutTransform(this.weapon, this.weaponTransform);
-    if (actionNeedWeapon[action] && !this.weaponAnimate) return;
     const animationName = getAnimationName(action, direction);
     this.clothAnimate?.crossFade(animationName, 0.2);
     this.weaponAnimate?.crossFade(animationName, 0.2);

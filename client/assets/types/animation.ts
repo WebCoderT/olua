@@ -56,9 +56,6 @@ export type SpeedRate = Record<ACTION, number>;
 /** 动画长度 */
 export type AnimationLength = Record<ACTION, number>;
 
-/** 动作是否需要武器 */
-export type ActionNeedWeapon = Record<ACTION, boolean>;
-
 /** 动画对应帧名称列表 */
 export type AnimationSpritesName = Record<`${ACTION}_${DIRECTION}`, number>;
 
