@@ -27,11 +27,31 @@ import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
  *
  * @returns body 根（已绑壳）；没有壳实例时返回 null（走旧 createDialog 路径）
  */
-export function mountShellBody(body: Node): Node | null {
+export function mountShellBody(body: Node, hostDialog: Node = body): Node | null {
   const frame = body.getComponentInChildren(DialogFrame);
   if (!frame) return null;
-  frame.bindDialogRoot(body);
+  // body 作为 dialog 子节点时（BaseDialog 路径），整窗行为要作用于外层 dialog：
+  // 点 × 销毁整窗而不是只销毁本体内那枚壳实例。默认 body 自身即 dialog（样板路径）。
+  frame.bindDialogRoot(hostDialog);
   return body;
+}
+
+/**
+ * 在一个已建好的 dialog 里，把本体自带的壳实例绑到整窗根（#1717）。
+ *
+ * BaseDialog.openFrame 统一调用：build() 之后扫描 dialog 子树里的 DialogFrame 实例，
+ * 排除 createDialog 建的外层壳（它就是 dialog 自己挂的那枚），把其余的（body prefab 里
+ * 那枚可见壳）的整窗行为改挂到 dialog。内层壳的不透明底板盖住外层壳 = 编辑器所见即所得。
+ * 没有壳实例时是空操作 —— 老 prefab / 手拼路径行为完全不变。
+ *
+ * @param dialog 整窗根（createDialog 的返回值）
+ */
+export function adoptNestedShell(dialog: Node): void {
+  const frames = dialog.getComponentsInChildren(DialogFrame);
+  for (const frame of frames) {
+    if (frame.node === dialog) continue; // createDialog 挂在外层 dialog 自己的那枚：行为已作用本节点
+    frame.bindDialogRoot(dialog);
+  }
 }
 
 /** 弹窗骨架入参：name/title/eyebrow/size 必给（#1673 页脚已整体退役） */
@@ -71,6 +91,8 @@ export default abstract class BaseDialog {
     this.body = UiHelper.createGroupNode(`${config.name}_body`, new Vec2());
     this.dialog.addChild(this.body);
     build(this.dialog, this.body);
+    // #1717：本体 prefab 若带真壳实例，把它的整窗行为绑到外层 dialog（关闭 / 拖拽 / 置顶）
+    adoptNestedShell(this.dialog);
     this.onOpen();
     return true;
   }

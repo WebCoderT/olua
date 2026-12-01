@@ -95,9 +95,12 @@ try {
   check("关闭键广播 DIALOG_CLOSE_EVENT 到 root", /root\.emit\(DIALOG_CLOSE_EVENT\)/.test(startBody));
 
   const kitSrc = read("assets/ui/components/dialogs/dialog-kit.ts");
-  check("dialog-kit 导出 mountShellBody", /export function mountShellBody\(body: Node\): Node \| null/.test(kitSrc));
-  check("mountShellBody 找壳 + bindDialogRoot", /getComponentInChildren\(DialogFrame\)/.test(kitSrc) && /frame\.bindDialogRoot\(body\)/.test(kitSrc));
+  check("dialog-kit 导出 mountShellBody", /export function mountShellBody\(body: Node, hostDialog: Node = body\): Node \| null/.test(kitSrc));
+  check("mountShellBody 找壳 + bindDialogRoot（绑宿主 dialog）", /getComponentInChildren\(DialogFrame\)/.test(kitSrc) && /frame\.bindDialogRoot\(hostDialog\)/.test(kitSrc));
   check("mountShellBody 无壳返回 null（走兜底）", /return null/.test(kitSrc));
+  check("dialog-kit 导出 adoptNestedShell", /export function adoptNestedShell\(dialog: Node\): void/.test(kitSrc));
+  check("adoptNestedShell 排除外层壳 + 绑内层壳", /frame\.node === dialog\) continue/.test(kitSrc) && /frame\.bindDialogRoot\(dialog\)/.test(kitSrc));
+  check("openFrame 在 build 后调 adoptNestedShell", /build\(this\.dialog, this\.body\);[\s\S]{0,200}adoptNestedShell\(this\.dialog\)/.test(kitSrc));
 
   // ── C. 各窗口接线（源码断言） ──
   console.log("\n— C. 清单内窗口源码接线 —");
