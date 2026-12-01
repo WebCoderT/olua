@@ -148,8 +148,16 @@ export interface SkillConfig {
   label: string;
   /** 技能图标 */
   icon: string;
-  /** 技能冷却时间:秒 */
+  /** 技能冷却时间:秒 —— 全等级同值时用它（权威冷却在服务端，这里只给悬停提示展示） */
   cooldown: number;
+  /**
+   * 按等级的冷却（秒，下标 = 技能等级 - 1；#1674 第二步）
+   *
+   * 空数组 = 全等级用 `cooldown` 单值（旧快照没有这个键时也是空数组）。
+   * 取档用 `configs/skill.cooldownSecondsOf`，与服务端 `common/constants/skill-cooldown`
+   * 同一套规则：非空以数组为准，等级超出取最后一档。
+   */
+  cooldowns: number[];
   /** 释放一次消耗的魔法值（角色当前魔法值不足时无法释放，见 SkillManager） */
   mpCost: number;
   /** 技能目标类型 */

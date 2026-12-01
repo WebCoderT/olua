@@ -31,6 +31,9 @@ import {
   SKILL_EFFECT_CATEGORY_VALUES,
   type SkillEffectCategory,
 } from "../../../server/src/common/constants/skill-effect";
+// 按等级冷却（#1674）：档数上限 / 单档限界**直引服务端常量**，页面里不另写一份数字 ——
+// 两边各写一个的话，「表单放行、落库被 DTO 400」这种漂移永远查不出来
+import { SKILL_COOLDOWN_LIMIT, SKILL_COOLDOWN_MAX_LEVELS } from "../../../server/src/common/constants/skill-cooldown";
 
 /**
  * 伤害系数的收益基数（**与服务端 `DAMAGE_BASE_TYPES` 同集合**：
@@ -83,6 +86,13 @@ interface SkillForm {
   effectTargetId: string;
   effectAreaId: string;
   cooldown: string;
+  /**
+   * 按等级的冷却（#1674）：下标 + 1 = 技能等级，整份替换；空数组 = 全等级用 `cooldown` 单值
+   *
+   * 以字符串承载（与其它数字字段同一口径：空串 / 非法输入不静默变 0）。尾部空行提交时裁掉，
+   * 中间留空会被校验拦下 —— 数组按下标取档，中间空一格会让后面的档位整体前移。
+   */
+  cooldowns: string[];
   mpCost: string;
   distance: string;
   levelReq: string;
@@ -130,6 +140,7 @@ function toForm(item: Skill): SkillForm {
     effectTargetId: String(item.effectTarget?.id ?? 0),
     effectAreaId: String(item.effectArea?.id ?? 0),
     cooldown: String(item.cooldown),
+    cooldowns: (item.cooldowns ?? []).map((seconds) => String(seconds)),
     mpCost: String(item.mpCost),
     distance: String(item.distance),
     levelReq: String(item.levelReq),
@@ -321,11 +332,28 @@ function SkillEditDialog({
     });
   };
 
+  /** 改某一级的冷却（#1674）：只动这一格，不重排下标 */
+  const setCooldownLevel = (index: number, text: string) => {
+    setForm({ ...form, cooldowns: form.cooldowns.map((value, i) => (i === index ? text : value)) });
+  };
+
+  /**
+   * 提交用的冷却数组：裁掉**尾部**空行（用户点了「加一级」还没填）
+   *
+   * 中间的空格不能在这里悄悄剔掉 —— 剔掉就是「第 3 级的值变成了第 2 级」，而运营以为自己配了 3 档。
+   * 那一种在下面的校验里直接报错拦住。
+   */
+  const cooldownTiers = (): number[] => {
+    const texts = [...form.cooldowns];
+    while (texts.length > 0 && texts[texts.length - 1].trim() === "") texts.pop();
+    return texts.map((text) => Number(text));
+  };
+
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("技能名不能为空");
   const numberChecks: (string | null)[] = [
-    checkNumber(form.cooldown, { name: "冷却", min: 0, max: 3600 }),
+    checkNumber(form.cooldown, { name: "冷却", min: 0, max: SKILL_COOLDOWN_LIMIT }),
     checkNumber(form.mpCost, { name: "耗蓝", min: 0, max: 1_000_000, int: true }),
     checkNumber(form.distance, { name: "施法距离", min: 0, max: 100_000 }),
     checkNumber(form.levelReq, { name: "等级需求", min: 1, max: 200, int: true }),
@@ -357,6 +385,22 @@ function SkillEditDialog({
     const message = checkNumber(String(entry.baseTypeRate), { name: `第 ${index + 1} 级的倍率`, min: 0, max: 100 });
     if (message) problems.push(message);
   });
+  // 按等级冷却（#1674）：尾部空行提交时裁掉（点多了「加一级」不算错），
+  // 但**中间**留空必须拦 —— 数组按下标取档，剔掉中间那格会让后面整体前移，运营以为自己配了 4 档其实只存了 3 档
+  if (form.cooldowns.length > SKILL_COOLDOWN_MAX_LEVELS) {
+    problems.push(`按等级冷却最多 ${SKILL_COOLDOWN_MAX_LEVELS} 档`);
+  }
+  const filledCooldowns = form.cooldowns.map((text) => text.trim() !== "");
+  const lastFilledCooldown = filledCooldowns.lastIndexOf(true);
+  form.cooldowns.forEach((text, index) => {
+    if (index > lastFilledCooldown) return;
+    if (!filledCooldowns[index]) {
+      problems.push(`第 ${index + 1} 级的冷却留空了，但后面还有等级配了值 —— 留空不能当占位（后面的档位会前移），补上数值或删掉这一行`);
+      return;
+    }
+    const message = checkNumber(text, { name: `第 ${index + 1} 级的冷却`, min: 0, max: SKILL_COOLDOWN_LIMIT });
+    if (message) problems.push(message);
+  });
 
   const canSubmit = problems.length === 0 && !submitting;
 
@@ -380,6 +424,7 @@ function SkillEditDialog({
       effectTargetId: Number(form.effectTargetId) || 0,
       effectAreaId: Number(form.effectAreaId) || 0,
       cooldown: Number(form.cooldown),
+      cooldowns: cooldownTiers(),
       mpCost: Number(form.mpCost),
       distance: Number(form.distance),
       levelReq: Number(form.levelReq),
@@ -547,7 +592,7 @@ function SkillEditDialog({
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">释放限制（动作锁同时锁移动与再次出手）</span>
         <div className="grid grid-cols-1 gap-3 rounded-xl border border-line bg-surface-0/40 p-4 sm:grid-cols-3">
-          <Field label="冷却（秒）" hint="0 = 不限制">
+          <Field label="冷却（秒）" hint="0 = 不限制；下面的「按等级冷却」非空时以那张表为准，这里只在表空时生效">
             <Input type="number" min={0} step={0.1} value={form.cooldown} onChange={(event) => set("cooldown", event.target.value)} />
           </Field>
           <Field label="耗蓝" hint="0 = 不消耗">
@@ -642,6 +687,57 @@ function SkillEditDialog({
               可被自动战斗释放
             </label>
           </div>
+        </div>
+      </div>
+      {/*
+        按等级冷却（#1674）：与「伤害系数」同一套下标口径（第 N 行 = 第 N 级），整份替换。
+        整表空 = 全等级用上面的单值（存量行零迁移）；非空则**以表为准**，等级超出长度取最后一档。
+      */}
+      <div>
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-medium text-ink-4">
+            按等级冷却（下标 = 技能等级 - 1，整份替换；整表空 = 全等级用上面的单值）
+          </span>
+          <Button
+            variant="outline"
+            className="px-2.5 py-1 text-xs"
+            disabled={form.cooldowns.length >= SKILL_COOLDOWN_MAX_LEVELS}
+            // 新档默认复制上面的单值（改哪级就填哪级，没改的档行为与原来一致）
+            onClick={() => set("cooldowns", [...form.cooldowns, form.cooldown])}
+          >
+            加一级
+          </Button>
+        </div>
+        <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface-0/40 p-4">
+          {form.cooldowns.length === 0 ? (
+            <p className="text-xs text-ink-5">
+              没配按等级冷却：所有技能等级都用 {form.cooldown.trim() === "" ? "—" : form.cooldown} 秒。
+              想让「练得越高冷却越短」就在这里加档 —— 第 1 行就是 1 级，最多 {SKILL_COOLDOWN_MAX_LEVELS} 档。
+            </p>
+          ) : null}
+          {form.cooldowns.map((text, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <span className="w-12 shrink-0 text-xs text-ink-5">Lv.{index + 1}</span>
+              <div className="w-24">
+                <Input
+                  type="number"
+                  min={0}
+                  step={0.1}
+                  aria-label={`第 ${index + 1} 级冷却`}
+                  value={text}
+                  onChange={(event) => setCooldownLevel(index, event.target.value)}
+                />
+              </div>
+              <span className="text-xs text-ink-6">秒</span>
+              <Button
+                variant="ghost"
+                className="px-2 py-1 text-xs text-ember-hi"
+                onClick={() => set("cooldowns", form.cooldowns.filter((_, i) => i !== index))}
+              >
+                删除
+              </Button>
+            </div>
+          ))}
         </div>
       </div>
       <div>
@@ -891,7 +987,7 @@ function SkillCreateDialog({
   if (form.behavior !== "status" && form.category === "2") problems.push("状态型技能（分类 2）的行为必须是「自身状态」");
   if (form.behavior === "dash" && form.targetType !== "0") problems.push("行为是「自身突进」的技能，目标类型必须是区域");
   for (const message of [
-    checkNumber(form.cooldown, { name: "冷却", min: 0, max: 3600 }),
+    checkNumber(form.cooldown, { name: "冷却", min: 0, max: SKILL_COOLDOWN_LIMIT }),
     checkNumber(form.distance, { name: "施法距离", min: 0, max: 100_000 }),
     checkNumber(form.castLockMs, { name: "动作锁", min: 0, max: 10_000, int: true }),
     stateful ? null : checkNumber(form.rate, { name: "倍率", min: 0, max: 100 }),
@@ -1258,6 +1354,9 @@ export function SkillsPage() {
                     <td className={tdClass}>{SKILL_BEHAVIOR_LABELS[item.behavior] ?? item.behavior}</td>
                     <td className={`${tdClass} text-xs text-ink-4`}>
                       冷却 {item.cooldown}s · 蓝 {item.mpCost}
+                      {item.cooldowns.length > 0
+                        ? ` · 逐级 ${item.cooldowns.length} 档 ${item.cooldowns[0]}→${item.cooldowns[item.cooldowns.length - 1]}s`
+                        : ""}
                       {item.distance > 0 ? ` · 距离 ${item.distance}` : ""}
                       {item.pushDistance > 0 ? ` · 击退 ${item.pushDistance}` : ""}
                       {item.pullDistance > 0 ? ` · 拉人 ${item.pullDistance}` : ""}

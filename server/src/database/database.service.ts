@@ -1344,7 +1344,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect_target_id    INTEGER NOT NULL DEFAULT 0,
         effect_area_id      INTEGER NOT NULL DEFAULT 0,
         -- 迁移标记（#1656）：1 = 旧 effect 已经迁过。运营事后清空槽位不会在重启时又长回来
-        effect_migrated     INTEGER NOT NULL DEFAULT 0
+        effect_migrated     INTEGER NOT NULL DEFAULT 0,
+        -- 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 + 1 = 技能等级。
+        -- 空数组 = 所有等级都用 cooldown 单值（= 改动前逐值一致，存量行零迁移）；
+        -- 非空则以数组为准，等级超出长度取最后一档（见 common/constants/skill-cooldown）。
+        -- 放在最后与 ALTER 补列顺序对齐
+        cooldowns           TEXT    NOT NULL DEFAULT '[]'
       );
 
       -- 状态（#367）：同样 owner 区分角色 / 怪物；combat 是 JSON 数值修正
@@ -1895,6 +1900,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_area_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_migrated", "INTEGER NOT NULL DEFAULT 0");
+    // 按等级的冷却（#1674 第二步）：默认 '[]' = 所有等级用 cooldown 单值（存量行行为不变）
+    this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 状态的三类 + 层数 + 周期 + 控制（#826 第三批）：默认值都是「旧行为」——
