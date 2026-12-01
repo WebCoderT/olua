@@ -18,6 +18,7 @@
 // 用法：node client/tools/gen-world-map-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
+const { appendPrefabInstance, footOverrides, shellOverrides } = require("./lib/prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -85,6 +86,8 @@ class PrefabBuilder {
     this.objs = [null];
     this.nodePrefabSlots = [];
     this.compPrefabSlots = [];
+    /** 嵌套 prefab 实例的占位节点（要在根 PrefabInfo 的 nestedPrefabInstanceRoots 里登记，#1662） */
+    this.nestedRoots = [];
   }
   add(o) {
     this.objs.push(o);
@@ -244,6 +247,11 @@ class PrefabBuilder {
       const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null });
       this.objs[nid]._prefab = { __id__: pid };
     }
+    // 嵌套实例的占位节点要在**根**的 PrefabInfo 上登记，否则编辑器不认这是实例（#1659 实测）
+    if (this.nestedRoots.length) {
+      const rootInfo = this.objs[this.objs[rootIdx]._prefab.__id__];
+      rootInfo.nestedPrefabInstanceRoots = this.nestedRoots.map((id) => ({ __id__: id }));
+    }
     for (const cid of this.compPrefabSlots) {
       const pid = this.add({ __type__: "cc.CompPrefabInfo", fileId: fileId() });
       this.objs[cid].__prefab = { __id__: pid };
@@ -275,7 +283,9 @@ class PrefabBuilder {
     const nInfo = objs.filter((o) => o && o.__type__ === "cc.PrefabInfo").length;
     const cInfo = objs.filter((o) => o && o.__type__ === "cc.CompPrefabInfo").length;
     const nodes = objs.filter((o) => o && o.__type__ === "cc.Node").length;
-    const comps = objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__)).length;
+    // 组件 = 挂在节点上的那些；`cc.PrefabInstance` / `cc.TargetInfo` / `CCPropertyOverrideInfo`
+    // 不挂节点（按 __type__ 排除会把它们算成组件 —— #1659 在 lib 侧踩过这个坑）
+    const comps = objs.filter((o) => o && o.node).length;
     if (nInfo !== nodes) errs.push(`${this.name} PrefabInfo ${nInfo} != nodes ${nodes}`);
     if (cInfo !== comps) errs.push(`${this.name} CompPrefabInfo ${cInfo} != comps ${comps}`);
     objs.forEach((o, i) => {
@@ -301,59 +311,24 @@ const preview = b.node("editor_preview", root, [], [], 0, 0);
 const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
 const previewChildren = [];
 
-// 真底板（DialogFrame 用的是同一个组件，编辑器里看到的就是运行时那张板）
-const plate = b.node("preview_plate", preview, [], [], 0, 0);
-const plateUt = b.uiTransform(PANEL.width, PANEL.height, plate);
-const plateGfx = b.graphics(plate);
-const plateComp = b.vectorPlate(plate);
-b.objs[plate]._components = [{ __id__: plateUt }, { __id__: plateGfx }, { __id__: plateComp }];
-previewChildren.push(plate);
-
-// 标题 / 眉题 / 关闭键 / 短金线（几何 = DialogFrame.relayout 在 1000×700 下的取值）
-const pTitle = b.node("preview_title", preview, [], [], 0, PANEL.height / 2 - 25);
-const pTitleUt = b.uiTransform(PANEL.width - 120, 24, pTitle);
-const pTitleLabel = b.label(pTitle, "世界地图", 12, 24, 1, 1, color(237, 226, 204));
-b.objs[pTitle]._components = [{ __id__: pTitleUt }, { __id__: pTitleLabel }];
-previewChildren.push(pTitle);
-
-const pEyebrow = b.node("preview_eyebrow", preview, [], [], -PANEL.width / 2 + 20 + 120, PANEL.height / 2 - 26);
-const pEyebrowUt = b.uiTransform(240, 14, pEyebrow);
-const pEyebrowLabel = b.label(pEyebrow, "WORLD · MAP", 10, 14, 0, 1, GOLD_2);
-b.objs[pEyebrow]._components = [{ __id__: pEyebrowUt }, { __id__: pEyebrowLabel }];
-previewChildren.push(pEyebrow);
-
-const pClose = b.node("preview_close", preview, [], [], PANEL.width / 2 - 27, PANEL.height / 2 - 25);
-const pCloseUt = b.uiTransform(30, 30, pClose);
-const pCloseLabel = b.label(pClose, "×", 18, 30, 1, 1, TEXT_3);
-b.objs[pClose]._components = [{ __id__: pCloseUt }, { __id__: pCloseLabel }];
-previewChildren.push(pClose);
-
-const pTitleRule = b.node("preview_title_rule", preview, [], [], 0, PANEL.height / 2 - 44);
-const pTitleRuleUt = b.uiTransform(44, 1, pTitleRule);
-const pTitleRuleGfx = b.graphics(pTitleRule);
-const pTitleRuleComp = b.fillRect(pTitleRule, GOLD_3);
-b.objs[pTitleRule]._components = [{ __id__: pTitleRuleUt }, { __id__: pTitleRuleGfx }, { __id__: pTitleRuleComp }];
-previewChildren.push(pTitleRule);
-
-// 页脚三件（几何 = dialogFootLayout(1000×700)：线 -326、字 -342、两侧各 460 宽、内缘内缩 20）
-const pFootRule = b.node("preview_foot_rule", preview, [], [], 0, -PANEL.height / 2 + 24);
-const pFootRuleUt = b.uiTransform(PANEL.width - 40, 1, pFootRule);
-const pFootRuleGfx = b.graphics(pFootRule);
-const pFootRuleComp = b.fillRect(pFootRule, LINE_1);
-b.objs[pFootRule]._components = [{ __id__: pFootRuleUt }, { __id__: pFootRuleGfx }, { __id__: pFootRuleComp }];
-previewChildren.push(pFootRule);
-
-const pFootLeft = b.node("preview_foot_left", preview, [], [], -PANEL.width / 2 + 20 + 230, -PANEL.height / 2 + 8);
-const pFootLeftUt = b.uiTransform(460, 14, pFootLeft);
-const pFootLeftLabel = b.label(pFootLeft, "M 键开关 · 点节点看详情", 11, 14, 0, 1, TEXT_4);
-b.objs[pFootLeft]._components = [{ __id__: pFootLeftUt }, { __id__: pFootLeftLabel }];
-previewChildren.push(pFootLeft);
-
-const pFootRight = b.node("preview_foot_right", preview, [], [], PANEL.width / 2 - 20 - 230, -PANEL.height / 2 + 8);
-const pFootRightUt = b.uiTransform(460, 14, pFootRight);
-const pFootRightLabel = b.label(pFootRight, "图与图之间步行衔接，暂无传送", 11, 14, 2, 1, TEXT_4);
-b.objs[pFootRight]._components = [{ __id__: pFootRightUt }, { __id__: pFootRightLabel }];
-previewChildren.push(pFootRight);
+// 外壳与页脚 = `DialogFrame.prefab` / `DialogFoot.prefab` 的**嵌套实例**（#1662）
+//
+// 改前这里照着两份公共 prefab 画了 8 个节点：公共组件改版式时这份不会跟着变，而且文案是
+// 烘死的字符串，与运行时 `createDialog({title, eyebrow})` / `createDialogFoot(left, right)`
+// 传的各写了一遍。页脚宽度按运行时的 `dialogFootLayout(size, 380)` —— 画的那份是 460。
+const shellStub = appendPrefabInstance(b, preview, {
+  rel: "ui/prefabs/dialogs/DialogFrame.prefab",
+  overrides: shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · MAP"),
+});
+const footStub = appendPrefabInstance(b, preview, {
+  rel: "ui/prefabs/dialogs/DialogFoot.prefab",
+  overrides: footOverrides(PANEL.width, PANEL.height, {
+    left: "M 键开关 · 点节点看详情",
+    right: "图与图之间步行衔接，暂无传送",
+    textWidth: 380,
+  }),
+});
+previewChildren.push(shellStub, footStub);
 
 // 示意地图：圆点 + 连线 + 名字（坐标是示意，不来自快照；运行时这一整块隐藏）
 const pMap = b.node("preview_map", preview, [], [], AREA.x, AREA.y);

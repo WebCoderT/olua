@@ -67,7 +67,7 @@ function buildPartyDialog() {
   const root = b.node("PartyDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳示意（两窗都无页脚 → 不传 foot）
+  // ① 外壳实例（两窗都无页脚 → 不传 foot）
   const preview = shellPreview(b, root, { width: W, height: H, title: "队 伍", eyebrow: "快捷键 · G" });
 
   // ② 三行成员示意（几何 = layout.row；贴列表顶部）
@@ -220,7 +220,7 @@ function buildAnnouncementBoard() {
   const root = b.node("AnnouncementBoardDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳示意（无页脚）
+  // ① 外壳实例（无页脚）
   const preview = shellPreview(b, root, { width: W, height: H, title: "公告", eyebrow: "资讯" });
 
   // ② 左栏三条示意（条目底 + 选中金底 + 未读点 + 两行文字）

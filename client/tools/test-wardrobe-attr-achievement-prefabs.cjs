@@ -19,6 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { FOOT_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -235,7 +236,8 @@ try {
   };
 
   /** 四份 prefab 的公共结构守点 */
-  const checkStructure = (name, contract) => {
+  // foot：本窗预览里该不该有 DialogFoot 实例（有 foot 的窗传 true）
+  const checkStructure = (name, contract, foot = false) => {
     console.log(`\n— A. ${contract.name} 结构 —`);
     const p = loadPrefab(contract.name);
     const { objs, nodes, byName, childrenOf, compsOf, compOf, sizeOf } = p;
@@ -245,13 +247,16 @@ try {
     check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
     check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
     check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+    // 嵌套实例的 PrefabInfo.root 指向**占位节点**（不是本 prefab 的根），要排除（#1662）
+    const ownInfos = objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance);
+    check("全部 PrefabInfo.root 指向根节点", ownInfos.every((o) => o.root.__id__ === objs.indexOf(root)), `${ownInfos.length} 条`);
 
     let dangling = 0;
     for (const o of objs) {
       for (const v of Object.values(o ?? {})) {
         if (!v || typeof v !== "object") continue;
-        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        // 数组里可能是字符串（`propertyPath`）—— 直接 `in` 会抛 TypeError
+        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
         else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
       }
     }
@@ -281,10 +286,9 @@ try {
     // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), TYPES.vectorPlate));
-    for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
-      check(`外壳示意含 ${sub}`, !!byName(sub));
-    }
+    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
+    const shellErrs = shellPreviewErrors(objs, { label: contract.name, foot });
+    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
@@ -351,7 +355,8 @@ try {
   ];
 
   for (const kind of WARDROBE_KINDS) {
-    const p = checkStructure(kind.key, kind.contract);
+    // 三窗页脚都是根下实体 `wardrobe_foot`（Body 的 @property 组件引用），预览里不挂实例
+    const p = checkStructure(kind.key, kind.contract, false);
     const { objs, byName, childrenOf, compOf, sizeOf, meta } = p;
     const g = kind.contract.nodes;
 
@@ -511,14 +516,14 @@ try {
   ];
 
   for (const kind of SIMPLE) {
-    const p = checkStructure(kind.key, kind.contract);
+    const p = checkStructure(kind.key, kind.contract, kind.key === "achievement");
     const { objs, byName, compOf, sizeOf, meta } = p;
     const g = kind.contract.nodes;
     const rootSize = sizeOf(p.root);
     check(`根尺寸 = ${kind.width}×${kind.height}`, rootSize?.width === kind.width && rootSize?.height === kind.height, `${rootSize?.width}×${rootSize?.height}`);
     // 页脚归属：两窗都不在 prefab 里放实体 DialogFoot（只在 editor_preview mock）
     check("prefab 里没有实体 DialogFoot（页脚归 openFrame / 或本窗无 panel-foot）", !objs.some((o) => o.__type__ === TYPES.dialogFoot));
-    check("editor_preview 里有页脚示意或本窗无页脚（属性窗）", kind.key === "attr" || (!!byName("preview_foot_rule") && !!byName("preview_foot_left") && !!byName("preview_foot_right")));
+    // 页脚已由 checkStructure 的 shellPreviewErrors(foot) 覆盖
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
     const bodyComp = objs.find((o) => o.__type__ === bodyType);
     check(`${kind.contract.name} 有 ${kind.body} 组件`, !!bodyComp);
@@ -569,8 +574,11 @@ try {
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
       check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
-      check("preview 页脚线宽 = dialogFootLayout 的 textWidth", sizeOf(byName("preview_foot_rule"))?.width === ACH.footTextWidth, `${sizeOf(byName("preview_foot_rule"))?.width}`);
-      check("preview 页脚左字 x = -W/2 + 20 + 120", byName("preview_foot_left")?._lpos.x === -ACH.width / 2 + 20 + ACH.footTextWidth / 2, `${byName("preview_foot_left")?._lpos.x}`);
+      // 页脚几何现在在 DialogFoot 实例的 override 里（#1662）—— 从 override 读值，仍然守 dialogFootLayout
+      const ruleSize = instanceOverride(objs, FOOT_REL, "Rule|cc.UITransform", "_contentSize");
+      const leftPos = instanceOverride(objs, FOOT_REL, "Left", "_lpos");
+      check("preview 页脚线宽 = dialogFootLayout 的 textWidth", ruleSize?.width === ACH.footTextWidth, `${ruleSize?.width}`);
+      check("preview 页脚左字 x = -W/2 + 20 + textWidth/2", leftPos?.x === -ACH.width / 2 + 20 + ACH.footTextWidth / 2, `${leftPos?.x}`);
       check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summary && bodyComp?.scroll && bodyComp?.content));
     }
   }
@@ -646,7 +654,8 @@ try {
   const soulObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SoulWardrobeDialog.prefab"));
   const attrObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab"));
   const achObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AchievementDialog.prefab"));
-  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
+  // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
+  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
 
   check("反证：不存在的节点名拿不到", !namesOf(titleObjs).includes("不存在的节点名"));
   check("反证：不存在的脚本 uuid 判不出", !titleObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));

@@ -18,6 +18,7 @@
  */
 const fs = require("fs");
 const path = require("path");
+const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -164,13 +165,16 @@ try {
     check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
     check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
     check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    check("全部 PrefabInfo.root 指向根节点", objs.filter((o) => o.__type__ === "cc.PrefabInfo").every((o) => o.root.__id__ === objs.indexOf(root)));
+    // 嵌套实例的 PrefabInfo.root 指向**占位节点**（不是本 prefab 的根），要排除（#1662）
+    const ownInfos = objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance);
+    check("全部 PrefabInfo.root 指向根节点", ownInfos.every((o) => o.root.__id__ === objs.indexOf(root)), `${ownInfos.length} 条`);
 
     let dangling = 0;
     for (const o of objs) {
       for (const v of Object.values(o ?? {})) {
         if (!v || typeof v !== "object") continue;
-        if (Array.isArray(v)) v.forEach((r) => { if (r && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
+        // 数组里可能是字符串（`propertyPath`）—— 直接 `in` 会抛 TypeError
+        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
         else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
       }
     }
@@ -200,15 +204,10 @@ try {
     // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    check("外壳示意靠 VectorPlate 画底板", !!compOf(byName("preview_plate"), TYPES.vectorPlate));
-    for (const sub of ["preview_title", "preview_eyebrow", "preview_close", "preview_title_rule"]) {
-      check(`外壳示意含 ${sub}`, !!byName(sub));
-    }
+    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
     // 两窗都有页脚（questDialogLayout / questDetailDialogLayout 都带 foot + footTexts）
-    for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
-      check(`外壳示意含页脚件 ${sub}`, !!byName(sub));
-    }
-    check("页脚分隔线是 FillRect（1px 描边实机不渲染）", !!compOf(byName("preview_foot_rule"), TYPES.fillRect));
+    const shellErrs = shellPreviewErrors(objs, { label: contract.name, foot: true });
+    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
 
     // 契约节点全部在位
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
@@ -375,7 +374,8 @@ try {
   console.log("\n— C. 反证 —");
   const questObjs = JSON.parse(read("assets/ui/prefabs/dialogs/QuestDialog.prefab"));
   const detailObjs = JSON.parse(read("assets/ui/prefabs/dialogs/QuestDetailDialog.prefab"));
-  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
+  // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
+  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
 
   check("反证：不存在的节点名拿不到", !namesOf(questObjs).includes("不存在的节点名"));
   check("反证：不存在的脚本 uuid 判不出", !questObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));

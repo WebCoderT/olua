@@ -51,7 +51,8 @@ function buildBag() {
     height: H,
     title: "背包",
     eyebrow: "快捷键 · B",
-    foot: { left: "右键穿戴 · 左键使用/喝药 · 拖拽换位", right: "回收可得绑定元宝", textWidth: FOOT.width },
+    // 本窗页脚是**根下的实体** `bag_foot`（`BagBody.foot` 是 @property 组件引用，运行时
+    // `setFootTexts` 写文案）—— 预览里不再挂第二枚，否则编辑器里会看到两层页脚。
   });
 
   // 网格示意：7 行 × 11 列（与真实网格同尺寸，空格只有 1px 弱金线）

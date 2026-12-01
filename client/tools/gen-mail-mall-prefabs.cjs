@@ -137,7 +137,7 @@ function buildMailDialog() {
   const root = b.node("MailDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳示意（本窗有页脚 → 传 foot，textWidth 取 dialogFootLayout 的第二参数 250）
+  // ① 外壳实例（本窗有页脚 → 传 foot，textWidth 取 dialogFootLayout 的第二参数 250）
   const preview = shellPreview(b, root, {
     width: W,
     height: H,
@@ -435,7 +435,7 @@ function buildMallDialog() {
   const root = b.node("MallDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳示意（有页脚 → 传 foot，textWidth 取 dialogFootLayout 缺省 300）
+  // ① 外壳实例（有页脚 → 传 foot，textWidth 取 dialogFootLayout 缺省 300）
   const preview = shellPreview(b, root, {
     width: W,
     height: H,

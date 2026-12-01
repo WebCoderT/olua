@@ -10,7 +10,7 @@
  * 壳体由 `DialogFrame.prefab` 提供（`createDialog` / `BaseDialog.openFrame` 实例化它），
  * 本 prefab 只承载外壳**里面**的那一层。所以：
  * - 根尺寸 = 弹窗尺寸，子节点坐标以弹窗中心为原点（与旧代码 `dialog.addChild(...)` 同坐标系）；
- * - 第一子节点是 `editor_preview`（外壳示意，运行时 Body.onLoad 整块隐藏）——
+ * - 第一子节点是 `editor_preview`（外壳实例，运行时 Body.onLoad 整块隐藏）——
  *   它只 mock **外壳**，真实内容就是根下带 @property 引用的实体节点。这与 #1572 世界地图
  *   把内容也 mock 一份不同：那里的地图区/右栏是运行时按快照建的，编辑器里本来没东西可看；
  *   这两个弹窗的内容是静态的（两行动作 / 三个模板），再 mock 一遍就是把同一份内容抄两遍。
@@ -64,7 +64,7 @@ function buildSettings() {
 
   const root = b.node("SettingsDialog", null, {});
   b.ui(root, W, H);
-  // 外壳示意（真底板 + 标题 + 眉题 + 关闭键 + 标题金线），运行时整块隐藏
+  // 外壳 = DialogFrame.prefab 的嵌套实例（底板 / 标题 / 眉题 / 关闭键 / 金线全来自目标 prefab），运行时整块隐藏
   const preview = shellPreview(b, root, { width: W, height: H, title: "设置", eyebrow: "系统" });
 
   const rows = {};
