@@ -13,6 +13,7 @@
 - **同步主仓顺序只能是「先 `reset --hard` → 再写记忆 → 立刻 `memory: #nnnn` 提交」**：`reset --hard` 会连未提交的记忆一起冲掉（#1681、#1685 各丢一次）；中途要 reset 先 `git stash -u`。日日志先 `tail` 再 `cat >>`。
 - 跑 `--write` 脚本后必须 `git add -A`（自动 stage 过的文件改了不进 index）。
 - 反证先 `cp` 备份、结束 `cp` 回来；别用 `git checkout -- <file>` 还原（会连带回滚尚未提交的真实改动，#1669 丢过 `BagDialog.prefab`）。伪造「旧实例」要连同 `instance` 一起克隆；反证脚本必须自带「改动真生效」断言（#1673）。
+- 本地 master 有未推的 memory 提交时先 `git push <sha>:master` 快进远端再开 PR：否则 PR 基线停在旧 master，memory 提交会被算进 PR diff；补推后 `gh pr close/reopen` 刷新 `baseRefOid`，PR 才只剩 feature 提交（#1700）。
 
 ## 测试与门禁
 - 只校验代码不校验数据：形状 / 字段名 / 映射 / 状态机 / 存在性进断言，数值 / 次数 / 位移不进；`waitFor` 验「确实发生」。
@@ -65,6 +66,7 @@
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器 `select-none`；`Field` 是 `<label>`，放按钮要 `preventDefault`。
 - **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅**（#1646）；`ensure…()` 判据写「数据到手」；`gameData` 是登录快照，写完必须 `refreshGameData()`；档位选项按 `growthLevels`。
 - **预览参考物必须读库里的当前值**（#1661）：裸模几何与缩放都取 `useRoleAlign()`；catalog 与 `role.ts` 逐值一致由 `audit-shared-data` 守。
+- 动画资源字段（称号 / 战魂）= `IconField` atlas 网格 + `atlasKeys`（服务端现扫、`.plist`+同名 `.png` 成对、支持子目录）+ `tileSize=72`；打开弹窗即重扫（无「重扫」按钮）；守点 `audit-shared-data` 禁回 `<Select value={animation}>`（#1700）。
 - 格子级覆盖层先合并矩形再画（`cellsToRects`），禁「超过 N 个就不画」的静默兜底（#1645）。
 - 两端共用算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（ESM 不容忍无扩展名相对 import），admin 直引不复制。#1649
 - 动画预览唯一入口 `FrameAnimation`（#1664）；下拉清单跨页共用就抽 `components/<域>-library.ts`（模块缓存 + `invalidate`，别各页各拉一份，#1685 的 `effect-library.ts`）。
