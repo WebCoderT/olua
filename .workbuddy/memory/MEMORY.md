@@ -55,10 +55,11 @@
 - 状态身上特效按**记录**演（#1685）：`playMode` 只有 `loop` 循环、其余（含 `once`）按停尾帧，`lifeSeconds` 传 0 由 duration 管销毁；偏移 = 全局基准 + 当前朝向那一组。声音循环音 / Win 原生包 / 根证书 → `topics/踩坑速查.md`。
 
 ## 仓库与远端
-- 本机：`origin` 的 fetch/push 都指 GitHub（2026-12-01 实测）；另有 `gitee` remote。`git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master` + `reset --hard FETCH_HEAD`。
+- 本机：`origin` 的 fetch/push 都指 GitHub（2026-12-01 实测）；另有 `gitee` remote。`git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master` + `reset --hard FETCH_HEAD`。**别信本地 `origin/master` 的 ahead/behind 计数**：并发会话会推进远端，本地引用停在旧点（#1702 后显示 ahead 40，实际远端已多 4 提交）→ 先 fetch 再判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `merge --ff-only`。
 - 推 GitHub 用 https（SSH 22 不通）；推 Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee <branch>`。Gitee 只读镜像已删，别加回。
 - `gh pr create` 在该仓库要带 `--head WebCoderT:<branch>`（分支走 https 推，gh 认不出本地 remote）。
 - 合并 PR 后补推两侧；`gh pr merge --squash` 不删 Gitee 分支；一致性用 `ls-remote` 核对，别用 `--mirror`。
+- **死分支判定不看 `--is-ancestor`**：squash 合并后分支 tip 必不在 master 历史里，永远判「未合并」。判据 = PR 的 `mergeCommit` 是否在 master 历史里（`gh pr list --head <b> --json state,mergeCommit`），PR CLOSED 无 mergeCommit 的再看 master 里对应功能文件在不在。清理要三处同步：本地 `git branch -D` + GitHub `push --delete` + Gitee 同一条（Gitee 可能缺分支，删前先 `ls-remote --heads`）。
 
 ## 素材 / 部署 / admin（全量 → `skills/olua-deploy`、`skills/olua-admin-ui`）
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs`；border/bg 的 key 就是资源名；装备素材按部位分树。`resources` 目录存在 ≠ 素材在位（#1658）：守卫看四棵素材树。
