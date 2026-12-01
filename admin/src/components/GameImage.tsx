@@ -29,7 +29,7 @@ function NoImage({ size }: { size: number }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex items-center justify-center rounded border border-line bg-surface-2/60 text-[10px] text-ink-6"
+      className="inline-flex shrink-0 items-center justify-center rounded border border-line bg-surface-2/60 text-[10px] text-ink-6"
       style={{ width: size, height: size }}
     >
       无图
@@ -37,7 +37,19 @@ function NoImage({ size }: { size: number }) {
   );
 }
 
-const imgClass = "rounded border border-line bg-surface-2/60 object-contain";
+/**
+ * 缩略图尺寸**只由组件的 `size` 给**（内联 width/height），并且必须 `max-w-none`。
+ *
+ * 为什么不能让 preflight 的 `img { max-width: 100% }` 管着（#1720）：列表用的是
+ * `tableClass` 的 `w-full min-w-[720px]`，列宽走浏览器 auto-layout —— 所有列的最大
+ * 内容宽度超过容器时，各列会被往「最小内容宽度」收。带 `max-width: 100%` 的图给不出
+ * 最小宽度（能压到 0），于是「图」列被压到比 40 还窄，而内联 `height: 40` 还在 →
+ * **宽度缩了、高度不变 = 图标被横向挤扁**（`object-contain` 也救不了，框本身就不是方的）。
+ *
+ * 解除上限后列守住 40，放不下就由外层 `overflow-x-auto` 出横向滚动条 —— 那本来就是
+ * 宽表该有的行为。要改尺寸用 `size`，别用 CSS 宽度去压它。
+ */
+const imgClass = "max-w-none shrink-0 rounded border border-line bg-surface-2/60 object-contain";
 
 /**
  * 点击缩略图放大查看的灯箱
@@ -306,8 +318,11 @@ export function GameFrame({
       ref={canvasRef}
       role="img"
       aria-label={alt ?? ""}
-      className="rounded border border-line bg-surface-2/60"
-      style={{ imageRendering: "pixelated" }}
+      // 画布内容由 drawFrameTo 按 `size` 等比缩过（宽高都 ≤ size），这里再上一道上限：
+      // 首帧还没画上来时 canvas 的默认内联尺寸是 300×150，宽表里会把「图」列临时撑开、
+      // 把邻居列挤窄（#1720 的伴生抖动）。
+      className="shrink-0 rounded border border-line bg-surface-2/60"
+      style={{ imageRendering: "pixelated", maxWidth: size, maxHeight: size }}
     />
   );
   if (!zoomable) return canvas;
