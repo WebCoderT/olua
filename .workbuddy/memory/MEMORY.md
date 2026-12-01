@@ -30,6 +30,7 @@
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底；移动是刻意例外（客户端演算 + 4Hz 上报）。
 - 区 = 服务端上下文不是参数：玩家侧零 `zoneId`；取别区对象 404；管理端 `X-Zone-Id` 必填。守点 `audit-zone-scope`/`audit-admin-zone`/`audit-server-boundaries`/`audit-admin-ui`。
 - 启动一行都不写（配置唯一来源是运营录入/导入）：空表不是 bug，运行时不回落出厂值；写侧一律 upsert。刷怪区按 `nextRefreshAt` epoch 网格 + `randomSpawnCount`；`min = max` 合法，启动期不许改 `min`。
+- **配置快照入库**（#1704）：`server/data/config-sync.sql` 跟着 git 走，是**多端协作的版本基线**（286KB / 一行一条 INSERT，可 diff 可三方合并）。但它只给人导入用 —— 启动仍然一行不读，导入只能在管理端点。流程固定为 `git pull` → 导入 → 改 → 导出 → 提交；**跳过导入直接改 = 导出时整份覆盖别人的改动**（快照全量、导入整表替换）。守点 `audit-config-snapshot`：正文任何 `INSERT/DELETE` 落在 `RUNTIME_TABLES` 上就红（防账号 hash 进 PUBLIC 仓库）。`.db` 永远不能提交：二进制不可合并 + 148M 里 147M 是 freelist 空洞 + 含 hash/存档/审计。
 - 地图碰撞只认 tile 格子（索引可为负）；跨进程指令落表 + 轮询；管理端不直接改内存。
 - 成长线等级号手填（#1643）：新建一律 `max(upgrade_order)+1` 进链（称号仅 `upgrade` 渠道，战魂全量）；删行只删配置不碰存档，确认框写明善后。
 - 状态技能（分类 2）没有伤害系数、也没有任何战斗效果（#1680 / #1691）：管理端不渲染、保存强制 0（残留会让 `skillMaxLevelOf` 按系数封顶 → 之后升级判 20036）、校验跳过。**释放限制只有施法距离 / 等级需求 / 动作锁**；击退 / 拉人 / 暴击 / 破防 / 连击一律走「特殊效果」按需勾选（不勾 = 提交 0、隐藏的不校验）。守点 `tools/test-skill-editor.ts`。
