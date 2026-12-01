@@ -54,7 +54,7 @@ import { ConfigRevisionRepository } from "./repositories/config-revision.reposit
 import { EventLogRepository } from "./repositories/event-log.repository";
 import { SkillRepository } from "./repositories/skill.repository";
 import { StatusRepository } from "./repositories/status.repository";
-// 技能特效库（#1656）：一条记录 = 一套特效 + 8 方向偏移，技能行按五个槽位引用
+// 技能特效库（#1656）：一条记录 = 一套特效 + 8 方向偏移，技能行按四个槽位引用
 import { SkillEffectRepository } from "./repositories/skill-effect.repository";
 import { MonsterSkillRepository } from "./repositories/monster-skill.repository";
 import { GuildRepository } from "./repositories/guild.repository";

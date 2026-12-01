@@ -104,9 +104,9 @@ export class SkillEffectRepository {
   countReferences(id: number): number {
     return this.db.count(
       `SELECT COUNT(1) AS total FROM skills
-        WHERE effect_status_id = ? OR effect_attack_id = ? OR effect_skill_id = ?
+        WHERE effect_attack_id = ? OR effect_skill_id = ?
            OR effect_target_id = ? OR effect_area_id = ?`,
-      [id, id, id, id, id],
+      [id, id, id, id],
     );
   }
 
@@ -114,10 +114,10 @@ export class SkillEffectRepository {
   referencingSkills(id: number): Array<{ id: string; label: string }> {
     return this.db.all<{ id: string; label: string }>(
       `SELECT id, label FROM skills
-        WHERE effect_status_id = ? OR effect_attack_id = ? OR effect_skill_id = ?
+        WHERE effect_attack_id = ? OR effect_skill_id = ?
            OR effect_target_id = ? OR effect_area_id = ?
         ORDER BY id ASC`,
-      [id, id, id, id, id],
+      [id, id, id, id],
     );
   }
 

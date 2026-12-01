@@ -38,7 +38,7 @@ import {
 /**
  * 技能特效库（#1656）
  *
- * 一条记录 = 一套图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能页按五个槽位引用它，
+ * 一条记录 = 一套图集 + 类别 + 播放形态 + 8 方向偏移 + 缩放。技能页按四个槽位引用它，
  * 所以「护盾光」这种被多个技能共用的特效只需要调一次位置。
  *
  * ## 为什么类别要做成「必选」
@@ -96,9 +96,8 @@ function formOf(item: SkillEffect): EffectForm {
   };
 }
 
-/** 类别徽章配色：贴人的三种偏金、目标的偏蓝、地面的偏绿 */
+/** 类别徽章配色：贴人的两种偏金、目标的偏蓝、地面的偏绿 */
 const CATEGORY_TONE: Record<SkillEffectCategory, "gold" | "jade" | "muted"> = {
-  status: "gold",
   attack: "gold",
   skill: "gold",
   target: "jade",
@@ -255,7 +254,7 @@ export function SkillEffectsPage() {
         title="技能特效"
         description={
           <>
-            一条记录 = 一套图集 + 类别 + 8 方向偏移；技能页按「状态 / 攻击 / 技能 / 目标 / 区域」五个槽位引用它。
+            一条记录 = 一套图集 + 类别 + 8 方向偏移；技能页按「攻击 / 技能 / 目标 / 区域」四个槽位引用它。
             资源固定从 <code className="text-ink-3">{SKILL_EFFECT_RESOURCE_PREFIX}</code> 选；被技能引用中的记录删不掉。
           </>
         }
