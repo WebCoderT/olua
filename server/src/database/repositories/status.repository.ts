@@ -33,8 +33,8 @@ export class StatusRepository {
       `INSERT OR IGNORE INTO statuses
          (id, owner, label, icon, duration, source, description, effect, effect_hold_last, combat,
           kind, max_stacks, tick_ms, tick_effect, control_flags,
-          effect_offset_x, effect_offset_y, effect_scale, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          effect_offset_x, effect_offset_y, effect_scale, levels, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.owner,
@@ -54,6 +54,7 @@ export class StatusRepository {
         row.effect_offset_x,
         row.effect_offset_y,
         row.effect_scale,
+        row.levels,
         row.updated_at,
       ],
     );
@@ -65,7 +66,7 @@ export class StatusRepository {
          label = ?, icon = ?, duration = ?, source = ?, description = ?,
          effect = ?, effect_hold_last = ?, combat = ?,
          kind = ?, max_stacks = ?, tick_ms = ?, tick_effect = ?, control_flags = ?,
-         effect_offset_x = ?, effect_offset_y = ?, effect_scale = ?,
+         effect_offset_x = ?, effect_offset_y = ?, effect_scale = ?, levels = ?,
          updated_at = ?
        WHERE id = ?`,
       [
@@ -85,6 +86,7 @@ export class StatusRepository {
         row.effect_offset_x,
         row.effect_offset_y,
         row.effect_scale,
+        row.levels,
         row.updated_at,
         row.id,
       ],

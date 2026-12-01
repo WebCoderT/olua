@@ -1,6 +1,8 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
-import { statusOf, StatusTickEffect } from "../../common/runtime-config-cache";
+import { statusLevelRatioOf } from "../../common/constants/status-level-ratio";
+import { ResolvedStatus, statusOf, StatusTickEffect } from "../../common/runtime-config-cache";
 import { NO_STATUS_MODIFIERS, RoleStatusModifiers } from "../combat/status-combat";
+import { accumulateStatusRatios } from "../../common/constants/status-level-ratio";
 import { RoleStatusRepository } from "../../database/repositories/role-status.repository";
 import { RoleStatusRow } from "../../database/rows";
 
@@ -67,7 +69,7 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
    *          —— 调用方据此拒绝，**不要**静默当成「已放但没效果」：那会让运营以为
    *          改了 statusId 就生效，实际什么都没发生。
    */
-  apply(roleId: string, statusId: string, options?: { skillId?: string; now?: number }): RoleStatusRow | null {
+  apply(roleId: string, statusId: string, options?: { skillId?: string; skillLevel?: number; now?: number }): RoleStatusRow | null {
     const config = statusOf(statusId);
     if (!config) return null;
     const durationMs = Math.round(Number(config.duration) * 1000);
@@ -83,6 +85,10 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
     // `ticked_at` 只在**第一次挂上**时初始化；重复获得不重置它 —— 否则每次刷新都把这一拍
     // 重新计一遍，叠满五层就等于「一拍掉一次血 × 5 次刷新」
     const tickedAt = existing ? Number(existing.ticked_at) || 0 : now;
+    // 技能等级（#1674）：决定这一层按 `statuses.levels` 的哪一档加成。
+    // 重复获得会覆盖成这次的等级 —— 与 `source_skill` 记最后一个同一口径
+    // （「高级盾盖掉低级盾」比「低级盾把高级盾刷成低级」更符合直觉）
+    const skillLevel = Math.max(0, Math.floor(Number(options?.skillLevel) || 0));
     const row: RoleStatusRow = {
       role_id: roleId,
       status_id: statusId,
@@ -90,6 +96,7 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
       expire_at: now + durationMs,
       source_skill: skillId,
       ticked_at: tickedAt,
+      skill_level: skillLevel,
     };
     this.repo.upsert(row);
     return row;
@@ -102,16 +109,44 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
    * 这里而不是每个读取方各删一次，是因为「读到旧行」的后果比「多一次 DELETE」重得多。
    */
   snapshotOf(roleId: string, now = Date.now()): Array<{ id: string; stacks: number; remainingMs: number }> {
-    this.repo.deleteExpiredOfRole(roleId, now);
-    return this.repo
-      .listByRole(roleId)
-      .filter((row) => statusOf(row.status_id) !== null)
-      .map((row) => ({
+    return this.activeEntriesOf(roleId, now)
+      .map(({ row }) => ({
         id: row.status_id,
         stacks: Math.max(1, Number(row.stacks) || 1),
         remainingMs: Math.max(0, Number(row.expire_at) - now),
       }))
       .sort((a, b) => a.id.localeCompare(b.id));
+  }
+
+  /**
+   * 生效中的行 + 它的配置（一次读库、一次过期清理，四个汇总口径共用）
+   *
+   * 之前每个汇总方法各调一次 `snapshotOf`（连带着各删一次过期行、各查一次配置），
+   * #1674 又要按行读 `skill_level` —— 再各写一遍就是四份「过滤掉没有配置的 id」。
+   */
+  private activeEntriesOf(roleId: string, now: number): Array<{ row: RoleStatusRow; config: ResolvedStatus }> {
+    this.repo.deleteExpiredOfRole(roleId, now);
+    const entries: Array<{ row: RoleStatusRow; config: ResolvedStatus }> = [];
+    for (const row of this.repo.listByRole(roleId)) {
+      const config = statusOf(row.status_id);
+      if (!config) continue;
+      entries.push({ row, config });
+    }
+    return entries;
+  }
+
+  /**
+   * 状态表的紧凑签名（#1674）：挂上 / 掉 / 叠层 / 等级变化都会让它变
+   *
+   * `roleUpdate` 的轮询判据是 `revision:updated_at`，而**挂状态不改角色行** ——
+   * 没有这个签名，护体神盾挂上去之后面板的血量上限要等到下一次角色行变化才刷新，
+   * 表现就是「盾在闪、血条不动」。
+   */
+  stateSignatureOf(roleId: string, now = Date.now()): string {
+    return this.activeEntriesOf(roleId, now)
+      .map(({ row }) => `${row.status_id}:${Math.max(1, Number(row.stacks) || 1)}:${Math.max(0, Number(row.skill_level) || 0)}`)
+      .sort()
+      .join("|");
   }
 
   /**
@@ -121,9 +156,14 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
    * 这样「接上状态层」对没 buff 的玩家是零行为变化。
    */
   modifiersOf(roleId: string, now = Date.now()): RoleStatusModifiers {
-    const modifiers: RoleStatusModifiers = { ...NO_STATUS_MODIFIERS };
-    for (const entry of this.snapshotOf(roleId, now)) {
-      const combat = statusOf(entry.id)?.combatValue;
+    const modifiers: RoleStatusModifiers = { ...NO_STATUS_MODIFIERS, ratios: { ...NO_STATUS_MODIFIERS.ratios } };
+    const entries = this.activeEntriesOf(roleId, now);
+    // 等级曲线（#1674）：按每条状态自己的 skill_level 取档，再整体相加
+    modifiers.ratios = accumulateStatusRatios(
+      entries.map(({ row, config }) => statusLevelRatioOf(config.levelRatios, Number(row.skill_level) || 0)),
+    );
+    for (const { config } of entries) {
+      const combat = config.combatValue;
       if (!combat) continue;
       if (typeof combat.blockChance === "number" && Number.isFinite(combat.blockChance)) {
         modifiers.blockChance = Math.max(modifiers.blockChance, combat.blockChance);
@@ -158,8 +198,8 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
     let stunned = false;
     let rooted = false;
     let silenced = false;
-    for (const entry of this.snapshotOf(roleId, now)) {
-      const control = statusOf(entry.id)?.control;
+    for (const { config } of this.activeEntriesOf(roleId, now)) {
+      const control = config.control;
       if (!control) continue;
       if (control.stun) stunned = true;
       if (control.root) rooted = true;

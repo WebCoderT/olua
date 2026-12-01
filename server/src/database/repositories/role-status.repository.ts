@@ -27,14 +27,15 @@ export class RoleStatusRepository {
    */
   upsert(row: RoleStatusRow): void {
     this.db.run(
-      `INSERT INTO role_status (role_id, status_id, stacks, expire_at, source_skill, ticked_at)
-       VALUES (?, ?, ?, ?, ?, ?)
+      `INSERT INTO role_status (role_id, status_id, stacks, expire_at, source_skill, ticked_at, skill_level)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(role_id, status_id) DO UPDATE SET
          stacks = excluded.stacks,
          expire_at = excluded.expire_at,
          source_skill = excluded.source_skill,
-         ticked_at = excluded.ticked_at`,
-      [row.role_id, row.status_id, row.stacks, row.expire_at, row.source_skill, row.ticked_at ?? 0],
+         ticked_at = excluded.ticked_at,
+         skill_level = excluded.skill_level`,
+      [row.role_id, row.status_id, row.stacks, row.expire_at, row.source_skill, row.ticked_at ?? 0, row.skill_level ?? 0],
     );
   }
 

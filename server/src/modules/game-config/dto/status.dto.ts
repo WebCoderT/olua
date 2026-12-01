@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   COMBAT_KEYS,
@@ -10,9 +10,23 @@ import {
   parseControlFlagsJson,
   parseTickEffectJson,
 } from "../../../common/config-json";
+import {
+  STATUS_LEVEL_RATIO_KEYS,
+  STATUS_LEVEL_RATIO_LIMIT,
+  parseStatusLevelsJson,
+} from "../../../common/constants/status-level-ratio";
 import { SKILL_OWNER_VALUES, STATUS_KIND_VALUES, STATUS_SOURCE_VALUES } from "../../../common/constants/game-config";
 import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import { StatusRow } from "../../../database/rows";
+
+/**
+ * 状态等级表最多几档（#1674）
+ *
+ * 与技能系数表的 20 档同一量级：档位是运营手填的，写成上限只是为了让「手抖粘了 500 行」
+ * 在接口层被挡住，而不是等到管理端渲染卡死。
+ */
+export const STATUS_LEVEL_MAX = 50;
+
 
 /**
  * 状态配置（#367）
@@ -54,6 +68,96 @@ export class StatusCombatDto {
   @Min(0, { message: "attackMultiplier 不能小于 0" })
   @Max(10, { message: "attackMultiplier 不能大于 10" })
   attackMultiplier?: number;
+}
+
+/**
+ * 一个等级的属性提高比例（#1674）
+ *
+ * 全部可选、缺省 = 这一项在这一级不参与。值是**比例**：`0.05` = +5%，最终
+ * `面板属性 × (1 + 各状态比例之和)`。范围 ±`STATUS_LEVEL_RATIO_LIMIT`（±1000%），
+ * 超限就不是「提高比例」而是把属性公式换成另一个东西了。
+ *
+ * 与 `StatusCombatDto` 的区别（两者都挂在状态上，别配混）：
+ * - `combat` 是**战斗结算里的乘法系数**（格挡 / 攻防倍率），只有四项；
+ * - `levels` 是**面板百分比**，按技能等级分档，11 项。
+ */
+export class StatusLevelDto {
+  @ApiPropertyOptional({ description: "血量上限提高比例（0.05 = +5%）", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "maxHp 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `maxHp 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `maxHp 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  maxHp?: number;
+
+  @ApiPropertyOptional({ description: "法力上限提高比例（0.05 = +5%）", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "maxMp 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `maxMp 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `maxMp 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  maxMp?: number;
+
+  @ApiPropertyOptional({ description: "物理攻击提高比例（区间两端同时乘）", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "physicalAttack 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `physicalAttack 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `physicalAttack 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  physicalAttack?: number;
+
+  @ApiPropertyOptional({ description: "魔法攻击提高比例", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "magicAttack 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `magicAttack 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `magicAttack 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  magicAttack?: number;
+
+  @ApiPropertyOptional({ description: "道术攻击提高比例", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "taoistAttack 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `taoistAttack 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `taoistAttack 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  taoistAttack?: number;
+
+  @ApiPropertyOptional({ description: "物理防御提高比例", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "physicalDefense 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `physicalDefense 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `physicalDefense 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  physicalDefense?: number;
+
+  @ApiPropertyOptional({ description: "魔法防御提高比例", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "magicDefense 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `magicDefense 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `magicDefense 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  magicDefense?: number;
+
+  @ApiPropertyOptional({ description: "道术防御提高比例", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "taoistDefense 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `taoistDefense 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `taoistDefense 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  taoistDefense?: number;
+
+  @ApiPropertyOptional({ description: "暴击率提高比例（作用在角色基础暴击率上，结果裁到 0~1）", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "critRate 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `critRate 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `critRate 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  critRate?: number;
+
+  @ApiPropertyOptional({ description: "暴击倍率提高比例（结果不低于 1）", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "critDamage 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `critDamage 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `critDamage 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  critDamage?: number;
+
+  @ApiPropertyOptional({ description: "回血提高比例（每秒回血，结果不低于 0）", minimum: -STATUS_LEVEL_RATIO_LIMIT, maximum: STATUS_LEVEL_RATIO_LIMIT })
+  @IsOptional()
+  @IsNumber({}, { message: "hpRecover 必须是数字" })
+  @Min(-STATUS_LEVEL_RATIO_LIMIT, { message: `hpRecover 不能小于 -${STATUS_LEVEL_RATIO_LIMIT}` })
+  @Max(STATUS_LEVEL_RATIO_LIMIT, { message: `hpRecover 不能大于 ${STATUS_LEVEL_RATIO_LIMIT}` })
+  hpRecover?: number;
 }
 
 /** 每个周期拍做什么（#826 第三批；全缺省 = 无周期效果） */
@@ -143,6 +247,12 @@ export class StatusDto {
   @ApiProperty({ description: "战斗数值修正（缺省 = 纯表现状态）", type: StatusCombatDto })
   combat: StatusCombatDto;
 
+  @ApiProperty({
+    description: "按技能等级的面板属性提高比例（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）",
+    type: [StatusLevelDto],
+  })
+  levels: StatusLevelDto[];
+
   @ApiProperty({ description: "分类：buff / damage / control / speed（只用于分组，判据看 controlFlags 与 tickMs）" })
   kind: string;
 
@@ -177,6 +287,7 @@ export class StatusDto {
     dto.effectOffsetY = row.effect_offset_y;
     dto.effectScale = row.effect_scale;
     dto.combat = parseCombat(row.combat);
+    dto.levels = parseLevels(row.levels);
     dto.kind = row.kind || "buff";
     dto.maxStacks = Math.max(1, Math.floor(Number(row.max_stacks) || 1));
     dto.tickMs = Math.max(0, Math.floor(Number(row.tick_ms) || 0));
@@ -293,6 +404,17 @@ export class UpdateStatusDto {
   @Type(() => StatusCombatDto)
   combat?: StatusCombatDto;
 
+  @ApiPropertyOptional({
+    description: `按技能等级的面板属性提高比例（整份替换：不传则不改；最多 ${STATUS_LEVEL_MAX} 档）`,
+    type: [StatusLevelDto],
+  })
+  @IsOptional()
+  @IsArray({ message: "levels 必须是数组" })
+  @ArrayMaxSize(STATUS_LEVEL_MAX, { message: `levels 最多 ${STATUS_LEVEL_MAX} 档` })
+  @ValidateNested({ each: true })
+  @Type(() => StatusLevelDto)
+  levels?: StatusLevelDto[];
+
   @ApiPropertyOptional({ description: "分类：buff / damage / control / speed", enum: STATUS_KIND_VALUES })
   @IsOptional()
   @IsIn(STATUS_KIND_VALUES, { message: `kind 必须是 ${STATUS_KIND_VALUES.join(" / ")} 之一` })
@@ -347,6 +469,32 @@ export function serializeCombat(combat: StatusCombatDto | undefined): string {
     }
   }
   return Object.keys(entries).length ? JSON.stringify(entries) : "{}";
+}
+
+/** 把落库的 levels 读成 DTO 数组（解析口径下沉在 common/config-json，脏数据按空数组兜底） */
+export function parseLevels(raw: string): StatusLevelDto[] {
+  return parseStatusLevelsJson(raw).map((ratio) => {
+    const dto = new StatusLevelDto();
+    for (const key of STATUS_LEVEL_RATIO_KEYS) {
+      const value = ratio[key];
+      if (typeof value === "number") dto[key] = value;
+    }
+    return dto;
+  });
+}
+
+/** 把 DTO 的等级表压成落库 JSON（只保留显式给出的键；全空写 `[]`） */
+export function serializeLevels(levels: StatusLevelDto[] | undefined): string {
+  if (!Array.isArray(levels) || levels.length === 0) return "[]";
+  const rows = levels.map((level) => {
+    const entries: Record<string, number> = {};
+    for (const key of STATUS_LEVEL_RATIO_KEYS) {
+      const value = level[key];
+      if (typeof value === "number" && Number.isFinite(value)) entries[key] = value;
+    }
+    return entries;
+  });
+  return JSON.stringify(rows);
 }
 
 /** 把落库的 tick_effect 读成 DTO（坏 JSON 按空对象兜底） */

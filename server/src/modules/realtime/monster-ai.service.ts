@@ -11,7 +11,7 @@ import { parseCoefficientsJson, parseCombatJson, parseControlFlagsJson, parseTic
 import { pointInPolygon, type PolyPoint } from "../../common/utils/polygon.util";
 import { DEFENSE_BY_ATTACK, MONSTER_STAT_COLUMN } from "../../common/constants/game-enums";
 import type { MonsterAiRuntimeParams } from "../../common/constants/runtime-params";
-import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
+import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { resolveIncomingDamage } from "../combat/status-combat";
 import { RolesService } from "../roles/roles.service";
 import { WorldService } from "../world/world.service";
@@ -1609,10 +1609,11 @@ export class MonsterAiService implements OnApplicationBootstrap, OnApplicationSh
     if (!role) return null;
     const stats = this.monsterConfigs.findByKey(monster.monsterKey);
     if (!stats) return null;
-    // RoleDto 要摊平（装备/成长线在 data 里），否则玩家的防御只剩等级那一档
-    const summary = summarizeRoleAttributes(roleAttributeSourceOf(role.level, role.data));
-    // 玩家身上的状态（#822）：防御倍率乘在防御项上，格挡在算完之后掷一次
+    // 玩家身上的状态（#822）：防御倍率乘在防御项上，格挡在算完之后掷一次。
+    // #1674 起状态还会给面板防御一个比例 —— 那一层在 summary 里就乘掉了（与玩家出伤同一份数）
     const modifiers = this.roles.statusModifiersOf(accountId);
+    // RoleDto 要摊平（装备/成长线在 data 里），否则玩家的防御只剩等级那一档
+    const summary = summarizeOnlineAttributes(roleAttributeSourceOf(role.level, role.data), modifiers.ratios);
     const attack = rollRange(monsterAttackRange(stats, baseType)) * this.attackMultiplierOf(monster.instanceId);
     const defenseKey = DEFENSE_BY_ATTACK[baseType] ?? "physicalDefense";
     const defenseRange = summary ? (summary[defenseKey as keyof typeof summary] as [number, number]) : null;

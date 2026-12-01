@@ -28350,6 +28350,77 @@
           }
         }
       },
+      "StatusLevelDto": {
+        "type": "object",
+        "properties": {
+          "maxHp": {
+            "type": "number",
+            "description": "血量上限提高比例（0.05 = +5%）",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "maxMp": {
+            "type": "number",
+            "description": "血量上限提高比例占位（见 maxHp）",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "physicalAttack": {
+            "type": "number",
+            "description": "物理攻击提高比例（区间两端同时乘）",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "magicAttack": {
+            "type": "number",
+            "description": "魔法攻击提高比例",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "taoistAttack": {
+            "type": "number",
+            "description": "道术攻击提高比例",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "physicalDefense": {
+            "type": "number",
+            "description": "物理防御提高比例",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "magicDefense": {
+            "type": "number",
+            "description": "魔法防御提高比例",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "taoistDefense": {
+            "type": "number",
+            "description": "道术防御提高比例",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "critRate": {
+            "type": "number",
+            "description": "暴击率提高比例（作用在角色基础暴击率上，结果裁到 0~1）",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "critDamage": {
+            "type": "number",
+            "description": "暴击倍率提高比例（结果不低于 1）",
+            "minimum": -10,
+            "maximum": 10
+          },
+          "hpRecover": {
+            "type": "number",
+            "description": "回血提高比例（每秒回血，结果不低于 0）",
+            "minimum": -10,
+            "maximum": 10
+          }
+        }
+      },
       "StatusTickDto": {
         "type": "object",
         "properties": {
@@ -28465,6 +28536,13 @@
               }
             ]
           },
+          "levels": {
+            "description": "按技能等级的面板属性提高比例（数组，下标 = 等级 - 1；空数组 = 没有等级曲线）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusLevelDto"
+            }
+          },
           "kind": {
             "type": "string",
             "description": "分类：buff / damage / control / speed（只用于分组，判据看 controlFlags 与 tickMs）"
@@ -28512,6 +28590,7 @@
           "effectOffsetY",
           "effectScale",
           "combat",
+          "levels",
           "kind",
           "maxStacks",
           "tickMs",
@@ -28621,6 +28700,13 @@
                 "$ref": "#/components/schemas/StatusCombatDto"
               }
             ]
+          },
+          "levels": {
+            "description": "按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatusLevelDto"
+            }
           },
           "kind": {
             "type": "string",
