@@ -62,6 +62,7 @@
 
 ## 素材 / 部署 / admin（全量 → `skills/olua-deploy`、`skills/olua-admin-ui`）
 - 素材缺图看 DB 带 icon 表 + `images.ts` + `audit-resource-refs`；border/bg 的 key 就是资源名；装备素材按部位分树。`resources` 目录存在 ≠ 素材在位（#1658）：守卫看四棵素材树。
+- **`client/assets/resources` 2026-12-01 起全量入库**（450 素材 122.6M + 578 个 `.meta` 6.36M，`.DS_Store` 仍忽略）；`.meta` 必随素材提交保 Cocos UUID。双远端 Gitee 个人版单仓 1GB 硬限：按文件增删改没问题，别整包替换（旧 blob 留历史），近上限时先 `git count-objects -vH` 量再决定清历史 / 迁 LFS（GitHub only）/ 拆仓。
 - **素材目录改名 = 三处同批**（#1702）：管理端 `rootDir` + 库里存量的完整路径（启动迁移按前缀收平，漏了 = 客户端静默空白）+ 文档/夹具；`audit-resource-refs` 第 5 层扫 `admin/src` 的 `rootDir="..."` 核对磁盘（只扫 rootDir，placeholder 是示例不扫）。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板在服务器渲染。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器 `select-none`；`Field` 是 `<label>`，放按钮要 `preventDefault`。
