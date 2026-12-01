@@ -4,6 +4,12 @@ import { drawAtlasFrame } from "./atlasDraw";
 import { loadPlacedAnimation } from "./effectAtlas";
 import type { PlacedAnimation } from "./effectAtlas";
 import { framesOfAction } from "./effectAction";
+import {
+  DEFAULT_ROLE_REFERENCE,
+  ROLE_REFERENCE_ACTIONS,
+  ROLE_REFERENCES,
+  type RoleReferenceAction,
+} from "./roleReferences";
 import { Button, Field, Input, Select } from "./ui";
 import { useRoleAlign } from "./useRoleAlign";
 import {
@@ -26,17 +32,19 @@ import {
  *
  * | 参考物（下拉自选） | 图集 | 客户端节奏 |
  * | --- | --- | --- |
- * | 待机（默认） | `role/boy/stand` | 1 秒一轮（4 帧） |
- * | 8 向攻击 | `role/boy/attack_near` | 0.25 秒一轮（6 帧，速度倍率 4） |
- * | 8 向施法 | `role/boy/attack_skill_1` | 1 秒一轮（6 帧，速度倍率 1） |
+ * | 站立（默认） | `role/boy/stand` | 1 秒一轮（4 帧，速度倍率 1） |
+ * | 近战攻击 | `role/boy/attack_near` | 0.25 秒一轮（6 帧，速度倍率 4） |
+ * | 技能攻击 | `role/boy/attack_skill_1` | 1 秒一轮（6 帧，速度倍率 1） |
+ * | 施法 | `role/boy/attack_far` | 0.25 秒一轮（6 帧，速度倍率 4） |
  * | 地面点 | 无角色 | — |
  *
  * **参考物是预览选项，不落库**（#1736）：记录上已经没有「类别」，同一条特效可以被任意
- * 槽位引用；配攻击特效就选「8 向攻击」、配地面圈就选「地面点」，偏移量永远相对选中的
- * 那个参考物来拖。
+ * 槽位引用；配挥砍特效就选「近战攻击」、配施法特效就选「施法」、配地面圈就选「地面点」，
+ * 偏移量永远相对选中的那个参考物来拖。选哪个按**技能表的 `action`** 来对（同名同段）。
  *
- * 三种节奏都取自客户端 `configs/role.defaultRoleSpeedRate`（速度倍率 = 每秒循环数），
+ * 节奏都取自客户端 `configs/role.defaultRoleSpeedRate`（速度倍率 = 每秒循环数），
  * 不是「随便调一个看得清的帧率」—— 运营判断「特效会不会比动作先结束」靠的就是它。
+ * 表本身在 `roleReferences.ts`（含「施法 = `attack_far`、不是 `attack_skill_1`」的来由，#1739）。
  *
  * ## 坐标系（与客户端逐项对齐）
  *
@@ -66,25 +74,19 @@ const SCALE_MAX = 10;
 /** 裸模画布尺寸（BOY：150×132）—— 用于预览取景，不是碰撞体尺寸 */
 const ROLE_CANVAS = { width: 150, height: 132 };
 
-/** 参考物：三种动作图集 + 每轮时长（秒） */
-const REFERENCES = {
-  stand: { atlas: "role/boy/stand", cycle: 1 },
-  attack: { atlas: "role/boy/attack_near", cycle: 0.25 },
-  skill: { atlas: "role/boy/attack_skill_1", cycle: 1 },
-} as const;
-
-/** 参考物下拉的四个选项（#1736：由运营自选，不再从记录的「类别」推） */
+/**
+ * 参考物下拉的选项（#1736 起由运营自选，不再从记录的「类别」推；#1739 起键名与客户端
+ * `ACTION` 逐字一致）—— 角色动作段来自 `roleReferences.ts`，这里只补一个「地面点」。
+ */
 const REFERENCE_OPTIONS = [
-  { value: "stand", label: "待机（默认）" },
-  { value: "attack", label: "8 向攻击" },
-  { value: "skill", label: "8 向施法" },
+  ...ROLE_REFERENCE_ACTIONS.map((action) => ({ value: action, label: ROLE_REFERENCES[action].label })),
   { value: "ground", label: "地面点" },
-] as const;
+];
 
-type WorkbenchReference = (typeof REFERENCE_OPTIONS)[number]["value"];
+type WorkbenchReference = RoleReferenceAction | "ground";
 
-/** 有裸模的三种参考物（`ground` 只画地面点） */
-function isBodyReference(value: WorkbenchReference): value is keyof typeof REFERENCES {
+/** 有裸模的参考物（`ground` 只画地面点） */
+function isBodyReference(value: WorkbenchReference): value is RoleReferenceAction {
   return value !== "ground";
 }
 
@@ -120,7 +122,7 @@ export function SkillEffectWorkbench({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [direction, setDirection] = useState(4); // 默认朝下（与运营最常见的视角一致）
   // 参考物（#1736）：不落库，纯预览选项；默认待机
-  const [reference, setReference] = useState<WorkbenchReference>("stand");
+  const [reference, setReference] = useState<WorkbenchReference>(DEFAULT_ROLE_REFERENCE);
   const [body, setBody] = useState<PlacedAnimation | null>(null);
   const [effect, setEffect] = useState<PlacedAnimation | null>(null);
   const [failed, setFailed] = useState(false);
@@ -171,7 +173,7 @@ export function SkillEffectWorkbench({
     setBody(null);
     if (!isBodyReference(reference)) return;
     const prefix = `d${direction}_`;
-    void loadPlacedAnimation(REFERENCES[reference].atlas).then((loaded) => {
+    void loadPlacedAnimation(ROLE_REFERENCES[reference].atlas).then((loaded) => {
       if (cancelled || !loaded) return;
       const frames = loaded.frames.filter((frame) => frame.key.startsWith(prefix));
       setBody(frames.length ? { image: loaded.image, frames } : null);
@@ -326,7 +328,7 @@ export function SkillEffectWorkbench({
       const elapsed = (now - start) / 1000;
       const bodyIndex =
         body && isBodyReference(reference)
-          ? Math.floor(elapsed / (REFERENCES[reference].cycle / body.frames.length))
+          ? Math.floor(elapsed / (ROLE_REFERENCES[reference].cycle / body.frames.length))
           : 0;
       let effectIndex = 0;
       if (effect) {
@@ -427,7 +429,7 @@ export function SkillEffectWorkbench({
         <label className="flex items-center gap-1.5">
           参考物
           <Select
-            className="w-32"
+            className="w-56"
             value={reference}
             onChange={(event) => setReference(event.target.value as WorkbenchReference)}
           >
