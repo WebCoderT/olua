@@ -80,6 +80,7 @@
 - 格子级覆盖层先合并矩形再画（`cellsToRects`），禁「超过 N 个就不画」的静默兜底（#1645）。
 - 两端共用算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（ESM 不容忍无扩展名相对 import），admin 直引不复制（#1649）。
 - 动画预览唯一入口 `FrameAnimation`（#1664）；跨页共用的下拉清单抽 `components/<域>-library.ts`（模块缓存 + `invalidate`）。
+- **按记录字段过滤的预览要一路传到底**（#1731）：技能特效 `action` 必须卡片 / 灯箱 / 工作台三处同传，判据唯一一份 `effectAction.framesOfAction`（自包含、扫不到回落整包）；`FrameAnimation` 的帧缓存键必须带上该键，否则两条记录共用一份帧。
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`。
