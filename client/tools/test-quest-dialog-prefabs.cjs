@@ -4,7 +4,7 @@
  *
  * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
  *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling / 契约节点全部在位 /
- *    第一子节点 = editor_preview 且带页脚示意 / 滚动区三件套 / 页签是实体 TabItem 且摆位 = layout /
+ *    第一子节点 = editor_preview 且带页脚示意 / 滚动区三件套 / 页签 = 一枚 TabBar 实例且摆位 = layout /
  *    Body 的 @property 全部指向契约里那几个节点
  * B. 接线：Game 两个 @property + start 注入 + import；Game.scene 两个 uuid == prefab meta；
  *    两个编排类都走 prefab、缺件时 console.warn 并退回旧路径；列表只重建 content
@@ -21,6 +21,7 @@ const fs = require("fs");
 const path = require("path");
 const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 const { CONTENT_INSTANCES, contentInstanceErrors } = require("./lib/prefab-content.cjs");
+const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -133,6 +134,7 @@ try {
     y: num(questTabs, /\n    y: (-?\d+),/, "quest.tabs.y"),
     width: num(questTabs, /size: new Size\((\d+), \d+\)/, "quest.tabs.width"),
     height: num(questTabs, /size: new Size\(\d+, (\d+)\)/, "quest.tabs.height"),
+    fontSize: num(questTabs, /fontSize: T\.fontSize\.f(\d+)/, "quest.tabs.fontSize"),
   };
   const tabColumnsMatch = /columns: \[(-?\d+), (-?\d+)\]/.exec(questTabs);
   if (!tabColumnsMatch) throw new Error("configs 里读不到 quest.tabs.columns");
@@ -288,41 +290,25 @@ try {
     `(${questPrefab.byName(questContract.nodes.list)?._lpos.x},${questPrefab.byName(questContract.nodes.list)?._lpos.y})`,
   );
 
-  // 两颗页签：实体 TabItem + 摆位 = layout.tabs
-  const tabNames = [questContract.nodes.tabActive, questContract.nodes.tabAvailable];
-  tabNames.forEach((nodeName, index) => {
-    const node = questPrefab.byName(nodeName);
-    check(`页签 ${nodeName} 在位`, !!node);
-    const item = questPrefab.compsOf(node).find((c) => c.__type__ === TYPES.tabItem);
-    check(`页签 ${nodeName} 挂 TabItem（两态由组件画）`, !!item);
-    check(
-      `页签 ${nodeName} 摆位 = layout.tabs.columns[${index}] / y`,
-      node?._lpos.x === QUEST_TAB_COLUMNS[index] && node?._lpos.y === QUEST_TAB.y,
-      `(${node?._lpos.x},${node?._lpos.y})`,
-    );
-    const size = questPrefab.sizeOf(node);
-    check(`页签 ${nodeName} 尺寸 = layout.tabs.size`, size?.width === QUEST_TAB.width && size?.height === QUEST_TAB.height, `${size?.width}×${size?.height}`);
-    // #1676：`TabItem.label` 改成 `labelNode: Node`（Label 在 TextLabel.prefab 里，现取）
-    const tabLabelNode = item?.labelNode && questPrefab.objs[item.labelNode.__id__];
-    check(
-      `页签 ${nodeName} 文案子件是 TextLabel 实例（节点 + Label）`,
-      !!tabLabelNode && tabLabelNode.__type__ === "cc.Node" && questPrefab.compsOf(tabLabelNode).some((c) => c.__type__ === "cc.Label"),
-    );
+  // 两颗页签（#1681）：收成「一枚 `TabBar.prefab` 嵌套实例」，槽位 Tab0/Tab1 承载
+  const questTabsResult = tabBarErrors(questPrefab, {
+    name: questContract.nodes.tabBar,
+    x: 0,
+    y: QUEST_TAB.y,
+    itemWidth: QUEST_TAB.width,
+    itemHeight: QUEST_TAB.height,
+    gap: QUEST_TAB_COLUMNS[1] - QUEST_TAB_COLUMNS[0] - QUEST_TAB.width,
+    fontSize: QUEST_TAB.fontSize,
   });
-  // #1676：文案在 `TextLabel.prefab` 里，读展开后的 Label
-  check(
-    "页签文案「进行中」在左、「可 接」在右",
-    questPrefab
-      .compsOf(questPrefab.objs[questPrefab.compsOf(questPrefab.byName(tabNames[0])).find((c) => c.__type__ === TYPES.tabItem).labelNode.__id__])
-      .find((c) => c.__type__ === "cc.Label")?._string === "进行中",
-  );
+  check("任务窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", questTabsResult.ok, questTabsResult.errors.join("；"));
+  // 文案不进 prefab：`TabStrip.setup()` 运行时按 texts 逐颗写，prefab 里烘死文案就会盖不住
+  check("页签文案由 TabStrip.setup 运行时写（prefab 不烘文案）", /item\.setText\(texts\[i\]\)/.test(read("assets/ui/components/dialogs/TabStrip.ts")));
 
   checkBody(questPrefab, JSON.parse(read("assets/ui/components/dialogs/QuestBody.ts.meta")).uuid, {
     label: "QuestBody",
     nodes: {
       editorPreview: questContract.nodes.editorPreview,
-      tabActive: questContract.nodes.tabActive,
-      tabAvailable: questContract.nodes.tabAvailable,
+      tabBarNode: questContract.nodes.tabBar,
       scroll: questContract.nodes.list,
       content: questContract.nodes.content,
     },
@@ -378,7 +364,7 @@ try {
   const questSource = read("assets/ui/components/dialogs/QuestDialog.ts");
   check("任务窗取 prefab 走 QuestBody.getPrefab()", /QuestBody\.getPrefab\(\)/.test(questSource));
   check("任务窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(questSource) && /console\.warn\(/.test(questSource) && /if \(!this\.mountPrefab\(\)\) this\.createTabs\(\)/.test(questSource));
-  check("任务窗页签走 TabItem.onTap + tabOf", /view\.tabOf\(tab\)/.test(questSource) && /item\.onTap\(\(\) => this\.select\(tab\), this\)/.test(questSource));
+  check("任务窗页签走 TabBar.setup + Body.tabOf（旧路径仍留 createTabStrip）", /tabBar\.setup\(\{/.test(questSource) && /const item = view\.tabOf\(tab\)/.test(questSource) && /createTabStrip\(dialog/.test(questSource));
   check("任务窗保留旧 createTabStrip（legacy 路径）", /createTabStrip\(dialog/.test(questSource));
   check("任务窗 render 只重建 content（不再 clearChildren(body) 于 prefab 路径）", /clearChildren\(this\.view\.content!\)/.test(questSource));
 
@@ -424,14 +410,23 @@ try {
       !namesOf(detailObjs).includes(questContract.nodes.list) &&
       !namesOf(questObjs).includes(detailContract.nodes.list),
   );
+  // 页签顺序归 `TabBar.prefab` 的槽位下标：槽位 x 递增 + configs.columns 递增，两侧都得成立
+  const tabBarObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  const slotX = (i) => {
+    const stub = tabBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
+    const info = tabBarObjs[stub._prefab.__id__];
+    return tabBarObjs[info.instance.__id__].propertyOverrides
+      .map((r) => tabBarObjs[r.__id__])
+      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"])).value.x;
+  };
   check(
-    "反证：页签顺序反了必须失败（active 在左 = -51 < available 在右 = 51）",
-    QUEST_TAB_COLUMNS[0] < QUEST_TAB_COLUMNS[1] &&
-      questPrefab.byName(tabNames[0])._lpos.x < questPrefab.byName(tabNames[1])._lpos.x,
+    "反证：页签顺序反了必须失败（槽位 x 递增 + configs.columns 递增，active 在左）",
+    QUEST_TAB_COLUMNS[0] < QUEST_TAB_COLUMNS[1] && slotX(0) < slotX(1),
+    `槽位 x = ${slotX(0)},${slotX(1)}`,
   );
   check(
-    "反证：两窗的页签名互不串",
-    namesOf(questObjs).includes("quest_dialog_tab_active") && !namesOf(detailObjs).includes("quest_dialog_tab_active"),
+    "反证：两窗的页签条名互不串",
+    namesOf(questObjs).includes(questContract.nodes.tabBar) && !namesOf(detailObjs).includes(questContract.nodes.tabBar),
   );
   check(
     "反证：任务行 / 详情卡名不进 prefab（数据驱动，只在 preview 里示意）",

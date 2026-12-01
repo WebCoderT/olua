@@ -40,6 +40,7 @@
  * 用法：node client/tools/gen-mail-mall-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
 /** `text.onEmber`（金/朱底上的亮字，tokens.ts 里的第 92 行；TOKENS 快照未收，按值抄） */
@@ -252,74 +253,40 @@ function buildMailDialog() {
     fontSize: SUMMARY.fontSize,
     color: T.text[3],
   });
-  const claimAll = b.tabItem("mail_claim_all", root, {
+  // ① 一键领取（#1681：实底金按钮 —— ToneButton 的 solidGold 档，不再是借 TabItem 的 active 态）
+  const claimAll = b.toneButton("mail_claim_all", root, {
     x: CLAIM.x,
     y: CLAIM.y,
     w: CLAIM.width,
     h: CLAIM.height,
     text: "一键领取",
     fontSize: CLAIM.fontSize,
-    // 可点 = 实心金底深字（layout.claimAll.fill / textColor）；置灰 = 暗底灰字（disabledFill / disabledTextColor）
-    activeFill: T.gold[2],
-    activeText: T.text.onGold,
-    idleFill: T.surface[4],
-    idleText: T.text[4],
-    // 原件没有边框：idle 态的「内缩 1px 边框」与底同色，看起来就是纯色块
-    idleBorder: T.surface[4],
-    radius: T.radius.r2,
+    tone: "solidGold",
   });
-  const announcement = b.tabItem("mail_announcement", root, {
+  // ② 公告入口（实底灰 = solidStone；恒可用，Body 只接线不改态）
+  const announcement = b.toneButton("mail_announcement", root, {
     x: ANNOUNCE.x,
     y: ANNOUNCE.y,
-    w: ANNOUNCE.width,
-    h: ANNOUNCE.height,
+    w: ANNOUNCE.w ?? ANNOUNCE.width,
+    h: ANNOUNCE.h ?? ANNOUNCE.height,
     text: "公 告",
     fontSize: ANNOUNCE.fontSize,
-    // 恒可用（公告入口一直在）：两态同色同字，Body 不用碰它
-    activeFill: T.surface[3],
-    activeText: T.text[2],
-    idleFill: T.surface[3],
-    idleText: T.text[2],
-    idleBorder: T.surface[3],
-    radius: T.radius.r2,
+    tone: "solidStone",
   });
 
-  // ④ 五枚频道页签（实体 TabItem；未读角标是它的子节点，偏移贴右上）
-  const tabs = TAB.keys.map((key, index) => {
-    const item = b.tabItem(`mail_tab_${key}`, root, {
-      x: TAB.columns[index],
-      y: TAB.y,
-      w: TAB.width,
-      h: TAB.height,
-      text: TAB.texts[index],
-      fontSize: TAB.fontSize,
-      activeFill: T.gold[3],
-      activeText: T.text.onGold,
-      idleFill: T.surface[2],
-      idleText: T.text[3],
-      idleBorder: T.line[1],
-      radius: T.radius.r2,
-    });
-    const demo = TAB.demoDots[index];
-    const dot = b.fillCircle(`mail_tab_dot_${key}`, item.node, {
-      x: DOT.offsetX,
-      y: DOT.offsetY,
-      w: DOT.radius * 2,
-      h: DOT.radius * 2,
-      fill: T.ember[2],
-      active: demo !== null,
-    });
-    const dotLabel = b.text(`mail_tab_dot_label_${key}`, dot, {
-      x: 0,
-      y: 0,
-      w: DOT.radius * 2,
-      h: DOT.radius * 2,
-      text: demo ?? "",
-      fontSize: DOT.fontSize,
-      color: ON_EMBER,
-    });
-    // #1676：节点引用（Body 侧 label 走 getter）
-    return { ...item, dot, dotLabelNode: dotLabel };
+  // ③ 五枚频道页签 = `TabBar.prefab` 的嵌套实例（#1681）
+  //
+  // 条内 6 个槽位、未读红点全由 TabBar / TabItem / Dot 三份库 prefab 提供；这里只给
+  // 「邮件窗自己的条级几何」——尺寸 / 间距 / 字号，逐值取自 mailDialogLayout.tabs，
+  // 所以改配置仍然全窗生效。TAB 的几何是「步长」写法（step = 宽 + 间距），gap 由它反算。
+  const tabBar = addTabBar(b, root, {
+    name: "mail_tabs",
+    x: 0,
+    y: TAB.y,
+    itemWidth: TAB.width,
+    itemHeight: TAB.height,
+    gap: TAB.step - TAB.width,
+    fontSize: TAB.fontSize,
   });
 
   // ⑤ 邮件列表（视口 + 顶对齐内容容器；行运行时挂 content）
@@ -328,23 +295,10 @@ function buildMailDialog() {
   b.custom(scriptType("ui/components/dialogs/MailBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
     summaryNode: { __id__: summary },
-    claimAll: { __id__: claimAll.item },
-    announcement: { __id__: announcement.item },
-    tabAll: { __id__: tabs[0].item },
-    tabSystem: { __id__: tabs[1].item },
-    tabReward: { __id__: tabs[2].item },
-    tabSocial: { __id__: tabs[3].item },
-    tabCombat: { __id__: tabs[4].item },
-    dotAll: { __id__: tabs[0].dot },
-    dotSystem: { __id__: tabs[1].dot },
-    dotReward: { __id__: tabs[2].dot },
-    dotSocial: { __id__: tabs[3].dot },
-    dotCombat: { __id__: tabs[4].dot },
-    dotLabelAllNode: { __id__: tabs[0].dotLabelNode },
-    dotLabelSystemNode: { __id__: tabs[1].dotLabelNode },
-    dotLabelRewardNode: { __id__: tabs[2].dotLabelNode },
-    dotLabelSocialNode: { __id__: tabs[3].dotLabelNode },
-    dotLabelCombatNode: { __id__: tabs[4].dotLabelNode },
+    claimAll: { __id__: claimAll.node },
+    announcement: { __id__: announcement.node },
+    // #1681：五枚页签 + 十枚角标字段收成一枚 TabBar 实例（`TabStrip.setDot` 按 key 写）
+    tabBarNode: { __id__: tabBar },
     list: { __id__: list.scroll },
     listContent: { __id__: list.content },
   });

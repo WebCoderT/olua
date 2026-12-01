@@ -23,6 +23,7 @@
  * 用法：node client/tools/gen-wardrobe-attr-achievement-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
 
@@ -263,36 +264,19 @@ function buildWardrobe(k) {
   const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
   buildWardrobePreview(b, preview, k);
 
-  // ① 页签（两颗实体 TabItem：prefab 化前称号走 TabStrip.prefab、元神走 tab-kit 手拼）
-  const tabAll = b.tabItem(`${k.list}_tab_all`, root, {
-    x: WARDROBE.tabs.columns[0],
+  // ① 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签）
+  //
+  // 原先是两颗实体 `TabItem`。衣柜的页签是**左栏**里的两枚（不居中于整窗），所以条根摆在
+  // 两列的中点、条内居中排布正好落回 columns —— 与旧摆位逐像素一致。
+  const tabBar = addTabBar(b, root, {
+    name: `${k.list}_tabs`,
+    x: (WARDROBE.tabs.columns[0] + WARDROBE.tabs.columns[1]) / 2,
     y: WARDROBE.tabs.y,
-    w: WARDROBE.tabs.width,
-    h: WARDROBE.tabs.height,
-    text: k.sample.tabAll,
+    itemWidth: WARDROBE.tabs.width,
+    itemHeight: WARDROBE.tabs.height,
+    gap: WARDROBE.tabs.columns[1] - WARDROBE.tabs.columns[0] - WARDROBE.tabs.width,
     fontSize: 11,
-    radius: T.radius.r2,
-    activeFill: T.gold[3],
-    activeText: T.text.onGold,
-    idleFill: T.surface.input,
-    idleText: T.text[3],
-    idleBorder: T.line[1],
   });
-  const tabOwned = b.tabItem(`${k.list}_tab_owned`, root, {
-    x: WARDROBE.tabs.columns[1],
-    y: WARDROBE.tabs.y,
-    w: WARDROBE.tabs.width,
-    h: WARDROBE.tabs.height,
-    text: k.sample.tabOwned,
-    fontSize: 11,
-    radius: T.radius.r2,
-    activeFill: T.gold[3],
-    activeText: T.text.onGold,
-    idleFill: T.surface.input,
-    idleText: T.text[3],
-    idleBorder: T.line[1],
-  });
-
   // ② 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的画法）
   const center = b.glassPanel("wardrobe_center", root, {
     x: WARDROBE.center.x,
@@ -388,8 +372,7 @@ function buildWardrobe(k) {
   b.custom(scriptType("ui/components/dialogs/GrowthWardrobeBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
     center: { __id__: center },
-    tabAll: { __id__: tabAll.item },
-    tabOwned: { __id__: tabOwned.item },
+    tabBarNode: { __id__: tabBar },
     scroll: { __id__: scroll },
     content: { __id__: content },
     stageSlot: { __id__: stageSlot },
@@ -553,27 +536,16 @@ function buildAchievement() {
   });
   buildAchievementPreview(b, preview, LIST);
 
-  // ① 三分类页签（实体 TabItem；节点名与旧 createTabStrip 的 `<namePrefix>_tab_<分类>` 一致）
-  const tabX = [-102, 0, 102];
-  const tabTexts = ["战斗", "成长", "探索"];
-  const tabNames = ["battle", "growth", "explore"];
-  const tabs = tabNames.map((key, index) =>
-    b.tabItem(`achievement_dialog_tab_${key}`, root, {
-      x: tabX[index],
-      y: 159,
-      w: 96,
-      h: 32,
-      text: tabTexts[index],
-      fontSize: 14,
-      radius: T.radius.r2,
-      activeFill: T.gold[4],
-      activeText: T.surface[3],
-      idleFill: T.surface[2],
-      idleText: T.text[1],
-      idleBorder: T.surface[3],
-    }),
-  );
-
+  // ① 分类页签条（#1681：一条 `TabBar.prefab` 实例装下三颗页签）
+  const tabBar = addTabBar(b, root, {
+    name: "achievement_dialog_tabs",
+    x: 0,
+    y: 159,
+    itemWidth: 96,
+    itemHeight: 32,
+    gap: 6,
+    fontSize: 14,
+  });
   // ② 顶部小结（一行灰字，居中）
   const summary = b.text("achievement_summary", root, {
     x: 0,
@@ -599,9 +571,7 @@ function buildAchievement() {
 
   b.custom(scriptType("ui/components/dialogs/AchievementBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    tabBattle: { __id__: tabs[0].item },
-    tabGrowth: { __id__: tabs[1].item },
-    tabExplore: { __id__: tabs[2].item },
+    tabBarNode: { __id__: tabBar },
     summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },

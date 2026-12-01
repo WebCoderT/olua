@@ -56,7 +56,7 @@ export interface GrowthWardrobeConfig {
   wornOf(role: Role): number;
   effectiveOf(role: Role): number;
   /**
-   * 页签条用 TabStrip.prefab（#1417：用户拍板「先在称号总览用，看效果再推广」）。
+   * 页签条用 TabBar.prefab（#1417：用户拍板「先在称号总览用，看效果再推广」）。
    * 缺省 false = tab-kit 代码路径（元神总览与六个多页弹窗的现状）。
    */
   tabStripPrefab?: boolean;
@@ -198,16 +198,20 @@ export class GrowthWardrobeDialog {
     this.attributeSlot = view.attributeSlot;
     this.wearButton = view.wearButton?.node ?? null;
     this.effectiveButton = view.effectiveButton?.node ?? null;
-    // 页签：两颗实体 TabItem（prefab 化前称号走 TabStrip.prefab、元神走 tab-kit）
-    if (view.tabAll && view.tabOwned) {
-      this.tabItems = new Map([
-        ["all", view.tabAll],
-        ["owned", view.tabOwned],
-      ]);
-      view.tabAll.setText(tabTexts[0]);
-      view.tabOwned.setText(tabTexts[1]);
-      view.tabAll.onTap(() => this.selectTab("all"), this);
-      view.tabOwned.onTap(() => this.selectTab("owned"), this);
+    // 页签（#1681）：一条 TabBar.prefab 实例装两颗页签，文案 / 选中 / 回调一次交全。
+    // 仍留 tabItems 这张表：paintTabs() 与其它路径（TabStrip 骨架 / tab-kit）共用同一套重画口径。
+    const tabBar = view.tabBar;
+    if (tabBar) {
+      tabBar.setup({
+        keys: ["all", "owned"],
+        texts: tabTexts,
+        active: this.tab,
+        namePrefix: this.config.layout.list.name,
+        onSelect: (tab) => this.selectTab(tab),
+      });
+      const all = tabBar.itemAt(0);
+      const owned = tabBar.itemAt(1);
+      if (all && owned) this.tabItems = new Map([["all", all], ["owned", owned]]);
     }
     // 双按钮：ToneButton.onTap 自带鼠标通道拦穿透
     view.wearButton?.onTap(() => void this.wear("worn"), this);
@@ -219,19 +223,19 @@ export class GrowthWardrobeDialog {
   /**
    * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 页签 / 列表 / 槽位 / 分隔线 / 双按钮 / 提示行
    *
-   * 与改造前逐节点一致；页签仍按 `config.tabStripPrefab` 分叉（称号走 TabStrip.prefab，元神走 tab-kit）。
+   * 与改造前逐节点一致；页签仍按 `config.tabStripPrefab` 分叉（称号走 TabBar.prefab，元神走 tab-kit）。
    */
   private buildLegacy(dialog: Node, tabTexts: readonly string[]) {
     const layout = this.config.layout;
     // 中栏容器（稿 .wcenter：#1422 起玻璃底板来自 GlassPanel.prefab，配色归 prefab 的 @property）
     dialog.addChild(this.makeGlassPanel("wardrobe_center", layout.center));
-    // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabStrip.prefab 骨架
+    // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabBar.prefab 骨架
     // （条根摆位 = 布局 columns 首尾中心的中点，条内居中排布正好落回原 columns），其余走 tab-kit 代码路径
     const wardrobeTabs = ["all", "owned"] as const;
     if (this.config.tabStripPrefab) {
       const prefab = TabStrip.getPrefab();
       if (!prefab) {
-        throw new Error("TabStrip.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
+        throw new Error("TabBar.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
       }
       const stripNode = instantiate(prefab);
       stripNode.name = `${layout.list.name}_tabs`;
@@ -268,7 +272,7 @@ export class GrowthWardrobeDialog {
     dialog.addChild(GameUiHelper.createGrowthShowline("wardrobe_showline", layout.showline.text, layout.showline));
   }
 
-  /** 重画页签选中态（prefab 的 TabItem / TabStrip.prefab / tab-kit 三条路径） */
+  /** 重画页签选中态（prefab 的 TabItem / TabBar.prefab / tab-kit 三条路径） */
   private paintTabs() {
     if (this.tabStrip) {
       this.tabStrip.paint(this.tab);

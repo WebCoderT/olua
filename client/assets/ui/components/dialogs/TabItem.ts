@@ -1,6 +1,7 @@
 import { _decorator, Color, Component, Graphics, Label, Node, UITransform } from "cc";
 import { T } from "../../../configs/layout/tokens";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import Dot from "../common/Dot";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 /**
@@ -41,12 +42,19 @@ export default class TabItem extends Component {
   /** 页签字号 */
   @property
   public fontSize: number = T.fontSize.f11;
-  /** 文字子件（prefab 里引用；文案由 TabStrip.build 运行时写） */
+  /** 文字子件（prefab 里引用；文案由 TabStrip.setup 运行时写） */
   @property({ type: Node })
   public labelNode: Node | null = null;
   /** `label` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
   public get label(): Label | null {
     return this.labelNode?.getComponent(Label) ?? null;
+  }
+  /** 未读红点子件（#1681：`Dot.prefab` 实例根节点，Dot 见 getter） */
+  @property({ type: Node })
+  public dotNode: Node | null = null;
+  /** `dotNode` 的 `Dot`（同 Label：实例内部组件引用不到，只能存节点再现取） */
+  public get dot(): Dot | null {
+    return this.dotNode?.getComponent(Dot) ?? null;
   }
 
   /** 当前选中态（setActive 写，repaint 按 it 画） */
@@ -68,9 +76,22 @@ export default class TabItem extends Component {
     this.repaint();
   }
 
-  /** 写文案（TabStrip.build 调） */
+  /** 写文案（TabStrip.setup 调） */
   public setText(text: string) {
     if (this.label) this.label.string = text;
+  }
+
+  /**
+   * 写右上角未读红点（#1681）
+   *
+   * `null` / 空串 = 没有未读：**连节点一起藏**（`active = false`）而不是留个空点 ——
+   * 空的 `Dot` 仍占一块命中区域，页签的点击判定会被它切开（且上层 Layout 会多算一格）。
+   */
+  public setDot(text: string | null) {
+    const dot = this.dot;
+    if (!dot) return;
+    dot.setText(text);
+    dot.setVisible(!!text);
   }
 
   /** 切选中态（TabStrip.paint 调） */
@@ -118,7 +139,12 @@ export default class TabItem extends Component {
         graphics.fill();
       }
     }
-    if (this.label) this.label.color = this.active ? this.activeText : this.idleText;
+    if (this.label) {
+      this.label.color = this.active ? this.activeText : this.idleText;
+      // 字号也是本组件的 @property（#1681：此前只声明不写回，页签字号实际由 TextLabel 实例
+      // 的 override 决定 —— 换成 TabBar 的共享实例后没有 per-窗 override 了，必须走这里）
+      this.label.fontSize = this.fontSize;
+    }
   }
 }
 

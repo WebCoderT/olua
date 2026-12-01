@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "7aa6e796-6818-49bc-9b8d-49fc768bc171",
+  "uuid": "001283e7-1f8c-4e1b-b14d-154721da5b8b",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "TabStrip"
+    "syncNodeName": "TabBar"
   }
 }

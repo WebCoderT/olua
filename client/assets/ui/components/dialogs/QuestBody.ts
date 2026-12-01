@@ -1,5 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import TabItem from "./TabItem";
+import TabStrip from "./TabStrip";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -35,12 +36,18 @@ export default class QuestBody extends Component {
   /** 仅编辑器可见的外壳 + 三行任务示意；运行时整块隐藏 */
   @property({ type: Node })
   public editorPreview: Node | null = null;
-  /** 「进行中」页签 */
-  @property({ type: TabItem })
-  public tabActive: TabItem | null = null;
-  /** 「可 接」页签 */
-  @property({ type: TabItem })
-  public tabAvailable: TabItem | null = null;
+  /**
+   * 页签条（`TabBar.prefab` 实例，#1681）
+   *
+   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
+   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   */
+  @property({ type: Node })
+  public tabBarNode: Node | null = null;
+  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get tabBar(): TabStrip | null {
+    return this.tabBarNode?.getComponent(TabStrip) ?? null;
+  }
   /** 任务列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;
@@ -57,11 +64,16 @@ export default class QuestBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.editorPreview && this.tabActive && this.tabAvailable && this.scroll && this.content);
+    return !!(this.editorPreview && this.tabBar && this.scroll && this.content);
   }
 
-  /** 按页签取实体按钮（命中不了返回 null，调用方退回旧路径） */
+  /**
+   * 按页签取实体按钮（命中不了返回 null，调用方退回旧路径）
+   *
+   * #1681：页签本体在 `TabBar.prefab` 实例里，这里按**条内顺序**取 —— 顺序 = 调用方
+   * `TabStrip.setup({ keys })` 传进来的 keys 顺序，两处必须一致。
+   */
   public tabOf(tab: QuestTab): TabItem | null {
-    return tab === "active" ? this.tabActive : this.tabAvailable;
+    return this.tabBar?.itemAt(tab === "active" ? 0 : 1) ?? null;
   }
 }

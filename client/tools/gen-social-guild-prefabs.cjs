@@ -25,6 +25,7 @@
  * 用法：node client/tools/gen-social-guild-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
 /** 页签两态配色（`socialDialogLayout.tabs` 的五个字段：金底深字 / 暗底亮字） */
@@ -163,20 +164,16 @@ function buildSocialDialog() {
     b.toneButton("row_apply", node, { x: 210, y: 0, w: SMALL.width, h: SMALL.height, text: "申请", fontSize: SMALL.fontSize, tone: "normal" });
   });
 
-  // ③ 五枚实体页签
-  const tabNames = ["guild", "friends", "enemies", "nearby", "blocks"];
-  const tabTexts = ["帮 会", "好 友", "敌 人", "附 近", "黑名单"];
-  const tabs = tabNames.map((key, index) =>
-    b.tabItem(`social_dialog_tab_${key}`, root, {
-      x: TAB.columns[index],
-      y: TAB.y,
-      w: TAB.size.width,
-      h: TAB.size.height,
-      text: tabTexts[index],
-      fontSize: TAB.fontSize,
-      ...TAB_STYLE,
-    }),
-  );
+  // ③ 页签条（#1681：一条 `TabBar.prefab` 实例装下五颗页签；款式统一取邮件窗基准）
+  const tabBar = addTabBar(b, root, {
+    name: "social_dialog_tabs",
+    x: 0,
+    y: TAB.y,
+    itemWidth: TAB.size.width,
+    itemHeight: TAB.size.height,
+    gap: TAB.columns[1] - TAB.columns[0] - TAB.size.width,
+    fontSize: TAB.fontSize,
+  });
 
   // ④ 五块页容器（只有「帮会」亮着：默认页就是它，其余四块互为模版）
   const pageOf = (key, active) => b.group(`social_page_${key}`, root, { x: 0, y: 0, w: W, h: H, active });
@@ -287,11 +284,7 @@ function buildSocialDialog() {
 
   b.custom(scriptType("ui/components/dialogs/SocialBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    tabGuild: { __id__: tabs[0].item },
-    tabFriends: { __id__: tabs[1].item },
-    tabEnemies: { __id__: tabs[2].item },
-    tabNearby: { __id__: tabs[3].item },
-    tabBlocks: { __id__: tabs[4].item },
+    tabBarNode: { __id__: tabBar },
     pageGuild: { __id__: pageGuild },
     pageFriends: { __id__: pageFriends },
     pageEnemies: { __id__: pageEnemies },

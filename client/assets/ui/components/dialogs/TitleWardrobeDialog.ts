@@ -31,7 +31,7 @@ export default class TitleWardrobeDialog {
       progressOf: (role) => role.title,
       wornOf: (role) => role.titleWorn,
       effectiveOf: (role) => role.titleEffective,
-      // #1417：页签条走 TabStrip.prefab（用户拍板先在称号总览验证效果，元神总览暂走 tab-kit）
+      // #1417：页签条走 TabBar.prefab（用户拍板先在称号总览验证效果，元神总览暂走 tab-kit）
       tabStripPrefab: true,
     };
     this.dialog = new GrowthWardrobeDialog(config);

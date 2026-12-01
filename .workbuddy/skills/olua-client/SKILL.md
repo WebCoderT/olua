@@ -489,6 +489,33 @@ close() {
 - **选中 / 未选中两态的按钮用 `TabItem`**（#1586 举报的类别按钮）：`activeFill / activeText / idleFill /
   idleText / idleBorder / radius / fontSize` 全部序列化，运行时 `setActive(bool)`。它自带 `onTap`
   （同 `ToneButton.onTap`）。守点要断言**两态配色确实不同**（抄成同一份 = 选中态没有视觉反馈）。
+  **一整条页签栏不要手摆一串 `TabItem`** —— 用 `lib/TabBar.prefab`，见下条。
+- **页签条 / 圆点 / 四色按钮：库件三件套（#1681）**
+  - `lib/TabBar.prefab` = 一条页签栏：根 `TabBar`（`TabStrip` 组件）下 **6 枚固定槽位 `Tab0..Tab5`**，
+    每枚都是 `lib/TabItem.prefab` 的嵌套实例（3 条 override：`_name` / `_lpos` / `_contentSize`）。
+    生成器**只用** `client/tools/lib/tab-bar-part.cjs` 的 `addTabBar(b, parent, {name, x, y, itemWidth,
+    itemHeight, gap, fontSize})` —— 四个几何**必须显式传**（别依赖 TabBar 缺省：改一次基准的默认值会
+    静默改掉所有窗的观感）；缺参 / 非数字它直接抛，不用默认值兜。
+  - 运行时**文案一次交全**：`bar.setup({keys, texts, active?, onSelect, namePrefix?, itemWidth?,
+    itemHeight?, gap?, fontSize?})`。写 `item.label.string` 是三层穿透（宿主 → 实例 → 实例内 Label），
+    `localID` 定位不到 → **prefab 里不烘文案**，只烘占位。`paint(key)` 重画选中态，
+    `setDot(key, text|null)` / `clearDots()` 管角标，`itemAt(i)` 按条内顺序取。
+    多余槽位自动 `active = false`（不关会挡住右侧按钮）。
+  - 槽位点击由 `TabStrip.wireSlot()` 每人只登记**一次**转发闭包（`__tabStripWired`），
+    **绝不 `off(TOUCH_END)`** —— 那会把 `SoundManager.bindClick` 的去重集合搞坏，点击音再也绑不回来。
+  - 断言走 `client/tools/lib/tab-bar-assert.cjs` 的 `tabBarErrors(prefab, {name,x,y,itemWidth,itemHeight,
+    gap,fontSize})`：找实例 → 核节点名 → 逐值核 override → 再核「弹窗节点表里已无裸 `TabItem` 组件」。
+    别在每份单测里各写一遍「找 PrefabInfo → 读 override」，写错 `propertyPath` 就是恒真/恒假。
+  - `lib/Dot.prefab` = 提示圆点（16×16，`Dot.ts` 的 `tone: ember|gold|jade|muted` + 可选数字，
+    直径取 `min(width,height)`）。别再往 prefab 里塞裸 `FillCircle` 当红点。
+  - 按钮色板（`configs/layout/sizes.ts` 的 `buttonTone`）：六档**暗底彩字**（`primary/normal/gold/danger/
+    ghost/disabled`）+ 四档**实底语义色** `solidJade`（绿·确认领取）/ `solidEmber`（红·删除危险）/
+    `solidGold`（黄·警示花费）/ `solidStone`（灰·次要取消），实底组 `fillTopRatio` 压到 0.35。
+    同一排按钮并排时靠字色区分远看全一个颜色 → 需要「一眼认出语义」就用实底组。
+    `ToneButton.onTap` 在 `interactable === false` 时**不触发**回调（禁用态别再用空回调糊）。
+  - 守点 `tools/audit-ui-library.cjs`：`dialogs/` 下不许裸 `TabItem`；每枚 lib prefab 必须被 ≥1 处
+    prefab / 场景引用（死件等于「以为在用、其实别处画了第二份」）；`tone` 必须在 `buttonTone` 白名单
+    （写错一个字母运行时只回落默认色，界面上少一个绿按钮，没人会发现）。
 - **UI 文字只有一个来源：`ui/prefabs/lib/TextLabel.prefab` 的嵌套实例**（#1676）。本体把 `_font`
   烘成 `resources/font/global.ttf`（换字体只覆盖那一个 ttf），文案 / 字号 / 行高 / 颜色 / 对齐 /
   尺寸 / 位置全走 `propertyOverrides`。**不许再有裸 `cc.Label` 节点**：有生成器的用

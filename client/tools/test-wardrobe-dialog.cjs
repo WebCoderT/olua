@@ -165,32 +165,38 @@ try {
   check("wear 拒发未获得档（链外/未解锁不发请求）", /!this\.isOwned\(role, item\)/.test(engine) && /label_wardrobe_source_locked/.test(engine));
   check("双按钮随已获得切可用态", /setInteractable\(selectedOwned\)/.test(engine) && /selectedOwned = this\.selected === 0 \|\|/.test(engine));
 
-  // ── E. TabStrip 页签条 prefab（#1417）+ 组件库基础件（#1422） ────
-  const tabPrefab = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab"));
-  const tabPrefabMeta = JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab.meta"));
+  // ── E. TabBar 页签条 prefab（#1417 起、#1681 改成「槽位来自 prefab」）+ 组件库基础件（#1422） ────
+  const tabPrefab = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
+  const tabPrefabMeta = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab.meta"));
   const tabComponentMeta = JSON.parse(read("assets/ui/components/dialogs/TabStrip.ts.meta"));
   const tabComponent = read("assets/ui/components/dialogs/TabStrip.ts");
   const tabObjs = Array.isArray(tabPrefab) ? tabPrefab : tabPrefab.__objects__;
   const tabByName = (name) => tabObjs.find((o) => o.__type__ === "cc.Node" && o._name === name);
   const tabTypeSet = new Set(tabObjs.map((o) => o.__type__));
   const tabCompType = compressUuid(tabComponentMeta.uuid);
-  check("TabStrip prefab 根节点在位", tabByName("TabStrip") !== undefined);
-  check("TabStrip 骨架根只挂 UITransform + 页签组件", tabObjs.filter((o) => o.__type__ === "cc.Node").length === 1 && tabTypeSet.has(tabCompType) && tabTypeSet.has("cc.UITransform"));
-  check("页签项不进 TabStrip.prefab（项归 TabItem.prefab）", !tabObjs.some((o) => o.__type__ === "cc.Graphics" || o.__type__ === "cc.Label" || o.__type__ === "cc.Button"));
+  check("TabBar prefab 根节点在位", tabByName("TabBar") !== undefined);
+  // #1681：页签条不再只有一根空骨架 —— 6 颗页签是 TabItem.prefab 的嵌套实例，编辑器里看得见
+  const tabInstances = tabObjs.filter((o) => o.__type__ === "cc.PrefabInstance");
+  check("TabBar 烘了 6 颗页签（TabItem 嵌套实例）", tabInstances.length === 6);
+  check("TabBar 槽位名 Tab0~Tab5", [0, 1, 2, 3, 4, 5].every((i) => tabByName(`Tab${i}`) !== undefined));
+  check("TabBar 根 PrefabInfo 登记了全部嵌套实例（否则编辑器按空节点处理）", tabObjs.some((o) => o.__type__ === "cc.PrefabInfo" && (o.nestedPrefabInstanceRoots ?? []).length === 6));
   // 引用完整性（与 WardrobeFrame 段同判据）
   let tabDangling = 0;
   for (const o of tabObjs) {
     for (const key of ["_prefab", "__prefab", "node", "_parent", "_target"]) if (o[key] && !(Number.isInteger(o[key].__id__) && o[key].__id__ >= 0 && o[key].__id__ < tabObjs.length)) tabDangling += 1;
     for (const key of ["_children", "_components"]) if (Array.isArray(o[key])) tabDangling += o[key].filter((r) => !(Number.isInteger(r.__id__) && r.__id__ >= 0 && r.__id__ < tabObjs.length)).length;
   }
-  check("TabStrip prefab 无 dangling __id__ 引用", tabDangling === 0, `${tabDangling} 处`);
+  check("TabBar prefab 无 dangling __id__ 引用", tabDangling === 0, `${tabDangling} 处`);
   const tabCompObj = tabObjs.find((o) => o.__type__ === tabCompType);
-  check("TabStrip 组件反指根节点", tabCompObj && tabObjs[tabCompObj.node.__id__]?._name === "TabStrip");
-  // #1422：TabStrip 引用 TabItem.prefab（uuid 与 meta 一致），样式字段下沉 TabItem
+  check("TabStrip 组件反指根节点", tabCompObj && tabObjs[tabCompObj.node.__id__]?._name === "TabBar");
+  // #1422：TabStrip 引用 TabItem.prefab（uuid 与 meta 一致），单颗样式下沉 TabItem
   const tabItemMeta = JSON.parse(read("assets/ui/prefabs/lib/TabItem.prefab.meta"));
   check("TabStrip 组件带 tabItemPrefab 引用且 uuid == TabItem meta", tabCompObj?.tabItemPrefab?.__uuid__ === tabItemMeta.uuid);
-  check("TabStrip 组件只剩条级几何（配色已下沉）", /public gap/.test(tabComponent) && /public tabItemPrefab/.test(tabComponent) && !/activeFill|idleBorder|fontSize/.test(tabComponent));
-  check("TabStrip build 缺引用时抛错暴露", /TabStrip\.prefab 未引用 TabItem\.prefab/.test(tabComponent));
+  check("TabStrip 组件 slots 指向 6 个 Tab0~Tab5 占位节点", Array.isArray(tabCompObj?.slots) && tabCompObj.slots.length === 6 && tabCompObj.slots.every((r) => /^Tab\d$/.test(tabObjs[r.__id__]?._name ?? "")));
+  check("TabStrip 组件只剩条级几何（配色已下沉 TabItem）", /public gap/.test(tabComponent) && /public itemWidth/.test(tabComponent) && /public itemHeight/.test(tabComponent) && !/activeFill|idleBorder|activeText/.test(tabComponent));
+  check("TabStrip 缺槽位模板时抛错暴露", /未引用 TabItem\.prefab/.test(tabComponent));
+  // #1681：槽位点击只登记一次（点击音挂在同一个 TOUCH_END 上，off 掉就再也绑不回来）
+  check("槽位点击登记有幂等守卫（不许 off TOUCH_END）", /__tabStripWired/.test(tabComponent) && !/node\.off\(Node\.EventType\.TOUCH_END/.test(tabComponent));
   // #1417 接线：Game 注入 + 场景绑定 + 引擎分支 + 初始首绘
   check("Game 有 tabStripPrefab @property 并注入", /tabStripPrefab: Prefab \| null = null;/.test(game) && /TabStrip\.setPrefab\(this\.tabStripPrefab\)/.test(game));
   check("场景绑定 TabStrip prefab uuid == meta", new RegExp(`"tabStripPrefab": \\{\\s*"__uuid__": "${tabPrefabMeta.uuid}"`).test(sceneText));
@@ -238,7 +244,7 @@ try {
     // 嵌套实例（含 #1676 的文字实例）的 PrefabInfo.root 指向占位节点，不是本 prefab 的根
     return rootIdx > 0 && objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === rootIdx && objs.every((o) => o.__type__ !== "cc.PrefabInfo" || o.instance || o.root.__id__ === rootIdx);
   };
-  check("五个手写 prefab 的 data/root 指根节点（#1426：错指组件会让 instantiate 返回非节点）", [JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab")), JSON.parse(read("assets/ui/prefabs/dialogs/TabStrip.prefab")), tabItemPrefab, tonePrefab, glassPrefab].every(dataOk));
+  check("六份库 / 外壳 prefab 的 data/root 指根节点（#1426：错指组件会让 instantiate 返回非节点）", [JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeFrame.prefab")), JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab")), tabItemPrefab, tonePrefab, glassPrefab].every(dataOk));
   // TabItem：单颗页签样式全在 @property（token 缺省），executeInEditMode 预览，setText/setActive 运行时接口
   const tabItemType = compressUuid(tabItemMeta2.uuid);
   check("TabItem 组件挂在 TabItem.prefab 根节点", tabItemPrefab.some((o) => o.__type__ === tabItemType && tabItemPrefab[o.node.__id__]?._name === "TabItem"));

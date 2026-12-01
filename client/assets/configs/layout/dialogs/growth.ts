@@ -540,9 +540,8 @@ export const titleWardrobeDialogPrefab = {
     editorPreview: "editor_preview",
     /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
     center: "wardrobe_center",
-    /** 左列表之上的两颗页签（实体 TabItem） */
-    tabAll: "title_wardrobe_list_tab_all",
-    tabOwned: "title_wardrobe_list_tab_owned",
+    /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
+    tabBar: "title_wardrobe_list_tabs",
     /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     list: "title_wardrobe_list",
     content: "title_wardrobe_list_content",
@@ -573,8 +572,8 @@ export const soulWardrobeDialogPrefab = {
   nodes: {
     editorPreview: "editor_preview",
     center: "wardrobe_center",
-    tabAll: "soul_wardrobe_list_tab_all",
-    tabOwned: "soul_wardrobe_list_tab_owned",
+    /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
+    tabBar: "soul_wardrobe_list_tabs",
     list: "soul_wardrobe_list",
     content: "soul_wardrobe_list_content",
     stageSlot: "wardrobe_animation_slot",
