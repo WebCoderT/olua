@@ -6,7 +6,6 @@
  * 颜色 / 字号（`audit-config-leak` 会拦），调版面只改这个文件。
  */
 import { Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 /** 成就弹窗布局（16-achievement 稿，面板 580×440） */
@@ -83,7 +82,7 @@ export const achievementDialogLayout = {
     actionFontSize: T.fontSize.f11,
   },
   /** 页脚（稿 16-achievement 的 .panel-foot） */
-  foot: dialogFootLayout(new Size(580, 440), 240),
+  footTextWidth: 240,
   footTexts: { left: "达成即自动记录，奖励要点一下才进包", right: "隐藏成就达成后才揭晓条件" },
 };
 

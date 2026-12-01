@@ -141,7 +141,7 @@ class PrefabBuilder {
 }
 
 // ── MapPreviewDialog：本体（预览图 + 三层 + 提示行） ──
-// 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：它们分别由 DialogFrame / DialogFoot prefab 承载。
+// 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：外壳由 DialogFrame prefab 承载（页脚是它的 Foot 子树，#1669）。
 {
   const MAX_W = 680;
   const MAX_H = 420;

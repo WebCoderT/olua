@@ -41,7 +41,12 @@ export default class WarehouseDialog extends BaseDialog {
 
   /** 打开/关闭弹窗（再点 NPC = 关） */
   open() {
-    if (this.openFrame(warehouseDialogLayout, (dialog) => this.build(dialog))) {
+    // 页脚随外壳一起建（#1669）：文案在 configs/texts，宽度在 layout.footTextWidth
+    const config = {
+      ...warehouseDialogLayout,
+      footTexts: { left: getText("warehouse_foot_left"), right: getText("warehouse_foot_right") },
+    };
+    if (this.openFrame(config, (dialog) => this.build(dialog))) {
       // 注册要在真打开之后：关闭态的实例不该占着 RoleUIManager 的刷新口
       RoleUIManager.registerWarehouseDialog(this);
     }
@@ -55,7 +60,6 @@ export default class WarehouseDialog extends BaseDialog {
       host = view.content;
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap），不需要再挂 blockClickThrough
       view.tidyButton?.onTap(() => this.tidy(), this);
-      view.setFootTexts(getText("warehouse_foot_left"), getText("warehouse_foot_right"));
       this.countLabel = view.countLabel;
     } else {
       host = this.buildLegacy(dialog);
@@ -140,10 +144,10 @@ export default class WarehouseDialog extends BaseDialog {
   }
 
   /**
-   * 计数行与页脚（代码手拼路径；与背包弹窗同款几何，文案换成仓库口径）
+   * 计数行（代码手拼路径；与背包弹窗同款几何）
    *
-   * 计数行：左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示；
-   * BaseDialog 的 foot 块要求 footTexts，本弹窗故意不给 —— 与背包一致在这里手工建，文案走 warehouse_*。
+   * 计数行：左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示。
+   * 页脚不在这里（#1669 起它随外壳走 `footTexts`，见本类顶部的 `openFrame` 配置）。
    */
   private buildCountAndFoot(dialog: Node) {
     const line = warehouseDialogLayout.countLine;
@@ -167,15 +171,6 @@ export default class WarehouseDialog extends BaseDialog {
         new Vec2(line.rightX, line.y),
         new Size(line.width, line.height),
         Label.HorizontalAlign.RIGHT,
-      ),
-    );
-    dialog.addChild(
-      GameUiHelper.createDialogFoot(
-        "warehouse_foot",
-        warehouseDialogLayout.size.width,
-        warehouseDialogLayout.foot,
-        getText("warehouse_foot_left"),
-        getText("warehouse_foot_right"),
       ),
     );
   }

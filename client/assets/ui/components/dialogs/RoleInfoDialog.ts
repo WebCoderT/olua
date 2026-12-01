@@ -22,7 +22,7 @@ import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
  * 角色信息弹窗
  * 内容层优先来自 `ui/prefabs/dialogs/RoleInfoDialog.prefab`（#1512 后续）：13 个装备槽、
  * 8 行基础属性、属性/社交/时装三个入口按钮都是 prefab 实体节点，代码只填数据；
- * 弹窗外壳与页脚仍复用 DialogFrame / DialogFoot（与 MapPreviewDialog 同口径，不复制第二份壳）。
+ * 弹窗外壳（含页脚）仍复用 DialogFrame.prefab（与 MapPreviewDialog 同口径，不复制第二份壳）。
  * prefab 未注入或引用不全时退回旧的「代码手拼」路径，保证弹窗始终能打开。
  * 槽位右键 = 脱下装备；槽位角标左键 = 一键换上背包里更好的装备（判定与提示走数据层）
  * 换装后由数据层经 RoleUIManager 调用 updateDialog 刷新对应区块；背包变动经 refreshBag 调用 refreshHints
@@ -48,8 +48,8 @@ export default class RoleInfoDialog extends BaseDialog {
         title: roleInfoDialogLayout.title,
         eyebrow: roleInfoDialogLayout.eyebrow,
         size: roleInfoDialogLayout.size,
-        foot: roleInfoDialogLayout.foot,
         footTexts: { left: getText("role_info_foot_left"), right: getText("role_info_foot_right") },
+        footTextWidth: roleInfoDialogLayout.footTextWidth,
       },
       (dialog) => {
         const role = StorageManager.findOnlineRole();

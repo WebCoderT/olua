@@ -4,7 +4,6 @@
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
 import { Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 export const bagDialogLayout = {
@@ -36,9 +35,9 @@ export const bagDialogLayout = {
   },
   /**
    * 页脚（稿 05-bag 的 `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
-   * 几何由面板尺寸算（见 dialogFootLayout）：540 高 → 线 -246、字 -262
+   * 几何由外壳 `DialogFrame` 按面板尺寸算（540 高 → 线 -246、字 -262）
    */
-  foot: dialogFootLayout(new Size(600, 540), 250),
+  footTextWidth: 250,
   /**
    * 底部四个操作按钮（#1278：三键改四键 —— 「一键回收」移入自动回收弹窗，
    * 原位改「自动回收」开关弹窗，新增「自动使用」开关弹窗；子件坐标以弹窗中心为原点）
@@ -85,7 +84,7 @@ export const warehouseDialogLayout = {
   size: new Size(600, 540),
   /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
   countLine: bagDialogLayout.countLine,
-  foot: dialogFootLayout(new Size(600, 540), 250),
+  footTextWidth: 250,
   buttonSize: bagDialogLayout.buttonSize,
   /** 底部唯一按钮：一键整理（居中摆放，y 与背包按钮条同高） */
   tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -215) },
@@ -186,7 +185,7 @@ export const autoUseDialogLayout = {
  *
  * 结构在 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody` 的 @property 承载引用），
  * 这里登记**固定节点名**；格子网格是数据驱动的（7 行 × 11 列来自 bagGridLayout），不在契约里。
- * 页脚在本窗是**实体**（`bag_foot` + `DialogFoot` 组件：Rule / Left / Right），不走 openFrame 的 foot。
+ * 页脚由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：壳里的 `bag_foot` 实体已删）。
  */
 export const bagDialogPrefab = {
   name: "BagDialog",
@@ -201,11 +200,6 @@ export const bagDialogPrefab = {
     discardButton: "bag_discard_button",
     countLabel: "bag_count_label",
     countHint: "bag_count_hint",
-    /** 页脚（实体）：分隔线与两端小字 */
-    foot: "bag_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 
@@ -255,7 +249,7 @@ export const autoUseDialogPrefab = {
 /**
  * 仓库弹窗**本体** prefab 的节点契约
  *
- * 页脚在本窗是**实体**（`warehouse_foot` + `DialogFoot` 组件：Rule / Left / Right），
+ * 页脚由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：壳里的 `warehouse_foot` 实体已删），
  * 不走 `openFrame` 的 foot（本窗的页脚一直由代码手工建）。
  */
 export const warehouseDialogPrefab = {
@@ -269,11 +263,6 @@ export const warehouseDialogPrefab = {
     tidyButton: "warehouse_dialog_tidy_button",
     countLabel: "warehouse_count_label",
     countHint: "warehouse_count_hint",
-    /** 页脚（实体）：分隔线与两端小字 */
-    foot: "warehouse_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 
@@ -362,7 +351,6 @@ export const mallDialogLayout = {
     lastButton: { name: "mall_last_page_button", position: new Vec2(162, -138) },
   },
   /** 面板页脚（稿 .panel-foot）：顶部 1px 分隔线 + 两端各一行小字 */
-  foot: dialogFootLayout(new Size(850, 540)),
 };
 
 /**

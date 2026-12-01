@@ -10,9 +10,9 @@ const { ccclass, property } = _decorator;
  * 邮件窗**本体**组件（#1627 批 4d）
  *
  * 本体是 `ui/prefabs/dialogs/MailDialog.prefab`，由 Game 场景的 `Game.mailDialogPrefab`
- * 静态注入。外壳（底板 / 标题 / × / 页脚）仍由 `GameUiHelper.createDialog` +
- * `createDialogFoot` 运行时建 —— 本窗**有页脚**（`mailDialogLayout.foot`，
- * 左「点行即标已读…」右「一键领取只作用于当前频道」）。
+ * 静态注入。外壳（底板 / 标题 / × / 页脚）由 `GameUiHelper.createDialog` 实例化
+ * `DialogFrame.prefab` —— 本窗**有页脚**（`mailDialogLayout.footTexts`，左「点行即标已读…」
+ * 右「一键领取只作用于当前频道」），页脚就在外壳里（#1669）。
  *
  * 承载壳内的固定件：顶部小结、一键领取、公告入口、五枚频道页签（各自的未读角标）、
  * 邮件列表视口。**邮件行是数据驱动的**（`MailStore.visible()` + 频道筛选），

@@ -1,6 +1,5 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
-import DialogFoot from "./DialogFoot";
 import UiHelper from "../../helpers/UiHelper";
 
 const { ccclass, property } = _decorator;
@@ -13,7 +12,7 @@ const { ccclass, property } = _decorator;
  * - 底部四键（整理 / 自动回收 / 自动使用 / 丢弃，各带档位）；
  * - 背包网格的挂载槽位（`bag_grid_slot`：`BagGridView` 运行时建好挂这里，**槽位自身在 (0,0)**）；
  * - 计数行两端（已用 / 总数 格 + 操作提示）；
- * - 页脚（`bag_foot`：本窗页脚一直是手工建的，prefab 直接带实体，不走 openFrame 的 foot）。
+* - 页脚：由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：实体页脚节点与独立页脚组件都已删除）
  *
  * 格子网格仍是**数据驱动**的（7 行 × 11 列来自 `bagGridLayout`，物品来自 `role.bag`），
  * 由 `BagGridView` 运行时生成。`editor_preview` 里画了一张 7×11 的格子示意图，运行时整块隐藏。
@@ -56,17 +55,13 @@ export default class BagBody extends Component {
   /** 计数行右端（操作提示） */
   @property({ type: Label })
   public countHint: Label | null = null;
-  /** 页脚（线 + 两端小字；几何已烘在 prefab 里） */
-  @property({ type: DialogFoot })
-  public foot: DialogFoot | null = null;
-
   protected onLoad() {
     if (this.editorPreview) this.editorPreview.active = false;
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
-  /** @property 引用是否齐全（foot 缺失不算致命：页脚少两块小字不影响存取） */
+  /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
   public isComplete(): boolean {
     return !!(
       this.gridSlot &&
@@ -84,8 +79,4 @@ export default class BagBody extends Component {
     if (this.countLabel) this.countLabel.string = text;
   }
 
-  /** 写页脚两端文案 */
-  public setFootTexts(left: string, right: string): void {
-    this.foot?.setTexts(left, right);
-  }
 }

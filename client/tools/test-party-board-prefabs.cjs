@@ -8,7 +8,7 @@
  *    Body 的 @property 全部指向契约里那几个节点
  * B. 接线：Game 两字段 + start 注入 + import、Game.scene 两个 uuid == prefab meta、
  *    两窗都走 prefab 且缺件 console.warn 降级、列表只重建 content、底部三键只切显隐
- * C. 反证：两窗都没有 DialogFoot（页脚归属）/ 两窗列表几何互串 / 页签左右顺序 /
+ * C. 反证：两窗都没有页脚（页脚归属）/ 两窗列表几何互串 / 页签左右顺序 /
  *    底部三键位置不得重合 / 右栏外框不得出现在队伍窗 / 契约键与脚本 uuid 写错拿不到东西
  *
  * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
@@ -174,7 +174,6 @@ try {
     glassPanel: compressUuid(JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta")).uuid),
     fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
     vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
-    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
   };
 
   //#endregion
@@ -237,7 +236,7 @@ try {
       const rowErrs = contentInstanceErrors(objs, rowSpec);
       check("预览行是 ListRow.prefab 实例且文案 / 几何走属性传递", rowErrs.length === 0, rowErrs.join("；"));
     }
-    check("没有 DialogFoot 页脚（两窗 layout 都不带 foot）", !byName(`${contract.name}_foot`) && !objs.some((o) => o.__type__ === TYPES.dialogFoot));
+    check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
 
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
       check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");

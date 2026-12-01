@@ -49,6 +49,28 @@ export default class DialogFrame extends Component {
   @property({ type: Node })
   public titleRule: Node | null = null;
 
+  /**
+   * 页脚整块（#1669 并入外壳：分隔线 + 两端小字）
+   *
+   * 缺省 `inactive` —— 只有 `setFootTexts` 写过文案才亮；没有页脚的窗（社交 / 公告板）
+   * 不调用即整块不出现。结构与字号/颜色在 prefab，摆位由 `relayout` 按当前尺寸算。
+   */
+  @property({ type: Node })
+  public foot: Node | null = null;
+  /** 页脚分隔线（FillRect，通栏 1px） */
+  @property({ type: Node })
+  public footRule: Node | null = null;
+  /** 页脚左端小字 */
+  @property({ type: Label })
+  public footLeftLabel: Label | null = null;
+  /** 页脚右端小字 */
+  @property({ type: Label })
+  public footRightLabel: Label | null = null;
+
+  /** 单侧页脚文字块宽（每窗可覆盖：长句给宽、窄窗给窄） */
+  @property
+  public footTextWidth: number = dialogFrame.foot.textWidth;
+
   //#region 头部三段几何（prefab 为准；缺省值 = configs/dialogFrame，改造期旧读数零行为变化）
 
   /** 眉题左缘距弹窗左边 */
@@ -154,6 +176,22 @@ export default class DialogFrame extends Component {
   }
 
   /**
+   * 写页脚（两句操作提示；写过才显示整块）
+   *
+   * @param left 左端提示（「右键穿戴 · 左键使用/喝药」这类操作说明）
+   * @param right 右端说明
+   * @param textWidth 单侧文字块宽；不传沿用 `footTextWidth`（prefab 缺省 300）
+   */
+  public setFootTexts(left: string, right: string, textWidth?: number) {
+    if (!this.foot) return;
+    if (textWidth !== undefined) this.footTextWidth = textWidth;
+    if (this.footLeftLabel) this.footLeftLabel.string = left;
+    if (this.footRightLabel) this.footRightLabel.string = right;
+    this.foot.active = true;
+    this.relayout();
+  }
+
+  /**
    * 按当前尺寸重排头部五件（拖拽柄 / 眉题 / 关闭键 / 标题 / 金线）
    *
    * 几何规则与原 createDialog 一致：各段内缩从顶边/左右边缘起算，
@@ -191,6 +229,24 @@ export default class DialogFrame extends Component {
     if (this.titleRule) {
       this.titleRule.setPosition(0, titleY - this.titleHeight / 2 - this.ruleGap, 0);
       this.titleRule.getComponent(UITransform)?.setContentSize(this.ruleWidth, this.ruleHeight);
+    }
+    // 页脚：贴底（线在上、两端小字在下），两端各留 padDialog，文字块宽随窗可覆盖
+    if (this.foot) {
+      const { insetBottom, textInsetBottom, height, insetX } = dialogFrame.foot;
+      const textWidth = this.footTextWidth;
+      this.foot.getComponent(UITransform)?.setContentSize(textWidth, height);
+      if (this.footRule) {
+        this.footRule.setPosition(0, -halfH + insetBottom, 0);
+        this.footRule.getComponent(UITransform)?.setContentSize(width, 1);
+      }
+      if (this.footLeftLabel) {
+        this.footLeftLabel.node.setPosition(-halfW + insetX + textWidth / 2, -halfH + textInsetBottom, 0);
+        this.footLeftLabel.node.getComponent(UITransform)?.setContentSize(textWidth, height);
+      }
+      if (this.footRightLabel) {
+        this.footRightLabel.node.setPosition(halfW - insetX - textWidth / 2, -halfH + textInsetBottom, 0);
+        this.footRightLabel.node.getComponent(UITransform)?.setContentSize(textWidth, height);
+      }
     }
   }
 }

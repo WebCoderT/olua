@@ -4,7 +4,6 @@
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
 import { Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
@@ -145,7 +144,7 @@ export const warSoulDialogLayout = {
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
   /** 按钮下提示行文案（稿 .showline） */
   showline: { ...growthShowline, text: "勾选「外显」后，当前战魂挂在主角右上角" },
-  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTextWidth: 300,
   footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
 };
 
@@ -185,7 +184,7 @@ export const titleUpgradeDialogLayout = {
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
   /** 按钮下提示行文案 */
   showline: { ...growthShowline, text: "称号解锁后常显头顶，全服可见" },
-  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTextWidth: 300,
   footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
 };
 
@@ -241,7 +240,7 @@ export const rankUpgradeDialogLayout = {
   upgradeButton: { ...growthUpgradeButton, text: "晋 升", maxedText: "已满衔", lockedText: "不可进阶", tone: "gold" },
   /** 按钮下提示行（文案含当前预览的军衔名，见 texts 的 hint_rank_show） */
   showline: { ...growthShowline, text: "" },
-  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTextWidth: 300,
   footTexts: { left: "左栏列出全部阶位 · 点一档看差异", right: "晋升消耗绑定元宝，由服务端结算" },
 };
 
@@ -367,7 +366,7 @@ export const titleWardrobeLayout = {
   attribute: wardrobeAttribute,
   actions: wardrobeActions,
   showline: { ...growthShowline, text: "佩戴只管外显，属性按生效档计算" },
-  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTextWidth: 300,
   footTexts: {
     left: "升级仍走称号升级弹窗（角色信息 → 称号），佩戴切换不影响升级链进度",
     right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同称号",
@@ -399,7 +398,7 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   attribute: wardrobeAttribute,
   actions: { ...wardrobeActions, wear: { ...wardrobeActions.wear, hideText: "隐藏灵体" } },
   showline: { ...growthShowline, text: "佩戴只管头顶灵体，属性按生效档计算" },
-  foot: dialogFootLayout(new Size(880, 540), 300),
+  footTextWidth: 300,
   footTexts: {
     left: "升级仍走战魂升级弹窗（角色信息 → 战魂），佩戴切换不影响筑基进度",
     right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同灵体",
@@ -454,11 +453,6 @@ export const warSoulDialogPrefab = {
     showlineText: "soul_showline_text",
     /** 升级 / 晋升按钮 */
     upgradeButton: "soul_upgrade_button",
-    /** 页脚（实体）：分隔线与两端小字 */
-    foot: "war_soul_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 
@@ -497,11 +491,6 @@ export const titleUpgradeDialogPrefab = {
     showlineText: "title_showline_text",
     /** 升级 / 晋升按钮 */
     upgradeButton: "title_upgrade_button",
-    /** 页脚（实体）：分隔线与两端小字 */
-    foot: "title_upgrade_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 
@@ -543,11 +532,6 @@ export const rankUpgradeDialogPrefab = {
     showlineText: "rank_showline_text",
     /** 升级 / 晋升按钮 */
     upgradeButton: "rank_upgrade_button",
-    /** 页脚（实体）：分隔线与两端小字 */
-    foot: "rank_upgrade_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 
@@ -591,11 +575,6 @@ export const titleWardrobeDialogPrefab = {
     showline: "wardrobe_showline",
     showlineCheck: "wardrobe_showline_check",
     showlineText: "wardrobe_showline_text",
-    /** 页脚（实体）：分隔线与两端小字 */
-    foot: "wardrobe_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 
@@ -623,10 +602,6 @@ export const soulWardrobeDialogPrefab = {
     showline: "wardrobe_showline",
     showlineCheck: "wardrobe_showline_check",
     showlineText: "wardrobe_showline_text",
-    foot: "wardrobe_foot",
-    footRule: "Rule",
-    footLeft: "Left",
-    footRight: "Right",
   },
 };
 

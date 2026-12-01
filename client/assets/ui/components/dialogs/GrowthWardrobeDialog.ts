@@ -152,7 +152,10 @@ export class GrowthWardrobeDialog {
     this.attributeSlot = null;
     this.wearButton = null;
     this.effectiveButton = null;
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
+      ...layout.footTexts,
+      textWidth: layout.footTextWidth,
+    });
     // 页签文案（全部 = 展示清单长度；已获得 = 清单里已获得的档数）—— 两条路径都要，先算
     const catalog = this.config.catalog ?? this.config.chain;
     const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;
@@ -212,9 +215,8 @@ export class GrowthWardrobeDialog {
     // 双按钮：ToneButton.onTap 自带鼠标通道拦穿透
     view.wearButton?.onTap(() => void this.wear("worn"), this);
     view.effectiveButton?.onTap(() => void this.wear("effective"), this);
-    // 提示行与页脚文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
+    // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）；页脚随外壳建（#1669）
     view.setShowline(this.config.layout.showline.text);
-    view.setFootTexts(this.config.layout.footTexts.left, this.config.layout.footTexts.right);
   }
 
   /**
@@ -224,10 +226,6 @@ export class GrowthWardrobeDialog {
    */
   private buildLegacy(dialog: Node, tabTexts: readonly string[]) {
     const layout = this.config.layout;
-    // 页脚（稿 25/26 的 .panel-foot：升级入口提示 + 双槽位语义）
-    dialog.addChild(
-      GameUiHelper.createDialogFoot("wardrobe_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
-    );
     // 中栏容器（稿 .wcenter：#1422 起玻璃底板来自 GlassPanel.prefab，配色归 prefab 的 @property）
     dialog.addChild(this.makeGlassPanel("wardrobe_center", layout.center));
     // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabStrip.prefab 骨架

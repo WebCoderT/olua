@@ -51,8 +51,8 @@ function buildBag() {
     height: H,
     title: "背包",
     eyebrow: "快捷键 · B",
-    // 本窗页脚是**根下的实体** `bag_foot`（`BagBody.foot` 是 @property 组件引用，运行时
-    // `setFootTexts` 写文案）—— 预览里不再挂第二枚，否则编辑器里会看到两层页脚。
+    // 页脚随外壳（#1669）：文案与单侧宽度走 override，不再有实体 bag_foot 节点
+    foot: { left: "右键穿戴 · 左键使用/喝药 · 拖拽换位", right: "回收可得绑定元宝", textWidth: FOOT.width },
   });
 
   // 网格示意：7 行 × 11 列（与真实网格同尺寸，空格只有 1px 弱金线）
@@ -136,35 +136,6 @@ function buildBag() {
     color: T.text[4],
     hAlign: 2,
   });
-  // ④ 页脚（实体：线 + 两端小字，几何烘进 prefab）
-  const foot = b.group("bag_foot", root, { x: 0, y: 0, w: FOOT.width, h: FOOT.height });
-  const rule = b.fillRect("Rule", foot, { x: 0, y: FOOT.lineY, w: FOOT.width, h: 1, fill: T.line[1] });
-  const footLeft = b.label("Left", foot, {
-    x: FOOT.leftX,
-    y: FOOT.textY,
-    w: FOOT.width,
-    h: FOOT.height,
-    text: "右键穿戴 · 左键使用/喝药 · 拖拽换位",
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 0,
-  });
-  const footRight = b.label("Right", foot, {
-    x: FOOT.rightX,
-    y: FOOT.textY,
-    w: FOOT.width,
-    h: FOOT.height,
-    text: "回收可得绑定元宝",
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 2,
-  });
-  const footComp = b.custom(scriptType("ui/components/dialogs/DialogFoot.ts.meta"), foot, {
-    rule: { __id__: rule },
-    leftLabel: { __id__: b.compIdOf(footLeft, "cc.Label") },
-    rightLabel: { __id__: b.compIdOf(footRight, "cc.Label") },
-  });
-
   b.custom(scriptType("ui/components/dialogs/BagBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
     gridSlot: { __id__: gridSlot },
@@ -174,7 +145,6 @@ function buildBag() {
     discardButton: { __id__: discard.tone },
     countLabel: { __id__: b.compIdOf(count, "cc.Label") },
     countHint: { __id__: b.compIdOf(countHint, "cc.Label") },
-    foot: { __id__: footComp },
   });
   return b;
 }

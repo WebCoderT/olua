@@ -19,7 +19,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { FOOT_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { FRAME_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -162,7 +162,7 @@ try {
   const titleInfo = infoOf(wardrobeInfo, "wardrobeInfo");
   const soulInfo = infoOf(soulLayout, "soulWardrobe");
 
-  /** 页脚 textWidth（两窗都是 dialogFootLayout(880×540, 300)） */
+  /** 页脚 textWidth（两窗都是 300，走外壳实例的 footTextWidth override） */
   const FOOT_TEXT_WIDTH = 300;
 
   // 属性窗
@@ -232,11 +232,11 @@ try {
     vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
     toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
     tabItem: compressUuid(JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta")).uuid),
-    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
+    dialogFrame: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFrame.ts.meta")).uuid),
   };
 
   /** 四份 prefab 的公共结构守点 */
-  // foot：本窗预览里该不该有 DialogFoot 实例（有 foot 的窗传 true）
+  // foot：本窗预览里该不该打开外壳的 Foot（有 footTexts 的窗传 true）
   const checkStructure = (name, contract, foot = false) => {
     console.log(`\n— A. ${contract.name} 结构 —`);
     const p = loadPrefab(contract.name);
@@ -351,12 +351,12 @@ try {
   const BODY_REFS = [
     "editorPreview", "center", "tabAll", "tabOwned", "scroll", "content",
     "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
-    "showlineText", "wearButton", "effectiveButton", "foot",
+    "showlineText", "wearButton", "effectiveButton",
   ];
 
   for (const kind of WARDROBE_KINDS) {
     // 三窗页脚都是根下实体 `wardrobe_foot`（Body 的 @property 组件引用），预览里不挂实例
-    const p = checkStructure(kind.key, kind.contract, false);
+    const p = checkStructure(kind.key, kind.contract, true); // 总览双窗都有页脚（#1669 在外壳里）
     const { objs, byName, childrenOf, compOf, sizeOf, meta } = p;
     const g = kind.contract.nodes;
 
@@ -443,21 +443,14 @@ try {
       `${sizeOf(showlineText)?.width}`,
     );
 
-    // ⑦ 页脚：实体 DialogFoot（总览双窗的页脚一直是手工建的，不走 openFrame）
-    const footNode = byName(g.foot);
-    const footComp = compOf(footNode, TYPES.dialogFoot);
-    check("页脚挂 DialogFoot 组件", !!footComp);
-    check("页脚分隔线是 FillRect", !!compOf(byName(g.footRule), TYPES.fillRect));
-    check("页脚分隔线 y = -H/2 + 24", byName(g.footRule)?._lpos.y === -540 / 2 + 24, `${byName(g.footRule)?._lpos.y}`);
-    check("页脚分隔线宽 = dialogFootLayout 的 textWidth", sizeOf(byName(g.footRule))?.width === FOOT_TEXT_WIDTH, `${sizeOf(byName(g.footRule))?.width}`);
-    check("页脚左字 x = -W/2 + 20 + 150", byName(g.footLeft)?._lpos.x === -880 / 2 + 20 + FOOT_TEXT_WIDTH / 2, `${byName(g.footLeft)?._lpos.x}`);
-    check("页脚右字 x = W/2 - 20 - 150", byName(g.footRight)?._lpos.x === 880 / 2 - 20 - FOOT_TEXT_WIDTH / 2, `${byName(g.footRight)?._lpos.x}`);
-    check("页脚字 y = -H/2 + 8", byName(g.footLeft)?._lpos.y === -540 / 2 + 8, `${byName(g.footLeft)?._lpos.y}`);
-    if (footComp) {
-      check("DialogFoot.rule 指向分隔线", objs[footComp.rule?.__id__] === byName(g.footRule));
-      check("DialogFoot.leftLabel 指向左字", objs[footComp.leftLabel?.__id__] === compOf(byName(g.footLeft), "cc.Label"));
-      check("DialogFoot.rightLabel 指向右字", objs[footComp.rightLabel?.__id__] === compOf(byName(g.footRight), "cc.Label"));
-    }
+    // ⑦ 页脚：自 #1669 起在外壳实例里（几何与文案都在 override 上，实体节点已删）
+    check("外壳页脚已打开", instanceOverride(objs, FRAME_REL, "Foot", "_active") === true);
+    check("页脚分隔线 y = -H/2 + 24", instanceOverride(objs, FRAME_REL, "FootRule", "_lpos")?.y === -540 / 2 + 24);
+    check("页脚分隔线宽 = 300", instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize")?.width === FOOT_TEXT_WIDTH);
+    check("页脚左字 x = -W/2 + 20 + 150", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.x === -880 / 2 + 20 + FOOT_TEXT_WIDTH / 2);
+    check("页脚右字 x = W/2 - 20 - 150", instanceOverride(objs, FRAME_REL, "FootRight", "_lpos")?.x === 880 / 2 - 20 - FOOT_TEXT_WIDTH / 2);
+    check("页脚字 y = -H/2 + 8", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.y === -540 / 2 + 8);
+    check("外壳 footTextWidth = 300", instanceOverride(objs, FRAME_REL, `DialogFrame|${TYPES.dialogFrame}`, "footTextWidth") === FOOT_TEXT_WIDTH);
 
     // ⑧ Body 组件：存在、@property 全绑、指向的类型对
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
@@ -475,7 +468,6 @@ try {
         check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
       }
       check("Body.showlineText 指向 Label", objs[bodyComp.showlineText.__id__].__type__ === "cc.Label");
-      check("Body.foot 指向 DialogFoot", objs[bodyComp.foot.__id__].__type__ === TYPES.dialogFoot);
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);
       check("Body.content 是 Body.scroll 的子节点", objs[bodyComp.content.__id__]?._parent?.__id__ === objs.indexOf(objs[bodyComp.scroll.__id__]));
     }
@@ -574,9 +566,9 @@ try {
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
       check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
-      // 页脚几何现在在 DialogFoot 实例的 override 里（#1662）—— 从 override 读值，仍然守 dialogFootLayout
-      const ruleSize = instanceOverride(objs, FOOT_REL, "Rule|cc.UITransform", "_contentSize");
-      const leftPos = instanceOverride(objs, FOOT_REL, "Left", "_lpos");
+      // 页脚几何在外壳实例的 override 里（#1669 并入 DialogFrame）—— 从 override 读值，仍然守几何公式
+      const ruleSize = instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize");
+      const leftPos = instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos");
       check("preview 页脚线宽 = dialogFootLayout 的 textWidth", ruleSize?.width === ACH.footTextWidth, `${ruleSize?.width}`);
       check("preview 页脚左字 x = -W/2 + 20 + textWidth/2", leftPos?.x === -ACH.width / 2 + 20 + ACH.footTextWidth / 2, `${leftPos?.x}`);
       check("Body 三颗页签 + 小结 + 滚动区都在", !!(bodyComp?.tabBattle && bodyComp?.tabGrowth && bodyComp?.tabExplore && bodyComp?.summary && bodyComp?.scroll && bodyComp?.content));
@@ -629,7 +621,7 @@ try {
   check("总览引擎的页签走实体 TabItem（prefab 路径）", /view\.tabAll\.onTap\(\(\) => this\.selectTab\("all"\), this\)/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
   check("总览引擎保留旧的 TabStrip / tab-kit 分叉（legacy 路径）", /TabStrip\.getPrefab\(\)/.test(wardrobeSource) && /createTabStrip\(dialog/.test(wardrobeSource));
   check("总览引擎双按钮走 ToneButton.onTap", /view\.wearButton\?\.onTap\(\(\) => void this\.wear\("worn"\), this\)/.test(wardrobeSource));
-  check("总览引擎页脚文案走 Body", /view\.setFootTexts\(/.test(wardrobeSource));
+  check("总览引擎页脚文案随外壳建", /\.\.\.layout\.footTexts,[\s\S]{0,60}textWidth: layout\.footTextWidth/.test(wardrobeSource));
 
   const attrSource = read("assets/ui/components/dialogs/AttrAllocateDialog.ts");
   check("属性窗取 prefab 走 AttrAllocateBody.getPrefab()", /AttrAllocateBody\.getPrefab\(\)/.test(attrSource));

@@ -61,7 +61,11 @@ export default class BagDialog extends BaseDialog {
 
   /** 打开/关闭弹窗 */
   open() {
-    const opened = this.openFrame(bagDialogLayout, (dialog) => this.build(dialog));
+    // 页脚随外壳一起建（#1669）：文案在 configs/texts，宽度在 layout.footTextWidth
+    const opened = this.openFrame(
+      { ...bagDialogLayout, footTexts: { left: getText("bag_foot_left"), right: getText("bag_foot_right") } },
+      (dialog) => this.build(dialog),
+    );
     // 引导（#402）：「看看背包」那一步就是「打开过背包」—— 事件在**真打开**之后发，
     // 切换关闭不该算一次（玩家关窗不该被当成学会了）
     if (opened) GuideStore.notify(GUIDE_EVENT.OPEN_BAG);
@@ -79,7 +83,6 @@ export default class BagDialog extends BaseDialog {
       view.discardButton?.onTap(() => this.toggleDiscardMode(), this);
       this.discardTone = view.discardButton;
       this.countLabel = view.countLabel;
-      view.setFootTexts(getText("bag_foot_left"), getText("bag_foot_right"));
       host = view.gridSlot;
     } else {
       host = this.buildLegacy(dialog);
@@ -218,8 +221,8 @@ export default class BagDialog extends BaseDialog {
    * 计数行与页脚（稿 05-bag 的 `.count-line` 与 `.panel-foot`）
    *
    * 计数行：左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示；
-   * 页脚：走通用件 `createDialogFoot`（通栏线 + 两端小字），几何来自 `dialogFootLayout`。
-   * 几何全在 configs/layout/dialogs.bagDialogLayout（countLine / foot），这里只摆放与取文案。
+   * 页脚由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669），这里只摆放计数行。
+   * 几何全在 configs/layout/dialogs.bagDialogLayout（countLine / footTextWidth）。
    */
   private buildCountAndFoot(dialog: Node) {
     const line = bagDialogLayout.countLine;
@@ -243,15 +246,6 @@ export default class BagDialog extends BaseDialog {
         new Vec2(line.rightX, line.y),
         new Size(line.width, line.height),
         Label.HorizontalAlign.RIGHT,
-      ),
-    );
-    dialog.addChild(
-      GameUiHelper.createDialogFoot(
-        "bag_foot",
-        bagDialogLayout.size.width,
-        bagDialogLayout.foot,
-        getText("bag_foot_left"),
-        getText("bag_foot_right"),
       ),
     );
   }

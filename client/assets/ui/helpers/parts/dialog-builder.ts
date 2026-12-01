@@ -10,7 +10,6 @@ import { Button, Color, Graphics, instantiate, isValid, Label, Layout, Node, Siz
 import UiHelper from ".././UiHelper";
 import VectorPlate from "../../components/common/VectorPlate";
 import DialogFrame from "../../components/dialogs/DialogFrame";
-import DialogFoot from "../../components/dialogs/DialogFoot";
 import { getText } from "../../../configs/texts";
 import { monsterLabelOf } from "../../../configs/game-config";
 import { Equipment, Goods, isEquipment } from "../../../types/good";
@@ -188,8 +187,16 @@ export function createEyebrow(name: string, panelSize: Size, eyebrow: string) {
    * 签名不变，调用点零改动；prefab 未注入 = 场景配置错误，直接抛错暴露（不留代码兜底路径）。
    *
    * @param eyebrow 左上角英文眉题（`BAG · B` 这类，含键盘快捷键）；不传则不画（整块隐藏）
+   * @param footTexts 页脚两句提示；不传则整块不出现（#1669 页脚已并入外壳，不再是独立零件）
    */
-export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = dialogFrame.size, eyebrow = "") {
+export function createDialog(
+    name: string,
+    title: string,
+    position: Vec2 = new Vec2(),
+    size: Size = dialogFrame.size,
+    eyebrow = "",
+    footTexts?: { left: string; right: string; textWidth?: number },
+  ) {
     const prefab = DialogFrame.getPrefab();
     if (!prefab) {
       throw new Error("DialogFrame.prefab 未注入：请确认 Game 场景 Game 组件的 dialogFramePrefab 字段已绑定（#1386）");
@@ -201,44 +208,8 @@ export function createDialog(name: string, title: string, position: Vec2 = new V
     frame.setTitle(title);
     frame.setEyebrow(eyebrow);
     frame.setSize(size);
+    if (footTexts) frame.setFootTexts(footTexts.left, footTexts.right, footTexts.textWidth);
     return dialog;
-  }
-
-  /**
-   * 弹窗页脚（ui.css `.panel-foot`；#1386 起结构来自 `ui/prefabs/dialogs/DialogFoot.prefab`）
-   *
-   * 通栏 1px 分隔线 + 两端各一行小字：结构与字号/颜色/线色在 prefab（DialogFoot 组件），
-   * 摆位几何随面板尺寸变（`dialogFootLayout` 按尺寸算，不逐屏手抄），
-   * 文案由调用方给（业务文案在 configs/texts）。纯标注层，不拦点击 ——
-   * 弹窗根已经 blockClickThrough，点在页脚上照样算「点中弹窗」。
-   *
-   * @param width 通栏线宽（一般就是弹窗宽）
-   * @param foot 页脚几何（dialogFootLayout 的返回值：线 y / 文字 y / 两端 x / 文本块宽高）
-   */
-export function createDialogFoot(
-    name: string,
-    width: number,
-    foot: {
-      lineY: number;
-      textY: number;
-      leftX: number;
-      rightX: number;
-      width: number;
-      height: number;
-    },
-    leftText: string,
-    rightText: string,
-  ) {
-    const prefab = DialogFoot.getPrefab();
-    if (!prefab) {
-      throw new Error("DialogFoot.prefab 未注入：请确认 Game 场景 Game 组件的 dialogFootPrefab 字段已绑定（#1386）");
-    }
-    const container = instantiate(prefab);
-    container.name = name;
-    const component = container.getComponent(DialogFoot)!;
-    component.setGeometry(foot);
-    component.setTexts(leftText, rightText);
-    return container;
   }
 
   /**
