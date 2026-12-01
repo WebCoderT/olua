@@ -49,9 +49,6 @@ export default class WorldMapBody extends Component {
     return WorldMapBody.prefab;
   }
 
-  /** 仅编辑器可见的预览块（真底板 / 标题 / 示意地图与右栏）；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 地图区容器（760×560；连线 / 图节点 / 选中圈都画在它下面） */
   @property({ type: Node })
   public mapArea: Node | null = null;
@@ -87,7 +84,6 @@ export default class WorldMapBody extends Component {
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
-    if (this.editorPreview) this.editorPreview.active = false;
     // 「你在」条在 prefab 里是 inactive 的（编辑器里由示意右栏那一份代替，避免两条叠在一起），
     // 运行时必须显形 —— 位置由 buildCards 按卡片数量重排
     if (this.hereBar) this.hereBar.active = true;

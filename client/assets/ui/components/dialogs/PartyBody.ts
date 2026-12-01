@@ -33,9 +33,6 @@ export default class PartyBody extends Component {
     return PartyBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三行成员；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /**
    * 页签条（`TabBar.prefab` 实例，#1681）
    *
@@ -62,17 +59,28 @@ export default class PartyBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
   /** 底部「邀 请」（恒在：没队伍时也要能把人拉起来） */
-  @property({ type: ToneButton })
-  public footInvite: ToneButton | null = null;
+  @property({ type: Node })
+  public footInviteNode: Node | null = null;
+  /** `footInvite` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get footInvite(): ToneButton | null {
+    return this.footInviteNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「退出队伍」（只在队里时显示） */
-  @property({ type: ToneButton })
-  public footLeave: ToneButton | null = null;
+  @property({ type: Node })
+  public footLeaveNode: Node | null = null;
+  /** `footLeave` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get footLeave(): ToneButton | null {
+    return this.footLeaveNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「解散队伍」（只有队长看得到） */
-  @property({ type: ToneButton })
-  public footDisband: ToneButton | null = null;
+  @property({ type: Node })
+  public footDisbandNode: Node | null = null;
+  /** `footDisband` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get footDisband(): ToneButton | null {
+    return this.footDisbandNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
@@ -81,7 +89,6 @@ export default class PartyBody extends Component {
   /** @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查） */
   public isComplete(): boolean {
     return !!(
-      this.editorPreview &&
       this.tabBar &&
       this.summary &&
       this.scroll &&

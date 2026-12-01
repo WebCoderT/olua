@@ -323,7 +323,6 @@ export const socialDialogLayout = {
 export const socialDialogPrefab = {
   name: "SocialDialog",
   nodes: {
-    editorPreview: "editor_preview",
     // #1681：五颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
     tabBar: "social_dialog_tabs",
     pageGuild: "social_page_guild",
@@ -775,7 +774,6 @@ export const partyDialogPrefab = {
   name: "PartyDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三行成员（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
     tabBar: "party_dialog_tabs",
     /** 顶部小结（实体 Label，文案运行时写） */

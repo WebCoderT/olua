@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
+  "uuid": "a4ba2f00-1794-401c-a23e-aae6da30dc24",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "TitleWardrobeDialog"
+    "syncNodeName": "ShowLine"
   }
 }

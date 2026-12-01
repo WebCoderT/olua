@@ -62,7 +62,6 @@ export const mapTeleportDialogPrefab = {
   name: "MapTeleportDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 内容示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     scroll: "map_teleport_scroll",
     content: "map_teleport_content",

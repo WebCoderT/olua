@@ -30,9 +30,6 @@ export default class AutoRecycleBody extends Component {
     return AutoRecycleBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 勾选清单示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 顶部说明行 */
   @property({ type: Node })
   public hintNode: Node | null = null;
@@ -47,11 +44,14 @@ export default class AutoRecycleBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
   /** 底部「一键回收」（金键；两步确认时文案变「确认回收」） */
-  @property({ type: ToneButton })
-  public recycleButton: ToneButton | null = null;
+  @property({ type: Node })
+  public recycleButtonNode: Node | null = null;
+  /** `recycleButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get recycleButton(): ToneButton | null {
+    return this.recycleButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));

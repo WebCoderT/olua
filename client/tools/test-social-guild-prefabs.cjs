@@ -19,8 +19,10 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -245,23 +247,15 @@ try {
       }
     }
 
-    if (expectPreview) {
-      const rootChildren = childrenOf(root);
-      check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役（本窗本来也没有）
-      const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-      check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
-    } else {
-      // 内嵌页没有外壳：不该出现外壳示意的任何一件
-      check("内嵌页没有 editor_preview（它不自带外壳）", !byName("editor_preview"));
-      check("内嵌页没有外壳底板 preview_plate", !byName("preview_plate"));
-    }
+    // 形态（#1689）：两窗都只留真实静态件 —— 内嵌页本来就没有外壳，主窗的外壳由运行时 createDialog 建
+    const rootChildren = childrenOf(root);
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
     // 两窗都没有页脚（layout 都不带 foot / footTexts；#1673 起这个概念整体退役了）
     check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
-    for (const sub of ["preview_foot_rule", "preview_foot_left", "preview_foot_right"]) {
-      check(`外壳示意不含页脚件 ${sub}（无页脚的窗别 mock 页脚）`, !byName(sub));
-    }
     check("外壳实例上没有 Foot* override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
 
@@ -377,20 +371,22 @@ try {
     check(`输入槽 ${socialContract.nodes[slotField]} 几何 = layout.addRow.input`, socialPrefab.sizeOf(slot)?.width === ADD.input.width && socialPrefab.sizeOf(slot)?.height === ADD.input.height);
     check(`输入槽 ${socialContract.nodes[slotField]} 摆位 = layout.addRow.input`, slot?._lpos.x === ADD.input.x && slot?._lpos.y === ADD.input.y);
     check(`输入槽 ${socialContract.nodes[slotField]} 是空槽位（不带 UITransform 以外的自绘件）`, (slot?._components ?? []).length === 1);
+    // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
     const button = socialPrefab.byName(socialContract.nodes[buttonField]);
-    check(`小键 ${socialContract.nodes[buttonField]} 挂 ToneButton`, !!socialPrefab.compsOf(button).find((c) => c.__type__ === TYPES.toneButton));
-    check(`小键 ${socialContract.nodes[buttonField]} 摆位 = layout.addRow.button`, button?._lpos.x === ADD.buttonX && button?._lpos.y === ADD.input.y, `(${button?._lpos.x},${button?._lpos.y})`);
-    const size = socialPrefab.sizeOf(button);
-    check(`小键 ${socialContract.nodes[buttonField]} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+    const btn = buttonPropsOf(socialPrefab.objs, button);
+    check(`小键 ${socialContract.nodes[buttonField]} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
+    check(`小键 ${socialContract.nodes[buttonField]} 摆位 = layout.addRow.button`, btn.pos?.x === ADD.buttonX && btn.pos?.y === ADD.input.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(`小键 ${socialContract.nodes[buttonField]} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
   }
 
-  // 帮会页示意（默认页不能空着：编辑器里要看得见界面）
-  check("外壳示意含帮会页提示（默认页不空）", !!socialPrefab.byName("preview_guild_hint"));
-  check("外壳示意含帮会列表首行示意", !!socialPrefab.byName("preview_guild_row_0") && !!socialPrefab.byName("preview_guild_row_2"));
-  check(
-    "帮会行示意宽 = guildDialogLayout.row.size（示意与真页同尺）",
-    socialPrefab.sizeOf(socialPrefab.byName("preview_guild_row_0"))?.width === num(fieldBody(guildLayout, "row"), /size: new Size\((\d+), \d+\)/, "guild.row.width"),
-  );
+  // 帮会行 prefab 还没建（#1689 登记待办）：六块滚动框全部留空，prefab 里不许有手画行
+  for (const nodeName of Object.values(socialContract.nodes)) {
+    if (!/_(list)$/.test(nodeName)) continue;
+    const list = socialPrefab.byName(nodeName);
+    const view = socialPrefab.compOf(list, "cc.ScrollView");
+    const content = view?._content && socialPrefab.objs[view._content.__id__];
+    check(`${nodeName} 的 content 留空（行 prefab 待建）`, (content?._children ?? []).length === 0, `实际 ${(content?._children ?? []).length} 个子节点`);
+  }
 
   checkBody(socialPrefab, JSON.parse(read("assets/ui/components/dialogs/SocialBody.ts.meta")).uuid, {
     label: "SocialBody",
@@ -422,13 +418,14 @@ try {
   }
   const nameSlot = guildPrefab.byName(guildContract.nodes.nameSlot);
   check("建帮名输入槽几何 = layout.guest.nameInput", guildPrefab.sizeOf(nameSlot)?.width === GUEST.nameInput.width && guildPrefab.sizeOf(nameSlot)?.height === GUEST.nameInput.height);
-  const createButton = guildPrefab.byName(guildContract.nodes.createButton);
-  check("「创建帮会」挂 ToneButton", !!guildPrefab.compsOf(createButton).find((c) => c.__type__ === TYPES.toneButton));
-  check("「创建帮会」摆位 = layout.guest.createButton", createButton?._lpos.x === GUEST.create.x && createButton?._lpos.y === GUEST.create.y);
+  // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+  const createButton = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.createButton));
+  check("「创建帮会」是 lib/ToneButton.prefab 实例（不许再手搓一份）", createButton.isInstance);
+  check("「创建帮会」摆位 = layout.guest.createButton", createButton.pos?.x === GUEST.create.x && createButton.pos?.y === GUEST.create.y, `(${createButton.pos?.x},${createButton.pos?.y})`);
   check(
     "「创建帮会」尺寸 = sizes.middleButtonSize（中键档）",
-    guildPrefab.sizeOf(createButton)?.width === MIDDLE_BUTTON.width && guildPrefab.sizeOf(createButton)?.height === MIDDLE_BUTTON.height,
-    `${guildPrefab.sizeOf(createButton)?.width}×${guildPrefab.sizeOf(createButton)?.height}`,
+    createButton.size?.w === MIDDLE_BUTTON.width && createButton.size?.h === MIDDLE_BUTTON.height,
+    `${createButton.size?.w}×${createButton.size?.h}`,
   );
   checkScroll(guildPrefab, guildContract.nodes.list, guildContract.nodes.listContent, GUEST.list);
 
@@ -455,16 +452,17 @@ try {
     ["leaveButton", SINGLE_BUTTON],
     ["disbandButton", SINGLE_BUTTON],
   ]) {
-    const node = guildPrefab.byName(guildContract.nodes[field]);
-    check(`${field} 挂 ToneButton`, !!guildPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-    const size = guildPrefab.sizeOf(node);
-    check(`${field} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+    const btn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes[field]));
+    check(`${field} 是 lib/ToneButton.prefab 实例`, btn.isInstance);
+    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, btn.pos?.x === expect.x && btn.pos?.y === expect.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(`${field} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
   }
+  const leaveBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.leaveButton));
+  const disbandBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.disbandButton));
   check(
     "退出 / 解散同点摆位（服务端 canDisband 只亮一枚）",
-    guildPrefab.byName(guildContract.nodes.leaveButton)?._lpos.x === guildPrefab.byName(guildContract.nodes.disbandButton)?._lpos.x &&
-      guildPrefab.byName(guildContract.nodes.leaveButton)?._lpos.y === guildPrefab.byName(guildContract.nodes.disbandButton)?._lpos.y,
+    leaveBtn.pos?.x === disbandBtn.pos?.x && leaveBtn.pos?.y === disbandBtn.pos?.y,
+    `(${leaveBtn.pos?.x},${leaveBtn.pos?.y}) vs (${disbandBtn.pos?.x},${disbandBtn.pos?.y})`,
   );
 
   checkBody(guildPrefab, JSON.parse(read("assets/ui/components/dialogs/GuildBody.ts.meta")).uuid, {
@@ -493,7 +491,7 @@ try {
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
-  check("SocialBody: onLoad 隐藏 editor_preview", /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(read("assets/ui/components/dialogs/SocialBody.ts")));
+  check("SocialBody: onLoad 不再有预览块引用（#1689）", !/editorPreview/.test(read("assets/ui/components/dialogs/SocialBody.ts")));
   check(
     "SocialBody: onLoad 拦六块滚动区穿透",
     /blockClickThrough\(scroll\)/.test(read("assets/ui/components/dialogs/SocialBody.ts")) &&
@@ -604,7 +602,7 @@ try {
   );
   /** 旧实现按 roleId 建的行名（`social_friend_row_<roleId>` 等）与帮会行名 */
   const runtimeRowNames = namesOf(socialObjs).filter((n) => /_row_\d+$/.test(n) && !n.startsWith("preview_"));
-  check("反证：行名不进 prefab（数据驱动，只在 preview 里示意）", runtimeRowNames.length === 0, runtimeRowNames.join(","));
+  check("反证：行名不进 prefab（数据驱动，运行时按好友 / 帮会数据建）", runtimeRowNames.length === 0, runtimeRowNames.join(","));
   const guildRuntimeRows = namesOf(guildObjs).filter((n) => /^guild_(row|member_row|applicant_row)_/.test(n));
   check("反证：帮会行名不进 prefab", guildRuntimeRows.length === 0, guildRuntimeRows.join(","));
   check("反证：错 uuid 的 meta 与场景对不上", "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/SocialDialog.prefab.meta")).uuid);

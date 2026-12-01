@@ -29,9 +29,6 @@ export default class AnnouncementBoardBody extends Component {
     return AnnouncementBoardBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三条公告 + 右栏示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 左栏列表视口（Mask + ScrollView） */
   @property({ type: Node })
   public list: Node | null = null;
@@ -60,7 +57,6 @@ export default class AnnouncementBoardBody extends Component {
   public bodyContent: Node | null = null;
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 两块滚动区都要拦鼠标穿透（Mask 只裁剪不拦事件）
     if (this.list) blockClickThrough(this.list);
     if (this.bodyScroll) blockClickThrough(this.bodyScroll);
@@ -69,7 +65,7 @@ export default class AnnouncementBoardBody extends Component {
 
   /** @property 引用是否齐全 */
   public isComplete(): boolean {
-    return !!(this.editorPreview && this.list && this.listContent && this.detailTitle && this.detailMeta && this.bodyScroll && this.bodyContent);
+    return !!(this.list && this.listContent && this.detailTitle && this.detailMeta && this.bodyScroll && this.bodyContent);
   }
 
   /** 写右栏上半部分（标题与元信息；没内容时元信息位兼作空态/失败提示） */

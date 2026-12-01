@@ -7,20 +7,19 @@
  * - `AnnouncementBoardDialog.prefab`（720×500：左公告列表 + 右详情栏三件套 + 正文滚动区）
  *
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），所以根尺寸 = 弹窗尺寸、
- * 子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`（真外壳 + 数据区示意），
- * 运行时 `Body.onLoad` 整块隐藏。
+ * 子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：prefab 只留真实静态件。
  *
  * 两窗都**没有页脚**（#1673 起页脚整体退役）：队伍窗的「邀请 / 退出 / 解散」是本体里的
  * 三枚行内小键（`layout.footer`）。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/social.ts` 的 partyDialogLayout、
  * `configs/layout/dialogs/system.ts` 的 announcementBoardDialogLayout、`tokens.ts` 配色、
- * `sizes.ts` 的小按钮档）。成员行 / 候选行 / 公告条目都是**数据驱动**的，prefab 里只在
- * `editor_preview` 画几行示意。
+ * `sizes.ts` 的小按钮档）。成员行 / 候选行 / 公告条目都是**数据驱动**的：队伍窗的滚动框里
+ * 只放一枚 `ListRow` 实例当静态样板，公告条目没有行 prefab，滚动框留空。
  *
  * 用法：node client/tools/gen-party-board-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
 
@@ -68,66 +67,6 @@ function buildPartyDialog() {
   const root = b.node("PartyDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例
-  const preview = shellPreview(b, root, { width: W, height: H, title: "队 伍", eyebrow: "快捷键 · G" });
-
-  // ② 三行成员示意（几何 = layout.row；贴列表顶部）
-  const top = LIST.y + LIST.height / 2;
-  const members = [
-    { name: "铁头（我）", meta: "Lv 32 · 队长", leader: true },
-    { name: "小满", meta: "Lv 28 · 在线" },
-    { name: "夜行者", meta: "Lv 26 · 离线", offline: true },
-  ];
-  members.forEach((member, index) => {
-    const cy = top - ROW.height / 2 - index * (ROW.height + ROW.gap);
-    // 行本体 = `lib/ListRow.prefab` 嵌套实例（#1667）：底板 + 两列文字都在目标 prefab 里，
-    // `reward` 留空（队伍行没有奖励列）。队长 / 离线的颜色差异走 override。
-    b.instance(preview, {
-      rel: LIST_ROW_REL,
-      overrides: listRowOverrides({
-        name: `preview_party_row_${index}`,
-        x: 0,
-        y: cy,
-        w: ROW.width,
-        h: ROW.height,
-        nameText: member.name,
-        metaText: member.meta,
-        geom: {
-          nameX: -100,
-          nameWidth: 320,
-          metaWidth: 320,
-          nameFontSize: 13,
-          textFontSize: 11,
-        },
-        colors: {
-          nameColor: member.leader ? T.gold[4] : T.text[1],
-          metaColor: member.offline ? T.text[4] : T.text[3],
-        },
-      }),
-    });
-    // 「转让 / 踢出」是 ListRow 之外的**动作区**（类注释：动作不进 prefab），而且嵌套实例的
-    // 占位节点不能挂 children —— 两位兄弟键摆在绝对坐标上。队长对自己那行不画键。
-    if (member.leader) return;
-    b.toneButton(`preview_party_row_${index}_transfer`, preview, {
-      x: 244,
-      y: cy,
-      w: FOOT.size.width,
-      h: FOOT.size.height,
-      text: "转 让",
-      fontSize: FOOT.fontSize,
-      tone: "normal",
-    });
-    b.toneButton(`preview_party_row_${index}_kick`, preview, {
-      x: 184,
-      y: cy,
-      w: FOOT.size.width,
-      h: FOOT.size.height,
-      text: "踢 出",
-      fontSize: FOOT.fontSize,
-      tone: "normal",
-    });
-  });
-
   // ③ 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签；款式统一取邮件窗基准）
   const tabBar = addTabBar(b, root, {
     name: "party_dialog_tabs",
@@ -155,6 +94,21 @@ function buildPartyDialog() {
   const content = b.group("party_member_list_content", scroll, { x: 0, y: LIST.height / 2, w: LIST.width, h: 0, anchor: [0.5, 1] });
   b.layout(content, { type: "vertical", spacingY: ROW.gap, resizeMode: 1 });
   b.scrollView(scroll, content);
+  // 滚动框里放**一枚**真实行 prefab 实例（#1689）：静态样板，运行时 prepareContent() 先清空
+  b.instance(content, {
+    rel: LIST_ROW_REL,
+    overrides: listRowOverrides({
+      name: "party_member_row_sample",
+      x: 0,
+      y: -ROW.height / 2,
+      w: ROW.width,
+      h: ROW.height,
+      nameText: "成员名",
+      metaText: "Lv 30 · 在线",
+      geom: { nameX: -100, nameWidth: 320, metaWidth: 320, nameFontSize: 13, textFontSize: 11 },
+      colors: { nameColor: T.text[1], metaColor: T.text[3] },
+    }),
+  });
 
   // ⑥ 底部三枚动作键（显隐随身份，位置恒定）
   const footInvite = b.toneButton("party_footer_invite", root, {
@@ -186,14 +140,13 @@ function buildPartyDialog() {
   });
 
   b.custom(scriptType("ui/components/dialogs/PartyBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     tabBarNode: { __id__: tabBar },
     summaryNode: { __id__: summary },
     scroll: { __id__: scroll },
     content: { __id__: content },
-    footInvite: { __id__: footInvite.tone },
-    footLeave: { __id__: footLeave.tone },
-    footDisband: { __id__: footDisband.tone },
+    footInviteNode: { __id__: footInvite.node },
+    footLeaveNode: { __id__: footLeave.node },
+    footDisbandNode: { __id__: footDisband.node },
   });
 
   return b.finish("ui/prefabs/dialogs");
@@ -208,7 +161,7 @@ function buildPartyDialog() {
  *
  * 右栏三件套（`GlassPanel` 外框 / 标题 / 元信息 / 1px 分隔线 / 正文滚动区）都是静态件；
  * 左栏条目是**数据驱动**的（`AnnouncementApi.mine` 的返回 + 本地已读记录），
- * 所以只有视口与内容容器进 prefab，条目本身在 `editor_preview` 里画三条示意。
+ * 所以只有视口与内容容器进 prefab，条目本身运行时生成。
  */
 function buildAnnouncementBoard() {
   const b = new PrefabBuilder("AnnouncementBoardDialog");
@@ -230,48 +183,6 @@ function buildAnnouncementBoard() {
 
   const root = b.node("AnnouncementBoardDialog", null, {});
   b.ui(root, W, H);
-
-  // ① 外壳实例（无页脚）
-  const preview = shellPreview(b, root, { width: W, height: H, title: "公告", eyebrow: "资讯" });
-
-  // ② 左栏三条示意（条目底 + 选中金底 + 未读点 + 两行文字）
-  const top = LIST.y + LIST.height / 2;
-  const items = [
-    { title: "【维护】11 月 30 日 06:00 全区停机维护公告", meta: "重要 · 11-29 18:00", unread: true, selected: true },
-    { title: "【活动】双倍经验周末开启", meta: "活动 · 11-28 10:00", unread: true },
-    { title: "【规则】关于外挂与线下交易的处罚说明", meta: "普通 · 11-20 09:00" },
-  ];
-  items.forEach((item, index) => {
-    const cy = top - ITEM.height / 2 - index * (ITEM.height + ITEM.gap);
-    const node = b.group(`preview_announcement_item_${index}`, preview, { x: LIST.x, y: cy, w: ITEM.width, h: ITEM.height });
-    b.roundRect("item_plate", node, {
-      w: ITEM.width,
-      h: ITEM.height,
-      fill: T.surface.sunken,
-      stroke: T.line[1],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    if (item.selected) {
-      b.roundRect("item_selected", node, { w: ITEM.width, h: ITEM.height, fill: T.gold[1], radius: T.radius.r2 });
-    }
-    if (item.unread) {
-      b.fillCircle("item_dot", node, { x: 118, y: 22, w: 8, h: 8, fill: T.ember[3] });
-    }
-    b.text("item_title", node, {
-      x: 4,
-      y: 14,
-      w: 244,
-      h: 36,
-      text: item.title,
-      fontSize: 13,
-      color: item.unread ? T.gold[4] : T.text[4],
-      hAlign: 0,
-      lineHeight: 18,
-      wrap: true,
-    });
-    b.text("item_meta", node, { x: 4, y: -22, w: 244, h: 16, text: item.meta, fontSize: 10, color: T.text[4], hAlign: 0 });
-  });
 
   // ③ 右栏外框（GlassPanel：先填边框色、再内缩 1px 填底）
   b.glassPanel("announcement_detail_frame", root, {
@@ -329,7 +240,6 @@ function buildAnnouncementBoard() {
   b.scrollView(bodyScroll, bodyContent);
 
   b.custom(scriptType("ui/components/dialogs/AnnouncementBoardBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     list: { __id__: listScroll },
     listContent: { __id__: listContent },
     detailTitleNode: { __id__: title },

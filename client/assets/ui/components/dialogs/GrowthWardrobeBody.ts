@@ -1,11 +1,9 @@
-import { _decorator, Component, Label, Node, Prefab, Size } from "cc";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import ShowLine from "../common/ShowLine";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
-import { drawVectorIcon } from "../../helpers/VectorIcon";
-import { icons } from "../../../configs/layout/icons";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { titleWardrobeLayout } from "../../../configs/hudLayout";
 
 const { ccclass, property } = _decorator;
 
@@ -13,13 +11,13 @@ const { ccclass, property } = _decorator;
 export type GrowthWardrobeKind = "title" | "soul";
 
 /**
- * 成长总览弹窗**本体**组件（#1607 批 3d）
+ * 成长总览弹窗**本体**组件（#1607 批 3d → #1689 合并）
  *
- * 两个总览窗（称号 / 元神）是**同一个引擎** `GrowthWardrobeDialog` 的两份配置，
- * 静态件几何只有中栏动画高度与信息三行的位置不同 —— 所以是**两份 prefab、一个 Body 类**：
- * 静态 prefab 按 kind 存一张表（`setPrefab(kind, prefab)`），`Game.start` 两次注入。
+ * 两个总览窗（称号 / 元神）是**同一个引擎** `GrowthWardrobeDialog` 的两份配置，静态件
+ * 几何与结构完全一致 —— 所以是**一份 prefab、一个 Body 类**（#1689 前是两份同构 prefab，
+ * 只有节点前缀 `title_*` / `soul_*` 与提示行文案不同，那正是重复）。
  *
- * 本体是 `ui/prefabs/dialogs/TitleWardrobeDialog.prefab` / `SoulWardrobeDialog.prefab`。
+ * 本体是 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`，`Game.start` 注入一次。
  * 外壳仍由 `DialogFrame.prefab` 提供 —— 这里承载外壳里的静态件：
  * - 两颗页签（`title_wardrobe_list_tab_all` / `..._tab_owned`，实体 `TabItem`）；
  * - 中栏容器（`wardrobe_center`）、左列表滚动区（`<list>` / `<list>_content`）；
@@ -31,19 +29,15 @@ export type GrowthWardrobeKind = "title" | "soul";
  */
 @ccclass("GrowthWardrobeBody")
 export default class GrowthWardrobeBody extends Component {
-  /** 由 Game 场景在 start 时按 kind 注入（两个总览窗各一份 prefab） */
-  private static prefabs: Partial<Record<GrowthWardrobeKind, Prefab>> = {};
-  public static setPrefab(kind: GrowthWardrobeKind, prefab: Prefab | null): void {
-    if (prefab) GrowthWardrobeBody.prefabs[kind] = prefab;
-    else delete GrowthWardrobeBody.prefabs[kind];
+  /** 由 Game 场景在 start 时注入（两窗共用一份 prefab） */
+  private static prefab: Prefab | null = null;
+  public static setPrefab(prefab: Prefab | null): void {
+    GrowthWardrobeBody.prefab = prefab;
   }
-  public static getPrefab(kind: GrowthWardrobeKind): Prefab | null {
-    return GrowthWardrobeBody.prefabs[kind] ?? null;
+  public static getPrefab(): Prefab | null {
+    return GrowthWardrobeBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三栏示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /**
    * 页签条（`TabBar.prefab` 实例，#1681）
    *
@@ -77,39 +71,43 @@ export default class GrowthWardrobeBody extends Component {
   /** 按钮下提示行（框 + 金勾槽位 + 文本） */
   @property({ type: Node })
   public showline: Node | null = null;
-  /** 提示行左侧金勾槽位（Graphics 现画，见 onLoad） */
-  @property({ type: Node })
-  public showlineCheck: Node | null = null;
-  /** 提示行文本 */
-  @property({ type: Node })
-  public showlineTextNode: Node | null = null;
-  /** `showlineText` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  /**
+   * 提示行组件（`lib/ShowLine.prefab` 实例，#1689）
+   *
+   * 框 / 金勾 / 文字三件都在库件里：金勾由 `ShowLine.onLoad` 现画，文案由 `setText()` 写。
+   * 四个成长窗共用同一份，不再各抄一遍「槽位 + Graphics + Label」。
+   */
+  public get showlineView(): ShowLine | null {
+    return this.showline?.getComponent(ShowLine) ?? null;
+  }
+  /** `showline` 的 Label（文字是 `TextLabel.prefab` 实例，Label 现取） */
   public get showlineText(): Label | null {
-    return this.showlineTextNode?.getComponent(Label) ?? null;
+    return this.showlineView?.label ?? null;
   }
   /** 佩戴（外显）按钮 */
-  @property({ type: ToneButton })
-  public wearButton: ToneButton | null = null;
+  @property({ type: Node })
+  public wearButtonNode: Node | null = null;
+  /** `wearButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get wearButton(): ToneButton | null {
+    return this.wearButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 属性生效按钮 */
-  @property({ type: ToneButton })
-  public effectiveButton: ToneButton | null = null;
+  @property({ type: Node })
+  public effectiveButtonNode: Node | null = null;
+  /** `effectiveButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get effectiveButton(): ToneButton | null {
+    return this.effectiveButtonNode?.getComponent(ToneButton) ?? null;
+  }
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
-    // 提示行的金勾是 Graphics 现画的（绘制指令不进 prefab，与 #1603 同一个坑）：
-    // 旧工厂 createGrowthShowline 也是运行时画，这里照同尺寸同色补上（两窗 showline 同源）
-    const line = titleWardrobeLayout.showline;
-    if (this.showlineCheck) {
-      drawVectorIcon(this.showlineCheck, icons.growthCheck, new Size(line.checkSize, line.checkSize), line.checkColor, 1.7);
-    }
+    // 金勾由 `lib/ShowLine.prefab` 的 ShowLine.onLoad 现画（#1689：四个成长窗共用一份）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
   public isComplete(): boolean {
     return !!(
-      this.editorPreview &&
       this.center &&
       this.tabBar &&
       this.scroll &&
@@ -117,7 +115,7 @@ export default class GrowthWardrobeBody extends Component {
       this.stageSlot &&
       this.infoSlot &&
       this.attributeSlot &&
-      this.showlineText &&
+      this.showlineView &&
       this.wearButton &&
       this.effectiveButton
     );
@@ -125,7 +123,7 @@ export default class GrowthWardrobeBody extends Component {
 
   /** 写提示行文案（各窗文案在 layout.showline.text） */
   public setShowline(text: string): void {
-    if (this.showlineText) this.showlineText.string = text;
+    this.showlineView?.setText(text);
   }
 
 }

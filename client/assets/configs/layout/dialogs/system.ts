@@ -50,7 +50,6 @@ export const settingsDialogPrefab = {
   name: "SettingsDialog",
   nodes: {
     /** 仅编辑器可见的外壳示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 「选择角色」行（行容器 / 玻璃底板 / 名称 / 说明 / 行内按钮） */
     selectRow: "settings_select_row",
     selectPlate: "settings_select_row_plate",
@@ -218,7 +217,6 @@ export const announcementBoardDialogPrefab = {
   name: "AnnouncementBoardDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三条公告 + 右栏示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 左栏列表视口与顶对齐内容容器 */
     list: "announcement_list",
     listContent: "announcement_list_content",
@@ -383,7 +381,6 @@ export const questDialogPrefab = {
   name: "QuestDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三行任务示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
     // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
     tabBar: "quest_dialog_tabs",
@@ -519,7 +516,6 @@ export const questDetailDialogLayout = {
 export const questDetailDialogPrefab = {
   name: "QuestDetailDialog",
   nodes: {
-    editorPreview: "editor_preview",
     /** 任务卡滚动视口与顶对齐的内容容器（纵向 Layout） */
     list: "quest_detail_list",
     content: "quest_detail_list_content",

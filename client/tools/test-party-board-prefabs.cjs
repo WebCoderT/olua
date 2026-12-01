@@ -18,8 +18,10 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
-const { CONTENT_INSTANCES, contentInstanceErrors } = require("./lib/prefab-content.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+const { CONTENT_SAMPLES, contentSampleErrors } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -234,15 +236,20 @@ try {
     }
 
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；两窗都没有页脚
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-    check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
-    // 预览里的成员行 = `lib/ListRow.prefab` 嵌套实例（#1667）；公告板的条目还没迁（#1667 批四）
-    const rowSpec = CONTENT_INSTANCES.find((spec) => spec.prefab === `${contract.name}.prefab`);
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    // 外壳由运行时 createDialog 建；两窗都没有页脚
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
+    // 队伍窗滚动框里那枚成员行 = `lib/ListRow.prefab` 嵌套实例（#1689）
+    const rowSpec = CONTENT_SAMPLES.find((spec) => spec.prefab === `${contract.name}.prefab`);
     if (rowSpec) {
-      const rowErrs = contentInstanceErrors(objs, rowSpec);
-      check("预览行是 ListRow.prefab 实例且文案 / 几何走属性传递", rowErrs.length === 0, rowErrs.join("；"));
+      const rowErrs = contentSampleErrors(objs, rowSpec);
+      check("样板行是 ListRow.prefab 实例且文案 / 几何走属性传递", rowErrs.length === 0, rowErrs.join("；"));
+    } else {
+      // 公告板还没有条目 prefab（#1689 登记待办）：滚动框必须留空
+      const content = byName(contract.nodes.listContent);
+      check(`公告板列表 content 留空（条目 prefab 待建）`, (content?._children ?? []).length === 0, `实际 ${(content?._children ?? []).length} 个子节点`);
     }
     // 页脚自 #1673 起整体退役；底部三键（footInvite / footLeave / footDisband）是本体动作键，与页脚无关
     check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
@@ -328,26 +335,26 @@ try {
 
   // 底部三键：ToneButton + 摆位 = layout.footer + 尺寸 = sizes.smallButtonSize
   for (const [field, point] of Object.entries(PARTY_FOOT)) {
-    const nodeName = partyContract.nodes[`foot${field[0].toUpperCase()}${field.slice(1)}`];
+    const fieldName = `foot${field[0].toUpperCase()}${field.slice(1)}`;
+    const nodeName = partyContract.nodes[fieldName];
     const node = partyPrefab.byName(nodeName);
+    const btn = buttonPropsOf(partyPrefab.objs, node);
     check(`底部键 ${nodeName} 在位`, !!node);
-    check(`底部键 ${nodeName} 挂 ToneButton`, !!partyPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
-    check(`底部键 ${nodeName} 摆位 = layout.footer.${field}`, node?._lpos.x === point.x && node?._lpos.y === point.y, `(${node?._lpos.x},${node?._lpos.y})`);
-    const size = partyPrefab.sizeOf(node);
-    check(`底部键 ${nodeName} 尺寸 = sizes.smallButtonSize`, Math.abs(size?.width - SMALL_BUTTON.width) < 0.01 && Math.abs(size?.height - SMALL_BUTTON.height) < 0.01, `${size?.width}×${size?.height}`);
+    check(`底部键 ${nodeName} 是 lib/ToneButton.prefab 实例（#1689）`, btn.isInstance);
+    check(`底部键 ${nodeName} 摆位 = layout.footer.${field}`, btn.pos?.x === point.x && btn.pos?.y === point.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(`底部键 ${nodeName} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
   }
 
   checkBody(partyPrefab, JSON.parse(read("assets/ui/components/dialogs/PartyBody.ts.meta")).uuid, {
     label: "PartyBody",
     nodes: {
-      editorPreview: partyContract.nodes.editorPreview,
       tabBar: partyContract.nodes.tabBar,
       summary: partyContract.nodes.summary,
       scroll: partyContract.nodes.list,
       content: partyContract.nodes.content,
-      footInvite: partyContract.nodes.footInvite,
-      footLeave: partyContract.nodes.footLeave,
-      footDisband: partyContract.nodes.footDisband,
+      footInviteNode: partyContract.nodes.footInvite,
+      footLeaveNode: partyContract.nodes.footLeave,
+      footDisbandNode: partyContract.nodes.footDisband,
     },
   });
 
@@ -393,7 +400,6 @@ try {
   checkBody(boardPrefab, JSON.parse(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts.meta")).uuid, {
     label: "AnnouncementBoardBody",
     nodes: {
-      editorPreview: boardContract.nodes.editorPreview,
       list: boardContract.nodes.list,
       listContent: boardContract.nodes.listContent,
       detailTitle: boardContract.nodes.detailTitle,
@@ -422,7 +428,7 @@ try {
   })) {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
-    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
   check("PartyBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(read("assets/ui/components/dialogs/PartyBody.ts")));
@@ -467,7 +473,7 @@ try {
   const partyObjs = JSON.parse(read("assets/ui/prefabs/dialogs/PartyDialog.prefab"));
 
   // 预览内容块是引用：拿掉行上的一条 nameText override 必须被 contentInstanceErrors 检出（#1667）
-  const previewRowSpec = CONTENT_INSTANCES.find((spec) => spec.prefab === "PartyDialog.prefab");
+  const previewRowSpec = CONTENT_SAMPLES.find((spec) => spec.prefab === "PartyDialog.prefab");
   const brokenRow = JSON.parse(JSON.stringify(partyObjs));
   for (const inst of brokenRow.filter((o) => o?.__type__ === "cc.PrefabInstance")) {
     const ref = inst.propertyOverrides.find((r) => brokenRow[r.__id__].propertyPath.join(".") === "nameText");
@@ -475,7 +481,7 @@ try {
     inst.propertyOverrides.splice(inst.propertyOverrides.indexOf(ref), 1);
     break;
   }
-  check("反证：行少了 nameText override 必须被检出", contentInstanceErrors(brokenRow, previewRowSpec).length > 0);
+  check("反证：行少了 nameText override 必须被检出", contentSampleErrors(brokenRow, previewRowSpec).length > 0);
   const boardObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AnnouncementBoardDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
@@ -525,7 +531,7 @@ try {
       n.startsWith("party_transfer_"),
   );
   check(
-    "反证：公告条目 / 成员行名不进 prefab（数据驱动，只在 preview 里示意）",
+    "反证：公告条目 / 成员行名不进 prefab（数据驱动，运行时按接口数据建）",
     runtimeRowNames.every((n) => n === partyContract.nodes.list || n === partyContract.nodes.content) &&
       !namesOf(boardObjs).some((n) => /^announcement_list_item_\d+$/.test(n)),
     runtimeRowNames.filter((n) => n !== partyContract.nodes.list && n !== partyContract.nodes.content).join(","),

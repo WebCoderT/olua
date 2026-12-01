@@ -38,9 +38,6 @@ export default class SkillListBody extends Component {
     return SkillListBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 技能行示意（真外壳 + 三行 mock）；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 技能点数值（右对齐；升级成功后只改这一处） */
   @property({ type: Node })
   public pointsValueNode: Node | null = null;
@@ -67,7 +64,6 @@ export default class SkillListBody extends Component {
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）

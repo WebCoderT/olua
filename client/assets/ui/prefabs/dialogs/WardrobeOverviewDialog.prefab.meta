@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "54ff8274-f71c-4500-a614-576a0362649c",
+  "uuid": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "SoulWardrobeDialog"
+    "syncNodeName": "WardrobeOverviewDialog"
   }
 }

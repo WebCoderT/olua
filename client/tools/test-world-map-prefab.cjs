@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 const { isTextNode } = require("./lib/prefab-text-assert.cjs");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -71,7 +71,7 @@ try {
   const contract = Object.fromEntries([...contractMatch[1].matchAll(/(\w+): ("[^"]+")/g)].map(([_, k, v]) => [k, JSON.parse(v)]));
   check(
     "契约清单齐全",
-    ["editorPreview", "mapArea", "side", "hereBar", "hereLabel", "hereGo", "cityCard", "fieldCard", "cardTitle", "cardDesc", "cardCount"].every((k) => k in contract),
+    ["mapArea", "side", "hereBar", "hereLabel", "hereGo", "cityCard", "fieldCard", "cardTitle", "cardDesc", "cardCount"].every((k) => k in contract),
   );
 
   const TYPES = {
@@ -135,18 +135,17 @@ try {
     }
   }
 
-  // editor_preview 必须是第一个子节点（#1494/#1517：否则改名或盖住真内容）
+  // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
   const rootChildren = childrenOf(root);
-  check("editor_preview 是根的**第一个**子节点", rootChildren[0]?._name === "editor_preview", `实际是 ${rootChildren[0]?._name}`);
-  // 外壳 = 1 枚 DialogFrame 实例（#1662）；页脚自 #1673 起整体退役
-  const shellErrs = shellPreviewErrors(objs, { label: "WorldMapDialog" });
-  check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
-  check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
-  check("editor_preview 有示意地图（FillCircle 圆点）", !!objs.find((o) => o.__type__ === TYPES.fillCircle));
-  check("editor_preview 有示意连线（FillRect）", !!objs.find((o) => o.__type__ === TYPES.fillRect));
+  check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+  check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+  const remnantErrs = previewRemnantErrors(objs, { label: "WorldMapDialog" });
+  check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
+  // 地图上的连线 / 图节点 / 选中圈都是运行时画的（数据来自服务端快照）：prefab 里不许有示意
+  check("prefab 里没有示意地图圆点（FillCircle）", !objs.some((o) => o.__type__ === TYPES.fillCircle));
 
   // 契约节点
-  for (const key of ["mapArea", "side", "hereBar", "hereLabel", "hereGo", "cityCard", "fieldCard", "editorPreview"]) {
+  for (const key of ["mapArea", "side", "hereBar", "hereLabel", "hereGo", "cityCard", "fieldCard"]) {
     check(`契约节点 ${contract[key]} 在位`, !!byName(contract[key]), "prefab 改层级 / 改名要同步 worldMap.ts");
   }
   const areaNode = byName(contract.mapArea);
@@ -157,8 +156,8 @@ try {
   check("「你在」条挂在右栏下", here?._parent?.__id__ === objs.indexOf(sideNode));
   const hereChildren = childrenOf(here).map((n) => n._name);
   check("「你在」条含 here_label / here_go", hereChildren.includes(contract.hereLabel) && hereChildren.includes(contract.hereGo));
-  // 编辑器里示意右栏已有一份「你在」条，真实的这份必须收起来（否则两条叠在一起）
-  check("「你在」条 prefab 里 inactive（避免与示意重叠）", here?._active === false);
+  // 「你在」条由 WorldMapBody.onLoad 按快照内容显形：prefab 里先收起来（无快照时不显示空条）
+  check("「你在」条 prefab 里 inactive（onLoad 显形）", here?._active === false);
 
   // 卡片模板：inactive、挂在右栏、名字对、三段文案子节点齐全
   for (const key of ["cityCard", "fieldCard"]) {
@@ -176,8 +175,8 @@ try {
   const bodyComp = objs.find((o) => o.__type__ === TYPES.body);
   check("WorldMapBody 组件在位", !!bodyComp);
   // #1676：文字 @property 改成 `<name>Node`（Label 在 TextLabel.prefab 里现取）
-  const refs = ["editorPreview", "mapArea", "side", "hereBar", "hereLabelNode", "hereGoNode", "cityCardTemplate", "fieldCardTemplate"];
-  check("WorldMapBody 八件引用已绑定", !!bodyComp && refs.every((k) => bodyComp[k] && typeof bodyComp[k].__id__ === "number"), "组件引用字段缺失（prefab 里没绑上）");
+  const refs = ["mapArea", "side", "hereBar", "hereLabelNode", "hereGoNode", "cityCardTemplate", "fieldCardTemplate"];
+  check("WorldMapBody 七件引用已绑定", !!bodyComp && refs.every((k) => bodyComp[k] && typeof bodyComp[k].__id__ === "number"), "组件引用字段缺失（prefab 里没绑上）");
   if (bodyComp) {
     check("WorldMapBody.hereLabelNode 指向文字实例", isTextNode(objs, objs[bodyComp.hereLabelNode.__id__]));
     check("WorldMapBody.hereGoNode 指向文字实例", isTextNode(objs, objs[bodyComp.hereGoNode.__id__]));
@@ -206,7 +205,7 @@ try {
   check("卡片由 WorldMapBody 建（不重建静态件）", /view\.buildCards\(this\.deriveCards\(\)\)/.test(dialog));
   check("「你在」条走 bodyView.setHere", /this\.bodyView\.setHere\(text, color, goText\)/.test(dialog));
 
-  check("WorldMapBody 运行时隐藏预览块", /onLoad\(\)[\s\S]*?editorPreview\.active = false/.test(body));
+  check("WorldMapBody 里不再有预览块引用（#1689）", !/editorPreview/.test(body));
   check("WorldMapBody 运行时显形「你在」条", /onLoad\(\)[\s\S]*?hereBar\.active = true/.test(body));
   check("WorldMapBody 克隆卡片模板", /instantiate\(template\)/.test(body));
   check("WorldMapBody 克隆后置 active", /card\.active = true/.test(body));

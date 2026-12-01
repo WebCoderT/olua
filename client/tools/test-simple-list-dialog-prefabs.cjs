@@ -19,7 +19,9 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -127,10 +129,10 @@ try {
   })();
 
   const BODY_REFS = {
-    skillList: ["editorPreview", "pointsValue", "scroll", "listContent"],
-    shortcut: ["editorPreview", "hint", "options", "cards"],
-    autoUse: ["editorPreview", "hint", "scroll", "content", "emptyTip"],
-    warehouse: ["editorPreview", "scroll", "content", "tidyButton", "countLabel", "countHint"],
+    skillList: ["pointsValue", "scroll", "listContent"],
+    shortcut: ["hint", "options", "cards"],
+    autoUse: ["hint", "scroll", "content", "emptyTip"],
+    warehouse: ["scroll", "content", "tidyButton", "countLabel", "countHint"],
   };
   const BODY_TYPES = {
     skillList: TYPES.skillListBody,
@@ -145,18 +147,14 @@ try {
     autoUse: ["hint"],
     warehouse: ["countLabel", "countHint"],
   };
-  const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) ? `${f}Node` : f);
+  /** #1689：按钮也收成 Node（组件在 `ToneButton.prefab` 实例里） */
+  const BUTTON_REFS = { skillList: [], shortcut: [], autoUse: [], warehouse: ["tidyButton"] };
+  const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) || BUTTON_REFS[key].includes(f) ? `${f}Node` : f);
   const NODE_REFS = {
-    skillList: ["editorPreview", "scroll", "listContent"],
-    shortcut: ["editorPreview", "options"],
-    autoUse: ["editorPreview", "scroll", "content", "emptyTip"],
-    warehouse: ["editorPreview", "scroll", "content"],
-  };
-  const COMP_REFS = {
-    skillList: [],
-    shortcut: [],
-    autoUse: [],
-    warehouse: [["tidyButton", TYPES.toneButton]],
+    skillList: ["scroll", "listContent"],
+    shortcut: ["options"],
+    autoUse: ["scroll", "content", "emptyTip"],
+    warehouse: ["scroll", "content"],
   };
 
   /** 四份 prefab 的滚动区三件套（节点名、期望尺寸） */
@@ -227,13 +225,12 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层），真实内容不在它下面
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    const preview = byName(group.nodes.editorPreview);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662，四窗统一）；页脚自 #1673 起整体退役
-    const shellErrs = shellPreviewErrors(objs, { label: group.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
@@ -320,13 +317,13 @@ try {
     if (key === "warehouse") {
       // 一键整理：ToneButton（ghost 档）+ 几何与 configs 一致
       const tidy = byName(group.nodes.tidyButton);
-      const tone = compOf(tidy, TYPES.toneButton);
-      check("一键整理是 ToneButton", !!tone);
-      check("一键整理档位 = ghost（次要动作）", tone?.tone === "ghost", `${tone?.tone}`);
-      check("一键整理 y = -215（与背包按钮条同高）", tidy?._lpos.y === -215, `${tidy?._lpos.y}`);
-      check("一键整理宽 = 背包按钮宽（118）", sizeOf(tidy)?.width === 118, `${sizeOf(tidy)?.width}`);
-      const label = tone?.labelNode && objs[tone.labelNode.__id__];
-      check("一键整理 labelNode 已绑（TextLabel 实例，带 Label）", !!label && label.__type__ === "cc.Node" && !!compOf(label, "cc.Label"));
+      // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+      const tone = buttonPropsOf(objs, tidy);
+      check("一键整理是 lib/ToneButton.prefab 实例（不许再手搓一份）", tone.isInstance);
+      check("一键整理档位 = ghost（次要动作）", tone.tone === "ghost", `${tone.tone}`);
+      check("一键整理 y = -215（与背包按钮条同高）", tone.pos?.y === -215, `${tone.pos?.y}`);
+      check("一键整理宽 = 背包按钮宽（118）", tone.size?.w === 118, `${tone.size?.w}`);
+      check("一键整理文案 override 非空（静态件要看得见字）", !!tone.text, `${tone.text}`);
       // 计数行两端：左对齐 / 右对齐 + 宽 = configs.countLine.width
       check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
       check("计数行右端右对齐", compOf(byName(group.nodes.countHint), "cc.Label")?._horizontalAlign === 2);
@@ -346,7 +343,10 @@ try {
         check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
       }
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
-      for (const [f, type] of COMP_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[f].__id__].__type__ === type);
+      // #1689：按钮是 lib 实例，@property 只能指节点
+      for (const f of BUTTON_REFS[key]) {
+        check(`Body.${f}Node 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[`${f}Node`].__id__]).isInstance);
+      }
       if (key === "shortcut") {
         check("Body.cards 是五个节点引用", Array.isArray(bodyComp.cards) && bodyComp.cards.length === 5 && bodyComp.cards.every((r) => objs[r.__id__].__type__ === "cc.Node"), `${bodyComp.cards?.length}`);
       }
@@ -411,7 +411,7 @@ try {
     check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
     check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
-    check(`${key}：Body onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+    check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
 
   check("技能列表保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\)/.test(dialogSources.skillList));

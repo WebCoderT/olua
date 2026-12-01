@@ -431,11 +431,13 @@ close() {
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：
 
-| 形状 | 例子 | 界面在哪 | `editor_preview` |
+| 形状 | 例子 | 界面在哪 | 外壳 |
 |---|---|---|---|
-| **壳内本体**（外壳由 `DialogFrame` 提供） | `MapPreviewDialog` / `RoleInfoDialog` / `WorldMapDialog` / `SettingsDialog` / `MapTeleportDialog` | 本体 prefab 只装内容层，壳不在里面 | 要（只 mock 外壳） |
-| **整块弹窗**（不走 `DialogFrame`，面板自己画，盖全屏） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` / `ReportDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** | **不要** |
-| **自绘浮层**（面板自己画，但不盖全屏、位置随锚点） | `HoverTipDialog` | 面板 + 内容全在 prefab，根挂 `VectorPlate` + `Layout` | **不要** |
+| **壳内本体**（外壳由 `DialogFrame` 提供） | `MapPreviewDialog` / `RoleInfoDialog` / `WorldMapDialog` / `SettingsDialog` / `MapTeleportDialog` | 本体 prefab 只装内容层，壳不在里面 | 运行时 `createDialog` 建（prefab 里 0 枚） |
+| **整块弹窗**（面板自己画，盖全屏） | `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` / `ReportDialog` | 遮罩 + 面板 + 文案 + 按钮**全在这一份 prefab** | 不用外壳 |
+| **自绘浮层**（面板自己画，但不盖全屏、位置随锚点） | `HoverTipDialog` | 面板 + 内容全在 prefab，根挂 `VectorPlate` + `Layout` | 不用外壳 |
+
+**#1689 起 `editor_preview` 三种形状都不要了**（全仓零命中）—— 打开 prefab 看到的就是运行时那套静态件。
 
 壳内本体用的三层分工（**别把壳复制第二份**）：
 
@@ -452,32 +454,25 @@ close() {
 - **注入点是「谁会开这个弹窗」的场景**，不是一律 `Game`：游戏内弹窗挂 `Game.scene`；
   登录页的公告提醒挂 `Login.scene`、选角页的删角色确认框挂 `RoleSelector.scene`
   （`Game` 在这两个场景里根本不在场）。场景里那个 `@property` 没绑也不会崩 —— 退回旧路径。
-- `editor_preview` **只有壳内本体才需要**（壳在另一份 prefab 里，不示意的话编辑器只能看到一堆容器）。
-  它必须是根的**第一个子节点**（#1494 编辑器会把第一个子节点改名成 prefab 名；#1517 预览块盖住真内容），
-  里面放**一枚公共 prefab 的嵌套实例**（外壳 `DialogFrame`）+ 内容示意；
-  `onLoad` 里 `editorPreview.active = false`。
-  **整块弹窗 / 自绘浮层不要 `editor_preview`**：真界面已经在 prefab 里，再加一块示意就是两层叠着；
-  整块弹窗的第一个子节点是**全屏遮罩**（尺寸 = `designResolution`）。
-  #1582 起壳内本体的预览块**只放外壳**，真实内容就是根下的实体节点 —— 静态内容不需要再 mock
-  第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
-  **#1662 起外壳是嵌套实例**（`prefab-builder.cjs` 的 `shellPreview()` 内部调 `b.instance`）：
-  外壳 = 1 枚 `DialogFrame.prefab`，只覆盖**尺寸 / 标题 / 眉题**三项。
-  **不许再照着公共 prefab 画第二份** —— 改 `DialogFrame` 的标题位置、这份画出来的不会跟着变，
-  而且文案是烘死的字符串，与运行时 `createDialog({title, eyebrow})` 各写一遍。
-  **#1673 起页脚整体退役**（`DialogFoot.*` 在 #1669 已删，`Foot` 子树 / `foot*` 字段 / `footTexts` /
-  `footTextWidth` 在 #1673 一并删掉）：底部那两行操作提示是给上手的玩家看一次的信息，不该每次开窗都占两行。
-  所以 `shellPreview` **不再有 `foot` 参数**，`DialogFrame.prefab` 只剩头部五件；要提示就写进 layout 的
-  说明行（`hint` / `showline` 那些），**别再层层加回一个页脚**。
-  **嵌套实例的 override 只能是「指向现存节点」的** —— 节点删了而 override 还在就是孤儿，
-  `shellPreviewErrors()` 与 `audit-dialog-shell` 都会红（判据：`localID` 不在目标 prefab 的 fileId 集合里）。
-  **#1667 起内容块（行 / 卡 / 格子）同样只引用**：预览里的一行 = `lib/ListRow.prefab` 实例，
-  只覆盖行数据（`nameText` / `metaText` / `rewardText` / `ready`）与**来自 configs** 的列几何
-  （`nameX` / `rewardX` / 字号…），构造走 `lib/prefab-content.cjs` 的 `listRowOverrides()` +
-  `CONTENT_INSTANCES` 清单（加一份弹窗就加一行，`tools/audit-dialog-preview.cjs` 按清单全量扫）。
+- **`editor_preview` 已整体退役**（#1689）：全仓 38 份弹窗 prefab 里一块都不许有，`preview_*` /
+  `*_foot` 也一并清零。理由：它是给编辑器看的「示意」，与根下的真实静态件是两份东西 —— 改真件时
+  预览那份不跟着变，而且运行时还得 `onLoad` 整块隐藏。**打开 prefab 看到的就是运行时那套静态件**，
+  静态内容不需要再 mock 第二份。
+  守点：`tools/audit-dialog-static.cjs`（`editor_preview` / `preview_*` / `*_foot` 零命中）。
+- **外壳只在运行时建**（#1662 → #1689）：弹窗 prefab 是**壳内本体**，根节点尺寸 = 弹窗尺寸；
+  外壳（遮罩 + 面板 + 标题 + 眉题 + 关闭键 + 短金线）由 `GameUiHelper.createDialog` 在运行时建，
+  prefab 里**一个 `DialogFrame` 实例都不许有**。改了 `DialogFrame` 的外观不会影响任何弹窗 prefab ——
+  因为它们根本不含外壳。**#1673 起页脚整体退役**（`DialogFoot.*` 在 #1669 已删，`Foot` 子树 /
+  `foot*` 字段 / `footTexts` / `footTextWidth` 在 #1673 一并删掉）：要提示就写进 layout 的说明行
+  （`hint` / `showline` 那些），**别再层层加回一个页脚**。
+- **列表区只留静态视口，滚动框里放一枚行实例**（#1667 → #1689）：`ScrollView.content` 里要么空
+  （行 prefab 还没建，登在 `client/tools/lib/prefab-content.cjs` 的 `CONTENT_SAMPLES` 或直接留空），
+  要么**恰好一枚**行 prefab 实例 —— 运行时先 `destroyAllChildren` 再按数据重建。放第二枚就是第二份
+  复制，改行 prefab 时不跟着变。样板行的 override 只覆盖**行数据 + 来自 configs 的列几何**
+  （构造走 `listRowOverrides()` / `baseOverrides()`），配色与内件结构归行 prefab。
   两条硬约束：① 嵌套实例的**占位节点不能挂 children**，动作区（按钮 / 角标）必须作**兄弟节点**
   摆在绝对坐标上（`ListRow` 刻意不含动作区）；② 占位节点在 JSON 里**没有 `_name`**，
   名字只能靠 `_name` override，断言也只能按 override 找 —— 按节点名找永远是空。
-  还没迁的弹窗必须在审计的 `REMAINING` 里登记「为什么仍是手画 + 重开条件」，漏登记即红。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
@@ -513,9 +508,16 @@ close() {
     `solidGold`（黄·警示花费）/ `solidStone`（灰·次要取消），实底组 `fillTopRatio` 压到 0.35。
     同一排按钮并排时靠字色区分远看全一个颜色 → 需要「一眼认出语义」就用实底组。
     `ToneButton.onTap` 在 `interactable === false` 时**不触发**回调（禁用态别再用空回调糊）。
-  - 守点 `tools/audit-ui-library.cjs`：`dialogs/` 下不许裸 `TabItem`；每枚 lib prefab 必须被 ≥1 处
-    prefab / 场景引用（死件等于「以为在用、其实别处画了第二份」）；`tone` 必须在 `buttonTone` 白名单
-    （写错一个字母运行时只回落默认色，界面上少一个绿按钮，没人会发现）。
+  - **静态摆的按钮也是 `lib/ToneButton.prefab` 的实例**（#1689）：生成器用 `b.toneButton(parent, name, opts)`，
+    它落的是实例 + 6 条 override（`_name` / `_lpos` / `_contentSize` / `tone` / `fontSize` / `text`）。
+    以前这里照着库件现场搭一份「节点 + cc.Button + Graphics + Label」，改库件的圆角 / 边框那些一颗都不跟着变。
+    **文案与字号必须收成组件 props**：实例只能 override 组件字段，碰不到内部 `TextLabel` 子件（第二层嵌套），
+    所以 `ToneButton.onLoad` 把 `text` / `fontSize` 写到 Label 上。
+    宿主 `@property` 一律 `xxxButtonNode: Node` + `get xxxButton(): ToneButton`。
+  - 守点 `tools/audit-ui-library.cjs`：`dialogs/` 下不许裸 `TabItem`、`dialogs/` + `hud/` 下不许裸
+    `ToneButton`；每枚 lib prefab 必须被 ≥1 处 prefab / 场景引用（死件等于「以为在用、其实别处画了第二份」）；
+    `tone` 必须在 `buttonTone` 白名单（组件字段与**实例 override** 都扫 —— 写错一个字母运行时只回落默认色，
+    界面上少一个绿按钮，没人会发现）。
 - **UI 文字只有一个来源：`ui/prefabs/lib/TextLabel.prefab` 的嵌套实例**（#1676）。本体把 `_font`
   烘成 `resources/font/global.ttf`（换字体只覆盖那一个 ttf），文案 / 字号 / 行高 / 颜色 / 对齐 /
   尺寸 / 位置全走 `propertyOverrides`。**不许再有裸 `cc.Label` 节点**：有生成器的用
@@ -525,7 +527,7 @@ close() {
   配套的 `@property` 一律写 `xxxNode: Node` + `get xxx(): Label` —— 嵌套实例里的组件**引用不到**，
   能存的只有节点。守点 `tools/audit-text-label.cjs`：裸 `cc.Label`、实例缺 `_string` / `_fontSize`
   override、本体 `_font` 不指向 global.ttf 全红；唯一豁免是 `DialogFrame` 的 `Title` / `Eyebrow`
-  （25 份弹窗在 `editor_preview` 里靠 `Title|cc.Label` 的 `_string` override 写标题，两层 `localID` 未验证）。
+  （`DialogFrame.prefab` 自己的 `Title` / `Eyebrow` 还是裸 `cc.Label`：它的标题由运行时 `createDialog` 写）。
   单测读文字一律走 `lib/prefab-text-assert.cjs` 的 `flattenText()`（做运行时那件事：把实例展开成
   实体节点 + Label，读的就是盘上 override），**别在单测里手写过滤规则**。
 - 按钮一律用 `ToneButton` 组件 + `button.onTap(handler, target)`：`onTap` 里显式
@@ -573,7 +575,8 @@ close() {
   提示行金勾）：`drawVectorIcon` 也是 Graphics 现画，prefab 里既烘不进去、也没有对应组件。
   做法是 prefab 留一个同尺寸的空节点（`soul_showline_check` 15×15），Body 从 layout 取尺寸/颜色
   （`layout.showline.checkSize / checkColor`）在 `onLoad` 里画一遍 —— 运行时与旧工厂一字不差，
-  代价只是编辑器里看不见那枚小勾（可在 `editor_preview` 里画一个示意，别在真实件位置重复）。
+  代价只是编辑器里看不见那枚小勾。#1689 起这类「勾 + 一行字」收成了 `lib/ShowLine.prefab`（金勾由
+  `ShowLine.onLoad` 现画，文字是内部 `TextLabel` 实例），成长线四窗直接挂实例，不再各自留空槽位。
 - **同构多窗：一份生成器 + 一张差异表 + 每窗一份 Body / 契约**（#1603 战魂 / 称号 / 军衔）：
   三窗的容器、消耗行、提示行、按钮几何全部同源（`growth.ts` 的私有常量），生成器只写一张 `KINDS`
   （节点名前缀 / 中栏槽位 / 文案），几何常量 `GEOM` 共用。契约仍**每窗一份** `export const`
@@ -592,9 +595,9 @@ close() {
   `roundRect` / `fillRect` / `vectorPlate` / `toneButton` / `tabItem` / `layout`（含 `type: "grid"`）/
   `scrollView` / `compIdOf`（**`@property({type: Label})` 要给组件 id，给节点 id 编辑器里显示 Type Error**）。
 - 守点（`client/tools/test-*-prefab.cjs`）：根节点是数组第一个 `cc.Node`、`cc.Prefab.data` 与所有
-  `PrefabInfo.root` 指向它、节点 `_prefab` / 组件 `__prefab` 唯一宿主、第一个子节点是
-  `editor_preview`（壳内本体）或遮罩（整块弹窗）、契约节点名（configs 里的 `xxxPrefab.nodes`
-  是单一真相）、组件 @property 全绑、场景 uuid == meta。**不锁颜色 / 字号 / 坐标精确值**（外观归 prefab）。
+  `PrefabInfo.root` 指向它、节点 `_prefab` / 组件 `__prefab` 唯一宿主、**没有任何 `editor_preview`**
+  （#1689）、契约节点名（configs 里的 `xxxPrefab.nodes` 是单一真相，键是**逻辑名**、`@property` 侧
+  才带 `Node` 后缀）、组件 @property 全绑、场景 uuid == meta。**不锁颜色 / 字号 / 坐标精确值**（外观归 prefab）。
 
 已完成：`NpcDialog` / `MapPreviewDialog` / `RoleInfoDialog` / `WardrobeFrame` / `LeaderboardFrame`+
 `LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
@@ -633,24 +636,25 @@ close() {
   少了 `attr_rows`（`Body.rows` = null）、`AchievementDialog` / `AutoRecycleDialog` 的节点位置被 Layout
   重算（出现 `-141.223` / `210.257` 这种小数）。表现是 prefab 单测红；修法是
   `git checkout <重存提交>~1 -- <那个 prefab>`，**别跟着改测试的期望值**。
-- **25 份带 `editor_preview` 的弹窗外壳全部是实例**（#1662 收口，没有「画的那份」了）：
-  守点 `tools/audit-dialog-shell.cjs` 扫全部 `ui/prefabs/dialogs/*.prefab`，要求各 1 枚
-  `DialogFrame` 实例（override 必须有尺寸 + 标题）、`preview_plate` / `preview_title` / … 一个都不许留。
-  手工在编辑器里把实例「展开」或断链会立刻红 —— 那时预览又变成不再更新的复制。
-  #1673 起**页脚已整体删除**：守点还会拦四条回潮 —— 已删的 `DialogFoot.prefab` 实例又出现、
-  外壳实例上有指向不存在节点的 override、根下又有实体 `*_foot`、`DialogFrame.prefab` 或 `.ts` 里又长出 `Foot` / `foot`。
-- **内容块按清单逐批迁**（#1667）：`lib/prefab-content.cjs` 的 `CONTENT_INSTANCES` 是「哪份弹窗的
-  哪个块引用哪份 prefab、几枚、必须有哪些 override」，`tools/audit-dialog-preview.cjs` 按它全量扫；
-  没迁的在审计的 `REMAINING` 里带理由登记（分批见 issue #1667：批二 `lib/Card`、批三 `lib/TabItem`、
-  批四要新建行 / 卡 prefab、批五格子）。判据只有一条：**预览里看到的就是运行时那一块** —— 
-  行结构与配色由目标 prefab 决定，只有「这一行是什么数据」写在生成器里。
+- **弹窗 prefab 里没有外壳**（#1689 收口）：壳由 `GameUiHelper.createDialog` 运行时建，prefab 只描述壳内本体。
+  守点 `tools/audit-dialog-shell.cjs` 扫全部 `ui/prefabs/dialogs/*.prefab`，要求 **0 枚 `DialogFrame` 实例**，
+  `preview_plate` / `preview_title` / … 也一个都不许留；`tools/audit-dialog-static.cjs` 另查预览块清零与
+  「每个滚动框恰好一枚行实例」。
+  手工在编辑器里把实例「展开」或断链会立刻红 —— 那时它又变成不再更新的复制。
+  #1673 起**页脚已整体删除**：守点还会拦回潮 —— 已删的 `DialogFoot.prefab` 实例又出现、
+  根下又有实体 `*_foot`、`DialogFrame.prefab` 或 `.ts` 里又长出 `Foot` / `foot`。
+- **列表样板行按清单登记**（#1667 → #1689）：`lib/prefab-content.cjs` 的 `CONTENT_SAMPLES` 是「哪份弹窗的
+  哪个 content 引用哪份行 prefab、样板行叫什么、必须有哪些 override」，`tools/audit-dialog-static.cjs` 按它全量扫；
+  还没行 prefab 的 content **留空**（空着是登记待办，不是画第二份复制）。
+  判据只有一条：**打开 prefab 看到的就是运行时那一块** —— 行结构与配色由目标 prefab 决定，
+  只有「这一行是什么数据」写在生成器里。
 - **行 prefab 的引用挂在本体 prefab 的字段上，不在场景里**（#1655，`TabStrip.tabItemPrefab` 同款）：
   `SkillListBody` 上 `@property({type: Prefab}) rowPrefab`，生成器把 `SkillRow.prefab.meta` 的 uuid
   现读出来写成 `{__uuid__, __expectedType__: "cc.Prefab"}` 塞进组件的序列化。效果是：打开
   `SkillListDialog.prefab` 选中根节点，**右侧属性面板直接看到「技能行 Prefab」并点它跳过去**。
   同一件事只许一处 —— 场景上的 `Game.skillRowPrefab` 静态注入已删，守点会拒绝场景里再出现该字段。
   两种引用各管一段：**字段引用**决定「运行时实例化哪份 prefab」（`createRow` 用），**嵌套实例**决定
-  「编辑器里看到什么」（`editor_preview` 里的三行）。前者手写进组件序列化，后者由 `b.instance()` 生成。
+  「编辑器里看到什么」（content 里那一枚样板行）。前者手写进组件序列化，后者由 `b.instance()` 生成。
 - **几何只能常量快照，就必须有人守**：生成器是 `.cjs`，读不了 TS 的 `configs`，`SKILL_ROW` 是
   `skillListDialogLayout.row` 的抄本。改 configs 忘了同步 → 编辑器里看到的尺寸与真机不一致，而
   任何其它测试都不会红。守点逐 key 比对（改完 configs 先改快照，再跑两个生成器）。

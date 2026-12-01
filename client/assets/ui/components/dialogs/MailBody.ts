@@ -40,9 +40,6 @@ export default class MailBody extends Component {
     return MailBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三行邮件示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
 
   /** 顶部小结（「未读 N · 待领 N」；居中于靠左的 240 宽块，与 createLabel 缺省一致） */
   @property({ type: Node })
@@ -93,7 +90,6 @@ export default class MailBody extends Component {
   public listContent: Node | null = null;
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.list) blockClickThrough(this.list);
     // prefab 里的文字都是 TextLabel 实例（字体烘在本体），这里只兜底代码现建的节点
@@ -107,7 +103,6 @@ export default class MailBody extends Component {
    */
   public isComplete(): boolean {
     return [
-      this.editorPreview,
       this.summary,
       this.claimAll,
       this.announcement,

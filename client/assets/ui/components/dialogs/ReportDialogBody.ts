@@ -100,10 +100,18 @@ export default class ReportDialogBody extends Component {
   @property({ type: Node })
   public reasonSlot: Node | null = null;
   /** 提交 / 取消 */
-  @property({ type: ToneButton })
-  public submitButton: ToneButton | null = null;
-  @property({ type: ToneButton })
-  public cancelButton: ToneButton | null = null;
+  @property({ type: Node })
+  public submitButtonNode: Node | null = null;
+  /** `submitButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get submitButton(): ToneButton | null {
+    return this.submitButtonNode?.getComponent(ToneButton) ?? null;
+  }
+  @property({ type: Node })
+  public cancelButtonNode: Node | null = null;
+  /** `cancelButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get cancelButton(): ToneButton | null {
+    return this.cancelButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   /** 当前选中的类别下标（默认第一项，玩家不用先点再交） */
   private selected = 0;

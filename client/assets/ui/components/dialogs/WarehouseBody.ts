@@ -32,9 +32,6 @@ export default class WarehouseBody extends Component {
     return WarehouseBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 网格示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 滚动视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;
@@ -42,8 +39,12 @@ export default class WarehouseBody extends Component {
   @property({ type: Node })
   public content: Node | null = null;
   /** 底部唯一按钮「一键整理」 */
-  @property({ type: ToneButton })
-  public tidyButton: ToneButton | null = null;
+  @property({ type: Node })
+  public tidyButtonNode: Node | null = null;
+  /** `tidyButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get tidyButton(): ToneButton | null {
+    return this.tidyButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 计数行左端（已用 / 总数 格） */
   @property({ type: Node })
   public countLabelNode: Node | null = null;
@@ -59,7 +60,6 @@ export default class WarehouseBody extends Component {
     return this.countHintNode?.getComponent(Label) ?? null;
   }
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));

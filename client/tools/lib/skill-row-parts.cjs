@@ -114,7 +114,7 @@ function addSkillRow(b, parentId, opt = {}) {
     hAlign: 2,
   });
 
-  // 升级按钮：`ToneButton` 组件载体（与旧 createToneButton(..., buttonTone.gold) 同款）
+  // 升级按钮：`lib/ToneButton.prefab` 的实例（#1689：只传 props，外形归 lib）
   const upgrade = b.toneButton("skill_upgrade", root, {
     x: W / 2 - R.insetRight - R.upgrade.width / 2,
     y: iconCenterY,
@@ -131,7 +131,7 @@ function addSkillRow(b, parentId, opt = {}) {
     nameLabelNode: { __id__: name },
     descLabelNode: { __id__: desc },
     shortcutLabelNode: { __id__: shortcut },
-    upgradeButton: { __id__: upgrade.tone },
+    upgradeButtonNode: { __id__: upgrade.node },
   });
 
   return { root, icon, name, desc, shortcut, upgrade, component };

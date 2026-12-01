@@ -41,9 +41,6 @@ export default class SocialBody extends Component {
     return SocialBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 帮会页示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /**
    * 页签条（`TabBar.prefab` 实例，#1681）
    *
@@ -152,23 +149,34 @@ export default class SocialBody extends Component {
 
   @property({ type: Node })
   public friendInputSlot: Node | null = null;
-  @property({ type: ToneButton })
-  public friendAddButton: ToneButton | null = null;
+  @property({ type: Node })
+  public friendAddButtonNode: Node | null = null;
+  /** `friendAddButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get friendAddButton(): ToneButton | null {
+    return this.friendAddButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   @property({ type: Node })
   public enemyInputSlot: Node | null = null;
-  @property({ type: ToneButton })
-  public enemyAddButton: ToneButton | null = null;
+  @property({ type: Node })
+  public enemyAddButtonNode: Node | null = null;
+  /** `enemyAddButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get enemyAddButton(): ToneButton | null {
+    return this.enemyAddButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   @property({ type: Node })
   public blockInputSlot: Node | null = null;
-  @property({ type: ToneButton })
-  public blockAddButton: ToneButton | null = null;
+  @property({ type: Node })
+  public blockAddButtonNode: Node | null = null;
+  /** `blockAddButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get blockAddButton(): ToneButton | null {
+    return this.blockAddButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   //#endregion
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     [
       this.incomingList,
@@ -190,7 +198,6 @@ export default class SocialBody extends Component {
    */
   public isComplete(): boolean {
     return [
-      this.editorPreview,
       this.tabBar,
       this.pageGuild,
       this.pageFriends,

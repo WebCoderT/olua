@@ -5,11 +5,8 @@
 // - #1494：根节点**先建、排数组里第一个 cc.Node** —— 根排最后时 Cocos 编辑器会把第一个子节点改名成 prefab 名
 // - #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
 //
-// 「编辑器里能看到 UI」的做法（与 #1517 角色信息同一套）：
-// 外壳（底板 / 标题 / 眉题 / 关闭键）由 DialogFrame.prefab 的嵌套实例提供（页脚 #1673 已整体退役），
-// 但它们的**行为接线在 start 里，start 不进编辑器执行路径**；同理本体的数据填充也不在编辑器跑。
-// 所以本 prefab 自带一块 `editor_preview`：真 VectorPlate 底板 + 真 FillRect 金线 + 真 Label 文案
-// + 一版示意地图（FillCircle 圆点 + 旋转 FillRect 连线）与示意右栏，运行时 WorldMapBody.onLoad 整块隐藏。
+// #1689 起没有 `editor_preview`：prefab 只留真实静态件（地图区容器 / 右栏 / 两份城卡模板 /
+// 「你在」条）。外壳由运行时 `createDialog` 建，地图上的连线、图节点、选中圈是运行时按快照绘制。
 //
 // 真实内容：`world_map_area` / `world_map_side` 是实体容器，城卡 / 聚合卡是两份 **inactive 模板**
 // （运行时按快照克隆并填文案），「你在」条是带两个 Label 的实体节点。连线 / 图节点 / 选中圈
@@ -309,131 +306,6 @@ const b = new PrefabBuilder("WorldMapDialog");
 const root = b.node("WorldMapDialog", null, [], [], 0, 0);
 const rootUt = b.uiTransform(PANEL.width, PANEL.height, root);
 
-//#region editor_preview：外壳 + 示意地图 + 示意右栏（运行时 WorldMapBody.onLoad 整块隐藏）
-const preview = b.node("editor_preview", root, [], [], 0, 0);
-const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
-const previewChildren = [];
-
-// 外壳 = `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
-//
-// 改前这里照着公共 prefab 画了 8 个节点：公共组件改版式时这份不会跟着变，而且文案是
-// 烘死的字符串，与运行时 `createDialog({title, eyebrow})` 传的各写了一遍。
-// 页脚 #1673 已整体退役（外壳里不再有 `Foot` 子树）。
-const shellStub = appendPrefabInstance(b, preview, {
-  rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-  overrides: shellOverrides(PANEL.width, PANEL.height, "世界地图", "WORLD · MAP"),
-});
-previewChildren.push(shellStub);
-
-// 示意地图：圆点 + 连线 + 名字（坐标是示意，不来自快照；运行时这一整块隐藏）
-const pMap = b.node("preview_map", preview, [], [], AREA.x, AREA.y);
-const pMapUt = b.uiTransform(AREA.width, AREA.height, pMap);
-b.objs[pMap]._components = [{ __id__: pMapUt }];
-const pMapChildren = [];
-
-const previewLine = (name, ax, ay, bx, by, tint, width) => {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const len = Math.hypot(dx, dy);
-  const deg = (Math.atan2(dy, dx) * 180) / Math.PI;
-  const id = b.nodeRot(name, pMap, [], [], (ax + bx) / 2, (ay + by) / 2, deg);
-  const ut = b.uiTransform(len, width, id);
-  const gfx = b.graphics(id);
-  const comp = b.fillRect(id, tint);
-  b.objs[id]._components = [{ __id__: ut }, { __id__: gfx }, { __id__: comp }];
-  return id;
-};
-pMapChildren.push(previewLine("preview_route_1", -260, 150, 40, 190, ROUTE, 1.6));
-pMapChildren.push(previewLine("preview_route_2", -260, 150, -80, 60, ROUTE, 1.6));
-pMapChildren.push(previewLine("preview_route_3", 40, 190, 200, 60, ROUTE, 1.6));
-pMapChildren.push(previewLine("preview_route_4", -80, 60, 120, -40, ROUTE, 1.6));
-pMapChildren.push(previewLine("preview_route_5", 120, -40, 250, -120, ROUTE, 1.6));
-
-const previewDot = (name, x, y, diameter, tint) => {
-  const id = b.node(name, pMap, [], [], x, y);
-  const ut = b.uiTransform(diameter, diameter, id);
-  const gfx = b.graphics(id);
-  const comp = b.fillCircle(id, tint);
-  b.objs[id]._components = [{ __id__: ut }, { __id__: gfx }, { __id__: comp }];
-  return id;
-};
-const previewText = (name, text, x, y, w, h, fontSize, tint, hAlign = 1) => {
-  const id = b.node(name, pMap, [], [], x, y);
-  const ut = b.uiTransform(w, h, id);
-  const label = b.label(id, text, fontSize, h, hAlign, 1, tint);
-  b.objs[id]._components = [{ __id__: ut }, { __id__: label }];
-  return id;
-};
-
-// 两座主城（金点 + 大字 + 等级行）与一个 Boss（朱红点）
-pMapChildren.push(previewDot("preview_city_dot_0", -260, 150, 12, GOLD_3));
-pMapChildren.push(previewText("preview_city_name_0", "洛阳", -260, 150 + 6 + 14, 140, 20, 16, GOLD_5));
-pMapChildren.push(previewText("preview_city_lv_0", "Lv.30", -260, 150 - 6 - 6, 140, 12, 9, GOLD_3));
-pMapChildren.push(previewDot("preview_city_dot_1", 40, 190, 12, GOLD_3));
-pMapChildren.push(previewText("preview_city_name_1", "比奇", 40, 190 + 6 + 14, 140, 20, 16, GOLD_5));
-pMapChildren.push(previewText("preview_city_lv_1", "Lv.20", 40, 190 - 6 - 6, 140, 12, 9, GOLD_3));
-pMapChildren.push(previewDot("preview_field_dot_2", -80, 60, 6, FIELD_DOT));
-pMapChildren.push(previewText("preview_field_name_2", "沃玛森林", -80, 60 - 3 - 7, 84, 12, 10, TEXT_3));
-pMapChildren.push(previewDot("preview_field_dot_3", 120, -40, 6, FIELD_DOT));
-pMapChildren.push(previewText("preview_field_name_3", "封魔谷", 120, -40 - 3 - 7, 84, 12, 10, TEXT_3));
-pMapChildren.push(previewDot("preview_field_dot_4", 200, 60, 6, FIELD_DOT));
-pMapChildren.push(previewText("preview_field_name_4", "白日门", 200, 60 - 3 - 7, 84, 12, 10, TEXT_3));
-pMapChildren.push(previewDot("preview_boss_dot_5", 250, -120, 6, HIGH_DOT));
-pMapChildren.push(previewText("preview_boss_name_5", "赤月峡谷", 250, -120 - 3 - 7, 84, 12, 10, TEXT_3));
-
-b.objs[pMap]._children = pMapChildren.map((id) => ({ __id__: id }));
-previewChildren.push(pMap);
-
-// 示意右栏：两张卡 + 「你在」条
-const pSide = b.node("preview_side", preview, [], [], SIDE.x, SIDE.y);
-const pSideUt = b.uiTransform(SIDE.width, SIDE.height, pSide);
-b.objs[pSide]._components = [{ __id__: pSideUt }];
-const pSideChildren = [];
-const previewCard = (name, y, isCity) => {
-  const card = b.node(name, pSide, [], [], 0, y);
-  const cardUt = b.uiTransform(CARD.width, CARD.height, card);
-  const cardGfx = b.graphics(card);
-  const cardFill = b.roundRect(card, isCity ? CARD_CITY_FILL : CARD_FILL, isCity ? GOLD_3 : LINE_2, 1, CARD.radius);
-  b.objs[card]._components = [{ __id__: cardUt }, { __id__: cardGfx }, { __id__: cardFill }];
-  const title = b.node("preview_card_title", card, [], [], 0, CARD.height / 2 - 16);
-  const titleUt = b.uiTransform(170, 16, title);
-  const titleLabel = b.label(title, isCity ? "主城名" : "野外", 12, 16, 1, 1, GOLD_4);
-  b.objs[title]._components = [{ __id__: titleUt }, { __id__: titleLabel }];
-  const desc = b.node("preview_card_desc", card, [], [], 0, -2);
-  const descUt = b.uiTransform(170, 26, desc);
-  const descLabel = b.label(desc, "Lv.1 ~ 1", 9, 26, 1, 1, TEXT_3);
-  b.objs[desc]._components = [{ __id__: descUt }, { __id__: descLabel }];
-  const count = b.node("preview_card_count", card, [], [], 0, -CARD.height / 2 + 6 + 1);
-  const countUt = b.uiTransform(170, 12, count);
-  const countLabel = b.label(count, isCity ? "主城 · 步行枢纽" : "图 ×1", 9, 12, 1, 1, TEXT_2);
-  b.objs[count]._components = [{ __id__: countUt }, { __id__: countLabel }];
-  b.objs[card]._children = [{ __id__: title }, { __id__: desc }, { __id__: count }];
-  return card;
-};
-pSideChildren.push(previewCard("preview_card_0", SIDE.height / 2 - CARD.height / 2, true));
-pSideChildren.push(previewCard("preview_card_1", SIDE.height / 2 - CARD.height / 2 - (CARD.height + CARD.gap), false));
-pSideChildren.push(previewCard("preview_card_2", SIDE.height / 2 - CARD.height / 2 - 2 * (CARD.height + CARD.gap), false));
-const pHere = b.node("preview_here", pSide, [], [], 0, SIDE.height / 2 - CARD.height / 2 - 3 * (CARD.height + CARD.gap) + CARD.gap);
-const pHereUt = b.uiTransform(HERE.width, HERE.height, pHere);
-const pHereGfx = b.graphics(pHere);
-const pHereFill = b.roundRect(pHere, HERE_FILL, LINE_2, 1, CARD.radius);
-b.objs[pHere]._components = [{ __id__: pHereUt }, { __id__: pHereGfx }, { __id__: pHereFill }];
-const pHereLabel = b.node("preview_here_text", pHere, [], [], -4, 0);
-const pHereLabelUt = b.uiTransform(HERE.width - 76, HERE.height, pHereLabel);
-const pHereLabelComp = b.label(pHereLabel, "你在 洛阳", 11, HERE.height, 1, 1, TEXT_2);
-b.objs[pHereLabel]._components = [{ __id__: pHereLabelUt }, { __id__: pHereLabelComp }];
-const pHereGo = b.node("preview_here_go", pHere, [], [], HERE.width / 2 - 38, 0);
-const pHereGoUt = b.uiTransform(64, 22, pHereGo);
-const pHereGoComp = b.label(pHereGo, "步行前往", 10, 22, 1, 1, ON_GOLD);
-b.objs[pHereGo]._components = [{ __id__: pHereGoUt }, { __id__: pHereGoComp }];
-b.objs[pHere]._children = [{ __id__: pHereLabel }, { __id__: pHereGo }];
-pSideChildren.push(pHere);
-b.objs[pSide]._children = pSideChildren.map((id) => ({ __id__: id }));
-previewChildren.push(pSide);
-
-b.objs[preview]._children = previewChildren.map((id) => ({ __id__: id }));
-b.objs[preview]._components = [{ __id__: previewUt }];
-//#endregion
 
 //#region 地图区（运行时往里画连线 / 图节点 / 选中圈）
 const area = b.node(AREA.name, root, [], [], AREA.x, AREA.y);
@@ -494,7 +366,6 @@ b.objs[side]._components = [{ __id__: sideUt }];
 
 // 根组件：UITransform + WorldMapBody（@property 引用全部指向真实节点 / Label）
 const bodyComp = b.custom(BODY, root, {
-  editorPreview: { __id__: preview },
   mapArea: { __id__: area },
   side: { __id__: side },
   hereBar: { __id__: here },
@@ -504,10 +375,9 @@ const bodyComp = b.custom(BODY, root, {
   fieldCardTemplate: { __id__: fieldTpl.card },
 });
 b.objs[root]._components = [{ __id__: rootUt }, { __id__: bodyComp }];
-b.objs[root]._children = [{ __id__: preview }, { __id__: area }, { __id__: side }];
+b.objs[root]._children = [{ __id__: area }, { __id__: side }];
 
 b.finish([
-  "editorPreview",
   "mapArea",
   "side",
   "hereBar",
