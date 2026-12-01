@@ -66,6 +66,8 @@
 - `image-manifest.json` / `audio-manifest.json` 是生成产物、不入库；dev 选择器现扫目录。
 - **素材目录改名 = 三处同批**（#1702）：管理端 `rootDir` + 库里存量完整路径（启动迁移按前缀收平）+ 文档/夹具；`audit-resource-refs` 第 5 层核 `rootDir` 与磁盘。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板在服务器渲染。
+- **管理端缩略图尺寸只由组件的 `size` 给**（#1720）：`GameIcon` 的 img 必须 `max-w-none`、`GameFrame`/`FrameAnimation` 画布必须 `maxWidth/maxHeight = size`。表格是 `w-full min-w-[720px]` auto-layout，preflight 的 `img{max-width:100%}` 让「图」列最小宽度算成 0 → 列被压到比 40 窄而高度不变 = 图标横向挤扁（`object-contain` 无效）。守点 `tools/test-thumbnail-size.ts`。
+- 管理端**显示效果**可以离线验：`vite build` 的 `dist/assets/index-*.css` + `/tmp` 的 HTML（照抄真实类名）+ `Chrome --headless=new --no-sandbox --screenshot`，免登录免起服（老 `--headless` 截不出图）。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器 `select-none`；`Field` 是 `<label>`，放按钮要 `preventDefault`。
 - 状态编辑弹窗用 `xl`（#1706）：13 列等级表靠 table auto-layout 压到 72px 一屏放下；`Input` 自带 `w-full` 且 CSS 里在 `w-16` 之后 → 写 `className="w-16"` 不生效，但当前自动收缩更稳，别改成外层定宽（窄窗口会横滚）。
 - **异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅**（#1646）；`ensure…()` 判据写「数据到手」；`gameData` 写完必须 `refreshGameData()`；档位选项按 `growthLevels`。
