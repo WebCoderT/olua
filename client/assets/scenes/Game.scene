@@ -374,10 +374,6 @@
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
       "__expectedType__": "cc.Prefab"
     },
-    "dialogFootPrefab": {
-      "__uuid__": "64228bff-2772-4b44-9a06-58a6e326913a",
-      "__expectedType__": "cc.Prefab"
-    },
     "mapPreviewDialogPrefab": {
       "__uuid__": "7d21c4a8-59be-4c3f-9d10-6e2a8b47c935",
       "__expectedType__": "cc.Prefab"

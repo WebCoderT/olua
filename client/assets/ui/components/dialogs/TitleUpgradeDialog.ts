@@ -55,7 +55,10 @@ export default class TitleUpgradeDialog {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前称号（不在链上时停在链首 —— 列表里本来就没有它）
     this.selectedLevel = defaultSelectedLevel(role?.title ?? 0);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
+      ...layout.footTexts,
+      textWidth: layout.footTextWidth,
+    });
     this.view = this.mountPrefab(dialog);
     if (this.view) {
       // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName —— prefab 根是弹窗的子节点，
@@ -67,9 +70,8 @@ export default class TitleUpgradeDialog {
       this.upgradeButton = this.view.upgradeButton?.node ?? null;
       this.costValue = this.view.costValue;
       this.bindGoldLabel = this.view.balanceValue;
-      // 提示行与页脚文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
+      // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）；页脚随外壳建（#1669）
       this.view.setShowline(layout.showline.text);
-      this.view.setFootTexts(layout.footTexts.left, layout.footTexts.right);
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.upgradeButton?.onTap(() => this.upgrade(), this);
     } else {
@@ -107,10 +109,6 @@ export default class TitleUpgradeDialog {
    * 建完把各部件记进字段（refresh 两条路径共用同一批字段）。
    */
   private buildLegacy(dialog: Node) {
-    // 页脚（稿 17-growth 的 .panel-foot）
-    dialog.addChild(
-      GameUiHelper.createDialogFoot("title_upgrade_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
-    );
     // 中栏容器（稿 .gcenter：边框 + 深底，垫在名牌动画与文字之下）
     dialog.addChild(GameUiHelper.createGrowthCenter("title_center", layout.center));
     // 左：称号等级列表（可上下滑动）

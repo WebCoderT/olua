@@ -51,8 +51,8 @@ const WARDROBE = {
   effective: { x: 367.5, y: -90, width: 109, height: 38, fontSize: 13 },
   /** growthShowline：224×44 @(310,-140)，内边距 8、勾与字间距 8、勾 15 */
   showline: { x: 310, y: -140, width: 224, height: 44, padding: 8, gap: 8, checkSize: 15, lineHeight: 13 },
-  /** dialogFootLayout(880×540, 300)：线 -246、字 -262、两端 ∓270 */
-  foot: { lineY: -246, textY: -262, leftX: -270, rightX: 270, width: 300, height: 14 },
+  /** 单侧页脚文字块宽（几何由 `footOverrides()` 按 880×540 现算，不在这里抄坐标 —— #1669） */
+  footTextWidth: 300,
 };
 
 /**
@@ -272,8 +272,14 @@ function buildWardrobe(k) {
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
   // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
-  // 页脚不在这里 mock —— 两窗的页脚都是**实体** DialogFoot（在根下）。
-  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
+  // 页脚自 #1669 起在外壳里：文案与宽度走 override，不再有实体 wardrobe_foot 节点。
+  const preview = shellPreview(b, root, {
+    width: W,
+    height: H,
+    title: k.title,
+    eyebrow: k.eyebrow,
+    foot: { ...k.footTexts, textWidth: WARDROBE.footTextWidth },
+  });
   buildWardrobePreview(b, preview, k);
 
   // ① 页签（两颗实体 TabItem：prefab 化前称号走 TabStrip.prefab、元神走 tab-kit 手拼）
@@ -398,35 +404,6 @@ function buildWardrobe(k) {
     lineHeight: WARDROBE.showline.lineHeight,
   });
 
-  // ⑦ 页脚（实体 DialogFoot：本窗页脚一直是手工建的，prefab 直接带，运行时只 setTexts）
-  const foot = b.group("wardrobe_foot", root, { x: 0, y: 0, w: WARDROBE.foot.width, h: WARDROBE.foot.height });
-  const rule = b.fillRect("Rule", foot, { x: 0, y: WARDROBE.foot.lineY, w: WARDROBE.foot.width, h: 1, fill: T.line[1] });
-  const footLeft = b.label("Left", foot, {
-    x: WARDROBE.foot.leftX,
-    y: WARDROBE.foot.textY,
-    w: WARDROBE.foot.width,
-    h: WARDROBE.foot.height,
-    text: k.footTexts.left,
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 0,
-  });
-  const footRight = b.label("Right", foot, {
-    x: WARDROBE.foot.rightX,
-    y: WARDROBE.foot.textY,
-    w: WARDROBE.foot.width,
-    h: WARDROBE.foot.height,
-    text: k.footTexts.right,
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 2,
-  });
-  const footComp = b.custom(scriptType("ui/components/dialogs/DialogFoot.ts.meta"), foot, {
-    rule: { __id__: rule },
-    leftLabel: { __id__: b.compIdOf(footLeft, "cc.Label") },
-    rightLabel: { __id__: b.compIdOf(footRight, "cc.Label") },
-  });
-
   b.custom(scriptType("ui/components/dialogs/GrowthWardrobeBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
     center: { __id__: center },
@@ -442,7 +419,6 @@ function buildWardrobe(k) {
     showlineText: { __id__: b.compIdOf(showlineText, "cc.Label") },
     wearButton: { __id__: wear.tone },
     effectiveButton: { __id__: effective.tone },
-    foot: { __id__: footComp },
   });
   return b;
 }

@@ -1,7 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab, Size } from "cc";
 import TabItem from "./TabItem";
 import ToneButton from "../common/ToneButton";
-import DialogFoot from "./DialogFoot";
 import UiHelper from "../../helpers/UiHelper";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/layout/icons";
@@ -26,7 +25,7 @@ export type GrowthWardrobeKind = "title" | "soul";
  * - 中栏容器（`wardrobe_center`）、左列表滚动区（`<list>` / `<list>_content`）；
  * - 中栏动画槽 / 信息槽、右栏属性槽（内容随选中档重建，槽位只是锚点）；
  * - 动作分隔线、佩戴 / 生效双按钮、按钮下提示行；
- * - 页脚（`wardrobe_foot`：本窗页脚一直是手工建的，prefab 直接带实体）。
+* - 页脚：由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：实体页脚节点与独立页脚组件都已删除）
  *
  * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行仍由 `GrowthWardrobeDialog` 运行时重建
  * （数据来自升级链 / 角色快照），`editor_preview` 里放的是示意图，运行时隐藏。
@@ -85,10 +84,6 @@ export default class GrowthWardrobeBody extends Component {
   /** 属性生效按钮 */
   @property({ type: ToneButton })
   public effectiveButton: ToneButton | null = null;
-  /** 页脚（线 + 两端小字；几何已烘在 prefab 里） */
-  @property({ type: DialogFoot })
-  public foot: DialogFoot | null = null;
-
   protected onLoad() {
     if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
@@ -102,7 +97,7 @@ export default class GrowthWardrobeBody extends Component {
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
-  /** @property 引用是否齐全（foot 缺失不算致命：页脚少两块小字不影响切槽位） */
+  /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
   public isComplete(): boolean {
     return !!(
       this.editorPreview &&
@@ -125,8 +120,4 @@ export default class GrowthWardrobeBody extends Component {
     if (this.showlineText) this.showlineText.string = text;
   }
 
-  /** 写页脚两端文案 */
-  public setFootTexts(left: string, right: string): void {
-    this.foot?.setTexts(left, right);
-  }
 }

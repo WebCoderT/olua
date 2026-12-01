@@ -26,15 +26,10 @@ export const dialogFramePrefab = {
     closeButton: "CloseButton",
     title: "Title",
     titleRule: "TitleRule",
-  },
-};
-
-/** 弹窗页脚 prefab 的运行时契约（#1386）：分隔线与两端小字的结构在 prefab，几何/文案运行时写 */
-export const dialogFootPrefab = {
-  nodes: {
-    rule: "Rule",
-    left: "Left",
-    right: "Right",
+    foot: "Foot",
+    footRule: "FootRule",
+    footLeft: "FootLeft",
+    footRight: "FootRight",
   },
 };
 
@@ -129,32 +124,27 @@ export const dialogFrame = {
     color: T.text[3],
     hoverColor: T.text[1],
   },
-};
-
-/**
- * 弹窗页脚几何（ui.css `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
- *
- * #1386 起页脚结构/字号/颜色在 `ui/prefabs/dialogs/DialogFoot.prefab`，
- * 这里只剩**随面板尺寸变的摆位几何**：线距面板底 24（`--sp-6` + 字高的一半）、
- * 字中心距底 8；两端文字块宽 `textWidth`，内缘距面板边 `inset`（= `--pad-dialog` 20）
- * → 左块中心 = -半宽 + inset + 半宽文字块。
- *
- * @param size 弹窗尺寸（页脚按**面板高度**贴底，不含外框）
- * @param textWidth 单侧文字块宽（两端各一块，居中会让长句截断，所以给足）
- */
-
-export function dialogFootLayout(size: Size, textWidth = 300, inset = T.spacing.padDialog) {
-  const halfWidth = size.width / 2;
-  const halfHeight = size.height / 2;
-  return {
-    lineY: -halfHeight + 24,
-    textY: -halfHeight + 8,
-    leftX: -halfWidth + inset + textWidth / 2,
-    rightX: halfWidth - inset - textWidth / 2,
-    width: textWidth,
+  /**
+   * 页脚几何（ui.css `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
+   *
+   * #1669 起页脚并入外壳（`DialogFrame.prefab` 的 `Foot` 子树），不再有独立组件：
+   * 结构/字号/颜色在 prefab，**随面板尺寸变的摆位**由 `DialogFrame.relayout` 用本段常量算。
+   * 线距面板底 24（`--sp-6` + 字高的一半）、字中心距底 8；两端文字块宽 `textWidth`，
+   * 内缘距面板边 `T.spacing.padDialog`（20）→ 左块中心 = -半宽 + inset + 文字块半宽。
+   */
+  foot: {
+    /** 分隔线中心距面板底边 */
+    insetBottom: 24,
+    /** 文字中心距面板底边 */
+    textInsetBottom: 8,
+    /** 页脚整体块高（Label 行高） */
     height: 14,
-  };
-}
+    /** 单侧文字块内缘距面板左右边（= `--pad-dialog`） */
+    insetX: T.spacing.padDialog,
+    /** 单侧文字块宽（两端各一块；每窗可覆盖 —— 长句给宽、窄窗给窄） */
+    textWidth: 300,
+  },
+};
 
 //#endregion
 

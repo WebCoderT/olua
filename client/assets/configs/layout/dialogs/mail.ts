@@ -6,7 +6,6 @@
  * 颜色 / 字号（`audit-config-leak` 盯着这条）。
  */
 import { Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 /**
@@ -131,7 +130,7 @@ export const mailDialogLayout = {
     removeFontSize: T.fontSize.f10,
   },
   /** 页脚（稿 `.panel-foot`）：左操作提示 / 右一键领取范围说明 */
-  foot: dialogFootLayout(new Size(600, 450), 250),
+  footTextWidth: 250,
 };
 
 /**

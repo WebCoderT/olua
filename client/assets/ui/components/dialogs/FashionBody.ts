@@ -8,8 +8,8 @@ const { ccclass, property } = _decorator;
  * 时装弹窗**本体**组件（#1599 批 3b）
  *
  * 本体是 `ui/prefabs/dialogs/FashionDialog.prefab`，由 Game 场景的 `Game.fashionDialogPrefab`
- * 静态注入。外壳与页脚仍由 `BaseDialog.openFrame` → `DialogFrame.prefab` / `DialogFoot.prefab`
- * 提供（`fashionDialogLayout` 自带 `foot + footTexts`）—— 这里承载外壳里的两件静态件：
+ * 静态注入。外壳（含页脚）仍由 `BaseDialog.openFrame` → `DialogFrame.prefab`
+ * 提供（`fashionDialogLayout` 自带 `footTexts` / `footTextWidth`，#1669）—— 这里承载外壳里的两件静态件：
  * - 顶部「当前穿戴」行（`fashion_current`）；
  * - 四列卡片滚动区的视口与内容容器（`fashion_list` / `fashion_list_content`）。
  *

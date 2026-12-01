@@ -4,7 +4,6 @@
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
 import { Color, Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 export const mapTeleportDialogLayout = {
@@ -225,7 +224,7 @@ export const mapPreviewDialogLayout = {
     endDotRadius: 7,
   },
   /** 页脚（稿 19-map 的 .panel-foot） */
-  foot: dialogFootLayout(new Size(720, 520), 300),
+  footTextWidth: 300,
   footTexts: { left: "左键寻路 · 右键直接传送", right: "传送有冷却，战斗中不可用" },
 };
 

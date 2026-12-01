@@ -19,8 +19,8 @@ export type SocialAddKey = "friend" | "enemy" | "block";
  * 社交弹窗**本体**组件（#1620 批 4c）
  *
  * 本体是 `ui/prefabs/dialogs/SocialDialog.prefab`，由 Game 场景的 `Game.socialDialogPrefab`
- * 静态注入。外壳仍由 `DialogFrame.prefab` 提供 —— **本窗没有 `DialogFoot`**
- * （`socialDialogLayout` 不带 foot / footTexts）：底部的「输入角色名 + 按钮」是本体的实体节点
+ * 静态注入。外壳仍由 `DialogFrame.prefab` 提供 —— **本窗没有页脚**
+ * （`socialDialogLayout` 不带 `footTexts`）：底部的「输入角色名 + 按钮」是本体的实体节点
  * （`layout.addRow`），好友 / 敌人 / 黑名单三页各一套。
  *
  * 这里承载五枚页签 + 五块页容器 + 四页的静态件（段落标题 / 滚动视口 / 输入槽 / 底部小键）。

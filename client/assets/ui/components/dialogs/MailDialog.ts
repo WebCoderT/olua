@@ -75,12 +75,12 @@ export default class MailDialog {
       return;
     }
     if (this.dialog && !isValid(this.dialog)) this.reset();
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    // 页脚（稿 09-mail 的 .panel-foot）：左操作提示 / 右一键领取范围 —— 随外壳一起建（#1669）
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
+      ...mailFootTexts,
+      textWidth: layout.footTextWidth,
+    });
     blockClickThrough(dialog);
-    // 页脚（稿 09-mail 的 .panel-foot）：左操作提示 / 右一键领取范围
-    dialog.addChild(
-      GameUiHelper.createDialogFoot("mail_foot", layout.size.width, layout.foot, mailFootTexts.left, mailFootTexts.right),
-    );
     LayerManager.addDialogToUILayer(dialog);
     this.dialog = dialog;
     // prefab 路径：小结 / 两枚抬头键 / 五枚页签（含未读角标）/ 列表视口都是实体节点，

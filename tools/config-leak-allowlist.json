@@ -162,7 +162,7 @@
     {
       "file": "ui/helpers/parts/dialog-builder.ts",
       "rule": "cn",
-      "reason": "createDialog / createDialogFoot 的 prefab 未注入 throw：这是「场景配置错误」的开发期报错（fail fast，#1386），不是玩家可见文案——玩家正常流程永远看不到它，报错措辞面向维护者，搬进 configs 只会让文案 key 指向一条不该被运营调的调试信息。"
+      "reason": "createDialog 的 DialogFrame.prefab 未注入 throw：这是「场景配置错误」的开发期报错（fail fast，#1386），不是玩家可见文案——玩家正常流程永远看不到它，报错措辞面向维护者，搬进 configs 只会让文案 key 指向一条不该被运营调的调试信息。"
     },
     {
       "file": "ui/components/dialogs/WorldMapDialog.ts",

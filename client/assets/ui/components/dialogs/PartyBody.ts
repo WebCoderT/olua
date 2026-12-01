@@ -14,7 +14,7 @@ export type PartyTab = "members" | "invite";
  *
  * 本体是 `ui/prefabs/dialogs/PartyDialog.prefab`，由 Game 场景的
  * `Game.partyDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
- * **本窗没有 `DialogFoot`**（`partyDialogLayout` 不带 foot / footTexts）：
+ * **本窗没有页脚**（`partyDialogLayout` 不带 footTexts）：
  * 「邀请 / 退出 / 解散」是本体的三枚行内小键，摆位 = `layout.footer` 的三个点，
  * 显隐随身份切（邀请恒在 / 退出看是否在队 / 解散只看队长），位置不变。
  *

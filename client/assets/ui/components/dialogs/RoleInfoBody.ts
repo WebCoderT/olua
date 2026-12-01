@@ -47,8 +47,8 @@ const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof t
  *
  * 本体是 `ui/prefabs/dialogs/RoleInfoDialog.prefab`，由 Game 场景的
  * `Game.roleInfoDialogPrefab` 静态注入（DialogFrame / NpcDialog 同一套，不走 resources.load）。
- * 弹窗外壳与页脚仍由 `GameUiHelper.createDialog` / `createDialogFoot` 复用
- * DialogFrame / DialogFoot 两个 prefab —— 与 MapPreviewDialog 同口径：这里只承载
+ * 弹窗外壳（含页脚）由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
+ * 与 MapPreviewDialog 同口径：这里只承载
  * 「角色信息弹窗独有」的内容层，不复制第二份壳。
  *
  * ## prefab 里能看到什么

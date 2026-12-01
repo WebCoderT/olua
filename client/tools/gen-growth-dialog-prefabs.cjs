@@ -43,8 +43,6 @@ const GEOM = {
   showline: { x: 310, y: -140, width: 224, height: 44, padding: 8, gap: 8, checkSize: 15, lineHeight: 13 },
   /** growthUpgradeButton：224×46 @(310,-90)、16 号字 */
   button: { x: 310, y: -90, width: 224, height: 46, fontSize: 16 },
-  /** dialogFootLayout(880×540, 300)：线 -246、字 -262、两端 ∓270 */
-  foot: { lineY: -246, textY: -262, leftX: -270, rightX: 270, width: 300, height: 14 },
 };
 
 /**
@@ -81,7 +79,6 @@ const KINDS = [
     showlineText: "勾选「外显」后，当前战魂挂在主角右上角",
     button: "soul_upgrade_button",
     buttonText: "升 级",
-    foot: "war_soul_foot",
     footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
   },
   {
@@ -111,7 +108,6 @@ const KINDS = [
     showlineText: "称号解锁后常显头顶，全服可见",
     button: "title_upgrade_button",
     buttonText: "升 级",
-    foot: "title_upgrade_foot",
     footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
   },
   {
@@ -141,7 +137,6 @@ const KINDS = [
     showlineText: "晋升后头顶军衔红字同步更换",
     button: "rank_upgrade_button",
     buttonText: "晋 升",
-    foot: "rank_upgrade_foot",
     footTexts: { left: "左栏列出全部阶位 · 点一档看差异", right: "晋升消耗绑定元宝，由服务端结算" },
   },
 ];
@@ -307,7 +302,8 @@ function buildKind(k) {
   b.ui(root, W, H);
   // 第一子节点：外壳 = DialogFrame.prefab 的嵌套实例（#1662），运行时 Body.onLoad 隐藏。
   // 页脚不在这里 mock —— 三窗的页脚都是**实体** DialogFoot（在根下，打开 prefab 就能看见）。
-  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow });
+  // 页脚随外壳（#1669）：文案与单侧宽度走 override，不再画实体
+  const preview = shellPreview(b, root, { width: W, height: H, title: k.title, eyebrow: k.eyebrow, foot: { ...k.footTexts, textWidth: 300 } });
   buildPreview(b, preview, k);
 
   // ① 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的 paintRoundedPanel）
@@ -388,35 +384,6 @@ function buildKind(k) {
     tone: "primary",
   });
 
-  // ⑦ 页脚（实体 DialogFoot：本窗页脚一直是手工建的，prefab 直接带，运行时只 setTexts）
-  const foot = b.group(k.foot, root, { x: 0, y: 0, w: GEOM.foot.width, h: GEOM.foot.height });
-  const rule = b.fillRect("Rule", foot, { x: 0, y: GEOM.foot.lineY, w: GEOM.foot.width, h: 1, fill: T.line[1] });
-  const footLeft = b.label("Left", foot, {
-    x: GEOM.foot.leftX,
-    y: GEOM.foot.textY,
-    w: GEOM.foot.width,
-    h: GEOM.foot.height,
-    text: k.footTexts.left,
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 0,
-  });
-  const footRight = b.label("Right", foot, {
-    x: GEOM.foot.rightX,
-    y: GEOM.foot.textY,
-    w: GEOM.foot.width,
-    h: GEOM.foot.height,
-    text: k.footTexts.right,
-    fontSize: 11,
-    color: T.text[4],
-    hAlign: 2,
-  });
-  const footComp = b.custom(scriptType("ui/components/dialogs/DialogFoot.ts.meta"), foot, {
-    rule: { __id__: rule },
-    leftLabel: { __id__: b.compIdOf(footLeft, "cc.Label") },
-    rightLabel: { __id__: b.compIdOf(footRight, "cc.Label") },
-  });
-
   b.custom(scriptType(`ui/components/dialogs/${k.body}.ts.meta`), root, {
     editorPreview: { __id__: preview },
     center: { __id__: center },
@@ -431,7 +398,6 @@ function buildKind(k) {
     costValue: { __id__: b.compIdOf(costValue, "cc.Label") },
     balanceValue: { __id__: b.compIdOf(balanceValue, "cc.Label") },
     upgradeButton: { __id__: button.tone },
-    foot: { __id__: footComp },
   });
   return b;
 }

@@ -229,10 +229,10 @@ try {
 
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 / 页脚 = DialogFrame / DialogFoot 两份公共 prefab 的嵌套实例（#1662）
+    // 外壳（含页脚，自 #1669）= DialogFrame.prefab 的嵌套实例（#1662）
     const shellErrs = shellPreviewErrors(objs, { label: contract.name, foot: expectFoot });
     check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
-    check("真实页脚由 createDialogFoot 运行时建（prefab 里不烘 DialogFoot）", !objs.some((o) => o.__type__ === compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid)));
+    check("prefab 里没有已删除的 DialogFoot 组件（#1669）", !JSON.stringify(objs).includes("68e5fUsxkFP4ZZJMD6CoUCh"));
     check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
 
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
@@ -512,7 +512,10 @@ try {
   check("反证：契约键写错拿不到", !("nonexistent" in mailContract.nodes) && !("nonexistent" in mallContract.nodes));
 
   // 页脚归属：本批两窗**有** foot（与 4c 的社交 / 帮会相反）—— 先钉住 configs 侧的前提
-  check("反证：两窗 layout 都有 foot（所以外壳示意必须有页脚件）", /foot: dialogFootLayout\(/.test(mailLayout) && /foot: dialogFootLayout\(/.test(mallLayout));
+  check(
+    "反证：页脚宽度两种形态都覆盖（mail 显式 250 / mall 用外壳缺省 300）",
+    /footTextWidth: 250/.test(mailLayout) && !/footTextWidth/.test(mallLayout),
+  );
 
   // 页签从左到右单调递增
   const mailTabXs = MAIL_TAB_FIELDS.map((f) => mailPrefab.byName(mailContract.nodes[f])._lpos.x);

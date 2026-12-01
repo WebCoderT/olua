@@ -9,8 +9,8 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/MapPreviewDialog.prefab`（改版式在 Cocos 编辑器里改），由 Game 场景的
  * `Game.mapPreviewDialogPrefab` 静态注入（与 DialogFrame / NpcDialog 同一套，不走 resources.load）。
- * 弹窗外壳与页脚仍由 `GameUiHelper.createDialog` / `createDialogFoot` 复用 DialogFrame / DialogFoot
- * 两个 prefab —— 这里只承载「这张弹窗独有」的内容层，不复制第二份壳。
+ * 弹窗外壳（含页脚）由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
+ * 这里只承载「这张弹窗独有」的内容层，不复制第二份壳。
  *
  * ## 为什么预览图要按比例算
  * `preview.jpg` 是地图像素的等比缩略（例 00000 = 512×392 ≈ 1.31），而内容区只有一块最大框
