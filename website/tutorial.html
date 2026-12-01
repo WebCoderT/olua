@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>使用教程 · olua 开源项目</title>
-  <meta name="description" content="olua 完整使用教程：从登录、创建角色、背包与成长，到管理端的账号、装备、掉落、地图、公告与系统配置，全部配真机截图。" />
+  <title>完整使用教程 · olua 开源项目</title>
+  <meta name="description" content="olua 完整使用教程：客户端从登录、创角、战斗、背包到成长与传送；管理端从账号、装备、地图绘制、刷怪、掉落到配置回滚，逐项操作说明。" />
   <link rel="canonical" href="https://yimw.cn/tutorial.html" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://yimw.cn/tutorial.html" />
-  <meta property="og:title" content="使用教程 · olua 开源项目" />
-  <meta property="og:description" content="olua 完整使用教程：客户端从登录到成长，管理端从账号到地图配置，全部配真机截图。" />
+  <meta property="og:title" content="完整使用教程 · olua 开源项目" />
+  <meta property="og:description" content="客户端使用 + 管理端配置使用，一本能照着做的 olua 系统手册。" />
   <meta property="og:image" content="https://yimw.cn/assets/img/%E6%96%B0%E6%89%8B%E6%9D%91.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="assets/icons/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="256x256" href="assets/icons/logo-256.png" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/tutorial.css" />
 </head>
 <body>
   <div class="site-notice"><b>公告</b><span class="site-notice__full">：网页版试玩已停开；v1.0.0 客户端安装包可下载（加入 QQ 群 1124215785 获取），源码与自建部署文档照常开放</span><span class="site-notice__short">：网页版试玩已停开，安装包可下载</span><a href="download.html">去下载 →</a></div>
@@ -44,523 +45,58 @@
   </header>
 
   <section class="page-hero">
-    <p class="page-hero__crumb reveal">PLAYER &amp; OPERATOR GUIDE · 全流程</p>
-    <h1 class="page-hero__title reveal">使用教程</h1>
-    <p class="page-hero__sub reveal">从第一次登录，到运营后台改一条配置 —— 每一步都配真机截图</p>
+    <p class="page-hero__crumb reveal">SYSTEM MANUAL · 客户端 / 管理端</p>
+    <h1 class="page-hero__title reveal">完整使用教程</h1>
+    <p class="page-hero__sub reveal">一本能照着做的说明书：每个功能填什么、点哪里、在哪里验证</p>
   </section>
-
-  <section class="section">
-    <div class="prose reveal">
-      <p>这份教程分两段：前半段是<b>玩家侧</b>，从登录、创建角色到背包、成长与社交；后半段是<b>管理端</b>，
-         按左侧导航顺序把每个页面讲一遍。所有截图都来自本地部署后的真实运行画面，点击任意截图可看原图。</p>
-      <div class="toc">
-        <a href="#start">01 开始游戏</a>
-        <a href="#hud">02 界面与操作</a>
-        <a href="#growth">03 成长与社交</a>
-        <a href="#admin-start">04 管理端入门</a>
-        <a href="#admin-ops">05 运营管理</a>
-        <a href="#admin-combat">06 战斗与装备</a>
-        <a href="#admin-world">07 世界与表现</a>
-        <a href="#admin-growth">08 养成与玩法</a>
-        <a href="#admin-system">09 系统管理</a>
-        <a href="#recipes">10 常用操作速查</a>
-      </div>
+<div class="manual-shell">
+<aside class="manual-sidebar" id="manualSidebar">
+  <div class="manual-sidebar__top">
+    <span class="manual-sidebar__label">本手册目录</span>
+    <div class="manual-search">
+      <input id="manualSearch" type="search" placeholder="搜索功能，如：碰撞、背包、回滚" aria-label="搜索教程目录" />
+      <button id="manualSearchGo" type="button" title="跳到第一个结果">定位</button>
     </div>
-  </section>
-
-  <!-- ==================== 玩家侧 ==================== -->
-  <section class="section section--alt" id="start">
-    <div class="section__head reveal">
-      <h2 class="section__title">01 · 开始游戏</h2>
-      <p class="section__sub">登录 → 选区 → 建角色 → 进新手村</p>
+    <div class="manual-sidebar__tools">
+      <button id="manualExpandAll" type="button">全部展开</button>
+      <button id="manualCollapseAll" type="button">全部收起</button>
+      <button id="manualPrint" type="button">打印</button>
+      <button id="manualSidebarClose" type="button">关闭</button>
     </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>线上试玩已关闭，本页讲的是<b>自己部署一份</b>之后的玩法：按 <a href="deploy.html">部署说明</a> 起好服务，
-           再用浏览器打开你自己的地址，不需要下载安装客户端。第一次来先注册；账号下最多三个角色，选错职业不用重开账号。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/登录.jpg" target="_blank" rel="noopener"><img src="assets/img/登录.jpg" alt="登录界面：账号、密码与区服" loading="lazy" /></a>
-          <figcaption><b>登录</b>：账号 + 密码 + 区服。顶部能看到当前版本号，右下角有用户协议与隐私政策入口。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/选择区服.jpg" target="_blank" rel="noopener"><img src="assets/img/选择区服.jpg" alt="选择区服：一区开放中" loading="lazy" /></a>
-          <figcaption><b>选择区服</b>：每个区独立存档、独立在线列表。区服状态、开服时间与推荐标签都由运营后台配置。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/角色选择.jpg" target="_blank" rel="noopener"><img src="assets/img/角色选择.jpg" alt="角色选择：账号下已有角色与创建入口" loading="lazy" /></a>
-          <figcaption><b>角色选择</b>：账号下已有角色按等级排开，右侧「创建角色」新增；每个角色显示职业、等级与所在区。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/创建角色.jpg" target="_blank" rel="noopener"><img src="assets/img/创建角色.jpg" alt="创建角色：性别、职业与角色名" loading="lazy" /></a>
-          <figcaption><b>创建角色</b>：选性别、职业，填角色名即可。当前三职业：<b>战士</b>近战抗打、<b>法师</b>远程群伤、<b>道士</b>带召唤与辅助。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/过渡场景.jpg" target="_blank" rel="noopener"><img src="assets/img/过渡场景.jpg" alt="进图过场：燃烧的城门" loading="lazy" /></a>
-          <figcaption><b>进图过场</b>：创建角色或切换地图时播放，过场结束才把操作权交回给玩家。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/新手村.jpg" target="_blank" rel="noopener"><img src="assets/img/新手村.jpg" alt="新手村：NPC、怪物与主界面" loading="lazy" /></a>
-          <figcaption><b>新手村</b>：出生点就在 NPC 旁边。左上角角色信息、右上角小地图、底部技能栏与功能入口一屏齐全。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="hud">
-    <div class="section__head reveal">
-      <h2 class="section__title">02 · 界面与操作</h2>
-      <p class="section__sub">先认识屏幕上的每一块，再谈打怪</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>常用操作：<b>WASD / 按住左键</b>移动，<b>左键点怪</b>攻击，<b>右键</b>跑步，<b>1~6</b>放技能；
-           手机浏览器会出现虚拟摇杆。新手引导只高亮、不锁操作，跟着点一遍就会。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/角色信息.jpg" target="_blank" rel="noopener"><img src="assets/img/角色信息.jpg" alt="角色信息面板：等级、战力与装备" loading="lazy" /></a>
-          <figcaption><b>角色信息</b>：等级、战力、生命 / 魔法、攻防与装备槽位。换装后属性立刻重算，外观同步变化。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/属性点.jpg" target="_blank" rel="noopener"><img src="assets/img/属性点.jpg" alt="属性面板：战斗属性与四维加点" loading="lazy" /></a>
-          <figcaption><b>属性点</b>：上半部分是战斗属性总览，下半部分是力量 / 敏捷 / 体质 / 精神四维加点，点数由升级获得。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/背包.jpg" target="_blank" rel="noopener"><img src="assets/img/背包.jpg" alt="背包：物品格子、整理与回收" loading="lazy" /></a>
-          <figcaption><b>背包</b>：格子按品质描边，支持整理、拖动、使用、回收；底部还有自动回收与自动使用的勾选入口。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/物品掉落.jpg" target="_blank" rel="noopener"><img src="assets/img/物品掉落.jpg" alt="地面掉落：品质光柱与拾取提示" loading="lazy" /></a>
-          <figcaption><b>物品掉落</b>：装备落地按品质升起光柱，品质越高越显眼；走近自动拾取，掉落结果由服务端结算。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/小地图.jpg" target="_blank" rel="noopener"><img src="assets/img/小地图.jpg" alt="小地图预览：怪物红点与传送入口" loading="lazy" /></a>
-          <figcaption><b>小地图</b>：右上角实时显示周围怪物与队友；点开放大后，左键寻路、右键传送。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/地图传送官.jpg" target="_blank" rel="noopener"><img src="assets/img/地图传送官.jpg" alt="地图传送官：按等级分组的传送列表" loading="lazy" /></a>
-          <figcaption><b>地图传送官</b>：按等级段列出可去的地图，战力不够会直接告诉你差多少，不会让你白跑。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section section--alt" id="growth">
-    <div class="section__head reveal">
-      <h2 class="section__title">03 · 成长与社交</h2>
-      <p class="section__sub">三条成长线、商城与外观，以及同屏的人</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/战魂.jpg" target="_blank" rel="noopener"><img src="assets/img/战魂.jpg" alt="战魂系统：37 阶成长线" loading="lazy" /></a>
-          <figcaption><b>战魂 · 37 阶</b>：消耗战魂精华逐阶升级，每阶加属性并计入战力；升级材料与数值全部在管理端配置。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/称号.jpg" target="_blank" rel="noopener"><img src="assets/img/称号.jpg" alt="称号系统：34 阶称号链" loading="lazy" /></a>
-          <figcaption><b>称号 · 34 阶</b>：解锁后顶在角色头顶，既是排面也是高级地图的准入条件之一。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/军衔.jpg" target="_blank" rel="noopener"><img src="assets/img/军衔.jpg" alt="军衔系统：100 阶军衔" loading="lazy" /></a>
-          <figcaption><b>军衔 · 100 阶</b>：最长的一条成长线，从新兵一路升到元帅，等级参与战力与地图准入计算。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/社交.jpg" target="_blank" rel="noopener"><img src="assets/img/社交.jpg" alt="社交面板：好友、敌人、黑名单与举报" loading="lazy" /></a>
-          <figcaption><b>社交</b>：好友需要双方同意，敌人是单向的，黑名单与举报各走各的入口；同屏名字按关系上色。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/商城.jpg" target="_blank" rel="noopener"><img src="assets/img/商城.jpg" alt="商城：装备与道具分页浏览" loading="lazy" /></a>
-          <figcaption><b>商城</b>：装备、药品与功能道具分页浏览，买前能看完整属性，买后直接进背包。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/时装.jpg" target="_blank" rel="noopener"><img src="assets/img/时装.jpg" alt="时装：只改外观不改数值" loading="lazy" /></a>
-          <figcaption><b>时装</b>：只改外观、不改数值；穿上后八个方向的动作外观一起换。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== 管理端 ==================== -->
-  <section class="section" id="admin-start">
-    <div class="section__head reveal">
-      <h2 class="section__title">04 · 管理端入门</h2>
-      <p class="section__sub">登录、选区、权限与顶栏</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>这里说的是<b>你自己部署的管理端</b>（线上后台已停开）。它与游戏共用一套服务端数据，<b>改完即生效</b>，不用重启进程。第一次部署时，
-           第一个注册的管理员自动成为<b>超级管理员</b>；之后的账号由超管在「管理员」页开通，或凭注册码注册。</p>
-        <p>登录后先选一个区。管理端<b>一次只在一个区里干活</b>，顶栏的「区服」按钮随时可切；
-           这个选择不是权限限制 —— 超管能看所有区，只是每次请求带的是当前区的上下文。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/00-login.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/00-login.jpg" alt="管理端登录：账号、密码与区服" loading="lazy" /></a>
-          <figcaption><b>登录</b>：账号 + 密码 + 区服三件套。登录失败会记录 IP，连续失败按服务端配置锁定。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/00-register.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/00-register.jpg" alt="管理端注册：注册码与账号信息" loading="lazy" /></a>
-          <figcaption><b>注册</b>：默认关闭。服务端配了注册码就按注册码放行；没配则需要显式打开注册开关。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/01-overview.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/01-overview.jpg" alt="管理端概览：账号、角色、在线与趋势" loading="lazy" /></a>
-          <figcaption><b>概览</b>：账号 / 角色 / 在线 / 封禁四个总数，加上新增与在线趋势，进后台先看这一屏。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/49-me.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/49-me.jpg" alt="我的账号：身份、权限点与改密" loading="lazy" /></a>
-          <figcaption><b>我的账号</b>：当前身份、登录记录、<b>逐条权限点</b>与改密入口。改密成功后旧令牌当场失效。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section section--alt" id="admin-ops">
-    <div class="section__head reveal">
-      <h2 class="section__title">05 · 运营管理</h2>
-      <p class="section__sub">账号、角色、区服、帮会、邮件、举报与公告</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>这一组是日常运营最常来的地方：查人、封人、发东西、发公告。所有写操作都会自动进「操作日志」，
-           谁在什么时候改了什么都追得到。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/02-accounts.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/02-accounts.jpg" alt="账号管理列表" loading="lazy" /></a>
-          <figcaption><b>账号管理</b>：按账号 / 状态 / 注册时间筛选，支持封禁、解封、重置口令与批量操作。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/03-roles.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/03-roles.jpg" alt="角色管理列表" loading="lazy" /></a>
-          <figcaption><b>角色管理</b>：按角色名 / id / 等级 / 在线状态查，点进去能看到完整角色档案。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/02b-account-detail.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/02b-account-detail.jpg" alt="账号详情：封禁、重置口令、补录邮箱与角色列表" loading="lazy" /></a>
-          <figcaption><b>账号详情</b>：账号状态、注册 / 最近登录、邮箱补录，以及该账号在本区的角色列表；封禁、重置口令、清空角色都在这一页。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/03b-role-detail.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/03b-role-detail.jpg" alt="角色详情：属性、装备、背包、技能与成长线" loading="lazy" /></a>
-          <figcaption><b>角色详情</b>：左侧只读属性与战力，右侧直接换装备、改背包 / 技能 / 时装 / 称号 / 战魂 / 军衔；保存只提交改动过的字段。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/04-zones.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/04-zones.jpg" alt="区服运营：状态、开服时间与合并" loading="lazy" /></a>
-          <figcaption><b>区服运营</b>：改区服状态（开放 / 维护）、开服时间、推荐标签，也能发起合区。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/05-guilds.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/05-guilds.jpg" alt="帮会管理列表" loading="lazy" /></a>
-          <figcaption><b>帮会管理</b>：查帮会、看成员与申请，必要时解散或改公告。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/06-mails.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/06-mails.jpg" alt="邮件列表与投递状态" loading="lazy" /></a>
-          <figcaption><b>邮件</b>：系统邮件的投递记录与状态，失败可重试；附件与过期时间都在这里看。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/07-mail-send.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/07-mail-send.jpg" alt="发消息：给单个角色发邮件" loading="lazy" /></a>
-          <figcaption><b>发消息</b>：给指定角色发邮件，正文 + 附件。角色 id 可以用角色选择器挑，不用背编号。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/08-mail-broadcast.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/08-mail-broadcast.jpg" alt="消息群发：按条件筛选收件人" loading="lazy" /></a>
-          <figcaption><b>消息群发</b>：按区服 / 等级 / 在线状态筛收件人，先预览人数再发送。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/09-reports.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/09-reports.jpg" alt="玩家举报列表" loading="lazy" /></a>
-          <figcaption><b>玩家举报</b>：玩家提交的举报按时间排开，带被举报人与原因，处理结果留痕。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/10-announcements.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/10-announcements.jpg" alt="公告：全区与分区公告" loading="lazy" /></a>
-          <figcaption><b>公告</b>：全区 / 分区公告，支持定时上下线；游戏内滚动条与登录页提示读的是同一份数据。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="admin-combat">
-    <div class="section__head reveal">
-      <h2 class="section__title">06 · 战斗与装备</h2>
-      <p class="section__sub">装备体系、对齐工作台、怪物 / 技能 / 状态与掉落</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>这一组页面决定「游戏里看到什么、打出多少」。所有数值都直接落库，服务端只认库里的值；
-           改完不需要发版，下一次进图或刷新快照就生效。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/11-equipments.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/11-equipments.jpg" alt="装备配置：基础件与变体" loading="lazy" /></a>
-          <figcaption><b>装备配置</b>：基础件 × 前后缀生成变体，逐件改等级、售价与八项属性。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/12-equipment-tiers.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/12-equipment-tiers.jpg" alt="前后缀管理：品质与阶级" loading="lazy" /></a>
-          <figcaption><b>前后缀管理</b>：前缀五档决定属性倍率与名字颜色，后缀三档决定成长上限。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/13-equipment-settings.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/13-equipment-settings.jpg" alt="槽位与规则：部位顺序与回收价" loading="lazy" /></a>
-          <figcaption><b>槽位与规则</b>：部位 key、名称、底图、位置分组与「一键整理」顺序都在这里定。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/14-equipment-borders.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/14-equipment-borders.jpg" alt="装备边框：品质对应边框素材" loading="lazy" /></a>
-          <figcaption><b>装备边框</b>：每个品质对应一套边框动画，可从素材文件夹同步，引用失效会标黄。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/15-equipment-backgrounds.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/15-equipment-backgrounds.jpg" alt="装备详情背景：逐品质背景动画" loading="lazy" /></a>
-          <figcaption><b>装备详情背景</b>：详情面板的背景动画按品质配置，和边框一样支持文件夹同步。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/16-equip-align.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/16-equip-align.jpg" alt="装备对齐：8 方向动作帧对位" loading="lazy" /></a>
-          <figcaption><b>装备对齐</b>：8 个方向的装备动作帧逐帧调位置与缩放，改完即落库。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/17-equip-in-align.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/17-equip-in-align.jpg" alt="内观对齐：武器与衣服外观对位" loading="lazy" /></a>
-          <figcaption><b>内观对齐</b>：角色信息面板里的武器 / 衣服外观逐件对位，与战斗内对齐分开存。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/18-monsters.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/18-monsters.jpg" alt="怪物配置：属性、AI 与技能" loading="lazy" /></a>
-          <figcaption><b>怪物配置</b>：血量、攻击、防御、移动速度、AI 参数与携带技能，逐只怪单独配。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/19-skills.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/19-skills.jpg" alt="技能配置：冷却、耗蓝与伤害" loading="lazy" /></a>
-          <figcaption><b>技能配置</b>：冷却、耗蓝、距离、伤害公式与特效，职业归属也在这里定。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/20-statuses.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/20-statuses.jpg" alt="状态配置：Buff 与结算间隔" loading="lazy" /></a>
-          <figcaption><b>状态配置</b>：Buff / Debuff 的持续时间、叠加规则与每秒结算间隔。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/21-combat-weights.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/21-combat-weights.jpg" alt="战斗力权重：各项属性换算" loading="lazy" /></a>
-          <figcaption><b>战斗力权重</b>：攻击、防御、生命等属性各自折算多少战力，改这里会影响所有角色的战力与地图准入。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/22-drops.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/22-drops.jpg" alt="掉落表配置：条目池与权重" loading="lazy" /></a>
-          <figcaption><b>掉落表配置</b>：条目池 + 权重 + 概率 + 件数，一张表可被多只怪复用。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/23-monster-drops.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/23-monster-drops.jpg" alt="怪物掉落：逐怪绑定掉落表" loading="lazy" /></a>
-          <figcaption><b>怪物掉落</b>：每只怪绑定哪些掉落表、各自概率多少，逐条可调。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/24-drop-monitor.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/24-drop-monitor.jpg" alt="掉落监控：实时掉率与异常" loading="lazy" /></a>
-          <figcaption><b>掉落监控</b>：实时看各图各怪的掉落次数与稀有物产出，异常掉率一眼能发现。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/25-drop-records.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/25-drop-records.jpg" alt="掉落流水：逐条掉落记录" loading="lazy" /></a>
-          <figcaption><b>掉落流水</b>：谁在什么时间从哪只怪身上掉了什么，逐条可查，支持按角色 / 物品筛。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section section--alt" id="admin-world">
-    <div class="section__head reveal">
-      <h2 class="section__title">07 · 世界与表现</h2>
-      <p class="section__sub">地图、NPC、特效、音效、运行时参数与新手引导</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>地图页是整个管理端最「可视化」的一页：底图上直接放 NPC、画刷怪区、画碰撞盒、点复活点。
-           改完点「重载世界」，当前在线的玩家会按新配置重新加载。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/26-maps.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/26-maps.jpg" alt="地图管理：底图、NPC、刷怪区与碰撞盒" loading="lazy" /></a>
-          <figcaption><b>地图管理</b>：底图上放 NPC、矩形刷怪区、碰撞盒与复活点；右侧面板逐项编辑，支持重载世界。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/27-npcs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/27-npcs.jpg" alt="NPC 配置：对话、商店与传送" loading="lazy" /></a>
-          <figcaption><b>NPC 配置</b>：NPC 名称、立绘、对话与功能（商店 / 传送 / 任务）逐条配。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/28-ui-effects.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/28-ui-effects.jpg" alt="特效管理：掉落光柱与 UI 特效" loading="lazy" /></a>
-          <figcaption><b>特效管理</b>：掉落光柱、按钮光效等 UI 特效的素材与播放参数。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/29-audio.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/29-audio.jpg" alt="音效配置：背景音与按钮音" loading="lazy" /></a>
-          <figcaption><b>音效配置</b>：登录背景音、按钮点击音等 key 对应到具体音频文件，素材从客户端目录直读。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/30-runtime-params.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/30-runtime-params.jpg" alt="运行时参数：战斗、移动、AOI 与掉落" loading="lazy" /></a>
-          <figcaption><b>运行时参数</b>：战斗、移动、施法距离、AOI、掉落与自动战斗参数，带「恢复推荐值」。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/31-guide-steps.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/31-guide-steps.jpg" alt="新手引导：步骤、高亮目标与触发事件" loading="lazy" /></a>
-          <figcaption><b>新手引导</b>：每步的标识、标题、高亮目标、推进事件与文案，顺序可上下移动。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="admin-growth">
-    <div class="section__head reveal">
-      <h2 class="section__title">08 · 养成与玩法</h2>
-      <p class="section__sub">称号、战魂、军衔、成长参数、物品、商城、任务与成就</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/32-titles.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/32-titles.jpg" alt="称号配置：34 阶称号链" loading="lazy" /></a>
-          <figcaption><b>称号配置</b>：34 阶称号的名称、属性、升级消耗与头顶显示样式。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/33-souls.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/33-souls.jpg" alt="战魂配置：37 阶升级链" loading="lazy" /></a>
-          <figcaption><b>战魂配置</b>：37 阶战魂的升级顺序、材料与属性加成。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/34-ranks.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/34-ranks.jpg" alt="军衔配置：100 阶军衔" loading="lazy" /></a>
-          <figcaption><b>军衔配置</b>：100 阶军衔的晋升条件、属性与显示名。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/35-growth.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/35-growth.jpg" alt="成长参数：等级曲线与全局标量" loading="lazy" /></a>
-          <figcaption><b>成长参数</b>：等级经验曲线、升级属性与全局成长标量。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/36-items.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/36-items.jpg" alt="物品配置：材料与功能道具" loading="lazy" /></a>
-          <figcaption><b>物品配置</b>：材料、功能道具的名称、图标、堆叠与使用效果。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/37-drugs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/37-drugs.jpg" alt="药品配置：五档药品" loading="lazy" /></a>
-          <figcaption><b>药品配置</b>：五档药品的回血量 / 回蓝量、冷却与售价。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/38-money-items.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/38-money-items.jpg" alt="货币道具：元宝与绑定货币" loading="lazy" /></a>
-          <figcaption><b>货币道具</b>：元宝等货币道具的获取与消耗配置。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/39-level-scrolls.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/39-level-scrolls.jpg" alt="升级卷轴：7 种卷轴" loading="lazy" /></a>
-          <figcaption><b>升级卷轴</b>：7 种升级卷轴的等级区间、成功率与使用限制。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/40-fashions.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/40-fashions.jpg" alt="时装配置：外观素材与获取方式" loading="lazy" /></a>
-          <figcaption><b>时装配置</b>：时装外观素材、部位与获取方式，只改外观不改数值。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/41-mall.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/41-mall.jpg" alt="商城：分类、商品与库存" loading="lazy" /></a>
-          <figcaption><b>商城</b>：分类、商品、价格、库存与限购；装备可以自动上架。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/42-quests.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/42-quests.jpg" alt="任务配置：任务链与奖励" loading="lazy" /></a>
-          <figcaption><b>任务配置</b>：任务链、前置条件、目标与奖励；出厂主线与运营自建任务在同一页管理。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/43-achievements.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/43-achievements.jpg" alt="成就配置：条件与奖励" loading="lazy" /></a>
-          <figcaption><b>成就配置</b>：成就条件、奖励与分类；奖励会走游戏内邮件发放。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section section--alt" id="admin-system">
-    <div class="section__head reveal">
-      <h2 class="section__title">09 · 系统管理</h2>
-      <p class="section__sub">管理员、日志、配置版本与系统信息</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <p>后台自己的管理：谁能进、谁改了什么、配置被改到第几版、服务端跑得怎么样。
-           排障与追责先看这一组页，别一上来就翻服务端日志。</p>
-      </div>
-      <div class="guide-grid">
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/44-admins.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/44-admins.jpg" alt="管理员列表：角色与权限" loading="lazy" /></a>
-          <figcaption><b>管理员</b>：开通账号、分配角色（超管 / 管理员 / 只读）、重置口令与停用。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/45-audit-logs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/45-audit-logs.jpg" alt="操作日志：谁改了什么" loading="lazy" /></a>
-          <figcaption><b>操作日志</b>：所有写操作自动记录，敏感字段已打码，可按人 / 动作 / 时间筛。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/46-event-logs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/46-event-logs.jpg" alt="玩家行为流水：登录、进图、击杀与拾取" loading="lazy" /></a>
-          <figcaption><b>玩家行为流水</b>：登录、进图、击杀、拾取、消耗等玩家事件，排障时按角色一拉就清楚。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/47-config-versions.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/47-config-versions.jpg" alt="配置版本：版本列表与回滚" loading="lazy" /></a>
-          <figcaption><b>配置版本</b>：每次改配置生成一版，可看差异、可回滚；客户端按版本号决定要不要拉新快照。</figcaption>
-        </figure>
-        <figure class="guide-figure reveal">
-          <a href="assets/img/admin/48-system.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/48-system.jpg" alt="系统信息：进程、数据库与配置快照" loading="lazy" /></a>
-          <figcaption><b>系统信息</b>：进程状态、数据库大小、配置快照导入导出与备份入口。</figcaption>
-        </figure>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="recipes">
-    <div class="section__head reveal">
-      <h2 class="section__title">10 · 常用操作速查</h2>
-      <p class="section__sub">五个最常被问到的流程</p>
-    </div>
-    <div class="guide-wrap">
-      <div class="prose reveal">
-        <h3>改一个数值，让全服生效</h3>
-        <ol>
-          <li>在对应配置页改值并保存（例如「怪物配置」里某只怪的血量）；</li>
-          <li>保存后配置版本 +1，服务端下次进图 / 下次快照拉取时使用新值；</li>
-          <li>要立刻验证，去「系统信息」看当前版本号，再让测试角色重新进图。</li>
-        </ol>
-
-        <h3>给一个角色发补偿</h3>
-        <ol>
-          <li>打开「发消息」，用角色选择器挑人；</li>
-          <li>填标题、正文与附件（元宝 / 物品 / 装备）；</li>
-          <li>发送后到「邮件」页确认投递状态，失败可重试。</li>
-        </ol>
-
-        <h3>改某张图的刷怪区</h3>
-        <ol>
-          <li>「地图管理」选中地图，在底图上拖出矩形刷怪区；</li>
-          <li>右侧选怪物、填数量与刷新间隔，保存；</li>
-          <li>点「重载世界」，在线玩家会按新配置重新加载该图。</li>
-        </ol>
-
-        <h3>调一件装备的外观位置</h3>
-        <ol>
-          <li>「装备对齐」选装备与方向，拖动 / 缩放动作帧对位；</li>
-          <li>「内观对齐」单独调角色信息面板里的外观；</li>
-          <li>保存即落库，客户端下次加载资源时使用新坐标。</li>
-        </ol>
-
-        <h3>配置改坏了怎么回滚</h3>
-        <ol>
-          <li>「配置版本」里找到改坏之前的版本；</li>
-          <li>看两版差异确认影响范围；</li>
-          <li>点回滚，生成一个新版本（历史不会被抹掉）。</li>
-        </ol>
-
-        <div class="callout reveal">
-          <b>权限提醒</b>：界面看不到某个菜单，通常是当前账号没有对应权限点，不是页面坏了。
-          超管可以在「管理员」页调整角色与权限；所有写接口服务端都会独立校验，前端隐藏只是体验。
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section section--alt">
-    <div class="section__head reveal">
-      <h2 class="section__title">继续往下看</h2>
-      <p class="section__sub">教程只是入口，细节都在文档里</p>
-    </div>
-    <div class="grid grid--features">
-      <a class="card reveal" href="guide.html">
-        <h3>新手指南</h3>
-        <p>操作小抄、升级路线与打宝心法，五分钟上手。</p>
-      </a>
-      <a class="card reveal" href="deploy.html">
-        <h3>部署自己的服务器</h3>
-        <p>一台装 Docker 的机器，四行命令起五个容器。</p>
-      </a>
-      <a class="card reveal" href="architecture.html">
-        <h3>架构与数据流</h3>
-        <p>一次攻击、一件装备、一条配置改动的完整路径。</p>
-      </a>
-      <a class="card reveal" href="https://github.com/WebCoderT/olua" target="_blank" rel="noopener">
-        <h3>源码与 issue</h3>
-        <p>MIT 协议，欢迎自己改；遇到问题直接提 issue。</p>
-      </a>
-    </div>
-    <p style="text-align:center;margin-top:40px;" class="reveal">
-      <a class="btn btn--blood" href="deploy.html">看部署说明 →</a>
-    </p>
-  </section>
-
+  </div>
+  <nav class="manual-nav" aria-label="教程章节导航">
+    <div class="manual-nav__part"><button class="manual-group__toggle" type="button" aria-expanded="true">客户端使用</button><div class="manual-group__panel is-open"><a href="#a0" data-keywords="安装 服务器 DEV_MODE 截图">A0 阅读前提与全书结构</a><a href="#a1" data-keywords="注册 账号 密码 区服">A1 登录与选区</a><a href="#a2" data-keywords="创角 职业 战士 魔法师 道士 角色上限">A2 角色选择与创建</a><a href="#a3" data-keywords="HUD 快捷键 WASD ESC 摇杆">A3 界面与操作总览</a><a href="#a4" data-keywords="攻击 技能 自动拾取 光柱">A4 战斗、掉落与拾取</a><a href="#a5" data-keywords="整理 穿戴 回收 自动使用">A5 背包、装备与仓库</a><a href="#a6" data-keywords="技能点 加点 四维">A6 技能与属性成长</a><a href="#a7" data-keywords="成长线 绑定元宝">A7 称号、元神、军衔与时装</a><a href="#a8" data-keywords="寻路 传送官 等级门槛">A8 地图、小地图与传送</a><a href="#a9" data-keywords="好友 敌人 帮会 举报">A9 社交、组队、任务与成就</a><a href="#a10" data-keywords="绑定元宝 限购 设置">A10 商城、设置与辅助功能</a><a href="#a11" data-keywords="排错 连不上 黑屏">A11 客户端常见问题</a></div></div><div class="manual-nav__part"><button class="manual-group__toggle" type="button" aria-expanded="true">管理端配置使用</button><div class="manual-group__panel is-open"><a href="#b0" data-keywords="登录 注册 权限 区服上下文 生效时机">B0 管理端入门</a><a href="#b1" data-keywords="封禁 重置密码 合区">B1 概览、账号、角色与区服</a><a href="#b2" data-keywords="帮会 邮件 公告 举报 补偿">B2 运营工具</a><button class="manual-group__toggle sub" type="button" aria-expanded="false">战斗与装备</button><div class="manual-group__panel"><a href="#b3" data-keywords="装备 怪物 技能 状态 掉落">B3 战斗与装备总览</a><a href="#b3-equip" data-keywords="变体 前后缀 对齐 边框">B3.1 装备与外观</a><a href="#b3-combat" data-keywords="技能特效 状态效果">B3.2 怪物、技能、状态、特效</a><a href="#b3-drop" data-keywords="权重 概率 监控">B3.3 掉落表与流水</a></div><button class="manual-group__toggle sub" type="button" aria-expanded="true">世界与表现（地图重点）</button><div class="manual-group__panel is-open"><a href="#b4-resources" data-keywords="TMX preview.jpg map目录">B4.1 地图资源准备</a><a href="#b4-create" data-keywords="地图ID 类型 等级 TMX">B4.2 新建地图</a><a href="#b4-canvas" data-keywords="模式 保存改动 坐标">B4.3 地图画布与保存</a><a href="#b4-npc" data-keywords="点位 npcId 点击功能">B4.4 绘制 NPC</a><a href="#b4-collision" data-keywords="左键刷 右键擦 500块">B4.5 绘制碰撞区域</a><a href="#b4-spawn" data-keywords="min max 间隔 重载世界">B4.6 刷怪区与复活点</a><a href="#b4-teleport" data-keywords="落点 回程门 teleport">B4.7 传送点与传送官</a><a href="#b4-preview" data-keywords="preview 世界地图 图层">B4.8 预览、世界地图与图层</a><a href="#b4-audio-ui" data-keywords="UI特效 音频 新手引导">B4.9 特效、音效与引导</a><a href="#b4-trouble" data-keywords="Map not found 穿墙 NPC不出现">B4.10 地图问题排查</a></div><a href="#b5" data-keywords="称号 战魂 军衔 成长 物品 商城 任务">B5 养成与玩法配置</a><a href="#b6" data-keywords="管理员 日志 配置版本 系统信息">B6 系统管理与账号</a><a href="#b7" data-keywords="改数值 发补偿 回滚 导入导出">B7 常用工作流</a></div></div>
+    <div class="manual-nav__empty" id="manualNavEmpty">目录里没有匹配项，换个关键词试试。</div>
+  </nav>
+</aside>
+<main class="manual-content">
+<button class="mobile-manual-toggle" id="manualMobileToggle" type="button">目录 / 搜索</button><div class="manual-toolbar"><span>当前阅读：<b>完整使用教程</b> · 左侧可搜索、展开章节；截图可点开看原图</span><div class="manual-toolbar__actions"><button type="button" onclick="location.hash='a0'">回到开头</button></div></div>
+<section class="manual-part" id="part-client"><span class="manual-part__kicker">PART A · CLIENT</span><h2 class="manual-part__title">客户端使用</h2><p class="manual-part__desc">玩家侧的每一步：登录、创角、操作、战斗、背包、成长、传送、社交与商城。</p></section>
+<section class="manual-chapter" id="a0"><header class="chapter-head"><span class="chapter-kicker">A0 · 阅读前提</span><h2>阅读前提与全书结构</h2><p>先确认运行形态，再看操作步骤；两大部分互不依赖，可以按需跳读。</p></header><p class="lead">这本手册分成两部分：<b>客户端使用</b>讲玩家从登录到打宝的全过程；<b>管理端配置使用</b>讲运营在后台把地图、装备、掉落、成长线等一项项配出来。两部分通过「服务端配置快照」连接：后台保存后，玩家下次进游戏拉到新快照，才会看到变化。</p><h4>你现在能用的运行形态</h4><ul><li><b>正式游玩</b>：下载 v1.0.0 客户端安装包（Windows / macOS），服务器按 <a href="deploy.html">部署说明</a> 自建；线上试玩已停开。</li><li><b>源码开发</b>：Cocos Creator 打开 <code>client/</code> 预览，服务端在 <code>server/</code>，开发态由 <code>DEV_MODE=true</code> 连本机 3100。</li><li><b>打包发布</b>：发布前把 <code>DEV_MODE</code> 改回 <code>false</code>，否则玩家会去连打包机自己的 3100。</li></ul><div class="callout callout--warn"><b>先记住这一条</b> 源码开发态和正式安装包不是同一套地址口径。手册里的界面以正式安装包为准；如果你在源码预览里连不上，先检查 <code>client/assets/configs/network.ts</code> 的 <code>DEV_MODE</code>。</div><h4>手册里的写法约定</h4><div class="table-wrap"><table><thead><tr><th>写法</th><th>含义</th><th>示例</th></tr></thead><tbody><tr><td><b>点「XXX」</b></td><td>鼠标左键点击界面按钮</td><td>点「新建地图」</td></tr><tr><td><b>填 XXX</b></td><td>在该字段输入值，单位写在字段后</td><td>刷新间隔（秒）填 30</td></tr><tr><td><b>保存改动</b></td><td>画布里的暂存操作，必须再点一次才落库</td><td>刷完碰撞格后点右上「保存改动」</td></tr><tr><td><code>路径</code></td><td>仓库内相对路径或界面路由</td><td><code>client/assets/resources/map/40/</code></td></tr><tr><td><b>A/B/C/D 档</b></td><td>配置生效时机，见 B0</td><td>B 档＝玩家下次进游戏生效</td></tr></tbody></table></div><div class="figure-grid"><figure><a href="assets/img/新手村.jpg" target="_blank" rel="noopener"><img src="assets/img/新手村.jpg" alt="新手村：玩家侧所有 HUD 都从这里开始；后台改的地图、NPC、刷怪区最终都会落在这张画面上。" loading="lazy" /></a><figcaption><b>新手村</b>：玩家侧所有 HUD 都从这里开始；后台改的地图、NPC、刷怪区最终都会落在这张画面上。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b0">B0 管理端入门：生效时机</a> · <a href="#a11">A11 客户端常见问题</a></p></section>
+<section class="manual-chapter" id="a1"><header class="chapter-head"><span class="chapter-kicker">A1 · 登录与选区</span><h2>登录与选区</h2><p>从打开客户端到进入某个区服，一次讲清账号规则、区服状态和失败提示。</p></header><p class="lead">登录页同时承担注册入口和区服选择。账号不绑定某个区：登录成功后你再选区，角色数据按区隔离。</p><h4>第一次进入：注册账号</h4><ol class="steps"><li>打开客户端，在登录页点「注册」。</li><li>账号填 <b>3～20 位字母、数字或下划线</b>，不能带中文或空格。</li><li>密码填 <b>6～32 位</b>，再填一次确认密码。</li><li>如果服务端开启了注册码，按提示填写；没开启时该栏不显示。</li><li>提交后自动登录。第一个注册的管理员会成为超级管理员（仅管理端注册页，玩家注册不涉及）。</li></ol><div class="callout callout--info"><b>玩家注册不要求选区</b> 服务端会把新账号自动落到第一个「开放中」的区服；如果当前没有开放区，会提示「当前没有开放中的区服」。</div><h4>日常登录</h4><ol class="steps"><li>在登录页选区服，再填账号与密码。</li><li>勾选「记住账号」只保存账号名，密码不会落盘。</li><li>点「进入游戏」。已有登录态时会直接进角色选择页。</li><li>同一账号同一时间只允许一条线在线；在别处登录会把旧会话顶下线。</li></ol><div class="table-wrap"><table><thead><tr><th>登录页字段</th><th>输入规则</th><th>填错后的表现</th></tr></thead><tbody><tr><td>区服</td><td>下拉选择，状态为「维护中 / 关闭」的区不能进</td><td>按钮不可用或进服被拒</td></tr><tr><td>账号</td><td>3～20 位字母、数字、下划线</td><td>格式错误直接提示</td></tr><tr><td>密码</td><td>6～32 位</td><td>连续失败 5 次会短暂限流</td></tr><tr><td>记住账号</td><td>勾选项，仅存账号名</td><td>不影响密码</td></tr></tbody></table></div><h4>选区页怎么看</h4><p>区服卡片显示区名、状态、开服时间和推荐标签。<b>每个区是独立存档</b>：A 区的等级、背包、帮会和 B 区完全无关。只有一个开放区时客户端不会弹选服窗，直接进。区服状态、推荐标签、开服时间都在管理端「区服运营」页维护。</p><div class="figure-grid"><figure><a href="assets/img/登录.jpg" target="_blank" rel="noopener"><img src="assets/img/登录.jpg" alt="登录：账号、密码、区服三项；顶部显示版本，底部有协议入口。" loading="lazy" /></a><figcaption><b>登录</b>：账号、密码、区服三项；顶部显示版本，底部有协议入口。</figcaption></figure><figure><a href="assets/img/选择区服.jpg" target="_blank" rel="noopener"><img src="assets/img/选择区服.jpg" alt="选择区服：状态、开服时间与推荐标签由后台下发。" loading="lazy" /></a><figcaption><b>选择区服</b>：状态、开服时间与推荐标签由后台下发。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b1">B1 区服运营</a> · <a href="#a2">A2 角色选择与创建</a></p></section>
+<section class="manual-chapter" id="a2"><header class="chapter-head"><span class="chapter-kicker">A2 · 角色</span><h2>角色选择与创建</h2><p>创角只交三样数据；初始装备、货币、技能和引导全部由服务端生成。</p></header><p class="lead">角色选择页只显示<b>当前区服</b>的角色。要玩另一个区，回登录页重新选区。</p><h4>创建角色</h4><ol class="steps"><li>在角色选择页点「创建角色」。</li><li>填角色名：去掉首尾空白后最多 <b>12 个字</b>；重名会被服务端拒绝。</li><li>选职业：<b>战士</b>（近战抗打）、<b>魔法师</b>（远程群伤，俗称法师）、<b>道士</b>（召唤与辅助）。</li><li>选性别后提交。初始等级为 1，初始地图取管理端「新角色落地地图」。</li><li>过场动画播完进入新手村。</li></ol><div class="callout callout--warn"><b>角色上限</b> 默认<b>每个区最多 6 个角色</b>（可用服务端配置 <code>ROLE_MAX_PER_ACCOUNT</code> 覆盖）。满了会返回 20018，客户端提示上限，删掉一个才能再建。</div><h4>角色卡上的操作</h4><ul><li><b>进入游戏</b>：点角色卡即可。</li><li><b>删除角色</b>：管理模式下出现删除按钮，需要两步确认——3 秒内再点同一格才真的删。</li><li><b>跨区角色</b>：不显示在当前区列表，回登录页切区再看。</li></ul><div class="figure-grid"><figure><a href="assets/img/角色选择.jpg" target="_blank" rel="noopener"><img src="assets/img/角色选择.jpg" alt="角色选择：已有角色按等级排列，右侧是创建入口。" loading="lazy" /></a><figcaption><b>角色选择</b>：已有角色按等级排列，右侧是创建入口。</figcaption></figure><figure><a href="assets/img/创建角色.jpg" target="_blank" rel="noopener"><img src="assets/img/创建角色.jpg" alt="创建角色：名称、职业、性别；初始数据由服务端构造。" loading="lazy" /></a><figcaption><b>创建角色</b>：名称、职业、性别；初始数据由服务端构造。</figcaption></figure><figure><a href="assets/img/过渡场景.jpg" target="_blank" rel="noopener"><img src="assets/img/过渡场景.jpg" alt="进图过场：创角和换图都会先走 Loading 场景。" loading="lazy" /></a><figcaption><b>进图过场</b>：创角和换图都会先走 Loading 场景。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b1">B1 角色详情</a> · <a href="#a3">A3 界面与操作总览</a></p></section>
+<section class="manual-chapter" id="a3"><header class="chapter-head"><span class="chapter-kicker">A3 · 界面与操作</span><h2>界面与操作总览</h2><p>先认清屏幕上每一块，再按快捷键操作；键鼠与触屏走两套输入但结果一致。</p></header><p class="lead">主界面由地图、主角、左上角角色信息条、右上角小地图、底部栏、任务追踪栏、消息栏组成。弹窗统一用 <b>ESC</b> 关闭。</p><h4>屏幕分区</h4><div class="table-wrap"><table><thead><tr><th>区域</th><th>位置</th><th>能看到什么 / 能做什么</th></tr></thead><tbody><tr><td>角色信息条</td><td>左上</td><td>头像、等级、血蓝、战力；点开角色信息面板</td></tr><tr><td>小地图</td><td>右上</td><td>周围怪物红点、NPC、传送点；左键寻路、右键图内传送</td></tr><tr><td>任务追踪栏</td><td>右上偏下</td><td>当前任务与进度，点「详」看任务详情</td></tr><tr><td>底部栏</td><td>屏幕底部</td><td>血球、魔法球、经验条、5 格技能快捷键、功能入口、挂机开关</td></tr><tr><td>消息栏</td><td>左下 / 中下</td><td>系统提示、掉落公告、聊天</td></tr><tr><td>摇杆</td><td>左下（仅移动端）</td><td>拖动走路，推到外圈跑步</td></tr></tbody></table></div><h4>键盘与鼠标</h4><div class="table-wrap"><table><thead><tr><th>操作</th><th>按键 / 鼠标</th><th>结果</th></tr></thead><tbody><tr><td>移动</td><td><code>W A S D</code>；左键按住</td><td>步进移动；按住连续走</td></tr><tr><td>跑步</td><td><code>左 Shift</code>；右键按住</td><td>加速移动</td></tr><tr><td>普通攻击</td><td>左键点怪</td><td>释放基础攻击；右键只选中不攻击</td></tr><tr><td>技能</td><td><code>1</code>～<code>5</code></td><td>释放对应快捷栏技能；冷却中图标置灰</td></tr><tr><td>拾取</td><td>左键点地面掉落物</td><td>远处先寻路走近再拾取；右键不拾取</td></tr><tr><td>关闭弹窗 / 设置</td><td><code>ESC</code></td><td>先关最上层弹窗；没有弹窗时打开设置</td></tr><tr><td>世界地图总览</td><td><code>M</code></td><td>切换世界地图弹窗（商城入口也监听 M，见下）</td></tr></tbody></table></div><div class="callout callout--warn"><b>关于 M 键</b> 当前代码里底部「商城」快捷键与世界地图总览都监听 <code>M</code>。实际使用时通常先弹出商城，按 <code>ESC</code> 关掉弹窗即可看到世界地图；需要稳定打开商城时建议直接点底部按钮。</div><h4>底部功能入口</h4><div class="table-wrap"><table><thead><tr><th>入口</th><th>快捷键</th><th>解锁等级</th><th>状态</th></tr></thead><tbody><tr><td>角色</td><td>C</td><td>1</td><td>打开角色信息 / 属性面板</td></tr><tr><td>背包</td><td>B</td><td>1</td><td>打开背包与仓库</td></tr><tr><td>技能</td><td>K</td><td>1</td><td>打开技能列表</td></tr><tr><td>组队</td><td>G</td><td>10</td><td>队伍邀请、退出、解散</td></tr><tr><td>好友</td><td>F</td><td>10</td><td>入口已放置，功能仍提示「开发中」</td></tr><tr><td>商城</td><td>M</td><td>1</td><td>打开商城</td></tr><tr><td>设置</td><td>ESC</td><td>1</td><td>选择角色、退出登录</td></tr></tbody></table></div><h4>触屏操作</h4><p>左下方摇杆只在移动端创建：拖动幅度小于死区不动，中间区间走路，推到外圈跑步。点击怪物、NPC、地面掉落物与 PC 鼠标左键一致；点击 UI 不会穿透到世界。</p><div class="figure-grid"><figure><a href="assets/img/新手村.jpg" target="_blank" rel="noopener"><img src="assets/img/新手村.jpg" alt="新手村：HUD 一屏概览，出生点紧挨 NPC。" loading="lazy" /></a><figcaption><b>新手村</b>：HUD 一屏概览，出生点紧挨 NPC。</figcaption></figure><figure><a href="assets/img/角色信息.jpg" target="_blank" rel="noopener"><img src="assets/img/角色信息.jpg" alt="角色信息：等级、战力、攻防与 13 个装备槽。" loading="lazy" /></a><figcaption><b>角色信息</b>：等级、战力、攻防与 13 个装备槽。</figcaption></figure><figure><a href="assets/img/属性点.jpg" target="_blank" rel="noopener"><img src="assets/img/属性点.jpg" alt="属性点：上半战斗属性，下半四维加点。" loading="lazy" /></a><figcaption><b>属性点</b>：上半战斗属性，下半四维加点。</figcaption></figure><figure><a href="assets/img/小地图.jpg" target="_blank" rel="noopener"><img src="assets/img/小地图.jpg" alt="小地图：怪物红点与传送入口。" loading="lazy" /></a><figcaption><b>小地图</b>：怪物红点与传送入口。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a4">A4 战斗、掉落与拾取</a> · <a href="#b7">B7 常用工作流</a></p></section>
+<section class="manual-chapter" id="a4"><header class="chapter-head"><span class="chapter-kicker">A4 · 战斗与拾取</span><h2>战斗、掉落与拾取</h2><p>战斗结果由服务端结算；客户端负责演出、寻路与发送操作帧。</p></header><p class="lead">点怪攻击、技能栏释放、自动战斗与拾取都走同一条权威链路：客户端只发意图，服务端判定命中、伤害、掉落，再把结果广播回来。</p><h4>打怪流程</h4><ol class="steps"><li>左键点怪物 → 角色寻路接近并释放基础攻击。</li><li>按 <code>1</code>～<code>5</code> 释放已放入快捷栏的技能；技能冷却时按键无效。</li><li>底部挂机开关可开启自动战斗：按后台「自动战斗与寻路」参数选目标、走路、重寻路。</li><li>怪物死亡后服务端掉落结算，地面物品按品质升起光柱。</li></ol><h4>掉落与拾取</h4><ul><li>品质越高，光柱越显眼；走近可自动拾取，也可以左键点掉落物让角色寻路过去。</li><li>自动拾取半径、全屏拾取、归属保护期、地面存活时长都由管理端「运行时参数」下发，客户端不自己决定。</li><li>保护期内的物品别人捡不走；归属者的拾取请求若被 <code>bag_full</code> 拒绝，会提示背包已满。</li><li>自动回收只在背包已满或拾取被拒时触发，且必须提前勾选开关和物品清单。</li></ul><div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead><tbody><tr><td>点怪没反应</td><td>目标在 UI 上 / 是 NPC / 距离过远</td><td>点世界里的怪物，或先走近</td></tr><tr><td>技能灰着</td><td>冷却中、技能点不足、基础攻击不能上快捷栏</td><td>看技能面板提示</td></tr><tr><td>捡不到东西</td><td>背包满、保护期、拾取请求超时</td><td>整理背包或提高自动拾取半径</td></tr></tbody></table></div><div class="figure-grid"><figure><a href="assets/img/物品掉落.jpg" target="_blank" rel="noopener"><img src="assets/img/物品掉落.jpg" alt="物品掉落：品质光柱与地面拾取提示。" loading="lazy" /></a><figcaption><b>物品掉落</b>：品质光柱与地面拾取提示。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a5">A5 背包、装备与仓库</a> · <a href="#b3-drop">B3.3 掉落表与流水</a> · <a href="#b4-audio-ui">B4.9 运行时参数</a></p></section>
+<section class="manual-chapter" id="a5"><header class="chapter-head"><span class="chapter-kicker">A5 · 背包装备</span><h2>背包、装备与仓库</h2><p>背包 7×11 格，仓库 28×11 格；左右键语义不同，拖出窗口等于销毁。</p></header><p class="lead">背包是玩家侧最容易误操作的面板：左键使用，右键穿戴 / 存仓库；丢弃是两步确认，拖出弹窗会弹全屏确认。</p><h4>背包基本操作</h4><div class="table-wrap"><table><thead><tr><th>操作</th><th>怎么做</th><th>结果</th></tr></thead><tbody><tr><td>使用</td><td>左键点药品 / 卷轴</td><td>走服务端使用判定，成功后回执更新数量</td></tr><tr><td>穿戴装备</td><td>右键点背包里的装备</td><td>仓库打开时右键＝存入仓库；否则＝穿戴</td></tr><tr><td>整理</td><td>点「整理」</td><td>按槽位排序重排格子</td></tr><tr><td>移动格子</td><td>拖动物品到另一个格子</td><td>两格交换或叠加</td></tr><tr><td>丢弃</td><td>进入丢弃模式后点格子，3 秒内再点同一格</td><td>两步确认，防误触</td></tr><tr><td>拖出弹窗</td><td>把物品拖到背包窗口外</td><td>弹全屏确认框，确认即销毁</td></tr></tbody></table></div><h4>自动功能</h4><ul class="checklist"><li><b>自动使用</b>：背包变化后按清单使用药品 / 卷轴。</li><li><b>自动穿戴</b>：背包变化后按清单替换更好装备。</li><li><b>自动回收</b>：只在背包已满或拾取被拒时触发，且要显式勾选开关与物品。</li></ul><h4>装备栏</h4><p>角色信息面板里有 13 个装备槽。<b>右键已穿戴装备＝脱下</b>；角标提示「一键换上更好装备」时左键角标即可替换。换装后属性立刻重算，外观同步变化；外观位置由后台「装备对齐 / 内观对齐」页控制。</p><div class="figure-grid"><figure><a href="assets/img/背包.jpg" target="_blank" rel="noopener"><img src="assets/img/背包.jpg" alt="背包：品质描边、整理、拖动、自动回收 / 自动使用。" loading="lazy" /></a><figcaption><b>背包</b>：品质描边、整理、拖动、自动回收 / 自动使用。</figcaption></figure><figure><a href="assets/img/角色信息.jpg" target="_blank" rel="noopener"><img src="assets/img/角色信息.jpg" alt="角色信息：装备槽与属性总览。" loading="lazy" /></a><figcaption><b>角色信息</b>：装备槽与属性总览。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a6">A6 技能与属性成长</a> · <a href="#b3-equip">B3.1 装备与外观</a> · <a href="#b5">B5 物品配置</a></p></section>
+<section class="manual-chapter" id="a6"><header class="chapter-head"><span class="chapter-kicker">A6 · 技能成长</span><h2>技能与属性成长</h2><p>技能点升级走服务端回执；属性点一次加一点，当前界面没有洗点入口。</p></header><p class="lead">技能面板显示技能点、升级按钮和快捷栏设置。每项升级都向服务端请求，失败码会提示技能点不足、等级不足或达到上限。</p><h4>技能面板</h4><ol class="steps"><li>按 <code>K</code> 或点底部「技能」打开面板。</li><li>点技能图标 → 设置到 <code>1</code>～<code>5</code> 快捷键；基础攻击不能放快捷栏。</li><li>有技能点时点「升级」，服务端扣点并返回新等级。</li><li>悬停技能可看当前等级、消耗、冷却与描述。</li></ol><div class="callout callout--info"><b>状态型技能</b> 分类为「状态」的技能没有伤害系数和战斗效果，它的价值在于挂载的状态配置；释放限制只有施法距离、等级需求与动作锁。</div><h4>属性加点</h4><p>打开「属性点」面板，从上到下看：剩余点数 → 战斗属性总览 → 力量 / 敏捷 / 体质 / 精神四维。点「+」一次加一点，点数为 0 时按钮置灰。加点结果由服务端回执重建，客户端不会本地先加一。</p><div class="callout callout--warn"><b>没有洗点入口</b> 当前属性面板已移除洗点按钮。加点前先确认路线；真要重置需要运营在角色详情里调整存档字段。</div><div class="figure-grid"><figure><a href="assets/img/属性点.jpg" target="_blank" rel="noopener"><img src="assets/img/属性点.jpg" alt="属性点：四维加点与战斗属性总览。" loading="lazy" /></a><figcaption><b>属性点</b>：四维加点与战斗属性总览。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b3-combat">B3.2 怪物、技能、状态、特效</a> · <a href="#b5">B5 成长参数</a></p></section>
+<section class="manual-chapter" id="a7"><header class="chapter-head"><span class="chapter-kicker">A7 · 成长线</span><h2>称号、元神、军衔与时装</h2><p>三条成长线都消耗绑定元宝按顺序升级；时装只改外观不改数值。</p></header><p class="lead">成长线的阶数、属性、消耗全部来自服务端快照，客户端不写死。HUD 上「战魂」显示为「元神」。</p><div class="table-wrap"><table><thead><tr><th>成长线</th><th>阶数</th><th>消耗</th><th>入口与效果</th></tr></thead><tbody><tr><td>称号</td><td>34 阶</td><td>绑定元宝</td><td>顶在角色头顶；升级后属性叠加</td></tr><tr><td>元神 / 战魂</td><td>37 阶</td><td>绑定元宝</td><td>角色信息面板的成长线入口，逐阶加属性</td></tr><tr><td>军衔</td><td>100 阶（10 大段 × 10 阶）</td><td>绑定元宝</td><td>晋升消耗在管理端成长列表里配</td></tr><tr><td>时装</td><td>20 套</td><td>商城购买 / 系统赠送</td><td>只换外观，不改变数值</td></tr></tbody></table></div><ol class="steps"><li>打开角色信息面板，点对应成长线入口。</li><li>看当前阶、下一阶属性和绑定元宝余额。</li><li>余额足够时点「升级 / 晋升」，服务端推进档位并回写角色快照。</li><li>称号与元神还可以在 HUD 双槽位里切换外显（升级仍在角色信息面板里做）。</li></ol><div class="callout callout--info"><b>阶数从哪来</b> 称号编号由服务端分配；战魂阶数由运营手填；军衔固定 1～100 阶。删除中间档位前必须先把玩家档位挪到相邻阶，否则属性会落空。</div><div class="figure-grid"><figure><a href="assets/img/称号.jpg" target="_blank" rel="noopener"><img src="assets/img/称号.jpg" alt="称号：34 阶称号链，解锁即顶在头顶。" loading="lazy" /></a><figcaption><b>称号</b>：34 阶称号链，解锁即顶在头顶。</figcaption></figure><figure><a href="assets/img/战魂.jpg" target="_blank" rel="noopener"><img src="assets/img/战魂.jpg" alt="战魂 / 元神：37 阶成长线。" loading="lazy" /></a><figcaption><b>战魂 / 元神</b>：37 阶成长线。</figcaption></figure><figure><a href="assets/img/军衔.jpg" target="_blank" rel="noopener"><img src="assets/img/军衔.jpg" alt="军衔：100 阶，从新兵到元帅。" loading="lazy" /></a><figcaption><b>军衔</b>：100 阶，从新兵到元帅。</figcaption></figure><figure><a href="assets/img/时装.jpg" target="_blank" rel="noopener"><img src="assets/img/时装.jpg" alt="时装：只改外观不改数值。" loading="lazy" /></a><figcaption><b>时装</b>：只改外观不改数值。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b5">B5 称号 / 战魂 / 军衔 / 成长参数</a> · <a href="#a10">A10 商城</a></p></section>
+<section class="manual-chapter" id="a8"><header class="chapter-head"><span class="chapter-kicker">A8 · 地图传送</span><h2>地图、小地图与传送</h2><p>小地图负责本图寻路与落点传送；传送官和传送门负责跨图。进图门槛只剩等级。</p></header><p class="lead">地图相关配置都在后台「地图管理 / NPC 配置 / 传送点管理」完成，客户端只按快照渲染。</p><h4>小地图与全图预览</h4><ul><li>右上角小地图实时显示周围怪物红点、队友、NPC 与传送点。</li><li>左键点小地图：自动寻路到该点；右键点：落点吸附后在本图内直接传送。</li><li>点小地图打开全图弹窗，底图取当前地图资源目录下的 <code>preview.jpg</code>。</li><li>NPC、刷怪区、传送点标记来自服务端快照；后台挪了点位，玩家下次进图才更新。</li></ul><h4>跨图方式一：地图传送官</h4><ol class="steps"><li>在地图里找到传送官 NPC，点击。</li><li>弹窗按地图类型分组列出可去地图；等级不够的格子置灰并提示所需等级。</li><li>点目标地图，服务端结算费用并切图。地图类型分组和等级门槛由后台地图配置决定。</li></ol><h4>跨图方式二：传送门</h4><p>走到传送门附近直接换图；远一点点击门会先寻路过去。A 图到 B 图的落点不是写在 A 门上，而是取 <b>B 图那扇通向 A 的门的进门站位</b>；缺回程门时退回 B 图复活点，再退回图心。</p><div class="callout callout--info"><b>门槛只有等级</b> 服务端进图判定只看 <code>level</code>，<code>0</code> 表示不限。战力、战魂阶门槛已下线。</div><div class="figure-grid"><figure><a href="assets/img/小地图.jpg" target="_blank" rel="noopener"><img src="assets/img/小地图.jpg" alt="小地图：左键寻路，右键本图传送。" loading="lazy" /></a><figcaption><b>小地图</b>：左键寻路，右键本图传送。</figcaption></figure><figure><a href="assets/img/地图传送官.jpg" target="_blank" rel="noopener"><img src="assets/img/地图传送官.jpg" alt="地图传送官：按等级分组的大陆传送。" loading="lazy" /></a><figcaption><b>地图传送官</b>：按等级分组的大陆传送。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b4">B4.1 地图资源准备</a> · <a href="#b4-teleport">B4.7 传送点与传送官</a></p></section>
+<section class="manual-chapter" id="a9"><header class="chapter-head"><span class="chapter-kicker">A9 · 社交任务</span><h2>社交、组队、任务与成就</h2><p>好友是双向契约，敌人和黑名单是单向标记；任务和成就都在服务端判定。</p></header><p class="lead">社交面板有五个页签：帮会、好友、敌人、附近、黑名单。好友要对方同意，敌人和黑名单自己点一下就生效。</p><h4>社交页签</h4><div class="table-wrap"><table><thead><tr><th>页签</th><th>关系性质</th><th>操作</th></tr></thead><tbody><tr><td>帮会</td><td>组织关系</td><td>查看帮会信息、公告，管理端可解散帮会</td></tr><tr><td>好友</td><td>双向</td><td>发出申请 → 对方同意 → 成为好友；可删除</td></tr><tr><td>敌人</td><td>单向标记</td><td>自己标记，用于快速识别</td></tr><tr><td>附近</td><td>实时互见</td><td>来自服务端 AOI 广播帧，离开视野会消失</td></tr><tr><td>黑名单</td><td>单向</td><td>拉黑会剪断好友 / 敌人关系，并让对方位置不再显示</td></tr></tbody></table></div><p>举报入口在社交相关面板里，提交后进入管理端「玩家举报」列表；当前管理端举报页<b>只读</b>，没有处置按钮。</p><h4>任务</h4><ol class="steps"><li>点任务追踪栏或底部入口打开任务面板。</li><li>「可接」页签看能接的任务，点接取；「进行中」看进度。</li><li>接取和交付<b>不要求站在 NPC 旁边</b>，服务端校验等级、前置链和背包空间。</li><li>奖励随响应直接回到背包 / 邮箱；背包满时成就奖励会进邮箱。</li></ol><h4>成就</h4><p>成就弹窗分战斗 / 成长 / 探索三类。累计型成就（击杀、交付任务）改门槛只影响「还要做几次」；状态型成就（等级、战力、持有物品）改门槛会立刻改变所有人的达成状态。</p><div class="figure-grid"><figure><a href="assets/img/社交.jpg" target="_blank" rel="noopener"><img src="assets/img/社交.jpg" alt="社交：好友、敌人、黑名单与帮会。" loading="lazy" /></a><figcaption><b>社交</b>：好友、敌人、黑名单与帮会。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b2">B2 运营工具：举报</a> · <a href="#b5">B5 任务与成就配置</a></p></section>
+<section class="manual-chapter" id="a10"><header class="chapter-head"><span class="chapter-kicker">A10 · 商城设置</span><h2>商城、设置与辅助功能</h2><p>商城商品由运营手动上架；设置页负责选角和退出登录；引导只高亮不锁操作。</p></header><p class="lead">商城、设置与新手引导都是「客户端演出 + 服务端数据」的组合，后台改完不需要重打客户端包。</p><h4>商城</h4><ol class="steps"><li>按 <code>M</code> 或点底部「商城」打开。</li><li>按分类翻页浏览；商品来自运营在后台「商城定价」页手动上架，不是自动同步全部装备。</li><li>用绑定元宝购买；等级不足按钮置灰，余额不足 / 背包满 / 已下架会提示。</li><li>每日限购、全服库存、购买等级都由服务端校验，客户端只展示。</li></ol><h4>设置</h4><p>按 <code>ESC</code>：有弹窗时先关弹窗；没有弹窗时打开设置。设置里可以<b>选择角色</b>或<b>退出登录</b>。</p><h4>新手引导</h4><p>引导步骤由后台「新手引导」页整表下发。高亮不会锁住操作，你可以跳过；进度按「走到第几步」存在角色存档里。运营在中间插一步，会把所有人后续进度整体往后推一格。</p><h4>辅助开关速查</h4><div class="table-wrap"><table><thead><tr><th>开关</th><th>位置</th><th>触发条件</th></tr></thead><tbody><tr><td>自动战斗</td><td>底部栏挂机开关</td><td>玩家主动开启，按后台寻路 / 选目标参数运行</td></tr><tr><td>自动拾取</td><td>运行时参数</td><td>按半径扫描，保护期内不发请求</td></tr><tr><td>自动使用</td><td>背包勾选</td><td>背包变化后执行</td></tr><tr><td>自动回收</td><td>背包勾选</td><td>仅在背包满或拾取被拒时执行</td></tr></tbody></table></div><div class="figure-grid"><figure><a href="assets/img/商城.jpg" target="_blank" rel="noopener"><img src="assets/img/商城.jpg" alt="商城：运营手动上架，绑定元宝购买。" loading="lazy" /></a><figcaption><b>商城</b>：运营手动上架，绑定元宝购买。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b5">B5 商城配置</a> · <a href="#b4-audio-ui">B4.9 新手引导</a></p></section>
+<section class="manual-chapter" id="a11"><header class="chapter-head"><span class="chapter-kicker">A11 · 客户端排错</span><h2>客户端常见问题</h2><p>按现象查原因，先看连接，再看快照，最后看资源包。</p></header><div class="table-wrap"><table><thead><tr><th>现象</th><th>先查什么</th><th>处理</th></tr></thead><tbody><tr><td>登录转圈 / 请求 404</td><td><code>DEV_MODE</code> 与服务端地址</td><td>源码预览用 <code>true</code>；正式包用 <code>false</code>；确认服务端 3100 已起</td></tr><tr><td>WebSocket 连不上 / 一直「连接出错」</td><td>实时通道 wss 证书</td><td>安装包缺根证书时会在打包阶段告警；补回证书文件或改用自建服</td></tr><tr><td>进图黑屏 / 地图只显示一半</td><td>资源包是否同步、TMX 是否已导入</td><td>重新同步 data，确认 <code>map/&lt;目录&gt;/&lt;目录&gt;.tmx</code> 在位</td></tr><tr><td>NPC 不出现</td><td>后台 <code>npcs</code> 与地图点位</td><td>先看管理端 NPC 配置和地图点位，再确认客户端重进拉快照</td></tr><tr><td>能踩墙</td><td>碰撞格是否保存、玩家是否重进</td><td>地图详情点「保存改动」，客户端换图重进</td></tr><tr><td>技能灰着 / 升级失败</td><td>技能点、等级、状态型技能口径</td><td>看技能面板提示；状态型技能没有伤害系数</td></tr><tr><td>背包满捡不到</td><td>自动回收开关 / 背包整理</td><td>清理背包或开启自动回收清单</td></tr></tbody></table></div><div class="callout callout--warn"><b>快照只在进游戏时拉</b> 绝大多数后台配置改动都要玩家<b>重新进游戏</b>才看到；画面类（如 NPC / 碰撞）还要换图或重进地图。刷怪区改动另需点「重载世界」。</div><p class="crossref"><b>相关章节</b>：<a href="#b4-trouble">B4.10 地图问题排查</a> · <a href="#b7">B7 常用工作流</a></p></section>
+<section class="manual-part" id="part-admin"><span class="manual-part__kicker">PART B · ADMIN</span><h2 class="manual-part__title">管理端配置使用</h2><p class="manual-part__desc">运营侧的每一项：账号、装备、地图绘制、刷怪、掉落、成长线、系统信息与回滚。</p></section>
+<section class="manual-chapter" id="b0"><header class="chapter-head"><span class="chapter-kicker">B0 · 管理端入门</span><h2>管理端入门</h2><p>登录、区服上下文、权限与生效时机——后面所有页面都受这四件事约束。</p></header><p class="lead">管理端是自建服务的一部分，不是线上公共后台。所有写操作服务端都会再校验一次权限；界面隐藏只是体验，不代表接口可越权。</p><h4>登录与注册</h4><ol class="steps"><li>打开部署时给你的管理端地址，进入登录页。</li><li>先选<b>区服</b>，再填管理员账号与密码；区服没选不能登录。</li><li>勾选「记住账号」只保存账号名。</li><li>点「进入管理端」。忘记密码只能联系超管；超管可在「管理员」页重置。</li><li>首次部署想自建管理员时走「注册」页；账号 3～20 位、密码 6～32 位，服务端开启注册码时要填注册码。第一个注册的管理员自动成为超管。</li></ol><h4>顶栏区服切换器</h4><p>顶栏左侧的区服切换器决定当前操作的 <code>X-Zone-Id</code>。切区后当前页面会整页重挂载、所有列表重新拉数。账号或角色在别的区有数据时，详情页会提示你切区查看。<b>很多「查不到」只是区服没切对。</b></p><h4>权限口径</h4><div class="table-wrap"><table><thead><tr><th>角色</th><th>大致权限</th><th>典型限制</th></tr></thead><tbody><tr><td>超级管理员</td><td>全部菜单与写操作</td><td>仍受服务端保护：不能停用「最后一个启用的超管」</td></tr><tr><td>管理员</td><td>大部分运营配置</td><td>系统导入、配置回滚等需要单独权限点</td></tr><tr><td>只读观察员</td><td>只能看</td><td>写按钮隐藏，接口返回 403 / 30006</td></tr></tbody></table></div><h4>配置生效时机（全 manual 通用）</h4><div class="table-wrap"><table><thead><tr><th>档</th><th>生效时机</th><th>典型配置</th><th>怎么验证</th></tr></thead><tbody><tr><td>A</td><td>即时 / 下一笔结算</td><td>掉落表、怪物 AI、货币面值、成长曲线、商城库存</td><td>改完直接触发一次，看服务端结果</td></tr><tr><td>B</td><td>玩家下次进游戏拉快照</td><td>技能、状态、NPC、特效、音效、引导、装备几何</td><td>让玩家重进游戏；画面类再换图</td></tr><tr><td>C</td><td>下次触发 / 重进地图</td><td>UI 特效、掉落光效、地图点位演出</td><td>重进地图或下次触发动作</td></tr><tr><td>D</td><td>重启服务端</td><td>AOI 推送口径、配置快照导入</td><td>API 与 realtime 两个进程都重启</td></tr></tbody></table></div><div class="callout callout--warn"><b>保存按钮不是都一样</b> 详情画布里的拖拽是<b>暂存</b>，要点「保存改动」才落库；「保存配置」只存名称 / 类型 / 等级；「保存资源」只存 TMX / 预览图。三者互不包含。</div><div class="figure-grid"><figure><a href="assets/img/admin/00-login.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/00-login.jpg" alt="管理端登录：区服、账号、密码，缺一不可。" loading="lazy" /></a><figcaption><b>管理端登录</b>：区服、账号、密码，缺一不可。</figcaption></figure><figure><a href="assets/img/admin/00-register.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/00-register.jpg" alt="管理端注册：首次部署时创建超管。" loading="lazy" /></a><figcaption><b>管理端注册</b>：首次部署时创建超管。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b1">B1 概览、账号、角色与区服</a> · <a href="#b7">B7 常用工作流</a></p></section>
+<section class="manual-chapter" id="b1"><header class="chapter-head"><span class="chapter-kicker">B1 · 概览账号</span><h2>概览、账号、角色与区服</h2><p>从总览数字到封号、改档、开新区和合区，这一章管的是「人」与「区」。</p></header><h4>概览</h4><p>首页是纯读仪表盘：账号总数、角色总数、在线数、封禁数、7/14/30 天增长趋势，以及职业 / 等级 / 地图 / 性别分布。点「刷新」重新拉数。这里没有配置项。</p><div class="figure-grid"><figure><a href="assets/img/admin/01-overview.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/01-overview.jpg" alt="概览：先看整体盘子，再决定去哪张表改。" loading="lazy" /></a><figcaption><b>概览</b>：先看整体盘子，再决定去哪张表改。</figcaption></figure></div><h4>账号管理</h4><ol class="steps"><li>「账号管理」按账号名 / 状态筛选，点「查询」。</li><li>要封禁：点行内「封禁」，填原因（必填，≤100 字），选时长（1/6/24/72/168/720 小时、永久，或自定义 1～8760 小时）。</li><li>要重置密码：点「重置密码」，系统生成 10 位随机口令，<b>只显示一次</b>，复制后立刻交付；重置会让该账号此前所有令牌失效。</li><li>要补邮箱：点「补录邮箱」，填新邮箱；格式与唯一性由服务端校验。</li><li>批量封禁 / 解封 / 删除在列表上方，勾选多行后操作。</li></ol><div class="table-wrap"><table><thead><tr><th>账号详情按钮</th><th>作用</th><th>注意</th></tr></thead><tbody><tr><td>踢下线</td><td>断开当前在线角色</td><td>不封号，玩家可立即重登</td></tr><tr><td>查看角色</td><td>进入该账号在本区的角色列表</td><td>其它区角色要切区看</td></tr><tr><td>清空全部角色</td><td>删除该账号在本区所有角色</td><td>不可逆，弹窗二次确认</td></tr></tbody></table></div><h4>角色管理</h4><p>列表支持角色名 / id、在线状态、职业、性别、最低 / 最高等级筛选。点角色进详情：左侧角色卡只读，右侧装备卡可改装备槽、时装、称号 / 战魂 / 军衔阶位。改完点底部「保存改动」，<code>buildPatch()</code> 只提交差异字段；装备、技能、背包是结构化整体替换，编辑时要一次回填完整。</p><div class="table-wrap"><table><thead><tr><th>角色详情按钮</th><th>作用</th></tr></thead><tbody><tr><td>技能 / 背包 / 原始数据</td><td>打开对应弹窗查看存档结构</td></tr><tr><td>发消息</td><td>跳「发消息」页并预填角色 id</td></tr><tr><td>设为在线 / 删除</td><td>测试用状态操作 / 删除角色</td></tr></tbody></table></div><h4>区服运营</h4><ol class="steps"><li>「开新区」：填区服名（1～20 字）、开服时间、排序、运营备注，勾选「推荐区」，提交。</li><li>区服状态只有三种：<code>open</code> 正常、<code>maintenance</code> 维护中（在线玩家倒计时断线）、<code>closed</code> 关闭（<b>不可逆</b>）。</li><li>合区走向导：选源区与目标区 → 先「预检」→ 看报告 → 再「合并」→ 看最终报告。不要把预检当合并。</li><li>已合并的区会作为历史行保留，不再参与开服。</li></ol><div class="figure-grid"><figure><a href="assets/img/admin/02-accounts.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/02-accounts.jpg" alt="账号管理：筛选、封禁、重置密码、批量操作。" loading="lazy" /></a><figcaption><b>账号管理</b>：筛选、封禁、重置密码、批量操作。</figcaption></figure><figure><a href="assets/img/admin/02b-account-detail.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/02b-account-detail.jpg" alt="账号详情：踢下线、补邮箱、角色列表。" loading="lazy" /></a><figcaption><b>账号详情</b>：踢下线、补邮箱、角色列表。</figcaption></figure><figure><a href="assets/img/admin/03-roles.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/03-roles.jpg" alt="角色管理：按等级 / 职业 / 在线状态筛选。" loading="lazy" /></a><figcaption><b>角色管理</b>：按等级 / 职业 / 在线状态筛选。</figcaption></figure><figure><a href="assets/img/admin/03b-role-detail.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/03b-role-detail.jpg" alt="角色详情：装备槽与成长档位在这里改。" loading="lazy" /></a><figcaption><b>角色详情</b>：装备槽与成长档位在这里改。</figcaption></figure><figure><a href="assets/img/admin/04-zones.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/04-zones.jpg" alt="区服运营：开新区、改状态、合区向导。" loading="lazy" /></a><figcaption><b>区服运营</b>：开新区、改状态、合区向导。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a1">A1 登录与选区</a> · <a href="#a2">A2 角色选择与创建</a></p></section>
+<section class="manual-chapter" id="b2"><header class="chapter-head"><span class="chapter-kicker">B2 · 运营工具</span><h2>运营工具：帮会、邮件、公告与举报</h2><p>发补偿、群发公告、处理举报——这些页面不碰配置表，改的是运行时数据。</p></header><h4>帮会管理</h4><p>左侧帮会列表，右侧详情可改帮会名（2～12 字）和公告（≤200 字）。点「保存」生效；「解散帮会」会删除成员关系与待审批申请，二次确认。名字长度受「运行时参数 → 帮会规则」约束。</p><h4>邮件（SMTP 投递记录）</h4><p>这是发给邮箱的邮件，不是游戏内信件。填收件邮箱、模板、关联账号、模板变量或自定义标题 / 正文，点「发送」只是<b>入队</b>。到「投递记录」按邮箱 / 标题 / 状态看结果；只有最终 <code>failed</code> 能重投。</p><h4>发消息（游戏内单发）</h4><ol class="steps"><li>「发消息」页填收件角色 id；从角色详情点「发消息」会自动预填。</li><li>频道选 <code>system</code> 或 <code>reward</code>。</li><li>标题 ≤60 字，正文 ≤1000 字。</li><li>按需填绑定元宝、经验，附件物品最多 20 条。</li><li>提交。收件人无需在线；附件要玩家在消息中心领取才到手。</li></ol><h4>消息群发</h4><p>选择投放范围（当前区 / 全服，全服需额外权限），填最低 / 最高等级、频道、标题、正文、附件，先看「预估影响人数」再提交。系统自动生成批次号 <code>batchId</code>：失败重试沿用同一号，成功才换号，避免重复发。<b>邮件不可撤回。</b></p><div class="callout callout--warn"><b>补偿口径</b> 给角色发补偿走「发消息」或「消息群发」，不是直接改背包。直接改存档没有邮件留痕，也拿不到幂等保护。</div><h4>公告与举报</h4><p>公告弹窗填标题、正文、级别、生效开始 / 结束、投放范围（当前区 / 全服，全服需额外权限）、启用开关。时间窗留空＝立即 / 长期有效；全服公告登录页可见，本区公告只在游戏内对应区可见。举报页按角色 / 类别 / 状态筛选，<b>当前只读，没有处置按钮</b>。</p><div class="figure-grid"><figure><a href="assets/img/admin/05-guilds.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/05-guilds.jpg" alt="帮会管理：改名、改公告、解散。" loading="lazy" /></a><figcaption><b>帮会管理</b>：改名、改公告、解散。</figcaption></figure><figure><a href="assets/img/admin/06-mails.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/06-mails.jpg" alt="邮件：SMTP 投递记录与重投。" loading="lazy" /></a><figcaption><b>邮件</b>：SMTP 投递记录与重投。</figcaption></figure><figure><a href="assets/img/admin/07-mail-send.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/07-mail-send.jpg" alt="发消息：单角色游戏内邮件与附件。" loading="lazy" /></a><figcaption><b>发消息</b>：单角色游戏内邮件与附件。</figcaption></figure><figure><a href="assets/img/admin/08-mail-broadcast.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/08-mail-broadcast.jpg" alt="消息群发：先看预估人数再提交。" loading="lazy" /></a><figcaption><b>消息群发</b>：先看预估人数再提交。</figcaption></figure><figure><a href="assets/img/admin/09-reports.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/09-reports.jpg" alt="玩家举报：当前只读列表。" loading="lazy" /></a><figcaption><b>玩家举报</b>：当前只读列表。</figcaption></figure><figure><a href="assets/img/admin/10-announcements.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/10-announcements.jpg" alt="公告：级别、时间窗、投放范围。" loading="lazy" /></a><figcaption><b>公告</b>：级别、时间窗、投放范围。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a9">A9 社交、组队、任务与成就</a> · <a href="#b7">B7 发补偿流程</a></p></section>
+<section class="manual-chapter" id="b3"><header class="chapter-head"><span class="chapter-kicker">B3 · 战斗与装备</span><h2>战斗与装备配置总览</h2><p>这一组页面决定「能打谁、怎么打、掉什么、外观怎么摆」。</p></header><p class="lead">按页面顺序理解：先把装备与外观摆好，再定怪物与技能，最后配状态和掉落。</p><div class="table-wrap"><table><thead><tr><th>页面</th><th>管什么</th><th>生效档</th></tr></thead><tbody><tr><td>装备配置 / 前后缀 / 槽位 / 边框 / 背景</td><td>装备本体、变体、外观资源</td><td>B</td></tr><tr><td>装备对齐 / 内观对齐</td><td>角色身上的 8 方向位置与缩放</td><td>B / C</td></tr><tr><td>怪物配置</td><td>怪物数值、行为参数、资源目录</td><td>A + C</td></tr><tr><td>技能配置 / 技能特效 / 状态配置</td><td>技能与状态的规则、表现</td><td>B</td></tr><tr><td>战斗力权重</td><td>战力展示与排行口径</td><td>A + B</td></tr><tr><td>掉落表 / 怪物掉落 / 监控 / 流水</td><td>掉落内容、结算、排错</td><td>A</td></tr></tbody></table></div><div class="figure-grid"><figure><a href="assets/img/admin/11-equipments.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/11-equipments.jpg" alt="装备配置：基础件与前后缀变体从这里生成。" loading="lazy" /></a><figcaption><b>装备配置</b>：基础件与前后缀变体从这里生成。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b3-equip">B3.1 装备与外观</a> · <a href="#b3-combat">B3.2 怪物、技能、状态、特效</a> · <a href="#b3-drop">B3.3 掉落表与流水</a></p></section>
+<section class="manual-chapter" id="b3-equip"><header class="chapter-head"><span class="chapter-kicker">B3.1 · 装备与外观</span><h2>装备与外观配置</h2><p>基础件 → 前后缀档位 → 变体 → 外观资源 → 对齐，顺序不能乱。</p></header><h4>装备配置</h4><p>按部位页签查看。点「新建装备」填：部位、模板、装备 id、名称、穿戴等级、售卖价、职业限制、性别限制、掉落绑定。保存基础件后系统会展开全部前后缀变体。编辑弹窗可改名称、标签、图标、内观 / 外观图集、缩放 / 旋转 / 锚点、8 向位置与基础属性。</p><div class="callout callout--warn"><b>两个联动</b> 改了「前后缀管理」的档位后，必须回「装备配置」点「重新生成变体」；商城售价不在本页，在「商城定价」页。</div><h4>前后缀管理</h4><p>档位最多 10 档。每档配序号、文案、属性倍率（&gt;0 且 ≤1000）、文字颜色 <code>#RRGGBB</code>、掉落权重（≤1000）。棋盘区把前缀 × 后缀组合映射到边框 key 与背景 key。</p><h4>槽位与规则</h4><p>新增槽位填部位 key、名称、排序、底图、位置分组。key 只能来自客户端部位枚举，建后不可改；排序决定背包「一键整理」顺序。前后缀档位和回收价已迁出本页。</p><h4>边框与背景</h4><p>「装备边框」「装备详情背景」结构相同：按 key 过滤、新增、保存全部、调效果、删除。新增时从服务端扫出的素材 key 里选；被装备引用时删除按钮不可用。「特殊装备绑定」区可以把某件装备固定到某个边框 / 背景。</p><h4>装备对齐 / 内观对齐</h4><ol class="steps"><li>打开「装备对齐」，顶部确认资源根、比对基准裸模、每格视野。</li><li>左侧切 role / cloth / weapon 分类并搜索。</li><li>在画布拖动装备，方向键微调，滚轮缩放；右侧填 X / Y / 缩放，必要时勾 manual。</li><li>点「脚底贴地」或「按裸模给初值」快速定位；点「当前方向→8 向」复制。</li><li>点「保存本件」或「保存全部」。</li></ol><p>「内观对齐」调的是角色信息面板里的外观：衣服基准、武器基准、X / Y / 缩放 X / 缩放 Y / manual。武器未勾 manual 时客户端按衣服 bbox 自动算位置；想恢复自动算要点「还原本件」删掉该行。</p><div class="figure-grid"><figure><a href="assets/img/admin/12-equipment-tiers.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/12-equipment-tiers.jpg" alt="前后缀管理：档位倍率、颜色、权重。" loading="lazy" /></a><figcaption><b>前后缀管理</b>：档位倍率、颜色、权重。</figcaption></figure><figure><a href="assets/img/admin/13-equipment-settings.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/13-equipment-settings.jpg" alt="槽位与规则：部位 key、排序、底图。" loading="lazy" /></a><figcaption><b>槽位与规则</b>：部位 key、排序、底图。</figcaption></figure><figure><a href="assets/img/admin/14-equipment-borders.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/14-equipment-borders.jpg" alt="装备边框：素材 key 与引用数。" loading="lazy" /></a><figcaption><b>装备边框</b>：素材 key 与引用数。</figcaption></figure><figure><a href="assets/img/admin/15-equipment-backgrounds.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/15-equipment-backgrounds.jpg" alt="详情背景：与边框共用同一套组件。" loading="lazy" /></a><figcaption><b>详情背景</b>：与边框共用同一套组件。</figcaption></figure><figure><a href="assets/img/admin/16-equip-align.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/16-equip-align.jpg" alt="装备对齐：8 方向拖位与缩放。" loading="lazy" /></a><figcaption><b>装备对齐</b>：8 方向拖位与缩放。</figcaption></figure><figure><a href="assets/img/admin/17-equip-in-align.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/17-equip-in-align.jpg" alt="内观对齐：角色面板里的外观位置。" loading="lazy" /></a><figcaption><b>内观对齐</b>：角色面板里的外观位置。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a5">A5 背包、装备与仓库</a> · <a href="#b7">B7 调装备外观位置</a></p></section>
+<section class="manual-chapter" id="b3-combat"><header class="chapter-head"><span class="chapter-kicker">B3.2 · 怪物技能</span><h2>怪物、技能、状态与特效</h2><p>先建怪物，再挂技能与掉落；技能状态型和特效资源分别独立维护。</p></header><h4>怪物配置</h4><p>列表可按 key / 名称 / 定位筛选。新建怪物 key 自动续号，与素材目录无关。编辑字段：名称、定位、等级、生命上限、六项攻防、资源目录、图标、主动攻击、检测范围、移动速度、5 个动作速度。行操作有「动画 / 编辑 / 技能 / 掉落 / 删除」。基础数值下一笔结算生效，行为参数约 1 秒内被 AI 读取，画面表现要重进地图。</p><h4>技能配置</h4><p>归属分角色 / 怪物：<b>角色技能 id 1000～8999，怪物技能 9000～9999</b>。分类 0 主动 / 1 被动 / 2 状态 / 3 回复；目标 0 区域 / 1 单体 / 2 群体 / 3 自身；行为 attack / status / dash。字段含施法距离、等级需求、动作与目标伴随特效、按等级冷却 / 蓝耗、伤害系数、描述。基础攻击技能字段锁定：固定 1 级、冷却 1 秒、蓝耗 0。</p><div class="callout callout--warn"><b>状态型技能</b> 分类 2 的技能<b>没有伤害系数，也没有任何战斗效果</b>。管理端不渲染伤害系数，保存强制为 0；它的收益在「状态配置」里配。释放限制只有施法距离 / 等级需求 / 动作锁；击退、拉人、暴击、破防、连击走「特殊效果」按需勾选。</div><h4>技能特效</h4><p>该页在菜单「战斗配置」组里，截图清单未覆盖。列表卡片展示名称、资源、播放形态、动作、持续、层级、8 方向偏移与缩放。弹窗字段：名称、特效资源（<code>effect/skill/</code> 下）、动作分组、播放形态（once / loop / hold_last）、持续时长（≤3600 秒）、层级（over / under）、备注；工作台拖动 8 方向偏移。</p><h4>状态配置</h4><p>状态 id：角色 2000～8999，怪物 9000～9999。新建填归属、id、状态名、持续时间、来源；编辑可配图标、身上特效、按等级属性调整表（11 项倍率 0～10，最多 50 级，空白＝不调整，多个状态相乘）、控制标记（眩晕 / 麻痹、定身、沉默）与描述。身上特效关联技能特效记录，资源 / 偏移 / 缩放 / 播放形态全读那一条。</p><h4>战斗力权重</h4><p>七项权重：生命上限、物理攻击、魔法攻击、道术攻击、物理防御、魔法防御、道术防御。范围 0～1000、步长 0.01，不能全 0。战力只用于排行 / 展示；地图进入门槛已只剩等级。</p><div class="figure-grid"><figure><a href="assets/img/admin/18-monsters.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/18-monsters.jpg" alt="怪物配置：数值、行为、资源目录。" loading="lazy" /></a><figcaption><b>怪物配置</b>：数值、行为、资源目录。</figcaption></figure><figure><a href="assets/img/admin/19-skills.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/19-skills.jpg" alt="技能配置：归属、分类、释放限制、按等级数值。" loading="lazy" /></a><figcaption><b>技能配置</b>：归属、分类、释放限制、按等级数值。</figcaption></figure><figure><a href="assets/img/admin/20-statuses.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/20-statuses.jpg" alt="状态配置：属性倍率表与控制标记。" loading="lazy" /></a><figcaption><b>状态配置</b>：属性倍率表与控制标记。</figcaption></figure><figure><a href="assets/img/admin/21-combat-weights.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/21-combat-weights.jpg" alt="战斗力权重：战力展示口径。" loading="lazy" /></a><figcaption><b>战斗力权重</b>：战力展示口径。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a6">A6 技能与属性成长</a> · <a href="#b3-drop">B3.3 掉落表与流水</a></p></section>
+<section class="manual-chapter" id="b3-drop"><header class="chapter-head"><span class="chapter-kicker">B3.3 · 掉落</span><h2>掉落表、怪物掉落与流水</h2><p>掉落表定义「掉什么」，怪物掉落决定「用哪张表」，监控与流水负责排错。</p></header><h4>掉落表配置</h4><p>具名表 id：小写字母开头，字母 / 数字 / 下划线，≤50 字。配抽取件数下限 / 上限，再往条目池里加条目：物品、权重、概率%、数量下限 / 上限。概率 0～100，<b>留空＝必掉，0＝永不掉</b>；权重 0＝永远抽不到。保存后服务端掉落结算直接读表，立即生效。</p><h4>怪物掉落</h4><p>可以按物品 id / 关键字 / 怪物 key 反查。点行跳到怪物掉落弹窗，三选一：<b>引用具名表</b>、<b>内联条目池</b>、<b>清空走兜底</b>；另有「掉落整体强制绑定」开关。保存是整份替换，改完立即生效。</p><h4>掉落监控与流水</h4><p>监控页每 3 秒轮询，按地图 / 物品 id / 归属者看当前地面、保护中、即将过期、单图上限。清空地面要选择具体地图 + 勾确认 + 再输一次地图 id；操作不可逆，每件留 <code>manual_clear</code> 流水且不返还物品。流水页默认近 1 小时，可切 15m / 1h / 6h / 24h / 7d / all，结果含 picked / expired / overflow / restart_lost。</p><div class="figure-grid"><figure><a href="assets/img/admin/22-drops.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/22-drops.jpg" alt="掉落表：条目池与权重概率。" loading="lazy" /></a><figcaption><b>掉落表</b>：条目池与权重概率。</figcaption></figure><figure><a href="assets/img/admin/23-monster-drops.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/23-monster-drops.jpg" alt="怪物掉落：引用具名表或内联。" loading="lazy" /></a><figcaption><b>怪物掉落</b>：引用具名表或内联。</figcaption></figure><figure><a href="assets/img/admin/24-drop-monitor.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/24-drop-monitor.jpg" alt="掉落监控：地面保护与即将过期。" loading="lazy" /></a><figcaption><b>掉落监控</b>：地面保护与即将过期。</figcaption></figure><figure><a href="assets/img/admin/25-drop-records.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/25-drop-records.jpg" alt="掉落流水：拾取 / 过期 / 溢出。" loading="lazy" /></a><figcaption><b>掉落流水</b>：拾取 / 过期 / 溢出。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a4">A4 战斗、掉落与拾取</a> · <a href="#b4-audio-ui">B4.9 运行时参数</a></p></section>
+<section class="manual-chapter" id="b4"><header class="chapter-head"><span class="chapter-kicker">B4 · 世界与表现</span><h2>世界与表现：地图管理全流程</h2><p>从地图文件放哪里，到画布上放 NPC、刷碰撞、配刷怪和传送，逐项写清。</p></header><p class="lead">先记住三端边界：<b>客户端放资源本体</b>（TMX、底图、preview.jpg），<b>服务端存整理结果</b>（maps、map_npcs、map_spawn_areas、map_collisions、map_teleports），<b>管理端只可视化改这些整理结果</b>。TMX 里不再画 NPC、碰撞或刷怪区。</p><h4 id="b4-resources">B4.1 地图资源准备：文件放在哪里</h4><p>新建地图前先把资源放到服务端能扫到的目录。本地开发默认读仓库里的 <code>client/assets/resources/map/</code>；Docker 部署读宿主机 <code>./game/resources/map/</code>，容器内映射到 <code>/app/game-resources/map</code>，管理端 nginx 也从同一份目录出预览图。</p><div class="pathline">本地：client/assets/resources/map/&lt;目录名&gt;/&lt;目录名&gt;.tmx<br />Docker：./game/resources/map/&lt;目录名&gt;/&lt;目录名&gt;.tmx</div><div class="table-wrap"><table><thead><tr><th>条件</th><th>要求</th><th>不满足的后果</th></tr></thead><tbody><tr><td>目录名</td><td>必须是纯数字，如 <code>40</code>、<code>00000</code></td><td>地图资源下拉里看不到</td></tr><tr><td>TMX 文件名</td><td>必须等于目录名，如 <code>40/40.tmx</code></td><td>不出现在可选清单</td></tr><tr><td>preview.jpg</td><td>同目录的固定文件名，不是 png</td><td>小地图 / 预览图空白</td></tr><tr><td>底图</td><td>imagelayer 引用的 jpg 与 TMX 同目录</td><td>地图只显示格线或不显示底图</td></tr><tr><td>.meta</td><td>交给 Cocos Creator 导入时生成，不要手写 uuid</td><td>资源包里 uuid 不稳定</td></tr></tbody></table></div><div class="callout callout--info"><b>TMX 里画什么</b> TMX 只负责显示：地图头 <code>width/height/tilewidth/tileheight</code> 决定格数与单格像素，<code>imagelayer</code> 负责真彩底图分页。<b>对象组已整组删除</b>，不要在 Tiled 里画 NPC、碰撞、刷怪区。</div><ul class="checklist"><li>把整组资源目录拷到 <code>map/</code> 下，目录名与 TMX 同名。</li><li>在 Cocos Creator 里导入，让编辑器生成 / 更新 <code>.meta</code>；重命名文件要连 <code>.meta</code> 一起改。</li><li>确认同目录有 <code>preview.jpg</code>，文件名不要带大写或序号。</li><li>重新打包客户端，否则玩家侧看不到新资源。服务端资源下拉是现扫现读，不需要重启。</li></ul><h4 id="b4-create">B4.2 新建地图：表单每一项填什么</h4><p>入口：管理端「世界与表现 → 地图管理」→ 右上「新建地图」。点按钮时会现拉 TMX / 预览图清单。</p><div class="table-wrap"><table><thead><tr><th>字段</th><th>输入规则</th><th>示例</th><th>说明</th></tr></thead><tbody><tr><td>地图 id</td><td>必填，1～32 字符，字母 / 数字 / 下划线 / 短横线；不能重复</td><td><code>0-2</code></td><td>重复会返回 409 / 50050</td></tr><tr><td>地图名称</td><td>必填，≤24 字</td><td>新手村·修行</td><td>玩家传送弹窗显示这个名字</td></tr><tr><td>类型</td><td>下拉：安全地图 / 野外地图 / Boss 地图</td><td>野外地图</td><td>安全地图不能配刷怪区</td></tr><tr><td>进入等级（0＝不限）</td><td>整数 0～200，0 表示无门槛</td><td><code>0</code> / <code>45</code></td><td>这是当前唯一的进图门槛</td></tr><tr><td>地图 TMX 文件（map/ 目录）</td><td>下拉，只列带同名 TMX 的纯数字目录</td><td><code>1（1872×1344px · 有预览图）</code></td><td>必填</td></tr><tr><td>地图预览图（map/ 目录）</td><td>下拉，可空</td><td><code>40 / preview.jpg</code></td><td>留空＝用 TMX 目录自带；选了会复制覆盖目标目录的 preview.jpg</td></tr></tbody></table></div><ol class="steps"><li>确认资源已按 B4.1 放好并能出现在下拉里。</li><li>填地图 id、名称、类型、进入等级。</li><li>选 TMX 目录；需要时用预览图下拉指定另一份 preview.jpg。</li><li>点「新建」。成功后直接跳到 <code>/maps/&lt;id&gt;</code> 详情页。</li><li>新行计数全 0，不继承复活点；NPC、刷怪区、碰撞要在详情页另配。</li><li>要让新号出生在这里，还要回列表顶部「新角色落地地图」下拉选中并点「保存」（只列安全地图且等级 ≤1 的图）。</li></ol><div class="figure-grid"><figure><a href="assets/img/admin/26-maps.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/26-maps.jpg" alt="地图管理：列表卡片显示类型、门槛、资源、刷怪 / NPC / 碰撞计数；点卡片进详情画布。" loading="lazy" /></a><figcaption><b>地图管理</b>：列表卡片显示类型、门槛、资源、刷怪 / NPC / 碰撞计数；点卡片进详情画布。</figcaption></figure></div><h4 id="b4-canvas">B4.3 地图画布与保存口径</h4><p>详情页顶部按钮分三类，别混用：</p><div class="table-wrap"><table><thead><tr><th>按钮</th><th>只保存什么</th><th>不负责什么</th></tr></thead><tbody><tr><td>保存配置</td><td>地图名称、类型、进入等级</td><td>不存点位、碰撞、资源</td></tr><tr><td>保存资源</td><td>TMX 目录、几何尺寸、资源目录、预览图</td><td>不存点位和碰撞</td></tr><tr><td>保存改动</td><td>画布里暂存的 NPC / 刷怪区 / 传送点拖动、碰撞格子、复活点</td><td>不存名称和资源</td></tr><tr><td>放弃改动</td><td>丢弃上面的暂存</td><td>不影响已保存数据</td></tr></tbody></table></div><p>画布工具条有五种互斥模式：「绘制刷怪区」「刷碰撞格子」「放置 NPC」「设复活点」「放置传送点」；再点当前模式回查看。进碰撞模式自动点亮碰撞层，进传送点模式自动点亮传送层。底部还有放大、重置图层、各类计数、场上怪物、实时监控、重载世界、玩法规则、副本、图层、碰撞清单、数据来源等入口。</p><div class="callout callout--warn"><b>坐标口径</b> 画布 / Tiled 口径：<b>左上原点，x 向右、y 向下</b>。库表 / 世界口径：<b>左上原点，x 向右、cy 向上为负</b>。表单里填的是 Tiled 口径，代码在 MapCanvas 里换算。越界提示按世界坐标 <code>[0,W]×[-H,0]</code> 判，容差 1px。</div><h4 id="b4-npc">B4.4 怎么绘制 NPC</h4><p>先在「NPC 配置」页建好 NPC 本体（名字、素材目录、缩放、点击功能、对话文案），再回地图详情放点位。</p><ol class="steps"><li>在「NPC 配置」页点「新建 NPC」：id 用字母 / 数字 / 下划线 / 短横线，1～32 字；填名称、素材目录（atlas）、缩放、点击功能、对话文案。</li><li>「点击功能」决定玩家点它发生什么：留空＝默认对话；<code>teleport</code> 是地图传送官；<code>worldmap</code>、<code>mall</code>、<code>mail</code>、<code>bag</code>、<code>warehouse</code>、<code>autoRecycle</code>、<code>autoUse</code>、<code>title</code>、<code>soul</code>、<code>rank</code>、<code>attr</code>、<code>skill</code>、<code>fashion</code>、<code>quest</code> 等对应各功能弹窗。</li><li>回到地图详情页，切「放置 NPC」模式，在图上空白处点一下。</li><li>弹窗里选 NPC，填「地图 x」「地图 y」（左上原点、向下为正，可直接手改）；弹窗同时显示换算后的世界坐标。</li><li>点「放下」写入 <code>map_npcs</code>。同一 NPC 在一张图只能放一个，重复会 409；越界会 400。</li><li>要挪位：查看模式点已有点打开编辑弹窗，或在 NPC 模式拖动；拖动只是暂存，最后点右上「保存改动」。</li></ol><p>玩家侧要下次进游戏才拉到新快照；已经在图里的玩家要换图或重进才会看到新点位。</p><div class="figure-grid"><figure><a href="assets/img/admin/27-npcs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/27-npcs.jpg" alt="NPC 配置：素材、缩放、点击功能与对话文案。" loading="lazy" /></a><figcaption><b>NPC 配置</b>：素材、缩放、点击功能与对话文案。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a8">A8 地图、小地图与传送</a></p><h4 id="b4-collision">B4.5 怎么绘制碰撞区域</h4><p>碰撞按<b>格子</b>画，不是多边形顶点。切「刷碰撞格子」模式后：</p><ol class="steps"><li>左键拖框＝涂一片格子；单击＝涂一格。</li><li>右键拖，或按住 <code>Alt</code> 拖＝擦除。</li><li><code>Esc</code> 取消当前绘制；顶部实时显示「已涂 N 格」。</li><li>要围外墙可点「一键外墙」（沿图外沿刷一圈，厚度 1 格，允许负索引）；要重来点「清空碰撞」。</li><li>点右上「保存改动」。系统先把零散格子合并成矩形，再转成 4 顶点多边形，以 <code>replace</code> 模式整体重写 <code>map_collisions</code>。</li></ol><div class="callout callout--warn"><b>500 块硬限</b> 一次最多保存 <b>500 块</b>矩形。超了整批拒存并提示「把零散的格子连成片再保存」。不要用细碎单格铺满全图，先涂大块再局部修。</div><ul class="checklist"><li>碰撞故意允许超出地图边界（四面围墙常画在 x≈-64），不要按「越界」排查。</li><li>碰撞层默认关闭，但进入碰撞模式会自动点亮；看不到时可勾「碰撞盒」图层或点「重置图层」。</li><li>「碰撞清单」支持复制本图全部 / 粘贴到本图，可把同一份碰撞铺到复用同一 TMX 的多张图。</li><li>刷完没点「保存改动」＝只在内存里，客户端完全看不到。</li></ul><p>客户端不读 TMX 里的碰撞对象，只按进图快照铺静态碰撞体。改完必须让玩家换图 / 重进。</p><h4 id="b4-spawn">B4.6 刷怪区与复活点</h4><p>类型必须是野外或 Boss；安全地图不允许配刷怪区，绘制按钮会置灰，已有刷怪区时也改不回安全地图。</p><ol class="steps"><li>切「绘制刷怪区」模式，在图上拖一个矩形（最小 16×16 px）。</li><li>弹窗填：区域名（同图唯一，1～24 字）、怪物（从 monsters 表选）、最少几只（0～200，0＝不保底）、最多几只（1～200，≥最少）、刷新间隔（秒，5～86400，默认 30）。</li><li>点「创建」写入 <code>map_spawn_areas</code>。拖区体挪位、拖四角改尺寸都先暂存，点「保存改动」才提交。</li><li>刷新按自然时间对齐：30 秒＝每分钟 :00/:30，3600 秒＝每个整点。到点检查存活数，低于下限随机补到区间内。</li><li>要让当前在线世界立刻重刷，点「重载世界」：<code>respawn</code> 等空窗，<code>reload</code> 立刻整体重刷（掉落和血量不保留）。</li></ol><h4>设复活点</h4><p>切「设复活点」模式，在图上点一下，点「保存改动」写入 <code>maps.revive_cx / revive_cy</code>。每张图最多一个；有值时按钮区出现「清除复活点」。没设复活点的图客户端进图不会定位，角色停在上次位置。</p><h4 id="b4-teleport">B4.7 传送点与地图传送官</h4><p>传送分两层：<b>传送点管理</b>页做可复用外观模板，<b>地图详情</b>里做真正的一扇门。</p><div class="table-wrap"><table><thead><tr><th>层</th><th>配置位置</th><th>填什么</th></tr></thead><tbody><tr><td>模板（外观）</td><td>世界与表现 → 传送点管理</td><td>名字、<code>teleport/</code> 下图集、附加光效、缩放、偏移</td></tr><tr><td>放置（一扇门）</td><td>地图详情 → 放置传送点</td><td>模板、显示名、本图 x/y、目标图、进门站位 x/y</td></tr></tbody></table></div><ol class="steps"><li>先在「传送点管理」新建模板：名字 ≤50，选素材 atlas，用对齐工作台拖偏移 / 改缩放，选附加光效。</li><li>回地图详情切「放置传送点」，点空白处打开弹窗。</li><li>选模板、填显示名、入口坐标、目标地图；「进门站位」预填门下方 48px，可拖动调整。</li><li>点「放下」写入 <code>map_teleports</code>。一对图之间只允许一扇门，重复会 400。</li><li>门和「进门站位」小圈都可在传送点模式拖动，拖完点「保存改动」。</li></ol><div class="callout callout--info"><b>落点怎么算</b> A→B 的落点不是写在 A 门上，而是取 <b>B 图那扇通向 A 的门的进门站位</b>。缺回程门时退 B 图复活点，再退图心；看到「去了复活点」先去目标图补门。</div><p><b>地图传送官不是独立对象</b>：它是「NPC 配置」里点击功能设为 <code>teleport</code> 的 NPC，再在每张需要它的图上各放一个点位。玩家点它弹「大陆传送官」，列表按地图类型分组。</p><h4 id="b4-preview">B4.8 预览、世界地图与图层</h4><p>小地图和全图预览底图固定取当前地图资源目录下的 <code>preview.jpg</code>，路径按快照里的 <code>src</code> 拼，<b>不是按地图 id</b>。派生图 id 与资源目录不同名时按 id 拼会 404。NPC 白点、传送点 label、刷怪区怪物名都来自服务端快照。</p><p>「世界地图」页是 760×560 的画布，y 向上、SVG 翻转绘制。右侧地图清单可按 id / 名字过滤，「摆上画布」把地图放到中心。拖动节点松手即存；连线模式依次点两个节点生成无向线，拖橙色控制柄调弧度（±400），可「拉直 / 删线 / 拿下画布」。</p><p>地图详情的「图层」按钮可开关瓦片层、imagelayer、刷怪区、NPC / 复活点、传送点、碰撞盒等；「数据来源」会列出这张图的几何、content、点位、碰撞来自哪张表。</p><h4 id="b4-audio-ui">B4.9 特效、音效、运行时参数与新手引导</h4><p>「UI 特效」页分「升级特效」和「掉落光效」两个页签；掉落光效 6 档按前缀强度升序，6 号预留特殊装备。可调偏移 X/Y、横纵缩放、旋转、一轮时长、启用开关。<b>图集本体不在这里改</b>，只调参数，下次触发即生效。</p><p>「音效配置」按分类 tab（登录 / 战斗 / 物品 / 成长）列出音频键。音频文件填相对 <code>client/assets/resources/</code> 的路径，如 <code>audio/login_bg.wav</code>；留空＝不响。音量 0～100，可循环、可启用。路径必须 <code>audio/</code> 开头，扩展名 wav/mp3/ogg/m4a，文件名只用英文 / 数字 / 下划线 / 短横线。<b>服务端不检查文件是否存在，改完务必点「试听」。</b></p><p>「运行时参数」按七组分别保存：掉落手感与绑定、自动战斗与寻路、帮会规则、怪物 AI 与脱战、移动校验、出手距离闸、AOI 推送口径。移动校验和出手距离闸有 off / log / enforce 三档，默认 log（照判照放行只记流水），建议先跑一周看误伤率再切 enforce。AOI 改完只落库，必须重启 API 与 realtime 两个进程。</p><p>「新手引导」是整份保存的有序步骤表（出厂 6 步，上限 64）。每步填标识、标题（≤20）、正文（≤200）、高亮目标、推进事件；可上移 / 下移 / 删除。至少保留一步，中间插一步会把所有人进度往后推一格。</p><div class="figure-grid"><figure><a href="assets/img/admin/28-ui-effects.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/28-ui-effects.jpg" alt="UI 特效：升级特效与 6 档掉落光效参数。" loading="lazy" /></a><figcaption><b>UI 特效</b>：升级特效与 6 档掉落光效参数。</figcaption></figure><figure><a href="assets/img/admin/29-audio.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/29-audio.jpg" alt="音效配置：路径、音量、循环、试听。" loading="lazy" /></a><figcaption><b>音效配置</b>：路径、音量、循环、试听。</figcaption></figure><figure><a href="assets/img/admin/30-runtime-params.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/30-runtime-params.jpg" alt="运行时参数：七组参数分别保存。" loading="lazy" /></a><figcaption><b>运行时参数</b>：七组参数分别保存。</figcaption></figure><figure><a href="assets/img/admin/31-guide-steps.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/31-guide-steps.jpg" alt="新手引导：整表保存，推进事件驱动。" loading="lazy" /></a><figcaption><b>新手引导</b>：整表保存，推进事件驱动。</figcaption></figure></div><h4 id="b4-trouble">B4.10 地图问题排查</h4><div class="table-wrap"><table><thead><tr><th>现象</th><th>原因</th><th>处理</th></tr></thead><tbody><tr><td>新建弹窗 TMX / 预览图为空</td><td>目录名非纯数字、TMX 不同名、挂载目录错</td><td>检查 MAP_RESOURCES_DIR / 容器挂载，确认 <code>&lt;目录&gt;/&lt;目录&gt;.tmx</code></td></tr><tr><td>Map not found / 地图不存在</td><td>有 TMX 但 <code>maps</code> 表没有该行</td><td>走「新建地图」补行；不要只放文件</td></tr><tr><td>NPC 不出现</td><td>NPC 本体缺失、同图重复、点位越界、快照未刷新</td><td>查 <code>npcs</code> 与 <code>map_npcs</code>，玩家换图 / 重进</td></tr><tr><td>能穿墙</td><td>碰撞没点保存、块数 &gt;500 被拒、玩家未重进</td><td>看「已涂 N 格」→「保存改动」→ 换图验证</td></tr><tr><td>刷怪区不刷怪</td><td>安全地图、间隔未到、未重载世界</td><td>改类型为野外 / Boss；点「重载世界」</td></tr><tr><td>传送门看不到 / 去了复活点</td><td>模板没素材、目标图缺回程门</td><td>补模板 atlas；去目标图补一扇通向本图的门</td></tr><tr><td>后台预览图 404</td><td>派生图 id ≠ 资源目录却按 id 拼路径</td><td>按快照 <code>src</code> 取 <code>map/&lt;目录&gt;/preview.jpg</code></td></tr><tr><td>保存后管理端名字没变</td><td>地图名录 catalog 是进程内缓存</td><td>刷新页面 / 重新拉目录</td></tr></tbody></table></div><div class="callout callout--warn"><b>文案陷阱</b> 「碰撞盒」弹窗里仍残留「连点顶点闭合成多边形」的旧提示；当前实际是格子刷，点「编辑」只是把画布切进刷格模式。以画布模式提示为准。</div><p class="crossref"><b>相关章节</b>：<a href="#a8">A8 地图、小地图与传送</a> · <a href="#b7">B7 改刷怪区 / 地图排错</a></p></section>
+<section class="manual-chapter" id="b5"><header class="chapter-head"><span class="chapter-kicker">B5 · 养成玩法</span><h2>养成与玩法配置</h2><p>成长线、消耗品、商城、任务与成就——这一章管的是「玩家怎么长、钱怎么花」。</p></header><h4>称号 / 战魂 / 军衔</h4><p>三者都配八项属性，但编号规则不同：<b>称号编号由服务端分配</b>；<b>战魂阶数运营手填，创建后不可改</b>；<b>军衔固定 1～100 阶</b>（10 大段 × 10 阶），只能编辑、不能新建删除。称号可配获得渠道（升级 / 赠送 / 无法获取），战魂和军衔没有该字段。</p><p>「成长列表」弹窗拖动排序并改价格：称号改「升级价格」，战魂改「升级消耗」，军衔改「晋升消耗」（军衔列表不可拖动）。价格修改的唯一入口就在成长列表。删中间档位前先把玩家档位挪到相邻阶。</p><h4>成长参数</h4><p>三块内容：等级曲线、等级属性计算器、全局参数。四条曲线（经验 / 生命上限 / 攻击上限 / 防御上限）各 6 段，覆盖 1～100 万级；段内公式是「起始值 + 每级增量×k + 加速度×k(k-1)/2」，必须非负整数。计算器输入等级即可预览属性，可填超上限按末段外推。全局参数只改 value，参数键建后不可改名。</p><h4>物品 / 药品 / 货币道具 / 升级卷轴</h4><div class="table-wrap"><table><thead><tr><th>页面</th><th>能改什么</th><th>不能改什么</th></tr></thead><tbody><tr><td>物品配置</td><td>名称、售卖价、描述、图标、堆叠 1～9999、掉落绑定</td><td>只收材料 / 其他大类；id 固定，不可新增删除；大类与等级需求不可改</td></tr><tr><td>药品配置</td><td>名称、售卖价、图标、使用等级、固定 / 百分比回复、冷却、堆叠、绑定</td><td>id 固定，只可编辑</td></tr><tr><td>货币道具</td><td>货币（当前仅绑定元宝）、面值 1～1000000、id、名称、图标、堆叠、售价、绑定</td><td>面值改完玩家手上旧道具按新面值入账</td></tr><tr><td>升级卷轴</td><td>可用等级下限 / 上限、id、名称、图标、堆叠、售价、绑定</td><td>区间可重叠；使用后等级直接 +1，不消耗经验</td></tr></tbody></table></div><p>升级卷轴可按「最高档续开」自动填下一段，也能一键「按 1000 级跨度补满上限」。图标按 <code>item/scroll/</code> 挑，一卷一图别指错。</p><h4>时装与商城</h4><p>时装 id 清单固定 20 套，只可编辑：名称、售价（绑定元宝 0～1 亿）、描述、图标 / 内观 / 外观三个资源路径、获得渠道、八项属性。渠道默认「无法获取」，要卖就去「商城定价」把对应商品上架。</p><p>「商城定价」分两块：分类管理（名称 1～20、排序，值小在先）和商品上架。上架时先按物品分类 / 等级 / 关键字筛出候选，点选一件，再填商城分类、售价（至少 1）、购买等级（0＝不限）、每日限购（0＝不限）、全服库存（-1＝不限）。同一物品已上架不能再挂；下架不影响本体，重置库存只清已售。</p><h4>任务与成就</h4><p>任务字段：id（≤32，建议主线 8000 段 / 日常 8100 段）、类型（主线 / 日常 / 周常）、名称、前置任务（不能是自己）、接取等级、发布 NPC、单目标（kill / talk / collect + 对象 + 数量）、奖励（绑定元宝 / 经验 + 最多 20 件物品）、描述。<code>objective</code> 和 <code>rewards</code> 是整份替换，编辑时少回填会清空奖励。</p><p>成就字段：语义 id（创建后不可改）、分类、名称、分类内顺序、描述、条件类型（累计击杀 / 交付任务 / 等级 / 战力 / 持有物品）、条件目标、门槛值、未达成时隐藏、奖励。<b>累计型</b>改门槛只影响剩余次数；<b>状态型</b>改门槛立即改变所有人的达成状态。</p><div class="figure-grid"><figure><a href="assets/img/admin/32-titles.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/32-titles.jpg" alt="称号配置：编号由服务端分配。" loading="lazy" /></a><figcaption><b>称号配置</b>：编号由服务端分配。</figcaption></figure><figure><a href="assets/img/admin/33-souls.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/33-souls.jpg" alt="战魂配置：阶数手填。" loading="lazy" /></a><figcaption><b>战魂配置</b>：阶数手填。</figcaption></figure><figure><a href="assets/img/admin/34-ranks.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/34-ranks.jpg" alt="军衔配置：固定 100 阶。" loading="lazy" /></a><figcaption><b>军衔配置</b>：固定 100 阶。</figcaption></figure><figure><a href="assets/img/admin/35-growth.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/35-growth.jpg" alt="成长参数：等级曲线、计算器、全局参数。" loading="lazy" /></a><figcaption><b>成长参数</b>：等级曲线、计算器、全局参数。</figcaption></figure><figure><a href="assets/img/admin/36-items.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/36-items.jpg" alt="物品配置：材料与其他大类。" loading="lazy" /></a><figcaption><b>物品配置</b>：材料与其他大类。</figcaption></figure><figure><a href="assets/img/admin/37-drugs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/37-drugs.jpg" alt="药品配置：固定值与百分比回复并存。" loading="lazy" /></a><figcaption><b>药品配置</b>：固定值与百分比回复并存。</figcaption></figure><figure><a href="assets/img/admin/38-money-items.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/38-money-items.jpg" alt="货币道具：面值决定入账金额。" loading="lazy" /></a><figcaption><b>货币道具</b>：面值决定入账金额。</figcaption></figure><figure><a href="assets/img/admin/39-level-scrolls.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/39-level-scrolls.jpg" alt="升级卷轴：等级区间与图标。" loading="lazy" /></a><figcaption><b>升级卷轴</b>：等级区间与图标。</figcaption></figure><figure><a href="assets/img/admin/40-fashions.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/40-fashions.jpg" alt="时装配置：外观与渠道。" loading="lazy" /></a><figcaption><b>时装配置</b>：外观与渠道。</figcaption></figure><figure><a href="assets/img/admin/41-mall.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/41-mall.jpg" alt="商城定价：分类、售价、限购、库存。" loading="lazy" /></a><figcaption><b>商城定价</b>：分类、售价、限购、库存。</figcaption></figure><figure><a href="assets/img/admin/42-quests.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/42-quests.jpg" alt="任务配置：前置链与目标奖励。" loading="lazy" /></a><figcaption><b>任务配置</b>：前置链与目标奖励。</figcaption></figure><figure><a href="assets/img/admin/43-achievements.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/43-achievements.jpg" alt="成就配置：累计型与状态型条件。" loading="lazy" /></a><figcaption><b>成就配置</b>：累计型与状态型条件。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#a7">A7 称号、元神、军衔与时装</a> · <a href="#a10">A10 商城、设置与辅助功能</a></p></section>
+<section class="manual-chapter" id="b6"><header class="chapter-head"><span class="chapter-kicker">B6 · 系统管理</span><h2>系统管理与账号</h2><p>管理员、两类日志、配置版本、系统信息与个人密码。</p></header><h4>管理员</h4><p>按账号 / 角色筛选，角色下拉直接改（即时生效，不需要对方重登），可停用 / 启用、删除、重置密码。<b>不要在这里重置自己的密码</b>——会让你当场掉线；改自己密码去右上角「我的账号」。服务端保护「最后一个启用中的超级管理员」，删不掉。</p><h4>操作日志与行为流水</h4><p>「操作日志」记管理端写操作：关键字、动作、目标类型、结果、操作人角色、来源 IP、起止时间、目标 id 都能筛；点「详情」看请求方法 / 路径 / HTTP 状态 / 请求体（口令已打码）。可导出当前筛选的 CSV，不受分页限制。</p><p>「玩家行为流水」记玩家做了什么：登录、进图、击杀、拾取、获得、消耗、邮件、任务。按事件类型 / 结果 / 地图 / 角色 / 账号 / 时间筛，固定时间倒序。和「操作日志」是两回事：前者管玩家，后者管管理员。</p><h4>配置版本</h4><p>每次配置写接口成功，版本号 +1 并留一层全量快照，滚动保留 20 层。「看差异」选起始版与目标版，行级对比（改一行显示一删一加）。「回滚」把全服配置覆盖成该版本，一个事务完成，<b>回滚自身也会生成新版本</b>，退错还能再退。历史层不可单独删除，也没有「一键回出厂」按钮。</p><h4>系统信息</h4><p>展示运行时（版本 / 环境 / 时长 / Node / 进程 / OS / 内存）、数据库（路径 / 体积 / 各表行数）、配置快照白名单（密钥类只显示「已配置 / 仍是默认值」）。</p><p>配置导入 / 导出卡：点「导出当前配置」下载 <code>config-sync-vN-*.sql</code>；导入选文件 →「开始导入」→ <code>confirm</code> → 三道确认。版本闸拒绝时勾「确认回退」才带 <code>force</code> 重试。导入是<b>整表替换全部配置表</b>，账号 / 角色存档 / 审计不受影响，导入前自动留档到 <code>data/backups/config-before-import-*.sql</code>。</p><div class="callout callout--warn"><b>导入后必做</b> 配置快照导入成功后必须重启服务端：API 与 realtime 两个进程都要重启，否则内存中的旧配置还在。</div><h4>我的账号</h4><p>右上角入口，查看身份、权限点、登录情况与状态。修改密码填当前密码 + 新密码（6～32 位，不能与原密码相同），保存后用返回的新 token 覆盖会话，不会把自己踢下线。</p><div class="figure-grid"><figure><a href="assets/img/admin/44-admins.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/44-admins.jpg" alt="管理员：角色、启停、重置密码。" loading="lazy" /></a><figcaption><b>管理员</b>：角色、启停、重置密码。</figcaption></figure><figure><a href="assets/img/admin/45-audit-logs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/45-audit-logs.jpg" alt="操作日志：管理端写操作审计。" loading="lazy" /></a><figcaption><b>操作日志</b>：管理端写操作审计。</figcaption></figure><figure><a href="assets/img/admin/46-event-logs.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/46-event-logs.jpg" alt="玩家行为流水：登录、击杀、拾取等。" loading="lazy" /></a><figcaption><b>玩家行为流水</b>：登录、击杀、拾取等。</figcaption></figure><figure><a href="assets/img/admin/47-config-versions.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/47-config-versions.jpg" alt="配置版本：差异对比与回滚。" loading="lazy" /></a><figcaption><b>配置版本</b>：差异对比与回滚。</figcaption></figure><figure><a href="assets/img/admin/48-system.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/48-system.jpg" alt="系统信息：运行时、数据库、导入导出。" loading="lazy" /></a><figcaption><b>系统信息</b>：运行时、数据库、导入导出。</figcaption></figure><figure><a href="assets/img/admin/49-me.jpg" target="_blank" rel="noopener"><img src="assets/img/admin/49-me.jpg" alt="我的账号：改自己密码的入口。" loading="lazy" /></a><figcaption><b>我的账号</b>：改自己密码的入口。</figcaption></figure></div><p class="crossref"><b>相关章节</b>：<a href="#b7">B7 回滚 / 导入导出</a></p></section>
+<section class="manual-chapter" id="b7"><header class="chapter-head"><span class="chapter-kicker">B7 · 常用工作流</span><h2>常用工作流与发布检查</h2><p>把高频操作按「目标 → 路径 → 验证」写成可照抄的清单。</p></header><h4>改一个数值，让全服生效</h4><ol class="steps"><li>在对应配置页找到那条记录，改字段并保存。</li><li>「配置版本」里确认版本号 +1，必要时看差异。</li><li>按生效档验证：A 档直接触发一次；B 档让玩家重进游戏；C 档重进地图；D 档重启两个进程。</li><li>如果没生效，先看是不是改错了区服（顶栏 <code>X-Zone-Id</code>）。</li></ol><h4>给一个角色发补偿</h4><ol class="steps"><li>「角色管理」查到角色 id；从角色详情点「发消息」会自动预填。</li><li>「发消息」页频道选 <code>reward</code>，标题 / 正文写清补偿原因。</li><li>填绑定元宝 / 经验，添加附件物品（最多 20 条）。</li><li>提交后让角色在消息中心领取；<b>不要直接改背包存档</b>。</li></ol><h4>改某张图的刷怪区</h4><ol class="steps"><li>「地图管理」点卡片进详情，确认类型是野外 / Boss。</li><li>切「绘制刷怪区」，拖新矩形或拖动已有区；改怪物、min / max、间隔。</li><li>点「保存改动」写入 <code>map_spawn_areas</code>。</li><li>点「重载世界」：<code>respawn</code> 等空窗，<code>reload</code> 立刻重刷。</li><li>让玩家换图 / 重进看结果。</li></ol><h4>调一件装备的外观位置</h4><ol class="steps"><li>「装备对齐」选 role / cloth / weapon，找到那件装备。</li><li>拖动、方向键微调、滚轮缩放；右侧填 X / Y / 缩放，勾 manual。</li><li>需要时点「脚底贴地」「按裸模给初值」「当前方向→8 向」。</li><li>点「保存本件」或「保存全部」；内观另去「内观对齐」调。</li><li>让玩家重进游戏（外观几何每次进图 / 开内观弹窗重拉）。</li></ol><h4>配置改坏了怎么回滚</h4><ol class="steps"><li>「配置版本」找到改坏之前的版本，点「看差异」确认影响范围。</li><li>点「回滚」，系统会生成一个新版本覆盖全服配置。</li><li>按生效档验证；必要时再回滚一次（历史不会丢）。</li></ol><div class="callout callout--info"><b>回滚 vs 导入</b> 回滚用于「某次写操作改坏了」；导入 SQL 用于「整包换基线 / 恢复出厂快照」。两者都会生成新版本或留档，但导入后必须重启服务端。</div><h4>配置快照导入导出</h4><ol class="steps"><li>在「系统信息」页点「导出当前配置」，保存 SQL 作为基线。</li><li>要恢复时选文件 →「开始导入」→ 读完三道确认。</li><li>版本闸拒绝时，确认确实是回退场景再勾「确认回退」。</li><li>导入完成后重启 API 与 realtime 两个进程。</li><li>到「配置版本」确认版本号与设计一致。</li></ol><h4>发布客户端前的检查</h4><ul class="checklist"><li><code>client/assets/configs/network.ts</code> 的 <code>DEV_MODE=false</code>。</li><li>资源包已同步到构建产物，TMX / preview.jpg / 字体都在。</li><li>原生包根证书已就位（缺证书打包脚本会告警）。</li><li>管理端配置版本已确认，服务端已重启到最新基线。</li><li>用安装包实际登录一次：登录 → 选区 → 进图 → 打一只怪 → 捡一件物品。</li></ul><div class="callout callout--warn"><b>DEV_MODE 两种错法</b> 带 <code>true</code> 发布＝线上玩家去连自己电脑的 3100；开发时改成 <code>false</code>＝预览页请求全 404。两种都很好发现，改回来即可。</div><p class="crossref"><b>相关章节</b>：<a href="#b4-trouble">B4.10 地图问题排查</a> · <a href="#a11">A11 客户端常见问题</a></p></section>
+</main></div>
   <footer class="footer">
     <img class="footer__logo" src="assets/icons/logo-256.png" alt="" aria-hidden="true" />
     <p>olua · 免费开源的 2D 即时战斗项目 · 任何人都可以自己部署</p>
@@ -580,5 +116,6 @@
   </footer>
 
   <script src="js/main.js"></script>
+  <script src="js/tutorial.js"></script>
 </body>
 </html>
