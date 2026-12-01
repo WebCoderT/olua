@@ -24,6 +24,7 @@
 - 合并前 / 同步 master 后 / PR 合并后各跑一次 `make ci-static`；工具链：只信 Grep 工具、`perl -pi -e`、`curl --noproxy '*'`。
 - **只有 WS 入口的路（出手判定链 / 实时帧）不要造 WS 夹具**：抄 `e2e-soak` 的进程内起 Nest（`ensureSchema` + `NestFactory.create(AppModule.register({realtime:true}))`）+ `app.get(Service)` 直调，判的仍是生产代码（#1678）。两次判定要互不污染就用服务自带的 `dropAccount`；`remainMs` 断言取 `Math.round(x/1000)`，不赌 wall-clock。
 - 反证也可以打在 **`dist/`** 上（改一行编译产物再 `cp` 回备份），省掉两轮 build；但之后必须重新 build 才能跑正式门禁。
+- **下线旧字段 = 三处同批删**：建表语句 + `dropColumnIfExists`（删前把「只有旧字段、新字段全空」的行数打 warn）、DTO/仓储/缓存、客户端回落分支；留一半就是「管理端看不见、游戏里还在播」。e2e 里原来的迁移断言**改写成反向守点**（停机把列 ALTER 加回来 → 重启后又被删），别整段删掉。守点文件用**方法体切片**断言，别用整文件正则（注释里提旧字段名会假红）。`whitelist:true` 没开 `forbidNonWhitelisted` 时 PATCH 未知字段是 200，断言要写「回执里没这个键」而不是 400。#1670 #1680
 
 ## 架构不变量（全量 → `topics/架构不变量.md`）
 - 服务端权威：BizException 400 · 乐观锁 409+20006 · 校验 40000 · 失败 `data` 恒 null · 客户端零决策零兜底；移动是刻意例外（客户端演算 + 4Hz 上报）。
@@ -33,6 +34,7 @@
 - 地图碰撞只认 tile 格子（索引可为负）；跨进程指令落表 + 轮询；管理端不直接改内存。
 - 守点：`audit-zone-scope` · `audit-admin-zone` · `audit-server-boundaries` · `audit-admin-ui`（七条）。
 - 成长线等级号手填（#1643）：新建一律 `max(upgrade_order)+1` 进链（称号仅 `upgrade` 渠道，战魂全量），顺序与等级号解耦；删行只删配置不碰存档，要在确认框写明善后。
+- **状态技能（分类 2）没有伤害系数**（#1680）：管理端不渲染那一块、保存时强制 `[]`（残留系数会让 `skillMaxLevelOf` 按系数档数封顶 → 状态技能在状态表允许的等级之后再点就是 20036）；校验也要跳过。守点 `tools/test-skill-editor.ts`。
 - 递归 `readdirSync({withFileTypes,recursive})` 的 `Dirent.name` **只有文件名**、目录在 `parentPath` 上：扫盘 key 一律 `path.relative(root, path.join(parentPath,name))`，否则子目录被压平且不报错。
 - **按等级的三张表同一套下标口径**（`statuses.levels` / `skills.cooldowns` / `damage_coefficients`，index+1 = 技能等级）：空表 = 旧行为（零迁移），非空就以表为准、越档取**最后一档**。
 - `skillMaxLevelOf` **有伤害系数就按系数档数封顶**（没系数才取状态/冷却档数的 max）：取 max 会让伤害技能练过最后一档 → `readDamageCoefficient` 取不到 → 每发判 `no_coefficient`（花技能点把技能升坏）。
@@ -77,7 +79,7 @@
 - 画布上的「格子级」覆盖层先合并矩形再画（`cellsToRects`），**禁止「超过 N 个就不画」的静默兜底**：#1645 的 6000 格上限让大图下半整块消失、新刷的（排在 Set 尾部）反而最先丢。
 - 两端共用的算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（`tools/test-*.ts` 用 node 直跑，ESM 不容忍无扩展名的相对 import），admin 直引不复制 —— 位置写错就变「表单显示 A、落库 B」。#1649
 - 动画资源预览只有一个入口 `FrameAnimation`（#1664）：选择器网格 / 字段预览 / 列表缩略同一口径；几何走 `effectAtlas.parsePlacedFrames` 一份（它里面再出现 `DOMParser` 就是回潮），多页按 `@0/@1` 拼（`atlasPages.ts`，`@0` 命中才探 `@1`），`audit-shared-data` 守着 `<GameFrame>` 回潮。
-- 特效：技能侧 = `skill_effects` **四**类槽位（`attack`/`skill`/`target`/`area`，类别决定宿主与参考物，四槽全空才回落旧 `skills.effect`；两套偏移**不叠加**；第 5 类 `status` 已由 #1670 下线 —— 身上持续的光只在 `statuses.effect`，两处都配就是播两遍），状态侧 = 身上持续的 `effect` —— 「技能特效空着但游戏里有光」先看状态页。施法特效必须在 `config.onClick(...)` 之后播（`caster.facing` 那里才定），8 方向偏移错一格就是它。管理端**两套取景别混**：工作台按原画布中心摆（`RAW`+`trim=false`，对齐落点），缩略图 / 选择器按所有帧内容的并集（`contentBounds`，只去空白不改单帧位置）。#1652 #1656 #1664
+- 特效：技能侧 = `skill_effects` **四**类槽位（`attack`/`skill`/`target`/`area`，类别决定宿主与参考物；**四槽全空 = 这次施法不播** —— #1680 起旧版单特效五列 + `effect_migrated` 已删、客户端 `playLegacy` 回落已删；第 5 类 `status` 已由 #1670 下线 —— 身上持续的光只在 `statuses.effect`，两处都配就是播两遍），状态侧 = 身上持续的 `effect` —— 「技能特效空着但游戏里有光」先看状态页。施法特效必须在 `config.onClick(...)` 之后播（`caster.facing` 那里才定），8 方向偏移错一格就是它。管理端**两套取景别混**：工作台按原画布中心摆（`RAW`+`trim=false`，对齐落点），缩略图 / 选择器按所有帧内容的并集（`contentBounds`，只去空白不改单帧位置）。#1652 #1656 #1664 #1680
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 单测按 `make client-test`、表数按 `config-tables.cjs`）；派生数字守点 `audit-docs-toc` + `audit-count-claims`。
