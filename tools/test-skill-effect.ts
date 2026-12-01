@@ -42,8 +42,7 @@ import {
   SKILL_EFFECT_LAYER_VALUES,
   SKILL_EFFECT_PLAY_MODE_VALUES,
   SKILL_EFFECT_RESOURCE_PREFIX,
-  SKILL_EFFECT_SLOT_VALUES,
-  SKILL_EFFECT_SLOTS,
+  SKILL_EFFECT_COLUMN,
 } from "../server/src/common/constants/skill-effect.ts";
 
 let passed = 0;
@@ -207,13 +206,60 @@ ok("不在 effect/ 下、空、缺文件名、带 .. 一律拒", () => {
   assert.match(String(skillEffectResourceProblem(`effect/skill/${"x".repeat(200)}`)), /200/);
 });
 
-console.log("四个槽位（记录侧不带类别，#1736）");
+console.log("动作伴随特效（#1742：四槽位合并成一列）");
 
-ok("四个槽位列与槽位名一一对应（拼 SQL 的列名不能少 / 错位）", () => {
-  assert.deepEqual(
-    SKILL_EFFECT_SLOTS.map((slot) => [slot.slot, slot.column]),
-    SKILL_EFFECT_SLOT_VALUES.map((slot) => [slot, `effect_${slot}_id`]),
-  );
+/** 旧四列（#1656），#1742 起必须从库 / DTO / 仓储 / 快照里一起消失 */
+const LEGACY_SLOT_COLUMNS = ["effect_attack_id", "effect_skill_id", "effect_target_id", "effect_area_id"];
+
+ok("列名常量就是 effect_id（DTO / 仓储 / 建表三处都按它取）", () => {
+  assert.equal(SKILL_EFFECT_COLUMN, "effect_id");
+});
+
+ok("skills 建表只有 effect_id，四个旧槽位列一个都不留", () => {
+  const db = fs.readFileSync(path.join(ROOT, "server/src/database/database.service.ts"), "utf8");
+  const ddlStart = db.indexOf("CREATE TABLE IF NOT EXISTS skills");
+  assert.ok(ddlStart >= 0, "skills 建表语句找不到了（本断言读不到）");
+  const ddl = db.slice(ddlStart, db.indexOf(");", ddlStart) + 2);
+  assert.ok(/^\s*effect_id\s+INTEGER/m.test(ddl), "skills 建表里没有 effect_id");
+  for (const column of LEGACY_SLOT_COLUMNS) {
+    assert.ok(!new RegExp(`\\b${column}\\b`).test(ddl), `skills 建表里还留着 ${column}`);
+  }
+});
+
+ok("仓储的列清单只写 effect_id（漏登记 = PATCH 200 但库没变）", () => {
+  const repo = fs.readFileSync(path.join(ROOT, "server/src/database/repositories/skill.repository.ts"), "utf8");
+  const start = repo.indexOf("const SKILL_COLUMNS");
+  const body = repo.slice(start, repo.indexOf("];", start));
+  assert.ok(/\["effect_id",\s*\(row\) => row\.effect_id\]/.test(body), "SKILL_COLUMNS 没有登记 effect_id");
+  for (const column of LEGACY_SLOT_COLUMNS) {
+    assert.ok(!body.includes(`"${column}"`), `SKILL_COLUMNS 还在登记 ${column}`);
+  }
+});
+
+ok("配置快照的 skills 列清单同步（四列删、effect_id 进）", () => {
+  const snapshot = fs.readFileSync(path.join(ROOT, "server/data/config-sync.sql"), "utf8");
+  const inserts = snapshot.split("\n").filter((line) => line.startsWith('INSERT INTO "skills"'));
+  assert.ok(inserts.length > 0, "快照里找不到 skills 的 INSERT（本断言读不到）");
+  for (const line of inserts) {
+    const columns = line.slice(0, line.indexOf(" VALUES "));
+    assert.ok(!columns.includes('"effect_attack_id"'), "快照列清单里还有 effect_attack_id");
+    assert.ok(!columns.includes('"effect_skill_id"'), "快照列清单里还有 effect_skill_id");
+    assert.ok(!columns.includes('"effect_target_id"'), "快照列清单里还有 effect_target_id");
+    assert.ok(!columns.includes('"effect_area_id"'), "快照列清单里还有 effect_area_id");
+    assert.ok(columns.includes('"effect_id"'), "快照列清单里没有 effect_id");
+  }
+});
+
+ok("接口只暴露一个 effect / effectId（四个旧字段名不许回来）", () => {
+  const dto = fs.readFileSync(path.join(ROOT, "server/src/modules/game-config/dto/skill.dto.ts"), "utf8");
+  assert.ok(/^\s*effect: SkillEffectDto \| null;/m.test(dto), "SkillDto 没有 effect 字段");
+  assert.ok(/^\s*effectId\?: number;/m.test(dto), "UpdateSkillDto 没有 effectId 入参");
+  for (const name of ["effectAttack", "effectSkill", "effectTarget", "effectArea"]) {
+    assert.ok(!new RegExp(`^\\s*${name}\\??:`, "m").test(dto), `DTO 里还有 ${name}`);
+  }
+  for (const name of ["effectAttackId", "effectSkillId", "effectTargetId", "effectAreaId"]) {
+    assert.ok(!dto.includes(name), `DTO 里还有 ${name}`);
+  }
 });
 
 ok("新建默认层级恒为 over（#1736 之前「区域」类给 under）", () => {
@@ -258,7 +304,7 @@ ok("播放形态枚举：合法值放行、大小写 / 别名 / 非字符串一�
   assert.deepEqual([...SKILL_EFFECT_LAYER_VALUES], ["over", "under"]);
 });
 
-console.log("\n管理端共用加载器（技能页四槽位 + 状态页身上特效）");
+console.log("\n管理端共用加载器（技能页动作伴随特效 + 状态页身上特效）");
 
 /** 两段源码断言共用：读 `effect-library.ts` 的当前内容 */
 function effectLibrarySource(): string {

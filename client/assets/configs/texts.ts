@@ -668,10 +668,6 @@ export const uiTexts = {
   skill_detail_behavior_dash: "突进",
   skill_detail_occupation_all: "全职业",
   skill_detail_status_none: "不挂载",
-  skill_detail_slot_attack: "攻击槽",
-  skill_detail_slot_skill: "技能槽",
-  skill_detail_slot_target: "目标槽",
-  skill_detail_slot_area: "区域槽",
   skill_detail_mode_once: "单次",
   skill_detail_mode_loop: "循环",
   skill_detail_mode_hold: "停尾帧",
@@ -679,8 +675,8 @@ export const uiTexts = {
   skill_detail_layer_under: "人物下方",
   skill_detail_offset_none: "无固定偏移",
   skill_detail_offset_yes: "含方向偏移",
-  /** 特效行：主行是「槽位：名字（资源）」，副行是形态 / 层级 / 时长 / 缩放 */
-  skill_detail_effect_main: "{slot}：{name}（{resource}）",
+  /** 动作伴随特效行：主行是「名字（资源）」，副行是形态 / 层级 / 时长 / 缩放（#1742 只有一条） */
+  skill_detail_effect_main: "{name}（{resource}）",
   skill_detail_effect_extra: "{mode} · {layer} · {duration} 秒 · ×{scale} · {offsets}",
   /** 底部：剩余技能点与升级按钮；快照未到 / 后台没这条时的空态 */
   skill_detail_points: "剩余技能点：{points}",

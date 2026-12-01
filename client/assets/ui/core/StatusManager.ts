@@ -243,7 +243,7 @@ export default class StatusManager {
    * 按朝向算挂点（#1685）
    *
    * 挂点 = 全局基准（`statusEffect.offset`）+ 记录里该朝向的偏移。记录是技能特效库里的那一行，
-   * 状态侧不再有自己的偏移列 —— 同一套特效在技能槽位与状态身上摆的是同一个位置。
+   * 状态侧不再有自己的偏移列 —— 同一套特效在技能伴随与状态身上摆的是同一个位置。
    */
   private static offsetOf(
     record: SkillEffectConfig,

@@ -8205,7 +8205,7 @@
     },
     "/admin/skill-effects": {
       "get": {
-        "description": "playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被几个技能槽位引用），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被技能 / 状态的伴随特效引用了几处），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminSkillEffect.list",
         "parameters": [
           {
@@ -8312,7 +8312,7 @@
         }
       },
       "post": {
-        "description": "`name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。\n\n- `resource` 是 resources 相对路径（不带扩展名），管理端只从 effect/skill/ 选；\n- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n建完在技能页的四个槽位下拉里都能选到（不再按类别限制，见 #1736）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "`name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。\n\n- `resource` 是 resources 相对路径（不带扩展名），管理端只从 effect/skill/ 选；\n- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n建完在技能页的「动作伴随特效」下拉里就能选到（不再按类别限制，见 #1736）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkillEffect.create",
         "parameters": [],
         "requestBody": {
@@ -8434,7 +8434,7 @@
         ]
       },
       "delete": {
-        "description": "仍被技能槽位引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把槽位清空再删。\n\n删除不可恢复（配置版本链里还能找回上一层）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "仍被技能 / 状态引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把「动作伴随特效」清空再删。\n\n删除不可恢复（配置版本链里还能找回上一层）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminSkillEffect.delete",
         "parameters": [
           {
@@ -27631,7 +27631,7 @@
         "properties": {
           "id": {
             "type": "number",
-            "description": "自增 id（技能槽位引用它）"
+            "description": "自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）"
           },
           "name": {
             "type": "string",
@@ -27687,7 +27687,7 @@
           },
           "refCount": {
             "type": "number",
-            "description": "被多少个技能槽位引用（列表页用；详情 / 客户端配置里不带）"
+            "description": "被多少个技能 / 状态引用（列表页用；详情 / 客户端配置里不带）"
           }
         },
         "required": [
@@ -27779,38 +27779,8 @@
             "type": "string",
             "description": "施法动作（客户端动画动作键，如 attack_near；空串 = 不播动作）"
           },
-          "effectAttack": {
-            "description": "攻击槽位引用的特效记录（null = 未配；#1656）",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SkillEffectDto"
-              }
-            ]
-          },
-          "effectSkill": {
-            "description": "技能槽位引用的特效记录（null = 未配；#1656）",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SkillEffectDto"
-              }
-            ]
-          },
-          "effectTarget": {
-            "description": "目标槽位引用的特效记录（null = 未配；#1656）",
-            "nullable": true,
-            "type": "object",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/SkillEffectDto"
-              }
-            ]
-          },
-          "effectArea": {
-            "description": "区域槽位引用的特效记录（null = 未配；#1656）",
+          "effect": {
+            "description": "动作伴随特效（#1742）：释放这个技能时在施法者身上播的那一条记录（null = 不播，只播动作）。资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放 / 时长全部取记录自己的配置",
             "nullable": true,
             "type": "object",
             "allOf": [
@@ -28027,24 +27997,9 @@
             "description": "施法动作（≤50 字；空串 = 不播动作）",
             "maxLength": 50
           },
-          "effectAttackId": {
+          "effectId": {
             "type": "number",
-            "description": "攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
-            "minimum": 0
-          },
-          "effectSkillId": {
-            "type": "number",
-            "description": "技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
-            "minimum": 0
-          },
-          "effectTargetId": {
-            "type": "number",
-            "description": "目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
-            "minimum": 0
-          },
-          "effectAreaId": {
-            "type": "number",
-            "description": "区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
+            "description": "动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改",
             "minimum": 0
           },
           "cooldowns": {
@@ -28204,24 +28159,9 @@
             "description": "施法动作（≤50 字；空串 = 不播动作）",
             "maxLength": 50
           },
-          "effectAttackId": {
+          "effectId": {
             "type": "number",
-            "description": "攻击槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
-            "minimum": 0
-          },
-          "effectSkillId": {
-            "type": "number",
-            "description": "技能槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
-            "minimum": 0
-          },
-          "effectTargetId": {
-            "type": "number",
-            "description": "目标槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
-            "minimum": 0
-          },
-          "effectAreaId": {
-            "type": "number",
-            "description": "区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
+            "description": "动作伴随特效：引用一条特效记录的 id（#1742）。0 = 取消配置（只播动作）；不传则不改",
             "minimum": 0
           },
           "cooldowns": {
