@@ -361,8 +361,8 @@ function buildCastPlan(skill: SkillRow, priority: number, cooldownOverride: numb
     label: String(skill.label ?? ""),
     category: skill.category,
     priority,
-    // 冷却（#1674 第二步）：挂载表给的单怪覆写优先（`monster_skills.cooldown`，秒），
-    // 没配才用技能行 —— 走 `cooldownSecondsOf` 而不是裸 `skill.cooldown`，
+    // 冷却（#1674）：挂载表给的单怪覆写优先（`monster_skills.cooldown`，秒），
+    // 没配才用技能行 —— 走 `cooldownSecondsOf(skill, 1)` 而不是裸读某一列，
     // 否则怪物技能配了「按等级冷却」会被 AI 静默无视（怪物没有技能等级概念，按第 1 档算）
     cooldown: cooldownOverride ?? cooldownSecondsOf(skill, 1),
     distance: Number(skill.distance) || 0,

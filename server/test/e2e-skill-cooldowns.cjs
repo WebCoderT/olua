@@ -1,29 +1,35 @@
 #!/usr/bin/env node
 /**
- * 技能「按等级冷却」专项 e2e（server/test/e2e-skill-cooldowns.cjs，issue #1674 第二步）
+ * 技能「按等级冷却 + 按等级蓝耗」专项 e2e（server/test/e2e-skill-cooldowns.cjs）
  *
- * 盯的不变量（改冷却 / 技能配置 / 出手判定链时必须全绿）：
+ * issue：#1674（按等级冷却）/ #1684（蓝耗也按等级、单值下线）
  *
- * 一、**配置口径**：管理端 PATCH 的 `cooldowns` 是「行 = 技能等级、整份替换」；
- *    越界（负数 / >3600）与超长（>50 档）一律 400 且**每次都不改库**；清成 `[]` 就是回到单值
- * 二、**TEXT → 数组只有一处**：运行时缓存必须把 `skills.cooldowns` 解析成数组 ——
- *    漏了这一步 `Array.isArray("[]")` 为假，「配了按等级冷却」被当成「没配」，
- *    一路回落到 `cooldown` 单值，而管理端页面上一片正常
- * 三、**闸门按等级用冷却**：同一技能练到 1 / 2 / 3 级，拒绝时给的 `remainMs` 分别是
- *    第 1 / 2 / 3 档；等级超出档数取**最后一档**（升级与施法是两条时序）
- * 四、**快照同口径**：`cooldownSnapshotOf`（推给客户端的剩余毫秒）与闸门逐值一致 ——
- *    不一致的话客户端读秒归零了、服务端还在拒
- * 五、**空表 = 旧行为**：`cooldowns = []` 时全等级用 `cooldown` 单值（存量行零迁移）
- * 六、**0 = 该级没有冷却**：单档 0 的时候闸门不拦（这是合法语义，不是"没配"）
- * 七、**等级上限**：没有伤害系数的技能，上限由 `cooldowns` 的档数决定 ——
- *    只有 3 档就练不到 4 级（第 4 次 20036）
+ * 盯的不变量（改冷却 / 蓝耗 / 技能配置 / 出手判定链时必须全绿）：
+ *
+ * 一、**配置口径**：管理端 PATCH 的 `cooldowns` / `mpCosts` 是「行 = 技能等级、整份替换」；
+ *    越界（负数 / 超限）与超长（>50 档）一律 400 且**每次都不改库**
+ * 二、**单值已下线**：回执里没有 `cooldown` / `mpCost` 两个键；PATCH 再带它们也是静默剔除（200），
+ *    落不了库 —— 留着半截就会「管理端看不见、闸门还在读」
+ * 三、**TEXT → 数组只有一处**：运行时缓存必须把两列解析成数组 ——
+ *    漏了这一步 `Array.isArray("[]")` 为假，「配了按等级」被当成「没配」= 0
+ * 四、**闸门按等级用冷却**：同一技能练到 1 / 2 / 3 级，拒绝时给的 `remainMs` 分别是
+ *    第 1 / 2 / 3 档；等级超出档数取**最后一档**
+ * 五、**闸门按等级扣蓝**：1 / 2 / 3 级分别扣第 1 / 2 / 3 档；蓝不足时 `need` 也按等级给，
+ *    并且**一个字节都不扣**（读侧先判、写侧最后统一提交）
+ * 六、**快照同口径**：`cooldownSnapshotOf`（推给客户端的剩余毫秒）与闸门逐值一致
+ * 七、**空表 = 0**：`cooldowns = []` 不拦（不是回落到某个单值 —— 那一列已经删了）
+ * 八、**0 = 该级没有冷却 / 不耗蓝**：合法语义，不是「没配」
+ * 九、**等级上限**：没有伤害系数的技能，上限由冷却 / 蓝耗的档数决定
+ * 十、**存量迁移**：停机把旧单值列 ALTER 回来（模拟 #1684 之前的库）→ 重启后
+ *    值被搬进第 1 档、两列又被删掉；再重启一次不重复搬（幂等）
  *
  * 为什么是**进程内起 Nest** 而不是 HTTP：出手判定链（`CastGuardService.guard`）只有
  * WebSocket 一个入口，仓库里没有 WS 客户端夹具。这一套直接 `app.get(CastGuardService)`
  * 喂真实存档，判的仍是**生产代码的那条链**（存活 → 控制 → 跨图 → 距离 → 冷却 → 蓝 → 频率）。
  *
- * 测试的**输入**（状态行、存档里的 `skills` / `skillPoints`）直改库：这几处都没有
- * 「玩家能调」的接口（学技能没有接口、技能点只能靠升级产出）。WAL 下与运行中的服务端并发写安全。
+ * 测试的**输入**（状态行、存档里的 `skills` / `mp` / 账号在线标记）直改库：这几处都没有
+ * 「玩家能调」的接口（学技能没有接口、技能点只能靠升级产出、在线标记由 WS 握手写）。
+ * WAL 下与运行中的服务端并发写安全。
  *
  * 走的是 `dist/`，前置是 `npm run build`。用法：npm run test:e2e:skill-cooldowns
  */
@@ -113,7 +119,7 @@ async function api(method, route, options = {}) {
   };
 }
 
-/** 直接改库（测试的输入：状态行 / 存档里的 skills 与 skillPoints） */
+/** 直接改库（测试的输入：状态行 / 存档里的 skills 与 mp / 账号在线标记） */
 function withDb(run) {
   const { DatabaseSync } = require("node:sqlite");
   const db = new DatabaseSync(DB_PATH_FILE);
@@ -123,6 +129,18 @@ function withDb(run) {
   } finally {
     db.close();
   }
+}
+
+/** 起一个进程内 Nest（迁移段要重启一次，所以抽出来） */
+async function startApp() {
+  const app = await NestFactory.create(AppModule.register({ realtime: true }), { logger: false });
+  app.setGlobalPrefix("api");
+  app.useGlobalPipes(httpValidationPipe());
+  app.useGlobalFilters(new AllExceptionsFilter());
+  app.useGlobalInterceptors(new TransformInterceptor());
+  await app.listen(0);
+  baseUrl = `${await app.getUrl()}/api`;
+  return app;
 }
 
 (async () => {
@@ -137,18 +155,12 @@ function withDb(run) {
     withDb((db) => {
       db.prepare("INSERT INTO statuses (id, owner, label, duration, source, combat, levels, updated_at) VALUES (?, 'role', ?, 10, 'skill', '{}', '[]', ?)").run(
         STATUS_ID,
-        "冷却测试状态",
+        "成本测试状态",
         Date.now(),
       );
     });
 
-    app = await NestFactory.create(AppModule.register({ realtime: true }), { logger: false });
-    app.setGlobalPrefix("api");
-    app.useGlobalPipes(httpValidationPipe());
-    app.useGlobalFilters(new AllExceptionsFilter());
-    app.useGlobalInterceptors(new TransformInterceptor());
-    await app.listen(0);
-    baseUrl = `${await app.getUrl()}/api`;
+    app = await startApp();
     check(true, "进程内起服（realtime 入口）成功");
 
     const guard = app.get(CastGuardService);
@@ -165,21 +177,31 @@ function withDb(run) {
       zoneId: ADMIN_ZONE,
       body: {
         id: SKILL_ID,
-        label: "按等级冷却",
+        label: "按等级成本",
         category: "2",
         behavior: "status",
         statusId: STATUS_ID,
         targetType: "1",
         damageCoefficients: [],
-        cooldown: 8,
-        mpCost: 0,
+        cooldowns: [8],
+        mpCosts: [0],
       },
     });
-    check(created.code === 0, "新建状态技能成功（伤害系数为空、耗蓝 0）", `${created.status}/${created.message}`);
+    check(created.code === 0, "新建状态技能成功（伤害系数为空、成本各 1 档）", `${created.status}/${created.message}`);
     check(
-      Array.isArray(created.data && created.data.cooldowns) && created.data.cooldowns.length === 0,
-      "新建时 cooldowns 是空数组（默认全等级用单值）",
+      Array.isArray(created.data && created.data.cooldowns) && created.data.cooldowns.join(",") === "8",
+      "新建时 cooldowns 是「Lv.1 = 8 秒」",
       JSON.stringify(created.data && created.data.cooldowns),
+    );
+    check(
+      Array.isArray(created.data && created.data.mpCosts) && created.data.mpCosts.join(",") === "0",
+      "新建时 mpCosts 是「Lv.1 = 0 点」",
+      JSON.stringify(created.data && created.data.mpCosts),
+    );
+    check(
+      !!created.data && !("cooldown" in created.data) && !("mpCost" in created.data),
+      "回执里没有单值 cooldown / mpCost（#1684 已下线）",
+      JSON.stringify(Object.keys(created.data || {}).filter((key) => key === "cooldown" || key === "mpCost")),
     );
 
     const player = await api("POST", "auth/register", { body: { username: "cooldown_player", password: "pass1234" } });
@@ -205,9 +227,36 @@ function withDb(run) {
         db.prepare("UPDATE roles SET data = ? WHERE id = ?").run(JSON.stringify(doc), roleId);
       });
     };
+    /**
+     * 把角色设成「在线 + 指定法力」
+     *
+     * 耗蓝闸门读的是 `vitalsOf(accountId)`（在线角色），而「在线」由 WS 握手写账号行；
+     * 这里直改库只为把测试的前提摆好（与「学技能没接口」同一性质），判的仍是生产代码。
+     */
+    const setMp = (mp) => {
+      withDb((db) => {
+        const row = db.prepare("SELECT data, account_id FROM roles WHERE id = ?").get(roleId);
+        const doc = JSON.parse(row.data);
+        doc.mp = mp;
+        db.prepare("UPDATE roles SET data = ? WHERE id = ?").run(JSON.stringify(doc), roleId);
+        db.prepare("UPDATE accounts SET online_role_id = ?, active_zone_id = ? WHERE id = ?").run(roleId, ADMIN_ZONE, row.account_id);
+      });
+    };
+    /** 出蓝闸门看到的法力（夹到 maxMp 之后的值；`data.mp` 可能比上限大） */
+    const vitalsMp = () => {
+      const { RolesService } = require("../dist/modules/roles/roles.service");
+      const vitals = app.get(RolesService).vitalsOf(accountId);
+      return vitals ? vitals.mp : null;
+    };
+    /** 从库里读当前法力（`spendCastMp` 扣完写库，不经 HTTP） */
+    const mpNow = () =>
+      withDb((db) => {
+        const row = db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId);
+        return Math.floor(Number(JSON.parse(row.data).mp) || 0);
+      });
 
-    // accountId 只当「冷却 / 令牌桶的键」和 controlOf 的入参，隔离手段是 dropAccount
-    const accountId = `e2e-cooldowns-${roleId}`;
+    // accountId 必须是**真实账号 id**：冷却 / 令牌桶拿它当键，耗蓝闸门还要靠它查在线角色
+    const accountId = withDb((db) => db.prepare("SELECT account_id FROM roles WHERE id = ?").get(roleId).account_id);
 
     /**
      * 打一发：返回判定链的结论
@@ -215,14 +264,17 @@ function withDb(run) {
      * 每次先 `dropAccount`（清冷却 + 清令牌桶），这样「第一次放行、第二次冷却中」
      * 与「上一次的 20 秒冷却还剩多少」不会互相污染 —— 断言不赌 wall-clock
      */
-    const cast = async (level) => {
+    const cast = async (level, options = {}) => {
+      // 默认补满蓝：冷却段只想验冷却，别让「练到 3 级时蓝已经被前两发扣光」抢先拒
+      if (options.refill !== false) setMp(1_000_000);
       setSkillLevel(level);
       const data = await roleData();
       const skill = skillOf(SKILL_ID);
       if (!skill) throw new Error("运行时缓存里没有这个技能（写操作后没重装？）");
       guard.dropAccount(accountId);
       const first = guard.guard({ accountId, skill, skillId: SKILL_ID, roleData: data });
-      const second = guard.guard({ accountId, skill, skillId: SKILL_ID, roleData: data });
+      // 验扣蓝时只打一发：冷却配成 0 的那几段里，第二发也会放行并再扣一次
+      const second = options.second === false ? null : guard.guard({ accountId, skill, skillId: SKILL_ID, roleData: data });
       return { first, second, skill, data };
     };
 
@@ -233,41 +285,52 @@ function withDb(run) {
 
     //#region 一、配置口径：整份替换 + 越界挡住
 
-    group("一、配置：PATCH cooldowns 整份替换，越界 / 超长一律 400 且不改库");
+    group("一、配置：PATCH cooldowns / mpCosts 整份替换，越界 / 超长一律 400 且不改库");
 
     const patched = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { cooldowns: [30, 20, 10] },
+      body: { cooldowns: [30, 20, 10], mpCosts: [30, 20, 10] },
     });
-    check(patched.code === 0, "写入 3 档冷却成功", `${patched.status}/${patched.message}`);
+    check(patched.code === 0, "写入 3 档冷却 + 3 档蓝耗成功", `${patched.status}/${patched.message}`);
     check(
       Array.isArray(patched.data && patched.data.cooldowns) && patched.data.cooldowns.join(",") === "30,20,10",
       "回执里 cooldowns 是 3 档且顺序不变",
       JSON.stringify(patched.data && patched.data.cooldowns),
     );
-    check(patched.data && patched.data.cooldown === 8, "单值 cooldown 原样保留（按等级表非空时它只是兜底）", patched.data && patched.data.cooldown);
+    check(
+      Array.isArray(patched.data && patched.data.mpCosts) && patched.data.mpCosts.join(",") === "30,20,10",
+      "回执里 mpCosts 是 3 档且顺序不变",
+      JSON.stringify(patched.data && patched.data.mpCosts),
+    );
 
     const negative = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { cooldowns: [10, -1] },
     });
-    check(negative.status === 400, "负数档 → 400", `${negative.status}`);
+    check(negative.status === 400, "冷却负数档 → 400", `${negative.status}`);
+
+    const negativeMp = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { mpCosts: [10, -1] },
+    });
+    check(negativeMp.status === 400, "蓝耗负数档 → 400", `${negativeMp.status}`);
 
     const tooBig = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { cooldowns: [3601] },
     });
-    check(tooBig.status === 400, "单档超过 3600 秒 → 400", `${tooBig.status}`);
+    check(tooBig.status === 400, "冷却单档超过 3600 秒 → 400", `${tooBig.status}`);
 
     const tooLong = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { cooldowns: Array.from({ length: 51 }, () => 10) },
     });
-    check(tooLong.status === 400, "档数超过 50 → 400", `${tooLong.status}`);
+    check(tooLong.status === 400, "冷却档数超过 50 → 400", `${tooLong.status}`);
 
     const notNumber = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
@@ -276,28 +339,58 @@ function withDb(run) {
     });
     check(notNumber.status === 400, "字符串档（\"10\"）→ 400（不让它悄悄变成 0）", `${notNumber.status}`);
 
+    const notIntMp = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { mpCosts: [1.5] },
+    });
+    check(notIntMp.status === 400, "蓝耗小数档 → 400（整数点法力）", `${notIntMp.status}`);
+
     const afterRejects = await api("GET", `admin/skills?keyword=${SKILL_ID}`, { token: adminToken, zoneId: ADMIN_ZONE });
     const keptRow = ((afterRejects.data && afterRejects.data.list) || []).find((row) => row.id === SKILL_ID);
     check(
-      !!keptRow && keptRow.cooldowns.join(",") === "30,20,10",
-      "四次非法请求都没动库（仍是那 3 档）",
-      JSON.stringify(keptRow && keptRow.cooldowns),
+      !!keptRow && keptRow.cooldowns.join(",") === "30,20,10" && keptRow.mpCosts.join(",") === "30,20,10",
+      "六次非法请求都没动库（仍是那 3 档）",
+      JSON.stringify(keptRow && { c: keptRow.cooldowns, m: keptRow.mpCosts }),
+    );
+
+    // 旧字段只是**未知字段**：DTO 的 whitelist 静默剔除 —— 落不了库，也不影响同一请求里的其它字段
+    const legacyPatch = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { label: "单值下线后的技能", cooldown: 99, mpCost: 88 },
+    });
+    check(
+      legacyPatch.status === 200 && !!legacyPatch.data && legacyPatch.data.label === "单值下线后的技能",
+      "PATCH 仍能改别的字段（旧单值被白名单静默剔除，不报 500）",
+      `${legacyPatch.status} ${legacyPatch.message}`,
+    );
+    check(
+      !!legacyPatch.data && !("cooldown" in legacyPatch.data) && !("mpCost" in legacyPatch.data),
+      "PATCH 回执里同样没有旧单值（写不进、也读不出）",
+      JSON.stringify(Object.keys(legacyPatch.data || {}).filter((key) => key === "cooldown" || key === "mpCost")),
     );
 
     //#endregion
 
-    //#region 二、运行时缓存：TEXT 解析成数组（否则按等级冷却等于没配）
+    //#region 二、运行时缓存：TEXT 解析成数组（否则按等级等于没配）
 
-    group("二、运行时缓存：skills.cooldowns 的 TEXT 已解析成数组");
+    group("二、运行时缓存：skills.cooldowns / mp_costs 的 TEXT 已解析成数组");
 
     setSkillLevel(1);
     const cacheSkill = skillOf(SKILL_ID);
     check(!!cacheSkill, "缓存里有这个技能");
-    check(Array.isArray(cacheSkill && cacheSkill.cooldowns), "缓存里的 cooldowns 是**数组**（TEXT 没解析的话是字符串，取档会一路回落单值）", typeof (cacheSkill && cacheSkill.cooldowns));
+    check(Array.isArray(cacheSkill && cacheSkill.cooldowns), "缓存里的 cooldowns 是**数组**（TEXT 没解析的话取档会当成没配）", typeof (cacheSkill && cacheSkill.cooldowns));
     check(
       Array.isArray(cacheSkill && cacheSkill.cooldowns) && cacheSkill.cooldowns.join(",") === "30,20,10",
-      "缓存里逐档一致",
+      "冷却逐档一致",
       JSON.stringify(cacheSkill && cacheSkill.cooldowns),
+    );
+    check(Array.isArray(cacheSkill && cacheSkill.mpCosts), "缓存里的 mpCosts 也是**数组**", typeof (cacheSkill && cacheSkill.mpCosts));
+    check(
+      Array.isArray(cacheSkill && cacheSkill.mpCosts) && cacheSkill.mpCosts.join(",") === "30,20,10",
+      "蓝耗逐档一致",
+      JSON.stringify(cacheSkill && cacheSkill.mpCosts),
     );
 
     //#endregion
@@ -305,6 +398,9 @@ function withDb(run) {
     //#region 三、闸门按等级：1 / 2 / 3 级各取各档，越档取最后一档
 
     group("三、闸门按等级用冷却：同一技能 1 / 2 / 3 级 → 30 / 20 / 10 秒");
+
+    // 蓝给足，别让耗蓝闸把冷却的断言挡掉
+    setMp(100_000);
 
     const level1 = await cast(1);
     check(level1.first.ok === true, "1 级第一发放行", JSON.stringify(level1.first));
@@ -324,7 +420,7 @@ function withDb(run) {
     check(secondsOf(level3.second) === 10, "3 级按第 3 档算（10 秒）", secondsOf(level3.second));
 
     const level9 = await cast(9);
-    check(secondsOf(level9.second) === 10, "等级超出档数取最后一档（不是回落单值 8 秒）", secondsOf(level9.second));
+    check(secondsOf(level9.second) === 10, "等级超出档数取最后一档（不是 0：0 就是无限放）", secondsOf(level9.second));
 
     const level0 = await cast(0);
     check(secondsOf(level0.second) === 30, "等级 0 / 脏档按第 1 档（最保守 = 最长的那一档）", secondsOf(level0.second));
@@ -336,6 +432,7 @@ function withDb(run) {
     group("四、快照同口径：cooldownSnapshotOf 与闸门逐值一致");
 
     const snapshotAtLevel2 = await (async () => {
+      setMp(1_000_000);
       setSkillLevel(2);
       const data = await roleData();
       const skill = skillOf(SKILL_ID);
@@ -363,51 +460,110 @@ function withDb(run) {
 
     //#endregion
 
-    //#region 五、空表 = 旧行为
+    //#region 五、蓝耗按等级：扣的量与拒绝时的 need 都取当前档
 
-    group("五、清成 []：全等级回到 cooldown 单值（存量行零迁移）");
+    group("五、闸门按等级扣蓝：1 / 2 / 3 级 → 30 / 20 / 10 点");
+
+
+
+    // 冷却也留着 3 档：要验「蓝够时真的扣、蓝不够时一个字节都不扣」
+    await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { cooldowns: [0, 0, 0], mpCosts: [30, 20, 10] },
+    });
+
+    // 1 级：先补满（上限由等级曲线决定，测试不写死 100），再扣第 1 档
+    setMp(1_000_000);
+    const full = vitalsMp();
+    const paid1 = await cast(1, { refill: false, second: false });
+    check(paid1.first.ok === true, "1 级蓝够 → 放行", JSON.stringify(paid1.first));
+    check(full !== null && full >= 30, "准备：法力上限够放这一发（读数不写死）", full);
+    check(Math.abs(mpNow() - (full - 30)) <= 1, `1 级按第 1 档扣 30 点（${full} → ${full - 30}）`, mpNow());
+
+    // 2 级：同一上限下扣 20（证明「按等级」而不是「固定值」）
+    setMp(1_000_000);
+    const paid2 = await cast(2, { refill: false, second: false });
+    check(paid2.first.ok === true, "2 级蓝够 → 放行", JSON.stringify(paid2.first));
+    check(Math.abs(mpNow() - (full - 20)) <= 1, `2 级按第 2 档扣 20 点（${full} → ${full - 20}）`, mpNow());
+
+    // 3 级：扣 10
+    setMp(1_000_000);
+    const paid3 = await cast(3, { refill: false, second: false });
+    check(Math.abs(mpNow() - (full - 10)) <= 1, `3 级按第 3 档扣 10 点（${full} → ${full - 10}）`, mpNow());
+
+    // 1 级、蓝 10 → 不足，need 30；**一点蓝都不许扣**
+    setMp(10);
+    const poor1 = await cast(1, { refill: false });
+    check(poor1.first.ok === false && poor1.first.rejected === "mp", "1 级蓝不足 → 按 mp 拒绝", JSON.stringify(poor1.first));
+    check(poor1.first.need === 30, "拒绝帧的 need 是第 1 档（30）", poor1.first.need);
+    check(mpNow() === 10, "被拒的那一发一点蓝都没扣（读侧先判、写侧最后统一提交）", mpNow());
+
+    // 3 级、蓝 5 → 不足，need 10（若错取第 1 档会报 need 30）
+    setMp(5);
+    const poor3 = await cast(3, { refill: false });
+    check(poor3.first.ok === false && poor3.first.rejected === "mp", "3 级蓝不足 → 拒绝", JSON.stringify(poor3.first));
+    check(poor3.first.need === 10, "拒绝帧的 need 是第 3 档（10），不是第 1 档", poor3.first.need);
+
+    // 越档（9 级）→ 取最后一档（10）
+    setMp(5);
+    const poor9 = await cast(9, { refill: false });
+    check(poor9.first.ok === false && poor9.first.rejected === "mp", "9 级（越档）蓝不足 → 拒绝", JSON.stringify(poor9.first));
+    check(poor9.first.need === 10, "越档取最后一档（need = 10，不是 30）", poor9.first.need);
+
+    //#endregion
+
+    //#region 六、空表 = 0：不拦、不扣
+
+    group("六、清成 []：冷却不拦、蓝耗不扣（单值已下线，没有回落）");
 
     const cleared = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { cooldowns: [], cooldown: 12 },
+      body: { cooldowns: [], mpCosts: [] },
     });
-    check(cleared.code === 0, "清空按等级表 + 单值改 12 秒", `${cleared.status}/${cleared.message}`);
-    check(Array.isArray(cleared.data && cleared.data.cooldowns) && cleared.data.cooldowns.length === 0, "回执里是空数组", JSON.stringify(cleared.data && cleared.data.cooldowns));
+    check(cleared.code === 0, "清空两条等级表", `${cleared.status}/${cleared.message}`);
+    check(Array.isArray(cleared.data && cleared.data.cooldowns) && cleared.data.cooldowns.length === 0, "回执里冷却空数组", JSON.stringify(cleared.data && cleared.data.cooldowns));
+    check(Array.isArray(cleared.data && cleared.data.mpCosts) && cleared.data.mpCosts.length === 0, "回执里蓝耗空数组", JSON.stringify(cleared.data && cleared.data.mpCosts));
 
-    const fallback = await cast(3);
-    check(secondsOf(fallback.second) === 12, "空表时任何等级都用单值 12 秒（= #1674 之前的行为）", secondsOf(fallback.second));
+    setMp(0);
+    const noCost = await cast(3, { refill: false });
+    check(noCost.first.ok === true, "第一发放行（空表 = 0）", JSON.stringify(noCost.first));
+    check(noCost.first.cooldownUntilMs === undefined, "放行帧不带 cooldownUntilMs（没有冷却）", noCost.first.cooldownUntilMs);
+    check(noCost.second.ok === true, "第二发也放行（空表不是「回落某个单值」）", JSON.stringify(noCost.second));
+    check(mpNow() === 0, "蓝耗空表 = 不扣（0 蓝也能连放）", mpNow());
 
     //#endregion
 
-    //#region 六、0 = 该级没有冷却
+    //#region 七、0 = 该级没有冷却 / 不耗蓝（合法语义）
 
-    group("六、单档 0：该级没有冷却（合法语义，不是「没配」）");
+    group("七、单档 0：该级没有冷却、不耗蓝（合法语义，不是「没配」）");
 
     const zeroTier = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { cooldowns: [0] },
+      body: { cooldowns: [0], mpCosts: [0] },
     });
     check(zeroTier.code === 0, "写入单档 0 成功", `${zeroTier.status}/${zeroTier.message}`);
 
-    const noCooldown = await cast(1);
-    check(noCooldown.first.ok === true, "第一发放行", JSON.stringify(noCooldown.first));
-    check(noCooldown.first.cooldownUntilMs === undefined, "放行帧不带 cooldownUntilMs（没有冷却就没有这个字段）", noCooldown.first.cooldownUntilMs);
-    check(noCooldown.second.ok === true, "第二发也放行（0 = 不限制）", JSON.stringify(noCooldown.second));
+    setMp(0);
+    const freeCast = await cast(1, { refill: false });
+    check(freeCast.first.ok === true, "第一发放行", JSON.stringify(freeCast.first));
+    check(freeCast.first.cooldownUntilMs === undefined, "放行帧不带 cooldownUntilMs", freeCast.first.cooldownUntilMs);
+    check(freeCast.second.ok === true, "第二发也放行（0 = 不限制 + 不耗蓝）", JSON.stringify(freeCast.second));
 
     //#endregion
 
-    //#region 七、等级上限：没有系数时由冷却档数决定
+    //#region 八、等级上限：没有系数时由冷却 / 蓝耗的档数决定
 
-    group("七、等级上限：没有伤害系数的技能，上限 = 冷却档数");
+    group("八、等级上限：没有伤害系数的技能，上限 = 成本表的档数");
 
     const threeTiers = await api("PATCH", `admin/skills/${SKILL_ID}`, {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { cooldowns: [30, 20, 10] },
+      body: { cooldowns: [30, 20, 10], mpCosts: [30, 20, 10] },
     });
-    check(threeTiers.code === 0, "恢复 3 档冷却", `${threeTiers.status}/${threeTiers.message}`);
+    check(threeTiers.code === 0, "恢复 3 档", `${threeTiers.status}/${threeTiers.message}`);
 
     setSkillLevel(1);
     const seeded = await api("GET", `roles/${roleId}`, { token: playerToken });
@@ -422,7 +578,7 @@ function withDb(run) {
       body: { skillId: SKILL_ID, revision: seeded.data && seeded.data.revision },
     });
     check(toLevel2.code === 0, "升到 2 级成功（#1674 之前这里报 20034「没有可升档位」）", `${toLevel2.status}/${toLevel2.code}/${toLevel2.message}`);
-    check(toLevel2.data && toLevel2.data.maxLevel === 3, "回执的 maxLevel = 冷却档数 3", JSON.stringify(toLevel2.data && toLevel2.data.maxLevel));
+    check(toLevel2.data && toLevel2.data.maxLevel === 3, "回执的 maxLevel = 档数 3", JSON.stringify(toLevel2.data && toLevel2.data.maxLevel));
 
     const toLevel3 = await api("POST", `roles/${roleId}/skill-upgrade`, {
       token: playerToken,
@@ -436,12 +592,96 @@ function withDb(run) {
     });
     check(toLevel4.code === 20036, "第 4 次 → 20036 已到顶（上限 = 3 档）", `${toLevel4.status}/${toLevel4.code}`);
 
+    // 只有蓝耗表有档、冷却表空的时候，上限也该是 3（两列都是「第 N 级那一行」）
+    const mpOnly = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { cooldowns: [], mpCosts: [30, 20, 10] },
+    });
+    check(mpOnly.code === 0, "只配蓝耗 3 档、冷却清空", `${mpOnly.status}/${mpOnly.message}`);
+
+    const mpSoleSource = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { damageCoefficients: [] },
+    });
+    check(mpSoleSource.code === 0, "（重放一次 damageCoefficients 保证系数为空）", `${mpSoleSource.status}/${mpSoleSource.message}`);
+
+    const upMax = await api("GET", `roles/${roleId}`, { token: playerToken });
+    const mpOnlyUpgrade = await api("POST", `roles/${roleId}/skill-upgrade`, {
+      token: playerToken,
+      body: { skillId: SKILL_ID, revision: upMax.data && upMax.data.revision },
+    });
+    check(
+      mpOnlyUpgrade.code === 20036 || (mpOnlyUpgrade.code === 0 && mpOnlyUpgrade.data && mpOnlyUpgrade.data.maxLevel === 3),
+      "蓝耗表单独也能撑起等级上限（maxLevel = 3）",
+      `${mpOnlyUpgrade.status}/${mpOnlyUpgrade.code}/${JSON.stringify(mpOnlyUpgrade.data && mpOnlyUpgrade.data.maxLevel)}`,
+    );
+
+    //#endregion
+
+    //#region 九、存量迁移：旧单值 → 第 1 档，然后删列
+
+    group("九、存量迁移：停机 ALTER 回两列 → 重启搬进第 1 档并删列（幂等）");
+
+    await app.close();
+    app = null;
+
+    // 造一条 #1684 之前的库形态（**测试自己的输入**）：两列在首启已被删，这里加回来，
+    // 并把等级表清空 —— 正是「只有单值」的存量行
+    withDb((db) => {
+      const columns = new Set(db.prepare("PRAGMA table_info(skills)").all().map((row) => row.name));
+      if (!columns.has("cooldown")) db.exec("ALTER TABLE skills ADD COLUMN cooldown REAL NOT NULL DEFAULT 1");
+      if (!columns.has("mp_cost")) db.exec("ALTER TABLE skills ADD COLUMN mp_cost INTEGER NOT NULL DEFAULT 0");
+      db.prepare("UPDATE skills SET cooldowns = '[]', mp_costs = '[]', cooldown = 12.5, mp_cost = 33 WHERE id = ?").run(SKILL_ID);
+      // 另一条技能：单值为 0（= 不限制 / 不消耗），也要写成第 1 档，运营打开能看见这一行
+      db.prepare(
+        `INSERT INTO skills (id, owner, label, category, target_type, action, cooldown, mp_cost, cooldowns, mp_costs, updated_at)
+         VALUES ('9076', 'monster', '零成本技能', 'attack', 'single', 'attack', 0, 0, '[]', '[]', ?)`,
+      ).run(Date.now());
+    });
+
+    app = await startApp();
+    check(true, "重启完成（迁移在启动期跑完）");
+
+    withDb((db) => {
+      const columns = db.prepare("PRAGMA table_info(skills)").all().map((row) => row.name);
+      check(!columns.includes("cooldown") && !columns.includes("mp_cost"), "启动后两列又被删掉（下线是幂等的）", columns.filter((name) => name === "cooldown" || name === "mp_cost").join(","));
+      const row = db.prepare("SELECT cooldowns, mp_costs FROM skills WHERE id = ?").get(SKILL_ID);
+      check(row && row.cooldowns === "[12.5]", "冷却单值搬进第 1 档（[12.5]）", row && row.cooldowns);
+      check(row && row.mp_costs === "[33]", "蓝耗单值搬进第 1 档（[33]）", row && row.mp_costs);
+    });
+
+    // 单值 0 的行：也要有一档（用户口径「全部添加一个 1 级配置」）
+    const zeroRow = await api("GET", `admin/skills?keyword=9076`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const zeroSkill = ((zeroRow.data && zeroRow.data.list) || []).find((item) => item.id === "9076");
+    check(
+      !!zeroSkill && zeroSkill.cooldowns.join(",") === "0" && zeroSkill.mpCosts.join(",") === "0",
+      "单值为 0 的行也写出了 Lv.1（0 = 不限制 / 不消耗，而不是「什么都没有」）",
+      JSON.stringify(zeroSkill && { c: zeroSkill.cooldowns, m: zeroSkill.mpCosts }),
+    );
+
+    // 再重启一次：不重复搬（等级表已非空，迁移的 WHERE 直接排除）
+    await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { cooldowns: [7, 6], mpCosts: [3, 2] },
+    });
+    await app.close();
+    app = null;
+    app = await startApp();
+    withDb((db) => {
+      const row = db.prepare("SELECT cooldowns, mp_costs FROM skills WHERE id = ?").get(SKILL_ID);
+      check(row && row.cooldowns === "[7,6]", "再重启一次：运营配过的等级表不被覆盖（[7,6]）", row && row.cooldowns);
+      check(row && row.mp_costs === "[3,2]", "蓝耗同理（[3,2]）", row && row.mp_costs);
+    });
+
     //#endregion
   } finally {
     if (app) await app.close().catch(() => {});
   }
 
-  finish("按等级冷却 e2e 全绿");
+  finish("按等级冷却 + 蓝耗 e2e 全绿");
 })().catch((error) => {
   console.error(error);
   process.exit(1);

@@ -27722,20 +27722,19 @@
               }
             ]
           },
-          "cooldown": {
-            "type": "number",
-            "description": "冷却（秒）—— 全等级同值时用它"
-          },
           "cooldowns": {
-            "description": "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 全等级用 `cooldown`）\n\n非空时**以数组为准**，等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。",
+            "description": "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）\n\n等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。#1684 起没有单值。",
             "type": "array",
             "items": {
               "type": "number"
             }
           },
-          "mpCost": {
-            "type": "number",
-            "description": "释放一次消耗的魔法值"
+          "mpCosts": {
+            "description": "按等级的蓝耗（点法力，数组下标 = 技能等级 - 1；空数组 = 0，不消耗）\n\n等级超出长度取最后一档。与 `cooldowns` 同一套下标口径（#1684）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "distance": {
             "type": "number",
@@ -27830,9 +27829,8 @@
           "targetType",
           "behavior",
           "action",
-          "cooldown",
           "cooldowns",
-          "mpCost",
+          "mpCosts",
           "distance",
           "levelReq",
           "description",
@@ -27952,24 +27950,19 @@
             "description": "区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
             "minimum": 0
           },
-          "cooldown": {
-            "type": "number",
-            "description": "冷却（秒，0 = 不限制）",
-            "minimum": 0,
-            "maximum": 3600
-          },
           "cooldowns": {
-            "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
+            "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
             "type": "array",
             "items": {
               "type": "number"
             }
           },
-          "mpCost": {
-            "type": "number",
-            "description": "释放消耗魔法值（0 = 不消耗）",
-            "minimum": 0,
-            "maximum": 1000000
+          "mpCosts": {
+            "description": "按等级的蓝耗（点法力；**整份替换**，不传则不改）。空数组 = 0（不消耗）。\n\n最多 50 档，单档 0~1000000 点（0 = 该级不耗蓝）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "distance": {
             "type": "number",
@@ -28134,24 +28127,19 @@
             "description": "区域槽位：引用一条特效记录的 id（0 = 取消配置；#1656）",
             "minimum": 0
           },
-          "cooldown": {
-            "type": "number",
-            "description": "冷却（秒，0 = 不限制）",
-            "minimum": 0,
-            "maximum": 3600
-          },
           "cooldowns": {
-            "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
+            "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
             "type": "array",
             "items": {
               "type": "number"
             }
           },
-          "mpCost": {
-            "type": "number",
-            "description": "释放消耗魔法值（0 = 不消耗）",
-            "minimum": 0,
-            "maximum": 1000000
+          "mpCosts": {
+            "description": "按等级的蓝耗（点法力；**整份替换**，不传则不改）。空数组 = 0（不消耗）。\n\n最多 50 档，单档 0~1000000 点（0 = 该级不耗蓝）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "distance": {
             "type": "number",

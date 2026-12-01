@@ -31,8 +31,6 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["category", (row) => row.category],
   ["target_type", (row) => row.target_type],
   ["action", (row) => row.action],
-  ["cooldown", (row) => row.cooldown],
-  ["mp_cost", (row) => row.mp_cost],
   ["distance", (row) => row.distance],
   ["level_req", (row) => row.level_req],
   ["description", (row) => row.description],
@@ -63,8 +61,9 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["effect_skill_id", (row) => row.effect_skill_id],
   ["effect_target_id", (row) => row.effect_target_id],
   ["effect_area_id", (row) => row.effect_area_id],
-  // 按等级冷却（#1674 第二步）：漏登记就是「技能页保存了按等级冷却，闸门还在用单值」
+  // 按等级冷却与蓝耗（#1674 / #1684）：漏登记就是「技能页保存了等级表，闸门还在用旧值」
   ["cooldowns", (row) => row.cooldowns],
+  ["mp_costs", (row) => row.mp_costs],
   ["updated_at", (row) => row.updated_at],
 ];
 

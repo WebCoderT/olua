@@ -1,5 +1,5 @@
 import { isValid, Node } from "cc";
-import { cooldownSecondsOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../configs/skill";
+import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../configs/skill";
 import { getText, uiTexts } from "../../configs/texts";
 import { statuses } from "../../configs/game-config";
 import { SkillId } from "../../types/skill";
@@ -36,12 +36,14 @@ export default class HoverTipManager {
     const skill = skills.get(skillId);
     if (!skill) return;
     const role = StorageManager.findOnlineRole();
+    // 冷却与蓝耗都按当前等级取档（#1674 / #1684）：与服务端闸门同一套规则，
+    // 否则会出现「悬停写着 8 秒 / 30 蓝，实际判 6 秒 / 20 蓝」
+    const level = role?.skills[skillId] ?? 1;
     const rows = [
       getText("hover_skill_type", { type: skillTypeLabels[skill.type], target: skillTargetTypeLabels[skill.targetType] }),
       getText("hover_skill_level", { level: skill.level }),
-      getText("hover_skill_mp", { cost: skill.mpCost }),
-      // 冷却按等级展示（#1674 第二步）：与服务端闸门同一套取档规则，否则「写着 8 秒、实际 3 秒」
-      getText("hover_skill_cooldown", { seconds: cooldownSecondsOf(skill, role?.skills[skillId] ?? 1) }),
+      getText("hover_skill_mp", { cost: mpCostOf(skill, level) }),
+      getText("hover_skill_cooldown", { seconds: cooldownSecondsOf(skill, level) }),
       getText("hover_skill_distance", { distance: skill.distance }),
       getText("hover_skill_mastery", { level: role?.skills[skillId] ? getText("label_skill_level", { level: role.skills[skillId] }) : getText("label_skill_unlearned") }),
     ];

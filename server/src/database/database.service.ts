@@ -1299,8 +1299,6 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         category            TEXT    NOT NULL DEFAULT 'attack',
         target_type         TEXT    NOT NULL DEFAULT 'single',
         action              TEXT    NOT NULL DEFAULT '',
-        cooldown            REAL    NOT NULL DEFAULT 1,
-        mp_cost             INTEGER NOT NULL DEFAULT 0,
         distance            REAL    NOT NULL DEFAULT 0,
         level_req           INTEGER NOT NULL DEFAULT 1,
         description         TEXT    NOT NULL DEFAULT '',
@@ -1335,11 +1333,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         effect_skill_id     INTEGER NOT NULL DEFAULT 0,
         effect_target_id    INTEGER NOT NULL DEFAULT 0,
         effect_area_id      INTEGER NOT NULL DEFAULT 0,
-        -- 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 + 1 = 技能等级。
-        -- 空数组 = 所有等级都用 cooldown 单值（= 改动前逐值一致，存量行零迁移）；
-        -- 非空则以数组为准，等级超出长度取最后一档（见 common/constants/skill-cooldown）。
+        -- 按等级的冷却与蓝耗（#1674 / #1684）：JSON 数组，下标 + 1 = 技能等级。
+        -- #1684 起单值 cooldown / mp_cost 已下线（启动迁移把旧单值写成第 1 档再删列），
+        -- 空数组 = 0（不限制冷却 / 不消耗法力）；越档取最后一档
+        -- （见 common/constants/skill-cooldown 与 skill-mp-cost）。
         -- 放在最后与 ALTER 补列顺序对齐
-        cooldowns           TEXT    NOT NULL DEFAULT '[]'
+        cooldowns           TEXT    NOT NULL DEFAULT '[]',
+        mp_costs            TEXT    NOT NULL DEFAULT '[]'
       );
 
       -- 状态（#367）：同样 owner 区分角色 / 怪物；combat 是 JSON 数值修正
@@ -1884,8 +1884,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("skills", "effect_skill_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_target_id", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "effect_area_id", "INTEGER NOT NULL DEFAULT 0");
-    // 按等级的冷却（#1674 第二步）：默认 '[]' = 所有等级用 cooldown 单值（存量行行为不变）
+    // 按等级的冷却与蓝耗（#1674 / #1684）：默认 '[]' = 不限制 / 不消耗。
+    // 存量行由后面的 migrateSkillLevelTiers 把旧单值搬进第 1 档，不是靠默认值兜
     this.ensureColumn("skills", "cooldowns", "TEXT NOT NULL DEFAULT '[]'");
+    this.ensureColumn("skills", "mp_costs", "TEXT NOT NULL DEFAULT '[]'");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 状态的三类 + 层数 + 周期 + 控制（#826 第三批）：默认值都是「旧行为」——
@@ -2155,6 +2157,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     `);
     this.db.exec("INSERT OR IGNORE INTO config_version (id, version, updated_at, updated_by) VALUES (1, 0, 0, '');");
     this.migrateLegacyMallPricing();
+    // 冷却 / 蓝耗收口到「按等级」（#1684）：旧的单值 cooldown / mp_cost 搬进第 1 档后删列
+    this.migrateSkillLevelTiers();
     // 旧版单特效下线（#1680）：四槽位（#1656）成为技能特效的唯一口径。
     // 必须在 `migrateSkillEffectStatusSlotAway` 之前跑完 —— 那个迁移要读 `effect_status_id`
     // 与四槽位，但不读这次要删的五列。
@@ -2334,6 +2338,74 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     }
     for (const column of ["effect", "effect_on_self", "effect_offset_x", "effect_offset_y", "effect_scale", "effect_migrated"]) {
       this.dropColumnIfExists("skills", column);
+    }
+  }
+
+  /**
+   * 技能冷却 / 蓝耗收口到「按等级」（#1684）
+   *
+   * ## 为什么
+   *
+   * 用户口径：「所有技能的冷却和蓝耗，都必须按照技能的等级来配置」「单值不留了，
+   * 全部添加一个 1 级配置，将填写的值放进去」。所以旧单值 `cooldown` / `mp_cost`
+   * 不再是兜底，而是**迁移素材**：把它写进等级表第 1 档，然后删列。
+   *
+   * ## 怎么迁
+   *
+   * - **无条件搬**（包括 0）：0 也是「1 级不限制 / 不消耗」的有效配置，运营打开
+   *   任意一条技能都该看到 Lv.1 这一行，而不是「什么都没有」；
+   * - 只在等级表**还空着**时搬（`cooldowns = '[]'`）—— 运营在 #1674 之后已经配过的
+   *   等级表是更新的一份，不能拿旧单值盖掉；
+   * - 幂等判据是**列是否存在**：删列之后整段 no-op，新库（没有这两列）也是 no-op；
+   * - 删列前先把「等级表空且单值 > 0」的行数量化 —— 理论上为 0（上面刚搬完），
+   *   非 0 说明有行没搬走，删列就等于静默丢掉一次配置。
+   */
+  private migrateSkillLevelTiers(): void {
+    let movedCooldowns = 0;
+    let movedMpCosts = 0;
+    if (this.hasColumn("skills", "cooldown")) {
+      movedCooldowns = this.execute(
+        `UPDATE skills
+            SET cooldowns = '[' || CAST(cooldown AS TEXT) || ']'
+          WHERE cooldowns = '[]'`,
+      ).changes;
+    }
+    if (this.hasColumn("skills", "mp_cost")) {
+      movedMpCosts = this.execute(
+        `UPDATE skills
+            SET mp_costs = '[' || CAST(mp_cost AS TEXT) || ']'
+          WHERE mp_costs = '[]'`,
+      ).changes;
+    }
+    if (movedCooldowns > 0 || movedMpCosts > 0) {
+      this.logger.log(
+        `技能等级表迁移：${movedCooldowns} 条冷却 / ${movedMpCosts} 条蓝耗从单值搬进第 1 档`,
+      );
+    }
+    // 删列前量化：等级表已有值时以等级表为准（那是运营更晚改的一份），单值直接丢 —— 记一句
+    for (const [legacy, tiers] of [
+      ["cooldown", "cooldowns"],
+      ["mp_cost", "mp_costs"],
+    ] as const) {
+      if (!this.hasColumn("skills", legacy)) continue;
+      const both = this.count(
+        `SELECT COUNT(1) AS total FROM skills WHERE ${tiers} <> '[]' AND ${legacy} <> 0`,
+      );
+      if (both > 0) {
+        this.logger.log(`技能等级表：${both} 条技能的 ${tiers} 已配置，单值 ${legacy} 不再生效（即将删列）`);
+      }
+    }
+    this.dropColumnIfExists("skills", "cooldown");
+    this.dropColumnIfExists("skills", "mp_cost");
+    // 用户口径是「全技能都有 1 级」：还空着的行只可能来自手工改库 / 导入，
+    // 语义是 0（不限制 / 免费）。不拦，但要让人知道去哪儿补
+    const empty = this.count(
+      `SELECT COUNT(1) AS total FROM skills WHERE cooldowns = '[]' OR mp_costs = '[]'`,
+    );
+    if (empty > 0) {
+      this.logger.warn(
+        `技能等级表：${empty} 条技能的冷却或蓝耗等级表为空（按 0 处理 = 不限制 / 不消耗），去技能页补 Lv.1`,
+      );
     }
   }
 

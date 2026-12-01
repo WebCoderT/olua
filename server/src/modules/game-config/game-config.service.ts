@@ -51,6 +51,7 @@ import {
 } from "../../common/constants/skill-effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
+import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists } from "../../common/runtime-config-cache";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
@@ -2042,10 +2043,9 @@ export class GameConfigService {
     if (dto.effectSkillId !== undefined) next.effect_skill_id = this.skillEffectSlotValue("skill", dto.effectSkillId);
     if (dto.effectTargetId !== undefined) next.effect_target_id = this.skillEffectSlotValue("target", dto.effectTargetId);
     if (dto.effectAreaId !== undefined) next.effect_area_id = this.skillEffectSlotValue("area", dto.effectAreaId);
-    if (dto.cooldown !== undefined) next.cooldown = dto.cooldown;
-    // 按等级冷却（#1674 第二步）：整份替换；传空数组 = 回到 `cooldown` 单值（不是「不改」）
+    // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
-    if (dto.mpCost !== undefined) next.mp_cost = dto.mpCost;
+    if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
     if (dto.distance !== undefined) next.distance = dto.distance;
     if (dto.levelReq !== undefined) next.level_req = dto.levelReq;
     if (dto.description !== undefined) next.description = dto.description;
@@ -2120,10 +2120,9 @@ export class GameConfigService {
       effect_skill_id: this.skillEffectSlotValue("skill", dto.effectSkillId ?? 0),
       effect_target_id: this.skillEffectSlotValue("target", dto.effectTargetId ?? 0),
       effect_area_id: this.skillEffectSlotValue("area", dto.effectAreaId ?? 0),
-      cooldown: dto.cooldown ?? 0,
-      // 按等级冷却（#1674 第二步）：新建时可直接带；空 = 全等级用 cooldown 单值
+      // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
       cooldowns: serializeCooldowns(dto.cooldowns),
-      mp_cost: dto.mpCost ?? 0,
+      mp_costs: serializeMpCosts(dto.mpCosts),
       distance: dto.distance ?? 0,
       level_req: dto.levelReq ?? 1,
       description: dto.description ?? "",
