@@ -716,6 +716,14 @@ close() {
   换成 prefab 后必须留一个 keep 集合（底板 + `this.view.node`），否则换目标的瞬间面板就空了。
 - 顺手修的坑：`Joystick` 旧代码 `createImage` 出手柄却**没 `addChild`**，手机端摇杆根本没手柄
   （摇杆只在 `sys.isMobile` 时创建，桌面上永远看不见这个 bug）。
+- **「只有一层容器」的件别再单独出一份 prefab**（#1760）：`StatusIconBar` 原来为了 prefab 化，
+  在 `RoleInfoBar/StatusIcons` 下面套了「门面节点 + prefab 根」两层**只有 UITransform** 的壳，
+  真正干活的还是里面那行。现在图标直接挂 `RoleInfoBar.prefab` 的 `StatusIcons`
+  （它自己带 `cc.Layout`：网格 / 起始轴水平 / 约束 NONE / 间距 4 / 锚点 x=0 / 高 3 行 = 86），
+  `StatusIconBar` 退化成「往给定节点里重建图标」的控制器（不再 `extends Node`、不再 `setPrefab`）。
+  判据：**一份 prefab 只值一层容器** —— 内容是运行时生成的，就挂到宿主 prefab 已有的锚点节点上。
+  注意 GRID + `constraint = FIXED_ROW` **不是**「最多 N 行」：引擎按 `ceil(条数 / 行数)` 算列数，
+  2 个图标会竖着排成 2 行；要「从左往右、满了换行」必须 `constraint = NONE` + 固定容器宽度。
 
 批 4（`QuestTracker`；`MessageLog` 早在 #1224 就是 prefab，本批不动）：
 
