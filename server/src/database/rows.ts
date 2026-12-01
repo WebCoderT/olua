@@ -1752,10 +1752,6 @@ export interface SkillRow {
   target_type: string;
   /** 施法动作（客户端动画动作键，如 attack_near） */
   action: string;
-  /** 冷却（秒） */
-  cooldown: number;
-  /** 释放一次消耗的魔法值 */
-  mp_cost: number;
   /** 施法距离（0 = 不限距离） */
   distance: number;
   /** 学习 / 开启等级 */
@@ -1820,12 +1816,19 @@ export interface SkillRow {
   /** 区域槽位引用的特效记录 id（0 = 未配；#1656） */
   effect_area_id: number;
   /**
-   * 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 = 技能等级 - 1
+   * 按等级的冷却（#1674）：JSON 数组（秒），下标 = 技能等级 - 1
    *
-   * 空数组 = 所有等级都用 `cooldown` 单值（存量行零迁移）；非空则以数组为准，
-   * 等级超出长度取最后一档。取档与解析的唯一实现是 `common/constants/skill-cooldown`。
+   * #1684 起单值 `cooldown` 已下线；空数组 = 0（不限制），越档取最后一档。
+   * 取档与解析的唯一实现是 `common/constants/skill-cooldown`。
    */
   cooldowns: string;
+  /**
+   * 按等级的蓝耗（#1684）：JSON 数组（点法力），下标 = 技能等级 - 1
+   *
+   * 空数组 = 0（不消耗），越档取最后一档。取档与解析的唯一实现是
+   * `common/constants/skill-mp-cost`。
+   */
+  mp_costs: string;
   updated_at: number;
 }
 

@@ -3,6 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { BizCode } from "../../common/constants/biz-code";
 import { NO_STATUS_RATIOS } from "../../common/constants/status-level-ratio";
 import { cooldownLevelCountOf } from "../../common/constants/skill-cooldown";
+import { mpCostLevelCountOf } from "../../common/constants/skill-mp-cost";
 import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
@@ -1639,13 +1640,14 @@ export class RolesService {
     const label = typeof skill.label === "string" && skill.label ? skill.label : dto.skillId;
     // 状态技能的档位在状态行上（#1674）：它们没有伤害系数，只认系数的话永远升不了级
     const statusLevels = typeof skill.statusId === "string" && skill.statusId ? (statusOf(skill.statusId)?.levelRatios.length ?? 0) : 0;
-    // 按等级冷却的档数也算来源（#1674 第二步）：一个纯增益技能可能只配了冷却曲线
+    // 按等级冷却 / 蓝耗的档数也算来源（#1674 / #1684）：一个纯增益技能可能只配了这两条曲线
     const cooldownLevels = cooldownLevelCountOf(skill);
-    const maxLevel = skillMaxLevelOf({ coefficients: skill.damageCoefficients, statusLevels, cooldownLevels });
+    const mpCostLevels = mpCostLevelCountOf(skill);
+    const maxLevel = skillMaxLevelOf({ coefficients: skill.damageCoefficients, statusLevels, cooldownLevels, mpCostLevels });
     if (maxLevel <= 0) {
       throw new BizException(
         BizCode.SKILL_UPGRADE_TARGET_INVALID,
-        `「${label}」没有可升的档位（伤害系数、状态等级表、按等级冷却都是空的），升级不会让它变强`,
+        `「${label}」没有可升的档位（伤害系数、状态等级表、按等级冷却 / 蓝耗都是空的），升级不会让它变强`,
       );
     }
 

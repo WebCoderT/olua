@@ -1,5 +1,5 @@
 import { isValid } from "cc";
-import { skills } from "../../configs/skill";
+import { mpCostOf, skills } from "../../configs/skill";
 import { SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { canAttackTarget } from "../utils/battle/BattleMath";
@@ -86,9 +86,11 @@ export default class SkillManager {
       if (!fromAutoBattle) GameUiHelper.createTip("skill_cooldown_tip", { skill: config.label });
       return false;
     }
-    // 魔法值校验（每个技能的消耗见配置 mpCost）：不足则本次不释放，手动释放时给出提示
-    if (!MpHelper.hasEnough(context.role, config.mpCost)) {
-      if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_mp_tip", { mp: context.role.mp, cost: config.mpCost });
+    // 魔法值校验（按技能等级取档，见 configs/skill.mpCostOf）：不足则本次不释放，手动释放时给出提示。
+    // 这里只是「先拦一下别白播动作」，**真正的扣除与拒绝在服务端耗蓝闸门**
+    const mpCost = mpCostOf(config, level);
+    if (!MpHelper.hasEnough(context.role, mpCost)) {
+      if (!fromAutoBattle) GameUiHelper.createErrorTip("skill_mp_tip", { mp: context.role.mp, cost: mpCost });
       return false;
     }
     // 单体技能：无选中目标时自动选取施法距离内最近的存活怪物

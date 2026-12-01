@@ -30,6 +30,11 @@ import {
   SKILL_COOLDOWN_LIMIT,
   SKILL_COOLDOWN_MAX_LEVELS,
 } from "../../../common/constants/skill-cooldown";
+import {
+  parseMpCostsJson,
+  SKILL_MP_COST_LIMIT,
+  SKILL_MP_COST_MAX_LEVELS,
+} from "../../../common/constants/skill-mp-cost";
 import { SkillRow } from "../../../database/rows";
 import { SkillEffectDto } from "./skill-effect.dto";
 
@@ -117,19 +122,21 @@ export class SkillDto {
   })
   effectArea: SkillEffectDto | null;
 
-  @ApiProperty({ description: "冷却（秒）—— 全等级同值时用它" })
-  cooldown: number;
-
   @ApiProperty({
     description:
-      "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 全等级用 `cooldown`）\n\n" +
-      "非空时**以数组为准**，等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。",
+      "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）\n\n" +
+      "等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。#1684 起没有单值。",
     type: [Number],
   })
   cooldowns: number[];
 
-  @ApiProperty({ description: "释放一次消耗的魔法值" })
-  mpCost: number;
+  @ApiProperty({
+    description:
+      "按等级的蓝耗（点法力，数组下标 = 技能等级 - 1；空数组 = 0，不消耗）\n\n" +
+      "等级超出长度取最后一档。与 `cooldowns` 同一套下标口径（#1684）。",
+    type: [Number],
+  })
+  mpCosts: number[];
 
   @ApiProperty({ description: "施法距离（0 = 不限距离）" })
   distance: number;
@@ -232,9 +239,8 @@ export class SkillDto {
     dto.effectSkill = effectOf(row.effect_skill_id);
     dto.effectTarget = effectOf(row.effect_target_id);
     dto.effectArea = effectOf(row.effect_area_id);
-    dto.cooldown = row.cooldown;
     dto.cooldowns = parseCooldownsJson(row.cooldowns);
-    dto.mpCost = row.mp_cost;
+    dto.mpCosts = parseMpCostsJson(row.mp_costs);
     dto.distance = row.distance;
     dto.levelReq = row.level_req;
     dto.description = row.description;
@@ -344,16 +350,9 @@ export class UpdateSkillDto {
   @Min(0, { message: "effectAreaId 不能小于 0" })
   effectAreaId?: number;
 
-  @ApiPropertyOptional({ description: "冷却（秒，0 = 不限制）", minimum: 0, maximum: 3600 })
-  @IsOptional()
-  @IsNumber({}, { message: "cooldown 必须是数字" })
-  @Min(0, { message: "cooldown 不能小于 0" })
-  @Max(3600, { message: "cooldown 不能大于 3600 秒" })
-  cooldown?: number;
-
   @ApiPropertyOptional({
     description:
-      "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。\n\n" +
+      "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。\n\n" +
       `最多 ${SKILL_COOLDOWN_MAX_LEVELS} 档，单档 0~${SKILL_COOLDOWN_LIMIT} 秒（0 = 该级没有冷却）。`,
     type: [Number],
   })
@@ -365,12 +364,19 @@ export class UpdateSkillDto {
   @Max(SKILL_COOLDOWN_LIMIT, { each: true, message: `cooldowns 单档不能大于 ${SKILL_COOLDOWN_LIMIT} 秒` })
   cooldowns?: number[];
 
-  @ApiPropertyOptional({ description: "释放消耗魔法值（0 = 不消耗）", minimum: 0, maximum: 1000000 })
+  @ApiPropertyOptional({
+    description:
+      "按等级的蓝耗（点法力；**整份替换**，不传则不改）。空数组 = 0（不消耗）。\n\n" +
+      `最多 ${SKILL_MP_COST_MAX_LEVELS} 档，单档 0~${SKILL_MP_COST_LIMIT} 点（0 = 该级不耗蓝）。`,
+    type: [Number],
+  })
   @IsOptional()
-  @IsInt({ message: "mpCost 必须是整数" })
-  @Min(0, { message: "mpCost 不能小于 0" })
-  @Max(1000000, { message: "mpCost 过大" })
-  mpCost?: number;
+  @IsArray({ message: "mpCosts 必须是数组" })
+  @ArrayMaxSize(SKILL_MP_COST_MAX_LEVELS, { message: `mpCosts 最多 ${SKILL_MP_COST_MAX_LEVELS} 档` })
+  @IsInt({ each: true, message: "mpCosts 的每一档都必须是整数" })
+  @Min(0, { each: true, message: "mpCosts 不能有负数" })
+  @Max(SKILL_MP_COST_LIMIT, { each: true, message: `mpCosts 单档不能大于 ${SKILL_MP_COST_LIMIT}` })
+  mpCosts?: number[];
 
   @ApiPropertyOptional({ description: "施法距离（0 = 不限距离）", minimum: 0, maximum: 100000 })
   @IsOptional()
