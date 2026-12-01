@@ -2678,7 +2678,7 @@ export class GameConfigService {
   // —— 内部 ——
 
   /**
-   * 基础攻击技能的固定值（#1743）
+   * 基础攻击技能的固定值（#1743 / #1748）
    *
    * 每个职业的「普通攻击」= 客户端左键点怪放的那一发。它不该有等级、消耗、状态、特效，
    * 也不该击退 / 暴击 / 破防 —— 这些「都是这个技能做了什么」的开关一旦打开，普通攻击就
@@ -2686,7 +2686,11 @@ export class GameConfigService {
    * 写死**，不依赖管理端有没有禁用控件：后台绕过表单直接 PATCH 也归一。
    *
    * 只归一「不该变的」；`action` / `distance` / `occupation` / `label` / `icon` /
-   * `description` / `can_auto` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   * `description` 仍可配（动作要跟武器动画走，距离是贴脸还是够得着）。
+   *
+   * `can_auto` 也归一到 1（#1748）：普攻本来就是战斗里自动出手的那一发 —— 自动战斗要
+   * 「已学习且 canAuto 的技能」才肯开（`AutoBattle`），`findAutoSkill()` 也按这一列挑默认
+   * 出手技能。允许它关掉，等于允许配出一个「能点、但永远挂不了机」的普攻。
    *
    * 伤害系数**只允许 1 档**且不能为空：截断是静默丢配置（运营以为还留着 11 档），
    * 所以多档直接 400；空表则普通攻击恒 0 伤害，同样 400。
@@ -2712,6 +2716,8 @@ export class GameConfigService {
     row.level_req = 1;
     row.cast_lock_ms = 0;
     row.require_target = 1;
+    // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能
+    row.can_auto = 1;
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);
     row.mp_costs = serializeMpCosts([0]);

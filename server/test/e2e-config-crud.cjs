@@ -21,9 +21,9 @@
  *    先删技能再删状态才成功
  * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
- * 八、**基础攻击技能**（#1743）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
- *    动作锁 / 冷却 / 蓝耗 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
- *    同职业第二条 400，升级被拒（20034 而不是 20036）
+ * 八、**基础攻击技能**（#1743 / #1748）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
+ *    动作锁 / 冷却 / 蓝耗 / 自动释放 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
+ *    同职业第二条 400，升级被拒（20034 而不是 20036）；启动期把存量行的 `can_auto` 补成 1
  *
  * 进程内起 Nest（与 `e2e-skill-cooldowns` 同款）：这一套全是 HTTP 管理端接口，不需要 WS 夹具，
  * 进程内起服省掉一个子进程与端口等待。走的是 `dist/`，前置是 `npm run build`。
@@ -145,6 +145,8 @@ async function startApp() {
     withDb((db) => {
       db.prepare("INSERT INTO skills (id, owner, label, icon) VALUES ('1301', 'role', '旧目录探针', 'skill/icon/8888')").run();
       db.prepare("INSERT INTO statuses (id, label, icon) VALUES ('2301', '旧目录探针', 'skill/icon/8888')").run();
+      // 基础攻击固定自动释放（#1748）：同样只在启动期跑 —— 标记勾上但 can_auto 还是 0 的老行
+      db.prepare("INSERT INTO skills (id, owner, label, is_basic_attack, can_auto) VALUES ('1302', 'role', '自动释放探针', 1, 0)").run();
     });
 
     app = await startApp();
@@ -153,6 +155,7 @@ async function startApp() {
     const migrated = withDb((db) => ({
       skill: db.prepare("SELECT icon FROM skills WHERE id = '1301'").get(),
       status: db.prepare("SELECT icon FROM statuses WHERE id = '2301'").get(),
+      basicAuto: db.prepare("SELECT can_auto FROM skills WHERE id = '1302'").get(),
       leftover:
         db.prepare("SELECT COUNT(1) AS total FROM skills WHERE icon LIKE 'skill/icon/%'").get()?.total ??
         -1,
@@ -160,11 +163,16 @@ async function startApp() {
     check(migrated.skill?.icon === "skill/8888", "skills.icon 的 skill/icon/ 前缀被收平", String(migrated.skill?.icon));
     check(migrated.status?.icon === "skill/8888", "statuses.icon 同样收平", String(migrated.status?.icon));
     check(Number(migrated.leftover) === 0, "迁移后没有残留 skill/icon/ 行", String(migrated.leftover));
+    check(
+      migrated.basicAuto?.can_auto === 1,
+      "基础攻击技能启动期补齐 can_auto = 1（#1748：老行标记勾了、自动释放还是 0）",
+      String(migrated.basicAuto?.can_auto),
+    );
 
     const cleaned = withDb((db) => {
-      db.prepare("DELETE FROM skills WHERE id = '1301'").run();
+      db.prepare("DELETE FROM skills WHERE id IN ('1301', '1302')").run();
       db.prepare("DELETE FROM statuses WHERE id = '2301'").run();
-      return db.prepare("SELECT COUNT(1) AS total FROM skills WHERE id = '1301'").get()?.total ?? -1;
+      return db.prepare("SELECT COUNT(1) AS total FROM skills WHERE id IN ('1301', '1302')").get()?.total ?? -1;
     });
     check(Number(cleaned) === 0, "探针行清掉（不影响后面的列表计数）", String(cleaned));
 
@@ -266,6 +274,8 @@ async function startApp() {
         behavior: "status",
         levelReq: 9,
         castLockMs: 800,
+        // 自动释放也故意传 false（#1748）：普攻就是自动战斗的默认出手技能，服务端必须归一
+        canAuto: false,
         statusId: "9999",
         cooldowns: [5, 4],
         mpCosts: [9, 8],
@@ -290,6 +300,11 @@ async function startApp() {
       `${basic.category}/${basic.targetType}/${basic.behavior}`,
     );
     check(basic.levelReq === 1 && basic.castLockMs === 0, "等级需求 = 1、动作锁 = 0（跟动画）", `${basic.levelReq}/${basic.castLockMs}`);
+    check(
+      basic.canAuto === true,
+      "自动释放被强制为开（#1748：传 false 也不认，普攻是自动战斗的默认出手技能）",
+      JSON.stringify(basic.canAuto),
+    );
     check(basic.statusId === "", "挂载状态被清空（永远不挂状态）", JSON.stringify(basic.statusId));
     check(
       JSON.stringify(basic.cooldowns) === "[1]" && JSON.stringify(basic.mpCosts) === "[0]",
@@ -317,7 +332,7 @@ async function startApp() {
     const basicPatched = await api("PATCH", "admin/skills/1016", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
-      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4] },
+      body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4], canAuto: false },
     });
     check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
     check(
@@ -329,6 +344,11 @@ async function startApp() {
       basicPatched.data && JSON.stringify(basicPatched.data.cooldowns) === "[1]" && basicPatched.data.mpCosts.join(",") === "0",
       "冷却 / 蓝耗仍是 [1] / [0]（传 3 档也不认）",
       JSON.stringify(basicPatched.data && [basicPatched.data.cooldowns, basicPatched.data.mpCosts]),
+    );
+    check(
+      basicPatched.data && basicPatched.data.canAuto === true,
+      "PATCH canAuto: false 后仍是 true（#1748：自动释放不是可选项）",
+      JSON.stringify(basicPatched.data && basicPatched.data.canAuto),
     );
 
     // 唯一会被「拒」的是系数档数：静默截断等于丢配置（运营以为还留着 11 档）
@@ -406,6 +426,13 @@ async function startApp() {
     // 取消标记后就能正常升级 / 又能被别的技能占用同职业（标记是开关，不是单向门）
     const basicUnmarked = await api("PATCH", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: false } });
     check(basicUnmarked.code === 0 && basicUnmarked.data && basicUnmarked.data.isBasicAttack === false, "取消标记成功", `${basicUnmarked.status}/${basicUnmarked.message}`);
+    // 归一跟着标记走，不是无条件写死：取消标记后 canAuto 又能关
+    const basicAutoOff = await api("PATCH", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE, body: { canAuto: false } });
+    check(
+      basicAutoOff.code === 0 && basicAutoOff.data && basicAutoOff.data.canAuto === false,
+      "取消基础攻击标记后 canAuto 可以关（归一只对基础攻击生效）",
+      JSON.stringify(basicAutoOff.data && basicAutoOff.data.canAuto),
+    );
 
     await api("DELETE", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE });
     await api("DELETE", "admin/skills/1017", { token: adminToken, zoneId: ADMIN_ZONE });

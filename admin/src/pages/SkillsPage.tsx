@@ -214,6 +214,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     levelReq: "1",
     castLockMs: "0",
     requireTarget: true,
+    // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
+    canAuto: true,
     statusId: "",
     // 动作伴随特效（#1742）：基础攻击不配，0 = 只播动作
     effectId: "0",
@@ -740,8 +742,14 @@ function SkillEditDialog({
             {locked ? <span className="text-ink-5">（基础攻击固定要求目标）</span> : null}
           </label>
           <label className="flex items-center gap-2 text-xs text-ink-3">
-            <input type="checkbox" checked={form.canAuto} onChange={(event) => set("canAuto", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={locked ? true : form.canAuto}
+              disabled={locked}
+              onChange={(event) => set("canAuto", event.target.checked)}
+            />
             可被自动战斗释放
+            {locked ? <span className="text-ink-5">（基础攻击固定自动释放）</span> : null}
           </label>
         </div>
       </div>
@@ -1166,6 +1174,9 @@ function SkillCreateDialog({
       levelReq: form.isBasicAttack ? 1 : undefined,
       statusId: form.isBasicAttack ? "" : form.statusId,
       requireTarget: form.isBasicAttack ? true : !stateful,
+      // 自动释放（#1748）：基础攻击固定开 —— 它是自动战斗的默认出手技能。
+      // 普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
+      canAuto: form.isBasicAttack ? true : undefined,
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
       effectId: form.isBasicAttack ? 0 : Number(form.effectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
