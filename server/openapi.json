@@ -27647,6 +27647,10 @@
             "type": "string",
             "description": "图集路径（resources 相对路径，不含扩展名；管理端只从 effect/skill/ 选）"
           },
+          "action": {
+            "type": "string",
+            "description": "动作分组（#1726）：图集里一套动作的分组名（帧路径中间那段，如 casting / loop）。空串 = 整包播（把图集里所有帧当一条序列）"
+          },
           "category": {
             "type": "string",
             "description": "类别：attack（攻击） / skill（技能） / target（目标） / area（区域）",
@@ -27706,6 +27710,7 @@
           "id",
           "name",
           "resource",
+          "action",
           "category",
           "playMode",
           "duration",
@@ -28744,6 +28749,11 @@
             "description": "图集路径（必须落在 effect/ 下，管理端只列 effect/skill/）",
             "maxLength": 200
           },
+          "action": {
+            "type": "string",
+            "description": "动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）",
+            "maxLength": 40
+          },
           "category": {
             "type": "string",
             "description": "类别",
@@ -28809,6 +28819,11 @@
             "type": "string",
             "description": "图集路径（≤200 字；必须落在 effect/ 下，管理端只列 effect/skill/）",
             "maxLength": 200
+          },
+          "action": {
+            "type": "string",
+            "description": "动作分组（#1726；≤40 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）",
+            "maxLength": 40
           },
           "category": {
             "type": "string",

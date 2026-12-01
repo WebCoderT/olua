@@ -91,6 +91,14 @@ export const SKILL_EFFECT_RESOURCE_PREFIX = "effect/skill/";
 /** 持续时长上限（秒；0 = 跟施法动作）—— 单条特效最多一小时，更久的驻场形态请用状态表那一层 */
 export const SKILL_EFFECT_DURATION_MAX = 3600;
 
+/**
+ * 动作分组名上限（字；#1726）
+ *
+ * 素材打包时一个图集可以塞多套动作（`2004/casting/*` 与 `2004/loop/*`），
+ * 这里存的是**帧路径中间那一段**（`casting` / `loop`）。空串 = 整包播（存量行为）。
+ */
+export const SKILL_EFFECT_ACTION_MAX = 40;
+
 /** 一条记录的方向偏移 */
 export interface SkillEffectOffset {
   /** 水平偏移（像素，右为正） */
@@ -256,6 +264,28 @@ export function skillEffectDefaultLayer(category: SkillEffectCategory): SkillEff
 /** 类别是否合法（表单 / 接口共用） */
 export function isSkillEffectCategory(value: unknown): value is SkillEffectCategory {
   return typeof value === "string" && (SKILL_EFFECT_CATEGORY_VALUES as readonly string[]).includes(value);
+}
+
+/**
+ * 动作分组校验（#1726）：空 = 整包（合法），其余只允许字母 / 数字 / 下划线 / 连字符
+ *
+ * 不让空格与 `/` 进来：这一段会被拼进「帧名包含 `/<action>/`」的判据，
+ * 带斜杠会命中多级路径、带空格则永远匹配不上（客户端表现是「特效整包播」，
+ * 看起来像没配，实际是配错）。
+ */
+export function skillEffectActionProblem(action: string): string | null {
+  const value = action.trim();
+  if (!value) return null;
+  if (value.length > SKILL_EFFECT_ACTION_MAX) return `动作分组不能超过 ${SKILL_EFFECT_ACTION_MAX} 字`;
+  if (!/^[A-Za-z0-9_-]+$/.test(value)) {
+    return `动作分组只能包含字母、数字、下划线与连字符（拿到「${value}」）`;
+  }
+  return null;
+}
+
+/** 动作分组归一（去首尾空白；`undefined` / `null` 一律当空串 = 整包） */
+export function normalizeSkillEffectAction(action: string | null | undefined): string {
+  return String(action ?? "").trim();
 }
 
 /** 播放形态是否合法 */

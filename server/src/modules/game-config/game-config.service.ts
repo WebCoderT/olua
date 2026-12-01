@@ -44,9 +44,11 @@ import { TitleRepository, TitleListOptions } from "../../database/repositories/t
 import { moneyItemSeedOf } from "../../common/constants/money-items";
 import { roundEffectPlacement } from "../../common/constants/effect-placement";
 import {
+  normalizeSkillEffectAction,
   SKILL_EFFECT_CATEGORY_LABELS,
   SkillEffectCategory,
   serializeSkillEffectOffsets,
+  skillEffectActionProblem,
   skillEffectDefaultLayer,
   skillEffectResourceProblem,
 } from "../../common/constants/skill-effect";
@@ -2216,10 +2218,14 @@ export class GameConfigService {
   createSkillEffect(dto: CreateSkillEffectDto): SkillEffectDto {
     const problem = skillEffectResourceProblem(dto.resource);
     if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
+    const action = normalizeSkillEffectAction(dto.action);
+    const actionProblem = skillEffectActionProblem(action);
+    if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
     const category = dto.category as SkillEffectCategory;
     const id = this.skillEffectsRepo.insert({
       name: dto.name.trim() || "未命名特效",
       resource: dto.resource.trim(),
+      action,
       category,
       play_mode: dto.playMode ?? "once",
       duration: roundEffectPlacement(dto.duration ?? 0),
@@ -2242,6 +2248,13 @@ export class GameConfigService {
       next.resource = dto.resource.trim();
     }
     if (dto.name !== undefined) next.name = dto.name.trim() || existing.name;
+    if (dto.action !== undefined) {
+      // 空串是合法值（= 整包播），所以不能像 resource 那样「空就保留旧值」
+      const action = normalizeSkillEffectAction(dto.action);
+      const actionProblem = skillEffectActionProblem(action);
+      if (actionProblem) throw new BizException(BizCode.PARAM_INVALID, actionProblem);
+      next.action = action;
+    }
     if (dto.category !== undefined) next.category = dto.category;
     if (dto.playMode !== undefined) next.play_mode = dto.playMode;
     if (dto.duration !== undefined) next.duration = roundEffectPlacement(dto.duration);

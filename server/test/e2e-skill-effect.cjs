@@ -240,6 +240,11 @@ async function api(method, url, options = {}) {
       created.data && JSON.stringify(created.data.offsets),
     );
     check(created.data && created.data.scale === 1, "默认缩放 1", created.data && created.data.scale);
+    check(
+      created.data && created.data.action === "",
+      "默认动作分组为空 = 整包（#1726：存量行行为不变）",
+      created.data && JSON.stringify(created.data.action),
+    );
 
     // 再建一条攻击类，给「槽位与类别匹配」那段用（状态类已随 #1670 下线）
     const attackEffect = await api("POST", "admin/skill-effects", {
@@ -306,6 +311,51 @@ async function api(method, url, options = {}) {
       "还没被引用：refCount = 0",
       rereadRow && rereadRow.refCount,
     );
+
+    //#region 二·五、动作分组（#1726）
+    //
+    // 多动作图集（`2004/casting/*` + `2004/loop/*`）整包播会串帧，所以记录上要能指定只播哪一组。
+    // 这一段的三个守点对应三种「配错了不会报错、只会演错」的写法：空串（= 整包）、带斜杠、超长。
+
+    group("二·五、动作分组：填了就只播那一组，清成空串回到整包");
+
+    const withAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { action: "  loop  " },
+    });
+    check(
+      withAction.code === 0 && withAction.data && withAction.data.action === "loop",
+      "动作分组落库（首尾空白被去掉）",
+      JSON.stringify({ code: withAction.code, action: withAction.data && withAction.data.action }),
+    );
+
+    const clearedAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { action: "" },
+    });
+    check(
+      clearedAction.code === 0 && clearedAction.data && clearedAction.data.action === "",
+      "空串是「清回整包」，不是「不改」（否则整包永远回不去）",
+      JSON.stringify({ code: clearedAction.code, action: clearedAction.data && clearedAction.data.action }),
+    );
+
+    const slashAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { action: "2004/casting" },
+    });
+    check(slashAction.status === 400, "动作分组带斜杠 → 400（会命中多级路径）", `${slashAction.status}`);
+
+    const longAction = await api("PATCH", `admin/skill-effects/${areaId}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { action: "a".repeat(41) },
+    });
+    check(longAction.status === 400, "动作分组超过 40 字 → 400", `${longAction.status}`);
+
+    //#endregion
 
     //#endregion
 

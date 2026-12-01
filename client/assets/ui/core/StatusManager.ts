@@ -218,7 +218,7 @@ export default class StatusManager {
     this.effectNodes.set(statusId, entry);
     // 先摆到角色当前位置，加载完成前不至于出现在原点
     this.followOwner(entry);
-    AnimationHelper.loadFramesFromAtlas(record.resource).then((frames) => {
+    AnimationHelper.loadFramesForEffect(record.resource, record.action).then((frames) => {
       // 场景可能已切换/状态可能已被移除：节点失效就不再装载
       if (!isValid(node) || this.effectNodes.get(statusId)?.node !== node) {
         if (isValid(node)) node.destroy();

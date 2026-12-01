@@ -84,6 +84,7 @@ const ONCE_GAP_SECONDS = 0.6;
 
 export function SkillEffectWorkbench({
   atlas,
+  action,
   category,
   playMode,
   layer,
@@ -95,6 +96,8 @@ export function SkillEffectWorkbench({
 }: {
   /** 特效图集路径（分页自动合并） */
   atlas: string;
+  /** 动作分组（#1726）：只预览这一组帧；空 = 整包 */
+  action?: string;
   category: SkillEffectCategory;
   playMode: SkillEffectPlayMode;
   layer: SkillEffectLayer;
@@ -182,12 +185,15 @@ export function SkillEffectWorkbench({
         setFailed(true);
         return;
       }
-      setEffect(loaded);
+      // 动作分组（#1726）：与游戏内同一个判据（帧名含 `/<action>/`）；扫不到就回落整包 ——
+      // 素材换过 / 分组名写错时，预览宁可整包也不该一片空白
+      const frames = action ? loaded.frames.filter((frame) => frame.key.includes(`/${action}/`)) : loaded.frames;
+      setEffect(frames.length ? { image: loaded.image, frames } : loaded);
     });
     return () => {
       cancelled = true;
     };
-  }, [atlas]);
+  }, [atlas, action]);
 
   const draw = useCallback(
     (frameIndex: { body: number; effect: number }) => {

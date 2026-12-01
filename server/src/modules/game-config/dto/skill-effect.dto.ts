@@ -16,6 +16,7 @@ import {
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import {
+  SKILL_EFFECT_ACTION_MAX,
   SKILL_EFFECT_CATEGORY_LABELS,
   SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_COUNT,
@@ -80,6 +81,12 @@ export class SkillEffectDto {
   resource: string;
 
   @ApiProperty({
+    description:
+      "动作分组（#1726）：图集里一套动作的分组名（帧路径中间那段，如 casting / loop）。空串 = 整包播（把图集里所有帧当一条序列）",
+  })
+  action: string;
+
+  @ApiProperty({
     description: `类别：${SKILL_EFFECT_CATEGORY_VALUES.map((value) => `${value}（${SKILL_EFFECT_CATEGORY_LABELS[value]}）`).join(" / ")}`,
     enum: SKILL_EFFECT_CATEGORY_VALUES,
   })
@@ -123,6 +130,7 @@ export class SkillEffectDto {
     dto.id = row.id;
     dto.name = row.name;
     dto.resource = row.resource;
+    dto.action = row.action ?? "";
     dto.category = row.category;
     dto.playMode = row.play_mode;
     dto.duration = Number(row.duration) || 0;
@@ -174,6 +182,15 @@ export class UpdateSkillEffectDto {
   @IsString({ message: "资源必须是字符串" })
   @MaxLength(200, { message: "资源路径不能超过 200 字" })
   resource?: string;
+
+  @ApiPropertyOptional({
+    description: `动作分组（#1726；≤${SKILL_EFFECT_ACTION_MAX} 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）`,
+    maxLength: SKILL_EFFECT_ACTION_MAX,
+  })
+  @IsOptional()
+  @IsString({ message: "动作分组必须是字符串" })
+  @MaxLength(SKILL_EFFECT_ACTION_MAX, { message: `动作分组不能超过 ${SKILL_EFFECT_ACTION_MAX} 字` })
+  action?: string;
 
   @ApiPropertyOptional({ description: "类别", enum: SKILL_EFFECT_CATEGORY_VALUES })
   @IsOptional()

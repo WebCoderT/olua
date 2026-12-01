@@ -35,7 +35,10 @@ import {
   skillEffectDirectionName,
   skillEffectHostOf,
   skillEffectOffsetAt,
+  skillEffectActionProblem,
+  normalizeSkillEffectAction,
   skillEffectResourceProblem,
+  SKILL_EFFECT_ACTION_MAX,
   SKILL_EFFECT_CATEGORY_VALUES,
   SKILL_EFFECT_DIRECTION_COUNT,
   SKILL_EFFECT_DIRECTION_LABELS,
@@ -271,6 +274,50 @@ ok("超过一页时按 total 翻页取全量（第 101 条也要能选到）", (
   assert.ok(/all\.length >= result\.total/.test(source), "翻页判据是「已取条数 >= total 就停」");
   assert.ok(/for \(let page = 1; page <= MAX_PAGES; page \+= 1\)/.test(source), "翻页有上限（MAX_PAGES），不靠后端 total 保证收敛");
   assert.ok(/result\.list\.length < PAGE_SIZE/.test(source), "短页也停（total 算多了时不至于多打空请求）");
+});
+
+console.log("\n动作分组（#1726：多动作图集只播指定那一组）");
+
+ok("空串合法 = 整包（存量行零迁移）", () => {
+  assert.equal(skillEffectActionProblem(""), null);
+  assert.equal(skillEffectActionProblem("   "), null, "只有空白也按空串处理");
+  assert.equal(normalizeSkillEffectAction(undefined), "");
+  assert.equal(normalizeSkillEffectAction(null), "");
+});
+
+ok("字母 / 数字 / 下划线 / 连字符放行，首尾空白去掉", () => {
+  assert.equal(skillEffectActionProblem("casting"), null);
+  assert.equal(skillEffectActionProblem("loop"), null);
+  assert.equal(skillEffectActionProblem("idle_01"), null);
+  assert.equal(skillEffectActionProblem("attack-near"), null);
+  assert.equal(normalizeSkillEffectAction("  loop  "), "loop");
+});
+
+ok("带斜杠 / 空格 / 中文一律拒（拼进「帧名含 /<action>/」的判据会误命中或永命中）", () => {
+  assert.ok(skillEffectActionProblem("2004/casting"));
+  assert.ok(skillEffectActionProblem("idle 01"));
+  assert.ok(skillEffectActionProblem("施法"));
+  assert.ok(skillEffectActionProblem("loop.*"));
+});
+
+ok("超长拒（上限 40 字，与 DTO 的 MaxLength 同值）", () => {
+  assert.equal(skillEffectActionProblem("a".repeat(SKILL_EFFECT_ACTION_MAX)), null);
+  assert.ok(skillEffectActionProblem("a".repeat(SKILL_EFFECT_ACTION_MAX + 1)));
+});
+
+ok("客户端三个消费方都走 loadFramesForEffect（漏一处 = 那条路径还在串帧）", () => {
+  const readers = [
+    fs.readFileSync(path.join(ROOT, "client/assets/ui/core/EffectManager.ts"), "utf8"),
+    fs.readFileSync(path.join(ROOT, "client/assets/ui/core/StatusManager.ts"), "utf8"),
+    fs.readFileSync(path.join(ROOT, "client/assets/ui/core/MonsterManager.ts"), "utf8"),
+  ];
+  for (const source of readers) {
+    assert.ok(/loadFramesForEffect\(record\.resource, record\.action\)/.test(source), "消费方必须把 action 一起传下去");
+    assert.ok(!/loadFramesFromAtlas\(record\.resource\)/.test(source), "别再直接整包取帧");
+  }
+  const helper = fs.readFileSync(path.join(ROOT, "client/assets/ui/helpers/AnimationHelper.ts"), "utf8");
+  assert.ok(/static async loadFramesForEffect/.test(helper), "取帧入口在 AnimationHelper");
+  assert.ok(/frames\.length \? frames : this\.loadFramesFromAtlas\(atlasSrc\)/.test(helper), "分组取不到要回落整包（配置写坏不该变成「没特效」）");
 });
 
 console.log(`\n✓ ${passed} 项通过`);

@@ -1389,6 +1389,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         name        TEXT    NOT NULL DEFAULT '',
         resource    TEXT    NOT NULL DEFAULT '',
+        -- 动作分组（#1726）：图集里一套动作的分组名（帧路径中间那一段，如 casting / loop）。
+        -- 空串 = 整包播（#1726 之前的所有行都是这个语义，零迁移）
+        action      TEXT    NOT NULL DEFAULT '',
         category    TEXT    NOT NULL DEFAULT 'skill',
         play_mode   TEXT    NOT NULL DEFAULT 'once',
         duration    REAL    NOT NULL DEFAULT 0,
@@ -1745,6 +1748,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 出厂空表，读取时自动把被引用的 key 补进清单（老数据与 config-sync 出厂数据都不用迁移）
     this.ensureColumn("equipment_appearance", "border_items", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("equipment_appearance", "background_items", "TEXT NOT NULL DEFAULT '[]'");
+    // 技能特效的动作分组（#1726）：存量行补空串 = 继续整包播，行为与改动前逐帧一致
+    this.ensureColumn("skill_effects", "action", "TEXT NOT NULL DEFAULT ''");
     // 暴击 / 破防（#826）：存量库补列后默认 0 —— 老行等于「不暴击、不破防」，行为与改动前一致
     this.ensureColumn("skills", "crit_rate", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "crit_damage", "REAL NOT NULL DEFAULT 0");
