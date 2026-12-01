@@ -54,7 +54,11 @@
 - 代码 Graphics 现画的东西烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
 - **声音「卡住一直响」只可能是循环音**（游戏内唯一循环 = `loop` 路的移动脚步音）：`stopLoop` 只在真 `playing` 时 `stop()`、正常停止保留 clip；Cocos Web 的 `stop()` 打断未落地的 `play()` 会被引擎在**下次点击补播**，而 `destroy()` 不 pause → 留下停不掉的 `<audio loop>`（#1631）。
 - **Win 原生包**：`client-release-sync` = robocopy data + patch native JSON（Cocos 3.8.7 大 JSON 解析 bug）；`client-installer` 依赖它。根证书 `client/assets/configs/native-ca.ts` 不入库，以副作用挂 `globalThis.__OLUA_NATIVE_CA_PEM__`，`RealtimeClient` 不静态 import（新克隆能编译），打包时脚本告警；模板在 `client/tools/native-ca.example.ts`。
-- **全局字体**：资源名固定 `font/global`（#1641，角色名不是文件名）—— 换字体只覆盖 `resources/font/global.ttf`，不改代码 / meta；字体已入库（`.gitignore` 只放行 `resources/font/`）。改 `defaultFont` 只是第一步：prefab Label 全是系统字体（`_font: null`），必须在 `LayerManager` 子节点监听 + `Login`/`RoleSelector`/`Loading` 三场景 + `createLabel` 三处注入，否则是「弹窗字变了、HUD 没变」的假全局；换字体必查缺字（只扫字符串字面量，注释不算）。#1636
+- **UI 文字只有一个来源 `lib/TextLabel.prefab`**（#1676 收口，607 实例 / 5151 override，裸 `cc.Label` 只剩本体 + `DialogFrame` 的 Title/Eyebrow 豁免）：文案 / 字号 / 行高 / 颜色 / 对齐 / 尺寸 / 位置全走 override，**新写 prefab 不许再建 `cc.Label`**（`audit-text-label`）。连带三条硬规矩：
+  ① 嵌套实例里的组件**不能被宿主 `@property` 引** → `@property({type: Node}) xNode` + `get x() { return this.xNode?.getComponent(Label) ?? null }`，调用点零改动；
+  ② 删对象必须压缩数组 + 重映射 `__id__`（全仓 0 个 `null` 洞先例），别的组件对它的引用改指节点并补 `Node` 后缀，但 `_components` 里的引用不能改；
+  ③ `undefined` 与本体默认值比较会写出**空值 override**（序列化静默丢字段 → 运行时设成 undefined）→ `value === undefined` 一律判默认。
+- **全局字体**：资源名固定 `font/global`（#1641，角色名不是文件名）—— 换字体只覆盖 `resources/font/global.ttf`，不改代码 / meta；字体已入库（`.gitignore` 只放行 `resources/font/`）。prefab 侧已由 TextLabel 本体烘进 `_font`（#1676），但 `Login`/`RoleSelector`/`Loading` 三场景与运行期 `createLabel` 仍要 `defaultFont`；换字体必查缺字（只扫字符串字面量，注释不算）。#1636
 
 ## 仓库与远端
 - 本机实测（2026-12-01）：`origin` = fetch `git@github.com:WebCoderT/olua.git`、push `git@gitee.com:putiwan/olua.git`（推 origin = 推 Gitee，别想当然）；另有 `gitee` remote。
