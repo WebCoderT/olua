@@ -337,16 +337,19 @@ check(
   /canAuto: form\.isBasicAttack \? true : undefined/.test(createSubmitBody),
   "新建表单：基础攻击提交 canAuto = true（此前根本没提交这个字段，落库变 0）",
 );
-// 基础攻击只属于角色技能（#1748）：怪物行勾了，客户端按 owner 过滤 → 管理端有徽章、游戏里没有
-const basicOwnerGuards = skillsPage.match(/disabled=\{form\.owner !== "role"\}/g) || [];
-check(basicOwnerGuards.length >= 2, "编辑 / 新建两处都把「基础攻击」复选框按归属禁用", String(basicOwnerGuards.length));
+// 归属按配置原样（#1753）：基础攻击不按 owner 设限 —— 归属是谁就是谁。
+// 客户端 `rebuildBasicAttacks` 收不收怪物行是**数据怎么配**的问题，不是管理端该拦的。
 check(
-  /if \(form\.owner !== "role"\) return;/.test(skillsPage),
-  "勾选处理本身也有归属守卫（禁用只管住鼠标，键盘 / 脚本还能触发 change）",
+  !/disabled=\{form\.owner !== "role"\}/.test(skillsPage),
+  "「基础攻击」复选框不按归属禁用（#1753 已撤掉归属限制）",
 );
 check(
-  /if \(owner !== "role"\) next\.isBasicAttack = false;/.test(skillsPage),
-  "新建时把归属切到怪物会清掉标记（否则提交必被服务端 400）",
+  !/if \(form\.owner !== "role"\) return;/.test(skillsPage),
+  "勾选处理里没有归属守卫",
+);
+check(
+  !/if \(owner !== "role"\) next\.isBasicAttack = false;/.test(skillsPage),
+  "切换归属不清掉基础攻击标记（归属改了标记跟着走）",
 );
 check(
   /isBasicAttack: form\.isBasicAttack,/.test(submitBody),
@@ -358,6 +361,18 @@ check(
   !skillsPage.includes("castLockMs"),
   "技能表单里彻底没有 castLockMs（动作锁一律跟随动画，不再手填）",
 );
+
+// 技能表格要能「完整区分」（#1753）：归属放开后，列表就是唯一的分辨手段 ——
+// 归属 / 等级 / 特效 / 自动释放四列都得在，否则「谁在放、几级学、带不带特效、能不能挂机」
+// 不一样的技能在列表里长得一模一样
+for (const [token, label] of [
+  ['<th className={thClass}>归属</th>', "归属"],
+  ['<th className={thClass}>等级</th>', "等级需求"],
+  ['<th className={thClass}>特效</th>', "动作伴随特效"],
+  ['<th className={thClass}>自动</th>', "自动释放"],
+] as const) {
+  check(skillsPage.includes(token), `技能表格有「${label}」列`);
+}
 
 //#endregion
 
