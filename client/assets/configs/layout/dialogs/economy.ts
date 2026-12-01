@@ -14,7 +14,9 @@ export const bagDialogLayout = {
    * 弹窗尺寸 600×540
    *
    * 稿（05-bag）标的是 600×500，但把稿里的四段内容竖排真实累加是 ~518：
-   * 头部 45（sp7 + 标题 23 + 金线 6+1）+ 计数行 14 + 10 + 网格 368 + 按钮区 16+36 + 页脚 29。
+   * 头部 45（sp7 + 标题 23 + 金线 6+1）+ 计数行 14 + 10 + 网格 368 + 按钮区 16+36 = 489。
+   * 当时还多算了一段 29 的页脚才凑到 518；**页脚块 #1673 已整体删除**，多出来的 29 就留成按钮区
+   * 下沿的空白，尺寸仍按稿取 540（与 06/11/12/15 同档，不为了几像素改弹窗高度）。
    * 稿的面板没有固定高度（`.wrap` 给了 500 但内容溢出可见），客户端弹窗有硬边界，
    * 所以取内容实际高度 540 —— 与 06/11/12/15 同档，**格子仍是 11×7=77、尺寸仍 50×50**。
    */
@@ -33,11 +35,6 @@ export const bagDialogLayout = {
     fontSize: T.fontSize.f11,
     color: T.text[4],
   },
-  /**
-   * 页脚（稿 05-bag 的 `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
-   * 几何由外壳 `DialogFrame` 按面板尺寸算（540 高 → 线 -246、字 -262）
-   */
-  footTextWidth: 250,
   /**
    * 底部四个操作按钮（#1278：三键改四键 —— 「一键回收」移入自动回收弹窗，
    * 原位改「自动回收」开关弹窗，新增「自动使用」开关弹窗；子件坐标以弹窗中心为原点）
@@ -73,7 +70,7 @@ export const bagDialogLayout = {
 /**
  * 仓库弹窗布局（#1410）
  *
- * 骨架照抄背包弹窗（「布局和背包一样」）：同宽同高 600×540、同款计数行与页脚；
+ * 骨架照抄背包弹窗（「布局和背包一样」）：同宽同高 600×540、同款计数行；
  * 底部只有一颗「一键整理」（居中），没有自动回收 / 自动使用 / 丢弃。
  * 打开方式是点城镇的仓库管理员 NPC（npcClicks 按 id 绑定），没有快捷键。
  */
@@ -84,7 +81,6 @@ export const warehouseDialogLayout = {
   size: new Size(600, 540),
   /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
   countLine: bagDialogLayout.countLine,
-  footTextWidth: 250,
   buttonSize: bagDialogLayout.buttonSize,
   /** 底部唯一按钮：一键整理（居中摆放，y 与背包按钮条同高） */
   tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -215) },
@@ -185,7 +181,6 @@ export const autoUseDialogLayout = {
  *
  * 结构在 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody` 的 @property 承载引用），
  * 这里登记**固定节点名**；格子网格是数据驱动的（7 行 × 11 列来自 bagGridLayout），不在契约里。
- * 页脚由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：壳里的 `bag_foot` 实体已删）。
  */
 export const bagDialogPrefab = {
   name: "BagDialog",
@@ -248,9 +243,6 @@ export const autoUseDialogPrefab = {
 
 /**
  * 仓库弹窗**本体** prefab 的节点契约
- *
- * 页脚由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：壳里的 `warehouse_foot` 实体已删），
- * 不走 `openFrame` 的 foot（本窗的页脚一直由代码手工建）。
  */
 export const warehouseDialogPrefab = {
   name: "WarehouseDialog",
@@ -274,7 +266,7 @@ export const warehouseDialogPrefab = {
  * 商城弹窗布局（组件见 ui/components/dialogs/MallDialog；08-mall 稿）
  *
  * 面板走标准弹窗框（createDialog：眉题 MALL · M / 标题「商城」/ 矢量 ×），850×540。
- * 纵向节奏（自顶向下）：余额胶囊 → 分类页签 → 3 列商品卡（两页行）→ 分页页脚 → 面板页脚。
+ * 纵向节奏（自顶向下）：余额胶囊 → 分类页签 → 3 列商品卡（两页行）→ 分页翻页控件。
  */
 
 export const mallDialogLayout = {
@@ -333,9 +325,9 @@ export const mallDialogLayout = {
     lockedOpacity: 160,
   },
   /**
-   * 分页：每页行数（每页件数 = columns × rowsPerPage）+ 页脚翻页控件（稿 .pager：ghost 键 + 页码胶囊）
+   * 分页：每页行数（每页件数 = columns × rowsPerPage）+ 翻页条（稿 .pager：ghost 键 + 页码胶囊）
    *
-   * 页脚是卡片区的子节点（坐标以卡片区中心为原点，卡片区挪位页脚跟着走）：
+   * 翻页条是卡片区的子节点（坐标以卡片区中心为原点，卡片区挪位翻页条跟着走）：
    * 五件一排居中 —— 首页 / 上一页 / 页码 / 下一页 / 末页，相邻间距 8。
    */
   pagination: {
@@ -350,7 +342,6 @@ export const mallDialogLayout = {
     nextButton: { name: "mall_next_page_button", position: new Vec2(90, -138) },
     lastButton: { name: "mall_last_page_button", position: new Vec2(162, -138) },
   },
-  /** 面板页脚（稿 .panel-foot）：顶部 1px 分隔线 + 两端各一行小字 */
 };
 
 /**

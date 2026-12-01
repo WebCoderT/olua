@@ -9,7 +9,7 @@ const { ccclass, property } = _decorator;
  * 自动回收弹窗**本体**组件（#1599 批 3b）
  *
  * 本体是 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`，由 Game 场景的
- * `Game.autoRecycleDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供（本窗无页脚）——
+ * `Game.autoRecycleDialogPrefab` 静态注入。外壳仍由 `DialogFrame.prefab` 提供 ——
  * 这里承载外壳里的静态件：
  * - 顶部说明行（`auto_recycle_dialog_hint`）；
  * - 部位 × 等级段勾选清单的视口与内容容器（`auto_recycle_list` / `auto_recycle_list_content`）；

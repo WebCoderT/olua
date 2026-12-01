@@ -12,7 +12,6 @@ const { ccclass, property } = _decorator;
  * - 底部四键（整理 / 自动回收 / 自动使用 / 丢弃，各带档位）；
  * - 背包网格的挂载槽位（`bag_grid_slot`：`BagGridView` 运行时建好挂这里，**槽位自身在 (0,0)**）；
  * - 计数行两端（已用 / 总数 格 + 操作提示）；
-* - 页脚：由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669：实体页脚节点与独立页脚组件都已删除）
  *
  * 格子网格仍是**数据驱动**的（7 行 × 11 列来自 `bagGridLayout`，物品来自 `role.bag`），
  * 由 `BagGridView` 运行时生成。`editor_preview` 里画了一张 7×11 的格子示意图，运行时整块隐藏。

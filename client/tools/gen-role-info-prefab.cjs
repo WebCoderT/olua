@@ -6,7 +6,7 @@
 // - #1391：节点必有 PrefabInfo、组件必有 CompPrefabInfo，且每条 Info 恰好被一个宿主引用
 //
 // 「编辑器里能看到 UI」的做法（用户原话：要像 NpcDialog 一样看得到正常 UI，而不是一个空的）：
-// 外壳（底板 / 标题 / 眉题 / 关闭键 / 页脚）由 DialogFrame / DialogFoot 两份 prefab 提供，
+// 外壳（底板 / 标题 / 眉题 / 关闭键）由 DialogFrame.prefab 的嵌套实例提供（页脚 #1673 已整体退役），
 // 但它们的**行为接线在 start 里，start 不进编辑器执行路径**；同理本体的数据填充也不在编辑器跑。
 // 所以本 prefab 自带一块 `editor_preview`：真 VectorPlate 底板 + 真 FillRect 金线 + 真 Label 文案 +
 // 内观占位 + 自动穿戴占位，运行时 RoleInfoBody.onLoad 整块隐藏（否则会跟 DialogFrame 叠出第二层壳）。
@@ -15,7 +15,7 @@
 // 用法：node client/tools/gen-role-info-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
-const { appendPrefabInstance, footOverrides, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -483,22 +483,15 @@ class PrefabBuilder {
   const previewUt = b.uiTransform(PANEL.width, PANEL.height, preview);
   const previewChildren = [];
 
-  // 外壳（含页脚，自 #1669）= `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
+  // 外壳 = `DialogFrame.prefab` 的**嵌套实例**（#1662 全量收口）
   //
   // 改前这里照着公共 prefab 画了 8 个节点（VectorPlate 底板 + 标题 / 眉题 / 关闭键 /
   // 金线 + 页脚线 / 两端小字）：公共组件改版式时这份不会跟着变，而且文案是烘死的字符串，
-  // 与运行时 `createDialog({title, eyebrow, footTexts})` 传的各写了一遍。
-  // 现在只覆盖本窗不同的值（尺寸 / 文案 / 页脚文案与宽度），其余全部来自目标 prefab。
+  // 与运行时 `createDialog({title, eyebrow})` 传的各写了一遍。
+  // 现在只覆盖本窗不同的值（尺寸 / 文案），其余全部来自目标 prefab。页脚 #1673 已整体退役。
   const shellStub = appendPrefabInstance(b, preview, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
-    overrides: [
-      ...shellOverrides(PANEL.width, PANEL.height, "角色信息", "快捷键 · C"),
-      ...footOverrides(PANEL.width, PANEL.height, {
-        left: "右键脱下装备 · 点击「换」一键换更好",
-        right: "三个入口与主窗叠放，点谁谁置顶",
-        textWidth: 300,
-      }),
-    ],
+    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息", "快捷键 · C"),
   });
   previewChildren.push(shellStub);
 

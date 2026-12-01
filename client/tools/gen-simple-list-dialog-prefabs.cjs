@@ -6,9 +6,9 @@
  * - `SkillListDialog.prefab`（380×440：技能点行 + 技能滚动列表 + 页脚）
  * - `SkillShortcutSettingDialog.prefab`（370×140：副标题 + 五张键位卡）
  * - `AutoUseDialog.prefab`（520×480：说明行 + 三列勾选清单 + 空态）
- * - `WarehouseDialog.prefab`（600×540：计数行 + 28×11 格滚动网格 + 一键整理 + 页脚）
+ * - `WarehouseDialog.prefab`（600×540：计数行 + 28×11 格滚动网格 + 一键整理）
  *
- * 四个都是**壳内本体**（外壳 / 页脚由 `DialogFrame.prefab` / `DialogFoot.prefab` 提供），
+ * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点，第一子节点是 `editor_preview`
  * （真外壳 + 数据区示意，运行时 Body.onLoad 整块隐藏）。
  *
@@ -65,7 +65,6 @@ function buildSkillList() {
     height: H,
     title: "技能",
     eyebrow: "快捷键 · K",
-    foot: { left: "悬停看详情 · 点图标设置快捷键", right: "升级消耗技能点", textWidth: 160 },
   });
 
   // 技能行：三行**真实**的 SkillRow（与 `SkillRow.prefab` 共用 `lib/skill-row-parts.cjs` 的构造）
@@ -253,21 +252,18 @@ function buildAutoUse() {
 
 //#region WarehouseDialog（economy.ts 的 warehouseDialogLayout）
 /**
- * 仓库：计数行 + 28×11 格滚动网格 + 一键整理 + 页脚
+ * 仓库：计数行 + 28×11 格滚动网格 + 一键整理
  *
  * 网格是数据驱动的（`WarehouseGridView` 建 28 行 × 11 列），editor_preview 画满 7 行 × 11 列
- * （正好填满可视区，看得出「继续往下滚」）。页脚在本窗是**实体**（lineY=-246、textY=-262，
- * 与 dialogFootLayout(600×540, 250) 同值）—— 本窗的页脚本来就由代码手工建，不走 openFrame 的 foot。
+ * （正好填满可视区，看得出「继续往下滚」）。
  */
 function buildWarehouse() {
   const b = new PrefabBuilder("WarehouseDialog");
   const W = 600;
   const H = 540;
   const LIST = { width: 576, height: 368, x: 0, y: 6, padding: 3, rowSpacing: 3 };
-  /** 计数行（layout.countLine）与页脚（dialogFootLayout(600×540, 250)） */
+  /** 计数行（layout.countLine） */
   const COUNT = { y: 206, leftX: -160, rightX: 160, width: 250, height: 14, fontSize: 11 };
-  // 两端 x = ∓(W/2 - padDialog(20) - textWidth/2) = ∓155（与 dialogFootLayout 同式）
-  const FOOT = { lineY: -246, textY: -262, leftX: -155, rightX: 155, width: 250, height: 14 };
   /** 格子（warehouseGridLayout.cellSize / rowSpacing） */
   const CELL = { size: 50, gap: 2, columns: 11 };
 
@@ -278,8 +274,6 @@ function buildWarehouse() {
     height: H,
     title: "仓库",
     eyebrow: "仓库管理员",
-    // 页脚随外壳（#1669）：文案与单侧宽度走 override，不再有实体 warehouse_foot 节点
-    foot: { left: "28 × 11 = 308 格 · 向下滚动查看", right: "绑定与掉落溯源跟着物品走", textWidth: FOOT.width },
   });
 
   // 网格示意：7 行 × 11 列（正好填满视口），空格只有 1px 弱金线

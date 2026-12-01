@@ -144,8 +144,6 @@ export const warSoulDialogLayout = {
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
   /** 按钮下提示行文案（稿 .showline） */
   showline: { ...growthShowline, text: "勾选「外显」后，当前战魂挂在主角右上角" },
-  footTextWidth: 300,
-  footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
 };
 
 //#endregion
@@ -184,8 +182,6 @@ export const titleUpgradeDialogLayout = {
   upgradeButton: { ...growthUpgradeButton, text: "升 级", maxedText: "已满级", lockedText: "不可续升", tone: "gold" },
   /** 按钮下提示行文案 */
   showline: { ...growthShowline, text: "称号解锁后常显头顶，全服可见" },
-  footTextWidth: 300,
-  footTexts: { left: "左栏列出全部等级 · 点一档看差异", right: "升级消耗绑定元宝，由服务端结算" },
 };
 
 //#endregion
@@ -240,8 +236,6 @@ export const rankUpgradeDialogLayout = {
   upgradeButton: { ...growthUpgradeButton, text: "晋 升", maxedText: "已满衔", lockedText: "不可进阶", tone: "gold" },
   /** 按钮下提示行（文案含当前预览的军衔名，见 texts 的 hint_rank_show） */
   showline: { ...growthShowline, text: "" },
-  footTextWidth: 300,
-  footTexts: { left: "左栏列出全部阶位 · 点一档看差异", right: "晋升消耗绑定元宝，由服务端结算" },
 };
 
 //#endregion
@@ -366,11 +360,6 @@ export const titleWardrobeLayout = {
   attribute: wardrobeAttribute,
   actions: wardrobeActions,
   showline: { ...growthShowline, text: "佩戴只管外显，属性按生效档计算" },
-  footTextWidth: 300,
-  footTexts: {
-    left: "升级仍走称号升级弹窗（角色信息 → 称号），佩戴切换不影响升级链进度",
-    right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同称号",
-  },
   /** 「不佩戴」空卡（稿 .witem.none：圆徽「空」+ 隐藏说明；佩戴后名牌隐藏、属性仍按生效档） */
   noneCard: { stepText: "空", label: "不佩戴（隐藏名牌）" },
 };
@@ -398,11 +387,6 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   attribute: wardrobeAttribute,
   actions: { ...wardrobeActions, wear: { ...wardrobeActions.wear, hideText: "隐藏灵体" } },
   showline: { ...growthShowline, text: "佩戴只管头顶灵体，属性按生效档计算" },
-  footTextWidth: 300,
-  footTexts: {
-    left: "升级仍走战魂升级弹窗（角色信息 → 战魂），佩戴切换不影响筑基进度",
-    right: "佩戴（外显）与属性生效是两个独立槽位，可分别指向不同灵体",
-  },
   noneCard: { stepText: "空", label: "不佩戴（隐藏灵体）" },
 };
 

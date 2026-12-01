@@ -1,4 +1,4 @@
-import { Color, instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
+import { Color, instantiate, isValid, Label, Node, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import StorageManager from "../../core/StorageManager";
@@ -47,7 +47,6 @@ export default class AttrAllocateDialog extends BaseDialog {
   /** 打开/关闭（开关：已开则关） */
   open() {
     const cfg = attrAllocateDialogLayout;
-    // 该 layout 的 foot 是「底部说明条」不是 panel-foot 页脚，骨架只要 name/title/eyebrow/size
     this.openFrame({ name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size }, (dialog) => {
       if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
       this.rebuild();
@@ -75,9 +74,8 @@ export default class AttrAllocateDialog extends BaseDialog {
     this.view = view;
     this.overviewContent = view.overview;
     this.listContent = view.rows;
-    // 段标题与底部说明的文案唯一来源仍是 texts（prefab 里烘的是同一份，运行时再写一次防漂移）
+    // 段标题的文案唯一来源仍是 texts（prefab 里烘的是同一份，运行时再写一次防漂移）
     view.setSectionTitles(getText("label_attributes_combat"), getText("label_attributes_alloc"));
-    view.setFootTexts(getText("label_attr_foot_left"), getText("label_attr_foot_right"));
     dialog.addChild(node);
     return true;
   }
@@ -107,14 +105,6 @@ export default class AttrAllocateDialog extends BaseDialog {
     this.listContent = list;
     dialog.addChild(list);
 
-    // 底部说明条（稿 .panel-foot 两行小字）
-    dialog.addChild(this.createDivider("attr_foot_divider", cfg.foot.dividerY, contentWidth));
-    dialog.addChild(
-      this.createNoteLabel(cfg.foot.left.name, getText("label_attr_foot_left"), cfg.foot.left.x, cfg.foot.y, cfg.foot.left.width, cfg.foot.left.fontSize, cfg.foot.left.color),
-    );
-    dialog.addChild(
-      this.createNoteLabel(cfg.foot.right.name, getText("label_attr_foot_right"), cfg.foot.right.x, cfg.foot.y, cfg.foot.right.width, cfg.foot.right.fontSize, cfg.foot.right.color),
-    );
   }
 
   /**
@@ -176,11 +166,6 @@ export default class AttrAllocateDialog extends BaseDialog {
   private createSectionTitle(name: string, text: string, y: number, style: { fontSize: number; color: Color }): Node {
     const { sectionTitle } = attrAllocateDialogLayout;
     return GameUiHelper.createText(name, text, style.fontSize, new Vec2(sectionTitle.x, y), sectionTitle.size, style.color, Label.HorizontalAlign.LEFT);
-  }
-
-  /** 小字说明行（底部说明条，左对齐） */
-  private createNoteLabel(name: string, text: string, x: number, y: number, width: number, fontSize: number, color: Color): Node {
-    return UiHelper.createLabel(name, text, color, fontSize, new Vec2(x, y), new Size(width, attrAllocateDialogLayout.foot.noteHeight), Label.HorizontalAlign.LEFT);
   }
 
   /** 细分隔线（1px Graphics，AnnouncementBoard 同款画法；颜色 T.line[1]） */

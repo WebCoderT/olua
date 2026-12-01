@@ -692,33 +692,6 @@ class PrefabBuilder {
 }
 
 /**
- * 页脚几何（= `configs/layout/dialogs/frame.ts` 里 `dialogFrame.foot` 段的快照）
- *
- * 本文件是 `.cjs`，读不了 TS，只能抄常量；`tools/audit-dialog-shell.cjs` 逐项比对两边。
- * 改版面改 configs 再同步这里，然后重跑生成器。
- */
-const FOOT_GEOM = { insetBottom: 24, textInsetBottom: 8, insetX: 20, height: 14, textWidth: 300 };
-
-/**
- * `DialogFrame.relayout()` 页脚那段的等价实现
- *
- * 运行时由 `DialogFrame` 自己按尺寸算（页脚是外壳的子树了，#1669）；这里算一份是为了把
- * **摆位写进 override** —— 编辑器不跑 `onLoad`，不写就还停在 prefab 的缺省 600×500 位置。
- */
-function footLayout(width, height, textWidth = FOOT_GEOM.textWidth) {
-  const halfWidth = width / 2;
-  const halfHeight = height / 2;
-  return {
-    lineY: -halfHeight + FOOT_GEOM.insetBottom,
-    textY: -halfHeight + FOOT_GEOM.textInsetBottom,
-    leftX: -halfWidth + FOOT_GEOM.insetX + textWidth / 2,
-    rightX: halfWidth - FOOT_GEOM.insetX - textWidth / 2,
-    width: textWidth,
-    height: FOOT_GEOM.height,
-  };
-}
-
-/**
  * 外壳实例的 override 清单：**只给每窗不同的那几个值**
  *
  * 底板 / 关闭键 / 金线 / 摆位全部来自 `DialogFrame.prefab`，这里只有尺寸 + 标题 + 眉题。
@@ -736,40 +709,14 @@ function shellOverrides(width, height, title, eyebrow) {
 }
 
 /**
- * 页脚的 override 清单（**打进外壳那一枚实例**，页脚是 `DialogFrame` 的 `Foot` 子树）
- *
- * 三件事：#1669 之前页脚是独立 prefab，这份 override 打在自己身上；并进外壳以后，目标是
- * 外壳实例内部的 `Foot` / `FootRule` / `FootLeft` / `FootRight`，所以路径全部换成节点名。
- *
- * `footTextWidth` 必须单独打一条：`DialogFrame` 带 `@executeInEditMode`，编辑器里改尺寸会跑
- * `relayout()`，而它读的是组件字段 —— 只给 `_lpos` 的话一改尺寸就弹回缺省摆位。
- */
-function footOverrides(width, height, foot) {
-  const g = footLayout(width, height, foot.textWidth);
-  return [
-    { node: "Foot", path: ["_active"], value: true },
-    { comp: "Foot|cc.UITransform", path: ["_contentSize"], value: size(g.width, g.height) },
-    { comp: "FootRule|cc.UITransform", path: ["_contentSize"], value: size(g.width, 1) },
-    { node: "FootRule", path: ["_lpos"], value: vec3(0, g.lineY, 0) },
-    { comp: "FootLeft|cc.Label", path: ["_string"], value: foot.left },
-    { node: "FootLeft", path: ["_lpos"], value: vec3(g.leftX, g.textY, 0) },
-    { comp: "FootRight|cc.Label", path: ["_string"], value: foot.right },
-    { node: "FootRight", path: ["_lpos"], value: vec3(g.rightX, g.textY, 0) },
-    { comp: `DialogFrame|${scriptType("ui/components/dialogs/DialogFrame.ts.meta")}`, path: ["footTextWidth"], value: foot.textWidth },
-  ];
-}
-
-/**
  * 「壳内本体」弹窗的编辑器预览块（`editor_preview`，**必须是根的第一个子节点**）
  *
  * 壳内本体这类 prefab 只承载内容层，外壳由 `DialogFrame.prefab` 提供。可这样单独打开
  * prefab 时就是一块浮空的内容，看不出「这窗长什么样」—— 所以预览块里摆**一枚真实例**，
  * 运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
  *
- * 一律实例（#1662 全量收口，没有手画路径了）：
- * - 外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题 / 眉题
- * - 页脚（有 `opt.foot` 时）= **同一枚实例上的 override**（#1669 起页脚并入外壳，
- *   不再有第二枚 `DialogFoot` 实例）
+ * 一律实例（#1662 全量收口，没有手画路径了）：外壳 = 1 枚 `DialogFrame.prefab`，
+ * 覆盖尺寸 / 标题 / 眉题。页脚已在 #1673 整体退役（外壳里不再有 `Foot` 子树）。
  *
  * 为什么不再画一份：改 `DialogFrame` 的标题位置 / 关闭键大小，画出来的那份不会跟着变，
  * 编辑器里看到的和真机不是同一个壳；而且画出来的文案是烘死的字符串，与运行时传的参数各写一遍。
@@ -782,9 +729,7 @@ function shellPreview(b, root, opt) {
   const H = opt.height;
   const pv = b.node("editor_preview", root, {});
   b.ui(pv, W, H);
-  const overrides = shellOverrides(W, H, opt.title, opt.eyebrow);
-  if (opt.foot) overrides.push(...footOverrides(W, H, opt.foot));
-  b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFrame.prefab", overrides });
+  b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFrame.prefab", overrides: shellOverrides(W, H, opt.title, opt.eyebrow) });
   return pv;
 }
 
@@ -800,9 +745,6 @@ module.exports = {
   vec3,
   size,
   TOKENS,
-  FOOT_GEOM,
-  footLayout,
-  footOverrides,
   shellOverrides,
   shellPreview,
 };

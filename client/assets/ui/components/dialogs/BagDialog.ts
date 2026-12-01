@@ -34,7 +34,7 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * 实例由使用方（BottomBar）创建持有，不导出全局单例
  *
  * #1599 批 3b 起内容层优先来自 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody`）：
- * 底部四键 / 网格槽位 / 计数行 / 页脚在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时
+ * 底部四键 / 网格槽位 / 计数行在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时
  * 退回手拼（与批 2 / 批 3a 同一套三级降级）。
  */
 export default class BagDialog extends BaseDialog {
@@ -61,11 +61,7 @@ export default class BagDialog extends BaseDialog {
 
   /** 打开/关闭弹窗 */
   open() {
-    // 页脚随外壳一起建（#1669）：文案在 configs/texts，宽度在 layout.footTextWidth
-    const opened = this.openFrame(
-      { ...bagDialogLayout, footTexts: { left: getText("bag_foot_left"), right: getText("bag_foot_right") } },
-      (dialog) => this.build(dialog),
-    );
+    const opened = this.openFrame(bagDialogLayout, (dialog) => this.build(dialog));
     // 引导（#402）：「看看背包」那一步就是「打开过背包」—— 事件在**真打开**之后发，
     // 切换关闭不该算一次（玩家关窗不该被当成学会了）
     if (opened) GuideStore.notify(GUIDE_EVENT.OPEN_BAG);
@@ -124,7 +120,7 @@ export default class BagDialog extends BaseDialog {
   }
 
   /**
-   * 代码手拼路径（prefab 未注入时的兜底）：底部四键 + 计数行 + 页脚
+   * 代码手拼路径（prefab 未注入时的兜底）：底部四键 + 计数行
    *
    * 底部四键按 05 稿的色调分档：整理 = ghost（次要）、两个自动 = 金键（次要主动作）、丢弃 = 危险（暗朱）。
    *
@@ -173,8 +169,8 @@ export default class BagDialog extends BaseDialog {
     discardButton.on(Node.EventType.TOUCH_END, () => this.toggleDiscardMode(), this);
     dialog.addChild(discardButton);
     this.discardButton = discardButton;
-    // 计数行 + 页脚（稿 05-bag 的 .count-line 与 .panel-foot）
-    this.buildCountAndFoot(dialog);
+    // 计数行（稿 05-bag 的 .count-line）
+    this.buildCountLine(dialog);
     return dialog;
   }
 
@@ -215,16 +211,15 @@ export default class BagDialog extends BaseDialog {
     this.refreshCount();
   }
 
-  //#region 计数行 / 页脚
+  //#region 计数行
 
   /**
-   * 计数行与页脚（稿 05-bag 的 `.count-line` 与 `.panel-foot`）
+   * 计数行（稿 05-bag 的 `.count-line`）
    *
-   * 计数行：左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示；
-   * 页脚由外壳 `DialogFrame` 的 `Foot` 子树提供（#1669），这里只摆放计数行。
-   * 几何全在 configs/layout/dialogs.bagDialogLayout（countLine / footTextWidth）。
+   * 左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示。
+   * 几何全在 configs/layout/dialogs.bagDialogLayout（countLine）。
    */
-  private buildCountAndFoot(dialog: Node) {
+  private buildCountLine(dialog: Node) {
     const line = bagDialogLayout.countLine;
     const countNode = UiHelper.createLabel(
       "bag_count_label",

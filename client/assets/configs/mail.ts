@@ -66,12 +66,6 @@ export const mailChannels: Array<{ key: MailChannelKey; label: string }> = [
   { key: "combat", label: "战斗" },
 ];
 
-/** 邮件页脚与小结里的静态文案（布局之外的散句放这里，组件不写死中文字面量） */
-export const mailFootTexts = {
-  left: "点行即标已读 · 未领附件就删除会二次提醒",
-  right: "一键领取只作用于当前频道",
-};
-
 /**
  * 邮件来源标签（服务端 `MailView.kind` → 行右侧第一行的中文）
  *

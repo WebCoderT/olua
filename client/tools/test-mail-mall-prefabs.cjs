@@ -177,13 +177,8 @@ try {
 
   //#region A. prefab 结构
 
-  /**
-   * 三规则 + 外壳 + 契约节点
-   *
-   * @param expectFoot 本窗是否带页脚 —— 邮件与商城**都有**（`layout.foot` 在），
-   *                   与 4c 的社交 / 帮会（无页脚）正好相反，所以这里是必查项而不是反查项
-   */
-  const checkStructure = (contract, expectFoot) => {
+  /** 三规则 + 外壳 + 契约节点（页脚自 #1673 起整体退役，两窗一律不许有） */
+  const checkStructure = (contract) => {
     console.log(`\n— A. ${contract.name} 结构 —`);
     const p = loadPrefab(contract.name);
     const { objs, nodes, byName, childrenOf } = p;
@@ -229,10 +224,12 @@ try {
 
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳（含页脚，自 #1669）= DialogFrame.prefab 的嵌套实例（#1662）
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name, foot: expectFoot });
-    check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役
+    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
+    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
     check("prefab 里没有已删除的 DialogFoot 组件（#1669）", !JSON.stringify(objs).includes("68e5fUsxkFP4ZZJMD6CoUCh"));
+    check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
+    check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")));
     check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
 
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
@@ -276,7 +273,7 @@ try {
 
   // A1. MailDialog
   const mailContract = contractOf(mailConfig, "mailDialogPrefab");
-  const mailPrefab = checkStructure(mailContract, true);
+  const mailPrefab = checkStructure(mailContract);
   check("契约 name = prefab 文件名", mailContract.name === "MailDialog");
   check(
     "根尺寸 = layout.size（600×450）",
@@ -362,7 +359,7 @@ try {
 
   // A2. MallDialog
   const mallContract = contractOf(economyConfig, "mallDialogPrefab");
-  const mallPrefab = checkStructure(mallContract, true);
+  const mallPrefab = checkStructure(mallContract);
   check("契约 name = prefab 文件名", mallContract.name === "MallDialog");
   check(
     "根尺寸 = layout.size（850×540）",
@@ -511,10 +508,11 @@ try {
   check("反证：不存在的脚本 uuid 判不出", !mailObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in mailContract.nodes) && !("nonexistent" in mallContract.nodes));
 
-  // 页脚归属：本批两窗**有** foot（与 4c 的社交 / 帮会相反）—— 先钉住 configs 侧的前提
+  // 页脚自 #1673 起整体退役：configs 侧也不该再有 footTextWidth / footTexts（反证守住回潮）
   check(
-    "反证：页脚宽度两种形态都覆盖（mail 显式 250 / mall 用外壳缺省 300）",
-    /footTextWidth: 250/.test(mailLayout) && !/footTextWidth/.test(mallLayout),
+    "反证：两窗 layout 都已无页脚字段（#1673）",
+    !/footTextWidth|footTexts/.test(mailLayout) && !/footTextWidth|footTexts/.test(mallLayout),
+    "configs 里还能搜到页脚键 = 页脚没退役干净",
   );
 
   // 页签从左到右单调递增

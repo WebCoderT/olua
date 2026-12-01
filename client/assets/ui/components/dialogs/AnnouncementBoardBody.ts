@@ -9,7 +9,7 @@ const { ccclass, property } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/AnnouncementBoardDialog.prefab`，由 Game 场景的
  * `Game.announcementBoardDialogPrefab` 静态注入。外壳仍由 `GameUiHelper.createDialog`
- * 实例化的 `DialogFrame.prefab` 提供（公告板**没有页脚**）—— 这里承载外壳里的静态件：
+ * 实例化的 `DialogFrame.prefab` 提供 —— 这里承载外壳里的静态件：
  * - 左栏公告列表视口与内容容器（`announcement_list` / `announcement_list_content`）；
  * - 右栏详情：标题 / 级别·时间窗（`announcement_detail_title` / `_meta`）；
  * - 正文滚动区（`announcement_body_scroll` / `announcement_body_scroll_content`）。

@@ -240,7 +240,7 @@ export class Game extends Component {
 
   /**
    * 小地图弹窗**本体** prefab（#1490）：预览图 + 路线/点位/标记三层 + 提示行在 prefab，
-   * 预览图按图片比例自适应（fitContain）；外壳（含页脚）仍复用 DialogFrame.prefab。
+   * 预览图按图片比例自适应（fitContain）；外壳仍复用 DialogFrame.prefab（页脚 #1673 已整体退役）。
    * start 时注入给 MapPreviewBody。
    */
   @property({ type: Prefab })
@@ -248,8 +248,8 @@ export class Game extends Component {
 
   /**
    * 角色信息弹窗**本体** prefab（#1517）：13 个装备槽 / 8 行基础属性 / 属性·社交·时装三个入口
-   * 在 prefab，外加一块只在编辑器可见的 `editor_preview` 预览块（真底板 + 标题 + 页脚，
-   * 运行时 RoleInfoBody.onLoad 整块隐藏 —— 外壳（含页脚）仍由 DialogFrame 提供）。
+   * 在 prefab，外加一块只在编辑器可见的 `editor_preview` 预览块（真底板 + 标题，
+   * 运行时 RoleInfoBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame 提供）。
    * start 时注入给 RoleInfoBody；未注入时 RoleInfoDialog 退回代码手拼（不会打不开）。
    */
   @property({ type: Prefab })
@@ -258,7 +258,7 @@ export class Game extends Component {
   /**
    * 世界地图弹窗**本体** prefab（#1572）：地图区 / 右栏 / 城卡与聚合卡模板 / 「你在」条
    * 在 prefab，外加一块只在编辑器可见的 `editor_preview`（真底板 + 标题 + 示意地图与右栏，
-   * 运行时 WorldMapBody.onLoad 整块隐藏 —— 外壳（含页脚）仍由 DialogFrame 提供）。
+   * 运行时 WorldMapBody.onLoad 整块隐藏 —— 外壳仍由 DialogFrame 提供）。
    * start 时注入给 WorldMapBody；未注入时 WorldMapDialog 退回代码手拼（不会打不开）。
    */
   @property({ type: Prefab })
@@ -343,20 +343,20 @@ export class Game extends Component {
 
   /**
    * 仓库弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，滚动网格区 / 一键整理 /
-   * 计数行 / 页脚在 prefab（格子网格仍按 role.warehouse 运行时生成）。start 时注入给 WarehouseBody。
+   * 计数行在 prefab（格子网格仍按 role.warehouse 运行时生成）。start 时注入给 WarehouseBody。
    */
   @property({ type: Prefab })
   warehouseDialogPrefab: Prefab | null = null;
 
   /**
    * 背包弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，底部四键 / 网格槽位 / 计数行 /
-   * 页脚在 prefab（7×11 格子网格仍按 role.bag 运行时生成）。start 时注入给 BagBody。
+   * 计数行在 prefab（7×11 格子网格仍按 role.bag 运行时生成）。start 时注入给 BagBody。
    */
   @property({ type: Prefab })
   bagDialogPrefab: Prefab | null = null;
 
   /**
-   * 时装弹窗**本体** prefab（#1599 批 3b）：外壳（含页脚）走 DialogFrame，当前穿戴行与
+   * 时装弹窗**本体** prefab（#1599 批 3b）：外壳走 DialogFrame，当前穿戴行与
    * 卡片滚动区在 prefab（20 套卡片仍按 configs + 拥有状态运行时生成）。start 时注入给 FashionBody。
    */
   @property({ type: Prefab })
@@ -371,7 +371,7 @@ export class Game extends Component {
 
   /**
    * 战魂弹窗**本体** prefab（#1603 批 3c）：外壳走 DialogFrame，中栏容器 / 左列表滚动区 /
-   * 三个槽位 / 消耗余额 / 提示行 / 升级按钮 / 页脚在 prefab（卡片、动画、属性行仍运行时生成）。
+   * 三个槽位 / 消耗余额 / 提示行 / 升级按钮在 prefab（卡片、动画、属性行仍运行时生成）。
    * start 时注入给 WarSoulBody。
    */
   @property({ type: Prefab })
@@ -393,7 +393,7 @@ export class Game extends Component {
 
   /**
    * 称号总览弹窗**本体** prefab（#1607 批 3d）：页签 / 中栏容器 / 左列表 / 三个槽位 /
-   * 双槽位按钮 / 提示行 / 页脚在 prefab（档位卡片、动画、属性行仍运行时生成）。
+   * 双槽位按钮 / 提示行在 prefab（档位卡片、动画、属性行仍运行时生成）。
    * 与元神总览共用 `GrowthWardrobeBody`（静态 prefab 按 kind 存表），start 时注入。
    */
   @property({ type: Prefab })
@@ -428,7 +428,7 @@ export class Game extends Component {
   questDialogPrefab: Prefab | null = null;
 
   /**
-   * 任务详情弹窗**本体** prefab（#1613 批 4a）：任务卡滚动列表（本窗无页脚）。
+   * 任务详情弹窗**本体** prefab（#1613 批 4a）：任务卡滚动列表。
    * 卡高按描述行数现算，卡本身仍运行时生成。start 时注入给 QuestDetailBody。
    */
   @property({ type: Prefab })
@@ -581,7 +581,7 @@ export class Game extends Component {
   async start() {
     // 通用 NPC 对话框 prefab 静态注入（#1348）：编辑器里把 ui/prefabs/NpcDialog 拖到本组件字段
     NpcDialog.setPrefab(this.npcDialogPrefab);
-    // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它（页脚自 #1669 起在外壳里）
+    // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它
     DialogFrame.setPrefab(this.dialogFramePrefab);
     // 小地图弹窗本体（#1490）：预览图按图比例自适应 + 三层绘制层都在这份 prefab 里
     MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);

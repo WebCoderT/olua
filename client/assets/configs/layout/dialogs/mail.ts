@@ -11,9 +11,9 @@ import { T } from "../tokens";
 /**
  * 邮件弹窗布局（09-mail 稿，面板 600×450）
  *
- * 五段竖排：小结行（左「未读 N · 待领 N」+ 右两颗按钮）→ 频道页签 → 列表 → 页脚。
+ * 四段竖排：小结行（左「未读 N · 待领 N」+ 右两颗按钮）→ 频道页签 → 列表 → 空态提示。
  * 几何按面板 450 高算：头部下沿 180 → 小结中心 169 → 页签中心 135 → 列表顶 112（268 高，底 -156）
- * → 页脚线 201。
+ * → 面板底 201。
  */
 export const mailDialogLayout = {
   name: "mail_dialog",
@@ -129,8 +129,6 @@ export const mailDialogLayout = {
     removeDisabledTextColor: T.text[4],
     removeFontSize: T.fontSize.f10,
   },
-  /** 页脚（稿 `.panel-foot`）：左操作提示 / 右一键领取范围说明 */
-  footTextWidth: 250,
 };
 
 /**

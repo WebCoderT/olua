@@ -1,5 +1,5 @@
 /**
- * 弹窗骨架与按钮零件：弹窗框/玻璃板/眉题/页脚/按钮五档/悬停详情行/物品详情弹窗
+ * 弹窗骨架与按钮零件：弹窗框/玻璃板/眉题/按钮五档/悬停详情行/物品详情弹窗
  *
  * 由 GameUiHelper.ts 按域拆出（epic #1115 批次 1，机械搬移零行为变化）：
  * 原类 static 方法改为模块函数；调用方仍经 GameUiHelper 默认导出使用，本文件不直接消费。
@@ -187,16 +187,8 @@ export function createEyebrow(name: string, panelSize: Size, eyebrow: string) {
    * 签名不变，调用点零改动；prefab 未注入 = 场景配置错误，直接抛错暴露（不留代码兜底路径）。
    *
    * @param eyebrow 左上角英文眉题（`BAG · B` 这类，含键盘快捷键）；不传则不画（整块隐藏）
-   * @param footTexts 页脚两句提示；不传则整块不出现（#1669 页脚已并入外壳，不再是独立零件）
    */
-export function createDialog(
-    name: string,
-    title: string,
-    position: Vec2 = new Vec2(),
-    size: Size = dialogFrame.size,
-    eyebrow = "",
-    footTexts?: { left: string; right: string; textWidth?: number },
-  ) {
+export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = dialogFrame.size, eyebrow = "") {
     const prefab = DialogFrame.getPrefab();
     if (!prefab) {
       throw new Error("DialogFrame.prefab 未注入：请确认 Game 场景 Game 组件的 dialogFramePrefab 字段已绑定（#1386）");
@@ -208,7 +200,6 @@ export function createDialog(
     frame.setTitle(title);
     frame.setEyebrow(eyebrow);
     frame.setSize(size);
-    if (footTexts) frame.setFootTexts(footTexts.left, footTexts.right, footTexts.textWidth);
     return dialog;
   }
 
