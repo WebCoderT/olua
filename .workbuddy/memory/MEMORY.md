@@ -82,6 +82,7 @@
 - 动画预览唯一入口 `FrameAnimation`（#1664）；跨页共用的下拉清单抽 `components/<域>-library.ts`（模块缓存 + `invalidate`）。
 - **技能特效记录没有「类别」**（#1736）：归属只由技能行 `effect_<slot>_id` 四列表达，任意记录能进任意槽位（服务端只校验存在）；四个槽位键仍叫 attack/skill/target/area（`SKILL_EFFECT_SLOT_*`），别把「槽位」和「记录归属」混成一件事。工作台参考物是纯预览选项（不落库），新建默认层级 `over`；下线这类字段的守点用「DTO 行首声明 / 建表段 / SQL 切片」四处扫，别用字符串包含（注释会假红）。
 - **按记录字段过滤的预览要一路传到底**（#1731）：技能特效 `action` 必须卡片 / 灯箱 / 工作台三处同传，判据唯一一份 `effectAction.framesOfAction`（自包含、扫不到回落整包）；`FrameAnimation` 的帧缓存键必须带上该键，否则两条记录共用一份帧。
+- **工作台参考物 = 技能表 `action` 的同名角色动作段**（#1740）：客户端施法播 `attack_far`（`ATTACK_FAR`），`attack_skill_1` 只是「攻击1」（重击近战，画面≈普攻）；四段可选 `stand`/`attack_near`/`attack_skill_1`/`attack_far`，表在 `admin/src/components/roleReferences.ts`，`cycle = 1 / defaultRoleSpeedRate[动作]`（别手填「看着舒服」的帧率）。守点 `tools/test-role-reference.ts`。
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 按 `make client-test`、表数按 `config-tables.cjs`）；守点 `audit-docs-toc` + `audit-count-claims`。
