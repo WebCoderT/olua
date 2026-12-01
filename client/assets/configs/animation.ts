@@ -1,4 +1,4 @@
-import { ACTION, ActionNeedWeapon, AnimationLength, AnimationSpritesName, DIRECTION } from "../types/animation";
+import { ACTION, AnimationLength, AnimationSpritesName, DIRECTION } from "../types/animation";
 
 // 方向顺序（outPositions 等按方向配置的数组以下标顺序为准）
 export const directions: DIRECTION[] = [DIRECTION.UP, DIRECTION.RIGHT_UP, DIRECTION.RIGHT, DIRECTION.RIGHT_DOWN, DIRECTION.DOWN, DIRECTION.LEFT_DOWN, DIRECTION.LEFT, DIRECTION.LEFT_UP];
@@ -159,19 +159,3 @@ export const monsterActionAtlas: ActionAtlasSpec[] = monsterActionSpecs.map((spe
 export const roleActionAtlas: ActionAtlasSpec[] = roleActions
   .map((action) => ({ action, frames: roleSpriteFrameLength[action] ?? 0 }))
   .filter((spec) => spec.frames > 0);
-
-/** 动作是否需要武器 */
-export const actionNeedWeapon: ActionNeedWeapon = {
-  [ACTION.STAND]: false,
-  [ACTION.WALK]: false,
-  [ACTION.RUN]: false,
-  [ACTION.ATTACK]: false,
-  [ACTION.ATTACK_NEAR]: true,
-  [ACTION.ATTACK_SKILL_1]: false,
-  [ACTION.TEST3]: false,
-  [ACTION.ATTACK_FAR]: true,
-  [ACTION.INJURED]: false,
-  [ACTION.A1]: false,
-  [ACTION.DIE]: false,
-  [ACTION.TEST1]: false,
-};
