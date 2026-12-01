@@ -157,7 +157,7 @@ export interface MonsterAiRuntimeParams {
   attackInterval: number;
   /** 普攻距离（像素） */
   attackRange: number;
-  /** 施法硬直兜底（毫秒）：技能没配 `cast_lock_ms` 时用它 */
+  /** 施法硬直（毫秒）：所有技能的动作锁都跟随动画，服务端统一用它算出手后的硬直（#1749） */
   attackActionTime: number;
   /** 击退时长（毫秒）：技能只配距离时用它换算击退速度 */
   pushDuration: number;
