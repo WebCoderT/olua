@@ -1,7 +1,7 @@
 import { soulsApi, titlesApi } from "./endpoints";
 
 /**
- * 动画图集清单（称号 / 战魂的「动画资源」下拉）
+ * 动画图集清单（称号 / 战魂「动画资源」选择器的候选）
  *
  * ===========================================================================
  * 为什么不写在弹窗里现拉
@@ -12,8 +12,9 @@ import { soulsApi, titlesApi } from "./endpoints";
  * 游戏数据字典（`gameData.ts`）同一个套路 —— **登录后预拉一次，之后同步读**：
  *
  * - `Layout` 挂载时 `ensureAtlasCatalog()`，两个域并行拉，失败静默（只影响能不能选，不挡页面）；
- * - 弹窗里 `atlasKeys(kind)` 同步取，第一帧就是完整下拉，没有加载态；
- * - 素材放进 resources 之后点字段旁的「重扫」→ `refreshAtlasCatalog()`，不用重开弹窗。
+ * - 弹窗里 `atlasKeys(kind)` 同步取，选择器第一帧就是完整网格（`IconField` 的 `atlasKeys`），没有加载态；
+ * - **每次打开弹窗重扫一次**（`refreshAtlasCatalog()`，#1700）：素材放进 resources 之后
+ *   重开弹窗即可见，不再要求运营记得点某个「重扫」按钮。
  *
  * key 形如 `title/13009` / `soul/boss/20001`（相对 resources、去扩展名）。清单只列
  * 「`<名>.plist` + 同名 `.png` 都在」的图集对 —— 判据在服务端，这里不重复实现。
@@ -25,11 +26,9 @@ export type AtlasKind = "title" | "soul";
 interface AtlasEntry {
   /** 可选图集 key（已按路径排序，服务端排的） */
   keys: string[];
-  /** 服务端实际扫描的目录（只在报错时给排查用，不做运营提示文案） */
-  dir: string;
 }
 
-/** `null` = 还没读到 / 读失败 —— 表单据此退回首填，不要当成「没有素材」 */
+/** `null` = 还没读到 / 读失败 —— 字段退回图片清单 / 手填，不要当成「没有素材」 */
 const entries: Record<AtlasKind, AtlasEntry | null> = { title: null, soul: null };
 const errors: Record<AtlasKind, string> = { title: "", soul: "" };
 let loading: Promise<void> | null = null;
@@ -59,14 +58,9 @@ function notify(): void {
 
 //#endregion
 
-/** 某域的可选 key（`null` = 清单还没落地 → 调用方退回首填） */
+/** 某域的可选 key（`null` = 清单还没落地 → 调用方退回图片清单 / 手填） */
 export function atlasKeys(kind: AtlasKind): string[] | null {
   return entries[kind]?.keys ?? null;
-}
-
-/** 某域实际扫描的目录（仅用于报错文案） */
-export function atlasDir(kind: AtlasKind): string {
-  return entries[kind]?.dir ?? "";
 }
 
 /** 某域的失败原因（空串 = 没失败；重扫成功后清空） */
@@ -79,10 +73,10 @@ async function loadKind(kind: AtlasKind): Promise<void> {
   const api = kind === "soul" ? soulsApi : titlesApi;
   try {
     const result = await api.animations();
-    entries[kind] = { keys: result.keys ?? [], dir: result.dir };
+    entries[kind] = { keys: result.keys ?? [] };
     errors[kind] = "";
   } catch (reason) {
-    // 保留上一份清单（重扫失败时不该把能选的下拉变成手填框），只把原因摆出来
+    // 保留上一份清单（重扫失败时不该把能选的网格变成手填框），只把原因摆出来
     errors[kind] = reason instanceof Error ? reason.message : String(reason);
   }
 }
@@ -92,7 +86,7 @@ async function loadKind(kind: AtlasKind): Promise<void> {
  *
  * 判据是「两份是否都到手」而不是「拉过一次」：预拉失败最常见的原因是服务端正在重启，
  * 记成「已拉过」就再也不会重试了，弹窗会永远退化成手填框。
- * 失败静默：动画清单只影响「能不能从下拉里选」，不该挡住任何页面 —— 表单里有手填兜底。
+ * 失败静默：动画清单只影响选择器的候选集，不该挡住任何页面 —— 字段里有手填兜底。
  */
 export function ensureAtlasCatalog(): Promise<void> {
   if (entries.title && entries.soul) return Promise.resolve();
@@ -112,7 +106,7 @@ function loadAll(): Promise<void> {
 /**
  * 重新扫一遍（素材放进 resources 之后调）
  *
- * 不先清空旧清单：重扫期间下拉保留上一次的结果 —— 把下拉瞬间变成手填框才是惊吓。
+ * 不先清空旧清单：重扫期间网格保留上一次的结果 —— 把网格瞬间清空才是惊吓。
  * 落地后新 key 直接替换，订阅者重渲一次。
  */
 export function refreshAtlasCatalog(): Promise<void> {

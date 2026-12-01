@@ -439,12 +439,15 @@ function checkRoleDefaultGeometry() {
 //#region 6. 动画资源的预览必须播起来（管理端 ↔ 素材约定）
 
 /**
- * 动画资源在管理端只许有一种呈现：`FrameAnimation` 循环播（#1664）
+ * 动画资源在管理端只许有一种呈现：`FrameAnimation` 循环播（#1664 / #1700）
  *
  * 首帧判断不了「动起来长什么样」—— 这条从 #732 起就在列表 / 卡片上执行，但资源选择器
- * （`ImagePicker` 的 atlas 网格、`IconField` 字段预览）与 `GameConfigDialog` 的动画下拉
- * 一直停在首帧，同一个「动画资源」两处待遇不同。修完若没有守点，下一次「照旧代码抄一遍」
- * 就会把它们改回去。
+ * （`ImagePicker` 的 atlas 网格、`IconField` 字段预览）曾一直停在首帧，同一个「动画资源」
+ * 两处待遇不同。修完若没有守点，下一次「照旧代码抄一遍」就会把它们改回去。
+ *
+ * #1700 起称号 / 战魂的动画资源也只能走这套选择器（`IconField` 的 atlas 网格）：
+ * 原来是一个原生 `<Select>` + 当前值 36px 预览 —— 下拉里看不到别的套数动起来什么样，
+ * 只能一个个选过去试。这里同时钉住「不许退回 `<Select value={animation}>`」。
  *
  * 同时守「解析只有一份」：`FrameAnimation` 原来自己写了一份 plist 解析，只认 format 2 的
  * `spriteSourceSize`，特效的 Cocos format 3（`sourceColorRect` + `offset`）会被它当成
@@ -452,10 +455,7 @@ function checkRoleDefaultGeometry() {
  * 这里断言它没有把 `DOMParser` 加回来。
  */
 function checkAnimationPreview() {
-  const targets = [
-    ["components/ImagePicker.tsx", "动画资源选择器 / 字段预览", 2],
-    ["components/GameConfigDialog.tsx", "动画资源下拉的预览", 1],
-  ];
+  const targets = [["components/ImagePicker.tsx", "动画资源选择器 / 字段预览", 2]];
   for (const [file, label, least] of targets) {
     const source = read(path.join(ADMIN_SRC, file), `admin/src/${file}`);
     const plays = (source.match(/<FrameAnimation\b/g) ?? []).length;
@@ -471,6 +471,24 @@ function checkAnimationPreview() {
           "单张 PNG 用 <GameIcon>（#1664）",
       );
     }
+  }
+
+  // 称号 / 战魂：动画资源必须走 IconField 的 atlas 网格，候选必须是服务端现扫的那份（#1700）
+  const growthDialog = read(
+    path.join(ADMIN_SRC, "components", "GameConfigDialog.tsx"),
+    "admin/src/components/GameConfigDialog.tsx",
+  );
+  if (!/<IconField\b/.test(growthDialog) || !/mode="atlas"/.test(growthDialog) || !/atlasKeys=/.test(growthDialog)) {
+    fail(
+      "称号 / 战魂的动画资源没有走 IconField 的 atlas 网格（mode=\"atlas\" + atlasKeys）—— " +
+        "选择器里每套都要能看动画，候选要来自服务端现扫清单（#1700）",
+    );
+  }
+  if (/<Select\b[^>]*value=\{animation\}/.test(growthDialog)) {
+    fail(
+      "称号 / 战魂的动画资源又退回原生 <Select> 了 —— 下拉里只有当前选中项在动，" +
+        "其余套数动起来什么样看不到（#1700）",
+    );
   }
 
   const player = read(path.join(ADMIN_SRC, "components", "FrameAnimation.tsx"), "admin/src/components/FrameAnimation.tsx");
@@ -502,7 +520,7 @@ if (problems.length === 0) {
   console.log(
     "✓ 枚举与客户端逐值一致、业务代码里没有第二份枚举、跨端常量（关闭码 / 组队门槛）对齐、" +
       "裸模出厂几何（role.ts ↔ 对齐清单）一致且预览读的是库里值、" +
-      "动画资源预览统一走帧动画且只有一份 plist 解析",
+      "动画资源预览统一走帧动画（称号 / 战魂走 atlas 网格，不许退回下拉）且只有一份 plist 解析",
   );
   process.exit(0);
 }
