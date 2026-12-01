@@ -54,7 +54,6 @@ export const roleInfoDialogPrefab = {
     /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
     inShowSlot: "in_show_slot",
     /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/占位；运行时整块隐藏） */
-    editorPreview: "editor_preview",
     /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
     attributeTitle: "role_basic_attributes",
     /** 属性行内的名称与数值（行节点名 = BattleAttributes 的 key，值是运行时快照） */
@@ -143,7 +142,6 @@ export const fashionDialogPrefab = {
   name: "FashionDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 两行四列卡片示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 顶部「当前穿戴」行（穿脱后只改这一处文案） */
     currentLabel: "fashion_current",
     /** 卡片滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
@@ -361,7 +359,6 @@ export const skillListDialogPrefab = {
   name: "SkillListDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 三行技能行示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 技能点行（左标签 + 右数值）与行底分隔线 */
     points: "skill_points",
     pointsCaption: "skill_points_caption",
@@ -383,7 +380,6 @@ export const skillShortcutSettingDialogPrefab = {
   name: "SkillShortcutSettingDialog",
   nodes: {
     /** 仅编辑器可见的外壳（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     hint: "skill_shortcut_setting_dialog_hint",
     /** 键位卡行（横向 Layout） */
     options: "shortcut_key_options",
@@ -403,7 +399,6 @@ export const attrAllocateDialogPrefab = {
   name: "AttrAllocateDialog",
   nodes: {
     /** 仅编辑器可见的外壳 + 两段行示意（运行时 Body.onLoad 整块隐藏） */
-    editorPreview: "editor_preview",
     /** 剩余点数行（左标签 + 右数值）与行底分隔线 */
     points: "attr_points",
     pointsCaption: "attr_points_label",

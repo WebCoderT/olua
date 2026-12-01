@@ -40,9 +40,6 @@ export default class MapTeleportBody extends Component {
     return MapTeleportBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 内容示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 滚动视口（Mask + ScrollView；拦穿透在 onLoad 里接） */
   @property({ type: Node })
   public scroll: Node | null = null;
@@ -60,7 +57,6 @@ export default class MapTeleportBody extends Component {
   public cellTemplate: Node | null = null;
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区的拖动与点选只在 touch 通道；鼠标通道补一次拦截，区内点击不穿透到世界
     // （旧工厂 UiHelper.createScrollView 同款；prefab 里放不了这行代码，只能在这里接）
     if (this.scroll) blockClickThrough(this.scroll);

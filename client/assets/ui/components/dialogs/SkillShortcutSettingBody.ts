@@ -32,9 +32,6 @@ export default class SkillShortcutSettingBody extends Component {
     return SkillShortcutSettingBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳（真底板 / 标题 / 眉题 / 关闭键 / 标题金线）；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 副标题（标题下方一行灰字） */
   @property({ type: Node })
   public hintNode: Node | null = null;
@@ -50,7 +47,6 @@ export default class SkillShortcutSettingBody extends Component {
   public cards: Node[] = [];
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 

@@ -121,8 +121,6 @@ export const worldMapLayout = {
  */
 export const worldMapDialogPrefab = {
   nodes: {
-    /** 仅编辑器可见的预览块（真底板 / 标题 / 示意地图与右栏；运行时整块隐藏） */
-    editorPreview: "editor_preview",
     /** 地图区容器（连线 / 图节点 / 选中圈画在它下面） */
     mapArea: "world_map_area",
     /** 右栏容器 */

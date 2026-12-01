@@ -1,20 +1,21 @@
 /**
- * 弹窗预览区「内容块」的引用清单 + 断言（#1667）
+ * 弹窗滚动框「一个条目」的引用清单 + 断言（#1667 → #1689 改口径）
  *
- * 背景：#1662 把**外壳**（`DialogFrame`；`DialogFoot` 在 #1673 已删）收口成嵌套实例，但 `editor_preview`
- * 里的**内容块**（行 / 卡 / 格子）还是一份份手画的复制 —— 改 `lib/ListRow.prefab` 的行高，
- * 二十多份弹窗的预览不会跟着变；一份行的五件在生成器与 `createRow()` 里各写一遍。
- * 唯一做对的是 `SkillListDialog`（#1659，3 行是 `SkillRow.prefab` 实例），它的守点
- * `tools/audit-skill-row-prefab.cjs` 是本模块的模板 —— 只是那份是「一份弹窗一套断言」，
- * 这里改成**清单驱动**：新增一份弹窗只往 `CONTENT_INSTANCES` 加一行。
+ * 背景：#1662 把**外壳**收口成 `DialogFrame` 嵌套实例；#1689 起连 `editor_preview` 整块都删了 ——
+ * 弹窗 prefab 只留**真实静态件**，列表区只剩滚动视口，`content` 里放**一枚**行 prefab 实例
+ * 当静态样板（运行时先清空再按数据重建）。
  *
- * 三条硬约束（写生成器时踩过）：
+ * 为什么列表里只放一枚：`content` 里的东西是**看起来像行**的节点，放第二枚就是第二份复制 ——
+ * 改 `lib/ListRow.prefab` 的行高，弹窗里那份不跟着变，而且看不出来（编辑器里都在）。
+ *
+ * 四条硬约束（写生成器时踩过）：
  * 1. 嵌套实例的**占位节点不能挂 children** —— 动作区（按钮 / 角标）必须作**兄弟节点**
  *    摆在绝对坐标上（`ListRow` 刻意不含动作区，见 `ListRow.ts` 的类注释）。
  * 2. 占位节点在 prefab JSON 里**没有 `_name`** —— 名字只能靠 `_name` override，
  *    所以断言按 override 找名字，不能按节点名找（按名字找永远是空）。
  * 3. 实例只覆盖**数据 + 来自 configs 的几何**；目标 prefab 自己的配色 / 圆角 / 内件结构
  *    一律不动 —— 那正是引用它的意义（改 prefab 预览跟着变）。
+ * 4. 样板行必须是 `content` 的**唯一**子节点：多一个节点就是手画了第二行。
  */
 const fs = require("fs");
 const path = require("path");
@@ -23,8 +24,21 @@ const { scriptType, vec3, size } = require("./prefab-builder.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
+/** 按钮的唯一来源（#1689：弹窗不再手搓按钮，全部是这枚 prefab 的实例） */
+const TONE_BUTTON_REL = "ui/prefabs/lib/ToneButton.prefab";
+
+/** 读某个资源的 uuid（换成 lazy 免得循环 require `prefab-builder`） */
+let toneButtonUuidCache = null;
+function toneButtonUuid() {
+  if (!toneButtonUuidCache) {
+    toneButtonUuidCache = JSON.parse(fs.readFileSync(path.join(ASSETS, TONE_BUTTON_REL + ".meta"), "utf8")).uuid;
+  }
+  return toneButtonUuidCache;
+}
+
 const LIST_ROW_REL = "ui/prefabs/lib/ListRow.prefab";
 const LIST_ROW_COMP = scriptType("ui/components/common/ListRow.ts.meta");
+const SKILL_ROW_REL = "ui/prefabs/dialogs/SkillRow.prefab";
 
 /** 目标 prefab 的根节点名 = 文件名（嵌套实例的 `_name` / `_lpos` override 走这个 key） */
 const rootNameOf = (rel) => path.basename(rel, ".prefab");
@@ -65,7 +79,7 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  * `text` 是行数据（`nameText` / `metaText` / `rewardText` / `ready`），`geom` 是**来自
  * configs** 的那几个数（`nameX` / `rewardX` / 字号…）。目标 prefab 自带的缺省值就是
  * `questDialogLayout.row` 的镜像，但 `rewardX`（84 vs 121）与 `rewardFontSize`（12 vs 10）
- * 与配置不一致 —— 这种漂移只有 override 写全了才不会被预览暴露成「奖励列压在人名上」。
+ * 与配置不一致 —— 这种漂移只有 override 写全了才不会被暴露成「奖励列压在人名上」。
  */
 function listRowOverrides(opt) {
   const root = rootNameOf(LIST_ROW_REL);
@@ -85,39 +99,44 @@ function listRowOverrides(opt) {
 }
 
 /**
- * 预览内容实例清单（**加一份弹窗就加一行**）
+ * 有行 prefab 的列表清单（**加一份就加一行**）
  *
- * - `rel` / `comp`：目标 prefab 与它根上的脚本组件类型
- * - `count`：`editor_preview` 下应有几枚实例
- * - `namePattern`：实例 `_name` override 的格式（图里靠它区分，也让报错可读）
+ * - `content`：滚动框的内容容器节点名（`ScrollView._content` 指的那个）
+ * - `rel` / `comp`：行 prefab 与它根上的脚本组件类型
+ * - `sample`：样板行的 `_name` override（图里靠它区分，也让报错可读）
  * - `requiredProps`：必须出现的属性 override（少一个就说明生成器漏了）
  * - `distinctProps`：还必须**不等于目标 prefab 缺省值**的那几个（`ready: false` 这种本来
  *   就与缺省同值的只查存在，不查差异）
- * - `forbiddenNodes`：不许再出现的手画副本节点名（复用旧节点名 = 又画回来了）
- * - `siblings`：允许作为**兄弟节点**存在的动作区（`ListRow` 不含动作区，见文件头约束 1）
+ *
+ * 还没有行 prefab 的列表**不登记**（`content` 留空）—— 空着是登记待办，不是画第二份复制。
  */
-const CONTENT_INSTANCES = [
+const CONTENT_SAMPLES = [
   {
     prefab: "QuestDialog.prefab",
+    content: "quest_list_content",
     rel: LIST_ROW_REL,
     comp: LIST_ROW_COMP,
-    count: 3,
-    namePattern: /^preview_quest_row_\d+$/,
+    sample: "quest_row_sample",
     requiredProps: ["nameText", "metaText", "rewardText", "ready", "rewardX"],
     distinctProps: ["nameText", "metaText", "rewardText", "rewardX"],
-    forbiddenNodes: /^(row_plate|row_name|row_meta|row_reward)$/,
-    siblings: /^preview_quest_row_\d+_(action|badge|badge_text)$/,
   },
   {
     prefab: "PartyDialog.prefab",
+    content: "party_member_list_content",
     rel: LIST_ROW_REL,
     comp: LIST_ROW_COMP,
-    count: 3,
-    namePattern: /^preview_party_row_\d+$/,
+    sample: "party_member_row_sample",
     requiredProps: ["nameText", "metaText", "ready", "nameX"],
     distinctProps: ["nameText", "metaText", "nameX"],
-    forbiddenNodes: /^(row_plate|row_name|row_meta)$/,
-    siblings: /^preview_party_row_\d+_(transfer|kick)$/,
+  },
+  {
+    prefab: "SkillListDialog.prefab",
+    content: "skill_list_content",
+    rel: SKILL_ROW_REL,
+    comp: scriptType("ui/components/dialogs/SkillRow.ts.meta"),
+    sample: "skill_row_sample",
+    requiredProps: [],
+    distinctProps: [],
   },
 ];
 
@@ -138,136 +157,193 @@ function overridesOf(objs, inst) {
   });
 }
 
-/** `editor_preview`：外壳实例与内容实例都挂在它下面（Body 的 onLoad 整块隐藏） */
-function previewOf(objs, rootIdx) {
-  const id = (function find(at) {
-    const node = objs[at];
-    if (node._name === "editor_preview") return at;
-    for (const child of node._children ?? []) {
-      const hit = find(child.__id__);
-      if (hit >= 0) return hit;
+/**
+ * 一份 prefab 里所有滚动视口：`{ scroll, content }`（都是节点下标）
+ *
+ * 只认 `ScrollView._content` 指的节点 —— 名字不参与判断（各窗的前缀不同，
+ * 按名字找就等于把命名约定又抄一遍）。
+ */
+function scrollViewsOf(objs) {
+  const out = [];
+  objs.forEach((node, id) => {
+    if (!node || node.__type__ !== "cc.Node") return;
+    for (const ref of node._components ?? []) {
+      const comp = objs[ref.__id__];
+      if (comp?.__type__ !== "cc.ScrollView") continue;
+      const content = comp._content && comp._content.__id__;
+      if (typeof content === "number") out.push({ scroll: id, content });
     }
-    return -1;
-  })(rootIdx);
-  if (id < 0) throw new Error("prefab 里找不到 editor_preview（外壳示意压在最底层的那块）");
-  return id;
+  });
+  return out;
+}
+
+/** 某份 prefab 的根节点下标 */
+function rootIndexOf(objs) {
+  return objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
 }
 
 /**
- * 按清单断言一份弹窗的预览内容块
+ * 「滚动框里只许有一枚行实例」的通用守点
  *
- * @param objs prefab 的 JSON 数组
- * @param spec `CONTENT_INSTANCES` 里的一行
+ * `content` 里要么空（还没有行 prefab，登记待办），要么**恰好一枚**嵌套实例：
+ * 多一枚 = 有人又把行抄了一遍（改行 prefab 不会跟着变）；不是实例 = 手画的复制行。
+ *
  * @returns 错误文案数组（空 = 通过）
  */
-function contentInstanceErrors(objs, spec) {
+function scrollContentErrors(objs) {
   const errors = [];
-  const rootIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+  const rootIdx = rootIndexOf(objs);
+  if (rootIdx < 0) return ["找不到无父根节点"];
+  const rootInfo = objs[objs[rootIdx]._prefab?.__id__];
+  const registered = new Set((rootInfo?.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
+
+  for (const { content } of scrollViewsOf(objs)) {
+    const node = objs[content];
+    const name = node?._name ?? `#${content}`;
+    const kids = (node?._children ?? []).map((r) => r.__id__);
+    if (kids.length === 0) continue;
+    if (kids.length > 1) {
+      errors.push(`滚动框 ${name} 里有 ${kids.length} 个子节点 —— 只允许一枚行 prefab 实例（多出来的就是手画的复制行）`);
+      continue;
+    }
+    const id = kids[0];
+    const info = instanceInfoOf(objs, id);
+    if (!info) {
+      errors.push(`滚动框 ${name} 里的子节点不是 prefab 实例 —— 行必须来自行 prefab，不能在弹窗里手画`);
+      continue;
+    }
+    const stub = objs[id];
+    for (const key of ["_children", "_components"]) {
+      if (key in stub) errors.push(`滚动框 ${name} 里的实例占位节点带了 "${key}" —— 它被展开成复制节点了`);
+    }
+    if (!registered.has(id)) {
+      errors.push(`滚动框 ${name} 里的实例没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+    }
+  }
+  return errors;
+}
+
+/**
+ * 按清单断言某份弹窗的样板行
+ *
+ * @param objs prefab 的 JSON 数组
+ * @param spec `CONTENT_SAMPLES` 里的一行
+ * @returns 错误文案数组（空 = 通过）
+ */
+function contentSampleErrors(objs, spec) {
+  const errors = [];
+  const rootIdx = rootIndexOf(objs);
   if (rootIdx < 0) return [`${spec.prefab}: 找不到无父根节点`];
   const rootInfo = objs[objs[rootIdx]._prefab.__id__];
   const registered = new Set((rootInfo.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
-  const previewId = previewOf(objs, rootIdx);
+
+  const view = scrollViewsOf(objs).find((v) => objs[v.content]?._name === spec.content);
+  if (!view) {
+    return [`${spec.prefab}: 找不到滚动框内容容器 ${spec.content} —— 节点改名了？同步本清单`];
+  }
   const target = readPrefab(spec.rel);
-  const defaults = defaultsOf(spec.rel, spec.comp);
+  const defaults = spec.requiredProps.length ? defaultsOf(spec.rel, spec.comp) : {};
   const relMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, `${spec.rel}.meta`), "utf8"));
 
-  const ids = (objs[previewId]._children ?? []).map((r) => r.__id__);
+  const ids = (objs[view.content]._children ?? []).map((r) => r.__id__);
   const found = [];
   for (const id of ids) {
     const info = instanceInfoOf(objs, id);
     if (info && info.uuid === relMeta.uuid) found.push({ id, ...info });
   }
 
-  if (found.length !== spec.count) {
+  if (found.length !== 1) {
     errors.push(
-      `editor_preview 下应有 ${spec.count} 枚 ${path.basename(spec.rel)} 实例，实际 ${found.length} 枚 —— ` +
-        `重跑对应生成器（预览块必须是实例，不能退回节点复制）`,
+      `${spec.content} 里应有且只有 1 枚 ${path.basename(spec.rel)} 实例，实际 ${found.length} 枚 —— ` +
+        `重跑对应生成器（样板行必须是引用，不能退回节点复制）`,
     );
+    return errors.map((message) => `${spec.prefab}: ${message}`);
   }
 
-  const seen = new Set();
-  for (const item of found) {
-    const stub = objs[item.id];
-    // #1676：占位节点允许带 `_name`（生成器会写一份，让静态工具能按名找到），
-    // 真正的判据是「有没有被展开成复制节点」——那会带上 `_children` / `_components`
-    for (const key of ["_children", "_components"]) {
-      if (key in stub) {
-        errors.push(`实例占位节点带了 "${key}" —— 它已经不是引用，是被展开的复制节点了`);
-      }
-    }
-    if (!registered.has(item.id)) {
-      errors.push(`实例没有登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
-    }
-    const ovs = overridesOf(objs, item.inst);
-    const name = ovs.find((ov) => ov.path === "_name")?.value;
-    if (!name || !spec.namePattern.test(name)) {
-      errors.push(`实例的 _name override 是 ${JSON.stringify(name)}，不符合 ${spec.namePattern} —— 层级里分不清是哪一块`);
-    } else if (seen.has(name)) {
-      errors.push(`实例 _name 重复：${name}（两块叠在一个名字上）`);
-    } else {
-      seen.add(name);
-    }
-    if (!ovs.some((ov) => ov.path === "_lpos")) {
-      errors.push(`${name ?? spec.prefab}: 没有 _lpos override —— 三块会叠在同一个位置`);
-    }
-    const compLocalID = (target.find((o) => o && o.node && o.__type__ === spec.comp) ?? {})[
-      "__prefab"
-    ];
-    const compFileId = compLocalID && target[compLocalID.__id__]?.fileId;
-    for (const prop of spec.requiredProps) {
-      const ov = ovs.find((o) => o.path === prop);
-      if (!ov) {
-        errors.push(`${name ?? spec.prefab}: 缺 ${prop} override（预览块还是目标 prefab 的占位值）`);
-        continue;
-      }
-      if (String(ov.value) === String(defaults[prop]) && (spec.distinctProps ?? []).includes(prop)) {
-        errors.push(
-          `${name ?? spec.prefab}: ${prop} 的 override 值等于 ${path.basename(spec.rel)} 的缺省值 ` +
-            `(${JSON.stringify(ov.value)}) —— 这条 override 等于没写，删了也没人发现`,
-        );
-      }
-      if (compFileId && ov.localID !== compFileId) {
-        errors.push(`${name ?? spec.prefab}: ${prop} override 打在了节点上，应该打在组件上（localID 不对）`);
-      }
+  const item = found[0];
+  const stub = objs[item.id];
+  // #1676：占位节点允许带 `_name`（生成器会写一份，让静态工具能按名找到），
+  // 真正的判据是「有没有被展开成复制节点」——那会带上 `_children` / `_components`
+  for (const key of ["_children", "_components"]) {
+    if (key in stub) {
+      errors.push(`实例占位节点带了 "${key}" —— 它已经不是引用，是被展开的复制节点了`);
     }
   }
+  if (!registered.has(item.id)) {
+    errors.push(`实例没有登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+  }
 
-  // 手画副本不许复活：节点名还在 = 有人在生成器里把实例改回了 roundRect + label
-  const walk = (id, out) => {
-    const node = objs[id];
-    if (!node) return out;
-    if (typeof node._name === "string") out.push(node._name);
-    for (const child of node._children ?? []) walk(child.__id__, out);
-    return out;
-  };
-  const names = walk(previewId, []);
-  for (const name of names) {
-    if (spec.forbiddenNodes.test(name)) {
-      errors.push(`editor_preview 下还有手画的 "${name}" —— 这一块应该是 ${path.basename(spec.rel)} 实例`);
+  const ovs = overridesOf(objs, item.inst);
+  const name = ovs.find((ov) => ov.path === "_name")?.value;
+  if (name !== spec.sample) {
+    errors.push(`样板行的 _name override 是 ${JSON.stringify(name)}，应为 ${spec.sample} —— 层级里分不清是哪一块`);
+  }
+  if (!ovs.some((ov) => ov.path === "_lpos")) {
+    errors.push(`${spec.sample}: 没有 _lpos override —— 样板行会摆在内容区中线而不是首行`);
+  }
+  const compLocalID = (target.find((o) => o && o.node && o.__type__ === spec.comp) ?? {})["__prefab"];
+  const compFileId = compLocalID && target[compLocalID.__id__]?.fileId;
+  for (const prop of spec.requiredProps) {
+    const ov = ovs.find((o) => o.path === prop);
+    if (!ov) {
+      errors.push(`${spec.sample}: 缺 ${prop} override（样板行还是目标 prefab 的占位值）`);
+      continue;
     }
-    if (spec.namePattern.test(name)) {
+    if (String(ov.value) === String(defaults[prop]) && (spec.distinctProps ?? []).includes(prop)) {
       errors.push(
-        `"${name}" 是普通节点而不是 ${path.basename(spec.rel)} 实例 —— ` +
-          `实例占位节点在 JSON 里没有 _name，出现同名节点就是我手画了一份`,
+        `${spec.sample}: ${prop} 的 override 值等于 ${path.basename(spec.rel)} 的缺省值 ` +
+          `(${JSON.stringify(ov.value)}) —— 这条 override 等于没写，删了也没人发现`,
       );
     }
-    if (spec.siblings && !spec.siblings.test(name) && /^row_/.test(name)) {
-      errors.push(`editor_preview 下多了个 "${name}" —— 动作区只允许 ${spec.siblings} 这几种名字`);
+    if (compFileId && ov.localID !== compFileId) {
+      errors.push(`${spec.sample}: ${prop} override 打在了节点上，应该打在组件上（localID 不对）`);
     }
   }
 
   return errors.map((message) => `${spec.prefab}: ${message}`);
 }
 
+/**
+ * 按钮节点 → 它**实际会渲染成什么**（`{ isInstance, tone, fontSize, text, pos, size }`）
+ *
+ * #1689：按钮收口成 `lib/ToneButton.prefab` 的嵌套实例，`ToneButton` 组件不再挂在宿主
+ * prefab 上 —— 按老办法 `compOf(node, ToneButton)` 找组件永远是 undefined。组件的**有效值**
+ * 现在全在实例的 override 里，断言要读 override，不然「档位写错一个字」这类漂移没人发现。
+ *
+ * @param objs prefab 的 `__type__` 数组
+ * @param idOrNode 节点下标或节点对象
+ */
+function buttonPropsOf(objs, idOrNode) {
+  const id = typeof idOrNode === "number" ? idOrNode : objs.indexOf(idOrNode);
+  const node = objs[id];
+  const out = { isInstance: false, name: node?._name ?? null, tone: null, fontSize: null, text: null, pos: null, size: null };
+  const info = instanceInfoOf(objs, id);
+  if (!info || info.uuid !== toneButtonUuid()) return out;
+  out.isInstance = true;
+  for (const ov of overridesOf(objs, info.inst)) {
+    if (ov.path === "tone") out.tone = ov.value;
+    else if (ov.path === "fontSize") out.fontSize = ov.value;
+    else if (ov.path === "text") out.text = ov.value;
+    else if (ov.path === "_contentSize") out.size = { w: ov.value.width, h: ov.value.height };
+    else if (ov.path === "_lpos") out.pos = { x: ov.value.x, y: ov.value.y };
+  }
+  return out;
+}
+
 module.exports = {
   LIST_ROW_REL,
   LIST_ROW_COMP,
-  CONTENT_INSTANCES,
+  SKILL_ROW_REL,
+  TONE_BUTTON_REL,
+  CONTENT_SAMPLES,
   listRowOverrides,
   baseOverrides,
-  contentInstanceErrors,
+  contentSampleErrors,
+  scrollContentErrors,
+  scrollViewsOf,
   instanceInfoOf,
   overridesOf,
-  previewOf,
+  buttonPropsOf,
+  toneButtonUuid,
   readPrefab,
 };

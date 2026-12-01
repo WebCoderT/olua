@@ -454,12 +454,8 @@
       "__uuid__": "b42b94ff-096c-42e2-ad0c-f09fd8ad4981",
       "__expectedType__": "cc.Prefab"
     },
-    "titleWardrobeDialogPrefab": {
+    "wardrobeOverviewDialogPrefab": {
       "__uuid__": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
-      "__expectedType__": "cc.Prefab"
-    },
-    "soulWardrobeDialogPrefab": {
-      "__uuid__": "54ff8274-f71c-4500-a614-576a0362649c",
       "__expectedType__": "cc.Prefab"
     },
     "attrAllocateDialogPrefab": {

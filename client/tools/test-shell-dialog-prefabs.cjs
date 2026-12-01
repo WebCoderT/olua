@@ -22,7 +22,9 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -154,18 +156,24 @@ try {
     teleport: [],
     hoverTip: ["title", "rowTemplate", "descriptionTemplate"],
   };
-  const bodyFieldOf = (key, f) => (TEXT_FIELDS[key].includes(f) ? `${f}Node` : f);
+  /** #1689：文字与按钮都收成 Node（Label / ToneButton 组件在 lib 实例里，宿主引不到） */
+  const bodyFieldOf = (key, f) => (NODE_FIELDS[key].includes(f) ? `${f}Node` : f);
+  const NODE_FIELDS = {
+    settings: [...TEXT_FIELDS.settings, "selectButton", "logoutButton"],
+    teleport: [],
+    hoverTip: [...TEXT_FIELDS.hoverTip],
+  };
   const BODY_REFS = {
-    settings: ["editorPreview", "selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
-    teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
+    teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
     hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
   };
   const BODY_TYPES = { settings: TYPES.settingsBody, teleport: TYPES.teleportBody, hoverTip: TYPES.hoverTipBody };
   /** 指向文字的字段（节点 + Label）；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
   const LABEL_REFS = TEXT_FIELDS;
   const NODE_REFS = {
-    settings: ["editorPreview"],
-    teleport: ["editorPreview", "scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    settings: [],
+    teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
     hoverTip: ["header"],
   };
   const BUTTON_REFS = { settings: ["selectButton", "logoutButton"], teleport: [], hoverTip: [] };
@@ -231,10 +239,12 @@ try {
       }
     }
 
-    // 形态：壳内本体有 editor_preview（且必须是第一子节点，压在最底层）；悬停条没有
+    // 形态（#1689）：三份 prefab 都只留真实静态件 —— 没有 editor_preview，也没有外壳实例
     const rootChildren = childrenOf(root);
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     if (key === "hoverTip") {
-      check("悬停条不该有 editor_preview（面板自己画，再 mock 会叠两层）", !byName("editor_preview"));
       check("根上挂 VectorPlate（面板本体）", !!compOf(root, TYPES.vectorPlate));
       const layout = compOf(root, "cc.Layout");
       check("根是纵向 Layout", !!layout && layout._layoutType === 2);
@@ -244,13 +254,7 @@ try {
       const rootSize = sizeOf(root);
       check("根尺寸 = configs.size（Layout 首帧前的占位）", rootSize?.width === hoverTip.width && rootSize?.height === hoverTip.height, `${rootSize?.width}×${rootSize?.height}`);
     } else {
-      check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-      // 外壳示意里的底板是一块子节点（VectorPlate 载体），不是 editor_preview 本身
-      const preview = byName(group.nodes.editorPreview);
-      // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：底板 / 关闭键 / 金线全来自目标 prefab，
-      // 预览只覆盖尺寸与标题文案。两窗都没有页脚。
-      const shellErrs = shellPreviewErrors(objs, { label: group.name });
-      check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+      check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
     }
 
     // 契约节点全部在位
@@ -261,7 +265,7 @@ try {
     if (key === "settings") {
       const rootSize = sizeOf(root);
       check("根尺寸 = settingsDialogLayout.size", rootSize?.width === settings.width && rootSize?.height === settings.height, `${rootSize?.width}×${rootSize?.height}`);
-      // 两行是**真实节点**（不是示意）：直属根，且不在 editor_preview 里
+      // 两行是**真实节点**：直属根（外壳由运行时 createDialog 建）
       for (const [rowKey, rowName, rowY] of [
         ["select", group.nodes.selectRow, settings.selectY],
         ["logout", group.nodes.logoutRow, settings.logoutY],
@@ -296,13 +300,12 @@ try {
         );
         // 行内按钮：ToneButton + 文案子件属于它 + 几何与档位
         const buttonNode = byName(rowKey === "select" ? group.nodes.selectButton : group.nodes.logoutButton);
-        const tone = compOf(buttonNode, TYPES.toneButton);
-        check(`${rowKey} 按钮是 ToneButton`, !!tone);
-        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, tone?.tone === (rowKey === "select" ? "gold" : "danger"), `${tone?.tone}`);
-        check(`${rowKey} 按钮几何 = configs.rows`, buttonNode?._lpos.x === settings.buttonX && sizeOf(buttonNode)?.width === settings.buttonWidth && sizeOf(buttonNode)?.height === settings.buttonHeight, `${buttonNode?._lpos.x} ${sizeOf(buttonNode)?.width}×${sizeOf(buttonNode)?.height}`);
-        const label = tone?.labelNode && objs[tone.labelNode.__id__];
-        check(`${rowKey} 按钮 labelNode 已绑（TextLabel 实例，带 Label）`, !!label && label.__type__ === "cc.Node" && !!compOf(label, "cc.Label"));
-        check(`${rowKey} 按钮文字节点属于它`, !!label && label._parent.__id__ === objs.indexOf(buttonNode));
+        // #1689：按钮是 lib/ToneButton.prefab 实例，组件与文字子件都在实例内部，有效值读 override
+        const btn = buttonPropsOf(objs, buttonNode);
+        check(`${rowKey} 按钮是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
+        check(`${rowKey} 按钮档位 = ${rowKey === "select" ? "gold" : "danger"}`, btn.tone === (rowKey === "select" ? "gold" : "danger"), `${btn.tone}`);
+        check(`${rowKey} 按钮几何 = configs.rows`, btn.pos?.x === settings.buttonX && btn.size?.w === settings.buttonWidth && btn.size?.h === settings.buttonHeight, `${btn.pos?.x} ${btn.size?.w}×${btn.size?.h}`);
+        check(`${rowKey} 按钮文案 override 非空（静态件要看得见字）`, !!btn.text, `${btn.text}`);
       }
     }
 
@@ -346,10 +349,10 @@ try {
       const cellSize = sizeOf(cellNode);
       check("地图格尺寸 = 按钮 + 等级行（configs 口径）", cellSize?.width === cell.width && cellSize?.height === cell.height, `${cellSize?.width}×${cellSize?.height} / 期望 ${cell.width}×${cell.height}`);
       const cellButton = byName(group.nodes.button);
-      const cellTone = compOf(cellButton, TYPES.toneButton);
-      check("地图按钮是 ToneButton（常规档）", !!cellTone && cellTone.tone === "normal", `${cellTone?.tone}`);
-      check("地图按钮贴格子顶（多出来的高度全给等级行）", cellButton?._lpos.y === (cell.height - buttonH) / 2, `${cellButton?._lpos.y}`);
-      check("地图按钮尺寸 = uiSize.middleButtonSize", sizeOf(cellButton)?.width === buttonW && sizeOf(cellButton)?.height === buttonH);
+      const cellTone = buttonPropsOf(objs, cellButton);
+      check("地图按钮是 lib/ToneButton.prefab 实例（常规档）", cellTone.isInstance && cellTone.tone === "normal", `${cellTone.tone}`);
+      check("地图按钮贴格子顶（多出来的高度全给等级行）", cellTone.pos?.y === (cell.height - buttonH) / 2, `${cellTone.pos?.y}`);
+      check("地图按钮尺寸 = uiSize.middleButtonSize", cellTone.size?.w === buttonW && cellTone.size?.h === buttonH, `${cellTone.size?.w}×${cellTone.size?.h}`);
       const levelNode = byName(group.nodes.level);
       check("等级行贴格子底", levelNode?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${levelNode?._lpos.y}`);
       check("等级行尺寸 = 按钮宽 × configs.levelHeight", sizeOf(levelNode)?.width === buttonW && sizeOf(levelNode)?.height === teleport.levelHeight);
@@ -396,7 +399,10 @@ try {
         check(`Body.${f} 指向文字节点（节点 + Label）`, target?.__type__ === "cc.Node" && !!compOf(target, "cc.Label"), `实际 ${target?.__type__}`);
       }
       for (const f of NODE_REFS[key]) check(`Body.${f} 指向节点`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Node");
-      for (const f of BUTTON_REFS[key]) check(`Body.${f} 指向 ToneButton 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === TYPES.toneButton);
+      // #1689：按钮是 lib 实例，@property 只能指节点
+      for (const f of BUTTON_REFS[key]) {
+        check(`Body.${bodyFieldOf(key, f)} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[bodyFieldOf(key, f)].__id__]).isInstance);
+      }
       for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Sprite");
     }
 
@@ -465,11 +471,10 @@ try {
   check("HoverTipManager 拦穿透也拿 node", /markClickThrough\(dialog\.node\)/.test(hoverTipManager));
   check("ToneButton 提供 onTap（prefab 按钮的点击入口）", /public onTap\(handler: \(\) => void, target\?: unknown\): void/.test(toneButtonSrc));
 
-  // editor_preview 必须运行时隐藏（否则与 DialogFrame 的真外壳叠两层）
-  for (const key of ["settings", "teleport"]) {
-    check(`${key}：Body.onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(bodySources[key]));
+  // 预览块自 #1689 起整体删除：三份 Body 里都不许再有 editorPreview 引用
+  for (const key of ["settings", "teleport", "hoverTip"]) {
+    check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
-  check("悬停条 Body 不隐藏任何预览块（它没有）", !/editorPreview/.test(bodySources.hoverTip));
 
   //#endregion
 

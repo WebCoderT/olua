@@ -31,9 +31,6 @@ export default class FashionBody extends Component {
     return FashionBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 卡片示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 顶部「当前穿戴」行（文案随穿脱变） */
   @property({ type: Node })
   public currentLabelNode: Node | null = null;
@@ -49,7 +46,6 @@ export default class FashionBody extends Component {
   public content: Node | null = null;
 
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));

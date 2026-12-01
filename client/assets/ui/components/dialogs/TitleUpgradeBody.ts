@@ -1,10 +1,8 @@
-import { _decorator, Component, Label, Node, Prefab, Size } from "cc";
+import { _decorator, Component, Label, Node, Prefab } from "cc";
+import ShowLine from "../common/ShowLine";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
-import { drawVectorIcon } from "../../helpers/VectorIcon";
-import { icons } from "../../../configs/layout/icons";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { titleUpgradeDialogLayout } from "../../../configs/layout/dialogs/growth";
 
 const { ccclass, property } = _decorator;
 
@@ -32,9 +30,6 @@ export default class TitleUpgradeBody extends Component {
     return TitleUpgradeBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 三栏示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
   @property({ type: Node })
   public center: Node | null = null;
@@ -56,15 +51,18 @@ export default class TitleUpgradeBody extends Component {
   /** 按钮下提示行（框 + 金勾槽位 + 文本） */
   @property({ type: Node })
   public showline: Node | null = null;
-  /** 提示行左侧金勾槽位（Graphics 现画，见 onLoad） */
-  @property({ type: Node })
-  public showlineCheck: Node | null = null;
-  /** 提示行文本 */
-  @property({ type: Node })
-  public showlineTextNode: Node | null = null;
-  /** `showlineText` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  /**
+   * 提示行组件（`lib/ShowLine.prefab` 实例，#1689）
+   *
+   * 框 / 金勾 / 文字三件都在库件里：金勾由 `ShowLine.onLoad` 现画，文案由 `setText()` 写。
+   * 四个成长窗共用同一份，不再各抄一遍「槽位 + Graphics + Label」。
+   */
+  public get showlineView(): ShowLine | null {
+    return this.showline?.getComponent(ShowLine) ?? null;
+  }
+  /** `showline` 的 Label（文字是 `TextLabel.prefab` 实例，Label 现取） */
   public get showlineText(): Label | null {
-    return this.showlineTextNode?.getComponent(Label) ?? null;
+    return this.showlineView?.label ?? null;
   }
   /** 消耗行的数值（下一阶价格） */
   @property({ type: Node })
@@ -81,31 +79,28 @@ export default class TitleUpgradeBody extends Component {
     return this.balanceValueNode?.getComponent(Label) ?? null;
   }
   /** 升级按钮 */
-  @property({ type: ToneButton })
-  public upgradeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public upgradeButtonNode: Node | null = null;
+  /** `upgradeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get upgradeButton(): ToneButton | null {
+    return this.upgradeButtonNode?.getComponent(ToneButton) ?? null;
+  }
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
-    // 提示行的金勾是 Graphics 现画的（绘制指令不进 prefab，与 RoundRect 那类坑同源）：
-    // 旧工厂 createGrowthShowline 也是运行时画，这里照同尺寸同色补上
-    const line = titleUpgradeDialogLayout.showline;
-    if (this.showlineCheck) {
-      drawVectorIcon(this.showlineCheck, icons.growthCheck, new Size(line.checkSize, line.checkSize), line.checkColor, 1.7);
-    }
+    // 金勾由 `lib/ShowLine.prefab` 的 ShowLine.onLoad 现画（#1689：四个成长窗共用一份）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
   public isComplete(): boolean {
     return !!(
-      this.editorPreview &&
       this.scroll &&
       this.content &&
       this.stageSlot &&
       this.infoSlot &&
       this.attributeSlot &&
-      this.showlineText &&
+      this.showlineView &&
       this.costValue &&
       this.balanceValue &&
       this.upgradeButton
@@ -114,7 +109,7 @@ export default class TitleUpgradeBody extends Component {
 
   /** 写提示行文案（各窗文案在 layout.showline.text） */
   public setShowline(text: string): void {
-    if (this.showlineText) this.showlineText.string = text;
+    this.showlineView?.setText(text);
   }
 
 }

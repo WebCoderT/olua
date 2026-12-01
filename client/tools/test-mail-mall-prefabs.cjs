@@ -21,7 +21,9 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -230,10 +232,11 @@ try {
     }
 
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    // 外壳由运行时 createDialog 建；页脚自 #1673 起整体退役
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("prefab 里没有已删除的 DialogFoot 组件（#1669）", !JSON.stringify(objs).includes("68e5fUsxkFP4ZZJMD6CoUCh"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")));
@@ -302,13 +305,12 @@ try {
   check(`小结摆位 = layout.summary（${MAIL_SUMMARY.x},${MAIL_SUMMARY.y}）`, mailSummary?._lpos.x === MAIL_SUMMARY.x && mailSummary?._lpos.y === MAIL_SUMMARY.y);
   check("小结居中（与 createLabel 缺省一致，靠左是靠 240 宽块摆出来的）", mailPrefab.compOf(mailSummary, "cc.Label")?._horizontalAlign === 1);
   for (const [field, expect, tone] of [["claimAll", MAIL_CLAIM, "solidGold"], ["announcement", MAIL_ANNOUNCE, "solidStone"]]) {
-    const node = mailPrefab.byName(mailContract.nodes[field]);
-    const button = mailPrefab.compOf(node, TYPES.toneButton);
-    check(`${field} 挂 ToneButton（实底档，不再借 TabItem 的 active 态）`, !!button);
-    check(`${field} 档位 = ${tone}（绿/红/黄/灰四实底色之一）`, button?.tone === tone, `${button?.tone}`);
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-    const size = mailPrefab.sizeOf(node);
-    check(`${field} 尺寸 = layout（${expect.width}×${expect.height}）`, size?.width === expect.width && size?.height === expect.height, `${size?.width}×${size?.height}`);
+    // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+    const button = buttonPropsOf(mailPrefab.objs, mailPrefab.byName(mailContract.nodes[field]));
+    check(`${field} 是 lib/ToneButton.prefab 实例（实底档，不再借 TabItem 的 active 态）`, button.isInstance);
+    check(`${field} 档位 = ${tone}（绿/红/黄/灰四实底色之一）`, button.tone === tone, `${button.tone}`);
+    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, button.pos?.x === expect.x && button.pos?.y === expect.y, `(${button.pos?.x},${button.pos?.y})`);
+    check(`${field} 尺寸 = layout（${expect.width}×${expect.height}）`, button.size?.w === expect.width && button.size?.h === expect.height, `${button.size?.w}×${button.size?.h}`);
   }
 
   // 频道页签条（#1681）：一枚 `TabBar.prefab` 实例装下五枚页签 + 未读红点
@@ -345,11 +347,8 @@ try {
   check("内容容器是纵向 Layout + CONTAINER", mailLayoutComp?._layoutType === 2 && mailLayoutComp?._resizeMode === 1);
   check("内容容器行距 = layout.row.gap（sp3）", mailLayoutComp?._spacingY === SP.sp3, `${mailLayoutComp?._spacingY} vs ${SP.sp3}`);
 
-  check("外壳示意含三行邮件（列表不空才看得出界面）", ["preview_row_0", "preview_row_1", "preview_row_2"].every((n) => !!mailPrefab.byName(n)));
-  check(
-    "邮件行示意宽 = layout.row.size（示意与真行同尺）",
-    mailPrefab.sizeOf(mailPrefab.byName("preview_row_0"))?.width === num(fieldBody(mailLayout, "row"), /size: new Size\((\d+), \d+\)/, "mail.row.width"),
-  );
+  // 邮件行 prefab（MailRow）还没建（#1689 登记待办）：滚动框留空，prefab 里不许有手画行
+  check("邮件列表 content 留空（行 prefab 待建）", (mailContent?._children ?? []).length === 0, `实际 ${(mailContent?._children ?? []).length} 个子节点`);
 
   checkBody(mailPrefab, JSON.parse(read("assets/ui/components/dialogs/MailBody.ts.meta")).uuid, mailContract, "MailBody");
 
@@ -391,14 +390,14 @@ try {
     ["lastPageButton", MALL_PAGER.last],
   ]) {
     const node = mallPrefab.byName(mallContract.nodes[field]);
-    check(`${field} 挂 ToneButton`, !!mallPrefab.compsOf(node).find((c) => c.__type__ === TYPES.toneButton));
+    const btn = buttonPropsOf(mallPrefab.objs, node);
+    check(`${field} 是 lib/ToneButton.prefab 实例（#1689）`, btn.isInstance);
     check(
       `${field} 摆位 = layout.pagination（${expect.x},${expect.y}）`,
-      node?._lpos.x === expect.x && node?._lpos.y === expect.y,
-      `(${node?._lpos.x},${node?._lpos.y})`,
+      btn.pos?.x === expect.x && btn.pos?.y === expect.y,
+      `(${btn.pos?.x},${btn.pos?.y})`,
     );
-    const size = mallPrefab.sizeOf(node);
-    check(`${field} 尺寸 = pagination.buttonSize`, size?.width === MALL_PAGER.buttonWidth && size?.height === MALL_PAGER.buttonHeight, `${size?.width}×${size?.height}`);
+    check(`${field} 尺寸 = pagination.buttonSize`, btn.size?.w === MALL_PAGER.buttonWidth && btn.size?.h === MALL_PAGER.buttonHeight);
     check(`${field} 挂在卡片区下（坐标是卡片区相对的）`, node?._parent?.__id__ === mallPrefab.objs.indexOf(mallList));
   }
   const indicator = mallPrefab.byName(mallContract.nodes.pageIndicator);
@@ -414,12 +413,8 @@ try {
   check("空态提示默认隐藏（渲染时按有没有货切）", emptyTip?._active === false);
   check("空态提示摆位 = layout.emptyTip", emptyTip?._lpos.x === MALL_EMPTY.x && emptyTip?._lpos.y === MALL_EMPTY.y);
 
-  check("外壳示意含三枚分类页签示意", ["preview_tab_0", "preview_tab_2"].every((n) => !!mallPrefab.byName(n)));
-  check("外壳示意含三张卡片示意", ["preview_card_0", "preview_card_2"].every((n) => !!mallPrefab.byName(n)));
-  check(
-    "卡片示意宽 ≈ 卡片区均分三列（示意与真卡同尺）",
-    Math.abs(mallPrefab.sizeOf(mallPrefab.byName("preview_card_0"))?.width - (MALL_LIST.width - 2 * num(fieldBody(mallLayout, "card"), /gapX: (\d+),/, "mall.card.gapX")) / 3) < 2,
-  );
+  // 商品卡 prefab 还没建（#1689 登记待办）：滚动框留空，prefab 里不许有手画卡
+  check("商城 prefab 里没有示意页签 / 示意卡", !["preview_tab_0", "preview_tab_2", "preview_card_0", "preview_card_2"].some((n) => !!mallPrefab.byName(n)));
 
   checkBody(mallPrefab, JSON.parse(read("assets/ui/components/dialogs/MallBody.ts.meta")).uuid, mallContract, "MallBody");
 
@@ -440,7 +435,7 @@ try {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
-    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
   }
   check("MailBody: onLoad 拦列表视口穿透", /blockClickThrough\(this\.list\)/.test(mailBodySource));
   // #1681：角标不再逐个持字段 —— 十枚 `dotXxx` / `dotLabelXxx` 收成页签条一条
@@ -549,7 +544,7 @@ try {
 
   // 行 / 页签 / 卡片名不进 prefab
   const mailRuntimeRows = namesOf(mailObjs).filter((n) => /^mail_(title|desc|flag|meta|action|remove)_/.test(n));
-  check("反证：邮件行名不进 prefab（数据驱动，只在 preview 里示意）", mailRuntimeRows.length === 0, mailRuntimeRows.join(","));
+  check("反证：邮件行名不进 prefab（数据驱动，运行时按 MailStore 建）", mailRuntimeRows.length === 0, mailRuntimeRows.join(","));
   const mallRuntimeTabs = namesOf(mallObjs).filter((n) => /^mall_tab_/.test(n));
   check("反证：分类页签名不进 prefab（数量随运营配）", mallRuntimeTabs.length === 0, mallRuntimeTabs.join(","));
   const mallRuntimeCards = namesOf(mallObjs).filter((n) => /^mall_(card|good|buy)_/.test(n));
@@ -557,14 +552,20 @@ try {
 
   // 分页五件必须是卡片区的子节点（否则坐标会偏）
   const pagerFields = ["firstPageButton", "prevPageButton", "nextPageButton", "lastPageButton", "pageIndicator"];
+  /** #1689：四枚分页键是 lib 实例（摆位在 override 里），页码是实体 Label（摆位在节点上） */
+  const pagerPosOf = (f) => {
+    const node = mallPrefab.byName(mallContract.nodes[f]);
+    const btn = buttonPropsOf(mallPrefab.objs, node);
+    return btn.isInstance ? btn.pos : node?._lpos;
+  };
   check(
     "反证：分页五件全部挂在卡片区下（不是弹窗根）",
     pagerFields.every((f) => mallPrefab.byName(mallContract.nodes[f])?._parent?.__id__ === mallPrefab.objs.indexOf(mallList)),
   );
   check(
     "反证：分页五件不在卡片区可视范围内（y 低于 -119 —— 与卡片不重叠）",
-    pagerFields.every((f) => mallPrefab.byName(mallContract.nodes[f])._lpos.y < -MALL_LIST.height / 2),
-    pagerFields.map((f) => `${f}:${mallPrefab.byName(mallContract.nodes[f])._lpos.y}`).join(" "),
+    pagerFields.every((f) => (pagerPosOf(f)?.y ?? 0) < -MALL_LIST.height / 2),
+    pagerFields.map((f) => `${f}:${pagerPosOf(f)?.y}`).join(" "),
   );
 
   // 两个容器确实空（内容运行时建）

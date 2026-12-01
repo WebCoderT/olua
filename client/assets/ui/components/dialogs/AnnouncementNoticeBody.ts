@@ -64,8 +64,12 @@ export default class AnnouncementNoticeBody extends Component {
   @property({ type: Node })
   public itemTemplate: Node | null = null;
   /** 「我知道了」（中号常规档） */
-  @property({ type: ToneButton })
-  public confirmButton: ToneButton | null = null;
+  @property({ type: Node })
+  public confirmButtonNode: Node | null = null;
+  /** `confirmButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get confirmButton(): ToneButton | null {
+    return this.confirmButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）

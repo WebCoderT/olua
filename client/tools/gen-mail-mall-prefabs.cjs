@@ -7,11 +7,11 @@
  *   + 邮件滚动列表）
  * - `MallDialog.prefab`（850×540：绑定元宝胶囊 + 分类页签容器 + 卡片区 + 空态提示 + 分页五件）
  *
- * 两窗都**没有页脚**（#1673 起页脚整体退役），`shellPreview` 只给尺寸 / 标题 / 眉题。
+ * 两窗都**没有页脚**（#1673 起页脚整体退役）。
  *
- * 两窗都是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点、第一子节点是
- * `editor_preview`（真外壳 + 内容示意），运行时 `Body.onLoad` 整块隐藏。外壳仍由
- * `GameUiHelper.createDialog` 运行时建（`DialogFrame.prefab`），本 prefab 只管壳内。
+ * 两窗都是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有
+ * `editor_preview`：prefab 只留真实静态件。外壳仍由 `GameUiHelper.createDialog` 运行时建
+ * （`DialogFrame.prefab`），本 prefab 只管壳内。
  *
  * ## 什么进了 prefab、什么没进
  *
@@ -26,7 +26,7 @@
  * | 商城分类页签 | 分类数由运营在管理端增删（`getMallCategories()`） |
  * | 商品卡片 | 每页整批销毁重建（分页的意义），任何时刻只有一页的节点 |
  *
- * 没进 prefab 的那三样在 `editor_preview` 里各画几件示意，编辑器打开就是完整界面。
+ * 没进 prefab 的那三样运行时建：滚动框里不放任何手画副本（行 prefab 还没有，留空 content）。
  *
  * ## 角标必须换载体
  *
@@ -39,7 +39,7 @@
  *
  * 用法：node client/tools/gen-mail-mall-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, shellPreview, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
@@ -105,139 +105,8 @@ function buildMailDialog() {
   const DOT = { radius: 8, offsetX: 14, offsetY: 10, fontSize: 10 };
   /** 邮件列表（layout.list：556×268 中心 -22；行距走 layout.row.gap = 6） */
   const LIST = { x: 0, y: -22, width: 556, height: 268, spacingY: 6 };
-  /**
-   * 邮件行示意（layout.row：552×62、间距 6、未读点 + 标题/摘要 + 来源时间 + 两枚键）
-   *
-   * 行是数据驱动的（`MailStore.visible()`），prefab 里只在 editor_preview 画三行 ——
-   * 顶行中心 81 = 列表顶 112 − 行高一半 31。
-   */
-  const ROW = {
-    width: 552,
-    height: 62,
-    centers: [81, 13, -55],
-    flag: { x: -260, size: 7 },
-    title: { x: -82, y: 14, width: 330, height: 20, fontSize: 13 },
-    desc: { x: -82, y: -8, width: 330, height: 16, fontSize: 11 },
-    meta: { x: 140, y: 8.5, width: 100, height: 17, fontSize: 10 },
-    action: { x: 232, y: 12, width: 64, height: 22 },
-    remove: { x: 232, y: -14, width: 64, height: 20 },
-  };
-  /** 三行示意内容（未读 / 未读 / 已读：底色与描边跟着分） */
-  const DEMO = [
-    { title: "系统维护公告", desc: "今晚 23:00 起停服维护约 30 分钟", kind: "系统", time: "11-30 14:22", read: false, claim: "领 取" },
-    { title: "成就达成：初入江湖", desc: "绑定元宝 ×200 · 金创药 ×3", kind: "成就", time: "11-30 09:05", read: false, claim: "领 取" },
-    { title: "好友 小满 的留言", desc: "晚上一起打沃玛教主？", kind: "社交", time: "11-29 21:40", read: true, claim: "已领" },
-  ];
-
   const root = b.node("MailDialog", null, {});
   b.ui(root, W, H);
-
-  // ① 外壳实例
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "消 息",
-    eyebrow: "信 箱",
-  });
-
-  // ② 三行邮件示意（只画在 preview 里：真列表视口是空容器，会透出底下的示意）
-  DEMO.forEach((row, index) => {
-    const cy = ROW.centers[index];
-    const name = `preview_row_${index}`;
-    const plate = b.roundRect(name, preview, {
-      x: 0,
-      y: cy,
-      w: ROW.width,
-      h: ROW.height,
-      fill: row.read ? T.surface[2] : T.surface[3],
-      stroke: row.read ? T.line[1] : T.line[3],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    b.fillCircle("preview_row_flag", plate, {
-      x: row.read ? ROW.flag.x : ROW.flag.x,
-      y: 0,
-      w: ROW.flag.size,
-      h: ROW.flag.size,
-      fill: row.read ? T.line[1] : T.gold[4],
-    });
-    b.text("preview_row_title", plate, {
-      x: ROW.title.x,
-      y: ROW.title.y,
-      w: ROW.title.width,
-      h: ROW.title.height,
-      text: row.title,
-      fontSize: ROW.title.fontSize,
-      color: row.read ? T.text[2] : T.gold[5],
-      hAlign: 0,
-    });
-    b.text("preview_row_desc", plate, {
-      x: ROW.desc.x,
-      y: ROW.desc.y,
-      w: ROW.desc.width,
-      h: ROW.desc.height,
-      text: row.desc,
-      fontSize: ROW.desc.fontSize,
-      color: T.text[3],
-      hAlign: 0,
-    });
-    b.text("preview_row_meta_kind", plate, {
-      x: ROW.meta.x,
-      y: ROW.meta.y,
-      w: ROW.meta.width,
-      h: ROW.meta.height,
-      text: row.kind,
-      fontSize: ROW.meta.fontSize,
-      color: T.text[4],
-      hAlign: 2,
-    });
-    b.text("preview_row_meta_time", plate, {
-      x: ROW.meta.x,
-      y: -ROW.meta.y,
-      w: ROW.meta.width,
-      h: ROW.meta.height,
-      text: row.time,
-      fontSize: ROW.meta.fontSize,
-      color: T.text[4],
-      hAlign: 2,
-    });
-    const action = b.roundRect("preview_row_action", plate, {
-      x: ROW.action.x,
-      y: ROW.action.y,
-      w: ROW.action.width,
-      h: ROW.action.height,
-      fill: row.read ? T.surface[4] : color(53, 112, 79),
-      lineWidth: 0,
-      radius: T.radius.r1,
-    });
-    b.text("preview_row_action_label", action, {
-      x: 0,
-      y: 0,
-      w: ROW.action.width,
-      h: ROW.action.height,
-      text: row.claim,
-      fontSize: 10,
-      color: row.read ? T.text[4] : ON_EMBER,
-    });
-    const remove = b.roundRect("preview_row_remove", plate, {
-      x: ROW.remove.x,
-      y: ROW.remove.y,
-      w: ROW.remove.width,
-      h: ROW.remove.height,
-      fill: T.surface[3],
-      lineWidth: 0,
-      radius: T.radius.r1,
-    });
-    b.text("preview_row_remove_label", remove, {
-      x: 0,
-      y: 0,
-      w: ROW.remove.width,
-      h: ROW.remove.height,
-      text: "删 除",
-      fontSize: 10,
-      color: T.text[2],
-    });
-  });
 
   // ③ 顶部小结 + 两枚抬头键（实体件；小结居中于靠左的 240 宽块，与 `createLabel` 缺省一致）
   //
@@ -293,7 +162,6 @@ function buildMailDialog() {
   const list = scrollList(b, root, "mail_list", LIST);
 
   b.custom(scriptType("ui/components/dialogs/MailBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     summaryNode: { __id__: summary },
     claimAll: { __id__: claimAll.node },
     announcement: { __id__: announcement.node },
@@ -343,131 +211,10 @@ function buildMallDialog() {
     columns: { first: -162, prev: -90, next: 90, last: 162 },
     indicator: { width: 100, height: 24 },
   };
-  /**
-   * 示意图签（editor_preview 里三枚，88×28 居中横排；分类数不定所以只是示意）
-   *
-   * 真页签由 `MallDialog.buildTabs` 建到 `mall_tabs` 容器里（宽按个数压缩）。
-   */
-  const DEMO_TABS = { texts: ["装 备", "药 品", "材 料"], x: [-96, 0, 96], width: 88, height: 28, fontSize: 12 };
-  /**
-   * 示意卡片（3 列：卡宽 = (802 − 2×10)/3 ≈ 260.67，取 260；卡高 114、行距 10）
-   *
-   * 顶行中心 = 卡片区半高 119 − 卡高一半 57 = 62（卡片区相对坐标）。
-   * 卡内几何照 `createCard` 的推导：padding 12 → 图标 46 → 文字块 → 价格/按钮贴底。
-   */
-  const CARD = {
-    width: 260,
-    height: 114,
-    gapX: 270,
-    columns: [-270, 0, 270],
-    padding: 12,
-    icon: 46,
-    iconX: -95,
-    iconY: 22,
-    textX: 28,
-    textWidth: 180,
-    nameY: 36,
-    kindY: 20.5,
-    priceX: -58,
-    buyX: 90,
-    buyY: -33,
-    buyWidth: 56,
-    buyHeight: 24,
-  };
-  const DEMO_CARDS = [
-    { name: "炼狱战刃", kind: "锋锐 · 之力", price: "1,200" },
-    { name: "金创药（小）", kind: "药品", price: "50" },
-    { name: "黑铁矿石", kind: "材 料", price: "80" },
-  ];
-
   const root = b.node("MallDialog", null, {});
   b.ui(root, W, H);
 
-  // ① 外壳实例
-  const preview = shellPreview(b, root, {
-    width: W,
-    height: H,
-    title: "商 城",
-    eyebrow: "快捷键 · M",
-  });
-
-  // ② 三枚分类页签示意 + 三张商品卡片示意（真件是空容器，编辑器里靠它们看版式）
-  DEMO_TABS.texts.forEach((text, index) => {
-    b.toneButton(`preview_tab_${index}`, preview, {
-      x: DEMO_TABS.x[index],
-      y: TABS.y,
-      w: DEMO_TABS.width,
-      h: DEMO_TABS.height,
-      text,
-      fontSize: DEMO_TABS.fontSize,
-      tone: index === 0 ? "gold" : "ghost",
-    });
-  });
-  DEMO_CARDS.forEach((card, index) => {
-    const cy = LIST.y + 62;
-    const plate = b.group(`preview_card_${index}`, preview, { x: CARD.columns[index], y: cy, w: CARD.width, h: CARD.height });
-    b.roundRect("card_plate", plate, {
-      x: 0,
-      y: 0,
-      w: CARD.width,
-      h: CARD.height,
-      fill: T.surface[3],
-      stroke: T.line[2],
-      lineWidth: 1,
-      radius: T.radius.r3,
-    });
-    b.roundRect("card_icon", plate, {
-      x: CARD.iconX,
-      y: CARD.iconY,
-      w: CARD.icon,
-      h: CARD.icon,
-      fill: T.surface.input,
-      stroke: T.line[1],
-      lineWidth: 1,
-      radius: T.radius.r2,
-    });
-    b.text("card_name", plate, {
-      x: CARD.textX,
-      y: CARD.nameY,
-      w: CARD.textWidth,
-      h: 18,
-      text: card.name,
-      fontSize: 13,
-      color: T.gold[4],
-      hAlign: 0,
-    });
-    b.text("card_kind", plate, {
-      x: CARD.textX,
-      y: CARD.kindY,
-      w: CARD.textWidth,
-      h: 13,
-      text: card.kind,
-      fontSize: 10,
-      color: T.text[4],
-      hAlign: 0,
-    });
-    b.text("card_price", plate, {
-      x: CARD.priceX,
-      y: CARD.buyY,
-      w: 120,
-      h: CARD.buyHeight,
-      text: card.price,
-      fontSize: 12,
-      color: T.gold[4],
-      hAlign: 0,
-    });
-    b.toneButton("card_buy", plate, {
-      x: CARD.buyX,
-      y: CARD.buyY,
-      w: CARD.buyWidth,
-      h: CARD.buyHeight,
-      text: "购 买",
-      fontSize: 12,
-      tone: "gold",
-    });
-  });
-
-  // ③ 绑定元宝胶囊（GlassPanel：金点 + 文字；旧工厂 createGlassPlate(size, r=高一半, border=line[2], fill=scrim)）
+  // ① 绑定元宝胶囊（GlassPanel：金点 + 文字；旧工厂 createGlassPlate(size, r=高一半, border=line[2], fill=scrim)）
   const balance = b.glassPanel("mall_balance", root, {
     x: BALANCE.x,
     y: BALANCE.y,
@@ -553,15 +300,14 @@ function buildMallDialog() {
   });
 
   b.custom(scriptType("ui/components/dialogs/MallBody.ts.meta"), root, {
-    editorPreview: { __id__: preview },
     bindGoldNode: { __id__: bindGold },
     tabsRoot: { __id__: tabsRoot },
     list: { __id__: list },
     emptyTipNode: { __id__: emptyTip },
-    firstPageButton: { __id__: firstPage.tone },
-    prevPageButton: { __id__: prevPage.tone },
-    nextPageButton: { __id__: nextPage.tone },
-    lastPageButton: { __id__: lastPage.tone },
+    firstPageButtonNode: { __id__: firstPage.node },
+    prevPageButtonNode: { __id__: prevPage.node },
+    nextPageButtonNode: { __id__: nextPage.node },
+    lastPageButtonNode: { __id__: lastPage.node },
     pageIndicatorNode: { __id__: pageIndicator },
   });
 

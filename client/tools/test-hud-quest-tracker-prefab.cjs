@@ -15,6 +15,8 @@
 const fs = require("fs");
 const path = require("path");
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+/** #1689：按钮是 lib 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -103,7 +105,9 @@ try {
   // 细线是逐条 alpha 递减的矢量几何 → 槽位只留 UITransform
   check("QuestTracker：细线槽只有 UITransform（Graphics 现画）", Boolean(compOf(rule, "cc.UITransform")) && !compOf(rule, "cc.Graphics"));
   check("QuestTracker：细线槽宽 224（右缘给「详」按钮留 34）", compOf(rule, "cc.UITransform")?._contentSize.width === 224);
-  check("QuestTracker：「详」按钮是 ToneButton 载体且 tone = gold", Boolean(compOf(detail, compressUuid(metaUuid("assets/ui/components/common/ToneButton.ts.meta")))) && compsOf(detail).some((c) => c.tone === "gold"));
+  // #1689：按钮收口成 `lib/ToneButton.prefab` 实例，有效值读 override（组件不在宿主 prefab 里）
+  const detailBtn = buttonPropsOf(objs, detail);
+  check("QuestTracker：「详」按钮是 lib/ToneButton.prefab 实例且 tone = gold", detailBtn.isInstance && detailBtn.tone === "gold", `${detailBtn.tone}`);
 
   const view = compOf(root, compressUuid(metaUuid("assets/ui/components/hud/QuestTrackerView.ts.meta")));
   check("QuestTracker：视图组件在根上", Boolean(view));

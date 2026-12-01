@@ -144,7 +144,6 @@ export const mailDialogLayout = {
 export const mailDialogPrefab = {
   name: "MailDialog",
   nodes: {
-    editorPreview: "editor_preview",
     summary: "mail_summary",
     claimAll: "mail_claim_all",
     announcement: "mail_announcement",

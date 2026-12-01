@@ -74,10 +74,6 @@ export default class RoleInfoBody extends Component {
     return RoleInfoBody.prefab;
   }
 
-  /** 仅编辑器可见的预览块（底板 / 标题 / 内观占位 / 自动穿戴占位）；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
-  /** 内观容器（RoleInShowView 运行时挂进来；prefab 里的角色剪影在 editorPreview 里） */
   @property({ type: Node })
   public inShowSlot: Node | null = null;
   /** 左侧装备槽分组容器（5 格竖排） */
@@ -109,7 +105,6 @@ export default class RoleInfoBody extends Component {
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板/假标题
-    if (this.editorPreview) this.editorPreview.active = false;
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */

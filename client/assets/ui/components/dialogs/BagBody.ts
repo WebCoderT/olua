@@ -30,24 +30,37 @@ export default class BagBody extends Component {
     return BagBody.prefab;
   }
 
-  /** 仅编辑器可见的外壳 + 格子示意；运行时整块隐藏 */
-  @property({ type: Node })
-  public editorPreview: Node | null = null;
   /** 网格挂载槽位（(0,0)，`BagGridView` 挂这里；网格自己带 (0,6) 的行列偏移） */
   @property({ type: Node })
   public gridSlot: Node | null = null;
   /** 底部「一键整理」（ghost 档） */
-  @property({ type: ToneButton })
-  public tidyButton: ToneButton | null = null;
+  @property({ type: Node })
+  public tidyButtonNode: Node | null = null;
+  /** `tidyButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get tidyButton(): ToneButton | null {
+    return this.tidyButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「自动回收」（金键） */
-  @property({ type: ToneButton })
-  public autoRecycleButton: ToneButton | null = null;
+  @property({ type: Node })
+  public autoRecycleButtonNode: Node | null = null;
+  /** `autoRecycleButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get autoRecycleButton(): ToneButton | null {
+    return this.autoRecycleButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「自动使用」（金键） */
-  @property({ type: ToneButton })
-  public autoUseButton: ToneButton | null = null;
+  @property({ type: Node })
+  public autoUseButtonNode: Node | null = null;
+  /** `autoUseButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get autoUseButton(): ToneButton | null {
+    return this.autoUseButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 底部「丢弃」（危险档；开关式，文案在「丢弃 / 退出丢弃」间切换） */
-  @property({ type: ToneButton })
-  public discardButton: ToneButton | null = null;
+  @property({ type: Node })
+  public discardButtonNode: Node | null = null;
+  /** `discardButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get discardButton(): ToneButton | null {
+    return this.discardButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 计数行左端（已用 / 总数 格） */
   @property({ type: Node })
   public countLabelNode: Node | null = null;
@@ -63,7 +76,6 @@ export default class BagBody extends Component {
     return this.countHintNode?.getComponent(Label) ?? null;
   }
   protected onLoad() {
-    if (this.editorPreview) this.editorPreview.active = false;
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }

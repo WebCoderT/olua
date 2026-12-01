@@ -80,8 +80,12 @@ export default class ZoneSelectBody extends Component {
   @property({ type: Node })
   public tagTemplate: Node | null = null;
   /** 取消按钮 */
-  @property({ type: ToneButton })
-  public closeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public closeButtonNode: Node | null = null;
+  /** `closeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get closeButton(): ToneButton | null {
+    return this.closeButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // 滚动区的拖动与点选只在 touch 通道；鼠标通道补一次拦截，区内点击不穿透到登录页的输入框

@@ -52,8 +52,12 @@ export default class GuildBody extends Component {
   }
   @property({ type: Node })
   public nameSlot: Node | null = null;
-  @property({ type: ToneButton })
-  public createButton: ToneButton | null = null;
+  @property({ type: Node })
+  public createButtonNode: Node | null = null;
+  /** `createButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get createButton(): ToneButton | null {
+    return this.createButtonNode?.getComponent(ToneButton) ?? null;
+  }
   @property({ type: Node })
   public listTitleNode: Node | null = null;
   /** `listTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
@@ -89,8 +93,12 @@ export default class GuildBody extends Component {
   }
   @property({ type: Node })
   public noticeSlot: Node | null = null;
-  @property({ type: ToneButton })
-  public saveButton: ToneButton | null = null;
+  @property({ type: Node })
+  public saveButtonNode: Node | null = null;
+  /** `saveButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get saveButton(): ToneButton | null {
+    return this.saveButtonNode?.getComponent(ToneButton) ?? null;
+  }
   @property({ type: Node })
   public memberTitleNode: Node | null = null;
   /** `memberTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
@@ -112,11 +120,19 @@ export default class GuildBody extends Component {
   @property({ type: Node })
   public applicantContent: Node | null = null;
   /** 退出帮会（成员） */
-  @property({ type: ToneButton })
-  public leaveButton: ToneButton | null = null;
+  @property({ type: Node })
+  public leaveButtonNode: Node | null = null;
+  /** `leaveButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get leaveButton(): ToneButton | null {
+    return this.leaveButtonNode?.getComponent(ToneButton) ?? null;
+  }
   /** 解散帮会（帮主；与退出同点摆位，二选一） */
-  @property({ type: ToneButton })
-  public disbandButton: ToneButton | null = null;
+  @property({ type: Node })
+  public disbandButtonNode: Node | null = null;
+  /** `disbandButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get disbandButton(): ToneButton | null {
+    return this.disbandButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   //#endregion
 

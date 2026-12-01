@@ -21,6 +21,8 @@
  */
 const { flattenText, textLabelUuid } = require("./lib/prefab-text-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
+/** #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override */
+const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -188,21 +190,21 @@ try {
       body: TYPES.zoneBody,
       nodeRefs: ["list", "content", "rowTemplate", "tagTemplate"],
       labelRefs: ["title", "hint"],
-      buttonRefs: ["closeButton"],
+      buttonRefs: ["closeButtonNode"],
     },
     channel: {
       name: "ChannelSelectDialog",
       body: TYPES.channelBody,
       nodeRefs: ["list", "content", "rowTemplate", "tagTemplate"],
       labelRefs: ["title", "hint"],
-      buttonRefs: ["closeButton"],
+      buttonRefs: ["closeButtonNode"],
     },
     report: {
       name: "ReportDialog",
       body: TYPES.reportBody,
       nodeRefs: ["reasonSlot"],
       labelRefs: ["title", "hint"],
-      buttonRefs: ["submitButton", "cancelButton"],
+      buttonRefs: ["submitButtonNode", "cancelButtonNode"],
     },
   };
 
@@ -370,12 +372,11 @@ try {
     // —— 取消按钮（三份都有）——
     const closeCfg = key === "report" ? report.cancel : key === "zone" ? zone.close : channel.close;
     const closeNode = byName(key === "report" ? nodesOf[key].cancel : nodesOf[key].close);
-    const closeTone = compOf(closeNode, TYPES.toneButton);
-    check("取消按钮是 ToneButton", !!closeTone);
-    check("取消按钮位置 = configs", closeNode?._lpos.x === closeCfg.x && closeNode?._lpos.y === closeCfg.y, `${closeNode?._lpos.x},${closeNode?._lpos.y}`);
-    check("取消按钮尺寸 = uiSize.middleButtonSize", sizeOf(closeNode)?.width === middleButton.width && sizeOf(closeNode)?.height === middleButton.height, `${sizeOf(closeNode)?.width}×${sizeOf(closeNode)?.height}`);
-    const closeLabel = closeTone?.labelNode && objs[closeTone.labelNode.__id__];
-    check("取消按钮 labelNode 已绑（TextLabel 实例，带 Label）", !!closeLabel && closeLabel.__type__ === "cc.Node" && !!labelOf(closeLabel), `实际 ${closeLabel?.__type__}`);
+    const closeTone = buttonPropsOf(objs, closeNode);
+    check("取消按钮是 lib/ToneButton.prefab 实例（#1689：不许再手搓一份）", closeTone.isInstance);
+    check("取消按钮位置 = configs", closeTone.pos?.x === closeCfg.x && closeTone.pos?.y === closeCfg.y, `${closeTone.pos?.x},${closeTone.pos?.y}`);
+    check("取消按钮尺寸 = uiSize.middleButtonSize", closeTone.size?.w === middleButton.width && closeTone.size?.h === middleButton.height, `${closeTone.size?.w}×${closeTone.size?.h}`);
+    check("取消按钮文案 override 非空（静态件要看得见字）", !!closeTone.text, `${closeTone.text}`);
 
     // —— 举报：类别按钮 / 输入框槽位 / 提交 ——
     if (key === "report") {
@@ -404,10 +405,10 @@ try {
       check("输入框不在 prefab 里（EditBox 由引擎自建 Label + DOM 覆盖层）", !objs.some((o) => o.__type__ === "cc.EditBox"));
 
       const submitNode = byName(nodesOf.report.submit);
-      const submitTone = compOf(submitNode, TYPES.toneButton);
-      check("提交按钮是 ToneButton", !!submitTone);
-      check("提交按钮位置 = configs", submitNode?._lpos.x === report.submit.x && submitNode?._lpos.y === report.submit.y, `${submitNode?._lpos.x},${submitNode?._lpos.y}`);
-      check("提交按钮尺寸 = uiSize.middleButtonSize", sizeOf(submitNode)?.width === middleButton.width && sizeOf(submitNode)?.height === middleButton.height);
+      const submitTone = buttonPropsOf(objs, submitNode);
+      check("提交按钮是 lib/ToneButton.prefab 实例", submitTone.isInstance);
+      check("提交按钮位置 = configs", submitTone.pos?.x === report.submit.x && submitTone.pos?.y === report.submit.y, `${submitTone.pos?.x},${submitTone.pos?.y}`);
+      check("提交按钮尺寸 = uiSize.middleButtonSize", submitTone.size?.w === middleButton.width && submitTone.size?.h === middleButton.height);
     }
 
     // —— 根挂 Body 组件 + @property 引用类型 ——
@@ -424,7 +425,12 @@ try {
       check(`Body.${nodeField} 指向 TextLabel 实例`, isTextRef(body?.[nodeField]), `实际 ${body?.[nodeField] ? objs[body[nodeField].__id__]?.__type__ : "缺失"}`);
     }
     for (const field of group.nodeRefs) check(`Body.${field} 指向 Node`, refOk(field, "cc.Node"));
-    for (const field of group.buttonRefs) check(`Body.${field} 指向 ToneButton`, refOk(field, TYPES.toneButton), `实际 ${body?.[field] ? objs[body[field].__id__]?.__type__ : "缺失"}`);
+    // #1689：按钮是 lib 实例，@property 只能指**节点**（组件在实例内部，宿主引不到）
+    for (const field of group.buttonRefs) {
+      const ref = body?.[field];
+      const target = ref ? objs[ref.__id__] : null;
+      check(`Body.${field} 指向 ToneButton 实例`, !!target && buttonPropsOf(objs, target).isInstance, `实际 ${target?.__type__ ?? "缺失"}`);
+    }
     if (key === "report") {
       check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", refOk("tabBarNode", "cc.Node"));
     }

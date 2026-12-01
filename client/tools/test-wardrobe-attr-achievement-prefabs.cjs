@@ -20,7 +20,8 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors, instanceOverride } = require("./lib/prefab-shell-assert.cjs");
+const { instanceInfoOf, buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -279,18 +280,21 @@ try {
       }
     }
 
-    // 形态：壳内本体 —— 第一子节点是 editor_preview（外壳示意压在最底层）
+    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
     const rootChildren = childrenOf(root);
-    check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === contract.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
-    // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）；页脚自 #1673 起整体退役
-    const shellErrs = shellPreviewErrors(objs, { label: contract.name });
-    check("外壳是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
+    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
+    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
+    const remnantErrs = previewRemnantErrors(objs, { label: contract.name });
+    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
-    // 契约节点全部在位
+    // 契约节点全部在位（`showline` 是嵌套实例：占位节点没有 _name，只能按 override 认）
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
-      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+      const ok = field === "showline"
+        ? instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name") === nodeName
+        : !!byName(nodeName);
+      check(`契约节点 ${field} = ${nodeName} 在位`, ok, "prefab 改层级 / 改名要同步 configs");
     }
 
     return { ...p, meta, root };
@@ -325,31 +329,23 @@ try {
 
   //#region A1. 总览双窗
 
+  // #1689：称号 / 元神两窗合成**一份** prefab（静态件几何完全一致，差异只在 GrowthWardrobeConfig）
   const WARDROBE_KINDS = [
     {
-      key: "title",
+      key: "overview",
       body: "GrowthWardrobeBody",
-      dialog: "TitleWardrobeDialog",
-      field: "titleWardrobeDialogPrefab",
-      contract: contractOf(growthConfig, "titleWardrobeDialogPrefab"),
+      dialog: "WardrobeOverviewDialog",
+      field: "wardrobeOverviewDialogPrefab",
+      contract: contractOf(growthConfig, "wardrobeOverviewDialogPrefab"),
       anim: titleAnim,
       info: titleInfo,
-    },
-    {
-      key: "soul",
-      body: "GrowthWardrobeBody",
-      dialog: "SoulWardrobeDialog",
-      field: "soulWardrobeDialogPrefab",
-      contract: contractOf(growthConfig, "soulWardrobeDialogPrefab"),
-      anim: soulAnim,
-      info: soulInfo,
     },
   ];
 
   const BODY_REFS = [
-    "editorPreview", "center", "tabBarNode", "scroll", "content",
-    "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
-    "showlineTextNode", "wearButton", "effectiveButton",
+    "center", "tabBarNode", "scroll", "content",
+    "stageSlot", "infoSlot", "attributeSlot", "showline",
+    "wearButtonNode", "effectiveButtonNode",
   ];
 
   for (const kind of WARDROBE_KINDS) {
@@ -413,33 +409,25 @@ try {
       ["wearButton", wearX, wearY, wearWidth, wearHeight],
       ["effectiveButton", effX, effY, wearWidth, wearHeight],
     ]) {
-      const button = byName(g[field]);
-      const tone = compOf(button, TYPES.toneButton);
-      check(`${field} 是 ToneButton`, !!tone);
-      check(`${field} 档位 = primary（与旧 createToneButton 实参一致）`, tone?.tone === "primary", `${tone?.tone}`);
-      check(`${field} 几何 = wardrobeActions`, button?._lpos.x === x && button?._lpos.y === y && sizeOf(button)?.width === w && sizeOf(button)?.height === h, `(${button?._lpos.x},${button?._lpos.y}) ${sizeOf(button)?.width}×${sizeOf(button)?.height}`);
-      const toneLabel = tone?.labelNode && objs[tone.labelNode.__id__];
-      check(`${field}.labelNode 已绑（TextLabel 实例，带 Label）`, !!toneLabel && toneLabel.__type__ === "cc.Node" && !!compOf(toneLabel, "cc.Label"));
+      // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
+      const tone = buttonPropsOf(objs, byName(g[field]));
+      check(`${field} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, tone.isInstance);
+      check(`${field} 档位 = primary（与旧 createToneButton 实参一致）`, tone.tone === "primary", `${tone.tone}`);
+      check(`${field} 几何 = wardrobeActions`, tone.pos?.x === x && tone.pos?.y === y && tone.size?.w === w && tone.size?.h === h, `(${tone.pos?.x},${tone.pos?.y}) ${tone.size?.w}×${tone.size?.h}`);
+      check(`${field} 文案 override 非空（静态件要看得见字）`, !!tone.text, `${tone.text}`);
     }
 
-    // ⑥ 提示行 = growthShowline
-    const showline = byName(g.showline);
+    // ⑥ 提示行 = `lib/ShowLine.prefab` 实例（#1689）：框 / 金勾 / 文字几何全在库件里
+    const showLineMeta = JSON.parse(read("assets/ui/prefabs/lib/ShowLine.prefab.meta"));
+    const lineId = objs.findIndex((o, idx) => o.__type__ === "cc.Node" && instanceInfoOf(objs, idx)?.uuid === showLineMeta.uuid);
+    check("提示行是 ShowLine.prefab 实例", lineId >= 0, "找不到实例占位节点");
+    const linePos = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_lpos");
     check(
-      "提示行几何 = growthShowline",
-      showline?._lpos.x === showlineX && showline?._lpos.y === showlineY && sizeOf(showline)?.width === showlineWidth && sizeOf(showline)?.height === showlineHeight,
-      `(${showline?._lpos.x},${showline?._lpos.y}) ${sizeOf(showline)?.width}×${sizeOf(showline)?.height}`,
+      "提示行摆位 = growthShowline.position",
+      linePos?.x === showlineX && linePos?.y === showlineY,
+      `(${linePos?.x},${linePos?.y}) / 期望 (${showlineX},${showlineY})`,
     );
-    check("提示行底色是 GlassPanel", !!compOf(childrenOf(showline)[0], TYPES.glassPanel));
-    const checkNode = byName(g.showlineCheck);
-    check("提示行金勾槽位尺寸 = growthShowline.checkSize", sizeOf(checkNode)?.width === checkSize && sizeOf(checkNode)?.height === checkSize, `${sizeOf(checkNode)?.width}×${sizeOf(checkNode)?.height}`);
-    check("提示行金勾贴左内边距", checkNode?._lpos.x === -showlineWidth / 2 + showlinePad + checkSize / 2, `${checkNode?._lpos.x}`);
-    const showlineText = byName(g.showlineText);
-    check("提示行文本换行（长文案不溢出）", compOf(showlineText, "cc.Label")?._enableWrapText === true);
-    check(
-      "提示行文本宽 = 框宽 - 两侧内边距 - 勾 - 间距",
-      sizeOf(showlineText)?.width === showlineWidth - showlinePad * 2 - checkSize - showlineGap,
-      `${sizeOf(showlineText)?.width}`,
-    );
+    check("提示行名字走 override", instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name") === g.showline);
 
     // ⑧ Body 组件：存在、@property 全绑、指向的类型对
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
@@ -448,14 +436,15 @@ try {
     const refsComplete = !!bodyComp && BODY_REFS.every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
     check("Body @property 全绑", refsComplete, BODY_REFS.filter((f) => !bodyComp?.[f]).join(","));
     if (bodyComp && refsComplete) {
-      for (const f of ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"]) {
+      for (const f of ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline"]) {
         check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       }
       check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", objs[bodyComp.tabBarNode.__id__]?.__type__ === "cc.Node", `${objs[bodyComp.tabBarNode.__id__]?.__type__}`);
-      for (const f of ["wearButton", "effectiveButton"]) {
-        check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
+      // #1689：按钮是 lib 实例，@property 只能指节点
+      for (const f of ["wearButtonNode", "effectiveButtonNode"]) {
+        check(`Body.${f} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[f].__id__]).isInstance);
       }
-      check("Body.showlineTextNode 指向文字节点（节点 + Label）", objs[bodyComp.showlineTextNode.__id__]?.__type__ === "cc.Node" && !!compOf(objs[bodyComp.showlineTextNode.__id__], "cc.Label"));
+      check("Body.showline 指向 ShowLine 实例根（文字由组件现取）", objs[bodyComp.showline.__id__]?.__type__ === "cc.Node" && instanceInfoOf(objs, bodyComp.showline.__id__)?.uuid === showLineMeta.uuid);
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);
       check("Body.content 是 Body.scroll 的子节点", objs[bodyComp.content.__id__]?._parent?.__id__ === objs.indexOf(objs[bodyComp.scroll.__id__]));
     }
@@ -528,9 +517,8 @@ try {
       check("四维容器 = layout.list.size（388×190 在原点）", sizeOf(byName(g.rows))?.width === ATTR.allocSizeWidth && sizeOf(byName(g.rows))?.height === ATTR.allocSizeHeight && byName(g.rows)?._lpos.x === 0 && byName(g.rows)?._lpos.y === 0);
       // 底部说明条（`attr_foot_divider` + 两行小字）自 #1673 起整块删除 —— 这时只钉「不许回来」
       check("属性窗底部说明条已删（#1673）", !["attrFootDivider", "attrFootLeft", "attrFootRight"].some((k) => k in g), Object.keys(g).filter((k) => /foot/i.test(k)).join(","));
-      // 预览里画了两段示意（总览 10 行 + 四维 4 行）
-      check("editor_preview 里有总览行示意", !!byName("preview_overview_0_dot") && !!byName("preview_overview_9_value"));
-      check("editor_preview 里有四维行示意", !!byName("preview_attr_row_0") && !!byName("preview_attr_row_3"));
+      // 属性行是运行时生成的（总览 10 行 + 四维 4 行）：prefab 里只有容器与段标题
+      check("prefab 里没有属性行示意（运行时生成）", !p.nodes.some((n) => /^preview_(overview|attr_row)_/.test(n._name ?? "")));
       check("Body 三个写入口都在", !!bodyComp?.pointsValueNode && !!bodyComp?.overviewTitleNode && !!bodyComp?.allocTitleNode);
     }
     // 成就窗的专属几何
@@ -549,8 +537,9 @@ try {
       check("小结是 Label", !!compOf(byName(g.summary), "cc.Label"));
       check("滚动视口位置 = layout.list.position", byName(g.list)?._lpos.x === 0 && byName(g.list)?._lpos.y === ACH.listY, `(${byName(g.list)?._lpos.x},${byName(g.list)?._lpos.y})`);
       checkScroll(p, g.list, g.content, ACH.listWidth, ACH.listHeight, ACH.rowGap);
-      check("editor_preview 里有三行成就示意", !!byName("preview_row_0") && !!byName("preview_row_2"));
-      // 页脚自 #1673 起整体退役：preview 里也不再 mock 页脚（由 checkStructure 的 Foot* 反向断言统一挡）
+      // 成就行是运行时生成的：滚动框留空（行 prefab 待建），prefab 里不许有示意行
+      const achContent = byName(g.content);
+      check("成就列表 content 留空（行 prefab 待建）", (achContent?._children ?? []).length === 0, `实际 ${(achContent?._children ?? []).length} 个子节点`);
       check("Body 页签条 + 小结 + 滚动区都在", !!(bodyComp?.tabBarNode && bodyComp?.summaryNode && bodyComp?.scroll && bodyComp?.content));
     }
   }
@@ -568,10 +557,8 @@ try {
   check("Game import GrowthWardrobeBody", /import GrowthWardrobeBody from "\.\/components\/dialogs\/GrowthWardrobeBody"/.test(game));
   check("Game import AttrAllocateBody", /import AttrAllocateBody from "\.\/components\/dialogs\/AttrAllocateBody"/.test(game));
   check("Game import AchievementBody", /import AchievementBody from "\.\/components\/dialogs\/AchievementBody"/.test(game));
-  check(
-    "Game start 按 kind 注入总览双窗的 prefab",
-    /GrowthWardrobeBody\.setPrefab\("title", this\.titleWardrobeDialogPrefab\)/.test(game) && /GrowthWardrobeBody\.setPrefab\("soul", this\.soulWardrobeDialogPrefab\)/.test(game),
-  );
+  check("Game start 注入总览窗 prefab（两窗共用一份）", /GrowthWardrobeBody\.setPrefab\(this\.wardrobeOverviewDialogPrefab\)/.test(game));
+  check("Game 只剩一个总览 prefab 字段（不再按 kind 分两份）", !/titleWardrobeDialogPrefab|soulWardrobeDialogPrefab/.test(game));
   check("Game start 注入属性窗 prefab", /AttrAllocateBody\.setPrefab\(this\.attrAllocateDialogPrefab\)/.test(game));
   check("Game start 注入成就窗 prefab", /AchievementBody\.setPrefab\(this\.achievementDialogPrefab\)/.test(game));
 
@@ -583,12 +570,12 @@ try {
   for (const [name, source] of Object.entries(bodySources)) {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
-    check(`${name}: onLoad 隐藏 editor_preview`, /if \(this\.editorPreview\) this\.editorPreview\.active = false;/.test(source));
+    check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
     check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
   }
-  check("GrowthWardrobeBody: 静态 prefab 按 kind 存表", /prefabs: Partial<Record<GrowthWardrobeKind, Prefab>>/.test(bodySources.GrowthWardrobeBody));
+  check("GrowthWardrobeBody: 静态 prefab 只有一份（两窗共用）", /private static prefab: Prefab \| null = null;/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.GrowthWardrobeBody));
-  check("GrowthWardrobeBody: onLoad 补画金勾（Graphics 现画不进 prefab）", /drawVectorIcon\(this\.showlineCheck, icons\.growthCheck/.test(bodySources.GrowthWardrobeBody));
+  check("GrowthWardrobeBody: 金勾交给 ShowLine 组件（Body 不再自己画）", /showlineView/.test(bodySources.GrowthWardrobeBody) && !/drawVectorIcon/.test(bodySources.GrowthWardrobeBody));
   check("AttrAllocateBody: 有 setPoints / setSectionTitles", /public setPoints\(/.test(bodySources.AttrAllocateBody) && /public setSectionTitles\(/.test(bodySources.AttrAllocateBody));
   check("AttrAllocateBody: 底部说明条写入口已删（#1673）", !/setFootTexts|footLeft|footRight/.test(bodySources.AttrAllocateBody), "Body 还留着页脚写入口");
   check("AchievementBody: 有 tabOf / setSummary", /public tabOf\(/.test(bodySources.AchievementBody) && /public setSummary\(/.test(bodySources.AchievementBody));
@@ -596,7 +583,7 @@ try {
 
   // 三个编排类
   const wardrobeSource = read("assets/ui/components/dialogs/GrowthWardrobeDialog.ts");
-  check("总览引擎按 kind 取 prefab", /GrowthWardrobeBody\.getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
+  check("总览引擎取那一份共用 prefab（不再按 kind）", /GrowthWardrobeBody\.getPrefab\(\)/.test(wardrobeSource) && !/getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
   check("总览引擎实例化 prefab 并降级", /instantiate\(prefab\)/.test(wardrobeSource) && /console\.warn\(/.test(wardrobeSource) && /private buildLegacy\(dialog: Node, tabTexts: readonly string\[\]\)/.test(wardrobeSource));
   check("总览引擎的静态件引用全部来自 Body（不再按名字取）", /this\.listContent = view\.content;/.test(wardrobeSource) && /this\.wearButton = view\.wearButton\?\.node \?\? null;/.test(wardrobeSource));
   check("总览引擎的页签走 TabBar.setup（prefab 路径，仍留 tabItems 表给重画）", /const tabBar = view\.tabBar;/.test(wardrobeSource) && /tabBar\.setup\(\{/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
@@ -624,33 +611,33 @@ try {
   //#region C. 反证
 
   console.log("\n— C. 反证 —");
-  const titleObjs = JSON.parse(read("assets/ui/prefabs/dialogs/TitleWardrobeDialog.prefab"));
-  const soulObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SoulWardrobeDialog.prefab"));
+  const wardrobeObjs = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeOverviewDialog.prefab"));
   const attrObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab"));
   const achObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AchievementDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
 
-  check("反证：不存在的节点名拿不到", !namesOf(titleObjs).includes("不存在的节点名"));
-  check("反证：不存在的脚本 uuid 判不出", !titleObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
+  check("反证：不存在的节点名拿不到", !namesOf(wardrobeObjs).includes("不存在的节点名"));
+  check("反证：不存在的脚本 uuid 判不出", !wardrobeObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in WARDROBE_KINDS[0].contract.nodes) && !("nonexistent" in SIMPLE[0].contract.nodes));
   check(
-    "反证：称号 / 元神的左列表前缀不同（title_ / soul_）",
-    namesOf(titleObjs).includes("title_wardrobe_list") && !namesOf(titleObjs).includes("soul_wardrobe_list") && namesOf(soulObjs).includes("soul_wardrobe_list") && !namesOf(soulObjs).includes("title_wardrobe_list"),
+    "反证：总览 prefab 只有一份，节点名不带 kind 前缀（不再有 title_ / soul_ 两套）",
+    namesOf(wardrobeObjs).includes("wardrobe_list") &&
+      !namesOf(wardrobeObjs).some((n) => n.startsWith("title_") || n.startsWith("soul_")),
   );
   check(
-    "反证：两窗的中栏动画高度不同（称号 110 / 元神 224）",
-    titleAnim.height !== soulAnim.height && titleAnim.height === 110 && soulAnim.height === 224,
+    "反证：两窗的中栏动画高度差异留在 configs（称号 110 / 元神 224），prefab 只给锚点",
+    titleAnim.height !== soulAnim.height && titleAnim.height === 110 && soulAnim.height === 224 && titleAnim.x === soulAnim.x && titleAnim.y === soulAnim.y,
     `${titleAnim.height} / ${soulAnim.height}`,
   );
   check("反证：属性窗有 attr_rows、成就窗没有", namesOf(attrObjs).includes("attr_rows") && !namesOf(achObjs).includes("attr_rows"));
   check("反证：成就窗有 summary 页脚示意、属性窗没有", namesOf(achObjs).includes("achievement_summary") && !namesOf(attrObjs).includes("achievement_summary"));
   check(
     "反证：三窗的页签条名互不串",
-    namesOf(titleObjs).includes("title_wardrobe_list_tabs") &&
-      !namesOf(titleObjs).includes("achievement_dialog_tabs") &&
+    namesOf(wardrobeObjs).includes("wardrobe_list_tabs") &&
+      !namesOf(wardrobeObjs).includes("achievement_dialog_tabs") &&
       namesOf(achObjs).includes("achievement_dialog_tabs") &&
-      !namesOf(achObjs).includes("title_wardrobe_list_tabs"),
+      !namesOf(achObjs).includes("wardrobe_list_tabs"),
   );
   check(
     "反证：错 uuid 的 meta 与场景对不上",

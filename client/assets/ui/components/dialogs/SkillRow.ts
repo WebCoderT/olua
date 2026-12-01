@@ -68,8 +68,12 @@ export default class SkillRow extends Component {
   public get shortcutLabel(): Label | null {
     return this.shortcutLabelNode?.getComponent(Label) ?? null;
   }
-  @property({ type: ToneButton })
-  public upgradeButton: ToneButton | null = null;
+  @property({ type: Node })
+  public upgradeButtonNode: Node | null = null;
+  /** `upgradeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
+  public get upgradeButton(): ToneButton | null {
+    return this.upgradeButtonNode?.getComponent(ToneButton) ?? null;
+  }
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 / #1636 同一口径）
