@@ -67,7 +67,7 @@
 - 画布上的「格子级」覆盖层先合并矩形再画（`cellsToRects`），**禁止「超过 N 个就不画」的静默兜底**：#1645 的 6000 格上限让大图下半整块消失、新刷的（排在 Set 尾部）反而最先丢。
 - 两端共用的算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（`tools/test-*.ts` 用 node 直跑，ESM 不容忍无扩展名的相对 import），admin 直引不复制 —— 位置写错就变「表单显示 A、落库 B」。#1649
 - 动画资源预览只有一个入口 `FrameAnimation`（#1664）：选择器网格 / 字段预览 / 列表缩略同一口径；几何走 `effectAtlas.parsePlacedFrames` 一份（它里面再出现 `DOMParser` 就是回潮），多页按 `@0/@1` 拼（`atlasPages.ts`，`@0` 命中才探 `@1`），`audit-shared-data` 守着 `<GameFrame>` 回潮。
-- 特效：技能侧 = `skill_effects` 五类槽位（`status`/`attack`/`skill`/`target`/`area`，类别决定宿主与参考物，五槽全空才回落旧 `skills.effect`；两套偏移**不叠加**），状态侧 = 身上持续的 `effect` —— 「技能特效空着但游戏里有光」先看状态页。施法特效必须在 `config.onClick(...)` 之后播（`caster.facing` 那里才定），8 方向偏移错一格就是它。管理端**两套取景别混**：工作台按原画布中心摆（`RAW`+`trim=false`，对齐落点），缩略图 / 选择器按所有帧内容的并集（`contentBounds`，只去空白不改单帧位置）。#1652 #1656 #1664
+- 特效：技能侧 = `skill_effects` **四**类槽位（`attack`/`skill`/`target`/`area`，类别决定宿主与参考物，四槽全空才回落旧 `skills.effect`；两套偏移**不叠加**；第 5 类 `status` 已由 #1670 下线 —— 身上持续的光只在 `statuses.effect`，两处都配就是播两遍），状态侧 = 身上持续的 `effect` —— 「技能特效空着但游戏里有光」先看状态页。施法特效必须在 `config.onClick(...)` 之后播（`caster.facing` 那里才定），8 方向偏移错一格就是它。管理端**两套取景别混**：工作台按原画布中心摆（`RAW`+`trim=false`，对齐落点），缩略图 / 选择器按所有帧内容的并集（`contentBounds`，只去空白不改单帧位置）。#1652 #1656 #1664
 
 ## 口径与登记
 - 数字以现算为准（e2e 按脚本、client 单测按 `make client-test`、表数按 `config-tables.cjs`）；派生数字守点 `audit-docs-toc` + `audit-count-claims`。
