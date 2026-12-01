@@ -11,6 +11,7 @@
  *
  * 用法：node client/tools/test-dialog-frame-prefab.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -70,7 +71,7 @@ try {
   };
 
   const loadPrefab = (name) => {
-    const objs = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab.meta`));
     return { objs, meta };
   };

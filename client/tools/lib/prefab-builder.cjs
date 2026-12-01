@@ -131,6 +131,53 @@ function appendPrefabInstance(b, parentId, opt) {
   return stub;
 }
 
+/**
+ * 文字实例（#1676）—— `PrefabBuilder.text()` 的实现，抽成独立函数让**自建 builder 的老生成器**也能调
+ *
+ * 与 `appendPrefabInstance` 同一套路：只依赖 `b.add()` / `b.objs` / `b.name`。
+ * 老 builder 调它之前要把 `nestedRoots` 和 `finish()` 里的 `nestedPrefabInstanceRoots` 补齐，
+ * 否则编辑器按普通空节点处理（#1659 的坑）。
+ *
+ * @param b builder
+ * @param parentId 挂到哪个节点下
+ * @param name 节点名（写两份：stub 的 `_name` 供静态工具读，override 供运行时）
+ * @param opt 见 `PrefabBuilder.text()`
+ * @returns stub 节点 id
+ */
+function appendTextInstance(b, parentId, name, opt = {}) {
+  const parent = b.objs[parentId];
+  if (!parent) throw new Error(`${b.name}: text() 的父节点 #${parentId} 不存在`);
+  const index = typeof opt.index === "number" ? opt.index : parent._children.length;
+  const fontSize = opt.fontSize ?? 14;
+  const overflow = opt.overflow ?? 1;
+  const lineHeight = opt.lineHeight ?? (overflow === 0 ? fontSize : opt.h || fontSize);
+  const LABEL = `${TEXT_LABEL_ROOT}|cc.Label`;
+  const UI = `${TEXT_LABEL_ROOT}|cc.UITransform`;
+
+  const overrides = [
+    { node: TEXT_LABEL_ROOT, path: ["_name"], value: name },
+    { node: TEXT_LABEL_ROOT, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) },
+    { comp: UI, path: ["_contentSize"], value: size(opt.w ?? 0, opt.h ?? 0) },
+    { comp: LABEL, path: ["_string"], value: opt.text ?? "" },
+    // `_actualFontSize` 是 Label 渲染时的实际字号，只改 `_fontSize` 会让首帧按本体 14 号排版
+    { comp: LABEL, path: ["_fontSize"], value: fontSize },
+    { comp: LABEL, path: ["_actualFontSize"], value: fontSize },
+    { comp: LABEL, path: ["_lineHeight"], value: lineHeight },
+    { comp: LABEL, path: ["_color"], value: opt.color ?? color(255, 255, 255) },
+  ];
+  if (opt.anchor && (opt.anchor[0] !== 0.5 || opt.anchor[1] !== 0.5)) {
+    overrides.push({ comp: UI, path: ["_anchorPoint"], value: vec2(opt.anchor[0], opt.anchor[1]) });
+  }
+  if (opt.hAlign != null && opt.hAlign !== 1) overrides.push({ comp: LABEL, path: ["_horizontalAlign"], value: opt.hAlign });
+  if (opt.vAlign != null && opt.vAlign !== 1) overrides.push({ comp: LABEL, path: ["_verticalAlign"], value: opt.vAlign });
+  if (overflow !== 1) overrides.push({ comp: LABEL, path: ["_overflow"], value: overflow });
+  if (opt.wrap === true) overrides.push({ comp: LABEL, path: ["_enableWrapText"], value: true });
+  if (opt.bold === true) overrides.push({ comp: LABEL, path: ["_isBold"], value: true });
+  if (opt.active === false) overrides.push({ node: TEXT_LABEL_ROOT, path: ["_active"], value: false });
+
+  return appendPrefabInstance(b, parentId, { rel: TEXT_LABEL_REL, name, overrides, index });
+}
+
 /** 脚本组件的序列化类型名 = 它 .meta 里 uuid 的压缩形式（传相对 assets 的 .ts.meta 路径） */
 function scriptType(rel) {
   return compressUuid(metaOf(rel).uuid);
@@ -647,37 +694,7 @@ class PrefabBuilder {
    * @returns 占位节点 id（stub —— 要绑 `@property({type: Node})` 就用它）
    */
   text(name, parentId, opt = {}) {
-    const parent = this.objs[parentId];
-    if (!parent) throw new Error(`${this.name}: text() 的父节点 #${parentId} 不存在`);
-    const index = typeof opt.index === "number" ? opt.index : parent._children.length;
-    const fontSize = opt.fontSize ?? 14;
-    const overflow = opt.overflow ?? 1;
-    const lineHeight = opt.lineHeight ?? (overflow === 0 ? fontSize : opt.h || fontSize);
-    const LABEL = `${TEXT_LABEL_ROOT}|cc.Label`;
-    const UI = `${TEXT_LABEL_ROOT}|cc.UITransform`;
-
-    const overrides = [
-      { node: TEXT_LABEL_ROOT, path: ["_name"], value: name },
-      { node: TEXT_LABEL_ROOT, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) },
-      { comp: UI, path: ["_contentSize"], value: size(opt.w ?? 0, opt.h ?? 0) },
-      { comp: LABEL, path: ["_string"], value: opt.text ?? "" },
-      // `_actualFontSize` 是 Label 渲染时的实际字号，只改 `_fontSize` 会让首帧按本体 14 号排版
-      { comp: LABEL, path: ["_fontSize"], value: fontSize },
-      { comp: LABEL, path: ["_actualFontSize"], value: fontSize },
-      { comp: LABEL, path: ["_lineHeight"], value: lineHeight },
-      { comp: LABEL, path: ["_color"], value: opt.color ?? color(255, 255, 255) },
-    ];
-    if (opt.anchor && (opt.anchor[0] !== 0.5 || opt.anchor[1] !== 0.5)) {
-      overrides.push({ comp: UI, path: ["_anchorPoint"], value: vec2(opt.anchor[0], opt.anchor[1]) });
-    }
-    if (opt.hAlign != null && opt.hAlign !== 1) overrides.push({ comp: LABEL, path: ["_horizontalAlign"], value: opt.hAlign });
-    if (opt.vAlign != null && opt.vAlign !== 1) overrides.push({ comp: LABEL, path: ["_verticalAlign"], value: opt.vAlign });
-    if (overflow !== 1) overrides.push({ comp: LABEL, path: ["_overflow"], value: overflow });
-    if (opt.wrap === true) overrides.push({ comp: LABEL, path: ["_enableWrapText"], value: true });
-    if (opt.bold === true) overrides.push({ comp: LABEL, path: ["_isBold"], value: true });
-    if (opt.active === false) overrides.push({ node: TEXT_LABEL_ROOT, path: ["_active"], value: false });
-
-    return appendPrefabInstance(this, parentId, { rel: TEXT_LABEL_REL, name, overrides, index });
+    return appendTextInstance(this, parentId, name, opt);
   }
 
   /**
@@ -820,6 +837,7 @@ module.exports = {
   metaOf,
   prefabFileIds,
   appendPrefabInstance,
+  appendTextInstance,
   scriptType,
   color,
   vec2,

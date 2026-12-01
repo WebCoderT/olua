@@ -65,7 +65,7 @@ function buildAutoFightButton() {
   const icon = b.group("AutoFightIcon", root, { x: AUTO.icon.x, y: AUTO.icon.y, w: AUTO.icon.size, h: AUTO.icon.size });
   b.graphics(icon);
   // 「挂机」文字
-  const label = b.label("Label", root, {
+  const label = b.text("Label", root, {
     x: AUTO.label.x,
     y: AUTO.label.y,
     w: AUTO.label.w,
@@ -124,7 +124,7 @@ function buildAutoBattleTip() {
     fill: T.gold[3],
   });
   // 文字（运行时由控制器按状态覆盖，prefab 里放示意文案）
-  const label = b.label("Label", root, {
+  const label = b.text("Label", root, {
     x: TIP.label.x,
     y: TIP.label.y,
     w: TIP.label.w,
@@ -139,7 +139,7 @@ function buildAutoBattleTip() {
     plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
     dotGlow: { __id__: b.compIdOf(glow, scriptType("ui/components/common/FillCircle.ts.meta")) },
     dot: { __id__: b.compIdOf(dot, scriptType("ui/components/common/FillCircle.ts.meta")) },
-    label: { __id__: b.compIdOf(label, "cc.Label") },
+    labelNode: { __id__: label },
   });
 
   return b.finish("ui/prefabs/hud");

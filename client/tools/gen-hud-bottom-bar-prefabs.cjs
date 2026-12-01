@@ -66,7 +66,7 @@ function buildBottomNavButton() {
   });
   const icon = b.group("NavIcon", root, { x: NAV.icon.x, y: NAV.icon.y, w: NAV.icon.size, h: NAV.icon.size });
   b.graphics(icon);
-  const label = b.label("Label", root, {
+  const label = b.text("Label", root, {
     x: NAV.label.x,
     y: NAV.label.y,
     w: NAV.label.w,
@@ -75,7 +75,7 @@ function buildBottomNavButton() {
     fontSize: NAV.label.fontSize,
     color: T.text[2],
   });
-  const key = b.label("ShortcutKey", root, {
+  const key = b.text("ShortcutKey", root, {
     x: NAV.key.x,
     y: NAV.key.y,
     w: NAV.key.w,
@@ -88,8 +88,8 @@ function buildBottomNavButton() {
   b.custom(scriptType("ui/components/hud/BottomNavButtonView.ts.meta"), root, {
     plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
     icon: { __id__: icon },
-    label: { __id__: b.compIdOf(label, "cc.Label") },
-    keyLabel: { __id__: b.compIdOf(key, "cc.Label") },
+    labelNode: { __id__: label },
+    keyLabelNode: { __id__: key },
     idleColor: T.text[2],
     lockedColor: T.text[3],
     iconIdle: T.gold[3],
@@ -116,7 +116,7 @@ function buildShortcutKeySlot() {
   const icon = b.group("SlotIcon", root, { w: SLOT.size, h: SLOT.size });
   sprite(b, icon);
   // 空槽占位（未绑技能时显示）
-  const empty = b.label("ShortcutEmpty", root, {
+  const empty = b.text("ShortcutEmpty", root, {
     x: SLOT.empty.x,
     y: SLOT.empty.y,
     w: SLOT.empty.w,
@@ -126,7 +126,7 @@ function buildShortcutKeySlot() {
     color: T.text[4],
   });
   // 按键名（1~5）
-  const key = b.label("ShortcutKeyLabel", root, {
+  const key = b.text("ShortcutKeyLabel", root, {
     x: SLOT.key.x,
     y: SLOT.key.y,
     w: SLOT.key.w,
@@ -136,7 +136,7 @@ function buildShortcutKeySlot() {
     color: T.text[4],
   });
   // 冷却倒计时（常态隐藏）
-  const cooldown = b.label("ShortcutCooldown", root, {
+  const cooldown = b.text("ShortcutCooldown", root, {
     w: SLOT.cooldown.w,
     h: SLOT.cooldown.h,
     text: "",
@@ -147,9 +147,9 @@ function buildShortcutKeySlot() {
 
   b.custom(scriptType("ui/components/hud/ShortcutKeySlotView.ts.meta"), root, {
     icon: { __id__: b.compIdOf(icon, "cc.Sprite") },
-    emptyLabel: { __id__: b.compIdOf(empty, "cc.Label") },
-    keyLabel: { __id__: b.compIdOf(key, "cc.Label") },
-    cooldownLabel: { __id__: b.compIdOf(cooldown, "cc.Label") },
+    emptyLabelNode: { __id__: empty },
+    keyLabelNode: { __id__: key },
+    cooldownLabelNode: { __id__: cooldown },
   });
 
   return b.finish("ui/prefabs/hud");

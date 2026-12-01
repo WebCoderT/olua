@@ -13,6 +13,7 @@
  *
  * 用法：node client/tools/test-hud-battle-prefabs.cjs
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -39,7 +40,7 @@ const compressUuid = (uuid) => {
 const metaUuid = (rel) => JSON.parse(read(rel)).uuid;
 
 const loadPrefab = (file) => {
-  const objs = JSON.parse(read(`assets/ui/prefabs/hud/${file}.prefab`));
+  const objs = flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);

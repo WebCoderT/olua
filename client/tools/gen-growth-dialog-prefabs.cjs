@@ -174,7 +174,7 @@ function buildPreview(b, preview, k) {
       h: 26,
       fill: index === 0 ? T.gold[3] : T.surface[3],
     });
-    b.label(`${cardName}_step_label`, card, {
+    b.text(`${cardName}_step_label`, card, {
       x: -list.cardWidth / 2 + 12 + 13,
       y: 0,
       w: 26,
@@ -183,7 +183,7 @@ function buildPreview(b, preview, k) {
       fontSize: 11,
       color: index === 0 ? T.text.onGold : T.text[3],
     });
-    b.label(`${cardName}_name`, card, {
+    b.text(`${cardName}_name`, card, {
       x: -10,
       y: 0,
       w: 96,
@@ -193,7 +193,7 @@ function buildPreview(b, preview, k) {
       color: index === 0 ? T.gold[4] : T.text[3],
       hAlign: 0,
     });
-    b.label(`${cardName}_state`, card, {
+    b.text(`${cardName}_state`, card, {
       x: 66,
       y: 0,
       w: 56,
@@ -208,7 +208,7 @@ function buildPreview(b, preview, k) {
   const stage = k.stageShape;
   if (stage.kind === "circle") {
     b.fillCircle("preview_stage", preview, { x: stage.x, y: stage.y, w: stage.diameter, h: stage.diameter, fill: T.surface[2] });
-    b.label("preview_stage_text", preview, {
+    b.text("preview_stage_text", preview, {
       x: stage.x,
       y: stage.y,
       w: stage.diameter,
@@ -228,7 +228,7 @@ function buildPreview(b, preview, k) {
       lineWidth: 1,
       radius: T.radius.r2,
     });
-    b.label("preview_stage_text", preview, {
+    b.text("preview_stage_text", preview, {
       x: stage.x,
       y: stage.y,
       w: stage.width,
@@ -240,7 +240,7 @@ function buildPreview(b, preview, k) {
   }
 
   // ③ 中栏信息三行（名称 / 描述 / 当前）
-  b.label("preview_name", preview, {
+  b.text("preview_name", preview, {
     x: k.info.name.x,
     y: k.info.name.y,
     w: 340,
@@ -249,7 +249,7 @@ function buildPreview(b, preview, k) {
     fontSize: 20,
     color: T.gold[5],
   });
-  b.label("preview_desc", preview, {
+  b.text("preview_desc", preview, {
     x: k.info.desc.x,
     y: k.info.desc.y,
     w: 340,
@@ -260,7 +260,7 @@ function buildPreview(b, preview, k) {
     wrap: true,
     lineHeight: 15,
   });
-  b.label("preview_current", preview, {
+  b.text("preview_current", preview, {
     x: k.info.current.x,
     y: k.info.current.y,
     w: 340,
@@ -273,7 +273,7 @@ function buildPreview(b, preview, k) {
   // ④ 右栏属性三行示意（标题 + 两行 kv，行距 = 18 + spacing 6）
   const attr = GEOM.attribute;
   ["属性（较下一阶）", "攻击　　　+12", "生命　　　+80"].forEach((text, index) => {
-    b.label(`preview_attr_${index}`, preview, {
+    b.text(`preview_attr_${index}`, preview, {
       x: attr.x,
       y: attr.y - 9 - index * 24,
       w: 224,
@@ -329,11 +329,11 @@ function buildKind(k) {
   // ④ 右栏消耗区：分隔线 + 两行 kv（名称贴左缘、数值贴右缘，与 createGrowthCostRow 同式）
   b.fillRect(k.divider, root, { x: GEOM.cost.centerX, y: GEOM.cost.lineY, w: GEOM.cost.width, h: 1, fill: T.line[1] });
   const costRow = b.group(k.cost, root, { x: GEOM.cost.centerX, y: GEOM.cost.costY, w: GEOM.cost.width, h: GEOM.cost.height });
-  b.label(`${k.cost}_label`, costRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.costText, fontSize: 11, color: T.text[3], hAlign: 0 });
-  const costValue = b.label(`${k.cost}_value`, costRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "—", fontSize: 12, color: T.text[1], hAlign: 2 });
+  b.text(`${k.cost}_label`, costRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.costText, fontSize: 11, color: T.text[3], hAlign: 0 });
+  const costValue = b.text(`${k.cost}_value`, costRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "—", fontSize: 12, color: T.text[1], hAlign: 2 });
   const balanceRow = b.group(k.balance, root, { x: GEOM.cost.centerX, y: GEOM.cost.balanceY, w: GEOM.cost.width, h: GEOM.cost.height });
-  b.label(`${k.balance}_label`, balanceRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.balanceText, fontSize: 11, color: T.text[3], hAlign: 0 });
-  const balanceValue = b.label(`${k.balance}_value`, balanceRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "0", fontSize: 12, color: T.text[1], hAlign: 2 });
+  b.text(`${k.balance}_label`, balanceRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.balanceText, fontSize: 11, color: T.text[3], hAlign: 0 });
+  const balanceValue = b.text(`${k.balance}_value`, balanceRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "0", fontSize: 12, color: T.text[1], hAlign: 2 });
 
   // ⑤ 按钮下提示行（框 + 金勾槽位 + 文本；勾是 Graphics 现画，运行时有、编辑器里没有）
   const showline = b.group(k.showline, root, { x: GEOM.showline.x, y: GEOM.showline.y, w: GEOM.showline.width, h: GEOM.showline.height });
@@ -354,7 +354,7 @@ function buildKind(k) {
   });
   const textLeft = -GEOM.showline.width / 2 + GEOM.showline.padding + GEOM.showline.checkSize + GEOM.showline.gap;
   const textWidth = GEOM.showline.width - GEOM.showline.padding * 2 - GEOM.showline.checkSize - GEOM.showline.gap;
-  const showlineText = b.label(`${k.showline}_text`, showline, {
+  const showlineText = b.text(`${k.showline}_text`, showline, {
     x: textLeft + textWidth / 2,
     y: 0,
     w: textWidth,
@@ -389,9 +389,9 @@ function buildKind(k) {
     attributeSlot: { __id__: attributeSlot },
     showline: { __id__: showline },
     showlineCheck: { __id__: check },
-    showlineText: { __id__: b.compIdOf(showlineText, "cc.Label") },
-    costValue: { __id__: b.compIdOf(costValue, "cc.Label") },
-    balanceValue: { __id__: b.compIdOf(balanceValue, "cc.Label") },
+    showlineTextNode: { __id__: showlineText },
+    costValueNode: { __id__: costValue },
+    balanceValueNode: { __id__: balanceValue },
     upgradeButton: { __id__: button.tone },
   });
   return b;

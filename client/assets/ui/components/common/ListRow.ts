@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Graphics, Label, Prefab, Size, UITransform } from "cc";
+import { _decorator, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform } from "cc";
 import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -107,12 +107,24 @@ export default class ListRow extends Component {
   public rewardHeight: number = 34;
 
   // ── 子件 ──
-  @property({ type: Label })
-  public nameLabel: Label | null = null;
-  @property({ type: Label })
-  public metaLabel: Label | null = null;
-  @property({ type: Label })
-  public rewardLabel: Label | null = null;
+  @property({ type: Node })
+  public nameLabelNode: Node | null = null;
+  /** `nameLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get nameLabel(): Label | null {
+    return this.nameLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public metaLabelNode: Node | null = null;
+  /** `metaLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get metaLabel(): Label | null {
+    return this.metaLabelNode?.getComponent(Label) ?? null;
+  }
+  @property({ type: Node })
+  public rewardLabelNode: Node | null = null;
+  /** `rewardLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get rewardLabel(): Label | null {
+    return this.rewardLabelNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     this.repaint();

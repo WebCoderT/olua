@@ -39,7 +39,7 @@ b.component(scriptType("ui/components/common/VectorPlate.ts.meta"), root, {});
 // 纵向自适应：子件顺序即排版顺序（眉题 → 标题行 → 克隆出来的信息行 → 描述）
 b.layout(root, { type: "vertical", resizeMode: 1, spacingY: ROW_SPACING, paddingLeft: PADDING, paddingRight: PADDING, paddingTop: PADDING, paddingBottom: PADDING });
 
-b.label("hover_tip_eyebrow", root, {
+b.text("hover_tip_eyebrow", root, {
   x: EYEBROW.x,
   y: EYEBROW.y,
   w: EYEBROW.width,
@@ -70,7 +70,7 @@ b.component("cc.Sprite", iconNode, {
   _useGrayscale: false,
   _atlas: null,
 });
-const titleNode = b.label("hover_tip_title", header, {
+const titleNode = b.text("hover_tip_title", header, {
   x: 0,
   y: 0,
   w: ROW.width - TITLE.iconSize - 8,
@@ -85,7 +85,7 @@ const titleNode = b.label("hover_tip_title", header, {
 // 模板区（整块 inactive，放最后）：克隆出来的行由 Body 追加到根下，Layout 里排在标题之后
 const templates = b.node("hover_tip_templates", root, { active: false });
 b.ui(templates, 0, 0);
-const rowNode = b.label("hover_tip_row", templates, {
+const rowNode = b.text("hover_tip_row", templates, {
   x: 0,
   y: 0,
   w: ROW.width,
@@ -95,7 +95,7 @@ const rowNode = b.label("hover_tip_row", templates, {
   color: color(255, 255, 255),
   hAlign: 0,
 });
-const descNode = b.label("hover_tip_description", templates, {
+const descNode = b.text("hover_tip_description", templates, {
   x: 0,
   y: 0,
   w: DESCRIPTION.width,
@@ -114,8 +114,8 @@ const descNode = b.label("hover_tip_description", templates, {
 b.custom(scriptType("ui/components/dialogs/HoverTipBody.ts.meta"), root, {
   header: { __id__: header },
   icon: { __id__: b.compIdOf(iconNode, "cc.Sprite") },
-  title: { __id__: b.compIdOf(titleNode, "cc.Label") },
-  rowTemplate: { __id__: b.compIdOf(rowNode, "cc.Label") },
-  descriptionTemplate: { __id__: b.compIdOf(descNode, "cc.Label") },
+  titleNode: { __id__: titleNode },
+  rowTemplateNode: { __id__: rowNode },
+  descriptionTemplateNode: { __id__: descNode },
 });
 console.log("written", b.finish().path);

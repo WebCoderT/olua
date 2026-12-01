@@ -32,8 +32,12 @@ export default class LeaderboardFrame extends Component {
   }
 
   /** 顶部小结（共几人上榜 + 快照时刻；文案运行时写，摆位与样式在 prefab） */
-  @property({ type: Label })
-  public summaryLabel: Label | null = null;
+  @property({ type: Node })
+  public summaryLabelNode: Node | null = null;
+  /** `summaryLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get summaryLabel(): Label | null {
+    return this.summaryLabelNode?.getComponent(Label) ?? null;
+  }
   /** 底部「我的名次」条（子节点组件，画底板 + 收文案） */
   @property({ type: LeaderboardSelfRow })
   public selfRow: LeaderboardSelfRow | null = null;

@@ -85,7 +85,7 @@ function buildMonsterInfoPanel() {
     fill: T.surface.glass,
     border: MONSTER.border,
   });
-  const name = b.label("MonsterName", root, {
+  const name = b.text("MonsterName", root, {
     x: MONSTER.name.x,
     y: MONSTER.name.y,
     w: MONSTER.name.w,
@@ -95,7 +95,7 @@ function buildMonsterInfoPanel() {
     color: T.text[1],
     hAlign: 0,
   });
-  const level = b.label("MonsterLevel", root, {
+  const level = b.text("MonsterLevel", root, {
     x: MONSTER.level.x,
     y: MONSTER.level.y,
     w: MONSTER.level.w,
@@ -107,7 +107,7 @@ function buildMonsterInfoPanel() {
   // 血条槽：只有尺寸，矢量条由视图组件 onLoad 现画（Graphics 指令不进 prefab）
   const hpBar = b.group("MonsterHpBar", root, { x: MONSTER.hpBar.x, y: MONSTER.hpBar.y, w: MONSTER.hpBar.w, h: MONSTER.hpBar.h });
   // 血量文字盖在条上居中
-  const hpText = b.label("MonsterHpText", root, {
+  const hpText = b.text("MonsterHpText", root, {
     x: MONSTER.hpText.x,
     y: MONSTER.hpText.y,
     w: MONSTER.hpText.w,
@@ -119,10 +119,10 @@ function buildMonsterInfoPanel() {
 
   b.custom(scriptType("ui/components/hud/MonsterInfoPanelView.ts.meta"), root, {
     plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
-    nameLabel: { __id__: b.compIdOf(name, "cc.Label") },
-    levelLabel: { __id__: b.compIdOf(level, "cc.Label") },
+    nameLabelNode: { __id__: name },
+    levelLabelNode: { __id__: level },
     hpBar: { __id__: hpBar },
-    hpText: { __id__: b.compIdOf(hpText, "cc.Label") },
+    hpTextNode: { __id__: hpText },
     hpFill: T.ember[2],
   });
 

@@ -42,8 +42,12 @@ export default class TabItem extends Component {
   @property
   public fontSize: number = T.fontSize.f11;
   /** 文字子件（prefab 里引用；文案由 TabStrip.build 运行时写） */
-  @property({ type: Label })
-  public label: Label | null = null;
+  @property({ type: Node })
+  public labelNode: Node | null = null;
+  /** `label` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get label(): Label | null {
+    return this.labelNode?.getComponent(Label) ?? null;
+  }
 
   /** 当前选中态（setActive 写，repaint 按 it 画） */
   private active = false;
@@ -84,11 +88,6 @@ export default class TabItem extends Component {
   public onTap(handler: () => void, target?: unknown): void {
     blockClickThrough(this.node);
     this.node.on(Node.EventType.TOUCH_END, handler, target);
-  }
-
-  /** 供调用方读文字子件（旧 paintTabStrip 消费 Map<T, Node> 的兼容口径） */
-  public get labelNode(): Node | null {
-    return this.label ? this.label.node : null;
   }
 
   /** 按选中态重画底与字色（样式全部来自本组件 @property） */

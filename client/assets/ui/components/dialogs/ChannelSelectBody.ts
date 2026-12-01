@@ -42,11 +42,19 @@ export default class ChannelSelectBody extends Component {
   }
 
   /** 标题（prefab 里是编辑器占位，运行时由 texts.ts 覆盖） */
-  @property({ type: Label })
-  public title: Label | null = null;
+  @property({ type: Node })
+  public titleNode: Node | null = null;
+  /** `title` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get title(): Label | null {
+    return this.titleNode?.getComponent(Label) ?? null;
+  }
   /** 说明行 */
-  @property({ type: Label })
-  public hint: Label | null = null;
+  @property({ type: Node })
+  public hintNode: Node | null = null;
+  /** `hint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hint(): Label | null {
+    return this.hintNode?.getComponent(Label) ?? null;
+  }
   /** 滚动视口（Mask + ScrollView；拦穿透在 onLoad 里接） */
   @property({ type: Node })
   public list: Node | null = null;

@@ -7,6 +7,7 @@
  * B. 接线：Game 四个 @property + 场景 uuid == prefab meta；代码不再自定位/自配色
  *    （根位置与子组件摆位全部由 prefab 承载，配置里不留死字段）
  */
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -117,7 +118,7 @@ try {
 
   // ── A. prefab 结构 ──
   for (const [name, contract] of PREFABS) {
-    const objs = JSON.parse(read(`assets/ui/prefabs/hud/${name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/hud/${name}.prefab`));
     const meta = JSON.parse(read(`assets/ui/prefabs/hud/${name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
     const byName = (n) => nodes.find((x) => x._name === n);
@@ -153,7 +154,7 @@ try {
 
   // VectorPlate 在位：SmallMap/Panel、ChatBox/Box、MessageLog/Plate
   for (const [file, node] of [["SmallMap", "Panel"], ["ChatBox", "Box"], ["MessageLog", "Plate"]]) {
-    const objs = JSON.parse(read(`assets/ui/prefabs/hud/${file}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`));
     const target = objs.find((o) => o.__type__ === "cc.Node" && o._name === node);
     const hasVp = target && target._components.some((c) => objs[c.__id__].__type__ === vectorPlateType);
     check(`${file}/${node} 挂 VectorPlate（面板外观可编辑器改）`, !!hasVp);
@@ -405,7 +406,7 @@ try {
   ];
   for (const item of batch2) {
     const meta = JSON.parse(read(`assets/ui/prefabs/lib/${item.name}.prefab.meta`));
-    const objs = JSON.parse(read(`assets/ui/prefabs/lib/${item.name}.prefab`));
+    const objs = flattenText(read(`assets/ui/prefabs/lib/${item.name}.prefab`));
     assertPrefabWiring(objs, item.name);
     // #1426 反证：data / PrefabInfo.root 必须指向「无父 cc.Node」
     const head = objs[0];

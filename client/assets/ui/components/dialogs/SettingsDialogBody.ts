@@ -43,20 +43,36 @@ export default class SettingsDialogBody extends Component {
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 「选择角色」行名称 */
-  @property({ type: Label })
-  public selectName: Label | null = null;
+  @property({ type: Node })
+  public selectNameNode: Node | null = null;
+  /** `selectName` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get selectName(): Label | null {
+    return this.selectNameNode?.getComponent(Label) ?? null;
+  }
   /** 「选择角色」行说明 */
-  @property({ type: Label })
-  public selectDesc: Label | null = null;
+  @property({ type: Node })
+  public selectDescNode: Node | null = null;
+  /** `selectDesc` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get selectDesc(): Label | null {
+    return this.selectDescNode?.getComponent(Label) ?? null;
+  }
   /** 「选择角色」行内按钮（金键：常规主动作，点了直接执行） */
   @property({ type: ToneButton })
   public selectButton: ToneButton | null = null;
   /** 「退出登录」行名称 */
-  @property({ type: Label })
-  public logoutName: Label | null = null;
+  @property({ type: Node })
+  public logoutNameNode: Node | null = null;
+  /** `logoutName` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get logoutName(): Label | null {
+    return this.logoutNameNode?.getComponent(Label) ?? null;
+  }
   /** 「退出登录」行说明 */
-  @property({ type: Label })
-  public logoutDesc: Label | null = null;
+  @property({ type: Node })
+  public logoutDescNode: Node | null = null;
+  /** `logoutDesc` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get logoutDesc(): Label | null {
+    return this.logoutDescNode?.getComponent(Label) ?? null;
+  }
   /** 「退出登录」行内按钮（危险档：点了还要过一次确认框） */
   @property({ type: ToneButton })
   public logoutButton: ToneButton | null = null;

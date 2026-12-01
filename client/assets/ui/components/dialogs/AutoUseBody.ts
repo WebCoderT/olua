@@ -32,8 +32,12 @@ export default class AutoUseBody extends Component {
   @property({ type: Node })
   public editorPreview: Node | null = null;
   /** 顶部说明行 */
-  @property({ type: Label })
-  public hint: Label | null = null;
+  @property({ type: Node })
+  public hintNode: Node | null = null;
+  /** `hint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get hint(): Label | null {
+    return this.hintNode?.getComponent(Label) ?? null;
+  }
   /** 滚动视口（Mask + ScrollView） */
   @property({ type: Node })
   public scroll: Node | null = null;

@@ -50,7 +50,7 @@ function buildRoleExpBar() {
   // 三段横排：等级贴左、条居中、百分比贴右（坐标口径同旧代码：都以行中心为原点）
   const barWidth = EXP.w - EXP.level.w - EXP.percent.w - EXP.gap * 2;
   const leftEdge = -EXP.w / 2;
-  const level = b.label("ExpLevel", root, {
+  const level = b.text("ExpLevel", root, {
     x: leftEdge + EXP.level.w / 2,
     y: 0,
     w: EXP.level.w,
@@ -61,7 +61,7 @@ function buildRoleExpBar() {
   });
   const barLeft = leftEdge + EXP.level.w + EXP.gap;
   const bar = b.group("ExpBar", root, { x: barLeft + barWidth / 2, y: 0, w: barWidth, h: EXP.h });
-  const percent = b.label("ExpPercent", root, {
+  const percent = b.text("ExpPercent", root, {
     x: leftEdge + EXP.w - EXP.percent.w / 2,
     y: 0,
     w: EXP.percent.w,
@@ -73,8 +73,8 @@ function buildRoleExpBar() {
 
   b.custom(scriptType("ui/components/hud/RoleExpBarView.ts.meta"), root, {
     bar: { __id__: bar },
-    levelLabel: { __id__: b.compIdOf(level, "cc.Label") },
-    percentLabel: { __id__: b.compIdOf(percent, "cc.Label") },
+    levelLabelNode: { __id__: level },
+    percentLabelNode: { __id__: percent },
     fillColor: T.gold[3],
   });
 
@@ -90,7 +90,7 @@ function buildRoleOrb() {
   // 球槽：直径 = prefab 里的尺寸，球体由视图组件 onLoad 现画进这里
   const slot = b.group("OrbSlot", root, { x: 0, y: 0, w: ORB.size, h: ORB.size });
   // 球心数值（描边口径同 createHpText：2px 深色描边，否则压在同色液面上会糊）
-  const value = b.label("OrbValue", root, {
+  const value = b.text("OrbValue", root, {
     x: 0,
     y: 0,
     w: ORB.value.w,
@@ -101,7 +101,7 @@ function buildRoleOrb() {
   });
   patchLabel(b, value, { _enableOutline: true, _outlineWidth: 2, _outlineColor: T.surface[0] });
   // 球下小标题（稿 .orb-cap：10px、字距拉开、text-3）
-  const caption = b.label("OrbCaption", root, {
+  const caption = b.text("OrbCaption", root, {
     x: ORB.caption.x,
     y: ORB.caption.y,
     w: ORB.caption.w,
@@ -114,8 +114,8 @@ function buildRoleOrb() {
 
   b.custom(scriptType("ui/components/hud/RoleOrbView.ts.meta"), root, {
     orb: { __id__: slot },
-    valueLabel: { __id__: b.compIdOf(value, "cc.Label") },
-    caption: { __id__: b.compIdOf(caption, "cc.Label") },
+    valueLabelNode: { __id__: value },
+    captionNode: { __id__: caption },
     // 血球缺省色（hpHi = ember3 / ember1）；蓝球由 RoleMpOrb 在挂载前改掉
     fillTop: T.ember[3],
     fillBottom: T.ember[1],

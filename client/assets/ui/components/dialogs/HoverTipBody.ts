@@ -97,14 +97,26 @@ export default class HoverTipBody extends Component {
   @property({ type: Sprite })
   public icon: Sprite | null = null;
   /** 标题（加粗） */
-  @property({ type: Label })
-  public title: Label | null = null;
+  @property({ type: Node })
+  public titleNode: Node | null = null;
+  /** `title` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get title(): Label | null {
+    return this.titleNode?.getComponent(Label) ?? null;
+  }
   /** 信息行模板（inactive，运行时克隆） */
-  @property({ type: Label })
-  public rowTemplate: Label | null = null;
+  @property({ type: Node })
+  public rowTemplateNode: Node | null = null;
+  /** `rowTemplate` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get rowTemplate(): Label | null {
+    return this.rowTemplateNode?.getComponent(Label) ?? null;
+  }
   /** 描述模板（inactive，换行 + 高度自适应，运行时克隆） */
-  @property({ type: Label })
-  public descriptionTemplate: Label | null = null;
+  @property({ type: Node })
+  public descriptionTemplateNode: Node | null = null;
+  /** `descriptionTemplate` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get descriptionTemplate(): Label | null {
+    return this.descriptionTemplateNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）

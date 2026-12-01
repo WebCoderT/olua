@@ -72,8 +72,8 @@ function buildSettings() {
     const rowNode = b.group(row.node, root, { x: 0, y: row.y, w: 400, h: 52 });
     // 行底板：HUD 常驻件同款玻璃底（半透明暖褐 + 一圈弱金线；直角，见 layout 调用处的 0）
     b.glassPanel(`${row.node}_plate`, rowNode, { w: 400, h: 52, radius: 0, fill: T.surface.glass, border: T.line[2] });
-    const name = b.label(row.name, rowNode, { x: -74, y: 12, w: 236, h: 20, text: row.nameText, fontSize: 14, color: T.text[1], hAlign: 0 });
-    const desc = b.label(row.desc, rowNode, { x: -68, y: -11, w: 248, h: 16, text: row.descText, fontSize: 11, color: T.text[3], hAlign: 0 });
+    const name = b.text(row.name, rowNode, { x: -74, y: 12, w: 236, h: 20, text: row.nameText, fontSize: 14, color: T.text[1], hAlign: 0 });
+    const desc = b.text(row.desc, rowNode, { x: -68, y: -11, w: 248, h: 16, text: row.descText, fontSize: 11, color: T.text[3], hAlign: 0 });
     const button = b.toneButton(row.button, rowNode, { x: 134, y: 0, w: 100, h: 32, text: row.nameText, fontSize: 12, tone: row.tone });
     rows[row.node] = { name, desc, button };
   }
@@ -139,7 +139,7 @@ function buildTeleport() {
   // ③ 三类模板（整块 inactive；克隆时由 Body 置 active）
   const templates = b.node("map_templates", root, { active: false });
   b.ui(templates, 0, 0);
-  const groupTitle = b.label("map_group_title", templates, {
+  const groupTitle = b.text("map_group_title", templates, {
     x: 0,
     y: 0,
     w: VIEW.width,
@@ -160,7 +160,7 @@ function buildTeleport() {
     fontSize: 14,
     tone: "normal",
   });
-  b.label("map_level", cell, {
+  b.text("map_level", cell, {
     x: 0,
     y: -(CELL.height - CELL.levelHeight) / 2,
     w: CELL.width,
@@ -203,7 +203,7 @@ function paintTeleportPreview(b, preview, geo) {
     { title: "野外", names: ["沃玛森林", "祖玛寺庙", "赤月峡谷", "石墓阵"], levels: ["Lv.10", "Lv.22", "Lv.30", "Lv.26"], locked: [false, true, true, true], top: top - 140 },
   ];
   groups.forEach((group, gi) => {
-    b.label(`preview_group_title_${gi}`, preview, {
+    b.text(`preview_group_title_${gi}`, preview, {
       x: 0,
       y: group.top - GROUP_TITLE.height / 2,
       w: VIEW.width,
@@ -226,7 +226,7 @@ function paintTeleportPreview(b, preview, geo) {
         lineWidth: 1,
         radius: T.radius.r2,
       });
-      b.label("cell_name", cellNode, {
+      b.text("cell_name", cellNode, {
         x: 0,
         y: (CELL.height - 36) / 2,
         w: CELL.width,
@@ -235,7 +235,7 @@ function paintTeleportPreview(b, preview, geo) {
         fontSize: 14,
         color: group.locked[i] ? T.text[4] : T.text[1],
       });
-      b.label("cell_level", cellNode, {
+      b.text("cell_level", cellNode, {
         x: 0,
         y: -(CELL.height - CELL.levelHeight) / 2,
         w: CELL.width,

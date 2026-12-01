@@ -31,7 +31,7 @@ const root = b.node("QuestTracker", null, {});
 // 命中区口径同旧代码：宽 = 栏宽，高 = 标题行 + 最多 maxRows 行，锚点上对齐（行从标题行往下排）
 b.ui(root, LAYOUT.width, LAYOUT.headHeight + LAYOUT.rowHeight * LAYOUT.maxRows, [0.5, 1]);
 
-const title = b.label("QuestHeadTitle", root, {
+const title = b.text("QuestHeadTitle", root, {
   x: LAYOUT.title.x,
   y: LAYOUT.title.y,
   w: LAYOUT.title.w,
@@ -42,7 +42,7 @@ const title = b.label("QuestHeadTitle", root, {
   hAlign: 0,
 });
 b.objs[b.compIdOf(title, "cc.Label")]._spacingX = LAYOUT.title.spacingX;
-const count = b.label("QuestHeadCount", root, {
+const count = b.text("QuestHeadCount", root, {
   x: LAYOUT.count.x,
   y: LAYOUT.count.y,
   w: LAYOUT.count.w,
@@ -66,8 +66,8 @@ const detail = b.toneButton("QuestDetailButton", root, {
 });
 
 b.custom(scriptType("ui/components/hud/QuestTrackerView.ts.meta"), root, {
-  titleLabel: { __id__: b.compIdOf(title, "cc.Label") },
-  countLabel: { __id__: b.compIdOf(count, "cc.Label") },
+  titleLabelNode: { __id__: title },
+  countLabelNode: { __id__: count },
   rule: { __id__: rule },
   detail: { __id__: detail.node },
 });

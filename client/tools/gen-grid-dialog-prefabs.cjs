@@ -113,7 +113,7 @@ function buildBag() {
     tone: "danger",
   });
   // ③ 计数行两端
-  const count = b.label("bag_count_label", root, {
+  const count = b.text("bag_count_label", root, {
     x: COUNT.leftX,
     y: COUNT.y,
     w: COUNT.width,
@@ -123,7 +123,7 @@ function buildBag() {
     color: T.text[4],
     hAlign: 0,
   });
-  const countHint = b.label("bag_count_hint", root, {
+  const countHint = b.text("bag_count_hint", root, {
     x: COUNT.rightX,
     y: COUNT.y,
     w: COUNT.width,
@@ -140,8 +140,8 @@ function buildBag() {
     autoRecycleButton: { __id__: autoRecycle.tone },
     autoUseButton: { __id__: autoUse.tone },
     discardButton: { __id__: discard.tone },
-    countLabel: { __id__: b.compIdOf(count, "cc.Label") },
-    countHint: { __id__: b.compIdOf(countHint, "cc.Label") },
+    countLabelNode: { __id__: count },
+    countHintNode: { __id__: countHint },
   });
   return b;
 }
@@ -205,8 +205,8 @@ function buildFashion() {
         lineWidth: 1,
         radius: T.radius.r1,
       });
-      b.label(`${cardName}_name`, card, { x: 0, y: -20, w: 120, h: 20, text: names[index], fontSize: 13, color: T.text[1] });
-      b.label(`${cardName}_state`, card, {
+      b.text(`${cardName}_name`, card, { x: 0, y: -20, w: 120, h: 20, text: names[index], fontSize: 13, color: T.text[1] });
+      b.text(`${cardName}_state`, card, {
         x: 0,
         y: -50,
         w: 122,
@@ -219,7 +219,7 @@ function buildFashion() {
   }
 
   // ① 当前穿戴行
-  const current = b.label("fashion_current", root, {
+  const current = b.text("fashion_current", root, {
     x: CURRENT.x,
     y: CURRENT.y,
     w: CURRENT.width,
@@ -242,7 +242,7 @@ function buildFashion() {
 
   b.custom(scriptType("ui/components/dialogs/FashionBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    currentLabel: { __id__: b.compIdOf(current, "cc.Label") },
+    currentLabelNode: { __id__: current },
     scroll: { __id__: scroll },
     content: { __id__: content },
   });
@@ -280,7 +280,7 @@ function buildAutoRecycle() {
   let cursor = top;
   const sectionNames = ["武器", "衣服"];
   sectionNames.forEach((sectionName, sectionIndex) => {
-    b.label(`preview_section_${sectionIndex}`, preview, {
+    b.text(`preview_section_${sectionIndex}`, preview, {
       x: 0,
       y: cursor - SECTION.height / 2,
       w: LIST.width - LIST.padding * 2,
@@ -307,7 +307,7 @@ function buildAutoRecycle() {
           lineWidth: 1,
           radius: T.radius.r1,
         });
-        b.label(`${cellName}_label`, cell, {
+        b.text(`${cellName}_label`, cell, {
           x: 8,
           y: 0,
           w: cellWidth - 24,
@@ -323,7 +323,7 @@ function buildAutoRecycle() {
   });
 
   // ① 说明行
-  const hint = b.label("auto_recycle_dialog_hint", root, {
+  const hint = b.text("auto_recycle_dialog_hint", root, {
     x: HINT.x,
     y: HINT.y,
     w: HINT.width,
@@ -356,7 +356,7 @@ function buildAutoRecycle() {
 
   b.custom(scriptType("ui/components/dialogs/AutoRecycleBody.ts.meta"), root, {
     editorPreview: { __id__: preview },
-    hint: { __id__: b.compIdOf(hint, "cc.Label") },
+    hintNode: { __id__: hint },
     scroll: { __id__: scroll },
     content: { __id__: content },
     recycleButton: { __id__: recycle.tone },

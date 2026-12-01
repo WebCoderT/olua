@@ -45,11 +45,19 @@ export default class WarehouseBody extends Component {
   @property({ type: ToneButton })
   public tidyButton: ToneButton | null = null;
   /** 计数行左端（已用 / 总数 格） */
-  @property({ type: Label })
-  public countLabel: Label | null = null;
+  @property({ type: Node })
+  public countLabelNode: Node | null = null;
+  /** `countLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get countLabel(): Label | null {
+    return this.countLabelNode?.getComponent(Label) ?? null;
+  }
   /** 计数行右端（操作提示） */
-  @property({ type: Label })
-  public countHint: Label | null = null;
+  @property({ type: Node })
+  public countHintNode: Node | null = null;
+  /** `countHint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
+  public get countHint(): Label | null {
+    return this.countHintNode?.getComponent(Label) ?? null;
+  }
   protected onLoad() {
     if (this.editorPreview) this.editorPreview.active = false;
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
