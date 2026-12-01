@@ -6,11 +6,11 @@
  * 不会自己跟着变 —— 不改的话装备格、材料格、药品格全是空白，而且没有任何报错
  * （`resources.load` 的失败只是一条 console.error）。
  *
- * ⚠️ #1520 起仓库里不再提交 `server/data/config-sync.sql`，下面第 2 步已无默认对象；
+ * ⚠️ #1704 起 `server/data/config-sync.sql` 重新入库（协作基线），下面第 2 步可照跑；
  *    要用请自己给 `--sql` 指一个导出文件（或只改库）。
  * 两处一起改，用同一套映射，避免「库改了、快照没改」的半截状态：
  *   1. `server/data/olua.db`（运行时真身）
- *   2. ~~`server/data/config-sync.sql`~~（**已失效**：该文件 #1520 起不再提交）
+ *   2. `server/data/config-sync.sql`（入库的配置基线，改了要一起提交）
  *
  * 映射只有两条规则：
  *   - `item/<9 个装备编号>` → `equipment/<部位>/<编号>`（与磁盘搬迁表同源）
