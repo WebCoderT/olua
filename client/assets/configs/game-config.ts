@@ -1573,6 +1573,8 @@ export interface SkillSeedLike {
   effectOffsetY?: number;
   effectScale?: number;
   cooldown: number;
+  /** 按等级的冷却（#1674 第二步；旧快照缺这一项时按空数组兜底 = 全等级用 cooldown） */
+  cooldowns?: number[];
   mpCost: number;
   distance: number;
   /** 学习 / 开启等级（客户端字段名是 level） */
@@ -1693,6 +1695,10 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     label: String(row.label ?? ""),
     icon: String(row.icon ?? ""),
     cooldown: Number(row.cooldown) || 0,
+    // 按等级冷却（#1674 第二步）：只留合法的非负数，与服务端 parseCooldownsJson 同一套夹取
+    cooldowns: Array.isArray(row.cooldowns)
+      ? row.cooldowns.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value >= 0)
+      : [],
     mpCost: Number(row.mpCost) || 0,
     targetType: row.targetType as SkillTargetType,
     oeccupation: (row.occupation || OECCUPATION.ALL) as OECCUPATION,

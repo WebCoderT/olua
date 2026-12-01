@@ -4175,9 +4175,15 @@ export type Skill = {
    */
   effectArea?: SkillEffect | null;
   /**
-   * 冷却（秒）
+   * 冷却（秒）—— 全等级同值时用它
    */
   cooldown: number;
+  /**
+   * 按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 全等级用 `cooldown`）
+   *
+   * 非空时**以数组为准**，等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。
+   */
+  cooldowns: number[];
   /**
    * 释放一次消耗的魔法值
    */
@@ -4337,6 +4343,12 @@ export type UpdateSkill = {
    */
   cooldown?: number;
   /**
+   * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。
+   *
+   * 最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。
+   */
+  cooldowns?: number[];
+  /**
    * 释放消耗魔法值（0 = 不消耗）
    */
   mpCost?: number;
@@ -4472,6 +4484,12 @@ export type CreateSkill = {
    */
   cooldown?: number;
   /**
+   * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。
+   *
+   * 最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。
+   */
+  cooldowns?: number[];
+  /**
    * 释放消耗魔法值（0 = 不消耗）
    */
   mpCost?: number;
@@ -4574,7 +4592,7 @@ export type StatusLevel = {
    */
   maxHp?: number;
   /**
-   * 血量上限提高比例占位（见 maxHp）
+   * 法力上限提高比例（0.05 = +5%）
    */
   maxMp?: number;
   /**

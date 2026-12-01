@@ -10,6 +10,7 @@ import { MonsterRow, SkillRow, StatusRow } from "../../database/rows";
 import { parseCoefficientsJson, parseCombatJson, parseControlFlagsJson, parseTickEffectJson } from "../../common/config-json";
 import { pointInPolygon, type PolyPoint } from "../../common/utils/polygon.util";
 import { DEFENSE_BY_ATTACK, MONSTER_STAT_COLUMN } from "../../common/constants/game-enums";
+import { cooldownSecondsOf } from "../../common/constants/skill-cooldown";
 import type { MonsterAiRuntimeParams } from "../../common/constants/runtime-params";
 import { roleAttributeSourceOf, summarizeOnlineAttributes } from "../combat/role-attributes";
 import { resolveIncomingDamage } from "../combat/status-combat";
@@ -360,7 +361,10 @@ function buildCastPlan(skill: SkillRow, priority: number, cooldownOverride: numb
     label: String(skill.label ?? ""),
     category: skill.category,
     priority,
-    cooldown: cooldownOverride ?? (Number(skill.cooldown) || 0),
+    // 冷却（#1674 第二步）：挂载表给的单怪覆写优先（`monster_skills.cooldown`，秒），
+    // 没配才用技能行 —— 走 `cooldownSecondsOf` 而不是裸 `skill.cooldown`，
+    // 否则怪物技能配了「按等级冷却」会被 AI 静默无视（怪物没有技能等级概念，按第 1 档算）
+    cooldown: cooldownOverride ?? cooldownSecondsOf(skill, 1),
     distance: Number(skill.distance) || 0,
     castLockMs: Number(skill.cast_lock_ms) || 0,
     baseType: String(first?.baseType ?? "physicalAttack"),

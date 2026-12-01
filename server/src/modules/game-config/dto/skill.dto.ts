@@ -26,6 +26,11 @@ import {
 } from "../../../common/constants/game-config";
 import { OCCUPATION_HINT, ROLE_OCCUPATION_CODES } from "../../../common/constants/game-enums";
 import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
+import {
+  parseCooldownsJson,
+  SKILL_COOLDOWN_LIMIT,
+  SKILL_COOLDOWN_MAX_LEVELS,
+} from "../../../common/constants/skill-cooldown";
 import { SkillRow } from "../../../database/rows";
 import { SkillEffectDto } from "./skill-effect.dto";
 
@@ -129,8 +134,16 @@ export class SkillDto {
   })
   effectArea: SkillEffectDto | null;
 
-  @ApiProperty({ description: "冷却（秒）" })
+  @ApiProperty({ description: "冷却（秒）—— 全等级同值时用它" })
   cooldown: number;
+
+  @ApiProperty({
+    description:
+      "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 全等级用 `cooldown`）\n\n" +
+      "非空时**以数组为准**，等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。",
+    type: [Number],
+  })
+  cooldowns: number[];
 
   @ApiProperty({ description: "释放一次消耗的魔法值" })
   mpCost: number;
@@ -243,6 +256,7 @@ export class SkillDto {
     dto.effectTarget = effectOf(row.effect_target_id);
     dto.effectArea = effectOf(row.effect_area_id);
     dto.cooldown = row.cooldown;
+    dto.cooldowns = parseCooldownsJson(row.cooldowns);
     dto.mpCost = row.mp_cost;
     dto.distance = row.distance;
     dto.levelReq = row.level_req;
@@ -403,6 +417,20 @@ export class UpdateSkillDto {
   @Min(0, { message: "cooldown 不能小于 0" })
   @Max(3600, { message: "cooldown 不能大于 3600 秒" })
   cooldown?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。\n\n" +
+      `最多 ${SKILL_COOLDOWN_MAX_LEVELS} 档，单档 0~${SKILL_COOLDOWN_LIMIT} 秒（0 = 该级没有冷却）。`,
+    type: [Number],
+  })
+  @IsOptional()
+  @IsArray({ message: "cooldowns 必须是数组" })
+  @ArrayMaxSize(SKILL_COOLDOWN_MAX_LEVELS, { message: `cooldowns 最多 ${SKILL_COOLDOWN_MAX_LEVELS} 档` })
+  @IsNumber({}, { each: true, message: "cooldowns 的每一档都必须是数字" })
+  @Min(0, { each: true, message: "cooldowns 不能有负数" })
+  @Max(SKILL_COOLDOWN_LIMIT, { each: true, message: `cooldowns 单档不能大于 ${SKILL_COOLDOWN_LIMIT} 秒` })
+  cooldowns?: number[];
 
   @ApiPropertyOptional({ description: "释放消耗魔法值（0 = 不消耗）", minimum: 0, maximum: 1000000 })
   @IsOptional()

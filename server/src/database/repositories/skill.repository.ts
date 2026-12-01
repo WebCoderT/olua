@@ -69,6 +69,8 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["effect_target_id", (row) => row.effect_target_id],
   ["effect_area_id", (row) => row.effect_area_id],
   ["effect_migrated", (row) => row.effect_migrated],
+  // 按等级冷却（#1674 第二步）：漏登记就是「技能页保存了按等级冷却，闸门还在用单值」
+  ["cooldowns", (row) => row.cooldowns],
   ["updated_at", (row) => row.updated_at],
 ];
 

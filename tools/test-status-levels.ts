@@ -159,11 +159,21 @@ check(negative.critRate === 0, "暴击率同样夹到 ≥ 0（-900% 不能变成
 
 //#endregion
 
-//#region 六、等级上限：系数与状态档数取 max
+//#region 六、等级上限：有系数按系数档数，没系数才看状态 / 冷却档数
 
 check(skillMaxLevelOf({ coefficients: new Array(11).fill({}) }) === 11, "只有系数：上限 = 系数档数（老口径不变）", skillMaxLevelOf({ coefficients: new Array(11).fill({}) }));
 check(skillMaxLevelOf({ statusLevels: 5 }) === 5, "只有状态档数：状态技能也能升级（#1674 之前返回 0 = 升不了）", skillMaxLevelOf({ statusLevels: 5 }));
-check(skillMaxLevelOf({ coefficients: new Array(3).fill({}), statusLevels: 7 }) === 7, "两者都有：取最大（配了第 7 档就该练得到）");
+check(skillMaxLevelOf({ cooldownLevels: 4 }) === 4, "只有冷却档数：同样能升级（#1674 第二步）", skillMaxLevelOf({ cooldownLevels: 4 }));
+check(
+  skillMaxLevelOf({ statusLevels: 3, cooldownLevels: 6 }) === 6,
+  "状态 + 冷却都配且没有系数：取最大（两处档位都是「第 N 级那一行」，配了就该练得到）",
+  skillMaxLevelOf({ statusLevels: 3, cooldownLevels: 6 }),
+);
+check(
+  skillMaxLevelOf({ coefficients: new Array(3).fill({}), statusLevels: 7, cooldownLevels: 9 }) === 3,
+  "有系数就以系数为准：越档取不到倍率 = 出手被判 no_coefficient（花技能点把技能升坏），状态 / 冷却再长也不放行",
+  skillMaxLevelOf({ coefficients: new Array(3).fill({}), statusLevels: 7, cooldownLevels: 9 }),
+);
 check(skillMaxLevelOf({ coefficients: [], statusLevels: 0 }) === 0, "两者都空 → 0（调用方据此报「没有可升档位」）");
 check(skillMaxLevelOf({}) === 0, "什么都不传 → 0（不抛错）");
 check(skillMaxLevelOf({ coefficients: "坏值", statusLevels: 2.9 }) === 2, "坏系数当 0、小数档数向下取整");

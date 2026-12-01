@@ -27744,7 +27744,14 @@
           },
           "cooldown": {
             "type": "number",
-            "description": "冷却（秒）"
+            "description": "冷却（秒）—— 全等级同值时用它"
+          },
+          "cooldowns": {
+            "description": "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 全等级用 `cooldown`）\n\n非空时**以数组为准**，等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "mpCost": {
             "type": "number",
@@ -27849,6 +27856,7 @@
           "effectOffsetY",
           "effectScale",
           "cooldown",
+          "cooldowns",
           "mpCost",
           "distance",
           "levelReq",
@@ -28001,6 +28009,13 @@
             "description": "冷却（秒，0 = 不限制）",
             "minimum": 0,
             "maximum": 3600
+          },
+          "cooldowns": {
+            "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
           },
           "mpCost": {
             "type": "number",
@@ -28204,6 +28219,13 @@
             "minimum": 0,
             "maximum": 3600
           },
+          "cooldowns": {
+            "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 回到 `cooldown` 单值。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
           "mpCost": {
             "type": "number",
             "description": "释放消耗魔法值（0 = 不消耗）",
@@ -28361,7 +28383,7 @@
           },
           "maxMp": {
             "type": "number",
-            "description": "血量上限提高比例占位（见 maxHp）",
+            "description": "法力上限提高比例（0.05 = +5%）",
             "minimum": -10,
             "maximum": 10
           },
