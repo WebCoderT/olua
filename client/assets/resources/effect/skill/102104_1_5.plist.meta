@@ -1,0 +1,247 @@
+{
+  "ver": "1.0.8",
+  "importer": "sprite-atlas",
+  "imported": true,
+  "uuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+  "files": [
+    ".json"
+  ],
+  "subMetas": {
+    "3ca78": {
+      "importer": "sprite-frame",
+      "uuid": "920f708a-edb9-4074-9033-a655a57e14bc@3ca78",
+      "displayName": "",
+      "id": "3ca78",
+      "name": "102104_1_5/00000",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": -14,
+        "offsetY": -54,
+        "trimX": 0,
+        "trimY": 0,
+        "width": 79,
+        "height": 102,
+        "rawWidth": 222,
+        "rawHeight": 315,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [],
+          "indexes": [],
+          "uv": [],
+          "nuv": [],
+          "minPos": [],
+          "maxPos": []
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a457f53e-76cf-44ba-b18d-69ad813b3520@6c48a",
+        "atlasUuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "f0419": {
+      "importer": "sprite-frame",
+      "uuid": "920f708a-edb9-4074-9033-a655a57e14bc@f0419",
+      "displayName": "",
+      "id": "f0419",
+      "name": "102104_1_5/00001",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": -26,
+        "offsetY": -72,
+        "trimX": 80,
+        "trimY": 0,
+        "width": 102,
+        "height": 122,
+        "rawWidth": 222,
+        "rawHeight": 315,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [],
+          "indexes": [],
+          "uv": [],
+          "nuv": [],
+          "minPos": [],
+          "maxPos": []
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a457f53e-76cf-44ba-b18d-69ad813b3520@6c48a",
+        "atlasUuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "dd4a5": {
+      "importer": "sprite-frame",
+      "uuid": "920f708a-edb9-4074-9033-a655a57e14bc@dd4a5",
+      "displayName": "",
+      "id": "dd4a5",
+      "name": "102104_1_5/00002",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": -36,
+        "offsetY": -82,
+        "trimX": 183,
+        "trimY": 0,
+        "width": 123,
+        "height": 144,
+        "rawWidth": 222,
+        "rawHeight": 315,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [],
+          "indexes": [],
+          "uv": [],
+          "nuv": [],
+          "minPos": [],
+          "maxPos": []
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a457f53e-76cf-44ba-b18d-69ad813b3520@6c48a",
+        "atlasUuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "5c6ca": {
+      "importer": "sprite-frame",
+      "uuid": "920f708a-edb9-4074-9033-a655a57e14bc@5c6ca",
+      "displayName": "",
+      "id": "5c6ca",
+      "name": "102104_1_5/00003",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": -43,
+        "offsetY": -85,
+        "trimX": 307,
+        "trimY": 0,
+        "width": 136,
+        "height": 145,
+        "rawWidth": 222,
+        "rawHeight": 315,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [],
+          "indexes": [],
+          "uv": [],
+          "nuv": [],
+          "minPos": [],
+          "maxPos": []
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a457f53e-76cf-44ba-b18d-69ad813b3520@6c48a",
+        "atlasUuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    },
+    "3de66": {
+      "importer": "sprite-frame",
+      "uuid": "920f708a-edb9-4074-9033-a655a57e14bc@3de66",
+      "displayName": "",
+      "id": "3de66",
+      "name": "102104_1_5/00004",
+      "userData": {
+        "trimThreshold": 1,
+        "rotated": false,
+        "offsetX": -42,
+        "offsetY": -78,
+        "trimX": 444,
+        "trimY": 0,
+        "width": 133,
+        "height": 133,
+        "rawWidth": 222,
+        "rawHeight": 315,
+        "borderTop": 0,
+        "borderBottom": 0,
+        "borderLeft": 0,
+        "borderRight": 0,
+        "packable": true,
+        "pixelsToUnit": 100,
+        "pivotX": 0.5,
+        "pivotY": 0.5,
+        "meshType": 0,
+        "vertices": {
+          "rawPosition": [],
+          "indexes": [],
+          "uv": [],
+          "nuv": [],
+          "minPos": [],
+          "maxPos": []
+        },
+        "isUuid": true,
+        "imageUuidOrDatabaseUri": "a457f53e-76cf-44ba-b18d-69ad813b3520@6c48a",
+        "atlasUuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+        "trimType": "auto"
+      },
+      "ver": "1.0.12",
+      "imported": true,
+      "files": [
+        ".json"
+      ],
+      "subMetas": {}
+    }
+  },
+  "userData": {
+    "atlasTextureName": "102104_1_5.png",
+    "format": 2,
+    "uuid": "920f708a-edb9-4074-9033-a655a57e14bc",
+    "textureUuid": "a457f53e-76cf-44ba-b18d-69ad813b3520@6c48a"
+  }
+}
