@@ -80,6 +80,7 @@
 - 格子级覆盖层先合并矩形再画（`cellsToRects`），禁「超过 N 个就不画」的静默兜底（#1645）。
 - 两端共用算法放 `server/src/common/constants/<域>.ts` 且**必须自包含**（ESM 不容忍无扩展名相对 import），admin 直引不复制（#1649）。
 - 动画预览唯一入口 `FrameAnimation`（#1664）；跨页共用的下拉清单抽 `components/<域>-library.ts`（模块缓存 + `invalidate`）。
+- **技能特效记录没有「类别」**（#1736）：归属只由技能行 `effect_<slot>_id` 四列表达，任意记录能进任意槽位（服务端只校验存在）；四个槽位键仍叫 attack/skill/target/area（`SKILL_EFFECT_SLOT_*`），别把「槽位」和「记录归属」混成一件事。工作台参考物是纯预览选项（不落库），新建默认层级 `over`；下线这类字段的守点用「DTO 行首声明 / 建表段 / SQL 切片」四处扫，别用字符串包含（注释会假红）。
 - **按记录字段过滤的预览要一路传到底**（#1731）：技能特效 `action` 必须卡片 / 灯箱 / 工作台三处同传，判据唯一一份 `effectAction.framesOfAction`（自包含、扫不到回落整包）；`FrameAnimation` 的帧缓存键必须带上该键，否则两条记录共用一份帧。
 
 ## 口径与登记
