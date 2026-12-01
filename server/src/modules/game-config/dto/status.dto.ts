@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   COMBAT_KEYS,
@@ -16,6 +16,7 @@ import {
   parseStatusLevelsJson,
 } from "../../../common/constants/status-level-ratio";
 import { SKILL_OWNER_VALUES, STATUS_KIND_VALUES, STATUS_SOURCE_VALUES } from "../../../common/constants/game-config";
+import { STATUS_ID_PATTERN, idRuleText } from "../../../common/constants/config-id";
 import { StatusRow } from "../../../database/rows";
 import { SkillEffectDto } from "./skill-effect.dto";
 
@@ -317,8 +318,8 @@ export class StatusPageDto extends PageMetaDto {
 /**
  * 编辑状态入参（**部分更新**）
  *
- * 与技能同一取向：不改行身份、不提供创建 / 删除 —— 状态 id 被技能引用，
- * 删掉一行等于让引用它的人变隐形状态。
+ * 不改行身份（`id` / `owner` 创建后固定）。增删由 #1696 单开：
+ * `POST /admin/statuses` / `DELETE /admin/statuses/:id`（被技能 `status_id` 引用时拒删）。
  */
 export class UpdateStatusDto {
   @ApiPropertyOptional({ description: "状态名（≤50 字）", maxLength: 50 })
@@ -409,6 +410,27 @@ export class UpdateStatusDto {
   @ValidateNested()
   @Type(() => StatusControlDto)
   controlFlags?: StatusControlDto;
+}
+
+/**
+ * 新增状态的入参（#1696）
+ *
+ * id 按归属分段（`common/constants/config-id`）：角色状态 2000–8999 / 怪物状态 9000–9999，
+ * 段位与 `owner` 不一致由 service 拒掉 —— 段位就是归属的另一种写法，填错会配出
+ * 「客户端按角色状态挂、怪物 AI 却查不到」的隐形状态。
+ *
+ * 其余字段继承 `UpdateStatusDto`（可选）：没传的走建行默认值（见 service 的 `createStatus`）。
+ */
+export class CreateStatusDto extends UpdateStatusDto {
+  @ApiProperty({ description: "状态 id（角色 2000~8999 / 怪物 9000~9999），如 \"2003\" / \"9003\"" })
+  @IsString({ message: "状态 id 必须是字符串" })
+  @Matches(STATUS_ID_PATTERN, { message: `状态 id 必须是${idRuleText("status")}` })
+  id!: string;
+
+  @ApiPropertyOptional({ description: "归属：role / monster（缺省按 id 段推断）", enum: SKILL_OWNER_VALUES })
+  @IsOptional()
+  @IsIn(SKILL_OWNER_VALUES, { message: `owner 必须是 ${SKILL_OWNER_VALUES.join(" / ")} 之一` })
+  owner?: string;
 }
 
 /** 把落库的 JSON 读成对象（脏数据不炸接口：解析失败按空对象兜底） */

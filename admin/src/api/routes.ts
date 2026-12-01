@@ -1360,15 +1360,15 @@ export const routes = {
      */
     list: "/admin/skills",
     /**
-     * 新增怪物技能（POST /admin/skills）
+     * 新增技能（POST /admin/skills）
      *
-     * **只支持怪物技能**：`id` 必须是 9000~9999 的四位数字，`owner` 只能是 monster。
+     * id 由运营手填，按归属分段（角色技能 1000~8999 / 怪物技能 9000~9999）；`owner` 缺省按 id 段推断，
      */
     create: "/admin/skills",
     /**
-     * 删除怪物技能（DELETE /admin/skills/{id}）
+     * 删除技能（DELETE /admin/skills/{id}）
      *
-     * 两条拒绝（400 `40000`）：**角色技能不可删**（技能栏 / 存档引用）、**被怪物挂载引用中的技能不可删**（先在该怪的挂载里解绑）。
+     * **被怪物挂载引用中的技能不可删**（400 `40000`，先在该怪的挂载里解绑）。
      */
     remove: (id: string) => `/admin/skills/${encodeURIComponent(id)}`,
     /**
@@ -1444,7 +1444,7 @@ export const routes = {
      */
     trend: "/admin/stats/trend",
   },
-  /** adminStatus 模块（2 个接口） */
+  /** adminStatus 模块（4 个接口） */
   adminStatus: {
     /**
      * 状态配置列表（GET /admin/statuses）
@@ -1452,6 +1452,18 @@ export const routes = {
      * 角色与怪物同一张表，用 `owner` 筛选。
      */
     list: "/admin/statuses",
+    /**
+     * 新增状态配置（POST /admin/statuses）
+     *
+     * id 由运营手填，按归属分段（角色状态 2000~8999 / 怪物状态 9000~9999 的四位数字）；`owner` 缺省按 id 段推断，填了但与段位不一致 → 400（`40000`）。
+     */
+    create: "/admin/statuses",
+    /**
+     * 删除状态配置（DELETE /admin/statuses/{id}）
+     *
+     * 被技能 `statusId` 引用时拒删（400 `40000`），文案会点名「状态 2001 仍被 2 个技能引用（1008 十步一杀 …）」。
+     */
+    remove: (id: string) => `/admin/statuses/${encodeURIComponent(id)}`,
     /**
      * 编辑状态配置（PATCH /admin/statuses/{id}）
      *

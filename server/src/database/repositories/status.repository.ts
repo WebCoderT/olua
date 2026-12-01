@@ -19,9 +19,10 @@ export interface StatusListOptions {
 /**
  * 状态数据访问（#367）
  *
- * 与技能同一取向：**只能 seed 与更新，不能增删** —— 状态 id 被技能（`skills.status_id`）
- * 与将来的装备 / 特权引用，删掉一行等于让引用它的人变成隐形状态。怪物状态的增删随
- * #12 主体那一刀一起开（同表 `owner=monster`）。
+ * 增删随 **#1696** 开放：运营可以造新状态、删掉废弃状态。两条边界：
+ * - **删除前查引用**（`skills.status_id`）由服务层做 —— 仓储只负责「删这一行」，
+ *   把引用检查放在这里会让「批量清理」这类调用点漏掉同一道闸；
+ * - `seedRow` 仍然是「已存在就跳过」（导入配置不覆盖运营改过的值）。
  */
 @Injectable()
 export class StatusRepository {
@@ -53,6 +54,44 @@ export class StatusRepository {
         row.updated_at,
       ],
     );
+  }
+
+  /**
+   * 新建一行（#1696）
+   *
+   * 与 `seedRow` 的区别：这里是**运营在管理端点「新增」**，id 冲突要炸（服务层先查过重，
+   * 这里用普通 INSERT 而不是 `INSERT OR IGNORE` —— 真的撞了就抛，别静默吞掉一次新建）。
+   */
+  insert(row: StatusRow): void {
+    this.db.run(
+      `INSERT INTO statuses
+         (id, owner, label, icon, duration, source, description, effect_id, combat,
+          kind, max_stacks, tick_ms, tick_effect, control_flags, levels, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id,
+        row.owner,
+        row.label,
+        row.icon,
+        row.duration,
+        row.source,
+        row.description,
+        row.effect_id,
+        row.combat,
+        row.kind,
+        row.max_stacks,
+        row.tick_ms,
+        row.tick_effect,
+        row.control_flags,
+        row.levels,
+        row.updated_at,
+      ],
+    );
+  }
+
+  /** 删一行（#1696；引用闸在服务层，这里只删） */
+  remove(id: string): { changes: number } {
+    return this.db.execute("DELETE FROM statuses WHERE id = ?", [id]);
   }
 
   update(row: StatusRow): { changes: number } {

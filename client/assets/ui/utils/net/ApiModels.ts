@@ -4492,11 +4492,11 @@ export type CreateSkill = {
    */
   pullDistance?: number;
   /**
-   * 技能 id（怪物技能段：9000~9999 的四位数字，如 "9001"）
+   * 技能 id（角色 1000~8999 / 怪物 9000~9999），如 "9012" / "1012"
    */
   id: string;
   /**
-   * 归属：只能 monster（缺省 monster）
+   * 归属：role / monster（缺省按 id 段推断）
    */
   owner?: "role" | "monster";
 };
@@ -4744,6 +4744,69 @@ export type UpdateStatus = {
    * 控制标记（整份替换：不传则不改）
    */
   controlFlags?: StatusControl;
+};
+
+export type CreateStatus = {
+  /**
+   * 状态名（≤50 字）
+   */
+  label?: string;
+  /**
+   * 图标资源路径（≤200 字；空串 = 不显示图标）
+   */
+  icon?: string;
+  /**
+   * 持续时间（秒，>0）
+   */
+  duration?: number;
+  /**
+   * 来源：skill / equipment / privilege / other
+   */
+  source?: "skill" | "equipment" | "privilege" | "other";
+  /**
+   * 描述文案（≤500 字）
+   */
+  description?: string;
+  /**
+   * 身上持续特效：选一条「技能特效」记录（#1685，**不限类别**；资源 / 8 方向偏移 / 缩放 / 播放形态都在记录里配）。0 = 取消配置。不传 = 不改
+   */
+  effectId?: number;
+  /**
+   * 战斗数值修正（整份替换：不传则不改）
+   */
+  combat?: StatusCombat;
+  /**
+   * 按技能等级的面板属性提高比例（整份替换：不传则不改；最多 50 档）
+   */
+  levels?: StatusLevel[];
+  /**
+   * 分类：buff / damage / control / speed
+   */
+  kind?: "buff" | "damage" | "control" | "speed";
+  /**
+   * 最大层数（1~99，1 = 不叠）
+   */
+  maxStacks?: number;
+  /**
+   * 周期触发间隔（毫秒；0 = 无周期，最小 100）
+   */
+  tickMs?: number;
+  /**
+   * 每拍做什么（整份替换：不传则不改）
+   */
+  tickEffect?: StatusTick;
+  /**
+   * 控制标记（整份替换：不传则不改）
+   */
+  controlFlags?: StatusControl;
+  /**
+   * 状态 id（角色 2000~8999 / 怪物 9000~9999），如 "2003" / "9003"
+   */
+  id: string;
+  /**
+   * 归属：role / monster（缺省按 id 段推断）
+   */
+  owner?: "role" | "monster";
 };
 
 export type SkillEffectPage = {

@@ -2,7 +2,8 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { AcquireChannel } from "../../common/constants/game-config";
+import { AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
+import { ConfigOwnerValue, idRuleText, ownerOfConfigId } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
 import { RankRepository, RankListOptions } from "../../database/repositories/rank.repository";
@@ -176,6 +177,7 @@ import {
 } from "./dto/skill-effect.dto";
 import { MonsterSkillDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from "./dto/monster-skill.dto";
 import {
+  CreateStatusDto,
   serializeCombat,
   serializeControl,
   serializeLevels,
@@ -2089,19 +2091,32 @@ export class GameConfigService {
   }
 
   /**
-   * 新增怪物技能（#372）
+   * 新增技能（#372 怪物技能；#1696 起角色技能也开）
    *
-   * **只开给怪物技能**：owner 只能是 monster，id 在 DTO 层就限死在 9000 段。角色技能的 id
-   * 被技能栏 / 快捷键 / 角色存档引用，清单固定在生成物里 —— 在这里放行任何一个 1xxx id，
-   * 都等于造出一行「客户端永远学不会」的技能。
+   * 角色技能以前不许从后台造，理由是「id 被技能栏 / 快捷键 / 存档引用，清单固定在生成物里」。
+   * 这条理由**已经过期**：客户端 `oeccupationSkills` 按配置快照的 `occupation` 重建，
+   * 新造一个 `owner=role` 的技能会直接出现在对应职业的技能列表里并可以升级。
+   *
+   * id 分段由 `common/constants/config-id` 决定（角色 1000–8999 / 怪物 9000–9999），
+   * `owner` 与段位不一致当场 400 —— 段位就是归属的另一种写法。
    *
    * 校验比 update 更严：新行没有历史包袱，直接按合并后的整行全量校验（不像 update 只看
    * 请求有没有动「分类 / 倍率 / 挂载状态」）。
    */
   createSkill(dto: CreateSkillDto): SkillDto {
-    const owner = dto.owner ?? "monster";
-    if (owner !== "monster") {
-      throw new BizException(BizCode.PARAM_INVALID, "只支持创建怪物技能（角色技能清单固定，被技能栏 / 存档引用）");
+    // 段位就是归属的另一种写法（#1696）：角色 1000–8999 / 怪物 9000–9999。
+    // 不按段位判、只看 dto.owner 的话，填个 1012 却选 monster 会造出
+    // 「客户端按角色技能显示、服务端 AI 从不释放」的行 —— 没有任何报错
+    const segmentOwner = ownerOfConfigId(dto.id, "skill");
+    if (!segmentOwner) {
+      throw new BizException(BizCode.PARAM_INVALID, `技能 id 必须是${idRuleText("skill")}`);
+    }
+    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? segmentOwner;
+    if (owner !== segmentOwner) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `技能 ${dto.id} 属于${SKILL_OWNER_LABELS[segmentOwner]}段，归属不能填 ${SKILL_OWNER_LABELS[owner] ?? owner}`,
+      );
     }
     if (this.skillsRepo.findByKey(dto.id)) {
       throw new BizException(BizCode.PARAM_INVALID, `技能 ${dto.id} 已存在`);
@@ -2133,7 +2148,8 @@ export class GameConfigService {
       cast_lock_ms: dto.castLockMs ?? 0,
       require_target: dto.requireTarget === false ? 0 : 1,
       can_auto: dto.canAuto === true ? 1 : 0,
-      // 怪物技能没有「归哪个职业」的语义（服务端 AI 释放），一律全职业；击退默认不配
+      // 怪物技能没有「归哪个职业」的语义（服务端 AI 释放），一律全职业；
+      // 角色技能（#1696）靠这一列决定出现在哪一栏的技能列表里，缺省同样「全职业」
       occupation: dto.occupation ?? "4",
       push_distance: dto.pushDistance ?? 0,
       // 撞飞概率默认 1（必撞）：push_distance 配了却没有概率列的旧行为就是必撞
@@ -2156,18 +2172,18 @@ export class GameConfigService {
   }
 
   /**
-   * 删除怪物技能（#372）
+   * 删除技能（#372；#1696 起角色技能也能删）
    *
-   * 两条拒绝，都是真实会出事的组合：
-   * - **角色技能不可删**：技能栏 / 快捷键 / 角色存档按 id 引用，删了就是坏档；
-   * - **被怪物挂载引用中的技能不可删**：与掉落表「被引用中拒删」同一纪律 ——
-   *   先解绑再删，否则 AI 会拿着一个查不到的技能 id 空跑（还看不出来为什么）。
+   * 唯一的拒绝是**被怪物挂载引用中**：与掉落表「被引用中拒删」同一纪律 —— 先解绑再删，
+   * 否则 AI 会拿着一个查不到的技能 id 空跑（还看不出来为什么）。
+   *
+   * 角色技能原先也不许删，理由是「技能栏 / 快捷键 / 存档按 id 引用，删了就是坏档」。
+   * 实际后果比那句话轻：`data.skills` 里残留的等级只是一个查不到配置的键，
+   * 客户端只按配置列表渲染，不会显示、也不参与战斗；`skill-upgrade` 打过去是 404（50029）。
+   * 存档不坏，所以这里不再拦 —— 运营想删掉一个废弃技能时不必先去清所有人的存档。
    */
   deleteSkill(id: string): { deleted: boolean } {
-    const row = this.requireSkill(id);
-    if (row.owner !== "monster") {
-      throw new BizException(BizCode.PARAM_INVALID, `技能 ${id} 属于角色，不支持删除`);
-    }
+    this.requireSkill(id);
     const refs = this.monsterSkillsRepo.countBySkill(id);
     if (refs > 0) {
       throw new BizException(BizCode.PARAM_INVALID, `技能 ${id} 仍被 ${refs} 只怪挂载，先解绑再删`);
@@ -2391,6 +2407,85 @@ export class GameConfigService {
     // 不重装就是「管理端把格挡改成 100%、服务端还按老值掷骰」，而且没有任何报错
     this.touchRuntime();
     return StatusDto.from(this.requireStatus(id), this.skillEffectsMap());
+  }
+
+  /**
+   * 新增状态（#1696）
+   *
+   * id 分段由 `common/constants/config-id` 决定（角色 2000–8999 / 怪物 9000–9999），
+   * `owner` 与段位不一致当场 400。建行默认值是「一个不参与战斗的纯表现状态」：
+   * 持续 10 秒、来源 skill、分类 buff、不叠层、无周期、无控制、无加成 ——
+   * 运营建完进编辑再逐项配（想省事的可以直接在创建时一并带上）。
+   */
+  createStatus(dto: CreateStatusDto): StatusDto {
+    const segmentOwner = ownerOfConfigId(dto.id, "status");
+    if (!segmentOwner) {
+      throw new BizException(BizCode.PARAM_INVALID, `状态 id 必须是${idRuleText("status")}`);
+    }
+    const owner = (dto.owner as ConfigOwnerValue | undefined) ?? segmentOwner;
+    if (owner !== segmentOwner) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `状态 ${dto.id} 属于${SKILL_OWNER_LABELS[segmentOwner]}段，归属不能填 ${SKILL_OWNER_LABELS[owner] ?? owner}`,
+      );
+    }
+    if (this.statusesRepo.findByKey(dto.id)) {
+      throw new BizException(BizCode.PARAM_INVALID, `状态 ${dto.id} 已存在`);
+    }
+    const row: StatusRow = {
+      id: dto.id,
+      owner,
+      label: dto.label?.trim() || `状态 ${dto.id}`,
+      icon: dto.icon ?? "",
+      duration: dto.duration ?? 10,
+      source: dto.source ?? "skill",
+      description: dto.description ?? "",
+      effect_id: this.statusEffectIdValue(dto.effectId ?? 0),
+      combat: serializeCombat(dto.combat),
+      levels: serializeLevels(dto.levels),
+      kind: dto.kind ?? "buff",
+      max_stacks: dto.maxStacks ?? 1,
+      tick_ms: dto.tickMs ?? 0,
+      tick_effect: serializeTick(dto.tickEffect),
+      control_flags: serializeControl(dto.controlFlags),
+      updated_at: Date.now(),
+    };
+    // 与 update 同一条提醒：只配间隔、不配每拍效果 = 每秒空跑一次扫描（服务端只 warn）
+    if (row.tick_ms > 0 && row.tick_effect === "{}") {
+      this.logger.warn(`状态 ${row.id} 配了周期间隔 ${row.tick_ms}ms，但每拍效果是空的 —— 周期扫描会空转，检查「每拍效果」`);
+    }
+    this.statusesRepo.insert(row);
+    this.touchRuntime();
+    return StatusDto.from(this.requireStatus(dto.id), this.skillEffectsMap());
+  }
+
+  /**
+   * 删除状态（#1696）
+   *
+   * 被技能 `status_id` 引用时**拒删并点名** —— 与「特效被技能 / 状态引用」同一纪律：
+   * 删掉一行等于让引用它的技能挂上一个查不到的状态（客户端不播、服务端不结算，全程无报错）。
+   *
+   * 运行中的 `role_status` 行**不拦**：它们是带过期时间的运行时数据，配置没了只是不再显示
+   * （`activeEntriesOf` 本来就跳过查不到配置的行），到期自然清掉 —— 拦它会让运营
+   * 「等某个玩家身上的状态过期」才能删配置。
+   */
+  deleteStatus(id: string): { deleted: boolean } {
+    this.requireStatus(id);
+    const refs = this.skillsRepo.listByStatusId(id);
+    if (refs.length > 0) {
+      const names = refs
+        .slice(0, 3)
+        .map((row) => `${row.id} ${row.label}`)
+        .join("、");
+      const more = refs.length > 3 ? ` 等 ${refs.length} 个` : "";
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `状态 ${id} 仍被 ${refs.length} 个技能引用（${names}${more}），先把技能的「挂载状态」改掉再删`,
+      );
+    }
+    this.statusesRepo.remove(id);
+    this.touchRuntime();
+    return { deleted: true };
   }
 
   /**
