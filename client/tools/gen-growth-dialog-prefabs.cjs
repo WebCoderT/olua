@@ -17,7 +17,7 @@
  *
  * 用法：node client/tools/gen-growth-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS, color } = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 玉色（tokens 的 jade，生成器其它批没抄，这里按令牌补一个） */
@@ -40,7 +40,8 @@ const GEOM = {
   /** growthCost：分隔线 y=-8、消耗行 -26、余额行 -50，两端 x 198/422（中心 310、宽 224） */
   cost: { centerX: 310, leftX: 198, rightX: 422, width: 224, lineY: -8, costY: -26, balanceY: -50, height: 18 },
   /** growthShowline：224×44 @(310,-140)，内边距 8、勾与字间距 8、勾 15 */
-  showline: { x: 310, y: -140, width: 224, height: 44, padding: 8, gap: 8, checkSize: 15, lineHeight: 13 },
+  /** 提示行只给位置：框 / 金勾 / 文字几何全在 `lib/ShowLine.prefab`（#1689） */
+  showline: { x: 310, y: -140 },
   /** growthUpgradeButton：224×46 @(310,-90)、16 号字 */
   button: { x: 310, y: -90, width: 224, height: 46, fontSize: 16 },
 };
@@ -76,7 +77,6 @@ const KINDS = [
     balance: "soul_balance",
     balanceText: "绑定元宝",
     showline: "soul_showline",
-    showlineText: "勾选「外显」后，当前战魂挂在主角右上角",
     button: "soul_upgrade_button",
     buttonText: "升 级",
   },
@@ -104,7 +104,6 @@ const KINDS = [
     balance: "title_balance",
     balanceText: "绑定元宝",
     showline: "title_showline",
-    showlineText: "称号解锁后常显头顶，全服可见",
     button: "title_upgrade_button",
     buttonText: "升 级",
   },
@@ -132,7 +131,6 @@ const KINDS = [
     balance: "rank_balance",
     balanceText: "绑定元宝",
     showline: "rank_showline",
-    showlineText: "晋升后头顶军衔红字同步更换",
     button: "rank_upgrade_button",
     buttonText: "晋 升",
   },
@@ -183,36 +181,14 @@ function buildKind(k) {
   b.text(`${k.balance}_label`, balanceRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.balanceText, fontSize: 11, color: T.text[3], hAlign: 0 });
   const balanceValue = b.text(`${k.balance}_value`, balanceRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "0", fontSize: 12, color: T.text[1], hAlign: 2 });
 
-  // ⑤ 按钮下提示行（框 + 金勾槽位 + 文本；勾是 Graphics 现画，运行时有、编辑器里没有）
-  const showline = b.group(k.showline, root, { x: GEOM.showline.x, y: GEOM.showline.y, w: GEOM.showline.width, h: GEOM.showline.height });
-  b.glassPanel(`${k.showline}_bg`, showline, {
-    x: 0,
-    y: 0,
-    w: GEOM.showline.width,
-    h: GEOM.showline.height,
-    fill: T.surface.input,
-    border: T.line[1],
-    radius: T.radius.r2,
-  });
-  const check = b.group(`${k.showline}_check`, showline, {
-    x: -GEOM.showline.width / 2 + GEOM.showline.padding + GEOM.showline.checkSize / 2,
-    y: 0,
-    w: GEOM.showline.checkSize,
-    h: GEOM.showline.checkSize,
-  });
-  const textLeft = -GEOM.showline.width / 2 + GEOM.showline.padding + GEOM.showline.checkSize + GEOM.showline.gap;
-  const textWidth = GEOM.showline.width - GEOM.showline.padding * 2 - GEOM.showline.checkSize - GEOM.showline.gap;
-  const showlineText = b.text(`${k.showline}_text`, showline, {
-    x: textLeft + textWidth / 2,
-    y: 0,
-    w: textWidth,
-    h: GEOM.showline.height - GEOM.showline.padding * 2,
-    text: k.showlineText,
-    fontSize: 11,
-    color: T.text[3],
-    hAlign: 0,
-    wrap: true,
-    lineHeight: GEOM.showline.lineHeight,
+  // ⑤ 按钮下提示行 = `lib/ShowLine.prefab` 实例（#1689）
+  //   框 / 金勾 / 文字三件都在库件里（四个成长窗共用一份），文案由 Body.setShowline() 运行时写。
+  const showline = b.instance(root, {
+    rel: "ui/prefabs/lib/ShowLine.prefab",
+    overrides: [
+      { node: "ShowLine", path: ["_name"], value: k.showline },
+      { node: "ShowLine", path: ["_lpos"], value: vec3(GEOM.showline.x, GEOM.showline.y, 0) },
+    ],
   });
 
   // ⑥ 升级 / 晋升按钮（`buttonTone.primary`，与三窗 createToneButton 的第 6 个实参一致；
@@ -235,8 +211,6 @@ function buildKind(k) {
     infoSlot: { __id__: infoSlot },
     attributeSlot: { __id__: attributeSlot },
     showline: { __id__: showline },
-    showlineCheck: { __id__: check },
-    showlineTextNode: { __id__: showlineText },
     costValueNode: { __id__: costValue },
     balanceValueNode: { __id__: balanceValue },
     upgradeButton: { __id__: button.tone },

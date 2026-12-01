@@ -20,7 +20,8 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors, instanceOverride } = require("./lib/prefab-shell-assert.cjs");
+const { instanceInfoOf } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -288,9 +289,12 @@ try {
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));
 
-    // 契约节点全部在位
+    // 契约节点全部在位（`showline` 是嵌套实例：占位节点没有 _name，只能按 override 认）
     for (const [field, nodeName] of Object.entries(contract.nodes)) {
-      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+      const ok = field === "showline"
+        ? instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name") === nodeName
+        : !!byName(nodeName);
+      check(`契约节点 ${field} = ${nodeName} 在位`, ok, "prefab 改层级 / 改名要同步 configs");
     }
 
     return { ...p, meta, root };
@@ -340,8 +344,8 @@ try {
 
   const BODY_REFS = [
     "center", "tabBarNode", "scroll", "content",
-    "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck",
-    "showlineTextNode", "wearButton", "effectiveButton",
+    "stageSlot", "infoSlot", "attributeSlot", "showline",
+    "wearButton", "effectiveButton",
   ];
 
   for (const kind of WARDROBE_KINDS) {
@@ -414,24 +418,17 @@ try {
       check(`${field}.labelNode 已绑（TextLabel 实例，带 Label）`, !!toneLabel && toneLabel.__type__ === "cc.Node" && !!compOf(toneLabel, "cc.Label"));
     }
 
-    // ⑥ 提示行 = growthShowline
-    const showline = byName(g.showline);
+    // ⑥ 提示行 = `lib/ShowLine.prefab` 实例（#1689）：框 / 金勾 / 文字几何全在库件里
+    const showLineMeta = JSON.parse(read("assets/ui/prefabs/lib/ShowLine.prefab.meta"));
+    const lineId = objs.findIndex((o, idx) => o.__type__ === "cc.Node" && instanceInfoOf(objs, idx)?.uuid === showLineMeta.uuid);
+    check("提示行是 ShowLine.prefab 实例", lineId >= 0, "找不到实例占位节点");
+    const linePos = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_lpos");
     check(
-      "提示行几何 = growthShowline",
-      showline?._lpos.x === showlineX && showline?._lpos.y === showlineY && sizeOf(showline)?.width === showlineWidth && sizeOf(showline)?.height === showlineHeight,
-      `(${showline?._lpos.x},${showline?._lpos.y}) ${sizeOf(showline)?.width}×${sizeOf(showline)?.height}`,
+      "提示行摆位 = growthShowline.position",
+      linePos?.x === showlineX && linePos?.y === showlineY,
+      `(${linePos?.x},${linePos?.y}) / 期望 (${showlineX},${showlineY})`,
     );
-    check("提示行底色是 GlassPanel", !!compOf(childrenOf(showline)[0], TYPES.glassPanel));
-    const checkNode = byName(g.showlineCheck);
-    check("提示行金勾槽位尺寸 = growthShowline.checkSize", sizeOf(checkNode)?.width === checkSize && sizeOf(checkNode)?.height === checkSize, `${sizeOf(checkNode)?.width}×${sizeOf(checkNode)?.height}`);
-    check("提示行金勾贴左内边距", checkNode?._lpos.x === -showlineWidth / 2 + showlinePad + checkSize / 2, `${checkNode?._lpos.x}`);
-    const showlineText = byName(g.showlineText);
-    check("提示行文本换行（长文案不溢出）", compOf(showlineText, "cc.Label")?._enableWrapText === true);
-    check(
-      "提示行文本宽 = 框宽 - 两侧内边距 - 勾 - 间距",
-      sizeOf(showlineText)?.width === showlineWidth - showlinePad * 2 - checkSize - showlineGap,
-      `${sizeOf(showlineText)?.width}`,
-    );
+    check("提示行名字走 override", instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name") === g.showline);
 
     // ⑧ Body 组件：存在、@property 全绑、指向的类型对
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
@@ -440,14 +437,14 @@ try {
     const refsComplete = !!bodyComp && BODY_REFS.every((f) => bodyComp[f] && typeof bodyComp[f].__id__ === "number");
     check("Body @property 全绑", refsComplete, BODY_REFS.filter((f) => !bodyComp?.[f]).join(","));
     if (bodyComp && refsComplete) {
-      for (const f of ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"]) {
+      for (const f of ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline"]) {
         check(`Body.${f} 指向节点`, objs[bodyComp[f].__id__].__type__ === "cc.Node");
       }
       check("Body.tabBarNode 指向节点（组件现取，嵌套实例里的组件不能直接 @property 引）", objs[bodyComp.tabBarNode.__id__]?.__type__ === "cc.Node", `${objs[bodyComp.tabBarNode.__id__]?.__type__}`);
       for (const f of ["wearButton", "effectiveButton"]) {
         check(`Body.${f} 指向 ToneButton`, objs[bodyComp[f].__id__].__type__ === TYPES.toneButton, `${objs[bodyComp[f].__id__].__type__}`);
       }
-      check("Body.showlineTextNode 指向文字节点（节点 + Label）", objs[bodyComp.showlineTextNode.__id__]?.__type__ === "cc.Node" && !!compOf(objs[bodyComp.showlineTextNode.__id__], "cc.Label"));
+      check("Body.showline 指向 ShowLine 实例根（文字由组件现取）", objs[bodyComp.showline.__id__]?.__type__ === "cc.Node" && instanceInfoOf(objs, bodyComp.showline.__id__)?.uuid === showLineMeta.uuid);
       check("Body.stageSlot 指向契约里的中栏槽位", objs[bodyComp.stageSlot.__id__] === stage);
       check("Body.content 是 Body.scroll 的子节点", objs[bodyComp.content.__id__]?._parent?.__id__ === objs.indexOf(objs[bodyComp.scroll.__id__]));
     }
@@ -578,7 +575,7 @@ try {
   }
   check("GrowthWardrobeBody: 静态 prefab 只有一份（两窗共用）", /private static prefab: Prefab \| null = null;/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.GrowthWardrobeBody));
-  check("GrowthWardrobeBody: onLoad 补画金勾（Graphics 现画不进 prefab）", /drawVectorIcon\(this\.showlineCheck, icons\.growthCheck/.test(bodySources.GrowthWardrobeBody));
+  check("GrowthWardrobeBody: 金勾交给 ShowLine 组件（Body 不再自己画）", /showlineView/.test(bodySources.GrowthWardrobeBody) && !/drawVectorIcon/.test(bodySources.GrowthWardrobeBody));
   check("AttrAllocateBody: 有 setPoints / setSectionTitles", /public setPoints\(/.test(bodySources.AttrAllocateBody) && /public setSectionTitles\(/.test(bodySources.AttrAllocateBody));
   check("AttrAllocateBody: 底部说明条写入口已删（#1673）", !/setFootTexts|footLeft|footRight/.test(bodySources.AttrAllocateBody), "Body 还留着页脚写入口");
   check("AchievementBody: 有 tabOf / setSummary", /public tabOf\(/.test(bodySources.AchievementBody) && /public setSummary\(/.test(bodySources.AchievementBody));

@@ -432,8 +432,6 @@ export const warSoulDialogPrefab = {
     balanceValue: "soul_balance_value",
     /** 按钮下提示行（框 + 金勾槽位 + 文本） */
     showline: "soul_showline",
-    showlineCheck: "soul_showline_check",
-    showlineText: "soul_showline_text",
     /** 升级 / 晋升按钮 */
     upgradeButton: "soul_upgrade_button",
   },
@@ -469,8 +467,6 @@ export const titleUpgradeDialogPrefab = {
     balanceValue: "title_balance_value",
     /** 按钮下提示行（框 + 金勾槽位 + 文本） */
     showline: "title_showline",
-    showlineCheck: "title_showline_check",
-    showlineText: "title_showline_text",
     /** 升级 / 晋升按钮 */
     upgradeButton: "title_upgrade_button",
   },
@@ -509,8 +505,6 @@ export const rankUpgradeDialogPrefab = {
     balanceValue: "rank_balance_value",
     /** 按钮下提示行（框 + 金勾槽位 + 文本） */
     showline: "rank_showline",
-    showlineCheck: "rank_showline_check",
-    showlineText: "rank_showline_text",
     /** 升级 / 晋升按钮 */
     upgradeButton: "rank_upgrade_button",
   },
@@ -555,8 +549,6 @@ export const wardrobeOverviewDialogPrefab = {
     effectiveButton: "wardrobe_effective_button",
     /** 按钮下提示行（框 + 金勾槽位 + 文本） */
     showline: "wardrobe_showline",
-    showlineCheck: "wardrobe_showline_check",
-    showlineText: "wardrobe_showline_text",
   },
 };
 

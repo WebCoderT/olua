@@ -19,7 +19,8 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors, instanceOverride } = require("./lib/prefab-shell-assert.cjs");
+const { instanceInfoOf } = require("./lib/prefab-content.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -154,11 +155,11 @@ try {
    * #1676：文字类字段改成 `xxxNode: Node`（Label 在 `TextLabel.prefab` 里，宿主拿不到组件，
    * 只能按节点引用再 `getComponent(Label)`）。名单仍按**逻辑名**写，取字段时统一加 Node 后缀。
    */
-  const TEXT_FIELDS = new Set(["showlineText", "costValue", "balanceValue"]);
+  const TEXT_FIELDS = new Set(["costValue", "balanceValue"]);
   const nodeFieldOf = (f) => (TEXT_FIELDS.has(f) ? `${f}Node` : f);
-  const BODY_REFS = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton"].map(nodeFieldOf);
-  const NODE_REFS = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"].map(nodeFieldOf);
-  const LABEL_REFS = ["showlineText", "costValue", "balanceValue"].map(nodeFieldOf);
+  const BODY_REFS = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "costValue", "balanceValue", "upgradeButton"].map(nodeFieldOf);
+  const NODE_REFS = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline"].map(nodeFieldOf);
+  const LABEL_REFS = ["costValue", "balanceValue"].map(nodeFieldOf);
   const COMP_REFS = [
     ["upgradeButton", "toneButton"],
   ];
@@ -230,9 +231,13 @@ try {
     const remnantErrs = previewRemnantErrors(objs, { label: group.name });
     check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
 
-    // 契约节点全部在位
+    // 契约节点全部在位（`showline` 是嵌套实例：占位节点没有 _name，只能按 override 认）
     for (const [field, nodeName] of Object.entries(group.nodes)) {
-      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
+      const isInstanceRef = field === "showline";
+      const ok = isInstanceRef
+        ? instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name") === nodeName
+        : !!byName(nodeName);
+      check(`契约节点 ${field} = ${nodeName} 在位`, ok, "prefab 改层级 / 改名要同步 configs");
     }
 
     // 根尺寸 = layout.size（三窗同尺寸）
@@ -303,29 +308,21 @@ try {
       check(`${rowField} 数值在行内（子节点）`, value?._parent?.__id__ === objs.indexOf(row));
     }
 
-    // 提示行
-    const showline = byName(group.nodes.showline);
+    // 提示行 = `lib/ShowLine.prefab` 实例（#1689）：框 / 金勾 / 文字几何全在库件里，
+    // 这里只查「是不是那一枚实例、摆位对不对、名字唯一」（组件内部件由 audit-ui-library / ShowLine 单测守）
+    const showLineMeta = JSON.parse(read("assets/ui/prefabs/lib/ShowLine.prefab.meta"));
+    // 占位节点没有 _name（名字只在 override 里），按目标 prefab 的 uuid 认
+    const showlineId = objs.findIndex((o, idx) => o.__type__ === "cc.Node" && instanceInfoOf(objs, idx)?.uuid === showLineMeta.uuid);
+    const showlineInfo = showlineId >= 0 ? instanceInfoOf(objs, showlineId) : null;
+    check("提示行是 ShowLine.prefab 实例", !!showlineInfo && showlineInfo.uuid === showLineMeta.uuid, showlineId >= 0 ? "不是实例" : "找不占位节点");
+    const linePos = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_lpos");
     check(
-      "提示行几何 = growthShowline",
-      showline?._lpos.x === GEOM.showlineX && showline?._lpos.y === GEOM.showlineY && sizeOf(showline)?.width === GEOM.showlineWidth && sizeOf(showline)?.height === GEOM.showlineHeight,
-      `(${showline?._lpos.x},${showline?._lpos.y}) ${sizeOf(showline)?.width}×${sizeOf(showline)?.height}`,
+      "提示行摆位 = growthShowline.position",
+      linePos?.x === GEOM.showlineX && linePos?.y === GEOM.showlineY,
+      `(${linePos?.x},${linePos?.y}) / 期望 (${GEOM.showlineX},${GEOM.showlineY})`,
     );
-    check("提示行底色是 GlassPanel", !!compOf(childrenOf(showline)[0], TYPES.glassPanel));
-    const checkNode = byName(group.nodes.showlineCheck);
-    check("提示行金勾槽位尺寸 = growthShowline.checkSize", sizeOf(checkNode)?.width === GEOM.checkSize && sizeOf(checkNode)?.height === GEOM.checkSize, `${sizeOf(checkNode)?.width}×${sizeOf(checkNode)?.height}`);
-    check(
-      "提示行金勾贴左内边距",
-      checkNode?._lpos.x === -GEOM.showlineWidth / 2 + GEOM.showlinePad + GEOM.checkSize / 2,
-      `${checkNode?._lpos.x}`,
-    );
-    const showlineText = byName(group.nodes.showlineText);
-    check("提示行文本换行（长文案不溢出）", compOf(showlineText, "cc.Label")?._enableWrapText === true);
-    check(
-      "提示行文本宽 = 框宽 - 两侧内边距 - 勾 - 间距",
-      sizeOf(showlineText)?.width === GEOM.showlineWidth - GEOM.showlinePad * 2 - GEOM.checkSize - GEOM.showlineGap,
-      `${sizeOf(showlineText)?.width}`,
-    );
-    check("提示行文本在框内垂直居中区域，贴勾右侧", showlineText?._lpos.x > checkNode?._lpos.x, `${showlineText?._lpos.x} / 勾 ${checkNode?._lpos.x}`);
+    const lineName = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_name");
+    check("提示行名字走 override（prefab 里不烘死）", lineName === group.nodes.showline, `${lineName}`);
 
     // 升级 / 晋升按钮
     const button = byName(group.nodes.upgradeButton);
@@ -389,7 +386,7 @@ try {
     check(`${kind.key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySource));
     check(`${kind.key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySource));
     check(`${kind.key}：Body onLoad 拦滚动区穿透`, /blockClickThrough\(this\.scroll\)/.test(bodySource));
-    check(`${kind.key}：Body onLoad 补画金勾（Graphics 现画不进 prefab）`, /drawVectorIcon\(this\.showlineCheck, icons\.growthCheck/.test(bodySource));
+    check(`${kind.key}：金勾交给 ShowLine 组件现画（Body 不再自己画）`, /showlineView/.test(bodySource) && !/drawVectorIcon/.test(bodySource));
     check(`${kind.key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySource));
   }
 

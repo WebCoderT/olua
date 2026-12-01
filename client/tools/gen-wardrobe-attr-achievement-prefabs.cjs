@@ -23,7 +23,7 @@
  *
  * 用法：node client/tools/gen-wardrobe-attr-achievement-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS, color } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
@@ -51,8 +51,8 @@ const WARDROBE = {
   /** wardrobeActions 双按钮：109×38 @y -90，中心 x 252.5 / 367.5 */
   wear: { x: 252.5, y: -90, width: 109, height: 38, fontSize: 13 },
   effective: { x: 367.5, y: -90, width: 109, height: 38, fontSize: 13 },
-  /** growthShowline：224×44 @(310,-140)，内边距 8、勾与字间距 8、勾 15 */
-  showline: { x: 310, y: -140, width: 224, height: 44, padding: 8, gap: 8, checkSize: 15, lineHeight: 13 },
+  /** 提示行只给位置：框 / 金勾 / 文字几何全在 `lib/ShowLine.prefab`（#1689） */
+  showline: { x: 310, y: -140 },
 };
 
 /**
@@ -144,41 +144,14 @@ function buildWardrobe() {
     tone: "primary",
   });
 
-  // ⑥ 按钮下提示行（框 + 金勾槽位 + 文本；勾是 Graphics 现画，运行时有、编辑器里没有）
-  const showline = b.group("wardrobe_showline", root, {
-    x: WARDROBE.showline.x,
-    y: WARDROBE.showline.y,
-    w: WARDROBE.showline.width,
-    h: WARDROBE.showline.height,
-  });
-  b.glassPanel("wardrobe_showline_bg", showline, {
-    x: 0,
-    y: 0,
-    w: WARDROBE.showline.width,
-    h: WARDROBE.showline.height,
-    fill: T.surface.input,
-    border: T.line[1],
-    radius: T.radius.r2,
-  });
-  const check = b.group("wardrobe_showline_check", showline, {
-    x: -WARDROBE.showline.width / 2 + WARDROBE.showline.padding + WARDROBE.showline.checkSize / 2,
-    y: 0,
-    w: WARDROBE.showline.checkSize,
-    h: WARDROBE.showline.checkSize,
-  });
-  const textLeft = -WARDROBE.showline.width / 2 + WARDROBE.showline.padding + WARDROBE.showline.checkSize + WARDROBE.showline.gap;
-  const textWidth = WARDROBE.showline.width - WARDROBE.showline.padding * 2 - WARDROBE.showline.checkSize - WARDROBE.showline.gap;
-  const showlineText = b.text("wardrobe_showline_text", showline, {
-    x: textLeft + textWidth / 2,
-    y: 0,
-    w: textWidth,
-    h: WARDROBE.showline.height - WARDROBE.showline.padding * 2,
-    text: WARDROBE_TEXT.showline,
-    fontSize: 11,
-    color: T.text[3],
-    hAlign: 0,
-    wrap: true,
-    lineHeight: WARDROBE.showline.lineHeight,
+  // ⑥ 按钮下提示行 = `lib/ShowLine.prefab` 实例（#1689）
+  //   框 / 金勾 / 文字三件都在库件里（四个成长窗共用一份），文案由 `setShowline()` 运行时写。
+  const showline = b.instance(root, {
+    rel: "ui/prefabs/lib/ShowLine.prefab",
+    overrides: [
+      { node: "ShowLine", path: ["_name"], value: "wardrobe_showline" },
+      { node: "ShowLine", path: ["_lpos"], value: vec3(WARDROBE.showline.x, WARDROBE.showline.y, 0) },
+    ],
   });
 
   b.custom(scriptType("ui/components/dialogs/GrowthWardrobeBody.ts.meta"), root, {
@@ -190,8 +163,6 @@ function buildWardrobe() {
     infoSlot: { __id__: infoSlot },
     attributeSlot: { __id__: attributeSlot },
     showline: { __id__: showline },
-    showlineCheck: { __id__: check },
-    showlineTextNode: { __id__: showlineText },
     wearButton: { __id__: wear.tone },
     effectiveButton: { __id__: effective.tone },
   });
