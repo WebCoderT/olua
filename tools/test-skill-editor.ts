@@ -198,13 +198,15 @@ const SPECIAL_GROUPS = [
   ["secondHit", ["secondHitRatio"]],
 ] as const;
 
-const releaseStart = skillsPage.indexOf("释放限制（动作锁同时锁移动与再次出手）");
+const releaseStart = skillsPage.indexOf("释放限制（动作锁一律跟随动画");
 const releaseEnd = skillsPage.indexOf("释放前提");
 check(releaseStart > 0 && releaseEnd > releaseStart, "「释放限制」与「释放前提」两块都在（顺序不能反）");
 const releaseBlock = skillsPage.slice(releaseStart, releaseEnd);
-for (const field of ["distance", "levelReq", "castLockMs"]) {
+for (const field of ["distance", "levelReq"]) {
   check(releaseBlock.includes(`set("${field}"`), `释放限制块里保留 ${field}`);
 }
+// #1749：动作锁不再是可配项 —— 释放限制块里不该再有它的输入框
+check(!releaseBlock.includes("castLockMs"), "释放限制块里没有动作锁输入（#1749：全技能一律跟随动画）");
 for (const field of SPECIAL_FIELDS) {
   check(!releaseBlock.includes(`set("${field}"`), `${field} 不许再出现在释放限制块里（它属于特殊效果）`);
 }
@@ -298,7 +300,6 @@ for (const [token, label] of [
   ['targetType: "1"', "目标永远单体"],
   ['behavior: "attack"', "释放行为永远单体攻击"],
   ['levelReq: "1"', "需求等级永远是 1"],
-  ['castLockMs: "0"', "动作锁永远跟随动画（0）"],
   ['requireTarget: true', "永远要求有合法目标"],
   ['statusId: ""', "永远不挂载状态"],
   ['effectId: "0"', "永远不配技能特效"],
@@ -324,6 +325,12 @@ check(
 check(
   /isBasicAttack: form\.isBasicAttack,/.test(submitBody),
   "提交时带上标记（否则勾了保存下去还是 0）",
+);
+
+// #1749：动作锁整个下线 —— 不是「基础攻击才锁」，而是全技能都不配（服务端列已删）
+check(
+  !skillsPage.includes("castLockMs"),
+  "技能表单里彻底没有 castLockMs（动作锁一律跟随动画，不再手填）",
 );
 
 //#endregion

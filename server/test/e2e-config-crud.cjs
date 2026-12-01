@@ -22,8 +22,9 @@
  * 七、**技能图标目录迁移**（#1702）：启动前把 `skill/icon/` 开头的 icon 塞进 skills / statuses，
  *    起服后被收平成 `skill/`，且不留 `skill/icon/` 行
  * 八、**基础攻击技能**（#1743）：勾上标记后冲突字段被**归一**（分类 / 目标 / 行为 / 等级 /
- *    动作锁 / 冷却 / 蓝耗 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
- *    同职业第二条 400，升级被拒（20034 而不是 20036）
+ *    冷却 / 蓝耗 / 状态 / 特殊效果），系数只能 1 档（多档 400 且不落库），
+ *    同职业第二条 400，升级被拒（20034 而不是 20036）；动作锁已下线（#1749），
+ *    传 `castLockMs` 被 whitelist 剥掉、回执里没有这个键
  *
  * 进程内起 Nest（与 `e2e-skill-cooldowns` 同款）：这一套全是 HTTP 管理端接口，不需要 WS 夹具，
  * 进程内起服省掉一个子进程与端口等待。走的是 `dist/`，前置是 `npm run build`。
@@ -265,6 +266,8 @@ async function startApp() {
         targetType: "0",
         behavior: "status",
         levelReq: 9,
+        // 动作锁已下线（#1749）：DTO 里没这个字段，whitelist 会直接剥掉 ——
+        // 这里故意传，验证「绕过管理端表单也写不进去」
         castLockMs: 800,
         statusId: "9999",
         cooldowns: [5, 4],
@@ -289,7 +292,11 @@ async function startApp() {
       "分类 / 目标 / 行为被强制成 主动 / 单体 / 单体攻击",
       `${basic.category}/${basic.targetType}/${basic.behavior}`,
     );
-    check(basic.levelReq === 1 && basic.castLockMs === 0, "等级需求 = 1、动作锁 = 0（跟动画）", `${basic.levelReq}/${basic.castLockMs}`);
+    check(
+      basic.levelReq === 1 && !("castLockMs" in basic),
+      "等级需求 = 1、回执里没有 castLockMs（动作锁已下线，传了也被 whitelist 剥掉）",
+      `${basic.levelReq}/${"castLockMs" in basic ? basic.castLockMs : "无此键"}`,
+    );
     check(basic.statusId === "", "挂载状态被清空（永远不挂状态）", JSON.stringify(basic.statusId));
     check(
       JSON.stringify(basic.cooldowns) === "[1]" && JSON.stringify(basic.mpCosts) === "[0]",
@@ -317,9 +324,15 @@ async function startApp() {
     const basicPatched = await api("PATCH", "admin/skills/1016", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
+      // castLockMs 已下线（#1749）：同样故意传，验证 PATCH 也写不进去
       body: { category: "2", behavior: "status", levelReq: 7, castLockMs: 900, cooldowns: [3, 3, 3], mpCosts: [4, 4] },
     });
     check(basicPatched.code === 0, "PATCH 冲突值不报错（归一）", `${basicPatched.status}/${basicPatched.message}`);
+    check(
+      basicPatched.data && !("castLockMs" in basicPatched.data),
+      "PATCH 传 castLockMs 也不认（回执里没有这个键）",
+      JSON.stringify(basicPatched.data && basicPatched.data.castLockMs),
+    );
     check(
       basicPatched.data && basicPatched.data.category === "0" && basicPatched.data.behavior === "attack" && basicPatched.data.levelReq === 1,
       "改完还是 主动 / 单体攻击 / 1 级",
