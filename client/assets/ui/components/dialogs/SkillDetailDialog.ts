@@ -182,12 +182,16 @@ export default class SkillDetailDialog extends BaseDialog {
     const skill = skills.get(id);
     const role = StorageManager.findOnlineRole();
     const level = role?.skills[id] ?? 0;
+    // 基础攻击技能（#1743）：永远 1 级、不可升级 —— 详情的等级位写「基础攻击」，底部不出升级按钮
+    const basicAttack = detail?.isBasicAttack === true || skill?.isBasicAttack === true;
 
     if (view.title) view.title.string = detail?.label || skill?.label || id;
     if (view.level) {
-      view.level.string = level > 0
-        ? getText("skill_detail_value_level", { level })
-        : getText("label_skill_unlearned");
+      view.level.string = basicAttack
+        ? getText("skill_basic_level_note")
+        : level > 0
+          ? getText("skill_detail_value_level", { level })
+          : getText("label_skill_unlearned");
     }
     if (view.points) view.points.string = getText("skill_detail_points", { points: role?.skillPoints ?? 0 });
     const iconPath = detail?.icon || skill?.icon;
@@ -196,9 +200,13 @@ export default class SkillDetailDialog extends BaseDialog {
     });
 
     if (view.upgradeButton) {
-      view.upgradeButton.setText(getText("skill_detail_upgrade"));
-      view.upgradeButton.node.targetOff(this);
-      view.upgradeButton.onTap(() => void this.upgrade(), this);
+      // 基础攻击没有升级这回事：按钮整个收掉（服务端也会拒），不是置灰让人点
+      view.upgradeButton.node.active = !basicAttack;
+      if (!basicAttack) {
+        view.upgradeButton.setText(getText("skill_detail_upgrade"));
+        view.upgradeButton.node.targetOff(this);
+        view.upgradeButton.onTap(() => void this.upgrade(), this);
+      }
     }
 
     view.content.removeAllChildren();
@@ -226,7 +234,14 @@ export default class SkillDetailDialog extends BaseDialog {
     this.addField("skill_detail_field_action", detail.action || getText("skill_detail_value_none"));
 
     this.addSection(getText("skill_detail_section_growth"));
-    this.addField("skill_detail_field_level", level > 0 ? getText("skill_detail_value_level", { level }) : getText("label_skill_unlearned"));
+    this.addField(
+      "skill_detail_field_level",
+      detail.isBasicAttack
+        ? getText("skill_basic_level_note")
+        : level > 0
+          ? getText("skill_detail_value_level", { level })
+          : getText("label_skill_unlearned"),
+    );
     this.addTiers("skill_detail_field_cooldown", detail.cooldowns, (v) => `${v}`);
     this.addTiers("skill_detail_field_mp", detail.mpCosts, (v) => `${v}`);
     detail.damageCoefficients.forEach((entry, i) => {

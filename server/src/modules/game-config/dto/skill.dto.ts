@@ -81,6 +81,16 @@ export class SkillDto {
   @ApiProperty({ description: "分类：0 主动 / 1 被动 / 2 状态 / 3 回复（与客户端 SkillType 同值）", enum: SKILL_CATEGORY_VALUES })
   category: string;
 
+  @ApiProperty({
+    description:
+      "是否为基础攻击技能（#1743）：每个职业的「普通攻击」，客户端左键点怪放的就是它。\n\n" +
+      "标上之后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却 / 蓝耗 / 系数档数 / " +
+      "挂载状态 / 四个特效槽位 / 特殊效果**全部固定**，写入时由服务端归一；" +
+      "技能不可升级（`skill-upgrade` 直接拒），客户端也不允许把它放快捷键。",
+  })
+  @IsBoolean()
+  isBasicAttack: boolean;
+
   @ApiProperty({ description: "目标类型：0 区域 / 1 单体 / 2 群体 / 3 自身（与客户端 SkillTargetType 同值）", enum: SKILL_TARGET_TYPE_VALUES })
   targetType: string;
 
@@ -210,6 +220,7 @@ export class SkillDto {
     dto.label = row.label;
     dto.icon = row.icon;
     dto.category = row.category;
+    dto.isBasicAttack = row.is_basic_attack === 1;
     dto.targetType = row.target_type;
     dto.behavior = row.behavior;
     dto.action = row.action;
@@ -278,6 +289,17 @@ export class UpdateSkillDto {
   @IsString({ message: "图标必须是字符串" })
   @MaxLength(200, { message: "图标路径不能超过 200 字" })
   icon?: string;
+
+  @ApiPropertyOptional({
+    description:
+      "是否为基础攻击技能（#1743）：每个职业的「普通攻击」。\n\n" +
+      "打开后分类 / 目标类型 / 释放行为 / 等级需求 / 动作锁 / 冷却（1 秒）/ 蓝耗（0 点）/ " +
+      "系数档数（1 档）/ 挂载状态（不挂）/ 四个特效槽位 / 特殊效果全部固定 —— " +
+      "传了别的值也不认，服务端落库前一律归一。伤害系数**只能 1 档**，多传直接 400。",
+  })
+  @IsOptional()
+  @IsBoolean({ message: "isBasicAttack 必须是布尔值" })
+  isBasicAttack?: boolean;
 
   @ApiPropertyOptional({ description: "分类：0 主动 / 1 被动 / 2 状态 / 3 回复", enum: SKILL_CATEGORY_VALUES })
   @IsOptional()
