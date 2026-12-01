@@ -8,10 +8,31 @@
  */
 import { Color, Graphics, Node, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
+import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
+
+/**
+ * 把「带壳实例」的本体节点装配成可直接入 UI 层的 dialog（#1717 嵌套真壳）
+ *
+ * 壳内本体弹窗的 prefab 根下第一枚子节点是一枚真的 `DialogFrame` 嵌套实例 —— 编辑器里
+ * 打开 prefab 就能看到完整外壳（底板 / 标题 / 关闭键），不再飘在空白上。运行时不再另建壳：
+ * 本函数找出那枚壳，把整窗行为（关闭 / 拖拽 / 置顶 / 拦截）改挂到 body 根上，然后把 root
+ * 直接当 dialog 用。Body 组件的 `@property` 引用的是 root 下的内容节点，完全不受影响。
+ *
+ * 文案与尺寸烘在实例的 propertyOverrides 里（与 layout 同源），运行时零覆写 —— 编辑器里
+ * 看到的标题 / 眉题 / 尺寸就是真机那一份。
+ *
+ * @returns body 根（已绑壳）；没有壳实例时返回 null（走旧 createDialog 路径）
+ */
+export function mountShellBody(body: Node): Node | null {
+  const frame = body.getComponentInChildren(DialogFrame);
+  if (!frame) return null;
+  frame.bindDialogRoot(body);
+  return body;
+}
 
 /** 弹窗骨架入参：name/title/eyebrow/size 必给（#1673 页脚已整体退役） */
 export interface DialogFrameConfig {

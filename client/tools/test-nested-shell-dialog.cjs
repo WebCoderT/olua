@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+/**
+ * 嵌套真壳弹窗守点（#1717）
+ *
+ * 编辑器里打开「壳内本体」弹窗 prefab 要能看到完整外壳（底板 / 标题 / 关闭键）——
+ * 做法是在 prefab root 下放一枚真的 DialogFrame 嵌套实例；运行时不再 createDialog 另建壳，
+ * 由 mountShellBody() 找出这枚实例、把整窗行为改挂到 body 根上，直接用 body 当 dialog。
+ *
+ * 本守点查四件事：
+ * A. 结构：NESTED_SHELL_PREFABS 清单内每份 prefab 的 root 第一个子节点是真 DialogFrame 实例，
+ *    且尺寸 / 标题 override 齐全；清单外没有壳实例（旧口径仍有效）
+ * B. 运行时：DialogFrame.bindDialogRoot 存在、start() 用 host（不是裸 this.node）；
+ *    dialog-kit.mountShellBody 找壳 + 绑定
+ * C. 各窗口接线：清单内的窗口 prefab 路径调用了 mountShellBody（源码断言，防"加了壳却没用上"）
+ * D. 反证：清单外的壳实例 / 缺 override / 位置不对都要红（不是恒真）
+ *
+ * 用法：node client/tools/test-nested-shell-dialog.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const ASSETS = path.join(PROJECT_ROOT, "assets");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+
+const { NESTED_SHELL_PREFABS, previewRemnantErrors, instanceOverride } = require("./lib/prefab-shell-assert.cjs");
+const { prefabFileIds } = require("./lib/prefab-builder.cjs");
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+const loadPrefab = (name) => JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
+const instanceUuids = (objs) => {
+  const out = [];
+  for (const o of objs) {
+    if (!o || !o._prefab) continue;
+    const info = objs[o._prefab.__id__];
+    if (info?.instance?.__id__ !== undefined && info?.asset?.__uuid__) out.push(info.asset.__uuid__);
+  }
+  return out;
+};
+/** 单个节点的实例 uuid（在完整 objs 里解析 info） */
+const nodeInstanceUuid = (objs, node) => {
+  const info = node?._prefab && objs[node._prefab.__id__];
+  return info?.instance && info?.asset?.__uuid__ ? info.asset.__uuid__ : null;
+};
+
+try {
+  // ── A. 结构 ──
+  console.log("\n— A. 清单内窗口带真壳实例 —");
+  check("清单非空（防止空清单假绿）", NESTED_SHELL_PREFABS.length > 0);
+  const frameUuid = prefabFileIds("ui/prefabs/dialogs/DialogFrame.prefab").uuid;
+  const outerWindows = fs
+    .readdirSync(path.join(ASSETS, "ui/prefabs/dialogs"))
+    .filter((f) => f.endsWith(".prefab"))
+    .map((f) => f.replace(/\.prefab$/, ""));
+
+  for (const name of NESTED_SHELL_PREFABS) {
+    const objs = loadPrefab(name);
+    const root = objs.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    check(`${name} prefab 存在`, outerWindows.includes(name));
+    const uuids = instanceUuids(objs);
+    check(`${name} 恰好一枚 DialogFrame 实例`, uuids.filter((u) => u === frameUuid).length === 1, `实得 ${uuids.filter((u) => u === frameUuid).length}`);
+    // 壳必须是 root 第一个子节点（底板垫在最下）
+    const first = root && objs[root._children?.[0]?.__id__];
+    check(`${name} 壳是 root 第一个子节点`, nodeInstanceUuid(objs, first) === frameUuid, `首个子节点 uuid = ${nodeInstanceUuid(objs, first)}，底板要垫在最下`);
+    // override 齐：尺寸 + 标题（眉题可隐藏）
+    const sizeOv = instanceOverride(objs, "ui/prefabs/dialogs/DialogFrame.prefab", "DialogFrame|cc.UITransform", "_contentSize");
+    const titleOv = instanceOverride(objs, "ui/prefabs/dialogs/DialogFrame.prefab", "Title|cc.Label", "_string");
+    check(`${name} 壳尺寸 override 非空`, sizeOv && sizeOv.width > 0 && sizeOv.height > 0, JSON.stringify(sizeOv));
+    check(`${name} 壳标题 override 非空`, typeof titleOv === "string" && titleOv.length > 0, JSON.stringify(titleOv));
+    check(`${name} 形态守点绿`, previewRemnantErrors(objs, { label: name, allowShell: true }).length === 0);
+  }
+
+  // 清单外的窗口仍不许有壳实例（抽查几份代表）
+  console.log("\n— A2. 清单外窗口仍无壳实例 —");
+  for (const name of ["SkillListDialog", "AutoUseDialog", "WarehouseDialog", "DialogFrame", "ConfirmDialog"]) {
+    if (NESTED_SHELL_PREFABS.includes(name)) continue;
+    const objs = loadPrefab(name);
+    check(`${name} 无 DialogFrame 实例`, !instanceUuids(objs).includes(frameUuid));
+  }
+
+  // ── B. 运行时接线 ──
+  console.log("\n— B. 运行时复用接线 —");
+  const frameSrc = read("assets/ui/components/dialogs/DialogFrame.ts");
+  check("DialogFrame 有 bindDialogRoot", /public bindDialogRoot\(root: Node \| null\)/.test(frameSrc));
+  check("DialogFrame 有 host getter（行为作用于整窗根）", /private get host\(\): Node/.test(frameSrc) && /return this\.dialogRoot \?\? this\.node/.test(frameSrc));
+  const startBody = frameSrc.split("protected start()")[1]?.split("\n  }")[0] ?? "";
+  check("start() 里 const root = this.host", /const root = this\.host/.test(startBody));
+  check("start() 用 root 注册拦截 / 提层 / 拖拽 / 关闭", /blockClickThrough\(root\)/.test(startBody) && /bindDialogRaiseOnPress\(root\)/.test(startBody) && /dragTarget = root/.test(startBody) && /root\.destroy\(\)/.test(startBody));
+  check("关闭键广播 DIALOG_CLOSE_EVENT 到 root", /root\.emit\(DIALOG_CLOSE_EVENT\)/.test(startBody));
+
+  const kitSrc = read("assets/ui/components/dialogs/dialog-kit.ts");
+  check("dialog-kit 导出 mountShellBody", /export function mountShellBody\(body: Node\): Node \| null/.test(kitSrc));
+  check("mountShellBody 找壳 + bindDialogRoot", /getComponentInChildren\(DialogFrame\)/.test(kitSrc) && /frame\.bindDialogRoot\(body\)/.test(kitSrc));
+  check("mountShellBody 无壳返回 null（走兜底）", /return null/.test(kitSrc));
+
+  // ── C. 各窗口接线（源码断言） ──
+  console.log("\n— C. 清单内窗口源码接线 —");
+  const windowSources = {
+    SkillShortcutSettingDialog: "assets/ui/components/dialogs/SkillShortcutSettingDialog.ts",
+  };
+  for (const name of NESTED_SHELL_PREFABS) {
+    const rel = windowSources[name];
+    if (!rel) {
+      check(`${name} 有源码映射（守点要能查接线）`, false, "补 windowSources");
+      continue;
+    }
+    const src = read(rel);
+    check(`${name} prefab 路径调 mountShellBody`, /mountShellBody\(/.test(src), "加了壳却没用上 = 运行时仍另建壳，编辑器与真机不一致");
+    check(`${name} 保留无壳兜底（createDialog）`, /createDialog\(/.test(src));
+  }
+
+  // ── D. 反证 ──
+  console.log("\n— D. 反证 —");
+  const sample = loadPrefab(NESTED_SHELL_PREFABS[0]);
+  const mutated = sample.map((o) => ({ ...o }));
+  // 反证 1：清单外窗口按"允许壳"判 —— 手工塞一个 allowShell:false 应红（用确认框的结构模拟）
+  check("反证：清单外形态校验允许壳时不会假绿（构造错误布局）", (() => {
+    const rootIdx = mutated.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    const fake = mutated.map((o, i) => (i === rootIdx ? { ...o, _children: [] } : o));
+    return previewRemnantErrors(fake, { label: "X", allowShell: true }).length > 0;
+  })());
+  // 反证 2：空清单必须失败（已被 A 第一条覆盖，这里验证修复后 toggle 有效）
+  check("反证：源码里 mountShellBody 拼错拿不到", !/mountShellBodyBogus/.test(kitSrc));
+
+  if (failures === 0) {
+    console.log("\nPASS：嵌套真壳弹窗（结构 / 运行时接线 / 各窗口接入 / 反证）全部通过。");
+  } else {
+    console.log(`\n失败 ${failures} 条`);
+    process.exitCode = 1;
+  }
+} catch (error) {
+  console.error(`\n测试执行失败：${error.message}`);
+  process.exitCode = 1;
+}

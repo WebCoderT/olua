@@ -97,6 +97,35 @@ export default class DialogFrame extends Component {
   private lastWidth = 0;
   private lastHeight = 0;
 
+  /**
+   * 行为接线的宿主弹窗根（#1717 嵌套真壳）
+   *
+   * 壳内本体弹窗的 prefab 根 = 内容层，壳是它的第一个子节点（一枚真的 DialogFrame 实例，
+   * 让编辑器打开 prefab 就能看到完整弹窗）。运行时 body 会调 `bindDialogRoot(root)` 把
+   * 关闭 / 拖拽 / 置顶 / 拦截这些**作用于整窗**的行为改挂到 root —— 否则点 × 只销毁那枚
+   * 壳实例节点，内容层original还留在界面上。
+   *
+   * 未绑定时 = 本节点就是弹窗根（createDialog 老路径，行为完全不变）。
+   */
+  private dialogRoot: Node | null = null;
+
+  /** 把整窗行为改挂到弹窗根（body 组件在 onLoad 里调一次；重复调用幂等） */
+  public bindDialogRoot(root: Node | null): void {
+    if (this.dialogRoot === root) return;
+    if (this.dialogRoot) {
+      // 已从旧宿主解绑的情形只可能是重复绑定；启动期宿主都是新实例，不必拆监听
+      this.dialogRoot = null;
+    }
+    this.dialogRoot = root;
+    // 尺寸对齐：壳实例 override 的尺寸就是弹窗尺寸，root 应当同尺寸（prefab 已保证）
+    if (root) this.setSize(this.getComponent(UITransform)!.contentSize);
+  }
+
+  /** 行为接线的目标节点（关闭 / 拖拽 / 置顶都作用于整窗根） */
+  private get host(): Node {
+    return this.dialogRoot ?? this.node;
+  }
+
   protected onLoad() {
     // 摆位编辑器里也跑（executeInEditMode：prefab 所见即运行时所得）
     this.relayout();
@@ -104,14 +133,15 @@ export default class DialogFrame extends Component {
 
   protected start() {
     // 行为接线只在运行时（start 不进编辑器执行路径）
+    const root = this.host;
     // 弹窗面板整体在鼠标通道上拦截：点弹窗任意位置（含空白）不穿透到下层 HUD
-    blockClickThrough(this.node);
+    blockClickThrough(root);
     // 同屏多弹窗时，点哪个哪个浮到其它弹窗之上（LayerManager.raiseDialog）
-    bindDialogRaiseOnPress(this.node);
+    bindDialogRaiseOnPress(root);
     // 拖拽柄拖的是弹窗根（#1090）
     if (this.headDrag) {
       const draggable = this.headDrag.getComponent(Draggable);
-      if (draggable) draggable.dragTarget = this.node;
+      if (draggable) draggable.dragTarget = root;
     }
     // 关闭键点击关整窗：先广播 DIALOG_CLOSE_EVENT 再销毁 —— BaseDialog 监听它先跑 onClose
     // 钩子（退订/清定时器）再自毁；没有监听方（自建面板弹窗）时下面照常销毁，行为与原直 destroy 一致。
@@ -121,8 +151,8 @@ export default class DialogFrame extends Component {
     if (this.closeButtonNode) {
       blockClickThrough(this.closeButtonNode);
       this.closeButtonNode.on(Node.EventType.TOUCH_END, () => {
-        this.node.emit(DIALOG_CLOSE_EVENT);
-        if (isValid(this.node)) this.node.destroy();
+        root.emit(DIALOG_CLOSE_EVENT);
+        if (isValid(root)) root.destroy();
       });
     }
   }
