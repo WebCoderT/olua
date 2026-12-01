@@ -10,8 +10,7 @@ import { monsterLabelOf } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
 import { items } from "../../../configs/items";
 import { questDialogLayout as layout } from "../../../configs/hudLayout";
-import { buttonTone } from "../../../configs/hudLayout";
-import type { ButtonTone } from "../../../configs/hudLayout";
+import type { ToneKey } from "../../../configs/layout/sizes";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog from "./dialog-kit";
 import QuestBody from "./QuestBody";
@@ -256,9 +255,9 @@ export default class QuestDialog extends BaseDialog {
 
     // 动作区（右一）：可接 = ghost 接取；可交付 = 金键交付；进行中 = 灰角标（只示意状态，不可点）
     if (view.status === "available") {
-      node.addChild(this.createAction(`quest_accept_${view.quest.id}`, layout.texts.accept, new Vec2(row.buttonX, 0), () => this.accept(view), buttonTone.ghost));
+      node.addChild(this.createAction(`quest_accept_${view.quest.id}`, layout.texts.accept, new Vec2(row.buttonX, 0), () => this.accept(view), "ghost"));
     } else if (view.status === "ready") {
-      node.addChild(this.createAction(`quest_submit_${view.quest.id}`, layout.texts.submit, new Vec2(row.buttonX, 0), () => this.submit(view), buttonTone.gold));
+      node.addChild(this.createAction(`quest_submit_${view.quest.id}`, layout.texts.submit, new Vec2(row.buttonX, 0), () => this.submit(view), "gold"));
     } else {
       node.addChild(this.createStateBadge(view));
     }
@@ -266,7 +265,7 @@ export default class QuestDialog extends BaseDialog {
   }
 
   /** 行内动作按钮（稿 `.btn--xs` 64×24 行内档，色调由状态决定：金=交付 / ghost=接取） */
-  private createAction(name: string, text: string, position: Vec2, onTap: () => void, tone: ButtonTone) {
+  private createAction(name: string, text: string, position: Vec2, onTap: () => void, tone: ToneKey) {
     const button = GameUiHelper.createToneButton(name, text, position, layout.row.actionSize, layout.row.actionFontSize, tone);
     button.on(Node.EventType.TOUCH_END, onTap, this);
     return button;

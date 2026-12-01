@@ -2,11 +2,13 @@ import { Button, Color, Graphics, isValid, Label, Node, Size, UIOpacity, UITrans
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
-import { buttonTone, mallDialogLayout, T } from "../../../configs/hudLayout";
+import { mallDialogLayout, T } from "../../../configs/hudLayout";
 import LayerManager from "../../core/LayerManager";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
 import { trackUiPress } from "../../utils/input/Pointer";
+import SoundManager from "../../core/SoundManager";
+import { blockClickThrough } from "../../utils/input/UiHit";
 import { getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
 import { getEquipmentNameParts } from "../../../configs/equipments";
 import { getSellableGoods } from "../../../configs/items";
@@ -366,7 +368,7 @@ export default class MallDialog extends BaseDialog {
         : dailyFull
           ? getText("mall_daily_full")
           : getText("label_mall_buy");
-    const button = GameUiHelper.createToneButton(`mall_buy_${good.id}`, buttonText, new Vec2(width / 2 - padding - layout.card.buyButton.size.width / 2, buyY), layout.card.buyButton.size, layout.card.buyButton.fontSize, buttonTone.gold);
+    const button = GameUiHelper.createToneButton(`mall_buy_${good.id}`, buttonText, new Vec2(width / 2 - padding - layout.card.buyButton.size.width / 2, buyY), layout.card.buyButton.size, layout.card.buyButton.fontSize, "gold");
     if (locked) {
       const buttonComp = button.getComponent(Button);
       if (buttonComp) buttonComp.interactable = false;
@@ -425,11 +427,21 @@ export default class MallDialog extends BaseDialog {
     const step = width + t.gap;
     this.tabNodes = this.categories.map((category, index) => {
       const position = new Vec2(t.position.x + (index - (count - 1) / 2) * step, t.position.y);
-      const tab = GameUiHelper.createToneButton(`mall_tab_${category.id}`, category.label, position, new Size(width, t.size.height), t.fontSize, buttonTone.ghost);
+      const size = new Size(width, t.size.height);
+      // #1697：页签本体是「玻璃底板 + 文字」，不是按钮底板 —— 以前借 ghost 按钮、再在
+      // refreshTabs 里把同一块 Graphics 重描成玻璃板（两套画法叠在一个节点上，绘制顺序
+      // 一旦反转就只剩一圈描边）。现在底板由 `createGlassPlate` 直接给。
+      const tab = GameUiHelper.createGlassPlate(`mall_tab_${category.id}`, size, T.radius.r2);
+      tab.setPosition(position.x, position.y, 0);
+      tab.addComponent(Button).transition = Button.Transition.SCALE;
       // 页签收窄后长分类名必须缩字，溢出会糊到隔壁页签上
-      const tabLabel = tab.getChildByName(`${tab.name}_label`)?.getComponent(Label);
-      if (tabLabel) tabLabel.overflow = Label.Overflow.SHRINK;
+      const tabLabel = UiHelper.createLabel(`${tab.name}_label`, category.label, T.text[2], t.fontSize, new Vec2(), size);
+      const labelComp = tabLabel.getComponent(Label);
+      if (labelComp) labelComp.overflow = Label.Overflow.SHRINK;
+      tab.addChild(tabLabel);
       tab.on(Node.EventType.TOUCH_END, () => this.switchCategory(category.id), this);
+      SoundManager.bindClick(tab);
+      blockClickThrough(tab);
       parent.addChild(tab);
       return tab;
     });
@@ -451,7 +463,7 @@ export default class MallDialog extends BaseDialog {
     this.tabNodes.forEach((tab, index) => {
       if (!isValid(tab)) return;
       const active = this.categories[index]?.id === this.activeCategory;
-      // ghost 底板画在按钮节点自身（createPlateButton 的画法），重描换描边色即可
+      // 底板就是建页签时那块玻璃板（#1697），这里只重描换描边色，不动节点结构
       GameUiHelper.restyleGlassPlate(tab, tab.getComponent(UITransform)!.contentSize, T.radius.r2, active ? T.gold[2] : T.line[2]);
       const label = tab.getChildByName(`${tab.name}_label`)?.getComponent(Label);
       if (label) label.color = active ? T.gold[4] : T.text[2];
@@ -482,7 +494,7 @@ export default class MallDialog extends BaseDialog {
 
   /** 建一个翻页按钮（ghost 底板按钮 + 居中文字），返回节点供翻页后切换可用状态 */
   private createPageButton(area: Node, cfg: { name: string; position: Vec2 }, textKey: string, onClick: () => void) {
-    const button = GameUiHelper.createToneButton(cfg.name, getText(textKey), cfg.position, layout.pagination.buttonSize, layout.pagination.pageIndicator.fontSize, buttonTone.ghost);
+    const button = GameUiHelper.createToneButton(cfg.name, getText(textKey), cfg.position, layout.pagination.buttonSize, layout.pagination.pageIndicator.fontSize, "ghost");
     button.on(Node.EventType.TOUCH_END, onClick, this);
     area.addChild(button);
     return button;

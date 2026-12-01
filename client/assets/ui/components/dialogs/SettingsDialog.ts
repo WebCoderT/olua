@@ -8,8 +8,8 @@ import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import SettingsDialogBody from "./SettingsDialogBody";
 import { settingsDialogLayout as layout } from "../../../configs/hudLayout";
-import { buttonTone, ButtonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
+import type { ToneKey } from "../../../configs/layout/sizes";
 import { logoutToLogin } from "../../utils/net/NetworkSetup";
 
 /**
@@ -88,7 +88,7 @@ export default class SettingsDialog extends BaseDialog {
     node.addChild(
       UiHelper.createLabel(`${row.name}_desc`, descText, desc.color, desc.fontSize, new Vec2(desc.x, desc.offsetY), new Size(desc.width, desc.height), Label.HorizontalAlign.LEFT),
     );
-    const tone: ButtonTone = row.button.tone === "gold" ? buttonTone.gold : buttonTone.danger;
+    const tone: ToneKey = row.button.tone === "gold" ? "gold" : "danger";
     const button = GameUiHelper.createToneButton(row.button.name, nameText, new Vec2(buttonX, 0), buttonSize, buttonFontSize, tone);
     button.on(Node.EventType.TOUCH_END, onTap, this);
     node.addChild(button);

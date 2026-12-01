@@ -6,7 +6,7 @@ import RoleUIManager from "../../core/RoleUIManager";
 import WarehouseGridView from "../panel/WarehouseGridView";
 import BaseDialog from "./dialog-kit";
 import WarehouseBody from "./WarehouseBody";
-import { buttonTone, uiSize, warehouseDialogLayout, warehouseGridLayout } from "../../../configs/hudLayout";
+import { uiSize, warehouseDialogLayout, warehouseGridLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 
 /**
@@ -100,7 +100,7 @@ export default class WarehouseDialog extends BaseDialog {
       warehouseDialogLayout.tidyButton.position,
       warehouseDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
-      buttonTone.ghost,
+      "ghost",
     );
     tidyButton.on(Node.EventType.TOUCH_END, () => this.tidy(), this);
     dialog.addChild(tidyButton);

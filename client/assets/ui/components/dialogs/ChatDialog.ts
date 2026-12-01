@@ -1,4 +1,4 @@
-import { Button, Color, EditBox, Graphics, instantiate, isValid, Label, Node, Prefab, ScrollView, Size, UITransform, Vec2 } from "cc";
+import { Button, EditBox, Graphics, instantiate, isValid, Label, Node, Prefab, ScrollView, UITransform, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
@@ -18,6 +18,7 @@ import BaseDialog, { createListEmpty } from "./dialog-kit";
 import { paintTabStrip } from "./tab-kit";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
+import { paintTonePlate } from "../common/ToneButton";
 
 /** 聊天弹窗的四个页签（与协议频道同名，切换零映射） */
 type ChatTab = ChatChannel;
@@ -219,7 +220,7 @@ export default class ChatDialog extends BaseDialog {
     if (chip) {
       const graphics = chip.getComponent(Graphics);
       const chipSize = chip.getComponent(UITransform)!.contentSize;
-      if (graphics) this.paintInsetPanel(graphics, chipSize, row.chip.radius, row.chip.fill, row.chip.border);
+      if (graphics) GameUiHelper.drawGlassPlate(graphics, chipSize, row.chip.radius, row.chip.border, row.chip.fill);
       const label = chip.getChildByName(chatBoxPrefab.labelNode)?.getComponent(Label) ?? null;
       if (label) {
         UiHelper.applyDefaultFont(label);
@@ -243,7 +244,7 @@ export default class ChatDialog extends BaseDialog {
       const field = row.input;
       const frameSize = frame.getComponent(UITransform)!.contentSize;
       const graphics = frame.getComponent(Graphics);
-      if (graphics) this.paintInsetPanel(graphics, frameSize, field.radius, field.fill, field.border);
+      if (graphics) GameUiHelper.drawGlassPlate(graphics, frameSize, field.radius, field.border, field.fill);
       this.input = UiHelper.createInputBox("chat_input", "", field.position, field.size, false, field.fontSize);
       dialog.addChild(this.input);
     } else {
@@ -255,7 +256,15 @@ export default class ChatDialog extends BaseDialog {
     if (send) {
       const sendSize = send.getComponent(UITransform)!.contentSize;
       const graphics = send.getComponent(Graphics);
-      if (graphics) this.paintTone(graphics, sendSize, { fill: row.send.fill, fillTop: row.send.fillTop, border: row.send.border }, 0.55);
+      if (graphics) {
+        paintTonePlate(
+          graphics,
+          sendSize,
+          { fill: row.send.fill, fillTop: row.send.fillTop, border: row.send.border, fillTopRatio: 0.55 },
+          buttonStyle.radius,
+          buttonStyle.borderWidth,
+        );
+      }
       const label = send.getChildByName(chatBoxPrefab.labelNode)?.getComponent(Label) ?? null;
       if (label) UiHelper.applyDefaultFont(label);
       send.addComponent(Button).transition = Button.Transition.SCALE;
@@ -271,7 +280,15 @@ export default class ChatDialog extends BaseDialog {
     if (back) {
       const backSize = back.getComponent(UITransform)!.contentSize;
       const graphics = back.getComponent(Graphics);
-      if (graphics) this.paintTone(graphics, backSize, { fill: T.surface[3], fillTop: T.surface[4], border: T.line[2] }, 0.55);
+      if (graphics) {
+        paintTonePlate(
+          graphics,
+          backSize,
+          { fill: T.surface[3], fillTop: T.surface[4], border: T.line[2], fillTopRatio: 0.55 },
+          buttonStyle.radius,
+          buttonStyle.borderWidth,
+        );
+      }
       const label = back.getChildByName(chatBoxPrefab.labelNode)?.getComponent(Label) ?? null;
       if (label) UiHelper.applyDefaultFont(label);
       back.on(Node.EventType.TOUCH_END, () => {
@@ -292,42 +309,6 @@ export default class ChatDialog extends BaseDialog {
     if (!this.chipLabel) return;
     const index = Math.max(0, TABS.indexOf(this.tab));
     this.chipLabel.string = `${layout.texts.tabs[index]} ▾`;
-  }
-
-  /**
-   * 「外框色整块 + 内缩 1px 填底」的小面板（chip / 输入框底板）。
-   * ⚠️ Graphics.stroke 的 1px 描边在实机整条不渲染（引擎坑），一律两块填充。
-   */
-  private paintInsetPanel(graphics: Graphics, size: Size, radius: number, fill: Color, border: Color) {
-    graphics.clear();
-    graphics.fillColor = border;
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, radius);
-    graphics.fill();
-    graphics.fillColor = fill;
-    graphics.roundRect(-size.width / 2 + 1, -size.height / 2 + 1, size.width - 2, size.height - 2, Math.max(0, radius - 1));
-    graphics.fill();
-  }
-
-  /** 金渐变按钮底板（createPlateButton 同款：主色整块 + 上半亮带 + 四条 1px 填充边框） */
-  private paintTone(graphics: Graphics, size: Size, tone: { fill: Color; fillTop: Color; border: Color }, fillTopRatio: number) {
-    const w = size.width;
-    const h = size.height;
-    const radius = buttonStyle.radius;
-    const bw = buttonStyle.borderWidth;
-    graphics.clear();
-    graphics.fillColor = tone.fill;
-    graphics.roundRect(-w / 2 + bw, -h / 2 + bw, w - bw * 2, h - bw * 2, radius);
-    graphics.fill();
-    const bandH = (h - bw * 2) * fillTopRatio;
-    graphics.fillColor = tone.fillTop;
-    graphics.roundRect(-w / 2 + bw, h / 2 - bw - bandH, w - bw * 2, bandH, radius);
-    graphics.fill();
-    graphics.fillColor = tone.border;
-    graphics.rect(-w / 2, h / 2 - bw, w, bw);
-    graphics.rect(-w / 2, -h / 2, w, bw);
-    graphics.rect(-w / 2, -h / 2 + bw, bw, h - bw * 2);
-    graphics.rect(w / 2 - bw, -h / 2 + bw, bw, h - bw * 2);
-    graphics.fill();
   }
 
   //#endregion

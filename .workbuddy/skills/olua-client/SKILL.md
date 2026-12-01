@@ -514,8 +514,16 @@ close() {
     **文案与字号必须收成组件 props**：实例只能 override 组件字段，碰不到内部 `TextLabel` 子件（第二层嵌套），
     所以 `ToneButton.onLoad` 把 `text` / `fontSize` 写到 Label 上。
     宿主 `@property` 一律 `xxxButtonNode: Node` + `get xxxButton(): ToneButton`。
+  - **运行时建的按钮走 `ToneButton.create()`，底板只画一次**（#1697）：`createToneButton` / `createBigButton` /
+    `createMiddleButton` / `createSmallButtion` 现在都只是转调它（旧的 `createPlateButton` 已删）。三条路径
+    ——prefab 实例、`getPrefab()` + instantiate、`create()` 纯代码组装——外观都走 `paintTonePlate()`。
+    以前这份「底色 + 亮带 + 四条 1px 边」在组件 / 工厂 / 聊天框各写一遍，改圆角要同时改三处。
+    **档位参数是 `ToneKey`（`"ghost"`），不是色板对象**（`buttonTone.ghost`）—— 组件字段就是键，传对象等于两套口径。
+    点击音与拦穿透在组件 `start()` 里接线，工厂 / 调用点**别再自己绑**（重复 = 点一次响两声）。
+    页签那种「玻璃底 + 文字」用 `createGlassPlate` + `Button` + `blockClickThrough`，别借 ghost 按钮再重描底板。
   - 守点 `tools/audit-ui-library.cjs`：`dialogs/` 下不许裸 `TabItem`、`dialogs/` + `hud/` 下不许裸
     `ToneButton`；每枚 lib prefab 必须被 ≥1 处 prefab / 场景引用（死件等于「以为在用、其实别处画了第二份」）；
+    按钮底板只许在 `ToneButton.ts` 的 `paintTonePlate()` 里画（文件级判据：`roundRect` + `fillTopRatio` + ≥4 次 `.rect(`）。
     `tone` 必须在 `buttonTone` 白名单（组件字段与**实例 override** 都扫 —— 写错一个字母运行时只回落默认色，
     界面上少一个绿按钮，没人会发现）。
 - **UI 文字只有一个来源：`ui/prefabs/lib/TextLabel.prefab` 的嵌套实例**（#1676）。本体把 `_font`

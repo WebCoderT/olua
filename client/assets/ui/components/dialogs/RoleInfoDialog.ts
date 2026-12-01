@@ -8,7 +8,7 @@ import EquipmentSlotGroup, { EQUIPMENT_SLOT_SIDES } from "../panel/EquipmentSlot
 import RoleAttributeList from "../panel/RoleAttributeList";
 import RoleInShowView from "../panel/RoleInShowView";
 import { refreshInAlign } from "../../utils/net/ConfigLoader";
-import { buttonTone, roleInfoDialogLayout } from "../../../configs/hudLayout";
+import { roleInfoDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import FashionDialog from "./FashionDialog";
 import BaseDialog from "./dialog-kit";
@@ -157,7 +157,7 @@ export default class RoleInfoDialog extends BaseDialog {
         layout.position,
         roleInfoDialogLayout.entryButton.size,
         roleInfoDialogLayout.entryButton.fontSize,
-        buttonTone.ghost,
+        "ghost",
       );
       button.on(Node.EventType.TOUCH_END, open, this);
       dialog.addChild(button);

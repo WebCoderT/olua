@@ -11,7 +11,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
 import RoleUIManager from "../../core/RoleUIManager";
-import { bagDialogLayout, buttonTone, uiSize } from "../../../configs/hudLayout";
+import { bagDialogLayout, uiSize } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { BagCellPos } from "../../../types/good";
 import GuideStore from "../../core/GuideStore";
@@ -133,7 +133,7 @@ export default class BagDialog extends BaseDialog {
       bagDialogLayout.tidyButton.position,
       bagDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
-      buttonTone.ghost,
+      "ghost",
     );
     tidyButton.on(Node.EventType.TOUCH_END, () => this.tidy(), this);
     dialog.addChild(tidyButton);
@@ -143,7 +143,7 @@ export default class BagDialog extends BaseDialog {
       bagDialogLayout.autoRecycleButton.position,
       bagDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
-      buttonTone.gold,
+      "gold",
     );
     autoRecycleButton.on(Node.EventType.TOUCH_END, () => this.openAutoRecycle(), this);
     dialog.addChild(autoRecycleButton);
@@ -153,7 +153,7 @@ export default class BagDialog extends BaseDialog {
       bagDialogLayout.autoUseButton.position,
       bagDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
-      buttonTone.gold,
+      "gold",
     );
     autoUseButton.on(Node.EventType.TOUCH_END, () => this.openAutoUse(), this);
     dialog.addChild(autoUseButton);
@@ -164,7 +164,7 @@ export default class BagDialog extends BaseDialog {
       bagDialogLayout.discardButton.position,
       bagDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
-      buttonTone.danger,
+      "danger",
     );
     discardButton.on(Node.EventType.TOUCH_END, () => this.toggleDiscardMode(), this);
     dialog.addChild(discardButton);

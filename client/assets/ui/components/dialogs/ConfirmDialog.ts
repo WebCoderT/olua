@@ -3,7 +3,6 @@ import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { confirmDialogLayout } from "../../../configs/hudLayout";
 import { T } from "../../../configs/layout/tokens";
-import { buttonTone } from "../../../configs/layout/sizes";
 import { getText } from "../../../configs/texts";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { designResolution } from "../../utils/layout/ScreenLayout";
@@ -125,13 +124,13 @@ export default class ConfirmDialog extends Node {
     panel.addChild(underline);
     // 右上角关闭（ghost「×」）：与「取消」同义 —— 点哪个都不动数据
     const closeLayout = layout.closeButton;
-    const closeButton = GameUiHelper.createToneButton(closeLayout.name, getText("label_close"), closeLayout.position, closeLayout.size, closeLayout.fontSize, buttonTone.ghost);
+    const closeButton = GameUiHelper.createToneButton(closeLayout.name, getText("label_close"), closeLayout.position, closeLayout.size, closeLayout.fontSize, "ghost");
     closeButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleCancel), this);
     panel.addChild(closeButton);
     panel.addChild(this.createMessage(options.message));
     // 确定 = 危险朱红（稿 .btn--danger），取消 = ghost（稿 .btn--ghost）
-    const confirmButton = GameUiHelper.createToneButton(layout.confirmButton.name, options.confirmText, layout.confirmButton.position, layout.confirmButton.size, layout.confirmButton.fontSize, buttonTone.danger);
-    const cancelButton = GameUiHelper.createToneButton(layout.cancelButton.name, options.cancelText, layout.cancelButton.position, layout.cancelButton.size, layout.cancelButton.fontSize, buttonTone.ghost);
+    const confirmButton = GameUiHelper.createToneButton(layout.confirmButton.name, options.confirmText, layout.confirmButton.position, layout.confirmButton.size, layout.confirmButton.fontSize, "danger");
+    const cancelButton = GameUiHelper.createToneButton(layout.cancelButton.name, options.cancelText, layout.cancelButton.position, layout.cancelButton.size, layout.cancelButton.fontSize, "ghost");
     confirmButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleConfirm), this);
     cancelButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleCancel), this);
     panel.addChild(confirmButton);

@@ -1,10 +1,67 @@
-import { _decorator, Button, Component, Graphics, Label, Node, Prefab, UITransform } from "cc";
+import { _decorator, Button, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform, Vec2 } from "cc";
 import { buttonStyle, buttonTone, type ToneKey } from "../../../configs/layout/sizes";
 import { T } from "../../../configs/layout/tokens";
+import UiHelper from "../../helpers/UiHelper";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
+
+/** 按钮底板需要的最小色板形状（`buttonTone` 的每一档都满足，自定义配色也能直接传） */
+export interface PlateTone {
+  fill: Color;
+  fillTop: Color;
+  border: Color;
+  /** 亮带占高度的比例（0 = 不画亮带，ghost / disabled 档就是 0） */
+  fillTopRatio: number;
+}
+
+/**
+ * 画一块按钮底板：底色圆角块 + 上半亮带（模拟 180deg 渐变）+ 四条 1px 填充边
+ *
+ * **这是按钮外观的唯一实现**（#1697）。三处曾经各画一遍 —— 本组件的 `repaint()`、
+ * 旧工厂 `createPlateButton()`、聊天框的 `paintTone()` —— 改圆角或亮带比例必须同时改三处，
+ * 漏一处就是「弹窗里的按钮是圆角、登录页是直角」这种没人会发现的不一致。现在它们都调这里。
+ *
+ * 两条不能改的细节：
+ * - **不能用 `stroke`**：1px 描边在实机整条不渲染（引擎坑），边框是四条 1px 填充；
+ * - **`fill.a === 0` 整块跳过**（ghost 档没有底色，边框就是它全部的可见部分），
+ *   `fillTopRatio === 0` 跳过亮带（disabled 档）。
+ *
+ * 画之前先 `clear()`：调用方（组件每帧比对尺寸、聊天框每次重绘）都不需要自己清。
+ */
+export function paintTonePlate(
+  graphics: Graphics,
+  size: Size,
+  tone: PlateTone,
+  radius: number = buttonStyle.radius,
+  borderWidth: number = buttonStyle.borderWidth,
+): void {
+  const w = size.width;
+  const h = size.height;
+  if (w <= 0 || h <= 0) return;
+  const bw = borderWidth;
+  graphics.clear();
+  // 底色 + 上半亮带：内缩 bw，把一圈边框让出来
+  if (tone.fill.a > 0) {
+    graphics.fillColor = tone.fill;
+    graphics.roundRect(-w / 2 + bw, -h / 2 + bw, w - bw * 2, h - bw * 2, radius);
+    graphics.fill();
+    if (tone.fillTopRatio > 0) {
+      const bandH = (h - bw * 2) * tone.fillTopRatio;
+      graphics.fillColor = tone.fillTop;
+      graphics.roundRect(-w / 2 + bw, h / 2 - bw - bandH, w - bw * 2, bandH, radius);
+      graphics.fill();
+    }
+  }
+  // 边框：四条 1px 填充（上 / 下 / 左 / 右），不用 stroke —— 见上方注释
+  graphics.fillColor = tone.border;
+  graphics.rect(-w / 2, h / 2 - bw, w, bw);
+  graphics.rect(-w / 2, -h / 2, w, bw);
+  graphics.rect(-w / 2, -h / 2 + bw, bw, h - bw * 2);
+  graphics.rect(w / 2 - bw, -h / 2 + bw, bw, h - bw * 2);
+  graphics.fill();
+}
 
 /**
  * 矢量底板按钮组件（#1422 组件库批次一，createPlateButton / createToneButton 的组件化）
@@ -16,15 +73,17 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 1px 描边在实机整条不渲染，引擎坑）。`executeInEditMode` + 重画随尺寸：
  * 编辑器里改 prefab（档位 / 圆角 / 字号 / 文案占位）所见即运行时所得。
  *
- * **两种用法，一份定义**（#1689）：
+ * **三种用法，一份定义**（#1689 / #1697）：
  * - 弹窗 prefab 里静态摆的按钮 = 这枚 prefab 的**嵌套实例**，调用方只传 props
  *   （`_name` / `_lpos` / `_contentSize` / `tone` / `fontSize` / `text`），不再照着画第二份；
  * - 运行时动态建的按钮（列表行里的按钮）= `ToneButton.getPrefab()` + instantiate，
- *   随后 `setText` / `setContentSize` / `onTap`。
+ *   随后 `setText` / `setContentSize` / `onTap`；
+ * - 场景里没有 `Game` 组件、拿不到 prefab 的（`Login` / `RoleSelector` / 各弹窗降级路径）
+ *   = `ToneButton.create()`，节点 + 组件当场组装。
+ * 三条路径的外观都走 `paintTonePlate()` 这一份绘制。
  *
- * 摆位、文案、点击回调归调用方；点击音与鼠标通道拦穿透在 start 接线（运行时行为，
- * 与 createPlateButton 同款）。prefab 由 Game 场景的 `Game.toneButtonPrefab` 静态注入
- * （DialogFrame 同款，不走 resources.load）。
+ * 摆位、文案、点击回调归调用方；点击音与鼠标通道拦穿透在 start 接线（运行时行为）。
+ * prefab 由 Game 场景的 `Game.toneButtonPrefab` 静态注入（DialogFrame 同款，不走 resources.load）。
  *
  * 为什么 `text` / `fontSize` 要自己写一遍到 Label 上：嵌套实例只能 override **本组件**的
  * 字段，碰不到实例内部的 Label 子件（那是第二层嵌套）。所以文案与字号必须收成 props
@@ -40,6 +99,39 @@ export default class ToneButton extends Component {
   }
   public static getPrefab(): Prefab | null {
     return ToneButton.prefab;
+  }
+
+  /**
+   * 运行时建一枚按钮（#1697）
+   *
+   * 与 `lib/ToneButton.prefab` 是**同一份外观**（都走 `paintTonePlate`），只是没有编辑器序列化：
+   * 节点 + `cc.Button`（SCALE 反馈）+ 文字子件 + 本组件。给「场景里没有 `Game` 组件、
+   * 拿不到 prefab 注入」的代码建界面用（`Login` / `RoleSelector` / 各弹窗的降级路径）。
+   *
+   * 点击音与鼠标通道拦穿透在 `start()` 接线，**这里不重复登记**（重复 = 点一次响两声）。
+   * 本组件不依赖 prefab：`onLoad` 缺 Graphics 会自己补一个，所以纯代码建也能画出底板。
+   */
+  public static create(opt: {
+    name: string;
+    text: string;
+    size: Size;
+    position?: Vec2;
+    fontSize?: number;
+    tone?: ToneKey;
+  }): Node {
+    const tone = opt.tone ?? "primary";
+    const fontSize = opt.fontSize ?? T.fontSize.f14;
+    const node = UiHelper.createNode(opt.name, opt.position ?? new Vec2(), opt.size);
+    node.addComponent(Button).transition = Button.Transition.SCALE;
+    // 文字子件先建好再挂组件：`onLoad` 的 `applyLabel` 要用 `labelNode`（挂载前赋值即可）
+    const label = UiHelper.createLabel(`${opt.name}_label`, opt.text, buttonTone[tone].text, fontSize, new Vec2(), opt.size);
+    node.addChild(label);
+    const button = node.addComponent(ToneButton);
+    button.tone = tone;
+    button.fontSize = fontSize;
+    button.text = opt.text;
+    button.labelNode = label;
+    return node;
   }
 
   /** 色调档位（buttonTone 的键；编辑器里改这个字段即换整批外观） */
@@ -155,7 +247,7 @@ export default class ToneButton extends Component {
     return this.interactable;
   }
 
-  /** 按当前档位与尺寸重画（底色 + 上半亮带 + 四条 1px 边），规则与 createPlateButton 一字不差 */
+  /** 按当前档位与尺寸重画（外观见 `paintTonePlate`，本组件只决定用哪一档） */
   public repaint() {
     const transform = this.getComponent(UITransform);
     if (!transform) return;
@@ -167,29 +259,7 @@ export default class ToneButton extends Component {
     if (!graphics) return;
     // 禁用态整体换 disabled 档（暗面板底 + 极弱边 + 禁用字），可用态按档位配色
     const tone = this.interactable ? buttonTone[this.tone] : buttonTone.disabled;
-    const bw = this.borderWidth;
-    const radius = this.radius;
-    graphics.clear();
-    // 底色 + 上半亮带（模拟 180deg 渐变）：内缩 bw，把一圈边框让出来
-    if (tone.fill.a > 0) {
-      graphics.fillColor = tone.fill;
-      graphics.roundRect(-w / 2 + bw, -h / 2 + bw, w - bw * 2, h - bw * 2, radius);
-      graphics.fill();
-      if (tone.fillTopRatio > 0) {
-        const bandH = (h - bw * 2) * tone.fillTopRatio;
-        graphics.fillColor = tone.fillTop;
-        graphics.roundRect(-w / 2 + bw, h / 2 - bw - bandH, w - bw * 2, bandH, radius);
-        graphics.fill();
-      }
-    }
-    // 边框：不能用 stroke —— 1px 描边在实机整条不渲染（引擎坑），用四条 1px 填充代替。
-    // ghost 档没有底色，边框就是它全部的可见部分
-    graphics.fillColor = tone.border;
-    graphics.rect(-w / 2, h / 2 - bw, w, bw);
-    graphics.rect(-w / 2, -h / 2, w, bw);
-    graphics.rect(-w / 2, -h / 2 + bw, bw, h - bw * 2);
-    graphics.rect(w / 2 - bw, -h / 2 + bw, bw, h - bw * 2);
-    graphics.fill();
+    paintTonePlate(graphics, transform.contentSize, tone, this.radius, this.borderWidth);
     if (this.label) this.label.color = tone.text;
   }
 }

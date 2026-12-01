@@ -1,7 +1,7 @@
 import { Graphics, instantiate, Node, UITransform } from "cc";
 import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import { buttonTone, deathDialogLayout, T } from "../../../configs/hudLayout";
+import { deathDialogLayout, T } from "../../../configs/hudLayout";
 import DeathDialogBody from "./DeathDialogBody";
 
 /** 复活方式回调（由组合根注入，见 ui/Game.reviveRole） */
@@ -107,7 +107,7 @@ export default class DeathDialog extends Node {
       layout.reviveInPlaceButton.position,
       layout.buttonSize,
       layout.buttonFontSize,
-      buttonTone.primary,
+      "primary",
     );
     const reviveSafeButton = GameUiHelper.createToneButton(
       layout.reviveSafeButton.name,
@@ -115,7 +115,7 @@ export default class DeathDialog extends Node {
       layout.reviveSafeButton.position,
       layout.buttonSize,
       layout.buttonFontSize,
-      buttonTone.ghost,
+      "ghost",
     );
     reviveInPlaceButton.on(Node.EventType.TOUCH_END, () => callbacks.onReviveInPlace(), this);
     reviveSafeButton.on(Node.EventType.TOUCH_END, () => callbacks.onReviveSafe(), this);
