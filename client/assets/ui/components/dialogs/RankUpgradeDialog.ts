@@ -8,6 +8,7 @@ import { rankUpgradeDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import RankUpgradeBody from "./RankUpgradeBody";
+import { adoptNestedShell } from "./dialog-kit";
 
 /** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.rankUpgradeDialogLayout） */
 const layout = rankUpgradeDialogLayout;
@@ -70,6 +71,8 @@ export default class RankUpgradeDialog {
       this.buildLegacy(dialog);
     }
     this.buildList(role?.rank ?? 0);
+    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
+    adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
     this.refreshDetail();
     this.scrollToSelected();

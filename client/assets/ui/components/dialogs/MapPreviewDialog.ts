@@ -16,6 +16,7 @@ import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, Pointer
 import { layoutNpcLabels, type NpcLabelPlacement } from "../../utils/layout/npcLabelLayout";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
+import { adoptNestedShell } from "./dialog-kit";
 
 /** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
 const DRAG_THRESHOLD = 6;
@@ -105,6 +106,8 @@ export default class MapPreviewDialog {
     this.markerLayer = mount.markers;
     this.routeDrawn = false;
     this.buildMarkers(mount.markers);
+    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
+    adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
     // 装载预览图：加载完按图比例定尺寸（层跟着走），再按新尺寸重建静态标记
     this.loadPreviewImage(role ? role.onMap : "", mount);

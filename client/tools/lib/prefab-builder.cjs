@@ -813,28 +813,33 @@ function shellOverrides(width, height, title, eyebrow) {
 }
 
 /**
- * 「壳内本体」弹窗的编辑器预览块（`editor_preview`，**必须是根的第一个子节点**）
+ * 「壳内本体」弹窗的根下嵌套真壳实例（#1717，取代 #1689 退役的 editor_preview）
  *
- * 壳内本体这类 prefab 只承载内容层，外壳由 `DialogFrame.prefab` 提供。可这样单独打开
- * prefab 时就是一块浮空的内容，看不出「这窗长什么样」—— 所以预览块里摆**一枚真实例**，
- * 运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
+ * 编辑器里打开这类 prefab 时，若只有内容层会浮在空白上看不出「这窗长什么样」——
+ * #1717 起在 root 下摆**一枚真的 DialogFrame 实例**（第一个子节点，底板垫在最下）：
+ * 编辑器所见即运行时所得。运行时由 `mountShellBody` / `adoptNestedShell` 把这枚壳的
+ * 整窗行为（关闭 / 拖拽 / 置顶）绑到 dialog 根 —— 它不再是"整块隐藏的示意"，而是真在用的一层。
  *
- * 一律实例（#1662 全量收口，没有手画路径了）：外壳 = 1 枚 `DialogFrame.prefab`，
- * 覆盖尺寸 / 标题 / 眉题。页脚已在 #1673 整体退役（外壳里不再有 `Foot` 子树）。
+ * 一律实例：外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题 / 眉题。页脚已在 #1673 退役。
+ * 只有一份定义（改 `DialogFrame.prefab` 全窗跟着变），文案只在 `propertyOverrides` 里。
+ * 守点 `tools/audit-dialog-shell.cjs` 按 NESTED_SHELL_PREFABS 清单判「恰好一枚 + 首位」。
  *
- * 为什么不再画一份：改 `DialogFrame` 的标题位置 / 关闭键大小，画出来的那份不会跟着变，
- * 编辑器里看到的和真机不是同一个壳；而且画出来的文案是烘死的字符串，与运行时传的参数各写一遍。
- * 现在文案只存在于实例的 `propertyOverrides` 里（`tools/audit-dialog-shell.cjs` 守这条）。
- *
- * @returns 预览块节点 id（Body 的 `editorPreview` @property 指向它）
+ * @returns 壳实例占位节点 id
+ */
+function addNestedShell(b, root, opt) {
+  return b.instance(root, {
+    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
+    name: opt.name ?? "dialog_frame",
+    index: 0,
+    overrides: shellOverrides(opt.width, opt.height, opt.title, opt.eyebrow),
+  });
+}
+
+/**
+ * @deprecated #1689 的 editor_preview 已整体退役；保留此名仅为旧脚本兼容，新生成器用 addNestedShell。
  */
 function shellPreview(b, root, opt) {
-  const W = opt.width;
-  const H = opt.height;
-  const pv = b.node("editor_preview", root, {});
-  b.ui(pv, W, H);
-  b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFrame.prefab", overrides: shellOverrides(W, H, opt.title, opt.eyebrow) });
-  return pv;
+  return addNestedShell(b, root, opt);
 }
 
 module.exports = {
@@ -853,5 +858,6 @@ module.exports = {
   TEXT_LABEL_REL,
   TEXT_LABEL_ROOT,
   shellOverrides,
+  addNestedShell,
   shellPreview,
 };

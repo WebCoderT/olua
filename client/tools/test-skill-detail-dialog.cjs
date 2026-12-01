@@ -14,7 +14,7 @@
  * 用法：node client/tools/test-skill-detail-dialog.cjs
  */
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const fs = require("fs");
 const path = require("path");
@@ -144,7 +144,7 @@ try {
     }
   }
 
-  const remnant = previewRemnantErrors(objs, { label: contract.name });
+  const remnant = previewRemnantErrors(objs, { label: contract.name, allowShell: NESTED_SHELL_PREFABS.includes(contract.name) });
   check("无预览块 / 无外壳实例 / 无页脚", remnant.length === 0, remnant.join("；"));
   check("根下没有实体页脚", !nodes.some((n) => /_foot$/.test(n._name ?? "")));
   for (const [field, nodeName] of Object.entries(contract.nodes)) {

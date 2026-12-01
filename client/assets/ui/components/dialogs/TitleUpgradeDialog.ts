@@ -10,6 +10,7 @@ import { titleUpgradeDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import TitleUpgradeBody from "./TitleUpgradeBody";
+import { adoptNestedShell } from "./dialog-kit";
 
 /** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.titleUpgradeDialogLayout） */
 const layout = titleUpgradeDialogLayout;
@@ -73,6 +74,8 @@ export default class TitleUpgradeDialog {
     } else {
       this.buildLegacy(dialog);
     }
+    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
+    adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
     this.refresh();
   }

@@ -39,7 +39,7 @@
  *
  * 用法：node client/tools/gen-mail-mall-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS, color, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
@@ -107,6 +107,8 @@ function buildMailDialog() {
   const LIST = { x: 0, y: -22, width: 556, height: 268, spacingY: 6 };
   const root = b.node("MailDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "消息", eyebrow: "MAIL · M" });
 
   // ③ 顶部小结 + 两枚抬头键（实体件；小结居中于靠左的 240 宽块，与 `createLabel` 缺省一致）
   //
@@ -213,6 +215,8 @@ function buildMallDialog() {
   };
   const root = b.node("MallDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "商城", eyebrow: "MALL · S" });
 
   // ① 绑定元宝胶囊（GlassPanel：金点 + 文字；旧工厂 createGlassPlate(size, r=高一半, border=line[2], fill=scrim)）
   const balance = b.glassPanel("mall_balance", root, {

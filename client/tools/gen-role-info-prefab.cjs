@@ -444,7 +444,6 @@ class PrefabBuilder {
   const root = b.node("RoleInfoDialog", null, [], [], 0, 0);
   const rootUt = b.uiTransform(PANEL.width, PANEL.height, root);
 
-
   //#region 内观容器（运行时 RoleInShowView 挂进来，位置即改造前 dialog 上的 (-40, 53)）
   const inShowSlot = b.node("in_show_slot", root, [], [], -40, 53);
   const inShowSlotUt = b.uiTransform(200, 300, inShowSlot);
@@ -549,6 +548,13 @@ class PrefabBuilder {
   });
 
   b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
+  // #1717 编辑时可见真壳：root children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
+  appendPrefabInstance(b, root, {
+    rel: "ui/prefabs/dialogs/DialogFrame.prefab",
+    name: "dialog_frame",
+    index: 0,
+    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息", "ROLE · C"),
+  });
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].inShowSlot = { __id__: inShowSlot };
   b.objs[body].leftSlots = { __id__: groupIds.left };

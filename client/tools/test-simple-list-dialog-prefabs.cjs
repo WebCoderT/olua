@@ -19,7 +19,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require("./lib/prefab-shell-assert.cjs");
 /** #1689：按钮是 lib 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 
@@ -225,11 +225,12 @@ try {
       }
     }
 
-    // 形态（#1689）：prefab 只留真实静态件 —— 没有 editor_preview、没有外壳实例、没有页脚
+    // 形态（#1689 / #1717）：prefab 只留真实静态件 —— 没有 editor_preview / 页脚；
+    // 清单内的壳内本体弹窗允许 root 下恰好一枚真壳实例（编辑时可见完整外壳）
     const rootChildren = childrenOf(root);
     check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
     check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
-    const remnantErrs = previewRemnantErrors(objs, { label: group.name });
+    const remnantErrs = previewRemnantErrors(objs, { label: group.name, allowShell: NESTED_SHELL_PREFABS.includes(group.name) });
     check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
     check("外壳实例上没有 Foot* override（#1673 页脚退役）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
     check("根下没有实体页脚（#1673）", !nodes.some((n) => /_foot$/.test(n._name ?? "")), nodes.filter((n) => /_foot$/.test(n._name ?? "")).map((n) => n._name).join(" / "));

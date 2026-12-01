@@ -17,7 +17,7 @@
 const fs = require("fs");
 const path = require("path");
 const { isTextNode } = require("./lib/prefab-text-assert.cjs");
-const { previewRemnantErrors } = require("./lib/prefab-shell-assert.cjs");
+const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -139,7 +139,7 @@ try {
   const rootChildren = childrenOf(root);
   check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
   check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
-  const remnantErrs = previewRemnantErrors(objs, { label: "WorldMapDialog" });
+  const remnantErrs = previewRemnantErrors(objs, { label: "WorldMapDialog", allowShell: NESTED_SHELL_PREFABS.includes("WorldMapDialog") });
   check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
   // 地图上的连线 / 图节点 / 选中圈都是运行时画的（数据来自服务端快照）：prefab 里不许有示意
   check("prefab 里没有示意地图圆点（FillCircle）", !objs.some((o) => o.__type__ === TYPES.fillCircle));

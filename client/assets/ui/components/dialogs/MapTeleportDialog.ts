@@ -8,6 +8,7 @@ import { uiSize } from "../../../configs/layout/sizes";
 import type { MapId } from "../../../types/map";
 import { dialogFrame, mapTeleportDialogLayout } from "../../../configs/hudLayout";
 import MapTeleportBody from "./MapTeleportBody";
+import { adoptNestedShell } from "./dialog-kit";
 
 /** 内容件的生产方：prefab 克隆 / 代码手拼两套实现，下面的填充循环只有一份 */
 interface MapContentParts {
@@ -55,6 +56,8 @@ export default class MapTeleportDialog {
       return;
     }
     if (!this.mountPrefab(dialog)) this.mountLegacy(dialog);
+    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
+    adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
   }
 

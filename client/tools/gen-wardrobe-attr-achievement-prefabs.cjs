@@ -23,7 +23,7 @@
  *
  * 用法：node client/tools/gen-wardrobe-attr-achievement-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, vec3, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS, color , addNestedShell} = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 
 const T = TOKENS;
@@ -76,6 +76,8 @@ function buildWardrobe() {
 
   const root = b.node("WardrobeOverviewDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "称号总览" });
   // ① 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签）
   //
   // 原先是两颗实体 `TabItem`。衣柜的页签是**左栏**里的两枚（不居中于整窗），所以条根摆在
@@ -187,6 +189,8 @@ function buildAttrAllocate() {
   const WIDTH = 388;
   const root = b.node("AttrAllocateDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "属性" });
   // 第一子节点：外壳实例
   // ① 剩余点数行（左灰标签 + 右金色数值）
   const points = b.group("attr_points", root, { x: 0, y: 211, w: WIDTH, h: 18 });
@@ -250,6 +254,8 @@ function buildAchievement() {
   const LIST = { x: 0, y: -27, width: 536, height: 300 };
   const root = b.node("AchievementDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "成就" });
   // ① 分类页签条（#1681：一条 `TabBar.prefab` 实例装下三颗页签）
   const tabBar = addTabBar(b, root, {
     name: "achievement_dialog_tabs",

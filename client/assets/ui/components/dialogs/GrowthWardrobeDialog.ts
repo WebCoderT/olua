@@ -8,6 +8,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/layout/icons";
 import { createTabStrip, paintTabStrip } from "./tab-kit";
+import { adoptNestedShell } from "./dialog-kit";
 import TabStrip from "./TabStrip";
 import TabItem from "./TabItem";
 import GrowthWardrobeBody from "./GrowthWardrobeBody";
@@ -160,6 +161,8 @@ export class GrowthWardrobeDialog {
     this.view = this.mountPrefab(dialog);
     if (this.view) this.mountFromPrefab(tabTexts);
     else this.buildLegacy(dialog, tabTexts);
+    // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
+    adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
     // 初始选中态首绘（#1417 顺带修：#1406 起两条路径都漏了打开时的首绘，页签要等第一次点击才有底色）
     this.paintTabs();

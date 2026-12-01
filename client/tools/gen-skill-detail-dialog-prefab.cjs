@@ -12,7 +12,7 @@
  *
  * 用法：node client/tools/gen-skill-detail-dialog-prefab.cjs
  */
-const { PrefabBuilder, scriptType, color, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, color, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 
@@ -48,6 +48,8 @@ function buildSkillDetail() {
 
   const root = b.node("SkillDetailDialog", null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: "技能详情", eyebrow: "DETAIL · I" });
 
   // ① 头部：图标槽 + 技能名 + 熟练等级
   const icon = b.group("skill_detail_icon", root, { x: ICON.x, y: ICON.y, w: ICON.w, h: ICON.h });

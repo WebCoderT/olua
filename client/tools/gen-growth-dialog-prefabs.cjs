@@ -17,7 +17,7 @@
  *
  * 用法：node client/tools/gen-growth-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, vec3, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, TOKENS, color, addNestedShell } = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 玉色（tokens 的 jade，生成器其它批没抄，这里按令牌补一个） */
@@ -147,6 +147,8 @@ function buildKind(k) {
 
   const root = b.node(k.prefab, null, {});
   b.ui(root, W, H);
+  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
+  addNestedShell(b, root, { width: W, height: H, title: k.title });
   // ① 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的 paintRoundedPanel）
   const center = b.glassPanel(k.center, root, {
     x: GEOM.center.x,
