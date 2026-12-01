@@ -66,6 +66,8 @@ interface SkillForm {
    * `normalizeBasicAttack` 逐项一致 —— 服务端会再归一一次，表单只是别让人白填。
    */
   isBasicAttack: boolean;
+  /** 行归属（行身份，编辑时不可改）：基础攻击只对角色技能有意义（#1748） */
+  owner: string;
   label: string;
   icon: string;
   category: string;
@@ -156,6 +158,7 @@ function mergeSkillTiers(
 function toForm(item: Skill): SkillForm {
   return {
     isBasicAttack: item.isBasicAttack,
+    owner: item.owner,
     label: item.label,
     icon: item.icon,
     category: item.category,
@@ -214,6 +217,8 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     levelReq: "1",
     castLockMs: "0",
     requireTarget: true,
+    // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
+    canAuto: true,
     statusId: "",
     // 动作伴随特效（#1742）：基础攻击不配，0 = 只播动作
     effectId: "0",
@@ -381,6 +386,8 @@ function SkillEditDialog({
    * 取消：只放开控件，**已压平的值留着** —— 运营要改回去自己改，不替他恢复旧配置。
    */
   const toggleBasicAttack = () => {
+    // 基础攻击只属于角色技能（#1748）：怪物技能由服务端 AI 释放，客户端也按 owner 过滤
+    if (form.owner !== "role") return;
     setForm(form.isBasicAttack ? { ...form, isBasicAttack: false } : lockBasicAttack(form));
   };
 
@@ -610,8 +617,14 @@ function SkillEditDialog({
       }
     >
       {/* 基础攻击技能（#1743）：勾上即把这一整片字段压成固定值，见 lockBasicAttack */}
-      <label className="mb-1 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
-        <input type="checkbox" className="mt-0.5" checked={form.isBasicAttack} onChange={toggleBasicAttack} />
+      <label className={`mb-1 flex items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4 ${form.owner === "role" ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}>
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={form.isBasicAttack}
+          disabled={form.owner !== "role"}
+          onChange={toggleBasicAttack}
+        />
         <span className="text-xs">
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
@@ -623,6 +636,9 @@ function SkillEditDialog({
             <b className="font-medium text-ink-4">不挂状态</b>、<b className="font-medium text-ink-4">不配特效</b>、
             <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
             （玩家侧没有升级按钮、也不能放快捷键）。
+            {form.owner === "role" ? null : (
+              <span className="mt-1 block text-ink-5">怪物技能不能勾：基础攻击只属于角色技能（#1748）。</span>
+            )}
           </span>
         </span>
       </label>
@@ -740,8 +756,14 @@ function SkillEditDialog({
             {locked ? <span className="text-ink-5">（基础攻击固定要求目标）</span> : null}
           </label>
           <label className="flex items-center gap-2 text-xs text-ink-3">
-            <input type="checkbox" checked={form.canAuto} onChange={(event) => set("canAuto", event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={locked ? true : form.canAuto}
+              disabled={locked}
+              onChange={(event) => set("canAuto", event.target.checked)}
+            />
             可被自动战斗释放
+            {locked ? <span className="text-ink-5">（基础攻击固定自动释放）</span> : null}
           </label>
         </div>
       </div>
@@ -1076,6 +1098,8 @@ function SkillCreateDialog({
    * 免得让人以为「填了算数」。
    */
   const toggleBasicAttack = () => {
+    // 基础攻击只属于角色技能（#1748）：怪物技能由服务端 AI 释放，客户端也按 owner 过滤
+    if (form.owner !== "role") return;
     if (form.isBasicAttack) {
       setForm({ ...form, isBasicAttack: false });
       return;
@@ -1111,6 +1135,8 @@ function SkillCreateDialog({
     const next = { ...form, owner };
     if (owner === "role" && form.id === "9004") next.id = "1012";
     if (owner === "monster" && form.id === "1012") next.id = "9004";
+    // 基础攻击只属于角色技能（#1748）：切到怪物时把标记清掉，否则提交必 400
+    if (owner !== "role") next.isBasicAttack = false;
     setForm(next);
   };
 
@@ -1166,6 +1192,9 @@ function SkillCreateDialog({
       levelReq: form.isBasicAttack ? 1 : undefined,
       statusId: form.isBasicAttack ? "" : form.statusId,
       requireTarget: form.isBasicAttack ? true : !stateful,
+      // 自动释放（#1748）：基础攻击固定开 —— 它是自动战斗的默认出手技能。
+      // 普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
+      canAuto: form.isBasicAttack ? true : undefined,
       // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
       effectId: form.isBasicAttack ? 0 : Number(form.effectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
@@ -1201,8 +1230,18 @@ function SkillCreateDialog({
       }
     >
       {/* 基础攻击技能（#1743）：勾上后下面几项锁定、提交时按固定值写 */}
-      <label className="mt-5 flex cursor-pointer items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4">
-        <input type="checkbox" className="mt-0.5" checked={form.isBasicAttack} onChange={toggleBasicAttack} />
+      <label
+        className={`mt-5 flex items-start gap-3 rounded-xl border border-line bg-surface-0/40 p-4 ${
+          form.owner === "role" ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+        }`}
+      >
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          checked={form.isBasicAttack}
+          disabled={form.owner !== "role"}
+          onChange={toggleBasicAttack}
+        />
         <span className="text-xs">
           <span className="font-medium text-ink-1">是否为基础攻击技能</span>
           <span className="mt-1 block leading-relaxed text-ink-5">
@@ -1210,6 +1249,9 @@ function SkillCreateDialog({
             勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、动作锁跟动画、冷却 1 秒、
             蓝耗 0 点、倍率只有 1 级、不挂状态、不配特效、没有任何特殊效果；该技能永远 1 级，
             玩家侧没有升级按钮、也不能放快捷键。
+            {form.owner === "role" ? null : (
+              <span className="mt-1 block">怪物技能不能勾：基础攻击只属于角色技能（#1748），先把归属选成「角色」。</span>
+            )}
           </span>
         </span>
       </label>
