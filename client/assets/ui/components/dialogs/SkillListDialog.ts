@@ -19,7 +19,8 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * 技能列表弹窗
  * 只负责开关与技能数据读取：技能行（未学习置灰、已学习可点击）由 GameUiHelper 零件生成，
  * 点击技能图标打开快捷键设置弹窗（SkillShortcutSettingDialog）；
- * 鼠标悬停技能图标弹出技能详情弹窗（HoverTipManager）
+ * 鼠标悬停技能图标弹出技能详情弹窗（SkillDetailDialog.show，#1718），移出图标即收；
+ * 点击名称 / 说明仍按 #1711 开关详情，两条入口互不干扰
  *
  * 开关语义与背包 / 商城 / 任务一致（#738）：**再点一次底栏技能按钮是关闭**，不是再叠一个。
  * 为此必须持有弹窗节点 —— 关闭按钮销毁节点后引用会失效，下次 open 时按 isValid 清理。
@@ -43,7 +44,7 @@ import { GUIDE_EVENT } from "../../../types/guide";
 export default class SkillListDialog extends BaseDialog {
   /** 快捷键设置弹窗（子弹窗，由本弹窗持有） */
   private shortcutKeySettingDialog = new SkillShortcutSettingDialog();
-  /** 技能详情弹窗（#1711：点行内名称 / 说明打开；本弹窗关闭时一并收掉） */
+  /** 技能详情弹窗（#1711 点名称 / 说明；#1718 悬停图标；本弹窗关闭时一并收掉） */
   private skillDetailDialog = new SkillDetailDialog();
   /** 技能点标签（升级成功后改数字用） */
   private pointsLabel: Label | null = null;
@@ -146,6 +147,9 @@ export default class SkillListDialog extends BaseDialog {
    * 悬停详情绑在图标上：点图标是「设快捷键」、悬停是「看详情」，两件事共用同一个节点
    * （改前绑在 `item.getChildByName(skillId)` 上，靠「图标节点名 = 技能 id」找它，
    * 现在由 `SkillRow.apply()` 保证节点名，本方法直接用 `row.iconNode`）。
+   *
+   * #1718：图标上只出 620×560 的详情，不再叠 240×40 的轻量 hover 提示；
+   * 移出图标（或行被销毁）只收「悬停打开的那一份」—— 点名称打开的窗照常留着。
    */
   private createRow(role: Role, skillId: SkillId, shortcutText: string): Node {
     const prefab = this.rowPrefab;
@@ -171,9 +175,13 @@ export default class SkillListDialog extends BaseDialog {
     );
     const icon = row.iconNode;
     if (icon) {
-      icon.on(Node.EventType.MOUSE_ENTER, () => HoverTipManager.showSkill(skillId, icon), this);
-      icon.on(Node.EventType.MOUSE_LEAVE, () => HoverTipManager.hide(), this);
-      icon.once(Node.EventType.NODE_DESTROYED, () => HoverTipManager.hide(), this);
+      // 悬停 = 看详情（#1718）：点开的那一份不受 MOUSE_LEAVE 影响，所以走 closeIfHovered
+      icon.on(Node.EventType.MOUSE_ENTER, () => {
+        HoverTipManager.hide();
+        this.skillDetailDialog.show(skillId, () => this.rebuild());
+      }, this);
+      icon.on(Node.EventType.MOUSE_LEAVE, () => this.skillDetailDialog.closeIfHovered(), this);
+      icon.once(Node.EventType.NODE_DESTROYED, () => this.skillDetailDialog.closeIfHovered(), this);
     }
     return node;
   }
