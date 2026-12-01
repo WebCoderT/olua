@@ -42,7 +42,7 @@ export function skillAttack(context: SkillContext) {
 }
 
 /**
- * 自身状态（behavior = "status"，护体神盾 / 金刚护体等）：只发一次出手，状态由服务端施加（#822）
+ * 自身状态（behavior = "status"，护体神盾 / 金刚护体等）：播一次动作 + 发一次出手，状态由服务端施加（#822）
  *
  * 以前这里是本地 `StatusManager.apply(statusId)` —— 客户端自己亮图标，服务端完全不知道，
  * 于是「护体神盾」既没真正生效（受击不吃格挡），又在结算里被当伤害技能打成了 300% 核弹。
@@ -51,9 +51,16 @@ export function skillAttack(context: SkillContext) {
  *
  * 没有目标：`requireTarget = false` 的技能在 `SkillManager.tryCast` 里本来就不找目标，
  * 这里送空串，服务端也不按目标校验（自身施法）。
+ *
+ * **动作照播**（#1706）：配置里 `action` / `castLockMs` 一直有值（1010 / 1011 是 `attack_far`），
+ * 早先这里只 `sendCast`，三条行为里唯独状态技能按下没动作 —— 玩家看到的是「站着不动、图标亮了」，
+ * 以为技能没放出去。自身施法没有目标，方向取当前朝向（`facing`），与画面上人物朝哪一致。
+ * 顺序与 `skillAttack` 一致：表现立刻走，不等服务端的往返。
  */
 export function skillStatus(context: SkillContext) {
-  CombatChannel.sendCast(context.config.id, "", "");
+  const { config, caster } = context;
+  caster.playSkillAttack(config.action, caster.facing, config.castLockMs);
+  CombatChannel.sendCast(config.id, "", "");
 }
 
 /**
