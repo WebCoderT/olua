@@ -17,7 +17,7 @@
 
 ## 测试与门禁
 - 只校验代码不校验数据：形状 / 字段名 / 映射 / 状态机 / 存在性进断言，数值 / 次数 / 位移不进；`waitFor` 验「确实发生」。
-- 源码断言切方法体按大括号配对；改守点必须反证。锁格式不锁数值 · 显示效果不写断言 · 别赌 wall-clock · 改日志格式全仓搜文案 · 改 src 先 build · 红时先读服务端日志。
+- 源码断言切方法体按大括号配对（**顶格函数组件不行**：解构参数 + `}` 顶格 + 返回类型带 `{}` 都会把配对骗到，用 `topLevelFunction()` 切到下一个顶格 `function`）；改守点必须反证。锁格式不锁数值 · 显示效果不写断言 · 别赌 wall-clock · 改日志格式全仓搜文案 · 改 src 先 build · 红时先读服务端日志。
 - `make e2e-all` 不自己构建：e2e 前 `rm -rf server/dist && make server-build`。e2e 自己塞配置（`server/test/lib/config-fixtures.cjs`）；`:memory:` 库塞不进 → 改文件库。
 - `configs-sandbox.check` 条件在前（写反 = 假绿）；主仓 `audit-resource-refs` 读本地 dev 库会误报，worktree 无库才是 CI 形态。
 - 合并前 / 同步 master 后 / PR 合并后各跑一次 `make ci-static`；工具链：只信 Grep 工具、`perl -pi -e`、`curl --noproxy '*'`。
@@ -41,7 +41,7 @@
 - 配置行增删（#1696）：技能 / 状态都能建删，**id 段位 = 归属**（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999），规则只在 `common/constants/config-id.ts`。删除一律**拒删并点名引用方**。
 - **状态身上特效 = `statuses.effect_id` 关联 `skill_effects` 一行**（#1685，不限类别）：资源 / 8 方向偏移 / 缩放 / 播放形态全读记录；迁移按四元组**复用**同一条；删特效前连状态引用一起查（409 点名）。
 - **动作锁只剩「跟随动画」**（#1749）：`skills.cast_lock_ms` 已删列（启动迁移 Warn 非 0 行）；管理端 / 客户端 / 详情弹窗全无此字段；怪物硬直只认 `attackActionTime`。
-- **技能特效只剩一条「动作伴随特效」**（#1742）：`skills.effect_id`，释放时**只贴施法者**、与技能动作同时开始，`0` = 只播动作；四槽位已合并，启动迁移**一律清空不搬运**后删四列；`EffectManager.playAt` 与 `HOST_SLOTS` 已删。记录侧没有类别，任意记录能被任意技能 / 状态引用。
+- **技能特效是两条，分工只有「贴谁」**：`skills.effect_id`（#1742 动作伴随）只贴施法者、与动作同时开始；`skills.target_effect_id`（#1752 目标伴随）只贴目标 —— 单体贴被打的怪、区域/群体/突进贴落点（`SkillContext.groundPoint`）。各自独立可单配，`0` = 不播。**自身技能与怪物技能配非 0 一律 400**（怪物施法帧只有 `i`/`s`/`st`，拿不到目标位置）；基础攻击归一**两列一起清**。四槽位已合并，启动迁移**一律清空不搬运**后删四列；`EffectManager.playAt` 与 `HOST_SLOTS` 已删。记录侧没有类别，任意记录能被任意技能 / 状态引用。
 - **基础攻击技能**（#1743 / #1748）：`skills.is_basic_attack=1` 后服务端 `normalizeBasicAttack` **整份归一**（主动 / 单体 / attack / 等级 1 / 动作锁 0 / 冷却 1 秒 / 蓝耗 0 / 系数只 1 档 / 不挂状态 / 无特效 / 七项特殊效果 0 / **`can_auto` 恒 1**），只有「系数档数 > 1」「系数为空」会 400（静默截断 = 丢配置）；**只能角色技能**（`owner=monster` 勾了 400 + 启动清存量，客户端按 owner 过滤——勾在怪物行上 = 管理端有徽章、游戏里没有）；同 `occupation` 只能一条（全职业(4) 不算冲突，具体职业优先）；升级拒 **20034** 而不是 20036；客户端 `basicAttackSkillOf(职业)` 按「该职业 → 全职业(4) → 1000」解析、无升级按钮、不能绑快捷键；管理端 `lockBasicAttack()` 压平整份表单（**不能只 disabled** —— 残留旧值照样提交），复选框按归属禁用。新建职业号自带：`buildInitialRoleData` 现读 `playerSkillIds()`，不用读档补发。
 - **特效「动作分组」是可选过滤**（#1726）：`skill_effects.action` 空串 = 整包，填了就只播帧名含 `/<action>/` 的帧；客户端唯一入口 `AnimationHelper.loadFramesForEffect`，EffectManager / StatusManager / MonsterManager 三处都要传。
 
