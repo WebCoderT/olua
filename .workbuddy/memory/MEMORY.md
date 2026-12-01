@@ -39,6 +39,7 @@
 - 技能数值四条：**四张**按等级的表同一口径（index+1、空表 = 0、越档取末档）；`skillMaxLevelOf` 有系数就按系数档数封顶；「0 = 不限制」字段**不许 coerce**；**成本类单值已全部下线**（#1684），别把「表空回落单值」加回来。
 - 配置行增删（#1696）：技能 / 状态都能建删，**id 段位 = 归属**（技能 1000–8999 / 怪物 9000–9999；状态 2000–8999 / 9000–9999）—— 规则只在 `common/constants/config-id.ts`（DTO / service / 管理端三处共用）。删除一律**拒删并点名引用方**（状态 ← `skills.status_id`、技能 ← 怪物挂载），运行中的 `role_status` 不拦。
 - **状态身上特效 = `statuses.effect_id` 关联 `skill_effects` 一行**（#1685，**不限类别**）：资源 / 8 方向偏移 / 缩放 / 播放形态全读记录，状态侧没有第二套；迁移按「资源+形态+偏移+缩放」四元组**复用**同一条；删特效前必须连状态引用一起查（409 点名）。
+- **技能特效的「动作分组」是可选过滤**（#1726）：`skill_effects.action` 空串 = 整包（把图集所有帧按帧号排序播，多动作图集会串帧），填了就只播帧名含 `/<action>/` 的帧；管理端下拉从图集现扫（帧路径倒数第二段、等于图集基名的不算），客户端唯一入口 `AnimationHelper.loadFramesForEffect`（取不到回落整包），**三个消费方都要传**：EffectManager / StatusManager / MonsterManager。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client` + `topics/踩坑速查.md`）
 - 玩家碰撞体 = 圆 r=18；取碰撞范围一律走基类 `Collider2D`（只认 `BoxCollider2D` → 穿怪）。
