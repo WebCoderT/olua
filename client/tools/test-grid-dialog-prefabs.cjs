@@ -19,7 +19,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { FRAME_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -124,9 +124,9 @@ try {
 
   const TYPES = {
     fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
+    dialogFrame: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFrame.ts.meta")).uuid),
     vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
     toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
-    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
     bagBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/BagBody.ts.meta")).uuid),
     fashionBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/FashionBody.ts.meta")).uuid),
     recycleBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/AutoRecycleBody.ts.meta")).uuid),
@@ -139,7 +139,7 @@ try {
   };
 
   const BODY_REFS = {
-    bag: ["editorPreview", "gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabel", "countHint", "foot"],
+    bag: ["editorPreview", "gridSlot", "tidyButton", "autoRecycleButton", "autoUseButton", "discardButton", "countLabel", "countHint"],
     fashion: ["editorPreview", "currentLabel", "scroll", "content"],
     recycle: ["editorPreview", "hint", "scroll", "content", "recycleButton"],
   };
@@ -152,7 +152,6 @@ try {
       ["autoRecycleButton", TYPES.toneButton],
       ["autoUseButton", TYPES.toneButton],
       ["discardButton", TYPES.toneButton],
-      ["foot", TYPES.dialogFoot],
     ],
     fashion: [],
     recycle: [["recycleButton", TYPES.toneButton]],
@@ -223,7 +222,7 @@ try {
     const rootChildren = childrenOf(root);
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
     // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：标题 / 眉题走 override，prefab 里不再有画出来的外壳件
-    const shellErrs = shellPreviewErrors(objs, { label: group.name, foot: key === "fashion" });
+    const shellErrs = shellPreviewErrors(objs, { label: group.name, foot: key === "fashion" || key === "bag" });
     check("外壳 / 页脚是公共 prefab 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
 
     // 契约节点全部在位
@@ -297,21 +296,14 @@ try {
       check("计数行 y = countLine.y", byName(group.nodes.countLabel)?._lpos.y === countLine.y, `${byName(group.nodes.countLabel)?._lpos.y}`);
       check("计数行两端 x = countLine.leftX / rightX", byName(group.nodes.countLabel)?._lpos.x === countLine.leftX && byName(group.nodes.countHint)?._lpos.x === countLine.rightX);
 
-      // 页脚：实体 DialogFoot + Rule（FillRect）+ 两端 Label，几何 = dialogFootLayout
-      const footNode = byName(group.nodes.foot);
-      const footComp = compOf(footNode, TYPES.dialogFoot);
-      check("页脚挂 DialogFoot 组件", !!footComp);
-      check("页脚分隔线是 FillRect", !!compOf(byName(group.nodes.footRule), TYPES.fillRect));
-      check("页脚分隔线 y = -H/2 + 24", byName(group.nodes.footRule)?._lpos.y === -bag.height / 2 + 24, `${byName(group.nodes.footRule)?._lpos.y}`);
-      check("页脚分隔线宽 = 250（dialogFootLayout 的 textWidth）", sizeOf(byName(group.nodes.footRule))?.width === 250);
-      check("页脚左字 x = -W/2 + 20 + 125", byName(group.nodes.footLeft)?._lpos.x === -bag.width / 2 + 20 + 125, `${byName(group.nodes.footLeft)?._lpos.x}`);
-      check("页脚右字 x = W/2 - 20 - 125", byName(group.nodes.footRight)?._lpos.x === bag.width / 2 - 20 - 125, `${byName(group.nodes.footRight)?._lpos.x}`);
-      check("页脚字 y = -H/2 + 8", byName(group.nodes.footLeft)?._lpos.y === -bag.height / 2 + 8, `${byName(group.nodes.footLeft)?._lpos.y}`);
-      if (footComp) {
-        check("DialogFoot.rule 指向分隔线", objs[footComp.rule?.__id__] === byName(group.nodes.footRule));
-        check("DialogFoot.leftLabel 指向左字", objs[footComp.leftLabel?.__id__] === compOf(byName(group.nodes.footLeft), "cc.Label"));
-        check("DialogFoot.rightLabel 指向右字", objs[footComp.rightLabel?.__id__] === compOf(byName(group.nodes.footRight), "cc.Label"));
-      }
+      // 页脚：自 #1669 起在外壳实例里（几何与文案都在 override 上，实体节点已删）
+      check("外壳页脚已打开", instanceOverride(objs, FRAME_REL, "Foot", "_active") === true);
+      check("页脚分隔线 y = -H/2 + 24", instanceOverride(objs, FRAME_REL, "FootRule", "_lpos")?.y === -bag.height / 2 + 24);
+      check("页脚分隔线宽 = 250（footTextWidth）", instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize")?.width === 250);
+      check("页脚左字 x = -W/2 + 20 + 125", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.x === -bag.width / 2 + 20 + 125);
+      check("页脚右字 x = W/2 - 20 - 125", instanceOverride(objs, FRAME_REL, "FootRight", "_lpos")?.x === bag.width / 2 - 20 - 125);
+      check("页脚字 y = -H/2 + 8", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.y === -bag.height / 2 + 8);
+      check("外壳 footTextWidth = 250", instanceOverride(objs, FRAME_REL, `DialogFrame|${TYPES.dialogFrame}`, "footTextWidth") === 250);
 
       // 示意：7 行 × 11 列（与真实网格同尺寸，看得出是背包）
       const previewCells = nodes.filter((n) => /^preview_cell_\d+_\d+$/.test(n._name));
@@ -329,7 +321,7 @@ try {
       // 示意：两行 × 四列卡片
       const previewCards = nodes.filter((n) => /^preview_card_\d+_\d+$/.test(n._name));
       check("外壳示意画两行四列卡片", previewCards.length === 2 * fashion.columns, `${previewCards.length} / 期望 ${2 * fashion.columns}`);
-      // 页脚本体已由上面的 shellPreviewErrors(foot: true) 覆盖（DialogFoot 实例 + 两端文案 override）
+      // 页脚本体已由上面的 shellPreviewErrors(foot: true) 覆盖（外壳实例上的 Foot override）
     }
 
     if (key === "recycle") {
@@ -405,7 +397,7 @@ try {
   check("背包网格挂 Body 的槽位（不是弹窗根）", /host = view\.gridSlot;/.test(dialogSources.bag));
   check("背包两条路径共用同一挂载口（host?.addChild）", /host\?\.addChild\(this\.bagGrid\);/.test(dialogSources.bag));
   check("背包丢弃键文案走两条路径", /private setDiscardText\(text: string\)/.test(dialogSources.bag) && (dialogSources.bag.match(/this\.setDiscardText\(/g) || []).length >= 2);
-  check("背包页脚文案走 Body", /view\.setFootTexts\(/.test(dialogSources.bag));
+  check("背包页脚文案走 createDialog 的 footTexts", /footTexts: \{ left: getText\("bag_foot_left"\)/.test(dialogSources.bag));
 
   check("时装保留旧路径（build 里建 label + scroll）", /const list = GameUiHelper\.createScrollView\(layout\.list\.name/.test(dialogSources.fashion));
   check("时装当前穿戴文案走 Body", /this\.view\.setCurrent\(/.test(dialogSources.fashion));

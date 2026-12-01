@@ -7,10 +7,10 @@
  *   + 邮件滚动列表）
  * - `MallDialog.prefab`（850×540：绑定元宝胶囊 + 分类页签容器 + 卡片区 + 空态提示 + 分页五件）
  *
- * **两窗都带页脚**（`mailDialogLayout.foot = dialogFootLayout(600×450, 250)`、
- * `mallDialogLayout.foot = dialogFootLayout(850×540)`），所以 `shellPreview` 都传 foot，
- * prefab 里也该有 `preview_foot_rule / _left / _right` —— 与 4c（社交 / 帮会，无页脚）
- * 的反向断言正好相反，守点按窗各自钉住。
+ * **两窗都带页脚**（`mailDialogLayout.footTexts` + `footTextWidth: 250`、
+ * `mallDialogLayout.footTexts`），所以 `shellPreview` 都传 `foot`，
+ * override 打在外壳实例内部的 `Foot*` 节点上（#1669 起页脚并入 DialogFrame）——
+ * 与 4c（社交 / 帮会，无页脚）的反向断言正好相反，守点按窗各自钉住。
  *
  * 两窗都是**壳内本体**：根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点、第一子节点是
  * `editor_preview`（真外壳 + 内容示意），运行时 `Body.onLoad` 整块隐藏。外壳仍由

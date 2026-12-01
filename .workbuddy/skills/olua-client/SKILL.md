@@ -442,7 +442,7 @@ close() {
 | 层 | 谁提供 | 说明 |
 |---|---|---|
 | 外壳（底板 / 标题 / 眉题 / 关闭键 / 拖拽柄） | `DialogFrame.prefab` + `DialogFrame` 组件 | `GameUiHelper.createDialog` 实例化，代码只写文案与尺寸 |
-| 页脚（分隔线 + 两端小字） | `DialogFoot.prefab` | `createDialogFoot` |
+| 页脚（分隔线 + 两端小字） | `DialogFrame.prefab` 的 `Foot` 子树 + `DialogFrame` 组件的 `foot*` 引用 | `frame.setFootTexts(l, r, w)` |
 | **本体（该弹窗独有的内容层）** | `<弹窗>.prefab` + `<弹窗>Body` 组件 | 静态件是实体节点，代码只填数据 |
 
 固定范式（先例：#1490 `MapPreviewBody`、#1517 `RoleInfoBody`、#1572 `WorldMapBody`、
@@ -455,20 +455,22 @@ close() {
   （`Game` 在这两个场景里根本不在场）。场景里那个 `@property` 没绑也不会崩 —— 退回旧路径。
 - `editor_preview` **只有壳内本体才需要**（壳在另一份 prefab 里，不示意的话编辑器只能看到一堆容器）。
   它必须是根的**第一个子节点**（#1494 编辑器会把第一个子节点改名成 prefab 名；#1517 预览块盖住真内容），
-  里面放**两枚公共 prefab 的嵌套实例**（外壳 `DialogFrame` + 页脚 `DialogFoot`）+ 内容示意；
+  里面放**一枚公共 prefab 的嵌套实例**（外壳 `DialogFrame`）+ 内容示意；
   `onLoad` 里 `editorPreview.active = false`。
   **整块弹窗 / 自绘浮层不要 `editor_preview`**：真界面已经在 prefab 里，再加一块示意就是两层叠着；
   整块弹窗的第一个子节点是**全屏遮罩**（尺寸 = `designResolution`）。
   #1582 起壳内本体的预览块**只放外壳**，真实内容就是根下的实体节点 —— 静态内容不需要再 mock
   第二份。只有内容本身是「运行时按快照建」的（世界地图的地图区/右栏）才在预览块里放内容示意。
-  **#1662 起外壳与页脚都是嵌套实例**（`prefab-builder.cjs` 的 `shellPreview()` 内部调 `b.instance`）：
-  外壳 = 1 枚 `DialogFrame.prefab`，只覆盖尺寸 / 标题 / 眉题；有页脚的窗再挂 1 枚
-  `DialogFoot.prefab`，只覆盖几何（`footLayout()` 按 `dialogFootLayout` 算）与两端文案。
+  **#1662 起外壳是嵌套实例**（`prefab-builder.cjs` 的 `shellPreview()` 内部调 `b.instance`）：
+  外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题 / 眉题；有页脚的窗**在同一枚实例上**再加
+  `Foot` / `FootRule` / `FootLeft` / `FootRight` 的 override（`footOverrides()`，几何按 `footLayout()` 算）。
   **不许再照着公共 prefab 画第二份** —— 改 `DialogFrame` 的标题位置、这份画出来的不会跟着变，
-  而且文案是烘死的字符串，与运行时 `createDialog({title, eyebrow})` 各写一遍。
-  `shellPreview` 的 `foot` 参数现在只用于「运行时由 `openFrame` / `createDialogFoot` 建页脚」的窗；
-  页脚是**根下实体**的窗（`warehouse_foot` 这类，Body 用 `@property` 引用组件）不要传，
-  否则编辑器里会看到两层页脚。
+  而且文案是烘死的字符串，与运行时 `createDialog({title, eyebrow, footTexts})` 各写一遍。
+  **#1669 起页脚不再是独立零件**（`DialogFoot.ts` / `DialogFoot.prefab` / `createDialogFoot` 已删）：
+  它就是外壳的 `Foot` 子树，所以没有「实体页脚 / 预览实例 / 运行时 new」三种归属了，只有一种。
+  `footOverrides()` 里必须带一条 `DialogFrame.footTextWidth` —— 外壳带 `@executeInEditMode`，
+  编辑器里改尺寸会跑 `relayout()`，它读组件字段；只写 `_lpos` 的窗一改尺寸就弹回缺省摆位。
+  `shellPreview` 的 `foot` 参数现在就是「本窗有页脚」的唯一声明，别漏传（漏了 `Foot` 不打开）。
   **#1667 起内容块（行 / 卡 / 格子）同样只引用**：预览里的一行 = `lib/ListRow.prefab` 实例，
   只覆盖行数据（`nameText` / `metaText` / `rewardText` / `ready`）与**来自 configs** 的列几何
   （`nameX` / `rewardX` / 字号…），构造走 `lib/prefab-content.cjs` 的 `listRowOverrides()` +
@@ -499,10 +501,11 @@ close() {
   `prefab-builder.cjs` 的 `scrollView(nodeId, contentId)`，字段照 `library/**` 里引擎实际落盘的
   样本写（`_content` / `_horizontalScrollBar` / `_verticalScrollBar` + 行为开关），**别按 `.d.ts` 猜**。
   `blockClickThrough` 放 Body 的 `onLoad`（prefab 里放不了代码，漏了区内点击会穿透到世界）。
-- **页脚有两种归属，别混**（#1593）：默认走 `openFrame` 的 `foot + footTexts`（`DialogFoot.prefab` 实例化）；
-  少数窗（背包 / 仓库）的页脚本来就是**手工建**的，这类就在本体 prefab 里放实体节点
-  （`warehouse_foot` = `DialogFoot` 组件 + Rule/Left/Right），Body 只 `setTexts` —— 打开 prefab 就能看到真页脚，
-  运行时也不会多出一层。
+- **页脚属于外壳，不是独立零件**（#1669 收口）：`DialogFrame` 的 `Foot` 子树 + `setFootTexts(left, right, textWidth?)`，
+  单侧宽度走 layout 的 `footTextWidth`（缺省 `dialogFrame.foot.textWidth`），几何在 `relayout()` 里按弹窗尺寸算。
+  调用方只有一种写法：`createDialog(..., { left, right, textWidth })` / `openFrame({ ...layout, footTexts })`。
+  为什么以前分三种归属：`@property` 只能引用**本 prefab 内**的组件，公共 `DialogFoot.prefab` 拿不到各窗 Body
+  的引用 —— 并进外壳后这条限制自动消失（外壳本来就在同一份 prefab 里）。
 - **滚动内容必须挂在 `content` 上，不是视口**（#1593 仓库）：`ScrollView` 只滚 `_content`，挂在视口上的
   网格会一动不动、还只能看到视口那几行。两件套一起给：`scroll`（拦穿透）+ `content`（挂数据）。
 - **不是每个弹窗都有滚动区**（#1599 背包）：7 行 × 11 列正好一屏，别为套模板硬加 `ScrollView`。
@@ -580,7 +583,7 @@ close() {
     覆盖 `_contentSize` 这类会触发 relayout 的属性（`DialogFrame.onLoad/update` 按 UITransform 重排）
     在编辑器里就能得到正确摆位 —— prefab 默认尺寸与弹窗尺寸不同时必须覆盖。
 - **编辑器「保存全部」会静默丢节点**（#1659 实测，代价最大的一条）：批量重存 7 个 dialog prefab 后
-  `BagDialog` 少了 `Left`/`Right`（`DialogFoot.leftLabel/rightLabel` 变成 **null**）、`AttrAllocateDialog`
+  `BagDialog` 少了页脚两端字（当时还是 `DialogFoot.leftLabel/rightLabel`，现在是 `DialogFrame.footLeftLabel/footRightLabel`）、`AttrAllocateDialog`
   少了 `attr_rows`（`Body.rows` = null）、`AchievementDialog` / `AutoRecycleDialog` 的节点位置被 Layout
   重算（出现 `-141.223` / `210.257` 这种小数）。表现是 prefab 单测红；修法是
   `git checkout <重存提交>~1 -- <那个 prefab>`，**别跟着改测试的期望值**。
@@ -588,6 +591,8 @@ close() {
   守点 `tools/audit-dialog-shell.cjs` 扫全部 `ui/prefabs/dialogs/*.prefab`，要求各 1 枚
   `DialogFrame` 实例（override 必须有尺寸 + 标题）、`preview_plate` / `preview_title` / … 一个都不许留。
   手工在编辑器里把实例「展开」或断链会立刻红 —— 那时预览又变成不再更新的复制。
+  #1669 起**页脚也在这枚实例里**（`Foot` 子树）：守点还会拦「已删的 `DialogFoot.prefab` 实例又出现」，
+  以及「根下实体页脚与打开的 `Foot` 并存」（编辑器里两层）。
 - **内容块按清单逐批迁**（#1667）：`lib/prefab-content.cjs` 的 `CONTENT_INSTANCES` 是「哪份弹窗的
   哪个块引用哪份 prefab、几枚、必须有哪些 override」，`tools/audit-dialog-preview.cjs` 按它全量扫；
   没迁的在审计的 `REMAINING` 里带理由登记（分批见 issue #1667：批二 `lib/Card`、批三 `lib/TabItem`、

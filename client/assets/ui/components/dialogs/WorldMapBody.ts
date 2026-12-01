@@ -17,8 +17,8 @@ export interface WorldMapCardInfo {
  *
  * 本体是 `ui/prefabs/dialogs/WorldMapDialog.prefab`，由 Game 场景的
  * `Game.worldMapDialogPrefab` 静态注入（DialogFrame / NpcDialog 同一套，不走 resources.load）。
- * 外壳与页脚仍由 `GameUiHelper.createDialog` / `createDialogFoot` 复用 DialogFrame / DialogFoot
- * 两个 prefab —— 这里只承载「世界地图弹窗独有」的内容层，不复制第二份壳。
+ * 外壳（含页脚）由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
+ * 这里只承载「世界地图弹窗独有」的内容层，不复制第二份壳。
  *
  * ## prefab 里能看到什么
  * 编辑器打开 prefab 会看到完整一张世界地图：`editor_preview` 里是真底板 / 标题 / 眉题 /

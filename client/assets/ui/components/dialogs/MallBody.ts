@@ -8,8 +8,8 @@ const { ccclass, property } = _decorator;
  * 商城窗**本体**组件（#1627 批 4d）
  *
  * 本体是 `ui/prefabs/dialogs/MallDialog.prefab`，由 Game 场景的 `Game.mallDialogPrefab`
- * 静态注入。外壳（底板 / 标题 / × / 页脚）仍由 `GameUiHelper.createDialog` +
- * `createDialogFoot` 运行时建 —— 本窗**有页脚**（`mallDialogLayout.foot`）。
+ * 静态注入。外壳（底板 / 标题 / × / 页脚）由 `GameUiHelper.createDialog` 实例化
+ * `DialogFrame.prefab` —— 本窗**有页脚**（`mallDialogLayout.footTexts`），页脚就在外壳里（#1669）。
  *
  * 承载壳内的固定件：绑定元宝胶囊（金点 + 数字）、分类页签容器、卡片区容器、空态提示、
  * 分页五件（首 / 上 / 页码 / 下 / 末）。

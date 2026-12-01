@@ -692,19 +692,24 @@ class PrefabBuilder {
 }
 
 /**
- * 页脚几何（= `configs/layout/dialogs/frame.ts` 里 `dialogFootLayout` 的快照）
+ * 页脚几何（= `configs/layout/dialogs/frame.ts` 里 `dialogFrame.foot` 段的快照）
  *
  * 本文件是 `.cjs`，读不了 TS，只能抄常量；`tools/audit-dialog-shell.cjs` 逐项比对两边。
  * 改版面改 configs 再同步这里，然后重跑生成器。
  */
-const FOOT_GEOM = { lineInsetBottom: 24, textInsetBottom: 8, insetX: 20, height: 14, textWidth: 300 };
+const FOOT_GEOM = { insetBottom: 24, textInsetBottom: 8, insetX: 20, height: 14, textWidth: 300 };
 
-/** `dialogFootLayout(size, textWidth)` 的等价实现（返回值字段名与 TS 版一致） */
+/**
+ * `DialogFrame.relayout()` 页脚那段的等价实现
+ *
+ * 运行时由 `DialogFrame` 自己按尺寸算（页脚是外壳的子树了，#1669）；这里算一份是为了把
+ * **摆位写进 override** —— 编辑器不跑 `onLoad`，不写就还停在 prefab 的缺省 600×500 位置。
+ */
 function footLayout(width, height, textWidth = FOOT_GEOM.textWidth) {
   const halfWidth = width / 2;
   const halfHeight = height / 2;
   return {
-    lineY: -halfHeight + FOOT_GEOM.lineInsetBottom,
+    lineY: -halfHeight + FOOT_GEOM.insetBottom,
     textY: -halfHeight + FOOT_GEOM.textInsetBottom,
     leftX: -halfWidth + FOOT_GEOM.insetX + textWidth / 2,
     rightX: halfWidth - FOOT_GEOM.insetX - textWidth / 2,
@@ -731,33 +736,40 @@ function shellOverrides(width, height, title, eyebrow) {
 }
 
 /**
- * 页脚实例的 override 清单：几何按 `footLayout` 算，两端文案走 `Label._string`
+ * 页脚的 override 清单（**打进外壳那一枚实例**，页脚是 `DialogFrame` 的 `Foot` 子树）
  *
- * 与运行时 `createDialogFoot(left, right)` 传的是同一份文案。
+ * 三件事：#1669 之前页脚是独立 prefab，这份 override 打在自己身上；并进外壳以后，目标是
+ * 外壳实例内部的 `Foot` / `FootRule` / `FootLeft` / `FootRight`，所以路径全部换成节点名。
+ *
+ * `footTextWidth` 必须单独打一条：`DialogFrame` 带 `@executeInEditMode`，编辑器里改尺寸会跑
+ * `relayout()`，而它读的是组件字段 —— 只给 `_lpos` 的话一改尺寸就弹回缺省摆位。
  */
 function footOverrides(width, height, foot) {
   const g = footLayout(width, height, foot.textWidth);
   return [
-    { comp: "DialogFoot|cc.UITransform", path: ["_contentSize"], value: size(g.width, g.height) },
-    { comp: "Rule|cc.UITransform", path: ["_contentSize"], value: size(g.width, 1) },
-    { node: "Rule", path: ["_lpos"], value: vec3(0, g.lineY, 0) },
-    { comp: "Left|cc.Label", path: ["_string"], value: foot.left },
-    { node: "Left", path: ["_lpos"], value: vec3(g.leftX, g.textY, 0) },
-    { comp: "Right|cc.Label", path: ["_string"], value: foot.right },
-    { node: "Right", path: ["_lpos"], value: vec3(g.rightX, g.textY, 0) },
+    { node: "Foot", path: ["_active"], value: true },
+    { comp: "Foot|cc.UITransform", path: ["_contentSize"], value: size(g.width, g.height) },
+    { comp: "FootRule|cc.UITransform", path: ["_contentSize"], value: size(g.width, 1) },
+    { node: "FootRule", path: ["_lpos"], value: vec3(0, g.lineY, 0) },
+    { comp: "FootLeft|cc.Label", path: ["_string"], value: foot.left },
+    { node: "FootLeft", path: ["_lpos"], value: vec3(g.leftX, g.textY, 0) },
+    { comp: "FootRight|cc.Label", path: ["_string"], value: foot.right },
+    { node: "FootRight", path: ["_lpos"], value: vec3(g.rightX, g.textY, 0) },
+    { comp: `DialogFrame|${scriptType("ui/components/dialogs/DialogFrame.ts.meta")}`, path: ["footTextWidth"], value: foot.textWidth },
   ];
 }
 
 /**
  * 「壳内本体」弹窗的编辑器预览块（`editor_preview`，**必须是根的第一个子节点**）
  *
- * 壳内本体这类 prefab 只承载内容层，外壳与页脚由 `DialogFrame.prefab` / `DialogFoot.prefab`
- * 提供。可这样单独打开 prefab 时就是一块浮空的内容，看不出「这窗长什么样」—— 所以预览块里
- * 摆**两枚真实例**，运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
+ * 壳内本体这类 prefab 只承载内容层，外壳由 `DialogFrame.prefab` 提供。可这样单独打开
+ * prefab 时就是一块浮空的内容，看不出「这窗长什么样」—— 所以预览块里摆**一枚真实例**，
+ * 运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
  *
  * 一律实例（#1662 全量收口，没有手画路径了）：
- * - 外壳 = 1 枚 `DialogFrame.prefab`，只覆盖尺寸 / 标题 / 眉题
- * - 页脚 = 1 枚 `DialogFoot.prefab`（有 `opt.foot` 时），只覆盖几何 / 两端文案
+ * - 外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题 / 眉题
+ * - 页脚（有 `opt.foot` 时）= **同一枚实例上的 override**（#1669 起页脚并入外壳，
+ *   不再有第二枚 `DialogFoot` 实例）
  *
  * 为什么不再画一份：改 `DialogFrame` 的标题位置 / 关闭键大小，画出来的那份不会跟着变，
  * 编辑器里看到的和真机不是同一个壳；而且画出来的文案是烘死的字符串，与运行时传的参数各写一遍。
@@ -770,10 +782,9 @@ function shellPreview(b, root, opt) {
   const H = opt.height;
   const pv = b.node("editor_preview", root, {});
   b.ui(pv, W, H);
-  b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFrame.prefab", overrides: shellOverrides(W, H, opt.title, opt.eyebrow) });
-  if (opt.foot) {
-    b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFoot.prefab", overrides: footOverrides(W, H, opt.foot) });
-  }
+  const overrides = shellOverrides(W, H, opt.title, opt.eyebrow);
+  if (opt.foot) overrides.push(...footOverrides(W, H, opt.foot));
+  b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFrame.prefab", overrides });
   return pv;
 }
 

@@ -10,21 +10,19 @@ import { Color, Graphics, Node, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import UiHelper from "../../helpers/UiHelper";
-import type { dialogFootLayout } from "../../../configs/layout/dialogs";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
 
-/** 页脚几何类型 = configs 的 dialogFootLayout 返回值形状 */
-export type DialogFootGeometry = ReturnType<typeof dialogFootLayout>;
-
-/** 弹窗骨架入参：name/title/eyebrow/size 必给；有页脚的弹窗给 foot + footTexts */
+/** 弹窗骨架入参：name/title/eyebrow/size 必给；有页脚的弹窗给 footTexts（#1669 页脚并入外壳） */
 export interface DialogFrameConfig {
   name: string;
   title: string;
   eyebrow?: string;
   size: Size;
-  foot?: DialogFootGeometry;
+  /** 页脚两句提示；不传则整块不出现 */
   footTexts?: { left: string; right: string };
+  /** 单侧页脚文字块宽（各 layout 的 `footTextWidth`；不传用外壳缺省 300） */
+  footTextWidth?: number;
 }
 
 export default abstract class BaseDialog {
@@ -45,13 +43,15 @@ export default abstract class BaseDialog {
       this.dialog = null;
       this.body = null;
     }
-    this.dialog = GameUiHelper.createDialog(config.name, config.title, new Vec2(), config.size, config.eyebrow);
-    // 页脚（稿 .panel-foot）：左操作提示 / 右说明文字，几何按面板尺寸算
-    if (config.foot && config.footTexts) {
-      this.dialog.addChild(
-        GameUiHelper.createDialogFoot(`${config.name}_foot`, config.size.width, config.foot, config.footTexts.left, config.footTexts.right),
-      );
-    }
+    // 页脚（稿 .panel-foot）随外壳一起实例化：有 footTexts 才亮，几何由 DialogFrame 按 size 算
+    this.dialog = GameUiHelper.createDialog(
+      config.name,
+      config.title,
+      new Vec2(),
+      config.size,
+      config.eyebrow,
+      config.footTexts && { ...config.footTexts, textWidth: config.footTextWidth },
+    );
     // 弹窗整体吃掉点击：否则点在卡片之间的空隙会穿透到下层 UI（见 audit-ui-click-through）
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);

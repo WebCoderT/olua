@@ -18,7 +18,7 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
+const { FRAME_REL, instanceOverride, shellPreviewErrors } = require("./lib/prefab-shell-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -108,7 +108,7 @@ try {
   };
   /** 内容容器 y（createScrollView 传 padding 3） */
   const LIST_PADDING = 3;
-  /** 页脚 textWidth（三窗都是 dialogFootLayout(size, 300)） */
+  /** 页脚 textWidth（三窗都是 300，走外壳实例的 footTextWidth override） */
   const FOOT_TEXT_WIDTH = 300;
 
   const TYPES = {
@@ -116,7 +116,7 @@ try {
     glassPanel: compressUuid(JSON.parse(read("assets/ui/components/common/GlassPanel.ts.meta")).uuid),
     vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
     toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
-    dialogFoot: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFoot.ts.meta")).uuid),
+    dialogFrame: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFrame.ts.meta")).uuid),
   };
 
   const KINDS = [
@@ -150,12 +150,11 @@ try {
   ];
 
   /** Body 上的引用名单（与各 Body 的 @property 对齐） */
-  const BODY_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton", "foot"];
+  const BODY_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck", "showlineText", "costValue", "balanceValue", "upgradeButton"];
   const NODE_REFS = ["editorPreview", "center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline", "showlineCheck"];
   const LABEL_REFS = ["showlineText", "costValue", "balanceValue"];
   const COMP_REFS = [
     ["upgradeButton", "toneButton"],
-    ["foot", "dialogFoot"],
   ];
 
   for (const kind of KINDS) {
@@ -218,7 +217,7 @@ try {
     check("第一子节点是 editor_preview（外壳示意压在最底层）", rootChildren[0]?._name === group.nodes.editorPreview, `实际是 ${rootChildren[0]?._name}`);
     // 外壳 = DialogFrame.prefab 的嵌套实例（#1662）：标题 / 眉题走 override，不再手画。
     // 三窗页脚都是**根下实体** `*_foot`（Body 的 @property 组件引用），预览里不该再挂实例。
-    const shellErrs = shellPreviewErrors(objs, { label: group.name });
+    const shellErrs = shellPreviewErrors(objs, { label: group.name, foot: true });
     check("外壳是 DialogFrame 实例且文案走属性传递", shellErrs.length === 0, shellErrs.join("；"));
 
     // 契约节点全部在位
@@ -330,21 +329,15 @@ try {
     );
     check("升级按钮 label 已绑 Label", !!tone?.label && objs[tone.label.__id__].__type__ === "cc.Label");
 
-    // 页脚：实体 DialogFoot（本窗页脚一直是手工建的，不走 openFrame）
-    const footNode = byName(group.nodes.foot);
-    const footComp = compOf(footNode, TYPES.dialogFoot);
-    check("页脚挂 DialogFoot 组件", !!footComp);
-    check("页脚分隔线是 FillRect", !!compOf(byName(group.nodes.footRule), TYPES.fillRect));
-    check("页脚分隔线 y = -H/2 + 24", byName(group.nodes.footRule)?._lpos.y === -GEOM.height / 2 + 24, `${byName(group.nodes.footRule)?._lpos.y}`);
-    check("页脚分隔线宽 = dialogFootLayout 的 textWidth", sizeOf(byName(group.nodes.footRule))?.width === FOOT_TEXT_WIDTH, `${sizeOf(byName(group.nodes.footRule))?.width}`);
-    check("页脚左字 x = -W/2 + 20 + 150", byName(group.nodes.footLeft)?._lpos.x === -GEOM.width / 2 + 20 + FOOT_TEXT_WIDTH / 2, `${byName(group.nodes.footLeft)?._lpos.x}`);
-    check("页脚右字 x = W/2 - 20 - 150", byName(group.nodes.footRight)?._lpos.x === GEOM.width / 2 - 20 - FOOT_TEXT_WIDTH / 2, `${byName(group.nodes.footRight)?._lpos.x}`);
-    check("页脚字 y = -H/2 + 8", byName(group.nodes.footLeft)?._lpos.y === -GEOM.height / 2 + 8, `${byName(group.nodes.footLeft)?._lpos.y}`);
-    if (footComp) {
-      check("DialogFoot.rule 指向分隔线", objs[footComp.rule?.__id__] === byName(group.nodes.footRule));
-      check("DialogFoot.leftLabel 指向左字", objs[footComp.leftLabel?.__id__] === compOf(byName(group.nodes.footLeft), "cc.Label"));
-      check("DialogFoot.rightLabel 指向右字", objs[footComp.rightLabel?.__id__] === compOf(byName(group.nodes.footRight), "cc.Label"));
-    }
+    // 页脚：自 #1669 起在外壳实例里（几何与文案都在 override 上，实体节点已删）
+    check("外壳页脚已打开", instanceOverride(objs, FRAME_REL, "Foot", "_active") === true);
+    check("页脚分隔线是 FillRect（目标 prefab 里）", objs.some((o) => o && o.__type__ === TYPES.fillRect));
+    check("页脚分隔线 y = -H/2 + 24", instanceOverride(objs, FRAME_REL, "FootRule", "_lpos")?.y === -GEOM.height / 2 + 24);
+    check("页脚分隔线宽 = 300", instanceOverride(objs, FRAME_REL, "FootRule|cc.UITransform", "_contentSize")?.width === FOOT_TEXT_WIDTH);
+    check("页脚左字 x = -W/2 + 20 + 150", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.x === -GEOM.width / 2 + 20 + FOOT_TEXT_WIDTH / 2);
+    check("页脚右字 x = W/2 - 20 - 150", instanceOverride(objs, FRAME_REL, "FootRight", "_lpos")?.x === GEOM.width / 2 - 20 - FOOT_TEXT_WIDTH / 2);
+    check("页脚字 y = -H/2 + 8", instanceOverride(objs, FRAME_REL, "FootLeft", "_lpos")?.y === -GEOM.height / 2 + 8);
+    check("外壳 footTextWidth = 300", instanceOverride(objs, FRAME_REL, `DialogFrame|${TYPES.dialogFrame}`, "footTextWidth") === FOOT_TEXT_WIDTH);
 
     // Body 组件：存在、@property 全绑、指向的类型对
     const bodyType = compressUuid(JSON.parse(read(`assets/ui/components/dialogs/${kind.body}.ts.meta`)).uuid);
@@ -383,7 +376,7 @@ try {
     check(`${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`, /this\.costValue = this\.view\.costValue;/.test(dialogSource) && /this\.bindGoldLabel = this\.view\.balanceValue;/.test(dialogSource));
     check(`${kind.key}：按钮文案按 prefab / 手拼分流`, /private setUpgradeText\(text: string\)/.test(dialogSource) && /this\.view\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
     check(`${kind.key}：升级按钮走 ToneButton.onTap`, /\.onTap\(\(\) => this\.upgrade\(\), this\)/.test(dialogSource));
-    check(`${kind.key}：页脚文案走 Body`, /view\.setFootTexts\(/.test(dialogSource));
+    check(`${kind.key}：页脚文案走 createDialog 的 footTexts`, /\.\.\.layout\.footTexts,[\s\S]{0,80}textWidth: layout\.footTextWidth/.test(dialogSource));
 
     check(`${kind.key}：Body 有 setPrefab/getPrefab`, /static setPrefab\(prefab: Prefab \| null\): void/.test(bodySource) && /static getPrefab\(\): Prefab \| null/.test(bodySource));
     check(`${kind.key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySource));
@@ -412,7 +405,7 @@ try {
   check("反证：契约键写错拿不到", !("nonexistent" in KINDS[0].contract.nodes) && !("nonexistent" in KINDS[2].contract.nodes));
   check("反证：军衔的槽位是 badge_slot，不该出现 animation_slot", namesOf(rankObjs).includes("rank_badge_slot") && !namesOf(rankObjs).includes("rank_animation_slot"));
   check("反证：战魂 / 称号的槽位是 animation_slot，不该出现 badge_slot", namesOf(soulObjs).includes("soul_animation_slot") && !namesOf(soulObjs).includes("soul_badge_slot") && namesOf(titleObjs).includes("title_animation_slot") && !namesOf(titleObjs).includes("title_badge_slot"));
-  check("反证：三窗页脚名各不相同（各自的旧名）", ["war_soul_foot", "title_upgrade_foot", "rank_upgrade_foot"].every((n) => [soulObjs, titleObjs, rankObjs].filter((objs) => namesOf(objs).includes(n)).length === 1));
+  check("反证：三窗的旧页脚实体节点都已删除", !["war_soul_foot", "title_upgrade_foot", "rank_upgrade_foot"].some((n) => [soulObjs, titleObjs, rankObjs].some((objs) => namesOf(objs).includes(n))));
   check(
     "反证：错 uuid 的 meta 与场景对不上",
     "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/WarSoulDialog.prefab.meta")).uuid,

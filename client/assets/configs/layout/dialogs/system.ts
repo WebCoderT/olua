@@ -4,7 +4,6 @@
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
 import { Color, Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 export const settingsDialogLayout = {
@@ -372,7 +371,7 @@ export const questDialogLayout = {
     acceptedTip: "已接取「{name}」",
   },
   /** 页脚（稿 11-quest 的 .panel-foot）：左入口说明 / 右结算说明 */
-  foot: dialogFootLayout(new Size(600, 540), 250),
+  footTextWidth: 250,
   footTexts: { left: "左侧任务追踪整块可点打开本窗", right: "交付奖励由服务端结算" },
 };
 
@@ -513,7 +512,7 @@ export const questDetailDialogLayout = {
     abandonedTip: "已放弃「{name}」",
   },
   /** 页脚（稿 `.qdetail` 的 .panel-foot 三段并两段） */
-  foot: dialogFootLayout(new Size(480, 560), 210),
+  footTextWidth: 210,
   footTexts: { left: "「放弃」两步确认 · 3 秒未确认复位", right: "交付奖励由服务端结算" },
 };
 
@@ -600,7 +599,7 @@ export const leaderboardDialogLayout = {
     selfBorder: T.gold[4],
   },
   /** 页脚（稿 15-rank 的 .panel-foot） */
-  foot: dialogFootLayout(new Size(600, 540), 250),
+  footTextWidth: 250,
   footTexts: { left: "每小时刷新一次 · 只列在线过的角色", right: "点击页签切换维度" },
   /** 文案 */
   texts: {

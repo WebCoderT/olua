@@ -4,7 +4,6 @@
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
 import { Size, Vec2 } from "cc";
-import { dialogFootLayout } from "./frame";
 import { T } from "../tokens";
 
 export const roleInfoDialogLayout = {
@@ -41,15 +40,15 @@ export const roleInfoDialogLayout = {
   autoWearRow: { name: "auto_wear_row", position: new Vec2(-126, -192), width: 170, height: 20, fontSize: T.fontSize.f11, hintWidth: 240, hintColor: T.text[4] },
   /**
    * 页脚（稿 `.panel-foot`）：顶部 1px 分隔线 + 两端各一行小字
-   * 几何由面板尺寸算（见 dialogFootLayout），文案进 configs/texts
+   * 几何由外壳 `DialogFrame` 按面板尺寸算（#1669），文案进 configs/texts
    */
-  foot: dialogFootLayout(new Size(660, 520)),
+  footTextWidth: 300,
 };
 
 /**
  * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
  *
- * 与 `dialogFramePrefab` / `dialogFootPrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 与 `dialogFramePrefab` 同一套做法：prefab 里的固定节点名登记在这里，
  * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
  *
  * 组件引用（13 个装备槽分组、属性列表、三个入口）**不走名字查找**，而是 prefab 序列化的
@@ -134,7 +133,7 @@ export const fashionDialogLayout = {
   /** 顶部提示文案（{label} 替换为时装名） */
   currentText: { worn: "当前穿戴：{label}", none: "当前没有穿时装" },
   /** 页脚（稿 18-fashion 的 .panel-foot） */
-  foot: dialogFootLayout(new Size(600, 500), 250),
+  footTextWidth: 250,
   footTexts: { left: "点卡片即穿脱 · 未拥有的看得到穿不了", right: "时装只改外观，不影响属性" },
 };
 
@@ -147,7 +146,7 @@ export const fashionDialogLayout = {
  *
  * 结构在 `ui/prefabs/dialogs/FashionDialog.prefab`（`FashionBody` 的 @property 承载引用），
  * 这里登记**固定节点名**；卡片是数据驱动的（20 套时装 + 拥有 / 穿戴状态），不在契约里。
- * 页脚仍走 `openFrame` 的 `foot + footTexts`（`fashionDialogLayout` 自带）。
+ * 页脚随外壳走（`fashionDialogLayout.footTexts` / `footTextWidth`，#1669）。
  */
 export const fashionDialogPrefab = {
   name: "FashionDialog",
@@ -237,7 +236,7 @@ export const skillListDialogLayout = {
     shortcut: { width: 90, fontSize: T.fontSize.f10 },
   },
   /** 页脚（稿 `.panel-foot`）：左操作提示 / 右升级说明；两块各 160 宽不重叠 */
-  foot: dialogFootLayout(new Size(380, 440), 160),
+  footTextWidth: 160,
 };
 
 //#endregion

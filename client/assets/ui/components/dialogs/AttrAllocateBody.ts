@@ -8,7 +8,7 @@ const { ccclass, property } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/AttrAllocateDialog.prefab`，由 Game 场景的
  * `Game.attrAllocateDialogPrefab` 静态注入。外壳与页脚仍由 `BaseDialog.openFrame` →
- * `DialogFrame.prefab` / `DialogFoot.prefab` 提供 —— 这里承载外壳里的静态件：
+ * `DialogFrame.prefab` 提供（页脚自 #1669 起在外壳里） —— 这里承载外壳里的静态件：
  * - 剩余点数行（`attr_points`：左「剩余属性点」标签 + 右金色数值）；
  * - 三条分隔线与两个段标题（`attr_points_divider` / `attr_overview_title` / ……）；
  * - 底部说明条（`attr_foot_divider` + 两条小字；**不是** panel-foot 页脚，是内容的一部分）；

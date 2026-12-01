@@ -52,7 +52,10 @@ export default class RankUpgradeDialog {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前军衔（尚未授衔时预览 1 阶）
     this.selectedLevel = Math.max(1, role?.rank ?? 1);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow, {
+      ...layout.footTexts,
+      textWidth: layout.footTextWidth,
+    });
     this.view = this.mountPrefab(dialog);
     if (this.view) {
       // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName，#1599）
@@ -65,7 +68,6 @@ export default class RankUpgradeDialog {
       this.costValue = this.view.costValue;
       this.bindGoldLabel = this.view.balanceValue;
       this.showlineLabel = this.view.showlineText;
-      this.view.setFootTexts(layout.footTexts.left, layout.footTexts.right);
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.upgradeButton?.onTap(() => this.upgrade(), this);
     } else {
@@ -105,10 +107,6 @@ export default class RankUpgradeDialog {
    * 建完把各部件记进字段（refreshDetail 两条路径共用同一批字段）。
    */
   private buildLegacy(dialog: Node) {
-    // 页脚（稿 17-growth 的 .panel-foot）
-    dialog.addChild(
-      GameUiHelper.createDialogFoot("rank_upgrade_foot", layout.size.width, layout.foot, layout.footTexts.left, layout.footTexts.right),
-    );
     // 中栏容器（稿 .gcenter：边框 + 深底，垫在徽记与文字之下）
     dialog.addChild(GameUiHelper.createGrowthCenter("rank_center", layout.center));
     // 左：军衔阶数列表（可上下滑动，100 阶只建一次）
