@@ -76,22 +76,36 @@ export function rebuildSkills(): void {
 rebuildSkills();
 
 /**
- * 这个技能在某一级的冷却（秒，0 = 没有冷却；#1674 第二步）
+ * 这个技能在某一级的冷却（秒，0 = 没有冷却；#1674）
  *
  * 与**服务端同一套规则**（`server/src/common/constants/skill-cooldown.cooldownSecondsOf`）：
- * 数组非空就以数组为准、等级超出取最后一档；空则回落到 `cooldown` 单值。
+ * 空数组 = 0（单值已随 #1684 下线）、等级超出取最后一档。
  * 两边规则必须逐条一致 —— 客户端算出来只用于展示（悬停提示），
  * **权威冷却仍只认服务端推来的值**（`SkillManager` 不本地起钟，见 #1137 批次 2）。
  *
  * @param skill 技能配置（`skills` Map / `findSkillConfig` 拿到的都行）
  * @param level 技能等级（读不到按 1 级 = 最长的那一档）
  */
-export function cooldownSecondsOf(skill: Pick<SkillConfig, "cooldown" | "cooldowns">, level: number): number {
+export function cooldownSecondsOf(skill: Pick<SkillConfig, "cooldowns">, level: number): number {
   const tiers = skill.cooldowns;
-  if (!Array.isArray(tiers) || tiers.length === 0) {
-    const fallback = Number(skill.cooldown);
-    return Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
-  }
+  if (!Array.isArray(tiers) || tiers.length === 0) return 0;
+  const safeLevel = Number.isFinite(level) && level >= 1 ? Math.trunc(level) : 1;
+  return tiers[Math.min(safeLevel, tiers.length) - 1] ?? 0;
+}
+
+/**
+ * 这个技能在某一级的蓝耗（点法力，0 = 不消耗；#1684）
+ *
+ * 与**服务端同一套规则**（`server/src/common/constants/skill-mp-cost.mpCostOf`）：
+ * 空数组 = 0、等级超出取最后一档。客户端只在释放前预判 + 提示，
+ * **真正的扣除与拒绝都在服务端**（`CastGuardService` 的耗蓝闸门）。
+ *
+ * @param skill 技能配置（`skills` Map / `findSkillConfig` 拿到的都行）
+ * @param level 技能等级（读不到按 1 级）
+ */
+export function mpCostOf(skill: Pick<SkillConfig, "mpCosts">, level: number): number {
+  const tiers = skill.mpCosts;
+  if (!Array.isArray(tiers) || tiers.length === 0) return 0;
   const safeLevel = Number.isFinite(level) && level >= 1 ? Math.trunc(level) : 1;
   return tiers[Math.min(safeLevel, tiers.length) - 1] ?? 0;
 }

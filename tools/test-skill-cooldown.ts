@@ -1,17 +1,16 @@
 /**
- * 技能「按等级冷却」的单测（#1674 第二步）
+ * 技能「按等级冷却」的单测（#1674；#1684 起单值下线）
  *
- * 跑法：`node --experimental-strip-types tools/test-skill-cooldown.ts`（`make admin-test` 会带上）
+ * 跑法：`node --experimental-strip-types tools/test-skill-cooldown.ts`（`make ci-static` 会带上）
  *
  * 这一份盯的是**不会报错、只会悄悄错**的五处：
  *
  * 1. **落库是 TEXT、调用方手里是数组**：`Array.isArray("[]")` 为假 —— 少了这一步解析，
- *    「配了按等级冷却」被当成「没配」，一路回落到 `cooldown` 单值，页面上一切正常而游戏里
- *    冷却永远是最初那个数。所以解析必须两种形态都吃。
+ *    「配了按等级冷却」被当成「没配」= 冷却 0，页面上一切正常而游戏里技能可以无限放。
  * 2. **脏值不能变成 0**：0 在这一列里的语义是「没有冷却」。`Number(null)` / `Number("")`
  *    都是 0 —— 一格脏数据被读成 0 = 这个技能可以无限放。宁可丢掉这一档。
  * 3. **越档取最后一档**：客户端可能拿着旧等级发一次出手（升级与施法是两条时序），
- *    取最后一档最坏多等一会儿；取 `cooldown` 会让「刚调短的冷却」突然变回长的。
+ *    取最后一档最坏多等一会儿；取 0 就是**无限放**。
  * 4. **写进去的与读出来的同一套夹取**：不一致就会出现「管理端存了 3 档、闸门只看到 2 档」。
  * 5. **两端取档规则逐条一致**：客户端 `configs/skill.cooldownSecondsOf` 是**另一份实现**
  *    （Cocos 工程不引服务端代码），它只用于悬停提示展示 —— 展示与服务端闸门对不上时，
@@ -54,7 +53,7 @@ function read(relative: string): string {
 
 check(parseCooldownsJson("[10,8,6]").join(",") === "10,8,6", '落库的 TEXT（"[10,8,6]"）能读成数组', parseCooldownsJson("[10,8,6]"));
 check(parseCooldownsJson([10, 8, 6]).join(",") === "10,8,6", "DTO 里已经是数组时原样读（不 JSON.parse 一次）", parseCooldownsJson([10, 8, 6]));
-check(parseCooldownsJson("[]").length === 0, '"[]" = 没配（= 全等级用 cooldown 单值）', parseCooldownsJson("[]"));
+check(parseCooldownsJson("[]").length === 0, '"[]" = 没配（= 0，不限制冷却）', parseCooldownsJson("[]"));
 check(parseCooldownsJson("").length === 0, "空串当没配（DAO 里 DEFAULT '[]'，但老库可能是 ''）", parseCooldownsJson(""));
 check(parseCooldownsJson("{坏 JSON").length === 0, "坏 JSON → 空数组（不抛错：这条路径在结算热路径上）");
 check(parseCooldownsJson(null).length === 0, "null → 空数组");
@@ -85,7 +84,7 @@ check(parseCooldownsJson('[10,"abc",6]').join(",") === "10,6", "非数字字符�
 
 check(serializeCooldowns([10, 8, 6]) === "[10,8,6]", "正常数组压成 JSON 文本", serializeCooldowns([10, 8, 6]));
 check(serializeCooldowns([10, -1, 6]) === "[10,6]", "写侧同样丢掉负数档（写读规则不一致 = 查不出来的漂移）", serializeCooldowns([10, -1, 6]));
-check(serializeCooldowns(undefined) === "[]", "没传 → '[]'（回到 cooldown 单值）", serializeCooldowns(undefined));
+check(serializeCooldowns(undefined) === "[]", "没传 → '[]'（= 0，不限制冷却）", serializeCooldowns(undefined));
 check(serializeCooldowns("坏值") === "[]", "不是数组 → '[]'", serializeCooldowns("坏值"));
 check(serializeCooldowns([]) === "[]", "空数组 → '[]'", serializeCooldowns([]));
 
@@ -98,23 +97,21 @@ check(
 
 //#endregion
 
-//#region 三、取档：空表回落单值，越档取最后一档
+//#region 三、取档：空表 = 0（单值已下线），越档取最后一档
 
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[]" }, 3) === 8, "表空 → 全等级用 cooldown 单值（存量行零迁移）", cooldownSecondsOf({ cooldown: 8, cooldowns: "[]" }, 3));
-check(cooldownSecondsOf({ cooldown: 8 }, 1) === 8, "老行连 cooldowns 键都没有 → 同样回落单值", cooldownSecondsOf({ cooldown: 8 }, 1));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 2) === 8, "第 2 级取第 2 档", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 2));
-check(cooldownSecondsOf({ cooldown: 99, cooldowns: "[10,8,6]" }, 1) === 10, "表非空时**以表为准**（单值 99 不参与）", cooldownSecondsOf({ cooldown: 99, cooldowns: "[10,8,6]" }, 1));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 9) === 6, "等级超出档数 → 取最后一档（不是回落单值）", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 9));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 0) === 10, "等级 0 → 按 1 级（第一档）", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 0));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, -5) === 10, "负等级 → 按 1 级", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, -5));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, Number.NaN) === 10, "NaN 等级 → 按 1 级（不抛错、不落空）", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, Number.NaN));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 2.9) === 8, "小数等级向下取整（2.9 → 第 2 档）", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,8,6]" }, 2.9));
-check(cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,0,6]" }, 2) === 0, "某一档配 0 = 该级没有冷却（合法语义，不回落单值）", cooldownSecondsOf({ cooldown: 8, cooldowns: "[10,0,6]" }, 2));
-check(cooldownSecondsOf({ cooldown: 0 }, 1) === 0, "单值 0 + 表空 → 0（不限制）", cooldownSecondsOf({ cooldown: 0 }, 1));
-check(cooldownSecondsOf({}, 1) === 0, "两个都没有 → 0（不抛错）", cooldownSecondsOf({}, 1));
+check(cooldownSecondsOf({ cooldowns: "[]" }, 3) === 0, "表空 → 0（#1684 起不再回落到单值：那一列已经删了）", cooldownSecondsOf({ cooldowns: "[]" }, 3));
+check(cooldownSecondsOf({}, 1) === 0, "连 cooldowns 键都没有 → 0（不抛错）", cooldownSecondsOf({}, 1));
 check(cooldownSecondsOf(null, 1) === 0, "skill 为 null → 0", cooldownSecondsOf(null, 1));
-check(cooldownSecondsOf({ cooldown: "abc" }, 1) === 0, "单值非法 → 0（不是 NaN：闸门拿 NaN 会算不出剩余时间）", cooldownSecondsOf({ cooldown: "abc" }, 1));
-check(cooldownSecondsOf({ cooldown: "8" }, 1) === 8, "单值数字字符串能吃（手工改库的形态）", cooldownSecondsOf({ cooldown: "8" }, 1));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 2) === 8, "第 2 级取第 2 档", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 2));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 1) === 10, "第 1 级取第 1 档", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 1));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 9) === 6, "等级超出档数 → 取最后一档（不是 0：0 就是无限放）", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 9));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 0) === 10, "等级 0 → 按 1 级（第一档）", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 0));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, -5) === 10, "负等级 → 按 1 级", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, -5));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, Number.NaN) === 10, "NaN 等级 → 按 1 级（不抛错、不落空）", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, Number.NaN));
+check(cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 2.9) === 8, "小数等级向下取整（2.9 → 第 2 档）", cooldownSecondsOf({ cooldowns: "[10,8,6]" }, 2.9));
+check(cooldownSecondsOf({ cooldowns: "[10,0,6]" }, 2) === 0, "某一档配 0 = 该级没有冷却（合法语义，不是脏值）", cooldownSecondsOf({ cooldowns: "[10,0,6]" }, 2));
+check(cooldownSecondsOf({ cooldowns: [10, 8, 6] }, 3) === 6, "DTO 的数组形态同样能取档", cooldownSecondsOf({ cooldowns: [10, 8, 6] }, 3));
+check(cooldownSecondsOf({ cooldowns: "[10,null,6]" }, 2) === 6, "坏档被丢掉后下标前移（第 3 档变成第 2 档，最坏是多等一会儿）", cooldownSecondsOf({ cooldowns: "[10,null,6]" }, 2));
 
 //#endregion
 
@@ -175,13 +172,20 @@ check(
   "怪物 AI 的兜底冷却也走按等级取档（裸 skill.cooldown 会让怪物技能配了「按等级冷却」却不生效）",
 );
 
-const adminSource = read("admin/src/pages/SkillsPage.tsx");check(
+const adminSource = read("admin/src/pages/SkillsPage.tsx");
+check(
   adminSource.includes('from "../../../server/src/common/constants/skill-cooldown"'),
   "管理端**直引**服务端常量，不自己写一份档数上限",
 );
 check(/SKILL_COOLDOWN_MAX_LEVELS/.test(adminSource) && /SKILL_COOLDOWN_LIMIT/.test(adminSource), "档数上限与单档限界都用常量");
 check(!/max:\s*3600/.test(adminSource), "管理端没有残留裸 3600（改限界时只改一处）");
-check(/cooldowns:\s*cooldownTiers\(\)/.test(adminSource), "提交时带上 cooldowns（漏了就是「编辑别的字段把按等级冷却清空」）");
+check(
+  /cooldowns:\s*tierRows\.map\(\(row\) => Number\(row\.cooldown\)\)/.test(adminSource),
+  "提交时带上 cooldowns（漏了就是「编辑别的字段把按等级冷却清空」）",
+);
+// 单值输入框必须彻底消失（#1684）：留着它就会出现「页面上还有一个冷却，改了没生效」
+check(!/label="冷却（秒）"/.test(adminSource), "管理端不再有「冷却（秒）」单值输入");
+check(!/label="耗蓝"/.test(adminSource), "管理端不再有「耗蓝」单值输入");
 
 const clientSkillSource = read("client/assets/configs/skill.ts");
 check(/export function cooldownSecondsOf\(/.test(clientSkillSource), "客户端有一份取档实现（悬停提示用）");
@@ -190,13 +194,13 @@ check(
   "客户端越档取最后一档，与服务端同一式（写成 tiers[level - 1] 会展示成 undefined）",
 );
 check(
-  /Number\.isFinite\(fallback\) && fallback > 0 \? fallback : 0/.test(clientSkillSource),
-  "客户端单值兜底同样不吐 NaN",
+  !/skill\.cooldown\b/.test(clientSkillSource),
+  "客户端取档不再读单值 cooldown（#1684 已下线）",
 );
 
 const hoverSource = read("client/assets/ui/core/HoverTipManager.ts");
 check(
-  /cooldownSecondsOf\(skill,\s*role\?\.skills\[skillId\] \?\? 1\)/.test(hoverSource),
+  /cooldownSecondsOf\(skill,\s*level\)/.test(hoverSource) && /const level = role\?\.skills\[skillId\] \?\? 1/.test(hoverSource),
   "悬停提示按**当前等级**显示冷却（不传等级就是永远显示第 1 档）",
 );
 

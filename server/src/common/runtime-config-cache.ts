@@ -35,6 +35,7 @@ import {
 } from "./config-json";
 import { parseStatusLevelsJson, StatusLevelRatio } from "./constants/status-level-ratio";
 import { parseCooldownsJson } from "./constants/skill-cooldown";
+import { parseMpCostsJson } from "./constants/skill-mp-cost";
 
 /** 结算用的一份属性包：单值 + 六项区间元组（键是 camelCase，与客户端配置同形） */
 export type AttributeBundle = Record<string, unknown>;
@@ -118,8 +119,6 @@ export interface SkillSource {
   category: string;
   target_type: string;
   action: string;
-  cooldown: number;
-  mp_cost: number;
   distance: number;
   level_req: number;
   description: string;
@@ -144,8 +143,10 @@ export interface SkillSource {
   pull_distance: number;
   /** 释放行为（#1166：attack | status | dash；结算用它兜住「突进不该找目标」） */
   behavior: string;
-  /** 按等级的冷却（#1674 第二步）：JSON 数组（秒），下标 = 技能等级 - 1；`'[]'` = 用 `cooldown` 单值 */
+  /** 按等级的冷却（#1674）：JSON 数组（秒），下标 = 技能等级 - 1；`'[]'` = 0（不限制） */
   cooldowns: string;
+  /** 按等级的蓝耗（#1684）：JSON 数组（点法力），下标 = 技能等级 - 1；`'[]'` = 0（不消耗） */
+  mp_costs: string;
 }
 
 /** 状态行（#822：角色侧状态要在结算层回答「防御倍率 / 格挡多少」）
@@ -452,8 +453,6 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       category: row.category,
       targetType: row.target_type,
       action: row.action,
-      cooldown: numberOr(row.cooldown),
-      mpCost: numberOr(row.mp_cost),
       distance: numberOr(row.distance),
       levelReq: numberOr(row.level_req),
       description: row.description,
@@ -473,9 +472,10 @@ export function applySkillOverrides(rows: SkillSource[]): void {
       pullDistance: numberOr(row.pull_distance),
       // #1166：释放行为。旧快照没有这列时按 attack 兜底（= 所有单体技能的老行为）
       behavior: row.behavior || "attack",
-      // 按等级冷却（#1674 第二步）：这里就解析成数组 —— 读侧（闸门 / 快照帧）每次出手都要取档，
-      // 让它每次自己 JSON.parse 等于把同一份解析写两遍
+      // 按等级冷却与蓝耗（#1674 / #1684）：这里就解析成数组 —— 读侧（闸门 / 快照帧）
+      // 每次出手都要取档，让它每次自己 JSON.parse 等于把同一份解析写两遍
       cooldowns: parseCooldownsJson(row.cooldowns),
+      mpCosts: parseMpCostsJson(row.mp_costs),
     });
   }
   skillRows = map;

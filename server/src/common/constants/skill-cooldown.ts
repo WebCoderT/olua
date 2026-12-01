@@ -1,21 +1,20 @@
 /**
- * 技能「按等级的冷却」（#1674）—— 解析 / 取档，全在这一份里
+ * 技能「按等级的冷却」—— 解析 / 取档，全在这一份里
  *
  * ===========================================================================
- * 为什么要按等级
+ * 为什么按等级（#1674），为什么没有单值（#1684）
  * ===========================================================================
- * `skills.cooldown` 一直是单值，「低级冷却长、高级冷却短」这种成长感配不出来：
- * 技能明明能从 1 级练到 10 级，冷却却从头到尾一个数。`skills.cooldowns` 补上这一课：
- * JSON 数组（秒），下标 + 1 = 技能等级，与 `statuses.levels` / `damage_coefficients`
- * **同一套下标口径**（三处都按「第 N 级 = 第 N 个元素」，别各自拍一个）。
+ * 技能能从 1 级练到 10 级，冷却却从头到尾一个数就说不过去：「低级冷却长、高级冷却短」
+ * 是最基本的成长感。`skills.cooldowns` 是 JSON 数组（秒），下标 + 1 = 技能等级，
+ * 与 `statuses.levels` / `damage_coefficients` / `skills.mp_costs` **同一套下标口径**。
  *
- * ===========================================================================
- * 两条兜底（都是「默认 = 旧行为」）
- * ===========================================================================
- * - 数组**空** → 所有等级都用 `cooldown` 单值（存量行零迁移，行为逐值一致）；
- * - 数组非空 → **以数组为准**，等级超出长度时取**最后一档**（与 `statusLevelRatioOf` 同口径：
- *   客户端可能在运营刚加长数组时还拿着旧等级发一次出手，取最后一档最坏是多等一会儿，
- *   取 `cooldown` 会让「刚调短的冷却」突然变回长的不一致）。
+ * #1674 第一版保留了 `skills.cooldown` 单值作兜底；#1684 起**单值下线**（用户口径：
+ * 所有技能的冷却与蓝耗都必须按等级配），启动迁移把旧单值写进第 1 档之后再删列。
+ * 所以现在「数组空」只可能是手工改库或还没配的新行 —— 语义是 0（不限制），
+ * 不再是「回落到某个单值」。
+ *
+ * 等级超出档数时取**最后一档**（与 `statusLevelRatioOf` 同口径：客户端可能在运营
+ * 刚加长数组时还拿着旧等级发一次出手，取最后一档最坏是多等一会儿，取 0 就是**无限放**）。
  *
  * 为什么自包含：`tools/test-*.ts` 用 `node --experimental-strip-types` 直跑，
  * **不容忍无扩展名的相对 import** —— 这个文件不 import 任何东西。
@@ -33,14 +32,13 @@ export const SKILL_COOLDOWN_MAX_LEVELS = 50;
 export const SKILL_COOLDOWN_LIMIT = 3600;
 
 /**
- * 取档只需要这两列（`skills.cooldown` 秒 + `skills.cooldowns` JSON 串 / 数组）
+ * 取档只需要这一列（`skills.cooldowns` JSON 串 / 数组）
  *
  * 刻意写成结构类型而不是 `Record<string, unknown>`：`SkillRow` 是 interface，没有索引签名，
  * 传进 `Record<string, unknown>` 形参会直接编译不过（而 `skillOf()` 手里的行是 `Record`——
- * 两种都要能吃）。两列都 `unknown`，脏值由 `clampCooldownSeconds` 逐格判。
+ * 两种都要能吃）。值是 `unknown`，脏值由 `clampCooldownSeconds` 逐格判。
  */
 export interface SkillCooldownSource {
-  cooldown?: unknown;
   cooldowns?: unknown;
 }
 
@@ -94,7 +92,7 @@ export function cooldownLevelCountOf(skill: SkillCooldownSource | null | undefin
 }
 
 /**
- * 把 DTO 的等级冷却数组压成落库 JSON（只留合法档；全非法写 `[]` = 回到 `cooldown` 单值）
+ * 把 DTO 的等级冷却数组压成落库 JSON（只留合法档；全非法写 `[]` = 该技能没有冷却）
  *
  * 与 `parseCooldownsJson` 同一套夹取：写进去的和读出来的规则不一致的话，
  * 「管理端存了 3 档、闸门只看到 2 档」这种漂移永远查不出来。
@@ -114,6 +112,7 @@ export function serializeCooldowns(values: unknown): string {
 /**
  * 这个技能在**某一级**的配置冷却（秒，0 = 没有冷却）
  *
+ * 表空 = 0（#1684 起单值已下线；存量由启动迁移搬进第 1 档）。
  * @param skill 技能行（`skillOf()` 的原样行；`cooldowns` 是 TEXT 也能吃）
  * @param level 技能等级（缺省 / 0 / 负数按 1 处理；超出档数取最后一档）
  */
@@ -122,10 +121,7 @@ export function cooldownSecondsOf(
   level: number,
 ): number {
   const tiers = parseCooldownsJson(skill?.cooldowns);
-  if (tiers.length === 0) {
-    const fallback = clampCooldownSeconds(skill?.cooldown);
-    return fallback ?? 0;
-  }
+  if (tiers.length === 0) return 0;
   const index = Math.min(Math.max(1, Math.trunc(level) || 1), tiers.length) - 1;
   return tiers[index];
 }

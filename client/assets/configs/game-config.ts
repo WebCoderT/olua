@@ -1565,10 +1565,10 @@ export interface SkillSeedLike {
   targetType: string;
   /** 客户端动画动作键（如 attack_near） */
   action: string;
-  cooldown: number;
-  /** 按等级的冷却（#1674 第二步；旧快照缺这一项时按空数组兜底 = 全等级用 cooldown） */
+  /** 按等级的冷却（秒；#1674。旧快照缺这一项时按空数组兜底 = 0，不限制） */
   cooldowns?: number[];
-  mpCost: number;
+  /** 按等级的蓝耗（点法力；#1684。旧快照缺这一项时按空数组兜底 = 0，不消耗） */
+  mpCosts?: number[];
   distance: number;
   /** 学习 / 开启等级（客户端字段名是 level） */
   levelReq: number;
@@ -1687,12 +1687,14 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     owner: row.owner === "monster" ? "monster" : "role",
     label: String(row.label ?? ""),
     icon: String(row.icon ?? ""),
-    cooldown: Number(row.cooldown) || 0,
-    // 按等级冷却（#1674 第二步）：只留合法的非负数，与服务端 parseCooldownsJson 同一套夹取
+    // 按等级冷却与蓝耗（#1674 / #1684）：只留合法的非负数，与服务端
+    // parseCooldownsJson / parseMpCostsJson 同一套夹取（单值已下线）
     cooldowns: Array.isArray(row.cooldowns)
       ? row.cooldowns.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value >= 0)
       : [],
-    mpCost: Number(row.mpCost) || 0,
+    mpCosts: Array.isArray(row.mpCosts)
+      ? row.mpCosts.map((value) => Number(value)).filter((value) => Number.isFinite(value) && value >= 0)
+      : [],
     targetType: row.targetType as SkillTargetType,
     oeccupation: (row.occupation || OECCUPATION.ALL) as OECCUPATION,
     level: Number(row.levelReq) || 1,

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { CastRangeParams } from "../../common/constants/runtime-params";
 import { cooldownSecondsOf, skillLevelOf } from "../../common/constants/skill-cooldown";
+import { mpCostOf } from "../../common/constants/skill-mp-cost";
 import { skillOf } from "../../common/runtime-config-cache";
 import { RuntimeParamsRepository } from "../../database/repositories/runtime-params.repository";
 import { RolesService } from "../roles/roles.service";
@@ -28,7 +29,7 @@ import { RolesService } from "../roles/roles.service";
  * ===========================================================================
  * 两个数值口径（都与客户端同源，不另立一份）
  * ===========================================================================
- * - **冷却**：`skills.cooldown`（秒）÷ `data.speedRate[skills.action]`。
+ * - **冷却**：`skills.cooldowns` 按技能等级取档（秒）÷ `data.speedRate[skills.action]`。
  *   客户端 `SkillManager.getEffectiveCooldown` 就是这个式子（speedRate = 每秒循环数），
  *   基础剑术 `1.0s ÷ 4 = 250ms`。**不能直接用 cooldown**：那会把 4 刀/秒的攻速按 1 刀/秒判，
  *   正常玩家每次出手都被拒。
@@ -275,7 +276,8 @@ export class CastGuardService {
     }
 
     // —— 五、耗蓝：先只读判「够不够」，真正扣在最后统一提交 ——
-    const mpCost = Math.max(0, Math.floor(Number(input.skill.mpCost) || 0));
+    // 按技能等级取档（#1684）：配置是一张表（`skills.mp_costs`），不是单值
+    const mpCost = mpCostOf(input.skill, skillLevelOf(input.roleData, input.skillId));
     if (mpCost > 0) {
       const vitals = this.roles.vitalsOf(input.accountId);
       if (!vitals) {
@@ -441,8 +443,8 @@ export class CastGuardService {
   /**
    * 这个技能在**某一级**的实际冷却（毫秒）= `冷却秒数 × 1000 ÷ speedRate[action]`
    *
-   * 秒数按等级取（#1674 第二步）：`skills.cooldowns` 非空就以数组为准（越档取最后一档），
-   * 空才回落到 `skills.cooldown` 单值 —— 取档规则在 `common/constants/skill-cooldown`
+   * 秒数按等级取（#1674）：`skills.cooldowns` 是一张表（越档取最后一档，空 = 0），
+   * 单值已随 #1684 下线 —— 取档规则在 `common/constants/skill-cooldown`
    * （与 `statuses.levels` 同一套下标口径，别在这里再写一遍）。
    *
    * speedRate 是「每秒循环数」（客户端 `EffectManager.actionDuration` 用 `1 / rate` 算

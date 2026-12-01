@@ -80,8 +80,10 @@ export interface SkillLevelSources {
   coefficients?: unknown;
   /** 它挂的那个状态的等级档数（`statuses.levels` 的长度；不是状态技能就是 0） */
   statusLevels?: number;
-  /** 它按等级冷却的档数（`skills.cooldowns` 的长度；空数组 = 0，全等级用 `cooldown` 单值） */
+  /** 它按等级冷却的档数（`skills.cooldowns` 的长度；空数组 = 0） */
   cooldownLevels?: number;
+  /** 它按等级蓝耗的档数（`skills.mp_costs` 的长度；空数组 = 0） */
+  mpCostLevels?: number;
 }
 
 /**
@@ -93,8 +95,8 @@ export interface SkillLevelSources {
  *   `readDamageCoefficient` 取不到倍率，出手会被判 `no_coefficient`：那不是「升了没用」，
  *   是「花技能点把技能升坏」。所以这个形态下 `statusLevels` / `cooldownLevels` 再长也不放行
  *   （它们只决定「同一级的加成 / 冷却」，不决定「能练到第几级」）。
- * - **没有系数**（状态 / 纯增益技能）：上限取 `statusLevels` 与 `cooldownLevels` 的较大者 ——
- *   两者的档位都是「第 N 级那一行」，配了第 N 档就该练得到。都空则返回 **0**，
+ * - **没有系数**（状态 / 纯增益技能）：上限取 `statusLevels` / `cooldownLevels` / `mpCostLevels`
+ *   三者的较大者 —— 它们的档位都是「第 N 级那一行」，配了第 N 档就该练得到。都空则返回 **0**，
  *   表示「这个技能没有可升的档位」，调用方据此返 20034「目标不合法」而不是 20036「已到顶」：
  *   1008 十步一杀这类两处都空的技能，允许升就是白吃玩家的技能点。
  *
@@ -106,5 +108,6 @@ export function skillMaxLevelOf(sources: SkillLevelSources): number {
   if (coefficients > 0) return coefficients;
   const statusLevels = Math.max(0, Math.floor(Number(sources.statusLevels) || 0));
   const cooldownLevels = Math.max(0, Math.floor(Number(sources.cooldownLevels) || 0));
-  return Math.max(statusLevels, cooldownLevels);
+  const mpCostLevels = Math.max(0, Math.floor(Number(sources.mpCostLevels) || 0));
+  return Math.max(statusLevels, cooldownLevels, mpCostLevels);
 }
