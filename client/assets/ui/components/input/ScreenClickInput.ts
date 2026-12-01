@@ -1,5 +1,4 @@
 import { EventMouse, Input, Node, Vec2, input } from "cc";
-import { basicAttackSkillId } from "../../../configs/skill";
 import { dropRuntime } from "../../../configs/drop";
 import AutoBattle from "../../core/AutoBattle";
 import DropManager from "../../core/DropManager";
@@ -79,8 +78,9 @@ export default class ScreenClickInput {
     // 选中/取消选中：左右键都更新（点空地取消选中）
     this.roleDisplay.setTarget(clickedNode);
     // 左键点怪直接开打：走技能统一入口（冷却/魔法值/距离校验 + 特效 + 伤害结算都在里面），
-    // 目标超出距离时由 canAuto 的普攻技能委托 AutoBattle 走过去继续打，冷却期内的连点静默失败
-    if (isAttack && clickedNode) SkillManager.release(basicAttackSkillId);
+    // 目标超出距离时由 canAuto 的普攻技能委托 AutoBattle 走过去继续打，冷却期内的连点静默失败。
+    // #1743 起「普通攻击」= 该职业的基础攻击技能（配置标记 is_basic_attack），不再写死 1000
+    if (isAttack && clickedNode) SkillManager.releaseBasicAttack();
   }
 
   /**

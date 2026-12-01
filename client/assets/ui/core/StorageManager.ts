@@ -226,6 +226,9 @@ export default class StorageManager {
 
   /** 更换快捷键技能 */
   static changeShortcutKey(index: number, skillId: SkillId) {
+    // 基础攻击技能不能放快捷键（#1743）：它是左键普通攻击，不是可配置的主动技能。
+    // 界面入口（技能列表的图标点击）已经拦了，这里再拦一道 —— 快捷键还能从别处写
+    if (skills.get(skillId)?.isBasicAttack) return;
     const role = RoleCache.findOnlineRole();
     role.shortcutKeys[index].skillId = skillId;
     RoleCache.updateOnlineRole(role);

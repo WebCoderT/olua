@@ -1,5 +1,5 @@
 import { isValid } from "cc";
-import { mpCostOf, skills } from "../../configs/skill";
+import { basicAttackSkillOf, mpCostOf, skills } from "../../configs/skill";
 import { SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { canAttackTarget } from "../utils/battle/BattleMath";
@@ -45,6 +45,22 @@ export default class SkillManager {
    */
   static release(skillId: SkillId): boolean {
     return this.tryCast(skillId, false);
+  }
+
+  /**
+   * 释放当前角色的**普通攻击**（#1743）
+   *
+   * 左键点怪走这里，而不是在输入层写死一个技能 id：普通攻击是「该职业的基础攻击技能」，
+   * 由配置决定（`skills.is_basic_attack`），三个职业可以是三条不同的技能。
+   * 没配时 `basicAttackSkillOf` 回落 `1000`（= 改动前的行为）。
+   *
+   * 职业从**施法上下文**里取（与 tryCast 同一个来源），不另读一份角色数据 ——
+   * 两处各读一次的话，换角色 / 重连的空窗里可能拿到不是同一个角色。
+   */
+  static releaseBasicAttack(): boolean {
+    const role = this.contextProvider?.()?.role;
+    if (!role) return false;
+    return this.tryCast(basicAttackSkillOf(role.occupation), false);
   }
 
   /** 释放技能（自动战斗出手专用：AutoBattle 已保证目标与距离，静默失败且不再触发自动接近） */

@@ -1656,6 +1656,15 @@ export class RolesService {
       throw new BizException(BizCode.SKILL_UPGRADE_TARGET_INVALID, `认不出的技能：${dto.skillId}`);
     }
     const label = typeof skill.label === "string" && skill.label ? skill.label : dto.skillId;
+    // 基础攻击技能（#1743）：永远是 1 级，不参与升级
+    // 为什么不用「已到顶(20036)」：那句话暗示「再加档就能升」，而它的档数被服务端锁在 1，
+    // 运营加了档也会被归一掉 —— 玩家会一直点、一直被告知快到顶了
+    if (skill.isBasicAttack === true) {
+      throw new BizException(
+        BizCode.SKILL_UPGRADE_TARGET_INVALID,
+        `「${label}」是基础攻击技能，永远是 1 级，不能升级`,
+      );
+    }
     // 状态技能的档位在状态行上（#1674）：它们没有伤害系数，只认系数的话永远升不了级
     const statusLevels = typeof skill.statusId === "string" && skill.statusId ? (statusOf(skill.statusId)?.levelRatios.length ?? 0) : 0;
     // 按等级冷却 / 蓝耗的档数也算来源（#1674 / #1684）：一个纯增益技能可能只配了这两条曲线

@@ -78,9 +78,31 @@ check(
   /const isStatusSkill = form\.category === "2";/.test(skillsPage),
   "判据是分类 = 状态（\"2\"），与行为 status 由校验绑成一一对应",
 );
+// 系数载荷（#1691 / #1743）：提交前统一算一次，三条分支各管一类技能。
+// 不锁写法（内联三元 / 抽变量都行），只锁「哪类技能提交什么」。
+const payloadStart = skillsPage.indexOf("const coefficientPayload");
+const payloadEnd = skillsPage.indexOf("const submit = async", payloadStart);
 check(
-  /damageCoefficients: isStatusSkill\s*\?\s*\[\]/.test(skillsPage),
+  payloadStart > 0 && payloadEnd > payloadStart,
+  "系数载荷在提交前统一算一次（散在各字段里就会出现「改了一处漏了另一处」）",
+);
+const payloadBlock = skillsPage.slice(payloadStart, payloadEnd);
+check(
+  /isStatusSkill\s*\n\s*\?\s*\[\]/.test(payloadBlock),
   "保存时状态技能整份清空系数（只隐藏 UI 不够：残留系数会把等级上限压在那几档）",
+);
+const lockedStart = payloadBlock.indexOf(": locked");
+const lockedEnd = payloadBlock.indexOf(": form.coefficients.map", lockedStart);
+check(lockedStart > 0 && lockedEnd > lockedStart, "基础攻击（locked）分支夹在状态分支与透传分支之间");
+const lockedBlock = payloadBlock.slice(lockedStart, lockedEnd);
+check(
+  (lockedBlock.match(/baseType:/g) ?? []).length === 1,
+  "基础攻击只提交 1 档系数（多档会被服务端 400：档数被锁在 1）",
+  lockedBlock,
+);
+check(
+  /baseTypeRate: form\.coefficients\[0\]\?\.baseTypeRate \?\? 1/.test(lockedBlock),
+  "基础攻击保留第一档的倍率（一条都没有就补 ×1，空表提交必然被拒）",
 );
 check(
   /if \(!isStatusSkill\) \{\s*\n\s*form\.coefficients\.forEach/.test(skillsPage),
@@ -232,6 +254,10 @@ const submitStart = skillsPage.indexOf("const submit = async");
 const submitEnd = skillsPage.indexOf("setSubmitting(false);", submitStart);
 check(submitStart > 0 && submitEnd > submitStart, "提交段可以切片");
 const submitBody = skillsPage.slice(submitStart, submitEnd);
+check(
+  /damageCoefficients: coefficientPayload,/.test(submitBody),
+  "提交的系数就是那份载荷（不是 form.coefficients 原样上去）",
+);
 for (const field of SPECIAL_FIELDS) {
   check(
     new RegExp(`\\b${field}: specialValue\\(form\\.special\\.`).test(submitBody),
@@ -249,6 +275,55 @@ check(
 check(
   /\{on \? <div className="mt-3 grid[^>]*>\{children\}<\/div> : null\}/.test(skillsPage),
   "SpecialEffectGroup 未勾选时不渲染组内输入（看不见却还提交 = 又踩回老路）",
+);
+
+//#endregion
+
+//#region 六、基础攻击技能：勾上即锁死（#1743）
+
+/**
+ * 勾选「基础攻击技能」后，表单里那些**本该固定**的值由 `lockBasicAttack` 一次压平。
+ *
+ * 为什么必须有这一步：禁用控件只管住眼前这个界面，表单里残留的旧值（比如一条 11 档倍率的
+ * 单体技能被勾成基础攻击）照样会被提交上去 —— 服务端要么 400 打回，要么悄悄压掉。
+ * 前端压一次 = 用户看到的就是要保存的；服务端那一层仍是权威（`normalizeBasicAttack`）。
+ */
+const lockStart = skillsPage.indexOf("function lockBasicAttack");
+const lockEnd = skillsPage.indexOf("\n}\n", lockStart);
+check(lockStart > 0 && lockEnd > lockStart, "基础攻击的固定值收在一个函数里（别散在 JSX 的 disabled 上）");
+const lockBlock = skillsPage.slice(lockStart, lockEnd);
+
+for (const [token, label] of [
+  ['category: "0"', "分类永远主动"],
+  ['targetType: "1"', "目标永远单体"],
+  ['behavior: "attack"', "释放行为永远单体攻击"],
+  ['levelReq: "1"', "需求等级永远是 1"],
+  ['castLockMs: "0"', "动作锁永远跟随动画（0）"],
+  ['requireTarget: true', "永远要求有合法目标"],
+  ['statusId: ""', "永远不挂载状态"],
+  ['effectId: "0"', "永远不配技能特效"],
+] as const) {
+  check(lockBlock.includes(token), `基础攻击：${label}（缺了就是「管理端看不出、库里却不同」）`);
+}
+check(
+  /tiers: \[\{ cooldown: "1", mpCost: "0" \}\]/.test(lockBlock),
+  "冷却固定 1 秒、蓝耗 0 点，且只有 1 档（多一档 = 能升级）",
+);
+check(
+  /special: \{ push: false, pull: false, crit: false, defIgnore: false, secondHit: false \}/.test(lockBlock),
+  "七项特殊效果全关（击退 / 拉人 / 暴击 / 破防 / 连击）",
+);
+check(
+  /coefficients: first \? \[\{ \.\.\.first \}\]/.test(lockBlock),
+  "伤害系数只留第一档（档数被锁在 1，加档必被服务端 400）",
+);
+check(
+  /isBasicAttack \? lockBasicAttack\(next\) : next/.test(skillsPage),
+  "打开编辑弹窗时就压平（不是等用户点到某个控件才生效）",
+);
+check(
+  /isBasicAttack: form\.isBasicAttack,/.test(submitBody),
+  "提交时带上标记（否则勾了保存下去还是 0）",
 );
 
 //#endregion
