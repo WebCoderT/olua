@@ -2718,9 +2718,8 @@ export class GameConfigService {
     // 冷却 1 秒、蓝耗 0 点，且只有 1 档（不存在「第 2 级便宜一点」）
     row.cooldowns = serializeCooldowns([1]);
     row.mp_costs = serializeMpCosts([0]);
-    // 不挂状态、也不配动作伴随特效（#1742：只有一列，0 = 只播动作）
+    // 不挂状态；动作伴随特效**可以配**（#1755：0 仍然合法 = 只播动作，只是不再强制清 0）
     row.status_id = "";
-    row.effect_id = 0;
     // 特殊效果全 0：击退 / 撞飞 / 暴击 / 破防 / 两段连击 / 拉人
     row.push_distance = 0;
     row.push_chance = 0;

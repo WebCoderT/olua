@@ -309,10 +309,31 @@ for (const [token, label] of [
   ['requireTarget: true', "永远要求有合法目标"],
   ['canAuto: true', "永远可被自动战斗释放（#1748：普攻就是自动出手的那一发）"],
   ['statusId: ""', "永远不挂载状态"],
-  ['effectId: "0"', "永远不配技能特效"],
 ] as const) {
   check(lockBlock.includes(token), `基础攻击：${label}（缺了就是「管理端看不出、库里却不同」）`);
 }
+// 动作伴随特效放开（#1755）：普攻也能带特效 —— 压平块里不许再把它清 0，
+// 两处字段都不许按基础攻击 / locked 禁用，新建提交也不许再按标记强制 0
+check(!lockBlock.includes('effectId: "0"'), "压平块里不再把动作伴随特效清 0（#1755 已放开）");
+// 按标签切（不能用 `[^>]*`：`onChange={(value) => …}` 里的 `>` 会让正则提前收尾，
+// 那样「把 disabled 加回去」也照样判绿 —— 守点自己假绿比漏守点更糟）
+const effectFieldTags: string[] = [];
+for (let from = 0; ; ) {
+  const start = skillsPage.indexOf("<SkillEffectField", from);
+  if (start < 0) break;
+  const end = skillsPage.indexOf("/>", start);
+  effectFieldTags.push(skillsPage.slice(start, end + 2));
+  from = end + 2;
+}
+check(effectFieldTags.length >= 2, "编辑 / 新建两处技能特效字段都找得到", String(effectFieldTags.length));
+check(
+  effectFieldTags.every((tag) => !tag.includes("disabled")),
+  "动作伴随特效字段不再接受 disabled（#1755：基础攻击也能配）",
+);
+check(
+  !/effectId: form\.isBasicAttack \? 0 :/.test(createSubmitBody),
+  "新建提交不再按基础攻击把 effectId 强制写 0",
+);
 check(
   /tiers: \[\{ cooldown: "1", mpCost: "0" \}\]/.test(lockBlock),
   "冷却固定 1 秒、蓝耗 0 点，且只有 1 档（多一档 = 能升级）",

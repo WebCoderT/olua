@@ -217,8 +217,6 @@ function lockBasicAttack(form: SkillForm): SkillForm {
     // 自动释放恒开（#1748）：普攻就是自动战斗的默认出手技能，关掉等于「能点不能挂机」
     canAuto: true,
     statusId: "",
-    // 动作伴随特效（#1742）：基础攻击不配，0 = 只播动作
-    effectId: "0",
     // 冷却 1 秒 / 蓝耗 0 点，且只有 1 级
     tiers: [{ cooldown: "1", mpCost: "0" }],
     special: { push: false, pull: false, crit: false, defIgnore: false, secondHit: false },
@@ -257,12 +255,9 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
 function SkillEffectField({
   value,
   onChange,
-  disabled = false,
 }: {
   value: string;
   onChange: (value: string) => void;
-  /** 基础攻击技能（#1743）：不配技能特效，整块只读 */
-  disabled?: boolean;
 }) {
   const [list, setList] = useState<SkillEffect[]>([]);
   useEffect(() => {
@@ -284,17 +279,12 @@ function SkillEffectField({
   return (
     <div>
       <span className="mb-2 block text-xs font-medium text-ink-4">技能特效</span>
-      {disabled ? (
-        <p className="mb-2 rounded-lg border border-dashed border-line px-3 py-2 text-xs text-ink-5">
-          基础攻击技能不配技能特效：保存时一律清空。普通攻击的表现靠施法动作本身。
-        </p>
-      ) : null}
       <div className="rounded-xl border border-line bg-surface-0/40 p-4">
         <Field
           label="动作伴随特效"
           hint="释放动作时在自身表演；资源与挂点在「技能特效」页维护。不选 = 只播动作"
         >
-          <Select value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+          <Select value={value} onChange={(event) => onChange(event.target.value)}>
             <option value="0">（不选择，只播动作）</option>
             {list.map((item) => (
               <option key={item.id} value={String(item.id)}>
@@ -620,7 +610,7 @@ function SkillEditDialog({
             行为 <b className="font-medium text-ink-4">单体攻击</b>、等级需求 <b className="font-medium text-ink-4">1</b>、
             冷却 <b className="font-medium text-ink-4">1 秒</b>、
             蓝耗 <b className="font-medium text-ink-4">0 点</b>、倍率 <b className="font-medium text-ink-4">只有 1 级</b>、
-            <b className="font-medium text-ink-4">不挂状态</b>、<b className="font-medium text-ink-4">不配特效</b>、
+            <b className="font-medium text-ink-4">不挂状态</b>、
             <b className="font-medium text-ink-4">没有任何特殊效果</b>。该技能永远 1 级
             （玩家侧没有升级按钮、也不能放快捷键）。
           </span>
@@ -711,7 +701,7 @@ function SkillEditDialog({
           </Select>
         </Field>
       </div>
-      <SkillEffectField value={form.effectId} onChange={(value) => set("effectId", value)} disabled={locked} />
+      <SkillEffectField value={form.effectId} onChange={(value) => set("effectId", value)} />
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">
           释放限制（动作锁一律跟随动画，出手期间锁移动与再次出手）
@@ -1092,7 +1082,6 @@ function SkillCreateDialog({
       behavior: "attack",
       cooldown: "1",
       statusId: "",
-      effectId: "0",
     });
   };
 
@@ -1170,8 +1159,8 @@ function SkillCreateDialog({
       // 自动释放（#1748）：基础攻击固定开 —— 它是自动战斗的默认出手技能。
       // 普通技能新建时不给这个字段（沿用服务端默认 0），要开进「编辑」勾
       canAuto: form.isBasicAttack ? true : undefined,
-      // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击一律不配（#1743）
-      effectId: form.isBasicAttack ? 0 : Number(form.effectId),
+      // 动作伴随特效（#1742）：0 = 不选（只播动作）；基础攻击也能配（#1755）
+      effectId: Number(form.effectId),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
@@ -1212,7 +1201,7 @@ function SkillCreateDialog({
           <span className="mt-1 block leading-relaxed text-ink-5">
             每个职业的「普通攻击」（客户端左键点怪放的那一发）。
             勾上后固定为：分类主动、目标单体、行为单体攻击、等级需求 1、冷却 1 秒、
-            蓝耗 0 点、倍率只有 1 级、不挂状态、不配特效、没有任何特殊效果；该技能永远 1 级，
+            蓝耗 0 点、倍率只有 1 级、不挂状态、没有任何特殊效果；该技能永远 1 级，
             玩家侧没有升级按钮、也不能放快捷键。
           </span>
         </span>
@@ -1314,7 +1303,6 @@ function SkillCreateDialog({
         <SkillEffectField
           value={form.effectId}
           onChange={(value) => set("effectId", value)}
-          disabled={form.isBasicAttack}
         />
       </div>
       <ProblemList problems={problems} tone="warn" />
