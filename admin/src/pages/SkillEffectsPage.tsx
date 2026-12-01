@@ -334,7 +334,7 @@ export function SkillEffectsPage() {
             return (
               <EntityCard
                 key={item.id}
-                preview={<FrameAnimation atlas={item.resource} alt={item.name} size={72} />}
+                preview={<FrameAnimation atlas={item.resource} alt={item.name} size={72} action={item.action ?? ""} />}
                 title={item.name}
                 subtitle={`#${item.id} · ${item.resource}`}
                 badge={<Badge tone={CATEGORY_TONE[category] ?? "muted"}>{SKILL_EFFECT_CATEGORY_LABELS[category] ?? item.category}</Badge>}
