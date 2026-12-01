@@ -35,6 +35,32 @@ function metaOf(rel) {
   return JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8"));
 }
 
+/**
+ * 目标 prefab 的 fileId 表（嵌套实例的 propertyOverride 靠它定位内部节点/组件）
+ *
+ * 返回 `{ uuid, nodes: { 节点名: fileId }, comps: { "节点名|组件类型": fileId } }`。
+ * 覆盖值是「按目标 prefab 内部的 fileId 找 target」，所以改版式（加节点/改结构）会让
+ * 存量 override 的 localID 失效 —— 这类孤儿 override 编辑器会静默忽略，只在预览里看出来。
+ */
+function prefabFileIds(rel) {
+  const objs = JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8"));
+  const nodes = {};
+  const comps = {};
+  objs.forEach((o) => {
+    if (!o || o.__type__ !== "cc.Node") return;
+    const info = o._prefab && objs[o._prefab.__id__];
+    if (info && info.fileId) nodes[o._name] = info.fileId;
+  });
+  objs.forEach((o) => {
+    if (!o || !o.node) return;
+    const host = objs[o.node.__id__];
+    const info = o.__prefab && objs[o.__prefab.__id__];
+    if (!host || !info || !info.fileId) return;
+    comps[`${host._name}|${o.__type__}`] = info.fileId;
+  });
+  return { uuid: metaOf(`${rel}.meta`).uuid, nodes, comps };
+}
+
 /** 脚本组件的序列化类型名 = 它 .meta 里 uuid 的压缩形式（传相对 assets 的 .ts.meta 路径） */
 function scriptType(rel) {
   return compressUuid(metaOf(rel).uuid);
@@ -108,6 +134,8 @@ class PrefabBuilder {
     this.objs = [null];
     this.nodeSlots = [];
     this.compSlots = [];
+    // 嵌套 prefab 实例的占位节点（finish 时写进根 PrefabInfo 的 nestedPrefabInstanceRoots）
+    this.nestedRoots = [];
   }
 
   add(obj) {
@@ -482,6 +510,68 @@ class PrefabBuilder {
   }
 
   /**
+   * 在 `parentId` 下挂一个**嵌套 prefab 实例**（`cc.PrefabInstance`）
+   *
+   * 与 `@property({type: Prefab})` 的字段引用是两件事：字段引用只是「一个能点开的资源槽」，
+   * 编辑器里**不会**把目标画出来；嵌套实例是「真的把目标 prefab 放进来 + 只存差异」，
+   * 编辑器里渲染的就是目标本体，改标题/尺寸只落一条 `propertyOverride`（Web 组件库手感）。
+   *
+   * 序列化形状照抄 Cocos 3.8.7 编辑器自己写出来的那份（#1659 的 `SkillListDialog.prefab` 样本）：
+   * - 占位节点只留 `_parent` / `_prefab` / `__editorExtras__`，**没有** `_name` / `_children` /
+   *   `_components` / `_lpos` —— 名字与摆位都来自目标 prefab（要改就写 override）
+   * - `cc.PrefabInfo.fileId` = **目标 prefab 根节点的 fileId**（不是随机值），
+   *   override 的 `localID` 也用它那一套 fileId
+   * - `cc.PrefabInstance.prefabRootNode` 指向**本 prefab 的根节点**
+   * - 根 PrefabInfo 的 `nestedPrefabInstanceRoots` 要列出每个占位节点（否则编辑器不认这是实例）
+   *
+   * @param parentId 挂到哪个节点下
+   * @param opt.rel 目标 prefab（相对 `client/assets`，含 `.prefab`）
+   * @param opt.overrides `[{ node | comp, path, value }]`：`node` 按节点名找、`comp` 按
+   *        `"节点名|组件类型"` 找，`path` 是属性路径（如 `["_lpos"]` / `["_string"]`）
+   * @returns 占位节点 id
+   */
+  instance(parentId, opt) {
+    const target = prefabFileIds(opt.rel);
+    const rootIdx = this.objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    if (rootIdx < 1) throw new Error(`${this.name}: 挂嵌套实例前必须先建根节点`);
+    const rootName = path.basename(opt.rel, ".prefab");
+    const stub = this.add({ __type__: "cc.Node", _objFlags: 0, _parent: { __id__: parentId }, __editorExtras__: {} });
+    const inst = this.add({
+      __type__: "cc.PrefabInstance",
+      fileId: fileId(),
+      prefabRootNode: { __id__: rootIdx },
+      mountedChildren: [],
+      mountedComponents: [],
+      propertyOverrides: [],
+      removedComponents: [],
+    });
+    const infoId = this.add({
+      __type__: "cc.PrefabInfo",
+      root: { __id__: stub },
+      asset: { __uuid__: target.uuid, __expectedType__: "cc.Prefab" },
+      fileId: target.nodes[rootName],
+      instance: { __id__: inst },
+      targetOverrides: null,
+    });
+    if (!this.objs[infoId].fileId) throw new Error(`${this.name}: ${opt.rel} 里找不到根节点 fileId（文件名与根节点名不一致？）`);
+    this.objs[stub]._prefab = { __id__: infoId };
+    for (const ov of opt.overrides ?? []) {
+      const localID = ov.localID ?? (ov.comp ? target.comps[ov.comp] : target.nodes[ov.node]);
+      if (!localID) {
+        throw new Error(`${this.name}: ${opt.rel} 里找不到 override 目标 ${ov.comp ?? ov.node}（节点名/组件类型写错了？）`);
+      }
+      const ti = this.add({ __type__: "cc.TargetInfo", localID: [localID] });
+      const oi = this.add({ __type__: "CCPropertyOverrideInfo", targetInfo: { __id__: ti }, propertyPath: ov.path, value: ov.value });
+      this.objs[inst].propertyOverrides.push({ __id__: oi });
+    }
+    const parent = this.objs[parentId];
+    if (!Array.isArray(parent._children)) parent._children = [];
+    parent._children.push({ __id__: stub });
+    this.nestedRoots.push(stub);
+    return stub;
+  }
+
+  /**
    * 取节点上某个组件的 id（回填 `@property({type: Label})` 这类**组件**引用）
    *
    * `label()` / `glassPanel()` 返回的是**节点** id，而 Body 组件上的 `@property({type: Label})`
@@ -505,6 +595,11 @@ class PrefabBuilder {
     for (const nid of this.nodeSlots) {
       const pid = this.add({ __type__: "cc.PrefabInfo", root: { __id__: rootIdx }, asset: { __id__: 0 }, fileId: fileId(), instance: null, targetOverrides: null });
       this.objs[nid]._prefab = { __id__: pid };
+    }
+    // 嵌套实例的占位节点必须登记在根 PrefabInfo 上，否则编辑器按普通空节点处理（#1659）
+    if (this.nestedRoots.length) {
+      const rootInfo = this.objs[this.objs[rootIdx]._prefab.__id__];
+      rootInfo.nestedPrefabInstanceRoots = this.nestedRoots.map((id) => ({ __id__: id }));
     }
     for (const cid of this.compSlots) {
       const pid = this.add({ __type__: "cc.CompPrefabInfo", fileId: fileId() });
@@ -537,7 +632,9 @@ class PrefabBuilder {
     const nInfo = objs.filter((o) => o && o.__type__ === "cc.PrefabInfo").length;
     const cInfo = objs.filter((o) => o && o.__type__ === "cc.CompPrefabInfo").length;
     const nodes = objs.filter((o) => o && o.__type__ === "cc.Node").length;
-    const comps = objs.filter((o) => o && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__)).length;
+    // 「组件」= 挂在节点上的对象（有 `node` 字段）。不能按 __type__ 排除：嵌套 prefab 的
+    // `cc.PrefabInstance` / `CCPropertyOverrideInfo` / `cc.TargetInfo` 不挂节点，按类型排除会漏。
+    const comps = objs.filter((o) => o && o.node).length;
     if (nInfo !== nodes) errs.push(`${this.name}: PrefabInfo ${nInfo} != nodes ${nodes}`);
     if (cInfo !== comps) errs.push(`${this.name}: CompPrefabInfo ${cInfo} != comps ${comps}`);
     objs.forEach((o, i) => {
@@ -571,8 +668,13 @@ class PrefabBuilder {
  *
  * 壳内本体这类 prefab 只承载内容层，外壳（底板/标题/眉题/关闭键/标题金线）由
  * `DialogFrame.prefab` 提供。可这样单独打开 prefab 时就是一块浮空的内容，看不出「这窗长什么样」
- * —— 所以这里按面板尺寸 mock 一层真外壳（真 `VectorPlate` / 真 `FillRect` 金线 / 真 Label），
- * 运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
+ * —— 所以这里补一层壳示意，运行时由 Body 组件 `onLoad` 整块隐藏，不会出现两层壳。
+ *
+ * 两种模式（#1659 起分批迁移）：
+ * - `shellInstance: true` —— **嵌套实例**：壳就是 `DialogFrame.prefab` 本体，只覆盖尺寸/标题/眉题。
+ *   改 DialogFrame 的版式，所有开了这个开关的弹窗预览一起变（新弹窗都该用它）。
+ * - 缺省（存量）—— 照着 DialogFrame 的几何画一份（真 `VectorPlate` / `FillRect` 金线 / Label）。
+ *   改了目标不会跟着变，是「预览与真实漂开」的来源，随迁移逐批消失。
  *
  * 几何与 `DialogFrame.prefab` 同源（`configs/layout/dialogs/frame.ts`）：标题距顶 25、眉题距顶 26、
  * 关闭键内缩 27/25、金线距顶 44、眉题左内距 `padDialog`(20) + 块宽一半(120)。
@@ -588,20 +690,37 @@ function shellPreview(b, root, opt) {
   const H = opt.height;
   const pv = b.node("editor_preview", root, {});
   b.ui(pv, W, H);
-  b.vectorPlate("preview_plate", pv, { w: W, h: H });
-  b.label("preview_title", pv, { x: 0, y: H / 2 - 25, w: W - 60, h: 24, text: opt.title, fontSize: 12, color: TOKENS.text[1] });
-  b.label("preview_eyebrow", pv, {
-    x: -W / 2 + 20 + 120,
-    y: H / 2 - 26,
-    w: 240,
-    h: 14,
-    text: opt.eyebrow ?? "",
-    fontSize: 10,
-    color: TOKENS.gold[2],
-    hAlign: 0,
-  });
-  b.toneButton("preview_close", pv, { x: W / 2 - 27, y: H / 2 - 25, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
-  b.fillRect("preview_title_rule", pv, { x: 0, y: H / 2 - 44, w: 44, h: 1, fill: TOKENS.gold[3] });
+  if (opt.shellInstance) {
+    // 壳子 = `DialogFrame.prefab` 的**嵌套实例**（#1659）
+    //
+    // 旧路径照着 DialogFrame 画了第二份（VectorPlate + 标题 Label + 关闭键 + 金线）：
+    // DialogFrame 改版式时那份不会跟着变，编辑器里看到的和真机不是同一个壳。实例只覆盖
+    // 「尺寸 / 标题 / 眉题」三个差异，底板、关闭键、金线、摆位全部来自目标 prefab。
+    const overrides = [
+      { comp: "DialogFrame|cc.UITransform", path: ["_contentSize"], value: size(W, H) },
+      { comp: "Title|cc.Label", path: ["_string"], value: opt.title },
+    ];
+    if (opt.eyebrow) overrides.push({ comp: "Eyebrow|cc.Label", path: ["_string"], value: opt.eyebrow });
+    else overrides.push({ node: "Eyebrow", path: ["_active"], value: false });
+    b.instance(pv, { rel: "ui/prefabs/dialogs/DialogFrame.prefab", overrides });
+  } else {
+    // 存量路径（还没迁移的弹窗）：照着 DialogFrame 的几何画一份，改了目标不会跟着变。
+    // #1659 起新迁移的弹窗传 `shellInstance: true`，这条路径随迁移逐批消失。
+    b.vectorPlate("preview_plate", pv, { w: W, h: H });
+    b.label("preview_title", pv, { x: 0, y: H / 2 - 25, w: W - 60, h: 24, text: opt.title, fontSize: 12, color: TOKENS.text[1] });
+    b.label("preview_eyebrow", pv, {
+      x: -W / 2 + 20 + 120,
+      y: H / 2 - 26,
+      w: 240,
+      h: 14,
+      text: opt.eyebrow ?? "",
+      fontSize: 10,
+      color: TOKENS.gold[2],
+      hAlign: 0,
+    });
+    b.toneButton("preview_close", pv, { x: W / 2 - 27, y: H / 2 - 25, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
+    b.fillRect("preview_title_rule", pv, { x: 0, y: H / 2 - 44, w: 44, h: 1, fill: TOKENS.gold[3] });
+  }
   if (opt.foot) {
     const textWidth = opt.foot.textWidth;
     // 页脚几何（dialogFootLayout）：线距底 24、字中心距底 8、两端内缘距边 20（padDialog）
@@ -630,4 +749,4 @@ function shellPreview(b, root, opt) {
   return pv;
 }
 
-module.exports = { PrefabBuilder, compressUuid, metaOf, scriptType, color, vec2, vec3, size, TOKENS, shellPreview };
+module.exports = { PrefabBuilder, compressUuid, metaOf, prefabFileIds, scriptType, color, vec2, vec3, size, TOKENS, shellPreview };

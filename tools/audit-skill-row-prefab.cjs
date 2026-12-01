@@ -1,25 +1,27 @@
 #!/usr/bin/env node
 /**
- * 技能行 prefab 与弹窗内预览行的结构一致性守点（#1651）
+ * 弹窗预览区的「引用」守点（#1651 → #1659）
  *
- * 为什么需要它：`SkillRow.prefab` 与 `SkillListDialog.prefab` 里那三行 `preview_skill_row_N`
- * 是**两份节点树**（本仓库没有节点级嵌套 prefab 的先例，手写 `cc.PrefabInstance` 无法在
- * 无 GUI 环境验证）。两份树由 `client/tools/lib/skill-row-parts.cjs` 的同一个函数产出，
- * 但只要有人改了 `SkillRow.prefab` 却没重跑弹窗生成器（或反过来），预览就又会和真实漂开 ——
- * 那正是 #1651 要修的问题（改前预览行带底板、真实行没有）。
+ * 为什么需要它：`SkillListDialog.prefab` 的 `editor_preview` 里那三行技能行与整块外壳，
+ * 从 #1659 起都是**嵌套 prefab 实例**（`cc.PrefabInstance`）—— 预览就是目标 prefab 本体，
+ * 改 `SkillRow.prefab` / `DialogFrame.prefab` 预览跟着变。但实例是可以被「手工展开」
+ * 或退回手拼的（编辑器里一断链就退化成普通节点），那时预览又变成一份不再更新的复制，
+ * 而任何其它测试都不会红 —— 那正是 #1651 修过的问题（改前预览行带底板、真实行没有）。
  *
- * 本守点比对：
- * 1. `SkillRow.prefab` 根下的子节点树（名字 + 组件集合）== 弹窗里每个 `preview_skill_row_N`
- * 2. `SkillRow` 组件的五个 `@property` 引用都不为 null（半残 prefab 打开就是一行空白）
- * 3. 弹窗本体 prefab 的 `SkillListBody.rowPrefab` 非空、且 uuid == `SkillRow.prefab.meta`
- *    （#1655：这条引用是属性面板里能看见 / 能跳转的那一条；`Game.scene` 不许再有第二份）
- * 4. 预览用的几何快照（`lib/skill-row-parts.cjs` 的 `SKILL_ROW`）逐 key 等于
+ * 本守点查：
+ * 1. `SkillListDialog.prefab` 的 `editor_preview` 下：3 行是 `SkillRow.prefab` 的实例、
+ *    1 块外壳是 `DialogFrame.prefab` 的实例（占位节点必须没有 `_name`/`_children`/`_components`，
+ *    有就是被展开成了复制），且实例登记在根 PrefabInfo 的 `nestedPrefabInstanceRoots` 里
+ * 2. 外壳实例带 `_contentSize`（= 弹窗尺寸）与标题/眉题文案的 override；三行带 `_lpos` + 名字
+ * 3. `SkillRow` 组件的五个 `@property` 引用都不为 null（半残 prefab 打开就是一行空白）
+ * 4. 弹窗本体 prefab 的 `SkillListBody.rowPrefab` 非空、且 uuid == `SkillRow.prefab.meta`
+ *    （#1655：属性面板里能看见 / 能跳转的那一条；`Game.scene` 不许再有第二份）
+ * 5. 预览用的几何快照（`lib/skill-row-parts.cjs` 的 `SKILL_ROW`）逐 key 等于
  *    `configs/layout/dialogs/character.ts` 的 `skillListDialogLayout.row`
- *    —— cjs 读不了 TS 只能抄常量，抄一份就有漂的可能，而漂了只在编辑器里看出来
  *
  * 红了怎么修：
- *   结构不一致 → `node client/tools/gen-skill-row-prefab.cjs && node client/tools/gen-simple-list-dialog-prefabs.cjs`
- *   几何漂了   → 先把 `lib/skill-row-parts.cjs` 的 `SKILL_ROW` 改成 configs 的值，再跑上面两条
+ *   实例断了 → `node client/tools/gen-simple-list-dialog-prefabs.cjs`
+ *   几何漂了 → 先把 `lib/skill-row-parts.cjs` 的 `SKILL_ROW` 改成 configs 的值，再跑上面那条
  */
 const fs = require("fs");
 const path = require("path");
@@ -62,36 +64,6 @@ function scriptNames() {
   return map;
 }
 
-/** 节点树签名：名字 + 组件集合（脚本组件换成路径），逐层缩进 */
-function signature(objs, rootIdx, names, depth = 0, out = []) {
-  const node = objs[rootIdx];
-  const comps = (node._components ?? [])
-    .map((ref) => objs[ref.__id__]?.__type__)
-    .filter((type) => type && type !== "cc.CompPrefabInfo")
-    .map((type) => names.get(type) ?? type)
-    .sort();
-  out.push(`${"  ".repeat(depth)}${node._name} [${comps.join(",")}]`);
-  for (const child of node._children ?? []) signature(objs, child.__id__, names, depth + 1, out);
-  return out;
-}
-
-/** 子节点树签名（不含根的名字：独立 prefab 叫 SkillRow、预览行叫 preview_skill_row_N） */
-function childSignature(objs, rootIdx, names) {
-  const lines = [];
-  for (const child of objs[rootIdx]._children ?? []) signature(objs, child.__id__, names, 0, lines);
-  return lines.join("\n");
-}
-
-/** 根节点的组件集合（不含名字） */
-function rootComponents(objs, rootIdx, names) {
-  return (objs[rootIdx]._components ?? [])
-    .map((ref) => objs[ref.__id__]?.__type__)
-    .filter((type) => type && type !== "cc.CompPrefabInfo")
-    .map((type) => names.get(type) ?? type)
-    .sort()
-    .join(",");
-}
-
 function readPrefab(rel) {
   const objs = JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8"));
   const rootIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
@@ -102,44 +74,118 @@ function readPrefab(rel) {
 const errors = [];
 const names = scriptNames();
 
-// ── 1. 独立 prefab 的结构 ──
-const row = readPrefab("ui/prefabs/dialogs/SkillRow.prefab");
-const rowTree = childSignature(row.objs, row.rootIdx, names);
-const rowRootComps = rootComponents(row.objs, row.rootIdx, names);
+// ── 1. 弹窗预览区：三行技能 + 一整块外壳，都必须是**嵌套实例**（#1659） ──
+const rowMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, "ui/prefabs/dialogs/SkillRow.prefab.meta"), "utf8"));
+const frameMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, "ui/prefabs/dialogs/DialogFrame.prefab.meta"), "utf8"));
+const { prefabFileIds } = require(path.join(CLIENT, "tools/lib/prefab-builder.cjs"));
+const rowIds = prefabFileIds("ui/prefabs/dialogs/SkillRow.prefab");
+const frameIds = prefabFileIds("ui/prefabs/dialogs/DialogFrame.prefab");
 
-// ── 2. 弹窗里的预览行（在 editor_preview 下面，不是根的直接子节点） ──
 const dialog = readPrefab("ui/prefabs/dialogs/SkillListDialog.prefab");
-const preview = [];
-(function collect(id) {
-  const node = dialog.objs[id];
-  if ((node._name ?? "").startsWith("preview_skill_row_")) preview.push(id);
-  for (const child of node._children ?? []) collect(child.__id__);
-})(dialog.rootIdx);
-preview.sort((a, b) => dialog.objs[a]._name.localeCompare(dialog.objs[b]._name));
+const row = readPrefab("ui/prefabs/dialogs/SkillRow.prefab");
+const rootInfo = dialog.objs[dialog.objs[dialog.rootIdx]._prefab.__id__];
+const registered = new Set((rootInfo.nestedPrefabInstanceRoots ?? []).map((ref) => ref.__id__));
 
-if (preview.length !== 3) {
+/** 占位节点 → `{ uuid, inst }`；不是实例就返回 null（被展开 / 退回手拼的节点） */
+function instanceAt(objs, id) {
+  const node = objs[id];
+  const info = node._prefab && objs[node._prefab.__id__];
+  if (!info || !info.instance || !info.asset?.__uuid__) return null;
+  return { uuid: info.asset.__uuid__, inst: objs[info.instance.__id__] };
+}
+
+/** 实例上的 override 列表：`localID` 是目标 prefab 内部的 fileId */
+function overridesOf(objs, inst) {
+  return (inst.propertyOverrides ?? []).map((ref) => {
+    const ov = objs[ref.__id__];
+    const target = objs[ov.targetInfo.__id__];
+    return { localID: target.localID[0], path: ov.propertyPath.join("."), value: ov.value };
+  });
+}
+
+/** `editor_preview`（必须是根的第一个子节点，Body 的 onLoad 整块隐藏它） */
+const previewId = (function find(id) {
+  const node = dialog.objs[id];
+  if (node._name === "editor_preview") return id;
+  for (const child of node._children ?? []) {
+    const hit = find(child.__id__);
+    if (hit >= 0) return hit;
+  }
+  return -1;
+})(dialog.rootIdx);
+if (previewId < 0) throw new Error("SkillListDialog.prefab 里找不到 editor_preview");
+
+const previewChildren = (dialog.objs[previewId]._children ?? []).map((ref) => ref.__id__);
+const rows = [];
+const shells = [];
+for (const id of previewChildren) {
+  const found = instanceAt(dialog.objs, id);
+  if (!found) continue;
+  if (found.uuid === rowMeta.uuid) rows.push({ id, ...found });
+  else if (found.uuid === frameMeta.uuid) shells.push({ id, ...found });
+}
+
+if (rows.length !== 3) {
   errors.push(
-    `SkillListDialog.prefab 里应有 3 行 preview_skill_row_*，实际 ${preview.length} 行 —— ` +
+    `editor_preview 下应有 3 个 SkillRow.prefab 实例，实际 ${rows.length} 个 —— ` +
+      `重跑 client/tools/gen-simple-list-dialog-prefabs.cjs（预览行必须是实例，不能是节点复制）`,
+  );
+}
+if (shells.length !== 1) {
+  errors.push(
+    `editor_preview 下应有 1 个 DialogFrame.prefab 实例（弹窗外壳），实际 ${shells.length} 个 —— ` +
       `重跑 client/tools/gen-simple-list-dialog-prefabs.cjs`,
   );
 }
-for (const id of preview) {
-  const name = dialog.objs[id]._name;
-  if (rootComponents(dialog.objs, id, names) !== rowRootComps) {
-    errors.push(
-      `${name} 的根组件与 SkillRow.prefab 不一致：\n` +
-        `    预览: ${rootComponents(dialog.objs, id, names)}\n` +
-        `    prefab: ${rowRootComps}`,
-    );
-  }
-  const tree = childSignature(dialog.objs, id, names);
-  if (tree !== rowTree) {
-    errors.push(
-      `${name} 的子节点树与 SkillRow.prefab 不一致（改一边没重跑另一边）：\n` +
-        `    --- 预览 ---\n${tree}\n    --- SkillRow.prefab ---\n${rowTree}`,
-    );
+
+// 预览区不许再有「照着外壳画」的节点：留着就说明又退回复制版了（改了 DialogFrame 也不会跟着变）
+for (const id of previewChildren) {
+  const name = dialog.objs[id]._name ?? "";
+  if (/^preview_(plate|title|eyebrow|close|title_rule)$/.test(name)) {
+    errors.push(`editor_preview 下还有手画的 "${name}" —— 外壳应该只有一枚 DialogFrame 实例（#1659）`);
   }
 }
+
+for (const row of rows) {
+  const stub = dialog.objs[row.id];
+  // 实例占位节点只有 _parent/_prefab/__editorExtras__；出现 _name/_children/_components 就是被展开了
+  for (const key of ["_name", "_children", "_components"]) {
+    if (key in stub) errors.push(`预览行的实例占位节点带了 "${key}" —— 它已经不是引用，是被展开的复制节点了`);
+  }
+  if (!registered.has(row.id)) errors.push(`预览行没有登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里（编辑器不认它是实例）`);
+  const ovs = overridesOf(dialog.objs, row.inst);
+  if (!ovs.some((ov) => ov.localID === rowIds.nodes.SkillRow && ov.path === "_lpos")) {
+    errors.push("预览行没有 _lpos override —— 三行会叠在同一个位置上");
+  }
+  if (!ovs.some((ov) => ov.localID === rowIds.nodes.SkillRow && ov.path === "_name")) {
+    errors.push("预览行没有 _name override —— 层级里三行会同名，排查时分不清");
+  }
+}
+
+const dialogSize = (() => {
+  const rootNode = dialog.objs[dialog.rootIdx];
+  const ut = (rootNode._components ?? [])
+    .map((ref) => dialog.objs[ref.__id__])
+    .find((comp) => comp?.__type__ === "cc.UITransform");
+  return ut?._contentSize ?? null;
+})();
+for (const shell of shells) {
+  const ovs = overridesOf(dialog.objs, shell.inst);
+  const sizeOv = ovs.find((ov) => ov.localID === frameIds.comps["DialogFrame|cc.UITransform"] && ov.path === "_contentSize");
+  if (!sizeOv) {
+    errors.push("外壳实例没有 _contentSize override —— 预览会按 DialogFrame.prefab 的默认尺寸（600×500）画，比弹窗大一圈");
+  } else if (dialogSize && (sizeOv.value.width !== dialogSize.width || sizeOv.value.height !== dialogSize.height)) {
+    errors.push(
+      `外壳实例的尺寸 override 是 ${sizeOv.value.width}×${sizeOv.value.height}，` +
+        `弹窗根节点是 ${dialogSize.width}×${dialogSize.height}（改了弹窗尺寸忘了同步）`,
+    );
+  }
+  const titleOv = ovs.find((ov) => ov.localID === frameIds.comps["Title|cc.Label"] && ov.path === "_string");
+  if (!titleOv || !titleOv.value) {
+    errors.push("外壳实例没有标题文案 override —— 预览里标题会是 DialogFrame.prefab 的占位字「标题」");
+  }
+}
+const preview = rows;
 
 // ── 3. SkillRow 组件的 @property 引用 ──
 const rowScript = names.entries();
@@ -163,7 +209,6 @@ if (!rowType) {
 }
 
 // ── 4. 本体 prefab 上的字段引用（#1655：属性面板里那条「技能行 Prefab」） ──
-const prefabMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, "ui/prefabs/dialogs/SkillRow.prefab.meta"), "utf8"));
 const bodyScript = [...names.entries()].find(([, rel]) => rel === "ui/components/dialogs/SkillListBody.ts");
 if (!bodyScript) {
   errors.push("找不到 SkillListBody.ts.meta（脚本 meta 丢了？）");
@@ -176,10 +221,10 @@ if (!bodyScript) {
       "SkillListDialog.prefab 的 SkillListBody.rowPrefab 为空 —— 属性面板里看不到「技能行 Prefab」，" +
         "运行时 createRow 会抛「rowPrefab 为空」",
     );
-  } else if (bodyComp.rowPrefab.__uuid__ !== prefabMeta.uuid) {
+  } else if (bodyComp.rowPrefab.__uuid__ !== rowMeta.uuid) {
     errors.push(
       `SkillListBody.rowPrefab 指向 ${bodyComp.rowPrefab.__uuid__}，` +
-        `但 SkillRow.prefab.meta 的 uuid 是 ${prefabMeta.uuid}（重跑弹窗生成器）`,
+        `但 SkillRow.prefab.meta 的 uuid 是 ${rowMeta.uuid}（重跑弹窗生成器）`,
     );
   }
 }
@@ -301,5 +346,6 @@ if (errors.length) {
 }
 
 console.log(
-  `✓ SkillRow.prefab 与 ${preview.length} 行预览结构一致；本体 prefab 的 rowPrefab 引用正常（几何同 configs）`,
+  `✓ 预览区 = 1 枚 DialogFrame 实例 + ${rows.length} 枚 SkillRow 实例（含尺寸/文案/位置覆盖）；` +
+    `本体 prefab 的 rowPrefab 引用正常（几何同 configs）`,
 );
