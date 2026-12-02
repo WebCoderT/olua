@@ -38,8 +38,9 @@ const ALLOW = {
     nodes: ["Title", "Eyebrow"],
     why:
       "25 份弹窗在 editor_preview 里实例化外壳，靠 `Title|cc.Label` / `Eyebrow|cc.Label` 的 `_string` override " +
-      "把标题写进编辑器预览；文字换成嵌套实例后这条 override 变成两层（宿主 → DialogFrame 实例 → TextLabel 实例），" +
-      "`cc.TargetInfo.localID` 能否穿透第二层在 3.8.7 里没验证过。重开条件：编辑器实拖验证通过后整表清空",
+      "把标题写进编辑器预览。多层 `cc.TargetInfo.localID` 在 3.8.7 已实测可行（#1795：编辑器给嵌套实例内部的 Label " +
+      "写 `_contentSize` 时落的是三段 localID），所以这条豁免**不再有技术理由**，只剩「DialogFrame 还没改成 " +
+      "TextLabel 实例」这一条待办。重开条件：DialogFrame.prefab 的 Title/Eyebrow 换成 TextLabel 实例后清空本表",
   },
 };
 

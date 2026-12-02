@@ -129,7 +129,8 @@ try {
   })();
 
   const BODY_REFS = {
-    skillList: ["pointsValue", "scroll", "listContent"],
+    // #1795：listContent 不再序列化（内容容器在 ScrollArea.prefab 内部，组件现取）
+    skillList: ["pointsValue", "scroll"],
     shortcut: ["hint", "options", "cards"],
     autoUse: ["hint", "scroll", "content", "emptyTip"],
     warehouse: ["scroll", "content", "tidyButton", "countLabel", "countHint"],
@@ -151,7 +152,7 @@ try {
   const BUTTON_REFS = { skillList: [], shortcut: [], autoUse: [], warehouse: ["tidyButton"] };
   const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) || BUTTON_REFS[key].includes(f) ? `${f}Node` : f);
   const NODE_REFS = {
-    skillList: ["scroll", "listContent"],
+    skillList: ["scroll"],
     shortcut: ["options"],
     autoUse: ["scroll", "content", "emptyTip"],
     warehouse: ["scroll", "content"],
@@ -159,7 +160,8 @@ try {
 
   /** 四份 prefab 的滚动区三件套（节点名、期望尺寸） */
   const SCROLLS = {
-    skillList: { scroll: "skill_list_scroll", content: "skill_list_content", width: skillList.listWidth, height: skillList.listHeight, spacing: 3, padding: 0 },
+    // `content: null` = 内容容器在 ScrollArea.prefab 内部（不再是本 prefab 的节点）
+    skillList: { scroll: "skill_list_scroll", content: null, width: skillList.listWidth, height: skillList.listHeight, spacing: 3, padding: 0 },
     autoUse: { scroll: "auto_use_list", content: "auto_use_list_content", width: autoUse.listWidth, height: autoUse.listHeight, spacing: autoUse.rowSpacing, padding: autoUse.padding },
     warehouse: { scroll: "warehouse_dialog_scroll", content: "warehouse_dialog_scroll_content", width: warehouse.scrollWidth, height: warehouse.scrollHeight, spacing: 3, padding: 3 },
   };
@@ -252,8 +254,52 @@ try {
 
     // 滚动区三件套（三窗有）
     const scrollDef = SCROLLS[key];
+    const instanceUuidOf = (node) => {
+      const info = node?._prefab ? objs[node._prefab.__id__] : null;
+      return info?.instance ? info.asset?.__uuid__ : undefined;
+    };
+    const overrideEntry = (node, path) => {
+      const info = node?._prefab ? objs[node._prefab.__id__] : null;
+      const inst = info?.instance ? objs[info.instance.__id__] : null;
+      for (const ref of inst?.propertyOverrides ?? []) {
+        const ov = objs[ref.__id__];
+        if (ov && ov.propertyPath.join(".") === path) {
+          const target = objs[ov.targetInfo?.__id__];
+          return { value: ov.value, depth: target?.localID?.length ?? 0 };
+        }
+      }
+      return { value: undefined, depth: 0 };
+    };
     if (scrollDef) {
       const scroll = byName(scrollDef.scroll);
+      // #1795：技能列表的滚动区已经是 `lib/ScrollArea.prefab` 的实例 —— 视口与内容容器
+      // 只有那一份，这里只核「引用对不对 + override 值」；内部结构在库件自检里核一次。
+      const scrollAreaUuid = JSON.parse(read("assets/ui/prefabs/lib/ScrollArea.prefab.meta")).uuid;
+      const isScrollArea = instanceUuidOf(scroll) === scrollAreaUuid;
+      if (isScrollArea) {
+        const sizeOv = overrideEntry(scroll, "_contentSize");
+        check(
+          "滚动区尺寸 override = configs 的 list.size",
+          sizeOv.value?.width === scrollDef.width && sizeOv.value?.height === scrollDef.height,
+          `${sizeOv.value?.width}×${sizeOv.value?.height}`,
+        );
+        const spacingOv = overrideEntry(scroll, "_spacingY");
+        check("滚动区行距 override = configs", spacingOv.value === scrollDef.spacing, `${spacingOv.value}`);
+        const sample = byName("skill_row_sample");
+        check("技能行样板挂在滚动区实例下（占位节点的 _parent）", sample?._parent?.__id__ === objs.indexOf(scroll));
+        // 库件自身结构核一次（视口 / 内容容器 / 纵向 Layout / _content 自绑）
+        const sa = JSON.parse(read("assets/ui/prefabs/lib/ScrollArea.prefab"));
+        const saRoot = sa.find((o) => o.__type__ === "cc.Node" && o._parent === null);
+        const saContent = sa.find((o) => o.__type__ === "cc.Node" && o._name === "ScrollAreaContent");
+        const saComps = (n) => (n?._components ?? []).map((r) => sa[r.__id__]);
+        const saView = saComps(saRoot).find((c) => c.__type__ === "cc.ScrollView");
+        const saLayout = saComps(saContent).find((c) => c.__type__ === "cc.Layout");
+        check("ScrollArea.prefab 视口有 Mask（裁剪溢出）", saComps(saRoot).some((c) => c.__type__ === "cc.Mask"));
+        check("ScrollArea.prefab 只纵向滚动、无惯性/回弹", saView?.horizontal === false && saView?.vertical === true && saView?.inertia === false && saView?.elastic === false);
+        check("ScrollArea.prefab 的 _content 指向内部内容容器", saView?._content?.__id__ === sa.indexOf(saContent));
+        check("ScrollArea.prefab 内容容器锚点顶对齐", saComps(saContent).find((c) => c.__type__ === "cc.UITransform")?._anchorPoint.y === 1);
+        check("ScrollArea.prefab 内容容器是纵向 CONTAINER Layout", saLayout?._layoutType === 2 && saLayout?._resizeMode === 1);
+      } else {
       const viewSize = sizeOf(scroll);
       check("滚动视口尺寸 = configs 的 list.size", viewSize?.width === scrollDef.width && viewSize?.height === scrollDef.height, `${viewSize?.width}×${viewSize?.height}`);
       check("滚动视口有 Mask（裁剪溢出内容）", compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
@@ -271,6 +317,7 @@ try {
       check("内容容器是纵向 Layout", !!contentLayout && contentLayout._layoutType === 2);
       check("内容容器按内容撑高（CONTAINER）", contentLayout?._resizeMode === 1);
       check("内容容器行距 = configs", contentLayout?._spacingY === scrollDef.spacing, `${contentLayout?._spacingY}`);
+      }
     }
 
     if (key === "skillList") {
@@ -282,8 +329,10 @@ try {
       const value = compOf(byName(group.nodes.pointsValue), "cc.Label");
       check("技能点标签是 Label 且左对齐", !!caption && caption._horizontalAlign === 0);
       check("技能点数值是 Label 且右对齐", !!value && value._horizontalAlign === 2);
-      check("技能点分隔线是 FillRect", !!compOf(byName(group.nodes.pointsRule), TYPES.fillRect));
-      check("技能点分隔线宽 = 列表宽", sizeOf(byName(group.nodes.pointsRule))?.width === skillList.listWidth);
+      // #1795：分隔线是 `lib/Divider.prefab` 的实例（宽度走 override）
+      const dividerUuid = JSON.parse(read("assets/ui/prefabs/lib/Divider.prefab.meta")).uuid;
+      check("技能点分隔线是 lib/Divider.prefab 的实例", instanceUuidOf(byName(group.nodes.pointsRule)) === dividerUuid);
+      check("技能点分隔线宽 override = 列表宽", overrideEntry(byName(group.nodes.pointsRule), "_contentSize")?.value?.width === skillList.listWidth);
     }
 
     if (key === "shortcut") {

@@ -384,7 +384,9 @@ try {
         }
         return null;
       };
-      const overrideNameOf = (inst) => overrideValueOf(inst, "_name");
+      // #1795：实例的名字在**占位节点**上（编辑器保存会丢掉 `_name` 这条 propertyOverride，
+      // 连带清空节点名）。测试按运行时真正读的那一处断言。
+      const stubNameOf = (node) => node?._name ?? "";
       const compTypeOf = (rel) => compressUuid(JSON.parse(read(`assets/${rel}.meta`)).uuid);
       const registered = new Set((objs[root._prefab.__id__].nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
 
@@ -482,7 +484,7 @@ try {
           !!titleNode && !!titleInst && titleInst.uuid === titleUuid,
           titleInst ? titleInst.uuid : "不是实例",
         );
-        check(`标题 ${seed.type} 的 _name override = 节点名（运行时按名取）`, overrideNameOf(titleInst) === `${group.nodes.groupTitle}_${seed.type}`, `${overrideNameOf(titleInst)}`);
+        check(`标题 ${seed.type} 的节点名 = 契约名（运行时按名取）`, stubNameOf(titleNode) === `${group.nodes.groupTitle}_${seed.type}`, `${stubNameOf(titleNode)}`);
         check(`标题 ${seed.type} 的文案 override = 「${seed.label}」（编辑器里显示真分组名）`, overrideValueOf(titleInst, "title") === seed.label, `${overrideValueOf(titleInst, "title")}`);
         check(`标题 ${seed.type} 登记在 nestedPrefabInstanceRoots`, registered.has(objs.indexOf(titleNode)));
 
@@ -494,7 +496,7 @@ try {
           !!gridNode && !!gridInst && gridInst.uuid === gridUuid,
           gridInst ? gridInst.uuid : "不是实例",
         );
-        check(`网格 ${seed.type} 的 _name override = 节点名（运行时按名取）`, overrideNameOf(gridInst) === `${group.nodes.grid}_${seed.type}`, `${overrideNameOf(gridInst)}`);
+        check(`网格 ${seed.type} 的节点名 = 契约名（运行时按名取）`, stubNameOf(gridNode) === `${group.nodes.grid}_${seed.type}`, `${stubNameOf(gridNode)}`);
         check(`网格 ${seed.type} 登记在 nestedPrefabInstanceRoots（顶层实例）`, registered.has(objs.indexOf(gridNode)));
         check("网格占位节点不带 _children（格子走 mountedChildren）", !!gridNode && !("_children" in gridNode) && !("_components" in gridNode));
         check("弹窗里不再有一份网格 Layout（版式只认 prefab）", !compOf(gridNode, "cc.Layout"));
@@ -503,28 +505,65 @@ try {
         const gridRootFileId = gridFile.objs[gridRoot?._prefab?.__id__]?.fileId;
         const gridInstObj = gridInst?.inst;
         const mountInfos = (gridInstObj?.mountedChildren ?? []).map((ref) => objs[ref.__id__]);
-        check(`网格 ${seed.type} 的格子走 mountedChildren（一枚 info 装全组）`, mountInfos.length === 1, `${mountInfos.length} 条`);
+        // 只有 1 张图的组：第 1 格就是网格 prefab 的样板，一个也不用挂
+        const expectMountInfos = seed.maps.length > 1 ? 1 : 0;
+        check(
+          `网格 ${seed.type} 的格子走 mountedChildren（一枚 info 装全组）`,
+          mountInfos.length === expectMountInfos,
+          `${mountInfos.length} 条 / 期望 ${expectMountInfos}`,
+        );
         const mountTarget = objs[mountInfos[0]?.targetInfo?.__id__];
         check(
           `网格 ${seed.type} 的 mountedChildren 指向网格 prefab 根 fileId（引擎按它找宿主）`,
-          mountTarget?.localID?.length === 1 && mountTarget.localID[0] === gridRootFileId,
+          !expectMountInfos || (mountTarget?.localID?.length === 1 && mountTarget.localID[0] === gridRootFileId),
           `${JSON.stringify(mountTarget?.localID)} vs ${gridRootFileId}`,
         );
 
+        // #1795：网格 prefab 自带一颗样板格子承担**第 1 张图**，所以挂载数是「图数 - 1」；
+        // 样板在编辑器里显示的是真数据（网格实例用两段 localID 把第一张图的文案打进去）。
         const cellsInPrefab = (mountInfos[0]?.nodes ?? []).map((ref) => objs[ref.__id__]);
-        check(`分组 ${seed.type} 的格子数 = 快照里的图数（${seed.maps.length}）`, cellsInPrefab.length === seed.maps.length, `${cellsInPrefab.length}`);
-        for (const [index, map] of seed.maps.entries()) {
+        check(
+          `分组 ${seed.type} 的格子数 = 样板 1 + 挂载 ${seed.maps.length - 1}`,
+          cellsInPrefab.length === seed.maps.length - 1,
+          `${cellsInPrefab.length} 挂 + 1 样板`,
+        );
+        const first = seed.maps[0];
+        const overrideInfoOf = (raw, key) => {
+          for (const ref of raw?.propertyOverrides ?? []) {
+            const ov = objs[ref.__id__];
+            if (ov && ov.propertyPath.join(".") === key) {
+              return { value: ov.value, depth: objs[ov.targetInfo?.__id__]?.localID?.length ?? 0 };
+            }
+          }
+          return { value: null, depth: 0 };
+        };
+        const sampleOverrides = {
+          mapName: overrideInfoOf(gridInstObj, "mapName").value,
+          levelText: overrideInfoOf(gridInstObj, "levelText").value,
+          depth: overrideInfoOf(gridInstObj, "mapName").depth,
+        };
+        check(
+          `分组 ${seed.type} 的样板格子文案 = 第 1 张图「${first.label}」（两段 localID 打到网格 prefab 内部）`,
+          sampleOverrides.mapName === first.label && sampleOverrides.levelText === (first.level > 0 ? `Lv.${first.level}` : "不限"),
+          `mapName=${sampleOverrides.mapName} levelText=${sampleOverrides.levelText}`,
+        );
+        check(
+          `分组 ${seed.type} 的样板 override 是两段 localID（网格根 → 样板实例）`,
+          sampleOverrides.depth === 2,
+          `${sampleOverrides.depth} 段`,
+        );
+        for (const [index, map] of seed.maps.slice(1).entries()) {
           const cellNode = cellsInPrefab[index];
-          check(`分组 ${seed.type} 第 ${index + 1} 格 = ${map.id}`, cellNode?._name === `map_cell_${map.id}`, `${cellNode?._name}`);
+          check(`分组 ${seed.type} 第 ${index + 2} 格 = ${map.id}`, cellNode?._name === `map_cell_${map.id}`, `${cellNode?._name}`);
           check(`格子 ${map.id} 的 _parent 是网格实例（展开时挂回这里）`, cellNode?._parent?.__id__ === objs.indexOf(gridNode));
           const cellInst = instanceOf(cellNode);
           check(`格子 ${map.id} 是 MapTeleportCell 实例（共用件，不是手画）`, !!cellInst && cellInst.uuid === cellUuid, cellInst ? cellInst.uuid : "不是实例");
-          check(`格子 ${map.id} 的 _name override = 节点名（静态工具与报错都靠它）`, overrideNameOf(cellInst) === `map_cell_${map.id}`, `${overrideNameOf(cellInst)}`);
+          check(`格子 ${map.id} 的节点名 = 契约名（静态工具与报错都靠它）`, stubNameOf(cellNode) === `map_cell_${map.id}`, `${stubNameOf(cellNode)}`);
           check(`格子 ${map.id} 的按钮文案 override = 「${map.label}」`, overrideValueOf(cellInst, "mapName") === map.label, `${overrideValueOf(cellInst, "mapName")}`);
           const expectLevel = map.level > 0 ? `Lv.${map.level}` : "不限";
           check(`格子 ${map.id} 的等级文案 override = 「${expectLevel}」`, overrideValueOf(cellInst, "levelText") === expectLevel, `${overrideValueOf(cellInst, "levelText")}`);
-          // 挂在实例里的子节点不许再登记到根上（会被当成顶层实例重复展开）
-          check(`格子 ${map.id} 不在 nestedPrefabInstanceRoots（由宿主的展开带出来）`, !registered.has(objs.indexOf(cellNode)));
+          // #1795：挂载节点**也**登记在根 —— 编辑器保存后的形态就是这样，生成器必须同构
+          check(`格子 ${map.id} 也登记在 nestedPrefabInstanceRoots（编辑器形态）`, registered.has(objs.indexOf(cellNode)));
         }
       }
     }

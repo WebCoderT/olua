@@ -40,6 +40,14 @@
 - 转生（#1781）：门槛判**当前等级**，**累计等级** = 当前 + 历次门槛和（只用于进图/穿戴/商城/卷轴区间/击杀经验差/等级榜）；`rebirths.attr_rate` 只乘等级曲线。`times` 由 `max+1` 分配、门槛严格递增、只能删最后一转、有人停着拒删 50158；真相在 `data.rebirths`（`roles.reborn` 只是索引）。纯口径 `utils/rebirth.util.ts`。守点 `test:e2e:rebirth`。
 - 回城石（#1780）：独立表 `return_stones` + `GOOD_TYPE.return_stone`；目标必须安全图（改图类型反向 409 `MAP_IN_USE` 点名）、落点 = 复活点、战斗可用；服务端写 `mapAt`，客户端只调 `MapTransition.changeOnMap`；拒绝 20032/20033/20035 不扣。新增道具品类必须接进五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`）。
 
+## UI prefab 拼装（→ `docs/11-客户端.md` §十四）
+- 分层与域登记 `client/tools/lib/prefab-catalog.cjs`（base / part / feature + 9 个域）；新 prefab 不登记 `audit-prefab-composition` 直接红。
+- 判据：除根与纯布局容器（只 `UITransform`/`Layout`），每个节点必须是实例或 `mountedChildren` 挂载；运行期自绘进 `DRAWN` 白名单写理由。基线 `prefab-composition-baseline.json` **只降不升**，`--write` 拒绝调高。
+- 引用只走 `client/tools/lib/lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`mountInScrollArea`），不拼路径字符串。
+- 实例名写**占位节点**（`b.instance({name})`），不写 `_name` propertyOverride（编辑器保存会丢并清节点名）；挂载节点**也要**登记根 `nestedPrefabInstanceRoots`（编辑器形态，生成器必须同构）。
+- `cc.TargetInfo.localID` **可多段**（宿主→实例→内部节点），跨层 override 可行（3.8.7 实测）；挂到实例内部写两段，`mountChildren(host, build, {rel, into})`。
+- 跨 prefab 的节点引用只能经组件交出（`ScrollArea.content`）；Body 持组件、节点 getter 现取。
+
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
 - 推 GitHub 用 https（SSH 22 不通）；推 Gitee 用 `GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" git push gitee <branch>`；`gh pr create` 带 `--head WebCoderT:<branch>`；合并后补推两侧，`ls-remote` 核对。

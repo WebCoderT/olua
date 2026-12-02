@@ -23,6 +23,7 @@
  */
 const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
+const { addScrim } = require("./lib/lib-parts.cjs");
 
 /** 屏幕尺寸 = configs/utils/layout/ScreenLayout.designResolution（本项目只有一个分辨率） */
 const SCREEN = { width: 1920, height: 1080 };
@@ -44,7 +45,8 @@ const BODY = {
 function screenRoot(builder, name, maskName) {
   const root = builder.node(name, null, {});
   builder.ui(root, SCREEN.width, SCREEN.height);
-  const mask = builder.fillRect(maskName, root, { w: SCREEN.width, h: SCREEN.height, fill: TOKENS.surface.scrim });
+  // #1795：遮罩是 `lib/Scrim.prefab` 的实例（半透明色与 FillRect 载体只有那一份）
+  const mask = addScrim(builder, root, { name: maskName, w: SCREEN.width, h: SCREEN.height });
   return { root, mask };
 }
 

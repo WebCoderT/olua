@@ -259,12 +259,25 @@ try {
     check("根尺寸 = 880×540", rootSize?.width === GEOM.width && rootSize?.height === GEOM.height, `${rootSize?.width}×${rootSize?.height}`);
 
     // 中栏容器
+    // #1795：中栏是 `lib/GlassPanel.prefab` 的实例（圆角 / 1px 内缩边只有那一份），
+    // 几何与配色走 override
     const center = byName(group.nodes.center);
-    check("中栏容器是 GlassPanel（深底 + 1px 内缩边）", !!compOf(center, TYPES.glassPanel));
+    const centerInfo = center?._prefab ? objs[center._prefab.__id__] : null;
+    const glassUuid = JSON.parse(read("assets/ui/prefabs/lib/GlassPanel.prefab.meta")).uuid;
+    check("中栏容器是 lib/GlassPanel.prefab 的实例", !!centerInfo?.instance && centerInfo.asset?.__uuid__ === glassUuid);
+    const centerOv = (path) => {
+      for (const ref of (centerInfo?.instance ? objs[centerInfo.instance.__id__] : {})?.propertyOverrides ?? []) {
+        const ov = objs[ref.__id__];
+        if (ov && ov.propertyPath.join(".") === path) return ov.value;
+      }
+      return undefined;
+    };
+    const centerSize = centerOv("_contentSize");
+    const centerPos = centerOv("_lpos");
     check(
       "中栏容器几何 = growthCenter",
-      center?._lpos.x === GEOM.centerX && center?._lpos.y === GEOM.centerY && sizeOf(center)?.width === GEOM.centerWidth && sizeOf(center)?.height === GEOM.centerHeight,
-      `(${center?._lpos.x},${center?._lpos.y}) ${sizeOf(center)?.width}×${sizeOf(center)?.height}`,
+      centerPos?.x === GEOM.centerX && centerPos?.y === GEOM.centerY && centerSize?.width === GEOM.centerWidth && centerSize?.height === GEOM.centerHeight,
+      `(${centerPos?.x},${centerPos?.y}) ${centerSize?.width}×${centerSize?.height}`,
     );
 
     // 滚动区三件套
@@ -304,11 +317,23 @@ try {
 
     // 右栏消耗区
     const divider = byName(group.nodes.divider);
-    check("消耗区分隔线是 FillRect（1px 描边实机不渲染）", !!compOf(divider, TYPES.fillRect));
+    // #1795：分隔线是 `lib/Divider.prefab` 的实例（1px 填充色块只有那一份），几何走 override
+    const dividerInfo = divider?._prefab ? objs[divider._prefab.__id__] : null;
+    const dividerUuid = JSON.parse(read("assets/ui/prefabs/lib/Divider.prefab.meta")).uuid;
+    check("消耗区分隔线是 lib/Divider.prefab 的实例", !!dividerInfo?.instance && dividerInfo.asset?.__uuid__ === dividerUuid);
+    const dividerOv = (path) => {
+      for (const ref of (dividerInfo?.instance ? objs[dividerInfo.instance.__id__] : {})?.propertyOverrides ?? []) {
+        const ov = objs[ref.__id__];
+        if (ov && ov.propertyPath.join(".") === path) return ov.value;
+      }
+      return undefined;
+    };
+    const dividerPos = dividerOv("_lpos");
+    const dividerSize = dividerOv("_contentSize");
     check(
       "消耗区分隔线几何 = growthCost.line",
-      divider?._lpos.y === GEOM.costLineY && sizeOf(divider)?.width === GEOM.costRightX - GEOM.costLeftX,
-      `${divider?._lpos.y} / 宽 ${sizeOf(divider)?.width}`,
+      dividerPos?.y === GEOM.costLineY && dividerSize?.width === GEOM.costRightX - GEOM.costLeftX,
+      `${dividerPos?.y} / 宽 ${dividerSize?.width}`,
     );
     for (const [rowField, rowY, valueField] of [
       ["cost", GEOM.costY, "costValue"],
