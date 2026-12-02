@@ -206,6 +206,31 @@ export const mapPreviewDialogLayout = {
     /** 刷怪区怪物名称文字颜色与字号 */
     monsterLabelColor: T.gold[4],
     monsterLabelFontSize: 12,
+    /**
+     * 刷怪区两行文字的行高（**屏幕像素**，#1778）
+     *
+     * 第一行区域名、第二行怪物等级。`createLabel` 会把 `lineHeight` 设成文本框高度 ——
+     * 两行共用这个行高，文本框高按「行高 × 行数」算（见 `MapPreviewDialog.buildMarkers`），
+     * 所以这里写的是**单行**高度，不是文本框总高。
+     */
+    monsterLabelLineHeight: 14,
+    /**
+     * 等级文案模板（#1778 第二行）：`{level}` 换成该区怪物的 `level`
+     *
+     * 放配置而不是代码里拼 `Lv.` —— 与 NPC / 传送点名字同一约定（文案可查可改，
+     * `audit-config-leak` 也认这一条）。
+     */
+    monsterLevelFormat: "Lv.{level}",
+    /**
+     * 刷怪区四角角标（#1778）：手臂长度与线宽都是**屏幕像素**，画的时候按 `1 / zoom` 折算，
+     * 放大只拉开角标间距，角标本身不会被吹大（与白点半径、名称逆缩放同一口径）。
+     *
+     * 为什么不连边：底图是满幅不透明贴图，整圈边框会压住区域内的地形细节（用户口径见 #1778）。
+     */
+    spawnCornerArm: 10,
+    spawnCornerWidth: 1.5,
+    /** 角标颜色（与区域文字同色：一眼看出「这四个角和这两行字说的是同一块地」） */
+    spawnCornerColor: T.gold[4],
   },
   /**
    * 预览图上的路线指示线样式（自动寻路期间画出的「角色 → 目标」路线）

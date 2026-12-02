@@ -360,20 +360,34 @@ export class MapRevivePointClearedDto {
 }
 
 /**
- * 刷怪区中心点（**下发客户端用**）
+ * 刷怪区（**下发客户端用**）
  *
- * 客户端只需要「在哪画一个「怪物区域名」标签」，所以只给怪物 key 与中心点，
- * 不给尺寸与数量 —— 少发的字段不会漂，多发的字段迟早有人拿去当判据。
+ * #1778 起客户端不只标一个名字了：地图弹窗要画出**这块地的四个角**、中心两行字
+ * （区域名 + 该区怪物的等级），所以名字与宽高必须跟着下发 —— 客户端没有也不该有
+ * `map_spawn_areas` 的第二份数据。
+ *
+ * 仍然**不发**数量（`min` / `max`）与刷新间隔：那是服务端的发牌参数，客户端拿去只会变成
+ * 第二套判据。等级也不在这里发 —— 客户端从快照的 `monsters` 段按 `monsterKey` 查
+ * `monsterRuntime`（与怪物头顶同一个来源），少一份会漂的副本。
  */
 export class MapSpawnAreaPointDto {
-  @ApiProperty({ description: "怪物 key（客户端据此查名字与动画）" })
+  @ApiProperty({ description: "怪物 key（客户端据此查名字、等级与动画）" })
   monsterKey: string;
 
-  @ApiProperty({ description: "区域中心 x（世界坐标）" })
+  @ApiProperty({ description: "区域名（`map_spawn_areas.name`，地图上第一行文字）" })
+  name: string;
+
+  @ApiProperty({ description: "区域中心 x（世界坐标；原点 = 地图左上角）" })
   cx: number;
 
-  @ApiProperty({ description: "区域中心 y（世界坐标，为负）" })
+  @ApiProperty({ description: "区域中心 y（世界坐标；y 轴向上，故为负）" })
   cy: number;
+
+  @ApiProperty({ description: "区域宽（世界坐标；客户端画四角框用它）" })
+  w: number;
+
+  @ApiProperty({ description: "区域高（世界坐标）" })
+  h: number;
 }
 
 /** NPC 点位（下发客户端用：只有「谁」和「在哪」） */

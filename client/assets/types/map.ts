@@ -89,15 +89,24 @@ export interface MapTeleportPoint {
 }
 
 /**
- * 刷怪区中心点（世界坐标）
+ * 刷怪区（世界坐标；#1778 起带名字与宽高）
  *
- * 只给「在小地图上标一下这一区刷的是什么怪」用：尺寸与数量在服务端（`map_spawn_areas`），
- * 客户端不需要——怪物实例由服务端按区域播种，客户端只收结果（`world` 帧）。
+ * 地图弹窗要画「这块地的四个角」和中心两行字（区域名 + 该区怪物等级），所以需要 `w` / `h`；
+ * 名字是运营在管理端填的 `map_spawn_areas.name`（同图唯一）。
+ *
+ * **仍然不含数量与刷新间隔**：怪物实例由服务端按区域播种，客户端只收结果（`world` 帧）。
+ * 等级也不在这里 —— 由 `monsterKey` 去 `monsterRuntime` 查（与怪物头顶同一个来源）。
  */
 export interface MapSpawnAreaPoint {
   monsterKey: string;
+  /** 区域名（管理端填的，地图上第一行文字；空串 = 老数据，显示怪物名兜底） */
+  name: string;
   cx: number;
   cy: number;
+  /** 区域宽（世界坐标） */
+  w: number;
+  /** 区域高（世界坐标） */
+  h: number;
 }
 
 /**

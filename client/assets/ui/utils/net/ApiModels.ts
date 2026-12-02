@@ -7928,17 +7928,29 @@ export type MapPosition = {
 
 export type MapSpawnAreaPoint = {
   /**
-   * 怪物 key（客户端据此查名字与动画）
+   * 怪物 key（客户端据此查名字、等级与动画）
    */
   monsterKey: string;
   /**
-   * 区域中心 x（世界坐标）
+   * 区域名（`map_spawn_areas.name`，地图上第一行文字）
+   */
+  name: string;
+  /**
+   * 区域中心 x（世界坐标；原点 = 地图左上角）
    */
   cx: number;
   /**
-   * 区域中心 y（世界坐标，为负）
+   * 区域中心 y（世界坐标；y 轴向上，故为负）
    */
   cy: number;
+  /**
+   * 区域宽（世界坐标；客户端画四角框用它）
+   */
+  w: number;
+  /**
+   * 区域高（世界坐标）
+   */
+  h: number;
 };
 
 export type MapCollisionPolygon = {
