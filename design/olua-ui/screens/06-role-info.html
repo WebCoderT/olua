@@ -12,7 +12,7 @@
 <style>
 /* ── 角色信息 600×520 + 属性加点 320×300（叠放，对应客户端互相叠开的行为） ── */
 /* 装备槽位（与客户端 ui/slot/* 一致）：左列 武器/项链/戒指/饰品/护腿 · 右列 头盔/肩胛/腰带/护腕/鞋子
-   下方 其他1/衣服/其他2（甲居中） · 角色内观居中（40×70 范围框） · 唯一入口「属性」按钮在基础属性下方 */
+   下方 其他1/衣服/其他2 与护腿·鞋子同行 · 角色内观填满中段 · 属性加点直接放基础属性下方（无独立子弹窗） */
 .stack-pos{position:relative;width:660px;height:520px}
 .body{display:grid;grid-template-columns:56px 200px 56px 1fr;gap:12px;height:400px;padding:0 16px}
 .eqcol{display:flex;flex-direction:column;gap:6px;justify-content:center}
@@ -20,9 +20,9 @@
 .eslot .slot{width:56px;height:56px}
 .eslot .slot span.glyph{font-family:var(--font-display);font-size:20px}
 .eslot .lb{display:block;font-size:9px;color:var(--text-4);letter-spacing:.1em;margin-top:3px}
-.eqmid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-/* 角色内观：40×70 范围框（客户端按此框渲染角色） */
-.charbox{position:relative;width:40px;height:70px;border:var(--bw-1) dashed var(--gold-3);border-radius:var(--r-1);
+.eqmid{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:6px}
+/* 角色内观：填满中段（下方三格与护腿/鞋子同行） */
+.charbox{position:relative;flex:1;min-height:0;width:88px;border:var(--bw-1) dashed var(--gold-3);border-radius:var(--r-1);
   background:radial-gradient(circle at 50% 30%,rgba(194,146,69,.12),rgba(0,0,0,.42));overflow:hidden}
 .charbox img{width:100%;height:100%;object-fit:cover;object-position:50% 0%}
 .charbox .lb{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:8px;color:var(--text-4);
@@ -32,24 +32,24 @@
 .attrs{padding-top:6px}
 .attrs h4{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4);margin-bottom:6px}
 .attrs .divider{margin-bottom:4px}
-/* 「属性」按钮：唯一入口，放在基础属性下方 */
-.attrs .btn{width:84px;height:32px;font-size:12px;letter-spacing:.1em;justify-content:center;padding:0;margin-top:12px}
-.attrs .btn.on{border-color:var(--gold-3);color:var(--gold-5);background:linear-gradient(180deg,#3A2C1A,#241A10)}
-.hint-better{position:absolute;left:168px;top:116px;font-size:10px;color:var(--jade);
-  background:rgba(53,112,79,.28);border:1px solid rgba(111,191,142,.5);border-radius:var(--r-1);padding:2px 6px}
-/* 属性加点子弹窗 */
-.attr-dlg{position:absolute;right:-344px;top:30px;width:320px;padding-bottom:16px}
-.attr-dlg .panel-body{padding-top:2px}
-.attr-rows{display:flex;flex-direction:column;gap:9px;margin-top:4px}
-.arow{display:grid;grid-template-columns:52px 1fr 58px 30px;align-items:center;gap:8px;height:34px;
-  padding:0 10px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
-.arow b{font-size:13px;color:var(--text-1);font-weight:400}
-.arow .d{font-size:10.5px;color:var(--text-4)}
-.arow .v{font-family:var(--font-num);font-size:15px;color:var(--gold-4);text-align:right}
-.arow .plus{width:30px;height:24px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-3);
-  display:grid;place-items:center;color:var(--gold-4);font-size:14px;background:rgba(0,0,0,.3)}
+.attrs .kv{padding:2px 0}
+/* 属性加点：直接放基础属性下方（紧凑行） */
+.attr-add{margin-top:8px;border-top:var(--bw-1) solid var(--line-1);padding-top:8px}
+.attr-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.attr-head h4{margin-bottom:0}
+.attr-head .pts{font-family:var(--font-num);font-size:11px;color:var(--jade)}
+.attr-head .wash{margin-left:auto;height:22px;padding:0 10px;font-size:10px;letter-spacing:.12em;
+  border-radius:var(--r-1);border:var(--bw-1) solid var(--ember-3);color:var(--ember-4);
+  background:rgba(198,58,32,.14);justify-content:center;display:inline-flex;align-items:center}
+.attr-rows{display:flex;flex-direction:column;gap:4px}
+.arow{display:grid;grid-template-columns:44px 1fr 52px 26px;align-items:center;gap:6px;height:28px;
+  padding:0 8px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
+.arow b{font-size:12px;color:var(--text-1);font-weight:400}
+.arow .d{font-size:9.5px;color:var(--text-4)}
+.arow .v{font-family:var(--font-num);font-size:13px;color:var(--gold-4);text-align:right}
+.arow .plus{width:26px;height:22px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-3);
+  display:grid;place-items:center;color:var(--gold-4);font-size:13px;background:rgba(0,0,0,.3)}
 .arow .plus:hover{border-color:var(--gold-4);background:rgba(194,146,69,.12)}
-.attr-foot{display:flex;justify-content:center;margin-top:12px}
 </style>
 </head>
 <body>
@@ -128,7 +128,6 @@
                 <span class="lb">其他2</span>
               </div>
             </div>
-            <span class="hint-better">头盔有更好装备 →</span>
           </div>
 
           <!-- 右列装备：头盔 / 肩胛 / 腰带 / 护腕 / 鞋子 -->
@@ -184,32 +183,25 @@
               <div class="kv"><dt>暴击率</dt><dd>12.4%</dd></div>
               <div class="kv"><dt>战斗力</dt><dd class="up">12,480</dd></div>
             </dl>
-            <button class="btn btn--ghost on">属性</button>
+
+            <!-- 属性加点：直接放基础属性下方 -->
+            <div class="attr-add">
+              <div class="attr-head">
+                <h4>属性加点</h4>
+                <span class="pts">可用 7 点</span>
+                <button class="wash">洗点</button>
+              </div>
+              <div class="attr-rows">
+                <div class="arow"><b>力量</b><span class="d">物理攻击</span><span class="v">186</span><button class="plus">＋</button></div>
+                <div class="arow"><b>敏捷</b><span class="d">暴击率</span><span class="v">142</span><button class="plus">＋</button></div>
+                <div class="arow"><b>体质</b><span class="d">生命 / 物防</span><span class="v">203</span><button class="plus">＋</button></div>
+                <div class="arow"><b>精神</b><span class="d">法攻 / 法力</span><span class="v">88</span><button class="plus" style="opacity:.4;cursor:not-allowed">＋</button></div>
+              </div>
+            </div>
           </div>
         </div>
         <div class="panel-foot">
           <span>右键脱下装备 · 点击「换」一键换更好</span>
-        </div>
-      </div>
-
-      <!-- 属性加点子弹窗 -->
-      <div class="panel panel--bracket attr-dlg">
-        <span class="corner"></span><span class="corner"></span><span class="corner"></span><span class="corner"></span>
-        <div class="panel-head" style="padding:14px 18px 8px">
-          <h2 class="panel-title" style="font-size:16px">属性加点</h2>
-          <button class="panel-close" style="top:8px;right:8px" aria-label="关闭">×</button>
-        </div>
-        <div class="panel-body">
-          <div class="kv" style="border-bottom:1px solid var(--line-1);padding-bottom:8px;margin-bottom:8px">
-            <dt style="font-size:13px">属性点</dt><dd class="up" style="font-size:16px">7 点</dd>
-          </div>
-          <div class="attr-rows">
-            <div class="arow"><b>力量</b><span class="d">物理攻击</span><span class="v">186</span><button class="plus">＋</button></div>
-            <div class="arow"><b>敏捷</b><span class="d">暴击率</span><span class="v">142</span><button class="plus">＋</button></div>
-            <div class="arow"><b>体质</b><span class="d">生命 / 物防</span><span class="v">203</span><button class="plus">＋</button></div>
-            <div class="arow"><b>精神</b><span class="d">法攻 / 法力</span><span class="v">88</span><button class="plus" style="opacity:.4;cursor:not-allowed">＋</button></div>
-          </div>
-          <div class="attr-foot"><button class="btn btn--danger btn--sm">洗 点</button></div>
         </div>
       </div>
 
