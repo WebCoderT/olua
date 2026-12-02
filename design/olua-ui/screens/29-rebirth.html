@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>29 · 转生 · Olua UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../ui.css">
+<style>
+/* ── 转生 880×540：左转数列表 / 中徽记 / 右倍率+门槛+按钮
+   与 17 成长线同构（growth 三栏），差异见 rebirthDialogLayout（growth.ts）：
+   左列表一行 = 一转；中栏是转生徽记（文字牌，无素材动画）；右栏倍率只乘等级曲线 */
+.gbody{display:grid;grid-template-columns:216px 1fr 224px;gap:var(--col-gap);height:392px;padding:0 18px}
+.glist{display:flex;flex-direction:column;gap:6px;overflow:auto;padding-right:4px}
+.gitem{height:46px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:var(--r-2);
+  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24);cursor:pointer;transition:.2s}
+.gitem:hover{border-color:var(--line-3)}
+.gitem.on{border-color:var(--gold-3);background:linear-gradient(90deg,rgba(194,146,69,.15),transparent)}
+.gitem .step{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto;
+  font-family:var(--font-num);font-size:11px;color:var(--text-3);border:1px solid var(--line-2)}
+.gitem.on .step{background:var(--gold-3);color:var(--text-on-gold);border-color:var(--gold-4)}
+.gitem .nm{font-size:12.5px;color:var(--text-1)}
+.gitem.done .step{border-color:var(--jade);color:var(--jade)}
+.gitem.done .nm::after{content:"已转";font-size:9px;color:var(--jade);margin-left:7px;letter-spacing:.1em}
+.gitem.locked{opacity:.6}
+.gitem.locked .nm{color:var(--text-4)}
+/* 中栏 */
+.gcenter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);background:
+  radial-gradient(circle at 50% 30%,rgba(194,146,69,.14),rgba(0,0,0,.4) 74%)}
+.emblem{width:150px;height:150px;border-radius:50%;display:grid;place-items:center;position:relative;
+  border:var(--bw-2) solid var(--gold-2);background:radial-gradient(circle at 50% 34%,#3A2C1A,#120C08 76%);
+  box-shadow:var(--shadow-gold);flex-direction:column}
+.emblem::after{content:"";position:absolute;inset:-9px;border-radius:50%;
+  border:1px dashed rgba(194,146,69,.4);animation:spin 22s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.emblem b{font-family:var(--font-display);font-size:44px;color:var(--gold-4);text-shadow:0 0 18px rgba(194,146,69,.5);line-height:1}
+.emblem i{font-family:var(--font-num);font-size:11px;color:var(--gold-2);font-style:normal;margin-top:5px;letter-spacing:.2em}
+.gname{font-family:var(--font-display);font-size:22px;letter-spacing:.3em;color:var(--gold-5)}
+.gdesc{font-size:11.5px;color:var(--text-3);max-width:34ch;text-align:center;line-height:1.8}
+.gcur{font-size:11px;color:var(--text-4);letter-spacing:.06em}
+.gcur b{color:var(--text-1);font-weight:400}
+/* 右栏 */
+.gside{display:flex;flex-direction:column;padding-top:8px}
+.gside h4{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4);margin-bottom:6px}
+.gcost{margin-top:auto;padding-top:10px;border-top:var(--bw-1) solid var(--line-1)}
+.gcost .kv dd{font-size:14px}
+.gbtn{margin:12px 0 4px}
+.showline{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 10px;border-radius:var(--r-2);
+  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.22);font-size:11.5px;color:var(--text-3)}
+</style>
+</head>
+<body>
+<div class="stage"><div class="stage-inner">
+  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
+  <div class="stage-scrim"></div>
+
+  <div class="layer layer--dialog center">
+    <div class="panel panel--rivet" style="position:relative;width:880px;height:540px">
+      <div class="panel-head">
+        <span class="panel-eyebrow">GROWTH · REBIRTH</span>
+        <h2 class="panel-title">转生</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="gbody">
+
+        <!-- 左：转数档位（一行 = 一转，转过的亮起） -->
+        <div class="glist scroll">
+          <div class="gitem done"><span class="step">1</span><span class="nm">第 1 转</span></div>
+          <div class="gitem done"><span class="step">2</span><span class="nm">第 2 转</span></div>
+          <div class="gitem on"><span class="step">3</span><span class="nm">第 3 转</span></div>
+          <div class="gitem locked"><span class="step">4</span><span class="nm">第 4 转</span></div>
+          <div class="gitem locked"><span class="step">5</span><span class="nm">第 5 转</span></div>
+          <div class="gitem locked"><span class="step">6</span><span class="nm">第 6 转</span></div>
+        </div>
+
+        <!-- 中：转生徽记 + 条件说明 -->
+        <div class="gcenter">
+          <div class="emblem"><b>转</b><i>第 3 转</i></div>
+          <div class="gname">第 3 转</div>
+          <p class="gdesc">等级达到 60 可转生：转生只乘等级曲线那一份，本转倍率 ×1.20。转生不改具体属性数值。</p>
+          <div class="gcur">已转 <b>2</b> 次 · 累计等级 <b>87</b>（当前 61 + 历次门槛 26）</div>
+        </div>
+
+        <!-- 右：倍率 / 消耗等级 / 按钮 -->
+        <div class="gside">
+          <h4>转生加成</h4>
+          <dl>
+            <div class="kv"><dt>等级曲线倍率</dt><dd class="up">×1.20</dd></div>
+            <div class="kv"><dt>下一转倍率</dt><dd>×1.30</dd></div>
+            <div class="kv"><dt>累计等级用途</dt><dd class="dim" style="font-size:11px">进图 / 穿戴 / 商城 / 等级榜</dd></div>
+          </dl>
+          <div class="gcost">
+            <div class="kv"><dt>门槛等级</dt><dd>60 级</dd></div>
+            <div class="kv"><dt>当前等级</dt><dd>61 级</dd></div>
+            <button class="btn btn--gold gbtn btn--block" style="height:46px;font-size:16px">转 生</button>
+            <div class="showline">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" style="width:15px;height:15px;color:var(--gold-3)"><path d="M5 12l5 5L20 7"/></svg>
+              转生后等级扣掉门槛重练，累计等级与已加点数不变
+            </div>
+          </div>
+        </div>
+
+      </div>
+      <div class="panel-foot"><span>入口：角色信息弹窗「转生」</span><span>转到头 / 未配置的转置灰（已到最后转 / 暂未开放）</span></div>
+    </div>
+  </div>
+
+</div></div>
+<script src="../stage.js"></script>
+</body>
+</html>

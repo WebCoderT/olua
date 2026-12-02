@@ -120,7 +120,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <a href="#c-slot">格子 · 进度 · 角标</a>
   <a href="#c-feedback">提示 · 空态 · 飘字</a>
 
-  <h4>界面（20）</h4>
+  <h4>界面（33）</h4>
   <div id="nav-screens"></div>
 </aside>
 
@@ -129,7 +129,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="cap">OLUA · CLIENT UI REBUILD / v1.0</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
-       所有 20 个界面（4 个场景 + 16 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。</p>
+       所有 33 个界面（4 个场景 + 29 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。</p>
     <div class="lock">
       <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12,12,12,0,0,1,12,12Z"/></svg>
       参数已锁定 · 2026-11-15 · 后续改动走版本号 v1.x
@@ -165,7 +165,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <table class="spec">
       <tr><th>令牌</th><th>值</th><th>用途</th></tr>
       <tr><td>--sp-2 … --sp-16</td><td>4 → 80</td><td>组件内边距、区块间距、栅格间隙</td></tr>
-      <tr><td>--pad-dialog</td><td>20 / 14</td><td>弹窗左右 20、上下 14（28 个弹窗统一）</td></tr>
+      <tr><td>--pad-dialog</td><td>20 / 14</td><td>弹窗左右 20、上下 14（33 个弹窗统一）</td></tr>
       <tr><td>--gap-row</td><td>6</td><td>列表行间距</td></tr>
       <tr><td>--gap-slot</td><td>3</td><td>背包格子间距（客户端原值）</td></tr>
       <tr><td>--r-1 … --r-4</td><td>2 / 4 / 6 / 10</td><td>格子内嵌 / 卡片输入按钮 / 面板弹窗 / 大块与常驻小窗</td></tr>
@@ -201,7 +201,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 组件 ══════════ -->
   <section id="c-panel">
-    <div class="sec-head"><span class="idx">05</span><h2>面板与弹窗骨架</h2><p>28 个弹窗共用一套：铆钉四角 + 居中标题 + 右上关闭</p></div>
+    <div class="sec-head"><span class="idx">05</span><h2>面板与弹窗骨架</h2><p>33 个弹窗共用一套：铆钉四角 + 居中标题 + 右上关闭</p></div>
     <div class="box">
       <div class="box-t">PANEL · 600×420（标准弹窗）</div>
       <div class="panel panel--rivet" style="width:600px;height:420px">
@@ -384,7 +384,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 24</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 33</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -488,8 +488,8 @@ const SCREENS = [
   ['02','role-select','选择角色','角色网格 / 创建 / 管理模式删除','RoleSelector.ts'],
   ['03','loading','加载过场','进度 / 配置与资源阶段 / 失败重试','Loading.ts'],
   ['04','hud','主界面 HUD','血蓝球 / 快捷栏 / 小地图 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
-  ['05','bag','背包','50 格网格 / 穿戴 / 整理 / 回收 / 丢弃','BagDialog.ts'],
-  ['06','role-info','角色信息','装备槽 / 属性 / 加点 / 六入口','RoleInfoDialog.ts'],
+  ['05','bag','背包','50 格网格 / 穿戴 / 整理 / 回收 / 丢弃 / 自动辅助（#32）','BagDialog.ts'],
+  ['06','role-info','角色信息','装备槽 / 属性 / 加点 / 六入口（含转生 → #29）','RoleInfoDialog.ts'],
   ['07','skill','技能','技能列表 / 升级 / 快捷键设置','SkillListDialog.ts'],
   ['08','mall','商城','分类 / 商品卡 / 分页 / 限购库存','MallDialog.ts'],
   ['09','mail','消息中心','五频道 / 附件领取 / 一键领取','MailDialog.ts'],
@@ -509,7 +509,13 @@ const SCREENS = [
   ['23','item-detail','物品详情','装备完整版（绑定/溯源/标签/Ctrl 对比）+ 消耗品简版','createGoodDetailDialog (dialog-builder.ts)'],
   ['24','npc-dialog','NPC 对话','全宽底部 30% 对话条：名牌 / 正文分页 / 任务快捷 / 未配置兜底（#state=long/quest/empty）','NpcDialog（待实现）'],
   ['25','title-wardrobe','称号总览','全部称号双槽切换：佩戴（外显）/ 属性生效两颗按钮独立操作 / 三态列表 / 名牌预览 / 较生效档 ±差值','TitleWardrobeDialog（待实现）'],
-  ['26','war-soul-wardrobe','元神总览','37 阶灵体双槽回穿：佩戴（外显）/ 属性生效独立操作 / 三态列表 / 灵体预览 / 较生效档 ±差值','WarSoulWardrobeDialog（待实现）']
+  ['26','war-soul-wardrobe','元神总览','37 阶灵体双槽回穿：佩戴（外显）/ 属性生效独立操作 / 三态列表 / 灵体预览 / 较生效档 ±差值','WarSoulWardrobeDialog（待实现）'],
+  ['27','world-map','世界地图','全图总览：区域卡片 / 已解锁与未解锁 / 点击跳地图预览','WorldMapDialog.ts'],
+  ['28','lottery','抽奖','底栏 Y 键：奖池页签（运营配多池）/ 奖品陈列（概率=权重/Σ权重 服务端算好）/ 单抽 / 十连 / 开奖结果视图（#state=drawn）/ 限抽与空池','LotteryDialog.ts（#1818）'],
+  ['29','rebirth','转生','角色信息六入口：左转数列表 / 中转生徽记 / 右倍率×门槛 / 等级扣门槛重练、累计等级不变','RebirthDialog.ts（#1781）'],
+  ['30','npc-shop','NPC 商店','NPC 点击打开：余额胶囊 / 货单滚动列表（行=图标·名称·价格·购买 56×24）/ 空态（#state=empty）','NpcShopDialog.ts（#1820）'],
+  ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
+  ['32','auto-assist','背包自动辅助','自动回收（默认：部位×等级段勾选 / 一键回收两步确认 / 持续开关）+ 自动使用（#state=use：道具勾选 / 装备不进清单）','AutoRecycleDialog.ts + AutoUseDialog.ts']
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
