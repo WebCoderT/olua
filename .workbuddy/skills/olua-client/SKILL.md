@@ -484,6 +484,16 @@ close() {
   `server/src/common/constants/map-config.ts`），所以「运营加了图」= 重导快照 + 重跑生成器。
   两态（常态 / 锁定态）**各摆一套件、运行时只切 `active`** —— 用 `UIOpacity` 压暗、改 `Label.color`
   或算 `cellSize / buttonY` 都是「代码决定效果」，`audit-dialog-static` 的 `TELEPORT_STYLE_FREE` 拦。
+- **内容件抽成共用 prefab 时的两条硬约束**（#1791，传送弹窗三件套先例）：
+  ① **实例不能当容器** —— `appendPrefabInstance` 的占位节点没有 `_children`，要装子节点的（网格 /
+  分组）只能留普通节点；与它对应的那份 prefab 共用同一份构造（`lib/map-teleport-parts.cjs` 的
+  `addMapGrid()`），守点核两侧 `_spacingX / _spacingY / _cellSize` 相等，别各写一遍。
+  ② **文案不能逐实例烘** —— 「宿主 → 实例 → `TextLabel`」是两层 override（3.8.7 未验证，见
+  `audit-text-label.cjs` 的 ALLOW）。改成实例根挂 `@executeInEditMode` 组件（`MapTeleportCell` /
+  `MapTeleportGroupTitle`），弹窗只 override 组件 props（`title` / `mapName` / `levelText`，与
+  `ToneButton.text`、`ListRow.nameText` 同款），组件在 `onLoad` / `update` 落到 Label ——
+  编辑器里仍是真值。`update` 里要用取值串去重，别每帧重写。
+  `b.toneButton()` 返回 `{ node }`、`b.text()` 返回 id：给组件序列化前先归一成 id。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
