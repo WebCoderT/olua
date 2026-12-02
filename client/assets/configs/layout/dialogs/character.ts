@@ -439,15 +439,18 @@ export const skillDetailDialogPrefab = {
 export const skillListDialogPrefab = {
   name: "SkillListDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 三行技能行示意（运行时 Body.onLoad 整块隐藏） */
     /** 技能点行（左标签 + 右数值）与行底分隔线 */
     points: "skill_points",
     pointsCaption: "skill_points_caption",
     pointsValue: "skill_points_value",
     pointsRule: "skill_points_rule",
-    /** 技能滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    /**
+     * 技能滚动区（`lib/ScrollArea.prefab` 的实例，#1795）
+     *
+     * 视口与内容容器只在那一份 prefab 里定义；本体不再登记 `content` 节点名 ——
+     * 内容容器在实例内部，`SkillListBody.listContent` 从 `ScrollArea.content` 现取。
+     */
     list: "skill_list_scroll",
-    content: "skill_list_content",
   },
 };
 

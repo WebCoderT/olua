@@ -18,9 +18,9 @@
  * 用法：node client/tools/gen-overlay-dialog-prefabs.cjs
  */
 const { PrefabBuilder, color, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addScrim, addPanel, addDivider } = require("./lib/lib-parts.cjs");
 
 // ── 配色快照：直接取公共令牌镜像（T = configs/layout/tokens.ts），本脚本不再各抄一遍 ──
-const SCRIM = TOKENS.surface.scrim; // T.surface.scrim
 const SURFACE_0 = TOKENS.surface[0];
 const EMBER_1 = TOKENS.ember[1]; // 死亡面板上半亮带
 const EMBER_4 = TOKENS.ember[4]; // 朱红字
@@ -29,7 +29,6 @@ const TEXT_2 = TOKENS.text[2];
 const TEXT_3 = TOKENS.text[3];
 const TEXT_4 = TOKENS.text[4];
 const GOLD_2 = TOKENS.gold[2]; // 眉题
-const GOLD_3 = TOKENS.gold[3]; // 主金
 const GOLD_4 = TOKENS.gold[4]; // 亮金
 const LINE_2 = TOKENS.line[2];
 const TRANSPARENT = color(0, 0, 0, 0);
@@ -50,11 +49,16 @@ const bodyOf = {
   notice: scriptType("ui/components/dialogs/AnnouncementNoticeBody.ts.meta"),
 };
 
-/** 全屏根 + 遮罩（遮罩必须是第一个子节点：它在最底层，且编辑器里一眼能看到弹窗盖住整屏） */
+/**
+ * 全屏根 + 遮罩（遮罩必须是第一个子节点：它在最底层，且编辑器里一眼能看到弹窗盖住整屏）
+ *
+ * #1795：遮罩不再是 `fillRect` 现场画，而是 `lib/Scrim.prefab` 的实例 —— 半透明色的
+ * 唯一来源是那枚 prefab（`FillRect.fillColor` = `surface.scrim`）。
+ */
 function screenRoot(builder, name, maskName) {
   const root = builder.node(name, null, {});
   builder.ui(root, SCREEN.width, SCREEN.height);
-  const mask = builder.fillRect(maskName, root, { w: SCREEN.width, h: SCREEN.height, fill: SCRIM });
+  const mask = addScrim(builder, root, { name: maskName, w: SCREEN.width, h: SCREEN.height });
   return { root, mask };
 }
 
@@ -64,34 +68,45 @@ function buildConfirm() {
   const { root, mask } = screenRoot(b, "ConfirmDialog", "confirm_mask");
   const panelW = 420;
   const panelH = 210;
-  const panel = b.vectorPlate("confirm_panel", root, { w: panelW, h: panelH });
-  const eyebrow = b.text("confirm_eyebrow", panel, {
-    ...eyebrowAt(panelW, panelH),
-    w: EYEBROW.width,
-    h: EYEBROW.height,
-    text: "提示",
-    fontSize: 10,
-    color: GOLD_2,
-    hAlign: 0,
+  // #1795：面板是 `lib/Panel.prefab` 的实例（圆角底板 / 描边 / 铆钉只有那一份）。
+  // 实例的占位节点没有 `_children`，所以挂在面板上的内容走 `mountChildren`
+  // （引擎 `applyMountedChildren()` 展开时按 `targetInfo.localID` 挂回去，#1793）。
+  const panel = addPanel(b, root, { name: "confirm_panel", w: panelW, h: panelH });
+  let eyebrow;
+  let title;
+  let close;
+  let message;
+  let ok;
+  let cancel;
+  b.mountChildren(panel, () => {
+    eyebrow = b.text("confirm_eyebrow", panel, {
+      ...eyebrowAt(panelW, panelH),
+      w: EYEBROW.width,
+      h: EYEBROW.height,
+      text: "提示",
+      fontSize: 10,
+      color: GOLD_2,
+      hAlign: 0,
+    });
+    title = b.text("confirm_title", panel, { x: 0, y: 72, w: 360, h: 26, text: "确认标题", fontSize: 12, color: TEXT_1 });
+    // 标题下 44×1 短金线（`lib/Divider.prefab` 的实例，颜色就是它的缺省金）
+    addDivider(b, panel, { name: "confirm_underline", x: 0, y: 47, w: 44, h: 1 });
+    close = b.toneButton("confirm_close_button", panel, { x: 183, y: 80, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
+    message = b.text("confirm_message", panel, {
+      x: 0,
+      y: 6,
+      w: 336,
+      h: 52,
+      text: "这里写这次操作的后果，可换行。",
+      fontSize: 14,
+      lineHeight: 26,
+      color: TEXT_2,
+      overflow: 3,
+      wrap: true,
+    });
+    ok = b.toneButton("confirm_ok_button", panel, { x: -62, y: -64, w: 110, h: 40, text: "确定", fontSize: 14, tone: "danger" });
+    cancel = b.toneButton("confirm_cancel_button", panel, { x: 62, y: -64, w: 110, h: 40, text: "取消", fontSize: 14, tone: "ghost" });
   });
-  const title = b.text("confirm_title", panel, { x: 0, y: 72, w: 360, h: 26, text: "确认标题", fontSize: 12, color: TEXT_1 });
-  // 标题下 44×1 短金线（fill 画，不用 1px 描边）
-  b.fillRect("confirm_underline", panel, { x: 0, y: 47, w: 44, h: 1, fill: GOLD_3 });
-  const close = b.toneButton("confirm_close_button", panel, { x: 183, y: 80, w: 30, h: 30, text: "×", fontSize: 18, tone: "ghost" });
-  const message = b.text("confirm_message", panel, {
-    x: 0,
-    y: 6,
-    w: 336,
-    h: 52,
-    text: "这里写这次操作的后果，可换行。",
-    fontSize: 14,
-    lineHeight: 26,
-    color: TEXT_2,
-    overflow: 3,
-    wrap: true,
-  });
-  const ok = b.toneButton("confirm_ok_button", panel, { x: -62, y: -64, w: 110, h: 40, text: "确定", fontSize: 14, tone: "danger" });
-  const cancel = b.toneButton("confirm_cancel_button", panel, { x: 62, y: -64, w: 110, h: 40, text: "取消", fontSize: 14, tone: "ghost" });
 
   b.custom(bodyOf.confirm, root, {
     mask: { __id__: mask },

@@ -19,6 +19,7 @@
  * 用法：node client/tools/gen-growth-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, vec3, TOKENS, color, addNestedShell } = require("./lib/prefab-builder.cjs");
+const { addGlassPanel, addDivider } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 玉色（tokens 的 jade，生成器其它批没抄，这里按令牌补一个） */
@@ -180,7 +181,8 @@ function buildKind(k) {
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: k.title });
   // ① 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的 paintRoundedPanel）
-  const center = b.glassPanel(k.center, root, {
+  const center = addGlassPanel(b, root, {
+    name: k.center,
     x: GEOM.center.x,
     y: GEOM.center.y,
     w: GEOM.center.width,
@@ -205,7 +207,7 @@ function buildKind(k) {
   const infoSlot = b.group(k.infoSlot, root, { x: 0, y: 0 });
   const attributeSlot = b.group(k.attributeSlot, root, { x: GEOM.attribute.x, y: GEOM.attribute.y });
   // ④ 右栏消耗区：分隔线 + 两行 kv（名称贴左缘、数值贴右缘，与 createGrowthCostRow 同式）
-  b.fillRect(k.divider, root, { x: GEOM.cost.centerX, y: GEOM.cost.lineY, w: GEOM.cost.width, h: 1, fill: T.line[1] });
+  addDivider(b, root, { name: k.divider, x: GEOM.cost.centerX, y: GEOM.cost.lineY, w: GEOM.cost.width, h: 1, color: T.line[1] });
   const costRow = b.group(k.cost, root, { x: GEOM.cost.centerX, y: GEOM.cost.costY, w: GEOM.cost.width, h: GEOM.cost.height });
   b.text(`${k.cost}_label`, costRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.costText, fontSize: 11, color: T.text[3], hAlign: 0 });
   const costValue = b.text(`${k.cost}_value`, costRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "—", fontSize: 12, color: T.text[1], hAlign: 2 });

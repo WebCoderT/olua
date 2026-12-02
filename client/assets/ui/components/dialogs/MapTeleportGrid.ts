@@ -49,21 +49,36 @@ export default class MapTeleportGrid extends Component {
   @property({ type: Prefab })
   public cellPrefab: Prefab | null = null;
 
+  /**
+   * 网格 prefab 自带的那颗样板格子（`map_cell_sample`）
+   *
+   * 它让「单独打开 `MapTeleportGrid.prefab`」也能看到真实一格（用户口径：所有 prefab 打开
+   * 即真效果）。弹窗里这颗**承担第 1 张图**（生成器只额外挂 `slice(1)` 的格子），
+   * 所以按数据刷新时它就是 `cells[0]`，不多不少。
+   */
+  @property({ type: Node })
+  public sampleCell: Node | null = null;
+
   /** 每个格子当前的数据（节点复用，点击时按节点取回来） */
   private cells = new Map<Node, MapCellData>();
   /** 已经接过点击的格子（复用的节点不能重复 `onTap`，否则点一次发两次传送） */
   private tapped = new Set<Node>();
 
+  /** prefab 里已经摆好的格子（样板 + 生成器挂的实例；不含运行时补的） */
+  private get presetCells(): Node[] {
+    return this.node.children.filter((cell) => cell !== this.sampleCell);
+  }
+
   /** prefab 里已经摆好的格子数（`setCells` 超出这个数就会 warn） */
   public get cellCount(): number {
-    return this.node.children.length;
+    return this.presetCells.length;
   }
 
   /** 按数据刷新格子：多的隐藏、缺的用 `cellPrefab` 补（补不到就 warn 并停） */
   public setCells(data: MapCellData[]): void {
-    const preinstalled = this.node.children.length;
+    const preinstalled = this.presetCells.length;
     for (let index = 0; index < data.length; index += 1) {
-      let cell = this.node.children[index];
+      let cell = this.presetCells[index];
       if (!cell) {
         cell = this.mountCell(data[index]) ?? undefined;
         if (!cell) {
@@ -76,8 +91,9 @@ export default class MapTeleportGrid extends Component {
       this.fill(cell, data[index]);
     }
     // prefab 里铺的格子比数据多（运营删了图）：多余的隐藏，Layout 会重排
-    for (let index = data.length; index < this.node.children.length; index += 1) {
-      this.node.children[index].active = false;
+    const preset = this.presetCells;
+    for (let index = data.length; index < preset.length; index += 1) {
+      preset[index].active = false;
     }
   }
 
