@@ -635,6 +635,14 @@ export type LotteryDrawResponse = {
    */
   results: LotteryDrawResult[];
   /**
+   * 抽奖扣费后的绑定元宝余额（客户端以它为准刷新，不做本地扣减）
+   */
+  bindGold: number;
+  /**
+   * 发奖后的背包网格（客户端整体替换本地存档；与存档 data.bag 同构）
+   */
+  bag: Record<string, unknown>;
+  /**
    * 发奖后的角色修订号（客户端拿它续上乐观锁基线）
    */
   revision: number;

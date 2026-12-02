@@ -1883,7 +1883,8 @@ export class RolesService {
       });
     }
     if (gained.length > 0) this.eventLogs.recordMany(gained);
-    return { results, revision };
+    // 余额与背包一并下发（商城购买同口径）：客户端不做本地扣减 / 入包推演，以服务端这份为准
+    return { results, bindGold: Math.max(0, Math.floor(Number(data.bindGold) || 0)), bag: data.bag, revision };
   }
 
   /** 加权随机一次：Σweight 为分母，权重越大概率越高（保存时已保证 weight ≥ 1） */

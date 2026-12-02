@@ -24222,6 +24222,15 @@
               "$ref": "#/components/schemas/LotteryDrawResultDto"
             }
           },
+          "bindGold": {
+            "type": "number",
+            "description": "抽奖扣费后的绑定元宝余额（客户端以它为准刷新，不做本地扣减）"
+          },
+          "bag": {
+            "type": "object",
+            "description": "发奖后的背包网格（客户端整体替换本地存档；与存档 data.bag 同构）",
+            "additionalProperties": true
+          },
           "revision": {
             "type": "number",
             "description": "发奖后的角色修订号（客户端拿它续上乐观锁基线）"
@@ -24229,6 +24238,8 @@
         },
         "required": [
           "results",
+          "bindGold",
+          "bag",
           "revision"
         ]
       },
