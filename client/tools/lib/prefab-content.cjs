@@ -152,6 +152,8 @@ const CONTENT_SAMPLES = [
     rel: "ui/prefabs/dialogs/LotteryItemRow.prefab",
     comp: scriptType("ui/components/dialogs/LotteryItemRow.ts.meta"),
     sample: "lottery_row_sample",
+    requiredProps: [],
+    distinctProps: [],
   },
   {
     prefab: "NpcShopDialog.prefab",
