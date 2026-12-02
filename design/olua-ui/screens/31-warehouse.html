@@ -12,11 +12,11 @@
 <style>
 /* ── 仓库 600×540：计数行 + 格子滚动区（576×368，11 列 × 28 行）+ 一键整理
    与 warehouseDialogLayout 同源：计数行 / 按钮几何与背包同款，网格挂滚动视图 */
-.wrap{position:relative;width:600px;height:540px}
+.wrap{position:relative;width:600px;height:460px}
 .wrap .panel-body{padding-inline:10px}
 .count-line{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px;
   font-size:11px;color:var(--text-4);letter-spacing:.06em}
-.wgrid-scroll{height:374px;overflow:auto;padding-right:4px}
+.wgrid-scroll{height:294px;overflow:auto;padding-right:4px}
 .grid{display:grid;grid-template-columns:repeat(11,50px);gap:var(--gap-slot);justify-content:center}
 .slot .glyph{font-family:var(--font-display);font-size:19px}
 /* 悬停速览防出界：统一向下弹（滚动容器内上方会被裁）+ 最左列左对齐、最右列右对齐 */
