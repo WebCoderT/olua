@@ -57,15 +57,19 @@ function geometryOverrides(root, opt) {
 /** 默认屏幕尺寸（`configs/utils/layout/ScreenLayout.designResolution`） */
 const SCREEN = { width: 1920, height: 1080 };
 
-/** 全屏遮罩实例（缺省铺满整屏，与旧 `screenRoot()` 的 mask 等价） */
+/** 全屏遮罩实例（缺省铺满整屏，与旧 `screenRoot()` 的 mask 等价；`opt.color` 覆盖 FillRect 颜色） */
 function addScrim(b, parentId, opt = {}) {
   const part = LIB_PARTS.scrim;
+  const overrides = [
+    { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? SCREEN.width, opt.h ?? SCREEN.height) },
+  ];
+  if (opt.color) {
+    overrides.push({ comp: `${part.root}|${scriptType("ui/components/common/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
+  }
   return b.instance(parentId, {
     rel: part.rel,
     name: opt.name ?? part.root,
-    overrides: [
-      { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? SCREEN.width, opt.h ?? SCREEN.height) },
-    ],
+    overrides,
   });
 }
 

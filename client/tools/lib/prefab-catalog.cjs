@@ -16,7 +16,8 @@
  *
  * `system` 通用系统（确认 / 设置 / 举报 / 公告 / 死亡）、`role` 角色养成、
  * `item` 背包与商城、`social` 社交帮会、`quest` 任务与排行、`world` 地图与传送、
- * `skill` 技能、`hud` 常驻 HUD、`shell` 弹窗外壳。
+ * `skill` 技能、`hud` 常驻 HUD、`shell` 弹窗外壳、`scene` 场景整版（登录页这类
+ * 常驻全屏界面，#1815 起界面静态化：prefab 挂场景实例，代码只接线）。
  *
  * 新加 prefab 必须在这里登记，否则 `tools/audit-prefab-composition.cjs` 会报
  * 「未登记」—— 这一条替代了「按目录猜归属」。
@@ -134,6 +135,9 @@ const FEATURES = {
   RouteLine: "hud",
   ShortcutKeySlot: "hud",
   SmallMap: "hud",
+
+  // 场景整版（常驻全屏界面：prefab 挂场景实例，代码只接线）
+  LoginView: "scene",
 };
 
 /** prefab 名（不带 `.prefab`）→ 层级 */

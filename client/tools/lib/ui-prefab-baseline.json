@@ -1,7 +1,7 @@
 {
   "client/assets/ui/Game.ts": 15,
   "client/assets/ui/Loading.ts": 27,
-  "client/assets/ui/Login.ts": 45,
+  "client/assets/ui/Login.ts": 9,
   "client/assets/ui/RoleSelector.ts": 81,
   "client/assets/ui/components/GuideOverlay.ts": 19,
   "client/assets/ui/components/common/Badge.ts": 4,
