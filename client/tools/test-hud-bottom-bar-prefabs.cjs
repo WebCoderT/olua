@@ -2,11 +2,13 @@
 /**
  * HUD 底栏固定件 prefab 化单测（#1632 批 2）
  *
- * A. 两份 prefab 的结构：根排第一 / data 与 PrefabInfo.root 指向真实根 / 每条 Info 恰好一个宿主 /
- *    无 dangling / 契约节点在位 / 组件 @property 全绑且类型正确
- * B. 接线：Game 两个 @property + start 两处注入 + import；Game.scene 两个 uuid == prefab meta；
- *    两个门面都「prefab 优先、缺件 console.warn 后退回旧样式工厂」，点击拦截两条路都登记
- * C. 载体检查：底板是 GlassPanel、图标槽有 Graphics / 空 Sprite（Graphics 现画与 Sprite 填帧的落点）
+ * A. 三份子件 prefab（BottomNavButton / ShortcutKeySlot / BottomBar）的结构：根排第一 /
+ *    data 与 PrefabInfo.root 指向真实根 / 每条 Info 恰好一个宿主 / 无 dangling /
+ *    契约节点在位 / 组件 @property 全绑且类型正确
+ * B. #1813：BottomBar.prefab 填满 —— 全部子件（7 按钮 / 5 快捷键 / 经验条 / 血蓝球 /
+ *    挂机 / 成长入口）是嵌套实例，根上 BottomBarView 集中引用；文案烘进 prefab
+ * C. 接线：Game 不再声明子件 @property、构造 BottomBar 只传 prefab；门面只
+ *    「实例化 prefab + 按 View 引用传数据 / 绑事件」，不再退回样式工厂
  *
  * 说明：**不锁**精确像素与配色值（外观归 prefab），只锁结构与绑定。
  *
@@ -138,34 +140,69 @@ try {
 
   //#endregion
 
-  //#region B. 接线
+  //#region B. BottomBar.prefab 填满（#1813：所见即所得，门面只传数据 / 绑事件）
 
-  for (const field of ["bottomNavButtonPrefab", "shortcutKeySlotPrefab"]) {
-    check(`Game：声明 @property ${field}`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}: Prefab \\| null`).test(game));
+  const bar = checkStructure("BottomBar", "BottomBar");
+  const barView = bar.compOf(bar.root, compressUuid(metaUuid("assets/ui/components/hud/BottomBarView.ts.meta")));
+  check("BottomBar：BottomBarView 组件在根上", Boolean(barView));
+  const refLen = (key) => (Array.isArray(barView?.[key]) ? barView[key].length : 0);
+  const refNode = (key) => bar.objs[barView?.[key]?.__id__];
+  check("BottomBar：@property navButtons 引用 6 颗主按钮", refLen("navButtons") === 6, `${refLen("navButtons")} 个`);
+  check("BottomBar：@property settingsButton / expBar / hpOrb / mpOrb / autoFight / shortcutBar 全绑且是节点",
+    ["settingsButton", "expBar", "hpOrb", "mpOrb", "autoFight", "shortcutBar"].every((k) => refNode(k)?.__type__ === "cc.Node"));
+  check("BottomBar：@property shortcutSlots 引用 5 格快捷键", refLen("shortcutSlots") === 5, `${refLen("shortcutSlots")} 个`);
+  check("BottomBar：@property growthEntries 引用 2 颗成长入口", refLen("growthEntries") === 2, `${refLen("growthEntries")} 个`);
+
+  for (const key of ["role", "bag", "skill", "group", "friend", "mall"]) {
+    check(`BottomBar：嵌套实例 bottom_nav_${key} 在位`, Boolean(bar.byName(`bottom_nav_${key}`)));
   }
-  check("Game：start 注入 BottomNavButton", /BottomNavButton\.setPrefab\(this\.bottomNavButtonPrefab\)/.test(game));
-  check("Game：start 注入 ShortcutKeySlot", /ShortcutKeySlot\.setPrefab\(this\.shortcutKeySlotPrefab\)/.test(game));
-  check("Game：import BottomNavButton / ShortcutKeySlot", /import BottomNavButton from/.test(game) && /import ShortcutKeySlot from/.test(game));
-
-  const sceneUuidOf = (field) => {
-    const m = new RegExp(`"${field}": \\{\\s*\\n\\s*"__uuid__": "([^"]+)",\\s*\\n\\s*"__expectedType__": "cc\\.Prefab"`).exec(gameScene);
-    return m?.[1] ?? null;
+  check("BottomBar：独立设置按钮实例 bottom_nav_settings 在位", Boolean(bar.byName("bottom_nav_settings")));
+  for (const label of ["1", "2", "3", "4", "5"]) {
+    check(`BottomBar：快捷键实例 shortcut_slot_${label} 在位`, Boolean(bar.byName(`shortcut_slot_${label}`)));
+  }
+  for (const name of ["RoleExpBar", "role_hporb", "role_mporb", "auto_fight_button", "growth_entry_title", "growth_entry_soul"]) {
+    check(`BottomBar：嵌套实例 ${name} 在位`, Boolean(bar.byName(name)));
+  }
+  // 文案烘进 prefab（所见即所得；运行时 setLabel 写同一份值是数据幂等）——
+  // hud 子件实例不被 expandInstances 展开（那只认 lib 目录），直接读盘上 override
+  const rawBar = JSON.parse(read("assets/ui/prefabs/hud/BottomBar.prefab"));
+  const overrideStrings = (name) => {
+    const node = rawBar.find((o) => o.__type__ === "cc.Node" && o._name === name);
+    const inst = node?._prefab && rawBar[node._prefab.__id__]?.instance && rawBar[rawBar[node._prefab.__id__].instance.__id__];
+    return (inst?.propertyOverrides ?? []).map((r) => rawBar[r.__id__]).filter((ov) => ov?.propertyPath?.[0] === "_string").map((ov) => ov.value);
   };
-  for (const [field, meta] of [["bottomNavButtonPrefab", "BottomNavButton.prefab.meta"], ["shortcutKeySlotPrefab", "ShortcutKeySlot.prefab.meta"]]) {
-    const bound = sceneUuidOf(field);
-    const metaId = metaUuid(`assets/ui/prefabs/hud/${meta}`);
-    check(`Game.scene：${field} 绑定的是 ${meta}`, bound === metaId, `scene=${bound} meta=${metaId}`);
+  check("BottomBar：设置按钮文案「设置」烘进 prefab", overrideStrings("bottom_nav_settings").includes("设置"));
+  check("BottomBar：血球小标题「生命」烘进 prefab", overrideStrings("role_hporb").includes("生命"));
+  check("BottomBar：蓝球小标题「法力」烘进 prefab", overrideStrings("role_mporb").includes("法力"));
+
+  //#endregion
+
+  //#region C. 接线（Game / 场景 / 门面）
+
+  for (const gone of ["bottomNavButtonPrefab", "shortcutKeySlotPrefab", "growthEntryPrefab", "autoFightButtonPrefab", "roleExpBarPrefab", "roleOrbPrefab"]) {
+    check(`Game：已删子件 @property ${gone} 不回流`, !new RegExp(`\\b${gone}: Prefab`).test(game));
   }
+  check("Game：构造 BottomBar 只传四份 prefab（全部子件在 BottomBar.prefab 里）",
+    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.chatMessageRowPrefab\)/.test(game));
+  check("Game.scene：孤儿 prefab 字段已清（与 Game.ts 的 @property 一一对应）",
+    !/"(bottomNavButtonPrefab|shortcutKeySlotPrefab|growthEntryPrefab|autoFightButtonPrefab|roleExpBarPrefab|roleOrbPrefab)"/.test(gameScene));
 
-  check("BottomNavButton：走 prefab 实例化", /instantiate\(prefab\)/.test(navSource));
-  check("BottomNavButton：缺件告警并退回旧样式工厂", /console\.warn\("\[bottom-nav\][\s\S]{0,300}applyBottomNavBarButtonStyle/.test(navSource));
+  const barFacade = read("assets/ui/components/hud/BottomBar.ts");
+  check("BottomBar 门面：实例化填满的 prefab 挂自己下面", /const instance = instantiate\(prefab\) as Node/.test(barFacade) && /instance\.setParent\(this\)/.test(barFacade));
+  check("BottomBar 门面：按 BottomBarView 引用分发子件", /instance\.getComponent\(BottomBarView\)/.test(barFacade) && /view\.isComplete\(\)/.test(barFacade));
+  check("BottomBar 门面：缺件告警不半残打开", /console\.warn\("\[bottom-bar\] prefab 缺 BottomBarView/.test(barFacade));
+  check("BottomBar 门面：不再改样式 / 自摆位（几何全在 prefab）",
+    !/setContentSize|setPosition\(|addComponent\(Graphics\)|GameUiHelper\.create(VectorBar|RoundOrb|GlassPlate|Node|Label|Sprite)/.test(barFacade));
+
+  check("BottomNavButton：外观取自传入的 prefab 实例节点", /node\.getComponent\(BottomNavButtonView\)/.test(navSource));
+  check("BottomNavButton：缺件告警、不再退回样式工厂", /console\.warn\("\[bottom-nav\] 实例缺 BottomNavButtonView/.test(navSource) && !/applyBottomNavBarButtonStyle|instantiate\(/.test(navSource));
   check("BottomNavButton：图标按入口 key 现画", /navIconOf\(this\.config\.key\)/.test(navSource));
-  check("BottomNavButton：点击拦截在 prefab 路径也登记", /blockClickThrough\(this\)/.test(navSource));
+  check("BottomNavButton：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(navSource));
 
-  check("ShortcutKeySlot：走 prefab 实例化", /instantiate\(prefab\)/.test(slotSource));
-  check("ShortcutKeySlot：缺件告警并退回旧样式工厂", /console\.warn\("\[shortcut-slot\][\s\S]{0,300}applyShortcutKeyStyle/.test(slotSource));
+  check("ShortcutKeySlot：外观取自传入的 prefab 实例节点", /node\.getComponent\(ShortcutKeySlotView\)/.test(slotSource));
+  check("ShortcutKeySlot：缺件告警、不再退回样式工厂", /console\.warn\("\[shortcut-slot\] 实例缺 ShortcutKeySlotView/.test(slotSource) && !/applyShortcutKeyStyle|instantiate\(/.test(slotSource));
   check("ShortcutKeySlot：按键名在调用处给", /view\.setKeyLabel\(label\)/.test(slotSource));
-  check("ShortcutKeySlot：点击拦截在 prefab 路径也登记", /blockClickThrough\(this\)/.test(slotSource));
+  check("ShortcutKeySlot：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(slotSource));
 
   //#endregion
 } catch (error) {
