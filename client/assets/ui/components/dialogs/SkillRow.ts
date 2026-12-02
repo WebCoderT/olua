@@ -151,6 +151,10 @@ export default class SkillRow extends Component {
 
     // ── 名称 / 说明 / 快捷键 ──
     const nameCenterY = top - descCfg.paddingY - descCfg.nameHeight / 2;
+    // 名称可用宽度要扣掉右侧快捷键列，**中心点也按可用宽度算**（#1771）：
+    // 只缩宽度不改 x，左缘会从说明列左缘右移半个快捷键宽（45px），长名字会压到快捷键上
+    const shortcutCfg = cfg.shortcut;
+    const nameWidth = shortcutText ? descCfg.width - shortcutCfg.width : descCfg.width;
     if (this.nameLabel) {
       // 基础攻击不显示「N 级」：它永远 1 级，写个等级只会让人以为还能升（#1743）
       const suffix = !learned
@@ -159,7 +163,7 @@ export default class SkillRow extends Component {
           ? getText("skill_basic_level_note")
           : getText("label_skill_level", { level });
       this.nameLabel.string = `${skillConfig.label} (${suffix})`;
-      this.placeLabel(this.nameLabel, descLeft + descCfg.width / 2, nameCenterY, descCfg.width, descCfg.nameHeight);
+      this.placeLabel(this.nameLabel, descLeft + nameWidth / 2, nameCenterY, nameWidth, descCfg.nameHeight);
     }
     if (this.descLabel) {
       this.descLabel.string = descText;
@@ -172,7 +176,6 @@ export default class SkillRow extends Component {
       );
     }
     if (this.shortcutLabel) {
-      const shortcutCfg = cfg.shortcut;
       // 没绑键位就不占位（改前：`shortcutLabel` 为空时根本不建这个节点）
       this.shortcutLabel.node.active = !!shortcutText;
       if (shortcutText) {
@@ -184,11 +187,6 @@ export default class SkillRow extends Component {
           shortcutCfg.width,
           descCfg.nameHeight,
         );
-      }
-      // 名称要避让快捷键标注（右对齐那一列），否则长名字会压上去
-      if (this.nameLabel) {
-        const nameWidth = shortcutText ? descCfg.width - shortcutCfg.width : descCfg.width;
-        this.nameLabel.node.getComponent(UITransform)?.setContentSize(nameWidth, descCfg.nameHeight);
       }
     }
 

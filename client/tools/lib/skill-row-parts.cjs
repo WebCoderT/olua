@@ -82,7 +82,9 @@ function addSkillRow(b, parentId, opt = {}) {
 
   // 名称（左对齐，宽度让出快捷键那一列）+ 说明（换行）+ 快捷键（右对齐）
   const name = b.text("skill_name", root, {
-    x: descLeft + R.desc.width / 2,
+    // 宽度要让出快捷键列，中心点也按**可用宽度**算（#1771）：
+    // 只缩宽度不改 x 会让左缘从说明列左缘右移半个快捷键宽，与运行时口径不一致
+    x: descLeft + (R.desc.width - R.shortcut.width) / 2,
     y: nameCenterY,
     w: R.desc.width - R.shortcut.width,
     h: R.desc.nameHeight,
