@@ -478,6 +478,10 @@
       "__uuid__": "a225a2fc-29a7-4781-b3bd-d9f341e4cddb",
       "__expectedType__": "cc.Prefab"
     },
+    "npcShopDialogPrefab": {
+      "__uuid__": "26f2eb2d-5dd3-421e-980e-912a99fdb545",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
