@@ -519,7 +519,7 @@ export function LotteryPoolsPage() {
                     type="button"
                     aria-label={`删除第 ${index + 1} 行`}
                     disabled={!canWrite}
-                    className="text-xs text-ink-4 transition hover:text-red-400 disabled:opacity-40"
+                    className="text-xs text-ink-4 transition hover:text-ember-3 disabled:opacity-40"
                     onClick={() => setItemDrafts((drafts) => drafts.filter((_, lineIndex) => lineIndex !== index))}
                   >
                     ×

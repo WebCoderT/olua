@@ -65,6 +65,7 @@ const NESTED_SHELL_PREFABS = [
   "RebirthDialog",
   "RoleInfoDialog",
   "SettingsDialog",
+  "LotteryDialog",
   "SkillDetailDialog",
   "SkillListDialog",
   "SkillShortcutSettingDialog",
