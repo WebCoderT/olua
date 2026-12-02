@@ -481,7 +481,11 @@ export const roleSelectorLayout = {
     subPosition: new Vec2(654, 10),
     buttonPosition: new Vec2(654, -60),
     titleFontSize: T.fontSize.f16,
+    /** 标题框（宽度够放最长文案即可；生成器与 ts 都按它摆） */
+    titleSize: new Size(400, 24),
     subFontSize: T.fontSize.f12,
+    /** 说明行高（顶对齐 + 自动撑高的 wrapped label） */
+    subLineHeight: 22,
     buttonSize: new Size(220, 44),
     buttonFontSize: T.fontSize.f14,
     subWidth: 300,

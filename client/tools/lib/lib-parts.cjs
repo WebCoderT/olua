@@ -142,6 +142,14 @@ function addScrollArea(b, parentId, opt = {}) {
   if (typeof opt.spacingY === "number") {
     overrides.push({ comp: `${part.content}|cc.Layout`, path: ["_spacingY"], value: opt.spacingY });
   }
+  // 内容容器 Layout 的任意字段 override（键 = cc.Layout 序列化字段名，如 _layoutType /
+  // _spacingX / _paddingLeft）：网格列表（GRID + 两列 + padding）这类排布口径由调用方给，
+  // 底板只管「竖向滚动 + 行距」的缺省形态。
+  if (opt.layout) {
+    for (const [key, value] of Object.entries(opt.layout)) {
+      overrides.push({ comp: `${part.content}|cc.Layout`, path: [key], value });
+    }
+  }
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
 }
 
