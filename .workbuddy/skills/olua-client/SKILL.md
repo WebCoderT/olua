@@ -475,6 +475,15 @@ close() {
   两条硬约束：① 嵌套实例的**占位节点不能挂 children**，动作区（按钮 / 角标）必须作**兄弟节点**
   摆在绝对坐标上（`ListRow` 刻意不含动作区）；② 占位节点在 JSON 里**没有 `_name`**，
   名字只能靠 `_name` override，断言也只能按 override 找 —— 按节点名找永远是空。
+- **分组型内容：prefab 里就是运行时那一份，不受「恰好一枚」约束**（#1788，传送弹窗
+  `map_teleport_content`）：这类内容天生是「若干分组 × 若干格」，只有一枚行 prefab 摆不出分组观感。
+  登记位是 `lib/prefab-content.cjs` 的 `GROUPED_CONTENTS`（`titlePrefix / gridPrefix / cellPrefix /
+  types / cellParts`），`groupedContentErrors()` 逐条校验：子节点成对（标题 + 网格）、标题是
+  `TextLabel` 实例、网格是 GRID `Layout`、每格 `<cellPrefix><id>` 且两态四件齐全。
+  内容由生成器**按 `server/data/config-sync.sql` 现读**（`lib/config-seed.cjs`；分组顺序与标题镜像
+  `server/src/common/constants/map-config.ts`），所以「运营加了图」= 重导快照 + 重跑生成器。
+  两态（常态 / 锁定态）**各摆一套件、运行时只切 `active`** —— 用 `UIOpacity` 压暗、改 `Label.color`
+  或算 `cellSize / buttonY` 都是「代码决定效果」，`audit-dialog-static` 的 `TELEPORT_STYLE_FREE` 拦。
 - **代码用 Graphics 现画的东西（圆 / 线 / 圆角矩形）烘进 prefab 必然消失** → 换成组件载体：
   `FillRect`（矩形 / 全屏遮罩）/ `FillCircle`（圆）/ `RoundRect`（圆角 + 描边；`lineWidth: 0` 只填充、
   填充透明 + `lineWidth > 0` 只描边）/ `VectorPlate`（底板）/ `ToneButton`（按钮）/ `GlassPanel`
