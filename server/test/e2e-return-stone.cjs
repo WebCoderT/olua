@@ -647,9 +647,10 @@ async function startApp() {
         condition: { type: "collect", target: "return_stone_920", count: 1 },
       },
     });
-    // 只验「持有 N 个回城石」这个条件：它走 `itemExists`（= `itemTypeOf`）。
-    // 奖励物品那一路**暂时不进这条断言** —— `AchievementRewardItemDto` 没有 class-validator
-    // 装饰器，whitelist 会把 `goodId` 剥成空串（见 #1781，与本 PR 无关的存量 bug）
+    // 只验「持有 N 个回城石」这个条件（走 `itemExists` = `itemTypeOf`）。
+    // **奖励物品那一路现在验不了**：`AchievementRewardItemDto` 没有 class-validator 装饰器，
+    // whitelist 会把 `goodId` 剥成空串 → 任何物品都配不进奖励（见 #1783，与回城石无关的存量 bug）。
+    // 等 #1783 修好后，把 `rewards: { items: [...] }` 加回来再补一条断言。
     check(ach.code === 0, "成就能拿回城石当「持有」目标（itemTypeOf 认识它）", ach.message);
     const ghostAch = await api("POST", "admin/achievements", {
       token: adminToken,
