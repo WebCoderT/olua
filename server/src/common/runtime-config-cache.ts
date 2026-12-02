@@ -956,76 +956,13 @@ function parseDamageCoefficients(raw: string): unknown[] {
 
 //#region 转生（#1781）
 
-/** 转生配置行（`rebirths` 表；运行时只留参与判定的四列） */
-export interface RebirthSource {
-  /** 第几转（1 起） */
-  times: number;
-  /** 这一转要求的最低等级（`>=` 达标；转生后等级扣掉这么多） */
-  level_need: number;
-  /** 转生次数达到这一行之后的属性倍率（只乘等级曲线那一份） */
-  attr_rate: number;
-  /** 展示名（客户端弹窗标题） */
-  label: string;
-}
-
-/** 按第几转升序的配置；null = 空表（没配 → 不能转生） */
-let rebirthRows: RebirthSource[] | null = null;
-
 /**
- * 装进转生配置（`rebirths` 表）
+ * 转生的运行时投影放在 `constants/rebirth-runtime`（那边**自包含**，`tools/test-rebirth.ts`
+ * 能直接导入把「空表 = 没配 / 倍率回落 / 不跳号」三条钉死）。
  *
- * **空表 = 没配**：`nextRebirthOf` 返回 null（谁都不能转），`rebirthRateOf` 回到 1。
- * 与 #655 起「空表就是没配、不回落出厂值」同一口径 —— 回落会让「运营把行删光」
- * 变成「偷偷按 1000 / 2000 继续生效」，这种静默兜底比报错难查得多。
+ * 这里只做转出：调用方仍从本模块取（与其它配置同一入口，`refreshAll` 灌装配对的仍是本模块）。
  */
-export function applyRebirthOverrides(rows: RebirthSource[]): void {
-  if (!rows.length) {
-    rebirthRows = null;
-    return;
-  }
-  rebirthRows = rows
-    .map((row) => ({
-      times: Math.floor(numberOr(row.times)),
-      level_need: Math.floor(numberOr(row.level_need)),
-      attr_rate: numberOr(row.attr_rate),
-      label: String(row.label ?? ""),
-    }))
-    .filter((row) => row.times > 0)
-    .sort((a, b) => a.times - b.times);
-}
-
-/**
- * 转生 N 次后的属性倍率
- *
- * - `N = 0`（没转过）→ 1，不读配置；
- * - 查 `times <= N` 的最后一条：正常路径就是第 N 行；某行被删掉时回落到更早那一行，
- *   而不是直接回到 1 —— 倍率凭空消失会让战力瞬间掉一半，比「停在上一档」难解释得多。
- */
-export function rebirthRateOf(reborn: number | undefined): number {
-  const times = Math.floor(numberOr(reborn));
-  if (!rebirthRows || times <= 0) return 1;
-  let rate = 1;
-  for (const row of rebirthRows) {
-    if (row.times > times) break;
-    if (row.attr_rate > 0) rate = row.attr_rate;
-  }
-  return rate;
-}
-
-/**
- * 下一转的配置（`times = reborn + 1`）
- *
- * **不跳号**：`reborn = 0` 而只配了第 2 转时返回 null —— 「第 1 转都没配，怎么就转第 2 转」。
- * 返回 null 就是「到头了 / 没配」，调用方据此给不同的拒绝理由。
- */
-export function nextRebirthOf(reborn: number | undefined): RebirthSource | null {
-  const next = Math.floor(numberOr(reborn)) + 1;
-  return rebirthRows?.find((row) => row.times === next) ?? null;
-}
-
-/** 配了几转（装载日志 / 空表 warn 用） */
-export function rebirthCount(): number {
-  return rebirthRows?.length ?? 0;
-}
+export { applyRebirthOverrides, nextRebirthOf, rebirthCount, rebirthRateOf } from "./constants/rebirth-runtime";
+export type { RebirthSource } from "./constants/rebirth-runtime";
 
 //#endregion

@@ -239,7 +239,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         revision   INTEGER NOT NULL DEFAULT 1,
         corrupted  INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
+        updated_at INTEGER NOT NULL,
+        -- 转生（#1781）：真相是存档里的 data.rebirths（只增的历史流水），这两列是它的索引投影，
+        -- 供列表 / 榜单 / 门槛判定直接读，不必每次都解 JSON。
+        -- **写在表尾**：旧库是 ensureColumn 追加的（也是表尾），新库按这个顺序建 —— 两边列序一致，
+        -- 迁移只补值不改结构（列序对齐能让「老库 vs 新库」的 schema 差异只剩数据）。
+        reborn        INTEGER NOT NULL DEFAULT 0,
+        reborn_offset INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS idx_roles_account ON roles(account_id);
       -- 按区索引（#959）：分区榜每次重算读**整区**角色，区名查重 / 按名找人也都按它收口。
