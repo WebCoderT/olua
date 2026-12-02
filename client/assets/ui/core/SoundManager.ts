@@ -17,14 +17,13 @@ const MOVE_MIN_GAP_MS = 80;
  * 运营在管理端「音效配置」里改的 14 项，客户端按 **key** 播 —— 文件路径 / 音量 / 循环 / 开关
  * 全部来自服务端，客户端不存一份默认值（没下发就不响，见 `configs/game-config` 区 21）。
  *
- * 调用点一共 14 个 key，全在「服务端已经确认」的那一行之后（别提前播，那会把「点了但被拒」
+ * 调用点一共 13 个 key，全在「服务端已经确认」的那一行之后（别提前播，那会把「点了但被拒」
  * 演成「成功」）：
  *
  * | key | 调用点 |
  * |---|---|
  * | `login_bgm` | `ui/Login.start` 起播、`ui/core/SceneManager.loadScene` 停 |
  * | `ui_click` | **所有按钮**：`bindClick(node)`（`UiHelper.createButton` / `createToggle` 自动挂，其余手写按钮各自贴一行） |
- * | `warrior_attack` | `skills/warrior.skill_1000`（只对战士） |
  * | `monster_attack` | `ui/core/MonsterManager.playServerAttack` / `playServerCast`（怪物普攻与施法，所有怪物共用） |
  * | `monster_die` | `ui/core/MonsterManager.applyDamage` 死亡分支（各类击杀清场的唯一汇点） |
  * | `role_die_man` / `role_die_woman` | `ui/Game.checkRoleDeath`（按 `role.sex` 选一个） |
@@ -35,6 +34,11 @@ const MOVE_MIN_GAP_MS = 80;
  * | `bag_resort` | `ui/core/StorageManager.tidyBag`（一键整理）+ `moveBagGood`（拖动搬格） |
  * | `level_up` | `ui/core/StorageManager.applyKillReward` / `applyPartyExpGain` |
  * | `map_teleport` | `ui/Game.start`（**传送后进图、角色显示出来时**，不是点传送的瞬间） |
+ *
+ * 除此之外还有一条**按路径播**的通道（#1767，`playFile`）：技能释放音效跟着技能行走 ——
+ * 路径存在技能行（`skills.cast_audio`）里，不走上面这份固定 key 清单。技能是数据行，
+ * 可以随运营增删，而「一个 key 对应一段播放代码」那套要求每加一个技能就改一次客户端，
+ * 不适用于它们。`warrior_attack`（战士普攻音）就是随这次改造下线的：普攻也是技能。
  *
  * ## 为什么点击音不走「逐个按钮写一行」
  *
@@ -217,6 +221,28 @@ export default class SoundManager {
     music.volume = volume;
     music.play();
     this.musicKey = key;
+  }
+
+  /**
+   * 按**资源路径**播一条一次性音效（#1767：技能释放音效）
+   *
+   * 与 `play(key)` 的区别只有「配置从哪来」：那边读音效配置（文件 / 音量 / 循环 / 开关，
+   * 运营在音效页改），这里路径就是调用方给的（技能行 `skills.cast_audio`）。所以：
+   * - 空串直接返回（= 这个技能没配音效）；
+   * - 只走一次性那一路（技能音不会循环）；
+   * - 音量由调用方给（技能表上没有音量列，0.8 与既有音效的出厂音量同档），
+   *   文件本身太响 / 太轻时换文件，而不是再加一列没人填的配置。
+   *
+   * 加载失败仍然静默（`clipOf` 已经 warn 过）—— 音效是表现层，缺一个不该打断战斗。
+   */
+  static async playFile(filePath: string, volume: number = 0.8): Promise<void> {
+    const path = (filePath ?? "").trim();
+    if (!path) return;
+    this.init();
+    if (!this.node || !this.sfx) return;
+    const clip = await this.clipOf(path);
+    if (!clip) return;
+    this.sfx.playOneShot(clip, Math.min(1, Math.max(0, volume)));
   }
 
   /** 停掉循环音（切场景时调：登录背景音不该跟到选角 / 游戏里） */

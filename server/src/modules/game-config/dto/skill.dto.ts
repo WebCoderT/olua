@@ -126,6 +126,14 @@ export class SkillDto {
 
   @ApiProperty({
     description:
+      "释放音效（#1767）：resources 相对路径、带扩展名（如 `audio/skill-1000.wav`），空串 = 不播。\n\n" +
+      "与「音效配置」的分工：那边是客户端有播放代码的固定 key；技能是数据行，音效跟着行走。" +
+      "只能 `audio/` 下、英文文件名（服务端按 `audioPathProblem` 判，配错 400）。",
+  })
+  castAudio: string;
+
+  @ApiProperty({
+    description:
       "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）\n\n" +
       "等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。#1684 起没有单值。",
     type: [Number],
@@ -239,6 +247,8 @@ export class SkillDto {
     // 目标伴随特效（#1752）：与 effect 同一套展开口径（id → 完整记录，0 → null）。
     // 两条各自独立：可以只配动作、只配目标，也可以两条都配
     dto.targetEffect = effectOf(row.target_effect_id);
+    // 释放音效（#1767）：原样下发路径（客户端按 resources 相对路径加载），空串 = 不播
+    dto.castAudio = row.cast_audio;
     dto.cooldowns = parseCooldownsJson(row.cooldowns);
     dto.mpCosts = parseMpCostsJson(row.mp_costs);
     dto.distance = row.distance;
@@ -357,6 +367,17 @@ export class UpdateSkillDto {
   @IsInt({ message: "targetEffectId 必须是整数" })
   @Min(0, { message: "targetEffectId 不能小于 0" })
   targetEffectId?: number;
+
+  @ApiPropertyOptional({
+    description:
+      "释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；" +
+      "空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a",
+    maxLength: 200,
+  })
+  @IsOptional()
+  @IsString({ message: "castAudio 必须是字符串" })
+  @MaxLength(200, { message: "释放音效路径不能超过 200 字" })
+  castAudio?: string;
 
   @ApiPropertyOptional({
     description:

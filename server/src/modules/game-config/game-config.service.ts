@@ -51,6 +51,7 @@ import {
   skillEffectResourceProblem,
 } from "../../common/constants/skill-effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
+import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
 import { itemExists } from "../../common/runtime-config-cache";
@@ -2041,6 +2042,8 @@ export class GameConfigService {
     // 目标伴随特效（#1752）：与上一行同一套存在性校验，0 = 取消配置。
     // 「自身技能不能配」那道约束在 assertSkillTargetEffect（跨字段，跟 targetType 一起判）
     if (dto.targetEffectId !== undefined) next.target_effect_id = this.skillEffectValue(dto.targetEffectId);
+    // 释放音效（#1767）：空串 = 不播；路径合法性走 audioPathProblem（与音效配置同一条判据）
+    if (dto.castAudio !== undefined) next.cast_audio = this.skillCastAudioValue(dto.castAudio);
     // 按等级冷却与蓝耗（#1674 / #1684）：整份替换；传空数组 = 0（不限制 / 不消耗），不是「不改」
     if (dto.cooldowns !== undefined) next.cooldowns = serializeCooldowns(dto.cooldowns);
     if (dto.mpCosts !== undefined) next.mp_costs = serializeMpCosts(dto.mpCosts);
@@ -2140,6 +2143,8 @@ export class GameConfigService {
       // 目标伴随特效（#1752）：新建时可直接带；0 = 不播。自身 / 状态技能会被下面
       // 的 assertSkillTargetEffect 按 target_type 拒掉
       target_effect_id: this.skillEffectValue(dto.targetEffectId ?? 0),
+      // 释放音效（#1767）：新建时可直接带；空串 = 不播（路径同样过 audioPathProblem）
+      cast_audio: this.skillCastAudioValue(dto.castAudio ?? ""),
       // 按等级冷却与蓝耗（#1674 / #1684）：新建时可直接带；空 = 0（不限制 / 不消耗）
       cooldowns: serializeCooldowns(dto.cooldowns),
       mp_costs: serializeMpCosts(dto.mpCosts),
@@ -2322,6 +2327,20 @@ export class GameConfigService {
   /** 技能槽位展开用：一次读全表（列表 / 快照都走它，避免 N+1） */
   private skillEffectsMap(): Map<number, SkillEffectDto> {
     return new Map(this.skillEffectsRepo.listAll().map((row) => [row.id, SkillEffectDto.from(row)]));
+  }
+
+  /**
+   * 释放音效路径（#1767）
+   *
+   * 与「音效配置」共用同一条 `audioPathProblem`：只能 `audio/` 下、英文文件名、扩展名白名单。
+   * 空串合法（= 不播）。**不查文件是否存在** —— 资源包不在服务端，查了只会掩盖
+   * 「本地有、线上没有」，存在性由管理端的试听按钮当场暴露（与音效配置同一口径）。
+   */
+  private skillCastAudioValue(rawPath: string): string {
+    const path = (rawPath ?? "").trim().replace(/\\/g, "/");
+    const problem = audioPathProblem(path);
+    if (problem) throw new BizException(BizCode.PARAM_INVALID, problem);
+    return path;
   }
 
   /** 技能特效记录（不存在 → 404；可增删的表，两个人同时编辑会撞到） */

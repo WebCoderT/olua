@@ -1,11 +1,9 @@
 import { isValid, Vec2, Vec3 } from "cc";
 import { autoBattle } from "../configs/autoBattle";
 import { SkillConfig, SkillContext, SkillTargetType } from "../types/skill";
-import { OECCUPATION } from "../types/role";
 import AutoBattle from "../ui/core/AutoBattle";
 import CursorManager from "../ui/core/CursorManager";
 import LayerManager from "../ui/core/LayerManager";
-import SoundManager from "../ui/core/SoundManager";
 import CombatChannel from "../ui/utils/net/CombatChannel";
 import { getDirectionByVector, getDirectionToTarget } from "../ui/utils/battle/BattleMath";
 import { HAS_MOUSE } from "../ui/utils/input/Pointer";
@@ -38,15 +36,10 @@ export function skillAttack(context: SkillContext) {
     return;
   }
   if (!target) return;
-  // 普攻音效（#683）：只有**战士的普通攻击**响这一声。
-  // 判据不能只看函数：#1166 起所有单体攻击共用本实现（配置里换的是动作与数值）。
-  // #1743 起「普通攻击」是配置标记（每个职业一条），可能不再是 1000 —— 所以先看标记 + 职业；
-  // 老快照没有这个标记时仍按 id 1000 兜底（= 改动前的行为）。
-  // 音效资源就叫 `warrior_attack`（skills/warrior.skill_1000），本来只有战士这一份
-  const isWarriorBasicAttack = config.isBasicAttack
-    ? config.oeccupation === OECCUPATION.ZHAN
-    : config.id === "1000";
-  if (isWarriorBasicAttack) void SoundManager.play("warrior_attack");
+  // 释放音效（#1767）：统一由 `SkillManager.tryCast` 按 `config.castAudio` 播 ——
+  // 以前这里给「战士普通攻击」写死了一声 `warrior_attack`（#683），现在普攻也是技能，
+  // 音效跟着技能行走：运营在技能管理里给哪条技能选文件，释放它就播哪一声。
+  // 本文件是全职业共用的三种释放实现，不该再有任何「哪个 id / 哪个职业特殊」的声音分支
   // 面向目标播放技能配置的动作动画（config.action）——表现立刻走，不等服务端的往返
   caster.playSkillAttack(config.action, getDirectionToTarget(target, caster));
   const monster = monsters.getMonsterData(target);

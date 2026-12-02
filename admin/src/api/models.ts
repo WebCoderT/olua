@@ -4156,6 +4156,12 @@ export type Skill = {
    */
   targetEffect?: SkillEffect | null;
   /**
+   * 释放音效（#1767）：resources 相对路径、带扩展名（如 `audio/skill-1000.wav`），空串 = 不播。
+   *
+   * 与「音效配置」的分工：那边是客户端有播放代码的固定 key；技能是数据行，音效跟着行走。只能 `audio/` 下、英文文件名（服务端按 `audioPathProblem` 判，配错 400）。
+   */
+  castAudio: string;
+  /**
    * 按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）
    *
    * 等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。#1684 起没有单值。
@@ -4294,6 +4300,10 @@ export type UpdateSkill = {
    */
   targetEffectId?: number;
   /**
+   * 释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a
+   */
+  castAudio?: string;
+  /**
    * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。
    *
    * 最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。
@@ -4408,6 +4418,10 @@ export type CreateSkill = {
    * 与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。
    */
   targetEffectId?: number;
+  /**
+   * 释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a
+   */
+  castAudio?: string;
   /**
    * 按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。
    *
@@ -12052,7 +12066,7 @@ export type SaveUiEffect = {
 
 export type AudioSetting = {
   /**
-   * 音效 key（取值域见 AUDIO_KEYS：登录背景音 login_bgm、战士普攻 warrior_attack…）
+   * 音效 key（取值域见 AUDIO_KEYS：登录背景音 login_bgm、怪物攻击 monster_attack…）
    */
   key: string;
   /**

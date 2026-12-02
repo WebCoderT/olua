@@ -292,9 +292,11 @@ export default class MonsterManager {
       return false;
     }
     MonsterAI.playServerAction(node, ACTION.ATTACK, undefined, eventAt);
-    // 通用怪物攻击音（施法也是 ATTACK 动作，#1251）：动作真的起播了才响 ——
-    // 上面的早退分支（半销毁 / 已死 / 配置缺失）都不响，与「响在确认之后」同一口径
-    void SoundManager.play("monster_attack", MonsterManager.MONSTER_SOUND_MIN_GAP_MS);
+    // 释放音效（#1767）：技能自己配了 `castAudio` 就播它；没配才退回通用的怪物攻击音
+    // （#1251 的行为不变）。两条只响一条 —— 同时播会叠成一声怪响。
+    // 与动作同源同闸：上面的早退分支（半销毁 / 已死 / 配置缺失）都不响
+    if (config.castAudio) void SoundManager.playFile(config.castAudio);
+    else void SoundManager.play("monster_attack", MonsterManager.MONSTER_SOUND_MIN_GAP_MS);
     // 动作伴随特效只在怪物自己身上播（#1742）；朝向取怪物当前面向（决定取哪组 8 方向偏移）
     EffectManager.play(config, node, monster, MonsterAI.directionOf(node));
     if (cast.st) this.applyStatusEffect(cast.i, node, cast.st);
