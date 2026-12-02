@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Layout, Node, Prefab, ScrollView, Size, UIOpacity, UITransform, Vec2 } from "cc";
+import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Node, Prefab, ScrollView, Size, UIOpacity, UITransform, Vec2 } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import { occupations } from "../configs/role";
@@ -19,6 +19,7 @@ import { T } from "../configs/layout/tokens";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
+import ToneButton from "./components/common/ToneButton";
 const { ccclass, property } = _decorator;
 
 /** 删除角色按钮的节点名前缀（按钮文字挂在 `<节点名>_label` 上，改文案时按它取；节点名带角色 id 便于排查） */
@@ -38,54 +39,22 @@ const ROLE_PREVIEW_PREFIX = "role_preview_";
 /** 中间大立绘的节点名（选中角色时重建，按名字清理） */
 const STAGE_CHAR_PREFIX = "role_stage_preview_";
 
-/** 选角主视图引用（本组件拼装并持有） */
-interface RoleSelectorMainView {
-  beginGameButton: Node;
-  manageButton: Node;
-  rosterCount: Label;
-  /** 左栏：角色名 / 说明 / 属性 chips 容器 */
-  heroName: Label;
-  heroSub: Label;
-  chips: Node;
-  /** 中间：立绘容器 + 脚下名牌 */
-  stageChar: Node;
-  stagePlate: Node;
-  stagePlateName: Label;
-  stagePlateLevel: Label;
-  /** 右面板：滚动区（空列表时整块隐藏）、固定的「创建角色」按钮（列表下方，不随滚动）、空状态 */
-  scrollView: Node;
-  createButton: Node;
-  emptyNode: Node;
-  /** 角色卡：角色 id → 卡片节点（选中态与删除按钮都按它找） */
-  cards: Map<string, Node>;
-}
-
-/** 创建角色弹窗视图引用（本组件拼装并持有；选项为文字胶囊，选中值记在视图上） */
-interface RoleSelectorCreateView {
-  dialog: Node;
-  nameInput: Node;
-  /** 性别 / 职业文字胶囊节点（node.name = SEX / OECCUPATION 枚举值） */
-  sexOptionNodes: Node[];
-  occupationOptionNodes: Node[];
-  /** 当前选中的性别 / 职业（枚举值；默认男 / 战士） */
-  selectedSex: string;
-  selectedOccupation: string;
-  createButton: Node;
-  cancelButton: Node;
-}
-
 /**
  * 选角场景（登录后的角色列表 + 创建角色弹窗）
+ *
+ * **静态界面在场景里，不在代码里**：顶栏 / 底栏 / 左栏 / 中间舞台（底光 / 脚下环 /
+ * 名牌）/ 右侧角色面板 / 滚动区网格 / 空状态壳全部由 `tools/gen-role-selector-scene.cjs`
+ * 建进 `scenes/RoleSelector.scene`（打开场景即所见即所得，几何 / 配色 / 文案全部来自
+ * `configs/layout/scenes.ts` 的 roleSelectorLayout）。本组件用 `@property(Node)` 引用
+ * 场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
+ *
+ * 动态件仍归本组件（数据驱动 / 开关式的内容，场景里只有它们的静态容器）：
+ * 角色卡（按服务端列表重建）、左栏属性 chips、中间立绘（帧动画）、管理模式提示与
+ * 删除按钮、创建角色弹窗（点「创建」才拼出来）。
  *
  * 角色数据**以服务端为准**：进场景拉一次角色列表（概要），选角色时才拉完整数据写进本地缓存
  * （游戏内各处读角色是同步的，所以必须有一份本地完整数据，见 StorageManager.cacheRole）。
  * 协议见 ui/utils/net —— 本组件不写路径、不拼地址、不管令牌。
- *
- * **界面整版对齐设计稿**（#1059，design/olua-ui/screens/02-role-select）：1920×1080 绝对坐标，
- * 顶栏 / 三栏（左文案 + 中立绘 + 右角色面板）/ 底栏。几何 / 字号 / 配色全部来自
- * `configs/layout/scenes.ts` 的 roleSelectorLayout 与 `configs/layout/tokens.ts`，
- * 本文件只负责组装与接线。稿件里那条底部牌匾栏（开始游戏 / 创建 / 管理 / 返回四颗图按钮）已拆掉：
- * 开始游戏与返回登录进左栏 CTA，创建与管理进右面板，牌匾图不再引用（素材保留）。
  */
 @ccclass("RoleSelector")
 export class RoleSelector extends Component {
@@ -97,12 +66,65 @@ export class RoleSelector extends Component {
   @property({ type: Prefab })
   confirmDialogPrefab: Prefab | null = null;
 
-  private mainView: RoleSelectorMainView;
+  //#region 场景静态件引用（场景形态见 gen-role-selector-scene.cjs；生成器按字段名接线）
+
+  /** 顶栏「区服 · 账号」标签（运行时按 ZoneStore / Session 回填） */
+  @property({ type: Node })
+  whoLabelNode: Node | null = null;
+  /** 顶栏退出登录（ghost 档） */
+  @property({ type: Node })
+  logoutButtonNode: Node | null = null;
+  /** 左栏：角色名 / 说明 / 属性 chips 容器 */
+  @property({ type: Node })
+  heroNameNode: Node | null = null;
+  @property({ type: Node })
+  heroSubNode: Node | null = null;
+  @property({ type: Node })
+  chipsNode: Node | null = null;
+  /** 左栏行动按钮：开始游戏（主档）+ 返回登录（ghost 档） */
+  @property({ type: Node })
+  beginGameButtonNode: Node | null = null;
+  @property({ type: Node })
+  backToLoginButtonNode: Node | null = null;
+  /** 中间：立绘容器 + 脚下名牌（名牌缺省隐藏，选中角色时显隐与回填） */
+  @property({ type: Node })
+  stageCharNode: Node | null = null;
+  @property({ type: Node })
+  stagePlateNode: Node | null = null;
+  @property({ type: Node })
+  stagePlateNameNode: Node | null = null;
+  @property({ type: Node })
+  stagePlateLevelNode: Node | null = null;
+  /** 右面板：数量标签 / 管理按钮 / 滚动区 / 固定「创建角色」按钮 / 空状态壳 */
+  @property({ type: Node })
+  rosterCountNode: Node | null = null;
+  @property({ type: Node })
+  manageButtonNode: Node | null = null;
+  @property({ type: Node })
+  roleScrollViewNode: Node | null = null;
+  @property({ type: Node })
+  createRoleButtonNode: Node | null = null;
+  @property({ type: Node })
+  rosterEmptyNode: Node | null = null;
+  /** 空状态里的建号按钮（空状态整块替掉卡片网格时唯一可点入口） */
+  @property({ type: Node })
+  emptyCreateButtonNode: Node | null = null;
+
+  //#endregion
+
+  /** 静态件的 Label 快捷取法（引用落点都是真节点，场景断言守着） */
+  private get whoLabel(): Label | null { return this.whoLabelNode?.getComponent(Label) ?? null; }
+  private get heroName(): Label | null { return this.heroNameNode?.getComponent(Label) ?? null; }
+  private get heroSub(): Label | null { return this.heroSubNode?.getComponent(Label) ?? null; }
+  private get rosterCount(): Label | null { return this.rosterCountNode?.getComponent(Label) ?? null; }
+  private get stagePlateName(): Label | null { return this.stagePlateNameNode?.getComponent(Label) ?? null; }
+  private get stagePlateLevel(): Label | null { return this.stagePlateLevelNode?.getComponent(Label) ?? null; }
+
   private createView: RoleSelectorCreateView | null = null;
   private ownerRoleSelectedId: string | null = null;
-  /** 舞台容器（除背景外的所有元素都挂这里，不缩放） */
-  private stage: Node | null = null;
-  /** 角色滚动网格的内容容器（卡片都挂它下面，Layout GRID 自动排布与撑高） */
+  /** 角色卡：角色 id → 卡片节点（选中态与删除按钮都按它找；列表重建时整表换新） */
+  private cards: Map<string, Node> = new Map<string, Node>();
+  /** 角色滚动网格的内容容器（start 时从 ScrollView 组件取 —— 跨 prefab 的节点引用只能经组件交出） */
   private roleScrollContent: Node | null = null;
   /** 是否处于管理模式（「管理」按钮开关，开启后各角色卡中央出现删除按钮） */
   private manageMode = false;
@@ -114,44 +136,13 @@ export class RoleSelector extends Component {
   private roleSummaries: RoleSummary[] = [];
   /** 是否有请求在途（创建 / 进游戏），避免连点重复提交 */
   private busy = false;
-  /** 进游戏按钮（置灰 / 恢复用；buildHero 时 mainView 还没赋值，所以单独持有） */
-  private beginGameNode: Node | null = null;
-  /**
-   * 背景节点与它的素材原始尺寸
-   *
-   * 背景是**等比铺满（cover）**、不是拉伸：多出的部分落在屏外（尺寸在素材加载完后算一次，
-   * 见 fitBackground）。
-   */
-  private background: Node | null = null;
-  private backgroundTexture: Size | null = null;
 
   start() {
     // 确认框本体 prefab（#1578）：删角色的二次确认在选角页，本场景自己注入（Game 不在场）
     ConfirmDialogBody.setPrefab(this.confirmDialogPrefab);
     // 全局接线（幂等）：令牌失效回登录场景、请求失败统一飘字
     installNetwork();
-    // 背景（不在舞台内：铺满整个屏幕，始终盖住整个窗口）
-    this.background = GameUiHelper.createCoverImage("role_selector_background", roleSelectorLayout.background, (textureSize) => {
-      this.backgroundTexture = textureSize;
-      this.fitBackground();
-    });
-    this.node.addChild(this.background);
-    // 背景上的黑色半透明遮罩（与登录页同一层 heroScrim：盖在背景上、舞台之下）
-    const scrim = new Node(roleSelectorLayout.scrim.name);
-    scrim.addComponent(UITransform).setContentSize(roleSelectorLayout.stageSize.width, roleSelectorLayout.stageSize.height);
-    const scrimGraphics = scrim.addComponent(Graphics);
-    scrimGraphics.fillColor = roleSelectorLayout.scrim.color;
-    scrimGraphics.rect(
-      -roleSelectorLayout.stageSize.width / 2,
-      -roleSelectorLayout.stageSize.height / 2,
-      roleSelectorLayout.stageSize.width,
-      roleSelectorLayout.stageSize.height,
-    );
-    scrimGraphics.fill();
-    this.node.addChild(scrim);
-    // 舞台容器：各元素按设计坐标摆在它下面（见 configs/layout/scenes.roleSelectorLayout）
-    this.stage = this.createStage();
-    this.mainView = this.createMainView();
+    this.bindStaticView();
     // 角色列表（#1009）：区在登录页就定好了（Login.applyZone 已经 POST /zones/select），
     // 这里直接按服务端记着的当前浏览区拉 —— 不再自己对齐区
     void this.loadRoles();
@@ -160,23 +151,27 @@ export class RoleSelector extends Component {
     UiHelper.watchDefaultFont(this.node);
   }
 
-  /** 把背景铺满整个屏幕（等比；素材尺寸未知时什么都不做——加载完会再调一次） */
-  private fitBackground() {
-    if (!this.background || !isValid(this.background, true) || !this.backgroundTexture) return;
-    GameUiHelper.fitCover(this.background, this.backgroundTexture);
-  }
-
   /** 场景卸载：关掉还挂着的删除确认弹窗 */
   onDestroy() {
     this.closeDeleteConfirm();
   }
 
-  /** 创建舞台容器：尺寸为设计分辨率，各元素坐标以舞台中心为原点（与布局配置一致） */
-  private createStage() {
-    const stage = new Node("role_selector_stage");
-    stage.addComponent(UITransform).setContentSize(roleSelectorLayout.stageSize);
-    this.node.addChild(stage);
-    return stage;
+  /** 接线场景静态件：文案回填 + 事件绑定 + 动态容器就位（界面本体已在场景里，这里只接电） */
+  private bindStaticView(): void {
+    const zoneName = ZoneStore.get()?.name ?? "";
+    const account = Session.account?.username ?? "";
+    if (this.whoLabel) this.whoLabel.string = getText("role_select_who", { zone: zoneName, account });
+    // 退出登录（两处：顶栏 + 左栏返回，先吊销令牌再回登录 —— 同一条终点）
+    this.logoutButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
+    this.backToLoginButtonNode?.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
+    this.drawBackArrow();
+    this.beginGameButtonNode?.on(Node.EventType.TOUCH_END, () => this.beginGame(), this);
+    this.setBeginGameEnabled(false);
+    this.manageButtonNode?.on(Node.EventType.TOUCH_END, () => this.toggleManageRole(), this);
+    this.createRoleButtonNode?.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
+    this.emptyCreateButtonNode?.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
+    // 滚动网格的内容容器（角色卡都挂它下面，Layout GRID 排布口径已烘进场景实例）
+    this.roleScrollContent = this.roleScrollViewNode?.getComponent(ScrollView)?.content ?? null;
   }
 
   /** 「开始游戏」：把选中角色同步到服务端（成为该账号的在线角色）并拉完整数据，然后进游戏场景 */
@@ -248,274 +243,28 @@ export class RoleSelector extends Component {
     }
   }
 
-  //#region 界面组装
-
-  /** 拼装选角主视图（顶栏 / 左栏 / 中立绘 / 右角色面板 / 底栏，坐标见 roleSelectorLayout） */
-  private createMainView(): RoleSelectorMainView {
-    this.buildTopbar();
-    this.buildFooter();
-    const heroName = this.buildHero();
-    const stage = this.buildStageChar();
-    const roster = this.buildRoster();
-    return {
-      beginGameButton: heroName.beginGameButton,
-      manageButton: roster.manageButton,
-      rosterCount: roster.count,
-      heroName: heroName.name,
-      heroSub: heroName.sub,
-      chips: heroName.chips,
-      stageChar: stage.charContainer,
-      stagePlate: stage.plate,
-      stagePlateName: stage.plateName,
-      stagePlateLevel: stage.plateLevel,
-      scrollView: roster.scrollView,
-      createButton: roster.createButton,
-      emptyNode: roster.emptyNode,
-      cards: new Map<string, Node>(),
-    };
-  }
-
-  /** 顶栏：「区服 · 账号」胶囊 + 退出登录（左上品牌图已移除，与登录页同一处理） */
-  private buildTopbar(): void {
-    const { topbar } = roleSelectorLayout;
-    const zoneName = ZoneStore.get()?.name ?? "";
-    const account = Session.account?.username ?? "";
-    const who = UiHelper.createLabel(topbar.who.name, getText("role_select_who", { zone: zoneName, account }), T.text[3], topbar.who.fontSize, topbar.who.position, topbar.who.size);
-    this.stage!.addChild(who);
-    // 退出登录：ghost 档（先吊销令牌再回登录，与「需要重新登录」兜底共用一条终点）
-    const logout = GameUiHelper.createToneButton(
-      topbar.logoutButton.name,
-      getText(topbar.logoutButton.textKey),
-      topbar.logoutButton.position,
-      topbar.logoutButton.size,
-      topbar.logoutButton.fontSize,
-      "ghost",
-    );
-    logout.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
-    this.stage!.addChild(logout);
-  }
-
-  /** 底栏：两段小字（左标识 / 右合规，左右各贴边距 56） */
-  private buildFooter(): void {
-    const { footer } = roleSelectorLayout;
-    this.stage!.addChild(UiHelper.createLabel(footer.left.textKey, getText(footer.left.textKey), T.text[4], footer.left.fontSize, footer.left.position, footer.left.size));
-    this.stage!.addChild(
-      UiHelper.createLabel(footer.right.textKey, getText(footer.right.textKey), T.text[4], footer.right.fontSize, footer.right.position, footer.right.size),
-    );
-  }
-
-  /** 左栏：眉题 / 角色名 / 说明 / 属性 chips / 进游戏 + 返回登录 */
-  private buildHero(): { name: Label; sub: Label; chips: Node; beginGameButton: Node } {
-    // 返回的三块（名字 / 说明 / chips 容器）由 selectRole 按选中角色刷新
-    const { hero } = roleSelectorLayout;
-    this.stage!.addChild(UiHelper.createLabel(`${hero.cap.textKey}_label`, getText(hero.cap.textKey), T.gold[3], hero.cap.fontSize, hero.cap.position, hero.cap.size, Label.HorizontalAlign.LEFT));
-    const nameNode = UiHelper.createLabel("role_hero_name", hero.name.placeholder, T.text[1], hero.name.fontSize, hero.name.position, hero.name.size, Label.HorizontalAlign.LEFT);
-    this.stage!.addChild(nameNode);
-    const subNode = UiHelper.createWrappedLabel(
-      "role_hero_sub",
-      getText(hero.sub.placeholderKey),
-      T.text[3],
-      hero.sub.fontSize,
-      hero.sub.lineHeight,
-      hero.sub.position,
-      hero.sub.size.width,
-      Label.HorizontalAlign.LEFT,
-    );
-    this.stage!.addChild(subNode);
-    // 属性 chips（内容随选中角色重建，见 renderChips；容器中心按「左边缘 + 半个正文宽」摆）
-    const chips = UiHelper.createNode("role_hero_chips", new Vec2(hero.leftEdgeX + hero.width / 2, hero.chips.positionY), new Size(hero.width, hero.chips.height));
-    this.stage!.addChild(chips);
-    // 进游戏（主行动档，未选中置灰）
-    const enter = hero.cta.enter;
-    const beginGameButton = GameUiHelper.createToneButton(enter.name, getText(enter.textKey), enter.position, enter.size, enter.fontSize, "primary");
-    beginGameButton.on(Node.EventType.TOUCH_END, () => this.beginGame(), this);
-    this.beginGameNode = beginGameButton;
-    this.stage!.addChild(beginGameButton);
-    // 返回登录（ghost 档，带一个左向箭头）
-    const back = hero.cta.back;
-    const backButton = GameUiHelper.createToneButton(back.name, getText(back.textKey), back.position, back.size, back.fontSize, "ghost");
-    this.drawBackArrow(backButton, back.arrowWidth);
-    backButton.on(Node.EventType.TOUCH_END, () => logoutToLogin(), this);
-    this.stage!.addChild(backButton);
-    this.setBeginGameEnabled(false);
-    return { name: nameNode.getComponent(Label)!, sub: subNode.getComponent(Label)!, chips, beginGameButton };
-  }
-
-  /** 中间：底光 + 脚下环 + 立绘容器 + 脚下名牌 */
-  private buildStageChar(): { charContainer: Node; plate: Node; plateName: Label; plateLevel: Label } {
-    const layout = roleSelectorLayout.stageChar;
-    // 底光：Graphics 没有径向渐变，用几圈递减 alpha 的同心圆叠出来
-    const glow = UiHelper.createNode("role_stage_glow", layout.glow.position, new Size(layout.glow.radius * 2, layout.glow.radius * 2));
-    const glowGraphics = glow.addComponent(Graphics);
-    for (let i = layout.glow.rings; i >= 1; i--) {
-      const radius = (layout.glow.radius * i) / layout.glow.rings;
-      glowGraphics.fillColor = new Color(layout.glow.color.r, layout.glow.color.g, layout.glow.color.b, layout.glow.alpha);
-      glowGraphics.circle(0, 0, radius);
-      glowGraphics.fill();
-    }
-    this.stage!.addChild(glow);
-    // 脚下环：两圈细金线（外粗内细，稿件 .ring）
-    const ring = UiHelper.createNode("role_stage_ring", layout.ring.position, new Size(layout.ring.radius * 2, layout.ring.radius * 2));
-    const ringGraphics = ring.addComponent(Graphics);
-    ringGraphics.lineWidth = layout.ring.width;
-    ringGraphics.strokeColor = layout.ring.color;
-    ringGraphics.ellipse(0, 0, layout.ring.radius, layout.ring.radius * 0.28);
-    ringGraphics.stroke();
-    ringGraphics.strokeColor = T.line[1];
-    ringGraphics.ellipse(0, 0, layout.ring.radius * 0.82, layout.ring.radius * 0.22);
-    ringGraphics.stroke();
-    this.stage!.addChild(ring);
-    // 立绘容器（选中角色时往里塞帧动画，见 renderStageChar）
-    const charContainer = UiHelper.createNode(layout.name, layout.position, layout.size);
-    this.stage!.addChild(charContainer);
-    // 脚下名牌：金边胶囊 + 名字 + 等级
-    const plate = UiHelper.createNode(layout.plate.name, layout.plate.position, layout.plate.size);
-    const plateGraphics = plate.addComponent(Graphics);
-    // 金边胶囊：填外框 → 内缩填主体（1px 级 stroke 实机不渲染）
-    UiHelper.paintRoundedPanel(plateGraphics, layout.plate.size, layout.plate.size.height / 2, T.surface[3], T.gold[2], T.border.width);
-    const plateName = UiHelper.createLabel("role_stage_plate_name", "", T.text[1], layout.plate.fontSize, new Vec2(-layout.plate.gap, 0), new Size(layout.plate.size.width / 2, layout.plate.size.height));
-    const plateLevel = UiHelper.createLabel("role_stage_plate_level", "", T.gold[4], layout.plate.levelFontSize, new Vec2(layout.plate.gap + 10, 0), new Size(layout.plate.size.width / 2 - 20, layout.plate.size.height));
-    plate.addChild(plateName);
-    plate.addChild(plateLevel);
-    plate.active = false;
-    this.stage!.addChild(plate);
-    return { charContainer, plate, plateName: plateName.getComponent(Label)!, plateLevel: plateLevel.getComponent(Label)! };
-  }
-
-  /** 右面板：头部（标题 / 数量 / 管理）+ 两列角色卡滚动区 + 固定「创建角色」按钮 + 空状态 */
-  private buildRoster(): { manageButton: Node; count: Label; scrollView: Node; createButton: Node; emptyNode: Node } {
-    const layout = roleSelectorLayout.roster;
-    const panel = GameUiHelper.createDialogPanel(layout.name, layout.size);
-    panel.setPosition(layout.position.x, layout.position.y, 0);
-    this.stage!.addChild(panel);
-    // 头部
-    panel.addChild(UiHelper.createLabel(`${layout.name}_title`, getText(layout.head.title.textKey), T.text[1], layout.head.title.fontSize, layout.head.title.position, layout.head.title.size, Label.HorizontalAlign.LEFT));
-    const countLabel = UiHelper.createLabel(`${layout.name}_count`, "", T.gold[2], layout.head.count.fontSize, layout.head.count.position, layout.head.count.size, Label.HorizontalAlign.LEFT);
-    panel.addChild(countLabel);
-    const manageButton = GameUiHelper.createToneButton(
-      layout.head.manageButton.name,
-      getText("role_select_manage"),
-      layout.head.manageButton.position,
-      layout.head.manageButton.size,
-      layout.head.manageButton.fontSize,
-      "ghost",
-    );
-    manageButton.on(Node.EventType.TOUCH_END, () => this.toggleManageRole(), this);
-    panel.addChild(manageButton);
-    const divider = UiHelper.createNode(`${layout.name}_divider`, layout.head.divider.position, layout.head.divider.size);
-    const dividerGraphics = divider.addComponent(Graphics);
-    dividerGraphics.fillColor = T.line[1];
-    dividerGraphics.rect(-layout.head.divider.size.width / 2, -layout.head.divider.size.height / 2, layout.head.divider.size.width, layout.head.divider.size.height);
-    dividerGraphics.fill();
-    panel.addChild(divider);
-    // 卡片滚动区：一排两张（可用宽 = 视口 474 − padding 3×2 = 468 = 228×2 + 12），排满换行、超出视口上下滚。排布交给引擎 Layout
-    // padding 3 不是装饰：content 顶边 = mask 裁剪线，padding 0 时第一行卡片的边框正好压在裁剪线上被整条裁掉（缺上边）
-    const scroll = layout.scroll;
-    const scrollView = GameUiHelper.createScrollView(scroll.name, scroll.position, scroll.viewSize);
-    scrollView.getComponent(ScrollView)!.horizontal = false;
-    const content = scrollView.getChildByName(`${scroll.name}_content`)!;
-    const grid = content.getComponent(Layout)!;
-    grid.type = Layout.Type.GRID;
-    grid.resizeMode = Layout.ResizeMode.CONTAINER;
-    grid.startAxis = Layout.AxisDirection.HORIZONTAL;
-    grid.verticalDirection = Layout.VerticalDirection.TOP_TO_BOTTOM;
-    grid.horizontalDirection = Layout.HorizontalDirection.LEFT_TO_RIGHT;
-    grid.spacingX = layout.card.spacingX;
-    grid.spacingY = layout.card.spacingY;
-    grid.paddingLeft = scroll.paddingX;
-    grid.paddingRight = scroll.paddingX;
-    grid.paddingTop = scroll.paddingY;
-    grid.paddingBottom = scroll.paddingY;
-    this.stage!.addChild(scrollView);
-    this.roleScrollContent = content;
-    // 「创建角色」固定按钮：钉在滚动区下方（不在卡片网格里，不随列表滚动）
-    const createButtonLayout = layout.createButton;
-    const createButton = GameUiHelper.createToneButton(
-      createButtonLayout.name,
-      getText("role_select_new_card"),
-      createButtonLayout.position,
-      createButtonLayout.size,
-      createButtonLayout.fontSize,
-      "gold",
-    );
-    createButton.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
-    this.stage!.addChild(createButton);
-    // 空状态（没有角色时替掉卡片网格，见 showOwnerRolesUI）
-    const emptyLayout = roleSelectorLayout.empty;
-    const emptyNode = UiHelper.createNode(emptyLayout.name, new Vec2(), roleSelectorLayout.roster.size);
-    emptyNode.setPosition(layout.position.x, layout.position.y, 0);
-    emptyNode.addChild(UiHelper.createLabel(`${emptyLayout.name}_title`, getText(emptyLayout.titleTextKey), T.text[2], emptyLayout.titleFontSize, new Vec2(0, emptyLayout.titlePosition.y - layout.position.y), new Size(400, 24)));
-    emptyNode.addChild(
-      UiHelper.createWrappedLabel(
-        `${emptyLayout.name}_sub`,
-        getText(emptyLayout.subTextKey),
-        T.text[4],
-        emptyLayout.subFontSize,
-        22,
-        new Vec2(0, emptyLayout.subPosition.y - layout.position.y),
-        emptyLayout.subWidth,
-      ),
-    );
-    const emptyButton = GameUiHelper.createToneButton(
-      `${emptyLayout.name}_button`,
-      getText(emptyLayout.buttonTextKey),
-      new Vec2(0, emptyLayout.buttonPosition.y - layout.position.y),
-      emptyLayout.buttonSize,
-      emptyLayout.buttonFontSize,
-      "gold",
-    );
-    emptyButton.on(Node.EventType.TOUCH_END, () => this.createRoleUI(), this);
-    emptyNode.addChild(emptyButton);
-    emptyNode.active = false;
-    this.stage!.addChild(emptyNode);
-    return { manageButton, count: countLabel.getComponent(Label)!, scrollView, createButton, emptyNode };
-  }
-
-  /** 返回登录按钮上的左向箭头（贴在文字左侧，图形现画） */
-  private drawBackArrow(button: Node, width: number): void {
-    const arrow = UiHelper.createNode(`${button.name}_arrow`, new Vec2(-width * 2 - 12, 0), new Size(width, width));
-    const graphics = arrow.addComponent(Graphics);
-    graphics.lineWidth = 1.5;
-    graphics.strokeColor = T.text[3];
-    const half = width / 2;
-    graphics.moveTo(-half, 0);
-    graphics.lineTo(half, 0);
-    graphics.moveTo(-half + 4, 4);
-    graphics.lineTo(-half, 0);
-    graphics.lineTo(-half + 4, -4);
-    graphics.stroke();
-    button.addChild(arrow);
-  }
-
-  /** 进游戏按钮可用 / 置灰（矢量按钮没有 Sprite，用半透明表达不可用） */
-  private setBeginGameEnabled(enabled: boolean): void {
-    const button = this.beginGameNode;
-    if (!button || !isValid(button, true)) return;
-    const opacity = button.getComponent(UIOpacity) ?? button.addComponent(UIOpacity);
-    opacity.opacity = enabled ? 255 : 150;
-  }
+  //#region 动态件（角色卡 / chips / 立绘 —— 数据驱动的内容，静态容器在场景里）
 
   /** 按服务端角色列表重建右面板卡片（列表变化：进场景 / 新建 / 删除后调用） */
   showOwnerRolesUI() {
-    const view = this.mainView;
-    view.cards.forEach((node) => {
+    this.cards.forEach((node) => {
       if (isValid(node)) node.destroy();
     });
-    view.cards.clear();
+    this.cards.clear();
     const content = this.roleScrollContent;
     if (!content) return;
     content.removeAllChildren();
     const isEmpty = this.roleSummaries.length === 0;
-    view.scrollView.active = !isEmpty;
-    view.emptyNode.active = isEmpty;
+    if (this.roleScrollViewNode) this.roleScrollViewNode.active = !isEmpty;
+    if (this.rosterEmptyNode) this.rosterEmptyNode.active = isEmpty;
     // 空状态自带的建号按钮顶掉了固定按钮，避免页面上出现两颗「创建角色」
-    view.createButton.active = !isEmpty;
-    view.rosterCount.string = getText("role_select_count", { count: this.roleSummaries.length });
+    if (this.createRoleButtonNode) this.createRoleButtonNode.active = !isEmpty;
+    if (this.rosterCount) this.rosterCount.string = getText("role_select_count", { count: this.roleSummaries.length });
     if (!isEmpty) {
       this.roleSummaries.forEach((role) => {
         const card = this.createRoleCard(role);
         content.addChild(card);
-        view.cards.set(role.id, card);
+        this.cards.set(role.id, card);
       });
     }
     // 管理模式下列表变了（如刚删掉一个角色）→ 删除按钮按新列表重建
@@ -638,19 +387,36 @@ export class RoleSelector extends Component {
     return T.classColor.warrior;
   }
 
+  /** 返回登录按钮上的左向箭头（贴在文字左侧；没有直线 / 折线 lib 零件，唯一豁免的运行时自绘） */
+  private drawBackArrow(): void {
+    const button = this.backToLoginButtonNode;
+    if (!button) return;
+    const width = roleSelectorLayout.hero.cta.back.arrowWidth;
+    const arrow = UiHelper.createNode(`${button.name}_arrow`, new Vec2(-width * 2 - 12, 0), new Size(width, width));
+    const graphics = arrow.addComponent(Graphics);
+    graphics.lineWidth = 1.5;
+    graphics.strokeColor = T.text[3];
+    const half = width / 2;
+    graphics.moveTo(-half, 0);
+    graphics.lineTo(half, 0);
+    graphics.moveTo(-half + 4, 4);
+    graphics.lineTo(-half, 0);
+    graphics.lineTo(-half + 4, -4);
+    graphics.stroke();
+    button.addChild(arrow);
+  }
+
+  /** 进游戏按钮可用 / 置灰（矢量按钮没有 Sprite，用半透明表达不可用） */
+  private setBeginGameEnabled(enabled: boolean): void {
+    const button = this.beginGameButtonNode;
+    if (!button || !isValid(button, true)) return;
+    const opacity = button.getComponent(UIOpacity) ?? button.addComponent(UIOpacity);
+    opacity.opacity = enabled ? 255 : 150;
+  }
+
   //#endregion
 
   //#region 选中态
-
-  /** 按角色 id 取卡片节点（列表重建会换新节点，所以每次按表查，不缓存引用） */
-  private cardOf(roleId: string): Node | null {
-    return this.mainView.cards.get(roleId) ?? null;
-  }
-
-  /** 按角色 id 取卡片里的立绘节点（选中态切换用） */
-  private rolePreview(roleId: string): Node | null {
-    return this.cardOf(roleId)?.getChildByName(`${ROLE_PREVIEW_PREFIX}${roleId}`) ?? null;
-  }
 
   /**
    * 切换某个角色立绘的选中态（站立帧 ↔ 展示帧 + 脚下 select_player 特效）
@@ -661,6 +427,11 @@ export class RoleSelector extends Component {
     const preview = this.rolePreview(roleId);
     if (!summary || !preview) return;
     GameUiHelper.setRolePreviewSelected(preview, selected, summary.occupation, summary.sex);
+  }
+
+  /** 按角色 id 取卡片里的立绘节点（选中态切换用） */
+  private rolePreview(roleId: string): Node | null {
+    return this.cards.get(roleId)?.getChildByName(`${ROLE_PREVIEW_PREFIX}${roleId}`) ?? null;
   }
 
   /** 点选角色：刷新左栏文案 / chips / 中间立绘 / 卡片选中态 */
@@ -685,11 +456,11 @@ export class RoleSelector extends Component {
     if (!summary) return;
     this.ownerRoleSelectedId = roleId;
     const hero = roleSelectorLayout.hero;
-    this.mainView.heroName.string = summary.name;
-    this.mainView.heroSub.string = getText(hero.sub.textKey, { level: summary.level });
+    if (this.heroName) this.heroName.string = summary.name;
+    if (this.heroSub) this.heroSub.string = getText(hero.sub.textKey, { level: summary.level });
     this.renderChips(summary);
     this.renderStageChar(summary);
-    this.mainView.cards.forEach((card, id) => {
+    this.cards.forEach((card, id) => {
       const selected = id === roleId;
       this.paintCard(card, selected);
       const badge = card.getChildByName(`${CARD_BADGE_PREFIX}${id}`);
@@ -701,7 +472,8 @@ export class RoleSelector extends Component {
   /** 左栏属性 chips：职业（带色点）/ 性别 / 等级（按配置的顺序横排） */
   private renderChips(role: RoleSummary | null): void {
     const chipsLayout = roleSelectorLayout.hero.chips;
-    const container = this.mainView.chips;
+    const container = this.chipsNode;
+    if (!container) return;
     container.removeAllChildren();
     const items: Array<{ text: string; color?: Color; dot?: Color }> = [];
     if (!role) {
@@ -739,10 +511,11 @@ export class RoleSelector extends Component {
   /** 中间立绘：按选中角色重建（脚下特效随展示帧一起播） */
   private renderStageChar(role: RoleSummary | null): void {
     const layout = roleSelectorLayout.stageChar;
-    const container = this.mainView.stageChar;
+    const container = this.stageCharNode;
+    if (!container) return;
     container.removeAllChildren();
     if (!role) {
-      this.mainView.stagePlate.active = false;
+      if (this.stagePlateNode) this.stagePlateNode.active = false;
       return;
     }
     const preview = GameUiHelper.createRolePreview(
@@ -756,9 +529,9 @@ export class RoleSelector extends Component {
     preview.setScale(layout.scale, layout.scale, 1);
     container.addChild(preview);
     GameUiHelper.setRolePreviewSelected(preview, true, role.occupation, role.sex);
-    this.mainView.stagePlate.active = true;
-    this.mainView.stagePlateName.string = role.name;
-    this.mainView.stagePlateLevel.string = getText("role_select_level_suffix", { level: role.level });
+    if (this.stagePlateNode) this.stagePlateNode.active = true;
+    if (this.stagePlateName) this.stagePlateName.string = role.name;
+    if (this.stagePlateLevel) this.stagePlateLevel.string = getText("role_select_level_suffix", { level: role.level });
   }
 
   /** 复位角色选中态：左栏回占位、chips 回空、立绘与名牌隐藏、进游戏按钮置灰（选中角色被删除后调用） */
@@ -766,11 +539,11 @@ export class RoleSelector extends Component {
     if (this.ownerRoleSelectedId) this.setRoleSelected(this.ownerRoleSelectedId, false);
     this.ownerRoleSelectedId = null;
     const hero = roleSelectorLayout.hero;
-    this.mainView.heroName.string = hero.name.placeholder;
-    this.mainView.heroSub.string = getText(hero.sub.placeholderKey);
+    if (this.heroName) this.heroName.string = hero.name.placeholder;
+    if (this.heroSub) this.heroSub.string = getText(hero.sub.placeholderKey);
     this.renderChips(null);
     this.renderStageChar(null);
-    this.mainView.cards.forEach((card, id) => {
+    this.cards.forEach((card, id) => {
       this.paintCard(card, false);
       const badge = card.getChildByName(`${CARD_BADGE_PREFIX}${id}`);
       if (badge) badge.active = false;
@@ -785,8 +558,7 @@ export class RoleSelector extends Component {
   /** 「管理」按钮：进入 / 退出管理模式（卡片中央出现删除按钮） */
   private toggleManageRole() {
     this.manageMode = !this.manageMode;
-    const label = this.mainView.manageButton.getChildByName(`${roleSelectorLayout.roster.head.manageButton.name}_label`)?.getComponent(Label);
-    if (label) label.string = getText(this.manageMode ? "role_select_manage_done" : "role_select_manage");
+    this.manageButtonNode?.getComponent(ToneButton)?.setText(getText(this.manageMode ? "role_select_manage_done" : "role_select_manage"));
     if (!this.manageMode) {
       this.closeDeleteConfirm();
       this.clearManageNodes();
@@ -798,19 +570,19 @@ export class RoleSelector extends Component {
   /** 按当前角色列表重建管理模式的提示条与删除按钮（进入管理模式、删除角色后刷新列表时调用） */
   private refreshManageControls() {
     this.clearManageNodes();
-    if (!this.manageMode || !this.stage) return;
+    if (!this.manageMode) return;
     const hintLayout = roleSelectorLayout.manageHint;
     const hint = UiHelper.createNode(hintLayout.name, hintLayout.position, hintLayout.size);
     const hintGraphics = hint.addComponent(Graphics);
     // 琥珀提示胶囊：填外框 → 内缩填主体（1px 级 stroke 实机不渲染）
     UiHelper.paintRoundedPanel(hintGraphics, hintLayout.size, hintLayout.size.height / 2, T.surface[3], T.amber, T.border.width);
     hint.addChild(UiHelper.createLabel(`${hintLayout.name}_label`, getText(hintLayout.textKey), T.amber, hintLayout.fontSize, new Vec2(), hintLayout.size));
-    this.stage.addChild(hint);
+    this.node.addChild(hint);
     this.manageNodes.push(hint);
     // 每张卡右上角一个删除按钮（朱红主按钮色）：挂在**卡片**下（预览的兄弟节点，躲开预览的选中冒泡），跟着滚动内容走
     const deleteLayout = roleSelectorLayout.roster.card.deleteButton;
     this.roleSummaries.forEach((role) => {
-      const card = this.cardOf(role.id);
+      const card = this.cards.get(role.id);
       if (!card) return;
       const button = GameUiHelper.createToneButton(
         `${DELETE_ROLE_BUTTON_PREFIX}${role.id}`,
@@ -867,7 +639,7 @@ export class RoleSelector extends Component {
       },
     });
     this.deleteConfirmDialog = confirm;
-    // 确认框自身是全屏模态（盖住整个屏幕并独占输入，见 ConfirmDialog）：挂在场景根最后 = 全屏最上层
+    // 确认框自身是全屏模态（盖住整个屏幕并独占输入，见 ConfirmDialog）：挂在树根最后 = 全屏最上层
     this.node.addChild(confirm);
   }
 
@@ -901,13 +673,13 @@ export class RoleSelector extends Component {
     this.createView = this.createCreateRoleView();
   }
 
-  /** 拼装创建角色弹窗视图（几何见 configs/layout/scenes.roleSelectorLayout.createDialog；按设计语言重绘为文字选项版） */
+  /** 拼装创建角色弹窗视图（动态弹窗：点「创建角色」才建；几何见 roleSelectorLayout.createDialog） */
   private createCreateRoleView(): RoleSelectorCreateView {
     const layout = roleSelectorLayout.createDialog;
     // 弹窗主体：矢量面板（与右侧角色面板同一套底板，不再用整图背景）
     const dialog = GameUiHelper.createDialogPanel(layout.name, layout.size);
     dialog.setPosition(layout.position.x, layout.position.y, 0);
-    this.stage!.addChild(dialog);
+    this.node.addChild(dialog);
     // 标题（文字）+ 金色下划线
     dialog.addChild(UiHelper.createLabel(`${layout.name}_title`, getText(layout.title.textKey), T.text[1], layout.title.fontSize, layout.title.position, layout.title.size));
     const underline = UiHelper.createNode(`${layout.name}_title_line`, layout.titleUnderline.position, layout.titleUnderline.size);
@@ -1065,4 +837,18 @@ export class RoleSelector extends Component {
     const opacity = this.createView.createButton.getComponent(UIOpacity) ?? this.createView.createButton.addComponent(UIOpacity);
     opacity.opacity = hasName ? 255 : 140;
   }
+}
+
+/** 创建角色弹窗视图引用（本组件拼装并持有；选项为文字胶囊，选中值记在视图上） */
+interface RoleSelectorCreateView {
+  dialog: Node;
+  nameInput: Node;
+  /** 性别 / 职业文字胶囊节点（node.name = SEX / OECCUPATION 枚举值） */
+  sexOptionNodes: Node[];
+  occupationOptionNodes: Node[];
+  /** 当前选中的性别 / 职业（枚举值；默认男 / 战士） */
+  selectedSex: string;
+  selectedOccupation: string;
+  createButton: Node;
+  cancelButton: Node;
 }
