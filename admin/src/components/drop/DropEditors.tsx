@@ -122,7 +122,8 @@ export function entryErrors(drafts: EntryDraft[]): string[] {
  * - 数量：掉出来的件数区间（相等即固定）。
  *
  * 物品从 #648 起不再是文本框：现在是「图标 + 名字 + 一行说明」的按钮，点开就是可掉落的
- * 物品（**装备只列基础件** + 药品 + 货币道具 + 升级卷轴 + 材料），候选集与服务端校验同一份
+ * 物品（**装备只列基础件** + 药品 + 货币道具 + 升级卷轴 + 材料 + 回城石 + 红包 #1802），
+ * 候选集与服务端校验同一份
  * （`ITEM_LABELS` → `dropItemOptions()`），能选出来的必定能存进去。
  *
  * 「批量添加」走多选：一次勾十几种材料比开十几次弹窗快得多。装备的变体不在这里逐件点名 ——
@@ -221,7 +222,7 @@ export function EntriesEditor({ drafts, onChange }: { drafts: EntryDraft[]; onCh
                     options={itemOptions}
                     kind="item"
                     pickerTitle={`选择条目 ${index + 1} 的物品`}
-                    hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料；挑中即存它的 id。"
+                    hint="装备只列基础件（掉出来是哪一档前后缀由变体表决定）/ 药品 / 材料 / 回城石 / 红包；挑中即存它的 id。"
                     emptyHint="物品总表是空的 —— 先确认服务端配置已灌入（管理端导入配置快照）"
                     onChange={(goodId) => update(index, { goodId })}
                   />
