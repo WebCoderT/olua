@@ -24,14 +24,17 @@ export interface RoleInfoSlotHandlers {
   equipBetter: (type: EQUIPMENT_TYPE) => void;
 }
 
-/** 三个入口按钮的点击回调与文案（文案来自 configs/layout/dialogs） */
+/** 四个入口按钮的点击回调与文案（文案来自 configs/layout/dialogs） */
 export interface RoleInfoEntryHandlers {
   attr: () => void;
   social: () => void;
   fashion: () => void;
+  /** 转生（#1781）：门槛 / 倍率 / 掉级后的等级都在确认框里说清楚 */
+  rebirth: () => void;
   attrText: string;
   socialText: string;
   fashionText: string;
+  rebirthText: string;
 }
 
 /**
@@ -97,6 +100,9 @@ export default class RoleInfoBody extends Component {
   /** 「时 装」入口按钮 */
   @property({ type: Node })
   public fashionButton: Node | null = null;
+  /** 「转 生」入口按钮（#1781；没有下一转时隐藏，不灰着摆一颗点了没反应的按钮） */
+  @property({ type: Node })
+  public rebirthButton: Node | null = null;
 
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
@@ -109,7 +115,17 @@ export default class RoleInfoBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(this.inShowSlot && this.leftSlots && this.rightSlots && this.bottomSlots && this.attributeList && this.attrButton && this.socialButton && this.fashionButton);
+    return !!(
+      this.inShowSlot &&
+      this.leftSlots &&
+      this.rightSlots &&
+      this.bottomSlots &&
+      this.attributeList &&
+      this.attrButton &&
+      this.socialButton &&
+      this.fashionButton &&
+      this.rebirthButton
+    );
   }
 
   /** 绑定角色数据：槽位交互、入口按钮、属性初值（只在弹窗打开时调一次） */
@@ -117,6 +133,9 @@ export default class RoleInfoBody extends Component {
     this.bindEntry(this.attrButton, entries.attrText, entries.attr);
     this.bindEntry(this.socialButton, entries.socialText, entries.social);
     this.bindEntry(this.fashionButton, entries.fashionText, entries.fashion);
+    this.bindEntry(this.rebirthButton, entries.rebirthText, entries.rebirth);
+    // 没有下一转时**不隐藏**：点了会提示「暂未开放」（见 RoleInfoDialog），
+    // 隐藏会让玩家以为这是个 bug —— 找不到入口比看到一句说明更难排查
     this.bindSlots(role, slots);
     this.updateAttributes(role);
   }

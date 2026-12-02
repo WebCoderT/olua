@@ -15,6 +15,7 @@ import { AccountRepository } from "../../database/repositories/account.repositor
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { RoleLeaderboardRow } from "../../database/rows";
 import { pickWearLevel, summarizeRoleAttributes } from "../combat/role-attributes";
+import { rebirthsOf, totalLevelOf } from "../../common/utils/rebirth.util";
 import { RolesService } from "../roles/roles.service";
 import { LeaderboardEntryDto, LeaderboardPageDto, LeaderboardQueryDto, LeaderboardSelfDto } from "./dto/leaderboard.dto";
 
@@ -326,7 +327,8 @@ export class LeaderboardService implements OnApplicationShutdown {
       roleId: row.id,
       name: row.name,
       occupation: row.occupation,
-      level: Math.max(0, Math.floor(row.level) || 0),
+      // 等级榜按**累计等级**（#1781）：转生掉级不该让人从榜上消失
+      level: totalLevelOf(row.level, row.reborn_offset),
       kills: Math.max(0, Math.floor(row.kills) || 0),
       zoneId: row.zone_id,
       combat: this.combatOf(row),
@@ -344,6 +346,8 @@ export class LeaderboardService implements OnApplicationShutdown {
     if (!data) return 0;
     const summary = summarizeRoleAttributes({
       level: row.level,
+      // 转生倍率要进战力（#1781），否则「转了 3 次」在战力榜上跟没转一样
+      reborn: rebirthsOf(data.rebirths).length,
       equipments: (data.equipments as Record<string, { id?: unknown } | null> | undefined) ?? null,
       // 双槽位（#1406）：战力按**属性生效槽**算（与面板 / 伤害同一口径），缺键回落进度
       soulOfWar: pickWearLevel(data, "soulEffective", "soulOfWar"),

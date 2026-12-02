@@ -37,6 +37,8 @@ import { DrugUseDto, DrugUseResultDto } from "../modules/roles/dto/drug-use.dto"
 import { MoneyUseDto, MoneyUseResultDto } from "../modules/roles/dto/money-use.dto";
 import { CreateMoneyItemDto, MoneyItemDto, MoneyItemPageDto, MoneyItemQueryDto, RemoveMoneyItemResultDto, UpdateMoneyItemDto } from "../modules/game-config/dto/money-item.dto";
 import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQueryDto, RemoveLevelScrollResultDto, UpdateLevelScrollDto } from "../modules/game-config/dto/level-scroll.dto";
+import { CreateRebirthDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
+import { RebirthRequestDto, RebirthResultDto } from "../modules/roles/dto/rebirth.dto";
 import { CreateReturnStoneDto, RemoveReturnStoneResultDto, ReturnStoneDto, ReturnStonePageDto, ReturnStoneQueryDto, UpdateReturnStoneDto } from "../modules/game-config/dto/return-stone.dto";
 import { CreateTeleportDto, RemoveTeleportResultDto, TeleportAnimationsDto, TeleportDto, TeleportPageDto, TeleportQueryDto, UpdateTeleportDto } from "../modules/game-config/dto/teleport.dto";
 import { CreateWorldMapEdgeDto, RemoveWorldMapEdgeResultDto, RemoveWorldMapNodeResultDto, UpdateWorldMapEdgeDto, UpsertWorldMapNodeDto, WorldMapDto, WorldMapEdgeDto, WorldMapNodeDto } from "../modules/game-config/dto/world-map.dto";
@@ -324,6 +326,16 @@ export const SWAGGER_MODELS = [
   CreateLevelScrollDto,
   UpdateLevelScrollDto,
   RemoveLevelScrollResultDto,
+  // 转生（#1781）：一行 = 一转（门槛 + 等级属性倍率）
+  RebirthDto,
+  RebirthPageDto,
+  RebirthQueryDto,
+  CreateRebirthDto,
+  UpdateRebirthDto,
+  RemoveRebirthResultDto,
+  // 转生动作（玩家侧）：请求只带修订号，回执带「转前 / 扣掉 / 转后」三级等级
+  RebirthRequestDto,
+  RebirthResultDto,
   // 回城石（#1780；可增删改，一颗石头一张安全图）
   ReturnStoneDto,
   ReturnStonePageDto,

@@ -129,6 +129,8 @@ const MODULES = {
   adminReturnStone: { target: "admin", export: "returnStonesApi" },
   // 传送点（#1434）：表演配置 —— 哪张图的哪个位置传去哪张图哪个落点（可增删改）
   adminTeleport: { target: "admin", export: "teleportsApi" },
+  // 转生（#1781）：一行 = 一转（门槛 + 等级属性倍率，可增删改；只能从最后一转删）
+  adminRebirth: { target: "admin", export: "rebirthsApi" },
   // 世界地图（#1470）：画布节点 + 连线编辑（全量 GET，单节点 / 单边 CRUD）
   adminWorldMap: { target: "admin", export: "worldMapApi" },
   adminMonster: { target: "admin", export: "monstersApi" },

@@ -125,6 +125,25 @@ export type Login = {
   zoneId?: number;
 };
 
+export type RebirthPreview = {
+  /**
+   * 第几转
+   */
+  times: number;
+  /**
+   * 要求的最低等级（`>=` 达标）
+   */
+  levelNeed: number;
+  /**
+   * 转生后的属性倍率
+   */
+  attrRate: number;
+  /**
+   * 展示名
+   */
+  label: string;
+};
+
 export type RoleSummary = {
   /**
    * 角色 id
@@ -154,6 +173,22 @@ export type RoleSummary = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -201,6 +236,22 @@ export type RoleDetail = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -278,6 +329,22 @@ export type GrowthUpgradeResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -375,6 +442,22 @@ export type MallPurchaseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -519,6 +602,22 @@ export type SellGoodsResult = {
    */
   level: number;
   /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
    * 是否当前选中（在线）角色
    */
   online: boolean;
@@ -604,6 +703,22 @@ export type DrugUseResult = {
    */
   level: number;
   /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
    * 是否当前选中（在线）角色
    */
   online: boolean;
@@ -681,6 +796,22 @@ export type MoneyUseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -763,6 +894,22 @@ export type LevelScrollUseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -849,6 +996,22 @@ export type ReturnStoneUseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -971,6 +1134,22 @@ export type BagUseBatchResult = {
    */
   level: number;
   /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
    * 是否当前选中（在线）角色
    */
   online: boolean;
@@ -1071,6 +1250,22 @@ export type SkillUpgradeResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -1181,6 +1376,22 @@ export type AttrChangeResult = {
    */
   level: number;
   /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
    * 是否当前选中（在线）角色
    */
   online: boolean;
@@ -1248,6 +1459,92 @@ export type AttrAllocate = {
 export type AttrReset = {
   /**
    * 修订号（乐观锁，必填）：与服务端不一致时 20006，需先拉最新存档（B62 / #820）
+   */
+  revision: number;
+};
+
+export type RebirthResult = {
+  /**
+   * 角色 id
+   */
+  id: string;
+  /**
+   * 所属账号 id
+   */
+  accountId: string;
+  /**
+   * 所属区 id（展示用；服务端按它判归属，客户端不要回传）
+   */
+  zoneId: number;
+  /**
+   * 角色名
+   */
+  name: string;
+  /**
+   * 职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业
+   */
+  occupation: string;
+  /**
+   * 性别：1 男 / 2 女 / 3 全性别
+   */
+  sex: string;
+  /**
+   * 等级
+   */
+  level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
+   * 是否当前选中（在线）角色
+   */
+  online: boolean;
+  /**
+   * 修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）
+   */
+  revision: number;
+  /**
+   * 创建时间（毫秒）
+   */
+  createdAt: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）
+   */
+  data: Record<string, unknown>;
+  /**
+   * 转生前的等级
+   */
+  levelBefore: number;
+  /**
+   * 这一转扣掉的等级（= 该转的门槛）
+   */
+  levelSpent: number;
+  /**
+   * 转生后剩余的等级（下限 1）
+   */
+  levelAfter: number;
+};
+
+export type RebirthRequest = {
+  /**
+   * 客户端读到的修订号（乐观锁；对不上返回 20006）
    */
   revision: number;
 };
@@ -1361,6 +1658,22 @@ export type BagOpResult = {
    */
   level: number;
   /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
    * 是否当前选中（在线）角色
    */
   online: boolean;
@@ -1465,6 +1778,22 @@ export type WarehouseOpResult = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -1915,6 +2244,22 @@ export type AdminRole = {
    */
   level: number;
   /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
    * 是否当前选中（在线）角色
    */
   online: boolean;
@@ -2076,6 +2421,22 @@ export type AdminRoleDetail = {
    * 等级
    */
   level: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
   /**
    * 是否当前选中（在线）角色
    */
@@ -6242,6 +6603,89 @@ export type RemoveLevelScrollResult = {
    * 被删除的卷轴 id
    */
   id: string;
+  /**
+   * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
+   */
+  removed: number;
+};
+
+export type Rebirth = {
+  /**
+   * 第几转（1 起连续；就是这个配置行的身份）
+   */
+  times: number;
+  /**
+   * 这一转要求的最低等级（`>=` 即达标）
+   */
+  levelNeed: number;
+  /**
+   * 达到这一转之后的属性倍率（只乘等级曲线那一份；2 = 翻一倍）
+   */
+  attrRate: number;
+  /**
+   * 展示名（客户端弹窗标题）
+   */
+  label: string;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type RebirthPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的转生配置
+   */
+  list: Rebirth[];
+};
+
+export type CreateRebirth = {
+  /**
+   * 这一转要求的最低等级（角色等级 `>=` 它才能转）
+   */
+  levelNeed: number;
+  /**
+   * 属性倍率（缺省 = 上一转 +1，即 1 转 ×2 / 2 转 ×3），1 ~ 1000
+   */
+  attrRate?: number;
+  /**
+   * 展示名（缺省「第 N 转」）
+   */
+  label?: string;
+};
+
+export type UpdateRebirth = {
+  /**
+   * 门槛等级（不传则不改）
+   */
+  levelNeed?: number;
+  /**
+   * 属性倍率（不传则不改；改完全服立即生效）
+   */
+  attrRate?: number;
+  /**
+   * 展示名（不传则不改）
+   */
+  label?: string;
+};
+
+export type RemoveRebirthResult = {
+  /**
+   * 被删掉的第几转
+   */
+  times: number;
   /**
    * 实际删除的行数（正常为 1；0 说明刚被别人删掉了）
    */
@@ -12463,6 +12907,29 @@ export type LevelScrollQuery = {
   order?: "asc" | "desc";
 };
 
+export type RebirthQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配展示名
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
 export type ReturnStoneQuery = {
   /**
    * 页码，从 1 开始
@@ -12563,7 +13030,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "returnStone" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

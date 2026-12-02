@@ -86,6 +86,9 @@ export function buildInitialRoleData(
     // 属性点（#833）：四维从全 0 起，这 1 点让新号一进游戏就能在加点界面点一下
     attrs: { str: 0, agi: 0, vit: 0, spi: 0 },
     attrPoints: ROLE_INITIAL_ATTR_POINTS,
+    // 转生历史（#1781）：建号就写空数组 —— 这个键进了服务端独占清单，
+    // 老档没有时客户端那份会被删掉（见 role-authority 的 SERVER_EXCLUSIVE_FIELDS）
+    rebirths: [],
     shortcutKeys: [],
     speedRate: { ...DEFAULT_SPEED_RATE },
     fashionCloth: null,

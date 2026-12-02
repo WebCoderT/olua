@@ -77,6 +77,9 @@ const CONFIG_TABLES = Object.freeze([
   "npcs",
   "quests",
   "ranks",
+  // 转生（#1781）：一行 = 一转（门槛 / 倍率）。**配置表**：运营可增删改，
+  // 各机器必须一致 —— 门槛偏了，玩家的累计等级与能进的图就全错
+  "rebirths",
   // 回城石（#1780）：一颗石头 = 一张目标安全地图。配置表 —— 运营开的石头要跟着 git 走；
   // 引用 maps（目标图），所以排在 maps 后面导出
   "return_stones",

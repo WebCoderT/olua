@@ -195,6 +195,9 @@ const REPO_EDGES = {
   // 世界地图（#1470）：归 game-config 域读写（接口 / 管理端编辑器都在那）——
   // 存在性校验在仓储里直接 SQL 查，不开 game-config → map 的跨域边
   "database/repositories/world-map.repository.ts": ["modules/game-config"],
+  // 转生配置（#1781）：一行 = 一转，管理端页 / 玩家转生动作的口径都在 game-config + roles 域；
+  // 运行时倍率由 `runtime-config-cache` 现查，所以 game-config 自己读、自己写
+  "database/repositories/rebirth.repository.ts": ["modules/game-config"],
   "database/repositories/account.repository.ts": [
     "modules/auth",
     "modules/roles",
@@ -211,6 +214,10 @@ const REPO_EDGES = {
   "database/repositories/role.repository.ts": [
     "modules/roles",
     "modules/admin",
+    // 转生配置的「拒删」判据（#1781）：删第 N 转前要知道有没有玩家停在这一转
+    // （`countRebornAtLeast`）。与「删技能/状态前点名引用方」同口径 —— 拒删的理由属于
+    // 配置域（它要给出人话），但 SQL 只能落在仓储里，所以开这一条**只读**边。
+    "modules/game-config",
     // 聊天（#395）：帮会频道把成员角色映射成账号（findManyByIds）、私聊按 roleId 找收件人
     "modules/realtime",
     // 排行榜（#400）：物化时一次读全表（等级 / 击杀是索引列，战力从存档现算）

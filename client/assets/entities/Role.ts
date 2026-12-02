@@ -1,7 +1,7 @@
 import { SpeedRate } from "../types/animation";
 import { BattleAttributes } from "../types/common";
 import { EQUIPMENT_TYPE, BagCell, WornItem } from "../types/good";
-import { AttrPointKey, NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, SEX } from "../types/role";
+import { AttrPointKey, NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, RoleNextRebirth, SEX } from "../types/role";
 import { SkillId } from "../types/skill";
 import { MapId } from "../types/map";
 import type { GuideProgress } from "../types/guide";
@@ -17,6 +17,25 @@ export class Role implements BattleAttributes {
   occupation: OECCUPATION;
   sex: SEX;
   level: number = 1;
+  /**
+   * 转生次数（#1781；0 = 没转过）
+   *
+   * **索引列，真相在存档 `data.rebirths`**：服务端由转生动作维护，客户端只照搬
+   * （选角 `RoleApi.select` / 转生接口的应答里带）。不做本地加减 —— 次数决定倍率，
+   * 算错一次就是面板与服务端对不上。
+   */
+  reborn: number = 0;
+  /**
+   * 累计等级 = 当前等级 + 历次转生扣掉的等级（#1781）
+   *
+   * 转生后当前等级会掉（1010 → 10），但**进图 / 穿戴 / 商城等级要求 / 击杀经验差**都按它判 ——
+   * 否则转生等于自废武功。客户端只用它显示与本地预检，判定一律在服务端。
+   */
+  totalLevel: number = 1;
+  /** 等级属性倍率（#1781；只乘等级曲线那一份，装备 / 战魂 / 称号 / 军衔不乘） */
+  rebirthRate: number = 1;
+  /** 下一转的配置（null = 到头了 / 运营没配 → 转不了） */
+  nextRebirth: RoleNextRebirth | null = null;
   /**
    * 时装（外观）id，null = 没穿（#377）
    *
