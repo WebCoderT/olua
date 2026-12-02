@@ -36,6 +36,7 @@ import type {
   GameConfigSnapshot,
   Item,
   LevelScroll,
+  RedPacket,
   ReturnStone,
   MoneyItem,
   Rank,
@@ -134,6 +135,8 @@ let drugs = new Map<string, Drug>();
 let moneyItems = new Map<string, MoneyItem>();
 let levelScrolls = new Map<string, LevelScroll>();
 let returnStones = new Map<string, ReturnStone>();
+// 红包（#1802）：怪物掉落可掉红包 —— 与回城石同口径进物品总表，供掉落编辑器选 / 反查显示
+let redPackets = new Map<string, RedPacket>();
 let skills = new Map<string, Skill>();
 let statuses = new Map<string, Status>();
 let fashions = new Map<string, Fashion>();
@@ -204,6 +207,7 @@ function index(data: GameConfigSnapshot): void {
   moneyItems = new Map(data.moneyItems.map((row) => [row.id, row]));
   levelScrolls = new Map(data.levelScrolls.map((row) => [row.id, row]));
   returnStones = new Map(data.returnStones.map((row) => [row.id, row]));
+  redPackets = new Map(data.redPackets.map((row) => [row.id, row]));
   skills = new Map(data.skills.map((row) => [row.id, row]));
   statuses = new Map(data.statuses.map((row) => [row.id, row]));
   fashions = new Map(data.fashions.map((row) => [row.id, row]));
@@ -316,9 +320,9 @@ export function equipmentIds(): string[] {
 /**
  * 物品 id → 名（装备 / 药品 / 货币道具 / 升级卷轴 / 材料都在内）
  *
- * 回落顺序 = 客户端 `rebuildItemIndex` 的注册序（装备 → 药品 → 货币 → 卷轴 → 材料）。
+ * 回落顺序 = 客户端 `rebuildItemIndex` 的注册序（装备 → 药品 → 货币 → 卷轴 → 材料 → 回城石 → 红包）。
  * #785 货币道具与 #787 升级卷轴自上线起就是物品总表成员（客户端背包里能拿到），
- * 查表跟不上它们就会出现「未知物品 level_scroll_1」这类显示。
+ * #1780 回城石与 #1798 红包同理，查表跟不上它们就会出现「未知物品 red_packet_6」这类显示。
  */
 export function itemText(id: string): string {
   if (!id) return "";
@@ -329,11 +333,12 @@ export function itemText(id: string): string {
     moneyItems.get(id)?.label ||
     levelScrolls.get(id)?.label ||
     returnStones.get(id)?.label ||
+    redPackets.get(id)?.label ||
     `未知物品 ${id}`
   );
 }
 
-/** 全部可进背包的物品 id（装备 / 药品 / 货币道具 / 升级卷轴 / 材料都在内，与客户端物品总表同口径） */
+/** 全部可进背包的物品 id（装备 / 药品 / 货币道具 / 升级卷轴 / 材料 / 回城石 / 红包都在内，与客户端物品总表同口径） */
 export function itemIds(): string[] {
   return [
     ...variants.keys(),
@@ -342,6 +347,7 @@ export function itemIds(): string[] {
     ...moneyItems.keys(),
     ...levelScrolls.keys(),
     ...returnStones.keys(),
+    ...redPackets.keys(),
   ];
 }
 
@@ -359,7 +365,8 @@ export function itemIconOf(id: string): string {
     drugIcon(id) ||
     moneyItemIcon(id) ||
     levelScrollIcon(id) ||
-    returnStoneIcon(id)
+    returnStoneIcon(id) ||
+    redPacketIcon(id)
   );
 }
 
@@ -522,6 +529,9 @@ export function maxStackOf(id: string): number {
   // #1780 回城石：上限 9999（服务端 `RETURN_STONE_STACK_MAX` 同一口径）
   const stone = returnStones.get(id)?.maxStack ?? 0;
   if (stone > 0) return stone;
+  // #1798 红包：各表自带 maxStack（服务端 resolveMaxStack 同一口径）
+  const packet = redPackets.get(id)?.maxStack ?? 0;
+  if (packet > 0) return packet;
   return 1;
 }
 
@@ -543,6 +553,26 @@ export function returnStoneTargetMap(id: string): string {
 /** 全部回城石 id */
 export function returnStoneIds(): string[] {
   return [...returnStones.keys()];
+}
+
+/** 红包 id → 名称 */
+export function redPacketText(id: string): string {
+  return redPackets.get(id)?.label ?? "";
+}
+
+/** 红包 id → 图标 */
+export function redPacketIcon(id: string): string {
+  return redPackets.get(id)?.icon ?? "";
+}
+
+/** 红包 id → 面额（元；副标题一眼可见，与货币道具面值同一口径） */
+export function redPacketAmount(id: string): number {
+  return redPackets.get(id)?.amountYuan ?? 0;
+}
+
+/** 全部红包 id */
+export function redPacketIds(): string[] {
+  return [...redPackets.keys()];
 }
 
 //#endregion
