@@ -17,14 +17,16 @@
  *
  * 三条判据：
  *   1. 根节点必须有 `_prefab`，且它指向的 PrefabInfo 的 `root` 要指回根节点；
- *   2. 根那份的 `nestedPrefabInstanceRoots` 必须**恰好**等于文件里的**顶层**占位节点
- *      （不多不少；挂在别人实例里的见第 5 条）；
+ *   2. 根那份的 `nestedPrefabInstanceRoots` 必须**恰好**等于文件里的**全部**占位节点
+ *      （不多不少；挂载到别人实例里的见第 5 条 —— 它们**也要**登记，编辑器就是这样存的）；
  *   3. 其它 PrefabInfo 不许带非空 `nestedPrefabInstanceRoots`（那是子 prefab 自己的事）；
  *   4. 占位节点不许带 `_children` / `_components`（带了说明它已经被展开成复制节点，
  *      不再是引用 —— 编辑器里改子 prefab 也不会同步过来）；
- *   5. `mountedChildren` 里的节点（#1793：挂在实例里的子 prefab）**不进**根登记，但必须
+ *   5. `mountedChildren` 里的节点（#1793：挂在实例里的子 prefab）必须
  *      ① 是嵌套实例的占位节点、② `_parent` 指向宿主实例、③ 宿主的 `targetInfo.localID`
- *      只有一段（目标 prefab 根节点的 fileId，见 `applyMountedChildren` 的 `getTarget`）。
+ *      只有一段（目标 prefab 根节点的 fileId，见 `applyMountedChildren` 的 `getTarget`）、
+ *      ④ **也登记在根**（#1795：Cocos 3.8.7 保存含挂载子节点的 prefab 时就是这个形态，
+ *      生成器必须同构，否则用户每存一次盘就多一批无意义 diff）。
  */
 "use strict";
 
@@ -96,9 +98,9 @@ for (const file of walk(ASSETS)) {
 
   const registered = (rootInfo.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__);
 
-  // #1793：挂在别人实例里的子节点（`cc.PrefabInstance.mountedChildren`）不登记在根上 ——
-  // 它们由宿主的展开带出来（`applyMountedChildren()` 里就调了 `expandPrefabInstanceNode()`），
-  // 登记到根反而会被当成「顶层实例」再展开一次。判据按「顶层 / 挂载」二分。
+  // #1793 → #1795：挂在别人实例里的子节点（`cc.PrefabInstance.mountedChildren`）**照样**
+  // 登记在根 —— 编辑器的产物就是这样（实测用户手动保存后根表多出 7 项），引擎侧都按
+  // 「已展开实例」处理。生成器与编辑器必须同构，判据只核 `_parent` / `localID` / 是否实例。
   const mountedAt = new Map();
   /** PrefabInstance 下标 → 它的占用节点（`prefabRootNode` 指向的是**本文件根**，不是实例自己） */
   const ownerOf = new Map();
@@ -135,9 +137,8 @@ for (const file of walk(ASSETS)) {
     }
   });
 
-  const topLevel = stubs.filter((id) => !mountedAt.has(id));
-  const missing = topLevel.filter((id) => !registered.includes(id));
-  const extra = registered.filter((id) => !topLevel.includes(id));
+  const missing = stubs.filter((id) => !registered.includes(id));
+  const extra = registered.filter((id) => !stubs.includes(id));
   if (missing.length) {
     errors.push(
       `${rel}: 根 PrefabInfo 少登记了 ${missing.length} 枚占位节点（#${missing.join(", #")}）—— ` +

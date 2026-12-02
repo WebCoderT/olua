@@ -22,6 +22,7 @@ const path = require("path");
 
 const { scriptType, vec3, size } = require("./prefab-builder.cjs");
 const { MAP_GROUPS } = require("./config-seed.cjs");
+const { MAP_TELEPORT_SAMPLE } = require("./map-teleport-parts.cjs");
 const { isTextNode } = require("./prefab-text-assert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
@@ -437,6 +438,12 @@ function groupedContentErrors(objs, spec) {
   const gridUuid = prefabUuid(spec.gridPrefab);
   const cellUuid = prefabUuid(spec.cellPrefab);
   const gridFileId = prefabFileIdOf(spec.gridPrefab);
+  // #1795：网格 prefab 自带一颗样板格子（承担本组第 1 张图），先读出来供「全空」判断用
+  const gridObjs = readPrefab(spec.gridPrefab);
+  const gridRoot = rootNodeOf(gridObjs);
+  const hasSampleCell = (gridRoot?._children ?? []).some(
+    (ref) => gridObjs[ref.__id__]?._name === MAP_TELEPORT_SAMPLE,
+  );
 
   for (const [index, node] of kids.entries()) {
     const name = node?._name ?? "";
@@ -457,9 +464,10 @@ function groupedContentErrors(objs, spec) {
         if (key in node) errors.push(`${spec.content} 的分组标题 ${name} 占位节点带了 "${key}" —— 它被展开成复制节点了`);
       }
       if (!registered.has(id)) errors.push(`${spec.content} 的分组标题 ${name} 没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里`);
-      const overrideName = overridesOf(objs, info.inst).find((ov) => ov.path === "_name")?.value;
-      if (overrideName !== name) {
-        errors.push(`${spec.content} 的分组标题 ${name} 的 _name override 是 ${JSON.stringify(overrideName)} —— 运行时按名字取不到它`);
+      // #1795：实例的名字落在**占位节点**上（生成器与编辑器都认这一处；写 `_name`
+      // propertyOverride 的形态在编辑器保存时会被清掉，见 `appendPrefabInstance`）
+      if (node._name !== name) {
+        errors.push(`${spec.content} 的分组标题 ${name} 的节点名是 ${JSON.stringify(node._name)} —— 运行时按名字取不到它`);
       }
       continue;
     }
@@ -483,9 +491,8 @@ function groupedContentErrors(objs, spec) {
       if (key in node) errors.push(`${spec.content} 的网格 ${name} 占位节点带了 "${key}" —— 它被展开成复制节点了`);
     }
     if (!registered.has(id)) errors.push(`${spec.content} 的网格 ${name} 没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里`);
-    const overrideGridName = overridesOf(objs, gridInfo.inst).find((ov) => ov.path === "_name")?.value;
-    if (overrideGridName !== name) {
-      errors.push(`${spec.content} 的网格 ${name} 的 _name override 是 ${JSON.stringify(overrideGridName)} —— 运行时按名字取不到它`);
+    if (node._name !== name) {
+      errors.push(`${spec.content} 的网格 ${name} 的节点名是 ${JSON.stringify(node._name)} —— 运行时按名字取不到它`);
     }
     // #1793：格子挂在网格实例的 mountedChildren 上 —— 宿主的 targetInfo.localID 必须是网格
     // prefab 根节点的 fileId（`applyMountedChildren` 的 getTarget 靠它找宿主）
@@ -497,8 +504,11 @@ function groupedContentErrors(objs, spec) {
       }
     }
     const cells = mountedChildrenOf(objs, gridInfo.inst);
-    if (cells.length === 0) {
-      errors.push(`${spec.content} 的网格 ${name} 里一个地图格都没挂（mountedChildren 是空的）—— 编辑器打开看不到内容`);
+    // #1795：网格 prefab 自带一颗样板格子（`map_cell_sample`）承担本组第 1 张图，所以挂载数
+    // 可以比图数少 1（只有 1 张图的组一个都不挂）。样板本身在下面按目标 prefab 核两态四件。
+    // 这里只兜「全空」：既没挂、目标 prefab 也没样板。
+    if (cells.length === 0 && !hasSampleCell) {
+      errors.push(`${spec.content} 的网格 ${name} 里一个地图格都没有（既没挂实例，${gridName} 也没有样板格子）—— 编辑器打开看不到内容`);
     }
     for (const cell of cells) {
       const name2 = cell?._name ?? "";
@@ -515,9 +525,10 @@ function groupedContentErrors(objs, spec) {
       for (const key of ["_children", "_components"]) {
         if (key in cell) errors.push(`${spec.content}/${name}/${name2} 占位节点带了 "${key}" —— 它被展开成复制节点了`);
       }
-      // 挂在实例里的子节点**不许**再登记到根上（会被当成顶层实例重复展开）
-      if (registered.has(cellId)) {
-        errors.push(`${spec.content}/${name}/${name2} 既挂在网格实例里、又登记在根 nestedPrefabInstanceRoots 上 —— 只能选一处`);
+      // 挂在实例里的子节点**也要**登记在根上（#1795：Cocos 3.8.7 保存后就是这个形态，
+      // 生成器必须同构，否则用户存一次盘就多一批 diff）。漏登记 = 编辑器不认它是实例。
+      if (!registered.has(cellId)) {
+        errors.push(`${spec.content}/${name}/${name2} 挂在网格实例里但没登记在根 nestedPrefabInstanceRoots 上（编辑器保存后会补上，生成器要提前对齐）`);
       }
     }
   }
@@ -536,8 +547,6 @@ function groupedContentErrors(objs, spec) {
 
   // 网格那份 prefab 与弹窗里的网格节点是同一份构造 —— 参数漂了就是两侧不一致
   // 网格那份 prefab 本身就是格子容器：GRID Layout + 格子模板引用（#1793 起弹窗里不再有一份）
-  const gridObjs = readPrefab(spec.gridPrefab);
-  const gridRoot = rootNodeOf(gridObjs);
   const gridLayout = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]).find((comp) => comp?.__type__ === "cc.Layout");
   if (!gridLayout || gridLayout._layoutType !== 3) {
     errors.push(`${gridName} 的根节点不是 GRID Layout`);
@@ -545,6 +554,12 @@ function groupedContentErrors(objs, spec) {
   const gridComps = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]);
   if (!gridComps.some((comp) => comp && typeof comp.cellPrefab === "object" && comp.cellPrefab?.__uuid__ === cellUuid)) {
     errors.push(`${gridName} 的根组件没绑 cellPrefab（= ${cellName}）—— 运行时补不出超出预置数量的格子`);
+  }
+  const sampleNode = (gridRoot?._children ?? []).map((ref) => gridObjs[ref.__id__]).find((n) => n?._name === MAP_TELEPORT_SAMPLE);
+  if (!sampleNode) {
+    errors.push(`${gridName} 里没有样板格子 ${MAP_TELEPORT_SAMPLE} —— 单开网格 prefab 时看不到效果`);
+  } else if (instanceInfoOf(gridObjs, gridObjs.indexOf(sampleNode))?.uuid !== cellUuid) {
+    errors.push(`${gridName} 的样板格子 ${MAP_TELEPORT_SAMPLE} 不是 ${cellName} 的实例`);
   }
 
   return errors;

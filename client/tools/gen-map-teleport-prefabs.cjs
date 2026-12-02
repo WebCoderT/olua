@@ -27,7 +27,13 @@
  * 用法：node client/tools/gen-map-teleport-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, prefabRef } = require("./lib/prefab-builder.cjs");
-const { MAP_TELEPORT, MAP_TELEPORT_PARTS, addCellParts, addMapGroupTitleText } = require("./lib/map-teleport-parts.cjs");
+const {
+  MAP_TELEPORT,
+  MAP_TELEPORT_PARTS,
+  MAP_TELEPORT_SAMPLE,
+  addCellParts,
+  addMapGroupTitleText,
+} = require("./lib/map-teleport-parts.cjs");
 
 /** 分组标题：整行宽 × 20 高，子节点是一行 TextLabel */
 function buildGroupTitle() {
@@ -56,8 +62,15 @@ function buildGrid() {
     cellWidth: MAP_TELEPORT.cell.width,
     cellHeight: MAP_TELEPORT.cell.height,
   });
+  // 自带一颗**真实**的样板格子（用户口径：单开网格 prefab 也要看到效果）。
+  // 弹窗里这颗承担第 1 张图（生成器只挂 slice(1)），运行时 `setCells` 按序填文案，
+  // 所以不会多出一格、也不会重复。单独打开本 prefab 时它就是「地图 / Lv.1」的样板。
+  const sample = b.instance(root, { rel: MAP_TELEPORT_PARTS.cell.rel, name: MAP_TELEPORT_SAMPLE });
   // 格子模板挂在这里而不是弹窗上：网格自己管「摆好的实例不够时怎么补」
-  b.custom(scriptType(`${MAP_TELEPORT_PARTS.grid.comp}.meta`), root, { cellPrefab: prefabRef(MAP_TELEPORT_PARTS.cell.rel) });
+  b.custom(scriptType(`${MAP_TELEPORT_PARTS.grid.comp}.meta`), root, {
+    cellPrefab: prefabRef(MAP_TELEPORT_PARTS.cell.rel),
+    sampleCell: { __id__: sample },
+  });
   return b.finish();
 }
 
@@ -80,5 +93,6 @@ function buildCell() {
   return b.finish();
 }
 
-const outputs = [buildGroupTitle(), buildGrid(), buildCell()];
+// 顺序有意义：网格里要摆一枚 `MapTeleportCell` 实例，读它的 meta 与节点 fileId
+const outputs = [buildGroupTitle(), buildCell(), buildGrid()];
 for (const out of outputs) console.log(`${out.name ?? ""} ${out.nodes} 节点 / ${out.components} 组件 → ${out.path}`);

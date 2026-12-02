@@ -58,7 +58,23 @@ function prefabFileIds(rel) {
     if (!host || !info || !info.fileId) return;
     comps[`${host._name}|${o.__type__}`] = info.fileId;
   });
-  return { uuid: metaOf(`${rel}.meta`).uuid, nodes, comps };
+  /**
+   * 嵌套实例占位节点的定位键（#1795）：`cc.PrefabInstance.fileId`
+   *
+   * `nodes` 记的是 `PrefabInfo.fileId` —— 对占位节点来说那是**目标 prefab 根节点**的 fileId
+   * （`appendPrefabInstance` 就是这么写的），不是它自己在宿主里的位子。要多段 `localID`
+   * 打进实例内部时（宿主 → 实例根 → 实例里的某个子节点），第二段必须用这一份。
+   * 引擎侧 `generateTargetMap()` 也按 `node.prefab.fileId ?? prefabInstance.fileId` 登记。
+   */
+  const slots = {};
+  objs.forEach((o) => {
+    if (!o || o.__type__ !== "cc.Node") return;
+    const info = o._prefab && objs[o._prefab.__id__];
+    const inst = info?.instance && objs[info.instance.__id__];
+    if (!inst || !inst.fileId) return;
+    slots[o._name] = inst.fileId;
+  });
+  return { uuid: metaOf(`${rel}.meta`).uuid, nodes, comps, slots };
 }
 
 /**
@@ -116,7 +132,8 @@ function appendPrefabInstance(b, parentId, opt) {
     if (!localID) {
       throw new Error(`${b.name}: ${opt.rel} 里找不到 override 目标 ${ov.comp ?? ov.node}（节点名/组件类型写错了？）`);
     }
-    const ti = b.add({ __type__: "cc.TargetInfo", localID: [localID] });
+    // `localID` 可以是多段（#1795：宿主 → 实例 → 实例里的子节点），单值包成一段
+    const ti = b.add({ __type__: "cc.TargetInfo", localID: Array.isArray(localID) ? localID : [localID] });
     const oi = b.add({ __type__: "CCPropertyOverrideInfo", targetInfo: { __id__: ti }, propertyPath: ov.path, value: ov.value });
     b.objs[inst].propertyOverrides.push({ __id__: oi });
   }
@@ -174,6 +191,12 @@ function appendMountedChildren(b, hostId, build) {
     b.mounting = prev;
   }
   if (!nodes.length) return nodes;
+  // #1795：挂载节点**同时**登记到根 `nestedPrefabInstanceRoots` —— 编辑器保存后就是这个形态
+  // （实测：Cocos 3.8.7 打开含 `mountedChildren` 的 prefab 再保存，会把它们补进根登记表）。
+  // 不登记的话，生成器产物与「用户手动保存一次」的产物必然差一批 `__id__`，每次保存都产生
+  // 无意义的大 diff；引擎侧两者都按已展开实例处理，不会重复挂载。
+  if (!Array.isArray(b.nestedRoots)) b.nestedRoots = [];
+  b.nestedRoots.push(...nodes);
   const ti = b.add({ __type__: "cc.TargetInfo", localID: [info.fileId] });
   const mounted = b.add({ __type__: "cc.MountedChildrenInfo", targetInfo: { __id__: ti }, nodes: nodes.map((id) => ({ __id__: id })) });
   inst.mountedChildren.push({ __id__: mounted });

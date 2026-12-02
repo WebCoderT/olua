@@ -32,7 +32,7 @@
  * 改版式要同时改这里与 `configs/layout/dialogs/world.ts`，守点
  * `client/tools/test-shell-dialog-prefabs.cjs` 会核两边的数值。
  */
-const { TOKENS, scriptType } = require("./prefab-builder.cjs");
+const { TOKENS, scriptType, prefabFileIds } = require("./prefab-builder.cjs");
 
 const T = TOKENS;
 
@@ -62,6 +62,9 @@ const BUTTON_Y = (MAP_TELEPORT.cell.height - MAP_TELEPORT.button.height) / 2;
 const LEVEL_Y = -(MAP_TELEPORT.cell.height - MAP_TELEPORT.cell.levelHeight) / 2;
 
 /** 三份 prefab 的节点名（契约：`configs/layout/dialogs/world.ts` 的 mapTeleportDialogPrefab） */
+/** 网格 prefab 自带的样板格子名（编辑器里一眼能看到真实一格；弹窗里承担第 1 张图） */
+const MAP_TELEPORT_SAMPLE = "map_cell_sample";
+
 const MAP_TELEPORT_NODES = {
   groupTitle: "map_group_title",
   /** 标题 prefab 里承载文字的子节点（运行时按这个名字取 Label 写文案） */
@@ -205,21 +208,23 @@ function addCellParts(b, cell, opt = {}) {
 
 //#region 宿主里的实例（dialog 内容区 = 标题实例 + 网格实例 + 挂在网格上的格子实例）
 
-/** 标题实例：`_name` 与文案都走 override（文案见 `MapTeleportGroupTitle.title`） */
+/**
+ * 标题实例：名字写在**占位节点**上（`appendPrefabInstance` 的 `name`），文案走组件 props
+ *
+ * 别把 `_name` 写成 propertyOverride —— 编辑器保存时会把它当非法路径丢掉，连带清空
+ * 占位节点的 `_name`，于是「运行时按名取节点」全线失效（#1795 踩过）。
+ */
 function addMapGroupTitleInstance(b, parentId, group) {
   const name = `${MAP_TELEPORT_NODES.groupTitle}_${group.type}`;
   const part = MAP_TELEPORT_PARTS.title;
   return b.instance(parentId, {
     rel: part.rel,
     name,
-    overrides: [
-      { node: part.root, path: ["_name"], value: name },
-      { comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["title"], value: group.label },
-    ],
+    overrides: [{ comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["title"], value: group.label }],
   });
 }
 
-/** 格子实例：`_name` + 两个文案 prop（两态/显隐归 `MapTeleportCell`，运行时切） */
+/** 格子实例：名字在占位节点上 + 两个文案 prop（两态/显隐归 `MapTeleportCell`，运行时切） */
 function addMapCellInstance(b, parentId, map) {
   const name = `${MAP_TELEPORT_NODES.cell}_${map.id}`;
   const part = MAP_TELEPORT_PARTS.cell;
@@ -227,7 +232,6 @@ function addMapCellInstance(b, parentId, map) {
     rel: part.rel,
     name,
     overrides: [
-      { node: part.root, path: ["_name"], value: name },
       { comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["mapName"], value: map.label },
       { comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["levelText"], value: levelTextOf(map.level) },
     ],
@@ -244,13 +248,26 @@ function addMapGroupBlock(b, parentId, group) {
   addMapGroupTitleInstance(b, parentId, group);
   const name = `${MAP_TELEPORT_NODES.grid}_${group.type}`;
   const part = MAP_TELEPORT_PARTS.grid;
-  const grid = b.instance(parentId, {
-    rel: part.rel,
-    name,
-    overrides: [{ node: part.root, path: ["_name"], value: name }],
-  });
+  // 网格 prefab 自带一颗样板格子（`MapTeleportGrid.prefab` 里的 `map_cell_sample`）：
+  // 它承担本组**第 1 张图**，所以这里只额外挂 slice(1) —— 整组格数正好等于快照里的图数，
+  // 不多出一格。样板在 prefab 里是「地图 / Lv.1」的样板值，这里按第一张图覆盖掉
+  // （两段 localID：网格 prefab 根节点 → 它内部那颗样板实例的位子）。
+  const targets = prefabFileIds(part.rel);
+  const gridRootFileId = targets.nodes[part.root];
+  const sampleSlot = targets.slots[MAP_TELEPORT_SAMPLE];
+  const [first, ...rest] = group.maps;
+  const overrides = [];
+  if (first) {
+    if (!gridRootFileId || !sampleSlot) {
+      throw new Error(`${part.rel} 里找不到样板格子 ${MAP_TELEPORT_SAMPLE} 的位子（重跑 gen-map-teleport-prefabs.cjs）`);
+    }
+    const localID = [gridRootFileId, sampleSlot];
+    overrides.push({ localID, path: ["mapName"], value: first.label });
+    overrides.push({ localID, path: ["levelText"], value: levelTextOf(first.level) });
+  }
+  const grid = b.instance(parentId, { rel: part.rel, name, overrides });
   b.mountChildren(grid, () => {
-    for (const map of group.maps) addMapCellInstance(b, grid, map);
+    for (const map of rest) addMapCellInstance(b, grid, map);
   });
   return grid;
 }
@@ -259,6 +276,7 @@ function addMapGroupBlock(b, parentId, group) {
 
 module.exports = {
   MAP_TELEPORT,
+  MAP_TELEPORT_SAMPLE,
   MAP_TELEPORT_NODES,
   MAP_TELEPORT_PARTS,
   BUTTON_Y,

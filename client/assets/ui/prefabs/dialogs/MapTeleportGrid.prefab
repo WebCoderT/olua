@@ -17,7 +17,11 @@
     "_name": "MapTeleportGrid",
     "_objFlags": 0,
     "_parent": null,
-    "_children": [],
+    "_children": [
+      {
+        "__id__": 4
+      }
+    ],
     "_active": true,
     "_components": [
       {
@@ -27,7 +31,7 @@
         "__id__": 3
       },
       {
-        "__id__": 4
+        "__id__": 7
       }
     ],
     "_lpos": {
@@ -58,7 +62,7 @@
     },
     "_id": "",
     "_prefab": {
-      "__id__": 5
+      "__id__": 8
     }
   },
   {
@@ -83,7 +87,7 @@
       "y": 1
     },
     "__prefab": {
-      "__id__": 6
+      "__id__": 9
     }
   },
   {
@@ -117,8 +121,46 @@
     "_affectedByScale": false,
     "_isAlign": false,
     "__prefab": {
-      "__id__": 7
+      "__id__": 10
     }
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "map_cell_sample",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 1
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 6
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "Ou6HXXmk/MubSwIcSxj8U6",
+    "prefabRootNode": {
+      "__id__": 1
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 4
+    },
+    "asset": {
+      "__uuid__": "b2a3ef2b-b06c-442c-ada5-fa8eedff2c05",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "dZvnD2P7Hqfk2uqXHW3tC7",
+    "instance": {
+      "__id__": 5
+    },
+    "targetOverrides": null
   },
   {
     "__type__": "f0c59vKVtNEpb2K9aikDUPl",
@@ -134,8 +176,11 @@
       "__uuid__": "b2a3ef2b-b06c-442c-ada5-fa8eedff2c05",
       "__expectedType__": "cc.Prefab"
     },
+    "sampleCell": {
+      "__id__": 4
+    },
     "__prefab": {
-      "__id__": 8
+      "__id__": 11
     }
   },
   {
@@ -146,20 +191,25 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "VNb/SLh6hWaR1NFc9CK69f",
+    "fileId": "P9fFnUEyFGxP1+4ZyizyaP",
     "instance": null,
-    "targetOverrides": null
+    "targetOverrides": null,
+    "nestedPrefabInstanceRoots": [
+      {
+        "__id__": 4
+      }
+    ]
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "JNn1OxR4pN8X/DwwLCCzna"
+    "fileId": "cTng8B4YsGisZNnhNTrRIG"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "2uXy53PuE6EsFYdXp7olbq"
+    "fileId": "oBZSEFzBeRL0/NUKMa1nl4"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "GiaTWfCzXDCY0AFUEBdDDm"
+    "fileId": "aQRo07VrC4L5C1xZ0cXcyb"
   }
 ]
