@@ -54,6 +54,7 @@
 - `Node` 子类自己 `on(TOUCH_*)` 必须先 `addComponent(UITransform)` 再 `blockClickThrough`，否则 `audit-ui-click-through` 红（#1803）。
 - **HUD 复合件样板 = BottomBar（#1813）**：生成器把全部子件烘进 prefab（嵌套实例），根组件 `BottomBarView` 用 `@property(Node)`/`@property([Node])` 集中引用（不 getChildByPath，编辑器清实例名不断链）；控制器是普通 class 收实例节点，只调 View 数据接口 + 绑事件。`expandInstances` 只展开 lib 目录实例 → hud 实例文案断言读原始数组 `propertyOverrides`（`propertyPath[0]==="_string"`）。
 - `audit-ui-prefab-only` 手拼正则已去 `\b`（`GameUiHelper.create*` 计入，#1813 盲区修复），基线 143 文件只降不升。编辑器回写清 `_name` 的修复：按旧版本 **DFS 树形对位**（结构指纹 [children, components, 有 _prefab] 全等才拷名）+ mounted 子树 orphan 单独补；回写形态可能**没有 `_name` 键**（判据写 `!n._name`）。
+- **常驻界面场景化全量做法 → 技能 `.workbuddy/skills/olua-scene-ui`**（登录页 #1815-#1828 + 选角页 bca98bbd 两轮沉淀）。选角页关键点：网格 Layout 枚举 `GRID=3`（不是 2，以引擎源码 layout.ts 为准）走 `addScrollArea opt.layout` 烘实例；`b.text` 是 TextLabel 实例（占位无组件，断言文字落点认 PrefabInfo.asset）；换按钮文案走 `ToneButton.setText`；动态件多的 ts（RoleSelector）纯逻辑断言 = 拼**方法名已删** + 滚动几何不回流，不能像 Login.ts 那样全禁 new Node。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
