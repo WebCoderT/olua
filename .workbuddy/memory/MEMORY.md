@@ -44,6 +44,8 @@
 - **挂机出手技能 = 本职业第一个「已学 + canAuto」**（#1774）：候选只取 `oeccupationSkills.get(role.occupation)`，不许扫整张 `skills` 表（否则 1000 基础剑术压过本职基础攻击）；技能面板/左键普攻/挂机同口径。守点 `test-auto-battle-skill.cjs`。
 - 玩家碰撞体 = 圆 r=18；取碰撞范围走基类 `Collider2D`（只认 `BoxCollider2D` → 穿怪）。
 - prefab：HUD 固定件留空槽 + `onLoad` 现画（#1632）；脚本生成节点必须自带 `cc.UITransform`（#1729）；弹窗只留静态件、外壳运行时 `createDialog`（#1689）；引用 prefab 用字段级 `@property({type: Prefab})`（#1655）。
+- 成长线三栏窗 = `gen-growth-dialog-prefabs.cjs` 一张 `KINDS` 表（战魂/称号/军衔/转生四窗同源几何）；新窗必须进 `prefab-shell-assert.cjs` 的 `NESTED_SHELL_PREFABS`（否则判「挂着第二份壳」），且 `costValue`/`balanceValue` 字段名沿用（语义可换）。生成器**不写 `.meta`**：新脚本 / prefab 的 `.meta` 与场景 uuid 手写；重跑会把老 prefab 的嵌套实例 fileId 全换掉 → 只留本次要的那份、其余 `checkout --` 还原。转生窗无手拼兜底（用户口径）：缺注入 `dialog.destroy()` 不出空窗（#1787）。
+- 新配置快照段 = 契约 `SNAPSHOT_SECTIONS` + DTO + `snapshot()` + `apply-snapshot` 调用（`audit-snapshot-contract` 兜前三条）；会改「客户端单测套数」声明 → `audit-count-claims --write`。e2e 断言快照值要跟管理端列表**动态比**（同一套里前面的段改过配置，写死 = 假红）。
 - UI 库：按钮只用 `lib/ToneButton.prefab`（#1689），底板只画一次 `paintTonePlate()`（#1697）；文字只有 `lib/TextLabel.prefab`（#1676）；组件库只有 `ui/prefabs/lib/` 一份；守点 `audit-ui-library`。
 - 嵌套实例：`appendPrefabInstance`；占位节点无 `_name/_children/_components`、override 走 `localID`、生成器不写 `.meta`、要查值不只查存在；`nestedPrefabInstanceRoots` 只写在根节点 `_prefab` 指向的 PrefabInfo（#1686）；契约 `nodes` 键是逻辑名、`@property` 侧带 `Node`。守点 `audit-prefab-nesting`。
 - 编辑器「保存全部」会静默删节点 + 置空引用（#1659）：单测红先 `git checkout <重存提交>~1 -- <prefab>`；Graphics 现画烘进 prefab 会消失 → 用 `FillRect`/`RoundRect`/`VectorPlate`/`ToneButton`。
@@ -53,6 +55,7 @@
 - 一份 prefab 只值一层容器（#1760）：运行时件挂宿主锚点节点；GRID + `FIXED_ROW` 不是「最多 N 行」→ 换行必须 `constraint = NONE` + 固定宽度。守点 `test-role-info-bar`。
 - 技能行名字列（#1771）：宽度 = 有快捷键 `desc 198 - 90`、无 198，中心 `descLeft + nameWidth/2`；守点 `test-skill-row-name-layout`。嵌套实例 localID 会重复 → 测试按「下一个 `_name` 之前」分组找 `_lpos`。
 - 刷怪区地图显示（#1778）：快照 `spawnAreas` 带 `name/w/h`；四角 `spawnAreaCornerSegments`（朝内、夹半宽高、同一 Graphics 不许 clear、按 1/zoom）；改 DTO 必须 `make gen-api`。守点 `test-spawn-area-marks`。
+- 弹窗内容 = prefab 里的真实节点，代码只改数据（#1788 传送弹窗先例）：生成器按 `server/data/config-sync.sql` 现读铺（`tools/lib/config-seed.cjs`，分组镜像服务端常量）；分组型内容登 `GROUPED_CONTENTS`（不受「恰好一枚行实例」约束）；两态各摆一套件、只切 `active`，`UIOpacity`/改字色/算 `cellSize` 都算「代码决定效果」。删掉手拼降级路径（缺件就提示 + 不打开）。守点 `test-shell-dialog-prefabs`、`audit-dialog-static`。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
