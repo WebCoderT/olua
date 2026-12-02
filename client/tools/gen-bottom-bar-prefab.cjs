@@ -8,7 +8,7 @@
  * prefab 看到的是一片空锚点。
  *
  * 本生成器把**全部子件实例**烘进 prefab（嵌套实例，几何与文案走 override）：
- * - NavBar：6 颗 `BottomNavButton` 实例（顺序 = `configs/bottomNav.bottomNavItems` 去掉 settings）
+ * - NavBar：7 颗 `BottomNavButton` 实例（顺序 = `configs/bottomNav.bottomNavItems` 去掉 settings）
  * - SettingsButton：1 颗（设置独立摆在第二条竖分隔线之后，#1361 口径）
  * - ExpBar：1 条 `RoleExpBar`；HpOrb / MpOrb：各 1 颗 `RoleOrb`（液面色 + 小标题 override）
  * - ShortcutBar：5 格 `ShortcutKeySlot`（按键名 1~5）
@@ -48,6 +48,7 @@ const NAV_ITEMS = [
   { key: "group", label: "组队", shortcutKey: "G" },
   { key: "friend", label: "好友", shortcutKey: "F" },
   { key: "mall", label: "商城", shortcutKey: "M" },
+  { key: "lottery", label: "抽奖", shortcutKey: "Y" },
 ];
 /** 设置独立一颗（`bottomNavItems` 最后一条） */
 const SETTINGS_ITEM = { key: "settings", label: "设置", shortcutKey: "ESC" };
@@ -59,8 +60,8 @@ const GROWTH_ENTRIES = [
 /** 快捷键按键名（`role.shortcutKeys` 的显示名，1~5） */
 const SLOT_KEYS = ["1", "2", "3", "4", "5"];
 
-/** 功能按钮横排：6×44 + 5×6 = 294，第 i 颗中心 x = -125 + 50i（与 hudLayout.navBar 同源） */
-const navX = (i) => -125 + 50 * i;
+/** 功能按钮横排：7×44 + 6×6 = 344，第 i 颗中心 x = -150 + 50i（#1818 加「抽奖」后 6→7 颗） */
+const navX = (i) => -150 + 50 * i;
 /** 快捷键横排：5×48 + 4×4 = 256，第 i 格中心 x = -104 + 52i */
 const slotX = (i) => -104 + 52 * i;
 /** 成长入口横排：2×62 + 1×6 = 130，中心 x = ±34 */
@@ -98,15 +99,15 @@ function buildBottomBar() {
   const backdrop = b.group("BackdropAnchor", root, { x: 0, y: 6, w: 988, h: 126 });
   b.custom(BACKDROP_META, backdrop, {});
 
-  // 两条竖分隔线（VerticalRule，同上）
-  for (const [name, x] of [["Vsep0", -60], ["Vsep1", 267]]) {
+  // 两条竖分隔线（VerticalRule，同上；Vsep1 在最后一颗按钮与「设置」之间，#1818 6→7 颗后右移）
+  for (const [name, x] of [["Vsep0", -60], ["Vsep1", 300]]) {
     const vsep = b.group(name, root, { x, y: -17, w: 1, h: 44 });
     b.custom(VSEP_META, vsep, {});
   }
 
-  // —— NavBar：6 颗功能按钮 ——
+  // —— NavBar：7 颗功能按钮（#1818 加「抽奖」；条整体右移保证首颗不压 Vsep0）——
   const navTarget = prefabFileIds(REL.nav);
-  const navBar = b.group("NavBar", root, { x: 106, y: -17, w: 294, h: 44 });
+  const navBar = b.group("NavBar", root, { x: 114, y: -17, w: 344, h: 44 });
   const navRefs = NAV_ITEMS.map((item, i) => ({
     __id__: b.instance(navBar, {
       rel: REL.nav,
@@ -120,7 +121,7 @@ function buildBottomBar() {
   }));
 
   // —— SettingsButton：独立一颗 ——
-  const settingsAnchor = b.group("SettingsButton", root, { x: 308, y: -17, w: 44, h: 44 });
+  const settingsAnchor = b.group("SettingsButton", root, { x: 324, y: -17, w: 44, h: 44 });
   const settingsRef = b.instance(settingsAnchor, {
     rel: REL.nav,
     name: "bottom_nav_settings",

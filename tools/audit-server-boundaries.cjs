@@ -132,6 +132,7 @@ const ALLOWED_EDGES = [
   // 变体随机掉落（#1286）：击杀抽档要现读前后缀掉落权重，走 game-config 的只读公开口，
   // 与 runtime-config.service 同性质（管理端改完下一刀生效）；结算不直连装备仓储
   { from: "modules/realtime", to: "modules/game-config/game-config.service.ts", why: "掉落抽档现读装备规则的前后缀权重" },
+  { from: "modules/roles", to: "modules/game-config/game-config.service.ts", why: "抽奖抽装备变体复用同一份前后缀权重（#1818，与掉落同口径）" },
   // 社交（#388/#389）：所有帮会 / 好友动作都落在「账号的在线角色」上，
   // 而哪个角色在线只有存档域知道（accounts.online_role_id）—— 不让社交域自己摸账号表
   { from: "modules/social", to: "modules/roles/roles.service.ts", why: "社交动作取账号的在线角色" },
@@ -361,6 +362,8 @@ const REPO_EDGES = {
   // 红包（#1798）：同回城石的形态 —— game-config 读写 + 快照下发；使用收权后 roles
   // 只读额度（客户端报「用哪一格」，比例 / 双账入账由服务端定）
   "database/repositories/red-packet.repository.ts": ["modules/game-config", "modules/roles"],
+  // 抽奖（#1818）：池子 CRUD 在 game-config（管理端），抽奖结算在 roles（玩家侧）—— 同一张表两个域
+  "database/repositories/lottery.repository.ts": ["modules/game-config", "modules/roles"],
   // 兑换比例（#1798）：全服单行设置。game-config 读写（管理端页）；roles 使用红包时现读
   // —— 资金路径不进运行时缓存（改完下一发红包就按新比例算）
   "database/repositories/exchange-rate.repository.ts": ["modules/game-config", "modules/roles"],

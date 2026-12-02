@@ -10,6 +10,7 @@ import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
+import { LotteryDrawDto, LotteryDrawResponseDto, LotteryInfoDto } from "./dto/lottery.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
@@ -168,6 +169,39 @@ export class RolesController {
   @ApiDataResponse(MallLimitsDto, { description: "逐件商品的限购与库存" })
   mallLimits(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): MallLimitsDto {
     return this.rolesService.mallLimits(user.id, id);
+  }
+
+  @Get(":id/lottery")
+  @ApiPlayerDoc({
+    operationId: "role.lotteryInfo",
+    summary: "抽奖奖池清单（只读，客户端打开抽奖弹窗时拉一遍）",
+    description:
+      "只回**启用中且有物品**的奖池，概率（百分比）与「今天已抽几次」都由服务端算好 —— " +
+      "限抽计数是运行时数据，配置快照到不了它；消耗 / 权重每次现读库，运营改完下一抽就按新值算。\n\n" +
+      "天号每日 05:00 切（与商城限购同一把尺子），跨天不需要任何结算动作。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(LotteryInfoDto, { description: "启用中的奖池（按展示顺序）" })
+  lotteryInfo(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string): LotteryInfoDto {
+    return this.rolesService.lotteryInfo(user.id, id);
+  }
+
+  @Post(":id/lottery-draw")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.lotteryDraw",
+    summary: "抽奖（服务端权威加权随机，一次落库）",
+    description:
+      "客户端只说「抽哪个池、抽几次（1 / 10）」，结果、扣费、入包全在服务端；十连逐次独立 roll、可重复，" +
+      "同 id 合并后一次入包。装备基础件在 roll 的那一刻按前后缀掉落权重抽变体（与怪物掉落同口径）。\n\n" +
+      "**一次落库**：限抽占位（并发抢最后一抽整体回滚）→ 扣绑定元宝 → 物品入包。失败路径：" +
+      "20046 奖池不可用（不存在 / 停用 / 没配物品）/ 20047 今日次数已用完 / 20011 绑定元宝不足 / " +
+      "20012 背包放不下（整单拒绝，不扣钱）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(LotteryDrawResponseDto, { description: "抽中的奖品（goodId 已展开成具体变体 id）与最新修订号" })
+  lotteryDraw(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: LotteryDrawDto): LotteryDrawResponseDto {
+    return this.rolesService.drawLottery(user.id, id, dto);
   }
 
   @Post(":id/sell")

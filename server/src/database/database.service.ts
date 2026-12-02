@@ -1183,6 +1183,29 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         updated_at  INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 奖池（#1818）：一行 = 一个可抽奖的池子。id 由服务端 max(id)+1 分配、删后不复用；
+      -- 行不 seed，全部由运营在管理端添加。抽奖结算每次现读库（不进运行时缓存）。
+      CREATE TABLE IF NOT EXISTS lottery_pools (
+        id             INTEGER PRIMARY KEY,
+        name           TEXT    NOT NULL DEFAULT '',
+        cost_bind_gold INTEGER NOT NULL DEFAULT 1,
+        daily_limit    INTEGER NOT NULL DEFAULT 0,
+        enabled        INTEGER NOT NULL DEFAULT 1,
+        sort_order     INTEGER NOT NULL DEFAULT 0,
+        updated_at     INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 奖池物品（#1818）：一行 = 池子里的一件奖品。主键 (pool_id, good_id) 同池同物品唯一；
+      -- 概率 = weight / 池内 Σweight（服务端权威 roll，管理端只配权重不配概率）。
+      CREATE TABLE IF NOT EXISTS lottery_items (
+        pool_id    INTEGER    NOT NULL,
+        good_id    TEXT       NOT NULL,
+        weight     INTEGER    NOT NULL DEFAULT 1,
+        count      INTEGER    NOT NULL DEFAULT 1,
+        PRIMARY KEY (pool_id, good_id)
+      );
+
+
       -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
       -- **不含所在图 / 目标图** —— 那是「地图上的放置」，见 map_teleports。
       -- 表演配置的定位不变：触发换图的判定归地图模块（后续接），这里只管运营维护
@@ -1354,6 +1377,21 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         sold       INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL DEFAULT 0
       );
+
+      -- 奖池限抽计数（#1818）：**运行时**表，不进配置快照。
+      -- 主键 (role_id, pool_id, day)：一个角色一个池子一天一行，天号来自 common/utils/daily-clock
+      -- （每日 05:00 切日，与 mall_sales 同一把尺子）。跨天不需要结算 ——
+      -- 天号对不上就是新的一天。占位走条件自增（changes > 0 才算数）。
+      CREATE TABLE IF NOT EXISTS lottery_daily (
+        role_id    TEXT    NOT NULL,
+        pool_id    INTEGER NOT NULL,
+        day        INTEGER NOT NULL,
+        count      INTEGER NOT NULL DEFAULT 0,
+        updated_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (role_id, pool_id, day)
+      );
+      CREATE INDEX IF NOT EXISTS idx_lottery_daily_day ON lottery_daily(day);
+
 
       -- 时装配置（#257）：主键是时装 id（配置快照），清单固定不可增删行；
       -- 名称 / 文案 / 售卖价 / 属性 / 获得渠道 seed 自生成物 FASHIONS，运营可改；

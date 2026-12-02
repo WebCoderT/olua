@@ -27,6 +27,7 @@ import { RoleRepository } from "../../database/repositories/role.repository";
 import { ReturnStoneRepository, ReturnStoneListOptions } from "../../database/repositories/return-stone.repository";
 // 红包 / 贵族 / 兑换比例（#1798）
 import { RedPacketRepository, RedPacketListOptions } from "../../database/repositories/red-packet.repository";
+import { LotteryRepository, LotteryPoolListOptions } from "../../database/repositories/lottery.repository";
 import { NobleRepository, NobleListOptions } from "../../database/repositories/noble.repository";
 import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
@@ -71,7 +72,8 @@ import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
-import { itemExists } from "../../common/runtime-config-cache";
+import { itemExists, itemTypeOf } from "../../common/runtime-config-cache";
+import { LOTTERY_ITEMS_PER_POOL_MAX } from "../../common/constants/lottery";
 import { RuntimeConfigService } from "./runtime-config.service";
 import {
   DrugRow,
@@ -95,6 +97,7 @@ import {
   ReturnStoneRow,
   RedPacketRow,
   NobleRow,
+  LotteryPoolRow,
   SkillRow,
   SkillEffectRow,
   SoulRow,
@@ -171,6 +174,16 @@ import {
   RemoveNobleResultDto,
   UpdateNobleDto,
 } from "./dto/noble.dto";
+import {
+  CreateLotteryPoolDto,
+  LotteryPoolDto,
+  LotteryPoolDetailDto,
+  LotteryPoolQueryDto,
+  LotteryItemDto,
+  RemoveLotteryPoolResultDto,
+  SaveLotteryItemsDto,
+  UpdateLotteryPoolDto,
+} from "./dto/lottery.dto";
 import { ExchangeRateDto, UpdateExchangeRateDto } from "./dto/exchange-rate.dto";
 import {
   CreateTeleportDto,
@@ -317,6 +330,7 @@ export class GameConfigService {
     private readonly redPackets: RedPacketRepository,
     private readonly nobles: NobleRepository,
     private readonly exchangeRates: ExchangeRateRepository,
+    private readonly lottery: LotteryRepository,
     /** 回城石目标校验只读 maps 一行（不引 MapService：那个模块反向依赖本模块的接口） */
     private readonly mapsRepo: MapRepository,
     private readonly monstersRepo: MonsterRepository,
@@ -3572,6 +3586,132 @@ export class GameConfigService {
           `状态 ${statusId || "(空)"} 不存在或不是角色状态 —— 贵族等级只能挂角色状态`,
         );
       }
+    }
+  }
+
+  //#endregion
+
+  //#region 抽奖奖池（#1818）
+
+  listLotteryPools(query: LotteryPoolQueryDto): PageResult<LotteryPoolDto> {
+    const options: LotteryPoolListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.lottery.list(options);
+    const total = this.lottery.count(options);
+    const counts = this.lottery.countItemsByPool(rows.map((row) => row.id));
+    return {
+      list: rows.map((row) => LotteryPoolDto.from(row, counts.get(row.id) ?? 0)),
+      total,
+      page: options.page,
+      size: options.size,
+    };
+  }
+
+  getLotteryPool(id: number): LotteryPoolDetailDto {
+    const row = this.requireLotteryPool(id);
+    return this.lotteryPoolDetailOf(row);
+  }
+
+  createLotteryPool(dto: CreateLotteryPoolDto): LotteryPoolDetailDto {
+    const items = dto.items ?? [];
+    this.assertLotteryItems(items);
+    const row: LotteryPoolRow = {
+      id: this.lottery.maxId(),
+      name: dto.name,
+      cost_bind_gold: dto.costBindGold,
+      daily_limit: dto.dailyLimit ?? 0,
+      enabled: dto.enabled === undefined ? 1 : dto.enabled ? 1 : 0,
+      // 缺省排最后：取现有最大序号 + 1（空表从 0 起），运营不用手填
+      sort_order: dto.sortOrder ?? this.maxLotterySortOrder(),
+      updated_at: Date.now(),
+    };
+    this.lottery.insert(row);
+    this.lottery.replaceItems(row.id, items);
+    return this.getLotteryPool(row.id);
+  }
+
+  updateLotteryPool(id: number, dto: UpdateLotteryPoolDto): LotteryPoolDetailDto {
+    const existing = this.requireLotteryPool(id);
+    const next: LotteryPoolRow = {
+      ...existing,
+      name: dto.name ?? existing.name,
+      cost_bind_gold: dto.costBindGold ?? existing.cost_bind_gold,
+      daily_limit: dto.dailyLimit ?? existing.daily_limit,
+      enabled: dto.enabled === undefined ? existing.enabled : dto.enabled ? 1 : 0,
+      sort_order: dto.sortOrder ?? existing.sort_order,
+      updated_at: Date.now(),
+    };
+    this.lottery.update(next);
+    return this.getLotteryPool(id);
+  }
+
+  /** 连删物品行；限抽计数是运行时数据，没人读、随天号自然作废，不清 */
+  removeLotteryPool(id: number): RemoveLotteryPoolResultDto {
+    this.requireLotteryPool(id);
+    const removedItems = this.lottery.countItems(id);
+    const { changes } = this.lottery.remove(id);
+    this.lottery.replaceItems(id, []);
+    return { id, removed: changes, removedItems };
+  }
+
+  saveLotteryPoolItems(id: number, dto: SaveLotteryItemsDto): LotteryPoolDetailDto {
+    this.requireLotteryPool(id);
+    this.assertLotteryItems(dto.items);
+    this.lottery.replaceItems(id, dto.items);
+    return this.getLotteryPool(id);
+  }
+
+  private requireLotteryPool(id: number): LotteryPoolRow {
+    const row = this.lottery.findByKey(id);
+    if (!row) throw BizException.notFound(BizCode.LOTTERY_POOL_NOT_FOUND, `奖池 ${id} 不存在`);
+    return row;
+  }
+
+  private lotteryPoolDetailOf(row: LotteryPoolRow): LotteryPoolDetailDto {
+    const items = this.lottery.listItems(row.id);
+    const totalWeight = items.reduce((sum, item) => sum + Math.max(1, item.weight), 0);
+    const chancePctOf = (weight: number): number =>
+      totalWeight > 0 ? Math.round((weight / totalWeight) * 10000) / 100 : 0;
+    return LotteryPoolDetailDto.fromRow(
+      row,
+      items.length,
+      items.map((item) => LotteryItemDto.from({ ...item, weight: Math.max(1, item.weight) }, chancePctOf(item.weight))),
+    );
+  }
+
+  /** 现有池子的最大展示序号 + 1（新建缺省排最后） */
+  private maxLotterySortOrder(): number {
+    const rows = this.lottery.listAll();
+    return rows.reduce((max, row) => Math.max(max, row.sort_order + 1), 0);
+  }
+
+  /**
+   * 物品清单校验（#1818）：**全对才落库**
+   *
+   * 三道闸共用一个码（50166）：物品 id 必须在物品总表里（`itemTypeOf` 认得出 ——
+   * 装备变体 / 药品 / 材料 / 货币道具 / 升级卷轴 / 回城石 / 红包全算）、同池不得重复、
+   * 行数不得超上限（DTO 已拦，这里再兜一道防直调）。
+   * 配一个查不到的 id 等于「配了但抽不出来」，抽奖结算会把它静默跳过 —— 运营看不出任何异常。
+   */
+  private assertLotteryItems(items: ReadonlyArray<{ goodId: string }>): void {
+    if (items.length > LOTTERY_ITEMS_PER_POOL_MAX) {
+      throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `物品清单最多 ${LOTTERY_ITEMS_PER_POOL_MAX} 条`);
+    }
+    const seen = new Set<string>();
+    for (const item of items) {
+      const goodId = (item.goodId ?? "").trim();
+      if (!itemTypeOf(goodId)) {
+        throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `物品 ${goodId || "(空)"} 不存在 —— 奖池只能配已有物品`);
+      }
+      if (seen.has(goodId)) {
+        throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `物品 ${goodId} 在清单里重复出现`);
+      }
+      seen.add(goodId);
     }
   }
 

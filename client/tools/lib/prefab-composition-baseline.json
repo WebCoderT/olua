@@ -16,6 +16,8 @@
   "dialogs/HoverTipDialog.prefab": 0,
   "dialogs/LeaderboardFrame.prefab": 0,
   "dialogs/LeaderboardRow.prefab": 0,
+  "dialogs/LotteryDialog.prefab": 0,
+  "dialogs/LotteryItemRow.prefab": 0,
   "dialogs/MailDialog.prefab": 0,
   "dialogs/MallDialog.prefab": 0,
   "dialogs/MapPreviewDialog.prefab": 0,
