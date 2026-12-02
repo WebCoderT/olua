@@ -1,5 +1,5 @@
 import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource } from "../../../configs/game-config";
+import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource, monsterRuntime } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
 import { mapPreviewImage, mapPreviewDialogLayout } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
@@ -14,6 +14,7 @@ import { pickTeleportMark, type TeleportMark } from "../../utils/map/teleportHit
 import { useTeleport as useTeleportTarget } from "../../utils/map/teleportAction";
 import { bindMousePress, getHitScreenPoint, getPointerButton, HAS_MOUSE, PointerButton } from "../../utils/input/Pointer";
 import { layoutNpcLabels, type NpcLabelPlacement } from "../../utils/layout/npcLabelLayout";
+import { spawnAreaCornerSegments, spawnAreaLabelLines, type SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
 import { adoptNestedShell } from "./dialog-kit";
@@ -231,11 +232,15 @@ export default class MapPreviewDialog {
   }
 
   /**
-   * 世界坐标 -> 预览图本地坐标的换算器（以传入节点的中心为原点，尺寸取该节点内容尺寸）
+   * 世界坐标 -> 预览图本地坐标的**投影**（以传入节点的中心为原点，尺寸取该节点内容尺寸）
+   *
    * 地图像素范围等比映射到预览区，范围外夹到 0~1（点落在边缘）；
-   * 地图未就绪 / 尺寸为 0 时返回 null（调用方跳过本次绘制）
+   * 地图未就绪 / 尺寸为 0 时返回 null（调用方跳过本次绘制）。
+   *
+   * `scaleX / scaleY` = 世界单位 → 预览区像素的比例：刷怪区要画**框**（世界坐标的 `w × h`），
+   * 只拿到 `at()` 的话就得再猜一次比例 —— 把比例和换算放在同一处，框和点永远不会错位。
    */
-  private createPreviewMapper(node: Node): ((worldX: number, worldY: number) => Vec2) | null {
+  private createPreviewProjection(node: Node): { at: (worldX: number, worldY: number) => Vec2; scaleX: number; scaleY: number } | null {
     const map = AutoBattle.getMapNode();
     const transform = node.getComponent(UITransform);
     if (!map || !transform) return null;
@@ -243,18 +248,32 @@ export default class MapPreviewDialog {
     if (size.width <= 0 || size.height <= 0) return null;
     // 地图在世界里的矩形（#566：原点在左上角，左下角 = 原点 - H）；比例 = (世界 - 左下角) / 尺寸
     const bounds = getMapWorldRect(map);
-    return (worldX: number, worldY: number): Vec2 => {
-      const ratioX = Math.min(1, Math.max(0, (worldX - bounds.x) / bounds.width));
-      const ratioY = Math.min(1, Math.max(0, (worldY - bounds.y) / bounds.height));
-      return new Vec2((ratioX - 0.5) * size.width, (ratioY - 0.5) * size.height);
+    return {
+      at: (worldX: number, worldY: number): Vec2 => {
+        const ratioX = Math.min(1, Math.max(0, (worldX - bounds.x) / bounds.width));
+        const ratioY = Math.min(1, Math.max(0, (worldY - bounds.y) / bounds.height));
+        return new Vec2((ratioX - 0.5) * size.width, (ratioY - 0.5) * size.height);
+      },
+      scaleX: bounds.width > 0 ? size.width / bounds.width : 0,
+      scaleY: bounds.height > 0 ? size.height / bounds.height : 0,
     };
+  }
+
+  /**
+   * 只要「世界坐标 → 预览区局部坐标」这一个人函数时的薄包装（点位 / 路线 / 点击命中都用它）
+   *
+   * 框（刷怪区）需要比例，走 `createPreviewProjection`；两者是同一份换算，不会漂。
+   */
+  private createPreviewMapper(node: Node): ((worldX: number, worldY: number) => Vec2) | null {
+    return this.createPreviewProjection(node)?.at ?? null;
   }
 
   /**
    * 生成预览图上的静态标记（开窗时 + 视图缩放变化时重建）
    * - NPC：白点画在标记层的 Graphics 上，名称文字贴在白点**正上方**（一个点一个名字）
    * - 传送点：同样一个白点 + 正上方名字，只是名字用**绿色**（#1541 用户口径「绿的文字和白色的点」）
-   * - 刷怪区：区域中心显示该区怪物名称（怪物编号没有配置的跳过，与刷怪生成同一套判据）
+   * - 刷怪区（#1778）：四个 L 形角标标出这块地的范围，区域中心两行字 = 区域名 / 怪物等级
+   *   （怪物编号没有配置的跳过，与刷怪生成同一套判据）
    *
    * 数据来源是**服务端快照**（`maps` 的 `npcs` / `teleports` / `spawnAreas`，#672 / #667 / #1502）：
    * 后台把 NPC 或门挪个位置，这张小地图上的点跟着动；从 TMX 读则永远停在美术同学最后一次导出时的位置。
@@ -270,8 +289,9 @@ export default class MapPreviewDialog {
   private buildMarkers(markerLayer: Node) {
     const map = AutoBattle.getMapNode();
     if (!map) return;
-    const toPreview = this.createPreviewMapper(markerLayer);
-    if (!toPreview) return;
+    const projection = this.createPreviewProjection(markerLayer);
+    if (!projection) return;
+    const toPreview = projection.at;
     const config = maps.get(AutoBattle.getMapId());
     if (!config) return;
     const marker = mapPreviewDialogLayout.marker;
@@ -345,17 +365,53 @@ export default class MapPreviewDialog {
       });
     };
     // 一次画完所有点：`drawSmallMapDots` 内部会 clear，分两次调会把 NPC 白点擦掉
-    GameUiHelper.drawSmallMapDots(markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics), dots);
+    const markerGraphics = markerLayer.getComponent(Graphics) ?? markerLayer.addComponent(Graphics);
+    GameUiHelper.drawSmallMapDots(markerGraphics, dots);
     drawNames(npcMarkers, marker.npcLabelColor, marker.npcLabelFontSize);
     drawNames(teleportMarkers, marker.teleportLabelColor, marker.teleportLabelFontSize);
-    // 刷怪区中心的怪物名称（#588：数值走运行时表，快照没到或缺行显示 key）
+    /**
+     * 刷怪区（#1778）：四个 L 形角标 + 中心两行字（区域名 / 怪物等级）
+     *
+     * 角标画在**同一张 Graphics** 上、且必须在 `drawSmallMapDots` 之后（它会 clear）；
+     * 手臂长度与线宽按 `1 / zoom` 折算 —— 与白点半径同一口径，放大地图只拉开角标、不吹大它们。
+     *
+     * 区域框的世界尺寸 `w × h` 走投影给的比例换成预览区像素；框比图还大时比例照样成立，
+     * 只是角标会落到预览区外（被 Mask 裁掉），与「区域本来就在图边」的观感一致。
+     */
+    const cornerSegments: SpawnAreaSegment[] = [];
     config.spawnAreas.forEach((area, index) => {
       if (!monsterResource.has(area.monsterKey)) return;
       const local = toPreview(area.cx, area.cy);
-      const areaLabel = GameUiHelper.createText(`monster_area_name_${area.monsterKey}_${index}`, monsterLabelOf(area.monsterKey), marker.monsterLabelFontSize, local, marker.labelSize, marker.monsterLabelColor);
+      cornerSegments.push(
+        ...spawnAreaCornerSegments(
+          { cx: local.x, cy: local.y, width: area.w * projection.scaleX, height: area.h * projection.scaleY },
+          marker.spawnCornerArm / zoom,
+        ),
+      );
+      // 等级取快照的怪物表（与怪物头顶同一个来源）；缺行按 0，`spawnAreaLabelLines` 会因此省掉第二行
+      const lines = spawnAreaLabelLines(
+        area.name,
+        monsterLabelOf(area.monsterKey),
+        monsterRuntime.get(area.monsterKey)?.level ?? 0,
+        marker.monsterLevelFormat,
+      );
+      if (lines.length === 0) return;
+      // 两行共用一个文本框：`createText` 会把 Label 行高设成文本框高度，所以高度按行数算、行高事后回填
+      const lineHeight = marker.monsterLabelLineHeight;
+      const areaLabel = GameUiHelper.createText(
+        `monster_area_name_${area.monsterKey}_${index}`,
+        lines.join("\n"),
+        marker.monsterLabelFontSize,
+        local,
+        new Size(marker.labelSize.width, lineHeight * lines.length),
+        marker.monsterLabelColor,
+      );
+      const label = areaLabel.getComponent(Label);
+      if (label) label.lineHeight = lineHeight;
       areaLabel.setScale(1 / zoom, 1 / zoom, 1);
       markerLayer.addChild(areaLabel);
     });
+    GameUiHelper.drawSpawnAreaCorners(markerGraphics, cornerSegments, marker.spawnCornerColor, marker.spawnCornerWidth / zoom);
   }
 
   /**

@@ -9,6 +9,7 @@
 import { Color, Graphics, Mask, Node, Size, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import LayerManager from "../../core/LayerManager";
+import type { SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
 
 /**
  * 路线指示线样式（点状线）
@@ -72,6 +73,24 @@ export function drawSmallMapDots(graphics: Graphics, dots: SmallMapDot[]) {
       graphics.circle(dot.x, dot.y, dot.radius);
       graphics.fill();
     });
+  }
+
+  /**
+   * 在绘制层上补画刷怪区的四角角标（#1778）
+   *
+   * **故意不 clear**：与 `drawSmallMapDots` 共用同一张 Graphics —— 点先画、角标后画。
+   * 几何全在纯函数 `spawnAreaCornerSegments` 里（线段已经算好、也做过窄框夹取），
+   * 这里只负责描一条折线，不含任何判断。
+   */
+export function drawSpawnAreaCorners(graphics: Graphics, segments: SpawnAreaSegment[], color: Color, lineWidth: number) {
+    if (segments.length === 0) return;
+    graphics.lineWidth = lineWidth;
+    graphics.strokeColor = color;
+    segments.forEach((segment) => {
+      graphics.moveTo(segment.x1, segment.y1);
+      graphics.lineTo(segment.x2, segment.y2);
+    });
+    graphics.stroke();
   }
 
   /**
