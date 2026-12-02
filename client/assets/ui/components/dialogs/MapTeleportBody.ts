@@ -100,7 +100,8 @@ export default class MapTeleportBody extends Component {
   /**
    * 按数据刷新内容
    *
-   * 只写数据：分组标题文案 / 分组显隐 / 每格的按钮文案、等级文案、两态 `active`。
+   * 只写数据：分组名 / 每格的按钮文案与等级文案 / 两态与显隐 —— 文案与两态交给
+   * `MapTeleportGroupTitle` / `MapTeleportCell` 两个组件（它们持有子件引用），这里不碰子件。
    * 节点从 prefab 里取（按 `<容器名>_<type>`），缺才用对应的 prefab 实例化兜底。
    *
    * @param groups 已按服务端分组顺序排好的分组（空组会被隐藏）
