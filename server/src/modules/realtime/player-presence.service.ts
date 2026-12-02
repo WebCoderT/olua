@@ -85,6 +85,16 @@ interface PresenceEntry {
    */
   persisted: string;
   persistedAt: number;
+  /**
+   * 已写进 `roles.data.lastPosition` 的坐标指纹（#1812；空串 = 本次会话还没写过）
+   *
+   * 与 `persisted` 分开：`role_positions` 是断线即删的投影，换图要立刻写一次；
+   * 持久落点只在**位移仲裁通过**之后写，换图瞬间还不能写（那时坐标还是上一张图的）。
+   */
+  durableKey: string;
+  durableAt: number;
+  /** 这张图上已经有过被仲裁接受的坐标（换图重置；没有就不写持久落点） */
+  durableReady: boolean;
 }
 
 /**
@@ -119,10 +129,12 @@ function entryRoomKey(entry: { zoneId: number; mapId: string; slot: string }): s
  * - **不算关系**（#389）：好友 / 敌人 / 同帮这些判定放客户端。服务端要为每个观看者
  *   各算一遍「他对我是什么关系」是 O(n²)，而原料（我的社交快照 + 他的 roleId / guildId）
  *   本来就在两端各有一份 —— 服务端只负责把原料发全，怎么上色是表现层的事；
- * - **不落盘（权威不落盘）**：位置是几秒钟的表现层状态，持久真相仍在各自存档的出生定位。
+ * - **不落盘（在场态不落盘）**：位置是几秒钟的表现层状态，内存这份只做仲裁与转发。
  *   #862/#863 起额外把**一份带时刻的快照**节流写进 `role_positions`，但那是给存档进程
  *   做「有没有隔着半张图点 NPC」的判定用的投影：内存这份才是权威，快照随时可以过期
- *   （见 `flushPositions`）；
+ *   （见 `flushPositions`）。#1812 起另把**仲裁通过的最终坐标**节流写进
+ *   `roles.data.lastPosition`，供下次登录落点恢复 —— 那是存档里的跨会话事实，
+ *   与上面随时可删的投影不是一回事；
  * - **不做视野裁剪**：单图人数上限远小于「同图观看者」规模，按 mapId 分组已足够
  *   （真实裁剪是四叉树 / AOI 的事，等有需求再说）；
  * - **不做插值补偿**：服务端拿到什么就发什么，平滑是各客户端自己的表现层职责。
@@ -312,6 +324,9 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         correctedAt: 0,
         persisted: "",
         persistedAt: 0,
+        durableKey: "",
+        durableAt: 0,
+        durableReady: false,
       });
       return;
     }
@@ -333,6 +348,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     if (this.acceptPosition(accountId, existed, x, y, hp)) {
       existed.x = x;
       existed.y = y;
+      // 只有仲裁通过的坐标才有资格写跨会话落点（#1812）；首帧无基线时不算
+      existed.durableReady = true;
     }
     existed.hp = Number.isFinite(hp) ? Math.max(0, hp) : 0;
     existed.moving = moving;
@@ -494,6 +511,10 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
         existed.trustedAt = Date.now();
         existed.posCredit = 0;
         existed.correctedAt = 0;
+        // 换图后坐标还是上一张图的，第一帧仲裁通过前不许写持久落点（#1812）
+        existed.durableKey = "";
+        existed.durableAt = 0;
+        existed.durableReady = false;
       }
     }
     const players: RealtimePlayerEntry[] = [];
@@ -527,6 +548,8 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
     // 断线才清「最后一条线」（#1000）：条目过期重建还要用它，连接没了就没意义了
     this.lastRooms.delete(accountId);
     if (!entry) return;
+    // 断线前补一次最终落点（#1812）：节流窗口内断开也要记住最后走到的地方
+    if (entry.durableReady) this.persistLastPosition(accountId, entry, Date.now(), true);
     this.entries.delete(accountId);
     this.broadcastLeave(entryRoomKey(entry), entry.mapId, accountId);
     // 位置快照跟着下线一起删（#862/#863）：留着只会让「他其实已经走了」的一行
@@ -812,11 +835,17 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
    */
   private flushPositions(now: number): void {
     const interval = this.positionPersistMs();
-    for (const entry of this.entries.values()) {
+    for (const [accountId, entry] of this.entries) {
       if (!entry.roleId) continue;
-      if (now - entry.persistedAt < interval) continue;
-      if (entry.persisted === this.positionKey(entry)) continue;
-      this.persistPosition(entry, now);
+      const key = this.positionKey(entry);
+      if (now - entry.persistedAt >= interval && entry.persisted !== key) {
+        this.persistPosition(entry, now);
+      }
+      // 持久落点比投影更贵（整份角色存档），因此**只在本图有仲裁通过的坐标后**写，
+      // 且与投影共用同一节流节拍；失败只告警（位置不能拖垮广播，#862 同一口径）
+      if (entry.durableReady && now - entry.durableAt >= interval && entry.durableKey !== key) {
+        this.persistLastPosition(accountId, entry, now);
+      }
     }
   }
 
@@ -831,6 +860,26 @@ export class PlayerPresenceService implements OnApplicationBootstrap, OnApplicat
       // 连失败时刻一起记：不然每个节拍都会重试同一行、日志刷屏
       entry.persistedAt = now;
       this.logger.warn(`角色位置快照写入失败（${entry.roleId}）：${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  /**
+   * 写一份跨会话落点进 `roles.data.lastPosition`（#1812）
+   *
+   * `force` 只给断线收尾用：最后一次被仲裁接受的坐标可能还没到节流窗口，
+   * 不补写就会「退在离实际位置一秒远的地方」。写失败照旧只告警 ——
+   * 丢一次落点的后果只是下次回退到上一次落点或复活点，不该把连接收尾打断。
+   */
+  private persistLastPosition(accountId: string, entry: PresenceEntry, now: number, force = false): void {
+    const key = this.positionKey(entry);
+    if (!force && entry.durableKey === key) return;
+    try {
+      this.roles.setLastPosition(accountId, entry.mapId, entry.x, entry.y);
+      entry.durableKey = key;
+      entry.durableAt = now;
+    } catch (error) {
+      entry.durableAt = now;
+      this.logger.warn(`角色持久落点写入失败（${entry.roleId}）：${error instanceof Error ? error.message : String(error)}`);
     }
   }
 

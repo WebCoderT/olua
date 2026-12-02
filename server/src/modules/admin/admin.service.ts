@@ -380,6 +380,9 @@ export class AdminService {
     if (dto.onMap !== undefined) {
       next.onMap = dto.onMap;
       next.mapAt = dto.onMap;
+      // #1812：运营显式摆位要盖掉上次移动落点，否则玩家下次登录仍回旧点，
+      // 看起来像「摆位没生效」。删掉而不是写进新图的原点：没走过就回落该图复活点。
+      delete next.lastPosition;
     }
     // 血蓝（#596 起服务端独占，这里是运营旁路）：改值同时重置回复结算游标，
     // 否则下一次玩家存档会把「游标到现在」的离线时长一次性补成回复
