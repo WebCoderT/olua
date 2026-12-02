@@ -15,7 +15,7 @@
 ## 测试与门禁（→ `topics/登记清单.md`、`skills/olua-code-quality`）
 - 只校验代码不校验数据：形状/字段名/映射/状态机/存在性进断言，数值/次数/位移不进；`waitFor` 验「确实发生」。
 - 源码断言切方法体按大括号配对（顶格函数组件用 `topLevelFunction()`）；改守点必须反证。锁格式不锁数值 · 显示效果不写断言 · 别赌 wall-clock · 改 src 先 build · 红时先读服务端日志。
-- `make ci-static` 的前置是 `$(INSTALL)`，默认 `install-ci` = 三次 `npm ci`（每次必跑，不看依赖有没有变）。`npm ci` 撞上 symlink 的 `node_modules` 会打 `Removing non-directory` 并**清空链接指向的真目录**（`npm install` 只删链接、内容留着）——worktree 里 `ln -s` 主仓依赖再跑门禁 = 主仓 `server/admin/node_modules` 变空壳（#1780 期间实测，两目录清空相隔 3 秒）。
+- `make ci-static` 的前置是 `$(INSTALL)`，默认 `install-ci` = 三次 `npm ci`（每次必跑，不看依赖有没有变）。`npm ci` 撞上 symlink 的 `node_modules` 会打 `Removing non-directory` 并**清空链接指向的真目录**（`npm install` 只删链接、内容留着）——worktree 共享依赖一律 `make deps-link`（主仓 `cp -al` 硬链接），`install`/`install-ci`/`server-install-ci` 已挂 `deps-guard` 拦 symlink（#1785 实测：两目录清空相隔 3 秒）。
 - `make e2e-all` 不自建：先 `rm -rf server/dist && make server-build`；e2e 自带配置（`test/lib/config-fixtures.cjs`），`:memory:` 塞不进 → 改文件库。
 - `configs-sandbox.check` 条件在前（写反 = 假绿）；主仓 `audit-resource-refs` 读 dev 库会误报，worktree 无库才是 CI 形态。
 - 合并前 / 同步 master 后 / PR 合并后各跑 `make ci-static`；反证可打 `dist/`，完了重新 build 再跑门禁。工具链：只信 Grep 工具、`perl -pi -e`、`curl --noproxy '*'`。
