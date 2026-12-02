@@ -286,6 +286,28 @@ export const uiTexts = {
   mall_sold_out: "已售罄",
   mall_daily_full: "今日买满",
 
+  //#region 浮动提示 / 标签：抽奖（#1818）
+  /** 还没建奖池 / 奖池全停用时的空提示（服务端只下发启用且有奖品的池） */
+  lottery_empty_tip: "暂无可用奖池",
+  /** 顶部小结：奖池名 + 每抽消耗（{name} = 奖池名，{value} = cost_bind_gold） */
+  lottery_pool_summary: "{name} · 每次消耗 {value} 绑定元宝",
+  /** 结果视图的小结（十连 / 单抽开奖后，列表换成奖品清单） */
+  lottery_result_heading: "本次获得",
+  /** 页脚左侧的今日次数：配置了每日限抽（{drawn} = 已抽，{limit} = 上限；服务端权威） */
+  lottery_daily_drawn: "今日已抽 {drawn}/{limit} 次",
+  /** 页脚左侧的今日次数：未配置限抽（daily_limit = 0） */
+  lottery_daily_unlimited: "今日已抽 {drawn} 次",
+  /** 奖品行右侧的概率（{pct} = 服务端按 weight/Σweight 算好的百分数，一位小数） */
+  lottery_chance: "概率 {pct}%",
+  /** 奖品行 / 结果行的件数（{count} = 件数） */
+  lottery_count_suffix: "x{count}",
+  /** 抽奖按钮（gold 档；扣费与入包都在服务端，失败提示由请求层弹） */
+  label_lottery_draw_one: "单 抽",
+  label_lottery_draw_ten: "十 连",
+  /** 结果视图的返回按钮（回到奖池陈列） */
+  label_lottery_back: "返 回",
+  //#endregion
+
   //#region 浮动提示：技能
   /** 技能未学习（{skill}） */
   skill_not_learned_tip: "尚未学习 {skill}",
