@@ -74,6 +74,17 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     if (skills === 0) {
       this.logger.warn("配置表为空：请到管理端「系统信息」页导入配置快照；服务端不灌任何出厂数据。");
     }
+    // 基础攻击的释放音效（#1767）：`warrior_attack` 音效项已下线，普攻音改由技能行自己的
+    // `cast_audio` 表达。存量库在这里点名「还没配音的基础攻击」，否则表现只是「普攻突然没声音」，
+    // 而日志里一个字都没有 —— 与音效加载失败那种「没声音」长得一模一样
+    const silentBasic = (
+      this.db.prepare("SELECT id FROM skills WHERE is_basic_attack = 1 AND cast_audio = '' ORDER BY id ASC").all() as Array<{
+        id: string;
+      }>
+    ).map((row) => row.id);
+    if (silentBasic.length > 0) {
+      this.logger.warn(`基础攻击技能还没有配释放音效（请在「技能管理」里选一条 audio/ 文件）：${silentBasic.join(", ")}`);
+    }
     this.logger.log(`SQLite 就绪：${path}`);
   }
 
@@ -1368,7 +1379,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 单体（target_type = 1）贴被打的那只怪；区域 / 群体（0 / 2）贴落点。
         -- 自身（3）没有目标 —— 配了会被校验拒掉，而不是配了不生效（静默失效最坏）。
         -- 放在最后与 ALTER 补列顺序对齐
-        target_effect_id    INTEGER NOT NULL DEFAULT 0
+        target_effect_id    INTEGER NOT NULL DEFAULT 0,
+        -- 释放音效（#1767）：resources 相对路径、带扩展名（如 audio/skill-1000.wav），
+        -- 空串 = 不播。技能音效按「这一个技能」配，不占用音效配置那 13 个固定 key
+        -- （那些 key 的前提是客户端有播放代码；技能是数据行，音效跟着行走）。
+        -- 放在最后与 ALTER 补列顺序对齐
+        cast_audio          TEXT    NOT NULL DEFAULT ''
       );
 
       -- 状态（#367 / #1713）：同样 owner 区分角色 / 怪物；原先的 combat 数值修正整块下线
@@ -1913,6 +1929,10 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 目标伴随特效（#1752）：0 = 不播。存量行补 0 后行为与改动前完全一致
     // （只有动作伴随特效那一条，不额外多播一条贴在目标身上的）
     this.ensureColumn("skills", "target_effect_id", "INTEGER NOT NULL DEFAULT 0");
+    // 释放音效（#1767）：空串 = 不播。存量行补空串后行为与改动前一致
+    // （战士普攻那一声由「音效配置」的 warrior_attack 迁到技能自己的这一列，
+    // 存量库在运营配好之前会**少**那一声 —— 启动期会打一行 Warn 点名还没配音的技能）
+    this.ensureColumn("skills", "cast_audio", "TEXT NOT NULL DEFAULT ''");
     this.run("UPDATE skills SET behavior = 'status' WHERE behavior = 'attack' AND category = '2'");
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线

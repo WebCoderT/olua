@@ -217,6 +217,14 @@ export interface SkillConfig {
    */
   targetEffect?: SkillEffectConfig;
   /**
+   * 释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）
+   *
+   * 空串 / 缺省 = 不播。与「音效配置」那 13 个固定 key 的分工：那边一项对应一段播放代码，
+   * 这里是**跟着技能行**的数据 —— 运营在技能管理里给哪个技能选了文件，释放它就播哪一条。
+   * 播放口径见 `SkillManager.tryCast`（角色技能）与 `MonsterManager.playServerCast`（怪物技能）。
+   */
+  castAudio?: string;
+  /**
    * 释放成功后给**自己**挂的状态 id（#367：替代原来手写在 configs/status 的 skillStatusMap）
    * 状态型技能必填；普通伤害技能留空
    */

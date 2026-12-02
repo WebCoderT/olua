@@ -1603,6 +1603,11 @@ export interface SkillSeedLike {
    * 旧快照没有这个键 —— 按「不播」处理，行为与改动前一致
    */
   targetEffect?: SkillEffectSeedLike | null;
+  /**
+   * 释放音效（#1767）：`audio/` 下的资源相对路径（带扩展名），空串 = 不播。
+   * 旧快照没有这个键 —— 按不播处理，行为与改动前一致
+   */
+  castAudio?: string;
 }
 
 /** 技能数值表（内容全部来自服务端；加载期为空） */
@@ -1769,6 +1774,9 @@ function toSkillData(row: SkillSeedLike): SkillData & { id: SkillId } {
     // 目标伴随特效（#1752）：与上面 effect 同一套展开。两条互不影响 ——
     // 没配这条就只播动作那条；旧快照没有这个键 → 不播
     targetEffect: toSkillEffect(row.targetEffect),
+    // 释放音效（#1767）：只留路径本身（播放由 SkillManager / MonsterManager 负责）。
+    // 旧快照没有这个键 → 空串 = 不播，行为与改动前一致
+    castAudio: String(row.castAudio ?? "").trim(),
   };
 }
 

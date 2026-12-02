@@ -176,7 +176,7 @@ const ALLOWED_EDGES = [
   // 两处调 MapService.enterRejectOf —— 判据只有那一处，realtime 不许自己复刻一份门槛算术
   { from: "modules/realtime", to: "modules/map/", why: "进图门槛判定（mapEnter / worldJoin）" },
   { from: "modules/game-config", to: "modules/ui-effect/", why: "配置快照下发界面特效参数（#594）" },
-  // 音效（#683）：配置快照下发 11 个音效项（文件路径 / 音量 / 循环 / 开关），
+  // 音效（#683）：配置快照下发固定音效项（文件路径 / 音量 / 循环 / 开关），
   // 公开接口 `GET /game-config/audio` 也复用同一个 service（登录页没有令牌）——
   // 两条路读的都是 `audio_settings` 表经 AudioSettingService 的公开口，不直接摸表
   { from: "modules/game-config", to: "modules/audio-setting/", why: "配置快照 + 公开接口下发音效配置（#683）" },

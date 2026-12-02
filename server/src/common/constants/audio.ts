@@ -53,7 +53,6 @@ export type AudioCategory = (typeof AUDIO_CATEGORIES)[number]["key"];
  * - `login_bgm` → `ui/Login.start`（进登录场景起播）、`ui/core/SceneManager.loadScene`（离场停）
  * - `ui_click` → `ui/core/SoundManager.bindClick`（**所有按钮**：`UiHelper.createButton` / `createToggle`
  *   自动挂，手写按钮各自贴一行；技能快捷栏与世界对象不算按钮，不响）
- * - `warrior_attack` → `skills/warrior.skill_1000`（战士基础剑术，仅战士）
  * - `monster_attack` → `ui/core/MonsterManager.playServerAttack` / `playServerCast`（怪物普攻与施法
  *   统一播 ATTACK 动作的那两处，#1251；所有怪物共用一个「通用」音，不按怪物种类分）
  * - `monster_die` → `ui/core/MonsterManager.applyDamage` 死亡分支（自己的击杀 / 别人的击杀 /
@@ -66,13 +65,16 @@ export type AudioCategory = (typeof AUDIO_CATEGORIES)[number]["key"];
  * - `level_up` → `ui/core/StorageManager.applyKillReward` / `applyPartyExpGain`（`leveledUp`）
  * - `map_teleport` → `ui/Game.start`（传送后进图、角色显示出来时；不是点传送的瞬间）
  * - `move` → `ui/Game.update`（移动状态驱动，#685：起步播一声，持续移动就循环，停下即停）
+ *
+ * **技能音效不在这份清单里（#1767）**：技能是数据行（可以随运营增删），音效跟着行走 ——
+ * 存的是技能行自己的 `skills.cast_audio` 路径，由客户端释放时播。这里只放「一个 key
+ * 对应一段客户端代码」的固定项，加一项要写代码；技能音效不需要。
  */
 export const AUDIO_KEYS = [
   // 界面与交互
   "login_bgm",
   "ui_click",
   // 战斗与角色
-  "warrior_attack",
   "monster_attack",
   "monster_die",
   "role_die_man",
@@ -124,8 +126,7 @@ export interface AudioPreset {
 /**
  * 出厂值
  *
- * 全部指向资源包里**已有**的文件（2026-11-04 运营放进 `audio/` 的那批，
- * 其中 `warrior_attack.wav` 原名 `木剑砍击音效.wav`，用户指定它就是战士普攻音）：
+ * 全部指向资源包里**已有**的文件（2026-11-04 运营放进 `audio/` 的那批）：
  * 指向真实文件的好处是「装完就有声音」，运营只需要改想改的那一项 ——
  * 编一个不存在的文件名只会得到「配置看着对、进游戏没声音」。
  *
@@ -148,14 +149,6 @@ export const AUDIO_DEFAULTS: Record<AudioKey, AudioPreset> = {
     category: "login",
     filePath: "audio/ui-click.wav",
     volume: 80,
-    loop: false,
-    enabled: true,
-  },
-  warrior_attack: {
-    label: "战士普通攻击音",
-    category: "combat",
-    filePath: "audio/warrior-attack.wav",
-    volume: 70,
     loop: false,
     enabled: true,
   },

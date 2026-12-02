@@ -18,7 +18,7 @@ import { AUDIO_CATEGORIES, AUDIO_LIMITS } from "../../../common/constants/audio"
 /** 管理端列表 / 保存返回的一行（含展示名与追账字段） */
 export class AudioSettingDto {
   @ApiProperty({
-    description: "音效 key（取值域见 AUDIO_KEYS：登录背景音 login_bgm、战士普攻 warrior_attack…）",
+    description: "音效 key（取值域见 AUDIO_KEYS：登录背景音 login_bgm、怪物攻击 monster_attack…）",
     example: "login_bgm",
   })
   key: string;

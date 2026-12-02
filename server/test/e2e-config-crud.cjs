@@ -688,6 +688,67 @@ async function startApp() {
 
     //#endregion
 
+    //#region 一·七、释放音效：路径随技能行走、校验与音效配置同一条（#1767）
+
+    group("一·七、释放音效：路径随技能行走、校验与音效配置同一条");
+
+    const audioSkill = await api("POST", "admin/skills", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: {
+        id: "1019",
+        owner: "role",
+        label: "音效探针",
+        occupation: "4",
+        category: "0",
+        targetType: "1",
+        behavior: "attack",
+        action: "attack_near",
+        distance: 80,
+        castAudio: "audio/skill-1019.wav",
+        damageCoefficients: [{ baseType: "physicalAttack", baseTypeRate: 1 }],
+      },
+    });
+    check(audioSkill.code === 0, "新建技能时可以带释放音效", `${audioSkill.status}/${audioSkill.message}`);
+    check(
+      !!audioSkill.data && audioSkill.data.castAudio === "audio/skill-1019.wav",
+      "回执原样带回 castAudio",
+      JSON.stringify(audioSkill.data && audioSkill.data.castAudio),
+    );
+
+    const audioSnapshot = await snapshot();
+    const audioInSnapshot = ((audioSnapshot.data && audioSnapshot.data.skills) || []).find((row) => row.id === "1019");
+    check(
+      !!audioInSnapshot && audioInSnapshot.castAudio === "audio/skill-1019.wav",
+      "配置快照带 castAudio（客户端释放时读它）",
+      JSON.stringify(audioInSnapshot && audioInSnapshot.castAudio),
+    );
+
+    // 校验与「音效配置」共用 `audioPathProblem`：不是 audio/ 下的、中文文件名都过不去
+    const wrongRoot = await api("PATCH", "admin/skills/1019", { token: adminToken, zoneId: ADMIN_ZONE, body: { castAudio: "img/skill.png" } });
+    check(wrongRoot.status === 400 && wrongRoot.message.includes("audio/"), "非 audio/ 路径被拒（与音效配置同一条判据）", `${wrongRoot.status}/${wrongRoot.message}`);
+    const chineseName = await api("PATCH", "admin/skills/1019", { token: adminToken, zoneId: ADMIN_ZONE, body: { castAudio: "audio/技能音.wav" } });
+    check(chineseName.status === 400 && chineseName.message.includes("英文"), "中文文件名被拒（资源包不认）", `${chineseName.status}/${chineseName.message}`);
+
+    // 基础攻击会整份归一，但**不清释放音效** —— 原「战士普通攻击音」已下线，普攻音就配在这里
+    const basicWithAudio = await api("PATCH", "admin/skills/1019", { token: adminToken, zoneId: ADMIN_ZONE, body: { isBasicAttack: true } });
+    check(
+      !!basicWithAudio.data && basicWithAudio.data.isBasicAttack === true && basicWithAudio.data.castAudio === "audio/skill-1019.wav",
+      "基础攻击归一不清释放音效（普攻音从 warrior_attack 迁到技能行）",
+      JSON.stringify(basicWithAudio.data && [basicWithAudio.data.isBasicAttack, basicWithAudio.data.castAudio]),
+    );
+
+    const clearedAudio = await api("PATCH", "admin/skills/1019", { token: adminToken, zoneId: ADMIN_ZONE, body: { castAudio: "" } });
+    check(
+      clearedAudio.code === 0 && !!clearedAudio.data && clearedAudio.data.castAudio === "",
+      "空串 = 清空（不播），不是「不改」",
+      JSON.stringify(clearedAudio.data && clearedAudio.data.castAudio),
+    );
+
+    await api("DELETE", "admin/skills/1019", { token: adminToken, zoneId: ADMIN_ZONE });
+
+    //#endregion
+
     //#region 二、技能 id 段位：归属与段位必须一致
 
     group("二、技能 id 段位：归属与段位必须一致");

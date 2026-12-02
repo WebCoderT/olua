@@ -7,6 +7,7 @@ import MpHelper from "../utils/battle/MpHelper";
 import ServerClock from "../utils/net/ServerClock";
 import AutoBattle from "./AutoBattle";
 import EffectManager from "./EffectManager";
+import SoundManager from "./SoundManager";
 import StorageManager from "./StorageManager";
 
 /**
@@ -138,6 +139,12 @@ export default class SkillManager {
     // 特效会退回到「没有位置、不播」
     const castContext: SkillContext = { ...context, target, config, level };
     config.onClick(castContext);
+    // 释放音效（#1767）：跟着技能行走的一条路径（`skills.cast_audio`，空串 = 不播）。
+    // 放在技能实现之后：动作已经起播，声音与画面同一拍；也保证「这次真的放出去了」
+    // （前面所有校验都过了）才响 —— 与音效配置那些固定项「响在确认之后」同一口径。
+    // 以前这里是 `skills/warrior.ts` 里写死的 `warrior_attack`（只有战士普攻响），
+    // 现在由技能行决定，三个职业的普攻各配各的。
+    if (config.castAudio) void SoundManager.playFile(config.castAudio);
     // 动作伴随特效（#1742）：**在技能实现之后**播 —— 实现里 `playSkillAttack` 已经把朝向
     // 定下来了（攻击面向目标 / 突进面向鼠标），8 方向偏移按「此刻面向哪」取；
     // 先播就只能拿到上一拍的朝向。特效永远贴施法者，突进也不再单播落点特效。

@@ -59,6 +59,9 @@ const SKILL_COLUMNS: Array<[string, (row: SkillRow) => SqlParam]> = [
   ["effect_id", (row) => row.effect_id],
   // 目标伴随特效（#1752）：与 effect_id 同一类登记 —— 漏了就是「管理端配好、游戏里不播」
   ["target_effect_id", (row) => row.target_effect_id],
+  // 释放音效（#1767）：漏登记同样是「PATCH 200 但库没变」—— 管理端选好了文件，
+  // 客户端快照里永远是空串，表现是「配了没声音」，且没有任何报错
+  ["cast_audio", (row) => row.cast_audio],
   // 按等级冷却与蓝耗（#1674 / #1684）：漏登记就是「技能页保存了等级表，闸门还在用旧值」
   ["cooldowns", (row) => row.cooldowns],
   ["mp_costs", (row) => row.mp_costs],

@@ -5,7 +5,16 @@ import { PageHeader } from "../components/PageHeader";
 import { Badge, Button, Card, EmptyState, Field, Input, Notice, Select, StatCard } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
-import { AUDIO_ROOT, DEFAULT_RES_ROOT, audioUrlOf, loadAudioFiles } from "./audioSettings/assets";
+import {
+  AUDIO_EXTS,
+  AUDIO_ROOT,
+  DEFAULT_RES_ROOT,
+  RES_ROOT_PREF_KEY,
+  audioFileProblem as pathProblem,
+  audioUrlOf,
+  loadAudioFiles,
+  readAudioResRoot,
+} from "./audioSettings/assets";
 
 /**
  * 音效配置（#680 配置 / #683 接客户端 + 分类）
@@ -34,12 +43,6 @@ import { AUDIO_ROOT, DEFAULT_RES_ROOT, audioUrlOf, loadAudioFiles } from "./audi
  * 服务端是权威（`audioPathProblem`，400 + 人话提示）。页面这层只为了「边输边提示」，
  * 规则与服务端逐条对齐；不一致时以服务端为准（保存失败会弹它的提示）。
  */
-
-/** 资源根偏好（只影响试听，不影响保存） */
-const RES_ROOT_PREF_KEY = "olua.audio.resRoot.v1";
-
-/** 允许的音频扩展名（与服务端 AUDIO_LIMITS.extensions 一致） */
-const AUDIO_EXTS = [".wav", ".mp3", ".ogg", ".m4a"];
 
 /** 「全部」tab 的 key（真实分类不会叫这个 —— 服务端的分类 key 是英文标识符） */
 const ALL_TAB = "__all__";
@@ -78,35 +81,6 @@ const isDirty = (form: AudioForm, row: AudioSetting) =>
   form.filePath.trim() !== row.filePath || form.volume.trim() !== String(row.volume) || form.loop !== row.loop || form.enabled !== row.enabled;
 
 /**
- * 路径预检（返回人话；null = 通过）
- *
- * 与服务端 `audioPathProblem` 同一条判据的页面副本：空串合法（= 未配置）、必须 `audio/` 开头、
- * 扩展名在白名单、不许 `..` / 绝对路径、文件名只允许英文（用户 2026-11-04 定：资源目录里临时放的
- * 中文名要先改成英文名再配 —— 选择器会把不合规的文件名挡在列表外）。
- */
-function pathProblem(rawPath: string): string | null {
-  const path = rawPath.trim().replace(/\\/g, "/");
-  if (path === "") return null;
-  if (path.startsWith("/")) return "不要以 / 开头（相对 client/assets/resources/ 的路径）";
-  if (path.split("/").some((segment) => segment === ".." || segment === ".")) return "路径里不许出现 . 或 ..";
-  if (!path.startsWith(`${AUDIO_ROOT}/`)) return `只能选 ${AUDIO_ROOT}/ 下的文件`;
-  const ext = path.slice(path.lastIndexOf(".")).toLowerCase();
-  if (!path.includes(".") || !AUDIO_EXTS.includes(ext)) return `只支持 ${AUDIO_EXTS.join(" / ")}`;
-  if (!/^audio\/[A-Za-z0-9_\-/]+\.[A-Za-z0-9]+$/.test(path)) return "只能用字母、数字、下划线、短横线与斜杠（中文名请先改成英文名）";
-  return null;
-}
-
-/** 读资源根偏好（与特效管理同一个默认值；只影响试听） */
-function readResRoot(): string {
-  try {
-    const raw = localStorage.getItem(RES_ROOT_PREF_KEY);
-    return raw?.trim() || DEFAULT_RES_ROOT;
-  } catch {
-    return DEFAULT_RES_ROOT;
-  }
-}
-
-/**
  * 音效配置页
  *
  * 版面分四层：页头 → 概览（四个数字 + 资源根）→ 分类 tab → 音效卡列表。
@@ -120,7 +94,7 @@ export function AudioSettingsPage() {
   const [files, setFiles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const [resRoot, setResRoot] = useState<string>(readResRoot);
+  const [resRoot, setResRoot] = useState<string>(readAudioResRoot);
   /** 当前 tab（`ALL_TAB` 或分类 key） */
   const [activeTab, setActiveTab] = useState<string>(ALL_TAB);
   /** 正在试听的 key（同一时刻只播一个） */
@@ -291,7 +265,7 @@ export function AudioSettingsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="音效配置"
-        description="11 个音效项，按分类分组。配的是「用哪个文件 / 多大声 / 循环不循环 / 开不开」—— 文件在客户端资源包 audio/ 里，服务端只存相对路径，所以换曲子不用重打客户端包。"
+        description={`${rows.length > 0 ? `${rows.length} 个音效项` : "音效项"}，按分类分组。配的是「用哪个文件 / 多大声 / 循环不循环 / 开不开」—— 文件在客户端资源包 audio/ 里，服务端只存相对路径，所以换曲子不用重打客户端包。技能自己的释放音效不在这里，在「技能管理」里按技能配。`}
         actions={
           <>
             {dirtyCount > 0 ? <Badge tone="warn">{dirtyCount} 项未保存</Badge> : null}
