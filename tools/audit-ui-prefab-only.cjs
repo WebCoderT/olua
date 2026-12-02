@@ -49,18 +49,19 @@ const PATTERNS = [
 
 /** 这些文件是 prefab 上的绘制组件：画自己天经地义，不算手拼第二份 UI */
 const LIB_DRAWERS = new Set([
-  "assets/ui/components/common/ToneButton.ts",
-  "assets/ui/components/common/FillRect.ts",
-  "assets/ui/components/common/FillCircle.ts",
-  "assets/ui/components/common/RoundRect.ts",
-  "assets/ui/components/common/RatioBar.ts",
-  "assets/ui/components/common/VectorPlate.ts",
-  "assets/ui/components/common/GlassPanel.ts",
-  "assets/ui/components/common/VectorBarBridge.ts",
-  "assets/ui/components/common/Dot.ts",
-  "assets/ui/components/common/Badge.ts",
-  "assets/ui/components/common/Slot.ts",
-  "assets/ui/components/dialogs/TabItem.ts",
+  "client/assets/ui/components/common/ToneButton.ts",
+  "client/assets/ui/components/common/FillRect.ts",
+  "client/assets/ui/components/common/FillCircle.ts",
+  "client/assets/ui/components/common/RoundRect.ts",
+  "client/assets/ui/components/common/RatioBar.ts",
+  "client/assets/ui/components/common/VectorPlate.ts",
+  "client/assets/ui/components/common/GlassPanel.ts",
+  "client/assets/ui/components/common/VectorBarBridge.ts",
+  "client/assets/ui/components/common/Dot.ts",
+  "client/assets/ui/components/common/Badge.ts",
+  "client/assets/ui/components/common/Slot.ts",
+  "client/assets/ui/components/common/InputField.ts",
+  "client/assets/ui/components/dialogs/TabItem.ts",
 ]);
 
 function walk(dir, out = []) {

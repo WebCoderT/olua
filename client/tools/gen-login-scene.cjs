@@ -379,7 +379,7 @@ const panel = b.group(L.panel.name, root, {
 });
 addPanel(b, panel, { name: `${L.panel.name}_plate`, w: L.panel.size.width, h: L.panel.size.height });
 
-/** 输入框：容器 + GlassPanel 底 + 图标 + EditBox 节点（EditBox 见文件头 DRAWN 说明） */
+/** 输入框：InputField 实例（#1826 Web UI 库式封装：图标是组件内置槽位，文字区自动让位） */
 function inputField(config, iconFrame, inputFlag) {
   const field = b.group(config.name, panel, {
     x: config.position.x,
@@ -387,23 +387,18 @@ function inputField(config, iconFrame, inputFlag) {
     w: config.size.width,
     h: config.size.height,
   });
-  addSpriteSlot(b, field, {
-    name: `${config.name}_icon`,
-    x: -config.size.width / 2 + 22,
-    w: 20,
-    h: 20,
-    frame: iconFrame,
-  });
-  // InputField 实例（#1819 lib 基础件）：本体缺省就是登录档（408×44 / 字号 14 / 行高 34），
-  // 只差占位文案与密码掩码 —— labels 的内容尺寸压到图标右侧（324 = 宽 - inputInset，
-  // 与旧运行时输入框同宽，文字左缘对齐旧输入框左缘）
+  // prefix 槽给账号/锁图标；密码框再给 suffix 槽眼睛（runEye 段只给 frame 常量，见下面 passwordInput）
+  // edit 区让位宽：账号框 = 408-40（只 prefix）；密码框 = 408-40-40（prefix + suffix）
+  const isPassword = inputFlag === 0; // 0 = InputFlag.PASSWORD
   const input = addInputField(b, field, {
     name: `${config.name}_input`,
     w: config.size.width,
     h: config.size.height,
-    textWidth: config.size.width - config.inputInset,
+    prefixFrame: iconFrame,
+    suffixFrame: isPassword ? loginImages.eye : null,
+    editWidth: config.size.width - 40 - (isPassword ? 40 : 0),
     placeholder: config.placeholder,
-    password: inputFlag === 0, // 0 = InputFlag.PASSWORD
+    password: isPassword,
   });
   return input;
 }
@@ -411,19 +406,8 @@ function inputField(config, iconFrame, inputFlag) {
 const accountInput = inputField(L.panel.account, loginImages.account, 5); // 5 = InputFlag.DEFAULT
 const passwordInput = inputField(L.panel.password, loginImages.password, 0); // 0 = InputFlag.PASSWORD
 
-// 密码显隐：30×30 定位框（纯容器）+ 眼睛图标（点击目标 = 图标本身）
-const eye = b.group(L.panel.eye.name, panel, {
-  x: L.panel.eye.offsetX,
-  y: L.panel.eye.offsetY,
-  w: L.panel.eye.size.width,
-  h: L.panel.eye.size.height,
-});
-const eyeIcon = addSpriteSlot(b, eye, {
-  name: `${L.panel.eye.name}_icon`,
-  w: L.panel.eye.iconSize.width,
-  h: L.panel.eye.iconSize.height,
-  frame: loginImages.eye,
-});
+// 密码显隐眼睛已封装进 passwordInput 的 suffix 槽（#1826）——点击目标 = InputField 实例内
+// suffix_icon 节点，Login.ts 经 InputField 组件的 getter 拿节点接线（占位字段见组件 b.custom 段）
 
 // 选服按钮：容器 + 底板 + 地球 + 区名 / 状态字 + 箭头（区名状态 loadZones 回填）
 const server = b.group(L.panel.server.name, panel, {
@@ -596,7 +580,6 @@ b.custom(scriptType("ui/Login.ts.meta"), root, {
   loginButtonNode: { __id__: loginButton.node },
   registerNode: { __id__: register },
   repairNode: { __id__: repair },
-  eyeIconNode: { __id__: eyeIcon },
   bottombarLinkNodes: linkNodes.map((id) => ({ __id__: id })),
 });
 
