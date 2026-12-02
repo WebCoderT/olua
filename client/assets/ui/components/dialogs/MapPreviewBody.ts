@@ -224,6 +224,10 @@ export default class MapPreviewBody extends Component {
     this.currentWidth = width;
     this.currentHeight = height;
     this.resize(this.preview, width, height);
+    // #1807：贴图挂在 preview 的子节点 SpriteSlot 实例上（#1795 起），它的尺寸烘死在 prefab 里
+    // （MAX_W×MAX_H）。不跟着 fitContain 结果走，图就会被拉伸/裁切，破坏 #1494 的按比例显示。
+    // 父 preview 只负责缩放/平移，真正决定贴图渲染大小的是这枚 SpriteSlot 节点。
+    this.resize(this.previewSpriteNode, width, height);
     this.resize(this.routeLayer ? this.routeLayer.node : null, width, height);
     this.resize(this.dotsLayer ? this.dotsLayer.node : null, width, height);
     this.resize(this.markerLayer, width, height);
