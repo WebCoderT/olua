@@ -3,6 +3,7 @@ import type { BattleAttributes, LevelConfig } from "../types/common";
 import type { TitleAcquireChannel, TitleAttributes, TitleLevelConfig } from "../types/title";
 import type { SoulAttributes, SoulLevelConfig } from "../types/soul";
 import type { RankAttributes, RankLevelConfig } from "../types/rank";
+import type { RebirthStageConfig } from "../types/rebirth";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
 import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, ReturnStone } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
@@ -32,6 +33,7 @@ import type {
   Npc as NpcRow,
   Quest as QuestRow,
   Rank as RankRow,
+  Rebirth as RebirthRow,
   Skill as SkillRow,
   Soul as SoulRow,
   Status as StatusRow,
@@ -82,6 +84,7 @@ import type {
  * | 1 | 称号 | `titles` | `applyTitleRows` |
  * | 2 | 战魂 | `souls` | `applySoulRows` |
  * | 3 | 军衔 | `ranks` | `applyRankRows` |
+ * | 3b | 转生（#1787） | `rebirths` | `applyRebirthRows` |
  * | 4 | 等级 | `levels` | `applyLevelRows` |
  * | 5 | 战斗力权重 | `combatWeights` | `applyCombatWeights` |
  * | 6 | 装备规则与成长 | `equipmentMeta` / `growthScalars` | `applyEquipmentRules` |
@@ -170,6 +173,7 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "titles", label: "称号配置", kind: "array" },
   { key: "souls", label: "战魂配置", kind: "array" },
   { key: "ranks", label: "军衔配置", kind: "array" },
+  { key: "rebirths", label: "转生配置", kind: "array" },
   { key: "equipments", label: "装备基础件", kind: "array" },
   { key: "drugs", label: "药品配置", kind: "array" },
   { key: "moneyItems", label: "货币道具", kind: "array" },
@@ -719,6 +723,62 @@ export function getRankLevel(level: number): RankLevelConfig | null {
  */
 export function nextRankUpgrade(current: number): GrowthStep<RankLevelConfig> {
   return growthStepOf(rankLevels, current);
+}
+//#endregion
+
+//#region 3b · 转生（#1781 服务端 / #1787 弹窗）
+
+/**
+ * 转生阶段表（一行 = 一转；快照到达前为空表）
+ *
+ * 数据唯一来源是服务端 `rebirths` 表，随快照 `rebirths` 段整表下发（按 `times` 升序）。
+ * 客户端只用它画转生弹窗：左侧各转卡片、中栏这一转的条件、右栏倍率与门槛。
+ * **「能不能转」的最终判据不在这里** —— 角色快照带 `role.nextRebirth`（服务端算好的
+ * 下一转门槛 / 倍率）与 `role.level`，点「转生」时服务端还会再判一次（乐观锁 + 等级）。
+ *
+ * 为什么不像称号那样在客户端推「下一转」：转生次数是玩家存档里的 `reborn`，
+ * 它 +1 才是下一转；而门槛在管理端随时能改 —— 客户端本地再算一遍就是第二个真相。
+ */
+export const rebirthStages: RebirthStageConfig[] = [];
+
+/**
+ * 快照 `rebirths` 段 → 运行时表（**整表重建**，数组引用不变）
+ *
+ * 空表 = 运营一转都没配（合法状态）：弹窗会显示空列表占位，`role.nextRebirth` 为 null，
+ * 转生按钮置灰 —— 与「空表 = 没配」的全局口径一致，不回落任何出厂值。
+ */
+export function applyRebirthRows(rows: RebirthRow[]): void {
+  rebirthStages.length = 0;
+  for (const row of rows) {
+    if (!row || typeof row.times !== "number") continue;
+    rebirthStages.push({
+      times: row.times,
+      label: String(row.label ?? ""),
+      levelNeed: Number(row.levelNeed) || 0,
+      attrRate: Number(row.attrRate) || 0,
+    });
+  }
+  // 服务端已按 times 升序下发；这里再排一次，只防手工改库把顺序写乱
+  rebirthStages.sort((a, b) => a.times - b.times);
+}
+
+/**
+ * 取某一转的配置
+ * @param times 第几转（1 起；0 / 负数返回 null，表示还没转过）
+ */
+export function getRebirthStage(times: number): RebirthStageConfig | null {
+  if (times < 1) return null;
+  return rebirthStages.find((stage) => stage.times === times) ?? null;
+}
+
+/**
+ * 下一转（玩家已转 `reborn` 次 → 找 `reborn + 1`）
+ *
+ * 没有下一转返回 null（转到头 / 运营还没配这一转）。**不按数组下标推**：
+ * 手工改库或删行之后号段可能不连续，按下标会让「第 3 转」变成第 2 行。
+ */
+export function nextRebirthStage(reborn: number): RebirthStageConfig | null {
+  return getRebirthStage(Math.max(0, Math.floor(reborn || 0)) + 1);
 }
 //#endregion
 

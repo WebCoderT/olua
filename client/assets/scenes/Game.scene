@@ -454,6 +454,10 @@
       "__uuid__": "b42b94ff-096c-42e2-ad0c-f09fd8ad4981",
       "__expectedType__": "cc.Prefab"
     },
+    "rebirthDialogPrefab": {
+      "__uuid__": "41aae766-cb9c-490f-9dfb-f2d344e50158",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeOverviewDialogPrefab": {
       "__uuid__": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
       "__expectedType__": "cc.Prefab"

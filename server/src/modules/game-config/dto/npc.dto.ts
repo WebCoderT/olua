@@ -18,6 +18,10 @@ import { NpcRow } from "../../../database/rows";
  *
  * `warehouse`（仓库）：#1410 起进 feature 表 —— 仓库是固有行为（没有可配的参数），
  * 仓库管理员（出厂 9100）绑 `warehouse`，点击开仓库弹窗（再点一次 = 关闭）。
+ *
+ * `rebirth`（转生）：#1787 起进 feature 表 —— 转生原来只挂在角色信息弹窗的「转生」按钮上，
+ * 玩家找不到入口。绑了它之后点 NPC 直接开转生弹窗（左侧各转 / 中间当前状态 / 右侧倍率与门槛），
+ * 里面的「转生」按钮才弹确认框。
  */
 export const NPC_FEATURES = [
   "",
@@ -32,6 +36,7 @@ export const NPC_FEATURES = [
   "title",
   "soul",
   "rank",
+  "rebirth",
   "party",
   "social",
   "settings",

@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * 成长线三栏三窗 prefab 化单测（#1603 批 3c：战魂 / 称号 / 军衔）
+ * 成长线三栏四窗 prefab 化单测（#1603 批 3c：战魂 / 称号 / 军衔；#1787：转生）
  *
  * A. prefab 结构（三份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
  *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling / 契约节点全部在位 /
  *    第一子节点 = editor_preview（壳内本体形态）/ 根与关键件几何 = configs /
  *    滚动区三件套 / 三个槽位位置 = layout / 消耗两行与提示行与按钮的摆位 / 页脚几何
- * B. 接线：Game 三个 @property + start 注入 + import；Game.scene 三个 uuid == prefab meta；
- *    三窗走 prefab、缺件时 console.warn + 退回旧路径；消耗余额读 Body（不再按名字取）；
+ * B. 接线：Game 四个 @property + start 注入 + import；Game.scene 四个 uuid == prefab meta；
+ *    四窗走 prefab（转生窗 #1787 起**没有手拼兜底**，缺件直接不出窗）、缺件时 console.warn；
+ *    消耗余额读 Body（不再按名字取）；
  *    按钮文案按「prefab / 手拼」分流；Body onLoad 隐藏示意 + 拦穿透 + 补画金勾
  * C. 反证：节点名 / 契约键 / 脚本 uuid 写错必须拿不到东西；军衔的槽位名与另两窗不同
  *
@@ -146,6 +147,19 @@ try {
       contract: contractOf(growthConfig, "rankUpgradeDialogPrefab"),
       stageField: "rank_badge_slot",
       stageBlock: blockOf(growthConfig, "rankUpgradeDialogLayout").match(/badge: \{\n    position: new Vec2\((-?\d+), (-?\d+)\)/),
+    },
+    {
+      key: "rebirth",
+      body: "RebirthBody",
+      dialog: "RebirthDialog",
+      field: "rebirthDialogPrefab",
+      contract: contractOf(growthConfig, "rebirthDialogPrefab"),
+      stageField: "rebirth_badge_slot",
+      stageBlock: blockOf(growthConfig, "rebirthDialogLayout").match(/badge: \{\n    position: new Vec2\((-?\d+), (-?\d+)\)/),
+      /** #1787：用户口径「全部以 prefab 形式制作」—— 不保留代码手拼兜底 */
+      prefabOnly: true,
+      /** 第二行 kv 在转生窗里是「当前等级」，字段名仍是 balanceValue */
+      balanceField: "levelValue",
     },
   ];
 
@@ -375,11 +389,25 @@ try {
     const bodySource = read(`assets/ui/components/dialogs/${kind.body}.ts`);
     check(`${kind.key}：取 prefab 走 ${kind.body}.getPrefab()`, new RegExp(`${kind.body}\\.getPrefab\\(\\)`).test(dialogSource));
     check(`${kind.key}：实例化 prefab`, /instantiate\(prefab\)/.test(dialogSource));
-    check(`${kind.key}：缺件 console.warn 后降级`, /console\.warn\(/.test(dialogSource));
-    check(`${kind.key}：保留旧路径 buildLegacy`, /private buildLegacy\(dialog: Node\)/.test(dialogSource));
-    check(`${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`, /this\.costValue = this\.view\.costValue;/.test(dialogSource) && /this\.bindGoldLabel = this\.view\.balanceValue;/.test(dialogSource));
-    check(`${kind.key}：按钮文案按 prefab / 手拼分流`, /private setUpgradeText\(text: string\)/.test(dialogSource) && /this\.view\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
-    check(`${kind.key}：升级按钮走 ToneButton.onTap`, /\.onTap\(\(\) => this\.upgrade\(\), this\)/.test(dialogSource));
+    check(`${kind.key}：缺件 console.warn`, /console\.warn\(/.test(dialogSource));
+    if (kind.prefabOnly) {
+      // #1787：转生窗没有手拼兜底（prefab 是唯一形态）——缺件时宁可不出窗
+      check(`${kind.key}：不保留旧路径 buildLegacy`, !/buildLegacy/.test(dialogSource), "又长出手拼路径了");
+      check(`${kind.key}：缺件时销毁外壳不出窗`, /dialog\.destroy\(\);\s*\n\s*return;/.test(dialogSource));
+    } else {
+      check(`${kind.key}：保留旧路径 buildLegacy`, /private buildLegacy\(dialog: Node\)/.test(dialogSource));
+    }
+    check(
+      `${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`,
+      /this\.costValue = this\.view\.costValue;/.test(dialogSource) && new RegExp(`this\\.${kind.balanceField ?? "bindGoldLabel"} = this\\.view\\.balanceValue;`).test(dialogSource),
+    );
+    if (kind.prefabOnly) {
+      check(`${kind.key}：按钮文案直接写 Body 的 ToneButton`, /this\.view\?\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
+    } else {
+      check(`${kind.key}：按钮文案按 prefab / 手拼分流`, /private setUpgradeText\(text: string\)/.test(dialogSource) && /this\.view\.upgradeButton\?\.setText\(text\)/.test(dialogSource));
+    }
+    const onTapAction = kind.prefabOnly ? "rebirth" : "upgrade";
+    check(`${kind.key}：升级按钮走 ToneButton.onTap`, new RegExp(`\\.onTap\\(\\(\\) => this\\.${onTapAction}\\(\\), this\\)`).test(dialogSource));
     check(`${kind.key}：不再传页脚文案（#1673）`, !/footTexts|footTextWidth/.test(dialogSource), "调用点还在传页脚参数");
 
     check(`${kind.key}：Body 有 setPrefab/getPrefab`, /static setPrefab\(prefab: Prefab \| null\): void/.test(bodySource) && /static getPrefab\(\): Prefab \| null/.test(bodySource));
@@ -408,6 +436,12 @@ try {
   check("反证：不存在的脚本 uuid 判不出", !titleObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in KINDS[0].contract.nodes) && !("nonexistent" in KINDS[2].contract.nodes));
   check("反证：军衔的槽位是 badge_slot，不该出现 animation_slot", namesOf(rankObjs).includes("rank_badge_slot") && !namesOf(rankObjs).includes("rank_animation_slot"));
+  const rebirthObjs = JSON.parse(read("assets/ui/prefabs/dialogs/RebirthDialog.prefab"));
+  check("反证：转生的槽位是 badge_slot，不该出现 animation_slot", namesOf(rebirthObjs).includes("rebirth_badge_slot") && !namesOf(rebirthObjs).includes("rebirth_animation_slot"));
+  // #1787：转生窗的右栏两行是「消耗等级 / 当前等级」，照抄成长三窗会写成「升级消耗 / 绑定元宝」
+  const rebirthText = flattenText(read("assets/ui/prefabs/dialogs/RebirthDialog.prefab")).map((o) => o._string ?? "").join("|");
+  check("反证：转生窗消耗两行是等级口径", rebirthText.includes("消耗等级") && rebirthText.includes("当前等级"), rebirthText.slice(0, 80));
+  check("反证：转生窗不写绑定元宝（转生不花钱）", !rebirthText.includes("绑定元宝"), rebirthText.slice(0, 80));
   check("反证：战魂 / 称号的槽位是 animation_slot，不该出现 badge_slot", namesOf(soulObjs).includes("soul_animation_slot") && !namesOf(soulObjs).includes("soul_badge_slot") && namesOf(titleObjs).includes("title_animation_slot") && !namesOf(titleObjs).includes("title_badge_slot"));
   check(
     "反证：三窗的旧页脚实体节点都已删除（#1673）",
@@ -422,7 +456,7 @@ try {
   //#endregion
 
   if (failures === 0) {
-    console.log("\nPASS：成长线三窗的 prefab（结构 / 接线 / 反证）全部通过。");
+    console.log("\nPASS：成长线四窗的 prefab（结构 / 接线 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

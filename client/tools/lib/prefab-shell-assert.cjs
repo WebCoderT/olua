@@ -62,6 +62,7 @@ const NESTED_SHELL_PREFABS = [
   "QuestDetailDialog",
   "QuestDialog",
   "RankUpgradeDialog",
+  "RebirthDialog",
   "RoleInfoDialog",
   "SettingsDialog",
   "SkillDetailDialog",

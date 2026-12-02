@@ -514,6 +514,31 @@ export const uiTexts = {
   rebirth_closed_tip: "转生暂未开放",
   /** 等级不够 */
   rebirth_level_tip: "还差 {gap} 级才能转生（需要 {need} 级）",
+  // —— 转生弹窗（#1787，prefab 化；入口：NPC 点击功能 `rebirth` / 角色信息弹窗的「转 生」） ——
+  /** 左侧转数卡片状态（已转生 / 未转生） */
+  label_rebirth_active: "已转生",
+  label_rebirth_locked: "未转生",
+  /** 右栏属性表列标题（转生不改具体属性，只乘等级曲线那一份） */
+  label_rebirth_bonus: "转生加成",
+  /** 右栏行名（行内只有 52px，最多 4 个字） */
+  label_rebirth_attr_rate: "倍率",
+  label_rebirth_attr_need: "门槛",
+  label_rebirth_attr_total: "累计等级",
+  label_rebirth_attr_after: "转生后",
+  /** 选中的不是「玩家的下一转」时没有可算的转生后等级 */
+  label_rebirth_attr_after_none: "—",
+  /** 中栏徽记环内的大字（转生名是运营填的整句，不能像军衔那样取末字） */
+  label_rebirth_badge_glyph: "转",
+  /** 中栏徽记环内下方的小字（{times} = 第几转） */
+  label_rebirth_badge_tier: "第 {times} 转",
+  /** 中栏：这一转的条件与倍率（描述两行，与三条成长线的 .gdesc 同高） */
+  rebirth_stage_desc: "需要 {need} 级；转生后等级扣掉门槛重练、经验清零。\n等级属性 ×{rate}（只乘等级曲线那一份，装备另算）。",
+  /** 中栏：玩家当前状态（已转 `reborn` 次、累计等级、当前生效的等级属性倍率） */
+  rebirth_stage_current: "已转生 {reborn} 次 · 累计等级 {total} · 等级属性 ×{rate}",
+  /** 中栏：一次都没转过 */
+  rebirth_stage_none: "尚未转生（等级属性按原始等级计算）",
+  /** 快照里没有这一转（运营删了 / 还没配）—— 徽记与中栏都用它 */
+  rebirth_stage_missing: "尚未配置",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */

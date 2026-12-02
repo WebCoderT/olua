@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 /**
- * 成长线三栏三窗的 prefab 生成器（#1603 批 3c）
+ * 成长线三栏四窗的 prefab 生成器（#1603 批 3c，转生窗 #1787）
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `WarSoulDialog.prefab`（880×540：左列表 + 中动画/信息 + 右属性/消耗/提示/升级）
  * - `TitleUpgradeDialog.prefab`（同构；中栏是称号名牌动画）
  * - `RankUpgradeDialog.prefab`（同构；中栏是军衔徽记）
+ * - `RebirthDialog.prefab`（同构；中栏是转生徽记，消耗区换成「消耗等级 / 当前等级」）
  *
- * 三窗**同源**（`configs/layout/dialogs/growth.ts` 的 growthCardList / growthCenter /
- * growthAttribute / growthCost / growthUpgradeButton / growthShowline 一处改三窗同变），
- * 所以本文件只有一张差异表 `KINDS`，几何常量 `GEOM` 三窗共用。
+ * 四窗**同源**（`configs/layout/dialogs/growth.ts` 的 growthCardList / growthCenter /
+ * growthAttribute / growthCost / growthUpgradeButton / growthShowline 一处改四窗同变），
+ * 所以本文件只有一张差异表 `KINDS`，几何常量 `GEOM` 四窗共用。
  *
  * 三个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
@@ -47,10 +48,12 @@ const GEOM = {
 };
 
 /**
- * 三窗差异表（其余全部同源）
+ * 四窗差异表（其余全部同源）
  *
- * `stage` 是「中栏展示物」：战魂/称号是动画槽位（尺寸不同），军衔是徽记（圆形）。
+ * `stage` 是「中栏展示物」：战魂/称号是动画槽位（尺寸不同），军衔/转生是徽记（圆形）。
  * `stageShape` 的 `x` / `y` 是空槽位的位置（槽位本身是空节点，展示物运行时挂进来）。
+ * `costText` / `balanceText` 是右栏两行 kv 的名称：成长三窗是「消耗 / 绑定元宝」，
+ * 转生窗是「消耗等级 / 当前等级」（转生不花元宝，代价是等级）。
  */
 const KINDS = [
   {
@@ -133,6 +136,33 @@ const KINDS = [
     showline: "rank_showline",
     button: "rank_upgrade_button",
     buttonText: "晋 升",
+  },
+  {
+    key: "rebirth",
+    prefab: "RebirthDialog",
+    body: "RebirthBody",
+    title: "转生",
+    eyebrow: "成长",
+    center: "rebirth_center",
+    list: "rebirth_list",
+    stage: "rebirth_badge_slot",
+    stageShape: { kind: "circle", x: -4, y: 85, diameter: 150, text: "徽记" },
+    info: {
+      name: { x: -4, y: -15 },
+      desc: { x: -4, y: -57 },
+      current: { x: -4, y: -93 },
+      sample: { name: "第一转 · 破境", desc: "需要 1000 级；转生后等级扣掉门槛重练。\n累计等级不变，原图与原装备照样可用。", current: "已转生 1 次 · 累计等级 1010" },
+    },
+    infoSlot: "rebirth_info_slot",
+    attributeSlot: "rebirth_attribute_slot",
+    divider: "rebirth_cost_divider",
+    cost: "rebirth_cost",
+    costText: "消耗等级",
+    balance: "rebirth_balance",
+    balanceText: "当前等级",
+    showline: "rebirth_showline",
+    button: "rebirth_button",
+    buttonText: "转 生",
   },
 ];
 
