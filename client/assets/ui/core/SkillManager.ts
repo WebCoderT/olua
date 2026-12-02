@@ -1,5 +1,5 @@
 import { isValid } from "cc";
-import { basicAttackSkillOf, mpCostOf, skills } from "../../configs/skill";
+import { basicAttackSkillOf, mpCostOf, oeccupationSkills, skills } from "../../configs/skill";
 import { SkillContext, SkillContextInput, SkillId, SkillTargetType } from "../../types/skill";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { canAttackTarget } from "../utils/battle/BattleMath";
@@ -69,16 +69,28 @@ export default class SkillManager {
     return this.tryCast(skillId, true);
   }
 
-  /** 取第一个已学习且可自动释放（canAuto）的技能（自动挂机的默认出手技能，按配置顺序取最靠前的） */
+  /**
+   * 取**本职业**第一个已学习且可自动释放（canAuto）的技能（自动挂机的默认出手技能，按配置顺序取最靠前的）
+   *
+   * 候选来源必须是 `oeccupationSkills.get(职业)`，不能扫整张 `skills` 表（#1774）：
+   * 建号把「`owner = role` 的全部技能」发成 1 级（`initial-role.buildInitialSkills`，不看职业），
+   * 而 #1748 把三条基础攻击的 `can_auto` 都锁成 1 —— 整表扫描会一直命中 id 最小的
+   * `1000 基础剑术`（`action = attack_near`），于是法师 / 道士挂机也在近身砍怪，
+   * 本职的 `1014 基础法术` / `1013 基础道术` 永远轮不到。
+   *
+   * 判据与技能列表面板（`SkillListDialog`）、左键普攻（`basicAttackSkillOf`）同一个来源，
+   * 三处都按职业收口；`OECCUPATION.ALL` 的技能由 `rebuildOccupationSkills` 进三栏，不必另判。
+   */
   static findAutoSkill(): SkillId | null {
     const role = StorageManager.findOnlineRole();
     if (!role) return null;
-    let found: SkillId | null = null;
-    skills.forEach((config, skillId) => {
-      if (found || !config.canAuto || !role.skills[skillId]) return;
-      found = skillId;
-    });
-    return found;
+    const candidates = oeccupationSkills.get(role.occupation) ?? [];
+    for (const skillId of candidates) {
+      const config = skills.get(skillId);
+      if (!config || !config.canAuto || !role.skills[skillId]) continue;
+      return skillId;
+    }
+    return null;
   }
 
   /**
