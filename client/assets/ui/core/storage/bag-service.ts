@@ -14,6 +14,7 @@ import {
   isEquipment,
   isLevelScroll,
   isMoneyItem,
+  isRedPacket,
   isReturnStone,
   MoneyCurrency,
 } from "../../../types/good";
@@ -91,6 +92,7 @@ export default class BagService {
     if (isMoneyItem(good)) return await BagService.useMoneyItem(row, col, opts);
     if (isLevelScroll(good)) return await BagService.useLevelScroll(row, col, opts);
     if (isReturnStone(good)) return await BagService.useReturnStone(row, col, opts);
+    if (isRedPacket(good)) return await BagService.useRedPacket(row, col, opts);
     if (!opts.quiet) GameUiHelper.createTip("good_unsupported_tip");
     return false;
   }
@@ -745,6 +747,56 @@ export default class BagService {
     });
     // 切图（服务端已写好 mapAt，进图门槛直接放行）；落点 = 目标图复活点
     MapTransition.changeOnMap(result.mapId as MapId, { x: Number(result.landingX), y: Number(result.landingY) });
+    return true;
+  }
+
+  /**
+   * 使用红包（当前在线角色）：**比例换算、双账入账与扣减都在服务端**（role.redPacketUse，#1798）
+   *
+   * 红包是两笔账：绑定元宝按**当时的兑换比例**（`1 元 = N 绑定元宝`，服务端现读库）
+   * 换算入账，同时把额度（元）累进 `rechargeTotal`（贵族档位按它判定）。
+   * 客户端只报「用哪一格」：额度与比例报什么都不算数（改包跳不过去）。
+   *
+   * 成功后以服务端返回为准刷新本地存档（bindGold / rechargeTotal / bag / revision），
+   * 贵族状态的换档不用这里管 —— 服务端在下一轮状态同步里把**永久条目**并进 statuses 帧，
+   * `StatusManager.applyFromServer` 会按 `permanent` 落成「永不过期」。
+   * @param row 背包行
+   * @param col 背包列
+   * @param opts `quiet` = 失败提示静默（自动使用路径用，见 UseOptions）
+   * @returns 是否成功使用（失败原因已用浮动提示告知）
+   */
+  static async useRedPacket(row: number, col: number, opts: UseOptions = {}): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    const cell = role?.bag[row]?.[col];
+    if (!role || !cell) return false;
+    // 格子只存物品 key，数据实时解析（不是红包就当不了红包用）
+    const good = getItem(cell.id);
+    if (!good || !isRedPacket(good)) {
+      if (!opts.quiet) GameUiHelper.createTip("red_packet_use_invalid_tip");
+      return false;
+    }
+    // 连点节流（与药 / 货币同一套）：同一张红包一秒内只发一次请求（服务端另有 1 秒权威冷却）
+    if (!guardRepeatedUse(`red_packet:${cell.id}`)) return false;
+    const result = await withRevision(role, (revision) => RoleApi.redPacketUse(role.id, { row, col, revision }));
+    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
+    // `result` 是接口 DTO（本次明细 + 修订号），`result.data` 才是角色存档本身
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    // 账本字段与快照同源：bindGold / rechargeTotal 都只认服务端给的那份，其余不动
+    if (typeof data.bindGold === "number") role.bindGold = data.bindGold;
+    role.rechargeTotal = Number(result.rechargeTotal ?? role.rechargeTotal);
+    // 服务端已扣减格子：以服务端那份为准整体替换（格子只存 key + 数量，无引用关系）
+    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    // revision 已由 withRevision 壳对齐
+    // 保存并刷新（HUD 金钱 + 背包）
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    RoleUIManager.refreshBag();
+    GameUiHelper.createTip("red_packet_use_success_tip", {
+      name: getGoodDisplayName(good),
+      amount: Number(result.amountYuan ?? 0),
+      granted: Number(result.bindGoldGranted ?? 0),
+      recharge: role.rechargeTotal,
+    });
     return true;
   }
 

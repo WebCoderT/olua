@@ -57,6 +57,10 @@ export class RoleSummaryDto {
   @ApiProperty({ description: "等级" })
   level: number;
 
+  /** 累计充值额度（元，#1798）：读索引列，与存档 `data.rechargeTotal` 同源同写点 */
+  @ApiProperty({ description: "累计充值额度（元；红包使用后累进，贵族等级按它判定）" })
+  rechargeTotal: number;
+
   /**
    * 转生（#1781）：次数 / 累计等级 / 倍率 / 下一转
    *
@@ -105,6 +109,7 @@ export class RoleSummaryDto {
     dto.occupation = row.occupation;
     dto.sex = row.sex;
     dto.level = row.level;
+    dto.rechargeTotal = Math.max(0, Math.floor(Number(row.recharge_total) || 0));
     // 转生四件套（#1781）：次数与门槛和读索引列（与存档同源同写点，见 rows.ts 的 RoleRow），
     // 下一转读运行时配置。列表接口每行都要出这四个，不能为此把每行 JSON 解一遍。
     dto.reborn = Math.max(0, Math.floor(Number(row.reborn) || 0));

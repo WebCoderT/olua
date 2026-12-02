@@ -16,6 +16,7 @@ export enum GOOD_TYPE {
   MONEY = "money", // 货币道具（使用后直接给账本入账：绑定元宝，唯一货币）
   SCROLL = "scroll", // 升级卷轴（使用后硬性 +1 级，带等级区间；#787）
   RETURN_STONE = "return_stone", // 回城石（使用后回到目标安全地图的复活点；#1780）
+  RED_PACKET = "red_packet", // 红包（使用后按兑换比例换算绑定元宝 + 累计充值额度；#1798）
   OTHER = "other", // 其他
 }
 
@@ -272,12 +273,25 @@ export interface ReturnStone extends Good {
   targetMapId: string;
 }
 
+/**
+ * 红包（#1798）：使用后按**当时的兑换比例**换算绑定元宝入账，同时把额度（元）
+ * 累进角色的 `rechargeTotal`（贵族档位按它判定）
+ *
+ * 与服务端走账本链路（`role.redPacketUse`）：额度在这里只用于**陈列与详情展示**
+ * （「X 元红包」），换算、双账入账、扣减全在服务端（读库）—— 客户端这份是快照的副本。
+ */
+export interface RedPacket extends Good {
+  type: GOOD_TYPE.RED_PACKET;
+  /** 红包额度（人民币「元」；到手绑定元宝 = 额度 × 当下兑换比例，由服务端算） */
+  amountYuan: number;
+}
+
 /** 材料（合成/任务等用途） */
 export interface Material extends Good {
   type: GOOD_TYPE.MATERIAL;
 }
 
-export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | ReturnStone;
+export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | ReturnStone | RedPacket;
 
 /**
  * 背包格子：只存物品 key 与数量，物品数据经 configs/items 实时解析
@@ -364,6 +378,11 @@ export function isLevelScroll(good: Goods): good is LevelScroll {
 /** 是否为回城石（#1780：使用后回到目标安全地图的复活点） */
 export function isReturnStone(good: Goods): good is ReturnStone {
   return good.type === GOOD_TYPE.RETURN_STONE;
+}
+
+/** 是否为红包（#1798：使用后按兑换比例入账 + 累计充值额度） */
+export function isRedPacket(good: Goods): good is RedPacket {
+  return good.type === GOOD_TYPE.RED_PACKET;
 }
 
 /** 获取物品数量（不可叠加物品恒为 1） */

@@ -260,6 +260,33 @@ export const RETURN_STONE_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 红包列表（#1798）：默认按额度升序（与货币物品「按面值升序」同一动线） */
+export const RED_PACKET_SORT: SortSpec<
+  "id" | "label" | "amountYuan" | "sellPrice" | "updatedAt"
+> = {
+  columns: {
+    id: "id",
+    label: "label",
+    amountYuan: "amount_yuan",
+    sellPrice: "sell_price",
+    updatedAt: "updated_at",
+  },
+  default: "amountYuan",
+  defaultOrder: "asc",
+};
+
+/** 贵族等级列表（#1798）：默认按阈值升序（低档在前，高档在后） */
+export const NOBLE_SORT: SortSpec<"id" | "label" | "threshold" | "updatedAt"> = {
+  columns: {
+    id: "id",
+    label: "label",
+    threshold: "threshold",
+    updatedAt: "updated_at",
+  },
+  default: "threshold",
+  defaultOrder: "asc",
+};
+
 /** 传送点模板列表（#1472）：默认按 id 升序（自增主键，运营按创建顺序翻页） */
 export const TELEPORT_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   columns: {

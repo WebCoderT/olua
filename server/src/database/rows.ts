@@ -115,6 +115,15 @@ export interface RoleRow {
    */
   reborn_offset: number;
   /**
+   * 充值额度（#1798）—— **索引列**，真相在存档 `data.rechargeTotal`（服务端账本字段）
+   *
+   * 单位 = 人民币「元」。唯一写者是红包使用动作（`RolesService.useRedPacket`），
+   * 与 `data.rechargeTotal` 在同一次写库里一起落；`replace()` 每次按存档重新取一遍，
+   * 所以「列表里的额度」与「详情里的额度」不会各说一套。客户端上报值一律被
+   * `enforceServerAuthority` 按库覆盖（账本字段），改包改不动它。
+   */
+  recharge_total: number;
+  /**
    * 击杀数（#400）
    *
    * 与 `level` 一样是**索引列**：等级从存档里的 `exp` 推出来，击杀数无处可推 ——
@@ -1317,6 +1326,74 @@ export interface ReturnStoneRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+}
+
+/**
+ * 兑换比例（#1798）：全服单行设置项（id 恒 1）
+ *
+ * **空表是合法状态**：运营还没配比例时，红包使用接口明确报错（`EXCHANGE_RATE_NOT_CONFIGURED`），
+ * 不静默按 1:1 兜底 —— 静静地少给玩家绑定元宝比直接报错更难查。
+ */
+export interface ExchangeRateRow {
+  /** 恒为 1（单行表） */
+  id: number;
+  /** `1 元 = N 绑定元宝` 里的 N（正整数；0 / 缺行 = 未配置） */
+  bind_gold_per_yuan: number;
+  updated_at: number;
+}
+
+/**
+ * 红包（#1798）：使用后按额度换算成绑定元宝，并把额度累进角色充值额度
+ *
+ * 与货币物品 / 回城石同形（可增删行的独立道具表），区别是 `amount_yuan`：
+ * 它是**人民币「元」**，到手绑定元宝 = `amount_yuan × exchange_rates.bind_gold_per_yuan`。
+ * 角色充值额度累加的是元（不是绑定元宝），贵族阈值也按元 —— 三个数单位一致才不会串。
+ */
+export interface RedPacketRow {
+  /** 物品 id（如 `red_packet_6`；主键，背包按它引用） */
+  id: string;
+  /** 名称（运营文案） */
+  label: string;
+  /** 描述（运营文案） */
+  description: string;
+  /** 图标资源路径（resources 相对路径；空串 = 不显示图标） */
+  icon: string;
+  /** 红包额度（元，> 0） */
+  amount_yuan: number;
+  /** 最大叠加数量 */
+  max_stack: number;
+  /** 售卖价（0 = 不可出售） */
+  sell_price: number;
+  updated_at: number;
+  /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
+  bind_on_drop: number;
+}
+
+/**
+ * 贵族等级（#1798）：一行 = 一档
+ *
+ * `id` 由服务端按 `max(id)+1` 分配（运营不填、改不了；与称号 #1727 同一口径）。
+ * **档位高低不看 id**：取「`threshold <= 角色充值额度` 里 threshold 最大的一行」，
+ * 同阈值并列时取 id 更大的那行。所以运营加档不用管编号，改阈值就等于调档。
+ *
+ * `status_ids` 是 `statuses.id` 的 JSON 数组（1 ~ N 个）。**只激活最高档这一份**：
+ * 低档的状态不会叠加，删档 / 降阈值后下一次读就自动降级 —— 不写 `role_status`，
+ * 也没有「激活时刻」这个状态要维护。
+ */
+export interface NobleRow {
+  /** 行 id（自增，由服务端分配） */
+  id: number;
+  /** 档位名（如「青铜贵族」） */
+  label: string;
+  /** 描述（运营文案） */
+  description: string;
+  /** 图标资源路径（resources 相对路径；空串 = 不显示） */
+  icon: string;
+  /** 激活所需的累计充值额度（元） */
+  threshold: number;
+  /** 该档生效的状态 id 列表（JSON 数组文本） */
+  status_ids: string;
+  updated_at: number;
 }
 
 /**

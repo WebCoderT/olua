@@ -52,6 +52,9 @@ const CONFIG_TABLES = Object.freeze([
   "equipment_slots",
   "equipment_variants",
   "equipments",
+  // 兑换比例（#1798）：全服单行设置项 `1 元 = N 绑定元宝`。配置表 —— 各机器必须一致，
+  // 否则同一张红包在 A 机器到账 100、B 机器到账 200。
+  "exchange_rates",
   "fashions",
   "growth_scalars",
   "guide_settings",
@@ -74,12 +77,18 @@ const CONFIG_TABLES = Object.freeze([
   "monster_presentation",
   "monster_skills",
   "monsters",
+  // 贵族等级（#1798）：一行 = 一档，status_ids 只是状态 id 的 JSON 清单（无外键），
+  // 所以排在 statuses 之前导出也不影响导入。配置表 —— 阈值与状态挂法要跟着 git 走。
+  "nobles",
   "npcs",
   "quests",
   "ranks",
   // 转生（#1781）：一行 = 一转（门槛 / 倍率）。**配置表**：运营可增删改，
   // 各机器必须一致 —— 门槛偏了，玩家的累计等级与能进的图就全错
   "rebirths",
+  // 红包（#1798）：独立道具品类，额度与堆叠上限要跟着 git 走。引用 exchange_rates 的口径
+  // 但不在行上存外键，只是使用现读那张单行表
+  "red_packets",
   // 回城石（#1780）：一颗石头 = 一张目标安全地图。配置表 —— 运营开的石头要跟着 git 走；
   // 引用 maps（目标图），所以排在 maps 后面导出
   "return_stones",

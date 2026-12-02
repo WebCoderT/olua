@@ -87,13 +87,18 @@ export default class StatusManager {
    * 配置里查不到的状态直接忽略（运营删了状态 / 老客户端拿到新 id）：画不出来，
    * 也不该让图标栏出现一个空图标。
    */
-  static applyFromServer(entries: readonly { id: string; remainingMs: number }[]) {
+  static applyFromServer(entries: readonly { id: string; remainingMs: number; permanent?: boolean }[]) {
     const now = Date.now();
     const next = new Map<StatusId, number>();
     for (const entry of entries) {
       const statusId = entry.id as StatusId;
       if (!statuses.get(statusId)) continue;
-      next.set(statusId, now + Math.max(0, Math.floor(entry.remainingMs)));
+      // 永久状态（#1798 贵族特权）：到期记成 Infinity，`tick()` 的 `now >= expire` 永远不成立。
+      // 不另开一份「永久清单」—— 状态集合仍只有 expireAt 这一份真相，整表重建的语义不变。
+      next.set(
+        statusId,
+        entry.permanent ? Number.POSITIVE_INFINITY : now + Math.max(0, Math.floor(entry.remainingMs)),
+      );
     }
     // 先摘掉快照里没有的（remove 会改 expireAt，先取键快照再遍历）
     for (const statusId of Array.from(this.expireAt.keys())) {

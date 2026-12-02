@@ -25,6 +25,10 @@ import { LevelScrollRepository, LevelScrollListOptions } from "../../database/re
 import { RebirthRepository, RebirthListOptions } from "../../database/repositories/rebirth.repository";
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { ReturnStoneRepository, ReturnStoneListOptions } from "../../database/repositories/return-stone.repository";
+// 红包 / 贵族 / 兑换比例（#1798）
+import { RedPacketRepository, RedPacketListOptions } from "../../database/repositories/red-packet.repository";
+import { NobleRepository, NobleListOptions } from "../../database/repositories/noble.repository";
+import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
 import { MonsterDropRepository } from "../../database/repositories/monster-drop.repository";
@@ -61,6 +65,8 @@ import {
   defaultRebirthRate,
 } from "../../common/constants/rebirth";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
+import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constants/red-packets";
+import { serializeNobleStatusIds } from "../../common/constants/nobles";
 import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
@@ -87,6 +93,8 @@ import {
   AchievementRow,
   RankRow,
   ReturnStoneRow,
+  RedPacketRow,
+  NobleRow,
   SkillRow,
   SkillEffectRow,
   SoulRow,
@@ -149,6 +157,21 @@ import {
   ReturnStoneQueryDto,
   UpdateReturnStoneDto,
 } from "./dto/return-stone.dto";
+import {
+  CreateRedPacketDto,
+  RedPacketDto,
+  RedPacketQueryDto,
+  RemoveRedPacketResultDto,
+  UpdateRedPacketDto,
+} from "./dto/red-packet.dto";
+import {
+  CreateNobleDto,
+  NobleDto,
+  NobleQueryDto,
+  RemoveNobleResultDto,
+  UpdateNobleDto,
+} from "./dto/noble.dto";
+import { ExchangeRateDto, UpdateExchangeRateDto } from "./dto/exchange-rate.dto";
 import {
   CreateTeleportDto,
   RemoveTeleportResultDto,
@@ -290,6 +313,10 @@ export class GameConfigService {
     private readonly rolesRepo: RoleRepository,
     /** 回城石（#1780）：目标图必须是安全地图，保存时要读 maps 判类型 */
     private readonly returnStones: ReturnStoneRepository,
+    /** 红包 / 贵族 / 兑换比例（#1798）：独立道具品类、充值驱动的贵族档、全服单行比例 */
+    private readonly redPackets: RedPacketRepository,
+    private readonly nobles: NobleRepository,
+    private readonly exchangeRates: ExchangeRateRepository,
     /** 回城石目标校验只读 maps 一行（不引 MapService：那个模块反向依赖本模块的接口） */
     private readonly mapsRepo: MapRepository,
     private readonly monstersRepo: MonsterRepository,
@@ -2787,6 +2814,20 @@ export class GameConfigService {
         `状态 ${id} 仍被 ${refs.length} 个技能引用（${names}${more}），先把技能的「挂载状态」改掉再删`,
       );
     }
+    // 贵族等级引用（#1798）：贵族状态是读时现算的永久虚拟状态，删掉配置行不会报错，
+    // 只会让那一档玩家静默少一条特权 —— 与「删特效前查引用」同一条纪律，409 并点名档位。
+    const nobleRefs = this.nobles.findByStatusId(id);
+    if (nobleRefs.length > 0) {
+      const nobleNames = nobleRefs
+        .slice(0, 3)
+        .map((row) => `${row.id} ${row.label}`)
+        .join("、");
+      const nobleMore = nobleRefs.length > 3 ? ` 等 ${nobleRefs.length} 档` : "";
+      throw BizException.conflict(
+        BizCode.STATUS_IN_USE_BY_NOBLE,
+        `状态 ${id} 仍被 ${nobleRefs.length} 个贵族等级引用（${nobleNames}${nobleMore}），先把贵族等级的状态清单改掉再删`,
+      );
+    }
     this.statusesRepo.remove(id);
     this.touchRuntime();
     return { deleted: true };
@@ -3356,6 +3397,185 @@ export class GameConfigService {
     return row;
   }
 
+  //#region 红包 / 贵族 / 兑换比例（#1798）
+
+  // —— 兑换比例（全服单行；空表合法，红包使用时会明确报错）——
+
+  getExchangeRate(): ExchangeRateDto {
+    return ExchangeRateDto.from(this.exchangeRates.get());
+  }
+
+  /**
+   * 设置比例：单行 upsert
+   *
+   * **不进运行时缓存**：兑换是「点一下就到账」的资金路径，`RolesService.useRedPacket`
+   * 每次现读库。运营改完比例，下一发红包立刻按新值算；已入账的账本与已累计的
+   * 充值额度都不回溯重算（额度记的是元，比例只是「元 → 绑定元宝」的换算尺）。
+   */
+  updateExchangeRate(dto: UpdateExchangeRateDto): ExchangeRateDto {
+    this.exchangeRates.upsert(dto.bindGoldPerYuan, Date.now());
+    this.touchRuntime();
+    return ExchangeRateDto.from(this.exchangeRates.get());
+  }
+
+  // —— 红包（独立道具品类，可增删改行）——
+
+  listRedPackets(query: RedPacketQueryDto): PageResult<RedPacketDto> {
+    const options: RedPacketListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.redPackets.list(options);
+    const total = this.redPackets.count(options);
+    return { list: rows.map(RedPacketDto.from), total, page: options.page, size: options.size };
+  }
+
+  /** 配置快照用：全部行（额度 → id；客户端背包按这个顺序陈列） */
+  listRedPacketRows(): RedPacketRow[] {
+    return this.redPackets.listAll();
+  }
+
+  createRedPacket(dto: CreateRedPacketDto): RedPacketDto {
+    const draft = redPacketDraftOf(dto.amountYuan);
+    const id = (dto.id ?? "").trim() || draft.id;
+    if (this.redPackets.findByKey(id)) {
+      throw BizException.conflict(BizCode.RED_PACKET_ALREADY_EXISTS, `红包 ${id} 已存在`);
+    }
+    const row: RedPacketRow = {
+      id,
+      label: dto.label !== undefined ? dto.label : draft.label,
+      description: dto.description !== undefined ? dto.description : draft.description,
+      icon: dto.icon !== undefined ? dto.icon : "",
+      amount_yuan: dto.amountYuan,
+      max_stack: dto.maxStack ?? RED_PACKET_STACK_DEFAULT,
+      sell_price: dto.sellPrice ?? 0,
+      bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.redPackets.insert(row);
+    // 红包要进运行时缓存（五出口：类型 / 名称 / 绑定 / 售价 / 堆叠）
+    this.touchRuntime();
+    return RedPacketDto.from(this.requireRedPacket(id));
+  }
+
+  updateRedPacket(id: string, dto: UpdateRedPacketDto): RedPacketDto {
+    const existing = this.requireRedPacket(id);
+    const next: RedPacketRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      description: dto.description ?? existing.description,
+      icon: dto.icon ?? existing.icon,
+      amount_yuan: dto.amountYuan ?? existing.amount_yuan,
+      max_stack: dto.maxStack ?? existing.max_stack,
+      sell_price: dto.sellPrice ?? existing.sell_price,
+      bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.redPackets.update(next);
+    this.touchRuntime();
+    return RedPacketDto.from(this.requireRedPacket(id));
+  }
+
+  /** 只删配置行，不碰玩家存档（背包里旧 id 的格子安静跳过） */
+  removeRedPacket(id: string): RemoveRedPacketResultDto {
+    this.requireRedPacket(id);
+    const { changes } = this.redPackets.remove(id);
+    this.touchRuntime();
+    return { id, removed: changes };
+  }
+
+  private requireRedPacket(id: string): RedPacketRow {
+    const row = this.redPackets.findByKey(id);
+    if (!row) throw BizException.notFound(BizCode.RED_PACKET_NOT_FOUND, `红包 ${id} 不存在`);
+    return row;
+  }
+
+  // —— 贵族等级（读时现算最高档，可增删改行）——
+
+  listNobles(query: NobleQueryDto): PageResult<NobleDto> {
+    const options: NobleListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.nobles.list(options);
+    const total = this.nobles.count(options);
+    return { list: rows.map(NobleDto.from), total, page: options.page, size: options.size };
+  }
+
+  createNoble(dto: CreateNobleDto): NobleDto {
+    this.assertNobleStatusIds(dto.statusIds);
+    const row: NobleRow = {
+      id: this.nobles.nextId(),
+      label: dto.label,
+      description: dto.description ?? "",
+      icon: dto.icon ?? "",
+      threshold: dto.threshold,
+      status_ids: serializeNobleStatusIds(dto.statusIds),
+      updated_at: Date.now(),
+    };
+    this.nobles.insert(row);
+    // 贵族判定直读库、不进缓存；仍走一次全量重装，让状态定义与版本链保持一致
+    this.touchRuntime();
+    return NobleDto.from(this.requireNoble(row.id));
+  }
+
+  updateNoble(id: number, dto: UpdateNobleDto): NobleDto {
+    const existing = this.requireNoble(id);
+    if (dto.statusIds !== undefined) this.assertNobleStatusIds(dto.statusIds);
+    const next: NobleRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      description: dto.description ?? existing.description,
+      icon: dto.icon ?? existing.icon,
+      threshold: dto.threshold ?? existing.threshold,
+      // 传了就是整份替换（去重 + 截断由序列化函数统一做）
+      status_ids: dto.statusIds !== undefined ? serializeNobleStatusIds(dto.statusIds) : existing.status_ids,
+      updated_at: Date.now(),
+    };
+    this.nobles.update(next);
+    this.touchRuntime();
+    return NobleDto.from(this.requireNoble(id));
+  }
+
+  removeNoble(id: number): RemoveNobleResultDto {
+    this.requireNoble(id);
+    const { changes } = this.nobles.remove(id);
+    this.touchRuntime();
+    return { id, removed: changes };
+  }
+
+  private requireNoble(id: number): NobleRow {
+    const row = this.nobles.findByKey(id);
+    if (!row) throw BizException.notFound(BizCode.NOBLE_NOT_FOUND, `贵族等级 ${id} 不存在`);
+    return row;
+  }
+
+  /**
+   * 状态 id 清单校验（#1798）：每个都必须是**已存在的角色状态**
+   *
+   * 挂一个查不到的 id 等于「配了但没生效」，而状态层是安静跳过 —— 运营在页面上看不出
+   * 任何异常，玩家却少一条特权。怪物状态同理：`owner = monster` 的状态没有玩家侧的
+   * 图标 / 倍率语义，挂上来只会让两边判定分裂。
+   */
+  private assertNobleStatusIds(ids: readonly string[]): void {
+    for (const statusId of ids) {
+      const row = this.statusesRepo.findByKey(statusId);
+      if (!row || row.owner !== "role") {
+        throw BizException.conflict(
+          BizCode.NOBLE_STATUS_INVALID,
+          `状态 ${statusId || "(空)"} 不存在或不是角色状态 —— 贵族等级只能挂角色状态`,
+        );
+      }
+    }
+  }
+
+  //#endregion
 }
 
 

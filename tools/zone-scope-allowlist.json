@@ -203,6 +203,13 @@
       "key": "countRebornAtLeast",
       "issue": 1781,
       "reason": "转生配置是**全服**配置（rebirths 表没有 zone_id），删第 N 转前的「有没有玩家停在这一转」必须数全服 —— 按区分开数会让运营在 A 区删掉 B 区玩家正在用的那一转。这条查询只 COUNT、只用于拒删，不返回任何角色数据"
+    },
+    {
+      "rule": "repo-sql",
+      "file": "server/src/database/repositories/role.repository.ts",
+      "key": "rechargeTotalOf",
+      "issue": 1798,
+      "reason": "贵族判定读充值额度（#1798）：按全局唯一主键（roles.id，TEXT PK）读单行，天然不可能跨区；调用链是角色状态层（apply / snapshot / modifiers / signature 全部以 roleId 为键域，role_status 表本身不分区），逐层穿 zone 上下文的改动面与收益不成比例。改区的正确姿势仍是 P4 的区上下文收口（与 findByIdAnyZone 同一批）"
     }
   ]
 }

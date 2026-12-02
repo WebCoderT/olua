@@ -92,6 +92,13 @@ export default class RoleCache {
     totalLevel?: number;
     rebirthRate?: number;
     nextRebirth?: RoleNextRebirth | null;
+    /**
+     * 累计充值额度（#1798，单位「元」）：贵族档位按它判定
+     *
+     * `RoleDto` 的顶层索引列（存档文档里那份是同源副本，服务端 save 时按列回填）。
+     * 不抄进缓存的话，红包用完重登一次面板上的「累计充值」会归零。
+     */
+    rechargeTotal?: number;
   }): Role | null {
     const source = detail && detail.data && typeof detail.data === "object" ? (detail.data as Role) : null;
     if (!source || !source.id) {
@@ -105,6 +112,7 @@ export default class RoleCache {
       ...(typeof detail.totalLevel === "number" ? { totalLevel: detail.totalLevel } : {}),
       ...(typeof detail.rebirthRate === "number" ? { rebirthRate: detail.rebirthRate } : {}),
       ...(detail.nextRebirth !== undefined ? { nextRebirth: detail.nextRebirth } : {}),
+      ...(typeof detail.rechargeTotal === "number" ? { rechargeTotal: detail.rechargeTotal } : {}),
     };
     this.cacheRole(role);
     return role;

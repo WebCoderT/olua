@@ -152,6 +152,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.backfillRebirthColumns();
       this.logger.log("roles.reborn / reborn_offset 已加列，并按存档 data.rebirths 回填（#1781）");
     }
+    // 充值额度（#1798）：索引列追加在 reborn / reborn_offset **之后**，与新库建表列序一致。
+    // 存量库补成 0（= 还没用过红包），不按存档回填 —— 老档本来就没有这个字段，0 就是事实。
+    // 此后由红包使用动作在每次写档时同步，运营调配置不会改动角色的额度。
+    if (this.hasTable("roles") && !this.hasColumn("roles", "recharge_total")) {
+      this.ensureColumn("roles", "recharge_total", "INTEGER NOT NULL DEFAULT 0");
+      this.logger.log("roles.recharge_total 已加列（充值额度索引投影，#1798）");
+    }
     // 帮会绑区（#958）：加列 + 按**帮主角色的区**回填，然后把跨区成员踢出去并发一封系统邮件。
     // 只在第一次加列时做这三件事：之后再跑会拿「现在的区」重新裁一遍成员，
     // 而合区之后本来合法的成员正是「从 from 区搬过来」的那批人。
@@ -245,7 +252,11 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- **写在表尾**：旧库是 ensureColumn 追加的（也是表尾），新库按这个顺序建 —— 两边列序一致，
         -- 迁移只补值不改结构（列序对齐能让「老库 vs 新库」的 schema 差异只剩数据）。
         reborn        INTEGER NOT NULL DEFAULT 0,
-        reborn_offset INTEGER NOT NULL DEFAULT 0
+        reborn_offset INTEGER NOT NULL DEFAULT 0,
+        -- 充值额度（#1798）：真相是存档里的 data.rechargeTotal（服务端账本字段），这一列是它的索引投影，
+        -- 供贵族等级判定、管理端列表/筛选直接读，不必每次都解 JSON。单位 = 人民币「元」。
+        -- **写在表尾**：旧库是 ensureColumn 追加的（也是表尾），新库按这个顺序建 —— 两边列序一致。
+        recharge_total INTEGER NOT NULL DEFAULT 0
       );
       CREATE INDEX IF NOT EXISTS idx_roles_account ON roles(account_id);
       -- 按区索引（#959）：分区榜每次重算读**整区**角色，区名查重 / 按名找人也都按它收口。
@@ -1134,6 +1145,42 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         sell_price    INTEGER NOT NULL DEFAULT 0,
         updated_at    INTEGER NOT NULL DEFAULT 0,
         bind_on_drop  INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 兑换比例（#1798）：全服**单行**设置项，id 恒 1。空表 = 未配置（红包使用时明确报错，不回落 1:1）。
+      -- 口径（用户拍板）：1 元 = N 绑定元宝；红包行上的 amount_yuan 是「元」，乘这一行得到到手绑定元宝。
+      CREATE TABLE IF NOT EXISTS exchange_rates (
+        id                  INTEGER PRIMARY KEY,
+        bind_gold_per_yuan  INTEGER NOT NULL DEFAULT 0,
+        updated_at          INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 红包（#1798）：独立的道具品类，使用后按额度 × 兑换比例给绑定元宝，并把额度累进角色充值额度。
+      -- 与货币物品 / 回城石同一取向 —— **可以增删行**，服务端不补出厂行（数据由运营自己添加）。
+      CREATE TABLE IF NOT EXISTS red_packets (
+        id           TEXT    PRIMARY KEY,
+        label        TEXT    NOT NULL DEFAULT '',
+        description  TEXT    NOT NULL DEFAULT '',
+        icon         TEXT    NOT NULL DEFAULT '',
+        amount_yuan  INTEGER NOT NULL DEFAULT 0,
+        max_stack    INTEGER NOT NULL DEFAULT 9999,
+        sell_price   INTEGER NOT NULL DEFAULT 0,
+        updated_at   INTEGER NOT NULL DEFAULT 0,
+        bind_on_drop INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 贵族等级（#1798）：一行 = 一档。threshold 是**充值额度阈值（元）**，读时取
+      -- 「threshold <= rechargeTotal」里最高的一档，只让这一档的 status_ids 生效（低档不叠加）。
+      -- status_ids 是 statuses.id 的 JSON 数组；不写 role_status（永久虚拟状态，见 RoleStatusService）。
+      -- 可增删行，服务端不补出厂行。
+      CREATE TABLE IF NOT EXISTS nobles (
+        id          INTEGER PRIMARY KEY,
+        label       TEXT    NOT NULL DEFAULT '',
+        description TEXT    NOT NULL DEFAULT '',
+        icon        TEXT    NOT NULL DEFAULT '',
+        threshold   INTEGER NOT NULL DEFAULT 0,
+        status_ids  TEXT    NOT NULL DEFAULT '[]',
+        updated_at  INTEGER NOT NULL DEFAULT 0
       );
 
       -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
@@ -2147,6 +2194,8 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("money_items", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("level_scrolls", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("return_stones", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
+    // 红包（#1798）：新表建表语句已带这一列，这行只兜住「表是从更老的版本建出来」的情形
+    this.ensureColumn("red_packets", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("monster_drops", "bind_drops", "INTEGER NOT NULL DEFAULT 0");
     // 商城限购与库存（#846）：两列都是**配置**，老库存量行补成「不限购 / 不限量」——
     // 与加列前的行为完全一致（否则上线瞬间所有商品都会变成买不了）

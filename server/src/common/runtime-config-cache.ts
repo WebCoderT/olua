@@ -257,6 +257,25 @@ export interface ReturnStoneSource {
   bind_on_drop?: number;
 }
 
+/**
+ * 红包（#1798）的一行（`red_packets` 表）
+ *
+ * 与卷轴 / 回城石同理**不做使用裁决**：额度是不是有效、比例取多少、入账记多少，
+ * 全在 `RolesService.useRedPacket` 里现读库（额度要和**当下**的兑换比例相乘）。
+ * 这里只让「拾取 / 购买 / 发奖 / 出售」这几条不需要即时性的路径认得出它。
+ */
+export interface RedPacketSource {
+  id: string;
+  label: string;
+  description: string;
+  /** 红包额度（元）：使用时按当时兑换比例换算成绑定元宝 */
+  amount_yuan: number;
+  max_stack: number;
+  sell_price: number;
+  /** 掉落强制绑定（#789） */
+  bind_on_drop?: number;
+}
+
 //#endregion
 
 //#region 存储（null = 还没装载）
@@ -301,6 +320,8 @@ let moneyRows: Map<string, Record<string, unknown>> | null = null;
 let levelScrollRows: Map<string, Record<string, unknown>> | null = null;
 /** 回城石（#1780）：同上；目标图不缓存（使用路径现读 `return_stones` 表） */
 let returnStoneRows: Map<string, Record<string, unknown>> | null = null;
+/** 红包（#1798）：同上；额度换算不缓存（使用路径按当下兑换比例现算） */
+let redPacketRows: Map<string, Record<string, unknown>> | null = null;
 let itemRows: Map<string, Record<string, unknown>> | null = null;
 /** 成长标量（`growth_scalars` 表：等级上限 / 属性区间比例 / 经验节奏 / 回蓝） */
 let growthScalars: Map<string, number> | null = null;
@@ -603,6 +624,31 @@ export function applyReturnStoneOverrides(rows: ReturnStoneSource[]): void {
   returnStoneRows = map;
 }
 
+/**
+ * 装进红包（#1798）：显示名 / 回收价 / 堆叠上限 / 额度 / 「这个 id 认不认得」
+ *
+ * **额度换算不进缓存**：`1 元 = N 绑定元宝` 的比例是单行配置（`exchange_rates` 表），
+ * 玩家使用那一刻必须按当时的比例现算 —— 管理端改了比例，下一颗红包立刻按新比例到账。
+ */
+export function applyRedPacketOverrides(rows: RedPacketSource[]): void {
+  if (!rows.length) {
+    redPacketRows = null;
+    return;
+  }
+  const map = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    map.set(row.id, {
+      label: row.label,
+      description: row.description,
+      amountYuan: numberOr(row.amount_yuan),
+      maxStack: numberOr(row.max_stack),
+      sellPrice: numberOr(row.sell_price),
+      bindOnDrop: numberOr(row.bind_on_drop) === 1,
+    });
+  }
+  redPacketRows = map;
+}
+
 /** 装进成长标量（`growth_scalars` 表；空表 = 没配 → 读取方拿到 null） */
 export function applyGrowthScalars(rows: Array<{ key: string; value: number }>): void {
   if (!rows.length) {
@@ -848,6 +894,11 @@ export function returnStoneOf(id: string): Record<string, unknown> | null {
   return returnStoneRows?.get(id) ?? null;
 }
 
+/** 某个红包的当前配置（不含兑换比例 —— 那个由使用路径按当下配置现算）；不是红包返回 null */
+export function redPacketOf(id: string): Record<string, unknown> | null {
+  return redPacketRows?.get(id) ?? null;
+}
+
 /** 材料 / 其它物品的当前配置；不是物品返回 null */
 export function itemBaseOf(id: string): Record<string, unknown> | null {
   return itemRows?.get(id) ?? null;
@@ -868,6 +919,8 @@ export function itemTypeOf(id: string): string | null {
   if (levelScrollRows?.has(id)) return "scroll";
   // 回城石（#1780）：`return_stone` 与客户端 GOOD_TYPE.RETURN_STONE 同名 —— 背包靠它分到「使用」分支
   if (returnStoneRows?.has(id)) return "return_stone";
+  // 红包（#1798）：`red_packet` 与客户端 GOOD_TYPE.RED_PACKET 同名 —— 背包靠它分到「使用」分支
+  if (redPacketRows?.has(id)) return "red_packet";
   const item = itemRows?.get(id);
   return item ? String(item.type ?? "") || null : null;
 }
@@ -891,6 +944,8 @@ export function itemLabelOf(id: string): string | null {
   if (typeof scroll === "string") return scroll;
   const stone = returnStoneRows?.get(id)?.label;
   if (typeof stone === "string") return stone;
+  const packet = redPacketRows?.get(id)?.label;
+  if (typeof packet === "string") return packet;
   const item = itemRows?.get(id)?.label;
   return typeof item === "string" ? item : null;
 }
@@ -915,6 +970,8 @@ export function bindOnDropOf(id: string): boolean {
   if (scroll !== undefined) return scroll === true;
   const stone = returnStoneRows?.get(id)?.bindOnDrop;
   if (stone !== undefined) return stone === true;
+  const packet = redPacketRows?.get(id)?.bindOnDrop;
+  if (packet !== undefined) return packet === true;
   const item = itemRows?.get(id)?.bindOnDrop;
   return item === true;
 }
@@ -941,6 +998,9 @@ export function sellPriceOf(id: string): number | null {
   // 回城石（#1780）：出厂 0 = 不可回收（回城石是逃命道具，别让它变成印钞机）
   const stone = returnStoneRows?.get(id)?.sellPrice;
   if (stone !== undefined) return numberOr(stone);
+  // 红包（#1798）：出厂 0 = 不可回收（红包是充值入账道具，别让它绕开兑换比例变成印钞机）
+  const packet = redPacketRows?.get(id)?.sellPrice;
+  if (packet !== undefined) return numberOr(packet);
   const item = itemRows?.get(id)?.sellPrice;
   if (item !== undefined) return numberOr(item);
   return null;
@@ -968,6 +1028,7 @@ export function resolveMaxStack(id: string): number {
     moneyItemOf(id) ??
     levelScrollOf(id) ??
     returnStoneOf(id) ??
+    redPacketOf(id) ??
     itemBaseOf(id)) as Record<string, unknown> | null;
   if (!row) return BAG_UNKNOWN_MAX_STACK;
   const value = Math.floor(Number(row.maxStack) || 0);

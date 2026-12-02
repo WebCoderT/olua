@@ -16,6 +16,7 @@ import { GameConfigSnapshotDto } from "./dto/client-config.dto";
 import { MoneyItemDto } from "./dto/money-item.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
+import { RedPacketDto } from "./dto/red-packet.dto";
 import { RebirthDto } from "./dto/rebirth.dto";
 import { LevelCurveDto } from "./dto/growth.dto";
 import { MonsterPresentationDto } from "./dto/monster.dto";
@@ -90,6 +91,9 @@ export class ClientConfigService {
       // #1780：回城石（回某一张安全地图的复活点）。客户端按这段陈列与判「用了会去哪」，
       // 目标图 / 扣减 / mapAt 全在服务端（读库，改完不用重打客户端包）
       returnStones: this.gameConfig.listReturnStoneRows().map((row) => ReturnStoneDto.from(row)),
+      // #1798：红包（额度按「元」配置）。客户端按这段陈列；比例 / 换算 / 双账入账
+      // 全在服务端（使用路径现读库，改完不用重打客户端包）
+      redPackets: this.gameConfig.listRedPacketRows().map((row) => RedPacketDto.from(row)),
       items: this.gameConfig.listItems({ ...ALL }).list,
       monsters: this.gameConfig.listMonsters({ ...ALL }).list,
       // #588 / #655：怪物资源与表现读 `monster_presentation` 表（生成器直接写库），
