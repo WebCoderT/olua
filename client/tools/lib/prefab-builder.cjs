@@ -120,6 +120,14 @@ function appendPrefabInstance(b, parentId, opt) {
     const oi = b.add({ __type__: "CCPropertyOverrideInfo", targetInfo: { __id__: ti }, propertyPath: ov.path, value: ov.value });
     b.objs[inst].propertyOverrides.push({ __id__: oi });
   }
+  // #1793：挂到**另一个嵌套实例里**（`mountedChildren`）时，这个节点不在宿主的 `_children`
+  // 里 —— 引擎展开宿主时按 `cc.PrefabInstance.mountedChildren` 把它 addChild 回去
+  // （`cocos/scene-graph/prefab/utils.ts` 的 `applyMountedChildren`）。写进 `_children` 会被
+  // `createNodeWithPrefab()` 覆盖掉（那里用目标 prefab 的子树重建宿主的孩子）。
+  if (b.mounting && b.mounting.host === parentId) {
+    b.mounting.nodes.push(stub);
+    return stub;
+  }
   const parent = b.objs[parentId];
   if (!Array.isArray(parent._children)) parent._children = [];
   // #1676：插入位置要能指定 —— 文字换成嵌套实例后，`_children` 顺序 = 渲染顺序，
@@ -129,6 +137,47 @@ function appendPrefabInstance(b, parentId, opt) {
   if (!Array.isArray(b.nestedRoots)) b.nestedRoots = [];
   b.nestedRoots.push(stub);
   return stub;
+}
+
+/**
+ * 往一枚嵌套实例里挂子节点（`mountedChildren`，#1793）
+ *
+ * 实例不能当容器（占位节点没有 `_children`），但引擎的 `cc.PrefabInstance` 本来就带
+ * `mountedChildren`："record children nodes that exist in this prefabInstance but not in
+ * prefab asset"（`cocos/scene-graph/prefab-info.ts`）。展开时
+ * `applyMountedChildren()` 先 `getTarget(targetInfo.localID)` 找到宿主，再把 `nodes`
+ * 逐个 `addChild` 回去 —— 所以：
+ *
+ * - `targetInfo.localID` = **宿主实例的 PrefabInfo.fileId**，也就是目标 prefab 根节点的
+ *   fileId（展开后 `generateTargetMap()` 用这个键登记实例根本体）；
+ * - 挂上去的节点**不登记**根 PrefabInfo 的 `nestedPrefabInstanceRoots`（它们由宿主的展开
+ *   连锁展开，`applyMountedChildren` 里就调了 `expandPrefabInstanceNode(childNode, true)`）；
+ * - 节点的 `_parent` 仍写宿主占位节点，但宿主 `_children` 里不出现它 —— 两份都写 = 展开时
+ *   重复挂一遍。
+ *
+ * @param b builder
+ * @param hostId 宿主实例的占位节点 id（`b.instance()` 的返回值）
+ * @param build 在回调里照常 `b.instance(hostId, …)` / `b.group(hostId, …)` 建子节点
+ * @returns 挂上去的节点 id 列表
+ */
+function appendMountedChildren(b, hostId, build) {
+  const host = b.objs[hostId];
+  const info = host?._prefab && b.objs[host._prefab.__id__];
+  const inst = info?.instance && b.objs[info.instance.__id__];
+  if (!inst) throw new Error(`${b.name}: #${hostId} 不是嵌套实例的占位节点，挂不了 mountedChildren`);
+  const prev = b.mounting;
+  const nodes = [];
+  b.mounting = { host: hostId, nodes };
+  try {
+    build(hostId);
+  } finally {
+    b.mounting = prev;
+  }
+  if (!nodes.length) return nodes;
+  const ti = b.add({ __type__: "cc.TargetInfo", localID: [info.fileId] });
+  const mounted = b.add({ __type__: "cc.MountedChildrenInfo", targetInfo: { __id__: ti }, nodes: nodes.map((id) => ({ __id__: id })) });
+  inst.mountedChildren.push({ __id__: mounted });
+  return nodes;
 }
 
 /**
@@ -189,6 +238,21 @@ function appendTextInstance(b, parentId, name, opt = {}) {
 /** 脚本组件的序列化类型名 = 它 .meta 里 uuid 的压缩形式（传相对 assets 的 .ts.meta 路径） */
 function scriptType(rel) {
   return compressUuid(metaOf(rel).uuid);
+}
+
+/**
+ * 把 prefab 写成**资源引用**（`{__uuid__, __expectedType__}`，#1655）
+ *
+ * 编辑器属性面板只有拿到这种形状才显示成「一个能点开 / 跳转的 prefab」；写字符串路径
+ * 只是一个空槽。uuid 从目标 `.prefab.meta` **现读** —— 手抄一份迟早和 meta 漂开，
+ * 而错 uuid 在编辑器里看不出来、运行时才变成空字段。
+ *
+ * @param rel 相对 `client/assets` 的 prefab 路径（含 `.prefab`）
+ */
+function prefabRef(rel) {
+  const uuid = metaOf(`${rel}.meta`).uuid;
+  if (!uuid) throw new Error(`${rel}.meta 里没有 uuid —— prefab 的 meta 丢了？`);
+  return { __uuid__: uuid, __expectedType__: "cc.Prefab" };
 }
 
 const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
@@ -281,6 +345,8 @@ class PrefabBuilder {
     this.compSlots = [];
     // 嵌套 prefab 实例的占位节点（finish 时写进根 PrefabInfo 的 nestedPrefabInstanceRoots）
     this.nestedRoots = [];
+    /** 正在往某枚实例里挂子节点时的上下文（`{ host, nodes }`，见 `mountChildren()`） */
+    this.mounting = null;
   }
 
   add(obj) {
@@ -676,6 +742,21 @@ class PrefabBuilder {
   }
 
   /**
+   * 往刚挂好的实例里放子节点（`mountedChildren`，#1793）
+   *
+   * 「实例不能当容器」只是序列化层的限制（占位节点没有 `_children`），引擎本身支持把
+   * 子节点挂在实例上并只存差异 —— 网格这类「prefab 定版式、宿主填内容」的容器必须走它，
+   * 否则同一块布局会退化成「prefab 一份 + 每个宿主再手写一份」，改一次不会同时生效。
+   *
+   * @param hostId `instance()` 返回的占位节点 id
+   * @param build 回调里照常调 `this.instance(hostId, …)` 建子节点
+   * @returns 挂上去的节点 id 列表
+   */
+  mountChildren(hostId, build) {
+    return appendMountedChildren(this, hostId, build);
+  }
+
+  /**
    * 文字节点 = `TextLabel.prefab` 的嵌套实例（#1676，全项目 UI 文字的**唯一**来源）
    *
    * 字体不在 override 里：`TextLabel.prefab` 本体就带 `font/global`，实例天然继承 ——
@@ -851,7 +932,9 @@ module.exports = {
   prefabFileIds,
   appendPrefabInstance,
   appendTextInstance,
+  appendMountedChildren,
   scriptType,
+  prefabRef,
   color,
   vec2,
   vec3,

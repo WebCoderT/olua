@@ -1,19 +1,26 @@
 #!/usr/bin/env node
 /**
- * 传送弹窗三件内容件的**唯一构造**（#1791）
+ * 传送弹窗三件内容件的**唯一构造**（#1791 → #1793）
  *
  * `MapTeleportGroupTitle` / `MapTeleportGrid` / `MapTeleportCell` 三份 prefab，以及
  * `MapTeleportDialog.prefab` 里 content 下那几个节点，全部走这里 —— 与
  * `lib/skill-row-parts.cjs` 同一口径：同一块界面只写一份构造，两处引用就不会漂
  * （#1651 的教训：两处各写一遍，改一处另一处不跟着变）。
  *
- * ## 为什么网格只能留在 dialog 里当普通节点
+ * ## 两段：prefab 本体 + 宿主里的实例
  *
- * 嵌套实例的占位节点没有 `_children`（`appendPrefabInstance` 的实现约定，
- * `tools/audit-prefab-nesting.cjs` 按它校验）—— **实例不能当容器**。
- * 所以「网格实例里放格子实例」走不通：content 下的网格是普通节点，格子实例挂在它下面；
- * `MapTeleportGrid.prefab` 自己由 `addMapGrid()` 生成，与 dialog 里的网格节点同一份构造，
- * 它给运行时「数据里出现了 prefab 还没铺过的分组」兜底实例化用。
+ * - `addMapGroupTitle` / `addMapGrid` / `addCellParts` 造 **prefab 本体**
+ *   （`gen-map-teleport-prefabs.cjs` 用）；
+ * - `addMapGroupBlock` 造 **dialog 里的内容**：标题实例 + 网格实例 + 挂在网格实例上的
+ *   格子实例。三份 prefab 的路径 / 根节点名 / 根组件类型只登记在 `MAP_TELEPORT_PARTS`。
+ *
+ * ## 网格也是实例（#1793）
+ *
+ * 早先网格只能当普通节点，理由是「实例没有 `_children`，当不了格子的父容器」。这只对
+ * **序列化**成立：引擎的 `cc.PrefabInstance` 本来就带 `mountedChildren`，
+ * `applyMountedChildren()` 展开时会把它们 addChild 回实例根（`prefab/utils.ts`）。
+ * 所以网格照样是 `MapTeleportGrid.prefab` 的真实例，格子在编辑器里照样看得见 ——
+ * 而版式（朝向 / 行配置 / 间距 / 单元格）只有那一份定义：改一次三组同时变。
  *
  * ## 几何（`configs/layout/dialogs/world.ts` 的 mapTeleportDialogLayout）
  *
@@ -25,7 +32,7 @@
  * 改版式要同时改这里与 `configs/layout/dialogs/world.ts`，守点
  * `client/tools/test-shell-dialog-prefabs.cjs` 会核两边的数值。
  */
-const { TOKENS } = require("./prefab-builder.cjs");
+const { TOKENS, scriptType } = require("./prefab-builder.cjs");
 
 const T = TOKENS;
 
@@ -66,6 +73,33 @@ const MAP_TELEPORT_NODES = {
   buttonLocked: "map_button_locked",
   levelLocked: "map_level_locked",
 };
+
+/**
+ * 三份内容件：路径 / 根节点名 / 根组件（**唯一登记处**，生成器与守点都读这里）
+ *
+ * 根组件是「这枚 prefab 的行为」——`MapTeleportCell.setData()` / `MapTeleportGroupTitle.setTitle()`
+ * / `MapTeleportGrid.setCells()`。宿主只按名字拿到实例、把数据交给组件，不碰内部节点。
+ */
+const MAP_TELEPORT_PARTS = {
+  title: {
+    rel: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
+    root: "MapTeleportGroupTitle",
+    comp: "ui/components/dialogs/MapTeleportGroupTitle.ts",
+  },
+  grid: {
+    rel: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
+    root: "MapTeleportGrid",
+    comp: "ui/components/dialogs/MapTeleportGrid.ts",
+  },
+  cell: {
+    rel: "ui/prefabs/dialogs/MapTeleportCell.prefab",
+    root: "MapTeleportCell",
+    comp: "ui/components/dialogs/MapTeleportCell.ts",
+  },
+};
+
+/** 等级行文案（与服务端同口径：0 = 不限等级；模板见 world.ts 的 texts） */
+const levelTextOf = (level) => (level > 0 ? `Lv.${level}` : "不限");
 
 /** 分组标题里那行字（`MapTeleportGroupTitle.prefab` 的根下就只有它） */
 function addMapGroupTitleText(b, parentId, opt = {}) {
@@ -169,13 +203,72 @@ function addCellParts(b, cell, opt = {}) {
   return { button: button.node, level, buttonLocked: buttonLocked.node, levelLocked };
 }
 
+//#region 宿主里的实例（dialog 内容区 = 标题实例 + 网格实例 + 挂在网格上的格子实例）
+
+/** 标题实例：`_name` 与文案都走 override（文案见 `MapTeleportGroupTitle.title`） */
+function addMapGroupTitleInstance(b, parentId, group) {
+  const name = `${MAP_TELEPORT_NODES.groupTitle}_${group.type}`;
+  const part = MAP_TELEPORT_PARTS.title;
+  return b.instance(parentId, {
+    rel: part.rel,
+    name,
+    overrides: [
+      { node: part.root, path: ["_name"], value: name },
+      { comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["title"], value: group.label },
+    ],
+  });
+}
+
+/** 格子实例：`_name` + 两个文案 prop（两态/显隐归 `MapTeleportCell`，运行时切） */
+function addMapCellInstance(b, parentId, map) {
+  const name = `${MAP_TELEPORT_NODES.cell}_${map.id}`;
+  const part = MAP_TELEPORT_PARTS.cell;
+  return b.instance(parentId, {
+    rel: part.rel,
+    name,
+    overrides: [
+      { node: part.root, path: ["_name"], value: name },
+      { comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["mapName"], value: map.label },
+      { comp: `${part.root}|${scriptType(`${part.comp}.meta`)}`, path: ["levelText"], value: levelTextOf(map.level) },
+    ],
+  });
+}
+
+/**
+ * 一个分组在内容区的实物：标题实例 + 网格实例（格子挂在网格实例的 `mountedChildren` 上）
+ *
+ * 网格是**实例**，所以它的朝向 / 行配置 / 间距 / 单元格只有 `MapTeleportGrid.prefab` 一份；
+ * 内容仍然是真的（格子在编辑器里看得见），但容器不再是每个分组各写一遍的普通节点。
+ */
+function addMapGroupBlock(b, parentId, group) {
+  addMapGroupTitleInstance(b, parentId, group);
+  const name = `${MAP_TELEPORT_NODES.grid}_${group.type}`;
+  const part = MAP_TELEPORT_PARTS.grid;
+  const grid = b.instance(parentId, {
+    rel: part.rel,
+    name,
+    overrides: [{ node: part.root, path: ["_name"], value: name }],
+  });
+  b.mountChildren(grid, () => {
+    for (const map of group.maps) addMapCellInstance(b, grid, map);
+  });
+  return grid;
+}
+
+//#endregion
+
 module.exports = {
   MAP_TELEPORT,
   MAP_TELEPORT_NODES,
+  MAP_TELEPORT_PARTS,
   BUTTON_Y,
   LEVEL_Y,
+  levelTextOf,
   addMapGroupTitle,
   addMapGroupTitleText,
   addMapGrid,
   addCellParts,
+  addMapGroupTitleInstance,
+  addMapCellInstance,
+  addMapGroupBlock,
 };

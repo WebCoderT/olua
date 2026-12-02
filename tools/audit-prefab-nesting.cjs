@@ -17,10 +17,14 @@
  *
  * 三条判据：
  *   1. 根节点必须有 `_prefab`，且它指向的 PrefabInfo 的 `root` 要指回根节点；
- *   2. 根那份的 `nestedPrefabInstanceRoots` 必须**恰好**等于文件里全部占位节点（不多不少）；
+ *   2. 根那份的 `nestedPrefabInstanceRoots` 必须**恰好**等于文件里的**顶层**占位节点
+ *      （不多不少；挂在别人实例里的见第 5 条）；
  *   3. 其它 PrefabInfo 不许带非空 `nestedPrefabInstanceRoots`（那是子 prefab 自己的事）；
  *   4. 占位节点不许带 `_children` / `_components`（带了说明它已经被展开成复制节点，
- *      不再是引用 —— 编辑器里改子 prefab 也不会同步过来）。
+ *      不再是引用 —— 编辑器里改子 prefab 也不会同步过来）；
+ *   5. `mountedChildren` 里的节点（#1793：挂在实例里的子 prefab）**不进**根登记，但必须
+ *      ① 是嵌套实例的占位节点、② `_parent` 指向宿主实例、③ 宿主的 `targetInfo.localID`
+ *      只有一段（目标 prefab 根节点的 fileId，见 `applyMountedChildren` 的 `getTarget`）。
  */
 "use strict";
 
@@ -91,8 +95,49 @@ for (const file of walk(ASSETS)) {
   }
 
   const registered = (rootInfo.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__);
-  const missing = stubs.filter((id) => !registered.includes(id));
-  const extra = registered.filter((id) => !stubs.includes(id));
+
+  // #1793：挂在别人实例里的子节点（`cc.PrefabInstance.mountedChildren`）不登记在根上 ——
+  // 它们由宿主的展开带出来（`applyMountedChildren()` 里就调了 `expandPrefabInstanceNode()`），
+  // 登记到根反而会被当成「顶层实例」再展开一次。判据按「顶层 / 挂载」二分。
+  const mountedAt = new Map();
+  /** PrefabInstance 下标 → 它的占用节点（`prefabRootNode` 指向的是**本文件根**，不是实例自己） */
+  const ownerOf = new Map();
+  objs.forEach((o) => {
+    const id = o?._prefab?.__id__;
+    if (!o || o.__type__ !== "cc.Node" || id == null) return;
+    const inst = objs[id]?.instance?.__id__;
+    if (inst != null) ownerOf.set(inst, objs.indexOf(o));
+  });
+  objs.forEach((o, i) => {
+    if (!o || o.__type__ !== "cc.PrefabInstance") return;
+    const host = ownerOf.get(i);
+    for (const info of o.mountedChildren ?? []) {
+      const entry = objs[info?.__id__];
+      if (!entry) continue;
+      const target = objs[entry.targetInfo?.__id__];
+      if (!target || !Array.isArray(target.localID) || target.localID.length !== 1) {
+        errors.push(`${rel}: 实例 #${i} 的 mountedChildren 缺 targetInfo.localID（应当是目标 prefab 根节点的一个 fileId）`);
+      }
+      for (const ref of entry.nodes ?? []) {
+        const id = ref?.__id__;
+        if (!objs[id] || objs[id].__type__ !== "cc.Node") {
+          errors.push(`${rel}: 实例 #${i} 的 mountedChildren 里 #${id} 不是 cc.Node`);
+          continue;
+        }
+        mountedAt.set(id, host);
+        if (!stubs.includes(id)) {
+          errors.push(`${rel}: 挂载节点 #${id}(${objs[id]._name}) 不是嵌套实例 —— mountedChildren 只登记子 prefab 的占位节点`);
+        }
+        if (objs[id]._parent?.__id__ !== host) {
+          errors.push(`${rel}: 挂载节点 #${id}(${objs[id]._name}) 的 _parent 不是宿主实例 #${host} —— 展开时会被挂到别处`);
+        }
+      }
+    }
+  });
+
+  const topLevel = stubs.filter((id) => !mountedAt.has(id));
+  const missing = topLevel.filter((id) => !registered.includes(id));
+  const extra = registered.filter((id) => !topLevel.includes(id));
   if (missing.length) {
     errors.push(
       `${rel}: 根 PrefabInfo 少登记了 ${missing.length} 枚占位节点（#${missing.join(", #")}）—— ` +
@@ -100,7 +145,7 @@ for (const file of walk(ASSETS)) {
     );
   }
   if (extra.length) {
-    errors.push(`${rel}: 根 PrefabInfo 多登记了 #${extra.join(", #")}（不是本文件里的占位节点）`);
+    errors.push(`${rel}: 根 PrefabInfo 多登记了 #${extra.join(", #")}（不是本文件里的顶层占位节点）`);
   }
 
   objs.forEach((o, i) => {
