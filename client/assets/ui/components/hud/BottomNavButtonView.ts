@@ -18,9 +18,13 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("BottomNavButtonView")
 @executeInEditMode
 export default class BottomNavButtonView extends Component {
-  /** 底板（发丝边玻璃块） */
-  @property(GlassPanel)
-  public plate: GlassPanel | null = null;
+  /** 底板节点（#1795：GlassPanel 实例，组件从节点上取） */
+  @property({ type: Node })
+  public plateNode: Node | null = null;
+  /** 底板 GlassPanel 组件（发丝边玻璃块） */
+  public get plate(): GlassPanel | null {
+    return this.plateNode?.getComponent(GlassPanel) ?? null;
+  }
   /** 图标槽（矢量图标现画在这里） */
   @property(Node)
   public icon: Node | null = null;

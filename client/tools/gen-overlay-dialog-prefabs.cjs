@@ -18,7 +18,7 @@
  * 用法：node client/tools/gen-overlay-dialog-prefabs.cjs
  */
 const { PrefabBuilder, color, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
-const { addScrim, addPanel, addDivider } = require("./lib/lib-parts.cjs");
+const { addScrim, addPanel, addDivider, addRoundPlate } = require("./lib/lib-parts.cjs");
 
 // ── 配色快照：直接取公共令牌镜像（T = configs/layout/tokens.ts），本脚本不再各抄一遍 ──
 const SURFACE_0 = TOKENS.surface[0];
@@ -134,9 +134,9 @@ function buildDeath() {
   const bandH = panelH * 0.5; // panel.fillTopRatio
   const panel = b.group("death_panel", root, { w: panelW, h: panelH });
   // 三层与旧工厂同序：深底 → 上半暗朱亮带 → 2px 描边（描边最后画，压在亮带上）
-  b.roundRect("death_panel_base", panel, { w: panelW, h: panelH, fill: SURFACE_0, radius, lineWidth: 0 });
-  b.roundRect("death_panel_band", panel, { y: panelH / 2 - bandH / 2, w: panelW, h: bandH, fill: EMBER_1, radius, lineWidth: 0 });
-  b.roundRect("death_panel_border", panel, { w: panelW, h: panelH, fill: TRANSPARENT, stroke: LINE_2, lineWidth: 2, radius });
+  addRoundPlate(b, panel, { name: "death_panel_base", w: panelW, h: panelH, fill: SURFACE_0, radius, lineWidth: 0 });
+  addRoundPlate(b, panel, { name: "death_panel_band", y: panelH / 2 - bandH / 2, w: panelW, h: bandH, fill: EMBER_1, radius, lineWidth: 0 });
+  addRoundPlate(b, panel, { name: "death_panel_border", w: panelW, h: panelH, fill: TRANSPARENT, stroke: LINE_2, lineWidth: 2, radius });
   const eyebrow = b.text("death_eyebrow", panel, {
     ...eyebrowAt(panelW, panelH),
     w: EYEBROW.width,
@@ -179,8 +179,14 @@ function buildNotice() {
   const { root, mask } = screenRoot(b, "AnnouncementNoticeDialog", "announcement_notice_mask");
   const panelW = 640;
   const panelH = 460;
-  const panel = b.vectorPlate("announcement_notice_panel", root, { w: panelW, h: panelH });
-  const eyebrow = b.text("announcement_notice_eyebrow", panel, {
+  const panel = addPanel(b, root, { name: "announcement_notice_panel", w: panelW, h: panelH });
+  let eyebrow;
+  let title;
+  let list;
+  let item;
+  let confirm;
+  b.mountChildren(panel, () => {
+  eyebrow = b.text("announcement_notice_eyebrow", panel, {
     ...eyebrowAt(panelW, panelH),
     w: EYEBROW.width,
     h: EYEBROW.height,
@@ -189,16 +195,20 @@ function buildNotice() {
     color: GOLD_2,
     hAlign: 0,
   });
-  const title = b.text("announcement_notice_title", panel, { x: 0, y: 200, w: 560, h: 26, text: "公告", fontSize: 16, color: EMBER_4 });
+  title = b.text("announcement_notice_title", panel, { x: 0, y: 200, w: 560, h: 26, text: "公告", fontSize: 16, color: EMBER_4 });
   // 列表槽位：运行时把滚动区（Mask + ScrollView + 内容容器）挂进来，摆位与尺寸归这里
-  const list = b.group("announcement_notice_list", panel, { x: 0, y: 20, w: 576, h: 350 });
+  b.objs[panel]._children = [];
+  list = b.group("announcement_notice_list", panel, { x: 0, y: 20, w: 576, h: 350 });
+  delete b.objs[panel]._children;
   // 条目模板（inactive）：三段文案 + 纵向 Layout，按内容撑高（口径 = UiHelper.createFlexCol）
-  const item = b.group("announcement_notice_item", panel, { x: 0, y: 195, w: 568, h: 0, anchor: [0.5, 1], active: false });
+  b.objs[panel]._children = [];
+  item = b.group("announcement_notice_item", panel, { x: 0, y: 195, w: 568, h: 0, anchor: [0.5, 1], active: false });
+  delete b.objs[panel]._children;
   b.layout(item, { type: "vertical", resizeMode: 1, spacingY: 6 });
   b.text("item_title", item, { w: 568, h: 21, text: "", fontSize: 14, lineHeight: 21, color: GOLD_4, vAlign: 0, overflow: 3, wrap: true });
   b.text("item_meta", item, { w: 568, h: 16, text: "", fontSize: 11, lineHeight: 16, color: TEXT_4, vAlign: 0, overflow: 3, wrap: true });
   b.text("item_body", item, { w: 568, h: 20, text: "", fontSize: 13, lineHeight: 20, color: TEXT_1, vAlign: 0, overflow: 3, wrap: true });
-  const confirm = b.toneButton("announcement_notice_confirm_button", panel, {
+  confirm = b.toneButton("announcement_notice_confirm_button", panel, {
     x: 0,
     y: -200,
     w: 123,
@@ -206,6 +216,7 @@ function buildNotice() {
     text: "我知道了",
     fontSize: 14,
     tone: "normal",
+  });
   });
 
   b.custom(bodyOf.notice, root, {

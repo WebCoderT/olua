@@ -23,6 +23,8 @@ const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-she
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { CONTENT_SAMPLES, contentSampleErrors } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
+/** #1795：可见件全是 lib 实例，断言按「是哪枚库件 + override」读 */
+const { isInstanceOf, geometry } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -374,15 +376,17 @@ try {
     boardPrefab.byName(boardContract.nodes.bodyScroll)?._lpos.x === BOARD_SCROLL.x && boardPrefab.byName(boardContract.nodes.bodyScroll)?._lpos.y === BOARD_SCROLL.y,
   );
 
-  // 右栏外框（GlassPanel）+ 标题 / 元信息 / 分隔线
+  // 右栏外框（lib/GlassPanel 实例）+ 标题 / 元信息 / 分隔线（lib/Divider 实例）
   const frame = boardPrefab.byName("announcement_detail_frame");
-  check("右栏外框挂 GlassPanel（fill + border + 圆角）", !!boardPrefab.compOf(frame, TYPES.glassPanel));
+  check("右栏外框是 lib/GlassPanel.prefab 实例", isInstanceOf(boardPrefab.objs, frame, "GlassPanel"));
+  const frameGeo = geometry(boardPrefab.objs, frame);
   check(
-    "右栏外框几何 = layout.detail.frame",
-    boardPrefab.sizeOf(frame)?.width === BOARD_FRAME.width &&
-      boardPrefab.sizeOf(frame)?.height === BOARD_FRAME.height &&
-      frame?._lpos.x === BOARD_FRAME.x &&
-      frame?._lpos.y === BOARD_FRAME.y,
+    "右栏外框几何 override = layout.detail.frame",
+    frameGeo.width === BOARD_FRAME.width &&
+      frameGeo.height === BOARD_FRAME.height &&
+      frameGeo.x === BOARD_FRAME.x &&
+      frameGeo.y === BOARD_FRAME.y,
+    `(${frameGeo.x},${frameGeo.y}) ${frameGeo.width}×${frameGeo.height}`,
   );
   for (const [nodeName, expect] of [
     [boardContract.nodes.detailTitle, BOARD_TITLE],
@@ -393,9 +397,10 @@ try {
     check(`${nodeName} 位置 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
   }
   const divider = boardPrefab.byName("announcement_detail_title_divider");
-  check("标题下分隔线是 FillRect（1px 描边实机不渲染）", !!boardPrefab.compOf(divider, TYPES.fillRect));
-  check(`分隔线 y = layout.detail.divider.y（${BOARD_DIVIDER.y}）`, divider?._lpos.y === BOARD_DIVIDER.y, `${divider?._lpos.y}`);
-  check(`分隔线宽 = 外框宽 - 2×padDialog（${BOARD_DIVIDER.width}）`, boardPrefab.sizeOf(divider)?.width === BOARD_DIVIDER.width, `${boardPrefab.sizeOf(divider)?.width}`);
+  check("标题下分隔线是 lib/Divider.prefab 实例", isInstanceOf(boardPrefab.objs, divider, "Divider"));
+  const dividerGeo = geometry(boardPrefab.objs, divider);
+  check(`分隔线 y override = layout.detail.divider.y（${BOARD_DIVIDER.y}）`, dividerGeo.y === BOARD_DIVIDER.y, `${dividerGeo.y}`);
+  check(`分隔线宽 override = 外框宽 - 2×padDialog（${BOARD_DIVIDER.width}）`, dividerGeo.width === BOARD_DIVIDER.width, `${dividerGeo.width}`);
 
   checkBody(boardPrefab, JSON.parse(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts.meta")).uuid, {
     label: "AnnouncementBoardBody",

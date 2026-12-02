@@ -9,10 +9,12 @@
  *
  * 几何与配色的唯一来源是 `configs/hudLayout`（bottomBarLayout.autoFight / tipsLayout）与
  * `configs/layout/tokens`；这里只是把它们抄进 prefab（编辑器里的初值），组件运行时按需覆盖。
+ * 底板 / 外圈 / 光晕 / 状态点都是 `lib/` 基础件的嵌套实例（#1795），差异走 override。
  *
  * 用法：node client/tools/gen-hud-auto-battle-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { addGlassPanel, addCircle } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 挂机开关的几何（`bottomBarLayout.autoFight`） */
@@ -45,7 +47,8 @@ function buildAutoFightButton() {
   b.ui(root, AUTO.width, AUTO.height);
 
   // 外圈：比底板四周各大 1px，常态隐藏（开启时由组件亮出）
-  const ring = b.glassPanel("AutoFightRing", root, {
+  const ring = addGlassPanel(b, root, {
+    name: "AutoFightRing",
     w: AUTO.width + 2,
     h: AUTO.height + 2,
     radius: AUTO.radius,
@@ -54,7 +57,8 @@ function buildAutoFightButton() {
     active: false,
   });
   // 底板：深玻璃底 + 发丝边（关闭态）；开启态边框由组件改成金
-  const plate = b.glassPanel("AutoFightPlate", root, {
+  const plate = addGlassPanel(b, root, {
+    name: "AutoFightPlate",
     w: AUTO.width,
     h: AUTO.height,
     radius: AUTO.radius,
@@ -79,7 +83,7 @@ function buildAutoFightButton() {
   });
 
   b.custom(scriptType("ui/components/hud/AutoFightButtonView.ts.meta"), root, {
-    plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
+    plateNode: { __id__: plate },
     ring: { __id__: ring },
     labelNode: { __id__: label },
     icon: { __id__: icon },
@@ -99,7 +103,8 @@ function buildAutoBattleTip() {
   b.ui(root, TIP.width, TIP.height);
 
   // 底板（描边 = 强调色，运行时按战斗 / 寻路改色）
-  const plate = b.glassPanel("TipPlate", root, {
+  const plate = addGlassPanel(b, root, {
+    name: "TipPlate",
     w: TIP.width,
     h: TIP.height,
     radius: TIP.radius,
@@ -107,7 +112,8 @@ function buildAutoBattleTip() {
     border: T.gold[3],
   });
   // 光晕（Graphics 无模糊：大圆低透明近似 box-shadow）
-  const glow = b.fillCircle("TipDotGlow", root, {
+  const glow = addCircle(b, root, {
+    name: "TipDotGlow",
     x: TIP.glow.x,
     y: TIP.glow.y,
     w: TIP.glow.size,
@@ -115,7 +121,8 @@ function buildAutoBattleTip() {
     fill: color(217, 162, 39, TIP.glow.alpha),
   });
   // 状态点
-  const dot = b.fillCircle("TipDot", root, {
+  const dot = addCircle(b, root, {
+    name: "TipDot",
     x: TIP.dot.x,
     y: TIP.dot.y,
     w: TIP.dot.size,
@@ -135,9 +142,9 @@ function buildAutoBattleTip() {
   });
 
   b.custom(scriptType("ui/components/hud/AutoBattleTipView.ts.meta"), root, {
-    plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
-    dotGlow: { __id__: b.compIdOf(glow, scriptType("ui/components/common/FillCircle.ts.meta")) },
-    dot: { __id__: b.compIdOf(dot, scriptType("ui/components/common/FillCircle.ts.meta")) },
+    plateNode: { __id__: plate },
+    dotGlowNode: { __id__: glow },
+    dotNode: { __id__: dot },
     labelNode: { __id__: label },
   });
 

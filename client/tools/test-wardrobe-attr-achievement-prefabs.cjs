@@ -23,6 +23,8 @@ const path = require("path");
 const { previewRemnantErrors, instanceOverride , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 const { instanceInfoOf, buttonPropsOf } = require("./lib/prefab-content.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
+/** #1795：可见件全是 lib 实例，断言按「是哪枚库件 + override」读 */
+const { isInstanceOf, geometry } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -371,13 +373,14 @@ try {
     });
     check("页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", wardrobeTabsResult.ok, wardrobeTabsResult.errors.join("；"));
 
-    // ② 中栏容器 = growthCenter
+    // ② 中栏容器 = growthCenter（lib/GlassPanel.prefab 实例，几何与配色走 override）
     const center = byName(g.center);
-    check("中栏容器是 GlassPanel（深底 + 1px 内缩边）", !!compOf(center, TYPES.glassPanel));
+    check("中栏容器是 lib/GlassPanel.prefab 实例", isInstanceOf(objs, center, "GlassPanel"));
+    const centerGeo = geometry(objs, center);
     check(
-      "中栏容器几何 = growthCenter",
-      center?._lpos.x === centerX && center?._lpos.y === centerY && sizeOf(center)?.width === centerWidth && sizeOf(center)?.height === centerHeight,
-      `(${center?._lpos.x},${center?._lpos.y}) ${sizeOf(center)?.width}×${sizeOf(center)?.height}`,
+      "中栏容器几何 override = growthCenter",
+      centerGeo.x === centerX && centerGeo.y === centerY && centerGeo.width === centerWidth && centerGeo.height === centerHeight,
+      `(${centerGeo.x},${centerGeo.y}) ${centerGeo.width}×${centerGeo.height}`,
     );
 
     // ③ 滚动区三件套
@@ -397,13 +400,14 @@ try {
     const attrSlot = byName(g.attributeSlot);
     check("属性槽位 = growthAttribute.position（310,213）", attrSlot?._lpos.x === 310 && attrSlot?._lpos.y === 213, `(${attrSlot?._lpos.x},${attrSlot?._lpos.y})`);
 
-    // ⑤ 动作分隔线与双按钮 = wardrobeActions
+    // ⑤ 动作分隔线（lib/Divider.prefab 实例）与双按钮 = wardrobeActions
     const divider = byName(g.actionDivider);
-    check("动作分隔线是 FillRect（1px 描边实机不渲染）", !!compOf(divider, TYPES.fillRect));
+    check("动作分隔线是 lib/Divider.prefab 实例", isInstanceOf(objs, divider, "Divider"));
+    const dividerGeo = geometry(objs, divider);
     check(
-      "动作分隔线几何 = wardrobeActions.divider",
-      divider?._lpos.y === actionDividerY && sizeOf(divider)?.width === actionDividerWidth,
-      `${divider?._lpos.y} / 宽 ${sizeOf(divider)?.width}`,
+      "动作分隔线几何 override = wardrobeActions.divider",
+      dividerGeo.y === actionDividerY && dividerGeo.width === actionDividerWidth,
+      `${dividerGeo.y} / 宽 ${dividerGeo.width}`,
     );
     for (const [field, x, y, w, h] of [
       ["wearButton", wearX, wearY, wearWidth, wearHeight],
@@ -507,9 +511,10 @@ try {
         ["allocRule", ATTR.allocDividerY, "list.dividerY"],
       ]) {
         const rule = byName(g[field]);
-        check(`${field} 是 FillRect`, !!compOf(rule, TYPES.fillRect));
-        check(`${field} 的 y = layout.${label}`, rule?._lpos.y === y, `${rule?._lpos.y}`);
-        check(`${field} 宽 = contentWidth`, sizeOf(rule)?.width === ATTR.pointsWidth, `${sizeOf(rule)?.width}`);
+        check(`${field} 是 lib/Divider.prefab 实例`, isInstanceOf(objs, rule, "Divider"));
+        const ruleGeo = geometry(objs, rule);
+        check(`${field} 的 y override = layout.${label}`, ruleGeo.y === y, `${ruleGeo.y}`);
+        check(`${field} 宽 override = contentWidth`, ruleGeo.width === ATTR.pointsWidth, `${ruleGeo.width}`);
       }
       check("两个段标题贴内容左缘（sectionTitle.x）", byName(g.overviewTitle)?._lpos.x === ATTR.sectionX && byName(g.allocTitle)?._lpos.x === ATTR.sectionX, `${byName(g.overviewTitle)?._lpos.x} / ${byName(g.allocTitle)?._lpos.x}`);
       check("两个段标题 y = layout", byName(g.overviewTitle)?._lpos.y === ATTR.overviewTitleY && byName(g.allocTitle)?._lpos.y === ATTR.allocTitleY, `${byName(g.overviewTitle)?._lpos.y} / ${byName(g.allocTitle)?._lpos.y}`);

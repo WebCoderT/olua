@@ -93,9 +93,13 @@ export default class HoverTipBody extends Component {
   /** 标题行容器（可选图标 + 标题） */
   @property({ type: Node })
   public header: Node | null = null;
-  /** 标题旁图标（数据没给图标时整块隐藏） */
-  @property({ type: Sprite })
-  public icon: Sprite | null = null;
+  /** 标题旁图标节点（数据没给图标时整块隐藏） */
+  @property({ type: Node })
+  public iconNode: Node | null = null;
+  /** 图标槽的 Sprite（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get icon(): Sprite | null {
+    return this.iconNode?.getComponent(Sprite) ?? null;
+  }
   /** 标题（加粗） */
   @property({ type: Node })
   public titleNode: Node | null = null;

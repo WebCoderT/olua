@@ -12,27 +12,10 @@
  *
  * 用法：node client/tools/gen-skill-detail-dialog-prefab.cjs
  */
-const { PrefabBuilder, scriptType, color, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
+const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-
-/** 空 Sprite 槽（口径同 UiHelper.createSprite：CUSTOM + trim=false，帧运行时填） */
-function emptySprite(b, nodeId) {
-  b.component("cc.Sprite", nodeId, {
-    _customMaterial: null,
-    _srcBlendFactor: 2,
-    _dstBlendFactor: 4,
-    _color: color(255, 255, 255),
-    _spriteFrame: null,
-    _type: 0,
-    _fillType: 0,
-    _sizeMode: 0,
-    _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 },
-    _fillStart: 0,
-    _fillRange: 0,
-    _isTrimmedMode: false,
-  });
-}
 
 function buildSkillDetail() {
   const b = new PrefabBuilder("SkillDetailDialog");
@@ -51,9 +34,10 @@ function buildSkillDetail() {
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: "技能详情", eyebrow: "DETAIL · I" });
 
-  // ① 头部：图标槽 + 技能名 + 熟练等级
-  const icon = b.group("skill_detail_icon", root, { x: ICON.x, y: ICON.y, w: ICON.w, h: ICON.h });
-  emptySprite(b, icon);
+  // ① 头部：图标槽（lib/SpriteSlot.prefab 实例，帧运行时填）+ 技能名 + 熟练等级
+  const icon = addSpriteSlot(b, root, {
+    name: "skill_detail_icon", x: ICON.x, y: ICON.y, w: ICON.w, h: ICON.h,
+  });
   const title = b.text("skill_detail_title", root, {
     x: TITLE.x, y: TITLE.y, w: TITLE.w, h: TITLE.h,
     text: "", fontSize: TITLE.fontSize, color: T.text[1], hAlign: 0,

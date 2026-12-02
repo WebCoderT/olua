@@ -19,9 +19,13 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("MonsterInfoPanelView")
 @executeInEditMode
 export default class MonsterInfoPanelView extends Component {
-  /** 面板底板（暗底 + 朱红描边） */
-  @property(GlassPanel)
-  public plate: GlassPanel | null = null;
+  /** 面板底板节点（#1795：GlassPanel 实例，组件从节点上取） */
+  @property({ type: Node })
+  public plateNode: Node | null = null;
+  /** 底板 GlassPanel 组件（暗底 + 朱红描边） */
+  public get plate(): GlassPanel | null {
+    return this.plateNode?.getComponent(GlassPanel) ?? null;
+  }
   /** 怪物名称（左对齐） */
   @property({ type: Node })
   public nameLabelNode: Node | null = null;

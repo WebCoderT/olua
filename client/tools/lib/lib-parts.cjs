@@ -33,7 +33,26 @@ const LIB_PARTS = {
   divider: { rel: "ui/prefabs/lib/Divider.prefab", root: "Divider" },
   scrollArea: { rel: "ui/prefabs/lib/ScrollArea.prefab", root: "ScrollArea", content: "ScrollAreaContent" },
   glassPanel: { rel: "ui/prefabs/lib/GlassPanel.prefab", root: "GlassPanel" },
+  /** 第二批（#1795 收尾）：Graphics / Sprite 三种载体 */
+  roundPlate: { rel: "ui/prefabs/lib/RoundPlate.prefab", root: "RoundPlate" },
+  circle: { rel: "ui/prefabs/lib/Circle.prefab", root: "Circle" },
+  spriteSlot: { rel: "ui/prefabs/lib/SpriteSlot.prefab", root: "SpriteSlot" },
+  spriteButton: { rel: "ui/prefabs/lib/SpriteButton.prefab", root: "SpriteButton" },
 };
+
+/** 给实例打「几何 + 组件字段」override 的公共尾巴（第二批三种件共用） */
+function geometryOverrides(root, opt) {
+  const overrides = [
+    { comp: `${root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? 0, opt.h ?? 0) },
+  ];
+  if (typeof opt.x === "number" || typeof opt.y === "number") {
+    overrides.push({ node: root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
+  }
+  if (typeof opt.active === "boolean") {
+    overrides.push({ node: root, path: ["_active"], value: opt.active });
+  }
+  return overrides;
+}
 
 /** 默认屏幕尺寸（`configs/utils/layout/ScreenLayout.designResolution`） */
 const SCREEN = { width: 1920, height: 1080 };
@@ -59,22 +78,26 @@ function addPanel(b, parentId, opt = {}) {
   if (typeof opt.x === "number" || typeof opt.y === "number") {
     overrides.push({ node: part.root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
   }
+  // 小地图那块底板带整套渐变 / 铆钉参数（与通用弹窗底板不同）：逐字段打 override，
+  // 而不是在宿主里再画一份 VectorPlate。键名就是组件字段名，值原样传。
+  if (opt.plate) {
+    const comp = `${part.root}|${scriptType("ui/components/common/VectorPlate.ts.meta")}`;
+    for (const [key, value] of Object.entries(opt.plate)) {
+      overrides.push({ comp, path: [key], value });
+    }
+  }
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
 }
 
 /** 分隔线实例（缺省 44×1 金色短线；给 w / h / color 覆盖） */
 function addDivider(b, parentId, opt = {}) {
   const part = LIB_PARTS.divider;
-  const overrides = [
-    { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? 44, opt.h ?? 1) },
-  ];
-  if (typeof opt.x === "number" || typeof opt.y === "number") {
-    overrides.push({ node: part.root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
-  }
+  // 缺省 44×1 金线：geometryOverrides 缺省是 0×0，这里补上缺省尺寸
+  const overrides = geometryOverrides(part.root, { w: 44, h: 1, ...opt });
   if (opt.color) {
     overrides.push({ comp: `${part.root}|${scriptType("ui/components/common/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
   }
-  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
 /**
@@ -85,17 +108,14 @@ function addDivider(b, parentId, opt = {}) {
  */
 function addGlassPanel(b, parentId, opt = {}) {
   const part = LIB_PARTS.glassPanel;
-  const overrides = [
-    { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? 0, opt.h ?? 0) },
-  ];
-  if (typeof opt.x === "number" || typeof opt.y === "number") {
-    overrides.push({ node: part.root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
-  }
+  // 与 addRoundPlate / addCircle / addSpriteSlot 同口径：几何 + active 走公共尾巴，
+  // `index` 交给 b.instance（模板行 / 角标的 inactive 态与渲染顺序都要能表达）。
+  const overrides = geometryOverrides(part.root, opt);
   const comp = `${part.root}|${scriptType("ui/components/common/GlassPanel.ts.meta")}`;
   if (opt.fill) overrides.push({ comp, path: ["fill"], value: opt.fill });
   if (opt.border) overrides.push({ comp, path: ["border"], value: opt.border });
   if (typeof opt.radius === "number") overrides.push({ comp, path: ["radius"], value: opt.radius });
-  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
 /**
@@ -129,6 +149,74 @@ function mountInScrollArea(b, scrollId, build) {
   return b.mountChildren(scrollId, build, { rel: part.rel, into: part.content });
 }
 
+/**
+ * 圆角板实例（`lib/RoundPlate.prefab`）：`RoundRect` 组件载体
+ *
+ * 替代 `b.roundRect(name, parent, {fill, stroke, lineWidth, radius})` —— 外观只在那一份
+ * prefab 里定义，这里只把差异打成 override。`lineWidth: 0` 只填充、透明 fill + 正数
+ * lineWidth 只描边，语义与组件一致。
+ */
+function addRoundPlate(b, parentId, opt = {}) {
+  const part = LIB_PARTS.roundPlate;
+  const overrides = geometryOverrides(part.root, opt);
+  const comp = `${part.root}|${scriptType("ui/components/common/RoundRect.ts.meta")}`;
+  if (opt.fill) overrides.push({ comp, path: ["fillColor"], value: opt.fill });
+  if (opt.stroke) overrides.push({ comp, path: ["strokeColor"], value: opt.stroke });
+  if (typeof opt.lineWidth === "number") overrides.push({ comp, path: ["lineWidth"], value: opt.lineWidth });
+  if (typeof opt.radius === "number") overrides.push({ comp, path: ["radius"], value: opt.radius });
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
+}
+
+/**
+ * 实心圆实例（`lib/Circle.prefab`）：`FillCircle` 组件载体
+ *
+ * 替代 `b.fillCircle()`；直径取 `min(width,height)`，所以 `w/h` 一起给。
+ */
+function addCircle(b, parentId, opt = {}) {
+  const part = LIB_PARTS.circle;
+  const overrides = geometryOverrides(part.root, opt);
+  const comp = `${part.root}|${scriptType("ui/components/common/FillCircle.ts.meta")}`;
+  if (opt.fill) overrides.push({ comp, path: ["fillColor"], value: opt.fill });
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
+}
+
+/**
+ * 贴图槽实例（`lib/SpriteSlot.prefab`）：空 `cc.Sprite`
+ *
+ * 替代「裸 `cc.Sprite` 节点」：运行时填帧的地方直接挂一枚实例（槽位就是那枚实例）；
+ * 有静态图的地方把 `frame` 传进来（prefab 里 `_spriteFrame` 的原值，含 `__uuid__` +
+ * `__expectedType__`），编辑器打开就能看到那张图。`color` 是可选的 `cc.Color` 覆盖。
+ */
+function addSpriteSlot(b, parentId, opt = {}) {
+  const part = LIB_PARTS.spriteSlot;
+  const overrides = geometryOverrides(part.root, opt);
+  const comp = `${part.root}|cc.Sprite`;
+  if (opt.frame) overrides.push({ comp, path: ["_spriteFrame"], value: opt.frame });
+  if (opt.color) overrides.push({ comp, path: ["_color"], value: opt.color });
+  if (typeof opt.opacity === "number") {
+    overrides.push({ comp: `${part.root}|cc.UIOpacity`, path: ["_opacity"], value: opt.opacity });
+  }
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
+}
+
+/**
+ * 贴图按钮实例（`lib/SpriteButton.prefab`）：`cc.Sprite` + `cc.Button`
+ *
+ * 老弹窗的「贴图 + 按钮」键（NpcDialog 翻页 / 提交 / 接取、外壳关闭键）用它；
+ * `Button` 在本体里，运行时按名 `getComponent(Button)` 仍拿得到。
+ */
+function addSpriteButton(b, parentId, opt = {}) {
+  const part = LIB_PARTS.spriteButton;
+  const overrides = geometryOverrides(part.root, opt);
+  const comp = `${part.root}|cc.Sprite`;
+  if (opt.frame) overrides.push({ comp, path: ["_spriteFrame"], value: opt.frame });
+  if (opt.color) overrides.push({ comp, path: ["_color"], value: opt.color });
+  if (typeof opt.opacity === "number") {
+    overrides.push({ comp: `${part.root}|cc.UIOpacity`, path: ["_opacity"], value: opt.opacity });
+  }
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
+}
+
 module.exports = {
   LIB_PARTS,
   SCREEN,
@@ -138,6 +226,10 @@ module.exports = {
   addGlassPanel,
   addScrollArea,
   mountInScrollArea,
+  addRoundPlate,
+  addCircle,
+  addSpriteSlot,
+  addSpriteButton,
   /** `FillRect` 的缺省金色，供调用方比较「是否等于 prefab 缺省」 */
   DIVIDER_DEFAULT_COLOR: TOKENS.gold[3],
 };

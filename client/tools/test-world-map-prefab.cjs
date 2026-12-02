@@ -18,6 +18,7 @@ const fs = require("fs");
 const path = require("path");
 const { isTextNode } = require("./lib/prefab-text-assert.cjs");
 const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
+const { isInstanceOf, geometry } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -166,7 +167,10 @@ try {
     check(`${contract[key]} 挂在右栏下`, tpl?._parent?.__id__ === objs.indexOf(sideNode));
     const names = childrenOf(tpl).map((n) => n._name);
     check(`${contract[key]} 三段文案齐全`, [contract.cardTitle, contract.cardDesc, contract.cardCount].every((n) => names.includes(n)));
-    check(`${contract[key]} 底板 = RoundRect`, (tpl?._components ?? []).some((r) => objs[r.__id__].__type__ === TYPES.roundRect));
+    const plate = childrenOf(tpl).find((n) => n._name === `${contract[key]}_plate`);
+    check(`${contract[key]} 底板 = lib/RoundPlate.prefab 实例`, isInstanceOf(objs, plate, "RoundPlate"));
+    const plateGeo = geometry(objs, plate);
+    check(`${contract[key]} 底板尺寸 = 卡片尺寸`, plateGeo.width === 192 && plateGeo.height === 66, `${plateGeo.width}×${plateGeo.height}`);
     // #1676：三段文案都是 TextLabel 实例（Label 在目标 prefab 里，宿主只有占位节点）
     check(`${contract[key]} 三段文案都是 TextLabel 实例`, childrenOf(tpl).filter((n) => [contract.cardTitle, contract.cardDesc, contract.cardCount].includes(n._name)).every((n) => isTextNode(objs, n)));
   }

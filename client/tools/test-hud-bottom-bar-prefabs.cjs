@@ -13,6 +13,7 @@
  * 用法：node client/tools/test-hud-bottom-bar-prefabs.cjs
  */
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -39,7 +40,8 @@ const compressUuid = (uuid) => {
 const metaUuid = (rel) => JSON.parse(read(rel)).uuid;
 
 const loadPrefab = (file) => {
-  const objs = flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`));
+  // #1795：底板/图标改成 lib 实例，展开成运行时视图后按名读组件/尺寸
+  const objs = expandInstances(flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`)));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
@@ -60,7 +62,8 @@ const checkStructure = (name, file) => {
   const infos = p.objs.filter((o) => o.__type__ === "cc.PrefabInfo");
   check(`${name}：每条 PrefabInfo.root 都指向根`, infos.filter((info) => !info.instance).every((info) => info.root.__id__ === rootIdx));
   check(`${name}：PrefabInfo 数 == 节点数`, infos.length === p.nodes.length);
-  const comps = p.objs.filter((o) => o && !o.__textInstanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
+  // 展开出来的运行时组件（带 __instanceOf）不是盘上真实组件，不参与 CompPrefabInfo 配对
+  const comps = p.objs.filter((o) => o && !o.__textInstanceOf && !o.__instanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
   check(`${name}：CompPrefabInfo 数 == 组件数`, p.objs.filter((o) => o.__type__ === "cc.CompPrefabInfo").length === comps.length);
   const indegree = new Map();
   for (const o of p.objs) {
@@ -105,7 +108,7 @@ try {
 
   const navView = nav.compOf(nav.root, compressUuid(metaUuid("assets/ui/components/hud/BottomNavButtonView.ts.meta")));
   check("BottomNavButton：视图组件在根上", Boolean(navView));
-  for (const [key, type] of [["plate", glassType], ["icon", "cc.Node"], ["labelNode", "cc.Node"], ["keyLabelNode", "cc.Node"]]) {
+  for (const [key, type] of [["plateNode", "cc.Node"], ["icon", "cc.Node"], ["labelNode", "cc.Node"], ["keyLabelNode", "cc.Node"]]) {
     const target = nav.objs[navView?.[key]?.__id__];
     check(`BottomNavButton：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === type, key);
   }
@@ -128,7 +131,7 @@ try {
 
   const slotView = slot.compOf(slot.root, compressUuid(metaUuid("assets/ui/components/hud/ShortcutKeySlotView.ts.meta")));
   check("ShortcutKeySlot：视图组件在根上", Boolean(slotView));
-  for (const [key, type] of [["icon", "cc.Sprite"], ["emptyLabelNode", "cc.Node"], ["keyLabelNode", "cc.Node"], ["cooldownLabelNode", "cc.Node"]]) {
+  for (const [key, type] of [["iconNode", "cc.Node"], ["emptyLabelNode", "cc.Node"], ["keyLabelNode", "cc.Node"], ["cooldownLabelNode", "cc.Node"]]) {
     const target = slot.objs[slotView?.[key]?.__id__];
     check(`ShortcutKeySlot：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === type, key);
   }

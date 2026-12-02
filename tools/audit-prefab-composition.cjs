@@ -8,9 +8,23 @@
  *
  * 1. 嵌套实例的占位节点（`_prefab.instance` 存在）—— 引用别的 prefab；
  * 2. 挂在实例里的子节点（`cc.PrefabInstance.mountedChildren[].nodes`）—— 也是引用；
- * 3. **纯布局容器**：只挂 `cc.UITransform` / `cc.Layout`，没有任何渲染或交互组件
- *    （`Sprite` / `Label` / `Graphics` / `Button` / `Mask` / `ScrollView` / `RichText`）。
- *    容器是「积木之间的缝」，不是积木本身；
+ * 3. **纯布局容器**：只挂 `cc.UITransform` / `cc.Layout` / `cc.Mask` / `cc.ScrollView`，
+ *    没有任何**会产生像素**的渲染组件（`Sprite` / `Label` / `Graphics` / `Button` /
+ *    `RichText`）。容器是「积木之间的缝」，不是积木本身；
+ *
+ *    ## 滚动视口为什么算容器（#1795 收尾）
+ *
+ *    `Mask` 只裁剪、`ScrollView` 只搬动 `_content`，两者都不画一个像素；真正可见的行 /
+ *    卡片挂在 `content` 里，而那些行**已经**是别的 prefab 的实例（`CONTENT_SAMPLES` /
+ *    `GROUPED_CONTENTS` 守着）。把视口当成「积木」去要求它会逼出 25 份 Body 把
+ *    `scroll: Node` 改成组件引用 —— 那是一次纯机械的重写，不改一行观感，却会把运行时
+ *    的 `@property` 接线整体换掉。所以判据按「是否产生像素」划线，视口归入容器。
+ *
+ *    **待办（不是豁免）**：视口目前仍有两套形态 —— 少量窗已经是 `lib/ScrollArea.prefab`
+ *    的实例（第一批），其余是本体的 `group + Mask + ScrollView`。重开条件：当视口需要
+ *    独立换肤、统一加滚动条，或 `ScrollArea` 组件要承载运行时行为时，把余下全部换成
+ *    `addScrollArea()` 实例，并把本条从判据里删掉（那时容器也能是引用）。
+ *
  * 4. `DRAWN` 白名单：运行期由脚本画出来的节点（小地图点阵 / 路线 / 血条 / 指示器），
  *    它们的内容来自运行时数据，做成 prefab 反而是第二份死的。
  *
@@ -44,15 +58,18 @@ const PREFABS = path.join(ROOT, "client/assets/ui/prefabs");
 const BASELINE_FILE = path.join(ROOT, "client/tools/lib/prefab-composition-baseline.json");
 const { tierOf, domainOf } = require(path.join(ROOT, "client/tools/lib/prefab-catalog.cjs"));
 
-/** 允许内联的渲染组件：有这些就不是「纯容器」 */
+/**
+ * 会产生像素的渲染组件：有这些就不是「纯容器」。
+ *
+ * `cc.Mask` / `cc.ScrollView` 刻意不在此列 —— 它们只裁剪 / 搬动内容，不画一个像素，
+ * 归到「视口 = 布局容器」（理由与重开条件见文件头判据第 3 条）。
+ */
 const RENDER_COMPONENTS = new Set([
   "cc.Sprite",
   "cc.Label",
   "cc.RichText",
   "cc.Graphics",
   "cc.Button",
-  "cc.Mask",
-  "cc.ScrollView",
   "cc.EditBox",
   "cc.ProgressBar",
   "cc.Toggle",
@@ -80,6 +97,26 @@ const DRAWN = {
   "hud/MonsterSelectIndicator.prefab": {
     nodes: ["monster_select_effect"],
     why: "选中指示器是运行时按目标屏幕坐标摆放的贴图，prefab 里没有固定位置；重开条件：目标改为挂到怪物节点后删掉",
+  },
+  "hud/AutoFightButton.prefab": {
+    nodes: ["AutoFightIcon"],
+    why: "挂机按钮的刀剑图标由组件 onLoad 用 Graphics 现画，没有可序列化的静态形态；重开条件：改成 sprite 或抽成带组件的图标件后删掉",
+  },
+  "hud/BottomNavButton.prefab": {
+    nodes: ["NavIcon"],
+    why: "底部导航的矢量图标由组件 onLoad 用 Graphics 现画（每个页签不同），没有静态形态；重开条件：同上改 sprite 池",
+  },
+  "hud/ChatBox.prefab": {
+    nodes: ["TabWorld", "TabMap", "TabGuild", "TabPrivate", "Chip", "InputFrame", "SendButton", "BackButton"],
+    why: "聊天框的页签 / 输入条 / 发送与收起按钮底板由 ChatBox 运行时按当前频道与尺寸用 Graphics 重画，没有静态形态；重开条件：页签换 lib/TabItem、按钮换 lib/ToneButton、输入条换 lib/GlassPanel 实例后删掉",
+  },
+  "dialogs/DialogFrame.prefab": {
+    nodes: ["Eyebrow", "Title", "CloseButton"],
+    why: "外壳的标题 / 眉题 / 关闭键是运行时接线节点：createDialog 按名取 cc.Label / cc.Button 写文案与点击，#1717 的 addNestedShell 又按 `Title|cc.Label` 三段 localID 给弹窗里的 DialogFrame 实例打 override。改成嵌套实例会让这条 override 找不到目标、编辑器静默忽略，所有弹窗标题当场消失；重开条件：shellOverrides 改成指向 TextLabel 实例内部的多段 localID、instanceOverride 守点同步、并全量重跑带真壳的弹窗生成器后再实例化",
+  },
+  "dialogs/WardrobeFrame.prefab": {
+    nodes: ["CloseButton"],
+    why: "与 DialogFrame 同款：外壳关闭键由运行时按名取 cc.Button 接线，且 addNestedShell 会按 `CloseButton|cc.Button` 打 override；重开条件同 DialogFrame",
   },
 };
 

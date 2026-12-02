@@ -53,9 +53,13 @@ export default class MapPreviewBody extends Component {
   /** 预览图节点（Sprite，CUSTOM 尺寸；点击换算与三层绘制都以它为准，缩放/平移也作用在它身上） */
   @property({ type: Node })
   public preview: Node | null = null;
-  /** 预览图的 Sprite（贴图装载后由 applyFrame 写入） */
-  @property({ type: Sprite })
-  public previewSprite: Sprite | null = null;
+  /** 预览图节点（SpriteSlot 实例，贴图装载后由 applyFrame 写入） */
+  @property({ type: Node })
+  public previewSpriteNode: Node | null = null;
+  /** 预览图的 Sprite（嵌套实例里的组件引用不到，只能存节点再现取） */
+  public get previewSprite(): Sprite | null {
+    return this.previewSpriteNode?.getComponent(Sprite) ?? null;
+  }
   /** 路线指示线层（自动寻路期间画「角色 → 目标」） */
   @property({ type: Graphics })
   public routeLayer: Graphics | null = null;

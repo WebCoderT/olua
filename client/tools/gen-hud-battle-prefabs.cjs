@@ -12,10 +12,12 @@
  *
  * 几何抄 `configs/layout/hud.ts`（joystickLayout / monsterInfoPanelLayout）；
  * 贴图与图集都不进 prefab（改图只改 configs），血条这类矢量几何进不去（#1572）→ 留同尺寸槽位。
+ * 底板 / 贴图槽都是 `lib/` 基础件的嵌套实例（#1795），差异走 override。
  *
  * 用法：node client/tools/gen-hud-battle-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { addGlassPanel, addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
@@ -57,15 +59,14 @@ function buildJoystick() {
   const root = b.node("Joystick", null, {});
   b.ui(root, JOYSTICK.w, JOYSTICK.h);
 
-  const background = b.group("JoystickBg", root, { x: 0, y: 0, w: JOYSTICK.w, h: JOYSTICK.h });
-  sprite(b, background);
+  // 运行时 `UiHelper.loadSprite` 填帧的槽位：不传 frame，prefab 里就是一枚空 SpriteSlot 实例
+  const background = addSpriteSlot(b, root, { name: "JoystickBg", x: 0, y: 0, w: JOYSTICK.w, h: JOYSTICK.h });
   // 手柄初始停在正中间（拖动位移由输入层写入；锚点在自身中心，位移即相对底座中心）
-  const handle = b.group("JoystickHandle", root, { x: 0, y: 0, w: JOYSTICK.handle.w, h: JOYSTICK.handle.h });
-  sprite(b, handle);
+  const handle = addSpriteSlot(b, root, { name: "JoystickHandle", x: 0, y: 0, w: JOYSTICK.handle.w, h: JOYSTICK.handle.h });
 
   b.custom(scriptType("ui/components/hud/JoystickView.ts.meta"), root, {
-    background: { __id__: b.compIdOf(background, "cc.Sprite") },
-    handle: { __id__: b.compIdOf(handle, "cc.Sprite") },
+    backgroundNode: { __id__: background },
+    handleNode: { __id__: handle },
   });
 
   return b.finish("ui/prefabs/hud");
@@ -77,7 +78,8 @@ function buildMonsterInfoPanel() {
   const root = b.node("MonsterInfoPanel", null, {});
   b.ui(root, MONSTER.w, MONSTER.h);
 
-  const plate = b.glassPanel("MonsterInfoBg", root, {
+  const plate = addGlassPanel(b, root, {
+    name: "MonsterInfoBg",
     w: MONSTER.w,
     h: MONSTER.h,
     radius: T.radius.r3,
@@ -117,7 +119,7 @@ function buildMonsterInfoPanel() {
   });
 
   b.custom(scriptType("ui/components/hud/MonsterInfoPanelView.ts.meta"), root, {
-    plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
+    plateNode: { __id__: plate },
     nameLabelNode: { __id__: name },
     levelLabelNode: { __id__: level },
     hpBar: { __id__: hpBar },

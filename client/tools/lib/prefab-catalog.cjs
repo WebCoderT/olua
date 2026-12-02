@@ -39,6 +39,11 @@ const BASE = [
   "TabBar",
   "TabItem",
   "ScrollArea",
+  // 第二批（#1795 收尾）：Graphics / Sprite 三种载体
+  "RoundPlate",
+  "Circle",
+  "SpriteSlot",
+  "SpriteButton",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
