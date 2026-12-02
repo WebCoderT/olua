@@ -48,11 +48,13 @@ export const roleInfoDialogLayout = {
    */
   autoWearRow: { name: "auto_wear_row", position: new Vec2(-126, -192), width: 170, height: 20, fontSize: T.fontSize.f11, hintWidth: 240, hintColor: T.text[4] },
   /**
-   * 贵族 / 充值进度 / 转生信息区（#1803）
+   * 贵族 / 充值进度 / 转生信息区（#1803 数据口径；#1810 静态件全进 prefab）
    *
    * 落在属性列表下方（属性底 ≈ y47）、右装备槽右侧（x≥86）、底部三格上方（顶 -125）：
-   * 中心 (165, -84)、158×150：上沿 -9 落在属性列表底 -1 之下，横向 x∈[86,244] 与底部三格（x∈[-211,-41]）不重叠。所有文字都读服务端快照与角色快照：
-   * 档位来自 `nobles` 段（陈列），充值额度与转生来自角色（服务端权威），客户端零判定。
+   * 中心 (165, -84)、158×150：上沿 -9 落在属性列表底 -1 之下，横向 x∈[86,244] 与底部三格（x∈[-211,-41]）不重叠。
+   * 这份几何由 `gen-role-info-prefab.cjs` 抄进 `RoleInfoDialog.prefab`（Circle / TextLabel / RoundPlate / RatioBar 实例）；
+   * 运行时 `RoleInfoBody` 只按 @property 拿节点写文案 / 传 ratio，不改任何样式。
+   * 所有文字都读服务端快照与角色快照：档位来自 `nobles` 段（陈列），充值额度与转生来自角色（服务端权威），客户端零判定。
    */
   nobleInfo: {
     name: "noble_info",
