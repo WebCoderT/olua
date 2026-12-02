@@ -43,6 +43,7 @@ import SocialBody from "./components/dialogs/SocialBody";
 import GuildBody from "./components/dialogs/GuildBody";
 import MailBody from "./components/dialogs/MailBody";
 import MallBody from "./components/dialogs/MallBody";
+import LotteryFrame from "./components/dialogs/LotteryFrame";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import MapPreviewBody from "./components/dialogs/MapPreviewBody";
@@ -454,6 +455,13 @@ export class Game extends Component {
   mallDialogPrefab: Prefab | null = null;
 
   /**
+   * 抽奖弹窗**本体** prefab（#1818）：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 +
+   * 空态 + 页脚四件。奖池页签与奖品行仍运行时生成。start 时注入给 LotteryFrame。
+   */
+  @property({ type: Prefab })
+  lotteryDialogPrefab: Prefab | null = null;
+
+  /**
    * 成长线总览弹窗骨架 prefab（#1406）：头部五件 + 三栏内容锚点在 prefab，
    * start 时注入给 WardrobeFrame；称号/元神两个总览弹窗共用这一份骨架。
    */
@@ -605,6 +613,8 @@ export class Game extends Component {
     // 邮件 + 商城（#1627 批 4d）：静态件在 prefab，邮件行 / 分类页签 / 商品卡片仍运行时生成
     MailBody.setPrefab(this.mailDialogPrefab);
     MallBody.setPrefab(this.mallDialogPrefab);
+    // 抽奖（#1818）：静态件在 prefab，奖池页签 / 奖品行仍运行时生成
+    LotteryFrame.setPrefab(this.lotteryDialogPrefab);
     // HUD 固定件（#1632 批 1）：两条自动战斗提示 / 路线绘制层
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);

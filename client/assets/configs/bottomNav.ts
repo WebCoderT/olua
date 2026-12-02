@@ -41,6 +41,8 @@ export const bottomNavItems: BottomNavItem[] = [
   { key: "group", label: "组队", openLevel: 10, shortcutKey: "G", comingSoon: false },
   { key: "friend", label: "好友", openLevel: 10, shortcutKey: "F", comingSoon: true },
   { key: "mall", label: "商城", openLevel: 1, shortcutKey: "M", comingSoon: false },
+  /** 抽奖（#1818：多奖池 + 权重奖品，配置在管理端抽奖奖池页；入口挤进第六颗主按钮位） */
+  { key: "lottery", label: "抽奖", openLevel: 1, shortcutKey: "Y", comingSoon: false },
   /** 稿的「设置」：独立一颗（第二条竖分隔线之后）；打开设置弹窗（选择角色 / 退出登录，稿 21-settings） */
   { key: "settings", label: "设置", openLevel: 1, shortcutKey: "ESC", comingSoon: false },
 ];

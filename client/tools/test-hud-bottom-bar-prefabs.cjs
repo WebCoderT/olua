@@ -147,13 +147,13 @@ try {
   check("BottomBar：BottomBarView 组件在根上", Boolean(barView));
   const refLen = (key) => (Array.isArray(barView?.[key]) ? barView[key].length : 0);
   const refNode = (key) => bar.objs[barView?.[key]?.__id__];
-  check("BottomBar：@property navButtons 引用 6 颗主按钮", refLen("navButtons") === 6, `${refLen("navButtons")} 个`);
+  check("BottomBar：@property navButtons 引用 7 颗主按钮（#1818 加「抽奖」）", refLen("navButtons") === 7, `${refLen("navButtons")} 个`);
   check("BottomBar：@property settingsButton / expBar / hpOrb / mpOrb / autoFight / shortcutBar 全绑且是节点",
     ["settingsButton", "expBar", "hpOrb", "mpOrb", "autoFight", "shortcutBar"].every((k) => refNode(k)?.__type__ === "cc.Node"));
   check("BottomBar：@property shortcutSlots 引用 5 格快捷键", refLen("shortcutSlots") === 5, `${refLen("shortcutSlots")} 个`);
   check("BottomBar：@property growthEntries 引用 2 颗成长入口", refLen("growthEntries") === 2, `${refLen("growthEntries")} 个`);
 
-  for (const key of ["role", "bag", "skill", "group", "friend", "mall"]) {
+  for (const key of ["role", "bag", "skill", "group", "friend", "mall", "lottery"]) {
     check(`BottomBar：嵌套实例 bottom_nav_${key} 在位`, Boolean(bar.byName(`bottom_nav_${key}`)));
   }
   check("BottomBar：独立设置按钮实例 bottom_nav_settings 在位", Boolean(bar.byName("bottom_nav_settings")));

@@ -8,6 +8,7 @@ import RoleUIManager from "../../core/RoleUIManager";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import BagDialog from "../dialogs/BagDialog";
 import MallDialog from "../dialogs/MallDialog";
+import LotteryDialog from "../dialogs/LotteryDialog";
 import SkillListDialog from "../dialogs/SkillListDialog";
 import ChatDialog from "../dialogs/ChatDialog";
 import QuestDialog from "../dialogs/QuestDialog";
@@ -51,6 +52,8 @@ export default class BottomBar extends Node {
   private bagDialog = new BagDialog();
   /** 商城弹窗 */
   private mallDialog = new MallDialog();
+  /** 抽奖弹窗（#1818：多奖池 + 权重奖品，配置在管理端抽奖奖池页） */
+  private lotteryDialog = new LotteryDialog();
   /** 技能列表弹窗 */
   private skillListDialog = new SkillListDialog();
   /** 聊天弹窗（#395：世界 / 帮会 / 私聊；prefab 由 Game 注入） */
@@ -141,6 +144,7 @@ export default class BottomBar extends Node {
       bag: () => this.bagDialog.open(),
       group: () => this.partyDialog.open(),
       mall: () => this.mallDialog.open(),
+      lottery: () => this.lotteryDialog.open(),
       skill: () => this.skillListDialog.open(),
       settings: () => this.settingsDialog.open(),
     };

@@ -86,6 +86,8 @@ const FEATURES = {
   MallDialog: "item",
   AutoUseDialog: "item",
   AutoRecycleDialog: "item",
+  LotteryDialog: "item",
+  LotteryItemRow: "item",
 
   // 社交
   SocialDialog: "social",

@@ -367,6 +367,80 @@ export const mallDialogPrefab = {
 
 //#endregion
 
+//#region 抽奖弹窗（#1818）
+
+/**
+ * 抽奖弹窗布局（760×520）
+ *
+ * 奖池 = 运营在管理端配的多份 `lottery_pools` 行（启用且有奖品才下发），
+ * 奖品 = `lottery_items` 行（权重概率服务端算好 `chancePct`，客户端零决策只陈列）。
+ * 本布局同时是 prefab 生成器（`tools/gen-lottery-dialog-prefabs.cjs`）的几何唯一来源。
+ *
+ * 动态件不进 prefab（与商城 / 排行榜同口径）：
+ * - 奖池页签条走 `TabBar.prefab`（个数由运营配，运行时 `TabStrip.setup`）;
+ * - 奖品行 / 结果行走 `LotteryItemRow.prefab`（个数随奖池物品数变化，运行时按数据重建）。
+ */
+export const lotteryDialogLayout = {
+  name: "lottery_dialog",
+  title: "抽奖",
+  eyebrow: "快捷键 · Y",
+  size: new Size(760, 520),
+  /** 顶部小结：奖池名 + 每抽消耗（开奖后换成「本次获得」） */
+  summary: { position: new Vec2(-110, 208), size: new Size(460, 20), fontSize: T.fontSize.f14, color: T.text[1], hAlign: 1 },
+  /** 绑定元宝余额胶囊（右上角，与商城同款结构：金点 + 文字） */
+  balance: { position: new Vec2(294, 208), size: new Size(180, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -70, labelX: 6, labelWidth: 150 },
+  /** 奖池页签条（TabBar.prefab，条根摆到本位置；条内按 setup 居中均分） */
+  tabs: { position: new Vec2(0, 168), itemWidth: 120, itemHeight: 28, fontSize: T.fontSize.f12, gap: 8 },
+  /** 奖品滚动列表（视口 + 顶对齐内容容器都烘在 prefab；行往 content 下挂） */
+  list: { name: "lottery_list", position: new Vec2(0, 10), size: new Size(712, 300), rowSpacing: 4, padding: 4 },
+  /** 没有可用奖池时的空提示（居中，prefab 里默认隐藏） */
+  emptyTip: { name: "lottery_empty_tip", position: new Vec2(0, 10), size: new Size(320, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  /**
+   * 页脚：今日次数（左）+ 单抽 / 十连（右，gold 档）；开奖后两颗抽奖键隐藏、
+   * 同位置的「返回」键亮出（回到奖池陈列）
+   */
+  footer: {
+    drawnToday: { name: "lottery_drawn_today", position: new Vec2(-210, -196), size: new Size(360, 16), fontSize: T.fontSize.f12, color: T.text[3], hAlign: 0 },
+    drawOne: { position: new Vec2(190, -196), size: new Size(130, 40), fontSize: T.fontSize.f14 },
+    drawTen: { position: new Vec2(330, -196), size: new Size(130, 40), fontSize: T.fontSize.f14 },
+    back: { position: new Vec2(330, -196), size: new Size(130, 40), fontSize: T.fontSize.f14 },
+  },
+};
+
+/**
+ * 抽奖窗本体 prefab 的运行时契约（单测断言 prefab 结构的单一真相，mallDialogPrefab 同款）
+ *
+ * 静态件（小结 / 余额胶囊 / 滚动列表 / 空态 / 页脚四件）在
+ * `ui/prefabs/dialogs/LotteryDialog.prefab`，组件引用走 `LotteryFrame` 的 @property；
+ * 奖品行是独立 prefab `LotteryItemRow.prefab`（由 `LotteryFrame.rowPrefab` 引用），
+ * 行内节点名在 `row.nodes`。
+ */
+export const lotteryDialogPrefab = {
+  name: "LotteryDialog",
+  nodes: {
+    summary: "lottery_summary",
+    balance: "lottery_balance_label",
+    tabsAnchor: "lottery_tabs_anchor",
+    scroll: "lottery_list_scroll",
+    emptyTip: "lottery_empty_tip",
+    drawnToday: "lottery_drawn_today",
+    drawOneButton: "lottery_draw_one_button",
+    drawTenButton: "lottery_draw_ten_button",
+    backButton: "lottery_back_button",
+  },
+  row: {
+    name: "LotteryItemRow",
+    nodes: {
+      icon: "lottery_row_icon",
+      name: "lottery_row_name",
+      count: "lottery_row_count",
+      chance: "lottery_row_chance",
+    },
+  },
+};
+
+//#endregion
+
 //#region 技能列表弹窗
 
 /** 技能列表弹窗布局 */

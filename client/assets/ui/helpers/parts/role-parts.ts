@@ -336,6 +336,7 @@ export function navIconOf(key: string): VectorIconShape {
       group: icons.navGroup,
       skill: icons.navSkill,
       mall: icons.navMall,
+      lottery: icons.navLottery,
       settings: icons.navSettings,
     };
     return map[key] ?? { paths: [] };
