@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：管理端「系统信息」页（整表替换；账号与角色存档不受影响）
--- 表 45 张 / 行 1163 条
+-- 表 46 张 / 行 1163 条
 -- config-version: 889
 -- olua config snapshot v1
--- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,rebirths,role_level_curves,runtime_params,skill_effects,skills,souls,statuses,teleports,world_map_edges,world_map_nodes,titles,ui_effects
--- counts: achievements=24,audio_settings=13,combat_weights=7,drop_tables=1,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=30,equipments=2,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=1,map_collisions=706,map_npcs=10,map_rules=0,map_spawn_areas=6,map_teleports=14,maps=8,money_items=8,monster_drops=6,monster_presentation=6,monster_skills=0,monsters=6,npcs=9,quests=28,ranks=100,rebirths=1,role_level_curves=24,runtime_params=1,skill_effects=10,skills=5,souls=0,statuses=2,teleports=3,world_map_edges=7,world_map_nodes=8,titles=34,ui_effects=7
+-- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,rebirths,return_stones,role_level_curves,runtime_params,skill_effects,skills,souls,statuses,teleports,world_map_edges,world_map_nodes,titles,ui_effects
+-- counts: achievements=24,audio_settings=13,combat_weights=7,drop_tables=1,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=30,equipments=2,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=1,map_collisions=706,map_npcs=10,map_rules=0,map_spawn_areas=6,map_teleports=14,maps=8,money_items=8,monster_drops=6,monster_presentation=6,monster_skills=0,monsters=6,npcs=9,quests=28,ranks=100,rebirths=1,return_stones=0,role_level_curves=24,runtime_params=1,skill_effects=10,skills=5,souls=0,statuses=2,teleports=3,world_map_edges=7,world_map_nodes=8,titles=34,ui_effects=7
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -1172,7 +1172,10 @@ INSERT INTO "ranks" ("level", "bind_gold", "description", "hp_recover", "label",
 
 -- ===== rebirths（1 行）=====
 DELETE FROM "rebirths";
-INSERT INTO "rebirths" ("times", "attr_rate", "label", "level_need", "updated_at") VALUES (1, 2, '第 1 转', 1000, 1796180852767);
+INSERT INTO "rebirths" ("times", "attr_rate", "label", "level_need", "updated_at") VALUES (1, 2, '第 1 转', 1000, 1796181463637);
+
+-- ===== return_stones（0 行）=====
+DELETE FROM "return_stones";
 
 -- ===== role_level_curves（24 行）=====
 DELETE FROM "role_level_curves";

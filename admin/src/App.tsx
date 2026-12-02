@@ -29,6 +29,7 @@ import { TeleportsPage } from "./pages/TeleportsPage";
 import { WorldMapPage } from "./pages/WorldMapPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
 import { RebirthsPage } from "./pages/RebirthsPage";
+import { ReturnStonesPage } from "./pages/ReturnStonesPage";
 import { ItemsPage } from "./pages/ItemsPage";
 import { MonstersPage } from "./pages/MonstersPage";
 import { NpcsPage } from "./pages/NpcsPage";
@@ -322,6 +323,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <RebirthsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="return-stones"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <ReturnStonesPage />
               </RequirePermission>
             }
           />

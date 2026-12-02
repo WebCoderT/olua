@@ -10,6 +10,7 @@ import {
   applyMoneyItemOverrides,
   applyRankOverrides,
   applyRebirthOverrides,
+  applyReturnStoneOverrides,
   applyRoleLevelCurves,
   applySkillOverrides,
   applySoulOverrides,
@@ -21,6 +22,7 @@ import { EquipmentVariantRepository } from "../../database/repositories/equipmen
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
 import { GrowthRepository } from "../../database/repositories/growth.repository";
 import { ItemRepository } from "../../database/repositories/item.repository";
+import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { RankRepository } from "../../database/repositories/rank.repository";
@@ -69,6 +71,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     private readonly items: ItemRepository,
     private readonly moneyItems: MoneyItemRepository,
     private readonly levelScrolls: LevelScrollRepository,
+    private readonly returnStones: ReturnStoneRepository,
     private readonly growth: GrowthRepository,
     /** 状态定义（#822）：角色侧状态要在结算里生效，与技能同一套「写操作后重装」 */
     private readonly statuses: StatusRepository,
@@ -99,6 +102,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     const items = this.items.list({ ...ALL });
     const moneyItems = this.moneyItems.listAll();
     const levelScrolls = this.levelScrolls.listAll();
+    const returnStones = this.returnStones.listAll();
     const scalars = this.growth.listScalars({ ...ALL });
     const statuses = this.statuses.listAll();
     const rebirths = this.rebirths.listAll();
@@ -115,6 +119,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     applyItemOverrides(items);
     applyMoneyItemOverrides(moneyItems);
     applyLevelScrollOverrides(levelScrolls);
+    applyReturnStoneOverrides(returnStones);
     applyGrowthScalars(scalars);
     applyStatusOverrides(statuses);
     applyRebirthOverrides(rebirths);
@@ -125,7 +130,8 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
         `运营配置已装载：装备 ${equipments.length} 件 / 变体 ${variants.length} 件 · 等级曲线 ${levelCurves.length} 段 · ` +
           `称号 ${titles.length} 级 · 战魂 ${souls.length} 阶 · 军衔 ${ranks.length} 阶 · ` +
           `技能 ${skills.length} 个 · 药品 ${drugs.length} 种 · 货币道具 ${moneyItems.length} 种 · 升级卷轴 ${levelScrolls.length} 卷 · ` +
-          `材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · 状态 ${statuses.length} 个 · 转生 ${rebirths.length} 转`,
+          `回城石 ${returnStones.length} 颗 · 材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · ` +
+          `状态 ${statuses.length} 个 · 转生 ${rebirths.length} 转`,
       );
     // 空表 = 配置快照还没导入（管理端「系统信息」页）。必须喊出来：
     // #655 之后没有「回落生成物」这回事了，空表就是「没配」，属性会算成 0

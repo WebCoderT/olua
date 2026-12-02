@@ -10,6 +10,7 @@ import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
+import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
@@ -240,6 +241,33 @@ export class RolesController {
     @Body() dto: LevelScrollUseDto,
   ): LevelScrollUseResultDto {
     return this.rolesService.useLevelScroll(user.id, id, dto);
+  }
+
+  @Post(":id/return-stone-use")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.returnStoneUse",
+    summary: "使用回城石（回到目标安全地图的复活点）",
+    description:
+      "背包里的一颗回城石换一次回城：目标图是石头上配的**安全地图**（`return_stones.target_map_id`），" +
+      "落点是该图的**复活点**。\n" +
+      "使用成功后服务端把 `mapAt` 写成目标图并扣 1 个 —— 客户端拿回执里的 `mapId / landingX / landingY` " +
+      "调既有的切图流程（`mapEnter` → `worldJoin`）；因为位置已经是目标图，进图门槛直接放行、" +
+      "不收传送费也不吃传送冷却。\n" +
+      "**不受「战斗中禁止传送」限制**：回城石是逃命道具。\n" +
+      "**不扣数量就拒**的三种情形：目标图不再是安全图、目标图关了「允许被拉人 / 回城」、" +
+      "目标图没设复活点；已经站在目标图上同样拒（20033）且不扣。\n\n" +
+      "失败路径：20032 格子为空 / 不是回城石；20035 目标图不可用（不存在 / 非安全图 / 禁止回城 / 无复活点）；" +
+      "20033 已经在该图；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(ReturnStoneUseResultDto, { description: "使用后的角色（含目标图与落点）" })
+  returnStoneUse(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: ReturnStoneUseDto,
+  ): ReturnStoneUseResultDto {
+    return this.rolesService.useReturnStone(user.id, id, dto);
   }
 
   @Post(":id/bag-use-batch")

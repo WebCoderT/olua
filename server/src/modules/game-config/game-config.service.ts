@@ -24,6 +24,8 @@ import { WorldMapRepository } from "../../database/repositories/world-map.reposi
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
 import { RebirthRepository, RebirthListOptions } from "../../database/repositories/rebirth.repository";
 import { RoleRepository } from "../../database/repositories/role.repository";
+import { ReturnStoneRepository, ReturnStoneListOptions } from "../../database/repositories/return-stone.repository";
+import { MapRepository } from "../../database/repositories/map.repository";
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
 import { MonsterDropRepository } from "../../database/repositories/monster-drop.repository";
 import { MonsterPresentationRepository } from "../../database/repositories/monster-presentation.repository";
@@ -58,6 +60,8 @@ import {
   defaultRebirthLabel,
   defaultRebirthRate,
 } from "../../common/constants/rebirth";
+import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
+import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
 import { serializeMpCosts } from "../../common/constants/skill-mp-cost";
@@ -72,6 +76,7 @@ import {
   LevelScrollRow,
   RebirthRow,
   MoneyItemRow,
+  MapRow,
   MonsterRow,
   MonsterBehaviorRow,
   MonsterGeometry,
@@ -81,6 +86,7 @@ import {
   QuestRow,
   AchievementRow,
   RankRow,
+  ReturnStoneRow,
   SkillRow,
   SkillEffectRow,
   SoulRow,
@@ -136,6 +142,13 @@ import {
   RemoveRebirthResultDto,
   UpdateRebirthDto,
 } from "./dto/rebirth.dto";
+import {
+  CreateReturnStoneDto,
+  RemoveReturnStoneResultDto,
+  ReturnStoneDto,
+  ReturnStoneQueryDto,
+  UpdateReturnStoneDto,
+} from "./dto/return-stone.dto";
 import {
   CreateTeleportDto,
   RemoveTeleportResultDto,
@@ -275,6 +288,10 @@ export class GameConfigService {
     /** 转生配置（#1781）：删行前要查「有没有玩家转到这个次数」 */
     private readonly rebirthsRepo: RebirthRepository,
     private readonly rolesRepo: RoleRepository,
+    /** 回城石（#1780）：目标图必须是安全地图，保存时要读 maps 判类型 */
+    private readonly returnStones: ReturnStoneRepository,
+    /** 回城石目标校验只读 maps 一行（不引 MapService：那个模块反向依赖本模块的接口） */
+    private readonly mapsRepo: MapRepository,
     private readonly monstersRepo: MonsterRepository,
     private readonly monsterDropsRepo: MonsterDropRepository,
     private readonly monsterPresentations: MonsterPresentationRepository,
@@ -1633,6 +1650,136 @@ export class GameConfigService {
     const { changes } = this.rebirthsRepo.remove(times);
     this.touchRuntime();
     return { times, removed: changes };
+  }
+
+  // —— 回城石（#1780：使用后回到某一张安全地图的复活点；可增删改行）——
+
+  listReturnStones(query: ReturnStoneQueryDto): PageResult<ReturnStoneDto> {
+    const options: ReturnStoneListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      targetMapId: query.targetMapId,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.returnStones.list(options);
+    const total = this.returnStones.count(options);
+    return { list: rows.map(ReturnStoneDto.from), total, page: options.page, size: options.size };
+  }
+
+  /** 配置快照用：全部行（目标图 id 升序 —— 同一座城的石头挨在一起） */
+  listReturnStoneRows(): ReturnStoneRow[] {
+    return this.returnStones.listAll();
+  }
+
+  /**
+   * 新建回城石
+   *
+   * 只填目标图就能建：id / 名称 / 描述缺省按目标图派生（见 `returnStoneDraftOf`）。
+   * 目标图**必须是存在的安全地图**（`maps.type = "0"`）—— 否则使用时会绕过野外图的
+   * 等级门槛，「回城石」就成了任意传送。
+   *
+   * 同一张图建第二颗会撞派生 id（409）：想一图多颗（比如「回城石·主城（绑）」）
+   * 自己填 id 就行，不自动加序号。
+   */
+  createReturnStone(dto: CreateReturnStoneDto): ReturnStoneDto {
+    const target = this.requireSafeTargetMap(dto.targetMapId);
+    const draft = returnStoneDraftOf(target.map_id, target.label);
+    const id = (dto.id ?? "").trim() || draft.id;
+    if (this.returnStones.findByKey(id)) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_ALREADY_EXISTS,
+        `回城石 ${id} 已存在（同一张图默认只建一颗；要一图多颗请自己填一个 id）`,
+      );
+    }
+    const row: ReturnStoneRow = {
+      id,
+      label: dto.label !== undefined ? dto.label : draft.label,
+      description: dto.description !== undefined ? dto.description : draft.description,
+      icon: dto.icon !== undefined ? dto.icon : "",
+      target_map_id: target.map_id,
+      max_stack: dto.maxStack ?? RETURN_STONE_STACK_DEFAULT,
+      sell_price: dto.sellPrice ?? 0,
+      // 掉落强制绑定（#789）：新建默认不强制
+      bind_on_drop: dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.returnStones.insert(row);
+    this.touchRuntime();
+    return ReturnStoneDto.from(this.requireReturnStone(id));
+  }
+
+  /**
+   * 编辑回城石（部分更新）
+   *
+   * `targetMapId` 可改且立刻生效（使用结算读库，不读快照）——
+   * 把一颗石头从「回新手村」改成「回主城」，玩家下一次使用就按新目标走。
+   * 改完仍要过「存在的安全地图」这一关：原目标是安全图、新目标不是，直接 409。
+   */
+  updateReturnStone(id: string, dto: UpdateReturnStoneDto): ReturnStoneDto {
+    const existing = this.requireReturnStone(id);
+    const nextTargetId = dto.targetMapId !== undefined ? dto.targetMapId : existing.target_map_id;
+    const target = this.requireSafeTargetMap(nextTargetId);
+    const next: ReturnStoneRow = {
+      ...existing,
+      label: dto.label ?? existing.label,
+      description: dto.description ?? existing.description,
+      icon: dto.icon ?? existing.icon,
+      target_map_id: target.map_id,
+      max_stack: dto.maxStack ?? existing.max_stack,
+      sell_price: dto.sellPrice ?? existing.sell_price,
+      // 库里是 0/1，DTO 是 boolean，缺省 = 不改
+      bind_on_drop: dto.bindOnDrop === undefined ? existing.bind_on_drop : dto.bindOnDrop ? 1 : 0,
+      updated_at: Date.now(),
+    };
+    this.returnStones.update(next);
+    this.touchRuntime();
+    return ReturnStoneDto.from(this.requireReturnStone(id));
+  }
+
+  /**
+   * 删除回城石
+   *
+   * **不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」——
+   * 客户端与结算都只是跳过（用不了，也不报错），与删装备 / 删升级卷轴同一条口径。
+   */
+  removeReturnStone(id: string): RemoveReturnStoneResultDto {
+    this.requireReturnStone(id);
+    const { changes } = this.returnStones.remove(id);
+    this.touchRuntime();
+    return { id, removed: changes };
+  }
+
+  /** 取一行（不存在 → 404 / 50156） */
+  private requireReturnStone(id: string): ReturnStoneRow {
+    const row = this.returnStones.findByKey(id);
+    if (!row) {
+      throw BizException.notFound(BizCode.RETURN_STONE_NOT_FOUND, `回城石 ${id} 不存在`);
+    }
+    return row;
+  }
+
+  /**
+   * 目标图必须是**存在的安全地图**
+   *
+   * 只读 `maps` 一行，不引 `MapService`（那个模块 import 本模块的 DTO / 服务，
+   * 反向引会成环）。「图不存在」与「不是安全地图」分开说 —— 前者是填错 id，
+   * 后者是选错图，运营要改的地方不一样。
+   */
+  private requireSafeTargetMap(mapId: string): MapRow {
+    const id = String(mapId ?? "").trim();
+    const row = id ? this.mapsRepo.getById(id) : null;
+    if (!row) {
+      throw BizException.conflict(BizCode.RETURN_STONE_TARGET_INVALID, `目标地图 ${id || "(空)"} 不存在`);
+    }
+    if (row.type !== MapType.NORMAL) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_TARGET_INVALID,
+        `目标地图 ${id}（${row.label}）不是安全地图 —— 回城石只能回城，不能当任意传送用`,
+      );
+    }
+    return row;
   }
 
   // —— 怪物基础数据（#258：key 清单固定只改数值与名称；世界播种 / 伤害结算直读本表）——

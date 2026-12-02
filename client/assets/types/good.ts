@@ -15,6 +15,7 @@ export enum GOOD_TYPE {
   MATERIAL = "material", // 材料
   MONEY = "money", // 货币道具（使用后直接给账本入账：绑定元宝，唯一货币）
   SCROLL = "scroll", // 升级卷轴（使用后硬性 +1 级，带等级区间；#787）
+  RETURN_STONE = "return_stone", // 回城石（使用后回到目标安全地图的复活点；#1780）
   OTHER = "other", // 其他
 }
 
@@ -258,12 +259,25 @@ export interface LevelScroll extends Good {
   maxLevel: number;
 }
 
+/**
+ * 回城石（#1780）：使用后回到**某一张安全地图**的复活点
+ *
+ * 与升级卷轴同属「可使用的消耗品」，但走的是**换图**链路（`role.returnStoneUse`）。
+ * `targetMapId` 只用于陈列与提示（「使用后回到 XX」），目标图与落点由服务端读库决定 ——
+ * 客户端这份是快照的副本，改它不会改出一次跨图传送。
+ */
+export interface ReturnStone extends Good {
+  type: GOOD_TYPE.RETURN_STONE;
+  /** 目标安全地图 id（`maps.id`）；使用后落到该图的复活点 */
+  targetMapId: string;
+}
+
 /** 材料（合成/任务等用途） */
 export interface Material extends Good {
   type: GOOD_TYPE.MATERIAL;
 }
 
-export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll;
+export type Goods = Equipment | Drug | Material | MoneyItem | LevelScroll | ReturnStone;
 
 /**
  * 背包格子：只存物品 key 与数量，物品数据经 configs/items 实时解析
@@ -345,6 +359,11 @@ export function isMoneyItem(good: Goods): good is MoneyItem {
 /** 是否为升级卷轴（#787：使用后硬性 +1 级） */
 export function isLevelScroll(good: Goods): good is LevelScroll {
   return good.type === GOOD_TYPE.SCROLL;
+}
+
+/** 是否为回城石（#1780：使用后回到目标安全地图的复活点） */
+export function isReturnStone(good: Goods): good is ReturnStone {
+  return good.type === GOOD_TYPE.RETURN_STONE;
 }
 
 /** 获取物品数量（不可叠加物品恒为 1） */

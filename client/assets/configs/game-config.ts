@@ -4,7 +4,7 @@ import type { TitleAcquireChannel, TitleAttributes, TitleLevelConfig } from "../
 import type { SoulAttributes, SoulLevelConfig } from "../types/soul";
 import type { RankAttributes, RankLevelConfig } from "../types/rank";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
-import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem } from "../types/good";
+import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, ReturnStone } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
 import type { MapConfig, MapId, NpcData } from "../types/map";
 import { OECCUPATION } from "../types/role";
@@ -26,6 +26,7 @@ import type {
   MapTypeGroup as MapTypeGroupRow,
   LevelScroll as LevelScrollRow,
   MoneyItem as MoneyItemRow,
+  ReturnStone as ReturnStoneRow,
   Monster as MonsterRow,
   MonsterPresentation as MonsterPresentationRow,
   Npc as NpcRow,
@@ -87,6 +88,8 @@ import type {
  * | 7 | 状态 | `statuses` | `applyStatusRows` |
  * | 8 | 药品 | `drugs` | `applyDrugRows` → `applyDrugData` |
  * | 8b | 货币道具 | `moneyItems` | `applyMoneyItemRows` → `applyMoneyItemData` |
+ * | 8c | 升级卷轴 | `levelScrolls` | `applyLevelScrollRows` → `applyLevelScrollData` |
+ * | 8d | 回城石 | `returnStones` | `applyReturnStoneRows` → `applyReturnStoneData` |
  * | 9 | 材料与其它物品 | `items` | `applyItemRows` → `applyItemBaseData` |
  * | 10 | NPC | `npcs` | `applyNpcRows` |
  * | 11 | 任务数据 | `quests` | `applyQuestRows` |
@@ -171,6 +174,7 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "drugs", label: "药品配置", kind: "array" },
   { key: "moneyItems", label: "货币道具", kind: "array" },
   { key: "levelScrolls", label: "升级卷轴", kind: "array" },
+  { key: "returnStones", label: "回城石", kind: "array" },
   { key: "items", label: "物品与材料", kind: "array" },
   { key: "monsters", label: "怪物基础数据", kind: "array" },
   { key: "monsterPresentations", label: "怪物资源与表现", kind: "array" },
@@ -1226,6 +1230,66 @@ export function applyLevelScrollData(rows: LevelScrollSeedLike[]): void {
 /** 覆写升级卷轴（快照段落库入口；整表重建，理由与药品 / 货币道具相同） */
 export function applyLevelScrollRows(rows: LevelScrollRow[]): void {
   applyLevelScrollData(rows);
+}
+
+//#endregion
+
+//#region 8d · 回城石（#1780）
+
+/**
+ * 回城石（物品大类 GOOD_TYPE.RETURN_STONE）—— **客户端没有出厂数据**
+ *
+ * 名称 / 描述 / 图标 / 目标图的唯一书写处是服务端 `return_stones` 表
+ * （管理端「回城石」页可增删改）→ `GET /game-config` 快照的 `returnStones` 段 →
+ * 这里整表重建。客户端只用目标图做**陈列与提示**（「使用后回到 XX」），
+ * 目标图 / 扣减 / `mapAt` 全在服务端（`role.returnStoneUse`，读库）—— 改包跳不过去。
+ */
+export interface ReturnStoneSeedLike {
+  id: string;
+  label: string;
+  description: string;
+  icon: string;
+  targetMapId: string;
+  maxStack: number;
+  sellPrice: number;
+}
+
+/** 回城石运行时表（内容全部来自服务端；加载期为空） */
+export const returnStones: ReturnStone[] = [];
+
+/**
+ * 整表重建回城石
+ *
+ * 没有目标图的行**整条丢弃**：服务端会拒用（20035），留在背包里只是「点了没反应」的
+ * 幽灵道具 —— 与「管理端删了一颗石头」同一口径（客户端少一条）。
+ */
+export function applyReturnStoneData(rows: ReturnStoneSeedLike[]): void {
+  returnStones.length = 0;
+  for (const row of rows) {
+    if (!row || typeof row.id !== "string" || !row.id) continue;
+    const targetMapId = String(row.targetMapId ?? "").trim();
+    if (!targetMapId) continue;
+    returnStones.push({
+      id: row.id,
+      type: GOOD_TYPE.RETURN_STONE,
+      label: String(row.label ?? ""),
+      description: String(row.description ?? ""),
+      icon: String(row.icon ?? ""),
+      // 回城石没有「使用等级」（目标图是安全图，本来就没有等级门槛）；
+      // `level` 只给背包排序用，统一按 1 排在最前
+      level: 1,
+      sellPirce: Number(row.sellPrice) || 0,
+      stackable: true,
+      // 服务端封顶 9999；缺省也按 9999（与 `RETURN_STONE_STACK_DEFAULT` 同口径）
+      maxStack: Number(row.maxStack) || 9999,
+      targetMapId,
+    });
+  }
+}
+
+/** 覆写回城石（快照段落库入口；整表重建，理由与药品 / 货币道具 / 卷轴相同） */
+export function applyReturnStoneRows(rows: ReturnStoneRow[]): void {
+  applyReturnStoneData(rows);
 }
 
 //#endregion

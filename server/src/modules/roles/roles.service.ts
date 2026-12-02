@@ -31,7 +31,9 @@ import {
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { DrugRepository } from "../../database/repositories/drug.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
+import { MapType } from "../../common/constants/map-config";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
+import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { AcquireChannel } from "../../common/constants/game-config";
@@ -52,6 +54,7 @@ import { EVENT_TYPE } from "../../common/constants/event-type";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
+import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import {
   BAG_USE_BATCH_MAX_APPLY,
   BagUseBatchDto,
@@ -207,6 +210,8 @@ export class RolesService {
     private readonly moneyItems: MoneyItemRepository,
     /** 升级卷轴（#787）：使用结算读库里的等级区间 —— 运营改完立刻生效 */
     private readonly levelScrolls: LevelScrollRepository,
+    /** 回城石（#1780）：目标图读库 —— 运营把石头改指别的城，下一次使用就按新目标走 */
+    private readonly returnStones: ReturnStoneRepository,
     /** 角色状态（#822）：结算读数值，死亡 / 下线清空 —— 都在这个域里，不跨域 */
     private readonly statuses: RoleStatusService,
     /** 配置（#878 起用它读 `ROLE_MAX_PER_ACCOUNT`：上限进配置，e2e 才压得小） */
@@ -1491,6 +1496,134 @@ export class RolesService {
       outcome.exp,
       this.expNeedOf(outcome.toLevel),
     );
+  }
+
+  /**
+   * 回城石使用（#1780）：扣一格 + 把 `mapAt` 写成目标安全图
+   *
+   * 与服务端换图链路的关系：这里**只写位置**（`data.mapAt`），真正的进图还走客户端那条
+   * `mapEnter` → `worldJoin`。这不是「客户端说了算」—— 服务端先把 `mapAt` 写成目标图，
+   * 于是 `mapEnterRejectOf` 判「目标图 == 服务端记的位置」直接放行、`transferOf` 判
+   * 「不算换图」既不收钱也不吃冷却；客户端拿回执里的 `mapId / landing` 只是去加载资源。
+   *
+   * 目标图**每次现读库**（不是快照）：运营把石头改指别的城、把目标图改成野外、
+   * 或关掉「允许被拉人 / 回城」，下一次使用立刻按新配置判。
+   *
+   * 失败路径：
+   * - 20032 格子为空 / 不是回城石；
+   * - 20035 目标图不存在 / 不是安全地图 / 关了 `allow_recall` / 没设复活点（**不扣数量**）；
+   * - 20033 已经站在目标图上（同样不扣 —— 扣了却什么都没发生，玩家会以为道具坏了）；
+   * - 带 revision 时乐观锁语义与 role.save 相同（20006）；被踢下线 20007。
+   *
+   * **不受「战斗中禁止传送」限制**：回城石是逃命道具，与普通传送的代价不是一回事
+   * （`map_rules.deny_transfer_in_combat` 只管 `worldJoin` 那条路）。
+   */
+  useReturnStone(accountId: string, roleId: string, dto: ReturnStoneUseDto): ReturnStoneUseResultDto {
+    const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
+    const outcome = this.applyReturnStoneUse(data, dto.row, dto.col);
+
+    const row: RoleRow = {
+      ...existing,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "使用回城石");
+    // 行为流水（#886）：记「从哪张图回哪张图」，出纠纷时能对上
+    this.eventLogs.record({
+      type: EVENT_TYPE.CONSUME,
+      accountId,
+      roleId,
+      roleName: existing.name,
+      mapId: outcome.fromMapId,
+      target: outcome.stoneId,
+      amount: 1,
+      detail: { reason: "return-stone", toMapId: outcome.mapId },
+    });
+    return ReturnStoneUseResultDto.fromRow(
+      row,
+      account.online_role_id,
+      outcome.stoneId,
+      outcome.mapId,
+      outcome.mapLabel,
+      outcome.x,
+      outcome.y,
+    );
+  }
+
+  /**
+   * 回城石结算一次（#1780）：校验 → 写 `mapAt` → 扣一格，全部落在 `data` 上
+   *
+   * 判据都要现读库（`maps` / `map_rules` / `return_stones`）：配置改完立刻生效，
+   * 所以使用路径不能只看保存那一刻的结论。
+   *
+   * 目标图没设复活点时**拒用而不是「落到图心」**：图心可能是墙里，玩家会卡住；
+   * 而且「回城石把人扔进墙」这件事在日志里看不出原因。拒用 + 点名「去地图页点复活点」
+   * 是运营能立刻处理的状态。
+   */
+  private applyReturnStoneUse(
+    data: Record<string, unknown>,
+    row: number,
+    col: number,
+  ): {
+    stoneId: string;
+    mapId: string;
+    mapLabel: string;
+    x: number;
+    y: number;
+    fromMapId: string | null;
+  } {
+    const cell = this.readBagCell(
+      data,
+      row,
+      col,
+      BizCode.RETURN_STONE_USE_TARGET_INVALID,
+      "该格子为空，没有可使用的回城石",
+    );
+    const stone = this.returnStones.findByKey(cell.id);
+    if (!stone) {
+      throw BizException.conflict(BizCode.RETURN_STONE_USE_TARGET_INVALID, "该格子不是可使用的回城石");
+    }
+    const mapId = stone.target_map_id;
+    if (!mapId || !this.maps.exists(mapId)) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_TARGET_UNAVAILABLE,
+        `「${stone.label}」的目标地图 ${mapId || "(空)"} 不存在 —— 请管理员在「回城石」页改一个目标图`,
+      );
+    }
+    const detail = this.maps.detail(mapId);
+    if (detail.type !== MapType.NORMAL) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_TARGET_UNAVAILABLE,
+        `「${stone.label}」的目标地图「${detail.label}」已经不是安全地图 —— 回城石只能回城`,
+      );
+    }
+    if (!this.maps.rulesConfigOf(mapId).allowRecall) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_TARGET_UNAVAILABLE,
+        `「${detail.label}」当前不接受回城（地图规则里「允许被拉人 / 回城」是关的）`,
+      );
+    }
+    const revive = detail.revivePoint;
+    if (!revive) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_TARGET_UNAVAILABLE,
+        `「${detail.label}」还没设复活点 —— 请管理员在「地图管理」里给它点一个复活点，回城石才有落点`,
+      );
+    }
+    const fromMapId = this.mapAtOf(data);
+    if (fromMapId === mapId) {
+      throw BizException.conflict(
+        BizCode.RETURN_STONE_SAME_MAP,
+        `你已经在「${detail.label}」，不用使用回城石`,
+      );
+    }
+    // 位置由服务端写（#606 的口径）：`mapAt` 是「他本来就在这」的唯一判据，
+    // 写成目标图之后，客户端那条 worldJoin 才算「回到自己的图」，而不是「新去一张图」
+    data.mapAt = mapId;
+    // 扣减数量（可叠加，减到 0 清格；**只改 count，bound / from 原样保留** —— #816）
+    this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
+    return { stoneId: stone.id, mapId, mapLabel: detail.label, x: revive.cx, y: revive.cy, fromMapId };
   }
 
   /**

@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（25 个接口） */
+  /** role 模块（26 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -396,6 +396,12 @@ export const ApiRoutes = {
      * 第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。
      */
     rebirth: (id: string) => `/roles/${encodeURIComponent(id)}/rebirth`,
+    /**
+     * 使用回城石（回到目标安全地图的复活点）（POST /roles/{id}/return-stone-use）
+     *
+     * 背包里的一颗回城石换一次回城：目标图是石头上配的**安全地图**（`return_stones.target_map_id`），落点是该图的**复活点**。
+     */
+    returnStoneUse: (id: string) => `/roles/${encodeURIComponent(id)}/return-stone-use`,
     /**
      * 复活：血蓝补到上限（满血由服务端落账）（POST /roles/{id}/revive）
      *

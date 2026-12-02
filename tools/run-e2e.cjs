@@ -79,6 +79,8 @@ const WEIGHT = {
   "test:e2e:status-levels": 2,
   // 文件库起服一次（进程内 Nest，直接调出手判定链）+ 七段断言，无等待窗（#1674 第二步）
   "test:e2e:skill-cooldowns": 2,
+  // 内存库起服一次 + 三张临时 TMX 图（建图要解 TMX）+ 十一组断言，无等待窗（#1780）
+  "test:e2e:return-stone": 2,
 };
 
 function weightOf(script) {

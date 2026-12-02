@@ -1094,6 +1094,70 @@
         }
       }
     },
+    "/roles/{id}/return-stone-use": {
+      "post": {
+        "description": "背包里的一颗回城石换一次回城：目标图是石头上配的**安全地图**（`return_stones.target_map_id`），落点是该图的**复活点**。\n使用成功后服务端把 `mapAt` 写成目标图并扣 1 个 —— 客户端拿回执里的 `mapId / landingX / landingY` 调既有的切图流程（`mapEnter` → `worldJoin`）；因为位置已经是目标图，进图门槛直接放行、不收传送费也不吃传送冷却。\n**不受「战斗中禁止传送」限制**：回城石是逃命道具。\n**不扣数量就拒**的三种情形：目标图不再是安全图、目标图关了「允许被拉人 / 回城」、目标图没设复活点；已经站在目标图上同样拒（20033）且不扣。\n\n失败路径：20032 格子为空 / 不是回城石；20035 目标图不可用（不存在 / 非安全图 / 禁止回城 / 无复活点）；20033 已经在该图；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.returnStoneUse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnStoneUseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "使用后的角色（含目标图与落点）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ReturnStoneUseResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "使用回城石（回到目标安全地图的复活点）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ReturnStoneUseResultDto"
+        }
+      }
+    },
     "/roles/{id}/bag-use-batch": {
       "post": {
         "description": "自动使用的热路径：一次请求用掉若干格物品，**规则与 drug-use / money-use / level-scroll-use 完全同一份**（服务端把三条单条路径的判定抽成同一批私有助手），区别只在「一次解码、一次落库、revision 只 +1」。\n**逐条失败不整单回滚**：用不动的那一格记 `{ ok:false, code, message }` 继续下一条（自动使用「能用的都用了」的语义）；但**一条都没成功时**按第一条的码抛错（20013 / 20014 / 20030 / 20023 / 20031 / 20024~20026），单条接口的错误语义不变。\n`count` 是「这一格最多用几件」：叠放的一堆可以一次用完，逐次扣减，用不动就停在那一格；一次请求最多真正用掉 64 件（再多交给下一轮）。\n客户端只报「用哪几格、每格几件」：回血量 / 入账金额 / 等级区间 / 冷却一律读库现算。\n\n带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4192,6 +4256,7 @@
                 "moneyItem",
                 "levelScroll",
                 "rebirth",
+                "returnStone",
                 "teleport",
                 "world_map",
                 "config"
@@ -4498,6 +4563,7 @@
                 "moneyItem",
                 "levelScroll",
                 "rebirth",
+                "returnStone",
                 "teleport",
                 "world_map",
                 "config"
@@ -11037,6 +11103,301 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveRebirthResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/return-stones": {
+      "get": {
+        "description": "一颗石头 = 一张目标安全地图。`keyword` 模糊匹配 id / 名称 / 描述 / 目标图 id；`targetMapId` 只看回某一张图的石头。\n\n`targetMapId` 是**安全地图 id**（`maps` 里 type = 0 的图），使用后落到该图的**复活点** —— 落点不在这里配，运营在地图页点复活点即可。\n\n叠加上限封顶 9999（默认也是 9999）；`sellPrice` 是回收价（0 = 不可回收），**商城上架归商城定价管理**，不在这里。\n\n**排序**：`sort` 取 `id` / `label` / `targetMapId` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认 id 升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminReturnStone.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 描述 / 目标图 id",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "targetMapId",
+            "required": false,
+            "in": "query",
+            "description": "只看回某一张图的石头（目标地图 id）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ReturnStonePageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "回城石列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ReturnStonePageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/ReturnStoneQueryDto"
+        }
+      },
+      "post": {
+        "description": "**只填目标图就能建**：`id` / 名称 / 描述都可省 —— 缺省派生 `return_stone_<图 id>`、「回城石·图名」、「使用后回到「图名」的复活点。」。\n\n- `targetMapId` 必须是**存在的安全地图**（`maps.type = 0`，即「安全地图」），否则 409（`50158`）。\n- `id` 撞已有行 → 409（`50157`）—— 同一张图默认只建一颗，要一图多颗请自己填 id。\n- `maxStack` 缺省 9999，上限也是 9999。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminReturnStone.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReturnStoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的回城石",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ReturnStoneDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建回城石（一颗石头指向一张安全地图）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ReturnStoneDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/return-stones/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `targetMapId`：目标安全地图 —— **改完立刻生效**（使用结算读库，不读快照）。改成一个不存在 / 非安全图的 id → 409（`50158`）。\n- `label` / `description` / `icon`：文案与图标（图标留空 = 游戏里不显示图标）。\n- `maxStack` / `sellPrice`：叠加上限 / 回收价（0 = 不可回收）。\n- **`id` 不可改**（路径参数就是主键）：改 id 等于换一件物品，玩家背包里的旧 id 会全变成认不出的格子。\n- `id` 不存在 → 404（`50156`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminReturnStone.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "回城石 id（如 return_stone_0）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateReturnStoneDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的回城石",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ReturnStoneDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑回城石",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ReturnStoneDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删配置行。**不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」——客户端与结算都只是安静跳过（用不了，也不报错）。\n\n`id` 不存在 → 404（`50156`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminReturnStone.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "回城石 id（如 return_stone_9）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveReturnStoneResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除回城石",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveReturnStoneResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -23078,6 +23439,155 @@
           "revision"
         ]
       },
+      "ReturnStoneUseResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "itemId": {
+            "type": "string",
+            "description": "使用的回城石 id（如 return_stone_0）"
+          },
+          "mapId": {
+            "type": "string",
+            "description": "目标安全地图 id（客户端据此切图）"
+          },
+          "mapLabel": {
+            "type": "string",
+            "description": "目标地图名（提示文案用）"
+          },
+          "landingX": {
+            "type": "number",
+            "description": "落点世界坐标 X（目标图复活点）"
+          },
+          "landingY": {
+            "type": "number",
+            "description": "落点世界坐标 Y（目标图复活点）"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "itemId",
+          "mapId",
+          "mapLabel",
+          "landingX",
+          "landingY"
+        ]
+      },
+      "ReturnStoneUseDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "背包行",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "col": {
+            "type": "number",
+            "description": "背包列",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）：客户端读到的值，与服务端不一致时 20006，需先拉最新存档（B62 / #820）",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "revision"
+        ]
+      },
       "BagUseBatchItemDto": {
         "type": "object",
         "properties": {
@@ -31861,6 +32371,197 @@
           "removed"
         ]
       },
+      "ReturnStoneDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "物品 id（如 return_stone_0；背包按它引用）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名称（如「回城石·青溪村」）"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径；空串 = 不显示图标）"
+          },
+          "targetMapId": {
+            "type": "string",
+            "description": "目标安全地图 id（`maps.id`）。使用后落到该图的**复活点** —— 落点不单独配，运营在地图页点复活点即可"
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（上限 9999）"
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售）"
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色、不可交易"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "icon",
+          "targetMapId",
+          "maxStack",
+          "sellPrice",
+          "bindOnDrop",
+          "updatedAt"
+        ]
+      },
+      "ReturnStonePageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的回城石",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnStoneDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateReturnStoneDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "物品 id（缺省按目标图派生 return_stone_<图 id>）；小写字母开头、字母数字下划线",
+            "maxLength": 64
+          },
+          "targetMapId": {
+            "type": "string",
+            "description": "目标安全地图 id（必须是 maps 里 type = 0 的图）",
+            "example": "0"
+          },
+          "label": {
+            "type": "string",
+            "description": "名称（缺省按目标图派生「回城石·图名」）",
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（缺省按目标图生成）",
+            "maxLength": 200
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径；留空 = 不显示图标）",
+            "maxLength": 200
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（缺省 9999，上限 9999）",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售；缺省 0）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（#789；缺省 false）"
+          }
+        },
+        "required": [
+          "targetMapId"
+        ]
+      },
+      "UpdateReturnStoneDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名称（不传则不改）",
+            "maxLength": 20
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（不传则不改）",
+            "maxLength": 200
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（不传则不改）",
+            "maxLength": 200
+          },
+          "targetMapId": {
+            "type": "string",
+            "description": "目标安全地图 id（不传则不改；必须是 type = 0 的图）"
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（不传则不改）",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（不传则不改）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（#789；不传则不改）"
+          }
+        }
+      },
+      "RemoveReturnStoneResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删除的回城石 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
       "TeleportDto": {
         "type": "object",
         "properties": {
@@ -35547,6 +36248,13 @@
               "$ref": "#/components/schemas/LevelScrollDto"
             }
           },
+          "returnStones": {
+            "description": "回城石（#1780：使用后回到某一张安全地图的复活点）。一颗石头 = 一张目标图；目标图与使用结算读服务端表，客户端只负责陈列与「用哪一格」",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnStoneDto"
+            }
+          },
           "items": {
             "description": "物品与材料配置（MATERIAL / OTHER 大类）",
             "type": "array",
@@ -35748,6 +36456,7 @@
           "drugs",
           "moneyItems",
           "levelScrolls",
+          "returnStones",
           "items",
           "monsters",
           "monsterPresentations",
@@ -41496,6 +42205,48 @@
           }
         }
       },
+      "ReturnStoneQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 描述 / 目标图 id"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          },
+          "targetMapId": {
+            "type": "string",
+            "description": "只看回某一张图的石头（目标地图 id）"
+          }
+        }
+      },
       "TeleportQueryDto": {
         "type": "object",
         "properties": {
@@ -41654,6 +42405,7 @@
               "moneyItem",
               "levelScroll",
               "rebirth",
+              "returnStone",
               "teleport",
               "world_map",
               "config"

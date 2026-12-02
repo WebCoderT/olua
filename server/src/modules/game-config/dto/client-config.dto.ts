@@ -4,6 +4,7 @@ import { ValidateNested } from "class-validator";
 import { DrugDto } from "./drug.dto";
 import { MoneyItemDto } from "./money-item.dto";
 import { LevelScrollDto } from "./level-scroll.dto";
+import { ReturnStoneDto } from "./return-stone.dto";
 import { RuntimeParamsDto } from "./runtime-params.dto";
 import { DropTableDto, MonsterDropDto } from "./drop.dto";
 import { EquipmentMetaDto, EquipmentSlotDto, EquipmentVariantDto } from "./equipment.dto";
@@ -80,6 +81,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => LevelScrollDto)
   levelScrolls!: LevelScrollDto[];
+
+  @ApiProperty({
+    description:
+      "回城石（#1780：使用后回到某一张安全地图的复活点）。一颗石头 = 一张目标图；" +
+      "目标图与使用结算读服务端表，客户端只负责陈列与「用哪一格」",
+    type: [ReturnStoneDto],
+  })
+  @Type(() => ReturnStoneDto)
+  returnStones!: ReturnStoneDto[];
 
   @ApiProperty({ description: "物品与材料配置（MATERIAL / OTHER 大类）", type: [ItemDto] })
   @Type(() => ItemDto)

@@ -164,6 +164,7 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/drugs", label: "药品配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/money-items", label: "货币道具", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/level-scrolls", label: "升级卷轴", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/return-stones", label: "回城石", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/fashions", label: "时装配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/mall", label: "商城", permission: PERMISSION.GAME_CONFIG_READ },
         ],
