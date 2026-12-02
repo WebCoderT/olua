@@ -25,8 +25,9 @@
   "dialogs/MapTeleportDialog.prefab": 0,
   "dialogs/MapTeleportGrid.prefab": 0,
   "dialogs/MapTeleportGroupTitle.prefab": 0,
+  "dialogs/NpcShopCard.prefab": 0,
+  "dialogs/NpcShopCardRow.prefab": 0,
   "dialogs/NpcShopDialog.prefab": 0,
-  "dialogs/NpcShopRow.prefab": 0,
   "dialogs/PartyDialog.prefab": 0,
   "dialogs/QuestDetailDialog.prefab": 0,
   "dialogs/QuestDialog.prefab": 0,
@@ -87,5 +88,6 @@
   "lib/TabItem.prefab": 0,
   "lib/TextLabel.prefab": 0,
   "lib/ToneButton.prefab": 0,
+  "dialogs/NpcShopRow.prefab": 0,
   "scenes/LoginView.prefab": 0
 }
