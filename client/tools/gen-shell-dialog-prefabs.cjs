@@ -4,7 +4,7 @@
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `SettingsDialog.prefab`（设置：460×220，两行动作）
- * - `MapTeleportDialog.prefab`（大陆传送官：600×500，滚动区 + 分组标题 + 网格 + 地图格模板）
+ * - `MapTeleportDialog.prefab`（大陆传送官：600×500，滚动区 + 分组标题 / 网格 / 地图格实例）
  *
  * 与批 2a（`gen-overlay-dialog-prefabs.cjs`，全屏遮罩三窗）的区别：这两个弹窗**有外壳** ——
  * 壳体由 `DialogFrame.prefab` 提供（`createDialog` / `BaseDialog.openFrame` 实例化它），
@@ -19,13 +19,45 @@
  *
  * 用法：node client/tools/gen-shell-dialog-prefabs.cjs
  */
+const fs = require("fs");
+const path = require("path");
 const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
 // #1788：传送弹窗的内容要铺「当前库里真实有哪些图」—— 从配置快照读（与库同源）
 const { readMapGroups } = require("./lib/config-seed.cjs");
+// #1791：传送弹窗的标题 / 网格 / 格子三件内容件，构造与各自 prefab 共用一份
+const { MAP_TELEPORT, addMapGrid } = require("./lib/map-teleport-parts.cjs");
 
 const T = TOKENS;
 /** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
 const PANEL_MD = { width: 600, height: 500 };
+
+/**
+ * 传送弹窗三件内容件的 prefab（#1791）
+ *
+ * `rel` 是相对 `client/assets` 的路径，`root` 是目标 prefab 的根节点名 —— 摆实例时
+ * `_name` override 打到它身上（`appendPrefabInstance` 按根节点名找 localID）。
+ * 三份由 `gen-map-teleport-prefabs.cjs` 生成；这里只引用，不改它们的内容。
+ */
+const TITLE_PREFAB = { rel: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab", root: "MapTeleportGroupTitle" };
+/** 两份内容件根上的脚本组件类型（文案 / 数据 props 打在它们身上，实例根一层即可） */
+const TITLE_COMP = scriptType("ui/components/dialogs/MapTeleportGroupTitle.ts.meta");
+const CELL_COMP = scriptType("ui/components/dialogs/MapTeleportCell.ts.meta");
+const GRID_PREFAB = { rel: "ui/prefabs/dialogs/MapTeleportGrid.prefab", root: "MapTeleportGrid" };
+const CELL_PREFAB = { rel: "ui/prefabs/dialogs/MapTeleportCell.prefab", root: "MapTeleportCell" };
+
+/**
+ * 把 prefab 写成**资源引用**（`{__uuid__, __expectedType__}`，#1655 / #1791）
+ *
+ * 编辑器属性面板只有拿到这种形状才显示成「一个能点开 / 跳转的 prefab」；写字符串路径
+ * 只是一个空槽。uuid 从目标 `.prefab.meta` **现读** —— 手抄一份迟早和 meta 漂开，
+ * 而错 uuid 在编辑器里看不出来、运行时才变成空字段。
+ */
+function prefabRef(entry) {
+  const metaPath = path.join(__dirname, "..", "assets", `${entry.rel}.meta`);
+  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
+  if (!meta.uuid) throw new Error(`${metaPath} 里没有 uuid —— prefab 的 meta 丢了？`);
+  return { __uuid__: meta.uuid, __expectedType__: "cc.Prefab" };
+}
 
 //#region SettingsDialog（configs/layout/dialogs/system.ts 的 settingsDialogLayout）
 /**
@@ -98,38 +130,36 @@ function buildSettings() {
 /**
  * 大陆传送官：内容全是滚动区里的「分组标题 + 地图格网格」，每格 = 地图按钮 + 下方等级行
  *
+ * ## 内容件是三份共用 prefab（#1791）
+ *
+ * - `MapTeleportGroupTitle.prefab` → content 里摆实例，名字 override 成 `map_group_title_<type>`
+ * - `MapTeleportCell.prefab` → 网格下摆实例，名字 override 成 `map_cell_<mapId>`
+ * - `MapTeleportGrid.prefab` → 网格**这一层只能当普通节点**（实例没有 `_children`，不能容纳
+ *   格子）。它的构造与网格 prefab 共用 `lib/map-teleport-parts.cjs` 的 `addMapGrid()`，
+ *   所以两边不会漂；prefab 那份给运行时「出现新分组」兜底实例化。
+ *
+ * 三份的 uuid 现读各自 `.prefab.meta` 写进 `MapTeleportBody` 的三个 `@property({type: Prefab})`
+ * 字段（#1655 同款）：选中根节点，属性面板上就是三个能点开/跳转的 prefab 槽位。
+ *
  * ## prefab 里放的是真实内容（#1788）
  *
- * `map_teleport_content` 下按服务端分组顺序铺**当前快照里的每一张图**（数据来自
- * `server/data/config-sync.sql` 的 `maps` 表）—— 打开 prefab 就是一张能看的传送弹窗，
- * 不用运行、也不是示意图。运营改完库重导快照后重跑本生成器，prefab 跟着更新。
+ * 分组与地图来自 `server/data/config-sync.sql` 的 `maps` 表（`lib/config-seed.cjs` 现解析）——
+ * 打开 prefab 就是一张能看的传送弹窗：3 个分组标题、3 个网格、8 个格子，数与排布都是真的。
+ * 运营改完库重导快照后重跑本生成器（先跑 `gen-map-teleport-prefabs.cjs`），prefab 跟着更新。
  *
- * 每个地图格有**两态**（常态 / 锁定），各一套按钮与等级行：
+ * **文案是样板值**：分组名与地图名由 `MapTeleportBody.render()` 运行时写 —— 实例化后
+ * 「宿主 → 实例 → TextLabel 实例」是两层 override，3.8.7 未验证（与 `SkillRow` 同款）。
+ *
+ * 每格两态（常态 / 锁定）各一套按钮与等级行，运行时只切 `active`：
  * - `map_button`（normal 档）+ `map_level`（次要文字色）
  * - `map_button_locked`（disabled 档）+ `map_level_locked`（警告色）
- *
- * 运行时按角色等级只切 `active`（`MapTeleportBody`），不再 `addComponent(UIOpacity)` 压暗、
- * 也不再改 `Label.color` —— 代码只填文案与显隐。
- *
- * ## 模板区
- *
- * `map_templates`（整块 inactive）里仍留三份模板：数据比 prefab 里铺的格子多时
- * （运营加了图但没重跑生成器）用它兜底克隆，并 warn 提示重跑。正常情况下不会走到。
  */
 function buildTeleport() {
   const b = new PrefabBuilder("MapTeleportDialog");
   const W = PANEL_MD.width;
   const H = PANEL_MD.height;
   /** 内容视口（layout.content）：580×430，左右各留 10、上下各留 35 */
-  const VIEW = { width: 580, height: 430 };
-  /** 分组标题（layout.groupTitle）与网格间距（layout.grid） */
-  const GROUP_TITLE = { height: 20, fontSize: 14 };
-  const GRID = { spacingX: 20, spacingY: 12 };
-  /** 地图按钮格（layout.cell）：123×52 = 按钮 36 + 间距 2 + 等级行 14 */
-  const CELL = { width: 123, height: 52, levelHeight: 14, levelFontSize: 10 };
-  const BUTTON = { width: CELL.width, height: 36, fontSize: 14 };
-  const BUTTON_Y = (CELL.height - BUTTON.height) / 2;
-  const LEVEL_Y = -(CELL.height - CELL.levelHeight) / 2;
+  const VIEW = MAP_TELEPORT.view;
 
   const root = b.node("MapTeleportDialog", null, {});
   b.ui(root, W, H);
@@ -147,115 +177,42 @@ function buildTeleport() {
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 16 });
   b.scrollView(scroll, content);
 
-  /** 一个地图格（两态一次生成）：`active` 只切状态，外观全在 prefab 里 */
-  const addCell = (parentId, opt) => {
-    const cell = b.group(opt.name, parentId, { x: 0, y: 0, w: CELL.width, h: CELL.height });
-    b.toneButton("map_button", cell, {
-      x: 0,
-      y: BUTTON_Y,
-      w: BUTTON.width,
-      h: BUTTON.height,
-      text: opt.label,
-      fontSize: BUTTON.fontSize,
-      tone: "normal",
-      index: 0,
-    });
-    b.text("map_level", cell, {
-      x: 0,
-      y: LEVEL_Y,
-      w: CELL.width,
-      h: CELL.levelHeight,
-      text: opt.levelText,
-      fontSize: CELL.levelFontSize,
-      color: T.text[3],
-      index: 1,
-    });
-    b.toneButton("map_button_locked", cell, {
-      x: 0,
-      y: BUTTON_Y,
-      w: BUTTON.width,
-      h: BUTTON.height,
-      text: opt.label,
-      fontSize: BUTTON.fontSize,
-      tone: "disabled",
-      active: false,
-      index: 2,
-    });
-    b.text("map_level_locked", cell, {
-      x: 0,
-      y: LEVEL_Y,
-      w: CELL.width,
-      h: CELL.levelHeight,
-      text: opt.levelText,
-      fontSize: CELL.levelFontSize,
-      color: T.amber,
-      active: false,
-      index: 3,
-    });
-    return cell;
-  };
-
-  // ③ 真实内容：按快照的分组与地图铺满（编辑器打开即所见即所得）
+  // ③ 真实内容：按快照的分组与地图铺满（标题与格子是共用 prefab 的实例）
   for (const group of readMapGroups()) {
     if (!group.maps.length) continue;
-    b.text(`map_group_title_${group.type}`, content, {
-      x: 0,
-      y: 0,
-      w: VIEW.width,
-      h: GROUP_TITLE.height,
-      text: group.label,
-      fontSize: GROUP_TITLE.fontSize,
-      color: T.gold[4],
+    const titleName = `map_group_title_${group.type}`;
+    b.instance(content, {
+      rel: TITLE_PREFAB.rel,
+      name: titleName,
+      overrides: [
+        { node: TITLE_PREFAB.root, path: ["_name"], value: titleName },
+        // 文案走组件的 props（实例根一层）—— 实例内部的 TextLabel 是第二层，override 进不去
+        { comp: `${TITLE_PREFAB.root}|${TITLE_COMP}`, path: ["title"], value: group.label },
+      ],
     });
-    const grid = b.group(`map_grid_${group.type}`, content, { x: 0, y: 0, w: VIEW.width, h: 0, anchor: [0.5, 1] });
-    b.layout(grid, {
-      type: "grid",
-      resizeMode: 1,
-      spacingX: GRID.spacingX,
-      spacingY: GRID.spacingY,
-      cellWidth: CELL.width,
-      cellHeight: CELL.height,
-    });
+    const grid = addMapGrid(b, content, { name: `map_grid_${group.type}` });
     for (const map of group.maps) {
-      addCell(grid, {
-        name: `map_cell_${map.id}`,
-        label: map.label,
-        // 与服务端一致：0 = 不限等级（文案模板见 world.ts 的 texts.level / texts.unlimited）
-        levelText: map.level > 0 ? `Lv.${map.level}` : "不限",
+      const cellName = `map_cell_${map.id}`;
+      b.instance(grid, {
+        rel: CELL_PREFAB.rel,
+        name: cellName,
+        overrides: [
+          { node: CELL_PREFAB.root, path: ["_name"], value: cellName },
+          // 与服务端一致：0 = 不限等级（文案模板见 world.ts 的 texts.level / texts.unlimited）
+          { comp: `${CELL_PREFAB.root}|${CELL_COMP}`, path: ["mapName"], value: map.label },
+          { comp: `${CELL_PREFAB.root}|${CELL_COMP}`, path: ["levelText"], value: map.level > 0 ? `Lv.${map.level}` : "不限" },
+        ],
       });
     }
   }
 
-  // ④ 三类模板（整块 inactive；只在「数据比 prefab 铺的格子多」时兜底克隆）
-  const templates = b.node("map_templates", root, { active: false });
-  b.ui(templates, 0, 0);
-  const groupTitle = b.text("map_group_title", templates, {
-    x: 0,
-    y: 0,
-    w: VIEW.width,
-    h: GROUP_TITLE.height,
-    text: "安全地图",
-    fontSize: GROUP_TITLE.fontSize,
-    color: T.gold[4],
-  });
-  const grid = b.group("map_grid", templates, { x: 0, y: 0, w: VIEW.width, h: 0, anchor: [0.5, 1] });
-  b.layout(grid, {
-    type: "grid",
-    resizeMode: 1,
-    spacingX: GRID.spacingX,
-    spacingY: GRID.spacingY,
-    cellWidth: CELL.width,
-    cellHeight: CELL.height,
-  });
-  const cell = addCell(templates, { name: "map_cell", label: "青溪村", levelText: "不限" });
-
-  // 根挂 Body 组件：@property 只引「窗口级容器 + 模板」——分组与格子按契约名字在 content 里取
+  // 根挂 Body 组件：窗口级容器 + 三份内容件 prefab（#1655：字段引用在 Inspector 里可见可跳）
   b.custom(scriptType("ui/components/dialogs/MapTeleportBody.ts.meta"), root, {
     scroll: { __id__: scroll },
     content: { __id__: content },
-    groupTitleTemplate: { __id__: groupTitle },
-    gridTemplate: { __id__: grid },
-    cellTemplate: { __id__: cell },
+    groupTitlePrefab: prefabRef(TITLE_PREFAB),
+    gridPrefab: prefabRef(GRID_PREFAB),
+    cellPrefab: prefabRef(CELL_PREFAB),
   });
   return b;
 }
