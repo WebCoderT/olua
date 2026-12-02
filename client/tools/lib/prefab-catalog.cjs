@@ -17,6 +17,8 @@
  * `system` 通用系统（确认 / 设置 / 举报 / 公告 / 死亡）、`role` 角色养成、
  * `item` 背包与商城、`social` 社交帮会、`quest` 任务与排行、`world` 地图与传送、
  * `skill` 技能、`hud` 常驻 HUD、`shell` 弹窗外壳。
+ * （#1815 曾有 `scene` 场景整版域，#1819 起登录界面直接建进场景、不再单独成 prefab，
+ * 域随之撤销。）
  *
  * 新加 prefab 必须在这里登记，否则 `tools/audit-prefab-composition.cjs` 会报
  * 「未登记」—— 这一条替代了「按目录猜归属」。
@@ -45,6 +47,8 @@ const BASE = [
   "RatioBar",
   "SpriteSlot",
   "SpriteButton",
+  // 第三批（#1819）：输入框（EditBox + 引擎约定的 TEXT_LABEL / PLACEHOLDER_LABEL 子节点）
+  "InputField",
 ];
 
 /** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */

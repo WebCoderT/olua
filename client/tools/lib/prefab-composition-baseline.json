@@ -70,6 +70,7 @@
   "lib/Divider.prefab": 0,
   "lib/Dot.prefab": 0,
   "lib/GlassPanel.prefab": 0,
+  "lib/InputField.prefab": 0,
   "lib/ListRow.prefab": 0,
   "lib/Panel.prefab": 0,
   "lib/RatioBar.prefab": 0,
@@ -83,5 +84,6 @@
   "lib/TabBar.prefab": 0,
   "lib/TabItem.prefab": 0,
   "lib/TextLabel.prefab": 0,
-  "lib/ToneButton.prefab": 0
+  "lib/ToneButton.prefab": 0,
+  "scenes/LoginView.prefab": 0
 }

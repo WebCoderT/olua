@@ -38,6 +38,8 @@ const LIB_PARTS = {
   circle: { rel: "ui/prefabs/lib/Circle.prefab", root: "Circle" },
   spriteSlot: { rel: "ui/prefabs/lib/SpriteSlot.prefab", root: "SpriteSlot" },
   spriteButton: { rel: "ui/prefabs/lib/SpriteButton.prefab", root: "SpriteButton" },
+  /** #1819：输入框（EditBox + 引擎约定 TEXT_LABEL / PLACEHOLDER_LABEL 子节点） */
+  inputField: { rel: "ui/prefabs/lib/InputField.prefab", root: "InputField" },
 };
 
 /** 给实例打「几何 + 组件字段」override 的公共尾巴（第二批三种件共用） */
@@ -57,15 +59,19 @@ function geometryOverrides(root, opt) {
 /** 默认屏幕尺寸（`configs/utils/layout/ScreenLayout.designResolution`） */
 const SCREEN = { width: 1920, height: 1080 };
 
-/** 全屏遮罩实例（缺省铺满整屏，与旧 `screenRoot()` 的 mask 等价） */
+/** 全屏遮罩实例（缺省铺满整屏，与旧 `screenRoot()` 的 mask 等价；`opt.color` 覆盖 FillRect 颜色） */
 function addScrim(b, parentId, opt = {}) {
   const part = LIB_PARTS.scrim;
+  const overrides = [
+    { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? SCREEN.width, opt.h ?? SCREEN.height) },
+  ];
+  if (opt.color) {
+    overrides.push({ comp: `${part.root}|${scriptType("ui/components/common/FillRect.ts.meta")}`, path: ["fillColor"], value: opt.color });
+  }
   return b.instance(parentId, {
     rel: part.rel,
     name: opt.name ?? part.root,
-    overrides: [
-      { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? SCREEN.width, opt.h ?? SCREEN.height) },
-    ],
+    overrides,
   });
 }
 
@@ -217,6 +223,37 @@ function addSpriteButton(b, parentId, opt = {}) {
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
+/**
+ * 输入框实例（`lib/InputField.prefab`，#1819）：GlassPanel 底 + EditBox 挂根 +
+ * 引擎约定名字的 `TEXT_LABEL` / `PLACEHOLDER_LABEL` 子节点
+ *
+ * 本体缺省 = 登录页账号框那档（408×44 / 字号 14 / 行高 34 / 占位 "请输入" / 不掩码）。
+ * `opt.placeholder` 同时打 `_placeholder`（运行时占位）与 `PLACEHOLDER_LABEL._string`
+ * （编辑器显示）—— 两者不同源就会出现「编辑器一套、运行时一套」的分叉。`opt.password`
+ * 掩码、`opt.textWidth` 压窄 label 内容尺寸（图标占位更宽的界面用）。
+ * 消费方拿到占位节点后 `getComponent(EditBox)` 直取（EditBox 挂实例根）。
+ */
+function addInputField(b, parentId, opt = {}) {
+  const part = LIB_PARTS.inputField;
+  const overrides = geometryOverrides(part.root, opt);
+  if (opt.textWidth != null) {
+    // label 内容尺寸：默认根宽 - 24（左右内边距），图标占位更宽的界面给实际宽度
+    const labelSize = size(opt.textWidth, opt.h ?? 44);
+    for (const node of ["TEXT_LABEL", "PLACEHOLDER_LABEL"]) {
+      overrides.push({ node, path: ["_contentSize"], value: labelSize });
+    }
+  }
+  if (opt.placeholder != null) {
+    overrides.push({ comp: `${part.root}|cc.EditBox`, path: ["_placeholder"], value: opt.placeholder });
+    // 两枚 cc.Label 分属 TEXT_LABEL / PLACEHOLDER_LABEL 宿主，键必须带宿主名区分
+    overrides.push({ comp: "PLACEHOLDER_LABEL|cc.Label", path: ["_string"], value: opt.placeholder });
+  }
+  if (opt.password != null) {
+    overrides.push({ comp: `${part.root}|cc.EditBox`, path: ["_inputFlag"], value: opt.password ? 0 : 5 });
+  }
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
+}
+
 module.exports = {
   LIB_PARTS,
   SCREEN,
@@ -230,6 +267,7 @@ module.exports = {
   addCircle,
   addSpriteSlot,
   addSpriteButton,
+  addInputField,
   /** `FillRect` 的缺省金色，供调用方比较「是否等于 prefab 缺省」 */
   DIVIDER_DEFAULT_COLOR: TOKENS.gold[3],
 };
