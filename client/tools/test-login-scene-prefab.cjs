@@ -75,7 +75,6 @@ const LOGIN_REF_FIELDS = [
   "loginButtonNode",
   "registerNode",
   "repairNode",
-  "eyeIconNode",
   "bottombarLinkNodes",
 ];
 
@@ -130,8 +129,12 @@ function inputFieldFailures(objs) {
   const rootIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
   if (rootIdx < 0) return ["InputField.prefab 找不到无父根节点"];
   if (objs[rootIdx]._name !== "InputField") problems.push(`根节点名应为 InputField，实际 ${objs[rootIdx]._name}`);
-  const compRef = (objs[rootIdx]._components ?? []).find((r) => objs[r.__id__]?.__type__ === "cc.EditBox");
-  if (!compRef) return ["InputField 根节点没挂 cc.EditBox"];
+  // #1826 结构：EditBox 挂 edit 子节点（图标槽让位 = 缩 edit 区），InputField.ts 组件挂根
+  const children = (objs[rootIdx]._children ?? []).map((r) => ({ id: r.__id__, node: objs[r.__id__] }));
+  const editNode = children.find((c) => c.node?._name === "edit");
+  if (!editNode) return ["InputField 缺 edit 子节点（EditBox 必须挂它，引擎按它尺寸摆 label）"];
+  const compRef = (editNode.node._components ?? []).find((r) => objs[r.__id__]?.__type__ === "cc.EditBox");
+  if (!compRef) return ["edit 子节点没挂 cc.EditBox"];
   const editBox = objs[compRef.__id__];
   // 引擎约定：_textLabel / _placeholderLabel 必须指向 TEXT_LABEL / PLACEHOLDER_LABEL
   // 名字的子节点上的 Label —— 名字错 = 引擎懒建默认 "Label"（#1819 用户实测）
@@ -184,6 +187,33 @@ function inputFieldFailures(objs) {
   else {
     const info = plateNode._prefab ? objs[plateNode._prefab.__id__] : null;
     if (!info?.instance) problems.push("plate 不是嵌套 prefab 实例 —— 底板应走 lib/GlassPanel.prefab");
+  }
+  // #1826：prefix/suffix 图标槽（内联 cc.Sprite，缺省隐藏）+ InputField.ts 组件挂根接线
+  for (const slotName of ["prefix_icon", "suffix_icon"]) {
+    const slot = children.find((c) => c.node?._name === slotName);
+    if (!slot) {
+      problems.push(`缺 ${slotName} 图标槽（Web UI 库式封装，图标是组件内置槽位）`);
+      continue;
+    }
+    if (slot.node._active !== false) problems.push(`${slotName} 缺省应为隐藏（_active=false），图标由消费方 override/运行时给`);
+    const spriteRef = (slot.node._components ?? []).find((r) => objs[r.__id__]?.__type__ === "cc.Sprite");
+    if (!spriteRef) problems.push(`${slotName} 没挂 cc.Sprite`);
+    else if (objs[spriteRef.__id__]._sizeMode !== 0) problems.push(`${slotName} 的 Sprite _sizeMode 不是 CUSTOM(0) —— AUTO 会跟随 frame 尺寸撑变形`);
+  }
+  // InputField.ts 组件挂根：editNode / prefixIconNode / suffixIconNode 引用有效
+  const scriptTypeOf = objs[rootIdx]._components ?? [];
+  const fieldComp = scriptTypeOf.map((r) => objs[r.__id__]).find((c) => c && c.editNode !== undefined);
+  if (!fieldComp) problems.push("根节点没挂 InputField.ts 组件（editNode/prefixIconNode/suffixIconNode 引用载体）");
+  else {
+    const editTarget = objs[fieldComp.editNode?.__id__];
+    if (editTarget?._name !== "edit") problems.push("InputField 组件 editNode 没指向 edit 子节点");
+    for (const [k, name] of [["prefixIconNode", "prefix_icon"], ["suffixIconNode", "suffix_icon"]]) {
+      const t = objs[fieldComp[k]?.__id__];
+      if (t?._name !== name) problems.push(`InputField 组件 ${k} 没指向 ${name} 槽节点`);
+    }
+    if (fieldComp.prefixWidth !== 40 || fieldComp.suffixWidth !== 40) {
+      problems.push("InputField 组件让位宽 prefixWidth/suffixWidth 应为 40（与场景 override 的 edit 让位口径一致）");
+    }
   }
   return problems;
 }
@@ -330,7 +360,8 @@ try {
   {
     const tamperedInput = JSON.parse(JSON.stringify(inputFieldObjs.map((o) => (o ? { ...o } : o))));
     const rootIdx = tamperedInput.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
-    const compRef = tamperedInput[rootIdx]._components.find((r) => tamperedInput[r.__id__]?.__type__ === "cc.EditBox");
+    const editNode = (tamperedInput[rootIdx]._children ?? []).map((r) => tamperedInput[r.__id__]).find((n) => n?._name === "edit");
+    const compRef = (editNode?._components ?? []).find((r) => tamperedInput[r.__id__]?.__type__ === "cc.EditBox");
     delete tamperedInput[compRef.__id__]._textLabel;
     check("反证：InputField 丢 _textLabel 必须报错", inputFieldFailures(tamperedInput).some((p) => p.includes("_textLabel")), "断言没抓住 = InputField 结构断言失效");
     const renamed = JSON.parse(JSON.stringify(inputFieldObjs.map((o) => (o ? { ...o } : o))));
@@ -340,8 +371,8 @@ try {
   }
   if (compIdx !== undefined) {
     const tampered = JSON.parse(JSON.stringify(sceneObjs.map((o) => (o ? { ...o } : o))));
-    delete tampered[compIdx].eyeIconNode;
-    check("反证：删掉 eyeIconNode 必须报错", loginCompFailures(tampered, compIdx).some((p) => p.includes("eyeIconNode")), "断言没抓住 = 接线断言失效");
+    delete tampered[compIdx].registerNode;
+    check("反证：删掉 registerNode 必须报错", loginCompFailures(tampered, compIdx).some((p) => p.includes("registerNode")), "断言没抓住 = 接线断言失效");
   }
 
   if (failures > 0) {

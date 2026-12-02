@@ -236,20 +236,34 @@ function addSpriteButton(b, parentId, opt = {}) {
 function addInputField(b, parentId, opt = {}) {
   const part = LIB_PARTS.inputField;
   const overrides = geometryOverrides(part.root, opt);
-  if (opt.textWidth != null) {
-    // label 内容尺寸：默认根宽 - 24（左右内边距），图标占位更宽的界面给实际宽度
-    const labelSize = size(opt.textWidth, opt.h ?? 44);
-    for (const node of ["TEXT_LABEL", "PLACEHOLDER_LABEL"]) {
-      overrides.push({ node, path: ["_contentSize"], value: labelSize });
-    }
+  // 图标槽（#1826）：frame 走 override 给（编辑器可见），active=true 才占位；
+  // edit 区几何按两侧槽宽让位（引擎 SIZE_CHANGED → label 自动重摆，运行时 InputField.applyLayout 兜底）
+  const slotWidth = 40;
+  let left = 0;
+  let right = 0;
+  if (opt.prefixFrame) {
+    left = slotWidth;
+    overrides.push({ node: "prefix_icon", path: ["_active"], value: true });
+    overrides.push({ comp: "prefix_icon|cc.Sprite", path: ["_spriteFrame"], value: opt.prefixFrame });
+  }
+  if (opt.suffixFrame) {
+    right = slotWidth;
+    overrides.push({ node: "suffix_icon", path: ["_active"], value: true });
+    overrides.push({ comp: "suffix_icon|cc.Sprite", path: ["_spriteFrame"], value: opt.suffixFrame });
+  }
+  if (opt.editWidth != null && opt.w != null) {
+    // edit 区让位几何（与 InputField.applyLayout 同一套算法：贴左槽右缘、宽度补满余下）
+    const x = -(opt.w ?? 0) / 2 + left + opt.editWidth / 2;
+    overrides.push({ node: "edit", path: ["_lpos"], value: vec3(x, 0, 0) });
+    overrides.push({ node: "edit", path: ["_contentSize"], value: size(opt.editWidth, opt.h ?? 44) });
   }
   if (opt.placeholder != null) {
-    overrides.push({ comp: `${part.root}|cc.EditBox`, path: ["_placeholder"], value: opt.placeholder });
+    overrides.push({ comp: "edit|cc.EditBox", path: ["_placeholder"], value: opt.placeholder });
     // 两枚 cc.Label 分属 TEXT_LABEL / PLACEHOLDER_LABEL 宿主，键必须带宿主名区分
     overrides.push({ comp: "PLACEHOLDER_LABEL|cc.Label", path: ["_string"], value: opt.placeholder });
   }
   if (opt.password != null) {
-    overrides.push({ comp: `${part.root}|cc.EditBox`, path: ["_inputFlag"], value: opt.password ? 0 : 5 });
+    overrides.push({ comp: "edit|cc.EditBox", path: ["_inputFlag"], value: opt.password ? 0 : 5 });
   }
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
 }
