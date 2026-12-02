@@ -42,6 +42,14 @@ const ALLOW = {
       "写 `_contentSize` 时落的是三段 localID），所以这条豁免**不再有技术理由**，只剩「DialogFrame 还没改成 " +
       "TextLabel 实例」这一条待办。重开条件：DialogFrame.prefab 的 Title/Eyebrow 换成 TextLabel 实例后清空本表",
   },
+  "ui/prefabs/lib/InputField.prefab": {
+    nodes: ["TEXT_LABEL", "PLACEHOLDER_LABEL"],
+    why:
+      "这两个名字是 EditBox 的**引擎约定**（edit-box.ts `_updateTextLabel` 按 `getChildByName('TEXT_LABEL')` " +
+      "复用并 `getComponent(Label)` 直取）：换成 TextLabel 实例的话占位节点上没有 Label 组件，引擎会当场再 " +
+      "addComponent 一枚默认 Label 叠出双份文字（#1819 用户实测）。名字必须一字不差、组件必须内联，" +
+      "所以「文字单一来源」在这里让位给「引擎约定名字」。重开条件：引擎改掉按名查找的约定（不会）",
+  },
 };
 
 const errors = [];

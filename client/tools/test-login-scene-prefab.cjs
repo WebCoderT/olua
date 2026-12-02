@@ -1,22 +1,26 @@
 #!/usr/bin/env node
 /**
- * 登录页整版静态化单测（#1815）
+ * 登录界面场景化单测（#1815 / #1819）
  *
- * 背景：登录界面从「Login.ts 运行时拼装」改为「LoginView.prefab + 场景挂实例」——
- * 编辑器打开 Login 场景直接可见可改，代码只留逻辑。这条链路哪里断了都表现为
- * 「登录页空白 / 组件引用悬空 / 输入框丢掩码」，所以结构要盯死。
+ * 背景：登录界面从「Login.ts 运行时拼装」到「LoginView.prefab + 场景挂实例」（#1815），
+ * 再到「直接建进 Login.scene + 输入框抽 lib/InputField.prefab」（#1819 用户口径：
+ * 打开场景即所见即所得，能拆的都拆）。这条链路哪里断了都表现为「登录页空白 /
+ * 组件引用悬空 / 输入框显示 Label / 输入框丢掩码」，所以结构要盯死。
  *
- * 盯的不变量（只校验结构与字段名，**不锁**颜色 / 字号 / 位置精确值：外观归 prefab，
+ * 盯的不变量（只校验结构与字段名，**不锁**颜色 / 字号 / 位置精确值：外观归场景 / prefab，
  * 编辑器里随便改）：
- * · LoginView.prefab：根节点挂 Login 组件，23 个引用字段全接线（2 枚弹窗 prefab +
- *   21 组节点引用，跨 prefab 组件按节点引）；职业标签三颗、每颗带两态底板
- *   （plate_idle / plate_active，选中板序列化为隐藏）；输入框两颗 EditBox 掩码 /
- *   单行模式序列化在位；全 prefab 零 Graphics（视觉全走 lib 实例）。
- * · Login.scene：Canvas 下 = 相机 + hero-bg 背景（贴登录底图）+ LoginView 实例；
- *   Canvas 不再挂 Login 组件（界面归 prefab）；Scene._prefab 登记嵌套实例根。
+ * · lib/InputField.prefab：根挂 cc.EditBox，_textLabel / _placeholderLabel 指向引擎约定
+ *   名字的 TEXT_LABEL / PLACEHOLDER_LABEL 子节点（引擎 _updateTextLabel 按
+ *   getChildByName 复用 —— 名字错一个字母就回退成懒建默认 "Label"，#1819 用户实测）；
+ *   占位文案与 label 的 _string 序列化在位；plate 是 GlassPanel 嵌套实例。
+ * · Login.scene：Canvas 下 = 相机 + hero-bg（贴登录底图）+ login_ui 树；Login 组件挂
+ *   login_ui 树根，23 个引用字段全接线且引用落点都是真节点；树内恰 2 枚 InputField
+ *   实例（账号 / 密码），掩码差异走实例 override；场景里全部 PrefabInstance 的
+ *   override 引用都指向 CCPropertyOverrideInfo（守搬树引用基 -1 的坑）；Scene._prefab
+ *   登记实例根；场景无孤儿对象。
  * · Login.ts 纯逻辑：没有 new Node / UiHelper.create* / addComponent(Graphics)，
- *   @property 字段与 prefab 接线一一对应。
- * · 反证：字段接线断言对「删掉一个字段的 prefab」必须红 —— 断言真有牙齿。
+ *   Web 端编辑期 Label 常显双保险显式接线（不接 = 打字看不见）。
+ * · 反证：对改坏的场景 / prefab 副本跑同一份断言，必须红 —— 断言真有牙齿。
  *
  * 用法：node client/tools/test-login-scene-prefab.cjs
  */
@@ -76,10 +80,10 @@ const LOGIN_REF_FIELDS = [
 ];
 
 /**
- * 结构断言本体（返回问题列表）：prefab 的原始对象数组 + Login 组件 id。
- * 单独抽出来是为了反证 —— 对改坏的 prefab 跑同一份断言，必须能报出错。
+ * Login 组件接线断言本体（返回问题列表）。单独抽出来是为了反证 ——
+ * 对改坏的场景副本跑同一份断言，必须能报出错。
  */
-function structureFailures(objs, compId) {
+function loginCompFailures(objs, compId) {
   const problems = [];
   const loginComp = objs[compId];
   // 23 个引用字段全在且非空（数组字段还要有元素）
@@ -117,63 +121,80 @@ function structureFailures(objs, compId) {
       problems.push("plate_active 底板没有序列化为隐藏（_active=false）—— 运行时首帧会闪选中态");
     }
   }
-  // 输入框：两颗 EditBox，掩码 / 单行模式序列化在位（prefab 是第一真相，运行时只双保险）
-  const byName = {};
-  objs.forEach((o, i) => {
-    if (o && o.__type__ === "cc.Node" && o._name) byName[o._name] = i;
-  });
-  const editBoxExpect = [
-    ["login_field_account_input", 5], // InputFlag.DEFAULT
-    ["login_field_password_input", 0], // InputFlag.PASSWORD
-  ];
-  for (const [nodeName, flag] of editBoxExpect) {
-    const nodeId = byName[nodeName];
-    if (nodeId === undefined) {
-      problems.push(`缺输入框节点 ${nodeName}`);
+  return problems;
+}
+
+/** InputField.prefab 结构断言本体（返回问题列表；反证同款复用） */
+function inputFieldFailures(objs) {
+  const problems = [];
+  const rootIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+  if (rootIdx < 0) return ["InputField.prefab 找不到无父根节点"];
+  if (objs[rootIdx]._name !== "InputField") problems.push(`根节点名应为 InputField，实际 ${objs[rootIdx]._name}`);
+  const compRef = (objs[rootIdx]._components ?? []).find((r) => objs[r.__id__]?.__type__ === "cc.EditBox");
+  if (!compRef) return ["InputField 根节点没挂 cc.EditBox"];
+  const editBox = objs[compRef.__id__];
+  // 引擎约定：_textLabel / _placeholderLabel 必须指向 TEXT_LABEL / PLACEHOLDER_LABEL
+  // 名字的子节点上的 Label —— 名字错 = 引擎懒建默认 "Label"（#1819 用户实测）
+  for (const [field, nodeName] of [
+    ["_textLabel", "TEXT_LABEL"],
+    ["_placeholderLabel", "PLACEHOLDER_LABEL"],
+  ]) {
+    const labelRef = editBox[field];
+    const label = labelRef ? objs[labelRef.__id__] : null;
+    if (!label || label.__type__ !== "cc.Label") {
+      problems.push(`EditBox.${field} 没指向 cc.Label`);
       continue;
     }
-    const compRef = (objs[nodeId]._components ?? []).map((r) => objs[r.__id__]).find((c) => c?.__type__ === "cc.EditBox");
-    if (!compRef) {
-      problems.push(`输入框节点 ${nodeName} 没挂 cc.EditBox`);
-      continue;
+    const host = objs[label.node.__id__];
+    if (host?._name !== nodeName) {
+      problems.push(`${field} 的宿主节点名应为 ${nodeName}（引擎按名字复用），实际 ${host?._name}`);
     }
-    if (compRef._inputMode !== 6) problems.push(`${nodeName} 的 _inputMode 不是 SINGLE_LINE(6)`);
-    if (compRef._inputFlag !== flag) problems.push(`${nodeName} 的 _inputFlag 不是 ${flag}`);
   }
-  // 全 prefab 零 Graphics：视觉全走 lib 实例（GlassPanel / Divider / SpriteSlot…）
-  const graphics = objs.filter((o) => o?.__type__ === "cc.Graphics");
-  if (graphics.length > 0) problems.push(`prefab 里有 ${graphics.length} 个 cc.Graphics —— 视觉应全走 lib 实例`);
+  // 占位文案与字号序列化在位（编辑器所见 = 运行时所得）
+  if (typeof editBox._placeholder !== "string" || editBox._placeholder.length === 0) {
+    problems.push("EditBox._placeholder 没有序列化占位文案");
+  }
+  if (editBox._inputMode !== 6) problems.push(`EditBox._inputMode 不是 SINGLE_LINE(6)，实际 ${editBox._inputMode}`);
+  const phRef = editBox._placeholderLabel;
+  const phLabel = phRef ? objs[phRef.__id__] : null;
+  if (phLabel && phLabel._string !== editBox._placeholder) {
+    problems.push("PLACEHOLDER_LABEL._string 与 EditBox._placeholder 不一致 —— 编辑器显示与运行时占位会分叉");
+  }
+  // 字体：烘焙 TTFFont（不是系统字体回退）
+  const textRef = editBox._textLabel;
+  const textLabel = textRef ? objs[textRef.__id__] : null;
+  if (textLabel?._isSystemFontUsed !== false || !textLabel?._font?.__uuid__) {
+    problems.push("TEXT_LABEL 没有烘项目字体（_isSystemFontUsed=false + _font uuid）");
+  }
+  // plate 是 GlassPanel 嵌套实例（底板走 lib，不内联画）
+  const plateNode = objs[rootIdx]._children?.map((r) => objs[r.__id__]).find((n) => n?._name === "plate");
+  if (!plateNode) problems.push("缺 plate 子节点");
+  else {
+    const info = plateNode._prefab ? objs[plateNode._prefab.__id__] : null;
+    if (!info?.instance) problems.push("plate 不是嵌套 prefab 实例 —— 底板应走 lib/GlassPanel.prefab");
+  }
   return problems;
 }
 
 try {
   const loginScriptMeta = readJson("assets/ui/Login.ts.meta");
   const LOGIN_TYPE = compressUuid(loginScriptMeta.uuid);
-  const prefabObjs = flattenText(read("assets/ui/prefabs/scenes/LoginView.prefab"));
-  const prefabMeta = readJson("assets/ui/prefabs/scenes/LoginView.prefab.meta");
+  const inputFieldMeta = readJson("assets/ui/prefabs/lib/InputField.prefab.meta");
 
-  console.log("== A. LoginView.prefab 结构 ==");
-  // 根节点（无父）挂 Login 组件
-  const rootIdx = prefabObjs.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
-  check("prefab 有无父根节点", rootIdx >= 0);
-  check("根节点名 LoginView", prefabObjs[rootIdx]?._name === "LoginView", prefabObjs[rootIdx]?._name);
-  const rootCompRefs = (prefabObjs[rootIdx]._components ?? []).map((r) => prefabObjs[r.__id__]);
-  const compRef = (prefabObjs[rootIdx]._components ?? []).find((r) => prefabObjs[r.__id__]?.__type__ === LOGIN_TYPE);
-  const compIdx = compRef ? compRef.__id__ : undefined;
-  check("根节点挂 Login 组件", compIdx !== undefined, "根节点组件里没有压缩 uuid 匹配的 Login 脚本");
-  if (compIdx !== undefined) {
-    for (const problem of structureFailures(prefabObjs, compIdx)) check("LoginView 接线", false, problem);
-  }
+  console.log("== A. lib/InputField.prefab 结构 ==");
+  const inputFieldObjs = flattenText(read("assets/ui/prefabs/lib/InputField.prefab"));
+  const inputFieldProblems = inputFieldFailures(inputFieldObjs);
+  for (const problem of inputFieldProblems) check("InputField 结构", false, problem);
 
   console.log("== B. Login.scene ==");
   const sceneObjs = readJson("assets/scenes/Login.scene");
   const canvas = sceneObjs.find((o) => o && o.__type__ === "cc.Node" && o._name === "Canvas");
   check("场景有 Canvas", !!canvas);
   // hero-bg：背景普通节点带 Sprite，贴图 = 登录底图（uuid 现读 meta，不抄第二份）
-  const heroBgId = (canvas._children ?? []).find((ref) => sceneObjs[ref.__id__]?._name === "hero-bg");
-  check("Canvas 下有 hero-bg", heroBgId !== undefined);
-  if (heroBgId !== undefined) {
-    const heroSprite = (sceneObjs[heroBgId.__id__]._components ?? []).map((r) => sceneObjs[r.__id__]).find((c) => c?.__type__ === "cc.Sprite");
+  const heroBgRef = (canvas._children ?? []).find((ref) => sceneObjs[ref.__id__]?._name === "hero-bg");
+  check("Canvas 下有 hero-bg", heroBgRef !== undefined);
+  if (heroBgRef !== undefined) {
+    const heroSprite = (sceneObjs[heroBgRef.__id__]._components ?? []).map((r) => sceneObjs[r.__id__]).find((c) => c?.__type__ === "cc.Sprite");
     check("hero-bg 挂 Sprite", !!heroSprite);
     const bgMeta = fs.existsSync(path.join(PROJECT_ROOT, "assets/resources/ui/login/hero-bg.jpg.meta"))
       ? readJson("assets/resources/ui/login/hero-bg.jpg.meta")
@@ -184,25 +205,102 @@ try {
       heroSprite?._spriteFrame?.__uuid__,
     );
   }
-  // LoginView 实例：占位节点 PrefabInfo.asset 指向 prefab meta uuid
-  const stubRef = (canvas._children ?? []).find((ref) => {
-    const node = sceneObjs[ref.__id__];
-    return node?._prefab && sceneObjs[node._prefab.__id__]?.instance;
-  });
-  check("Canvas 下有 LoginView 实例", stubRef !== undefined);
-  if (stubRef !== undefined) {
-    const stub = sceneObjs[stubRef.__id__];
-    const info = sceneObjs[stub._prefab.__id__];
-    check("实例指向 LoginView.prefab", info.asset?.__uuid__ === prefabMeta.uuid, info.asset?.__uuid__);
-    // Canvas 上不再挂 Login 组件（界面归 prefab，代码只剩 prefab 根上那一份）
+  // login_ui 树根：挂 Login 组件
+  const treeRootRef = (canvas._children ?? []).find((ref) => sceneObjs[ref.__id__]?._name === "login_ui");
+  check("Canvas 下有 login_ui 树", treeRootRef !== undefined);
+  let compIdx;
+  if (treeRootRef !== undefined) {
+    const root = sceneObjs[treeRootRef.__id__];
+    const compRef = (root._components ?? []).find((r) => sceneObjs[r.__id__]?.__type__ === LOGIN_TYPE);
+    compIdx = compRef ? compRef.__id__ : undefined;
+    check("login_ui 树根挂 Login 组件", compIdx !== undefined, "树根组件里没有压缩 uuid 匹配的 Login 脚本");
     const canvasLogin = (canvas._components ?? []).some((r) => sceneObjs[r.__id__]?.__type__ === LOGIN_TYPE);
-    check("Canvas 不再挂 Login 组件", !canvasLogin, "Login 组件还留在场景 Canvas 上 = 代码拼装回潮");
+    check("Canvas 不挂 Login 组件（逻辑归树根一份）", !canvasLogin);
+  }
+  if (compIdx !== undefined) {
+    for (const problem of loginCompFailures(sceneObjs, compIdx)) check("Login 接线", false, problem);
+  }
+  // 输入框 = InputField 实例：accountInputNode / passwordInputNode 是指向 InputField.prefab
+  // 的嵌套实例占位节点，掩码差异走实例 override（_inputFlag 账号 5 / 密码 0）
+  if (compIdx !== undefined) {
+    const loginComp = sceneObjs[compIdx];
+    const expect = [
+      ["accountInputNode", 5],
+      ["passwordInputNode", 0],
+    ];
+    for (const [key, flag] of expect) {
+      const stubRef = loginComp[key];
+      const stub = stubRef ? sceneObjs[stubRef.__id__] : null;
+      const info = stub?._prefab ? sceneObjs[stub._prefab.__id__] : null;
+      const inst = info?.instance ? sceneObjs[info.instance.__id__] : null;
+      if (!inst) {
+        check(`${key} 是 InputField 实例`, false, "节点没有挂 PrefabInstance —— 输入框不再是 lib 基础件实例");
+        continue;
+      }
+      check(`${key} 指向 InputField.prefab`, info.asset?.__uuid__ === inputFieldMeta.uuid, info.asset?.__uuid__);
+      // override：掩码序列化在位 + 占位文案与 label 显示同源（编辑器所见 = 运行时所得）
+      const overrides = (inst.propertyOverrides ?? []).map((r) => sceneObjs[r.__id__]);
+      const flagOv = overrides.find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_inputFlag"]));
+      check(`${key} 有 _inputFlag override`, !!flagOv);
+      check(`${key} 掩码 = ${flag}`, flagOv?.value === flag, `实际 ${flagOv?.value}`);
+      const phOv = overrides.find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_placeholder"]));
+      const labelOv = overrides.find((o) => Array.isArray(o.propertyPath) && o.propertyPath[0] === "_string");
+      check(`${key} 占位文案 override 与 PLACEHOLDER_LABEL._string 同源`, !!phOv && !!labelOv && phOv.value === labelOv.value);
+    }
+  }
+  // 场景全部 PrefabInstance 的 override 引用都指向 CCPropertyOverrideInfo
+  //（守搬树引用基 -1：偏移错 1 时 override 会指到 TargetInfo / 邻居节点，编辑器静默忽略）
+  {
+    let bad = 0;
+    for (const inst of sceneObjs) {
+      if (inst?.__type__ !== "cc.PrefabInstance") continue;
+      for (const ref of inst.propertyOverrides ?? []) {
+        if (sceneObjs[ref.__id__]?.__type__ !== "CCPropertyOverrideInfo") bad += 1;
+      }
+    }
+    check("场景 override 引用全部有效", bad === 0, `${bad} 条 override 没指向 CCPropertyOverrideInfo（搬树引用基错了）`);
+  }
+  // Scene._prefab 登记实例根；场景无孤儿（全部对象都在 Canvas 子树闭包里）
+  {
+    const sceneRoot = sceneObjs[1];
+    const info = sceneRoot?._prefab ? sceneObjs[sceneRoot._prefab.__id__] : null;
+    const roots = (info?.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__);
+    check("Scene._prefab 登记实例根", roots.length > 0);
+    for (const id of roots) {
+      const node = sceneObjs[id];
+      const nodeInfo = node?._prefab ? sceneObjs[node._prefab.__id__] : null;
+      check(`实例根 #${id} 有 PrefabInfo.instance`, !!nodeInfo?.instance);
+    }
+    // 闭包可达性：从 Scene root 出发能走到所有对象（孤儿 = 编辑器里看不见的对象）
+    const reachable = new Set();
+    const collect = (startId) => {
+      const queue = [startId];
+      while (queue.length) {
+        const id = queue.pop();
+        if (reachable.has(id) || !sceneObjs[id]) continue;
+        reachable.add(id);
+        const walk = (v) => {
+          if (Array.isArray(v)) return v.forEach(walk);
+          if (v && typeof v === "object") {
+            if (Number.isInteger(v.__id__)) queue.push(v.__id__);
+            else for (const [k, val] of Object.entries(v)) if (k !== "_parent") walk(val);
+          }
+        };
+        for (const [k, val] of Object.entries(sceneObjs[id])) if (k !== "_parent") walk(val);
+      }
+    };
+    collect(1); // Scene root：children = Canvas + SceneGlobals，引用闭包覆盖场景全部合法对象
+    const orphans = [];
+    sceneObjs.forEach((o, i) => {
+      if (o && i > 1 && !reachable.has(i)) orphans.push(i);
+    });
+    check("场景无孤儿对象", orphans.length === 0, `孤儿 id：${orphans.slice(0, 6).join(",")}`);
   }
 
   console.log("== C. Login.ts 纯逻辑 ==");
   const loginTs = read("assets/ui/Login.ts");
   for (const key of LOGIN_REF_FIELDS) {
-    check(`Login.ts 声明 @property ${key}`, loginTs.includes(key), "prefab 接了线但代码没这个字段 = 编辑器里丢引用");
+    check(`Login.ts 声明 @property ${key}`, loginTs.includes(key), "场景接了线但代码没这个字段 = 编辑器里丢引用");
   }
   const forbidden = [
     [/new\s+Node\s*\(/, "new Node"],
@@ -212,28 +310,33 @@ try {
   for (const [pattern, label] of forbidden) {
     check(`Login.ts 不含 ${label}`, !pattern.test(loginTs));
   }
+  // Web 端编辑期 Label 常显双保险（不接 = 打字看不见，#1819 用户实测「无法输入」）
+  check("Login.ts 接了 keepLabelVisibleWhileEditing 双保险", /keepLabelVisibleWhileEditing\s*\(/.test(loginTs));
 
   console.log("== D. 反证 ==");
-  // 对「删掉一个字段的 prefab」跑同一份断言，必须红 —— 断言不是摆设
+  // 对改坏的副本跑同一份断言，必须红 —— 断言不是摆设
+  {
+    const tamperedInput = JSON.parse(JSON.stringify(inputFieldObjs.map((o) => (o ? { ...o } : o))));
+    const rootIdx = tamperedInput.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    const compRef = tamperedInput[rootIdx]._components.find((r) => tamperedInput[r.__id__]?.__type__ === "cc.EditBox");
+    delete tamperedInput[compRef.__id__]._textLabel;
+    check("反证：InputField 丢 _textLabel 必须报错", inputFieldFailures(tamperedInput).some((p) => p.includes("_textLabel")), "断言没抓住 = InputField 结构断言失效");
+    const renamed = JSON.parse(JSON.stringify(inputFieldObjs.map((o) => (o ? { ...o } : o))));
+    const renamedText = renamed.find((o) => o?.__type__ === "cc.Node" && o._name === "TEXT_LABEL");
+    renamedText._name = "TextLabel";
+    check("反证：TEXT_LABEL 改名必须报错（引擎按名复用）", inputFieldFailures(renamed).some((p) => p.includes("TEXT_LABEL")), "断言没抓住 = 名字约定断言失效");
+  }
   if (compIdx !== undefined) {
-    const tampered = JSON.parse(JSON.stringify(prefabObjs.map((o) => (o ? { ...o } : o))));
+    const tampered = JSON.parse(JSON.stringify(sceneObjs.map((o) => (o ? { ...o } : o))));
     delete tampered[compIdx].eyeIconNode;
-    const problems = structureFailures(tampered, compIdx);
-    check("反证：删掉 eyeIconNode 必须报错", problems.some((p) => p.includes("eyeIconNode")), "断言没抓住 = 结构断言失效");
-    const tamperedFlag = JSON.parse(JSON.stringify(prefabObjs.map((o) => (o ? { ...o } : o))));
-    // 密码框掩码被编辑器改掉也必须抓到（丢掩码 = 密码明文）
-    const pwdId = prefabObjs.findIndex((o) => o?.__type__ === "cc.Node" && o._name === "login_field_password_input");
-    const pwdComp = (tamperedFlag[pwdId]._components ?? []).map((r) => tamperedFlag[r.__id__]).find((c) => c?.__type__ === "cc.EditBox");
-    pwdComp._inputFlag = 5;
-    const problemsFlag = structureFailures(tamperedFlag, compIdx);
-    check("反证：密码框丢掩码必须报错", problemsFlag.some((p) => p.includes("_inputFlag")), "断言没抓住 = 掩码断言失效");
+    check("反证：删掉 eyeIconNode 必须报错", loginCompFailures(tampered, compIdx).some((p) => p.includes("eyeIconNode")), "断言没抓住 = 接线断言失效");
   }
 
   if (failures > 0) {
     console.error(`\n[test-login-scene-prefab] ${failures} 处失败`);
     process.exit(1);
   }
-  console.log("\n登录页整版静态化：结构 / 场景实例 / 纯逻辑 / 反证 全部通过");
+  console.log("\n登录界面场景化：InputField / 场景结构 / 纯逻辑 / 反证 全部通过");
 } catch (error) {
   console.error("[test-login-scene-prefab] 用例执行失败：", error.message);
   process.exit(1);

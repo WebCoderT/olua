@@ -214,6 +214,10 @@ export class Login extends Component {
     if (account) {
       account.inputMode = EditBox.InputMode.SINGLE_LINE;
       account.inputFlag = EditBox.InputFlag.DEFAULT;
+      // Web 端编辑期引擎会藏 Label 改用 DOM input，旧运行时工厂的「Label 常显」补救
+      // 之前由输入框工厂内部接 —— 界面静态化后由这里显式接（密码框不走这套，
+      // 掩码圆点依赖 DOM 显示，见 UiHelper.keepLabelVisibleWhileEditing 注释）
+      UiHelper.keepLabelVisibleWhileEditing(this.accountInputNode!, account);
     }
     const password = this.passwordInput;
     if (password) {

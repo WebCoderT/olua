@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "a61f15f4-85f0-43bd-9b4d-501cdc844535",
+  "uuid": "20f68f54-deca-48cd-8e41-6a9d43f3bcb6",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "LoginView"
+    "syncNodeName": "InputField"
   }
 }
