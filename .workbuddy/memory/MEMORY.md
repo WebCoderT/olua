@@ -42,6 +42,7 @@
 - **状态身上特效 = `statuses.effect_id` 关联 `skill_effects` 一行**（#1685，不限类别）：资源 / 8 方向偏移 / 缩放 / 播放形态全读记录；迁移按四元组**复用**；删特效前连状态引用一起查（409 点名）。
 - **动作锁只剩「跟随动画」**（#1749）：`skills.cast_lock_ms` 已删列（启动迁移 Warn 非 0 行）；管理端 / 客户端 / 详情弹窗全无此字段；怪物硬直只认 `attackActionTime`。
 - **技能特效两条**：`skills.effect_id` 动作伴随只贴施法者、`skills.target_effect_id` 目标伴随贴目标 / 落点，`0` = 不播；自身与怪物技能配非 0 一律 400；基础攻击两列都不清。细节 → `topics/架构不变量.md`。
+- **技能释放音效 = `skills.cast_audio`**（#1767）：路径入库（`audioPathProblem` 与音效配置同一条判据），角色技能在 `SkillManager.tryCast` 播、怪物在 `MonsterManager.playServerCast` 优先播、未配回落 `monster_attack`；`warrior_attack` 音效项已下线（普攻音配在基础攻击技能行，启动 Warn 点名未配音的），`normalizeBasicAttack` 不清这一列；管理端选择器 `AudioField` 与音效页共用 `audioFileProblem`。
 - **基础攻击**（#1743/#1748/#1753/#1755）：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（含 `can_auto` 恒 1）；归属不设限（勾在怪物行 = 游戏里没效果，是数据问题）；同 `occupation` 唯一；升级拒 20034；管理端 `lockBasicAttack()` 压平整份表单。细节 → `topics/架构不变量.md`。
 - **特效「动作分组」是可选过滤**（#1726）：`skill_effects.action` 空串 = 整包，填了只播帧名含 `/<action>/` 的帧；客户端唯一入口 `AnimationHelper.loadFramesForEffect`，EffectManager / StatusManager / MonsterManager 三处都要传。
 
