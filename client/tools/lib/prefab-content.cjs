@@ -147,11 +147,10 @@ const CONTENT_SAMPLES = [
   {
     prefab: "NpcShopDialog.prefab",
     content: "npc_shop_list_content",
-    rel: "ui/prefabs/dialogs/NpcShopRow.prefab",
-    comp: scriptType("ui/components/dialogs/NpcShopRow.ts.meta"),
-    sample: "npc_shop_row_sample",
-    // #1820：样板行的文案 override 打进 NpcShopRow 内部（多段 localID：行根 → 行内
-    // TextLabel），不在行根组件的 props 上 —— 这里断言不到内部值，只查实例存在
+    rel: "ui/prefabs/dialogs/NpcShopCardRow.prefab",
+    sample: "npc_shop_card_row_sample",
+    // #1825 卡片化：样板是卡片行（行里烘 4 个卡槽，卡与文案烘在 NpcShopCard /
+    // NpcShopCardRow 里）—— 行容器是纯布局件无组件，这里只断言实例存在与摆位
     requiredProps: [],
     distinctProps: [],
   },
