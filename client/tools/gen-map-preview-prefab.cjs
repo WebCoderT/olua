@@ -175,10 +175,14 @@ class PrefabBuilder {
   b.objs[viewport]._components = [{ __id__: viewportUt }];
 
   // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算；缩放/平移改它的 scale / position）
+  // #1807：preview 的 _parent 指向 viewport 只是单向引用，必须同时写进 viewport._children，
+  // 否则它是游离节点 —— Cocos 按 _children 遍历渲染，整块预览图（含贴图与三层）根本不显示。
+  // #1795 改 SpriteSlot 实例时漏了这一行，地图全白。
   const preview = b.node("map_preview", viewport, [], [], 0, 0);
   const previewUt = b.uiTransform(MAX_W, MAX_H, preview);
   const previewSpriteNode = addSpriteSlot(b, preview, { name: "map_preview_sprite", x: 0, y: 0, w: MAX_W, h: MAX_H, index: 0 });
   b.objs[preview]._components = [{ __id__: previewUt }];
+  b.objs[viewport]._children = [{ __id__: preview }];
 
   // 三层：路线（最下）→ 点位 → 静态标记（最上）
   const route = b.node("small_map_route", preview, [], [], 0, 0);
