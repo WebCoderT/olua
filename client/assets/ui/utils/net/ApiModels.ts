@@ -9527,6 +9527,10 @@ export type GameConfigSnapshot = {
    */
   rebirths: Rebirth[];
   /**
+   * 贵族档位（一行 = 一档，按 threshold 升序）。客户端按角色的 `rechargeTotal` 用它画档名 / 图标 / 充值进度；**特权状态的激活在服务端**（`NobleRepository.highestAtOrBelow`，读时现算），客户端只陈列不参与判定
+   */
+  nobles: Noble[];
+  /**
    * 装备变体（每件基础件展开 5 前缀 × 3 后缀 = 15 行）。#655 起每件都是最终值，客户端直接建表、不再乘倍率展开
    */
   equipments: EquipmentVariant[];
