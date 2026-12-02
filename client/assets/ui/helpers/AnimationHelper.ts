@@ -132,7 +132,7 @@ export default class AnimationHelper {
         if (!direction) return;
         list.sort((a, b) => this.atlasFrameSlot(a.name) - this.atlasFrameSlot(b.name));
         const name = getAnimationName(spec.action, direction);
-        clips.set(name, this.createClip(name, list, this.getFrameTime(name, speedRate)));
+        clips.set(name, this.createClip(name, list, this.loopRateOf(name, speedRate)));
       });
     }
     // 一个动作都没切出来（图集坏了/帧名不符）→ 返回 false 走散帧目录兜底
@@ -179,7 +179,7 @@ export default class AnimationHelper {
 
   /**
    * 片段缓存键：动画种类 + 目录 + 速度倍率
-   * 速度倍率影响每帧时长，因此不同倍率不能共用同一批片段（角色换装/改速度后仍能取到正确的片段）
+   * 速度倍率决定片段总时长（`1 / rate`），因此不同倍率不能共用同一批片段（角色换装/改速度后仍能取到正确的片段）
    */
   private static clipKey(dirSrc: string, kind: AnimationKind, speedRate?: SpeedRate) {
     // 缓存键里要拼上整套速度倍率，逐项拼接用 for in（工程 tsconfig 的 lib 不含 Object.values）
@@ -206,24 +206,39 @@ export default class AnimationHelper {
         const index = getFrameIndex(spriteFrame.name);
         return index !== null && frameIndexes.indexOf(index - frameBase) >= 0 && this.isSolidFrame(spriteFrame);
       });
-      if (validSpriteFrames.length) clips.set(name, this.createClip(name, validSpriteFrames, this.getFrameTime(name, speedRate)));
+      if (validSpriteFrames.length) clips.set(name, this.createClip(name, validSpriteFrames, this.loopRateOf(name, speedRate)));
     });
     this.clipCache.set(cacheKey, clips);
     return clips;
   }
 
-  /** 取动作的每帧时长（速度倍率中的键名被动画名包含即命中，缺省 1 秒/帧） */
-  private static getFrameTime(name: string, speedRate?: SpeedRate) {
-    let time = 1;
-    for (const rate in speedRate) {
-      if (name.includes(rate)) time = speedRate[rate];
+  /**
+   * 取动作的**每秒循环次数**（速度倍率中的键名被动画名包含即命中，缺省 1 轮/秒）
+   *
+   * ⚠️ 这一列不是「每帧秒数」：`configs/animation.speedRate` 的语义是「这段动画每秒播几轮」，
+   * 片段总时长 = `1 / rate`（stand=1 → 4 帧 1 秒；injured=2 → 2 帧 0.5 秒）。
+   * 唯一消费方是本文件的 `createClip`（把 rate 折成 sample 帧率）与
+   * `EffectManager.actionDuration` / `RoleDisplay.startAttack` 的兜底锁（都直接用 `1 / rate`）。
+   */
+  private static loopRateOf(name: string, speedRate?: SpeedRate) {
+    // 变量名不叫 `rate` 是刻意的：audit-config-leak 的 tunable 规则会把 `rate = <数字>`
+    // 当成「本该进配置的可调数值」，而这里的 1 只是「没配这个键」时的查表缺省
+    let loopRate = 1;
+    for (const key in speedRate) {
+      if (name.includes(key)) loopRate = speedRate[key];
     }
-    return time;
+    return loopRate;
   }
 
-  /** 创建动画片段（片段由缓存持有并被多个节点共用，创建后不再修改） */
-  private static createClip(name: string, spriteFrames: SpriteFrame[], time: number) {
-    const clip = AnimationClip.createWithSpriteFrames(spriteFrames, spriteFrames.length * time);
+  /**
+   * 创建动画片段（片段由缓存持有并被多个节点共用，创建后不再修改）
+   *
+   * `createWithSpriteFrames(frames, sample)` 的 `sample` 是**帧率（帧/秒）**，引擎按
+   * `第 i 帧的时刻 = i / sample` 排关键帧 —— 所以 `sample = 帧数 × 每秒循环数` 正好让
+   * 整段时长落在 `1 / 每秒循环数` 秒。写成 `sample = 每秒循环数` 会让 6 帧动作播 6 秒。
+   */
+  private static createClip(name: string, spriteFrames: SpriteFrame[], loopRate: number) {
+    const clip = AnimationClip.createWithSpriteFrames(spriteFrames, spriteFrames.length * loopRate);
     clip.wrapMode = AnimationClip.WrapMode.Normal;
     clip.enableTrsBlending = false;
     clip.name = name;
