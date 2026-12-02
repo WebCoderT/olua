@@ -427,6 +427,17 @@ close() {
 - 自动寻路的到步阈值是「一帧步长」= 该档速度 ÷ 60（#1564 修正：旧代码拿物理单位当像素比）。
 - 速度是「走 / 跑」两档口径：鼠标、键盘、摇杆、自动寻路共用；**别为某个输入源单开一套速度**。
 
+## 五之十 A、UI 静态件只在 prefab（#1810 用户硬规则）
+
+这条优先于下面所有「怎么拼 UI」的历史做法：
+
+- **静态件**（节点、位置、尺寸、颜色、字号、底板、进度条、徽记、文字）一律做进 prefab；有 prefab 的界面要改样式，改 prefab / 改生成器，**不许**在代码里补。
+- **代码只允许传数据与事件**：`label.string = ...`、`node.active = ...`、自定义组件的数据接口（`RatioBar.setRatio(ratio)`）、`bindPointerAction(node, handler)`。不写 `UiHelper.create*` / `new Node` / `addComponent(Graphics)` / `setContentSize` / `setPosition` / `.color =` / `.fontSize =`。
+- **跨 prefab 拿组件**：宿主 `@property({type: Node}) xxxNode` + getter `get xxx() { return xxxNode.getComponent(Xxx) }`；`@property({type: 组件类})` 指不到实例内部组件。
+- **进度条**：做一枚 `lib/RatioBar.prefab`（烘 Graphics + 组件），外部实例只 override 几何/颜色，代码只调 `setRatio`。不要运行时 `setContentSize` 收窄填充条。
+- **生成器是唯一来源**：`gen-role-info-prefab.cjs` / `gen-growth-dialog-prefabs.cjs` 等重生成会换嵌套实例 fileId（大 diff 是既有现象，不是回归）；手写 prefab 的（如 `RoleInfoBar.prefab`）用 lib 实例追加，结构由单测锁定。
+- **守点**：`node tools/audit-ui-prefab-only.cjs`。`client/tools/lib/ui-prefab-baseline.json` 记存量手拼计数（ratchet，只降不升），新文件零容忍；`LIB_DRAWERS` 白名单只给「prefab 上的绘制组件画自己」（FillRect / RatioBar / ToneButton 等）。清干净一个文件后跑 `--write`。
+
 ## 五之十一、弹窗本体 prefab 化（#1490 / #1517 / #1572 / #1578 / #1582 / #1586 / #1593 / #1599 / #1603）
 
 先判断这个弹窗属于**哪种形状**，三种形状的规则不一样：

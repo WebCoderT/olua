@@ -12,7 +12,7 @@
  * 三、**进度边界**：0 元 / 恰好达标 / 档间 / 最高档填满 / 空表 ratio=1 由文案区分。
  * 四、**契约三处对齐**：SNAPSHOT_SECTIONS 有 nobles、服务端 DTO 声明了、snapshot() 真下发、
  *    apply-snapshot 落表。
- * 五、**两个显示点**：角色信息弹窗（运行时信息区）与 HUD 常驻徽记；两处都刷新、点击有入口。
+ * 五、**两个显示点**：prefab 里有全部静态件；代码只写文案 / active / ratio / 事件，零手拼零样式修改。
  * 六、**反证**：客户端不判特权（不写 role_status、不 import 服务端仓储），档位只用于陈列。
  *
  * 用法：node client/tools/test-noble-display.cjs（找不到 tsc 时用 TSC=/path/to/tsc 指定）
@@ -201,21 +201,35 @@ try {
   const apiModels = read("assets/ui/utils/net/ApiModels.ts");
   check(/nobles: Noble\[\]/.test(apiModels), "gen-api 生成物跟上（客户端接口形状有 nobles）");
 
-  console.log("— 五、两个显示点 —");
-  const dialog = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
-  check(/new NobleInfoPanel\(role\)/.test(dialog), "角色信息弹窗挂信息区");
-  check(/this\.nobleInfoPanel\?\.refresh\(role\)/.test(dialog), "roleUpdate 权威快照到达时刷新信息区");
-  const panel = read("assets/ui/components/panel/NobleInfoPanel.ts");
-  check(/nobleDisplayTextOf\(role\)/.test(panel), "信息区文案走共用纯函数（与 HUD 同源）");
-  check(/barWidth \* text\.ratio/.test(panel), "进度条按 ratio 收窄");
-  check(/setPosition\(-\(this\.barWidth - width\) \/ 2/.test(panel), "填充条左移补偿（左对齐增长）");
+  console.log("— 五、两个显示点（#1810：静态件都在 prefab）—");
+  const { flattenText } = require("./lib/prefab-text-assert.cjs");
+  const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
+  const dialogObjs = expandInstances(flattenText(read("assets/ui/prefabs/dialogs/RoleInfoDialog.prefab")));
+  const dialogNames = dialogObjs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
+  for (const n of [
+    "noble_info", "noble_badge", "noble_badge_glyph", "noble_tier_label",
+    "noble_progress_bg", "noble_progress_fill", "noble_progress_label", "noble_rebirth_label",
+  ]) check(`RoleInfoDialog.prefab 缺静态件 ${n}`, dialogNames.includes(n));
+  const hudObjs = expandInstances(flattenText(read("assets/ui/prefabs/hud/RoleInfoBar.prefab")));
+  const hudNames = hudObjs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
+  for (const n of ["noble_hud_badge", "noble_hud_badge_glyph", "noble_hud_rebirth"]) {
+    check(`RoleInfoBar.prefab 缺静态件 ${n}`, hudNames.includes(n));
+  }
+  check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/panel/NobleInfoPanel.ts")), "代码手拼的 NobleInfoPanel 已删除");
+  check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/hud/NobleHudBadge.ts")), "代码手拼的 NobleHudBadge 已删除");
+  const body = read("assets/ui/components/dialogs/RoleInfoBody.ts");
+  check(/nobleDisplayTextOf\(role\)/.test(body), "弹窗文案走共用纯函数（与 HUD 同源）");
+  check(/nobleProgressBarNode\?\.getComponent\(RatioBar\)\?\.setRatio\(text\.ratio\)/.test(body), "进度条只传 ratio 数据");
+  const bodyNoble = body.slice(body.indexOf("public updateNobleInfo"), body.indexOf("private bindEntry"));
+  check(bodyNoble.length > 0, "RoleInfoBody 有贵族刷新方法（取段断言不是空跑）");
+  check(!/setContentSize|setPosition|\.color\s*=|\.fontSize\s*=|new Node\(|addComponent\(|UiHelper\.create/.test(bodyNoble),
+    "RoleInfoBody 贵族段零手拼 / 零样式修改");
   const hud = read("assets/ui/components/hud/RoleInfoBar.ts");
-  check(/new NobleHudBadge\(role\)/.test(hud), "HUD 常驻挂贵族徽记");
-  check(/this\.nobleBadge\?\.refresh\(role\)/.test(hud), "updateRole 时刷 HUD 徽记");
-  const badge = read("assets/ui/components/hud/NobleHudBadge.ts");
-  check(/new RoleInfoDialog\(\)\.open\(\)/.test(badge), "点徽记开角色信息弹窗");
-  check(/blockClickThrough\(this\)/.test(badge), "徽记登记鼠标点击拦截（不穿透到世界）");
-  check(/role\.reborn > 0/.test(badge), "0 转时「N 转」小标隐藏");
+  check(/bindPointerAction\(badgeNode/.test(hud) && /new RoleInfoDialog\(\)\.open\(\)/.test(hud), "点徽记开角色信息弹窗（事件走守点认可的登记方式）");
+  check(/nobleRebirthNode\.active = role\.reborn > 0/.test(hud), "0 转时「N 转」小标隐藏");
+  check(/updateNobleInfo\(role\)/.test(hud), "updateRole 时刷 HUD 徽记");
+  const hudNoble = hud.slice(hud.indexOf("private updateNobleInfo"), hud.indexOf("private applyAvatar"));
+  check(!/setContentSize|setPosition|UiHelper\.create|addComponent\(/.test(hudNoble), "HUD 贵族段零手拼 / 零样式修改");
   const shared = read("assets/configs/noble-display.ts");
   check(/nobleProgress\(role\.rechargeTotal\)/.test(shared), "共用文案层只读角色额度，不自己改账");
 
@@ -223,7 +237,7 @@ try {
   const configSrc = read("assets/configs/game-config.ts");
   check(!/statusOf\(|statusOf\b/.test(configSrc.split("//#region 3c")[1]?.split("//#endregion")[0] ?? ""),
     "贵族段只陈列，不查状态配置（特权激活在服务端）");
-  check(!/role_status|RoleStatus|nobleEntriesOf/.test(panel + badge + shared), "显示层不碰 role_status / 服务端特权算档");
+  check(!/role_status|RoleStatus|nobleEntriesOf/.test(body + hud + shared), "显示层不碰 role_status / 服务端特权算档");
   const layout = read("assets/configs/layout/dialogs/character.ts");
   check(/nobleInfo:/.test(layout) && /new Vec2\(165, -84\)/.test(layout), "信息区位置在属性列表下方 / 右装备槽右侧（不压已有静态件）");
 

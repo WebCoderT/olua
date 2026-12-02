@@ -10,6 +10,8 @@ import { getText } from "../../../configs/texts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import ToneButton from "../common/ToneButton";
+import RatioBar from "../common/RatioBar";
+import { nobleDisplayTextOf } from "../../../configs/noble-display";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -104,6 +106,24 @@ export default class RoleInfoBody extends Component {
   @property({ type: Node })
   public rebirthButton: Node | null = null;
 
+  /**
+   * 贵族 / 充值进度 / 转生信息区的五个**数据出口**（#1810）
+   *
+   * prefab 里摆的是 TextLabel / Circle / RoundPlate / RatioBar 实例，静态外观全归 prefab；
+   * 这里只按节点拿组件写字符串 / 传 ratio —— 不 setPosition / setContentSize / 改颜色。
+   * 跨 prefab 引用不到实例内部组件，所以一律按 `@property({type: Node})` 拿占位节点现取。
+   */
+  @property({ type: Node })
+  public nobleBadgeGlyphNode: Node | null = null;
+  @property({ type: Node })
+  public nobleTierNode: Node | null = null;
+  @property({ type: Node })
+  public nobleProgressNode: Node | null = null;
+  @property({ type: Node })
+  public nobleRebirthNode: Node | null = null;
+  @property({ type: Node })
+  public nobleProgressBarNode: Node | null = null;
+
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
   /** 「更好装备」提示角标（按槽位类型索引；updateSlot 清格子后重挂） */
@@ -124,7 +144,12 @@ export default class RoleInfoBody extends Component {
       this.attrButton &&
       this.socialButton &&
       this.fashionButton &&
-      this.rebirthButton
+      this.rebirthButton &&
+      this.nobleBadgeGlyphNode &&
+      this.nobleTierNode &&
+      this.nobleProgressNode &&
+      this.nobleRebirthNode &&
+      this.nobleProgressBarNode
     );
   }
 
@@ -162,6 +187,26 @@ export default class RoleInfoBody extends Component {
       const value = row.getChildByName(nodes.attributeValue)?.getComponent(Label);
       if (value) value.string = formatAttributeValue(role[key]);
     });
+    this.updateNobleInfo(role);
+  }
+
+  /**
+   * 贵族 / 充值进度 / 转生行（#1810）：只给 prefab 传数据。
+   *
+   * 文案与比例由 `nobleDisplayTextOf` 从角色快照 + `nobles` 配置段算好，
+   * 本方法不创建节点、不改任何几何 / 颜色 / 字号，也不做特权判定。
+   */
+  public updateNobleInfo(role: Role): void {
+    const text = nobleDisplayTextOf(role);
+    const setText = (node: Node | null, value: string) => {
+      const label = node?.getComponent(Label);
+      if (label) label.string = value;
+    };
+    setText(this.nobleBadgeGlyphNode, text.badge);
+    setText(this.nobleTierNode, text.tier);
+    setText(this.nobleProgressNode, text.progress);
+    setText(this.nobleRebirthNode, text.rebirth);
+    this.nobleProgressBarNode?.getComponent(RatioBar)?.setRatio(text.ratio);
   }
 
   /** 按当前背包刷新所有槽位的「更好装备」角标（RoleInfoDialog.refreshHints 转交） */
