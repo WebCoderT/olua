@@ -5209,9 +5209,9 @@ export type Status = {
    */
   duration: number;
   /**
-   * 来源：skill / equipment / privilege / other
+   * 来源：skill / equipment / privilege / noble / other
    */
-  source: "skill" | "equipment" | "privilege" | "other";
+  source: "skill" | "equipment" | "privilege" | "noble" | "other";
   /**
    * 描述文案
    */
@@ -5271,9 +5271,9 @@ export type UpdateStatus = {
    */
   duration?: number;
   /**
-   * 来源：skill / equipment / privilege / other
+   * 来源：skill / equipment / privilege / noble / other
    */
-  source?: "skill" | "equipment" | "privilege" | "other";
+  source?: "skill" | "equipment" | "privilege" | "noble" | "other";
   /**
    * 描述文案（≤500 字）
    */
@@ -5306,9 +5306,9 @@ export type CreateStatus = {
    */
   duration?: number;
   /**
-   * 来源：skill / equipment / privilege / other
+   * 来源：skill / equipment / privilege / noble / other
    */
-  source?: "skill" | "equipment" | "privilege" | "other";
+  source?: "skill" | "equipment" | "privilege" | "noble" | "other";
   /**
    * 描述文案（≤500 字）
    */

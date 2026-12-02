@@ -150,7 +150,7 @@ export class StatusDto {
   @ApiProperty({ description: "持续时间（秒；重复获得时从获得时刻重新计时，不叠层）" })
   duration: number;
 
-  @ApiProperty({ description: "来源：skill / equipment / privilege / other", enum: STATUS_SOURCE_VALUES })
+  @ApiProperty({ description: "来源：skill / equipment / privilege / noble / other", enum: STATUS_SOURCE_VALUES })
   source: string;
 
   @ApiProperty({ description: "描述文案" })
@@ -248,7 +248,7 @@ export class UpdateStatusDto {
   @Max(86400, { message: "duration 不能大于 24 小时" })
   duration?: number;
 
-  @ApiPropertyOptional({ description: "来源：skill / equipment / privilege / other", enum: STATUS_SOURCE_VALUES })
+  @ApiPropertyOptional({ description: "来源：skill / equipment / privilege / noble / other", enum: STATUS_SOURCE_VALUES })
   @IsOptional()
   @IsIn(STATUS_SOURCE_VALUES, { message: `source 必须是 ${STATUS_SOURCE_VALUES.join(" / ")} 之一` })
   source?: string;

@@ -8109,7 +8109,7 @@
     },
     "/admin/statuses": {
       "get": {
-        "description": "角色与怪物同一张表，用 `owner` 筛选。\n\nowner：role（角色） / monster（怪物）；source：skill（技能） / equipment（装备） / privilege（特权） / other（其他）。\n\n`keyword` 模糊匹配 id / 状态名。\n\n**排序**：`sort` 取 `id` / `owner` / `label` / `duration` / `updatedAt`，`order` 取 asc / desc（默认 id 数值升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "角色与怪物同一张表，用 `owner` 筛选。\n\nowner：role（角色） / monster（怪物）；source：skill（技能） / equipment（装备） / privilege（特权） / noble（贵族等级） / other（其他）。\n\n`keyword` 模糊匹配 id / 状态名。\n\n**排序**：`sort` 取 `id` / `owner` / `label` / `duration` / `updatedAt`，`order` 取 asc / desc（默认 id 数值升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminStatus.list",
         "parameters": [
           {
@@ -30823,11 +30823,12 @@
           },
           "source": {
             "type": "string",
-            "description": "来源：skill / equipment / privilege / other",
+            "description": "来源：skill / equipment / privilege / noble / other",
             "enum": [
               "skill",
               "equipment",
               "privilege",
+              "noble",
               "other"
             ]
           },
@@ -30937,11 +30938,12 @@
           },
           "source": {
             "type": "string",
-            "description": "来源：skill / equipment / privilege / other",
+            "description": "来源：skill / equipment / privilege / noble / other",
             "enum": [
               "skill",
               "equipment",
               "privilege",
+              "noble",
               "other"
             ]
           },
@@ -30993,11 +30995,12 @@
           },
           "source": {
             "type": "string",
-            "description": "来源：skill / equipment / privilege / other",
+            "description": "来源：skill / equipment / privilege / noble / other",
             "enum": [
               "skill",
               "equipment",
               "privilege",
+              "noble",
               "other"
             ]
           },
