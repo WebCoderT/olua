@@ -25,6 +25,8 @@ const path = require("path");
 const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 /** #1689：按钮是 lib 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+/** #1788：内容区里的真实地图文案 / 数量要与配置快照同源 */
+const { readMapGroups } = require("./lib/config-seed.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -357,6 +359,41 @@ try {
       check("等级行贴格子底", levelNode?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${levelNode?._lpos.y}`);
       check("等级行尺寸 = 按钮宽 × configs.levelHeight", sizeOf(levelNode)?.width === buttonW && sizeOf(levelNode)?.height === teleport.levelHeight);
       check("等级行是 Label", !!compOf(levelNode, "cc.Label"));
+
+      // #1788：内容区是**真实内容**（不是空滚动区），且与配置快照同源 ——
+      // 编辑器打开就能看到完整弹窗；运营改库后没重跑生成器会在这里红
+      const contentKids = childrenOf(content);
+      check("内容区不是空的（编辑器打开即真实效果）", contentKids.length > 0, `${contentKids.length} 个节点`);
+      const seedGroups = readMapGroups().filter((seed) => seed.maps.length > 0);
+      check("快照里至少有地图（守点本身要能验到东西）", seedGroups.length > 0);
+      for (const seed of seedGroups) {
+        const titleNode = byName(`${group.nodes.groupTitle}_${seed.type}`);
+        const gridNode = byName(`${group.nodes.grid}_${seed.type}`);
+        check(`分组 ${seed.type} 的标题在位（应显示「${seed.label}」）`, !!titleNode, "prefab 里缺这个分组 —— 重跑 gen-shell-dialog-prefabs.cjs");
+        check(
+          `分组 ${seed.type} 标题文案 = 服务端分组名`,
+          compOf(titleNode, "cc.Label")?._string === seed.label,
+          `${compOf(titleNode, "cc.Label")?._string}`,
+        );
+        const cellsInPrefab = childrenOf(gridNode);
+        check(`分组 ${seed.type} 的格子数 = 快照里的图数（${seed.maps.length}）`, cellsInPrefab.length === seed.maps.length, `${cellsInPrefab.length}`);
+        for (const [index, map] of seed.maps.entries()) {
+          const cellNode = cellsInPrefab[index];
+          check(`分组 ${seed.type} 第 ${index + 1} 格 = ${map.id}`, cellNode?._name === `map_cell_${map.id}`, `${cellNode?._name}`);
+          const parts = childrenOf(cellNode);
+          const names = parts.map((node) => node?._name);
+          check(
+            `格子 ${map.id} 两态四件齐全（按钮 / 等级行 × 正常 / 锁定）`,
+            [group.nodes.button, group.nodes.level, group.nodes.buttonLocked, group.nodes.levelLocked].every((name) => names.includes(name)),
+            names.join(","),
+          );
+          const lockedButton = parts.find((node) => node?._name === group.nodes.buttonLocked);
+          const lockedTone = buttonPropsOf(objs, lockedButton);
+          check(`格子 ${map.id} 锁定态按钮 = disabled 档（不靠代码压暗）`, lockedTone.isInstance && lockedTone.tone === "disabled", `${lockedTone.tone}`);
+          const normalButton = parts.find((node) => node?._name === group.nodes.button);
+          check(`格子 ${map.id} 正常态按钮文案 = 快照地图名`, buttonPropsOf(objs, normalButton).text === map.label, `${buttonPropsOf(objs, normalButton).text}`);
+        }
+      }
     }
 
     if (key === "hoverTip") {
@@ -448,17 +485,42 @@ try {
     check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src + bodySources[key]));
     check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
-    check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
+    // #1788：传送官的文字节点全部来自 prefab 里的 TextLabel 实例（自带全局字体），
+    // 运行时不再克隆文字，所以不需要 applyDefaultFont；另两个仍要补（它们的文字是代码克隆的）
+    if (key === "teleport") {
+      check("teleport：不再克隆文字（无需 applyDefaultFont）", !/applyDefaultFont/.test(bodySources[key]));
+    } else {
+      check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
+    }
   }
 
   check("设置保留旧路径 createActionRow", /private createActionRow\(/.test(dialogSources.settings));
   check("设置的按钮走 ToneButton.onTap（prefab 按钮的点击入口）", (dialogSources.settings.match(/\.onTap\(/g) ?? []).length >= 2);
-  check("传送官保留旧路径 mountLegacy", /private mountLegacy\(dialog: Node\): void/.test(dialogSources.teleport));
-  check("传送官两条路径共用一段填充循环", /private fillContent\(content: Node, parts: MapContentParts\): void/.test(dialogSources.teleport));
-  check("传送官 prefab 路径按模板克隆", /view\.createGroupTitle\(|view\.createGrid\(|view\.createCell\(/.test(dialogSources.teleport));
-  check("传送官地图格按契约名字取按钮与等级行", /getChildByName\(mapTeleportDialogPrefab\.nodes\.button\)/.test(bodySources.teleport) && /getChildByName\(mapTeleportDialogPrefab\.nodes\.level\)/.test(bodySources.teleport));
-  check("传送官克隆体置显形（模板是 inactive）", /node\.active = true/.test(bodySources.teleport));
+  // #1788：传送官只剩 prefab 一条实现 —— 旧的手拼路径（自算 cellSize / 自建按钮）必须没了
+  check(
+    "传送官没有代码手拼路径（mountLegacy / MapContentParts / 自建滚动区与按钮）",
+    !/private mountLegacy\(|interface MapContentParts|GameUiHelper\.createMiddleButton\(|GameUiHelper\.createScrollView\(/.test(dialogSources.teleport),
+  );
+  check("传送官只把数据交给 render", /view\.render\(/.test(dialogSources.teleport) && /private buildGroups\(\): MapGroupData\[\]/.test(dialogSources.teleport));
+  check(
+    "传送官地图格按契约名字取两态四件",
+    ["button", "level", "buttonLocked", "levelLocked"].every((name) => new RegExp(`nodes\\.${name}\\b`).test(bodySources.teleport)),
+  );
+  // —— 代码只改数据：这三条是「不许把效果/位置写回代码」的硬闸 ——
+  check("传送官不画图（没有 Graphics）", !/Graphics/.test(dialogSources.teleport + bodySources.teleport));
+  check("传送官不写位置 / 尺寸（版式归 prefab）", !/setPosition\(|setContentSize\(/.test(dialogSources.teleport + bodySources.teleport));
+  check("传送官不改颜色 / 透明度（锁定态在 prefab 里）", !/UIOpacity|\.color\s*=/.test(dialogSources.teleport + bodySources.teleport));
+  check("传送官复用的格子只绑一次点击（否则点一次发两次传送）", /tapped\.has\(cell\)/.test(bodySources.teleport) && /this\.tapped\.add\(cell\)/.test(bodySources.teleport));
   check("传送官滚动区在 onLoad 拦穿透（旧工厂 createScrollView 同款）", /blockClickThrough\(this\.scroll\)/.test(bodySources.teleport));
+
+  // #1788：生成器里镜像的分组顺序 / 文案必须与服务端常量同源（改服务端忘了改生成器 → 这里红）
+  const { MAP_GROUPS } = require("./lib/config-seed.cjs");
+  const serverMapConfig = read("../server/src/common/constants/map-config.ts");
+  const serverTypeOrder = [...serverMapConfig.matchAll(/(?:NORMAL|WILD|BOSS): "(\d)"/g)].map((m) => m[1]);
+  check("生成器分组顺序 = 服务端 MapType 声明顺序", MAP_GROUPS.map((g) => g.type).join(",") === serverTypeOrder.join(","), `${MAP_GROUPS.map((g) => g.type).join(",")} vs ${serverTypeOrder.join(",")}`);
+  for (const group of MAP_GROUPS) {
+    check(`生成器分组文案「${group.label}」在服务端常量里有`, serverMapConfig.includes(`"${group.label}"`));
+  }
   check("悬停条是门面：持有 node 而不是继承 Node", /export default class HoverTipDialog \{/.test(dialogSources.hoverTip) && /public readonly node: Node/.test(dialogSources.hoverTip));
   check("悬停条保留旧路径 buildLegacy", /private buildLegacy\(data: HoverTipData\)/.test(dialogSources.hoverTip));
   check("悬停条门面自己判有效 / 销毁（不是 Node）", /isValidNode\(\): boolean/.test(dialogSources.hoverTip) && /destroy\(\): void/.test(dialogSources.hoverTip));
