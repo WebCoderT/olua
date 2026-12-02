@@ -515,6 +515,8 @@ const emptyCreateButton = b.toneButton(`${empty.name}_button`, rosterEmptyNode, 
 
 b.custom(scriptType("ui/RoleSelector.ts.meta"), root, {
   confirmDialogPrefab: { __uuid__: metaOf("ui/prefabs/dialogs/ConfirmDialog.prefab.meta").uuid, __expectedType__: "cc.Prefab" },
+  // 角色卡 prefab（gen-role-card-prefab.cjs 生成）：壳与两态在 prefab，运行时实例化喂数据
+  roleCardPrefab: { __uuid__: metaOf("ui/prefabs/dialogs/RoleCard.prefab.meta").uuid, __expectedType__: "cc.Prefab" },
   whoLabelNode: { __id__: whoLabel },
   logoutButtonNode: { __id__: logoutButton.node },
   heroNameNode: { __id__: heroName },

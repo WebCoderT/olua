@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Node, Prefab, ScrollView, Size, UIOpacity, UITransform, Vec2 } from "cc";
+import { _decorator, Color, Component, EditBox, Graphics, isValid, Label, Node, Prefab, ScrollView, Size, UIOpacity, UITransform, Vec2, instantiate } from "cc";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import { occupations } from "../configs/role";
@@ -20,17 +20,10 @@ import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";
 import ToneButton from "./components/common/ToneButton";
+import RoleCard from "./components/common/RoleCard";
 const { ccclass, property } = _decorator;
 
-/** 删除角色按钮的节点名前缀（按钮文字挂在 `<节点名>_label` 上，改文案时按它取；节点名带角色 id 便于排查） */
-const DELETE_ROLE_BUTTON_PREFIX = "delete_role_";
-
-/** 角色卡里的名字 / 等级节点名前缀（节点名带角色 id 便于排查） */
-const NAME_PLATE_PREFIX = "role_name_plate_";
-const LEVEL_LABEL_PREFIX = "role_level_";
-const CARD_BADGE_PREFIX = "role_card_badge_";
-
-/** 角色卡（滚动网格里的单元格：立绘缩略 + 名字 + 职业/等级 + 选中角标 + 管理模式的删除按钮） */
+/** 角色卡节点名前缀（prefab 实例按角色改名，便于排查） */
 const ROLE_CELL_PREFIX = "role_cell_";
 
 /** 角色立绘（帧动画容器）节点名前缀：选中态切换要按 id 找回它 */
@@ -49,8 +42,8 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
  * 场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
  *
  * 动态件仍归本组件（数据驱动 / 开关式的内容，场景里只有它们的静态容器）：
- * 角色卡（按服务端列表重建）、左栏属性 chips、中间立绘（帧动画）、管理模式提示与
- * 删除按钮、创建角色弹窗（点「创建」才拼出来）。
+ * 角色卡（按服务端列表实例化 `RoleCard.prefab` 喂数据）、左栏属性 chips、中间立绘
+ * （帧动画）、管理模式提示条、创建角色弹窗（点「创建」才拼出来）。
  *
  * 角色数据**以服务端为准**：进场景拉一次角色列表（概要），选角色时才拉完整数据写进本地缓存
  * （游戏内各处读角色是同步的，所以必须有一份本地完整数据，见 StorageManager.cacheRole）。
@@ -65,6 +58,14 @@ export class RoleSelector extends Component {
    */
   @property({ type: Prefab })
   confirmDialogPrefab: Prefab | null = null;
+
+  /**
+   * 角色卡 prefab（`ui/prefabs/dialogs/RoleCard.prefab`，gen-role-card-prefab.cjs 生成）：
+   * 壳、底板两态、信息区文字、角标与删除按钮全在 prefab，本组件按角色列表
+   * `instantiate` 一份再调 RoleCard 的 setter 喂数据 —— 不再运行时拼装卡片。
+   */
+  @property({ type: Prefab })
+  roleCardPrefab: Prefab | null = null;
 
   //#region 场景静态件引用（场景形态见 gen-role-selector-scene.cjs；生成器按字段名接线）
 
@@ -122,13 +123,13 @@ export class RoleSelector extends Component {
 
   private createView: RoleSelectorCreateView | null = null;
   private ownerRoleSelectedId: string | null = null;
-  /** 角色卡：角色 id → 卡片节点（选中态与删除按钮都按它找；列表重建时整表换新） */
-  private cards: Map<string, Node> = new Map<string, Node>();
+  /** 角色卡：角色 id → prefab 实例（节点 + RoleCard 数据接口 + 卡内立绘；列表重建时整表换新） */
+  private cards: Map<string, RoleCardEntry> = new Map<string, RoleCardEntry>();
   /** 角色滚动网格的内容容器（start 时从 ScrollView 组件取 —— 跨 prefab 的节点引用只能经组件交出） */
   private roleScrollContent: Node | null = null;
   /** 是否处于管理模式（「管理」按钮开关，开启后各角色卡中央出现删除按钮） */
   private manageMode = false;
-  /** 管理模式的临时节点（提示条 + 各角色的删除按钮）：退出管理模式或刷新列表时统一销毁 */
+  /** 管理模式的临时节点（提示条）：退出管理模式或刷新列表时统一销毁（删除按钮是卡片 prefab 自带的，只切显隐） */
   private manageNodes: Node[] = [];
   /** 删除角色的确认弹窗（同一时刻只留一个；见 onDeleteRoleClick） */
   private deleteConfirmDialog: ConfirmDialog | null = null;
@@ -247,8 +248,8 @@ export class RoleSelector extends Component {
 
   /** 按服务端角色列表重建右面板卡片（列表变化：进场景 / 新建 / 删除后调用） */
   showOwnerRolesUI() {
-    this.cards.forEach((node) => {
-      if (isValid(node)) node.destroy();
+    this.cards.forEach((entry) => {
+      if (isValid(entry.node)) entry.node.destroy();
     });
     this.cards.clear();
     const content = this.roleScrollContent;
@@ -262,9 +263,9 @@ export class RoleSelector extends Component {
     if (this.rosterCount) this.rosterCount.string = getText("role_select_count", { count: this.roleSummaries.length });
     if (!isEmpty) {
       this.roleSummaries.forEach((role) => {
-        const card = this.createRoleCard(role);
-        content.addChild(card);
-        this.cards.set(role.id, card);
+        const entry = this.createRoleCard(role);
+        content.addChild(entry.node);
+        this.cards.set(role.id, entry);
       });
     }
     // 管理模式下列表变了（如刚删掉一个角色）→ 删除按钮按新列表重建
@@ -275,109 +276,41 @@ export class RoleSelector extends Component {
   }
 
   /**
-   * 造一张角色卡：立绘缩略（帧动画）+ 名字 + 职业/等级 + 选中角标
+   * 实例化一张角色卡（`RoleCard.prefab`）并喂数据：立绘缩略（帧动画）+ 名字 + 职业/等级
    *
-   * 点击整张卡选中角色（事件绑在卡片上：缩略图与文字都是它的子节点，点击都会冒泡上来）；
-   * 管理模式的删除按钮也挂在卡片下，但会在自己的处理里 stopPropagation，避免连带选中。
+   * 壳 / 底板两态 / 角标 / 删除按钮全在 prefab，这里只填数据与接线：往 preview 槽挂
+   * 帧动画、绑整卡点击选中与删除按钮点击（stopPropagation 免得连带选中）。
    */
-  private createRoleCard(role: RoleSummary): Node {
+  private createRoleCard(role: RoleSummary): RoleCardEntry {
     const cardLayout = roleSelectorLayout.roster.card;
-    const cell = new Node(`${ROLE_CELL_PREFIX}${role.id}`);
-    cell.addComponent(UITransform).setContentSize(cardLayout.size);
-    const preview = GameUiHelper.createRolePreview(
-      `${ROLE_PREVIEW_PREFIX}${role.id}`,
-      1,
-      role.occupation,
-      role.sex,
-      new Vec2(0, cardLayout.preview.offsetY),
-      cardLayout.preview.size,
-    );
-    preview.setScale(cardLayout.preview.scale, cardLayout.preview.scale, 1);
-    cell.addChild(preview);
-    const name = UiHelper.createLabel(
-      `${NAME_PLATE_PREFIX}${role.id}`,
-      // 只显示名字不带等级（等级在卡片右下的 Lv. 标签；脚下名牌才用「名字 Lv.n」模板）
-      role.name,
-      cardLayout.name.color,
-      cardLayout.name.fontSize,
-      new Vec2(cardLayout.name.offsetX, cardLayout.name.offsetY),
-      cardLayout.name.size,
-      Label.HorizontalAlign.LEFT,
-    );
-    cell.addChild(name);
-    // 职业：色点 + 职业名（色点用 Graphics，颜色取职业色）
-    const meta = cardLayout.meta;
-    const dot = UiHelper.createNode(`${NAME_PLATE_PREFIX}${role.id}_class_dot`, new Vec2(meta.offsetX - meta.size.width / 2 + meta.dot / 2, meta.offsetY), new Size(meta.dot, meta.dot));
-    const dotGraphics = dot.addComponent(Graphics);
-    dotGraphics.fillColor = this.classColor(role.occupation);
-    dotGraphics.circle(0, 0, meta.dot / 2);
-    dotGraphics.fill();
-    cell.addChild(dot);
-    const className = occupations.get(role.occupation as OECCUPATION)?.name ?? "";
-    cell.addChild(
-      UiHelper.createLabel(
-        `${NAME_PLATE_PREFIX}${role.id}_class`,
-        className,
-        meta.color,
-        meta.fontSize,
-        new Vec2(meta.offsetX + meta.dot + meta.dotGap, meta.offsetY),
-        meta.size,
-        Label.HorizontalAlign.LEFT,
-      ),
-    );
-    cell.addChild(
-      UiHelper.createLabel(`${LEVEL_LABEL_PREFIX}${role.id}`, getText("role_select_level_suffix", { level: role.level }), cardLayout.level.color, cardLayout.level.fontSize, new Vec2(cardLayout.level.offsetX, cardLayout.level.offsetY), cardLayout.level.size, Label.HorizontalAlign.RIGHT),
-    );
-    // 选中角标（金底深字，默认隐藏，选中时点亮）
-    const badge = this.createBadge(`${CARD_BADGE_PREFIX}${role.id}`, cardLayout.badge.textKey);
-    badge.setPosition(cardLayout.badge.offset.x, cardLayout.badge.offset.y, 0);
-    badge.active = false;
-    cell.addChild(badge);
-    this.paintCard(cell, false);
-    SoundManager.bindClick(cell);
-    blockClickThrough(cell);
-    cell.on(Node.EventType.TOUCH_END, () => {
+    const node = instantiate(this.roleCardPrefab!);
+    node.name = `${ROLE_CELL_PREFIX}${role.id}`;
+    const card = node.getComponent(RoleCard)!;
+    card.setName(role.name);
+    // 职业：色点（职业色运行时覆盖 prefab 缺省）+ 职业名
+    card.setClassName(occupations.get(role.occupation as OECCUPATION)?.name ?? "");
+    card.setDotColor(this.classColor(role.occupation));
+    card.setLevel(getText("role_select_level_suffix", { level: role.level }));
+    card.setSelected(false);
+    card.setDeleteVisible(false);
+    // 立绘缩略（帧动画；槽位在 prefab 里，偏移已由槽位节点承担，这里传零位）
+    let preview: Node | null = null;
+    if (card.previewSlot) {
+      preview = GameUiHelper.createRolePreview(`${ROLE_PREVIEW_PREFIX}${role.id}`, 1, role.occupation, role.sex, new Vec2(), cardLayout.preview.size);
+      preview.setScale(cardLayout.preview.scale, cardLayout.preview.scale, 1);
+      card.previewSlot.addChild(preview);
+    }
+    SoundManager.bindClick(node);
+    blockClickThrough(node);
+    node.on(Node.EventType.TOUCH_END, () => {
       if (!this.manageMode) this.onlineRole(role.id);
     }, this);
-    return cell;
-  }
-
-  /** 画一张卡的底板（未选中：暗褐 + 弱金线；选中：金边 + 一层淡金罩） */
-  private paintCard(cell: Node, selected: boolean): void {
-    const cardLayout = roleSelectorLayout.roster.card;
-    const graphics = cell.getComponent(Graphics) ?? cell.addComponent(Graphics);
-    const w = cardLayout.size.width;
-    const h = cardLayout.size.height;
-    graphics.clear();
-    // 外框（1px 级 stroke 实机不渲染：先填外框色整块，再内缩填主体）
-    const bw = selected ? T.border.widthStrong : T.border.width;
-    graphics.fillColor = selected ? T.gold[3] : T.line[2];
-    graphics.roundRect(-w / 2, -h / 2, w, h, T.radius.r2);
-    graphics.fill();
-    // 底板：主体色整块 + 上半一条更亮的带（Graphics 没有渐变，两层矩形叠）
-    graphics.fillColor = T.surface[2];
-    graphics.roundRect(-w / 2 + bw, -h / 2 + bw, w - bw * 2, h - bw * 2, T.radius.r2 - bw);
-    graphics.fill();
-    graphics.fillColor = T.surface[3];
-    graphics.roundRect(-w / 2 + bw, -h / 2 + bw + h * 0.45, w - bw * 2, h * 0.55 - bw, T.radius.r2 - bw);
-    graphics.fill();
-    if (selected) {
-      graphics.fillColor = T.line[1];
-      graphics.roundRect(-w / 2 + bw, -h / 2 + bw, w - bw * 2, h - bw * 2, T.radius.r2 - bw);
-      graphics.fill();
-    }
-  }
-
-  /** 选中角标（金底深字小胶囊） */
-  private createBadge(name: string, textKey: string): Node {
-    const badgeLayout = roleSelectorLayout.roster.card.badge;
-    const node = UiHelper.createNode(name, new Vec2(), badgeLayout.size);
-    const graphics = node.addComponent(Graphics);
-    graphics.fillColor = T.gold[3];
-    graphics.roundRect(-badgeLayout.size.width / 2, -badgeLayout.size.height / 2, badgeLayout.size.width, badgeLayout.size.height, badgeLayout.size.height / 2);
-    graphics.fill();
-    node.addChild(UiHelper.createLabel(`${name}_label`, getText(textKey), T.text.onGold, badgeLayout.font, new Vec2(), badgeLayout.size));
-    return node;
+    // 删除按钮（prefab 自带，缺省隐藏）：管理模式点亮；点击不冒泡到整卡选中
+    card.deleteButton?.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
+      event.propagationStopped = true;
+      this.onDeleteRoleClick(role.id);
+    }, this);
+    return { node, card, preview };
   }
 
   /** 职业色（芯片 / 卡片色点共用） */
@@ -431,7 +364,7 @@ export class RoleSelector extends Component {
 
   /** 按角色 id 取卡片里的立绘节点（选中态切换用） */
   private rolePreview(roleId: string): Node | null {
-    return this.cards.get(roleId)?.getChildByName(`${ROLE_PREVIEW_PREFIX}${roleId}`) ?? null;
+    return this.cards.get(roleId)?.preview ?? null;
   }
 
   /** 点选角色：刷新左栏文案 / chips / 中间立绘 / 卡片选中态 */
@@ -460,11 +393,9 @@ export class RoleSelector extends Component {
     if (this.heroSub) this.heroSub.string = getText(hero.sub.textKey, { level: summary.level });
     this.renderChips(summary);
     this.renderStageChar(summary);
-    this.cards.forEach((card, id) => {
+    this.cards.forEach((entry, id) => {
       const selected = id === roleId;
-      this.paintCard(card, selected);
-      const badge = card.getChildByName(`${CARD_BADGE_PREFIX}${id}`);
-      if (badge) badge.active = selected;
+      entry.card.setSelected(selected);
     });
     this.setBeginGameEnabled(true);
   }
@@ -543,10 +474,8 @@ export class RoleSelector extends Component {
     if (this.heroSub) this.heroSub.string = getText(hero.sub.placeholderKey);
     this.renderChips(null);
     this.renderStageChar(null);
-    this.cards.forEach((card, id) => {
-      this.paintCard(card, false);
-      const badge = card.getChildByName(`${CARD_BADGE_PREFIX}${id}`);
-      if (badge) badge.active = false;
+    this.cards.forEach((entry) => {
+      entry.card.setSelected(false);
     });
     this.setBeginGameEnabled(false);
   }
@@ -562,12 +491,13 @@ export class RoleSelector extends Component {
     if (!this.manageMode) {
       this.closeDeleteConfirm();
       this.clearManageNodes();
+      this.cards.forEach((entry) => entry.card.setDeleteVisible(false));
       return;
     }
     this.refreshManageControls();
   }
 
-  /** 按当前角色列表重建管理模式的提示条与删除按钮（进入管理模式、删除角色后刷新列表时调用） */
+  /** 按当前角色列表重建管理模式的提示条并点亮各卡的删除按钮（进入管理模式、删除角色后刷新列表时调用） */
   private refreshManageControls() {
     this.clearManageNodes();
     if (!this.manageMode) return;
@@ -579,25 +509,9 @@ export class RoleSelector extends Component {
     hint.addChild(UiHelper.createLabel(`${hintLayout.name}_label`, getText(hintLayout.textKey), T.amber, hintLayout.fontSize, new Vec2(), hintLayout.size));
     this.node.addChild(hint);
     this.manageNodes.push(hint);
-    // 每张卡右上角一个删除按钮（朱红主按钮色）：挂在**卡片**下（预览的兄弟节点，躲开预览的选中冒泡），跟着滚动内容走
-    const deleteLayout = roleSelectorLayout.roster.card.deleteButton;
+    // 删除按钮是每张卡 prefab 自带的（缺省隐藏）：这里只按当前列表点亮；点击在 createRoleCard 里已绑
     this.roleSummaries.forEach((role) => {
-      const card = this.cards.get(role.id);
-      if (!card) return;
-      const button = GameUiHelper.createToneButton(
-        `${DELETE_ROLE_BUTTON_PREFIX}${role.id}`,
-        getText("label_role_delete"),
-        deleteLayout.offset,
-        deleteLayout.size,
-        deleteLayout.fontSize,
-        "primary",
-      );
-      button.on(Node.EventType.TOUCH_END, (event: { propagationStopped: boolean }) => {
-        event.propagationStopped = true;
-        this.onDeleteRoleClick(role.id);
-      }, this);
-      card.addChild(button);
-      this.manageNodes.push(button);
+      this.cards.get(role.id)?.card.setDeleteVisible(true);
     });
   }
 
@@ -837,6 +751,13 @@ export class RoleSelector extends Component {
     const opacity = this.createView.createButton.getComponent(UIOpacity) ?? this.createView.createButton.addComponent(UIOpacity);
     opacity.opacity = hasName ? 255 : 140;
   }
+}
+
+/** 角色卡实例引用：prefab 实例节点 + RoleCard 数据接口 + 卡内立绘（选中态切换用） */
+interface RoleCardEntry {
+  node: Node;
+  card: RoleCard;
+  preview: Node | null;
 }
 
 /** 创建角色弹窗视图引用（本组件拼装并持有；选项为文字胶囊，选中值记在视图上） */
