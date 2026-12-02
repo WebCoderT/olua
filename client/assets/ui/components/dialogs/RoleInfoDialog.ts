@@ -17,6 +17,7 @@ import SocialDialog from "./SocialDialog";
 import AttrAllocateDialog from "./AttrAllocateDialog";
 import RoleInfoBody from "./RoleInfoBody";
 import RebirthDialog from "./RebirthDialog";
+import NobleInfoPanel from "../panel/NobleInfoPanel";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 
 /**
@@ -39,6 +40,8 @@ export default class RoleInfoDialog extends BaseDialog {
   private bodyView: RoleInfoBody | null = null;
   /** 属性加点弹窗（#833；持有实例，「再点一次属性按钮 = 关闭」靠它） */
   private attrDialog = new AttrAllocateDialog();
+  /** 贵族 / 充值进度 / 转生文字区（#1803；仅旧路径使用，prefab 路径由 RoleInfoBody 填） */
+  private nobleInfoPanel: NobleInfoPanel | null = null;
 
   /** 打开/关闭弹窗 */
   open() {
@@ -56,6 +59,9 @@ export default class RoleInfoDialog extends BaseDialog {
         // 优先挂进 prefab 的 in_show_slot（位置由 prefab 承载）；旧路径仍按原点包装节点摆在 (-40, 53)。
         const mounted = this.mountBody(dialog, role);
         if (!mounted) this.buildLegacy(dialog, role);
+        // #1803：贵族 / 充值进度 / 转生信息区（运行时挂载，prefab / 旧路径都有）
+        this.nobleInfoPanel = new NobleInfoPanel(role);
+        dialog.addChild(this.nobleInfoPanel);
         this.mountInShow(mounted ? this.bodyView?.inShowSlot ?? dialog : dialog, role, mounted);
         // 「自动穿戴」开关（#1278）：衣服槽正下方 —— 勾上后自动换上背包里更好的装备
         // （判定复用一键换装 findBetterEquipmentInBag；触发在 RoleUIManager.refreshBag 汇聚点）
@@ -165,6 +171,7 @@ export default class RoleInfoDialog extends BaseDialog {
       button.on(Node.EventType.TOUCH_END, open, this);
       dialog.addChild(button);
     });
+
   }
 
   /** 内观：prefab 路径挂进 in_show_slot（0,0），旧路径按改造前的位置 (-40, 53) 直接挂弹窗 */
@@ -227,6 +234,9 @@ export default class RoleInfoDialog extends BaseDialog {
     if (!role) return;
     this.bodyView?.updateAttributes(role);
     this.attributeList?.update(role);
+    // #1803：充值额度 / 转生次数都走 roleUpdate 权威快照到达这一条出口刷新 ——
+    // 红包使用后弹窗还开着时，「还差多少元」与「N 转」必须跟着变
+    this.nobleInfoPanel?.refresh(role);
   }
 
   /**
@@ -258,5 +268,6 @@ export default class RoleInfoDialog extends BaseDialog {
     this.attributeList = null;
     this.inShowView = null;
     this.bodyView = null;
+    this.nobleInfoPanel = null;
   }
 }

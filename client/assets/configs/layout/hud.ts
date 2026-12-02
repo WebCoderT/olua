@@ -22,6 +22,18 @@ import { T } from "./tokens";
  * 改版式请直接改 prefab；这里只放运行时代码必须知道的**节点名**（#1359：代码对信息栏
  * 只写文字内容，不碰任何样式，故无颜色/字号配置）。
  */
+/**
+ * HUD 头像旁的贵族徽记 + 转生小标（#1803，运行时挂的动态件；\n * 静态外观仍归 RoleInfoBar.prefab，本配置只给动态件几何）
+ */
+export const nobleHudBadge = {
+  /** 相对信息栏根节点（344×84，左上原点）的位置 */
+  position: new Vec2(-142, -26),
+  /** 徽记圆（内写档名首字） */
+  badge: { name: "noble_hud_badge", size: new Size(32, 32), fontSize: T.fontSize.f12 },
+  /** 「N 转」小标（在徽记右侧；0 转时整个隐藏） */
+  rebirth: { name: "noble_hud_rebirth", offsetX: 24, size: new Size(56, 20), fontSize: T.fontSize.f10 },
+};
+
 export const roleInfoBarPrefab = {
   /**
    * prefab 里的固定节点路径（相对 prefab 根，逐段匹配**不递归**，嵌套节点必须带父级——#1357）：

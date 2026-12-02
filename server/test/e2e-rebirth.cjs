@@ -297,6 +297,19 @@ const CODE = {
       configured[1] && configured[1].attrRate,
       "第 2 转倍率原样下发",
     );
+
+    // #1803：贵族档位也走同一份快照（客户端画「当前档 / 下一档 / 充值进度」用）
+    const snapshotNobles = (snapshot.data && snapshot.data.nobles) || null;
+    check(Array.isArray(snapshotNobles), "快照里有 nobles 段（数组）", JSON.stringify(snapshotNobles));
+    const noblePage = await api(baseUrl, "GET", "admin/nobles", { token: adminToken, zoneId: ADMIN_ZONE });
+    const nobleList = (noblePage.data && noblePage.data.list) || [];
+    const nobleTotal = (noblePage.data && noblePage.data.total) ?? nobleList.length;
+    checkEqual(snapshotNobles && snapshotNobles.length, nobleTotal, "快照 nobles 行数 == 管理端贵族档位总数");
+    if (snapshotNobles && snapshotNobles.length > 0) {
+      const first = snapshotNobles[0];
+      check(typeof first.label === "string" && typeof first.threshold === "number" && Array.isArray(first.statusIds),
+        "档位字段与管理端同形（label / threshold / statusIds）");
+    }
     //#endregion
 
     //#region 三、门槛不够：一点都没动
