@@ -1,6 +1,6 @@
 {
   "client/assets/ui/Loading.ts": 23,
-  "client/assets/ui/Login.ts": 32,
+  "client/assets/ui/Login.ts": 2,
   "client/assets/ui/RoleSelector.ts": 63,
   "client/assets/ui/components/GuideOverlay.ts": 16,
   "client/assets/ui/components/common/Badge.ts": 4,

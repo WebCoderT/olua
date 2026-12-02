@@ -100,6 +100,10 @@ const REVIEWED = new Map([
     "assets/ui/core/SoundManager.ts#node",
     "bindClick 不是点击元素，是「给已有点击元素补一声点击音」的注册点：真正决定点不点得中的监听在调用方（按钮自己的 TOUCH_END / Button.CLICK），穿透由调用方各自的 blockClickThrough 负责，本文件不该也不需要在鼠标通道登记",
   ],
+  [
+    "assets/ui/Login.ts#this.loginButtonNode",
+    "主按钮是 lib/ToneButton 实例（#1815 界面静态化）：组件 onLoad 自带 blockClickThrough(this.node)（穿透拦截在按钮本体里，见 ToneButton.ts），本处只补触屏分支的提交监听，不重复登记",
+  ],
 ]);
 
 /**
