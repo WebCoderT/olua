@@ -1,5 +1,5 @@
 import { BagCell, BagCellPos, BagOrigin, DrugEffect, Equipment, EQUIPMENT_TYPE, GOOD_TYPE, Goods, isEquipment, MoneyCurrency, WornItem } from "../types/good";
-import { drugs, levelScrolls, moneyItems } from "./game-config";
+import { drugs, levelScrolls, moneyItems, returnStones } from "./game-config";
 import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice, recycleLevelBands } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
@@ -28,7 +28,7 @@ export function registerItems(list: Goods[], prefix: string) {
 }
 
 /**
- * 重建物品总表（#603 第十域；#785 起多一张货币道具表）：**装备 → 药品 → 货币 → 材料**，
+ * 重建物品总表（#603 第十域；#785 起多一张货币道具表）：**装备 → 药品 → 货币 → 卷轴 → 回城石 → 材料**，
  * 整表清空后按这个顺序登记
  *
  * 顺序有语义：`getItemsByType` 的注释写的就是「注册顺序 = 装备 → 药品 → 材料」,
@@ -53,6 +53,9 @@ export function rebuildItemIndex(): void {
   // #787：升级卷轴（硬性 +1 级，带等级区间）—— 也是「可使用的消耗品」，
   // 走的是等级链路（useLevelScroll），不是血蓝也不是账本
   registerItems(levelScrolls, "level_scroll");
+  // #1780：回城石（回某一张安全地图的复活点）—— 也是「可使用的消耗品」，
+  // 走的是换图链路（useReturnStone），不是血蓝 / 账本 / 等级
+  registerItems(returnStones, "return_stone");
   registerItems(materials, "material");
 }
 

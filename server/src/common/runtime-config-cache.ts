@@ -240,6 +240,23 @@ export interface LevelScrollSource {
   bind_on_drop?: number;
 }
 
+/**
+ * 回城石（#1780）：显示名 / 回收价 / 堆叠 / 「这个 id 认不认得」
+ *
+ * 与卷轴同理**不做使用裁决**：目标图是不是安全图、有没有复活点、要不要扣，
+ * 全在 `RolesService.useReturnStone` 里现读库。这里只让「拾取 / 购买 / 发奖 / 出售」
+ * 这几条不需要即时性的路径认得出它。
+ */
+export interface ReturnStoneSource {
+  id: string;
+  label: string;
+  description: string;
+  max_stack: number;
+  sell_price: number;
+  /** 掉落强制绑定（#789） */
+  bind_on_drop?: number;
+}
+
 //#endregion
 
 //#region 存储（null = 还没装载）
@@ -282,6 +299,8 @@ let drugRows: Map<string, Record<string, unknown>> | null = null;
 let moneyRows: Map<string, Record<string, unknown>> | null = null;
 /** 升级卷轴（#787）：同上；区间也留一份给「道具详情」这类查询用 */
 let levelScrollRows: Map<string, Record<string, unknown>> | null = null;
+/** 回城石（#1780）：同上；目标图不缓存（使用路径现读 `return_stones` 表） */
+let returnStoneRows: Map<string, Record<string, unknown>> | null = null;
 let itemRows: Map<string, Record<string, unknown>> | null = null;
 /** 成长标量（`growth_scalars` 表：等级上限 / 属性区间比例 / 经验节奏 / 回蓝） */
 let growthScalars: Map<string, number> | null = null;
@@ -560,6 +579,30 @@ export function applyLevelScrollOverrides(rows: LevelScrollSource[]): void {
   levelScrollRows = map;
 }
 
+/**
+ * 装进回城石（#1780）：显示名 / 回收价 / 堆叠上限 / 「这个 id 认不认得」
+ *
+ * 就这四件事 —— **目标图不进缓存**：运营把石头改指别的城之后，
+ * 玩家下一次使用必须按新目标走（`RolesService.useReturnStone` 现读库）。
+ */
+export function applyReturnStoneOverrides(rows: ReturnStoneSource[]): void {
+  if (!rows.length) {
+    returnStoneRows = null;
+    return;
+  }
+  const map = new Map<string, Record<string, unknown>>();
+  for (const row of rows) {
+    map.set(row.id, {
+      label: row.label,
+      description: row.description,
+      maxStack: numberOr(row.max_stack),
+      sellPrice: numberOr(row.sell_price),
+      bindOnDrop: numberOr(row.bind_on_drop) === 1,
+    });
+  }
+  returnStoneRows = map;
+}
+
 /** 装进成长标量（`growth_scalars` 表；空表 = 没配 → 读取方拿到 null） */
 export function applyGrowthScalars(rows: Array<{ key: string; value: number }>): void {
   if (!rows.length) {
@@ -800,6 +843,11 @@ export function levelScrollOf(id: string): Record<string, unknown> | null {
   return levelScrollRows?.get(id) ?? null;
 }
 
+/** 某颗回城石的当前配置（不含目标图 —— 那个由使用路径现读库）；不是回城石返回 null */
+export function returnStoneOf(id: string): Record<string, unknown> | null {
+  return returnStoneRows?.get(id) ?? null;
+}
+
 /** 材料 / 其它物品的当前配置；不是物品返回 null */
 export function itemBaseOf(id: string): Record<string, unknown> | null {
   return itemRows?.get(id) ?? null;
@@ -818,6 +866,8 @@ export function itemTypeOf(id: string): string | null {
   if (moneyRows?.has(id)) return "money";
   // 升级卷轴（#787）：`scroll` 同上 —— 两端同名，客户端靠它分到「使用」分支
   if (levelScrollRows?.has(id)) return "scroll";
+  // 回城石（#1780）：`return_stone` 与客户端 GOOD_TYPE.RETURN_STONE 同名 —— 背包靠它分到「使用」分支
+  if (returnStoneRows?.has(id)) return "return_stone";
   const item = itemRows?.get(id);
   return item ? String(item.type ?? "") || null : null;
 }
@@ -839,6 +889,8 @@ export function itemLabelOf(id: string): string | null {
   if (typeof money === "string") return money;
   const scroll = levelScrollRows?.get(id)?.label;
   if (typeof scroll === "string") return scroll;
+  const stone = returnStoneRows?.get(id)?.label;
+  if (typeof stone === "string") return stone;
   const item = itemRows?.get(id)?.label;
   return typeof item === "string" ? item : null;
 }
@@ -846,7 +898,7 @@ export function itemLabelOf(id: string): string | null {
 /**
  * 某个物品的**掉落强制绑定**（#789）：`true` = 掉出来就绑定角色、不可交易
  *
- * 五张表各有一列 `bind_on_drop`（装备 / 药品 / 物品 / 货币道具 / 升级卷轴）。
+ * 六张表各有一列 `bind_on_drop`（装备 / 药品 / 物品 / 货币道具 / 升级卷轴 / 回城石）。
  * 装备按**基础件**读（变体 id 先折回 base_id）—— 绑定是这件装备的属性，
  * 不是某个前后缀组合的属性（掉落表里写的也全是前后缀 0/0 的光板）。
  *
@@ -861,6 +913,8 @@ export function bindOnDropOf(id: string): boolean {
   if (money !== undefined) return money === true;
   const scroll = levelScrollRows?.get(id)?.bindOnDrop;
   if (scroll !== undefined) return scroll === true;
+  const stone = returnStoneRows?.get(id)?.bindOnDrop;
+  if (stone !== undefined) return stone === true;
   const item = itemRows?.get(id)?.bindOnDrop;
   return item === true;
 }
@@ -884,6 +938,9 @@ export function sellPriceOf(id: string): number | null {
   // 升级卷轴（#787）：出厂 0 = 不可回收（点一下就升一级的东西，别让它变成印钞机）
   const scroll = levelScrollRows?.get(id)?.sellPrice;
   if (scroll !== undefined) return numberOr(scroll);
+  // 回城石（#1780）：出厂 0 = 不可回收（回城石是逃命道具，别让它变成印钞机）
+  const stone = returnStoneRows?.get(id)?.sellPrice;
+  if (stone !== undefined) return numberOr(stone);
   const item = itemRows?.get(id)?.sellPrice;
   if (item !== undefined) return numberOr(item);
   return null;
@@ -907,7 +964,11 @@ export const BAG_UNKNOWN_MAX_STACK = 99;
 export function resolveMaxStack(id: string): number {
   // 装备（含基础件与变体）：一格一件，永不叠加
   if (equipmentVariantRows?.has(id) || equipmentBases?.has(id)) return 1;
-  const row = (drugOf(id) ?? moneyItemOf(id) ?? levelScrollOf(id) ?? itemBaseOf(id)) as Record<string, unknown> | null;
+  const row = (drugOf(id) ??
+    moneyItemOf(id) ??
+    levelScrollOf(id) ??
+    returnStoneOf(id) ??
+    itemBaseOf(id)) as Record<string, unknown> | null;
   if (!row) return BAG_UNKNOWN_MAX_STACK;
   const value = Math.floor(Number(row.maxStack) || 0);
   return value >= 1 ? value : 1;

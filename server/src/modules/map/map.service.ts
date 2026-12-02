@@ -49,6 +49,7 @@ import { NpcRepository } from "../../database/repositories/npc.repository";
 import { TeleportRepository } from "../../database/repositories/teleport.repository";
 import { MapSpawnAreaRepository } from "../../database/repositories/map-spawn-area.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
+import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { MonsterRepository } from "../../database/repositories/monster.repository";
 import { WorldMonsterRepository } from "../../database/repositories/world-monster.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
@@ -227,6 +228,8 @@ export class MapService {
     private readonly reloadRequests: WorldReloadRequestRepository,
     private readonly zones: ZoneRepository,
     private readonly instances: MapInstanceRepository,
+    /** 回城石（#1780）：改类型 / 删图前要查「还有石头指着它」 */
+    private readonly returnStones: ReturnStoneRepository,
   ) {}
 
 
@@ -957,6 +960,18 @@ export class MapService {
         throw BizException.conflict(
           BizCode.MAP_SAFE_WITH_SPAWN_AREAS,
           `地图 ${id}（${before.label}）还有 ${areas} 个刷怪区 —— 安全地图不刷怪，改成安全地图之前先把它们删掉，或者换成野外 / Boss 地图`,
+        );
+      }
+    }
+    // 反方向（#1780）：这张图被回城石指着、而这次要把它改成非安全图 —— 那些石头会全部失效。
+    // 与「安全图不许带刷怪区」同一取向：挡住，并点名是哪些石头，让运营先去改目标图 / 删石头
+    if (before.type === MapType.NORMAL && dto.type !== MapType.NORMAL) {
+      const stones = this.returnStones.countByTargetMap(id);
+      if (stones > 0) {
+        throw BizException.conflict(
+          BizCode.MAP_IN_USE,
+          `地图 ${id}（${before.label}）还有 ${stones} 颗回城石指向它 —— 回城石只能回安全地图，` +
+            `先把它们的「目标地图」改到别的安全图（或删掉这些石头），再改这张图的类型`,
         );
       }
     }

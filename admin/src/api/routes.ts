@@ -1174,6 +1174,33 @@ export const routes = {
      */
     list: "/admin/reports",
   },
+  /** adminReturnStone 模块（4 个接口） */
+  adminReturnStone: {
+    /**
+     * 回城石列表（GET /admin/return-stones）
+     *
+     * 一颗石头 = 一张目标安全地图。`keyword` 模糊匹配 id / 名称 / 描述 / 目标图 id；`targetMapId` 只看回某一张图的石头。
+     */
+    list: "/admin/return-stones",
+    /**
+     * 新建回城石（一颗石头指向一张安全地图）（POST /admin/return-stones）
+     *
+     * **只填目标图就能建**：`id` / 名称 / 描述都可省 —— 缺省派生 `return_stone_<图 id>`、「回城石·图名」、「使用后回到「图名」的复活点。」。
+     */
+    create: "/admin/return-stones",
+    /**
+     * 删除回城石（DELETE /admin/return-stones/{id}）
+     *
+     * 只删配置行。**不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」——客户端与结算都只是安静跳过（用不了，也不报错）。
+     */
+    delete: (id: string) => `/admin/return-stones/${encodeURIComponent(id)}`,
+    /**
+     * 编辑回城石（PATCH /admin/return-stones/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。
+     */
+    update: (id: string) => `/admin/return-stones/${encodeURIComponent(id)}`,
+  },
   /** adminRole 模块（6 个接口） */
   adminRole: {
     /**
