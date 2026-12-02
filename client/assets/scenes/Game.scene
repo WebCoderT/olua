@@ -314,16 +314,8 @@
       "__uuid__": "8e79a6b0-754c-4152-87d1-a6107ca0f548",
       "__expectedType__": "cc.Prefab"
     },
-    "growthEntryPrefab": {
-      "__uuid__": "c81eabd0-f29c-4cd0-b236-90d546ae058e",
-      "__expectedType__": "cc.Prefab"
-    },
     "mapEntryButtonPrefab": {
       "__uuid__": "88e73bad-b64f-4474-bc85-76be2b53f35a",
-      "__expectedType__": "cc.Prefab"
-    },
-    "autoFightButtonPrefab": {
-      "__uuid__": "392dc1ae-7079-4d98-afbd-775f9757a285",
       "__expectedType__": "cc.Prefab"
     },
     "autoBattleTipPrefab": {
@@ -332,22 +324,6 @@
     },
     "routeLinePrefab": {
       "__uuid__": "b0b45ec1-b01d-4593-a28e-d51131c42d9d",
-      "__expectedType__": "cc.Prefab"
-    },
-    "bottomNavButtonPrefab": {
-      "__uuid__": "ee81b8bf-7073-4311-aaab-e9b50951689f",
-      "__expectedType__": "cc.Prefab"
-    },
-    "shortcutKeySlotPrefab": {
-      "__uuid__": "7763b922-e27e-4383-a28d-7ce09b13b313",
-      "__expectedType__": "cc.Prefab"
-    },
-    "roleExpBarPrefab": {
-      "__uuid__": "6fca9c18-59e3-43fb-8116-26039b3644f2",
-      "__expectedType__": "cc.Prefab"
-    },
-    "roleOrbPrefab": {
-      "__uuid__": "dafb27f4-467a-493e-b38f-f2cce949da60",
       "__expectedType__": "cc.Prefab"
     },
     "joystickPrefab": {

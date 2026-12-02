@@ -102,7 +102,8 @@
     "_prefab": {
       "__id__": 3
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "Background"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -543,7 +544,8 @@
     "_prefab": {
       "__id__": 44
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "AvatarFrame"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -663,7 +665,8 @@
       "mountedRoot": {
         "__id__": 43
       }
-    }
+    },
+    "_name": "Avatar"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -1978,7 +1981,8 @@
     "_prefab": {
       "__id__": 173
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "CurrencyIcon"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -2931,7 +2935,8 @@
     "_prefab": {
       "__id__": 261
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "CombatDivider"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -3969,7 +3974,8 @@
     "_prefab": {
       "__id__": 349
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "StatusDot"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4804,7 +4810,8 @@
     "_prefab": {
       "__id__": 420
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "noble_hud_badge"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -4914,7 +4921,8 @@
     "_prefab": {
       "__id__": 429
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "noble_hud_badge_glyph"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -5119,7 +5127,8 @@
     "_prefab": {
       "__id__": 448
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "noble_hud_rebirth"
   },
   {
     "__type__": "cc.PrefabInfo",

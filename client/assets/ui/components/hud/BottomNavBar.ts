@@ -1,32 +1,34 @@
-import { Node, Vec2 } from "cc";
+import { Node } from "cc";
 import { Role } from "../../../entities/Role";
-import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
-import { bottomBarLayout } from "../../../configs/hudLayout";
+import { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import BottomNavButton from "./BottomNavButton";
 
 /**
- * 底部栏功能按键区（自身即按键行容器）
- * 布局（间距/位置/尺寸）见 configs/hudLayout.bottomBar.navBar
- * 按配置逐项生成功能按钮，功能是否可用（等级解锁）由各按钮自行判断
+ * 底部栏功能按键区（#1813：不再 new Node —— 按钮外观是 BottomBar.prefab 里
+ * NavBar 锚点下的 6 枚嵌套实例，本类只按入口顺序把它们逐个绑上数据与事件）
+ * 入口清单见 configs/bottomNav.bottomNavItems（去掉 settings，设置独立一颗）
  */
-export default class BottomNavBar extends Node {
-  /** 入口 key → 按钮节点（引导要高亮某个入口时按 key 取，见 GuideOverlay 的 spotProvider） */
-  private nodes = new Map<string, BottomNavButton>();
+export default class BottomNavBar {
+  /** 入口 key → 按钮控制器（引导要高亮某个入口时按 key 取，见 GuideOverlay 的 spotProvider） */
+  private buttons = new Map<string, BottomNavButton>();
 
-  constructor(buttons: BottomNavBarButton[], role: Role) {
-    super("bottom_nav_bar");
-    const layout = bottomBarLayout.navBar;
-    // 摆位归 prefab 的 NavBar 锚点（#1361），这里传零点只施加横向排列与尺寸
-    GameUiHelper.applyRowStyle(this, layout.spacing, new Vec2(), layout.size);
-    buttons.forEach((button) => {
-      const node = new BottomNavButton(button, role);
-      this.nodes.set(button.key, node);
-      this.addChild(node);
+  /**
+   * @param items 入口清单（含点击回调，见 BottomBar.bottomNavBarButtons；settings 已摘除）
+   * @param nodes prefab 里对应的按钮实例（顺序与 items 一致）
+   */
+  constructor(items: BottomNavBarButton[], nodes: Node[], role: Role) {
+    items.forEach((item, i) => {
+      const node = nodes[i];
+      if (!node) {
+        console.warn(`[bottom-nav-bar] prefab 缺按钮实例: bottom_nav_${item.key}`);
+        return;
+      }
+      this.buttons.set(item.key, new BottomNavButton(node, item, role));
     });
   }
 
   /** 按入口 key 取按钮节点（不存在返回 null —— 引导据此退化为只显示气泡） */
   nodeOf(key: string): Node | null {
-    return this.nodes.get(key) ?? null;
+    return this.buttons.get(key)?.node ?? null;
   }
 }
