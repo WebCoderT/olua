@@ -30,6 +30,7 @@ import {
   applyNpcRows,
   applyQuestRows,
   applyRankRows,
+  applyRebirthRows,
   applySkillRows,
   applySoulRows,
   applyStatusRows,
@@ -277,6 +278,8 @@ export function applyConfigSnapshot(snapshot: GameConfigSnapshot): void {
   applyTitleRows(snapshot.titles);
   applySoulRows(snapshot.souls);
   applyRankRows(snapshot.ranks);
+  // #1787：转生阶段（一行 = 一转）—— 只给弹窗陈列用，能不能转 / 转完掉几级由服务端算
+  applyRebirthRows(snapshot.rebirths);
   applyMallCatalogSnapshot(snapshot.mallCategories, snapshot.mallGoods);
   applyGrowthSnapshot(snapshot);
   applyContentSnapshot(snapshot);

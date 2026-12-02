@@ -33682,6 +33682,7 @@
               "title",
               "soul",
               "rank",
+              "rebirth",
               "party",
               "social",
               "settings",
@@ -33767,6 +33768,7 @@
               "title",
               "soul",
               "rank",
+              "rebirth",
               "party",
               "social",
               "settings",
@@ -33869,6 +33871,7 @@
               "title",
               "soul",
               "rank",
+              "rebirth",
               "party",
               "social",
               "settings",
@@ -36220,6 +36223,13 @@
               "$ref": "#/components/schemas/RankDto"
             }
           },
+          "rebirths": {
+            "description": "转生配置（一行 = 一转，按 times 升序）。转生弹窗的左列表与「下一转门槛 / 倍率」展示读这段；**转生判定与倍率结算在服务端**（角色快照另带 `reborn` / `nextRebirth`），客户端只用它陈列",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebirthDto"
+            }
+          },
           "equipments": {
             "description": "装备变体（每件基础件展开 5 前缀 × 3 后缀 = 15 行）。#655 起每件都是最终值，客户端直接建表、不再乘倍率展开",
             "type": "array",
@@ -36452,6 +36462,7 @@
           "titles",
           "souls",
           "ranks",
+          "rebirths",
           "equipments",
           "drugs",
           "moneyItems",

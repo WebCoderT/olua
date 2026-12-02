@@ -7526,7 +7526,7 @@ export type Npc = {
   /**
    * 点击功能（#1454：'' = 默认对话；其余取值见 NPC_FEATURES，同一功能可挂多个 NPC）
    */
-  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  feature: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
   /**
    * 最近更新时间（毫秒）
    */
@@ -7569,7 +7569,7 @@ export type CreateNpc = {
   /**
    * 点击功能（#1454，缺省空串 = 默认对话；取值与编辑接口同一套）
    */
-  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
 };
 
 export type NpcPage = {
@@ -7623,7 +7623,7 @@ export type UpdateNpc = {
   /**
    * 点击功能（不传则不改；空串 = 不配功能，玩家点击弹默认对话）。同一功能可挂在多个 NPC 上 —— #1454 起不互斥，不再自动清别的 NPC 的同名绑定。
    */
-  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
+  feature?: "" | "teleport" | "mall" | "mail" | "bag" | "worldmap" | "achievement" | "leaderboard" | "quest" | "title" | "soul" | "rank" | "rebirth" | "party" | "social" | "settings" | "fashion" | "titleWardrobe" | "soulWardrobe" | "attr" | "skill" | "announcement" | "autoRecycle" | "autoUse" | "warehouse";
 };
 
 export type QuestObjective = {
@@ -9084,6 +9084,10 @@ export type GameConfigSnapshot = {
    * 军衔配置（100 阶）
    */
   ranks: Rank[];
+  /**
+   * 转生配置（一行 = 一转，按 times 升序）。转生弹窗的左列表与「下一转门槛 / 倍率」展示读这段；**转生判定与倍率结算在服务端**（角色快照另带 `reborn` / `nextRebirth`），客户端只用它陈列
+   */
+  rebirths: Rebirth[];
   /**
    * 装备变体（每件基础件展开 5 前缀 × 3 后缀 = 15 行）。#655 起每件都是最终值，客户端直接建表、不再乘倍率展开
    */

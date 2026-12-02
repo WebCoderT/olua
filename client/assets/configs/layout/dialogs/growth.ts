@@ -240,6 +240,62 @@ export const rankUpgradeDialogLayout = {
 
 //#endregion
 
+//#region 转生弹窗（#1787）
+
+/**
+ * 转生弹窗布局（三栏结构与称号 / 军衔 / 战魂三窗同源，几何直接沿用）
+ *
+ * 入口两个：管理端把 NPC 的点击功能配成 `rebirth`（`configs/npcClicks` 路由到本窗），
+ * 以及角色信息弹窗的「转 生」按钮（#1781）。
+ *
+ * 与另三窗的差异（都在「这一行是什么」上）：
+ * - 左列表一行 = **一转**（`rebirths.times`），不是等级号 / 阶数；
+ * - 中栏是**转生徽记**（转生没有素材动画，与军衔同为文字牌，见 GameUiHelper.createRebirthBadge）；
+ * - 右栏「属性」是**倍率与门槛**：转生不改具体属性数值，只乘等级曲线那一份；
+ * - 消耗区两行是「消耗等级 / 当前等级」—— 转生不花绑定元宝，代价是等级（与经验清零）。
+ */
+export const rebirthDialogLayout = {
+  name: "rebirth_dialog",
+  title: "转生",
+  eyebrow: "成长",
+  size: new Size(880, 540),
+  /** 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起） */
+  list: growthCardList("rebirth_list"),
+  /** 中：三栏容器底 */
+  center: growthCenter,
+  /**
+   * 中：转生徽记（与军衔徽记同一套几何：150 圆、金环 + 深底、环内大字 + 转数小字）
+   * 徽记大字固定「转」，下面的小字是「第 N 转」——转生没有名字可拆字，别按末字取。
+   */
+  badge: {
+    position: new Vec2(-4, 85),
+    size: new Size(150, 150),
+    fill: T.surface[2],
+    borderColor: T.gold[2],
+    borderWidth: 2,
+    glyph: { position: new Vec2(0, 8), size: new Size(120, 52), fontSize: T.fontSize.f40, color: T.gold[4] },
+    tier: { position: new Vec2(0, -38), size: new Size(120, 16), fontSize: T.fontSize.f11, color: T.gold[2] },
+    ring: { dots: 36, radius: 83, dotSize: 3, color: T.line[2] },
+  },
+  /** 中：名称 / 描述（这一转的条件与倍率）/ 当前状态（已转几次 · 累计等级） */
+  info: {
+    name: { position: new Vec2(-4, -15), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
+    description: { position: new Vec2(-4, -57), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    current: { position: new Vec2(-4, -93), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+  },
+  /** 右：该转的倍率 / 门槛（带下一转增量） */
+  attribute: growthAttribute,
+  /** 右：消耗等级 / 当前等级两行 */
+  cost: growthCost,
+  bindGold: { fontSize: T.fontSize.f11 },
+  /** 右：转生按钮（转到头 / 还没配这一转时都置灰，文案分别走 maxedText、lockedText） */
+  upgradeButton: { ...growthUpgradeButton, text: "转 生", maxedText: "已到最后转", lockedText: "暂未开放", tone: "gold" },
+  /** 按钮下提示行：转生的代价与「累计等级不变」必须写在一起（同一条确认框口径） */
+  showline: { ...growthShowline, text: "转生后等级扣掉门槛重练，累计等级与已加点数不变" },
+};
+
+//#endregion
+
 //#region 成长线总览弹窗（称号总览 / 元神总览，#1406 双槽位）
 
 /**
@@ -507,6 +563,40 @@ export const rankUpgradeDialogPrefab = {
     showline: "rank_showline",
     /** 升级 / 晋升按钮 */
     upgradeButton: "rank_upgrade_button",
+  },
+};
+
+/**
+ * 转生弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/RebirthDialog.prefab`（`RebirthBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 左侧转数卡片、中栏徽记、右栏属性行都是数据驱动的（`rebirthStages` / 角色快照），不在契约里。
+ */
+export const rebirthDialogPrefab = {
+  name: "RebirthDialog",
+  nodes: {
+    /** 中栏容器（深底 + 1px 边，垫在徽记与文字之下） */
+    center: "rebirth_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "rebirth_list",
+    content: "rebirth_list_content",
+    /** 中栏展示物槽位（转生徽记） */
+    stageSlot: "rebirth_badge_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "rebirth_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "rebirth_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv（消耗等级 / 当前等级） */
+    divider: "rebirth_cost_divider",
+    cost: "rebirth_cost",
+    costValue: "rebirth_cost_value",
+    balance: "rebirth_balance",
+    balanceValue: "rebirth_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "rebirth_showline",
+    /** 转生按钮 */
+    upgradeButton: "rebirth_button",
   },
 };
 
