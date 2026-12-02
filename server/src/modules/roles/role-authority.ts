@@ -131,8 +131,13 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  * - `rebirths`（#1781）：转生历史流水。它决定「累计等级」与属性倍率 —— 客户端一旦能写，
  *   改包第一次 PUT 就能凭空写 100 条门槛记录，把累计等级和倍率一起拉满。
  *   与新字段同一处理：老档没有这个键，**不放行**客户端那份（建号已写 `[]`）。
+ * - `lastPosition`（#1812）：跨会话恢复用的落点，形状 `{ mapId, x, y } | null`。
+ *   只有实时进程**位移仲裁通过**的坐标才写（见 `PlayerPresenceService.persistLastPosition`），
+ *   客户端 PUT 上报一律按库覆盖；老档没有这个键就不恢复（回落该图复活点）。
+ *   与 `mapAt` 一样静默纠偏：会话内服务端继续改它，客户端镜像不会跟着走，
+ *   打 warn 只会每次存档都刷一条没有自愈路径的噪音。
  */
-export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt", "rebirths"] as const;
+export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt", "rebirths", "lastPosition"] as const;
 
 
 /** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */
@@ -261,9 +266,9 @@ export function enforceServerAuthority(
     }
     if (sameValue(stored[field], incoming[field])) continue;
     incoming[field] = stored[field];
-    // mapAt 静默（#1224）：帧不带它、客户端镜像永远停在登录那份档，warn 无自愈路径；
-    // 其余（fashionsOwned）是真改口，帧会推回对齐，保留 warn
-    if (field !== "mapAt") drift.push({ field, stored: stored[field], reported: incoming[field] });
+    // mapAt / lastPosition 静默（#1224 / #1812）：帧不带它们、客户端镜像停在登录那份档，
+    // 会话内服务端继续改，warn 无自愈路径；其余（fashionsOwned）是真改口，帧会推回对齐，保留 warn
+    if (field !== "mapAt" && field !== "lastPosition") drift.push({ field, stored: stored[field], reported: incoming[field] });
   }
   // legacy 账本键（#843、#844 收敛）：gold / silver 已不是任何字段，上报值不回填也不放行 ——
   // 直接剥掉。旧档里残留的同名死键会在下一次整份保存时被这一步洗掉。

@@ -136,6 +136,14 @@ export class Role implements BattleAttributes {
   taoistDefense: [number, number] = [0, 0];
   onMap: MapId = "0";
   /**
+   * 服务端承认的上次落点（#1812）：`{ mapId, x, y }`，老档没有这个键时为 null。
+   *
+   * 与 `onMap` 分开：`onMap` 是客户端自报的图，这里是可信坐标；客户端只读，
+   * 写点只有实时进程位移仲裁通过后的 `RolesService.setLastPosition`。
+   * 登录进图时只在 `mapId === onMap` 且坐标有限时用它，否则回落该图复活点。
+   */
+  lastPosition: { mapId: string; x: number; y: number } | null = null;
+  /**
    * 已穿戴装备（#816 起槽位存 `{ id, bound?, from? }`，不再只存裸 id）
    *
    * 装备数据一律经 configs/items.getEquipment 实时解析（取 id 用 `wornIdOf`），
