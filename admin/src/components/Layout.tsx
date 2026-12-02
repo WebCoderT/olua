@@ -154,6 +154,7 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/souls", label: "战魂配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/ranks", label: "军衔配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/growth", label: "成长参数", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/rebirths", label: "转生配置", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
       {

@@ -20,6 +20,7 @@ import {
   isEquipmentSlot,
   itemLabelOf,
   itemTypeOf,
+  nextRebirthOf,
   resolveMaxStack,
   roleLevelCurveMaxLevel,
   roleLevelExpOf,
@@ -59,6 +60,7 @@ import {
 } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
+import { RebirthRequestDto, RebirthResultDto } from "./dto/rebirth.dto";
 import { GrowthUpgradeDto, GrowthKind } from "./dto/growth-upgrade.dto";
 import { GrowthWearDto } from "./dto/growth-wear.dto";
 import {
@@ -97,6 +99,7 @@ import {
   emptyAttrAllocation,
   totalAttrPoints,
 } from "../../common/utils/attr-points.util";
+import { rebirthsOf, totalLevelOf } from "../../common/utils/rebirth.util";
 import {
   BagGrid,
   BagOrigin,
@@ -438,6 +441,9 @@ export class RolesService {
       revision: 1,
       // 新号不可能是坏档（data 是本进程刚构造的 JSON）
       corrupted: 0,
+      // 转生索引列（#1781）：建号一定是 0 次 / 0 偏移，第一次转生才由 `rebirth()` 改写
+      reborn: 0,
+      reborn_offset: 0,
       created_at: now,
       updated_at: now,
     };
@@ -784,7 +790,8 @@ export class RolesService {
     this.mallPricing.ensurePriceSane(dto.goodId, price);
     // 购买等级服务端权威校验（#758）：客户端按钮置灰只是提前提示，不是防线
     const requiredLevel = this.mallPricing.requiredLevelOf(dto.goodId);
-    if (requiredLevel > existing.level) {
+    // 商城门槛按**累计等级**（#1781）：转生后资格不倒退
+    if (requiredLevel > totalLevelOf(existing.level, existing.reborn_offset)) {
       throw BizException.conflict(
         BizCode.MALL_LEVEL_NOT_ENOUGH,
         `购买等级不足：该商品需要 Lv.${requiredLevel}，当前 Lv.${existing.level}`,
@@ -1297,6 +1304,9 @@ export class RolesService {
   private applyLevelScroll(
     data: Record<string, unknown>,
     fromLevel: number,
+    /** 累计等级的门槛和（#1781）：区间按「累计等级」判，不按当前等级 —— 转生后当前 10 级，
+     * 累计 1010，该用 1000 段的卷，而不是又能拿 Lv1 卷一路刷回去 */
+    rebornOffset: number,
     row: number,
     col: number,
   ): { scrollId: string; fromLevel: number; toLevel: number; exp: number } {
@@ -1318,10 +1328,11 @@ export class RolesService {
     if (minLevel < 1 || maxLevel < minLevel) {
       throw BizException.conflict(BizCode.LEVEL_SCROLL_USE_TARGET_INVALID, "该升级卷轴的等级区间配置不合法");
     }
-    if (fromLevel < minLevel || fromLevel > maxLevel) {
+    const judgeLevel = totalLevelOf(fromLevel, rebornOffset);
+    if (judgeLevel < minLevel || judgeLevel > maxLevel) {
       throw BizException.conflict(
         BizCode.LEVEL_SCROLL_LEVEL_OUT_OF_RANGE,
-        `「${scroll.label}」只能在 ${minLevel} ~ ${maxLevel} 级使用（当前 ${fromLevel} 级）`,
+        `「${scroll.label}」只能在 ${minLevel} ~ ${maxLevel} 级使用（当前 ${judgeLevel} 级）`,
       );
     }
 
@@ -1456,7 +1467,13 @@ export class RolesService {
   useLevelScroll(accountId: string, roleId: string, dto: LevelScrollUseDto): LevelScrollUseResultDto {
     const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
     // 区间 / 上限 / 属性重算 / 扣格都在助手里面（与批量接口同一份规则）
-    const outcome = this.applyLevelScroll(data, Math.max(1, Math.floor(existing.level)), dto.row, dto.col);
+    const outcome = this.applyLevelScroll(
+      data,
+      Math.max(1, Math.floor(existing.level)),
+      Math.max(0, Math.floor(Number(existing.reborn_offset) || 0)),
+      dto.row,
+      dto.col,
+    );
 
     const row: RoleRow = {
       ...existing,
@@ -1546,7 +1563,13 @@ export class RolesService {
             bindGoldGained += outcome.amount;
           } else if (this.levelScrolls.findByKey(cellId)) {
             kind = "levelScroll";
-            const outcome = this.applyLevelScroll(data, level, target.row, target.col);
+            const outcome = this.applyLevelScroll(
+                data,
+                level,
+                Math.max(0, Math.floor(Number(existing.reborn_offset) || 0)),
+                target.row,
+                target.col,
+              );
             level = outcome.toLevel;
             levelsGained += 1;
           } else {
@@ -1862,6 +1885,94 @@ export class RolesService {
   }
 
   /**
+   * 转生（#1781）：把等级换算成「属性倍率」
+   *
+   * 规则（用户 2026-12-02 拍板）：
+   * 1. 第 N 转要求 `level >= 门槛`，转完 `等级 -= 门槛`，下限 1；
+   * 2. 次数 +1，属性倍率按新次数取（`rebirths.attr_rate`，只乘等级曲线那一份）；
+   * 3. 经验**清零**；
+   * 4. 四维点数**不回收** —— 口径从「总点数 = 等级」变成「总点数 = 累计等级」，
+   *    转生不扣点、升级仍每级 +1，两边自然对上。
+   *
+   * ## 为什么经验必须清零
+   * 不清的话，1010 级那一档剩下的经验会套在 10 级上：`resolveLevelUp` 的 while 循环
+   * 会一次连升几百级（10 级升一级只要 1540 点，而存档里可能还躺着几千万）——
+   * 等于转生白送一次冲榜，且玩家会看到等级原地暴涨，完全不像「重新修炼」。
+   *
+   * ## 为什么门槛按当前等级判、而不是累计等级
+   * 门槛是「这一世修到多少级」，所以要重练（累计等级只用于进图 / 穿戴 / 经验差这些
+   * 「你已经有多强」的判定）。两者分开，才不会出现「转生后累计 1010、立刻又能转第二次」。
+   *
+   * ## 失败路径
+   * - 20007 角色被踢下线；
+   * - 20006 修订号对不上（与存档 / 加点同一把锁）；
+   * - 50156 没有下一转（没配 / 已到最后一转）；
+   * - 50157 等级不够（`data` 带 `need` / `level`，客户端显示「还差 N 级」）。
+   *
+   * 写档一次完成：`level` 列 + `reborn` / `reborn_offset` 两列 + `data.level` / `data.exp` /
+   * `data.rebirths` 一起落，`revision + 1`。中间任何一步失败都不会留下「扣了级没加次数」
+   * 这种半截状态（`persistOrConflict` 是唯一的写点）。
+   */
+  rebirth(accountId: string, roleId: string, dto: RebirthRequestDto): RebirthResultDto {
+    const account = this.mustAccount(accountId);
+    const existing = this.mustOwnRole(accountId, roleId);
+    // 与加点 / 用药 / 用卷轴同一纪律：被踢下线的角色不能继续写
+    if (account.online_role_id !== roleId) {
+      throw BizException.conflict(BizCode.ROLE_KICKED, "该角色已被管理员下线，请重新选择角色进入游戏");
+    }
+    if (dto.revision !== existing.revision) {
+      throw BizException.conflict(BizCode.ROLE_REVISION_CONFLICT, "该角色已在别处被修改，请先同步最新数据");
+    }
+
+    const data = decodeStoredRoleData(existing.data);
+    const history = rebirthsOf(data.rebirths);
+    const reborn = history.length;
+    const next = nextRebirthOf(reborn);
+    if (!next) {
+      throw new BizException(
+        BizCode.REBIRTH_NOT_AVAILABLE,
+        reborn > 0 ? `已经是第 ${reborn} 转，没有更多转生了` : "转生还没开放（运营还没有配置转生门槛）",
+      );
+    }
+
+    const level = Math.max(1, Math.floor(Number(existing.level) || 1));
+    if (level < next.level_need) {
+      throw new BizException(
+        BizCode.REBIRTH_LEVEL_NOT_ENOUGH,
+        `第 ${next.times} 转需要 ${next.level_need} 级，当前 ${level} 级`,
+        HttpStatus.BAD_REQUEST,
+        { need: next.level_need, level, times: next.times },
+      );
+    }
+
+    // 减完夹到 1：门槛配成 1 时 1 级角色也能转，减出来是 0 —— 等级下限是 1，
+    // 存进 0 级会让等级曲线查不到属性（`roleLevelAttributesOf` 返回 null → 面板全 0）
+    const levelAfter = Math.max(1, level - next.level_need);
+    data.rebirths = [...history, { times: next.times, levelNeed: next.level_need }];
+    // B11：列与文档两份等级一起写
+    data.level = levelAfter;
+    // 经验清零（见方法注释：不清会一次连升几百级）
+    data.exp = 0;
+    // 属性按「新等级 + 新倍率」重算（内部读的是刚写进去的 data.rebirths），血蓝按升级惯例补满
+    this.applyAuthoritativeAttributes(levelAfter, data);
+    data.hp = typeof data.maxHp === "number" ? data.maxHp : data.hp;
+    data.mp = typeof data.maxMp === "number" ? data.maxMp : data.mp;
+
+    const row: RoleRow = {
+      ...existing,
+      level: levelAfter,
+      reborn: reborn + 1,
+      // 累计门槛和只加这一转的门槛：历史里记的是「当时扣掉多少」，不是当前配置值
+      reborn_offset: Math.max(0, Math.floor(Number(existing.reborn_offset) || 0)) + next.level_need,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflict(row, existing.revision, "转生");
+    return RebirthResultDto.fromRow(row, account.online_role_id, { levelBefore: level, levelSpent: next.level_need });
+  }
+
+  /**
    * 背包与穿戴（#556）：穿戴 / 卸下 / 丢弃 / 整理 / 搬运五个动作共用一条写路径
    *
    * **为什么这五个动作要收到服务端**：`bag` / `equipments` 从这一版起进权威清单
@@ -1917,7 +2028,11 @@ export class RolesService {
         // 跳过之后照样撞在这里）—— 所以两边的顺序与文案必须一起改。
         const refusal = equipRefusalOf(
           { level: required, occupation: equipmentOccupationOf(cell.id), sex: equipmentSexOf(cell.id) },
-          { level: existing.level, occupation: existing.occupation, sex: existing.sex },
+          {
+            level: totalLevelOf(existing.level, existing.reborn_offset),
+            occupation: existing.occupation,
+            sex: existing.sex,
+          },
         );
         if (refusal) throw new BizException(BizCode.BAG_EQUIP_REJECTED, refusal);
         equipAt(grid, worn, Number(dto.row), Number(dto.col), equipmentSlot);

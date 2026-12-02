@@ -120,7 +120,12 @@ export const SERVER_FASHION_FIELDS = ["fashionCloth"] as const;
  *   见上表最后一行），`mapAt` 只回答「服务端认为你在哪」，两者故意分开 ——
  *   混成一个字段就只能在「相信客户端」和「不信客户端」之间二选一。
  */
-export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt"] as const;
+/**
+ * - `rebirths`（#1781）：转生历史流水。它决定「累计等级」与属性倍率 —— 客户端一旦能写，
+ *   改包第一次 PUT 就能凭空写 100 条门槛记录，把累计等级和倍率一起拉满。
+ *   与新字段同一处理：老档没有这个键，**不放行**客户端那份（建号已写 `[]`）。
+ */
+export const SERVER_EXCLUSIVE_FIELDS = ["fashionsOwned", "mapAt", "rebirths"] as const;
 
 
 /** 服务端独占的全部字段（= 账本 + 阶位 + 成长线双槽位 + 进度 + 背包穿戴 + 时装穿着；派生值另算） */

@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（24 个接口） */
+  /** role 模块（25 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -390,6 +390,12 @@ export const ApiRoutes = {
      * 货币道具（绑定元宝，各档面值）使用后直接给角色账本入账：金额与币种读服务端 `money_items` 表，**客户端报「用哪一格」，不报金额**。
      */
     moneyUse: (id: string) => `/roles/${encodeURIComponent(id)}/money-use`,
+    /**
+     * 转生（用等级换属性倍率）（POST /roles/{id}/rebirth）
+     *
+     * 第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。
+     */
+    rebirth: (id: string) => `/roles/${encodeURIComponent(id)}/rebirth`,
     /**
      * 复活：血蓝补到上限（满血由服务端落账）（POST /roles/{id}/revive）
      *

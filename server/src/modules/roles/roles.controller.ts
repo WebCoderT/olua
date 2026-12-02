@@ -13,6 +13,7 @@ import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-u
 import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
 import { SkillUpgradeDto, SkillUpgradeResultDto } from "./dto/skill-upgrade.dto";
 import { AttrAllocateDto, AttrChangeResultDto, AttrResetDto } from "./dto/attr-points.dto";
+import { RebirthRequestDto, RebirthResultDto } from "./dto/rebirth.dto";
 import { GrowthUpgradeDto } from "./dto/growth-upgrade.dto";
 import { GrowthWearDto } from "./dto/growth-wear.dto";
 import { GrowthUpgradeResultDto, RoleDto, RoleSummaryDto } from "./dto/role.dto";
@@ -337,6 +338,31 @@ export class RolesController {
     @Body() dto: AttrResetDto,
   ): AttrChangeResultDto {
     return this.rolesService.resetAttrs(user.id, id, dto);
+  }
+
+  @Post(":id/rebirth")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.rebirth",
+    summary: "转生（用等级换属性倍率）",
+    description:
+      "第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、" +
+      "`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。\n" +
+      "**只乘等级曲线那一份**：装备 / 战魂 / 称号 / 军衔不乘，四维点数也不回收（总点数口径变成累计等级）。\n" +
+      "转生后「累计等级」不变（= 当前等级 + 历次门槛和），进图 / 穿戴 / 商城 / 经验等级差都按它判，" +
+      "所以掉级只是面板数字变小，原有资格不丢。\n" +
+      "写完当场重算面板并按升级惯例补满血蓝，下一次 `roleUpdate` 帧带回。\n\n" +
+      "失败路径：50156 没有下一转（没配 / 已到最后一转）；50157 等级不够（`details` 带 need / level / times）；" +
+      "20006 修订号对不上；20007 角色被踢下线。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(RebirthResultDto, { description: "转生后的角色（含转生次数、累计等级、倍率与下一转）" })
+  rebirth(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param("id") id: string,
+    @Body() dto: RebirthRequestDto,
+  ): RebirthResultDto {
+    return this.rolesService.rebirth(user.id, id, dto);
   }
 
   @Post(":id/revive")

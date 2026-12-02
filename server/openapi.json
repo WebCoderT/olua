@@ -1350,6 +1350,70 @@
         }
       }
     },
+    "/roles/{id}/rebirth": {
+      "post": {
+        "description": "第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。\n**只乘等级曲线那一份**：装备 / 战魂 / 称号 / 军衔不乘，四维点数也不回收（总点数口径变成累计等级）。\n转生后「累计等级」不变（= 当前等级 + 历次门槛和），进图 / 穿戴 / 商城 / 经验等级差都按它判，所以掉级只是面板数字变小，原有资格不丢。\n写完当场重算面板并按升级惯例补满血蓝，下一次 `roleUpdate` 帧带回。\n\n失败路径：50156 没有下一转（没配 / 已到最后一转）；50157 等级不够（`details` 带 need / level / times）；20006 修订号对不上；20007 角色被踢下线。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.rebirth",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RebirthRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "转生后的角色（含转生次数、累计等级、倍率与下一转）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RebirthResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "转生（用等级换属性倍率）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RebirthResultDto"
+        }
+      }
+    },
     "/roles/{id}/revive": {
       "post": {
         "description": "死亡状态（hp ≤ 0）时把血蓝补到服务端重算的上限、清零自然回复累加器；未死亡时拒收（20015）。\n\n客户端死亡弹窗的两个选项（原地 / 回城复活）都调它，差别只在**复活位置**（纯演出），\n满血这件事只在服务端发生 —— 改包上报满血存档是无效的（血蓝在 save 时被服务端结算值覆盖）。\n\nrevision 不推进（与受击同一纪律：血量型写入走实时帧），返回值带上限供客户端照搬。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4127,6 +4191,7 @@
                 "equipmentAppearance",
                 "moneyItem",
                 "levelScroll",
+                "rebirth",
                 "teleport",
                 "world_map",
                 "config"
@@ -4432,6 +4497,7 @@
                 "equipmentAppearance",
                 "moneyItem",
                 "levelScroll",
+                "rebirth",
                 "teleport",
                 "world_map",
                 "config"
@@ -10683,6 +10749,294 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveLevelScrollResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/rebirths": {
+      "get": {
+        "description": "一行 = 一转，按第几转升序。`levelNeed` 是这一转要求的最低等级，`attrRate` 是达到这一转之后等级属性乘几倍（1 转 = 2 就是 ×2，只乘等级曲线那一份，不含装备 / 战魂 / 称号 / 军衔）。\n\n**排序**：`sort` 取 `times` / `levelNeed` / `attrRate` / `label` / `updatedAt`，`order` 取 asc / desc（默认按第几转升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminRebirth.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配展示名",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RebirthPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "转生配置列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RebirthPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/RebirthQueryDto"
+        }
+      },
+      "post": {
+        "description": "`times` 不接受入参，服务端按 `max(times) + 1` 分配 —— 跳号会让「已经转了 N 次」的号永远找不到下一转。\n\n- `levelNeed`：1 ~ 10000000，**必须高于上一转**（否则转生变成刷次数）；\n- `attrRate`：缺省 = 上一转 +1（1 转 ×2、2 转 ×3），取值 1 ~ 1000；\n- `label`：缺省「第 N 转」；\n- 最多 100 转。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRebirth.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRebirthDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的转生配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RebirthDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建一转（永远接在最后一转后面）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RebirthDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/rebirths/{times}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。\n\n- `levelNeed`：改完要同时满足前后两侧的单调（> 上一转、< 下一转）；只影响还没转过去的玩家；\n- `attrRate`：**改完全服立即生效**（属性汇总读当前配置，不读历史）；\n- `label`：展示名；\n- `times` 不可改（路径参数就是主键）；不存在 → 404（`50159`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRebirth.update",
+        "parameters": [
+          {
+            "name": "times",
+            "required": true,
+            "in": "path",
+            "description": "第几转（1 起）",
+            "schema": {
+              "example": 1,
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRebirthDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的转生配置",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RebirthDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑一转",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RebirthDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "**只能从最后一转开始删**（删中间会断号），且**不能有玩家已经转到这个次数** —— 两种情形都返回 409（`50158`）并说明原因。\n\n已经转到这个次数的号，存档里那条历史会找不到配置：倍率回落、累计等级照旧但门槛没了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRebirth.delete",
+        "parameters": [
+          {
+            "name": "times",
+            "required": true,
+            "in": "path",
+            "description": "第几转（1 起）",
+            "schema": {
+              "example": 3,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveRebirthResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除一转",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveRebirthResultDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -21476,6 +21830,33 @@
           "password"
         ]
       },
+      "RebirthPreviewDto": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "number",
+            "description": "第几转"
+          },
+          "levelNeed": {
+            "type": "number",
+            "description": "要求的最低等级（`>=` 达标）"
+          },
+          "attrRate": {
+            "type": "number",
+            "description": "转生后的属性倍率"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示名"
+          }
+        },
+        "required": [
+          "times",
+          "levelNeed",
+          "attrRate",
+          "label"
+        ]
+      },
       "RoleSummaryDto": {
         "type": "object",
         "properties": {
@@ -21508,6 +21889,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -21533,6 +21936,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -21571,6 +21978,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -21601,6 +22030,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -21685,6 +22118,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -21727,6 +22182,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -21837,6 +22296,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -21891,6 +22372,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22039,6 +22524,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22084,6 +22591,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22167,6 +22678,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22209,6 +22742,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22280,6 +22817,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22326,6 +22885,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22398,6 +22961,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22448,6 +23033,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22576,6 +23165,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22633,6 +23244,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22729,6 +23344,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22787,6 +23424,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22883,6 +23524,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -22937,6 +23600,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -22993,6 +23660,128 @@
             "type": "number",
             "description": "修订号（乐观锁，必填）：与服务端不一致时 20006，需先拉最新存档（B62 / #820）",
             "minimum": 1
+          }
+        },
+        "required": [
+          "revision"
+        ]
+      },
+      "RebirthResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "levelBefore": {
+            "type": "number",
+            "description": "转生前的等级"
+          },
+          "levelSpent": {
+            "type": "number",
+            "description": "这一转扣掉的等级（= 该转的门槛）"
+          },
+          "levelAfter": {
+            "type": "number",
+            "description": "转生后剩余的等级（下限 1）"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "levelBefore",
+          "levelSpent",
+          "levelAfter"
+        ]
+      },
+      "RebirthRequestDto": {
+        "type": "object",
+        "properties": {
+          "revision": {
+            "type": "number",
+            "description": "客户端读到的修订号（乐观锁；对不上返回 20006）"
           }
         },
         "required": [
@@ -23157,6 +23946,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -23203,6 +24014,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -23331,6 +24146,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -23370,6 +24207,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -24089,6 +24930,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -24128,6 +24991,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -24359,6 +25226,28 @@
             "type": "number",
             "description": "等级"
           },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
           "online": {
             "type": "boolean",
             "description": "是否当前选中（在线）角色"
@@ -24406,6 +25295,10 @@
           "occupation",
           "sex",
           "level",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
           "online",
           "revision",
           "createdAt",
@@ -30838,6 +31731,133 @@
         },
         "required": [
           "id",
+          "removed"
+        ]
+      },
+      "RebirthDto": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "number",
+            "description": "第几转（1 起连续；就是这个配置行的身份）"
+          },
+          "levelNeed": {
+            "type": "number",
+            "description": "这一转要求的最低等级（`>=` 即达标）"
+          },
+          "attrRate": {
+            "type": "number",
+            "description": "达到这一转之后的属性倍率（只乘等级曲线那一份；2 = 翻一倍）"
+          },
+          "label": {
+            "type": "string",
+            "description": "展示名（客户端弹窗标题）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "times",
+          "levelNeed",
+          "attrRate",
+          "label",
+          "updatedAt"
+        ]
+      },
+      "RebirthPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的转生配置",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RebirthDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateRebirthDto": {
+        "type": "object",
+        "properties": {
+          "levelNeed": {
+            "type": "number",
+            "description": "这一转要求的最低等级（角色等级 `>=` 它才能转）",
+            "minimum": 1,
+            "example": 1000
+          },
+          "attrRate": {
+            "type": "number",
+            "description": "属性倍率（缺省 = 上一转 +1，即 1 转 ×2 / 2 转 ×3），1 ~ 1000",
+            "minimum": 1,
+            "example": 2
+          },
+          "label": {
+            "type": "string",
+            "description": "展示名（缺省「第 N 转」）",
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "levelNeed"
+        ]
+      },
+      "UpdateRebirthDto": {
+        "type": "object",
+        "properties": {
+          "levelNeed": {
+            "type": "number",
+            "description": "门槛等级（不传则不改）",
+            "minimum": 1
+          },
+          "attrRate": {
+            "type": "number",
+            "description": "属性倍率（不传则不改；改完全服立即生效）",
+            "minimum": 1
+          },
+          "label": {
+            "type": "string",
+            "description": "展示名（不传则不改）",
+            "maxLength": 20
+          }
+        }
+      },
+      "RemoveRebirthResultDto": {
+        "type": "object",
+        "properties": {
+          "times": {
+            "type": "number",
+            "description": "被删掉的第几转"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1；0 说明刚被别人删掉了）"
+          }
+        },
+        "required": [
+          "times",
           "removed"
         ]
       },
@@ -40438,6 +41458,44 @@
           }
         }
       },
+      "RebirthQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配展示名"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
       "TeleportQueryDto": {
         "type": "object",
         "properties": {
@@ -40595,6 +41653,7 @@
               "equipmentAppearance",
               "moneyItem",
               "levelScroll",
+              "rebirth",
               "teleport",
               "world_map",
               "config"

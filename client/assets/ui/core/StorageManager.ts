@@ -48,7 +48,7 @@ export default class StorageManager {
   static getRoles(): Role[] { return RoleCache.getRoles(); }
   static setRoles(roles: Role[]) { RoleCache.setRoles(roles); }
   static cacheRole(role: Role) { RoleCache.cacheRole(role); }
-  static cacheServerRole(detail: { data: unknown; revision: number }): Role | null { return RoleCache.cacheServerRole(detail); }
+  static cacheServerRole(detail: Parameters<typeof RoleCache.cacheServerRole>[0]): Role | null { return RoleCache.cacheServerRole(detail); }
   static applyServerRevision(roleId: string, revision: number) { RoleCache.applyServerRevision(roleId, revision); }
   static findRoleById(id: string) { return RoleCache.findRoleById(id); }
   static deleteRole(id: string): boolean { return RoleCache.deleteRole(id); }

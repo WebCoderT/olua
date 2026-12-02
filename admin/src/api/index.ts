@@ -35,6 +35,7 @@ export {
   drugsApi,
   moneyItemsApi,
   levelScrollsApi,
+  rebirthsApi,
   teleportsApi,
   worldMapApi,
   itemsApi,

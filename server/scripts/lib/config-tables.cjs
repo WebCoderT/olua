@@ -77,6 +77,9 @@ const CONFIG_TABLES = Object.freeze([
   "npcs",
   "quests",
   "ranks",
+  // 转生（#1781）：一行 = 一转（门槛 / 倍率）。**配置表**：运营可增删改，
+  // 各机器必须一致 —— 门槛偏了，玩家的累计等级与能进的图就全错
+  "rebirths",
   "role_level_curves",
   "runtime_params",
   // 技能特效库（#1656）：一条记录 = 一套特效 + 类别 + 8 方向偏移。运营调的挂点要跟着 git 走；

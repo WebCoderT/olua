@@ -9,6 +9,7 @@ import {
   applyLevelScrollOverrides,
   applyMoneyItemOverrides,
   applyRankOverrides,
+  applyRebirthOverrides,
   applyRoleLevelCurves,
   applySkillOverrides,
   applySoulOverrides,
@@ -23,6 +24,7 @@ import { ItemRepository } from "../../database/repositories/item.repository";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { RankRepository } from "../../database/repositories/rank.repository";
+import { RebirthRepository } from "../../database/repositories/rebirth.repository";
 import { RoleLevelCurveRepository } from "../../database/repositories/role-level-curve.repository";
 import { SkillRepository } from "../../database/repositories/skill.repository";
 import { SoulRepository } from "../../database/repositories/soul.repository";
@@ -70,6 +72,8 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     private readonly growth: GrowthRepository,
     /** 状态定义（#822）：角色侧状态要在结算里生效，与技能同一套「写操作后重装」 */
     private readonly statuses: StatusRepository,
+    /** 转生配置（#1781）：门槛 / 倍率，`role-attributes` 要按次数取倍率 */
+    private readonly rebirths: RebirthRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -97,6 +101,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     const levelScrolls = this.levelScrolls.listAll();
     const scalars = this.growth.listScalars({ ...ALL });
     const statuses = this.statuses.listAll();
+    const rebirths = this.rebirths.listAll();
 
     applyEquipmentBases(equipments);
     applyEquipmentSlotKeys(this.equipments.listSlots());
@@ -112,6 +117,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     applyLevelScrollOverrides(levelScrolls);
     applyGrowthScalars(scalars);
     applyStatusOverrides(statuses);
+    applyRebirthOverrides(rebirths);
 
     // 只记条数不记值：出问题时第一件事就是确认「结算层里到底装没装上」（定期重装静默跳过）
     if (!silent)
@@ -119,7 +125,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
         `运营配置已装载：装备 ${equipments.length} 件 / 变体 ${variants.length} 件 · 等级曲线 ${levelCurves.length} 段 · ` +
           `称号 ${titles.length} 级 · 战魂 ${souls.length} 阶 · 军衔 ${ranks.length} 阶 · ` +
           `技能 ${skills.length} 个 · 药品 ${drugs.length} 种 · 货币道具 ${moneyItems.length} 种 · 升级卷轴 ${levelScrolls.length} 卷 · ` +
-          `材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · 状态 ${statuses.length} 个`,
+          `材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · 状态 ${statuses.length} 个 · 转生 ${rebirths.length} 转`,
       );
     // 空表 = 配置快照还没导入（管理端「系统信息」页）。必须喊出来：
     // #655 之后没有「回落生成物」这回事了，空表就是「没配」，属性会算成 0

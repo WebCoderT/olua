@@ -64,3 +64,21 @@ export interface NeedSetShortcutKeyConfig {
   /** 技能id */
   skillId: SkillId | null;
 }
+
+/**
+ * 下一转的配置快照（#1781）
+ *
+ * 服务端 `RoleSummaryDto.nextRebirth` 直接下发（`null` = 到头了 / 运营没配）。
+ * **客户端不做任何推算**：门槛、倍率、名称全从这里读；「转完剩多少级」也是显示
+ * `level - levelNeed` 的**预览**，真正的扣减以转生接口回执为准。
+ */
+export interface RoleNextRebirth {
+  /** 第几转（1 起） */
+  times: number;
+  /** 这一转要求的最低等级（判的是**当前等级**，不是累计等级） */
+  levelNeed: number;
+  /** 转过去之后的等级属性倍率 */
+  attrRate: number;
+  /** 展示名（弹窗标题） */
+  label: string;
+}

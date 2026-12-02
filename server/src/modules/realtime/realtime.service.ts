@@ -10,6 +10,7 @@ import { ZONE_STATUS } from "../../common/constants/zone-status";
 import type { ApiEnvelope, AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { ZoneRepository } from "../../database/repositories/zone.repository";
+import { totalLevelOf } from "../../common/utils/rebirth.util";
 import type { MapInstanceRow, RoleRow } from "../../database/rows";
 import { WorldService } from "../world/world.service";
 import { INSTANCE_EMPTY_GRACE_MS, MapInstanceService, roomKeyOf } from "../world/map-instance.service";
@@ -1280,7 +1281,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
     if (current === mapId) return null;
     // 门槛只剩等级一项（#1177）：等级在成长曲线之外算不出来（理论上到不了，曲线改坏才会）
     // → 用存档里那份：它同样是服务端写进去的（`applyAuthoritativeAttributes`），不是客户端自报
-    return this.maps.enterRejectOf(mapId, { level: row.level });
+    // 门槛按**累计等级**（#1781）：转生后当前等级掉到 10，但「已经修到 1010 级」的事实不变，
+    // 原来那几张图必须照样进得去 —— 否则转生等于把自己锁回新手村
+    return this.maps.enterRejectOf(mapId, { level: totalLevelOf(row.level, row.reborn_offset) });
   }
 
   /**

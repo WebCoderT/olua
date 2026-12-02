@@ -196,6 +196,13 @@
       "key": "referencingOf",
       "issue": 1401,
       "reason": "删地图前的全局引用检查（管理端配置操作）：地图行是全服共用的，任何区还有副本实例 / 场上怪物 / 角色停在这张图上都必须挡住删除 —— 按当前区过滤会漏掉别的区的占用，删完别的区就成黑屏。这是配置完整性守点，不是玩家侧按区取数据"
+    },
+    {
+      "rule": "repo-sql",
+      "file": "server/src/database/repositories/role.repository.ts",
+      "key": "countRebornAtLeast",
+      "issue": 1781,
+      "reason": "转生配置是**全服**配置（rebirths 表没有 zone_id），删第 N 转前的「有没有玩家停在这一转」必须数全服 —— 按区分开数会让运营在 A 区删掉 B 区玩家正在用的那一转。这条查询只 COUNT、只用于拒删，不返回任何角色数据"
     }
   ]
 }

@@ -7,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { AdminRole } from "../common/constants/permission";
 import { AnnouncementLevel } from "../common/constants/announcement";
 import { resetDayOf } from "../common/utils/daily-clock";
+import { rebornCountOf, rebornLevelOffsetOf } from "../common/utils/rebirth.util";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
 import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
 import { SKILL_EFFECT_DIRECTION_COUNT, serializeSkillEffectOffsets } from "../common/constants/skill-effect";
@@ -141,6 +142,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         "UPDATE roles SET zone_id = COALESCE((SELECT a.active_zone_id FROM accounts a WHERE a.id = roles.account_id), 1)",
       );
       this.logger.log("roles.zone_id 已加列，并按账号原区回填（#957）");
+    }
+    // 转生（#1781）：两个索引列，真相在存档 `data.rebirths`（历史流水，只增）。
+    // 只在**第一次**加列时按存档回填 —— 之后这两列由转生动作维护，再跑会拿存档覆盖掉
+    // 「转生那一刻写下的门槛和」，运营改过门槛之后就对不上了。
+    if (this.hasTable("roles") && !this.hasColumn("roles", "reborn")) {
+      this.ensureColumn("roles", "reborn", "INTEGER NOT NULL DEFAULT 0");
+      this.ensureColumn("roles", "reborn_offset", "INTEGER NOT NULL DEFAULT 0");
+      this.backfillRebirthColumns();
+      this.logger.log("roles.reborn / reborn_offset 已加列，并按存档 data.rebirths 回填（#1781）");
     }
     // 帮会绑区（#958）：加列 + 按**帮主角色的区**回填，然后把跨区成员踢出去并发一封系统邮件。
     // 只在第一次加列时做这三件事：之后再跑会拿「现在的区」重新裁一遍成员，
@@ -1092,6 +1102,17 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         sell_price  INTEGER NOT NULL DEFAULT 0,
         updated_at  INTEGER NOT NULL DEFAULT 0,
         bind_on_drop INTEGER NOT NULL DEFAULT 0
+      );
+
+      -- 转生配置（#1781）：一行 = 一转。times 必须从 1 起连续，
+      -- 「第 2 转不存在」时下一转为 null = 转不了了（不跳号）。
+      -- 删行前由 service 层校验「没有玩家已经转到这个次数」—— 见 rows.ts 的 RebirthRow。
+      CREATE TABLE IF NOT EXISTS rebirths (
+        times      INTEGER PRIMARY KEY,
+        level_need INTEGER NOT NULL DEFAULT 1,
+        attr_rate  REAL    NOT NULL DEFAULT 1,
+        label      TEXT    NOT NULL DEFAULT '',
+        updated_at INTEGER NOT NULL DEFAULT 0
       );
 
       -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
@@ -2222,6 +2243,36 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.migrateSkillIconDir();
     this.ensureRoleNameUnique();
     this.ensureSuperAdmin();
+  }
+
+  /**
+   * 按存档 `data.rebirths` 回填两个索引列（#1781）
+   *
+   * 只在**第一次**加列时跑（见 migrate）：那时列刚被 ALTER 成默认 0，存量角色的转生
+   * 记录只存在于存档里。之后这两列由转生动作维护，再跑会把「转生那一刻写下的门槛和」
+   * 换成按当前存档重算的值 —— 运营改过门槛之后就对不上了。
+   *
+   * 解析失败按 0 次处理（与 `rebirthsOf` 同一取向）：坏档由 `corrupted` 那条路单独管，
+   * 这里不该让一个坏 JSON 把整个启动卡住。
+   */
+  private backfillRebirthColumns(): void {
+    const rows = this.all<{ id: string; data: string }>("SELECT id, data FROM roles");
+    const update = this.db.prepare("UPDATE roles SET reborn = ?, reborn_offset = ? WHERE id = ?");
+    let touched = 0;
+    for (const row of rows) {
+      let history: unknown;
+      try {
+        history = (JSON.parse(row.data) as { rebirths?: unknown })?.rebirths;
+      } catch {
+        history = undefined;
+      }
+      const reborn = rebornCountOf(history);
+      const offset = rebornLevelOffsetOf(history);
+      if (reborn === 0 && offset === 0) continue;
+      update.run(reborn, offset, row.id);
+      touched += 1;
+    }
+    if (touched > 0) this.logger.log(`转生索引列回填：${touched} 个角色（#1781）`);
   }
 
   /**

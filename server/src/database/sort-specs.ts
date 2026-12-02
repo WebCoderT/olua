@@ -232,6 +232,19 @@ export const LEVEL_SCROLL_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 转生配置列表（#1781）：默认按**第几转**升序 —— 「第 1 转 → 第 2 转」就是它的顺序 */
+export const REBIRTH_SORT: SortSpec<"times" | "levelNeed" | "attrRate" | "label" | "updatedAt"> = {
+  columns: {
+    times: "times",
+    levelNeed: "level_need",
+    attrRate: "attr_rate",
+    label: "label",
+    updatedAt: "updated_at",
+  },
+  default: "times",
+  defaultOrder: "asc",
+};
+
 /** 传送点模板列表（#1472）：默认按 id 升序（自增主键，运营按创建顺序翻页） */
 export const TELEPORT_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   columns: {

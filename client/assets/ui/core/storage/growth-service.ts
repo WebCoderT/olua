@@ -3,6 +3,7 @@ import { RoleApi } from "../../utils/net/Api";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { nextRankUpgrade, nextSoulUpgrade, nextTitleUpgrade } from "../../../configs/game-config";
 import { withRevision } from "./with-revision";
+import RoleUIManager from "../RoleUIManager";
 import RoleCache from "./role-cache";
 import { updateRoleUi } from "./ui-bridge";
 
@@ -51,6 +52,57 @@ export default class GrowthService {
     RoleCache.updateOnlineRole(role);
     updateRoleUi(role);
     GameUiHelper.createTip(tipKey, { level: result.gainedLevel, label: result.gainedLabel });
+    return true;
+  }
+
+  /**
+   * 转生（#1781）：用**当前等级**换一档属性倍率
+   *
+   * 规则都在服务端（`RolesService.rebirth`），这里只做三件事：
+   * 1. 本地预检（没有下一转 / 等级不够）—— 只为即时 UX，放行了也以服务端为准；
+   * 2. 报修订号，拿回执；
+   * 3. 把回执里的等级 / 经验 / 转生次数 / 倍率 / 累计等级照搬进本地档并刷 UI。
+   *
+   * **不本地推算倍率与属性**：倍率读配置、累计等级按历史求和，两件事都在服务端；
+   * 客户端算一遍就是第二个真相（运营调一次 `attr_rate` 两边就开始打架）。
+   * 属性（血蓝上限 / 攻防）由服务端重算后随回执的 `data` 与随后的 roleUpdate 帧一起到。
+   */
+  static async rebirth(): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    if (!role) return false;
+    const next = role.nextRebirth;
+    if (!next) {
+      GameUiHelper.createTip("rebirth_closed_tip");
+      return false;
+    }
+    if (role.level < next.levelNeed) {
+      GameUiHelper.createTip("rebirth_level_tip", { gap: next.levelNeed - role.level, need: next.levelNeed });
+      return false;
+    }
+    const result = await withRevision(role, (revision) => RoleApi.rebirth(role.id, { revision }));
+    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
+    // `result` 是回执 DTO（等级三段 + 索引列），`result.data` 才是角色存档本身
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    // 等级读 **DTO 顶层**：`roles.level` 是唯一权威，存档里的 level 与它同步但以列为准
+    if (typeof result.level === "number") role.level = result.level;
+    if (typeof result.reborn === "number") role.reborn = result.reborn;
+    if (typeof result.totalLevel === "number") role.totalLevel = result.totalLevel;
+    if (typeof result.rebirthRate === "number") role.rebirthRate = result.rebirthRate;
+    role.nextRebirth = result.nextRebirth ?? null;
+    if (typeof data.exp === "number") role.exp = data.exp;
+    // 服务端转生后按升级惯例补满血蓝：照搬，别让血条停在旧上限
+    if (typeof data.maxHp === "number") role.maxHp = data.maxHp;
+    if (typeof data.maxMp === "number") role.maxMp = data.maxMp;
+    if (typeof data.hpRecover === "number") role.hpRecover = data.hpRecover;
+    if (typeof data.combat === "number") role.combat = data.combat;
+    if (typeof data.hp === "number") role.hp = data.hp;
+    if (typeof data.mp === "number") role.mp = data.mp;
+    // revision 已由 withRevision 壳对齐（下一次落盘不会撞乐观锁）
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    // 等级掉了一大截、属性整体换倍率：属性面板与角色信息弹窗都要立刻跟上
+    RoleUIManager.refreshRoleAttributes();
+    GameUiHelper.createTip("rebirth_done_tip", { label: next.label, level: role.level, rate: role.rebirthRate });
     return true;
   }
 

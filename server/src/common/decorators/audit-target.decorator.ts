@@ -60,6 +60,8 @@ export const AUDIT_TARGET_TYPES = [
   "equipmentAppearance",
   "moneyItem",
   "levelScroll",
+  // 转生（#1781）：门槛 / 倍率都是玩家面板上的数字，改一次要能单独筛出来
+  "rebirth",
   // 传送点（#1434）：表演配置，运营维护的行；改一张图的传送网要能单独筛出来
   "teleport",
   // 世界地图（#1470）：节点摆位 + 连线；改世界地图结构要能单独筛出来

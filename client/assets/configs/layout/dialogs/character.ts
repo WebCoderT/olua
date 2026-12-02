@@ -31,6 +31,15 @@ export const roleInfoDialogLayout = {
   socialButton: { name: "role_social_button", position: new Vec2(285, 0), text: "社 交" },
   fashionButton: { name: "role_fashion_button", position: new Vec2(285, -40), text: "时 装" },
   /**
+   * 第四个入口：转生（#1781）
+   *
+   * 接在「时 装」下面一格（同一个 x，间距仍是 40 一档）：前三颗的位置不动，
+   * 免得为了「四颗对称」把已经落盘的三个节点整体上移。四颗 32 高、中心 40 / 0 / -40 / -80，
+   * 最低一颗下沿 -96，离底部三格（-150 一带）还有余量。
+   * 文案取 configs/texts 的 `rebirth_entry_button`（与前三颗同为 ghost 档的 ToneButton）。
+   */
+  rebirthButton: { name: "role_rebirth_button", position: new Vec2(285, -80), text: "转 生" },
+  /**
    * 「自动穿戴」开关行（#1278）：衣服槽正下方
    *
    * 底部三格（衣服 / 其他1 / 其他2）在 equipmentSlotLayout.groups.bottom（-126, -150）横排，

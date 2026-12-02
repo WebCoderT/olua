@@ -20,6 +20,7 @@ import { DrugRepository } from "./repositories/drug.repository";
 import { ItemRepository } from "./repositories/item.repository";
 import { MoneyItemRepository } from "./repositories/money-item.repository";
 import { LevelScrollRepository } from "./repositories/level-scroll.repository";
+import { RebirthRepository } from "./repositories/rebirth.repository";
 import { TeleportRepository } from "./repositories/teleport.repository";
 import { MapTeleportRepository } from "./repositories/map-teleport.repository";
 import { WorldMapRepository } from "./repositories/world-map.repository";
@@ -119,6 +120,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     ItemRepository,
     MoneyItemRepository,
     LevelScrollRepository,
+    RebirthRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,
@@ -189,6 +191,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     ItemRepository,
     MoneyItemRepository,
     LevelScrollRepository,
+    RebirthRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,

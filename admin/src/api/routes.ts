@@ -1165,6 +1165,33 @@ export const routes = {
      */
     update: (level: string) => `/admin/ranks/${encodeURIComponent(level)}`,
   },
+  /** adminRebirth 模块（4 个接口） */
+  adminRebirth: {
+    /**
+     * 转生配置列表（GET /admin/rebirths）
+     *
+     * 一行 = 一转，按第几转升序。`levelNeed` 是这一转要求的最低等级，`attrRate` 是达到这一转之后等级属性乘几倍（1 转 = 2 就是 ×2，只乘等级曲线那一份，不含装备 / 战魂 / 称号 / 军衔）。
+     */
+    list: "/admin/rebirths",
+    /**
+     * 新建一转（永远接在最后一转后面）（POST /admin/rebirths）
+     *
+     * `times` 不接受入参，服务端按 `max(times) + 1` 分配 —— 跳号会让「已经转了 N 次」的号永远找不到下一转。
+     */
+    create: "/admin/rebirths",
+    /**
+     * 删除一转（DELETE /admin/rebirths/{times}）
+     *
+     * **只能从最后一转开始删**（删中间会断号），且**不能有玩家已经转到这个次数** —— 两种情形都返回 409（`50158`）并说明原因。
+     */
+    delete: (times: string) => `/admin/rebirths/${encodeURIComponent(times)}`,
+    /**
+     * 编辑一转（PATCH /admin/rebirths/{times}）
+     *
+     * **部分更新**：只改请求体里出现的字段。
+     */
+    update: (times: string) => `/admin/rebirths/${encodeURIComponent(times)}`,
+  },
   /** adminReport 模块（1 个接口） */
   adminReport: {
     /**
