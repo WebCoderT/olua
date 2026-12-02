@@ -458,6 +458,8 @@ export const STATUS_SOURCE_LABELS: Record<string, string> = {
   skill: "技能",
   equipment: "装备",
   privilege: "特权",
+  // 贵族等级（#1798）：贵族档位激活的永久特权状态，与一般「特权」区分开便于按来源筛选
+  noble: "贵族等级",
   other: "其他",
 };
 

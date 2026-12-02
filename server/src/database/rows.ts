@@ -2048,7 +2048,7 @@ export interface StatusRow {
   icon: string;
   /** 持续时间（秒；重复获得时从头计时） */
   duration: number;
-  /** 来源：skill | equipment | privilege | other */
+  /** 来源：skill | equipment | privilege | noble | other */
   source: string;
   /** 描述文案（后台可改） */
   description: string;
