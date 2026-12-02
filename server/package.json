@@ -58,7 +58,8 @@
     "test:e2e:status-levels": "node --disable-warning=ExperimentalWarning test/e2e-status-levels.cjs",
     "test:e2e:skill-cooldowns": "node --disable-warning=ExperimentalWarning test/e2e-skill-cooldowns.cjs",
     "test:e2e:return-stone": "node --disable-warning=ExperimentalWarning test/e2e-return-stone.cjs",
-    "test:e2e:red-packet": "node --disable-warning=ExperimentalWarning test/e2e-red-packet.cjs"
+    "test:e2e:red-packet": "node --disable-warning=ExperimentalWarning test/e2e-red-packet.cjs",
+    "test:e2e:position-restore": "node --disable-warning=ExperimentalWarning test/e2e-position-restore.cjs"
   },
   "dependencies": {
     "@nestjs/common": "^12.1.2",

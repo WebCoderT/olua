@@ -83,6 +83,8 @@ const WEIGHT = {
   "test:e2e:return-stone": 2,
   // 内存库起服一次 + 七段断言（双账 / 比例即时生效 / 冷却 / 贵族最高档），无等待窗（#1798）
   "test:e2e:red-packet": 2,
+  // 文件库起服一次（进程内 Nest，直接喂位置帧）+ 五段断言，无等待窗（#1812）
+  "test:e2e:position-restore": 1,
 };
 
 function weightOf(script) {

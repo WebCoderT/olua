@@ -543,12 +543,20 @@ function main() {
 
   const gameMapSrc = read(path.join(PROJECT_ROOT, "assets/ui/components/map/GameMap.ts"));
   check(gameMapSrc.includes("const landing = StorageManager.consumeMapLanding()"), "进图定位先取落点");
+  check(gameMapSrc.includes("const restored = this.restoredPosition()"), "再取服务端持久落点（#1812）");
   check(
-    gameMapSrc.includes("landing ? new Vec3(landing.x, landing.y, 0) : objectSpawner.getRevivePoint()"),
-    "有落点用落点、没有才回该图复活点",
+    gameMapSrc.includes("landing ? new Vec3(landing.x, landing.y, 0) : (restored ?? objectSpawner.getRevivePoint())"),
+    "落点优先级：本次传送 > 上次位置 > 复活点",
+  );
+  check(gameMapSrc.includes("last.mapId !== this.onMapId"), "跨图旧落点一律不恢复");
+  check(gameMapSrc.includes("!Number.isFinite(last.x) || !Number.isFinite(last.y)"), "脏坐标不恢复");
+  const roleSrc = read(path.join(PROJECT_ROOT, "assets/entities/Role.ts"));
+  check(
+    roleSrc.includes("lastPosition: { mapId: string; x: number; y: number } | null = null"),
+    "角色实体带回服务端落点（老档为 null）",
   );
 
-  finish("✅ 地图传送点：22 条行为 + 77 条守点全部通过");
+  finish("✅ 地图传送点：行为与守点全部通过");
 }
 
 main();
