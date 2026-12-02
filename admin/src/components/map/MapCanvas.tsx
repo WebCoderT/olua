@@ -788,8 +788,11 @@ export function MapCanvas({
             const active = area.id === selectedAreaId;
             // 等级走管理端同步查表（登录后已拉好快照）；查不到配置就省掉 Lv 段，不显示假的
             const levelText = spawnLevelTextOf(area.monsterKey);
-            // 标签主体（编号 + 名称 + 等级 + 编号括注）与数量段 —— 无论区域多窄都画在框上（#1173）
-            const whoText = `#${area.id} ${area.monsterLabel}${levelText}（${area.monsterKey}）`;
+            // 标签主体（编号 + 区域名 + 怪物名 + 等级 + key 括注）与数量段 —— 无论区域多窄都画在框上（#1173）
+            // #1778：区域名（运营填的 `map_spawn_areas.name`）要画在框里，不能只躺在悬停提示里 ——
+            // 画布上光看「这区刷什么怪」认不出「这块地叫什么」；名字空着的老数据跳过这一段，不留分隔符
+            const nameText = area.name?.trim() ?? "";
+            const whoText = `#${area.id} ${nameText ? `${nameText} · ` : ""}${area.monsterLabel}${levelText}（${area.monsterKey}）`;
             const countText = `${area.min}~${area.max}`;
             // 宽区域单行放得下；窄区域拆两行并把字号缩到 0.8×，减少横向溢出
             const wide = box.width / detail.width >= 0.12;

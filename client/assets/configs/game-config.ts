@@ -2470,9 +2470,18 @@ export function applyMapRows(rows: MapConfigRow[], groups: MapTypeGroupRow[]): v
         .filter((point) => point && typeof point.npcId === "string")
         .map((point) => ({ npcId: point.npcId, x: Number(point.x) || 0, y: Number(point.y) || 0 })),
       revive: row.revive ? { x: Number(row.revive.x) || 0, y: Number(row.revive.y) || 0 } : null,
+      // 刷怪区（#1778）：名字与宽高一起进来 —— 地图弹窗要画四角框与「区域名 / 等级」两行字。
+      // 缺名字的老服务端按空串收，显示侧用怪物名兜底；宽高缺省 0 = 画不出框，但那一行字照旧画
       spawnAreas: (row.spawnAreas ?? [])
         .filter((area) => area && typeof area.monsterKey === "string")
-        .map((area) => ({ monsterKey: area.monsterKey, cx: Number(area.cx) || 0, cy: Number(area.cy) || 0 })),
+        .map((area) => ({
+          monsterKey: area.monsterKey,
+          name: String(area.name ?? ""),
+          cx: Number(area.cx) || 0,
+          cy: Number(area.cy) || 0,
+          w: Number(area.w) || 0,
+          h: Number(area.h) || 0,
+        })),
       // 传送点（#1502）：外观已经在服务端摊平（模板的素材 / 光效 / 缩放偏移跟着放置行走），
       // 客户端不需要也不该读「传送点管理」那张模板表 —— 这里只做「缺字段当没有」的清洗。
       // `src` 为空的行照样进表：服务端允许「先放一个门、素材以后再配」，画不画由渲染侧决定

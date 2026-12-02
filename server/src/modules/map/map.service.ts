@@ -1466,9 +1466,13 @@ export class MapService {
     return { npcId: point.npc_id, x: point.cx, y: point.cy };
   }
 
-  /** 下发客户端用的刷怪区中心（客户端只要「在哪画一个区域名标签」） */
+  /**
+   * 下发客户端用的刷怪区（#1778：客户端要画四角框与两行字，名字 / 宽高也得给）
+   *
+   * 数量与刷新间隔仍然不发 —— 那是发牌参数，客户端不参与判定的东西不该有副本。
+   */
   private spawnAreaPointDtoOf(area: MapSpawnAreaRow): MapSpawnAreaPointDto {
-    return { monsterKey: area.monster_key, cx: area.cx, cy: area.cy };
+    return { monsterKey: area.monster_key, name: area.name, cx: area.cx, cy: area.cy, w: area.w, h: area.h };
   }
 
   /** 下发客户端用的复活点（两列任一为空就当没有） */
