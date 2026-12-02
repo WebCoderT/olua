@@ -184,7 +184,7 @@ export class RoleRepository {
    */
   listForLeaderboard(zoneId: number): RoleLeaderboardRow[] {
     return this.db.all<RoleLeaderboardRow>(
-      `SELECT r.id, r.name, r.occupation, r.level, r.kills, r.data, r.zone_id AS zone_id
+      `SELECT r.id, r.name, r.occupation, r.level, r.reborn_offset, r.kills, r.data, r.zone_id AS zone_id
        FROM roles r
        WHERE r.zone_id = ?`,
       [zoneId],
@@ -208,10 +208,32 @@ export class RoleRepository {
   replace(row: RoleRow, expectedRevision: number): boolean {
     return (
       this.db.execute(
-        `UPDATE roles SET name = ?, occupation = ?, sex = ?, level = ?, data = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?`,
-        [row.name, row.occupation, row.sex, row.level, row.data, row.updated_at, row.id, expectedRevision],
+        `UPDATE roles SET name = ?, occupation = ?, sex = ?, level = ?, reborn = ?, reborn_offset = ?, data = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?`,
+        [
+          row.name,
+          row.occupation,
+          row.sex,
+          row.level,
+          row.reborn,
+          row.reborn_offset,
+          row.data,
+          row.updated_at,
+          row.id,
+          expectedRevision,
+        ],
       ).changes > 0
     );
+  }
+
+  /**
+   * 已经转到（或超过）第 N 转的角色数（#1781）
+   *
+   * 只给「删转生配置」用：删掉第 N 转之后，这些角色的 `data.rebirths` 里会留下一条
+   * 查不到配置的历史 —— 倍率回落、累计等级照旧但下一转门槛消失，全都说不清。
+   * 所以有一个人转过就拒删并点名（与「删特效前查状态引用」同一口径）。
+   */
+  countRebornAtLeast(times: number): number {
+    return this.db.count("SELECT COUNT(1) AS total FROM roles WHERE reborn >= ?", [times]);
   }
 
   /**

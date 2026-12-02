@@ -492,6 +492,26 @@ export const uiTexts = {
   //#region 界面标签：属性与装备
   /** 属性分组标题（特殊属性暂未接入，等有行可填时再加回来，见 GameUiHelper.applyRoleAttributeListStyle 的注释） */
   label_attributes_base: "基础属性",
+  // —— 转生（#1781）：入口按钮 / 确认框 / 提示 ——
+  /** 角色信息弹窗右列第四个入口按钮（与「属 性 / 社 交 / 时 装」同宽同档） */
+  rebirth_entry_button: "转 生",
+  /** 转生确认框标题 */
+  rebirth_confirm_title: "转 生",
+  /**
+   * 转生确认框正文
+   *
+   * 门槛判的是**当前等级**（转过一次就掉回低级重练），累计等级只影响进图 / 穿戴 / 经验差 ——
+   * 这两句话必须一起说，否则玩家会以为掉级之后原图进不去了。
+   */
+  rebirth_confirm_message:
+    "第 {times} 转：需要 {need} 级，你现在 {level} 级。\n转生后等级变为 {after} 级、经验清零，等级属性 ×{rate}。\n" +
+    "已转生 {reborn} 次（累计等级 {total}）；进图 / 穿戴 / 击杀经验按累计等级算，掉级不影响这些。",
+  /** 转生成功后的浮动提示 */
+  rebirth_done_tip: "转生成功：{label} · 等级 {level} · 属性 ×{rate}",
+  /** 没有下一转（运营没配 / 已经到头） */
+  rebirth_closed_tip: "转生暂未开放",
+  /** 等级不够 */
+  rebirth_level_tip: "还差 {gap} 级才能转生（需要 {need} 级）",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */

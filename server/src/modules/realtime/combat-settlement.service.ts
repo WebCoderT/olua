@@ -382,7 +382,8 @@ export class CombatSettlementService {
         defIgnore: readNumber(skill, "defIgnore"),
         crit: critProfileOf(summary, skill),
         // 等级压制逐只算（#826 第三批）：一片怪里等级可能不同，拿主目标那一份套全片会算错
-        suppression: suppressionOf(role.level, stats.level),
+        // 等级差压制按**累计等级**（#1781）：转生后当前等级掉到 10，但实力仍是 1010 级
+        suppression: suppressionOf(role.totalLevel, stats.level),
       });
 
       const applied = this.world.applyDamage(entry.monster.instanceId, damage);
@@ -402,7 +403,7 @@ export class CombatSettlementService {
       if (applied.killed) {
         // 击杀奖励逐只算：经验按「击杀者等级 vs 这一只的等级」各自算，掉落各自抽。
         // 击杀点 = 这只怪的实时坐标（倒下的地方）；分成距离闸（#877）以它为参照
-        reward = this.settleKillReward(accountId, role.id, role.level, role.revision, stats, entry.monster.monsterKey, killerName, {
+        reward = this.settleKillReward(accountId, role.id, role.totalLevel, role.level, role.revision, stats, entry.monster.monsterKey, killerName, {
           mapId: spot.mapId,
           x: entry.x,
           y: entry.y,
@@ -748,7 +749,7 @@ export class CombatSettlementService {
     // 只跳过 reward，不回滚这次击杀：世界状态是权威，经验少记一笔可接受
     let reward: RealtimeKillReward | undefined;
     if (applied.killed) {
-      reward = this.settleKillReward(accountId, role.id, role.level, role.revision, stats, cast.monsterKey, this.roleNameOf(role), {
+      reward = this.settleKillReward(accountId, role.id, role.totalLevel, role.level, role.revision, stats, cast.monsterKey, this.roleNameOf(role), {
         mapId: this.presence.identityOf(accountId)?.mapId ?? "",
         x: hitSpot.x,
         y: hitSpot.y,
@@ -927,6 +928,9 @@ export class CombatSettlementService {
   private settleKillReward(
     accountId: string,
     roleId: string,
+    /** 累计等级（#1781）：只用来算经验差 —— 转生后掉级不该让「你已经 1010 级」的怪变成没经验 */
+    roleTotalLevel: number,
+    /** 当前等级：入账失败 / 无经验时回给客户端的兜底值，必须是面板上那个数 */
     roleLevel: number,
     roleRevision: number,
     stats: MonsterRow,
@@ -936,7 +940,7 @@ export class CombatSettlementService {
   ): RealtimeKillReward {
     // 地图倍率（#812）：现读库，改完下一刀生效。`expRate = 0` 的图不给经验（活动图 / 试炼场）
     const rules = this.rulesOfMap(killSpot.mapId);
-    const exp = scaleExp(this.killExpFor(roleLevel, stats.level), rules.expRate);
+    const exp = scaleExp(this.killExpFor(roleTotalLevel, stats.level), rules.expRate);
     // 无经验（等级差过大 / 这张图不给经验）不入账不推 revision；有经验但落账失败（打到一半被踢）跳过奖励
     const applied = exp > 0 ? this.roles.applyKillExp(accountId, roleId, exp) : null;
     if (exp > 0 && !applied) {
@@ -1033,7 +1037,7 @@ export class CombatSettlementService {
       if (!role || role.id !== mate.roleId) continue;
       if (!this.withinShareDistance(mate.accountId, roomId, killSpot)) continue;
       // 顺序与击杀者同口径（docs/20 §5.5）：**先乘地图倍率、再乘队伍分成**，最后取整一次
-      const gain = Math.floor(this.killExpFor(role.level, monsterLevel) * rules.expRate * share);
+      const gain = Math.floor(this.killExpFor(role.totalLevel, monsterLevel) * rules.expRate * share);
       if (gain <= 0) continue;
       const applied = this.roles.applyKillExp(mate.accountId, mate.roleId, gain);
       if (!applied) continue;

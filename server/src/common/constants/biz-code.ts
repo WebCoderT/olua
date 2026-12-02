@@ -931,4 +931,31 @@ export const BizCode = {
    */
   SKILL_EFFECT_IN_USE: 50155,
   //#endregion
+
+  //#region 转生（#1781）
+
+  /**
+   * 没有下一转可转（表里没有 `times = 已转次数 + 1` 那一行）
+   *
+   * 两种情形都用它：运营还没开到这一转 / 已经转到最后一转。玩家侧文案由客户端按
+   * `nextRebirth` 为空来拼，不当成错误弹窗 —— 这条码只在**他点了转生**时才返回。
+   */
+  REBIRTH_NOT_AVAILABLE: 50156,
+  /**
+   * 等级不够，转不了
+   *
+   * 400 而不是 409：这是「练够再来」，不是「你的存档版本过期了」。
+   * `data` 里带 `need` / `level`，客户端据此显示「还差 N 级」。
+   */
+  REBIRTH_LEVEL_NOT_ENOUGH: 50157,
+  /**
+   * 这一转已经有玩家转过了，不能删
+   *
+   * 与 `SKILL_EFFECT_IN_USE` / `NPC_IN_USE` 同一口径：删掉之后那些角色的
+   * `data.rebirths` 里会留下一条查不到配置的历史，倍率与累计等级都会失真。
+   */
+  REBIRTH_IN_USE: 50158,
+  /** 转生配置行不存在（改 / 删一行刚被别人删掉的配置） */
+  REBIRTH_NOT_FOUND: 50159,
+  //#endregion
 } as const;

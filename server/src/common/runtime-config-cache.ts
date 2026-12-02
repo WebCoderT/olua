@@ -1014,3 +1014,16 @@ function parseDamageCoefficients(raw: string): unknown[] {
 }
 
 //#endregion
+
+//#region 转生（#1781）
+
+/**
+ * 转生的运行时投影放在 `constants/rebirth-runtime`（那边**自包含**，`tools/test-rebirth.ts`
+ * 能直接导入把「空表 = 没配 / 倍率回落 / 不跳号」三条钉死）。
+ *
+ * 这里只做转出：调用方仍从本模块取（与其它配置同一入口，`refreshAll` 灌装配对的仍是本模块）。
+ */
+export { applyRebirthOverrides, nextRebirthOf, rebirthCount, rebirthRateOf } from "./constants/rebirth-runtime";
+export type { RebirthSource } from "./constants/rebirth-runtime";
+
+//#endregion

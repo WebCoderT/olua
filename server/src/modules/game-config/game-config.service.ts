@@ -22,6 +22,8 @@ import { MoneyItemRepository, MoneyItemListOptions } from "../../database/reposi
 import { TeleportRepository, TeleportListOptions } from "../../database/repositories/teleport.repository";
 import { WorldMapRepository } from "../../database/repositories/world-map.repository";
 import { LevelScrollRepository, LevelScrollListOptions } from "../../database/repositories/level-scroll.repository";
+import { RebirthRepository, RebirthListOptions } from "../../database/repositories/rebirth.repository";
+import { RoleRepository } from "../../database/repositories/role.repository";
 import { ReturnStoneRepository, ReturnStoneListOptions } from "../../database/repositories/return-stone.repository";
 import { MapRepository } from "../../database/repositories/map.repository";
 import { MonsterRepository, MonsterListOptions } from "../../database/repositories/monster.repository";
@@ -53,6 +55,11 @@ import {
   skillEffectResourceProblem,
 } from "../../common/constants/skill-effect";
 import { levelScrollDraftOf } from "../../common/constants/level-scrolls";
+import {
+  REBIRTH_TIMES_MAX,
+  defaultRebirthLabel,
+  defaultRebirthRate,
+} from "../../common/constants/rebirth";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
 import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
@@ -67,6 +74,7 @@ import {
   FashionRow,
   ItemRow,
   LevelScrollRow,
+  RebirthRow,
   MoneyItemRow,
   MapRow,
   MonsterRow,
@@ -127,6 +135,13 @@ import {
   RemoveLevelScrollResultDto,
   UpdateLevelScrollDto,
 } from "./dto/level-scroll.dto";
+import {
+  CreateRebirthDto,
+  RebirthDto,
+  RebirthQueryDto,
+  RemoveRebirthResultDto,
+  UpdateRebirthDto,
+} from "./dto/rebirth.dto";
 import {
   CreateReturnStoneDto,
   RemoveReturnStoneResultDto,
@@ -270,6 +285,9 @@ export class GameConfigService {
     private readonly teleports: TeleportRepository,
     private readonly worldMap: WorldMapRepository,
     private readonly levelScrolls: LevelScrollRepository,
+    /** 转生配置（#1781）：删行前要查「有没有玩家转到这个次数」 */
+    private readonly rebirthsRepo: RebirthRepository,
+    private readonly rolesRepo: RoleRepository,
     /** 回城石（#1780）：目标图必须是安全地图，保存时要读 maps 判类型 */
     private readonly returnStones: ReturnStoneRepository,
     /** 回城石目标校验只读 maps 一行（不引 MapService：那个模块反向依赖本模块的接口） */
@@ -1509,6 +1527,129 @@ export class GameConfigService {
     const { changes } = this.levelScrolls.remove(id);
     this.touchRuntime();
     return { id, removed: changes };
+  }
+
+  // —— 转生配置（#1781：一行 = 一转；次数连续、门槛严格递增、删行看引用）——
+
+  listRebirths(query: RebirthQueryDto): PageResult<RebirthDto> {
+    const options: RebirthListOptions = {
+      page: query.page ?? 1,
+      size: query.size ?? DEFAULT_PAGE_SIZE,
+      keyword: query.keyword,
+      sort: query.sort,
+      order: query.order,
+    };
+    const rows = this.rebirthsRepo.list(options);
+    const total = this.rebirthsRepo.count(options);
+    return { list: rows.map(RebirthDto.from), total, page: options.page, size: options.size };
+  }
+
+  /** 配置快照用：全部行（第几转升序 —— 转生天生有序，别按 label 排） */
+  listRebirthRows(): RebirthRow[] {
+    return this.rebirthsRepo.listAll();
+  }
+
+  /**
+   * 新建一转
+   *
+   * 次数**不接受入参**，永远接在最后一转后面（`max(times) + 1`）—— 与成长线「新建一律
+   * max+1 进链」同一个理由（#1643）：跳号会让 `nextRebirthOf` 认的 `reborn + 1` 永远落空，
+   * 那些号就再也转不了。
+   *
+   * 门槛必须**严格高于上一转**：持平或更低会让「转生」变成刷次数 —— 上一转 1000、
+   * 这一转也 1000，玩家练回 1010 就能再转一次，用一次重练换一整套倍数属性。
+   */
+  createRebirth(dto: CreateRebirthDto): RebirthDto {
+    const rows = this.rebirthsRepo.listAll();
+    const last = rows.length ? rows[rows.length - 1] : null;
+    const times = (last?.times ?? 0) + 1;
+    if (times > REBIRTH_TIMES_MAX) {
+      throw new BizException(BizCode.PARAM_INVALID, `最多只能配 ${REBIRTH_TIMES_MAX} 转`);
+    }
+    if (last && dto.levelNeed <= last.level_need) {
+      throw new BizException(
+        BizCode.PARAM_INVALID,
+        `第 ${times} 转的门槛（${dto.levelNeed} 级）必须高于第 ${last.times} 转（${last.level_need} 级）`,
+      );
+    }
+    const row: RebirthRow = {
+      times,
+      level_need: dto.levelNeed,
+      // 缺省 = 上一转 +1（1 转 ×2、2 转 ×3）；首次没有上一转时由 `defaultRebirthRate` 给 2
+      attr_rate: dto.attrRate ?? defaultRebirthRate(last?.attr_rate),
+      label: (dto.label ?? "").trim() || defaultRebirthLabel(times),
+      updated_at: Date.now(),
+    };
+    this.rebirthsRepo.insert(row);
+    this.touchRuntime();
+    return RebirthDto.from(this.requireRebirth(times));
+  }
+
+  /**
+   * 编辑一转（部分更新）
+   *
+   * 门槛改完要同时满足**前后两侧**的单调：只改中间那一转也可能撞上下一转
+   * （1000 / 2000 / 3000 里把第 2 转改成 3000）。`times` 不可改。
+   */
+  updateRebirth(times: number, dto: UpdateRebirthDto): RebirthDto {
+    const existing = this.requireRebirth(times);
+    const next: RebirthRow = {
+      ...existing,
+      level_need: dto.levelNeed ?? existing.level_need,
+      attr_rate: dto.attrRate ?? existing.attr_rate,
+      label: (dto.label ?? existing.label).trim() || defaultRebirthLabel(times),
+      updated_at: Date.now(),
+    };
+    if (next.level_need !== existing.level_need) {
+      const rows = this.rebirthsRepo.listAll();
+      const prev = rows.find((row) => row.times === times - 1);
+      const after = rows.find((row) => row.times === times + 1);
+      if (prev && next.level_need <= prev.level_need) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `第 ${times} 转的门槛（${next.level_need} 级）必须高于第 ${prev.times} 转（${prev.level_need} 级）`,
+        );
+      }
+      if (after && next.level_need >= after.level_need) {
+        throw new BizException(
+          BizCode.PARAM_INVALID,
+          `第 ${times} 转的门槛（${next.level_need} 级）必须低于第 ${after.times} 转（${after.level_need} 级）`,
+        );
+      }
+    }
+    this.rebirthsRepo.update(next);
+    this.touchRuntime();
+    return RebirthDto.from(this.requireRebirth(times));
+  }
+
+  /**
+   * 删除一转
+   *
+   * 两道闸，都是「删了会说不清」：
+   * 1. **只能从最后一转开始删** —— 删中间那一行会断号，后面那些角色就永远没有下一转了；
+   * 2. **不能有玩家已经转到这个次数** —— 否则存档里的那条历史找不到配置，
+   *    倍率回落、累计等级照旧但门槛没了，全靠猜。
+   */
+  removeRebirth(times: number): RemoveRebirthResultDto {
+    this.requireRebirth(times);
+    const rows = this.rebirthsRepo.listAll();
+    const last = rows.length ? rows[rows.length - 1] : null;
+    if (!last || last.times !== times) {
+      throw BizException.conflict(
+        BizCode.REBIRTH_IN_USE,
+        `只能从最后一转开始删：当前最后一转是第 ${last?.times ?? 0} 转`,
+      );
+    }
+    const used = this.rolesRepo.countRebornAtLeast(times);
+    if (used > 0) {
+      throw BizException.conflict(
+        BizCode.REBIRTH_IN_USE,
+        `已经有 ${used} 个角色转到第 ${times} 转，删掉之后他们的转生记录会找不到配置`,
+      );
+    }
+    const { changes } = this.rebirthsRepo.remove(times);
+    this.touchRuntime();
+    return { times, removed: changes };
   }
 
   // —— 回城石（#1780：使用后回到某一张安全地图的复活点；可增删改行）——
@@ -3073,6 +3214,12 @@ export class GameConfigService {
   private requireMoneyItem(id: string): MoneyItemRow {
     const row = this.moneyItems.findByKey(id);
     if (!row) throw BizException.notFound(BizCode.MONEY_ITEM_NOT_FOUND, `货币物品 ${id} 不存在`);
+    return row;
+  }
+
+  private requireRebirth(times: number): RebirthRow {
+    const row = this.rebirthsRepo.findByTimes(times);
+    if (!row) throw BizException.notFound(BizCode.REBIRTH_NOT_FOUND, `第 ${times} 转的配置不存在`);
     return row;
   }
 

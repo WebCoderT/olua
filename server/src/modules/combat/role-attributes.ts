@@ -32,12 +32,14 @@
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
 import { type AttrAllocation, type AttrKey, attrAllocationOf, attrPointRatio } from "../../common/utils/attr-points.util";
 import { applyStatusRatios, StatusRatios } from "../../common/constants/status-level-ratio";
+import { rebirthsOf } from "../../common/utils/rebirth.util";
 import {
   combatWeightsOf,
   equipmentAttributesOf,
   equipmentSlotOf,
   growthScalarOf,
   rankAttributesOf,
+  rebirthRateOf,
   roleLevelAttributesOf,
   soulAttributesOf,
   titleAttributesOf,
@@ -67,6 +69,14 @@ export interface RoleAttributeSource {
    * `role-authority.ts` 的 `SERVER_INVENTORY_FIELDS` 里（客户端不能自己写）。
    */
   attrs?: AttrAllocation | null;
+  /**
+   * 转生次数（#1781）
+   *
+   * 只影响**等级曲线那一份**属性（乘 `rebirthRateOf(reborn)`），装备 / 战魂 / 称号 / 军衔
+   * 都不乘 —— 否则装备也会随转生滚雪球，运营调一次倍率等于把全部数值体系翻倍。
+   * 缺省 / 0 = 没转过 = 倍率 1，与转生上线前的行为逐值一致。
+   */
+  reborn?: number;
 }
 
 /**
@@ -95,6 +105,8 @@ export function roleAttributeSourceOf(level: number, data: Record<string, unknow
     title: titleEffective,
     rank: typeof data.rank === "number" ? data.rank : undefined,
     attrs: attrAllocationOf(data.attrs),
+    // 转生次数从存档历史读（列是索引，文档才是真相）；缺字段 = 老档 = 0 次
+    reborn: rebirthsOf(data.rebirths).length,
   };
 }
 
@@ -230,6 +242,15 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
   const levelBundle = roleLevelAttributesOf(source.level);
   if (!levelBundle) return { summary: null, notes };
 
+  // 转生（#1781）：等级曲线那一份乘倍率，其余来源（装备 / 战魂 / 称号 / 军衔）不乘。
+  // 倍率 1（没转过 / 没配）时下面两行等价于原值，不引入任何取整差异。
+  const rebirthRate = rebirthRateOf(source.reborn);
+  const levelScalar = (key: string, fallback: number): number => singleOf(levelBundle, key, fallback) * rebirthRate;
+  const levelRange = (key: string): [number, number] | null => {
+    const value = rangeOf(levelBundle, key);
+    return value ? [value[0] * rebirthRate, value[1] * rebirthRate] : null;
+  };
+
   const equipmentBundles = collectEquipmentBundles(source.equipments, notes);
   // 战魂 / 称号 / 军衔：三项都是「当前等级提供整份加成，未激活（< 1）则不加成」
   const extras = [soulAttributesOf(source.soulOfWar), titleAttributesOf(source.title), rankAttributesOf(source.rank)].filter(
@@ -248,22 +269,22 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
   const scaled = (value: number, factor: number) => Math.round(value * factor);
 
   // maxHp / hpRecover 是单值，六项攻防是 [下限, 上限] 元组 —— 两条路径，别合并着写
-  let maxHp = scaled(singleOf(levelBundle, "maxHp", 0), vitFactor);
+  let maxHp = scaled(levelScalar("maxHp", 0), vitFactor);
   // 回血是「生命上限的 1%」（`ROLE_LEVEL_RATIOS.hpRecoverOfHp`），体质放大上限就必须同步放大回血：
   // 只放大血不放大回血，等于越加体质越「虚」
-  let hpRecover = scaled(singleOf(levelBundle, "hpRecover", 0), vitFactor);
+  let hpRecover = scaled(levelScalar("hpRecover", 0), vitFactor);
   for (const bundle of [...equipmentBundles, ...extras]) {
     maxHp += singleOf(bundle, "maxHp", 0);
     hpRecover += singleOf(bundle, "hpRecover", 0);
   }
   // 魔法值只跟等级走（客户端注释：「装备暂不影响魔法值」）；精神放大的就是这一份
-  const maxMp = scaled(singleOf(levelBundle, "maxMp", 0), spiFactor);
+  const maxMp = scaled(levelScalar("maxMp", 0), spiFactor);
 
   const ranges: Record<string, [number, number]> = {};
   const factorOf: Record<AttrKey, number> = { str: strFactor, agi: 1, vit: vitFactor, spi: spiFactor };
   for (const key of COMBAT_RANGE_KEYS) {
     // 只有等级曲线那一份吃四维系数（见上面「不放大装备」）；没登记的键按 1 算
-    const base = rangeOf(levelBundle, key);
+    const base = levelRange(key);
     const attrKey = ATTR_RANGE_KEY_OF[key];
     const factor = attrKey ? factorOf[attrKey] : 1;
     let low = base ? scaled(base[0], factor) : 0;

@@ -100,6 +100,21 @@ export interface RoleRow {
   sex: string;
   level: number;
   /**
+   * 转生次数（#1781）—— **索引列**，真相在存档 `data.rebirths`（历史流水，只增）
+   *
+   * 与 `level` 同一套：列给「列表筛选 / 排序 / 判门槛」用，存档那份是权威。
+   * 唯一写者是转生动作（`RolesService.rebirth`），管理端改角色不会碰它。
+   */
+  reborn: number;
+  /**
+   * 历次转生已付出的门槛之和（#1781）—— 索引列
+   *
+   * `累计等级 = level + reborn_offset`，判「击杀经验等级差 / 进图 / 穿戴 / 商城 / 卷轴区间」
+   * 全用它。存列而不是每次读存档求和：排行榜要按累计等级排序，读 JSON 求和排不了。
+   * 与 `reborn` 同源同写点，启动期按存档回填。
+   */
+  reborn_offset: number;
+  /**
    * 击杀数（#400）
    *
    * 与 `level` 一样是**索引列**：等级从存档里的 `exp` 推出来，击杀数无处可推 ——
@@ -176,6 +191,8 @@ export interface RoleLeaderboardRow {
   name: string;
   occupation: string;
   level: number;
+  /** 历次转生门槛和（#1781）：等级榜按 `level + reborn_offset` 排，转生后名次不掉 */
+  reborn_offset: number;
   kills: number;
   /** 角色存档（算战力用；解析失败的角色跳过，不让它把整次重算带崩） */
   data: string;
@@ -1245,6 +1262,32 @@ export interface LevelScrollRow {
   updated_at: number;
   /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
   bind_on_drop: number;
+}
+
+/**
+ * 转生配置（#1781）：第 N 转要多少级、转完几倍属性
+ *
+ * 一行 = 一转。`times` 是主键（1、2、3… 必须连续：第 2 转不存在就没有第 3 转），
+ * 运营可增删改 —— **删行前必须确认没有玩家已经转到这个次数**（`GameConfigService.removeRebirth`），
+ * 否则那个号的 `data.rebirths` 里会留下一条查不到配置的历史，倍率与门槛都会失真。
+ *
+ * 两个数的语义要分清（这是整套转生的地基）：
+ * - `level_need` 是**已发生的事实**：转生时把角色等级扣掉这么多，扣掉的量同时记进
+ *   玩家存档的 `data.rebirths[].levelNeed`，往后累计等级按**存档里的历史**求和 ——
+ *   运营后来把门槛改低，不会让老玩家已经拿到的累计等级缩水；
+ * - `attr_rate` 是**当前规则**：转 N 次后等级属性乘多少（1 转 = 2 就是 ×2），
+ *   读的是当前配置行，改完全服立刻生效。
+ */
+export interface RebirthRow {
+  /** 第几转（主键；1 起连续，2 = 「第 2 次转生」） */
+  times: number;
+  /** 这一转要求的最低等级（`>=` 即达标；转生后等级扣掉这么多，下限 1） */
+  level_need: number;
+  /** 转生次数达到这一行之后的属性倍率（只乘等级曲线那一份；1 = 不变） */
+  attr_rate: number;
+  /** 管理端展示名（如「一转」；客户端弹窗标题用） */
+  label: string;
+  updated_at: number;
 }
 
 /**

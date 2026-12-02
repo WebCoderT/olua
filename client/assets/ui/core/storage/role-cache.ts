@@ -4,7 +4,7 @@ import Session from "../../utils/net/Session";
 import { Role } from "../../../entities/Role";
 import { initialShortcutKeys, bagRow, bagCol, warehouseRow, warehouseCol } from "../../../configs/role";
 import { BagCell, EQUIPMENT_TYPE, getGoodCount, Goods } from "../../../types/good";
-import { NeedSetShortcutKeyConfig } from "../../../types/role";
+import { NeedSetShortcutKeyConfig, RoleNextRebirth } from "../../../types/role";
 import MpHelper from "../../utils/battle/MpHelper";
 import HpHelper from "../../utils/battle/HpHelper";
 import { bagMetaOf, normalizeBagGrid, withBagMeta, wornItemOf } from "../../../configs/items";
@@ -78,13 +78,34 @@ export default class RoleCache {
    * 免得每个调用点自己拼 `{ ...data, revision }`（漏一处就一直拿旧版本去撞乐观锁）。
    * @returns 写进缓存的角色；数据不完整（没有 id）时返回 null 并跳过
    */
-  static cacheServerRole(detail: { data: unknown; revision: number }): Role | null {
+  static cacheServerRole(detail: {
+    data: unknown;
+    revision: number;
+    /**
+     * 服务端**索引列**（#1781）：转生次数 / 累计等级 / 倍率 / 下一转
+     *
+     * 这四项不在存档文档里（`rebirths` 数组才是真相，列是服务端算出来的索引），
+     * 只挂在 `RoleDto` 的顶层 —— 不一起抄进缓存，面板上的「转生 N 次」永远是 0。
+     * 老服务端不带这几个键时保持 `undefined`，由 `normalize` 按「没转过」兜底。
+     */
+    reborn?: number;
+    totalLevel?: number;
+    rebirthRate?: number;
+    nextRebirth?: RoleNextRebirth | null;
+  }): Role | null {
     const source = detail && detail.data && typeof detail.data === "object" ? (detail.data as Role) : null;
     if (!source || !source.id) {
       console.warn("[storage] 服务端返回的角色数据不完整，已跳过缓存");
       return null;
     }
-    const role: Role = { ...source, revision: detail.revision };
+    const role: Role = {
+      ...source,
+      revision: detail.revision,
+      ...(typeof detail.reborn === "number" ? { reborn: detail.reborn } : {}),
+      ...(typeof detail.totalLevel === "number" ? { totalLevel: detail.totalLevel } : {}),
+      ...(typeof detail.rebirthRate === "number" ? { rebirthRate: detail.rebirthRate } : {}),
+      ...(detail.nextRebirth !== undefined ? { nextRebirth: detail.nextRebirth } : {}),
+    };
     this.cacheRole(role);
     return role;
   }
@@ -291,6 +312,12 @@ export default class RoleCache {
     if (typeof role.title !== "number") role.title = 0;
     // 军衔阶数：旧存档缺失补 0（未授衔）
     if (typeof role.rank !== "number") role.rank = 0;
+    // 转生（#1781）：索引列由服务端算，这里只做「缺键兜底」—— 老档 / 老服务端不带这些键时
+    // 按「没转过」处理（倍率 1、累计等级 = 当前等级），面板显示与服务端逐值一致
+    if (typeof role.reborn !== "number" || !(role.reborn >= 0)) role.reborn = 0;
+    if (typeof role.rebirthRate !== "number" || !(role.rebirthRate > 0)) role.rebirthRate = 1;
+    if (typeof role.totalLevel !== "number" || !(role.totalLevel > 0)) role.totalLevel = Math.max(1, role.level || 1);
+    if (!role.nextRebirth || typeof role.nextRebirth !== "object") role.nextRebirth = null;
     // 成长线双槽位（#1406）：老档缺键按回落规则兜底（与服务端 role-growth-wear 同一套口径）——
     // title 系回落进度；战魂佩戴槽回落旧的 soulShow 勾选语义（true = 佩戴当前阶），
     // 战魂生效槽回落进度。服务端写档后会写实这 4 个键，回落只发生在老档第一次进游戏之前

@@ -100,11 +100,13 @@ const ATTRIBUTES = [
   ["hpRecover", "每秒回血", "12"],
 ];
 const ATTR_LIST = { name: "role_attributes", x: 165, y: 205, width: 158, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
-/** 三入口（roleInfoDialogLayout.attrButton / socialButton / fashionButton + entryButton） */
+/** 四入口（roleInfoDialogLayout.attrButton / socialButton / fashionButton / rebirthButton + entryButton） */
 const ENTRIES = [
   { name: "role_attr_button", x: 285, y: 40, text: "属 性" },
   { name: "role_social_button", x: 285, y: 0, text: "社 交" },
   { name: "role_fashion_button", x: 285, y: -40, text: "时 装" },
+  // 转生（#1781）：接在「时 装」下面一格，与前三颗同宽同档
+  { name: "role_rebirth_button", x: 285, y: -80, text: "转 生" },
 ];
 const ENTRY_SIZE = { width: 84, height: 32, fontSize: 12 };
 
@@ -404,6 +406,7 @@ class PrefabBuilder {
       "attrButton",
       "socialButton",
       "fashionButton",
+      "rebirthButton",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -535,7 +538,7 @@ class PrefabBuilder {
   }
   //#endregion
 
-  // 本体组件（八个 @property 引用；引用不全时 RoleInfoDialog 会退回旧工厂）
+  // 本体组件（九个 @property 引用；引用不全时 RoleInfoDialog 会退回旧工厂）
   const body = b.custom(BODY, root, {
     inShowSlot: null,
     leftSlots: null,
@@ -545,6 +548,7 @@ class PrefabBuilder {
     attrButton: null,
     socialButton: null,
     fashionButton: null,
+    rebirthButton: null,
   });
 
   b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
@@ -564,6 +568,7 @@ class PrefabBuilder {
   b.objs[body].attrButton = { __id__: entryIds[0] };
   b.objs[body].socialButton = { __id__: entryIds[1] };
   b.objs[body].fashionButton = { __id__: entryIds[2] };
+  b.objs[body].rebirthButton = { __id__: entryIds[3] };
 
   b.finish();
 }
