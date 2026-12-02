@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 背包：11×7 格 + 悬停详情 + 底部三操作 ── */
-.wrap{position:relative;width:600px;height:540px}
+/* ── 背包：11×6 格 + 悬停详情 + 底部三操作 ── */
+.wrap{position:relative;width:600px;height:460px}
 .wrap .panel-body{padding-inline:10px}
 .grid{display:grid;grid-template-columns:repeat(11,50px);gap:var(--gap-slot);justify-content:center}
 .slot .glyph{font-family:var(--font-display);font-size:19px}
@@ -19,10 +19,10 @@
 .slot--dragging{opacity:.32}
 .slot--target{border:var(--bw-2) solid var(--gold-3);box-shadow:inset 0 0 0 3px rgba(194,146,69,.25),var(--shadow-gold)}
 /* 丢弃模式：光标提示 */
-.bag-foot{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:16px}
+.bag-foot{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
 .bag-foot .btn{min-width:118px}
 .bag-foot .btn.warn{border-color:rgba(217,162,39,.65);color:#F3DEA6;background:linear-gradient(180deg,#3A2C10,#241A0A)}
-.count-line{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px;
+.count-line{display:flex;align-items:center;justify-content:space-between;margin:0 4px 8px;
   font-size:11px;color:var(--text-4);letter-spacing:.06em}
 /* 悬停详情：每个物品格内嵌 .ipop（ui.css 组件），鼠标放上去即弹出 */
 /* 边缘格防出界：最左列左对齐、最右列右对齐；首行改向下弹 */
@@ -100,7 +100,7 @@ const QCOLOR = {q1:'var(--q-common)',q2:'var(--q-fine)',q3:'var(--q-rare)',q4:'v
 const QLABEL = {q1:'普通',q2:'优秀',q3:'稀有',q4:'史诗',q5:'传说',q6:'神话'};
 const grid = document.getElementById('bag');
 let html = '';
-for (let i = 0; i < 77; i++){
+for (let i = 0; i < 66; i++){
   const it = ITEMS.find(x => x[0] === i);
   const cls = i === 24 ? 'slot--dragging' : (i === 12 ? 'slot--target' : '');
   if (it){

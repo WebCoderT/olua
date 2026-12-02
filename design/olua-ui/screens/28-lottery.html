@@ -13,7 +13,7 @@
 /* ── 抽奖 760×520：小结行 + 余额胶囊 + 奖池页签 + 奖品滚动列表 + 页脚（单抽/十连）──
    与客户端 lotteryDialogLayout（economy.ts）同源：760×520 / 页签 120×28 / 列表 712×300 /
    页脚 y=-196：今日次数（左 360 宽）+ 单抽 130×40 + 十连 130×40 */
-.lot{position:relative;width:760px;height:520px}
+.lot{position:relative;width:760px;height:460px}
 .lot-sum{display:flex;align-items:center;justify-content:space-between;padding:0 4px 12px}
 .lot-sum .cap{font-size:11px}
 .balance{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3);
@@ -22,7 +22,7 @@
 .balance b{font-family:var(--font-num);font-size:14px;color:var(--gold-4);font-weight:400;letter-spacing:.04em}
 .lot-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
 .lot-tabs .tab{min-width:120px;height:28px;font-size:12px}
-.lot-list{display:flex;flex-direction:column;gap:6px;height:302px;overflow:auto;padding-right:4px}
+.lot-list{display:flex;flex-direction:column;gap:6px;height:242px;overflow:auto;padding-right:4px}
 .lrow{height:46px;flex:0 0 auto}
 /* 物品图标统一用 ui.css 的 .ibox（与背包同款品质边框），悬停弹 .ipop 速览 */
 /* 行式列表：速览卡贴图标右侧展开，避免被滚动容器裁切 */
@@ -41,7 +41,7 @@
 .lot-btns .btn{min-width:130px;height:40px;font-size:14px}
 .lot-back{display:none}
 /* 开奖态 */
-.drawn .lot-list{height:352px}
+.drawn .lot-list{height:292px}
 .drawn .lot-btns{display:none}
 .drawn .lot-back{display:inline-flex}
 </style>

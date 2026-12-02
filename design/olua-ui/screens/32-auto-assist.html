@@ -12,10 +12,10 @@
 <style>
 /* ── 背包自动辅助：自动回收 520×540（默认）/ 自动使用 520×480（#state=use）
    一行三列勾选清单（#1304），清单按部位分节（autoRecycleDialogLayout.sectionTitle） */
-.auto{position:relative;width:520px;height:540px}
+.auto{position:relative;width:520px;height:460px}
 .auto .cap{display:block;text-align:center;font-size:11px;color:var(--text-4);padding-bottom:12px}
 .hint{font-size:11px;color:var(--text-4);text-align:center;letter-spacing:.04em;margin-bottom:10px}
-.aclist{height:326px;overflow:auto;padding-right:4px}
+.aclist{height:246px;overflow:auto;padding-right:4px}
 .acsec{font-family:var(--font-display);font-size:13px;letter-spacing:.14em;color:var(--gold-3);margin:10px 0 6px}
 .acsec:first-child{margin-top:0}
 .acgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
@@ -28,11 +28,11 @@
 .aturm{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-1);
   padding:6px 12px;border-radius:var(--r-2);border:1px solid rgba(111,191,142,.45);background:rgba(111,191,142,.08)}
 /* 自动使用视图（520×480） */
-.uform{position:relative;width:520px;height:480px;display:none}
+.uform{position:relative;width:520px;height:460px;display:none}
 .usemode .auto{display:none}
 .usemode .uform{display:block}
-.uform .aclist{height:330px}
-.uempty{font-size:12px;color:var(--text-3);text-align:center;height:330px;display:none;place-content:center}
+.uform .aclist{height:310px}
+.uempty{font-size:12px;color:var(--text-3);text-align:center;height:310px;display:none;place-content:center}
 </style>
 </head>
 <body>

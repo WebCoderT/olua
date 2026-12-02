@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="../ui.css">
 <style>
 /* ── 任务 600×560：两页签 + 列表（行高 64） ── */
-.quest{position:relative;width:600px;height:540px}
-.qlist{display:flex;flex-direction:column;gap:8px;height:396px;overflow:auto;padding-right:4px}
+.quest{position:relative;width:600px;height:460px}
+.qlist{display:flex;flex-direction:column;gap:8px;height:316px;overflow:auto;padding-right:4px}
 .qrow2{display:flex;align-items:center;gap:12px;height:64px;padding:0 14px;border-radius:var(--r-2);
   border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
 .qrow2.ready{border-color:rgba(111,191,142,.45);background:linear-gradient(90deg,rgba(111,191,142,.12),transparent)}
@@ -25,8 +25,8 @@
 
 /* ── 任务详情弹窗 480×560（#state=detail）：HUD 任务块「详」按钮打开 ──
    每张详情卡 = 名称+状态+放弃 / 描述 / 目标+进度条 / 奖励明细 / 交付 NPC+前往 */
-.qdetail{position:relative;width:480px;height:560px;display:none;flex-direction:column}
-.qdetail .qlist{height:420px;gap:10px}
+.qdetail{position:relative;width:480px;height:460px;display:none;flex-direction:column}
+.qdetail .qlist{height:320px;gap:10px}
 .qcard{position:relative;padding:12px 14px 10px;border-radius:var(--r-2);
   border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
 .qcard.ready{border-color:rgba(111,191,142,.45);background:linear-gradient(90deg,rgba(111,191,142,.10),transparent)}

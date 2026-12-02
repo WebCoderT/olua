@@ -13,16 +13,16 @@
 /* ── 角色信息 600×520 + 属性加点 320×300（叠放，对应客户端互相叠开的行为） ── */
 /* 装备槽位（与客户端 ui/slot/* 一致）：左列 武器/项链/戒指/饰品/护腿 · 右列 头盔/肩胛/腰带/护腕/鞋子
    下方 其他1/衣服/其他2 与护腿·鞋子同行 · 角色内观填满中段 · 属性加点直接放基础属性下方（无独立子弹窗） */
-.stack-pos{position:relative;width:660px;height:520px}
-.body{display:grid;grid-template-columns:56px 200px 56px 1fr;gap:12px;height:400px;padding:0 16px}
-.eqcol{display:flex;flex-direction:column;gap:6px;justify-content:center}
+.stack-pos{position:relative;width:660px}
+.body{display:grid;grid-template-columns:48px 200px 48px 1fr;gap:12px;height:320px;padding:0 16px}
+.eqcol{display:flex;flex-direction:column;gap:4px;justify-content:center}
 .eslot{margin:0 auto;text-align:center}
-.eslot .slot{width:56px;height:56px}
-.eslot .slot span.glyph{font-family:var(--font-display);font-size:20px}
-.eslot .lb{display:block;font-size:9px;color:var(--text-4);letter-spacing:.1em;margin-top:3px}
+.eslot .slot{width:48px;height:48px}
+.eslot .slot span.glyph{font-family:var(--font-display);font-size:17px}
+.eslot .lb{display:block;font-size:9px;line-height:1.1;color:var(--text-4);letter-spacing:.1em;margin-top:1px}
 .eqmid{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:6px}
 /* 角色内观：填满中段（下方三格与护腿/鞋子同行） */
-.charbox{position:relative;flex:1;min-height:0;width:88px;border:var(--bw-1) dashed var(--gold-3);border-radius:var(--r-1);
+.charbox{position:relative;flex:1;min-height:0;width:80px;border:var(--bw-1) dashed var(--gold-3);border-radius:var(--r-1);
   background:radial-gradient(circle at 50% 30%,rgba(194,146,69,.12),rgba(0,0,0,.42));overflow:hidden}
 .charbox img{width:100%;height:100%;object-fit:cover;object-position:50% 0%}
 .charbox .lb{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:8px;color:var(--text-4);
@@ -33,16 +33,18 @@
 .attrs h4{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4);margin-bottom:6px}
 .attrs .divider{margin-bottom:4px}
 .attrs .kv{padding:2px 0}
+.attrs dl{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
+.attrs dl .kv:last-child{grid-column:1/-1}
 /* 属性加点：直接放基础属性下方（紧凑行） */
-.attr-add{margin-top:8px;border-top:var(--bw-1) solid var(--line-1);padding-top:8px}
+.attr-add{margin-top:6px;border-top:var(--bw-1) solid var(--line-1);padding-top:6px}
 .attr-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
 .attr-head h4{margin-bottom:0}
 .attr-head .pts{font-family:var(--font-num);font-size:11px;color:var(--jade)}
 .attr-head .wash{margin-left:auto;height:22px;padding:0 10px;font-size:10px;letter-spacing:.12em;
   border-radius:var(--r-1);border:var(--bw-1) solid var(--ember-3);color:var(--ember-4);
   background:rgba(198,58,32,.14);justify-content:center;display:inline-flex;align-items:center}
-.attr-rows{display:flex;flex-direction:column;gap:4px}
-.arow{display:grid;grid-template-columns:44px 1fr 52px 26px;align-items:center;gap:6px;height:28px;
+.attr-rows{display:flex;flex-direction:column;gap:3px}
+.arow{display:grid;grid-template-columns:44px 1fr 52px 26px;align-items:center;gap:6px;height:26px;
   padding:0 8px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
 .arow b{font-size:12px;color:var(--text-1);font-weight:400}
 .arow .d{font-size:9.5px;color:var(--text-4)}
