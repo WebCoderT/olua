@@ -1,5 +1,5 @@
 /**
- * 状态来源（状态如何获得：技能 / 装备 / VIP 等增值属性 / 其他）
+ * 状态来源（状态如何获得：技能 / 装备 / VIP 等增值属性 / 贵族等级 / 其他）
  * 状态的添加入口统一是 core/StatusManager.apply，来源只作标记（供后续按来源查询/过滤）
  */
 // 身上特效与技能的动作伴随特效是同一个记录类型（#1685 / #1742）；`import type` 不会造出运行期循环
@@ -12,6 +12,8 @@ export enum StatusSource {
   EQUIPMENT = "equipment",
   /** VIP 等角色增值属性获得 */
   PRIVILEGE = "privilege",
+  /** 贵族等级激活的永久特权状态（#1798；读时现算，只激活最高档） */
+  NOBLE = "noble",
   /** 其他来源（活动/药品/GM 等） */
   OTHER = "other",
 }
