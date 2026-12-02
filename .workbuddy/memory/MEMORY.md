@@ -42,7 +42,7 @@
 - 状态身上特效 = `statuses.effect_id` 关联 `skill_effects` 一行（#1685，不限类别）：资源 / 8 方向偏移 / 缩放 / 播放形态全读记录；迁移按四元组复用；删特效前连状态引用一起查（409 点名）。
 - 动作锁只剩「跟随动画」（#1749）：`skills.cast_lock_ms` 已删列（启动迁移 Warn 非 0 行）；管理端 / 客户端 / 详情弹窗全无此字段；怪物硬直只认 `attackActionTime`。
 - 技能特效两条：`skills.effect_id` 动作伴随只贴施法者、`skills.target_effect_id` 目标伴随贴目标 / 落点，`0` = 不播；自身与怪物技能配非 0 一律 400；基础攻击两列都不清。
-- 技能释放音效 = `skills.cast_audio`（#1767）：角色在 `SkillManager.tryCast`、怪物在 `MonsterManager.playServerCast`（未配回落 `monster_attack`）；`warrior_attack` 已下线（普攻音配在基础攻击行，启动 Warn 点名）；`normalizeBasicAttack` 不清这列；路径判据 `audioPathProblem` 与音效配置同一条，管理端选择器 `AudioField` 与音效页共用 `audioFileProblem`。
+- 技能释放音效 = `skills.cast_audio`（#1767）：角色在 `SkillManager.tryCast`、怪物在 `MonsterManager.playServerCast`（未配回落 `monster_attack`）；`warrior_attack` 已下线（普攻音配在基础攻击行，启动 Warn 点名）；`normalizeBasicAttack` 不清这列；判据 `audioPathProblem`，管理端 `AudioField` 与音效页共用 `audioFileProblem`。
 - 基础攻击（#1743/#1748/#1753/#1755）：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（含 `can_auto` 恒 1）；归属不设限（勾在怪物行 = 游戏里没效果），同 `occupation` 唯一，升级拒 20034；管理端 `lockBasicAttack()` 压平整份表单。
 - 特效「动作分组」是可选过滤（#1726）：`skill_effects.action` 空串 = 整包，填了只播帧名含 `/<action>/` 的帧；客户端唯一入口 `AnimationHelper.loadFramesForEffect`，EffectManager / StatusManager / MonsterManager 三处都要传。
 
@@ -59,6 +59,7 @@
 - 自绘浮层锚点恒 0.5/0.5（#1746）：`VectorPlate` 按节点原点画，纵向 `Layout` 按锚点算 → 改锚点会让底板不动、文字偏半个面板高；要上下长就补 `±高度/2`，撑开后按 `SIZE_CHANGED` 复摆；守点 `test-hover-tip-placement`。
 - 一份 prefab 只值一层容器（#1760）：运行时生成的件直接挂宿主的锚点节点（`RoleInfoBar/StatusIcons` 自带 `cc.Layout`：网格 / 起始轴水平 / 约束 NONE / 间距 4 / 锚点 x=0 / 高 3 行 86 / 节点 y -93）。GRID + `FIXED_ROW` 不是「最多 N 行」（按 `ceil(条数/行数)` 算列）→ 换行必须 `constraint = NONE` + 固定宽度；守点 `test-role-info-bar`。
 - 技能行名字列（#1771）：宽度 = 有快捷键 `desc 198 - 90`、无 198，中心按可用宽度算（`descLeft + nameWidth / 2`），左缘恒等于说明列；prefab 存 `-58.051`，`skill-row-parts.cjs` 同口径；守点 `test-skill-row-name-layout`。嵌套实例 localID 会重复 → 测试按「下一个 `_name` 之前」分组找 `_lpos`。
+- 刷怪区地图显示（#1778）：快照 `spawnAreas` 带 `name/w/h`；四角走 `spawnAreaCornerSegments`（朝内、夹半宽高、同一 Graphics 不许 clear、按 1/zoom）；改 DTO 必须 `make gen-api` 重生 `ApiModels.ts`；守点 `test-spawn-area-marks`。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` 的 ahead/behind → 先 fetch 再判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref` 对齐。
@@ -71,7 +72,7 @@
 - `client/assets/resources` 全量入库（`.meta` 必随素材提交保 UUID）；Gitee 单仓 1GB 硬限，近上限先 `git count-objects -vH`；ignored 文件 `git status` 看不见 → 一致性靠 `git ls-files` 计数；`image-manifest.json` / `audio-manifest.json` 是生成产物、不入库。
 - 素材目录改名 = 三处同批（#1702）：管理端 `rootDir` + 库里存量完整路径（启动迁移按前缀收平）+ 文档/夹具；`audit-resource-refs` 第 5 层核 `rootDir` 与磁盘。
 - compose：admin:80 唯一入口 / game:8080 / server:3100 / realtime:3101；本机无 docker，模板在服务器渲染。
-- 管理端缩略图尺寸只由组件 `size` 给（#1720）：`GameIcon` 的 img 必须 `max-w-none`、`GameFrame`/`FrameAnimation` 画布 `maxWidth/maxHeight = size`；守点 `tools/test-thumbnail-size.ts`；显示效果可离线验（`vite build` CSS + `/tmp` HTML + `Chrome --headless=new --screenshot`）。
+- 管理端缩略图尺寸只由组件 `size` 给（#1720）：`GameIcon` 的 img 必须 `max-w-none`、`GameFrame`/`FrameAnimation` 画布 `maxWidth/maxHeight = size`；守点 `tools/test-thumbnail-size.ts`（显示效果可用 `vite build` + headless Chrome 截图离线验）。
 - admin token 唯一来源 `index.css @theme`，禁 Tailwind 内置色族与裸色值；异步字典只能订阅着读；画布 SVG 拖动容器 `select-none`；`Field` 是 `<label>`，放按钮要 `preventDefault`；状态编辑弹窗用 `xl`（#1706）；`Input` 自带 `w-full`，写 `className="w-16"` 不生效。
 - 异步清单要 `Layout` 预拉 + 模块缓存 + 版本号订阅（#1646）；`ensure…()` 判据写「数据到手」；`gameData` 写完必须 `refreshGameData()`；档位选项按 `growthLevels`。
 - 预览参考物必须读库里的当前值（#1661）：裸模几何与缩放取 `useRoleAlign()`，与 `role.ts` 逐值一致由 `audit-shared-data` 守；动画资源字段（称号 / 战魂）= `IconField` atlas + `atlasKeys`（服务端现扫、`.plist` + 同名 `.png` 成对）+ `tileSize=72`，打开弹窗即重扫（#1700）。
