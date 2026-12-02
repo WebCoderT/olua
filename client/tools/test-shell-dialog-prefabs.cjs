@@ -168,7 +168,7 @@ try {
   const BODY_REFS = {
     settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
     // #1791：三件内容件改成 prefab 引用（标题 / 网格 / 格子），另按 uuid 核同源
-    teleport: ["scroll", "content", "groupTitlePrefab", "gridPrefab", "cellPrefab"],
+    teleport: ["scroll", "content", "groupTitlePrefab", "gridPrefab"],
     hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
   };
   /** prefab 型 @property：字段名 → 目标 prefab（`__uuid__` 必须等于它的 .meta） */
@@ -177,7 +177,6 @@ try {
     teleport: {
       groupTitlePrefab: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
       gridPrefab: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
-      cellPrefab: "ui/prefabs/dialogs/MapTeleportCell.prefab",
     },
     hoverTip: {},
   };
@@ -371,6 +370,7 @@ try {
       const gridRel = "ui/prefabs/dialogs/MapTeleportGrid.prefab";
       const cellRel = "ui/prefabs/dialogs/MapTeleportCell.prefab";
       const titleUuid = JSON.parse(read(`assets/${titleRel}.meta`)).uuid;
+      const gridUuid = JSON.parse(read(`assets/${gridRel}.meta`)).uuid;
       const cellUuid = JSON.parse(read(`assets/${cellRel}.meta`)).uuid;
       const instanceOf = (node) => {
         const info = node?._prefab && objs[node._prefab.__id__];
@@ -462,6 +462,11 @@ try {
         gridPrefabLayout?._spacingX === teleport.gridSpacingX && gridPrefabLayout?._spacingY === teleport.gridSpacingY,
         `${gridPrefabLayout?._spacingX}/${gridPrefabLayout?._spacingY}`,
       );
+      // #1793：网格的「行为」在根组件里 —— 格子模板归它自己管，弹窗不再持有 cellPrefab
+      const gridCompType = compTypeOf("ui/components/dialogs/MapTeleportGrid.ts");
+      const gridComp = gridFile.objs.find((o) => o && o.__type__ === gridCompType);
+      check("网格 prefab 根上有 MapTeleportGrid 组件", !!gridComp);
+      check("网格组件持有 cellPrefab（= MapTeleportCell.prefab，运行时补格子用）", gridComp?.cellPrefab?.__uuid__ === cellUuid, `${gridComp?.cellPrefab?.__uuid__}`);
 
       // 内容区：真实内容 + 与配置快照同源（运营改库后没重跑生成器会在这里红）
       const contentKids = childrenOf(content);
@@ -481,34 +486,45 @@ try {
         check(`标题 ${seed.type} 的文案 override = 「${seed.label}」（编辑器里显示真分组名）`, overrideValueOf(titleInst, "title") === seed.label, `${overrideValueOf(titleInst, "title")}`);
         check(`标题 ${seed.type} 登记在 nestedPrefabInstanceRoots`, registered.has(objs.indexOf(titleNode)));
 
+        // #1793：网格是 MapTeleportGrid 的实例 —— 版式（朝向 / 行配置 / 间距 / 单元格）只有 prefab 一份
         const gridNode = byName(`${group.nodes.grid}_${seed.type}`);
-        check(`分组 ${seed.type} 的网格是普通节点（实例没有 _children，当不了格子的父容器）`, !!gridNode && !instanceOf(gridNode));
-        const gridLayout = compOf(gridNode, "cc.Layout");
-        check("网格是 GRID 布局", gridLayout?._layoutType === 3, `${gridLayout?._layoutType}`);
-        check("网格按内容撑高（CONTAINER）", gridLayout?._resizeMode === 1);
-        check("网格间距 = configs.grid", gridLayout?._spacingX === teleport.gridSpacingX && gridLayout?._spacingY === teleport.gridSpacingY, `${gridLayout?._spacingX}/${gridLayout?._spacingY}`);
-        check("网格锚点顶对齐", compOf(gridNode, "cc.UITransform")?._anchorPoint.y === 1);
-        check("网格宽 = 视口宽", sizeOf(gridNode)?.width === teleport.viewWidth);
+        const gridInst = instanceOf(gridNode);
         check(
-          "网格参数与 MapTeleportGrid.prefab 一致（同一份构造，别各写一份）",
-          gridLayout?._spacingX === gridPrefabLayout?._spacingX &&
-            gridLayout?._spacingY === gridPrefabLayout?._spacingY &&
-            gridLayout?._cellSize.width === gridPrefabLayout?._cellSize.width &&
-            gridLayout?._cellSize.height === gridPrefabLayout?._cellSize.height,
+          `分组 ${seed.type} 的网格是 MapTeleportGrid 实例（改 prefab 三组同时变）`,
+          !!gridNode && !!gridInst && gridInst.uuid === gridUuid,
+          gridInst ? gridInst.uuid : "不是实例",
+        );
+        check(`网格 ${seed.type} 的 _name override = 节点名（运行时按名取）`, overrideNameOf(gridInst) === `${group.nodes.grid}_${seed.type}`, `${overrideNameOf(gridInst)}`);
+        check(`网格 ${seed.type} 登记在 nestedPrefabInstanceRoots（顶层实例）`, registered.has(objs.indexOf(gridNode)));
+        check("网格占位节点不带 _children（格子走 mountedChildren）", !!gridNode && !("_children" in gridNode) && !("_components" in gridNode));
+        check("弹窗里不再有一份网格 Layout（版式只认 prefab）", !compOf(gridNode, "cc.Layout"));
+
+        // 格子挂在网格实例的 mountedChildren 上，宿主的 targetInfo.localID = 网格 prefab 根 fileId
+        const gridRootFileId = gridFile.objs[gridRoot?._prefab?.__id__]?.fileId;
+        const gridInstObj = gridInst?.inst;
+        const mountInfos = (gridInstObj?.mountedChildren ?? []).map((ref) => objs[ref.__id__]);
+        check(`网格 ${seed.type} 的格子走 mountedChildren（一枚 info 装全组）`, mountInfos.length === 1, `${mountInfos.length} 条`);
+        const mountTarget = objs[mountInfos[0]?.targetInfo?.__id__];
+        check(
+          `网格 ${seed.type} 的 mountedChildren 指向网格 prefab 根 fileId（引擎按它找宿主）`,
+          mountTarget?.localID?.length === 1 && mountTarget.localID[0] === gridRootFileId,
+          `${JSON.stringify(mountTarget?.localID)} vs ${gridRootFileId}`,
         );
 
-        const cellsInPrefab = childrenOf(gridNode);
+        const cellsInPrefab = (mountInfos[0]?.nodes ?? []).map((ref) => objs[ref.__id__]);
         check(`分组 ${seed.type} 的格子数 = 快照里的图数（${seed.maps.length}）`, cellsInPrefab.length === seed.maps.length, `${cellsInPrefab.length}`);
         for (const [index, map] of seed.maps.entries()) {
           const cellNode = cellsInPrefab[index];
           check(`分组 ${seed.type} 第 ${index + 1} 格 = ${map.id}`, cellNode?._name === `map_cell_${map.id}`, `${cellNode?._name}`);
+          check(`格子 ${map.id} 的 _parent 是网格实例（展开时挂回这里）`, cellNode?._parent?.__id__ === objs.indexOf(gridNode));
           const cellInst = instanceOf(cellNode);
           check(`格子 ${map.id} 是 MapTeleportCell 实例（共用件，不是手画）`, !!cellInst && cellInst.uuid === cellUuid, cellInst ? cellInst.uuid : "不是实例");
           check(`格子 ${map.id} 的 _name override = 节点名（静态工具与报错都靠它）`, overrideNameOf(cellInst) === `map_cell_${map.id}`, `${overrideNameOf(cellInst)}`);
           check(`格子 ${map.id} 的按钮文案 override = 「${map.label}」`, overrideValueOf(cellInst, "mapName") === map.label, `${overrideValueOf(cellInst, "mapName")}`);
           const expectLevel = map.level > 0 ? `Lv.${map.level}` : "不限";
           check(`格子 ${map.id} 的等级文案 override = 「${expectLevel}」`, overrideValueOf(cellInst, "levelText") === expectLevel, `${overrideValueOf(cellInst, "levelText")}`);
-          check(`格子 ${map.id} 登记在 nestedPrefabInstanceRoots`, registered.has(objs.indexOf(cellNode)));
+          // 挂在实例里的子节点不许再登记到根上（会被当成顶层实例重复展开）
+          check(`格子 ${map.id} 不在 nestedPrefabInstanceRoots（由宿主的展开带出来）`, !registered.has(objs.indexOf(cellNode)));
         }
       }
     }
@@ -629,22 +645,29 @@ try {
   );
   check("传送官只把数据交给 render", /view\.render\(/.test(dialogSources.teleport) && /private buildGroups\(\): MapGroupData\[\]/.test(dialogSources.teleport));
   check(
-    "传送官把数据交给格子组件（两态四件归 MapTeleportCell，Body 不再翻子件）",
-    /getComponent\(MapTeleportCell\)\?\.setData\(/.test(bodySources.teleport) && /getComponent\(MapTeleportGroupTitle\)\?\.setTitle\(/.test(bodySources.teleport),
+    "传送官把数据交给两个组件（标题 setTitle / 整组格子 setCells，Body 不再翻子件）",
+    /getComponent\(MapTeleportGrid\)\?\.setCells\(/.test(bodySources.teleport) && /getComponent\(MapTeleportGroupTitle\)\?\.setTitle\(/.test(bodySources.teleport),
   );
-  // #1791：三件内容件是**资源引用**（字段级 @property({type: Prefab})），缺件时实例化共用 prefab 兜底
+  // #1791 → #1793：三件内容件是**资源引用**；格子模板挂在网格组件上，弹窗只持两份分组级 prefab
   check(
-    "传送官三件内容件是 prefab 型 @property（编辑器里可见可跳）",
-    ["groupTitlePrefab", "gridPrefab", "cellPrefab"].every((name) =>
+    "传送官两份分组级 prefab 是 prefab 型 @property（编辑器里可见可跳）",
+    ["groupTitlePrefab", "gridPrefab"].every((name) =>
       new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*public ${name}: Prefab \\| null`).test(bodySources.teleport),
     ),
   );
+  // 网格组件：格子模板 + 「按数据对齐子节点」都在它身上（拆解 / 封装公用组件）
+  const gridSource = read("assets/ui/components/dialogs/MapTeleportGrid.ts");
+  check(
+    "网格组件持 cellPrefab 并自己 setCells（Body 不必知道格子）",
+    /@property\(\{ type: Prefab \}\)\s*\n\s*public cellPrefab: Prefab \| null/.test(gridSource) && /public setCells\(data: MapCellData\[\]\): void/.test(gridSource),
+  );
+  check("网格组件把文案 / 两态交给 MapTeleportCell", /getComponent\(MapTeleportCell\)\?\.setData\(/.test(gridSource));
   check("传送官缺内容时实例化共用 prefab 兜底（不再克隆模板节点）", /instantiate\(prefab\)/.test(bodySources.teleport));
   // —— 代码只改数据：这三条是「不许把效果/位置写回代码」的硬闸 ——
   check("传送官不画图（没有 Graphics）", !/Graphics/.test(dialogSources.teleport + bodySources.teleport));
   check("传送官不写位置 / 尺寸（版式归 prefab）", !/setPosition\(|setContentSize\(/.test(dialogSources.teleport + bodySources.teleport));
   check("传送官不改颜色 / 透明度（锁定态在 prefab 里）", !/UIOpacity|\.color\s*=/.test(dialogSources.teleport + bodySources.teleport));
-  check("传送官复用的格子只绑一次点击（否则点一次发两次传送）", /tapped\.has\(cell\)/.test(bodySources.teleport) && /this\.tapped\.add\(cell\)/.test(bodySources.teleport));
+  check("复用的格子只绑一次点击（否则点一次发两次传送）", /tapped\.has\(cell\)/.test(gridSource) && /this\.tapped\.add\(cell\)/.test(gridSource));
   check("传送官滚动区在 onLoad 拦穿透（旧工厂 createScrollView 同款）", /blockClickThrough\(this\.scroll\)/.test(bodySources.teleport));
 
   // #1788：生成器里镜像的分组顺序 / 文案必须与服务端常量同源（改服务端忘了改生成器 → 这里红）

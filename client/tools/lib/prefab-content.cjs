@@ -380,6 +380,36 @@ function rootNodeOf(objs) {
   return objs.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
 }
 
+const fileIdCache = new Map();
+/** 目标 prefab 根节点的 fileId（嵌套实例的 `targetInfo.localID` / override 靠它定位本体） */
+function prefabFileIdOf(rel) {
+  if (!fileIdCache.has(rel)) {
+    const objs = readPrefab(rel);
+    const root = rootNodeOf(objs);
+    const info = root?._prefab ? objs[root._prefab.__id__] : null;
+    fileIdCache.set(rel, info?.fileId ?? "");
+  }
+  return fileIdCache.get(rel);
+}
+
+/**
+ * 实例上挂的子节点（`cc.PrefabInstance.mountedChildren[].nodes`，#1793）
+ *
+ * 这些节点不在宿主的 `_children` 里 —— 引擎展开实例时由 `applyMountedChildren()` 挂回去，
+ * 静态工具要自己顺着这条链找。
+ */
+function mountedChildrenOf(objs, inst) {
+  const out = [];
+  for (const ref of inst?.mountedChildren ?? []) {
+    const entry = objs[ref?.__id__];
+    for (const n of entry?.nodes ?? []) {
+      const node = objs[n?.__id__];
+      if (node) out.push(node);
+    }
+  }
+  return out;
+}
+
 /**
  * 校验分组型内容的层级与必备件
  *
@@ -401,9 +431,12 @@ function groupedContentErrors(objs, spec) {
   const rootInfo = rootIdx >= 0 ? objs[objs[rootIdx]._prefab?.__id__] : null;
   const registered = new Set((rootInfo?.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
   const titleName = path.basename(spec.titlePrefab);
+  const gridName = path.basename(spec.gridPrefab);
   const cellName = path.basename(spec.cellPrefab);
   const titleUuid = prefabUuid(spec.titlePrefab);
+  const gridUuid = prefabUuid(spec.gridPrefab);
   const cellUuid = prefabUuid(spec.cellPrefab);
+  const gridFileId = prefabFileIdOf(spec.gridPrefab);
 
   for (const [index, node] of kids.entries()) {
     const name = node?._name ?? "";
@@ -438,18 +471,39 @@ function groupedContentErrors(objs, spec) {
     const gridType = name.slice(spec.gridPrefix.length);
     const pairType = (kids[index - 1]?._name ?? "").slice(spec.titlePrefix.length);
     if (gridType !== pairType) errors.push(`${spec.content} 的 ${name} 与它前面的标题 type 不一致（${pairType} vs ${gridType}）`);
-    if (instanceInfoOf(objs, id)) {
-      errors.push(`${spec.content} 的网格 ${name} 是 prefab 实例 —— 网格要当格子的父容器，必须是普通节点（实例没有 _children）`);
+    const gridInfo = instanceInfoOf(objs, id);
+    if (!gridInfo || gridInfo.uuid !== gridUuid) {
+      errors.push(
+        `${spec.content} 的网格 ${name} 不是 ${gridName} 的实例 —— 网格的版式（朝向 / 行配置 / 间距 / 单元格）` +
+          `必须只有 prefab 那一份，不能在弹窗里各写一份普通节点`,
+      );
+      continue;
     }
-    const comps = (node._components ?? []).map((ref) => objs[ref.__id__]);
-    const layout = comps.find((comp) => comp?.__type__ === "cc.Layout");
-    if (!layout || layout._layoutType !== 3) errors.push(`${spec.content} 的网格 ${name} 不是 GRID Layout`);
-    const cells = (node._children ?? []).map((ref) => objs[ref.__id__]);
-    if (cells.length === 0) errors.push(`${spec.content} 的网格 ${name} 里一个地图格都没有`);
+    for (const key of ["_children", "_components"]) {
+      if (key in node) errors.push(`${spec.content} 的网格 ${name} 占位节点带了 "${key}" —— 它被展开成复制节点了`);
+    }
+    if (!registered.has(id)) errors.push(`${spec.content} 的网格 ${name} 没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里`);
+    const overrideGridName = overridesOf(objs, gridInfo.inst).find((ov) => ov.path === "_name")?.value;
+    if (overrideGridName !== name) {
+      errors.push(`${spec.content} 的网格 ${name} 的 _name override 是 ${JSON.stringify(overrideGridName)} —— 运行时按名字取不到它`);
+    }
+    // #1793：格子挂在网格实例的 mountedChildren 上 —— 宿主的 targetInfo.localID 必须是网格
+    // prefab 根节点的 fileId（`applyMountedChildren` 的 getTarget 靠它找宿主）
+    for (const ref of gridInfo.inst?.mountedChildren ?? []) {
+      const entry = objs[ref?.__id__];
+      const target = objs[entry?.targetInfo?.__id__];
+      if (!target || target.localID?.[0] !== gridFileId) {
+        errors.push(`${spec.content} 的网格 ${name} 的 mountedChildren 指向 ${JSON.stringify(target?.localID)}，不是 ${gridName} 根节点的 fileId（${gridFileId}）—— 展开时找不到宿主`);
+      }
+    }
+    const cells = mountedChildrenOf(objs, gridInfo.inst);
+    if (cells.length === 0) {
+      errors.push(`${spec.content} 的网格 ${name} 里一个地图格都没挂（mountedChildren 是空的）—— 编辑器打开看不到内容`);
+    }
     for (const cell of cells) {
       const name2 = cell?._name ?? "";
       if (!name2.startsWith(spec.cellPrefix)) {
-        errors.push(`${spec.content}/${name} 里的 ${name2} 不是地图格（${spec.cellPrefix}<mapId>）`);
+        errors.push(`${spec.content}/${name} 里挂的 ${name2} 不是地图格（${spec.cellPrefix}<mapId>）`);
         continue;
       }
       const cellId = objs.indexOf(cell);
@@ -461,8 +515,9 @@ function groupedContentErrors(objs, spec) {
       for (const key of ["_children", "_components"]) {
         if (key in cell) errors.push(`${spec.content}/${name}/${name2} 占位节点带了 "${key}" —— 它被展开成复制节点了`);
       }
-      if (!registered.has(cellId)) {
-        errors.push(`${spec.content}/${name}/${name2} 没登记在根 PrefabInfo 的 nestedPrefabInstanceRoots 里`);
+      // 挂在实例里的子节点**不许**再登记到根上（会被当成顶层实例重复展开）
+      if (registered.has(cellId)) {
+        errors.push(`${spec.content}/${name}/${name2} 既挂在网格实例里、又登记在根 nestedPrefabInstanceRoots 上 —— 只能选一处`);
       }
     }
   }
@@ -480,21 +535,16 @@ function groupedContentErrors(objs, spec) {
   }
 
   // 网格那份 prefab 与弹窗里的网格节点是同一份构造 —— 参数漂了就是两侧不一致
+  // 网格那份 prefab 本身就是格子容器：GRID Layout + 格子模板引用（#1793 起弹窗里不再有一份）
   const gridObjs = readPrefab(spec.gridPrefab);
   const gridRoot = rootNodeOf(gridObjs);
   const gridLayout = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]).find((comp) => comp?.__type__ === "cc.Layout");
   if (!gridLayout || gridLayout._layoutType !== 3) {
-    errors.push(`${path.basename(spec.gridPrefab)} 的根节点不是 GRID Layout`);
-  } else {
-    const cellGrid = kids.find((node) => (node?._name ?? "").startsWith(spec.gridPrefix));
-    const liveLayout = ((cellGrid?._components ?? []).map((ref) => objs[ref.__id__])).find((comp) => comp?.__type__ === "cc.Layout");
-    if (liveLayout) {
-      for (const key of ["_spacingX", "_spacingY", "_cellSize", "_constraint"]) {
-        const a = JSON.stringify(gridLayout[key]);
-        const b2 = JSON.stringify(liveLayout[key]);
-        if (a !== b2) errors.push(`${spec.content} 的网格与 ${path.basename(spec.gridPrefab)} 的 ${key} 不一致（${b2} vs ${a}）`);
-      }
-    }
+    errors.push(`${gridName} 的根节点不是 GRID Layout`);
+  }
+  const gridComps = (gridRoot?._components ?? []).map((ref) => gridObjs[ref.__id__]);
+  if (!gridComps.some((comp) => comp && typeof comp.cellPrefab === "object" && comp.cellPrefab?.__uuid__ === cellUuid)) {
+    errors.push(`${gridName} 的根组件没绑 cellPrefab（= ${cellName}）—— 运行时补不出超出预置数量的格子`);
   }
 
   return errors;
@@ -515,6 +565,8 @@ module.exports = {
   scrollViewsOf,
   instanceInfoOf,
   overridesOf,
+  mountedChildrenOf,
+  prefabFileIdOf,
   buttonPropsOf,
   toneButtonUuid,
   readPrefab,

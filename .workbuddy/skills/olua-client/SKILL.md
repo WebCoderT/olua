@@ -484,10 +484,14 @@ close() {
   `server/src/common/constants/map-config.ts`），所以「运营加了图」= 重导快照 + 重跑生成器。
   两态（常态 / 锁定态）**各摆一套件、运行时只切 `active`** —— 用 `UIOpacity` 压暗、改 `Label.color`
   或算 `cellSize / buttonY` 都是「代码决定效果」，`audit-dialog-static` 的 `TELEPORT_STYLE_FREE` 拦。
-- **内容件抽成共用 prefab 时的两条硬约束**（#1791，传送弹窗三件套先例）：
-  ① **实例不能当容器** —— `appendPrefabInstance` 的占位节点没有 `_children`，要装子节点的（网格 /
-  分组）只能留普通节点；与它对应的那份 prefab 共用同一份构造（`lib/map-teleport-parts.cjs` 的
-  `addMapGrid()`），守点核两侧 `_spacingX / _spacingY / _cellSize` 相等，别各写一遍。
+- **内容件抽成共用 prefab 时的两条硬约束**（#1791 → #1793，传送弹窗三件套先例）：
+  ① **实例可以当容器，但只能走 `mountedChildren`** —— 占位节点没有 `_children`，把子节点写进
+  `_children` 会在展开时被目标 prefab 的子树覆盖掉。要装子节点的（网格 / 分组）照样做成 prefab
+  实例，子节点用 `b.mountChildren(stub, () => …)` 挂上去：引擎 `applyMountedChildren()` 按
+  `targetInfo.localID`（= 目标 prefab 根节点 fileId）找宿主再 addChild 回来，内容在编辑器里照样
+  看得见、Layout 照样对它们生效。挂上去的节点**不登记**根 `nestedPrefabInstanceRoots`
+  （宿主的展开会带出来；`audit-prefab-nesting` 按「顶层 / 挂载」二分校验）。反例：留成普通节点
+  各写一份 `Layout`，改版式要改 N 处且不会同时生效（#1793 之前就是这个形态）。
   ② **文案不能逐实例烘** —— 「宿主 → 实例 → `TextLabel`」是两层 override（3.8.7 未验证，见
   `audit-text-label.cjs` 的 ALLOW）。改成实例根挂 `@executeInEditMode` 组件（`MapTeleportCell` /
   `MapTeleportGroupTitle`），弹窗只 override 组件 props（`title` / `mapName` / `levelText`，与

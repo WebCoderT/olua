@@ -19,45 +19,35 @@
  *
  * 用法：node client/tools/gen-shell-dialog-prefabs.cjs
  */
-const fs = require("fs");
-const path = require("path");
-const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS , addNestedShell, prefabRef: prefabRefOf } = require("./lib/prefab-builder.cjs");
 // #1788：传送弹窗的内容要铺「当前库里真实有哪些图」—— 从配置快照读（与库同源）
 const { readMapGroups } = require("./lib/config-seed.cjs");
-// #1791：传送弹窗的标题 / 网格 / 格子三件内容件，构造与各自 prefab 共用一份
-const { MAP_TELEPORT, addMapGrid } = require("./lib/map-teleport-parts.cjs");
+// #1791 → #1793：传送弹窗的标题 / 网格 / 格子三件内容件，构造与各自 prefab 共用一份
+const { MAP_TELEPORT, MAP_TELEPORT_PARTS, addMapGroupBlock } = require("./lib/map-teleport-parts.cjs");
 
 const T = TOKENS;
 /** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
 const PANEL_MD = { width: 600, height: 500 };
 
 /**
- * 传送弹窗三件内容件的 prefab（#1791）
+ * 传送弹窗三件内容件的 prefab（#1791 → #1793）
  *
  * `rel` 是相对 `client/assets` 的路径，`root` 是目标 prefab 的根节点名 —— 摆实例时
  * `_name` override 打到它身上（`appendPrefabInstance` 按根节点名找 localID）。
  * 三份由 `gen-map-teleport-prefabs.cjs` 生成；这里只引用，不改它们的内容。
+ * **权威登记在 `lib/map-teleport-parts.cjs` 的 `MAP_TELEPORT_PARTS`**，这里只留 `root`
+ * 给本文件的 override 用。
  */
-const TITLE_PREFAB = { rel: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab", root: "MapTeleportGroupTitle" };
-/** 两份内容件根上的脚本组件类型（文案 / 数据 props 打在它们身上，实例根一层即可） */
-const TITLE_COMP = scriptType("ui/components/dialogs/MapTeleportGroupTitle.ts.meta");
-const CELL_COMP = scriptType("ui/components/dialogs/MapTeleportCell.ts.meta");
-const GRID_PREFAB = { rel: "ui/prefabs/dialogs/MapTeleportGrid.prefab", root: "MapTeleportGrid" };
-const CELL_PREFAB = { rel: "ui/prefabs/dialogs/MapTeleportCell.prefab", root: "MapTeleportCell" };
+const TITLE_PREFAB = { rel: MAP_TELEPORT_PARTS.title.rel, root: MAP_TELEPORT_PARTS.title.root };
+const GRID_PREFAB = { rel: MAP_TELEPORT_PARTS.grid.rel, root: MAP_TELEPORT_PARTS.grid.root };
 
 /**
  * 把 prefab 写成**资源引用**（`{__uuid__, __expectedType__}`，#1655 / #1791）
  *
- * 编辑器属性面板只有拿到这种形状才显示成「一个能点开 / 跳转的 prefab」；写字符串路径
- * 只是一个空槽。uuid 从目标 `.prefab.meta` **现读** —— 手抄一份迟早和 meta 漂开，
- * 而错 uuid 在编辑器里看不出来、运行时才变成空字段。
+ * 实现见 `lib/prefab-builder.cjs` 的 `prefabRef()`：uuid 从目标 `.prefab.meta` 现读 ——
+ * 手抄一份迟早和 meta 漂开，而错 uuid 在编辑器里看不出来、运行时才变成空字段。
  */
-function prefabRef(entry) {
-  const metaPath = path.join(__dirname, "..", "assets", `${entry.rel}.meta`);
-  const meta = JSON.parse(fs.readFileSync(metaPath, "utf8"));
-  if (!meta.uuid) throw new Error(`${metaPath} 里没有 uuid —— prefab 的 meta 丢了？`);
-  return { __uuid__: meta.uuid, __expectedType__: "cc.Prefab" };
-}
+const prefabRef = (entry) => prefabRefOf(entry.rel);
 
 //#region SettingsDialog（configs/layout/dialogs/system.ts 的 settingsDialogLayout）
 /**
@@ -130,16 +120,20 @@ function buildSettings() {
 /**
  * 大陆传送官：内容全是滚动区里的「分组标题 + 地图格网格」，每格 = 地图按钮 + 下方等级行
  *
- * ## 内容件是三份共用 prefab（#1791）
+ * ## 内容件是三份共用 prefab 的实例（#1791 → #1793）
  *
  * - `MapTeleportGroupTitle.prefab` → content 里摆实例，名字 override 成 `map_group_title_<type>`
- * - `MapTeleportCell.prefab` → 网格下摆实例，名字 override 成 `map_cell_<mapId>`
- * - `MapTeleportGrid.prefab` → 网格**这一层只能当普通节点**（实例没有 `_children`，不能容纳
- *   格子）。它的构造与网格 prefab 共用 `lib/map-teleport-parts.cjs` 的 `addMapGrid()`，
- *   所以两边不会漂；prefab 那份给运行时「出现新分组」兜底实例化。
+ * - `MapTeleportGrid.prefab` → content 里摆实例，名字 override 成 `map_grid_<type>`
+ * - `MapTeleportCell.prefab` → 挂在**网格实例的 `mountedChildren`** 上，名字 override 成 `map_cell_<mapId>`
  *
- * 三份的 uuid 现读各自 `.prefab.meta` 写进 `MapTeleportBody` 的三个 `@property({type: Prefab})`
- * 字段（#1655 同款）：选中根节点，属性面板上就是三个能点开/跳转的 prefab 槽位。
+ * 网格是实例（不是每个分组各写一份普通节点）：版式只有 `MapTeleportGrid.prefab` 一份，
+ * 改朝向 / 行配置 / 间距 / 单元格一次三组同时变。实例能挂子节点靠引擎的
+ * `cc.PrefabInstance.mountedChildren`（见 `lib/prefab-builder.cjs` 的 `mountChildren()`），
+ * 内容照样在编辑器里看得见 —— 布局对挂上去的格子照常生效。
+ *
+ * 两份分组级 prefab 的 uuid 现读各自 `.prefab.meta` 写进 `MapTeleportBody` 的
+ * `@property({type: Prefab})` 字段（#1655 同款）：选中根节点，属性面板上就是能点开 / 跳转的槽位。
+ * 格子模板挂在 `MapTeleportGrid.prefab` 自己身上，弹窗不再持有它。
  *
  * ## prefab 里放的是真实内容（#1788）
  *
@@ -177,42 +171,19 @@ function buildTeleport() {
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 16 });
   b.scrollView(scroll, content);
 
-  // ③ 真实内容：按快照的分组与地图铺满（标题与格子是共用 prefab 的实例）
+  // ③ 真实内容：按快照的分组与地图铺满（标题 / 网格 / 格子全是共用 prefab 的实例）
   for (const group of readMapGroups()) {
     if (!group.maps.length) continue;
-    const titleName = `map_group_title_${group.type}`;
-    b.instance(content, {
-      rel: TITLE_PREFAB.rel,
-      name: titleName,
-      overrides: [
-        { node: TITLE_PREFAB.root, path: ["_name"], value: titleName },
-        // 文案走组件的 props（实例根一层）—— 实例内部的 TextLabel 是第二层，override 进不去
-        { comp: `${TITLE_PREFAB.root}|${TITLE_COMP}`, path: ["title"], value: group.label },
-      ],
-    });
-    const grid = addMapGrid(b, content, { name: `map_grid_${group.type}` });
-    for (const map of group.maps) {
-      const cellName = `map_cell_${map.id}`;
-      b.instance(grid, {
-        rel: CELL_PREFAB.rel,
-        name: cellName,
-        overrides: [
-          { node: CELL_PREFAB.root, path: ["_name"], value: cellName },
-          // 与服务端一致：0 = 不限等级（文案模板见 world.ts 的 texts.level / texts.unlimited）
-          { comp: `${CELL_PREFAB.root}|${CELL_COMP}`, path: ["mapName"], value: map.label },
-          { comp: `${CELL_PREFAB.root}|${CELL_COMP}`, path: ["levelText"], value: map.level > 0 ? `Lv.${map.level}` : "不限" },
-        ],
-      });
-    }
+    addMapGroupBlock(b, content, group);
   }
 
-  // 根挂 Body 组件：窗口级容器 + 三份内容件 prefab（#1655：字段引用在 Inspector 里可见可跳）
+  // 根挂 Body 组件：窗口级容器 + 两份分组级 prefab（#1655：字段引用在 Inspector 里可见可跳）
+  // 格子模板挂在 `MapTeleportGrid.prefab` 自己身上（#1793）—— 弹窗不必再持有它
   b.custom(scriptType("ui/components/dialogs/MapTeleportBody.ts.meta"), root, {
     scroll: { __id__: scroll },
     content: { __id__: content },
     groupTitlePrefab: prefabRef(TITLE_PREFAB),
     gridPrefab: prefabRef(GRID_PREFAB),
-    cellPrefab: prefabRef(CELL_PREFAB),
   });
   return b;
 }
