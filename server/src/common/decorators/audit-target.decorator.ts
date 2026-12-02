@@ -60,6 +60,8 @@ export const AUDIT_TARGET_TYPES = [
   "equipmentAppearance",
   "moneyItem",
   "levelScroll",
+  // 回城石（#1780）：独立物品分类，改目标图 / 价格要能单独筛出来
+  "returnStone",
   // 传送点（#1434）：表演配置，运营维护的行；改一张图的传送网要能单独筛出来
   "teleport",
   // 世界地图（#1470）：节点摆位 + 连线；改世界地图结构要能单独筛出来

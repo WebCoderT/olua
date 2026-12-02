@@ -17,6 +17,7 @@ import {
   applyCombatWeights,
   applyDrugRows,
   applyLevelScrollRows,
+  applyReturnStoneRows,
   applyMoneyItemRows,
   applyEquipmentRules,
   applyFashionRows,
@@ -227,6 +228,9 @@ export function applyContentSnapshot(snapshot: GameConfigSnapshot): void {
   // #787：升级卷轴（硬性 +1 级，带等级区间）—— 同样必须在 rebuildItemIndex 之前落库，
   // 否则背包格里解析不出名字与图标（能存 id、却点不动）
   applyLevelScrollRows(snapshot.levelScrolls);
+  // #1780：回城石（回某一张安全地图的复活点）—— 同样必须在 rebuildItemIndex 之前落库，
+  // 否则背包格里解析不出名字与图标（能存 id、却点不动）
+  applyReturnStoneRows(snapshot.returnStones);
   applyItemRows(snapshot.items);
   // #603 第十域：三张物品表都落完，再一次性重建「id → 物品」总表 ——
   // 放在这里而不是各自 apply 里，是因为顺序（装备 → 药品 → 材料）只该有一处实现

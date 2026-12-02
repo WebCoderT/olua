@@ -14,6 +14,7 @@ import {
   isEquipment,
   isLevelScroll,
   isMoneyItem,
+  isReturnStone,
   MoneyCurrency,
 } from "../../../types/good";
 import {
@@ -34,6 +35,8 @@ import { RoleApi } from "../../utils/net/Api";
 import type { BagOp, BagOpResult, BagUseTarget } from "../../utils/net/ApiModels";
 import { withRevision } from "./with-revision";
 import RoleCache from "./role-cache";
+import MapTransition from "./map-transition";
+import type { MapId } from "../../../types/map";
 import { getGoodDisplayName, guardRepeatedUse } from "./shared";
 import { updateRoleUi } from "./ui-bridge";
 import { playLevelUpShow } from "./level-up-show";
@@ -87,6 +90,7 @@ export default class BagService {
     if (isDrug(good)) return await BagService.useDrug(row, col, opts);
     if (isMoneyItem(good)) return await BagService.useMoneyItem(row, col, opts);
     if (isLevelScroll(good)) return await BagService.useLevelScroll(row, col, opts);
+    if (isReturnStone(good)) return await BagService.useReturnStone(row, col, opts);
     if (!opts.quiet) GameUiHelper.createTip("good_unsupported_tip");
     return false;
   }
@@ -692,6 +696,55 @@ export default class BagService {
       currency: MONEY_CURRENCY_LABELS[currency] ?? "",
       balance: Number(result.balance ?? 0),
     });
+    return true;
+  }
+
+  /**
+   * 使用回城石（当前在线角色）：**目标图与扣减都在服务端**（role.returnStoneUse，#1780）
+   *
+   * 客户端只报「用背包哪一格」：石头指向哪张安全图、落点在哪，一律读服务端表 ——
+   * 改包把 `targetMapId` 改成别处没有任何用。
+   *
+   * 服务端成功后已经把存档里的 `mapAt` 写成目标图，所以这里接着走**既有的切图流程**
+   * （`MapTransition.changeOnMap`）：`mapEnter` 会判「目标图 == 服务端记的位置」直接放行，
+   * 传送费与传送冷却都不会收（回城石不是买票）。落点用回执里的目标图复活点，
+   * 与从传送点进来时的 `toX / toY` 同一条通道（`consumeMapLanding`）。
+   *
+   * 失败一律以服务端的码为准（20032 不是回城石 / 20033 已在该图 / 20035 目标图不可用），
+   * 本地只做「格子空 / 不是回城石」这一层即时预检。
+   * @param row 背包行
+   * @param col 背包列
+   * @param opts `quiet` = 失败提示静默（自动使用路径用，见 UseOptions）
+   * @returns 是否成功使用（失败原因已用浮动提示告知）
+   */
+  static async useReturnStone(row: number, col: number, opts: UseOptions = {}): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    const cell = role?.bag[row]?.[col];
+    if (!role || !cell) return false;
+    const good = getItem(cell.id);
+    if (!good || !isReturnStone(good)) {
+      if (!opts.quiet) GameUiHelper.createTip("return_stone_use_invalid_tip");
+      return false;
+    }
+    // 连点节流（与药 / 货币同一套）：同一条石头一秒内只发一次请求，免得分两次图
+    if (!guardRepeatedUse(`return_stone:${cell.id}`)) return false;
+    const result = await withRevision(role, (revision) => RoleApi.returnStoneUse(role.id, { row, col, revision }));
+    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
+    const data = (result.data ?? {}) as Record<string, unknown>;
+    // 服务端已扣减格子：以服务端那份为准整体替换（格子只存 key + 数量，无引用关系）
+    if (Array.isArray(data.bag)) role.bag = data.bag as typeof role.bag;
+    if (typeof data.hp === "number") role.hp = data.hp;
+    if (typeof data.mp === "number") role.mp = data.mp;
+    // revision 已由 withRevision 壳对齐
+    RoleCache.updateOnlineRole(role);
+    updateRoleUi(role);
+    RoleUIManager.refreshBag();
+    GameUiHelper.createTip("return_stone_use_success_tip", {
+      name: getGoodDisplayName(good),
+      map: String(result.mapLabel ?? ""),
+    });
+    // 切图（服务端已写好 mapAt，进图门槛直接放行）；落点 = 目标图复活点
+    MapTransition.changeOnMap(result.mapId as MapId, { x: Number(result.landingX), y: Number(result.landingY) });
     return true;
   }
 

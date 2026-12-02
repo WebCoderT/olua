@@ -223,7 +223,9 @@ const REPO_EDGES = {
   "database/repositories/announcement.repository.ts": ["modules/announcement"],
   // 地图玩法配置（#573）：只有地图域读写它 —— 配置快照与进图校验都经 MapService
   // 世界播种（#655）：刷怪区与地图行都归这里，WorldService 进图发牌时只读（写仍在地图域）
-  "database/repositories/map.repository.ts": ["modules/map", "modules/world"],
+  // 回城石（#1780）：保存石头时要判目标图 `type` 是不是安全图 —— 只读一行（getById），
+  // 写入口仍只在地图域；不加这条边就得让配置域摸 DatabaseService（更糟）
+  "database/repositories/map.repository.ts": ["modules/map", "modules/world", "modules/game-config"],
   // 怪物表现 / 资源（#655）：实时进程的权威 AI 读 aggressive / detectRange / moveSpeed，
   // 配置快照经 GameConfigService 下发 —— 两处都读，没有写入口
   "database/repositories/monster-presentation.repository.ts": ["modules/realtime", "modules/game-config"],
@@ -345,6 +347,10 @@ const REPO_EDGES = {
   // 升级卷轴（#787）：同货币道具 —— game-config 读写 + 快照下发；使用收权后 roles 也读区间
   // （客户端报「用哪一格」，能不能用由服务端按等级判）
   "database/repositories/level-scroll.repository.ts": ["modules/game-config", "modules/roles"],
+  // 回城石（#1780）：同货币道具的形态 —— game-config 读写 + 快照下发；使用收权后 roles
+  // 只读目标图（客户端报「用哪一格」，回哪张图由服务端定）。地图域那条边是**反查**：
+  // 把安全图改成非安全图 / 删图之前要问一句「还有没有石头指着它」（countByTargetMap，只读）
+  "database/repositories/return-stone.repository.ts": ["modules/game-config", "modules/roles", "modules/map"],
   // 物品与材料（#255）：同上，只在 game-config 模块内读写
   "database/repositories/item.repository.ts": ["modules/game-config"],
   // 怪物基础数据（#258）：game-config 读写之外，世界播种（world）与伤害结算（realtime）

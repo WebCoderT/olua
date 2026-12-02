@@ -99,6 +99,7 @@ export default class StorageManager {
   static async useDrug(row: number, col: number): Promise<boolean> { return BagService.useDrug(row, col); }
   static async useMoneyItem(row: number, col: number): Promise<boolean> { return BagService.useMoneyItem(row, col); }
   static async useLevelScroll(row: number, col: number): Promise<boolean> { return BagService.useLevelScroll(row, col); }
+  static async useReturnStone(row: number, col: number): Promise<boolean> { return BagService.useReturnStone(row, col); }
 
   // ── 仓库（#1410：点仓库管理员 NPC 打开；三个写动作都走 warehouse-op） ──
   static async depositToWarehouse(row: number, col: number): Promise<boolean> { return WarehouseService.depositToWarehouse(row, col); }

@@ -125,6 +125,8 @@ const MODULES = {
   adminMoneyItem: { target: "admin", export: "moneyItemsApi" },
   // 升级卷轴（#787）：使用后硬性 +1 级，带等级区间（可增删改，与 adminItem 的「id 固定」相反）
   adminLevelScroll: { target: "admin", export: "levelScrollsApi" },
+  // 回城石（#1780）：使用后回到目标安全地图的复活点（一颗石头一张图，可增删改）
+  adminReturnStone: { target: "admin", export: "returnStonesApi" },
   // 传送点（#1434）：表演配置 —— 哪张图的哪个位置传去哪张图哪个落点（可增删改）
   adminTeleport: { target: "admin", export: "teleportsApi" },
   // 世界地图（#1470）：画布节点 + 连线编辑（全量 GET，单节点 / 单边 CRUD）
