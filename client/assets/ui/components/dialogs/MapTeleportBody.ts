@@ -1,33 +1,53 @@
 import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
-import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { mapTeleportDialogPrefab } from "../../../configs/layout/dialogs/world";
 
 const { ccclass, property } = _decorator;
 
-/** 一个克隆出来的地图格（按钮拿来绑点击、等级行拿来换文案与配色） */
-export interface MapTeleportCell {
-  node: Node;
-  button: ToneButton;
-  level: Label;
+/** 一个地图格子要显示的数据（文案 / 等级 / 是否锁定 / 点下去做什么） */
+export interface MapCellData {
+  mapId: string;
+  /** 地图名（按钮文案） */
+  label: string;
+  /** 等级行文案（「Lv.N」或「不限」，由调用方按快照拼好） */
+  levelText: string;
+  /** 没达到等级：切到 prefab 预置的锁定态（暗底按钮 + 警告色等级行） */
+  locked: boolean;
+  /** 点下去做什么（发传送 / 提示差多少级），由弹窗决定 */
+  onTap(): void;
+}
+
+/** 一个分组：类型码 + 标题 + 该组的地图格 */
+export interface MapGroupData {
+  type: string;
+  label: string;
+  cells: MapCellData[];
 }
 
 /**
- * 大陆传送官**本体**组件（#1582 批 2b：与 WorldMapBody / RoleInfoBody 同一套 prefab 化做法）
+ * 大陆传送官**本体**组件（#1582 批 2b；#1788 改成「prefab 是唯一实现」）
  *
  * 本体是 `ui/prefabs/dialogs/MapTeleportDialog.prefab`，由 Game 场景的
  * `Game.mapTeleportDialogPrefab` 静态注入。外壳仍由 `GameUiHelper.createDialog` 复用
  * `DialogFrame.prefab` —— 这里只承载外壳**里面**的内容层。
  *
- * ## prefab 里有什么
- * - `editor_preview`：真外壳 + 一版内容示意（两块分组 × 每行 4 格），只给编辑器看，运行时隐藏；
- * - `map_teleport_scroll`：580×430 的滚动视口（Mask + ScrollView），内容容器顶对齐、纵向 Layout；
- * - `map_templates`（整块 inactive）：`map_group_title` / `map_grid` / `map_cell` 三份模板。
+ * ## prefab 里有什么（#1788）
  *
- * 分组、地图格的数量与文案全部来自服务端配置快照（#573），所以模板必须由数据驱动克隆 ——
- * 这也是这个弹窗 prefab 化后仍然「运行时建节点」的原因：prefab 给的是**几何与样式**，
- * 不是那 62 张图的按钮本身。
+ * - `map_teleport_content` 下是**真实内容**：按服务端分组顺序铺好的分组标题 + 网格 + 地图格
+ *   （数据来自配置快照，生成器铺的；打开 prefab 就是一张能看的弹窗）；
+ * - 每个地图格有**两态**：`map_button` / `map_level`（常态）与
+ *   `map_button_locked` / `map_level_locked`（锁定态，prefab 里 inactive）；
+ * - `map_templates`（inactive）：三份模板，只在「数据比 prefab 铺的格子多」时兜底克隆。
+ *
+ * ## 这个组件只做三件事
+ *
+ * 1. 把数据写进节点：按钮文案、等级文案、`active`（哪一态、哪些格子有图）；
+ * 2. 把点击转发出去（`MapCellData.onTap`，业务在弹窗里）；
+ * 3. 数据比 prefab 多时克隆模板兜底 + warn（提示重跑生成器）。
+ *
+ * **不写位置、不写尺寸、不画图、不改颜色** —— 那些都在 prefab 里
+ * （`tools/audit-dialog-static.cjs` 的 `TELEPORT_STYLE_FREE` 守点会拦住写回去的代码）。
  */
 @ccclass("MapTeleportBody")
 export default class MapTeleportBody extends Component {
@@ -43,18 +63,23 @@ export default class MapTeleportBody extends Component {
   /** 滚动视口（Mask + ScrollView；拦穿透在 onLoad 里接） */
   @property({ type: Node })
   public scroll: Node | null = null;
-  /** 内容容器（顶对齐、纵向 Layout；分组标题与网格依次往下排） */
+  /** 内容容器（顶对齐、纵向 Layout；分组标题与网格都挂在这里） */
   @property({ type: Node })
   public content: Node | null = null;
-  /** 分组标题模板（inactive） */
+  /** 分组标题模板（inactive；prefab 里没这个分组时兜底） */
   @property({ type: Node })
   public groupTitleTemplate: Node | null = null;
-  /** 网格模板（inactive；Layout GRID） */
+  /** 网格模板（inactive；prefab 里没这个分组时兜底） */
   @property({ type: Node })
   public gridTemplate: Node | null = null;
-  /** 地图格模板（inactive；按钮 + 等级行） */
+  /** 地图格模板（inactive；数据比 prefab 铺的格子多时兜底） */
   @property({ type: Node })
   public cellTemplate: Node | null = null;
+
+  /** 每个格子当前的数据（节点复用，点击时按节点取回来） */
+  private cells = new Map<Node, MapCellData>();
+  /** 已经接过点击的格子（复用的节点不能重复 `onTap`，否则点一次发两次传送） */
+  private tapped = new Set<Node>();
 
   protected onLoad() {
     // 滚动区的拖动与点选只在 touch 通道；鼠标通道补一次拦截，区内点击不穿透到世界
@@ -62,54 +87,113 @@ export default class MapTeleportBody extends Component {
     if (this.scroll) blockClickThrough(this.scroll);
   }
 
-  /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
+  /** @property 引用是否齐全（缺一个就不打开，避免半残 prefab 露出半张弹窗） */
   public isComplete(): boolean {
-    return !!(this.content && this.groupTitleTemplate && this.gridTemplate && this.cellTemplate);
-  }
-
-  /** 克隆一份分组标题（文案来自服务端配置的 `mapTypeGroups.label`） */
-  public createGroupTitle(text: string): Node | null {
-    const node = this.cloneTemplate(this.groupTitleTemplate);
-    const label = node?.getComponent(Label);
-    if (label) label.string = text;
-    return node;
-  }
-
-  /** 克隆一份网格容器（每行 4 个，由 Grid 的 cellSize + 容器宽度决定） */
-  public createGrid(): Node | null {
-    return this.cloneTemplate(this.gridTemplate);
+    return !!(this.scroll && this.content && this.groupTitleTemplate && this.gridTemplate && this.cellTemplate);
   }
 
   /**
-   * 克隆一份地图格并填好文案
+   * 按数据刷新内容
    *
-   * @param name 地图名（按钮文案）
-   * @param levelText 等级行文案（「Lv.N」或「不限」，由调用方按快照拼好）
+   * 只写数据：分组标题文案 / 分组显隐 / 每格的按钮文案、等级文案、两态 `active`。
+   * 节点从 prefab 里取（按 `<容器名>_<type>`），不够才克隆模板兜底。
+   *
+   * @param groups 已按服务端分组顺序排好的分组（空组会被隐藏）
    */
-  public createCell(name: string, levelText: string): MapTeleportCell | null {
-    const node = this.cloneTemplate(this.cellTemplate);
-    if (!node) return null;
-    const buttonNode = node.getChildByName(mapTeleportDialogPrefab.nodes.button);
-    const levelNode = node.getChildByName(mapTeleportDialogPrefab.nodes.level);
-    const button = buttonNode?.getComponent(ToneButton) ?? null;
-    const level = levelNode?.getComponent(Label) ?? null;
-    if (!button || !level) {
-      // 模板缺件：宁可少一格也不能半边残（prefab 与契约不同步时这条会先炸）
-      node.destroy();
-      return null;
+  public render(groups: MapGroupData[]): void {
+    const content = this.content;
+    if (!content) return;
+    const nodes = mapTeleportDialogPrefab.nodes;
+    for (const group of groups) {
+      const show = group.cells.length > 0;
+      let title = content.getChildByName(`${nodes.groupTitle}_${group.type}`);
+      let grid = content.getChildByName(`${nodes.grid}_${group.type}`);
+      if (show && !title) title = this.cloneAs(content, this.groupTitleTemplate, `${nodes.groupTitle}_${group.type}`);
+      if (show && !grid) grid = this.cloneAs(content, this.gridTemplate, `${nodes.grid}_${group.type}`);
+      if (title) {
+        title.active = show;
+        this.setLabel(title, group.label);
+      }
+      if (!grid) continue;
+      grid.active = show;
+      if (show) this.fillCells(grid, group.cells);
     }
-    button.setText(name);
-    level.string = levelText;
-    return { node, button, level };
   }
 
-  /** 克隆模板并置显形（模板本身在 prefab 里是 inactive，克隆体不会自动激活） */
-  private cloneTemplate(template: Node | null): Node | null {
-    if (!template) return null;
+  /** 把一个分组里的格子与数据对齐：多的隐藏、缺的克隆模板兜底 */
+  private fillCells(grid: Node, data: MapCellData[]): void {
+    const preinstalled = grid.children.length;
+    for (let index = 0; index < data.length; index += 1) {
+      let cell = grid.children[index];
+      if (!cell) {
+        cell = this.cloneAs(grid, this.cellTemplate, `map_cell_${data[index].mapId}`) ?? undefined;
+        if (!cell) {
+          console.warn(`MapTeleportDialog: ${grid.name} 里预置的地图格不够（${preinstalled} < ${data.length}），超出的图不显示 —— 请重跑 client/tools/gen-shell-dialog-prefabs.cjs`);
+          break;
+        }
+      }
+      cell.active = true;
+      this.fillCell(cell, data[index]);
+    }
+    // prefab 里铺的格子比数据多（运营删了图）：多余的隐藏，Layout 会重排
+    for (let index = data.length; index < grid.children.length; index += 1) {
+      grid.children[index].active = false;
+    }
+  }
+
+  /** 写一个格子的数据：文案 + 两态显隐 + 点击 */
+  private fillCell(cell: Node, data: MapCellData): void {
+    const nodes = mapTeleportDialogPrefab.nodes;
+    const normalButton = cell.getChildByName(nodes.button);
+    const normalLevel = cell.getChildByName(nodes.level);
+    const lockedButton = cell.getChildByName(nodes.buttonLocked);
+    const lockedLevel = cell.getChildByName(nodes.levelLocked);
+    if (normalButton) normalButton.active = !data.locked;
+    if (normalLevel) normalLevel.active = !data.locked;
+    if (lockedButton) lockedButton.active = data.locked;
+    if (lockedLevel) lockedLevel.active = data.locked;
+    // 两态的文案写同一份（切回来时不需要再补写），等级行同理
+    this.setButtonText(normalButton, data.label);
+    this.setButtonText(lockedButton, data.label);
+    this.setLabel(normalLevel, data.levelText);
+    this.setLabel(lockedLevel, data.levelText);
+    this.cells.set(cell, data);
+    this.bindTap(cell);
+  }
+
+  /** 绑点击（只绑一次；两态按钮都要绑 —— 锁定的按钮点下去要解释原因） */
+  private bindTap(cell: Node): void {
+    if (this.tapped.has(cell)) return;
+    const nodes = mapTeleportDialogPrefab.nodes;
+    for (const name of [nodes.button, nodes.buttonLocked]) {
+      const button = cell.getChildByName(name)?.getComponent(ToneButton);
+      if (button) button.onTap(() => this.cells.get(cell)?.onTap());
+    }
+    this.tapped.add(cell);
+  }
+
+  /** 克隆一份模板并挂到父节点（prefab 里没有的组 / 数据比预置多时的兜底） */
+  private cloneAs(parent: Node, template: Node | null, name: string): Node | null {
+    if (!template) {
+      console.warn(`MapTeleportDialog: 缺「${name}」的模板，补不出来 —— 重跑 client/tools/gen-shell-dialog-prefabs.cjs`);
+      return null;
+    }
     const node = instantiate(template);
+    node.name = name;
     node.active = true;
-    // 克隆体带着模板的 Label（系统字体）：运行时补一次全局默认字体（#1407 同一口径）
-    node.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
+    parent.addChild(node);
+    console.warn(`MapTeleportDialog: prefab 里没有「${name}」，已克隆模板兜底 —— 请重跑 client/tools/gen-shell-dialog-prefabs.cjs 把真实内容铺进来`);
     return node;
+  }
+
+  /** 按钮文案（`ToneButton` 内部同时更新 `text` 与 Label） */
+  private setButtonText(node: Node | null, text: string): void {
+    node?.getComponent(ToneButton)?.setText(text);
+  }
+
+  /** 文字节点的文案（`TextLabel` 实例根上就是 Label） */
+  private setLabel(node: Node | null, text: string): void {
+    const label = node?.getComponent(Label);
+    if (label) label.string = text;
   }
 }

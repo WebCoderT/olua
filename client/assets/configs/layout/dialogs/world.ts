@@ -53,26 +53,41 @@ export const mapTeleportDialogLayout = {
 };
 
 /**
- * 大陆传送官 prefab 的运行时契约（#1582 批 2b）
+ * 大陆传送官 prefab 的运行时契约（#1582 批 2b；#1788 改为「prefab 里就是真实内容」）
  *
- * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`（`MapTeleportBody` 的 @property 承载引用），
- * 这里登记**固定节点名**——单测按它解析 prefab，组件按名字在克隆出来的地图格里取按钮与等级行。
+ * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`（`MapTeleportBody` 的 @property 承载
+ * 窗口级引用），这里登记**固定节点名** —— 单测按它解析 prefab，组件按名字在 content 里取
+ * 分组、在格子里取按钮与等级行。
+ *
+ * ## 命名规则（`MapTeleportBody.render` 按它找节点）
+ *
+ * - 内容区里的分组：`map_group_title_<type>` / `map_grid_<type>`（`type` = 服务端地图类型码）
+ * - 内容区里的格子：`map_cell_<mapId>`（生成器按快照命名，方便在编辑器里对号；运行时不再改名）
+ * - 模板区里的三份模板不带后缀，克隆时才改名
+ *
+ * 增删改名都要同步这里 —— 守点 `client/tools/test-shell-dialog-prefabs.cjs` 按它逐项断言。
  */
 export const mapTeleportDialogPrefab = {
   name: "MapTeleportDialog",
   nodes: {
-    /** 仅编辑器可见的外壳 + 内容示意（运行时 Body.onLoad 整块隐藏） */
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     scroll: "map_teleport_scroll",
     content: "map_teleport_content",
-    /** 模板区（整块 inactive）：分组标题 / 网格 / 地图格 */
+    /** 模板区（整块 inactive）：分组标题 / 网格 / 地图格（只在数据比 prefab 多时兜底克隆） */
     templates: "map_templates",
     groupTitle: "map_group_title",
     grid: "map_grid",
     cell: "map_cell",
-    /** 地图格内的按钮与等级行（克隆后按名字取） */
+    /**
+     * 地图格内的四个子件（两态各一套，运行时只切 `active`）
+     *
+     * 锁定态不用 `UIOpacity` / 改字色去"压暗"（#1788：那等于代码决定效果），
+     * 而是 prefab 里预置一套 disabled 档按钮 + 警告色等级行，切过去即可。
+     */
     button: "map_button",
     level: "map_level",
+    buttonLocked: "map_button_locked",
+    levelLocked: "map_level_locked",
   },
 };
 

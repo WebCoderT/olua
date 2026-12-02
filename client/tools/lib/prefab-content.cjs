@@ -21,6 +21,8 @@ const fs = require("fs");
 const path = require("path");
 
 const { scriptType, vec3, size } = require("./prefab-builder.cjs");
+const { MAP_GROUPS } = require("./config-seed.cjs");
+const { isTextNode } = require("./prefab-text-assert.cjs");
 
 const ASSETS = path.resolve(__dirname, "../../assets");
 
@@ -190,7 +192,7 @@ function rootIndexOf(objs) {
  *
  * @returns 错误文案数组（空 = 通过）
  */
-function scrollContentErrors(objs) {
+function scrollContentErrors(objs, skipContents = new Set()) {
   const errors = [];
   const rootIdx = rootIndexOf(objs);
   if (rootIdx < 0) return ["找不到无父根节点"];
@@ -200,6 +202,8 @@ function scrollContentErrors(objs) {
   for (const { content } of scrollViewsOf(objs)) {
     const node = objs[content];
     const name = node?._name ?? `#${content}`;
+    // 分组型内容（#1788）走 groupedContentErrors，不受「最多一枚」约束
+    if (skipContents.has(name)) continue;
     const kids = (node?._children ?? []).map((r) => r.__id__);
     if (kids.length === 0) continue;
     if (kids.length > 1) {
@@ -330,15 +334,95 @@ function buttonPropsOf(objs, idOrNode) {
   return out;
 }
 
+/**
+ * 分组型内容（#1788）：内容容器里是「分组标题 + 网格」成对出现，地图格挂在网格下
+ *
+ * 与 #1689 的「只放一枚样板行」不冲突：这些节点**就是运行时在用的那一份**
+ * （`MapTeleportBody.render` 只改文案与 `active`，不重建节点），不是隐藏的示意副本。
+ * 正因为它们真在用，才必须与配置快照同源 —— 生成器按 `server/data/config-sync.sql`
+ * 铺，`client/tools/test-shell-dialog-prefabs.cjs` 断言数量与文案一致。
+ *
+ * 登记在这里的容器不走 `scrollContentErrors` 的「最多一枚」规则，改走本文件的分组结构校验。
+ */
+const GROUPED_CONTENTS = [
+  {
+    prefab: "MapTeleportDialog.prefab",
+    content: "map_teleport_content",
+    titlePrefix: "map_group_title_",
+    gridPrefix: "map_grid_",
+    cellPrefix: "map_cell_",
+    /** 服务端地图类型码（`MAP_TYPE_GROUPS` 的顺序，这里只做集合校验） */
+    types: MAP_GROUPS.map((group) => group.type),
+    /** 一个地图格必须齐的四件（两态各一套，运行时只切 active） */
+    cellParts: ["map_button", "map_level", "map_button_locked", "map_level_locked"],
+  },
+];
+
+/**
+ * 校验分组型内容的层级与必备件
+ *
+ * @param objs prefab 的 JSON 数组
+ * @param spec `GROUPED_CONTENTS` 里的一行
+ * @returns 错误文案数组（空 = 通过）
+ */
+function groupedContentErrors(objs, spec) {
+  const errors = [];
+  const contentIdx = objs.findIndex((o) => o && o.__type__ === "cc.Node" && o._name === spec.content);
+  if (contentIdx < 0) return [`找不到内容容器 ${spec.content}`];
+  const kids = (objs[contentIdx]._children ?? []).map((ref) => objs[ref.__id__]);
+  if (kids.length === 0) {
+    return [`${spec.content} 是空的 —— 分组型内容必须把真实分组铺进来（否则编辑器打开看不到弹窗）`];
+  }
+  if (kids.length % 2 !== 0) errors.push(`${spec.content} 有 ${kids.length} 个子节点，不是「标题 + 网格」成对的偶数`);
+  for (const [index, node] of kids.entries()) {
+    const name = node?._name ?? "";
+    if (index % 2 === 0) {
+      if (!name.startsWith(spec.titlePrefix)) {
+        errors.push(`${spec.content} 第 ${index + 1} 个子节点 ${name} 应是分组标题（${spec.titlePrefix}<type>）`);
+        continue;
+      }
+      const type = name.slice(spec.titlePrefix.length);
+      if (!spec.types.includes(type)) errors.push(`${spec.content} 的分组标题 ${name}：type「${type}」不在 ${spec.types.join(" / ")} 里`);
+      if (!isTextNode(objs, node)) errors.push(`${spec.content} 的分组标题 ${name} 不是 TextLabel.prefab 实例`);
+      continue;
+    }
+    if (!name.startsWith(spec.gridPrefix)) {
+      errors.push(`${spec.content} 第 ${index + 1} 个子节点 ${name} 应是分组网格（${spec.gridPrefix}<type>）`);
+      continue;
+    }
+    const gridType = name.slice(spec.gridPrefix.length);
+    const titleType = (kids[index - 1]?._name ?? "").slice(spec.titlePrefix.length);
+    if (gridType !== titleType) errors.push(`${spec.content} 的 ${name} 与它前面的标题 type 不一致（${titleType} vs ${gridType}）`);
+    const comps = (node._components ?? []).map((ref) => objs[ref.__id__]);
+    const layout = comps.find((comp) => comp?.__type__ === "cc.Layout");
+    if (!layout || layout._layoutType !== 3) errors.push(`${spec.content} 的网格 ${name} 不是 GRID Layout`);
+    const cells = (node._children ?? []).map((ref) => objs[ref.__id__]);
+    if (cells.length === 0) errors.push(`${spec.content} 的网格 ${name} 里一个地图格都没有`);
+    for (const cell of cells) {
+      const cellName = cell?._name ?? "";
+      if (!cellName.startsWith(spec.cellPrefix)) {
+        errors.push(`${spec.content}/${name} 里的 ${cellName} 不是地图格（${spec.cellPrefix}<mapId>）`);
+        continue;
+      }
+      const parts = (cell._children ?? []).map((ref) => objs[ref.__id__]?._name ?? "");
+      const missing = spec.cellParts.filter((part) => !parts.includes(part));
+      if (missing.length) errors.push(`${spec.content}/${cellName} 缺 ${missing.join(" / ")}（两态四件必须齐全）`);
+    }
+  }
+  return errors;
+}
+
 module.exports = {
   LIST_ROW_REL,
   LIST_ROW_COMP,
   SKILL_ROW_REL,
   TONE_BUTTON_REL,
   CONTENT_SAMPLES,
+  GROUPED_CONTENTS,
   listRowOverrides,
   baseOverrides,
   contentSampleErrors,
+  groupedContentErrors,
   scrollContentErrors,
   scrollViewsOf,
   instanceInfoOf,

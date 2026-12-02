@@ -599,6 +599,8 @@ class PrefabBuilder {
       { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["fontSize"], value: opt.fontSize ?? 14 },
       { comp: `${TONE_BUTTON_ROOT}|${comp}`, path: ["text"], value: opt.text ?? "" },
     ];
+    // 预置的第二种状态（#1788：地图格「正常 / 锁定」两枚按钮同处一格，运行时只切 active）
+    if (opt.active === false) overrides.push({ node: TONE_BUTTON_ROOT, path: ["_active"], value: false });
     const node = this.instance(parentId, { rel: TONE_BUTTON_REL, name, overrides, index: opt.index });
     return { node };
   }
