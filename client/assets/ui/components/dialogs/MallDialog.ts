@@ -3,10 +3,10 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { mallDialogLayout, T } from "../../../configs/hudLayout";
-import LayerManager from "../../core/LayerManager";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
 import { trackUiPress } from "../../utils/input/Pointer";
+import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getMallCategories, getMallDailyLimit, getMallPrice, getMallRequiredLevel, getMallStock, isMallGoodListed, mallGoodCategoryOf } from "../../../configs/game-config";
@@ -68,8 +68,8 @@ export default class MallDialog extends BaseDialog {
   private bindGoldLabel: Node | null = null;
   /** 空分类提示（当前分类没有商品 / 还没建分类时显示） */
   private emptyTip: Node | null = null;
-  /** 悬停详情（同一时刻最多一个：换悬停、翻页、关弹窗都会先收掉它） */
-  private detailDialog: Node | null = null;
+  /** 悬停详情解绑器（同一时刻最多一个：换悬停、翻页、关弹窗都会先收掉它，#1825 封装） */
+  private detailDetach: (() => void) | null = null;
   /**
    * 限购 / 库存（#846）：`goodId → 今日已购 / 已售 / 库存`
    *
@@ -572,24 +572,22 @@ export default class MallDialog extends BaseDialog {
 
   //#region 悬停详情
 
-  /** 显示某件商品的完整详情（挂在 UI 层顶层，与物品格子的悬停详情同一套零件） */
+  /**
+   * 显示某件商品的完整详情（挂在 UI 层顶层，与物品格子的悬停详情同一套零件）
+   *
+   * 编排走 {@link bindGoodHoverDetail}（#1825 封装：与背包格 / NPC 商店卡共用）；
+   * 返回的解绑函数由本类持有 —— 翻页 / 关窗时主动收（卡片销毁本身也会触发
+   * NODE_DESTROYED 收一次，双保险）。
+   */
   private openDetail(good: Goods, anchor: Node) {
-    this.closeDetail();
-    const detail = GameUiHelper.createGoodDetailDialog(good, anchor);
-    this.detailDialog = detail;
-    LayerManager.addToUILayer(detail);
-    // 本节点接下来要注册 MOUSE_LEAVE，按压起点登记必须齐（幂等：createCard 里已登记过同一节点）
-    trackUiPress(anchor);
-    // 移出、或图标被销毁（关弹窗、卡片被销毁）都要收掉详情：
-    // 否则图标没了就不会再触发 MOUSE_LEAVE，详情会永久留在屏幕上并挡住后续点击
-    anchor.once(Node.EventType.MOUSE_LEAVE, () => this.closeDetail(), this);
-    anchor.once(Node.EventType.NODE_DESTROYED, () => this.closeDetail(), this);
+    this.detailDetach?.();
+    this.detailDetach = bindGoodHoverDetail(anchor, good);
   }
 
   /** 收掉悬停详情（没开着时什么也不做） */
   private closeDetail() {
-    if (this.detailDialog && isValid(this.detailDialog)) this.detailDialog.destroy();
-    this.detailDialog = null;
+    this.detailDetach?.();
+    this.detailDetach = null;
   }
 
   //#endregion
