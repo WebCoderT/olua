@@ -39,6 +39,9 @@ import {
   levelScrollIcon,
   levelScrollRange,
   levelScrollText,
+  redPacketAmount,
+  redPacketIcon,
+  redPacketText,
   returnStoneIcon,
   returnStoneTargetMap,
   returnStoneText,
@@ -153,7 +156,8 @@ function itemLikeIcon(id: string): string {
     itemIcon(id) ||
     moneyItemIcon(id) ||
     levelScrollIcon(id) ||
-    returnStoneIcon(id)
+    returnStoneIcon(id) ||
+    redPacketIcon(id)
   );
 }
 
@@ -214,6 +218,9 @@ export function entityNote(kind: EntityKind, id: string): string {
       // 回城石（#1780）：回到哪张安全图是挑石头时唯一关心的元数据
       const targetMap = returnStoneTargetMap(id);
       if (targetMap) return [`回 ${mapText(targetMap)}`, `可叠 ${maxStackOf(id)}`, id].filter(Boolean).join(" · ");
+      // 红包（#1802）：面额是挑掉落时唯一关心的元数据
+      const packetAmount = redPacketAmount(id);
+      if (packetAmount > 0) return [`面额 ${packetAmount} 元`, `可叠 ${maxStackOf(id)}`, id].filter(Boolean).join(" · ");
       const description = itemDescription(id) || "";
       return brief(description) || itemType(id) || id;
     }
@@ -321,6 +328,7 @@ function itemGroupOf(id: string): string {
   if (moneyItemText(id)) return "货币道具";
   if (levelScrollText(id)) return "升级卷轴";
   if (returnStoneText(id)) return "回城石";
+  if (redPacketText(id)) return "红包";
   const type = itemType(id);
   if (type === "material") return "材料";
   return "其它";
@@ -377,7 +385,9 @@ export function entityOptions(kind: EntityKind): EntityOption[] {
       ["货币道具", 91],
       ["升级卷轴", 92],
       ["材料", 93],
-      ["其它", 94],
+      ["回城石", 94],
+      ["红包", 95],
+      ["其它", 99],
     ]);
     options = itemIds()
       .map((id) => optionOf("item", id, itemGroupOf(id)))
