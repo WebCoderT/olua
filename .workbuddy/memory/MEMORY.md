@@ -47,6 +47,7 @@
 - 特效「动作分组」是可选过滤（#1726）：`skill_effects.action` 空串 = 整包，填了只播帧名含 `/<action>/` 的帧；客户端唯一入口 `AnimationHelper.loadFramesForEffect`，EffectManager / StatusManager / MonsterManager 三处都要传。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client`、`topics/踩坑速查.md`）
+- **挂机默认出手技能 = 本职业第一个「已学 + canAuto」**（#1774）：候选只能取 `oeccupationSkills.get(role.occupation)`，**不许扫整张 `skills` 表**（建号把全部 owner=role 技能发 1 级，id 最小的 1000 基础剑术会压过本职基础攻击 → 法师/道士砍怪）；技能面板 / 左键普攻 / 挂机三处同口径。守点 `client/tools/test-auto-battle-skill.cjs`。
 - 玩家碰撞体 = 圆 r=18；取碰撞范围走基类 `Collider2D`（只认 `BoxCollider2D` → 穿怪）。
 - prefab：HUD 固定件留空槽位 + `onLoad` 现画（#1632）；脚本生成的节点渲染组件必须自带 `cc.UITransform`（#1729，守点 `test-prefab-uitransform`）；弹窗只留静态件、外壳运行时 `createDialog`（#1689）；prefab 引用 prefab 用字段级 `@property({type: Prefab})`（#1655）。
 - 按钮只用 `lib/ToneButton.prefab` 实例（#1689）：文案/字号走组件 props，底板只画一次 `paintTonePlate()`（#1697），点击音与拦穿透在 `start()`；UI 文字只有 `lib/TextLabel.prefab`（#1676）；组件库只有 `ui/prefabs/lib/` 一份；守点 `audit-ui-library`。
