@@ -1,34 +1,15 @@
 import { _decorator, Component, instantiate, Node, Prefab } from "cc";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import ToneButton from "../common/ToneButton";
-import MapTeleportCell from "./MapTeleportCell";
+import MapTeleportGrid, { type MapGroupData } from "./MapTeleportGrid";
 import MapTeleportGroupTitle from "./MapTeleportGroupTitle";
 import { mapTeleportDialogPrefab } from "../../../configs/layout/dialogs/world";
 
 const { ccclass, property } = _decorator;
 
-/** 一个地图格子要显示的数据（文案 / 等级 / 是否锁定 / 点下去做什么） */
-export interface MapCellData {
-  mapId: string;
-  /** 地图名（按钮文案） */
-  label: string;
-  /** 等级行文案（「Lv.N」或「不限」，由调用方按快照拼好） */
-  levelText: string;
-  /** 没达到等级：切到 prefab 预置的锁定态（暗底按钮 + 警告色等级行） */
-  locked: boolean;
-  /** 点下去做什么（发传送 / 提示差多少级），由弹窗决定 */
-  onTap(): void;
-}
-
-/** 一个分组：类型码 + 标题 + 该组的地图格 */
-export interface MapGroupData {
-  type: string;
-  label: string;
-  cells: MapCellData[];
-}
+export type { MapCellData, MapGroupData } from "./MapTeleportGrid";
 
 /**
- * 大陆传送官**本体**组件（#1582 批 2b；#1788 改成「prefab 是唯一实现」；#1791 内容件 prefab 化）
+ * 大陆传送官**本体**组件（#1582 批 2b；#1788 prefab 是唯一实现；#1793 内容件全实例化）
  *
  * 本体是 `ui/prefabs/dialogs/MapTeleportDialog.prefab`，由 Game 场景的
  * `Game.mapTeleportDialogPrefab` 静态注入。外壳仍由 `GameUiHelper.createDialog` 复用
@@ -36,23 +17,21 @@ export interface MapGroupData {
  *
  * ## prefab 里有什么
  *
- * - `map_teleport_content` 下按服务端分组顺序铺好：3 个分组标题 + 3 个网格 + 8 个地图格
- *   （数据来自配置快照，生成器铺的；打开 prefab 就是一张能看的弹窗）；
- * - 分组标题与地图格是**共用 prefab 的实例**（`groupTitlePrefab` / `cellPrefab`），
- *   名字由生成器写的 `_name` override 定成 `map_group_title_<type>` / `map_cell_<mapId>`；
- * - 网格是**普通节点**（实例没有 `_children`，当不了格子的父容器），构造与 `gridPrefab`
- *   共用 `tools/lib/map-teleport-parts.cjs` 的 `addMapGrid()`；
- * - 每个地图格有**两态**：`map_button` / `map_level`（常态）与
- *   `map_button_locked` / `map_level_locked`（锁定态，prefab 里 inactive）。
+ * - `map_teleport_content` 下按服务端分组顺序铺好：每组「标题实例 + 网格实例」，
+ *   格子实例挂在网格实例的 `mountedChildren` 上（数据来自配置快照，生成器铺的）；
+ * - 三件都是**共用 prefab 的实例**：`MapTeleportGroupTitle` / `MapTeleportGrid` /
+ *   `MapTeleportCell`（路径与根组件登记在 `tools/lib/map-teleport-parts.cjs`）。
+ *   所以「网格怎么排」只有 `MapTeleportGrid.prefab` 一份定义 —— 改一次三组同时变。
  *
- * ## 这个组件只做三件事
+ * ## 这个组件只做两件事
  *
- * 1. 把数据写进节点：按钮文案、等级文案、分组标题、`active`（哪一态、哪些格子有图）；
- * 2. 把点击转发出去（`MapCellData.onTap`，业务在弹窗里）；
- * 3. 数据里有 prefab 还没铺过的分组 / 地图时，用三个 `Prefab` 字段实例化兜底 + warn。
+ * 1. 按分组把数据交给两个组件：`MapTeleportGroupTitle.setTitle()` / `MapTeleportGrid.setCells()`；
+ *    哪组没有图就把「标题 + 网格」一起隐藏；
+ * 2. 数据里有 prefab 还没铺过的分组时，用两份 `Prefab` 字段实例化兜底 + warn。
  *
- * **不写位置、不写尺寸、不画图、不改颜色** —— 那些都在 prefab 里
- * （`tools/audit-dialog-static.cjs` 的 `TELEPORT_STYLE_FREE` 守点会拦住写回去的代码）。
+ * **不碰格子、不写位置/尺寸/颜色** —— 格子的复用与两态在 `MapTeleportGrid` /
+ * `MapTeleportCell` 里，外观在 prefab 里（`tools/audit-dialog-static.cjs` 的
+ * `TELEPORT_STYLE_FREE` 守点会拦住写回去的代码）。
  */
 @ccclass("MapTeleportBody")
 export default class MapTeleportBody extends Component {
@@ -74,17 +53,9 @@ export default class MapTeleportBody extends Component {
   /** 分组标题（`ui/prefabs/dialogs/MapTeleportGroupTitle.prefab`；内容区里已摆好实例） */
   @property({ type: Prefab })
   public groupTitlePrefab: Prefab | null = null;
-  /** 网格容器（`MapTeleportGrid.prefab`；只在「出现 prefab 没铺过的分组」时实例化） */
+  /** 网格（`MapTeleportGrid.prefab`；内容区里已摆好实例，缺分组时按它补） */
   @property({ type: Prefab })
   public gridPrefab: Prefab | null = null;
-  /** 地图格（`MapTeleportCell.prefab`；网格里已摆好实例，多出来的图用它实例化） */
-  @property({ type: Prefab })
-  public cellPrefab: Prefab | null = null;
-
-  /** 每个格子当前的数据（节点复用，点击时按节点取回来） */
-  private cells = new Map<Node, MapCellData>();
-  /** 已经接过点击的格子（复用的节点不能重复 `onTap`，否则点一次发两次传送） */
-  private tapped = new Set<Node>();
 
   protected onLoad() {
     // 滚动区的拖动与点选只在 touch 通道；鼠标通道补一次拦截，区内点击不穿透到世界
@@ -94,15 +65,15 @@ export default class MapTeleportBody extends Component {
 
   /** @property 引用是否齐全（缺一个就不打开，避免半残 prefab 露出半张弹窗） */
   public isComplete(): boolean {
-    return !!(this.scroll && this.content && this.groupTitlePrefab && this.gridPrefab && this.cellPrefab);
+    return !!(this.scroll && this.content && this.groupTitlePrefab && this.gridPrefab);
   }
 
   /**
    * 按数据刷新内容
    *
-   * 只写数据：分组名 / 每格的按钮文案与等级文案 / 两态与显隐 —— 文案与两态交给
-   * `MapTeleportGroupTitle` / `MapTeleportCell` 两个组件（它们持有子件引用），这里不碰子件。
-   * 节点从 prefab 里取（按 `<容器名>_<type>`），缺才用对应的 prefab 实例化兜底。
+   * 只写「哪个组件显示哪份数据」：分组名交给 `MapTeleportGroupTitle`，整组格子交给
+   * `MapTeleportGrid`（它自己复用 / 补 / 隐藏子节点）。节点从 prefab 里取
+   * （按 `<容器名>_<type>`），缺才用对应的 prefab 实例化兜底。
    *
    * @param groups 已按服务端分组顺序排好的分组（空组会被隐藏）
    */
@@ -123,56 +94,14 @@ export default class MapTeleportBody extends Component {
       }
       if (!grid) continue;
       grid.active = show;
-      if (show) this.fillCells(grid, group.cells);
+      if (show) grid.getComponent(MapTeleportGrid)?.setCells(group.cells);
     }
-  }
-
-  /** 把一个分组里的格子与数据对齐：多的隐藏、缺的用 cellPrefab 实例化兜底 */
-  private fillCells(grid: Node, data: MapCellData[]): void {
-    const preinstalled = grid.children.length;
-    for (let index = 0; index < data.length; index += 1) {
-      let cell = grid.children[index];
-      if (!cell) {
-        cell = this.mount(grid, this.cellPrefab, `map_cell_${data[index].mapId}`) ?? undefined;
-        if (!cell) {
-          // 开发期日志（audit-config-leak 只豁免 `console.` 同行里的中文）
-          console.warn(`MapTeleportDialog: ${grid.name} 里预置的地图格不够（${preinstalled} < ${data.length}），超出的图不显示 —— 请重跑 client/tools/gen-shell-dialog-prefabs.cjs`);
-          break;
-        }
-      }
-      cell.active = true;
-      this.fillCell(cell, data[index]);
-    }
-    // prefab 里铺的格子比数据多（运营删了图）：多余的隐藏，Layout 会重排
-    for (let index = data.length; index < grid.children.length; index += 1) {
-      grid.children[index].active = false;
-    }
-  }
-
-  /**
-   * 写一个格子的数据：文案 + 两态显隐 + 点击
-   *
-   * 文案与两态归 `MapTeleportCell`（prefab 根组件）—— 这里只把数据交过去，不碰子件。
-   */
-  private fillCell(cell: Node, data: MapCellData): void {
-    cell.getComponent(MapTeleportCell)?.setData({ mapName: data.label, levelText: data.levelText, locked: data.locked });
-    this.cells.set(cell, data);
-    this.bindTap(cell);
-  }
-
-  /** 绑点击（只绑一次；两态按钮都要绑 —— 锁定的按钮点下去要解释原因） */
-  private bindTap(cell: Node): void {
-    if (this.tapped.has(cell)) return;
-    for (const node of cell.getComponent(MapTeleportCell)?.buttons ?? []) {
-      node.getComponent(ToneButton)?.onTap(() => this.cells.get(cell)?.onTap());
-    }
-    this.tapped.add(cell);
   }
 
   /**
    * 用共用 prefab 实例化一份并挂到父节点
    *
-   * 只在「数据里有 prefab 还没铺过的东西」时走到（运营加了图 / 加了分组类型但没重跑生成器）：
+   * 只在「数据里有 prefab 还没铺过的分组」时走到（运营加了图 / 加了分组类型但没重跑生成器）：
    * 补出来的效果与重跑生成器一致，但会 warn —— 编辑器里看不到它，只有运行时才补。
    */
   private mount(parent: Node, prefab: Prefab | null, name: string): Node | null {

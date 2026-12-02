@@ -1,19 +1,20 @@
 #!/usr/bin/env node
 /**
- * 传送弹窗三件内容件的 prefab 生成器（#1791）
+ * 传送弹窗三件内容件的 prefab 生成器（#1791 → #1793）
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
- * - `MapTeleportGroupTitle.prefab` —— 分组标题（容器 + 一行 `TextLabel` 实例）
- * - `MapTeleportGrid.prefab` —— 网格容器（GRID Layout，无子节点）
- * - `MapTeleportCell.prefab` —— 地图格（两态四件：常态 / 锁定态各一套按钮与等级行）
+ * - `MapTeleportGroupTitle.prefab` —— 分组标题（容器 + 一行 `TextLabel` 实例 + 根组件）
+ * - `MapTeleportGrid.prefab` —— 网格容器（GRID Layout + 根组件，持有格子模板引用）
+ * - `MapTeleportCell.prefab` —— 地图格（两态四件：常态 / 锁定态各一套按钮与等级行 + 根组件）
  *
  * 三份都是**共用件**：`MapTeleportDialog.prefab` 的 content 里摆它们的真实例
- * （标题 ×分组数、格子 ×地图数），网格因为要当格子的父容器只能留在 dialog 里当普通节点
- * —— 实例没有 `_children`，不能当容器（见 `lib/map-teleport-parts.cjs` 的文件头）。
- * `MapTeleportBody` 上三条 `@property({type: Prefab})` 字段引用这三份，运行时
- * 「数据里出现了 prefab 还没铺过的分组 / 地图」时用它们现实例化。
+ * （标题 ×分组数、网格 ×分组数），格子实例挂在**网格实例的 `mountedChildren`** 上
+ * —— 这样网格的版式（朝向 / 行配置 / 间距 / 单元格）只有本文件生成的这一份，
+ * 改一次三组同时变（#1793；实例能挂子节点的机制见 `lib/prefab-builder.cjs` 的
+ * `mountChildren()`）。
  *
- * 节点树不在这里写：三件都走 `lib/map-teleport-parts.cjs`（与 dialog 里的网格节点同一份构造）。
+ * 每份的「行为」在根组件里（`setTitle` / `setCells` / `setData`），宿主只把数据交过去。
+ * 节点树不在这里写：三件都走 `lib/map-teleport-parts.cjs`（与 dialog 里的实例同一份登记）。
  *
  * 文案是**样板值**（"地图分类" / "地图" / "Lv.1"）：真实文案由 `MapTeleportBody.render()`
  * 写 —— 实例化后「宿主 → 实例 → TextLabel 实例」是两层 override，3.8.7 未验证
@@ -25,8 +26,8 @@
  *
  * 用法：node client/tools/gen-map-teleport-prefabs.cjs
  */
-const { PrefabBuilder, scriptType } = require("./lib/prefab-builder.cjs");
-const { MAP_TELEPORT, addCellParts, addMapGroupTitleText } = require("./lib/map-teleport-parts.cjs");
+const { PrefabBuilder, scriptType, prefabRef } = require("./lib/prefab-builder.cjs");
+const { MAP_TELEPORT, MAP_TELEPORT_PARTS, addCellParts, addMapGroupTitleText } = require("./lib/map-teleport-parts.cjs");
 
 /** 分组标题：整行宽 × 20 高，子节点是一行 TextLabel */
 function buildGroupTitle() {
@@ -35,14 +36,14 @@ function buildGroupTitle() {
   b.ui(root, MAP_TELEPORT.title.width, MAP_TELEPORT.title.height);
   const label = addMapGroupTitleText(b, root, {});
   // 文案收成 props（实例化后宿主改不到内部 TextLabel 的 _string），见组件注释
-  b.custom(scriptType("ui/components/dialogs/MapTeleportGroupTitle.ts.meta"), root, {
+  b.custom(scriptType(`${MAP_TELEPORT_PARTS.title.comp}.meta`), root, {
     label: { __id__: label },
     title: "地图分类",
   });
   return b.finish();
 }
 
-/** 网格容器：GRID + 顶对齐，无子节点（格子由宿主摆进来） */
+/** 网格容器：GRID + 顶对齐，根组件持有格子模板（`setCells` 补格子时用） */
 function buildGrid() {
   const b = new PrefabBuilder("MapTeleportGrid");
   const root = b.node("MapTeleportGrid", null, {});
@@ -55,6 +56,8 @@ function buildGrid() {
     cellWidth: MAP_TELEPORT.cell.width,
     cellHeight: MAP_TELEPORT.cell.height,
   });
+  // 格子模板挂在这里而不是弹窗上：网格自己管「摆好的实例不够时怎么补」
+  b.custom(scriptType(`${MAP_TELEPORT_PARTS.grid.comp}.meta`), root, { cellPrefab: prefabRef(MAP_TELEPORT_PARTS.cell.rel) });
   return b.finish();
 }
 
@@ -65,7 +68,7 @@ function buildCell() {
   b.ui(root, MAP_TELEPORT.cell.width, MAP_TELEPORT.cell.height);
   const parts = addCellParts(b, root, { label: "地图", levelText: "Lv.1" });
   // 两态四件 + 数据 props 都挂到根组件上：弹窗只 override mapName / levelText / locked
-  b.custom(scriptType("ui/components/dialogs/MapTeleportCell.ts.meta"), root, {
+  b.custom(scriptType(`${MAP_TELEPORT_PARTS.cell.comp}.meta`), root, {
     button: { __id__: parts.button },
     buttonLocked: { __id__: parts.buttonLocked },
     level: { __id__: parts.level },
