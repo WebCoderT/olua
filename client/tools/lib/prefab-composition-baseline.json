@@ -81,5 +81,6 @@
   "lib/TabBar.prefab": 0,
   "lib/TabItem.prefab": 0,
   "lib/TextLabel.prefab": 0,
-  "lib/ToneButton.prefab": 0
+  "lib/ToneButton.prefab": 0,
+  "scenes/LoginView.prefab": 0
 }

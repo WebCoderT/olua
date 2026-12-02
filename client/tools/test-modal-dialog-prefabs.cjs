@@ -74,7 +74,8 @@ try {
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const loginSrc = read("assets/ui/Login.ts");
   const gameSrc = read("assets/ui/Game.ts");
-  const loginScene = read("assets/scenes/Login.scene");
+  // #1815 起登录页整版静态化：Login 组件挂在 LoginView.prefab 根，选服 prefab 绑定随组件进了 prefab
+  const loginScene = read("assets/ui/prefabs/scenes/LoginView.prefab");
   const gameScene = read("assets/scenes/Game.scene");
   const tabItemSrc = read("assets/ui/components/dialogs/TabItem.ts");
   const zoneDialogSrc = read("assets/ui/components/dialogs/ZoneSelectDialog.ts");
@@ -463,9 +464,9 @@ try {
   check("Game.ts 有 reportDialogPrefab 的 @property", /@property\(\{ type: Prefab \}\)\s*\n\s*reportDialogPrefab: Prefab \| null = null;/.test(gameSrc));
   check("Game.ts 在 start 里注入给两个 Body", /ChannelSelectBody\.setPrefab\(this\.channelSelectDialogPrefab\)/.test(gameSrc) && /ReportDialogBody\.setPrefab\(this\.reportDialogPrefab\)/.test(gameSrc));
 
-  // 场景 uuid == prefab meta（选服在 Login，选线与举报在 Game）
+  // 场景 / prefab uuid == meta（选服在 LoginView.prefab，选线与举报在 Game）
   for (const [key, sceneText, sceneName] of [
-    ["zone", loginScene, "Login.scene"],
+    ["zone", loginScene, "LoginView.prefab"],
     ["channel", gameScene, "Game.scene"],
     ["report", gameScene, "Game.scene"],
   ]) {
@@ -473,7 +474,7 @@ try {
     const uuid = prefabs[key].meta.uuid;
     const re = new RegExp(`"${field}": \\{\\s*"__uuid__": "([0-9a-f-]+)"`, "m");
     const m = re.exec(sceneText);
-    check(`${sceneName} 绑了 ${field}`, !!m, "场景里没有这个字段");
+    check(`${sceneName} 绑了 ${field}`, !!m, "场景 / prefab 里没有这个字段");
     check(`${sceneName} 的 ${field} 指向本 prefab（uuid 一致）`, !!m && m[1] === uuid, `${m?.[1]} vs ${uuid}`);
   }
 

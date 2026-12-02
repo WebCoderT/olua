@@ -118,6 +118,10 @@ const DRAWN = {
     nodes: ["CloseButton"],
     why: "与 DialogFrame 同款：外壳关闭键由运行时按名取 cc.Button 接线，且 addNestedShell 会按 `CloseButton|cc.Button` 打 override；重开条件同 DialogFrame",
   },
+  "scenes/LoginView.prefab": {
+    nodes: ["login_field_account_input", "login_field_password_input"],
+    why: "输入框本体是引擎交互组件 cc.EditBox（textLabel/placeholderLabel 由引擎 onLoad 自建，#1815 实测序列化无这两个字段），没有可实例化的 prefab 形态；底板与图标已是 lib 实例，只剩 EditBox 节点本身；重开条件：输入框抽成带 EditBox 的 lib 组件件（如 lib/InputField.prefab）后删掉",
+  },
 };
 
 const walkPrefabs = (dir, out = []) => {

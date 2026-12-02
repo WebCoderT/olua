@@ -83,7 +83,8 @@ try {
   const toneButtonSrc = read("assets/ui/components/common/ToneButton.ts");
   const scenes = {
     game: read("assets/scenes/Game.scene"),
-    login: read("assets/scenes/Login.scene"),
+    // #1815 起登录页整版静态化：Login 组件挂在 LoginView.prefab 根，公告 prefab 绑定随组件进了 prefab
+    login: read("assets/ui/prefabs/scenes/LoginView.prefab"),
     roleSelector: read("assets/scenes/RoleSelector.scene"),
   };
 
@@ -293,12 +294,13 @@ try {
       check("列表槽位是面板的直属子节点", byName(group.nodes.list)?._parent?.__id__ === objs.indexOf(panel));
     }
 
-    // 场景绑定：uuid == meta
+    // 场景 / prefab 绑定：uuid == meta（公告的注入点随 #1815 静态化进了 LoginView.prefab）
     const fieldOf = key === "confirm" ? "confirmDialogPrefab" : key === "death" ? "deathDialogPrefab" : "announcementNoticePrefab";
     const sceneText = key === "notice" ? scenes.login : scenes.game;
-    const sceneMatch = new RegExp(`"${fieldOf}": \\{\\s*\\n\\s*"__uuid__": "([0-9a-f-]+)"`).exec(sceneText);
-    check(`场景绑定 ${fieldOf}`, !!sceneMatch, `${key === "notice" ? "Login" : "Game"}.scene 里没绑`);
-    if (sceneMatch) check(`场景 uuid == ${group.name}.prefab.meta`, sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
+    const sceneName = key === "notice" ? "LoginView.prefab" : "Game.scene";
+    const sceneMatch = new RegExp(`"${fieldOf}": \\{\\s*\\n?\\s*"__uuid__": "([0-9a-f-]+)"`).exec(sceneText);
+    check(`${sceneName} 绑定 ${fieldOf}`, !!sceneMatch, `${sceneName} 里没绑`);
+    if (sceneMatch) check(`绑定 uuid == ${group.name}.prefab.meta`, sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
   }
 
   //#region B. 接线
