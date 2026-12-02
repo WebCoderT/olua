@@ -1,18 +1,14 @@
 #!/usr/bin/env node
 /**
- * 登录界面 prefab 化生成器（#1815）
+ * 登录界面场景化生成器（#1815 / #1819）
  *
- * 产出两份：
- * - `ui/prefabs/scenes/LoginView.prefab`：登录界面**全部静态件**（遮罩 / 顶栏 / 左侧文案区 /
- *   右侧登录面板 / 底部条），Login 组件挂根，节点引用在组件上接线。编辑器打开 Login.scene
- *   就能看到一枚 LoginView 实例；双击进 prefab 可完全可视化修改，改一处全场景生效。
- * - `assets/scenes/Login.scene`：保留场景骨架（Scene / Canvas / Camera / SceneGlobals），
- *   Canvas 下摆 hero-bg 背景普通节点 + 一枚 LoginView 实例（场景挂 prefab 实例的序列化形态
- *   照抄 Cocos 3.8.7 编辑器自己写出的样本：占位节点 + PrefabInfo.asset 指向 prefab +
- *   Scene._prefab.nestedPrefabInstanceRoots 登记）。
+ * 产出 `assets/scenes/Login.scene`：登录界面**全部静态件**直接建进场景（#1819 用户口径：
+ * 不再单独做 LoginView.prefab —— 打开场景即所见即所得）。保留场景骨架
+ * （Scene / Canvas / Camera / SceneGlobals），Canvas 下 = hero-bg 背景普通节点 +
+ * `login_ui` 界面树（普通容器节点 + lib 基础件实例，Login 组件挂树根接线节点引用）。
  *
  * 与 #1810 的关系：登录界面此前整版在 `ui/Login.ts` 运行时手拼（new Node / create*），
- * 本生成器把它搬进 prefab —— 几何 / 配色 / 文案 key 全部来自 `configs/layout/scenes.ts`
+ * 本生成器把它搬进场景 —— 几何 / 配色 / 文案 key 全部来自 `configs/layout/scenes.ts`
  * 的 `loginLayout` 与 `configs/texts.ts`（用 tsc 现编 + cc 垫片，同 test-map-teleports 的做法），
  * 本脚本不抄任何数值。`Login.ts` 重构为纯逻辑视图组件（禁 new Node / create*，
  * `tools/audit-ui-prefab-only.cjs` 守着）。
@@ -25,10 +21,15 @@
  *   实例占位节点没有 `_children`，所以「底板 + 内容」一律是「容器 + 底板实例」双层，不往实例里挂节点。
  * - 职业标签的两态（#1788 模式）：容器下摆**两枚** GlassPanel 实例（未选中 / 选中底）切
  *   active —— 运行时零重画，改配色进 prefab 本体改。
- * - 输入框 = GlassPanel 底 + `cc.EditBox` 节点（EditBox 是引擎交互组件，textLabel /
- *   placeholderLabel 由引擎运行时自建，无可实例化的 lib 基础件 —— 这 2 个节点登记在
- *   `tools/audit-prefab-composition.cjs` 的 DRAWN 白名单，重开条件：抽 lib/InputField.prefab）。
- * - 弹窗（公告提醒 / 选服）**不在本 prefab**：动态开关的东西归 ts `instantiate(prefab)`（用户口径）。
+ * - 输入框 = `lib/InputField.prefab` 实例（#1819 抽出的公用基础件：GlassPanel 底 +
+ *   EditBox 挂根 + 引擎约定名字的 TEXT_LABEL / PLACEHOLDER_LABEL 子节点 —— 引擎
+ *   `_updateTextLabel` 按 `getChildByName` 名字复用，不序列化就懒建默认 "Label"）。
+ * - 弹窗（公告提醒 / 选服）**不进场景**：动态开关的东西归 ts `instantiate(prefab)`（用户口径）。
+ *
+ * 场景嵌入形态：树内普通节点 `_prefab: null`（编辑器打开会自行规范化）；树内 lib 实例的
+ * PrefabInfo（root=占位节点自己、asset=uuid、instance）原样保留，只有 PrefabInstance.
+ * prefabRootNode 改 null（prefab 内指宿主根，场景里没有宿主 prefab）；Scene._prefab.
+ * nestedPrefabInstanceRoots 登记树内全部实例占位节点。
  *
  * 用法：node client/tools/gen-login-scene.cjs
  */
@@ -46,7 +47,6 @@ const {
   vec3,
   vec2,
   metaOf,
-  prefabFileIds,
 } = require("./lib/prefab-builder.cjs");
 const {
   addScrim,
@@ -54,12 +54,12 @@ const {
   addDivider,
   addGlassPanel,
   addSpriteSlot,
+  addInputField,
 } = require("./lib/lib-parts.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const ASSETS = path.join(PROJECT_ROOT, "assets");
 const SCENE_PATH = path.join(ASSETS, "scenes/Login.scene");
-const PREFAB_REL = "ui/prefabs/scenes/LoginView.prefab";
 
 //#region 编译 scenes.ts + texts.ts（cc 垫片；同 test-map-teleports 的做法）
 
@@ -190,13 +190,12 @@ const loginImages = {
 
 //#endregion
 
-//#region 生成 LoginView.prefab
+//#region 生成登录界面树（不落 prefab —— finish 前的对象数组直接搬进场景）
 
-fs.mkdirSync(path.join(ASSETS, "ui/prefabs/scenes"), { recursive: true });
-const b = new PrefabBuilder("LoginView");
+const b = new PrefabBuilder("LoginUI");
 
 /** 根节点 = 1920×1080 舞台（挂 Login 组件；登录页坐标全在它下面，原点 = 屏幕中心） */
-const root = b.node("LoginView", null);
+const root = b.node("login_ui", null);
 b.ui(root, L.stageSize.width, L.stageSize.height);
 addScrim(b, root, { name: "login_background_scrim", color: P.heroScrim });
 
@@ -388,7 +387,6 @@ function inputField(config, iconFrame, inputFlag) {
     w: config.size.width,
     h: config.size.height,
   });
-  plate(field, { name: `${config.name}_plate`, w: config.size.width, h: config.size.height, fill: P.fieldFill, border: P.line, radius: 4 });
   addSpriteSlot(b, field, {
     name: `${config.name}_icon`,
     x: -config.size.width / 2 + 22,
@@ -396,30 +394,16 @@ function inputField(config, iconFrame, inputFlag) {
     h: 20,
     frame: iconFrame,
   });
-  const input = b.group(`${config.name}_input`, field, {
-    w: config.size.width - config.inputInset,
-    h: config.inputHeight,
-  });
-  b.component("cc.EditBox", input, {
-    editingDidBegan: [],
-    textChanged: [],
-    editingDidEnded: [],
-    editingReturn: [],
-    _returnType: 0,
-    _useOriginalSize: true,
-    _string: "",
-    _tabIndex: 0,
-    _backgroundImage: null,
-    _inputFlag: inputFlag,
-    _inputMode: 6, // SINGLE_LINE（Cocos 3.8 枚举；运行时 Login.ts 仍显式设置，双保险）
-    _fontSize: config.inputFontSize,
-    _lineHeight: config.inputHeight,
-    _maxLength: 0,
-    _fontColor: P.ink,
-    _placeholder: config.placeholder,
-    _placeholderFontSize: config.inputFontSize,
-    _placeholderFontColor: P.faint, // uiTheme.inputPlaceholderColor = T.text[4]
-    _stayOnTop: false,
+  // InputField 实例（#1819 lib 基础件）：本体缺省就是登录档（408×44 / 字号 14 / 行高 34），
+  // 只差占位文案与密码掩码 —— labels 的内容尺寸压到图标右侧（324 = 宽 - inputInset，
+  // 与旧运行时输入框同宽，文字左缘对齐旧输入框左缘）
+  const input = addInputField(b, field, {
+    name: `${config.name}_input`,
+    w: config.size.width,
+    h: config.size.height,
+    textWidth: config.size.width - config.inputInset,
+    placeholder: config.placeholder,
+    password: inputFlag === 0, // 0 = InputFlag.PASSWORD
   });
   return input;
 }
@@ -618,33 +602,7 @@ b.custom(scriptType("ui/Login.ts.meta"), root, {
 
 //#endregion
 
-const result = b.finish("ui/prefabs/scenes");
-console.log(`LoginView.prefab：${result.nodes} 节点 / ${result.components} 组件 / ${result.objects} 对象`);
-
-/** prefab 落盘必须连 .meta 一起写（uuid 随机生成；没有 meta 场景引用不到它，CI 拉下来也缺资源） */
-const prefabMetaPath = path.join(ASSETS, PREFAB_REL + ".meta");
-if (!fs.existsSync(prefabMetaPath)) {
-  fs.writeFileSync(
-    prefabMetaPath,
-    JSON.stringify(
-      {
-        ver: "1.1.50",
-        importer: "prefab",
-        imported: true,
-        uuid: crypto.randomUUID(),
-        files: [".json"],
-        subMetas: {},
-        userData: { syncNodeName: "LoginView" },
-      },
-      null,
-      2,
-    ) + "\n",
-  );
-}
-
-//#endregion
-
-//#region 生成场景（保留骨架 + hero-bg + LoginView 实例）
+//#region 生成场景（保留骨架 + hero-bg + 登录界面树直接进场景）
 
 // 场景挂 prefab 实例的序列化形态照抄 Cocos 3.8.7 编辑器样本（#1815 用户实测拖入）：
 // 占位节点（无 _name/_children/_components/_lpos）+ PrefabInfo(root=自己, asset=prefab uuid,
@@ -657,38 +615,35 @@ const sceneId = () => Array.from({ length: 22 }, () => B64[crypto.randomInt(64)]
 
 const scene = JSON.parse(fs.readFileSync(SCENE_PATH, "utf8"));
 
-// --- 1. 幂等清理：上一次生成的 Login 组件 / hero-bg / LoginView 实例（重跑直接覆盖，不叠加） ---
+// --- 1. 幂等清理：Canvas 下除 Camera 外整棵删掉（hero-bg / LoginView 实例 / login_ui 树都重建），重跑不叠加 ---
 const LOGIN_COMP_TYPE = scriptType("ui/Login.ts.meta");
 const removedObjs = new Set();
 scene.forEach((obj, i) => {
-  if (obj && obj.__type__ === LOGIN_COMP_TYPE) removedObjs.add(i); // Canvas 上旧的 Login 组件
+  if (obj && obj.__type__ === LOGIN_COMP_TYPE) removedObjs.add(i); // 更老形态：Canvas 上挂的 Login 组件
 });
 const sceneCanvas0 = scene.find((o) => o && o.__type__ === "cc.Node" && o._name === "Canvas");
-const prefabUuidOld = fs.existsSync(path.join(ASSETS, PREFAB_REL + ".meta"))
-  ? metaOf(`${PREFAB_REL}.meta`).uuid
-  : null;
-for (const childRef of sceneCanvas0._children ?? []) {
-  const node = scene[childRef.__id__];
-  if (!node) continue;
-  if (node._name === "hero-bg") {
-    // 背景普通节点：删节点 + 组件
-    removedObjs.add(childRef.__id__);
-    for (const c of node._components ?? []) removedObjs.add(c.__id__);
-  } else if (node._prefab) {
-    const info = scene[node._prefab.__id__];
-    const inst = info?.instance && scene[info.instance.__id__];
-    if (inst && prefabUuidOld && info.asset?.__uuid__ === prefabUuidOld) {
-      // LoginView 实例：删 stub + PrefabInfo + PrefabInstance + overrides + TargetInfo
-      removedObjs.add(childRef.__id__);
-      removedObjs.add(node._prefab.__id__);
-      removedObjs.add(info.instance.__id__);
-      for (const ov of inst.propertyOverrides ?? []) {
-        removedObjs.add(ov.__id__);
-        const ti = scene[scene[ov.__id__].targetInfo.__id__];
-        if (ti) removedObjs.add(scene[ov.__id__].targetInfo.__id__);
+const cameraChildId = (sceneCanvas0._children ?? []).find((ref) => scene[ref.__id__]?._name === "Camera")?.__id__;
+
+/** 从起点对象出发收集整个引用闭包（_children / _components / _prefab / instance / overrides / @property refs 全在 {__id__} 里；_parent 向上指不收） */
+const collectTree = (startId, into) => {
+  const queue = [startId];
+  while (queue.length) {
+    const id = queue.pop();
+    if (into.has(id) || !scene[id]) continue;
+    into.add(id);
+    const walk = (v) => {
+      if (Array.isArray(v)) return v.forEach(walk);
+      if (v && typeof v === "object") {
+        if (Number.isInteger(v.__id__)) queue.push(v.__id__);
+        else for (const [k, val] of Object.entries(v)) if (k !== "_parent") walk(val);
       }
-    }
+    };
+    for (const [k, val] of Object.entries(scene[id])) if (k !== "_parent") walk(val);
   }
+};
+for (const childRef of sceneCanvas0._children ?? []) {
+  if (childRef.__id__ === cameraChildId) continue;
+  collectTree(childRef.__id__, removedObjs); // 起点也在闭包里（collectTree 自己 add，别预 add —— 预 add 会被 has() 挡住不展开）
 }
 sceneCanvas0._children = (sceneCanvas0._children ?? []).filter((ref) => !removedObjs.has(ref.__id__));
 sceneCanvas0._components = (sceneCanvas0._components ?? []).filter((ref) => !removedObjs.has(ref.__id__));
@@ -775,50 +730,79 @@ const heroBgSpriteId = objs.push({
 heroBg._components.push({ __id__: heroBgUtId }, { __id__: heroBgSpriteId });
 objs[newId.canvas]._children.push({ __id__: heroBgId });
 
-// --- 4. LoginView 实例（占位节点 + PrefabInfo + PrefabInstance + overrides） ---
-const target = prefabFileIds(PREFAB_REL);
-const stubId = objs.push({
-  __type__: "cc.Node",
-  _objFlags: 0,
-  _parent: { __id__: newId.canvas },
-  _prefab: null, // 下面补
-  __editorExtras__: {},
-}) - 1;
-const prefabUuid = metaOf(`${PREFAB_REL}.meta`).uuid;
-const rootFileId = target.nodes.LoginView;
-if (!rootFileId) throw new Error("LoginView.prefab 里找不到根节点 fileId");
-const instId = objs.push({
-  __type__: "cc.PrefabInstance",
-  fileId: rootFileId,
-  prefabRootNode: null, // 场景里是 null（与 prefab 内嵌套实例不同，编辑器样本如此）
-  mountedChildren: [],
-  mountedComponents: [],
-  propertyOverrides: [],
-  removedComponents: [],
-}) - 1;
-const stubInfoId = objs.push({
-  __type__: "cc.PrefabInfo",
-  root: { __id__: stubId },
-  asset: { __uuid__: prefabUuid, __expectedType__: "cc.Prefab" },
-  fileId: rootFileId,
-  instance: { __id__: instId },
-  targetOverrides: null,
-  nestedPrefabInstanceRoots: null,
-}) - 1;
-objs[stubId]._prefab = { __id__: stubInfoId };
-const stubTarget = objs.push({ __type__: "cc.TargetInfo", localID: [rootFileId] }) - 1;
-for (const [prop, value] of [
-  ["_lpos", vec3(0, 0)],
-  ["_name", "LoginView"],
-  ["_lrot", { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 }],
-  ["_euler", { __type__: "cc.Vec3", x: 0, y: 0, z: 0 }],
-]) {
-  const oi = objs.push({ __type__: "CCPropertyOverrideInfo", targetInfo: { __id__: stubTarget }, propertyPath: [prop], value }) - 1;
-  objs[instId].propertyOverrides.push({ __id__: oi });
+// --- 4. 登录界面树直接进场景（#1819 用户口径：不做 LoginView.prefab，打开场景即所见） ---
+//
+// builder pre-finish 的对象数组（objs[0] 是占位 null，节点/组件的 PrefabInfo/CompPrefabInfo
+// 还没补 —— 场景里普通节点就是 `_prefab: null` 形态）整体平移并入场景对象数组：
+// - 根节点挂到 Canvas 下；Login 组件（b.custom 挂根）的 @property 引用随平移自然接好；
+// - 树内 lib 实例的 PrefabInfo（root=占位自己、asset=uuid、instance）原样保留，只有
+//   PrefabInstance.prefabRootNode 置 null（prefab 内指宿主根，场景里没有宿主 prefab）；
+// - 普通节点 / 组件补场景同款随机 _id（builder 里是空串，编辑器要按 id 索引对象）。
+const treeOffset = objs.length;
+// 引用基 = treeOffset - 1：builder objs[0] 是 null 占位（引用从 1 起），搬树 push 第 i 个
+// 对象落在 treeOffset + i - 1 —— 引用映射必须同步 -1，否则整棵树引用偏 +1（对象位置
+// 顺序与 builder 一致，类型自检看不出偏移，只有跨对象引用会指错位 —— #1819 踩坑）
+const refBase = treeOffset - 1;
+const shiftIds = (value) => {
+  if (Array.isArray(value)) return value.map(shiftIds);
+  if (value && typeof value === "object") {
+    if (Number.isInteger(value.__id__)) return { __id__: value.__id__ + refBase };
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = shiftIds(v);
+    return out;
+  }
+  return value;
+};
+let treeRootId = -1;
+for (let i = 1; i < b.objs.length; i++) {
+  const o = b.objs[i];
+  if (!o) continue;
+  const copy = shiftIds(JSON.parse(JSON.stringify(o)));
+  if (o.__type__ === "cc.Node") {
+    if (!o._prefab) copy._id = sceneId(); // 普通节点补场景 id；实例占位节点保持无 _id（编辑器样本形态）
+    if (o._parent === null) {
+      copy._parent = { __id__: newId.canvas }; // 树根挂 Canvas
+      treeRootId = objs.length;
+    }
+  } else if (o.node && o.__prefab === null) {
+    copy._id = sceneId(); // 组件补 _id（builder pre-finish 是空串）
+  }
+  if (o.__type__ === "cc.PrefabInstance") copy.prefabRootNode = null;
+  objs.push(copy);
 }
-objs[newId.canvas]._children.push({ __id__: stubId });
+if (treeRootId < 0) throw new Error("登录界面树没找到根节点（b.node(…, null) 没建？）");
+objs[newId.canvas]._children.push({ __id__: treeRootId });
 
-// --- 5. Scene._prefab：嵌套实例根登记（编辑器保存就是这个形态） ---
+// DEBUG: 对比 builder 与场景（类型 + 跨对象引用有效性）
+{
+  const mismatches = [];
+  for (let i = 1; i < b.objs.length; i++) {
+    const bt = b.objs[i]?.__type__;
+    const st = objs[refBase + i]?.__type__;
+    if (bt !== st) mismatches.push(`#${i}: builder=${bt} scene@${refBase + i}=${st}`);
+  }
+  // 引用有效性：每个搬入对象里的 {__id__} 必须落在树区间或指旧对象
+  const shift = (v) => {
+    if (Array.isArray(v)) return v.some(shift);
+    if (v && typeof v === "object") {
+      if (Number.isInteger(v.__id__)) return v.__id__ + refBase >= objs.length;
+      return Object.values(v).some(shift);
+    }
+    return false;
+  };
+  for (let i = 1; i < b.objs.length; i++) {
+    if (shift(b.objs[i])) mismatches.push(`#${i}: 引用越界`);
+  }
+  if (mismatches.length) throw new Error(`树搬引自检失败：\n${mismatches.slice(0, 10).join("\n")}`);
+}
+
+// --- 5. Scene._prefab：场景里全部 prefab 实例根登记（编辑器保存就是这个形态） ---
+const instanceStubIds = [];
+objs.forEach((o) => {
+  if (o && o.__type__ === "cc.PrefabInfo" && o.instance && Number.isInteger(o.root?.__id__)) {
+    instanceStubIds.push(o.root.__id__);
+  }
+});
 const sceneNode = objs[newId.sceneRoot];
 sceneNode._prefab = {
   __id__: objs.push({
@@ -828,11 +812,11 @@ sceneNode._prefab = {
     fileId: sceneNode._id,
     instance: null,
     targetOverrides: null,
-    nestedPrefabInstanceRoots: [{ __id__: stubId }],
+    nestedPrefabInstanceRoots: instanceStubIds.map((id) => ({ __id__: id })),
   }) - 1,
 };
 
-// --- 6. 收尾：SceneAsset 回填 objs[0]，渲染顺序 = hero-bg 下、LoginView 上 ---
+// --- 6. 收尾：SceneAsset 回填 objs[0]，渲染顺序 = hero-bg 下、登录界面上 ---
 objs[0] = {
   __type__: "cc.SceneAsset",
   _name: "Login",
@@ -841,14 +825,14 @@ objs[0] = {
   _native: "",
   scene: { __id__: newId.sceneRoot },
 };
-// _children 顺序 [Camera, hero-bg, LoginView]：背景垫底、界面盖在上（渲染按 children 顺序）
+// _children 顺序 [Camera, hero-bg, login_ui]：背景垫底、界面盖在上（渲染按 children 顺序）
 objs[newId.canvas]._children = [
   { __id__: newId.cameraNode },
   { __id__: heroBgId },
-  { __id__: stubId },
+  { __id__: treeRootId },
 ];
 
 fs.writeFileSync(SCENE_PATH, JSON.stringify(objs, null, 2) + "\n");
-console.log(`Login.scene：${objs.filter(Boolean).length} 对象（Canvas 下 = Camera + hero-bg + LoginView 实例）`);
+console.log(`Login.scene：${objs.filter(Boolean).length} 对象（Canvas 下 = Camera + hero-bg + login_ui 树，实例根 ${instanceStubIds.length} 枚）`);
 
 //#endregion

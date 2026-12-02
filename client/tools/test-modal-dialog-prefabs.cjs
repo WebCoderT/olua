@@ -74,8 +74,8 @@ try {
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const loginSrc = read("assets/ui/Login.ts");
   const gameSrc = read("assets/ui/Game.ts");
-  // #1815 起登录页整版静态化：Login 组件挂在 LoginView.prefab 根，选服 prefab 绑定随组件进了 prefab
-  const loginScene = read("assets/ui/prefabs/scenes/LoginView.prefab");
+  // #1815 起登录页整版静态化，#1819 起界面直接建进 Login.scene：Login 组件挂在场景 login_ui 树根
+  const loginScene = read("assets/scenes/Login.scene");
   const gameScene = read("assets/scenes/Game.scene");
   const tabItemSrc = read("assets/ui/components/dialogs/TabItem.ts");
   const zoneDialogSrc = read("assets/ui/components/dialogs/ZoneSelectDialog.ts");
@@ -464,9 +464,9 @@ try {
   check("Game.ts 有 reportDialogPrefab 的 @property", /@property\(\{ type: Prefab \}\)\s*\n\s*reportDialogPrefab: Prefab \| null = null;/.test(gameSrc));
   check("Game.ts 在 start 里注入给两个 Body", /ChannelSelectBody\.setPrefab\(this\.channelSelectDialogPrefab\)/.test(gameSrc) && /ReportDialogBody\.setPrefab\(this\.reportDialogPrefab\)/.test(gameSrc));
 
-  // 场景 / prefab uuid == meta（选服在 LoginView.prefab，选线与举报在 Game）
+  // 场景 uuid == meta（选服在 Login.scene，选线与举报在 Game）
   for (const [key, sceneText, sceneName] of [
-    ["zone", loginScene, "LoginView.prefab"],
+    ["zone", loginScene, "Login.scene"],
     ["channel", gameScene, "Game.scene"],
     ["report", gameScene, "Game.scene"],
   ]) {

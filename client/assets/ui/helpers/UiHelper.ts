@@ -501,7 +501,8 @@ export default class UiHelper {
    * 这里额外把 DOM 草稿同步进 Label 让组词预览可见（仅改显示层，不动 EditBox.string，提交后引擎自己会同步）。
    * 密码框不走这套：登录页的掩码圆点依赖 DOM 显示。
    */
-  private static keepLabelVisibleWhileEditing(node: Node, editBox: EditBox) {
+  // Login.ts（#1819）也接这套（登录界面静态化后不再走 createInputBox 工厂，双保险由调用方显式接）
+  static keepLabelVisibleWhileEditing(node: Node, editBox: EditBox) {
     node.on(EditBox.EventType.EDITING_DID_BEGAN, () => {
       // 引擎的事件在 _showDom（藏 Label）之前发出，延一拍等引擎藏完再点亮，否则会被盖回去
       setTimeout(() => {
@@ -522,7 +523,7 @@ export default class UiHelper {
    * 把正在编辑的 DOM input 文字藏成透明（只留光标），并装上「组词预览」监听。
    * 引擎每次 beginEditing 都会按 Label 颜色重设 DOM 文字色，因此每个编辑会话都要重新藏一次。
    */
-  private static hideDomInputText(editBox: EditBox) {
+  static hideDomInputText(editBox: EditBox) {
     const domDocument: Document | undefined = (globalThis as { document?: Document }).document;
     if (!domDocument) return;
     const element = domDocument.activeElement as (HTMLInputElement & { dataset?: DOMStringMap }) | null;
