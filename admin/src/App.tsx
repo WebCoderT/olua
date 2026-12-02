@@ -29,6 +29,7 @@ import { TeleportsPage } from "./pages/TeleportsPage";
 import { WorldMapPage } from "./pages/WorldMapPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
 import { RedPacketsPage } from "./pages/RedPacketsPage";
+import { LotteryPoolsPage } from "./pages/LotteryPoolsPage";
 import { NoblesPage } from "./pages/NoblesPage";
 import { ExchangeRatePage } from "./pages/ExchangeRatePage";
 import { RebirthsPage } from "./pages/RebirthsPage";
@@ -326,6 +327,14 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <RedPacketsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="lottery-pools"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <LotteryPoolsPage />
               </RequirePermission>
             }
           />
