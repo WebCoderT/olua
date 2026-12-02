@@ -367,6 +367,87 @@ export const mallDialogPrefab = {
 
 //#endregion
 
+//#region NPC 商店弹窗
+
+/**
+ * NPC 商店弹窗布局（组件见 ui/components/dialogs/NpcShopDialog；#1820 设计稿）
+ *
+ * NPC 向玩家售卖物品的弹窗（与商城的分页卡片不同：货单通常是一小份清单，走滚动列表）。
+ * 面板走标准弹窗框（createDialog：眉题 NPC SHOP / 标题「商店」），600×480。
+ * 纵向节奏：余额胶囊（右上）→ 商品滚动列表 → 空态提示。
+ *
+ * **设计稿边界**（#1820）：prefab / Body / 弹窗骨架与数据接口（setBalance / setGoods）
+ * 在本刀落地；真实货单数据（npc_shops 表）、购买接口、npcClicks feature 路由接入
+ * 留给后续 issue —— 打开后默认空态。
+ */
+export const npcShopDialogLayout = {
+  name: "npc_shop_dialog",
+  title: "商店",
+  eyebrow: "NPC SHOP",
+  size: new Size(600, 480),
+  /** 绑定元宝余额胶囊（几何与商城同款：金点 + 文字，右上角，右缘距面板 12） */
+  balance: { position: new Vec2(188, 186), size: new Size(200, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
+  /** 商品滚动列表（556×290：宽 = 面板 − 2×22 边距；顶 151 与胶囊底 171 间距 20） */
+  list: { name: "npc_shop_list", position: new Vec2(0, 6), size: new Size(556, 290), rowGap: 6 },
+  /** 空态提示（货单为空 / 还没接数据源时显示，默认隐藏） */
+  emptyTip: { name: "npc_shop_empty_tip", position: new Vec2(0, 6), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  /**
+   * 商品行（`NpcShopRow.prefab`，556×48；行内坐标以行中心为原点）
+   *
+   * 左图标（40×40）→ 名称（左对齐）→ 价格（金色右对齐）→ 购买按钮（右贴边）：
+   * 图标左缘距行左 16、图标与文字间距 12、价格块右缘与按钮左缘间距 12、按钮右缘距行右 16。
+   */
+  row: {
+    size: new Size(556, 48),
+    iconSize: new Size(40, 40),
+    iconX: -242,
+    /** 名称块：图标右缘 −222 + 间距 12 → 左缘 −210，宽 260 → 中心 −80 */
+    name: { x: -80, width: 260, fontSize: T.fontSize.f13, color: T.text[1] },
+    /** 价格块（金色，右对齐）：按钮左缘 206 − 间距 12 → 右缘 194，宽 120 → 中心 134 */
+    price: { x: 134, width: 120, fontSize: T.fontSize.f12, color: T.gold[4] },
+    buyButton: { x: 234, size: new Size(56, 24), fontSize: T.fontSize.f12 },
+    /** 编辑器样板行（运行时按货单重建，文案只是示意；取快照 drugs 表 drug_hp_1 的真实名） */
+    sample: { name: "金创药（小）", price: "50" },
+  },
+};
+
+/**
+ * NPC 商店窗本体 prefab 的运行时契约（#1820 设计稿）
+ *
+ * 静态件（余额胶囊 / 滚动列表 / 空态提示）在 `ui/prefabs/dialogs/NpcShopDialog.prefab`，
+ * 组件引用走 `NpcShopBody` 的 @property；本契约是**单测断言 prefab 结构的单一真相**。
+ *
+ * ⚠️ 商品行不在本体里（行数随货单变），滚动框里只有**一枚** `NpcShopRow.prefab` 实例
+ * 当编辑器样板（#1667）—— 行清单由 `NpcShopDialog.setGoods` 运行时按 `rowPrefab` 重建。
+ */
+export const npcShopDialogPrefab = {
+  name: "NpcShopDialog",
+  nodes: {
+    bindGold: "npc_shop_bind_gold",
+    list: "npc_shop_list",
+    content: "npc_shop_list_content",
+    emptyTip: "npc_shop_empty_tip",
+  },
+};
+
+/**
+ * 商品行 prefab 的运行时契约（#1820 设计稿）
+ *
+ * 行结构在 `ui/prefabs/dialogs/NpcShopRow.prefab`（`NpcShopRow` 组件承载引用），
+ * 图标 / 名称 / 价格 / 购买回调由 `setData` 运行时填。
+ */
+export const npcShopRowPrefab = {
+  name: "NpcShopRow",
+  nodes: {
+    iconSlot: "npc_shop_row_icon",
+    name: "npc_shop_row_name",
+    price: "npc_shop_row_price",
+    buyButton: "npc_shop_row_buy",
+  },
+};
+
+//#endregion
+
 //#region 技能列表弹窗
 
 /** 技能列表弹窗布局 */

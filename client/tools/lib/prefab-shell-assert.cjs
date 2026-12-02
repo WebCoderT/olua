@@ -58,6 +58,7 @@ const NESTED_SHELL_PREFABS = [
   "MallDialog",
   "MapPreviewDialog",
   "MapTeleportDialog",
+  "NpcShopDialog",
   "PartyDialog",
   "QuestDetailDialog",
   "QuestDialog",
