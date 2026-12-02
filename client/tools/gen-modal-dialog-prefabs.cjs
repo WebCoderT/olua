@@ -23,7 +23,7 @@
  */
 const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
-const { addScrim } = require("./lib/lib-parts.cjs");
+const { addScrim, addPanel, addGlassPanel } = require("./lib/lib-parts.cjs");
 
 /** 屏幕尺寸 = configs/utils/layout/ScreenLayout.designResolution（本项目只有一个分辨率） */
 const SCREEN = { width: 1920, height: 1080 };
@@ -57,8 +57,9 @@ function buildZone() {
 
   const W = 560;
   const H = 500;
-  const panel = b.vectorPlate("zone_select_panel", root, { w: W, h: H });
-
+  const panel = addPanel(b, root, { name: "zone_select_panel", w: W, h: H });
+  let title, hint, list, content, row, tag, close;
+  b.mountChildren(panel, () => {
   const eyebrow = eyebrowAt(W, H);
   b.text("zone_select_panel_eyebrow", panel, {
     x: eyebrow.x,
@@ -70,7 +71,7 @@ function buildZone() {
     color: TOKENS.gold[2],
     hAlign: 0,
   });
-  const title = b.text("zone_select_title", panel, {
+  title = b.text("zone_select_title", panel, {
     x: 0,
     y: 220,
     w: 480,
@@ -79,7 +80,7 @@ function buildZone() {
     fontSize: 18,
     color: TOKENS.ember[4],
   });
-  const hint = b.text("zone_select_hint", panel, {
+  hint = b.text("zone_select_hint", panel, {
     x: 0,
     y: 188,
     w: 500,
@@ -91,8 +92,10 @@ function buildZone() {
 
   // 区列表：视口固定 500×356，内容顶对齐 + 纵向 Layout（行间距 = layout.row.gap 10）
   const VIEW = { width: 500, height: 356 };
-  const list = b.group("zone_select_list", panel, { x: 0, y: -20, w: VIEW.width, h: VIEW.height });
-  const content = b.group("zone_select_list_content", list, {
+  b.objs[panel]._children = [];
+  list = b.group("zone_select_list", panel, { x: 0, y: -20, w: VIEW.width, h: VIEW.height });
+  delete b.objs[panel]._children;
+  content = b.group("zone_select_list_content", list, {
     x: 0,
     y: VIEW.height / 2,
     w: VIEW.width,
@@ -103,11 +106,14 @@ function buildZone() {
   b.scrollView(list, content);
 
   // 模板区（整块 inactive）：行 / 角标
+  b.objs[panel]._children = [];
   const templates = b.node("zone_select_templates", panel, { active: false });
+  delete b.objs[panel]._children;
   b.ui(templates, 0, 0);
 
   const ROW = { width: 496, height: 58 };
-  const row = b.glassPanel("zone_select_row", templates, {
+  row = addGlassPanel(b, templates, {
+    name: "zone_select_row",
     active: false,
     w: ROW.width,
     h: ROW.height,
@@ -115,27 +121,31 @@ function buildZone() {
     border: TOKENS.surface[3],
     radius: 6,
   });
-  const rowName = b.text("zone_select_row_name", row, {
-    x: -178,
-    y: 0,
-    w: 200,
-    h: 22,
-    text: "比奇城",
-    fontSize: 16,
-    color: TOKENS.text[1],
-  });
-  const rowMeta = b.text("zone_select_row_meta", row, {
-    x: -18,
-    y: 0,
-    w: 220,
-    h: 18,
-    text: "开放中",
-    fontSize: 12,
-    color: TOKENS.text[3],
+  let rowName, rowMeta;
+  b.mountChildren(row, () => {
+    rowName = b.text("zone_select_row_name", row, {
+      x: -178,
+      y: 0,
+      w: 200,
+      h: 22,
+      text: "比奇城",
+      fontSize: 16,
+      color: TOKENS.text[1],
+    });
+    rowMeta = b.text("zone_select_row_meta", row, {
+      x: -18,
+      y: 0,
+      w: 220,
+      h: 18,
+      text: "开放中",
+      fontSize: 12,
+      color: TOKENS.text[3],
+    });
   });
 
   const TAG = { width: 56, height: 20 };
-  const tag = b.glassPanel("zone_select_tag", templates, {
+  tag = addGlassPanel(b, templates, {
+    name: "zone_select_tag",
     active: false,
     w: TAG.width,
     h: TAG.height,
@@ -143,17 +153,20 @@ function buildZone() {
     border: TOKENS.line[3],
     radius: TAG.height / 2,
   });
-  const tagLabel = b.text("zone_select_tag_label", tag, {
-    x: 0,
-    y: 0,
-    w: TAG.width,
-    h: TAG.height,
-    text: "上次在",
-    fontSize: 11,
-    color: TOKENS.gold[4],
+  let tagLabel;
+  b.mountChildren(tag, () => {
+    tagLabel = b.text("zone_select_tag_label", tag, {
+      x: 0,
+      y: 0,
+      w: TAG.width,
+      h: TAG.height,
+      text: "上次在",
+      fontSize: 11,
+      color: TOKENS.gold[4],
+    });
   });
 
-  const close = b.toneButton("zone_select_close_button", panel, {
+  close = b.toneButton("zone_select_close_button", panel, {
     x: 0,
     y: -218,
     w: 123,
@@ -161,6 +174,7 @@ function buildZone() {
     text: "取消",
     fontSize: 14,
     tone: "normal",
+  });
   });
 
   b.custom(BODY.zone, root, {
@@ -183,8 +197,9 @@ function buildChannel() {
 
   const W = 420;
   const H = 400;
-  const panel = b.vectorPlate("channel_select_panel", root, { w: W, h: H });
-
+  const panel = addPanel(b, root, { name: "channel_select_panel", w: W, h: H });
+  let title, hint, list, content, row, tag, close;
+  b.mountChildren(panel, () => {
   const eyebrow = eyebrowAt(W, H);
   b.text("channel_select_panel_eyebrow", panel, {
     x: eyebrow.x,
@@ -196,7 +211,7 @@ function buildChannel() {
     color: TOKENS.gold[2],
     hAlign: 0,
   });
-  const title = b.text("channel_select_title", panel, {
+  title = b.text("channel_select_title", panel, {
     x: 0,
     y: 170,
     w: 360,
@@ -205,7 +220,7 @@ function buildChannel() {
     fontSize: 18,
     color: TOKENS.ember[4],
   });
-  const hint = b.text("channel_select_hint", panel, {
+  hint = b.text("channel_select_hint", panel, {
     x: 0,
     y: 142,
     w: 380,
@@ -217,8 +232,10 @@ function buildChannel() {
 
   // 线列表：视口固定 372×240，内容顶对齐 + 纵向 Layout（行间距 = layout.row.gap 10）
   const VIEW = { width: 372, height: 240 };
-  const list = b.group("channel_select_list", panel, { x: 0, y: -8, w: VIEW.width, h: VIEW.height });
-  const content = b.group("channel_select_list_content", list, {
+  b.objs[panel]._children = [];
+  list = b.group("channel_select_list", panel, { x: 0, y: -8, w: VIEW.width, h: VIEW.height });
+  delete b.objs[panel]._children;
+  content = b.group("channel_select_list_content", list, {
     x: 0,
     y: VIEW.height / 2,
     w: VIEW.width,
@@ -229,11 +246,14 @@ function buildChannel() {
   b.scrollView(list, content);
 
   // 模板区（整块 inactive）：行 / 「当前」角标
+  b.objs[panel]._children = [];
   const templates = b.node("channel_select_templates", panel, { active: false });
+  delete b.objs[panel]._children;
   b.ui(templates, 0, 0);
 
   const ROW = { width: 368, height: 52 };
-  const row = b.glassPanel("channel_select_row", templates, {
+  row = addGlassPanel(b, templates, {
+    name: "channel_select_row",
     active: false,
     w: ROW.width,
     h: ROW.height,
@@ -241,18 +261,22 @@ function buildChannel() {
     border: TOKENS.surface[3],
     radius: 6,
   });
-  const rowName = b.text("channel_select_row_name", row, {
-    x: -120,
-    y: 0,
-    w: 180,
-    h: 22,
-    text: "1线",
-    fontSize: 16,
-    color: TOKENS.text[1],
+  let rowName;
+  b.mountChildren(row, () => {
+    rowName = b.text("channel_select_row_name", row, {
+      x: -120,
+      y: 0,
+      w: 180,
+      h: 22,
+      text: "1线",
+      fontSize: 16,
+      color: TOKENS.text[1],
+    });
   });
 
   const TAG = { width: 52, height: 20 };
-  const tag = b.glassPanel("channel_select_tag", templates, {
+  tag = addGlassPanel(b, templates, {
+    name: "channel_select_tag",
     active: false,
     w: TAG.width,
     h: TAG.height,
@@ -260,17 +284,20 @@ function buildChannel() {
     border: TOKENS.line[3],
     radius: TAG.height / 2,
   });
-  const tagLabel = b.text("channel_select_tag_label", tag, {
-    x: 0,
-    y: 0,
-    w: TAG.width,
-    h: TAG.height,
-    text: "当前",
-    fontSize: 11,
-    color: TOKENS.gold[4],
+  let tagLabel;
+  b.mountChildren(tag, () => {
+    tagLabel = b.text("channel_select_tag_label", tag, {
+      x: 0,
+      y: 0,
+      w: TAG.width,
+      h: TAG.height,
+      text: "当前",
+      fontSize: 11,
+      color: TOKENS.gold[4],
+    });
   });
 
-  const close = b.toneButton("channel_select_close_button", panel, {
+  close = b.toneButton("channel_select_close_button", panel, {
     x: 0,
     y: -158,
     w: 123,
@@ -278,6 +305,7 @@ function buildChannel() {
     text: "取消",
     fontSize: 14,
     tone: "normal",
+  });
   });
 
   b.custom(BODY.channel, root, {
@@ -300,8 +328,9 @@ function buildReport() {
 
   const W = 460;
   const H = 320;
-  const panel = b.vectorPlate("report_panel", root, { w: W, h: H });
-
+  const panel = addPanel(b, root, { name: "report_panel", w: W, h: H });
+  let title, hint, tabBar, reasonSlot, submit, cancel;
+  b.mountChildren(panel, () => {
   const eyebrow = eyebrowAt(W, H);
   b.text("report_panel_eyebrow", panel, {
     x: eyebrow.x,
@@ -313,7 +342,7 @@ function buildReport() {
     color: TOKENS.gold[2],
     hAlign: 0,
   });
-  const title = b.text("report_title", panel, {
+  title = b.text("report_title", panel, {
     x: 0,
     y: 122,
     w: 400,
@@ -322,7 +351,7 @@ function buildReport() {
     fontSize: 16,
     color: TOKENS.ember[4],
   });
-  const hint = b.text("report_hint", panel, {
+  hint = b.text("report_hint", panel, {
     x: 0,
     y: 86,
     w: 400,
@@ -342,7 +371,7 @@ function buildReport() {
     fontSize: 12,
   };
   // 类别页签条（#1681：一条 `TabBar.prefab` 实例装四颗页签；款式统一取邮件窗基准）
-  const tabBar = addTabBar(b, panel, {
+  tabBar = addTabBar(b, panel, {
     name: "report_dialog_categories",
     x: 0,
     y: CATEGORY.y,
@@ -353,9 +382,11 @@ function buildReport() {
   });
   // 补充说明：只给槽位，EditBox 运行时由 UiHelper.createInputBox 建进去
   // （引擎自建 TEXT_LABEL / PLACEHOLDER_LABEL + Web 端 DOM 覆盖层的既有坑，序列化进 prefab 风险高、收益低）
-  const reasonSlot = b.group("report_reason_slot", panel, { x: 0, y: -14, w: 400, h: 30 });
+  b.objs[panel]._children = [];
+  reasonSlot = b.group("report_reason_slot", panel, { x: 0, y: -14, w: 400, h: 30 });
+  delete b.objs[panel]._children;
 
-  const submit = b.toneButton("report_submit_button", panel, {
+  submit = b.toneButton("report_submit_button", panel, {
     x: -90,
     y: -110,
     w: 123,
@@ -364,7 +395,7 @@ function buildReport() {
     fontSize: 14,
     tone: "normal",
   });
-  const cancel = b.toneButton("report_cancel_button", panel, {
+  cancel = b.toneButton("report_cancel_button", panel, {
     x: 90,
     y: -110,
     w: 123,
@@ -372,6 +403,7 @@ function buildReport() {
     text: "取消",
     fontSize: 14,
     tone: "normal",
+  });
   });
 
   b.custom(BODY.report, root, {

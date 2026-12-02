@@ -23,9 +23,13 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("AutoFightButtonView")
 @executeInEditMode
 export default class AutoFightButtonView extends Component {
-  /** 底板（GlassPanel：边框色随开关切换） */
-  @property(GlassPanel)
-  public plate: GlassPanel | null = null;
+  /** 底板节点（#1795：GlassPanel 实例，组件从节点上取） */
+  @property({ type: Node })
+  public plateNode: Node | null = null;
+  /** 底板 GlassPanel 组件（边框色随开关切换） */
+  public get plate(): GlassPanel | null {
+    return this.plateNode?.getComponent(GlassPanel) ?? null;
+  }
   /** 开启态外圈（比底板四周各大 1px，常态隐藏） */
   @property(Node)
   public ring: Node | null = null;

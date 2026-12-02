@@ -17,6 +17,7 @@
  * 用法：node client/tools/gen-hover-tip-prefab.cjs
  */
 const { PrefabBuilder, color, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
@@ -53,23 +54,7 @@ b.text("hover_tip_eyebrow", root, {
 // 标题行：横向排列（图标 28×28 + 加粗标题），与旧工厂 createHoverTipTitle 同构
 const header = b.group("hover_tip_header", root, { x: 0, y: 0, w: ROW.width, h: TITLE.iconSize });
 b.layout(header, { type: "horizontal", resizeMode: 0, spacingX: 8 });
-const iconNode = b.group("hover_tip_icon", header, { x: 0, y: 0, w: TITLE.iconSize, h: TITLE.iconSize });
-b.component("cc.Sprite", iconNode, {
-  _customMaterial: null,
-  _srcBlendFactor: 2,
-  _dstBlendFactor: 4,
-  _color: color(255, 255, 255),
-  _spriteFrame: null,
-  _type: 0,
-  _fillType: 0,
-  _sizeMode: 0,
-  _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 },
-  _fillStart: 0,
-  _fillRange: 0,
-  _isTrimmedMode: false,
-  _useGrayscale: false,
-  _atlas: null,
-});
+const iconNode = addSpriteSlot(b, header, { name: "hover_tip_icon", x: 0, y: 0, w: TITLE.iconSize, h: TITLE.iconSize, color: color(255, 255, 255) });
 const titleNode = b.text("hover_tip_title", header, {
   x: 0,
   y: 0,
@@ -113,7 +98,7 @@ const descNode = b.text("hover_tip_description", templates, {
 // 根挂 Body 组件：@property 回填（icon 是 Sprite 组件、其余三段是 Label 组件，都不能给节点 id）
 b.custom(scriptType("ui/components/dialogs/HoverTipBody.ts.meta"), root, {
   header: { __id__: header },
-  icon: { __id__: b.compIdOf(iconNode, "cc.Sprite") },
+  iconNode: { __id__: iconNode },
   titleNode: { __id__: titleNode },
   rowTemplateNode: { __id__: rowNode },
   descriptionTemplateNode: { __id__: descNode },

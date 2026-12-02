@@ -22,6 +22,7 @@
 const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
 const { LIST_ROW_REL, listRowOverrides } = require("./lib/prefab-content.cjs");
+const { addGlassPanel, addDivider } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 页签两态配色（`layout.tabs` 的五个字段，队伍窗沿用「金底深字 / 暗底亮字」） */
@@ -188,8 +189,9 @@ function buildAnnouncementBoard() {
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: "公告", eyebrow: "NOTICE · N" });
 
-  // ③ 右栏外框（GlassPanel：先填边框色、再内缩 1px 填底）
-  b.glassPanel("announcement_detail_frame", root, {
+  // ③ 右栏外框（lib/GlassPanel.prefab 实例：先填边框色、再内缩 1px 填底）
+  addGlassPanel(b, root, {
+    name: "announcement_detail_frame",
     x: DETAIL.x,
     y: LIST.y,
     w: DETAIL.frame.width,
@@ -199,7 +201,7 @@ function buildAnnouncementBoard() {
     radius: T.radius.r2,
   });
 
-  // ④ 标题 / 元信息 / 分隔线（分隔线是 FillRect：1px 描边实机不渲染）
+  // ④ 标题 / 元信息 / 分隔线（分隔线是 lib/Divider.prefab 实例）
   const title = b.text("announcement_detail_title", root, {
     x: DETAIL.title.x,
     y: DETAIL.title.y,
@@ -218,12 +220,13 @@ function buildAnnouncementBoard() {
     fontSize: 11,
     color: T.text[4],
   });
-  b.fillRect("announcement_detail_title_divider", root, {
+  addDivider(b, root, {
+    name: "announcement_detail_title_divider",
     x: DETAIL.x,
     y: DETAIL.divider.y,
     w: DETAIL.divider.width,
     h: 1,
-    fill: T.line[1],
+    color: T.line[1],
   });
 
   // ⑤ 左列表视口 / 正文视口（两块滚动区，行距 = layout.list.itemGap / 缺省 3）

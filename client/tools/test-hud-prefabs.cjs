@@ -8,6 +8,8 @@
  *    （根位置与子组件摆位全部由 prefab 承载，配置里不留死字段）
  */
 const { flattenText, isTextNode } = require("./lib/prefab-text-assert.cjs");
+// #1795：小地图 / 消息记录的 Sprite 类静态件换成 lib 实例后，先展开再按实体节点断言
+const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -122,7 +124,7 @@ try {
 
   // ── A. prefab 结构 ──
   for (const [name, contract] of PREFABS) {
-    const objs = flattenText(read(`assets/ui/prefabs/hud/${name}.prefab`));
+    const objs = expandInstances(flattenText(read(`assets/ui/prefabs/hud/${name}.prefab`)));
     const meta = JSON.parse(read(`assets/ui/prefabs/hud/${name}.prefab.meta`));
     const nodes = objs.filter((o) => o.__type__ === "cc.Node");
     const byName = (n) => nodes.find((x) => x._name === n);
@@ -158,7 +160,8 @@ try {
 
   // VectorPlate 在位：SmallMap/Panel、ChatBox/Box、MessageLog/Plate
   for (const [file, node] of [["SmallMap", "Panel"], ["ChatBox", "Box"], ["MessageLog", "Plate"]]) {
-    const objs = flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`));
+    // #1795：SmallMap/Panel 已是 lib/Panel.prefab 实例，展开后才有实体组件可读
+    const objs = expandInstances(flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`)));
     const target = objs.find((o) => o.__type__ === "cc.Node" && o._name === node);
     const hasVp = target && target._components.some((c) => objs[c.__id__].__type__ === vectorPlateType);
     check(`${file}/${node} 挂 VectorPlate（面板外观可编辑器改）`, !!hasVp);
@@ -166,7 +169,8 @@ try {
 
   // ── A2. #1471/#1475：SmallMap 内容区静态层在 prefab（编辑器所见即运行时所得；用户版四层装饰件已删）──
   {
-    const smObjs = JSON.parse(read("assets/ui/prefabs/hud/SmallMap.prefab"));
+    // #1795：底图 / 网格 / 面板都已是 lib 实例，展开成实体节点后才能读 spriteFrame / UIOpacity
+    const smObjs = expandInstances(flattenText(read("assets/ui/prefabs/hud/SmallMap.prefab")));
     const smPaths = contracts.smallMapPrefab; // 契约本体就是 nodes 映射
     // 视口下三个动态层按运行时同构顺序排列（底图 → 网格 → 路线层）
     const viewNode = resolvePath(smObjs, smPaths.view);

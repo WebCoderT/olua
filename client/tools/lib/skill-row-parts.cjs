@@ -16,6 +16,7 @@
  * `wrappedHeight(说明, 198, 10, 14, 4)` 现算，prefab 里编不出来。
  */
 const { scriptType, TOKENS } = require("./prefab-builder.cjs");
+const { addSpriteSlot } = require("./lib-parts.cjs");
 
 const T = TOKENS;
 
@@ -56,28 +57,13 @@ function addSkillRow(b, parentId, opt = {}) {
   const previewDescHeight = R.desc.lineHeight * 2;
   const descCenterY = top - R.desc.paddingY - R.desc.nameHeight - R.desc.gap - previewDescHeight / 2;
 
-  // 图标：空 Sprite 槽（运行时按技能加载 spriteFrame；未学习置灰）
-  const icon = b.group("skill_icon", root, {
+  // 图标：lib/SpriteSlot.prefab 实例（运行时按技能加载 spriteFrame；未学习置灰）
+  const icon = addSpriteSlot(b, root, {
+    name: "skill_icon",
     x: left + R.iconInsetLeft + R.iconSize / 2,
     y: iconCenterY,
     w: R.iconSize,
     h: R.iconSize,
-  });
-  b.component("cc.Sprite", icon, {
-    _customMaterial: null,
-    _srcBlendFactor: 2,
-    _dstBlendFactor: 4,
-    _color: { __type__: "cc.Color", r: 255, g: 255, b: 255, a: 255 },
-    _spriteFrame: null,
-    _type: 0,
-    _fillType: 0,
-    _sizeMode: 0,
-    _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 },
-    _fillStart: 0,
-    _fillRange: 0,
-    _isTrimmedMode: true,
-    _useGrayscale: false,
-    _atlas: null,
   });
 
   // 名称（左对齐，宽度让出快捷键那一列）+ 说明（换行）+ 快捷键（右对齐）

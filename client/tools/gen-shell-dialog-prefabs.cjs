@@ -24,6 +24,7 @@ const { PrefabBuilder, scriptType, TOKENS , addNestedShell, prefabRef: prefabRef
 const { readMapGroups } = require("./lib/config-seed.cjs");
 // #1791 → #1793：传送弹窗的标题 / 网格 / 格子三件内容件，构造与各自 prefab 共用一份
 const { MAP_TELEPORT, MAP_TELEPORT_PARTS, addMapGroupBlock } = require("./lib/map-teleport-parts.cjs");
+const { addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
@@ -93,7 +94,7 @@ function buildSettings() {
   for (const row of ROWS) {
     const rowNode = b.group(row.node, root, { x: 0, y: row.y, w: 400, h: 52 });
     // 行底板：HUD 常驻件同款玻璃底（半透明暖褐 + 一圈弱金线；直角，见 layout 调用处的 0）
-    b.glassPanel(`${row.node}_plate`, rowNode, { w: 400, h: 52, radius: 0, fill: T.surface.glass, border: T.line[2] });
+    addGlassPanel(b, rowNode, { name: `${row.node}_plate`, w: 400, h: 52, radius: 0, fill: T.surface.glass, border: T.line[2] });
     const name = b.text(row.name, rowNode, { x: -74, y: 12, w: 236, h: 20, text: row.nameText, fontSize: 14, color: T.text[1], hAlign: 0 });
     const desc = b.text(row.desc, rowNode, { x: -68, y: -11, w: 248, h: 16, text: row.descText, fontSize: 11, color: T.text[3], hAlign: 0 });
     const button = b.toneButton(row.button, rowNode, { x: 134, y: 0, w: 100, h: 32, text: row.nameText, fontSize: 12, tone: row.tone });

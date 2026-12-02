@@ -22,6 +22,8 @@ const path = require("path");
 const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require("./lib/prefab-shell-assert.cjs");
 /** #1689：按钮是 lib 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+/** #1795：可见件全是 lib 实例，断言按「是哪枚库件 + override」读 */
+const { isInstanceOf } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -343,7 +345,7 @@ try {
       cards.forEach((card, index) => {
         check(`卡 ${index + 1} 名字 = ${shortcutCards.prefix}${index + 1}`, card._name === `${shortcutCards.prefix}${index + 1}`, card._name);
         check(`卡 ${index + 1} 尺寸 = configs.keySize`, sizeOf(card)?.width === shortcut.keyWidth && sizeOf(card)?.height === shortcut.keyHeight, `${sizeOf(card)?.width}×${sizeOf(card)?.height}`);
-        check(`卡 ${index + 1} 底板是 GlassPanel`, !!compOf(byName(`${card._name}_plate`), TYPES.glassPanel));
+        check(`卡 ${index + 1} 底板是 lib/GlassPanel.prefab 实例`, isInstanceOf(objs, byName(`${card._name}_plate`), "GlassPanel"));
         check(`卡 ${index + 1} 有数字 Label`, !!compOf(byName(`${card._name}${shortcutCards.numSuffix}`), "cc.Label"));
         check(`卡 ${index + 1} 有技能名 Label`, !!compOf(byName(`${card._name}${shortcutCards.skillSuffix}`), "cc.Label"));
       });

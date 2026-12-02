@@ -8,10 +8,12 @@
  *
  * 几何与配色全部抄 `configs/hudLayout.bottomBarLayout.navButton / shortcutSlot` 与 `tokens`；
  * 图标本身是矢量（没有组件载体）→ prefab 只给同尺寸槽位，运行时由 View 组件现画 / 填 SpriteFrame。
+ * 底板 / 贴图槽都是 `lib/` 基础件的嵌套实例（#1795），差异走 override。
  *
  * 用法：node client/tools/gen-hud-bottom-bar-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
+const { addGlassPanel, addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 底栏功能入口（`bottomBarLayout.navButton`） */
@@ -31,33 +33,14 @@ const SLOT = {
   empty: { x: 0, y: 2, w: 48, h: 16, fontSize: 12, text: "空" },
 };
 
-/** 空帧 Sprite（运行时 `updateNodeIcon` 填帧；口径同 `UiHelper.createSprite`：CUSTOM + trim=false） */
-function sprite(b, nodeId) {
-  b.component("cc.Sprite", nodeId, {
-    _customMaterial: null,
-    _srcBlendFactor: 2,
-    _dstBlendFactor: 4,
-    _color: color(255, 255, 255),
-    _spriteFrame: null,
-    _type: 0,
-    _fillType: 0,
-    _sizeMode: 0,
-    _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 },
-    _fillStart: 0,
-    _fillRange: 0,
-    _isTrimmedMode: false,
-    _useGrayscale: false,
-    _atlas: null,
-  });
-}
-
 /** 底部功能入口按钮（组件 `BottomNavButtonView`） */
 function buildBottomNavButton() {
   const b = new PrefabBuilder("BottomNavButton");
   const root = b.node("BottomNavButton", null, {});
   b.ui(root, NAV.size, NAV.size);
 
-  const plate = b.glassPanel("NavPlate", root, {
+  const plate = addGlassPanel(b, root, {
+    name: "NavPlate",
     w: NAV.size,
     h: NAV.size,
     radius: NAV.radius,
@@ -86,7 +69,7 @@ function buildBottomNavButton() {
   });
 
   b.custom(scriptType("ui/components/hud/BottomNavButtonView.ts.meta"), root, {
-    plate: { __id__: b.compIdOf(plate, scriptType("ui/components/common/GlassPanel.ts.meta")) },
+    plateNode: { __id__: plate },
     icon: { __id__: icon },
     labelNode: { __id__: label },
     keyLabelNode: { __id__: key },
@@ -105,16 +88,16 @@ function buildShortcutKeySlot() {
   const root = b.node("ShortcutKeySlot", null, {});
   b.ui(root, SLOT.size, SLOT.size);
 
-  const plate = b.glassPanel("SlotPlate", root, {
+  const plate = addGlassPanel(b, root, {
+    name: "SlotPlate",
     w: SLOT.size,
     h: SLOT.size,
     radius: SLOT.radius,
     fill: T.surface.glass,
     border: T.line[2],
   });
-  // 图标：空 Sprite 占满格子（加载到技能图标后由 updateNodeIcon 填帧）
-  const icon = b.group("SlotIcon", root, { w: SLOT.size, h: SLOT.size });
-  sprite(b, icon);
+  // 图标：空 Sprite 占满格子（加载到技能图标后由 updateNodeIcon 填帧）—— 不传 frame
+  const icon = addSpriteSlot(b, root, { name: "SlotIcon", w: SLOT.size, h: SLOT.size });
   // 空槽占位（未绑技能时显示）
   const empty = b.text("ShortcutEmpty", root, {
     x: SLOT.empty.x,
@@ -146,7 +129,7 @@ function buildShortcutKeySlot() {
   });
 
   b.custom(scriptType("ui/components/hud/ShortcutKeySlotView.ts.meta"), root, {
-    icon: { __id__: b.compIdOf(icon, "cc.Sprite") },
+    iconNode: { __id__: icon },
     emptyLabelNode: { __id__: empty },
     keyLabelNode: { __id__: key },
     cooldownLabelNode: { __id__: cooldown },

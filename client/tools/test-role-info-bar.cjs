@@ -11,6 +11,8 @@
 const fs = require("fs");
 const path = require("path");
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+// #1795：Sprite 类静态件已换成 lib 实例，展开后单测仍按「实体节点 + 组件」读（口径不变）
+const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -28,7 +30,7 @@ try {
   // ── A. prefab 结构 ──
   const prefabPath = path.join(PROJECT_ROOT, "assets/ui/prefabs/hud/RoleInfoBar.prefab");
   // #1676：文案是 `TextLabel.prefab` 的实例，展开成实体节点 + Label 后再断言（读的是盘上 override）
-  const objs = flattenText(fs.readFileSync(prefabPath, "utf8"));
+  const objs = expandInstances(flattenText(fs.readFileSync(prefabPath, "utf8")));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (name) => nodes.find((n) => n._name === name);
   const childrenOf = (name) => (byName(name)._children || []).map((c) => objs[c.__id__]);

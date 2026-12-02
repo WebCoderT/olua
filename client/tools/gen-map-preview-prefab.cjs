@@ -5,6 +5,7 @@
 const fs = require("fs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
 const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 const path = require("path");
 
 const ASSETS = path.resolve(__dirname, "../assets");
@@ -41,6 +42,7 @@ class PrefabBuilder {
     this.nestedRoots = []; // #1717：嵌套真壳实例占位节点
   }
   add(o) { this.objs.push(o); return this.objs.length - 1; }
+  instance(parentId, opt) { return appendPrefabInstance(this, parentId, opt); }
   node(name, parentId, children, components, x = 0, y = 0) {
     const id = this.add({
       __type__: "cc.Node", _name: name, _objFlags: 0,
@@ -124,7 +126,7 @@ class PrefabBuilder {
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
     const refKeys = [
       "_prefab", "__prefab", "node", "_parent", "_target",
-      "viewport", "preview", "previewSprite", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode",
+      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -175,9 +177,8 @@ class PrefabBuilder {
   // 预览图（Sprite，CUSTOM 尺寸；实际尺寸由组件按图比例算；缩放/平移改它的 scale / position）
   const preview = b.node("map_preview", viewport, [], [], 0, 0);
   const previewUt = b.uiTransform(MAX_W, MAX_H, preview);
-  const previewSprite = b.sprite(preview, MAX_W, MAX_H);
-  b.objs[preview]._components = [{ __id__: previewUt }, { __id__: previewSprite }];
-  b.objs[viewport]._children = [{ __id__: preview }];
+  const previewSpriteNode = addSpriteSlot(b, preview, { name: "map_preview_sprite", x: 0, y: 0, w: MAX_W, h: MAX_H, index: 0 });
+  b.objs[preview]._components = [{ __id__: previewUt }];
 
   // 三层：路线（最下）→ 点位 → 静态标记（最上）
   const route = b.node("small_map_route", preview, [], [], 0, 0);
@@ -196,7 +197,7 @@ class PrefabBuilder {
   const markersGfx = b.graphics(markers);
   b.objs[markers]._components = [{ __id__: markersUt }, { __id__: markersGfx }];
 
-  b.objs[preview]._children = [{ __id__: route }, { __id__: dots }, { __id__: markers }];
+  b.objs[preview]._children = [{ __id__: previewSpriteNode }, { __id__: route }, { __id__: dots }, { __id__: markers }];
 
   // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
   const hint = b.node("map_preview_hint", root, [], [], 0, -204);
@@ -206,7 +207,7 @@ class PrefabBuilder {
 
   // 本体组件
   const body = b.custom(BODY, root, {
-    viewport: null, preview: null, previewSprite: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
+    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
     previewY: -10, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
     hintInset: 16, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
     zoomMin: 1, zoomMax: 4, zoomStep: 0.15,
@@ -223,7 +224,7 @@ class PrefabBuilder {
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].viewport = { __id__: viewport };
   b.objs[body].preview = { __id__: preview };
-  b.objs[body].previewSprite = { __id__: previewSprite };
+  b.objs[body].previewSpriteNode = { __id__: previewSpriteNode };
   b.objs[body].routeLayer = { __id__: routeGfx };
   b.objs[body].dotsLayer = { __id__: dotsGfx };
   b.objs[body].markerLayer = { __id__: markers };

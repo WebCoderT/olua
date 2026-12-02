@@ -14,6 +14,7 @@
  * 用法：node client/tools/test-skill-detail-dialog.cjs
  */
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { isInstanceOf, geometry, overrideValue } = require("./lib/prefab-instance-assert.cjs");
 const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 const fs = require("fs");
@@ -170,8 +171,11 @@ try {
   check("内容容器是纵向 Layout + CONTAINER（数据行往下排）", compOf(content, "cc.Layout")?._layoutType === 2 && compOf(content, "cc.Layout")?._resizeMode === 1);
 
   const icon = byName(contract.nodes.icon);
-  check("图标是空 Sprite 槽（帧运行时填）", !!compOf(icon, "cc.Sprite") && compOf(icon, "cc.Sprite")._spriteFrame === null);
-  check("图标尺寸 = configs.icon.size", sizeOf(icon)?.width === num(layoutBlock, /icon: \{[^\n]*size: new Size\((\d+),/, "icon.width"));
+  // #1795：图标改成 lib/SpriteSlot.prefab 实例，占位节点没有组件/尺寸 —— 读实例来源与 override
+  const iconId = objs.indexOf(icon);
+  check("图标是 lib/SpriteSlot.prefab 实例（空 Sprite 槽，帧运行时填）",
+    isInstanceOf(objs, iconId, "SpriteSlot") && overrideValue(objs, iconId, ["_spriteFrame"]) === undefined);
+  check("图标尺寸 = configs.icon.size", geometry(objs, iconId).width === num(layoutBlock, /icon: \{[^\n]*size: new Size\((\d+),/, "icon.width"));
 
   const upgrade = byName(contract.nodes.upgradeButton);
   const tone = buttonPropsOf(objs, upgrade);

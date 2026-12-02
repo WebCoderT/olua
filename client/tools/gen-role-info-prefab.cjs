@@ -13,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
+const { addSpriteSlot, addCircle } = require("./lib/lib-parts.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -122,6 +123,10 @@ class PrefabBuilder {
   add(o) {
     this.objs.push(o);
     return this.objs.length - 1;
+  }
+  /** lib 基础件实例（#1795）：转发到公共 appendPrefabInstance，让本老生成器也能用 lib-parts helper */
+  instance(parentId, opt) {
+    return appendPrefabInstance(this, parentId, opt);
   }
   node(name, parentId, children, components, x = 0, y = 0) {
     const id = this.add({
@@ -468,11 +473,11 @@ class PrefabBuilder {
       const step = SLOT + SLOT_SPACING;
       const x = group.horizontal ? (index - (slots.length - 1) / 2) * step : 0;
       const y = group.horizontal ? 0 : group.height / 2 - SLOT / 2 - index * step;
-      const slotId = b.node(type, groupId, [], [], x, y);
-      const slotUt = b.uiTransform(SLOT, SLOT, slotId);
-      const slotSprite = b.sprite(slotId, frameOf(`resources/${imageSrc}.png.meta`));
-      b.objs[slotId]._components = [{ __id__: slotUt }, { __id__: slotSprite }];
-      slotIds.push(slotId);
+      // 13 个装备槽各有自己的静态 spriteFrame：逐个保留原 uuid（#1795 换成 SpriteSlot 实例）
+      slotIds.push(addSpriteSlot(b, groupId, {
+        name: type, x, y, w: SLOT, h: SLOT,
+        frame: frameOf(`resources/${imageSrc}.png.meta`),
+      }));
     });
     b.objs[groupId]._children = slotIds.map((id) => ({ __id__: id }));
     groupIds[key] = groupId;
@@ -497,11 +502,7 @@ class PrefabBuilder {
     const rowLayout = b.layout(rowId, { horizontal: true, spacing: 10 });
     b.objs[rowId]._components = [{ __id__: rowUt }, { __id__: rowLayout }];
     // 行内三件（HORIZONTAL + spacing 10，宽度 10 + 50 + 78 + 2×10 = 158 正好铺满）
-    const dotId = b.node("icon", rowId, [], [], -74, 0);
-    const dotUt = b.uiTransform(10, 10, dotId);
-    const dotGfx = b.graphics(dotId);
-    const dotComp = b.fillCircle(dotId, GOLD_3);
-    b.objs[dotId]._components = [{ __id__: dotUt }, { __id__: dotGfx }, { __id__: dotComp }];
+    const dotId = addCircle(b, rowId, { name: "icon", x: -74, y: 0, w: 10, h: 10, fill: GOLD_3 });
     const nameId = b.node("name", rowId, [], [], -34, 0);
     const nameUt = b.uiTransform(50, ATTR_LIST.rowHeight, nameId);
     const nameLabel = b.label(nameId, labelText, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 0, 1, white);

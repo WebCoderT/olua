@@ -23,6 +23,7 @@ const { flattenText, textLabelUuid } = require("./lib/prefab-text-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
 /** #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+const { isInstanceOf, overrideValue, geometry } = require("./lib/prefab-instance-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -322,8 +323,9 @@ try {
     // —— 面板 ——
     const panel = byName(nodesOf[key].panel);
     const expectedPanel = key === "report" ? report.panel : key === "zone" ? zone.panel : channel.panel;
-    check("面板是 VectorPlate（弹窗底板载体）", !!compOf(panel, TYPES.vectorPlate));
-    check("面板尺寸 = configs.panel.size", sizeOf(panel)?.width === expectedPanel.width && sizeOf(panel)?.height === expectedPanel.height, `${sizeOf(panel)?.width}×${sizeOf(panel)?.height}`);
+    check("面板是 lib/Panel.prefab 实例", isInstanceOf(objs, panel, "Panel"));
+    const panelGeo = geometry(objs, panel);
+    check("面板尺寸 = configs.panel.size", panelGeo.width === expectedPanel.width && panelGeo.height === expectedPanel.height, `${panelGeo.width}×${panelGeo.height}`);
     check("面板直属根", panel?._parent?.__id__ === objs.indexOf(root));
 
     // —— 眉题：createEyebrow 的公式（左内距 20 + 块宽 240 的一半，距顶 19 + 块高 14 的一半）——
@@ -362,12 +364,12 @@ try {
 
       // 行模板：inactive + GlassPanel（旧工厂 createRoundedPanel 的载体）+ 尺寸 / 圆角
       const row = byName(nodesOf[key].row);
-      check("行模板 inactive", row?._active === false);
+      check("行模板 inactive", overrideValue(objs, row, "_active") === false);
       check("行模板在模板容器里（整块 inactive）", row?._parent?.__id__ === objs.indexOf(byName(key === "zone" ? "zone_select_templates" : "channel_select_templates")));
-      const glass = compOf(row, TYPES.glassPanel);
-      check("行底是 GlassPanel（先填边框色、再内缩 1px 填底）", !!glass);
-      check("行尺寸 = configs.row.size", sizeOf(row)?.width === rowCfg.width && sizeOf(row)?.height === rowCfg.height, `${sizeOf(row)?.width}×${sizeOf(row)?.height}`);
-      check("行圆角 = configs.row.radius", glass?.radius === rowCfg.radius, `${glass?.radius}`);
+      check("行底是 lib/GlassPanel.prefab 实例", isInstanceOf(objs, row, "GlassPanel"));
+      const rowGeo = geometry(objs, row);
+      check("行尺寸 = configs.row.size", rowGeo.width === rowCfg.width && rowGeo.height === rowCfg.height, `${rowGeo.width}×${rowGeo.height}`);
+      check("行圆角 = configs.row.radius", overrideValue(objs, row, "radius") === rowCfg.radius, `${overrideValue(objs, row, "radius")}`);
       check("行名在行下", !!byName(nodesOf[key].rowName) && byName(nodesOf[key].rowName)._parent?.__id__ === objs.indexOf(row));
       if (nodesOf[key].rowMeta) {
         check("状态列在行下", !!byName(nodesOf[key].rowMeta) && byName(nodesOf[key].rowMeta)._parent?.__id__ === objs.indexOf(row));
@@ -375,11 +377,11 @@ try {
 
       // 角标模板：inactive + GlassPanel + 胶囊圆角（高的一半）
       const tag = byName(nodesOf[key].tag);
-      check("角标模板 inactive", tag?._active === false);
-      const tagGlass = compOf(tag, TYPES.glassPanel);
-      check("角标底是 GlassPanel", !!tagGlass);
-      check("角标尺寸 = configs.row.tagSize", sizeOf(tag)?.width === rowCfg.tag.width && sizeOf(tag)?.height === rowCfg.tag.height, `${sizeOf(tag)?.width}×${sizeOf(tag)?.height}`);
-      check("角标是胶囊（圆角 = 高的一半）", tagGlass?.radius === rowCfg.tag.height / 2, `${tagGlass?.radius}`);
+      check("角标模板 inactive", overrideValue(objs, tag, "_active") === false);
+      check("角标底是 lib/GlassPanel.prefab 实例", isInstanceOf(objs, tag, "GlassPanel"));
+      const tagGeo = geometry(objs, tag);
+      check("角标尺寸 = configs.row.tagSize", tagGeo.width === rowCfg.tag.width && tagGeo.height === rowCfg.tag.height, `${tagGeo.width}×${tagGeo.height}`);
+      check("角标是胶囊（圆角 = 高的一半）", overrideValue(objs, tag, "radius") === rowCfg.tag.height / 2, `${overrideValue(objs, tag, "radius")}`);
       check("角标文案在角标下", !!byName(nodesOf[key].tagLabel) && byName(nodesOf[key].tagLabel)._parent?.__id__ === objs.indexOf(tag));
     }
 
