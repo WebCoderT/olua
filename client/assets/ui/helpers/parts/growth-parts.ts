@@ -16,12 +16,13 @@ import { getText } from "../../../configs/texts";
 import { SoulLevelConfig } from "../../../types/soul";
 import { TitleLevelConfig } from "../../../types/title";
 import { RankLevelConfig } from "../../../types/rank";
+import { RebirthStageConfig } from "../../../types/rebirth";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { soulAttributeLabels } from "../../../configs/game-config";
 import { titleAttributeLabels } from "../../../configs/game-config";
 import { rankAttributeLabels } from "../../../configs/game-config";
-import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, warSoulDialogLayout } from "../../../configs/hudLayout";
+import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, warSoulDialogLayout, rebirthDialogLayout } from "../../../configs/hudLayout";
 
 /** 战魂弹窗布局（卡片列表 / 动画 / 信息 / 属性 / 绑定元宝 / 升级按钮，统一见 configs/hudLayout.warSoulDialogLayout） */
 const soul = warSoulDialogLayout;
@@ -491,6 +492,120 @@ export function createRankBadge(config: RankLevelConfig) {
     node.addChild(UiHelper.createLabel("rank_badge_tier", config.tier, layout.tier.color, layout.tier.fontSize, layout.tier.position, layout.tier.size));
     return node;
   }
+
+  //#region 转生弹窗零件（#1787）
+
+  /**
+   * 创建转数卡片（左侧列表行）：第几转 + 展示名 + 是否已转，选中加金色描边
+   *
+   * 圆徽里的数字是**转数**（1 起）——转生没有「等级号」，第几转就是它的身份。
+   * @param stage 该转的配置（`rebirths` 一行）
+   * @param reached 是否已转生到这一转（调用方按 `role.reborn >= stage.times` 判）
+   * @param selected 是否为当前选中项
+   * @param onClick 点击回调（切换选中预览）
+   */
+export function createRebirthCard(stage: RebirthStageConfig, reached: boolean, selected: boolean, onClick: () => void) {
+    return createGrowthCard(
+      `rebirth_card_${stage.times}`,
+      stage.times,
+      stage.label,
+      reached ? getText("label_rebirth_active") : getText("label_rebirth_locked"),
+      reached,
+      selected,
+      rebirthDialogLayout.list,
+      onClick,
+    );
+  }
+
+  /**
+   * 创建转生徽记（弹窗中间那栏的展示物；转生没有帧动画，与军衔同为文字牌）
+   *
+   * 环内大字固定「转」，下方小字是「第 N 转」——转生名是运营填的整句（不保证末字可拆），
+   * 别学军衔取 `label.slice(-1)`。
+   * @param stage 展示的转生配置（null = 运营还没配这一转，徽记给空状态）
+   */
+export function createRebirthBadge(stage: RebirthStageConfig | null) {
+    const layout = rebirthDialogLayout.badge;
+    const node = UiHelper.createNode("rebirth_badge", new Vec2(), layout.size);
+    // 圆徽（外圆填环色 → 内圆填底色，1px 级 stroke 实机不渲染，同 paintRoundedPanel 的坑）
+    const plate = new Node("rebirth_badge_plate");
+    const graphics = plate.addComponent(Graphics);
+    const radius = layout.size.width / 2;
+    graphics.fillColor = layout.borderColor;
+    graphics.circle(0, 0, radius);
+    graphics.fill();
+    graphics.fillColor = layout.fill;
+    graphics.circle(0, 0, radius - layout.borderWidth);
+    graphics.fill();
+    // 虚线外环（稿 .emblem::after）：金环外一圈小圆点，同盘绘制
+    graphics.fillColor = layout.ring.color;
+    for (let i = 0; i < layout.ring.dots; i++) {
+      const angle = (i / layout.ring.dots) * Math.PI * 2;
+      graphics.circle(Math.cos(angle) * layout.ring.radius, Math.sin(angle) * layout.ring.radius, layout.ring.dotSize / 2);
+      graphics.fill();
+    }
+    node.addChild(plate);
+    node.addChild(UiHelper.createLabel("rebirth_badge_glyph", getText("label_rebirth_badge_glyph"), layout.glyph.color, layout.glyph.fontSize, layout.glyph.position, layout.glyph.size));
+    node.addChild(
+      UiHelper.createLabel(
+        "rebirth_badge_tier",
+        stage ? getText("label_rebirth_badge_tier", { times: stage.times }) : getText("rebirth_stage_missing"),
+        layout.tier.color,
+        layout.tier.fontSize,
+        layout.tier.position,
+        layout.tier.size,
+      ),
+    );
+    return node;
+  }
+
+  /**
+   * 创建转生属性列表（右栏）：这一转的倍率与门槛 + 玩家状态对照
+   *
+   * 与另三条成长线不同，转生**不改具体属性数值**（只乘等级曲线那一份），
+   * 所以「属性」列展示的是倍率 / 门槛，以及「转生后你会掉到几级」。
+   * @param stage 展示的转生配置
+   * @param next 下一转配置（没有传 null，用来算增量）
+   * @param state 玩家当前状态（等级 / 累计等级 / 已转次数）—— 来自角色快照，不本地推算
+   */
+export function createRebirthAttributeList(
+    stage: RebirthStageConfig,
+    next: RebirthStageConfig | null,
+    state: { level: number; totalLevel: number; reborn: number },
+  ) {
+    /** 只有选中的是「玩家的下一转」时才谈得上「转生后几级」；其它档给占位符 */
+    const afterLevel = stage.times === state.reborn + 1 ? Math.max(1, state.level - stage.levelNeed) : null;
+    return createGrowthAttributeList(
+      "rebirth_attribute_list",
+      getText("label_rebirth_bonus"),
+      [
+        {
+          label: getText("label_rebirth_attr_rate"),
+          valueText: `×${stage.attrRate}`,
+          diffText: next ? `+${roundRate(next.attrRate - stage.attrRate)}` : null,
+        },
+        {
+          label: getText("label_rebirth_attr_need"),
+          valueText: `${stage.levelNeed}`,
+          diffText: next ? `+${next.levelNeed - stage.levelNeed}` : null,
+        },
+        { label: getText("label_rebirth_attr_total"), valueText: `${state.totalLevel}`, diffText: null },
+        {
+          label: getText("label_rebirth_attr_after"),
+          valueText: afterLevel === null ? getText("label_rebirth_attr_after_none") : `${afterLevel}`,
+          diffText: null,
+        },
+      ],
+      rebirthDialogLayout.attribute,
+    );
+  }
+
+  /** 倍率差保留两位、去掉尾零（2.5 − 2 = 0.5 → "+0.5"；避免浮点尾巴 "+0.30000000000000004"） */
+  function roundRate(value: number) {
+    return Number(value.toFixed(2));
+  }
+
+  //#endregion
 
   //#region 总览弹窗零件（#1406 双槽位：称号总览 / 元神总览）
 

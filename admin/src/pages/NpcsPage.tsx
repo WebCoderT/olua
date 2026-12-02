@@ -61,6 +61,7 @@ const NPC_FEATURE_META: Record<Npc["feature"], NpcFeatureMeta> = {
   title: { label: "称号升级", screen: "称号", note: "升级链 + 属性增量 + 升级按钮（消耗绑定元宝）；弹窗标题沿用设计稿「称号」，总览另配「称号总览」", group: "成长线" },
   soul: { label: "战魂升级", screen: "战魂", note: "升级链 + 升级按钮；外显由「战魂总览」的佩戴槽管（界面标题「战魂」）", group: "成长线" },
   rank: { label: "军衔晋升", screen: "军衔", note: "100 阶连续晋升；无动画，中栏是军衔徽记（界面标题「军衔」）", group: "成长线" },
+  rebirth: { label: "转生", screen: "转生", note: "各转门槛与倍率 + 当前等级/累计等级；点「转 生」再弹确认框（转后掉级、经验清零，不可撤销）", group: "成长线" },
   attr: { label: "属性加点", screen: "属性", note: "加点后战力的即时变化在这里看", group: "成长线" },
   skill: { label: "技能", screen: "技能", note: "技能列表 / 升级；点数来自等级与任务", group: "成长线" },
   fashion: { label: "时装", screen: "衣柜", note: "时装衣柜；换装外观即时生效", group: "成长线" },

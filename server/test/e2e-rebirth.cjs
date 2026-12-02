@@ -276,6 +276,29 @@ const CODE = {
     checkEqual(missing.code, CODE.rebirthNotFound, "改不存在的转数 → 50159");
     //#endregion
 
+    //#region 二·五、快照段（#1787：客户端弹窗的左列表靠它）
+    group("二·五、配置快照带 rebirths 段（玩家侧能拉到，不用 gameConfig 权限）");
+
+    const snapshot = await api(baseUrl, "GET", "game-config", { token });
+    const snapshotRebirths = (snapshot.data && snapshot.data.rebirths) || null;
+    check(Array.isArray(snapshotRebirths), "快照里有 rebirths 段（数组）", JSON.stringify(snapshotRebirths));
+    // 这一段的期望值跟**管理端列表**比，不写死：上一段刚把第 1 转门槛改成 1200，
+    // 写死 1000 会变成「改配置之后快照跟不上」的假红（快照永远全量现拼，#1461）
+    const configured = await listRebirths();
+    checkEqual(snapshotRebirths && snapshotRebirths.length, configured.length, "快照行数 == 管理端列表行数");
+    checkEqual(snapshotRebirths && snapshotRebirths[0] && snapshotRebirths[0].times, 1, "按 times 升序，第 1 转在最前");
+    checkEqual(
+      snapshotRebirths && snapshotRebirths[0] && snapshotRebirths[0].levelNeed,
+      configured[0] && configured[0].levelNeed,
+      "门槛字段名叫 levelNeed 且等于库里的现值（与管理端同形）",
+    );
+    checkEqual(
+      snapshotRebirths && snapshotRebirths[1] && snapshotRebirths[1].attrRate,
+      configured[1] && configured[1].attrRate,
+      "第 2 转倍率原样下发",
+    );
+    //#endregion
+
     //#region 三、门槛不够：一点都没动
     group("三、门槛不够：50157，且等级 / 经验 / 次数一样都不许动");
 

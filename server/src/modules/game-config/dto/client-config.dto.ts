@@ -18,6 +18,7 @@ import { UiEffectConfigDto } from "../../ui-effect/dto/ui-effect.dto";
 import { MonsterDto, MonsterPresentationDto } from "./monster.dto";
 import { NpcDto } from "./npc.dto";
 import { RankDto } from "./rank.dto";
+import { RebirthDto } from "./rebirth.dto";
 import { SkillDto } from "./skill.dto";
 import { StatusDto } from "./status.dto";
 import { QuestDto } from "./quest.dto";
@@ -51,6 +52,15 @@ export class GameConfigSnapshotDto {
   @ApiProperty({ description: "军衔配置（100 阶）", type: [RankDto] })
   @Type(() => RankDto)
   ranks!: RankDto[];
+
+  @ApiProperty({
+    description:
+      "转生配置（一行 = 一转，按 times 升序）。转生弹窗的左列表与「下一转门槛 / 倍率」展示读这段；" +
+      "**转生判定与倍率结算在服务端**（角色快照另带 `reborn` / `nextRebirth`），客户端只用它陈列",
+    type: [RebirthDto],
+  })
+  @Type(() => RebirthDto)
+  rebirths!: RebirthDto[];
 
   @ApiProperty({
     description:

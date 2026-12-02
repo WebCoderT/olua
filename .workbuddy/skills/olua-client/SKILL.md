@@ -613,7 +613,8 @@ close() {
 `LeaderboardRow` / `WorldMapDialog` / `ConfirmDialog` / `DeathDialog` / `AnnouncementNoticeDialog` /
 `SettingsDialog` / `MapTeleportDialog` / `HoverTipDialog` / `ZoneSelectDialog` / `ChannelSelectDialog` /
 `ReportDialog` / `SkillListDialog` / `SkillShortcutSettingDialog` / `AutoUseDialog` / `WarehouseDialog` /
-`BagDialog` / `FashionDialog` / `AutoRecycleDialog` / `WarSoulDialog` / `TitleUpgradeDialog` / `RankUpgradeDialog`。
+`BagDialog` / `FashionDialog` / `AutoRecycleDialog` / `WarSoulDialog` / `TitleUpgradeDialog` / `RankUpgradeDialog` /
+`RebirthDialog`（#1787：转生窗与军衔窗同源，右栏两行 kv 换成「消耗等级 / 当前等级」，**没有**代码手拼兜底）。
 其余弹窗的分批清单见 issue #1573。
 
 ### 五之十一·补零：行 prefab（#1651 技能行）

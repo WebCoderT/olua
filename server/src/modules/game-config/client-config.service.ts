@@ -16,6 +16,7 @@ import { GameConfigSnapshotDto } from "./dto/client-config.dto";
 import { MoneyItemDto } from "./dto/money-item.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
 import { ReturnStoneDto } from "./dto/return-stone.dto";
+import { RebirthDto } from "./dto/rebirth.dto";
 import { LevelCurveDto } from "./dto/growth.dto";
 import { MonsterPresentationDto } from "./dto/monster.dto";
 import { ConfigVersionService } from "./config-version.service";
@@ -75,6 +76,9 @@ export class ClientConfigService {
       titles: this.gameConfig.listTitles({ ...ALL }).list,
       souls: this.gameConfig.listSouls({ ...ALL }).list,
       ranks: this.gameConfig.listRanks({ ...ALL }).list,
+      // #1781 / #1787：转生（一行 = 一转，按 times 升序）。客户端只用它画转生弹窗的
+      // 阶段列表与「这一转要几级 / 乘多少」；能不能转、转完掉到几级仍由服务端算
+      rebirths: this.gameConfig.listRebirthRows().map((row) => RebirthDto.from(row)),
       equipments: this.gameConfig.listEquipmentVariants(),
       drugs: this.gameConfig.listDrugs({ ...ALL }).list,
       // #785：货币物品（绑定元宝，唯一货币）。客户端背包与图鉴按这段陈列，

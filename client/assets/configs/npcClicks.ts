@@ -14,6 +14,7 @@ import MapTeleportDialog from "../ui/components/dialogs/MapTeleportDialog";
 import PartyDialog from "../ui/components/dialogs/PartyDialog";
 import QuestDialog from "../ui/components/dialogs/QuestDialog";
 import RankUpgradeDialog from "../ui/components/dialogs/RankUpgradeDialog";
+import RebirthDialog from "../ui/components/dialogs/RebirthDialog";
 import SettingsDialog from "../ui/components/dialogs/SettingsDialog";
 import SkillListDialog from "../ui/components/dialogs/SkillListDialog";
 import SocialDialog from "../ui/components/dialogs/SocialDialog";
@@ -53,6 +54,7 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   title: () => new TitleUpgradeDialog().open(),
   soul: () => new WarSoulDialog().open(),
   rank: () => new RankUpgradeDialog().open(),
+  rebirth: () => new RebirthDialog().open(),
   party: () => new PartyDialog().open(),
   social: () => new SocialDialog().open(),
   settings: () => new SettingsDialog().open(),
