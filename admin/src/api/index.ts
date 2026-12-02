@@ -36,6 +36,7 @@ export {
   moneyItemsApi,
   levelScrollsApi,
   redPacketsApi,
+  lotteryApi,
   noblesApi,
   exchangeRateApi,
   rebirthsApi,

@@ -14,6 +14,7 @@ import { describeError } from "./utils/net/ApiError";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import Session from "./utils/net/Session";
 import { blockClickThrough } from "./utils/input/UiHit";
+import { InputField } from "./components/common/InputField";
 import AnnouncementNoticeDialog from "./components/dialogs/AnnouncementNoticeDialog";
 import AnnouncementNoticeBody from "./components/dialogs/AnnouncementNoticeBody";
 import ZoneSelectDialog from "./components/dialogs/ZoneSelectDialog";
@@ -127,22 +128,26 @@ export class Login extends Component {
   @property({ type: Node })
   repairNode: Node | null = null;
 
-  /** 密码显隐眼睛图标（点击目标 = 图标本身） */
-  @property({ type: Node })
-  eyeIconNode: Node | null = null;
-
   /** 底部条协议入口（点击飘字说明；顺序同 loginLayout.bottombar.links） */
   @property([Node])
   bottombarLinkNodes: Node[] = [];
 
-  /** 账号输入框的 EditBox（实例内部的组件引用拿不到，按节点现取） */
+  /** 账号 / 密码输入框的 InputField 组件（#1826 封装件，实例根节点上现取；EditBox 与图标槽都在组件里） */
+  private get accountField(): InputField | null {
+    return this.accountInputNode?.getComponent(InputField) ?? null;
+  }
+  private get passwordField(): InputField | null {
+    return this.passwordInputNode?.getComponent(InputField) ?? null;
+  }
+
+  /** 账号输入框的 EditBox */
   private get accountInput(): EditBox | null {
-    return this.accountInputNode?.getComponent(EditBox) ?? null;
+    return this.accountField?.editBox ?? null;
   }
 
   /** 密码输入框的 EditBox */
   private get passwordInput(): EditBox | null {
-    return this.passwordInputNode?.getComponent(EditBox) ?? null;
+    return this.passwordField?.editBox ?? null;
   }
 
   /** 是否正在提交（登录与注册互斥） */
@@ -236,7 +241,7 @@ export class Login extends Component {
    */
   private wireClicks(): void {
     this.bindClick(this.musicButtonNode, () => this.toggleMusic());
-    this.bindClick(this.eyeIconNode, () => this.togglePasswordVisible());
+    this.bindClick(this.passwordField?.suffixNode ?? null, () => this.togglePasswordVisible());
     this.bindClick(this.rememberCheckboxNode, () => this.toggleRemember());
     this.bindClick(this.rememberLabelNode, () => this.toggleRemember());
     this.bindClick(this.forgotNode, () => GameUiHelper.createTip("login_forgot_tip"));
@@ -293,7 +298,7 @@ export class Login extends Component {
     this.passwordVisible = !this.passwordVisible;
     const editBox = this.passwordInput;
     if (editBox) editBox.inputFlag = this.passwordVisible ? EditBox.InputFlag.DEFAULT : EditBox.InputFlag.PASSWORD;
-    this.swapIcon(this.eyeIconNode, this.passwordVisible ? loginLayout.panel.eye.iconOn : loginLayout.panel.eye.icon);
+    this.swapIcon(this.passwordField?.suffixNode ?? null, this.passwordVisible ? loginLayout.panel.eye.iconOn : loginLayout.panel.eye.icon);
   }
 
   /** 记住账号：切勾选态并换勾选框图（真正落盘在登录成功之后，见 persistRememberedAccount） */

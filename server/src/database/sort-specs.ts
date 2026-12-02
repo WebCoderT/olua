@@ -275,6 +275,24 @@ export const RED_PACKET_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 奖池列表（#1818）：默认按展示顺序升序（玩家侧动线一致） */
+export const LOTTERY_POOL_SORT: SortSpec<
+  "id" | "name" | "costBindGold" | "dailyLimit" | "enabled" | "sortOrder" | "updatedAt"
+> = {
+  columns: {
+    id: "id",
+    name: "name",
+    costBindGold: "cost_bind_gold",
+    dailyLimit: "daily_limit",
+    enabled: "enabled",
+    sortOrder: "sort_order",
+    updatedAt: "updated_at",
+  },
+  default: "sortOrder",
+  defaultOrder: "asc",
+};
+
+
 /** 贵族等级列表（#1798）：默认按阈值升序（低档在前，高档在后） */
 export const NOBLE_SORT: SortSpec<"id" | "label" | "threshold" | "updatedAt"> = {
   columns: {

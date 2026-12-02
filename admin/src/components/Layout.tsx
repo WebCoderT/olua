@@ -177,6 +177,7 @@ const NAV_GROUPS: NavBranch[] = [
         children: [
           { to: "/quests", label: "任务配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/achievements", label: "成就配置", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/lottery-pools", label: "抽奖奖池", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
     ],

@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（27 个接口） */
+  /** role 模块（29 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -372,6 +372,18 @@ export const ApiRoutes = {
      * 使用后**等级直接 +1**（不看经验够不够，经验原样保留），并按新等级重算战斗属性、补满血蓝。
      */
     levelScrollUse: (id: string) => `/roles/${encodeURIComponent(id)}/level-scroll-use`,
+    /**
+     * 抽奖奖池清单（只读，客户端打开抽奖弹窗时拉一遍）（GET /roles/{id}/lottery）
+     *
+     * 只回**启用中且有物品**的奖池，概率（百分比）与「今天已抽几次」都由服务端算好 —— 限抽计数是运行时数据，配置快照到不了它；消耗 / 权重每次现读库，运营改完下一抽就按新值算。
+     */
+    lotteryInfo: (id: string) => `/roles/${encodeURIComponent(id)}/lottery`,
+    /**
+     * 抽奖（服务端权威加权随机，一次落库）（POST /roles/{id}/lottery-draw）
+     *
+     * 客户端只说「抽哪个池、抽几次（1 / 10）」，结果、扣费、入包全在服务端；十连逐次独立 roll、可重复，同 id 合并后一次入包。装备基础件在 roll 的那一刻按前后缀掉落权重抽变体（与怪物掉落同口径）。
+     */
+    lotteryDraw: (id: string) => `/roles/${encodeURIComponent(id)}/lottery-draw`,
     /**
      * 商城的每日限购与库存（只读，客户端打开商城时拉一遍）（GET /roles/{id}/mall-limits）
      *

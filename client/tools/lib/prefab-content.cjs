@@ -145,6 +145,17 @@ const CONTENT_SAMPLES = [
     distinctProps: [],
   },
   {
+    // #1818：滚动区是 `lib/ScrollArea.prefab` 的实例（SkillListDialog 同款），样板行挂 mountedChildren
+    prefab: "LotteryDialog.prefab",
+    scroll: "lottery_list_scroll",
+    scrollArea: true,
+    rel: "ui/prefabs/dialogs/LotteryItemRow.prefab",
+    comp: scriptType("ui/components/dialogs/LotteryItemRow.ts.meta"),
+    sample: "lottery_row_sample",
+    requiredProps: [],
+    distinctProps: [],
+  },
+  {
     prefab: "NpcShopDialog.prefab",
     content: "npc_shop_list_content",
     rel: "ui/prefabs/dialogs/NpcShopCardRow.prefab",

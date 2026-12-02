@@ -8,9 +8,11 @@ import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
 import { bindOnDropOf } from "../../common/runtime-config-cache";
+import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
 import { compareRoleAttributesOfRole } from "../combat/role-attribute-comparison";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
 import { MallPricingService } from "../game-config/mall-pricing.service";
+import { GameConfigService } from "../game-config/game-config.service";
 import {
   equipmentLevelOf,
   equipmentOccupationOf,
@@ -35,6 +37,7 @@ import { MapType } from "../../common/constants/map-config";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
+import { LotteryRepository } from "../../database/repositories/lottery.repository";
 import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
 import { RED_PACKET_COOLDOWN_MS } from "../../common/constants/red-packets";
 import { MallRepository } from "../../database/repositories/mall.repository";
@@ -49,7 +52,7 @@ import { UseCooldown } from "./use-cooldown";
 import { NO_STATUS_MODIFIERS, RoleStatusModifiers } from "../combat/status-combat";
 import { SoulRepository } from "../../database/repositories/soul.repository";
 import { TitleRepository } from "../../database/repositories/title.repository";
-import { AccountRow, RoleRow } from "../../database/rows";
+import { AccountRow, LotteryItemRow, RoleRow } from "../../database/rows";
 import { CreateRoleDto, SaveRoleDto } from "./dto/create-role.dto";
 import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
 import { EventLogService } from "../event-log/event-log.service";
@@ -59,6 +62,7 @@ import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
+import { LotteryDrawDto, LotteryDrawResponseDto, LotteryDrawResultDto, LotteryInfoDto, LotteryPoolViewDto } from "./dto/lottery.dto";
 import {
   BAG_USE_BATCH_MAX_APPLY,
   BagUseBatchDto,
@@ -199,6 +203,8 @@ export class RolesService {
     private readonly souls: SoulRepository,
     private readonly ranks: RankRepository,
     private readonly mallPricing: MallPricingService,
+    private readonly gameConfig: GameConfigService,
+    private readonly lottery: LotteryRepository,
     /**
      * 商城限购 / 库存计数（#846）：购买要在**同一个事务**里占库存 + 占今日名额 + 扣款入包。
      *
@@ -1751,6 +1757,165 @@ export class RolesService {
     this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
     return { itemId: packet.id, amountYuan, bindGoldPerYuan, bindGoldGranted, balance, rechargeTotal, cooldownKey };
   }
+
+  //#region 抽奖（#1818）
+
+  /**
+   * 奖池清单（玩家侧）：只回**启用中且有物品**的池，概率与今日已抽都由服务端算好
+   *
+   * 现读库不进快照：限抽计数是运行时数据，配置快照永远到不了它；消耗 / 权重也是
+   * 「点一下就到账」的资金路径，打开弹窗现拉一次最稳（#739 的判据反过来用）。
+   */
+  lotteryInfo(accountId: string, roleId: string): LotteryInfoDto {
+    const existing = this.onlineRoleOrThrow(accountId, roleId);
+    const day = todayResetDay();
+    const pools = this.lottery.listAll().filter((row) => row.enabled === 1);
+    const itemsByPool = new Map<number, LotteryItemRow[]>();
+    for (const item of this.lottery.listItemsOfPools(pools.map((row) => row.id))) {
+      const list = itemsByPool.get(item.pool_id) ?? [];
+      list.push(item);
+      itemsByPool.set(item.pool_id, list);
+    }
+    const views: LotteryPoolViewDto[] = [];
+    for (const pool of pools) {
+      const items = itemsByPool.get(pool.id) ?? [];
+      if (items.length === 0) continue; // 空池不下发：玩家看不到一个点不动还报错的池子
+      const totalWeight = items.reduce((sum, item) => sum + Math.max(1, item.weight), 0);
+      views.push({
+        id: pool.id,
+        name: pool.name,
+        costBindGold: pool.cost_bind_gold,
+        dailyLimit: pool.daily_limit,
+        drawnToday: this.lottery.dailyCountOf(existing.id, pool.id, day),
+        items: items.map((item) => ({
+          goodId: item.good_id,
+          count: item.count,
+          chancePct: totalWeight > 0 ? Math.round((Math.max(1, item.weight) / totalWeight) * 10000) / 100 : 0,
+        })),
+      });
+    }
+    return { pools: views };
+  }
+
+  /**
+   * 抽奖（#1818）：服务端权威加权随机，一次落库
+   *
+   * 判序（每一步失败都不写库，存档一个字节不动）：
+   * ① 池存在且启用且**有物品**（20046）→ ② 今日剩余次数（先读一遍给出准确文案，
+   * 权威占位在事务里）→ ③ 绑定元宝足额（20011）→ ④ 逐次 roll 并**先试放背包**
+   * （放不下 20012 整单拒绝，此时还没扣钱）→ ⑤ 事务里「限抽占位 → 扣钱 → 落库」，
+   * 占位没占到（并发抢最后一抽）整体回滚 → ⑥ 行为流水 `source: "lottery"`。
+   *
+   * 装备基础件在 roll 的那一刻按前后缀掉落权重抽档（#1286 掉落同口径）；
+   * 十连逐次独立 roll、可重复，同 id 合并后一次入包。
+   */
+  drawLottery(accountId: string, roleId: string, dto: LotteryDrawDto): LotteryDrawResponseDto {
+    const existing = this.onlineRoleOrThrow(accountId, roleId);
+    const data = decodeStoredRoleData(existing.data);
+
+    // ① 池
+    const pool = this.lottery.findByKey(dto.poolId);
+    const items = pool && pool.enabled === 1 ? this.lottery.listItems(pool.id) : [];
+    if (!pool || pool.enabled !== 1 || items.length === 0) {
+      throw BizException.conflict(BizCode.LOTTERY_POOL_UNAVAILABLE, "奖池不可用（不存在、已停用或还没配奖品）");
+    }
+
+    // ② 今日次数（先读一遍，满员时给准确文案；权威占位在事务里做）
+    const day = todayResetDay();
+    if (pool.daily_limit > 0 && this.lottery.dailyCountOf(existing.id, pool.id, day) + dto.count > pool.daily_limit) {
+      throw BizException.conflict(BizCode.LOTTERY_DAILY_FULL, "今日在该奖池的抽奖次数已用完");
+    }
+
+    // ③ 扣费能力
+    const totalCost = Math.max(1, pool.cost_bind_gold) * dto.count;
+    const balance = Math.max(0, Math.floor(Number(data.bindGold) || 0));
+    if (balance < totalCost) {
+      throw BizException.conflict(BizCode.MALL_BIND_GOLD_NOT_ENOUGH, "绑定元宝不足，无法抽奖");
+    }
+
+    // ④ roll + 试放背包（十连同 id 合并；装备基础件此刻展开成具体变体）
+    const dropWeights = this.lotteryDropWeights();
+    const rolled = new Map<string, number>();
+    for (let i = 0; i < dto.count; i++) {
+      const item = this.rollLotteryItem(items);
+      const goodId = this.resolveLotteryGoodId(item.good_id, dropWeights);
+      rolled.set(goodId, (rolled.get(goodId) ?? 0) + Math.max(1, item.count));
+    }
+    for (const [goodId, count] of rolled) {
+      const itemType = itemTypeOf(goodId);
+      if (!itemType) {
+        // 保存时已拦，这里是兜底（快照 / 库被旁路改过）：把这一单挡在写库前，不让坏行变成「扣了钱没货」
+        throw BizException.conflict(BizCode.LOTTERY_ITEM_INVALID, `奖池里配了不存在的物品 ${goodId}`);
+      }
+      this.placeGoodsIntoBag(data, goodId, itemType, count);
+    }
+
+    // ⑤ 事务：限抽占位是闸门（没占到 = 别人抢走了最后一抽 → 整体回滚），扣钱与落库同生同死
+    let revision = 0;
+    this.lottery.transaction(() => {
+      const ok = this.lottery.incrementDaily(existing.id, pool.id, day, dto.count, pool.daily_limit);
+      if (!ok) throw BizException.conflict(BizCode.LOTTERY_DAILY_FULL, "今日在该奖池的抽奖次数已用完");
+      data.bindGold = balance - totalCost;
+      const row: RoleRow = {
+        ...existing,
+        data: JSON.stringify(data),
+        revision: existing.revision + 1,
+        updated_at: Date.now(),
+      };
+      this.persistOrConflict(row, existing.revision, "抽奖");
+      revision = row.revision;
+    });
+
+    // ⑥ 行为流水：物品逐种记一条（事务外 —— recordMany 自吞异常，进了事务会把失败藏进回滚里，#868 的教训）
+    const results: LotteryDrawResultDto[] = [];
+    const gained = [];
+    for (const [goodId, count] of rolled) {
+      results.push({ goodId, count });
+      gained.push({
+        type: EVENT_TYPE.GAIN,
+        accountId: existing.account_id,
+        roleId: existing.id,
+        roleName: existing.name,
+        mapId: this.mapAtOf(data),
+        target: goodId,
+        amount: count,
+        detail: { source: "lottery", poolId: pool.id, poolName: pool.name },
+      });
+    }
+    if (gained.length > 0) this.eventLogs.recordMany(gained);
+    // 余额与背包一并下发（商城购买同口径）：客户端不做本地扣减 / 入包推演，以服务端这份为准
+    return { results, bindGold: Math.max(0, Math.floor(Number(data.bindGold) || 0)), bag: data.bag, revision };
+  }
+
+  /** 加权随机一次：Σweight 为分母，权重越大概率越高（保存时已保证 weight ≥ 1） */
+  private rollLotteryItem(items: LotteryItemRow[]): LotteryItemRow {
+    const total = items.reduce((sum, item) => sum + Math.max(1, item.weight), 0);
+    let cursor = Math.random() * total;
+    for (const item of items) {
+      cursor -= Math.max(1, item.weight);
+      if (cursor < 0) return item;
+    }
+    return items[items.length - 1];
+  }
+
+  /** 只有装备基础件抽档；具体变体与非装备原样（#1286 掉落同口径） */
+  private resolveLotteryGoodId(goodId: string, weights: EquipmentDropWeights): string {
+    if (itemTypeOf(goodId) !== "equipment" || isEquipmentVariantId(goodId)) return goodId;
+    const rolled = rollVariantOfBase(goodId, weights);
+    return itemTypeOf(rolled) ? rolled : goodId;
+  }
+
+  /** 前后缀掉落权重：现读装备规则（#1286）；规则行缺失按空权重回落光板，不让配置事故打断抽奖 */
+  private lotteryDropWeights(): EquipmentDropWeights {
+    try {
+      const meta = this.gameConfig.getEquipmentMeta();
+      return { prefix: meta.prefixDropWeights, suffix: meta.suffixDropWeights };
+    } catch {
+      return { prefix: [], suffix: [] };
+    }
+  }
+
+  //#endregion
 
   /**
    * 批量使用背包物品（自动使用的热路径）

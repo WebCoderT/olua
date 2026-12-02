@@ -26,7 +26,7 @@
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
-const { PrefabBuilder, TOKENS, vec2, color } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, TOKENS, scriptType, vec2, color } = require("./lib/prefab-builder.cjs");
 const { addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
@@ -89,31 +89,55 @@ function build() {
   const H = 44;
   const LINE_H = 34; // EditBox 行高（登录档 inputHeight）
   const FONT = 14;
+  const ICON_SLOT = 40; // prefix/suffix 槽区宽（图标 20×20 居中，两侧各留 10px 空隙）
+  const ICON_SIZE = 20;
+
+  // InputField.ts 组件脚本（#1826 Web UI 库式封装）—— meta 必须先在位（uuid 被 prefab 引用）
+  const SCRIPT_REL = "ui/components/common/InputField.ts";
+  const scriptMetaPath = path.join(ASSETS, `${SCRIPT_REL}.meta`);
+  if (!fs.existsSync(scriptMetaPath)) {
+    fs.writeFileSync(
+      scriptMetaPath,
+      JSON.stringify({ ver: "4.0.24", importer: "typescript", imported: true, uuid: crypto.randomUUID(), files: [], subMetas: {}, userData: {} }, null, 2) + "\n",
+    );
+    console.log(`写入 ${scriptMetaPath}`);
+  }
+  const SCRIPT_META = scriptType(`${SCRIPT_REL}.meta`);
 
   const b = new PrefabBuilder("InputField");
   const root = b.node("InputField", null);
   b.ui(root, W, H);
 
-  // EditBox 挂根：消费方 `node.getComponent(EditBox)` 直取；_textLabel/_placeholderLabel
-  // 指向子节点上的 Label —— 引擎 _updateTextLabel 按 `getChildByName('TEXT_LABEL')` 复用。
-  //
+  // 结构（#1826 Web UI 库式：图标是组件内置槽位，文字区自动让位）：
+  //   InputField（本组件 + UITransform）
+  //   ├─ plate        GlassPanel 实例底板
+  //   ├─ prefix_icon  内联 cc.Sprite 槽（缺省隐藏）
+  //   ├─ suffix_icon  内联 cc.Sprite 槽（缺省隐藏）
+  //   └─ edit         cc.EditBox 挂它（几何避开两侧槽）→ TEXT_LABEL / PLACEHOLDER_LABEL
+  // EditBox 必须在 edit 子节点上：引擎 _updateLabelPosition / _resizeChildNodes 以
+  // **EditBox 所在节点的尺寸**摆 label（SIZE_CHANGED → 自动重摆），icon 让位 = 缩 edit 区。
+  const edit = b.node("edit", root);
+  b.ui(edit, W, H);
+
   // 两枚 label 的序列化形态**逐字段对齐编辑器官方默认模板**（引擎 resources/editor/assets/
   // default_prefab/ui/EditBox.prefab，#1819 二次实测踩坑后取证）：
   // - UITransform anchor 必须 **(0, 1) 左上** —— 运行时 `_updateLabelPosition` 把节点摆到
   //   盒子左上角（offX+LEFT_PADDING, offY+height），靠左上锚点铺开；(0.5,0.5) 会让文字
   //   中心落在字段左缘外（错位实测）。
-  // - `_lpos` = (-W/2+2, H/2) 与运行时摆位一致（编辑器模式不跑 _updateLabelPosition，
+  // - `_lpos` = (-edit宽/2+2, edit高/2) 与运行时摆位一致（编辑器模式不跑 _updateLabelPosition，
   //   所见即运行时所得）。
   // - `TEXT_LABEL` 初始 `_active:false`（官方形态；运行时 `_updateLabels` 按 string 切）。
-  const labelTextX = -W / 2 + 2; // 引擎 LEFT_PADDING = 2
-  const textNode = b.node("TEXT_LABEL", root, { x: labelTextX, y: H / 2, active: false });
+  const labelTextX = -W / 2 + 2; // 引擎 LEFT_PADDING = 2（本体 edit 全宽；让位由实例 override / applyLayout）
+  const textNode = b.node("TEXT_LABEL", edit, { x: labelTextX, y: H / 2, active: false });
   b.ui(textNode, W - 2, H, [0, 1]);
   const textLabelId = inlineLabel(b, textNode, { string: "", fontSize: FONT, lineHeight: LINE_H, color: P.ink });
-  const phNode = b.node("PLACEHOLDER_LABEL", root, { x: labelTextX, y: H / 2 });
+  const phNode = b.node("PLACEHOLDER_LABEL", edit, { x: labelTextX, y: H / 2 });
   b.ui(phNode, W - 2, H, [0, 1]);
   const phLabelId = inlineLabel(b, phNode, { string: "请输入", fontSize: FONT, lineHeight: LINE_H, color: P.faint });
 
-  b.component("cc.EditBox", root, {
+  // EditBox 挂 edit（一次写全：组件方法不支持 merge，两次调用会出两份组件）。
+  // _textLabel/_placeholderLabel 指向 edit 子节点上的 Label —— 引擎按名字复用。
+  b.component("cc.EditBox", edit, {
     editingDidBegan: [],
     textChanged: [],
     editingDidEnded: [],
@@ -137,7 +161,41 @@ function build() {
     _stayOnTop: false,
   });
 
-  // 底板（GlassPanel 实例，编辑器现画）：压在 EditBox 下面；差异（配色 / 圆角）走 override
+  // prefix / suffix 图标槽（内联 cc.Sprite，图标 frame 由消费方 override / setPrefix 传）
+  const iconSlot = (name, x) => {
+    const slot = b.node(name, root, { x, active: false });
+    b.ui(slot, ICON_SIZE, ICON_SIZE);
+    b.component("cc.Sprite", slot, {
+      _customMaterial: null,
+      _srcBlendFactor: 2,
+      _dstBlendFactor: 4,
+      _color: color(255, 255, 255),
+      _spriteFrame: null,
+      _type: 0,
+      _fillType: 0,
+      _sizeMode: 0, // CUSTOM：尺寸只由 UITransform 给，不跟随 frame
+      _fillCenter: { __type__: "cc.Vec2", x: 0, y: 0 },
+      _fillStart: 0,
+      _fillRange: 0,
+      _isTrimmedMode: true,
+      _useGrayscale: false,
+      _atlas: null,
+    });
+    return slot;
+  };
+  const prefixIcon = iconSlot("prefix_icon", -W / 2 + ICON_SLOT / 2);
+  const suffixIcon = iconSlot("suffix_icon", W / 2 - ICON_SLOT / 2);
+
+  // InputField.ts 组件挂根：editNode / prefixIconNode / suffixIconNode 引用 + 让位常量
+  b.custom(SCRIPT_META, root, {
+    editNode: { __id__: edit },
+    prefixIconNode: { __id__: prefixIcon },
+    suffixIconNode: { __id__: suffixIcon },
+    prefixWidth: ICON_SLOT,
+    suffixWidth: ICON_SLOT,
+  });
+
+  // 底板（GlassPanel 实例，编辑器现画）：压在最下；差异（配色 / 圆角）走 override
   addGlassPanel(b, root, { name: "plate", w: W, h: H, fill: P.fieldFill, border: P.line, radius: 4 });
 
   const out = b.finish("ui/prefabs/lib");

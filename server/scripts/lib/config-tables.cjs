@@ -92,6 +92,10 @@ const CONFIG_TABLES = Object.freeze([
   // 回城石（#1780）：一颗石头 = 一张目标安全地图。配置表 —— 运营开的石头要跟着 git 走；
   // 引用 maps（目标图），所以排在 maps 后面导出
   "return_stones",
+  // 抽奖（#1818）：奖池与奖品清单。配置表 —— 消耗 / 限抽 / 权重是玩家面板上的数字，
+  // 各机器必须一致；物品只存 good_id（引用物品总表，无外键），导出排序不受影响
+  "lottery_pools",
+  "lottery_items",
   "role_level_curves",
   "runtime_params",
   // 技能特效库（#1656）：一条记录 = 一套特效 + 类别 + 8 方向偏移。运营调的挂点要跟着 git 走；
@@ -142,6 +146,9 @@ const RUNTIME_TABLES = Object.freeze([
   // 写进同步文件就等于「别人机器上的销量盖掉我的」，而这个数本来就该各机器不同
   "mall_sales",
   "mall_stock",
+  // 抽奖限抽计数（#1818）：「今天抽了几次」是运行时状态（配置侧是 lottery_pools.daily_limit），
+  // 写进同步文件就等于「别人机器上的抽奖次数盖掉我的」
+  "lottery_daily",
   // 运营群发批次（#438）：一批一行 = 「谁在什么时候发给了谁」的运行时记录，
   // 跟着 git 走会把 A 机器的发送历史盖到 B 机器上（且 role_mails 那些行并不会一起过去）
   "mail_broadcasts",

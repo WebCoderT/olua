@@ -1397,6 +1397,60 @@ export interface NobleRow {
 }
 
 /**
+ * 奖池（#1818）：一行 = 一个可抽奖的池子
+ *
+ * `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（#1727 称号同口径），
+ * 运营新建时不填。行本身不 seed —— 全部由运营在管理端添加（#1798 同口径）。
+ *
+ * 抽奖结算**每次现读库**（不进运行时缓存）：消耗 / 限抽 / 权重是「点一下就到账」的
+ * 资金与概率路径，运营刚改完的池子下一抽就按新值算。
+ */
+export interface LotteryPoolRow {
+  /** 奖池 id（服务端分配，主键） */
+  id: number;
+  /** 奖池名（运营文案，如「新手福利池」） */
+  name: string;
+  /** 每抽消耗（绑定元宝，≥ 1） */
+  cost_bind_gold: number;
+  /** 每角色每日限抽次数（0 = 不限） */
+  daily_limit: number;
+  /** 1 = 启用（玩家侧可见可抽）；0 = 停用 */
+  enabled: number;
+  /** 玩家侧展示顺序（小在前） */
+  sort_order: number;
+  updated_at: number;
+}
+
+/** 奖池物品（#1818）：一行 = 「某个池子里的一件奖品」 */
+export interface LotteryItemRow {
+  /** 所属奖池 id */
+  pool_id: number;
+  /** 物品 id（`itemTypeOf()` 认得出的任意已有物品；装备可配基础件，结算时抽变体） */
+  good_id: string;
+  /** 权重（≥ 1；概率 = weight / 池内 Σweight，管理端按百分比展示） */
+  weight: number;
+  /** 抽中一次发几件（≥ 1） */
+  count: number;
+}
+
+/**
+ * 奖池限抽计数（#1818）：**运行时**表，不进配置快照
+ *
+ * 主键 (role_id, pool_id, day)：一个角色一个池子一天一行，天号来自
+ * `common/utils/daily-clock`（每日 05:00 切日，与商城限购 #846 同一把尺子）。
+ * 跨天不需要结算 —— 天号对不上就是新的一天。占位走条件自增（`changes > 0` 才算数），
+ * 并发下不会抽超。
+ */
+export interface LotteryDailyRow {
+  role_id: string;
+  pool_id: number;
+  day: number;
+  count: number;
+  updated_at: number;
+}
+
+
+/**
  * 传送点模板（#1472）：可复用的「传送门外观」
  *
  * 名字 + 素材图集 + 附加光效 + 缩放/偏移 —— **没有所在图、没有目标图**：

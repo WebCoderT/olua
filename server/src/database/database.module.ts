@@ -26,6 +26,8 @@ import { ReturnStoneRepository } from "./repositories/return-stone.repository";
 import { RedPacketRepository } from "./repositories/red-packet.repository";
 import { NobleRepository } from "./repositories/noble.repository";
 import { ExchangeRateRepository } from "./repositories/exchange-rate.repository";
+// 抽奖（#1818）
+import { LotteryRepository } from "./repositories/lottery.repository";
 import { TeleportRepository } from "./repositories/teleport.repository";
 import { MapTeleportRepository } from "./repositories/map-teleport.repository";
 import { WorldMapRepository } from "./repositories/world-map.repository";
@@ -130,6 +132,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     RedPacketRepository,
     NobleRepository,
     ExchangeRateRepository,
+    LotteryRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,
@@ -205,6 +208,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     RedPacketRepository,
     NobleRepository,
     ExchangeRateRepository,
+    LotteryRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,
