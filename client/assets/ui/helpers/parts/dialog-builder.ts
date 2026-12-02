@@ -26,6 +26,8 @@ import { BagCellMeta } from "../../../configs/items";
 import { createRow } from "./ui-parts";
 import { applyBackgroundEffect, createEquipmentDetailBackground, createGoodTagRow, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { createAttributeLabel, createVectorDot } from "./role-parts";
+import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
+import { trackUiPress } from "../../utils/input/Pointer";
 
 /**
    * 为已有节点施加悬停详情弹窗主体样式（尺寸/背景/内边距见 configs/layout/dialogs 的 hoverTipLayout）
@@ -462,6 +464,74 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
       },
     );
     return dialog;
+  }
+
+  /**
+   * 把「悬停物品 → 显示详情弹窗 → 移出 / 销毁收掉」编成一条链（#1825 封装）
+   *
+   * 详情弹窗本体是 {@link createGoodDetailDialog}；此前「hover 编排」在背包格
+   * （item-parts.createGood）与商城卡（MallDialog.openDetail）各内联一份 ——
+   * 本函数是两处 + NPC 商店卡共用的唯一入口。
+   *
+   * - `MOUSE_ENTER` 打开（Ctrl 对比按 {@link createGoodDetailDialog} 的 compare 语义，
+   *   悬停期间按 / 松 Ctrl 实时整窗重建）
+   * - `MOUSE_LEAVE` / `NODE_DESTROYED` 收掉：锚点没了不会再触发 MOUSE_LEAVE，
+   *   不收的话详情会永久留在屏幕上并挡住后续点击
+   * - 只注册悬停事件的锚点自己登记按压起点（utils/input/Pointer，幂等）
+   *
+   * @param anchor 悬停锚点（事件挂它；详情摆位默认也以它为准）
+   * @param good 物品数据
+   * @param options.compareWornProvider 身上穿戴提供器（装备对比用，背包格传）
+   * @param options.meta 格子的绑定与溯源（#789，背包格传）
+   * @param options.detailAnchor 详情摆位锚点（缺省 = anchor；背包格图标 40×40 居中
+   *   在格子里，摆位仍以格子为准时传）
+   * @returns 解绑函数：收掉当前详情并移除监听（幂等）—— 调用方在翻页 / 主动
+   *   关闭锚点链路时调用（商城翻页收弹窗用）
+   */
+export function bindGoodHoverDetail(
+    anchor: Node,
+    good: Goods,
+    options?: { compareWornProvider?: () => Equipment | null; meta?: BagCellMeta; detailAnchor?: Node },
+  ): () => void {
+    // 按压起点登记必须齐（幂等）：锚点接下来要注册 MOUSE_LEAVE，
+    // 抬起判定才不会拿到上一次按压的旧起点（见 utils/input/Pointer）
+    trackUiPress(anchor);
+    let detailDialog: Node | null = null;
+    let unsubscribeCtrl: (() => void) | null = null;
+    const build = () => {
+      const detailAnchor = options?.detailAnchor ?? anchor;
+      // 只对装备做对比；身上没穿戴同槽位（或悬停的就是身上那件）时不比（见 issue #198）
+      const worn = options?.compareWornProvider?.() ?? null;
+      const comparable = isEquipment(good) && !!worn && worn.id !== good.id;
+      detailDialog = createGoodDetailDialog(good, detailAnchor, comparable && isCtrlPressed() ? worn : comparable ? "hint" : null, options?.meta);
+      LayerManager.addToUILayer(detailDialog);
+    };
+    const close = () => {
+      unsubscribeCtrl?.();
+      unsubscribeCtrl = null;
+      if (detailDialog && isValid(detailDialog)) detailDialog.destroy();
+      detailDialog = null;
+    };
+    // 悬停期间按住/松开 Ctrl 要在「带对比 / 不带对比」间实时切换：整窗重建
+    // （对比段插在属性列表后面，穿插增删节点再复算摆放比重建更容易漏状态）
+    anchor.on(Node.EventType.MOUSE_ENTER, () => {
+      close();
+      build();
+      unsubscribeCtrl = onCtrlChange(() => {
+        if (detailDialog) {
+          close();
+          build();
+        }
+      });
+    });
+    anchor.on(Node.EventType.MOUSE_LEAVE, close);
+    anchor.on(Node.EventType.NODE_DESTROYED, close);
+    return () => {
+      close();
+      anchor.off(Node.EventType.MOUSE_ENTER);
+      anchor.off(Node.EventType.MOUSE_LEAVE);
+      anchor.off(Node.EventType.NODE_DESTROYED);
+    };
   }
 
   /**

@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "32080a10-7428-4b94-988e-4e93666630fb",
+  "uuid": "06c1a875-e487-4a88-be4a-c12645626c45",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "NpcShopRow"
+    "syncNodeName": "NpcShopCardRow"
   }
 }

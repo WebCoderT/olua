@@ -9,7 +9,6 @@
 import { Animation, Color, Graphics, instantiate, isValid, Label, Layout, Mask, Node, Prefab, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
-import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
 import { getText } from "../../../configs/texts";
 import { BLANK_FRAME_MAX_AREA } from "../../../configs/animation";
 import { dropLightEffectConfig, upgradeEffectConfig } from "../../../configs/game-config";
@@ -19,7 +18,6 @@ import { Equipment, Goods, isEquipment } from "../../../types/good";
 import type { DropOwner } from "../../../types/drop";
 import { markClickThrough } from "../../utils/input/UiHit";
 import { getEquipmentNameParts } from "../../../configs/equipments";
-import LayerManager from "../../core/LayerManager";
 import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
 import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
@@ -29,7 +27,7 @@ import { BagCellMeta, getStackBadge, StackBadge } from "../../../configs/items";
 import Badge from "../../components/common/Badge";
 import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
-import { createGoodDetailDialog } from "./dialog-builder";
+import { bindGoodHoverDetail } from "./dialog-builder";
 
 /** 详情弹窗内的标签行样式（标签行尺寸/颜色/字号/间距与左右留白，见 configs/hudLayout.goodDetailLayout.tag） */
 const goodTag = goodDetailLayout.tag;
@@ -228,40 +226,9 @@ export function createGood(cell: Node, good: Goods, count?: number, options?: { 
     // 与边框同挂图标下，压暗/销毁跟着图标走；画什么由 configs/items.getStackBadge 决定（可叠加且数量 > 1 才画）
     const badge = getStackBadge(good, count);
     if (badge) sprite.addChild(createGoodStackBadge(badge));
-    sprite.on(
-      Node.EventType.MOUSE_ENTER,
-      () => {
-        // 悬停期间按住/松开 Ctrl 要在「带对比 / 不带对比」间实时切换：整窗重建
-        // （对比段插在属性列表后面，穿插增删节点再复算摆放比重建更容易漏状态）
-        let detailDialog: Node | null = null;
-        let closed = false;
-        let unsubscribeCtrl: (() => void) | null = null;
-        const rebuild = () => {
-          detailDialog?.destroy();
-          // 只对装备做对比；身上没穿戴同槽位（或悬停的就是身上那件）时不比（见 issue #198）
-          const worn = options?.compareWornProvider?.() ?? null;
-          const comparable = isEquipment(good) && !!worn && worn.id !== good.id;
-          const holdingCtrl = isCtrlPressed();
-          detailDialog = createGoodDetailDialog(good, cell, comparable && holdingCtrl ? worn : comparable ? "hint" : null, options?.meta);
-          LayerManager.addToUILayer(detailDialog);
-        };
-        const handleCtrlChange = () => {
-          if (!closed) rebuild();
-        };
-        rebuild();
-        unsubscribeCtrl = onCtrlChange(handleCtrlChange);
-        // 鼠标移出、或物品节点被销毁（背包刷新/换装重建）都要销毁详情，
-        // 否则图标被销毁时不会触发 MOUSE_LEAVE，详情会永久留在屏幕上并挡住后续点击
-        const closeDetail = () => {
-          if (closed) return;
-          closed = true;
-          unsubscribeCtrl?.();
-          detailDialog?.destroy();
-        };
-        sprite.once(Node.EventType.MOUSE_LEAVE, closeDetail);
-        sprite.once(Node.EventType.NODE_DESTROYED, closeDetail);
-      },
-    );
+    // 悬停详情：背包格唯一入口（#1825 封装，编排与商城卡 / NPC 商店卡共用）——
+    // 事件挂图标（刷新重建的是图标），摆位仍以格子为准
+    bindGoodHoverDetail(sprite, good, { detailAnchor: cell, compareWornProvider: options?.compareWornProvider, meta: options?.meta });
   }
 
   /**
