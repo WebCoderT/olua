@@ -2033,8 +2033,9 @@ export function applyFashionRows(rows: FashionRow[]): void {
  */
 
 /**
- * 怪物默认动作速度（**每帧秒数**，片段总时长 = 帧数 × 该值，见 AnimationHelper.createClip；
- * 注意与技能 CD 的 speedRate「每秒循环数 1/rate」是两套同名参数不同口径）
+ * 怪物默认动作速度（**每秒循环几次**，片段总时长 = `1 / 该值`，见 AnimationHelper.loopRateOf；
+ * 与角色的 `defaultRoleSpeedRate` 同一口径 —— 两个表都叫 speedRate、含义也相同，
+ * 区别只在「角色按键名分动作、怪物主要走 attack 一段」）
  * 怪物素材是统一帧规格（见 configs/animation 的 monsterActionSpecs：stand 4 帧 / walk·attack 6 帧 /
  * injured 2 帧 / die 10 帧，攻击段 #1247 起叫 attack）。
  *

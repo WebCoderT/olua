@@ -427,6 +427,43 @@ async function startApp() {
 
     //#endregion
 
+    //#region 三·五、冷却与动作速度无关（#1769）
+
+    group("三·五、冷却闸不乘除以 speedRate：填 30 秒就是 30 秒（#1769）");
+
+    // 旧口径会拿 `skills.action` 去 `role.speedRate` 里取倍率再**除**一次 —— 角色 `attack_far`
+    // 出厂是 4，于是「管理端填 30 秒、闸门只等 7.5 秒」，而客户端悬停提示显示的是 30 秒。
+    // 这一段把 action 指到 attack_far：只要闸门还在折算，秒数就对不上（30 × 4 的差距，不是抖动）
+    const withAction = await api("PATCH", `admin/skills/${SKILL_ID}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { action: "attack_far" },
+    });
+    check(
+      withAction.code === 0 && !!withAction.data && withAction.data.action === "attack_far",
+      "把施法动作指到 attack_far",
+      `${withAction.status}/${withAction.message}`,
+    );
+
+    const roleSpeed = (await roleData()).speedRate || {};
+    check(Number(roleSpeed.attack_far) > 1, "准备：角色 attack_far 的动作速度 > 1（旧口径会在这里除一次）", JSON.stringify(roleSpeed.attack_far));
+
+    const scaled1 = await cast(1);
+    check(secondsOf(scaled1.second) === 30, "带攻速倍率的动作，1 级仍是 30 秒（不 ÷ speedRate）", secondsOf(scaled1.second));
+    check(
+      typeof scaled1.first.cooldownUntilMs === "number" && scaled1.first.cooldownUntilMs - Date.now() > 29_000,
+      "放行帧的权威冷却结束时刻同样是 30 秒后（不能被动作速度缩短）",
+      scaled1.first.cooldownUntilMs && scaled1.first.cooldownUntilMs - Date.now(),
+    );
+
+    const scaled2 = await cast(2);
+    check(secondsOf(scaled2.second) === 20, "2 级同理（20 秒，按档取而不是按动作倍率算）", secondsOf(scaled2.second));
+
+    // 还原动作：后面的段落不读它，但别把这条技能留在一个怪动作上
+    await api("PATCH", `admin/skills/${SKILL_ID}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { action: "" } });
+
+    //#endregion
+
     //#region 四、快照同口径：推给客户端的剩余毫秒与闸门一致
 
     group("四、快照同口径：cooldownSnapshotOf 与闸门逐值一致");

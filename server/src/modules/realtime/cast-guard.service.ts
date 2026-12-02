@@ -27,15 +27,17 @@ import { RolesService } from "../roles/roles.service";
  * `skills.distance`，并给 `cast_range.jitterPx` 的抖动余量。具体见下面第三道。
  *
  * ===========================================================================
- * 两个数值口径（都与客户端同源，不另立一份）
+ * 两个数值口径
  * ===========================================================================
- * - **冷却**：`skills.cooldowns` 按技能等级取档（秒）÷ `data.speedRate[skills.action]`。
- *   客户端 `SkillManager.getEffectiveCooldown` 就是这个式子（speedRate = 每秒循环数），
- *   基础剑术 `1.0s ÷ 4 = 250ms`。**不能直接用 cooldown**：那会把 4 刀/秒的攻速按 1 刀/秒判，
- *   正常玩家每次出手都被拒。
- * - **令牌桶**：容量 3、补充速率 = 上面那个有效冷却的倒数（基础攻速 = 4/秒）。
- *   A2 原文写的是「每秒补 1」，那等于全服 DPS 砍到 1/4（2026-11-08 拍板改为按攻速折算）：
- *   桶的职责是挡「比合法攻速更快」的连发，不是限速本身。
+ * - **冷却**：`skills.cooldowns` 按技能等级取档（秒）× 1000 —— **就是运营填的那个数**（#1769）。
+ *   不乘也不除 `data.speedRate`：那是「动作动画每秒循环几次」，只决定挥这一下播多久，
+ *   与「多久能再放一次」是两件事。旧口径 `8s ÷ 4 = 2s`（基础剑术 `1.0s ÷ 4 = 250ms`）
+ *   会让管理端填 8 秒、实际 2 秒就放得出来，而客户端悬停提示显示的是配置秒数 ——
+ *   读数与手感对不上，是最难解释的一类工单。
+ * - **令牌桶**：容量 3、**固定**每秒补 4 个（`CAST_TOKENS_PER_SEC`）。
+ *   桶的职责是挡「比任何合法出手都更密」的连发，不是限速本身 —— 限速归每个技能自己的
+ *   `skills.cooldowns`。所以它的补充速率**不跟所施技能的冷却走**：跟着走的话，放完一个
+ *   8 秒技能的玩家连普攻都要再等 8 秒（桶欠账），等于一个慢技能锁死整条技能栏。
  *
  * ===========================================================================
  * 位置与死亡的来源
@@ -91,7 +93,7 @@ export interface CastGuardInput {
   /** 技能配置行（`skillOf` 的结果；调用方已确认真实存在） */
   skill: Record<string, unknown>;
   skillId: string;
-  /** 角色存档（`RoleDto.data`）：hp / mp / mapAt / speedRate 都在里面 */
+  /** 角色存档（`RoleDto.data`）：hp / mp / mapAt / skills（技能等级）都在里面 */
   roleData: Record<string, unknown>;
   /**
    * 目标实例的当前坐标与所在地图（世界服务持有）
@@ -118,13 +120,19 @@ export interface CastGuardInput {
 const CAST_BUCKET_CAPACITY = 3;
 
 /**
- * 补充速率的防御性上限（次/秒）
+ * 令牌桶的补充速率（次/秒；#1769 起是**固定值**，不再跟着所施技能的冷却走）
  *
- * 运营把某个技能冷却调到 0 时「1/冷却」会变成无穷大 —— 那会让令牌桶彻底失效。
- * 20 次/秒已经远高于任何合法攻速（当前最快的 0.25s 一刀 = 4 次/秒），
- * 到这个量级只可能是配置手滑。
+ * 桶的职责是挡「比任何合法出手都更密」的连发，不是限速本身 —— 限速归每个技能自己的
+ * `skills.cooldowns`（服务端权威）。所以补充速率不能取「1 ÷ 这一发技能的冷却」：
+ * 那会让放完一个 8 秒技能的玩家，接下来连普攻都要再等 8 秒（桶欠账），
+ * 等于一个慢技能把整条技能栏锁死。
+ *
+ * 4 次/秒 = 基础攻击（`is_basic_attack = 1` 的那几行，配置 1 秒/刀）的 4 倍：
+ * 够吸收网络抖动（容量 3）与手速连点，也够挡「万次/秒」的改包狂发。
+ * **暂时放置**：现有配置最快是 1 秒/刀；哪天运营把某个技能配到 0.2 秒以下（> 5 次/秒），
+ * 这个常量必须同批抬高，否则那个技能会被频率闸按 4 次/秒截断。
  */
-const CAST_TOKENS_MAX_PER_SEC = 20;
+const CAST_TOKENS_PER_SEC = 4;
 
 /**
  * 角色碰撞体（#1030，距离闸用）
@@ -188,7 +196,7 @@ export class CastGuardService {
   private readonly lastCastAt = new Map<string, number>();
   /** 账号 → 上次**任意**技能被接受的出手时刻（毫秒；#1001 的「战斗中」判据读它） */
   private readonly lastAcceptedAt = new Map<string, number>();
-  /** 账号 → 令牌桶（容量 3；补充速率随所施技能的攻速走） */
+  /** 账号 → 令牌桶（容量 3；固定每秒补 `CAST_TOKENS_PER_SEC`） */
   private readonly buckets = new Map<string, { tokens: number; at: number }>();
   /** 距离闸流水（`log` 档观察期靠它出数：每 60 秒汇总一行 warn） */
   private readonly rangeCounters = { judged: 0, rejected: 0 };
@@ -259,7 +267,7 @@ export class CastGuardService {
     const rangeReject = this.rangeVerdict(input);
     if (rangeReject) return rangeReject;
 
-    // —— 四、冷却（配置冷却 ÷ 动作速度倍率，与客户端 getEffectiveCooldown 同式）——
+    // —— 四、冷却（配置冷却，按技能等级取档；与动作速度无关，#1769）——
     const cooldownMs = this.cooldownMsOf(input.skill, input.roleData, input.skillId);
     if (cooldownMs > 0) {
       const key = `${input.accountId}:${input.skillId}`;
@@ -294,9 +302,8 @@ export class CastGuardService {
       }
     }
 
-    // —— 六、频率（令牌桶；补充速率 = 该技能的有效攻速）——
-    const tokensPerSecond = cooldownMs > 0 ? 1000 / cooldownMs : CAST_TOKENS_MAX_PER_SEC;
-    const bucket = this.takeBucket(input.accountId, now, tokensPerSecond);
+    // —— 六、频率（令牌桶；固定补充速率，与这一发技能的冷却无关）——
+    const bucket = this.takeBucket(input.accountId, now);
     if (bucket.tokens < 1) {
       return {
         ok: false,
@@ -339,7 +346,7 @@ export class CastGuardService {
    * 进图 / 重连后的存量冷却就靠这张表随 roleUpdate 帧下发（**只在仍有冷却时带**，
    * 空表不带 —— 免得每帧多塞一个恒空对象）。
    *
-   * 口径与冷却闸同一把尺（`cooldownMsOf`：配置冷却 ÷ speedRate），所以客户端拿到的
+   * 口径与冷却闸同一把尺（`cooldownMsOf`：配置冷却秒数），所以客户端拿到的
    * remainMs 与下一发会不会被拒必然一致 —— 它不存在「本地算出来已就绪、服务端还在转」的空间。
    */
   cooldownSnapshotOf(accountId: string, roleData: Record<string, unknown>): Record<string, number> {
@@ -441,44 +448,38 @@ export class CastGuardService {
   }
 
   /**
-   * 这个技能在**某一级**的实际冷却（毫秒）= `冷却秒数 × 1000 ÷ speedRate[action]`
+   * 这个技能在**某一级**的实际冷却（毫秒）= `冷却秒数 × 1000`
    *
    * 秒数按等级取（#1674）：`skills.cooldowns` 是一张表（越档取最后一档，空 = 0），
    * 单值已随 #1684 下线 —— 取档规则在 `common/constants/skill-cooldown`
    * （与 `statuses.levels` 同一套下标口径，别在这里再写一遍）。
    *
-   * speedRate 是「每秒循环数」（客户端 `EffectManager.actionDuration` 用 `1 / rate` 算
-   * 动作时长，同一口径）。缺这个键 / 值 <= 0 时按 1 处理，与客户端 `(rate > 0 ? rate : 1)` 一致。
+   * **不除以攻速**（#1769）：`roleData.speedRate` 是「动作动画每秒循环几次」，只决定挥刀
+   * 那一下播多快，与能不能再放是两件事。旧口径 `8s ÷ 4 = 2s` 让「管理端填 8 秒、实际 2 秒」
+   * 就在冷却闸里放行；`roleData` 现在只为取技能等级而传进来。
    */
   private cooldownMsOf(skill: Record<string, unknown>, roleData: Record<string, unknown>, skillId: string): number {
     // 等级读不到按 1 级（最长的那一档）——「不知道他练到几级」不该等于「没有冷却」
     const seconds = cooldownSecondsOf(skill, skillLevelOf(roleData, skillId));
     if (!Number.isFinite(seconds) || seconds <= 0) return 0;
-    const action = typeof skill.action === "string" ? skill.action : "";
-    const rates = roleData.speedRate;
-    const raw = action && rates && typeof rates === "object"
-      ? Number((rates as Record<string, unknown>)[action])
-      : 1;
-    const rate = Number.isFinite(raw) && raw > 0 ? raw : 1;
-    return (seconds * 1000) / rate;
+    return seconds * 1000;
   }
 
   /**
    * 取这个账号的令牌桶并按时间补令牌（懒补充：不跑定时器，出手时才结算）
    *
-   * 补充速率每次现算（随所施技能的攻速）：`tokens += (now - at) / 1000 × perSecond`。
-   * 这样玩家在「4 刀/秒」与「1/60 秒的增益技能」之间切换时，桶始终按当前合法攻速补充，
-   * 不会因为上一次放的是慢技能就长期欠账。
+   * 补充速率是**固定常量**（`CAST_TOKENS_PER_SEC`，#1769）：`tokens += (now - at) / 1000 × 速率`。
+   * 每个账号一个桶、口径与所施技能无关 —— 玩家在「1 秒/刀的普攻」与「60 秒的增益技能」
+   * 之间切换时，桶不会因为上一次放的是慢技能就长期欠账。
    */
-  private takeBucket(accountId: string, now: number, tokensPerSecond: number): { tokens: number; at: number } {
+  private takeBucket(accountId: string, now: number): { tokens: number; at: number } {
     const existed = this.buckets.get(accountId);
     if (!existed) {
       const fresh = { tokens: CAST_BUCKET_CAPACITY, at: now };
       this.buckets.set(accountId, fresh);
       return fresh;
     }
-    const rate = Math.min(CAST_TOKENS_MAX_PER_SEC, Math.max(0, tokensPerSecond));
-    const gained = ((now - existed.at) / 1000) * rate;
+    const gained = ((now - existed.at) / 1000) * CAST_TOKENS_PER_SEC;
     existed.tokens = Math.min(CAST_BUCKET_CAPACITY, existed.tokens + Math.max(0, gained));
     existed.at = now;
     return existed;

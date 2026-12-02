@@ -235,8 +235,10 @@ export function FrameAnimation({
   frameRate?: number;
   /**
    * 每帧毫秒数（直接给定，优先于 frameRate 换算）。
-   * 怪物动画的客户端口径是「每帧秒数」且缺省 1 秒/帧 —— 比秒还慢的档会被
-   * `1000 / max(1, frameRate)` 的 fps≥1 钳制拉平，所以慢速动画要走这个入口。
+   * 怪物动画弹窗（#1241）把 `speedRate` 当「每帧秒数」传进来 —— 但客户端 `speedRate` 的语义是
+   * 「每秒循环几次」（片段总时长 = `1 / rate`），所以那个弹窗的节奏比游戏里慢，见 #1770。
+   * 这个入口本身只管「每帧多少毫秒」；比秒还慢的档会被 `1000 / max(1, frameRate)` 的 fps≥1
+   * 钳制拉平，所以慢速动画要走这个入口。
    */
   frameMs?: number;
   /** 只播帧名以它开头的帧（怪物 / 装备 stand 表按方向切，见 loadAtlasAnimation） */
