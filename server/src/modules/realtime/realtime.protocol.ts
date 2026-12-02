@@ -135,6 +135,16 @@ export interface RealtimeStatusEntry {
   stacks: number;
   /** 还剩多少毫秒（客户端按它本地倒计时，不必服务端再推一次到期帧） */
   remainingMs: number;
+  /**
+   * 永久状态（#1798：贵族特权状态）
+   *
+   * `true` = 不倒计时、不因死亡 / 下线清空 —— 它是「充值额度 + 贵族配置」读时现算出来的
+   * 虚拟状态，不落在 `role_status` 表里。客户端 `StatusManager` 把它的到期时刻记成
+   * `Infinity`，`tick()` 自然不会移除；`remainingMs` 只对限时状态有意义。
+   *
+   * 可选字段：老服务端 / 老客户端互认时不带它 = 一律按时限状态处理，行为与改动前一致。
+   */
+  permanent?: boolean;
 }
 
 /**
@@ -1383,6 +1393,12 @@ export interface RealtimeRoleUpdateMessage {
     mp: number;
     /** 绑定元宝（唯一货币，#843/#844 收敛后 旧币种字段已从协议删除；任务 / 邮件 / 后台改完这里都能看到） */
     bindGold: number;
+    /**
+     * 累计充值额度（元，#1798）：红包使用后由服务端累进，客户端只读展示。
+     *
+     * 可选：老服务端 / 老客户端互认时按「不碰本地值」处理。
+     */
+    rechargeTotal?: number;
     /** 战斗力（服务端按权重表现算） */
     combat: number;
     /**

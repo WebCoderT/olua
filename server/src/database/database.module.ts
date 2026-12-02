@@ -22,6 +22,10 @@ import { MoneyItemRepository } from "./repositories/money-item.repository";
 import { LevelScrollRepository } from "./repositories/level-scroll.repository";
 import { RebirthRepository } from "./repositories/rebirth.repository";
 import { ReturnStoneRepository } from "./repositories/return-stone.repository";
+// 红包 / 贵族 / 兑换比例（#1798）
+import { RedPacketRepository } from "./repositories/red-packet.repository";
+import { NobleRepository } from "./repositories/noble.repository";
+import { ExchangeRateRepository } from "./repositories/exchange-rate.repository";
 import { TeleportRepository } from "./repositories/teleport.repository";
 import { MapTeleportRepository } from "./repositories/map-teleport.repository";
 import { WorldMapRepository } from "./repositories/world-map.repository";
@@ -123,6 +127,9 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     LevelScrollRepository,
     RebirthRepository,
     ReturnStoneRepository,
+    RedPacketRepository,
+    NobleRepository,
+    ExchangeRateRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,
@@ -195,6 +202,9 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     LevelScrollRepository,
     RebirthRepository,
     ReturnStoneRepository,
+    RedPacketRepository,
+    NobleRepository,
+    ExchangeRateRepository,
     TeleportRepository,
     MapTeleportRepository,
     WorldMapRepository,

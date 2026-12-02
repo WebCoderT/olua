@@ -54,6 +54,13 @@ export class Role implements BattleAttributes {
   /** 绑定元宝（唯一货币） */
   bindGold: number = 0;
   /**
+   * 累计充值额度（#1798，单位「元」）：贵族档位按它判定
+   *
+   * 归服务端：唯一写者是红包使用（额度换算 + 累进在同一次写库里完成），客户端上报会被
+   * `enforceAuthority` 按库覆盖（服务端 `SERVER_LEDGER_FIELDS` 有它）。帧与读档带回。
+   */
+  rechargeTotal: number = 0;
+  /**
    * 剩余技能点（#828）
    *
    * 归服务端：建号 1 点、之后每升 1 级 +1（含升级卷轴），花在 `POST /roles/:id/skill-upgrade`。

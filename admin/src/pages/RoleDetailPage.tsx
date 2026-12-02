@@ -526,6 +526,9 @@ export function RoleDetailPage() {
                   {NUMBER_FIELDS.map(({ key, label }) => (
                     <ReadOnlyValue key={key} label={label} value={(form[key] as string) || "0"} />
                   ))}
+                  {/* 累计充值额度（#1798）：服务端账本字段，唯一写者是红包使用 —— 管理端白名单不含它，
+                      这里只展示（贵族档位按它判定）；单位的「元」要标出来，避免与绑定元宝混淆 */}
+                  <ReadOnlyValue label="累计充值" value={`${role?.rechargeTotal ?? 0} 元`} />
                 </div>
               </div>
 

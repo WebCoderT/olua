@@ -146,6 +146,8 @@ export interface CombatStatusEntry {
   id: string;
   stacks: number;
   remainingMs: number;
+  /** 永久状态（#1798 贵族特权：不写 role_status 表，读时现算）：客户端按「永不过期」处理 */
+  permanent?: boolean;
 }
 
 /** 服务端世界快照里的一只怪（协议见 realtime.protocol 的 RealtimeWorldMonster） */
@@ -655,6 +657,11 @@ export interface RoleAuthorityUpdate {
   mp: number;
   /** 绑定元宝（唯一货币，唯一货币） */
   bindGold: number;
+  /**
+   * 累计充值额度（#1798，单位「元」）：贵族档位按它判定；唯一写者是红包使用，
+   * 帧带它是因为红包结算在存档进程，实时进程的 HUD / 贵族进度要跟着刷
+   */
+  rechargeTotal?: number;
   combat: number;
   /** 成长线阶位（#551）：称号 / 战魂 / 军衔 —— 后台改完不重进也能看到 */
   title?: number;

@@ -5,6 +5,7 @@ import { DrugDto } from "./drug.dto";
 import { MoneyItemDto } from "./money-item.dto";
 import { LevelScrollDto } from "./level-scroll.dto";
 import { ReturnStoneDto } from "./return-stone.dto";
+import { RedPacketDto } from "./red-packet.dto";
 import { RuntimeParamsDto } from "./runtime-params.dto";
 import { DropTableDto, MonsterDropDto } from "./drop.dto";
 import { EquipmentMetaDto, EquipmentSlotDto, EquipmentVariantDto } from "./equipment.dto";
@@ -100,6 +101,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => ReturnStoneDto)
   returnStones!: ReturnStoneDto[];
+
+  @ApiProperty({
+    description:
+      "红包（#1798：使用后按兑换比例换算绑定元宝 + 累计充值额度）。额度在红包行上，" +
+      "比例与换算、入账、扣减全在服务端 —— 客户端只负责陈列与「用哪一格」",
+    type: [RedPacketDto],
+  })
+  @Type(() => RedPacketDto)
+  redPackets!: RedPacketDto[];
 
   @ApiProperty({ description: "物品与材料配置（MATERIAL / OTHER 大类）", type: [ItemDto] })
   @Type(() => ItemDto)

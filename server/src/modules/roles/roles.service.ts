@@ -34,6 +34,9 @@ import { MoneyItemRepository } from "../../database/repositories/money-item.repo
 import { MapType } from "../../common/constants/map-config";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
+import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
+import { ExchangeRateRepository } from "../../database/repositories/exchange-rate.repository";
+import { RED_PACKET_COOLDOWN_MS } from "../../common/constants/red-packets";
 import { MallRepository } from "../../database/repositories/mall.repository";
 import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { AcquireChannel } from "../../common/constants/game-config";
@@ -55,6 +58,7 @@ import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
+import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
 import {
   BAG_USE_BATCH_MAX_APPLY,
   BagUseBatchDto,
@@ -212,6 +216,10 @@ export class RolesService {
     private readonly levelScrolls: LevelScrollRepository,
     /** 回城石（#1780）：目标图读库 —— 运营把石头改指别的城，下一次使用就按新目标走 */
     private readonly returnStones: ReturnStoneRepository,
+    /** 红包（#1798）：额度读库 —— 运营改完立刻生效 */
+    private readonly redPackets: RedPacketRepository,
+    /** 兑换比例（#1798）：单行配置，使用时现读 —— 改完下一颗红包按新比例到账 */
+    private readonly exchangeRates: ExchangeRateRepository,
     /** 角色状态（#822）：结算读数值，死亡 / 下线清空 —— 都在这个域里，不跨域 */
     private readonly statuses: RoleStatusService,
     /** 配置（#878 起用它读 `ROLE_MAX_PER_ACCOUNT`：上限进配置，e2e 才压得小） */
@@ -449,6 +457,8 @@ export class RolesService {
       // 转生索引列（#1781）：建号一定是 0 次 / 0 偏移，第一次转生才由 `rebirth()` 改写
       reborn: 0,
       reborn_offset: 0,
+      // 充值额度（#1798）：新号 0 元；与 `data.rechargeTotal` 同源，由红包使用动作推进
+      recharge_total: 0,
       created_at: now,
       updated_at: now,
     };
@@ -532,6 +542,9 @@ export class RolesService {
     // 等级可能被上面回填改掉，索引列必须从**回填后**的文档重取：
     // 否则 `row.level`（客户端报的）与 `data.level`（库里的）各说一套，列表与详情对不上
     const level = normalizeLevel(data.level);
+    // 充值额度（#1798）同一口径：`data.rechargeTotal` 是账本字段（刚被 enforceAuthority 按库覆盖），
+    // 索引列按**回填后**的文档重取，避免列与文档在下次存档时被写岔。
+    const rechargeTotal = Math.max(0, Math.floor(Number(data.rechargeTotal) || 0));
     // 装备槽位的脏数据（部位不符 / 同一件穿在多个槽位）必须在重算**之前**清掉：
     // 属性重算是遍历 `equipments` 的所有值累加的，不看键 —— 同一件算三遍就是三倍战力
     // （收权之前的老存档没经过这层校验，清理只打日志，不打扰玩家）
@@ -580,6 +593,7 @@ export class RolesService {
       occupation: existing.occupation,
       sex: existing.sex,
       level,
+      recharge_total: rechargeTotal,
       data: JSON.stringify(data),
       // 与 replace() 里的 `revision = revision + 1` 对齐：SQL 只是落库，这里要给出**落库后**的值，
       // 否则响应里的 revision 比库里小 1，客户端拿它做基线会立刻撞乐观锁（自锁死循环）
@@ -1627,6 +1641,118 @@ export class RolesService {
   }
 
   /**
+   * 红包使用（玩家侧 #1798）：额度换算入账 + 累计充值额度，两笔都在服务端
+   *
+   * 与货币道具（#785）的差异就在第二笔账：红包除了把绑定元宝写进 `data.bindGold`，
+   * 还要按「元」累进 `data.rechargeTotal`（服务端账本字段，贵族档位按它判）。
+   * 客户端只报「用背包哪一格」，**额度与比例一律读库** —— 比例是单行配置
+   * （`exchange_rates`），每次使用现读：运营改了比例，下一颗红包立刻按新比例到账。
+   *
+   * 冷却与货币道具同档（`RED_PACKET_COOLDOWN_MS`，键是「角色 + 红包 id」）：
+   * 兑换是资金路径，没有间隔改包就能把 999 颗红包在一秒内变现。
+   *
+   * 失败路径：20043 格子为空 / 格子里不是红包 / 红包行已被删 / 额度没配；
+   * 20044 兑换比例还没配置（管理端先去设）；20045 冷却中；
+   * 带 revision 时乐观锁语义与 role.save 相同（20006）；被踢下线 20007。
+   */
+  useRedPacket(accountId: string, roleId: string, dto: RedPacketUseDto): RedPacketUseResultDto {
+    const { account, existing, data } = this.beginUseWrite(accountId, roleId, dto.revision);
+    const outcome = this.applyRedPacketUse(data, roleId, dto.row, dto.col);
+
+    const rechargeTotal = outcome.rechargeTotal;
+    const row: RoleRow = {
+      ...existing,
+      recharge_total: rechargeTotal,
+      data: JSON.stringify(data),
+      revision: existing.revision + 1,
+      updated_at: Date.now(),
+    };
+    this.persistOrConflictGuarded(row, existing.revision, "使用红包", outcome.cooldownKey);
+    // 行为流水（#886）：记「额度 × 比例 = 到账」，出纠纷时能对上账
+    this.eventLogs.record({
+      type: EVENT_TYPE.CONSUME,
+      accountId,
+      roleId,
+      roleName: existing.name,
+      mapId: this.mapAtOf(data),
+      target: outcome.itemId,
+      amount: 1,
+      detail: { reason: "red-packet", amountYuan: outcome.amountYuan, bindGoldPerYuan: outcome.bindGoldPerYuan, bindGoldGranted: outcome.bindGoldGranted, rechargeTotal },
+    });
+    return RedPacketUseResultDto.fromRow(
+      row,
+      account.online_role_id,
+      outcome.itemId,
+      outcome.amountYuan,
+      outcome.bindGoldPerYuan,
+      outcome.bindGoldGranted,
+      outcome.balance,
+      rechargeTotal,
+    );
+  }
+
+  /**
+   * 红包结算一次（#1798）：校验 → 比例换算 → 双账入账 → 扣一格
+   *
+   * 比例与红包行都**现读库**（配置改完立刻生效）；两笔账写**同一个存档文档**：
+   * `bindGold` 与 `rechargeTotal` 都是服务端账本字段（`SERVER_LEDGER_FIELDS`），
+   * 任何一条客户端上报值都会被 `enforceAuthority` 按库覆盖。
+   */
+  private applyRedPacketUse(
+    data: Record<string, unknown>,
+    roleId: string,
+    row: number,
+    col: number,
+  ): { itemId: string; amountYuan: number; bindGoldPerYuan: number; bindGoldGranted: number; balance: number; rechargeTotal: number; cooldownKey: string } {
+    const cell = this.readBagCell(
+      data,
+      row,
+      col,
+      BizCode.RED_PACKET_USE_TARGET_INVALID,
+      "该格子为空，没有可使用的红包",
+    );
+    const packet = this.redPackets.findByKey(cell.id);
+    if (!packet) {
+      throw BizException.conflict(BizCode.RED_PACKET_USE_TARGET_INVALID, "该格子不是可使用的红包");
+    }
+    const amountYuan = Math.max(0, Math.floor(Number(packet.amount_yuan) || 0));
+    if (amountYuan <= 0) {
+      throw BizException.conflict(BizCode.RED_PACKET_USE_TARGET_INVALID, "该红包没有配置额度（元）");
+    }
+    const bindGoldPerYuan = Math.max(0, Math.floor(Number(this.exchangeRates.get()?.bind_gold_per_yuan) || 0));
+    if (bindGoldPerYuan <= 0) {
+      throw BizException.conflict(
+        BizCode.EXCHANGE_RATE_NOT_CONFIGURED,
+        "兑换比例还没配置 —— 请管理员在「兑换比例」页设一个「1 元 = N 绑定元宝」",
+      );
+    }
+    const bindGoldGranted = amountYuan * bindGoldPerYuan;
+
+    // 服务端冷却：与货币道具同一纪律（校验全过才占位，失败由调用方退掉）
+    const cooldownKey = `red-packet:${roleId}:${packet.id}`;
+    const cooling = this.useCooldowns.take(cooldownKey, RED_PACKET_COOLDOWN_MS);
+    if (cooling > 0) {
+      throw new BizException(
+        BizCode.RED_PACKET_COOLING,
+        `红包用得有点快：还需 ${(cooling / 1000).toFixed(1)} 秒`,
+        HttpStatus.BAD_REQUEST,
+        { remainingMs: cooling, cooldownMs: RED_PACKET_COOLDOWN_MS },
+      );
+    }
+
+    // 双账入账：绑定元宝（余额按 0 起算，与升级 / 购买处的账本读法同一式）+ 累计充值额度
+    const balance = Math.max(0, Math.floor(Number(data.bindGold) || 0)) + bindGoldGranted;
+    data.bindGold = balance;
+    const rechargeTotal =
+      Math.max(0, Math.floor(Number(data.rechargeTotal) || 0)) + amountYuan;
+    data.rechargeTotal = rechargeTotal;
+
+    // 扣减数量（可叠加，减到 0 清格；**只改 count，bound / from 原样保留** —— #816）
+    this.writeBagCount(data, row, col, Math.max(1, cell.count) - 1);
+    return { itemId: packet.id, amountYuan, bindGoldPerYuan, bindGoldGranted, balance, rechargeTotal, cooldownKey };
+  }
+
+  /**
    * 批量使用背包物品（自动使用的热路径）
    *
    * 与三条单条接口的关系：**规则同一份**（`applyDrugUse` / `applyMoneyUse` / `applyLevelScroll`），
@@ -2455,7 +2581,9 @@ export class RolesService {
    * 不在线返回空数组而不是抛错：调用方（结算 / 受击）只关心「有没有 buff」，
    * 人不在线时那就是没有。
    */
-  statusSnapshotOf(accountId: string): Array<{ id: string; stacks: number; remainingMs: number }> {
+  statusSnapshotOf(
+    accountId: string,
+  ): Array<{ id: string; stacks: number; remainingMs: number; permanent?: boolean }> {
     const row = this.onlineRoleRow(accountId);
     return row ? this.statuses.snapshotOf(row.id) : [];
   }
@@ -2473,7 +2601,7 @@ export class RolesService {
     statusId: string,
     skillId: string,
     skillLevel = 0,
-  ): Array<{ id: string; stacks: number; remainingMs: number }> | null {
+  ): Array<{ id: string; stacks: number; remainingMs: number; permanent?: boolean }> | null {
     const row = this.onlineRoleRow(accountId);
     if (!row) return null;
     const applied = this.statuses.apply(row.id, statusId, { skillId, skillLevel });

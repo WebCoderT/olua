@@ -114,6 +114,9 @@ export default class BattleApplier {
     role.exp = Math.max(0, Math.floor(update.exp));
     role.combat = update.combat;
     role.bindGold = update.bindGold;
+    // 累计充值额度（#1798）：与绑定元宝同一帧汇合（红包使用在存档进程结算，
+    // 实时进程的贵族进度靠这一帧刷）；老服务端不带时保持本地值
+    if (update.rechargeTotal !== undefined) role.rechargeTotal = update.rechargeTotal;
     role.hp = Math.max(0, Math.floor(update.hp));
     role.mp = Math.max(0, Math.floor(update.mp));
     if (update.maxHp !== undefined) role.maxHp = update.maxHp;

@@ -3,7 +3,12 @@ import { accumulateStatusRatios, statusLevelRatioOf } from "../../common/constan
 import { ResolvedStatus, statusOf } from "../../common/runtime-config-cache";
 import { RoleStatusModifiers } from "../combat/status-combat";
 import { RoleStatusRepository } from "../../database/repositories/role-status.repository";
+import { RoleRepository } from "../../database/repositories/role.repository";
+import { NobleRepository } from "../../database/repositories/noble.repository";
 import { RoleStatusRow } from "../../database/rows";
+
+/** 一条生效中的状态：`row` 可能是 `role_status` 的真实行，也可能是贵族档拼出来的虚拟行（#1798） */
+type ActiveEntry = { row: RoleStatusRow; config: ResolvedStatus; permanent?: boolean };
 
 /**
  * 角色身上生效中的状态（#822 / docs/22 A4）
@@ -45,7 +50,11 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
 
   private sweepTimer: ReturnType<typeof setInterval> | null = null;
 
-  constructor(private readonly repo: RoleStatusRepository) {}
+  constructor(
+    private readonly repo: RoleStatusRepository,
+    private readonly roles: RoleRepository,
+    private readonly nobles: NobleRepository,
+  ) {}
 
   onModuleInit(): void {
     this.sweepTimer = setInterval(() => this.sweep(), RoleStatusService.SWEEP_MS);
@@ -96,12 +105,17 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
    * 先删过期行再读：`expire_at <= now` 的行在判据里一天都不该出现 —— 惰性清理放在
    * 这里而不是每个读取方各删一次，是因为「读到旧行」的后果比「多一次 DELETE」重得多。
    */
-  snapshotOf(roleId: string, now = Date.now()): Array<{ id: string; stacks: number; remainingMs: number }> {
+  snapshotOf(
+    roleId: string,
+    now = Date.now(),
+  ): Array<{ id: string; stacks: number; remainingMs: number; permanent?: boolean }> {
     return this.activeEntriesOf(roleId, now)
-      .map(({ row }) => ({
+      .map(({ row, permanent }) => ({
         id: row.status_id,
         stacks: Math.max(1, Number(row.stacks) || 1),
-        remainingMs: Math.max(0, Number(row.expire_at) - now),
+        // 永久状态没有「还剩多久」：给 0 并打标记，客户端按标记跳过倒计时（#1798）
+        remainingMs: permanent ? 0 : Math.max(0, Number(row.expire_at) - now),
+        ...(permanent ? { permanent: true } : {}),
       }))
       .sort((a, b) => a.id.localeCompare(b.id));
   }
@@ -111,14 +125,67 @@ export class RoleStatusService implements OnModuleInit, OnModuleDestroy {
    *
    * 之前每个汇总方法各调一次 `snapshotOf`（连带着各删一次过期行、各查一次配置），
    * #1674 又要按行读 `skill_level` —— 再各写一遍就是四份「过滤掉没有配置的 id」。
+   *
+   * #1798 起这里还并入**贵族特权状态**：它们是「角色充值额度 + nobles 配置」读时现算的
+   * 永久虚拟状态，不写 `role_status`（见 `nobleEntriesOf`）。四个口径因此自动一致：
+   * 图标栏看得到、面板倍率算得上、控制标记生效、签名变化会触发推送；而死亡 / 下线
+   * 的 `clearOfRole()` 只清真实 buff 行，不会误伤贵族状态。
    */
-  private activeEntriesOf(roleId: string, now: number): Array<{ row: RoleStatusRow; config: ResolvedStatus }> {
+  private activeEntriesOf(roleId: string, now: number): ActiveEntry[] {
     this.repo.deleteExpiredOfRole(roleId, now);
-    const entries: Array<{ row: RoleStatusRow; config: ResolvedStatus }> = [];
+    const entries: ActiveEntry[] = [];
     for (const row of this.repo.listByRole(roleId)) {
       const config = statusOf(row.status_id);
       if (!config) continue;
       entries.push({ row, config });
+    }
+    entries.push(...this.nobleEntriesOf(roleId));
+    return entries;
+  }
+
+  /**
+   * 最高贵族档对应的状态（#1798）：**只取最高那一档**，低档不叠加
+   *
+   * 判据是纯函数：`threshold <= 角色充值额度` 里 threshold 最大的一行
+   * （`NobleRepository.highestAtOrBelow`，同阈值并列按 id 取大）。配置改了 / 额度涨了，
+   * 下一次读就换档 —— 不写「激活记录」、不发事件、不需要回写任何表。
+   *
+   * 状态 id 查不到配置（运营删了状态）安静跳过，与限时 buff 同口径；重复 id 去重。
+   * 虚拟行的 `expire_at` 只是占位（永不过期），`snapshotOf` 按 `permanent` 分支不读它。
+   */
+  private nobleEntriesOf(roleId: string): ActiveEntry[] {
+    const noble = this.nobles.highestAtOrBelow(this.roles.rechargeTotalOf(roleId));
+    if (!noble) return [];
+    let ids: unknown;
+    try {
+      ids = JSON.parse(noble.status_ids || "[]");
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(ids)) return [];
+    const entries: ActiveEntry[] = [];
+    const seen = new Set<string>();
+    for (const raw of ids) {
+      const statusId = typeof raw === "string" ? raw : "";
+      if (!statusId || seen.has(statusId)) continue;
+      seen.add(statusId);
+      const config = statusOf(statusId);
+      if (!config) continue;
+      entries.push({
+        row: {
+          role_id: roleId,
+          status_id: statusId,
+          stacks: 1,
+          expire_at: Number.MAX_SAFE_INTEGER,
+          source_skill: "",
+          ticked_at: 0,
+          // 贵族状态不带技能等级：按 `statuses.levels` 的第 1 档（下标 0）取倍率，
+          // 与限时状态 `skill_level = 0` 的口径一致
+          skill_level: 0,
+        },
+        config,
+        permanent: true,
+      });
     }
     return entries;
   }

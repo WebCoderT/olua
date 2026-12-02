@@ -90,6 +90,11 @@ interface TrackedSocket extends WebSocket {
    */
   roleSyncSignature?: string;
   /**
+   * 上一轮推送看到的**状态签名**（#1798）：贵族状态是「充值额度 + 配置」读时现算的虚拟状态，
+   * 它变化时不改角色行，所以除了 roleUpdate 还要单独推一帧整份 statuses 快照。
+   */
+  statusSyncSignature?: string;
+  /**
    * 上一次寻路请求的时刻（#811 防刷节流；挂在连接上，断开即随对象一起回收）
    */
   lastPathFindAt?: number;
@@ -854,12 +859,23 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
       const row = this.roles.onlineRoleRow(socket.identity.id);
       if (!row) continue; // 没有在线角色：踢下线巡检会处理连接，这里无事可推
       // 状态签名也要进判据（#1674）：挂上 / 掉状态不改角色行，只比 revision 的话
-      // 「+20% 血」要等到下一次角色行变化才刷到面板上
-      const signature = `${row.revision}:${row.updated_at}:${this.roles.statusStateSignatureOf(row.account_id)}`;
+      // 「+20% 血」要等到下一次角色行变化才刷到面板上。
+      // #1798 贵族跨档同样只改这个签名（额度明明变了，但状态层是读时现算，不写角色行）。
+      const statusSignature = this.roles.statusStateSignatureOf(row.account_id);
+      const signature = `${row.revision}:${row.updated_at}:${statusSignature}`;
       if (socket.roleSyncSignature === signature) continue;
       socket.roleSyncSignature = signature;
       const frame = this.buildRoleUpdate(row);
       if (frame) this.send(socket, frame);
+      // 状态集合变了 → 整份 statuses 快照单独推一帧（#1798）：贵族图标不能等到下一次
+      // 战斗 settle 才刷出来。与 settle 回执同形状，客户端整表重建。
+      if (socket.statusSyncSignature !== statusSignature) {
+        socket.statusSyncSignature = statusSignature;
+        this.send(socket, {
+          type: "statuses",
+          data: { statuses: this.roles.statusSnapshotOf(row.account_id) },
+        } satisfies RealtimeStatusMessage);
+      }
     }
   }
 
@@ -867,9 +883,16 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
   private pushRoleUpdate(socket: TrackedSocket): void {
     const row = this.roles.onlineRoleRow(socket.identity.id);
     if (!row) return;
-    socket.roleSyncSignature = `${row.revision}:${row.updated_at}:${this.roles.statusStateSignatureOf(row.account_id)}`;
+    const statusSignature = this.roles.statusStateSignatureOf(row.account_id);
+    socket.roleSyncSignature = `${row.revision}:${row.updated_at}:${statusSignature}`;
+    socket.statusSyncSignature = statusSignature;
     const frame = this.buildRoleUpdate(row);
     if (frame) this.send(socket, frame);
+    // 建连基线：贵族状态也是「身上的状态」，没有这一帧图标栏要等下一次状态变化才出现
+    this.send(socket, {
+      type: "statuses",
+      data: { statuses: this.roles.statusSnapshotOf(row.account_id) },
+    } satisfies RealtimeStatusMessage);
   }
 
   /**
@@ -892,6 +915,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         hp: Math.max(0, Math.floor(Number(data.hp) || 0)),
         mp: Math.max(0, Math.floor(Number(data.mp) || 0)),
         bindGold: Math.max(0, Math.floor(Number(data.bindGold) || 0)),
+        // 充值额度读**索引列**（#1798）：它是服务端账本字段，与存档同源；客户端只读展示
+        rechargeTotal: Math.max(0, Math.floor(Number(row.recharge_total) || 0)),
         combat: summary?.combat ?? Math.max(0, Math.floor(Number(data.combat) || 0)),
         // 成长线阶位（#551）：后台改完不重进也能看到。三者都归服务端，取文档里的当前值
         title: Math.max(0, Math.floor(Number(data.title) || 0)),

@@ -562,6 +562,21 @@ export const routes = {
      */
     types: "/admin/event-logs/types",
   },
+  /** adminExchangeRate 模块（2 个接口） */
+  adminExchangeRate: {
+    /**
+     * 读取人民币 → 绑定元宝兑换比例（GET /admin/exchange-rate）
+     *
+     * 全服单行设置。`configured = false` 表示还没配过 —— 此时红包无法使用（20044），请先在这里设一个正整数比例。
+     */
+    get: "/admin/exchange-rate",
+    /**
+     * 设置兑换比例（1 元 = N 绑定元宝）（PUT /admin/exchange-rate）
+     *
+     * 单行表 upsert，改完**下一次使用红包立刻按新比例算**（使用路径现读库，不进运行时缓存）。
+     */
+    update: "/admin/exchange-rate",
+  },
   /** adminFashion 模块（2 个接口） */
   adminFashion: {
     /**
@@ -1096,6 +1111,33 @@ export const routes = {
      */
     resources: "/admin/monsters/resources",
   },
+  /** adminNoble 模块（4 个接口） */
+  adminNoble: {
+    /**
+     * 贵族等级列表（GET /admin/nobles）
+     *
+     * `keyword` 模糊匹配名称 / 描述。
+     */
+    list: "/admin/nobles",
+    /**
+     * 新建贵族等级（POST /admin/nobles）
+     *
+     * `id` 由服务端按 `max(id)+1` 分配，运营不填也改不了。
+     */
+    create: "/admin/nobles",
+    /**
+     * 删除贵族等级（DELETE /admin/nobles/{id}）
+     *
+     * 只删配置行：没有「激活记录」要清理，玩家下一次读状态会自动落到剩余的最高档。
+     */
+    delete: (id: string) => `/admin/nobles/${encodeURIComponent(id)}`,
+    /**
+     * 编辑贵族等级（PATCH /admin/nobles/{id}）
+     *
+     * **部分更新**：`statusIds` 传了就是整份替换（不传不改）。改阈值 / 改状态清单后下一次读状态就换档，不需要重新激活。
+     */
+    update: (id: string) => `/admin/nobles/${encodeURIComponent(id)}`,
+  },
   /** adminNpc 模块（4 个接口） */
   adminNpc: {
     /**
@@ -1191,6 +1233,33 @@ export const routes = {
      * **部分更新**：只改请求体里出现的字段。
      */
     update: (times: string) => `/admin/rebirths/${encodeURIComponent(times)}`,
+  },
+  /** adminRedPacket 模块（4 个接口） */
+  adminRedPacket: {
+    /**
+     * 红包列表（GET /admin/red-packets）
+     *
+     * `keyword` 模糊匹配 id / 名称 / 描述。
+     */
+    list: "/admin/red-packets",
+    /**
+     * 新建红包（POST /admin/red-packets）
+     *
+     * **只填额度就能建**：`id` / 名称 / 描述缺省按额度派生（`red_packet_6` / 「红包（6 元）」）。
+     */
+    create: "/admin/red-packets",
+    /**
+     * 删除红包（DELETE /admin/red-packets/{id}）
+     *
+     * 只删配置行，**不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」，安静跳过。
+     */
+    delete: (id: string) => `/admin/red-packets/${encodeURIComponent(id)}`,
+    /**
+     * 编辑红包（PATCH /admin/red-packets/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。`amountYuan` 改完立刻生效（使用结算读库，不读快照）。
+     */
+    update: (id: string) => `/admin/red-packets/${encodeURIComponent(id)}`,
   },
   /** adminReport 模块（1 个接口） */
   adminReport: {

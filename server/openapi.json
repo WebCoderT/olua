@@ -1030,6 +1030,70 @@
         }
       }
     },
+    "/roles/{id}/red-packet-use": {
+      "post": {
+        "description": "红包使用后两笔账都在服务端：绑定元宝按 **当下的兑换比例**（`1 元 = N 绑定元宝`，单行配置现读）换算入账，同时把红包额度（元）累进 `rechargeTotal`（贵族档位按它判定）。**客户端报「用哪一格」，额度与比例一律读服务端表**。\n使用后扣减背包格子数量（减到 0 清格），revision 原子 +1；资金路径冷却 1 秒。\n\n失败路径：20043 格子为空 / 不是红包 / 红包没配额度；20044 兑换比例未配置；20045 冷却中；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.redPacketUse",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedPacketUseDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "使用后的角色（含本次额度 / 比例 / 到账 / 新累计充值额度）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RedPacketUseResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "使用红包（额度按比例换算 + 累计充值额度）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RedPacketUseResultDto"
+        }
+      }
+    },
     "/roles/{id}/level-scroll-use": {
       "post": {
         "description": "使用后**等级直接 +1**（不看经验够不够，经验原样保留），并按新等级重算战斗属性、补满血蓝。\n区间与等级上限读服务端 `level_scrolls` 表：Lv1 只在 1~999 级可用，用出这段就返回 20025（该换 Lv2 了）。\n**客户端报「用哪一格」，不报等级与跳级数** —— 改包也跳不出区间。\n\n失败路径：20024 格子为空 / 不是升级卷轴 / 区间配置不合法；20025 等级不在区间内；20026 已达等级上限；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4257,6 +4321,9 @@
                 "levelScroll",
                 "rebirth",
                 "returnStone",
+                "redPacket",
+                "noble",
+                "exchangeRate",
                 "teleport",
                 "world_map",
                 "config"
@@ -4564,6 +4631,9 @@
                 "levelScroll",
                 "rebirth",
                 "returnStone",
+                "redPacket",
+                "noble",
+                "exchangeRate",
                 "teleport",
                 "world_map",
                 "config"
@@ -11398,6 +11468,680 @@
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
           "$ref": "#/components/schemas/RemoveReturnStoneResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/red-packets": {
+      "get": {
+        "description": "`keyword` 模糊匹配 id / 名称 / 描述。\n\n**排序**：`sort` 取 `id` / `label` / `amountYuan` / `sellPrice` / `updatedAt`，`order` 取 asc / desc（默认按额度升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminRedPacket.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配 id / 名称 / 描述",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RedPacketPageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "红包列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RedPacketPageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/RedPacketQueryDto"
+        }
+      },
+      "post": {
+        "description": "**只填额度就能建**：`id` / 名称 / 描述缺省按额度派生（`red_packet_6` / 「红包（6 元）」）。\n\n- `amountYuan` 是人民币「元」，不是绑定元宝；到手绑定元宝 = 额度 × 兑换比例；\n- `icon` 是 resources 相对路径（不带扩展名）；\n- `id` 撞已有行 → 409（`50161`）。\n\n建完客户端下次拉快照就能在背包里看到并使用了。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRedPacket.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRedPacketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的红包",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RedPacketDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建红包",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RedPacketDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/red-packets/{id}": {
+      "patch": {
+        "description": "**部分更新**：只改请求体里出现的字段。`amountYuan` 改完立刻生效（使用结算读库，不读快照）。\n\n- **`id` 不可改**（路径参数就是主键）：改 id 会让玩家背包里的旧 id 全变成认不出的格子；\n- `id` 不存在 → 404（`50160`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRedPacket.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "红包 id（如 red_packet_6）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateRedPacketDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的红包",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RedPacketDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑红包",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RedPacketDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删配置行，**不碰玩家存档**：背包里还引用这个 id 的格子会变成「认不出的道具」，安静跳过。\n\n`id` 不存在 → 404（`50160`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminRedPacket.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "红包 id（如 red_packet_6）",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveRedPacketResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除红包",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveRedPacketResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/nobles": {
+      "get": {
+        "description": "`keyword` 模糊匹配名称 / 描述。\n\n**排序**：`sort` 取 `id` / `label` / `threshold` / `updatedAt`，`order` 取 asc / desc（默认按阈值升序）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminNoble.list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "description": "页码，从 1 开始",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "example": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "size",
+            "required": false,
+            "in": "query",
+            "description": "每页条数（1~100）",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20,
+              "example": 20,
+              "type": "number"
+            }
+          },
+          {
+            "name": "keyword",
+            "required": false,
+            "in": "query",
+            "description": "关键字：模糊匹配名称 / 描述",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "schema": {
+              "example": "createdAt",
+              "type": "string"
+            }
+          },
+          {
+            "name": "order",
+            "required": false,
+            "in": "query",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "schema": {
+              "default": "desc",
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "分页结果（list/total/page/size）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/NoblePageDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "贵族等级列表",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/NoblePageDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ],
+        "x-olua-query-schema": {
+          "$ref": "#/components/schemas/NobleQueryDto"
+        }
+      },
+      "post": {
+        "description": "`id` 由服务端按 `max(id)+1` 分配，运营不填也改不了。\n\n- `threshold` 是累计充值额度阈值（元）；档位高低只看它，与 id 无关；\n- `statusIds` 至少 1 个，每个都必须是**已存在的角色状态**（不存在 / 是怪物状态 → 409 `50163`）；\n- 同一状态可以被多个档引用，但任一时刻只有**最高档**那一份生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminNoble.create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateNobleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "新建的贵族等级",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/NobleDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "新建贵族等级",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/NobleDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/nobles/{id}": {
+      "patch": {
+        "description": "**部分更新**：`statusIds` 传了就是整份替换（不传不改）。改阈值 / 改状态清单后下一次读状态就换档，不需要重新激活。\n\n- **`id` 不可改**；`id` 不存在 → 404（`50162`）；\n- 状态 id 不存在 / 不是角色状态 → 409（`50163`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminNoble.update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "贵族档位 id（整数）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateNobleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新后的贵族等级",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/NobleDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "编辑贵族等级",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/NobleDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      },
+      "delete": {
+        "description": "只删配置行：没有「激活记录」要清理，玩家下一次读状态会自动落到剩余的最高档。\n\n`id` 不存在 → 404（`50162`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminNoble.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "贵族档位 id（整数）",
+            "schema": {
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "删掉了几行",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/RemoveNobleResultDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "删除贵族等级",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/RemoveNobleResultDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:write"
+        ]
+      }
+    },
+    "/admin/exchange-rate": {
+      "get": {
+        "description": "全服单行设置。`configured = false` 表示还没配过 —— 此时红包无法使用（20044），请先在这里设一个正整数比例。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "operationId": "adminExchangeRate.get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "当前兑换比例（未配置时 configured=false）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ExchangeRateDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "读取人民币 → 绑定元宝兑换比例",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ExchangeRateDto"
+        },
+        "x-olua-permissions": [
+          "gameConfig:read"
+        ]
+      },
+      "put": {
+        "description": "单行表 upsert，改完**下一次使用红包立刻按新比例算**（使用路径现读库，不进运行时缓存）。\n\n- `bindGoldPerYuan` 必须是正整数；\n- 比例只影响「以后用的红包」，已经入账的绑定元宝与已累计的充值额度都不会回溯重算；\n- 充值额度与贵族阈值记的都是**元**，改比例不会让已有角色跳贵族档。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "operationId": "adminExchangeRate.update",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateExchangeRateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "设置后的兑换比例",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/ExchangeRateDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "summary": "设置兑换比例（1 元 = N 绑定元宝）",
+        "tags": [
+          "管理端"
+        ],
+        "x-olua-audience": "admin",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/ExchangeRateDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -22250,6 +22994,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -22297,6 +23045,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -22338,6 +23087,10 @@
           "level": {
             "type": "number",
             "description": "等级"
+          },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
           },
           "reborn": {
             "type": "number",
@@ -22391,6 +23144,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -22479,6 +23233,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -22543,6 +23301,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -22657,6 +23416,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -22733,6 +23496,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -22885,6 +23649,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -22952,6 +23720,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -23039,6 +23808,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -23103,6 +23876,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -23178,6 +23952,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -23246,6 +24024,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -23290,6 +24069,160 @@
           "revision"
         ]
       },
+      "RedPacketUseResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "角色 id"
+          },
+          "accountId": {
+            "type": "string",
+            "description": "所属账号 id"
+          },
+          "zoneId": {
+            "type": "number",
+            "description": "所属区 id（展示用；服务端按它判归属，客户端不要回传）",
+            "example": 1
+          },
+          "name": {
+            "type": "string",
+            "description": "角色名"
+          },
+          "occupation": {
+            "type": "string",
+            "description": "职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业"
+          },
+          "sex": {
+            "type": "string",
+            "description": "性别：1 男 / 2 女 / 3 全性别"
+          },
+          "level": {
+            "type": "number",
+            "description": "等级"
+          },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；贵族等级按它判定）"
+          },
+          "reborn": {
+            "type": "number",
+            "description": "转生次数（0 = 没转过）"
+          },
+          "totalLevel": {
+            "type": "number",
+            "description": "累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）"
+          },
+          "rebirthRate": {
+            "type": "number",
+            "description": "转生属性倍率（只乘等级曲线那一份；没转过 = 1）"
+          },
+          "nextRebirth": {
+            "description": "下一转（没配 / 已到最后一转时为 null）",
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RebirthPreviewDto"
+              }
+            ]
+          },
+          "online": {
+            "type": "boolean",
+            "description": "是否当前选中（在线）角色"
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）"
+          },
+          "createdAt": {
+            "type": "number",
+            "description": "创建时间（毫秒）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "data": {
+            "type": "object",
+            "description": "角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）",
+            "additionalProperties": true
+          },
+          "itemId": {
+            "type": "string",
+            "description": "使用的红包 id"
+          },
+          "amountYuan": {
+            "type": "number",
+            "description": "本次红包额度（元，读服务端表）"
+          },
+          "bindGoldPerYuan": {
+            "type": "number",
+            "description": "本次使用的兑换比例（1 元 = N 绑定元宝）"
+          },
+          "bindGoldGranted": {
+            "type": "number",
+            "description": "本次到账的绑定元宝 = 额度 × 比例"
+          },
+          "balance": {
+            "type": "number",
+            "description": "入账后的绑定元宝余额"
+          }
+        },
+        "required": [
+          "id",
+          "accountId",
+          "zoneId",
+          "name",
+          "occupation",
+          "sex",
+          "level",
+          "rechargeTotal",
+          "reborn",
+          "totalLevel",
+          "rebirthRate",
+          "nextRebirth",
+          "online",
+          "revision",
+          "createdAt",
+          "updatedAt",
+          "data",
+          "itemId",
+          "amountYuan",
+          "bindGoldPerYuan",
+          "bindGoldGranted",
+          "balance"
+        ]
+      },
+      "RedPacketUseDto": {
+        "type": "object",
+        "properties": {
+          "row": {
+            "type": "number",
+            "description": "背包行",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "col": {
+            "type": "number",
+            "description": "背包列",
+            "minimum": 0,
+            "maximum": 99,
+            "example": 0
+          },
+          "revision": {
+            "type": "number",
+            "description": "修订号（乐观锁，必填）：与服务端不一致时 20006，需先拉最新存档",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "row",
+          "col",
+          "revision"
+        ]
+      },
       "LevelScrollUseResultDto": {
         "type": "object",
         "properties": {
@@ -23321,6 +24254,10 @@
           "level": {
             "type": "number",
             "description": "等级"
+          },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
           },
           "reborn": {
             "type": "number",
@@ -23394,6 +24331,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -23471,6 +24409,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -23543,6 +24485,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -23675,6 +24618,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -23754,6 +24701,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -23854,6 +24802,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -23934,6 +24886,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -24034,6 +24987,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -24110,6 +25067,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -24208,6 +25166,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -24272,6 +25234,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -24456,6 +25419,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -24524,6 +25491,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -24656,6 +25624,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -24717,6 +25689,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -25440,6 +26413,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -25501,6 +26478,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -25736,6 +26714,10 @@
             "type": "number",
             "description": "等级"
           },
+          "rechargeTotal": {
+            "type": "number",
+            "description": "累计充值额度（元；红包使用后累进，贵族等级按它判定）"
+          },
           "reborn": {
             "type": "number",
             "description": "转生次数（0 = 没转过）"
@@ -25805,6 +26787,7 @@
           "occupation",
           "sex",
           "level",
+          "rechargeTotal",
           "reborn",
           "totalLevel",
           "rebirthRate",
@@ -32562,6 +33545,408 @@
           "removed"
         ]
       },
+      "RedPacketDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "物品 id（如 red_packet_6；背包按它引用）"
+          },
+          "label": {
+            "type": "string",
+            "description": "名称"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径，如 item/red-packet/6）"
+          },
+          "amountYuan": {
+            "type": "number",
+            "description": "红包额度（人民币「元」）"
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量"
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售）"
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（#789）：true = 掉出来就绑定角色"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "icon",
+          "amountYuan",
+          "maxStack",
+          "sellPrice",
+          "bindOnDrop",
+          "updatedAt"
+        ]
+      },
+      "RedPacketPageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的红包",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedPacketDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateRedPacketDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "物品 id（缺省 = red_packet_<额度>）；小写字母开头、字母数字下划线",
+            "maxLength": 64
+          },
+          "amountYuan": {
+            "type": "number",
+            "description": "红包额度（人民币「元」；使用后按兑换比例换成绑定元宝，并按这个数累进充值额度）",
+            "minimum": 1,
+            "maximum": 1000000,
+            "example": 6
+          },
+          "label": {
+            "type": "string",
+            "description": "名称（缺省 = 「红包（N 元）」）",
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（缺省 = 按额度派生）",
+            "maxLength": 200
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径，不带扩展名）",
+            "maxLength": 200
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（缺省 9999）",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（0 = 不可出售；缺省 0）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（缺省 false）"
+          }
+        },
+        "required": [
+          "amountYuan"
+        ]
+      },
+      "UpdateRedPacketDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "名称（不传则不改）",
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（不传则不改）",
+            "maxLength": 200
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（不传则不改）",
+            "maxLength": 200
+          },
+          "amountYuan": {
+            "type": "number",
+            "description": "红包额度（元；改完立刻生效，下一次使用按新额度算）",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "maxStack": {
+            "type": "number",
+            "description": "最大叠加数量（不传则不改）",
+            "minimum": 1,
+            "maximum": 9999
+          },
+          "sellPrice": {
+            "type": "number",
+            "description": "售卖价（不传则不改）",
+            "minimum": 0,
+            "maximum": 100000000
+          },
+          "bindOnDrop": {
+            "type": "boolean",
+            "description": "掉落时强制绑定（不传则不改）"
+          }
+        }
+      },
+      "RemoveRedPacketResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "被删除的红包 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
+      "NobleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "行 id（服务端按 max+1 分配，运营不填也改不了）"
+          },
+          "label": {
+            "type": "string",
+            "description": "档位名（如「青铜贵族」）"
+          },
+          "description": {
+            "type": "string",
+            "description": "描述"
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径；空串 = 不显示）"
+          },
+          "threshold": {
+            "type": "number",
+            "description": "激活所需的累计充值额度（元）"
+          },
+          "statusIds": {
+            "description": "该档生效的状态 id 列表（只激活最高档的这一份，低档不叠加）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "description",
+          "icon",
+          "threshold",
+          "statusIds",
+          "updatedAt"
+        ]
+      },
+      "NoblePageDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number",
+            "description": "总条数",
+            "example": 42
+          },
+          "page": {
+            "type": "number",
+            "description": "当前页码（从 1 开始）",
+            "example": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数",
+            "example": 20
+          },
+          "list": {
+            "description": "当前页的贵族等级",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NobleDto"
+            }
+          }
+        },
+        "required": [
+          "total",
+          "page",
+          "size",
+          "list"
+        ]
+      },
+      "CreateNobleDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "档位名",
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "description": "描述",
+            "maxLength": 200
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（resources 相对路径，不带扩展名）",
+            "maxLength": 200
+          },
+          "threshold": {
+            "type": "number",
+            "description": "激活所需的累计充值额度（元）；取所有满足 threshold <= 额度里最高的一档",
+            "minimum": 0,
+            "maximum": 1000000000,
+            "example": 100
+          },
+          "statusIds": {
+            "description": "该档对应的状态 id 列表（1 ~ N 个；必须都是已存在的角色状态）",
+            "example": [
+              "2001"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "label",
+          "threshold",
+          "statusIds"
+        ]
+      },
+      "UpdateNobleDto": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "档位名（不传则不改）",
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "description": "描述（不传则不改）",
+            "maxLength": 200
+          },
+          "icon": {
+            "type": "string",
+            "description": "图标资源路径（不传则不改）",
+            "maxLength": 200
+          },
+          "threshold": {
+            "type": "number",
+            "description": "激活阈值（元；改完下一次读就换档，不需要重新激活）",
+            "minimum": 0,
+            "maximum": 1000000000
+          },
+          "statusIds": {
+            "description": "该档对应的状态 id 列表（整份替换；不传则不改）",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "RemoveNobleResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的档位 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的行数（正常为 1）"
+          }
+        },
+        "required": [
+          "id",
+          "removed"
+        ]
+      },
+      "ExchangeRateDto": {
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean",
+            "description": "是否已配置（空表 = false，此时红包不可使用）"
+          },
+          "bindGoldPerYuan": {
+            "type": "number",
+            "description": "1 元可兑换的绑定元宝数量（未配置为 0）"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒；未配置为 0）"
+          }
+        },
+        "required": [
+          "configured",
+          "bindGoldPerYuan",
+          "updatedAt"
+        ]
+      },
+      "UpdateExchangeRateDto": {
+        "type": "object",
+        "properties": {
+          "bindGoldPerYuan": {
+            "type": "number",
+            "description": "1 元 = N 绑定元宝（N 为正整数；改完下一次使用红包就按新比例算）",
+            "minimum": 1,
+            "maximum": 1000000,
+            "example": 100
+          }
+        },
+        "required": [
+          "bindGoldPerYuan"
+        ]
+      },
       "TeleportDto": {
         "type": "object",
         "properties": {
@@ -36265,6 +37650,13 @@
               "$ref": "#/components/schemas/ReturnStoneDto"
             }
           },
+          "redPackets": {
+            "description": "红包（#1798：使用后按兑换比例换算绑定元宝 + 累计充值额度）。额度在红包行上，比例与换算、入账、扣减全在服务端 —— 客户端只负责陈列与「用哪一格」",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RedPacketDto"
+            }
+          },
           "items": {
             "description": "物品与材料配置（MATERIAL / OTHER 大类）",
             "type": "array",
@@ -36468,6 +37860,7 @@
           "moneyItems",
           "levelScrolls",
           "returnStones",
+          "redPackets",
           "items",
           "monsters",
           "monsterPresentations",
@@ -42258,6 +43651,82 @@
           }
         }
       },
+      "RedPacketQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称 / 描述"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
+      "NobleQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配名称 / 描述"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
       "TeleportQueryDto": {
         "type": "object",
         "properties": {
@@ -42417,6 +43886,9 @@
               "levelScroll",
               "rebirth",
               "returnStone",
+              "redPacket",
+              "noble",
+              "exchangeRate",
               "teleport",
               "world_map",
               "config"
