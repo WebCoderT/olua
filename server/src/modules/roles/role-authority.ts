@@ -8,6 +8,7 @@
  * | 类别 | 字段 | 权威 | 为什么 |
  * |---|---|---|---|
  * | 账本 | `bindGold`（唯一货币，#843、#844 收敛后 旧币种字段已删） | **服务端** | 商城、回收、成长线、任务、成就、邮件、后台都有各自的服务端写点；客户端只从 `roleUpdate` 帧照搬，**没有任何本地改写的代码**（`StorageManager.applyServerRoleUpdate` 是唯一入口）|
+ * | 账本 | `rechargeTotal`（累计充值额度，元；#1798） | **服务端** | 唯一写者是红包使用（额度换算 + 累进在同一次写库里完成）；它是贵族档位的判据，客户端能写就等于自封贵族 |
  * | 成长线阶位 | `title` / `soulOfWar` / `rank` | **服务端** | 只有 `RolesService.upgradeGrowth` 能推进（扣费 + 成长链校验都在那）；客户端 `upgradeGrowthOnServer` 只把服务端返回值抄回来 |
  * | 进度 | `level` / `exp` | **服务端** | 经验只由服务端结算（击杀 / 队友分账 / 任务 / 成就 / 邮件 / 后台），客户端**没有**本地加经验路径（#550 删掉了泡点组件与"实时通道不可用"的兜底；那条路上连伤害都不结算，留着只是给改包留门）|
  * | 背包与穿戴 | `bag` / `equipments` / `skills` | **服务端** | 穿戴 / 卸下 / 丢弃 / 整理 / 搬运五个动作全都走 `POST /roles/:id/bag-op`（#556），客户端不再本地改；`equipments` 还是属性重算的输入 —— 不收权等于把「塞一件没拥有的顶级装备」变成刷战力 |
@@ -36,8 +37,14 @@
 
 import { adoptBagShape, readBagGrid } from "./role-inventory";
 
-/** 账本：只有服务端能改（客户端上报值一律丢弃）。货币收敛后只有 bindGold 一种（#843、#844） */
-export const SERVER_LEDGER_FIELDS = ["bindGold"] as const;
+/**
+ * 账本：只有服务端能改（客户端上报值一律丢弃）
+ *
+ * - `bindGold`：货币收敛后唯一币种（#843、#844）；
+ * - `rechargeTotal`（#1798）：累计充值额度（元）。唯一写者是红包使用动作，
+ *   它决定贵族档位 —— 客户端一旦能写就等于「改包自封贵族」，所以与钱同权。
+ */
+export const SERVER_LEDGER_FIELDS = ["bindGold", "rechargeTotal"] as const;
 
 /** 已删除的 legacy 账本键（#843、#844）：收权时顺手剥掉，不让改包的键随整份存档留在库里 */
 export const LEGACY_LEDGER_FIELDS = ["gold", "silver"] as const;

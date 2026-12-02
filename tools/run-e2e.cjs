@@ -81,6 +81,8 @@ const WEIGHT = {
   "test:e2e:skill-cooldowns": 2,
   // 内存库起服一次 + 三张临时 TMX 图（建图要解 TMX）+ 十一组断言，无等待窗（#1780）
   "test:e2e:return-stone": 2,
+  // 内存库起服一次 + 七段断言（双账 / 比例即时生效 / 冷却 / 贵族最高档），无等待窗（#1798）
+  "test:e2e:red-packet": 2,
 };
 
 function weightOf(script) {

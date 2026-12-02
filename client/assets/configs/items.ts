@@ -1,5 +1,5 @@
 import { BagCell, BagCellPos, BagOrigin, DrugEffect, Equipment, EQUIPMENT_TYPE, GOOD_TYPE, Goods, isEquipment, MoneyCurrency, WornItem } from "../types/good";
-import { drugs, levelScrolls, moneyItems, returnStones } from "./game-config";
+import { drugs, levelScrolls, moneyItems, redPackets, returnStones } from "./game-config";
 import { equipmentCombatValue, equipmentSlotOrder, getAllEquipmentVariants, getMallGoods, getRecyclePrice, recycleLevelBands } from "./equipments";
 import { materials } from "./game-config";
 import { bagCol, bagRow } from "./role";
@@ -56,6 +56,9 @@ export function rebuildItemIndex(): void {
   // #1780：回城石（回某一张安全地图的复活点）—— 也是「可使用的消耗品」，
   // 走的是换图链路（useReturnStone），不是血蓝 / 账本 / 等级
   registerItems(returnStones, "return_stone");
+  // #1798：红包（按兑换比例入账 + 累计充值额度）—— 也是「可使用的消耗品」，
+  // 走的是账本 + 充值额度链路（useRedPacket）
+  registerItems(redPackets, "red_packet");
   registerItems(materials, "material");
 }
 

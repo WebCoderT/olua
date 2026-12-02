@@ -40,6 +40,11 @@ import { CreateLevelScrollDto, LevelScrollDto, LevelScrollPageDto, LevelScrollQu
 import { CreateRebirthDto, RebirthDto, RebirthPageDto, RebirthQueryDto, RemoveRebirthResultDto, UpdateRebirthDto } from "../modules/game-config/dto/rebirth.dto";
 import { RebirthRequestDto, RebirthResultDto } from "../modules/roles/dto/rebirth.dto";
 import { CreateReturnStoneDto, RemoveReturnStoneResultDto, ReturnStoneDto, ReturnStonePageDto, ReturnStoneQueryDto, UpdateReturnStoneDto } from "../modules/game-config/dto/return-stone.dto";
+// 红包 / 贵族 / 兑换比例（#1798）
+import { CreateRedPacketDto, RedPacketDto, RedPacketPageDto, RedPacketQueryDto, RemoveRedPacketResultDto, UpdateRedPacketDto } from "../modules/game-config/dto/red-packet.dto";
+import { CreateNobleDto, NobleDto, NoblePageDto, NobleQueryDto, RemoveNobleResultDto, UpdateNobleDto } from "../modules/game-config/dto/noble.dto";
+import { ExchangeRateDto, UpdateExchangeRateDto } from "../modules/game-config/dto/exchange-rate.dto";
+import { RedPacketUseDto, RedPacketUseResultDto } from "../modules/roles/dto/red-packet-use.dto";
 import { CreateTeleportDto, RemoveTeleportResultDto, TeleportAnimationsDto, TeleportDto, TeleportPageDto, TeleportQueryDto, UpdateTeleportDto } from "../modules/game-config/dto/teleport.dto";
 import { CreateWorldMapEdgeDto, RemoveWorldMapEdgeResultDto, RemoveWorldMapNodeResultDto, UpdateWorldMapEdgeDto, UpsertWorldMapNodeDto, WorldMapDto, WorldMapEdgeDto, WorldMapNodeDto } from "../modules/game-config/dto/world-map.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "../modules/roles/dto/level-scroll-use.dto";
@@ -345,6 +350,23 @@ export const SWAGGER_MODELS = [
   RemoveReturnStoneResultDto,
   ReturnStoneUseDto,
   ReturnStoneUseResultDto,
+  // 红包 / 贵族 / 兑换比例（#1798）
+  RedPacketDto,
+  RedPacketPageDto,
+  RedPacketQueryDto,
+  CreateRedPacketDto,
+  UpdateRedPacketDto,
+  RemoveRedPacketResultDto,
+  RedPacketUseDto,
+  RedPacketUseResultDto,
+  NobleDto,
+  NoblePageDto,
+  NobleQueryDto,
+  CreateNobleDto,
+  UpdateNobleDto,
+  RemoveNobleResultDto,
+  ExchangeRateDto,
+  UpdateExchangeRateDto,
   // 传送点（#1434；表演配置，可增删改）
   TeleportDto,
   TeleportPageDto,

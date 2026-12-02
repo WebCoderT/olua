@@ -174,6 +174,10 @@ export type RoleSummary = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -236,6 +240,10 @@ export type RoleDetail = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -329,6 +337,10 @@ export type GrowthUpgradeResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -442,6 +454,10 @@ export type MallPurchaseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -602,6 +618,10 @@ export type SellGoodsResult = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -703,6 +723,10 @@ export type DrugUseResult = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -797,6 +821,10 @@ export type MoneyUseResult = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -865,6 +893,112 @@ export type MoneyUse = {
   revision: number;
 };
 
+export type RedPacketUseResult = {
+  /**
+   * 角色 id
+   */
+  id: string;
+  /**
+   * 所属账号 id
+   */
+  accountId: string;
+  /**
+   * 所属区 id（展示用；服务端按它判归属，客户端不要回传）
+   */
+  zoneId: number;
+  /**
+   * 角色名
+   */
+  name: string;
+  /**
+   * 职业：1 战士 / 2 魔法师 / 3 道士 / 4 全职业
+   */
+  occupation: string;
+  /**
+   * 性别：1 男 / 2 女 / 3 全性别
+   */
+  sex: string;
+  /**
+   * 等级
+   */
+  level: number;
+  /**
+   * 累计充值额度（元；贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
+   * 转生次数（0 = 没转过）
+   */
+  reborn: number;
+  /**
+   * 累计等级（= 当前等级 + 历次转生扣掉的等级和；进图 / 穿戴 / 经验都按它判）
+   */
+  totalLevel: number;
+  /**
+   * 转生属性倍率（只乘等级曲线那一份；没转过 = 1）
+   */
+  rebirthRate: number;
+  /**
+   * 下一转（没配 / 已到最后一转时为 null）
+   */
+  nextRebirth: RebirthPreview | null;
+  /**
+   * 是否当前选中（在线）角色
+   */
+  online: boolean;
+  /**
+   * 修订号（每次落库 +1；客户端保存进度时带上它做乐观锁）
+   */
+  revision: number;
+  /**
+   * 创建时间（毫秒）
+   */
+  createdAt: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 角色完整数据（客户端 entities/Role 的 JSON 快照，服务端按不透明文档存取；管理端只编辑其中的常用字段）
+   */
+  data: Record<string, unknown>;
+  /**
+   * 使用的红包 id
+   */
+  itemId: string;
+  /**
+   * 本次红包额度（元，读服务端表）
+   */
+  amountYuan: number;
+  /**
+   * 本次使用的兑换比例（1 元 = N 绑定元宝）
+   */
+  bindGoldPerYuan: number;
+  /**
+   * 本次到账的绑定元宝 = 额度 × 比例
+   */
+  bindGoldGranted: number;
+  /**
+   * 入账后的绑定元宝余额
+   */
+  balance: number;
+};
+
+export type RedPacketUse = {
+  /**
+   * 背包行
+   */
+  row: number;
+  /**
+   * 背包列
+   */
+  col: number;
+  /**
+   * 修订号（乐观锁，必填）：与服务端不一致时 20006，需先拉最新存档
+   */
+  revision: number;
+};
+
 export type LevelScrollUseResult = {
   /**
    * 角色 id
@@ -894,6 +1028,10 @@ export type LevelScrollUseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -996,6 +1134,10 @@ export type ReturnStoneUseResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -1134,6 +1276,10 @@ export type BagUseBatchResult = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -1250,6 +1396,10 @@ export type SkillUpgradeResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -1376,6 +1526,10 @@ export type AttrChangeResult = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -1492,6 +1646,10 @@ export type RebirthResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -1658,6 +1816,10 @@ export type BagOpResult = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -1778,6 +1940,10 @@ export type WarehouseOpResult = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -2244,6 +2410,10 @@ export type AdminRole = {
    */
   level: number;
   /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
+  /**
    * 转生次数（0 = 没转过）
    */
   reborn: number;
@@ -2421,6 +2591,10 @@ export type AdminRoleDetail = {
    * 等级
    */
   level: number;
+  /**
+   * 累计充值额度（元；红包使用后累进，贵族等级按它判定）
+   */
+  rechargeTotal: number;
   /**
    * 转生次数（0 = 没转过）
    */
@@ -6827,6 +7001,270 @@ export type RemoveReturnStoneResult = {
   removed: number;
 };
 
+export type RedPacket = {
+  /**
+   * 物品 id（如 red_packet_6；背包按它引用）
+   */
+  id: string;
+  /**
+   * 名称
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description: string;
+  /**
+   * 图标资源路径（resources 相对路径，如 item/red-packet/6）
+   */
+  icon: string;
+  /**
+   * 红包额度（人民币「元」）
+   */
+  amountYuan: number;
+  /**
+   * 最大叠加数量
+   */
+  maxStack: number;
+  /**
+   * 售卖价（0 = 不可出售）
+   */
+  sellPrice: number;
+  /**
+   * 掉落时强制绑定（#789）：true = 掉出来就绑定角色
+   */
+  bindOnDrop: boolean;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type RedPacketPage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的红包
+   */
+  list: RedPacket[];
+};
+
+export type CreateRedPacket = {
+  /**
+   * 物品 id（缺省 = red_packet_<额度>）；小写字母开头、字母数字下划线
+   */
+  id?: string;
+  /**
+   * 红包额度（人民币「元」；使用后按兑换比例换成绑定元宝，并按这个数累进充值额度）
+   */
+  amountYuan: number;
+  /**
+   * 名称（缺省 = 「红包（N 元）」）
+   */
+  label?: string;
+  /**
+   * 描述（缺省 = 按额度派生）
+   */
+  description?: string;
+  /**
+   * 图标资源路径（resources 相对路径，不带扩展名）
+   */
+  icon?: string;
+  /**
+   * 最大叠加数量（缺省 9999）
+   */
+  maxStack?: number;
+  /**
+   * 售卖价（0 = 不可出售；缺省 0）
+   */
+  sellPrice?: number;
+  /**
+   * 掉落时强制绑定（缺省 false）
+   */
+  bindOnDrop?: boolean;
+};
+
+export type UpdateRedPacket = {
+  /**
+   * 名称（不传则不改）
+   */
+  label?: string;
+  /**
+   * 描述（不传则不改）
+   */
+  description?: string;
+  /**
+   * 图标资源路径（不传则不改）
+   */
+  icon?: string;
+  /**
+   * 红包额度（元；改完立刻生效，下一次使用按新额度算）
+   */
+  amountYuan?: number;
+  /**
+   * 最大叠加数量（不传则不改）
+   */
+  maxStack?: number;
+  /**
+   * 售卖价（不传则不改）
+   */
+  sellPrice?: number;
+  /**
+   * 掉落时强制绑定（不传则不改）
+   */
+  bindOnDrop?: boolean;
+};
+
+export type RemoveRedPacketResult = {
+  /**
+   * 被删除的红包 id
+   */
+  id: string;
+  /**
+   * 实际删除的行数（正常为 1）
+   */
+  removed: number;
+};
+
+export type Noble = {
+  /**
+   * 行 id（服务端按 max+1 分配，运营不填也改不了）
+   */
+  id: number;
+  /**
+   * 档位名（如「青铜贵族」）
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description: string;
+  /**
+   * 图标资源路径（resources 相对路径；空串 = 不显示）
+   */
+  icon: string;
+  /**
+   * 激活所需的累计充值额度（元）
+   */
+  threshold: number;
+  /**
+   * 该档生效的状态 id 列表（只激活最高档的这一份，低档不叠加）
+   */
+  statusIds: string[];
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type NoblePage = {
+  /**
+   * 总条数
+   */
+  total: number;
+  /**
+   * 当前页码（从 1 开始）
+   */
+  page: number;
+  /**
+   * 每页条数
+   */
+  size: number;
+  /**
+   * 当前页的贵族等级
+   */
+  list: Noble[];
+};
+
+export type CreateNoble = {
+  /**
+   * 档位名
+   */
+  label: string;
+  /**
+   * 描述
+   */
+  description?: string;
+  /**
+   * 图标资源路径（resources 相对路径，不带扩展名）
+   */
+  icon?: string;
+  /**
+   * 激活所需的累计充值额度（元）；取所有满足 threshold <= 额度里最高的一档
+   */
+  threshold: number;
+  /**
+   * 该档对应的状态 id 列表（1 ~ N 个；必须都是已存在的角色状态）
+   */
+  statusIds: string[];
+};
+
+export type UpdateNoble = {
+  /**
+   * 档位名（不传则不改）
+   */
+  label?: string;
+  /**
+   * 描述（不传则不改）
+   */
+  description?: string;
+  /**
+   * 图标资源路径（不传则不改）
+   */
+  icon?: string;
+  /**
+   * 激活阈值（元；改完下一次读就换档，不需要重新激活）
+   */
+  threshold?: number;
+  /**
+   * 该档对应的状态 id 列表（整份替换；不传则不改）
+   */
+  statusIds?: string[];
+};
+
+export type RemoveNobleResult = {
+  /**
+   * 被删除的档位 id
+   */
+  id: number;
+  /**
+   * 实际删除的行数（正常为 1）
+   */
+  removed: number;
+};
+
+export type ExchangeRate = {
+  /**
+   * 是否已配置（空表 = false，此时红包不可使用）
+   */
+  configured: boolean;
+  /**
+   * 1 元可兑换的绑定元宝数量（未配置为 0）
+   */
+  bindGoldPerYuan: number;
+  /**
+   * 最近更新时间（毫秒；未配置为 0）
+   */
+  updatedAt: number;
+};
+
+export type UpdateExchangeRate = {
+  /**
+   * 1 元 = N 绑定元宝（N 为正整数；改完下一次使用红包就按新比例算）
+   */
+  bindGoldPerYuan: number;
+};
+
 export type Teleport = {
   /**
    * 模板 id（自增主键）
@@ -9108,6 +9546,10 @@ export type GameConfigSnapshot = {
    * 回城石（#1780：使用后回到某一张安全地图的复活点）。一颗石头 = 一张目标图；目标图与使用结算读服务端表，客户端只负责陈列与「用哪一格」
    */
   returnStones: ReturnStone[];
+  /**
+   * 红包（#1798：使用后按兑换比例换算绑定元宝 + 累计充值额度）。额度在红包行上，比例与换算、入账、扣减全在服务端 —— 客户端只负责陈列与「用哪一格」
+   */
+  redPackets: RedPacket[];
   /**
    * 物品与材料配置（MATERIAL / OTHER 大类）
    */
@@ -12961,6 +13403,52 @@ export type ReturnStoneQuery = {
   targetMapId?: string;
 };
 
+export type RedPacketQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称 / 描述
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
+export type NobleQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配名称 / 描述
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
 export type TeleportQuery = {
   /**
    * 页码，从 1 开始
@@ -13034,7 +13522,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

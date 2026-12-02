@@ -28,6 +28,9 @@ import { MoneyItemsPage } from "./pages/MoneyItemsPage";
 import { TeleportsPage } from "./pages/TeleportsPage";
 import { WorldMapPage } from "./pages/WorldMapPage";
 import { LevelScrollsPage } from "./pages/LevelScrollsPage";
+import { RedPacketsPage } from "./pages/RedPacketsPage";
+import { NoblesPage } from "./pages/NoblesPage";
+import { ExchangeRatePage } from "./pages/ExchangeRatePage";
 import { RebirthsPage } from "./pages/RebirthsPage";
 import { ReturnStonesPage } from "./pages/ReturnStonesPage";
 import { ItemsPage } from "./pages/ItemsPage";
@@ -315,6 +318,30 @@ export function App() {
             element={
               <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
                 <LevelScrollsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="red-packets"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <RedPacketsPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="nobles"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <NoblesPage />
+              </RequirePermission>
+            }
+          />
+          <Route
+            path="exchange-rate"
+            element={
+              <RequirePermission permission={PERMISSION.GAME_CONFIG_READ}>
+                <ExchangeRatePage />
               </RequirePermission>
             }
           />

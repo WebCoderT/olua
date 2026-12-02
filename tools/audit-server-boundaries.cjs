@@ -358,6 +358,15 @@ const REPO_EDGES = {
   // 只读目标图（客户端报「用哪一格」，回哪张图由服务端定）。地图域那条边是**反查**：
   // 把安全图改成非安全图 / 删图之前要问一句「还有没有石头指着它」（countByTargetMap，只读）
   "database/repositories/return-stone.repository.ts": ["modules/game-config", "modules/roles", "modules/map"],
+  // 红包（#1798）：同回城石的形态 —— game-config 读写 + 快照下发；使用收权后 roles
+  // 只读额度（客户端报「用哪一格」，比例 / 双账入账由服务端定）
+  "database/repositories/red-packet.repository.ts": ["modules/game-config", "modules/roles"],
+  // 兑换比例（#1798）：全服单行设置。game-config 读写（管理端页）；roles 使用红包时现读
+  // —— 资金路径不进运行时缓存（改完下一发红包就按新比例算）
+  "database/repositories/exchange-rate.repository.ts": ["modules/game-config", "modules/roles"],
+  // 贵族等级（#1798）：game-config 读写（管理端页）；roles 状态层读时现算「额度够哪一档」
+  // —— 贵族状态是永久虚拟条目，不写 role_status 表
+  "database/repositories/noble.repository.ts": ["modules/game-config", "modules/roles"],
   // 物品与材料（#255）：同上，只在 game-config 模块内读写
   "database/repositories/item.repository.ts": ["modules/game-config"],
   // 怪物基础数据（#258）：game-config 读写之外，世界播种（world）与伤害结算（realtime）

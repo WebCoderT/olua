@@ -9,6 +9,7 @@ import { BagOpDto, BagOpResultDto } from "./dto/bag-op.dto";
 import { WarehouseOpDto, WarehouseOpResultDto } from "./dto/warehouse-op.dto";
 import { DrugUseDto, DrugUseResultDto } from "./dto/drug-use.dto";
 import { MoneyUseDto, MoneyUseResultDto } from "./dto/money-use.dto";
+import { RedPacketUseDto, RedPacketUseResultDto } from "./dto/red-packet-use.dto";
 import { LevelScrollUseDto, LevelScrollUseResultDto } from "./dto/level-scroll-use.dto";
 import { ReturnStoneUseDto, ReturnStoneUseResultDto } from "./dto/return-stone-use.dto";
 import { BagUseBatchDto, BagUseBatchResultDto } from "./dto/bag-use-batch.dto";
@@ -219,6 +220,25 @@ export class RolesController {
   @ApiDataResponse(MoneyUseResultDto, { description: "使用后的角色（含本次入账金额与余额）" })
   moneyUse(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: MoneyUseDto): MoneyUseResultDto {
     return this.rolesService.useMoneyItem(user.id, id, dto);
+  }
+
+  @Post(":id/red-packet-use")
+  @HttpCode(HttpStatus.OK)
+  @ApiPlayerDoc({
+    operationId: "role.redPacketUse",
+    summary: "使用红包（额度按比例换算 + 累计充值额度）",
+    description:
+      "红包使用后两笔账都在服务端：绑定元宝按 **当下的兑换比例**（`1 元 = N 绑定元宝`，单行配置现读）" +
+      "换算入账，同时把红包额度（元）累进 `rechargeTotal`（贵族档位按它判定）。" +
+      "**客户端报「用哪一格」，额度与比例一律读服务端表**。\n" +
+      "使用后扣减背包格子数量（减到 0 清格），revision 原子 +1；资金路径冷却 1 秒。\n\n" +
+      "失败路径：20043 格子为空 / 不是红包 / 红包没配额度；20044 兑换比例未配置；20045 冷却中；" +
+      "带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。",
+  })
+  @ApiParam({ name: "id", description: "角色 id" })
+  @ApiDataResponse(RedPacketUseResultDto, { description: "使用后的角色（含本次额度 / 比例 / 到账 / 新累计充值额度）" })
+  redPacketUse(@CurrentUser() user: AuthenticatedUser, @Param("id") id: string, @Body() dto: RedPacketUseDto): RedPacketUseResultDto {
+    return this.rolesService.useRedPacket(user.id, id, dto);
   }
 
   @Post(":id/level-scroll-use")

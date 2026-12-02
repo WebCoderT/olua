@@ -127,6 +127,10 @@ const MODULES = {
   adminLevelScroll: { target: "admin", export: "levelScrollsApi" },
   // 回城石（#1780）：使用后回到目标安全地图的复活点（一颗石头一张图，可增删改）
   adminReturnStone: { target: "admin", export: "returnStonesApi" },
+  // 红包 / 贵族 / 兑换比例（#1798）：独立道具品类 + 充值额度驱动的贵族档 + 全服单行比例
+  adminRedPacket: { target: "admin", export: "redPacketsApi" },
+  adminNoble: { target: "admin", export: "noblesApi" },
+  adminExchangeRate: { target: "admin", export: "exchangeRateApi" },
   // 传送点（#1434）：表演配置 —— 哪张图的哪个位置传去哪张图哪个落点（可增删改）
   adminTeleport: { target: "admin", export: "teleportsApi" },
   // 转生（#1781）：一行 = 一转（门槛 + 等级属性倍率，可增删改；只能从最后一转删）

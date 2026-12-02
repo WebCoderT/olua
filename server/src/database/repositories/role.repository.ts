@@ -112,6 +112,20 @@ export class RoleRepository {
     ]);
   }
 
+  /**
+   * 充值额度（元，#1798）：贵族判定只读这一列，不解整份存档
+   *
+   * 与 `data.rechargeTotal` 同源同写点（`replace()` 每次按回填后的文档重取），
+   * 所以状态层跨进程读它不会与存档里的那份分叉。行不存在 / 坏值按 0。
+   */
+  rechargeTotalOf(roleId: string): number {
+    const row = this.db.get<{ recharge_total: number | null }>(
+      "SELECT recharge_total FROM roles WHERE id = ?",
+      [roleId],
+    );
+    return Math.max(0, Math.floor(Number(row?.recharge_total) || 0));
+  }
+
   /** 按 id 批量取（批量删除要先知道它们属于哪些账号，好清理在线标记） */
   findManyByIds(ids: string[]): RoleRow[] {
     if (ids.length === 0) return [];
@@ -155,10 +169,12 @@ export class RoleRepository {
 
 
   insert(row: RoleRow): void {
+    // 充值额度（#1798）：建号一定是 0（初始文档由服务端构造，rechargeTotal 写死 0）。
+    // reborn / reborn_offset 仍走建表默认值 0 —— 那两列由转生动作维护，这里不碰。
     this.db.run(
-      `INSERT INTO roles (id, account_id, zone_id, name, occupation, sex, level, kills, data, revision, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [row.id, row.account_id, row.zone_id, row.name, row.occupation, row.sex, row.level, row.kills, row.data, row.revision, row.created_at, row.updated_at],
+      `INSERT INTO roles (id, account_id, zone_id, name, occupation, sex, level, kills, data, revision, created_at, updated_at, recharge_total)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [row.id, row.account_id, row.zone_id, row.name, row.occupation, row.sex, row.level, row.kills, row.data, row.revision, row.created_at, row.updated_at, row.recharge_total],
     );
   }
 
@@ -208,7 +224,7 @@ export class RoleRepository {
   replace(row: RoleRow, expectedRevision: number): boolean {
     return (
       this.db.execute(
-        `UPDATE roles SET name = ?, occupation = ?, sex = ?, level = ?, reborn = ?, reborn_offset = ?, data = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?`,
+        `UPDATE roles SET name = ?, occupation = ?, sex = ?, level = ?, reborn = ?, reborn_offset = ?, recharge_total = ?, data = ?, revision = revision + 1, updated_at = ? WHERE id = ? AND revision = ?`,
         [
           row.name,
           row.occupation,
@@ -216,6 +232,7 @@ export class RoleRepository {
           row.level,
           row.reborn,
           row.reborn_offset,
+          row.recharge_total,
           row.data,
           row.updated_at,
           row.id,

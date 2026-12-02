@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（26 个接口） */
+  /** role 模块（27 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -396,6 +396,12 @@ export const ApiRoutes = {
      * 第 N 转要求等级 `>=` 该转门槛（管理端「转生」页配，严格递增），转完 `等级 -= 门槛`（下限 1）、`经验清零`、次数 +1，等级属性按新倍率的 `attr_rate` 放大。
      */
     rebirth: (id: string) => `/roles/${encodeURIComponent(id)}/rebirth`,
+    /**
+     * 使用红包（额度按比例换算 + 累计充值额度）（POST /roles/{id}/red-packet-use）
+     *
+     * 红包使用后两笔账都在服务端：绑定元宝按 **当下的兑换比例**（`1 元 = N 绑定元宝`，单行配置现读）换算入账，同时把红包额度（元）累进 `rechargeTotal`（贵族档位按它判定）。**客户端报「用哪一格」，额度与比例一律读服务端表**。
+     */
+    redPacketUse: (id: string) => `/roles/${encodeURIComponent(id)}/red-packet-use`,
     /**
      * 使用回城石（回到目标安全地图的复活点）（POST /roles/{id}/return-stone-use）
      *

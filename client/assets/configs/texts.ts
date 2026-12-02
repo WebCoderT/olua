@@ -118,6 +118,10 @@ export const uiTexts = {
   level_scroll_use_success_tip: "使用「{name}」：等级 {from} → {level}",
   return_stone_use_invalid_tip: "这个道具不能当回城石用",
   return_stone_use_success_tip: "使用「{name}」：回城 → {map}",
+  /** 使用红包（#1798：{name} 道具名 · {amount} 额度（元） · {granted} 到手绑定元宝 · {recharge} 累计充值额度（元）） */
+  red_packet_use_success_tip: "使用「{name}」：+{granted} 绑定元宝（{amount} 元，累计充值 {recharge} 元）",
+  /** 该道具暂时用不了（不是红包 / 服务端红包表里没有这一行 / 额度没配） */
+  red_packet_use_invalid_tip: "该道具暂时用不了",
   /** 该道具暂时用不了（不是升级卷轴 / 服务端卷轴表里没有这一行） */
   level_scroll_use_invalid_tip: "该道具暂时用不了",
   /** 等级不在这一卷的区间里（{name} 道具名 · {min} 下限 · {max} 上限 · {level} 当前等级） */
