@@ -999,4 +999,20 @@ export const BizCode = {
    */
   STATUS_IN_USE_BY_NOBLE: 50164,
   //#endregion
+
+  //#region 抽奖（#1818）
+  /** 奖池不存在（改 / 删一个刚被别人删掉的池子） */
+  LOTTERY_POOL_NOT_FOUND: 50165,
+  /**
+   * 奖池物品清单不合法（#1818）
+   *
+   * 三种情形共用：物品 id 在物品总表里查不到、同一池子里重复出现、
+   * 权重 / 数量越界。整份替换是「全对才落库」，半对不收。
+   */
+  LOTTERY_ITEM_INVALID: 50166,
+  /** 奖池不可用（玩家侧：不存在 / 已停用 / 没配任何物品） */
+  LOTTERY_POOL_UNAVAILABLE: 20046,
+  /** 今日在该奖池的抽奖次数已用完（`daily_limit` 配了限抽且抽满） */
+  LOTTERY_DAILY_FULL: 20047,
+  //#endregion
 } as const;

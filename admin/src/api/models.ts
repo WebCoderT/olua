@@ -569,6 +569,88 @@ export type MallLimits = {
   list: MallLimit[];
 };
 
+export type LotteryItemView = {
+  /**
+   * 物品 id
+   */
+  goodId: string;
+  /**
+   * 抽中一次发几件
+   */
+  count: number;
+  /**
+   * 概率（百分比，两位小数）
+   */
+  chancePct: number;
+};
+
+export type LotteryPoolView = {
+  /**
+   * 奖池 id
+   */
+  id: number;
+  /**
+   * 奖池名
+   */
+  name: string;
+  /**
+   * 每抽消耗（绑定元宝）
+   */
+  costBindGold: number;
+  /**
+   * 每角色每日限抽次数（0 = 不限）
+   */
+  dailyLimit: number;
+  /**
+   * 今天已抽次数（不限抽时也回传，客户端不用特判）
+   */
+  drawnToday: number;
+  /**
+   * 物品清单（权重降序；概率是服务端按当前清单算好的）
+   */
+  items: LotteryItemView[];
+};
+
+export type LotteryInfo = {
+  /**
+   * 启用中的奖池（按展示顺序；空池不下发）
+   */
+  pools: LotteryPoolView[];
+};
+
+export type LotteryDrawResult = {
+  /**
+   * 物品 id（装备基础件已展开成具体变体 id）
+   */
+  goodId: string;
+  /**
+   * 件数（同 id 多次抽中已合并）
+   */
+  count: number;
+};
+
+export type LotteryDrawResponse = {
+  /**
+   * 抽中的奖品（同 id 已合并；十连可重复）
+   */
+  results: LotteryDrawResult[];
+  /**
+   * 发奖后的角色修订号（客户端拿它续上乐观锁基线）
+   */
+  revision: number;
+};
+
+export type LotteryDraw = {
+  /**
+   * 奖池 id
+   */
+  poolId: number;
+  /**
+   * 抽数（十连逐次独立 roll、可重复；一次落库，背包放不下整单拒绝）
+   */
+  count: 1 | 10;
+};
+
 export type SellLine = {
   /**
    * 物品 id
@@ -13453,6 +13535,209 @@ export type NobleQuery = {
   order?: "asc" | "desc";
 };
 
+export type LotteryPool = {
+  /**
+   * 奖池 id（服务端分配，新建时不用传）
+   */
+  id: number;
+  /**
+   * 奖池名
+   */
+  name: string;
+  /**
+   * 每抽消耗（绑定元宝）
+   */
+  costBindGold: number;
+  /**
+   * 每角色每日限抽次数（0 = 不限）
+   */
+  dailyLimit: number;
+  /**
+   * 是否启用（停用后玩家侧不可见）
+   */
+  enabled: boolean;
+  /**
+   * 玩家侧展示顺序（小在前）
+   */
+  sortOrder: number;
+  /**
+   * 物品数
+   */
+  itemCount: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+};
+
+export type LotteryItem = {
+  /**
+   * 物品 id
+   */
+  goodId: string;
+  /**
+   * 权重
+   */
+  weight: number;
+  /**
+   * 抽中一次发几件
+   */
+  count: number;
+  /**
+   * 概率（百分比，两位小数；weight / 池内 Σweight）
+   */
+  chancePct: number;
+};
+
+export type LotteryPoolDetail = {
+  /**
+   * 奖池 id（服务端分配，新建时不用传）
+   */
+  id: number;
+  /**
+   * 奖池名
+   */
+  name: string;
+  /**
+   * 每抽消耗（绑定元宝）
+   */
+  costBindGold: number;
+  /**
+   * 每角色每日限抽次数（0 = 不限）
+   */
+  dailyLimit: number;
+  /**
+   * 是否启用（停用后玩家侧不可见）
+   */
+  enabled: boolean;
+  /**
+   * 玩家侧展示顺序（小在前）
+   */
+  sortOrder: number;
+  /**
+   * 物品数
+   */
+  itemCount: number;
+  /**
+   * 最近更新时间（毫秒）
+   */
+  updatedAt: number;
+  /**
+   * 物品清单（权重降序）
+   */
+  items: LotteryItem[];
+};
+
+export type LotteryPoolQuery = {
+  /**
+   * 页码，从 1 开始
+   */
+  page?: number;
+  /**
+   * 每页条数（1~100）
+   */
+  size?: number;
+  /**
+   * 关键字：模糊匹配 id / 名称
+   */
+  keyword?: string;
+  /**
+   * 排序字段（取值见各接口说明，未登记的值会退回默认排序）
+   */
+  sort?: string;
+  /**
+   * 排序方向：asc 升序 / desc 降序
+   */
+  order?: "asc" | "desc";
+};
+
+export type LotteryItemInput = {
+  /**
+   * 物品 id（已有物品；装备可配基础件，抽奖结算时抽变体）
+   */
+  goodId: string;
+  /**
+   * 权重（概率 = weight / 池内 Σweight）
+   */
+  weight: number;
+  /**
+   * 抽中一次发几件
+   */
+  count: number;
+};
+
+export type CreateLotteryPool = {
+  /**
+   * 奖池名
+   */
+  name: string;
+  /**
+   * 每抽消耗（绑定元宝）
+   */
+  costBindGold: number;
+  /**
+   * 每角色每日限抽次数（0 = 不限；缺省 0）
+   */
+  dailyLimit?: number;
+  /**
+   * 是否启用（缺省 true）
+   */
+  enabled?: boolean;
+  /**
+   * 玩家侧展示顺序（缺省排在最后）
+   */
+  sortOrder?: number;
+  /**
+   * 物品清单（可空 = 建一个还没配奖品的池；最多 100 条，goodId 不得重复）
+   */
+  items?: LotteryItemInput[];
+};
+
+export type UpdateLotteryPool = {
+  /**
+   * 奖池名（不传则不改）
+   */
+  name?: string;
+  /**
+   * 每抽消耗（绑定元宝；改完立刻生效，下一次抽奖按新值算）
+   */
+  costBindGold?: number;
+  /**
+   * 每角色每日限抽次数（0 = 不限；不传则不改）
+   */
+  dailyLimit?: number;
+  /**
+   * 是否启用（不传则不改）
+   */
+  enabled?: boolean;
+  /**
+   * 玩家侧展示顺序（不传则不改）
+   */
+  sortOrder?: number;
+};
+
+export type RemoveLotteryPoolResult = {
+  /**
+   * 被删除的奖池 id
+   */
+  id: number;
+  /**
+   * 实际删除的池行数（正常为 1）
+   */
+  removed: number;
+  /**
+   * 连带删除的物品行数
+   */
+  removedItems: number;
+};
+
+export type SaveLotteryItems = {
+  /**
+   * 物品清单整份替换（空数组 = 清空该池奖品；最多 100 条）
+   */
+  items: LotteryItemInput[];
+};
+
 export type TeleportQuery = {
   /**
    * 页码，从 1 开始
@@ -13526,7 +13811,7 @@ export type AuditQuery = {
   /**
    * 目标类型筛选
    */
-  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "teleport" | "world_map" | "config";
+  targetType?: "account" | "role" | "admin" | "announcement" | "mail" | "gameMail" | "title" | "soul" | "rank" | "equipment" | "drug" | "item" | "monster" | "npc" | "mall" | "fashion" | "dropTable" | "monsterDrop" | "drop" | "levelCurve" | "equipmentVariant" | "growthScalar" | "skill" | "skillEffect" | "status" | "zone" | "guild" | "quest" | "achievement" | "equipAlign" | "equipInAlign" | "map" | "uiEffect" | "audioSetting" | "runtimeParams" | "combatWeights" | "guideSteps" | "equipmentAppearance" | "moneyItem" | "levelScroll" | "rebirth" | "returnStone" | "redPacket" | "noble" | "exchangeRate" | "lotteryPool" | "teleport" | "world_map" | "config";
   /**
    * 只看针对某个目标的日志（目标 id）
    */

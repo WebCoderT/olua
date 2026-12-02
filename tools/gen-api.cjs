@@ -129,6 +129,7 @@ const MODULES = {
   adminReturnStone: { target: "admin", export: "returnStonesApi" },
   // 红包 / 贵族 / 兑换比例（#1798）：独立道具品类 + 充值额度驱动的贵族档 + 全服单行比例
   adminRedPacket: { target: "admin", export: "redPacketsApi" },
+  adminLottery: { target: "admin", export: "lotteryApi" },
   adminNoble: { target: "admin", export: "noblesApi" },
   adminExchangeRate: { target: "admin", export: "exchangeRateApi" },
   // 传送点（#1434）：表演配置 —— 哪张图的哪个位置传去哪张图哪个落点（可增删改）

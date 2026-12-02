@@ -838,6 +838,124 @@
         }
       }
     },
+    "/roles/{id}/lottery": {
+      "get": {
+        "description": "只回**启用中且有物品**的奖池，概率（百分比）与「今天已抽几次」都由服务端算好 —— 限抽计数是运行时数据，配置快照到不了它；消耗 / 权重每次现读库，运营改完下一抽就按新值算。\n\n天号每日 05:00 切（与商城限购同一把尺子），跨天不需要任何结算动作。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.lotteryInfo",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "启用中的奖池（按展示顺序）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/LotteryInfoDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "抽奖奖池清单（只读，客户端打开抽奖弹窗时拉一遍）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/LotteryInfoDto"
+        }
+      }
+    },
+    "/roles/{id}/lottery-draw": {
+      "post": {
+        "description": "客户端只说「抽哪个池、抽几次（1 / 10）」，结果、扣费、入包全在服务端；十连逐次独立 roll、可重复，同 id 合并后一次入包。装备基础件在 roll 的那一刻按前后缀掉落权重抽变体（与怪物掉落同口径）。\n\n**一次落库**：限抽占位（并发抢最后一抽整体回滚）→ 扣绑定元宝 → 物品入包。失败路径：20046 奖池不可用（不存在 / 停用 / 没配物品）/ 20047 今日次数已用完 / 20011 绑定元宝不足 / 20012 背包放不下（整单拒绝，不扣钱）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
+        "operationId": "role.lotteryDraw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "description": "角色 id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LotteryDrawDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "抽中的奖品（goodId 已展开成具体变体 id）与最新修订号",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiEnvelopeDto"
+                    },
+                    {
+                      "properties": {
+                        "data": {
+                          "$ref": "#/components/schemas/LotteryDrawResponseDto"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "player": []
+          }
+        ],
+        "summary": "抽奖（服务端权威加权随机，一次落库）",
+        "tags": [
+          "客户端"
+        ],
+        "x-olua-audience": "player",
+        "x-olua-data-nullable": false,
+        "x-olua-data-schema": {
+          "$ref": "#/components/schemas/LotteryDrawResponseDto"
+        }
+      }
+    },
     "/roles/{id}/sell": {
       "post": {
         "description": "价格只认共享快照的出售价表（装备 = 回收价曲线含前后缀倍率，材料 / 药品 = 条目价签），**客户端报「卖什么、卖几件」，不报价**。同 id 的多条先合并；整单结算，任一条不合法都不落库。\n\n失败路径：20018 该物品不可出售（快照里没有价签 —— 任务物 / 关键道具）/ 20019 背包数量不够卖；带上 revision 时乐观锁语义与 role.save 相同（20006 / 20007）。\n\n---\n\n**鉴权**：客户端令牌（`player`），只能操作令牌所属账号自己的数据。",
@@ -4324,6 +4442,7 @@
                 "redPacket",
                 "noble",
                 "exchangeRate",
+                "lotteryPool",
                 "teleport",
                 "world_map",
                 "config"
@@ -4634,6 +4753,7 @@
                 "redPacket",
                 "noble",
                 "exchangeRate",
+                "lotteryPool",
                 "teleport",
                 "world_map",
                 "config"
@@ -23588,6 +23708,142 @@
         "required": [
           "day",
           "list"
+        ]
+      },
+      "LotteryItemViewDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id"
+          },
+          "count": {
+            "type": "number",
+            "description": "抽中一次发几件"
+          },
+          "chancePct": {
+            "type": "number",
+            "description": "概率（百分比，两位小数）"
+          }
+        },
+        "required": [
+          "goodId",
+          "count",
+          "chancePct"
+        ]
+      },
+      "LotteryPoolViewDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "奖池 id"
+          },
+          "name": {
+            "type": "string",
+            "description": "奖池名"
+          },
+          "costBindGold": {
+            "type": "number",
+            "description": "每抽消耗（绑定元宝）"
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每角色每日限抽次数（0 = 不限）"
+          },
+          "drawnToday": {
+            "type": "number",
+            "description": "今天已抽次数（不限抽时也回传，客户端不用特判）"
+          },
+          "items": {
+            "description": "物品清单（权重降序；概率是服务端按当前清单算好的）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryItemViewDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "costBindGold",
+          "dailyLimit",
+          "drawnToday",
+          "items"
+        ]
+      },
+      "LotteryInfoDto": {
+        "type": "object",
+        "properties": {
+          "pools": {
+            "description": "启用中的奖池（按展示顺序；空池不下发）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryPoolViewDto"
+            }
+          }
+        },
+        "required": [
+          "pools"
+        ]
+      },
+      "LotteryDrawResultDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id（装备基础件已展开成具体变体 id）"
+          },
+          "count": {
+            "type": "number",
+            "description": "件数（同 id 多次抽中已合并）"
+          }
+        },
+        "required": [
+          "goodId",
+          "count"
+        ]
+      },
+      "LotteryDrawResponseDto": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "description": "抽中的奖品（同 id 已合并；十连可重复）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryDrawResultDto"
+            }
+          },
+          "revision": {
+            "type": "number",
+            "description": "发奖后的角色修订号（客户端拿它续上乐观锁基线）"
+          }
+        },
+        "required": [
+          "results",
+          "revision"
+        ]
+      },
+      "LotteryDrawDto": {
+        "type": "object",
+        "properties": {
+          "poolId": {
+            "type": "number",
+            "description": "奖池 id"
+          },
+          "count": {
+            "type": "number",
+            "description": "抽数（十连逐次独立 roll、可重复；一次落库，背包放不下整单拒绝）",
+            "enum": [
+              1,
+              10
+            ],
+            "example": 1
+          }
+        },
+        "required": [
+          "poolId",
+          "count"
         ]
       },
       "SellLineDto": {
@@ -43738,6 +43994,313 @@
           }
         }
       },
+      "LotteryPoolDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "奖池 id（服务端分配，新建时不用传）"
+          },
+          "name": {
+            "type": "string",
+            "description": "奖池名"
+          },
+          "costBindGold": {
+            "type": "number",
+            "description": "每抽消耗（绑定元宝）"
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每角色每日限抽次数（0 = 不限）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用（停用后玩家侧不可见）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "玩家侧展示顺序（小在前）"
+          },
+          "itemCount": {
+            "type": "number",
+            "description": "物品数"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "costBindGold",
+          "dailyLimit",
+          "enabled",
+          "sortOrder",
+          "itemCount",
+          "updatedAt"
+        ]
+      },
+      "LotteryItemDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id"
+          },
+          "weight": {
+            "type": "number",
+            "description": "权重"
+          },
+          "count": {
+            "type": "number",
+            "description": "抽中一次发几件"
+          },
+          "chancePct": {
+            "type": "number",
+            "description": "概率（百分比，两位小数；weight / 池内 Σweight）"
+          }
+        },
+        "required": [
+          "goodId",
+          "weight",
+          "count",
+          "chancePct"
+        ]
+      },
+      "LotteryPoolDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "奖池 id（服务端分配，新建时不用传）"
+          },
+          "name": {
+            "type": "string",
+            "description": "奖池名"
+          },
+          "costBindGold": {
+            "type": "number",
+            "description": "每抽消耗（绑定元宝）"
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每角色每日限抽次数（0 = 不限）"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用（停用后玩家侧不可见）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "玩家侧展示顺序（小在前）"
+          },
+          "itemCount": {
+            "type": "number",
+            "description": "物品数"
+          },
+          "updatedAt": {
+            "type": "number",
+            "description": "最近更新时间（毫秒）"
+          },
+          "items": {
+            "description": "物品清单（权重降序）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryItemDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "costBindGold",
+          "dailyLimit",
+          "enabled",
+          "sortOrder",
+          "itemCount",
+          "updatedAt",
+          "items"
+        ]
+      },
+      "LotteryPoolQueryDto": {
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "number",
+            "description": "页码，从 1 开始",
+            "example": 1,
+            "default": 1,
+            "minimum": 1
+          },
+          "size": {
+            "type": "number",
+            "description": "每页条数（1~100）",
+            "example": 20,
+            "default": 20,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "keyword": {
+            "type": "string",
+            "description": "关键字：模糊匹配 id / 名称"
+          },
+          "sort": {
+            "type": "string",
+            "description": "排序字段（取值见各接口说明，未登记的值会退回默认排序）",
+            "example": "createdAt"
+          },
+          "order": {
+            "type": "string",
+            "description": "排序方向：asc 升序 / desc 降序",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "desc"
+          }
+        }
+      },
+      "LotteryItemInputDto": {
+        "type": "object",
+        "properties": {
+          "goodId": {
+            "type": "string",
+            "description": "物品 id（已有物品；装备可配基础件，抽奖结算时抽变体）",
+            "maxLength": 64
+          },
+          "weight": {
+            "type": "number",
+            "description": "权重（概率 = weight / 池内 Σweight）",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "count": {
+            "type": "number",
+            "description": "抽中一次发几件",
+            "minimum": 1,
+            "maximum": 999
+          }
+        },
+        "required": [
+          "goodId",
+          "weight",
+          "count"
+        ]
+      },
+      "CreateLotteryPoolDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "奖池名",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "costBindGold": {
+            "type": "number",
+            "description": "每抽消耗（绑定元宝）",
+            "minimum": 1,
+            "maximum": 100000000,
+            "example": 100
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每角色每日限抽次数（0 = 不限；缺省 0）",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用（缺省 true）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "玩家侧展示顺序（缺省排在最后）",
+            "minimum": 0
+          },
+          "items": {
+            "description": "物品清单（可空 = 建一个还没配奖品的池；最多 100 条，goodId 不得重复）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryItemInputDto"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "costBindGold"
+        ]
+      },
+      "UpdateLotteryPoolDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "奖池名（不传则不改）",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "costBindGold": {
+            "type": "number",
+            "description": "每抽消耗（绑定元宝；改完立刻生效，下一次抽奖按新值算）",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "dailyLimit": {
+            "type": "number",
+            "description": "每角色每日限抽次数（0 = 不限；不传则不改）",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "是否启用（不传则不改）"
+          },
+          "sortOrder": {
+            "type": "number",
+            "description": "玩家侧展示顺序（不传则不改）",
+            "minimum": 0
+          }
+        }
+      },
+      "RemoveLotteryPoolResultDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "被删除的奖池 id"
+          },
+          "removed": {
+            "type": "number",
+            "description": "实际删除的池行数（正常为 1）"
+          },
+          "removedItems": {
+            "type": "number",
+            "description": "连带删除的物品行数"
+          }
+        },
+        "required": [
+          "id",
+          "removed",
+          "removedItems"
+        ]
+      },
+      "SaveLotteryItemsDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "description": "物品清单整份替换（空数组 = 清空该池奖品；最多 100 条）",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LotteryItemInputDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
       "TeleportQueryDto": {
         "type": "object",
         "properties": {
@@ -43900,6 +44463,7 @@
               "redPacket",
               "noble",
               "exchangeRate",
+              "lotteryPool",
               "teleport",
               "world_map",
               "config"
