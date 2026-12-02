@@ -1,9 +1,8 @@
-import { instantiate, Node, Prefab, UITransform } from "cc";
+import { instantiate, Node, Prefab } from "cc";
 import { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
-import { bottomBarPrefab } from "../../../configs/hudLayout";
 import { bottomNavItems } from "../../../configs/bottomNav";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
@@ -25,20 +24,25 @@ import RoleHpOrb from "./RoleHpOrb";
 import RoleMpOrb from "./RoleMpOrb";
 import ShortcutKeyBar from "./ShortcutKeyBar";
 import AutoFightButton from "./AutoFightButton";
+import BottomBarView from "./BottomBarView";
 
 /**
  * 「设置」入口的 key（configs/bottomNav.bottomNavItems 里的最后一条）
  *
  * 稿把它单独摆在第二条竖分隔线之后（不在六颗主按钮那一排），所以组装时要把它从
- * BottomNavBar 的列表里摘出来、挂在 prefab 的 SettingsButton 锚点上（#1361）。
+ * BottomNavBar 的列表里摘出来、绑到 prefab 的 SettingsButton 锚点实例上（#1361）。
  */
 const SETTINGS_KEY = "settings";
 
 /**
  * 底部栏组件（底部 HUD 容器）
- * 只负责组装子组件与持有各功能弹窗，本身不产生任何 UI 零件：
- * 功能按键区（BottomNavBar）+ 经验条（RoleExpBar）+ 血量显示（RoleHpOrb）+ 魔法值显示（RoleMpOrb）+ 技能快捷键栏（ShortcutKeyBar）+ 挂机开关（AutoFightButton）
- * 新稿（04-hud）底部栏不画整条底板，各部分自带矢量底板；子组件添加顺序即绘制层级顺序
+ *
+ * #1813：底部栏 prefab 已填满 —— 七颗功能按钮 / 五格快捷键 / 经验条 / 血蓝球 /
+ * 挂机开关 / 两颗成长入口全部是 prefab 里的嵌套实例（生成器
+ * `gen-bottom-bar-prefab.cjs` 是唯一来源），本类只负责：
+ * 1. 实例化 prefab 挂到自己下面（几何全在 prefab，门面不再设尺寸 / 挪位置）；
+ * 2. 按 `BottomBarView` 的引用把各实例交给对应控制器，只传数据 / 绑事件；
+ * 3. 持有各功能弹窗（打开入口共用同一实例）。
  */
 export default class BottomBar extends Node {
   /** 角色信息弹窗 */
@@ -49,7 +53,7 @@ export default class BottomBar extends Node {
   private mallDialog = new MallDialog();
   /** 技能列表弹窗 */
   private skillListDialog = new SkillListDialog();
-  /** 聊天弹窗（#395：世界 / 帮会 / 私聊；#1361 起 prefab 由 Game 注入） */
+  /** 聊天弹窗（#395：世界 / 帮会 / 私聊；prefab 由 Game 注入） */
   private chatDialog: ChatDialog;
   /** 任务弹窗（#396：进行中 / 可接，接取与交付都在这里） */
   private questDialog = new QuestDialog();
@@ -64,21 +68,19 @@ export default class BottomBar extends Node {
   /** 元神总览弹窗（#1406 双槽位：外显改由佩戴槽统一管理，原 WarSoulDialog 勾选框废弃） */
   private warSoulDialog = new SoulWardrobeDialog();
   /** 功能按键区 */
-  private navBar: BottomNavBar;
+  private navBar: BottomNavBar | null = null;
   /** 经验条 */
-  private expBar: RoleExpBar;
+  private expBar: RoleExpBar | null = null;
   /** 血量显示（血球 + 血量文字） */
-  private hpOrb: RoleHpOrb;
+  private hpOrb: RoleHpOrb | null = null;
   /** 魔法值显示（魔法球 + 魔法值文字，仅在底部栏显示） */
-  private mpOrb: RoleMpOrb;
+  private mpOrb: RoleMpOrb | null = null;
   /** 技能快捷键栏 */
-  private shortcutKeyBar: ShortcutKeyBar;
-  /** 自动挂机开关按钮 */
-  private autoFightButton: AutoFightButton;
-  /** 成长线入口行（称号 / 元神，#1381：prefab 化的两颗胶囊，悬在功能按键排正上方） */
-  private growthEntries: GrowthEntries | null = null;
+  private shortcutKeyBar: ShortcutKeyBar | null = null;
+  /** 快捷键栏锚点（引导「打怪」那一步指这里） */
+  private shortcutAnchor: Node | null = null;
 
-  constructor(role: Role, prefab: Prefab, chatPrefab: Prefab, growthPrefab: Prefab | null = null, chatRowPrefab: Prefab | null = null) {
+  constructor(role: Role, prefab: Prefab, chatPrefab: Prefab, chatRowPrefab: Prefab | null = null) {
     super("bottom_bar");
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
@@ -89,48 +91,39 @@ export default class BottomBar extends Node {
       console.warn("[bottom-bar] prefab 未注入：请确认 Game 场景的 bottomBarPrefab 字段已绑定");
       return;
     }
-    // 实例化 prefab（#1361：底衬/分隔线锚点与七个子组件挂点都在 prefab，编辑器可视化改摆位）
+    // 实例化填满的 prefab：外观整树挂进来，门面自身不带任何几何（#1813）
     const instance = instantiate(prefab) as Node;
-    this.addComponent(UITransform).setContentSize(instance.getComponent(UITransform)!.contentSize);
-    const children = instance.children.slice();
-    for (const child of children) child.setParent(this);
-    // 根位置以 prefab 为准（#1359 口径）
-    this.setPosition(instance.position.x, instance.position.y, 0);
-    const paths = bottomBarPrefab.nodes;
-    const anchor = (path: string): Node => {
-      const found = this.getChildByPath(path);
-      if (!found) console.warn(`[bottom-bar] prefab 缺节点: ${path}`);
-      return found as Node;
-    };
-    // 子组件（添加顺序即绘制层级；各组件自身不再定位，摆位由 prefab 锚点承载）
-    // 底衬与竖分隔线的视觉在 prefab（#1363：HudBackdrop / VerticalRule 组件，编辑器可见可调）
-    this.navBar = new BottomNavBar(this.bottomNavBarButtons.filter((button) => button.key !== SETTINGS_KEY), role);
-    anchor(paths.navBar).addChild(this.navBar);
-    // 「设置」独立一颗（稿放在第二条竖分隔线之后；逻辑与其它入口一致，未做时给「开发中」提示）
-    const settingsButton = this.bottomNavBarButtons.find((button) => button.key === SETTINGS_KEY);
-    if (settingsButton) {
-      const node = new BottomNavButton(settingsButton, role);
-      anchor(paths.settingsButton).addChild(node);
+    instance.setParent(this);
+    const view = instance.getComponent(BottomBarView);
+    if (!view || !view.isComplete()) {
+      console.warn("[bottom-bar] prefab 缺 BottomBarView 或零件未绑，底部栏停在骨架");
+      return;
     }
-    this.expBar = new RoleExpBar(role);
-    anchor(paths.expBar).addChild(this.expBar);
-    this.hpOrb = new RoleHpOrb(role);
-    anchor(paths.hpOrb).addChild(this.hpOrb);
-    this.mpOrb = new RoleMpOrb(role);
-    anchor(paths.mpOrb).addChild(this.mpOrb);
-    this.shortcutKeyBar = new ShortcutKeyBar(role);
-    anchor(paths.shortcutBar).addChild(this.shortcutKeyBar);
-    // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步）
-    this.autoFightButton = new AutoFightButton();
-    anchor(paths.autoFight).addChild(this.autoFightButton);
-    // 成长线入口（#1387）：entries 配置传名称+图标，两份实例来自同一个通用按钮 prefab；称号 → 称号总览 / 元神 → 元神总览（#1406 双槽位）
-    const growthAnchor = anchor(paths.growthEntries);
-    if (growthAnchor) {
-      this.growthEntries = new GrowthEntries(growthPrefab, {
-        title: () => this.titleDialog.open(),
-        soul: () => this.warSoulDialog.open(),
-      });
-      growthAnchor.addChild(this.growthEntries);
+    // 子件实例已在 prefab 里摆好位；控制器只对它们传数据 / 绑事件（添加顺序即绘制层级）
+    // 六颗主按钮（#1361：设置独立摆在第二条竖分隔线之后，不在 NavBar 那一排）
+    this.navBar = new BottomNavBar(this.bottomNavBarButtons.filter((item) => item.key !== SETTINGS_KEY), view.navButtons, role);
+    // 设置按钮：同一套入口绑定逻辑，绑到 prefab 的独立实例上
+    const settingsItem = this.bottomNavBarButtons.find((item) => item.key === SETTINGS_KEY);
+    if (settingsItem && view.settingsButton) {
+      new BottomNavButton(view.settingsButton, settingsItem, role);
+    }
+    this.expBar = new RoleExpBar(view.expBar!);
+    this.hpOrb = new RoleHpOrb(view.hpOrb!);
+    this.mpOrb = new RoleMpOrb(view.mpOrb!);
+    this.shortcutKeyBar = new ShortcutKeyBar(view.shortcutSlots, role);
+    this.shortcutAnchor = view.shortcutBar;
+    // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
+    new AutoFightButton(view.autoFight!);
+    // 成长线入口（#1387）：称号 → 称号总览 / 元神 → 元神总览（#1406 双槽位）
+    if (view.growthEntries.length) {
+      new GrowthEntries(
+        view.growthEntries[0].parent ?? view.growthEntries[0],
+        view.growthEntries,
+        {
+          title: () => this.titleDialog.open(),
+          soul: () => this.warSoulDialog.open(),
+        },
+      );
     }
   }
 
@@ -159,7 +152,7 @@ export default class BottomBar extends Node {
 
   /** 每帧刷新快捷键冷却显示（由组合根驱动） */
   updateCooldowns() {
-    this.shortcutKeyBar.updateCooldowns();
+    this.shortcutKeyBar?.updateCooldowns();
   }
 
   /** 打开任务面板（任务追踪栏点一下就走这里，见 Game 里的 QuestTracker 接线） */
@@ -201,23 +194,23 @@ export default class BottomBar extends Node {
 
   /** 按入口 key 取底部按钮（引导高亮用；`bag` / `skill` / `chat` 这几个 key 见 configs/bottomNav） */
   navNode(key: string): Node | null {
-    return this.navBar.nodeOf(key);
+    return this.navBar?.nodeOf(key) ?? null;
   }
 
   /** 技能快捷键栏节点（引导「打怪」那一步指这里 —— 怪会跑，画个洞没意义） */
   shortcutNode(): Node | null {
-    return this.shortcutKeyBar;
+    return this.shortcutAnchor;
   }
 
   /** 更新指定快捷键槽的图标与绑定技能 */
   updateShortcutIcon(key: ShortcutKeys, icon?: string, onClick?: Function, skillId?: SkillId) {
-    this.shortcutKeyBar.updateSlotIcon(key, icon, onClick, skillId);
+    this.shortcutKeyBar?.updateSlotIcon(key, icon, onClick, skillId);
   }
 
   /** 数据变更后刷新血量、魔法值与经验显示 */
   update(role: Role) {
-    this.hpOrb.update(role);
-    this.mpOrb.update(role);
-    this.expBar.update(role);
+    this.hpOrb?.update(role);
+    this.mpOrb?.update(role);
+    this.expBar?.update(role);
   }
 }

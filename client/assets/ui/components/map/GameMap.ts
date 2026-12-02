@@ -90,10 +90,15 @@ export default class GameMap extends Node {
     CombatChannel.sendWorldJoin(this.onMapId);
     // 自动战斗的寻路网格以这张地图为基准（换图后旧网格作废，挂机目标重新选取）
     AutoBattle.setMap(this as Node, this.onMapId);
-    // 定位：**传送点落点优先**（#1541）—— 从门进来就站运营在管理端配的 `toX / toY`，
-    // 没有落点（登录进图 / 走地图入口换图）才回该图复活点。落点取走即清，不会留到下一次进图。
+    // 定位优先级（#1541 / #1812）：
+    // ① 本次换图的显式落点（传送门 `toX/toY`、回城石复活点；取走即清，不会留到下次）；
+    // ② 服务端记下的上次落点（仅同图、坐标有限 —— 老档 / 跨图 / 脏数据一律不算）；
+    // ③ 该图复活点。显式落点优先，避免持久坐标盖掉运营配的传送目的地。
     const landing = StorageManager.consumeMapLanding();
-    this.goToRevivePoint(landing ? new Vec3(landing.x, landing.y, 0) : objectSpawner.getRevivePoint());
+    const restored = this.restoredPosition();
+    this.goToRevivePoint(
+      landing ? new Vec3(landing.x, landing.y, 0) : (restored ?? objectSpawner.getRevivePoint()),
+    );
   }
 
   /**
@@ -115,6 +120,20 @@ export default class GameMap extends Node {
   revive() {
     if (!this.reviveWorldPosition) return;
     this.reviveHandler?.(this.reviveWorldPosition);
+  }
+
+  /**
+   * 服务端记下的上次落点（#1812）
+   *
+   * 只在「同图 + 有限坐标」时采用：跨图的旧落点不能把人放到这张图上，
+   * 老档没有字段 / 脏数据则回落复活点。这里不做碰撞夹取 —— 坐标进存档前已经过
+   * 服务端位移仲裁；地图改版后万一落在障碍里，下一条被接受的 pos 帧会纠正。
+   */
+  private restoredPosition(): Vec3 | null {
+    const last = StorageManager.findOnlineRole()?.lastPosition;
+    if (!last || last.mapId !== this.onMapId) return null;
+    if (!Number.isFinite(last.x) || !Number.isFinite(last.y)) return null;
+    return new Vec3(last.x, last.y, 0);
   }
 
   /**

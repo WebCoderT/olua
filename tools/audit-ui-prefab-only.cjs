@@ -35,7 +35,9 @@ const WRITE = process.argv.includes("--write");
 
 /** 违规模式：建节点 / 改样式。换图（spriteFrame）是数据，不算。 */
 const PATTERNS = [
-  [/\bUiHelper\.create[A-Za-z]*\s*\(/g, "手拼 UI 节点"],
+  // 不带 \b 前缀：`UiHelper.create` 也命中 `GameUiHelper.create*`（#1813 盲区修复 ——
+  // 词边界让 "GameUiHelper" 里的 UiHelper 不成词，历史上整批手拼调用被漏计）
+  [/UiHelper\.create[A-Za-z]*\s*\(/g, "手拼 UI 节点"],
   [/\bnew\s+Node\s*\(/g, "new Node"],
   [/addComponent\(\s*(?:cc\.)?Graphics\s*\)/g, "自绘 Graphics"],
   [/\.setContentSize\s*\(/g, "改尺寸"],

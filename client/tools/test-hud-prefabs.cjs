@@ -302,12 +302,14 @@ try {
   }
 
   // ── B. 接线 ──
-  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "growthEntryPrefab", "mapEntryButtonPrefab", "chatMessageRowPrefab"]) {
+  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "mapEntryButtonPrefab", "chatMessageRowPrefab"]) {
     check(`Game 有 @property(Prefab) ${field}`,
       new RegExp(`@property\\(\\{\\s*type:\\s*Prefab\\s*\\}\\)[\\s\\S]{0,220}${field}`).test(game));
   }
-  check("Game 构造 BottomBar 传 prefab + 聊天 prefab + 成长线入口 prefab + 消息行 prefab",
-    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.growthEntryPrefab, this\.chatMessageRowPrefab\)/.test(game));
+  check("Game 已删子件 @property growthEntryPrefab 不回流（成长入口在 BottomBar.prefab，#1813）",
+    !/\bgrowthEntryPrefab: Prefab/.test(game));
+  check("Game 构造 BottomBar 只传 prefab + 聊天 prefab + 消息行 prefab（子件全在 BottomBar.prefab，#1813）",
+    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.chatMessageRowPrefab\)/.test(game));
   check("Game 构造 SmallMap 传 prefab + rail 按钮 prefab", /new SmallMap\(this\.roleDisplay, this\.smallMapPrefab!, this\.mapEntryButtonPrefab!\)/.test(game));
   check("Game 构造 MessageLog 传 prefab", /new MessageLog\(this\.messageLogPrefab!\)/.test(game));
 
@@ -335,11 +337,16 @@ try {
       && !/fillColor|fontSize|textColor/.test(railButtonBody));
 
   const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
-  check("BottomBar 根位置取 prefab 实例位置", /this\.setPosition\(instance\.position\.x, instance\.position\.y, 0\)/.test(bottomBar));
+  // #1813：几何全在 prefab，门面只 setParent —— 不再自定位 / 设尺寸
+  check("BottomBar 几何全在 prefab（门面只 setParent）", /instance\.setParent\(this\)/.test(bottomBar)
+    && !/setContentSize|this\.setPosition\(/.test(bottomBar));
   check("BottomBar 不再引用配置定位（position/settingsButton/backdrop/separators）",
     !/bottomBarLayout\./.test(bottomBar));
   check("BottomBar 底衬/分隔线视觉在 prefab（不再代码画）", !/createHudBackdrop|createVerticalRule/.test(bottomBar));
-  check("BottomBar 子组件挂 prefab 锚点", /anchor\(paths\.navBar\)\.addChild/.test(bottomBar) && /anchor\(paths\.hpOrb\)\.addChild/.test(bottomBar));
+  // #1813：子件实例由 BottomBarView 引用给出，门面按引用分发
+  check("BottomBar 子件来自 BottomBarView 引用（不再挂锚点拼装）",
+    /instance\.getComponent\(BottomBarView\)/.test(bottomBar)
+      && /view\.navButtons/.test(bottomBar) && /view\.hpOrb/.test(bottomBar));
 
   for (const f of ["RoleExpBar", "RoleHpOrb", "RoleMpOrb"]) {
     const src = read(`assets/ui/components/hud/${f}.ts`);
@@ -347,7 +354,8 @@ try {
   }
   for (const f of ["BottomNavBar", "ShortcutKeyBar"]) {
     const src = read(`assets/ui/components/hud/${f}.ts`);
-    check(`${f} 行容器零点挂载（摆位归锚点）`, /applyRowStyle\(this, layout\.spacing, new Vec2\(\), layout\.size\)/.test(src));
+    check(`${f} 行容器不再 new 节点 / 自摆位（摆位全在 prefab，#1813）`,
+      !/new Node\(|setPosition|setContentSize|applyRowStyle/.test(src) && /prefab|prefab 里|实例/.test(src));
   }
   const autoFight = read("assets/ui/helpers/parts/role-parts.ts");
   check("AutoFightButton 样式工厂不再自定位", !/node\.setPosition\(layout\.position\.x/.test(autoFight));

@@ -1,19 +1,17 @@
-import { Node, Vec2 } from "cc";
+import { Node } from "cc";
 import { Role } from "../../../entities/Role";
 import { ShortcutKeys } from "../../../types/role";
 import { SkillId } from "../../../types/skill";
 import { skills } from "../../../configs/skill";
-import { bottomBarLayout } from "../../../configs/hudLayout";
-import GameUiHelper from "../../helpers/GameUiHelper";
 import SkillManager from "../../core/SkillManager";
 import ShortcutKeySlot from "./ShortcutKeySlot";
 
 /**
- * 技能快捷键栏组件（自身即快捷键行容器）
- * 布局（间距/位置/尺寸）见 configs/hudLayout.bottomBar.shortcutBar
- * 按角色快捷键配置逐格生成快捷键槽，技能触发统一走 SkillManager（施法上下文由 RoleDisplay 提供）
+ * 技能快捷键栏（#1813：不再 new Node —— 五格外观是 BottomBar.prefab 里
+ * ShortcutBar 锚点下的 5 枚嵌套实例，本类只按角色快捷键配置把它们逐个绑上数据与事件）
+ * 技能触发统一走 SkillManager（施法上下文由 RoleDisplay 提供）
  */
-export default class ShortcutKeyBar extends Node {
+export default class ShortcutKeyBar {
   /** 各快捷键槽（按按键码索引，键位数量需与 types/role.ShortcutKeys 一致 = 5 格） */
   private slots: { [key in ShortcutKeys]: ShortcutKeySlot | null } = {
     49: null,
@@ -23,22 +21,23 @@ export default class ShortcutKeyBar extends Node {
     53: null,
   };
 
-  constructor(role: Role) {
-    super("shortcut_key_bar");
-    const layout = bottomBarLayout.shortcutBar;
-    // 摆位归 prefab 的 ShortcutBar 锚点（#1361），这里传零点只施加横向排列与尺寸
-    GameUiHelper.applyRowStyle(this, layout.spacing, new Vec2(), layout.size);
-    role.shortcutKeys.forEach((config) => {
+  /** @param nodes prefab 里 ShortcutBar 下的 5 格实例（顺序 = role.shortcutKeys） */
+  constructor(nodes: Node[], role: Role) {
+    role.shortcutKeys.forEach((config, i) => {
+      const node = nodes[i];
+      if (!node) {
+        console.warn(`[shortcut-bar] prefab 缺快捷键实例: shortcut_slot_${config.label}`);
+        return;
+      }
       const skill = skills.get(config.skillId as SkillId);
-      const slot = new ShortcutKeySlot(
+      this.slots[config.key] = new ShortcutKeySlot(
+        node,
         config.label,
         config.key,
         skill?.icon,
         config.skillId ? () => SkillManager.release(config.skillId as SkillId) : undefined,
         config.skillId as SkillId | undefined,
       );
-      this.slots[config.key] = slot;
-      this.addChild(slot);
     });
   }
 

@@ -129,8 +129,8 @@ const MOUSE_LISTEN_REVIEWED = new Map([
     "技能图标在 createSkillItem 的 skillIcon 子树内（已 blockClickThrough），且外层弹窗面板已登记",
   ],
   [
-    "assets/ui/components/hud/ShortcutKeySlot.ts#this",
-    "节点由 GameUiHelper.applyShortcutKeyStyle 登记（内部即 blockClickThrough → trackUiPress）",
+    "assets/ui/components/hud/ShortcutKeySlot.ts#this.node",
+    "#1813 后节点由 BottomBar.prefab 实例给出，构造函数里直接 blockClickThrough(node)（内部即 trackUiPress）登记按压起点，悬停监听挂的就是同一个节点",
   ],
   [
     "assets/ui/helpers/parts/item-parts.ts#sprite",

@@ -177,22 +177,19 @@ try {
 
   //#endregion
 
-  //#region B. 接线（Game / 场景 / 三个控制器）
+  //#region B. 接线（Game / 场景 / 控制器）
 
-  for (const field of ["autoFightButtonPrefab", "autoBattleTipPrefab", "routeLinePrefab"]) {
-    check(`Game：声明 @property ${field}`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}: Prefab \\| null`).test(game));
-  }
-  check("Game：start 注入 AutoFightButton", /AutoFightButton\.setPrefab\(this\.autoFightButtonPrefab\)/.test(game));
+  check("Game：已删子件 @property autoFightButtonPrefab 不回流（外观进 BottomBar.prefab，#1813）",
+    !/\bautoFightButtonPrefab: Prefab/.test(game));
   check("Game：start 注入 AutoBattleTips", /AutoBattleTips\.setPrefab\(this\.autoBattleTipPrefab\)/.test(game));
   check("Game：start 注入 RouteIndicator", /RouteIndicator\.setPrefab\(this\.routeLinePrefab\)/.test(game));
-  check("Game：import AutoFightButton", /import AutoFightButton from "\.\/components\/hud\/AutoFightButton"/.test(game));
+  check("Game：import AutoBattleTips", /import AutoBattleTips from/.test(game));
 
   const sceneUuidOf = (field) => {
     const m = new RegExp(`"${field}": \\{\\s*\\n\\s*"__uuid__": "([^"]+)",\\s*\\n\\s*"__expectedType__": "cc\\.Prefab"`).exec(gameScene);
     return m?.[1] ?? null;
   };
   const pairs = [
-    ["autoFightButtonPrefab", "AutoFightButton.prefab.meta"],
     ["autoBattleTipPrefab", "AutoBattleTip.prefab.meta"],
     ["routeLinePrefab", "RouteLine.prefab.meta"],
   ];
@@ -201,12 +198,13 @@ try {
     const metaId = metaUuid(`assets/ui/prefabs/hud/${meta}`);
     check(`Game.scene：${field} 绑定的是 ${meta}`, bound === metaId, `scene=${bound} meta=${metaId}`);
   }
+  check("Game.scene：孤儿字段 autoFightButtonPrefab 已清", !/"autoFightButtonPrefab"/.test(gameScene));
 
-  // 控制器：prefab 优先 + 缺件告警 + 旧路径兜底
-  check("AutoFightButton：走 prefab 实例化", /instantiate\(prefab\)/.test(autoFightSource));
-  check("AutoFightButton：缺件告警并退回旧样式工厂", /console\.warn\("\[auto-fight\][\s\S]{0,300}applyAutoFightButtonStyle/.test(autoFightSource));
-  check("AutoFightButton：状态刷新走 view.setEnabled", /this\.view\.setEnabled\(enabled\)/.test(autoFightSource));
-  check("AutoFightButton：点击拦截在 prefab 路径也登记", /blockClickThrough\(this\)/.test(autoFightSource));
+  // 控制器：外观取自 BottomBar.prefab 的嵌套实例，只传数据 / 绑事件（#1813）
+  check("AutoFightButton：外观取自传入的 prefab 实例节点", /node\.getComponent\(AutoFightButtonView\)/.test(autoFightSource));
+  check("AutoFightButton：缺件告警、不再退回样式工厂", /console\.warn\("\[auto-fight\] 实例缺 AutoFightButtonView/.test(autoFightSource) && !/applyAutoFightButtonStyle|instantiate\(/.test(autoFightSource));
+  check("AutoFightButton：状态刷新走 view.setEnabled", /view\?\.setEnabled\(enabled\)/.test(autoFightSource));
+  check("AutoFightButton：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(autoFightSource));
 
   check("AutoBattleTips：走 prefab 实例化", /instantiate\(prefab\)/.test(tipsSource));
   check("AutoBattleTips：缺件告警并退回 createAutoBattleTip", /console\.warn\("\[auto-battle-tips\][\s\S]{0,200}createAutoBattleTip/.test(tipsSource));

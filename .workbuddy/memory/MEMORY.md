@@ -52,6 +52,8 @@
 - 跨 prefab 的节点引用只能经组件交出（`ScrollArea.content`）；Body 持组件、节点 getter 现取。
 - `gen-role-info-prefab.cjs` 跑不通（34 处「未被宿主节点引用」：直接用 `appendPrefabInstance` 拼 ToneButton 与 `finish()` 校验冲突，既有问题）——要往 RoleInfoDialog 加静态件别硬修公共生成器，改运行时挂载（`NobleInfoPanel` #1803 同款，几何从 layout 读）。
 - `Node` 子类自己 `on(TOUCH_*)` 必须先 `addComponent(UITransform)` 再 `blockClickThrough`，否则 `audit-ui-click-through` 红（#1803）。
+- **HUD 复合件样板 = BottomBar（#1813）**：生成器把全部子件烘进 prefab（嵌套实例），根组件 `BottomBarView` 用 `@property(Node)`/`@property([Node])` 集中引用（不 getChildByPath，编辑器清实例名不断链）；控制器是普通 class 收实例节点，只调 View 数据接口 + 绑事件。`expandInstances` 只展开 lib 目录实例 → hud 实例文案断言读原始数组 `propertyOverrides`（`propertyPath[0]==="_string"`）。
+- `audit-ui-prefab-only` 手拼正则已去 `\b`（`GameUiHelper.create*` 计入，#1813 盲区修复），基线 143 文件只降不升。编辑器回写清 `_name` 的修复：按旧版本 **DFS 树形对位**（结构指纹 [children, components, 有 _prefab] 全等才拷名）+ mounted 子树 orphan 单独补；回写形态可能**没有 `_name` 键**（判据写 `!n._name`）。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。

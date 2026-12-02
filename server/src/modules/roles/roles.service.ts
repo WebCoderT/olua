@@ -3474,6 +3474,31 @@ export class RolesService {
     this.roles.updateDataKeepRevision(row.id, JSON.stringify(data), Date.now());
   }
 
+  /**
+   * 记下「服务端承认的上次落点」（#1812：下次进游戏回到这里）
+   *
+   * 写点只有实时进程的 `PlayerPresenceService.persistLastPosition`：坐标必须先过
+   * `MovementGuardService` 位移仲裁（含速度与穿墙），这里不读客户端任何上报值。
+   * 与 `setMapAt` 同一条 `updateDataKeepRevision` 通道 —— **不推进 revision**：
+   * 位置不是进度，推进修订号会让正在防抖存档的客户端撞 20006，画面停在旧图。
+   *
+   * 形状是 `{ mapId, x, y }`：图 id 跟着 `mapAt` 走，坐标是世界坐标（与复活点同口径）。
+   * 老档没有这个键时不补默认值：客户端读不到就回落到该图复活点。
+   */
+  setLastPosition(accountId: string, mapId: string, x: number, y: number): void {
+    if (!mapId || !Number.isFinite(x) || !Number.isFinite(y)) return;
+    const row = this.onlineRoleRow(accountId);
+    if (!row) return;
+    const data = decodeStoredRoleData(row.data);
+    const prev = data.lastPosition;
+    if (prev && typeof prev === "object") {
+      const p = prev as Record<string, unknown>;
+      if (p.mapId === mapId && p.x === x && p.y === y) return;
+    }
+    data.lastPosition = { mapId, x, y };
+    this.roles.updateDataKeepRevision(row.id, JSON.stringify(data), Date.now());
+  }
+
   /** 选中（在线）角色（#547：标记与心跳一起置上，宽限期从这一刻起算） */
   select(accountId: string, roleId: string): RoleDto {
     this.mustAccount(accountId);
