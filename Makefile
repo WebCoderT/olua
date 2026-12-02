@@ -48,13 +48,15 @@ TSC ?= /Applications/Cocos/Creator/3.8.7/CocosCreator.app/Contents/Resources/app
 # 客户端测试需要的临时日志目录（失败时保留现场）
 LOGDIR ?= /tmp
 
-# 装依赖的方式：CI 用 install-ci（按锁文件精确安装），本机可 INSTALL=install 省时间
+# 装依赖的方式：CI 用 install-ci（按锁文件精确安装），本机可 INSTALL=install 省时间。
+# 注意 `npm ci` 的语义是**删掉 node_modules 再装**（不是增量）—— 所以两个目标都先过 deps-guard，
+# 拦住「node_modules 是符号链接」这种形态（npm ci 会顺着链接清空目标，见 #1784）。
 INSTALL ?= install-ci
 
 # 用编辑器打开客户端工程时的 App 名（macOS）
 CREATOR ?= CocosCreator
 
-.PHONY: help info install install-ci env dev dev-server dev-admin check test verify ci ci-static \
+.PHONY: help info install install-ci deps-guard deps-link env dev dev-server dev-admin check test verify ci ci-static \
         e2e-all server-e2e-shard server-install-ci audit audit-generated audit-hardcode \
         audit-config audit-click audit-deploy test-changed audit-shared-data \
         audit-equip-align-catalog audit-docs-toc audit-count-claims docker-build docker-up \
@@ -100,20 +102,64 @@ info: ## 打印当前工具链版本与关键路径
 #  安装与配置
 # ==============================================================================
 
-install: ## 安装 server 与 admin 的 npm 依赖
+install: deps-guard ## 安装 server 与 admin 的 npm 依赖
 	@echo "==> 安装服务端依赖"
 	@cd server && $(NPM) install
 	@echo "==> 安装管理端依赖"
 	@cd admin && $(NPM) install
 	@echo "==> 完成（客户端是 Cocos 工程，不需要 npm install）"
 
-install-ci: ## 按锁文件精确安装依赖（CI 用；锁文件与 package.json 不一致会直接失败）
+install-ci: deps-guard ## 按锁文件精确安装依赖（CI 用；锁文件与 package.json 不一致会直接失败）
 	@echo "==> 按锁文件安装服务端依赖（npm ci）"
 	@cd server && $(NPM) ci
 	@echo "==> 按锁文件安装管理端依赖（npm ci）"
 	@cd admin && $(NPM) ci
 	@echo "==> 按锁文件安装客户端类型检查依赖（npm ci，提供 CI 用的 tsc）"
 	@cd client && $(NPM) ci
+
+# ------------------------------------------------------------------------------
+#  worktree 里的依赖怎么共享（#1784 / #1785）
+#
+#  `npm ci` 和 `npm install` 都会**先把 node_modules 挪走再装**，区别只在删多深：
+#    npm ci      删掉整棵树（包括链接指向的真实内容）—— 用 ln -s 共享依赖时，
+#                它会把**主仓**的 node_modules 清成空壳，然后在 worktree 装自己那份；
+#    npm install 只摘掉那条链接，目标内容留着（但 worktree 就没依赖了，编译会失败）。
+#  实测：两个目录相隔 3 秒被清空（server 10:36:06 / admin 10:36:09），正是 install-ci 里
+#  两条连续的 npm ci；而 `make ci-static` 的前置就是 $(INSTALL)，所以「合并后跑门禁」= 清空。
+#
+#  正确做法是**硬链接复制**（cp -al，同卷零拷贝）：worktree 与主仓共享 inode，
+#  删目录项不影响源，npm ci 在 worktree 里删的也只是自己那些目录项 → 主仓一个文件都不会少。
+# ------------------------------------------------------------------------------
+
+deps-guard: ## 内部：node_modules 是符号链接就拒绝（npm ci 会清空链接指向的真目录）
+	@bad=""; \
+	for d in server admin client; do \
+	  if [ -L "$$d/node_modules" ]; then bad="$$bad $$d"; fi; \
+	done; \
+	if [ -n "$$bad" ]; then \
+	  echo "✗ 这些 node_modules 是符号链接：$$bad"; \
+	  for d in $$bad; do echo "    $$d/node_modules → $$(readlink "$$d/node_modules")"; done; \
+	  echo ""; \
+	  echo "  npm ci 会顺着链接把目标目录清空（实测把主仓依赖清成空壳），所以这里直接停。"; \
+	  echo "  改法：make deps-link   # 从主仓 cp -al 硬链接一份"; \
+	  echo "        或 rm 掉链接后 make install"; \
+	  exit 1; \
+	fi
+
+deps-link: ## 从主仓硬链接复制 server / admin / client 的 node_modules（worktree 共享依赖的唯一做法）
+	@root=$$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | xargs dirname); \
+	if [ -z "$$root" ]; then echo "✗ 不在 git 仓库里"; exit 1; fi; \
+	if [ "$$root" = "$$(pwd -P)" ]; then echo "  当前就在主仓，直接 make install 即可"; exit 0; fi; \
+	for d in server admin client; do \
+	  src="$$root/$$d/node_modules"; dst="$$d/node_modules"; \
+	  if [ ! -d "$$src" ]; then echo "  跳过 $${d}（主仓没装依赖：$${src}）"; continue; fi; \
+	  if [ -e "$$dst" ] || [ -L "$$dst" ]; then rm -rf "$$dst"; fi; \
+	  mkdir -p "$$d"; \
+	  cp -al "$$src" "$$dst" || { echo "✗ $$d 硬链接失败（跨卷？）—— 改用 make install 装一份"; exit 1; }; \
+	  echo "  $${d}/node_modules ← $${root}/$${d}（硬链接）"; \
+	done; \
+	echo ""; \
+	echo "  硬链接共享 inode：在里面读 / 新建 / 删除都安全，别**原地改写**已有文件（会同时改主仓）。"
 
 env: ## 生成 server/.env（已存在则跳过）
 	@if [ -f server/.env ]; then \
@@ -285,7 +331,7 @@ server-e2e-spawn-refresh: ## 服务端刷怪区定时刷新 e2e（#1559：检查
 server-e2e-equipment-slots: ## 服务端装备槽位 e2e（#1588：空库补 13 行 / 键序 = 枚举 / 快照同源 / 能建装备 / 补行不覆盖）
 	@cd server && env -u NODE_OPTIONS npm run test:e2e:equipment-slots
 
-server-install-ci: ## 只装服务端依赖（CI 的 e2e 分片用，比 install-ci 少装两端的包）
+server-install-ci: deps-guard ## 只装服务端依赖（CI 的 e2e 分片用，比 install-ci 少装两端的包）
 	@cd server && $(NPM) ci
 
 e2e-all: ## 全部服务端 e2e（套件清单从 server/package.json 派生，新增脚本自动纳入）
