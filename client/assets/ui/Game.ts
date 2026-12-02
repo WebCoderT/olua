@@ -2,11 +2,6 @@ import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, Ke
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
-import AutoFightButton from "./components/hud/AutoFightButton";
-import BottomNavButton from "./components/hud/BottomNavButton";
-import ShortcutKeySlot from "./components/hud/ShortcutKeySlot";
-import RoleExpBarView from "./components/hud/RoleExpBarView";
-import RoleOrbView from "./components/hud/RoleOrbView";
 import RoleInfoBar from "./components/hud/RoleInfoBar";
 import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
@@ -177,17 +172,9 @@ export class Game extends Component {
   @property({ type: Prefab })
   chatMessageRowPrefab: Prefab | null = null;
 
-  /** 成长线入口单按钮 prefab（#1387：通用胶囊样式一份，运行时按 entries 配置传名称+图标实例化 N 份） */
-  @property({ type: Prefab })
-  growthEntryPrefab: Prefab | null = null;
-
   /** 小地图 rail 入口单按钮 prefab（#1407：通用玻璃底板样式一份，运行时按 entries 配置传文案实例化 N 份） */
   @property({ type: Prefab })
   mapEntryButtonPrefab: Prefab | null = null;
-
-  /** 自动挂机开关按钮 prefab（#1632 批 1：底板 / 外圈 / 图标槽 / 文字一份样式） */
-  @property({ type: Prefab })
-  autoFightButtonPrefab: Prefab | null = null;
 
   /** 「自动战斗中 / 自动寻路中」提示胶囊 prefab（#1632 批 1：一份样式，运行时实例化两份只传文字与强调色） */
   @property({ type: Prefab })
@@ -196,22 +183,6 @@ export class Game extends Component {
   /** 自动寻路路线绘制层 prefab（#1632 批 1：只承载节点与 Graphics，点线仍每帧现算） */
   @property({ type: Prefab })
   routeLinePrefab: Prefab | null = null;
-
-  /** 底栏功能入口按钮 prefab（#1632 批 2：七个入口共用一份样式，文案与图标在调用处给） */
-  @property({ type: Prefab })
-  bottomNavButtonPrefab: Prefab | null = null;
-
-  /** 技能快捷键格 prefab（#1632 批 2：五格共用一份样式，图标 / 按键名在调用处给） */
-  @property({ type: Prefab })
-  shortcutKeySlotPrefab: Prefab | null = null;
-
-  /** 经验条行 prefab（#1632 批 2：三段横排的摆位在 prefab，矢量条画在它的槽位里） */
-  @property({ type: Prefab })
-  roleExpBarPrefab: Prefab | null = null;
-
-  /** 血球 / 蓝球 prefab（#1632 批 2：两球共用一份，液面色与「生命 / 法力」文案在调用处给） */
-  @property({ type: Prefab })
-  roleOrbPrefab: Prefab | null = null;
 
   /** 操作摇杆 prefab（#1632 批 3：底座 / 手柄在 prefab，两张图按 configs 路径填帧） */
   @property({ type: Prefab })
@@ -634,16 +605,10 @@ export class Game extends Component {
     // 邮件 + 商城（#1627 批 4d）：静态件在 prefab，邮件行 / 分类页签 / 商品卡片仍运行时生成
     MailBody.setPrefab(this.mailDialogPrefab);
     MallBody.setPrefab(this.mallDialogPrefab);
-    // HUD 固定件（#1632 批 1）：挂机开关 / 两条自动战斗提示 / 路线绘制层
-    AutoFightButton.setPrefab(this.autoFightButtonPrefab);
+    // HUD 固定件（#1632 批 1）：两条自动战斗提示 / 路线绘制层
+    // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
     RouteIndicator.setPrefab(this.routeLinePrefab);
-    // HUD 固定件（#1632 批 2）：底栏功能入口 / 技能快捷键格
-    BottomNavButton.setPrefab(this.bottomNavButtonPrefab);
-    ShortcutKeySlot.setPrefab(this.shortcutKeySlotPrefab);
-    // HUD 固定件（#1632 批 2 收口）：经验条 / 血球蓝球（血蓝共用一份 prefab，故注入挂在视图上）
-    RoleExpBarView.setPrefab(this.roleExpBarPrefab);
-    RoleOrbView.setPrefab(this.roleOrbPrefab);
     // HUD 固定件（#1632 批 3）：摇杆 / 怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
     Joystick.setPrefab(this.joystickPrefab);
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
@@ -869,8 +834,8 @@ export class Game extends Component {
     RoleUIManager.registerRoleDisplay(this.roleDisplay);
     this.screenClickInput = new ScreenClickInput(this.roleDisplay);
     this.cursorInput = new CursorInput();
-    // 初始化底部栏（其内部自行组装功能按键区/血球/经验条/快捷键栏，并持有各弹窗）
-    this.bottomBar = new BottomBar(role, this.bottomBarPrefab!, this.chatBoxPrefab!, this.growthEntryPrefab, this.chatMessageRowPrefab);
+    // 初始化底部栏（#1813：外观全部在填满的 bottomBarPrefab 里，门面只绑数据 / 事件，并持有各弹窗）
+    this.bottomBar = new BottomBar(role, this.bottomBarPrefab!, this.chatBoxPrefab!, this.chatMessageRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI */

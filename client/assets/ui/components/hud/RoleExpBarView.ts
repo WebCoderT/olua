@@ -1,11 +1,11 @@
-import { _decorator, Color, Component, instantiate, Label, Node, Prefab, Size, UITransform, Vec2 } from "cc";
+import { _decorator, Color, Component, Label, Node, Size, UITransform, Vec2 } from "cc";
 import { T } from "../../../configs/hudLayout";
 import GameUiHelper from "../../helpers/GameUiHelper";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
- * 经验条行的固定外观（#1632 批 2）
+ * 经验条行的固定外观（#1813：整条经验行是 BottomBar.prefab 里的嵌套实例）
  *
  * 结构只有一份在 `ui/prefabs/hud/RoleExpBar.prefab`：
  * 根（本组件）+ 等级文字 `ExpLevel` + 进度条槽 `ExpBar` + 百分比文字 `ExpPercent`。
@@ -19,15 +19,6 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("RoleExpBarView")
 @executeInEditMode
 export default class RoleExpBarView extends Component {
-  /** 由 Game 场景在 start 时注入（同其它 HUD 固定件口径，不走 resources.load） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    RoleExpBarView.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return RoleExpBarView.prefab;
-  }
-
   /** 进度条槽位（尺寸 = 条宽 × 条高，矢量条画在它下面） */
   @property(Node)
   public bar: Node | null = null;
@@ -86,29 +77,4 @@ export default class RoleExpBarView extends Component {
     this.pendingRate = rate;
     this.setProgress?.(rate);
   }
-}
-
-/**
- * 把 prefab 挂到宿主节点上（宿主 = `RoleExpBar` 自身）
- *
- * 缺注入 / 缺件时返回 null 并 `console.warn`，调用方退回旧路径 —— 两条路都不许半残。
- * 宿主尺寸按 prefab 根节点给（旧路径没有 UITransform，这里补上不影响子件坐标）。
- */
-export function mountRoleExpBar(host: Node): RoleExpBarView | null {
-  const prefab = RoleExpBarView.getPrefab();
-  if (!prefab) {
-    console.warn("[role-exp-bar] prefab 未注入：请确认 Game 场景的 roleExpBarPrefab 字段已绑定");
-    return null;
-  }
-  const instance = instantiate(prefab) as Node;
-  const view = instance.getComponent(RoleExpBarView);
-  if (!view || !view.isComplete()) {
-    console.warn("[role-exp-bar] prefab 缺 RoleExpBarView 或零件未绑，退回代码绘制");
-    instance.destroy();
-    return null;
-  }
-  const prefabSize = instance.getComponent(UITransform)?.contentSize;
-  if (prefabSize) (host.getComponent(UITransform) ?? host.addComponent(UITransform)).setContentSize(prefabSize);
-  host.addChild(instance);
-  return view;
 }
