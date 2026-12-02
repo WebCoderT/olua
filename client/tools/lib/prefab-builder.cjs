@@ -177,7 +177,7 @@ function appendPrefabInstance(b, parentId, opt) {
  * @param build 在回调里照常 `b.instance(hostId, …)` / `b.group(hostId, …)` 建子节点
  * @returns 挂上去的节点 id 列表
  */
-function appendMountedChildren(b, hostId, build) {
+function appendMountedChildren(b, hostId, build, opt = {}) {
   const host = b.objs[hostId];
   const info = host?._prefab && b.objs[host._prefab.__id__];
   const inst = info?.instance && b.objs[info.instance.__id__];
@@ -197,7 +197,17 @@ function appendMountedChildren(b, hostId, build) {
   // 无意义的大 diff；引擎侧两者都按已展开实例处理，不会重复挂载。
   if (!Array.isArray(b.nestedRoots)) b.nestedRoots = [];
   b.nestedRoots.push(...nodes);
-  const ti = b.add({ __type__: "cc.TargetInfo", localID: [info.fileId] });
+  // #1795：挂到**实例内部的某个节点**上（`into`）时要写两段 localID ——
+  // 第一段是实例根（目标 prefab 根的 fileId），第二段是那个内部节点的 fileId。
+  // 典型场景：`ScrollArea.prefab` 的 content 在 prefab 内部，宿主往里摆行必须挂到它身上，
+  // 挂到实例根不会跟着内容滚动（Layout 在 content 上）。
+  const localID = [info.fileId];
+  if (opt.into) {
+    const inner = prefabFileIds(opt.rel)?.nodes?.[opt.into];
+    if (!inner) throw new Error(`${b.name}: ${opt.rel} 里找不到内部节点 ${opt.into}，挂不进去`);
+    localID.push(inner);
+  }
+  const ti = b.add({ __type__: "cc.TargetInfo", localID });
   const mounted = b.add({ __type__: "cc.MountedChildrenInfo", targetInfo: { __id__: ti }, nodes: nodes.map((id) => ({ __id__: id })) });
   inst.mountedChildren.push({ __id__: mounted });
   return nodes;
@@ -777,8 +787,8 @@ class PrefabBuilder {
    * @param build 回调里照常调 `this.instance(hostId, …)` 建子节点
    * @returns 挂上去的节点 id 列表
    */
-  mountChildren(hostId, build) {
-    return appendMountedChildren(this, hostId, build);
+  mountChildren(hostId, build, opt = {}) {
+    return appendMountedChildren(this, hostId, build, opt);
   }
 
   /**

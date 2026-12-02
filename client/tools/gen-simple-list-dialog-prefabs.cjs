@@ -21,6 +21,7 @@
  */
 const { PrefabBuilder, scriptType, vec3, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
+const { addScrollArea, mountInScrollArea, addDivider } = require("./lib/lib-parts.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -67,26 +68,26 @@ function buildSkillList() {
   b.text("skill_points_caption", points, { x: -110, y: 0, w: 120, h: 20, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
   const value = b.text("skill_points_value", points, { x: 110, y: 0, w: 120, h: 20, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
   // ② 行底分隔线（通栏 = 列表宽）
-  b.fillRect("skill_points_rule", root, { x: 0, y: 147, w: 340, h: 1, fill: T.line[1] });
-  // ③ 技能滚动区（视口 + 顶对齐内容容器；默认间距 3，与 createScrollView 同款）
-  const scroll = b.group("skill_list_scroll", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });
-  const content = b.group("skill_list_content", scroll, { x: 0, y: LIST.height / 2, w: LIST.width, h: LIST.height, anchor: [0.5, 1] });
-  b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 3 });
-  b.scrollView(scroll, content);
-  // 滚动框里放**一枚**真实行 prefab 实例（#1689）：静态样板，运行时 clearChildren 后按数据重建
-  b.instance(content, {
-    rel: "ui/prefabs/dialogs/SkillRow.prefab",
-    overrides: [
-      { node: "SkillRow", path: ["_name"], value: "skill_row_sample" },
-      // 内容容器顶对齐：首行中心 = 行高一半往下（60 高 → -30）
-      { node: "SkillRow", path: ["_lpos"], value: vec3(0, -SKILL_ROW.previewHeight / 2, 0) },
-    ],
+  addDivider(b, root, { name: "skill_points_rule", x: 0, y: 147, w: 340, h: 1, color: T.line[1] });
+  // ③ 技能滚动区（`lib/ScrollArea.prefab` 的实例；#1795）
+  //    视口与内容容器只有那一份，行间距走实例 override 打到内部的 Layout
+  const scroll = addScrollArea(b, root, { name: "skill_list_scroll", x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height, spacingY: ROW_SPACING });
+  // 滚动框里放**一枚**真实行 prefab 实例（#1689）：静态样板，运行时按数据重建。
+  // 行挂在滚动区的**内容容器**上（两段 localID），挂实例根不参与 Layout 也不跟着滚。
+  mountInScrollArea(b, scroll, () => {
+    b.instance(scroll, {
+      rel: "ui/prefabs/dialogs/SkillRow.prefab",
+      name: "skill_row_sample",
+      overrides: [
+        // 内容容器顶对齐：首行中心 = 行高一半往下（60 高 → -30）
+        { node: "SkillRow", path: ["_lpos"], value: vec3(0, -SKILL_ROW.previewHeight / 2, 0) },
+      ],
+    });
   });
 
   b.custom(scriptType("ui/components/dialogs/SkillListBody.ts.meta"), root, {
     pointsValueNode: { __id__: value },
     scroll: { __id__: scroll },
-    listContent: { __id__: content },
     // #1655：技能行的引用挂在本体上（Inspector 里可见、点开就是 SkillRow.prefab）
     rowPrefab: SKILL_ROW_PREFAB_REF,
   });

@@ -24,7 +24,7 @@
  *      不再是引用 —— 编辑器里改子 prefab 也不会同步过来）；
  *   5. `mountedChildren` 里的节点（#1793：挂在实例里的子 prefab）必须
  *      ① 是嵌套实例的占位节点、② `_parent` 指向宿主实例、③ 宿主的 `targetInfo.localID`
- *      只有一段（目标 prefab 根节点的 fileId，见 `applyMountedChildren` 的 `getTarget`）、
+ *      是 1~2 段（1 = 实例根；2 = 实例内部的节点，如 `ScrollArea` 的内容容器）、
  *      ④ **也登记在根**（#1795：Cocos 3.8.7 保存含挂载子节点的 prefab 时就是这个形态，
  *      生成器必须同构，否则用户每存一次盘就多一批无意义 diff）。
  */
@@ -117,8 +117,10 @@ for (const file of walk(ASSETS)) {
       const entry = objs[info?.__id__];
       if (!entry) continue;
       const target = objs[entry.targetInfo?.__id__];
-      if (!target || !Array.isArray(target.localID) || target.localID.length !== 1) {
-        errors.push(`${rel}: 实例 #${i} 的 mountedChildren 缺 targetInfo.localID（应当是目标 prefab 根节点的一个 fileId）`);
+      // #1795：一段 = 挂到实例根；两段 = 挂到实例内部的某个节点（`ScrollArea` 的内容容器）。
+      // 三段以上没有用例，出现了就是路径写错了。
+      if (!target || !Array.isArray(target.localID) || target.localID.length < 1 || target.localID.length > 2) {
+        errors.push(`${rel}: 实例 #${i} 的 mountedChildren 的 targetInfo.localID 段数不对（1 = 实例根，2 = 实例内节点）`);
       }
       for (const ref of entry.nodes ?? []) {
         const id = ref?.__id__;

@@ -134,7 +134,10 @@ const CONTENT_SAMPLES = [
   },
   {
     prefab: "SkillListDialog.prefab",
-    content: "skill_list_content",
+    // #1795：滚动区是 `lib/ScrollArea.prefab` 的实例，内容容器在 prefab 内部 ——
+    // 样板行挂在实例的 `mountedChildren` 上（两段 localID：实例根 → ScrollAreaContent）
+    scroll: "skill_list_scroll",
+    scrollArea: true,
     rel: SKILL_ROW_REL,
     comp: scriptType("ui/components/dialogs/SkillRow.ts.meta"),
     sample: "skill_row_sample",
@@ -242,15 +245,28 @@ function contentSampleErrors(objs, spec) {
   const rootInfo = objs[objs[rootIdx]._prefab.__id__];
   const registered = new Set((rootInfo.nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
 
-  const view = scrollViewsOf(objs).find((v) => objs[v.content]?._name === spec.content);
-  if (!view) {
-    return [`${spec.prefab}: 找不到滚动框内容容器 ${spec.content} —— 节点改名了？同步本清单`];
+  // 滚动区两种形态：
+  // - 普通节点（还没改的弹窗）：内容容器是本文件的节点，样板行是它的子节点；
+  // - `lib/ScrollArea.prefab` 的实例（#1795）：内容容器在 prefab 内部，样板行在
+  //   `mountedChildren` 里（两段 localID：实例根 → `ScrollAreaContent`）。
+  let itemIds;
+  if (spec.scrollArea) {
+    const host = objs.find((o) => o && o.__type__ === "cc.Node" && o._name === spec.scroll);
+    const info = host ? instanceInfoOf(objs, objs.indexOf(host)) : null;
+    if (!info) return [`${spec.prefab}: ${spec.scroll} 不是嵌套实例 —— 滚动区应当是 lib/ScrollArea.prefab 的实例`];
+    itemIds = mountedChildrenOf(objs, info.inst).map((node) => objs.indexOf(node));
+  } else {
+    const view = scrollViewsOf(objs).find((v) => objs[v.content]?._name === spec.content);
+    if (!view) {
+      return [`${spec.prefab}: 找不到滚动框内容容器 ${spec.content} —— 节点改名了？同步本清单`];
+    }
+    itemIds = (objs[view.content]._children ?? []).map((r) => r.__id__);
   }
   const target = readPrefab(spec.rel);
   const defaults = spec.requiredProps.length ? defaultsOf(spec.rel, spec.comp) : {};
   const relMeta = JSON.parse(fs.readFileSync(path.join(ASSETS, `${spec.rel}.meta`), "utf8"));
 
-  const ids = (objs[view.content]._children ?? []).map((r) => r.__id__);
+  const ids = itemIds;
   const found = [];
   for (const id of ids) {
     const info = instanceInfoOf(objs, id);
@@ -259,7 +275,7 @@ function contentSampleErrors(objs, spec) {
 
   if (found.length !== 1) {
     errors.push(
-      `${spec.content} 里应有且只有 1 枚 ${path.basename(spec.rel)} 实例，实际 ${found.length} 枚 —— ` +
+      `${spec.content ?? spec.scroll} 里应有且只有 1 枚 ${path.basename(spec.rel)} 实例，实际 ${found.length} 枚 —— ` +
         `重跑对应生成器（样板行必须是引用，不能退回节点复制）`,
     );
     return errors.map((message) => `${spec.prefab}: ${message}`);
@@ -279,7 +295,9 @@ function contentSampleErrors(objs, spec) {
   }
 
   const ovs = overridesOf(objs, item.inst);
-  const name = ovs.find((ov) => ov.path === "_name")?.value;
+  // #1795：名字在占位节点上（`_name` propertyOverride 会被编辑器保存时丢掉）；
+  // 旧的两种写法兼容：override 优先，其次读节点名。
+  const name = ovs.find((ov) => ov.path === "_name")?.value ?? stub._name;
   if (name !== spec.sample) {
     errors.push(`样板行的 _name override 是 ${JSON.stringify(name)}，应为 ${spec.sample} —— 层级里分不清是哪一块`);
   }

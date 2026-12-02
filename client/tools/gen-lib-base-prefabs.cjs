@@ -48,6 +48,31 @@ function buildPanel() {
   return b.finish(OUT);
 }
 
+/**
+ * 竖向滚动区：视口（Mask + ScrollView）+ 内容容器（顶对齐 + 纵向 Layout）
+ *
+ * 这对搭档以前在 22 份弹窗里各写一遍，参数一模一样。宿主拿到的是一枚实例：
+ * 内容容器在 prefab 内部（`ScrollAreaContent`），宿主通过 `ScrollArea.content` 拿它，
+ * 往里摆行走 `mountedChildren` 的两段 localID（见 `lib/lib-parts.cjs` 的 `addScrollArea`）。
+ *
+ * 尺寸给缺省的 340×322（技能列表那档），每处差异走实例 override（`_contentSize` /
+ * `ScrollAreaContent|cc.Layout._spacingY`）。
+ */
+function buildScrollArea() {
+  const b = new PrefabBuilder("ScrollArea");
+  const W = 340;
+  const H = 322;
+  const root = b.node("ScrollArea", null, {});
+  b.ui(root, W, H);
+  // 内容容器：锚点顶对齐，中心落在视口中线上（与旧 `createScrollView` 同口径）
+  const content = b.node("ScrollAreaContent", root, { y: H / 2 });
+  b.ui(content, W, H, [0.5, 1]);
+  b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 3 });
+  b.scrollView(root, content);
+  b.component(scriptType("ui/components/common/ScrollArea.ts.meta"), root, { content: { __id__: content } });
+  return b.finish(OUT);
+}
+
 /** 分隔线：44×1 金色短线（标题下那条），要长的改实例尺寸 */
 function buildDivider() {
   const b = new PrefabBuilder("Divider");
@@ -59,5 +84,5 @@ function buildDivider() {
 }
 
 // 顺序无关（三枚互不引用）
-const outputs = [buildScrim(), buildPanel(), buildDivider()];
+const outputs = [buildScrim(), buildPanel(), buildDivider(), buildScrollArea()];
 for (const out of outputs) console.log(`${out.name ?? ""} ${out.nodes} 节点 / ${out.components} 组件 → ${out.path}`);

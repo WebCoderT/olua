@@ -31,6 +31,7 @@ const LIB_PARTS = {
   scrim: { rel: "ui/prefabs/lib/Scrim.prefab", root: "Scrim" },
   panel: { rel: "ui/prefabs/lib/Panel.prefab", root: "Panel" },
   divider: { rel: "ui/prefabs/lib/Divider.prefab", root: "Divider" },
+  scrollArea: { rel: "ui/prefabs/lib/ScrollArea.prefab", root: "ScrollArea", content: "ScrollAreaContent" },
 };
 
 /** 默认屏幕尺寸（`configs/utils/layout/ScreenLayout.designResolution`） */
@@ -75,12 +76,45 @@ function addDivider(b, parentId, opt = {}) {
   return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
 }
 
+/**
+ * 竖向滚动区实例（`lib/ScrollArea.prefab`）
+ *
+ * 视口尺寸走 `_contentSize`；行间距走实例 override 打到 prefab 内部的
+ * `ScrollAreaContent|cc.Layout._spacingY`（组件的 fileId 直接当一段 localID 用，
+ * 跨 prefab 改组件属性不需要多段）。
+ */
+function addScrollArea(b, parentId, opt = {}) {
+  const part = LIB_PARTS.scrollArea;
+  const overrides = [
+    { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? 340, opt.h ?? 322) },
+  ];
+  if (typeof opt.x === "number" || typeof opt.y === "number") {
+    overrides.push({ node: part.root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
+  }
+  if (typeof opt.spacingY === "number") {
+    overrides.push({ comp: `${part.content}|cc.Layout`, path: ["_spacingY"], value: opt.spacingY });
+  }
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
+}
+
+/**
+ * 往滚动区的内容容器里挂节点（两段 localID：实例根 → `ScrollAreaContent`）
+ *
+ * 挂到实例根不行 —— `cc.Layout` 在内容容器上，挂根上既不参与排布也不随内容滚动。
+ */
+function mountInScrollArea(b, scrollId, build) {
+  const part = LIB_PARTS.scrollArea;
+  return b.mountChildren(scrollId, build, { rel: part.rel, into: part.content });
+}
+
 module.exports = {
   LIB_PARTS,
   SCREEN,
   addScrim,
   addPanel,
   addDivider,
+  addScrollArea,
+  mountInScrollArea,
   /** `FillRect` 的缺省金色，供调用方比较「是否等于 prefab 缺省」 */
   DIVIDER_DEFAULT_COLOR: TOKENS.gold[3],
 };
