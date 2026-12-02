@@ -73,7 +73,7 @@ export default class MapTeleportDialog {
     const node = instantiate(prefab);
     const view = node.getComponent(MapTeleportBody);
     if (!view || !view.isComplete()) {
-      console.warn("MapTeleportDialog: prefab @property 引用不全（scroll / content / 三份模板）");
+      console.warn("MapTeleportDialog: prefab @property 引用不全（scroll / content / 三份内容件 prefab）");
       node.destroy();
       return false;
     }

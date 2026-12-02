@@ -167,15 +167,28 @@ try {
   };
   const BODY_REFS = {
     settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
-    teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    // #1791：三件内容件改成 prefab 引用（标题 / 网格 / 格子），另按 uuid 核同源
+    teleport: ["scroll", "content", "groupTitlePrefab", "gridPrefab", "cellPrefab"],
     hoverTip: ["header", "icon", "title", "rowTemplate", "descriptionTemplate"],
   };
+  /** prefab 型 @property：字段名 → 目标 prefab（`__uuid__` 必须等于它的 .meta） */
+  const PREFAB_REFS = {
+    settings: {},
+    teleport: {
+      groupTitlePrefab: "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab",
+      gridPrefab: "ui/prefabs/dialogs/MapTeleportGrid.prefab",
+      cellPrefab: "ui/prefabs/dialogs/MapTeleportCell.prefab",
+    },
+    hoverTip: {},
+  };
+  /** 传送官这些契约名在**内容件 prefab 内部**，不在 dialog 的节点树上（A 段另核） */
+  const CONTENT_PART_FIELDS = new Set(["groupTitle", "grid", "cell", "titleText", "button", "level", "buttonLocked", "levelLocked"]);
   const BODY_TYPES = { settings: TYPES.settingsBody, teleport: TYPES.teleportBody, hoverTip: TYPES.hoverTipBody };
   /** 指向文字的字段（节点 + Label）；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
   const LABEL_REFS = TEXT_FIELDS;
   const NODE_REFS = {
     settings: [],
-    teleport: ["scroll", "content", "groupTitleTemplate", "gridTemplate", "cellTemplate"],
+    teleport: ["scroll", "content"],
     hoverTip: ["header"],
   };
   const BUTTON_REFS = { settings: ["selectButton", "logoutButton"], teleport: [], hoverTip: [] };
@@ -259,8 +272,9 @@ try {
       check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
     }
 
-    // 契约节点全部在位
+    // 契约节点全部在位（传送官的标题 / 格子等名字在内容件 prefab 里，A 段单独核）
     for (const [field, nodeName] of Object.entries(group.nodes)) {
+      if (key === "teleport" && CONTENT_PART_FIELDS.has(field)) continue;
       check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
     }
 
@@ -334,64 +348,167 @@ try {
       check("内容容器是纵向 Layout", !!contentLayout && contentLayout._layoutType === 2);
       check("内容容器按内容撑高（CONTAINER）", contentLayout?._resizeMode === 1);
       check("分组间距 = configs.content.groupSpacing", contentLayout?._spacingY === teleport.groupSpacing, `${contentLayout?._spacingY}`);
-      // 模板区：整块 inactive，三份模板在位
-      const templates = byName(group.nodes.templates);
-      check("模板区整块 inactive", templates?._active === false);
-      check("模板区直属根", templates?._parent?.__id__ === objs.indexOf(root));
-      // 网格：GRID 布局 + 顶对齐 + 间距与 configs 一致
-      const grid = byName(group.nodes.grid);
-      const gridLayout = compOf(grid, "cc.Layout");
-      check("网格是 GRID 布局", gridLayout?._layoutType === 3, `${gridLayout?._layoutType}`);
-      check("网格按内容撑高（CONTAINER）", gridLayout?._resizeMode === 1);
-      check("网格间距 = configs.grid", gridLayout?._spacingX === teleport.gridSpacingX && gridLayout?._spacingY === teleport.gridSpacingY, `${gridLayout?._spacingX}/${gridLayout?._spacingY}`);
-      check("网格锚点顶对齐", compOf(grid, "cc.UITransform")?._anchorPoint.y === 1);
-      check("网格宽 = 视口宽", sizeOf(grid)?.width === teleport.viewWidth);
-      // 地图格：宽 = 按钮宽、高 = 按钮高 + 间距 + 等级行；按钮与等级行的相对位置
-      const cellNode = byName(group.nodes.cell);
-      const cellSize = sizeOf(cellNode);
-      check("地图格尺寸 = 按钮 + 等级行（configs 口径）", cellSize?.width === cell.width && cellSize?.height === cell.height, `${cellSize?.width}×${cellSize?.height} / 期望 ${cell.width}×${cell.height}`);
-      const cellButton = byName(group.nodes.button);
-      const cellTone = buttonPropsOf(objs, cellButton);
-      check("地图按钮是 lib/ToneButton.prefab 实例（常规档）", cellTone.isInstance && cellTone.tone === "normal", `${cellTone.tone}`);
-      check("地图按钮贴格子顶（多出来的高度全给等级行）", cellTone.pos?.y === (cell.height - buttonH) / 2, `${cellTone.pos?.y}`);
-      check("地图按钮尺寸 = uiSize.middleButtonSize", cellTone.size?.w === buttonW && cellTone.size?.h === buttonH, `${cellTone.size?.w}×${cellTone.size?.h}`);
-      const levelNode = byName(group.nodes.level);
-      check("等级行贴格子底", levelNode?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${levelNode?._lpos.y}`);
-      check("等级行尺寸 = 按钮宽 × configs.levelHeight", sizeOf(levelNode)?.width === buttonW && sizeOf(levelNode)?.height === teleport.levelHeight);
-      check("等级行是 Label", !!compOf(levelNode, "cc.Label"));
+      // #1791：模板区退役 —— 内容件全部来自三份共用 prefab
+      check("模板区已退役（map_templates 不再存在）", !byName("map_templates"));
 
-      // #1788：内容区是**真实内容**（不是空滚动区），且与配置快照同源 ——
-      // 编辑器打开就能看到完整弹窗；运营改库后没重跑生成器会在这里红
+      // —— 三份内容件 prefab：先读它们的 meta，再按 uuid 核 dialog 里的实例 ——
+      const prefabTools = (rel) => {
+        const list = flattenText(read(`assets/${rel}`));
+        const nodesOf = list.filter((o) => o.__type__ === "cc.Node");
+        const comps = (node) => (node?._components ?? []).map((r) => list[r.__id__]).filter(Boolean);
+        return {
+          objs: list,
+          byName: (n) => nodesOf.find((x) => x._name === n),
+          compOf: (node, type) => comps(node).find((c) => c.__type__ === type),
+          childrenOf: (node) => (node?._children ?? []).map((r) => list[r.__id__]).filter(Boolean),
+          sizeOf: (node) => {
+            const t = comps(node).find((c) => c.__type__ === "cc.UITransform");
+            return t ? { width: t._contentSize.width, height: t._contentSize.height } : null;
+          },
+        };
+      };
+      const titleRel = "ui/prefabs/dialogs/MapTeleportGroupTitle.prefab";
+      const gridRel = "ui/prefabs/dialogs/MapTeleportGrid.prefab";
+      const cellRel = "ui/prefabs/dialogs/MapTeleportCell.prefab";
+      const titleUuid = JSON.parse(read(`assets/${titleRel}.meta`)).uuid;
+      const cellUuid = JSON.parse(read(`assets/${cellRel}.meta`)).uuid;
+      const instanceOf = (node) => {
+        const info = node?._prefab && objs[node._prefab.__id__];
+        if (!info || !info.asset || !info.asset.__uuid__) return null;
+        return { uuid: info.asset.__uuid__, inst: info.instance ? objs[info.instance.__id__] : null };
+      };
+      const overrideValueOf = (inst, path) => {
+        for (const ref of inst?.inst?.propertyOverrides ?? []) {
+          const ov = objs[ref.__id__];
+          if (ov && ov.propertyPath.join(".") === path) return ov.value;
+        }
+        return null;
+      };
+      const overrideNameOf = (inst) => overrideValueOf(inst, "_name");
+      const compTypeOf = (rel) => compressUuid(JSON.parse(read(`assets/${rel}.meta`)).uuid);
+      const registered = new Set((objs[root._prefab.__id__].nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
+
+      // 格子 prefab 自身：两态四件 + 几何（改共用件时这里红）
+      const cellFile = prefabTools(cellRel);
+      const cellRoot = cellFile.byName("MapTeleportCell");
+      const cellRootSize = cellFile.sizeOf(cellRoot);
+      check("格子 prefab 尺寸 = 按钮 + 等级行（configs 口径）", cellRootSize?.width === cell.width && cellRootSize?.height === cell.height, `${cellRootSize?.width}×${cellRootSize?.height} / 期望 ${cell.width}×${cell.height}`);
+      const cellParts = cellFile.childrenOf(cellRoot);
+      const cellPartNames = cellParts.map((node) => node?._name);
+      check(
+        "格子 prefab 两态四件齐全（按钮 / 等级行 × 正常 / 锁定）",
+        [group.nodes.button, group.nodes.level, group.nodes.buttonLocked, group.nodes.levelLocked].every((name) => cellPartNames.includes(name)),
+        cellPartNames.join(","),
+      );
+      const cellNormalButton = cellParts.find((node) => node?._name === group.nodes.button);
+      const cellLockedButton = cellParts.find((node) => node?._name === group.nodes.buttonLocked);
+      const normalTone = buttonPropsOf(cellFile.objs, cellNormalButton);
+      const lockedTone = buttonPropsOf(cellFile.objs, cellLockedButton);
+      check("格子常态按钮 = lib/ToneButton.prefab 实例（normal 档）", normalTone.isInstance && normalTone.tone === "normal", `${normalTone.tone}`);
+      check("格子锁定态按钮 = disabled 档（不靠代码压暗）", lockedTone.isInstance && lockedTone.tone === "disabled", `${lockedTone.tone}`);
+      check("按钮尺寸 = uiSize.middleButtonSize", normalTone.size?.w === buttonW && normalTone.size?.h === buttonH, `${normalTone.size?.w}×${normalTone.size?.h}`);
+      check("按钮贴格子顶（多出来的高度全给等级行）", normalTone.pos?.y === (cell.height - buttonH) / 2, `${normalTone.pos?.y}`);
+      check("格子 prefab 烘了样板文案（实例化后写不进真值，运行时补）", !!normalTone.text && !!lockedTone.text);
+      const cellLevel = cellParts.find((node) => node?._name === group.nodes.level);
+      const cellLevelLocked = cellParts.find((node) => node?._name === group.nodes.levelLocked);
+      check("等级行贴格子底", cellLevel?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${cellLevel?._lpos.y}`);
+      check("等级行尺寸 = 按钮宽 × configs.levelHeight", cellFile.sizeOf(cellLevel)?.width === buttonW && cellFile.sizeOf(cellLevel)?.height === teleport.levelHeight);
+      check("等级行是 Label（TextLabel 实例展开后可读）", !!cellFile.compOf(cellLevel, "cc.Label"));
+      check("锁定态等级行是独立的一份（两态各一套）", !!cellLevelLocked && cellLevelLocked !== cellLevel);
+      // 读**未展开**的 JSON：flattenText 会把 TextLabel 实例展开，展开后拿不到那条 _active override
+      const cellRaw = JSON.parse(read(`assets/${cellRel}`));
+      const hiddenInPrefab = (name) => {
+        const node = cellRaw.find((o) => o && o.__type__ === "cc.Node" && o._name === name);
+        const info = node?._prefab && cellRaw[node._prefab.__id__];
+        const inst = info?.instance ? cellRaw[info.instance.__id__] : null;
+        return (inst?.propertyOverrides ?? []).some((ref) => {
+          const ov = cellRaw[ref.__id__];
+          return ov && ov.propertyPath.join(".") === "_active" && ov.value === false;
+        });
+      };
+      check("锁定态两件 prefab 里默认隐藏（运行时只切 active）", hiddenInPrefab(group.nodes.buttonLocked) && hiddenInPrefab(group.nodes.levelLocked));
+
+      // 标题 prefab：一行字 + 宽度对齐 configs
+      const titleFile = prefabTools(titleRel);
+      const titleRoot = titleFile.byName("MapTeleportGroupTitle");
+      check("标题 prefab 宽 = 视口宽", titleFile.sizeOf(titleRoot)?.width === teleport.viewWidth, `${titleFile.sizeOf(titleRoot)?.width}`);
+      const titleTextNode = titleFile.byName(group.nodes.titleText);
+      check(`标题 prefab 里有文字节点 ${group.nodes.titleText}（运行时按名取 Label）`, !!titleTextNode && !!titleFile.compOf(titleTextNode, "cc.Label"));
+
+      // 两份内容件根上的组件：文案 / 数据收成 props，编辑器里靠 executeInEditMode 显示真值
+      const cellCompType = compTypeOf("ui/components/dialogs/MapTeleportCell.ts");
+      const cellComp = cellFile.objs.find((o) => o && o.__type__ === cellCompType);
+      check("格子 prefab 根上有 MapTeleportCell 组件", !!cellComp);
+      check(
+        "组件的四件引用都绑上了（两态按钮 + 两态等级行）",
+        ["button", "buttonLocked", "level", "levelLocked"].every((field) => typeof cellComp?.[field]?.__id__ === "number"),
+        ["button", "buttonLocked", "level", "levelLocked"].filter((field) => typeof cellComp?.[field]?.__id__ !== "number").join(","),
+      );
+      check("组件带默认文案（样板值，弹窗逐格 override）", cellComp?.mapName === "地图" && cellComp?.levelText === "Lv.1");
+
+      const titleCompType = compTypeOf("ui/components/dialogs/MapTeleportGroupTitle.ts");
+      check("标题 prefab 根上有 MapTeleportGroupTitle 组件", titleFile.objs.some((o) => o && o.__type__ === titleCompType));
+
+      // 网格 prefab：与 dialog 里的网格节点同一份构造（参数漂了就是两份定义）
+      const gridFile = prefabTools(gridRel);
+      const gridRoot = gridFile.byName("MapTeleportGrid");
+      const gridPrefabLayout = gridFile.compOf(gridRoot, "cc.Layout");
+      check("网格 prefab 是 GRID 布局", gridPrefabLayout?._layoutType === 3, `${gridPrefabLayout?._layoutType}`);
+      check("网格 prefab 按内容撑高（CONTAINER）", gridPrefabLayout?._resizeMode === 1);
+      check("网格 prefab 锚点顶对齐", gridFile.compOf(gridRoot, "cc.UITransform")?._anchorPoint.y === 1);
+      check("网格 prefab 宽 = 视口宽", gridFile.sizeOf(gridRoot)?.width === teleport.viewWidth);
+      check(
+        "网格 prefab 间距 = configs.grid",
+        gridPrefabLayout?._spacingX === teleport.gridSpacingX && gridPrefabLayout?._spacingY === teleport.gridSpacingY,
+        `${gridPrefabLayout?._spacingX}/${gridPrefabLayout?._spacingY}`,
+      );
+
+      // 内容区：真实内容 + 与配置快照同源（运营改库后没重跑生成器会在这里红）
       const contentKids = childrenOf(content);
       check("内容区不是空的（编辑器打开即真实效果）", contentKids.length > 0, `${contentKids.length} 个节点`);
       const seedGroups = readMapGroups().filter((seed) => seed.maps.length > 0);
       check("快照里至少有地图（守点本身要能验到东西）", seedGroups.length > 0);
+      check("内容区子节点数 = 每组的「标题 + 网格」", contentKids.length === seedGroups.length * 2, `${contentKids.length} / 期望 ${seedGroups.length * 2}`);
       for (const seed of seedGroups) {
         const titleNode = byName(`${group.nodes.groupTitle}_${seed.type}`);
-        const gridNode = byName(`${group.nodes.grid}_${seed.type}`);
-        check(`分组 ${seed.type} 的标题在位（应显示「${seed.label}」）`, !!titleNode, "prefab 里缺这个分组 —— 重跑 gen-shell-dialog-prefabs.cjs");
+        const titleInst = instanceOf(titleNode);
         check(
-          `分组 ${seed.type} 标题文案 = 服务端分组名`,
-          compOf(titleNode, "cc.Label")?._string === seed.label,
-          `${compOf(titleNode, "cc.Label")?._string}`,
+          `分组 ${seed.type} 的标题是 MapTeleportGroupTitle 实例（共用件，不是手画）`,
+          !!titleNode && !!titleInst && titleInst.uuid === titleUuid,
+          titleInst ? titleInst.uuid : "不是实例",
         );
+        check(`标题 ${seed.type} 的 _name override = 节点名（运行时按名取）`, overrideNameOf(titleInst) === `${group.nodes.groupTitle}_${seed.type}`, `${overrideNameOf(titleInst)}`);
+        check(`标题 ${seed.type} 的文案 override = 「${seed.label}」（编辑器里显示真分组名）`, overrideValueOf(titleInst, "title") === seed.label, `${overrideValueOf(titleInst, "title")}`);
+        check(`标题 ${seed.type} 登记在 nestedPrefabInstanceRoots`, registered.has(objs.indexOf(titleNode)));
+
+        const gridNode = byName(`${group.nodes.grid}_${seed.type}`);
+        check(`分组 ${seed.type} 的网格是普通节点（实例没有 _children，当不了格子的父容器）`, !!gridNode && !instanceOf(gridNode));
+        const gridLayout = compOf(gridNode, "cc.Layout");
+        check("网格是 GRID 布局", gridLayout?._layoutType === 3, `${gridLayout?._layoutType}`);
+        check("网格按内容撑高（CONTAINER）", gridLayout?._resizeMode === 1);
+        check("网格间距 = configs.grid", gridLayout?._spacingX === teleport.gridSpacingX && gridLayout?._spacingY === teleport.gridSpacingY, `${gridLayout?._spacingX}/${gridLayout?._spacingY}`);
+        check("网格锚点顶对齐", compOf(gridNode, "cc.UITransform")?._anchorPoint.y === 1);
+        check("网格宽 = 视口宽", sizeOf(gridNode)?.width === teleport.viewWidth);
+        check(
+          "网格参数与 MapTeleportGrid.prefab 一致（同一份构造，别各写一份）",
+          gridLayout?._spacingX === gridPrefabLayout?._spacingX &&
+            gridLayout?._spacingY === gridPrefabLayout?._spacingY &&
+            gridLayout?._cellSize.width === gridPrefabLayout?._cellSize.width &&
+            gridLayout?._cellSize.height === gridPrefabLayout?._cellSize.height,
+        );
+
         const cellsInPrefab = childrenOf(gridNode);
         check(`分组 ${seed.type} 的格子数 = 快照里的图数（${seed.maps.length}）`, cellsInPrefab.length === seed.maps.length, `${cellsInPrefab.length}`);
         for (const [index, map] of seed.maps.entries()) {
           const cellNode = cellsInPrefab[index];
           check(`分组 ${seed.type} 第 ${index + 1} 格 = ${map.id}`, cellNode?._name === `map_cell_${map.id}`, `${cellNode?._name}`);
-          const parts = childrenOf(cellNode);
-          const names = parts.map((node) => node?._name);
-          check(
-            `格子 ${map.id} 两态四件齐全（按钮 / 等级行 × 正常 / 锁定）`,
-            [group.nodes.button, group.nodes.level, group.nodes.buttonLocked, group.nodes.levelLocked].every((name) => names.includes(name)),
-            names.join(","),
-          );
-          const lockedButton = parts.find((node) => node?._name === group.nodes.buttonLocked);
-          const lockedTone = buttonPropsOf(objs, lockedButton);
-          check(`格子 ${map.id} 锁定态按钮 = disabled 档（不靠代码压暗）`, lockedTone.isInstance && lockedTone.tone === "disabled", `${lockedTone.tone}`);
-          const normalButton = parts.find((node) => node?._name === group.nodes.button);
-          check(`格子 ${map.id} 正常态按钮文案 = 快照地图名`, buttonPropsOf(objs, normalButton).text === map.label, `${buttonPropsOf(objs, normalButton).text}`);
+          const cellInst = instanceOf(cellNode);
+          check(`格子 ${map.id} 是 MapTeleportCell 实例（共用件，不是手画）`, !!cellInst && cellInst.uuid === cellUuid, cellInst ? cellInst.uuid : "不是实例");
+          check(`格子 ${map.id} 的 _name override = 节点名（静态工具与报错都靠它）`, overrideNameOf(cellInst) === `map_cell_${map.id}`, `${overrideNameOf(cellInst)}`);
+          check(`格子 ${map.id} 的按钮文案 override = 「${map.label}」`, overrideValueOf(cellInst, "mapName") === map.label, `${overrideValueOf(cellInst, "mapName")}`);
+          const expectLevel = map.level > 0 ? `Lv.${map.level}` : "不限";
+          check(`格子 ${map.id} 的等级文案 override = 「${expectLevel}」`, overrideValueOf(cellInst, "levelText") === expectLevel, `${overrideValueOf(cellInst, "levelText")}`);
+          check(`格子 ${map.id} 登记在 nestedPrefabInstanceRoots`, registered.has(objs.indexOf(cellNode)));
         }
       }
     }
@@ -427,7 +544,11 @@ try {
     // Body 组件：存在、@property 全绑、指向的类型对
     const bodyComp = objs.find((o) => o.__type__ === BODY_TYPES[key]);
     check(`${group.name} 有 Body 组件`, !!bodyComp);
-    const refsComplete = !!bodyComp && BODY_REFS[key].every((f) => bodyComp[bodyFieldOf(key, f)] && typeof bodyComp[bodyFieldOf(key, f)].__id__ === "number");
+    const hasRef = (f) => {
+      const value = bodyComp?.[bodyFieldOf(key, f)];
+      return !!value && (typeof value.__id__ === "number" || typeof value.__uuid__ === "string");
+    };
+    const refsComplete = !!bodyComp && BODY_REFS[key].every(hasRef);
     check("Body @property 全绑", refsComplete, BODY_REFS[key].filter((f) => !bodyComp?.[bodyFieldOf(key, f)]).join(","));
     // 引用缺一个就别继续按 id 取对象 —— 一处缺失报一条，不要拿异常把后面的断言全吞掉
     if (bodyComp && refsComplete) {
@@ -441,6 +562,11 @@ try {
         check(`Body.${bodyFieldOf(key, f)} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[bodyFieldOf(key, f)].__id__]).isInstance);
       }
       for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Sprite");
+      // #1791：内容件是资源引用（属性面板里可见、可点开跳转），uuid 必须与 meta 一致
+      for (const [f, rel] of Object.entries(PREFAB_REFS[key])) {
+        const expected = JSON.parse(read(`assets/${rel}.meta`)).uuid;
+        check(`Body.${f} 指向 ${path.basename(rel)}（资源引用，编辑器里可见可跳）`, bodyComp[f]?.__uuid__ === expected, `${bodyComp[f]?.__uuid__}`);
+      }
     }
 
     // 场景绑定：uuid == meta
@@ -503,9 +629,17 @@ try {
   );
   check("传送官只把数据交给 render", /view\.render\(/.test(dialogSources.teleport) && /private buildGroups\(\): MapGroupData\[\]/.test(dialogSources.teleport));
   check(
-    "传送官地图格按契约名字取两态四件",
-    ["button", "level", "buttonLocked", "levelLocked"].every((name) => new RegExp(`nodes\\.${name}\\b`).test(bodySources.teleport)),
+    "传送官把数据交给格子组件（两态四件归 MapTeleportCell，Body 不再翻子件）",
+    /getComponent\(MapTeleportCell\)\?\.setData\(/.test(bodySources.teleport) && /getComponent\(MapTeleportGroupTitle\)\?\.setTitle\(/.test(bodySources.teleport),
   );
+  // #1791：三件内容件是**资源引用**（字段级 @property({type: Prefab})），缺件时实例化共用 prefab 兜底
+  check(
+    "传送官三件内容件是 prefab 型 @property（编辑器里可见可跳）",
+    ["groupTitlePrefab", "gridPrefab", "cellPrefab"].every((name) =>
+      new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*public ${name}: Prefab \\| null`).test(bodySources.teleport),
+    ),
+  );
+  check("传送官缺内容时实例化共用 prefab 兜底（不再克隆模板节点）", /instantiate\(prefab\)/.test(bodySources.teleport));
   // —— 代码只改数据：这三条是「不许把效果/位置写回代码」的硬闸 ——
   check("传送官不画图（没有 Graphics）", !/Graphics/.test(dialogSources.teleport + bodySources.teleport));
   check("传送官不写位置 / 尺寸（版式归 prefab）", !/setPosition\(|setContentSize\(/.test(dialogSources.teleport + bodySources.teleport));
