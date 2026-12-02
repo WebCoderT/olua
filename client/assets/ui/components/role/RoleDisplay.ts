@@ -480,9 +480,13 @@ export default class RoleDisplay extends Node {
     this.action = action;
     this.attackComplete = onComplete;
     this.updateAnimationPlay();
-    // 兜底：动作时长（speedRate 为每秒循环数，一段动画时长即该值）+ 余量后强制解锁（余量见 configs/animation）；
-    // 动作锁一律跟随动画（#1749 起不再有可配的 castLockMs）：出手硬直就是这段动画的时长
-    const animationLockMs = ((this.role.speedRate[action] ?? 1) + actionFinishTimeoutMarginSeconds) * 1000;
+    // 兜底解锁：`speedRate` 是「这段动画每秒循环几次」（见 configs/animation.speedRate /
+    // AnimationHelper.loopRateOf），所以一段动作的时长 = `1 / speedRate`，#1769 起按这个算。
+    // 旧写法把循环数直接当秒数（`(rate + 余量) × 1000`，attack_far=4 → 5 秒）—— 那段锁在
+    // `SkillManager.tryCast` 里排在冷却判定**之前**、且同动作的技能共用，于是「所有技能都像
+    // 有几秒冷却」。动作锁一律跟随动画（#1749 起不再有可配的 castLockMs）
+    const rate = this.role.speedRate[action] ?? 1;
+    const animationLockMs = (1 / (rate > 0 ? rate : 1) + actionFinishTimeoutMarginSeconds) * 1000;
     this.attackTimeout = setTimeout(() => this.onAttackFinished(), animationLockMs);
     return true;
   }

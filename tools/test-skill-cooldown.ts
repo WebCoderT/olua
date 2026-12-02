@@ -15,6 +15,9 @@
  * 5. **两端取档规则逐条一致**：客户端 `configs/skill.cooldownSecondsOf` 是**另一份实现**
  *    （Cocos 工程不引服务端代码），它只用于悬停提示展示 —— 展示与服务端闸门对不上时，
  *    玩家看到「8 秒」实际 3 秒就放得出来，是最难解释的一类工单。
+ * 6. **冷却不折算攻速**（#1769）：`skills.cooldowns` 的秒数就是闸门等的毫秒数 ÷ 1000。
+ *    旧口径除过一次 `speedRate[action]`（角色 `attack_far = 4` → 填 30 秒实际 7.5 秒），
+ *    而客户端悬停显示的是原值 —— 读数与手感对不上。攻速只决定动作动画播多快。
  */
 
 import assert from "node:assert/strict";
@@ -47,6 +50,20 @@ function read(relative: string): string {
   const file = path.join(process.cwd(), relative);
   assert.ok(fs.existsSync(file), `源文件不存在：${relative}`);
   return fs.readFileSync(file, "utf8");
+}
+
+/**
+ * 切一段「缩进 2 空格收尾」的类方法体（`\n  }`）
+ *
+ * 不用大括号配对：模板字符串里的 `${...}` 也算花括号，配着配着就串到下一个方法了。
+ * 这里的方法体内部缩进都 ≥ 4 空格，所以第一个 `\n  }` 就是它的结尾。
+ */
+function methodBody(source: string, marker: string): string {
+  const start = source.indexOf(marker);
+  assert.ok(start >= 0, `找不到 ${marker}`);
+  const end = source.indexOf("\n  }", start);
+  assert.ok(end > start, `${marker} 的方法体没有按 2 空格缩进收尾`);
+  return source.slice(start, end);
 }
 
 //#region 一、解析：落库 TEXT 与 DTO 数组两种形态都要吃
@@ -202,6 +219,66 @@ const hoverSource = read("client/assets/ui/core/HoverTipManager.ts");
 check(
   /cooldownSecondsOf\(skill,\s*level\)/.test(hoverSource) && /const level = role\?\.skills\[skillId\] \?\? 1/.test(hoverSource),
   "悬停提示按**当前等级**显示冷却（不传等级就是永远显示第 1 档）",
+);
+
+//#endregion
+
+//#region 七、冷却不折算攻速（#1769）
+
+// 这一组盯的是「不报错、只让数字悄悄变小」的那一类：闸门里再出现一次 `speedRate` 就说明
+// 有人把「动作动画播多快」和「多久能再放一次」又搅在一起了 —— 玩家读数（客户端悬停）不变、
+// 实际冷却变短，只能靠玩家报「写的 8 秒实际 2 秒」才发现
+const cooldownGateBody = methodBody(guardSource, "private cooldownMsOf(");
+check(
+  !/speedRate/.test(cooldownGateBody),
+  "冷却取秒函数**不读** speedRate（攻速只决定动作动画，不影响多久能再放）",
+  (cooldownGateBody.match(/.*speedRate.*/) || ["（无）"])[0].trim(),
+);
+check(
+  /return seconds \* 1000;/.test(cooldownGateBody),
+  "冷却毫秒 = 配置秒数 × 1000（原样返回，不乘也不除）",
+  (cooldownGateBody.match(/return seconds[^;]*;/) || ["（无）"])[0],
+);
+
+// 令牌桶：补充速率必须是常量。跟着「这一发技能的冷却」走时，放完 8 秒技能的玩家
+// 连普攻都要再等 8 秒（桶欠账）—— 一个慢技能把整条技能栏锁死
+const bucketBody = methodBody(guardSource, "private takeBucket(");
+check(
+  !/cooldownMs|tokensPerSecond/.test(bucketBody),
+  "令牌桶的补充速率不来自所施技能的冷却（跟着走会让慢技能锁死整条技能栏）",
+  (bucketBody.match(/.*(cooldownMs|tokensPerSecond).*/) || ["（无）"])[0].trim(),
+);
+check(/CAST_TOKENS_PER_SEC/.test(bucketBody), "令牌桶按常量 CAST_TOKENS_PER_SEC 补令牌");
+check(/const CAST_TOKENS_PER_SEC = 4;/.test(guardSource), "补充速率 = 4 次/秒（基础攻击 1 秒/刀的 4 倍余量）");
+check(
+  !/CAST_TOKENS_MAX_PER_SEC/.test(guardSource),
+  "「1 ÷ 冷却」时代的上限常量已下线（留着会让人以为速率还跟着技能走）",
+);
+
+// 客户端那一半：兜底动作锁曾经把「每秒循环数」当秒数 → attack_far=4 锁 5 秒，
+// 而那段锁排在冷却判定之前、同动作技能共用，表现就是「所有技能都像有几秒冷却」
+const roleDisplaySource = read("client/assets/ui/components/role/RoleDisplay.ts");
+const attackLockBody = methodBody(roleDisplaySource, "startAttack(");
+const lockLine = (attackLockBody.match(/const animationLockMs = [^;]+;/) || ["（找不到 animationLockMs）"])[0];
+check(
+  /1 \//.test(lockLine) && /actionFinishTimeoutMarginSeconds/.test(lockLine),
+  "动作锁兜底 = `1 / 速度倍率 + 余量`（速度倍率是每秒循环数，一段动作时长就是它的倒数）",
+  lockLine,
+);
+check(
+  !/\(this\.role\.speedRate\[action\] \?\? 1\) \+ actionFinishTimeoutMarginSeconds/.test(attackLockBody),
+  "兜底锁不再写成 `(速度倍率 + 余量) × 1000`（attack_far=4 会锁 5 秒）",
+);
+
+// 动画侧的另一半：sample 是**帧率**，`sample = 帧数 × 每秒循环数` 才让整段时长 = 1/每秒循环数
+const animationHelperSource = read("client/assets/ui/helpers/AnimationHelper.ts");
+check(
+  /createWithSpriteFrames\(spriteFrames, spriteFrames\.length \* loopRate\)/.test(animationHelperSource),
+  "片段 sample = 帧数 × 每秒循环数（直接传循环数会让 6 帧动作播 6 秒）",
+);
+check(
+  !/getFrameTime/.test(animationHelperSource),
+  "`getFrameTime` 已改名 `loopRateOf`（旧名让人以为返回值是「每帧秒数」）",
 );
 
 //#endregion
