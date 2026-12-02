@@ -42,7 +42,7 @@ import { RebirthRequestDto, RebirthResultDto } from "../modules/roles/dto/rebirt
 import { CreateReturnStoneDto, RemoveReturnStoneResultDto, ReturnStoneDto, ReturnStonePageDto, ReturnStoneQueryDto, UpdateReturnStoneDto } from "../modules/game-config/dto/return-stone.dto";
 // 红包 / 贵族 / 兑换比例（#1798）
 import { CreateRedPacketDto, RedPacketDto, RedPacketPageDto, RedPacketQueryDto, RemoveRedPacketResultDto, UpdateRedPacketDto } from "../modules/game-config/dto/red-packet.dto";
-import { CreateLotteryPoolDto, LotteryPoolDetailDto, LotteryPoolDto, LotteryPoolQueryDto, LotteryItemDto, LotteryItemInputDto, RemoveLotteryPoolResultDto, SaveLotteryItemsDto, UpdateLotteryPoolDto } from "../modules/game-config/dto/lottery.dto";
+import { CreateLotteryPoolDto, LotteryPoolDetailDto, LotteryPoolDto, LotteryPoolPageDto, LotteryPoolQueryDto, LotteryItemDto, LotteryItemInputDto, RemoveLotteryPoolResultDto, SaveLotteryItemsDto, UpdateLotteryPoolDto } from "../modules/game-config/dto/lottery.dto";
 import { LotteryDrawDto, LotteryDrawResponseDto, LotteryDrawResultDto, LotteryInfoDto, LotteryPoolViewDto, LotteryItemViewDto } from "../modules/roles/dto/lottery.dto";
 import { CreateNobleDto, NobleDto, NoblePageDto, NobleQueryDto, RemoveNobleResultDto, UpdateNobleDto } from "../modules/game-config/dto/noble.dto";
 import { ExchangeRateDto, UpdateExchangeRateDto } from "../modules/game-config/dto/exchange-rate.dto";
@@ -371,6 +371,7 @@ export const SWAGGER_MODELS = [
   UpdateExchangeRateDto,
   // 抽奖（#1818；管理端配置 + 玩家侧抽奖）
   LotteryPoolDto,
+  LotteryPoolPageDto,
   LotteryPoolDetailDto,
   LotteryPoolQueryDto,
   LotteryItemDto,

@@ -13,6 +13,7 @@ import {
   CreateLotteryPoolDto,
   LotteryPoolDetailDto,
   LotteryPoolDto,
+  LotteryPoolPageDto,
   LotteryPoolQueryDto,
   RemoveLotteryPoolResultDto,
   SaveLotteryItemsDto,
@@ -43,7 +44,7 @@ export class AdminLotteryController {
     permissions: [Permission.GAME_CONFIG_READ],
   })
   @ApiQueryModel(LotteryPoolQueryDto)
-  @ApiDataResponse(LotteryPoolDto, { description: "分页结果（list/total/page/size）" })
+  @ApiDataResponse(LotteryPoolPageDto, { description: "分页结果（list/total/page/size）" })
   listPools(@Query() query: LotteryPoolQueryDto): PageResult<LotteryPoolDto> {
     return this.gameConfigService.listLotteryPools(query);
   }

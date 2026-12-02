@@ -757,6 +757,45 @@ export const routes = {
      */
     update: (id: string) => `/admin/level-scrolls/${encodeURIComponent(id)}`,
   },
+  /** adminLottery 模块（6 个接口） */
+  adminLottery: {
+    /**
+     * 奖池列表（GET /admin/lottery/pools）
+     *
+     * `keyword` 模糊匹配 id / 名称。回包带 `itemCount`（物品数），物品清单本身走详情接口。
+     */
+    listPools: "/admin/lottery/pools",
+    /**
+     * 新建奖池（POST /admin/lottery/pools）
+     *
+     * - `id` 由服务端按 `max(id)+1` 分配、**删后不复用**（称号 #1727 同口径），入参里没有这个字段；
+     */
+    createPool: "/admin/lottery/pools",
+    /**
+     * 删除奖池（DELETE /admin/lottery/pools/{id}）
+     *
+     * 连删该池全部物品行；限抽计数（运行时表）保留但没人读，随天号自然作废。
+     */
+    deletePool: (id: string) => `/admin/lottery/pools/${encodeURIComponent(id)}`,
+    /**
+     * 奖池详情（含物品清单）（GET /admin/lottery/pools/{id}）
+     *
+     * 物品清单按权重降序，`chancePct` 是服务端按当前清单算好的概率展示值。
+     */
+    getPool: (id: string) => `/admin/lottery/pools/${encodeURIComponent(id)}`,
+    /**
+     * 编辑奖池（PATCH /admin/lottery/pools/{id}）
+     *
+     * **部分更新**：只改请求体里出现的字段。消耗 / 限抽改完立刻生效（抽奖结算现读库）。
+     */
+    updatePool: (id: string) => `/admin/lottery/pools/${encodeURIComponent(id)}`,
+    /**
+     * 奖池物品整份替换（PUT /admin/lottery/pools/{id}/items）
+     *
+     * **整份替换**：请求体里的清单就是该池全部奖品（删掉一行 = 从池子里拿走这件奖品）。全对才落库：
+     */
+    savePoolItems: (id: string) => `/admin/lottery/pools/${encodeURIComponent(id)}/items`,
+  },
   /** adminMail 模块（4 个接口） */
   adminMail: {
     /**

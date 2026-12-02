@@ -13,7 +13,7 @@ import {
   MinLength,
   ValidateNested,
 } from "class-validator";
-import { PageQueryDto } from "../../../common/dto/api-envelope.dto";
+import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import {
   LOTTERY_COST_MAX,
   LOTTERY_DAILY_LIMIT_MAX,
@@ -86,6 +86,12 @@ export class LotteryItemDto {
     dto.chancePct = chancePct;
     return dto;
   }
+}
+
+/** 奖池分页结果 */
+export class LotteryPoolPageDto extends PageMetaDto {
+  @ApiProperty({ description: "当前页的奖池（不含物品清单，物品走详情接口）", type: [LotteryPoolDto] })
+  list: LotteryPoolDto[];
 }
 
 /** 管理端看到的奖池详情（池 + 物品清单） */
