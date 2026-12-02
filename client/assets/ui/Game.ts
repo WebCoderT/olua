@@ -44,6 +44,7 @@ import GuildBody from "./components/dialogs/GuildBody";
 import MailBody from "./components/dialogs/MailBody";
 import MallBody from "./components/dialogs/MallBody";
 import LotteryFrame from "./components/dialogs/LotteryFrame";
+import NpcShopBody from "./components/dialogs/NpcShopBody";
 import NpcDialog from "./components/dialogs/NpcDialog";
 import DialogFrame from "./components/dialogs/DialogFrame";
 import MapPreviewBody from "./components/dialogs/MapPreviewBody";
@@ -453,6 +454,12 @@ export class Game extends Component {
    */
   @property({ type: Prefab })
   mallDialogPrefab: Prefab | null = null;
+  /**
+   * NPC 商店弹窗**本体** prefab（#1820 设计稿）：余额胶囊 + 商品滚动列表 +
+   * 空态提示；货单（npc_shops 表）与购买接口接入留给后续 issue。start 时注入给 NpcShopBody。
+   */
+  @property({ type: Prefab })
+  npcShopDialogPrefab: Prefab | null = null;
 
   /**
    * 抽奖弹窗**本体** prefab（#1818）：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 +
@@ -615,6 +622,8 @@ export class Game extends Component {
     MallBody.setPrefab(this.mallDialogPrefab);
     // 抽奖（#1818）：静态件在 prefab，奖池页签 / 奖品行仍运行时生成
     LotteryFrame.setPrefab(this.lotteryDialogPrefab);
+    // NPC 商店（#1820 设计稿）：静态件在 prefab，货单 / 购买链路等数据源接入后由调用方 setGoods
+    NpcShopBody.setPrefab(this.npcShopDialogPrefab);
     // HUD 固定件（#1632 批 1）：两条自动战斗提示 / 路线绘制层
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);

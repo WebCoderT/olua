@@ -25,6 +25,8 @@
   "dialogs/MapTeleportDialog.prefab": 0,
   "dialogs/MapTeleportGrid.prefab": 0,
   "dialogs/MapTeleportGroupTitle.prefab": 0,
+  "dialogs/NpcShopDialog.prefab": 0,
+  "dialogs/NpcShopRow.prefab": 0,
   "dialogs/PartyDialog.prefab": 0,
   "dialogs/QuestDetailDialog.prefab": 0,
   "dialogs/QuestDialog.prefab": 0,

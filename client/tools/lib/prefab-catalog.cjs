@@ -88,6 +88,8 @@ const FEATURES = {
   BagDialog: "item",
   WarehouseDialog: "item",
   MallDialog: "item",
+  NpcShopDialog: "item",
+  NpcShopRow: "item",
   AutoUseDialog: "item",
   AutoRecycleDialog: "item",
   LotteryDialog: "item",

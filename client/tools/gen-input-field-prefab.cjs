@@ -16,8 +16,8 @@
  *   名字是引擎约定，必须一字不差；字体烘 TextLabel 同款 TTFFont（uuid 现读）。
  *
  * 本体给缺省值（登录页账号框那档 408×44 / 字号 14 / 行高 34 / "请输入"），每处差异走
- * 实例 override（尺寸、占位文案、inputFlag、label 内容尺寸）。labels 默认左右各留 12px
- * 内边距（contentSize = 根宽 - 24）；图标占位更宽的界面 override `_contentSize`。
+ * 实例 override（尺寸、占位文案、inputFlag、label 内容尺寸）。两枚 label 的 anchor /
+ * 摆位 / maxLength 逐字段对齐引擎官方默认 EditBox 模板（见 build 内注释）。
  *
  * 生成器写 `.prefab` + `.meta`（meta 只在缺失时写，uuid 固定 —— 引用方从 meta 现读）。
  *
@@ -34,7 +34,6 @@ const ASSETS = path.join(PROJECT_ROOT, "assets");
 const REL = "ui/prefabs/lib/InputField.prefab";
 
 /** 登录页色板同款（tokens 直取，不抄值） */
-const { TOKENS } = require("./lib/prefab-builder.cjs");
 const P = {
   ink: TOKENS.text[1],
   faint: TOKENS.text[4],
@@ -88,7 +87,6 @@ function inlineLabel(b, nodeId, opt) {
 function build() {
   const W = 408; // 登录页账号框那档
   const H = 44;
-  const PAD = 12; // 文字左右内边距
   const LINE_H = 34; // EditBox 行高（登录档 inputHeight）
   const FONT = 14;
 
@@ -97,12 +95,22 @@ function build() {
   b.ui(root, W, H);
 
   // EditBox 挂根：消费方 `node.getComponent(EditBox)` 直取；_textLabel/_placeholderLabel
-  // 指向子节点上的 Label —— 引擎 _updateTextLabel 按 `getChildByName('TEXT_LABEL')` 复用
-  const textNode = b.node("TEXT_LABEL", root);
-  b.ui(textNode, W - PAD * 2, H);
+  // 指向子节点上的 Label —— 引擎 _updateTextLabel 按 `getChildByName('TEXT_LABEL')` 复用。
+  //
+  // 两枚 label 的序列化形态**逐字段对齐编辑器官方默认模板**（引擎 resources/editor/assets/
+  // default_prefab/ui/EditBox.prefab，#1819 二次实测踩坑后取证）：
+  // - UITransform anchor 必须 **(0, 1) 左上** —— 运行时 `_updateLabelPosition` 把节点摆到
+  //   盒子左上角（offX+LEFT_PADDING, offY+height），靠左上锚点铺开；(0.5,0.5) 会让文字
+  //   中心落在字段左缘外（错位实测）。
+  // - `_lpos` = (-W/2+2, H/2) 与运行时摆位一致（编辑器模式不跑 _updateLabelPosition，
+  //   所见即运行时所得）。
+  // - `TEXT_LABEL` 初始 `_active:false`（官方形态；运行时 `_updateLabels` 按 string 切）。
+  const labelTextX = -W / 2 + 2; // 引擎 LEFT_PADDING = 2
+  const textNode = b.node("TEXT_LABEL", root, { x: labelTextX, y: H / 2, active: false });
+  b.ui(textNode, W - 2, H, [0, 1]);
   const textLabelId = inlineLabel(b, textNode, { string: "", fontSize: FONT, lineHeight: LINE_H, color: P.ink });
-  const phNode = b.node("PLACEHOLDER_LABEL", root);
-  b.ui(phNode, W - PAD * 2, H);
+  const phNode = b.node("PLACEHOLDER_LABEL", root, { x: labelTextX, y: H / 2 });
+  b.ui(phNode, W - 2, H, [0, 1]);
   const phLabelId = inlineLabel(b, phNode, { string: "请输入", fontSize: FONT, lineHeight: LINE_H, color: P.faint });
 
   b.component("cc.EditBox", root, {
@@ -121,7 +129,7 @@ function build() {
     _inputMode: 6, // SINGLE_LINE
     _fontSize: FONT,
     _lineHeight: LINE_H,
-    _maxLength: 0,
+    _maxLength: -1, // 不限制长度（0 = 最多 0 个字符，任何输入都被 set string 截成空串，#1819 二次实测）
     _fontColor: P.ink,
     _placeholder: "请输入",
     _placeholderFontSize: FONT,

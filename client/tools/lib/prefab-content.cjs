@@ -152,6 +152,15 @@ const CONTENT_SAMPLES = [
     rel: "ui/prefabs/dialogs/LotteryItemRow.prefab",
     comp: scriptType("ui/components/dialogs/LotteryItemRow.ts.meta"),
     sample: "lottery_row_sample",
+  },
+  {
+    prefab: "NpcShopDialog.prefab",
+    content: "npc_shop_list_content",
+    rel: "ui/prefabs/dialogs/NpcShopRow.prefab",
+    comp: scriptType("ui/components/dialogs/NpcShopRow.ts.meta"),
+    sample: "npc_shop_row_sample",
+    // #1820：样板行的文案 override 打进 NpcShopRow 内部（多段 localID：行根 → 行内
+    // TextLabel），不在行根组件的 props 上 —— 这里断言不到内部值，只查实例存在
     requiredProps: [],
     distinctProps: [],
   },

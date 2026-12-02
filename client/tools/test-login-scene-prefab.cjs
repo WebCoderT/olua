@@ -149,6 +149,18 @@ function inputFieldFailures(objs) {
     if (host?._name !== nodeName) {
       problems.push(`${field} 的宿主节点名应为 ${nodeName}（引擎按名字复用），实际 ${host?._name}`);
     }
+    // anchor 必须 (0,1) 左上：运行时 _updateLabelPosition 把节点摆到盒子左上角靠左上锚点
+    // 铺开；(0.5,0.5) 会让文字中心落到字段左缘外（#1819 二次实测错位）
+    const utRef = (host._components ?? []).find((r) => objs[r.__id__]?.__type__ === "cc.UITransform");
+    const anchor = utRef ? objs[utRef.__id__]._anchorPoint : null;
+    if (!anchor || anchor.x !== 0 || anchor.y !== 1) {
+      problems.push(`${nodeName} 的 anchor 不是 (0,1) 左上 —— 运行时 _updateLabelPosition 按左上锚点摆位，anchor 错 = 文字错位`);
+    }
+  }
+  // maxLength 不能是 0：引擎 set string 里 `_maxLength >= 0` 就截断，0 = 最多 0 个字符 =
+  // 任何输入被清空（#1819 二次实测）；不限制要用 -1
+  if (editBox._maxLength === 0) {
+    problems.push("EditBox._maxLength 是 0 —— 引擎语义是「最多 0 个字符」，输入即清空；不限制要 -1");
   }
   // 占位文案与字号序列化在位（编辑器所见 = 运行时所得）
   if (typeof editBox._placeholder !== "string" || editBox._placeholder.length === 0) {
