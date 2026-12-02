@@ -17,6 +17,7 @@ const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
+const { addRoundPlate } = require("./lib/lib-parts.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -90,6 +91,9 @@ class PrefabBuilder {
   add(o) {
     this.objs.push(o);
     return this.objs.length - 1;
+  }
+  instance(parentId, opt) {
+    return appendPrefabInstance(this, parentId, opt);
   }
   node(name, parentId, children, components, x = 0, y = 0, active = true) {
     const id = this.add({
@@ -319,9 +323,12 @@ const sideUt = b.uiTransform(SIDE.width, SIDE.height, side);
 const cardTemplate = (name, isCity) => {
   const card = b.node(name, side, [], [], 0, -SIDE.height / 2 + CARD.height / 2, false);
   const ut = b.uiTransform(CARD.width, CARD.height, card);
-  const gfx = b.graphics(card);
-  const fill = b.roundRect(card, isCity ? CARD_CITY_FILL : CARD_FILL, isCity ? GOLD_3 : LINE_2, 1, CARD.radius);
-  b.objs[card]._components = [{ __id__: ut }, { __id__: gfx }, { __id__: fill }];
+  addRoundPlate(b, card, {
+    name: `${name}_plate`, w: CARD.width, h: CARD.height,
+    fill: isCity ? CARD_CITY_FILL : CARD_FILL, stroke: isCity ? GOLD_3 : LINE_2,
+    lineWidth: 1, radius: CARD.radius, index: 0,
+  });
+  b.objs[card]._components = [{ __id__: ut }];
   const title = b.node("title", card, [], [], 0, CARD.height / 2 - 16);
   const titleUt = b.uiTransform(170, 16, title);
   const titleLabel = b.label(title, "", 12, 16, 1, 1, GOLD_4);
@@ -334,7 +341,7 @@ const cardTemplate = (name, isCity) => {
   const countUt = b.uiTransform(170, 12, count);
   const countLabel = b.label(count, "", 9, 12, 1, 1, TEXT_2);
   b.objs[count]._components = [{ __id__: countUt }, { __id__: countLabel }];
-  b.objs[card]._children = [{ __id__: title }, { __id__: desc }, { __id__: count }];
+  b.objs[card]._children = [{ __id__: b.objs[card]._children[0].__id__ }, { __id__: title }, { __id__: desc }, { __id__: count }];
   return { card, titleLabel, descLabel, countLabel };
 };
 const cityTpl = cardTemplate("zone_card_city", true);
@@ -342,8 +349,7 @@ const fieldTpl = cardTemplate("zone_card", false);
 
 const here = b.node(HERE.name, side, [], [], 0, -SIDE.height / 2 + HERE.height / 2, false);
 const hereUt = b.uiTransform(HERE.width, HERE.height, here);
-const hereGfx = b.graphics(here);
-const hereFill = b.roundRect(here, HERE_FILL, LINE_2, 1, CARD.radius);
+addRoundPlate(b, here, { name: "world_map_here_plate", w: HERE.width, h: HERE.height, fill: HERE_FILL, stroke: LINE_2, lineWidth: 1, radius: CARD.radius, index: 0 });
 const hereLabel = b.node("here_label", here, [], [], -4, 0);
 const hereLabelUt = b.uiTransform(HERE.width - 76, HERE.height, hereLabel);
 const hereLabelComp = b.label(hereLabel, "", 11, HERE.height, 1, 1, TEXT_2);
@@ -352,8 +358,8 @@ const hereGo = b.node("here_go", here, [], [], HERE.width / 2 - 38, 0);
 const hereGoUt = b.uiTransform(64, 22, hereGo);
 const hereGoComp = b.label(hereGo, "", 10, 22, 1, 1, ON_GOLD);
 b.objs[hereGo]._components = [{ __id__: hereGoUt }, { __id__: hereGoComp }];
-b.objs[here]._children = [{ __id__: hereLabel }, { __id__: hereGo }];
-b.objs[here]._components = [{ __id__: hereUt }, { __id__: hereGfx }, { __id__: hereFill }];
+b.objs[here]._children = [{ __id__: b.objs[here]._children[0].__id__ }, { __id__: hereLabel }, { __id__: hereGo }];
+b.objs[here]._components = [{ __id__: hereUt }];
 
 b.objs[side]._children = [
   { __id__: cityTpl.card },

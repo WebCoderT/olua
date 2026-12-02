@@ -18,15 +18,27 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("AutoBattleTipView")
 @executeInEditMode
 export default class AutoBattleTipView extends Component {
-  /** 胶囊底板（边框色 = 强调色） */
-  @property(GlassPanel)
-  public plate: GlassPanel | null = null;
-  /** 状态点外圈光晕（Graphics 无模糊，用大圆低透明近似 box-shadow） */
-  @property(FillCircle)
-  public dotGlow: FillCircle | null = null;
-  /** 状态点 */
-  @property(FillCircle)
-  public dot: FillCircle | null = null;
+  /** 胶囊底板节点（#1795：GlassPanel 实例，组件从节点上取） */
+  @property({ type: Node })
+  public plateNode: Node | null = null;
+  /** 底板 GlassPanel 组件（边框色 = 强调色） */
+  public get plate(): GlassPanel | null {
+    return this.plateNode?.getComponent(GlassPanel) ?? null;
+  }
+  /** 状态点外圈光晕节点（#1795：FillCircle 实例，组件从节点上取） */
+  @property({ type: Node })
+  public dotGlowNode: Node | null = null;
+  /** 状态点外圈光晕组件（Graphics 无模糊，用大圆低透明近似 box-shadow） */
+  public get dotGlow(): FillCircle | null {
+    return this.dotGlowNode?.getComponent(FillCircle) ?? null;
+  }
+  /** 状态点节点（#1795：FillCircle 实例，组件从节点上取） */
+  @property({ type: Node })
+  public dotNode: Node | null = null;
+  /** 状态点组件 */
+  public get dot(): FillCircle | null {
+    return this.dotNode?.getComponent(FillCircle) ?? null;
+  }
   /** 状态文字 */
   @property({ type: Node })
   public labelNode: Node | null = null;

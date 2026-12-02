@@ -14,6 +14,7 @@
  * 用法：node client/tools/test-hud-auto-battle-prefabs.cjs
  */
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -40,7 +41,9 @@ const compressUuid = (uuid) => {
 const metaUuid = (rel) => JSON.parse(read(rel)).uuid;
 
 const loadPrefab = (file) => {
-  const objs = flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`));
+  // #1795：底板/光晕/状态点/图标都改成 lib 实例，占位节点没有组件/几何。
+  // 展开成运行时视图后，按名读组件与尺寸的断言照旧成立。
+  const objs = expandInstances(flattenText(read(`assets/ui/prefabs/hud/${file}.prefab`)));
   const nodes = objs.filter((o) => o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
@@ -63,7 +66,8 @@ const checkStructure = (name, file, scriptRel) => {
   const infos = p.objs.filter((o) => o.__type__ === "cc.PrefabInfo");
   check(`${name}：每条 PrefabInfo.root 都指向根`, infos.filter((info) => !info.instance).every((info) => info.root.__id__ === rootIdx));
   check(`${name}：PrefabInfo 数 == 节点数`, infos.length === p.nodes.length, `${infos.length} vs ${p.nodes.length}`);
-  const comps = p.objs.filter((o) => o && !o.__textInstanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
+  // 展开出来的运行时组件（带 __instanceOf）不是盘上真实组件，不参与 CompPrefabInfo 配对
+  const comps = p.objs.filter((o) => o && !o.__textInstanceOf && !o.__instanceOf && !["cc.Prefab", "cc.Node", "cc.PrefabInfo", "cc.CompPrefabInfo", "cc.PrefabInstance"].includes(o.__type__) && !["cc.TargetInfo", "CCPropertyOverrideInfo"].includes(o.__type__));
   const cinfos = p.objs.filter((o) => o.__type__ === "cc.CompPrefabInfo");
   check(`${name}：CompPrefabInfo 数 == 组件数`, cinfos.length === comps.length, `${cinfos.length} vs ${comps.length}`);
   // 宿主唯一：每条 Info 只被一个对象引用
@@ -130,7 +134,7 @@ try {
     const target = fight.objs[ref];
     check(`AutoFightButton：@property ${key} 已绑且类型正确`, Boolean(target) && (expectType === "cc.Node" ? target.__type__ === "cc.Node" : target.__type__ === expectType), key);
   };
-  viewProp("plate", glassType);
+  viewProp("plateNode", "cc.Node");
   viewProp("ring", "cc.Node");
   viewProp("icon", "cc.Node");
   viewProp("labelNode", "cc.Node");
@@ -158,9 +162,9 @@ try {
     const target = tip.objs[tipView?.[key]?.__id__];
     check(`AutoBattleTip：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === expectType, key);
   };
-  tipProp("plate", glassType);
-  tipProp("dotGlow", circleType);
-  tipProp("dot", circleType);
+  tipProp("plateNode", "cc.Node");
+  tipProp("dotGlowNode", "cc.Node");
+  tipProp("dotNode", "cc.Node");
   tipProp("labelNode", "cc.Node");
 
   //#endregion

@@ -20,6 +20,7 @@
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 /** #1689：按钮是 lib 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+const { isInstanceOf, overrideValue, geometry } = require("./lib/prefab-instance-assert.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -220,10 +221,10 @@ try {
       // 死亡面板 = 深底 + 上半亮带 + 描边 三层（绘制顺序 = 子节点顺序）
       const layerNames = childrenOf(panel).slice(0, 3).map((n) => n._name);
       check("死亡面板三层顺序 = 底 → 带 → 描边", layerNames.join(",") === [group.nodes.base, group.nodes.band, group.nodes.border].join(","), layerNames.join(","));
-      check("死亡面板三层都是 RoundRect", [group.nodes.base, group.nodes.band, group.nodes.border].every((n) => compsOf(byName(n)).some((c) => c.__type__ === TYPES.roundRect)));
+      check("死亡面板三层都是 RoundPlate 实例", [group.nodes.base, group.nodes.band, group.nodes.border].every((n) => isInstanceOf(objs, byName(n), "RoundPlate")));
       check("描边层只描边（填充透明）", (() => {
-        const border = compsOf(byName(group.nodes.border)).find((c) => c.__type__ === TYPES.roundRect);
-        return !!border && border.fillColor.a === 0 && border.lineWidth > 0;
+        const border = byName(group.nodes.border);
+        return overrideValue(objs, border, "fillColor")?.a === 0 && overrideValue(objs, border, "lineWidth") > 0;
       })());
     } else if (key === "confirm") {
       // #1795：确认框的面板是 `lib/Panel.prefab` 的实例（圆角 / 描边 / 铆钉只有一份）
@@ -231,7 +232,11 @@ try {
       const panelSize = textOverride(objs, panel, ["_contentSize"]);
       check("面板尺寸 override = configs 的 420×210", panelSize?.width === 420 && panelSize?.height === 210, `${panelSize?.width}×${panelSize?.height}`);
     } else {
-      check("面板用 VectorPlate 载体", compsOf(panel).some((c) => c.__type__ === TYPES.vectorPlate));
+      check("面板是 lib/Panel.prefab 实例", isInstanceOf(objs, panel, "Panel"));
+      check("面板尺寸 override = configs 的 640×460", (() => {
+        const g = geometry(objs, panel);
+        return g.width === 640 && g.height === 460;
+      })());
     }
 
     // 按钮：都是 ToneButton 组件，且 label 指向自己的文案 Label

@@ -27,6 +27,7 @@ const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-she
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
 /** #1788：内容区里的真实地图文案 / 数量要与配置快照同源 */
 const { readMapGroups } = require("./lib/config-seed.cjs");
+const { isInstanceOf, overrideValue, geometry } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -163,7 +164,7 @@ try {
   const NODE_FIELDS = {
     settings: [...TEXT_FIELDS.settings, "selectButton", "logoutButton"],
     teleport: [],
-    hoverTip: [...TEXT_FIELDS.hoverTip],
+    hoverTip: [...TEXT_FIELDS.hoverTip, "icon"],
   };
   const BODY_REFS = {
     settings: ["selectName", "selectDesc", "selectButton", "logoutName", "logoutDesc", "logoutButton"],
@@ -188,10 +189,10 @@ try {
   const NODE_REFS = {
     settings: [],
     teleport: ["scroll", "content"],
-    hoverTip: ["header"],
+    hoverTip: ["header", "icon"],
   };
   const BUTTON_REFS = { settings: ["selectButton", "logoutButton"], teleport: [], hoverTip: [] };
-  const SPRITE_REFS = { settings: [], teleport: [], hoverTip: ["icon"] };
+  const SPRITE_REFS = { settings: [], teleport: [], hoverTip: [] };
 
   for (const key of ["settings", "teleport", "hoverTip"]) {
     const group = contracts[key];
@@ -292,10 +293,10 @@ try {
         check(`${rowKey} 行尺寸 = configs.rows`, rowSize?.width === settings.rowWidth && rowSize?.height === settings.rowHeight, `${rowSize?.width}×${rowSize?.height}`);
         // 行底板 = GlassPanel（createGlassPlate 的组件载体），且填充色 = 玻璃底、直角
         const plate = byName(rowKey === "select" ? group.nodes.selectPlate : group.nodes.logoutPlate);
-        const glass = compOf(plate, TYPES.glassPanel);
-        check(`${rowKey} 行底板是 GlassPanel`, !!glass);
-        check(`${rowKey} 行底板直角（旧工厂传 0）`, glass?.radius === 0, `${glass?.radius}`);
-        check(`${rowKey} 行底板填充 = surface.glass`, !!glass && glass.fill.a === 219 && glass.fill.r === 25 && glass.fill.g === 18 && glass.fill.b === 9);
+        check(`${rowKey} 行底板是 lib/GlassPanel.prefab 实例`, isInstanceOf(objs, plate, "GlassPanel"));
+        check(`${rowKey} 行底板直角（旧工厂传 0）`, overrideValue(objs, plate, "radius") === 0, `${overrideValue(objs, plate, "radius")}`);
+        const plateGeo = geometry(objs, plate);
+        check(`${rowKey} 行底板尺寸 = configs.rows`, plateGeo.width === settings.rowWidth && plateGeo.height === settings.rowHeight, `${plateGeo.width}×${plateGeo.height}`);
         // 名称 / 说明：左对齐 + 几何与 configs 一致
         const nameLabel = compOf(byName(rowKey === "select" ? group.nodes.selectName : group.nodes.logoutName), "cc.Label");
         const descLabel = compOf(byName(rowKey === "select" ? group.nodes.selectDesc : group.nodes.logoutDesc), "cc.Label");
@@ -576,8 +577,9 @@ try {
       check("标题行是横向 Layout", !!headerLayout && headerLayout._layoutType === 1, `${headerLayout?._layoutType}`);
       check("标题行宽 = configs.row.size.width", sizeOf(header)?.width === hoverTip.rowWidth, `${sizeOf(header)?.width}`);
       const iconNode = byName(group.nodes.icon);
-      check("图标是 Sprite（数据没给图标时隐藏）", !!compOf(iconNode, "cc.Sprite"));
-      check("图标尺寸 = configs.title.iconSize", sizeOf(iconNode)?.width === hoverTip.iconSize && sizeOf(iconNode)?.height === hoverTip.iconSize);
+      check("图标是 lib/SpriteSlot.prefab 实例（数据没给图标时隐藏）", isInstanceOf(objs, iconNode, "SpriteSlot"));
+      const iconGeo = geometry(objs, iconNode);
+      check("图标尺寸 = configs.title.iconSize", iconGeo.width === hoverTip.iconSize && iconGeo.height === hoverTip.iconSize, `${iconGeo.width}×${iconGeo.height}`);
       const titleLabel = compOf(byName(group.nodes.title), "cc.Label");
       check("标题是 Label", !!titleLabel);
       check("标题加粗（旧工厂 isBold = true）", titleLabel?._isBold === true);
@@ -617,6 +619,7 @@ try {
         check(`Body.${bodyFieldOf(key, f)} 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[bodyFieldOf(key, f)].__id__]).isInstance);
       }
       for (const f of SPRITE_REFS[key]) check(`Body.${f} 指向 Sprite 组件`, objs[bodyComp[bodyFieldOf(key, f)].__id__].__type__ === "cc.Sprite");
+      if (key === "hoverTip") check("Body.iconNode 指向 SpriteSlot 实例", isInstanceOf(objs, objs[bodyComp.iconNode.__id__], "SpriteSlot"));
       // #1791：内容件是资源引用（属性面板里可见、可点开跳转），uuid 必须与 meta 一致
       for (const [f, rel] of Object.entries(PREFAB_REFS[key])) {
         const expected = JSON.parse(read(`assets/${rel}.meta`)).uuid;

@@ -21,7 +21,7 @@
  */
 const { PrefabBuilder, scriptType, vec3, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
-const { addScrollArea, mountInScrollArea, addDivider } = require("./lib/lib-parts.cjs");
+const { addScrollArea, mountInScrollArea, addDivider, addGlassPanel } = require("./lib/lib-parts.cjs");
 const fs = require("fs");
 const path = require("path");
 
@@ -132,7 +132,7 @@ function buildShortcutSetting() {
   for (let i = 1; i <= 5; i += 1) {
     const name = `shortcut_key_option_${i}`;
     const card = b.group(name, options, { x: 0, y: 0, w: ROW.key.width, h: ROW.key.height });
-    b.glassPanel(`${name}_plate`, card, { w: ROW.key.width, h: ROW.key.height, radius: 0, fill: T.surface[3], border: T.line[2] });
+    addGlassPanel(b, card, { name: `${name}_plate`, w: ROW.key.width, h: ROW.key.height, radius: 0, fill: T.surface[3], border: T.line[2] });
     b.text(`${name}_num`, card, { x: 0, y: 8, w: ROW.key.width, h: 20, text: `${i}`, fontSize: 16, color: T.text[1] });
     b.text(`${name}_skill`, card, { x: 0, y: -14, w: ROW.key.width - 6, h: 14, text: "空", fontSize: 10, color: T.text[3] });
     cards.push(card);

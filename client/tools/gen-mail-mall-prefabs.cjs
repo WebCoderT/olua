@@ -41,6 +41,7 @@
  */
 const { PrefabBuilder, scriptType, TOKENS, color, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
+const { addGlassPanel, addCircle } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** `text.onEmber`（金/朱底上的亮字，tokens.ts 里的第 92 行；TOKENS 快照未收，按值抄） */
@@ -218,8 +219,9 @@ function buildMallDialog() {
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: "商城", eyebrow: "MALL · S" });
 
-  // ① 绑定元宝胶囊（GlassPanel：金点 + 文字；旧工厂 createGlassPlate(size, r=高一半, border=line[2], fill=scrim)）
-  const balance = b.glassPanel("mall_balance", root, {
+  // ① 绑定元宝胶囊（lib/GlassPanel.prefab 实例；金点与文字挂在它的 mountedChildren 上）
+  const balance = addGlassPanel(b, root, {
+    name: "mall_balance",
     x: BALANCE.x,
     y: BALANCE.y,
     w: BALANCE.width,
@@ -228,16 +230,20 @@ function buildMallDialog() {
     border: T.line[2],
     fill: T.surface.scrim,
   });
-  b.fillCircle("mall_balance_dot", balance, { x: BALANCE.dotX, y: 0, w: BALANCE.dot, h: BALANCE.dot, fill: T.gold[3] });
-  const bindGold = b.text("mall_bind_gold", balance, {
-    x: BALANCE.labelX,
-    y: 0,
-    w: BALANCE.labelWidth,
-    h: BALANCE.height,
-    text: "绑定元宝 0",
-    fontSize: BALANCE.fontSize,
-    color: T.gold[4],
-    hAlign: 0,
+  // 实例不能当容器：挂进 GlassPanel 的子节点走 mountedChildren（位置仍是相对胶囊中心）
+  let bindGold;
+  b.mountChildren(balance, () => {
+    addCircle(b, balance, { name: "mall_balance_dot", x: BALANCE.dotX, y: 0, w: BALANCE.dot, h: BALANCE.dot, fill: T.gold[3] });
+    bindGold = b.text("mall_bind_gold", balance, {
+      x: BALANCE.labelX,
+      y: 0,
+      w: BALANCE.labelWidth,
+      h: BALANCE.height,
+      text: "绑定元宝 0",
+      fontSize: BALANCE.fontSize,
+      color: T.gold[4],
+      hAlign: 0,
+    });
   });
 
   // ④ 分类页签容器（纯容器：页签数量随运营配置变，运行时建到它下面）

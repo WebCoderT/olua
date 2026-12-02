@@ -1,4 +1,4 @@
-import { _decorator, Component, isValid, Sprite } from "cc";
+import { _decorator, Component, isValid, Node, Sprite } from "cc";
 import { uiImages } from "../../../configs/hudLayout";
 import UiHelper from "../../helpers/UiHelper";
 
@@ -16,12 +16,20 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("JoystickView")
 @executeInEditMode
 export default class JoystickView extends Component {
-  /** 底座（触摸命中范围的视觉，尺寸 = 摇杆主体尺寸） */
-  @property(Sprite)
-  public background: Sprite | null = null;
-  /** 手柄（可拖动，拖动位移由输入层写入） */
-  @property(Sprite)
-  public handle: Sprite | null = null;
+  /** 底座节点（#1795：SpriteSlot 实例，组件从节点上取） */
+  @property({ type: Node })
+  public backgroundNode: Node | null = null;
+  /** 底座 Sprite（触摸命中范围的视觉，尺寸 = 摇杆主体尺寸） */
+  public get background(): Sprite | null {
+    return this.backgroundNode?.getComponent(Sprite) ?? null;
+  }
+  /** 手柄节点（#1795：SpriteSlot 实例，组件从节点上取） */
+  @property({ type: Node })
+  public handleNode: Node | null = null;
+  /** 手柄 Sprite（可拖动，拖动位移由输入层写入） */
+  public get handle(): Sprite | null {
+    return this.handleNode?.getComponent(Sprite) ?? null;
+  }
 
   protected onLoad() {
     this.applyImages();

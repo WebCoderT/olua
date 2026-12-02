@@ -15,9 +15,13 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("ShortcutKeySlotView")
 @executeInEditMode
 export default class ShortcutKeySlotView extends Component {
-  /** 技能图标（冷却置灰改它，不动底板） */
-  @property(Sprite)
-  public icon: Sprite | null = null;
+  /** 技能图标节点（#1795：SpriteSlot 实例，组件从节点上取） */
+  @property({ type: Node })
+  public iconNode: Node | null = null;
+  /** 技能图标 Sprite（冷却置灰改它，不动底板） */
+  public get icon(): Sprite | null {
+    return this.iconNode?.getComponent(Sprite) ?? null;
+  }
   /** 空槽占位字（未绑技能时显示，绑上后隐藏） */
   @property({ type: Node })
   public emptyLabelNode: Node | null = null;

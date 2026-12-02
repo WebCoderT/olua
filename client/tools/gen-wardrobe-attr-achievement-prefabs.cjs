@@ -25,6 +25,7 @@
  */
 const { PrefabBuilder, scriptType, vec3, TOKENS, color , addNestedShell} = require("./lib/prefab-builder.cjs");
 const { addTabBar } = require("./lib/tab-bar-part.cjs");
+const { addGlassPanel, addDivider } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
@@ -92,7 +93,8 @@ function buildWardrobe() {
     fontSize: 11,
   });
   // ② 中栏容器（glassPanel：先填边框色再内缩 1px 填底，= 旧工厂 createGrowthCenter 的画法）
-  const center = b.glassPanel("wardrobe_center", root, {
+  const center = addGlassPanel(b, root, {
+    name: "wardrobe_center",
     x: WARDROBE.center.x,
     y: WARDROBE.center.y,
     w: WARDROBE.center.width,
@@ -120,12 +122,13 @@ function buildWardrobe() {
   const attributeSlot = b.group("wardrobe_attribute_slot", root, { x: WARDROBE.attribute.x, y: WARDROBE.attribute.y });
 
   // ⑤ 动作区：分隔线 + 双按钮（ToneButton primary，109×38，文案随槽位状态换）
-  b.fillRect("wardrobe_action_divider", root, {
+  addDivider(b, root, {
+    name: "wardrobe_action_divider",
     x: WARDROBE.actionDivider.x,
     y: WARDROBE.actionDivider.y,
     w: WARDROBE.actionDivider.width,
     h: 1,
-    fill: T.line[1],
+    color: T.line[1],
   });
   const wear = b.toneButton("wardrobe_wear_button", root, {
     x: WARDROBE.wear.x,
@@ -196,8 +199,8 @@ function buildAttrAllocate() {
   const points = b.group("attr_points", root, { x: 0, y: 211, w: WIDTH, h: 18 });
   b.text("attr_points_label", points, { x: -119, y: 0, w: 150, h: 18, text: "剩余属性点", fontSize: 13, color: T.text[3], hAlign: 0 });
   const pointsValue = b.text("attr_points_value", points, { x: 144, y: 0, w: 100, h: 18, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
-  // ② 点数行下的分隔线
-  b.fillRect("attr_points_divider", root, { x: 0, y: 194, w: WIDTH, h: 1, fill: T.line[1] });
+  // ② 点数行下的分隔线（lib/Divider.prefab 实例）
+  addDivider(b, root, { name: "attr_points_divider", x: 0, y: 194, w: WIDTH, h: 1, color: T.line[1] });
 
   // ③ 战斗属性总览：段标题 + 分隔线 + 两列容器
   const overviewTitle = b.text("attr_overview_title", root, {
@@ -210,7 +213,7 @@ function buildAttrAllocate() {
     color: T.gold[4],
     hAlign: 0,
   });
-  b.fillRect("attr_overview_divider", root, { x: 0, y: 176, w: WIDTH, h: 1, fill: T.line[1] });
+  addDivider(b, root, { name: "attr_overview_divider", x: 0, y: 176, w: WIDTH, h: 1, color: T.line[1] });
   const overview = b.group("attr_overview", root, { x: 0, y: 0, w: W, h: H });
 
   // ④ 四维加点：段标题 + 分隔线 + 行容器
@@ -224,7 +227,7 @@ function buildAttrAllocate() {
     color: T.gold[4],
     hAlign: 0,
   });
-  b.fillRect("attr_alloc_divider", root, { x: 0, y: 12, w: WIDTH, h: 1, fill: T.line[1] });
+  addDivider(b, root, { name: "attr_alloc_divider", x: 0, y: 12, w: WIDTH, h: 1, color: T.line[1] });
   const rows = b.group("attr_rows", root, { x: 0, y: 0, w: WIDTH, h: 190 });
 
   b.custom(scriptType("ui/components/dialogs/AttrAllocateBody.ts.meta"), root, {

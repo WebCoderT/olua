@@ -488,6 +488,15 @@ close() {
   守点 `tools/audit-prefab-composition.cjs` + `client/tools/lib/prefab-composition-baseline.json`
   （内联手画数只许降不许升，`--write` 也只下调）。分层与域的登记在 `client/tools/lib/prefab-catalog.cjs`；
   引用只走 `client/tools/lib/lib-parts.cjs`（不拼路径字符串）。细节见 `docs/11-客户端.md` §十四。
+  **收尾批补齐四枚基础件**（`gen-lib-extra-prefabs.cjs`）：`RoundPlate` / `Circle` /
+  `SpriteSlot` / `SpriteButton`，替掉生成器里现场画的 `b.roundRect` / `b.fillCircle` / 裸
+  `cc.Sprite`；`addRoundPlate` / `addCircle` / `addSpriteSlot` / `addSpriteButton` 都收
+  `name/x/y/w/h/active/index` 这套公共几何参数。视口（`Mask` + `ScrollView`）按「不产生
+  像素」归入布局容器，不算内联（文件头写了待办与重开条件）；`DialogFrame` / `WardrobeFrame`
+  的标题 / 眉题 / 关闭键因 `addNestedShell` 按 `Title|cc.Label` 打 override，登记 DRAWN
+  **不许实例化**。无生成器的老 prefab 走 `client/tools/migrate-legacy-prefab-instances.cjs`
+  就地迁移（保 `__id__` 稳定 + `compact()` 消 null 洞 + `mountedChildren` + nestedRoots 重算），
+  单测读展开视图用 `lib/prefab-instance-assert.cjs` 的 `expandInstances(flattenText(...))`。
 - **内容件抽成共用 prefab 时的三条硬约束**（#1791 → #1793 → #1795，传送弹窗三件套先例）：
   ① **实例可以当容器，但只能走 `mountedChildren`** —— 占位节点没有 `_children`，把子节点写进
   `_children` 会在展开时被目标 prefab 的子树覆盖掉。子节点用 `b.mountChildren(stub, () => …)` 挂上去：

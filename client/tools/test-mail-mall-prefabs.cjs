@@ -24,6 +24,8 @@ const path = require("path");
 const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
 /** #1689：按钮是 lib 实例，有效值读 override */
 const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+/** #1795：可见件全是 lib 实例，断言按「是哪枚库件 + override」读 */
+const { isInstanceOf, geometry, overrideValue } = require("./lib/prefab-instance-assert.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -361,15 +363,18 @@ try {
     mallPrefab.sizeOf(mallPrefab.byName("MallDialog"))?.width === MALL.width && mallPrefab.sizeOf(mallPrefab.byName("MallDialog"))?.height === MALL.height,
   );
 
-  // 余额胶囊：GlassPanel 载体 + 金点 FillCircle + 数字 Label
+  // 余额胶囊：lib/GlassPanel 实例 + 金点 lib/Circle 实例 + 数字 TextLabel 实例
+  // 金点与文字挂在胶囊实例的 mountedChildren 上，仍是胶囊的子节点
   const balance = mallPrefab.byName("mall_balance");
-  check("余额胶囊挂 GlassPanel", !!mallPrefab.compOf(balance, TYPES.glassPanel));
-  check("余额胶囊几何 = layout.balance（200×30）", mallPrefab.sizeOf(balance)?.width === MALL_BALANCE.width && mallPrefab.sizeOf(balance)?.height === MALL_BALANCE.height);
-  check("余额胶囊摆位 = layout.balance", balance?._lpos.x === MALL_BALANCE.x && balance?._lpos.y === MALL_BALANCE.y, `(${balance?._lpos.x},${balance?._lpos.y})`);
-  check("余额胶囊圆角 = 高一半（胶囊形）", mallPrefab.compOf(balance, TYPES.glassPanel)?.radius === MALL_BALANCE.height / 2);
+  check("余额胶囊是 lib/GlassPanel.prefab 实例", isInstanceOf(mallPrefab.objs, balance, "GlassPanel"));
+  const balanceGeo = geometry(mallPrefab.objs, balance);
+  check("余额胶囊几何 override = layout.balance（200×30）", balanceGeo.width === MALL_BALANCE.width && balanceGeo.height === MALL_BALANCE.height);
+  check("余额胶囊摆位 override = layout.balance", balanceGeo.x === MALL_BALANCE.x && balanceGeo.y === MALL_BALANCE.y, `(${balanceGeo.x},${balanceGeo.y})`);
+  check("余额胶囊圆角 override = 高一半（胶囊形）", overrideValue(mallPrefab.objs, balance, "radius") === MALL_BALANCE.height / 2);
   const balanceDot = mallPrefab.byName("mall_balance_dot");
-  check("余额金点是 FillCircle 载体", !!mallPrefab.compOf(balanceDot, TYPES.fillCircle));
-  check("余额金点尺寸 / 偏移 = layout.balance.dot / dotX", mallPrefab.sizeOf(balanceDot)?.width === MALL_BALANCE.dot && balanceDot?._lpos.x === MALL_BALANCE.dotX);
+  check("余额金点是 lib/Circle.prefab 实例", isInstanceOf(mallPrefab.objs, balanceDot, "Circle"));
+  const dotGeo = geometry(mallPrefab.objs, balanceDot);
+  check("余额金点尺寸 / 偏移 override = layout.balance.dot / dotX", dotGeo.width === MALL_BALANCE.dot && dotGeo.x === MALL_BALANCE.dotX);
   const bindGold = mallPrefab.byName(mallContract.nodes.bindGold);
   check("余额数字是 Label", !!mallPrefab.compOf(bindGold, "cc.Label"));
   check("余额数字左对齐且宽 = labelWidth", mallPrefab.compOf(bindGold, "cc.Label")?._horizontalAlign === 0 && mallPrefab.sizeOf(bindGold)?.width === MALL_BALANCE.labelWidth);
