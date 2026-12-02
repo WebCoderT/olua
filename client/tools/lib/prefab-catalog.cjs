@@ -1,0 +1,147 @@
+/**
+ * prefab 分类登记（#1795）
+ *
+ * 「按功能区分 prefab、区分公用件与基础件」的落地形式：**一份数据 + 一个守点**。
+ * 目录扁平（`dialogs/` 46 份）不好一眼看出谁公用、谁属于哪个功能域；把归属写在代码里，
+ * 守点就能拦住「新加一份弹窗忘了登记」「把基础件写进 dialogs」这类事。
+ *
+ * ## 三层
+ *
+ * - `base` **基础件**：可直接用的原子件（文字 / 按钮 / 底板 / 遮罩 / 分隔线 / 滚动区 / 槽位…）。
+ *   内部允许内联（它就是原子），但**不许**引用别的 base 件之外的东西。
+ * - `part` **公用组合件**：由基础件拼出来的可复用块（行 / 卡片 / 页签 / 标题栏…）。
+ * - `feature` **功能件**：具体界面的 prefab（弹窗 / HUD 部件）。
+ *
+ * ## 域（只对 feature 有意义）
+ *
+ * `system` 通用系统（确认 / 设置 / 举报 / 公告 / 死亡）、`role` 角色养成、
+ * `item` 背包与商城、`social` 社交帮会、`quest` 任务与排行、`world` 地图与传送、
+ * `skill` 技能、`hud` 常驻 HUD、`shell` 弹窗外壳。
+ *
+ * 新加 prefab 必须在这里登记，否则 `tools/audit-prefab-composition.cjs` 会报
+ * 「未登记」—— 这一条替代了「按目录猜归属」。
+ */
+
+/** 基础件：可以直接被任何一层引用 */
+const BASE = [
+  "TextLabel",
+  "ToneButton",
+  "GlassPanel",
+  "Panel",
+  "Scrim",
+  "Divider",
+  "Slot",
+  "Badge",
+  "Dot",
+  "ShowLine",
+  "Card",
+  "ListRow",
+  "TabBar",
+  "TabItem",
+  "ScrollArea",
+];
+
+/** 公用组合件（由基础件拼成；名字留在这里，后续新增就加一行） */
+const PARTS = [
+  "ListRow", // 与 base 重叠：它同时是「行」的公共件，保留在 base 里由 audit 兜
+];
+
+/** 功能件 → 功能域 */
+const FEATURES = {
+  // 弹窗外壳
+  DialogFrame: "shell",
+  WardrobeFrame: "shell",
+  LeaderboardFrame: "shell",
+
+  // 通用系统
+  ConfirmDialog: "system",
+  DeathDialog: "system",
+  ReportDialog: "system",
+  SettingsDialog: "system",
+  AnnouncementBoardDialog: "system",
+  AnnouncementNoticeDialog: "system",
+  HoverTipDialog: "system",
+  RankUpgradeDialog: "system",
+  TitleUpgradeDialog: "system",
+  RebirthDialog: "system",
+  WarSoulDialog: "system",
+  AttrAllocateDialog: "system",
+  NpcDialog: "system",
+
+  // 角色
+  RoleInfoDialog: "role",
+  FashionDialog: "role",
+  WardrobeOverviewDialog: "role",
+  AchievementDialog: "role",
+
+  // 物品与经济
+  BagDialog: "item",
+  WarehouseDialog: "item",
+  MallDialog: "item",
+  AutoUseDialog: "item",
+  AutoRecycleDialog: "item",
+
+  // 社交
+  SocialDialog: "social",
+  PartyDialog: "social",
+  GuildPanel: "social",
+  ChannelSelectDialog: "social",
+  MailDialog: "social",
+
+  // 任务与排行
+  QuestDialog: "quest",
+  QuestDetailDialog: "quest",
+  LeaderboardRow: "quest",
+
+  // 地图
+  WorldMapDialog: "world",
+  MapPreviewDialog: "world",
+  MapTeleportDialog: "world",
+  MapTeleportGrid: "world",
+  MapTeleportCell: "world",
+  MapTeleportGroupTitle: "world",
+  ZoneSelectDialog: "world",
+
+  // 技能
+  SkillListDialog: "skill",
+  SkillDetailDialog: "skill",
+  SkillRow: "skill",
+  SkillShortcutSettingDialog: "skill",
+
+  // HUD
+  AutoBattleTip: "hud",
+  AutoFightButton: "hud",
+  BottomBar: "hud",
+  BottomNavButton: "hud",
+  ChatBox: "hud",
+  ChatMessageRow: "hud",
+  GrowthEntryButton: "hud",
+  Joystick: "hud",
+  MapEntryButton: "hud",
+  MessageLog: "hud",
+  MonsterInfoPanel: "hud",
+  MonsterSelectIndicator: "hud",
+  QuestTracker: "hud",
+  RoleExpBar: "hud",
+  RoleInfoBar: "hud",
+  RoleOrb: "hud",
+  RouteLine: "hud",
+  ShortcutKeySlot: "hud",
+  SmallMap: "hud",
+};
+
+/** prefab 名（不带 `.prefab`）→ 层级 */
+function tierOf(name) {
+  if (BASE.includes(name)) return "base";
+  if (PARTS.includes(name)) return "part";
+  return "feature";
+}
+
+/** 功能域（基础件 / 公用件没有域） */
+function domainOf(name) {
+  const tier = tierOf(name);
+  if (tier !== "feature") return tier;
+  return FEATURES[name] ?? null;
+}
+
+module.exports = { BASE, PARTS, FEATURES, tierOf, domainOf };

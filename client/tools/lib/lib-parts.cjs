@@ -32,6 +32,7 @@ const LIB_PARTS = {
   panel: { rel: "ui/prefabs/lib/Panel.prefab", root: "Panel" },
   divider: { rel: "ui/prefabs/lib/Divider.prefab", root: "Divider" },
   scrollArea: { rel: "ui/prefabs/lib/ScrollArea.prefab", root: "ScrollArea", content: "ScrollAreaContent" },
+  glassPanel: { rel: "ui/prefabs/lib/GlassPanel.prefab", root: "GlassPanel" },
 };
 
 /** 默认屏幕尺寸（`configs/utils/layout/ScreenLayout.designResolution`） */
@@ -77,6 +78,27 @@ function addDivider(b, parentId, opt = {}) {
 }
 
 /**
+ * 玻璃底板实例（`lib/GlassPanel.prefab`）：圆角 + 1px 描边 + 主体色
+ *
+ * 与 `b.glassPanel()` 的区别：那个是**现场画**一份（每个弹窗各存一套 Graphics + 组件参数），
+ * 这个是引用共用件 —— 改圆角 / 描边只改 prefab。颜色与圆角走 override。
+ */
+function addGlassPanel(b, parentId, opt = {}) {
+  const part = LIB_PARTS.glassPanel;
+  const overrides = [
+    { comp: `${part.root}|cc.UITransform`, path: ["_contentSize"], value: size(opt.w ?? 0, opt.h ?? 0) },
+  ];
+  if (typeof opt.x === "number" || typeof opt.y === "number") {
+    overrides.push({ node: part.root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
+  }
+  const comp = `${part.root}|${scriptType("ui/components/common/GlassPanel.ts.meta")}`;
+  if (opt.fill) overrides.push({ comp, path: ["fill"], value: opt.fill });
+  if (opt.border) overrides.push({ comp, path: ["border"], value: opt.border });
+  if (typeof opt.radius === "number") overrides.push({ comp, path: ["radius"], value: opt.radius });
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
+}
+
+/**
  * 竖向滚动区实例（`lib/ScrollArea.prefab`）
  *
  * 视口尺寸走 `_contentSize`；行间距走实例 override 打到 prefab 内部的
@@ -113,6 +135,7 @@ module.exports = {
   addScrim,
   addPanel,
   addDivider,
+  addGlassPanel,
   addScrollArea,
   mountInScrollArea,
   /** `FillRect` 的缺省金色，供调用方比较「是否等于 prefab 缺省」 */

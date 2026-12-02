@@ -300,9 +300,23 @@ try {
     const rootChildren = childrenOf(root);
     const mask = byName(nodesOf[key].mask);
     check("第一子节点是遮罩（压在最底层）", rootChildren[0] === mask, `实际是 ${rootChildren[0]?._name}`);
-    const maskSize = sizeOf(mask);
-    check("遮罩尺寸 = 设计分辨率", maskSize?.width === screen.width && maskSize?.height === screen.height, `${maskSize?.width}×${maskSize?.height}`);
-    check("遮罩用 FillRect 载体（Graphics 指令不进 prefab）", !!compOf(mask, TYPES.fillRect));
+    // #1795：遮罩是 `lib/Scrim.prefab` 的实例 —— 颜色与 FillRect 载体只有那一份，
+    // 这里只核「引用对不对 + 尺寸 override」（尺寸在实例的 UITransform override 上）
+    const scrimUuid = JSON.parse(read("assets/ui/prefabs/lib/Scrim.prefab.meta")).uuid;
+    const maskInfo = mask?._prefab ? objs[mask._prefab.__id__] : null;
+    check("遮罩是 lib/Scrim.prefab 的实例（颜色只有一份）", maskInfo?.instance && maskInfo.asset?.__uuid__ === scrimUuid);
+    const maskOv = (() => {
+      for (const ref of (maskInfo?.instance ? objs[maskInfo.instance.__id__] : {})?.propertyOverrides ?? []) {
+        const ov = objs[ref.__id__];
+        if (ov && ov.propertyPath.join(".") === "_contentSize") return ov.value;
+      }
+      return null;
+    })();
+    check(
+      "遮罩尺寸 override = 设计分辨率",
+      maskOv?.width === screen.width && maskOv?.height === screen.height,
+      `${maskOv?.width}×${maskOv?.height}`,
+    );
     check("不要 editor_preview（真界面已在 prefab 里，再 mock 会叠两层）", !byName("editor_preview"));
 
     // —— 面板 ——
