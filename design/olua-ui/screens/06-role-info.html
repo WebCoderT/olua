@@ -12,9 +12,9 @@
 <style>
 /* ── 角色信息 600×520 + 属性加点 320×300（叠放，对应客户端互相叠开的行为） ── */
 /* 装备槽位（与客户端 ui/slot/* 一致）：左列 武器/项链/戒指/饰品/护腿 · 右列 头盔/肩胛/腰带/护腕/鞋子
-   下方 衣服/其他1/其他2 · 角色内观居中（40×70 范围框） */
+   下方 其他1/衣服/其他2（甲居中） · 角色内观居中（40×70 范围框） · 唯一入口「属性」按钮在基础属性下方 */
 .stack-pos{position:relative;width:660px;height:520px}
-.body{display:grid;grid-template-columns:56px 184px 56px 158px 84px;gap:12px;height:400px;padding:0 16px}
+.body{display:grid;grid-template-columns:56px 200px 56px 1fr;gap:12px;height:400px;padding:0 16px}
 .eqcol{display:flex;flex-direction:column;gap:6px;justify-content:center}
 .eslot{margin:0 auto;text-align:center}
 .eslot .slot{width:56px;height:56px}
@@ -32,9 +32,9 @@
 .attrs{padding-top:6px}
 .attrs h4{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4);margin-bottom:6px}
 .attrs .divider{margin-bottom:4px}
-.entries{display:flex;flex-direction:column;gap:8px;justify-content:center}
-.entries .btn{width:84px;height:32px;font-size:12px;letter-spacing:.1em;justify-content:center;padding:0}
-.entries .btn.on{border-color:var(--gold-3);color:var(--gold-5);background:linear-gradient(180deg,#3A2C1A,#241A10)}
+/* 「属性」按钮：唯一入口，放在基础属性下方 */
+.attrs .btn{width:84px;height:32px;font-size:12px;letter-spacing:.1em;justify-content:center;padding:0;margin-top:12px}
+.attrs .btn.on{border-color:var(--gold-3);color:var(--gold-5);background:linear-gradient(180deg,#3A2C1A,#241A10)}
 .hint-better{position:absolute;left:168px;top:116px;font-size:10px;color:var(--jade);
   background:rgba(53,112,79,.28);border:1px solid rgba(111,191,142,.5);border-radius:var(--r-1);padding:2px 6px}
 /* 属性加点子弹窗 */
@@ -111,17 +111,17 @@
               <span class="lb">内观</span>
             </div>
             <div class="eqbottom">
-              <!-- 下方：衣服 / 其他1 / 其他2 -->
+              <!-- 下方：其他1 / 衣服（甲，居中） / 其他2 -->
+              <div class="eslot">
+                <div class="slot slot--empty"></div>
+                <span class="lb">其他1</span>
+              </div>
               <div class="eslot">
                 <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic)">甲</span>
                   <div class="ipop"><div class="nm" style="color:var(--q-epic)">天师法袍</div><div class="tp">衣服 · 38 级 · 史诗</div>
                     <div class="at"><span>魔防</span><b>40-52</b></div><div class="at"><span>战斗力</span><b>1,860</b></div>
                     <div class="tip">右键脱下</div></div></div>
                 <span class="lb">衣服</span>
-              </div>
-              <div class="eslot">
-                <div class="slot slot--empty"></div>
-                <span class="lb">其他1</span>
               </div>
               <div class="eslot">
                 <div class="slot slot--empty"></div>
@@ -184,16 +184,7 @@
               <div class="kv"><dt>暴击率</dt><dd>12.4%</dd></div>
               <div class="kv"><dt>战斗力</dt><dd class="up">12,480</dd></div>
             </dl>
-          </div>
-
-          <!-- 六入口 -->
-          <div class="entries">
             <button class="btn btn--ghost on">属性</button>
-            <button class="btn btn--ghost">社交</button>
-            <button class="btn btn--ghost">时装</button>
-            <button class="btn btn--ghost">军衔</button>
-            <button class="btn btn--ghost">称号</button>
-            <button class="btn btn--ghost">战魂</button>
           </div>
         </div>
         <div class="panel-foot">
