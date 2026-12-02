@@ -26,6 +26,7 @@ import {
   applyLevelCurves,
   applyMallCatalog,
   applyMapRows,
+  applyNobleRows,
   applyMonsterPresentations,
   applyMonsterRows,
   applyNpcRows,
@@ -283,6 +284,9 @@ export function applyConfigSnapshot(snapshot: GameConfigSnapshot): void {
   applyRankRows(snapshot.ranks);
   // #1787：转生阶段（一行 = 一转）—— 只给弹窗陈列用，能不能转 / 转完掉几级由服务端算
   applyRebirthRows(snapshot.rebirths);
+  // #1803：贵族档位 —— 只给「当前档 / 下一档 / 充值进度」陈列用，
+  // 特权激活仍由服务端读时现算（NobleRepository.highestAtOrBelow），客户端零判定
+  applyNobleRows(snapshot.nobles);
   applyMallCatalogSnapshot(snapshot.mallCategories, snapshot.mallGoods);
   applyGrowthSnapshot(snapshot);
   applyContentSnapshot(snapshot);

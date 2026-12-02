@@ -80,6 +80,9 @@ export class ClientConfigService {
       // #1781 / #1787：转生（一行 = 一转，按 times 升序）。客户端只用它画转生弹窗的
       // 阶段列表与「这一转要几级 / 乘多少」；能不能转、转完掉到几级仍由服务端算
       rebirths: this.gameConfig.listRebirthRows().map((row) => RebirthDto.from(row)),
+      // #1803：贵族档位（按 threshold 升序）。客户端拿它画「当前档 / 下一档 / 充值进度」；
+      // 特权激活仍由服务端读时现算（NobleRepository.highestAtOrBelow），快照只用于陈列
+      nobles: this.gameConfig.listNobles({ ...ALL }).list,
       equipments: this.gameConfig.listEquipmentVariants(),
       drugs: this.gameConfig.listDrugs({ ...ALL }).list,
       // #785：货币物品（绑定元宝，唯一货币）。客户端背包与图鉴按这段陈列，

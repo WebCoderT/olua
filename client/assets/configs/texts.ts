@@ -543,6 +543,28 @@ export const uiTexts = {
   rebirth_stage_none: "尚未转生（等级属性按原始等级计算）",
   /** 快照里没有这一转（运营删了 / 还没配）—— 徽记与中栏都用它 */
   rebirth_stage_missing: "尚未配置",
+  // —— 贵族 / 充值进度 / 转生显示（#1803） ——
+  /** 角色信息弹窗里新增的信息区标题 */
+  label_noble_section: "贵族 · 充值",
+  /** 信息区行名：当前档位 / 累计充值 / 转生 */
+  label_noble_tier: "当前档位",
+  label_noble_recharge: "累计充值",
+  label_noble_rebirth: "转生",
+  /** 运营没配任何贵族档（合法状态，不回落出厂档位） */
+  noble_none: "贵族暂未开放",
+  /** 已到最高档（进度条填满，不显示「还差」） */
+  noble_max: "已达最高档",
+  /** 本档 → 下一档的进度文案（{value} 已充元数 · {remain} 差额 · {label} 下一档名） */
+  noble_progress: "已充 {value} 元 · 还差 {remain} 元升「{label}」",
+  /** 最高档时的进度文案 */
+  noble_progress_max: "已充 {value} 元 · 已达最高档",
+  /** 空表时的进度文案（只报已充额度，不画一条假进度） */
+  noble_progress_none: "累计充值 {value} 元 · 贵族暂未开放",
+  /** 信息区转生行：次数 / 累计等级 / 等级属性倍率 */
+  noble_rebirth_line: "{reborn} 次 · 累计等级 {total} · 等级属性 ×{rate}",
+  noble_rebirth_none: "尚未转生",
+  /** HUD 头像旁的「N 转」小标（0 转时不显示） */
+  noble_hud_rebirth: "{reborn} 转",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */

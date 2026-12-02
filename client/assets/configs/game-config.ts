@@ -4,6 +4,7 @@ import type { TitleAcquireChannel, TitleAttributes, TitleLevelConfig } from "../
 import type { SoulAttributes, SoulLevelConfig } from "../types/soul";
 import type { RankAttributes, RankLevelConfig } from "../types/rank";
 import type { RebirthStageConfig } from "../types/rebirth";
+import type { NobleProgress, NobleTierConfig } from "../types/noble";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
 import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
@@ -32,6 +33,7 @@ import type {
   Monster as MonsterRow,
   MonsterPresentation as MonsterPresentationRow,
   Npc as NpcRow,
+  Noble as NobleRow,
   Quest as QuestRow,
   Rank as RankRow,
   Rebirth as RebirthRow,
@@ -86,6 +88,7 @@ import type {
  * | 2 | 战魂 | `souls` | `applySoulRows` |
  * | 3 | 军衔 | `ranks` | `applyRankRows` |
  * | 3b | 转生（#1787） | `rebirths` | `applyRebirthRows` |
+ * | 3c | 贵族档位（#1803） | `nobles` | `applyNobleRows` |
  * | 4 | 等级 | `levels` | `applyLevelRows` |
  * | 5 | 战斗力权重 | `combatWeights` | `applyCombatWeights` |
  * | 6 | 装备规则与成长 | `equipmentMeta` / `growthScalars` | `applyEquipmentRules` |
@@ -176,6 +179,7 @@ export const SNAPSHOT_SECTIONS: SnapshotSectionSpec[] = [
   { key: "souls", label: "战魂配置", kind: "array" },
   { key: "ranks", label: "军衔配置", kind: "array" },
   { key: "rebirths", label: "转生配置", kind: "array" },
+  { key: "nobles", label: "贵族档位", kind: "array" },
   { key: "equipments", label: "装备基础件", kind: "array" },
   { key: "drugs", label: "药品配置", kind: "array" },
   { key: "moneyItems", label: "货币道具", kind: "array" },
@@ -782,6 +786,86 @@ export function getRebirthStage(times: number): RebirthStageConfig | null {
  */
 export function nextRebirthStage(reborn: number): RebirthStageConfig | null {
   return getRebirthStage(Math.max(0, Math.floor(reborn || 0)) + 1);
+}
+//#endregion
+
+//#region 3c · 贵族档位（#1798 服务端 / #1803 客户端显示）
+
+/**
+ * 贵族档位表（一行 = 一档；快照到达前为空表）
+ *
+ * 数据唯一来源是服务端 `nobles` 表，随快照 `nobles` 段整表下发（按 threshold 升序）。
+ * 客户端只用它画角色信息弹窗与 HUD 的「当前档 / 下一档 / 充值进度」；
+ * **特权激活不在这里** —— 服务端 `NobleRepository.highestAtOrBelow` 读时现算
+ * （`threshold <= rechargeTotal` 取最高档，同阈值按 id 取大），改阈值下一次读就换档。
+ * 这里照同一套口径算「显示档」，改完两端不会对不上。
+ */
+export const nobleTiers: NobleTierConfig[] = [];
+
+/**
+ * 快照 `nobles` 段 → 运行时表（**整表重建**，数组引用不变）
+ *
+ * 空表 = 运营一档都没配（合法状态）：显示「贵族暂未开放」、进度条置灰，
+ * 不回落任何出厂档位（与全局「空表 = 没配」口径一致）。
+ */
+export function applyNobleRows(rows: NobleRow[]): void {
+  nobleTiers.length = 0;
+  for (const row of rows) {
+    if (!row || typeof row.threshold !== "number") continue;
+    nobleTiers.push({
+      id: Number(row.id) || 0,
+      label: String(row.label ?? ""),
+      description: String(row.description ?? ""),
+      icon: String(row.icon ?? ""),
+      threshold: Math.max(0, Math.floor(row.threshold)),
+      statusIds: Array.isArray(row.statusIds) ? row.statusIds.map(String) : [],
+    });
+  }
+  // 服务端已按 threshold, id 升序下发；这里再排一次，只防手工改库把顺序写乱
+  nobleTiers.sort((a, b) => a.threshold - b.threshold || a.id - b.id);
+}
+
+/**
+ * 当前档：与服务端 `highestAtOrBelow` 同一口径 —— `threshold <= 额度` 里最大的一档，
+ * 同阈值并列按 id 取大。额度没到任何档 / 空表返回 null。
+ */
+export function nobleTierAt(rechargeTotal: number): NobleTierConfig | null {
+  const value = Math.max(0, Math.floor(Number(rechargeTotal) || 0));
+  let found: NobleTierConfig | null = null;
+  for (const tier of nobleTiers) {
+    if (tier.threshold > value) continue;
+    if (!found || tier.threshold > found.threshold || (tier.threshold === found.threshold && tier.id > found.id)) found = tier;
+  }
+  return found;
+}
+
+/**
+ * 下一档：阈值严格大于「当前档阈值」的第一档（已按 threshold, id 升序）。
+ *
+ * 当前档为 null（额度还没到最低档）时返回第一档；已是最高档返回 null。
+ * 同阈值的并列档不算「下一档」（它们给出的是同一档位，只是 id 不同）。
+ */
+export function nextNobleTier(current: NobleTierConfig | null): NobleTierConfig | null {
+  if (nobleTiers.length === 0) return null;
+  if (!current) return nobleTiers[0];
+  return nobleTiers.find((tier) => tier.threshold > current.threshold) ?? null;
+}
+
+/**
+ * 充值进度（本档 → 下一档）：`start = 当前档阈值`，`end = 下一档阈值`。
+ *
+ * - 额度没到最低档：start = 0，end = 第一档阈值，按已充值比例推进
+ * - 已是最高档：start = 当前档阈值，end = value（保证 ratio = 1，显示「已达最高档」）
+ * - 运营没配档：start = end = 0，ratio = 1，由 UI 分支显示「暂未开放」而不是一条满条
+ */
+export function nobleProgress(rechargeTotal: number): NobleProgress {
+  const value = Math.max(0, Math.floor(Number(rechargeTotal) || 0));
+  const current = nobleTierAt(value);
+  const next = nextNobleTier(current);
+  const start = current ? current.threshold : 0;
+  const end = next ? next.threshold : value;
+  const ratio = end > start ? Math.min(1, Math.max(0, (value - start) / (end - start))) : 1;
+  return { current, next, start, end, value, ratio, remain: next ? Math.max(0, next.threshold - value) : 0 };
 }
 //#endregion
 

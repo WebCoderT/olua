@@ -17,6 +17,7 @@ import { MapConfigDto, MapTypeGroupDto } from "../../map/dto/map.dto";
 import { WorldMapEdgeDto, WorldMapNodeDto } from "./world-map.dto";
 import { UiEffectConfigDto } from "../../ui-effect/dto/ui-effect.dto";
 import { MonsterDto, MonsterPresentationDto } from "./monster.dto";
+import { NobleDto } from "./noble.dto";
 import { NpcDto } from "./npc.dto";
 import { RankDto } from "./rank.dto";
 import { RebirthDto } from "./rebirth.dto";
@@ -62,6 +63,15 @@ export class GameConfigSnapshotDto {
   })
   @Type(() => RebirthDto)
   rebirths!: RebirthDto[];
+
+  @ApiProperty({
+    description:
+      "贵族档位（一行 = 一档，按 threshold 升序）。客户端按角色的 `rechargeTotal` 用它画档名 / 图标 / 充值进度；" +
+      "**特权状态的激活在服务端**（`NobleRepository.highestAtOrBelow`，读时现算），客户端只陈列不参与判定",
+    type: [NobleDto],
+  })
+  @Type(() => NobleDto)
+  nobles!: NobleDto[];
 
   @ApiProperty({
     description:

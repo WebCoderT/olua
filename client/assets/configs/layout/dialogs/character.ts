@@ -47,6 +47,23 @@ export const roleInfoDialogLayout = {
    * 行宽取组宽 170（与三格对齐）。勾上后自动换上背包里更好的装备（AutoBagService 触发）。
    */
   autoWearRow: { name: "auto_wear_row", position: new Vec2(-126, -192), width: 170, height: 20, fontSize: T.fontSize.f11, hintWidth: 240, hintColor: T.text[4] },
+  /**
+   * 贵族 / 充值进度 / 转生信息区（#1803）
+   *
+   * 落在属性列表下方（属性底 ≈ y47）、右装备槽右侧（x≥86）、底部三格上方（顶 -125）：
+   * 中心 (165, -84)、158×150：上沿 -9 落在属性列表底 -1 之下，横向 x∈[86,244] 与底部三格（x∈[-211,-41]）不重叠。所有文字都读服务端快照与角色快照：
+   * 档位来自 `nobles` 段（陈列），充值额度与转生来自角色（服务端权威），客户端零判定。
+   */
+  nobleInfo: {
+    name: "noble_info",
+    position: new Vec2(165, -84),
+    size: new Size(158, 150),
+    badge: { name: "noble_badge", position: new Vec2(0, 52), size: new Size(42, 42), glyph: "noble_badge_glyph", fontSize: T.fontSize.f16 },
+    tier: { name: "noble_tier_label", position: new Vec2(0, 25), size: new Size(158, 20), fontSize: T.fontSize.f12 },
+    progress: { bg: "noble_progress_bg", fill: "noble_progress_fill", position: new Vec2(0, 2), size: new Size(140, 8) },
+    progressText: { name: "noble_progress_label", position: new Vec2(0, -18), size: new Size(158, 18), fontSize: T.fontSize.f10 },
+    rebirth: { name: "noble_rebirth_label", position: new Vec2(0, -44), size: new Size(158, 18), fontSize: T.fontSize.f10 },
+  },
 };
 
 /**

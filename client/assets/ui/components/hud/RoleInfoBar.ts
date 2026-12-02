@@ -3,6 +3,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import RoleUIManager from "../../core/RoleUIManager";
 import StatusIconBar from "./StatusIconBar";
+import NobleHudBadge from "./NobleHudBadge";
 import RealtimeClient, { RealtimeStatus } from "../../utils/net/RealtimeClient";
 import { Role } from "../../../entities/Role";
 import { RELATION_SHIP } from "../../../types/role";
@@ -49,6 +50,8 @@ export default class RoleInfoBar extends Node {
   private realtimeLabel: Label | null = null;
   /** 实时通道状态订阅的退订函数（dispose 时先退订，#1188 口径） */
   private offRealtimeStatus: (() => void) | null = null;
+  /** 贵族徽记 + 转生小标（#1803；仅本人信息栏挂，点它开角色信息弹窗） */
+  private nobleBadge: NobleHudBadge | null = null;
   /** 是否为本人信息栏（本人贴左上角，其他玩家固定在屏幕中心） */
   private isSelf: boolean;
   /** 上一次显示的战斗力（变化检测基准；构造时初始化，首次刷新不弹 ±提示） */
@@ -114,6 +117,11 @@ export default class RoleInfoBar extends Node {
     // 图标直接挂 prefab 的 StatusIcons（#1760：排列交给该节点上的 Layout，中间不留空层）
     const statusRow = node(nodes.statusIcons);
     if (statusRow) RoleUIManager.registerStatusIconBar(new StatusIconBar(statusRow));
+    // #1803：贵族徽记 + 转生小标（本人信息栏才有；点它开角色信息弹窗看完整进度）
+    if (this.isSelf) {
+      this.nobleBadge = new NobleHudBadge(role);
+      this.addChild(this.nobleBadge);
+    }
   }
 
   /**
@@ -135,6 +143,7 @@ export default class RoleInfoBar extends Node {
     this.bindGoldCountLabel.string = role.bindGold.toString();
     this.updateCombat(role.combat);
     this.applyAvatar(role);
+    this.nobleBadge?.refresh(role);
   }
 
   /** 职业/性别头像：spriteFrame 从 resources 动态加载（素材随包走，不固化进 prefab） */
