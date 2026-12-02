@@ -27803,6 +27803,10 @@
               }
             ]
           },
+          "castAudio": {
+            "type": "string",
+            "description": "释放音效（#1767）：resources 相对路径、带扩展名（如 `audio/skill-1000.wav`），空串 = 不播。\n\n与「音效配置」的分工：那边是客户端有播放代码的固定 key；技能是数据行，音效跟着行走。只能 `audio/` 下、英文文件名（服务端按 `audioPathProblem` 判，配错 400）。"
+          },
           "cooldowns": {
             "description": "按等级的冷却（秒，数组下标 = 技能等级 - 1；空数组 = 0，不限制）\n\n等级超出长度取最后一档。与 `damage_coefficients` / `statuses.levels` 同一套下标口径。#1684 起没有单值。",
             "type": "array",
@@ -27907,6 +27911,7 @@
           "targetType",
           "behavior",
           "action",
+          "castAudio",
           "cooldowns",
           "mpCosts",
           "distance",
@@ -28020,6 +28025,11 @@
             "type": "number",
             "description": "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。",
             "minimum": 0
+          },
+          "castAudio": {
+            "type": "string",
+            "description": "释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a",
+            "maxLength": 200
           },
           "cooldowns": {
             "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
@@ -28185,6 +28195,11 @@
             "type": "number",
             "description": "目标伴随特效：引用一条特效记录的 id（#1752）。0 = 取消配置；不传则不改。\n\n与 effectId 的分工只有「贴谁」：effectId 贴施法者，这条贴目标 —— 单体贴被打的那只怪，区域 / 群体贴落点。自身技能（targetType=3）配非 0 会被 400 拒掉。",
             "minimum": 0
+          },
+          "castAudio": {
+            "type": "string",
+            "description": "释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名（如 `audio/skill-1000.wav`）；空串 = 不播。只能英文文件名，扩展名限 wav / mp3 / ogg / m4a",
+            "maxLength": 200
           },
           "cooldowns": {
             "description": "按等级的冷却（秒；**整份替换**，不传则不改）。空数组 = 0（不限制）。\n\n最多 50 档，单档 0~3600 秒（0 = 该级没有冷却）。",
@@ -40122,7 +40137,7 @@
         "properties": {
           "key": {
             "type": "string",
-            "description": "音效 key（取值域见 AUDIO_KEYS：登录背景音 login_bgm、战士普攻 warrior_attack…）",
+            "description": "音效 key（取值域见 AUDIO_KEYS：登录背景音 login_bgm、怪物攻击 monster_attack…）",
             "example": "login_bgm"
           },
           "label": {

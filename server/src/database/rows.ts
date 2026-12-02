@@ -1816,6 +1816,14 @@ export interface SkillRow {
    */
   target_effect_id: number;
   /**
+   * 释放音效（#1767）：resources 相对路径、带扩展名（如 `audio/skill-1000.wav`），空串 = 不播
+   *
+   * 与「音效配置」（`audio_settings` 那 13 个固定 key）的分工：那些 key 的前提是客户端有
+   * 对应的播放代码，数量固定、不能由运营新增；技能是**数据行**，音效跟着行走，所以存路径本身，
+   * 不占 key。路径合法性由 `common/constants/audio.audioPathProblem` 统一判（只能 `audio/` 下）。
+   */
+  cast_audio: string;
+  /**
    * 按等级的冷却（#1674）：JSON 数组（秒），下标 = 技能等级 - 1
    *
    * #1684 起单值 `cooldown` 已下线；空数组 = 0（不限制），越档取最后一档。

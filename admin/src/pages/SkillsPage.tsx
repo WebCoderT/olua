@@ -14,6 +14,7 @@ import {
 } from "../api";
 import type { CreateSkill, DamageCoefficient, PageResult, Skill, SkillEffect, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
+import { AudioField } from "../components/AudioField";
 import { loadSkillEffects } from "../components/effect-library";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
@@ -31,6 +32,8 @@ import { SKILL_MP_COST_LIMIT } from "../../../server/src/common/constants/skill-
 // id 段位规则（#1696）：与接口 400 用同一份正则与同一句提示 —— 表单放行、落库被拒的漂移
 // 比「两边都拦」更难查
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
+// 释放音效的路径判据（#1767）：与「音效配置」页共用同一份页面预检，别在两处各写一遍
+import { audioFileProblem } from "./audioSettings/assets";
 
 /**
  * 伤害系数的收益基数（**与服务端 `DAMAGE_BASE_TYPES` 同集合**：
@@ -91,6 +94,13 @@ interface SkillForm {
    * 所以表单里按目标类型禁用（别让人选了保存时才被拒）。
    */
   targetEffectId: string;
+  /**
+   * 释放音效（#1767）：`audio/` 下的资源相对路径、带扩展名，空串 = 不播
+   *
+   * 与「音效配置」那 13 个固定项的分工：那边一项对应一段播放代码；技能是数据行，
+   * 音效跟着行走。基础攻击也在这里配 —— 原「战士普通攻击音」已下线。
+   */
+  castAudio: string;
   /**
    * 按等级的冷却与蓝耗（#1674 / #1684）：下标 + 1 = 技能等级，整份替换
    *
@@ -176,6 +186,8 @@ function toForm(item: Skill): SkillForm {
     effectId: String(item.effect?.id ?? 0),
     // 目标伴随特效（#1752）：同一套回填，接口已把 id 展开成记录
     targetEffectId: String(item.targetEffect?.id ?? 0),
+    // 释放音效（#1767）：接口原样下发路径（空串 = 不播）
+    castAudio: item.castAudio ?? "",
     tiers: mergeSkillTiers(item.cooldowns ?? [], item.mpCosts ?? []),
     distance: String(item.distance),
     levelReq: String(item.levelReq),
@@ -499,6 +511,9 @@ function SkillEditDialog({
   /** 全部校验项（空数组 = 可提交）；宁可多报一句，也不让服务端 400 打回 */
   const problems: string[] = [];
   if (!form.label.trim()) problems.push("技能名不能为空");
+  // 释放音效（#1767）：与音效配置同一条路径判据，配错当场红，不等到保存被 400 打回
+  const audioProblem = audioFileProblem(form.castAudio);
+  if (audioProblem) problems.push(`释放音效：${audioProblem}`);
   // 释放限制只有两项（#1749 起动作锁下线，不再可填）：距离 / 等级 —— 其余七项是
   // 「这个技能做了什么」，归下面的特殊效果组，勾中才校验
   const numberChecks: (string | null)[] = [
@@ -610,6 +625,8 @@ function SkillEditDialog({
       // 目标伴随特效（#1752）：0 = 不播。自身 / 状态技能、以及怪物技能提交非 0 会被服务端
       // 400，所以下面那个字段在这些情况下是禁用的，值也一并压成 0（禁用不禁提交 = 残留旧值照样发）
       targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId) || 0,
+      // 释放音效（#1767）：路径原样提交（服务端按 audioPathProblem 校验，空串 = 不播）
+      castAudio: form.castAudio.trim(),
       cooldowns: tierRows.map((row) => Number(row.cooldown)),
       mpCosts: tierRows.map((row) => Number(row.mpCost)),
       distance: Number(form.distance),
@@ -775,6 +792,13 @@ function SkillEditDialog({
             ? "怪物技能的施法广播里只有「怪 + 技能 id」，没有目标与落点的位置 —— 客户端算不出贴哪。请改用「动作伴随特效」"
             : undefined
         }
+      />
+      {/* 释放音效（#1767）：扫描 resources/audio 的候选文件，可试听；空 = 不播 */}
+      <AudioField
+        label="释放音效"
+        hint="释放这个技能时播的一次性音效（audio/ 下，带扩展名）；空 = 不播"
+        value={form.castAudio}
+        onChange={(path) => set("castAudio", path)}
       />
       <div>
         <span className="mb-2 block text-xs font-medium text-ink-4">
@@ -1100,6 +1124,8 @@ function emptyCreateForm() {
     effectId: "0",
     // 目标伴随特效（#1752）：默认不播。自身 / 状态技能配非 0 会被服务端 400 拒掉
     targetEffectId: "0",
+    // 释放音效（#1767）：默认不播，建完在编辑弹窗里也能补
+    castAudio: "",
     cooldown: "8",
     distance: "80",
     statusId: "",
@@ -1183,6 +1209,9 @@ function SkillCreateDialog({
   };
 
   const problems: string[] = [];
+  // 释放音效（#1767）：与音效配置同一条路径判据
+  const audioProblem = audioFileProblem(form.castAudio);
+  if (audioProblem) problems.push(`释放音效：${audioProblem}`);
   // id 段位与归属必须一致（#1696）：段位就是归属的另一种写法，配错了会造出
   // 「客户端按角色技能显示、服务端 AI 从不释放」的行
   const idOwner = ownerOfConfigId(form.id.trim(), "skill");
@@ -1241,6 +1270,8 @@ function SkillCreateDialog({
       effectId: Number(form.effectId),
       // 目标伴随特效（#1752）：自身 / 状态技能没有目标可贴、怪物技能拿不到目标位置 —— 压成 0
       targetEffectId: selfTargeted || form.owner !== "role" ? 0 : Number(form.targetEffectId),
+      // 释放音效（#1767）：普通攻击也走这里配（原 warrior_attack 已下线）
+      castAudio: form.castAudio.trim(),
       // 状态型不配倍率（服务端 assertSkillConsistency 也只要求主动技能有倍率）
       damageCoefficients: stateful && !form.isBasicAttack ? [] : [{ baseType: "physicalAttack", baseTypeRate: Number(form.rate) }],
     });
@@ -1391,6 +1422,15 @@ function SkillCreateDialog({
               ? "怪物技能的施法广播里只有「怪 + 技能 id」，没有目标与落点的位置 —— 客户端算不出贴哪。请改用「动作伴随特效」"
               : undefined
           }
+        />
+      </div>
+      {/* 释放音效（#1767）：普攻也在编辑弹窗里配（原「战士普通攻击音」已下线） */}
+      <div className="mt-4">
+        <AudioField
+          label="释放音效"
+          hint="释放这个技能时播的一次性音效（audio/ 下，带扩展名）；空 = 不播"
+          value={form.castAudio}
+          onChange={(path) => set("castAudio", path)}
         />
       </div>
       <ProblemList problems={problems} tone="warn" />
