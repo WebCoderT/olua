@@ -55,7 +55,8 @@
 - 一份 prefab 只值一层容器（#1760）：运行时件挂宿主锚点节点；GRID + `FIXED_ROW` 不是「最多 N 行」→ 换行必须 `constraint = NONE` + 固定宽度。守点 `test-role-info-bar`。
 - 技能行名字列（#1771）：宽度 = 有快捷键 `desc 198 - 90`、无 198，中心 `descLeft + nameWidth/2`；守点 `test-skill-row-name-layout`。嵌套实例 localID 会重复 → 测试按「下一个 `_name` 之前」分组找 `_lpos`。
 - 刷怪区地图显示（#1778）：快照 `spawnAreas` 带 `name/w/h`；四角 `spawnAreaCornerSegments`（朝内、夹半宽高、同一 Graphics 不许 clear、按 1/zoom）；改 DTO 必须 `make gen-api`。守点 `test-spawn-area-marks`。
-- 弹窗内容 = prefab 里的真实节点，代码只改数据（#1788 传送弹窗先例）：生成器按 `server/data/config-sync.sql` 现读铺（`tools/lib/config-seed.cjs`，分组镜像服务端常量）；分组型内容登 `GROUPED_CONTENTS`（不受「恰好一枚行实例」约束）；两态各摆一套件、只切 `active`，`UIOpacity`/改字色/算 `cellSize` 都算「代码决定效果」。删掉手拼降级路径（缺件就提示 + 不打开）。守点 `test-shell-dialog-prefabs`、`audit-dialog-static`。
+- 弹窗内容 = prefab 里的真实节点，代码只改数据（#1788 → #1791 传送弹窗先例）：生成器按 `server/data/config-sync.sql` 现读铺（`tools/lib/config-seed.cjs`，分组镜像服务端常量）；分组型内容登 `GROUPED_CONTENTS`（不受「恰好一枚行实例」约束）；两态各摆一套件、只切 `active`，`UIOpacity`/改字色/算 `cellSize` 都算「代码决定效果」。删掉手拼降级路径（缺件就提示 + 不打开）。守点 `test-shell-dialog-prefabs`、`audit-dialog-static`。
+- 内容件要 prefab 化时两条硬约束（#1791）：① **实例不能当容器** —— 占位节点没有 `_children`，要装子节点的（网格 / 分组）只能留普通节点，与它对应的 prefab 共用一份构造（`lib/map-teleport-parts.cjs` 的 `addMapGrid()`）并由守点核两侧参数；② **文案不能逐实例烘** —— 「宿主 → 实例 → TextLabel」是两层 override（3.8.7 未验证，见 `audit-text-label` 的 ALLOW），改成实例根上挂 `@executeInEditMode` 组件（`MapTeleportCell` / `MapTeleportGroupTitle`），弹窗只 override 组件 props（`title`/`mapName`/`levelText`，同 `ToneButton.text`），编辑器里照样显示真值。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
