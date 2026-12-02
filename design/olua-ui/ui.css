@@ -92,6 +92,8 @@ input,textarea{font:inherit;color:inherit}
 }
 .panel-close:hover{color:var(--text-1);border-color:var(--line-3);background:rgba(0,0,0,.28)}
 .panel-body{padding:0 var(--pad-dialog) var(--pad-dialog-y)}
+/* 自定义正文容器直挂 .panel 且是最后一个子元素时，同样保证底部安全距离 */
+.panel > .body:last-child{padding-bottom:var(--safe-dialog-y)}
 .panel-foot{
   display:flex;align-items:center;justify-content:space-between;gap:var(--sp-6);
   padding:var(--sp-5) var(--pad-dialog);border-top:var(--bw-1) solid var(--line-1);
@@ -127,6 +129,7 @@ input,textarea{font:inherit;color:inherit}
 .btn:hover{border-color:var(--line-4);filter:brightness(1.1)}
 .btn:active{transform:translateY(1px)}
 .btn:disabled,.btn.is-disabled{filter:grayscale(.5) brightness(.72);cursor:not-allowed;transform:none}
+.btn:focus-visible,.tab:focus-visible{outline:none;border-color:var(--gold-3);box-shadow:0 0 0 3px rgba(194,146,69,.15)}
 .btn--primary{
   height:48px;padding:0 var(--sp-12);font-family:var(--font-display);font-size:var(--fs-18);
   letter-spacing:var(--ls-widest);border-color:#E8734D;color:var(--text-on-ember);
@@ -292,6 +295,15 @@ input,textarea{font:inherit;color:inherit}
 }
 .badge--gold{background:var(--gold-3);border-color:var(--gold-4);color:var(--text-on-gold)}
 .badge--jade{background:rgba(111,191,142,.2);border-color:rgba(111,191,142,.6);color:var(--jade)}
+
+/* 胶囊标签（转生 / 贵族 / 状态词等短标记）—— 对齐 web 组件库 Tag */
+.tag{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 9px;border-radius:var(--r-pill);
+  border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.3);font-size:var(--fs-10);
+  letter-spacing:.04em;color:var(--text-2);white-space:nowrap;line-height:1}
+.tag--gold{border-color:var(--gold-3);color:var(--gold-4);background:rgba(194,146,69,.14)}
+.tag--epic{border-color:rgba(179,123,216,.55);color:var(--q-epic);background:rgba(179,123,216,.12)}
+.tag--jade{border-color:rgba(111,191,142,.55);color:var(--jade);background:rgba(111,191,142,.12)}
+.tag--ember{border-color:rgba(224,86,47,.55);color:var(--ember-4);background:rgba(198,58,32,.14)}
 .badge--ember{background:rgba(198,58,32,.24);border-color:rgba(224,86,47,.6);color:var(--ember-4)}
 .badge--amber{background:rgba(217,162,39,.18);border-color:rgba(217,162,39,.55);color:var(--amber)}
 .badge--muted{background:rgba(0,0,0,.4);border-color:var(--line-1);color:var(--text-4)}

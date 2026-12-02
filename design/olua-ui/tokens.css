@@ -130,6 +130,7 @@
   /* 弹窗内边距（28 个弹窗统一口径） */
   --pad-dialog: 20px;     /* 面板左右内边距 */
   --pad-dialog-y: 14px;   /* 面板纵向内边距 */
+  --safe-dialog-y: 16px;  /* 弹窗底部安全距离：正文最后一行到面板底缘（对齐 web 组件库 Dialog body padding） */
   --pad-list: 2px;        /* 列表与面板边之间 */
   --gap-row: 6px;         /* 列表行间距 */
   --gap-card: 10px;       /* 卡片网格间距 */

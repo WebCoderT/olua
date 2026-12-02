@@ -28,10 +28,7 @@
 .info .nm{display:flex;align-items:baseline;gap:8px}
 .info .nm b{font-family:var(--font-display);font-size:17px;letter-spacing:.1em;color:var(--text-1);white-space:nowrap}
 .info .nm .lv{font-size:11px;color:var(--gold-4);letter-spacing:.06em;white-space:nowrap}
-/* 转生 / 贵族徽记：紧跟等级显示 */
-.info .tag{padding:1px 7px;border-radius:var(--r-pill);font-size:10px;letter-spacing:.04em;white-space:nowrap;
-  border:var(--bw-1) solid var(--gold-3);color:var(--gold-4);background:rgba(194,146,69,.14)}
-.info .tag--vip{border-color:rgba(179,123,216,.55);color:var(--q-epic);background:rgba(179,123,216,.12)}
+/* 转生 / 贵族徽记：用 ui.css 的 .tag 组件（tag--gold / tag--epic） */
 .info .cur{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;color:var(--text-3)}
 .info .cur i{width:9px;height:9px;border-radius:2px;background:linear-gradient(140deg,var(--gold-4),var(--gold-2));display:block}
 .info .cur b{font-family:var(--font-num);color:var(--gold-4);font-weight:400;letter-spacing:.04em}
@@ -373,7 +370,7 @@
   <div class="info">
     <div class="avatar">狼</div>
     <div class="who">
-      <div class="nm"><b>苍狼</b><span class="lv">42 级</span><span class="tag" title="转生 3 重">转3</span><span class="tag tag--vip" title="贵族等级 8">贵族8</span></div>
+      <div class="nm"><b>苍狼</b><span class="lv">42 级</span><span class="tag tag--gold" title="转生 3 重">转3</span><span class="tag tag--epic" title="贵族等级 8">贵族8</span></div>
       <div class="cur"><i></i>绑定元宝 <b>12,480</b></div>
     </div>
     <div class="pw"><span>战斗力</span><b>12,480</b></div>
