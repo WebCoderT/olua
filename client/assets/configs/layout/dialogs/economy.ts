@@ -392,33 +392,36 @@ export const npcShopDialogLayout = {
   /** 空态提示（货单为空 / 还没接数据源时显示，默认隐藏） */
   emptyTip: { name: "npc_shop_empty_tip", position: new Vec2(0, 6), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
   /**
-   * 商品行（`NpcShopRow.prefab`，556×48；行内坐标以行中心为原点）
+   * 商品卡（`NpcShopCard.prefab`，130×112；卡内坐标以卡中心为原点，#1825 卡片化）
    *
-   * 左图标（40×40）→ 名称（左对齐）→ 价格（金色右对齐）→ 购买按钮（右贴边）：
-   * 图标左缘距行左 16、图标与文字间距 12、价格块右缘与按钮左缘间距 12、按钮右缘距行右 16。
+   * 竖排三行：图标（悬停出物品详情，#1825 与背包格同一套详情零件）→ 名称 → 价格（金色）。
+   * 点击整卡购买（不设购买按钮 —— 卡面三行就是全部，与背包「点格子即操作」同口径）。
+   * 一行 4 卡：4×130 + 3×12 = 556，与列表等宽。
    */
-  row: {
-    size: new Size(556, 48),
-    iconSize: new Size(40, 40),
-    iconX: -242,
-    /** 名称块：图标右缘 −222 + 间距 12 → 左缘 −210，宽 260 → 中心 −80 */
-    name: { x: -80, width: 260, fontSize: T.fontSize.f13, color: T.text[1] },
-    /** 价格块（金色，右对齐）：按钮左缘 206 − 间距 12 → 右缘 194，宽 120 → 中心 134 */
-    price: { x: 134, width: 120, fontSize: T.fontSize.f12, color: T.gold[4] },
-    buyButton: { x: 234, size: new Size(56, 24), fontSize: T.fontSize.f12 },
-    /** 编辑器样板行（运行时按货单重建，文案只是示意；取快照 drugs 表 drug_hp_1 的真实名） */
+  card: {
+    columns: 4,
+    size: new Size(130, 112),
+    /** 图标（悬停锚点）：卡内居中偏上，顶缘距卡顶 10 */
+    icon: { size: new Size(56, 56), y: 18 },
+    /** 名称（居中）：图标底 -10 → 名顶 -16 */
+    name: { y: -24, width: 114, height: 16, fontSize: T.fontSize.f13, color: T.text[1] },
+    /** 价格（金色，居中）：名底 -32 → 价顶 -35 */
+    price: { y: -42, width: 114, height: 14, fontSize: T.fontSize.f12, color: T.gold[4] },
+    /** 编辑器样板卡文案（运行时按货单重建，示意值；取快照 drugs 表 drug_hp_1 真实名） */
     sample: { name: "金创药（小）", price: "50" },
   },
+  /** 卡片行容器（`NpcShopCardRow.prefab`：纯布局横排，4 卡 556×112；运行时每 4 卡一枚） */
+  cardRow: { name: "npc_shop_card_row", size: new Size(556, 112), gap: 12 },
 };
 
 /**
- * NPC 商店窗本体 prefab 的运行时契约（#1820 设计稿）
+ * NPC 商店窗本体 prefab 的运行时契约（#1820 设计稿，#1825 卡片化）
  *
  * 静态件（余额胶囊 / 滚动列表 / 空态提示）在 `ui/prefabs/dialogs/NpcShopDialog.prefab`，
  * 组件引用走 `NpcShopBody` 的 @property；本契约是**单测断言 prefab 结构的单一真相**。
  *
- * ⚠️ 商品行不在本体里（行数随货单变），滚动框里只有**一枚** `NpcShopRow.prefab` 实例
- * 当编辑器样板（#1667）—— 行清单由 `NpcShopDialog.setGoods` 运行时按 `rowPrefab` 重建。
+ * ⚠️ 卡片不在本体里（张数随货单变），滚动框里只有**一枚** `NpcShopCardRow.prefab` 实例
+ * 当编辑器样板（#1667）—— 卡槽清单由 `NpcShopDialog.setGoods` 运行时按货单填 / 隐藏。
  */
 export const npcShopDialogPrefab = {
   name: "NpcShopDialog",
@@ -431,18 +434,18 @@ export const npcShopDialogPrefab = {
 };
 
 /**
- * 商品行 prefab 的运行时契约（#1820 设计稿）
+ * 商品卡 prefab 的运行时契约（#1825 卡片化）
  *
- * 行结构在 `ui/prefabs/dialogs/NpcShopRow.prefab`（`NpcShopRow` 组件承载引用），
- * 图标 / 名称 / 价格 / 购买回调由 `setData` 运行时填。
+ * 卡结构在 `ui/prefabs/dialogs/NpcShopCard.prefab`（`NpcShopCard` 组件承载引用）：
+ * 玻璃底板 + 图标槽 + 名称 + 价格；图标 / 名称 / 价格 / 悬停详情 / 购买回调由
+ * `setData` 运行时填。卡行容器（`NpcShopCardRow.prefab`）是纯布局件，没有组件。
  */
-export const npcShopRowPrefab = {
-  name: "NpcShopRow",
+export const npcShopCardPrefab = {
+  name: "NpcShopCard",
   nodes: {
-    iconSlot: "npc_shop_row_icon",
-    name: "npc_shop_row_name",
-    price: "npc_shop_row_price",
-    buyButton: "npc_shop_row_buy",
+    iconSlot: "npc_shop_card_icon",
+    name: "npc_shop_card_name",
+    price: "npc_shop_card_price",
   },
 };
 

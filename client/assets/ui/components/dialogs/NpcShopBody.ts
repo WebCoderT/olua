@@ -12,12 +12,12 @@ const { ccclass, property } = _decorator;
  * `DialogFrame.prefab`（prefab 里那枚真壳实例只管编辑器所见，#1717）。
  *
  * 承载壳内的固定件：绑定元宝胶囊文字、商品滚动列表（视口 + 内容容器）、空态提示、
- * 商品行 prefab 引用（`@property({type: Prefab})`，#1655：行 prefab 的引用挂本体
+ * 卡片行 prefab 引用（`@property({type: Prefab})`，#1655：行 prefab 的引用挂本体
  * prefab 的字段上，编辑器选中根节点就能看到并点过去）。
  *
- * 商品行不在本体里（行数随货单变），滚动框里只有一枚 `NpcShopRow.prefab` 实例当
- * 编辑器样板（#1667）；运行时 `NpcShopDialog.setGoods` 先清空内容容器再按 rowPrefab
- * 逐条重建。本组件自己不做任何业务 —— 数据接口全在 NpcShopDialog 上。
+ * 卡片行不在本体里（行数随货单变），滚动框里只有一枚 `NpcShopCardRow.prefab` 实例当
+ * 编辑器样板（#1667）；运行时 `NpcShopDialog.setGoods` 先清空内容容器再按 cardRowPrefab
+ * 逐枚重建。本组件自己不做任何业务 —— 数据接口全在 NpcShopDialog 上。
  */
 @ccclass("NpcShopBody")
 export default class NpcShopBody extends Component {
@@ -53,9 +53,9 @@ export default class NpcShopBody extends Component {
     return this.emptyTipNode?.getComponent(Label) ?? null;
   }
 
-  /** 商品行 prefab（运行时按货单实例化；引用挂本体字段，编辑器里可点开） */
+  /** 卡片行 prefab（行里烘 4 个卡槽；引用挂本体字段，编辑器里可点开，#1825 卡片化） */
   @property({ type: Prefab })
-  public rowPrefab: Prefab | null = null;
+  public cardRowPrefab: Prefab | null = null;
 
   protected onLoad() {
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
@@ -71,7 +71,7 @@ export default class NpcShopBody extends Component {
       this.listNode,
       this.listContentNode,
       this.emptyTip,
-      this.rowPrefab,
+      this.cardRowPrefab,
     ].every((field) => !!field);
   }
 

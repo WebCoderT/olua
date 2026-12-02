@@ -1,23 +1,23 @@
 import { Node, instantiate, isValid } from "cc";
 import BaseDialog from "./dialog-kit";
 import NpcShopBody from "./NpcShopBody";
-import NpcShopRow, { NpcShopRowData } from "./NpcShopRow";
+import NpcShopCard, { NpcShopCardData } from "./NpcShopCard";
 import { npcShopDialogLayout } from "../../../configs/hudLayout";
 
 /** 弹窗布局（几何、文案与列表参数统一见 configs/hudLayout.npcShopDialogLayout） */
 const layout = npcShopDialogLayout;
 
 /**
- * NPC 商店弹窗（#1820 设计稿）
+ * NPC 商店弹窗（#1820 设计稿，#1825 卡片化）
  *
- * NPC 向玩家售卖物品的窗：余额胶囊 + 商品滚动列表 + 空态。本类只做陈列与开关，
- * 货单从哪来、买了怎么扣款入包都在数据层 —— 数据接口就两条：
+ * NPC 向玩家售卖物品的窗：余额胶囊 + 商品卡片网格（每行 4 卡，可滚动）+ 空态。
+ * 本类只做陈列与开关，货单从哪来、买了怎么扣款入包都在数据层 —— 数据接口就两条：
  * - `setBalance(text)`：余额文字（调用方按角色账本拼好整段）
- * - `setGoods(rows)`：货单（每条 `{icon, name, price, onBuy}`），空清单自动落空态
+ * - `setGoods(cards)`：货单（每条 `{good, name, price, onBuy}`），空清单自动落空态
  *
  * ## 设计稿边界（#1820）
  *
- * prefab / Body / 行 prefab / 数据接口在本刀落地；真实货单数据（npc_shops 表）、
+ * prefab / Body / 卡片与卡行 prefab / 数据接口在本刀落地；真实货单数据（npc_shops 表）、
  * 购买接口（仿 mall-purchase）、npcClicks feature 路由接入留给后续 issue ——
  * 现在 `open()` 打开就是空态，没有数据源可接。
  *
@@ -27,7 +27,7 @@ const layout = npcShopDialogLayout;
 export default class NpcShopDialog extends BaseDialog {
   /** 本体组件（缺件时为 null：窗保持空态） */
   private view: NpcShopBody | null = null;
-  /** 已实例化的行（重建前整批销毁） */
+  /** 已实例化的卡片行（重建前整批销毁；卡槽烘在行 prefab 里，随行一起销毁） */
   private rows: Node[] = [];
 
   /** 打开/关闭弹窗（重复点即关，BaseDialog 统一语义） */
@@ -41,33 +41,39 @@ export default class NpcShopDialog extends BaseDialog {
   }
 
   /**
-   * 填货单：清空内容容器后按 rowPrefab 逐条实例化
+   * 填货单：清空内容容器后按 cardRowPrefab 每 `card.columns` 枚一行的重建
    *
-   * 空清单 / 缺件都落空态提示 —— 两者对玩家是同一件事（「暂时没货」），不该让
+   * 卡槽烘在行 prefab 里（所见即所得，#1825）：逐槽 `setData` 填数据，超出货单的槽
+   * 隐藏。空清单 / 缺件都落空态提示 —— 两者对玩家是同一件事（「暂时没货」），不该让
    * 窗体在两种状态下长得不一样。
    */
-  public setGoods(rows: NpcShopRowData[]): void {
+  public setGoods(cards: NpcShopCardData[]): void {
     const view = this.view;
     if (!view) return;
     const content = view.listContentNode;
     this.clearRows();
-    if (!rows.length || !content) {
+    if (!cards.length || !content) {
       view.emptyTip!.node.active = true;
       return;
     }
     view.emptyTip!.node.active = false;
-    this.clearRows();
-    for (const data of rows) {
-      const node = instantiate(view.rowPrefab!) as Node;
-      const row = node.getComponent(NpcShopRow);
-      if (!row) {
-        console.warn("[npc-shop] 行 prefab 缺 NpcShopRow 组件，跳过这条货");
-        node.destroy();
-        continue;
-      }
-      content.addChild(node);
-      this.rows.push(node);
-      row.setData(data);
+    for (let index = 0; index < cards.length; index += layout.card.columns) {
+      const rowNode = instantiate(view.cardRowPrefab!) as Node;
+      content.addChild(rowNode);
+      this.rows.push(rowNode);
+      rowNode.children.forEach((slot, slotIndex) => {
+        const card = slot.getComponent(NpcShopCard);
+        const data = cards[index + slotIndex];
+        if (!card) {
+          if (data) console.warn("[npc-shop] 卡槽缺 NpcShopCard 组件，这条货不显示");
+          return;
+        }
+        if (!data) {
+          slot.active = false;
+          return;
+        }
+        card.setData(data);
+      });
     }
   }
 
@@ -111,7 +117,7 @@ export default class NpcShopDialog extends BaseDialog {
     return true;
   }
 
-  /** 整批清掉已实例化的行（每次 setGoods 前调） */
+  /** 整批清掉已实例化的卡片行（每次 setGoods 前调） */
   private clearRows(): void {
     for (const node of this.rows) {
       if (node && isValid(node)) node.destroy();
