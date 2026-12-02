@@ -35,9 +35,15 @@ gh issue create --title "..." --body-file /tmp/issue.md
 # 2. 建隔离工作区（不要放 /tmp！）
 git worktree add ~/worktrees/olua-<issue号> -b feat/<issue号>-<slug> master
 
-# 3. 硬链接依赖（同卷秒级，免 npm ci；admin/server 视任务需要）
-mkdir -p ~/worktrees/olua-<issue号>/admin
-cp -al ~/workspace/olua/admin/node_modules ~/worktrees/olua-<issue号>/admin/node_modules
+# 3. 共享依赖：从主仓硬链接复制（同卷秒级，免 npm install）
+#    client/temp/declarations 是 tsc 用的客户端类型声明，Cocos 工程不在库里，也要拷
+cd ~/worktrees/olua-<issue号>
+make deps-link
+cp -R ~/workspace/olua/client/temp client/temp    # client/temp 被 ignore，不进库
+
+# ❌ 不要 ln -s 主仓的 node_modules：`make ci-static` 的前置是 install-ci（npm ci），
+#    npm ci 会顺着符号链接把**主仓**那棵树清空（#1784 实测，两个目录相隔 3 秒变空壳）。
+#    Makefile 的 deps-guard 现在会拦这种形态，但别去试它。
 
 # 4. 在 worktree 里做全部改动，只 add 明确路径
 cd ~/worktrees/olua-<issue号>
@@ -58,6 +64,12 @@ git add admin/src/index.css   # ✅ 逐个文件
 - **e2e 天然可并行，不用担心**：测试用 `freePort()` 动态申请端口 + `os.tmpdir()` 下带时间戳的独立 sqlite 文件（见 `server/test/e2e-mail.cjs`）。两边同时跑测试互不污染。
 - **唯一真正的产物冲突是构建输出**：e2e 跑的是 `server/dist/main.js`。两个会话在**同一目录**并发 `npm run build` 会拿到半成品 dist，报错原因完全误导人。worktree 各自独立 dist，此坑自动消失。
 - **dev server 端口**：多会话同时起 vite 要显式错开（`npm run dev -- --port 5273 --strictPort`），5173 默认口会撞。
+- **`ln -s` 共享 node_modules 会把主仓清空（#1784）**：`npm ci` 遇到符号链接会打
+  `Removing non-directory …/node_modules` 并顺着链接清空目标目录；而 `make ci-static` 的前置就是
+  `install-ci`（`INSTALL ?= install-ci`），所以「worktree 里跑一次门禁」= 主仓 `server/admin/node_modules`
+  变成空壳（实测清空时刻相隔 3 秒，正是两条连续的 `npm ci`）。`npm install` 只摘链接不清内容，
+  但 worktree 就缺依赖了。统一用 `make deps-link`（`cp -al` 硬链接），或 `make install` 装一份；
+  `deps-guard` 会在跑 npm 之前拦住符号链接形态。
 - **master 会前进**：另一个会话合并 PR 后 master 就变了。自己的分支 PR 前按惯例 rebase 到最新 master 再跑门禁，冲突只出现在同文件同段。
 - **硬链接的边界**：`cp -al` 对 node_modules 安全（只读为主）；如果某个包运行时写自己的文件（极少见），单独 `npm install` 那个包即可。
 - **别 `ln -s` 到别人的 worktree**：`ln -sfn ~/worktrees/olua-<别人issue>/server/node_modules server/node_modules`
