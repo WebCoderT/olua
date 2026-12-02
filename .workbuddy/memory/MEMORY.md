@@ -49,6 +49,8 @@
 - 实例名写**占位节点**（`b.instance({name})`），不写 `_name` propertyOverride（编辑器保存会丢并清节点名）；挂载节点**也要**登记根 `nestedPrefabInstanceRoots`（编辑器形态，生成器必须同构）。
 - `cc.TargetInfo.localID` **可多段**（宿主→实例→内部节点），跨层 override 可行（3.8.7 实测）；挂到实例内部写两段，`mountChildren(host, build, {rel, into})`。
 - 跨 prefab 的节点引用只能经组件交出（`ScrollArea.content`）；Body 持组件、节点 getter 现取。
+- `gen-role-info-prefab.cjs` 跑不通（34 处「未被宿主节点引用」：直接用 `appendPrefabInstance` 拼 ToneButton 与 `finish()` 校验冲突，既有问题）——要往 RoleInfoDialog 加静态件别硬修公共生成器，改运行时挂载（`NobleInfoPanel` #1803 同款，几何从 layout 读）。
+- `Node` 子类自己 `on(TOUCH_*)` 必须先 `addComponent(UITransform)` 再 `blockClickThrough`，否则 `audit-ui-click-through` 红（#1803）。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
