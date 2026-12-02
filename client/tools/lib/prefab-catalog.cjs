@@ -42,6 +42,7 @@ const BASE = [
   // 第二批（#1795 收尾）：Graphics / Sprite 三种载体
   "RoundPlate",
   "Circle",
+  "RatioBar",
   "SpriteSlot",
   "SpriteButton",
 ];

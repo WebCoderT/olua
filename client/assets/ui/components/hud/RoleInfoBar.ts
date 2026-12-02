@@ -3,12 +3,14 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import RoleUIManager from "../../core/RoleUIManager";
 import StatusIconBar from "./StatusIconBar";
-import NobleHudBadge from "./NobleHudBadge";
 import RealtimeClient, { RealtimeStatus } from "../../utils/net/RealtimeClient";
 import { Role } from "../../../entities/Role";
 import { RELATION_SHIP } from "../../../types/role";
 import { roleInfoBarLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
+import { nobleDisplayTextOf } from "../../../configs/noble-display";
+import { bindPointerAction } from "../../utils/input/Pointer";
+import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import { roleInfoBarPrefab } from "../../../configs/layout/hud";
 
 /** 实时通道状态 → 指示文字的文案 key（#1324；四态颜色见 roleInfoBarPrefab.realtimeColors） */
@@ -50,8 +52,12 @@ export default class RoleInfoBar extends Node {
   private realtimeLabel: Label | null = null;
   /** 实时通道状态订阅的退订函数（dispose 时先退订，#1188 口径） */
   private offRealtimeStatus: (() => void) | null = null;
-  /** 贵族徽记 + 转生小标（#1803；仅本人信息栏挂，点它开角色信息弹窗） */
-  private nobleBadge: NobleHudBadge | null = null;
+  /**
+   * 贵族徽记 / 转生小标（#1810）：静态件在 prefab，这里只持数据出口
+   */
+  private nobleBadgeGlyphLabel: Label | null = null;
+  private nobleRebirthLabel: Label | null = null;
+  private nobleRebirthNode: Node | null = null;
   /** 是否为本人信息栏（本人贴左上角，其他玩家固定在屏幕中心） */
   private isSelf: boolean;
   /** 上一次显示的战斗力（变化检测基准；构造时初始化，首次刷新不弹 ±提示） */
@@ -117,10 +123,14 @@ export default class RoleInfoBar extends Node {
     // 图标直接挂 prefab 的 StatusIcons（#1760：排列交给该节点上的 Layout，中间不留空层）
     const statusRow = node(nodes.statusIcons);
     if (statusRow) RoleUIManager.registerStatusIconBar(new StatusIconBar(statusRow));
-    // #1803：贵族徽记 + 转生小标（本人信息栏才有；点它开角色信息弹窗看完整进度）
+    // #1810：贵族徽记 / 转生小标（静态件在 prefab；这里只写文案、active 与事件）
     if (this.isSelf) {
-      this.nobleBadge = new NobleHudBadge(role);
-      this.addChild(this.nobleBadge);
+      this.nobleBadgeGlyphLabel = label(nodes.nobleBadgeGlyph);
+      this.nobleRebirthLabel = label(nodes.nobleRebirth);
+      this.nobleRebirthNode = node(nodes.nobleRebirth);
+      const badgeNode = node(nodes.nobleBadge);
+      if (badgeNode) bindPointerAction(badgeNode, () => new RoleInfoDialog().open(), this);
+      this.updateNobleInfo(role);
     }
   }
 
@@ -143,7 +153,21 @@ export default class RoleInfoBar extends Node {
     this.bindGoldCountLabel.string = role.bindGold.toString();
     this.updateCombat(role.combat);
     this.applyAvatar(role);
-    this.nobleBadge?.refresh(role);
+    this.updateNobleInfo(role);
+  }
+
+  /**
+   * 贵族 / 转生显示（#1810）：只给 prefab 传数据（文案 / active），不碰任何样式。
+   * 文案走 `nobleDisplayTextOf`，与角色信息弹窗同源，不在 HUD 里另算一份。
+   */
+  private updateNobleInfo(role: Role): void {
+    if (!this.isSelf) return;
+    const text = nobleDisplayTextOf(role);
+    if (this.nobleBadgeGlyphLabel) this.nobleBadgeGlyphLabel.string = text.badge;
+    if (this.nobleRebirthNode) this.nobleRebirthNode.active = role.reborn > 0;
+    if (this.nobleRebirthLabel && role.reborn > 0) {
+      this.nobleRebirthLabel.string = getText("noble_hud_rebirth", { reborn: role.reborn });
+    }
   }
 
   /** 职业/性别头像：spriteFrame 从 resources 动态加载（素材随包走，不固化进 prefab） */

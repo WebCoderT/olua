@@ -23,7 +23,10 @@ import { T } from "./tokens";
  * 只写文字内容，不碰任何样式，故无颜色/字号配置）。
  */
 /**
- * HUD 头像旁的贵族徽记 + 转生小标（#1803，运行时挂的动态件；\n * 静态外观仍归 RoleInfoBar.prefab，本配置只给动态件几何）
+ * HUD 头像旁的贵族徽记 + 转生小标（#1803 数据口径；#1810 静态件进 RoleInfoBar.prefab）
+ *
+ * 徽记圆 / 首字 / 「N 转」三件都是 prefab 里的 lib 实例，本表是几何的单一来源，
+ * `roleInfoBarPrefab.nodes` 给出逐段路径；`RoleInfoBar` 只按路径写文案 / active / 事件。
  */
 export const nobleHudBadge = {
   /** 相对信息栏根节点（344×84，左上原点）的位置 */
@@ -47,6 +50,10 @@ export const roleInfoBarPrefab = {
     avatar: "AvatarFrame/Avatar",
     statusText: "RealtimeStatus/StatusText",
     statusIcons: "StatusIcons",
+    /** 贵族徽记 / 首字 / 「N 转」小标（#1810：静态件在 prefab，代码只写数据 / 事件） */
+    nobleBadge: "noble_hud_badge",
+    nobleBadgeGlyph: "noble_hud_badge_glyph",
+    nobleRebirth: "noble_hud_rebirth",
   },
 };
 

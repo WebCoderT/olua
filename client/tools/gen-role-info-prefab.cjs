@@ -11,9 +11,9 @@
 // 用法：node client/tools/gen-role-info-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const path = require("path");
-const { appendPrefabInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
+const { appendPrefabInstance, appendTextInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
-const { addSpriteSlot, addCircle } = require("./lib/lib-parts.cjs");
+const { addSpriteSlot, addCircle, addRoundPlate } = require("./lib/lib-parts.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -43,6 +43,7 @@ const TEXT_1 = color(237, 226, 204); // T.text[1] 主文字
 const TEXT_3 = color(237, 226, 204, 148); // T.text[3] 次要说明
 const TEXT_4 = color(237, 226, 204, 87); // T.text[4] 占位
 const GOLD_3 = color(194, 146, 69); // T.gold[3] 主金
+const GOLD_4 = color(232, 200, 135); // T.gold[4] 亮金（贵族档名 / 徽记首字）
 const LINE_1 = color(194, 146, 69, 36); // T.line[1] 极弱分隔线
 const SURFACE_3 = color(34, 26, 17, 140); // T.surface[3]，内观占位块（半透明）
 
@@ -111,6 +112,26 @@ const ENTRIES = [
 ];
 const ENTRY_SIZE = { width: 84, height: 32, fontSize: 12 };
 
+/**
+ * 贵族 / 充值进度 / 转生信息区（#1810）
+ *
+ * 抄 `configs/layout/dialogs/character.ts` 的 `roleInfoDialogLayout.nobleInfo`。
+ * **所有静态件都在这里生成**（Circle / TextLabel / RoundPlate / RatioBar 的 lib 实例），
+ * 运行时 `RoleInfoBody` 只传字符串与 ratio —— 不再有代码手拼的 NobleInfoPanel。
+ */
+const NOBLE = {
+  name: "noble_info",
+  x: 165,
+  y: -84,
+  w: 158,
+  h: 150,
+  badge: { name: "noble_badge", x: 0, y: 52, d: 42, glyph: "noble_badge_glyph", fontSize: 16 },
+  tier: { name: "noble_tier_label", x: 0, y: 25, w: 158, h: 20, fontSize: 12 },
+  bar: { bg: "noble_progress_bg", fill: "noble_progress_fill", x: 0, y: 2, w: 140, h: 8 },
+  progress: { name: "noble_progress_label", x: 0, y: -18, w: 158, h: 18, fontSize: 10 },
+  rebirth: { name: "noble_rebirth_label", x: 0, y: -44, w: 158, h: 18, fontSize: 10 },
+};
+
 class PrefabBuilder {
   constructor(name) {
     this.name = name;
@@ -127,6 +148,10 @@ class PrefabBuilder {
   /** lib 基础件实例（#1795）：转发到公共 appendPrefabInstance，让本老生成器也能用 lib-parts helper */
   instance(parentId, opt) {
     return appendPrefabInstance(this, parentId, opt);
+  }
+  /** 文字也是 lib 实例（#1810）：运行时只写 Label.string，不手拼节点 */
+  text(name, parentId, opt) {
+    return appendTextInstance(this, parentId, name, opt);
   }
   node(name, parentId, children, components, x = 0, y = 0) {
     const id = this.add({
@@ -517,6 +542,55 @@ class PrefabBuilder {
   b.objs[list]._children = listChildren.map((id) => ({ __id__: id }));
   //#endregion
 
+  //#region 贵族 / 充值进度 / 转生信息区（#1810：全 lib 实例静态件）
+  const noble = b.node(NOBLE.name, root, [], [], NOBLE.x, NOBLE.y);
+  const nobleUt = b.uiTransform(NOBLE.w, NOBLE.h, noble);
+  b.objs[noble]._components = [{ __id__: nobleUt }];
+  const nobleChildren = [];
+  // 徽记 = 金环（Circle 实例）+ 首字（TextLabel 实例，叠在圆心，不是代码画的圆）
+  nobleChildren.push(addCircle(b, noble, {
+    name: NOBLE.badge.name, x: NOBLE.badge.x, y: NOBLE.badge.y,
+    w: NOBLE.badge.d, h: NOBLE.badge.d, fill: GOLD_3,
+  }));
+  const badgeGlyph = b.text(NOBLE.badge.glyph, noble, {
+    x: NOBLE.badge.x, y: NOBLE.badge.y, w: NOBLE.badge.d, h: NOBLE.badge.d,
+    text: "贵", fontSize: NOBLE.badge.fontSize, color: GOLD_4,
+  });
+  nobleChildren.push(badgeGlyph);
+  // 档名 / 进度文案 / 转生行 = TextLabel 实例（代码只写 string）
+  const tierLabel = b.text(NOBLE.tier.name, noble, {
+    x: NOBLE.tier.x, y: NOBLE.tier.y, w: NOBLE.tier.w, h: NOBLE.tier.h,
+    text: "", fontSize: NOBLE.tier.fontSize, color: GOLD_4,
+  });
+  nobleChildren.push(tierLabel);
+  // 进度底条 = RoundPlate 实例；填充条 = RatioBar 实例（只传 ratio，样式归 prefab）
+  nobleChildren.push(addRoundPlate(b, noble, {
+    name: NOBLE.bar.bg, x: NOBLE.bar.x, y: NOBLE.bar.y, w: NOBLE.bar.w, h: NOBLE.bar.h,
+    fill: TEXT_4, lineWidth: 0, radius: 4,
+  }));
+  const progressBar = appendPrefabInstance(b, noble, {
+    rel: "ui/prefabs/lib/RatioBar.prefab",
+    name: NOBLE.bar.fill,
+    overrides: [
+      { node: "RatioBar", path: ["_name"], value: NOBLE.bar.fill },
+      { node: "RatioBar", path: ["_lpos"], value: vec3(NOBLE.bar.x, NOBLE.bar.y) },
+      { comp: "RatioBar|cc.UITransform", path: ["_contentSize"], value: size(NOBLE.bar.w, NOBLE.bar.h) },
+    ],
+  });
+  nobleChildren.push(progressBar);
+  const progressLabel = b.text(NOBLE.progress.name, noble, {
+    x: NOBLE.progress.x, y: NOBLE.progress.y, w: NOBLE.progress.w, h: NOBLE.progress.h,
+    text: "", fontSize: NOBLE.progress.fontSize, color: TEXT_3,
+  });
+  nobleChildren.push(progressLabel);
+  const rebirthLabel = b.text(NOBLE.rebirth.name, noble, {
+    x: NOBLE.rebirth.x, y: NOBLE.rebirth.y, w: NOBLE.rebirth.w, h: NOBLE.rebirth.h,
+    text: "", fontSize: NOBLE.rebirth.fontSize, color: TEXT_3,
+  });
+  nobleChildren.push(rebirthLabel);
+  b.objs[noble]._children = nobleChildren.map((id) => ({ __id__: id }));
+  //#endregion
+
   //#region 三个入口按钮 = `lib/ToneButton.prefab` 实例（#1689：只传 props，外形归库件）
   const entryIds = [];
   for (const entry of ENTRIES) {
@@ -550,9 +624,15 @@ class PrefabBuilder {
     socialButton: null,
     fashionButton: null,
     rebirthButton: null,
+    // #1810：贵族区五个引用（四个 TextLabel 实例 + 一根 RatioBar 实例），只传数据
+    nobleBadgeGlyphNode: null,
+    nobleTierNode: null,
+    nobleProgressNode: null,
+    nobleRebirthNode: null,
+    nobleProgressBarNode: null,
   });
 
-  b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
+  b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, noble, ...entryIds].map((id) => ({ __id__: id }));
   // #1717 编辑时可见真壳：root children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
   appendPrefabInstance(b, root, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
@@ -570,6 +650,11 @@ class PrefabBuilder {
   b.objs[body].socialButton = { __id__: entryIds[1] };
   b.objs[body].fashionButton = { __id__: entryIds[2] };
   b.objs[body].rebirthButton = { __id__: entryIds[3] };
+  b.objs[body].nobleBadgeGlyphNode = { __id__: badgeGlyph };
+  b.objs[body].nobleTierNode = { __id__: tierLabel };
+  b.objs[body].nobleProgressNode = { __id__: progressLabel };
+  b.objs[body].nobleRebirthNode = { __id__: rebirthLabel };
+  b.objs[body].nobleProgressBarNode = { __id__: progressBar };
 
   b.finish();
 }
