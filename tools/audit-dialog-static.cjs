@@ -14,16 +14,19 @@
  *    实例 = 那一枚静态样板；多一枚或不是实例 = 手画了第二份行
  * 3. `content` 里的样板行还得「真的传了 props」：按 `CONTENT_SAMPLES` 查必填 override，
  *    且关键值不许等于目标 prefab 的缺省值（否则这条 override 删了也没人发现）
- * 4. **分组型内容**（#1788，`GROUPED_CONTENTS` 登记）：`content` 里是「分组标题 + 网格 + 地图格」
- *    的真实结构，不受第 2 条约束 —— 因为那些节点就是运行时在用的那一份
+ * 4. **分组型内容**（#1788 / #1791，`GROUPED_CONTENTS` 登记）：`content` 里是「分组标题 + 网格 +
+ *    地图格」的真实结构，不受第 2 条约束 —— 因为那些节点就是运行时在用的那一份
  *    （`MapTeleportBody.render` 只改文案与 `active`，不重建），不是隐藏的示意副本。
- *    它们由生成器按配置快照铺，守点校验层级、分组 type、每格两态四件齐全。
+ *    它们由生成器按配置快照铺：#1791 起标题与格子必须是共用 prefab 的**实例**、网格必须是
+ *    **普通节点**（实例没有 `_children`，当不了格子的父容器），守点逐一核对 uuid 与「没被展开
+ *    成复制节点」，并把网格参数、格子两态四件、标题文字节点跟目标 prefab 对齐。
  *
  * 红了怎么修：
  *   预览块回潮      → 重跑对应生成器（`client/tools/gen-*-prefab*.cjs`），别在 prefab 里补节点
  *   content 多节点  → 删掉手画行，只在 content 里留一枚行 prefab 实例
  *   样板行缺 props  → 生成器里把 `listRowOverrides({...})` 填全
- *   分组结构不对    → 重跑 `client/tools/gen-shell-dialog-prefabs.cjs`（它会按快照重新铺）
+ *   分组结构不对    → 先重跑 `client/tools/gen-map-teleport-prefabs.cjs`（三份内容件），
+ *                    再重跑 `client/tools/gen-shell-dialog-prefabs.cjs`（它会按快照重新铺）
  */
 const fs = require("fs");
 const path = require("path");

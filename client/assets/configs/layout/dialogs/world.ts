@@ -53,17 +53,22 @@ export const mapTeleportDialogLayout = {
 };
 
 /**
- * 大陆传送官 prefab 的运行时契约（#1582 批 2b；#1788 改为「prefab 里就是真实内容」）
+ * 大陆传送官 prefab 的运行时契约（#1582 批 2b；#1788 真实内容；#1791 内容件 prefab 化）
  *
- * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`（`MapTeleportBody` 的 @property 承载
- * 窗口级引用），这里登记**固定节点名** —— 单测按它解析 prefab，组件按名字在 content 里取
- * 分组、在格子里取按钮与等级行。
+ * 结构在 `ui/prefabs/dialogs/MapTeleportDialog.prefab`，内容件是三份共用 prefab
+ * （`MapTeleportGroupTitle` / `MapTeleportGrid` / `MapTeleportCell`，由 `MapTeleportBody` 的
+ * 三个 `@property({type: Prefab})` 承载，编辑器里可见可跳）。这里登记**固定节点名**：
+ * 单测按它解析 prefab，组件按名字在 content 里取分组、在格子里取按钮与等级行。
  *
  * ## 命名规则（`MapTeleportBody.render` 按它找节点）
  *
  * - 内容区里的分组：`map_group_title_<type>` / `map_grid_<type>`（`type` = 服务端地图类型码）
- * - 内容区里的格子：`map_cell_<mapId>`（生成器按快照命名，方便在编辑器里对号；运行时不再改名）
- * - 模板区里的三份模板不带后缀，克隆时才改名
+ *   —— 标题是 `MapTeleportGroupTitle.prefab` 的实例（`_name` override 定名），
+ *   网格是普通节点（实例没有 `_children`，当不了格子的父容器）
+ * - 内容区里的格子：`map_cell_<mapId>`（`MapTeleportCell.prefab` 的实例，生成器按快照定名）
+ * - 下面 `button` / `level` / `buttonLocked` / `levelLocked` / `titleText` 是**内容件 prefab
+ *   内部**的节点名：`MapTeleportCell` / `MapTeleportGroupTitle` 两个组件在生成器里按它们绑定，
+ *   运行时 `MapTeleportBody` 只调组件的 `setData` / `setTitle`，不再自己按名字翻子件
  *
  * 增删改名都要同步这里 —— 守点 `client/tools/test-shell-dialog-prefabs.cjs` 按它逐项断言。
  */
@@ -73,10 +78,12 @@ export const mapTeleportDialogPrefab = {
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
     scroll: "map_teleport_scroll",
     content: "map_teleport_content",
-    /** 模板区（整块 inactive）：分组标题 / 网格 / 地图格（只在数据比 prefab 多时兜底克隆） */
-    templates: "map_templates",
+    /** 分组标题（实例）与网格（普通节点）的前缀；运行时拼 `<前缀>_<type>` 取名 */
     groupTitle: "map_group_title",
     grid: "map_grid",
+    /** 分组标题里的文字节点（在 `MapTeleportGroupTitle.prefab` 内部，由组件持有） */
+    titleText: "map_group_title_text",
+    /** 地图格（实例）的名字前缀；运行时拼 `map_cell_<mapId>` */
     cell: "map_cell",
     /**
      * 地图格内的四个子件（两态各一套，运行时只切 `active`）
