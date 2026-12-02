@@ -24,8 +24,10 @@
 .lot-tabs .tab{min-width:120px;height:28px;font-size:12px}
 .lot-list{display:flex;flex-direction:column;gap:6px;height:302px;overflow:auto;padding-right:4px}
 .lrow{height:46px;flex:0 0 auto}
-.lrow .fig{width:38px;height:38px;border-radius:var(--r-1);display:grid;place-items:center;flex:0 0 auto;
-  font-family:var(--font-display);font-size:16px}
+/* 物品图标统一用 ui.css 的 .ibox（与背包同款品质边框），悬停弹 .ipop 速览 */
+/* 行式列表：速览卡贴图标右侧展开，避免被滚动容器裁切 */
+.lrow .ipop{left:44px;bottom:auto;top:-6px;transform:none}
+.lrow .ipop::after{left:-10px;top:14px;bottom:auto;transform:none;border-top-color:transparent;border-right-color:var(--gold-2)}
 .lrow .row-main{margin-left:12px}
 .lrow .cnt{font-family:var(--font-num);font-size:11px;color:var(--text-3)}
 .lrow .vals{margin-left:auto;display:flex;align-items:center;gap:14px}
@@ -71,37 +73,37 @@
 
         <div class="lot-list scroll">
           <div class="row lrow">
-            <div class="fig" style="background:rgba(232,163,60,.14);border:1px solid rgba(232,163,60,.55);color:var(--q-legend)">刃</div>
+            <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">刃</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">装备 · 传说 · 武器</div><div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div><div class="tip">管理端「物品选择」引用现有物品，不另造新物</div></div></div>
             <div class="row-main"><span class="row-name" style="color:var(--q-legend)">屠龙·裂空</span><span class="row-sub">装备 · 传说 · ×<b class="cnt">1</b></span></div>
             <span class="vals chance">概率 <b>0.5%</b></span>
           </div>
           <div class="row lrow">
-            <div class="fig" style="background:rgba(179,123,216,.14);border:1px solid rgba(179,123,216,.55);color:var(--q-epic)">铠</div>
+            <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">铠</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">玄铁重铠</div><div class="tp">装备 · 史诗 · 防具</div><div class="at"><span>物防</span><b>48-60</b></div><div class="tip">装备基础件按掉落档抽变体</div></div></div>
             <div class="row-main"><span class="row-name" style="color:var(--q-epic)">玄铁重铠</span><span class="row-sub">装备 · 史诗 · ×<b class="cnt">1</b></span></div>
             <span class="vals chance">概率 <b>3.5%</b></span>
           </div>
           <div class="row lrow">
-            <div class="fig" style="background:rgba(111,159,216,.14);border:1px solid rgba(111,159,216,.55);color:var(--q-rare)">卷</div>
+            <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">卷</span><div class="ipop"><div class="nm" style="color:var(--q-rare)">传送卷轴</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送至回城点</b></div><div class="tip">右键使用</div></div></div>
             <div class="row-main"><span class="row-name">传送卷轴</span><span class="row-sub">常用 · ×<b class="cnt">2</b></span></div>
             <span class="vals chance">概率 <b>8.0%</b></span>
           </div>
           <div class="row lrow">
-            <div class="fig" style="background:rgba(111,191,142,.14);border:1px solid rgba(111,191,142,.5);color:var(--jade)">药</div>
+            <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">药</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（大）</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">左键使用</div></div></div>
             <div class="row-main"><span class="row-name">金创药（大）</span><span class="row-sub">药品 · ×<b class="cnt">3</b></span></div>
             <span class="vals chance">概率 <b>18.0%</b></span>
           </div>
           <div class="row lrow">
-            <div class="fig" style="background:rgba(217,162,39,.14);border:1px solid rgba(217,162,39,.55);color:var(--amber)">石</div>
+            <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">石</span><div class="ipop"><div class="nm" style="color:var(--jade)">回城石</div><div class="tp">道具 · 回城</div><div class="at"><span>效果</span><b>回城至复活点</b></div><div class="tip">战斗中可用</div></div></div>
             <div class="row-main"><span class="row-name">回城石</span><span class="row-sub">道具 · ×<b class="cnt">1</b></span></div>
             <span class="vals chance">概率 <b>15.0%</b></span>
           </div>
           <div class="row lrow">
-            <div class="fig" style="background:rgba(194,146,69,.14);border:1px solid var(--gold-2);color:var(--gold-4)">金</div>
+            <div class="ibox ibox--sm ibox--q1"><span class="glyph" style="color:var(--q-common)">金</span><div class="ipop"><div class="nm" style="color:var(--q-common)">绑定元宝小礼包</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>300 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
             <div class="row-main"><span class="row-name">绑定元宝小礼包</span><span class="row-sub">礼包 · ×<b class="cnt">1</b></span></div>
             <span class="vals chance">概率 <b>25.0%</b></span>
           </div>
           <div class="row lrow">
-            <div class="fig" style="background:rgba(185,176,160,.12);border:1px solid rgba(185,176,160,.4);color:var(--q-common)">木</div>
+            <div class="ibox ibox--sm ibox--q1"><span class="glyph" style="color:var(--q-common)">木</span><div class="ipop"><div class="nm" style="color:var(--q-common)">强化木</div><div class="tp">材料 · 强化</div><div class="at"><span>强化</span><b>+1 攻击/个</b></div><div class="tip">锻造材料</div></div></div>
             <div class="row-main"><span class="row-name">强化木</span><span class="row-sub">材料 · ×<b class="cnt">5</b></span></div>
             <span class="vals chance">概率 <b>30.0%</b></span>
           </div>

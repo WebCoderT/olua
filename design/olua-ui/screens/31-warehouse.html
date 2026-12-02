@@ -19,6 +19,13 @@
 .wgrid-scroll{height:374px;overflow:auto;padding-right:4px}
 .grid{display:grid;grid-template-columns:repeat(11,50px);gap:var(--gap-slot);justify-content:center}
 .slot .glyph{font-family:var(--font-display);font-size:19px}
+/* 悬停速览防出界：统一向下弹（滚动容器内上方会被裁）+ 最左列左对齐、最右列右对齐 */
+.slot .ipop{bottom:auto;top:calc(100% + 10px)}
+.slot .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+.slot:nth-child(11n+1) .ipop{left:-4px;transform:none}
+.slot:nth-child(11n+1) .ipop::after{left:16px;transform:none}
+.slot:nth-child(11n) .ipop{left:auto;right:-4px;transform:none}
+.slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
 .wfoot{display:flex;align-items:center;justify-content:center;margin-top:16px}
 .wfoot .btn{min-width:118px}
 </style>
@@ -54,22 +61,45 @@
 </div></div>
 <script src="../stage.js"></script>
 <script>
-/* 11 列 × 28 行滚动网格：展示前两排有货，其余留空（可滚动） */
+/* 11 列 × 28 行滚动网格：展示前两排有货，其余留空（可滚动）。
+   图标与背包统一（slot--qN 品质边框）+ .ipop 悬停速览。 */
 const ITEMS = [
-  [0,'q2','药','×99'],[1,'q2','药','×99'],[2,'q1','药','×99'],[3,'q1','魔','×99'],
-  [5,'q2','卷','×12'],[7,'q3','盔','×2'],[9,'q4','袍','×1'],[11,'q1','木','×30'],
-  [13,'q2','矿','×64'],[16,'q3','戒','×1'],[18,'q2','书','×3'],[20,'q5','刃','×1'],
-  [22,'q1','草','×17'],[24,'q2','符','×9'],[26,'q1','布','×22'],[28,'q2','丹','×6'],
-  [30,'q3','靴','×1'],[32,'q6','印','×1'],[34,'q1','肉','×8'],[36,'q2','钱','×9']
+  [0,'q2','药','×99','金创药（大）','药品 · 回复',[['回复','600 生命']],'回收 40 绑定元宝'],
+  [1,'q2','药','×99','魔法药（大）','药品 · 回复',[['回复','480 法力']],'回收 40 绑定元宝'],
+  [2,'q1','药','×99','金创药（小）','药品 · 回复',[['回复','150 生命']],'回收 10 绑定元宝'],
+  [3,'q1','魔','×99','魔法药（小）','药品 · 回复',[['回复','120 法力']],'回收 10 绑定元宝'],
+  [5,'q2','卷','×12','传送卷轴','道具 · 常用',[['效果','传送至回城点']],'回收 15 绑定元宝'],
+  [7,'q3','盔','×2','青铜战盔','防具 · 头 · 35 级',[['物防','28-35']],'回收 260 绑定元宝'],
+  [9,'q4','袍','×1','天师法袍','防具 · 衣 · 38 级',[['魔防','40-52'],['战斗力','1,860']],'回收 700 绑定元宝'],
+  [11,'q1','木','×30','强化木','材料 · 强化',[['强化','+1 攻击/个']],'回收 8 绑定元宝'],
+  [13,'q2','矿','×64','铁矿石','材料 · 锻造',[['锻造','武器/防具']],'回收 6 绑定元宝'],
+  [16,'q3','戒','×1','青玉戒指','饰品 · 戒指',[['魔攻','12-16']],'回收 320 绑定元宝'],
+  [18,'q2','书','×3','技能书·刺杀剑法','秘籍 · 修炼',[['修炼','刺杀剑法 Lv.1']],'右键使用 · 回收 50 绑定元宝'],
+  [20,'q5','刃','×1','屠龙·裂空','武器 · 40 级 · 传说',[['攻击','186'],['战斗力','2,140']],'回收 1,200 绑定元宝'],
+  [22,'q1','草','×17','荒漠血草','任务 · 采集',[['用途','任务「采集荒漠血草」']],'任务物品 · 不可回收'],
+  [24,'q2','符','×9','护身符','道具 · 保命',[['效果','5 秒减伤 20%']],'左键使用 · 回收 24 绑定元宝'],
+  [26,'q1','布','×22','粗布','材料 · 缝纫',[['缝纫','防具/披风']],'回收 5 绑定元宝'],
+  [28,'q2','丹','×6','小还丹','药品 · 解毒',[['效果','解除中毒']],'左键使用 · 回收 30 绑定元宝'],
+  [30,'q3','靴','×1','追风靴','防具 · 靴 · 36 级',[['物防','18-24'],['移速','+5%']],'回收 300 绑定元宝'],
+  [32,'q6','印','×1','沙城帅印','特殊 · 城主信物',[['战斗力','+3,000']],'不可交易 · 不可丢弃'],
+  [34,'q1','肉','×8','沙羊肉','消耗 · 食用',[['效果','10 分钟回复生命']],'左键使用 · 回收 12 绑定元宝'],
+  [36,'q2','钱','×9','元宝袋','礼包 · 随机',[['开出','100-500 绑定元宝']],'右键开启 · 不可回收']
 ];
 const QCOLOR = {q1:'var(--q-common)',q2:'var(--q-fine)',q3:'var(--q-rare)',q4:'var(--q-epic)',q5:'var(--q-legend)',q6:'var(--q-myth)'};
+const QLABEL = {q1:'普通',q2:'优秀',q3:'稀有',q4:'史诗',q5:'传说',q6:'神话'};
 const grid = document.getElementById('wh');
 let html = '';
 for (let i = 0; i < 308; i++){
   const it = ITEMS.find(x => x[0] === i);
   if (it){
-    const [, q, glyph, num] = it;
-    html += `<div class="slot ${q}"><span class="glyph" style="color:${QCOLOR[q]}">${glyph}</span>${num ? `<span class="slot-num">${num}</span>` : ''}</div>`;
+    const [, q, glyph, num, name, type, attrs, tip] = it;
+    const pop = `<div class="ipop">
+        <div class="nm" style="color:${QCOLOR[q]}">${name}</div>
+        <div class="tp">${type} · ${QLABEL[q]}</div>
+        ${attrs.map(([k,v]) => `<div class="at"><span>${k}</span><b>${v}</b></div>`).join('')}
+        <div class="tip">${tip}</div>
+      </div>`;
+    html += `<div class="slot slot--${q}"><span class="glyph" style="color:${QCOLOR[q]}">${glyph}</span>${num ? `<span class="slot-num">${num}</span>` : ''}${pop}</div>`;
   } else {
     html += `<div class="slot slot--empty"></div>`;
   }

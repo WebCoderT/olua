@@ -24,8 +24,14 @@
 .bag-foot .btn.warn{border-color:rgba(217,162,39,.65);color:#F3DEA6;background:linear-gradient(180deg,#3A2C10,#241A0A)}
 .count-line{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px;
   font-size:11px;color:var(--text-4);letter-spacing:.06em}
-/* 悬停详情跟随在格子右上（面板内层相对定位） */
-.tip-pos{position:absolute;left:316px;top:104px;z-index:50}
+/* 悬停详情：每个物品格内嵌 .ipop（ui.css 组件），鼠标放上去即弹出 */
+/* 边缘格防出界：最左列左对齐、最右列右对齐；首行改向下弹 */
+.slot:nth-child(11n+1) .ipop{left:-4px;transform:none}
+.slot:nth-child(11n+1) .ipop::after{left:16px;transform:none}
+.slot:nth-child(11n) .ipop{left:auto;right:-4px;transform:none}
+.slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
+.slot:nth-child(-n+11) .ipop{bottom:auto;top:calc(100% + 10px)}
+.slot:nth-child(-n+11) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
 </style>
 </head>
 <body>
@@ -56,42 +62,57 @@
         </div>
       </div>
         <div class="panel-foot"><span>右键穿戴 · 左键使用/喝药 · 拖拽换位</span><span>回收可得绑定元宝</span></div>
-
-        <!-- 悬停详情：跟随锚点，默认在上方，放不下翻到下方 -->
-        <div class="tip tip-pos">
-      <div class="tip-head"><b style="color:var(--q-legend)">屠龙·裂空</b><span class="badge badge--gold">传说</span></div>
-      <div class="tip-line"><span>部位</span><span>武器</span></div>
-      <div class="tip-line"><span>等级</span><span>40</span></div>
-      <div class="tip-line"><span>攻击</span><span>186</span></div>
-      <div class="tip-line"><span>战斗力</span><span>2,140</span></div>
-      <div class="tip-line"><span>回收价</span><span>1,200 绑定元宝</span></div>
-      <div class="tip-desc">按住 Ctrl 与身上装备对比</div>
-        </div>
       </div>
     </div>
 
 </div></div>
 <script src="../stage.js"></script>
 <script>
-/* 生成 11×7 背包：有品质、有数量、有空格；一格处于拖拽、一格是落点 */
+/* 生成 11×7 背包：有品质、有数量、有空格；一格处于拖拽、一格是落点。
+   每个物品格带 .ipop 悬停速览（图标与全站统一，品质边框用 slot--qN）。 */
 const ITEMS = [
-  [0,'q5','屠',''],[1,'q3','盔','×1'],[2,'q2','药','×12'],[4,'q4','袍','×1'],
-  [7,'q1','木','×30'],[9,'q3','戒','×2'],[13,'q2','卷','×5'],[15,'q4','玉','×1'],
-  [17,'q1','矿','×64'],[22,'q3','靴','×1'],[24,'q2','符','×9'],[26,'q6','印','×1'],
-  [29,'q2','药','×8'],[33,'q3','链','×1'],[36,'q5','刃','×1'],[40,'q1','布','×22'],
-  [44,'q4','弓','×1'],[47,'q2','书','×3'],[51,'q3','甲','×1'],[55,'q2','丹','×6'],
-  [58,'q1','草','×17'],[63,'q4','冠','×1'],[66,'q2','钱','×9'],[70,'q3','盾','×1'],
-  [74,'q2','酒','×4']
+  [0,'q5','屠','','屠龙·裂空','武器 · 40 级 · 传说',[['攻击','186'],['战斗力','2,140']],'回收 1,200 绑定元宝 · Ctrl 对比身上装备'],
+  [1,'q3','盔','×1','青铜战盔','防具 · 头 · 35 级',[['物防','28-35']],'回收 260 绑定元宝'],
+  [2,'q2','药','×12','金创药（中）','药品 · 回复',[['回复','300 生命']],'左键使用 · 回收 20 绑定元宝'],
+  [4,'q4','袍','×1','天师法袍','防具 · 衣 · 38 级',[['魔防','40-52'],['战斗力','1,860']],'回收 700 绑定元宝'],
+  [7,'q1','木','×30','强化木','材料 · 强化',[['强化','+1 攻击/个']],'回收 8 绑定元宝'],
+  [9,'q3','戒','×2','青玉戒指','饰品 · 戒指',[['魔攻','12-16']],'回收 320 绑定元宝'],
+  [13,'q2','卷','×5','传送卷轴','道具 · 常用',[['效果','传送至回城点']],'左键使用 · 回收 15 绑定元宝'],
+  [15,'q4','玉','×1','血玉佩','饰品 · 玉佩',[['生命','+420'],['战斗力','980']],'回收 680 绑定元宝'],
+  [17,'q1','矿','×64','铁矿石','材料 · 锻造',[['锻造','武器/防具']],'回收 6 绑定元宝'],
+  [22,'q3','靴','×1','追风靴','防具 · 靴 · 36 级',[['物防','18-24'],['移速','+5%']],'回收 300 绑定元宝'],
+  [24,'q2','符','×9','护身符','道具 · 保命',[['效果','5 秒减伤 20%']],'左键使用 · 回收 24 绑定元宝'],
+  [26,'q6','印','×1','沙城帅印','特殊 · 城主信物',[['战斗力','+3,000']],'不可交易 · 不可丢弃'],
+  [29,'q2','药','×8','魔法药（中）','药品 · 回复',[['回复','240 法力']],'左键使用 · 回收 20 绑定元宝'],
+  [33,'q3','链','×1','狼牙项链','饰品 · 项链',[['攻击','10-14']],'回收 340 绑定元宝'],
+  [36,'q5','刃','×1','倚天·寒芒','武器 · 40 级 · 传说',[['攻击','178'],['战斗力','2,050']],'回收 1,150 绑定元宝 · Ctrl 对比身上装备'],
+  [40,'q1','布','×22','粗布','材料 · 缝纫',[['缝纫','防具/披风']],'回收 5 绑定元宝'],
+  [44,'q4','弓','×1','鹰啸弓','武器 · 远程 · 39 级',[['攻击','152'],['战斗力','1,720']],'回收 820 绑定元宝'],
+  [47,'q2','书','×3','技能书·烈火剑法','秘籍 · 修炼',[['修炼','烈火剑法 Lv.1']],'右键使用 · 回收 50 绑定元宝'],
+  [51,'q3','甲','×1','锁子甲','防具 · 衣 · 34 级',[['物防','36-44']],'回收 380 绑定元宝'],
+  [55,'q2','丹','×6','小还丹','药品 · 解毒',[['效果','解除中毒']],'左键使用 · 回收 30 绑定元宝'],
+  [58,'q1','草','×17','荒漠血草','任务 · 采集',[['用途','任务「采集荒漠血草」']],'任务物品 · 不可回收'],
+  [63,'q4','冠','×1','银狮冠','防具 · 头 · 38 级',[['物防','30-38'],['战斗力','1,240']],'回收 760 绑定元宝'],
+  [66,'q2','钱','×9','元宝袋','礼包 · 随机',[['开出','100-500 绑定元宝']],'右键开启 · 不可回收'],
+  [70,'q3','盾','×1','玄铁盾','防具 · 副手 · 35 级',[['物防','22-30'],['格挡','+8%']],'回收 360 绑定元宝'],
+  [74,'q2','酒','×4','烧刀子','消耗 · 增益',[['效果','攻击 +10%（5 分钟）']],'左键使用 · 回收 18 绑定元宝']
 ];
 const QCOLOR = {q1:'var(--q-common)',q2:'var(--q-fine)',q3:'var(--q-rare)',q4:'var(--q-epic)',q5:'var(--q-legend)',q6:'var(--q-myth)'};
+const QLABEL = {q1:'普通',q2:'优秀',q3:'稀有',q4:'史诗',q5:'传说',q6:'神话'};
 const grid = document.getElementById('bag');
 let html = '';
 for (let i = 0; i < 77; i++){
   const it = ITEMS.find(x => x[0] === i);
   const cls = i === 24 ? 'slot--dragging' : (i === 12 ? 'slot--target' : '');
   if (it){
-    const [, q, glyph, num] = it;
-    html += `<div class="slot ${q} ${cls}"><span class="glyph" style="color:${QCOLOR[q]}">${glyph}</span>${num ? `<span class="slot-num">${num}</span>` : ''}</div>`;
+    const [, q, glyph, num, name, type, attrs, tip] = it;
+    const pop = `<div class="ipop">
+        <div class="nm" style="color:${QCOLOR[q]}">${name}</div>
+        <div class="tp">${type} · ${QLABEL[q]}</div>
+        ${attrs.map(([k,v]) => `<div class="at"><span>${k}</span><b>${v}</b></div>`).join('')}
+        <div class="tip">${tip}</div>
+      </div>`;
+    html += `<div class="slot slot--${q} ${cls}"><span class="glyph" style="color:${QCOLOR[q]}">${glyph}</span>${num ? `<span class="slot-num">${num}</span>` : ''}${pop}</div>`;
   } else {
     html += `<div class="slot slot--empty ${cls}"></div>`;
   }
