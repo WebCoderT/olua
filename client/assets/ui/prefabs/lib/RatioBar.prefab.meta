@@ -1,9 +1,13 @@
 {
-  "ver": "4.0.24",
+  "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
   "uuid": "8b535515-02fb-4ed5-8aeb-13208d2d74b8",
-  "files": [],
+  "files": [
+    ".json"
+  ],
   "subMetas": {},
-  "userData": {}
+  "userData": {
+    "syncNodeName": "RatioBar"
+  }
 }
