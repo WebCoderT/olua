@@ -1,4 +1,4 @@
-import { Color, Graphics, instantiate, Label, Node, Prefab, Size, UITransform, Vec2, isValid } from "cc";
+import { Color, Graphics, Label, Node, Size, UITransform, Vec2, isValid } from "cc";
 import QuestStore from "../../core/QuestStore";
 import type { QuestView } from "../../core/QuestStore";
 import SoundManager from "../../core/SoundManager";
@@ -31,12 +31,6 @@ import QuestTrackerView from "./QuestTrackerView";
  * `configs/layout/hud` 的 questTrackerLayout 注释。
  */
 export default class QuestTracker extends Node {
-  /** 由 Game 场景在 start 时注入（同其它 HUD 固定件口径，不走 resources.load） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    QuestTracker.prefab = prefab;
-  }
-
   /** 打开任务面板（由 BottomBar 持有的那个弹窗提供） */
   private readonly onOpen: () => void;
   /** 打开任务详情弹窗（#1191，BottomBar 持有的 QuestDetailDialog） */
@@ -46,7 +40,7 @@ export default class QuestTracker extends Node {
   /** prefab 路径的标题行零件（缺注入时是 null） */
   private view: QuestTrackerView | null = null;
 
-  constructor(onOpen: () => void, onOpenDetail: () => void) {
+  constructor(onOpen: () => void, onOpenDetail: () => void, trackerNode: Node) {
     super("quest_tracker");
     this.onOpen = onOpen;
     this.onOpenDetail = onOpenDetail;
@@ -66,8 +60,9 @@ export default class QuestTracker extends Node {
     this.on(Node.EventType.TOUCH_END, () => this.onOpen(), this);
     // 点击音（#685）：整块追踪栏是「开任务面板」的按钮
     SoundManager.bindClick(this);
-    // 标题行（标题 / 计数 / 渐隐细线 / 「详」按钮）只有一份在 prefab（#1632 批 4）
-    this.view = QuestTracker.mount(this, this.onOpenDetail);
+    // 标题行（标题 / 计数 / 渐隐细线 / 「详」按钮）只有一份在 prefab（#1632 批 4）；
+    // #1829 起实例直接住在 Game.scene（不再运行时 instantiate）
+    this.view = QuestTracker.mount(this, this.onOpenDetail, trackerNode);
     this.unsubscribe = QuestStore.onChange(() => this.render());
     this.render();
   }
@@ -80,21 +75,19 @@ export default class QuestTracker extends Node {
     }
   }
 
-  /** 挂 prefab（优先）：标题行来自 prefab，「详」按钮的点击在这里接一次（不随重画重复注册） */
-  private static mount(host: Node, onOpenDetail: () => void): QuestTrackerView | null {
-    const prefab = QuestTracker.prefab;
-    if (!prefab) {
-      console.warn("[quest-tracker] prefab 未注入：请确认 Game 场景的 questTrackerPrefab 字段已绑定");
+  /** 挂场景里的 prefab 实例（优先）：标题行来自 prefab，「详」按钮的点击在这里接一次（不随重画重复注册） */
+  private static mount(host: Node, onOpenDetail: () => void, trackerNode: Node): QuestTrackerView | null {
+    if (!trackerNode) {
+      console.warn("[quest-tracker] 场景节点未注入：请确认 Game 场景的 questTrackerNode 字段已绑定");
       return null;
     }
-    const instance = instantiate(prefab) as Node;
-    const view = instance.getComponent(QuestTrackerView);
+    const view = trackerNode.getComponent(QuestTrackerView);
     if (!view || !view.isComplete()) {
       console.warn("[quest-tracker] prefab 缺 QuestTrackerView 或零件未绑，退回代码绘制");
-      instance.destroy();
+      trackerNode.destroy();
       return null;
     }
-    host.addChild(instance);
+    host.addChild(trackerNode);
     // 「详」按钮自己吃点击（ToneButton 自带拦穿透与点击音），不冒泡成整块的「开面板」
     view.detail!.on(Node.EventType.TOUCH_END, () => onOpenDetail(), host);
     return view;

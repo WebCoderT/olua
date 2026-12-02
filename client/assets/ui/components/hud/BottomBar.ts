@@ -1,4 +1,4 @@
-import { instantiate, Node, Prefab } from "cc";
+import { Node, Prefab } from "cc";
 import { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
@@ -40,8 +40,9 @@ const SETTINGS_KEY = "settings";
  *
  * #1813：底部栏 prefab 已填满 —— 七颗功能按钮 / 五格快捷键 / 经验条 / 血蓝球 /
  * 挂机开关 / 两颗成长入口全部是 prefab 里的嵌套实例（生成器
- * `gen-bottom-bar-prefab.cjs` 是唯一来源），本类只负责：
- * 1. 实例化 prefab 挂到自己下面（几何全在 prefab，门面不再设尺寸 / 挪位置）；
+ * `gen-bottom-bar-prefab.cjs` 是唯一来源）；#1829 起实例直接住在 Game.scene（不再运行时
+ * instantiate），本类只负责：
+ * 1. 把场景里的 prefab 实例挂到自己下面（几何全在 prefab，门面不再设尺寸 / 挪位置）；
  * 2. 按 `BottomBarView` 的引用把各实例交给对应控制器，只传数据 / 绑事件；
  * 3. 持有各功能弹窗（打开入口共用同一实例）。
  */
@@ -83,21 +84,20 @@ export default class BottomBar extends Node {
   /** 快捷键栏锚点（引导「打怪」那一步指这里） */
   private shortcutAnchor: Node | null = null;
 
-  constructor(role: Role, prefab: Prefab, chatPrefab: Prefab, chatRowPrefab: Prefab | null = null) {
+  constructor(role: Role, barNode: Node, chatPrefab: Prefab, chatRowPrefab: Prefab | null = null) {
     super("bottom_bar");
     // 注册弹窗，供数据层刷新：装备穿脱后的槽位/内观（StorageManager 装备变更流程）、背包显示（拾取/使用物品）
     RoleUIManager.registerRoleInfoDialog(this.roleInfoDialog);
     RoleUIManager.registerBagDialog(this.bagDialog);
     // 聊天窗的 prefab 由 Game 一并注入（聊天窗自身也是 prefab 化的，#1361）
     this.chatDialog = new ChatDialog(chatPrefab, chatRowPrefab);
-    if (!prefab) {
-      console.warn("[bottom-bar] prefab 未注入：请确认 Game 场景的 bottomBarPrefab 字段已绑定");
+    if (!barNode) {
+      console.warn("[bottom-bar] 场景节点未注入：请确认 Game 场景的 bottomBarNode 字段已绑定");
       return;
     }
-    // 实例化填满的 prefab：外观整树挂进来，门面自身不带任何几何（#1813）
-    const instance = instantiate(prefab) as Node;
-    instance.setParent(this);
-    const view = instance.getComponent(BottomBarView);
+    // 场景里的 prefab 实例整树挂进来（gen-game-scene.cjs 烘进 Game.scene，#1829）：外观全在 prefab
+    barNode.setParent(this);
+    const view = barNode.getComponent(BottomBarView);
     if (!view || !view.isComplete()) {
       console.warn("[bottom-bar] prefab 缺 BottomBarView 或零件未绑，底部栏停在骨架");
       return;

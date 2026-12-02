@@ -109,7 +109,7 @@ export default class SmallMap extends Node {
   /** 路线当前是否已画出（无路线时据此决定是否要清空绘制层，避免每帧对空层调用 clear） */
   private routeDrawn = false;
 
-  constructor(roleDisplay: RoleDisplay, prefab: Prefab, entryPrefab: Prefab) {
+  constructor(roleDisplay: RoleDisplay, mapNode: Node, entryPrefab: Prefab) {
     super("small_map");
     this.roleDisplay = roleDisplay;
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay);
@@ -120,20 +120,21 @@ export default class SmallMap extends Node {
     });
     // 公告板自己拉公告；未读数变化通过回调回到这里（红点长什么样是 HUD 的事）
     this.announcementDialog = new AnnouncementBoardDialog((unread) => this.setAnnouncementUnread(unread));
-    if (!prefab) {
-      console.warn("[small-map] prefab 未注入：请确认 Game 场景的 smallMapPrefab 字段已绑定");
+    if (!mapNode) {
+      console.warn("[small-map] 场景节点未注入：请确认 Game 场景的 smallMapNode 字段已绑定");
       return;
     }
     if (!entryPrefab) {
       console.warn("[small-map] rail 按钮 prefab 未注入：请确认 Game 场景的 mapEntryButtonPrefab 字段已绑定");
     }
-    // 实例化 prefab：把根节点子树挂到 this（#1361：面板/标题/摆位锚点都在 prefab，编辑器可视化改）
-    const instance = instantiate(prefab) as Node;
-    this.addComponent(UITransform).setContentSize(instance.getComponent(UITransform)!.contentSize);
-    const children = instance.children.slice();
+    // 场景里的 prefab 实例（gen-game-scene.cjs 烘进 Game.scene，#1829）：收养子件到本节点
+    //（#1361：面板/标题/摆位锚点都在 prefab，编辑器可视化改），壳体收养完即销毁
+    this.addComponent(UITransform).setContentSize(mapNode.getComponent(UITransform)!.contentSize);
+    const children = mapNode.children.slice();
     for (const child of children) child.setParent(this);
     // 根位置以 prefab 为准（#1359 口径）
-    this.setPosition(instance.position.x, instance.position.y, 0);
+    this.setPosition(mapNode.position.x, mapNode.position.y, 0);
+    mapNode.destroy();
     const paths = smallMapPrefab.nodes;
     const nodeOf = (path: string): Node | null => {
       const found = this.getChildByPath(path);

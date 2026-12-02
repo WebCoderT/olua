@@ -1,4 +1,4 @@
-import { instantiate, Node, Prefab, UITransform, Vec2 } from "cc";
+import { Node, UITransform, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { joystickLayout, uiImages } from "../../../configs/hudLayout";
 import JoystickView from "./JoystickView";
@@ -17,22 +17,17 @@ import JoystickView from "./JoystickView";
  * 尺寸/手柄尺寸见 configs/hudLayout.joystickLayout，图片来源见 uiImages。
  */
 export default class Joystick extends Node {
-  /** 由 Game 场景在 start 时注入（同其它 HUD 固定件口径，不走 resources.load） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    Joystick.prefab = prefab;
-  }
-
   /** 手柄节点（拖动时由输入层摆位；初始停在底座正中间） */
   private handle: Node;
 
-  constructor() {
+  constructor(joystickNode: Node) {
     super("joystick");
-    // 主体尺寸与位置是配置固定值，构造时一次设好（窗口变化不重排）；无 prefab 时零件自己拼
+    // 主体尺寸与位置是配置固定值，构造时一次设好（窗口变化不重排）；prefab 实例在场景里
+    // 缺省隐藏（#1829 起不再运行时 instantiate）—— 只有触屏设备才会走到这里把它点亮
     const { size, position, handleSize } = joystickLayout;
     const transform = this.getComponent(UITransform) ?? this.addComponent(UITransform);
     this.setPosition(position.x, position.y, 0);
-    const view = Joystick.mount(this, transform);
+    const view = Joystick.mount(this, transform, joystickNode);
     if (view) {
       this.handle = view.handle!.node;
       return;
@@ -45,23 +40,23 @@ export default class Joystick extends Node {
     this.addChild(this.handle);
   }
 
-  /** 挂 prefab（优先）；缺注入 / 缺件返回 null，由调用方退回旧拼装 */
-  private static mount(host: Node, transform: UITransform): JoystickView | null {
-    const prefab = Joystick.prefab;
-    if (!prefab) {
-      console.warn("[joystick] prefab 未注入：请确认 Game 场景的 joystickPrefab 字段已绑定");
+  /** 挂场景里的 prefab 实例（优先）；缺注入 / 缺件返回 null，由调用方退回旧拼装 */
+  private static mount(host: Node, transform: UITransform, joystickNode: Node): JoystickView | null {
+    if (!joystickNode) {
+      console.warn("[joystick] 场景节点未注入：请确认 Game 场景的 joystickNode 字段已绑定");
       return null;
     }
-    const instance = instantiate(prefab) as Node;
-    const view = instance.getComponent(JoystickView);
+    const view = joystickNode.getComponent(JoystickView);
     if (!view || !view.isComplete()) {
       console.warn("[joystick] prefab 缺 JoystickView 或零件未绑，退回代码绘制");
-      instance.destroy();
+      joystickNode.destroy();
       return null;
     }
-    const prefabSize = instance.getComponent(UITransform)?.contentSize;
+    // 触屏设备才走到这里：把场景里缺省隐藏的实例点亮
+    joystickNode.active = true;
+    host.addChild(joystickNode);
+    const prefabSize = joystickNode.getComponent(UITransform)?.contentSize;
     if (prefabSize) transform.setContentSize(prefabSize);
-    host.addChild(instance);
     return view;
   }
 

@@ -182,14 +182,14 @@ try {
   for (const gone of ["bottomNavButtonPrefab", "shortcutKeySlotPrefab", "growthEntryPrefab", "autoFightButtonPrefab", "roleExpBarPrefab", "roleOrbPrefab"]) {
     check(`Game：已删子件 @property ${gone} 不回流`, !new RegExp(`\\b${gone}: Prefab`).test(game));
   }
-  check("Game：构造 BottomBar 只传四份 prefab（全部子件在 BottomBar.prefab 里）",
-    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.chatMessageRowPrefab\)/.test(game));
+  check("Game：构造 BottomBar 传场景节点 + 两份聊天 prefab（#1829 实例住场景）",
+    /new BottomBar\(role, this\.bottomBarNode!, this\.chatBoxPrefab!, this\.chatMessageRowPrefab\)/.test(game));
   check("Game.scene：孤儿 prefab 字段已清（与 Game.ts 的 @property 一一对应）",
-    !/"(bottomNavButtonPrefab|shortcutKeySlotPrefab|growthEntryPrefab|autoFightButtonPrefab|roleExpBarPrefab|roleOrbPrefab)"/.test(gameScene));
+    !/"(bottomNavButtonPrefab|shortcutKeySlotPrefab|growthEntryPrefab|autoFightButtonPrefab|roleExpBarPrefab|roleOrbPrefab|bottomBarPrefab)"/.test(gameScene));
 
   const barFacade = read("assets/ui/components/hud/BottomBar.ts");
-  check("BottomBar 门面：实例化填满的 prefab 挂自己下面", /const instance = instantiate\(prefab\) as Node/.test(barFacade) && /instance\.setParent\(this\)/.test(barFacade));
-  check("BottomBar 门面：按 BottomBarView 引用分发子件", /instance\.getComponent\(BottomBarView\)/.test(barFacade) && /view\.isComplete\(\)/.test(barFacade));
+  check("BottomBar 门面：场景里的 prefab 实例挂自己下面", /barNode\.setParent\(this\)/.test(barFacade));
+  check("BottomBar 门面：按 BottomBarView 引用分发子件", /barNode\.getComponent\(BottomBarView\)/.test(barFacade) && /view\.isComplete\(\)/.test(barFacade));
   check("BottomBar 门面：缺件告警不半残打开", /console\.warn\("\[bottom-bar\] prefab 缺 BottomBarView/.test(barFacade));
   check("BottomBar 门面：不再改样式 / 自摆位（几何全在 prefab）",
     !/setContentSize|setPosition\(|addComponent\(Graphics\)|GameUiHelper\.create(VectorBar|RoundOrb|GlassPlate|Node|Label|Sprite)/.test(barFacade));

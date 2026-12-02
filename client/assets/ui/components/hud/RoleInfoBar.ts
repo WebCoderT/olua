@@ -1,4 +1,4 @@
-import { instantiate, Label, Node, Prefab, Sprite, UITransform } from "cc";
+import { Label, Node, Sprite, UITransform } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import RoleUIManager from "../../core/RoleUIManager";
@@ -63,21 +63,22 @@ export default class RoleInfoBar extends Node {
   /** 上一次显示的战斗力（变化检测基准；构造时初始化，首次刷新不弹 ±提示） */
   private shownCombat: number;
 
-  constructor(role: Role, prefab: Prefab) {
+  constructor(role: Role, barNode: Node) {
     super("role_info_bar");
     this.isSelf = role.relationShip === RELATION_SHIP.SELF;
     this.shownCombat = role.combat;
 
-    if (!prefab) {
-      console.warn("[role-info-bar] prefab 未注入：请确认 Game 场景的 roleInfoBarPrefab 字段已绑定");
+    if (!barNode) {
+      console.warn("[role-info-bar] 场景节点未注入：请确认 Game 场景的 roleInfoBarNode 字段已绑定");
       return;
     }
-    // 实例化 prefab：把根节点子树挂到 this（this 本身就是信息栏根节点，契约不变）
-    const instance = instantiate(prefab) as Node;
-    this.addComponent(UITransform).setContentSize(instance.getComponent(UITransform)!.contentSize);
-    const children = instance.children.slice();
+    // 场景里的 prefab 实例（gen-game-scene.cjs 烘进 Game.scene，#1829）：收养子件到本节点
+    //（this 就是信息栏根节点，契约不变），壳体收养完即销毁 —— 视觉与旧 instantiate 路径一致
+    this.addComponent(UITransform).setContentSize(barNode.getComponent(UITransform)!.contentSize);
+    const children = barNode.children.slice();
     for (const child of children) child.setParent(this);
-    this.applyFixedPosition(instance.position);
+    this.applyFixedPosition(barNode.position);
+    barNode.destroy();
 
     const nodes = roleInfoBarPrefab.nodes;
     // 取用器找不到节点/组件只告警不崩（#1357）：报出具体路径，层级错位一眼定位，

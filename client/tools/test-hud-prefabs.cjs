@@ -148,14 +148,25 @@ try {
         check(`${name} 缺契约节点 ${key}="${p}"`, !!resolvePath(objs, p));
       }
     }
-    // 场景注入 uuid == prefab meta uuid
-    const injected = new RegExp(`"${name.charAt(0).toLowerCase() + name.slice(1).replace(/[A-Z]/g, (c) => c)}"`).test("");
-    const field = name === "ChatBox" ? "chatBoxPrefab" : `${name.charAt(0).toLowerCase() + name.slice(1)}Prefab`;
-    const sceneUuid = new RegExp(`"${field}"\\s*:\\s*\\{\\s*"__uuid__"\\s*:\\s*"([0-9a-f-]+)"`).exec(sceneText);
-    check(`Game.scene 注入 ${field}`, !!sceneUuid);
-    check(`${field} 场景 uuid == prefab meta uuid`, !!sceneUuid && sceneUuid[1] === meta.uuid,
-      sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
-    void injected;
+    // 场景注入：ChatBox 仍走 @property(Prefab) uuid（弹窗按需实例化，#1361）；
+    // SmallMap / BottomBar / MessageLog #1829 起实例直接住在 Game.scene —— 断言 Game 组件的
+    // <field>Node 指向 hud/<Name>.prefab 的实例根（PrefabInfo.asset == prefab meta uuid）
+    const sceneObjs = JSON.parse(sceneText);
+    if (name === "ChatBox") {
+      const field = "chatBoxPrefab";
+      const sceneUuid = new RegExp(`"${field}"\\s*:\\s*\\{\\s*"__uuid__"\\s*:\\s*"([0-9a-f-]+)"`).exec(sceneText);
+      check(`Game.scene 注入 ${field}`, !!sceneUuid);
+      check(`${field} 场景 uuid == prefab meta uuid`, !!sceneUuid && sceneUuid[1] === meta.uuid,
+        sceneUuid && `scene=${sceneUuid[1]} meta=${meta.uuid}`);
+    } else {
+      const field = `${name.charAt(0).toLowerCase() + name.slice(1)}Node`;
+      const comp = sceneObjs.find((o) => o && typeof o[field]?.__id__ === "number");
+      check(`Game.scene 注入 ${field}`, !!comp);
+      const stub = comp && sceneObjs[comp[field].__id__];
+      const info = stub && stub._prefab ? sceneObjs[stub._prefab.__id__] : null;
+      check(`${field} 指向 ${name}.prefab 实例根`, !!info && info.asset?.__uuid__ === meta.uuid,
+        info && `asset=${info.asset?.__uuid__} meta=${meta.uuid}`);
+    }
   }
 
   // VectorPlate 在位：SmallMap/Panel、ChatBox/Box、MessageLog/Plate
@@ -302,20 +313,28 @@ try {
   }
 
   // ── B. 接线 ──
-  for (const field of ["smallMapPrefab", "bottomBarPrefab", "messageLogPrefab", "chatBoxPrefab", "mapEntryButtonPrefab", "chatMessageRowPrefab"]) {
+  // #1829 起小地图 / 底栏 / 消息记录的实例直接住 Game.scene：Game 收 @property(Node)；
+  // ChatBox / rail 按钮 / 消息行仍是按需实例化的 prefab（uuid 注入）
+  for (const field of ["smallMapNode", "bottomBarNode", "messageLogNode"]) {
+    check(`Game 有 @property(Node) ${field}`,
+      new RegExp(`@property\\(\\{\\s*type:\\s*Node\\s*\\}\\)[\\s\\S]{0,220}${field}`).test(game));
+  }
+  for (const field of ["chatBoxPrefab", "mapEntryButtonPrefab", "chatMessageRowPrefab"]) {
     check(`Game 有 @property(Prefab) ${field}`,
       new RegExp(`@property\\(\\{\\s*type:\\s*Prefab\\s*\\}\\)[\\s\\S]{0,220}${field}`).test(game));
   }
+  check("Game 已删 HUD prefab 字段不回流（实例住场景，#1829）",
+    !/\b(smallMapPrefab|bottomBarPrefab|messageLogPrefab): Prefab/.test(game));
   check("Game 已删子件 @property growthEntryPrefab 不回流（成长入口在 BottomBar.prefab，#1813）",
     !/\bgrowthEntryPrefab: Prefab/.test(game));
-  check("Game 构造 BottomBar 只传 prefab + 聊天 prefab + 消息行 prefab（子件全在 BottomBar.prefab，#1813）",
-    /new BottomBar\(role, this\.bottomBarPrefab!, this\.chatBoxPrefab!, this\.chatMessageRowPrefab\)/.test(game));
-  check("Game 构造 SmallMap 传 prefab + rail 按钮 prefab", /new SmallMap\(this\.roleDisplay, this\.smallMapPrefab!, this\.mapEntryButtonPrefab!\)/.test(game));
-  check("Game 构造 MessageLog 传 prefab", /new MessageLog\(this\.messageLogPrefab!\)/.test(game));
+  check("Game 构造 BottomBar 传场景节点 + 聊天 prefab + 消息行 prefab（#1829 实例住场景）",
+    /new BottomBar\(role, this\.bottomBarNode!, this\.chatBoxPrefab!, this\.chatMessageRowPrefab\)/.test(game));
+  check("Game 构造 SmallMap 传场景节点 + rail 按钮 prefab", /new SmallMap\(this\.roleDisplay, this\.smallMapNode!, this\.mapEntryButtonPrefab!\)/.test(game));
+  check("Game 构造 MessageLog 传场景节点", /new MessageLog\(this\.messageLogNode!\)/.test(game));
 
   // 代码不再自定位 / 不再引用已搬进 prefab 的配置
   const smallMap = read("assets/ui/components/hud/SmallMap.ts");
-  check("SmallMap 根位置取 prefab 实例位置", /this\.setPosition\(instance\.position\.x, instance\.position\.y, 0\)/.test(smallMap));
+  check("SmallMap 根位置取场景实例位置（收养后即销毁壳体）", /this\.setPosition\(mapNode\.position\.x, mapNode\.position\.y, 0\)/.test(smallMap));
   check("SmallMap 不再引用配置定位（position/entryGridPosition/positionBar/contentPosition）",
     !/smallMapLayout\.(position|entryGridPosition|positionBar|contentPosition)/.test(smallMap));
   // #1407：rail 按钮样式来自 MapEntryButton prefab —— createRailTextButton 手拼必须删，
@@ -337,15 +356,15 @@ try {
       && !/fillColor|fontSize|textColor/.test(railButtonBody));
 
   const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
-  // #1813：几何全在 prefab，门面只 setParent —— 不再自定位 / 设尺寸
-  check("BottomBar 几何全在 prefab（门面只 setParent）", /instance\.setParent\(this\)/.test(bottomBar)
+  // #1813：几何全在 prefab，门面只 setParent —— 不再自定位 / 设尺寸（#1829 实例来自场景）
+  check("BottomBar 几何全在 prefab（门面只 setParent）", /barNode\.setParent\(this\)/.test(bottomBar)
     && !/setContentSize|this\.setPosition\(/.test(bottomBar));
   check("BottomBar 不再引用配置定位（position/settingsButton/backdrop/separators）",
     !/bottomBarLayout\./.test(bottomBar));
   check("BottomBar 底衬/分隔线视觉在 prefab（不再代码画）", !/createHudBackdrop|createVerticalRule/.test(bottomBar));
   // #1813：子件实例由 BottomBarView 引用给出，门面按引用分发
   check("BottomBar 子件来自 BottomBarView 引用（不再挂锚点拼装）",
-    /instance\.getComponent\(BottomBarView\)/.test(bottomBar)
+    /barNode\.getComponent\(BottomBarView\)/.test(bottomBar)
       && /view\.navButtons/.test(bottomBar) && /view\.hpOrb/.test(bottomBar));
 
   for (const f of ["RoleExpBar", "RoleHpOrb", "RoleMpOrb"]) {
@@ -366,8 +385,8 @@ try {
   check("ChatDialog 不再走 createChatBox / 配置停靠位", !/createChatBox|layout\.position/.test(chat));
 
   const mlog = read("assets/ui/components/hud/MessageLog.ts");
-  check("MessageLog 实例化 prefab", /instantiate\(prefab\) as Node/.test(mlog));
-  check("MessageLog 根位置基准是 prefab 根位（rootHome）", /this\.rootHome = \{ x: instance\.position\.x/.test(mlog));
+  check("MessageLog 收养场景实例子件（#1829 不再 instantiate）", /logNode\.children\.slice\(\)/.test(mlog) && /logNode\.destroy\(\)/.test(mlog));
+  check("MessageLog 根位置基准是场景实例根位（rootHome）", /this\.rootHome = \{ x: logNode\.position\.x/.test(mlog));
   check("MessageLog 不再引用配置停靠位", !/layout\.position/.test(mlog));
   check("MessageLog 行区整块重建（不再 clearChildren(this) 炸掉静态骨架）", /clearChildren\(this\.rowsAnchor\)/.test(mlog));
 
