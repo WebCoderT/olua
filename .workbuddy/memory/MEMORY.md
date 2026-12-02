@@ -37,6 +37,7 @@
 - 特效：`skills.effect_id` 贴施法者、`target_effect_id` 贴目标/落点、`0` = 不播，自身与怪物技能配非 0 → 400，基础攻击两列不清；状态用 `statuses.effect_id` 关联 `skill_effects`（#1685），删特效前连状态一起查（409 点名）；`action` 空串 = 整包，唯一入口 `AnimationHelper.loadFramesForEffect`（EffectManager/StatusManager/MonsterManager 三处都传）。
 - 释放音效 `skills.cast_audio`（#1767）：角色 `SkillManager.tryCast`、怪物 `MonsterManager.playServerCast`（未配回落 `monster_attack`）；`warrior_attack` 已下线；`normalizeBasicAttack` 不清这列；判据 `audioPathProblem`。
 - 基础攻击（#1743/#1748/#1753/#1755）：`is_basic_attack=1` → `normalizeBasicAttack` 整份归一（`can_auto` 恒 1）；归属不设限、同 `occupation` 唯一、升级拒 20034；管理端 `lockBasicAttack()` 压平。
+- 转生（#1781）：门槛判**当前等级**（转完扣门槛、下限 1 级、经验清零），**累计等级** = 当前 + 历次门槛和，只用于进图 / 穿戴 / 商城 / 卷轴区间 / 击杀经验差 / 等级榜；倍率 `rebirths.attr_rate` 只乘等级曲线那一份。`rebirths` 表 `times` 由 `max+1` 分配、门槛严格递增、只能删最后一转、有人停着拒删 50158；`roles.reborn`/`reborn_offset` 只是索引列，真相在 `data.rebirths`（只增，改门槛不退已付）。纯口径 `utils/rebirth.util.ts`、运行时倍率 `constants/rebirth-runtime.ts`（自包含才可单测）。新增索引列必须**同时改建表语句**（只改建迁移 = 新库只起一次服就 no such column）。守点 `test:e2e:rebirth` / `tools/test-rebirth.ts`。
 - 回城石（#1780）：独立表 `return_stones` + 独立 `GOOD_TYPE.return_stone`；目标必须是安全图（改图类型反向 409 `MAP_IN_USE` 点名石头数）、落点 = 目标图复活点、`allow_recall`/复活点/图类型使用时效验、战斗中可用（不走传送冷却/费用）；服务端写 `mapAt`、客户端只调 `MapTransition.changeOnMap`；拒绝 20032/20033/20035 一律不扣。新增道具品类必须同时接进通用判据五个出口（`itemTypeOf`/`itemLabelOf`/`bindOnDropOf`/`sellPriceOf`/`resolveMaxStack`），否则「能建、拾取/发奖/出售都不认识」。
 
 ## 客户端 / 引擎（全量 → `skills/olua-client`、`topics/踩坑速查.md`）
