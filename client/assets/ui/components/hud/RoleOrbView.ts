@@ -1,11 +1,11 @@
-import { _decorator, Color, Component, instantiate, Label, Node, Prefab, UITransform, Vec2 } from "cc";
+import { _decorator, Color, Component, Label, Node, UITransform, Vec2 } from "cc";
 import { T } from "../../../configs/hudLayout";
 import GameUiHelper from "../../helpers/GameUiHelper";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
 /**
- * 血球 / 蓝球的固定外观（#1632 批 2）
+ * 血球 / 蓝球的固定外观（#1813：两颗球是 BottomBar.prefab 里的嵌套实例）
  *
  * 一份 prefab `ui/prefabs/hud/RoleOrb.prefab` 两处用（血 = 朱红液面「生命」/ 蓝 = frost 液面「法力」），
  * 差别只有 **液面两端色** 与 **小标题文案**，都在调用处给。
@@ -19,15 +19,6 @@ const { ccclass, property, executeInEditMode } = _decorator;
 @ccclass("RoleOrbView")
 @executeInEditMode
 export default class RoleOrbView extends Component {
-  /** 由 Game 场景在 start 时注入（血球与蓝球共用这一份，故注入挂在视图上而不是两个门面上） */
-  private static prefab: Prefab | null = null;
-  public static setPrefab(prefab: Prefab | null): void {
-    RoleOrbView.prefab = prefab;
-  }
-  public static getPrefab(): Prefab | null {
-    return RoleOrbView.prefab;
-  }
-
   /** 球槽位（尺寸 = 球直径，球体画在它下面） */
   @property(Node)
   public orb: Node | null = null;
@@ -102,31 +93,4 @@ export default class RoleOrbView extends Component {
     this.orb.addChild(orb.node);
     this.setProgress = orb.setProgress;
   }
-}
-
-/**
- * 把 prefab 挂到宿主节点上（宿主 = `RoleHpOrb` / `RoleMpOrb` 自身）
- *
- * 缺注入 / 缺件时返回 null 并 `console.warn`，调用方退回旧路径 —— 两条路都不许半残。
- */
-export function mountRoleOrb(host: Node, captionText: string, fillTop: Color, fillBottom: Color): RoleOrbView | null {
-  const prefab = RoleOrbView.getPrefab();
-  if (!prefab) {
-    console.warn("[role-orb] prefab 未注入：请确认 Game 场景的 roleOrbPrefab 字段已绑定");
-    return null;
-  }
-  const instance = instantiate(prefab) as Node;
-  const view = instance.getComponent(RoleOrbView);
-  if (!view || !view.isComplete()) {
-    console.warn("[role-orb] prefab 缺 RoleOrbView 或零件未绑，退回代码绘制");
-    instance.destroy();
-    return null;
-  }
-  // 颜色与小标题要在进场景（onLoad 画球）之前给：血球蓝球共用一份 prefab
-  view.setColors(fillTop, fillBottom);
-  view.setCaption(captionText);
-  const prefabSize = instance.getComponent(UITransform)?.contentSize;
-  if (prefabSize) (host.getComponent(UITransform) ?? host.addComponent(UITransform)).setContentSize(prefabSize);
-  host.addChild(instance);
-  return view;
 }

@@ -298,57 +298,6 @@ export const bottomBarLayout = {
     label: { position: new Vec2(0, -8.5), size: new Size(44, 14), fontSize: T.fontSize.f10 },
     key: { position: new Vec2(16, 16), size: new Size(18, 18), fontSize: T.fontSize.f10 },
   },
-  /**
-   * 经验条行（战斗列最下）：`N 级 [进度条] M%` 三段横排，总宽与战斗列等宽 256
-   * （barWidth 由总宽减去两端文字与间距推出，改 labelWidth / percentLabelWidth / gap 会联动）
-   */
-  expBar: {
-    size: new Size(256, 5),
-    levelLabel: { width: 34, fontSize: T.fontSize.f10 },
-    percentLabel: { width: 26, fontSize: T.fontSize.f10 },
-    gap: 8,
-  },
-  /**
-   * 血量球（role_hp_orb 节点：球体/液面与血量文字都挂这个节点下）
-   *
-   * position 是 role_hp_orb **节点**在底部栏坐标系里的位置（固定值直接手调，
-   * 改它整球——球体加文字——一起动）；球体在节点原点，
-   * 血量文字居中在球心（对齐新稿：数值画在球内）
-   */
-  hpOrb: {
-    size: new Size(90, 90),
-    text: { position: new Vec2(0, 0), size: new Size(120, 14), fontSize: T.fontSize.f14 },
-    /** 球下方的小标题（稿 `.orb-cap`：bottom -19 → 中心 -64；10px、字距拉开） */
-    caption: { text: "生命", position: new Vec2(0, -56), size: new Size(60, 12), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
-  },
-  /**
-   * 魔法球（role_mp_orb 节点：结构与血球一致，液面换蓝）
-   * 坐标口径与 hpOrb 相同：position 是节点在底部栏里的位置，文字相对球心偏移
-   */
-  mpOrb: {
-    size: new Size(90, 90),
-    text: { position: new Vec2(0, 0), size: new Size(120, 14), fontSize: T.fontSize.f14 },
-    /** 球下方的小标题（稿 `.orb-cap`：bottom -19 → 中心 -64；10px、字距拉开） */
-    caption: { text: "法力", position: new Vec2(0, -56), size: new Size(60, 12), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
-  },
-  /**
-   * 快捷键栏（横向布局容器，5 格 = 5×48 + 4×4 = 256，与挂机条 / 经验条同宽同列）
-   *
-   * #1310：槽由 48×56 改为 48×48 正方形 —— 高度与宽度一致（图标本来就是方的，多出的 8px 只是空着）。
-   * 四组共用底线 -19 不变，故栏中心由 9 上移到 5（底边仍 -19、顶边 29）。
-   */
-  shortcutBar: { spacing: 4, size: new Size(256, 48) },
-  /** 单个快捷键槽：图标尺寸 + 右下角按键名 + 居中冷却倒计时 */
-  shortcutSlot: {
-    size: new Size(48, 48),
-    /** 稿 `.sslot .k{right:3px;bottom:1px}` → 距右/底各 5px，48 高槽中心 (19, -19)，字号 9 */
-    key: { position: new Vec2(19, -19), size: new Size(20, 10), fontSize: T.fontSize.f10 },
-    cooldown: { position: new Vec2(0, 0), size: new Size(40, 20), fontSize: T.fontSize.f16 },
-    /** 空槽（未绑技能）：稿 `.sslot.is-empty` 虚线框 + 12px text-4；客户端没有技能名，用一个占位字 */
-    emptyColor: T.text[4],
-    emptyFontSize: T.fontSize.f12,
-    emptyText: "空",
-  },
   /** 自动挂机开关（战斗列顶行的细长横条：矢量底板 + 刀剑图标 + 「挂机」文字；开 = 金边金字） */
   autoFight: {
     size: new Size(256, 26),

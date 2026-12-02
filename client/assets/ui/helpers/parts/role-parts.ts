@@ -10,7 +10,7 @@ import { Animation, Button, Color, Graphics, isValid, Label, Layout, Mask, Node,
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
-import { drawVectorIcon, type VectorIconShape } from ".././VectorIcon";
+import { type VectorIconShape } from ".././VectorIcon";
 import { icons } from "../../../configs/layout/icons";
 import { getText } from "../../../configs/texts";
 import { BottomNavItem } from "../../../configs/bottomNav";
@@ -26,7 +26,7 @@ import { getRankLevel } from "../../../configs/game-config";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleAttributeListLayout, roleInfoBarLayout, roleSelectorLayout, attrAllocateDialogLayout, T, uiSize } from "../../../configs/hudLayout";
 import { applyColumnStyle, createText } from "./ui-parts";
-import { createGlassPlate, createToneButton } from "./dialog-builder";
+import { createToneButton } from "./dialog-builder";
 import { formatAttributeValue } from "./item-parts";
 
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
@@ -341,70 +341,6 @@ export function navIconOf(key: string): VectorIconShape {
     return map[key] ?? { paths: [] };
   }
 
-export function applyBottomNavBarButtonStyle(node: Node, button: BottomNavBarButton, role: Role): { label: Label; locked: boolean } {
-    const layout = bottomBarLayout.navButton;
-    const uiTransform = node.getComponent(UITransform) ?? node.addComponent(UITransform);
-    uiTransform.setContentSize(layout.size);
-    const buttonComponent = node.getComponent(Button) ?? node.addComponent(Button);
-    buttonComponent.transition = Button.Transition.SCALE;
-    const locked = button.openLevel > role.level;
-    // 底板与快捷格 / 小地图 rail 用**同一条发丝线**（稿 .nbtn 的 border 是 line-2）：
-    // 早前这里按解锁态切 gold[2]，结果底栏自己的按钮比旁边技能格的边亮一档，一排里两种线
-    const plate = createGlassPlate("nav_plate", layout.size, T.radius.r2, T.line[2]);
-    node.addChild(plate);
-    // 图标（稿 .nbtn .ic：16px 描边图，gold-3；未解锁置灰）
-    const iconNode = UiHelper.createNode("nav_icon", layout.icon.position, layout.icon.size);
-    drawVectorIcon(iconNode, navIconOf(button.key), layout.icon.size, locked ? T.text[4] : T.gold[3], 2);
-    node.addChild(iconNode);
-    const labelNode = UiHelper.createLabel("nav_label", button.label, locked ? T.text[3] : T.text[2], layout.label.fontSize, layout.label.position, layout.label.size);
-    node.addChild(labelNode);
-    node.addChild(UiHelper.createLabel("shortcut_key", button.shortcutKey, T.text[4], layout.key.fontSize, layout.key.position, layout.key.size));
-    // 组件自身即按钮（点击走 TOUCH_END），鼠标通道补一次命中拦截，避免点底部栏时穿透到下层 UI
-    blockClickThrough(node);
-    return { label: labelNode.getComponent(Label)!, locked };
-  }
-
-  /**
-   * 为已有节点施加自动挂机开关按钮样式（组件自身即按钮时使用）
-   * 新稿（04-hud）口径：战斗列顶行的**细长横条**（与技能格等宽 256×26），矢量底板 +
-   * 刀剑图标 + 「挂机」文字；底板边框与图标/文字颜色随挂机状态切换
-   * （开 = 金 `#F3DEA6` + 金边，关 = text-2 + line-2），由组件拿返回值在 refresh 里改
-   * @param node 目标节点
-   * @returns 底板节点 / 外圈节点（开启态亮出，见 autoFight.onRing）/ 文字 Label / 图标换色（状态切换时重画）
-   */
-export function applyAutoFightButtonStyle(node: Node): { plate: Node; ring: Node; label: Label; setIconColor: (color: Color) => void } {
-    const layout = bottomBarLayout.autoFight;
-    const uiTransform = node.addComponent(UITransform);
-    uiTransform.setContentSize(layout.size);
-    // 开启态外圈（稿 `.auto.on` 的 box-shadow 0 0 0 1px）：比底板四周各大 1px 的空心描边板，
-    // 常态隐藏、开启时亮出（显隐在组件 refresh 里切）
-    const ring = createGlassPlate(
-      "auto_fight_ring",
-      new Size(layout.size.width + 2, layout.size.height + 2),
-      T.radius.r2,
-      layout.onRing,
-      T.overlay.transparent,
-    );
-    ring.active = false;
-    node.addChild(ring);
-    const plate = createGlassPlate("auto_fight_plate", layout.size, T.radius.r2, T.line[2]);
-    node.addChild(plate);
-    // 图标（稿 `.auto svg{width:14px;height:14px}`，与文字同排）
-    const iconNode = UiHelper.createNode("auto_fight_icon", layout.icon.position, layout.icon.size);
-    const setIconColor = (color: Color) => drawVectorIcon(iconNode, icons.autoFight, layout.icon.size, color, layout.icon.stroke);
-    setIconColor(T.text[2]);
-    node.addChild(iconNode);
-    const labelNode = UiHelper.createLabel("auto_fight_label", layout.label.text, T.text[2], layout.label.fontSize, layout.label.position, layout.label.size);
-    const label = labelNode.getComponent(Label)!;
-    label.spacingX = layout.label.spacingX;
-    node.addChild(labelNode);
-    // 组件自身即按钮（点击走 TOUCH_END），鼠标通道补一次命中拦截
-    blockClickThrough(node);
-    return { plate, ring, label, setIconColor };
-  }
-
-
-
   /**
    * 矢量进度条（新稿口径，HUD 不再用进度条贴图）：深色圆角底 + 纯色圆角填充
    * 填充宽度随进度重画（Graphics 立即模式），进度更新走返回的 setProgress
@@ -575,33 +511,6 @@ export function useRoleAnimation(name: string, node: Node, dirSrc: string, speed
 export function useMonsterAnimation(name: string, node: Node, dirSrc: string, speedRate: SpeedRate) {
     return AnimationHelper.useMonsterAnimation(name, node, dirSrc, speedRate);
   }
-
-
-
-  /** 为快捷键节点附加图标样式与按键名，返回冷却倒计时文字引用（几何见 hudLayout.bottomBar.shortcutSlot） */
-export function applyShortcutKeyStyle(node: Node, label: string) {
-    const layout = bottomBarLayout.shortcutSlot;
-    // 槽位本体是裸 Node（ShortcutKeySlot extends Node），矢量改造后不再挂 Sprite，
-    // 所以 UITransform 得自己补 —— 以前是靠 addComponent(Sprite) 的 @requireComponent 顺带带出来的
-    (node.getComponent(UITransform) ?? node.addComponent(UITransform)).setContentSize(layout.size);
-    // 底板与导航按钮同一条发丝线（稿 .sslot 的 border 是 line-2）
-    node.addChild(createGlassPlate("slot_plate", layout.size, T.radius.r1, T.line[2]));
-    const iconNode = UiHelper.createSprite("slot_icon", "", new Vec2(), layout.size);
-    node.addChild(iconNode);
-    // 空槽占位（稿 `.sslot.is-empty`：12px text-4 的槽位名）；绑上技能后由组件隐藏
-    const emptyNode = UiHelper.createLabel("shortcut_empty", layout.emptyText, layout.emptyColor, layout.emptyFontSize, new Vec2(0, 2), new Size(layout.size.width, 16));
-    node.addChild(emptyNode);
-    // 快捷键字母与冷却倒计时（稿 .sslot .k = text-4；冷却字 = text-2）
-    node.addChild(UiHelper.createLabel("shortcut_key_label", label, T.text[4], layout.key.fontSize, layout.key.position, layout.key.size));
-    const cooldownNode = UiHelper.createLabel("shortcut_key_cooldown", "", T.text[2], layout.cooldown.fontSize, layout.cooldown.position, layout.cooldown.size);
-    cooldownNode.active = false;
-    node.addChild(cooldownNode);
-    // 组件自身即按钮（点击走 TOUCH_END），鼠标通道补一次命中拦截
-    blockClickThrough(node);
-    return { cooldownLabel: cooldownNode.getComponent(Label), iconSprite: iconNode.getComponent(Sprite)!, emptyLabel: emptyNode.getComponent(Label)! };
-  }
-
-
 
   /**
    * 创建血量/魔法值文字零件

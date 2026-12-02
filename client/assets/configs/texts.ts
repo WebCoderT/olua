@@ -302,6 +302,12 @@ export const uiTexts = {
   /** 基础攻击技能的等级后缀（#1743：永远 1 级、不能升级） */
   skill_basic_level_note: "基础攻击",
 
+  //#region HUD 血蓝球小标题（#1813：血/蓝共用一份 RoleOrb prefab，文案在门面构造期给）
+  /** 血球小标题 */
+  role_orb_hp_caption: "生命",
+  /** 蓝球小标题 */
+  role_orb_mp_caption: "法力",
+
   //#region 浮动提示：自动战斗与寻路
   /** 自动战斗状态提示（挂机开启期间跟随主角常显） */
   auto_battle_status_attack: "自动战斗中",
