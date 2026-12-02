@@ -219,7 +219,9 @@ function appendMountedChildren(b, hostId, build) {
 function appendTextInstance(b, parentId, name, opt = {}) {
   const parent = b.objs[parentId];
   if (!parent) throw new Error(`${b.name}: text() 的父节点 #${parentId} 不存在`);
-  const index = typeof opt.index === "number" ? opt.index : parent._children.length;
+  // #1795：挂到实例里（`mountChildren`）时宿主没有 `_children`，顺序由挂载表决定
+  const mounting = b.mounting && b.mounting.host === parentId;
+  const index = typeof opt.index === "number" ? opt.index : mounting ? 0 : parent._children.length;
   const fontSize = opt.fontSize ?? 14;
   const overflow = opt.overflow ?? 1;
   const lineHeight = opt.lineHeight ?? (overflow === 0 ? fontSize : opt.h || fontSize);

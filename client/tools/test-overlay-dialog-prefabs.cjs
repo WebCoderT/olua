@@ -64,6 +64,15 @@ const textOverride = (objs, node, path) => {
   return undefined;
 };
 
+/** 嵌套实例的 asset uuid（`PrefabInfo.asset.__uuid__`）；不是实例就 undefined */
+const instUuidOf = (objs, node) => {
+  const info = node?._prefab ? objs[node._prefab.__id__] : null;
+  return info?.instance ? info.asset?.__uuid__ : undefined;
+};
+const libUuid = (rel) => JSON.parse(read(`assets/${rel}.meta`)).uuid;
+const LIB_SCRIM = "ui/prefabs/lib/Scrim.prefab";
+const LIB_PANEL = "ui/prefabs/lib/Panel.prefab";
+
 try {
   const systemConfig = read("assets/configs/layout/dialogs/system.ts");
   const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
@@ -191,13 +200,15 @@ try {
     check("第一个子节点是遮罩", rootChildren[0]?._name === group.nodes.mask, `实际是 ${rootChildren[0]?._name}`);
     check("不该有 editor_preview（会与真界面叠两层）", !byName("editor_preview"));
     const mask = byName(group.nodes.mask);
-    const maskUt = compsOf(mask).find((c) => c.__type__ === "cc.UITransform");
+    // #1795：遮罩是 `lib/Scrim.prefab` 的实例 —— 半透明色与 FillRect 载体只有那一份，
+    // 每份弹窗只 override 尺寸（旧形态是每个生成器各画一遍 fillRect）
+    check("遮罩是 lib/Scrim.prefab 的实例（颜色与载体只有一份）", instUuidOf(objs, mask) === libUuid(LIB_SCRIM), `${instUuidOf(objs, mask)}`);
+    const maskSize = textOverride(objs, mask, ["_contentSize"]);
     check(
-      "遮罩尺寸 = 设计分辨率",
-      !!maskUt && maskUt._contentSize.width === screen.width && maskUt._contentSize.height === screen.height,
-      `遮罩 ${maskUt?._contentSize.width}×${maskUt?._contentSize.height} / 屏幕 ${screen.width}×${screen.height}`,
+      "遮罩尺寸 override = 设计分辨率",
+      maskSize?.width === screen.width && maskSize?.height === screen.height,
+      `遮罩 ${maskSize?.width}×${maskSize?.height} / 屏幕 ${screen.width}×${screen.height}`,
     );
-    check("遮罩用 FillRect 载体（Graphics 不进 prefab）", compsOf(mask).some((c) => c.__type__ === TYPES.fillRect));
 
     // 契约节点全部在位 + 面板载体
     for (const [field, nodeName] of Object.entries(group.nodes)) {
@@ -214,6 +225,11 @@ try {
         const border = compsOf(byName(group.nodes.border)).find((c) => c.__type__ === TYPES.roundRect);
         return !!border && border.fillColor.a === 0 && border.lineWidth > 0;
       })());
+    } else if (key === "confirm") {
+      // #1795：确认框的面板是 `lib/Panel.prefab` 的实例（圆角 / 描边 / 铆钉只有一份）
+      check("面板是 lib/Panel.prefab 的实例", instUuidOf(objs, panel) === libUuid(LIB_PANEL), `${instUuidOf(objs, panel)}`);
+      const panelSize = textOverride(objs, panel, ["_contentSize"]);
+      check("面板尺寸 override = configs 的 420×210", panelSize?.width === 420 && panelSize?.height === 210, `${panelSize?.width}×${panelSize?.height}`);
     } else {
       check("面板用 VectorPlate 载体", compsOf(panel).some((c) => c.__type__ === TYPES.vectorPlate));
     }
