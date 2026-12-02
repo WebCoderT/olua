@@ -98,23 +98,26 @@ try {
 
   // ── B. 接线 ──
   const game = read("assets/ui/Game.ts");
-  check("Game 有 @property(Prefab) roleInfoBarPrefab", /@property\(\{\s*type:\s*Prefab\s*\}\)[\s\S]{0,220}roleInfoBarPrefab/.test(game));
-  check("Game 构造 RoleInfoBar 时传入 prefab", /new RoleInfoBar\(role,\s*this\.roleInfoBarPrefab!?\)/.test(game));
+  // #1829 起实例直接住 Game.scene：Game 收 @property(Node)，构造时把场景节点交给门面
+  check("Game 有 @property(Node) roleInfoBarNode", /@property\(\{\s*type:\s*Node\s*\}\)[\s\S]{0,220}roleInfoBarNode/.test(game));
+  check("Game 构造 RoleInfoBar 时传入场景节点", /new RoleInfoBar\(role,\s*this\.roleInfoBarNode!?\)/.test(game));
 
   const prefabMeta = JSON.parse(read("assets/ui/prefabs/hud/RoleInfoBar.prefab.meta"));
-  const sceneText = read("assets/scenes/Game.scene");
-  const sceneUuid = /"roleInfoBarPrefab"\s*:\s*\{\s*"__uuid__"\s*:\s*"([0-9a-f-]+)"/.exec(sceneText);
-  check("Game.scene 注入 roleInfoBarPrefab uuid", !!sceneUuid);
-  check("场景 uuid == prefab meta uuid", !!sceneUuid && sceneUuid[1] === prefabMeta.uuid,
-    sceneUuid && `scene=${sceneUuid[1]} meta=${prefabMeta.uuid}`);
+  const sceneObjs = JSON.parse(read("assets/scenes/Game.scene"));
+  const gameComp = sceneObjs.find((o) => o && typeof o.roleInfoBarNode?.__id__ === "number");
+  check("Game.scene 注入 roleInfoBarNode", !!gameComp);
+  const stub = gameComp && sceneObjs[gameComp.roleInfoBarNode.__id__];
+  const info = stub && stub._prefab ? sceneObjs[stub._prefab.__id__] : null;
+  check("roleInfoBarNode 指向 RoleInfoBar.prefab 实例根", !!info && info.asset?.__uuid__ === prefabMeta.uuid,
+    info && `asset=${info.asset?.__uuid__} meta=${prefabMeta.uuid}`);
 
   const bar = read("assets/ui/components/hud/RoleInfoBar.ts");
-  check("RoleInfoBar 实例化 prefab", /instantiate\(prefab\)/.test(bar));
+  check("RoleInfoBar 收养场景实例子件（#1829 不再 instantiate）", /barNode\.children\.slice\(\)/.test(bar));
   check("不再用 createText 拼名字", !/createText\(/.test(bar));
   check("不再用 createCombatPower 拼战力", !/createCombatPower\(/.test(bar));
   // #1359：代码对信息栏只写文字内容，不碰任何样式
   check("不再运行时改 Level 位置（placeLevel 已删）", !/placeLevel/.test(bar));
-  check("本人根节点位置取 prefab 实例位置", /applyFixedPosition\(instance\.position\)/.test(bar));
+  check("本人根节点位置取场景实例位置（#1829 收养）", /applyFixedPosition\(barNode\.position\)/.test(bar));
   check("子节点零 setPosition（根节点定位除外）", !/\w+\.node\.setPosition\(|levelLabel\.node\.setPosition/.test(bar));
   check("零颜色覆写（.color = 全无）", !/\.color\s*=/ .test(bar));
   check("字号零覆写", !/\.fontSize\s*=/ .test(bar));

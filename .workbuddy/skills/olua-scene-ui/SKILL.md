@@ -77,3 +77,25 @@ start() { …bindStaticView(); }   // 文案回填 + 事件绑定 + 动态容器
 - 测试样板 `client/tools/test-role-selector-scene.cjs`：断言**结构与字段名**（接线落点是真节点/带 Label/ToneButton 实例、网格 override 在位、开关件 `_active=false`、override 引用全有效、无孤儿对象），**不锁**颜色字号位置（外观归场景，编辑器随便改）；**必须带反证**（对改坏副本跑同一断言必须红）。新 `test-*.cjs` 自动被 `make client-test` 收编。
 - 流程：改 configs → 跑生成器 → 改 ts → `make client-check`（tsc）→ `make client-test` → `make audit`（主仓 `audit-resource-refs` 读 dev 库会误报，CI 形态才算数）。
 - **生成器幂等**：重跑不叠加（第一步整树重建）；用户在编辑器手工调过的场景会被生成器覆盖——先确认改动已进 configs 或可重生成，再跑。
+
+## 七、常驻 HUD 搬进游戏主场景（Game 场景样板，#1829）
+
+登录/选角页是「静态件建进场景」；游戏主场景的 HUD 壳早已在 prefab 里（历轮 prefab 化），
+只差「实例化还在运行时」。搬进场景 = 新生成器把 **prefab 实例**烘进场景 + 控制器改收场景节点：
+
+- **生成器**（`gen-game-scene.cjs`）：builder 建一棵 `game_ui` 树（纯容器 + 6 枚 `b.instance`，
+  rel 指 `hud/*.prefab`），走 gen-role-selector-scene 同款六步场景手术（搬树引用基
+  `treeOffset-1`、`Scene._prefab.nestedPrefabInstanceRoots` 登记实例根）；同时把 Game 组件的
+  旧 `xxxPrefab` uuid 字段换成 `xxxNode: {__id__}`（旧键 delete）。
+- **控制器改法**（保持 `extends Node` 门面 + wrapper，最小 diff）：
+  - 整树挂载型（BottomBar）：`barNode.setParent(this)`；
+  - **收养子件型**（RoleInfoBar/SmallMap/MessageLog）：拷 UITransform 尺寸 →
+    `barNode.children.slice()` 逐个 `setParent(this)` → 取 `barNode.position` 定位 →
+    `barNode.destroy()`（壳体收养完即销毁，场景文件不变）；
+  - 单件挂载型（QuestTracker/Joystick）：`host.addChild(场景节点)`，删 `setPrefab` 静态注入；
+  - 条件件（Joystick 只在 `sys.isMobile` 建）：场景实例**缺省隐藏**（生成器 override
+    `_active:false`，注意 override 的 `node` 键是 **prefab 内部根名**，不是实例名），控制器点亮。
+- **Game.ts**：6 个 `@property(Prefab)` → `@property(Node)`；按需实例化的件（弹窗、聊天行、
+  怪物面板、自动战斗提示、路线层、rail 按钮）**保持** prefab 注入不动。
+- **测试契约重写**：场景断言从「uuid 正则」换成「comp.field → stub 节点 → PrefabInfo.asset ==
+  prefab meta uuid」；控制器断言从 `instantiate(prefab)` 正则换成收养/挂载正则。

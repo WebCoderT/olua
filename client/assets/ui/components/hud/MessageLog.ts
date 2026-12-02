@@ -1,4 +1,4 @@
-import { Graphics, Label, Node, Prefab, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import { Graphics, Label, Node, Size, UITransform, Vec2, isValid } from "cc";
 import MessageLogStore from "../../core/MessageLogStore";
 import type { MessageLogEntry } from "../../core/MessageLogStore";
 import SoundManager from "../../core/SoundManager";
@@ -62,19 +62,19 @@ export default class MessageLog extends Node {
   /** prefab 根位置（收起/展开按「底边不动」重算中心的基准） */
   private rootHome = { x: 0, y: 0 };
 
-  constructor(prefab: Prefab) {
+  constructor(logNode: Node) {
     super("message_log");
-    if (!prefab) {
-      console.warn("[message-log] prefab 未注入：请确认 Game 场景的 messageLogPrefab 字段已绑定");
+    if (!logNode) {
+      console.warn("[message-log] 场景节点未注入：请确认 Game 场景的 messageLogNode 字段已绑定");
       return;
     }
-    // 实例化 prefab：把根节点子树挂到 this（#1361）
-    const instance = instantiate(prefab) as Node;
-    this.addComponent(UITransform).setContentSize(instance.getComponent(UITransform)!.contentSize);
-    const children = instance.children.slice();
+    // 场景里的 prefab 实例（gen-game-scene.cjs 烘进 Game.scene，#1829）：收养子件到本节点，壳体收养完即销毁
+    this.addComponent(UITransform).setContentSize(logNode.getComponent(UITransform)!.contentSize);
+    const children = logNode.children.slice();
     for (const child of children) child.setParent(this);
-    this.rootHome = { x: instance.position.x, y: instance.position.y };
+    this.rootHome = { x: logNode.position.x, y: logNode.position.y };
     this.setPosition(this.rootHome.x, this.rootHome.y, 0);
+    logNode.destroy();
     // 面板整体挡穿透：命中区罩住整块，点消息记录不会顺带把角色走过去
     blockClickThrough(this);
 

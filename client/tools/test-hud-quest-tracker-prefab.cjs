@@ -121,19 +121,25 @@ try {
 
   //#region C. 接线
 
-  check("Game：声明 @property questTrackerPrefab", /@property\(\{ type: Prefab \}\)\s*\n\s*questTrackerPrefab: Prefab \| null/.test(game));
-  check("Game：start 注入 QuestTracker", /QuestTracker\.setPrefab\(this\.questTrackerPrefab\)/.test(game));
+  // #1829 起实例直接住 Game.scene：Game 收 @property(Node)，构造时把场景节点交给门面
+  check("Game：声明 @property questTrackerNode", /@property\(\{ type: Node \}\)\s*\n\s*questTrackerNode: Node \| null/.test(game));
+  check("Game：构造 QuestTracker 传场景节点", /new QuestTracker\(/.test(game) && /this\.questTrackerNode!/.test(game));
   check("Game：import QuestTracker", /import QuestTracker from "\.\/components\/hud\/QuestTracker"/.test(game));
-  const m = /"questTrackerPrefab": \{\s*\n\s*"__uuid__": "([^"]+)",\s*\n\s*"__expectedType__": "cc\.Prefab"/.exec(gameScene);
   const metaId = metaUuid("assets/ui/prefabs/hud/QuestTracker.prefab.meta");
-  check("Game.scene：questTrackerPrefab 绑定的是 QuestTracker.prefab", m?.[1] === metaId, `scene=${m?.[1]} meta=${metaId}`);
+  const sceneObjs = JSON.parse(gameScene);
+  const gameComp = sceneObjs.find((o) => o && typeof o.questTrackerNode?.__id__ === "number");
+  check("Game.scene：questTrackerNode 指到实例根", !!gameComp);
+  const stub = gameComp && sceneObjs[gameComp.questTrackerNode.__id__];
+  const info = stub && stub._prefab ? sceneObjs[stub._prefab.__id__] : null;
+  check("Game.scene：questTrackerNode 绑定的是 QuestTracker.prefab", !!info && info.asset?.__uuid__ === metaId,
+    info && `asset=${info.asset?.__uuid__} meta=${metaId}`);
 
   //#endregion
 
   //#region D. 门面 / 视图
 
-  check("QuestTracker：prefab 优先", /this\.view = QuestTracker\.mount\(this, this\.onOpenDetail\)/.test(trackerSource));
-  check("QuestTracker：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[quest-tracker\] prefab 未注入[\s\S]{0,400}console\.warn\("\[quest-tracker\] prefab 缺[\s\S]{0,120}return null;/.test(trackerSource));
+  check("QuestTracker：prefab 优先（场景实例传入）", /this\.view = QuestTracker\.mount\(this, this\.onOpenDetail, trackerNode\)/.test(trackerSource));
+  check("QuestTracker：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[quest-tracker\] 场景节点未注入[\s\S]{0,400}console\.warn\("\[quest-tracker\] prefab 缺[\s\S]{0,120}return null;/.test(trackerSource));
   // 换任务不能把 prefab 里的标题行一起清掉
   check("QuestTracker：清行时跳过 prefab 实例节点", /const keep = this\.view\?\.node;/.test(trackerSource) && /if \(child === keep\) return;/.test(trackerSource));
   // 只看「有没有真的调用」（注释里提到旧实现不算）——标题行常驻，重画只清运行时生成的行

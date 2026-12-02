@@ -148,23 +148,23 @@ export class Game extends Component {
   @property({ type: Prefab })
   npcDialogPrefab: Prefab | null = null;
   /**
-   * 角色信息栏 prefab（#1353 HUD prefab 化样板）：静态外观在编辑器里可视化改，
-   * start 时注入给 RoleInfoBar 构造函数，不再用代码拼节点。
+   * 角色信息栏（#1353 HUD prefab 化样板）：静态外观在 prefab（#1829 起实例直接住在
+   * Game.scene），start 时把场景节点交给 RoleInfoBar（收养子件），不再运行时实例化。
    */
-  @property({ type: Prefab })
-  roleInfoBarPrefab: Prefab | null = null;
+  @property({ type: Node })
+  roleInfoBarNode: Node | null = null;
 
-  /** 小地图 prefab（#1361：右上角骨架，编辑器可视化改） */
-  @property({ type: Prefab })
-  smallMapPrefab: Prefab | null = null;
+  /** 小地图（#1361 右上角骨架；#1829 起实例住在 Game.scene；rail 入口按钮仍按 prefab 实例化） */
+  @property({ type: Node })
+  smallMapNode: Node | null = null;
 
-  /** 底部栏 prefab（#1361：底衬锚点 + 七个子组件挂点） */
-  @property({ type: Prefab })
-  bottomBarPrefab: Prefab | null = null;
+  /** 底部栏（#1361 底衬锚点 + 七个子组件挂点；#1829 起实例住在 Game.scene） */
+  @property({ type: Node })
+  bottomBarNode: Node | null = null;
 
-  /** 消息记录 prefab（#1361：右下角面板与标题/底部注释） */
-  @property({ type: Prefab })
-  messageLogPrefab: Prefab | null = null;
+  /** 消息记录（#1361 右下角面板与标题/底部注释；#1829 起实例住在 Game.scene） */
+  @property({ type: Node })
+  messageLogNode: Node | null = null;
 
   /** 聊天窗 prefab（#1416：整扇窗静态件都在 prefab，经 BottomBar 转交给 ChatDialog） */
   @property({ type: Prefab })
@@ -186,9 +186,10 @@ export class Game extends Component {
   @property({ type: Prefab })
   routeLinePrefab: Prefab | null = null;
 
-  /** 操作摇杆 prefab（#1632 批 3：底座 / 手柄在 prefab，两张图按 configs 路径填帧） */
-  @property({ type: Prefab })
-  joystickPrefab: Prefab | null = null;
+  /** 操作摇杆（#1632 批 3：底座 / 手柄在 prefab，两张图按 configs 路径填帧；#1829 起实例住在
+   * Game.scene 且缺省隐藏 —— 触屏设备才点亮，桌面端不建摇杆） */
+  @property({ type: Node })
+  joystickNode: Node | null = null;
 
   /** 怪物信息面板 prefab（#1632 批 3：底板 / 名称 / 等级 / 血条槽 / 血量文字在 prefab，头像与技能行仍运行时生成） */
   @property({ type: Prefab })
@@ -198,9 +199,9 @@ export class Game extends Component {
   @property({ type: Prefab })
   monsterSelectIndicatorPrefab: Prefab | null = null;
 
-  /** 任务追踪栏 prefab（#1632 批 4：标题行 / 计数 / 渐隐细线 / 「详」按钮在 prefab，任务行仍运行时生成） */
-  @property({ type: Prefab })
-  questTrackerPrefab: Prefab | null = null;
+  /** 任务追踪栏（#1632 批 4：标题行 / 计数 / 渐隐细线 / 「详」按钮在 prefab；#1829 起实例住在 Game.scene，任务行仍运行时生成） */
+  @property({ type: Node })
+  questTrackerNode: Node | null = null;
 
   /**
    * 通用弹窗骨架 prefab（#1386）：底板/眉题/标题/关闭键/拖拽柄与摆位在 prefab，
@@ -628,12 +629,12 @@ export class Game extends Component {
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
     RouteIndicator.setPrefab(this.routeLinePrefab);
-    // HUD 固定件（#1632 批 3）：摇杆 / 怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
-    Joystick.setPrefab(this.joystickPrefab);
+    // HUD 固定件（#1632 批 3）：怪物信息面板 / 选中光圈（摇杆 #1829 起实例住场景，
+    // 由 Joystick 构造时收场景节点；状态图标条 #1760 起直接住 RoleInfoBar）
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
     MonsterSelectIndicator.setPrefab(this.monsterSelectIndicatorPrefab);
-    // HUD 固定件（#1632 批 4）：任务追踪栏（消息日志早已 prefab 化，不改）
-    QuestTracker.setPrefab(this.questTrackerPrefab);
+    // 任务追踪栏 / 消息记录 / 摇杆 / 底栏 / 信息栏 / 小地图（#1829）：prefab 实例住场景，
+    // 构造时收场景节点（不再走 setPrefab 静态注入 + instantiate）
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
     LeaderboardFrame.setPrefab(this.leaderboardFramePrefab);
@@ -853,22 +854,24 @@ export class Game extends Component {
     RoleUIManager.registerRoleDisplay(this.roleDisplay);
     this.screenClickInput = new ScreenClickInput(this.roleDisplay);
     this.cursorInput = new CursorInput();
-    // 初始化底部栏（#1813：外观全部在填满的 bottomBarPrefab 里，门面只绑数据 / 事件，并持有各弹窗）
-    this.bottomBar = new BottomBar(role, this.bottomBarPrefab!, this.chatBoxPrefab!, this.chatMessageRowPrefab);
+    // 初始化底部栏（#1813：外观全部在填满的 BottomBar.prefab 里，门面只绑数据 / 事件，并持有各弹窗；
+    // #1829 起实例直接住在 Game.scene，这里只把场景节点交给门面）
+    this.bottomBar = new BottomBar(role, this.bottomBarNode!, this.chatBoxPrefab!, this.chatMessageRowPrefab);
     LayerManager.addToUILayer(this.bottomBar);
     RoleUIManager.registerBottomBar(this.bottomBar);
     /** 将角色信息栏加入游戏UI */
-    this.roleInfoBar = new RoleInfoBar(role, this.roleInfoBarPrefab!);
+    this.roleInfoBar = new RoleInfoBar(role, this.roleInfoBarNode!);
     LayerManager.addToUILayer(this.roleInfoBar);
     RoleUIManager.registerRoleInfoBar(this.roleInfoBar);
     /** 任务追踪栏（左侧常驻；整块点击开任务面板、标题行「详」开任务详情——两个弹窗都归底部栏持有） */
     this.questTracker = new QuestTracker(
       () => this.bottomBar?.openQuests(),
       () => this.bottomBar?.openQuestDetail(),
+      this.questTrackerNode!,
     );
     LayerManager.addToUILayer(this.questTracker);
-    /** 小地图（右上角常驻，依赖主角组件取世界坐标） */
-    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapPrefab!, this.mapEntryButtonPrefab!);
+    /** 小地图（右上角常驻，依赖主角组件取世界坐标；rail 入口按钮仍按 prefab 实例化） */
+    this.smallMap = new SmallMap(this.roleDisplay, this.smallMapNode!, this.mapEntryButtonPrefab!);
     LayerManager.addToUILayer(this.smallMap);
     /**
      * 消息记录（#1224：右下角常驻，稿 04-hud `.mlog`）
@@ -877,7 +880,7 @@ export class Game extends Component {
      * 数据纯内存（`MessageLogStore`，不落存档、不发请求），离开游戏场景即清空 ——
      * 「重新上线就清空」由 `onDestroy` 里的 dispose + clear 保证。
      */
-    this.messageLog = new MessageLog(this.messageLogPrefab!);
+    this.messageLog = new MessageLog(this.messageLogNode!);
     LayerManager.addToUILayer(this.messageLog);
     /**
      * 操作摇杆（左下角常驻；节点归摇杆组件，输入逻辑在下面注入给主角组件）
@@ -887,7 +890,7 @@ export class Game extends Component {
      * 没有键盘，摇杆必须还在（#462）。
      */
     if (sys.isMobile) {
-      this.joystick = new Joystick();
+      this.joystick = new Joystick(this.joystickNode!);
       LayerManager.addToUILayer(this.joystick);
     }
     // 新手引导（#402）：遮罩最后加 → 盖在 HUD 之上；进度从存档读（老档补成「已完成」，不会弹）。
