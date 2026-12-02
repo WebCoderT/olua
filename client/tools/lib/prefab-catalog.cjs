@@ -80,6 +80,7 @@ const FEATURES = {
 
   // 角色
   RoleInfoDialog: "role",
+  RoleCard: "role",
   FashionDialog: "role",
   WardrobeOverviewDialog: "role",
   AchievementDialog: "role",
