@@ -42,8 +42,10 @@
 
 ## UI prefab 拼装（→ `docs/11-客户端.md` §十四）
 - 分层与域登记 `client/tools/lib/prefab-catalog.cjs`（base / part / feature + 9 个域）；新 prefab 不登记 `audit-prefab-composition` 直接红。
-- 判据：除根与纯布局容器（只 `UITransform`/`Layout`），每个节点必须是实例或 `mountedChildren` 挂载；运行期自绘进 `DRAWN` 白名单写理由。基线 `prefab-composition-baseline.json` **只降不升**，`--write` 拒绝调高。
-- 引用只走 `client/tools/lib/lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`mountInScrollArea`），不拼路径字符串。
+- 判据：除根与纯布局容器（只 `UITransform`/`Layout`/`Mask`/`ScrollView`——视口只裁剪/搬 `_content` 不画像素），每个节点必须是实例或 `mountedChildren` 挂载；运行期自绘进 `DRAWN` 白名单写理由（外壳 Title/Eyebrow/CloseButton 也在内：`shellOverrides` 按 `Title|cc.Label` 三段 localID 打 override，改实例会断链）。基线 `prefab-composition-baseline.json` **只降不升**，`--write` 拒绝调高；#1795 收尾批已把 82 份全清零（0 内联）。
+- 引用只走 `client/tools/lib/lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`addRoundPlate`/`addCircle`/`addSpriteSlot`/`addSpriteButton`/`mountInScrollArea`），不拼路径字符串；19 枚 lib 件（含 `RoundPlate`/`Circle`/`SpriteSlot`/`SpriteButton`）全被 `audit-ui-library` 守引用。
+- 跨 prefab 组件引用：宿主 `@property(组件类)` 指不到实例内部组件 → 统一 `@property({type:Node}) xxxNode` + `get xxx()` 返回 `xxxNode.getComponent(组件)`，调用点全不动（getter 返回原类型，门面 `view.xxx!.node` 仍兼容）；生成器 `b.custom` 键必须同步改 `xxxNode`。改守点必反证：prefab 序列化字段 ↔ TS `@property` 一一对应 + getter 能取到正确组件类型。
+- 单测读实例：`expandInstances(flattenText(...))`（`lib/prefab-instance-assert.cjs`）展开成运行时视图，按名读组件/尺寸照旧；展开组件带 `__instanceOf` 标记，`CompPrefabInfo 数==组件数` 类结构断言据此排除虚拟组件。改判据时先探测 `isInstanceOf`/`geometry`/`overrideValue`。
 - 实例名写**占位节点**（`b.instance({name})`），不写 `_name` propertyOverride（编辑器保存会丢并清节点名）；挂载节点**也要**登记根 `nestedPrefabInstanceRoots`（编辑器形态，生成器必须同构）。
 - `cc.TargetInfo.localID` **可多段**（宿主→实例→内部节点），跨层 override 可行（3.8.7 实测）；挂到实例内部写两段，`mountChildren(host, build, {rel, into})`。
 - 跨 prefab 的节点引用只能经组件交出（`ScrollArea.content`）；Body 持组件、节点 getter 现取。
