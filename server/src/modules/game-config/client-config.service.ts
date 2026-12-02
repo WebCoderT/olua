@@ -15,6 +15,7 @@ import { AudioSettingService } from "../audio-setting/audio-setting.service";
 import { GameConfigSnapshotDto } from "./dto/client-config.dto";
 import { MoneyItemDto } from "./dto/money-item.dto";
 import { LevelScrollDto } from "./dto/level-scroll.dto";
+import { ReturnStoneDto } from "./dto/return-stone.dto";
 import { LevelCurveDto } from "./dto/growth.dto";
 import { MonsterPresentationDto } from "./dto/monster.dto";
 import { ConfigVersionService } from "./config-version.service";
@@ -82,6 +83,9 @@ export class ClientConfigService {
       // #787：升级卷轴（硬性 +1 级，带等级区间）。客户端用区间做本地预检，
       // 真正的 +1 与区间判定在服务端（读库，改完不用重打客户端包）
       levelScrolls: this.gameConfig.listLevelScrollRows().map((row) => LevelScrollDto.from(row)),
+      // #1780：回城石（回某一张安全地图的复活点）。客户端按这段陈列与判「用了会去哪」，
+      // 目标图 / 扣减 / mapAt 全在服务端（读库，改完不用重打客户端包）
+      returnStones: this.gameConfig.listReturnStoneRows().map((row) => ReturnStoneDto.from(row)),
       items: this.gameConfig.listItems({ ...ALL }).list,
       monsters: this.gameConfig.listMonsters({ ...ALL }).list,
       // #588 / #655：怪物资源与表现读 `monster_presentation` 表（生成器直接写库），

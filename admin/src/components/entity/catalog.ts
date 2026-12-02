@@ -39,6 +39,9 @@ import {
   levelScrollIcon,
   levelScrollRange,
   levelScrollText,
+  returnStoneIcon,
+  returnStoneTargetMap,
+  returnStoneText,
   mapIds,
   mapPreview,
   mapText,
@@ -141,7 +144,7 @@ function brief(text: string): string {
   return flat.length > NOTE_MAX ? `${flat.slice(0, NOTE_MAX)}…` : flat;
 }
 
-/** 物品 / 装备图标：装备表 → 药品表 → 物品表 → 货币道具表 → 升级卷轴表，取第一个查得到的 */
+/** 物品 / 装备图标：装备表 → 药品表 → 物品表 → 货币道具表 → 升级卷轴表 → 回城石表，取第一个查得到的 */
 function itemLikeIcon(id: string): string {
   const base = equipmentBaseId(id);
   return (
@@ -149,7 +152,8 @@ function itemLikeIcon(id: string): string {
     drugIcon(id) ||
     itemIcon(id) ||
     moneyItemIcon(id) ||
-    levelScrollIcon(id)
+    levelScrollIcon(id) ||
+    returnStoneIcon(id)
   );
 }
 
@@ -207,6 +211,9 @@ export function entityNote(kind: EntityKind, id: string): string {
       // 升级卷轴（#787）：可用等级区间是挑卷时唯一关心的元数据
       const range = levelScrollRange(id);
       if (range) return [`Lv.${range[0]}~${range[1]} 可用`, `可叠 ${maxStackOf(id)}`, id].filter(Boolean).join(" · ");
+      // 回城石（#1780）：回到哪张安全图是挑石头时唯一关心的元数据
+      const targetMap = returnStoneTargetMap(id);
+      if (targetMap) return [`回 ${mapText(targetMap)}`, `可叠 ${maxStackOf(id)}`, id].filter(Boolean).join(" · ");
       const description = itemDescription(id) || "";
       return brief(description) || itemType(id) || id;
     }
@@ -300,10 +307,10 @@ export function entityImage(kind: EntityKind, id: string): EntityImage {
  * =========================================================================== */
 
 /**
- * 物品分组：装备按部位、药品、货币道具、升级卷轴、材料、其它
+ * 物品分组：装备按部位、药品、货币道具、升级卷轴、回城石、材料、其它
  *
  * 组序（选择器里的呈现顺序）照客户端背包整理序（`bagTidyTypeOrder`）：
- * 装备按部位在前，其后药品 → 货币道具 → 升级卷轴 → 材料 → 其它（顺序在这里定）。
+ * 装备按部位在前，其后药品 → 货币道具 → 升级卷轴 → 回城石 → 材料 → 其它（顺序在这里定）。
  * #785 货币道具 / #787 升级卷轴是独立两张表，不塞进「材料」里混着 ——
  * 运营找「绑定元宝面值」或「哪一卷能掉」时按组翻才快。
  */
@@ -313,6 +320,7 @@ function itemGroupOf(id: string): string {
   if (drugText(id)) return "药品";
   if (moneyItemText(id)) return "货币道具";
   if (levelScrollText(id)) return "升级卷轴";
+  if (returnStoneText(id)) return "回城石";
   const type = itemType(id);
   if (type === "material") return "材料";
   return "其它";

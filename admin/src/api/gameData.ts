@@ -36,6 +36,7 @@ import type {
   GameConfigSnapshot,
   Item,
   LevelScroll,
+  ReturnStone,
   MoneyItem,
   Rank,
   Skill,
@@ -132,6 +133,7 @@ let items = new Map<string, Item>();
 let drugs = new Map<string, Drug>();
 let moneyItems = new Map<string, MoneyItem>();
 let levelScrolls = new Map<string, LevelScroll>();
+let returnStones = new Map<string, ReturnStone>();
 let skills = new Map<string, Skill>();
 let statuses = new Map<string, Status>();
 let fashions = new Map<string, Fashion>();
@@ -201,6 +203,7 @@ function index(data: GameConfigSnapshot): void {
   drugs = new Map(data.drugs.map((row) => [row.id, row]));
   moneyItems = new Map(data.moneyItems.map((row) => [row.id, row]));
   levelScrolls = new Map(data.levelScrolls.map((row) => [row.id, row]));
+  returnStones = new Map(data.returnStones.map((row) => [row.id, row]));
   skills = new Map(data.skills.map((row) => [row.id, row]));
   statuses = new Map(data.statuses.map((row) => [row.id, row]));
   fashions = new Map(data.fashions.map((row) => [row.id, row]));
@@ -325,13 +328,21 @@ export function itemText(id: string): string {
     drugs.get(id)?.label ||
     moneyItems.get(id)?.label ||
     levelScrolls.get(id)?.label ||
+    returnStones.get(id)?.label ||
     `未知物品 ${id}`
   );
 }
 
 /** 全部可进背包的物品 id（装备 / 药品 / 货币道具 / 升级卷轴 / 材料都在内，与客户端物品总表同口径） */
 export function itemIds(): string[] {
-  return [...variants.keys(), ...items.keys(), ...drugs.keys(), ...moneyItems.keys(), ...levelScrolls.keys()];
+  return [
+    ...variants.keys(),
+    ...items.keys(),
+    ...drugs.keys(),
+    ...moneyItems.keys(),
+    ...levelScrolls.keys(),
+    ...returnStones.keys(),
+  ];
 }
 
 /**
@@ -342,7 +353,14 @@ export function itemIds(): string[] {
  */
 export function itemIconOf(id: string): string {
   if (!id) return "";
-  return equipmentIcon(id) || itemIcon(id) || drugIcon(id) || moneyItemIcon(id) || levelScrollIcon(id);
+  return (
+    equipmentIcon(id) ||
+    itemIcon(id) ||
+    drugIcon(id) ||
+    moneyItemIcon(id) ||
+    levelScrollIcon(id) ||
+    returnStoneIcon(id)
+  );
 }
 
 /** 物品 id → 描述（材料 / 药品有，装备没有） */
@@ -501,7 +519,30 @@ export function maxStackOf(id: string): number {
   if (money > 0) return money;
   const scroll = levelScrolls.get(id)?.maxStack ?? 0;
   if (scroll > 0) return scroll;
+  // #1780 回城石：上限 9999（服务端 `RETURN_STONE_STACK_MAX` 同一口径）
+  const stone = returnStones.get(id)?.maxStack ?? 0;
+  if (stone > 0) return stone;
   return 1;
+}
+
+/** 回城石 id → 名称 */
+export function returnStoneText(id: string): string {
+  return returnStones.get(id)?.label ?? "";
+}
+
+/** 回城石 id → 图标 */
+export function returnStoneIcon(id: string): string {
+  return returnStones.get(id)?.icon ?? "";
+}
+
+/** 回城石 id → 目标安全地图 id（陈列 / 校验提示用） */
+export function returnStoneTargetMap(id: string): string {
+  return returnStones.get(id)?.targetMapId ?? "";
+}
+
+/** 全部回城石 id */
+export function returnStoneIds(): string[] {
+  return [...returnStones.keys()];
 }
 
 //#endregion

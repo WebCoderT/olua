@@ -1248,6 +1248,35 @@ export interface LevelScrollRow {
 }
 
 /**
+ * 回城石（#1780）：使用后把角色送回**某一张安全地图**的复活点
+ *
+ * 一颗石头 = 一张目标图（`target_map_id`）。「回新手村」与「回主城」是两件不同的
+ * 道具，分别发放、分别配价 —— 所以目标图是行上的列，不是代码里的常量。
+ *
+ * 行归运营（管理端「回城石」页可增删改），服务端不补出厂行。
+ * 目标图只允许安全地图（`maps.type = "0"`）：保存时校验，使用时再判一次。
+ */
+export interface ReturnStoneRow {
+  /** 物品 id（如 `return_stone_0`；主键，背包按它引用） */
+  id: string;
+  /** 名称（如「回城石·青溪村」） */
+  label: string;
+  /** 描述（运营文案） */
+  description: string;
+  /** 图标资源路径（resources 相对路径；空串 = 不显示图标） */
+  icon: string;
+  /** 目标安全地图 id（`maps.id`）；使用后落到该图的复活点 */
+  target_map_id: string;
+  /** 最大叠加数量（#1780：上限 9999） */
+  max_stack: number;
+  /** 售卖价（0 = 不可出售） */
+  sell_price: number;
+  updated_at: number;
+  /** 掉落时强制绑定（语义同 `EquipmentRow.bind_on_drop`；#789） */
+  bind_on_drop: number;
+}
+
+/**
  * 传送点模板（#1472）：可复用的「传送门外观」
  *
  * 名字 + 素材图集 + 附加光效 + 缩放/偏移 —— **没有所在图、没有目标图**：

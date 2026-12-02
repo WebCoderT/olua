@@ -280,7 +280,7 @@ export const ApiRoutes = {
      */
     ticket: "/realtime/ticket",
   },
-  /** role 模块（24 个接口） */
+  /** role 模块（25 个接口） */
   role: {
     /**
      * 角色列表（GET /roles）
@@ -390,6 +390,12 @@ export const ApiRoutes = {
      * 货币道具（绑定元宝，各档面值）使用后直接给角色账本入账：金额与币种读服务端 `money_items` 表，**客户端报「用哪一格」，不报金额**。
      */
     moneyUse: (id: string) => `/roles/${encodeURIComponent(id)}/money-use`,
+    /**
+     * 使用回城石（回到目标安全地图的复活点）（POST /roles/{id}/return-stone-use）
+     *
+     * 背包里的一颗回城石换一次回城：目标图是石头上配的**安全地图**（`return_stones.target_map_id`），落点是该图的**复活点**。
+     */
+    returnStoneUse: (id: string) => `/roles/${encodeURIComponent(id)}/return-stone-use`,
     /**
      * 复活：血蓝补到上限（满血由服务端落账）（POST /roles/{id}/revive）
      *

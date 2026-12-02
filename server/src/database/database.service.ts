@@ -1094,6 +1094,21 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         bind_on_drop INTEGER NOT NULL DEFAULT 0
       );
 
+      -- 回城石（#1780）：使用后送回**某一张安全地图**的复活点。
+      -- 与升级卷轴同一取向 —— **可以增删行**；目标图是行上的列（一颗石头一张图），
+      -- 保存时校验 maps.type = "0"（安全地图），使用时会再判一次
+      CREATE TABLE IF NOT EXISTS return_stones (
+        id            TEXT    PRIMARY KEY,
+        label         TEXT    NOT NULL DEFAULT '',
+        description   TEXT    NOT NULL DEFAULT '',
+        icon          TEXT    NOT NULL DEFAULT '',
+        target_map_id TEXT    NOT NULL DEFAULT '',
+        max_stack     INTEGER NOT NULL DEFAULT 9999,
+        sell_price    INTEGER NOT NULL DEFAULT 0,
+        updated_at    INTEGER NOT NULL DEFAULT 0,
+        bind_on_drop  INTEGER NOT NULL DEFAULT 0
+      );
+
       -- 传送点模板（#1472）：可复用的「传送门外观」= 名字 + 素材 + 附加光效 + 缩放/偏移。
       -- **不含所在图 / 目标图** —— 那是「地图上的放置」，见 map_teleports。
       -- 表演配置的定位不变：触发换图的判定归地图模块（后续接），这里只管运营维护
@@ -2104,6 +2119,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("items", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("money_items", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("level_scrolls", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
+    this.ensureColumn("return_stones", "bind_on_drop", "INTEGER NOT NULL DEFAULT 0");
     this.ensureColumn("monster_drops", "bind_drops", "INTEGER NOT NULL DEFAULT 0");
     // 商城限购与库存（#846）：两列都是**配置**，老库存量行补成「不限购 / 不限量」——
     // 与加列前的行为完全一致（否则上线瞬间所有商品都会变成买不了）

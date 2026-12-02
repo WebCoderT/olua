@@ -232,6 +232,21 @@ export const LEVEL_SCROLL_SORT: SortSpec<
   defaultOrder: "asc",
 };
 
+/** 回城石列表（#1780）：默认按 id 升序（id 派生自目标图，天然按图聚在一起） */
+export const RETURN_STONE_SORT: SortSpec<
+  "id" | "label" | "targetMapId" | "sellPrice" | "updatedAt"
+> = {
+  columns: {
+    id: "id",
+    label: "label",
+    targetMapId: "target_map_id",
+    sellPrice: "sell_price",
+    updatedAt: "updated_at",
+  },
+  default: "id",
+  defaultOrder: "asc",
+};
+
 /** 传送点模板列表（#1472）：默认按 id 升序（自增主键，运营按创建顺序翻页） */
 export const TELEPORT_SORT: SortSpec<"id" | "label" | "updatedAt"> = {
   columns: {
