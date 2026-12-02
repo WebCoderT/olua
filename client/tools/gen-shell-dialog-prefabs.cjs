@@ -20,6 +20,8 @@
  * 用法：node client/tools/gen-shell-dialog-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
+// #1788：传送弹窗的内容要铺「当前库里真实有哪些图」—— 从配置快照读（与库同源）
+const { readMapGroups } = require("./lib/config-seed.cjs");
 
 const T = TOKENS;
 /** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
@@ -96,14 +98,23 @@ function buildSettings() {
 /**
  * 大陆传送官：内容全是滚动区里的「分组标题 + 地图格网格」，每格 = 地图按钮 + 下方等级行
  *
- * prefab 里只有三类**模板**（`map_templates` 整块 inactive），运行时按服务端快照克隆：
- * - `map_group_title`（580×20，f14，亮金，居中）
- * - `map_grid`（580×0 顶对齐，`Layout` GRID 20/12，缺省高度自适应）
- * - `map_cell`（123×52）= `map_button`（123×36，中键档，y=+8）+ `map_level`（123×14，f10，y=-19）
+ * ## prefab 里放的是真实内容（#1788）
  *
- * 模板放进独立的 `map_templates`（inactive）而不是塞进滚动区内容里：内容容器的 `Layout`
- * 只排自己的子节点，模板混在里面会让「克隆出来插哪」变成时序问题；分开以后
- * 内容容器里永远是干净的分组标题 + 网格。
+ * `map_teleport_content` 下按服务端分组顺序铺**当前快照里的每一张图**（数据来自
+ * `server/data/config-sync.sql` 的 `maps` 表）—— 打开 prefab 就是一张能看的传送弹窗，
+ * 不用运行、也不是示意图。运营改完库重导快照后重跑本生成器，prefab 跟着更新。
+ *
+ * 每个地图格有**两态**（常态 / 锁定），各一套按钮与等级行：
+ * - `map_button`（normal 档）+ `map_level`（次要文字色）
+ * - `map_button_locked`（disabled 档）+ `map_level_locked`（警告色）
+ *
+ * 运行时按角色等级只切 `active`（`MapTeleportBody`），不再 `addComponent(UIOpacity)` 压暗、
+ * 也不再改 `Label.color` —— 代码只填文案与显隐。
+ *
+ * ## 模板区
+ *
+ * `map_templates`（整块 inactive）里仍留三份模板：数据比 prefab 里铺的格子多时
+ * （运营加了图但没重跑生成器）用它兜底克隆，并 warn 提示重跑。正常情况下不会走到。
  */
 function buildTeleport() {
   const b = new PrefabBuilder("MapTeleportDialog");
@@ -116,6 +127,9 @@ function buildTeleport() {
   const GRID = { spacingX: 20, spacingY: 12 };
   /** 地图按钮格（layout.cell）：123×52 = 按钮 36 + 间距 2 + 等级行 14 */
   const CELL = { width: 123, height: 52, levelHeight: 14, levelFontSize: 10 };
+  const BUTTON = { width: CELL.width, height: 36, fontSize: 14 };
+  const BUTTON_Y = (CELL.height - BUTTON.height) / 2;
+  const LEVEL_Y = -(CELL.height - CELL.levelHeight) / 2;
 
   const root = b.node("MapTeleportDialog", null, {});
   b.ui(root, W, H);
@@ -133,7 +147,86 @@ function buildTeleport() {
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 16 });
   b.scrollView(scroll, content);
 
-  // ③ 三类模板（整块 inactive；克隆时由 Body 置 active）
+  /** 一个地图格（两态一次生成）：`active` 只切状态，外观全在 prefab 里 */
+  const addCell = (parentId, opt) => {
+    const cell = b.group(opt.name, parentId, { x: 0, y: 0, w: CELL.width, h: CELL.height });
+    b.toneButton("map_button", cell, {
+      x: 0,
+      y: BUTTON_Y,
+      w: BUTTON.width,
+      h: BUTTON.height,
+      text: opt.label,
+      fontSize: BUTTON.fontSize,
+      tone: "normal",
+      index: 0,
+    });
+    b.text("map_level", cell, {
+      x: 0,
+      y: LEVEL_Y,
+      w: CELL.width,
+      h: CELL.levelHeight,
+      text: opt.levelText,
+      fontSize: CELL.levelFontSize,
+      color: T.text[3],
+      index: 1,
+    });
+    b.toneButton("map_button_locked", cell, {
+      x: 0,
+      y: BUTTON_Y,
+      w: BUTTON.width,
+      h: BUTTON.height,
+      text: opt.label,
+      fontSize: BUTTON.fontSize,
+      tone: "disabled",
+      active: false,
+      index: 2,
+    });
+    b.text("map_level_locked", cell, {
+      x: 0,
+      y: LEVEL_Y,
+      w: CELL.width,
+      h: CELL.levelHeight,
+      text: opt.levelText,
+      fontSize: CELL.levelFontSize,
+      color: T.amber,
+      active: false,
+      index: 3,
+    });
+    return cell;
+  };
+
+  // ③ 真实内容：按快照的分组与地图铺满（编辑器打开即所见即所得）
+  for (const group of readMapGroups()) {
+    if (!group.maps.length) continue;
+    b.text(`map_group_title_${group.type}`, content, {
+      x: 0,
+      y: 0,
+      w: VIEW.width,
+      h: GROUP_TITLE.height,
+      text: group.label,
+      fontSize: GROUP_TITLE.fontSize,
+      color: T.gold[4],
+    });
+    const grid = b.group(`map_grid_${group.type}`, content, { x: 0, y: 0, w: VIEW.width, h: 0, anchor: [0.5, 1] });
+    b.layout(grid, {
+      type: "grid",
+      resizeMode: 1,
+      spacingX: GRID.spacingX,
+      spacingY: GRID.spacingY,
+      cellWidth: CELL.width,
+      cellHeight: CELL.height,
+    });
+    for (const map of group.maps) {
+      addCell(grid, {
+        name: `map_cell_${map.id}`,
+        label: map.label,
+        // 与服务端一致：0 = 不限等级（文案模板见 world.ts 的 texts.level / texts.unlimited）
+        levelText: map.level > 0 ? `Lv.${map.level}` : "不限",
+      });
+    }
+  }
+
+  // ④ 三类模板（整块 inactive；只在「数据比 prefab 铺的格子多」时兜底克隆）
   const templates = b.node("map_templates", root, { active: false });
   b.ui(templates, 0, 0);
   const groupTitle = b.text("map_group_title", templates, {
@@ -141,33 +234,22 @@ function buildTeleport() {
     y: 0,
     w: VIEW.width,
     h: GROUP_TITLE.height,
-    text: "主城",
+    text: "安全地图",
     fontSize: GROUP_TITLE.fontSize,
     color: T.gold[4],
   });
   const grid = b.group("map_grid", templates, { x: 0, y: 0, w: VIEW.width, h: 0, anchor: [0.5, 1] });
-  b.layout(grid, { type: "grid", resizeMode: 1, spacingX: GRID.spacingX, spacingY: GRID.spacingY, cellWidth: CELL.width, cellHeight: CELL.height });
-  const cell = b.group("map_cell", templates, { x: 0, y: 0, w: CELL.width, h: CELL.height });
-  b.toneButton("map_button", cell, {
-    x: 0,
-    y: (CELL.height - 36) / 2,
-    w: CELL.width,
-    h: 36,
-    text: "主城",
-    fontSize: 14,
-    tone: "normal",
+  b.layout(grid, {
+    type: "grid",
+    resizeMode: 1,
+    spacingX: GRID.spacingX,
+    spacingY: GRID.spacingY,
+    cellWidth: CELL.width,
+    cellHeight: CELL.height,
   });
-  b.text("map_level", cell, {
-    x: 0,
-    y: -(CELL.height - CELL.levelHeight) / 2,
-    w: CELL.width,
-    h: CELL.levelHeight,
-    text: "不限",
-    fontSize: CELL.levelFontSize,
-    color: T.text[3],
-  });
+  const cell = addCell(templates, { name: "map_cell", label: "青溪村", levelText: "不限" });
 
-  // 根挂 Body 组件：@property 回填（六项全是**节点**引用；按钮与等级行由 Body 按契约名字在克隆体里取）
+  // 根挂 Body 组件：@property 只引「窗口级容器 + 模板」——分组与格子按契约名字在 content 里取
   b.custom(scriptType("ui/components/dialogs/MapTeleportBody.ts.meta"), root, {
     scroll: { __id__: scroll },
     content: { __id__: content },

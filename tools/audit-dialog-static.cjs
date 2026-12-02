@@ -14,11 +14,16 @@
  *    实例 = 那一枚静态样板；多一枚或不是实例 = 手画了第二份行
  * 3. `content` 里的样板行还得「真的传了 props」：按 `CONTENT_SAMPLES` 查必填 override，
  *    且关键值不许等于目标 prefab 的缺省值（否则这条 override 删了也没人发现）
+ * 4. **分组型内容**（#1788，`GROUPED_CONTENTS` 登记）：`content` 里是「分组标题 + 网格 + 地图格」
+ *    的真实结构，不受第 2 条约束 —— 因为那些节点就是运行时在用的那一份
+ *    （`MapTeleportBody.render` 只改文案与 `active`，不重建），不是隐藏的示意副本。
+ *    它们由生成器按配置快照铺，守点校验层级、分组 type、每格两态四件齐全。
  *
  * 红了怎么修：
  *   预览块回潮      → 重跑对应生成器（`client/tools/gen-*-prefab*.cjs`），别在 prefab 里补节点
  *   content 多节点  → 删掉手画行，只在 content 里留一枚行 prefab 实例
  *   样板行缺 props  → 生成器里把 `listRowOverrides({...})` 填全
+ *   分组结构不对    → 重跑 `client/tools/gen-shell-dialog-prefabs.cjs`（它会按快照重新铺）
  */
 const fs = require("fs");
 const path = require("path");
@@ -27,7 +32,7 @@ const ROOT = path.resolve(__dirname, "..");
 const ASSETS = path.join(ROOT, "client/assets");
 const DIALOGS = path.join(ASSETS, "ui/prefabs/dialogs");
 
-const { CONTENT_SAMPLES, contentSampleErrors, scrollContentErrors, readPrefab } = require(
+const { CONTENT_SAMPLES, GROUPED_CONTENTS, contentSampleErrors, groupedContentErrors, scrollContentErrors, readPrefab } = require(
   path.join(ROOT, "client/tools/lib/prefab-content.cjs"),
 );
 const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require(path.join(ROOT, "client/tools/lib/prefab-shell-assert.cjs"));
@@ -36,11 +41,23 @@ const errors = [];
 const files = fs.readdirSync(DIALOGS).filter((f) => f.endsWith(".prefab")).sort();
 if (files.length === 0) errors.push("ui/prefabs/dialogs/ 下一份 prefab 都没扫到 —— 路径是不是变了？");
 
+/** 分组型内容的容器名（这些不走「最多一枚样板行」规则） */
+const groupedContents = new Set(GROUPED_CONTENTS.map((spec) => spec.content));
+
 for (const file of files) {
   const objs = readPrefab(`ui/prefabs/dialogs/${file}`);
   const label = file.replace(/\.prefab$/, "");
   errors.push(...previewRemnantErrors(objs, { label, allowShell: NESTED_SHELL_PREFABS.includes(label) }));
-  errors.push(...scrollContentErrors(objs).map((message) => `${label}：${message}`));
+  errors.push(...scrollContentErrors(objs, groupedContents).map((message) => `${label}：${message}`));
+}
+
+// 分组型内容（#1788）：标题 + 网格成对、格子两态四件齐全
+for (const spec of GROUPED_CONTENTS) {
+  if (!files.includes(spec.prefab)) {
+    errors.push(`GROUPED_CONTENTS 里的 ${spec.prefab} 不存在 —— 删掉这条登记`);
+    continue;
+  }
+  errors.push(...groupedContentErrors(readPrefab(`ui/prefabs/dialogs/${spec.prefab}`), spec).map((message) => `${spec.prefab}：${message}`));
 }
 
 // 清单里的样板行必须真的在（改了名 / 删了行 prefab 都要当场红，不能让清单静默过期）
@@ -59,9 +76,11 @@ if (errors.length) {
   process.exit(1);
 }
 
-const emptyViews = files.length;
+const emptyViews = files.length - GROUPED_CONTENTS.length;
 console.log(
   `✓ ${files.length} 份弹窗全无预览块；${CONTENT_SAMPLES.length} 份滚动框里是一枚行 prefab 实例` +
     `（${CONTENT_SAMPLES.map((s) => `${s.prefab.replace(".prefab", "")}→${s.sample}`).join(" / ")}），` +
+    `${GROUPED_CONTENTS.length} 份是分组型真实内容` +
+    `（${GROUPED_CONTENTS.map((s) => s.prefab.replace(".prefab", "")).join(" / ")}），` +
     `其余 ${emptyViews - CONTENT_SAMPLES.length} 份 content 留空待行 prefab`,
 );

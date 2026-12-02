@@ -329,6 +329,8 @@ export const uiTexts = {
   /** 地图预览大图加载失败 */
   map_preview_load_error_tip: "地图预览图加载失败",
   map_config_loading_tip: "地图配置还没加载完，请稍后再打开",
+  /** 传送弹窗的本体 prefab 没注入 / 引用不全（#1788：不再有代码手拼的降级路径） */
+  map_teleport_prefab_missing_tip: "界面资源未就绪，请重新登录后再试",
 
   //#region 浮动提示：活动与功能解锁
   /** 泡点活动开启 */
