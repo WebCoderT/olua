@@ -25,8 +25,13 @@
 .gcard{display:flex;flex-direction:column;padding:12px;border-radius:var(--r-2);
   border:var(--bw-1) solid var(--line-2);background:linear-gradient(170deg,var(--surface-3),var(--surface-2))}
 .gcard .top{display:flex;gap:10px;align-items:flex-start}
-.gcard .fig{width:46px;height:46px;border-radius:var(--r-1);display:grid;place-items:center;flex:0 0 auto;
-  font-family:var(--font-display);font-size:21px}
+/* 物品图标统一用 ui.css 的 .ibox（与背包同款品质边框），悬停弹 .ipop 速览 */
+/* 三列卡片防出界：左列左对齐、中列居中、右列右对齐 */
+.gcard:nth-child(3n+1) .ipop{left:-6px;transform:none}
+.gcard:nth-child(3n+1) .ipop::after{left:16px;transform:none}
+.gcard:nth-child(3n+2) .ipop{left:50%;transform:translateX(-50%)}
+.gcard:nth-child(3n) .ipop{left:auto;right:-6px;transform:none}
+.gcard:nth-child(3n) .ipop::after{left:auto;right:16px;transform:none}
 .gcard .nm{font-size:13.5px;color:var(--text-1)}
 .gcard .kind{font-size:10px;color:var(--text-4);margin-top:2px;letter-spacing:.08em}
 .gcard .stats{margin-top:8px;display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-3)}
@@ -72,7 +77,7 @@
         <div class="goods">
           <div class="gcard">
             <div class="top">
-              <div class="fig" style="background:rgba(111,191,142,.14);border:1px solid rgba(111,191,142,.5);color:var(--jade)">药</div>
+              <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">药</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（大）</div><div class="tp">药品 · 恢复 · 优秀</div><div class="at"><span>回复</span><b>800 生命</b></div><div class="tip">使用后恢复 800 生命</div></div></div>
               <div><div class="nm">金创药（大）</div><div class="kind">药品 · 恢复 800 生命</div></div>
             </div>
             <div class="stats"><span>今日 2 / 10</span><span class="up">全服剩 342 件</span></div>
@@ -81,7 +86,7 @@
 
           <div class="gcard">
             <div class="top">
-              <div class="fig" style="background:rgba(111,159,216,.14);border:1px solid rgba(111,159,216,.55);color:var(--q-rare)">魔</div>
+              <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">魔</span><div class="ipop"><div class="nm" style="color:var(--q-rare)">魔法药（大）</div><div class="tp">药品 · 恢复 · 稀有</div><div class="at"><span>回复</span><b>600 法力</b></div><div class="tip">使用后恢复 600 法力</div></div></div>
               <div><div class="nm">魔法药（大）</div><div class="kind">药品 · 恢复 600 法力</div></div>
             </div>
             <div class="stats"><span>今日 0 / 10</span></div>
@@ -90,7 +95,7 @@
 
           <div class="gcard">
             <div class="top">
-              <div class="fig" style="background:rgba(179,123,216,.14);border:1px solid rgba(179,123,216,.55);color:var(--q-epic)">卷</div>
+              <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">卷</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">传送卷轴</div><div class="tp">常用 · 回城 / 换图 · 史诗</div><div class="at"><span>效果</span><b>自选目标地图</b></div><div class="tip">右键使用</div></div></div>
               <div><div class="nm">传送卷轴</div><div class="kind">常用 · 回城 / 换图</div></div>
             </div>
             <div class="stats"><span>全服剩 58 件</span></div>
@@ -99,7 +104,7 @@
 
           <div class="gcard locked">
             <div class="top">
-              <div class="fig" style="background:rgba(232,163,60,.14);border:1px solid rgba(232,163,60,.55);color:var(--q-legend)">铠</div>
+              <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">铠</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">玄铁重铠</div><div class="tp">装备 · 防具 · 传说</div><div class="at"><span>物防</span><b>+86</b></div><div class="at"><span>需要等级</span><b>45</b></div><div class="tip">Lv.45 解锁购买</div></div></div>
               <div><div class="nm">玄铁重铠</div><div class="kind">装备 · 物防 +86</div></div>
             </div>
             <div class="stats"><span>需要等级 45</span></div>
@@ -108,7 +113,7 @@
 
           <div class="gcard soldout">
             <div class="top">
-              <div class="fig" style="background:rgba(198,58,32,.16);border:1px solid rgba(224,86,47,.55);color:var(--ember-4)">礼</div>
+              <div class="ibox ibox--sm ibox--q6"><span class="glyph" style="color:var(--ember-4)">礼</span><div class="ipop"><div class="nm" style="color:var(--ember-4)">沙城福利礼包</div><div class="tp">礼包 · 限时 · 神话</div><div class="at"><span>开出</span><b>随机装备 / 材料</b></div><div class="tip">每日限购 3 个</div></div></div>
               <div><div class="nm">沙城福利礼包</div><div class="kind">礼包 · 限时</div></div>
             </div>
             <div class="stats"><span>今日 3 / 3</span></div>
@@ -117,7 +122,7 @@
 
           <div class="gcard">
             <div class="top">
-              <div class="fig" style="background:rgba(217,162,39,.14);border:1px solid rgba(217,162,39,.55);color:var(--amber)">洗</div>
+              <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--amber)">洗</span><div class="ipop"><div class="nm" style="color:var(--amber)">洗点符</div><div class="tp">常用 · 重置属性点 · 优秀</div><div class="at"><span>效果</span><b>已分配属性点全数返还</b></div><div class="tip">右键使用</div></div></div>
               <div><div class="nm">洗点符</div><div class="kind">常用 · 重置属性点</div></div>
             </div>
             <div class="stats"><span>今日 0 / 5</span></div>

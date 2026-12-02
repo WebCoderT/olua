@@ -216,12 +216,37 @@ input,textarea{font:inherit;color:inherit}
 .slot:hover{border-color:var(--gold-2)}
 .slot > img{width:40px;height:40px;object-fit:contain}
 .slot--empty{background:rgba(0,0,0,.28);border-style:dashed;border-color:var(--line-1)}
-.slot--q1{border-color:rgba(185,176,160,.55)}
-.slot--q2{border-color:rgba(111,191,142,.62);box-shadow:inset 0 0 12px rgba(111,191,142,.16)}
-.slot--q3{border-color:rgba(111,159,216,.65);box-shadow:inset 0 0 12px rgba(111,159,216,.18)}
-.slot--q4{border-color:rgba(179,123,216,.68);box-shadow:inset 0 0 12px rgba(179,123,216,.2)}
-.slot--q5{border-color:rgba(232,163,60,.75);box-shadow:inset 0 0 14px rgba(232,163,60,.24)}
-.slot--q6{border-color:rgba(224,86,47,.8);box-shadow:inset 0 0 16px rgba(224,86,47,.3)}
+.slot--q1,.ibox--q1{border-color:rgba(185,176,160,.55)}
+.slot--q2,.ibox--q2{border-color:rgba(111,191,142,.62);box-shadow:inset 0 0 12px rgba(111,191,142,.16)}
+.slot--q3,.ibox--q3{border-color:rgba(111,159,216,.65);box-shadow:inset 0 0 12px rgba(111,159,216,.18)}
+.slot--q4,.ibox--q4{border-color:rgba(179,123,216,.68);box-shadow:inset 0 0 12px rgba(179,123,216,.2)}
+.slot--q5,.ibox--q5{border-color:rgba(232,163,60,.75);box-shadow:inset 0 0 14px rgba(232,163,60,.24)}
+.slot--q6,.ibox--q6{border-color:rgba(224,86,47,.8);box-shadow:inset 0 0 16px rgba(224,86,47,.3)}
+
+/* ══════════ 物品图标 · 全站统一（与背包 .slot 同款） ══════════
+   行式布局里的小图标用 .ibox（44 标准 / --sm 38），品质边框与 .slot--qN 完全一致；
+   悬停弹 .ipop 物品速览（23-item-detail 的迷你版），锚在图标上方。 */
+.ibox{position:relative;width:44px;height:44px;border-radius:var(--r-1);flex:0 0 auto;
+  border:var(--bw-1) solid var(--line-2);background:linear-gradient(160deg,rgba(44,33,22,.9),rgba(18,12,7,.9));
+  display:grid;place-items:center;transition:border-color var(--dur-1),box-shadow var(--dur-1)}
+.ibox:hover{border-color:var(--gold-2)}
+.ibox--sm{width:38px;height:38px}
+.ibox .glyph{font-family:var(--font-display);font-size:19px}
+.ibox--sm .glyph{font-size:16px}
+/* 悬停物品速览（纯 CSS） */
+.ibox .ipop,.slot .ipop{display:none;position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);
+  width:238px;padding:10px 12px 9px;z-index:40;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
+  background:linear-gradient(165deg,rgba(30,21,12,.98),rgba(14,10,6,.98));box-shadow:var(--shadow-panel);
+  text-align:left;pointer-events:none}
+.ibox:hover .ipop,.slot:hover .ipop{display:block}
+.ipop::after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);
+  border:5px solid transparent;border-top-color:var(--gold-2)}
+.ipop .nm{font-size:12.5px;letter-spacing:.04em}
+.ipop .tp{font-size:10px;color:var(--text-3);margin-top:2px;letter-spacing:.04em}
+.ipop .at{display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-2);margin-top:4px}
+.ipop .at b{font-weight:400;font-family:var(--font-num);color:var(--gold-4)}
+.ipop .tip{margin-top:7px;padding-top:6px;border-top:1px solid var(--line-1);
+  font-size:9px;color:var(--text-4);letter-spacing:.08em}
 .slot-num{position:absolute;right:2px;bottom:1px;font-family:var(--font-num);font-size:var(--fs-10);
   color:var(--text-1);text-shadow:0 1px 2px #000}
 .slot-key{position:absolute;right:3px;bottom:1px;font-family:var(--font-num);font-size:var(--fs-10);
