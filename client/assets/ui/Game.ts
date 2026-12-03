@@ -275,12 +275,6 @@ export class Game extends Component {
   hoverTipDialogPrefab: Prefab | null = null;
 
   /**
-   * 选线弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 标题说明 / 滚动列表 / 取消键 /
-   * 行与「当前」角标两份模板全在 prefab。由小地图的「N 线」标签打开（Game 场景）。
-   */
-  @property({ type: Prefab })
-
-  /**
    * 举报弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 四个类别按钮（TabItem）/ 说明槽位 /
    * 提交与取消全在 prefab。由社交面板「附近」打开（Game 场景）。
    */
@@ -535,6 +529,8 @@ export class Game extends Component {
   private offWindowResize: (() => void) | null = null;
   /** 引导进度订阅（#469：走完/跳过的那一刻补开聊天窗；离场退订） */
   private offGuideChange: (() => void) | null = null;
+  /** 聊天气泡订阅（#1857：离场退订，避免 ChatStore.reset emit 时回调已销毁节点） */
+  private offChatBubble: (() => void) | null = null;
   /** 新手引导遮罩（#402；挂在 UI 层最上面，只在有步骤可显示时 active） */
   private guideOverlay: GuideOverlay | null = null;
   /** 上一帧的主角世界坐标（引导「先动起来」按实际走过的距离判，不看按键） */
@@ -718,6 +714,9 @@ export class Game extends Component {
     // 聊天（#395）：chat 帧只喂 ChatStore（回显即成功——自己的消息也从服务端回来），
     // 气泡订阅同一个仓；弹窗开着时它自己挂起气泡并增量上屏
     ChatStore.setSelf(RealtimeClient.onlineUserId ?? "");
+    // #1857：补上 #395 就设计好却一直没接的气泡订阅（ChatBubbles.show 此前全仓零调用）。
+    // ChatStore.onMessage 只推非自己的新消息；弹窗开着时 ChatDialog.setSuppressed(true) 自会挂起。
+    this.offChatBubble = ChatStore.onMessage((entry) => ChatBubbles.show(entry));
     CombatChannel.onChat = (entry) => ChatStore.applyEntry(entry);
     // 任务（#396）：quest 帧只推给本人，落进 QuestStore（追踪栏 / 弹窗 / NPC 标记都读它）
     CombatChannel.onQuest = (frame) =>
@@ -1025,6 +1024,9 @@ export class Game extends Component {
     this.offGuideChange?.();
     this.offGuideChange = null;
     GuideStore.reset();
+    // 气泡订阅同 #1188 口径：先退订再 reset（reset 会清 messageListeners，但退订写前面更稳）
+    this.offChatBubble?.();
+    this.offChatBubble = null;
     // 角色信息栏的实时状态指示灯（#1324）：同样先退订再拆场景（#1188 口径）——
     // 换角色/回登录时 RealtimeClient.stop() 还会 emit 一次 Idle，退订晚了回调就摸到已销毁的节点
     this.roleInfoBar?.dispose();

@@ -21,6 +21,10 @@ const layout = npcShopDialogLayout;
  * 购买接口（仿 mall-purchase）、npcClicks feature 路由接入留给后续 issue ——
  * 现在 `open()` 打开就是空态，没有数据源可接。
  *
+ * **有意放置，不是幽灵代码（#1857 复核）**：本类当前零调用方是设计如此（数据源未落地），
+ * 不是漏接线。不要因为「零引用」删掉它 —— 重开条件 = npc_shops 表 + 购买接口落地后，
+ * 在 npcClicks 里路由到 `new NpcShopDialog().setBalance(...).setGoods(...)`。
+ *
  * **没有代码手拼兜底**（#1787 先例，#1810 之后新弹窗不许再长 `UiHelper.create*`）：
  * prefab 缺注入 / 缺件只 `console.warn`，窗保持空态 —— 修 prefab 比修两套代码便宜。
  */

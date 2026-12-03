@@ -157,7 +157,9 @@ export default class MapPreviewDialog {
       const body = instantiate(prefab);
       dialog.addChild(body);
       const view = body.getComponent(MapPreviewBody);
-      if (view && view.viewport && view.preview && view.routeLayer && view.dotsLayer && view.markerLayer) {
+      // #1857：统一走 Body.isComplete() —— 此前只检 5 个，提示行三件与世界地图按钮缺引用时
+      // 仍半残渲染（提示行静默空白、世界地图按钮无反应）且不告警；契约字段与生成器 refKeys 同源。
+      if (view && view.isComplete()) {
         view.setHint(mapPreviewDialogLayout.hint.text);
         // 裁剪视口：Mask 由代码补挂（prefab 只烘节点，不猜引擎的 Mask 枚举 —— 同 SmallMap）
         view.ensureClip();
@@ -172,7 +174,7 @@ export default class MapPreviewDialog {
           markers: view.markerLayer,
         };
       }
-      console.warn("[map-preview] MapPreviewDialog.prefab 引用不全：请检查 MapPreviewBody 的七个 @property（#1490/#1506），本次按旧工厂降级绘制");
+      console.warn(`[map-preview] MapPreviewDialog.prefab 引用不全：请检查 MapPreviewBody 的 @property（${MapPreviewBody.contractNames}），本次按旧工厂降级绘制`);
       body.destroy();
     } else {
       console.warn("[map-preview] prefab 未注入：请确认 Game 场景的 mapPreviewDialogPrefab 字段已绑定（#1490），本次按旧工厂降级绘制");

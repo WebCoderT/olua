@@ -4,7 +4,10 @@
  * 为什么要有这张表：
  * 1. 设计稿（`design/olua-ui/screens/*.html`）改尺寸后，客户端最容易「稿改了、配置没改、
  *    prefab 还是老尺寸」三处漂移。这里把设计稿编号、目标尺寸、承载 prefab 与承载配置
- *    写在一行，由 `tools/audit-design-spec.cjs` 三方核对（设计稿 ⊆ 本表 = prefab 根 = 配置）。
+ *    写在一行，作为「稿 ↔ 表 ↔ prefab ↔ 配置」三方核对的规格来源。
+ *    **注意（#1857）：守点 `tools/audit-design-spec.cjs` 至今未落地，本表当前只作规格登记、
+ *    不参与 CI 自动核对**；重开条件 = 实现该审计并接入 make audit（届时逐行核对
+ *    设计稿 ⊆ 本表 = prefab 根 = 配置）。此前注释声称「已由脚本核对」不实，已纠正。
  * 2. 形态（form）是重构判据，不是备注：`hud` 常驻件不套 scrim / 关闭壳，`hover` 只读详情
  *    不做居中弹窗，`bottomBar` 贴屏幕底边，`scene` 静态件建在场景里。
  *

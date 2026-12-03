@@ -40,6 +40,8 @@ export default class ChatStore {
   /** 自己的账号 id（回显的消息不再计未读） */
   private static selfAccountId = "";
   private static listeners: Array<() => void> = [];
+  /** 新消息（非自己）订阅：气泡专用（#1857 接线）；与 onChange 分开是因为气泡要拿 entry */
+  private static messageListeners: Array<(entry: ChatEntry) => void> = [];
 
   /** 进游戏时带上自己（Game 组合根调用；判定「这条消息是不是我发的」用） */
   static setSelf(accountId: string): void {
@@ -52,6 +54,7 @@ export default class ChatStore {
     this.unread.clear();
     this.selfAccountId = "";
     this.listeners = [];
+    this.messageListeners = [];
   }
 
   /** 唯一入口：服务端来的每一条聊天帧都走这里（含自己的回显） */
@@ -63,6 +66,8 @@ export default class ChatStore {
     this.messages.set(entry.channel, list);
     if (entry.from.accountId !== this.selfAccountId) {
       this.unread.set(entry.channel, (this.unread.get(entry.channel) ?? 0) + 1);
+      // 气泡只替「别人在说话」冒（自己的回显不冒——发的人自己知道内容）
+      for (const listener of this.messageListeners) listener(entry);
     }
     this.notify();
   }
@@ -107,11 +112,22 @@ export default class ChatStore {
     this.notify();
   }
 
-  /** 订阅变化（返回取消函数；弹窗 / 气泡 / 角标各订各的） */
+  /** 订阅变化（返回取消函数；弹窗 / 角标各订各的） */
   static onChange(listener: () => void): () => void {
     this.listeners.push(listener);
     return () => {
       this.listeners = this.listeners.filter((item) => item !== listener);
+    };
+  }
+
+  /**
+   * 订阅「别人发来的新消息」（#1857：气泡的入口，带 entry）。
+   * 回显的自家消息不进这条通道——气泡替「世界有人说话」冒，角标替私聊扛。
+   */
+  static onMessage(listener: (entry: ChatEntry) => void): () => void {
+    this.messageListeners.push(listener);
+    return () => {
+      this.messageListeners = this.messageListeners.filter((item) => item !== listener);
     };
   }
 

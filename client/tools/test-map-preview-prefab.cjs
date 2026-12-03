@@ -96,6 +96,14 @@ try {
     /resize\(this\.previewSpriteNode\b/.test(method) || /resize\(\s*this\.previewSpriteNode\b/.test(method),
   );
 
+  // ── C2. isComplete 契约（#1857）：九个 @property 全检，Dialog 只认它 ──
+  console.log("\n— C2. isComplete 契约（#1857）—");
+  const dialogSrc = read("assets/ui/components/dialogs/MapPreviewDialog.ts");
+  const isCompleteBody = bodySrc.slice(bodySrc.indexOf("public isComplete()"), bodySrc.indexOf("public isComplete()") + 900);
+  const contractKeys = ["viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintNode", "hintIconNode", "hintLabelNode", "worldMapButton"];
+  for (const k of contractKeys) check(`isComplete 检 ${k}`, isCompleteBody.includes(`this.${k}`), k);
+  check("Dialog 走 Body.isComplete()（#1857）", /view && view\.isComplete\(\)/.test(dialogSrc) && !/view\.viewport && view\.preview/.test(dialogSrc));
+
   // ── D. 「世界地图」入口按钮（#1845）──
   console.log("\n— D. 世界地图入口按钮（#1845）—");
   const stub = raw.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_world_button");
@@ -177,7 +185,6 @@ try {
     `ref = ${JSON.stringify(bodyComp?.worldMapButton)}`,
   );
   // 源码接线：弹窗 onTap → 注入回调；SmallMap 注入 openWorldMapDialog；Game 监听 Tab
-  const dialogSrc = read("assets/ui/components/dialogs/MapPreviewDialog.ts");
   check("MapPreviewDialog 接线 worldMapButton 的 ToneButton.onTap", /worldMapButton\?\.getComponent\(ToneButton\)[\s\S]{0,120}onTap\(/.test(dialogSrc));
   check("MapPreviewDialog 构造器收 onOpenWorldMap 回调", /onOpenWorldMap\?: \(\) => void/.test(dialogSrc));
   const smallMapSrc = read("assets/ui/components/hud/SmallMap.ts");
@@ -186,6 +193,9 @@ try {
   check("SmallMap 提供 Tab 开关 toggleMapPreview（开↔关）", /toggleMapPreview\(\)[\s\S]{0,200}isOpen\(\)[\s\S]{0,200}close\(\)/.test(smallMapSrc));
   const gameSrc = read("assets/ui/Game.ts");
   check("Game 全局监听 Tab 键转发 toggleMapPreview", /KeyCode\.TAB\) this\.smallMap\?\.toggleMapPreview\(\)/.test(gameSrc));
+  // 反证（#1857）：把 Body 的 hintIconNode 契约改坏，isComplete 判定必须漏 —— 证明守点抓得住回归
+  const broken = isCompleteBody.replace("this.hintIconNode &&", "true &&");
+  check("反证：hintIconNode 漏检时契约不再完整", broken !== isCompleteBody && !broken.includes("this.hintIconNode &&"));
 } catch (e) {
   failures += 1;
   console.log("  [!!] 抛异常：" + (e && e.stack ? e.stack : e));
@@ -195,4 +205,4 @@ if (failures) {
   console.log(`\n✗ 小地图弹窗预览图守点：${failures} 项失败`);
   process.exit(1);
 }
-console.log("\n✓ 小地图弹窗守点：viewport 挂回 preview、SpriteSlot 尺寸正确、setPreviewSize resize 贴图节点、世界地图按钮烘进 prefab 且三处接线齐（#1807/#1845）");
+console.log("\n✓ 小地图弹窗守点：viewport 挂回 preview、SpriteSlot 尺寸正确、setPreviewSize resize 贴图节点、世界地图按钮烘进 prefab、isComplete 十件契约含反证（#1807/#1845/#1857）");

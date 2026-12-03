@@ -429,14 +429,19 @@ try {
     const bodyClass = bodyClassOf[key];
     check(`${key}：取 prefab 走 ${bodyClass}.getPrefab()`, new RegExp(`${bodyClass}\\.getPrefab\\(\\)`).test(src));
     check(`${key}：实例化 prefab`, /instantiate\(prefab\)/.test(src));
-    check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src));
+    if (key === "skillList") {
+      check("skillList：缺件 fail fast（#1857）", /throw new Error\(/.test(src) && !/private buildLegacy\(/.test(src));
+    } else {
+      check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src));
+    }
     check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
     check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
     check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
 
-  check("技能列表保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\)/.test(dialogSources.skillList));
+  // #1857：技能列表假降级（降级后列表永远空）已删，改 fail fast
+  check("技能列表不再有假降级 buildLegacy（#1857）", !/private buildLegacy\(/.test(dialogSources.skillList) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.skillList));
   check("技能列表不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(dialogSources.skillList), "调用点还在传页脚参数");
   // 快捷键设置弹窗已删（#1837）：设键唯一入口 = SkillRow 图标拖到 ShortcutKeyBar
   check("快捷键弹窗已删：Game 不再注入 SkillShortcutSettingBody", !/SkillShortcutSettingBody/.test(game));
