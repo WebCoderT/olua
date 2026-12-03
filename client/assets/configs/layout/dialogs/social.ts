@@ -30,15 +30,23 @@ export const guildDialogLayout = {
     notice: { position: new Vec2(0, 116), size: new Size(548, 22), fontSize: T.fontSize.f12, color: T.text[2] },
     noticeInput: { position: new Vec2(-60, 86), size: new Vec2(360, 30), placeholder: "输入新公告（0~200 字）" },
     saveButton: { name: "guild_notice_save_button", text: "保存公告", position: new Vec2(195, 86), small: true },
-    memberTitle: { position: new Vec2(0, 56), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
-    memberList: { name: "guild_member_list", position: new Vec2(0, -34), size: new Size(556, 160) },
-    applicantTitle: { position: new Vec2(0, -126), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
-    applicantList: { name: "guild_applicant_list", position: new Vec2(0, -184), size: new Size(556, 104) },
-    /** 退出 / 解散二选一（帮主只能解散、成员只能退出），一律摆 singleButtonPosition */
-    leaveButton: { name: "guild_leave_button", text: "退出帮会", small: true },
-    disbandButton: { name: "guild_disband_button", text: "解散帮会", small: true },
-    /** 只剩一个按钮时（帮主只能解散、成员只能退出）居中摆放，避免偏在一边 */
-    singleButtonPosition: new Vec2(0, -254),
+    memberTitle: { position: new Vec2(0, 60), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
+    /** 成员 / 待审批两段整体上移：页脚 y −203 的按钮要占 53 高，列表不能再压到它身上 */
+    memberList: { name: "guild_member_list", position: new Vec2(0, -18), size: new Size(556, 128) },
+    applicantTitle: { position: new Vec2(0, -94), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
+    applicantList: { name: "guild_applicant_list", position: new Vec2(0, -142), size: new Size(556, 70) },
+    /**
+     * 退出 / 解散二选一（帮主只能解散、成员只能退出），一律摆 singleButtonPosition
+     *
+     * 稿 13 是页脚一枚 **danger 主档**键（`.panel-foot .btn.btn--danger`，100×36）：
+     * 旧值 56.5×24 @ y −254 是行内小键的尺寸，而且 −254 已落到 460 高的面板之外（底边 −230）。
+     */
+    leaveButton: { name: "guild_leave_button", text: "退出帮会", small: false },
+    disbandButton: { name: "guild_disband_button", text: "解散帮会", small: false },
+    /** 只剩一个按钮时（帮主只能解散、成员只能退出）居中摆放，与其它弹窗按钮条同高 */
+    singleButtonPosition: new Vec2(0, -203),
+    /** 页脚键尺寸（稿 13 `.panel-foot .btn`：100×36，**不是** 123 宽的中档键） */
+    singleButtonSize: new Size(100, 36),
   },
   /** 列表行（三种行共用同一套几何与配色） */
   row: {
