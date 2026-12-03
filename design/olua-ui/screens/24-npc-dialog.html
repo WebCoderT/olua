@@ -141,10 +141,11 @@
     $('pageNum').textContent = (page + 1) + ' / ' + pages.length;
     $('dots').innerHTML = pages.map(function (_, i) { return '<i class="' + (i === page ? 'on' : '') + '"></i>'; }).join('');
     $('headHint').textContent = pages.length > 1 ? '点击正文或按 Enter 翻页' : '点击正文或按 Enter 关闭';
-    $('actions').innerHTML = data.actions.map(function (a) {
+    /* 按钮顺序：确认（继续/完成）在最左，其余动作跟随 */
+    $('actions').innerHTML = '<button class="btn btn--sm btn--gold" id="next">' +
+      (page + 1 < pages.length ? '继续 ▾' : '完成') + '</button>' + data.actions.map(function (a) {
       return '<button class="btn btn--sm ' + (a.kind === 'gold' ? 'btn--gold' : 'btn--ghost') + '">' + a.label + '</button>';
-    }).join('') + '<button class="btn btn--sm btn--gold" id="next">' +
-      (page + 1 < pages.length ? '继续 ▾' : '完成') + '</button>';
+    }).join('');
     $('next').onclick = advance;
     $('text').onclick = advance;
   }

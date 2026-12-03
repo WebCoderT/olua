@@ -232,7 +232,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       <tr><td>关闭钮</td><td>.panel-close</td><td>可拆卸（个别常驻面板不带）</td></tr>
       <tr><td>正文</td><td>.panel-body</td><td>必渲染；自定义容器用 .body + :last-child 自动兜底安全距离</td></tr>
       <tr><td>滚动骨架</td><td>.panel.is-scroll</td><td>加在 .panel 上：head/foot 固定，.panel-body 自身滚动</td></tr>
-      <tr><td>脚部</td><td>.panel-foot</td><td>可拆卸：只放确认/取消等真操作；没有内容就不渲染（:empty 自动隐藏）</td></tr>
+      <tr><td>脚部</td><td>.panel-foot</td><td>可拆卸：只放确认/取消等真操作；没有内容就不渲染（:empty 自动隐藏）。按钮顺序固定：<b>确认（主操作）在左，关闭/取消在右</b>；单按钮无取消时居中</td></tr>
     </table>
     <div class="box" style="margin-top:16px">
       <div class="box-t">滚动 + 可删除脚部 · .is-scroll + .panel-foot</div>
