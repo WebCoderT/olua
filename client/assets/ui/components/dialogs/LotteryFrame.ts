@@ -54,16 +54,21 @@ export default class LotteryFrame extends Component {
   }
 
   /**
-   * 奖品滚动区（`ui/prefabs/lib/ScrollArea.prefab` 的实例，SkillListBody 同款）
+   * 奖品滚动区（`ui/prefabs/lib/ScrollArea.prefab` 的实例根节点，SkillListBody 同款）
    *
-   * 视口与内容容器是那一份共用件，这里只持实例引用；内容容器经 `content` 现取
-   * （跨 prefab 的节点引用没法序列化，组件是唯一出口）。
+   * **必须声明成 `Node`**（#1846）：`ScrollArea` 是嵌套实例内部的组件，跨 prefab 的组件
+   * 引用没法序列化，prefab 里落盘的只能是节点引用；声明成组件类型时反序列化拿到 `null`，
+   * 奖品列表就是一片空白。组件运行时用 `getComponent` 现取（`scrollArea`）。
    */
-  @property({ type: ScrollArea })
-  public scroll: ScrollArea | null = null;
+  @property({ type: Node })
+  public scroll: Node | null = null;
+  /** 视口根上的 `ScrollArea` 组件（实例根组件，运行时现取） */
+  public get scrollArea(): ScrollArea | null {
+    return this.scroll?.getComponent(ScrollArea) ?? null;
+  }
   /** 滚动内容容器（行挂它下面随 ScrollView 滚动； LotteryDialog.renderRows 往里铺） */
   public get content(): Node | null {
-    return this.scroll?.content ?? null;
+    return this.scrollArea?.content ?? null;
   }
 
   /** 空态提示（没有可用奖池时显示） */
@@ -117,7 +122,7 @@ export default class LotteryFrame extends Component {
     const backLabel = this.backButton?.label ?? null;
     if (backLabel) UiHelper.applyDefaultFont(backLabel);
     // 滚动区在运行时拦鼠标穿透（SkillListBody 同款：Mask 只裁剪不拦事件）
-    if (this.scroll) blockClickThrough(this.scroll.node);
+    if (this.scroll) blockClickThrough(this.scroll);
   }
 
   /** @property 引用是否齐全（缺一个 LotteryDialog 就拒开并抛错暴露配置错误） */

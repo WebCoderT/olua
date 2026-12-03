@@ -47,16 +47,24 @@ export default class SkillListBody extends Component {
     return this.pointsValueNode?.getComponent(Label) ?? null;
   }
   /**
-   * 技能列表滚动区（`ui/prefabs/lib/ScrollArea.prefab` 的实例；#1795）
+   * 技能列表滚动区（`ui/prefabs/lib/ScrollArea.prefab` 的实例根节点；#1795）
    *
-   * 视口与内容容器是那一份共用件，这里只持实例引用；内容容器经 `listContent` 现取
-   * （跨 prefab 的节点引用没法序列化，组件是唯一出口）。
+   * **这里必须声明成 `Node`，不能声明成 `ScrollArea`**（#1846）：`ScrollArea` 是嵌套实例
+   * **内部**的组件，跨 prefab 的组件引用没法序列化 —— prefab 里能落盘的只有节点引用
+   * （`{"__id__": skill_list_scroll}`）。声明成组件类型时反序列化拿到 `null`，
+   * `isComplete()` 恒假、弹窗退回没有行 prefab 的旧路径，技能列表就是一片空白。
+   * 组件本身在实例根节点上，运行时用 `getComponent` 现取（`scrollArea`），
+   * 与 `pointsValue` 取 Label 同一条路子。
    */
-  @property({ type: ScrollArea })
-  public scroll: ScrollArea | null = null;
+  @property({ type: Node })
+  public scroll: Node | null = null;
+  /** 视口根上的 `ScrollArea` 组件（实例根组件，运行时现取；prefab 里存不了组件引用） */
+  public get scrollArea(): ScrollArea | null {
+    return this.scroll?.getComponent(ScrollArea) ?? null;
+  }
   /** 技能列表内容容器（滚动区 prefab 内部的 `ScrollAreaContent`：顶对齐 + 纵向 Layout） */
   public get listContent(): Node | null {
-    return this.scroll?.content ?? null;
+    return this.scrollArea?.content ?? null;
   }
   /**
    * 技能行的 prefab（#1655）：本文件对应的弹窗 prefab 里绑 `ui/prefabs/dialogs/SkillRow.prefab`
@@ -72,14 +80,14 @@ export default class SkillListBody extends Component {
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
-    if (this.scroll) blockClickThrough(this.scroll.node);
+    if (this.scroll) blockClickThrough(this.scroll);
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(this.pointsValue && this.scroll?.content);
+    return !!(this.pointsValue && this.scrollArea?.content);
   }
 
   /** 写技能点数字（只写 string，样式归 prefab） */
