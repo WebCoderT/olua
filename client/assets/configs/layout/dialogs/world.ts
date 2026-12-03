@@ -104,12 +104,12 @@ export const mapTeleportDialogPrefab = {
 
 //#region 小地图弹窗（当前地图的整图预览）
 
-/** 弹窗尺寸 720×520（ui.css --dlg-w-lg 一级；19-world-map 稿） */
+/** 弹窗尺寸 600×360（稿 19-map：地图画布 558×206 + 提示行，400 档宽高） */
 
 export const mapPreviewDialogLayout = {
   name: "map_preview_dialog",
   eyebrow: "世界地图",
-  size: new Size(720, 520),
+  size: new Size(600, 360),
   /** 标题兜底文案（正常显示当前地图名，见 SmallMap 传入） */
   title: "小地图",
   /**
@@ -128,7 +128,7 @@ export const mapPreviewDialogLayout = {
    * 这一块同时是**缩放视口**的尺寸（`map_viewport`，Mask 按它裁剪）：放大后的图溢出的部分
    * 被裁掉，不会盖到标题栏（#1506）。
    */
-  preview: { name: "map_preview", position: new Vec2(0, -10), maxSize: new Size(680, 420) },
+  preview: { name: "map_preview", position: new Vec2(0, 21), maxSize: new Size(558, 206) },
   /**
    * 视图缩放（#1506 用户要求「可以自由放大缩小拖拽地图」）
    *
@@ -147,9 +147,10 @@ export const mapPreviewDialogLayout = {
    * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
    */
   hint: {
-    text: "左键寻路 · 右键传送 · 滚轮缩放 · 拖拽移动",
-    inset: 16,
-    size: new Size(660, 20),
+    /** 稿 19-map 原文（缩放 / 拖拽仍可用，只是不再挤进这一行） */
+    text: "左键 点击自动寻路 · 右键 点击直接传送",
+    inset: 8,
+    size: new Size(558, 17),
     fontSize: T.fontSize.f11,
     color: T.gold[4],
   },

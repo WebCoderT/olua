@@ -41,6 +41,7 @@ function parseSpec() {
     const size = line.match(/size:\s*\[(\d+),\s*(\d+)\]/);
     const asset = line.match(/asset:\s*"([^"]+)"/);
     const config = line.match(/config:\s*"([^"]+)"/);
+    const panelNode = line.match(/panelNode:\s*"([^"]+)"/);
     if (!screen || !name || !form || !asset) {
       errors.push(`规格表行解析失败：${line.trim()}`);
       continue;
@@ -53,6 +54,8 @@ function parseSpec() {
       size: size ? [Number(size[1]), Number(size[2])] : null,
       asset: asset[1],
       config: config ? config[1] : null,
+      /** 全屏遮罩弹窗（scrim 1920×1080 + 居中面板）：尺寸写在面板节点上，不在根 */
+      panelNode: panelNode ? panelNode[1] : null,
     });
   }
   if (!rows.length) errors.push("规格表没有任何条目");
@@ -103,6 +106,45 @@ function designSizes(screen) {
 }
 
 /** prefab 根节点尺寸（objs[1] 是根节点，其 _components[0] 指向 UITransform） */
+/** prefab 里按名字找节点（DFS）的尺寸：全屏遮罩弹窗量面板，不量根 */
+function prefabNodeSize(rel, nodeName) {
+  const file = path.join(PREFAB_DIR, rel);
+  if (!fs.existsSync(file)) {
+    errors.push(`prefab 缺失：${rel}`);
+    return null;
+  }
+  let data;
+  try {
+    data = JSON.parse(fs.readFileSync(file, "utf8"));
+  } catch (e) {
+    errors.push(`prefab 不是合法 JSON：${rel}`);
+    return null;
+  }
+  const nodes = data.filter((o) => o && o.__type__ === "cc.Node");
+  const node = nodes.find((o) => o._name === nodeName);
+  if (!node) {
+    errors.push(`prefab 里没有节点 ${nodeName}：${rel}`);
+    return null;
+  }
+  // 面板可能是 lib 实例（stub 节点）：尺寸写在这个节点自己的 PrefabInstance 的
+  // propertyOverrides 里（目标 localID 是 lib 内 UITransform 所在节点，逐条找 _contentSize）
+  const info = node._prefab ? data[node._prefab.__id__] : null;
+  if (info && info.instance) {
+    const inst = data[info.instance.__id__];
+    for (const ref of inst?.propertyOverrides ?? []) {
+      const ov = data[ref.__id__];
+      if ((ov?.propertyPath ?? [])[0] !== "_contentSize") continue;
+      const v = ov.value;
+      if (v && typeof v.width === "number" && typeof v.height === "number") return [v.width, v.height];
+    }
+  }
+  const comps = (node._components ?? []).map((ref) => data[ref.__id__]);
+  const ut = comps.find((comp) => comp && comp.__type__ === "cc.UITransform");
+  if (ut && ut._contentSize) return [ut._contentSize.width, ut._contentSize.height];
+  errors.push(`prefab 节点 ${nodeName} 上量不到尺寸（非 lib 实例且无 UITransform）：${rel}`);
+  return null;
+}
+
 function prefabRootSize(rel) {
   const file = path.join(PREFAB_DIR, rel);
   if (!fs.existsSync(file)) {
@@ -168,9 +210,10 @@ for (const row of spec) {
     continue;
   }
   if (row.size) {
-    const root = prefabRootSize(row.asset);
+    // panelNode 行：量的是面板节点，根是全屏遮罩（1920×1080），不参与核对
+    const root = row.panelNode ? prefabNodeSize(row.asset, row.panelNode) : prefabRootSize(row.asset);
     if (root && (root[0] !== row.size[0] || root[1] !== row.size[1])) {
-      errors.push(`${row.asset} 根尺寸 ${root[0]}×${root[1]} ≠ 规格 ${row.size[0]}×${row.size[1]}`);
+      errors.push(`${row.asset} ${row.panelNode ? `面板 ${row.panelNode} 尺寸` : "根尺寸"} ${root[0]}×${root[1]} ≠ 规格 ${row.size[0]}×${row.size[1]}`);
     }
     if (row.config) checkConfig(row.config, row.size[0], row.size[1]);
   } else if (!fs.existsSync(path.join(PREFAB_DIR, row.asset))) {

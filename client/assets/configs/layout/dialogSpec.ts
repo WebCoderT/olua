@@ -43,6 +43,11 @@ export interface UiPageSpec {
   asset: string;
   /** 承载尺寸的配置（相对 client/assets/configs/layout/）；没有就省略 */
   config?: string;
+  /**
+   * 全屏遮罩弹窗（scrim 1920×1080 + 居中面板）的**面板节点名**：
+   * 尺寸写在面板上不在根（根 = 全屏遮罩），规格守点按它量 prefab；普通弹窗省略。
+   */
+  panelNode?: string;
 }
 
 export const uiPageSpec: readonly UiPageSpec[] = [
@@ -62,8 +67,8 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "07", screen: "07-skill", name: "技能详情", form: "modal", size: [600, 520], asset: "dialogs/SkillDetailDialog.prefab", config: "dialogs/character.ts" },
   { page: "08", screen: "08-mall", name: "商城", form: "modal", size: [600, 480], asset: "dialogs/MallDialog.prefab", config: "dialogs/economy.ts" },
   { page: "09", screen: "09-mail", name: "消息中心", form: "modal", size: [600, 480], asset: "dialogs/MailDialog.prefab", config: "dialogs/mail.ts" },
-  { page: "10", screen: "10-announcement", name: "公告板", form: "modal", size: [600, 460], asset: "dialogs/AnnouncementBoardDialog.prefab", config: "dialogs/system.ts" },
-  { page: "10", screen: "10-announcement", name: "进服强提示", form: "modal", size: [600, 480], asset: "dialogs/AnnouncementNoticeDialog.prefab", config: "dialogs/system.ts" },
+  { page: "10", screen: "10-announcement", name: "公告板", form: "modal", size: [600, 480], asset: "dialogs/AnnouncementBoardDialog.prefab", config: "dialogs/system.ts" },
+  { page: "10", screen: "10-announcement", name: "进服强提示", form: "modal", size: [600, 460], panelNode: "announcement_notice_panel", asset: "dialogs/AnnouncementNoticeDialog.prefab", config: "dialogs/system.ts" },
   { page: "11", screen: "11-quest", name: "任务", form: "modal", size: [600, 480], asset: "dialogs/QuestDialog.prefab", config: "dialogs/system.ts" },
   { page: "11", screen: "11-quest", name: "任务详情", form: "modal", size: [480, 520], asset: "dialogs/QuestDetailDialog.prefab", config: "dialogs/system.ts" },
   { page: "12", screen: "12-party", name: "队伍", form: "modal", size: [600, 460], asset: "dialogs/PartyDialog.prefab", config: "dialogs/social.ts" },

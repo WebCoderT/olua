@@ -14,6 +14,8 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 export interface TabStripStyle {
   y: number;
   size: Size;
+  /** 逐页签宽度（聊天私聊页签要装下未读角标；不给 = 全部用 size） */
+  sizes?: Size[];
   columns: number[];
   radius: number;
   activeFill: Color;
@@ -66,14 +68,14 @@ export function paintTabStrip<T extends string>(
   active: T,
   style: TabStripStyle,
 ): void {
-  tabs.forEach((tab) => {
+  tabs.forEach((tab, index) => {
     const node = nodes.get(tab);
     const labelNode = labels.get(tab);
     if (!node || !isValid(node) || !labelNode) return;
     const isActive = tab === active;
     const graphics = node.getComponent(Graphics);
     if (graphics) {
-      const half = style.size;
+      const half = style.sizes?.[index] ?? style.size;
       const left = -half.width / 2;
       const bottom = -half.height / 2;
       graphics.clear();

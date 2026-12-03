@@ -22,14 +22,14 @@ const T = TOKENS;
 
 /** 技能行几何（= skillListDialogLayout.row 的快照） */
 const SKILL_ROW = {
-  width: 340,
+  width: 478,
   previewHeight: 60,
-  iconSize: 40,
-  iconInsetLeft: 8,
+  iconSize: 38,
+  iconInsetLeft: 11,
   gap: 10,
-  insetRight: 12,
-  desc: { width: 198, nameHeight: 20, gap: 3, fontSize: 10, lineHeight: 14, paddingY: 3 },
-  upgrade: { width: 56.5, height: 24, label: "升级", fontSize: 10 },
+  insetRight: 11,
+  desc: { width: 340, nameHeight: 20, gap: 3, fontSize: 10, lineHeight: 14, paddingY: 3 },
+  upgrade: { width: 56, height: 24, label: "升 级", fontSize: 10 },
   shortcut: { width: 90, fontSize: 10 },
   nameFontSize: 12,
 };

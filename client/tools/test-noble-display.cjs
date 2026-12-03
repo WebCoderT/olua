@@ -239,7 +239,7 @@ try {
     "贵族段只陈列，不查状态配置（特权激活在服务端）");
   check(!/role_status|RoleStatus|nobleEntriesOf/.test(body + hud + shared), "显示层不碰 role_status / 服务端特权算档");
   const layout = read("assets/configs/layout/dialogs/character.ts");
-  check(/nobleInfo:/.test(layout) && /new Vec2\(165, -84\)/.test(layout), "信息区位置在属性列表下方 / 右装备槽右侧（不压已有静态件）");
+  check(/nobleInfo:/.test(layout) && /new Vec2\(264, -84\)/.test(layout), "信息区位置在属性列表下方（稿 06 属性栏 x 264 下方，不压已有静态件）");
 
   console.log("— 七、文案 —");
   const texts = read("assets/configs/texts.ts");

@@ -19,15 +19,15 @@ const T = TOKENS;
 
 function buildSkillDetail() {
   const b = new PrefabBuilder("SkillDetailDialog");
-  // 几何 = skillDetailDialogLayout（620×560）
-  const W = 620;
-  const H = 560;
-  const ICON = { x: -258, y: 195, w: 64, h: 64 };
-  const TITLE = { x: -82, y: 205, w: 380, h: 26, fontSize: 16 };
-  const LEVEL = { x: -82, y: 178, w: 380, h: 20, fontSize: 12 };
-  const LIST = { x: 0, y: -10, w: 576, h: 370 };
-  const POINTS = { x: -150, y: -232, w: 240, h: 24, fontSize: 12 };
-  const UPGRADE = { x: 160, y: -232, w: 120, h: 36 };
+  // 几何 = skillDetailDialogLayout（稿 07 `.sk-detail` 600×520）
+  const W = 600;
+  const H = 520;
+  const ICON = { x: -251, y: 176, w: 56, h: 56 };
+  const TITLE = { x: -18, y: 186, w: 380, h: 31, fontSize: 16 };
+  const LEVEL = { x: -18, y: 160, w: 380, h: 17, fontSize: 12 };
+  const LIST = { x: 0, y: -33, w: 558, h: 346 };
+  const POINTS = { x: 47, y: -232, w: 240, h: 24, fontSize: 12 };
+  const UPGRADE = { x: -45, y: -232, w: 76, h: 36 };
 
   const root = b.node("SkillDetailDialog", null, {});
   b.ui(root, W, H);

@@ -161,7 +161,8 @@ try {
   };
   const BOARD_DIVIDER = {
     y: num(boardDivider, /\by: (-?\d+),/, "board.divider.y"),
-    width: BOARD_FRAME.width - num(tokensConfig, /padDialog: (\d+),/, "spacing.padDialog") * 2,
+    /** 稿 10：分隔线几乎顶满外框内侧（`.br` 1px 边 → 内容宽 = 外框 − 2），不再按 padDialog 内缩 */
+    width: BOARD_FRAME.width - 2,
   };
   const SMALL_BUTTON = {
     width: num(sizesConfig, /smallButtonSize: new Size\(([\d.]+), \d+\)/, "sizes.smallButtonSize.width"),

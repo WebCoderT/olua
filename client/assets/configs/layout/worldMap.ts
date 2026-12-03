@@ -40,9 +40,9 @@ export const worldMapLayout = {
   eyebrow: "WORLD · MAP",
   title: "世界地图",
   /** 弹窗 1000×700：左地图区 760×560（稿坐标原尺寸）+ 右栏 192，左右留白 16 */
-  size: new Size(1000, 700),
-  mapArea: { name: "world_map_area", position: new Vec2(-104, -6), size: new Size(760, 560) },
-  side: { name: "world_map_side", position: new Vec2(396, -6), size: new Size(192, 560) },
+  size: new Size(960, 600),
+  mapArea: { name: "world_map_area", position: new Vec2(-127, -13), size: new Size(672, 514) },
+  side: { name: "world_map_side", position: new Vec2(345, -13), size: new Size(236, 514) },
 
   /**
    * 连线样式（#1470）：实线照画、虚线用 dash/gap 断续；线色与宽度实/虚共用。
@@ -84,13 +84,13 @@ export const worldMapLayout = {
 
   /** 右栏卡片样式（#1478 起卡片内容按快照推导：每张安全图一张城卡 + 野外/Boss 聚合卡） */
   sideCard: {
-    size: new Size(192, 66), gap: 8,
-    titleSize: new Size(170, 16), titleFontSize: T.fontSize.f12, titleColor: T.gold[4],
-    descSize: new Size(170, 26), descFontSize: 9, descColor: T.text[3],
-    countSize: new Size(170, 12), countFontSize: 9, countColor: T.text[2],
+    size: new Size(236, 66), gap: 8,
+    titleSize: new Size(212, 16), titleFontSize: T.fontSize.f12, titleColor: T.gold[4],
+    descSize: new Size(212, 26), descFontSize: 9, descColor: T.text[3],
+    countSize: new Size(212, 12), countFontSize: 9, countColor: T.text[2],
   },
-  here: { size: new Size(192, 44), fontSize: T.fontSize.f11, color: T.text[2], nameColor: T.gold[4],
-          goText: "步行前往", goSize: new Size(64, 22), goFontSize: 10 },
+  here: { size: new Size(236, 44), fontSize: T.fontSize.f11, color: T.text[2], nameColor: T.gold[4],
+          goText: "步行前往", goSize: new Size(60, 24), goFontSize: 10 },
 
   /** 节点详情（点节点后显示在右栏底部条） */
   texts: {

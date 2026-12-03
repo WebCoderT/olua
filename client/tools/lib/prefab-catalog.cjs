@@ -122,7 +122,6 @@ const FEATURES = {
   SkillListDialog: "skill",
   SkillDetailDialog: "skill",
   SkillRow: "skill",
-  SkillShortcutSettingDialog: "skill",
 
   // HUD
   AutoBattleTip: "hud",

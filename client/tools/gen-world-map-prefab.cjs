@@ -73,9 +73,10 @@ const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
 // ── 布局快照（configs/layout/worldMap.ts） ──
-const PANEL = { width: 1000, height: 700 };
-const AREA = { name: "world_map_area", x: -104, y: -6, width: 760, height: 560 };
-const SIDE = { name: "world_map_side", x: 396, y: -6, width: 192, height: 560 };
+// 稿 27-world-map：960×600（地图画布 672×514 @(-127,-13) + 右栏 236×514 @(345,-13)）
+const PANEL = { width: 960, height: 600 };
+const AREA = { name: "world_map_area", x: -127, y: -13, width: 672, height: 514 };
+const SIDE = { name: "world_map_side", x: 345, y: -13, width: 236, height: 514 };
 const CARD = { width: 192, height: 66, gap: 8, radius: 6 };
 const HERE = { name: "world_map_here", width: 192, height: 44 };
 

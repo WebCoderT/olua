@@ -375,10 +375,6 @@
       "__uuid__": "07bea5cf-e105-4bb4-9a7c-5be3089e3485",
       "__expectedType__": "cc.Prefab"
     },
-    "skillShortcutSettingDialogPrefab": {
-      "__uuid__": "f41d1730-55db-44ec-b602-097c9a50aa04",
-      "__expectedType__": "cc.Prefab"
-    },
     "autoUseDialogPrefab": {
       "__uuid__": "a8a1e987-0a41-4363-ade4-6fbffa7ffa5a",
       "__expectedType__": "cc.Prefab"

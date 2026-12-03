@@ -151,7 +151,12 @@ export const chatBoxPrefab = {
     chip: "Chip",
     inputFrame: "InputFrame",
     sendButton: "SendButton",
-    /** 返回键默认隐藏，私聊会话态显示 */
+    /** 清屏键（稿 14 chat-tools：只清当前页的显示，不动数据；收起键按 #1837 拍板不做 —— 常驻就是常驻） */
+    clearButton: "ClearButton",
+    /** 频道菜单浮层（稿 `.chan-menu`：chip 点开，默认隐藏）与四个选项（顺序 = tabs） */
+    channelMenu: "ChannelMenu",
+    channelOptions: ["MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
+    /** 返回键默认隐藏，私聊会话态显示（与 chip 同槽位互换显隐） */
     backButton: "BackButton",
   },
   /** 各按钮的文字子节点统一叫 Label */

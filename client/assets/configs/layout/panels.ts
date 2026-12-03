@@ -43,9 +43,10 @@ export const equipmentSlotLayout = {
    * （人物脚下），三格 170×50 与左右两列纵向错开。
    */
   groups: {
-    left: { name: "equipment_slots_left", position: new Vec2(-286, 20), size: new Size(50, 290), horizontal: false },
-    right: { name: "equipment_slots_right", position: new Vec2(55, 20), size: new Size(50, 290), horizontal: false },
-    bottom: { name: "equipment_slots_bottom", position: new Vec2(-126, -150), size: new Size(170, 50), horizontal: true },
+    /** 稿 06：左列 @7、右列 @67（竖排 5 槽，槽距 25），底部三格 @67,-180 横排（槽距 10） */
+    left: { name: "equipment_slots_left", position: new Vec2(7, 45), size: new Size(50, 350), horizontal: false },
+    right: { name: "equipment_slots_right", position: new Vec2(67, 45), size: new Size(50, 350), horizontal: false },
+    bottom: { name: "equipment_slots_bottom", position: new Vec2(67, -180), size: new Size(170, 50), horizontal: true },
   },
 };
 

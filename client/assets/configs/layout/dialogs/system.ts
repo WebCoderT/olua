@@ -152,26 +152,26 @@ export const announcementBoardDialogLayout = {
   name: "announcement_board_dialog",
   title: "公告",
   eyebrow: "资讯",
-  size: new Size(720, 500),
+  size: new Size(600, 480),
   /**
-   * 左右两栏（稿 10-announcement 的 `.board-body`）：左 280 列表 + 14 间距 + 右 390 详情，
-   * 两栏同高 388（面板 500 − 头部 45 − 底留白），顶边 205。
-   * 左列中心 -202、右列中心 147。
+   * 左右两栏（稿 10-announcement 的 `.board-body`）：左 200 列表 + 右 344 详情。
+   * 两栏同高 383、中心 y −7（正文区 598×397 的中心 −14 再让出 7）。
+   * 左列中心 −179、右列中心 107。
    */
   /** 左：公告条目滚动列表（行高固定，正文在右栏） */
   list: {
     name: "announcement_list",
-    position: new Vec2(-202, 11),
-    size: new Size(280, 388),
-    /** 条目：上下 10 内距 + 标题两行 36 + 4 + 来源行 16 + 10 = 76 */
-    itemSize: new Size(268, 76),
+    position: new Vec2(-179, -7),
+    size: new Size(200, 383),
+    /** 条目：稿 `.bi` 196×60（标题 22 + 来源行 19 + 上下留白） */
+    itemSize: new Size(196, 60),
     /** 条目间距（条目内部的两行文字几何见下面两项） */
     itemGap: T.spacing.sp3,
     itemTitleFontSize: T.fontSize.f13,
     itemMetaFontSize: T.fontSize.f10,
     /** 条目的标题（两行，可换行）与来源行（左对齐） */
-    itemTitle: { position: new Vec2(4, 14), size: new Size(244, 36), lineHeight: 18 },
-    itemMeta: { position: new Vec2(4, -22), size: new Size(244, 16) },
+    itemTitle: { position: new Vec2(0, 11), size: new Size(174, 22), lineHeight: 18 },
+    itemMeta: { position: new Vec2(0, -11), size: new Size(174, 19) },
     /** 未读条目用亮色标题 + 左上圆点，已读压暗（一眼看出哪几条是新的） */
     unreadTitleColor: T.gold[4],
     readTitleColor: T.text[4],
@@ -182,28 +182,28 @@ export const announcementBoardDialogLayout = {
     itemRadius: T.radius.r2,
     /** 选中条目的底色（Graphics 自绘，不依赖底图） */
     selectedFill: T.gold[1],
-    /** 未读圆点（稿 `.dot` 在条目右上角；相对条目中心） */
-    itemDot: { position: new Vec2(118, 22), size: new Size(8, 8) },
+    /** 未读圆点（稿 `.dot` 7×7 在条目右侧、纵向居中；相对条目中心） */
+    itemDot: { position: new Vec2(84, 0), size: new Size(7, 7) },
   },
   /** 右：选中公告的详情（外框 + 标题 / 级别 · 时间窗 / 分隔线 / 正文滚动区） */
   detail: {
     /** 右栏外框（稿 `.br`：一圈弱线 + 深底 + 圆角） */
     frame: {
       name: "announcement_detail_frame",
-      position: new Vec2(147, 11),
-      size: new Size(390, 388),
+      position: new Vec2(107, -7),
+      size: new Size(344, 383),
       fill: T.surface.sunken,
       border: T.line[1],
       radius: T.radius.r2,
     },
-    title: { name: "announcement_detail_title", position: new Vec2(147, 179), size: new Size(354, 24), fontSize: T.fontSize.f16, color: T.gold[5] },
+    title: { name: "announcement_detail_title", position: new Vec2(107, 156), size: new Size(310, 31), fontSize: T.fontSize.f16, color: T.gold[5] },
     /** 级别 · 时间窗（没有选中公告时这里显示空态 / 失败提示） */
-    meta: { name: "announcement_detail_meta", position: new Vec2(147, 154), size: new Size(354, 16), fontSize: T.fontSize.f11, color: T.text[4] },
+    meta: { name: "announcement_detail_meta", position: new Vec2(107, 126), size: new Size(310, 17), fontSize: T.fontSize.f11, color: T.text[4] },
     /** 头部与正文之间的分隔线（稿 `.br-head` 的 border-bottom） */
-    divider: { y: 136, color: T.line[1] },
-    scroll: { name: "announcement_body_scroll", position: new Vec2(147, -24), size: new Size(354, 290) },
+    divider: { y: 107, color: T.line[1] },  // 宽 = 外框 344 − 2（1px 边框内缩），见生成器
+    scroll: { name: "announcement_body_scroll", position: new Vec2(107, -46), size: new Size(342, 305) },
     /** 正文：宽度固定、高度按内容自适应（可换行） */
-    body: { name: "announcement_body", fontSize: T.fontSize.f13, lineHeight: 22, width: 346, color: T.text[2] },
+    body: { name: "announcement_body", fontSize: T.fontSize.f13, lineHeight: 22, width: 310, color: T.text[2] },
   },
 };
 
@@ -243,14 +243,15 @@ export const announcementNoticeDialogLayout = {
   eyebrow: "资讯",
   title: "公告",
   maskColor: T.surface.scrim,
-  panel: { name: "announcement_notice_panel", size: new Size(640, 460) },
+  /** 稿 10 `.notice`：600×460（head 54 / 正文区 592×255 / foot 52） */
+  panel: { name: "announcement_notice_panel", size: new Size(600, 460) },
   /** 标题文本的位置与样式（配色与通用弹窗标题一致） */
-  titleLabel: { name: "announcement_notice_title", position: new Vec2(0, 200), size: new Size(560, 26), fontSize: T.fontSize.f16, color: T.ember[4] },
-  /** 公告列表（纵向滚动，每一条自己撑高） */
-  list: { name: "announcement_notice_list", position: new Vec2(0, 20), size: new Size(576, 350) },
+  titleLabel: { name: "announcement_notice_title", position: new Vec2(0, 198), size: new Size(560, 31), fontSize: T.fontSize.f16, color: T.ember[4] },
+  /** 公告列表（纵向滚动，每一条自己撑高；稿正文区 592×255 中心 y 45） */
+  list: { name: "announcement_notice_list", position: new Vec2(0, 45), size: new Size(552, 255) },
   /** 单条公告：标题 / 级别 · 时间窗 / 正文，纵向排列且高度按内容自适应 */
   item: {
-    width: 568,
+    width: 552,
     /** 条目之间与条目内部的纵向间距 */
     itemGap: 22,
     rowGap: 6,
@@ -258,8 +259,8 @@ export const announcementNoticeDialogLayout = {
     meta: { fontSize: T.fontSize.f11, lineHeight: 16, color: T.text[4] },
     body: { fontSize: T.fontSize.f13, lineHeight: 20, color: T.text[1] },
   },
-  /** 「我知道了」按钮（中号按钮，面板底部居中） */
-  confirmButton: { name: "announcement_notice_confirm_button", text: "我知道了", position: new Vec2(0, -200) },
+  /** 「知道了」按钮（稿 `.panel-foot` 178×36 中心 y −110） */
+  confirmButton: { name: "announcement_notice_confirm_button", text: "知道了", position: new Vec2(0, -110) },
 };
 
 /**

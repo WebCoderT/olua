@@ -22,7 +22,6 @@ import ChannelSelectBody from "./components/dialogs/ChannelSelectBody";
 import ReportDialogBody from "./components/dialogs/ReportDialogBody";
 import SkillListBody from "./components/dialogs/SkillListBody";
 import SkillDetailBody from "./components/dialogs/SkillDetailBody";
-import SkillShortcutSettingBody from "./components/dialogs/SkillShortcutSettingBody";
 import AutoUseBody from "./components/dialogs/AutoUseBody";
 import WarehouseBody from "./components/dialogs/WarehouseBody";
 import BagBody from "./components/dialogs/BagBody";
@@ -307,13 +306,6 @@ export class Game extends Component {
   skillDetailDialogPrefab: Prefab | null = null;
 
   /**
-   * 技能快捷键设置弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，副标题与五张键位卡
-   * 在 prefab（键位固定 1..5，来自 initialShortcutKeys）。start 时注入给 SkillShortcutSettingBody。
-   */
-  @property({ type: Prefab })
-  skillShortcutSettingDialogPrefab: Prefab | null = null;
-
-  /**
    * 自动使用弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，说明行 / 勾选清单滚动区 /
    * 空态在 prefab（勾选行仍按物品总表运行时生成）。start 时注入给 AutoUseBody。
    */
@@ -591,11 +583,10 @@ export class Game extends Component {
     // 整块弹窗两窗（#1586 批 2c）：选线与举报都自己画面板，不走 DialogFrame
     ChannelSelectBody.setPrefab(this.channelSelectDialogPrefab);
     ReportDialogBody.setPrefab(this.reportDialogPrefab);
-    // 单列表四窗（#1593 批 3a）：技能列表 / 快捷键设置 / 自动使用 / 仓库都走 DialogFrame 外壳
+    // 单列表三窗（#1593 批 3a）：技能列表 / 自动使用 / 仓库都走 DialogFrame 外壳（快捷键设置已删 #1837）
     SkillListBody.setPrefab(this.skillListDialogPrefab);
     // 技能详情弹窗本体（#1711）：与技能列表同场景注入，缺注入时走代码手拼
     SkillDetailBody.setPrefab(this.skillDetailDialogPrefab);
-    SkillShortcutSettingBody.setPrefab(this.skillShortcutSettingDialogPrefab);
     AutoUseBody.setPrefab(this.autoUseDialogPrefab);
     WarehouseBody.setPrefab(this.warehouseDialogPrefab);
     BagBody.setPrefab(this.bagDialogPrefab);

@@ -462,8 +462,8 @@ export const reportDialogPrefab = {
 
 export const chatDialogLayout = {
   name: "chat_box",
-  /** 稿 `.chat{width:424px;height:302px}` */
-  size: new Size(424, 302),
+  /** 稿 14-chat `.chat{width:356px;height:302px}`（左下常驻窗，无开关/无遮罩/无关闭壳） */
+  size: new Size(356, 302),
   /** 常驻停靠位在 prefab 的 ChatBox 根节点上（#1361）：屏幕左下角（稿 left 20 / bottom 18） */
   /** 窗体底板配色（fill/fillTop/border/radius/铆钉）序列化在 prefab 的 Box 节点 VectorPlate 上（#1361） */
   /**
@@ -474,9 +474,11 @@ export const chatDialogLayout = {
    * 未选中 = 半透明黑底 + `line-2` 描边 + `text-3` 字。
    */
   tabs: {
-    /** 页签条的摆位在 prefab 的 TabsAnchor 锚点上（#1361）；页签相对锚点 y=0 */
-    size: new Size(50, 22),
-    columns: [-175, -120, -65, -10],
+    /** 页签条的摆位在 prefab 的 TabsAnchor 锚点上（#1361）；页签相对锚点 y=0。
+     *  稿：前三页签 44×22，私聊 67×22（要装下未读角标「私聊·N」） */
+    size: new Size(44, 22),
+    sizes: [new Size(44, 22), new Size(44, 22), new Size(44, 22), new Size(67, 22)],
+    columns: [-143, -94, -46, 15],
     radius: T.radius.r2,
     /** 稿是 `linear-gradient(180deg,gold-4,gold-3)`：平涂取中间档 gold-3，文字用深色 */
     activeFill: T.gold[3],
@@ -486,9 +488,9 @@ export const chatDialogLayout = {
     idleBorder: T.line[2],
     fontSize: T.fontSize.f11,
   },
-  /** 头/底两条 1px 暗分隔线是 prefab 的静态 Sprite：DividerHead (0,112) / DividerInput (0,-107)（#1361） */
-  /** 消息列表（窗体主体，位于两条分隔线之间） */
-  list: { name: "chat_message_list", position: new Vec2(0, 2), size: new Size(400, 210) },
+  /** 头/底两条 1px 暗分隔线是 prefab 的静态 Sprite：DividerHead (0,88) / DividerInput (0,-104)（#1361） */
+  /** 消息列表（窗体主体，稿 `.msgs` 354×193 中心 y −8） */
+  list: { name: "chat_message_list", position: new Vec2(0, -8), size: new Size(354, 193) },
   /**
    * 消息行：时间戳 + 发送者名（按关系上色）+ 正文
    *
@@ -497,7 +499,8 @@ export const chatDialogLayout = {
    * 这里底板与描边都置透明（组件据此跳过绘制），文字色单独给 `text`。
    */
   row: {
-    size: new Size(376, 22),
+    /** 稿 `.msg`：330×17（列表 354 宽各让 12 内距），行高 17 + 间距 4 */
+    size: new Size(330, 17),
     /** 空态行高（#1115 批次 3 收编组件内联的 32） */
     emptyHeight: 32,
     fill: T.overlay.transparent,
@@ -505,16 +508,16 @@ export const chatDialogLayout = {
     radius: 6,
     nameFontSize: T.fontSize.f11,
     textFontSize: T.fontSize.f11,
-    /** 时间戳（稿 `.msg .t`：9.5px、text-4、等宽） */
-    timeX: -172,
+    /** 时间戳（稿 `.msg .t`：27 宽贴行左缘，等宽、text-4） */
+    timeX: -148,
     timeSize: new Size(34, 16),
     timeFontSize: T.fontSize.f10,
-    /** 名字列（时间戳右侧；名字 bbox 右缘与正文左缘留 2px 缝） */
-    nameX: -104,
+    /** 名字列（稿 `.c` 左缘 −131 起；名字 bbox 右缘与正文左缘留 2px 缝） */
+    nameX: -83,
     nameSize: new Size(96, 16),
     /** 正文列（吃剩下的宽度） */
-    textX: 54,
-    textSize: new Size(208, 18),
+    textX: 66,
+    textSize: new Size(198, 17),
     metaColor: T.text[3],
     /** 正文色（稿 `--text-2`） */
     text: T.text[2],
@@ -527,14 +530,14 @@ export const chatDialogLayout = {
    */
   inputRow: {
     /** 当前频道 chip（稿 `.chat-in .chip`：26 高、`line-2` 边、金-4 字 + ▾） */
-    chip: { position: new Vec2(-172, -122), size: new Vec2(56, 26), fontSize: T.fontSize.f11, fill: T.surface.input, border: T.line[2], radius: T.radius.r1 },
+    chip: { position: new Vec2(-146, -127), size: new Vec2(37, 26), fontSize: T.fontSize.f11, fill: T.surface.input, border: T.line[2], radius: T.radius.r1 },
     /**
      * 输入条：26 高的窄框必须有底板 + 小字号 —— 默认 24 号字的字形就 24 高，
      * 在 26 高的框里会顶出上下边、贴到窗体边框上（#477 顺带发现）
      */
     input: {
-      position: new Vec2(-26, -122),
-      size: new Vec2(220, 26),
+      position: new Vec2(-14, -127),
+      size: new Vec2(215, 26),
       fontSize: T.fontSize.f11,
       /** 稿 `.chat-in .input`：rgba(0,0,0,.42) 沉底 + `line-2` 发丝线 */
       fill: T.surface.input,
@@ -543,20 +546,23 @@ export const chatDialogLayout = {
     },
     /** 发送键（稿 `.btn--gold`：金渐变底 + 深字，min-width 56） */
     send: {
-      position: new Vec2(112, -122),
-      size: new Vec2(56, 26),
+      position: new Vec2(132, -127),
+      size: new Vec2(66, 26),
       fontSize: T.fontSize.f11,
       fill: T.gold[3],
       fillTop: T.gold[4],
       border: T.gold[5],
       text: T.text.onGold,
     },
-    back: { position: new Vec2(176, -122), size: new Vec2(44, 26) },
+    /** 返回键与 chip 同槽位互换显隐（会话态盖住 chip；新窗 356 放不下第二颗脚部键） */
+    back: { position: new Vec2(-146, -127), size: new Vec2(37, 26) },
   },
   /** 私聊选人页：一行说明 + 候选列表（聊天记录里出现过的 + 附近的人） */
+  /** 频道菜单（prefab 静态件 ChannelMenu；选中态用页签同一套重画，未选中行透明） */
+  channelMenu: { size: new Size(142, 22) },
   privatePick: {
-    hint: { position: new Vec2(0, 84), size: new Size(380, 18) },
-    list: { name: "chat_private_pick_list", position: new Vec2(0, -10), size: new Size(392, 170) },
+    hint: { position: new Vec2(0, 84), size: new Size(320, 18) },
+    list: { name: "chat_private_pick_list", position: new Vec2(0, -10), size: new Size(320, 170) },
   },
   /**
    * 选人行的行内几何（行高 / 底色 / 描边复用上面的 row，只是名字列不同）：
@@ -564,9 +570,9 @@ export const chatDialogLayout = {
    * 且 120 宽装不下最长 12 字的角色名 —— 这里把名字列居中放宽到 220，按钮挪到行尾
    */
   pickRow: {
-    nameX: -70,
+    nameX: -47,
     nameSize: new Size(220, 18),
-    buttonX: 140,
+    buttonX: 121,
   },
   /** 屏幕气泡（弹窗关着时新消息在左上角冒一下；最多同时三条，逐条下移） */
   bubbles: {
@@ -612,6 +618,10 @@ export const chatDialogLayout = {
     pickEmpty: "（附近没有其他玩家，也还没聊过天）",
     privateChat: "私 聊",
     disconnectedTip: "实时通道未连接，暂时不能发言",
+    /** 频道菜单（稿 `.chan-menu`：chip 点开的小浮层；私聊项点名要先选人） */
+    channelMenuPrivate: "私聊 · 需先选人",
+    /** 清屏键（稿 chat-tools：只清当前页显示，不动数据） */
+    clear: "清屏",
     guildPrefix: "［{guild}］",
     privateTo: "→ {name}",
   },

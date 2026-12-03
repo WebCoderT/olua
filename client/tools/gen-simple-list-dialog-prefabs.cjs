@@ -52,10 +52,11 @@ const SKILL_ROW_PREFAB_REF = (() => {
  */
 function buildSkillList() {
   const b = new PrefabBuilder("SkillListDialog");
-  const W = 380;
-  const H = 440;
+  // 稿 07：`.sk` 520×380（技能点行 123 / 分隔线 106 / 列表 478×264 @(0,-39)）
+  const W = 520;
+  const H = 380;
   /** 技能滚动区（layout.list） */
-  const LIST = { width: 340, height: 322, x: 0, y: -22 };
+  const LIST = { width: 478, height: 264, x: 0, y: -39 };
   /** 技能行之间的间距（= 滚动区 Layout 的 spacingY，`createScrollView` 缺省 3） */
   const ROW_SPACING = 3;
 
@@ -64,11 +65,11 @@ function buildSkillList() {
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: "技能", eyebrow: "快捷键 · K" });
   // ① 技能点行（左标签 + 右数值）
-  const points = b.group("skill_points", root, { x: 0, y: 165, w: 340, h: 20 });
-  b.text("skill_points_caption", points, { x: -110, y: 0, w: 120, h: 20, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
-  const value = b.text("skill_points_value", points, { x: 110, y: 0, w: 120, h: 20, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
+  const points = b.group("skill_points", root, { x: 0, y: 123, w: 478, h: 22 });
+  b.text("skill_points_caption", points, { x: -179, y: 0, w: 120, h: 22, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
+  const value = b.text("skill_points_value", points, { x: 179, y: 0, w: 120, h: 22, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
   // ② 行底分隔线（通栏 = 列表宽）
-  addDivider(b, root, { name: "skill_points_rule", x: 0, y: 147, w: 340, h: 1, color: T.line[1] });
+  addDivider(b, root, { name: "skill_points_rule", x: 0, y: 106, w: 478, h: 1, color: T.line[1] });
   // ③ 技能滚动区（`lib/ScrollArea.prefab` 的实例；#1795）
   //    视口与内容容器只有那一份，行间距走实例 override 打到内部的 Layout
   const scroll = addScrollArea(b, root, { name: "skill_list_scroll", x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height, spacingY: ROW_SPACING });
