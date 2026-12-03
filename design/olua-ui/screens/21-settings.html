@@ -10,15 +10,13 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 设置 460×220：账号相关动作（选择角色 / 退出登录）两行 ── */
-.settings{position:relative;width:460px;height:220px}
-.settings .srow{display:flex;align-items:center;gap:12px;width:400px;height:52px;margin:0 auto;padding:0 16px;
-  border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.22)}
-.settings .srow + .srow{margin-top:14px}
-.settings .srow .info{flex:1;min-width:0}
-.settings .srow .name{font-size:14px;color:var(--text-1);letter-spacing:.04em}
-.settings .srow .desc{font-size:11px;color:var(--text-3);margin-top:3px;letter-spacing:.02em}
-.settings .srow .btn{min-width:100px;height:32px;font-size:12px;flex:0 0 auto}
+/* ── 设置 520×460：账号相关动作（选择角色 / 退出登录）两行，内容少收窄面板 ── */
+.settings{width:520px;height:460px;display:flex;flex-direction:column}
+.settings .panel-body{flex:1 1 auto;display:flex;flex-direction:column;justify-content:center;gap:var(--sp-4)}
+.settings .row{height:64px}
+.settings .row .name{font-size:var(--fs-14);color:var(--text-1);letter-spacing:.04em}
+.settings .row .desc{font-size:var(--fs-11);color:var(--text-3)}
+.settings .row .btn{min-width:100px;height:32px;font-size:var(--fs-12)}
 </style>
 </head>
 <body>
@@ -29,31 +27,37 @@
   <div class="layer layer--dialog center">
     <div class="panel panel--rivet settings">
       <div class="panel-head">
-        <span class="panel-eyebrow">SETTING</span>
         <h2 class="panel-title">设置</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="panel-body">
 
-        <div class="srow">
-          <div class="info">
-            <div class="name">选择角色</div>
-            <div class="desc">返回选角界面，当前进度已自动保存</div>
+        <div class="row">
+          <div class="row-main">
+            <span class="row-name name">选择角色</span>
+            <span class="row-sub desc">返回选角界面，当前进度已自动保存</span>
           </div>
-          <button class="btn btn--gold">选择角色</button>
+          <div class="row-actions"><button class="btn btn--gold">选择角色</button></div>
         </div>
 
-        <div class="srow">
-          <div class="info">
-            <div class="name">退出登录</div>
-            <div class="desc">退出当前账号，返回登录页</div>
+        <div class="row">
+          <div class="row-main">
+            <span class="row-name name">退出登录</span>
+            <span class="row-sub desc">退出当前账号，返回登录页</span>
           </div>
-          <button class="btn btn--danger">退出登录</button>
+          <div class="row-actions"><button class="btn btn--danger">退出登录</button></div>
         </div>
 
       </div>
     </div>
   </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>HUD 底栏「设置」入口，或 <em>ESC</em> 菜单</span></li>
+    <li><b>关闭</b><span>右上 × 或 <em>ESC</em></span></li>
+    <li><b>选择角色</b><span>返回选角界面，当前进度自动保存</span></li>
+    <li><b>退出登录</b><span>点「退出登录」→ 确认框确认 → 返回登录页</span></li>
+  </ul></div>
 
 </div></div>
 <script src="../stage.js"></script>

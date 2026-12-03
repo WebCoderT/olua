@@ -10,48 +10,33 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 角色信息 600×520 + 属性加点 320×300（叠放，对应客户端互相叠开的行为） ── */
-/* 装备槽位（与客户端 ui/slot/* 一致）：左列 武器/项链/戒指/饰品/护腿 · 右列 头盔/肩胛/腰带/护腕/鞋子
-   下方 其他1/衣服/其他2 与护腿·鞋子同行 · 角色内观填满中段 · 属性加点直接放基础属性下方（无独立子弹窗） */
-.stack-pos{position:relative;width:660px}
-.body{display:grid;grid-template-columns:48px 200px 48px 1fr;gap:12px;height:334px;padding:0 16px}
-.eqcol{display:flex;flex-direction:column;gap:4px;justify-content:center}
-.eslot{margin:0 auto;text-align:center}
+/* ── 角色信息 600×500：左 5 / 中内观 / 右 5 装备槽 + 下 3（甲居中） + 右侧属性与加点（只写布局） ── */
+.ri{width:600px;height:500px;display:flex;flex-direction:column}
+.ri > .panel-body{flex:1 1 auto;min-height:0}
+.ri-body{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:start}
+.ri-eq{display:flex;align-items:stretch;gap:12px}
+.ri-col{display:flex;flex-direction:column;gap:8px}
+.ri-mid{width:110px;display:flex}
+.ri-bottom{display:flex;justify-content:center;gap:12px;margin-top:8px}
+.eslot{display:flex;flex-direction:column;align-items:center;gap:2px}
 .eslot .slot{width:48px;height:48px}
-.eslot .slot span.glyph{font-family:var(--font-display);font-size:17px}
-.eslot .lb{display:block;font-size:9px;line-height:1.1;color:var(--text-4);letter-spacing:.1em;margin-top:1px}
-.eqmid{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:6px}
-/* 角色内观：填满中段（下方三格与护腿/鞋子同行） */
-.charbox{position:relative;flex:1;min-height:0;width:80px;border:var(--bw-1) dashed var(--gold-3);border-radius:var(--r-1);
-  background:radial-gradient(circle at 50% 30%,rgba(194,146,69,.12),rgba(0,0,0,.42));overflow:hidden}
-.charbox img{width:100%;height:100%;object-fit:cover;object-position:50% 0%}
-.charbox .lb{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:8px;color:var(--text-4);
-  letter-spacing:.1em;text-shadow:0 1px 2px #000}
-.eqbottom{display:flex;gap:8px}
-.eqbottom .eslot{margin:0}
-.attrs{padding-top:6px}
-.attrs h4{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4);margin-bottom:6px}
-.attrs .divider{margin-bottom:4px}
-.attrs .kv{padding:2px 0}
-.attrs dl{display:grid;grid-template-columns:1fr 1fr;column-gap:10px}
-.attrs dl .kv:last-child{grid-column:1/-1}
-/* 属性加点：直接放基础属性下方（紧凑行） */
-.attr-add{margin-top:6px;border-top:var(--bw-1) solid var(--line-1);padding-top:6px}
-.attr-head{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
-.attr-head h4{margin-bottom:0}
-.attr-head .pts{font-family:var(--font-num);font-size:11px;color:var(--jade)}
-.attr-head .wash{margin-left:auto;height:22px;padding:0 10px;font-size:10px;letter-spacing:.12em;
-  border-radius:var(--r-1);border:var(--bw-1) solid var(--ember-3);color:var(--ember-4);
-  background:rgba(198,58,32,.14);justify-content:center;display:inline-flex;align-items:center}
-.attr-rows{display:flex;flex-direction:column;gap:3px}
-.arow{display:grid;grid-template-columns:44px 1fr 52px 26px;align-items:center;gap:6px;height:26px;
-  padding:0 8px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
-.arow b{font-size:12px;color:var(--text-1);font-weight:400}
-.arow .d{font-size:9.5px;color:var(--text-4)}
-.arow .v{font-family:var(--font-num);font-size:13px;color:var(--gold-4);text-align:right}
-.arow .plus{width:26px;height:22px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-3);
-  display:grid;place-items:center;color:var(--gold-4);font-size:13px;background:rgba(0,0,0,.3)}
-.arow .plus:hover{border-color:var(--gold-4);background:rgba(194,146,69,.12)}
+.charbox{position:relative;flex:1;min-height:0}
+.charbox img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
+.charbox-lb{position:absolute;left:0;right:0;bottom:4px;text-align:center}
+/* 速览贴边定位：左列向左、右列向右；首行改向下弹，避免顶出面板盖住标题 */
+.ri-col--l .ipop{left:-4px;transform:none}
+.ri-col--l .ipop::after{left:28px;transform:none}
+.ri-col--r .ipop{left:auto;right:-4px;transform:none}
+.ri-col--r .ipop::after{left:auto;right:28px;transform:none}
+.ri-col .eslot:first-child .ipop{bottom:auto;top:calc(100% + 10px)}
+.ri-col .eslot:first-child .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+/* 右栏排布 */
+.ri-side{display:flex;flex-direction:column;min-width:0}
+.ri-side dl{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;margin-top:var(--sp-2)}
+.ri-add{margin-top:var(--sp-6)}
+.ri-add-head{display:flex;align-items:center;gap:var(--sp-4);margin:var(--sp-6) 0 var(--sp-3)}
+.ri-add-head .btn{margin-left:auto}
+.ri-add-rows{display:flex;flex-direction:column;gap:var(--sp-3)}
 </style>
 </head>
 <body>
@@ -60,121 +45,119 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div style="display:flex;align-items:flex-start;gap:24px;position:relative">
+    <div class="panel panel--rivet ri">
+      <div class="panel-head">
+        <h2 class="panel-title">角色信息</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <div class="ri-body">
 
-      <!-- 角色信息主窗 -->
-      <div class="panel panel--rivet stack-pos">
-        <div class="panel-head">
-          <span class="panel-eyebrow">CHARACTER · C</span>
-          <h2 class="panel-title">角色信息</h2>
-          <button class="panel-close" aria-label="关闭">×</button>
-        </div>
-        <div class="body">
-          <!-- 左列装备：武器 / 项链 / 戒指 / 饰品 / 护腿 -->
-          <div class="eqcol">
-            <div class="eslot">
-              <div class="slot slot--q5"><span class="glyph" style="color:var(--q-legend)">武</span><span class="slot-corner">换</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">武器 · 40 级 · 传说</div>
-                  <div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div>
-                  <div class="tip">右键脱下 · Ctrl 对比身上装备</div></div></div>
-              <span class="lb">武器</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare)">链</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-rare)">狼牙项链</div><div class="tp">项链 · 36 级 · 稀有</div>
-                  <div class="at"><span>攻击</span><b>10-14</b></div>
-                  <div class="tip">回收 340 绑定元宝</div></div></div>
-              <span class="lb">项链</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare)">戒</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-rare)">青玉戒指</div><div class="tp">戒指 · 34 级 · 稀有</div>
-                  <div class="at"><span>魔攻</span><b>12-16</b></div>
-                  <div class="tip">回收 320 绑定元宝</div></div></div>
-              <span class="lb">戒指</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic)">玉</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-epic)">血玉佩</div><div class="tp">饰品 · 玉佩 · 史诗</div>
-                  <div class="at"><span>生命</span><b>+420</b></div><div class="at"><span>战斗力</span><b>980</b></div>
-                  <div class="tip">回收 680 绑定元宝</div></div></div>
-              <span class="lb">饰品</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--empty"></div>
-              <span class="lb">护腿</span>
-            </div>
-          </div>
+          <div>
+            <div class="ri-eq">
+              <div class="ri-col ri-col--l">
+                <div class="eslot">
+                  <div class="slot slot--q5"><span class="glyph" style="color:var(--q-legend);font-size:17px">武</span><span class="slot-corner">换</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">武器 · 40 级 · 传说</div>
+                      <div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div>
+                      <div class="tip">右键脱下 · 按住 Ctrl 对比身上装备</div></div></div>
+                  <span class="tiny dim">武器</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:17px">链</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-rare)">狼牙项链</div><div class="tp">项链 · 36 级 · 稀有</div>
+                      <div class="at"><span>攻击</span><b>10-14</b></div>
+                      <div class="tip">回收 340 绑定元宝</div></div></div>
+                  <span class="tiny dim">项链</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:17px">戒</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-rare)">青玉戒指</div><div class="tp">戒指 · 34 级 · 稀有</div>
+                      <div class="at"><span>魔攻</span><b>12-16</b></div>
+                      <div class="tip">回收 320 绑定元宝</div></div></div>
+                  <span class="tiny dim">戒指</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic);font-size:17px">玉</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-epic)">血玉佩</div><div class="tp">饰品 · 玉佩 · 史诗</div>
+                      <div class="at"><span>生命</span><b>+420</b></div><div class="at"><span>战斗力</span><b>980</b></div>
+                      <div class="tip">回收 680 绑定元宝</div></div></div>
+                  <span class="tiny dim">饰品</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--empty"></div>
+                  <span class="tiny dim">护腿</span>
+                </div>
+              </div>
 
-          <!-- 角色内观：居中 40×70 范围框 -->
-          <div class="eqmid">
-            <div class="charbox">
-              <img src="../assets/char-warrior-m.png" alt="内观">
-              <span class="lb">内观</span>
+              <div class="ri-mid">
+                <div class="card charbox">
+                  <img src="../assets/char-warrior-m.png" alt="角色内观">
+                  <span class="tiny dim charbox-lb">内观</span>
+                </div>
+              </div>
+
+              <div class="ri-col ri-col--r">
+                <div class="eslot">
+                  <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:17px">盔</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-rare)">青铜战盔</div><div class="tp">头盔 · 35 级 · 稀有</div>
+                      <div class="at"><span>物防</span><b>28-35</b></div>
+                      <div class="tip">有点更好的装备 · 点击「换」</div></div></div>
+                  <span class="tiny dim">头盔</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic);font-size:17px">肩</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-epic)">狮肩甲</div><div class="tp">肩胛 · 37 级 · 史诗</div>
+                      <div class="at"><span>物防</span><b>24-30</b></div>
+                      <div class="tip">回收 540 绑定元宝</div></div></div>
+                  <span class="tiny dim">肩胛</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:17px">带</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-rare)">虎皮腰带</div><div class="tp">腰带 · 34 级 · 稀有</div>
+                      <div class="at"><span>物防</span><b>16-20</b></div>
+                      <div class="tip">回收 260 绑定元宝</div></div></div>
+                  <span class="tiny dim">腰带</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:17px">腕</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-rare)">玄铁护腕</div><div class="tp">护腕 · 35 级 · 稀有</div>
+                      <div class="at"><span>物防</span><b>18-24</b></div>
+                      <div class="tip">回收 300 绑定元宝</div></div></div>
+                  <span class="tiny dim">护腕</span>
+                </div>
+                <div class="eslot">
+                  <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:17px">靴</span>
+                    <div class="ipop"><div class="nm" style="color:var(--q-rare)">追风靴</div><div class="tp">鞋子 · 36 级 · 稀有</div>
+                      <div class="at"><span>物防</span><b>18-24</b></div><div class="at"><span>移速</span><b>+5%</b></div>
+                      <div class="tip">回收 300 绑定元宝</div></div></div>
+                  <span class="tiny dim">鞋子</span>
+                </div>
+              </div>
             </div>
-            <div class="eqbottom">
-              <!-- 下方：其他1 / 衣服（甲，居中） / 其他2 -->
+
+            <div class="ri-bottom">
               <div class="eslot">
                 <div class="slot slot--empty"></div>
-                <span class="lb">其他1</span>
+                <span class="tiny dim">其他一</span>
               </div>
               <div class="eslot">
-                <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic)">甲</span>
+                <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic);font-size:17px">甲</span>
                   <div class="ipop"><div class="nm" style="color:var(--q-epic)">天师法袍</div><div class="tp">衣服 · 38 级 · 史诗</div>
                     <div class="at"><span>魔防</span><b>40-52</b></div><div class="at"><span>战斗力</span><b>1,860</b></div>
                     <div class="tip">右键脱下</div></div></div>
-                <span class="lb">衣服</span>
+                <span class="tiny dim">衣服</span>
               </div>
               <div class="eslot">
                 <div class="slot slot--empty"></div>
-                <span class="lb">其他2</span>
+                <span class="tiny dim">其他二</span>
               </div>
             </div>
           </div>
 
-          <!-- 右列装备：头盔 / 肩胛 / 腰带 / 护腕 / 鞋子 -->
-          <div class="eqcol">
-            <div class="eslot">
-              <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare)">盔</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-rare)">青铜战盔</div><div class="tp">头盔 · 35 级 · 稀有</div>
-                  <div class="at"><span>物防</span><b>28-35</b></div>
-                  <div class="tip">有点更好装备 · 点击「换」</div></div></div>
-              <span class="lb">头盔</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q4"><span class="glyph" style="color:var(--q-epic)">肩</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-epic)">狮肩甲</div><div class="tp">肩胛 · 37 级 · 史诗</div>
-                  <div class="at"><span>物防</span><b>24-30</b></div>
-                  <div class="tip">回收 540 绑定元宝</div></div></div>
-              <span class="lb">肩胛</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare)">带</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-rare)">虎皮腰带</div><div class="tp">腰带 · 34 级 · 稀有</div>
-                  <div class="at"><span>物防</span><b>16-20</b></div>
-                  <div class="tip">回收 260 绑定元宝</div></div></div>
-              <span class="lb">腰带</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare)">腕</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-rare)">玄铁护腕</div><div class="tp">护腕 · 35 级 · 稀有</div>
-                  <div class="at"><span>物防</span><b>18-24</b></div>
-                  <div class="tip">回收 300 绑定元宝</div></div></div>
-              <span class="lb">护腕</span>
-            </div>
-            <div class="eslot">
-              <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare)">靴</span>
-                <div class="ipop"><div class="nm" style="color:var(--q-rare)">追风靴</div><div class="tp">鞋子 · 36 级 · 稀有</div>
-                  <div class="at"><span>物防</span><b>18-24</b></div><div class="at"><span>移速</span><b>+5%</b></div>
-                  <div class="tip">回收 300 绑定元宝</div></div></div>
-              <span class="lb">鞋子</span>
-            </div>
-          </div>
-
-          <!-- 属性 -->
-          <div class="attrs">
-            <h4>基础属性</h4>
-            <div class="divider"></div>
+          <div class="ri-side">
+            <div class="section-title">基础属性</div>
+            <div class="divider" style="margin-top:6px"></div>
             <dl>
               <div class="kv"><dt>物理攻击</dt><dd>486</dd></div>
               <div class="kv"><dt>魔法攻击</dt><dd>112</dd></div>
@@ -186,24 +169,36 @@
               <div class="kv"><dt>战斗力</dt><dd class="up">12,480</dd></div>
             </dl>
 
-            <!-- 属性加点：直接放基础属性下方 -->
-            <div class="attr-add">
-              <div class="attr-head">
-                <h4>属性加点</h4>
-                <span class="pts">可用 7 点</span>
-                <button class="wash">洗点</button>
+            <div class="ri-add">
+              <div class="divider"></div>
+              <div class="ri-add-head">
+                <span class="section-title">属性加点</span>
+                <span class="tiny jade">可用 7 点</span>
+                <button class="btn btn--xs btn--danger">洗 点</button>
               </div>
-              <div class="attr-rows">
-                <div class="arow"><b>力量</b><span class="d">物理攻击</span><span class="v">186</span><button class="plus">＋</button></div>
-                <div class="arow"><b>敏捷</b><span class="d">暴击率</span><span class="v">142</span><button class="plus">＋</button></div>
-                <div class="arow"><b>体质</b><span class="d">生命 / 物防</span><span class="v">203</span><button class="plus">＋</button></div>
-                <div class="arow"><b>精神</b><span class="d">法攻 / 法力</span><span class="v">88</span><button class="plus" style="opacity:.4;cursor:not-allowed">＋</button></div>
+              <div class="ri-add-rows">
+                <div class="arow"><b>力量</b><span class="sub">物理攻击</span><span class="val">186</span><button class="btn-plus" aria-label="加力量">＋</button></div>
+                <div class="arow"><b>敏捷</b><span class="sub">暴击率</span><span class="val">142</span><button class="btn-plus" aria-label="加敏捷">＋</button></div>
+                <div class="arow"><b>体质</b><span class="sub">生命 / 物防</span><span class="val">203</span><button class="btn-plus" aria-label="加体质">＋</button></div>
+                <div class="arow"><b>精神</b><span class="sub">法攻 / 法力</span><span class="val">88</span><button class="btn-plus" aria-label="加精神" style="opacity:.4;cursor:not-allowed">＋</button></div>
               </div>
             </div>
           </div>
-        </div>
-              </div>
 
+        </div>
+      </div>
+    </div>
+
+    <div class="onote">
+      <b>操作说明</b>
+      <ul>
+        <li><b>打开</b><span>界面底栏「角色 C」</span></li>
+        <li><b>关闭</b><span>点 × 或按 ESC</span></li>
+        <li><b>穿戴</b><span>点装备槽「换」或把装备拖入槽位</span></li>
+        <li><b>加点</b><span>点属性行「＋」消耗可用点数</span></li>
+        <li><b>洗点</b><span>点「洗点」两步确认后返还</span></li>
+        <li><b>兜底</b><span>数值与说明过长时自动省略</span></li>
+      </ul>
     </div>
   </div>
 

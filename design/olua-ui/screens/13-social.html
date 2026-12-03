@@ -10,36 +10,22 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 社交 600×560：帮会/好友/敌人/附近/黑名单 五页签；#state=guild 切帮会页 ── */
-.soc{position:relative;width:600px;height:460px}
-.soc-body{height:304px;overflow:auto;padding-right:4px}
-.sec{margin-bottom:14px}
-.sec-t{display:flex;align-items:center;gap:8px;margin-bottom:7px}
-.sec-t b{font-size:12px;letter-spacing:.1em;color:var(--gold-4);font-family:var(--font-display)}
-.sec-t span{font-family:var(--font-num);font-size:10px;color:var(--text-4)}
-.sec-t i{flex:1;height:1px;background:var(--line-1)}
+/* ── 社交 600×460：帮会/好友/敌人/附近/黑名单五页签；#state=guild 切帮会页 ── */
+.soc{width:600px;height:460px}
+.soc .tabs{margin:0 var(--pad-dialog) var(--sp-5)}
+.sec{margin-bottom:var(--sp-6)}
 .srow{height:52px}
-.srow .nm{font-size:13.5px}
-.srow .nm.enemy{color:var(--ember-4)}
-.srow .nm.blocked{color:var(--text-4)}
-.srow .meta{font-size:11px;color:var(--text-3)}
-.srow .guild{color:var(--gold-3)}
-.srow .rel{font-size:9px;padding:1px 6px;border-radius:var(--r-1);border:1px solid var(--line-2);color:var(--text-3);margin-left:6px}
-.srow .rel.jade{color:var(--jade);border-color:rgba(111,191,142,.5)}
-.srow .rel.ember{color:var(--ember-4);border-color:rgba(224,86,47,.5)}
-.addline{display:flex;gap:8px;margin-top:4px}
-.addline .input{height:32px;font-size:12px}
+/* 超长兜底：meta 不换行截断；帮会名省略 */
+.srow .row-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-head h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.addline{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
+.addline .input{height:32px;font-size:var(--fs-12)}
 .addline .btn{min-width:92px}
 /* 帮会页 */
-.g-head{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px;border-bottom:1px solid var(--line-1)}
-.g-head h3{font-family:var(--font-display);font-size:19px;letter-spacing:.2em;color:var(--gold-5)}
-.g-head span{font-size:11.5px;color:var(--text-3)}
-.notice-bar{display:flex;align-items:center;gap:8px;margin:10px 0;padding:8px 12px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24);font-size:12px;color:var(--text-2)}
-.notice-bar b{font-size:11px;color:var(--gold-3);letter-spacing:.1em;flex:0 0 auto}
-.notice-bar em{font-style:normal;color:var(--text-3)}
-.notice-bar .btn{margin-left:auto}
-.gfoot{display:flex;justify-content:center;gap:12px;padding-top:12px}
+.g-head{display:flex;align-items:center;justify-content:space-between;padding:2px 2px var(--sp-3);border-bottom:1px solid var(--line-1)}
+.g-head h3{font-family:var(--font-display);font-size:var(--fs-18);letter-spacing:.2em;color:var(--gold-5)}
+.g-head span{font-size:var(--fs-11);color:var(--text-3)}
+.gfoot{display:flex;justify-content:center;gap:var(--sp-3);padding-top:var(--sp-3)}
 </style>
 </head>
 <body>
@@ -48,33 +34,32 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet soc">
+    <div class="panel panel--rivet soc is-scroll">
       <div class="panel-head">
-        <span class="panel-eyebrow">SOCIAL</span>
         <h2 class="panel-title">社交</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body">
 
-        <div class="tabs" style="margin-bottom:12px">
-          <button class="tab" data-go="guild">帮 会</button>
-          <button class="tab is-on" data-go="friends">好 友<span class="badge">2</span></button>
-          <button class="tab" data-go="friends">敌 人</button>
-          <button class="tab" data-go="friends">附 近</button>
-          <button class="tab" data-go="friends">黑名单</button>
-        </div>
+      <div class="tabs">
+        <button class="tab" data-go="guild">帮 会</button>
+        <button class="tab is-on" data-go="friends">好 友<span class="badge">2</span></button>
+        <button class="tab" data-go="friends">敌 人</button>
+        <button class="tab" data-go="friends">附 近</button>
+        <button class="tab" data-go="friends">黑名单</button>
+      </div>
 
+      <div class="panel-body scroll">
         <!-- 好友页 -->
-        <div class="soc-body scroll" id="page-friends">
+        <div id="page-friends">
           <div class="sec">
             <div class="sec-t"><b>别人加我</b><span>2</span><i></i></div>
             <div class="list">
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">疾风</span><span class="row-meta">Lv.35 · 法师 ·「义薄云天」</span></div>
+                <div class="row-main"><span class="row-name">疾风</span><span class="row-meta">35 级 · 法师 ·「义薄云天」</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--gold">同意</button><button class="btn btn--xs btn--ghost">拒绝</button></div>
               </div>
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">冷月</span><span class="row-meta">Lv.29 · 道士 · 无帮会</span></div>
+                <div class="row-main"><span class="row-name">冷月</span><span class="row-meta">29 级 · 道士 · 无帮会</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--gold">同意</button><button class="btn btn--xs btn--ghost">拒绝</button></div>
               </div>
             </div>
@@ -84,11 +69,13 @@
             <div class="sec-t"><b>我的好友</b><span>8</span><i></i></div>
             <div class="list">
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">夜鸦 <span class="rel jade">好友</span></span><span class="row-meta">Lv.38 · 法师 ·「义薄云天」</span></div>
+                <span class="avt avt--sm">法</span>
+                <div class="row-main"><span class="row-name">夜鸦 <span class="tag tag--jade">好友</span></span><span class="row-meta">38 级 · 法师 ·「义薄云天」</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--ghost">私聊</button><button class="btn btn--xs btn--danger">删除</button></div>
               </div>
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">断刃 <span class="rel jade">好友</span></span><span class="row-meta">Lv.45 · 战士 · 无帮会</span></div>
+                <span class="avt avt--sm">战</span>
+                <div class="row-main"><span class="row-name">断刃 <span class="tag tag--jade">好友</span></span><span class="row-meta">45 级 · 战士 · 无帮会</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--ghost">私聊</button><button class="btn btn--xs btn--danger">删除</button></div>
               </div>
             </div>
@@ -98,7 +85,8 @@
             <div class="sec-t"><b>我发出的申请</b><span>1</span><i></i></div>
             <div class="list">
               <div class="row srow" style="opacity:.72">
-                <div class="row-main"><span class="row-name nm">拾荒者</span><span class="row-meta">Lv.31 · 战士</span></div>
+                <span class="avt avt--sm">战</span>
+                <div class="row-main"><span class="row-name">拾荒者</span><span class="row-meta">31 级 · 战士</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--ghost">撤回</button></div>
               </div>
             </div>
@@ -111,7 +99,7 @@
         </div>
 
         <!-- 帮会页（已加入） -->
-        <div class="soc-body scroll" id="page-guild" style="display:none">
+        <div id="page-guild" style="display:none">
           <div class="g-head">
             <h3>义薄云天</h3>
             <span>42 / 60 人 · 我的职位：<b style="color:var(--gold-4);font-weight:400">长老</b></span>
@@ -127,19 +115,23 @@
             <div class="sec-t"><b>成员</b><span>42 / 60</span><i></i></div>
             <div class="list">
               <div class="row srow row--me">
-                <div class="row-main"><span class="row-name nm">苍狼（我）</span><span class="row-meta">Lv.42 · 长老</span></div>
+                <span class="avt avt--sm">战</span>
+                <div class="row-main"><span class="row-name">苍狼（我）</span><span class="row-meta">42 级 · 长老</span></div>
                 <div class="row-actions"><span class="badge badge--gold">长老</span></div>
               </div>
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">老刀</span><span class="row-meta">Lv.48 · 会长</span></div>
+                <span class="avt avt--sm">道</span>
+                <div class="row-main"><span class="row-name">老刀</span><span class="row-meta">48 级 · 会长</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--ghost">转让</button></div>
               </div>
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">夜鸦</span><span class="row-meta">Lv.38 · 精英</span></div>
+                <span class="avt avt--sm">法</span>
+                <div class="row-main"><span class="row-name">夜鸦</span><span class="row-meta">38 级 · 精英</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--ghost">任命</button><button class="btn btn--xs btn--danger">踢出</button></div>
               </div>
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">疾风</span><span class="row-meta">Lv.35 · 帮众</span></div>
+                <span class="avt avt--sm">法</span>
+                <div class="row-main"><span class="row-name">疾风</span><span class="row-meta">35 级 · 帮众</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--ghost">任命</button><button class="btn btn--xs btn--danger">踢出</button></div>
               </div>
             </div>
@@ -149,11 +141,13 @@
             <div class="sec-t"><b>待审批</b><span>2</span><i></i></div>
             <div class="list">
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">冷月</span><span class="row-meta">Lv.29 · 想加入：常驻在线，可跟副本</span></div>
+                <span class="avt avt--sm">道</span>
+                <div class="row-main"><span class="row-name">冷月</span><span class="row-meta">29 级 · 想加入：常驻在线，可跟副本</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--gold">通过</button><button class="btn btn--xs btn--ghost">拒绝</button></div>
               </div>
               <div class="row srow">
-                <div class="row-main"><span class="row-name nm">铁牛</span><span class="row-meta">Lv.33 · 无留言</span></div>
+                <span class="avt avt--sm">战</span>
+                <div class="row-main"><span class="row-name">铁牛</span><span class="row-meta">33 级 · 无留言</span></div>
                 <div class="row-actions"><button class="btn btn--xs btn--gold">通过</button><button class="btn btn--xs btn--ghost">拒绝</button></div>
               </div>
             </div>
@@ -163,10 +157,18 @@
             <button class="btn btn--sm btn--danger">退出帮会</button>
           </div>
         </div>
-
       </div>
     </div>
   </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>HUD 底栏「社交」入口</span></li>
+    <li><b>关闭</b><span>右上 × 或 <em>ESC</em></span></li>
+    <li><b>页签</b><span>帮会 / 好友 / 敌人 / 附近 / 黑名单 五页切换</span></li>
+    <li><b>好友</b><span>底部输入角色名加好友；行内可私聊 / 删除 / 撤回申请</span></li>
+    <li><b>帮会</b><span>长老可审批入会、任命 / 踢出成员、编辑公告、退出帮会</span></li>
+    <li><b>兜底</b><span>名字与留言超长省略号；无帮会时帮会页显示申请入会</span></li>
+  </ul></div>
 
 </div></div>
 <script src="../stage.js"></script>

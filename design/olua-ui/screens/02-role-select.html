@@ -164,7 +164,7 @@ body.no-role .empty-roster{display:flex}
       <div class="chips" id="chips">
         <span class="chip chip--class"><i class="dotc"></i>战士</span>
         <span class="chip">性别 <b>男</b></span>
-        <span class="chip">等级 <b>Lv.42</b></span>
+        <span class="chip">等级 <b>42 级</b></span>
         <span class="chip">战力 <b>12,480</b></span>
       </div>
 
@@ -240,6 +240,16 @@ body.no-role .empty-roster{display:flex}
     </aside>
   </div>
 
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>登录成功后自动进入</span></li>
+    <li><b>选择</b><span>单击角色卡选中（左栏同步详情与立绘）</span></li>
+    <li><b>进入</b><span>选中后点「进入游戏」或双击角色卡</span></li>
+    <li><b>创建</b><span>点虚线「创建角色」卡，上限 6 个</span></li>
+    <li><b>删除</b><span>点「管理」进入管理模式 → 角色卡出现删除钮，再点一次确认（3 秒后自动取消）</span></li>
+    <li><b>关闭</b><span>「返回登录」回登录页</span></li>
+    <li><b>兜底</b><span>无角色时空态引导创建；超长名省略号</span></li>
+  </ul></div>
+
   <div class="foot"><span>选择角色</span><span>版本 2.8.1.432</span></div>
 
 </div></div>
@@ -266,7 +276,7 @@ function select(card){
   chips.innerHTML = `
     <span class="chip chip--class"><i class="dotc" style="background:${CLASS_COLOR[d.class]}"></i>${d.class}</span>
     <span class="chip">性别 <b>${d.sex}</b></span>
-    <span class="chip">等级 <b>Lv.${d.lv}</b></span>
+    <span class="chip">等级 <b>${d.lv} 级</b></span>
     <span class="chip">战力 <b>12,480</b></span>`;
   charImg.src = d.src;
   plateName.textContent = d.name;

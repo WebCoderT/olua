@@ -10,30 +10,16 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 消息中心（邮件）560×440：小结 + 频道页签 + 列表 ── */
-.mail{position:relative;width:600px;height:450px}
-.mail-top{display:flex;align-items:center;gap:10px;padding:0 2px 12px}
-.mail-top .sum{font-size:12px;color:var(--text-3);letter-spacing:.04em}
-.mail-top .sum b{font-family:var(--font-num);color:var(--ember-4);font-weight:400}
-.mail-top .sum b.ok{color:var(--jade)}
-.mail-top .acts{margin-left:auto;display:flex;gap:8px}
-.mail-tabs{display:flex;gap:6px;justify-content:center;margin-bottom:10px}
-.mail-tabs .tab{min-width:84px;height:26px;font-size:12px}
-.mlist{display:flex;flex-direction:column;gap:6px;height:268px;overflow:auto;padding-right:4px}
-.mrow{display:flex;align-items:center;gap:10px;height:62px;padding:0 12px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
-.mrow.unread{border-color:rgba(194,146,69,.45);background:linear-gradient(90deg,rgba(194,146,69,.12),rgba(194,146,69,.02))}
-.mrow .flag{width:7px;height:7px;border-radius:50%;background:var(--gold-4);box-shadow:0 0 8px rgba(232,200,135,.8);flex:0 0 auto}
-.mrow .flag.off{background:transparent;box-shadow:none;border:1px solid var(--line-1)}
-.mrow .mid{flex:1;min-width:0}
-.mrow .t{font-size:13.5px;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mrow.unread .t{color:var(--gold-5)}
-.mrow .s{font-size:11px;color:var(--text-3);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.mrow .s em{font-style:normal;color:var(--gold-4)}
-.mrow .meta{flex:0 0 auto;text-align:right;font-family:var(--font-num);font-size:10px;color:var(--text-4);line-height:1.7}
-.mrow .acts{flex:0 0 auto;display:flex;flex-direction:column;gap:5px}
-.mrow .acts .btn{min-width:64px;height:22px;font-size:10.5px}
-.mail-empty{display:none}
+.mail{position:relative;width:600px;height:480px}
+.mail-bar{flex:0 0 auto;display:flex;align-items:center;gap:var(--sp-5);padding:0 2px 12px}
+.mail-bar .acts{margin-left:auto;display:flex;gap:var(--sp-3)}
+.mail-tabs{margin-bottom:10px}
+.mlist{display:flex;flex-direction:column;gap:var(--sp-2)}
+.mrow{height:auto;min-height:58px;padding:6px 12px;align-items:flex-start}
+.mrow .row-main{gap:3px}
+.mrow .row-meta{flex:0 0 auto;text-align:right}
+.mrow .row-actions{flex-direction:column;gap:var(--sp-2)}
+.mrow .row-actions .btn{min-width:64px}
 </style>
 </head>
 <body>
@@ -42,98 +28,112 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet mail">
+    <div class="panel panel--rivet is-scroll mail">
       <div class="panel-head">
-        <span class="panel-eyebrow">MAIL</span>
         <h2 class="panel-title">消息中心</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body">
 
-        <div class="mail-top">
-          <span class="sum">未读 <b>2</b> · 待领 <b class="ok">3</b></span>
-          <div class="acts">
-            <button class="btn btn--sm btn--gold">一键领取</button>
-            <button class="btn btn--sm btn--ghost">公告</button>
-          </div>
+      <div class="mail-bar">
+        <span class="tiny muted">未读 <b class="num ember">2</b> · 待领 <b class="num jade">3</b></span>
+        <div class="acts">
+          <button class="btn btn--sm btn--gold">一键领取</button>
+          <button class="btn btn--sm btn--ghost">公告</button>
         </div>
-
-        <div class="mail-tabs">
-          <button class="tab is-on">全部</button>
-          <button class="tab">系统<span class="badge">1</span></button>
-          <button class="tab">奖励<span class="badge">2</span></button>
-          <button class="tab">行会</button>
-          <button class="tab">好友</button>
-        </div>
-
-        <div class="mlist scroll">
-          <div class="mrow unread">
-            <span class="flag"></span>
-            <div class="mid">
-              <div class="t">沙城争霸报名奖励</div>
-              <div class="s">附件：绑定元宝 ×800 · 经验 ×12000 · <em>屠龙碎片</em> ×2</div>
-            </div>
-            <span class="meta">系统<br>今天 14:22</span>
-            <div class="acts">
-              <button class="btn btn--xs btn--gold">领 取</button>
-              <button class="btn btn--xs btn--ghost">删除</button>
-            </div>
-          </div>
-
-          <div class="mrow unread">
-            <span class="flag"></span>
-            <div class="mid">
-              <div class="t">好友申请已通过</div>
-              <div class="s">夜鸦 已添加你为好友</div>
-            </div>
-            <span class="meta">夜鸦<br>今天 11:03</span>
-            <div class="acts">
-              <button class="btn btn--xs btn--ghost">删除</button>
-            </div>
-          </div>
-
-          <div class="mrow">
-            <span class="flag off"></span>
-            <div class="mid">
-              <div class="t">行会仓库分红</div>
-              <div class="s">附件：绑定元宝 ×350 · <em>玄铁矿石</em> ×5</div>
-            </div>
-            <span class="meta">义薄云天<br>昨天 20:41</span>
-            <div class="acts">
-              <button class="btn btn--xs btn--gold">领 取</button>
-              <button class="btn btn--xs btn--ghost">删除</button>
-            </div>
-          </div>
-
-          <div class="mrow">
-            <span class="flag off"></span>
-            <div class="mid">
-              <div class="t">11.12 全服热更公告</div>
-              <div class="s">攻城战掉落概率上调，旧服角色找回通道开放</div>
-            </div>
-            <span class="meta">运营团队<br>11-12 10:00</span>
-            <div class="acts">
-              <button class="btn btn--xs btn--ghost">删除</button>
-            </div>
-          </div>
-
-          <div class="mrow">
-            <span class="flag off"></span>
-            <div class="mid">
-              <div class="t">装备回收返还</div>
-              <div class="s">附件已领取 · 绑定元宝 ×1,200</div>
-            </div>
-            <span class="meta">系统<br>11-10 09:18</span>
-            <div class="acts">
-              <button class="btn btn--xs btn--ghost">删除</button>
-            </div>
-          </div>
-        </div>
-
       </div>
-          </div>
+
+      <div class="tabs mail-tabs">
+        <button class="tab is-on">全部</button>
+        <button class="tab">系统<span class="badge">1</span></button>
+        <button class="tab">奖励<span class="badge">2</span></button>
+        <button class="tab">行会</button>
+        <button class="tab">好友</button>
+      </div>
+
+      <div class="panel-body scroll">
+        <div class="mlist">
+
+          <article class="row row--active mrow">
+            <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">碎</span>
+              <div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙碎片</div><div class="tp">材料 · 合成 · 传说</div><div class="at"><span>数量</span><b>×2</b></div><div class="tip">集齐 20 枚可在沙城铁匠处合成</div></div>
+            </div>
+            <div class="row-main">
+              <span class="row-name">沙城争霸报名奖励</span>
+              <span class="row-sub">附件：绑定元宝 ×800 · 经验 ×12000 · <b class="gold">屠龙碎片</b> ×2</span>
+            </div>
+            <span class="row-meta">系统<br>今天 14:22</span>
+            <div class="row-actions">
+              <button class="btn btn--xs btn--gold">领 取</button>
+              <button class="btn btn--xs btn--ghost">删除</button>
+            </div>
+          </article>
+
+          <article class="row row--active mrow">
+            <div class="row-main">
+              <span class="row-name">好友申请已通过</span>
+              <span class="row-sub">夜鸦 已添加你为好友</span>
+            </div>
+            <span class="row-meta">夜鸦<br>今天 11:03</span>
+            <div class="row-actions">
+              <button class="btn btn--xs btn--ghost">删除</button>
+            </div>
+          </article>
+
+          <article class="row mrow">
+            <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">矿</span>
+              <div class="ipop"><div class="nm" style="color:var(--q-rare)">玄铁矿石</div><div class="tp">材料 · 锻造 · 稀有</div><div class="at"><span>数量</span><b>×5</b></div><div class="tip">锻造 35 级以上装备的核心材料</div></div>
+            </div>
+            <div class="row-main">
+              <span class="row-name">行会仓库分红</span>
+              <span class="row-sub">附件：绑定元宝 ×350 · <b class="gold">玄铁矿石</b> ×5</span>
+            </div>
+            <span class="row-meta">义薄云天<br>昨天 20:41</span>
+            <div class="row-actions">
+              <button class="btn btn--xs btn--gold">领 取</button>
+              <button class="btn btn--xs btn--ghost">删除</button>
+            </div>
+          </article>
+
+          <article class="row mrow">
+            <div class="row-main">
+              <span class="row-name">11.12 全服热更公告</span>
+              <span class="row-sub">攻城战掉落概率上调，旧服角色找回通道开放</span>
+            </div>
+            <span class="row-meta">运营团队<br>11-12 10:00</span>
+            <div class="row-actions">
+              <button class="btn btn--xs btn--ghost">删除</button>
+            </div>
+          </article>
+
+          <article class="row mrow" style="opacity:.55">
+            <div class="ibox ibox--sm ibox--q1"><span class="glyph" style="color:var(--q-common)">元</span></div>
+            <div class="row-main">
+              <span class="row-name">装备回收返还</span>
+              <span class="row-sub">附件已领取 · 绑定元宝 ×1,200</span>
+            </div>
+            <span class="row-meta">系统<br>11-10 09:18</span>
+            <div class="row-actions">
+              <span class="badge badge--muted">已领</span>
+              <button class="btn btn--xs btn--ghost">删除</button>
+            </div>
+          </article>
+
+        </div>
+      </div>
+    </div>
   </div>
 
+  <div class="onote">
+    <b>操作说明</b>
+    <ul>
+      <li><b>打开</b><span>主界面底栏「邮件」，有未读时图标带红点</span></li>
+      <li><b>关闭</b><span>右上 × 或退出键</span></li>
+      <li><b>领取</b><span>单条「领取」或顶部「一键领取」，附件入背包、行置灰标已领</span></li>
+      <li><b>频道</b><span>页签切换全部 / 系统 / 奖励 / 行会 / 好友，角标为未读数</span></li>
+      <li><b>公告</b><span>顶部「公告」直接跳转公告板</span></li>
+      <li><b>兜底</b><span>标题与附件超长省略；无邮件时显示空态</span></li>
+    </ul>
+  </div>
 </div></div>
 <script src="../stage.js"></script>
 </body>

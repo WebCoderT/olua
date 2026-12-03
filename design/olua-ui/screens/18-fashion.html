@@ -10,23 +10,16 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 时装 600×500：四列卡片，五态（已穿戴/已拥有/可购买/未开放/无外观） ── */
-.fash{position:relative;width:600px;height:500px}
-.fcur{display:flex;align-items:center;gap:9px;padding:0 2px 12px;font-size:12px;color:var(--text-3)}
-.fcur b{color:var(--gold-4);font-weight:400}
-.fcur i{width:6px;height:6px;border-radius:50%;background:var(--jade);display:block;box-shadow:var(--glow-jade)}
-.fgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;height:330px;overflow:auto;padding-right:4px;align-content:start}
-.fcard{height:152px;padding:10px;display:flex;flex-direction:column;gap:6px}
-.fcard .fig{height:82px;border-radius:var(--r-1);display:grid;place-items:center;overflow:hidden;
-  font-family:var(--font-display);font-size:26px}
-.fcard .st{margin-top:auto;font-size:10px;letter-spacing:.06em}
-.fcard.worn{border-color:rgba(111,191,142,.6);box-shadow:0 0 0 1px rgba(111,191,142,.3),var(--shadow-card)}
-.fcard.worn .st{color:var(--jade)}
-.fcard.owned .st{color:var(--gold-4)}
-.fcard.buyable .st{color:var(--text-3)}
-.fcard.buyable{cursor:pointer}
-.fcard.locked{filter:saturate(.4) brightness(.7)}
-.fcard.locked .st{color:var(--text-4)}
+.fash{position:relative;width:600px;height:460px;display:flex;flex-direction:column}
+.fash .panel-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.fcur{display:flex;align-items:center;gap:4px;padding-bottom:10px}
+.fgrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,1fr);
+  grid-template-rows:repeat(2,minmax(0,1fr));gap:var(--gap-card)}
+.fcard{min-height:0;padding:10px;display:flex;flex-direction:column;gap:6px}
+.fcard .slot{width:100%;height:84px}
+.fcard .card-name{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fcard .card-meta{margin-top:auto;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.fcard--buy{cursor:pointer}
 </style>
 </head>
 <body>
@@ -37,61 +30,60 @@
   <div class="layer layer--dialog center">
     <div class="panel panel--rivet fash">
       <div class="panel-head">
-        <span class="panel-eyebrow">FASHION</span>
         <h2 class="panel-title">时装</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="panel-body">
 
-        <div class="fcur"><i></i>当前穿戴：<b>玄铁重铠</b> · 只改变外观，不影响属性</div>
+        <div class="fcur tiny muted">当前穿戴：<b class="gold">玄铁重铠</b> · 只改变外观，不影响属性</div>
 
-        <div class="fgrid scroll">
-          <div class="card fcard worn">
-            <div class="fig" style="background:linear-gradient(160deg,#2E3A2A,#141C10);color:#A8D8B0">玄</div>
+        <div class="fgrid">
+          <div class="card card--on fcard">
+            <div class="slot slot--q2"><span class="h2 jade">玄</span></div>
             <div class="card-name">玄铁重铠</div>
-            <div class="st">已穿戴 · 点击脱下</div>
+            <div class="card-meta jade">已穿戴 · 点击脱下</div>
           </div>
 
-          <div class="card fcard owned">
-            <div class="fig" style="background:linear-gradient(160deg,#3A2620,#1C0F0A);color:#E8926B">赤</div>
+          <div class="card fcard">
+            <div class="slot slot--q6"><span class="h2 ember">赤</span></div>
             <div class="card-name">赤焰战袍</div>
-            <div class="st">已拥有 · 点击穿上</div>
+            <div class="card-meta gold">已拥有 · 点击穿上</div>
           </div>
 
-          <div class="card fcard owned">
-            <div class="fig" style="background:linear-gradient(160deg,#23303E,#0D141B);color:#7FB4DC">苍</div>
+          <div class="card fcard">
+            <div class="slot slot--q3"><span class="h2" style="color:var(--frost)">苍</span></div>
             <div class="card-name">苍波行衣</div>
-            <div class="st">已拥有 · 点击穿上</div>
+            <div class="card-meta gold">已拥有 · 点击穿上</div>
           </div>
 
-          <div class="card fcard buyable">
-            <div class="fig" style="background:linear-gradient(160deg,#3A2C1A,#1A1209);color:var(--gold-4)">金</div>
+          <div class="card fcard fcard--buy">
+            <div class="slot slot--q5"><span class="h2 gold">金</span></div>
             <div class="card-name">鎏金圣甲</div>
-            <div class="st">购买 · 1,280 绑元</div>
+            <div class="card-meta muted">购买 · 1,280 绑元</div>
           </div>
 
-          <div class="card fcard buyable">
-            <div class="fig" style="background:linear-gradient(160deg,#2C2138,#120C1A);color:#C79BE0">夜</div>
+          <div class="card fcard fcard--buy">
+            <div class="slot slot--q4"><span class="h2" style="color:var(--q-epic)">夜</span></div>
             <div class="card-name">夜行客装</div>
-            <div class="st">购买 · 680 绑元</div>
+            <div class="card-meta muted">购买 · 680 绑元</div>
           </div>
 
-          <div class="card fcard buyable">
-            <div class="fig" style="background:linear-gradient(160deg,#1E3230,#0B1715);color:#7FCBB2">青</div>
+          <div class="card fcard fcard--buy">
+            <div class="slot slot--q2"><span class="h2 jade">青</span></div>
             <div class="card-name">青竹道袍</div>
-            <div class="st">购买 · 460 绑元</div>
+            <div class="card-meta muted">购买 · 460 绑元</div>
           </div>
 
-          <div class="card fcard locked">
-            <div class="fig" style="background:#181009;color:var(--text-4)">雪</div>
+          <div class="card card--dim fcard">
+            <div class="slot slot--empty"><span class="h2 dim">雪</span></div>
             <div class="card-name">踏雪无痕</div>
-            <div class="st">未开放</div>
+            <div class="card-meta dim">未开放</div>
           </div>
 
-          <div class="card fcard locked">
-            <div class="fig" style="background:#181009;color:var(--text-4)">皇</div>
+          <div class="card card--dim fcard">
+            <div class="slot slot--empty"><span class="h2 dim">皇</span></div>
             <div class="card-name">城主龙袍</div>
-            <div class="st">未开放</div>
+            <div class="card-meta dim">未开放</div>
           </div>
         </div>
 
@@ -99,6 +91,12 @@
     </div>
   </div>
 
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>角色面板 →「时装」</span></li>
+    <li><b>关闭</b><span>右上 × 或 Esc</span></li>
+    <li><b>核心操作</b><span>点已拥有卡穿上，点未拥有卡购买</span></li>
+    <li><b>兜底</b><span>只改外观不影响属性；时装名过长省略，未开放卡灰化不可点</span></li>
+  </ul></div>
 </div></div>
 <script src="../stage.js"></script>
 </body>

@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="../ui.css">
 <style>
 /* ── HUD：全部常驻元素按客户端 configs/layout 的真实位置还原 ── */
+/* 操作说明注卡：聊天框占左下，注卡移到任务追踪下方空档 */
+.onote{left:20px;top:445px;bottom:auto}
 .bg{position:absolute;inset:0;z-index:0}
 
 .bg img{width:100%;height:100%;object-fit:cover;object-position:56% 46%;filter:brightness(.9) saturate(.95)}
@@ -324,7 +326,7 @@
         <div class="msg msg--world"><span class="t num">20:39</span><div class="c"><b>[世界] 拾荒者:</b> 收 40 级紫装，带价私</div></div>
         <div class="msg msg--guild"><span class="t num">20:40</span><div class="c"><b>[帮会] 老刀:</b> 匪首刷新了，来人</div></div>
         <div class="msg msg--private"><span class="t num">20:41</span><div class="c"><b>→ 夜鸦:</b> 等我两分钟，买药</div></div>
-        <div class="msg msg--sys"><span class="t num">20:42</span><div class="c">[系统] 你的 <em>烈火剑法</em> 升到 Lv.3</div></div>
+        <div class="msg msg--sys"><span class="t num">20:42</span><div class="c">[系统] 你的 <em>烈火剑法</em> 升到 3 级</div></div>
       </div>
       <div class="chat-in">
         <button class="chip">世界 <i>▾</i></button>
@@ -350,9 +352,9 @@
         <div class="msg"><span class="t num">20:29</span><span class="tag tag--get">获得</span><div class="c">获得 荒漠血草 ×12</div></div>
         <div class="msg"><span class="t num">20:30</span><span class="tag tag--money">货币</span><div class="c">绑定元宝 -1,000</div></div>
         <div class="msg"><span class="t num">20:31</span><span class="tag tag--get">获得</span><div class="c">获得 <em>屠龙·裂空</em> ×1</div></div>
-        <div class="msg"><span class="t num">20:33</span><span class="tag tag--level">升级</span><div class="c">等级提升 Lv.41 → Lv.42</div></div>
+        <div class="msg"><span class="t num">20:33</span><span class="tag tag--level">升级</span><div class="c">等级提升 41 级 → 42 级</div></div>
         <div class="msg"><span class="t num">20:34</span><span class="tag tag--growth">成长</span><div class="c">技能点 +1 · 属性点 +1</div></div>
-        <div class="msg"><span class="t num">20:35</span><span class="tag tag--growth">成长</span><div class="c"><em>烈火剑法</em> 升至 Lv.3</div></div>
+        <div class="msg"><span class="t num">20:35</span><span class="tag tag--growth">成长</span><div class="c"><em>烈火剑法</em> 升至 3 级</div></div>
         <div class="msg"><span class="t num">20:36</span><span class="tag tag--quest">任务</span><div class="c">「剿灭沙盗匪首」目标进度 2 / 3</div></div>
         <div class="msg"><span class="t num">20:38</span><span class="tag">系统</span><div class="c">欢迎回到沙城，<em>苍狼</em>。</div></div>
       </div>
@@ -457,6 +459,14 @@
   </div>
 
 
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开面板</b><span>点底部导航按钮（角色/背包/技能/组队/商城）或小地图下方文字按钮（世界地图/线路/排行榜/成就/消息中心/设置/声音）</span></li>
+    <li><b>关闭</b><span>面板右上 × 或 ESC</span></li>
+    <li><b>设置快捷键</b><span>打开技能面板 → 按住技能图标拖到底部快捷栏槽位（1-9、0），松手即设置，原键位直接覆盖</span></li>
+    <li><b>挂机</b><span>点「挂机」小钮开启自动战斗；活动从右上活动区进（LOGO+文字）</span></li>
+    <li><b>兜底</b><span>超长角色名省略号、超限数值万缩写；消息记录满 1000 条自动清空</span></li>
+  </ul></div>
 
   <!-- 移动端摇杆 175×172（joystickLayout：贴左下 left24/bottom18；手柄 72×73、拖动半径 48）+ 选中怪物脚下光圈（帧动画循环） -->
   <div class="joy" id="joy">

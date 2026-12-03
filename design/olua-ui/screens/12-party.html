@@ -10,21 +10,15 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 队伍 600×560：队员/邀请 两页签 + 邀请行置顶 ── */
-.party{position:relative;width:600px;height:460px}
-.psum{display:flex;align-items:center;justify-content:space-between;padding:0 2px 10px;font-size:12px;color:var(--text-3)}
+/* ── 队伍 600×460：队员/邀请两页签 + 成员行（头像/状态/转让/踢出）+ 邀请行置顶 ── */
+.party{width:600px;height:460px}
+.party .tabs{margin:0 var(--pad-dialog) var(--sp-4)}
+.psum{display:flex;align-items:center;justify-content:space-between;padding:0 2px var(--sp-3);font-size:var(--fs-12);color:var(--text-3)}
 .psum b{font-family:var(--font-num);color:var(--gold-4);font-weight:400}
-.plist{display:flex;flex-direction:column;gap:8px;height:280px;overflow:auto;padding-right:4px}
-.invite{border:var(--bw-1) solid rgba(217,162,39,.55);background:linear-gradient(90deg,rgba(217,162,39,.12),transparent)}
-.prow{height:56px}
-.prow .nm{display:flex;align-items:center;gap:7px}
-.prow .nm .lead{font-size:9px;padding:1px 6px;border-radius:var(--r-1);background:var(--gold-3);color:var(--text-on-gold);letter-spacing:.08em}
-.prow .nm .self{font-size:9px;padding:1px 6px;border-radius:var(--r-1);border:1px solid var(--line-2);color:var(--text-3)}
-.prow .st{margin-left:auto;font-family:var(--font-num);font-size:11px;color:var(--text-4)}
-.prow .st.on{color:var(--jade)}
-.prow .st.off{color:var(--ember-4)}
-.pacts{display:flex;gap:6px}
-.pfoot{display:flex;justify-content:center;gap:12px;padding-top:12px}
+.plist{display:flex;flex-direction:column;gap:var(--sp-2)}
+.plist .row{height:60px}
+.plist .invite{height:64px}
+.plist .invite .row-name{color:var(--gold-4)}
 </style>
 </head>
 <body>
@@ -33,25 +27,24 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet party">
+    <div class="panel panel--rivet party is-scroll">
       <div class="panel-head">
-        <span class="panel-eyebrow">PARTY · G</span>
         <h2 class="panel-title">队伍</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body">
 
-        <div class="tabs" style="margin-bottom:10px">
-          <button class="tab is-on">队 员</button>
-          <button class="tab">邀 请<span class="badge">1</span></button>
-        </div>
+      <div class="tabs">
+        <button class="tab is-on">队 员</button>
+        <button class="tab">邀 请<span class="badge">1</span></button>
+      </div>
 
+      <div class="panel-body scroll">
         <div class="psum"><span>义薄云天的队伍</span><span><b>4 / 6</b> 人 · 经验加成 +12%</span></div>
 
-        <div class="plist scroll">
-          <div class="row invite" style="height:64px">
+        <div class="plist">
+          <div class="row row--warn invite">
             <div class="row-main">
-              <span class="row-name" style="color:#F3DEA6">断刃 邀请你加入队伍（4/6）</span>
+              <span class="row-name">断刃 邀请你加入队伍（4/6）</span>
               <span class="row-sub">邀请 1.5 秒内未回应自动过期 · 按 G 键随时查看</span>
             </div>
             <div class="row-actions">
@@ -60,60 +53,72 @@
             </div>
           </div>
 
-          <div class="row prow row--me">
+          <div class="row row--me">
+            <span class="avt">战</span>
             <div class="row-main">
-              <span class="row-name">苍狼 <span class="self">我</span></span>
-              <span class="row-sub">Lv.42 · 战士</span>
+              <span class="row-name">苍狼 <span class="tag tag--muted">我</span></span>
+              <span class="row-sub">42 级 · 战士</span>
             </div>
-            <span class="st on">在线</span>
+            <span class="tag tag--jade">在线</span>
           </div>
 
-          <div class="row prow">
+          <div class="row">
+            <span class="avt">战</span>
             <div class="row-main">
-              <span class="row-name"><span class="lead">队长</span>断刃</span>
-              <span class="row-sub">Lv.45 · 战士</span>
+              <span class="row-name"><span class="tag tag--gold">队长</span> 断刃</span>
+              <span class="row-sub">45 级 · 战士</span>
             </div>
-            <div class="pacts">
-              <span class="st on">在线</span>
+            <div class="row-actions">
+              <span class="tag tag--jade">在线</span>
               <button class="btn btn--xs btn--ghost">转让</button>
               <button class="btn btn--xs btn--danger">踢出</button>
             </div>
           </div>
 
-          <div class="row prow">
+          <div class="row">
+            <span class="avt">法</span>
             <div class="row-main">
               <span class="row-name">夜鸦</span>
-              <span class="row-sub">Lv.38 · 法师</span>
+              <span class="row-sub">38 级 · 法师</span>
             </div>
-            <div class="pacts">
-              <span class="st on">在线</span>
+            <div class="row-actions">
+              <span class="tag tag--jade">在线</span>
               <button class="btn btn--xs btn--ghost">转让</button>
               <button class="btn btn--xs btn--danger">踢出</button>
             </div>
           </div>
 
-          <div class="row prow" style="opacity:.72">
+          <div class="row" style="opacity:.72">
+            <span class="avt">道</span>
             <div class="row-main">
               <span class="row-name">青玄</span>
-              <span class="row-sub">Lv.27 · 道士</span>
+              <span class="row-sub">27 级 · 道士</span>
             </div>
-            <div class="pacts">
-              <span class="st off">异图</span>
+            <div class="row-actions">
+              <span class="tag tag--ember">异图</span>
               <button class="btn btn--xs btn--ghost">转让</button>
               <button class="btn btn--xs btn--danger">踢出</button>
             </div>
           </div>
         </div>
+      </div>
 
-        <div class="pfoot">
-          <button class="btn btn--sm btn--gold">邀 请</button>
-          <button class="btn btn--sm btn--ghost">退出队伍</button>
-          <button class="btn btn--sm btn--danger">解散队伍</button>
-        </div>
-
+      <div class="panel-foot">
+        <button class="btn btn--sm btn--gold">邀 请</button>
+        <button class="btn btn--sm btn--ghost">退出队伍</button>
+        <button class="btn btn--sm btn--danger">解散队伍</button>
       </div>
     </div>
   </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>HUD 底栏「队伍」入口，或按 <em>G</em> 键</span></li>
+    <li><b>关闭</b><span>右上 × 或 <em>ESC</em></span></li>
+    <li><b>邀请</b><span>切「邀请」页签可同意 / 拒绝；1.5 秒未回应自动过期</span></li>
+    <li><b>队长操作</b><span>对队员点「转让 / 踢出」；自己所在行不可操作</span></li>
+    <li><b>底部按钮</b><span>邀请队员 / 退出队伍 / 解散队伍（仅队长）</span></li>
+    <li><b>兜底</b><span>成员名超长省略号；满 6 人后邀请入口置灰</span></li>
+  </ul></div>
 
 </div></div>
 <script src="../stage.js"></script>

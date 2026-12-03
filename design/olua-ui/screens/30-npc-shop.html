@@ -3,37 +3,31 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>30 · NPC 商店 · Olua UI</title>
+<title>30 · 人物商店 · Olua UI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── NPC 商店 600×480：余额胶囊（右上）+ 商品滚动列表（556×290）+ 空态
-   行版式 = npcShopDialogLayout.row：图标 40×40（左 16）→ 名称（左对齐 260 宽）
-   → 价格（金色右对齐 120 宽）→ 购买按钮 56×24（右贴边 16） */
-.shop{position:relative;width:600px;height:460px}
-.shop-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 12px}
-.shop-head .cap{font-size:11px}
-.balance{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3);
-  border:var(--bw-1) solid var(--line-2);border-radius:var(--r-pill);padding:7px 16px;background:rgba(0,0,0,.3)}
-.balance i{width:10px;height:10px;border-radius:2px;background:linear-gradient(140deg,var(--gold-4),var(--gold-2));display:block}
-.balance b{font-family:var(--font-num);font-size:14px;color:var(--gold-4);font-weight:400;letter-spacing:.04em}
-.shop-list{display:flex;flex-direction:column;gap:6px;height:292px;overflow:auto;padding-right:4px}
-.srow{height:48px;flex:0 0 auto}
-/* 物品图标统一用 ui.css 的 .ibox（与背包同款品质边框），悬停弹 .ipop 速览 */
-/* 行式列表：速览卡贴图标右侧展开，避免被滚动容器裁切 */
+/* ── NPC 商店 600×460：余额胶囊 + 货单行（图标 38 / 名称 / 价格 / 购买 56×24）+ 空态 ── */
+.shop{width:600px;height:460px}
+.shop-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px var(--sp-4)}
+.shop-head .cap{font-size:11px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 行式货单 */
+.shop-list{display:flex;flex-direction:column;gap:var(--gap-row)}
+.srow .row-main{margin-left:var(--sp-2)}
+.srow .price{font-family:var(--font-num);font-size:12.5px;color:var(--gold-4);letter-spacing:var(--ls-normal);white-space:nowrap;
+  max-width:110px;overflow:hidden;text-overflow:ellipsis}
+.srow .btn{min-width:56px}
+.srow.locked{opacity:.55}
+/* 行内速览贴图标右侧展开，避免被滚动容器裁切 */
 .srow .ipop{left:44px;bottom:auto;top:-6px;transform:none}
 .srow .ipop::after{left:-10px;top:14px;bottom:auto;transform:none;border-top-color:transparent;border-right-color:var(--gold-2)}
-.srow .row-main{margin-left:12px}
-.srow .price{font-family:var(--font-num);font-size:12.5px;color:var(--gold-4);letter-spacing:.04em;white-space:nowrap}
-.srow .btn{min-width:56px;height:24px;padding:0 10px;font-size:12px}
-.srow.locked{opacity:.55}
-.shop-empty{display:none;height:292px}
-/* 空态（#state=empty：货单为空，等运营配置） */
+.shop-empty{display:none;min-height:330px}
+/* 空态（#state=empty） */
 .emptying .shop-list{display:none}
-.emptying .shop-empty{display:grid}
+.emptying .shop-empty{display:flex}
 </style>
 </head>
 <body>
@@ -42,71 +36,75 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet shop">
+    <div class="panel panel--rivet is-scroll shop">
       <div class="panel-head">
-        <span class="panel-eyebrow">NPC SHOP</span>
         <h2 class="panel-title">商店</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body">
+      <div class="panel-body scroll">
 
         <div class="shop-head">
           <span class="cap">比奇 · 药店老板</span>
           <div class="balance"><i></i>绑定元宝 <b>12,480</b></div>
         </div>
 
-        <div class="shop-list scroll">
+        <div class="shop-list">
           <div class="row srow">
             <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">药</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（小）</div><div class="tp">药品 · 恢复 · 优秀</div><div class="at"><span>回复</span><b>300 生命</b></div><div class="tip">使用后恢复 300 生命</div></div></div>
             <div class="row-main"><span class="row-name">金创药（小）</span><span class="row-sub">恢复 300 生命</span></div>
-            <span class="price" style="margin-left:auto">50 绑元</span>
+            <span class="price">50 绑元</span>
             <button class="btn btn--xs btn--gold">购 买</button>
           </div>
           <div class="row srow">
             <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">药</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（中）</div><div class="tp">药品 · 恢复 · 优秀</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">使用后恢复 600 生命</div></div></div>
             <div class="row-main"><span class="row-name">金创药（中）</span><span class="row-sub">恢复 600 生命</span></div>
-            <span class="price" style="margin-left:auto">120 绑元</span>
+            <span class="price">120 绑元</span>
             <button class="btn btn--xs btn--gold">购 买</button>
           </div>
           <div class="row srow">
             <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--frost)">魔</span><div class="ipop"><div class="nm" style="color:var(--frost)">魔法药（小）</div><div class="tp">药品 · 恢复 · 稀有</div><div class="at"><span>回复</span><b>200 法力</b></div><div class="tip">使用后恢复 200 法力</div></div></div>
             <div class="row-main"><span class="row-name">魔法药（小）</span><span class="row-sub">恢复 200 法力</span></div>
-            <span class="price" style="margin-left:auto">45 绑元</span>
+            <span class="price">45 绑元</span>
             <button class="btn btn--xs btn--gold">购 买</button>
           </div>
           <div class="row srow">
             <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--amber)">卷</span><div class="ipop"><div class="nm" style="color:var(--amber)">随机传送卷</div><div class="tp">常用 · 本图随机落点 · 优秀</div><div class="at"><span>效果</span><b>本图内随机落点</b></div><div class="tip">右键使用</div></div></div>
             <div class="row-main"><span class="row-name">随机传送卷</span><span class="row-sub">常用 · 本图随机落点</span></div>
-            <span class="price" style="margin-left:auto">200 绑元</span>
+            <span class="price">200 绑元</span>
             <button class="btn btn--xs btn--gold">购 买</button>
           </div>
           <div class="row srow">
             <div class="ibox ibox--sm ibox--q1"><span class="glyph" style="color:var(--gold-4)">修</span><div class="ipop"><div class="nm" style="color:var(--gold-4)">修理神水</div><div class="tp">道具 · 一键修复磨损 · 普通</div><div class="at"><span>效果</span><b>装备磨损全数修复</b></div><div class="tip">右键使用</div></div></div>
             <div class="row-main"><span class="row-name">修理神水</span><span class="row-sub">道具 · 一键修复磨损</span></div>
-            <span class="price" style="margin-left:auto">80 绑元</span>
+            <span class="price">80 绑元</span>
             <button class="btn btn--xs btn--gold">购 买</button>
           </div>
           <div class="row srow locked">
-            <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">书</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">烈火剑法</div><div class="tp">技能书 · 战士 · 需要 35 级</div><div class="at"><span>修炼</span><b>烈火剑法 Lv.1</b></div><div class="tip">Lv.35 解锁购买</div></div></div>
+            <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">书</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">烈火剑法</div><div class="tp">技能书 · 战士 · 需要 35 级</div><div class="at"><span>修炼</span><b>烈火剑法 1 级</b></div><div class="tip">35 级解锁购买</div></div></div>
             <div class="row-main"><span class="row-name">烈火剑法</span><span class="row-sub">技能书 · 战士 · 需要 35 级</span></div>
-            <span class="price" style="margin-left:auto">1,200 绑元</span>
+            <span class="price">1,200 绑元</span>
             <button class="btn btn--xs" disabled>购 买</button>
           </div>
         </div>
 
         <div class="empty shop-empty">
           <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM76,96h104a8,8,0,0,1,0,16H76a8,8,0,0,1,0-16Zm0,40h64a8,8,0,0,1,0,16H76a8,8,0,0,1,0-16Z"/></svg>
-          <b>货单为空</b><p>等运营配置这份 NPC 的货单</p>
+          <b>货单为空</b><p>等运营配置这份商店的货单</p>
         </div>
 
       </div>
     </div>
   </div>
-
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>与人物对话后选「购买」，或点人物头顶的商店标记</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>点「购 买」扣绑定元宝直接入背包；不足或未达等级时按钮置灰</span></li>
+    <li><b>说明</b><span>悬停图标看物品速览；右上角为当前绑定元宝余额</span></li>
+  </ul></div>
 </div></div>
 <script src="../stage.js"></script>
 <script>
-if (/state=empty/.test(location.hash)){
+if (/state=empty/.test(location.hash)) {
   document.querySelector('.shop').classList.add('emptying');
 }
 </script>

@@ -10,29 +10,26 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 背包自动辅助：自动回收 520×540（默认）/ 自动使用 520×480（#state=use）
-   一行三列勾选清单（#1304），清单按部位分节（autoRecycleDialogLayout.sectionTitle） */
-.auto{position:relative;width:520px;height:460px}
-.auto .cap{display:block;text-align:center;font-size:11px;color:var(--text-4);padding-bottom:12px}
-.hint{font-size:11px;color:var(--text-4);text-align:center;letter-spacing:.04em;margin-bottom:10px}
-.aclist{height:246px;overflow:auto;padding-right:4px}
-.acsec{font-family:var(--font-display);font-size:13px;letter-spacing:.14em;color:var(--gold-3);margin:10px 0 6px}
+/* ── 背包自动辅助：自动回收 520×460（默认）/ 自动使用 520×460（#state=use） ── */
+.autorec,.uform{width:520px;height:460px}
+.autorec .panel-body,.uform .panel-body{display:flex;flex-direction:column}
+.hint{font-size:var(--fs-11);color:var(--text-4);letter-spacing:var(--ls-normal);line-height:1.65;
+  padding-bottom:var(--sp-3)}
+.aclist{display:flex;flex-direction:column;min-height:0}
+.acsec{font-family:var(--font-display);font-size:13px;letter-spacing:var(--ls-wide);color:var(--gold-3);
+  margin:var(--sp-3) 0 var(--sp-2)}
 .acsec:first-child{margin-top:0}
-.acgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.check-line{display:flex;align-items:center;gap:8px;height:24px;font-size:12px;color:var(--text-1);
-  padding:0 8px;border-radius:var(--r-1);border:1px solid transparent;background:rgba(0,0,0,.18)}
-.check-line:hover{background:rgba(0,0,0,.3)}
-.afoot{display:flex;align-items:center;justify-content:space-between;margin-top:14px;padding-top:12px;
-  border-top:var(--bw-1) solid var(--line-1)}
-.afoot .btn{min-width:118px;height:36px}
-.aturm{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-1);
-  padding:6px 12px;border-radius:var(--r-2);border:1px solid rgba(111,191,142,.45);background:rgba(111,191,142,.08)}
-/* 自动使用视图（520×480） */
-.uform{position:relative;width:520px;height:460px;display:none}
-.usemode .auto{display:none}
-.usemode .uform{display:block}
-.uform .aclist{height:310px}
-.uempty{font-size:12px;color:var(--text-3);text-align:center;height:310px;display:none;place-content:center}
+.acgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3)}
+.acgrid .check-line{height:24px;padding:0 var(--sp-4);border-radius:var(--r-1);
+  border:var(--bw-1) solid transparent;background:color-mix(in srgb,var(--surface-0) 18%,transparent)}
+.acgrid .check-line:hover{background:color-mix(in srgb,var(--surface-0) 30%,transparent)}
+.acgrid .check-line{min-width:0;white-space:nowrap}
+.acgrid .check-line span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.uempty{display:none;height:100%;place-content:center}
+/* 自动使用视图（#state=use） */
+.panel.uform{display:none}
+.usemode .autorec{display:none}
+.usemode .panel.uform{display:flex}
 </style>
 </head>
 <body>
@@ -42,81 +39,76 @@
 
   <div class="layer layer--dialog center">
 
-      <!-- 自动回收（默认） -->
-      <div class="panel panel--rivet auto">
+      <div class="panel panel--rivet is-scroll autorec">
         <div class="panel-head">
-          <span class="panel-eyebrow">AUTO · RECYCLE</span>
           <h2 class="panel-title">自动回收</h2>
+          <p class="panel-sub">背包 · 自动 · 回收</p>
           <button class="panel-close" aria-label="关闭">×</button>
         </div>
-        <div class="panel-body">
-          <span class="cap">BAG · 自动 · 回收</span>
+        <div class="panel-body scroll">
           <p class="hint">勾选「部位 × 等级段」，挂机掉落的对应装备自动进回收；药品 / 卷轴不进清单</p>
 
-          <div class="aclist scroll">
+          <div class="aclist">
             <div class="acsec">武器</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>1-10 级</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">11-15 级</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">16-20 级</label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>1-10 级</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>11-15 级</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>16-20 级</span></label>
             </div>
             <div class="acsec">头盔</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>1-10 级</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">11-15 级</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">16-20 级</label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>1-10 级</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>11-15 级</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>16-20 级</span></label>
             </div>
             <div class="acsec">衣服</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>1-10 级</label>
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>11-15 级</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">16-20 级</label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>1-10 级</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>11-15 级</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>16-20 级</span></label>
             </div>
             <div class="acsec">腰带 / 鞋子</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>腰带 1-10</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">鞋 1-10</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">鞋 11-15</label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>腰带 1-10</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>鞋 1-10</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>鞋 11-15</span></label>
             </div>
             <div class="acsec">项链 / 手镯 / 戒指</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox">项链 1-10</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">手镯 1-10</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">戒指 1-10</label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>项链 1-10</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>手镯 1-10</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>戒指 1-10</span></label>
             </div>
           </div>
-
-          <div class="afoot">
-            <button class="btn btn--danger">一键回收</button>
-            <span class="aturm"><input type="checkbox" class="checkbox" checked>自动回收</span>
-          </div>
+        </div>
+        <div class="panel-foot">
+          <button class="btn btn--danger btn--sm">一键回收</button>
+          <label class="check-line"><input type="checkbox" class="checkbox" checked><span>自动回收</span></label>
         </div>
       </div>
 
-      <!-- 自动使用（#state=use） -->
-      <div class="panel panel--rivet uform">
+      <div class="panel panel--rivet is-scroll uform">
         <div class="panel-head">
-          <span class="panel-eyebrow">AUTO · USE</span>
           <h2 class="panel-title">自动使用</h2>
+          <p class="panel-sub">背包 · 自动 · 使用</p>
           <button class="panel-close" aria-label="关闭">×</button>
         </div>
-        <div class="panel-body">
-          <span class="cap">BAG · 自动 · 使用</span>
+        <div class="panel-body scroll">
           <p class="hint">勾选后挂机战斗中自动使用；装备不进清单（自动穿戴在角色信息弹窗里）</p>
 
-          <div class="aclist scroll">
+          <div class="aclist">
             <div class="acsec">药品</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>金创药（小）</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">金创药（大）</label>
-              <label class="check-line"><input type="checkbox" class="checkbox" checked>魔法药（小）</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">魔法药（大）</label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>金创药（小）</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>金创药（大）</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox" checked><span>魔法药（小）</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>魔法药（大）</span></label>
             </div>
             <div class="acsec">道具</div>
             <div class="acgrid">
-              <label class="check-line"><input type="checkbox" class="checkbox">回城石</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">随机传送卷</label>
-              <label class="check-line"><input type="checkbox" class="checkbox">升级卷轴</label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>回城石</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>随机传送卷</span></label>
+              <label class="check-line"><input type="checkbox" class="checkbox"><span>升级卷轴</span></label>
             </div>
           </div>
 
@@ -127,11 +119,16 @@
       </div>
 
   </div>
-
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>背包右上角「自动辅助」，分自动回收 / 自动使用两页</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>勾选「部位 × 等级段」后点「一键回收」，需再点一次确认，3 秒未确认自动取消</span></li>
+    <li><b>持续</b><span>底部「自动回收」开关常驻生效；自动使用页勾选药品 / 道具后挂机自动使用</span></li>
+  </ul></div>
 </div></div>
 <script src="../stage.js"></script>
 <script>
-if (/state=use/.test(location.hash)){
+if (/state=use/.test(location.hash)) {
   document.body.classList.add('usemode');
 }
 </script>

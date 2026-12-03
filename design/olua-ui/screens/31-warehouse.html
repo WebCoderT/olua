@@ -10,24 +10,21 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 仓库 600×540：计数行 + 格子滚动区（576×368，11 列 × 28 行）+ 一键整理
-   与 warehouseDialogLayout 同源：计数行 / 按钮几何与背包同款，网格挂滚动视图 */
-.wrap{position:relative;width:600px;height:460px}
-.wrap .panel-body{padding-inline:10px}
-.count-line{display:flex;align-items:center;justify-content:space-between;margin:0 4px 10px;
-  font-size:11px;color:var(--text-4);letter-spacing:.06em}
-.wgrid-scroll{height:294px;overflow:auto;padding-right:4px}
+/* ── 仓库 600×460：计数行 + 11 列格子网格（与背包同款）+ 一键整理 ── */
+.wrap{width:600px;height:460px}
+.wrap .panel-body{padding-inline:calc((100% - 580px) / 2)}
+.count-line{display:flex;align-items:center;justify-content:space-between;padding:0 2px var(--sp-4);
+  font-size:var(--fs-11);color:var(--text-4);letter-spacing:var(--ls-normal)}
 .grid{display:grid;grid-template-columns:repeat(11,50px);gap:var(--gap-slot);justify-content:center}
-.slot .glyph{font-family:var(--font-display);font-size:19px}
-/* 悬停速览防出界：统一向下弹（滚动容器内上方会被裁）+ 最左列左对齐、最右列右对齐 */
-.slot .ipop{bottom:auto;top:calc(100% + 10px)}
-.slot .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
-.slot:nth-child(11n+1) .ipop{left:-4px;transform:none}
-.slot:nth-child(11n+1) .ipop::after{left:16px;transform:none}
-.slot:nth-child(11n) .ipop{left:auto;right:-4px;transform:none}
-.slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
-.wfoot{display:flex;align-items:center;justify-content:center;margin-top:16px}
-.wfoot .btn{min-width:118px}
+.grid .glyph{font-family:var(--font-display);font-size:19px}
+/* 悬停速览：滚动容器内统一向下弹；首末列贴边对齐 */
+.grid .slot .ipop{bottom:auto;top:calc(100% + 10px)}
+.grid .slot .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+.grid .slot:nth-child(11n+1) .ipop{left:-4px;transform:none}
+.grid .slot:nth-child(11n+1) .ipop::after{left:16px;transform:none}
+.grid .slot:nth-child(11n) .ipop{left:auto;right:-4px;transform:none}
+.grid .slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
+.wrap .panel-foot .btn{min-width:118px}
 </style>
 </head>
 <body>
@@ -36,34 +33,35 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet wrap">
+    <div class="panel panel--rivet is-scroll wrap">
       <div class="panel-head">
-        <span class="panel-eyebrow">WAREHOUSE</span>
         <h2 class="panel-title">仓库</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body">
+      <div class="panel-body scroll">
         <div class="count-line">
           <span>34 / 308 格</span>
           <span>与背包同款格子 · 双击取出 / 拖拽放入</span>
         </div>
-
-        <div class="wgrid-scroll scroll"><div class="grid" id="wh"></div></div>
-
-        <div class="wfoot">
-          <button class="btn btn--gold">一键整理</button>
-        </div>
+        <div class="grid" id="wh"></div>
       </div>
-          </div>
+      <div class="panel-foot">
+        <button class="btn btn--gold">一键整理</button>
+      </div>
+    </div>
   </div>
-
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>与仓库管理员对话，或在背包里点「仓库」入口</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>双击物品取出到背包，拖动放入仓库；「一键整理」按品质/类型重排</span></li>
+    <li><b>说明</b><span>与背包同款格子，悬停看速览；滚轮浏览 308 格</span></li>
+  </ul></div>
 </div></div>
 <script src="../stage.js"></script>
 <script>
-/* 11 列 × 28 行滚动网格：展示前两排有货，其余留空（可滚动）。
-   图标与背包统一（slot--qN 品质边框）+ .ipop 悬停速览。 */
+/* 11 列 × 28 行：前几排有货，其余留空（可滚动）。图标与背包统一（slot--qN）+ .ipop 悬停速览。 */
 const ITEMS = [
-  [0,'q2','药','×99','金创药（大）','药品 · 回复',[['回复','600 生命']],'回收 40 绑定元宝'],
+  [0,'q2','药','×999+','金创药（大）','药品 · 回复',[['回复','600 生命']],'回收 40 绑定元宝'],
   [1,'q2','药','×99','魔法药（大）','药品 · 回复',[['回复','480 法力']],'回收 40 绑定元宝'],
   [2,'q1','药','×99','金创药（小）','药品 · 回复',[['回复','150 生命']],'回收 10 绑定元宝'],
   [3,'q1','魔','×99','魔法药（小）','药品 · 回复',[['回复','120 法力']],'回收 10 绑定元宝'],
