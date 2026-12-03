@@ -624,14 +624,16 @@ export const uiTexts = {
    *
    * {used} 已占格数、{total} 服务端给的格子总数 —— 都是实时算的真实值，不写死
    */
-  bag_count_line: "{used} / {total} 格",
-  bag_count_hint: "拖到窗口外丢弃 · 右键穿戴 · 左键使用",
+  bag_count_line: "容量 {used} / {total} 格",
+  bag_count_hint: "拖出背包到地图即丢弃（需确认） · 右键穿戴 · 左键使用",
 
   //#region 仓库（#1410：点城镇仓库管理员 NPC 打开；存取走服务端 warehouse-op）
   /** 仓库底部唯一按钮（没有自动回收 / 自动使用 / 丢弃） */
   label_warehouse_tidy: "一键整理",
-  /** 仓库计数行右端的操作提示（计数本体复用 bag_count_line） */
-  warehouse_count_hint: "右键取出到背包 · 双开背包后右键背包物品存入",
+  /** 仓库计数行左端（稿 31-warehouse 的 `.count-line` 左半：「34 / 308 格」，**没有「容量」前缀**，与背包不同文案） */
+  warehouse_count_line: "{used} / {total} 格",
+  /** 仓库计数行右端的操作提示（稿 31：「与背包同款格子 · 双击取出 / 拖拽放入」） */
+  warehouse_count_hint: "与背包同款格子 · 双击取出 / 拖拽放入",
 
   //#region 界面标签：通用确认框（几何见 configs/layout/dialogs.confirmDialogLayout）
   /** 「确定」按钮（确认不可恢复的操作） */

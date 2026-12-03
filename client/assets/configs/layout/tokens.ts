@@ -78,6 +78,8 @@ export const tokens = {
     transparent: new Color(0, 0, 0, 0),
     /** rgba(8,5,3,.35) 登录背景压暗遮罩（设计稿 hero-scrim 的均匀层近似，暗色取自 scrim 渐变） */
     heroScrim: new Color(0, 0, 0, 180),
+    /** rgba(0,0,0,.2) 弹窗页脚带底（ui.css `.panel-foot` 的 `background:rgba(0,0,0,.2)`） */
+    footBand: new Color(0, 0, 0, 51),
   },
 
   // ── 五、文字（骨白墨四档 + 金底 / 朱底上的字） ────────────────────

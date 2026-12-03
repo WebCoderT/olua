@@ -17,7 +17,8 @@
  *
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, color, TOKENS , addNestedShell} = require("./lib/prefab-builder.cjs");
+const { addDivider, addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 /** 底部分区按钮字号（configs/layout/sizes.uiSize.middleButtonFontSize = T.fontSize.f14） */
@@ -37,19 +38,38 @@ function buildBag() {
   const H = 460;
   /** 网格槽位（bagGridLayout.position 由 BagGridView 自己设，槽位保持 0） */
   const GRID = { width: 558, height: 303, x: 0, y: 0 };
-  /** 计数行（layout.countLine） */
-  const COUNT = { y: 165, leftX: -240, rightX: 140, width: 250, height: 14, fontSize: 11 };
-  /** 格子（bagGridLayout.cellSize / rowSpacing）与按钮（layout.buttonSize / 四键中心） */
+  /**
+   * 计数行（layout.countLine，稿 `.meta-line` 558×18）
+   * 两端各 280 宽、中心 ±140：左端左对齐 → 首字在 -280，右端右对齐 → 末字在 +280
+   */
+  const COUNT = { y: 166, leftX: -140, rightX: 140, width: 280, height: 18, fontSize: 11 };
+  /** 格子（bagGridLayout.cellSize / rowSpacing）与按钮（layout.buttonSize / 三键中心） */
   const CELL = { size: 48, gap: 3, columns: 11, rows: 6 };
   const BUTTON = { width: 100, height: 36, y: -203, xs: [-106, 0, 106] };
+  /** 页脚带（layout.foot：稿 `.panel-foot` 53 高，顶边 1px 分隔线 + 20% 黑底） */
+  const FOOT = { height: 53, topY: -177, y: -203.5, ruleColor: T.line[1], fill: T.overlay.footBand };
 
   const root = b.node("BagDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: "背包" });
-  // ① 网格槽位（(0,0)；BagGridView 挂这里）
+  // ① 页脚带：20% 黑底（底角随面板圆角）+ 顶边 1px 分隔线 —— 必须垫在按钮之下
+  addGlassPanel(b, root, {
+    name: "bag_foot_band",
+    x: 0,
+    y: FOOT.y,
+    w: W,
+    h: FOOT.height,
+    fill: FOOT.fill,
+    // 描边留全透明：GlassPanel 是「先铺边框色再内缩 1px 铺底色」，半透明边色会被叠加成两层
+    // （内圈 0.2 压 0.2 ≈ 0.36，比稿深一档）；透明边让外圈直接透出面板自己的金线。
+    border: color(0, 0, 0, 0),
+    radius: T.radius.r3,
+  });
+  addDivider(b, root, { name: "bag_foot_rule", x: 0, y: FOOT.topY, w: W, h: 1, color: FOOT.ruleColor });
+  // ② 网格槽位（(0,0)；BagGridView 挂这里）
   const gridSlot = b.group("bag_grid_slot", root, { x: GRID.x, y: GRID.y, w: GRID.width, h: GRID.height });
-  // ② 底部三键（档位与 05 稿一致：整理 ghost、两个自动金键；丢弃改拖出面板）
+  // ③ 底部三键（档位照 05 稿：一键回收 = gold、一键整理 = ghost、自动使用 = ghost）
   const tidy = b.toneButton("bag_tidy_button", root, {
     x: BUTTON.xs[1],
     y: BUTTON.y,
@@ -64,7 +84,7 @@ function buildBag() {
     y: BUTTON.y,
     w: BUTTON.width,
     h: BUTTON.height,
-    text: "自动回收",
+    text: "一键回收",
     fontSize: BUTTON_FONT,
     tone: "gold",
   });
@@ -75,15 +95,15 @@ function buildBag() {
     h: BUTTON.height,
     text: "自动使用",
     fontSize: BUTTON_FONT,
-    tone: "gold",
+    tone: "ghost",
   });
-  // ③ 计数行两端
+  // ④ 计数行两端
   const count = b.text("bag_count_label", root, {
     x: COUNT.leftX,
     y: COUNT.y,
     w: COUNT.width,
     h: COUNT.height,
-    text: "0 / 66 格",
+    text: "容量 0 / 66 格",
     fontSize: COUNT.fontSize,
     color: T.text[4],
     hAlign: 0,
@@ -93,7 +113,7 @@ function buildBag() {
     y: COUNT.y,
     w: COUNT.width,
     h: COUNT.height,
-    text: "拖到窗口外丢弃 · 右键穿戴 · 左键使用",
+    text: "拖出背包到地图即丢弃（需确认） · 右键穿戴 · 左键使用",
     fontSize: COUNT.fontSize,
     color: T.text[4],
     hAlign: 2,

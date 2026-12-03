@@ -77,6 +77,19 @@ try {
   const fashionBlock = blockOf(characterConfig, "fashionDialogLayout");
   const recycleBlock = blockOf(economyConfig, "autoRecycleDialogLayout");
   const gridBlock = blockOf(panelsConfig, "bagGridLayout");
+  /** 文案表（按钮字必须与 texts.ts 同源，不许 prefab 里另写一份） */
+  const textsConfig = read("assets/configs/texts.ts");
+  const textOf = (key) => {
+    const m = new RegExp(`\\n  ${key}: "([^"]*)"`).exec(textsConfig);
+    if (!m) throw new Error(`texts.ts 里读不到 ${key}`);
+    return m[1];
+  };
+  const footBlock = /foot: \{([\s\S]*?)\n  \},/.exec(bagBlock);
+  if (!footBlock) throw new Error("bagDialogLayout 里找不到 foot");
+  const foot = {
+    height: num(footBlock[1], /height: (\d+),/, "foot.height"),
+    topY: num(footBlock[1], /topY: (-?\d+),/, "foot.topY"),
+  };
   const countBlock = /countLine: \{([\s\S]*?)\n  \},/.exec(bagBlock);
   if (!countBlock) throw new Error("bagDialogLayout 里找不到 countLine");
   const countLine = {
@@ -278,12 +291,13 @@ try {
       check("网格槽位直属根（真实挂载点，不是示意）", slot?._parent?.__id__ === objs.indexOf(root));
 
       // 底部三键：位置 / 尺寸 / 档位（#1837：丢弃键按新稿删除，改「拖出面板松手」）
+      // 档位照 05 稿：一键回收 = gold（主）、一键整理 / 自动使用 = ghost
       const buttonChecks = [
-        ["tidyButton", bag.tidyX, "ghost"],
-        ["autoRecycleButton", bag.recycleX, "gold"],
-        ["autoUseButton", bag.autoUseX, "gold"],
+        ["tidyButton", bag.tidyX, "ghost", "label_bag_tidy"],
+        ["autoRecycleButton", bag.recycleX, "gold", "label_bag_recycle"],
+        ["autoUseButton", bag.autoUseX, "ghost", "label_bag_auto_use"],
       ];
-      for (const [field, x, tone] of buttonChecks) {
+      for (const [field, x, tone, textKey] of buttonChecks) {
         const node = byName(group.nodes[field]);
         const props = buttonPropsOf(objs, node);
         check(`${field} 是 lib/ToneButton.prefab 实例（#1689：不许再手搓一份）`, props.isInstance);
@@ -291,11 +305,48 @@ try {
         check(`${field} 位置 = configs`, props.pos?.x === x && props.pos?.y === bag.tidyY, `(${props.pos?.x},${props.pos?.y}) / 期望 (${x},${bag.tidyY})`);
         check(`${field} 尺寸 = configs.buttonSize`, props.size?.w === bag.buttonWidth && props.size?.h === bag.buttonHeight, `${props.size?.w}×${props.size?.h}`);
         check(`${field} 文案 override 非空（静态件要看得见字）`, !!props.text, `${props.text}`);
+        check(`${field} 文案 = texts.ts 的 ${textKey}`, props.text === textOf(textKey), `${props.text} / 期望 ${textOf(textKey)}`);
       }
 
       check(
         "反证：底部不再有「丢弃」键（#1837 改拖出面板 → 二次确认）",
         !byName("bag_discard_button") && !objs.some((o) => typeof o?._name === "string" && o._name.includes("discard")),
+      );
+
+      // 页脚带（05 稿 `.panel-foot`：53 高、顶边 1px 分隔线、rgba(0,0,0,.2) 底）
+      // 带与线都是 lib 件实例：几何读 instance override，组件不在本 prefab 里
+      const instanceOverrides = (node) => {
+        const pi = objs[node?._prefab?.__id__];
+        const inst = pi?.instance ? objs[pi.instance.__id__] : null;
+        const out = {};
+        for (const r of inst?.propertyOverrides ?? []) {
+          const ov = objs[r.__id__];
+          out[(ov.propertyPath ?? []).join(".")] = ov.value;
+        }
+        return out;
+      };
+      const bandNode = byName("bag_foot_band");
+      const ruleNode = byName("bag_foot_rule");
+      const bandOv = instanceOverrides(bandNode);
+      const ruleOv = instanceOverrides(ruleNode);
+      check("页脚带节点在位（bag_foot_band）", !!bandNode);
+      check(
+        "页脚带尺寸 = 面板宽 × foot.height",
+        bandOv._contentSize?.width === bag.width && bandOv._contentSize?.height === foot.height,
+        `${bandOv._contentSize?.width}×${bandOv._contentSize?.height}`,
+      );
+      check("页脚带贴面板底边（中心 y = topY - height/2）", bandOv._lpos?.y === foot.topY - foot.height / 2, `${bandOv._lpos?.y}`);
+      check(
+        "页脚带顶边 1px 分隔线在位（bag_foot_rule，宽 = 面板宽）",
+        !!ruleNode && ruleOv._contentSize?.height === 1 && ruleOv._contentSize?.width === bag.width && ruleOv._lpos?.y === foot.topY,
+        `${JSON.stringify(ruleOv._contentSize)} @${ruleOv._lpos?.y}`,
+      );
+      const bandJson = JSON.stringify(objs);
+      check(
+        "页脚带底色 = rgba(0,0,0,.2) 且描边全透明（两层半透明会叠深一档）",
+        /"propertyPath":\["fill"\][\s\S]{0,120}"r":0,"g":0,"b":0,"a":51/.test(bandJson) &&
+          /"propertyPath":\["border"\][\s\S]{0,120}"r":0,"g":0,"b":0,"a":0/.test(bandJson),
+        "fill / border 覆盖不是 0,0,0,51 / 0,0,0,0",
       );
 
       // 计数行两端：对齐 + 宽 = countLine.width

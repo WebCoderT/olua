@@ -186,7 +186,7 @@ export default class WarehouseDialog extends BaseDialog {
         if (cell) used += 1;
       }
     }
-    this.countLabel.string = getText("bag_count_line", { used, total });
+    this.countLabel.string = getText("warehouse_count_line", { used, total });
   }
 
   /** 关闭弹窗（销毁与清弹窗引用在 BaseDialog.close） */

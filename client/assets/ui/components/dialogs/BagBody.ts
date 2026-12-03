@@ -9,15 +9,16 @@ const { ccclass, property } = _decorator;
  *
  * 本体是 `ui/prefabs/dialogs/BagDialog.prefab`，由 Game 场景的 `Game.bagDialogPrefab`
  * 静态注入。外壳与标题仍由 `DialogFrame.prefab` 提供 —— 这里承载外壳里的静态件：
- * - 底部四键（整理 / 自动回收 / 自动使用 / 丢弃，各带档位）；
+ * - 页脚带（`bag_foot_band` 20% 黑底 + `bag_foot_rule` 1px 分隔线，垫在三键之下）；
+ * - 底部三键（一键回收 gold / 一键整理 ghost / 自动使用 ghost，档位照 05 稿）；
  * - 背包网格的挂载槽位（`bag_grid_slot`：`BagGridView` 运行时建好挂这里，**槽位自身在 (0,0)**）；
- * - 计数行两端（已用 / 总数 格 + 操作提示）；
+ * - 计数行两端（「容量 已用 / 总数 格」+ 操作提示，各 280 宽、中心 ±140）；
  *
- * 格子网格仍是**数据驱动**的（7 行 × 11 列来自 `bagGridLayout`，物品来自 `role.bag`），
- * 由 `BagGridView` 运行时生成。`editor_preview` 里画了一张 7×11 的格子示意图，运行时整块隐藏。
+ * 格子网格仍是**数据驱动**的（6 行 × 11 列 = 66 格来自 `bagGridLayout`，物品来自 `role.bag`），
+ * 由 `BagGridView` 运行时生成。
  *
  * ⚠️ 槽位必须是 (0,0)：`BagGridView` 在构造函数里自己 `applyColumnStyle(..., bagGridLayout.position)`
- * 把位置设成 (0,6)。槽位若也摆在 (0,6)，网格会整体下移 6（偏移叠两次）。
+ * 把位置设成 (0,-3)。槽位若也摆了同一个偏移，网格会整体偏移两次。
  */
 @ccclass("BagBody")
 export default class BagBody extends Component {
