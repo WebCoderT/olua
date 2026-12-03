@@ -37,8 +37,6 @@ body{background:var(--surface-1);color:var(--text-2)}
 .doc-head h1{font-family:var(--font-display);font-weight:900;font-size:44px;letter-spacing:.08em;
   color:var(--text-1);margin:10px 0 12px;line-height:1.1}
 .doc-head p{max-width:70ch;font-size:14px;line-height:1.85;color:var(--text-3)}
-.lock{display:inline-flex;align-items:center;gap:8px;margin-top:16px;padding:7px 14px;border-radius:var(--r-pill);
-  border:1px solid rgba(111,191,142,.45);background:rgba(111,191,142,.08);color:#9FDDB6;font-size:12px}
 
 section{margin-bottom:56px;scroll-margin-top:24px}
 .sec-head{display:flex;align-items:baseline;gap:14px;margin-bottom:20px}
@@ -50,11 +48,11 @@ section{margin-bottom:56px;scroll-margin-top:24px}
 .sw-group{margin-bottom:26px}
 .sw-group h5{font-size:12px;letter-spacing:.16em;color:var(--text-3);margin-bottom:10px}
 .sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px}
-.sw{border:1px solid var(--line-1);border-radius:var(--r-2);overflow:hidden;background:var(--surface-2)}
-.sw i{display:block;height:48px;border-bottom:1px solid rgba(0,0,0,.4)}
-.sw b{display:block;font-family:var(--font-num);font-size:10.5px;color:var(--text-2);padding:7px 9px 0;font-weight:400}
-.sw span{display:block;font-family:var(--font-num);font-size:10px;color:var(--gold-2);padding:1px 9px}
-.sw em{display:block;font-size:11px;color:var(--text-4);padding:2px 9px 8px;font-style:normal}
+.swt{border:1px solid var(--line-1);border-radius:var(--r-2);overflow:hidden;background:var(--surface-2)}
+.swt i{display:block;height:48px;border-bottom:1px solid rgba(0,0,0,.4)}
+.swt b{display:block;font-family:var(--font-num);font-size:10.5px;color:var(--text-2);padding:7px 9px 0;font-weight:400}
+.swt span{display:block;font-family:var(--font-num);font-size:10px;color:var(--gold-2);padding:1px 9px}
+.swt em{display:block;font-size:11px;color:var(--text-4);padding:2px 9px 8px;font-style:normal}
 
 /* 参数行 */
 table.spec{width:100%;border-collapse:collapse;font-size:13px}
@@ -116,11 +114,12 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <h4>组件</h4>
   <a href="#c-panel">面板与弹窗骨架</a>
   <a href="#c-btn">按钮 · 表单</a>
+  <a href="#c-form">下拉 · 开关 · 步进 · 分页</a>
   <a href="#c-list">页签 · 列表 · 卡片</a>
   <a href="#c-slot">格子 · 进度 · 角标</a>
   <a href="#c-feedback">提示 · 空态 · 飘字</a>
 
-  <h4>界面（33）</h4>
+  <h4>界面（31）</h4>
   <div id="nav-screens"></div>
 </aside>
 
@@ -129,11 +128,8 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="cap">OLUA · CLIENT UI REBUILD / v1.0</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
-       所有 33 个界面（4 个场景 + 28 组弹窗 + 1 组件总览）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。</p>
-    <div class="lock">
-      <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12,12,12,0,0,1,12,12Z"/></svg>
-      参数已锁定 · 2026-11-15 · 后续改动走版本号 v1.x
-    </div>
+       所有 31 个界面（4 个场景 + 27 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
+       组件一览就在本页下方组件区，不另开总览页。</p>
   </header>
 
   <!-- ══════════ 色彩 ══════════ -->
@@ -204,15 +200,15 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="sec-head"><span class="idx">05</span><h2>面板与弹窗骨架</h2><p>32 个弹窗共用一套：铆钉四角 + 居中标题 + 右上关闭</p></div>
     <div class="box">
       <div class="box-t">PANEL · 600×420（标准弹窗）</div>
-      <div class="panel panel--rivet" style="width:600px;height:420px">
+      <div class="panel panel--rivet" style="width:600px;height:420px;display:flex;flex-direction:column">
         <div class="panel-head">
           <span class="panel-eyebrow">SECTION 01</span>
           <h3 class="panel-title">面板标题</h3>
           <p class="panel-sub">副标题放一行说明，可以没有</p>
           <button class="panel-close" aria-label="关闭">×</button>
         </div>
-        <div class="panel-body">
-          <div class="empty" style="height:180px">
+        <div class="panel-body" style="flex:1;display:flex;flex-direction:column;min-height:0">
+          <div class="empty" style="flex:1">
             <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg>
             <b>内容区</b><p>单列列表 / 两栏详情 / 三栏成长 / 卡片网格，四选一</p>
           </div>
@@ -257,6 +253,52 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
           <button class="tab">可 接</button>
           <button class="tab">已 完 成</button>
         </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="c-form">
+    <div class="sec-head"><span class="idx">06b</span><h2>下拉 · 开关 · 步进 · 分页 · 头像</h2><p>对齐 web 组件库：菜单必须嵌在 .select 内部，展开态靠 .is-open</p></div>
+    <div class="box">
+      <div class="box-t">SELECT · 收起态 + 展开态（分组 / 选中 / 禁用）</div>
+      <div class="stack" style="align-items:flex-start;gap:26px">
+        <div style="width:280px;display:flex;flex-direction:column;gap:14px">
+          <div class="select"><span>全部地图</span>
+            <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+          <div class="select" style="width:200px"><span class="ph">选择分类…</span>
+            <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+        </div>
+        <div style="width:280px">
+          <div class="select is-open"><span>全部地图</span>
+            <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+            <div class="select-menu">
+              <div class="opt-group">比奇省</div>
+              <div class="opt opt--on">比奇矿区</div>
+              <div class="opt">蜈蚣洞</div>
+              <div class="opt-group">盟重省</div>
+              <div class="opt">祖玛寺庙</div>
+              <div class="opt opt--disabled">沙巴克藏宝阁(未解锁)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">CHECKBOX / RADIO / SWITCH</div>
+      <div class="stack" style="gap:20px">
+        <div class="stack" style="gap:10px"><span class="ck ck--on"></span><span class="ck"></span><span class="rd rd--on"></span><span class="rd"></span></div>
+        <div class="stack" style="gap:10px">
+          <span class="row-sub">勾选/单选</span>
+          <span class="sw"></span><span class="sw sw--on"></span><span class="row-sub">开关</span>
+        </div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">STEPPER / PAGINATION / AVATAR</div>
+      <div class="stack" style="gap:22px">
+        <div class="stepper"><button>−</button><input class="qty" value="10" readonly><button>+</button></div>
+        <div class="pgn"><button class="pg">‹</button><button class="pg pg--on">1</button><button class="pg">2</button><button class="pg">3</button><button class="pg">›</button><span class="total">共 36 件</span></div>
+        <span class="avt avt--sm">战</span><span class="avt">法</span><span class="avt avt--lg">道</span>
       </div>
     </div>
   </section>
@@ -383,7 +425,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 33</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 31</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -452,7 +494,7 @@ document.getElementById('swatches').innerHTML = GROUPS.map(g => `
     <h5>${g.name}</h5>
     <div class="sw-grid">
       ${g.items.map(([k,v,note])=>`
-        <div class="sw"><i style="background:${v}"></i><b>${k}</b><span>${v}</span><em>${note}</em></div>
+        <div class="swt"><i style="background:${v}"></i><b>${k}</b><span>${v}</span><em>${note}</em></div>
       `).join('')}
     </div>
   </div>`).join('');
@@ -513,8 +555,7 @@ const SCREENS = [
   ['29','rebirth','转生','角色信息六入口：左转数列表 / 中转生徽记 / 右倍率×门槛 / 等级扣门槛重练、累计等级不变','RebirthDialog.ts（#1781）'],
   ['30','npc-shop','NPC 商店','NPC 点击打开：余额胶囊 / 货单滚动列表（行=图标·名称·价格·购买 56×24）/ 空态（#state=empty）','NpcShopDialog.ts（#1820）'],
   ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
-  ['32','auto-assist','背包自动辅助','自动回收（默认：部位×等级段勾选 / 一键回收两步确认 / 持续开关）+ 自动使用（#state=use：道具勾选 / 装备不进清单）','AutoRecycleDialog.ts + AutoUseDialog.ts']
-  ['33','ui-kit','UI 组件总览','基础组件一览：按钮 / 标签 / 徽章 / 页签 / 下拉选择 / 勾选 / 单选 / 开关 / 步进器 / 分页 / 轻提示 / 头像 / 空态 / 工具提示','ui.css'],
+  ['32','auto-assist','背包自动辅助','自动回收（默认：部位×等级段勾选 / 一键回收两步确认 / 持续开关）+ 自动使用（#state=use：道具勾选 / 装备不进清单）','AutoRecycleDialog.ts + AutoUseDialog.ts'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
