@@ -36,9 +36,6 @@ export default class DialogFrame extends Component {
   /** 标题栏拖拽柄（通栏透明条带，挂 Draggable；只有标题栏可拖动弹窗 —— #1090） */
   @property({ type: Node })
   public headDrag: Node | null = null;
-  /** 左上角眉题（`BAG · B` 这类，含快捷键；文案为空整块隐藏） */
-  @property({ type: Label })
-  public eyebrowLabel: Label | null = null;
   /** 右上角关闭键（点击销毁弹窗） */
   @property({ type: Node })
   public closeButtonNode: Node | null = null;
@@ -51,18 +48,6 @@ export default class DialogFrame extends Component {
 
   //#region 头部三段几何（prefab 为准；缺省值 = configs/dialogFrame，改造期旧读数零行为变化）
 
-  /** 眉题左缘距弹窗左边 */
-  @property
-  public eyebrowLeft: number = dialogFrame.eyebrow.left;
-  /** 眉题中心距弹窗顶边 */
-  @property
-  public eyebrowTop: number = dialogFrame.eyebrow.top;
-  /** 眉题文本框宽（对齐框，LEFT） */
-  @property
-  public eyebrowWidth: number = dialogFrame.eyebrow.width;
-  /** 眉题文本框高 */
-  @property
-  public eyebrowHeight: number = dialogFrame.eyebrow.height;
   /** 标题中心距弹窗顶边 */
   @property
   public titleInsetTop: number = dialogFrame.title.insetTop;
@@ -176,15 +161,8 @@ export default class DialogFrame extends Component {
     if (this.titleLabel) this.titleLabel.string = text;
   }
 
-  /** 写眉题文案（空串 = 整块隐藏，与原 createDialog「不传则不画」同口径） */
-  public setEyebrow(text: string) {
-    if (!this.eyebrowLabel) return;
-    this.eyebrowLabel.string = text;
-    this.eyebrowLabel.node.active = text !== "";
-  }
-
   /**
-   * 按当前尺寸重排头部五件（拖拽柄 / 眉题 / 关闭键 / 标题 / 金线）
+   * 按当前尺寸重排头部四件（拖拽柄 / 关闭键 / 标题 / 金线）
    *
    * 几何规则与原 createDialog 一致：各段内缩从顶边/左右边缘起算，
    * 子件坐标以弹窗中心为原点（prefab 里的默认摆位就是这套公式的默认尺寸值）。
@@ -202,10 +180,6 @@ export default class DialogFrame extends Component {
     if (this.headDrag) {
       this.headDrag.setPosition(0, halfH - this.headDragHeight / 2, 0);
       this.headDrag.getComponent(UITransform)?.setContentSize(width, this.headDragHeight);
-    }
-    // 眉题：左上角，左对齐
-    if (this.eyebrowLabel) {
-      this.eyebrowLabel.node.setPosition(-halfW + this.eyebrowLeft + this.eyebrowWidth / 2, halfH - this.eyebrowTop - this.eyebrowHeight / 2, 0);
     }
     // 关闭键：右上角
     if (this.closeButtonNode) {

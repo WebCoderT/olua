@@ -35,13 +35,6 @@ export default class WardrobeFrame extends Component {
   /** 标题栏拖拽柄（通栏透明条带，挂 Draggable；只有标题栏可拖动弹窗） */
   @property({ type: Node })
   public headDrag: Node | null = null;
-  /** 左上角眉题（`TITLE · WARDROBE` 这类；文案为空整块隐藏） */
-  @property({ type: Node })
-  public eyebrowLabelNode: Node | null = null;
-  /** `eyebrowLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get eyebrowLabel(): Label | null {
-    return this.eyebrowLabelNode?.getComponent(Label) ?? null;
-  }
   /** 右上角关闭键（点击销毁弹窗） */
   @property({ type: Node })
   public closeButtonNode: Node | null = null;
@@ -71,18 +64,6 @@ export default class WardrobeFrame extends Component {
 
   //#region 头部几何（prefab 为准；缺省值 = configs/dialogFrame，与 DialogFrame 同一套公式）
 
-  /** 眉题左缘距弹窗左边 */
-  @property
-  public eyebrowLeft: number = dialogFrame.eyebrow.left;
-  /** 眉题中心距弹窗顶边 */
-  @property
-  public eyebrowTop: number = dialogFrame.eyebrow.top;
-  /** 眉题文本框宽（对齐框，LEFT） */
-  @property
-  public eyebrowWidth: number = dialogFrame.eyebrow.width;
-  /** 眉题文本框高 */
-  @property
-  public eyebrowHeight: number = dialogFrame.eyebrow.height;
   /** 标题中心距弹窗顶边 */
   @property
   public titleInsetTop: number = dialogFrame.title.insetTop;
@@ -159,15 +140,8 @@ export default class WardrobeFrame extends Component {
     if (this.titleLabel) this.titleLabel.string = text;
   }
 
-  /** 写眉题文案（空串 = 整块隐藏，与 DialogFrame 同口径） */
-  public setEyebrow(text: string) {
-    if (!this.eyebrowLabel) return;
-    this.eyebrowLabel.string = text;
-    this.eyebrowLabel.node.active = text !== "";
-  }
-
   /**
-   * 按当前尺寸重排头部五件（拖拽柄 / 眉题 / 关闭键 / 标题 / 金线）
+   * 按当前尺寸重排头部四件（拖拽柄 / 关闭键 / 标题 / 金线）
    *
    * 公式与 DialogFrame.relayout 一字不差：各段内缩从顶边/左右边缘起算，
    * 子件坐标以弹窗中心为原点。内容锚点（三栏 + 按钮排）位置归 prefab 静态摆位，
@@ -186,10 +160,6 @@ export default class WardrobeFrame extends Component {
     if (this.headDrag) {
       this.headDrag.setPosition(0, halfH - this.headDragHeight / 2, 0);
       this.headDrag.getComponent(UITransform)?.setContentSize(width, this.headDragHeight);
-    }
-    // 眉题：左上角，左对齐
-    if (this.eyebrowLabel) {
-      this.eyebrowLabel.node.setPosition(-halfW + this.eyebrowLeft + this.eyebrowWidth / 2, halfH - this.eyebrowTop - this.eyebrowHeight / 2, 0);
     }
     // 关闭键：右上角
     if (this.closeButtonNode) {

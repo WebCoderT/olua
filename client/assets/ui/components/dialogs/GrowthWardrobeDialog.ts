@@ -164,7 +164,7 @@ export class GrowthWardrobeDialog {
     this.attributeSlot = null;
     this.wearButton = null;
     this.effectiveButton = null;
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     // 页签文案（全部 = 展示清单长度；已获得 = 清单里已获得的档数）—— 两条路径都要，先算
     const catalog = this.config.catalog ?? this.config.chain;
     const ownedCount = role ? catalog.filter((item) => this.isOwned(role, item)).length : 0;

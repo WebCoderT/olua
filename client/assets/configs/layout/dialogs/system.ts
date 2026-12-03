@@ -10,7 +10,6 @@ export const settingsDialogLayout = {
   name: "settings_dialog",
   /** 标题与眉题（眉题全中文分区词，与标题不用词重复——标题/眉题去重口径，2026-11-18） */
   title: "设置",
-  eyebrow: "系统",
   /** 稿 `.settings`：520×250 */
   size: new Size(520, 250),
   /** 两行动作的公共几何：行底板 478×64、中心 x=0、第一行中心 y=16、行间距（中心距）72 */
@@ -78,8 +77,6 @@ export const settingsDialogPrefab = {
 
 export const deathDialogLayout = {
   name: "death_dialog",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径） */
-  eyebrow: "复活",
   /** 遮罩颜色（黑色半透明，盖住整个屏幕并挡住世界点击） */
   maskColor: T.surface.scrim,
   /** 主面板（稿 `.death`：560 宽，内容 44/40 内距；这里给固定外框） */
@@ -124,8 +121,6 @@ export const deathDialogLayout = {
 
 export const confirmDialogLayout = {
   name: "confirm_dialog",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径） */
-  eyebrow: "提示",
   /** 遮罩颜色（黑色半透明，盖住整个屏幕并挡住下层点击；与死亡遮罩同色） */
   maskColor: T.surface.scrim,
   /** 居中面板：尺寸（矢量底板 + 四角铆钉，见 createDialogPanel） */
@@ -151,7 +146,6 @@ export const confirmDialogLayout = {
 export const announcementBoardDialogLayout = {
   name: "announcement_board_dialog",
   title: "公告",
-  eyebrow: "资讯",
   size: new Size(600, 480),
   /**
    * 左右两栏（稿 10-announcement 的 `.board-body`）：左 200 列表 + 右 344 详情。
@@ -239,8 +233,6 @@ export const announcementBoardDialogPrefab = {
 
 export const announcementNoticeDialogLayout = {
   name: "announcement_notice_dialog",
-  /** 眉题：与公告列表弹窗（ANNOUNCEMENT）同一分区 */
-  eyebrow: "资讯",
   title: "公告",
   maskColor: T.surface.scrim,
   /** 稿 10 `.notice`：600×460（head 54 / 正文区 592×255 / foot 52） */
@@ -279,7 +271,6 @@ export const announcementNoticeDialogLayout = {
 export const questDialogLayout = {
   name: "quest_dialog",
   title: "任 务",
-  eyebrow: "冒险",
   size: new Size(600, 480),
   /** 页签（两枚，与聊天弹窗同款式；角标直接在页签文案后追加「·N」，不另设小字样式） */
   tabs: {
@@ -407,7 +398,6 @@ export const questDialogPrefab = {
 export const questDetailDialogLayout = {
   name: "quest_detail_dialog",
   title: "任 务 详 情",
-  eyebrow: "任务",
   /** 稿 `.qdetail{width:480px;height:520px}` */
   size: new Size(480, 520),
   /** 任务卡列表（稿 `.panel-body` 458 高，扣掉底部安全距后 380；居中取 -10） */
@@ -541,7 +531,6 @@ export const questDetailDialogPrefab = {
 export const leaderboardDialogLayout = {
   name: "leaderboard_dialog",
   title: "排 行 榜",
-  eyebrow: "荣誉",
   size: new Size(600, 460),
   /**
    * 页签条（#1474 起走 TabStrip.prefab + TabItem.prefab，#1417 口径）：
@@ -646,7 +635,6 @@ export const overlayDialogPrefabs = {
     nodes: {
       mask: "confirm_mask",
       panel: "confirm_panel",
-      eyebrow: "confirm_eyebrow",
       title: "confirm_title",
       underline: "confirm_underline",
       close: "confirm_close_button",
@@ -663,7 +651,6 @@ export const overlayDialogPrefabs = {
       base: "death_panel_base",
       band: "death_panel_band",
       border: "death_panel_border",
-      eyebrow: "death_eyebrow",
       title: "death_title",
       subtitle: "death_subtitle",
       reviveInPlace: "revive_in_place_button",
@@ -675,7 +662,6 @@ export const overlayDialogPrefabs = {
     nodes: {
       mask: "announcement_notice_mask",
       panel: "announcement_notice_panel",
-      eyebrow: "announcement_notice_eyebrow",
       title: "announcement_notice_title",
       list: "announcement_notice_list",
       item: "announcement_notice_item",

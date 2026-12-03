@@ -178,7 +178,6 @@ export const guildPanelPrefab = {
 export const socialDialogLayout = {
   name: "social_dialog",
   title: "社 交",
-  eyebrow: "好友 · 帮会",
   /** 稿 13-social：面板 600×460（页签在头部下沿，正文滚动，加人一行常驻脚部） */
   size: new Size(600, 460),
   /**
@@ -371,8 +370,6 @@ export const socialDialogPrefab = {
 
 export const reportDialogLayout = {
   name: "report_dialog",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径） */
-  eyebrow: "反馈",
   maskColor: T.surface.scrim,
   panel: { name: "report_panel", size: new Size(460, 320) },
   title: { name: "report_title", position: new Vec2(0, 122), size: new Size(400, 26), fontSize: T.fontSize.f16, color: T.ember[4] },
@@ -430,7 +427,6 @@ export const reportDialogPrefab = {
   nodes: {
     mask: "report_dialog_mask",
     panel: "report_panel",
-    eyebrow: "report_panel_eyebrow",
     title: "report_title",
     hint: "report_hint",
     // #1681：四颗类别按钮收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`；
@@ -643,7 +639,6 @@ export const chatDialogLayout = {
 export const partyDialogLayout = {
   name: "party_dialog",
   title: "队 伍",
-  eyebrow: "快捷键 · G",
   size: new Size(600, 460),
   /** 页签（两枚 96 宽，与任务弹窗同款；头部下沿 225 − 小结 30 − 半行高 16 = 179） */
   tabs: {

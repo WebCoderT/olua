@@ -88,7 +88,7 @@ function buildSettings() {
   const root = b.node("SettingsDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "设置", eyebrow: "SETTINGS · ESC" });
+  addNestedShell(b, root, { width: W, height: H, title: "设置" });
   // 外壳 = DialogFrame.prefab 的嵌套实例（底板 / 标题 / 眉题 / 关闭键 / 金线全来自目标 prefab），运行时整块隐藏
   const rows = {};
   for (const row of ROWS) {

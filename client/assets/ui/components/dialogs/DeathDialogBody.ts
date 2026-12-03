@@ -6,7 +6,6 @@ const { ccclass, property } = _decorator;
 
 /** 死亡弹窗要写的文案（标题 / 一句说明 / 两枚复活键，全部来自 `deathDialogLayout`） */
 export interface DeathDialogTexts {
-  eyebrow: string;
   title: string;
   subtitle: string;
   reviveInPlace: string;
@@ -41,13 +40,6 @@ export default class DeathDialogBody extends Component {
   /** 死亡面板（560×260，容器：三层底板 + 文案 + 按钮都在它下面） */
   @property({ type: Node })
   public panel: Node | null = null;
-  /** 左上角眉题 */
-  @property({ type: Node })
-  public eyebrowNode: Node | null = null;
-  /** `eyebrow` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get eyebrow(): Label | null {
-    return this.eyebrowNode?.getComponent(Label) ?? null;
-  }
   /** 「您已死亡」 */
   @property({ type: Node })
   public titleNode: Node | null = null;
@@ -84,12 +76,11 @@ export default class DeathDialogBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */
   public isComplete(): boolean {
-    return !!(this.mask && this.panel && this.eyebrow && this.title && this.subtitle && this.reviveInPlaceButton && this.reviveSafeButton);
+    return !!(this.mask && this.panel && this.title && this.subtitle && this.reviveInPlaceButton && this.reviveSafeButton);
   }
 
   /** 写文案（摆位与配色归 prefab，这里只改字符串） */
   public setTexts(texts: DeathDialogTexts): void {
-    if (this.eyebrow) this.eyebrow.string = texts.eyebrow;
     if (this.title) this.title.string = texts.title;
     if (this.subtitle) this.subtitle.string = texts.subtitle;
     if (this.reviveInPlaceButton) this.reviveInPlaceButton.setText(texts.reviveInPlace);

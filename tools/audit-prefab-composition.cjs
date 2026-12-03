@@ -111,7 +111,7 @@ const DRAWN = {
     why: "聊天框的页签 / 输入条 / 发送·清屏·返回按钮与频道菜单的底板由 ChatBox 运行时用 Graphics 重画（选中态随频道变），没有静态形态；重开条件：页签换 lib/TabItem、按钮换 lib/ToneButton、输入条换 lib/GlassPanel 实例后删掉",
   },
   "dialogs/DialogFrame.prefab": {
-    nodes: ["Eyebrow", "Title", "CloseButton"],
+    nodes: ["Title", "CloseButton"],
     why: "外壳的标题 / 眉题 / 关闭键是运行时接线节点：createDialog 按名取 cc.Label / cc.Button 写文案与点击，#1717 的 addNestedShell 又按 `Title|cc.Label` 三段 localID 给弹窗里的 DialogFrame 实例打 override。改成嵌套实例会让这条 override 找不到目标、编辑器静默忽略，所有弹窗标题当场消失；重开条件：shellOverrides 改成指向 TextLabel 实例内部的多段 localID、instanceOverride 守点同步、并全量重跑带真壳的弹窗生成器后再实例化",
   },
   "dialogs/WardrobeFrame.prefab": {

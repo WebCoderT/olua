@@ -42,7 +42,6 @@ export default class RoleInfoDialog extends BaseDialog {
       {
         name: roleInfoDialogLayout.name,
         title: roleInfoDialogLayout.title,
-        eyebrow: roleInfoDialogLayout.eyebrow,
         size: roleInfoDialogLayout.size,
       },
       (dialog) => {

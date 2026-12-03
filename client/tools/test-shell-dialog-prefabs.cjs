@@ -570,8 +570,8 @@ try {
     }
 
     if (key === "hoverTip") {
-      // 眉题 + 标题行：眉题是 Label，标题行是横向 Layout（图标 + 加粗标题）
-      check("眉题是 Label", !!compOf(byName(group.nodes.eyebrow), "cc.Label"));
+      // 标题行是横向 Layout（图标 + 加粗标题）；眉题按 design 铁律 2 已删（#1852）
+      check("悬停框已无眉题节点（#1852）", !byName("hover_tip_eyebrow"), "眉题回潮");
       const header = byName(group.nodes.header);
       const headerLayout = compOf(header, "cc.Layout");
       check("标题行是横向 Layout", !!headerLayout && headerLayout._layoutType === 1, `${headerLayout?._layoutType}`);

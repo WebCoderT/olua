@@ -37,7 +37,6 @@ export function toAreaPoint(x: number, y: number): Vec2 {
 
 export const worldMapLayout = {
   name: "world_map_dialog",
-  eyebrow: "WORLD · MAP",
   title: "世界地图",
   /** 弹窗 1000×700：左地图区 760×560（稿坐标原尺寸）+ 右栏 192，左右留白 16 */
   size: new Size(960, 600),

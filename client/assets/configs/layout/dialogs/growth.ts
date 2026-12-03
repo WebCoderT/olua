@@ -113,8 +113,6 @@ const growthDescHeight = 34;
 export const warSoulDialogLayout = {
   name: "war_soul_dialog",
   title: "战魂",
-  /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿，稿的眉题含三者全称） */
-  eyebrow: "成长",
   size: new Size(800, 460),
   /** 左：等级卡片竖向滚动列表（卡片按等级从上到下，状态用颜色区分） */
   list: growthCardList("soul_list"),
@@ -158,8 +156,6 @@ export const warSoulDialogLayout = {
 export const titleUpgradeDialogLayout = {
   name: "title_upgrade_dialog",
   title: "称号",
-  /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿） */
-  eyebrow: "成长",
   size: new Size(800, 460),
   /** 左：等级卡片竖向滚动列表（卡片按等级从上到下，状态用颜色区分；34 个称号与战魂 37 个同容器尺寸） */
   list: growthCardList("title_list"),
@@ -197,8 +193,6 @@ export const titleUpgradeDialogLayout = {
 export const rankUpgradeDialogLayout = {
   name: "rank_upgrade_dialog",
   title: "军衔",
-  /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿） */
-  eyebrow: "成长",
   size: new Size(800, 460),
   /** 左：阶数卡片竖向滚动列表（100 阶从上到下，状态用颜色区分） */
   list: growthCardList("rank_list", { borderWidth: 2 }),
@@ -257,7 +251,6 @@ export const rankUpgradeDialogLayout = {
 export const rebirthDialogLayout = {
   name: "rebirth_dialog",
   title: "转生",
-  eyebrow: "成长",
   size: new Size(800, 460),
   /** 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起） */
   list: growthCardList("rebirth_list"),
@@ -404,8 +397,6 @@ const wardrobeActions = {
 export const titleWardrobeLayout = {
   name: "title_wardrobe_dialog",
   title: "称号总览",
-  /** 眉题 = 稿 25 原文 */
-  eyebrow: "TITLE · WARDROBE",
   size: new Size(800, 460),
   tabs: wardrobeTabs,
   list: wardrobeCardList("title_wardrobe_list"),
@@ -425,8 +416,6 @@ export const titleWardrobeLayout = {
 export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   name: "soul_wardrobe_dialog",
   title: "元神总览",
-  /** 眉题 = 稿 26 原文 */
-  eyebrow: "SOUL · WARDROBE",
   size: new Size(800, 460),
   tabs: wardrobeTabs,
   list: wardrobeCardList("soul_wardrobe_list"),

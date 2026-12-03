@@ -47,7 +47,7 @@ export default class AttrAllocateDialog extends BaseDialog {
   /** 打开/关闭（开关：已开则关） */
   open() {
     const cfg = attrAllocateDialogLayout;
-    this.openFrame({ name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size }, (dialog) => {
+    this.openFrame({ name: cfg.name, title: cfg.title, size: cfg.size }, (dialog) => {
       if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
       this.rebuild();
     });

@@ -920,14 +920,11 @@ class PrefabBuilder {
  * 标题与眉题走 `Label._string`（属性传递）—— 文案不烘进 prefab，与运行时
  * `createDialog({title, eyebrow})` 传的是同一份值。
  */
-function shellOverrides(width, height, title, eyebrow) {
-  const out = [
+function shellOverrides(width, height, title) {
+  return [
     { comp: "DialogFrame|cc.UITransform", path: ["_contentSize"], value: size(width, height) },
     { comp: "Title|cc.Label", path: ["_string"], value: title },
   ];
-  if (eyebrow) out.push({ comp: "Eyebrow|cc.Label", path: ["_string"], value: eyebrow });
-  else out.push({ node: "Eyebrow", path: ["_active"], value: false });
-  return out;
 }
 
 /**
@@ -938,7 +935,7 @@ function shellOverrides(width, height, title, eyebrow) {
  * 编辑器所见即运行时所得。运行时由 `mountShellBody` / `adoptNestedShell` 把这枚壳的
  * 整窗行为（关闭 / 拖拽 / 置顶）绑到 dialog 根 —— 它不再是"整块隐藏的示意"，而是真在用的一层。
  *
- * 一律实例：外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题 / 眉题。页脚已在 #1673 退役。
+ * 一律实例：外壳 = 1 枚 `DialogFrame.prefab`，覆盖尺寸 / 标题（眉题按 design 铁律 2 已删）。页脚已在 #1673 退役。
  * 只有一份定义（改 `DialogFrame.prefab` 全窗跟着变），文案只在 `propertyOverrides` 里。
  * 守点 `tools/audit-dialog-shell.cjs` 按 NESTED_SHELL_PREFABS 清单判「恰好一枚 + 首位」。
  *
@@ -949,7 +946,7 @@ function addNestedShell(b, root, opt) {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
     name: opt.name ?? "dialog_frame",
     index: 0,
-    overrides: shellOverrides(opt.width, opt.height, opt.title, opt.eyebrow),
+    overrides: shellOverrides(opt.width, opt.height, opt.title),
   });
 }
 

@@ -109,7 +109,7 @@ function buildMailDialog() {
   const root = b.node("MailDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "消息", eyebrow: "MAIL · M" });
+  addNestedShell(b, root, { width: W, height: H, title: "消息" });
 
   // ③ 顶部小结 + 两枚抬头键（实体件；小结居中于靠左的 240 宽块，与 `createLabel` 缺省一致）
   //
@@ -217,7 +217,7 @@ function buildMallDialog() {
   const root = b.node("MallDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "商城", eyebrow: "MALL · S" });
+  addNestedShell(b, root, { width: W, height: H, title: "商城" });
 
   // ① 绑定元宝胶囊（lib/GlassPanel.prefab 实例；金点与文字挂在它的 mountedChildren 上）
   const balance = addGlassPanel(b, root, {

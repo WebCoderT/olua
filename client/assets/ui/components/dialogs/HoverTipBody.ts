@@ -1,6 +1,6 @@
 import { _decorator, Component, instantiate, isValid, Label, Node, Prefab, Sprite, UITransform } from "cc";
 import UiHelper from "../../helpers/UiHelper";
-import { dialogFrame, hoverTipLayout } from "../../../configs/hudLayout";
+import { hoverTipLayout } from "../../../configs/hudLayout";
 
 const { ccclass, property } = _decorator;
 
@@ -39,7 +39,6 @@ export interface HoverTipMount {
  *
  * 内容全是数据驱动的（信息行 0~N 条、描述可选），所以 prefab 只放三样静态件 +
  * 两份**inactive 模板**（信息行 / 描述），运行时按 `HoverTipData` 克隆：
- * - `hover_tip_eyebrow`：眉题（纵向 Layout 的第一行）
  * - `hover_tip_header`：标题行（可选图标 + 加粗标题）
  * - `hover_tip_templates`：模板区（整块 inactive，放最后 —— 让克隆出来的行在 Layout 里
  *   排在标题之后、且不参与排版）
@@ -169,7 +168,6 @@ export default class HoverTipBody extends Component {
 
     // 内容高度估算（口径与改造前逐行一致，见 `estimateDescriptionHeight`）
     let contentHeight = hoverTipLayout.padding * 2 + hoverTipLayout.title.iconSize.height;
-    contentHeight += dialogFrame.eyebrow.height + hoverTipLayout.rowSpacing;
     rows.forEach(() => {
       contentHeight += hoverTipLayout.row.size.height + hoverTipLayout.rowSpacing;
     });

@@ -22,7 +22,6 @@ import { T } from "../tokens";
 export const dialogFramePrefab = {
   nodes: {
     headDrag: "HeadDrag",
-    eyebrow: "Eyebrow",
     closeButton: "CloseButton",
     title: "Title",
     titleRule: "TitleRule",
@@ -67,22 +66,6 @@ export const dialogFrame = {
       trailSize: 3,
       trailOffset: 14,
     },
-  },
-  /**
-   * 头部眉题（ui.css `.panel-eyebrow`）：左上角一行小字（`BAG · B` 这类英文缩写），
-   * 距弹窗左边缘 `padDialog`、中心距顶边 26（用户拍板 2026-11-18：bag_dialog 540 高时 Y=244），
-   * 字号 f10、金色、字距加大
-   *
-   * 与标题（居中）分工：眉题给键盘快捷键与分区信息，标题才是中文名。
-   * 宽高只决定文本对齐框（LEFT + CENTER），不动不影响排版。
-   */
-  eyebrow: {
-    left: T.spacing.padDialog,
-    top: 19,
-    width: 240,
-    height: 14,
-    fontSize: T.fontSize.f10,
-    color: T.gold[2],
   },
   /** 标题：距弹窗上边缘的内缩、文本高度、宽度两侧内缩、字号与颜色（摆放见 GameUiHelper.createDialog） */
   title: {

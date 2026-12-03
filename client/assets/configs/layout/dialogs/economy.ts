@@ -9,7 +9,6 @@ import { T } from "../tokens";
 export const bagDialogLayout = {
   name: "bag_dialog",
   title: "背包",
-  eyebrow: "快捷键 · B",
   /**
    * 弹窗尺寸 600×540
    *
@@ -63,7 +62,6 @@ export const bagDialogLayout = {
 export const warehouseDialogLayout = {
   name: "warehouse_dialog",
   title: "仓库",
-  eyebrow: "仓库管理员",
   size: new Size(600, 460),
   /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
   countLine: bagDialogLayout.countLine,
@@ -96,7 +94,6 @@ export const warehouseDialogLayout = {
 export const autoRecycleDialogLayout = {
   name: "auto_recycle_dialog",
   title: "自动回收",
-  eyebrow: "自动 · 背包",
   size: new Size(520, 460),
   /** 顶部说明行（勾选语义一句话） */
   hint: { y: 130, fontSize: T.fontSize.f11, color: T.text[4], width: 478, height: 16 },
@@ -138,7 +135,6 @@ export const autoRecycleDialogLayout = {
 export const autoUseDialogLayout = {
   name: "auto_use_dialog",
   title: "自动使用",
-  eyebrow: "自动 · 背包",
   size: new Size(520, 420),
   hint: { y: 110, fontSize: T.fontSize.f11, color: T.text[4], width: 478, height: 16 },
   list: {
@@ -253,7 +249,6 @@ export const warehouseDialogPrefab = {
 export const mallDialogLayout = {
   name: "mall_dialog",
   title: "商城",
-  eyebrow: "快捷键 · M",
   size: new Size(600, 480),
   /** 绑定元宝余额胶囊（稿 .balance：金点 + 文字，右上角） */
   balance: { position: new Vec2(204, 170), size: new Size(145, 28), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, /** 金点/文字块在胶囊内的 x 与宽（#1115 批次 3 收编组件内联） */ dotX: -58, labelX: -40, labelWidth: 122 },
@@ -368,7 +363,6 @@ export const mallDialogPrefab = {
 export const lotteryDialogLayout = {
   name: "lottery_dialog",
   title: "抽奖",
-  eyebrow: "快捷键 · Y",
   size: new Size(760, 460),
   /** 顶部小结：奖池名 + 每抽消耗（开奖后换成「本次获得」） */
   summary: { position: new Vec2(-110, 154), size: new Size(460, 20), fontSize: T.fontSize.f14, color: T.text[1], hAlign: 1 },
@@ -410,7 +404,6 @@ export const lotteryDialogLayout = {
 export const npcShopDialogLayout = {
   name: "npc_shop_dialog",
   title: "商店",
-  eyebrow: "NPC SHOP",
   size: new Size(600, 460),
   /** 绑定元宝余额胶囊（几何与商城同款：金点 + 文字，右上角，右缘距面板 12） */
   balance: { position: new Vec2(188, 156), size: new Size(200, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
@@ -518,8 +511,6 @@ export const npcShopCardPrefab = {
 
 export const goodDetailLayout = {
   name: "good_detail",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径）：物品详情 = ITEM */
-  eyebrow: "物品",
   size: new Size(240, 200),
   /** 内容区：纵向网格排版的内边距与行间距（头部 / 基础信息 / 回收价 / 标签 / 介绍依次排） */
   padding: 10,
@@ -596,8 +587,6 @@ export const goodDetailLayout = {
 
 export const hoverTipLayout = {
   name: "hover_tip",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径）：状态/技能悬停框 = TIP */
-  eyebrow: "提示",
   /** 初始尺寸（高度只是占位，Layout 会按内容自适应） */
   size: new Size(240, 40),
   /** 内容区内边距与行间距 */
@@ -625,8 +614,6 @@ export const hoverTipLayout = {
 export const hoverTipDialogPrefab = {
   name: "HoverTipDialog",
   nodes: {
-    /** 眉题（纵向 Layout 的第一行） */
-    eyebrow: "hover_tip_eyebrow",
     /** 标题行（可选图标 + 加粗标题） */
     header: "hover_tip_header",
     icon: "hover_tip_icon",

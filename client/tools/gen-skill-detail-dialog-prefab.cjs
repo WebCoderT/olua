@@ -32,7 +32,7 @@ function buildSkillDetail() {
   const root = b.node("SkillDetailDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "技能详情", eyebrow: "DETAIL · I" });
+  addNestedShell(b, root, { width: W, height: H, title: "技能详情" });
 
   // ① 头部：图标槽（lib/SpriteSlot.prefab 实例，帧运行时填）+ 技能名 + 熟练等级
   const icon = addSpriteSlot(b, root, {

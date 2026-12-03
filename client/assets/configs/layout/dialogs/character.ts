@@ -9,7 +9,6 @@ import { T } from "../tokens";
 export const roleInfoDialogLayout = {
   name: "role_info_dialog",
   title: "角色信息",
-  eyebrow: "快捷键 · C",
   /** 弹窗尺寸 760×570（稿 06-role-info：内观 320×442 @(-197,8) / 装备两列 @7,67 / 属性栏 @264） */
   size: new Size(760, 570),
   // 立绘区（稿 .preview）已整体移除（#1231）：不裁剪、不盖框、不要背景板，
@@ -59,7 +58,6 @@ export const roleInfoDialogPrefab = {
 export const fashionDialogLayout = {
   name: "fashion_dialog",
   title: "衣 柜",
-  eyebrow: "时装",
   /** 弹窗尺寸 600×460（18-fashion 稿） */
   size: new Size(600, 460),
   /** 顶部「当前穿戴」提示（稿 `.fcur`：头条一个绿点 + 一句，f12；头部下沿 205 − 半行高 10 = 195） */
@@ -148,7 +146,6 @@ export const fashionDialogPrefab = {
 export const skillListDialogLayout = {
   name: "skill_list_dialog",
   title: "技能",
-  eyebrow: "快捷键 · K",
   /** 弹窗尺寸 520×380（稿 07-skill：`.sk`） */
   size: new Size(520, 380),
   /**
@@ -239,7 +236,6 @@ export const attrAllocateDialogLayout = {
   sectionTitle: { x: -134, size: new Size(120, 18) },
   name: "attr_allocate_dialog",
   title: "属性",
-  eyebrow: "角色",
   size: new Size(420, 460),
   /** 剩余点数行（稿 .pt-row）：左灰标签 + 右金色数值，加完就地改数字，不重开弹窗 */
   points: {
@@ -307,7 +303,6 @@ export const attrAllocateDialogLayout = {
 export const skillShortcutSettingDialogLayout = {
   name: "skill_shortcut_setting_dialog",
   title: "设置快捷键",
-  eyebrow: "技能 · 键位",
   /** 弹窗尺寸 370×140（07-skill 稿的 .key-dlg，四角带 bracket 角标） */
   size: new Size(370, 140),
   /** 副标题（稿 .key-hint）：标题下方一行灰字，居中 */
@@ -345,7 +340,6 @@ export const skillShortcutSettingDialogLayout = {
 export const skillDetailDialogLayout = {
   name: "skill_detail_dialog",
   title: "技能详情",
-  eyebrow: "技能 · 详情",
   size: new Size(600, 520),
   /**
    * #1718 悬停图标开详情时的落点：挪到技能列表右侧，不盖住图标 —— 指针停在图标上，

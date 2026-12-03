@@ -55,7 +55,7 @@ export default class WarSoulDialog {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前战魂阶（链上找不到时停在链首）
     this.selectedLevel = defaultSelectedLevel(role?.soulOfWar ?? 0);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     this.view = this.mountPrefab(dialog);
     if (this.view) {
       // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName —— prefab 根是弹窗的子节点，

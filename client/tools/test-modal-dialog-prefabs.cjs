@@ -298,11 +298,8 @@ try {
     check("面板尺寸 = configs.panel.size", panelGeo.width === expectedPanel.width && panelGeo.height === expectedPanel.height, `${panelGeo.width}×${panelGeo.height}`);
     check("面板直属根", panel?._parent?.__id__ === objs.indexOf(root));
 
-    // —— 眉题：createEyebrow 的公式（左内距 20 + 块宽 240 的一半，距顶 19 + 块高 14 的一半）——
-    const eyebrow = byName(nodesOf[key].eyebrow);
-    check("眉题在面板左上（x = -W/2 + 140）", eyebrow?._lpos.x === -expectedPanel.width / 2 + 20 + 120, `${eyebrow?._lpos.x}`);
-    check("眉题在面板左上（y = H/2 - 26）", eyebrow?._lpos.y === expectedPanel.height / 2 - 19 - 7, `${eyebrow?._lpos.y}`);
-    check("眉题左对齐", compOf(eyebrow, "cc.Label")?._horizontalAlign === 0);
+    // —— 眉题已按 design 铁律 2 删除（#1852）：面板上不许再有 eyebrow 节点 ——
+    check("面板上没有眉题节点（#1852）", !objs.some((o) => o && o.__type__ === "cc.Node" && /eyebrow/i.test(o._name ?? "")), "眉题回潮");
 
     // —— 契约节点全部在位 ——
     for (const [field, nodeName] of Object.entries(nodesOf[key])) {

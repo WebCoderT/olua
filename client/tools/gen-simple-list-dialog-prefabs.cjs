@@ -63,7 +63,7 @@ function buildSkillList() {
   const root = b.node("SkillListDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "技能", eyebrow: "快捷键 · K" });
+  addNestedShell(b, root, { width: W, height: H, title: "技能" });
   // ① 技能点行（左标签 + 右数值）
   const points = b.group("skill_points", root, { x: 0, y: 123, w: 478, h: 22 });
   b.text("skill_points_caption", points, { x: -179, y: 0, w: 120, h: 22, text: "技能点", fontSize: 12, color: T.text[3], hAlign: 0 });
@@ -98,54 +98,6 @@ function buildSkillList() {
 //#endregion
 
 //#region SkillShortcutSettingDialog（character.ts 的 skillShortcutSettingDialogLayout）
-/**
- * 快捷键设置：副标题 + 五张键位卡（56×52，间距 10，行中心 -23）
- *
- * 键位数量来自 `configs/role.initialShortcutKeys`（1..5，开局归一成五条），所以卡片是实体节点；
- * Body 仍保留「不够就克隆最后一张」的兜底。卡底板 = GlassPanel（1px 内缩边 + 直角），
- * 选中态改 fill / border 后 repaint（与旧 paintCard 两块填充同值）。
- */
-function buildShortcutSetting() {
-  const b = new PrefabBuilder("SkillShortcutSettingDialog");
-  const W = 370;
-  const H = 140;
-  /** 键位卡行（layout.optionsRow） */
-  const ROW = { width: 328, height: 52, y: -23, spacing: 10, key: { width: 56, height: 52 } };
-
-  const root = b.node("SkillShortcutSettingDialog", null, {});
-  b.ui(root, W, H);
-  // ⓪ 编辑时可见的完整外壳（#1717）：一枚真的 DialogFrame 嵌套实例，几何 / 标题 / 眉题走 override
-  addNestedShell(b, root, { width: W, height: H, title: "技能快捷键" });
-  // ① 副标题
-  const hint = b.text("skill_shortcut_setting_dialog_hint", root, {
-    x: 0,
-    y: 15,
-    w: ROW.width,
-    h: 16,
-    text: "选择一个键位，立即生效并关闭",
-    fontSize: 11,
-    color: T.text[3],
-  });
-  // ② 五张键位卡（横向 Layout；卡片 = 底板 + 数字 + 技能名）
-  const options = b.group("shortcut_key_options", root, { x: 0, y: ROW.y, w: ROW.width, h: ROW.height });
-  b.layout(options, { type: "horizontal", resizeMode: 1, spacingX: ROW.spacing });
-  const cards = [];
-  for (let i = 1; i <= 5; i += 1) {
-    const name = `shortcut_key_option_${i}`;
-    const card = b.group(name, options, { x: 0, y: 0, w: ROW.key.width, h: ROW.key.height });
-    addGlassPanel(b, card, { name: `${name}_plate`, w: ROW.key.width, h: ROW.key.height, radius: 0, fill: T.surface[3], border: T.line[2] });
-    b.text(`${name}_num`, card, { x: 0, y: 8, w: ROW.key.width, h: 20, text: `${i}`, fontSize: 16, color: T.text[1] });
-    b.text(`${name}_skill`, card, { x: 0, y: -14, w: ROW.key.width - 6, h: 14, text: "空", fontSize: 10, color: T.text[3] });
-    cards.push(card);
-  }
-
-  b.custom(scriptType("ui/components/dialogs/SkillShortcutSettingBody.ts.meta"), root, {
-    hintNode: { __id__: hint },
-    options: { __id__: options },
-    cards: cards.map((id) => ({ __id__: id })),
-  });
-  return b;
-}
 
 //#endregion
 
@@ -166,7 +118,7 @@ function buildAutoUse() {
   const root = b.node("AutoUseDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "自动使用", eyebrow: "AUTO · U" });
+  addNestedShell(b, root, { width: W, height: H, title: "自动使用" });
   // ① 说明行
   const hint = b.text("auto_use_dialog_hint", root, {
     x: 0,
@@ -230,7 +182,7 @@ function buildWarehouse() {
   const root = b.node("WarehouseDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "仓库", eyebrow: "WAREHOUSE · W" });
+  addNestedShell(b, root, { width: W, height: H, title: "仓库" });
   // ① 滚动网格（视口 + 顶对齐内容容器；网格在运行时挂到 content 上，才随 ScrollView 滚动）
   const scroll = b.group("warehouse_dialog_scroll", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });
   const content = b.group("warehouse_dialog_scroll_content", scroll, {
@@ -277,8 +229,8 @@ function buildWarehouse() {
 
 //#endregion
 
-for (const build of [buildSkillList, buildShortcutSetting, buildAutoUse, buildWarehouse]) {
+for (const build of [buildSkillList, buildAutoUse, buildWarehouse]) {
   console.log("written", build().finish().path);
 }
 
-module.exports = { buildSkillList, buildShortcutSetting, buildAutoUse, buildWarehouse };
+module.exports = { buildSkillList, buildAutoUse, buildWarehouse };

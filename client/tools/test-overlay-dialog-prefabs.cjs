@@ -120,16 +120,16 @@ try {
 
   /** Body 的 @property 契约（组件 API 的一部分，测试自己登记，不从源码抽） */
   const BODY_REFS = {
-    confirm: ["mask", "panel", "eyebrowNode", "titleNode", "messageNode", "closeButtonNode", "confirmButtonNode", "cancelButtonNode"],
-    death: ["mask", "panel", "eyebrowNode", "titleNode", "subtitleNode", "reviveInPlaceButtonNode", "reviveSafeButtonNode"],
-    notice: ["mask", "panel", "eyebrowNode", "titleNode", "listSlot", "itemTemplate", "confirmButtonNode"],
+    confirm: ["mask", "panel", "titleNode", "messageNode", "closeButtonNode", "confirmButtonNode", "cancelButtonNode"],
+    death: ["mask", "panel", "titleNode", "subtitleNode", "reviveInPlaceButtonNode", "reviveSafeButtonNode"],
+    notice: ["mask", "panel", "titleNode", "listSlot", "itemTemplate", "confirmButtonNode"],
   };
   const BODY_TYPES = { confirm: TYPES.confirmBody, death: TYPES.deathBody, notice: TYPES.noticeBody };
   /** 指向**文字实例根节点**的引用字段（#1676：文字统一是 `TextLabel.prefab` 实例，Body 按节点引用） */
   const TEXT_REFS = {
-    confirm: ["eyebrowNode", "titleNode", "messageNode"],
-    death: ["eyebrowNode", "titleNode", "subtitleNode"],
-    notice: ["eyebrowNode", "titleNode"],
+    confirm: ["titleNode", "messageNode"],
+    death: ["titleNode", "subtitleNode"],
+    notice: ["titleNode"],
   };
   /** Body 的按钮引用 → 契约里的节点键（两边的命名口径不同：Body 用字段名，契约用节点短名） */
   const BUTTON_REFS = {
