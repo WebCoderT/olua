@@ -21,7 +21,7 @@
 
 /* 顶栏 */
 .top{position:absolute;z-index:var(--z-hud);inset:0 0 auto;display:flex;align-items:center;
-  justify-content:space-between;padding:26px 64px}
+  justify-content:flex-end;gap:14px;padding:26px 64px}
 .brand{display:flex;align-items:center;gap:13px}
 .brand-mark{width:44px;height:44px;border:var(--bw-1) solid var(--gold-3);border-radius:var(--r-2);
   display:grid;place-items:center;color:var(--gold-4);background:rgba(20,13,7,.6);box-shadow:var(--shadow-card)}
@@ -69,14 +69,8 @@
   display:grid;place-items:center;color:var(--text-3);border-radius:var(--r-1)}
 .eye:hover{color:var(--gold-4);background:rgba(0,0,0,.3)}
 .field .input{padding-right:46px}
-/* 区服选择：一行式，右侧状态与箭头 */
-.server{display:flex;align-items:center;gap:12px;height:44px;padding:0 14px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.34);transition:border-color var(--dur-2)}
-.server:hover{border-color:var(--gold-2)}
-.server .ic{width:16px;height:16px;color:var(--text-3)}
-.server b{font-size:14px;font-weight:400;color:var(--text-1)}
-.server .st{font-size:11px;letter-spacing:.1em;color:var(--ember-4)}
-.server .caret{margin-left:auto;color:var(--text-3);transition:transform var(--dur-2)}
+/* 区服选择：.select 组件 + 状态 tag（与表单同高 44） */
+.login .select{height:44px}
 .row-mini{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-3);margin:2px 2px 4px}
 .row-mini a:hover{color:var(--gold-4)}
 .alt{display:flex;justify-content:center;gap:24px;font-size:12.5px;color:var(--text-3);margin-top:14px}
@@ -90,26 +84,11 @@
 .bottom nav{display:flex;gap:22px}
 .bottom a:hover{color:var(--gold-4)}
 
-/* 选区弹窗 560×500（zoneSelectLayout：遮罩 + 面板；标题 18 朱红 / 说明 12 / 列表 500×356 / 行 496×58 gap10） */
+/* 选区弹窗 560×500：标准 .panel 骨架 + .row / .tag 组件（ZoneSelectDialog：选区前移到登录页，#state=zone 直达） */
 .zmask{position:absolute;inset:0;z-index:var(--z-modal,60);display:none;place-items:center;
   background:rgba(8,5,3,.62)}
-.zpanel{width:560px;height:500px;padding:26px 30px 18px;border-radius:var(--r-3);
-  border:var(--bw-1) solid var(--gold-2);background:linear-gradient(165deg,rgba(30,22,13,.97),rgba(16,11,7,.97));
-  box-shadow:var(--shadow-panel);display:flex;flex-direction:column}
-.ztitle{text-align:center;font-family:var(--font-display);font-size:18px;letter-spacing:.22em;color:var(--ember-4)}
-.zhint{text-align:center;font-size:12px;color:var(--text-3);margin-top:10px}
-.zlist{flex:1;min-height:0;overflow:auto;margin-top:14px;display:flex;flex-direction:column;gap:10px;padding-right:2px}
-.zrow{height:58px;flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:0 16px;border-radius:6px;
-  border:var(--bw-1) solid var(--line-2);background:var(--surface-1,rgba(0,0,0,.3))}
-.zrow.cur{border-color:var(--gold-4)}
-.zrow .zn{width:200px;font-size:16px;color:var(--text-1)}
-.zrow .zm{flex:1;font-size:12px;color:var(--text-3)}
-.zrow .ztags{display:flex;gap:6px}
-.zrow .ztags i{font-style:normal;width:56px;height:20px;display:grid;place-items:center;font-size:11px;
-  color:var(--gold-4);border:var(--bw-1) solid var(--line-3);border-radius:var(--r-1);background:rgba(0,0,0,.35)}
-.zrow.off{background:rgba(0,0,0,.45)}
-.zrow.off .zn{color:var(--text-4)}
-.zrow.off .zm{color:var(--text-4)}
+.zmask .panel{width:560px;height:500px}
+.zmask .row{height:58px}
 </style>
 </head>
 <body>
@@ -119,14 +98,8 @@
   <div class="hero-scrim"></div>
 
   <header class="top">
-    <a class="brand" href="../index.html">
-      <span class="brand-mark">
-        <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z"/></svg>
-      </span>
-      <span><b>Olua</b><span>OLUA</span></span>
-    </a>
     <div class="top-tools">
-      <span class="ver">VER 2.8.1</span>
+      <span class="ver">版本 2.8.1</span>
       <button class="icon-btn" aria-label="声音开关">
         <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M155.51,24.81a8,8,0,0,0-8.42.88L77.25,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H77.25l69.84,54.31A8,8,0,0,0,160,224V32A8,8,0,0,0,155.51,24.81ZM32,96H72v64H32ZM144,207.64,88,164.09V91.91l56-43.55Zm54-106.08a40,40,0,0,1,0,52.88,8,8,0,0,1-12-10.58,24,24,0,0,0,0-31.72,8,8,0,0,1,12-10.58ZM248,128a79.9,79.9,0,0,1-20.37,53.34,8,8,0,0,1-11.92-10.67,64,64,0,0,0,0-85.33,8,8,0,1,1,11.92-10.67A79.83,79.83,0,0,1,248,128Z"/></svg>
       </button>
@@ -169,7 +142,6 @@
     <!-- 右：账号面板 -->
     <aside class="panel panel--rivet login">
       <div class="panel-head" style="padding-bottom:20px">
-        <span class="panel-eyebrow">ACCOUNT</span>
         <h2 class="panel-title">账号登录</h2>
       </div>
       <form class="form" onsubmit="return false">
@@ -185,11 +157,10 @@
           </button>
         </div>
 
-        <button type="button" class="server">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5S14.4 18.1 12 20.5c-2.4-2.4-3.6-5.3-3.6-8.5S9.6 5.9 12 3.5z"/></svg>
-          <b>雷霆一区</b>
-          <span class="st">爆满</span>
-          <svg class="ic caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
+        <button type="button" class="select">
+          <span>雷霆一区</span>
+          <span class="tag tag--ember" style="margin-left:auto;margin-right:6px">爆满</span>
+          <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 9l6 6 6-6"/></svg>
         </button>
 
         <div class="row-mini">
@@ -200,7 +171,7 @@
         <button class="btn btn--primary btn--block">进入游戏</button>
       </form>
       <div class="alt"><a href="#">注册新账号</a><a href="#">游戏修复</a></div>
-      <div class="foot"><span>BUILD 2.8.1.432</span><span>健康游戏忠告 · 抵制不良游戏</span></div>
+      <div class="foot"><span>版本 2.8.1.432</span><span>健康游戏忠告 · 抵制不良游戏</span></div>
     </aside>
   </div>
 
@@ -211,34 +182,32 @@
 
   <!-- 选区弹窗 560×500（ZoneSelectDialog：选区前移到登录页，#state=zone 直达） -->
   <div class="zmask" id="zonemask">
-    <div class="zpanel">
-      <h2 class="ztitle">选择区服</h2>
-      <p class="zhint">不同区的角色互不相通 · 上次登录的区已标出</p>
-      <div class="zlist">
-        <div class="zrow cur">
-          <span class="zn">苍穹一区</span>
-          <span class="zm">2 个角色 · 流畅</span>
-          <span class="ztags"><i>上次在</i><i>推荐</i></span>
-        </div>
-        <div class="zrow">
-          <span class="zn">苍穹二区</span>
-          <span class="zm">尚未创建角色 · 流畅</span>
-          <span class="ztags"><i>推荐</i></span>
-        </div>
-        <div class="zrow">
-          <span class="zn">苍穹三区</span>
-          <span class="zm">1 个角色 · 较挤</span>
-          <span class="ztags"></span>
-        </div>
-        <div class="zrow off">
-          <span class="zn">问天一区</span>
-          <span class="zm">维护中 · 预计 14:00 开放</span>
-          <span class="ztags"></span>
-        </div>
-        <div class="zrow off">
-          <span class="zn">问天二区</span>
-          <span class="zm">已关闭 · 角色可申请转区</span>
-          <span class="ztags"></span>
+    <div class="panel panel--rivet is-scroll">
+      <div class="panel-head">
+        <h2 class="panel-title">选择区服</h2>
+        <p class="panel-sub">不同区的角色互不相通 · 上次登录的区已标出</p>
+      </div>
+      <div class="panel-body scroll">
+        <div class="list">
+          <div class="row row--active">
+            <div class="row-main"><span class="row-name">苍穹一区</span><span class="row-sub">2 个角色 · 流畅</span></div>
+            <div class="row-actions"><span class="tag tag--gold">上次在</span><span class="tag tag--jade">推荐</span></div>
+          </div>
+          <div class="row">
+            <div class="row-main"><span class="row-name">苍穹二区</span><span class="row-sub">尚未创建角色 · 流畅</span></div>
+            <div class="row-actions"><span class="tag tag--jade">推荐</span></div>
+          </div>
+          <div class="row">
+            <div class="row-main"><span class="row-name">苍穹三区</span><span class="row-sub">1 个角色 · 较挤</span></div>
+          </div>
+          <div class="row" style="opacity:.55">
+            <div class="row-main"><span class="row-name">问天一区</span><span class="row-sub">维护中 · 预计 14:00 开放</span></div>
+            <div class="row-actions"><span class="tag tag--muted">维护中</span></div>
+          </div>
+          <div class="row" style="opacity:.55">
+            <div class="row-main"><span class="row-name">问天二区</span><span class="row-sub">已关闭 · 角色可申请转区</span></div>
+            <div class="row-actions"><span class="tag tag--muted">已关闭</span></div>
+          </div>
         </div>
       </div>
     </div>
