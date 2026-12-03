@@ -50,10 +50,11 @@ export default class QuestTalk {
     void QuestApi.npcTalk({ npcId }, { silent: true })
       .then((result) => {
         for (const state of result.quests) QuestStore.applyState(state);
-        // #1337：后台配的对话文案由通用底部对话条显示；无文案且无可操作任务时它自己静默跳过。
-        // #1841：配了点击功能的 NPC 不再弹对话条（点的时候已经直接进功能窗了），
+        // #1337：后台配的对话文案由通用底部对话条显示（#1843 起纯对话：只翻页 + 关闭，
+        // 任务按钮已退场；任务状态已在上一步进 QuestStore，任务面板/追踪器照旧）。
+        // #1841：配了点击功能的 NPC 不弹对话条（点的时候已经直接进功能窗了），
         // 这里的 open 对它们是空操作（NpcDialog 自己挡）。
-        NpcDialog.open(npcId, result.dialog, result.quests);
+        NpcDialog.open(npcId, result.dialog);
       })
       .catch((error: { code?: number }) => {
         // 服务端距离闸拒绝：位置快照滞后导致的假拒，等一拍重试一次（仍静默），

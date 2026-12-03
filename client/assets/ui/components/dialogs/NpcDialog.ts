@@ -1,56 +1,28 @@
-import {
-  Button,
-  EventKeyboard,
-  Input,
-  isValid,
-  KeyCode,
-  Label,
-  Node,
-  Prefab,
-  UITransform,
-  input,
-  instantiate,
-} from "cc";
+import { Button, EventKeyboard, Input, isValid, KeyCode, Label, Node, Prefab, UITransform, input, instantiate } from "cc";
 import { npcs } from "../../../configs/game-config";
 import { npcDialogLayout, npcDialogTexts } from "../../../configs/layout/dialogs/npcDialog";
 import { getText } from "../../../configs/texts";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import { paginateDialog } from "../../utils/dialog/npc-dialog-pages";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { QuestApi } from "../../utils/net/Api";
-import type { QuestState } from "../../utils/net/ApiModels";
-import QuestStore from "../../core/QuestStore";
 import SoundManager from "../../core/SoundManager";
 import LayerManager from "../../core/LayerManager";
-import GameUiHelper from "../../helpers/GameUiHelper";
-
-/** 底部最多两个动作槽（槽位就是 prefab 里那两颗按钮，多了挤不下） */
-const MAX_ACTIONS = 2;
-
-type DialogAction = { kind: "accept" | "submit"; questId: string };
-
-/** 动作槽里的一颗按钮：文案 + 点击行为（槽位排布由 Layout 决定，与数组顺序无关） */
-type FooterButton = { label: string; run: () => void };
 
 /**
- * 通用 NPC 对话框（#1337，底部按钮组 #1513 动态化）
+ * 通用 NPC 对话框（#1337 起源；#1841 配了功能的 NPC 不再进这里；#1843 收敛为纯对话）
  *
  * 面板本体是 `ui/prefabs/NpcDialog.prefab`（代码资产，正常入库；改版式在 Cocos 编辑器里改），
  * 由 Game 场景的 `Game.npcDialogPrefab` 静态注入（#1348，不再走 resources.load）。
- * 本类只负责五件事：拿到实例 → 贴到屏幕底边 → 填文案/翻页 → 底部按钮组 → 任务快捷动作。
+ *
+ * ## 只承接关闭（#1843 用户口径）
+ *
+ * 弹窗**不承接任何功能**：没有动作槽、没有任务按钮、没有「打开」。
+ * 两个关闭入口（Header 右上角 × 与 Footer 底部「关闭」）走同一条 `close()`，
+ * ESC 也照旧由 LayerManager 的「关最上层弹窗」统一处理（#1408）。
+ * 翻页不占按钮位：点正文或 Enter（`Header/Hint` 已写提示）。
+ *
+ * 本类只负责四件事：拿到实例 → 贴到屏幕底边 → 填文案/翻页 → 绑两个关闭入口。
  * 节点名集中在 `npcDialogLayout`；同名节点不存在时只警告，不让整块 UI 崩掉。
- *
- * ## 底部按钮组（#1513 动态化，#1841 收敛）
- *
- * 用户口径：**最后一个永远是「关闭」**，前面的按钮按这个 NPC 能做什么动态给：
- * - 纯会话 → 只有「关闭」；
- * - 配了点击功能（`npcs.feature`）的 NPC **不进这个对话框**（点一下直接开功能窗，
- *   路由在 QuestTalk.report）；
- * - 有可接 / 可交付任务 → 「接受任务」「交付任务」。
- *
- * prefab 里 `Footer/Actions` 是 `cc.Layout`（从右向左、容器自适应），关闭占最右那颗，
- * 动作槽没内容就 `active=false`，Layout 自动收拢 —— 不用在代码里算坐标。
- * 翻页不再占按钮位：点正文或 Enter（`Header/Hint` 已写提示）。
  */
 export default class NpcDialog {
   private static node: Node | null = null;
@@ -58,27 +30,19 @@ export default class NpcDialog {
   private static prefab: Prefab | null = null;
   private static pages: string[] = [];
   private static pageIndex = 0;
-  private static actions: DialogAction[] = [];
-  private static busy = false;
-  /** 两个动作槽当前装的点击行为（槽位数固定，按钮在 mount 时绑一次） */
-  private static slotRuns: Array<() => void> = [];
 
-  /** 打开（或刷新）对话框：无文案、无任务时静默跳过；配了点击功能的 NPC 永远不进这里（#1841） */
-  static open(npcId: string, dialog: string, quests: QuestState[] = []): void {
+  /** 打开（或刷新）对话框：没配对话文案就静默跳过；配了点击功能的 NPC 永远不进这里（#1841） */
+  static open(npcId: string, dialog: string): void {
     if (npcs.get(npcId)?.feature) return;
-    const actions = actionsOf(quests);
-    const text = dialog && dialog.trim().length > 0 ? dialog : getText(npcDialogTexts.intro);
-    if (!dialog && actions.length === 0) return;
+    if (!dialog || dialog.trim().length === 0) return;
     NpcDialog.npcId = npcId;
 
-    NpcDialog.pages = paginateDialog(text, {
+    NpcDialog.pages = paginateDialog(dialog, {
       maxChars: npcDialogLayout.maxChars,
       maxLines: npcDialogLayout.maxLines,
       emptyText: getText(npcDialogTexts.empty),
     });
     NpcDialog.pageIndex = 0;
-    NpcDialog.actions = actions;
-    NpcDialog.busy = false;
 
     if (NpcDialog.node && isValid(NpcDialog.node) && NpcDialog.node.active) {
       NpcDialog.render();
@@ -103,9 +67,6 @@ export default class NpcDialog {
     if (NpcDialog.node && isValid(NpcDialog.node)) NpcDialog.node.destroy();
     NpcDialog.node = null;
     NpcDialog.pages = [];
-    NpcDialog.actions = [];
-    NpcDialog.slotRuns = [];
-    NpcDialog.busy = false;
   }
 
   /** 场景销毁时可主动清引用（节点销毁监听里也会自清） */
@@ -126,13 +87,10 @@ export default class NpcDialog {
     blockClickThrough(node);
 
     const nodes = npcDialogLayout.nodes;
-    const buttons = npcDialogLayout.buttons;
-    const slots = npcDialogLayout.paths.actions;
-    // 右上角 × 与底部「关闭」是两颗按钮，都走 close()（#1513 修：× 以前按裸节点名找不到，绑不上）
+    // 两个关闭入口：右上角 ×（Header/CloseButton）与底部「关闭」（Footer/Actions/NextButton）
     NpcDialog.bindButton(node, npcDialogLayout.paths.header + nodes.closeIcon, () => NpcDialog.close());
-    NpcDialog.bindButton(node, slots + buttons.close.node, () => NpcDialog.close());
-    NpcDialog.bindButton(node, slots + buttons.first.node, () => NpcDialog.runSlot(0));
-    NpcDialog.bindButton(node, slots + buttons.second.node, () => NpcDialog.runSlot(1));
+    NpcDialog.bindButton(node, npcDialogLayout.paths.actions + npcDialogLayout.buttons.close.node, () => NpcDialog.close());
+
     const textNode = node.getChildByName(nodes.text);
     if (textNode) {
       // 正文整块可点翻页：它自己也要占住鼠标通道，否则这一下会穿透到底下的世界/HUD
@@ -142,11 +100,8 @@ export default class NpcDialog {
     node.once(Node.EventType.NODE_DESTROYED, () => {
       input.off(Input.EventType.KEY_DOWN, NpcDialog.onKeyDown, NpcDialog);
       // 状态清理由销毁钩子统一兜底：close() 与 ESC/× 等外部销毁（LayerManager.closeTopDialog
-      // 不走 close()）都会经过这里，翻页与按钮槽不会残留到下一次对话
+      // 不走 close()）都会经过这里，翻页状态不会残留到下一次对话
       NpcDialog.pages = [];
-      NpcDialog.actions = [];
-      NpcDialog.slotRuns = [];
-      NpcDialog.busy = false;
       if (NpcDialog.node === node) NpcDialog.node = null;
     });
     input.on(Input.EventType.KEY_DOWN, NpcDialog.onKeyDown, NpcDialog);
@@ -156,7 +111,10 @@ export default class NpcDialog {
   /** `path` 是相对根节点的完整路径（`Header/…` / `Footer/Actions/…`），不接受裸节点名 */
   private static bindButton(root: Node, path: string, handler: () => void): void {
     const target = root.getChildByPath(path);
-    if (!target) return;
+    if (!target) {
+      console.warn(`[npc-dialog] 关闭入口缺失：${path}`);
+      return;
+    }
     SoundManager.bindClick(target);
     const button = target.getComponent(Button);
     if (button) target.on(Button.EventType.CLICK, handler, NpcDialog);
@@ -188,57 +146,14 @@ export default class NpcDialog {
     NpcDialog.setString(root, npcDialogLayout.paths.header + nodes.hint, getText(npcDialogTexts.hint));
     NpcDialog.setString(root, npcDialogLayout.paths.body + nodes.text, NpcDialog.pages[NpcDialog.pageIndex] || "");
     NpcDialog.setString(root, npcDialogLayout.paths.footer + nodes.page, `${NpcDialog.pageIndex + 1} / ${NpcDialog.pages.length}`);
+    // 底部「关闭」文案写在按钮的子 Label 上（写按钮节点上是找 cc.Label 找不到，静默不生效）
+    const close = npcDialogLayout.buttons.close;
+    NpcDialog.setString(root, npcDialogLayout.paths.actions + close.node + "/" + close.label, getText(npcDialogTexts.close));
 
     const dots = root.getChildByPath(npcDialogLayout.paths.footer + nodes.dots);
     if (dots) {
       for (let i = 0; i < dots.children.length; i++) dots.children[i].active = i < NpcDialog.pageIndex + 1 && i < npcDialogLayout.maxDots;
     }
-    NpcDialog.renderFooter(root);
-  }
-
-  /**
-   * 底部动作槽：按「这个 NPC 能做什么」填 0~2 颗，关闭单独占最右那颗、永远显示
-   *
-   * 文案要写到按钮的**子节点 Label** 上 —— 按钮节点本身没有 `cc.Label`，
-   * 写在按钮上是静默不生效（#1513 修的既存 bug，prefab 里「完成」就是这么一直没变过）。
-   */
-  private static renderFooter(root: Node): void {
-    const items = NpcDialog.footerButtons();
-    NpcDialog.slotRuns = items.map((item) => item.run);
-    const slots = [npcDialogLayout.buttons.first, npcDialogLayout.buttons.second];
-    for (let i = 0; i < slots.length; i++) {
-      const slot = slots[i];
-      const node = root.getChildByPath(npcDialogLayout.paths.actions + slot.node);
-      if (!node) continue;
-      const item = items[i];
-      node.active = !!item;
-      if (!item) continue;
-      NpcDialog.setString(root, npcDialogLayout.paths.actions + slot.node + "/" + slot.label, item.label);
-      NpcDialog.setInteractable(node, !NpcDialog.busy);
-    }
-    const close = npcDialogLayout.buttons.close;
-    NpcDialog.setString(root, npcDialogLayout.paths.actions + close.node + "/" + close.label, getText(npcDialogTexts.close));
-    const closeNode = root.getChildByPath(npcDialogLayout.paths.actions + close.node);
-    // 关闭不受 busy 影响：任务请求卡住时玩家总得能退出
-    if (closeNode) NpcDialog.setInteractable(closeNode, true);
-  }
-
-  /** 动作槽内容：任务优先（接取在左、交付在中）；功能窗不进对话框（#1841），这里只管任务 */
-  private static footerButtons(): FooterButton[] {
-    const result: FooterButton[] = [];
-    if (NpcDialog.hasAction("accept")) {
-      result.push({ label: getText(npcDialogTexts.accept), run: () => void NpcDialog.runAction("accept") });
-    }
-    if (NpcDialog.hasAction("submit")) {
-      result.push({ label: getText(npcDialogTexts.submit), run: () => void NpcDialog.runAction("submit") });
-    }
-    return result;
-  }
-
-  private static runSlot(index: number): void {
-    if (NpcDialog.busy) return;
-    const run = NpcDialog.slotRuns[index];
-    if (run) run();
   }
 
   private static setString(root: Node, path: string, value: string): void {
@@ -247,57 +162,4 @@ export default class NpcDialog {
     const label = node.getComponent(Label);
     if (label) label.string = value;
   }
-
-  private static setInteractable(node: Node, value: boolean): void {
-    const button = node.getComponent(Button);
-    if (button) button.interactable = value;
-  }
-
-  private static hasAction(kind: "accept" | "submit"): boolean {
-    for (let i = 0; i < NpcDialog.actions.length; i++) {
-      if (NpcDialog.actions[i].kind === kind) return true;
-    }
-    return false;
-  }
-
-  private static async runAction(kind: "accept" | "submit"): Promise<void> {
-    if (NpcDialog.busy) return;
-    // #1365：数组顺序固定（可交付在前），取**第一个**同类动作 ——
-    // 取最后一个会让玩家对着「第一个任务」的语境点按钮、实际发出去的却是另一个 questId
-    const action = NpcDialog.actions.find((item) => item.kind === kind) ?? null;
-    if (!action) return;
-    NpcDialog.busy = true;
-    NpcDialog.render();
-    try {
-      if (kind === "accept") {
-        QuestStore.applyStates((await QuestApi.accept({ questId: action.questId })).quests);
-        GameUiHelper.createTipText(getText(npcDialogTexts.accepted));
-      } else {
-        const result = await QuestApi.submit({ questId: action.questId });
-        QuestStore.applyStates(result.quests);
-        GameUiHelper.createTipText(
-          getText(npcDialogTexts.submitted, { exp: result.reward.exp, bindGold: result.reward.bindGold }),
-        );
-      }
-      NpcDialog.close();
-    } catch {
-      // 业务失败文案由请求层统一弹（等级/前置链/材料不足都有具体原因）
-      NpcDialog.busy = false;
-      NpcDialog.render();
-    }
-  }
-}
-
-/** 从服务端带回的该 NPC 任务状态里取「可接 / 可交付」各一个，顺序固定：交付优先 */
-export function actionsOf(quests: QuestState[]): DialogAction[] {
-  const result: DialogAction[] = [];
-  for (let i = 0; i < quests.length && result.length < MAX_ACTIONS; i++) {
-    const q = quests[i];
-    if (q.status === "ready") result.push({ kind: "submit", questId: q.questId });
-  }
-  for (let i = 0; i < quests.length && result.length < MAX_ACTIONS; i++) {
-    const q = quests[i];
-    if (q.status === "available") result.push({ kind: "accept", questId: q.questId });
-  }
-  return result;
 }
