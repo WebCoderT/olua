@@ -94,6 +94,19 @@ input,textarea{font:inherit;color:inherit}
 .panel-body{padding:0 var(--pad-dialog) var(--pad-dialog-y)}
 /* 自定义正文容器直挂 .panel 且是最后一个子元素时，同样保证底部安全距离 */
 .panel > .body:last-child{padding-bottom:var(--safe-dialog-y)}
+
+/* ── 可删除的弹窗脚部 ──
+   .panel-foot 只在有内容时渲染，没有内容就不写这个元素；
+   配合 .panel.is-scroll：head/foot 固定，正文区（.panel-body）自己滚动。 */
+.panel.is-scroll{display:flex;flex-direction:column}
+.panel.is-scroll > .panel-head,.panel.is-scroll > .panel-foot,.panel.is-scroll > .tabs{flex:0 0 auto}
+.panel.is-scroll > .panel-body{flex:1 1 auto;min-height:0;overflow-y:auto}
+.panel-foot{
+  flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:var(--sp-3);
+  padding:var(--sp-4) var(--pad-dialog);border-top:var(--bw-1) solid var(--line-1);
+  background:rgba(0,0,0,.2);border-radius:0 0 var(--r-3) var(--r-3);
+}
+.panel-foot:empty{display:none}
 /* ══════════ 页签（六个多页弹窗统一几何） ══════════ */
 .tabs{display:flex;align-items:center;gap:var(--sp-2);justify-content:center}
 .tab{
@@ -104,6 +117,7 @@ input,textarea{font:inherit;color:inherit}
   color:var(--text-2);transition:all var(--dur-2) var(--ease);
 }
 .tab:hover{border-color:var(--line-4);color:var(--text-1)}
+.tab:disabled,.tab.is-disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.4)}
 .tab.is-on{
   background:linear-gradient(180deg,var(--gold-4),var(--gold-3));border-color:var(--gold-5);
   color:var(--text-on-gold);box-shadow:inset 0 1px 0 rgba(255,255,255,.5);
@@ -162,6 +176,7 @@ input,textarea{font:inherit;color:inherit}
 .field .input{padding-left:42px}
 .field--plain .input{padding-left:var(--sp-6)}
 .input--sm{height:30px;font-size:var(--fs-12)}
+.input:disabled,.input.is-disabled{opacity:.45;cursor:not-allowed;border-style:dashed}
 .checkbox{appearance:none;width:18px;height:18px;border:var(--bw-1) solid var(--gold-2);
   border-radius:var(--r-1);display:grid;place-items:center;cursor:pointer;background:rgba(0,0,0,.3)}
 .checkbox:checked{background:var(--gold-3);border-color:var(--gold-4)}
@@ -317,6 +332,8 @@ input,textarea{font:inherit;color:inherit}
 .select .arw{margin-left:auto;width:10px;height:10px;color:var(--text-4);transition:transform var(--dur-2);flex:0 0 auto}
 .select.is-open .arw{transform:rotate(180deg)}
 .select .ph{color:var(--text-4)}
+.select--sm{height:30px;font-size:var(--fs-12)}
+.select.is-disabled{opacity:.45;cursor:not-allowed;pointer-events:none;border-style:dashed}
 .select-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;padding:6px;
   border:var(--bw-1) solid var(--line-3);border-radius:var(--r-2);
   background:linear-gradient(165deg,var(--surface-3),var(--surface-2));box-shadow:var(--shadow-panel)}
@@ -336,6 +353,7 @@ input,textarea{font:inherit;color:inherit}
 .ck--on::after{content:"";width:8px;height:4px;border-left:2px solid var(--text-on-gold);border-bottom:2px solid var(--text-on-gold);
   transform:rotate(-45deg) translate(1px,-1px)}
 .rd--on::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--text-on-gold)}
+.ck--dis,.rd--dis,.sw--dis{opacity:.4;cursor:not-allowed;pointer-events:none}
 .sw{position:relative;width:34px;height:18px;border-radius:var(--r-pill);border:var(--bw-1) solid var(--line-3);
   background:rgba(0,0,0,.4);cursor:pointer;transition:background var(--dur-2),border-color var(--dur-2);flex:0 0 auto}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
