@@ -3,30 +3,26 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>19 · 地图与线路 · Olua UI</title>
+<title>19 · 地图 · Olua UI</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-.mapd{position:relative;width:600px;height:520px;display:flex;flex-direction:column}
+.mapd{position:relative;width:600px;height:360px;display:flex;flex-direction:column}
 .mapd .panel-body{flex:1;min-height:0;display:flex;flex-direction:column}
 .mview{height:206px;flex:0 0 auto}
 .mview svg{position:absolute;inset:0;width:100%;height:100%}
 .mview .outline{fill:var(--surface-4);fill-opacity:.4;stroke:var(--gold-2);stroke-width:1.2}
 .mview .block{fill:none;stroke:var(--gold-3);stroke-opacity:.6;stroke-width:1.2}
-.chan-sec{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:4px}
-.crow{height:44px;flex:0 0 auto}
-.crow .load{margin-left:auto;display:flex;align-items:center;gap:6px}
-.crow .bar{width:36px;height:5px}
 .tport-sec{flex:1;min-height:0;display:none;flex-direction:column;padding-top:8px}
 .tport-sec .section-title{margin-bottom:8px}
 .tgroup + .tgroup{margin-top:8px}
 .tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
 .tgrid .btn{padding:0 4px;min-width:0;overflow:hidden}
 .tgrid .btn span{margin-left:3px}
-.mapd.is-tport .chan-sec{display:none}
+.mapd.is-tport{height:520px}
 .mapd.is-tport .tport-sec{display:flex}
 </style>
 </head>
@@ -70,31 +66,8 @@
         </div>
         <div class="notice-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span>左键 点击自动寻路 · 右键 点击直接传送（死亡状态不可传送）</span></div>
 
-        <div class="chan-sec">
-          <div class="section-title">选择线路<span class="meta">人多拥挤的线路可以去别的线 · 怪物与掉落各线各一份</span></div>
-          <div class="list">
-            <div class="row crow row--active">
-              <span class="badge badge--gold">当前</span>
-              <div class="row-main"><span class="row-name">1 线</span></div>
-              <span class="load"><span class="bar bar--jade"><span class="bar-fill" style="width:72%"></span></span><span class="tiny amber">较挤</span></span>
-            </div>
-            <div class="row crow">
-              <div class="row-main"><span class="row-name">2 线</span></div>
-              <span class="load"><span class="bar bar--jade"><span class="bar-fill" style="width:38%"></span></span><span class="tiny muted">流畅</span></span>
-            </div>
-            <div class="row crow">
-              <div class="row-main"><span class="row-name">3 线</span></div>
-              <span class="load"><span class="bar bar--jade"><span class="bar-fill" style="width:52%"></span></span><span class="tiny muted">流畅</span></span>
-            </div>
-            <div class="row crow" style="opacity:.55">
-              <div class="row-main"><span class="row-name">4 线</span></div>
-              <span class="load"><span class="bar bar--hp"><span class="bar-fill" style="width:100%"></span></span><span class="tiny ember">已满</span></span>
-            </div>
-          </div>
-        </div>
-
         <div class="tport-sec">
-          <div class="section-title">大陆传送官<span class="meta">选一个目的地，立即传送</span></div>
+          <div class="section-title">选择目的地<span class="meta">选一个目的地，立即传送</span></div>
           <div class="tgroup">
             <div class="cap">主城</div>
             <div class="tgrid">
@@ -133,11 +106,10 @@
   </div>
 
   <div class="onote"><b>操作说明</b><ul>
-    <li><b>打开</b><span>点右上小地图，或世界地图「线路」</span></li>
-    <li><b>关闭</b><span>右上 × 或 Esc</span></li>
+    <li><b>打开</b><span>点右上小地图</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
     <li><b>核心操作</b><span>左键点地面自动寻路，右键直接传送</span></li>
-    <li><b>选线</b><span>下方列表点线路换线，切完角色留在原地</span></li>
-    <li><b>兜底</b><span>满线灰化不可进；死亡状态不可传送</span></li>
+    <li><b>兜底</b><span>死亡状态不可传送</span></li>
   </ul></div>
 </div></div>
 <script src="../stage.js"></script>

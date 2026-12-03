@@ -61,7 +61,7 @@
 /* ── 右上：小地图 ── */
 .map{position:absolute;right:20px;top:14px;width:304px}
 
-/* 地图面板只保留左上角铆钉：右下那一对金点与地图底部的坐标/线路信息挤在一起，去掉 */
+/* 地图面板只保留左上角铆钉：右下那一对金点与地图底部的坐标信息挤在一起，去掉 */
 .map .panel--rivet::after{content:none}
 
 .map .panel{width:304px;height:auto;border-radius:var(--r-3);background:linear-gradient(160deg,rgba(28,20,12,.94),rgba(16,11,7,.9))}
@@ -78,7 +78,7 @@
 .map-rail button .reddot{position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;
   background:var(--ember-3);box-shadow:var(--glow-ember);border:1px solid #2A1209}
 
-/* 排行榜 / 线路已并入左列图标（.map-rail），foot 只剩坐标 */
+/* 排行榜已并入左列图标（.map-rail），foot 只剩坐标 */
 
 /* ── 左中：任务追踪 ── */
 .quests{position:absolute;left:20px;top:300px;width:330px}
@@ -256,7 +256,7 @@
 
     <div class="panel panel--rivet">
       <div class="map-head">
-        <b>沙城 · 黄昏</b><span>· 2 线</span>
+        <b>沙城 · 黄昏</b>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
       </div>
       <div class="map-view">
@@ -283,7 +283,6 @@
     <!-- 功能按钮：小地图正下方，只显示文字名称 -->
     <div class="map-rail">
       <button title="世界地图">世界地图</button>
-      <button title="线路">线路</button>
       <button title="排行榜">排行榜</button>
       <button title="成就">成就</button>
       <button title="消息中心"><span class="reddot"></span>消息中心</button>
@@ -461,7 +460,7 @@
 
 
   <div class="onote"><b>操作说明</b><ul>
-    <li><b>打开面板</b><span>点底部导航按钮（角色/背包/技能/组队/商城）或小地图下方文字按钮（世界地图/线路/排行榜/成就/消息中心/设置/声音）</span></li>
+    <li><b>打开面板</b><span>点底部导航按钮（角色/背包/技能/组队/商城）或小地图下方文字按钮（世界地图/排行榜/成就/消息中心/设置/声音）</span></li>
     <li><b>关闭</b><span>面板右上 × 或 ESC</span></li>
     <li><b>设置快捷键</b><span>打开技能面板 → 按住技能图标拖到底部快捷栏槽位（1-9、0），松手即设置，原键位直接覆盖</span></li>
     <li><b>挂机</b><span>点「挂机」小钮开启自动战斗；活动从右上活动区进（图标+文字）</span></li>
