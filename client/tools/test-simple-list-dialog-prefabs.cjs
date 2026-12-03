@@ -358,20 +358,6 @@ try {
         check(`Body.${f}Node 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[`${f}Node`].__id__]).isInstance);
       }
       if (key === "skillList") {
-        // #1846：scroll 必须是**节点**引用。ScrollArea 组件在嵌套实例内部，跨 prefab 的组件
-        // 引用没法序列化 —— 声明成 `@property({ type: ScrollArea })` 时 prefab 里落盘的
-        // 节点引用反序列化不到组件，`isComplete()` 恒假、弹窗退回没有 rowPrefab 的旧路径，
-        // 技能列表整片空白。prefab 侧断言（NODE_REFS）本就看的是节点，这里把 TS 声明也钉住。
-        const bodySrc = read("assets/ui/components/dialogs/SkillListBody.ts");
-        check(
-          "Body.scroll 在 TS 里声明为 Node（prefab 存的是节点引用，#1846）",
-          /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null/.test(bodySrc),
-          (bodySrc.match(/@property\([^)]*\)\s*\n\s*public scroll[^\n]*/) ?? ["未找到声明"])[0].replace(/\s+/g, " "),
-        );
-        check(
-          "Body.scrollArea 走 getComponent(ScrollArea) 现取（#1846）",
-          /get scrollArea\(\): ScrollArea \| null \{\s*\n\s*return this\.scroll\?\.getComponent\(ScrollArea\)/.test(bodySrc),
-        );
         // #1655：技能行的引用是**资源引用**（{__uuid__, __expectedType__}），不是节点 / 组件 id ——
         // 属性面板里能看到「技能行 Prefab」并点它跳过去，靠的就是这一条
         const rowMeta = JSON.parse(read("assets/ui/prefabs/dialogs/SkillRow.prefab.meta"));

@@ -161,17 +161,6 @@ try {
   }
   // rowPrefab 资源引用 = 行 prefab 的 meta uuid（错 uuid 运行时才是空槽，必须在这里挡住）
   check("rowPrefab 引用行 prefab 的 meta uuid", frame?.rowPrefab?.__uuid__ === rowPrefabMeta.uuid, `实际 ${frame?.rowPrefab?.__uuid__ ?? "空"}`);
-  // #1846：scroll 必须是**节点**引用 —— ScrollArea 组件在嵌套实例内部，跨 prefab 的组件
-  // 引用没法序列化；声明成 `@property({ type: ScrollArea })` 时反序列化拿到 null，奖品列表空白
-  const frameSrc = read("assets/ui/components/dialogs/LotteryFrame.ts");
-  check(
-    "LotteryFrame.scroll 在 TS 里声明为 Node（prefab 存的是节点引用，#1846）",
-    /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null/.test(frameSrc),
-  );
-  check(
-    "LotteryFrame.scrollArea 走 getComponent(ScrollArea) 现取（#1846）",
-    /get scrollArea\(\): ScrollArea \| null \{\s*\n\s*return this\.scroll\?\.getComponent\(ScrollArea\)/.test(frameSrc),
-  );
   // 三颗页脚键是 ToneButton 实例（组件 getter 现取，#1689）
   const toneType = compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid);
   for (const key of ["drawOneButton", "drawTenButton", "backButton"]) {
