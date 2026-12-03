@@ -136,7 +136,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="cap">设计参数 · 全量组件与界面</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
-       所有 32 个界面（4 个场景 + 28 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
+       所有 33 个界面（4 个场景 + 29 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
        组件一览就在本页下方组件区，不另开总览页。</p>
   </header>
 
@@ -169,7 +169,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <table class="spec">
       <tr><th>令牌</th><th>值</th><th>用途</th></tr>
       <tr><td>--sp-2 … --sp-16</td><td>4 → 80</td><td>组件内边距、区块间距、栅格间隙</td></tr>
-      <tr><td>--pad-dialog</td><td>20 / 14</td><td>弹窗左右 20、上下 14（32 个弹窗统一）</td></tr>
+      <tr><td>--pad-dialog</td><td>20 / 14</td><td>弹窗左右 20、上下 14（33 个弹窗统一）</td></tr>
       <tr><td>--gap-row</td><td>6</td><td>列表行间距</td></tr>
       <tr><td>--gap-slot</td><td>3</td><td>背包格子间距（客户端原值）</td></tr>
       <tr><td>--r-1 … --r-4</td><td>2 / 4 / 6 / 10</td><td>格子内嵌 / 卡片输入按钮 / 面板弹窗 / 大块与常驻小窗</td></tr>
@@ -733,7 +733,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 32</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 33</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -836,7 +836,7 @@ const SCREENS = [
   ['01','login','登录','账号密码 / 选区弹窗(#state=zone) / 职业预览 / 公告','Login.ts + ZoneSelectDialog'],
   ['02','role-select','选择角色','角色网格 / 创建 / 管理模式删除','RoleSelector.ts'],
   ['03','loading','加载过场','进度 / 配置与资源阶段 / 失败重试','Loading.ts'],
-  ['04','hud','主界面 HUD','左上角色条三行（名字+「1转100级」/ 绑定元宝 / 贵族0） / 血蓝球 / 快捷栏 / 右上「活动条(平铺一行) + 小地图(标题不带箭头) + 功能按钮一行 5 颗(无世界地图钮，点地图/M 键开总览)」 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 三扇 HUD 窗无铆钉点 / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
+  ['04','hud','主界面 HUD','左上角色条三行（名字+「1转100级」/ 绑定元宝 / 贵族0） / 血蓝球 / 快捷栏 / 成长入口行 5 颗（称号/元神/转生/时装/贵族，悬在导航上方） / 右上「活动条(平铺一行) + 小地图(标题不带箭头) + 功能按钮一行 5 颗(无世界地图钮，点地图/M 键开总览)」 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 三扇 HUD 窗无铆钉点 / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
   ['05','bag','背包','66 格网格 / 悬停速览 / 穿戴 / 整理 / 回收 / 拖出面板丢弃（无丢弃按钮，松手弹确认）/ 自动回收 #32 · 自动使用 #33','BagDialog.ts'],
   ['06','role-info','角色信息','760×570：左内观 320 宽满宽立绘 / 中装备两列（左5+右5）+ 下 3（甲居中）/ 右基础属性单列 + 属性加点 / 转生 → #29','RoleInfoDialog.ts'],
   ['07','skill','技能','技能列表 / 单击图标看详情 / 按住图标拖到快捷栏设键（无快捷键弹窗）','SkillListDialog.ts'],
@@ -865,6 +865,7 @@ const SCREENS = [
   ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
   ['32','auto-assist','自动回收','520×460：部位×等级段三列勾选 / 一键回收两步确认 / 底部持续开关','AutoRecycleDialog.ts'],
   ['33','auto-use','自动使用','520×420：药品 / 货币 / 升级卷轴三列勾选，勾选即生效无确认按钮 / 装备·回城石·材料不进清单 / 空态（#state=empty）','AutoUseDialog.ts'],
+  ['34','noble','贵族等级','800×460 成长线骨架：左列档位×门槛 / 中栏当前档+充值进度条 / 右栏本档特权 / 纯展示无确认 / 空态（#state=empty）','NobleDialog.ts'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
