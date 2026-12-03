@@ -241,14 +241,20 @@ function addSpriteButton(b, parentId, opt = {}) {
  * 本体缺省 = 登录页账号框那档（408×44 / 字号 14 / 行高 34 / 占位 "请输入" / 不掩码）。
  * `opt.placeholder` 同时打 `_placeholder`（运行时占位）与 `PLACEHOLDER_LABEL._string`
  * （编辑器显示）—— 两者不同源就会出现「编辑器一套、运行时一套」的分叉。`opt.password`
- * 掩码、`opt.textWidth` 压窄 label 内容尺寸（图标占位更宽的界面用）。
- * 消费方拿到占位节点后 `getComponent(EditBox)` 直取（EditBox 挂实例根）。
+ * 掩码。消费方拿到占位节点后 `getComponent(EditBox)` 直取（EditBox 挂实例根）。
+ *
+ * **几何必须写全**：根 / 底板 / 编辑区 / 两枚 label 四层一起改。只改根（`_contentSize`）
+ * 会造出「框里有框 + 文字跑到框外」—— 底板是 GlassPanel 实例（自己 408×44 的 override），
+ * 两枚 label 的 406×44 与 `(-202, 22)` 也是按 408×44 烘死的；输入框一旦不是缺省尺寸，
+ * 这三层就与根错位（13 页页脚的 460×32 就踩了这个坑）。
  */
 function addInputField(b, parentId, opt = {}) {
   const part = LIB_PARTS.inputField;
-  const overrides = geometryOverrides(part.root, opt);
+  const w = opt.w ?? 408;
+  const h = opt.h ?? 44;
+  const overrides = geometryOverrides(part.root, { w, h, x: opt.x, y: opt.y, active: opt.active });
   // 图标槽（#1826）：frame 走 override 给（编辑器可见），active=true 才占位；
-  // edit 区几何按两侧槽宽让位（引擎 SIZE_CHANGED → label 自动重摆，运行时 InputField.applyLayout 兜底）
+  // 编辑区几何按两侧槽宽让位（与 InputField.applyLayout 同一套算法）
   const slotWidth = 40;
   let left = 0;
   let right = 0;
@@ -262,12 +268,22 @@ function addInputField(b, parentId, opt = {}) {
     overrides.push({ node: "suffix_icon", path: ["_active"], value: true });
     overrides.push({ comp: "suffix_icon|cc.Sprite", path: ["_spriteFrame"], value: opt.suffixFrame });
   }
-  if (opt.editWidth != null && opt.w != null) {
-    // edit 区让位几何（与 InputField.applyLayout 同一套算法：贴左槽右缘、宽度补满余下）
-    const x = -(opt.w ?? 0) / 2 + left + opt.editWidth / 2;
-    overrides.push({ node: "edit", path: ["_lpos"], value: vec3(x, 0, 0) });
-    overrides.push({ node: "edit", path: ["_contentSize"], value: size(opt.editWidth, opt.h ?? 44) });
+  const editWidth = opt.editWidth ?? Math.max(w - left - right, 0);
+  overrides.push({ node: "edit", path: ["_lpos"], value: vec3(-w / 2 + left + editWidth / 2, 0, 0) });
+  // `_contentSize` 在 **UITransform 组件**上，不在节点上 —— override 目标写成 `node` 只会
+  // 往 Node 实例写一个不存在的字段，引擎静默忽略（`_lpos` 反过来只在节点上，目标写组件也无效）。
+  overrides.push({ comp: "edit|cc.UITransform", path: ["_contentSize"], value: size(editWidth, h) });
+  // 两枚 label 是 `edit` 的子节点、anchor (0,1)（左上）：宽 = 编辑区 − 2（左右各留 1px），
+  // 位置 = 编辑区左上角内缩 2 / 顶部对齐（label 高 = 编辑区高，`_verticalAlign` CENTER 让字居中）
+  const labelWidth = Math.max(editWidth - 2, 0);
+  for (const labelName of ["TEXT_LABEL", "PLACEHOLDER_LABEL"]) {
+    overrides.push({ comp: `${labelName}|cc.UITransform`, path: ["_contentSize"], value: size(labelWidth, h) });
+    overrides.push({ node: labelName, path: ["_lpos"], value: vec3(-editWidth / 2 + 2, h / 2, 0) });
   }
+  // 底板是本 prefab 内的 GlassPanel 组件载体：尺寸必须跟着根走，否则「框里还有一层框」。
+  // （底板当初若做成 GlassPanel 实例，这条 override 会落在「实例里套实例」的内部组件上，
+  //  引擎展开本件时目标还没展开、targetMap 里查不到，静默跳过 —— 所以本体改成内联。）
+  overrides.push({ comp: "plate|cc.UITransform", path: ["_contentSize"], value: size(w, h) });
   if (opt.placeholder != null) {
     overrides.push({ comp: "edit|cc.EditBox", path: ["_placeholder"], value: opt.placeholder });
     // 两枚 cc.Label 分属 TEXT_LABEL / PLACEHOLDER_LABEL 宿主，键必须带宿主名区分
@@ -276,7 +292,7 @@ function addInputField(b, parentId, opt = {}) {
   if (opt.password != null) {
     overrides.push({ comp: "edit|cc.EditBox", path: ["_inputFlag"], value: opt.password ? 0 : 5 });
   }
-  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides });
+  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
 }
 
 module.exports = {

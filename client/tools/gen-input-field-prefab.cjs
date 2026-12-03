@@ -11,7 +11,9 @@
  * - 根节点 `InputField`：UITransform + `cc.EditBox`（`_textLabel` / `_placeholderLabel`
  *   指向两枚 label 子节点；`_background` 给 null —— 底板是 GlassPanel 实例不是 Sprite，
  *   引擎的 `_syncSize` 只在有 background 时才碰它）。
- * - `plate`：GlassPanel 实例（输入框底板，缺省 = 登录页那款 sunken 底 + 描边圆角 4）。
+ * - `plate`：GlassPanel **组件载体**（内联画，非 lib 实例）—— 输入框底板，缺省 = 登录页
+ *   那款 sunken 底 + 描边圆角 4。内联的理由见 build 内注释（实例内部组件的尺寸 override
+ *   命中不了）。
  * - `TEXT_LABEL` / `PLACEHOLDER_LABEL`：内联 cc.Label（lib 基础件内部允许内联）——
  *   名字是引擎约定，必须一字不差；字体烘 TextLabel 同款 TTFFont（uuid 现读）。
  *
@@ -27,7 +29,6 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { PrefabBuilder, TOKENS, scriptType, vec2, color } = require("./lib/prefab-builder.cjs");
-const { addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const ASSETS = path.join(PROJECT_ROOT, "assets");
@@ -110,12 +111,21 @@ function build() {
 
   // 结构（#1826 Web UI 库式：图标是组件内置槽位，文字区自动让位）：
   //   InputField（本组件 + UITransform）
-  //   ├─ plate        GlassPanel 实例底板
+  //   ├─ plate        GlassPanel 组件载体底板（**第一个子节点**：Graphics 按兄弟顺序画，
+  //   │               排最后会盖住文字 —— 实机「框里还有一层框、字看不见」就是这么来的）
   //   ├─ prefix_icon  内联 cc.Sprite 槽（缺省隐藏）
   //   ├─ suffix_icon  内联 cc.Sprite 槽（缺省隐藏）
   //   └─ edit         cc.EditBox 挂它（几何避开两侧槽）→ TEXT_LABEL / PLACEHOLDER_LABEL
   // EditBox 必须在 edit 子节点上：引擎 _updateLabelPosition / _resizeChildNodes 以
   // **EditBox 所在节点的尺寸**摆 label（SIZE_CHANGED → 自动重摆），icon 让位 = 缩 edit 区。
+  //
+  // 底板（GlassPanel **组件载体**，不是 GlassPanel 实例）：本件是 lib 基础件，内部不复用 lib
+  // 实例（同 ScrollView 内联口径）。用实例的话，宿主对底板的尺寸 override 会打在
+  // 「实例里套实例」的内部组件上 —— 引擎展开 InputField 时 GlassPanel 还没展开、targetMap
+  // 里没有它的 UITransform，override 被静默跳过（13 页输入框就成这样：根 460×32、底板
+  // 还是本体的 408×44）。内联后尺寸 override 直接命中本 prefab 的组件。
+  const plate = b.glassPanel("plate", root, { w: W, h: H, fill: P.fieldFill, border: P.line, radius: 4 });
+
   const edit = b.node("edit", root);
   b.ui(edit, W, H);
 
@@ -186,17 +196,17 @@ function build() {
   const prefixIcon = iconSlot("prefix_icon", -W / 2 + ICON_SLOT / 2);
   const suffixIcon = iconSlot("suffix_icon", W / 2 - ICON_SLOT / 2);
 
-  // InputField.ts 组件挂根：editNode / prefixIconNode / suffixIconNode 引用 + 让位常量
+  // InputField.ts 组件挂根：editNode / prefixIconNode / suffixIconNode / plateNode 引用 + 让位常量
+  // （`plateNode` 走 @property 引用，不写节点名字面量 —— `audit-config-leak` 的 nodeName 规则）
   b.custom(SCRIPT_META, root, {
     editNode: { __id__: edit },
     prefixIconNode: { __id__: prefixIcon },
     suffixIconNode: { __id__: suffixIcon },
+    plateNode: { __id__: plate },
     prefixWidth: ICON_SLOT,
     suffixWidth: ICON_SLOT,
   });
 
-  // 底板（GlassPanel 实例，编辑器现画）：压在最下；差异（配色 / 圆角）走 override
-  addGlassPanel(b, root, { name: "plate", w: W, h: H, fill: P.fieldFill, border: P.line, radius: 4 });
 
   const out = b.finish("ui/prefabs/lib");
   console.log(`InputField.prefab：${out.nodes} 节点 / ${out.components} 组件 → ${out.path}`);
