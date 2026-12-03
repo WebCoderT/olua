@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, Button, Color, Graphics, isValid, Label, Layout, Mask, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import { Animation, Button, Color, Graphics, isValid, Label, Mask, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
@@ -18,16 +18,13 @@ import { Role } from "../../../entities/Role";
 import type { AttrPointKey } from "../../../types/role";
 import { SpeedRate } from "../../../types/animation";
 import { BattleAttributes } from "../../../types/common";
-import { EQUIPMENT_TYPE } from "../../../types/good";
+import { goodShowAttributesLabel } from "../../../configs/good";
+import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { goodShowAttributesLabel } from "../../../configs/good";
 import { getRankLevel } from "../../../configs/game-config";
-import { clearChildren } from "../../utils/node/NodeTree";
-import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleAttributeListLayout, roleInfoBarLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
-import { applyColumnStyle, createText } from "./ui-parts";
+import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleInfoBarLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
 import { createToneButton } from "./dialog-builder";
-import { formatAttributeValue } from "./item-parts";
 
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
 
@@ -144,16 +141,29 @@ export function createAvatarPortrait(role: Role, position: Vec2 = new Vec2(), si
     return frame;
   }
 
-  /** 创建装备插槽（名称即装备类型，便于按类型查找） */
-export function createEquipmentSlot(type: EQUIPMENT_TYPE, imageSrc: string, size: Size = equipmentSlotLayout.slotSize) {
-    const slot = UiHelper.createSprite(`equipment_slot_${type}`, imageSrc, new Vec2(), size);
-    slot.name = type;
-    return slot;
+  /**
+   * 创建属性标签（装备详情 / 商城卡共用，dialog-builder 消费）
+   * @param value 属性值：装备是固定值 [v, v]、角色等级属性是浮动区间 [min, max]
+   */
+export function createAttributeLabel(key: keyof BattleAttributes, value: readonly number[] | number, size: Size = new Size(220, 20)) {
+    const attributeLabel = UiHelper.createFlexRow(key, 10, new Vec2(), size);
+
+    const icon = createVectorDot("icon", T.gold[3], new Vec2(), new Size(10, 10));
+    attributeLabel.addChild(icon);
+
+    const label = UiHelper.createLabel(key, goodShowAttributesLabel.get(key), Color.WHITE, 12, new Vec2(), new Size(50, size.height));
+    label.getComponent(Label).horizontalAlign = Label.HorizontalAlign.LEFT;
+    attributeLabel.addChild(label);
+
+    const attribute = UiHelper.createLabel(key, formatAttributeValue(value), Color.WHITE, 12, new Vec2(), new Size(size.width - 20 - 50 - 10, size.height));
+    attributeLabel.addChild(attribute);
+
+    return attributeLabel;
   }
 
   /**
    * 创建装备槽的「更好装备」提示角标（槽位右上角的小圆牌，几何与配色见 configs/layout/panels.equipmentSlotLayout.upgradeHint）
-   * 只负责创建（默认隐藏，显隐由 EquipmentSlotGroup.updateUpgradeHint 控制）：
+   * 只负责创建（默认隐藏，显隐由 RoleInfoBody.refreshHints 控制）：
    * Graphics 自绘圆底（不依赖底图）+ 文案（configs/texts.label_equip_upgrade_hint）
    */
 export function createEquipmentUpgradeHint() {
@@ -438,55 +448,6 @@ export function getRankHeadText(rank: number): string {
     const config = getRankLevel(rank);
     return config ? getText("label_rank_head", { rank: config.label }) : "";
   }
-
-  /**
-   * 创建属性标签
-   * @param value 属性值：装备是固定值 [v, v]、角色等级属性是浮动区间 [min, max]
-   */
-export function createAttributeLabel(key: keyof BattleAttributes, value: readonly number[] | number, size: Size = new Size(220, 20)) {
-    const attributeLabel = UiHelper.createFlexRow(key, 10, new Vec2(), size);
-
-    const icon = createVectorDot("icon", T.gold[3], new Vec2(), new Size(10, 10));
-    attributeLabel.addChild(icon);
-
-    const label = UiHelper.createLabel(key, goodShowAttributesLabel.get(key), Color.WHITE, 12, new Vec2(), new Size(50, size.height));
-    label.getComponent(Label).horizontalAlign = Label.HorizontalAlign.LEFT;
-    attributeLabel.addChild(label);
-
-    const attribute = UiHelper.createLabel(key, formatAttributeValue(value), Color.WHITE, 12, new Vec2(), new Size(size.width - 20 - 50 - 10, size.height));
-    attributeLabel.addChild(attribute);
-
-    return attributeLabel;
-  }
-
-  /**
-   * 为已有节点施加"角色属性列表"样式并填充属性条目（组件自身即列表容器时使用）
-   * 结构：基础属性标题 + 各属性行
-   *
-   * **不再有「特殊属性」分节标题**（#470）：那一节从来没有行跟着（全仓只有这一处
-   * 调用 `createAttributeLabel`），空标题白占一行高度，还正好压在最上面那枚功能按钮上。
-   * 等特殊属性真的接入（幸运 / 准确之类）时再加标题 —— 加的时候同步 `roleAttributeListLayout`
-   * 的高度上限，见那份配置的注释。
-   * @param node 目标节点
-   * @param role 角色数据
-   * @param position 位置
-   * @param size 尺寸
-   * @returns 该节点的 Layout 组件
-   */
-export function applyRoleAttributeListStyle(node: Node, role: Role, position: Vec2 = roleAttributeListLayout.position, size: Size = roleAttributeListLayout.size) {
-    const layout = applyColumnStyle(node, roleAttributeListLayout.spacing, position, size);
-    layout.resizeMode = Layout.ResizeMode.CONTAINER;
-    layout.padding = roleAttributeListLayout.padding;
-    node.getComponent(UITransform).setAnchorPoint(0.5, 1);
-    // 重复调用即刷新（装备穿脱等改变属性后重建条目，旧条目真正销毁）
-    clearChildren(node);
-    node.addChild(createText("role_basic_attributes", getText("label_attributes_base"), 14, new Vec2(), new Size(size.width, roleAttributeListLayout.titleHeight)));
-    for (const element of goodShowAttributesLabel.keys()) {
-      node.addChild(createAttributeLabel(element, role[element], new Size(size.width, roleAttributeListLayout.rowHeight)));
-    }
-    return layout;
-  }
-
 
 
   /**
