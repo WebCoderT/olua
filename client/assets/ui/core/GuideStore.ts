@@ -45,7 +45,8 @@ export default class GuideStore {
   static reset(): void {
     this.progress = null;
     this.moved = 0;
-    this.emit();
+    // #1857 批 7：组合根已先退订，这里连残留订阅一起清，reset 不再往已销毁节点 emit
+    this.listeners = [];
   }
 
   /** 当前进度（界面读它画「第几步 / 共几步」） */

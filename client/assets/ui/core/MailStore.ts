@@ -132,7 +132,9 @@ export default class MailStore {
   /** 切角色 / 回登录：收件箱是「这个角色的」（页签回到「全部」） */
   static clear(): void {
     this.state = { data: null, loading: false, failed: false, busyId: "", channel: "all" };
-    this.emit();
+    // #1857 批 7：会话结束清仓，订阅者已随场景销毁（传送 / 退出会绕过弹窗 onClose）；
+    // 再 emit 就是往已销毁节点回调。清仓语义 = 连订阅一起清，不通知任何人。
+    this.listeners = [];
   }
 
   /** 订阅变化（弹窗打开期间挂上；返回退订函数） */

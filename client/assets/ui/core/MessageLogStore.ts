@@ -71,9 +71,10 @@ export default class MessageLogStore {
    * 有变动才 emit —— `Game.onDestroy` 里是「先 dispose 面板再 clear」，空仓时连通知都省掉。
    */
   static clear(): void {
+    // #1857 批 7：先清订阅再判空 —— 空仓但残留订阅者时也要收口（场景卸载路径）
+    this.listeners = [];
     if (!this.entries.length) return;
     this.entries = [];
-    this.notify();
   }
 
   /** 订阅变化（返回取消函数；面板销毁时退订） */

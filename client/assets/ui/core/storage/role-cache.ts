@@ -40,6 +40,16 @@ export default class RoleCache {
    */
   private static cache: Role[] = [];
 
+  /**
+   * 已补齐默认值的角色（#1857 批 7）
+   *
+   * findOnlineRole 是全仓热路径（115 处调用，含每帧死亡检测与战斗帧落账）；
+   * 早期版本每次读都跑整段旧档迁移 —— 背包 + 仓库逐格规整在 60fps 下是纯浪费。
+   * 缓存里是共享引用，同一角色补齐一次就够。首次补齐发生在 Game.start 的
+   * `await loadGameConfig()` 之后（基础攻击表已就绪），不会漏清老档绑的基础攻击。
+   */
+  private static migratedRoles = new WeakSet<Role>();
+
   /** 获取角色列表（返回缓存本体，不是副本 —— 改动即时全局可见） */
   static getRoles(): Role[] {
     return this.cache;
@@ -200,12 +210,12 @@ export default class RoleCache {
     sys.localStorage.removeItem("selectedRole");
   }
 
-  /** 获取当前在线角色（每次读取都会补齐存档缺失的字段，见 ensureRoleDefaults） */
+  /** 获取当前在线角色（补齐只做一次，见 ensureRoleDefaults 的幂等短路） */
   static findOnlineRole() {
     const selectedRole = sys.localStorage.getItem("selectedRole");
     const role = this.cache.find((i) => i.id === selectedRole);
     // 缓存里的对象来自服务端快照（非 Role 实例），字段可能缺后续版本新增的部分，
-    // 统一在这里补齐，避免各调用方（快捷键栏/快捷键设置/写回）各自处理
+    // 统一在这里补齐（同一对象只补一次，热路径零开销），避免各调用方各自处理
     if (role) this.ensureRoleDefaults(role);
     return role;
   }
@@ -272,6 +282,8 @@ export default class RoleCache {
    * - 背包：旧存档格子存的是物品快照对象，迁移为 { id, count }（物品数据经配置表实时解析）
    */
   static ensureRoleDefaults(role: Role) {
+    // #1857 批 7：共享引用 + 热路径读取，补齐过就短路（WeakSet 不挡 GC，换角色对象自然失效）
+    if (this.migratedRoles.has(role)) return;
     MpHelper.ensureDefaults(role);
     HpHelper.ensureDefaults(role);
     // #597 起服务端建号发空对象（槽位名是客户端枚举的事）—— 按 EQUIPMENT_TYPE 枚举补齐缺失槽；
@@ -344,5 +356,6 @@ export default class RoleCache {
     // 新手引导（#402）：读不到 guide 的存档 = 引导上线前就在的角色 → 补成「已完成」，
     // 老号不该突然被弹一脸引导；新角色的 guide 由 Role 构造函数写入第 0 步
     role.guide = normalizeGuideProgress(role.guide, guideStepCount());
+    this.migratedRoles.add(role);
   }
 }
