@@ -1,7 +1,7 @@
 import { npcFeatureHandlers, type NpcFeatureKey } from "./game-config";
 import AchievementDialog from "../ui/components/dialogs/AchievementDialog";
 import AnnouncementBoardDialog from "../ui/components/dialogs/AnnouncementBoardDialog";
-import AttrAllocateDialog from "../ui/components/dialogs/AttrAllocateDialog";
+import RoleInfoDialog from "../ui/components/dialogs/RoleInfoDialog";
 import AutoRecycleDialog from "../ui/components/dialogs/AutoRecycleDialog";
 import AutoUseDialog from "../ui/components/dialogs/AutoUseDialog";
 import BagDialog from "../ui/components/dialogs/BagDialog";
@@ -63,7 +63,8 @@ const HANDLERS: Record<NpcFeatureKey, () => void> = {
   // 两个现成形态分别是称号总览与战魂总览（#1406 / #1428）
   titleWardrobe: () => new TitleWardrobeDialog().open(),
   soulWardrobe: () => new SoulWardrobeDialog().open(),
-  attr: () => new AttrAllocateDialog().open(),
+  // 属性加点（#1851）：独立属性弹窗已删，NPC 功能入口直接开角色弹窗（右栏内联加点）
+  attr: () => new RoleInfoDialog().open(),
   skill: () => new SkillListDialog().open(),
   announcement: () => new AnnouncementBoardDialog().open(),
   autoRecycle: () => new AutoRecycleDialog().open(),

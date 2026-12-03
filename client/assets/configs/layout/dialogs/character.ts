@@ -1,7 +1,8 @@
 /**
- * 角色线弹窗（角色信息 / 时装 / 技能列表 / 属性分配 / 技能快捷键）布局
+ * 角色线弹窗（角色信息（含内联属性加点） / 时装 / 技能列表 / 技能详情）布局
  *
- * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
+ * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2）。属性分配弹窗已随 06 稿退役（#1851）：
+ * 加点内联进角色信息右栏，见 roleInfoDialogLayout.alloc。
  */
 import { Size, Vec2 } from "cc";
 import { T } from "../tokens";
@@ -15,14 +16,39 @@ export const roleInfoDialogLayout = {
   // 内观（role_in_show：衣服 + 武器）作为原点包装节点直接挂在弹窗上原样全显；
   // #1089 的层级修复保留（内观最先挂，装备槽等兄弟画在它之上）。
   /**
-   * 「属 性」入口按钮（稿 .entries .btn：76 宽、f12、ghost 档；宽度取 84 = 稿的列宽）
+   * 属性加点内联段（#1851，稿 .ri-add：贴右栏底部；几何与生成器 gen-role-info-prefab.cjs
+   * 的 ALLOC 快照同源）。分隔线 + 段头（属性加点 / 可用点数 / 洗点）在 prefab；
+   * 四行是数据驱动的（力量 / 敏捷 / 体质 / 精神），运行时挂进 rows 容器。
    *
-   * 新稿没有入口列：社交 / 时装 / 转生 / 自动穿戴都不在角色信息里（前三者走 NPC 入口，
-   * 见 configs/npcClicks；自动穿戴退役）。属性按钮暂以单键居中放在底部空条，
-   * 等属性加点内联进右栏后整颗退役（届时 entryButton 一并删）。
+   * 「属 性」入口按钮已随稿删除（#1851）：加点就在本弹窗右栏，独立的属性弹窗
+   * （AttrAllocateDialog）整体退役，NPC「属性」功能改开本弹窗（configs/npcClicks）。
    */
-  entryButton: { size: new Size(84, 32), fontSize: T.fontSize.f12 },
-  attrButton: { name: "role_attr_button", position: new Vec2(0, -240), text: "属 性" },
+  alloc: {
+    /** 分隔线（稿 .ri-add > .divider；186 = 右栏列宽，T.line[1]） */
+    divider: { name: "role_alloc_divider", x: 264, y: -129, width: 186 },
+    /** 段头：属性加点（金，左对齐）/ 可用点数（jade，运行时写数字）/ 洗点按钮（danger，右贴列缘） */
+    title: { name: "role_alloc_title", x: 171, y: -153, width: 64, height: 18, fontSize: T.fontSize.f13 },
+    points: { name: "role_alloc_points", x: 237, y: -153, width: 62, height: 16, fontSize: T.fontSize.f12 },
+    reset: { name: "role_alloc_reset", x: 328, y: -153, size: new Size(58, 24), fontSize: T.fontSize.f12 },
+    /** 四行容器（顶锚 + 纵向 Layout，spacing 8；行 186×24 运行时挂） */
+    rows: { name: "role_alloc_rows", x: 264, y: -141, width: 186, height: 120, gap: 8 },
+    /** 单行（稿 .arow：名称 / 作用说明 / 已分配点数 / 「＋」） */
+    row: {
+      width: 186,
+      height: 24,
+      /** 名称列（左对齐）：力量 / 敏捷 / 体质 / 精神 */
+      nameWidth: 34,
+      nameFontSize: T.fontSize.f13,
+      /** 作用说明（左对齐、小字）：物理攻击 / 暴击率 / 生命上限 / 物防 / 法攻 / 法力 */
+      descWidth: 76,
+      descFontSize: T.fontSize.f10,
+      /** 已分配点数（右对齐，固定一格） */
+      valueWidth: 28,
+      valueFontSize: T.fontSize.f13,
+      /** 「＋」按钮：贴行右缘 */
+      add: { size: new Size(24, 20), fontSize: T.fontSize.f12 },
+    },
+  },
 };
 
 /**
@@ -31,19 +57,23 @@ export const roleInfoDialogLayout = {
  * 与 `dialogFramePrefab` 同一套做法：prefab 里的固定节点名登记在这里，
  * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
  *
- * 组件引用（13 个装备槽分组、属性列表、三个入口）**不走名字查找**，而是 prefab 序列化的
- * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处，以及两处纯结构标记。
+ * 组件引用（13 个装备槽分组、属性列表、属性加点段）**不走名字查找**，而是 prefab 序列化的
+ * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处。
  */
 export const roleInfoDialogPrefab = {
   nodes: {
     /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
     inShowSlot: "in_show_slot",
-    /** 仅编辑器可见的预览块（真底板/标题/眉题/关闭键/占位；运行时整块隐藏） */
     /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
     attributeTitle: "role_basic_attributes",
-    /** 属性行内的名称与数值（行节点名 = BattleAttributes 的 key，值是运行时快照） */
+    /** 属性行内的名称与数值（行节点名 = 运行时快照的 key，值是运行时快照） */
     attributeName: "name",
     attributeValue: "value",
+    /** 属性加点段的段头标题与可用点数（#1851） */
+    allocTitle: "role_alloc_title",
+    allocPoints: "role_alloc_points",
+    /** 加点四行的容器（行是数据驱动的，运行时挂） */
+    allocRows: "role_alloc_rows",
   },
 };
 
@@ -210,90 +240,6 @@ export const skillListDialogLayout = {
 
 //#endregion
 
-//#region 属性弹窗（#833 加点；22-attributes 稿改为总览＋加点合一）
-
-/**
- * 属性弹窗布局（22-attributes 稿：420×460，panel--rivet）
- *
- * 替换 06 稿时代的 320×300 加点小弹窗：角色信息「属性」入口改开本窗。
- * 三段自上而下（一屏看完）：剩余属性点 → 战斗属性总览（两列 10 项）→ 四维加点。
- * 战斗属性数值全部来自服务端 roleUpdate 下发的
- * `BattleAttributes`（装备/称号/战魂/军衔加成已汇总），客户端零计算、只展示。
- *
- * 洗点条已移除（#1113）：客户端不再提供洗点入口（服务端接口保留）；
- * 洗点区腾出后弹窗 580 → 460 收拢，底栏说明贴住加点行。
- *
- * 四行加点固定（力量 / 敏捷 / 体质 / 精神），不用 ScrollView。行内从左到右：
- * 名称、已分配点数、作用说明、「+」按钮。说明列故意只写「物理攻击」这类短语
- * 而不是百分比：系数在服务端（`growth_scalars.attrPointRatio`，运营随时能改），
- * 界面上写死「每点 +0.5%」就是第二个真相 —— 改配置那天它会开始骗人。
- *
- * y 坐标按 22 稿逐段折算（中心原点、向上为正；头部下沿距顶 44 由 createDialog 统一画）。
- */
-
-export const attrAllocateDialogLayout = {
-  /** 段标题共用几何（#1115 批次 3 收编组件内联）：贴内容左缘（points 宽 388 → x = −194 + 60）+ 文本框 */
-  sectionTitle: { x: -134, size: new Size(120, 18) },
-  name: "attr_allocate_dialog",
-  title: "属性",
-  size: new Size(420, 460),
-  /** 剩余点数行（稿 .pt-row）：左灰标签 + 右金色数值，加完就地改数字，不重开弹窗 */
-  points: {
-    name: "attr_points",
-    y: 211,
-    width: 388,
-    height: 18,
-    label: { x: -119, width: 150, fontSize: T.fontSize.f13, color: T.text[3] },
-    value: { name: "attr_points_value", x: 144, width: 100, fontSize: T.fontSize.f16, color: T.gold[4] },
-    /** 行下沿细分隔线（稿 .pt-row 的 border-bottom） */
-    dividerY: 194,
-  },
-  /** 战斗属性总览（稿 .attr-grid）：两列 × 5 行，行序见 keys；maxMp / combat 不在 BattleAttributes 显示名表里，文案键见 texts */
-  overview: {
-    title: { name: "attr_overview_title", y: 186, fontSize: T.fontSize.f13, color: T.gold[4] },
-    dividerY: 176,
-    /** 行序 = 稿序：三攻 → 三防 → 血 / 回血 / 法力 / 战力 */
-    keys: [
-      "physicalAttack",
-      "magicAttack",
-      "taoistAttack",
-      "physicalDefense",
-      "magicDefense",
-      "taoistDefense",
-      "maxHp",
-      "hpRecover",
-      "maxMp",
-      "combat",
-    ] as const,
-    row: { width: 186, height: 18, pitch: 24, firstY: 158, colX: [-101, 101], labelWidth: 50, fontSize: T.fontSize.f12 },
-  },
-  /** 四维加点（稿 .attr-rows）：整幅容器（中心锚点），子件按 firstY − index×(行高+gap) 摆 */
-  list: {
-    name: "attr_rows",
-    size: new Size(388, 190),
-    title: { name: "attr_alloc_title", y: 22, fontSize: T.fontSize.f13, color: T.gold[4] },
-    dividerY: 12,
-    firstY: -9,
-    gap: 9,
-  },
-  row: {
-    width: 388,
-    height: 34,
-    /** 名称列（左对齐）：力量 / 敏捷 / 体质 / 精神 */
-    nameWidth: 52,
-    nameFontSize: T.fontSize.f13,
-    /** 已分配点数（居中，等宽一格，避免数字位数变化时整行跳） */
-    valueWidth: 58,
-    valueFontSize: T.fontSize.f13,
-    /** 作用说明（左对齐、小字） */
-    descWidth: 200,
-    descFontSize: T.fontSize.f10,
-    /** 「+」按钮：贴行右缘 */
-    add: { width: 30, height: 24, label: "+" },
-  },
-};
-
-//#endregion
 
 
 //#region 技能快捷键设置弹窗
@@ -421,33 +367,6 @@ export const skillListDialogPrefab = {
      * 内容容器在实例内部，`SkillListBody.listContent` 从 `ScrollArea.content` 现取。
      */
     list: "skill_list_scroll",
-  },
-};
-
-/**
- * 属性弹窗**本体** prefab 的节点契约（#1607 批 3d）
- *
- * 结构在 `ui/prefabs/dialogs/AttrAllocateDialog.prefab`（`AttrAllocateBody` 的 @property 承载引用），
- * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
- * 总览 10 行与四维 4 行都是数据驱动的（`ATTR_POINT_KEYS` + 角色快照），只登记两个空容器。
- */
-export const attrAllocateDialogPrefab = {
-  name: "AttrAllocateDialog",
-  nodes: {
-    /** 仅编辑器可见的外壳 + 两段行示意（运行时 Body.onLoad 整块隐藏） */
-    /** 剩余点数行（左标签 + 右数值）与行底分隔线 */
-    points: "attr_points",
-    pointsCaption: "attr_points_label",
-    pointsValue: "attr_points_value",
-    pointsRule: "attr_points_divider",
-    /** 战斗属性总览：段标题 + 分隔线 + 两列容器（10 行挂这里） */
-    overviewTitle: "attr_overview_title",
-    overviewRule: "attr_overview_divider",
-    overview: "attr_overview",
-    /** 四维加点：段标题 + 分隔线 + 行容器（4 行挂这里） */
-    allocTitle: "attr_alloc_title",
-    allocRule: "attr_alloc_divider",
-    rows: "attr_rows",
   },
 };
 

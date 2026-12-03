@@ -206,14 +206,20 @@ function addCircle(b, parentId, opt = {}) {
  */
 function addSpriteSlot(b, parentId, opt = {}) {
   const part = LIB_PARTS.spriteSlot;
+  const name = opt.name ?? part.root;
   const overrides = geometryOverrides(part.root, opt);
+  // 改了名的实例必须带 `["_name"]` override：引擎实例化嵌套 prefab 时占位节点的
+  // `_name` 会被 prefab 本体根名覆盖（`createNodeWithPrefab` 用 `_iN$t` 重定向后
+  // 逐字段拷贝），不带 override 的运行时名字永远是 "SpriteSlot" —— 按名字找节点的
+  // 代码（角色信息弹窗的 bindSlots）全部落空（#1851）。
+  if (name !== part.root) overrides.push({ node: part.root, path: ["_name"], value: name });
   const comp = `${part.root}|cc.Sprite`;
   if (opt.frame) overrides.push({ comp, path: ["_spriteFrame"], value: opt.frame });
   if (opt.color) overrides.push({ comp, path: ["_color"], value: opt.color });
   if (typeof opt.opacity === "number") {
     overrides.push({ comp: `${part.root}|cc.UIOpacity`, path: ["_opacity"], value: opt.opacity });
   }
-  return b.instance(parentId, { rel: part.rel, name: opt.name ?? part.root, overrides, index: opt.index });
+  return b.instance(parentId, { rel: part.rel, name, overrides, index: opt.index });
 }
 
 /**

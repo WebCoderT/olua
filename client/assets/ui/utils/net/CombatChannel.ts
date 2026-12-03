@@ -663,6 +663,12 @@ export interface RoleAuthorityUpdate {
    */
   rechargeTotal?: number;
   combat: number;
+  /**
+   * 角色基础暴击率（0~1，#1851；06 稿角色信息右栏「暴击率」行）
+   *
+   * 可选（老服务端不带）：缺键时保持本地值 —— Role.critRate 出厂 0。
+   */
+  critRate?: number;
   /** 成长线阶位（#551）：称号 / 战魂 / 军衔 —— 后台改完不重进也能看到 */
   title?: number;
   soulOfWar?: number;

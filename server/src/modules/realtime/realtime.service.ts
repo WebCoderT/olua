@@ -946,6 +946,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
               maxHp: summary.maxHp,
               hpRecover: summary.hpRecover,
               maxMp: summary.maxMp,
+              // 角色基础暴击率（#1851，06 稿「暴击率」行）：与攻防同源现算
+              critRate: summary.critRate,
               physicalAttack: summary.physicalAttack,
               magicAttack: summary.magicAttack,
               taoistAttack: summary.taoistAttack,

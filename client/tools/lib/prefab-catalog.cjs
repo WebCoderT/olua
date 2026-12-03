@@ -74,7 +74,6 @@ const FEATURES = {
   TitleUpgradeDialog: "system",
   RebirthDialog: "system",
   WarSoulDialog: "system",
-  AttrAllocateDialog: "system",
   NpcDialog: "system",
 
   // 角色

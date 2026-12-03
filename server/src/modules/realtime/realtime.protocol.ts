@@ -1402,6 +1402,14 @@ export interface RealtimeRoleUpdateMessage {
     /** 战斗力（服务端按权重表现算） */
     combat: number;
     /**
+     * 角色基础暴击率（0~1，#826；#1851 起随帧下发）
+     *
+     * 06 稿角色信息右栏有「暴击率」一行，数值就是这一份（`growth_scalars.critRate`
+     * + 四维敏捷加成，`RoleAttributeSummary.critRate` 现算）。可选：老客户端按
+     * 「不碰本地值」处理。
+     */
+    critRate?: number;
+    /**
      * 剩余技能点（#828）
      *
      * 技能点是「每升 1 级 +1」产出的，而升级发生在**这个进程**（击杀 / 泡点结算）——
