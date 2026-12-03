@@ -21,8 +21,6 @@ interface AutoBagPrefsBlob {
   recycle?: { slots?: unknown };
   /** 自动使用勾选的非装备 id 列表 */
   use?: unknown;
-  /** 自动穿戴开关 */
-  autoWear?: boolean;
   /** 自动回收开关（#1289：开启后自动扫描背包，回收勾选的部位 × 等级段） */
   autoRecycle?: boolean;
 }
@@ -108,15 +106,6 @@ export function setUseIds(roleId: string, ids: ReadonlySet<string>): void {
   writeBlob(roleId, { ...readBlob(roleId), use: Array.from(ids) });
 }
 
-/** 读自动穿戴开关（没有记录 = 关） */
-export function getAutoWear(roleId: string): boolean {
-  return readBlob(roleId).autoWear === true;
-}
-
-/** 写自动穿戴开关 */
-export function setAutoWear(roleId: string, enabled: boolean): void {
-  writeBlob(roleId, { ...readBlob(roleId), autoWear: enabled });
-}
 
 /** 读自动回收开关（没有记录 = 关；开了但清单全空 = 一步都不会回收，见 hasRecycleSelection） */
 export function getAutoRecycle(roleId: string): boolean {

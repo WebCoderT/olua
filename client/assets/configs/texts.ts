@@ -88,10 +88,6 @@ export const uiTexts = {
   auto_use_empty_list: "暂无可使用的物品",
   /** 自动使用一次扫描的批量结果（#1304：一次请求用掉多件，只飘一条合计） */
   auto_use_scan_tip: "自动使用 {count} 件物品",
-  /** 自动穿戴复选框（角色信息弹窗衣服槽下方；勾上后自动换上背包里更好的装备） */
-  label_auto_wear: "自动穿戴",
-  /** 自动穿戴复选框旁的一行小说明 */
-  auto_wear_hint: "勾选后自动换上背包里更好的装备",
   /** 进入丢弃模式 */
   bag_discard_mode_tip: "点击物品即可丢弃（整格丢弃，不可恢复）",
   /** 丢弃的两步确认（第一次点击，{name} 物品名 · {count} 整格数量） */
@@ -526,9 +522,7 @@ export const uiTexts = {
   //#region 界面标签：属性与装备
   /** 属性分组标题（特殊属性暂未接入，等有行可填时再加回来，见 GameUiHelper.applyRoleAttributeListStyle 的注释） */
   label_attributes_base: "基础属性",
-  // —— 转生（#1781）：入口按钮 / 确认框 / 提示 ——
-  /** 角色信息弹窗右列第四个入口按钮（与「属 性 / 社 交 / 时 装」同宽同档） */
-  rebirth_entry_button: "转 生",
+  // —— 转生（#1781）：确认框 / 提示 ——
   /** 转生确认框标题 */
   rebirth_confirm_title: "转 生",
   /**

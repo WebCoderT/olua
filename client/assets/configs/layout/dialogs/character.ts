@@ -16,56 +16,14 @@ export const roleInfoDialogLayout = {
   // 内观（role_in_show：衣服 + 武器）作为原点包装节点直接挂在弹窗上原样全显；
   // #1089 的层级修复保留（内观最先挂，装备槽等兄弟画在它之上）。
   /**
-   * 入口按钮的公共外观（稿 `.entries .btn`：76 宽、f12、ghost 档）
-   * 宽度取 84（= 稿的列宽），四颗按钮等距排成一列（间距 40 一档），靠右缘留 3
+   * 「属 性」入口按钮（稿 .entries .btn：76 宽、f12、ghost 档；宽度取 84 = 稿的列宽）
+   *
+   * 新稿没有入口列：社交 / 时装 / 转生 / 自动穿戴都不在角色信息里（前三者走 NPC 入口，
+   * 见 configs/npcClicks；自动穿戴退役）。属性按钮暂以单键居中放在底部空条，
+   * 等属性加点内联进右栏后整颗退役（届时 entryButton 一并删）。
    */
   entryButton: { size: new Size(84, 32), fontSize: T.fontSize.f12 },
-  /**
-   * 前三个入口（最右一列，从上到下 = 属性 / 社交 / 时装；第四个是转生，见下）
-   *
-   * #1512 按用户要求去掉军衔 / 称号 / 战魂三格（升级弹窗本身保留，NPC 入口见 configs/npcClicks）。
-   * 三个按钮 32 高 + 8 间距 → 总高 112，中心落在 40 / 0 / -40。
-   * 横坐标 285 → 占 x 243~327（面板半宽 330）；属性列右缘 244，**间距 1**，改列宽时两处一起看。
-   */
-  attrButton: { name: "role_attr_button", position: new Vec2(-140, -240), text: "属 性" },
-  socialButton: { name: "role_social_button", position: new Vec2(-44, -240), text: "社 交" },
-  fashionButton: { name: "role_fashion_button", position: new Vec2(52, -240), text: "时 装" },
-  /**
-   * 第四个入口：转生（#1781）
-   *
-   * 接在「时 装」下面一格（同一个 x，间距仍是 40 一档）：前三颗的位置不动，
-   * 免得为了「四颗对称」把已经落盘的三个节点整体上移。四颗 32 高、中心 40 / 0 / -40 / -80，
-   * 最低一颗下沿 -96，离底部三格（-150 一带）还有余量。
-   * 文案取 configs/texts 的 `rebirth_entry_button`（与前三颗同为 ghost 档的 ToneButton）。
-   */
-  rebirthButton: { name: "role_rebirth_button", position: new Vec2(148, -240), text: "转 生" },
-  /**
-   * 「自动穿戴」开关行（#1278）：衣服槽正下方
-   *
-   * 底部三格（衣服 / 其他1 / 其他2）在 equipmentSlotLayout.groups.bottom（-126, -150）横排，
-   * 槽 50 高 → 组底 -175；开关行高 20，中心 -192。
-   * 行宽取组宽 170（与三格对齐）。勾上后自动换上背包里更好的装备（AutoBagService 触发）。
-   */
-  autoWearRow: { name: "auto_wear_row", position: new Vec2(-255, -240), width: 170, height: 20, fontSize: T.fontSize.f11, hintWidth: 240, hintColor: T.text[4] },
-  /**
-   * 贵族 / 充值进度 / 转生信息区（#1803 数据口径；#1810 静态件全进 prefab）
-   *
-   * 落在属性列表下方（属性底 ≈ y47）、右装备槽右侧（x≥86）、底部三格上方（顶 -125）：
-   * 中心 (165, -84)、158×150：上沿 -9 落在属性列表底 -1 之下，横向 x∈[86,244] 与底部三格（x∈[-211,-41]）不重叠。
-   * 这份几何由 `gen-role-info-prefab.cjs` 抄进 `RoleInfoDialog.prefab`（Circle / TextLabel / RoundPlate / RatioBar 实例）；
-   * 运行时 `RoleInfoBody` 只按 @property 拿节点写文案 / 传 ratio，不改任何样式。
-   * 所有文字都读服务端快照与角色快照：档位来自 `nobles` 段（陈列），充值额度与转生来自角色（服务端权威），客户端零判定。
-   */
-  nobleInfo: {
-    name: "noble_info",
-    position: new Vec2(264, -84),
-    size: new Size(186, 150),
-    badge: { name: "noble_badge", position: new Vec2(0, 52), size: new Size(42, 42), glyph: "noble_badge_glyph", fontSize: T.fontSize.f16 },
-    tier: { name: "noble_tier_label", position: new Vec2(0, 25), size: new Size(158, 20), fontSize: T.fontSize.f12 },
-    progress: { bg: "noble_progress_bg", fill: "noble_progress_fill", position: new Vec2(0, 2), size: new Size(168, 8) },
-    progressText: { name: "noble_progress_label", position: new Vec2(0, -18), size: new Size(158, 18), fontSize: T.fontSize.f10 },
-    rebirth: { name: "noble_rebirth_label", position: new Vec2(0, -44), size: new Size(158, 18), fontSize: T.fontSize.f10 },
-  },
+  attrButton: { name: "role_attr_button", position: new Vec2(0, -240), text: "属 性" },
 };
 
 /**

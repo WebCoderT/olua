@@ -10,8 +10,6 @@ import { getText } from "../../../configs/texts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import ToneButton from "../common/ToneButton";
-import RatioBar from "../common/RatioBar";
-import { nobleDisplayTextOf } from "../../../configs/noble-display";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -26,17 +24,10 @@ export interface RoleInfoSlotHandlers {
   equipBetter: (type: EQUIPMENT_TYPE) => void;
 }
 
-/** 四个入口按钮的点击回调与文案（文案来自 configs/layout/dialogs） */
+/** 属性入口按钮的点击回调与文案（文案来自 configs/layout/dialogs；其余入口走 NPC，见 npcClicks） */
 export interface RoleInfoEntryHandlers {
   attr: () => void;
-  social: () => void;
-  fashion: () => void;
-  /** 转生（#1781）：门槛 / 倍率 / 掉级后的等级都在确认框里说清楚 */
-  rebirth: () => void;
   attrText: string;
-  socialText: string;
-  fashionText: string;
-  rebirthText: string;
 }
 
 /**
@@ -58,10 +49,9 @@ const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof t
  *
  * ## prefab 里能看到什么
  * 编辑器打开 prefab 会看到完整的一张「角色信息」：`editor_preview` 子节点里放的是
- * 仅供预览的底板 / 标题 / 眉题 / 关闭键 / 内观占位与「自动穿戴」勾选行
- * （运行时 `onLoad` 整块隐藏，外壳由 DialogFrame 提供）；真实内容（13 个装备槽、
- * 8 行基础属性、属性 / 社交 / 时装三个入口按钮）全部是**可编辑的实体节点**，
- * 运行时只往这些节点里填数据，不再按配置重建。
+ * 仅供预览的底板 / 标题 / 眉题 / 关闭键 / 内观占位（运行时 `onLoad` 整块隐藏，
+ * 外壳由 DialogFrame 提供）；真实内容（13 个装备槽、8 行基础属性、「属 性」入口按钮）
+ * 全部是**可编辑的实体节点**，运行时只往这些节点里填数据，不再按配置重建。
  *
  * ## 与旧代码路径的关系
  * `RoleInfoDialog` 优先实例化本 prefab；prefab 未注入或 @property 引用不全时
@@ -93,36 +83,9 @@ export default class RoleInfoBody extends Component {
   /** 基础属性列表容器（标题 + 8 行；行节点名 = BattleAttributes 的 key） */
   @property({ type: Node })
   public attributeList: Node | null = null;
-  /** 「属 性」入口按钮 */
+  /** 「属 性」入口按钮（新稿没有入口列：社交 / 时装 / 转生走 NPC，见 configs/npcClicks） */
   @property({ type: Node })
   public attrButton: Node | null = null;
-  /** 「社 交」入口按钮 */
-  @property({ type: Node })
-  public socialButton: Node | null = null;
-  /** 「时 装」入口按钮 */
-  @property({ type: Node })
-  public fashionButton: Node | null = null;
-  /** 「转 生」入口按钮（#1781；没有下一转时隐藏，不灰着摆一颗点了没反应的按钮） */
-  @property({ type: Node })
-  public rebirthButton: Node | null = null;
-
-  /**
-   * 贵族 / 充值进度 / 转生信息区的五个**数据出口**（#1810）
-   *
-   * prefab 里摆的是 TextLabel / Circle / RoundPlate / RatioBar 实例，静态外观全归 prefab；
-   * 这里只按节点拿组件写字符串 / 传 ratio —— 不 setPosition / setContentSize / 改颜色。
-   * 跨 prefab 引用不到实例内部组件，所以一律按 `@property({type: Node})` 拿占位节点现取。
-   */
-  @property({ type: Node })
-  public nobleBadgeGlyphNode: Node | null = null;
-  @property({ type: Node })
-  public nobleTierNode: Node | null = null;
-  @property({ type: Node })
-  public nobleProgressNode: Node | null = null;
-  @property({ type: Node })
-  public nobleRebirthNode: Node | null = null;
-  @property({ type: Node })
-  public nobleProgressBarNode: Node | null = null;
 
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
@@ -135,32 +98,12 @@ export default class RoleInfoBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(
-      this.inShowSlot &&
-      this.leftSlots &&
-      this.rightSlots &&
-      this.bottomSlots &&
-      this.attributeList &&
-      this.attrButton &&
-      this.socialButton &&
-      this.fashionButton &&
-      this.rebirthButton &&
-      this.nobleBadgeGlyphNode &&
-      this.nobleTierNode &&
-      this.nobleProgressNode &&
-      this.nobleRebirthNode &&
-      this.nobleProgressBarNode
-    );
+    return !!(this.inShowSlot && this.leftSlots && this.rightSlots && this.bottomSlots && this.attributeList && this.attrButton);
   }
 
   /** 绑定角色数据：槽位交互、入口按钮、属性初值（只在弹窗打开时调一次） */
   public bind(role: Role, entries: RoleInfoEntryHandlers, slots: RoleInfoSlotHandlers): void {
     this.bindEntry(this.attrButton, entries.attrText, entries.attr);
-    this.bindEntry(this.socialButton, entries.socialText, entries.social);
-    this.bindEntry(this.fashionButton, entries.fashionText, entries.fashion);
-    this.bindEntry(this.rebirthButton, entries.rebirthText, entries.rebirth);
-    // 没有下一转时**不隐藏**：点了会提示「暂未开放」（见 RoleInfoDialog），
-    // 隐藏会让玩家以为这是个 bug —— 找不到入口比看到一句说明更难排查
     this.bindSlots(role, slots);
     this.updateAttributes(role);
   }
@@ -187,26 +130,6 @@ export default class RoleInfoBody extends Component {
       const value = row.getChildByName(nodes.attributeValue)?.getComponent(Label);
       if (value) value.string = formatAttributeValue(role[key]);
     });
-    this.updateNobleInfo(role);
-  }
-
-  /**
-   * 贵族 / 充值进度 / 转生行（#1810）：只给 prefab 传数据。
-   *
-   * 文案与比例由 `nobleDisplayTextOf` 从角色快照 + `nobles` 配置段算好，
-   * 本方法不创建节点、不改任何几何 / 颜色 / 字号，也不做特权判定。
-   */
-  public updateNobleInfo(role: Role): void {
-    const text = nobleDisplayTextOf(role);
-    const setText = (node: Node | null, value: string) => {
-      const label = node?.getComponent(Label);
-      if (label) label.string = value;
-    };
-    setText(this.nobleBadgeGlyphNode, text.badge);
-    setText(this.nobleTierNode, text.tier);
-    setText(this.nobleProgressNode, text.progress);
-    setText(this.nobleRebirthNode, text.rebirth);
-    this.nobleProgressBarNode?.getComponent(RatioBar)?.setRatio(text.ratio);
   }
 
   /** 按当前背包刷新所有槽位的「更好装备」角标（RoleInfoDialog.refreshHints 转交） */

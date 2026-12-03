@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
@@ -9,20 +9,16 @@ import RoleAttributeList from "../panel/RoleAttributeList";
 import RoleInShowView from "../panel/RoleInShowView";
 import { refreshInAlign } from "../../utils/net/ConfigLoader";
 import { roleInfoDialogLayout } from "../../../configs/hudLayout";
-import { getText } from "../../../configs/texts";
-import FashionDialog from "./FashionDialog";
 import BaseDialog from "./dialog-kit";
-import CheckRow from "../panel/CheckRow";
-import SocialDialog from "./SocialDialog";
 import AttrAllocateDialog from "./AttrAllocateDialog";
 import RoleInfoBody from "./RoleInfoBody";
-import RebirthDialog from "./RebirthDialog";
-import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 
 /**
  * 角色信息弹窗
  * 内容层优先来自 `ui/prefabs/dialogs/RoleInfoDialog.prefab`（#1512 后续）：13 个装备槽、
- * 8 行基础属性、属性/社交/时装三个入口按钮都是 prefab 实体节点，代码只填数据；
+ * 8 行基础属性与「属 性」入口按钮都是 prefab 实体节点，代码只填数据；
+ * 社交 / 时装 / 转生 / 自动穿戴不在新稿里 —— 前三者走 NPC 入口（configs/npcClicks），
+ * 自动穿戴功能整体退役（勾选入口随稿删除）。
  * 弹窗外壳仍复用 DialogFrame.prefab（与 MapPreviewDialog 同口径，不复制第二份壳）。
  * prefab 未注入或引用不全时退回旧的「代码手拼」路径，保证弹窗始终能打开。
  * 槽位右键 = 脱下装备；槽位角标左键 = 一键换上背包里更好的装备（判定与提示走数据层）
@@ -57,9 +53,6 @@ export default class RoleInfoDialog extends BaseDialog {
         const mounted = this.mountBody(dialog, role);
         if (!mounted) this.buildLegacy(dialog, role);
         this.mountInShow(mounted ? this.bodyView?.inShowSlot ?? dialog : dialog, role, mounted);
-        // 「自动穿戴」开关（#1278）：衣服槽正下方 —— 勾上后自动换上背包里更好的装备
-        // （判定复用一键换装 findBetterEquipmentInBag；触发在 RoleUIManager.refreshBag 汇聚点）
-        this.mountAutoWear(mounted ? this.bodyView?.node ?? dialog : dialog, role);
         // 各槽位的「更好装备」提示按当前背包点亮
         this.refreshHints();
         // 内观几何「开弹窗就再拉一次」（#527）：玩家保存完的第一反应是再点开这个弹窗看一眼，
@@ -104,13 +97,7 @@ export default class RoleInfoDialog extends BaseDialog {
       role,
       {
         attr: () => this.attrDialog.open(),
-        social: () => new SocialDialog().open(),
-        fashion: () => new FashionDialog().open(),
-        rebirth: () => new RebirthDialog().open(),
         attrText: roleInfoDialogLayout.attrButton.text,
-        socialText: roleInfoDialogLayout.socialButton.text,
-        fashionText: roleInfoDialogLayout.fashionButton.text,
-        rebirthText: getText("rebirth_entry_button"),
       },
       {
         unequip: (type) => {
@@ -124,7 +111,7 @@ export default class RoleInfoDialog extends BaseDialog {
     return true;
   }
 
-  /** 旧路径：代码手拼装备槽 / 属性列表 / 三个入口按钮（prefab 缺失时的降级，行为与改造前一致） */
+  /** 旧路径：代码手拼装备槽 / 属性列表 / 属性入口按钮（prefab 缺失时的降级，行为与改造前一致） */
   private buildLegacy(dialog: Node, role: ReturnType<typeof StorageManager.findOnlineRole>): void {
     // 装备槽分组（左/右/底三个方向），右键槽位脱下装备、左键角标一键换更好的
     this.equipmentGroups = EQUIPMENT_SLOT_SIDES.map((side) =>
@@ -143,29 +130,21 @@ export default class RoleInfoDialog extends BaseDialog {
     // 角色属性列表
     this.attributeList = new RoleAttributeList(role);
     dialog.addChild(this.attributeList);
-    // 「属性」「社交」「时装」入口按钮（右侧竖排相邻三格，几何见 roleInfoDialogLayout）
-    // 入口固定在这里，点击打开各自弹窗，角色信息弹窗保持打开。
+    // 「属 性」入口按钮（社交 / 时装 / 转生不在新稿里，走 NPC 入口 configs/npcClicks）
+    // 点击打开加点弹窗，角色信息弹窗保持打开。
     // 属性加点（#833）用**持有的实例**而不是每次 new：它自己维护「再点一次是关闭」的开关语义
     // 与四行的重建引用，每次新建会让连点叠出两层弹窗
-    const entryButtons: { layout: { name: string; text: string; position: Vec2 }; open: () => void }[] = [
-      { layout: roleInfoDialogLayout.attrButton, open: () => this.attrDialog.open() },
-      { layout: roleInfoDialogLayout.socialButton, open: () => new SocialDialog().open() },
-      { layout: roleInfoDialogLayout.fashionButton, open: () => new FashionDialog().open() },
-    ];
-    entryButtons.forEach(({ layout, open }) => {
-      // 稿的入口是窄的 ghost 键（84×32），不是中号金属键 —— 一列三枚排下来要够紧凑
-      const button = GameUiHelper.createToneButton(
-        layout.name,
-        layout.text,
-        layout.position,
-        roleInfoDialogLayout.entryButton.size,
-        roleInfoDialogLayout.entryButton.fontSize,
-        "ghost",
-      );
-      button.on(Node.EventType.TOUCH_END, open, this);
-      dialog.addChild(button);
-    });
-
+    const attrLayout = roleInfoDialogLayout.attrButton;
+    const button = GameUiHelper.createToneButton(
+      attrLayout.name,
+      attrLayout.text,
+      attrLayout.position,
+      roleInfoDialogLayout.entryButton.size,
+      roleInfoDialogLayout.entryButton.fontSize,
+      "ghost",
+    );
+    button.on(Node.EventType.TOUCH_END, () => this.attrDialog.open(), this);
+    dialog.addChild(button);
   }
 
   /** 内观：prefab 路径挂进 in_show_slot（0,0），旧路径按改造前的位置 (-40, 53) 直接挂弹窗 */
@@ -174,24 +153,6 @@ export default class RoleInfoDialog extends BaseDialog {
     if (prefabPath) this.inShowView.setPosition(0, 0, 0);
     else this.inShowView.setPosition(-40, 53, 0);
     parent.addChild(this.inShowView);
-  }
-
-  /** 「自动穿戴」勾选行（两条路径共用；prefab 里同名位置有预览行，运行时预览块已整体隐藏） */
-  private mountAutoWear(parent: Node, role: ReturnType<typeof StorageManager.findOnlineRole>): void {
-    const autoWearRow = new CheckRow(
-      roleInfoDialogLayout.autoWearRow.name,
-      getText("label_auto_wear"),
-      AutoBagPrefs.getAutoWear(role.id),
-      {
-        width: roleInfoDialogLayout.autoWearRow.width,
-        height: roleInfoDialogLayout.autoWearRow.height,
-        fontSize: roleInfoDialogLayout.autoWearRow.fontSize,
-        color: roleInfoDialogLayout.autoWearRow.hintColor,
-      },
-      (checked) => AutoBagPrefs.setAutoWear(role.id, checked),
-    );
-    autoWearRow.setPosition(roleInfoDialogLayout.autoWearRow.position.x, roleInfoDialogLayout.autoWearRow.position.y, 0);
-    parent.addChild(autoWearRow);
   }
 
   /** 装备变更后刷新：对应槽位的装备显示、属性数值与对应部位的内观 */

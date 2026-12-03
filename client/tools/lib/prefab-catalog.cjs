@@ -44,7 +44,6 @@ const BASE = [
   // 第二批（#1795 收尾）：Graphics / Sprite 三种载体
   "RoundPlate",
   "Circle",
-  "RatioBar",
   "SpriteSlot",
   "SpriteButton",
   // 第三批（#1819）：输入框（EditBox + 引擎约定的 TEXT_LABEL / PLACEHOLDER_LABEL 子节点）

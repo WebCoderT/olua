@@ -201,15 +201,9 @@ try {
   const apiModels = read("assets/ui/utils/net/ApiModels.ts");
   check(/nobles: Noble\[\]/.test(apiModels), "gen-api 生成物跟上（客户端接口形状有 nobles）");
 
-  console.log("— 五、两个显示点（#1810：静态件都在 prefab）—");
+  console.log("— 五、HUD 显示点（#1837：角色信息弹窗里的贵族区已随新稿删除，只剩 HUD 徽记）—");
   const { flattenText } = require("./lib/prefab-text-assert.cjs");
   const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
-  const dialogObjs = expandInstances(flattenText(read("assets/ui/prefabs/dialogs/RoleInfoDialog.prefab")));
-  const dialogNames = dialogObjs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
-  for (const n of [
-    "noble_info", "noble_badge", "noble_badge_glyph", "noble_tier_label",
-    "noble_progress_bg", "noble_progress_fill", "noble_progress_label", "noble_rebirth_label",
-  ]) check(`RoleInfoDialog.prefab 缺静态件 ${n}`, dialogNames.includes(n));
   const hudObjs = expandInstances(flattenText(read("assets/ui/prefabs/hud/RoleInfoBar.prefab")));
   const hudNames = hudObjs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
   for (const n of ["noble_hud_badge", "noble_hud_badge_glyph", "noble_hud_rebirth"]) {
@@ -218,12 +212,7 @@ try {
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/panel/NobleInfoPanel.ts")), "代码手拼的 NobleInfoPanel 已删除");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/hud/NobleHudBadge.ts")), "代码手拼的 NobleHudBadge 已删除");
   const body = read("assets/ui/components/dialogs/RoleInfoBody.ts");
-  check(/nobleDisplayTextOf\(role\)/.test(body), "弹窗文案走共用纯函数（与 HUD 同源）");
-  check(/nobleProgressBarNode\?\.getComponent\(RatioBar\)\?\.setRatio\(text\.ratio\)/.test(body), "进度条只传 ratio 数据");
-  const bodyNoble = body.slice(body.indexOf("public updateNobleInfo"), body.indexOf("private bindEntry"));
-  check(bodyNoble.length > 0, "RoleInfoBody 有贵族刷新方法（取段断言不是空跑）");
-  check(!/setContentSize|setPosition|\.color\s*=|\.fontSize\s*=|new Node\(|addComponent\(|UiHelper\.create/.test(bodyNoble),
-    "RoleInfoBody 贵族段零手拼 / 零样式修改");
+  check(!/noble/.test(body), "角色信息弹窗不再有贵族区（新稿没有，入口走 NPC）");
   const hud = read("assets/ui/components/hud/RoleInfoBar.ts");
   check(/bindPointerAction\(badgeNode/.test(hud) && /new RoleInfoDialog\(\)\.open\(\)/.test(hud), "点徽记开角色信息弹窗（事件走守点认可的登记方式）");
   check(/nobleRebirthNode\.active = role\.reborn > 0/.test(hud), "0 转时「N 转」小标隐藏");
@@ -238,8 +227,6 @@ try {
   check(!/statusOf\(|statusOf\b/.test(configSrc.split("//#region 3c")[1]?.split("//#endregion")[0] ?? ""),
     "贵族段只陈列，不查状态配置（特权激活在服务端）");
   check(!/role_status|RoleStatus|nobleEntriesOf/.test(body + hud + shared), "显示层不碰 role_status / 服务端特权算档");
-  const layout = read("assets/configs/layout/dialogs/character.ts");
-  check(/nobleInfo:/.test(layout) && /new Vec2\(264, -84\)/.test(layout), "信息区位置在属性列表下方（稿 06 属性栏 x 264 下方，不压已有静态件）");
 
   console.log("— 七、文案 —");
   const texts = read("assets/configs/texts.ts");
@@ -251,7 +238,7 @@ try {
     check(new RegExp(`\\n\\s*${key}:`).test(texts), `文案 ${key} 存在`);
   }
 
-  if (failed === 0) console.log("\nPASS：贵族显示 / 充值进度 / 转生信息（快照 / 算档 / 两显示点 / 反证）全部通过。");
+  if (failed === 0) console.log("\nPASS：贵族显示 / 充值进度 / 转生信息（快照 / 算档 / HUD 显示点 / 反证）全部通过。");
   else {
     console.log(`\n失败 ${failed} 条`);
     process.exitCode = 1;
