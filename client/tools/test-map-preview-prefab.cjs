@@ -114,14 +114,20 @@ try {
   check("按钮尺寸 override = 88×26", btnSize && btnSize.width === 88 && btnSize.height === 26, `实际 = ${JSON.stringify(btnSize)}`);
   const btnPos = ovValue(["_lpos"]);
   check(
-    "按钮摆位与提示行同线、贴右缘（244, -74）",
-    btnPos && btnPos.x === 244 && btnPos.y === -74,
+    "按钮摆位与提示行同线、贴右缘（244, -124）",
+    btnPos && btnPos.x === 244 && btnPos.y === -124,
     `实际 = ${JSON.stringify(btnPos)}`,
   );
   check("按钮挂在弹窗根 _children（末位 = 盖在最上层）", (() => {
     const root = raw.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
     const names = (root?._children ?? []).map((r) => nodeById(raw, r)?._name);
     return names.includes("map_world_button");
+  })());
+  // 弹窗本体尺寸 = 稿 19-map 的 600×300（f00932a8 收矮；根 UITransform 与 configs/dialogSpec 三方一致）
+  check("弹窗根尺寸 = 稿的 600×300", (() => {
+    const root = raw.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    const ut = (root?._components ?? []).map((r) => nodeById(raw, r)).find((c) => c && c.__type__ === "cc.UITransform");
+    return ut?._contentSize?.width === 600 && ut?._contentSize?.height === 300;
   })());
   // Body @property 绑定：本体组件的 worldMapButton 指向这枚实例占位节点
   const bodyComp = raw.find((o) => o && Object.prototype.hasOwnProperty.call(o, "worldMapButton"));
