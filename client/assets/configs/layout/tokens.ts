@@ -80,6 +80,10 @@ export const tokens = {
     heroScrim: new Color(0, 0, 0, 180),
     /** rgba(0,0,0,.2) 弹窗页脚带底（ui.css `.panel-foot` 的 `background:rgba(0,0,0,.2)`） */
     footBand: new Color(0, 0, 0, 51),
+    /** rgba(0,0,0,.24) 列表行底（ui.css `.row` 的 `background:rgba(0,0,0,.24)`） */
+    rowFill: new Color(0, 0, 0, 61),
+    /** rgba(0,0,0,.34) 输入框沉底（ui.css `.input` 的 `background:rgba(0,0,0,.34)`） */
+    inputFill: new Color(0, 0, 0, 87),
   },
 
   // ── 五、文字（骨白墨四档 + 金底 / 朱底上的字） ────────────────────

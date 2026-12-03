@@ -139,6 +139,9 @@ function addScrollArea(b, parentId, opt = {}) {
   if (typeof opt.x === "number" || typeof opt.y === "number") {
     overrides.push({ node: part.root, path: ["_lpos"], value: vec3(opt.x ?? 0, opt.y ?? 0) });
   }
+  // 内容容器贴顶：`ScrollArea.prefab` 本体的 `_lpos.y` 是「缺省视口高 / 2」（322/2 = 161），
+  // 换了视口高就必须一起改，否则内容整体偏上（视口 308 高时偏 7px，第一段被 Mask 切掉半行）。
+  overrides.push({ node: part.content, path: ["_lpos"], value: vec3(0, (opt.h ?? 322) / 2, 0) });
   if (typeof opt.spacingY === "number") {
     overrides.push({ comp: `${part.content}|cc.Layout`, path: ["_spacingY"], value: opt.spacingY });
   }

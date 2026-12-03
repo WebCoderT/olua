@@ -61,6 +61,10 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/common/Badge.ts",
   "client/assets/ui/components/common/Slot.ts",
   "client/assets/ui/components/common/InputField.ts",
+  // 关系色文字（#1620 批 4c）：名字颜色是**数据**（敌人红 / 好友绿 / 黑名单灰），
+  // prefab 只能烘一个静态色 → 换色必须有个明确的出口，否则每个用到名字的列表都得 `label.color =`。
+  // 与 TabItem 同性质：按自身数据画自己那枚 Label 的文字色。
+  "client/assets/ui/components/common/RelationLabel.ts",
   "client/assets/ui/components/dialogs/TabItem.ts",
 ]);
 

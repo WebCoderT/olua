@@ -98,6 +98,10 @@ const FEATURES = {
 
   // 社交
   SocialDialog: "social",
+  // 段落（标题 + 计数 + 通栏线 + 空态 + 行容器）与列表行：社交窗与帮会页共用（#1853）
+  SocialSection: "social",
+  SocialRow: "social",
+  GuildMemberTop: "social",
   PartyDialog: "social",
   GuildPanel: "social",
   MailDialog: "social",

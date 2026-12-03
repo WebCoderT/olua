@@ -11,6 +11,7 @@
   "dialogs/DeathDialog.prefab": 0,
   "dialogs/DialogFrame.prefab": 0,
   "dialogs/FashionDialog.prefab": 0,
+  "dialogs/GuildMemberTop.prefab": 0,
   "dialogs/GuildPanel.prefab": 0,
   "dialogs/HoverTipDialog.prefab": 0,
   "dialogs/LeaderboardFrame.prefab": 0,
@@ -27,6 +28,7 @@
   "dialogs/NpcShopCard.prefab": 0,
   "dialogs/NpcShopCardRow.prefab": 0,
   "dialogs/NpcShopDialog.prefab": 0,
+  "dialogs/NpcShopRow.prefab": 0,
   "dialogs/PartyDialog.prefab": 0,
   "dialogs/QuestDetailDialog.prefab": 0,
   "dialogs/QuestDialog.prefab": 0,
@@ -41,6 +43,8 @@
   "dialogs/SkillRow.prefab": 0,
   "dialogs/SkillShortcutSettingDialog.prefab": 0,
   "dialogs/SocialDialog.prefab": 0,
+  "dialogs/SocialRow.prefab": 0,
+  "dialogs/SocialSection.prefab": 0,
   "dialogs/TitleUpgradeDialog.prefab": 0,
   "dialogs/WarSoulDialog.prefab": 0,
   "dialogs/WardrobeFrame.prefab": 0,
@@ -88,6 +92,5 @@
   "lib/TabItem.prefab": 0,
   "lib/TextLabel.prefab": 0,
   "lib/ToneButton.prefab": 0,
-  "dialogs/NpcShopRow.prefab": 0,
   "scenes/LoginView.prefab": 0
 }
