@@ -109,6 +109,14 @@ export default class MapTeleportDialog {
         const required = Math.max(0, Math.floor(maps.get(id)?.level ?? 0));
         const locked = mapLevelLocked(required, roleLevel);
         const current = id === currentMapId;
+        const currentMap = mapLabelOf(id);
+        const explain = current
+          ? // 已经在这张图：只说一句，别再发一次传送（白跑一趟动画）
+            layout.texts.currentTip.split("{map}").join(currentMap)
+          : locked
+            ? // 没达到等级：只解释原因，不发传送（服务端也会拒，但按下那一刻就该明白为什么）
+              layout.texts.lockedTip.split("{level}").join(`${required}`).split("{map}").join(currentMap)
+            : "";
         return {
           mapId: id,
           label: mapLabelOf(id),
@@ -116,16 +124,8 @@ export default class MapTeleportDialog {
           locked,
           current,
           onTap: () => {
-            // 已经在这张图：只说一句，别再发一次传送（白跑一趟动画）
-            if (current) {
-              GameUiHelper.createTipText(layout.texts.currentTip.split("{map}").join(mapLabelOf(id)));
-              return;
-            }
-            // 没达到等级：只解释原因，不发传送（服务端也会拒，但按下那一刻就该明白为什么）
-            if (locked) {
-              GameUiHelper.createTipText(
-                layout.texts.lockedTip.split("{level}").join(`${required}`).split("{map}").join(mapLabelOf(id)),
-              );
+            if (explain) {
+              GameUiHelper.createTipText(explain);
               return;
             }
             StorageManager.changeOnMap(id as MapId);
