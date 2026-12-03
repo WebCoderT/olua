@@ -125,6 +125,34 @@ body.manage .roster-head .btn{background:linear-gradient(180deg,var(--ember-3),v
 body.no-role .cards{display:none}
 body.no-role .empty-roster{display:flex}
 
+/* ── 弹窗层：删除确认 / 创建角色（复用 panel--rivet + scrim） ── */
+.dlg{position:absolute;inset:0;z-index:var(--z-dialog);display:none;place-items:center}
+.dlg.is-open{display:grid}
+.dlg .panel{position:relative;z-index:1}
+/* 创建表单 */
+.cform{width:520px}
+.cform .panel-body{display:flex;flex-direction:column;gap:16px}
+.clabel{display:block;font-size:var(--fs-11);letter-spacing:.12em;color:var(--text-3);margin-bottom:8px}
+.clabel b{color:var(--gold-4);font-weight:400}
+.cname-tip{font-size:var(--fs-10);color:var(--ember-4);margin-top:6px;display:none}
+.cname-tip.is-on{display:block}
+.cjobs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cjob{display:flex;flex-direction:column;align-items:center;gap:7px;padding:14px 8px 12px;cursor:pointer;
+  border:var(--bw-1) solid var(--line-2);border-radius:var(--r-2);background:rgba(0,0,0,.24);transition:.2s}
+.cjob:hover{border-color:var(--gold-2)}
+.cjob.is-on{border-color:var(--gold-3);background:rgba(194,146,69,.10);box-shadow:var(--shadow-gold)}
+.cjob .dotc{width:8px;height:8px;border-radius:50%}
+.cjob b{font-family:var(--font-display);font-size:14px;letter-spacing:.14em;color:var(--text-1);font-weight:400}
+.cjob span{font-size:10px;color:var(--text-4);letter-spacing:.04em}
+.csex{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.csex .btn.is-on{border-color:var(--gold-3);color:var(--gold-4);background:rgba(194,146,69,.10)}
+.cpreview{display:flex;align-items:center;gap:14px;padding:10px 14px;border-radius:var(--r-2);
+  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.2)}
+.cpreview img{width:64px;height:80px;object-fit:cover;object-position:50% 10%;border-radius:var(--r-1);
+  border:var(--bw-1) solid var(--line-2)}
+.cpreview .pinfo{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-3)}
+.cpreview .pinfo b{font-family:var(--font-display);font-size:15px;letter-spacing:.1em;color:var(--text-1);font-weight:400}
+
 .foot{position:absolute;z-index:var(--z-hud);left:56px;right:56px;bottom:18px;display:flex;
   justify-content:space-between;font-family:var(--font-num);font-size:10px;letter-spacing:.1em;color:var(--text-4)}
 </style>
@@ -141,7 +169,7 @@ body.no-role .empty-roster{display:flex}
     </div>
   </header>
 
-  <div class="hint"><span class="dot"></span>点击角色上方的删除按钮移除角色（再点一次确认，3 秒后自动取消）</div>
+  <div class="hint"><span class="dot"></span>管理模式下点角色卡「删除」→ 弹窗二次确认后才删除</div>
 
   <div class="cols">
     <!-- 左：角色信息 -->
@@ -233,11 +261,88 @@ body.no-role .empty-roster{display:flex}
     <li><b>打开</b><span>登录成功后自动进入</span></li>
     <li><b>选择</b><span>单击角色卡选中（左栏同步详情与立绘）</span></li>
     <li><b>进入</b><span>选中后点「进入游戏」或双击角色卡</span></li>
-    <li><b>创建</b><span>点虚线「创建角色」卡，上限 6 个</span></li>
-    <li><b>删除</b><span>点「管理」进入管理模式 → 角色卡出现删除钮，再点一次确认（3 秒后自动取消）</span></li>
+    <li><b>创建</b><span>点虚线「创建角色」卡 → 弹窗填名称、选职业与性别 → 创建（上限 6 个）</span></li>
+    <li><b>删除</b><span>点「管理」进入管理模式 → 角色卡「删除」→ 确认弹窗再点「确认删除」才生效，取消或 ESC 关闭</span></li>
     <li><b>关闭</b><span>「返回登录」回登录页</span></li>
     <li><b>兜底</b><span>无角色时空态引导创建；超长名省略号</span></li>
   </ul></div>
+
+
+  <!-- 删除二次确认弹窗 -->
+  <div class="dlg" id="delDlg">
+    <div class="scrim" data-close="delDlg"></div>
+    <div class="panel panel--rivet" style="width:400px">
+      <div class="panel-head">
+        <h2 class="panel-title">删除角色</h2>
+        <button class="panel-close" data-close="delDlg" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body" style="padding:20px 24px 6px">
+        <p style="font-size:13px;line-height:1.9;color:var(--text-2)">
+          确定删除 <b id="delName" style="color:var(--gold-4);font-weight:400">苍狼</b>（<span id="delMeta">42 级 · 战士</span>）吗？
+        </p>
+        <p style="font-size:12px;line-height:1.8;color:var(--ember-4);margin-top:8px">
+          该角色的等级、装备与背包数据将永久清除，无法恢复。
+        </p>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--ghost" data-close="delDlg">取消</button>
+        <button class="btn btn--danger" id="delConfirm">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 创建角色弹窗：名称 / 职业 / 性别 -->
+  <div class="dlg" id="newDlg">
+    <div class="scrim" data-close="newDlg"></div>
+    <div class="panel panel--rivet cform">
+      <div class="panel-head">
+        <h2 class="panel-title">创建角色</h2>
+        <button class="panel-close" data-close="newDlg" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body" style="padding:20px 24px">
+        <div>
+          <span class="clabel">名称 <b>2-6 个汉字</b></span>
+          <div class="field">
+            <input class="input" id="newName" maxlength="6" placeholder="输入角色名称">
+          </div>
+          <span class="cname-tip" id="nameTip">请输入角色名称后创建</span>
+        </div>
+        <div>
+          <span class="clabel">职业</span>
+          <div class="cjobs" id="jobPick">
+            <div class="cjob is-on" data-job="战士" style="--c:var(--class-warrior)">
+              <i class="dotc" style="background:var(--class-warrior)"></i><b>战 士</b><span>近战 · 高防</span>
+            </div>
+            <div class="cjob" data-job="法师" style="--c:var(--class-mage)">
+              <i class="dotc" style="background:var(--class-mage)"></i><b>法 师</b><span>远程 · 群攻</span>
+            </div>
+            <div class="cjob" data-job="道士" style="--c:var(--class-taoist)">
+              <i class="dotc" style="background:var(--class-taoist)"></i><b>道 士</b><span>召唤 · 辅助</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <span class="clabel">性别</span>
+          <div class="csex" id="sexPick">
+            <button class="btn is-on" data-sex="男">男</button>
+            <button class="btn" data-sex="女">女</button>
+          </div>
+        </div>
+        <div class="cpreview">
+          <img id="pvImg" src="../assets/char-warrior-m.png" alt="">
+          <div class="pinfo">
+            <b id="pvName">未命名</b>
+            <span id="pvJob">战士 · 男</span>
+            <span style="color:var(--text-4)">创建后 1 级起步，数据保存在服务端</span>
+          </div>
+        </div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--ghost" data-close="newDlg">取消</button>
+        <button class="btn btn--primary" id="newConfirm">创建角色</button>
+      </div>
+    </div>
+  </div>
 
   <div class="foot"><span>选择角色</span><span>版本 2.8.1.432</span></div>
 
@@ -273,49 +378,158 @@ function select(card){
 }
 cards.forEach(c => c.addEventListener('click', () => { if (!document.body.classList.contains('manage')) select(c); }));
 
-/* 管理模式：卡片中央出删除按钮，按钮先变「确认删除」，3 秒回退 */
+/* 管理模式：卡片出删除按钮 → 点击弹二次确认弹窗 */
 const manageBtn = document.getElementById('manageBtn');
 manageBtn.addEventListener('click', () => {
   document.body.classList.toggle('manage');
   const on = document.body.classList.contains('manage');
   manageBtn.textContent = on ? '完成' : '管理';
-  document.querySelectorAll('.del').forEach(b => { b.textContent = '删除'; b.dataset.armed = ''; });
-});
-document.querySelectorAll('.del').forEach(btn => {
-  let timer = null;
-  btn.addEventListener('click', e => {
-    e.stopPropagation();
-    if (btn.dataset.armed !== '1'){
-      btn.dataset.armed = '1';
-      btn.textContent = '确认删除';
-      btn.style.borderColor = 'var(--gold-3)';
-      btn.style.color = 'var(--gold-5)';
-      timer = setTimeout(() => {
-        btn.dataset.armed = '';
-        btn.textContent = '删除';
-        btn.style.borderColor = '';
-        btn.style.color = '';
-      }, 3000);
-    } else {
-      clearTimeout(timer);
-      btn.closest('.rcard').remove();
-    }
-  });
 });
 
-/* #state=manage | empty 供走查与截图 */
+/* 弹窗通用开关：data-close 关闭、ESC 关全部 */
+function openDlg(id){ document.getElementById(id).classList.add('is-open'); }
+function closeDlg(id){ document.getElementById(id).classList.remove('is-open'); }
+document.querySelectorAll('[data-close]').forEach(el =>
+  el.addEventListener('click', () => closeDlg(el.dataset.close)));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.dlg.is-open').forEach(d => d.classList.remove('is-open'));
+});
+
+/* 删除：先确认弹窗，确认后才移除（所有删除操作都必须二次确认） */
+const delDlg = document.getElementById('delDlg');
+let pendingCard = null;
+document.querySelectorAll('.del').forEach(btn => {
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    pendingCard = btn.closest('.rcard');
+    const d = pendingCard.dataset;
+    document.getElementById('delName').textContent = d.name;
+    document.getElementById('delMeta').textContent = `${d.lv} 级 · ${d.class}`;
+    openDlg('delDlg');
+  });
+});
+document.getElementById('delConfirm').addEventListener('click', () => {
+  if (pendingCard){
+    const wasOn = pendingCard.classList.contains('is-on');
+    pendingCard.remove();
+    syncCards();
+    if (wasOn){
+      const first = cards[0];
+      if (first) select(first); else enterEmpty();
+    }
+    updateCount();
+  }
+  closeDlg('delDlg');
+});
+
+/* 创建角色弹窗：名称 / 职业 / 性别 */
+const newDlg = document.getElementById('newDlg');
+const newName = document.getElementById('newName');
+const nameTip = document.getElementById('nameTip');
+const jobPick = document.getElementById('jobPick');
+const sexPick = document.getElementById('sexPick');
+const pvImg = document.getElementById('pvImg');
+const pvName = document.getElementById('pvName');
+const pvJob = document.getElementById('pvJob');
+let curJob = '战士', curSex = '男';
+const SRC = c => `../assets/char-${{战士:'warrior',法师:'mage',道士:'taoist'}[c]}-${curSex === '男' ? 'm' : 'f'}.png`;
+
+jobPick.addEventListener('click', e => {
+  const t = e.target.closest('.cjob'); if (!t) return;
+  jobPick.querySelectorAll('.cjob').forEach(x => x.classList.toggle('is-on', x === t));
+  curJob = t.dataset.job; refreshPv();
+});
+sexPick.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  sexPick.querySelectorAll('button').forEach(x => x.classList.toggle('is-on', x === t));
+  curSex = t.dataset.sex; refreshPv();
+});
+newName.addEventListener('input', () => { refreshPv(); nameTip.classList.remove('is-on'); });
+function refreshPv(){
+  pvImg.src = SRC(curJob);
+  pvName.textContent = newName.value.trim() || '未命名';
+  pvJob.textContent = `${curJob} · ${curSex}`;
+}
+
+/* 打开创建弹窗的入口：虚线卡 + 空态按钮 */
+function openCreate(){ openDlg('newDlg'); setTimeout(() => newName.focus(), 60); }
+document.querySelector('.rcard--new').addEventListener('click', () => {
+  if (document.body.classList.contains('no-role')) return;
+  openCreate();
+});
+document.querySelector('.empty-roster .btn').addEventListener('click', openCreate);
+
+/* 创建：校验名称 → 新增卡片并选中 → 关弹窗；满 6 个后创建卡置灰 */
+document.getElementById('newConfirm').addEventListener('click', () => {
+  const nm = newName.value.trim();
+  if (!nm){ nameTip.classList.add('is-on'); newName.focus(); return; }
+  const card = document.createElement('article');
+  card.className = 'rcard';
+  card.dataset.name = nm;
+  card.dataset.src = SRC(curJob);
+  card.dataset.class = curJob;
+  card.dataset.sex = curSex;
+  card.dataset.lv = '1';
+  card.innerHTML = `
+    <div class="art"><img src="${SRC(curJob)}" alt=""></div>
+    <div class="info">
+      <div class="nm">${nm}</div>
+      <div class="mt"><span><i class="dotc" style="background:${CLASS_COLOR[curJob]}"></i>${curJob}</span><b>1 级</b></div>
+    </div>
+    <button class="del">删除</button>`;
+  document.querySelector('.rcard--new').before(card);
+  bindCard(card);
+  syncCards();
+  select(card);
+  newName.value = ''; refreshPv(); nameTip.classList.remove('is-on');
+  closeDlg('newDlg');
+  updateCount();
+});
+
+/* 卡片选择绑定（创建后可动态加卡） */
+function bindCard(card){
+  card.addEventListener('click', () => { if (!document.body.classList.contains('manage')) select(card); });
+  card.querySelector('.del').addEventListener('click', e => {
+    e.stopPropagation();
+    pendingCard = card;
+    const d = card.dataset;
+    document.getElementById('delName').textContent = d.name;
+    document.getElementById('delMeta').textContent = `${d.lv} 级 · ${d.class}`;
+    openDlg('delDlg');
+  });
+}
+function syncCards(){
+  cards.length = 0;
+  document.querySelectorAll('.rcard[data-name]').forEach(c => cards.push(c));
+}
+function updateCount(){
+  document.querySelector('.roster-head .count').textContent = `${cards.length} / 6`;
+  const left = 6 - cards.length;
+  const nc = document.querySelector('.rcard--new');
+  nc.querySelector('em').textContent = left > 0 ? `还可创建 ${left} 位` : '已达上限';
+  nc.style.opacity = left > 0 ? '' : '.45';
+  nc.style.pointerEvents = left > 0 ? '' : 'none';
+}
+
+/* 空态：无角色时（删除全部或 #state=empty） */
+function enterEmpty(){
+  document.body.classList.add('no-role');
+  title.textContent = '选择角色';
+  title.classList.add('is-empty');
+  stagechar.classList.add('is-empty');
+  sub.textContent = '这个区还没有角色。创建一位英雄，从黄昏的沙场开始。';
+  chips.innerHTML = '<span class="chip chip--none">尚无角色</span><span class="chip chip--none">创建后自动选中</span>';
+  document.querySelector('.cta .btn--primary').disabled = true;
+}
+
+/* #state=manage | empty | create 供走查与截图 */
 (function(){
   const st = (location.hash.match(/state=(\w+)/) || [])[1];
   if (st === 'manage') manageBtn.click();
+  if (st === 'create') openCreate();
   if (st === 'empty'){
     document.querySelectorAll('.rcard[data-name]').forEach(c => c.remove());
-    document.body.classList.add('no-role');
-    title.textContent = '选择角色';
-    title.classList.add('is-empty');
-    stagechar.classList.add('is-empty');
-    sub.textContent = '这个区还没有角色。创建一位英雄，从黄昏的沙场开始。';
-    chips.innerHTML = '<span class="chip chip--none">尚无角色</span><span class="chip chip--none">创建后自动选中</span>';
-    document.querySelector('.cta .btn--primary').disabled = true;
+    syncCards(); enterEmpty(); updateCount();
   }
 })();
 </script>
