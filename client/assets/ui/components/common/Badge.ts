@@ -43,9 +43,9 @@ export default class Badge extends Component {
   /** 满叠标记（纯文字角标用：换 ember 亮色提示这堆到顶了） */
   @property
   public full: boolean = false;
-  /** 圆角半径（胶囊底板用；缺省 = 设计稿 --r-pill 的近似值） */
+  /** 圆角半径（胶囊底板用；缺省 = 设计稿 --r-pill，execute 里按 min(r, height/2) 钳制） */
   @property
-  public radius: number = 9;
+  public radius: number = T.radius.rPill;
   /** 边框线宽（1px，四条填充画） */
   @property
   public borderWidth: number = 1;
