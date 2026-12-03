@@ -284,6 +284,13 @@ export default class RoleInfoBody extends Component {
     for (const child of Array.from(slot.children)) {
       if (child !== hint) child.removeFromParent();
     }
+    // 槽位名小字（稿 .eslot 的 tiny dim）：prefab 烘的是 06 稿默认名，快照
+    // equipmentSlots.label 才是唯一真相（运营改名后重进即生效）
+    const label = slot.parent?.getChildByName(`slot_label_${type}`)?.getComponent(Label);
+    if (label) {
+      const snapshot = equipmentSlots.get(type);
+      if (snapshot?.label) label.string = snapshot.label;
+    }
     CursorManager.unregisterHover(slot);
     if (equipment) {
       GameUiHelper.createGood(slot, equipment);

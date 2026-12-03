@@ -72,25 +72,26 @@ const GROUPS = {
   bottom: { name: "equipment_slots_bottom", x: 67, y: -180, width: 170, height: 50, horizontal: true },
 };
 /** 槽位顺序 = equipment_slots 表的 sort_order（配置快照），槽位名即 EQUIPMENT_TYPE */
+/** 第三个元素 = 槽位名（06 稿 eslot 下的 tiny dim 小字；快照 equipmentSlots.label 到达后运行时覆写） */
 const SLOTS = {
   left: [
-    ["weapon", "ui/slot/weapon"],
-    ["necklace", "ui/slot/necklace"],
-    ["ring", "ui/slot/ring"],
-    ["accessories", "ui/slot/accessories"],
-    ["shinguard", "ui/slot/shinguard"],
+    ["weapon", "ui/slot/weapon", "武器"],
+    ["necklace", "ui/slot/necklace", "项链"],
+    ["ring", "ui/slot/ring", "戒指"],
+    ["accessories", "ui/slot/accessories", "饰品"],
+    ["shinguard", "ui/slot/shinguard", "护腿"],
   ],
   right: [
-    ["helmet", "ui/slot/helmet"],
-    ["scapular", "ui/slot/scapular"],
-    ["belt", "ui/slot/belt"],
-    ["wristband", "ui/slot/wristband"],
-    ["shoes", "ui/slot/shoes"],
+    ["helmet", "ui/slot/helmet", "头盔"],
+    ["scapular", "ui/slot/scapular", "肩胛"],
+    ["belt", "ui/slot/belt", "腰带"],
+    ["wristband", "ui/slot/wristband", "护腕"],
+    ["shoes", "ui/slot/shoes", "鞋子"],
   ],
   bottom: [
-    ["other1", "ui/slot/other"],
-    ["cloth", "ui/slot/cloth"],
-    ["other2", "ui/slot/other"],
+    ["other1", "ui/slot/other", "其他一"],
+    ["cloth", "ui/slot/cloth", "衣服"],
+    ["other2", "ui/slot/other", "其他二"],
   ],
 };
 /**
@@ -98,15 +99,16 @@ const SLOTS = {
  * 行节点名即运行时快照键；maxMp / critRate / combat 是 BattleAttributes 表外键，
  * 文案与数值口径见 RoleInfoBody.updateAttributes（texts.label_attr_max_mp 等）。
  */
+/** 第四个元素 = 数值色（稿 .kv dd 全 text-1，唯独战斗力 .up = jade） */
 const ATTRIBUTES = [
-  ["physicalAttack", "物理攻击", "486"],
-  ["magicAttack", "魔法攻击", "112"],
-  ["physicalDefense", "物理防御", "392"],
-  ["magicDefense", "魔法防御", "268"],
-  ["maxHp", "生命上限", "2,560"],
-  ["maxMp", "魔法上限", "1,860"],
-  ["critRate", "暴击率", "12.4%"],
-  ["combat", "战斗力", "12,480"],
+  ["physicalAttack", "物理攻击", "486", TEXT_1],
+  ["magicAttack", "魔法攻击", "112", TEXT_1],
+  ["physicalDefense", "物理防御", "392", TEXT_1],
+  ["magicDefense", "魔法防御", "268", TEXT_1],
+  ["maxHp", "生命上限", "2,560", TEXT_1],
+  ["maxMp", "魔法上限", "1,860", TEXT_1],
+  ["critRate", "暴击率", "12.4%", TEXT_1],
+  ["combat", "战斗力", "12,480", JADE],
 ];
 const ATTR_LIST = { name: "role_attributes", x: 264, y: 229, width: 186, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
 /**
@@ -119,7 +121,7 @@ const ALLOC = {
   title: { name: "role_alloc_title", x: 171, y: -153, width: 64, height: 18, fontSize: 13 },
   points: { name: "role_alloc_points", x: 237, y: -153, width: 62, height: 16, fontSize: 12 },
   reset: { name: "role_alloc_reset", x: 328, y: -153, width: 58, height: 24, fontSize: 12, text: "洗 点" },
-  rows: { name: "role_alloc_rows", x: 264, y: -141, width: 186, height: 120, rowH: 24, gap: 8 },
+  rows: { name: "role_alloc_rows", x: 264, y: -141, width: 186, height: 160, rowH: 34, gap: 8 },
 };
 
 class PrefabBuilder {
@@ -473,28 +475,33 @@ class PrefabBuilder {
   b.objs[inShowSlot]._components = [{ __id__: inShowSlotUt }];
   //#endregion
 
-  //#region 13 个装备槽（三个分组各带一个 Layout，字段 = UiHelper.applyColumnStyle / applyRowStyle）
+  //#region 13 个装备槽（#1856 槽位下带名称小字，稿 .eslot = slot + tiny dim）
+  // 分组不再挂 Layout：槽位与它的名称标签是「一槽两名」（标签在槽正下方 34px），
+  // Layout 竖排会把标签当独立子件插进槽距里 —— 改纯手摆，间距节奏不变（75）。
   const groupIds = {};
   for (const key of ["left", "right", "bottom"]) {
     const group = GROUPS[key];
     const groupId = b.node(group.name, root, [], [], group.x, group.y);
     const groupUt = b.uiTransform(group.width, group.height, groupId);
-    const groupLayout = b.layout(groupId, { horizontal: group.horizontal, spacing: group.horizontal ? SLOT_SPACING_ROW : SLOT_SPACING });
-    b.objs[groupId]._components = [{ __id__: groupUt }, { __id__: groupLayout }];
+    b.objs[groupId]._components = [{ __id__: groupUt }];
     const slots = SLOTS[key];
-    const slotIds = [];
-    slots.forEach(([type, imageSrc], index) => {
-      // Layout 会重排，这里按同一算法先摆好（编辑器首帧 / 没开 Layout 时也正确）
+    const childIds = [];
+    slots.forEach(([type, imageSrc, label], index) => {
       const step = SLOT + (group.horizontal ? SLOT_SPACING_ROW : SLOT_SPACING);
       const x = group.horizontal ? (index - (slots.length - 1) / 2) * step : 0;
       const y = group.horizontal ? 0 : group.height / 2 - SLOT / 2 - index * step;
       // 13 个装备槽各有自己的静态 spriteFrame：逐个保留原 uuid（#1795 换成 SpriteSlot 实例）
-      slotIds.push(addSpriteSlot(b, groupId, {
+      childIds.push(addSpriteSlot(b, groupId, {
         name: type, x, y, w: SLOT, h: SLOT,
         frame: frameOf(`resources/${imageSrc}.png.meta`),
       }));
+      // 名称标签（TextLabel 实例，tiny dim 档；文案运行时按快照 label 覆写）
+      childIds.push(b.text(`slot_label_${type}`, groupId, {
+        x, y: y - SLOT / 2 - 9, w: 60, h: 14,
+        fontSize: 10, text: label, color: TEXT_3,
+      }));
     });
-    b.objs[groupId]._children = slotIds.map((id) => ({ __id__: id }));
+    b.objs[groupId]._children = childIds.map((id) => ({ __id__: id }));
     groupIds[key] = groupId;
   }
   //#endregion
@@ -510,23 +517,22 @@ class PrefabBuilder {
   const attrTitleLabel = b.label(titleId, "基础属性", 14, ATTR_LIST.titleHeight, 1, 1, white);
   b.objs[titleId]._components = [{ __id__: attrTitleUt }, { __id__: attrTitleLabel }];
   listChildren.push(titleId);
-  ATTRIBUTES.forEach(([key, labelText, sample], index) => {
+  ATTRIBUTES.forEach(([key, labelText, sample, valueColor], index) => {
     const rowY = -ATTR_LIST.padding - ATTR_LIST.titleHeight - ATTR_LIST.spacing - ATTR_LIST.rowHeight / 2 - index * (ATTR_LIST.rowHeight + ATTR_LIST.spacing);
     const rowId = b.node(key, list, [], [], 0, rowY);
     const rowUt = b.uiTransform(ATTR_LIST.width, ATTR_LIST.rowHeight, rowId);
     const rowLayout = b.layout(rowId, { horizontal: true, spacing: 10 });
     b.objs[rowId]._components = [{ __id__: rowUt }, { __id__: rowLayout }];
-    // 行内三件（HORIZONTAL + spacing 10，宽度 10 + 50 + 78 + 2×10 = 158 正好铺满）
-    const dotId = addCircle(b, rowId, { name: "icon", x: -88, y: 0, w: 10, h: 10, fill: GOLD_3 });
-    const nameId = b.node("name", rowId, [], [], -48, 0);
-    const nameUt = b.uiTransform(60, ATTR_LIST.rowHeight, nameId);
-    const nameLabel = b.label(nameId, labelText, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 0, 1, white);
+    // 行内两件（稿 .kv：dt 灰 + dd 白两端对齐，无金点）；战斗力的 dd.up = jade
+    const nameId = b.node("name", rowId, [], [], -38, 0);
+    const nameUt = b.uiTransform(80, ATTR_LIST.rowHeight, nameId);
+    const nameLabel = b.label(nameId, labelText, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 0, 1, TEXT_3);
     b.objs[nameId]._components = [{ __id__: nameUt }, { __id__: nameLabel }];
     const valueId = b.node("value", rowId, [], [], 44, 0);
     const valueUt = b.uiTransform(98, ATTR_LIST.rowHeight, valueId);
-    const valueLabel = b.label(valueId, sample, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 1, 1, white);
+    const valueLabel = b.label(valueId, sample, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 1, 1, valueColor);
     b.objs[valueId]._components = [{ __id__: valueUt }, { __id__: valueLabel }];
-    b.objs[rowId]._children = [{ __id__: dotId }, { __id__: nameId }, { __id__: valueId }];
+    b.objs[rowId]._children = [{ __id__: nameId }, { __id__: valueId }];
     listChildren.push(rowId);
   });
   b.objs[list]._children = listChildren.map((id) => ({ __id__: id }));
