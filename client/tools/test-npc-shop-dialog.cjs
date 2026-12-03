@@ -250,8 +250,11 @@ try {
     check("样板卡行是干净占位节点（无 _children/_components，#1667 判据 1）",
       !("_children" in (sample.stub ?? {})) && !("_components" in (sample.stub ?? {})));
     const instOverrides = overridesOf(dlgObjs, sample.inst);
+    // `_name` 不算内容 override：它是**运行时真名**（实例展开后不带它就会退回目标 prefab 的根名），
+    // 与「卡与文案烘在行 / 卡 prefab 里」不冲突 —— 这里只盯摆位之外的字段。
+    const contentOverrides = instOverrides.filter((ov) => ov.path !== "_name");
     check("样板卡行只有摆位 override（卡与文案烘在行 / 卡 prefab 里，#1825）",
-      instOverrides.length === 1 && instOverrides[0].path === "_lpos", JSON.stringify(instOverrides.map((ov) => ov.path)));
+      contentOverrides.length === 1 && contentOverrides[0].path === "_lpos", JSON.stringify(instOverrides.map((ov) => ov.path)));
   }
 
   //#endregion
