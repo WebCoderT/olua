@@ -82,8 +82,8 @@ function prefabFileIds(rel) {
  *
  * 序列化形状照抄 Cocos Creator 3.8.7 自己写出来的样本（#1659 用编辑器实拖一份反推的），
  * 四条要点：
- * - 占位节点只留 `_parent` / `_prefab` / `__editorExtras__`，**没有** `_name` / `_children` /
- *   `_components` / `_lpos` —— 名字与摆位都来自目标 prefab（要改就写 override）
+ * - 占位节点只留 `_parent` / `_prefab` / `_name` / `__editorExtras__`，**没有** `_children` /
+ *   `_components` / `_lpos` —— 名字另写一条 `_name` override（运行时真名），摆位来自目标 prefab
  * - `cc.PrefabInfo.fileId` = **目标 prefab 根节点的 fileId**（不是随机值），
  *   override 的 `localID` 也用它那一套 fileId
  * - `cc.PrefabInstance.prefabRootNode` 指向**本 prefab 的根节点**
@@ -127,7 +127,15 @@ function appendPrefabInstance(b, parentId, opt) {
   });
   if (!b.objs[infoId].fileId) throw new Error(`${b.name}: ${opt.rel} 里找不到根节点 fileId（文件名与根节点名不一致？）`);
   b.objs[stub]._prefab = { __id__: infoId };
-  for (const ov of opt.overrides ?? []) {
+  // `_name` 写两份：stub 字段（静态工具 / 编辑器节点树可读）+ override（运行时真名）。
+  // 只写 stub 的话 prefab 文件里名字是对的，但展开后 `node.name` 会退回**目标 prefab 的根名**
+  // （ScrollArea / GuildPanel / SocialSection…）—— 真机断点、日志、`node.getChildByName`
+  // 全按名字找，名字对不上就是「明明有这一块却找不到」。
+  const overrides = [...(opt.overrides ?? [])];
+  if (opt.name && opt.name !== rootName && !overrides.some((ov) => (ov.path ?? []).join(".") === "_name")) {
+    overrides.push({ node: rootName, path: ["_name"], value: opt.name });
+  }
+  for (const ov of overrides) {
     const localID = ov.localID ?? (ov.comp ? target.comps[ov.comp] : target.nodes[ov.node]);
     if (!localID) {
       throw new Error(`${b.name}: ${opt.rel} 里找不到 override 目标 ${ov.comp ?? ov.node}（节点名/组件类型写错了？）`);
@@ -197,16 +205,21 @@ function appendMountedChildren(b, hostId, build, opt = {}) {
   // 无意义的大 diff；引擎侧两者都按已展开实例处理，不会重复挂载。
   if (!Array.isArray(b.nestedRoots)) b.nestedRoots = [];
   b.nestedRoots.push(...nodes);
-  // #1795：挂到**实例内部的某个节点**上（`into`）时要写两段 localID ——
-  // 第一段是实例根（目标 prefab 根的 fileId），第二段是那个内部节点的 fileId。
-  // 典型场景：`ScrollArea.prefab` 的 content 在 prefab 内部，宿主往里摆行必须挂到它身上，
-  // 挂到实例根不会跟着内容滚动（Layout 在 content 上）。
-  const localID = [info.fileId];
-  if (opt.into) {
-    const inner = prefabFileIds(opt.rel)?.nodes?.[opt.into];
-    if (!inner) throw new Error(`${b.name}: ${opt.rel} 里找不到内部节点 ${opt.into}，挂不进去`);
-    localID.push(inner);
-  }
+  // #1795：挂到**实例内部的某个节点**上（`into`）时，localID 是**一段** —— 内部节点的 fileId。
+  //
+  // 为什么不是「实例根 fileId + 内部节点 fileId」两段：引擎 `expandPrefabInstanceNode()` 建表时
+  // 是 `generateTargetMap(node, targetMap, /* isRoot */ true)` —— 宿主自己直接登记成
+  // `targetMap[根 fileId] = 宿主节点`，它的子节点（`ScrollAreaContent` 这类）**平铺在同一层**。
+  // 而 `getTarget(localID, map)` 是逐段下标：两段会先取到宿主**节点**、再拿 fileId 去下标节点，
+  // 结果 undefined → 挂载整条静默跳过（运行时表现就是「滚动区永远空的」，且不报错）。
+  // 只有「实例里还套着实例」时才会多出子表，那时才需要多段。
+  const localID = opt.into
+    ? [(() => {
+        const inner = prefabFileIds(opt.rel)?.nodes?.[opt.into];
+        if (!inner) throw new Error(`${b.name}: ${opt.rel} 里找不到内部节点 ${opt.into}，挂不进去`);
+        return inner;
+      })()]
+    : [info.fileId];
   const ti = b.add({ __type__: "cc.TargetInfo", localID });
   const mounted = b.add({ __type__: "cc.MountedChildrenInfo", targetInfo: { __id__: ti }, nodes: nodes.map((id) => ({ __id__: id })) });
   inst.mountedChildren.push({ __id__: mounted });
@@ -311,6 +324,8 @@ const TOKENS = {
     glass: color(25, 18, 9, 219),
     input: color(0, 0, 0, 87),
     sunken: color(14, 9, 5, 140),
+    /** 头像块底（稿 `.avt` 的 `#3A2C1A → #1A1209` 渐变，平涂取亮端） */
+    avatarPlate: color(58, 44, 26),
   },
   line: {
     1: color(194, 146, 69, 36),
@@ -341,9 +356,23 @@ const TOKENS = {
   overlay: {
     /** rgba(0,0,0,.2)：弹窗页脚带底（ui.css `.panel-foot`），与 configs/layout/tokens.ts 同值 */
     footBand: color(0, 0, 0, 51),
+    /** rgba(0,0,0,.24)：列表行底（ui.css `.row`） */
+    rowFill: color(0, 0, 0, 61),
+    /** 全透明（只描边不填充的板子用） */
+    transparent: color(0, 0, 0, 0),
+  },
+  /** 胶囊角标三档（稿 `.badge` / `.badge--gold` / `.tag--jade`） */
+  badge: {
+    gold: { fill: color(194, 146, 69), border: color(232, 200, 135), text: color(26, 18, 6) },
+    jade: { fill: color(111, 191, 142, 51), border: color(111, 191, 142, 153), text: color(111, 191, 142) },
+    muted: { fill: color(0, 0, 0, 102), border: color(194, 146, 69, 36), text: color(237, 226, 204, 87) },
   },
   amber: color(217, 162, 39),
   radius: { r1: 2, r2: 4, r3: 6 },
+  /** 字号档（`configs/layout/tokens.ts` 的 fontSize；只抄生成器用到的） */
+  fontSize: { f10: 10, f11: 11, f12: 12, f13: 13, f14: 14, f16: 16, f18: 18 },
+  /** 间距档（`tokens.ts` 的 spacing；单位 px，与设计稿 `--sp-n` 同义） */
+  spacing: { sp1: 2, sp2: 4, sp3: 6, sp4: 8, sp5: 10, sp6: 12, sp7: 14 },
 };
 const vec3 = (x, y, z = 0) => ({ __type__: "cc.Vec3", x, y, z });
 const vec2 = (x, y) => ({ __type__: "cc.Vec2", x, y });
@@ -412,7 +441,16 @@ class PrefabBuilder {
       _prefab: null,
     });
     this.nodeSlots.push(id);
-    if (parentId !== null) this.objs[parentId]._children.push({ __id__: id });
+    if (parentId !== null) {
+      // #1793：往**嵌套实例**里挂普通节点（`mountChildren` 的宿主）时，节点不进宿主的
+      // `_children` —— 占位节点根本没有那个字段，实例展开由 `mountedChildren` 负责。
+      // 与 `appendPrefabInstance` 的同一分支保持一套口径（#1853：段落容器要能挂进滚动区）。
+      if (this.mounting && this.mounting.host === parentId) {
+        this.mounting.nodes.push(id);
+      } else {
+        this.objs[parentId]._children.push({ __id__: id });
+      }
+    }
     return id;
   }
 
@@ -666,7 +704,10 @@ class PrefabBuilder {
       _spacingX: opt.spacingX ?? 0,
       _spacingY: opt.spacingY ?? 0,
       _verticalDirection: 1,
-      _horizontalDirection: vertical ? 0 : 1,
+      // 横向排布必须是**从左往右**（`LayoutHorizontalDirection.LEFT_TO_RIGHT = 0`）。
+      // 写 1 是 RIGHT_TO_LEFT：第一颗子件贴右边缘、其余往左倒序 —— 段落头「标题 计数 ——」
+      // 就变成「—— 计数 标题」贴右边（#1853 客户端截图看出来的）。
+      _horizontalDirection: 0,
       _constraint: 0,
       _constraintNum: 2,
       _affectedByScale: false,
