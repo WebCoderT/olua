@@ -18,11 +18,9 @@ import DeathDialogBody from "./components/dialogs/DeathDialogBody";
 import SettingsDialogBody from "./components/dialogs/SettingsDialogBody";
 import MapTeleportBody from "./components/dialogs/MapTeleportBody";
 import HoverTipBody from "./components/dialogs/HoverTipBody";
-import ChannelSelectBody from "./components/dialogs/ChannelSelectBody";
 import ReportDialogBody from "./components/dialogs/ReportDialogBody";
 import SkillListBody from "./components/dialogs/SkillListBody";
 import SkillDetailBody from "./components/dialogs/SkillDetailBody";
-import SkillShortcutSettingBody from "./components/dialogs/SkillShortcutSettingBody";
 import AutoUseBody from "./components/dialogs/AutoUseBody";
 import WarehouseBody from "./components/dialogs/WarehouseBody";
 import BagBody from "./components/dialogs/BagBody";
@@ -282,7 +280,6 @@ export class Game extends Component {
    * 行与「当前」角标两份模板全在 prefab。由小地图的「N 线」标签打开（Game 场景）。
    */
   @property({ type: Prefab })
-  channelSelectDialogPrefab: Prefab | null = null;
 
   /**
    * 举报弹窗**本体** prefab（#1586 批 2c）：遮罩 / 面板 / 四个类别按钮（TabItem）/ 说明槽位 /
@@ -305,13 +302,6 @@ export class Game extends Component {
    */
   @property({ type: Prefab })
   skillDetailDialogPrefab: Prefab | null = null;
-
-  /**
-   * 技能快捷键设置弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，副标题与五张键位卡
-   * 在 prefab（键位固定 1..5，来自 initialShortcutKeys）。start 时注入给 SkillShortcutSettingBody。
-   */
-  @property({ type: Prefab })
-  skillShortcutSettingDialogPrefab: Prefab | null = null;
 
   /**
    * 自动使用弹窗**本体** prefab（#1593 批 3a）：外壳走 DialogFrame，说明行 / 勾选清单滚动区 /
@@ -589,13 +579,11 @@ export class Game extends Component {
     MapTeleportBody.setPrefab(this.mapTeleportDialogPrefab);
     HoverTipBody.setPrefab(this.hoverTipDialogPrefab);
     // 整块弹窗两窗（#1586 批 2c）：选线与举报都自己画面板，不走 DialogFrame
-    ChannelSelectBody.setPrefab(this.channelSelectDialogPrefab);
     ReportDialogBody.setPrefab(this.reportDialogPrefab);
-    // 单列表四窗（#1593 批 3a）：技能列表 / 快捷键设置 / 自动使用 / 仓库都走 DialogFrame 外壳
+    // 单列表三窗（#1593 批 3a）：技能列表 / 自动使用 / 仓库都走 DialogFrame 外壳（快捷键设置已删 #1837）
     SkillListBody.setPrefab(this.skillListDialogPrefab);
     // 技能详情弹窗本体（#1711）：与技能列表同场景注入，缺注入时走代码手拼
     SkillDetailBody.setPrefab(this.skillDetailDialogPrefab);
-    SkillShortcutSettingBody.setPrefab(this.skillShortcutSettingDialogPrefab);
     AutoUseBody.setPrefab(this.autoUseDialogPrefab);
     WarehouseBody.setPrefab(this.warehouseDialogPrefab);
     BagBody.setPrefab(this.bagDialogPrefab);

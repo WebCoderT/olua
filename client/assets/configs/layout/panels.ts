@@ -43,9 +43,10 @@ export const equipmentSlotLayout = {
    * （人物脚下），三格 170×50 与左右两列纵向错开。
    */
   groups: {
-    left: { name: "equipment_slots_left", position: new Vec2(-286, 20), size: new Size(50, 290), horizontal: false },
-    right: { name: "equipment_slots_right", position: new Vec2(55, 20), size: new Size(50, 290), horizontal: false },
-    bottom: { name: "equipment_slots_bottom", position: new Vec2(-126, -150), size: new Size(170, 50), horizontal: true },
+    /** 稿 06：左列 @7、右列 @67（竖排 5 槽，槽距 25），底部三格 @67,-180 横排（槽距 10） */
+    left: { name: "equipment_slots_left", position: new Vec2(7, 45), size: new Size(50, 350), horizontal: false },
+    right: { name: "equipment_slots_right", position: new Vec2(67, 45), size: new Size(50, 350), horizontal: false },
+    bottom: { name: "equipment_slots_bottom", position: new Vec2(67, -180), size: new Size(170, 50), horizontal: true },
   },
 };
 
@@ -56,15 +57,15 @@ export const equipmentSlotLayout = {
 /** 背包格子网格布局（弹窗内固定几何；行列数见 configs/role 的 bagRow / bagCol） */
 export const bagGridLayout = {
   name: "bag_grid",
-  /** 网格中心（稿 05-bag 实测：网格 670..1240 × 353..715，面板 660..1260 × 270..810 → 中心 +6） */
-  position: new Vec2(0, 6),
-  /** 570×362 = 11×50 + 10×2 宽、7×50 + 6×2 高（与稿的 slot 尺寸/间距一致） */
-  size: new Size(570, 362),
-  /** 行间距与单行尺寸（行宽 ÷ 格子宽决定每行格子数；稿 gap = 2） */
-  rowSpacing: 2,
-  rowSize: new Size(570, 50),
+  /** 网格中心（稿 05-bag：网格 578×303 居中，中心 -3） */
+  position: new Vec2(0, -3),
+  /** 558×303 = 11×48 + 10×3 宽、6×48 + 5×3 高（与稿的 slot 尺寸/间距一致） */
+  size: new Size(558, 303),
+  /** 行间距与单行尺寸（行宽 ÷ 格子宽决定每行格子数；稿 gap = 3） */
+  rowSpacing: 3,
+  rowSize: new Size(558, 48),
   /** 单个格子尺寸（边框由 GameUiHelper 矢量现画，稿 .slot 无底色、只有 1px 金线） */
-  cellSize: new Size(50, 50),
+  cellSize: new Size(48, 48),
 
   /**
    * 叠加数量角标（可叠加物品格子右下角的数字，内容见 configs/items.getStackBadge）

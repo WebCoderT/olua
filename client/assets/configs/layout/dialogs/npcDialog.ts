@@ -6,9 +6,11 @@
  * 这里只放运行时代码必须知道的节点名、按钮槽与分页口径 —— 改版式请直接改 prefab，
  * 别回到组件里用代码拼节点。
  */
+import { Size } from "cc";
+
 export const npcDialogLayout = {
   /** 设计稿尺寸；运行时只按设计分辨率把 prefab 实例贴到屏幕底边，不改它的宽高 */
-  size: { width: 1920, height: 324 },
+  size: new Size(1920, 324),
   /** prefab 里的固定层级前缀（组件拼路径用，不在组件里散写资源样式路径字面量） */
   paths: {
     header: "Header/",

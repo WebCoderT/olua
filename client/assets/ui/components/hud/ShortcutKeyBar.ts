@@ -1,4 +1,5 @@
-import { Node } from "cc";
+import { Node, UITransform, Vec2 } from "cc";
+import { getHitWindowId } from "../../utils/input/Pointer";
 import { Role } from "../../../entities/Role";
 import { ShortcutKeys } from "../../../types/role";
 import { SkillId } from "../../../types/skill";
@@ -12,6 +13,22 @@ import ShortcutKeySlot from "./ShortcutKeySlot";
  * 技能触发统一走 SkillManager（施法上下文由 RoleDisplay 提供）
  */
 export default class ShortcutKeyBar {
+  /**
+   * 快捷键槽节点（顺序 = `role.shortcutKeys`，即 `changeShortcutKey` 的 index 口径）
+   *
+   * 技能列表的「拖图标设键」要拿这五个格子做落点命中（#1837 删掉键位弹窗后唯一的设键入口）。
+   * 每次构造（进图 / 换角色重建底栏）整体替换 —— 旧场景的节点引用不残留。
+   */
+  public static dropTargets: Node[] = [];
+
+  /** 屏幕点落在第几个快捷键槽上（没落在任何槽 = -1） */
+  public static hitSlot(screenPoint: Vec2): number {
+    return this.dropTargets.findIndex((node) => {
+      if (!node || !node.isValid) return false;
+      return node.getComponent(UITransform)?.hitTest(screenPoint, getHitWindowId()) ?? false;
+    });
+  }
+
   /** 各快捷键槽（按按键码索引，键位数量需与 types/role.ShortcutKeys 一致 = 5 格） */
   private slots: { [key in ShortcutKeys]: ShortcutKeySlot | null } = {
     49: null,
@@ -23,6 +40,7 @@ export default class ShortcutKeyBar {
 
   /** @param nodes prefab 里 ShortcutBar 下的 5 格实例（顺序 = role.shortcutKeys） */
   constructor(nodes: Node[], role: Role) {
+    ShortcutKeyBar.dropTargets = nodes.filter(Boolean);
     role.shortcutKeys.forEach((config, i) => {
       const node = nodes[i];
       if (!node) {

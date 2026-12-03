@@ -35,25 +35,25 @@ const T = TOKENS;
  * growthAttribute / wardrobeActions / growthShowline —— 两窗引用同一批，改一处两窗同变）
  */
 const WARDROBE = {
-  width: 880,
-  height: 540,
-  /** wardrobeTabs：105×24 两颗，columns [-369,-258]、y 213 */
-  tabs: { y: 213, width: 105, height: 24, columns: [-369, -258] },
-  /** wardrobeCardList：216×360 @(-314,7)、卡片 212×42、gap 6、padding 3 */
-  list: { x: -314, y: 7, width: 216, height: 360, gap: 6, cardWidth: 212, cardHeight: 42, padding: 3 },
-  /** growthCenter：368×392 @(-4,29) */
-  center: { x: -4, y: 29, width: 368, height: 392 },
-  /** 中栏动画槽位锚点（两窗同值；动画高度由运行时按档位定） */
-  stage: { x: -4, y: 102 },
-  /** growthAttribute：右栏属性列顶边 (310,213) */
-  attribute: { x: 310, y: 213 },
-  /** wardrobeActions.divider：y=-63、宽 224、中心 310 */
-  actionDivider: { x: 310, y: -63, width: 224 },
-  /** wardrobeActions 双按钮：109×38 @y -90，中心 x 252.5 / 367.5 */
-  wear: { x: 252.5, y: -90, width: 109, height: 38, fontSize: 13 },
-  effective: { x: 367.5, y: -90, width: 109, height: 38, fontSize: 13 },
+  width: 800,
+  height: 460,
+  /** wardrobeTabs：72×24 两颗，columns [-343,-265]、y 180 */
+  tabs: { y: 180, width: 72, height: 24, columns: [-343, -265] },
+  /** wardrobeCardList：154×336 @(-302,6)、卡片 150×42、gap 6、padding 3 */
+  list: { x: -302, y: 6, width: 154, height: 336, gap: 6, cardWidth: 150, cardHeight: 42, padding: 3 },
+  /** growthCenter：404×336 @(-11,6) */
+  center: { x: -11, y: 6, width: 404, height: 336 },
+  /** 中栏动画槽位锚点（两窗同值；动画高度由运行时按档位定，槽位 = 稿 emblem/.plate 中心） */
+  stage: { x: -11, y: 62 },
+  /** growthAttribute：右栏属性列顶边 (291,174) */
+  attribute: { x: 291, y: 174 },
+  /** wardrobeActions.divider：y=-63、宽 176、中心 291 */
+  actionDivider: { x: 291, y: -63, width: 176 },
+  /** wardrobeActions 双按钮进脚部：220×36 @y -203，中心 x -113 / 113 */
+  wear: { x: -113, y: -203, width: 220, height: 36, fontSize: 14 },
+  effective: { x: 113, y: -203, width: 220, height: 36, fontSize: 14 },
   /** 提示行只给位置：框 / 金勾 / 文字几何全在 `lib/ShowLine.prefab`（#1689） */
-  showline: { x: 310, y: -140 },
+  showline: { x: 0, y: -150 },
 };
 
 /**
@@ -244,17 +244,17 @@ function buildAttrAllocate() {
 
 //#region 成就弹窗（achievement.ts 的 achievementDialogLayout）
 /**
- * 成就面板：三分类页签（96×32 @±102 / 0、y 159）+ 顶部小结 + 成就滚动列表（536×300 @(0,-27)）
+ * 成就面板：三分类页签（96×32 @±102 / 0、y 158）+ 顶部小结 + 成就滚动列表（558×352 @(0,-44)）
  *
  * 成就行是数据驱动的（`AchievementStore` 的 achievements 按分类过滤），prefab 只带
  * 页签 / 小结 / 滚动区三件静态件；成就行运行时生成。
  */
 function buildAchievement() {
   const b = new PrefabBuilder("AchievementDialog");
-  const W = 580;
-  const H = 440;
-  /** achievementDialogLayout.list：536×300 @(0,-27) */
-  const LIST = { x: 0, y: -27, width: 536, height: 300 };
+  const W = 600;
+  const H = 460;
+  /** achievementDialogLayout.list：558×352 @(0,-44) */
+  const LIST = { x: 0, y: -44, width: 558, height: 352 };
   const root = b.node("AchievementDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
@@ -263,7 +263,7 @@ function buildAchievement() {
   const tabBar = addTabBar(b, root, {
     name: "achievement_dialog_tabs",
     x: 0,
-    y: 159,
+    y: 158,
     itemWidth: 96,
     itemHeight: 32,
     gap: 6,
@@ -272,8 +272,8 @@ function buildAchievement() {
   // ② 顶部小结（一行灰字，居中）
   const summary = b.text("achievement_summary", root, {
     x: 0,
-    y: 133,
-    w: 500,
+    y: 122,
+    w: 558,
     h: 20,
     text: "已达成 8 / 24　已领 5",
     fontSize: 11,

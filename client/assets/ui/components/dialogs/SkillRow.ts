@@ -1,12 +1,15 @@
-import { _decorator, Component, Label, Node, Sprite, UITransform } from "cc";
+import { _decorator, Component, EventTouch, Label, Node, Sprite, UITransform, Vec2 } from "cc";
 import { skillListDialogLayout } from "../../../configs/hudLayout";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import { SkillId } from "../../../types/skill";
 import UiHelper from "../../helpers/UiHelper";
+import StorageManager from "../../core/StorageManager";
+import ShortcutKeyBar from "../hud/ShortcutKeyBar";
 import { wrappedHeight } from "../../helpers/TextLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { notePointerWindowId } from "../../utils/input/Pointer";
 import ToneButton from "../common/ToneButton";
 
 const { ccclass, property } = _decorator;
@@ -75,6 +78,55 @@ export default class SkillRow extends Component {
     return this.upgradeButtonNode?.getComponent(ToneButton) ?? null;
   }
 
+  // ── 拖拽设键（#1837）：状态只在本行内，落点命中走 ShortcutKeyBar.dropTargets ──
+  /** 本行的技能 id（基础攻击 = null：不可设键）；rebuild 复用行实例，每次 apply 重写 */
+  private dragSkillId: SkillId | null = null;
+  /** 本行是否基础攻击（拖到键位上只给提示，不绑定 —— #1743） */
+  private dragBlocked = false;
+  /** 基础攻击拖到键位时的回调（apply 传入存下；rebuild 复用行实例，每次 apply 重写） */
+  private onOpenShortcut: (() => void) | null = null;
+  /** 按下时的屏幕点（判「是否真的在拖」用） */
+  private dragStart: Vec2 | null = null;
+  /** 是否已越过拖拽阈值（越过后松手才按设键走，原地按住不动 = 点击） */
+  private dragging = false;
+
+  /** 拖动距离阈值（px）：越过才算拖拽，避免点击时的手抖误判 */
+  private static readonly DRAG_THRESHOLD = 12;
+
+  private onIconDragStart(event: EventTouch) {
+    notePointerWindowId(event);
+    this.dragStart = event.getLocation().clone();
+    this.dragging = false;
+  }
+
+  private onIconDragMove(event: EventTouch) {
+    if (!this.dragStart || this.dragging) return;
+    const delta = event.getLocation().subtract(this.dragStart);
+    if (delta.length() > SkillRow.DRAG_THRESHOLD) this.dragging = true;
+  }
+
+  private onIconDragEnd(event: EventTouch) {
+    notePointerWindowId(event);
+    const wasDragging = this.dragging;
+    this.dragging = false;
+    this.dragStart = null;
+    if (!wasDragging || !this.dragSkillId) return;
+    const slot = ShortcutKeyBar.hitSlot(event.getLocation());
+    if (slot < 0) return;
+    if (this.dragBlocked) {
+      // 基础攻击是左键普攻不占键位（#1743）：提示由列表弹窗给（回调料），行内不重复文案
+      this.onOpenShortcut?.();
+      return;
+    }
+    StorageManager.changeShortcutKey(slot, this.dragSkillId);
+  }
+
+  private onIconDragCancel(event: EventTouch) {
+    // 引擎把「松手在认领节点外」改判成 CANCEL（见 BagGridView 的注释）—— 那正是拖拽设键
+    // 最正常的落点，所以 CANCEL 与 END 同一条路径；真正的系统中断里 getLocation 也是最后已知点
+    this.onIconDragEnd(event);
+  }
+
   protected onLoad() {
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 / #1636 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
@@ -90,7 +142,7 @@ export default class SkillRow extends Component {
   /**
    * 填一行技能
    *
-   * @param onOpenShortcut 点图标 → 打开快捷键设置弹窗（**只有已学的技能**会绑）
+   * @param onOpenShortcut 基础攻击被拖到键位时的回调（行内不持文案，提示由调用方给，#1743）
    * @param onUpgrade      点「升级」→ 走服务端（扣点与等级推进都在服务端）
    * @param onOpenDetail   点技能名 / 说明 → 打开技能详情弹窗（#1711；未学的也能看后台配置）
    */
@@ -145,7 +197,15 @@ export default class SkillRow extends Component {
       this.iconNode.targetOff(this);
       if (learned) {
         blockClickThrough(this.iconNode);
-        this.iconNode.on(Node.EventType.TOUCH_END, onOpenShortcut, this);
+        // 拖拽设键（#1837：键位弹窗已删）：按住图标拖到快捷栏某一格松手 = 绑到那格。
+        // 基础攻击是左键普攻不占键位（#1743），拖了只给一句提示；未拖过阈值 = 普通点击，走回调
+        this.iconNode.on(Node.EventType.TOUCH_START, this.onIconDragStart, this);
+        this.iconNode.on(Node.EventType.TOUCH_MOVE, this.onIconDragMove, this);
+        this.iconNode.on(Node.EventType.TOUCH_END, this.onIconDragEnd, this);
+        this.iconNode.on(Node.EventType.TOUCH_CANCEL, this.onIconDragCancel, this);
+        this.dragBlocked = basicAttack;
+        this.dragSkillId = basicAttack ? null : skillId;
+        this.onOpenShortcut = onOpenShortcut;
       }
     }
 

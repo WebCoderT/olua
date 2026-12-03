@@ -95,7 +95,6 @@ try {
     tidyY: num(bagBlock, /tidyButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "tidyButton.y"),
     recycleX: num(bagBlock, /autoRecycleButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "autoRecycleButton.x"),
     autoUseX: num(bagBlock, /autoUseButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "autoUseButton.x"),
-    discardX: num(bagBlock, /discardButton: \{\n    name: "[^"]+",\n    position: new Vec2\((-?\d+),/, "discardButton.x"),
     gridWidth: num(gridBlock, /name: "bag_grid"[\s\S]*?size: new Size\((\d+),/, "bagGridLayout.size.width"),
     gridHeight: num(gridBlock, /name: "bag_grid"[\s\S]*?size: new Size\(\d+, (\d+)\)/, "bagGridLayout.size.height"),
     cellSize: num(gridBlock, /cellSize: new Size\((\d+),/, "bagGridLayout.cellSize"),
@@ -144,7 +143,7 @@ try {
   };
 
   const BODY_REFS = {
-    bag: ["gridSlot", "tidyButtonNode", "autoRecycleButtonNode", "autoUseButtonNode", "discardButtonNode", "countLabelNode", "countHintNode"],
+    bag: ["gridSlot", "tidyButtonNode", "autoRecycleButtonNode", "autoUseButtonNode", "countLabelNode", "countHintNode"],
     fashion: ["currentLabelNode", "scroll", "content"],
     recycle: ["hintNode", "scroll", "content", "recycleButtonNode"],
   };
@@ -154,7 +153,7 @@ try {
   const NODE_REFS = { bag: ["gridSlot"], fashion: ["scroll", "content"], recycle: ["scroll", "content"] };
   /** 按钮槽位（#1689：@property 收成 Node，组件在 `ToneButton.prefab` 实例内部） */
   const BUTTON_REFS = {
-    bag: ["tidyButtonNode", "autoRecycleButtonNode", "autoUseButtonNode", "discardButtonNode"],
+    bag: ["tidyButtonNode", "autoRecycleButtonNode", "autoUseButtonNode"],
     fashion: [],
     recycle: ["recycleButtonNode"],
   };
@@ -278,12 +277,11 @@ try {
       check("网格槽位尺寸 = bagGridLayout.size", slotSize?.width === bag.gridWidth && slotSize?.height === bag.gridHeight, `${slotSize?.width}×${slotSize?.height}`);
       check("网格槽位直属根（真实挂载点，不是示意）", slot?._parent?.__id__ === objs.indexOf(root));
 
-      // 底部四键：位置 / 尺寸 / 档位
+      // 底部三键：位置 / 尺寸 / 档位（#1837：丢弃键按新稿删除，改「拖出面板松手」）
       const buttonChecks = [
         ["tidyButton", bag.tidyX, "ghost"],
         ["autoRecycleButton", bag.recycleX, "gold"],
         ["autoUseButton", bag.autoUseX, "gold"],
-        ["discardButton", bag.discardX, "danger"],
       ];
       for (const [field, x, tone] of buttonChecks) {
         const node = byName(group.nodes[field]);
@@ -294,6 +292,11 @@ try {
         check(`${field} 尺寸 = configs.buttonSize`, props.size?.w === bag.buttonWidth && props.size?.h === bag.buttonHeight, `${props.size?.w}×${props.size?.h}`);
         check(`${field} 文案 override 非空（静态件要看得见字）`, !!props.text, `${props.text}`);
       }
+
+      check(
+        "反证：底部不再有「丢弃」键（#1837 改拖出面板 → 二次确认）",
+        !byName("bag_discard_button") && !objs.some((o) => typeof o?._name === "string" && o._name.includes("discard")),
+      );
 
       // 计数行两端：对齐 + 宽 = countLine.width
       check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
@@ -397,7 +400,10 @@ try {
   check("背包保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \{/.test(dialogSources.bag));
   check("背包网格挂 Body 的槽位（不是弹窗根）", /host = view\.gridSlot;/.test(dialogSources.bag));
   check("背包两条路径共用同一挂载口（host?.addChild）", /host\?\.addChild\(this\.bagGrid\);/.test(dialogSources.bag));
-  check("背包丢弃键文案走两条路径", /private setDiscardText\(text: string\)/.test(dialogSources.bag) && (dialogSources.bag.match(/this\.setDiscardText\(/g) || []).length >= 2);
+  check(
+    "反证：丢弃键与其文案路径已删除（#1837）",
+    !/setDiscardText|toggleDiscardMode|discardButtonNode/.test(dialogSources.bag) && !/discardButtonNode/.test(dialogSources.bagBody ?? ""),
+  );
   check("背包不再传页脚文案（#1673 页脚退役）", !/footTexts|footTextWidth/.test(dialogSources.bag), "调用点还在传页脚参数");
 
   check("时装保留旧路径（build 里建 label + scroll）", /const list = GameUiHelper\.createScrollView\(layout\.list\.name/.test(dialogSources.fashion));

@@ -157,8 +157,9 @@ class PrefabBuilder {
 // ── MapPreviewDialog：本体（预览图 + 三层 + 提示行） ──
 // 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：外壳由 DialogFrame prefab 承载（页脚是它的 Foot 子树，#1669）。
 {
-  const MAX_W = 680;
-  const MAX_H = 420;
+  // 稿 19-map：弹窗 600×360，地图画布 558×206 @(0,21)，提示行 558×17 @(0,-90)
+  const MAX_W = 558;
+  const MAX_H = 206;
   const b = new PrefabBuilder("MapPreviewDialog");
 
   // 根节点**先建**：仓库里其它 prefab 的根都是数组里第一个 cc.Node，
@@ -166,11 +167,11 @@ class PrefabBuilder {
   // （`map_preview`）改名成 prefab 名 `MapPreviewDialog`（#1494 实测两次，
   // 每次开 prefab 保存都会把工作区弄脏、prefab 结构守点假红）
   const root = b.node("MapPreviewDialog", null, [], [], 0, 0);
-  const rootUt = b.uiTransform(720, 520, root);
+  const rootUt = b.uiTransform(600, 360, root);
 
   // 裁剪视口（#1506）：固定尺寸，放大后的图溢出这里被 Mask 裁掉，不会盖到标题栏/页脚。
   // Mask 不进 prefab（同 SmallMap：「不猜引擎的 Mask 默认类型枚举」），由 MapPreviewBody.ensureClip 运行时补挂
-  const viewport = b.node("map_viewport", root, [], [], 0, -10);
+  const viewport = b.node("map_viewport", root, [], [], 0, 21);
   const viewportUt = b.uiTransform(MAX_W, MAX_H, viewport);
   b.objs[viewport]._components = [{ __id__: viewportUt }];
 
@@ -204,16 +205,16 @@ class PrefabBuilder {
   b.objs[preview]._children = [{ __id__: previewSpriteNode }, { __id__: route }, { __id__: dots }, { __id__: markers }];
 
   // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
-  const hint = b.node("map_preview_hint", root, [], [], 0, -204);
-  const hintUt = b.uiTransform(660, 20, hint);
-  const hintLabel = b.label(hint, "左键点击自动寻路，右键点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
+  const hint = b.node("map_preview_hint", root, [], [], 0, -90);
+  const hintUt = b.uiTransform(558, 17, hint);
+  const hintLabel = b.label(hint, "左键 点击自动寻路 · 右键 点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
   b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
 
   // 本体组件
   const body = b.custom(BODY, root, {
     viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
-    previewY: -10, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
-    hintInset: 16, hintWidth: 660, hintHeight: 20, hintFontSize: 11,
+    previewY: 21, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
+    hintInset: 8, hintWidth: 558, hintHeight: 17, hintFontSize: 11,
     zoomMin: 1, zoomMax: 4, zoomStep: 0.15,
   });
 
@@ -223,7 +224,7 @@ class PrefabBuilder {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
     name: "dialog_frame",
     index: 0,
-    overrides: shellOverrides(720, 520, "小地图", "MAP · V"),
+    overrides: shellOverrides(600, 360, "小地图", "MAP · V"),
   });
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].viewport = { __id__: viewport };

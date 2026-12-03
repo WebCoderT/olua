@@ -72,10 +72,17 @@ try {
     .map((r) => nodeById(expanded, r))
     .find((c) => c && c.__type__ === "cc.UITransform");
   check("previewSpriteNode 上有 UITransform", !!ut);
+  // 贴图槽尺寸必须等于预览视口（几何跟着视口走，别手抄数字 —— 稿改尺寸时这里不该再改）
+  const viewportNode = expanded.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_viewport");
+  const viewportUt = (viewportNode?._components ?? [])
+    .map((r) => nodeById(expanded, r))
+    .find((c) => c && c.__type__ === "cc.UITransform");
   check(
-    "SpriteSlot 尺寸 = 预览最大框 680×420（geometry override 生效）",
-    ut?._contentSize?.width === 680 && ut?._contentSize?.height === 420,
-    `实际 = ${JSON.stringify(ut?._contentSize)}`,
+    "SpriteSlot 尺寸 = 预览视口尺寸（geometry override 生效）",
+    !!viewportUt &&
+      ut?._contentSize?.width === viewportUt._contentSize?.width &&
+      ut?._contentSize?.height === viewportUt._contentSize?.height,
+    `槽 ${JSON.stringify(ut?._contentSize)} / 视口 ${JSON.stringify(viewportUt?._contentSize)}`,
   );
 
   // ── C. 源码：setPreviewSize 必须 resize previewSpriteNode ──

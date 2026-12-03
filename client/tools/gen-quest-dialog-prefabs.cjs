@@ -42,9 +42,9 @@ const BLACK_30 = { __type__: "cc.Color", r: 0, g: 0, b: 0, a: 77 };
 function buildQuestDialog() {
   const b = new PrefabBuilder("QuestDialog");
   const W = 600;
-  const H = 540;
+  const H = 480;
   /** 列表视口（layout.list：556×396 中心 (0,-17)） */
-  const LIST = { width: 556, height: 396, x: 0, y: -17 };
+  const LIST = { width: 558, height: 366, x: 0, y: -43 };
   /** 任务行（layout.row：552×64，行距 = createScrollView 缺省 3） */
   const ROW = {
     width: 552,
@@ -56,7 +56,7 @@ function buildQuestDialog() {
     action: { x: 230, width: 64, height: 24 },
   };
   /** 页签（layout.tabs：96×32、y 209、两枚中心 -51 / 51） */
-  const TAB = { width: 96, height: 32, y: 209, columns: [-51, 51], fontSize: 14 };
+  const TAB = { width: 96, height: 32, y: 168, columns: [-51, 51], fontSize: 14 };
 
   const root = b.node("QuestDialog", null, {});
   b.ui(root, W, H);
@@ -138,9 +138,9 @@ function buildQuestDialog() {
 function buildQuestDetailDialog() {
   const b = new PrefabBuilder("QuestDetailDialog");
   const W = 480;
-  const H = 560;
+  const H = 520;
   /** 列表视口（layout.list：444×420 中心 (0,-10)） */
-  const LIST = { width: 444, height: 420, x: 0, y: -10 };
+  const LIST = { width: 444, height: 380, x: 0, y: -10 };
   /** 详情卡（layout.card：宽 440、内距 14、段距与字号见 configs） */
   const CARD = {
     width: 440,

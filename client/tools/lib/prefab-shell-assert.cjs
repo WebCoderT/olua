@@ -69,7 +69,6 @@ const NESTED_SHELL_PREFABS = [
   "LotteryDialog",
   "SkillDetailDialog",
   "SkillListDialog",
-  "SkillShortcutSettingDialog",
   "SocialDialog",
   "TitleUpgradeDialog",
   "WarSoulDialog",

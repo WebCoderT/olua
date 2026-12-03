@@ -59,13 +59,13 @@ const prefabRef = (entry) => prefabRefOf(entry.rel);
  */
 function buildSettings() {
   const b = new PrefabBuilder("SettingsDialog");
-  const W = 460;
-  const H = 220;
+  const W = 520;
+  const H = 250;
   /** ① 行（金键：常规主动作） */
   const ROWS = [
     {
       node: "settings_select_row",
-      y: 30,
+      y: 16,
       name: "settings_select_name",
       desc: "settings_select_desc",
       button: "settings_select_button",
@@ -75,7 +75,7 @@ function buildSettings() {
     },
     {
       node: "settings_logout_row",
-      y: -38,
+      y: -56,
       name: "settings_logout_name",
       desc: "settings_logout_desc",
       button: "settings_logout_button",
@@ -92,12 +92,12 @@ function buildSettings() {
   // 外壳 = DialogFrame.prefab 的嵌套实例（底板 / 标题 / 眉题 / 关闭键 / 金线全来自目标 prefab），运行时整块隐藏
   const rows = {};
   for (const row of ROWS) {
-    const rowNode = b.group(row.node, root, { x: 0, y: row.y, w: 400, h: 52 });
+    const rowNode = b.group(row.node, root, { x: 0, y: row.y, w: 478, h: 64 });
     // 行底板：HUD 常驻件同款玻璃底（半透明暖褐 + 一圈弱金线；直角，见 layout 调用处的 0）
-    addGlassPanel(b, rowNode, { name: `${row.node}_plate`, w: 400, h: 52, radius: 0, fill: T.surface.glass, border: T.line[2] });
-    const name = b.text(row.name, rowNode, { x: -74, y: 12, w: 236, h: 20, text: row.nameText, fontSize: 14, color: T.text[1], hAlign: 0 });
-    const desc = b.text(row.desc, rowNode, { x: -68, y: -11, w: 248, h: 16, text: row.descText, fontSize: 11, color: T.text[3], hAlign: 0 });
-    const button = b.toneButton(row.button, rowNode, { x: 134, y: 0, w: 100, h: 32, text: row.nameText, fontSize: 12, tone: row.tone });
+    addGlassPanel(b, rowNode, { name: `${row.node}_plate`, w: 478, h: 64, radius: 0, fill: T.surface.glass, border: T.line[2] });
+    const name = b.text(row.name, rowNode, { x: -95, y: 12, w: 260, h: 20, text: row.nameText, fontSize: 14, color: T.text[1], hAlign: 0 });
+    const desc = b.text(row.desc, rowNode, { x: -89, y: -11, w: 272, h: 16, text: row.descText, fontSize: 11, color: T.text[3], hAlign: 0 });
+    const button = b.toneButton(row.button, rowNode, { x: 173, y: 0, w: 100, h: 32, text: row.nameText, fontSize: 12, tone: row.tone });
     rows[row.node] = { name, desc, button };
   }
 

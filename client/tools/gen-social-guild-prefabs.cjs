@@ -69,24 +69,24 @@ function scrollList(b, parent, name, geo) {
 function buildSocialDialog() {
   const b = new PrefabBuilder("SocialDialog");
   const W = 600;
-  const H = 560;
+  const H = 460;
   /** 页签（layout.tabs） */
-  const TAB = { size: { width: 96, height: 32 }, y: 219, columns: [-204, -102, 0, 102, 204], fontSize: 14 };
+  const TAB = { size: { width: 96, height: 32 }, y: 158, columns: [-200, -100, 0, 100, 200], fontSize: 14 };
   /** 段落标题（layout.titleColor = gold[4] / titleFontSize = 12） */
   const TITLE = { fontSize: 12, color: T.gold[4] };
   /** 好友页三段（layout.friends） */
   const FRIENDS = {
-    incoming: { x: 0, y: 150, width: 556, height: 96 },
-    friend: { x: 0, y: 18, width: 556, height: 148 },
-    outgoing: { x: 0, y: -110, width: 556, height: 96 },
-    incomingTitle: { x: 0, y: 200, width: 560, height: 20 },
-    friendTitle: { x: 0, y: 96, width: 560, height: 20 },
-    outgoingTitle: { x: 0, y: -60, width: 560, height: 20 },
+    incoming: { x: 0, y: 62, width: 558, height: 100 },
+    friend: { x: 0, y: -85, width: 558, height: 110 },
+    outgoing: { x: 0, y: -205, width: 558, height: 55 },
+    incomingTitle: { x: 0, y: 122, width: 558, height: 20 },
+    friendTitle: { x: 0, y: -25, width: 558, height: 20 },
+    outgoingTitle: { x: 0, y: -171, width: 558, height: 20 },
   };
   /** 敌人 / 附近 / 黑名单三页（layout.enemies / nearby / blocks） */
-  const PAGE = { title: { x: 0, y: 200, width: 560, height: 20 }, list: { x: 0, y: 40, width: 556, height: 312 } };
+  const PAGE = { title: { x: 0, y: 122, width: 558, height: 20 }, list: { x: 0, y: -57, width: 558, height: 335 } };
   /** 底部「按名加人」一行（layout.addRow） */
-  const ADD = { input: { x: -70, y: -226, width: 400, height: 30 }, button: { x: 195, y: -226 } };
+  const ADD = { input: { x: -49, y: -203, width: 460, height: 32 }, button: { x: 233, y: -203 } };
 
   const root = b.node("SocialDialog", null, {});
   b.ui(root, W, H);
@@ -262,7 +262,7 @@ function buildGuildPanel() {
   const b = new PrefabBuilder("GuildPanel");
   /** 根尺寸取社交窗大小：`guildDialogLayout` 的坐标是弹窗坐标，原样落在根上 */
   const W = 600;
-  const H = 560;
+  const H = 460;
 
   /** 未加入（layout.guest） */
   const GUEST = {

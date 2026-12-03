@@ -1,9 +1,7 @@
-import { instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
+import { instantiate, isValid, Label, Node } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import UiHelper from "../../helpers/UiHelper";
 import LayerManager from "../../core/LayerManager";
-import ToneButton from "../common/ToneButton";
 import BagGridView, { BagCellAction } from "../panel/BagGridView";
 import BagBody from "./BagBody";
 import BaseDialog from "./dialog-kit";
@@ -34,7 +32,7 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * 实例由使用方（BottomBar）创建持有，不导出全局单例
  *
  * #1599 批 3b 起内容层优先来自 `ui/prefabs/dialogs/BagDialog.prefab`（`BagBody`）：
- * 底部四键 / 网格槽位 / 计数行在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时
+ * 底部三键 / 网格槽位 / 计数行在 prefab 里，本类只挂格子网格；prefab 未注入或引用不全时
  * 退回手拼（与批 2 / 批 3a 同一套三级降级）。
  */
 export default class BagDialog extends BaseDialog {
@@ -42,16 +40,6 @@ export default class BagDialog extends BaseDialog {
   private bagGrid: BagGridView | null = null;
   /** 计数行左边的「已用 / 总数 格」（每次刷新背包都要改字，所以留引用） */
   private countLabel: Label | null = null;
-  /** 丢弃按钮节点（手拼路径：改文案走 `<按钮名>_label` 子节点） */
-  private discardButton: Node | null = null;
-  /** 丢弃按钮组件（prefab 路径：改文案走 ToneButton.setText） */
-  private discardTone: ToneButton | null = null;
-  /** 是否处于丢弃模式（开启后点击格子 = 丢弃，不再使用/穿戴） */
-  private discardMode = false;
-  /** 待确认丢弃的格子（两步确认的第一步之后有值，见 onDiscardCell） */
-  private pendingDiscard: { row: number; col: number } | null = null;
-  /** 丢弃待确认的超时定时器（到点自动放弃） */
-  private discardConfirmTimer: ReturnType<typeof setTimeout> | null = null;
   /** 拖出弹窗后弹出的销毁确认框（全屏模态，挂 UI 层顶层；同一时刻最多一个） */
   private confirmDialog: ConfirmDialog | null = null;
   /** 自动回收弹窗（#1278；持有实例，「再点一次按钮 = 关闭」靠它） */
@@ -76,8 +64,6 @@ export default class BagDialog extends BaseDialog {
       view.tidyButton?.onTap(() => this.tidy(), this);
       view.autoRecycleButton?.onTap(() => this.openAutoRecycle(), this);
       view.autoUseButton?.onTap(() => this.openAutoUse(), this);
-      view.discardButton?.onTap(() => this.toggleDiscardMode(), this);
-      this.discardTone = view.discardButton;
       this.countLabel = view.countLabel;
       host = view.gridSlot;
     } else {
@@ -157,20 +143,6 @@ export default class BagDialog extends BaseDialog {
     );
     autoUseButton.on(Node.EventType.TOUCH_END, () => this.openAutoUse(), this);
     dialog.addChild(autoUseButton);
-    // 底部「丢弃」：开关式（开启后点格子即丢弃，不可恢复 → 两步确认见 onDiscardCell）
-    const discardButton = GameUiHelper.createToneButton(
-      bagDialogLayout.discardButton.name,
-      getText("label_bag_discard"),
-      bagDialogLayout.discardButton.position,
-      bagDialogLayout.buttonSize,
-      uiSize.middleButtonFontSize,
-      "danger",
-    );
-    discardButton.on(Node.EventType.TOUCH_END, () => this.toggleDiscardMode(), this);
-    dialog.addChild(discardButton);
-    this.discardButton = discardButton;
-    // 计数行（稿 05-bag 的 .count-line）
-    this.buildCountLine(dialog);
     return dialog;
   }
 
@@ -181,7 +153,6 @@ export default class BagDialog extends BaseDialog {
    * 这里补一句反馈，免得玩家以为按钮没反应（#556 之后整理要往服务端跑一趟：排布发过去、服务端验守恒再落库）。
    */
   private tidy() {
-    this.exitDiscardMode();
     void StorageManager.tidyBag().then((changed) => {
       if (!changed) GameUiHelper.createTip("bag_tidy_noop_tip");
     });
@@ -189,22 +160,17 @@ export default class BagDialog extends BaseDialog {
 
   /** 「自动回收」：底部按钮与丢弃模式互斥，先退出再开（勾选清单 + 弹窗内一键回收，见 AutoRecycleDialog） */
   private openAutoRecycle() {
-    this.exitDiscardMode();
     this.autoRecycleDialog.open();
   }
 
   /** 「自动使用」：同上（见 AutoUseDialog） */
   private openAutoUse() {
-    this.exitDiscardMode();
     this.autoUseDialog.open();
   }
 
   /** 刷新背包（物品变更后调用，弹窗未打开时忽略） */
   refresh() {
     if (!this.dialog || !isValid(this.dialog) || !this.dialog.active) return;
-    // 背包内容一变，之前「待确认」的丢弃状态就不可信了：要丢弃的那一格
-    // （拖动物品可能把目标格的东西换走或挪走），先复位 —— 宁可让玩家重点一次，也不误伤
-    this.clearDiscardPending();
     // 拖出弹窗、正等销毁确认的那件物品同理：格子即将重建，先放开扣留（恢复不透明度，之后节点即销毁）
     this.bagGrid?.releaseDiscardHold();
     this.bagGrid?.refresh(StorageManager.findOnlineRole());
@@ -213,42 +179,32 @@ export default class BagDialog extends BaseDialog {
 
   //#region 计数行
 
-  /**
-   * 计数行（稿 05-bag 的 `.count-line`）
-   *
-   * 左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示。
-   * 几何全在 configs/layout/dialogs.bagDialogLayout（countLine）。
-   */
-  private buildCountLine(dialog: Node) {
-    const line = bagDialogLayout.countLine;
-    const countNode = UiHelper.createLabel(
-      "bag_count_label",
-      "",
-      line.color,
-      line.fontSize,
-      new Vec2(line.leftX, line.y),
-      new Size(line.width, line.height),
-      Label.HorizontalAlign.LEFT,
-    );
-    this.countLabel = countNode.getComponent(Label);
-    dialog.addChild(countNode);
-    dialog.addChild(
-      UiHelper.createLabel(
-        "bag_count_hint",
-        getText("bag_count_hint"),
-        line.color,
-        line.fontSize,
-        new Vec2(line.rightX, line.y),
-        new Size(line.width, line.height),
-        Label.HorizontalAlign.RIGHT,
-      ),
-    );
-  }
 
   /**
-   * 刷新计数行：已用格数 / 服务端给的格子总数
+   * 格子操作：丢弃模式下点格子 = 丢弃；否则左键使用物品、右键按「仓库是否开着」分流
+   * - 仓库弹窗开着 → 右键背包物品 = **存入仓库**（#1410：双开存取，穿戴语义被替换，不叠加）；
+   * - 只开背包 → 右键 = 穿戴装备（现状不变）。
+   * 规则判定与提示都在数据层（本类只做模式分流）
+   */
+  private async onCellAction(row: number, col: number, action: BagCellAction) {
+    // useGood → useDrug 已收权到服务端（#308），await 等结算完成再返回（调用方不消费返回值）
+    if (action === "equip") {
+      if (RoleUIManager.isWarehouseDialogOpen()) {
+        await StorageManager.depositToWarehouse(row, col);
+        return;
+      }
+      await StorageManager.equipFromBag(row, col);
+    } else {
+      await StorageManager.useGood(row, col);
+    }
+  }
+
+  //#region 计数行
+
+  /**
+   * 计数行文案「已用 / 总数 格」
    *
-   * 都从 `role.bag` 现算（服务端权威，客户端零副本）：不写死 48 / 77，
+   * 都从 `role.bag` 现算（服务端权威，客户端零副本）：不写死 66，
    * 服务端改容量时这里自动跟上。
    */
   private refreshCount() {
@@ -263,97 +219,6 @@ export default class BagDialog extends BaseDialog {
       }
     }
     this.countLabel.string = getText("bag_count_line", { used, total });
-  }
-
-  //#endregion
-
-  /**
-   * 格子操作：丢弃模式下点格子 = 丢弃；否则左键使用物品、右键按「仓库是否开着」分流
-   * - 仓库弹窗开着 → 右键背包物品 = **存入仓库**（#1410：双开存取，穿戴语义被替换，不叠加）；
-   * - 只开背包 → 右键 = 穿戴装备（现状不变）。
-   * 规则判定与提示都在数据层（本类只做模式分流）
-   */
-  private async onCellAction(row: number, col: number, action: BagCellAction) {
-    if (this.discardMode) {
-      this.onDiscardCell(row, col);
-      return;
-    }
-    // useGood → useDrug 已收权到服务端（#308），await 等结算完成再返回（调用方不消费返回值）
-    if (action === "equip") {
-      if (RoleUIManager.isWarehouseDialogOpen()) {
-        await StorageManager.depositToWarehouse(row, col);
-        return;
-      }
-      await StorageManager.equipFromBag(row, col);
-    } else {
-      await StorageManager.useGood(row, col);
-    }
-  }
-
-  //#region 丢弃
-
-  /**
-   * 「丢弃」按钮：进入 / 退出丢弃模式
-   *
-   * 用模式开关而不是「长按物品」或「选中格子 + 确认框」：背包没有选中态，也不新增节点与鼠标监听
-   * （确认框盖在弹窗上要处理层级与穿透，见 utils/input 的按压归属）；模式开启后点击目标就是格子本身，
-   * 且按钮文案变「退出丢弃」，当前处于什么状态一眼可见
-   */
-  private toggleDiscardMode() {
-    if (this.discardMode) {
-      this.exitDiscardMode();
-      return;
-    }
-    this.discardMode = true;
-    this.setDiscardText(getText("label_bag_discard_exit"));
-    GameUiHelper.createTip("bag_discard_mode_tip");
-  }
-
-  /** 退出丢弃模式：放弃待确认目标并复位按钮文案（关弹窗时不必调它，见 close） */
-  private exitDiscardMode() {
-    this.clearDiscardPending();
-    if (!this.discardMode) return;
-    this.discardMode = false;
-    this.setDiscardText(getText("label_bag_discard"));
-  }
-
-  /**
-   * 丢弃模式下点击格子：两步确认（与「一键回收」「删除角色」同一套口径）
-   *
-   * 丢弃不可恢复，所以不让一次点击就生效：
-   * 1. 第一次点击：不改数据，只把物品名与整格数量报给玩家，并记住这一格；
-   * 2. 3 秒内再点**同一格**：真的丢弃（数据层置空 → 落盘 → 刷新网格）；
-   * 3. 超时、点了别的格子、退出丢弃模式、点整理/自动键或关弹窗：放弃待确认 ——
-   *    其中「点别的格子」直接换成新目标，免得玩家想改丢另一件时还得先等它超时
-   */
-  private onDiscardCell(row: number, col: number) {
-    const preview = StorageManager.getBagDiscardPreview(row, col);
-    if (!preview) {
-      GameUiHelper.createTip("bag_discard_empty_tip");
-      return;
-    }
-    const pending = this.pendingDiscard;
-    if (pending && pending.row === row && pending.col === col) {
-      // 第二步：确认丢弃（先复位待确认状态再改数据 —— 丢弃会刷新网格，格子节点随之重建）
-      this.clearDiscardPending();
-      void StorageManager.discardBagGood(row, col);
-      return;
-    }
-    // 第一步：记住这一格（点别的格子 = 换目标，先放弃上一个）
-    this.clearDiscardPending();
-    this.pendingDiscard = { row, col };
-    GameUiHelper.createTip("bag_discard_confirm_tip", { name: preview.label, count: preview.count });
-    // 到点自动放弃：免得「待确认」一直挂着，被玩家无意再点一次丢掉东西
-    this.discardConfirmTimer = setTimeout(() => this.clearDiscardPending(), bagDialogLayout.discardButton.confirmTimeout);
-  }
-
-  /** 放弃待确认丢弃（清定时器 + 忘掉目标格；丢弃模式本身不受影响） */
-  private clearDiscardPending() {
-    if (this.discardConfirmTimer !== null) {
-      clearTimeout(this.discardConfirmTimer);
-      this.discardConfirmTimer = null;
-    }
-    this.pendingDiscard = null;
   }
 
   //#endregion
@@ -407,27 +272,8 @@ export default class BagDialog extends BaseDialog {
 
   //#endregion
 
-  /** 改丢弃键文案（prefab 路径走 ToneButton.setText；手拼路径走 `<按钮名>_label` 子节点） */
-  private setDiscardText(text: string) {
-    if (this.discardTone) {
-      this.discardTone.setText(text);
-      return;
-    }
-    this.setButtonText(this.discardButton, text);
-  }
-
-  /** 改按钮文案（按钮工厂把文字放在 `<按钮名>_label` 子节点上；按钮已销毁时静默跳过） */
-  private setButtonText(button: Node | null, text: string) {
-    if (!button || !isValid(button)) return;
-    const label = button.getChildByName(`${button.name}_label`)?.getComponent(Label);
-    if (label) label.string = text;
-  }
-
   /** 关闭弹窗（销毁与清弹窗引用在 BaseDialog.close） */
   protected onClose() {
-    // 退出丢弃模式：先清待确认与定时器；节点即将销毁，不必再改按钮文案
-    this.clearDiscardPending();
-    this.discardMode = false;
     // 销毁确认框挂在 UI 层（不随弹窗销毁），必须显式收掉 —— 否则留一个盖住屏幕的模态黑幕
     this.closeDiscardConfirm();
     // 拖动中关弹窗：幽灵与落点高亮挂在弹窗下会随弹窗销毁，这里先让网格把拖动状态收干净
@@ -435,8 +281,6 @@ export default class BagDialog extends BaseDialog {
     // 两个自动弹窗一起收（它们挂在 UI 层，不随本弹窗销毁）
     this.autoRecycleDialog.close();
     this.autoUseDialog.close();
-    this.discardButton = null;
-    this.discardTone = null;
     this.bagGrid = null;
   }
 }

@@ -1,22 +1,20 @@
-import { EQUIPMENT_TYPE } from "../../../types/good";
 import { findUsableCells, hasRecycleSelection, isBagFull } from "../../../configs/items";
-import { equipmentSlots } from "../../../configs/equipments";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import BagService from "./bag-service";
 import RoleCache from "./role-cache";
 import * as AutoBagPrefs from "./auto-bag-prefs";
 
 /**
- * 背包自动化服务（#1278）：自动回收 / 自动使用 / 自动穿戴的**触发层**
+ * 背包自动化服务（#1278）：自动回收 / 自动使用的**触发层**（自动穿戴已随新稿退役）
  *
- * 三个能力都是「客户端替玩家按按钮」：判定与执行全部复用既有数据层
+ * 两个能力都是「客户端替玩家按按钮」：判定与执行全部复用既有数据层
  * （回收 = BagService.recycleBySelection → 服务端 sellGoods；
  * 使用 = BagService.useGoodsBatch → 服务端 bagUseBatch（#1304：一次请求用掉能用的全部，
- * 单条接口仍留给手动点击）；穿戴 = BagService.equipBetterFromBag（quiet）），
+ * 单条接口仍留给手动点击）），
  * 本类只回答「什么时候做、做几次」，不新增任何一条服务端链路。
  *
  * 触发点（唯二）：
- * · 背包变化 → `onBagChanged`（RoleUIManager.refreshBag 汇聚点）：自动使用 + 自动穿戴 + 自动回收扫描；
+ * · 背包变化 → `onBagChanged`（RoleUIManager.refreshBag 汇聚点）：自动使用 + 自动回收扫描；
  * · 拾取被拒（服务端回 `bag_full`）→ `onBagFullRejected`（DropManager）：自动回收 + 重拾。
  *
  * #1289 重做：回收清单改成「部位 × 等级段勾选 + 开关」。#1373 收敛触发时机：
@@ -39,7 +37,7 @@ const AUTO_BAG_SCAN_DEBOUNCE_MS = 150;
 const AUTO_USE_BATCH_MAX = 64;
 
 export default class AutoBagService {
-  /** onBagChanged 的重入闸：自动使用/穿戴自身会改背包再触发 refreshBag，用闸把递归拍平 */
+  /** onBagChanged 的重入闸：自动使用自身会改背包再触发 refreshBag，用闸把递归拍平 */
   private static busy = false;
   /** busy 期间又有背包变化：收尾后把变更再跑一遍（保证最终一致，不漏最后一次变化） */
   private static pending = false;
@@ -49,13 +47,13 @@ export default class AutoBagService {
    * 尾随防抖句柄（#1300）：连发的背包变化并成一次扫描
    *
    * 拾取一波 / 自动使用逐格会把 refreshBag 连发十几次 —— 每次都直起一轮扫描的话，
-   * 三段自动化（使用/穿戴/回收）会被空跑十几遍。150ms 内的变化合并成一次；
+   * 两段自动化（使用/回收）会被空跑十几遍。150ms 内的变化合并成一次；
    * 扫描执行中（busy）的变化走原有 pending 闸，收尾的 do-while 消费，最终一致语义不变。
    */
   private static debounceHandle: ReturnType<typeof setTimeout> | null = null;
 
   /**
-   * 背包变化后的统一检查：自动使用 + 自动穿戴（勾了才做，没勾零开销）
+   * 背包变化后的统一检查：自动使用 + 自动回收（勾了才做，没勾零开销）
    *
    * 防重入：执行中的每一次背包变化都记进 `pending`，收尾后重跑一遍直到稳定 ——
    * 比「执行中直接忽略」稳：最后一件药吃完触发的刷新不会被吞掉。
@@ -94,7 +92,7 @@ export default class AutoBagService {
     } while (AutoBagService.pending);
   }
 
-  /** 一轮自动使用 + 自动穿戴 */
+  /** 一轮自动使用 + 自动回收 */
   private static async runOnce(): Promise<void> {
     const role = RoleCache.findOnlineRole();
     if (!role) return;
@@ -116,18 +114,9 @@ export default class AutoBagService {
         if (result && result.used > 0) GameUiHelper.createTip("auto_use_scan_tip", { count: result.used });
       }
     }
-    // ── 自动穿戴：勾上后，背包里有「更好的」装备就换上（findBetterEquipmentInBag 口径；
-    //    没穿的槽位任何可穿即穿）。quiet：等级/职业不够这类被拒不该刷屏 ──
-    if (AutoBagPrefs.getAutoWear(role.id)) {
-      const slots = Array.from(equipmentSlots.keys()) as EQUIPMENT_TYPE[];
-      for (const slot of slots) {
-        await BagService.equipBetterFromBag(slot, { quiet: true });
-      }
-    }
     // ── 自动回收：开关开着且**背包已满**才扫（#1373 回到 #1278 口径：「满时一次性回收」——
     //    #1289 的「背包每变一次就扫」会让每次拾取都发一次回收请求，挂机时请求量随拾取线性涨）；
-    //    满了才回收一批（recycleBySelection 一次请求收掉全部勾中装备）。**放在最后** ——
-    //    先让自动穿戴把「更好的」拿走，剩下的才轮到回收，不然刚捡到的好装备会被先卖掉。
+    //    满了才回收一批（recycleBySelection 一次请求收掉全部勾中装备）。
     //    未满但有勾中装备就先放着；拾取被拒（bag_full）走 onBagFullRejected 兜底 ──
     //    `!recycling`（#1385）：bag_full 拒绝路径的回收请求在途时，refreshBag 会把
     //    onBagChanged 防抖路径也拉起来，两路各自发一次回收就是叠单 —— 共用同一道在途闸

@@ -177,7 +177,8 @@ function buildDeath() {
 function buildNotice() {
   const b = new PrefabBuilder("AnnouncementNoticeDialog");
   const { root, mask } = screenRoot(b, "AnnouncementNoticeDialog", "announcement_notice_mask");
-  const panelW = 640;
+  // 稿 10 `.notice`：600×460（head 54 / 正文区 592×255 中心 y 45 / foot 52）
+  const panelW = 600;
   const panelH = 460;
   const panel = addPanel(b, root, { name: "announcement_notice_panel", w: panelW, h: panelH });
   let eyebrow;
@@ -195,25 +196,25 @@ function buildNotice() {
     color: GOLD_2,
     hAlign: 0,
   });
-  title = b.text("announcement_notice_title", panel, { x: 0, y: 200, w: 560, h: 26, text: "公告", fontSize: 16, color: EMBER_4 });
+  title = b.text("announcement_notice_title", panel, { x: 0, y: 198, w: 560, h: 31, text: "公告", fontSize: 16, color: EMBER_4 });
   // 列表槽位：运行时把滚动区（Mask + ScrollView + 内容容器）挂进来，摆位与尺寸归这里
   b.objs[panel]._children = [];
-  list = b.group("announcement_notice_list", panel, { x: 0, y: 20, w: 576, h: 350 });
+  list = b.group("announcement_notice_list", panel, { x: 0, y: 45, w: 552, h: 255 });
   delete b.objs[panel]._children;
   // 条目模板（inactive）：三段文案 + 纵向 Layout，按内容撑高（口径 = UiHelper.createFlexCol）
   b.objs[panel]._children = [];
-  item = b.group("announcement_notice_item", panel, { x: 0, y: 195, w: 568, h: 0, anchor: [0.5, 1], active: false });
+  item = b.group("announcement_notice_item", panel, { x: 0, y: 195, w: 552, h: 0, anchor: [0.5, 1], active: false });
   delete b.objs[panel]._children;
   b.layout(item, { type: "vertical", resizeMode: 1, spacingY: 6 });
-  b.text("item_title", item, { w: 568, h: 21, text: "", fontSize: 14, lineHeight: 21, color: GOLD_4, vAlign: 0, overflow: 3, wrap: true });
-  b.text("item_meta", item, { w: 568, h: 16, text: "", fontSize: 11, lineHeight: 16, color: TEXT_4, vAlign: 0, overflow: 3, wrap: true });
-  b.text("item_body", item, { w: 568, h: 20, text: "", fontSize: 13, lineHeight: 20, color: TEXT_1, vAlign: 0, overflow: 3, wrap: true });
+  b.text("item_title", item, { w: 552, h: 21, text: "", fontSize: 14, lineHeight: 21, color: GOLD_4, vAlign: 0, overflow: 3, wrap: true });
+  b.text("item_meta", item, { w: 552, h: 16, text: "", fontSize: 11, lineHeight: 16, color: TEXT_4, vAlign: 0, overflow: 3, wrap: true });
+  b.text("item_body", item, { w: 552, h: 20, text: "", fontSize: 13, lineHeight: 20, color: TEXT_1, vAlign: 0, overflow: 3, wrap: true });
   confirm = b.toneButton("announcement_notice_confirm_button", panel, {
     x: 0,
-    y: -200,
-    w: 123,
+    y: -110,
+    w: 178,
     h: 36,
-    text: "我知道了",
+    text: "知道了",
     fontSize: 14,
     tone: "normal",
   });

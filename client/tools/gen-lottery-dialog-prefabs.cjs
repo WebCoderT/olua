@@ -4,7 +4,7 @@
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `LotteryItemRow.prefab`（712×52：玻璃底板 + 图标槽 + 名称 / 件数 / 概率三列文字）；
- * - `LotteryDialog.prefab`（760×520：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 + 空态 + 页脚四件）。
+ * - `LotteryDialog.prefab`（760×460：小结 + 余额胶囊 + 页签锚点 + 奖品滚动列表 + 空态 + 页脚四件）。
  *
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），根尺寸 = 弹窗尺寸、
  * 子节点坐标以弹窗中心为原点。没有 `editor_preview`：#1689 起 prefab 只留真实静态件，
@@ -24,11 +24,11 @@ const T = TOKENS;
 
 /** 弹窗尺寸（economy.ts 的 lotteryDialogLayout.size） */
 const W = 760;
-const H = 520;
-/** 奖品行（economy.ts 的 lotteryDialogPrefab.row：行宽 = 列表宽 712，高 52） */
+const H = 460;
+/** 奖品行（economy.ts 的 lotteryDialogPrefab.row：行宽 = 列表宽 718，高 52） */
 const ROW = { width: 712, height: 52, spacing: 4 };
 /** 滚动列表（economy.ts 的 lotteryDialogLayout.list） */
-const LIST = { width: ROW.width, height: 300, x: 0, y: 10, spacing: ROW.spacing };
+const LIST = { width: 718, height: 242, x: 0, y: -29, spacing: ROW.spacing };
 
 //#region LotteryItemRow（一行奖品 / 一份开奖结果）
 
@@ -80,12 +80,12 @@ function buildLotteryDialog() {
   // ① 顶部小结（奖池名 + 每抽消耗；开奖后由 LotteryDialog 换成「本次获得」）
   const summary = b.text("lottery_summary", root, { x: -110, y: 208, w: 460, h: 20, text: "抽奖", fontSize: 14, color: T.text[1], hAlign: 1 });
   // ② 绑定元宝余额胶囊（右上角，与商城同款结构：暗底胶囊 + 金点 + 数字）
-  const balance = b.group("lottery_balance", root, { x: 294, y: 208, w: 180, h: 30 });
+  const balance = b.group("lottery_balance", root, { x: 294, y: 154, w: 180, h: 30 });
   addGlassPanel(b, balance, { name: "lottery_balance_plate", w: 180, h: 30, radius: 15, fill: T.surface.scrim, border: T.line[2] });
   addCircle(b, balance, { name: "lottery_balance_dot", x: -70, y: 0, w: 10, h: 10 });
   const balanceLabel = b.text("lottery_balance_label", balance, { x: 6, y: 0, w: 150, h: 30, text: "绑定元宝 0", fontSize: 12, color: T.gold[4], hAlign: 0 });
   // ③ 页签锚点（TabBar.prefab 运行时实例挂这里；摆位在 prefab，代码不挪）
-  const tabsAnchor = b.group("lottery_tabs_anchor", root, { x: 0, y: 168, w: LIST.width, h: 28 });
+  const tabsAnchor = b.group("lottery_tabs_anchor", root, { x: 0, y: 120, w: LIST.width, h: 28 });
   // ④ 奖品滚动区（`lib/ScrollArea.prefab` 实例；行间距走实例 override 打到内部的 Layout）
   const scroll = addScrollArea(b, root, { name: "lottery_list_scroll", x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height, spacingY: LIST.spacing });
   // 滚动框里放**一枚**真实行 prefab 实例当静态样板（#1689）；行挂内容容器上，
@@ -101,10 +101,10 @@ function buildLotteryDialog() {
   const empty = b.text("lottery_empty_tip", root, { x: 0, y: LIST.y, w: 320, h: 20, text: "暂无可用奖池", fontSize: 12, color: T.text[3], active: false });
   // ⑥ 页脚：今日次数（左）+ 单抽 / 十连（gold 档）；返回键（ghost 档）prefab 里默认隐藏，
   //    开奖后亮出、两颗抽奖键藏起 —— 同一位置只亮一颗
-  const drawnToday = b.text("lottery_drawn_today", root, { x: -210, y: -196, w: 360, h: 16, text: "", fontSize: 12, color: T.text[3], hAlign: 0 });
-  const drawOne = b.toneButton("lottery_draw_one_button", root, { x: 190, y: -196, w: 130, h: 40, text: "单 抽", fontSize: 14, tone: "gold" });
-  const drawTen = b.toneButton("lottery_draw_ten_button", root, { x: 330, y: -196, w: 130, h: 40, text: "十 连", fontSize: 14, tone: "gold" });
-  const back = b.toneButton("lottery_back_button", root, { x: 330, y: -196, w: 130, h: 40, text: "返 回", fontSize: 14, tone: "ghost", active: false });
+  const drawnToday = b.text("lottery_drawn_today", root, { x: -210, y: -177, w: 360, h: 16, text: "", fontSize: 12, color: T.text[3], hAlign: 0 });
+  const drawOne = b.toneButton("lottery_draw_one_button", root, { x: 190, y: -177, w: 130, h: 40, text: "单 抽", fontSize: 14, tone: "gold" });
+  const drawTen = b.toneButton("lottery_draw_ten_button", root, { x: 330, y: -177, w: 130, h: 40, text: "十 连", fontSize: 14, tone: "gold" });
+  const back = b.toneButton("lottery_back_button", root, { x: 330, y: -177, w: 130, h: 40, text: "返 回", fontSize: 14, tone: "ghost", active: false });
   // ⑦ 本体组件：@property 全部指到上面的实体件；行 prefab 是资源引用（Inspector 可点开）
   b.custom(scriptType("ui/components/dialogs/LotteryFrame.ts.meta"), root, {
     summaryLabelNode: { __id__: summary },

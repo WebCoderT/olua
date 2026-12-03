@@ -179,7 +179,7 @@ function main() {
   const apply = read("assets/configs/apply-snapshot.ts");
   check(/applyRebirthRows\(snapshot\.rebirths\)/.test(apply), "applyConfigSnapshot 落这一段");
 
-  console.log("— 四、两个入口 —");
+  console.log("— 四、NPC 入口 —");
 
   const npcDto = readRepo("server/src/modules/game-config/dto/npc.dto.ts");
   check(/NPC_FEATURES[\s\S]*?"rebirth",/.test(npcDto), "服务端 NPC_FEATURES 有 rebirth");
@@ -188,7 +188,8 @@ function main() {
   const adminNpcs = readRepo("admin/src/pages/NpcsPage.tsx");
   check(/rebirth: \{ label: "转生"/.test(adminNpcs), "管理端点击功能对照表有 rebirth（运营看得见）");
   const roleInfo = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
-  check(/rebirth: \(\) => new RebirthDialog\(\)\.open\(\)/.test(roleInfo), "角色信息弹窗第四入口开同一个窗");
+  // #1837：角色信息弹窗里的「转 生」入口随新稿删除 —— 弹窗不得再引 RebirthDialog，唯一入口在 NPC
+  check(!/RebirthDialog/.test(roleInfo), "角色信息弹窗不再引 RebirthDialog（新稿无转生入口，走 NPC）");
   check(!/openRebirthConfirm|ConfirmDialog/.test(roleInfo), "角色信息弹窗不再自己拼确认框（走公用）");
 
   console.log("— 五、全部 prefab + 确认框才算转生 —");

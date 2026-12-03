@@ -7,7 +7,7 @@
  *   竖排三行 —— 图标悬停出物品详情、点整卡购买）
  * - `NpcShopCardRow.prefab`（556×112 卡片行：纯布局横排容器 + 4 个卡槽实例 ——
  *   槽位所见即所得，运行时逐槽填数据、超出货单的槽隐藏）
- * - `NpcShopDialog.prefab`（600×480 本体：真壳 + 余额胶囊 + 商品滚动列表（一枚
+ * - `NpcShopDialog.prefab`（600×460 本体：真壳 + 余额胶囊 + 商品滚动列表（一枚
  *   样板卡行）+ 空态提示）
  *
  * 三份都是**壳内本体**形态（外壳运行时 `GameUiHelper.createDialog` 建；prefab 里
@@ -45,10 +45,10 @@ const ROW_REL = "ui/prefabs/dialogs/NpcShopCardRow.prefab";
 /** `npcShopDialogLayout` 的镜像（守点逐 key 比对 economy.ts，改 configs 先改这里） */
 const L = {
   W: 600,
-  H: 480,
-  balance: { x: 188, y: 186, w: 200, h: 30, fontSize: 12, dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
-  list: { x: 0, y: 6, w: 556, h: 290, gap: 6 },
-  empty: { x: 0, y: 6, w: 300, h: 20, fontSize: 12 },
+  H: 460,
+  balance: { x: 188, y: 156, w: 200, h: 30, fontSize: 12, dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
+  list: { x: 0, y: -21, w: 558, h: 318, gap: 6 },
+  empty: { x: 0, y: -21, w: 300, h: 20, fontSize: 12 },
   columns: 4,
   card: {
     w: 130,

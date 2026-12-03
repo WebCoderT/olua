@@ -1,5 +1,5 @@
 /**
- * 邮件弹窗布局（09-mail 稿，面板 600×450）
+ * 邮件弹窗布局（09-mail 稿，面板 600×480）
  *
  * 文案与频道仍在 configs/mail.ts（texts / channels / kindLabels），这里只放几何 ——
  * 全部弹窗布局统一走 hudLayout barrel 口径（#1115 批次 2）。组件里不写死节点名 /
@@ -9,27 +9,27 @@ import { Size, Vec2 } from "cc";
 import { T } from "../tokens";
 
 /**
- * 邮件弹窗布局（09-mail 稿，面板 600×450）
+ * 邮件弹窗布局（09-mail 稿，面板 600×480）
  *
  * 四段竖排：小结行（左「未读 N · 待领 N」+ 右两颗按钮）→ 频道页签 → 列表 → 空态提示。
- * 几何按面板 450 高算：头部下沿 180 → 小结中心 169 → 页签中心 135 → 列表顶 112（268 高，底 -156）
- * → 面板底 201。
+ * 几何按面板 450 高算：头部下沿 195 → 小结中心 164 → 页签中心 128 → 列表 324 高（中心 -60，顶 102 / 底 -222）
+ * → 面板底 -240。
  */
 export const mailDialogLayout = {
   name: "mail_dialog",
   title: "消息",
   eyebrow: "信箱",
-  size: new Size(600, 450),
+  size: new Size(600, 480),
   /** 顶部小结（左对齐，宽 240：内缘距面板边 20 → 中心 -160） */
   summary: {
-    position: new Vec2(-160, 169),
+    position: new Vec2(-160, 164),
     size: new Size(240, 22),
     fontSize: T.fontSize.f12,
     color: T.text[3],
   },
   /** 一键领取（中，金键）：只领**当前频道**的（「全部」页签下 = 领全部） */
   claimAll: {
-    position: new Vec2(156, 169),
+    position: new Vec2(156, 164),
     size: new Size(88, 28),
     radius: T.radius.r2,
     fill: T.gold[2],
@@ -40,7 +40,7 @@ export const mailDialogLayout = {
   },
   /** 公告入口（右，次要键）：公告板从邮件面板打开，一颗图标一个消息中心 */
   announcement: {
-    position: new Vec2(244, 169),
+    position: new Vec2(244, 164),
     size: new Size(72, 28),
     radius: T.radius.r2,
     fill: T.surface[3],
@@ -56,7 +56,7 @@ export const mailDialogLayout = {
    */
   tabs: {
     /** 上边界让给小结点（169±11），下边界不能压到列表（列表顶 112） */
-    y: 135,
+    y: 128,
     width: 84,
     height: 26,
     gap: T.spacing.sp2,
@@ -78,8 +78,8 @@ export const mailDialogLayout = {
   /** 邮件列表（宽 556 = 内容宽 560 减滚动条 4） */
   list: {
     name: "mail_list",
-    position: new Vec2(0, -22),
-    size: new Size(556, 268),
+    position: new Vec2(0, -60),
+    size: new Size(558, 324),
   },
   /** 一封邮件（稿 `.mrow`：未读点 + 标题/附件 + 来源与时间 + 两枚按钮） */
   row: {

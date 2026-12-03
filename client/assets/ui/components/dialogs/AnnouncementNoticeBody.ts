@@ -18,7 +18,7 @@ export interface AnnouncementItemTexts {
  * 本体是 `ui/prefabs/dialogs/AnnouncementNoticeDialog.prefab`，由 `Login.announcementNoticePrefab`
  * 静态注入（这个弹窗只挂在登录场景，`Game` 不在场）。
  *
- * prefab 里能看到完整一张「公告」：遮罩 / 640×460 底板 / 眉题 / 标题 / 列表槽位 / 「我知道了」。
+ * prefab 里能看到完整一张「公告」：遮罩 / 600×460 底板 / 眉题 / 标题 / 列表槽位 / 「知道了」。
  * **列表条目是模板**（`announcement_notice_item`，inactive）：标题 / 级别·时间窗 / 正文三段
  * 是可编辑的实体 Label，纵向 `cc.Layout` 按内容撑高 —— 运行时按公告条数克隆模板并写文案，
  * 条目数量与内容属于数据，不烘进 prefab（与 #1572 的世界地图城卡同一口径）。
@@ -40,7 +40,7 @@ export default class AnnouncementNoticeBody extends Component {
   /** 全屏遮罩（登录页背后是可输入的账号 / 密码框，遮罩要独占触摸） */
   @property({ type: Node })
   public mask: Node | null = null;
-  /** 居中面板（640×460 矢量底板） */
+  /** 居中面板（600×460 矢量底板） */
   @property({ type: Node })
   public panel: Node | null = null;
   /** 左上角眉题 */
@@ -63,7 +63,7 @@ export default class AnnouncementNoticeBody extends Component {
   /** 条目模板（inactive：标题 / 级别·时间窗 / 正文三段 Label + 纵向 Layout） */
   @property({ type: Node })
   public itemTemplate: Node | null = null;
-  /** 「我知道了」（中号常规档） */
+  /** 「知道了」（中号常规档） */
   @property({ type: Node })
   public confirmButtonNode: Node | null = null;
   /** `confirmButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */

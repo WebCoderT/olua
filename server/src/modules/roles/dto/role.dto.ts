@@ -3,6 +3,7 @@ import { RoleRow, RoleWithAccountRow } from "../../../database/rows";
 import { OCCUPATION_HINT, SEX_HINT } from "../../../common/constants/game-enums";
 import { compareRoleAttributesOfRole } from "../../combat/role-attribute-comparison";
 import { decodeStoredRoleData } from "../role-data.util";
+import { normalizeBagForRead } from "../role-inventory";
 import { IsBoolean } from "class-validator";
 import { nextRebirthOf, rebirthRateOf } from "../../../common/runtime-config-cache";
 import { totalLevelOf } from "../../../common/utils/rebirth.util";
@@ -140,6 +141,8 @@ export class RoleDto extends RoleSummaryDto {
     const dto = new RoleDto();
     Object.assign(dto, RoleSummaryDto.from(row, onlineRoleId));
     dto.data = decodeStoredRoleData(row.data);
+    // 背包尺寸归服务端（#1837）：对外的档一律 6×11 = 66 格，老档在这里被搬进空格
+    dto.data.bag = normalizeBagForRead(dto.data.bag);
     return dto;
   }
 }

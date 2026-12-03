@@ -54,13 +54,6 @@ export default class BagBody extends Component {
   public get autoUseButton(): ToneButton | null {
     return this.autoUseButtonNode?.getComponent(ToneButton) ?? null;
   }
-  /** 底部「丢弃」（危险档；开关式，文案在「丢弃 / 退出丢弃」间切换） */
-  @property({ type: Node })
-  public discardButtonNode: Node | null = null;
-  /** `discardButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
-  public get discardButton(): ToneButton | null {
-    return this.discardButtonNode?.getComponent(ToneButton) ?? null;
-  }
   /** 计数行左端（已用 / 总数 格） */
   @property({ type: Node })
   public countLabelNode: Node | null = null;
@@ -87,7 +80,6 @@ export default class BagBody extends Component {
       this.tidyButton &&
       this.autoRecycleButton &&
       this.autoUseButton &&
-      this.discardButton &&
       this.countLabel &&
       this.countHint
     );

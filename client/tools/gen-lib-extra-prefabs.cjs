@@ -39,25 +39,6 @@ function buildRoundPlate() {
   return b.finish(OUT);
 }
 
-/**
- * 比例条：缺省 140×8 金色（#1810）
- *
- * 承载「按数据填充」的进度显示：本体烘 Graphics + RatioBar 组件，
- * 外部实例只 override 尺寸 / 颜色，**代码只传 ratio**（RatioBar.setRatio），
- * 不碰 UITransform / Graphics —— 样式仍以 prefab 为准。
- */
-function buildRatioBar() {
-  const b = new PrefabBuilder("RatioBar");
-  const root = b.node("RatioBar", null, {});
-  b.ui(root, 140, 8);
-  b.graphics(root);
-  b.component(scriptType("ui/components/common/RatioBar.ts.meta"), root, {
-    fillColor: T.gold[3],
-    ratio: 1,
-  });
-  return b.finish(OUT);
-}
-
 /** 实心圆：缺省 16×16 金色；直径取 min(width,height)，由 FillCircle 决定 */
 function buildCircle() {
   const b = new PrefabBuilder("Circle");
@@ -148,8 +129,8 @@ function buildSpriteButton() {
   return b.finish(OUT);
 }
 
-for (const out of [buildRoundPlate(), buildCircle(), buildRatioBar(), buildSpriteSlot(), buildSpriteButton()]) {
+for (const out of [buildRoundPlate(), buildCircle(), buildSpriteSlot(), buildSpriteButton()]) {
   console.log(`${out.name ?? ""} ${out.nodes} 节点 / ${out.components} 组件 → ${out.path}`);
 }
 
-module.exports = { buildRoundPlate, buildCircle, buildRatioBar, buildSpriteSlot, buildSpriteButton };
+module.exports = { buildRoundPlate, buildCircle, buildSpriteSlot, buildSpriteButton };

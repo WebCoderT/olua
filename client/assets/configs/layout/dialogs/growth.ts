@@ -8,10 +8,10 @@ import { T } from "../tokens";
 
 const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
   name,
-  position: new Vec2(-314, 29),
-  size: new Size(216, 392),
-  /** 卡片尺寸与行距（稿 .gitem 46 高、.glist gap 6；宽 = 216 − 右 4 内缩） */
-  cardSize: new Size(212, 46),
+  position: new Vec2(-302, 6),
+  size: new Size(154, 336),
+  /** 卡片尺寸与行距（稿 .gitem 46 高、.glist gap 6；宽 = 154 − 右 4 内缩） */
+  cardSize: new Size(150, 46),
   gap: 6,
   radius: T.radius.r2,
   /** 阶号圆徽（稿 .step：26 圆、字号 11） */
@@ -40,8 +40,8 @@ const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
 /** 中栏容器（稿 `.gcenter`：line-1 边框 + 深底 + 圆角 r2，撑满三栏高度） */
 
 const growthCenter = {
-  position: new Vec2(-4, 29),
-  size: new Size(368, 392),
+  position: new Vec2(-11, 6),
+  size: new Size(404, 336),
   fill: T.surface.sunken,
   border: T.line[1],
   radius: T.radius.r2,
@@ -50,8 +50,8 @@ const growthCenter = {
 
 const growthAttribute = {
   /** 属性列顶边贴内容区顶（稿 .gside 的 padding-top 8）：纵向容器锚点顶对齐，位置即顶边 */
-  position: new Vec2(310, 213),
-  width: 224,
+  position: new Vec2(291, 174),
+  width: 176,
   spacing: 6,
   fontSize: T.fontSize.f12,
   titleFontSize: T.fontSize.f13,
@@ -66,11 +66,11 @@ const growthAttribute = {
  */
 
 const growthCost = {
-  line: { y: -8, width: 224, color: T.line[1] },
+  line: { y: -8, width: 176, color: T.line[1] },
   costY: -26,
   balanceY: -50,
-  leftX: 198,
-  rightX: 422,
+  leftX: 203,
+  rightX: 379,
   fontSize: T.fontSize.f11,
   valueFontSize: T.fontSize.f12,
   nameColor: T.text[3],
@@ -80,9 +80,9 @@ const growthCost = {
 /** 升级/晋升按钮（稿 `.gbtn.btn--block`：通栏 224×46、16 号字） */
 
 const growthUpgradeButton = {
-  size: new Size(224, 46),
+  size: new Size(220, 36),
   fontSize: T.fontSize.f16,
-  position: new Vec2(310, -90),
+  position: new Vec2(0, -203),
 };
 
 /**
@@ -91,8 +91,8 @@ const growthUpgradeButton = {
  */
 
 const growthShowline = {
-  position: new Vec2(310, -140),
-  size: new Size(224, 44),
+  position: new Vec2(0, -150),
+  size: new Size(400, 44),
   radius: T.radius.r2,
   fill: T.surface.input,
   border: T.line[1],
@@ -115,24 +115,24 @@ export const warSoulDialogLayout = {
   title: "战魂",
   /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿，稿的眉题含三者全称） */
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：等级卡片竖向滚动列表（卡片按等级从上到下，状态用颜色区分） */
   list: growthCardList("soul_list"),
   /** 中：三栏容器底（边框 + 深底），垫在动画与文字之下 */
   center: growthCenter,
   /** 中：战魂动画（帧率取各等级配置 configs/soul 的 animationFrameRate；按槽位等比缩放） */
-  animation: { position: new Vec2(-4, 102), size: new Size(300, 224) },
+  animation: { position: new Vec2(-11, 62), size: new Size(300, 224) },
   /**
    * 中：名称 / 描述 / 当前战魂 / 外显勾选框（子件坐标以弹窗中心为原点）
    * 纵向节奏按稿 `.gcenter`（flex 居中、gap 12）：整组在 392 高的中栏里上下留白相等（中栏绝对范围 225 ~ -167，中心 29），
    * 自顶向下 = 动画 224 → 12 → 名称 26 → 12 → 描述 34 → 10 → 当前 18 → 12 → 外显 22。
    */
   info: {
-    name: { position: new Vec2(-4, -35), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
+    name: { position: new Vec2(-11, -75), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
     /** 描述是换行文本，定高 2 行、position 是**文字块中心**（1 行时也在块内居中） */
-    description: { position: new Vec2(-4, -77), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    /** 中栏信息行整组在中栏内垂直居中（外显勾选框已废弃 #1406：外显改由元神总览的佩戴槽统一管理） */
-    current: { position: new Vec2(-4, -113), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    description: { position: new Vec2(-11, -100), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    /** 中栏信息行整组贴中栏底部（外显勾选框已废弃 #1406：外显改由元神总览的佩戴槽统一管理） */
+    current: { position: new Vec2(-11, -153), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
   },
   /** 右：属性列表（含下一级增量） */
   attribute: growthAttribute,
@@ -160,18 +160,18 @@ export const titleUpgradeDialogLayout = {
   title: "称号",
   /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿） */
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：等级卡片竖向滚动列表（卡片按等级从上到下，状态用颜色区分；34 个称号与战魂 37 个同容器尺寸） */
   list: growthCardList("title_list"),
   /** 中：三栏容器底 */
   center: growthCenter,
   /** 中：称号动画（名牌帧原始宽 156~245，弹窗内按 RAW 原尺寸展示，槽位只做居中） */
-  animation: { position: new Vec2(-4, 85), size: new Size(300, 110) },
+  animation: { position: new Vec2(-11, 62), size: new Size(300, 110) },
   /** 中：名称 / 描述 / 当前称号（比战魂少一行——没有外显勾选框；整组在中栏内垂直居中） */
   info: {
-    name: { position: new Vec2(-4, 5), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
-    description: { position: new Vec2(-4, -37), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    current: { position: new Vec2(-4, -73), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    name: { position: new Vec2(-11, -18), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
+    description: { position: new Vec2(-11, -43), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    current: { position: new Vec2(-11, -96), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
   },
   /** 右：属性列表（含下一级增量） */
   attribute: growthAttribute,
@@ -199,7 +199,7 @@ export const rankUpgradeDialogLayout = {
   title: "军衔",
   /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿） */
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：阶数卡片竖向滚动列表（100 阶从上到下，状态用颜色区分） */
   list: growthCardList("rank_list", { borderWidth: 2 }),
   /** 中：三栏容器底 */
@@ -209,7 +209,7 @@ export const rankUpgradeDialogLayout = {
    * 军衔没有素材动画，徽记就是它的外观）
    */
   badge: {
-    position: new Vec2(-4, 85),
+    position: new Vec2(-11, 62),
     size: new Size(150, 150),
     fill: T.surface[2],
     borderColor: T.gold[2],
@@ -223,9 +223,9 @@ export const rankUpgradeDialogLayout = {
   },
   /** 中：名称 / 描述 / 当前军衔（整组在中栏内垂直居中：徽记 150 → 12 → 名称 → 12 → 描述 → 10 → 当前） */
   info: {
-    name: { position: new Vec2(-4, -15), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
-    description: { position: new Vec2(-4, -57), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    current: { position: new Vec2(-4, -93), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    name: { position: new Vec2(-11, -38), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
+    description: { position: new Vec2(-11, -63), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    current: { position: new Vec2(-11, -116), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
   },
   /** 右：属性列表（含下一阶增量） */
   attribute: growthAttribute,
@@ -258,7 +258,7 @@ export const rebirthDialogLayout = {
   name: "rebirth_dialog",
   title: "转生",
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起） */
   list: growthCardList("rebirth_list"),
   /** 中：三栏容器底 */
@@ -268,7 +268,7 @@ export const rebirthDialogLayout = {
    * 徽记大字固定「转」，下面的小字是「第 N 转」——转生没有名字可拆字，别按末字取。
    */
   badge: {
-    position: new Vec2(-4, 85),
+    position: new Vec2(-11, 62),
     size: new Size(150, 150),
     fill: T.surface[2],
     borderColor: T.gold[2],
@@ -279,9 +279,9 @@ export const rebirthDialogLayout = {
   },
   /** 中：名称 / 描述（这一转的条件与倍率）/ 当前状态（已转几次 · 累计等级） */
   info: {
-    name: { position: new Vec2(-4, -15), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
-    description: { position: new Vec2(-4, -57), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    current: { position: new Vec2(-4, -93), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
+    name: { position: new Vec2(-11, -38), size: new Size(340, 26), fontSize: T.fontSize.f20, color: T.gold[5] },
+    description: { position: new Vec2(-11, -63), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    current: { position: new Vec2(-11, -116), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.gold[4] },
   },
   /** 右：该转的倍率 / 门槛（带下一转增量） */
   attribute: growthAttribute,
@@ -308,10 +308,10 @@ export const rebirthDialogLayout = {
 
 const wardrobeCardList = (name: string) => ({
   name,
-  /** 列表区在页签之下：392 高的左栏减去页签行 24 + 上下留白 16 → 360 高、中心 y=7 */
-  position: new Vec2(-314, 7),
-  size: new Size(216, 360),
-  cardSize: new Size(212, 42),
+  /** 列表区在页签之下：336 高的左栏减去页签行 24 + 上下留白 12 → 300 高、中心 y=6 */
+  position: new Vec2(-302, 6),
+  size: new Size(154, 336),
+  cardSize: new Size(150, 42),
   gap: 6,
   radius: T.radius.r2,
   stepSize: 24,
@@ -347,10 +347,10 @@ const wardrobeCardList = (name: string) => ({
 /** 左列表顶部页签（稿 .wleft .tabs：左对齐两颗 105×24，全部 / 已获得） */
 
 const wardrobeTabs = {
-  y: 213,
-  size: new Size(105, 24),
-  /** 左栏 216 宽扣 4 内缩 = 212 可用：两颗 (212−6)/2=105、左对齐（中心 x = −422+52.5 / +105+6） */
-  columns: [-369, -258],
+  y: 180,
+  size: new Size(72, 24),
+  /** 左栏 154 宽扣 4 内缩 = 150 可用：两颗 (150−6)/2=72、左对齐（中心 x = −379+36 / +72+6） */
+  columns: [-343, -265],
   radius: T.radius.r2,
   activeFill: T.gold[3],
   activeText: T.text.onGold,
@@ -363,11 +363,11 @@ const wardrobeTabs = {
 /** 总览中栏信息行（名称 / 描述 / 来源行；来源行 = 金勾图标 + 组合文案，见 texts.label_wardrobe_source_*） */
 
 const wardrobeInfo = {
-  name: { position: new Vec2(-4, 5), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
+  name: { position: new Vec2(-11, -12), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
   /** 描述换行文本：position.y 是文字块**上边缘**（同升级弹窗口径），定高 2 行 */
-  description: { position: new Vec2(-4, -37), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+  description: { position: new Vec2(-11, -36), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
   /** 来源行（稿 .wsrc：金勾图标 + f11 text-4），中心坐标 */
-  source: { position: new Vec2(-4, -95), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
+  source: { position: new Vec2(-11, -89), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
 };
 
 /**
@@ -387,10 +387,10 @@ const wardrobeAttribute = {
 
 const wardrobeActions = {
   /** 动作区顶部分隔线（稿 .wact border-top；leftX/rightX 与升级弹窗消耗区同列，中心 310） */
-  divider: { y: -63, width: 224, color: T.line[1], leftX: 198, rightX: 422 },
-  /** 双按钮并排（稿 .wbtnrow gap 6、高 38）：行宽 224 → 每颗 (224−6)/2=109，中心 x = 310∓57.5 */
-  wear: { position: new Vec2(252.5, -90), size: new Size(109, 38), fontSize: T.fontSize.f13, text: "佩戴外显", wornText: "已佩戴", hideText: "隐藏名牌" },
-  effective: { position: new Vec2(367.5, -90), size: new Size(109, 38), fontSize: T.fontSize.f13, text: "属性生效", onText: "生效中" },
+  divider: { y: -63, width: 176, color: T.line[1], leftX: 203, rightX: 379 },
+  /** 双按钮进脚部（稿 25 `.panel-foot`：两颗 220×36 @(−113/113, −203)） */
+  wear: { position: new Vec2(-113, -203), size: new Size(220, 36), fontSize: T.fontSize.f14, text: "佩戴外显", wornText: "已佩戴", hideText: "隐藏名牌" },
+  effective: { position: new Vec2(113, -203), size: new Size(220, 36), fontSize: T.fontSize.f14, text: "属性生效", onText: "生效中" },
 };
 
 /**
@@ -406,12 +406,12 @@ export const titleWardrobeLayout = {
   title: "称号总览",
   /** 眉题 = 稿 25 原文 */
   eyebrow: "TITLE · WARDROBE",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   tabs: wardrobeTabs,
   list: wardrobeCardList("title_wardrobe_list"),
   center: growthCenter,
-  /** 名牌帧原始宽窄不一，按素材原始尺寸展示（与称号升级弹窗同口径） */
-  animation: { position: new Vec2(-4, 102), size: new Size(300, 110) },
+  /** 名牌帧原始宽窄不一，按素材原始尺寸展示（与称号升级弹窗同口径）；槽位 = 稿 .plate 中心 */
+  animation: { position: new Vec2(-11, 62), size: new Size(300, 110) },
   info: wardrobeInfo,
   attribute: wardrobeAttribute,
   actions: wardrobeActions,
@@ -427,18 +427,18 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   title: "元神总览",
   /** 眉题 = 稿 26 原文 */
   eyebrow: "SOUL · WARDROBE",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   tabs: wardrobeTabs,
   list: wardrobeCardList("soul_wardrobe_list"),
   center: growthCenter,
-  /** 灵体帧图集整格方图按槽位等比缩放（与战魂升级弹窗同口径） */
-  animation: { position: new Vec2(-4, 102), size: new Size(300, 224) },
+  /** 灵体帧图集整格方图按槽位等比缩放（与战魂升级弹窗同口径）；槽位 = 稿 emblem 中心 */
+  animation: { position: new Vec2(-11, 62), size: new Size(300, 224) },
   info: {
     ...wardrobeInfo,
-    /** 动画更高，信息行整体下移（同战魂升级弹窗的纵向节奏） */
-    name: { position: new Vec2(-4, -35), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
-    description: { position: new Vec2(-4, -77), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
-    source: { position: new Vec2(-4, -132), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
+    /** 动画更高（224 高、底边 −50），信息行整体下移（同战魂升级弹窗的纵向节奏） */
+    name: { position: new Vec2(-11, -74), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
+    description: { position: new Vec2(-11, -98), width: 340, height: growthDescHeight, lineHeight: 15, fontSize: T.fontSize.f11, color: T.text[3] },
+    source: { position: new Vec2(-11, -151), size: new Size(340, 18), fontSize: T.fontSize.f11, color: T.text[4], iconColor: T.gold[3], iconSize: 14 },
   },
   attribute: wardrobeAttribute,
   actions: { ...wardrobeActions, wear: { ...wardrobeActions.wear, hideText: "隐藏灵体" } },

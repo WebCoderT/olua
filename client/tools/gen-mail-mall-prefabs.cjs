@@ -77,13 +77,13 @@ function scrollList(b, parent, name, geo) {
 function buildMailDialog() {
   const b = new PrefabBuilder("MailDialog");
   const W = 600;
-  const H = 450;
+  const H = 480;
 
   /** 小结（layout.summary） */
-  const SUMMARY = { x: -160, y: 169, width: 240, height: 22, fontSize: 12 };
+  const SUMMARY = { x: -160, y: 164, width: 240, height: 22, fontSize: 12 };
   /** 一键领取（layout.claimAll）/ 公告入口（layout.announcement） */
-  const CLAIM = { x: 156, y: 169, width: 88, height: 28, fontSize: 12 };
-  const ANNOUNCE = { x: 244, y: 169, width: 72, height: 28, fontSize: 12 };
+  const CLAIM = { x: 156, y: 164, width: 88, height: 28, fontSize: 12 };
+  const ANNOUNCE = { x: 244, y: 164, width: 72, height: 28, fontSize: 12 };
   /**
    * 频道页签（layout.tabs）：宽 84 + gap 4 → 步长 88，五枚居中
    *
@@ -91,7 +91,7 @@ function buildMailDialog() {
    * `TabItem` 自己画（旧代码是 `Graphics.roundRect + fill` 现画）。
    */
   const TAB = {
-    y: 135,
+    y: 128,
     width: 84,
     height: 26,
     step: 88,
@@ -104,8 +104,8 @@ function buildMailDialog() {
   };
   /** 未读角标（layout.tabs.dot*）：r=8 的朱红圆 + 10 号亮字，偏移 (14,10) 贴页签右上 */
   const DOT = { radius: 8, offsetX: 14, offsetY: 10, fontSize: 10 };
-  /** 邮件列表（layout.list：556×268 中心 -22；行距走 layout.row.gap = 6） */
-  const LIST = { x: 0, y: -22, width: 556, height: 268, spacingY: 6 };
+  /** 邮件列表（layout.list：558×324 中心 -60；行距走 layout.row.gap = 6） */
+  const LIST = { x: 0, y: -60, width: 558, height: 324, spacingY: 6 };
   const root = b.node("MailDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
@@ -194,20 +194,20 @@ function buildMailDialog() {
  */
 function buildMallDialog() {
   const b = new PrefabBuilder("MallDialog");
-  const W = 850;
-  const H = 540;
+  const W = 600;
+  const H = 480;
 
   /** 余额胶囊（layout.balance：200×30 @(289,195)，radius = 高一半） */
-  const BALANCE = { x: 289, y: 195, width: 200, height: 30, fontSize: 12, dotX: -84, dot: 10, labelX: 10, labelWidth: 166 };
+  const BALANCE = { x: 204, y: 170, width: 145, height: 28, fontSize: 12, dotX: -58, dot: 10, labelX: -40, labelWidth: 122 };
   /** 分类页签行（layout.tabs.position，仅作容器摆位；页签本身运行时建） */
-  const TABS = { x: 0, y: 154, width: 802, height: 28 };
+  const TABS = { x: 0, y: 128, width: 558, height: 32 };
   /** 卡片区（layout.list：802×238 @(0,7)） */
-  const LIST = { x: 0, y: 7, width: 802, height: 238 };
+  const LIST = { x: 0, y: -43, width: 558, height: 287 };
   /** 空态提示（layout.emptyTip：300×20 @(0,7)，默认隐藏） */
-  const EMPTY = { x: 0, y: 7, width: 300, height: 20, fontSize: 12 };
+  const EMPTY = { x: 0, y: -43, width: 300, height: 20, fontSize: 12 };
   /** 分页五件（layout.pagination：四枚 ghost 键 64×24 + 页码，y −138，卡片区相对坐标） */
   const PAGER = {
-    y: -138,
+    y: -170,
     width: 64,
     height: 24,
     fontSize: 12,

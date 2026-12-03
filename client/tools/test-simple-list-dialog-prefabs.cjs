@@ -72,7 +72,6 @@ try {
 
   // 四个布局块（只取尺寸与滚动区几何 —— 它们决定 Layout 行为）
   const skillListBlock = blockOf(characterConfig, "skillListDialogLayout");
-  const shortcutBlock = blockOf(characterConfig, "skillShortcutSettingDialogLayout");
   const autoUseBlock = blockOf(economyConfig, "autoUseDialogLayout");
   const warehouseBlock = blockOf(economyConfig, "warehouseDialogLayout");
 
@@ -81,15 +80,6 @@ try {
     height: num(skillListBlock, /size: new Size\(\d+, (\d+)\)/, "skillListDialogLayout.size.height"),
     listWidth: num(skillListBlock, /list: \{ name: "skill_list", position: new Vec2\(0, -?\d+\), size: new Size\((\d+),/, "skillListDialogLayout.list.size.width"),
     listHeight: num(skillListBlock, /list: \{ name: "skill_list", position: new Vec2\(0, -?\d+\), size: new Size\(\d+, (\d+)\)/, "skillListDialogLayout.list.size.height"),
-  };
-  const shortcut = {
-    width: num(shortcutBlock, /size: new Size\((\d+), \d+\)/, "skillShortcutSettingDialogLayout.size.width"),
-    height: num(shortcutBlock, /size: new Size\(\d+, (\d+)\)/, "skillShortcutSettingDialogLayout.size.height"),
-    rowWidth: num(shortcutBlock, /width: (\d+),\n    height: 52,/, "optionsRow.width"),
-    rowHeight: num(shortcutBlock, /width: \d+,\n    height: (\d+),/, "optionsRow.height"),
-    spacing: num(shortcutBlock, /spacing: (\d+),/, "optionsRow.spacing"),
-    keyWidth: num(shortcutBlock, /keySize: new Size\((\d+),/, "optionsRow.keySize.width"),
-    keyHeight: num(shortcutBlock, /keySize: new Size\(\d+, (\d+)\)/, "optionsRow.keySize.height"),
   };
   const autoUse = {
     width: num(autoUseBlock, /size: new Size\((\d+), \d+\)/, "autoUseDialogLayout.size.width"),
@@ -112,55 +102,43 @@ try {
     toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
     dialogFrame: compressUuid(JSON.parse(read("assets/ui/components/dialogs/DialogFrame.ts.meta")).uuid),
     skillListBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/SkillListBody.ts.meta")).uuid),
-    shortcutBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/SkillShortcutSettingBody.ts.meta")).uuid),
     autoUseBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/AutoUseBody.ts.meta")).uuid),
     warehouseBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/WarehouseBody.ts.meta")).uuid),
   };
 
   const contracts = {
     skillList: contractOf(characterConfig, "skillListDialogPrefab"),
-    shortcut: contractOf(characterConfig, "skillShortcutSettingDialogPrefab"),
     autoUse: contractOf(economyConfig, "autoUseDialogPrefab"),
     warehouse: contractOf(economyConfig, "warehouseDialogPrefab"),
   };
-  // 快捷键卡的命名段（不在 nodes 里，单独读）
-  const shortcutCards = (() => {
-    const m = /cards: \{ prefix: "([^"]+)", numSuffix: "([^"]+)", skillSuffix: "([^"]+)" \}/.exec(characterConfig);
-    if (!m) throw new Error("configs 里找不到 skillShortcutSettingDialogPrefab.cards");
-    return { prefix: m[1], numSuffix: m[2], skillSuffix: m[3] };
-  })();
 
   const BODY_REFS = {
     // #1795：listContent 不再序列化（内容容器在 ScrollArea.prefab 内部，组件现取）
     skillList: ["pointsValue", "scroll"],
-    shortcut: ["hint", "options", "cards"],
     autoUse: ["hint", "scroll", "content", "emptyTip"],
     warehouse: ["scroll", "content", "tidyButton", "countLabel", "countHint"],
   };
   const BODY_TYPES = {
     skillList: TYPES.skillListBody,
-    shortcut: TYPES.shortcutBody,
     autoUse: TYPES.autoUseBody,
     warehouse: TYPES.warehouseBody,
   };
   /** 指向文字的字段（#1676：改成 `<name>Node: Node`，Label 在 TextLabel.prefab 里现取） */
   const LABEL_REFS = {
     skillList: ["pointsValue"],
-    shortcut: ["hint"],
     autoUse: ["hint"],
     warehouse: ["countLabel", "countHint"],
   };
   /** #1689：按钮也收成 Node（组件在 `ToneButton.prefab` 实例里） */
-  const BUTTON_REFS = { skillList: [], shortcut: [], autoUse: [], warehouse: ["tidyButton"] };
+  const BUTTON_REFS = { skillList: [], autoUse: [], warehouse: ["tidyButton"] };
   const bodyFieldOf = (key, f) => (LABEL_REFS[key].includes(f) || BUTTON_REFS[key].includes(f) ? `${f}Node` : f);
   const NODE_REFS = {
     skillList: ["scroll"],
-    shortcut: ["options"],
     autoUse: ["scroll", "content", "emptyTip"],
     warehouse: ["scroll", "content"],
   };
 
-  /** 四份 prefab 的滚动区三件套（节点名、期望尺寸） */
+  /** 三份 prefab 的滚动区三件套（节点名、期望尺寸） */
   const SCROLLS = {
     // `content: null` = 内容容器在 ScrollArea.prefab 内部（不再是本 prefab 的节点）
     skillList: { scroll: "skill_list_scroll", content: null, width: skillList.listWidth, height: skillList.listHeight, spacing: 3, padding: 0 },
@@ -168,7 +146,7 @@ try {
     warehouse: { scroll: "warehouse_dialog_scroll", content: "warehouse_dialog_scroll_content", width: warehouse.scrollWidth, height: warehouse.scrollHeight, spacing: 3, padding: 3 },
   };
 
-  for (const key of ["skillList", "shortcut", "autoUse", "warehouse"]) {
+  for (const key of ["skillList", "autoUse", "warehouse"]) {
     const group = contracts[key];
     console.log(`\n— A. ${group.name} 结构 —`);
     const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
@@ -247,7 +225,6 @@ try {
     // 根尺寸 = 对应 layout.size
     const layoutSize = {
       skillList: { width: skillList.width, height: skillList.height },
-      shortcut: { width: shortcut.width, height: shortcut.height },
       autoUse: { width: autoUse.width, height: autoUse.height },
       warehouse: { width: warehouse.width, height: warehouse.height },
     }[key];
@@ -337,25 +314,6 @@ try {
       check("技能点分隔线宽 override = 列表宽", overrideEntry(byName(group.nodes.pointsRule), "_contentSize")?.value?.width === skillList.listWidth);
     }
 
-    if (key === "shortcut") {
-      // 五张键位卡：直属 options、各带 GlassPanel + 两个 Label
-      const options = byName(group.nodes.options);
-      const cards = childrenOf(options);
-      check("键位卡数量 = 5（initialShortcutKeys 固定 1..5）", cards.length === 5, `${cards.length}`);
-      cards.forEach((card, index) => {
-        check(`卡 ${index + 1} 名字 = ${shortcutCards.prefix}${index + 1}`, card._name === `${shortcutCards.prefix}${index + 1}`, card._name);
-        check(`卡 ${index + 1} 尺寸 = configs.keySize`, sizeOf(card)?.width === shortcut.keyWidth && sizeOf(card)?.height === shortcut.keyHeight, `${sizeOf(card)?.width}×${sizeOf(card)?.height}`);
-        check(`卡 ${index + 1} 底板是 lib/GlassPanel.prefab 实例`, isInstanceOf(objs, byName(`${card._name}_plate`), "GlassPanel"));
-        check(`卡 ${index + 1} 有数字 Label`, !!compOf(byName(`${card._name}${shortcutCards.numSuffix}`), "cc.Label"));
-        check(`卡 ${index + 1} 有技能名 Label`, !!compOf(byName(`${card._name}${shortcutCards.skillSuffix}`), "cc.Label"));
-      });
-      const optionsLayout = compOf(options, "cc.Layout");
-      check("键位卡行是横向 Layout", !!optionsLayout && optionsLayout._layoutType === 1, `${optionsLayout?._layoutType}`);
-      check("键位卡间距 = configs.spacing", optionsLayout?._spacingX === shortcut.spacing, `${optionsLayout?._spacingX}`);
-      check("键位卡行尺寸 = configs.optionsRow", sizeOf(options)?.width === shortcut.rowWidth && sizeOf(options)?.height === shortcut.rowHeight);
-      check("键位卡行宽容得下五张卡（间距 + 卡宽）", shortcut.rowWidth >= 5 * shortcut.keyWidth + 4 * shortcut.spacing, `${shortcut.rowWidth}`);
-    }
-
     if (key === "autoUse") {
       // 空态：prefab 里默认隐藏；骨架里有 Label
       const empty = byName(group.nodes.empty);
@@ -373,7 +331,7 @@ try {
       const tone = buttonPropsOf(objs, tidy);
       check("一键整理是 lib/ToneButton.prefab 实例（不许再手搓一份）", tone.isInstance);
       check("一键整理档位 = ghost（次要动作）", tone.tone === "ghost", `${tone.tone}`);
-      check("一键整理 y = -215（与背包按钮条同高）", tone.pos?.y === -215, `${tone.pos?.y}`);
+      check("一键整理 y = -203（与背包按钮条同高）", tone.pos?.y === -203, `${tone.pos?.y}`);
       check("一键整理宽 = 背包按钮宽（118）", tone.size?.w === 118, `${tone.size?.w}`);
       check("一键整理文案 override 非空（静态件要看得见字）", !!tone.text, `${tone.text}`);
       // 计数行两端：左对齐 / 右对齐 + 宽 = configs.countLine.width
@@ -399,9 +357,6 @@ try {
       for (const f of BUTTON_REFS[key]) {
         check(`Body.${f}Node 指向 ToneButton 实例`, buttonPropsOf(objs, objs[bodyComp[`${f}Node`].__id__]).isInstance);
       }
-      if (key === "shortcut") {
-        check("Body.cards 是五个节点引用", Array.isArray(bodyComp.cards) && bodyComp.cards.length === 5 && bodyComp.cards.every((r) => objs[r.__id__].__type__ === "cc.Node"), `${bodyComp.cards?.length}`);
-      }
       if (key === "skillList") {
         // #1655：技能行的引用是**资源引用**（{__uuid__, __expectedType__}），不是节点 / 组件 id ——
         // 属性面板里能看到「技能行 Prefab」并点它跳过去，靠的就是这一条
@@ -418,7 +373,6 @@ try {
     // 场景绑定：uuid == meta
     const fieldOf = {
       skillList: "skillListDialogPrefab",
-      shortcut: "skillShortcutSettingDialogPrefab",
       autoUse: "autoUseDialogPrefab",
       warehouse: "warehouseDialogPrefab",
     }[key];
@@ -432,7 +386,6 @@ try {
 
   for (const [field, bodyClass] of [
     ["skillListDialogPrefab", "SkillListBody"],
-    ["skillShortcutSettingDialogPrefab", "SkillShortcutSettingBody"],
     ["autoUseDialogPrefab", "AutoUseBody"],
     ["warehouseDialogPrefab", "WarehouseBody"],
   ]) {
@@ -443,18 +396,16 @@ try {
 
   const dialogSources = {
     skillList: read("assets/ui/components/dialogs/SkillListDialog.ts"),
-    shortcut: read("assets/ui/components/dialogs/SkillShortcutSettingDialog.ts"),
     autoUse: read("assets/ui/components/dialogs/AutoUseDialog.ts"),
     warehouse: read("assets/ui/components/dialogs/WarehouseDialog.ts"),
   };
   const bodySources = {
     skillList: read("assets/ui/components/dialogs/SkillListBody.ts"),
-    shortcut: read("assets/ui/components/dialogs/SkillShortcutSettingBody.ts"),
     autoUse: read("assets/ui/components/dialogs/AutoUseBody.ts"),
     warehouse: read("assets/ui/components/dialogs/WarehouseBody.ts"),
   };
-  const bodyClassOf = { skillList: "SkillListBody", shortcut: "SkillShortcutSettingBody", autoUse: "AutoUseBody", warehouse: "WarehouseBody" };
-  for (const key of ["skillList", "shortcut", "autoUse", "warehouse"]) {
+  const bodyClassOf = { skillList: "SkillListBody", autoUse: "AutoUseBody", warehouse: "WarehouseBody" };
+  for (const key of ["skillList", "autoUse", "warehouse"]) {
     const src = dialogSources[key];
     const bodyClass = bodyClassOf[key];
     check(`${key}：取 prefab 走 ${bodyClass}.getPrefab()`, new RegExp(`${bodyClass}\\.getPrefab\\(\\)`).test(src));
@@ -468,8 +419,9 @@ try {
 
   check("技能列表保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\)/.test(dialogSources.skillList));
   check("技能列表不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(dialogSources.skillList), "调用点还在传页脚参数");
-  check("快捷键设置保留旧路径 createLegacy", /private createLegacy\(role: Role, skillId: SkillId\): Node/.test(dialogSources.shortcut));
-  check("快捷键设置按 index 写卡片（数量不足时克隆）", /while \(view\.cardCount\(\) <= index\)/.test(dialogSources.shortcut));
+  // 快捷键设置弹窗已删（#1837）：设键唯一入口 = SkillRow 图标拖到 ShortcutKeyBar
+  check("快捷键弹窗已删：Game 不再注入 SkillShortcutSettingBody", !/SkillShortcutSettingBody/.test(game));
+  check("快捷键弹窗已删：SkillListDialog 不再持有子弹窗", !/SkillShortcutSettingDialog/.test(dialogSources.skillList));
   check("自动使用保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node, empty: boolean\): Node \| null/.test(dialogSources.autoUse));
   check("自动使用空态走 Body.setEmpty", /view\.setEmpty\(/.test(dialogSources.autoUse));
   check("仓库保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \| null/.test(dialogSources.warehouse));
@@ -485,11 +437,10 @@ try {
   console.log("\n— C. 反证 —");
 
   const skillListObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SkillListDialog.prefab"));
-  const shortcutObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SkillShortcutSettingDialog.prefab"));
   check("反证：不存在的节点名拿不到", !skillListObjs.some((o) => o.__type__ === "cc.Node" && o._name === "不存在的节点名"));
   check("反证：不存在的脚本 uuid 判不出", !skillListObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
   check("反证：契约键写错拿不到", !("nonexistent" in contracts.skillList.nodes) && !("nonexistent" in contracts.warehouse.nodes));
-  check("反证：五张卡的名字不是契约前缀就取不到", !shortcutObjs.some((o) => o.__type__ === "cc.Node" && o._name === "shortcut_key_option_6"));
+  check("反证：快捷键弹窗 prefab 已不在库", !fs.existsSync("assets/ui/prefabs/dialogs/SkillShortcutSettingDialog.prefab"));
   check(
     "反证：错 uuid 的 meta 与场景对不上",
     "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/AutoUseDialog.prefab.meta")).uuid,
@@ -498,7 +449,7 @@ try {
   //#endregion
 
   if (failures === 0) {
-    console.log("\nPASS：四个单列表弹窗的 prefab（结构 / 接线 / 反证）全部通过。");
+    console.log("\nPASS：三个单列表弹窗的 prefab（结构 / 接线 / 反证）全部通过。");
   } else {
     console.log(`\n失败 ${failures} 条`);
     process.exitCode = 1;

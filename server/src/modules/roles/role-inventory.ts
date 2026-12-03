@@ -25,7 +25,7 @@
 
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
-import { WAREHOUSE_COLS, WAREHOUSE_ROWS } from "./role-data.util";
+import { BAG_COLS, BAG_ROWS, WAREHOUSE_COLS, WAREHOUSE_ROWS } from "./role-data.util";
 
 /** 掉落溯源里两项文字的最大长度（防改包塞几 KB 的字符串进存档） */
 export const BAG_ORIGIN_TEXT_MAX = 64;
@@ -104,6 +104,66 @@ export function wornIdOf(entry: WornItem | null | undefined): string | null {
  * 否则每次整理 / 搬运都会把绑定丢掉（绑定的意义就是「丢了就再也拿不回来」）。
  */
 export function readBagGrid(raw: unknown, label = "背包"): BagGrid {
+  return normalizeBagGridShape(readBagGridRaw(raw, label), label, (dropped) =>
+    // 丢弃不可逆（物品没了），必须留痕：老档格数比 66 多且都装满才会走到这里
+    console.warn(`[bag] ${label}老档形状超出 ${BAG_ROWS}×${BAG_COLS}，满载丢弃 ${dropped} 格（超出 66 格容量）`),
+  );
+}
+
+/**
+ * 把任意尺寸的存档网格收成服务端固定的 `BAG_ROWS × BAG_COLS`（#1837）
+ *
+ * 判据：
+ * - 界内且原位空着 → 留在原位（老档大多数格不动，玩家看不出迁移）；
+ * - 越界（老档第 7 行）或原位已被占 → 按行列顺序找第一个空格；
+ * - 一个空格都没有 → 丢弃该格并回调 `onOverflow`（调用方打 warn；不静默吞）。
+ * 与仓库的 `normalizeWarehouseGrid` 同口径，区别只是仓库允许老档铺满、背包固定 66。
+ */
+export function normalizeBagGridShape(grid: BagGrid, label = "背包", onOverflow?: (dropped: number) => void): BagGrid {
+  const out: BagGrid = Array.from({ length: BAG_ROWS }, () => new Array<FilledBagCell | null>(BAG_COLS).fill(null));
+  let dropped = 0;
+  for (let row = 0; row < grid.length; row++) {
+    const line = grid[row];
+    for (let col = 0; col < line.length; col++) {
+      const cell = line[col];
+      if (!cell) continue;
+      if (row < BAG_ROWS && col < BAG_COLS && !out[row][col]) {
+        out[row][col] = cell;
+        continue;
+      }
+      let placed = false;
+      for (let r = 0; r < BAG_ROWS && !placed; r++) {
+        for (let c = 0; c < BAG_COLS && !placed; c++) {
+          if (!out[r][c]) {
+            out[r][c] = cell;
+            placed = true;
+          }
+        }
+      }
+      if (!placed) dropped += 1;
+    }
+  }
+  if (dropped) onOverflow?.(dropped);
+  return out;
+}
+
+/**
+ * 对外的背包档一律收成 66 格（#1837）
+ *
+ * 玩家登录读到的就是服务端尺寸 —— 不能等「下一次存档」才归一：客户端照 `configs/role.ts`
+ * 排 66 个格子，老档第 7 行的东西在界面上会凭空消失（服务端还留着，但玩家看不见）。
+ * 结构坏掉时原样返回（读接口不该为了归一失败而 500）。
+ */
+export function normalizeBagForRead(raw: unknown): unknown {
+  try {
+    return readBagGrid(raw, "背包");
+  } catch {
+    return raw;
+  }
+}
+
+/** 原始网格读取（严格结构校验，不做尺寸归一） */
+export function readBagGridRaw(raw: unknown, label = "背包"): BagGrid {
   if (!Array.isArray(raw)) throw invalid(`${label}数据不完整，无法操作`);
   return raw.map((line) => {
     if (!Array.isArray(line)) throw invalid(`${label}数据不完整，无法操作`);
@@ -215,7 +275,7 @@ export function createWarehouseGrid(): BagGrid {
 /**
  * 仓库网格归一（#1830）：**尺寸恒为服务端配置的 308 格**，内容取库里的
  *
- * 与背包口径相反 —— 背包的尺寸仍听客户端（改行列要能「长个」，见 `adoptBagShape`），
+ * 与背包同一口径（#1837 起背包也归服务端，见 `normalizeBagGridShape`），差别只是尺寸：
  * 仓库从 #1830 起是固定容器：老档没这个字段 / 是空数组 / 形状不是 28×11，一律铺成
  * 308 格空网格再往里搬货。**界外的物品不静默丢**：先塞进空格，真空格都没有才报错点名
  * （宁可让这次操作失败，也不吃玩家的东西）。
@@ -226,7 +286,8 @@ export function createWarehouseGrid(): BagGrid {
 export function normalizeWarehouseGrid(raw: unknown): BagGrid {
   const grid = createWarehouseGrid();
   if (!Array.isArray(raw) || raw.length === 0) return grid;
-  const stored = readBagGrid(raw, "仓库");
+  // 读**原始**网格：`readBagGrid` 现在会把形状收成背包尺寸（#1837），仓库不能走它
+  const stored = readBagGridRaw(raw, "仓库");
   const overflow: BagCell[] = [];
   stored.forEach((line, row) => {
     line.forEach((cell, col) => {
@@ -659,36 +720,6 @@ export function sanitizeEquipments(
     dropped.push({ slot, id, reason: `部位不符（实际是 ${actual}，该槽位已被占用）` });
   }
   return { equipments: cleaned, dropped };
-}
-
-/**
- * 背包尺寸对齐：**内容取库里的，尺寸取客户端这次的**，且**逐格保留坐标**
- *
- * 网格尺寸归客户端配置管（`bagRow × bagCol`，服务端不认识它），所以 `bag` 回填不能像
- * 账本那样整份照抄 —— 否则以后配置把格子改大，老角色的背包永远不长个。
- *
- * 关键是**不许重排**：早先这版把库里的物品按行优先「压紧」进新网格，等于每次存档都把
- * 玩家拖好的位置挤回左上角（拖到第 3 行第 5 格的药，下次存档回来变第 0 行第 0 格）——
- * 位置是玩家的操作结果，服务端凭什么替他整理。
- *
- * 内容装不进新尺寸（配置改小 / 客户端报了个更小的网格）时**保留原网格**：
- * 宁可尺寸不听话，也不静默把玩家的东西挤掉或挪走。
- */
-export function adoptBagShape(stored: BagGrid, incoming: BagGrid): BagGrid {
-  const rows = incoming.length;
-  const cols = incoming.reduce((max, line) => Math.max(max, line.length), 0);
-  if (rows <= 0 || cols <= 0) return stored;
-  const reshaped: BagGrid = Array.from({ length: rows }, () => new Array<BagCell>(cols).fill(null));
-  for (let r = 0; r < stored.length; r++) {
-    for (let c = 0; c < stored[r].length; c++) {
-      const cell = stored[r][c];
-      if (!cell) continue;
-      // 新尺寸装不下这一格（行或列越界）→ 整份退回原网格：不静默丢东西，也不替玩家挪位置
-      if (r >= rows || c >= cols) return stored;
-      reshaped[r][c] = cell;
-    }
-  }
-  return reshaped;
 }
 
 /** 目标不合法的统一出口（400 + 可展示的中文） */

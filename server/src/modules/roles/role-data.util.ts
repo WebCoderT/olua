@@ -58,15 +58,26 @@ export const ROLE_PATCH_NUMBER_FIELDS = ["bindGold", "exp", "soulOfWar", "title"
  */
 export const ROLE_EQUIPMENT_SLOT_MAX = 64;
 export const ROLE_SKILL_ENTRY_MAX = 128;
-export const ROLE_BAG_CELL_MAX = 512;
-export const ROLE_BAG_AXIS_MAX = 64;
+
+/**
+ * 背包网格（#1837：尺寸收归服务端，与仓库同一口径）
+ *
+ * 稿 05-bag 是 11×6 = 66 格。此前「背包尺寸归客户端配置」导致服务端对形状零认知：
+ * 客户端改配置后存档还是老尺寸，服务端照单全收。现在服务端固定 6×11，
+ * 读到老档（如 7×11 = 77 格）由 `readBagGrid` 归一 —— 越界格搬进空格，实在放不下才丢（带 warn）。
+ *
+ * 与客户端 `configs/role.ts` 的 `bagRow` / `bagCol` 是同一个数，**权威在服务端**。
+ */
+export const BAG_ROWS = 6;
+export const BAG_COLS = 11;
+/** 背包总格数（66）：DTO 稀疏格子上限、满包判据、界面计数都读它 */
+export const BAG_CELL_COUNT = BAG_ROWS * BAG_COLS;
 
 /**
  * 仓库网格尺寸（#1410 建、#1830 收归服务端）：固定 28 行 × 11 列 = 308 格
  *
  * 与客户端 `configs/role.ts` 的 `warehouseRow` / `warehouseCol` 是同一个数，但**权威在服务端**：
- * 老档的 `warehouse: []` 在第一次读写时铺成 308 格空网格，客户端上报的形状一律不理
- * （仓库不像背包那样需要「跟着配置长个」—— 它是固定容器，尺寸变了才有迁移问题）。
+ * 老档的 `warehouse: []` 在第一次读写时铺成 308 格空网格，客户端上报的形状一律不理。
  * 改行列 = 两端同批改：客户端照配置重塑，服务端按这里铺满。
  */
 export const WAREHOUSE_ROWS = 28;
@@ -200,26 +211,33 @@ export function normalizeSkills(input: unknown): Record<string, number> {
 }
 
 /**
- * 规整背包格子的**稀疏提交**
+ * 规整背包 / 仓库格子的**稀疏提交**
  *
- * 管理端只提交「有东西的格子」（row / col / id / count），而不是整个二维数组 ——
- * 二维数组的尺寸由客户端配置（bagRow × bagCol）决定，服务端不认识它，
- * 所以只负责把稀疏格子铺进「原网格（不够则扩到刚好放下）」，
- * 玩家那边读到后由 StorageManager.ensureRoleDefaults → normalizeBagGrid 按**当前配置**重塑。
+ * 管理端与玩家搬运都只提交「有东西的格子」（row / col / id / count），而不是整个二维数组。
+ * 网格尺寸**由服务端定**（背包 `BAG_ROWS × BAG_COLS`、仓库 `WAREHOUSE_ROWS × WAREHOUSE_COLS`，
+ * #1830 / #1837），所以越界格子在这里就拒 —— 不留给下游 `applyBagCells` 去扩数组
+ * （扩出来的行下次读档又会被 `normalizeBagGridShape` 搬走，等于静默丢东西）。
+ *
+ * `bounds` 决定这一份提交铺的是哪张网格（默认背包）。
  */
-export function normalizeBagCells(input: unknown, label = "背包"): BagCellInput[] {
+export function normalizeBagCells(
+  input: unknown,
+  label = "背包",
+  bounds: { rows: number; cols: number } = { rows: BAG_ROWS, cols: BAG_COLS },
+): BagCellInput[] {
   if (!Array.isArray(input)) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子必须是数组`);
-  if (input.length > ROLE_BAG_CELL_MAX) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子最多 ${ROLE_BAG_CELL_MAX} 个`);
+  const cellMax = bounds.rows * bounds.cols;
+  if (input.length > cellMax) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子最多 ${cellMax} 个`);
   const seen = new Set<string>();
   return input.map((item) => {
     const cell = asRecord(item, `${label}格子`);
     const row = Number(cell.row);
     const col = Number(cell.col);
-    if (!Number.isInteger(row) || row < 0 || row >= ROLE_BAG_AXIS_MAX) {
-      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子行号需为 0 ~ ${ROLE_BAG_AXIS_MAX - 1} 的整数`);
+    if (!Number.isInteger(row) || row < 0 || row >= bounds.rows) {
+      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子行号需为 0 ~ ${bounds.rows - 1} 的整数`);
     }
-    if (!Number.isInteger(col) || col < 0 || col >= ROLE_BAG_AXIS_MAX) {
-      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子列号需为 0 ~ ${ROLE_BAG_AXIS_MAX - 1} 的整数`);
+    if (!Number.isInteger(col) || col < 0 || col >= bounds.cols) {
+      throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子列号需为 0 ~ ${bounds.cols - 1} 的整数`);
     }
     const key = `${row},${col}`;
     if (seen.has(key)) throw new BizException(BizCode.ROLE_DATA_INVALID, `${label}格子（第 ${row + 1} 行第 ${col + 1} 列）重复`);

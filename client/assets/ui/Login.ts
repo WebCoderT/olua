@@ -62,7 +62,7 @@ const REMEMBERED_ACCOUNT_KEY = "login_remembered_account";
 export class Login extends Component {
   /**
    * 登录公告提醒**本体** prefab（#1578）：遮罩 / 底板 / 眉题 / 标题 / 列表槽位 / 条目模板 /
-   * 「我知道了」全在 prefab。这个弹窗只挂在登录场景（`Game` 不在场），所以注入点在本组件。
+   * 「知道了」全在 prefab。这个弹窗只挂在登录场景（`Game` 不在场），所以注入点在本组件。
    * 未绑定时 AnnouncementNoticeDialog 退回代码手拼（公告不该因为少绑一份 prefab 就不弹）。
    */
   @property({ type: Prefab })

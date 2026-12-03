@@ -7,7 +7,6 @@ import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";
 import type { SkillId } from "../../../types/skill";
 import BaseDialog from "./dialog-kit";
-import SkillShortcutSettingDialog from "./SkillShortcutSettingDialog";
 import SkillDetailDialog from "./SkillDetailDialog";
 import SkillListBody from "./SkillListBody";
 import SkillRow from "./SkillRow";
@@ -18,7 +17,7 @@ import { GUIDE_EVENT } from "../../../types/guide";
 /**
  * 技能列表弹窗
  * 只负责开关与技能数据读取：技能行（未学习置灰、已学习可点击）由 GameUiHelper 零件生成，
- * 点击技能图标打开快捷键设置弹窗（SkillShortcutSettingDialog）；
+ * 技能图标**拖到底部快捷栏**即设键（#1837：键位弹窗已删，拖拽在 SkillRow 内实现）；
  * 鼠标悬停技能图标弹出技能详情弹窗（SkillDetailDialog.show，#1718），移出图标即收；
  * 点击名称 / 说明仍按 #1711 开关详情，两条入口互不干扰
  *
@@ -42,8 +41,6 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * 就能看到「技能行 Prefab」并跳过去（`TabStrip.tabItemPrefab` 同款）。
  */
 export default class SkillListDialog extends BaseDialog {
-  /** 快捷键设置弹窗（子弹窗，由本弹窗持有） */
-  private shortcutKeySettingDialog = new SkillShortcutSettingDialog();
   /** 技能详情弹窗（#1711 点名称 / 说明；#1718 悬停图标；本弹窗关闭时一并收掉） */
   private skillDetailDialog = new SkillDetailDialog();
   /** 技能点标签（升级成功后改数字用） */
@@ -169,13 +166,10 @@ export default class SkillListDialog extends BaseDialog {
       role,
       skillId,
       shortcutText,
-      // 基础攻击技能不能放快捷键（#1743）：它是左键普攻，不该占键位 —— 点了只给一句提示
+      // 拖拽设键已在 SkillRow 内实现（#1837 键位弹窗已删）；这个回调位只剩
+      // 「基础攻击被拖到键位上」的提示（#1743：它是左键普攻，不占键位）
       () => {
-        if (skills.get(skillId)?.isBasicAttack) {
-          GameUiHelper.createTip("skill_basic_no_shortcut_tip");
-          return;
-        }
-        this.shortcutKeySettingDialog.open(role, skillId);
+        if (skills.get(skillId)?.isBasicAttack) GameUiHelper.createTip("skill_basic_no_shortcut_tip");
       },
       () => void this.upgrade(skillId),
       () => this.skillDetailDialog.open(skillId, () => this.rebuild()),
@@ -215,9 +209,8 @@ export default class SkillListDialog extends BaseDialog {
     }
   }
 
-  /** 关闭弹窗（销毁与清引用在 BaseDialog.close）：快捷键子弹窗与悬停提示不随列表销毁，要显式收 */
+  /** 关闭弹窗（销毁与清引用在 BaseDialog.close）：悬停提示不随列表销毁，要显式收 */
   protected onClose() {
-    this.shortcutKeySettingDialog.close();
     this.skillDetailDialog.close();
     HoverTipManager.hide();
     this.pointsLabel = null;

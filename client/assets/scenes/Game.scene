@@ -359,10 +359,6 @@
       "__uuid__": "f335cf7c-c73f-411a-87a7-896645810886",
       "__expectedType__": "cc.Prefab"
     },
-    "channelSelectDialogPrefab": {
-      "__uuid__": "b917790a-9626-47e7-9318-94267affdd01",
-      "__expectedType__": "cc.Prefab"
-    },
     "reportDialogPrefab": {
       "__uuid__": "a1ec39cf-7c62-4e19-a3a5-5092a4fa2e3d",
       "__expectedType__": "cc.Prefab"
@@ -373,10 +369,6 @@
     },
     "skillDetailDialogPrefab": {
       "__uuid__": "07bea5cf-e105-4bb4-9a7c-5be3089e3485",
-      "__expectedType__": "cc.Prefab"
-    },
-    "skillShortcutSettingDialogPrefab": {
-      "__uuid__": "f41d1730-55db-44ec-b602-097c9a50aa04",
       "__expectedType__": "cc.Prefab"
     },
     "autoUseDialogPrefab": {
