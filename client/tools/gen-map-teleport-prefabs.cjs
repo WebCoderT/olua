@@ -63,13 +63,12 @@ function buildGrid() {
     cellHeight: MAP_TELEPORT.cell.height,
   });
   // 自带一颗**真实**的样板格子（用户口径：单开网格 prefab 也要看到效果）。
-  // 弹窗里这颗承担第 1 张图（生成器只挂 slice(1)），运行时 `setCells` 按序填文案，
-  // 所以不会多出一格、也不会重复。单独打开本 prefab 时它就是「地图 / Lv.1」的样板。
-  const sample = b.instance(root, { rel: MAP_TELEPORT_PARTS.cell.rel, name: MAP_TELEPORT_SAMPLE });
+  // 弹窗里这颗就是 `children[0]`、承担第 1 张图（生成器只挂 slice(1)），运行时 `setCells`
+  // 从下标 0 起按序填文案，所以不会多出一格、也不会重复。单独打开本 prefab 时它是样板。
+  b.instance(root, { rel: MAP_TELEPORT_PARTS.cell.rel, name: MAP_TELEPORT_SAMPLE });
   // 格子模板挂在这里而不是弹窗上：网格自己管「摆好的实例不够时怎么补」
   b.custom(scriptType(`${MAP_TELEPORT_PARTS.grid.comp}.meta`), root, {
     cellPrefab: prefabRef(MAP_TELEPORT_PARTS.cell.rel),
-    sampleCell: { __id__: sample },
   });
   return b.finish();
 }

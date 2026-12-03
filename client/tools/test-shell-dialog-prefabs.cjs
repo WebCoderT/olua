@@ -704,6 +704,18 @@ try {
     /@property\(\{ type: Prefab \}\)\s*\n\s*public cellPrefab: Prefab \| null/.test(gridSource) && /public setCells\(data: MapCellData\[\]\): void/.test(gridSource),
   );
   check("网格组件把文案 / 两态交给 MapTeleportCell", /getComponent\(MapTeleportCell\)\?\.setData\(/.test(gridSource));
+  // 样板格就是第 1 格：按数据刷新必须从 children[0] 起写。
+  // 一排除样板就从第 2 格开始填 —— 第 1 张图被补成新格、样板留着「地图 / Lv.1」顶在最前，
+  // 弹窗里每组都多出一格假数据（用户口径：弹窗里那些 prefab 的假数据）。
+  check(
+    "网格组件按数据刷新时把样板格算作第 1 格（不排除子节点）",
+    /return this\.node\.children;/.test(gridSource) && !/sampleCell/.test(gridSource),
+  );
+  // prefab 里铺的组若服务端没下发，没人给它关 active —— 会顶着预置格子留在弹窗里
+  check(
+    "传送官先按数据收掉 prefab 里铺过的组（没下发的组不留预置内容）",
+    /shown\.has\(type\)/.test(bodySources.teleport) && /child\.active = shown\.has/.test(bodySources.teleport),
+  );
   check("传送官缺内容时实例化共用 prefab 兜底（不再克隆模板节点）", /instantiate\(prefab\)/.test(bodySources.teleport));
   // —— 代码只改数据：这三条是「不许把效果/位置写回代码」的硬闸 ——
   check("传送官不画图（没有 Graphics）", !/Graphics/.test(dialogSources.teleport + bodySources.teleport));
