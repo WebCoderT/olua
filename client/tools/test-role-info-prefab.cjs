@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+/**
+ * 角色信息弹窗 prefab 守点（#1851）
+ *
+ * A. 13 个装备槽：每枚 SpriteSlot 实例的 `_name` override 必须在位且 ∈ EQUIPMENT_TYPE ——
+ *    引擎实例化嵌套 prefab 时会把占位节点的 `_name` 覆盖成 prefab 根名（"SpriteSlot"，
+ *    cocos/serialization/instantiate.ts 实证），RoleInfoBody.bindSlots 按 `slot.name` 认槽位，
+ *    少一条 override 运行时就静默丢槽（#1851 线上 bug 的根因，反证见 C）。
+ * B. 结构：8 行基础属性键序 = RoleInfoBody.ROLE_ATTRIBUTE_ROWS（从源码现读，不留第二真相）；
+ *    加点段（分隔线 / 段标题 / 可用点数 / 洗点键 / 行容器）在位；洗点键是 ToneButton 实例
+ *    且 tone = danger；RoleInfoBody 八个 @property 引用全部落到实体节点。
+ * C. 反证：把全部 `_name` override 改坏后，按同一套判定逻辑槽位集合必须为空
+ *    （证明 A 的断言真的抓得住「override 丢失」这条回归）。
+ *
+ * 用法：node client/tools/test-role-info-prefab.cjs
+ */
+const fs = require("fs");
+const path = require("path");
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { expandInstances, isInstanceOf, overrideValue } = require("./lib/prefab-instance-assert.cjs");
+
+const PROJECT_ROOT = path.resolve(__dirname, "..");
+const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+const json = (rel) => JSON.parse(read(rel));
+
+let failures = 0;
+const check = (name, ok, detail) => {
+  if (ok) return;
+  failures += 1;
+  console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
+};
+
+/** EQUIPMENT_TYPE 值集（只取枚举块，避免把其他常量的 `= "..."` 也算进来） */
+const enumBlock = /export enum EQUIPMENT_TYPE \{([\s\S]*?)\n\}/.exec(read("assets/types/good.ts"));
+const EQUIPMENT_VALUES = new Set(enumBlock ? [...enumBlock[1].matchAll(/=\s*"(\w+)"/g)].map((m) => m[1]) : []);
+check("EQUIPMENT_TYPE 值集 13 项", EQUIPMENT_VALUES.size === 13, `${EQUIPMENT_VALUES.size}`);
+
+/** RoleInfoBody 源码里 ROLE_ATTRIBUTE_ROWS 的键序（prefab 行节点名的唯一真相） */
+const bodySource = read("assets/ui/components/dialogs/RoleInfoBody.ts");
+const rowsBlock = /ROLE_ATTRIBUTE_ROWS[\s\S]*?=\s*\[([\s\S]*?)\];/.exec(bodySource);
+const ROW_KEYS = rowsBlock ? [...rowsBlock[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : [];
+check("ROLE_ATTRIBUTE_ROWS 8 行", ROW_KEYS.length === 8, `${ROW_KEYS.length}`);
+
+const PREFAB = "assets/ui/prefabs/dialogs/RoleInfoDialog.prefab";
+const rawObjs = json(PREFAB);
+const objs = expandInstances(flattenText(read(PREFAB)));
+const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+const byName = (n) => nodes.find((x) => x._name === n);
+const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
+
+const compressUuid = (uuid) => {
+  const B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const s = uuid.replace(/-/g, "");
+  let out = s.slice(0, 5);
+  for (let i = 5; i < 32; i += 3) {
+    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
+    out += B64[(a << 2) | (b >> 2)] + B64[((b & 3) << 4) | c];
+  }
+  return out;
+};
+const scriptUuid = (rel) => compressUuid(json(`assets/ui/components/dialogs/${rel}`).uuid);
+const bodyType = scriptUuid("RoleInfoBody.ts.meta");
+const SPRITESLOT_UUID = json("assets/ui/prefabs/lib/SpriteSlot.prefab.meta").uuid;
+/** 指向某 lib 件的嵌套实例占位节点（本生成器形态：节点 PrefabInfo.asset 指目标 prefab，instance 指实例表） */
+const stubsOfLib = (srcObjs, libUuid) =>
+  srcObjs
+    .map((o, i) => [o, i])
+    .filter(([o]) => {
+      if (o?.__type__ !== "cc.Node" || !o._prefab) return false;
+      const info = srcObjs[o._prefab.__id__];
+      return !!info?.instance && info.asset?.__uuid__ === libUuid;
+    })
+    .map(([, i]) => i);
+/** 占位节点对应的 PrefabInstance 对象 */
+const instOfStub = (srcObjs, idx) => srcObjs[srcObjs[srcObjs[idx]._prefab.__id__].instance.__id__];
+/** 每枚 SpriteSlot 占位节点的 `_name` override 值（bindSlots 运行时真正读到的名字） */
+const slotNameOverrides = (srcObjs) =>
+  stubsOfLib(srcObjs, SPRITESLOT_UUID).map((idx) => {
+    for (const ref of instOfStub(srcObjs, idx).propertyOverrides ?? []) {
+      const ov = srcObjs[ref.__id__];
+      if ((ov?.propertyPath ?? []).join(".") === "_name") return ov.value;
+    }
+    return undefined;
+  });
+
+console.log("\n— A. 13 槽 `_name` override（#1851 插槽 bug 守点）—");
+const slotStubIds = stubsOfLib(rawObjs, SPRITESLOT_UUID);
+check("SpriteSlot 实例共 13 枚", slotStubIds.length === 13, `${slotStubIds.length}`);
+const overrideNames = slotNameOverrides(rawObjs);
+overrideNames.forEach((name, i) => {
+  check(`槽 #${i} 的 _name override ∈ EQUIPMENT_TYPE`, typeof name === "string" && EQUIPMENT_VALUES.has(name), `override = ${String(name)}`);
+});
+check("槽位名互不重复且铺满值集", new Set(overrideNames).size === 13);
+
+const groupNames = ["equipment_slots_left", "equipment_slots_right", "equipment_slots_bottom"];
+for (const gname of groupNames) {
+  const group = byName(gname);
+  check(`分组 ${gname} 在位`, !!group);
+  const children = (group?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+  check(`分组 ${gname} 子节点数 = 5 或 3`, children.length === 5 || children.length === 3, `${children.length}`);
+  for (const slot of children) {
+    check(`槽 ${slot._name} 是 SpriteSlot 实例且名 ∈ 值集`, isInstanceOf(rawObjs, objs.indexOf(slot), "SpriteSlot") && EQUIPMENT_VALUES.has(slot._name), slot._name);
+  }
+}
+
+console.log("\n— B. 结构（属性行 / 加点段 / @property）—");
+const attrList = byName("role_attributes");
+check("属性列表容器在位", !!attrList);
+const attrChildren = (attrList?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
+check("属性列表 = 标题 + 8 行", attrChildren.length === 9, `${attrChildren.length}`);
+check("属性行键序 = ROLE_ATTRIBUTE_ROWS", attrChildren.slice(1).map((n) => n._name).join(",") === ROW_KEYS.join(","), attrChildren.slice(1).map((n) => n._name).join(","));
+const bodyComp = rawObjs.find((o) => o.__type__ === bodyType);
+check("prefab 有 RoleInfoBody 组件", !!bodyComp);
+// @property 引用按 rawObjs 坐标系核（展开数组会追加对象，index 不可混用）
+for (const [field, nodeName] of [
+  ["inShowSlot", "in_show_slot"],
+  ["leftSlots", "equipment_slots_left"],
+  ["rightSlots", "equipment_slots_right"],
+  ["bottomSlots", "equipment_slots_bottom"],
+  ["attributeList", "role_attributes"],
+  ["allocRows", "role_alloc_rows"],
+]) {
+  const ref = bodyComp?.[field]?.__id__;
+  const target = typeof ref === "number" ? rawObjs[ref] : null;
+  check(`@property ${field} → ${nodeName}`, !!target && target.__type__ === "cc.Node" && target._name === nodeName, target?._name);
+}
+const allocPointsStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "role_alloc_points");
+check("@property allocPoints → role_alloc_points 占位", !!allocPointsStub && bodyComp?.allocPoints?.__id__ === rawObjs.indexOf(allocPointsStub));
+const resetStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "role_alloc_reset");
+check("@property resetButton → role_alloc_reset 占位", !!resetStub && bodyComp?.resetButton?.__id__ === rawObjs.indexOf(resetStub));
+check("role_alloc_title 在位", !!byName("role_alloc_title"));
+check("role_alloc_rows 有纵向 Layout", compOf(byName("role_alloc_rows"), "cc.Layout")?._layoutType === 2);
+check("role_alloc_divider 是 Divider 实例", isInstanceOf(rawObjs, objs.indexOf(byName("role_alloc_divider")), "Divider"));
+const reset = byName("role_alloc_reset");
+check("洗点键是 ToneButton 实例", isInstanceOf(rawObjs, objs.indexOf(reset), "ToneButton"));
+// ToneButton 的组件级 override：propertyPath 单段 + TargetInfo.localID 带 `/` 前缀（组件寻址约定）
+const toneOverrides = rawObjs.filter((o) => o?.__type__ === "CCPropertyOverrideInfo" && o.propertyPath?.length === 1 && o.value !== undefined);
+check("洗点键 tone = danger", toneOverrides.some((o) => o.propertyPath[0] === "tone" && o.value === "danger"));
+check("洗点键 text = 洗 点", toneOverrides.some((o) => o.propertyPath[0] === "text" && o.value === "洗 点"));
+const bodyHosts = nodes.filter((n) => compsOf(n).some((c) => c.__type__ === bodyType));
+check("RoleInfoBody 挂在根节点上", bodyHosts.length === 1 && bodyHosts[0]._name === "RoleInfoDialog");
+
+console.log("\n— C. 反证 —");
+// 把全部槽位 `_name` override 改坏（模拟生成器漏写这条 override 时引擎把名字覆盖成根名
+// "SpriteSlot" 的运行时形态），用同一套 slotNameOverrides 判定必须抓得住 —— 否则 A 的断言是摆设
+const broken = JSON.parse(JSON.stringify(rawObjs));
+for (const idx of stubsOfLib(broken, SPRITESLOT_UUID)) {
+  const inst = instOfStub(broken, idx);
+  for (const ref of inst.propertyOverrides ?? []) {
+    const ov = broken[ref.__id__];
+    if ((ov?.propertyPath ?? []).join(".") === "_name") ov.value = "SpriteSlot";
+  }
+}
+const brokenNames = slotNameOverrides(broken);
+check("反证：override 全改成 SpriteSlot 后判定集合为空", brokenNames.every((n) => !EQUIPMENT_VALUES.has(n)), brokenNames.filter((n) => EQUIPMENT_VALUES.has(n)).join(","));
+check("反证：契约键写错拿不到节点", !byName("不存在的节点名") && !byName("equipments"));
+
+if (failures === 0) {
+  console.log("\nPASS：RoleInfoDialog.prefab（13 槽 override / 属性行 / 加点段 / 反证）全部通过。");
+} else {
+  console.log(`\n失败 ${failures} 条`);
+  process.exitCode = 1;
+}

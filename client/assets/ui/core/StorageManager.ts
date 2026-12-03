@@ -194,7 +194,24 @@ export default class StorageManager {
   }
 
   /**
-   * 加点回执的统一收尾（见 `AttrChangeResultDto`；洗点入口已移除 #1113，回执形状不变）
+   * 洗点（#1851 按 06 稿接回；#1113 曾移除入口，服务端接口与客户端 Api 封装一直在）
+   *
+   * 四维归零、点数全退、扣一笔绑定元宝（`growth_scalars.attrResetCost`，金额只有
+   * 服务端知道）—— 全部归服务端，客户端只发请求与照搬回执。调用方（角色信息弹窗）
+   * 先走 ConfirmDialog 两步确认，这里不再拦第二次。
+   */
+  static async resetAttrsOnServer(): Promise<boolean> {
+    const role = RoleCache.findOnlineRole();
+    if (!role) return false;
+    const result = await withRevision(role, (revision) => RoleApi.attrsReset(role.id, { revision }));
+    if (!result) return false; // 失败提示已由请求层弹过（非 silent 请求）
+    this.applyAttrChangeResult(role, result);
+    GameUiHelper.createTip("label_attr_reset_done", { points: result.attrPoints });
+    return true;
+  }
+
+  /**
+   * 加点回执的统一收尾（见 `AttrChangeResultDto`；加点与洗点 #1851 起共用，回执形状不变）
    *
    * 三条都要做，缺一条就是「数值变了但界面没变」：
    * 1. 照搬四维 / 余点 / 绑定元宝（**不本地算**：扣减明细只有服务端知道）；

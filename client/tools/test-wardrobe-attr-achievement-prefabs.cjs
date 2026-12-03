@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 「总览双窗 / 属性加点 / 成就」prefab 化单测（#1607 批 3d）
+ * 「总览双窗 / 成就」prefab 化单测（#1607 批 3d；属性加点窗 #1851 起退役，只守「不许回来」）
  *
  * A. prefab 结构（四份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
  *    每条 PrefabInfo·CompPrefabInfo 恰好一个宿主 / 无 dangling / 契约节点全部在位 /
@@ -175,37 +175,7 @@ try {
   const wardrobeWidth = num(titleLayoutBlock, /\n  size: new Size\((\d+), \d+\),/, "wardrobe.size.width");
   const wardrobeHeight = num(titleLayoutBlock, /\n  size: new Size\(\d+, (\d+)\),/, "wardrobe.size.height");
 
-  // 属性窗
-  const attrLayout = blockOf(characterConfig, "attrAllocateDialogLayout");
-  const attrPoints = fieldBody(attrLayout, "points");
-  const attrOverview = fieldBody(attrLayout, "overview");
-  const attrOverviewRow = fieldBody(attrOverview, "row");
-  const attrList = fieldBody(attrLayout, "list");
-  /** 顶层 row 在 list 之后（overview 里也有一个 row，从 list 起点往后找才是顶层那个） */
-  const attrRow = fieldBody(attrLayout.slice(attrLayout.indexOf("list: {")), "row");
-  const ATTR = {
-    /** 弹窗尺寸是**顶层** size（sectionTitle 里也有一个 Size，别拿错） */
-    width: num(attrLayout, /\n  size: new Size\((\d+), \d+\),/, "attr.size.width"),
-    height: num(attrLayout, /\n  size: new Size\(\d+, (\d+)\),/, "attr.size.height"),
-    pointsY: num(attrPoints, /\n    y: (-?\d+),/, "points.y"),
-    pointsWidth: num(attrPoints, /width: (\d+),/, "points.width"),
-    pointsLabelX: num(attrPoints, /label: \{ x: (-?\d+),/, "points.label.x"),
-    pointsValueX: num(attrPoints, /value: \{[^}]*x: (-?\d+),/, "points.value.x"),
-    pointsDividerY: num(attrPoints, /dividerY: (-?\d+),/, "points.dividerY"),
-    overviewTitleY: num(attrOverview, /title: \{[^}]*y: (-?\d+),/, "overview.title.y"),
-    overviewDividerY: num(attrOverview, /dividerY: (-?\d+),/, "overview.dividerY"),
-    overviewFirstY: num(attrOverviewRow, /firstY: (-?\d+),/, "overview.row.firstY"),
-    overviewPitch: num(attrOverviewRow, /pitch: (\d+),/, "overview.row.pitch"),
-    allocTitleY: num(attrList, /title: \{[^}]*y: (-?\d+),/, "list.title.y"),
-    allocDividerY: num(attrList, /dividerY: (-?\d+),/, "list.dividerY"),
-    allocSizeWidth: num(attrList, /size: new Size\((\d+), \d+\)/, "list.size.width"),
-    allocSizeHeight: num(attrList, /size: new Size\(\d+, (\d+)\)/, "list.size.height"),
-    rowWidth: num(attrRow, /width: (\d+),/, "row.width"),
-    rowHeight: num(attrRow, /height: (\d+),/, "row.height"),
-    rowGap: num(attrList, /\n    gap: (\d+),/, "list.gap"),
-    /** 段标题 x（sectionTitle.x） */
-    sectionX: num(attrLayout, /sectionTitle: \{ x: (-?\d+),/, "sectionTitle.x"),
-  };
+  /** 属性加点弹窗已随 06 稿退役（#1851）：独立窗与 configs 段整体删除，测试只守「不许回来」 */
 
   // 成就窗
   const ACH = {
@@ -480,15 +450,6 @@ try {
 
   const SIMPLE = [
     {
-      key: "attr",
-      body: "AttrAllocateBody",
-      dialog: "AttrAllocateDialog",
-      field: "attrAllocateDialogPrefab",
-      contract: contractOf(characterConfig, "attrAllocateDialogPrefab"),
-      width: ATTR.width,
-      height: ATTR.height,
-    },
-    {
       key: "achievement",
       body: "AchievementBody",
       dialog: "AchievementDialog",
@@ -513,34 +474,6 @@ try {
     const sceneMatch = new RegExp(`"${kind.field}": \\{\\s*\\n\\s*"__uuid__": "([0-9a-f-]+)"`).exec(gameScene);
     check(`Game.scene 绑定 ${kind.field}`, !!sceneMatch, "场景里没绑");
     if (sceneMatch) check(`场景 uuid == ${kind.contract.name}.prefab.meta`, sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
-    // 属性窗的专属几何
-    if (kind.key === "attr") {
-      const points = byName(g.points);
-      check("点数行 y = layout.points.y", points?._lpos.y === ATTR.pointsY, `${points?._lpos.y}`);
-      check("点数行宽 = layout.points.width", sizeOf(points)?.width === ATTR.pointsWidth, `${sizeOf(points)?.width}`);
-      check("点数行左标签 x = layout.points.label.x 且左对齐", byName(g.pointsCaption)?._lpos.x === ATTR.pointsLabelX && compOf(byName(g.pointsCaption), "cc.Label")?._horizontalAlign === 0);
-      check("点数行数值 x = layout.points.value.x 且右对齐", byName(g.pointsValue)?._lpos.x === ATTR.pointsValueX && compOf(byName(g.pointsValue), "cc.Label")?._horizontalAlign === 2);
-      for (const [field, y, label] of [
-        ["pointsRule", ATTR.pointsDividerY, "points.dividerY"],
-        ["overviewRule", ATTR.overviewDividerY, "overview.dividerY"],
-        ["allocRule", ATTR.allocDividerY, "list.dividerY"],
-      ]) {
-        const rule = byName(g[field]);
-        check(`${field} 是 lib/Divider.prefab 实例`, isInstanceOf(objs, rule, "Divider"));
-        const ruleGeo = geometry(objs, rule);
-        check(`${field} 的 y override = layout.${label}`, ruleGeo.y === y, `${ruleGeo.y}`);
-        check(`${field} 宽 override = contentWidth`, ruleGeo.width === ATTR.pointsWidth, `${ruleGeo.width}`);
-      }
-      check("两个段标题贴内容左缘（sectionTitle.x）", byName(g.overviewTitle)?._lpos.x === ATTR.sectionX && byName(g.allocTitle)?._lpos.x === ATTR.sectionX, `${byName(g.overviewTitle)?._lpos.x} / ${byName(g.allocTitle)?._lpos.x}`);
-      check("两个段标题 y = layout", byName(g.overviewTitle)?._lpos.y === ATTR.overviewTitleY && byName(g.allocTitle)?._lpos.y === ATTR.allocTitleY, `${byName(g.overviewTitle)?._lpos.y} / ${byName(g.allocTitle)?._lpos.y}`);
-      check("总览容器 = 整幅（420×460 在原点）", sizeOf(byName(g.overview))?.width === ATTR.width && sizeOf(byName(g.overview))?.height === ATTR.height && byName(g.overview)?._lpos.x === 0 && byName(g.overview)?._lpos.y === 0);
-      check("四维容器 = layout.list.size（388×190 在原点）", sizeOf(byName(g.rows))?.width === ATTR.allocSizeWidth && sizeOf(byName(g.rows))?.height === ATTR.allocSizeHeight && byName(g.rows)?._lpos.x === 0 && byName(g.rows)?._lpos.y === 0);
-      // 底部说明条（`attr_foot_divider` + 两行小字）自 #1673 起整块删除 —— 这时只钉「不许回来」
-      check("属性窗底部说明条已删（#1673）", !["attrFootDivider", "attrFootLeft", "attrFootRight"].some((k) => k in g), Object.keys(g).filter((k) => /foot/i.test(k)).join(","));
-      // 属性行是运行时生成的（总览 10 行 + 四维 4 行）：prefab 里只有容器与段标题
-      check("prefab 里没有属性行示意（运行时生成）", !p.nodes.some((n) => /^preview_(overview|attr_row)_/.test(n._name ?? "")));
-      check("Body 三个写入口都在", !!bodyComp?.pointsValueNode && !!bodyComp?.overviewTitleNode && !!bodyComp?.allocTitleNode);
-    }
     // 成就窗的专属几何
     if (kind.key === "achievement") {
       const achTabsResult = tabBarErrors(p, {
@@ -572,19 +505,16 @@ try {
   for (const kind of WARDROBE_KINDS) {
     check(`Game 有 ${kind.field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${kind.field}`).test(game));
   }
-  check("Game 有 attrAllocateDialogPrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*attrAllocateDialogPrefab/.test(game));
   check("Game 有 achievementDialogPrefab @property", /@property\(\{ type: Prefab \}\)\s*\n\s*achievementDialogPrefab/.test(game));
   check("Game import GrowthWardrobeBody", /import GrowthWardrobeBody from "\.\/components\/dialogs\/GrowthWardrobeBody"/.test(game));
-  check("Game import AttrAllocateBody", /import AttrAllocateBody from "\.\/components\/dialogs\/AttrAllocateBody"/.test(game));
   check("Game import AchievementBody", /import AchievementBody from "\.\/components\/dialogs\/AchievementBody"/.test(game));
   check("Game start 注入总览窗 prefab（两窗共用一份）", /GrowthWardrobeBody\.setPrefab\(this\.wardrobeOverviewDialogPrefab\)/.test(game));
   check("Game 只剩一个总览 prefab 字段（不再按 kind 分两份）", !/titleWardrobeDialogPrefab|soulWardrobeDialogPrefab/.test(game));
-  check("Game start 注入属性窗 prefab", /AttrAllocateBody\.setPrefab\(this\.attrAllocateDialogPrefab\)/.test(game));
+  check("属性窗退役：Game 不再有 attrAllocateDialogPrefab / AttrAllocateBody（#1851）", !/attrAllocateDialogPrefab|AttrAllocateBody/.test(game));
   check("Game start 注入成就窗 prefab", /AchievementBody\.setPrefab\(this\.achievementDialogPrefab\)/.test(game));
 
   const bodySources = {
     GrowthWardrobeBody: read("assets/ui/components/dialogs/GrowthWardrobeBody.ts"),
-    AttrAllocateBody: read("assets/ui/components/dialogs/AttrAllocateBody.ts"),
     AchievementBody: read("assets/ui/components/dialogs/AchievementBody.ts"),
   };
   for (const [name, source] of Object.entries(bodySources)) {
@@ -596,8 +526,6 @@ try {
   check("GrowthWardrobeBody: 静态 prefab 只有一份（两窗共用）", /private static prefab: Prefab \| null = null;/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.GrowthWardrobeBody));
   check("GrowthWardrobeBody: 金勾交给 ShowLine 组件（Body 不再自己画）", /showlineView/.test(bodySources.GrowthWardrobeBody) && !/drawVectorIcon/.test(bodySources.GrowthWardrobeBody));
-  check("AttrAllocateBody: 有 setPoints / setSectionTitles", /public setPoints\(/.test(bodySources.AttrAllocateBody) && /public setSectionTitles\(/.test(bodySources.AttrAllocateBody));
-  check("AttrAllocateBody: 底部说明条写入口已删（#1673）", !/setFootTexts|footLeft|footRight/.test(bodySources.AttrAllocateBody), "Body 还留着页脚写入口");
   check("AchievementBody: 有 tabOf / setSummary", /public tabOf\(/.test(bodySources.AchievementBody) && /public setSummary\(/.test(bodySources.AchievementBody));
   check("AchievementBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.AchievementBody));
 
@@ -611,12 +539,9 @@ try {
   check("总览引擎双按钮走 ToneButton.onTap", /view\.wearButton\?\.onTap\(\(\) => void this\.wear\("worn"\), this\)/.test(wardrobeSource));
   check("总览引擎不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(wardrobeSource), "调用点还在传页脚参数");
 
-  const attrSource = read("assets/ui/components/dialogs/AttrAllocateDialog.ts");
-  check("属性窗取 prefab 走 AttrAllocateBody.getPrefab()", /AttrAllocateBody\.getPrefab\(\)/.test(attrSource));
-  check("属性窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(attrSource) && /console\.warn\(/.test(attrSource) && /private buildLegacy\(dialog: Node\)/.test(attrSource));
-  check("属性窗点数走 Body 写入口", /if \(this\.view\) this\.view\.setPoints\(pointsText\)/.test(attrSource));
-  check("属性窗段标题走 Body", /view\.setSectionTitles\(/.test(attrSource));
-  check("属性窗不再写底部说明（#1673）", !/setFootTexts|attr_foot_/.test(attrSource), "编排类还在建底部说明条");
+  // 属性窗退役守点（#1851）：独立弹窗与其 prefab 不许回来；NPC「属性」入口改开角色弹窗
+  check("属性窗源码 / prefab 已删且不回来", !fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/AttrAllocateDialog.ts")) && !fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab")));
+  check("configs 不再给属性窗留 layout / prefab 契约", !/attrAllocateDialogLayout|attrAllocateDialogPrefab/.test(characterConfig));
 
   const achSource = read("assets/ui/components/dialogs/AchievementDialog.ts");
   check("成就窗取 prefab 走 AchievementBody.getPrefab()", /AchievementBody\.getPrefab\(\)/.test(achSource));
@@ -632,7 +557,6 @@ try {
 
   console.log("\n— C. 反证 —");
   const wardrobeObjs = JSON.parse(read("assets/ui/prefabs/dialogs/WardrobeOverviewDialog.prefab"));
-  const attrObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab"));
   const achObjs = JSON.parse(read("assets/ui/prefabs/dialogs/AchievementDialog.prefab"));
   // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
   const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
@@ -650,8 +574,7 @@ try {
     titleAnim.height !== soulAnim.height && titleAnim.height === 110 && soulAnim.height === 224 && titleAnim.x === soulAnim.x && titleAnim.y === soulAnim.y,
     `${titleAnim.height} / ${soulAnim.height}`,
   );
-  check("反证：属性窗有 attr_rows、成就窗没有", namesOf(attrObjs).includes("attr_rows") && !namesOf(achObjs).includes("attr_rows"));
-  check("反证：成就窗有 summary 页脚示意、属性窗没有", namesOf(achObjs).includes("achievement_summary") && !namesOf(attrObjs).includes("achievement_summary"));
+  check("反证：成就窗有 summary、总览窗没有", namesOf(achObjs).includes("achievement_summary") && !namesOf(wardrobeObjs).includes("achievement_summary"));
   check(
     "反证：三窗的页签条名互不串",
     namesOf(wardrobeObjs).includes("wardrobe_list_tabs") &&
@@ -661,7 +584,7 @@ try {
   );
   check(
     "反证：错 uuid 的 meta 与场景对不上",
-    "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab.meta")).uuid,
+    "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/AchievementDialog.prefab.meta")).uuid,
   );
 
   //#endregion
