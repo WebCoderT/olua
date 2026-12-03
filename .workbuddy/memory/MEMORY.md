@@ -41,8 +41,10 @@
 ## UI prefab 拼装（→ `docs/11-客户端.md` §十四、技能 `olua-scene-ui`）
 - 分层与域登记 `client/tools/lib/prefab-catalog.cjs`（base/part/feature + 9 域）；新 prefab 不登记 `audit-prefab-composition` 直接红。判据：除根与纯布局容器（只 `UITransform`/`Layout`/`Mask`/`ScrollView`）每个节点必须是实例或 `mountedChildren`；运行期自绘进 `DRAWN` 白名单写理由。基线 `prefab-composition-baseline.json` 只降不升（#1795 已 82 份清零）。
 - 引用只走 `client/tools/lib/lib-parts.cjs`（`addScrim`/`addPanel`/`addDivider`/`addGlassPanel`/`addScrollArea`/`addRoundPlate`/`addCircle`/`addSpriteSlot`/`addSpriteButton`/`addInputField`/`mountInScrollArea`）；19 枚 lib 件被 `audit-ui-library` 守引用。
+- **挂进实例内部（`mountInScrollArea` 这类 `into`）的 `TargetInfo.localID` 是一段**（内部节点 fileId），不是「根 + 内部」两段：引擎 `expandPrefabInstanceNode` 建表用 `generateTargetMap(node, map, true)`，宿主与子节点同层平铺，两段逐段下标记到 `undefined` → 挂载**静默跳过**（滚动区永远空的，不报错、单测绿、预览也绿）。守点 `test-social-guild-prefabs.cjs`。
+- `b.layout({type:"horizontal"})` 的 `_horizontalDirection` 必须 0（LEFT_TO_RIGHT）；1 = RIGHT_TO_LEFT 会把第一颗子件倒到右缘。实例 `_name` 由 `appendPrefabInstance` 自动补 override，否则运行时 `node.name` 退回目标 prefab 根名。
 - 跨 prefab 组件引用：宿主 `@property(组件类)` 指不到实例内部组件 → 统一 `@property({type:Node}) xxxNode` + `get xxx()`；生成器 `b.custom` 键同步改。改守点必反证：prefab 序列化字段 ↔ TS `@property` 一一对应。
-- 单测读实例：`expandInstances(flattenText(...))`；展开组件带 `__instanceOf`。`b.text` 是 TextLabel **实例**（占位节点无组件），断言文字落点认 `PrefabInfo.asset`。实例名写占位节点（`b.instance({name})`），挂载节点也要登记 `nestedPrefabInstanceRoots`。`TargetInfo.localID` 可多段。
+- 单测读实例：`expandInstances(flattenText(...))`；展开组件带 `__instanceOf`。`b.text` 是 TextLabel **实例**（占位节点无组件），断言文字落点认 `PrefabInfo.asset`。实例名写占位节点（`b.instance({name})`），挂载节点也要登记 `nestedPrefabInstanceRoots`。`TargetInfo.localID` 只有「实例里套实例」才多段（见上一条）。
 - `gen-role-info-prefab.cjs` 跑不通（34 处「未被宿主节点引用」）——别硬修公共生成器，改运行时挂载（`NobleInfoPanel` #1803 同款）。`Node` 子类自己 `on(TOUCH_*)` 必须先 `addComponent(UITransform)` 再 `blockClickThrough`。
 - HUD 复合件样板 = BottomBar（#1813）：子件全烘进 prefab，根 `BottomBarView` 用 `@property(Node)` 集中引用；控制器只调 View 数据接口。`expandInstances` 只展开 lib 实例 → hud 文案断言读原始 `propertyOverrides`。
 - 编辑器回写清 `_name` 的修复：按旧版本 DFS 树形对位（结构指纹全等才拷名）+ mounted 子树 orphan 补；回写形态可能没有 `_name` 键（判据 `!n._name`）。
