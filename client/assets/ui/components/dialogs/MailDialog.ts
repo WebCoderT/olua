@@ -18,6 +18,8 @@ import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
 import { createRoundedPanel } from "./tab-kit";
 import { adoptNestedShell } from "./dialog-kit";
+import ConfirmDialog from "./ConfirmDialog";
+import { getText } from "../../../configs/texts";
 
 /** 业务码（与 `common/constants/biz-code` 同值）：背包满 / 已领 / 附件没领不能删 */
 const CODE_BAG_FULL = 20012;
@@ -65,6 +67,8 @@ export default class MailDialog {
   private view: MailBody | null = null;
   /** 频道页签条（#1681：`TabBar.prefab` 实例的组件；prefab 路径才有） */
   private tabBar: TabStrip | null = null;
+  /** 删除确认框（全屏模态，挂 UI 层顶层；同一时刻最多一个） */
+  private removeConfirm: ConfirmDialog | null = null;
   private readonly options: MailDialogOptions;
 
   constructor(options: MailDialogOptions = {}) {
@@ -648,19 +652,52 @@ export default class MailDialog {
     return texts.claimAllPartial.split("{ok}").join(`${result.claimedCount}`).split("{fail}").join(`${result.failedCount}`);
   }
 
-  private async onRemove(row: MailView, removable: boolean) {
+  /**
+   * 删除一封邮件（稿 09 onote：**先弹确认框**，确认后才真的删）
+   *
+   * 不可恢复的动作不给「随手一点就没了」的机会：确定 = 走接口，取消 = 什么都不发生。
+   */
+  private onRemove(row: MailView, removable: boolean) {
     if (!removable) {
       GameUiHelper.createTipText(texts.removeUnclaimed);
       return;
     }
-    const result = await MailStore.remove(row.id);
+    this.closeRemoveConfirm();
+    const confirm = new ConfirmDialog({
+      title: texts.removeConfirmTitle,
+      message: texts.removeConfirmText.split("{title}").join(row.title),
+      confirmText: getText("label_confirm_ok"),
+      cancelText: getText("label_confirm_cancel"),
+      onConfirm: () => {
+        this.removeConfirm = null;
+        void this.doRemove(row.id);
+      },
+      onCancel: () => {
+        this.removeConfirm = null;
+      },
+    });
+    this.removeConfirm = confirm;
+    // 确认框自身是全屏模态（盖住整屏并独占输入），挂 UI 层顶层
+    LayerManager.addDialogToUILayer(confirm);
+  }
+
+  /** 真正删除（确认框点了「确定」才走到这里） */
+  private async doRemove(id: string) {
+    const result = await MailStore.remove(id);
     if (!this.isOpen()) return;
     if (!result.ok) GameUiHelper.createTipText(result.code === CODE_UNCLAIMED ? texts.removeUnclaimed : texts.removeFailed);
+  }
+
+  /** 收掉删除确认框（关邮件窗 / 再弹一封之前调用；没开着时什么也不做） */
+  private closeRemoveConfirm() {
+    if (this.removeConfirm && isValid(this.removeConfirm)) this.removeConfirm.destroy();
+    this.removeConfirm = null;
   }
 
   //#endregion
 
   private reset() {
+    this.closeRemoveConfirm();
     this.dialog = null;
     this.body = null;
     this.view = null;

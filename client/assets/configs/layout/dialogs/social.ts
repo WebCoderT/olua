@@ -747,6 +747,11 @@ export const partyDialogLayout = {
     transfer: "转 让",
     leave: "退出队伍",
     disband: "解散队伍",
+    /** 确认框（稿 12 onote：「踢出弹确认框」「解散弹确认框」，退出不弹） */
+    kickConfirmTitle: "移出队伍",
+    kickConfirmText: "确定把「{name}」移出队伍？",
+    disbandConfirmTitle: "解散队伍",
+    disbandConfirmText: "确定解散队伍？解散后所有成员都会离开。",
     /** 飘字 / 提示 */
     invitedTip: "已邀请「{name}」",
     inviteReceivedTip: "「{name}」邀请你组队（G 键查看）",
