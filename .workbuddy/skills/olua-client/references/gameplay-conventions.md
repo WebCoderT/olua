@@ -53,11 +53,10 @@
 - 悬浮详情摆位走 `ScreenLayout.getPopupPosition`（屏幕中心系），**禁 `worldToScreen` 减设计分辨率**；只 `setPosition` 禁改锚点。
 - **拖动手势走 TOUCH 通道**（节点禁注册 MOUSE_MOVE）；子手势容器四个 TOUCH_* `propagationStopped`；事件坐标向量跨事件必须 clone。
 
-## 操作摇杆 / 输入
+## 操作输入
 
-- **摇杆（左下角常驻）**：零件 `components/hud/Joystick`（`GameUiHelper.applyJoystickBodyStyle` = 底座 `main/joystick_bg` + 手柄 `main/joystick`，返回手柄）；贴边 `joystickLayout.anchor.edge="bottom-left"` → `ScreenLayout.getAnchoredPosition` 新增该档（语义 = 区块下边缘到屏幕下边缘，**bottom-center 旧义不动**）。
-- 输入 `components/input/RoleJoystickInput`（宿主 = 底座，手柄注入）：**只注册 TOUCH_{START,MOVE,END,CANCEL}，绝不注册 MOUSE_***（引擎在 mouse-down 后把 mouse-move/up 模拟成 touch-move/end，混注册会派发两次，且 MOUSE_MOVE 注册在节点上会吞掉指针追踪与按住走路）。
-- 判定纯函数在 `utils/input/Joystick.ts`：`clampJoystickOffset`（夹进 `joystickLayout.radius`）+ `resolveJoystickMove`（< `configs/role.joystickMove.deadZone` 原地 / 之间走路 / ≥ `runThreshold` 跑动）。摇杆在 **UI 层**（不随角色），输入由 `RoleDisplay.setJoystick(stick, handle)` 注入；`getMoveIntent` 优先级 **键盘 > 摇杆 > 鼠标**。守卫 `server` 无关，跑 `cd client && node tools/test-joystick.cjs`。
+- **摇杆已整体删除（#1857）**：原先 `components/hud/Joystick` + `components/input/RoleJoystickInput` + `utils/input/Joystick` + `configs` 的 `joystickLayout`/`joystickMove` + `Game.scene` 的 joystickNode 实例 + `Joystick.prefab` 已全部移除。移动只剩**键盘（RoleKeyboardInput）/ 鼠标（RolePointerInput）**两条输入（`RoleDisplay.getMoveIntent` 优先级键盘 > 鼠标）。触屏设备改走鼠标点地 / 按住走路路径（`ScreenClickInput`），不再有虚拟摇杆。`GUIDE_SPOT.JOYSTICK` 枚举值保留作数据契约（引导取不到节点会退化为纯气泡），但 `resolveGuideSpot` 不再处理它。要恢复摇杆得整组加回，别只加 prefab。
+- **拖动手势走 TOUCH 通道**（节点禁注册 MOUSE_MOVE）：引擎在 mouse-down 后把 mouse-move/up 模拟成 touch-move/end，混注册会派发两次，且 MOUSE_MOVE 注册在节点上会吞掉指针追踪与按住走路。
 - **世界点击要看「按压起点」**：`Pointer.isUiPressOnUiElement()`（= pressTarget 非空）供 `ScreenClickInput` 跳过「起点在界面元素上」的那次抬起。
 
 ## 怪物 / 战斗 / 掉落

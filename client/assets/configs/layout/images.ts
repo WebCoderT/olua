@@ -87,11 +87,6 @@ export const uiImages = {
   /** 界面特效：升级/强化 */
   upgradeEffect: effectImage("upgrade"),
 
-  // ---------------- 底部栏（移动端操作） ----------------
-  /** 操作摇杆：底座底图 / 可拖动手柄 */
-  joystickBackground: uiHud("joystick-bg"),
-  joystickHandle: uiHud("joystick"),
-
   // ---------------- 登录界面 ----------------
   /** 登录背景（#1036：设计稿 hero-bg，黄昏沙城；**上下黑边已裁掉**，现 1600×680） */
   loginBackground: uiLogin("hero-bg"),

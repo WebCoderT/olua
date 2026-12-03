@@ -2,27 +2,24 @@
 /**
  * HUD 战斗浮层 prefab 生成器（#1632 批 3）
  *
- * 生成 `ui/prefabs/hud/` 下的三件：
- * - `Joystick.prefab`（175×172）：底座 + 手柄两张图（空 Sprite，运行时按 configs 填帧）
+ * 生成 `ui/prefabs/hud/` 下的两件：
  * - `MonsterInfoPanel.prefab`（276×80）：底板 + 名称 + 等级 + 血条槽 + 血量文字
  * - `MonsterSelectIndicator.prefab`：光圈节点 `monster_select_effect`（空 Sprite，图集帧运行时播）
  *
  * 状态图标条**不在这里**（#1760）：图标直接挂在 `RoleInfoBar.prefab` 的 `StatusIcons` 下，
  * 排列由那个节点自己的 Layout 管，不再单出一份 prefab。
  *
- * 几何抄 `configs/layout/hud.ts`（joystickLayout / monsterInfoPanelLayout）；
+ * 几何抄 `configs/layout/hud.ts`（monsterInfoPanelLayout）；
  * 贴图与图集都不进 prefab（改图只改 configs），血条这类矢量几何进不去（#1572）→ 留同尺寸槽位。
  * 底板 / 贴图槽都是 `lib/` 基础件的嵌套实例（#1795），差异走 override。
  *
  * 用法：node client/tools/gen-hud-battle-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
-const { addGlassPanel, addSpriteSlot } = require("./lib/lib-parts.cjs");
+const { addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
-/** 摇杆（`joystickLayout`） */
-const JOYSTICK = { w: 175, h: 172, handle: { w: 72, h: 73 } };
 /** 怪物信息面板（`monsterInfoPanelLayout`） */
 const MONSTER = {
   w: 276,
@@ -51,25 +48,6 @@ function sprite(b, nodeId, sizeMode = 0) {
     _useGrayscale: false,
     _atlas: null,
   });
-}
-
-/** 操作摇杆（组件 `JoystickView`） */
-function buildJoystick() {
-  const b = new PrefabBuilder("Joystick");
-  const root = b.node("Joystick", null, {});
-  b.ui(root, JOYSTICK.w, JOYSTICK.h);
-
-  // 运行时 `UiHelper.loadSprite` 填帧的槽位：不传 frame，prefab 里就是一枚空 SpriteSlot 实例
-  const background = addSpriteSlot(b, root, { name: "JoystickBg", x: 0, y: 0, w: JOYSTICK.w, h: JOYSTICK.h });
-  // 手柄初始停在正中间（拖动位移由输入层写入；锚点在自身中心，位移即相对底座中心）
-  const handle = addSpriteSlot(b, root, { name: "JoystickHandle", x: 0, y: 0, w: JOYSTICK.handle.w, h: JOYSTICK.handle.h });
-
-  b.custom(scriptType("ui/components/hud/JoystickView.ts.meta"), root, {
-    backgroundNode: { __id__: background },
-    handleNode: { __id__: handle },
-  });
-
-  return b.finish("ui/prefabs/hud");
 }
 
 /** 怪物信息面板（组件 `MonsterInfoPanelView`） */
@@ -147,5 +125,5 @@ function buildMonsterSelectIndicator() {
   return b.finish("ui/prefabs/hud");
 }
 
-const written = [buildJoystick(), buildMonsterInfoPanel(), buildMonsterSelectIndicator()];
+const written = [buildMonsterInfoPanel(), buildMonsterSelectIndicator()];
 written.forEach((r) => console.log(`${r.path}  节点 ${r.nodes} / 组件 ${r.components} / objects ${r.objects}`));

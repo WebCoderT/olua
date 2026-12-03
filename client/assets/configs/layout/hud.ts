@@ -379,29 +379,6 @@ export const bottomBarLayout = {
 
 //#endregion
 
-//#region 操作摇杆（左下角常驻）
-
-/**
- * 操作摇杆布局（自身坐标以屏幕中心为原点，子件坐标以摇杆中心为原点）
- *
- * 结构：底座（背景图）+ 手柄（可拖动手柄，拖动位移被夹在 radius 之内）。
- * 「拖得少 = 走路、拖得多 = 跑动」的判定见 components/input/RoleJoystickInput，
- * 两个阈值是**占 radius 的比例**（configs/role.joystickMove）——
- * 所以 radius 同时是手感的分母，调它要一并复核那两个阈值。
- */
-export const joystickLayout = {
-  /** 摇杆主体（= 底座底图尺寸，同时也是按下时的命中范围） */
-  size: new Size(175, 172),
-  /** 贴屏幕左下角（屏幕坐标，原点在屏幕中心；固定值直接手调） */
-  position: new Vec2(-848.5, -436),
-  /** 手柄显示尺寸（素材 98×99 略缩，给拖动留出空间） */
-  handleSize: new Size(72, 73),
-  /** 手柄中心可离底座中心的最大距离（拖动幅度按它归一化；取值使手柄贴到最外圈时恰好不溢出底座） */
-  radius: 48,
-};
-
-//#endregion
-
 //#region 小地图（右上角常驻）
 
 /**
