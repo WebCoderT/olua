@@ -156,8 +156,8 @@ export const mapPreviewDialogLayout = {
    * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
    */
   hint: {
-    /** 稿 19-map 原文（缩放 / 拖拽仍可用，只是不再挤进这一行） */
-    text: "左键 点击自动寻路 · 右键 点击直接传送",
+    /** 稿 19-map 原文（一字不改：死亡态那半句是玩家最容易踩的坑，别省） */
+    text: "左键 点击自动寻路 · 右键 点击直接传送（死亡状态不可传送）",
     inset: 8,
     size: new Size(558, 17),
     fontSize: T.fontSize.f11,

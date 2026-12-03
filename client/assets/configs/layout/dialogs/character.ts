@@ -57,7 +57,7 @@ export const roleInfoDialogPrefab = {
 
 export const fashionDialogLayout = {
   name: "fashion_dialog",
-  title: "衣 柜",
+  title: "时装",
   /** 弹窗尺寸 600×460（18-fashion 稿） */
   size: new Size(600, 460),
   /** 顶部「当前穿戴」提示（稿 `.fcur`：头条一个绿点 + 一句，f12；头部下沿 205 − 半行高 10 = 195） */

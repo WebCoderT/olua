@@ -145,7 +145,7 @@ export const confirmDialogLayout = {
 
 export const announcementBoardDialogLayout = {
   name: "announcement_board_dialog",
-  title: "公告",
+  title: "公告板",
   size: new Size(600, 480),
   /**
    * 左右两栏（稿 10-announcement 的 `.board-body`）：左 200 列表 + 右 344 详情。
