@@ -71,7 +71,8 @@ export default class AchievementStore {
   /** 切角色 / 回登录：成就墙是「这个角色的」，不能带给下一个角色 */
   static clear(): void {
     this.state = { data: null, loading: false, failed: false, busyId: "" };
-    this.emit();
+    // #1857 批 7：会话结束连订阅一起清（场景卸载会绕过弹窗 onClose）
+    this.listeners = [];
   }
 
   /** 订阅变化（弹窗打开期间挂上；返回退订函数） */

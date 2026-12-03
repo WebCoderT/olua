@@ -130,6 +130,7 @@ export default class SocialStore {
   static clear(): void {
     this.snapshot = null;
     this.loading = null;
-    this.listeners.forEach((listener) => listener());
+    // #1857 批 7：会话结束连订阅一起清（场景卸载会绕过弹窗 onClose）
+    this.listeners = [];
   }
 }

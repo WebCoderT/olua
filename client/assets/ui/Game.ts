@@ -1002,6 +1002,10 @@ export class Game extends Component {
     CombatChannel.resetChannel();
     MonsterManager.onPlayerServerHit = null;
     OtherPlayerManager.reset();
+    // 世界实体（#1857 批 7）：切图由 GameMap 走同一组 reset，但退场景 / 回选角那条路径
+    // 不经过它 —— 节点随场景销毁，静态 Map 不会，下一局进图会带着上一局的怪物 / 掉落账本。
+    MonsterManager.reset();
+    DropManager.reset();
     // 社交快照（好友 / 敌人 / 帮会）是「这个角色」的，离开游戏就不该留给下一个角色
     SocialStore.clear();
     // 队伍同理（#399）：队伍是「这个角色此刻」的状态，留着只会让下一角色看到别人的队友
