@@ -146,7 +146,7 @@ export const autoRecycleDialogLayout = {
   /** 「一键回收」按钮：按当前勾选清单立即执行（两步确认保留；与开关同一排，按钮在左） */
   recycleButton: { name: "auto_recycle_now_button", position: new Vec2(-40, -207), confirmTimeout: 3000 },
   /** 「自动回收」开关：开启后持续扫描背包，回收勾选的部位 × 等级段（按钮在左、开关在右） */
-  autoToggle: { name: "auto_recycle_toggle_row", position: new Vec2(60, -207), width: 140, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
+  autoToggle: { name: "auto_recycle_toggle_row", position: new Vec2(120, -207), width: 140, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
 };
 
 //#endregion
