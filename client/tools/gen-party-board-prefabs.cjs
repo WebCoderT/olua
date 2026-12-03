@@ -68,7 +68,7 @@ function buildPartyDialog() {
   const root = b.node("PartyDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "队 伍", eyebrow: "PARTY · T" });
+  addNestedShell(b, root, { width: W, height: H, title: "队 伍" });
 
   // ③ 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签；款式统一取邮件窗基准）
   const tabBar = addTabBar(b, root, {
@@ -187,7 +187,7 @@ function buildAnnouncementBoard() {
   const root = b.node("AnnouncementBoardDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "公告", eyebrow: "NOTICE · N" });
+  addNestedShell(b, root, { width: W, height: H, title: "公告" });
 
   // ③ 右栏外框（lib/GlassPanel.prefab 实例：先填边框色、再内缩 1px 填底）
   addGlassPanel(b, root, {

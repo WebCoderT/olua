@@ -56,7 +56,7 @@ export default class SkillListDialog extends BaseDialog {
   open() {
     const cfg = skillListDialogLayout;
     const opened = this.openFrame(
-      { name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size },
+      { name: cfg.name, title: cfg.title, size: cfg.size },
       (dialog) => {
         if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
         this.rebuild();

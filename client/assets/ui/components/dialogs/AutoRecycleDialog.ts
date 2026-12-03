@@ -54,7 +54,6 @@ export default class AutoRecycleDialog extends BaseDialog {
       {
         name: autoRecycleDialogLayout.name,
         title: autoRecycleDialogLayout.title,
-        eyebrow: autoRecycleDialogLayout.eyebrow,
         size: autoRecycleDialogLayout.size,
       },
       (dialog) => this.build(dialog),

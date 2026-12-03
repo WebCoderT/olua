@@ -119,7 +119,7 @@ export default class MapPreviewDialog {
     const layout = mapPreviewDialogLayout;
     const role = StorageManager.findOnlineRole();
     // 标题用当前地图名（configs/map.ts 登记），没读到数据时退回兜底文案
-    const dialog = GameUiHelper.createDialog(layout.name, role ? mapLabelOf(role.onMap) : layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, role ? mapLabelOf(role.onMap) : layout.title, new Vec2(), layout.size);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
     const mount = this.mountBody(dialog);

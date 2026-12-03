@@ -34,7 +34,6 @@ export default class AutoUseDialog extends BaseDialog {
       {
         name: autoUseDialogLayout.name,
         title: autoUseDialogLayout.title,
-        eyebrow: autoUseDialogLayout.eyebrow,
         size: autoUseDialogLayout.size,
       },
       (dialog) => this.build(dialog),

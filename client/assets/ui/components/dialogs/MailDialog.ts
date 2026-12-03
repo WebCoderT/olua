@@ -78,7 +78,7 @@ export default class MailDialog {
       return;
     }
     if (this.dialog && !isValid(this.dialog)) this.reset();
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     blockClickThrough(dialog);
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
     adoptNestedShell(dialog);

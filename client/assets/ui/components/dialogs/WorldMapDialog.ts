@@ -65,7 +65,6 @@ export default class WorldMapDialog extends BaseDialog {
       {
         name: worldMapLayout.name,
         title: worldMapLayout.title,
-        eyebrow: worldMapLayout.eyebrow,
         size: worldMapLayout.size,
       },
       (dialog) => this.mount(dialog),

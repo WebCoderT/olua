@@ -52,7 +52,7 @@ export default class RankUpgradeDialog {
     const role = StorageManager.findOnlineRole();
     // 默认预览当前军衔（尚未授衔时预览 1 阶）
     this.selectedLevel = Math.max(1, role?.rank ?? 1);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     this.view = this.mountPrefab(dialog);
     if (this.view) {
       // prefab 路径：静态件全部由 Body 引用承载（别再用 getChildByName，#1599）

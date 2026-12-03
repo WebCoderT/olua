@@ -35,12 +35,6 @@ const TRANSPARENT = color(0, 0, 0, 0);
 
 /** 屏 幕尺寸 = configs/utils/layout/ScreenLayout.designResolution（本项目只有一个分辨率） */
 const SCREEN = { width: 1920, height: 1080 };
-/** 眉题几何（configs/layout/dialogs/frame.ts 的 dialogFrame.eyebrow，由 createEyebrow 摆放） */
-const EYEBROW = { left: 20, top: 19, width: 240, height: 14 };
-const eyebrowAt = (panelW, panelH) => ({
-  x: -panelW / 2 + EYEBROW.left + EYEBROW.width / 2,
-  y: panelH / 2 - EYEBROW.top - EYEBROW.height / 2,
-});
 
 /** 每个弹窗的根都挂一个 Body 组件；三个 prefab 共用的骨架（全屏根 + 遮罩） */
 const bodyOf = {
@@ -72,22 +66,13 @@ function buildConfirm() {
   // 实例的占位节点没有 `_children`，所以挂在面板上的内容走 `mountChildren`
   // （引擎 `applyMountedChildren()` 展开时按 `targetInfo.localID` 挂回去，#1793）。
   const panel = addPanel(b, root, { name: "confirm_panel", w: panelW, h: panelH });
-  let eyebrow;
   let title;
   let close;
   let message;
   let ok;
   let cancel;
   b.mountChildren(panel, () => {
-    eyebrow = b.text("confirm_eyebrow", panel, {
-      ...eyebrowAt(panelW, panelH),
-      w: EYEBROW.width,
-      h: EYEBROW.height,
-      text: "提示",
-      fontSize: 10,
-      color: GOLD_2,
-      hAlign: 0,
-    });
+;
     title = b.text("confirm_title", panel, { x: 0, y: 72, w: 360, h: 26, text: "确认标题", fontSize: 12, color: TEXT_1 });
     // 标题下 44×1 短金线（`lib/Divider.prefab` 的实例，颜色就是它的缺省金）
     addDivider(b, panel, { name: "confirm_underline", x: 0, y: 47, w: 44, h: 1 });
@@ -112,7 +97,6 @@ function buildConfirm() {
     mask: { __id__: mask },
     panel: { __id__: panel },
     // #1676：文字一律是 `TextLabel.prefab` 的嵌套实例，Body 按**节点**引用（Label 用 getter 现取）
-    eyebrowNode: { __id__: eyebrow },
     titleNode: { __id__: title },
     messageNode: { __id__: message },
     closeButtonNode: { __id__: close.node },
@@ -137,15 +121,7 @@ function buildDeath() {
   addRoundPlate(b, panel, { name: "death_panel_base", w: panelW, h: panelH, fill: SURFACE_0, radius, lineWidth: 0 });
   addRoundPlate(b, panel, { name: "death_panel_band", y: panelH / 2 - bandH / 2, w: panelW, h: bandH, fill: EMBER_1, radius, lineWidth: 0 });
   addRoundPlate(b, panel, { name: "death_panel_border", w: panelW, h: panelH, fill: TRANSPARENT, stroke: LINE_2, lineWidth: 2, radius });
-  const eyebrow = b.text("death_eyebrow", panel, {
-    ...eyebrowAt(panelW, panelH),
-    w: EYEBROW.width,
-    h: EYEBROW.height,
-    text: "复活",
-    fontSize: 10,
-    color: GOLD_2,
-    hAlign: 0,
-  });
+
   const title = b.text("death_title", panel, { x: 0, y: 64, w: 520, h: 48, text: "您已死亡", fontSize: 40, color: EMBER_4 });
   const subtitle = b.text("death_subtitle", panel, {
     x: 0,
@@ -162,7 +138,6 @@ function buildDeath() {
   b.custom(bodyOf.death, root, {
     mask: { __id__: mask },
     panel: { __id__: panel },
-    eyebrowNode: { __id__: eyebrow },
     titleNode: { __id__: title },
     subtitleNode: { __id__: subtitle },
     reviveInPlaceButtonNode: { __id__: inPlace.node },
@@ -181,21 +156,12 @@ function buildNotice() {
   const panelW = 600;
   const panelH = 460;
   const panel = addPanel(b, root, { name: "announcement_notice_panel", w: panelW, h: panelH });
-  let eyebrow;
   let title;
   let list;
   let item;
   let confirm;
   b.mountChildren(panel, () => {
-  eyebrow = b.text("announcement_notice_eyebrow", panel, {
-    ...eyebrowAt(panelW, panelH),
-    w: EYEBROW.width,
-    h: EYEBROW.height,
-    text: "资讯",
-    fontSize: 10,
-    color: GOLD_2,
-    hAlign: 0,
-  });
+;
   title = b.text("announcement_notice_title", panel, { x: 0, y: 198, w: 560, h: 31, text: "公告", fontSize: 16, color: EMBER_4 });
   // 列表槽位：运行时把滚动区（Mask + ScrollView + 内容容器）挂进来，摆位与尺寸归这里
   b.objs[panel]._children = [];
@@ -223,7 +189,6 @@ function buildNotice() {
   b.custom(bodyOf.notice, root, {
     mask: { __id__: mask },
     panel: { __id__: panel },
-    eyebrowNode: { __id__: eyebrow },
     titleNode: { __id__: title },
     listSlot: { __id__: list },
     itemTemplate: { __id__: item },

@@ -186,7 +186,7 @@ function buildNpcShopDialog() {
   const root = b.node("NpcShopDialog", null, {});
   b.ui(root, L.W, L.H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: L.W, height: L.H, title: "商店", eyebrow: "NPC SHOP" });
+  addNestedShell(b, root, { width: L.W, height: L.H, title: "商店" });
 
   // ① 绑定元宝余额胶囊（与商城同款：GlassPanel + mountedChildren 挂金点与文字）
   const balance = addGlassPanel(b, root, {

@@ -7,7 +7,6 @@ const { ccclass, property } = _decorator;
 /** 确认框要写的文案（全部由使用方给，见 `ConfirmDialogOptions`） */
 export interface ConfirmDialogTexts {
   /** 左上角眉题（全弹窗统一副标题口径） */
-  eyebrow: string;
   /** 面板标题 */
   title: string;
   /** 正文（可换行，高度按内容自适应） */
@@ -48,19 +47,12 @@ export default class ConfirmDialogBody extends Component {
   /** 居中面板（矢量底板 + 四角铆钉） */
   @property({ type: Node })
   public panel: Node | null = null;
-  /** 左上角眉题（`TextLabel.prefab` 的实例根节点，Label 在它自己身上 —— 见下方 getter） */
-  @property({ type: Node })
-  public eyebrowNode: Node | null = null;
   /** 面板标题（`TextLabel.prefab` 实例） */
   @property({ type: Node })
   public titleNode: Node | null = null;
   /** 标题下的正文（`TextLabel.prefab` 实例，换行 + 高度自适应） */
   @property({ type: Node })
   public messageNode: Node | null = null;
-  /** 眉题 Label（#1676：文字统一走 `TextLabel` 实例，引用按节点给、Label 现取） */
-  public get eyebrow(): Label | null {
-    return this.eyebrowNode?.getComponent(Label) ?? null;
-  }
   /** 面板标题 Label */
   public get title(): Label | null {
     return this.titleNode?.getComponent(Label) ?? null;
@@ -98,12 +90,11 @@ export default class ConfirmDialogBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(this.mask && this.panel && this.eyebrow && this.title && this.message && this.closeButton && this.confirmButton && this.cancelButton);
+    return !!(this.mask && this.panel && this.title && this.message && this.closeButton && this.confirmButton && this.cancelButton);
   }
 
-  /** 写五段文案（摆位与样式归 prefab，这里只改字符串） */
+  /** 写四段文案（摆位与样式归 prefab，这里只改字符串） */
   public setTexts(texts: ConfirmDialogTexts): void {
-    if (this.eyebrow) this.eyebrow.string = texts.eyebrow;
     if (this.title) this.title.string = texts.title;
     if (this.message) this.message.string = texts.message;
     if (this.confirmButton) this.confirmButton.setText(texts.confirm);

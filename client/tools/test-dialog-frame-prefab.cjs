@@ -51,10 +51,15 @@ try {
     return Object.fromEntries(entries.map(([_, k, v]) => [k, JSON.parse(v)]));
   };
   const dialogFrameContract = contractOf("dialogFramePrefab");
-  // 只剩下头部五件（#1673 页脚整体退役：Foot 整块 + 线 + 两端小字都不要了）
+  // 只剩下头部四件（#1673 页脚整体退役；#1852 眉题按 design 铁律 2 删除）
   check(
-    "dialogFramePrefab 契约五件",
-    ["headDrag", "eyebrow", "closeButton", "title", "titleRule"].every((k) => k in dialogFrameContract),
+    "dialogFramePrefab 契约四件",
+    ["headDrag", "closeButton", "title", "titleRule"].every((k) => k in dialogFrameContract),
+  );
+  check(
+    "dialogFramePrefab 契约不再含眉题（#1852）",
+    !("eyebrow" in dialogFrameContract),
+    "眉题回潮：design/olua-ui 32 份稿 0 处 .panel-eyebrow，铁律 2 要求整段删",
   );
   check(
     "dialogFramePrefab 契约不再含页脚四件（#1673）",
@@ -151,12 +156,13 @@ try {
     // @property 引用绑定齐全（引用字段非空 —— 走序列化绑定，不做名字查找）
     const comp = objs.find((o) => o.__type__ === TYPES.dialogFrame);
     check(
-      "DialogFrame 组件五件引用已绑定（头部五件）",
-      ["headDrag", "eyebrowLabel", "closeButtonNode", "titleLabel", "titleRule"].every(
+      "DialogFrame 组件四件引用已绑定（头部四件）",
+      ["headDrag", "closeButtonNode", "titleLabel", "titleRule"].every(
         (k) => comp[k] && typeof comp[k].__id__ === "number",
       ),
       "组件引用字段缺失（prefab 里没绑上）",
     );
+    check("DialogFrame 已无眉题字段（#1852）", !("eyebrowLabel" in comp) && !objs.some((o) => o && o.__type__ === "cc.Node" && o._name === "Eyebrow"), "眉题节点 / 字段回潮");
     // #1673：页脚整块退役 —— 组件上不该再有 foot* 字段、prefab 里不该再有 Foot* 节点
     check(
       "DialogFrame 组件不再有 foot 字段（#1673）",
@@ -196,7 +202,8 @@ try {
   // 零样式覆写（#1359 口径：prefab 为准，代码只写文案与尺寸）
   const createDialogBody = builder.split("export function createDialog(")[1]?.split("\n  }")[0] ?? "";
   check("createDialog 用 instantiate 实例化 prefab", /instantiate\(prefab\)/.test(createDialogBody), "骨架必须来自 prefab，不许再手拼节点");
-  check("createDialog 只写文案与尺寸", /setTitle\(title\)/.test(createDialogBody) && /setEyebrow\(eyebrow\)/.test(createDialogBody) && /setSize\(size\)/.test(createDialogBody));
+  check("createDialog 只写文案与尺寸", /setTitle\(title\)/.test(createDialogBody) && /setSize\(size\)/.test(createDialogBody));
+  check("createDialog 不再写眉题（#1852）", !/setEyebrow|eyebrow/.test(createDialogBody), "眉题回潮");
   check("createDialog 不再碰样式", !/createLabel|addComponent\(Graphics\)|fillColor|fontSize/.test(createDialogBody), "工厂里出现样式调用 = 双路径回潮");
   check("createDialog 未注入时抛错", /getPrefab\(\)/.test(createDialogBody) && /throw new Error/.test(createDialogBody), "prefab 未注入必须当场暴露，不许静默兜底");
   check("createDialogFoot 已删（页脚并入外壳）", !/export function createDialogFoot/.test(builder));
@@ -207,11 +214,11 @@ try {
     "工厂 / 外壳组件里还能搜到 footTexts = 页脚没退役干净",
   );
   check(
-    "createDialog 签名回到 5 参",
-    /export function createDialog\(name: string, title: string, position: Vec2 = new Vec2\(\), size: Size = dialogFrame\.size, eyebrow = ""\)/.test(
+    "createDialog 签名为 4 参（#1852 去掉 eyebrow）",
+    /export function createDialog\(name: string, title: string, position: Vec2 = new Vec2\(\), size: Size = dialogFrame\.size\)/.test(
       builder,
     ),
-    "签名里还有第六参（或参数顺序变了）",
+    "签名里还有多余参数（或参数顺序变了）",
   );
   check("createDialogBg 已删（骨架工厂只剩 prefab 一条路径）", !/function createDialogBg/.test(builder));
   check("bindDialogRaiseOnPress 由 DialogBehavior re-export（无循环依赖）", /export \{ bindDialogRaiseOnPress \} from "\.\.\/\.\.\/utils\/input\/DialogBehavior"/.test(builder));

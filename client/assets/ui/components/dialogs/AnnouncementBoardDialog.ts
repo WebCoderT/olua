@@ -59,7 +59,7 @@ export default class AnnouncementBoardDialog {
     }
     // 场景切换时弹窗会被连带销毁，这里清理失效引用（否则会一直以为它还开着）
     if (this.dialog && !isValid(this.dialog)) this.reset();
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     // 本体 prefab（#1617 批 4b）：静态件都在里面，缺件时退回手拼（公告拉不到也不该连窗都打不开）
     if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
     this.dialog = dialog;

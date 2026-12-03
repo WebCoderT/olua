@@ -54,11 +54,10 @@ export function adoptNestedShell(dialog: Node): void {
   }
 }
 
-/** 弹窗骨架入参：name/title/eyebrow/size 必给（#1673 页脚已整体退役） */
+/** 弹窗骨架入参：name/title/size 必给（#1673 页脚已整体退役；眉题按铁律 2 已删） */
 export interface DialogFrameConfig {
   name: string;
   title: string;
-  eyebrow?: string;
   size: Size;
 }
 
@@ -80,7 +79,7 @@ export default abstract class BaseDialog {
       this.dialog = null;
       this.body = null;
     }
-    this.dialog = GameUiHelper.createDialog(config.name, config.title, new Vec2(), config.size, config.eyebrow);
+    this.dialog = GameUiHelper.createDialog(config.name, config.title, new Vec2(), config.size);
     // 弹窗整体吃掉点击：否则点在卡片之间的空隙会穿透到下层 UI（见 audit-ui-click-through）
     blockClickThrough(this.dialog);
     LayerManager.addDialogToUILayer(this.dialog);

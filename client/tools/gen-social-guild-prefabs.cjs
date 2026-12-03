@@ -91,7 +91,7 @@ function buildSocialDialog() {
   const root = b.node("SocialDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "社 交", eyebrow: "SOCIAL · O" });
+  addNestedShell(b, root, { width: W, height: H, title: "社 交" });
 
   // ① 页签条（#1681：一条 `TabBar.prefab` 实例装下五颗页签；款式统一取邮件窗基准）
   const tabBar = addTabBar(b, root, {

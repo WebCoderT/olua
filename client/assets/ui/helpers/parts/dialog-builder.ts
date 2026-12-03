@@ -162,37 +162,19 @@ export function createDialogPanel(name: string, size: Size = dialogFrame.size) {
 export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
 
   /**
-   * 眉题标签（`.panel-eyebrow`：左上角一行金色小字，含分区 / 快捷键信息）。
-   * 标准弹窗（createDialog）的眉题在 DialogFrame.prefab 里；本方法保留给
-   * **自建面板的 overlay 弹窗**（确认框 / 举报 / 频道 / 选区 / 公告详情 / 死亡界面 /
-   * 物品详情）—— 它们要求有副标题（2026-11-18 用户拍板「副标题必须有」），共用本方法。
-   */
-export function createEyebrow(name: string, panelSize: Size, eyebrow: string) {
-    const cap = dialogFrame.eyebrow;
-    return UiHelper.createLabel(
-      name,
-      eyebrow,
-      cap.color,
-      cap.fontSize,
-      new Vec2(-panelSize.width / 2 + cap.left + cap.width / 2, panelSize.height / 2 - cap.top - cap.height / 2),
-      new Size(cap.width, cap.height),
-      Label.HorizontalAlign.LEFT,
-    );
-  }
-
-  /**
    * 创建通用弹窗（#1386 起骨架来自 `ui/prefabs/dialogs/DialogFrame.prefab`）
    *
    * 骨架对齐 `design/olua-ui` 的 `.panel--rivet` + `.panel-head`：
-   * 底板（VectorPlate）→ 标题栏拖拽柄 → 左上眉题 → 居中标题 + 44×1 短金线 → 右上关闭键。
+   * 底板（VectorPlate）→ 标题栏拖拽柄 → 居中标题 + 44×1 短金线 → 右上关闭键。
    * prefab 由 Game 场景的 `Game.dialogFramePrefab` 注入（NpcDialog 同款静态引用）；
-   * 代码只写**文案与尺寸**（frame.setTitle / setEyebrow / setSize），摆位与样式全部归 prefab
+   * 代码只写**文案与尺寸**（frame.setTitle / setSize），摆位与样式全部归 prefab
    * —— 组件 onLoad 自动接线 blockClickThrough / 置顶提层 / 拖拽 / 关闭键销毁（原 createDialogBg 行为）。
    * 签名不变，调用点零改动；prefab 未注入 = 场景配置错误，直接抛错暴露（不留代码兜底路径）。
    *
-   * @param eyebrow 左上角英文眉题（`BAG · B` 这类，含键盘快捷键）；不传则不画（整块隐藏）
+   *
+   * 头部不再有眉题（design/olua-ui 铁律 2：`BAG · B` 这类英文角标整段删，32 份设计稿 0 处）。
    */
-export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = dialogFrame.size, eyebrow = "") {
+export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = dialogFrame.size) {
     const prefab = DialogFrame.getPrefab();
     if (!prefab) {
       throw new Error("DialogFrame.prefab 未注入：请确认 Game 场景 Game 组件的 dialogFramePrefab 字段已绑定（#1386）");
@@ -202,7 +184,6 @@ export function createDialog(name: string, title: string, position: Vec2 = new V
     dialog.setPosition(position.x, position.y, 0);
     const frame = dialog.getComponent(DialogFrame)!;
     frame.setTitle(title);
-    frame.setEyebrow(eyebrow);
     frame.setSize(size);
     return dialog;
   }
@@ -296,9 +277,6 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
     layout.verticalDirection = Layout.VerticalDirection.TOP_TO_BOTTOM;
     layout.padding = goodDetailLayout.padding;
     layout.resizeMode = Layout.ResizeMode.CONTAINER;
-
-    // 眉题（全弹窗统一副标题口径）：Layout 会把它排到内容最顶
-    content.addChild(createEyebrow(`${goodDetailLayout.name}_eyebrow`, goodDetailLayout.size, goodDetailLayout.eyebrow));
 
     // 头部
     const contentHeader = UiHelper.createFlexRow("header", goodDetailLayout.headerSpacing, new Vec2(), new Size(220, 40));

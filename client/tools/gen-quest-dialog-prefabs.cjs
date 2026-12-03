@@ -61,7 +61,7 @@ function buildQuestDialog() {
   const root = b.node("QuestDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "任 务", eyebrow: "QUEST · Q" });
+  addNestedShell(b, root, { width: W, height: H, title: "任 务" });
 
   // ② 页签条（#1681：一条 `TabBar.prefab` 实例装下两颗页签；款式统一取邮件窗基准）
   const tabBar = addTabBar(b, root, {
@@ -166,7 +166,7 @@ function buildQuestDetailDialog() {
   const root = b.node("QuestDetailDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "任 务 详 情", eyebrow: "QUEST · D" });
+  addNestedShell(b, root, { width: W, height: H, title: "任 务 详 情" });
 
   // ③ 任务卡列表（视口 + 顶对齐内容容器）
   const scroll = b.group("quest_detail_list", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });

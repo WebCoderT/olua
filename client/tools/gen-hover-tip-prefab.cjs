@@ -29,7 +29,6 @@ const TITLE = { fontSize: 14, iconSize: 28 };
 const ROW = { fontSize: 12, width: 220, height: 16 };
 const DESCRIPTION = { fontSize: 12, lineHeight: 16, width: 220 };
 /** 眉题：`createEyebrow` 的口径（左内距 20、距顶 19、块 240×14） */
-const EYEBROW = { text: "提示", fontSize: 10, width: 240, height: 14, x: -SIZE.width / 2 + 20 + 120, y: SIZE.height / 2 - 19 - 7 };
 
 const b = new PrefabBuilder("HoverTipDialog");
 const root = b.node("HoverTipDialog", null, {});
@@ -40,16 +39,7 @@ b.component(scriptType("ui/components/common/VectorPlate.ts.meta"), root, {});
 // 纵向自适应：子件顺序即排版顺序（眉题 → 标题行 → 克隆出来的信息行 → 描述）
 b.layout(root, { type: "vertical", resizeMode: 1, spacingY: ROW_SPACING, paddingLeft: PADDING, paddingRight: PADDING, paddingTop: PADDING, paddingBottom: PADDING });
 
-b.text("hover_tip_eyebrow", root, {
-  x: EYEBROW.x,
-  y: EYEBROW.y,
-  w: EYEBROW.width,
-  h: EYEBROW.height,
-  text: EYEBROW.text,
-  fontSize: EYEBROW.fontSize,
-  color: T.gold[2],
-  hAlign: 0,
-});
+;
 
 // 标题行：横向排列（图标 28×28 + 加粗标题），与旧工厂 createHoverTipTitle 同构
 const header = b.group("hover_tip_header", root, { x: 0, y: 0, w: ROW.width, h: TITLE.iconSize });

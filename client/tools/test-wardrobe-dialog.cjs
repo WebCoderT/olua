@@ -74,7 +74,7 @@ try {
 
   check("prefab 根节点为弹窗本体", byName("WardrobeFrame") !== undefined);
   // 头部五件（DialogFrame 同款）+ 四个内容锚点（#1406 独有）
-  const expectedNodes = ["WardrobeFrame", "HeadDrag", "Eyebrow", "CloseButton", "Title", "TitleRule", "ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"];
+  const expectedNodes = ["WardrobeFrame", "HeadDrag", "CloseButton", "Title", "TitleRule", "ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"];
   check("头部五件与四个内容锚点全在位", expectedNodes.every((n) => byName(n) !== undefined), expectedNodes.filter((n) => !byName(n)).join(","));
 
   // 组件在位：骨架组件 + VectorPlate / Draggable / FillRect / cc.Button（压缩 uuid 从各 meta 现算，不手抄）
@@ -85,10 +85,14 @@ try {
   const typeSet = new Set(objs.map((o) => o.__type__));
   check("骨架组件挂在根节点", typeSet.has(wardrobeType), `缺 ${wardrobeType}`);
   check("底板/拖拽/金线/关闭键组件全在位", [vectorPlateType, fillRectType, draggableType, "cc.Button", "cc.UITransform"].every((t) => typeSet.has(t)));
-  // #1676：文案（眉题 / 标题 / 关闭键的「×」）都是 TextLabel 实例，宿主里已经没有裸 cc.Label
+  // #1676：文案（标题 / 关闭键的「×」）都是 TextLabel 实例，宿主里已经没有裸 cc.Label；#1852 眉题已删
   check(
     "眉题 / 标题 / 关闭键文案都是 TextLabel 实例",
-    ["Eyebrow", "Title", "CloseButton"].every((n) => isTextNode(objs, byName(n)) || (byName(n)?._children ?? []).some((r) => isTextNode(objs, objs[r.__id__]))),
+    ["Title", "CloseButton"].every((n) => isTextNode(objs, byName(n)) || (byName(n)?._children ?? []).some((r) => isTextNode(objs, objs[r.__id__]))),
+  );
+  check(
+    "骨架不再有眉题节点（#1852）",
+    !byName("Eyebrow"),
   );
 
   // 引用完整性：每个节点的 _prefab 与每个组件的 __prefab / node 都能解引，无 dangling __id__
@@ -117,9 +121,9 @@ try {
   check("头部五件引用齐全", ["HeadDrag", "CloseButton", "TitleRule"].every((k, i) => [refNameOf("headDrag"), refNameOf("closeButtonNode"), refNameOf("titleRule")][i] === k));
   check("内容锚点四槽位引用齐全", ["ListSlot", "CenterSlot", "SideSlot", "ButtonRowSlot"].every((k, i) => [refNameOf("listSlot"), refNameOf("centerSlot"), refNameOf("sideSlot"), refNameOf("buttonRowSlot")][i] === k));
   // #1676：文字引用改成 `xxxLabelNode: Node`（Label 在 TextLabel.prefab 里现取）
-  check("眉题与标题引用节点在位", ["Eyebrow", "Title"].every((k, i) => [refNameOf("eyebrowLabelNode"), refNameOf("titleLabelNode")][i] === k));
+  check("标题引用节点在位", refNameOf("titleLabelNode") === "Title");
   // 组件含九个 @property 引用 + 头部几何字段（缺省值走 dialogFrame 配置，不锁数值）
-  check("骨架组件含全部槽位与几何字段", ["headDrag", "eyebrowLabelNode", "closeButtonNode", "titleLabelNode", "titleRule", "listSlot", "centerSlot", "sideSlot", "buttonRowSlot", "eyebrowLeft", "headDragHeight", "closeButtonInsetX"].every((k) => k in wardrobeComp));
+  check("骨架组件含全部槽位与几何字段", ["headDrag", "closeButtonNode", "titleLabelNode", "titleRule", "listSlot", "centerSlot", "sideSlot", "buttonRowSlot", "headDragHeight", "closeButtonInsetX"].every((k) => k in wardrobeComp));
 
   // ── B. 接线 ─────────────────────────────────────────────────────
   check("Game 有 wardrobeFramePrefab @property", /wardrobeFramePrefab: Prefab \| null = null;/.test(game));

@@ -67,7 +67,7 @@ export default class RebirthDialog {
   open() {
     const role = StorageManager.findOnlineRole();
     this.selectedTimes = defaultSelectedTimes(role?.reborn ?? 0);
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size, layout.eyebrow);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     this.view = this.mountPrefab(dialog);
     if (!this.view) {
       // 没有手拼兜底（#1787）：宁可不出窗，也不给一个只有边框的空壳

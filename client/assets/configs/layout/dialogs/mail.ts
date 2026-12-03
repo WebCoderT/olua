@@ -18,7 +18,6 @@ import { T } from "../tokens";
 export const mailDialogLayout = {
   name: "mail_dialog",
   title: "消息",
-  eyebrow: "信箱",
   size: new Size(600, 480),
   /** 顶部小结（左对齐，宽 240：内缘距面板边 20 → 中心 -160） */
   summary: {

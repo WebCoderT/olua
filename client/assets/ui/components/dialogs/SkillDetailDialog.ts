@@ -84,7 +84,7 @@ export default class SkillDetailDialog extends BaseDialog {
     this.hovered = hovered;
     const cfg = skillDetailDialogLayout;
     this.openFrame(
-      { name: cfg.name, title: cfg.title, eyebrow: cfg.eyebrow, size: cfg.size },
+      { name: cfg.name, title: cfg.title, size: cfg.size },
       () => {
         this.view = this.mountPrefab() ?? this.buildLegacy();
         this.render();

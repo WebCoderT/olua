@@ -9,7 +9,6 @@ import { T } from "../tokens";
 export const mapTeleportDialogLayout = {
   name: "map_teleport_dialog",
   title: "大陆传送官",
-  eyebrow: "世界地图",
   /**
    * 内容视口（纵向滚动）：弹窗 600×500，标题金线下沿在中心上方 215。
    *
@@ -108,7 +107,6 @@ export const mapTeleportDialogPrefab = {
 
 export const mapPreviewDialogLayout = {
   name: "map_preview_dialog",
-  eyebrow: "世界地图",
   size: new Size(600, 300),
   /** 标题兜底文案（正常显示当前地图名，见 SmallMap 传入） */
   title: "小地图",
@@ -285,8 +283,6 @@ export const mapPreviewDialogLayout = {
 
 export const zoneSelectLayout = {
   name: "zone_select_dialog",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径） */
-  eyebrow: "分区",
   maskColor: T.surface.scrim,
   panel: { name: "zone_select_panel", size: new Size(560, 500) },
   /** 标题文本的位置与样式（配色与通用弹窗标题一致） */
@@ -342,7 +338,6 @@ export const zoneSelectDialogPrefab = {
   nodes: {
     mask: "zone_select_mask",
     panel: "zone_select_panel",
-    eyebrow: "zone_select_panel_eyebrow",
     title: "zone_select_title",
     hint: "zone_select_hint",
     /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */

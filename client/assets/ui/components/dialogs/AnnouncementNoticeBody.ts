@@ -45,11 +45,6 @@ export default class AnnouncementNoticeBody extends Component {
   public panel: Node | null = null;
   /** 左上角眉题 */
   @property({ type: Node })
-  public eyebrowNode: Node | null = null;
-  /** `eyebrow` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get eyebrow(): Label | null {
-    return this.eyebrowNode?.getComponent(Label) ?? null;
-  }
   /** 面板标题「公告」 */
   @property({ type: Node })
   public titleNode: Node | null = null;
@@ -78,7 +73,7 @@ export default class AnnouncementNoticeBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径） */
   public isComplete(): boolean {
-    return !!(this.mask && this.panel && this.eyebrow && this.title && this.listSlot && this.itemTemplate && this.confirmButton);
+    return !!(this.mask && this.panel && this.title && this.listSlot && this.itemTemplate && this.confirmButton);
   }
 
   /**

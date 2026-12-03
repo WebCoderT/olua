@@ -76,7 +76,7 @@ function buildLotteryDialog() {
   const root = b.node("LotteryDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "抽奖", eyebrow: "快捷键 · Y" });
+  addNestedShell(b, root, { width: W, height: H, title: "抽奖" });
   // ① 顶部小结（奖池名 + 每抽消耗；开奖后由 LotteryDialog 换成「本次获得」）
   const summary = b.text("lottery_summary", root, { x: -110, y: 208, w: 460, h: 20, text: "抽奖", fontSize: 14, color: T.text[1], hAlign: 1 });
   // ② 绑定元宝余额胶囊（右上角，与商城同款结构：暗底胶囊 + 金点 + 数字）

@@ -26,12 +26,6 @@ const { addScrim, addPanel, addGlassPanel } = require("./lib/lib-parts.cjs");
 
 /** 屏幕尺寸 = configs/utils/layout/ScreenLayout.designResolution（本项目只有一个分辨率） */
 const SCREEN = { width: 1920, height: 1080 };
-/** 眉题几何（configs/layout/dialogs/frame.ts 的 dialogFrame.eyebrow，由 createEyebrow 摆放） */
-const EYEBROW = { left: 20, top: 19, width: 240, height: 14, fontSize: 10 };
-const eyebrowAt = (panelW, panelH) => ({
-  x: -panelW / 2 + EYEBROW.left + EYEBROW.width / 2,
-  y: panelH / 2 - EYEBROW.top - EYEBROW.height / 2,
-});
 
 /** 每个弹窗的根都挂一个 Body 组件 */
 const BODY = {
@@ -58,17 +52,7 @@ function buildZone() {
   const panel = addPanel(b, root, { name: "zone_select_panel", w: W, h: H });
   let title, hint, list, content, row, tag, close;
   b.mountChildren(panel, () => {
-  const eyebrow = eyebrowAt(W, H);
-  b.text("zone_select_panel_eyebrow", panel, {
-    x: eyebrow.x,
-    y: eyebrow.y,
-    w: EYEBROW.width,
-    h: EYEBROW.height,
-    text: "分区",
-    fontSize: EYEBROW.fontSize,
-    color: TOKENS.gold[2],
-    hAlign: 0,
-  });
+;
   title = b.text("zone_select_title", panel, {
     x: 0,
     y: 220,
@@ -198,17 +182,7 @@ function buildReport() {
   const panel = addPanel(b, root, { name: "report_panel", w: W, h: H });
   let title, hint, tabBar, reasonSlot, submit, cancel;
   b.mountChildren(panel, () => {
-  const eyebrow = eyebrowAt(W, H);
-  b.text("report_panel_eyebrow", panel, {
-    x: eyebrow.x,
-    y: eyebrow.y,
-    w: EYEBROW.width,
-    h: EYEBROW.height,
-    text: "反馈",
-    fontSize: EYEBROW.fontSize,
-    color: TOKENS.gold[2],
-    hAlign: 0,
-  });
+;
   title = b.text("report_title", panel, {
     x: 0,
     y: 122,
