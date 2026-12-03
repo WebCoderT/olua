@@ -120,7 +120,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <a href="#c-slot">格子 · 进度 · 角标</a>
   <a href="#c-feedback">提示 · 空态 · 飘字</a>
 
-  <h4>界面（32）</h4>
+  <h4>界面（33）</h4>
   <div id="nav-screens"></div>
 </aside>
 
@@ -129,7 +129,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="cap">OLUA · CLIENT UI REBUILD / v1.0</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
-       所有 32 个界面（4 个场景 + 28 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。</p>
+       所有 33 个界面（4 个场景 + 28 组弹窗 + 1 组件总览）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。</p>
     <div class="lock">
       <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Zm-68-56a12,12,0,1,1-12-12,12,12,0,0,1,12,12Z"/></svg>
       参数已锁定 · 2026-11-15 · 后续改动走版本号 v1.x
@@ -217,7 +217,6 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
             <b>内容区</b><p>单列列表 / 两栏详情 / 三栏成长 / 卡片网格，四选一</p>
           </div>
         </div>
-        <div class="panel-foot"><span>左侧脚注</span><span>右侧脚注</span></div>
       </div>
     </div>
     <div class="box">
@@ -384,7 +383,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 32</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 33</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -515,6 +514,7 @@ const SCREENS = [
   ['30','npc-shop','NPC 商店','NPC 点击打开：余额胶囊 / 货单滚动列表（行=图标·名称·价格·购买 56×24）/ 空态（#state=empty）','NpcShopDialog.ts（#1820）'],
   ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
   ['32','auto-assist','背包自动辅助','自动回收（默认：部位×等级段勾选 / 一键回收两步确认 / 持续开关）+ 自动使用（#state=use：道具勾选 / 装备不进清单）','AutoRecycleDialog.ts + AutoUseDialog.ts']
+  ['33','ui-kit','UI 组件总览','基础组件一览：按钮 / 标签 / 徽章 / 页签 / 下拉选择 / 勾选 / 单选 / 开关 / 步进器 / 分页 / 轻提示 / 头像 / 空态 / 工具提示','ui.css'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
