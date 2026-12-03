@@ -130,10 +130,10 @@ function buildBag() {
 function buildFashion() {
   const b = new PrefabBuilder("FashionDialog");
   const W = 600;
-  const H = 500;
+  const H = 460;
   /** 当前穿戴行（layout.current）与列表（layout.list） */
-  const CURRENT = { x: 0, y: 195, width: 540, height: 24, fontSize: 12 };
-  const LIST = { width: 560, height: 330, x: 0, y: 8, spacing: 3 };
+  const CURRENT = { x: 0, y: 160, width: 558, height: 24, fontSize: 12 };
+  const LIST = { width: 558, height: 362, x: 0, y: -34, spacing: 3 };
   /** 卡片（layout.card：132×152、列距 6、四列） */
   const CARD = { width: 132, height: 152, gap: 6, columns: 4, radius: 6 };
 
@@ -184,13 +184,13 @@ function buildFashion() {
 function buildAutoRecycle() {
   const b = new PrefabBuilder("AutoRecycleDialog");
   const W = 520;
-  const H = 540;
+  const H = 460;
   /** 说明行（layout.hint）与清单（layout.list） */
-  const HINT = { x: 0, y: 226, width: 480, height: 16, fontSize: 11 };
-  const LIST = { width: 480, height: 320, x: 0, y: 24, padding: 3, rowHeight: 24, rowSpacing: 3, columns: 3, columnGap: 6 };
+  const HINT = { x: 0, y: 130, width: 478, height: 16, fontSize: 11 };
+  const LIST = { width: 478, height: 265, x: 0, y: -23, padding: 3, rowHeight: 24, rowSpacing: 3, columns: 3, columnGap: 6 };
   /** 节标题（layout.sectionTitle：26 高 / f13）与「一键回收」（160×36 @ -98,-206） */
   const SECTION = { height: 26, fontSize: 13 };
-  const BUTTON = { x: -98, y: -206, width: 160, height: 36 };
+  const BUTTON = { x: -40, y: -207, width: 160, height: 36 };
   const cellWidth = (LIST.width - LIST.padding * 2 - LIST.columnGap * (LIST.columns - 1)) / LIST.columns;
 
   const root = b.node("AutoRecycleDialog", null, {});

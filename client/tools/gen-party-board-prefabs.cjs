@@ -47,22 +47,22 @@ const TAB_STYLE = {
 function buildPartyDialog() {
   const b = new PrefabBuilder("PartyDialog");
   const W = 600;
-  const H = 540;
+  const H = 460;
   /** 页签（layout.tabs：96×32、y 179、两枚中心 -51 / 51） */
-  const TAB = { width: 96, height: 32, y: 179, columns: [-51, 51], fontSize: 14 };
+  const TAB = { width: 96, height: 32, y: 158, columns: [-51, 51], fontSize: 14 };
   /** 顶部小结（layout.summary：(0,215) 556×20、f12） */
-  const SUMMARY = { width: 556, height: 20, x: 0, y: 215, fontSize: 12 };
+  const SUMMARY = { width: 558, height: 20, x: 0, y: 122, fontSize: 12 };
   /** 列表视口（layout.list：556×360 中心 (0,-27)） */
-  const LIST = { width: 556, height: 360, x: 0, y: -27 };
+  const LIST = { width: 558, height: 320, x: 0, y: -51 };
   /** 成员行（layout.row：552×56；行距 = createScrollView 缺省 3） */
   const ROW = { width: 552, height: 56, gap: 3 };
   /** 底部三枚小键（layout.footer + sizes.smallButtonSize / smallButtonFontSize） */
   const FOOT = {
     size: { width: 56.5, height: 24 },
     fontSize: 10,
-    invite: { x: -150, y: -234, text: "邀 请" },
-    leave: { x: 0, y: -234, text: "退出队伍" },
-    disband: { x: 150, y: -234, text: "解散队伍" },
+    invite: { x: -150, y: -206, text: "邀 请" },
+    leave: { x: 0, y: -206, text: "退出队伍" },
+    disband: { x: 150, y: -206, text: "解散队伍" },
   };
 
   const root = b.node("PartyDialog", null, {});

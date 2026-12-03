@@ -8,10 +8,10 @@ import { T } from "../tokens";
 
 const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
   name,
-  position: new Vec2(-314, 29),
-  size: new Size(216, 392),
-  /** 卡片尺寸与行距（稿 .gitem 46 高、.glist gap 6；宽 = 216 − 右 4 内缩） */
-  cardSize: new Size(212, 46),
+  position: new Vec2(-302, 6),
+  size: new Size(154, 336),
+  /** 卡片尺寸与行距（稿 .gitem 46 高、.glist gap 6；宽 = 154 − 右 4 内缩） */
+  cardSize: new Size(150, 46),
   gap: 6,
   radius: T.radius.r2,
   /** 阶号圆徽（稿 .step：26 圆、字号 11） */
@@ -40,8 +40,8 @@ const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
 /** 中栏容器（稿 `.gcenter`：line-1 边框 + 深底 + 圆角 r2，撑满三栏高度） */
 
 const growthCenter = {
-  position: new Vec2(-4, 29),
-  size: new Size(368, 392),
+  position: new Vec2(-11, 6),
+  size: new Size(404, 336),
   fill: T.surface.sunken,
   border: T.line[1],
   radius: T.radius.r2,
@@ -50,8 +50,8 @@ const growthCenter = {
 
 const growthAttribute = {
   /** 属性列顶边贴内容区顶（稿 .gside 的 padding-top 8）：纵向容器锚点顶对齐，位置即顶边 */
-  position: new Vec2(310, 213),
-  width: 224,
+  position: new Vec2(291, 174),
+  width: 176,
   spacing: 6,
   fontSize: T.fontSize.f12,
   titleFontSize: T.fontSize.f13,
@@ -66,11 +66,11 @@ const growthAttribute = {
  */
 
 const growthCost = {
-  line: { y: -8, width: 224, color: T.line[1] },
+  line: { y: -8, width: 176, color: T.line[1] },
   costY: -26,
   balanceY: -50,
-  leftX: 198,
-  rightX: 422,
+  leftX: 203,
+  rightX: 379,
   fontSize: T.fontSize.f11,
   valueFontSize: T.fontSize.f12,
   nameColor: T.text[3],
@@ -80,9 +80,9 @@ const growthCost = {
 /** 升级/晋升按钮（稿 `.gbtn.btn--block`：通栏 224×46、16 号字） */
 
 const growthUpgradeButton = {
-  size: new Size(224, 46),
+  size: new Size(220, 36),
   fontSize: T.fontSize.f16,
-  position: new Vec2(310, -90),
+  position: new Vec2(0, -203),
 };
 
 /**
@@ -91,8 +91,8 @@ const growthUpgradeButton = {
  */
 
 const growthShowline = {
-  position: new Vec2(310, -140),
-  size: new Size(224, 44),
+  position: new Vec2(0, -150),
+  size: new Size(400, 44),
   radius: T.radius.r2,
   fill: T.surface.input,
   border: T.line[1],
@@ -115,7 +115,7 @@ export const warSoulDialogLayout = {
   title: "战魂",
   /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿，稿的眉题含三者全称） */
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：等级卡片竖向滚动列表（卡片按等级从上到下，状态用颜色区分） */
   list: growthCardList("soul_list"),
   /** 中：三栏容器底（边框 + 深底），垫在动画与文字之下 */
@@ -160,7 +160,7 @@ export const titleUpgradeDialogLayout = {
   title: "称号",
   /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿） */
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：等级卡片竖向滚动列表（卡片按等级从上到下，状态用颜色区分；34 个称号与战魂 37 个同容器尺寸） */
   list: growthCardList("title_list"),
   /** 中：三栏容器底 */
@@ -199,7 +199,7 @@ export const rankUpgradeDialogLayout = {
   title: "军衔",
   /** 眉题 = 17-growth 稿原文（军衔/称号/战魂共用一张稿） */
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：阶数卡片竖向滚动列表（100 阶从上到下，状态用颜色区分） */
   list: growthCardList("rank_list", { borderWidth: 2 }),
   /** 中：三栏容器底 */
@@ -258,7 +258,7 @@ export const rebirthDialogLayout = {
   name: "rebirth_dialog",
   title: "转生",
   eyebrow: "成长",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   /** 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起） */
   list: growthCardList("rebirth_list"),
   /** 中：三栏容器底 */
@@ -406,7 +406,7 @@ export const titleWardrobeLayout = {
   title: "称号总览",
   /** 眉题 = 稿 25 原文 */
   eyebrow: "TITLE · WARDROBE",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   tabs: wardrobeTabs,
   list: wardrobeCardList("title_wardrobe_list"),
   center: growthCenter,
@@ -427,7 +427,7 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
   title: "元神总览",
   /** 眉题 = 稿 26 原文 */
   eyebrow: "SOUL · WARDROBE",
-  size: new Size(880, 540),
+  size: new Size(800, 460),
   tabs: wardrobeTabs,
   list: wardrobeCardList("soul_wardrobe_list"),
   center: growthCenter,

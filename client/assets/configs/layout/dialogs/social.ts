@@ -179,16 +179,16 @@ export const socialDialogLayout = {
   name: "social_dialog",
   title: "社 交",
   eyebrow: "好友 · 帮会",
-  /** 比通用弹窗高 60：多出来的一行放页签（帮会页的坐标因此可以原样复用） */
-  size: new Size(600, 560),
+  /** 稿 13-social：面板 600×460（页签在头部下沿，正文滚动，加人一行常驻脚部） */
+  size: new Size(600, 460),
   /**
    * 页签栏（选中金色底、未选中暗色底；x 是各页签中心，从「帮会」到「附近」）
    * 稿 13-social：五枚 96 宽 + 6 间距 = 504（内容宽 560），整行居中 → ±102 步进
    */
   tabs: {
-    y: 219,
+    y: 158,
     size: new Size(96, 32),
-    columns: [-204, -102, 0, 102, 204],
+    columns: [-200, -100, 0, 100, 200],
     /** 与 texts.tabs 一一对应，别只改一处 */
     radius: T.radius.r2,
     activeFill: T.gold[4],
@@ -200,7 +200,7 @@ export const socialDialogLayout = {
   },
   /** 列表行（与帮会列表同一套几何与配色） */
   row: {
-    size: new Size(556, 52),
+    size: new Size(558, 52),
     /** 列表空态提示行高（#1115 批次 4 收编组件内联的 32） */
     emptyHeight: 32,
     fill: T.surface[1],
@@ -224,32 +224,32 @@ export const socialDialogLayout = {
   },
   /** 好友页：三段列表各占一块（标题 + 滚动区） */
   friends: {
-    incomingTitle: { position: new Vec2(0, 200), size: new Size(560, 20) },
-    incomingList: { name: "social_incoming_list", position: new Vec2(0, 150), size: new Size(556, 96) },
-    listTitle: { position: new Vec2(0, 96), size: new Size(560, 20) },
-    list: { name: "social_friend_list", position: new Vec2(0, 18), size: new Size(556, 148) },
-    outgoingTitle: { position: new Vec2(0, -60), size: new Size(560, 20) },
-    outgoingList: { name: "social_outgoing_list", position: new Vec2(0, -110), size: new Size(556, 96) },
+    incomingTitle: { position: new Vec2(0, 122), size: new Size(558, 20) },
+    incomingList: { name: "social_incoming_list", position: new Vec2(0, 62), size: new Size(558, 100) },
+    listTitle: { position: new Vec2(0, -25), size: new Size(558, 20) },
+    list: { name: "social_friend_list", position: new Vec2(0, -85), size: new Size(558, 110) },
+    outgoingTitle: { position: new Vec2(0, -171), size: new Size(558, 20) },
+    outgoingList: { name: "social_outgoing_list", position: new Vec2(0, -205), size: new Size(558, 55) },
   },
   /** 敌人页：一整块列表 */
   enemies: {
-    title: { position: new Vec2(0, 200), size: new Size(560, 20) },
-    list: { name: "social_enemy_list", position: new Vec2(0, 40), size: new Size(556, 312) },
+    title: { position: new Vec2(0, 122), size: new Size(558, 20) },
+    list: { name: "social_enemy_list", position: new Vec2(0, -57), size: new Size(558, 335) },
   },
   /** 附近页：一行说明 + 一整块列表（数据源是当前互见帧的内存态） */
   nearby: {
-    hint: { position: new Vec2(0, 200), size: new Size(560, 20) },
-    list: { name: "social_nearby_list", position: new Vec2(0, 40), size: new Size(556, 312) },
+    hint: { position: new Vec2(0, 122), size: new Size(558, 20) },
+    list: { name: "social_nearby_list", position: new Vec2(0, -57), size: new Size(558, 335) },
   },
   /** 黑名单页（#398）：与敌人页同构 —— 一整块列表 + 底部「按名拉黑」 */
   blocks: {
-    title: { position: new Vec2(0, 200), size: new Size(560, 20) },
-    list: { name: "social_block_list", position: new Vec2(0, 40), size: new Size(556, 312) },
+    title: { position: new Vec2(0, 122), size: new Size(558, 20) },
+    list: { name: "social_block_list", position: new Vec2(0, -57), size: new Size(558, 335) },
   },
   /** 加人/标人一行（好友页与敌人页共用，贴在框底） */
   addRow: {
-    input: { position: new Vec2(-70, -226), size: new Vec2(400, 30) },
-    button: { position: new Vec2(195, -226) },
+    input: { position: new Vec2(-49, -203), size: new Vec2(460, 32) },
+    button: { position: new Vec2(233, -203) },
   },
   /** 小字（段落标题用金色，空态用灰） */
   titleColor: T.gold[4],
@@ -634,10 +634,10 @@ export const partyDialogLayout = {
   name: "party_dialog",
   title: "队 伍",
   eyebrow: "快捷键 · G",
-  size: new Size(600, 540),
+  size: new Size(600, 460),
   /** 页签（两枚 96 宽，与任务弹窗同款；头部下沿 225 − 小结 30 − 半行高 16 = 179） */
   tabs: {
-    y: 179,
+    y: 158,
     size: new Size(96, 32),
     columns: [-51, 51],
     radius: T.radius.r2,
@@ -649,9 +649,9 @@ export const partyDialogLayout = {
     fontSize: T.fontSize.f14,
   },
   /** 顶部小结（「3 / 4 人 · 同图 2 人」；没队伍时显示一句引导）—— 稿 `.psum` 在页签上方 */
-  summary: { position: new Vec2(0, 215), size: new Size(556, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  summary: { position: new Vec2(0, 122), size: new Size(556, 20), fontSize: T.fontSize.f12, color: T.text[3] },
   /** 成员 / 候选列表（稿 `.plist` 360 高，中心 -27） */
-  list: { name: "party_member_list", position: new Vec2(0, -27), size: new Size(556, 360) },
+  list: { name: "party_member_list", position: new Vec2(0, -51), size: new Size(558, 320) },
   /** 成员行：名字 + 等级/状态（左）+ 动作按钮（右，最多两枚） */
   row: {
     size: new Size(552, 56),
@@ -696,9 +696,9 @@ export const partyDialogLayout = {
   },
   /** 底部按钮（邀请 / 退出 / 解散；不是队长的「解散」不画）—— 列表底 -207 − 12 − 半高 15 = -234 */
   footer: {
-    invite: new Vec2(-150, -234),
-    leave: new Vec2(0, -234),
-    disband: new Vec2(150, -234),
+    invite: new Vec2(-150, -206),
+    leave: new Vec2(0, -206),
+    disband: new Vec2(150, -206),
   },
   /** 文案 */
   texts: {

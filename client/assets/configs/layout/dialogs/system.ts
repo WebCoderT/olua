@@ -11,32 +11,32 @@ export const settingsDialogLayout = {
   /** 标题与眉题（眉题全中文分区词，与标题不用词重复——标题/眉题去重口径，2026-11-18） */
   title: "设置",
   eyebrow: "系统",
-  /** 稿 `.settings`：460×220 */
-  size: new Size(460, 220),
-  /** 两行动作的公共几何：行底板 400×52、中心 x=0、第一行中心 y=30、行间距（中心距）68 */
+  /** 稿 `.settings`：520×250 */
+  size: new Size(520, 250),
+  /** 两行动作的公共几何：行底板 478×64、中心 x=0、第一行中心 y=16、行间距（中心距）72 */
   rows: {
     /** 选择角色行（按钮 = 金键：常规主动作；点击直接执行，不二次确认——2026-11-18 用户拍板） */
     select: {
       name: "settings_select_row",
-      y: 30,
+      y: 16,
       button: { name: "settings_select_button", tone: "gold" as const },
     },
     /** 退出登录行（按钮 = 危险档：暗朱底；点击弹确认框再执行） */
     logout: {
       name: "settings_logout_row",
-      y: -38,
+      y: -56,
       button: { name: "settings_logout_button", tone: "danger" as const },
     },
     /** 行底板尺寸与两侧内距（名称/说明左对齐起点、按钮右对齐终点） */
-    width: 400,
-    height: 52,
+    width: 478,
+    height: 64,
     /** 名称列 / 说明列：左对齐文本框（中心 x、宽）与上下偏移 */
-    name: { x: -74, width: 236, height: 20, offsetY: 12, fontSize: T.fontSize.f14, color: T.text[1] },
-    desc: { x: -68, width: 248, height: 16, offsetY: -11, fontSize: T.fontSize.f11, color: T.text[3] },
+    name: { x: -95, width: 260, height: 20, offsetY: 12, fontSize: T.fontSize.f14, color: T.text[1] },
+    desc: { x: -89, width: 272, height: 16, offsetY: -11, fontSize: T.fontSize.f11, color: T.text[3] },
     /** 行内按钮（右侧）：100×32，中心距行右缘 66（行宽 400 → 按钮 x = 134） */
     buttonSize: new Size(100, 32),
     buttonFontSize: T.fontSize.f12,
-    buttonX: 134,
+    buttonX: 173,
   },
 };
 
@@ -279,11 +279,11 @@ export const questDialogLayout = {
   name: "quest_dialog",
   title: "任 务",
   eyebrow: "冒险",
-  size: new Size(600, 540),
+  size: new Size(600, 480),
   /** 页签（两枚，与聊天弹窗同款式；角标直接在页签文案后追加「·N」，不另设小字样式） */
   tabs: {
-    /** 头部下沿 225 − 半行高 16 = 209（下边距 12 之后是列表顶 181） */
-    y: 209,
+    /** 头部下沿 196 − 半行高 16 = 180（稿 .tabs 中心 168，下边距之后是列表顶 140） */
+    y: 168,
     size: new Size(96, 32),
     columns: [-51, 51],
     radius: T.radius.r2,
@@ -294,8 +294,8 @@ export const questDialogLayout = {
     idleBorder: T.surface[3],
     fontSize: T.fontSize.f14,
   },
-  /** 任务列表（框体主体；稿 `.qlist` 396 高，中心 -17） */
-  list: { name: "quest_list", position: new Vec2(0, -17), size: new Size(556, 396) },
+  /** 任务列表（框体主体；稿 `.list` 366 高，中心 -43） */
+  list: { name: "quest_list", position: new Vec2(0, -43), size: new Size(558, 366) },
   /** 任务行（稿 `.qrow2`）：名称+进度（左）+ 奖励列（右二）+ 动作（右一） */
   row: {
     size: new Size(552, 64),
@@ -407,10 +407,10 @@ export const questDetailDialogLayout = {
   name: "quest_detail_dialog",
   title: "任 务 详 情",
   eyebrow: "任务",
-  /** 稿 `.qdetail{width:480px;height:560px}` */
-  size: new Size(480, 560),
-  /** 任务卡列表（稿 `.qlist` 420 高；头部下沿 ≈ 232、面板底 -256，居中取 -10） */
-  list: { name: "quest_detail_list", position: new Vec2(0, -10), size: new Size(444, 420) },
+  /** 稿 `.qdetail{width:480px;height:520px}` */
+  size: new Size(480, 520),
+  /** 任务卡列表（稿 `.panel-body` 458 高，扣掉底部安全距后 380；居中取 -10） */
+  list: { name: "quest_detail_list", position: new Vec2(0, -10), size: new Size(444, 380) },
   /** 详情卡（稿 `.qcard`）：名称+角标+放弃 / 描述 / 目标+进度条 / 奖励 chip / 交付 NPC+前往 */
   card: {
     /** 卡宽比列表窄 4（滚动条压边不裁内容） */
@@ -541,14 +541,14 @@ export const leaderboardDialogLayout = {
   name: "leaderboard_dialog",
   title: "排 行 榜",
   eyebrow: "荣誉",
-  size: new Size(600, 540),
+  size: new Size(600, 460),
   /**
    * 页签条（#1474 起走 TabStrip.prefab + TabItem.prefab，#1417 口径）：
    * 条内居中排布，条根摆到 columns 首尾中点；单颗尺寸与两态配色/字号归 TabItem.prefab
    * 的 @property（组件库单一来源，#1422），这里只留条根摆位。
    */
   tabs: {
-    y: 209,
+    y: 158,
     columns: [-102, 0, 102],
   },
   /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
@@ -557,7 +557,7 @@ export const leaderboardDialogLayout = {
     freshMs: 60_000,
   },
   /** 榜单列表：滚动区挂 LeaderboardFrame.prefab 的 list_slot 锚点（摆位/尺寸在 prefab，#1474） */
-  list: { name: "leaderboard_list", size: new Size(556, 330) },
+  list: { name: "leaderboard_list", size: new Size(556, 250) },
   /** 一条名次：名次（左）+ 名字 + 关键数值（右）；稿 `.rrow` 46 高 */
   row: {
     size: new Size(552, 46),

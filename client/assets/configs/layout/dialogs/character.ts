@@ -102,12 +102,12 @@ export const fashionDialogLayout = {
   name: "fashion_dialog",
   title: "衣 柜",
   eyebrow: "时装",
-  /** 弹窗尺寸 600×500（18-fashion 稿） */
-  size: new Size(600, 500),
+  /** 弹窗尺寸 600×460（18-fashion 稿） */
+  size: new Size(600, 460),
   /** 顶部「当前穿戴」提示（稿 `.fcur`：头条一个绿点 + 一句，f12；头部下沿 205 − 半行高 10 = 195） */
-  current: { position: new Vec2(0, 195), fontSize: T.fontSize.f12, size: new Size(540, 24) },
-  /** 列表（卡片区，四列；稿 `.fgrid` 330 高，中心 8） */
-  list: { name: "fashion_list", position: new Vec2(0, 8), size: new Size(560, 330) },
+  current: { position: new Vec2(0, 160), fontSize: T.fontSize.f12, size: new Size(558, 24) },
+  /** 列表（卡片区，四列；稿 `.fgrid` 362 高，中心 -34） */
+  list: { name: "fashion_list", position: new Vec2(0, -34), size: new Size(558, 362) },
   /** 单张卡片（相对列表内容左上角逐格排布；稿 `.fcard` 152 高，四列宽 132.5） */
   card: {
     size: new Size(132, 152),

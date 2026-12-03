@@ -158,8 +158,8 @@ function buildShortcutSetting() {
 function buildAutoUse() {
   const b = new PrefabBuilder("AutoUseDialog");
   const W = 520;
-  const H = 480;
-  const LIST = { width: 480, height: 330, x: 0, y: 28, padding: 3, rowHeight: 24, rowSpacing: 3, columns: 3, columnGap: 6 };
+  const H = 420;
+  const LIST = { width: 478, height: 276, x: 0, y: -49, padding: 3, rowHeight: 24, rowSpacing: 3, columns: 3, columnGap: 6 };
   const cellWidth = (LIST.width - LIST.padding * 2 - LIST.columnGap * (LIST.columns - 1)) / LIST.columns;
 
   const root = b.node("AutoUseDialog", null, {});
@@ -169,8 +169,8 @@ function buildAutoUse() {
   // ① 说明行
   const hint = b.text("auto_use_dialog_hint", root, {
     x: 0,
-    y: 196,
-    w: 480,
+    y: 110,
+    w: 478,
     h: 16,
     text: "勾选后：背包里只要有就自动使用（药品血蓝不满才喝）",
     fontSize: 11,
@@ -219,8 +219,8 @@ function buildAutoUse() {
 function buildWarehouse() {
   const b = new PrefabBuilder("WarehouseDialog");
   const W = 600;
-  const H = 540;
-  const LIST = { width: 576, height: 368, x: 0, y: 6, padding: 3, rowSpacing: 3 };
+  const H = 460;
+  const LIST = { width: 576, height: 321, x: 0, y: -15, padding: 3, rowSpacing: 3 };
   /** 计数行（layout.countLine） */
   const COUNT = { y: 206, leftX: -160, rightX: 160, width: 250, height: 14, fontSize: 11 };
   /** 格子（warehouseGridLayout.cellSize / rowSpacing） */
@@ -242,7 +242,7 @@ function buildWarehouse() {
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: LIST.rowSpacing });
   b.scrollView(scroll, content);
   // ② 底部唯一按钮「一键整理」（ghost 档，118×36，居中 y=-215）
-  const tidy = b.toneButton("warehouse_dialog_tidy_button", root, { x: 0, y: -215, w: 118, h: 36, text: "一键整理", fontSize: 12, tone: "ghost" });
+  const tidy = b.toneButton("warehouse_dialog_tidy_button", root, { x: 0, y: -203, w: 118, h: 36, text: "一键整理", fontSize: 12, tone: "ghost" });
   // ③ 计数行两端
   const count = b.text("warehouse_count_label", root, {
     x: COUNT.leftX,

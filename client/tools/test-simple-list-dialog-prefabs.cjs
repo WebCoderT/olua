@@ -373,7 +373,7 @@ try {
       const tone = buttonPropsOf(objs, tidy);
       check("一键整理是 lib/ToneButton.prefab 实例（不许再手搓一份）", tone.isInstance);
       check("一键整理档位 = ghost（次要动作）", tone.tone === "ghost", `${tone.tone}`);
-      check("一键整理 y = -215（与背包按钮条同高）", tone.pos?.y === -215, `${tone.pos?.y}`);
+      check("一键整理 y = -203（与背包按钮条同高）", tone.pos?.y === -203, `${tone.pos?.y}`);
       check("一键整理宽 = 背包按钮宽（118）", tone.size?.w === 118, `${tone.size?.w}`);
       check("一键整理文案 override 非空（静态件要看得见字）", !!tone.text, `${tone.text}`);
       // 计数行两端：左对齐 / 右对齐 + 宽 = configs.countLine.width

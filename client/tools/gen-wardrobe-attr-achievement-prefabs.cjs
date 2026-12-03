@@ -244,17 +244,17 @@ function buildAttrAllocate() {
 
 //#region 成就弹窗（achievement.ts 的 achievementDialogLayout）
 /**
- * 成就面板：三分类页签（96×32 @±102 / 0、y 159）+ 顶部小结 + 成就滚动列表（536×300 @(0,-27)）
+ * 成就面板：三分类页签（96×32 @±102 / 0、y 158）+ 顶部小结 + 成就滚动列表（558×352 @(0,-44)）
  *
  * 成就行是数据驱动的（`AchievementStore` 的 achievements 按分类过滤），prefab 只带
  * 页签 / 小结 / 滚动区三件静态件；成就行运行时生成。
  */
 function buildAchievement() {
   const b = new PrefabBuilder("AchievementDialog");
-  const W = 580;
-  const H = 440;
-  /** achievementDialogLayout.list：536×300 @(0,-27) */
-  const LIST = { x: 0, y: -27, width: 536, height: 300 };
+  const W = 600;
+  const H = 460;
+  /** achievementDialogLayout.list：558×352 @(0,-44) */
+  const LIST = { x: 0, y: -44, width: 558, height: 352 };
   const root = b.node("AchievementDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
@@ -263,7 +263,7 @@ function buildAchievement() {
   const tabBar = addTabBar(b, root, {
     name: "achievement_dialog_tabs",
     x: 0,
-    y: 159,
+    y: 158,
     itemWidth: 96,
     itemHeight: 32,
     gap: 6,
@@ -272,8 +272,8 @@ function buildAchievement() {
   // ② 顶部小结（一行灰字，居中）
   const summary = b.text("achievement_summary", root, {
     x: 0,
-    y: 133,
-    w: 500,
+    y: 122,
+    w: 558,
     h: 20,
     text: "已达成 8 / 24　已领 5",
     fontSize: 11,

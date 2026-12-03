@@ -79,7 +79,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 480,
-      "height": 560
+      "height": 520
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -104,7 +104,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "ePawjqvCUwFEjtSGqhfxIJ",
+    "fileId": "Jo2diYw4wFzz1MX8Js/YfI",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -155,7 +155,7 @@
     "value": {
       "__type__": "cc.Size",
       "width": 480,
-      "height": 560
+      "height": 520
     }
   },
   {
@@ -259,7 +259,7 @@
     "_contentSize": {
       "__type__": "cc.Size",
       "width": 444,
-      "height": 420
+      "height": 380
     },
     "_anchorPoint": {
       "__type__": "cc.Vec2",
@@ -290,7 +290,7 @@
     "_lpos": {
       "__type__": "cc.Vec3",
       "x": 0,
-      "y": 210,
+      "y": 190,
       "z": 0
     },
     "_lrot": {
@@ -460,7 +460,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "CRciYU/+SlYvaVdoLs6Eh7",
+    "fileId": "lhWR1HvMO6qqH8TFukvJVw",
     "instance": null,
     "targetOverrides": null,
     "nestedPrefabInstanceRoots": [
@@ -477,7 +477,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "64v5urwMmMrIP+08o4FPQm",
+    "fileId": "Vs87pWzd9zRtDLsXEN1y9T",
     "instance": null,
     "targetOverrides": null
   },
@@ -489,36 +489,36 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "6Ba0ZGgkaxk6M2k/xujWqK",
+    "fileId": "Za7hbAPm3n/N0af99RSbIB",
     "instance": null,
     "targetOverrides": null
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "rwqGJ9FPDf1uQTcgpAsWby"
+    "fileId": "fC9FIeHd1x6gvpSIP/v3e5"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "wdQKRDNBR0h3TWMZSqC2oh"
+    "fileId": "OFwEnqT/61UA/K08d2kCi1"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "PajYx3kLVheSa7BCM4XDll"
+    "fileId": "islBNz68yzbZGsrqnolIe4"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "65kedBYZL+bWI9rgIYOVzJ"
+    "fileId": "FrEjUyOTNpWPPFvFUAoSUE"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "aeUrQEIogVuDnw8xdTMdwh"
+    "fileId": "r9qhKNMm0foFevmswQSIQl"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "z4CnRF+LbqtQ7KFT2gtnTJ"
+    "fileId": "71eCMJmX653GluOX/ultuc"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "35REZFOLzmFUUyZcZpgZzm"
+    "fileId": "aEzMdvFiwsAnM0UxbpTZPk"
   }
 ]
