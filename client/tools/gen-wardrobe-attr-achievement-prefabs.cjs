@@ -35,25 +35,25 @@ const T = TOKENS;
  * growthAttribute / wardrobeActions / growthShowline —— 两窗引用同一批，改一处两窗同变）
  */
 const WARDROBE = {
-  width: 880,
-  height: 540,
-  /** wardrobeTabs：105×24 两颗，columns [-369,-258]、y 213 */
-  tabs: { y: 213, width: 105, height: 24, columns: [-369, -258] },
-  /** wardrobeCardList：216×360 @(-314,7)、卡片 212×42、gap 6、padding 3 */
-  list: { x: -314, y: 7, width: 216, height: 360, gap: 6, cardWidth: 212, cardHeight: 42, padding: 3 },
-  /** growthCenter：368×392 @(-4,29) */
-  center: { x: -4, y: 29, width: 368, height: 392 },
-  /** 中栏动画槽位锚点（两窗同值；动画高度由运行时按档位定） */
-  stage: { x: -4, y: 102 },
-  /** growthAttribute：右栏属性列顶边 (310,213) */
-  attribute: { x: 310, y: 213 },
-  /** wardrobeActions.divider：y=-63、宽 224、中心 310 */
-  actionDivider: { x: 310, y: -63, width: 224 },
-  /** wardrobeActions 双按钮：109×38 @y -90，中心 x 252.5 / 367.5 */
-  wear: { x: 252.5, y: -90, width: 109, height: 38, fontSize: 13 },
-  effective: { x: 367.5, y: -90, width: 109, height: 38, fontSize: 13 },
+  width: 800,
+  height: 460,
+  /** wardrobeTabs：72×24 两颗，columns [-343,-265]、y 180 */
+  tabs: { y: 180, width: 72, height: 24, columns: [-343, -265] },
+  /** wardrobeCardList：154×336 @(-302,6)、卡片 150×42、gap 6、padding 3 */
+  list: { x: -302, y: 6, width: 154, height: 336, gap: 6, cardWidth: 150, cardHeight: 42, padding: 3 },
+  /** growthCenter：404×336 @(-11,6) */
+  center: { x: -11, y: 6, width: 404, height: 336 },
+  /** 中栏动画槽位锚点（两窗同值；动画高度由运行时按档位定，槽位 = 稿 emblem/.plate 中心） */
+  stage: { x: -11, y: 62 },
+  /** growthAttribute：右栏属性列顶边 (291,174) */
+  attribute: { x: 291, y: 174 },
+  /** wardrobeActions.divider：y=-63、宽 176、中心 291 */
+  actionDivider: { x: 291, y: -63, width: 176 },
+  /** wardrobeActions 双按钮进脚部：220×36 @y -203，中心 x -113 / 113 */
+  wear: { x: -113, y: -203, width: 220, height: 36, fontSize: 14 },
+  effective: { x: 113, y: -203, width: 220, height: 36, fontSize: 14 },
   /** 提示行只给位置：框 / 金勾 / 文字几何全在 `lib/ShowLine.prefab`（#1689） */
-  showline: { x: 310, y: -140 },
+  showline: { x: 0, y: -150 },
 };
 
 /**

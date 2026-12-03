@@ -167,6 +167,13 @@ try {
   };
   const titleInfo = infoOf(wardrobeInfo, "wardrobeInfo");
   const soulInfo = infoOf(soulLayout, "soulWardrobe");
+  /** 两窗共用的右栏属性列（growthAttribute）与窗尺寸（titleWardrobeLayout.size） */
+  const growthAttr = blockOf(growthConfig, "growthAttribute");
+  const attrSlotX = num(growthAttr, /position: new Vec2\((-?\d+),/, "growthAttribute.x");
+  const attrSlotY = num(growthAttr, /position: new Vec2\(-?\d+, (-?\d+)\)/, "growthAttribute.y");
+  const titleLayoutBlock = blockOf(growthConfig, "titleWardrobeLayout");
+  const wardrobeWidth = num(titleLayoutBlock, /\n  size: new Size\((\d+), \d+\),/, "wardrobe.size.width");
+  const wardrobeHeight = num(titleLayoutBlock, /\n  size: new Size\(\d+, (\d+)\),/, "wardrobe.size.height");
 
   // 属性窗
   const attrLayout = blockOf(characterConfig, "attrAllocateDialogLayout");
@@ -356,9 +363,13 @@ try {
     const { objs, byName, childrenOf, compOf, sizeOf, meta } = p;
     const g = kind.contract.nodes;
 
-    // 根尺寸 = 880×540（两窗同尺寸，取 configs 的 size）
+    // 根尺寸 = configs 的 titleWardrobeLayout.size（两窗同尺寸）
     const rootSize = sizeOf(p.root);
-    check("根尺寸 = 880×540", rootSize?.width === 880 && rootSize?.height === 540, `${rootSize?.width}×${rootSize?.height}`);
+    check(
+      `根尺寸 = titleWardrobeLayout.size（${wardrobeWidth}×${wardrobeHeight}）`,
+      rootSize?.width === wardrobeWidth && rootSize?.height === wardrobeHeight,
+      `${rootSize?.width}×${rootSize?.height}`,
+    );
 
     // ① 页签（#1681）：两窗各一枚 `TabBar.prefab` 嵌套实例，槽位 Tab0/Tab1 承载
     const wardrobeTabsResult = tabBarErrors(p, {
@@ -398,7 +409,11 @@ try {
     const infoSlot = byName(g.infoSlot);
     check("信息槽位在原点", infoSlot?._lpos.x === 0 && infoSlot?._lpos.y === 0, `(${infoSlot?._lpos.x},${infoSlot?._lpos.y})`);
     const attrSlot = byName(g.attributeSlot);
-    check("属性槽位 = growthAttribute.position（310,213）", attrSlot?._lpos.x === 310 && attrSlot?._lpos.y === 213, `(${attrSlot?._lpos.x},${attrSlot?._lpos.y})`);
+    check(
+      `属性槽位 = growthAttribute.position（${attrSlotX},${attrSlotY}）`,
+      attrSlot?._lpos.x === attrSlotX && attrSlot?._lpos.y === attrSlotY,
+      `(${attrSlot?._lpos.x},${attrSlot?._lpos.y})`,
+    );
 
     // ⑤ 动作分隔线（lib/Divider.prefab 实例）与双按钮 = wardrobeActions
     const divider = byName(g.actionDivider);

@@ -20,51 +20,37 @@ export const bagDialogLayout = {
    * 稿的面板没有固定高度（`.wrap` 给了 500 但内容溢出可见），客户端弹窗有硬边界，
    * 所以取内容实际高度 540 —— 与 06/11/12/15 同档，**格子仍是 11×7=77、尺寸仍 50×50**。
    */
-  size: new Size(600, 540),
+  size: new Size(600, 460),
   /**
    * 格子计数行（稿 05-bag 的 `.count-line`）：左「已用 / 总数 格」，右操作提示，
    * f11 + text-4；两端坐标是**标签中心**（宽 250，内缘距面板边 20）
    */
   countLine: {
     /** 稿 05-bag 实测：计数行 675..1245 × 326..343，面板 660..1260 × 270..810 → 中心 y = +206 */
-    y: 206,
-    leftX: -160,
-    rightX: 160,
+    y: 165,
+    leftX: -240,
+    rightX: 140,
     width: 250,
     height: 14,
     fontSize: T.fontSize.f11,
     color: T.text[4],
   },
   /**
-   * 底部四个操作按钮（#1278：三键改四键 —— 「一键回收」移入自动回收弹窗，
-   * 原位改「自动回收」开关弹窗，新增「自动使用」开关弹窗；子件坐标以弹窗中心为原点）
+   * 底部三个操作按钮（稿 05-bag 的 `.panel-foot`：一键回收 / 一键整理 / 自动使用）
    *
-   * 118×36 键四枚 + 间距 14：中心 ±198 / ±66（四键总宽 514，面板 600 内边距 20 各留余量）；
-   * 按钮条中心距面板顶 485 → y = -215，与稿三键版一致
+   * #1837 起删掉「丢弃」键：丢弃改「按住物品拖出面板、松手弹确认框」
+   * （判定在 `BagGridView.onCellTouchEnd` → `isOutsideDropArea`）。
+   * 三枚 100×36 + 间距 6：中心 −106 / 0 / 106，脚部中心 y = −203。
    */
-  buttonSize: new Size(118, 36),
-  tidyButton: { name: "bag_tidy_button", position: new Vec2(-198, -215) },
+  buttonSize: new Size(100, 36),
+  tidyButton: { name: "bag_tidy_button", position: new Vec2(0, -203) },
   /**
    * 「自动回收」：开关自动回收弹窗（勾选清单 + 弹窗内一键回收，见 AutoRecycleDialog）
    * 背包满时的自动回收只收勾选的东西，未勾选的永远不会被自动回收
    */
-  autoRecycleButton: { name: "bag_auto_recycle_button", position: new Vec2(-66, -215) },
+  autoRecycleButton: { name: "bag_auto_recycle_button", position: new Vec2(-106, -203) },
   /** 「自动使用」：开关自动使用弹窗（勾选后背包里有就自动用，见 AutoUseDialog） */
-  autoUseButton: { name: "bag_auto_use_button", position: new Vec2(66, -215) },
-  /**
-   * 「丢弃」：**开关式**按钮 —— 点一下进入丢弃模式，再点退出（按钮文案随之在「丢弃 / 退出丢弃」间切换）
-   *
-   * 为什么用模式开关而不是「长按物品」「选中格子 + 确认框」：背包没有选中态，也不新增节点与鼠标监听
-   * （确认框盖在弹窗上要处理层级与穿透，见 utils/input 的按压归属）；模式开启后点击目标就是格子本身，最直观。
-   * 丢弃不可恢复，所以仍是**两步确认**：第一次点击只报物品名与数量并记住该格，再点同一格才真的丢；
-   * 超时、点了别的格子、点整理/回收、关弹窗都会放弃待确认状态
-   */
-  discardButton: {
-    name: "bag_discard_button",
-    position: new Vec2(198, -215),
-    /** 待确认状态保持时间（毫秒），到点自动放弃（与回收、删除角色同一套口径） */
-    confirmTimeout: 3000,
-  },
+  autoUseButton: { name: "bag_auto_use_button", position: new Vec2(106, -203) },
 };
 
 /**
@@ -191,7 +177,6 @@ export const bagDialogPrefab = {
     tidyButton: "bag_tidy_button",
     autoRecycleButton: "bag_auto_recycle_button",
     autoUseButton: "bag_auto_use_button",
-    discardButton: "bag_discard_button",
     countLabel: "bag_count_label",
     countHint: "bag_count_hint",
   },

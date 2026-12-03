@@ -229,7 +229,7 @@ roleInfoPositions.set(RELATION_SHIP.SELF, new Vec2(-648, 324));
 roleInfoPositions.set(RELATION_SHIP.BROTHER, new Vec2());
 
 // 背包插槽行数和列数
-export const bagRow = 7; // 7行
+export const bagRow = 6; // 6行（稿 05：11×6 = 66 格）
 export const bagCol = 11; // 11列
 
 /**

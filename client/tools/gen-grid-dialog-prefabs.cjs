@@ -34,14 +34,14 @@ const BUTTON_FONT = 14;
 function buildBag() {
   const b = new PrefabBuilder("BagDialog");
   const W = 600;
-  const H = 540;
+  const H = 460;
   /** 网格槽位（bagGridLayout.position 由 BagGridView 自己设，槽位保持 0） */
-  const GRID = { width: 570, height: 362, x: 0, y: 0 };
+  const GRID = { width: 558, height: 303, x: 0, y: 0 };
   /** 计数行（layout.countLine） */
-  const COUNT = { y: 206, leftX: -160, rightX: 160, width: 250, height: 14, fontSize: 11 };
+  const COUNT = { y: 165, leftX: -240, rightX: 140, width: 250, height: 14, fontSize: 11 };
   /** 格子（bagGridLayout.cellSize / rowSpacing）与按钮（layout.buttonSize / 四键中心） */
-  const CELL = { size: 50, gap: 2, columns: 11, rows: 7 };
-  const BUTTON = { width: 118, height: 36, y: -215, xs: [-198, -66, 66, 198] };
+  const CELL = { size: 48, gap: 3, columns: 11, rows: 6 };
+  const BUTTON = { width: 100, height: 36, y: -203, xs: [-106, 0, 106] };
 
   const root = b.node("BagDialog", null, {});
   b.ui(root, W, H);
@@ -49,9 +49,9 @@ function buildBag() {
   addNestedShell(b, root, { width: W, height: H, title: "背包", eyebrow: "BAG · B" });
   // ① 网格槽位（(0,0)；BagGridView 挂这里）
   const gridSlot = b.group("bag_grid_slot", root, { x: GRID.x, y: GRID.y, w: GRID.width, h: GRID.height });
-  // ② 底部四键（档位与 05 稿一致：整理 ghost、两个自动金键、丢弃危险）
+  // ② 底部三键（档位与 05 稿一致：整理 ghost、两个自动金键；丢弃改拖出面板）
   const tidy = b.toneButton("bag_tidy_button", root, {
-    x: BUTTON.xs[0],
+    x: BUTTON.xs[1],
     y: BUTTON.y,
     w: BUTTON.width,
     h: BUTTON.height,
@@ -60,7 +60,7 @@ function buildBag() {
     tone: "ghost",
   });
   const autoRecycle = b.toneButton("bag_auto_recycle_button", root, {
-    x: BUTTON.xs[1],
+    x: BUTTON.xs[0],
     y: BUTTON.y,
     w: BUTTON.width,
     h: BUTTON.height,
@@ -77,22 +77,13 @@ function buildBag() {
     fontSize: BUTTON_FONT,
     tone: "gold",
   });
-  const discard = b.toneButton("bag_discard_button", root, {
-    x: BUTTON.xs[3],
-    y: BUTTON.y,
-    w: BUTTON.width,
-    h: BUTTON.height,
-    text: "丢弃",
-    fontSize: BUTTON_FONT,
-    tone: "danger",
-  });
   // ③ 计数行两端
   const count = b.text("bag_count_label", root, {
     x: COUNT.leftX,
     y: COUNT.y,
     w: COUNT.width,
     h: COUNT.height,
-    text: "0 / 77 格",
+    text: "0 / 66 格",
     fontSize: COUNT.fontSize,
     color: T.text[4],
     hAlign: 0,
@@ -112,7 +103,6 @@ function buildBag() {
     tidyButtonNode: { __id__: tidy.node },
     autoRecycleButtonNode: { __id__: autoRecycle.node },
     autoUseButtonNode: { __id__: autoUse.node },
-    discardButtonNode: { __id__: discard.node },
     countLabelNode: { __id__: count },
     countHintNode: { __id__: countHint },
   });

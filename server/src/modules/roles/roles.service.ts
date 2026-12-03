@@ -88,7 +88,7 @@ import { MallLimitsDto } from "../game-config/dto/mall.dto";
 import { FashionBuyDto, FashionBuyResultDto, FashionWearDto, FashionWearResultDto } from "./dto/fashion.dto";
 import { ReviveResultDto } from "./dto/revive.dto";
 import { SellGoodsDto, SellGoodsResultDto, SellLineDto } from "./dto/sell-goods.dto";
-import { decodeStoredRoleData, decodeStoredRoleDataStrict, normalizeBagCells, normalizeEnum, normalizeLevel, normalizeName, parseRoleData, applyBagCells, ROLE_OCCUPATIONS, ROLE_SEXES } from "./role-data.util";
+import { decodeStoredRoleData, decodeStoredRoleDataStrict, normalizeBagCells, normalizeEnum, normalizeLevel, normalizeName, parseRoleData, applyBagCells, ROLE_OCCUPATIONS, ROLE_SEXES, WAREHOUSE_COLS, WAREHOUSE_ROWS } from "./role-data.util";
 import { migrateRoleData } from "./role-migration";
 import { clampVitals, enforceServerAuthority, settleVitalsAuthority } from "./role-authority";
 import { buildInitialRoleData } from "./initial-role";
@@ -2600,7 +2600,7 @@ export class RolesService {
       }
       case "tidy": {
         if (!dto.cells) throw new BizException(BizCode.WAREHOUSE_TARGET_INVALID, "缺少操作后的仓库内容");
-        const arranged = applyBagCells(warehouse, normalizeBagCells(dto.cells, "仓库")) as BagGrid;
+        const arranged = applyBagCells(warehouse, normalizeBagCells(dto.cells, "仓库", { rows: WAREHOUSE_ROWS, cols: WAREHOUSE_COLS })) as BagGrid;
         // 与 bag-op 的 tidy 同一套守恒判据（绑定与溯源由服务端认领，见 reconcileBagCells 的注释）
         const reconciled = reconcileBagCells(warehouse, arranged);
         if (!sameGridShape(warehouse, reconciled) || !sameBagContent(warehouse, reconciled)) {

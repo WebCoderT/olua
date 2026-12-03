@@ -2,11 +2,12 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsInt, Max, Min } from "class-validator";
 import { RoleRow } from "../../../database/rows";
+import { BAG_COLS, BAG_ROWS } from "../role-data.util";
 import { RoleDto } from "./role.dto";
 
-/** 背包网格坐标上限（客户端配置 bagRow × bagCol = 4 × 6；越界坐标本来就不存在，防御性兜住） */
-export const DRUG_USE_ROW_MAX = 99;
-export const DRUG_USE_COL_MAX = 99;
+/** 背包网格坐标上限（服务端固定 6 × 11，见 `role-data.util.BAG_ROWS`；越界坐标本来就不存在） */
+export const DRUG_USE_ROW_MAX = BAG_ROWS - 1;
+export const DRUG_USE_COL_MAX = BAG_COLS - 1;
 
 /** 药品使用请求（玩家侧 #308：回复结算与扣减都在服务端，客户端只报「用哪一格」） */
 export class DrugUseDto {

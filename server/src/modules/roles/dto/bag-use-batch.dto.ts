@@ -2,7 +2,7 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsOptional, Max, Min, ValidateNested } from "class-validator";
 import { RoleRow } from "../../../database/rows";
-import { ROLE_BAG_AXIS_MAX, ROLE_BAG_COUNT_MAX } from "../role-data.util";
+import { BAG_COLS, BAG_ROWS, ROLE_BAG_COUNT_MAX } from "../role-data.util";
 import { RoleDto } from "./role.dto";
 
 /**
@@ -16,18 +16,18 @@ export const BAG_USE_BATCH_MAX_APPLY = 64;
 
 /** 批量使用的一个目标（报「哪一格」，最多用几件） */
 export class BagUseTargetDto {
-  @ApiProperty({ description: "背包行", minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1, example: 0 })
+  @ApiProperty({ description: "背包行", minimum: 0, maximum: BAG_ROWS - 1, example: 0 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(BAG_ROWS - 1)
   row!: number;
 
-  @ApiProperty({ description: "背包列", minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1, example: 0 })
+  @ApiProperty({ description: "背包列", minimum: 0, maximum: BAG_COLS - 1, example: 0 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(BAG_COLS - 1)
   col!: number;
 
   @ApiProperty({
