@@ -5,7 +5,7 @@
  * A. 三份子件 prefab（BottomNavButton / ShortcutKeySlot / BottomBar）的结构：根排第一 /
  *    data 与 PrefabInfo.root 指向真实根 / 每条 Info 恰好一个宿主 / 无 dangling /
  *    契约节点在位 / 组件 @property 全绑且类型正确
- * B. #1813：BottomBar.prefab 填满 —— 全部子件（7 按钮 / 5 快捷键 / 经验条 / 血蓝球 /
+ * B. #1813：BottomBar.prefab 填满 —— 全部子件（6 按钮 / 10 快捷键 / 经验条 / 血蓝球 /
  *    挂机 / 成长入口）是嵌套实例，根上 BottomBarView 集中引用；文案烘进 prefab
  * C. 接线：Game 不再声明子件 @property、构造 BottomBar 只传 prefab；门面只
  *    「实例化 prefab + 按 View 引用传数据 / 绑事件」，不再退回样式工厂
@@ -147,20 +147,21 @@ try {
   check("BottomBar：BottomBarView 组件在根上", Boolean(barView));
   const refLen = (key) => (Array.isArray(barView?.[key]) ? barView[key].length : 0);
   const refNode = (key) => bar.objs[barView?.[key]?.__id__];
-  check("BottomBar：@property navButtons 引用 7 颗主按钮（#1818 加「抽奖」）", refLen("navButtons") === 7, `${refLen("navButtons")} 个`);
+  check("BottomBar：@property navButtons 引用 6 颗主按钮（#1839 稿删「抽奖」）", refLen("navButtons") === 6, `${refLen("navButtons")} 个`);
   check("BottomBar：@property settingsButton / expBar / hpOrb / mpOrb / autoFight / shortcutBar 全绑且是节点",
     ["settingsButton", "expBar", "hpOrb", "mpOrb", "autoFight", "shortcutBar"].every((k) => refNode(k)?.__type__ === "cc.Node"));
-  check("BottomBar：@property shortcutSlots 引用 5 格快捷键", refLen("shortcutSlots") === 5, `${refLen("shortcutSlots")} 个`);
-  check("BottomBar：@property growthEntries 引用 2 颗成长入口", refLen("growthEntries") === 2, `${refLen("growthEntries")} 个`);
+  check("BottomBar：@property shortcutSlots 引用 10 格快捷键（#1839 稿）", refLen("shortcutSlots") === 10, `${refLen("shortcutSlots")} 个`);
+  check("BottomBar：@property growthEntries 引用 5 颗成长入口（#1839 稿 .nav-sub）", refLen("growthEntries") === 5, `${refLen("growthEntries")} 个`);
 
-  for (const key of ["role", "bag", "skill", "group", "friend", "mall", "lottery"]) {
+  for (const key of ["role", "bag", "skill", "group", "friend", "mall"]) {
     check(`BottomBar：嵌套实例 bottom_nav_${key} 在位`, Boolean(bar.byName(`bottom_nav_${key}`)));
   }
+  check("BottomBar：抽奖按钮不回流（入口已挪小地图活动条，#1839 稿）", !bar.byName("bottom_nav_lottery"));
   check("BottomBar：独立设置按钮实例 bottom_nav_settings 在位", Boolean(bar.byName("bottom_nav_settings")));
-  for (const label of ["1", "2", "3", "4", "5"]) {
+  for (const label of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]) {
     check(`BottomBar：快捷键实例 shortcut_slot_${label} 在位`, Boolean(bar.byName(`shortcut_slot_${label}`)));
   }
-  for (const name of ["RoleExpBar", "role_hporb", "role_mporb", "auto_fight_button", "growth_entry_title", "growth_entry_soul"]) {
+  for (const name of ["RoleExpBar", "role_hporb", "role_mporb", "auto_fight_button", "growth_entry_title", "growth_entry_soul", "growth_entry_rebirth", "growth_entry_fashion", "growth_entry_noble"]) {
     check(`BottomBar：嵌套实例 ${name} 在位`, Boolean(bar.byName(name)));
   }
   // 文案烘进 prefab（所见即所得；运行时 setLabel 写同一份值是数据幂等）——

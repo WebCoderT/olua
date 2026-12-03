@@ -3,7 +3,7 @@
  * HUD 自动挂机 / 自动寻路一组 prefab 生成器（#1632 批 1）
  *
  * 生成 `ui/prefabs/hud/` 下的三份：
- * - `AutoFightButton.prefab`（256×26）：底板 / 开启态外圈 / 图标槽 / 文字「挂机」
+ * - `AutoFightButton.prefab`（62×22，#1839 稿 `.auto` 小按钮）：底板 / 开启态外圈 / 图标槽 / 文字「挂机」
  * - `AutoBattleTip.prefab`（140×30）：「自动战斗中 / 自动寻路中」胶囊，一份样式实例化两份
  * - `RouteLine.prefab`（1×1）：路线绘制层，只承载节点 + Graphics（点线每帧现算）
  *
@@ -17,13 +17,13 @@ const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-build
 const { addGlassPanel, addCircle } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-/** 挂机开关的几何（`bottomBarLayout.autoFight`） */
+/** 挂机开关的几何（`bottomBarLayout.autoFight`；#1839 稿 `.auto` 改小按钮 62×22） */
 const AUTO = {
-  width: 256,
-  height: 26,
+  width: 62,
+  height: 22,
   radius: T.radius.r2,
-  label: { x: 4, y: 0, w: 60, h: 12, fontSize: 10, spacingX: 1 },
-  icon: { x: -16, y: 0, size: 14 },
+  label: { x: 10, y: 0, w: 26, h: 12, fontSize: 10, spacingX: 1 },
+  icon: { x: -13, y: 0, size: 11 },
   /** 开启态边框（稿 `.auto.on` 的 rgba(217,162,39,.7)） */
   onBorder: color(217, 162, 39, 178),
   /** 开启态外圈（稿 box-shadow 0 0 0 1px rgba(217,162,39,.3)） */

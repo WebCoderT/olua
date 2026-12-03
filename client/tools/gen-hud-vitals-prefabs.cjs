@@ -3,7 +3,7 @@
  * HUD 血蓝经验 prefab 生成器（#1632 批 2 收口）
  *
  * 生成 `ui/prefabs/hud/` 下的：
- * - `RoleExpBar.prefab`（256×5）：等级文字 / 进度条槽 / 百分比文字三段横排
+ * - `RoleExpBar.prefab`（874×5，#1839 稿 `.exp` 贯穿中段）：等级文字 / 进度条槽 / 百分比文字三段横排
  * - `RoleOrb.prefab`（90×90）：球槽 / 球心数值 / 球下小标题（血球与蓝球共用一份）
  *
  * 几何抄 `configs/layout/hud.ts` 的 `bottomBarLayout.expBar / hpOrb / mpOrb`（血蓝两球尺寸与文字
@@ -20,9 +20,9 @@ const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-build
 const T = TOKENS;
 const WHITE = color(255, 255, 255);
 
-/** 经验条行（`bottomBarLayout.expBar`）：总宽 256，条宽 = 总宽 − 两端文字 − 两个间距 */
+/** 经验条行（#1839 稿 `.exp`：贯穿中段 874 宽；条宽 = 总宽 − 两端文字 − 两个间距） */
 const EXP = {
-  w: 256,
+  w: 874,
   h: 5,
   level: { w: 34, h: 12, fontSize: 10 },
   percent: { w: 26, h: 12, fontSize: 10 },

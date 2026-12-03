@@ -239,13 +239,18 @@ export const bagCol = 11; // 11列
 export const warehouseRow = 28; // 28 行
 export const warehouseCol = 11; // 11 列
 
-/** 初始快捷键配置（5 格 = 数字键 1~5；#597 起服务端建号发空数组，这里只给读档补齐与测试用） */
+/** 初始快捷键配置（10 格 = 数字键 1~9、0，#1839 稿 04-hud `.shortcuts`；服务端建号发空数组，这里只给读档补齐与测试用） */
 export const initialShortcutKeys: NeedSetShortcutKeyConfig[] = [
   { label: "1", key: 49, skillId: null },
   { label: "2", key: 50, skillId: null },
   { label: "3", key: 51, skillId: null },
   { label: "4", key: 52, skillId: null },
   { label: "5", key: 53, skillId: null },
+  { label: "6", key: 54, skillId: null },
+  { label: "7", key: 55, skillId: null },
+  { label: "8", key: 56, skillId: null },
+  { label: "9", key: 57, skillId: null },
+  { label: "0", key: 48, skillId: null },
 ];
 
 /** 角色默认速度倍率 */
