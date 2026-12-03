@@ -6,7 +6,7 @@
  */
 
 
-import { Animation, Button, Color, Graphics, isValid, Label, Mask, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
+import { Animation, Button, Color, Graphics, instantiate, isValid, Label, Mask, Node, ProgressBar, Size, Sprite, UIOpacity, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
@@ -25,6 +25,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
 import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleInfoBarLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
 import { createToneButton } from "./dialog-builder";
+import GlassPanel from "../../components/common/GlassPanel";
 
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
 
@@ -623,6 +624,23 @@ export function createRoleWeaponNode() {
 export function createAttrAllocRow(role: Role, key: AttrPointKey, onAdd: () => void): Node {
     const cfg = roleInfoDialogLayout.alloc.row;
     const node = UiHelper.createNode(`attr_alloc_row_${key}`, new Vec2(), new Size(cfg.width, cfg.height));
+    // 行卡片底（稿 .arow：rgba(0,0,0,.2) + line-1 描边 + r1 圆角）：GlassPanel lib 实例垫底，
+    // 未注入（单测 / 场景未绑）时裸行 —— 外观缺底不算错，GlassPanel 是绘制组件自己会重画
+    const platePrefab = GlassPanel.getPrefab();
+    if (platePrefab && isValid(platePrefab)) {
+      const plate = instantiate(platePrefab);
+      const glass = plate.getComponent(GlassPanel);
+      if (glass) {
+        // 稿 .arow 底 = rgba(0,0,0,.2)：从 surface.input（.34 黑）派生，alpha 51 = .2
+        glass.fill = T.surface.input.clone();
+        glass.fill.a = 51;
+        glass.border = T.line[1].clone();
+        glass.radius = T.radius.r1;
+        glass.repaint();
+      }
+      plate.getComponent(UITransform)?.setContentSize(cfg.width, cfg.height);
+      node.insertChild(plate, 0);
+    }
     const left = -cfg.width / 2;
     // 名称（左对齐）：力量 / 敏捷 / 体质 / 精神
     const name = UiHelper.createLabel(

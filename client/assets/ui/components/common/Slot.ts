@@ -82,7 +82,21 @@ export default class Slot extends Component {
       graphics.fill();
       return;
     }
-    // 普通态：与 UiHelper.paintRectBorder 完全一致的四条填充
+    // 普通态：底色渐变（稿 `.slot` 的 `linear-gradient(160deg,rgba(44,33,22,.9),rgba(18,12,7,.9))`）
+    // + 圆角 r1 + 四条 1px 填充框。Graphics 没有渐变，用 paintTonePlate 同款
+    // 「主色整块 + 上半亮带」叠出上亮下暗；底色的 .9 透明度 = 229
+    const base = T.surface[1].clone();
+    base.a = 229;
+    const top = T.surface[4].clone();
+    top.a = 229;
+    graphics.fillColor = base;
+    graphics.roundRect(-halfW, -halfH, width, height, T.radius.r1);
+    graphics.fill();
+    graphics.fillColor = top;
+    graphics.roundRect(-halfW, 0, width, halfH, T.radius.r1);
+    graphics.fill();
+    // 与 UiHelper.paintRectBorder 完全一致的四条填充
+    graphics.fillColor = T.line[2];
     graphics.rect(-halfW, halfH - w, width, w);
     graphics.rect(-halfW, -halfH, width, w);
     graphics.rect(-halfW, -halfH + w, w, height - w * 2);

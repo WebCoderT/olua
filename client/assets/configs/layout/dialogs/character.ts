@@ -30,23 +30,23 @@ export const roleInfoDialogLayout = {
     title: { name: "role_alloc_title", x: 171, y: -153, width: 64, height: 18, fontSize: T.fontSize.f13 },
     points: { name: "role_alloc_points", x: 237, y: -153, width: 62, height: 16, fontSize: T.fontSize.f12 },
     reset: { name: "role_alloc_reset", x: 328, y: -153, size: new Size(58, 24), fontSize: T.fontSize.f12 },
-    /** 四行容器（顶锚 + 纵向 Layout，spacing 8；行 186×24 运行时挂） */
-    rows: { name: "role_alloc_rows", x: 264, y: -141, width: 186, height: 120, gap: 8 },
-    /** 单行（稿 .arow：名称 / 作用说明 / 已分配点数 / 「＋」） */
+    /** 四行容器（顶锚 + 纵向 Layout，spacing 8；行 186×34 运行时挂，稿 .arow 34 高） */
+    rows: { name: "role_alloc_rows", x: 264, y: -141, width: 186, height: 160, gap: 8 },
+    /** 单行（稿 .arow：34 高圆角行卡片，名称 / 作用说明 / 已分配点数 / 「＋」） */
     row: {
       width: 186,
-      height: 24,
-      /** 名称列（左对齐）：力量 / 敏捷 / 体质 / 精神 */
+      height: 34,
+      /** 名称列（左对齐）：力量 / 敏捷 / 体质 / 精神（稿 .arow b = fs-12） */
       nameWidth: 34,
-      nameFontSize: T.fontSize.f13,
+      nameFontSize: T.fontSize.f12,
       /** 作用说明（左对齐、小字）：物理攻击 / 暴击率 / 生命上限 / 物防 / 法攻 / 法力 */
       descWidth: 76,
       descFontSize: T.fontSize.f10,
-      /** 已分配点数（右对齐，固定一格） */
+      /** 已分配点数（右对齐，固定一格；稿 .arow .val = fs-12） */
       valueWidth: 28,
-      valueFontSize: T.fontSize.f13,
-      /** 「＋」按钮：贴行右缘 */
-      add: { size: new Size(24, 20), fontSize: T.fontSize.f12 },
+      valueFontSize: T.fontSize.f12,
+      /** 「＋」按钮：贴行右缘（稿 .btn-plus 26×22） */
+      add: { size: new Size(26, 22), fontSize: T.fontSize.f12 },
     },
   },
 };

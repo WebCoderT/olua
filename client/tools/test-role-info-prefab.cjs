@@ -98,9 +98,12 @@ for (const gname of groupNames) {
   const group = byName(gname);
   check(`分组 ${gname} 在位`, !!group);
   const children = (group?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
-  check(`分组 ${gname} 子节点数 = 5 或 3`, children.length === 5 || children.length === 3, `${children.length}`);
-  for (const slot of children) {
+  // #1856：一槽一名（槽位 + slot_label_<type> 名称小字），5 槽组 10 个子件、3 槽组 6 个
+  check(`分组 ${gname} 子节点数 = 槽×2`, children.length === 10 || children.length === 6, `${children.length}`);
+  for (const slot of children.filter((n) => EQUIPMENT_VALUES.has(n._name))) {
     check(`槽 ${slot._name} 是 SpriteSlot 实例且名 ∈ 值集`, isInstanceOf(rawObjs, objs.indexOf(slot), "SpriteSlot") && EQUIPMENT_VALUES.has(slot._name), slot._name);
+    const label = children.find((n) => n._name === `slot_label_${slot._name}`);
+    check(`槽 ${slot._name} 有名称标签（#1856 稿 .eslot）`, !!label && !!compOf(label, "cc.Label"), label?._name);
   }
 }
 
@@ -110,6 +113,12 @@ check("属性列表容器在位", !!attrList);
 const attrChildren = (attrList?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
 check("属性列表 = 标题 + 8 行", attrChildren.length === 9, `${attrChildren.length}`);
 check("属性行键序 = ROLE_ATTRIBUTE_ROWS", attrChildren.slice(1).map((n) => n._name).join(",") === ROW_KEYS.join(","), attrChildren.slice(1).map((n) => n._name).join(","));
+// 06 稿 .kv：名称灰 + 数值白、无金点；战斗力 .up = jade
+check("属性行没有金点（稿 .kv 无图标）", !attrChildren.slice(1).some((row) => row._children?.some((r) => objs[r.__id__]?._name === "icon")));
+const combatValue = attrChildren.slice(1).at(-1)?._children?.map((r) => objs[r.__id__]).find((n) => n._name === "value");
+check("战斗力数值色 = jade（稿 dd.up）", !!compOf(combatValue, "cc.Label") && compOf(combatValue, "cc.Label")._color.b > 120 && compOf(combatValue, "cc.Label")._color.g > 150 && compOf(combatValue, "cc.Label")._color.r < 150, JSON.stringify(compOf(combatValue, "cc.Label")?._color));
+const firstName = attrChildren.slice(1)[0]?._children?.map((r) => objs[r.__id__]).find((n) => n._name === "name");
+check("属性行名称色 = text-3（灰）", !!compOf(firstName, "cc.Label") && compOf(firstName, "cc.Label")._color.a < 160, JSON.stringify(compOf(firstName, "cc.Label")?._color));
 const bodyComp = rawObjs.find((o) => o.__type__ === bodyType);
 check("prefab 有 RoleInfoBody 组件", !!bodyComp);
 // @property 引用按 rawObjs 坐标系核（展开数组会追加对象，index 不可混用）
