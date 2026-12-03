@@ -8,15 +8,16 @@ import SkillManager from "../../core/SkillManager";
 import ShortcutKeySlot from "./ShortcutKeySlot";
 
 /**
- * 技能快捷键栏（#1813：不再 new Node —— 五格外观是 BottomBar.prefab 里
- * ShortcutBar 锚点下的 5 枚嵌套实例，本类只按角色快捷键配置把它们逐个绑上数据与事件）
+ * 技能快捷键栏（#1813：不再 new Node —— 十格外观是 BottomBar.prefab 里
+ * ShortcutBar 锚点下的 10 枚嵌套实例（#1839 稿 `.shortcuts` 扩到 10 格），
+ * 本类只按角色快捷键配置把它们逐个绑上数据与事件）
  * 技能触发统一走 SkillManager（施法上下文由 RoleDisplay 提供）
  */
 export default class ShortcutKeyBar {
   /**
    * 快捷键槽节点（顺序 = `role.shortcutKeys`，即 `changeShortcutKey` 的 index 口径）
    *
-   * 技能列表的「拖图标设键」要拿这五个格子做落点命中（#1837 删掉键位弹窗后唯一的设键入口）。
+   * 技能列表的「拖图标设键」要拿这十颗格子做落点命中（#1837 删掉键位弹窗后唯一的设键入口）。
    * 每次构造（进图 / 换角色重建底栏）整体替换 —— 旧场景的节点引用不残留。
    */
   public static dropTargets: Node[] = [];
@@ -29,16 +30,21 @@ export default class ShortcutKeyBar {
     });
   }
 
-  /** 各快捷键槽（按按键码索引，键位数量需与 types/role.ShortcutKeys 一致 = 5 格） */
+  /** 各快捷键槽（按按键码索引，键位数量需与 types/role.ShortcutKeys 一致 = 10 格，#1839） */
   private slots: { [key in ShortcutKeys]: ShortcutKeySlot | null } = {
     49: null,
     50: null,
     51: null,
     52: null,
     53: null,
+    54: null,
+    55: null,
+    56: null,
+    57: null,
+    48: null,
   };
 
-  /** @param nodes prefab 里 ShortcutBar 下的 5 格实例（顺序 = role.shortcutKeys） */
+  /** @param nodes prefab 里 ShortcutBar 下的 10 格实例（顺序 = role.shortcutKeys，#1839 稿扩到 10 格） */
   constructor(nodes: Node[], role: Role) {
     ShortcutKeyBar.dropTargets = nodes.filter(Boolean);
     role.shortcutKeys.forEach((config, i) => {

@@ -102,10 +102,10 @@ try {
   const expPercent = exp.byName("ExpPercent");
   check("RoleExpBar：等级 / 条槽 / 百分比三件都在", Boolean(expLevel && expBar && expPercent));
   check("RoleExpBar：三个零件都是根的直系子节点", [expLevel, expBar, expPercent].every((n) => n?._parent?.__id__ === exp.rootIdx));
-  check("RoleExpBar：根 256×5（与挂机条 / 技能栏同宽）", exp.sizeOf(exp.root)?.width === 256 && exp.sizeOf(exp.root)?.height === 5);
+  check("RoleExpBar：根 874×5（#1839 稿 `.exp` 贯穿中段）", exp.sizeOf(exp.root)?.width === 874 && exp.sizeOf(exp.root)?.height === 5);
   // 条是矢量几何（填充宽度随进度变）→ 槽位只留 UITransform，Graphics 由视图组件 onLoad 现画
   check("RoleExpBar：条槽只有 UITransform（Graphics 现画，不烘进 prefab）", Boolean(exp.compOf(expBar, "cc.UITransform")) && !exp.compOf(expBar, "cc.Graphics"));
-  check("RoleExpBar：条槽尺寸 180×5（总宽 − 两端文字 − 两个间距）", exp.sizeOf(expBar)?.width === 180 && exp.sizeOf(expBar)?.height === 5);
+  check("RoleExpBar：条槽尺寸 798×5（总宽 − 两端文字 − 两个间距）", exp.sizeOf(expBar)?.width === 798 && exp.sizeOf(expBar)?.height === 5);
   check("RoleExpBar：等级 / 百分比都是 Label", Boolean(exp.compOf(expLevel, "cc.Label") && exp.compOf(expPercent, "cc.Label")));
 
   const expView = exp.compOf(exp.root, compressUuid(metaUuid("assets/ui/components/hud/RoleExpBarView.ts.meta")));

@@ -8,11 +8,11 @@
  * prefab 看到的是一片空锚点。
  *
  * 本生成器把**全部子件实例**烘进 prefab（嵌套实例，几何与文案走 override）：
- * - NavBar：7 颗 `BottomNavButton` 实例（顺序 = `configs/bottomNav.bottomNavItems` 去掉 settings）
+ * - NavBar：6 颗 `BottomNavButton` 实例（顺序 = `configs/bottomNav.bottomNavItems` 去掉 settings；#1839 稿删「抽奖」）
  * - SettingsButton：1 颗（设置独立摆在第二条竖分隔线之后，#1361 口径）
  * - ExpBar：1 条 `RoleExpBar`；HpOrb / MpOrb：各 1 颗 `RoleOrb`（液面色 + 小标题 override）
- * - ShortcutBar：5 格 `ShortcutKeySlot`（按键名 1~5）
- * - AutoFight：1 颗 `AutoFightButton`；GrowthEntries：2 颗 `GrowthEntryButton`（kind + 文字）
+ * - ShortcutBar：10 格 `ShortcutKeySlot`（按键名 1~9、0，#1839 稿）
+ * - AutoFight：1 颗 `AutoFightButton`；GrowthEntries：5 颗 `GrowthEntryButton`（kind + 文字，#1839 稿 .nav-sub）
  * - 根节点挂 `BottomBarView` 组件，`@property` 集中引用全部子件节点 ——
  *   门面只拿引用传数据 / 绑事件，不再 `new` / `instantiate` / 改样式。
  *
@@ -40,7 +40,8 @@ const VIEW_META = scriptType("ui/components/hud/BottomBarView.ts.meta");
 const BACKDROP_META = scriptType("ui/components/common/HudBackdrop.ts.meta");
 const VSEP_META = scriptType("ui/components/common/VerticalRule.ts.meta");
 
-/** 底部功能入口数据表（`configs/bottomNav.bottomNavItems` 的镜像；改配置要同步这里） */
+/** 底部功能入口数据表（`configs/bottomNav.bottomNavItems` 的镜像；改配置要同步这里。
+ *  #1839 稿 6 颗：「抽奖」已挪小地图活动条，不在导航里） */
 const NAV_ITEMS = [
   { key: "role", label: "角色", shortcutKey: "C" },
   { key: "bag", label: "背包", shortcutKey: "B" },
@@ -48,24 +49,42 @@ const NAV_ITEMS = [
   { key: "group", label: "组队", shortcutKey: "G" },
   { key: "friend", label: "好友", shortcutKey: "F" },
   { key: "mall", label: "商城", shortcutKey: "M" },
-  { key: "lottery", label: "抽奖", shortcutKey: "Y" },
 ];
 /** 设置独立一颗（`bottomNavItems` 最后一条） */
 const SETTINGS_ITEM = { key: "settings", label: "设置", shortcutKey: "ESC" };
-/** 成长线入口（`configs/layout/hud.growthEntryButton.entries` 的镜像） */
+/** 成长线入口（`configs/layout/hud.growthEntryButton.entries` 的镜像；#1839 稿 .nav-sub 五颗） */
 const GROWTH_ENTRIES = [
   { key: "title", label: "称号", kind: "title" },
   { key: "soul", label: "元神", kind: "soul" },
+  { key: "rebirth", label: "转生", kind: "rebirth" },
+  { key: "fashion", label: "时装", kind: "fashion" },
+  { key: "noble", label: "贵族", kind: "noble" },
 ];
-/** 快捷键按键名（`role.shortcutKeys` 的显示名，1~5） */
-const SLOT_KEYS = ["1", "2", "3", "4", "5"];
+/** 快捷键按键名（`role.shortcutKeys` 的显示名，1~9、0；#1839 稿 10 格） */
+const SLOT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
-/** 功能按钮横排：7×44 + 6×6 = 344，第 i 颗中心 x = -150 + 50i（#1818 加「抽奖」后 6→7 颗） */
-const navX = (i) => -150 + 50 * i;
-/** 快捷键横排：5×48 + 4×4 = 256，第 i 格中心 x = -104 + 52i */
-const slotX = (i) => -104 + 52 * i;
-/** 成长入口横排：2×62 + 1×6 = 130，中心 x = ±34 */
-const growthX = (i) => -34 + 62 * i;
+// —— 逐值几何（口径见 configs/layout/hud.bottomBarLayout 头注释，#1839 稿实测）——
+/** 功能按钮横排：6×44 + 5×6 = 294，第 i 颗中心 x = -125 + 50i（相对 NavBar 中心） */
+const navX = (i) => -125 + 50 * i;
+/** 快捷键横排：10×44 + 9×4 = 476，第 i 格中心 x = -216 + 48i（相对 ShortcutBar 中心） */
+const slotX = (i) => -216 + 48 * i;
+/** 成长入口横排：5×70 + 4×6 = 374，第 i 颗中心 x = -152 + 76i（相对 GrowthEntries 中心） */
+const growthX = (i) => -152 + 76 * i;
+/** 锚点摆位（相对根中心）：稿逐值 —— 球 ±500/-1、快捷列 -199/-24、竖线 52/380、导航 219、设置 415、
+ *  挂机 -405/15、成长行 250/23、经验行 0/-39、底衬 0/11（1202×126） */
+const PLACE = {
+  backdrop: { x: 0, y: 11, w: 1202, h: 126 },
+  vsep0: { x: 52, y: -24 },
+  vsep1: { x: 380, y: -24 },
+  navBar: { x: 219, y: -24, w: 294, h: 44 },
+  settings: { x: 415, y: -24, w: 44, h: 44 },
+  expBar: { x: 0, y: -39, w: 874, h: 5 },
+  hpOrb: { x: -500, y: -1, w: 90, h: 90 },
+  mpOrb: { x: 500, y: -1, w: 90, h: 90 },
+  shortcutBar: { x: -199, y: -24, w: 476, h: 44 },
+  autoFight: { x: -405, y: 15, w: 62, h: 22 },
+  growth: { x: 250, y: 23, w: 374, h: 30 },
+};
 
 /** Color 序列化（token Color → cc.Color 对象） */
 const col = (c) => color(c.r, c.g, c.b, c.a);
@@ -93,21 +112,21 @@ const placeOverride = (rootName, x, y) => ({ node: rootName, path: ["_lpos"], va
 function buildBottomBar() {
   const b = new PrefabBuilder("BottomBar");
   const root = b.node("BottomBar", null, { x: 0, y: -475 });
-  b.ui(root, 900, 110);
+  b.ui(root, 1090, 92);
 
   // 底衬（HudBackdrop 绘制组件，#1363 起在 prefab，executeInEditMode 编辑器可见）
-  const backdrop = b.group("BackdropAnchor", root, { x: 0, y: 6, w: 988, h: 126 });
+  const backdrop = b.group("BackdropAnchor", root, PLACE.backdrop);
   b.custom(BACKDROP_META, backdrop, {});
 
-  // 两条竖分隔线（VerticalRule，同上；Vsep1 在最后一颗按钮与「设置」之间，#1818 6→7 颗后右移）
-  for (const [name, x] of [["Vsep0", -60], ["Vsep1", 300]]) {
-    const vsep = b.group(name, root, { x, y: -17, w: 1, h: 44 });
+  // 两条竖分隔线（VerticalRule，同上；稿 .vsep：44 高与导航组同底线，Vsep1 在导航与「设置」之间）
+  for (const [name, place] of [["Vsep0", PLACE.vsep0], ["Vsep1", PLACE.vsep1]]) {
+    const vsep = b.group(name, root, { x: place.x, y: place.y, w: 1, h: 44 });
     b.custom(VSEP_META, vsep, {});
   }
 
-  // —— NavBar：7 颗功能按钮（#1818 加「抽奖」；条整体右移保证首颗不压 Vsep0）——
+  // —— NavBar：6 颗功能按钮（#1839 稿删「抽奖」，入口在小地图活动条）——
   const navTarget = prefabFileIds(REL.nav);
-  const navBar = b.group("NavBar", root, { x: 114, y: -17, w: 344, h: 44 });
+  const navBar = b.group("NavBar", root, PLACE.navBar);
   const navRefs = NAV_ITEMS.map((item, i) => ({
     __id__: b.instance(navBar, {
       rel: REL.nav,
@@ -120,8 +139,8 @@ function buildBottomBar() {
     }),
   }));
 
-  // —— SettingsButton：独立一颗 ——
-  const settingsAnchor = b.group("SettingsButton", root, { x: 324, y: -17, w: 44, h: 44 });
+  // —— SettingsButton：独立一颗（第二条竖分隔线之后；成长行右缘与它对齐）——
+  const settingsAnchor = b.group("SettingsButton", root, PLACE.settings);
   const settingsRef = b.instance(settingsAnchor, {
     rel: REL.nav,
     name: "bottom_nav_settings",
@@ -132,14 +151,14 @@ function buildBottomBar() {
     ],
   });
 
-  // —— ExpBar：经验条行 ——
-  const expAnchor = b.group("ExpBar", root, { x: -202, y: -32, w: 256, h: 5 });
+  // —— ExpBar：经验行（稿 `.exp`：贯穿整个中段 874 宽，贴 mid 底边）——
+  const expAnchor = b.group("ExpBar", root, PLACE.expBar);
   const expRef = b.instance(expAnchor, { rel: REL.expBar, name: "RoleExpBar", overrides: [placeOverride("RoleExpBar", 0, 0)] });
 
   // —— HpOrb / MpOrb：血球与蓝球（液面色 + 小标题不同）——
   const orbTarget = prefabFileIds(REL.orb);
-  const makeOrb = (anchorName, x, y, caption, fillTop, fillBottom) => {
-    const anchor = b.group(anchorName, root, { x, y, w: 90, h: 90 });
+  const makeOrb = (anchorName, place, caption, fillTop, fillBottom) => {
+    const anchor = b.group(anchorName, root, place);
     return b.instance(anchor, {
       rel: REL.orb,
       name: `role_${anchorName.toLowerCase()}`,
@@ -153,12 +172,12 @@ function buildBottomBar() {
       ],
     });
   };
-  const hpRef = makeOrb("HpOrb", -393, 6, "生命", ORB_COLORS.hpTop, ORB_COLORS.hpBottom);
-  const mpRef = makeOrb("MpOrb", 393, 6, "法力", ORB_COLORS.mpTop, ORB_COLORS.mpBottom);
+  const hpRef = makeOrb("HpOrb", PLACE.hpOrb, "生命", ORB_COLORS.hpTop, ORB_COLORS.hpBottom);
+  const mpRef = makeOrb("MpOrb", PLACE.mpOrb, "法力", ORB_COLORS.mpTop, ORB_COLORS.mpBottom);
 
-  // —— ShortcutBar：5 格快捷键 ——
+  // —— ShortcutBar：10 格快捷键（#1839 稿，与导航按钮同尺寸同底线）——
   const slotTarget = prefabFileIds(REL.slot);
-  const shortcutBar = b.group("ShortcutBar", root, { x: -202, y: 5, w: 256, h: 48 });
+  const shortcutBar = b.group("ShortcutBar", root, PLACE.shortcutBar);
   const slotRefs = SLOT_KEYS.map((label, i) => ({
     __id__: b.instance(shortcutBar, {
       rel: REL.slot,
@@ -168,13 +187,13 @@ function buildBottomBar() {
   }));
   const shortcutBarRef = shortcutBar;
 
-  // —— AutoFight：挂机开关 ——
-  const autoFightAnchor = b.group("AutoFight", root, { x: -202, y: 56, w: 256, h: 26 });
+  // —— AutoFight：挂机开关（稿 `.auto` 小按钮，贴快捷列上方左对齐）——
+  const autoFightAnchor = b.group("AutoFight", root, PLACE.autoFight);
   const autoFightRef = b.instance(autoFightAnchor, { rel: REL.autoFight, name: "auto_fight_button", overrides: [placeOverride("AutoFightButton", 0, 0)] });
 
-  // —— GrowthEntries：两颗成长线入口 ——
+  // —— GrowthEntries：五颗成长入口（稿 `.nav-sub`：悬在设置组正上方，右缘对齐设置钮右缘）——
   const growthTarget = prefabFileIds(REL.growth);
-  const growthAnchor = b.group("GrowthEntries", root, { x: 106, y: 30, w: 130, h: 30 });
+  const growthAnchor = b.group("GrowthEntries", root, PLACE.growth);
   const growthRefs = GROWTH_ENTRIES.map((entry, i) => ({
     __id__: b.instance(growthAnchor, {
       rel: REL.growth,

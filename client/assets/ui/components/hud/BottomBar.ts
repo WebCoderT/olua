@@ -4,11 +4,11 @@ import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import { bottomNavItems } from "../../../configs/bottomNav";
+import { growthEntryButton } from "../../../configs/layout/hud";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import BagDialog from "../dialogs/BagDialog";
 import MallDialog from "../dialogs/MallDialog";
-import LotteryDialog from "../dialogs/LotteryDialog";
 import SkillListDialog from "../dialogs/SkillListDialog";
 import ChatDialog from "../dialogs/ChatDialog";
 import QuestDialog from "../dialogs/QuestDialog";
@@ -17,6 +17,8 @@ import PartyDialog from "../dialogs/PartyDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
 import TitleWardrobeDialog from "../dialogs/TitleWardrobeDialog";
 import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
+import RebirthDialog from "../dialogs/RebirthDialog";
+import FashionDialog from "../dialogs/FashionDialog";
 import BottomNavBar from "./BottomNavBar";
 import BottomNavButton from "./BottomNavButton";
 import GrowthEntries from "./GrowthEntries";
@@ -38,8 +40,8 @@ const SETTINGS_KEY = "settings";
 /**
  * 底部栏组件（底部 HUD 容器）
  *
- * #1813：底部栏 prefab 已填满 —— 七颗功能按钮 / 五格快捷键 / 经验条 / 血蓝球 /
- * 挂机开关 / 两颗成长入口全部是 prefab 里的嵌套实例（生成器
+ * #1813：底部栏 prefab 已填满 —— 六颗功能按钮 / 十格快捷键 / 经验条 / 血蓝球 /
+ * 挂机开关 / 五颗成长入口全部是 prefab 里的嵌套实例（生成器
  * `gen-bottom-bar-prefab.cjs` 是唯一来源）；#1829 起实例直接住在 Game.scene（不再运行时
  * instantiate），本类只负责：
  * 1. 把场景里的 prefab 实例挂到自己下面（几何全在 prefab，门面不再设尺寸 / 挪位置）；
@@ -53,8 +55,6 @@ export default class BottomBar extends Node {
   private bagDialog = new BagDialog();
   /** 商城弹窗 */
   private mallDialog = new MallDialog();
-  /** 抽奖弹窗（#1818：多奖池 + 权重奖品，配置在管理端抽奖奖池页） */
-  private lotteryDialog = new LotteryDialog();
   /** 技能列表弹窗 */
   private skillListDialog = new SkillListDialog();
   /** 聊天弹窗（#395：世界 / 帮会 / 私聊；prefab 由 Game 注入） */
@@ -71,6 +71,10 @@ export default class BottomBar extends Node {
   private titleDialog = new TitleWardrobeDialog();
   /** 元神总览弹窗（#1406 双槽位：外显改由佩戴槽统一管理，原 WarSoulDialog 勾选框废弃） */
   private warSoulDialog = new SoulWardrobeDialog();
+  /** 转生弹窗（#1839 稿 .nav-sub 第三颗；转生口径与门槛见 utils/rebirth 相关链路） */
+  private rebirthDialog = new RebirthDialog();
+  /** 时装衣柜（#1839 稿 .nav-sub 第四颗） */
+  private fashionDialog = new FashionDialog();
   /** 功能按键区 */
   private navBar: BottomNavBar | null = null;
   /** 经验条 */
@@ -117,7 +121,8 @@ export default class BottomBar extends Node {
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
     new AutoFightButton(view.autoFight!);
-    // 成长线入口（#1387）：称号 → 称号总览 / 元神 → 元神总览（#1406 双槽位）
+    // 成长线入口（#1387 → #1839 稿 .nav-sub 五颗）：称号 / 元神 / 转生 / 时装 各接总览弹窗，
+    // 贵族等级弹窗（稿 34-noble）还没做 —— 先按 comingSoon 占位提示，不静默
     if (view.growthEntries.length) {
       new GrowthEntries(
         view.growthEntries[0].parent ?? view.growthEntries[0],
@@ -125,6 +130,9 @@ export default class BottomBar extends Node {
         {
           title: () => this.titleDialog.open(),
           soul: () => this.warSoulDialog.open(),
+          rebirth: () => this.rebirthDialog.open(),
+          fashion: () => this.fashionDialog.open(),
+          noble: () => this.comingSoonTip(growthEntryButton.entries.find((entry) => entry.key === "noble")?.label ?? ""),
         },
       );
     }
@@ -144,14 +152,18 @@ export default class BottomBar extends Node {
       bag: () => this.bagDialog.open(),
       group: () => this.partyDialog.open(),
       mall: () => this.mallDialog.open(),
-      lottery: () => this.lotteryDialog.open(),
       skill: () => this.skillListDialog.open(),
       settings: () => this.settingsDialog.open(),
     };
     return bottomNavItems.map((item) => {
-      const comingSoon = () => GameUiHelper.createTip("feature_coming_soon", { feature: item.label });
+      const comingSoon = () => this.comingSoonTip(item.label);
       return { ...item, onClick: item.comingSoon ? comingSoon : (handlers[item.key] ?? comingSoon) };
     });
+  }
+
+  /** 还没做的入口统一飘「正在开发中」（#485：静默无反应最糟，玩家会以为 UI 坏了） */
+  private comingSoonTip(feature: string) {
+    GameUiHelper.createTip("feature_coming_soon", { feature });
   }
 
   /** 每帧刷新快捷键冷却显示（由组合根驱动） */

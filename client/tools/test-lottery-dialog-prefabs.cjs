@@ -181,11 +181,12 @@ try {
   check("Game.ts import LotteryFrame", /import LotteryFrame from "\.\/components\/dialogs\/LotteryFrame";/.test(game));
   const sceneEntry = new RegExp(`"lotteryDialogPrefab": \\{\\s*"__uuid__": "${dialogPrefabMeta.uuid}"`).test(gameScene);
   check("Game.scene 的 lotteryDialogPrefab uuid == LotteryDialog.prefab.meta", sceneEntry);
-  // 底部入口：bottomNav 有 lottery 键且接了回调
+  // 底部入口（#1839 稿）：抽奖不在底部导航 —— 入口挪进小地图上方活动条（SmallMap 接 LotteryDialog），
+  // BottomBar 不再持有 LotteryDialog；反向守点，两条回潮都算红
   const bottomNav = read("assets/configs/bottomNav.ts");
-  check("bottomNav 有 lottery 入口（comingSoon: false）", /key: "lottery", label: "抽奖".*comingSoon: false/.test(bottomNav));
+  check("bottomNav 无 lottery 入口（#1839 稿删，活动条是唯一入口）", !/key: "lottery"/.test(bottomNav));
   const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
-  check("BottomBar 持有 LotteryDialog 并接了回调", /private lotteryDialog = new LotteryDialog\(\)/.test(bottomBar) && /lottery: \(\) => this\.lotteryDialog\.open\(\)/.test(bottomBar));
+  check("BottomBar 不再持有 LotteryDialog（活动条入口归 SmallMap）", !/LotteryDialog/.test(bottomBar));
   // prefab-only 正面断言：弹窗逻辑文件不许手拼 UI / 改样式（新文件零容忍，audit-ui-prefab-only 同判据）
   const violationPatterns = [
     [/UiHelper\.create[A-Za-z]*\s*\(/, "手拼 UI 节点"],
