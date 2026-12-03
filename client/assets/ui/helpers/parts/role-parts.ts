@@ -23,7 +23,7 @@ import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
-import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleInfoBarLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
+import { bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
 import { createToneButton } from "./dialog-builder";
 import GlassPanel from "../../components/common/GlassPanel";
 
@@ -53,7 +53,7 @@ export interface BottomNavBarButton extends BottomNavItem {
    * @param value 数值
    * @param position 零件中心位置
    * @param size 零件尺寸（父容器等分时传容器宽度/份数）
-   * @param spec 图标尺寸 / 名称 / 数值的配色与宽度（见 hudLayout.roleInfoBarLayout.currencyBar）
+   * @param spec 图标尺寸 / 名称 / 数值的配色与宽度（由调用方传入，样式以 prefab 为准）
    */
 export function createCurrencyItem(
     icon: string,
@@ -99,47 +99,6 @@ export function createCurrencyItem(
     valueNode.getComponent(UITransform).setAnchorPoint(0, 0.5);
     node.addChild(valueNode);
     return { node, valueLabel: valueNode.getComponent(Label) };
-  }
-
-  /**
-   * 创建战斗力显示零件（`战斗力` 小字标签在上、红色数值在下，**右对齐**贴信息栏右缘）
-   * 图标尺寸见 hudLayout.roleInfoBarLayout.combat.iconSize
-   * @return node 零件节点、combatLabel 战斗力文本（供刷新）
-   */
-export function createCombatPower(role: Role, position: Vec2 = new Vec2()) {
-    const layout = roleInfoBarLayout.combat;
-    const node = UiHelper.createNode("combat_power", position);
-    // 战斗力数字用默认字体（曾引用 font/combat 数字图集，素材包里从来没有过这个资源，
-    // 加载恒失败后静默回退——2026-10-26 资源引用审计把它当断链清掉；要上数字图集先补素材）
-    // 新稿口径：`战斗力` 小字标签在上、红色数值在下，纯文字无图标、整块右对齐
-    const labelNode = UiHelper.createLabel("combat_label", layout.label.text, layout.label.color, layout.label.fontSize, layout.label.position, layout.label.size, Label.HorizontalAlign.RIGHT);
-    const label = labelNode.getComponent(Label);
-    if (label) label.spacingX = layout.label.spacingX;
-    node.addChild(labelNode);
-    const valueNode = UiHelper.createLabel("combat_number", role.combat.toString(), layout.value.color, layout.value.fontSize, layout.value.position, layout.value.size, Label.HorizontalAlign.RIGHT);
-    node.addChild(valueNode);
-    return { node, combatLabel: valueNode.getComponent(Label)! };
-  }
-
-  /**
-   * 创建角色头像（按职业与性别取图，尺寸见 hudLayout.roleInfoBar.portrait）
-   * 稿 `.info .avatar`：54×58、1px 金-2 边框 + 深褐渐变底 —— 头像图叠在金线框里，
-   * 边框用「填外框再内缩填底」画（1px 描边在实机不渲染）
-   */
-export function createAvatarPortrait(role: Role, position: Vec2 = new Vec2(), size: Size = roleInfoBarLayout.portrait.size) {
-    const frame = UiHelper.createNode(`role_avatar_${role.occupation}_${role.sex}`, position, size);
-    const layout = roleInfoBarLayout.portrait;
-    const graphics = frame.addComponent(Graphics);
-    graphics.fillColor = layout.border;
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, T.radius.r2);
-    graphics.fill();
-    graphics.fillColor = T.surface[3];
-    graphics.roundRect(-size.width / 2 + 1, -size.height / 2 + 1, size.width - 2, size.height - 2, Math.max(0, T.radius.r2 - 1));
-    graphics.fill();
-    const portrait = UiHelper.createSprite("role_avatar_art", avatarImage(role.occupation, role.sex), new Vec2(), new Size(size.width - 2, size.height - 2));
-    portrait.getComponent(Sprite)!.trim = true;
-    frame.addChild(portrait);
-    return frame;
   }
 
   /**
