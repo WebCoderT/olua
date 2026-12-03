@@ -71,6 +71,9 @@ const growthCost = {
   balanceY: -50,
   leftX: 203,
   rightX: 379,
+  /** 名字段从 leftX 起、数值段贴 rightX 收口；旧值 120/140 会让长数字越过面板右缘 */
+  labelWidth: 80,
+  valueWidth: 90,
   fontSize: T.fontSize.f11,
   valueFontSize: T.fontSize.f12,
   nameColor: T.text[3],
@@ -252,8 +255,13 @@ export const rebirthDialogLayout = {
   name: "rebirth_dialog",
   title: "转生",
   size: new Size(800, 460),
-  /** 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起） */
-  list: growthCardList("rebirth_list"),
+  /**
+   * 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起）
+   *
+   * 转生窗卡片带「第 N 转 + 已转生」两段文字，比成长三窗多一份状态宽度；视口左右各留
+   * 4px 余量（原来只有 2px，选中金边贴着 Mask 被裁）。右缘仍停在 -225，与中栏间距 12 不变。
+   */
+  list: { ...growthCardList("rebirth_list"), position: new Vec2(-304, 6), size: new Size(158, 336) },
   /** 中：三栏容器底 */
   center: growthCenter,
   /**
@@ -283,7 +291,10 @@ export const rebirthDialogLayout = {
   bindGold: { fontSize: T.fontSize.f11 },
   /** 右：转生按钮（转到头 / 还没配这一转时都置灰，文案分别走 maxedText、lockedText） */
   upgradeButton: { ...growthUpgradeButton, text: "转 生", maxedText: "已到最后转", lockedText: "暂未开放", tone: "gold" },
-  /** 按钮下提示行：转生的代价与「累计等级不变」必须写在一起（同一条确认框口径） */
+  /**
+   * 按钮下提示行：稿 29 没有这枚框，prefab 里保留供 isComplete 但静态 inactive；
+   * 文案留作契约快照，运行时不再写。真正给玩家看的是确认框里的同一句口径。
+   */
   showline: { ...growthShowline, text: "转生后等级扣掉门槛重练，累计等级与已加点数不变" },
 };
 

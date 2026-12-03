@@ -72,6 +72,7 @@ try {
 
   // 三窗共用几何（growth.ts 的私有常量）
   const cardList = blockOf(growthConfig, "growthCardList", true);
+  const rebirthBlock = blockOf(growthConfig, "rebirthDialogLayout");
   const centerBlock = blockOf(growthConfig, "growthCenter");
   const attributeBlock = blockOf(growthConfig, "growthAttribute");
   const costBlock = blockOf(growthConfig, "growthCost");
@@ -85,6 +86,9 @@ try {
     listY: num(cardList, /position: new Vec2\(-?\d+, (-?\d+)\)/, "list.y"),
     listWidth: num(cardList, /size: new Size\((\d+), \d+\)/, "list.width"),
     listHeight: num(cardList, /size: new Size\(\d+, (\d+)\)/, "list.height"),
+    /** 转生窗左栏多 4px 余量（卡片金边不贴 Mask），从 rebirthDialogLayout.list 现读 */
+    rebirthListX: num(rebirthBlock, /list: \{[\s\S]*?position: new Vec2\((-?\d+),/, "rebirth.list.x"),
+    rebirthListWidth: num(rebirthBlock, /list: \{[\s\S]*?size: new Size\((\d+),/, "rebirth.list.width"),
     gap: num(cardList, /\n  gap: (\d+),/, "list.gap"),
     centerX: num(centerBlock, /position: new Vec2\((-?\d+),/, "center.x"),
     centerY: num(centerBlock, /position: new Vec2\(-?\d+, (-?\d+)\)/, "center.y"),
@@ -97,6 +101,8 @@ try {
     balanceY: num(costBlock, /balanceY: (-?\d+),/, "cost.balanceY"),
     costLeftX: num(costBlock, /leftX: (-?\d+),/, "cost.leftX"),
     costRightX: num(costBlock, /rightX: (-?\d+),/, "cost.rightX"),
+    costLabelWidth: num(costBlock, /labelWidth: (\d+),/, "cost.labelWidth"),
+    costValueWidth: num(costBlock, /valueWidth: (\d+),/, "cost.valueWidth"),
     showlineX: num(showlineBlock, /position: new Vec2\((-?\d+),/, "showline.x"),
     showlineY: num(showlineBlock, /position: new Vec2\(-?\d+, (-?\d+)\)/, "showline.y"),
     showlineWidth: num(showlineBlock, /size: new Size\((\d+), \d+\)/, "showline.width"),
@@ -283,11 +289,14 @@ try {
     // 滚动区三件套
     const scroll = byName(group.nodes.list);
     const content = byName(group.nodes.content);
+    const expectListX = kind.key === "rebirth" ? GEOM.rebirthListX : GEOM.listX;
+    const expectListWidth = kind.key === "rebirth" ? GEOM.rebirthListWidth : GEOM.listWidth;
     check(
       "滚动视口几何 = growthCardList",
-      scroll?._lpos.x === GEOM.listX && scroll?._lpos.y === GEOM.listY && sizeOf(scroll)?.width === GEOM.listWidth && sizeOf(scroll)?.height === GEOM.listHeight,
+      scroll?._lpos.x === expectListX && scroll?._lpos.y === GEOM.listY && sizeOf(scroll)?.width === expectListWidth && sizeOf(scroll)?.height === GEOM.listHeight,
       `(${scroll?._lpos.x},${scroll?._lpos.y}) ${sizeOf(scroll)?.width}×${sizeOf(scroll)?.height}`,
     );
+    check("内容容器宽度 = 视口宽度", sizeOf(content)?.width === expectListWidth, `${sizeOf(content)?.width}`);
     check("滚动视口有 Mask（裁剪溢出内容）", compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
     const scrollView = compOf(scroll, "cc.ScrollView");
     check("滚动视口有 ScrollView", !!scrollView);
@@ -343,8 +352,16 @@ try {
       check(`${rowField} 行 y = growthCost.${rowField}Y`, row?._lpos.y === rowY, `${row?._lpos.y}`);
       check(`${rowField} 行中心 x = 两端中点`, row?._lpos.x === (GEOM.costLeftX + GEOM.costRightX) / 2, `${row?._lpos.x}`);
       const value = byName(group.nodes[valueField]);
+      const label = byName(group.nodes[valueField].replace(/_value$/, "_label"));
+      const labelSize = sizeOf(label), valueSize = sizeOf(value);
       check(`${rowField} 数值右对齐`, compOf(value, "cc.Label")?._horizontalAlign === 2);
       check(`${rowField} 数值在行内（子节点）`, value?._parent?.__id__ === objs.indexOf(row));
+      check(`${rowField} 名称 / 数值宽度 = growthCost`, labelSize?.width === GEOM.costLabelWidth && valueSize?.width === GEOM.costValueWidth, `${labelSize?.width}/${valueSize?.width}`);
+      const valueRight = row._lpos.x + value._lpos.x + valueSize.width / 2;
+      const valueLeft = row._lpos.x + value._lpos.x - valueSize.width / 2;
+      const labelRight = row._lpos.x + label._lpos.x + labelSize.width / 2;
+      check(`${rowField} 数值右缘不越右栏`, valueRight <= GEOM.costRightX, `${valueRight} > ${GEOM.costRightX}`);
+      check(`${rowField} 名称 / 数值不重叠`, labelRight <= valueLeft, `${labelRight} > ${valueLeft}`);
     }
 
     // 提示行 = `lib/ShowLine.prefab` 实例（#1689）：框 / 金勾 / 文字几何全在库件里，
@@ -354,6 +371,12 @@ try {
     const showlineId = objs.findIndex((o, idx) => o.__type__ === "cc.Node" && instanceInfoOf(objs, idx)?.uuid === showLineMeta.uuid);
     const showlineInfo = showlineId >= 0 ? instanceInfoOf(objs, showlineId) : null;
     check("提示行是 ShowLine.prefab 实例", !!showlineInfo && showlineInfo.uuid === showLineMeta.uuid, showlineId >= 0 ? "不是实例" : "找不占位节点");
+    const lineActive = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_active");
+    check(
+      kind.key === "rebirth" ? "转生窗提示框静态隐藏（稿 29 无中间扣等级提示）" : "成长三窗提示框可见",
+      kind.key === "rebirth" ? lineActive === false : lineActive !== false,
+      `${lineActive}`,
+    );
     const linePos = instanceOverride(objs, "ui/prefabs/lib/ShowLine.prefab", "ShowLine", "_lpos");
     check(
       "提示行摆位 = growthShowline.position",

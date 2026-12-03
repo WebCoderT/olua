@@ -224,7 +224,6 @@ export default class RebirthDialog {
     }
     if (this.costValue) this.costValue.string = config ? `${config.levelNeed} 级` : getText("label_growth_cost_none");
     if (this.levelValue) this.levelValue.string = `${level}`;
-    // 提示行：没有下一转时把「暂未开放」写在这儿，比留一句泛泛的提示清楚
-    this.view?.setShowline(step ? layout.showline.text : getText("rebirth_closed_tip"));
+    // 稿 29 没有中间那枚扣等级提示框：prefab 里的 ShowLine 静态置灰（留着供 isComplete），这里不再写文案
   }
 }

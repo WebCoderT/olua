@@ -39,8 +39,17 @@ const GEOM = {
   center: { x: -11, y: 6, width: 404, height: 336 },
   /** growthAttribute：右栏属性列顶边 (291,174)，宽 176 */
   attribute: { x: 291, y: 174 },
-  /** growthCost：分隔线 y=-8、消耗行 -26、余额行 -50，两端 x 203/379（中心 291、宽 176） */
-  cost: { centerX: 291, leftX: 203, rightX: 379, width: 176, lineY: -8, costY: -26, balanceY: -50, height: 18 },
+  /**
+   * growthCost：分隔线 y=-8、消耗行 -26、余额行 -50，两端 x 203/379（中心 291、宽 176）
+   * 名字段 80 宽从 leftX 起、数值段 90 宽贴 rightX 收口（旧值 120/140 让数值右缘越到 403，
+   * 比右栏右缘多 24px，长数字直接画到面板外）。
+   */
+  cost: {
+    centerX: 291, leftX: 203, rightX: 379, width: 176,
+    labelWidth: 80, labelX: 203 - 291 + 80 / 2,
+    valueWidth: 90, valueX: 379 - 291 - 90 / 2,
+    lineY: -8, costY: -26, balanceY: -50, height: 18,
+  },
   /** 提示行只给位置：框 / 金勾 / 文字几何全在 `lib/ShowLine.prefab`（#1689） */
   /** 稿 17 面板脚部只留主按钮，提示行随内容收起（默认隐藏，文案仍由 setShowline 写） */
   showline: { x: 0, y: -150 },
@@ -142,6 +151,10 @@ const KINDS = [
     title: "转生",
     center: "rebirth_center",
     list: "rebirth_list",
+    /** 稿 29 的左栏比成长三窗多 4px：卡片金边不再贴着 Mask 被裁（右缘仍是 -225） */
+    listGeom: { x: -304, width: 158 },
+    /** 稿 29 没有中间那枚「扣等级」提示框，prefab 里留着供 isComplete，运行期不显示 */
+    hideShowline: true,
     stage: "rebirth_badge_slot",
     stageShape: { kind: "circle", x: -11, y: 62, diameter: 150, text: "徽记" },
     info: {
@@ -188,11 +201,12 @@ function buildKind(k) {
     radius: T.radius.r2,
   });
   // ② 左列表滚动区（视口 + 顶对齐内容容器；间距 / 内边距与 createScrollView 同款）
-  const scroll = b.group(k.list, root, { x: GEOM.list.x, y: GEOM.list.y, w: GEOM.list.width, h: GEOM.list.height });
+  const listGeom = k.listGeom ?? GEOM.list;
+  const scroll = b.group(k.list, root, { x: listGeom.x, y: GEOM.list.y, w: listGeom.width, h: GEOM.list.height });
   const content = b.group(`${k.list}_content`, scroll, {
     x: 0,
     y: GEOM.list.height / 2 - GEOM.list.padding,
-    w: GEOM.list.width,
+    w: listGeom.width,
     h: GEOM.list.height,
     anchor: [0.5, 1],
   });
@@ -205,11 +219,11 @@ function buildKind(k) {
   // ④ 右栏消耗区：分隔线 + 两行 kv（名称贴左缘、数值贴右缘，与 createGrowthCostRow 同式）
   addDivider(b, root, { name: k.divider, x: GEOM.cost.centerX, y: GEOM.cost.lineY, w: GEOM.cost.width, h: 1, color: T.line[1] });
   const costRow = b.group(k.cost, root, { x: GEOM.cost.centerX, y: GEOM.cost.costY, w: GEOM.cost.width, h: GEOM.cost.height });
-  b.text(`${k.cost}_label`, costRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.costText, fontSize: 11, color: T.text[3], hAlign: 0 });
-  const costValue = b.text(`${k.cost}_value`, costRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "—", fontSize: 12, color: T.text[1], hAlign: 2 });
+  b.text(`${k.cost}_label`, costRow, { x: GEOM.cost.labelX, y: 0, w: GEOM.cost.labelWidth, h: GEOM.cost.height, text: k.costText, fontSize: 11, color: T.text[3], hAlign: 0 });
+  const costValue = b.text(`${k.cost}_value`, costRow, { x: GEOM.cost.valueX, y: 0, w: GEOM.cost.valueWidth, h: GEOM.cost.height, text: "—", fontSize: 12, color: T.text[1], hAlign: 2 });
   const balanceRow = b.group(k.balance, root, { x: GEOM.cost.centerX, y: GEOM.cost.balanceY, w: GEOM.cost.width, h: GEOM.cost.height });
-  b.text(`${k.balance}_label`, balanceRow, { x: -52, y: 0, w: 120, h: GEOM.cost.height, text: k.balanceText, fontSize: 11, color: T.text[3], hAlign: 0 });
-  const balanceValue = b.text(`${k.balance}_value`, balanceRow, { x: 42, y: 0, w: 140, h: GEOM.cost.height, text: "0", fontSize: 12, color: T.text[1], hAlign: 2 });
+  b.text(`${k.balance}_label`, balanceRow, { x: GEOM.cost.labelX, y: 0, w: GEOM.cost.labelWidth, h: GEOM.cost.height, text: k.balanceText, fontSize: 11, color: T.text[3], hAlign: 0 });
+  const balanceValue = b.text(`${k.balance}_value`, balanceRow, { x: GEOM.cost.valueX, y: 0, w: GEOM.cost.valueWidth, h: GEOM.cost.height, text: "0", fontSize: 12, color: T.text[1], hAlign: 2 });
 
   // ⑤ 按钮下提示行 = `lib/ShowLine.prefab` 实例（#1689）
   //   框 / 金勾 / 文字三件都在库件里（四个成长窗共用一份），文案由 Body.setShowline() 运行时写。
@@ -218,6 +232,7 @@ function buildKind(k) {
     overrides: [
       { node: "ShowLine", path: ["_name"], value: k.showline },
       { node: "ShowLine", path: ["_lpos"], value: vec3(GEOM.showline.x, GEOM.showline.y, 0) },
+      ...(k.hideShowline ? [{ node: "ShowLine", path: ["_active"], value: false }] : []),
     ],
   });
 
