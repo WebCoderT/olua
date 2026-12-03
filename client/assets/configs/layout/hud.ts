@@ -654,7 +654,9 @@ export const questTrackerLayout = {
   },
   /** 每行高度（稿 `.qrow{height:24px}`） */
   rowHeight: 24,
-  /** 最多显示几条（稿 `.quests` 高 124 = 头 20 + 间距 8 + 4×24，超出显示「还有 N 条」） */
+  /** 标题行与首行之间距（稿 `.quests` 124 = 头 20 + 间距 8 + 4×24） */
+  rowGap: 8,
+  /** 最多显示几条（稿 4 行，超出显示「还有 N 条」） */
   maxRows: 4,
   fontSize: T.fontSize.f12,
   /** 任务名颜色 / 进度颜色（可交付时整行转绿） */
