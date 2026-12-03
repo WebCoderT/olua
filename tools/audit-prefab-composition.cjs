@@ -107,8 +107,8 @@ const DRAWN = {
     why: "底部导航的矢量图标由组件 onLoad 用 Graphics 现画（每个页签不同），没有静态形态；重开条件：同上改 sprite 池",
   },
   "hud/ChatBox.prefab": {
-    nodes: ["TabWorld", "TabMap", "TabGuild", "TabPrivate", "Chip", "InputFrame", "SendButton", "BackButton", "ClearButton", "ChannelMenu", "MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
-    why: "聊天框的页签 / 输入条 / 发送·清屏·返回按钮与频道菜单的底板由 ChatBox 运行时用 Graphics 重画（选中态随频道变），没有静态形态；重开条件：页签换 lib/TabItem、按钮换 lib/ToneButton、输入条换 lib/GlassPanel 实例后删掉",
+    nodes: ["TabWorld", "TabMap", "TabGuild", "TabPrivate", "Chip", "InputFrame", "SendButton", "BackButton", "ChannelMenu", "MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
+    why: "聊天框的页签 / 输入条 / 发送·返回按钮与频道菜单的底板由 ChatBox 运行时用 Graphics 重画（选中态随频道变），没有静态形态；重开条件：页签换 lib/TabItem、按钮换 lib/ToneButton、输入条换 lib/GlassPanel 实例后删掉",
   },
   "dialogs/DialogFrame.prefab": {
     nodes: ["Title", "CloseButton"],
