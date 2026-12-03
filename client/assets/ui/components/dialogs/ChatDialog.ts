@@ -87,11 +87,6 @@ export default class ChatDialog extends BaseDialog {
   private chipNode: Node | null = null;
   /** 频道菜单浮层（prefab 静态件 ChannelMenu，默认隐藏；运行时只接线与画选中态） */
   private channelMenu: Node | null = null;
-  /**
-   * 清屏水位（稿 chat-tools 的清屏键）：每页记一个时间戳，这之前的消息**只从显示里滤掉**，
-   * 数据仍归 ChatStore（服务端帧落点）—— 重开窗也不回来，但切换页签不受影响
-   */
-  private clearedAt = new Map<ChatTab, number>();
   /** MessageAnchor 相对窗中心的偏移（prefab 为准；动态内容的坐标减它） */
   private anchorOffset: Vec2 = new Vec2();
   /** ChatStore 订阅（打开期间有效；关闭时退订） */
@@ -252,26 +247,6 @@ export default class ChatDialog extends BaseDialog {
       console.warn(`[chat] prefab 缺节点: ${chatBoxPrefab.nodes.chip}`);
     }
 
-    // 清屏键（稿 chat-tools）：只清当前页显示 —— filteredAt 水位 + 重画
-    const clearButton = dialog.getChildByName(chatBoxPrefab.nodes.clearButton);
-    if (clearButton) {
-      const clearSize = clearButton.getComponent(UITransform)!.contentSize;
-      const graphics = clearButton.getComponent(Graphics);
-      if (graphics) {
-        GameUiHelper.drawGlassPlate(graphics, clearSize, buttonStyle.radius, T.line[2], T.surface[1]);
-      }
-      const label = clearButton.getChildByName(chatBoxPrefab.labelNode)?.getComponent(Label) ?? null;
-      if (label) UiHelper.applyDefaultFont(label);
-      clearButton.on(Node.EventType.TOUCH_END, () => {
-        this.clearedAt.set(this.tab, Date.now());
-        this.renderMessages();
-      }, this);
-      SoundManager.bindClick(clearButton);
-      blockClickThrough(clearButton);
-    } else {
-      console.warn(`[chat] prefab 缺节点: ${chatBoxPrefab.nodes.clearButton}`);
-    }
-
     // 输入框：EditBox 动态建（背景态多，不进 prefab）；底板（InputFrame）尺寸已序列化，重画配色
     const frame = dialog.getChildByName(chatBoxPrefab.nodes.inputFrame);
     if (frame) {
@@ -417,10 +392,9 @@ export default class ChatDialog extends BaseDialog {
     }
     // chip ↔ back 同槽位互换：会话态盖住 chip（新窗 356 放不下第二颗脚部键）
     if (this.chipNode) this.chipNode.active = !(this.tab === "private" && this.privatePeer);
-    const all = (this.tab === "private" && this.privatePeer
+    const all = this.tab === "private" && this.privatePeer
       ? ChatStore.conversationWith(this.privatePeer.roleId)
-      : ChatStore.list(this.tab)
-    ).filter((entry) => entry.ts > (this.clearedAt.get(this.tab) ?? 0));
+      : ChatStore.list(this.tab);
     // 列表挂 MessageAnchor 下的 body：坐标 = 原相对窗中心 − 锚点偏移（prefab 实况）
     const list = GameUiHelper.createScrollView(layout.list.name, new Vec2(layout.list.position.x - this.anchorOffset.x, layout.list.position.y - this.anchorOffset.y), layout.list.size);
     body.addChild(list);
