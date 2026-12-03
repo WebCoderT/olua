@@ -4,7 +4,7 @@
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `PartyDialog.prefab`（600×540：两页签 + 顶部小结 + 成员/候选滚动列表 + 底部三枚动作键）
- * - `AnnouncementBoardDialog.prefab`（720×500：左公告列表 + 右详情栏三件套 + 正文滚动区）
+ * - `AnnouncementBoardDialog.prefab`（600×480：左公告列表 + 右详情栏三件套 + 正文滚动区）
  *
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），所以根尺寸 = 弹窗尺寸、
  * 子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：prefab 只留真实静态件。
@@ -47,22 +47,22 @@ const TAB_STYLE = {
 function buildPartyDialog() {
   const b = new PrefabBuilder("PartyDialog");
   const W = 600;
-  const H = 540;
+  const H = 460;
   /** 页签（layout.tabs：96×32、y 179、两枚中心 -51 / 51） */
-  const TAB = { width: 96, height: 32, y: 179, columns: [-51, 51], fontSize: 14 };
+  const TAB = { width: 96, height: 32, y: 158, columns: [-51, 51], fontSize: 14 };
   /** 顶部小结（layout.summary：(0,215) 556×20、f12） */
-  const SUMMARY = { width: 556, height: 20, x: 0, y: 215, fontSize: 12 };
+  const SUMMARY = { width: 558, height: 20, x: 0, y: 122, fontSize: 12 };
   /** 列表视口（layout.list：556×360 中心 (0,-27)） */
-  const LIST = { width: 556, height: 360, x: 0, y: -27 };
+  const LIST = { width: 558, height: 320, x: 0, y: -51 };
   /** 成员行（layout.row：552×56；行距 = createScrollView 缺省 3） */
   const ROW = { width: 552, height: 56, gap: 3 };
   /** 底部三枚小键（layout.footer + sizes.smallButtonSize / smallButtonFontSize） */
   const FOOT = {
     size: { width: 56.5, height: 24 },
     fontSize: 10,
-    invite: { x: -150, y: -234, text: "邀 请" },
-    leave: { x: 0, y: -234, text: "退出队伍" },
-    disband: { x: 150, y: -234, text: "解散队伍" },
+    invite: { x: -150, y: -206, text: "邀 请" },
+    leave: { x: 0, y: -206, text: "退出队伍" },
+    disband: { x: 150, y: -206, text: "解散队伍" },
   };
 
   const root = b.node("PartyDialog", null, {});
@@ -160,7 +160,7 @@ function buildPartyDialog() {
 //#region AnnouncementBoardDialog（configs/layout/dialogs/system.ts 的 announcementBoardDialogLayout）
 
 /**
- * 公告板本体（720×500，左列表 + 右详情）
+ * 公告板本体（600×480，左列表 + 右详情 —— 稿 10-announcement）
  *
  * 右栏三件套（`GlassPanel` 外框 / 标题 / 元信息 / 1px 分隔线 / 正文滚动区）都是静态件；
  * 左栏条目是**数据驱动**的（`AnnouncementApi.mine` 的返回 + 本地已读记录），
@@ -168,20 +168,20 @@ function buildPartyDialog() {
  */
 function buildAnnouncementBoard() {
   const b = new PrefabBuilder("AnnouncementBoardDialog");
-  const W = 720;
-  const H = 500;
-  /** 左列表（layout.list：280×388 中心 (-202,11)） */
-  const LIST = { width: 280, height: 388, x: -202, y: 11 };
-  /** 条目（layout.list.itemSize 268×76 + itemGap 6；两行文字位置见 layout.list.itemTitle / itemMeta） */
-  const ITEM = { width: 268, height: 76, gap: 6 };
-  /** 右详情（layout.detail：外框 390×388 中心 (147,11)；标题 / 元信息 / 分隔线 / 正文） */
+  const W = 600;
+  const H = 480;
+  /** 左列表（layout.list：200×383 中心 (-179,-7)） */
+  const LIST = { width: 200, height: 383, x: -179, y: -7 };
+  /** 条目（layout.list.itemSize 196×60 + itemGap 6；两行文字位置见 layout.list.itemTitle / itemMeta） */
+  const ITEM = { width: 196, height: 60, gap: 6 };
+  /** 右详情（layout.detail：外框 344×383 中心 (107,-7)；标题 / 元信息 / 分隔线 / 正文） */
   const DETAIL = {
-    x: 147,
-    frame: { width: 390, height: 388 },
-    title: { x: 147, y: 179, width: 354, height: 24 },
-    meta: { x: 147, y: 154, width: 354, height: 16 },
-    divider: { y: 136, width: 350 },
-    scroll: { x: 147, y: -24, width: 354, height: 290 },
+    x: 107,
+    frame: { width: 344, height: 383 },
+    title: { x: 107, y: 156, width: 310, height: 31 },
+    meta: { x: 107, y: 126, width: 310, height: 17 },
+    divider: { y: 107, width: 342 },
+    scroll: { x: 107, y: -46, width: 342, height: 305 },
   };
 
   const root = b.node("AnnouncementBoardDialog", null, {});

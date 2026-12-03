@@ -280,10 +280,37 @@ try {
     const chatNodes = chatBox.filter((o) => o.__type__ === "cc.Node");
     const chatByName = (n) => chatNodes.find((x) => x._name === n);
     // #1391 系教训：手写/扩展 prefab 必须过三向接线断言（ChatBox 里全是裸 Graphics + Label 静态件）
-    for (const p of ["MessageAnchor", "Chip", "InputFrame", "SendButton", "BackButton", "TabWorld", "TabMap", "TabGuild", "TabPrivate"]) {
+    for (const p of ["MessageAnchor", "Chip", "InputFrame", "SendButton", "BackButton", "ClearButton", "TabWorld", "TabMap", "TabGuild", "TabPrivate"]) {
       check(`ChatBox 缺内容节点 ${p}`, !!chatByName(p));
     }
     check("ChatBox BackButton 默认隐藏（私聊会话态才显示）", chatByName("BackButton")._active === false);
+    // 稿 14-chat：356×302 常驻窗（无开关/无遮罩/无收起键）
+    const utOf = (n) => {
+      const node = chatByName(n);
+      const ut = (node?._components ?? []).map((r) => chatBox[r.__id__]).find((c) => c.__type__ === "cc.UITransform");
+      return ut?._contentSize;
+    };
+    check("ChatBox 根尺寸 = 稿 356×302", (() => {
+      const ut = utOf("ChatBox");
+      return ut?.width === 356 && ut?.height === 302;
+    })(), JSON.stringify(utOf("ChatBox")));
+    check("TabPrivate 67×22（装下未读角标），其余 44×22", utOf("TabPrivate")?.width === 67 && utOf("TabWorld")?.width === 44);
+    check("Chip 与 BackButton 同槽位互换显隐（−146,−127）", (() => {
+      const chip = chatByName("Chip")._lpos;
+      const back = chatByName("BackButton")._lpos;
+      return chip.x === -146 && chip.y === -127 && back.x === -146 && back.y === -127;
+    })());
+    check("ClearButton 带「清屏」文字", (() => {
+      const node = chatByName("ClearButton");
+      const labelStub = (node?._children ?? []).map((c) => chatBox[c.__id__]).find((o) => o._name === "Label");
+      if (!labelStub) return false;
+      const inst = chatBox[chatBox[labelStub._prefab.__id__].instance.__id__];
+      return (inst.propertyOverrides ?? []).some((r) => {
+        const ov = chatBox[r.__id__];
+        return ov.propertyPath?.[0] === "_string" && ov.value === "清屏";
+      });
+    })());
+    check("hud.ts 契约登记 clearButton", /clearButton: "ClearButton"/.test(hud));
     for (const p of ["Chip", "SendButton", "TabWorld"]) {
       const labelNode = chatByName(p)._children.map((c) => chatBox[c.__id__]).find((o) => o._name === "Label");
       check(`ChatBox ${p} 带文字子节点`, !!labelNode);

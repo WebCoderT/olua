@@ -13,7 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, appendTextInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
-const { addSpriteSlot, addCircle, addRoundPlate } = require("./lib/lib-parts.cjs");
+const { addSpriteSlot, addCircle } = require("./lib/lib-parts.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -41,9 +41,7 @@ const FILL_CIRCLE = uuidOf("ui/components/common/FillCircle.ts.meta");
 const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
 const TEXT_1 = color(237, 226, 204); // T.text[1] 主文字
 const TEXT_3 = color(237, 226, 204, 148); // T.text[3] 次要说明
-const TEXT_4 = color(237, 226, 204, 87); // T.text[4] 占位
 const GOLD_3 = color(194, 146, 69); // T.gold[3] 主金
-const GOLD_4 = color(232, 200, 135); // T.gold[4] 亮金（贵族档名 / 徽记首字）
 const LINE_1 = color(194, 146, 69, 36); // T.line[1] 极弱分隔线
 const SURFACE_3 = color(34, 26, 17, 140); // T.surface[3]，内观占位块（半透明）
 
@@ -59,14 +57,17 @@ const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
 // ── 布局配置快照（configs/layout/dialogs/character.ts、configs/layout/panels.ts、configs/layout/dialogs/frame.ts）──
-const PANEL = { width: 660, height: 520 };
+// 稿 06-role-info：760×570（内观 320×442 @(-197,8) / 装备两列 @7,67 / 属性栏 @264 / 底部条）
+const PANEL = { width: 760, height: 570 };
 const SLOT = 50;
-const SLOT_SPACING = 10;
+/** 竖列槽距（稿：槽 50 + 名称行，节奏 75）与横排槽距（60） */
+const SLOT_SPACING = 25;
+const SLOT_SPACING_ROW = 10;
 /** 三个槽位分组（position / size / horizontal 取自 equipmentSlotLayout.groups） */
 const GROUPS = {
-  left: { name: "equipment_slots_left", x: -286, y: 20, width: 50, height: 290, horizontal: false },
-  right: { name: "equipment_slots_right", x: 55, y: 20, width: 50, height: 290, horizontal: false },
-  bottom: { name: "equipment_slots_bottom", x: -126, y: -150, width: 170, height: 50, horizontal: true },
+  left: { name: "equipment_slots_left", x: 7, y: 45, width: 50, height: 350, horizontal: false },
+  right: { name: "equipment_slots_right", x: 67, y: 45, width: 50, height: 350, horizontal: false },
+  bottom: { name: "equipment_slots_bottom", x: 67, y: -180, width: 170, height: 50, horizontal: true },
 };
 /** 槽位顺序 = equipment_slots 表的 sort_order（配置快照），槽位名即 EQUIPMENT_TYPE */
 const SLOTS = {
@@ -101,36 +102,10 @@ const ATTRIBUTES = [
   ["taoistAttack", "道术攻击", "88"],
   ["hpRecover", "每秒回血", "12"],
 ];
-const ATTR_LIST = { name: "role_attributes", x: 165, y: 205, width: 158, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
-/** 四入口（roleInfoDialogLayout.attrButton / socialButton / fashionButton / rebirthButton + entryButton） */
-const ENTRIES = [
-  { name: "role_attr_button", x: 285, y: 40, text: "属 性" },
-  { name: "role_social_button", x: 285, y: 0, text: "社 交" },
-  { name: "role_fashion_button", x: 285, y: -40, text: "时 装" },
-  // 转生（#1781）：接在「时 装」下面一格，与前三颗同宽同档
-  { name: "role_rebirth_button", x: 285, y: -80, text: "转 生" },
-];
+const ATTR_LIST = { name: "role_attributes", x: 264, y: 229, width: 186, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
+/** 属性入口：新稿没有入口列（社交 / 时装 / 转生 / 自动穿戴都不在 06 稿里）—— 单键居中进底部空条 */
+const ENTRIES = [{ name: "role_attr_button", x: 0, y: -240, text: "属 性" }];
 const ENTRY_SIZE = { width: 84, height: 32, fontSize: 12 };
-
-/**
- * 贵族 / 充值进度 / 转生信息区（#1810）
- *
- * 抄 `configs/layout/dialogs/character.ts` 的 `roleInfoDialogLayout.nobleInfo`。
- * **所有静态件都在这里生成**（Circle / TextLabel / RoundPlate / RatioBar 的 lib 实例），
- * 运行时 `RoleInfoBody` 只传字符串与 ratio —— 不再有代码手拼的 NobleInfoPanel。
- */
-const NOBLE = {
-  name: "noble_info",
-  x: 165,
-  y: -84,
-  w: 158,
-  h: 150,
-  badge: { name: "noble_badge", x: 0, y: 52, d: 42, glyph: "noble_badge_glyph", fontSize: 16 },
-  tier: { name: "noble_tier_label", x: 0, y: 25, w: 158, h: 20, fontSize: 12 },
-  bar: { bg: "noble_progress_bg", fill: "noble_progress_fill", x: 0, y: 2, w: 140, h: 8 },
-  progress: { name: "noble_progress_label", x: 0, y: -18, w: 158, h: 18, fontSize: 10 },
-  rebirth: { name: "noble_rebirth_label", x: 0, y: -44, w: 158, h: 18, fontSize: 10 },
-};
 
 class PrefabBuilder {
   constructor(name) {
@@ -478,8 +453,8 @@ class PrefabBuilder {
   const rootUt = b.uiTransform(PANEL.width, PANEL.height, root);
 
   //#region 内观容器（运行时 RoleInShowView 挂进来，位置即改造前 dialog 上的 (-40, 53)）
-  const inShowSlot = b.node("in_show_slot", root, [], [], -40, 53);
-  const inShowSlotUt = b.uiTransform(200, 300, inShowSlot);
+  const inShowSlot = b.node("in_show_slot", root, [], [], -197, 8);
+  const inShowSlotUt = b.uiTransform(320, 442, inShowSlot);
   b.objs[inShowSlot]._components = [{ __id__: inShowSlotUt }];
   //#endregion
 
@@ -489,13 +464,13 @@ class PrefabBuilder {
     const group = GROUPS[key];
     const groupId = b.node(group.name, root, [], [], group.x, group.y);
     const groupUt = b.uiTransform(group.width, group.height, groupId);
-    const groupLayout = b.layout(groupId, { horizontal: group.horizontal, spacing: SLOT_SPACING });
+    const groupLayout = b.layout(groupId, { horizontal: group.horizontal, spacing: group.horizontal ? SLOT_SPACING_ROW : SLOT_SPACING });
     b.objs[groupId]._components = [{ __id__: groupUt }, { __id__: groupLayout }];
     const slots = SLOTS[key];
     const slotIds = [];
     slots.forEach(([type, imageSrc], index) => {
       // Layout 会重排，这里按同一算法先摆好（编辑器首帧 / 没开 Layout 时也正确）
-      const step = SLOT + SLOT_SPACING;
+      const step = SLOT + (group.horizontal ? SLOT_SPACING_ROW : SLOT_SPACING);
       const x = group.horizontal ? (index - (slots.length - 1) / 2) * step : 0;
       const y = group.horizontal ? 0 : group.height / 2 - SLOT / 2 - index * step;
       // 13 个装备槽各有自己的静态 spriteFrame：逐个保留原 uuid（#1795 换成 SpriteSlot 实例）
@@ -527,13 +502,13 @@ class PrefabBuilder {
     const rowLayout = b.layout(rowId, { horizontal: true, spacing: 10 });
     b.objs[rowId]._components = [{ __id__: rowUt }, { __id__: rowLayout }];
     // 行内三件（HORIZONTAL + spacing 10，宽度 10 + 50 + 78 + 2×10 = 158 正好铺满）
-    const dotId = addCircle(b, rowId, { name: "icon", x: -74, y: 0, w: 10, h: 10, fill: GOLD_3 });
-    const nameId = b.node("name", rowId, [], [], -34, 0);
-    const nameUt = b.uiTransform(50, ATTR_LIST.rowHeight, nameId);
+    const dotId = addCircle(b, rowId, { name: "icon", x: -88, y: 0, w: 10, h: 10, fill: GOLD_3 });
+    const nameId = b.node("name", rowId, [], [], -48, 0);
+    const nameUt = b.uiTransform(60, ATTR_LIST.rowHeight, nameId);
     const nameLabel = b.label(nameId, labelText, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 0, 1, white);
     b.objs[nameId]._components = [{ __id__: nameUt }, { __id__: nameLabel }];
-    const valueId = b.node("value", rowId, [], [], 40, 0);
-    const valueUt = b.uiTransform(78, ATTR_LIST.rowHeight, valueId);
+    const valueId = b.node("value", rowId, [], [], 44, 0);
+    const valueUt = b.uiTransform(98, ATTR_LIST.rowHeight, valueId);
     const valueLabel = b.label(valueId, sample, ATTR_LIST.rowFontSize, ATTR_LIST.rowHeight, 1, 1, white);
     b.objs[valueId]._components = [{ __id__: valueUt }, { __id__: valueLabel }];
     b.objs[rowId]._children = [{ __id__: dotId }, { __id__: nameId }, { __id__: valueId }];
@@ -542,56 +517,7 @@ class PrefabBuilder {
   b.objs[list]._children = listChildren.map((id) => ({ __id__: id }));
   //#endregion
 
-  //#region 贵族 / 充值进度 / 转生信息区（#1810：全 lib 实例静态件）
-  const noble = b.node(NOBLE.name, root, [], [], NOBLE.x, NOBLE.y);
-  const nobleUt = b.uiTransform(NOBLE.w, NOBLE.h, noble);
-  b.objs[noble]._components = [{ __id__: nobleUt }];
-  const nobleChildren = [];
-  // 徽记 = 金环（Circle 实例）+ 首字（TextLabel 实例，叠在圆心，不是代码画的圆）
-  nobleChildren.push(addCircle(b, noble, {
-    name: NOBLE.badge.name, x: NOBLE.badge.x, y: NOBLE.badge.y,
-    w: NOBLE.badge.d, h: NOBLE.badge.d, fill: GOLD_3,
-  }));
-  const badgeGlyph = b.text(NOBLE.badge.glyph, noble, {
-    x: NOBLE.badge.x, y: NOBLE.badge.y, w: NOBLE.badge.d, h: NOBLE.badge.d,
-    text: "贵", fontSize: NOBLE.badge.fontSize, color: GOLD_4,
-  });
-  nobleChildren.push(badgeGlyph);
-  // 档名 / 进度文案 / 转生行 = TextLabel 实例（代码只写 string）
-  const tierLabel = b.text(NOBLE.tier.name, noble, {
-    x: NOBLE.tier.x, y: NOBLE.tier.y, w: NOBLE.tier.w, h: NOBLE.tier.h,
-    text: "", fontSize: NOBLE.tier.fontSize, color: GOLD_4,
-  });
-  nobleChildren.push(tierLabel);
-  // 进度底条 = RoundPlate 实例；填充条 = RatioBar 实例（只传 ratio，样式归 prefab）
-  nobleChildren.push(addRoundPlate(b, noble, {
-    name: NOBLE.bar.bg, x: NOBLE.bar.x, y: NOBLE.bar.y, w: NOBLE.bar.w, h: NOBLE.bar.h,
-    fill: TEXT_4, lineWidth: 0, radius: 4,
-  }));
-  const progressBar = appendPrefabInstance(b, noble, {
-    rel: "ui/prefabs/lib/RatioBar.prefab",
-    name: NOBLE.bar.fill,
-    overrides: [
-      { node: "RatioBar", path: ["_name"], value: NOBLE.bar.fill },
-      { node: "RatioBar", path: ["_lpos"], value: vec3(NOBLE.bar.x, NOBLE.bar.y) },
-      { comp: "RatioBar|cc.UITransform", path: ["_contentSize"], value: size(NOBLE.bar.w, NOBLE.bar.h) },
-    ],
-  });
-  nobleChildren.push(progressBar);
-  const progressLabel = b.text(NOBLE.progress.name, noble, {
-    x: NOBLE.progress.x, y: NOBLE.progress.y, w: NOBLE.progress.w, h: NOBLE.progress.h,
-    text: "", fontSize: NOBLE.progress.fontSize, color: TEXT_3,
-  });
-  nobleChildren.push(progressLabel);
-  const rebirthLabel = b.text(NOBLE.rebirth.name, noble, {
-    x: NOBLE.rebirth.x, y: NOBLE.rebirth.y, w: NOBLE.rebirth.w, h: NOBLE.rebirth.h,
-    text: "", fontSize: NOBLE.rebirth.fontSize, color: TEXT_3,
-  });
-  nobleChildren.push(rebirthLabel);
-  b.objs[noble]._children = nobleChildren.map((id) => ({ __id__: id }));
-  //#endregion
-
-  //#region 三个入口按钮 = `lib/ToneButton.prefab` 实例（#1689：只传 props，外形归库件）
+  //#region 「属 性」入口按钮 = `lib/ToneButton.prefab` 实例（#1689：只传 props，外形归库件）
   const entryIds = [];
   for (const entry of ENTRIES) {
     const toneComp = scriptType("ui/components/common/ToneButton.ts.meta");
@@ -621,18 +547,9 @@ class PrefabBuilder {
     bottomSlots: null,
     attributeList: null,
     attrButton: null,
-    socialButton: null,
-    fashionButton: null,
-    rebirthButton: null,
-    // #1810：贵族区五个引用（四个 TextLabel 实例 + 一根 RatioBar 实例），只传数据
-    nobleBadgeGlyphNode: null,
-    nobleTierNode: null,
-    nobleProgressNode: null,
-    nobleRebirthNode: null,
-    nobleProgressBarNode: null,
   });
 
-  b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, noble, ...entryIds].map((id) => ({ __id__: id }));
+  b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
   // #1717 编辑时可见真壳：root children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
   appendPrefabInstance(b, root, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
@@ -647,14 +564,6 @@ class PrefabBuilder {
   b.objs[body].bottomSlots = { __id__: groupIds.bottom };
   b.objs[body].attributeList = { __id__: list };
   b.objs[body].attrButton = { __id__: entryIds[0] };
-  b.objs[body].socialButton = { __id__: entryIds[1] };
-  b.objs[body].fashionButton = { __id__: entryIds[2] };
-  b.objs[body].rebirthButton = { __id__: entryIds[3] };
-  b.objs[body].nobleBadgeGlyphNode = { __id__: badgeGlyph };
-  b.objs[body].nobleTierNode = { __id__: tierLabel };
-  b.objs[body].nobleProgressNode = { __id__: progressLabel };
-  b.objs[body].nobleRebirthNode = { __id__: rebirthLabel };
-  b.objs[body].nobleProgressBarNode = { __id__: progressBar };
 
   b.finish();
 }

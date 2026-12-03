@@ -15,9 +15,10 @@ import { ROLE_DATA_VERSION } from "./role-migration";
  * - **技能点给 1 点**（#828）：同样不是物品 —— 1 级时手上正好有「把某一个技能升到 2 级」
  *   的钱，开局就能看见技能面板里的升级按钮是活的；之后每升 1 级角色再 +1 点
  *   （`RolesService.settleLevelUp`）。给 0 的话新手第一眼看到的永远是「点数不足」。
- * - **「客户端配置才知道形状」的字段发空壳**：装备槽名（EQUIPMENT_TYPE 枚举）、
- *   背包尺寸（bagRow × bagCol）、快捷键按键码都在客户端配置里，服务端复制必然漂移 ——
- *   发空对象 / 空数组，客户端 `StorageManager.ensureRoleDefaults` 读档时按**当前配置**补齐。
+ * - **装备槽 / 背包发空壳**：装备槽名（EQUIPMENT_TYPE 枚举）与快捷键按键码是客户端配置
+ *   才知道形状的东西，发空对象 / 空数组，客户端 `StorageManager.ensureRoleDefaults` 读档时补齐。
+ *   背包（#1837）与仓库（#1830）不同：尺寸**服务端权威**（`BAG_ROWS × BAG_COLS` /
+ *   `WAREHOUSE_ROWS × WAREHOUSE_COLS`），老档的 `[]` 在第一次读写时由 `readBagGrid` 铺满。
  * - 等级钉 1 级；战斗属性由 `RolesService.applyAuthoritativeAttributes` 重算后回填
  *   （maxHp / 攻防 / 战斗力），`hp / mp` 按满值起。
  */

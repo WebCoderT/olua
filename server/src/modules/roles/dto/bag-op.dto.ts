@@ -2,7 +2,7 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import { RoleRow } from "../../../database/rows";
-import { ROLE_BAG_AXIS_MAX, ROLE_BAG_COUNT_MAX, ROLE_FIELD_VALUE_MAX_LENGTH } from "../role-data.util";
+import { ROLE_BAG_COUNT_MAX, ROLE_FIELD_VALUE_MAX_LENGTH, WAREHOUSE_CELL_COUNT, WAREHOUSE_COLS, WAREHOUSE_ROWS } from "../role-data.util";
 import { RoleDto } from "./role.dto";
 
 /**
@@ -14,20 +14,26 @@ import { RoleDto } from "./role.dto";
 export const BAG_OP_ACTIONS = ["equip", "unequip", "discard", "move", "tidy"] as const;
 export type BagOpAction = (typeof BAG_OP_ACTIONS)[number];
 
-/** 整理 / 搬运提交的一格（**稀疏**：只报有东西的格子，空格不报） */
+/**
+ * 整理 / 搬运提交的一格（**稀疏**：只报有东西的格子，空格不报）
+ *
+ * 这份 DTO 被背包（`BAG_ROWS × BAG_COLS`）与仓库（`WAREHOUSE_ROWS × WAREHOUSE_COLS`）共用，
+ * 所以这里的行列 / 条数上限取两者的**并集**（仓库更大），只当结构护栏；
+ * 真正的网格边界由服务端 `normalizeBagCells(..., bounds)` 按具体网格判（#1837）。
+ */
 export class BagOpCellDto {
-  @ApiProperty({ description: "行", minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1, example: 0 })
+  @ApiProperty({ description: "行", minimum: 0, maximum: WAREHOUSE_ROWS - 1, example: 0 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(WAREHOUSE_ROWS - 1)
   row!: number;
 
-  @ApiProperty({ description: "列", minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1, example: 3 })
+  @ApiProperty({ description: "列", minimum: 0, maximum: WAREHOUSE_COLS - 1, example: 3 })
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(WAREHOUSE_COLS - 1)
   col!: number;
 
   @ApiProperty({ description: "物品 id", example: "drug_1" })
@@ -64,20 +70,20 @@ export class BagOpDto {
   @IsIn(BAG_OP_ACTIONS as unknown as string[])
   action!: BagOpAction;
 
-  @ApiProperty({ description: "背包行（equip / discard）", required: false, minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1 })
+  @ApiProperty({ description: "背包行（equip / discard；背包固定 6 行）", required: false, minimum: 0, maximum: WAREHOUSE_ROWS - 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(WAREHOUSE_ROWS - 1)
   row?: number;
 
-  @ApiProperty({ description: "背包列（equip / discard）", required: false, minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1 })
+  @ApiProperty({ description: "背包列（equip / discard；背包固定 11 列）", required: false, minimum: 0, maximum: WAREHOUSE_COLS - 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(WAREHOUSE_COLS - 1)
   col?: number;
 
   @ApiProperty({ description: "装备槽位（unequip），如 cloth / weapon", required: false, example: "cloth" })
@@ -93,7 +99,7 @@ export class BagOpDto {
   })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(ROLE_BAG_AXIS_MAX * ROLE_BAG_AXIS_MAX)
+  @ArrayMaxSize(WAREHOUSE_CELL_COUNT)
   @ValidateNested({ each: true })
   @Type(() => BagOpCellDto)
   cells?: BagOpCellDto[];

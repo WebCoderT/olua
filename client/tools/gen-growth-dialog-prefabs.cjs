@@ -31,21 +31,21 @@ const TOKENS_JADE = color(111, 191, 142);
  * 这里只抄生成器要用的部分：左列表 / 中栏容器 / 右栏属性与消耗列 / 提示行 / 按钮 / 页脚。
  */
 const GEOM = {
-  width: 880,
-  height: 540,
-  /** growthCardList：216×392 @(-314,29)，卡片 212×46、gap 6、padding 3 */
-  list: { x: -314, y: 29, width: 216, height: 392, gap: 6, padding: 3, cardWidth: 212, cardHeight: 46 },
-  /** growthCenter：368×392 @(-4,29)，圆角 r2 */
-  center: { x: -4, y: 29, width: 368, height: 392 },
-  /** growthAttribute：右栏属性列顶边 (310,213)，宽 224 */
-  attribute: { x: 310, y: 213 },
-  /** growthCost：分隔线 y=-8、消耗行 -26、余额行 -50，两端 x 198/422（中心 310、宽 224） */
-  cost: { centerX: 310, leftX: 198, rightX: 422, width: 224, lineY: -8, costY: -26, balanceY: -50, height: 18 },
-  /** growthShowline：224×44 @(310,-140)，内边距 8、勾与字间距 8、勾 15 */
+  width: 800,
+  height: 460,
+  /** growthCardList：154×336 @(-302,6)，卡片 150×46、gap 6、padding 3 */
+  list: { x: -302, y: 6, width: 154, height: 336, gap: 6, padding: 3, cardWidth: 150, cardHeight: 46 },
+  /** growthCenter：404×336 @(-11,6)，圆角 r2 */
+  center: { x: -11, y: 6, width: 404, height: 336 },
+  /** growthAttribute：右栏属性列顶边 (291,174)，宽 176 */
+  attribute: { x: 291, y: 174 },
+  /** growthCost：分隔线 y=-8、消耗行 -26、余额行 -50，两端 x 203/379（中心 291、宽 176） */
+  cost: { centerX: 291, leftX: 203, rightX: 379, width: 176, lineY: -8, costY: -26, balanceY: -50, height: 18 },
   /** 提示行只给位置：框 / 金勾 / 文字几何全在 `lib/ShowLine.prefab`（#1689） */
-  showline: { x: 310, y: -140 },
-  /** growthUpgradeButton：224×46 @(310,-90)、16 号字 */
-  button: { x: 310, y: -90, width: 224, height: 46, fontSize: 16 },
+  /** 稿 17 面板脚部只留主按钮，提示行随内容收起（默认隐藏，文案仍由 setShowline 写） */
+  showline: { x: 0, y: -150 },
+  /** growthUpgradeButton：稿 `.panel-foot .btn` 220×36 @(0,-203)、16 号字 */
+  button: { x: 0, y: -203, width: 220, height: 36, fontSize: 16 },
 };
 
 /**
@@ -66,11 +66,11 @@ const KINDS = [
     center: "soul_center",
     list: "soul_list",
     stage: "soul_animation_slot",
-    stageShape: { kind: "rect", x: -4, y: 102, width: 300, height: 224, text: "战魂动画（帧）" },
+    stageShape: { kind: "rect", x: -11, y: 62, width: 300, height: 224, text: "战魂动画（帧）" },
     info: {
-      name: { x: -4, y: -35 },
-      desc: { x: -4, y: -77 },
-      current: { x: -4, y: -113 },
+      name: { x: -11, y: -75 },
+      desc: { x: -11, y: -100 },
+      current: { x: -11, y: -153 },
       sample: { name: "烈焰战魂", desc: "以火为躯的战魂，攻击附带灼烧。\n进阶后灼烧层数与上限同步提升。", current: "当前：3 阶 · 烈焰战魂" },
     },
     infoSlot: "soul_info_slot",
@@ -93,11 +93,11 @@ const KINDS = [
     center: "title_center",
     list: "title_list",
     stage: "title_animation_slot",
-    stageShape: { kind: "rect", x: -4, y: 85, width: 300, height: 110, text: "称号名牌（帧）" },
+    stageShape: { kind: "rect", x: -11, y: 62, width: 300, height: 110, text: "称号名牌（帧）" },
     info: {
-      name: { x: -4, y: 5 },
-      desc: { x: -4, y: -37 },
-      current: { x: -4, y: -73 },
+      name: { x: -11, y: -18 },
+      desc: { x: -11, y: -43 },
+      current: { x: -11, y: -96 },
       sample: { name: "御前行走", desc: "可自由出入内廷的称号，全服可见。\n解锁后常显于角色头顶。", current: "当前：7 级 · 御前行走" },
     },
     infoSlot: "title_info_slot",
@@ -120,11 +120,11 @@ const KINDS = [
     center: "rank_center",
     list: "rank_list",
     stage: "rank_badge_slot",
-    stageShape: { kind: "circle", x: -4, y: 85, diameter: 150, text: "徽记" },
+    stageShape: { kind: "circle", x: -11, y: 62, diameter: 150, text: "徽记" },
     info: {
-      name: { x: -4, y: -15 },
-      desc: { x: -4, y: -57 },
-      current: { x: -4, y: -93 },
+      name: { x: -11, y: -38 },
+      desc: { x: -11, y: -63 },
+      current: { x: -11, y: -116 },
       sample: { name: "三等男爵", desc: "以战功授衔，衔名常显于头顶红字。\n晋升后军衔红字随之更换。", current: "当前：42 阶 · 三等男爵" },
     },
     infoSlot: "rank_info_slot",
@@ -147,11 +147,11 @@ const KINDS = [
     center: "rebirth_center",
     list: "rebirth_list",
     stage: "rebirth_badge_slot",
-    stageShape: { kind: "circle", x: -4, y: 85, diameter: 150, text: "徽记" },
+    stageShape: { kind: "circle", x: -11, y: 62, diameter: 150, text: "徽记" },
     info: {
-      name: { x: -4, y: -15 },
-      desc: { x: -4, y: -57 },
-      current: { x: -4, y: -93 },
+      name: { x: -11, y: -38 },
+      desc: { x: -11, y: -63 },
+      current: { x: -11, y: -116 },
       sample: { name: "第一转 · 破境", desc: "需要 1000 级；转生后等级扣掉门槛重练。\n累计等级不变，原图与原装备照样可用。", current: "已转生 1 次 · 累计等级 1010" },
     },
     infoSlot: "rebirth_info_slot",

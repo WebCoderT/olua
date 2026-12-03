@@ -20,51 +20,37 @@ export const bagDialogLayout = {
    * 稿的面板没有固定高度（`.wrap` 给了 500 但内容溢出可见），客户端弹窗有硬边界，
    * 所以取内容实际高度 540 —— 与 06/11/12/15 同档，**格子仍是 11×7=77、尺寸仍 50×50**。
    */
-  size: new Size(600, 540),
+  size: new Size(600, 460),
   /**
    * 格子计数行（稿 05-bag 的 `.count-line`）：左「已用 / 总数 格」，右操作提示，
    * f11 + text-4；两端坐标是**标签中心**（宽 250，内缘距面板边 20）
    */
   countLine: {
     /** 稿 05-bag 实测：计数行 675..1245 × 326..343，面板 660..1260 × 270..810 → 中心 y = +206 */
-    y: 206,
-    leftX: -160,
-    rightX: 160,
+    y: 165,
+    leftX: -240,
+    rightX: 140,
     width: 250,
     height: 14,
     fontSize: T.fontSize.f11,
     color: T.text[4],
   },
   /**
-   * 底部四个操作按钮（#1278：三键改四键 —— 「一键回收」移入自动回收弹窗，
-   * 原位改「自动回收」开关弹窗，新增「自动使用」开关弹窗；子件坐标以弹窗中心为原点）
+   * 底部三个操作按钮（稿 05-bag 的 `.panel-foot`：一键回收 / 一键整理 / 自动使用）
    *
-   * 118×36 键四枚 + 间距 14：中心 ±198 / ±66（四键总宽 514，面板 600 内边距 20 各留余量）；
-   * 按钮条中心距面板顶 485 → y = -215，与稿三键版一致
+   * #1837 起删掉「丢弃」键：丢弃改「按住物品拖出面板、松手弹确认框」
+   * （判定在 `BagGridView.onCellTouchEnd` → `isOutsideDropArea`）。
+   * 三枚 100×36 + 间距 6：中心 −106 / 0 / 106，脚部中心 y = −203。
    */
-  buttonSize: new Size(118, 36),
-  tidyButton: { name: "bag_tidy_button", position: new Vec2(-198, -215) },
+  buttonSize: new Size(100, 36),
+  tidyButton: { name: "bag_tidy_button", position: new Vec2(0, -203) },
   /**
    * 「自动回收」：开关自动回收弹窗（勾选清单 + 弹窗内一键回收，见 AutoRecycleDialog）
    * 背包满时的自动回收只收勾选的东西，未勾选的永远不会被自动回收
    */
-  autoRecycleButton: { name: "bag_auto_recycle_button", position: new Vec2(-66, -215) },
+  autoRecycleButton: { name: "bag_auto_recycle_button", position: new Vec2(-106, -203) },
   /** 「自动使用」：开关自动使用弹窗（勾选后背包里有就自动用，见 AutoUseDialog） */
-  autoUseButton: { name: "bag_auto_use_button", position: new Vec2(66, -215) },
-  /**
-   * 「丢弃」：**开关式**按钮 —— 点一下进入丢弃模式，再点退出（按钮文案随之在「丢弃 / 退出丢弃」间切换）
-   *
-   * 为什么用模式开关而不是「长按物品」「选中格子 + 确认框」：背包没有选中态，也不新增节点与鼠标监听
-   * （确认框盖在弹窗上要处理层级与穿透，见 utils/input 的按压归属）；模式开启后点击目标就是格子本身，最直观。
-   * 丢弃不可恢复，所以仍是**两步确认**：第一次点击只报物品名与数量并记住该格，再点同一格才真的丢；
-   * 超时、点了别的格子、点整理/回收、关弹窗都会放弃待确认状态
-   */
-  discardButton: {
-    name: "bag_discard_button",
-    position: new Vec2(198, -215),
-    /** 待确认状态保持时间（毫秒），到点自动放弃（与回收、删除角色同一套口径） */
-    confirmTimeout: 3000,
-  },
+  autoUseButton: { name: "bag_auto_use_button", position: new Vec2(106, -203) },
 };
 
 /**
@@ -78,17 +64,17 @@ export const warehouseDialogLayout = {
   name: "warehouse_dialog",
   title: "仓库",
   eyebrow: "仓库管理员",
-  size: new Size(600, 540),
+  size: new Size(600, 460),
   /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
   countLine: bagDialogLayout.countLine,
   buttonSize: bagDialogLayout.buttonSize,
   /** 底部唯一按钮：一键整理（居中摆放，y 与背包按钮条同高） */
-  tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -215) },
+  tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -203) },
   /** 网格可视区（28 行内容套滚动视图；尺寸比网格可视内容各多 6px —— 四边留 3px 边框余量，#1104 同款坑） */
   grid: {
     name: "warehouse_scroll",
-    position: new Vec2(0, 6),
-    size: new Size(576, 368),
+    position: new Vec2(0, -15),
+    size: new Size(576, 321),
   },
 };
 
@@ -111,14 +97,14 @@ export const autoRecycleDialogLayout = {
   name: "auto_recycle_dialog",
   title: "自动回收",
   eyebrow: "自动 · 背包",
-  size: new Size(520, 540),
+  size: new Size(520, 460),
   /** 顶部说明行（勾选语义一句话） */
-  hint: { y: 226, fontSize: T.fontSize.f11, color: T.text[4], width: 480, height: 16 },
+  hint: { y: 130, fontSize: T.fontSize.f11, color: T.text[4], width: 478, height: 16 },
   /** 部位×等级段滚动清单（#1104 坑：滚动区四边留 3px，防首行贴上裁剪线） */
   list: {
     name: "auto_recycle_list",
-    position: new Vec2(0, 24),
-    size: new Size(480, 320),
+    position: new Vec2(0, -23),
+    size: new Size(478, 265),
     padding: 3,
     rowHeight: 24,
     rowSpacing: 3,
@@ -132,9 +118,9 @@ export const autoRecycleDialogLayout = {
   /** 部位节标题行（标题 = 部位名，勾选行都归在它下面） */
   sectionTitle: { height: 26, fontSize: T.fontSize.f13, color: T.gold[3] },
   /** 「一键回收」按钮：按当前勾选清单立即执行（两步确认保留；与开关同一排，按钮在左） */
-  recycleButton: { name: "auto_recycle_now_button", position: new Vec2(-98, -206), confirmTimeout: 3000 },
+  recycleButton: { name: "auto_recycle_now_button", position: new Vec2(-40, -207), confirmTimeout: 3000 },
   /** 「自动回收」开关：开启后持续扫描背包，回收勾选的部位 × 等级段（按钮在左、开关在右） */
-  autoToggle: { name: "auto_recycle_toggle_row", position: new Vec2(102, -206), width: 150, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
+  autoToggle: { name: "auto_recycle_toggle_row", position: new Vec2(60, -207), width: 140, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
 };
 
 //#endregion
@@ -153,12 +139,12 @@ export const autoUseDialogLayout = {
   name: "auto_use_dialog",
   title: "自动使用",
   eyebrow: "自动 · 背包",
-  size: new Size(520, 480),
-  hint: { y: 196, fontSize: T.fontSize.f11, color: T.text[4], width: 480, height: 16 },
+  size: new Size(520, 420),
+  hint: { y: 110, fontSize: T.fontSize.f11, color: T.text[4], width: 478, height: 16 },
   list: {
     name: "auto_use_list",
-    position: new Vec2(0, 28),
-    size: new Size(480, 330),
+    position: new Vec2(0, -49),
+    size: new Size(478, 276),
     padding: 3,
     rowHeight: 24,
     rowSpacing: 3,
@@ -169,7 +155,7 @@ export const autoUseDialogLayout = {
     columns: 3,
     columnGap: 6,
   },
-  emptyTip: { position: new Vec2(0, 28), size: new Size(400, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  emptyTip: { position: new Vec2(0, -49), size: new Size(400, 20), fontSize: T.fontSize.f12, color: T.text[3] },
 };
 
 //#endregion
@@ -191,7 +177,6 @@ export const bagDialogPrefab = {
     tidyButton: "bag_tidy_button",
     autoRecycleButton: "bag_auto_recycle_button",
     autoUseButton: "bag_auto_use_button",
-    discardButton: "bag_discard_button",
     countLabel: "bag_count_label",
     countHint: "bag_count_hint",
   },
@@ -269,9 +254,9 @@ export const mallDialogLayout = {
   name: "mall_dialog",
   title: "商城",
   eyebrow: "快捷键 · M",
-  size: new Size(850, 540),
+  size: new Size(600, 480),
   /** 绑定元宝余额胶囊（稿 .balance：金点 + 文字，右上角） */
-  balance: { position: new Vec2(289, 195), size: new Size(200, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, /** 金点/文字块在胶囊内的 x 与宽（#1115 批次 3 收编组件内联） */ dotX: -84, labelX: 10, labelWidth: 166 },
+  balance: { position: new Vec2(204, 170), size: new Size(145, 28), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, /** 金点/文字块在胶囊内的 x 与宽（#1115 批次 3 收编组件内联） */ dotX: -58, labelX: -40, labelWidth: 122 },
   /**
    * 分类页签（#758：一排横排按钮，居中均分；挂在弹窗上、卡片区外 —— 换分类时页签不重建）
    *
@@ -280,19 +265,19 @@ export const mallDialogLayout = {
    * 选中页签 = 金描边金字，未选中 = 灰描边 + 压暗（refreshTabs 重描）。
    */
   tabs: {
-    position: new Vec2(0, 154),
-    size: new Size(88, 28),
+    position: new Vec2(0, 128),
+    size: new Size(96, 32),
     /** 页签宽度上限（= 配置宽度）与下限：分类多到排不下时先压到这个宽度，再窄名字就认不出了 */
-    maxWidth: 380,
+    maxWidth: 558,
     minWidth: 40,
     fontSize: T.fontSize.f12,
-    gap: 8,
+    gap: 4,
     inactiveOpacity: 140,
   },
   /** 商品卡片区（分页显示，每页只建 columns × rowsPerPage 张卡片；区中心即卡片坐标原点） */
-  list: { name: "mall_list", position: new Vec2(0, 7), size: new Size(802, 238) },
+  list: { name: "mall_list", position: new Vec2(0, -43), size: new Size(558, 287) },
   /** 分类下没有商品时的空提示（居中，与页签/卡片同层） */
-  emptyTip: { name: "mall_empty_tip", position: new Vec2(0, 7), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  emptyTip: { name: "mall_empty_tip", position: new Vec2(0, -43), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
   /**
    * 商品卡片（一行 columns 张均分列表宽；单卡 260×114 = 稿 .gcard）
    *
@@ -303,7 +288,7 @@ export const mallDialogLayout = {
     columns: 3,
     gapX: 10,
     gapY: 10,
-    height: 114,
+    height: 138,
     padding: 12,
     /** 顶行左侧图标（稿 .fig：46×46 圆角小图，装备/物品图标按快照取图） */
     iconSize: new Size(46, 46),
@@ -331,12 +316,12 @@ export const mallDialogLayout = {
     buttonSize: new Size(64, 24),
     gap: 8,
     /** 页码（第 X / Y 页） */
-    pageIndicator: { name: "mall_page_indicator", position: new Vec2(0, -138), size: new Size(100, 24), fontSize: T.fontSize.f12, color: T.text[3] },
+    pageIndicator: { name: "mall_page_indicator", position: new Vec2(0, -170), size: new Size(100, 24), fontSize: T.fontSize.f12, color: T.text[3] },
     /** 四个翻页按钮（首 / 上 / 下 / 末） */
-    firstButton: { name: "mall_first_page_button", position: new Vec2(-162, -138) },
-    prevButton: { name: "mall_prev_page_button", position: new Vec2(-90, -138) },
-    nextButton: { name: "mall_next_page_button", position: new Vec2(90, -138) },
-    lastButton: { name: "mall_last_page_button", position: new Vec2(162, -138) },
+    firstButton: { name: "mall_first_page_button", position: new Vec2(-162, -170) },
+    prevButton: { name: "mall_prev_page_button", position: new Vec2(-90, -170) },
+    nextButton: { name: "mall_next_page_button", position: new Vec2(90, -170) },
+    lastButton: { name: "mall_last_page_button", position: new Vec2(162, -170) },
   },
 };
 
@@ -384,26 +369,26 @@ export const lotteryDialogLayout = {
   name: "lottery_dialog",
   title: "抽奖",
   eyebrow: "快捷键 · Y",
-  size: new Size(760, 520),
+  size: new Size(760, 460),
   /** 顶部小结：奖池名 + 每抽消耗（开奖后换成「本次获得」） */
-  summary: { position: new Vec2(-110, 208), size: new Size(460, 20), fontSize: T.fontSize.f14, color: T.text[1], hAlign: 1 },
+  summary: { position: new Vec2(-110, 154), size: new Size(460, 20), fontSize: T.fontSize.f14, color: T.text[1], hAlign: 1 },
   /** 绑定元宝余额胶囊（右上角，与商城同款结构：金点 + 文字） */
-  balance: { position: new Vec2(294, 208), size: new Size(180, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -70, labelX: 6, labelWidth: 150 },
+  balance: { position: new Vec2(294, 154), size: new Size(180, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -70, labelX: 6, labelWidth: 150 },
   /** 奖池页签条（TabBar.prefab，条根摆到本位置；条内按 setup 居中均分） */
-  tabs: { position: new Vec2(0, 168), itemWidth: 120, itemHeight: 28, fontSize: T.fontSize.f12, gap: 8 },
+  tabs: { position: new Vec2(0, 120), itemWidth: 120, itemHeight: 28, fontSize: T.fontSize.f12, gap: 8 },
   /** 奖品滚动列表（视口 + 顶对齐内容容器都烘在 prefab；行往 content 下挂） */
-  list: { name: "lottery_list", position: new Vec2(0, 10), size: new Size(712, 300), rowSpacing: 4, padding: 4 },
+  list: { name: "lottery_list", position: new Vec2(0, -29), size: new Size(718, 242), rowSpacing: 4, padding: 4 },
   /** 没有可用奖池时的空提示（居中，prefab 里默认隐藏） */
-  emptyTip: { name: "lottery_empty_tip", position: new Vec2(0, 10), size: new Size(320, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  emptyTip: { name: "lottery_empty_tip", position: new Vec2(0, -29), size: new Size(320, 20), fontSize: T.fontSize.f12, color: T.text[3] },
   /**
    * 页脚：今日次数（左）+ 单抽 / 十连（右，gold 档）；开奖后两颗抽奖键隐藏、
    * 同位置的「返回」键亮出（回到奖池陈列）
    */
   footer: {
-    drawnToday: { name: "lottery_drawn_today", position: new Vec2(-210, -196), size: new Size(360, 16), fontSize: T.fontSize.f12, color: T.text[3], hAlign: 0 },
-    drawOne: { position: new Vec2(190, -196), size: new Size(130, 40), fontSize: T.fontSize.f14 },
-    drawTen: { position: new Vec2(330, -196), size: new Size(130, 40), fontSize: T.fontSize.f14 },
-    back: { position: new Vec2(330, -196), size: new Size(130, 40), fontSize: T.fontSize.f14 },
+    drawnToday: { name: "lottery_drawn_today", position: new Vec2(-210, -177), size: new Size(360, 16), fontSize: T.fontSize.f12, color: T.text[3], hAlign: 0 },
+    drawOne: { position: new Vec2(190, -177), size: new Size(130, 40), fontSize: T.fontSize.f14 },
+    drawTen: { position: new Vec2(330, -177), size: new Size(130, 40), fontSize: T.fontSize.f14 },
+    back: { position: new Vec2(330, -177), size: new Size(130, 40), fontSize: T.fontSize.f14 },
   },
 };
 
@@ -426,13 +411,13 @@ export const npcShopDialogLayout = {
   name: "npc_shop_dialog",
   title: "商店",
   eyebrow: "NPC SHOP",
-  size: new Size(600, 480),
+  size: new Size(600, 460),
   /** 绑定元宝余额胶囊（几何与商城同款：金点 + 文字，右上角，右缘距面板 12） */
-  balance: { position: new Vec2(188, 186), size: new Size(200, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
+  balance: { position: new Vec2(188, 156), size: new Size(200, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
   /** 商品滚动列表（556×290：宽 = 面板 − 2×22 边距；顶 151 与胶囊底 171 间距 20） */
-  list: { name: "npc_shop_list", position: new Vec2(0, 6), size: new Size(556, 290), rowGap: 6 },
+  list: { name: "npc_shop_list", position: new Vec2(0, -21), size: new Size(558, 318), rowGap: 6 },
   /** 空态提示（货单为空 / 还没接数据源时显示，默认隐藏） */
-  emptyTip: { name: "npc_shop_empty_tip", position: new Vec2(0, 6), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  emptyTip: { name: "npc_shop_empty_tip", position: new Vec2(0, -21), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
   /**
    * 商品卡（`NpcShopCard.prefab`，130×112；卡内坐标以卡中心为原点，#1825 卡片化）
    *

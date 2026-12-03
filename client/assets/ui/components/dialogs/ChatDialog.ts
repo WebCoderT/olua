@@ -83,6 +83,17 @@ export default class ChatDialog extends BaseDialog {
   /** 频道 chip 的文字与返回按钮节点（prefab 静态件，运行时只改文字与显隐） */
   private chipLabel: Label | null = null;
   private backButton: Node | null = null;
+  /** 频道 chip 的节点（菜单开合与 chip/back 槽位互换要用） */
+  private chipNode: Node | null = null;
+  /** 频道菜单浮层（prefab 静态件 ChannelMenu，默认隐藏；运行时只接线与画选中态） */
+  private channelMenu: Node | null = null;
+  /**
+   * 清屏水位（稿 chat-tools 的清屏键）：每页记一个时间戳，这之前的消息**只从显示里滤掉**，
+   * 数据仍归 ChatStore（服务端帧落点）—— 重开窗也不回来，但切换页签不受影响
+   */
+  private clearedAt = new Map<ChatTab, number>();
+  /** MessageAnchor 相对窗中心的偏移（prefab 为准；动态内容的坐标减它） */
+  private anchorOffset: Vec2 = new Vec2();
   /** ChatStore 订阅（打开期间有效；关闭时退订） */
   private unsubscribe: (() => void) | null = null;
   /** 聊天窗 prefab（窗体 + 页签 + 输入行静态件，#1416 全 prefab 化） */
@@ -120,9 +131,10 @@ export default class ChatDialog extends BaseDialog {
     LayerManager.addToUILayer(this.dialog);
     this.createTabs();
     this.createInputRow();
-    // 动态内容挂 prefab 的 MessageAnchor（位于窗体中心上方 2px，与旧列表位置对齐）：
-    // 子内容坐标 = 原相对窗中心的坐标 − (0, 2)，重画前 clearChildren
+    // 动态内容挂 prefab 的 MessageAnchor（稿 .msgs 中心 y −8）：子内容坐标 =
+    // 原相对窗中心的坐标 − 锚点位置（偏移读节点实况，配置改锚点不用改这里），重画前 clearChildren
     const anchor = this.dialog.getChildByName(chatBoxPrefab.nodes.messageAnchor);
+    this.anchorOffset = anchor ? new Vec2(anchor.position.x, anchor.position.y) : new Vec2();
     this.body = UiHelper.createGroupNode(`${layout.name}_body`, new Vec2());
     (anchor ?? this.dialog).addChild(this.body);
     if (!anchor) console.warn("[chat] prefab 缺节点: MessageAnchor（动态内容挂到窗根的兜底分组上）");
@@ -137,6 +149,7 @@ export default class ChatDialog extends BaseDialog {
 
   /** 关闭窗（订阅退掉、气泡恢复；销毁与清引用在 BaseDialog.close） */
   protected onClose() {
+    this.closeChannelMenu();
     if (this.unsubscribe) {
       this.unsubscribe();
       this.unsubscribe = null;
@@ -182,6 +195,7 @@ export default class ChatDialog extends BaseDialog {
     this.tab = tab;
     ChatStore.markRead(tab);
     this.privatePeer = null; // 换页回到该页的初始态（私聊 = 选人页）
+    this.closeChannelMenu();
     this.paintTabs();
     this.refreshTabCaptions();
     this.paintChip();
@@ -226,16 +240,36 @@ export default class ChatDialog extends BaseDialog {
         UiHelper.applyDefaultFont(label);
         this.chipLabel = label;
       }
+      this.chipNode = chip;
       chip.on(Node.EventType.TOUCH_END, () => {
-        // 只在能直接发言的三个频道里循环（私聊要先选人，交给页签）
-        const cycle: ChatTab[] = ["world", "map", "guild"];
-        const at = cycle.indexOf(this.tab);
-        this.select(cycle[(at + 1) % cycle.length]);
+        // 稿 `.chan-menu`：点 chip 弹频道菜单（不再循环切换——四项都在菜单里点名）
+        if (this.channelMenu && isValid(this.channelMenu)) this.closeChannelMenu();
+        else this.openChannelMenu();
       }, this);
       SoundManager.bindClick(chip);
       blockClickThrough(chip);
     } else {
       console.warn(`[chat] prefab 缺节点: ${chatBoxPrefab.nodes.chip}`);
+    }
+
+    // 清屏键（稿 chat-tools）：只清当前页显示 —— filteredAt 水位 + 重画
+    const clearButton = dialog.getChildByName(chatBoxPrefab.nodes.clearButton);
+    if (clearButton) {
+      const clearSize = clearButton.getComponent(UITransform)!.contentSize;
+      const graphics = clearButton.getComponent(Graphics);
+      if (graphics) {
+        GameUiHelper.drawGlassPlate(graphics, clearSize, buttonStyle.radius, T.line[2], T.surface[1]);
+      }
+      const label = clearButton.getChildByName(chatBoxPrefab.labelNode)?.getComponent(Label) ?? null;
+      if (label) UiHelper.applyDefaultFont(label);
+      clearButton.on(Node.EventType.TOUCH_END, () => {
+        this.clearedAt.set(this.tab, Date.now());
+        this.renderMessages();
+      }, this);
+      SoundManager.bindClick(clearButton);
+      blockClickThrough(clearButton);
+    } else {
+      console.warn(`[chat] prefab 缺节点: ${chatBoxPrefab.nodes.clearButton}`);
     }
 
     // 输入框：EditBox 动态建（背景态多，不进 prefab）；底板（InputFrame）尺寸已序列化，重画配色
@@ -311,6 +345,47 @@ export default class ChatDialog extends BaseDialog {
     this.chipLabel.string = `${layout.texts.tabs[index]} ▾`;
   }
 
+  /**
+   * 频道菜单浮层（稿 `.chan-menu`：静态件在 ChatBox.prefab 的 ChannelMenu，默认隐藏；
+   * 底板与选项文字都在 prefab，运行时只接线点击与重画选中态 —— 位置与尺寸随 prefab）
+   */
+  private openChannelMenu() {
+    if (!this.dialog || this.channelMenu) return;
+    const menu = this.dialog.getChildByName(chatBoxPrefab.nodes.channelMenu);
+    if (!menu) {
+      console.warn(`[chat] prefab 缺节点: ${chatBoxPrefab.nodes.channelMenu}`);
+      return;
+    }
+    const nodes = new Map<ChatTab, Node>();
+    const labels = new Map<ChatTab, Node>();
+    TABS.forEach((tab, index) => {
+      const option = menu.getChildByName(chatBoxPrefab.nodes.channelOptions[index]);
+      if (!option) return;
+      const labelNode = option.getChildByName(chatBoxPrefab.labelNode);
+      if (labelNode) UiHelper.applyDefaultFont(labelNode.getComponent(Label)!);
+      option.on(Node.EventType.TOUCH_END, () => this.select(tab), this);
+      SoundManager.bindClick(option);
+      blockClickThrough(option);
+      nodes.set(tab, option);
+      labels.set(tab, labelNode ?? null);
+    });
+    // 选中态与页签同一套重画（tab-kit）：菜单里未选中行透明，只有当前频道画金底
+    paintTabStrip(nodes, labels, TABS, this.tab, {
+      ...layout.tabs,
+      y: 0,
+      sizes: TABS.map(() => layout.channelMenu.size),
+      idleFill: T.overlay.transparent,
+      idleBorder: T.overlay.transparent,
+    });
+    menu.active = true;
+    this.channelMenu = menu;
+  }
+
+  private closeChannelMenu() {
+    if (this.channelMenu && isValid(this.channelMenu)) this.channelMenu.active = false;
+    this.channelMenu = null;
+  }
+
   //#endregion
 
   //#region 渲染
@@ -340,11 +415,14 @@ export default class ChatDialog extends BaseDialog {
       const editBox = this.input.getComponent(EditBox);
       if (editBox) editBox.placeholder = placeholder;
     }
-    const all = this.tab === "private" && this.privatePeer
+    // chip ↔ back 同槽位互换：会话态盖住 chip（新窗 356 放不下第二颗脚部键）
+    if (this.chipNode) this.chipNode.active = !(this.tab === "private" && this.privatePeer);
+    const all = (this.tab === "private" && this.privatePeer
       ? ChatStore.conversationWith(this.privatePeer.roleId)
-      : ChatStore.list(this.tab);
-    // 列表挂 MessageAnchor 下的 body：坐标 = 原相对窗中心 − anchor 偏移 (0, 2)
-    const list = GameUiHelper.createScrollView(layout.list.name, new Vec2(0, layout.list.position.y - 2), layout.list.size);
+      : ChatStore.list(this.tab)
+    ).filter((entry) => entry.ts > (this.clearedAt.get(this.tab) ?? 0));
+    // 列表挂 MessageAnchor 下的 body：坐标 = 原相对窗中心 − 锚点偏移（prefab 实况）
+    const list = GameUiHelper.createScrollView(layout.list.name, new Vec2(layout.list.position.x - this.anchorOffset.x, layout.list.position.y - this.anchorOffset.y), layout.list.size);
     body.addChild(list);
     const content = list.getComponent(ScrollView)?.content;
     if (!content) return;
@@ -389,9 +467,16 @@ export default class ChatDialog extends BaseDialog {
   private renderPrivatePick() {
     const body = this.body;
     if (!body) return;
-    // 坐标 = 原相对窗中心 − MessageAnchor 偏移 (0, 2)
+    // 坐标 = 原相对窗中心 − MessageAnchor 偏移（prefab 实况）
     body.addChild(
-      UiHelper.createLabel("chat_pick_hint", layout.texts.pickHint, layout.titleColor, layout.titleFontSize, new Vec2(layout.privatePick.hint.position.x, layout.privatePick.hint.position.y - 2), layout.privatePick.hint.size),
+      UiHelper.createLabel(
+        "chat_pick_hint",
+        layout.texts.pickHint,
+        layout.titleColor,
+        layout.titleFontSize,
+        new Vec2(layout.privatePick.hint.position.x - this.anchorOffset.x, layout.privatePick.hint.position.y - this.anchorOffset.y),
+        layout.privatePick.hint.size,
+      ),
     );
     const candidates = new Map<string, ChatPeer>();
     for (const peer of ChatStore.privatePeers()) candidates.set(peer.roleId, peer);
@@ -399,7 +484,7 @@ export default class ChatDialog extends BaseDialog {
       if (!player.roleId || candidates.has(player.roleId)) continue;
       candidates.set(player.roleId, { accountId: player.accountId, roleId: player.roleId, username: player.name });
     }
-    const list = GameUiHelper.createScrollView(layout.privatePick.list.name, new Vec2(0, layout.privatePick.list.position.y - 2), layout.privatePick.list.size);
+    const list = GameUiHelper.createScrollView(layout.privatePick.list.name, new Vec2(layout.privatePick.list.position.x - this.anchorOffset.x, layout.privatePick.list.position.y - this.anchorOffset.y), layout.privatePick.list.size);
     body.addChild(list);
     const content = list.getComponent(ScrollView)?.content;
     if (!content) return;
@@ -477,6 +562,8 @@ export default class ChatDialog extends BaseDialog {
     this.tabLabels.clear();
     this.input = null;
     this.chipLabel = null;
+    this.chipNode = null;
     this.backButton = null;
+    this.channelMenu = null;
   }
 }

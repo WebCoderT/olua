@@ -79,11 +79,9 @@ try {
   const gameScene = read("assets/scenes/Game.scene");
   const tabItemSrc = read("assets/ui/components/dialogs/TabItem.ts");
   const zoneDialogSrc = read("assets/ui/components/dialogs/ZoneSelectDialog.ts");
-  const channelDialogSrc = read("assets/ui/components/dialogs/ChannelSelectDialog.ts");
   const reportDialogSrc = read("assets/ui/components/dialogs/ReportDialog.ts");
   const bodySources = {
     zone: read("assets/ui/components/dialogs/ZoneSelectBody.ts"),
-    channel: read("assets/ui/components/dialogs/ChannelSelectBody.ts"),
     report: read("assets/ui/components/dialogs/ReportDialogBody.ts"),
   };
 
@@ -95,7 +93,6 @@ try {
   const scriptTypeOf = (rel) => compressUuid(JSON.parse(read(rel)).uuid);
   const TYPES = {
     zoneBody: scriptTypeOf("assets/ui/components/dialogs/ZoneSelectBody.ts.meta"),
-    channelBody: scriptTypeOf("assets/ui/components/dialogs/ChannelSelectBody.ts.meta"),
     reportBody: scriptTypeOf("assets/ui/components/dialogs/ReportDialogBody.ts.meta"),
     glassPanel: scriptTypeOf("assets/ui/components/common/GlassPanel.ts.meta"),
     vectorPlate: scriptTypeOf("assets/ui/components/common/VectorPlate.ts.meta"),
@@ -109,7 +106,6 @@ try {
 
   // ── configs 布局块里的结构数字 ──
   const zoneBlock = blockOf(worldConfig, "zoneSelectLayout");
-  const channelBlock = blockOf(worldConfig, "channelSelectLayout");
   const reportBlock = blockOf(socialConfig, "reportDialogLayout");
 
   const zone = {
@@ -128,25 +124,6 @@ try {
     close: {
       x: single(zoneBlock, /closeButton: \{ name: "[^"]+", text: "[^"]+", position: new Vec2\((-?\d+),/, "zoneSelectLayout.closeButton.x"),
       y: single(zoneBlock, /closeButton: \{ name: "[^"]+", text: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "zoneSelectLayout.closeButton.y"),
-    },
-  };
-
-  const channel = {
-    panel: pair(channelBlock, /panel: \{ name: "[^"]+", size: new Size\((\d+), (\d+)\) \}/, "channelSelectLayout.panel.size"),
-    list: {
-      ...pair(channelBlock, /list: \{ name: "[^"]+", position: new Vec2\(-?\d+, -?\d+\), size: new Size\((\d+), (\d+)\) \}/, "channelSelectLayout.list.size"),
-      x: single(channelBlock, /list: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "channelSelectLayout.list.position.x"),
-      y: single(channelBlock, /list: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "channelSelectLayout.list.position.y"),
-    },
-    row: {
-      ...pair(channelBlock, /row: \{\s*size: new Size\((\d+), (\d+)\),/, "channelSelectLayout.row.size"),
-      gap: single(channelBlock, /row: \{\s*size: new Size\(\d+, \d+\),\s*\/\*\* 行间距[\s\S]*?\*\/\s*gap: (\d+),/, "channelSelectLayout.row.gap"),
-      radius: single(channelBlock, /row: \{[\s\S]*?radius: (\d+),/, "channelSelectLayout.row.radius"),
-      tag: pair(channelBlock, /row: \{[\s\S]*?tagSize: new Size\((\d+), (\d+)\)/, "channelSelectLayout.row.tagSize"),
-    },
-    close: {
-      x: single(channelBlock, /closeButton: \{ name: "[^"]+", text: "[^"]+", position: new Vec2\((-?\d+),/, "channelSelectLayout.closeButton.x"),
-      y: single(channelBlock, /closeButton: \{ name: "[^"]+", text: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "channelSelectLayout.closeButton.y"),
     },
   };
 
@@ -194,13 +171,6 @@ try {
       labelRefs: ["title", "hint"],
       buttonRefs: ["closeButtonNode"],
     },
-    channel: {
-      name: "ChannelSelectDialog",
-      body: TYPES.channelBody,
-      nodeRefs: ["list", "content", "rowTemplate", "tagTemplate"],
-      labelRefs: ["title", "hint"],
-      buttonRefs: ["closeButtonNode"],
-    },
     report: {
       name: "ReportDialog",
       body: TYPES.reportBody,
@@ -225,12 +195,11 @@ try {
   };
   const nodesOf = {
     zone: contractNodes(worldConfig, "zoneSelectDialogPrefab"),
-    channel: contractNodes(worldConfig, "channelSelectDialogPrefab"),
     report: contractNodes(socialConfig, "reportDialogPrefab"),
   };
 
   const prefabs = {};
-  for (const key of ["zone", "channel", "report"]) {
+  for (const key of ["zone", "report"]) {
     const group = contracts[key];
     console.log(`\n— A. ${group.name} 结构 —`);
     const objs = flattenText(read(`assets/ui/prefabs/dialogs/${group.name}.prefab`));
@@ -323,7 +292,7 @@ try {
 
     // —— 面板 ——
     const panel = byName(nodesOf[key].panel);
-    const expectedPanel = key === "report" ? report.panel : key === "zone" ? zone.panel : channel.panel;
+    const expectedPanel = key === "report" ? report.panel : zone.panel;
     check("面板是 lib/Panel.prefab 实例", isInstanceOf(objs, panel, "Panel"));
     const panelGeo = geometry(objs, panel);
     check("面板尺寸 = configs.panel.size", panelGeo.width === expectedPanel.width && panelGeo.height === expectedPanel.height, `${panelGeo.width}×${panelGeo.height}`);
@@ -346,7 +315,7 @@ try {
 
     // —— 滚动列表（选服 / 选线）——
     if (key !== "report") {
-      const listCfg = key === "zone" ? zone.list : channel.list;
+      const listCfg = zone.list;
       const list = byName(nodesOf[key].list);
       const listSize = sizeOf(list);
       check("滚动视口尺寸 = configs.list.size", listSize?.width === listCfg.width && listSize?.height === listCfg.height, `${listSize?.width}×${listSize?.height}`);
@@ -360,13 +329,13 @@ try {
       const layout = compOf(content, "cc.Layout");
       check("内容容器纵向 Layout", layout?._layoutType === 2);
       check("内容容器按内容自适应高度（CONTAINER）", layout?._resizeMode === 1);
-      const rowCfg = key === "zone" ? zone.row : channel.row;
+      const rowCfg = zone.row;
       check("行距 = configs.row.gap", layout?._spacingY === rowCfg.gap, `${layout?._spacingY}`);
 
       // 行模板：inactive + GlassPanel（旧工厂 createRoundedPanel 的载体）+ 尺寸 / 圆角
       const row = byName(nodesOf[key].row);
       check("行模板 inactive", overrideValue(objs, row, "_active") === false);
-      check("行模板在模板容器里（整块 inactive）", row?._parent?.__id__ === objs.indexOf(byName(key === "zone" ? "zone_select_templates" : "channel_select_templates")));
+      check("行模板在模板容器里（整块 inactive）", row?._parent?.__id__ === objs.indexOf(byName("zone_select_templates")));
       check("行底是 lib/GlassPanel.prefab 实例", isInstanceOf(objs, row, "GlassPanel"));
       const rowGeo = geometry(objs, row);
       check("行尺寸 = configs.row.size", rowGeo.width === rowCfg.width && rowGeo.height === rowCfg.height, `${rowGeo.width}×${rowGeo.height}`);
@@ -387,7 +356,7 @@ try {
     }
 
     // —— 取消按钮（三份都有）——
-    const closeCfg = key === "report" ? report.cancel : key === "zone" ? zone.close : channel.close;
+    const closeCfg = key === "report" ? report.cancel : zone.close;
     const closeNode = byName(key === "report" ? nodesOf[key].cancel : nodesOf[key].close);
     const closeTone = buttonPropsOf(objs, closeNode);
     check("取消按钮是 lib/ToneButton.prefab 实例（#1689：不许再手搓一份）", closeTone.isInstance);
@@ -460,17 +429,15 @@ try {
   // 注入点
   check("Login.ts 有 zoneSelectDialogPrefab 的 @property", /@property\(\{ type: Prefab \}\)\s*\n\s*zoneSelectDialogPrefab: Prefab \| null = null;/.test(loginSrc));
   check("Login.ts 在 start 里注入给 ZoneSelectBody", /ZoneSelectBody\.setPrefab\(this\.zoneSelectDialogPrefab\)/.test(loginSrc));
-  check("Game.ts 有 channelSelectDialogPrefab 的 @property", /@property\(\{ type: Prefab \}\)\s*\n\s*channelSelectDialogPrefab: Prefab \| null = null;/.test(gameSrc));
   check("Game.ts 有 reportDialogPrefab 的 @property", /@property\(\{ type: Prefab \}\)\s*\n\s*reportDialogPrefab: Prefab \| null = null;/.test(gameSrc));
-  check("Game.ts 在 start 里注入给两个 Body", /ChannelSelectBody\.setPrefab\(this\.channelSelectDialogPrefab\)/.test(gameSrc) && /ReportDialogBody\.setPrefab\(this\.reportDialogPrefab\)/.test(gameSrc));
+  check("Game.ts 在 start 里注入给 ReportDialogBody", /ReportDialogBody\.setPrefab\(this\.reportDialogPrefab\)/.test(gameSrc));
 
-  // 场景 uuid == meta（选服在 Login.scene，选线与举报在 Game）
+  // 场景 uuid == meta（选服在 Login.scene，举报在 Game）
   for (const [key, sceneText, sceneName] of [
     ["zone", loginScene, "Login.scene"],
-    ["channel", gameScene, "Game.scene"],
     ["report", gameScene, "Game.scene"],
   ]) {
-    const field = key === "zone" ? "zoneSelectDialogPrefab" : key === "channel" ? "channelSelectDialogPrefab" : "reportDialogPrefab";
+    const field = key === "zone" ? "zoneSelectDialogPrefab" : "reportDialogPrefab";
     const uuid = prefabs[key].meta.uuid;
     const re = new RegExp(`"${field}": \\{\\s*"__uuid__": "([0-9a-f-]+)"`, "m");
     const m = re.exec(sceneText);
@@ -481,7 +448,6 @@ try {
   // 三个弹窗：prefab 优先 + 缺件警告 + 退回旧路径
   for (const [key, src, bodyClass] of [
     ["zone", zoneDialogSrc, "ZoneSelectBody"],
-    ["channel", channelDialogSrc, "ChannelSelectBody"],
     ["report", reportDialogSrc, "ReportDialogBody"],
   ]) {
     check(`${key}：取 prefab 走 ${bodyClass}.getPrefab / mount`, new RegExp(`${bodyClass}\\.(getPrefab|mount)\\(`).test(src));
@@ -490,15 +456,14 @@ try {
     check(`${key}：有旧路径兜底`, /createLegacy|buildLegacy/.test(src));
   }
   check("选服两条路径共用 fillRows", (zoneDialogSrc.match(/this\.fillRows\(/g) || []).length === 2);
-  check("选线两条路径共用 fillRows", (channelDialogSrc.match(/this\.fillRows\(/g) || []).length === 2);
   check("举报改成门面（不再 extends Node）", !/class ReportDialog extends Node/.test(reportDialogSrc) && /public readonly node: Node/.test(reportDialogSrc));
   check("举报仍从 static open 挂到 UI 层", /static open\(options: ReportDialogOptions\)/.test(reportDialogSrc) && /addDialogToUILayer\(new ReportDialog\(options\)\.node\)/.test(reportDialogSrc));
   check("ToneButton.onTap 存在（按钮点击登记在调用点）", /public onTap\(handler: \(\) => void/.test(read("assets/ui/components/common/ToneButton.ts")));
   check("TabStrip.setup 存在（一条实例一次交全 keys / texts / active / onSelect）", /public setup</.test(read("assets/ui/components/dialogs/TabStrip.ts")));
   check("举报类别点击走 TabBar.setup 的 onSelect", /tabBar\?\.setup\(\{/.test(bodySources.report) && /onSelect: \(key\) => this\.selectCategory\(reportCategories\.indexOf\(key\)\)/.test(bodySources.report));
   check("举报输入框仍走 UiHelper.createInputBox", /UiHelper\.createInputBox\(/.test(bodySources.report));
-  check("三个 Body 都在 onLoad 里补默认字体", ["zone", "channel", "report"].every((k) => /applyDefaultFont/.test(bodySources[k])));
-  check("选服 / 选线的滚动区在 onLoad 里拦穿透", /blockClickThrough\(this\.list\)/.test(bodySources.zone) && /blockClickThrough\(this\.list\)/.test(bodySources.channel));
+  check("两个 Body 都在 onLoad 里补默认字体", ["zone", "report"].every((k) => /applyDefaultFont/.test(bodySources[k])));
+  check("选服的滚动区在 onLoad 里拦穿透", /blockClickThrough\(this\.list\)/.test(bodySources.zone));
   //#endregion
 
   //#region C. 反证
@@ -514,7 +479,7 @@ try {
     const m = /"zoneSelectDialogPrefab": \{\s*"__uuid__": "([0-9a-f-]+)"/.exec(loginScene);
     return !!m && m[1] !== "00000000-0000-0000-0000-000000000000";
   })());
-  check("反证：prefab 之间 uuid 互不相同", new Set(Object.values(prefabs).map((p) => p.meta.uuid)).size === 3);
+  check("反证：prefab 之间 uuid 互不相同", new Set(Object.values(prefabs).map((p) => p.meta.uuid)).size === 2);
   //#endregion
 } catch (error) {
   failures += 1;
@@ -526,4 +491,4 @@ if (failures > 0) {
   console.log(`FAIL：${failures} 条断言未通过`);
   process.exit(1);
 }
-console.log("PASS：整块弹窗 prefab 化（选服 / 选线 / 举报）");
+console.log("PASS：整块弹窗 prefab 化（选服 / 举报；选线已随不分线退役）");

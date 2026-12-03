@@ -104,12 +104,12 @@ export const mapTeleportDialogPrefab = {
 
 //#region 小地图弹窗（当前地图的整图预览）
 
-/** 弹窗尺寸 720×520（ui.css --dlg-w-lg 一级；19-world-map 稿） */
+/** 弹窗尺寸 600×360（稿 19-map：地图画布 558×206 + 提示行，400 档宽高） */
 
 export const mapPreviewDialogLayout = {
   name: "map_preview_dialog",
   eyebrow: "世界地图",
-  size: new Size(720, 520),
+  size: new Size(600, 360),
   /** 标题兜底文案（正常显示当前地图名，见 SmallMap 传入） */
   title: "小地图",
   /**
@@ -128,7 +128,7 @@ export const mapPreviewDialogLayout = {
    * 这一块同时是**缩放视口**的尺寸（`map_viewport`，Mask 按它裁剪）：放大后的图溢出的部分
    * 被裁掉，不会盖到标题栏（#1506）。
    */
-  preview: { name: "map_preview", position: new Vec2(0, -10), maxSize: new Size(680, 420) },
+  preview: { name: "map_preview", position: new Vec2(0, 21), maxSize: new Size(558, 206) },
   /**
    * 视图缩放（#1506 用户要求「可以自由放大缩小拖拽地图」）
    *
@@ -147,9 +147,10 @@ export const mapPreviewDialogLayout = {
    * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
    */
   hint: {
-    text: "左键寻路 · 右键传送 · 滚轮缩放 · 拖拽移动",
-    inset: 16,
-    size: new Size(660, 20),
+    /** 稿 19-map 原文（缩放 / 拖拽仍可用，只是不再挤进这一行） */
+    text: "左键 点击自动寻路 · 右键 点击直接传送",
+    inset: 8,
+    size: new Size(558, 17),
     fontSize: T.fontSize.f11,
     color: T.gold[4],
   },
@@ -363,74 +364,3 @@ export const zoneSelectDialogPrefab = {
 
 //#region 社交 · 帮会（#388）
 
-/**
- * 帮会弹窗（社交面板的第一页；好友 / 敌人 / 附近在 #389 补成同框多页）
- *
- * 两种形态共用一个弹窗，按「有没有帮会」切换：
- * - **未加入**：创建帮会（输入框 + 按钮）+ 全部帮会列表（每行一个「申请」）
- * - **已加入**：帮会信息头 + 公告（干部可改）+ 成员名单 + 待审批（干部可见）+ 退出 / 解散
- *
- * 列表行是「整行一条」的横排（不是网格）：滚动区 content 自带纵向 Layout，
- * 直接 addChild 就按行往下排，行内位置以**行中心**为原点（见 row.*）。
- */
-
-export const channelSelectLayout = {
-  name: "channel_select_dialog",
-  /** 眉题（「副标题必须有」，全弹窗统一 `.panel-eyebrow` 口径） */
-  eyebrow: "频道",
-  maskColor: T.surface.scrim,
-  panel: { name: "channel_select_panel", size: new Size(420, 400) },
-  /** 标题（配色与选服弹窗同一套） */
-  titleLabel: { name: "channel_select_title", position: new Vec2(0, 170), size: new Size(360, 28), fontSize: T.fontSize.f18, color: T.ember[4] },
-  /** 说明行：告诉玩家换线意味着什么（各线怪物与掉落独立，人挤就换线） */
-  hint: { position: new Vec2(0, 142), size: new Size(380, 20), fontSize: T.fontSize.f12, color: T.text[3] },
-  /** 线列表（纵向滚动；行高与间距见 row） */
-  list: { name: "channel_select_list", position: new Vec2(0, -8), size: new Size(372, 240) },
-  row: {
-    size: new Size(368, 52),
-    /** 行间距（滚动区 content 的 Layout.spacingY） */
-    gap: 10,
-    fill: T.surface[1],
-    border: T.surface[3],
-    /** 当前所在线的高亮描边（与选服弹窗「上次在」同一套金色） */
-    currentBorder: T.gold[4],
-    radius: 6,
-    /** 线名（左列） */
-    nameX: -120,
-    nameSize: new Size(180, 22),
-    nameFontSize: 16,
-    nameColor: T.text[1],
-    /** 「当前」角标（贴右） */
-    tagX: 140,
-    tagSize: new Size(52, 20),
-    tagFontSize: 11,
-    tagFill: T.line[2],
-    tagBorder: T.line[3],
-    tagColor: T.gold[4],
-  },
-  /** 取消按钮：打开选线窗不等于必须换 */
-  closeButton: { name: "channel_select_close_button", text: "取消", position: new Vec2(0, -158) },
-};
-
-/** 选线弹窗**本体** prefab 的节点契约（#1586 批 2c；形态同选服：整块弹窗、行是 inactive 模板） */
-export const channelSelectDialogPrefab = {
-  name: "ChannelSelectDialog",
-  nodes: {
-    mask: "channel_select_mask",
-    panel: "channel_select_panel",
-    eyebrow: "channel_select_panel_eyebrow",
-    title: "channel_select_title",
-    hint: "channel_select_hint",
-    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
-    list: "channel_select_list",
-    content: "channel_select_list_content",
-    /** 行模板（inactive）：行底 GlassPanel + 线名 + 「当前」角标模板 */
-    row: "channel_select_row",
-    rowName: "channel_select_row_name",
-    tag: "channel_select_tag",
-    tagLabel: "channel_select_tag_label",
-    close: "channel_select_close_button",
-  },
-};
-
-//#endregion

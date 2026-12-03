@@ -2,7 +2,8 @@ import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { IsArray, IsIn, IsInt, IsObject, IsOptional, IsString, Length, Max, Min, ValidateNested } from "class-validator";
 import {
-  ROLE_BAG_AXIS_MAX,
+  BAG_COLS,
+  BAG_ROWS,
   ROLE_FIELD_VALUE_MAX_LENGTH,
   ROLE_LEVEL_MAX,
   ROLE_NAME_MAX_LENGTH,
@@ -21,16 +22,16 @@ import { ADMIN_NUMBER_FIELD_MAX } from "./query.dto";
  * 所以这里必须声明成 DTO 并挂 `@ValidateNested` + `@Type`。
  */
 export class RoleBagCellDto {
-  @ApiProperty({ description: `格子行号（0 ~ ${ROLE_BAG_AXIS_MAX - 1}）`, minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1 })
+  @ApiProperty({ description: `格子行号（0 ~ ${BAG_ROWS - 1}；背包固定 ${BAG_ROWS} 行）`, minimum: 0, maximum: BAG_ROWS - 1 })
   @IsInt({ message: "背包格子行号必须是整数" })
   @Min(0, { message: "背包格子行号不能为负" })
-  @Max(ROLE_BAG_AXIS_MAX - 1, { message: `背包格子行号最大为 ${ROLE_BAG_AXIS_MAX - 1}` })
+  @Max(BAG_ROWS - 1, { message: `背包格子行号最大为 ${BAG_ROWS - 1}` })
   row: number;
 
-  @ApiProperty({ description: `格子列号（0 ~ ${ROLE_BAG_AXIS_MAX - 1}）`, minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1 })
+  @ApiProperty({ description: `格子列号（0 ~ ${BAG_COLS - 1}；背包固定 ${BAG_COLS} 列）`, minimum: 0, maximum: BAG_COLS - 1 })
   @IsInt({ message: "背包格子列号必须是整数" })
   @Min(0, { message: "背包格子列号不能为负" })
-  @Max(ROLE_BAG_AXIS_MAX - 1, { message: `背包格子列号最大为 ${ROLE_BAG_AXIS_MAX - 1}` })
+  @Max(BAG_COLS - 1, { message: `背包格子列号最大为 ${BAG_COLS - 1}` })
   col: number;
 
   @ApiProperty({ description: "物品 id（客户端 configs/items 的 key）", example: "1001" })

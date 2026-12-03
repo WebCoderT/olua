@@ -8,7 +8,7 @@ import { Role } from "../../../entities/Role";
 import { RELATION_SHIP } from "../../../types/role";
 import { roleInfoBarLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
-import { nobleDisplayTextOf } from "../../../configs/noble-display";
+import { nobleProgress } from "../../../configs/game-config";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import { roleInfoBarPrefab } from "../../../configs/layout/hud";
@@ -53,11 +53,10 @@ export default class RoleInfoBar extends Node {
   /** 实时通道状态订阅的退订函数（dispose 时先退订，#1188 口径） */
   private offRealtimeStatus: (() => void) | null = null;
   /**
-   * 贵族徽记 / 转生小标（#1810）：静态件在 prefab，这里只持数据出口
+   * 贵族行（#1837 稿：纯文字「贵族 + 档名」）：静态件在 prefab，这里只持档名值的数据出口
    */
-  private nobleBadgeGlyphLabel: Label | null = null;
-  private nobleRebirthLabel: Label | null = null;
-  private nobleRebirthNode: Node | null = null;
+  private nobleTierValueLabel: Label | null = null;
+  private nobleTierNode: Node | null = null;
   /** 是否为本人信息栏（本人贴左上角，其他玩家固定在屏幕中心） */
   private isSelf: boolean;
   /** 上一次显示的战斗力（变化检测基准；构造时初始化，首次刷新不弹 ±提示） */
@@ -107,8 +106,9 @@ export default class RoleInfoBar extends Node {
     this.avatar = sprite(nodes.avatar)!;
 
     // 动态填值（颜色字号、位置全部在 prefab，代码不覆写——#1359：Level 摆位听 prefab 的）
+    // #1837 稿：转生次数并入等级行（「1转100级」；0 转就是「100级」）
     this.nameLabel.string = role.name;
-    this.levelLabel.string = `${role.level} 级`;
+    this.levelLabel.string = role.reborn > 0 ? `${role.reborn}转${role.level}级` : `${role.level}级`;
     this.bindGoldCountLabel.string = role.bindGold.toString();
     this.combatLabel.string = role.combat.toString();
     this.applyAvatar(role);
@@ -124,13 +124,11 @@ export default class RoleInfoBar extends Node {
     // 图标直接挂 prefab 的 StatusIcons（#1760：排列交给该节点上的 Layout，中间不留空层）
     const statusRow = node(nodes.statusIcons);
     if (statusRow) RoleUIManager.registerStatusIconBar(new StatusIconBar(statusRow));
-    // #1810：贵族徽记 / 转生小标（静态件在 prefab；这里只写文案、active 与事件）
+    // #1837 稿：贵族行纯文字（「贵族 + 档名」），点整行开角色信息弹窗（原徽记圆的入口职责接管）
     if (this.isSelf) {
-      this.nobleBadgeGlyphLabel = label(nodes.nobleBadgeGlyph);
-      this.nobleRebirthLabel = label(nodes.nobleRebirth);
-      this.nobleRebirthNode = node(nodes.nobleRebirth);
-      const badgeNode = node(nodes.nobleBadge);
-      if (badgeNode) bindPointerAction(badgeNode, () => new RoleInfoDialog().open(), this);
+      this.nobleTierNode = node(nodes.nobleTier);
+      this.nobleTierValueLabel = label(nodes.nobleTierValue);
+      if (this.nobleTierNode) bindPointerAction(this.nobleTierNode, () => new RoleInfoDialog().open(), this);
       this.updateNobleInfo(role);
     }
   }
@@ -150,7 +148,7 @@ export default class RoleInfoBar extends Node {
   /** 数据变更后刷新显示（只填值，颜色字号、位置都不动） */
   updateRole(role: Role) {
     this.nameLabel.string = role.name;
-    this.levelLabel.string = `${role.level} 级`;
+    this.levelLabel.string = role.reborn > 0 ? `${role.reborn}转${role.level}级` : `${role.level}级`;
     this.bindGoldCountLabel.string = role.bindGold.toString();
     this.updateCombat(role.combat);
     this.applyAvatar(role);
@@ -158,17 +156,13 @@ export default class RoleInfoBar extends Node {
   }
 
   /**
-   * 贵族 / 转生显示（#1810）：只给 prefab 传数据（文案 / active），不碰任何样式。
-   * 文案走 `nobleDisplayTextOf`，与角色信息弹窗同源，不在 HUD 里另算一份。
+   * 贵族档名（#1837 稿）：只给 prefab 传数据，不碰任何样式。
+   * 有档位写档名（`nobles` 配置的 label，如「贵族1」），无档位显「0」（prefab 默认值，弱化色）
    */
   private updateNobleInfo(role: Role): void {
     if (!this.isSelf) return;
-    const text = nobleDisplayTextOf(role);
-    if (this.nobleBadgeGlyphLabel) this.nobleBadgeGlyphLabel.string = text.badge;
-    if (this.nobleRebirthNode) this.nobleRebirthNode.active = role.reborn > 0;
-    if (this.nobleRebirthLabel && role.reborn > 0) {
-      this.nobleRebirthLabel.string = getText("noble_hud_rebirth", { reborn: role.reborn });
-    }
+    const progress = nobleProgress(role.rechargeTotal);
+    if (this.nobleTierValueLabel) this.nobleTierValueLabel.string = progress.current ? progress.current.label : "0";
   }
 
   /** 职业/性别头像：spriteFrame 从 resources 动态加载（素材随包走，不固化进 prefab） */

@@ -26,7 +26,7 @@ import AnnouncementNoticeBody from "./AnnouncementNoticeBody";
  *
  * ## prefab 化（#1578）
  * 界面本体是 `ui/prefabs/dialogs/AnnouncementNoticeDialog.prefab`（遮罩 / 底板 / 眉题 / 标题 /
- * 列表槽位 / 条目模板 / 「我知道了」），由 `Login.announcementNoticePrefab` 注入
+ * 列表槽位 / 条目模板 / 「知道了」），由 `Login.announcementNoticePrefab` 注入
  * （这个弹窗只挂在登录场景，`Game` 不在场）。
  * 滚动区仍由 `UiHelper.createScrollView` 建进 prefab 的列表槽位；条目按模板克隆后写文案。
  * 未注入或 @property 引用不全时退回 `createLegacy`（行为与改造前一致）。
@@ -103,7 +103,7 @@ export default class AnnouncementNoticeDialog {
     slot.addChild(list);
   }
 
-  /** 旧路径：代码手拼遮罩 / 面板 / 标题 / 滚动列表 / 「我知道了」（prefab 缺失时的降级） */
+  /** 旧路径：代码手拼遮罩 / 面板 / 标题 / 滚动列表 / 「知道了」（prefab 缺失时的降级） */
   private createLegacy(views: AnnouncementView[]): Node {
     const dialog = new Node(layout.name);
     // 全屏尺寸 = 设计分辨率（与确认框同一口径）：本作只有一个分辨率，遮罩正好盖满屏幕
@@ -131,7 +131,7 @@ export default class AnnouncementNoticeDialog {
     clearChildren(content);
     views.forEach((view, index) => content.addChild(this.createItemLegacy(view, index)));
     panel.addChild(list);
-    // 「我知道了」：关掉即销毁（公告板里才是查阅全部公告的地方）
+    // 「知道了」：关掉即销毁（公告板里才是查阅全部公告的地方）
     const confirmButton = GameUiHelper.createMiddleButton(layout.confirmButton.name, layout.confirmButton.text, layout.confirmButton.position);
     confirmButton.on(Node.EventType.TOUCH_END, () => this.close(), this);
     panel.addChild(confirmButton);

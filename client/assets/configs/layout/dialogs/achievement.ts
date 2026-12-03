@@ -13,10 +13,10 @@ export const achievementDialogLayout = {
   name: "achievement_dialog",
   title: "成就",
   eyebrow: "荣誉",
-  size: new Size(580, 440),
+  size: new Size(600, 460),
   /** 顶部页签（三枚 96 宽 + 6 间距，整行居中；头部下沿 175 − 半行高 16 = 159） */
   tabs: {
-    y: 159,
+    y: 158,
     size: new Size(96, 32),
     radius: T.radius.r2,
     /** 三个页签的横坐标（与 achievementCategories 一一对应） */
@@ -30,20 +30,20 @@ export const achievementDialogLayout = {
   },
   /** 顶部小结（页签下方一行，居中；稿 `.asum`） */
   summary: {
-    position: new Vec2(0, 133),
-    size: new Size(500, 20),
+    position: new Vec2(0, 122),
+    size: new Size(558, 20),
     fontSize: T.fontSize.f11,
     color: T.text[4],
   },
-  /** 成就列表（顶 123，底 -177） */
+  /** 成就列表（顶 112，底 -220：视口 352 高，内容超出在框内滚动） */
   list: {
     name: "achievement_list",
-    position: new Vec2(0, -27),
-    size: new Size(536, 300),
+    position: new Vec2(0, -44),
+    size: new Size(558, 352),
   },
   /** 一行成就 */
   row: {
-    size: new Size(532, 60),
+    size: new Size(554, 60),
     gap: T.spacing.sp3,
     radius: T.radius.r2,
     fill: T.surface[1],
@@ -62,16 +62,16 @@ export const achievementDialogLayout = {
      * 行宽 532（半宽 266），`nameSize` 宽 280 → 中心 x 必须 ≥ −250 + 140 = −110 才不越出左缘。
      * 现在：名称/描述 bbox −250..30，进度 80..160，按钮 160..232（行内留白 34）。
      */
-    namePosition: new Vec2(-110, 12),
+    namePosition: new Vec2(-121, 12),
     nameSize: new Size(280, 20),
-    descPosition: new Vec2(-110, -12),
+    descPosition: new Vec2(-121, -12),
     descSize: new Size(280, 18),
-    progressPosition: new Vec2(120, 0),
+    progressPosition: new Vec2(131, 0),
     progressSize: new Size(80, 20),
     progressFontSize: T.fontSize.f13,
     progressColor: T.text[2],
     /** 状态按钮（领取 / 已领取 / 未达成） */
-    actionPosition: new Vec2(196, 0),
+    actionPosition: new Vec2(207, 0),
     actionSize: new Size(72, 24),
     actionRadius: T.radius.r1,
     claimFill: T.jadeDeep,

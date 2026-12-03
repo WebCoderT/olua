@@ -234,9 +234,9 @@ try {
       check("面板尺寸 override = configs 的 420×210", panelSize?.width === 420 && panelSize?.height === 210, `${panelSize?.width}×${panelSize?.height}`);
     } else {
       check("面板是 lib/Panel.prefab 实例", isInstanceOf(objs, panel, "Panel"));
-      check("面板尺寸 override = configs 的 640×460", (() => {
+      check("面板尺寸 override = configs 的 600×460（稿 10 `.notice`）", (() => {
         const g = geometry(objs, panel);
-        return g.width === 640 && g.height === 460;
+        return g.width === 600 && g.height === 460;
       })());
     }
 

@@ -23,18 +23,18 @@ import { T } from "./tokens";
  * 只写文字内容，不碰任何样式，故无颜色/字号配置）。
  */
 /**
- * HUD 头像旁的贵族徽记 + 转生小标（#1803 数据口径；#1810 静态件进 RoleInfoBar.prefab）
+ * HUD 左上角的贵族行（#1837 稿：纯文字「贵族 + 档名」，徽记圆已随新稿删）
  *
- * 徽记圆 / 首字 / 「N 转」三件都是 prefab 里的 lib 实例，本表是几何的单一来源，
- * `roleInfoBarPrefab.nodes` 给出逐段路径；`RoleInfoBar` 只按路径写文案 / active / 事件。
+ * 「贵族」两个字是 prefab 静态件；档名（`noble_tier_value`，无档位显「0」）由
+ * `RoleInfoBar` 按 `nobleProgress` 写入。点击整行开角色信息弹窗。
  */
 export const nobleHudBadge = {
-  /** 相对信息栏根节点（344×84，左上原点）的位置 */
-  position: new Vec2(-142, -26),
-  /** 徽记圆（内写档名首字） */
-  badge: { name: "noble_hud_badge", size: new Size(32, 32), fontSize: T.fontSize.f12 },
-  /** 「N 转」小标（在徽记右侧；0 转时整个隐藏） */
-  rebirth: { name: "noble_hud_rebirth", offsetX: 24, size: new Size(56, 20), fontSize: T.fontSize.f10 },
+  /** 贵族行摆位（相对信息栏根节点中心；两件都是 prefab 实例，这里只登记语义） */
+  position: new Vec2(-93, -27),
+  /** 「贵族」标（静态文字，prefab 为准） */
+  tier: { name: "noble_tier", size: new Size(44, 17) },
+  /** 档名值（左锚；无档位 = 「0」弱化由 prefab 颜色承担——两态颜色都是静态的） */
+  tierValue: { name: "noble_tier_value", offsetX: 44, size: new Size(90, 17) },
 };
 
 export const roleInfoBarPrefab = {
@@ -50,10 +50,9 @@ export const roleInfoBarPrefab = {
     avatar: "AvatarFrame/Avatar",
     statusText: "RealtimeStatus/StatusText",
     statusIcons: "StatusIcons",
-    /** 贵族徽记 / 首字 / 「N 转」小标（#1810：静态件在 prefab，代码只写数据 / 事件） */
-    nobleBadge: "noble_hud_badge",
-    nobleBadgeGlyph: "noble_hud_badge_glyph",
-    nobleRebirth: "noble_hud_rebirth",
+    /** 贵族行：「贵族」标 + 档名值（#1837 稿纯文字行；点它开角色信息弹窗） */
+    nobleTier: "noble_tier",
+    nobleTierValue: "noble_tier_value",
   },
 };
 
@@ -62,7 +61,7 @@ export const roleInfoBarPrefab = {
 /**
  * 小地图 prefab 的运行时契约（#1361，口径同 #1359：prefab 为准，代码只写文字内容）
  *
- * 静态骨架（铆钉面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口、下拉箭头）
+ * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口）
  * 固化在 `ui/prefabs/hud/SmallMap.prefab`。
  *
  * #1471：地图内容区的静态视觉层烘进了 prefab；#1475 按用户编辑后的版本接线 ——
@@ -76,8 +75,6 @@ export const smallMapPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
   nodes: {
     mapName: "MapName",
-    channelLabel: "ChannelLabel",
-    chevron: "ChevronAnchor",
     entryRail: "EntryRail",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
@@ -87,6 +84,10 @@ export const smallMapPrefab = {
     grid: "MapViewAnchor/small_map_view/small_map_grid",
     route: "MapViewAnchor/small_map_view/small_map_route",
     dots: "MapViewAnchor/small_map_dots",
+    /** 活动入口条（#1837 稿 .act-strip：面板上方一行，「活动」标签 + 三砖） */
+    actStrip: "ActStrip",
+    /** 三颗活动砖（顺序与 smallMapLayout.actStrip.tiles 一致；key 用于接线） */
+    actTiles: ["ActLottery", "ActBoss", "ActGuild"],
   },
 };
 
@@ -151,7 +152,12 @@ export const chatBoxPrefab = {
     chip: "Chip",
     inputFrame: "InputFrame",
     sendButton: "SendButton",
-    /** 返回键默认隐藏，私聊会话态显示 */
+    /** 清屏键（稿 14 chat-tools：只清当前页的显示，不动数据；收起键按 #1837 拍板不做 —— 常驻就是常驻） */
+    clearButton: "ClearButton",
+    /** 频道菜单浮层（稿 `.chan-menu`：chip 点开，默认隐藏）与四个选项（顺序 = tabs） */
+    channelMenu: "ChannelMenu",
+    channelOptions: ["MenuWorld", "MenuMap", "MenuGuild", "MenuPrivate"],
+    /** 返回键默认隐藏，私聊会话态显示（与 chip 同槽位互换显隐） */
     backButton: "BackButton",
   },
   /** 各按钮的文字子节点统一叫 Label */
@@ -184,50 +190,53 @@ export const messageLogPrefab = {
 
 //#endregion
 
-/** 角色信息栏布局（坐标以信息栏中心为原点，逐值对照 04-hud 的 `.info` 段） */
+/** 角色信息栏布局（坐标以信息栏中心为原点，逐值对照 04-hud 的 `.info` 段；#1837 按 392×84 新稿重排） */
 export const roleInfoBarLayout = {
-  /** 信息栏自身尺寸（HUD 规范 344×84：左边缘距屏幕 20、顶边 18） */
-  size: new Size(344, 84),
+  /** 信息栏自身尺寸（#1837 稿 392×84：左边缘距屏幕 20、顶边 18；右缘给战力列让位） */
+  size: new Size(392, 84),
   /** 本人信息栏位置在 prefab 根节点上设计（#1359 prefab 为准）；其他玩家（屏幕中心） */
   otherPosition: new Vec2(0, 0),
   /** 背景框尺寸（与信息栏同尺寸；#1059 起底板改矢量绘制） */
-  backgroundSize: new Size(344, 84),
-  /** 名称（左对齐，17px 衬线体；bbox 从 who 列左缘 -92 起，宽 130） */
-  name: { position: new Vec2(-27, 10), size: new Size(130, 20), fontSize: T.fontSize.f16 },
-  /** 等级（与名称同一基线，11px 金-4：显示成「42 级」） */
-  level: { position: new Vec2(56, 8), size: new Size(56, 16), fontSize: T.fontSize.f11, color: T.gold[4] },
-  /** 头像（按职业/性别取图；54×58 + 1px 金-2 边框 + 深褐底） */
-  portrait: { position: new Vec2(-131, 0), size: new Size(54, 58), border: T.gold[2], fill: new Size(54, 58) },
+  backgroundSize: new Size(392, 84),
   /**
-   * 三种货币（同一个横向布局容器，子件均分容器宽度且内部左对齐）
-   * 稿 `.info .cur`：金色小方块 9×9 + 「绑定元宝」11px text-3 + 数值 11px 金-4
+   * 名字（左对齐，16px；稿 `.nm`：名字 + 「N转Lv级」同行 —— 名字框 72 宽贴 who 列左缘 -115，
+   * 转级数紧随其后。超长名字（>4 字）会压到转级数上 —— 稿就是同一行排布，接受这个边缘情况
+   */
+  name: { position: new Vec2(-79, 22), size: new Size(72, 20), fontSize: T.fontSize.f16 },
+  /** 转生+等级（与名字同基线，11px 金-4 左锚：显示成「1转100级」，0 转 = 「100级」） */
+  level: { position: new Vec2(-43, 22), size: new Size(96, 17), fontSize: T.fontSize.f11, color: T.gold[4] },
+  /** 头像（按职业/性别取图；54×58 + 1px 金-2 边框 + 深褐底，稿 x=-154） */
+  portrait: { position: new Vec2(-154, 0), size: new Size(54, 58), border: T.gold[2], fill: new Size(54, 58) },
+  /**
+   * 绑定元宝行（稿 `.cur` y-5：图标 10×10 + 「绑定元宝」11px + 数值 11px 金-4 左锚）
+   * 容器 210×17 与名字列同宽；摆位在 prefab 的 CurrencyBar 节点上
    */
   currencyBar: {
-    position: new Vec2(-26, -18),
-    size: new Size(132, 14),
+    position: new Vec2(-10, -5),
+    size: new Size(210, 17),
     spacing: 0,
     iconSize: new Size(10, 10),
-    label: { text: "绑定元宝", fontSize: T.fontSize.f11, color: T.text[3], width: 60, gap: 4 },
-    value: { fontSize: T.fontSize.f11, color: T.gold[4], width: 90, gap: 6 },
+    label: { text: "绑定元宝", fontSize: T.fontSize.f11, color: T.text[3], width: 44, gap: 4 },
+    value: { fontSize: T.fontSize.f11, color: T.gold[4], width: 80, gap: 6 },
   },
   /**
-   * 战斗力（新稿口径：`战斗力` 小字标签在上、红色数值在下，**右对齐**一小块贴信息栏右缘；
-   * 左侧一条 1px line-2 竖线与货币区分开）。数值变化 ±飘字挂在同一节点（见 RoleInfoBar.updateCombat）
+   * 战斗力（稿 `.pw` 74×45 @ x144：`战斗力` 小字在上、红色数值在下，右对齐贴信息栏右缘；
+   * 左侧一条 1px 竖线 x=107 与货币行分开）。数值变化 ±飘字挂在同一节点（见 RoleInfoBar.updateCombat）
    */
   combat: {
-    position: new Vec2(116, 0),
+    position: new Vec2(144, 0),
     /** 分隔线（稿 `.info .pw{border-left:1px solid line-2}`）：相对信息栏中心的 x + 上下高度 */
-    divider: { x: 83, height: 40, color: T.line[2] },
-    label: { text: "战斗力", position: new Vec2(0, 12), size: new Size(84, 12), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
-    value: { position: new Vec2(0, -8), size: new Size(84, 22), fontSize: T.fontSize.f20, color: T.ember[3] },
+    divider: { x: 107, height: 45, color: T.line[2] },
+    label: { text: "战斗力", position: new Vec2(8, 15), size: new Size(62, 16), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
+    value: { position: new Vec2(8, -7), size: new Size(62, 26), fontSize: T.fontSize.f20, color: T.ember[3] },
   },
   /**
-   * 实时通道状态指示（#1324）：战斗力数值正下方 —— 小圆点 + 同色文字（右对齐，与战斗力数值共用右缘）
+   * 实时通道状态指示（#1324）：战斗力列正下方（右缘与战斗力对齐 x181）。
    * 只挂在**本人**信息栏（其他玩家的信息栏不带通道状态）。四态颜色全取 token，
    * 文案见 configs/texts 的 realtime_status_*（四条都是三个字，右对齐下不跳位）
    */
   realtimeStatus: {
-    position: new Vec2(116, -32),
+    position: new Vec2(139, -36),
     size: new Size(84, 12),
     /** 圆点直径与圆心 x（文字右对齐后左缘约 +12，圆点贴在它左边留 4px） */
     dotSize: 6,
@@ -378,21 +387,21 @@ export const joystickLayout = {
  * 右上小地图 —— **逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段 + ui.css 的 .panel/.map-rail**
  *
  * 稿口径（1920×1080 基准，1 设计像素 = 1px）：`.map{right:20px;top:14px;width:304px}`，
- * 面板高 = head 40 + view 上边距 8 + view 170 + foot 32 = 250。
- * 组件原点 = 面板中心：x = 960 - 20 - 152 = 788，y = 540 - 14 - 125 = 401
+ * 面板高 = head 40 + view 上边距 8 + view 170 + foot 36 ≈ 256。
+ * 组件原点 = 面板中心：x = 960 - 20 - 152 = 788，y = 540 - 14 - 128 = 398
  */
 export const smallMapLayout = {
-  /** 面板（稿 `.map .panel`：304 宽、r3、line-3 边、四角铆钉 —— 底板由 GameUiHelper.createDialogPanel 现画） */
+  /** 面板（稿 `.map .panel`：304 宽、r3、line-3 边；HUD 常驻窗不带铆钉） */
   size: new Size(304, 256),
   /** 根位置在 prefab 根节点上（#1361 prefab 为准） */
   /**
-   * 功能入口 rail（稿 `.map-rail`）：**2 列、间距 5、共 7 个文字按钮**（#1310 起由描边图标改文字，
-   * 玩家认不出图标含义）。世界 / 线路 / 排行榜 / 成就 / 消息(+红点) / 设置 / 声音 —— 排行榜与线路**在 rail 里**，
-   * 底部（.map-foot）只剩世界坐标（早前「胶囊在地图下方」是看漏稿，#1076 尾批已改回）
+   * 功能入口 rail（稿 `.map-rail`）：**1 行 5 个文字按钮**（#1310 起由描边图标改文字）。
+   * 排行榜 / 成就 / 消息中心(+红点) / 设置 / 声音 —— #1837 稿删「世界 / 线路」：
+   * 世界地图改点地图面板 / M 键开（见 SmallMap），游戏不分线（选线弹窗已退役）
    *
    * key 同时是按钮节点名后缀（`small_map_entry_<key>`）与文案 key 后缀（`map_entry_<key>`）
    */
-  entries: ["world", "channel", "ranking", "achievement", "mail", "config", "sound"],
+  entries: ["ranking", "achievement", "mail", "config", "sound"],
   /**
    * 哪个入口开消息中心（邮件面板，公告板在面板里；#429 之前这颗只开公告板）
    *
@@ -400,35 +409,26 @@ export const smallMapLayout = {
    * 两路都是「有东西要处理」，分成两个红点反而要玩家去猜哪个更急。
    */
   mailEntry: "mail",
-  /** 未读红点（8px；按钮右上角内侧 1px —— 与稿 `.reddot{right:1px;top:1px}` 同口径，58×26 按钮相对坐标 (24,8)） */
-  entryDot: { position: new Vec2(24, 8), size: new Size(8, 8) },
+  /** 未读红点（7px；按钮右上角内侧 —— 与稿 `.reddot{right:2px;top:1px}` 同口径，58×24 按钮相对坐标 (24,7)） */
+  entryDot: { position: new Vec2(24, 7), size: new Size(7, 7) },
   /**
-   * rail 网格：2 列文字按钮（#1310）
+   * rail 网格：1 行 5 个文字按钮（#1837 稿，面板正下方）
    *
-   * 按钮 58×26：最长文案「排行榜」3 字 × 12px = 36，左右各留 11 内边距；
-   * 4 行 × 26 + 3×5 = 119 高。字号 / 字色在 prefab 的 Label 节点上（#1407 prefab 为准）。
+   * 按钮 58×24：5×58 + 4×3 = 302，与面板（304）几乎同宽。
+   * 字号 / 字色在 prefab 的 Label 节点上（#1407 prefab 为准）。
    */
   entryGrid: {
-    columns: 2,
-    buttonSize: new Size(58, 26),
-    gap: 5,
+    columns: 5,
+    buttonSize: new Size(58, 24),
+    gap: 3,
   },
   /** rail 容器摆位在 prefab 的 EntryRail 锚点上（#1361） */
-  /** 标题条（稿 `.map-head`：高 40、内容居中 —— 图名 gold-5 + 「· N 线」text-4 + 下拉箭头 12px） */
-  head: {
-    /** 图名 / 副文字的摆位与配色在 prefab 的 MapName / ChannelLabel 节点上（#1361） */
-    /**
-     * 下拉箭头（稿 `svg 12px color text-3`，路径 M6 9l6 6 6-6 → icons.headChevron）
-     * 有线号时排在「· N线」之后（x=88）；公共线没有副文字，箭头紧跟图名（x=30）——
-     * 稿是 flex 居中整组，客户端两个 Label 固定摆放，只能按有无副文字给两个位
-     */
-    chevron: { position: new Vec2(68, 107), aloneX: 30, size: new Size(12, 12), color: T.text[3] },
-  },
+  /** 标题条（稿 `.map-head`：高 40、内容居中 —— 只留图名 gold-5；#1837 稿删线号副文字与下拉箭头） */
   /**
-   * 地图内容区（稿 `.map-view`：280×170 = 304 - 左右 12 边距、r2、line-1 边）
+   * 地图内容区（稿 `.map-view`：278×170 = 304 - 左右 13 边距、r2、line-1 边）
    * 中心 y = +85（head 底）- 8（margin）- 85（半高）= -8；黑点/红点/底图都画在这里
    */
-  contentSize: new Size(280, 170),
+  contentSize: new Size(278, 170),
   /** 内容区摆位在 prefab 的 MapViewAnchor 锚点上（#1361） */
   /** 内容区视口的外观（#1475 按用户版 prefab：只剩底图透明度与网格两样动态参数，其余外观全在 prefab） */
   mapView: {
@@ -444,6 +444,20 @@ export const smallMapLayout = {
   /** 底部世界坐标（稿 `.map-foot`：右对齐、右距 12 / 下距 12 → 右缘 x=140，文字中心 y≈-108；格式 `X 128 Y 96`） */
   /** 底部世界坐标（稿 `.map-foot` 的 coord：右对齐、右缘 x=140（右距 12）、文字中心 y=-107） */
   /** 坐标文本摆位在 prefab 的 PositionText 节点上（#1361） */
+  /**
+   * 活动入口条（#1837 稿 `.act-strip`：面板上方一行，无面板壳）
+   *
+   * 「活动」标签 + 三砖（logo 24×24 圆角板 + 名称 + 砖 81×30）；所有静态件（含锁定态的
+   * 暗色配色）都在 prefab —— 稿的 `.act--lock{opacity:.4;filter:grayscale(.6)}` 直接烘成
+   * 暗色版本，不挂 UIOpacity（节点保持纯容器 / 实例，见 audit-prefab-composition 判据）。
+   * 代码只接线：幸运抽奖开 LotteryDialog；锁定砖点了弹「暂未开放」提示。
+   */
+  actStrip: {
+    /** 锁定砖的提示文案 key（三颗都是同一句；真开放时把对应砖换掉即可） */
+    lockedTip: "act_locked_tip",
+    /** 幸运抽奖红点（prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
+    lotteryDot: "ActLotteryDot",
+  },
 };
 
 //#endregion
@@ -640,7 +654,9 @@ export const questTrackerLayout = {
   },
   /** 每行高度（稿 `.qrow{height:24px}`） */
   rowHeight: 24,
-  /** 最多显示几条（稿 `.quests` 高 124 = 头 20 + 间距 8 + 4×24，超出显示「还有 N 条」） */
+  /** 标题行与首行之间距（稿 `.quests` 124 = 头 20 + 间距 8 + 4×24） */
+  rowGap: 8,
+  /** 最多显示几条（稿 4 行，超出显示「还有 N 条」） */
   maxRows: 4,
   fontSize: T.fontSize.f12,
   /** 任务名颜色 / 进度颜色（可交付时整行转绿） */

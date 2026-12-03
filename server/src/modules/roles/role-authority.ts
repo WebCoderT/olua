@@ -35,7 +35,7 @@
  * 例外口子（`clampInitialCurrency` / `pinInitialLevel`）随之整体退场。
  */
 
-import { adoptBagShape, createWarehouseGrid, normalizeWarehouseGrid, readBagGrid } from "./role-inventory";
+import { createWarehouseGrid, normalizeWarehouseGrid, readBagGrid } from "./role-inventory";
 
 /**
  * 账本：只有服务端能改（客户端上报值一律丢弃）
@@ -201,18 +201,18 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * `bag` 的回填特例：**内容取库里的、尺寸取客户端这次的**
+ * `bag` 的回填（#1837）：**尺寸归服务端、内容取库里的**
  *
- * 网格尺寸归客户端配置管（`bagRow × bagCol` —— 见 `role-data.util.normalizeBagCells` 的注释）。
- * 整份照抄库里的值，第一次改格子数之后老角色的背包就永远不长个了；整份照抄客户端的，
- * 又等于把背包还给客户端。
+ * 与仓库（#1830）同一份纪律 —— 背包尺寸固定 `BAG_ROWS × BAG_COLS`（66 格），
+ * 客户端上报的形状一律不采信，老档（如 7×11 = 77 格）在这一步被收成 66 格：
+ * 界内留原位、越界搬进空格、真放不下才丢（`readBagGrid` 里带 warn）。
  *
- * 两边都解析不出（库里的行坏了 / 客户端报了个不是二维数组的东西）→ 退回库里的原值，
- * 不用一个解析失败去拦掉整次存档：背包动不了总比玩不了强。
+ * 库里的结构坏掉时原样保留（不让客户端那份进来），由读写路径报出明确错误；
+ * 不在这里清空 —— 清空等于把玩家的东西吃掉。
  */
-export function reconcileBag(stored: unknown, incoming: unknown): unknown {
+export function reconcileBag(stored: unknown): unknown {
   try {
-    return adoptBagShape(readBagGrid(stored, "库里的背包"), readBagGrid(incoming, "上报的背包"));
+    return readBagGrid(stored, "库里的背包");
   } catch {
     return stored;
   }
@@ -275,7 +275,7 @@ export function enforceServerAuthority(
     }
     incoming[field] =
       field === "bag"
-        ? reconcileBag(stored[field], incoming[field])
+        ? reconcileBag(stored[field])
         : field === "warehouse"
           ? reconcileWarehouse(stored[field])
           : stored[field];

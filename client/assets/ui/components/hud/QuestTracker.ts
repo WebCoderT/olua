@@ -53,7 +53,7 @@ export default class QuestTracker extends Node {
     // 尺寸按行数展开（行从原点往下排），锚点上对齐：命中区正好罩住最多 maxRows 行。
     // 参考 client/FAQ.md「鼠标一动就报 cameraPriority」。
     const hitArea = this.addComponent(UITransform);
-    hitArea.setContentSize(layout.width, layout.head.height + layout.rowHeight * layout.maxRows);
+    hitArea.setContentSize(layout.width, layout.head.height + layout.rowGap + layout.rowHeight * layout.maxRows);
     hitArea.setAnchorPoint(0.5, 1);
     // 点追踪栏 = 开任务面板（不穿透到世界，否则会顺带走一步）
     blockClickThrough(this);
@@ -121,11 +121,12 @@ export default class QuestTracker extends Node {
     rows.forEach((view, index) => this.addRow(view, index));
     const overflow = views.length - rows.length;
     if (overflow > 0) {
+      // 溢出提示在最后一行下面（整行高度的一半让它与行同基线；之前误传了行数当 y，叠在标题上）
       this.addLabel(
         "quest_tracker_more",
         layout.moreText.split("{count}").join(`${overflow}`),
         layout.moreColor,
-        rows.length,
+        -layout.head.height - layout.rowGap - layout.rowHeight * rows.length - layout.rowHeight / 2,
         layout.moreFontSize,
       );
     }
@@ -206,7 +207,8 @@ export default class QuestTracker extends Node {
       ? layout.texts.ready
       : layout.texts.progress.split("{done}").join(`${view.progress}`).split("{total}").join(`${view.target}`);
     const color = ready ? layout.readyColor : layout.nameColor;
-    const y = -layout.head.height - layout.rowHeight / 2 - index * layout.rowHeight;
+    // 稿 `.quests`：标题行下留 8px 再排行（#1837）
+    const y = -layout.head.height - layout.rowGap - layout.rowHeight / 2 - index * layout.rowHeight;
     // 行容器：底板 + 两段文字挂它下面；hover 高亮只重画底板，不重建文字
     const row = UiHelper.createNode(`quest_tracker_row_${view.quest.id}`, new Vec2(0, y), new Size(layout.width, layout.rowHeight));
     const hover = row.addComponent(Graphics);
