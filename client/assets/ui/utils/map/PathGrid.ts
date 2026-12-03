@@ -79,6 +79,10 @@ class MinHeap {
  * 搜索为 8 方向 A*（禁止切角），结果用视线检测拉直成尽量少的路点（世界坐标，不含起点）；
  * 目标格本身被挡住时（怪物贴墙）自动改寻最近的可行走格，尽量贴近目标。
  * 目标不可达时 findPath 返回空数组，由调用方决定退化策略（如直线趋近）。
+ *
+ * **改本文件的几何 / 寻路口径必须同批改 `server/src/modules/realtime/path.service.ts`**：
+ * 守点 `client/tools/test-path-parity.cjs` 锁两端一致（#1857 批 3）。不直引服务端源码 ——
+ * Cocos 资产系统只认 `assets/` 内的脚本，跨工程 import 虽过 tsc 但打包会断链。
  */
 export default class PathGrid {
   /** 网格原点 x（世界坐标） */
