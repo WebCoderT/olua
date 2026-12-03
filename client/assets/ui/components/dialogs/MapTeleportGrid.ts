@@ -13,6 +13,8 @@ export interface MapCellData {
   levelText: string;
   /** 没达到等级：切到 prefab 预置的锁定态（暗底按钮 + 警告色等级行） */
   locked: boolean;
+  /** 当前所在地图：切到 prefab 预置的「当前」态（金键 + 键内角标） */
+  current: boolean;
   /** 点下去做什么（发传送 / 提示差多少级），由弹窗决定 */
   onTap(): void;
 }
@@ -106,7 +108,12 @@ export default class MapTeleportGrid extends Component {
 
   /** 写一格的文案 / 两态 / 点击（文案与两态归 `MapTeleportCell`，这里不碰子件） */
   private fill(cell: Node, data: MapCellData): void {
-    cell.getComponent(MapTeleportCell)?.setData({ mapName: data.label, levelText: data.levelText, locked: data.locked });
+    cell.getComponent(MapTeleportCell)?.setData({
+      mapName: data.label,
+      levelText: data.levelText,
+      locked: data.locked,
+      current: data.current,
+    });
     this.cells.set(cell, data);
     this.bindTap(cell);
   }

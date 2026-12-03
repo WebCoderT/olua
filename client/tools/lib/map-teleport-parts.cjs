@@ -52,6 +52,12 @@ const MAP_TELEPORT = {
     levelFontSize: 10,
     levelColor: T.text[3],
     lockedLevelColor: T.amber,
+    /** 当前图角标（稿 35：按钮内右侧小字） */
+    badgeFontSize: 10,
+    badgeColor: T.gold[4],
+    badgeWidth: 40,
+    badgeHeight: 14,
+    badgeRightInset: 6,
   },
   /** 格内按钮（layout.cell.button）：与格子同宽、36 高、14 号 */
   button: { width: 123, height: 36, fontSize: 14 },
@@ -75,6 +81,8 @@ const MAP_TELEPORT_NODES = {
   level: "map_level",
   buttonLocked: "map_button_locked",
   levelLocked: "map_level_locked",
+  buttonCurrent: "map_button_current",
+  badgeCurrent: "map_current_badge",
 };
 
 /**
@@ -202,8 +210,38 @@ function addCellParts(b, cell, opt = {}) {
     active: false,
     index: 3,
   });
+  // 第三态：当前所在地图（稿 35：金键 + 键内「当前」角标，点了只提示不传送）
+  const buttonCurrent = b.toneButton(MAP_TELEPORT_NODES.buttonCurrent, cell, {
+    x: 0,
+    y: BUTTON_Y,
+    w: MAP_TELEPORT.button.width,
+    h: MAP_TELEPORT.button.height,
+    text: label,
+    fontSize: MAP_TELEPORT.button.fontSize,
+    tone: "gold",
+    active: false,
+    index: 4,
+  });
+  const badgeCurrent = b.text(MAP_TELEPORT_NODES.badgeCurrent, cell, {
+    x: MAP_TELEPORT.button.width / 2 - MAP_TELEPORT.cell.badgeRightInset - MAP_TELEPORT.cell.badgeWidth / 2,
+    y: BUTTON_Y,
+    w: MAP_TELEPORT.cell.badgeWidth,
+    h: MAP_TELEPORT.cell.badgeHeight,
+    text: "当前",
+    fontSize: MAP_TELEPORT.cell.badgeFontSize,
+    color: MAP_TELEPORT.cell.badgeColor,
+    active: false,
+    index: 5,
+  });
   // `b.toneButton()` 返回 `{ node }`（占位节点 id），`b.text()` 直接返回 id —— 统一成 id
-  return { button: button.node, level, buttonLocked: buttonLocked.node, levelLocked };
+  return {
+    button: button.node,
+    level,
+    buttonLocked: buttonLocked.node,
+    levelLocked,
+    buttonCurrent: buttonCurrent.node,
+    badgeCurrent,
+  };
 }
 
 //#region 宿主里的实例（dialog 内容区 = 标题实例 + 网格实例 + 挂在网格上的格子实例）

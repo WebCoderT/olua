@@ -92,6 +92,8 @@ export default class MapTeleportDialog {
     const layout = mapTeleportDialogLayout;
     // 等级门槛要跟「当前角色等级」比：角色数据没到（0）时 mapLevelLocked 一律放行
     const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
+    // 当前所在地图（稿 35：置金 + 标「当前」；点了只提示，不再发一次传送）
+    const currentMapId = StorageManager.findOnlineRole()?.onMap ?? "";
     // 按地图类型分桶（保持服务端下发的注册顺序）
     const grouped = new Map<string, MapId[]>();
     maps.forEach((config, id) => {
@@ -106,12 +108,19 @@ export default class MapTeleportDialog {
         // 进入所需等级（服务端 `maps.level`，0 = 不限）：负数 / 小数按 0 / 向下取整归一
         const required = Math.max(0, Math.floor(maps.get(id)?.level ?? 0));
         const locked = mapLevelLocked(required, roleLevel);
+        const current = id === currentMapId;
         return {
           mapId: id,
           label: mapLabelOf(id),
           levelText: required > 0 ? layout.texts.level.split("{level}").join(`${required}`) : layout.texts.unlimited,
           locked,
+          current,
           onTap: () => {
+            // 已经在这张图：只说一句，别再发一次传送（白跑一趟动画）
+            if (current) {
+              GameUiHelper.createTipText(layout.texts.currentTip.split("{map}").join(mapLabelOf(id)));
+              return;
+            }
             // 没达到等级：只解释原因，不发传送（服务端也会拒，但按下那一刻就该明白为什么）
             if (locked) {
               GameUiHelper.createTipText(

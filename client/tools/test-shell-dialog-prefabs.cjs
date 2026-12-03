@@ -109,6 +109,8 @@ try {
     gridSpacingY: num(teleportBlock, /grid: \{ spacingX: \d+, spacingY: (\d+) \}/, "grid.spacingY"),
     levelHeight: num(teleportBlock, /levelHeight: (\d+),/, "cell.levelHeight"),
     levelGap: num(teleportBlock, /levelGap: (\d+),/, "cell.levelGap"),
+    /** 当前图角标文案（{map} 之外的固定字，运行时角标画它） */
+    currentBadge: (/currentBadge: "([^"]*)"/.exec(teleportBlock) ?? [])[1],
   };
   // 中键按钮尺寸（uiSize.middleButtonSize）——单元格宽 = 按钮宽，高 = 按钮高 + 间距 + 等级行
   const sizesSrc = read("assets/configs/layout/sizes.ts");
@@ -182,7 +184,18 @@ try {
     hoverTip: {},
   };
   /** 传送官这些契约名在**内容件 prefab 内部**，不在 dialog 的节点树上（A 段另核） */
-  const CONTENT_PART_FIELDS = new Set(["groupTitle", "grid", "cell", "titleText", "button", "level", "buttonLocked", "levelLocked"]);
+  const CONTENT_PART_FIELDS = new Set([
+    "groupTitle",
+    "grid",
+    "cell",
+    "titleText",
+    "button",
+    "level",
+    "buttonLocked",
+    "levelLocked",
+    "buttonCurrent",
+    "badgeCurrent",
+  ]);
   const BODY_TYPES = { settings: TYPES.settingsBody, teleport: TYPES.teleportBody, hoverTip: TYPES.hoverTipBody };
   /** 指向文字的字段（节点 + Label）；其余按 NODE_REFS / BUTTON_REFS / SPRITE_REFS 分类 */
   const LABEL_REFS = TEXT_FIELDS;
@@ -399,8 +412,15 @@ try {
       const cellParts = cellFile.childrenOf(cellRoot);
       const cellPartNames = cellParts.map((node) => node?._name);
       check(
-        "格子 prefab 两态四件齐全（按钮 / 等级行 × 正常 / 锁定）",
-        [group.nodes.button, group.nodes.level, group.nodes.buttonLocked, group.nodes.levelLocked].every((name) => cellPartNames.includes(name)),
+        "格子 prefab 三态齐全（正常 / 锁定 / 当前各一套按钮 + 等级行 + 当前角标）",
+        [
+          group.nodes.button,
+          group.nodes.level,
+          group.nodes.buttonLocked,
+          group.nodes.levelLocked,
+          group.nodes.buttonCurrent,
+          group.nodes.badgeCurrent,
+        ].every((name) => cellPartNames.includes(name)),
         cellPartNames.join(","),
       );
       const cellNormalButton = cellParts.find((node) => node?._name === group.nodes.button);
@@ -430,6 +450,13 @@ try {
         });
       };
       check("锁定态两件 prefab 里默认隐藏（运行时只切 active）", hiddenInPrefab(group.nodes.buttonLocked) && hiddenInPrefab(group.nodes.levelLocked));
+      check("当前图两件 prefab 里默认隐藏（运行时只切 active）", hiddenInPrefab(group.nodes.buttonCurrent) && hiddenInPrefab(group.nodes.badgeCurrent));
+      const cellCurrentButton = cellParts.find((node) => node?._name === group.nodes.buttonCurrent);
+      const currentTone = buttonPropsOf(cellFile.objs, cellCurrentButton);
+      check("当前图按钮 = 金档（稿 35：当前所在图置金）", currentTone.isInstance && currentTone.tone === "gold", `${currentTone.tone}`);
+      const cellBadge = cellParts.find((node) => node?._name === group.nodes.badgeCurrent);
+      check("「当前」角标是文字（Label 在 TextLabel 实例里）", !!cellFile.compOf(cellBadge, "cc.Label"));
+      check("「当前」角标文案 = configs 文案（不许代码另写一份）", cellFile.compOf(cellBadge, "cc.Label")?._string === teleport.currentBadge, `${cellFile.compOf(cellBadge, "cc.Label")?._string}`);
 
       // 标题 prefab：一行字 + 宽度对齐 configs
       const titleFile = prefabTools(titleRel);
@@ -443,9 +470,9 @@ try {
       const cellComp = cellFile.objs.find((o) => o && o.__type__ === cellCompType);
       check("格子 prefab 根上有 MapTeleportCell 组件", !!cellComp);
       check(
-        "组件的四件引用都绑上了（两态按钮 + 两态等级行）",
-        ["button", "buttonLocked", "level", "levelLocked"].every((field) => typeof cellComp?.[field]?.__id__ === "number"),
-        ["button", "buttonLocked", "level", "levelLocked"].filter((field) => typeof cellComp?.[field]?.__id__ !== "number").join(","),
+        "组件的六件引用都绑上了（三态按钮 + 两态等级行 + 当前角标）",
+        ["button", "buttonLocked", "level", "levelLocked", "buttonCurrent", "badgeCurrent"].every((field) => typeof cellComp?.[field]?.__id__ === "number"),
+        ["button", "buttonLocked", "level", "levelLocked", "buttonCurrent", "badgeCurrent"].filter((field) => typeof cellComp?.[field]?.__id__ !== "number").join(","),
       );
       check("组件带默认文案（样板值，弹窗逐格 override）", cellComp?.mapName === "地图" && cellComp?.levelText === "Lv.1");
 
