@@ -27,19 +27,20 @@ const NOT_NEAR_RETRY_DELAY_MS = 800;
  * 业务层的 `.catch(() => undefined)` 只是不再二次处理，拦不住 `HttpClient` 全局失败出口
  * （#1210 实测：没带 silent 时「离 NPC 太远了」红字就是从那里弹出来的）。
  *
- * #1513：配了点击功能的 NPC 在**发请求前**就把对话条摆出来 —— 功能入口是条上的「打开」，
- * 不能因为这一发失败就变得不可达；接口回来后再原地刷新文案与任务按钮。
+ * #1841：配了点击功能的 NPC 点一下**直接开功能窗**（对话条退场）——
+ * 「打开」按钮多一步，实测没人需要先看一条空对话再进商店/传送。
+ * talk 上报照旧发：服务端把「点一下 NPC」当一次对话推进 talk 任务，
+ * 开功能窗不等于这次对话没发生。
  */
 export default class QuestTalk {
   /**
-   * 发一次对话上报并弹对话条（#396）
+   * 点 NPC：配了功能直接进功能窗，没配的走对话上报（#396）
    *
-   * #1513 起**配了点击功能的 NPC 也走这里**：功能入口变成对话条上的「打开」按钮，
-   * 不再点一下就直接开功能窗（#1454 的「静默上报」分支随之退场）。
+   * 两条路**都要发 talk**：任务进度（talk 型目标计数）与对话文案都靠这一发带回。
    */
   static report(npcId: string): void {
-    // 先摆出「打开」入口，不等网络（talk 失败 / 距离闸重试期间玩家也能进功能）
-    if (npcs.get(npcId)?.feature) NpcDialog.open(npcId, "");
+    const npc = npcs.get(npcId);
+    if (npc?.feature) npc.onClick?.();
     this.talk(npcId, false);
   }
 
@@ -50,7 +51,8 @@ export default class QuestTalk {
       .then((result) => {
         for (const state of result.quests) QuestStore.applyState(state);
         // #1337：后台配的对话文案由通用底部对话条显示；无文案且无可操作任务时它自己静默跳过。
-        // #1513：配了点击功能的 NPC 也要弹（条上给「打开」入口）。
+        // #1841：配了点击功能的 NPC 不再弹对话条（点的时候已经直接进功能窗了），
+        // 这里的 open 对它们是空操作（NpcDialog 自己挡）。
         NpcDialog.open(npcId, result.dialog, result.quests);
       })
       .catch((error: { code?: number }) => {
