@@ -152,8 +152,6 @@ export const uiTexts = {
   label_npc_dialog_submit: "交付任务",
   /** 底部最后一个按钮（#1513：永远显示、永远在最右） */
   label_npc_dialog_close: "关闭",
-  /** 配了点击功能的 NPC：点它才开功能窗（#1513） */
-  label_npc_dialog_open: "打开",
   npc_dialog_accepted_tip: "任务已接取",
   /** 交付奖励（{exp} 经验 · {bindGold} 绑定元宝，均取服务端结算结果） */
   npc_dialog_submitted_tip: "任务已交付，获得 {exp} 经验、{bindGold} 绑定元宝",

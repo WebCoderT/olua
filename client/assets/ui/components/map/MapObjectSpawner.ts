@@ -172,8 +172,8 @@ export default class MapObjectSpawner {
     // 快照里没有这个 id 就不响应（配置没到齐时节点也不该存在，双保险）
     if (!npcs.get(id)) return;
     const fire = () => {
-      // #1513：点 NPC 统一走对话条（talk 型任务进度靠这一发推进）。配了点击功能的 NPC
-      // 也不再直接开功能窗 —— 功能入口是条上的「打开」按钮（见 NpcDialog.footerButtons）。
+      // 点 NPC 统一走 QuestTalk：配了点击功能的直接开功能窗，没配的弹对话条
+      // （talk 型任务进度靠这一发推进，两条路都发；路由见 QuestTalk.report）
       QuestTalk.report(id);
     };
     const npcPos = npcNode.getWorldPosition();
