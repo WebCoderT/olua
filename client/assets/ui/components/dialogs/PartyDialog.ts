@@ -9,13 +9,10 @@ import type { PartyAction, PartyInvite, PartyMemberEntry } from "../../utils/net
 import { relationLabels } from "../../../configs/social";
 import { partyDialogLayout as layout } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
-import BaseDialog, { createListEmpty } from "./dialog-kit";
+import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import TabItem from "./TabItem";
 import { createRoundedPanel, createTabStrip, paintTabStrip } from "./tab-kit";
-import ConfirmDialog from "./ConfirmDialog";
-import LayerManager from "../../core/LayerManager";
-import { getText } from "../../../configs/texts";
 
 /** 两个页签（成员 / 邀请） */
 type PartyTab = "members" | "invite";
@@ -69,8 +66,8 @@ export default class PartyDialog extends BaseDialog {
    * 只允许一份在途邀请：这样「快照 ↔ 邀请」是一对一的，不会出现「一个快照把两条邀请都确认了」。
    */
   private pendingInvite: { roleId: string; name: string; at: number } | null = null;
-  /** 确认框（踢出 / 解散；全屏模态挂 UI 层顶层，同一时刻最多一个） */
-  private confirmDialog: ConfirmDialog | null = null;
+  /** 确认框（踢出 / 解散；同构段收在 ConfirmHost，#1857 批 6） */
+  private confirmHost = new ConfirmHost();
   /** 在途邀请的确认窗口（毫秒）：超窗的快照算别的原因引起的队伍变化，不当确认 */
   private static readonly INVITE_CONFIRM_MS = 1500;
 
@@ -498,31 +495,14 @@ export default class PartyDialog extends BaseDialog {
     });
   }
 
-  /** 弹一个确认框（同一时刻只留一个；确定/取消都由 ConfirmDialog 关掉自己后再回调） */
+  /** 弹一个确认框（同构段委托 ConfirmHost；确定/取消都由确认框关掉自己后再回调） */
   private confirm(title: string, message: string, onConfirm: () => void) {
-    this.closeConfirm();
-    const dialog = new ConfirmDialog({
-      title,
-      message,
-      confirmText: getText("label_confirm_ok"),
-      cancelText: getText("label_confirm_cancel"),
-      onConfirm: () => {
-        this.confirmDialog = null;
-        onConfirm();
-      },
-      onCancel: () => {
-        this.confirmDialog = null;
-      },
-    });
-    this.confirmDialog = dialog;
-    // 确认框自身是全屏模态（盖住整屏并独占输入），挂在 UI 层顶层
-    LayerManager.addDialogToUILayer(dialog);
+    this.confirmHost.confirm(title, message, onConfirm);
   }
 
   /** 收掉确认框（关弹窗 / 再弹一个之前调用；没开着时什么也不做） */
   private closeConfirm() {
-    if (this.confirmDialog && isValid(this.confirmDialog)) this.confirmDialog.destroy();
-    this.confirmDialog = null;
+    this.confirmHost.closeConfirm();
   }
 
   /** 发一个动作（通道没连上就提示一句，别假装成功） */

@@ -13,6 +13,8 @@ import LayerManager from "../../core/LayerManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { DIALOG_CLOSE_EVENT } from "../../utils/dialog/DialogEvents";
+import ConfirmDialog from "./ConfirmDialog";
+import { getText } from "../../../configs/texts";
 
 /**
  * 把「带壳实例」的本体节点装配成可直接入 UI 层的 dialog（#1717 嵌套真壳）
@@ -141,4 +143,45 @@ export function createHDivider(name: string, width: number, color: Color): Node 
   graphics.rect(-width / 2, -0.5, width, 1);
   graphics.fill();
   return node;
+}
+
+/**
+ * 二次确认框宿主（#1857 批 6）：社交三件（好友 / 队伍 / 帮会）「同一时刻只留一个确认框」的同构段。
+ *
+ * 三件都要「弹不可逆操作的二选一 → 关窗/再弹一个前收掉旧的」这一套，原先逐字复制了
+ * `confirmDialog` 字段 + `confirm`/`closeConfirm` 两个方法（jscpd ≥120 token 命中）。
+ * 用组合而非继承：SocialDialog/PartyDialog 继承 BaseDialog、GuildPanel 是普通类，
+ * 三者没有公共基类，组合件让谁都能持有一份，且不碰三件各自的继承体系与 prefab 序列化。
+ *
+ * 行为与原逐字副本完全一致：确定/取消都由 ConfirmDialog 关掉自己后再回调，回调先把
+ * 宿主引用清空；`closeConfirm()` 幂等（isValid 挡住重复销毁）。
+ */
+export class ConfirmHost {
+  private dialog: Node | null = null;
+
+  /** 弹一个确认框（同一时刻只留一个；确定/取消都由 ConfirmDialog 关掉自己后再回调） */
+  confirm(title: string, message: string, onConfirm: () => void): void {
+    this.closeConfirm();
+    const dialog = new ConfirmDialog({
+      title,
+      message,
+      confirmText: getText("label_confirm_ok"),
+      cancelText: getText("label_confirm_cancel"),
+      onConfirm: () => {
+        this.dialog = null;
+        onConfirm();
+      },
+      onCancel: () => {
+        this.dialog = null;
+      },
+    });
+    this.dialog = dialog;
+    LayerManager.addDialogToUILayer(dialog);
+  }
+
+  /** 收掉确认框（关弹窗 / 再弹一个之前调用；没开着时什么也不做） */
+  closeConfirm(): void {
+    if (this.dialog && isValid(this.dialog)) this.dialog.destroy();
+    this.dialog = null;
+  }
 }
