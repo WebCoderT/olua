@@ -72,6 +72,15 @@ export default class MapPreviewBody extends Component {
   /** 底部操作提示（文案由弹窗按 configs 写入） */
   @property({ type: Node })
   public hintLabelNode: Node | null = null;
+  /**
+   * 「世界地图」入口按钮（#1845，`ToneButton.prefab` 嵌套实例的占位节点）
+   *
+   * 摆位 / 文案 / 外观全在 prefab（生成器唯一来源）；运行时 MapPreviewDialog 按节点取
+   * `ToneButton` 组件接线（跨 prefab 组件引不到 → 按 #1813 口径存节点现取）。
+   * 降级路径（prefab 不可用）没有这枚按钮，世界地图走 M 键。
+   */
+  @property({ type: Node })
+  public worldMapButton: Node | null = null;
   /** `hintLabel` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
   public get hintLabel(): Label | null {
     return this.hintLabelNode?.getComponent(Label) ?? null;

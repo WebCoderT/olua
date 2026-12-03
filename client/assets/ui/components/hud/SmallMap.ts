@@ -31,7 +31,8 @@ import type RoleDisplay from "../role/RoleDisplay";
  * - 面板底板：304×256 的玻璃面板（HUD 常驻窗不带铆钉）
  * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
  * - 功能入口 rail（.map-rail）：面板正下方一行 5 个文字按钮
- *   （排行榜/成就/消息中心+红点/设置/声音；#1837 稿删「世界 / 线路」——世界地图改点地图面板 / M 键开）
+ *   （排行榜/成就/消息中心+红点/设置/声音；#1837 稿删「世界 / 线路」——
+ *   世界地图改走小地图弹窗内的「世界地图」按钮 / M 键，#1845）
  * - 地图区域（.map-view）：278×170 视口 —— 真实底图 preview.jpg（opacity .5）
  *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
  * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`
@@ -102,7 +103,8 @@ export default class SmallMap extends Node {
   constructor(roleDisplay: RoleDisplay, mapNode: Node, entryPrefab: Prefab) {
     super("small_map");
     this.roleDisplay = roleDisplay;
-    this.mapPreviewDialog = new MapPreviewDialog(roleDisplay);
+    // 小地图弹窗里「世界地图」按钮的回调：开世界地图总览（M 键同一条路，#1845）
+    this.mapPreviewDialog = new MapPreviewDialog(roleDisplay, () => this.openWorldMapDialog());
     // 世界地图总览：点「当前所在图」节点先关总览再开本图预览（两窗不叠）
     this.worldMapDialog = new WorldMapDialog(() => {
       this.worldMapDialog.close();
@@ -154,6 +156,12 @@ export default class SmallMap extends Node {
   /** M 键开关世界地图总览（Game 全局监听转发；重复触发即关闭，与点击同一条路） */
   toggleWorldMap() {
     this.openWorldMapDialog();
+  }
+
+  /** Tab 键开关小地图弹窗（Game 全局监听转发；开着就关，关着就开） */
+  toggleMapPreview() {
+    if (this.mapPreviewDialog.isOpen()) this.mapPreviewDialog.close();
+    else this.mapPreviewDialog.open();
   }
 
   /** 打开公告板（入口在邮件面板里：消息中心 > 公告） */
@@ -353,9 +361,9 @@ export default class SmallMap extends Node {
     this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.contentSize);
     if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
     else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
-    // 点击地图区域打开世界地图总览（#1837 稿：「点地图面板开世界地图总览」；
-    // 本图预览（左键寻路 / 右键传送）由总览里点当前图节点进入，M 键同路）
-    bindPointerAction(this.dotsGraphics.node, () => this.openWorldMapDialog(), this);
+    // 点击地图区域打开小地图弹窗（#1845 用户口径：整图预览直达，左键寻路 / 右键传送；
+    // 世界地图总览 = 弹窗内「世界地图」按钮 / M 键 —— #1837 稿的「点地图面板开总览」被本轮推翻）
+    bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
   }
 
   //#endregion

@@ -77,7 +77,7 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "16", screen: "16-achievement", name: "成就", form: "modal", size: [600, 460], asset: "dialogs/AchievementDialog.prefab", config: "dialogs/achievement.ts" },
   { page: "17", screen: "17-growth", name: "成长线", form: "modal", size: [800, 460], asset: "dialogs/RankUpgradeDialog.prefab", config: "dialogs/growth.ts" },
   { page: "18", screen: "18-fashion", name: "时装", form: "modal", size: [600, 460], asset: "dialogs/FashionDialog.prefab", config: "dialogs/character.ts" },
-  { page: "19", screen: "19-map", name: "地图", form: "modal", size: [600, 360], asset: "dialogs/MapPreviewDialog.prefab", config: "dialogs/world.ts" },
+  { page: "19", screen: "19-map", name: "地图", form: "modal", size: [600, 300], asset: "dialogs/MapPreviewDialog.prefab", config: "dialogs/world.ts" },
   { page: "21", screen: "21-settings", name: "设置", form: "modal", size: [520, 250], asset: "dialogs/SettingsDialog.prefab", config: "dialogs/system.ts" },
   { page: "24", screen: "24-npc-dialog", name: "NPC 对话", form: "bottomBar", size: [1920, 324], asset: "NpcDialog.prefab", config: "dialogs/npcDialog.ts" },
   { page: "25", screen: "25-title-wardrobe", name: "称号总览", form: "modal", size: [800, 460], asset: "dialogs/WardrobeOverviewDialog.prefab", config: "dialogs/growth.ts" },

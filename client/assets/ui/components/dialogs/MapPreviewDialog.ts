@@ -17,6 +17,7 @@ import { layoutNpcLabels, type NpcLabelPlacement } from "../../utils/layout/npcL
 import { spawnAreaCornerSegments, spawnAreaLabelLines, type SpawnAreaSegment } from "../../utils/layout/spawnAreaMarks";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import type RoleDisplay from "../role/RoleDisplay";
+import ToneButton from "../common/ToneButton";
 import { adoptNestedShell } from "./dialog-kit";
 
 /** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
@@ -24,7 +25,8 @@ const DRAG_THRESHOLD = 6;
 
 /**
  * 小地图弹窗（当前地图的整图预览）
- * 打开方式：点击右上角小地图的地图区域或「世界」入口按钮（见 components/hud/SmallMap，本类只负责弹窗本身）
+ * 打开方式：Tab 键开关（Game 全局监听转发）或点击右上角小地图的地图区域（见 components/hud/SmallMap，
+ * 本类只负责弹窗本身）；弹窗内「世界地图」按钮（prefab 烘的 ToneButton，#1845）开世界地图总览（M 键同一条路）
  * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），
  * **按图片自身比例**等比缩放（contain）后居中放进内容区的最大框（#1490：铺满固定框会把图横拉竖压）;
  * 本体的静态件（预览图 + 路线/点位/标记三层 + 提示行）来自 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
@@ -64,6 +66,8 @@ export default class MapPreviewDialog {
   private dialog: Node | null = null;
   /** 主角（角色黑点数据来源；右键传送的执行者） */
   private roleDisplay: RoleDisplay;
+  /** 「世界地图」按钮回调（SmallMap 注入：开世界地图总览；M 键同一条路。未注入时按钮无动作） */
+  private onOpenWorldMap: (() => void) | null = null;
   /** 本体组件（缩放/平移状态的持有者；prefab 未注入时为 null = 降级，不支持缩放） */
   private body: MapPreviewBody | null = null;
   /** 预览图节点（贴图装载、点击换算的载体） */
@@ -86,8 +90,27 @@ export default class MapPreviewDialog {
   /** 上次点位重绘时间戳 */
   private lastRefreshAt = 0;
 
-  constructor(roleDisplay: RoleDisplay) {
+  constructor(roleDisplay: RoleDisplay, onOpenWorldMap?: () => void) {
     this.roleDisplay = roleDisplay;
+    this.onOpenWorldMap = onOpenWorldMap ?? null;
+  }
+
+  /** 弹窗是否开着（Tab 键开关的判据；strict isValid 把已标记销毁的也算关着） */
+  isOpen() {
+    return !!(this.dialog && isValid(this.dialog, true));
+  }
+
+  /** 关闭弹窗（Tab 键再按一次走这里；销毁节点即清理，重开重建） */
+  close() {
+    if (this.dialog && isValid(this.dialog, true)) this.dialog.destroy();
+    this.dialog = null;
+    this.body = null;
+    this.preview = null;
+    this.routeGraphics = null;
+    this.dotsGraphics = null;
+    this.markerLayer = null;
+    this.teleportMarks = [];
+    this.routeDrawn = false;
   }
 
   /** 打开弹窗（已打开时跳过） */
@@ -110,6 +133,10 @@ export default class MapPreviewDialog {
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
     adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
+    // 「世界地图」入口（#1845）：prefab 烘的 ToneButton，回调由 SmallMap 注入（M 键同一条路）；
+    // 降级路径（prefab 不可用）没有这枚按钮，静默跳过
+    const worldButton = mount.view?.worldMapButton?.getComponent(ToneButton);
+    if (worldButton) worldButton.onTap(() => this.onOpenWorldMap?.(), this);
     // 装载预览图：加载完按图比例定尺寸（层跟着走），再按新尺寸重建静态标记
     this.loadPreviewImage(role ? role.onMap : "", mount);
     this.bindViewportInteraction(mount.viewport);
