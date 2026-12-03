@@ -1,33 +1,36 @@
 import { _decorator, Component, Label, Node, Prefab, Sprite } from "cc";
 import type { Role } from "../../../entities/Role";
 import { Equipment, EQUIPMENT_TYPE } from "../../../types/good";
+import type { AttrPointKey } from "../../../types/role";
+import { ATTR_POINT_KEYS } from "../../../types/role";
 import { equipmentSlots } from "../../../configs/equipments";
 import { getEquipment, wornIdOf } from "../../../configs/items";
-import { goodShowAttributesLabel } from "../../../configs/good";
 import { roleInfoDialogPrefab } from "../../../configs/layout/dialogs";
-import { formatAttributeValue } from "../../helpers/parts/item-parts";
+import { goodShowAttributesLabel } from "../../../configs/good";
+import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
+import { formatAttributeValue } from "../../helpers/parts/item-parts";
+import { createAttrAllocRow } from "../../helpers/parts/role-parts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import ToneButton from "../common/ToneButton";
 import { bindPointerAction } from "../../utils/input/Pointer";
-import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
 import CursorManager from "../../core/CursorManager";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 
 const { ccclass, property } = _decorator;
 
-/** 角色信息弹窗里装备槽的操作回调（右键脱下 / 角标左键一键换上更好的） */
+/** 装备槽的操作回调（右键脱下 / 角标左键一键换上更好的） */
 export interface RoleInfoSlotHandlers {
   unequip: (type: EQUIPMENT_TYPE) => void;
   equipBetter: (type: EQUIPMENT_TYPE) => void;
 }
 
-/** 属性入口按钮的点击回调与文案（文案来自 configs/layout/dialogs；其余入口走 NPC，见 npcClicks） */
-export interface RoleInfoEntryHandlers {
-  attr: () => void;
-  attrText: string;
+/** 属性加点段的回调（「＋」加一点 / 洗点，业务在 RoleInfoDialog；#1851 起加点内联进本弹窗） */
+export interface RoleInfoAllocHandlers {
+  allocate: (key: AttrPointKey) => void;
+  reset: () => void;
 }
 
 /**
@@ -39,24 +42,57 @@ export interface RoleInfoEntryHandlers {
 const SLOT_TYPES = new Set<string>((Object.keys(EQUIPMENT_TYPE) as Array<keyof typeof EQUIPMENT_TYPE>).map((key) => EQUIPMENT_TYPE[key]));
 
 /**
+ * 右栏「基础属性」的行键与文案来源（#1851，06 稿 8 行）
+ *
+ * 行节点名 = 快照键；maxMp / critRate / combat 是 BattleAttributes 表外键
+ * （Role 快照字段，roleUpdate 帧带回），文案与数值各有专属口径。
+ */
+const ROLE_ATTRIBUTE_ROWS: Array<keyof Role> = [
+  "physicalAttack",
+  "magicAttack",
+  "physicalDefense",
+  "magicDefense",
+  "maxHp",
+  "maxMp",
+  "critRate",
+  "combat",
+];
+
+/** 行名称：BattleAttributes 六键走显示名表，maxMp / critRate / combat 走专属文案键 */
+function attributeLabelOf(key: keyof Role): string {
+  if (key === "maxMp") return getText("label_attr_max_mp");
+  if (key === "critRate") return getText("label_attr_crit_rate");
+  if (key === "combat") return getText("label_attr_combat_power");
+  return goodShowAttributesLabel.get(key as keyof BattleAttributes) ?? "";
+}
+
+/** 行数值：区间 / 单值走 formatAttributeValue（与背包详情同一口径），暴击率按百分比 */
+function attributeValueOf(role: Role, key: keyof Role): string {
+  if (key === "critRate") {
+    return getText("skill_detail_value_percent", { value: +((role.critRate ?? 0) * 100).toFixed(2) });
+  }
+  if (key === "combat") return String(role.combat ?? 0);
+  return formatAttributeValue(role[key] as readonly number[] | number);
+}
+
+/**
  * 角色信息弹窗**本体**组件（#1512 后续：弹窗内容层 prefab 化）
  *
  * 本体是 `ui/prefabs/dialogs/RoleInfoDialog.prefab`，由 Game 场景的
  * `Game.roleInfoDialogPrefab` 静态注入（DialogFrame / NpcDialog 同一套，不走 resources.load）。
- * 弹窗外壳由 `GameUiHelper.createDialog` 实例化 `DialogFrame.prefab` ——
- * 与 MapPreviewDialog 同口径：这里只承载
- * 「角色信息弹窗独有」的内容层，不复制第二份壳。
+ * 弹窗外壳：prefab 根下第一枚子节点就是真的 `DialogFrame` 嵌套实例（#1717 嵌套真壳），
+ * 运行时 `BaseDialog.openFrame` 建外层壳后由 `adoptNestedShell` 把整窗行为绑回外层。
  *
  * ## prefab 里能看到什么
- * 编辑器打开 prefab 会看到完整的一张「角色信息」：`editor_preview` 子节点里放的是
- * 仅供预览的底板 / 标题 / 眉题 / 关闭键 / 内观占位（运行时 `onLoad` 整块隐藏，
- * 外壳由 DialogFrame 提供）；真实内容（13 个装备槽、8 行基础属性、「属 性」入口按钮）
- * 全部是**可编辑的实体节点**，运行时只往这些节点里填数据，不再按配置重建。
+ * 编辑器打开 prefab 会看到完整的一张「角色信息」：13 个装备槽（左 5 + 右 5 + 下 3）、
+ * 8 行基础属性、属性加点段（分隔线 + 段头 + 洗点键）都是**可编辑的实体节点**，运行时
+ * 只往这些节点里填数据，不再按配置重建。加点四行是数据驱动的（角色快照），挂进
+ * `role_alloc_rows` 容器（#1851）。
  *
  * ## 与旧代码路径的关系
  * `RoleInfoDialog` 优先实例化本 prefab；prefab 未注入或 @property 引用不全时
  * 退回原来的「代码手拼」路径（与 MapPreviewDialog 的降级口径一致，不让弹窗打不开）。
- * 装备槽的右键脱装 / 角标一键换装、属性刷新、入口按钮点击都走同一套数据层。
+ * 装备槽的右键脱装 / 角标一键换装、属性与加点刷新、洗点确认都走同一套数据层。
  */
 @ccclass("RoleInfoBody")
 export default class RoleInfoBody extends Component {
@@ -80,17 +116,28 @@ export default class RoleInfoBody extends Component {
   /** 底部装备槽分组容器（3 格横排） */
   @property({ type: Node })
   public bottomSlots: Node | null = null;
-  /** 基础属性列表容器（标题 + 8 行；行节点名 = BattleAttributes 的 key） */
+  /** 基础属性列表容器（标题 + 8 行；行节点名 = 运行时快照的 key） */
   @property({ type: Node })
   public attributeList: Node | null = null;
-  /** 「属 性」入口按钮（新稿没有入口列：社交 / 时装 / 转生走 NPC，见 configs/npcClicks） */
+  /** 属性加点段：可用点数（`alloc_points` 的 Label 现取） */
   @property({ type: Node })
-  public attrButton: Node | null = null;
+  public allocPointsNode: Node | null = null;
+  /** 加点四行的容器（行是数据驱动的，运行时挂） */
+  @property({ type: Node })
+  public allocRows: Node | null = null;
+  /** 「洗 点」按钮（ToneButton 实例，danger 档；点击走 ConfirmDialog 两步确认） */
+  @property({ type: Node })
+  public resetButton: Node | null = null;
 
   /** 槽位节点（按装备槽类型索引） */
   private slots = new Map<EQUIPMENT_TYPE, Node>();
   /** 「更好装备」提示角标（按槽位类型索引；updateSlot 清格子后重挂） */
   private hints = new Map<EQUIPMENT_TYPE, Node>();
+
+  /** 可用点数（右对齐；加完点 / 洗点只改这一处） */
+  public get allocPoints(): Label | null {
+    return this.allocPointsNode?.getComponent(Label) ?? null;
+  }
 
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板/假标题
@@ -98,14 +145,24 @@ export default class RoleInfoBody extends Component {
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(this.inShowSlot && this.leftSlots && this.rightSlots && this.bottomSlots && this.attributeList && this.attrButton);
+    return !!(
+      this.inShowSlot &&
+      this.leftSlots &&
+      this.rightSlots &&
+      this.bottomSlots &&
+      this.attributeList &&
+      this.allocPoints &&
+      this.allocRows &&
+      this.resetButton
+    );
   }
 
-  /** 绑定角色数据：槽位交互、入口按钮、属性初值（只在弹窗打开时调一次） */
-  public bind(role: Role, entries: RoleInfoEntryHandlers, slots: RoleInfoSlotHandlers): void {
-    this.bindEntry(this.attrButton, entries.attrText, entries.attr);
+  /** 绑定角色数据：槽位交互、加点段、属性初值（只在弹窗打开时调一次） */
+  public bind(role: Role, slots: RoleInfoSlotHandlers, alloc: RoleInfoAllocHandlers): void {
     this.bindSlots(role, slots);
+    this.bindAlloc(alloc);
     this.updateAttributes(role);
+    this.updateAlloc(role);
   }
 
   /** 单个槽位刷新（换装后由 RoleInfoDialog.updateDialog 调用） */
@@ -115,20 +172,44 @@ export default class RoleInfoBody extends Component {
     this.fillSlot(type, slot, getEquipment(wornIdOf(role.equipments[type])));
   }
 
-  /** 属性列表刷新（装备变化 / roleUpdate 快照到达）；节点名见 configs 的 roleInfoDialogPrefab 契约 */
+  /** 基础属性刷新（装备变化 / roleUpdate 快照到达）；节点名见 configs 的 roleInfoDialogPrefab 契约 */
   public updateAttributes(role: Role): void {
     const list = this.attributeList;
     if (!list) return;
     const nodes = roleInfoDialogPrefab.nodes;
     const title = list.getChildByName(nodes.attributeTitle)?.getComponent(Label);
     if (title) title.string = getText("label_attributes_base");
-    goodShowAttributesLabel.forEach((labelText, key) => {
+    ROLE_ATTRIBUTE_ROWS.forEach((key) => {
       const row = list.getChildByName(key);
       if (!row) return;
       const name = row.getChildByName(nodes.attributeName)?.getComponent(Label);
-      if (name) name.string = labelText;
+      if (name) name.string = attributeLabelOf(key);
       const value = row.getChildByName(nodes.attributeValue)?.getComponent(Label);
-      if (value) value.string = formatAttributeValue(role[key]);
+      if (value) value.string = attributeValueOf(role, key);
+    });
+  }
+
+  /**
+   * 属性加点段刷新（#1851）：可用点数 + 段标题防漂移重写 + 四行就地重建
+   *
+   * 加点 / 洗点回执与 roleUpdate 快照（另一台设备加点）都走这里：数据每次现读
+   * 角色快照，重建出来就是最新状态（不在本地加一 —— 那是第二个真相）。
+   * 四行挂在 prefab 的 role_alloc_rows 容器（纵向 Layout 自动排），重开弹窗不丢滚动位
+   * —— 根本没有滚动，四行一屏放得下。
+   */
+  public updateAlloc(role: Role): void {
+    if (!this.allocRows) return;
+    const nodes = roleInfoDialogPrefab.nodes;
+    // 段标题的文案唯一来源仍是 texts（prefab 里烘的是同一份，运行时再写一次防漂移）；
+    // 段头三件都挂在 prefab 根下，attributeList 的父节点就是根
+    const allocTitle = this.attributeList?.parent?.getChildByName(nodes.allocTitle)?.getComponent(Label);
+    if (allocTitle) allocTitle.string = getText("label_role_alloc_title");
+    if (this.allocPoints) this.allocPoints.string = getText("label_role_alloc_points", { points: role.attrPoints ?? 0 });
+    this.allocRows.removeAllChildren();
+    ATTR_POINT_KEYS.forEach((key) => {
+      this.allocRows.addChild(
+        createAttrAllocRow(role, key, () => this.allocateOf?.(key)),
+      );
     });
   }
 
@@ -139,32 +220,23 @@ export default class RoleInfoBody extends Component {
     });
   }
 
-  /**
-   * 入口按钮：文案与 ghost 档位来自 configs（由调用方传 layout.text），这里只写文案与绑点击
-   *
-   * 鼠标通道的命中拦截显式补一次（与 ToneButton.start 里那次重复也算幂等）：
-   * 组件的 start 接线审计看不见，而这里直接 `node.on(TOUCH_END)` 是明确的点击元素 ——
-   * 不登记的话，鼠标点在入口上会穿透到下层 HUD（audit-ui-click-through 第一项就是查这个）。
-   */
-  private bindEntry(node: Node | null, text: string, handler: () => void): void {
-    if (!node) return;
-    blockClickThrough(node);
-    this.setEntryText(node, text);
-    node.on(Node.EventType.TOUCH_END, handler, this);
-  }
-
-  /** 入口按钮文案（RoleInfoDialog 传 layout.text；单独开一个方法便于测试断言） */
-  public setEntryText(node: Node | null, text: string): void {
-    if (!node) return;
-    const tone = node.getComponent(ToneButton);
+  /** 洗点键 + 「＋」回调接线（由 bind 注入，业务在 RoleInfoDialog） */
+  private bindAlloc(alloc: RoleInfoAllocHandlers): void {
+    this.allocateOf = alloc.allocate;
+    const tone = this.resetButton?.getComponent(ToneButton);
     if (tone) {
-      tone.setTone("ghost");
-      tone.setText(text);
+      tone.onTap(alloc.reset, this);
       return;
     }
-    const label = node.getChildByName(`${node.name}_label`)?.getComponent(Label);
-    if (label) label.string = text;
+    // ToneButton 组件缺失时仍保证按钮可点（prefab 半残不让弹窗打不开的那条纪律）；
+    // 走 bindPointerAction 而不是裸 node.on —— 鼠标通道的命中登记（trackUiPress）在它里面
+    const node = this.resetButton;
+    if (!node) return;
+    bindPointerAction(node, () => alloc.reset(), this);
   }
+
+  /** 由 bind 注入的「＋」回调（updateAlloc 建行时要用） */
+  private allocateOf: ((key: AttrPointKey) => void) | null = null;
 
   /** 绑定三个分组的槽位（子节点名 = EQUIPMENT_TYPE；缺的槽位不补，prefab 是唯一来源） */
   private bindSlots(role: Role, handlers: RoleInfoSlotHandlers): void {

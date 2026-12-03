@@ -13,7 +13,7 @@ const fs = require("fs");
 const path = require("path");
 const { appendPrefabInstance, appendTextInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
-const { addSpriteSlot, addCircle } = require("./lib/lib-parts.cjs");
+const { addSpriteSlot, addCircle, addDivider } = require("./lib/lib-parts.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const BASE = path.join(ASSETS, "ui");
@@ -42,6 +42,8 @@ const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
 const TEXT_1 = color(237, 226, 204); // T.text[1] 主文字
 const TEXT_3 = color(237, 226, 204, 148); // T.text[3] 次要说明
 const GOLD_3 = color(194, 146, 69); // T.gold[3] 主金
+const GOLD_4 = color(232, 200, 135); // T.gold[4] 亮金（稿 .section-title）
+const JADE = color(111, 191, 142); // T.jade（稿 .jade 可用点数）
 const LINE_1 = color(194, 146, 69, 36); // T.line[1] 极弱分隔线
 const SURFACE_3 = color(34, 26, 17, 140); // T.surface[3]，内观占位块（半透明）
 
@@ -91,21 +93,34 @@ const SLOTS = {
     ["other2", "ui/slot/other"],
   ],
 };
-/** 属性行 = goodShowAttributesLabel 的键序（configs/good.ts），行节点名即 BattleAttributes 的 key */
+/**
+ * 属性行键序 = 06 稿右栏（06:163-170）：物攻 / 魔攻 / 物防 / 魔防 / 生命上限 / 魔法上限 / 暴击率 / 战斗力
+ * 行节点名即运行时快照键；maxMp / critRate / combat 是 BattleAttributes 表外键，
+ * 文案与数值口径见 RoleInfoBody.updateAttributes（texts.label_attr_max_mp 等）。
+ */
 const ATTRIBUTES = [
-  ["maxHp", "最大血量", "860"],
-  ["physicalDefense", "物理防御", "42"],
-  ["magicDefense", "魔法防御", "38"],
-  ["taoistDefense", "道术防御", "32"],
-  ["physicalAttack", "物理攻击", "120"],
-  ["magicAttack", "魔法攻击", "96"],
-  ["taoistAttack", "道术攻击", "88"],
-  ["hpRecover", "每秒回血", "12"],
+  ["physicalAttack", "物理攻击", "486"],
+  ["magicAttack", "魔法攻击", "112"],
+  ["physicalDefense", "物理防御", "392"],
+  ["magicDefense", "魔法防御", "268"],
+  ["maxHp", "生命上限", "2,560"],
+  ["maxMp", "魔法上限", "1,860"],
+  ["critRate", "暴击率", "12.4%"],
+  ["combat", "战斗力", "12,480"],
 ];
 const ATTR_LIST = { name: "role_attributes", x: 264, y: 229, width: 186, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
-/** 属性入口：新稿没有入口列（社交 / 时装 / 转生 / 自动穿戴都不在 06 稿里）—— 单键居中进底部空条 */
-const ENTRIES = [{ name: "role_attr_button", x: 0, y: -240, text: "属 性" }];
-const ENTRY_SIZE = { width: 84, height: 32, fontSize: 12 };
+/**
+ * 属性加点内联段（#1851，稿 .ri-add 贴右栏底部；几何与 configs/layout/dialogs/character.ts
+ * 的 roleInfoDialogLayout.alloc 同源）：分隔线 + 段头（属性加点 / 可用点数 / 洗点）+ 四行容器。
+ * 四行是数据驱动的（力量 / 敏捷 / 体质 / 精神，运行时挂进 role_alloc_rows），不进 prefab。
+ */
+const ALLOC = {
+  divider: { name: "role_alloc_divider", x: 264, y: -129, width: 186 },
+  title: { name: "role_alloc_title", x: 171, y: -153, width: 64, height: 18, fontSize: 13 },
+  points: { name: "role_alloc_points", x: 237, y: -153, width: 62, height: 16, fontSize: 12 },
+  reset: { name: "role_alloc_reset", x: 328, y: -153, width: 58, height: 24, fontSize: 12, text: "洗 点" },
+  rows: { name: "role_alloc_rows", x: 264, y: -141, width: 186, height: 120, rowH: 24, gap: 8 },
+};
 
 class PrefabBuilder {
   constructor(name) {
@@ -408,10 +423,9 @@ class PrefabBuilder {
       "rightSlots",
       "bottomSlots",
       "attributeList",
-      "attrButton",
-      "socialButton",
-      "fashionButton",
-      "rebirthButton",
+      "allocPoints",
+      "allocRows",
+      "resetButton",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -517,45 +531,66 @@ class PrefabBuilder {
   b.objs[list]._children = listChildren.map((id) => ({ __id__: id }));
   //#endregion
 
-  //#region 「属 性」入口按钮 = `lib/ToneButton.prefab` 实例（#1689：只传 props，外形归库件）
-  const entryIds = [];
-  for (const entry of ENTRIES) {
-    const toneComp = scriptType("ui/components/common/ToneButton.ts.meta");
-    entryIds.push(
-      appendPrefabInstance(b, root, {
-        rel: "ui/prefabs/lib/ToneButton.prefab",
-        name: entry.name,
-        overrides: [
-          { node: "ToneButton", path: ["_name"], value: entry.name },
-          { node: "ToneButton", path: ["_lpos"], value: vec3(entry.x, entry.y) },
-          { comp: `ToneButton|cc.UITransform`, path: ["_contentSize"], value: size(ENTRY_SIZE.width, ENTRY_SIZE.height) },
-          // tone = ghost：与旧路径 createToneButton(..., buttonTone.ghost) 同档
-          { comp: `ToneButton|${toneComp}`, path: ["tone"], value: "ghost" },
-          { comp: `ToneButton|${toneComp}`, path: ["fontSize"], value: ENTRY_SIZE.fontSize },
-          { comp: `ToneButton|${toneComp}`, path: ["text"], value: entry.text },
-        ],
-      }),
-    );
-  }
+  //#region 属性加点内联段（#1851，稿 .ri-add）：分隔线 + 段头三件 + 四行容器（运行时挂行）
+  // 四行容器：顶锚 + 纵向 Layout（CONTAINER 自适应），运行时 createAttrAllocRow 依次 addChild
+  const allocRows = b.node(ALLOC.rows.name, root, [], [], ALLOC.rows.x, ALLOC.rows.y);
+  const allocRowsUt = b.uiTransform(ALLOC.rows.width, ALLOC.rows.height, allocRows, anchorTop);
+  const allocRowsLayout = b.layout(allocRows, { horizontal: false, spacing: ALLOC.rows.gap, resizeMode: 1, padding: 0 });
+  b.objs[allocRows]._components = [{ __id__: allocRowsUt }, { __id__: allocRowsLayout }];
   //#endregion
 
-  // 本体组件（九个 @property 引用；引用不全时 RoleInfoDialog 会退回旧工厂）
+  // 本体组件（八个 @property 引用；引用不全时 RoleInfoDialog 会退回旧工厂）
   const body = b.custom(BODY, root, {
     inShowSlot: null,
     leftSlots: null,
     rightSlots: null,
     bottomSlots: null,
     attributeList: null,
-    attrButton: null,
+    allocPoints: null,
+    allocRows: null,
+    resetButton: null,
   });
 
-  b.objs[root]._children = [inShowSlot, groupIds.left, groupIds.right, groupIds.bottom, list, ...entryIds].map((id) => ({ __id__: id }));
+  b.objs[root]._children = [
+    inShowSlot,
+    groupIds.left,
+    groupIds.right,
+    groupIds.bottom,
+    list,
+    allocRows,
+  ].map((id) => ({ __id__: id }));
+
+  // 分隔线（Divider 实例，T.line[1]）与段头三件：实例 append 进 root._children（画在壳之上）
+  addDivider(b, root, { name: ALLOC.divider.name, x: ALLOC.divider.x, y: ALLOC.divider.y, w: ALLOC.divider.width, h: 1, color: LINE_1 });
+  // 段头：属性加点（金，左）· 可用点数（jade，运行时写数字）· 洗 点（danger 键，右贴列缘）
+  b.text(ALLOC.title.name, root, {
+    x: ALLOC.title.x, y: ALLOC.title.y, w: ALLOC.title.width, h: ALLOC.title.height,
+    fontSize: ALLOC.title.fontSize, text: "属性加点", color: GOLD_4, anchor: [0, 0.5],
+  });
+  const pointsLabel = b.text(ALLOC.points.name, root, {
+    x: ALLOC.points.x, y: ALLOC.points.y, w: ALLOC.points.width, h: ALLOC.points.height,
+    fontSize: ALLOC.points.fontSize, text: "可用 0 点", color: JADE, anchor: [0, 0.5],
+  });
+  const toneComp = scriptType("ui/components/common/ToneButton.ts.meta");
+  const resetButton = appendPrefabInstance(b, root, {
+    rel: "ui/prefabs/lib/ToneButton.prefab",
+    name: ALLOC.reset.name,
+    overrides: [
+      { node: "ToneButton", path: ["_name"], value: ALLOC.reset.name },
+      { node: "ToneButton", path: ["_lpos"], value: vec3(ALLOC.reset.x, ALLOC.reset.y) },
+      { comp: `ToneButton|cc.UITransform`, path: ["_contentSize"], value: size(ALLOC.reset.width, ALLOC.reset.height) },
+      // tone = danger：稿 .btn--danger（洗点是不可逆动作，独立档位）
+      { comp: `ToneButton|${toneComp}`, path: ["tone"], value: "danger" },
+      { comp: `ToneButton|${toneComp}`, path: ["fontSize"], value: ALLOC.reset.fontSize },
+      { comp: `ToneButton|${toneComp}`, path: ["text"], value: ALLOC.reset.text },
+    ],
+  });
   // #1717 编辑时可见真壳：root children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
   appendPrefabInstance(b, root, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
     name: "dialog_frame",
     index: 0,
-    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息", "ROLE · C"),
+    overrides: shellOverrides(PANEL.width, PANEL.height, "角色信息"),
   });
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].inShowSlot = { __id__: inShowSlot };
@@ -563,7 +598,9 @@ class PrefabBuilder {
   b.objs[body].rightSlots = { __id__: groupIds.right };
   b.objs[body].bottomSlots = { __id__: groupIds.bottom };
   b.objs[body].attributeList = { __id__: list };
-  b.objs[body].attrButton = { __id__: entryIds[0] };
+  b.objs[body].allocPoints = { __id__: pointsLabel };
+  b.objs[body].allocRows = { __id__: allocRows };
+  b.objs[body].resetButton = { __id__: resetButton };
 
   b.finish();
 }

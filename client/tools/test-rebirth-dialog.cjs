@@ -190,7 +190,8 @@ function main() {
   const roleInfo = read("assets/ui/components/dialogs/RoleInfoDialog.ts");
   // #1837：角色信息弹窗里的「转 生」入口随新稿删除 —— 弹窗不得再引 RebirthDialog，唯一入口在 NPC
   check(!/RebirthDialog/.test(roleInfo), "角色信息弹窗不再引 RebirthDialog（新稿无转生入口，走 NPC）");
-  check(!/openRebirthConfirm|ConfirmDialog/.test(roleInfo), "角色信息弹窗不再自己拼确认框（走公用）");
+  // #1851：洗点走公用 ConfirmDialog 两步确认（禁的是自己拼第二份确认框）
+  check(/ConfirmDialog/.test(roleInfo) && !/openRebirthConfirm|createConfirmDialog|drawConfirm/.test(roleInfo), "角色信息弹窗洗点走公用 ConfirmDialog（不自己拼确认框）");
 
   console.log("— 五、全部 prefab + 确认框才算转生 —");
 

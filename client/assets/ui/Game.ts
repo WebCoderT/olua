@@ -31,7 +31,6 @@ import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
 import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
 import RebirthBody from "./components/dialogs/RebirthBody";
 import GrowthWardrobeBody from "./components/dialogs/GrowthWardrobeBody";
-import AttrAllocateBody from "./components/dialogs/AttrAllocateBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
 import QuestBody from "./components/dialogs/QuestBody";
 import QuestDetailBody from "./components/dialogs/QuestDetailBody";
@@ -376,13 +375,6 @@ export class Game extends Component {
   wardrobeOverviewDialogPrefab: Prefab | null = null;
 
   /**
-   * 属性弹窗**本体** prefab（#1607 批 3d）：点数行 / 三条分隔线 / 两个段标题 / 底部说明 +
-   * 两个空容器（总览 10 行、四维 4 行）。start 时注入给 AttrAllocateBody。
-   */
-  @property({ type: Prefab })
-  attrAllocateDialogPrefab: Prefab | null = null;
-
-  /**
    * 成就弹窗**本体** prefab（#1607 批 3d）：三分类页签 / 顶部小结 / 成就滚动列表。
    * start 时注入给 AchievementBody。
    */
@@ -595,7 +587,6 @@ export class Game extends Component {
     RebirthBody.setPrefab(this.rebirthDialogPrefab);
     // 总览双窗（#1607 批 3d）：同一个 Body 按 kind 存两份 prefab（中栏动画高度 / 信息行位置不同）
     GrowthWardrobeBody.setPrefab(this.wardrobeOverviewDialogPrefab);
-    AttrAllocateBody.setPrefab(this.attrAllocateDialogPrefab);
     AchievementBody.setPrefab(this.achievementDialogPrefab);
     // 任务两窗（#1613 批 4a）：页签 / 列表视口在 prefab，行与卡仍运行时生成
     QuestBody.setPrefab(this.questDialogPrefab);
