@@ -21,10 +21,9 @@ import { GUIDE_EVENT } from "../../../types/guide";
  * - 左键（触屏点击）→ 使用物品：StorageManager.useGood 按物品大类分发（装备穿戴 / 药品服用 / …）
  * - 右键 → 穿戴装备：StorageManager.equipFromBag（非装备会给出提示）
  * - 「一键整理」→ StorageManager.tidyBag（合并同类可叠加物 + 按等级/部位重排，规则在数据层与配置表）
- * - 「自动回收」→ 开关 AutoRecycleDialog（勾选清单 + 弹窗内一键回收；背包满时的自动回收也在那里配置，
- *   #1278 起底部不再直接放一键回收按钮）
+ * - 「一键回收」→ 打开 AutoRecycleDialog（勾选部位×等级段 + 弹窗内两步确认的一键回收；背包满时的
+ *   自动回收也在那里配置。05 稿把它画在脚部左侧金键，文案取 `label_bag_recycle`）
  * - 「自动使用」→ 开关 AutoUseDialog（勾选后背包里有就自动用，#1278）
- * - 「丢弃」按钮 → 开关丢弃模式，开启后点格子里的物品即丢弃该格（**两步确认**，不可恢复）
  * - **把物品拖到弹窗外面松手** → 弹全屏确认框（确定 = 销毁该格、取消 = 物品回原位，见 onDropOutside）
  * - 按住物品拖到别的格子 → StorageManager.moveBagGood（空格=移动 / 同种可叠加=合并 / 其余=交换；
  *   手势与幽灵图标在 BagGridView 里，落点规则在数据层）
@@ -106,9 +105,9 @@ export default class BagDialog extends BaseDialog {
   }
 
   /**
-   * 代码手拼路径（prefab 未注入时的兜底）：底部四键 + 计数行
+   * 代码手拼路径（prefab 未注入时的兜底）：底部三键 + 计数行
    *
-   * 底部四键按 05 稿的色调分档：整理 = ghost（次要）、两个自动 = 金键（次要主动作）、丢弃 = 危险（暗朱）。
+   * 三键按 05 稿的档位分：整理 = ghost、一键回收 = gold、自动使用 = ghost。
    *
    * @returns 网格要挂的宿主节点（本窗网格不是滚动区，直接挂弹窗根；位置由 BagGridView 自己设）
    */
@@ -125,7 +124,7 @@ export default class BagDialog extends BaseDialog {
     dialog.addChild(tidyButton);
     const autoRecycleButton = GameUiHelper.createToneButton(
       bagDialogLayout.autoRecycleButton.name,
-      getText("label_bag_auto_recycle"),
+      getText("label_bag_recycle"),
       bagDialogLayout.autoRecycleButton.position,
       bagDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
@@ -139,7 +138,7 @@ export default class BagDialog extends BaseDialog {
       bagDialogLayout.autoUseButton.position,
       bagDialogLayout.buttonSize,
       uiSize.middleButtonFontSize,
-      "gold",
+      "ghost",
     );
     autoUseButton.on(Node.EventType.TOUCH_END, () => this.openAutoUse(), this);
     dialog.addChild(autoUseButton);

@@ -338,6 +338,10 @@ const TOKENS = {
     4: color(237, 226, 204, 87),
     onGold: color(26, 18, 6),
   },
+  overlay: {
+    /** rgba(0,0,0,.2)：弹窗页脚带底（ui.css `.panel-foot`），与 configs/layout/tokens.ts 同值 */
+    footBand: color(0, 0, 0, 51),
+  },
   amber: color(217, 162, 39),
   radius: { r1: 2, r2: 4, r3: 6 },
 };
