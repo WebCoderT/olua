@@ -10,20 +10,12 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-.mapd{position:relative;width:600px;height:360px;display:flex;flex-direction:column}
+.mapd{position:relative;width:600px;height:300px;display:flex;flex-direction:column}
 .mapd .panel-body{flex:1;min-height:0;display:flex;flex-direction:column}
 .mview{height:206px;flex:0 0 auto}
 .mview svg{position:absolute;inset:0;width:100%;height:100%}
 .mview .outline{fill:var(--surface-4);fill-opacity:.4;stroke:var(--gold-2);stroke-width:1.2}
 .mview .block{fill:none;stroke:var(--gold-3);stroke-opacity:.6;stroke-width:1.2}
-.tport-sec{flex:1;min-height:0;display:none;flex-direction:column;padding-top:8px}
-.tport-sec .section-title{margin-bottom:8px}
-.tgroup + .tgroup{margin-top:8px}
-.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:4px}
-.tgrid .btn{padding:0 4px;min-width:0;overflow:hidden}
-.tgrid .btn span{margin-left:3px}
-.mapd.is-tport{height:520px}
-.mapd.is-tport .tport-sec{display:flex}
 </style>
 </head>
 <body>
@@ -34,7 +26,7 @@
   <div class="layer layer--dialog center">
     <div class="panel panel--rivet mapd">
       <div class="panel-head">
-        <h2 class="panel-title">沙城 · 黄昏</h2>
+        <h2 class="panel-title">青溪村</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="panel-body">
@@ -47,9 +39,6 @@
             <path class="block" d="M281 92 L281 118 M246 66 L281 92 L316 66"/>
           </svg>
           <div class="road" style="left:30%;top:62%;width:34%"></div>
-          <span class="zone" style="left:78px;top:118px">落霞村</span>
-          <span class="zone" style="left:372px;top:142px">匪盗营地</span>
-          <span class="zone" style="left:232px;top:18px">皇城</span>
           <i class="pt" style="left:104px;top:160px"></i>
           <span class="lbl" style="left:82px;top:148px">铁匠</span>
           <i class="pt" style="left:190px;top:126px"></i>
@@ -66,58 +55,19 @@
         </div>
         <div class="notice-row"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.6v.2"/></svg><span>左键 点击自动寻路 · 右键 点击直接传送（死亡状态不可传送）</span></div>
 
-        <div class="tport-sec">
-          <div class="section-title">选择目的地<span class="meta">选一个目的地，立即传送</span></div>
-          <div class="tgroup">
-            <div class="cap">主城</div>
-            <div class="tgrid">
-              <button class="btn btn--sm btn--gold">沙城<span class="tiny gold">当前</span></button>
-              <button class="btn btn--sm">落霞村</button>
-              <button class="btn btn--sm">皇城</button>
-              <button class="btn btn--sm">集市</button>
-            </div>
-          </div>
-          <div class="tgroup">
-            <div class="cap">野外</div>
-            <div class="tgrid">
-              <button class="btn btn--sm">匪盗营地</button>
-              <button class="btn btn--sm">枯骨荒原</button>
-              <button class="btn btn--sm">迷雾林</button>
-              <button class="btn btn--sm">赤炎峡谷</button>
-              <button class="btn btn--sm">黑石山道</button>
-              <button class="btn btn--sm">苍月湖畔</button>
-              <button class="btn btn--sm">古战场</button>
-              <button class="btn btn--sm">风语平原</button>
-            </div>
-          </div>
-          <div class="tgroup">
-            <div class="cap">副本</div>
-            <div class="tgrid">
-              <button class="btn btn--sm">经验副本<span class="tiny dim">20 级</span></button>
-              <button class="btn btn--sm">装备副本<span class="tiny dim">30 级</span></button>
-              <button class="btn btn--sm">材料洞窟<span class="tiny dim">35 级</span></button>
-              <button class="btn btn--sm">沙城密道<span class="tiny dim">行会</span></button>
-            </div>
-          </div>
-        </div>
-
       </div>
     </div>
   </div>
 
   <div class="onote"><b>操作说明</b><ul>
-    <li><b>打开</b><span>点右上小地图</span></li>
+    <li><b>打开</b><span>点右上小地图（或按 M 键）打开当前地图预览</span></li>
     <li><b>关闭</b><span>右上 × 或 ESC</span></li>
-    <li><b>核心操作</b><span>左键点地面自动寻路，右键直接传送</span></li>
-    <li><b>兜底</b><span>死亡状态不可传送</span></li>
+    <li><b>核心操作</b><span>左键点地面自动寻路，右键点地面直接传送（死亡状态不可传送）</span></li>
+    <li><b>图上标记</b><span>金点 = 可交互对象（铁匠 / 药店 / 传送官），骨白点 = 怪物，绿点 = 自己</span></li>
+    <li><b>说明</b><span>地图名取自当前所在图；跨图传送走「大陆传送官」弹窗（35 号）</span></li>
+    <li><b>兜底</b><span>死亡状态右键传送无效；图内无路可达时只提示不改位置</span></li>
   </ul></div>
 </div></div>
 <script src="../stage.js"></script>
-<script>
-if (/state=teleport/.test(location.hash)){
-  document.querySelector('.mapd').classList.add('is-tport');
-  document.querySelector('.panel-title').textContent = '大陆传送官';
-}
-</script>
 </body>
 </html>

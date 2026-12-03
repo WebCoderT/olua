@@ -400,6 +400,7 @@ input,textarea{font:inherit;color:inherit}
 .gold{color:var(--gold-4)}
 .jade{color:var(--jade)}
 .ember{color:var(--ember-4)}
+.amber{color:var(--amber)}
 .tiny{font-size:var(--fs-11)}
 .divider{height:1px;background:var(--line-1)}
 

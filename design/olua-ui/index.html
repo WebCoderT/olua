@@ -136,7 +136,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="cap">设计参数 · 全量组件与界面</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
-       所有 33 个界面（4 个场景 + 29 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
+       所有 34 个界面（4 个场景 + 30 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
        组件一览就在本页下方组件区，不另开总览页。</p>
   </header>
 
@@ -169,7 +169,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <table class="spec">
       <tr><th>令牌</th><th>值</th><th>用途</th></tr>
       <tr><td>--sp-2 … --sp-16</td><td>4 → 80</td><td>组件内边距、区块间距、栅格间隙</td></tr>
-      <tr><td>--pad-dialog</td><td>20 / 14</td><td>弹窗左右 20、上下 14（33 个弹窗统一）</td></tr>
+      <tr><td>--pad-dialog</td><td>20 / 14</td><td>弹窗左右 20、上下 14（34 个弹窗统一）</td></tr>
       <tr><td>--gap-row</td><td>6</td><td>列表行间距</td></tr>
       <tr><td>--gap-slot</td><td>3</td><td>背包格子间距（客户端原值）</td></tr>
       <tr><td>--r-1 … --r-4</td><td>2 / 4 / 6 / 10</td><td>格子内嵌 / 卡片输入按钮 / 面板弹窗 / 大块与常驻小窗</td></tr>
@@ -733,7 +733,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 33</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 34</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -851,7 +851,7 @@ const SCREENS = [
   ['16','achievement','成就','三分类 / 进度 / 领取','AchievementDialog.ts'],
   ['17','growth','成长线','800×460：左列表 154 / 中展示区 404（翻倍）/ 右加成 176 / 底部晋升；军衔 / 称号 / 战魂 三栏同构','Rank/Title/WarSoul'],
   ['18','fashion','时装','试穿 / 购买 / 五态卡片','FashionDialog.ts'],
-  ['19','map','地图','地图预览 / 大陆传送官(#state=teleport)','MapPreview/Teleport/…'],
+  ['19','map','地图','600×300 当前地图预览：标题=当前图名 / 图上标记（NPC 金点 · 怪物骨白 · 自己绿点）/ 左键寻路右键传送；跨图传送见 35 号','MapPreview.ts'],
   ['20','overlay','通用弹层','确认 / 死亡 / 举报 / 悬停 / 引导','Confirm/Death/Report/…'],
   ['21','settings','设置','520×250（只有两行，不撑高）：选择角色 / 退出登录（退出走确认框）','SettingsDialog.ts'],
   ['23','item-detail','物品详情','悬停详情弹窗（即开即收，非单击弹窗）· 装备完整版为基准 + 普通物品简版（仅本页归档，其他页不引用）','createGoodDetailDialog + bindGoodHoverDetail (dialog-builder.ts)'],
@@ -866,6 +866,7 @@ const SCREENS = [
   ['32','auto-assist','自动回收','520×460：部位×等级段三列勾选 / 一键回收两步确认 / 底部持续开关','AutoRecycleDialog.ts'],
   ['33','auto-use','自动使用','520×420：药品 / 货币 / 升级卷轴三列勾选，勾选即生效无确认按钮 / 装备·回城石·材料不进清单 / 空态（#state=empty）','AutoUseDialog.ts'],
   ['34','noble','贵族等级','800×460 成长线骨架：左列加高档位卡×门槛 / 中栏当前档+充值进度条 / 右栏特权四行（商城折扣+专属状态·称号·特效物品格悬停看详情）/ 纯展示 / 空态与悬停演示（#state=empty,hover）','NobleDialog.ts'],
+  ['35','map-teleport','大陆传送官','600×500：按地图类型分组（安全 / 野外 / Boss）+ 每行 4 格地图按钮（图名 + 等级行）/ 等级不足置灰、等级行警告色 / 内容区 580×430 纵向滚动','MapTeleportDialog.ts'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
