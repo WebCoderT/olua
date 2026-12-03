@@ -6,7 +6,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
- * 技能列表弹窗**本体**组件（#1593 批 3a：与 SettingsDialogBody / ChannelSelectBody 同一套做法）
+ * 技能列表弹窗**本体**组件（#1593 批 3a：与 SettingsDialogBody 同一套做法）
  *
  * 本体是 `ui/prefabs/dialogs/SkillListDialog.prefab`，由 Game 场景的
  * `Game.skillListDialogPrefab` 静态注入（DialogFrame / SettingsDialogBody 同款，不走 resources.load）。

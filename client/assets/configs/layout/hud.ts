@@ -62,7 +62,7 @@ export const roleInfoBarPrefab = {
 /**
  * 小地图 prefab 的运行时契约（#1361，口径同 #1359：prefab 为准，代码只写文字内容）
  *
- * 静态骨架（铆钉面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口、下拉箭头）
+ * 静态骨架（面板 / 标题条 / 坐标文本）与**摆位锚点**（rail 网格、地图视口）
  * 固化在 `ui/prefabs/hud/SmallMap.prefab`。
  *
  * #1471：地图内容区的静态视觉层烘进了 prefab；#1475 按用户编辑后的版本接线 ——
@@ -76,8 +76,6 @@ export const smallMapPrefab = {
   /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
   nodes: {
     mapName: "MapName",
-    channelLabel: "ChannelLabel",
-    chevron: "ChevronAnchor",
     entryRail: "EntryRail",
     mapView: "MapViewAnchor",
     positionText: "PositionText",
@@ -383,21 +381,21 @@ export const joystickLayout = {
  * 右上小地图 —— **逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段 + ui.css 的 .panel/.map-rail**
  *
  * 稿口径（1920×1080 基准，1 设计像素 = 1px）：`.map{right:20px;top:14px;width:304px}`，
- * 面板高 = head 40 + view 上边距 8 + view 170 + foot 32 = 250。
- * 组件原点 = 面板中心：x = 960 - 20 - 152 = 788，y = 540 - 14 - 125 = 401
+ * 面板高 = head 40 + view 上边距 8 + view 170 + foot 36 ≈ 256。
+ * 组件原点 = 面板中心：x = 960 - 20 - 152 = 788，y = 540 - 14 - 128 = 398
  */
 export const smallMapLayout = {
-  /** 面板（稿 `.map .panel`：304 宽、r3、line-3 边、四角铆钉 —— 底板由 GameUiHelper.createDialogPanel 现画） */
+  /** 面板（稿 `.map .panel`：304 宽、r3、line-3 边；HUD 常驻窗不带铆钉） */
   size: new Size(304, 256),
   /** 根位置在 prefab 根节点上（#1361 prefab 为准） */
   /**
-   * 功能入口 rail（稿 `.map-rail`）：**2 列、间距 5、共 7 个文字按钮**（#1310 起由描边图标改文字，
-   * 玩家认不出图标含义）。世界 / 线路 / 排行榜 / 成就 / 消息(+红点) / 设置 / 声音 —— 排行榜与线路**在 rail 里**，
-   * 底部（.map-foot）只剩世界坐标（早前「胶囊在地图下方」是看漏稿，#1076 尾批已改回）
+   * 功能入口 rail（稿 `.map-rail`）：**1 行 5 个文字按钮**（#1310 起由描边图标改文字）。
+   * 排行榜 / 成就 / 消息中心(+红点) / 设置 / 声音 —— #1837 稿删「世界 / 线路」：
+   * 世界地图改点地图面板 / M 键开（见 SmallMap），游戏不分线（选线弹窗已退役）
    *
    * key 同时是按钮节点名后缀（`small_map_entry_<key>`）与文案 key 后缀（`map_entry_<key>`）
    */
-  entries: ["world", "channel", "ranking", "achievement", "mail", "config", "sound"],
+  entries: ["ranking", "achievement", "mail", "config", "sound"],
   /**
    * 哪个入口开消息中心（邮件面板，公告板在面板里；#429 之前这颗只开公告板）
    *
@@ -405,35 +403,26 @@ export const smallMapLayout = {
    * 两路都是「有东西要处理」，分成两个红点反而要玩家去猜哪个更急。
    */
   mailEntry: "mail",
-  /** 未读红点（8px；按钮右上角内侧 1px —— 与稿 `.reddot{right:1px;top:1px}` 同口径，58×26 按钮相对坐标 (24,8)） */
-  entryDot: { position: new Vec2(24, 8), size: new Size(8, 8) },
+  /** 未读红点（7px；按钮右上角内侧 —— 与稿 `.reddot{right:2px;top:1px}` 同口径，58×24 按钮相对坐标 (24,7)） */
+  entryDot: { position: new Vec2(24, 7), size: new Size(7, 7) },
   /**
-   * rail 网格：2 列文字按钮（#1310）
+   * rail 网格：1 行 5 个文字按钮（#1837 稿，面板正下方）
    *
-   * 按钮 58×26：最长文案「排行榜」3 字 × 12px = 36，左右各留 11 内边距；
-   * 4 行 × 26 + 3×5 = 119 高。字号 / 字色在 prefab 的 Label 节点上（#1407 prefab 为准）。
+   * 按钮 58×24：5×58 + 4×3 = 302，与面板（304）几乎同宽。
+   * 字号 / 字色在 prefab 的 Label 节点上（#1407 prefab 为准）。
    */
   entryGrid: {
-    columns: 2,
-    buttonSize: new Size(58, 26),
-    gap: 5,
+    columns: 5,
+    buttonSize: new Size(58, 24),
+    gap: 3,
   },
   /** rail 容器摆位在 prefab 的 EntryRail 锚点上（#1361） */
-  /** 标题条（稿 `.map-head`：高 40、内容居中 —— 图名 gold-5 + 「· N 线」text-4 + 下拉箭头 12px） */
-  head: {
-    /** 图名 / 副文字的摆位与配色在 prefab 的 MapName / ChannelLabel 节点上（#1361） */
-    /**
-     * 下拉箭头（稿 `svg 12px color text-3`，路径 M6 9l6 6 6-6 → icons.headChevron）
-     * 有线号时排在「· N线」之后（x=88）；公共线没有副文字，箭头紧跟图名（x=30）——
-     * 稿是 flex 居中整组，客户端两个 Label 固定摆放，只能按有无副文字给两个位
-     */
-    chevron: { position: new Vec2(68, 107), aloneX: 30, size: new Size(12, 12), color: T.text[3] },
-  },
+  /** 标题条（稿 `.map-head`：高 40、内容居中 —— 只留图名 gold-5；#1837 稿删线号副文字与下拉箭头） */
   /**
-   * 地图内容区（稿 `.map-view`：280×170 = 304 - 左右 12 边距、r2、line-1 边）
+   * 地图内容区（稿 `.map-view`：278×170 = 304 - 左右 13 边距、r2、line-1 边）
    * 中心 y = +85（head 底）- 8（margin）- 85（半高）= -8；黑点/红点/底图都画在这里
    */
-  contentSize: new Size(280, 170),
+  contentSize: new Size(278, 170),
   /** 内容区摆位在 prefab 的 MapViewAnchor 锚点上（#1361） */
   /** 内容区视口的外观（#1475 按用户版 prefab：只剩底图透明度与网格两样动态参数，其余外观全在 prefab） */
   mapView: {

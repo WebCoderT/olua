@@ -1,5 +1,5 @@
 import { Graphics, instantiate, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
-import { mapLabelOf, mapSrcOf, maps } from "../../../configs/game-config";
+import { mapLabelOf, mapSrcOf } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
 import { T, mapPreviewImage, smallMapLayout, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
 import { buildAnnouncementViews, countUnread } from "../../../configs/announcement";
@@ -10,17 +10,13 @@ import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
-import { drawVectorIcon } from "../../helpers/VectorIcon";
-import { icons } from "../../../configs/layout/icons";
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
 import { AnnouncementApi, GameMailApi } from "../../utils/net/Api";
-import CombatChannel from "../../utils/net/CombatChannel";
 import AnnouncementBoardDialog from "../dialogs/AnnouncementBoardDialog";
 import LeaderboardDialog from "../dialogs/LeaderboardDialog";
 import AchievementDialog from "../dialogs/AchievementDialog";
-import ChannelSelectDialog from "../dialogs/ChannelSelectDialog";
 import MailDialog from "../dialogs/MailDialog";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
 import WorldMapDialog from "../dialogs/WorldMapDialog";
@@ -29,13 +25,13 @@ import type RoleDisplay from "../role/RoleDisplay";
 /**
  * 小地图组件（右上角常驻 HUD，自身即容器节点）
  * 结构（逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段；子件坐标以面板中心为原点）：
- * - 面板底板：304×250 的铆钉面板（复用弹窗同款 createDialogPanel：r3 + line-3 边 + 四角铆钉）
- * - 标题条（.map-head）：图名（gold-5）+「· N 线」副文字（text-4，分线图才显示）+ 下拉箭头
- * - 功能入口 rail（.map-rail）：面板左外侧的 2 列网格，7 个文字按钮
- *   （世界/线路/排行榜/成就/消息+红点/设置/声音；#1310 起由描边图标改为直接写功能名）
- * - 地图区域（.map-view）：280×170 视口 —— 真实底图 preview.jpg（opacity .5）
+ * - 面板底板：304×256 的玻璃面板（HUD 常驻窗不带铆钉）
+ * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
+ * - 功能入口 rail（.map-rail）：面板正下方一行 5 个文字按钮
+ *   （排行榜/成就/消息中心+红点/设置/声音；#1837 稿删「世界 / 线路」——世界地图改点地图面板 / M 键开）
+ * - 地图区域（.map-view）：278×170 视口 —— 真实底图 preview.jpg（opacity .5）
  *   按「内容区 ↔ 世界视野」等比缩放后随角色平移（缩放见 configs/smallMap.getSmallMapScale）
- * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`（排行榜/线路在 rail 里，不在这）
+ * - 底部（.map-foot）：只剩右下角世界坐标 `X 128 Y 96`
  * 位置、尺寸与配色全部来自 configs/hudLayout.smallMap
  * 地图区域上实时绘制坐标点：角色白点（带外环）固定在内容区中心（底图随之平移，故点位下方永远是角色真实所在位置），
  * 怪物红点 = 怪物世界坐标与角色的差值 × 缩放，因此红点落在底图上的位置即怪物真实位置，
@@ -87,17 +83,6 @@ export default class SmallMap extends Node {
     onUnreadChange: (unread) => this.setMailUnread(unread),
     onOpenAnnouncement: () => this.openAnnouncementDialog(),
   });
-  /**
-   * 选线弹窗（#1016：rail 里那颗「线路」图标打开）
-   *
-   * 只在 `maxChannels > 1` 的图上可点（单线图没有可换的东西，标签保持装饰图原样）。
-   * 线数读配置快照（`maps`），当前线读 `world` 帧带回的 `channel` —— 开弹窗不拉接口。
-   */
-  private channelDialog = new ChannelSelectDialog();
-  /** 标题条的「· N 线」副文字（分线图上显示真实线号，公共线为空；未建标题条时为 null） */
-  private channelLabel: Label | null = null;
-  /** 标题条右侧的下拉箭头（有无副文字时位置不同，见 updateChannelTag） */
-  private chevronNode: Node | null = null;
   /** 入口红点（未读邮件 + 未领附件 + 未读公告，有任一项才显示） */
   private entryDot: Node | null = null;
   /** 邮件侧待处理数（未读 + 未领，由邮件面板与进游戏时的一次探测维护） */
@@ -147,10 +132,8 @@ export default class SmallMap extends Node {
       return comp;
     };
     this.mapNameLabel = labelOf(paths.mapName)!;
-    this.channelLabel = labelOf(paths.channelLabel)!;
     this.positionLabel = labelOf(paths.positionText)!;
     this.createEntryButtons(nodeOf(paths.entryRail)!, entryPrefab);
-    this.createHead(nodeOf(paths.chevron)!);
     this.createMapArea(nodeOf(paths.mapView)!);
     // 进游戏先探一次未读（失败静默：拉不到就不显示红点）
     void this.refreshAnnouncementUnread();
@@ -237,12 +220,10 @@ export default class SmallMap extends Node {
     const container = GameUiHelper.createGrid(
       "small_map_entry_buttons", grid.gap, grid.gap, new Vec2(), new Size(gridWidth, gridHeight),
     );
-    // 「世界」打开小地图弹窗、「线路」分线图上开选线弹窗、「排行榜」打开本区榜、
-    // 「成就」打开成就面板、「邮件」打开消息中心（邮件 + 公告入口，见 mailDialog）；config/sound 暂为占位
+    // 「排行榜」打开本区榜、「成就」打开成就面板、「消息中心」打开邮件面板（邮件 + 公告入口，
+    // 见 mailDialog）；config/sound 暂为占位 —— 世界地图改点地图面板 / M 键开（#1837 稿）
     layout.entries.forEach((key) => {
       const button = this.createRailButton(entryPrefab, key);
-      if (key === "world") bindPointerAction(button, () => this.openWorldMapDialog(), this);
-      if (key === "channel") bindPointerAction(button, () => this.openChannelSelect(), this);
       if (key === "ranking") bindPointerAction(button, () => this.leaderboardDialog.open(), this);
       if (key === "achievement") bindPointerAction(button, () => this.achievementDialog.open(), this);
       if (key === layout.mailEntry) {
@@ -272,21 +253,6 @@ export default class SmallMap extends Node {
     label.string = getText(`map_entry_${key}`);
     UiHelper.applyDefaultFont(label);
     return button;
-  }
-
-  /**
-   * 标题条的下拉箭头（稿 `svg 12px color text-3`）
-   *
-   * 图名与「· N 线」副文字都是 prefab 里的静态 Label；这里只建箭头矢量图标，
-   * 挂在 prefab 的 ChevronAnchor 锚点上 —— 有线号时排在副文字之后（相对锚点 x=0），
-   * 公共线没有副文字，箭头紧跟图名（相对锚点左移）。
-   */
-  private createHead(anchor: Node) {
-    const head = smallMapLayout.head;
-    const chevron = UiHelper.createNode("small_map_chevron", new Vec2(), head.chevron.size);
-    drawVectorIcon(chevron, icons.headChevron, head.chevron.size, head.chevron.color, 2);
-    this.chevronNode = chevron;
-    anchor.addChild(chevron);
   }
 
   /** 消息入口的未读红点（常驻子节点，按未读数切显隐；矢量红点，替代 dot 贴图） */
@@ -351,8 +317,9 @@ export default class SmallMap extends Node {
     this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.contentSize);
     if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
     else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
-    // 点击地图区域打开小地图弹窗（整图预览：左键寻路 / 右键传送）；点位层盖在底图上，点击由它接收
-    bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
+    // 点击地图区域打开世界地图总览（#1837 稿：「点地图面板开世界地图总览」；
+    // 本图预览（左键寻路 / 右键传送）由总览里点当前图节点进入，M 键同路）
+    bindPointerAction(this.dotsGraphics.node, () => this.openWorldMapDialog(), this);
   }
 
   //#endregion
@@ -377,42 +344,10 @@ export default class SmallMap extends Node {
   /** 刷新地图名称、线号副文字与世界坐标文本 */
   private updateLabels(rolePosition: Vec3) {
     const role = StorageManager.findOnlineRole();
-    // 图名是纯名字；线号走标题条右侧的副文字（稿 .map-head 的 span，见 updateChannelTag）
+    // 图名是纯名字（#1837 稿：标题条只留图名，无线号副文字）
     this.mapNameLabel.string = role ? mapLabelOf(role.onMap) : "";
     // 稿 .map-foot .coord 的格式：`X 128 Y 96`
     this.positionLabel.string = `X ${Math.round(rolePosition.x)} Y ${Math.round(rolePosition.y)}`;
-    this.updateChannelTag(role);
-  }
-
-  /**
-   * 刷新「线路」入口的文字（#1016 口径移到入口按钮上）
-   *
-   * 分线图（`maxChannels > 1`）且真实线号 > 0 时显示「 · N线」（玩家视角 = 服务端 channel + 1），
-   * 公共线 / 单线图 / 配置快照未到都为空（稿 .map-head 的 span 在公共线上没有内容）。
-   * 点击行为见 openChannelSelect（入口在 rail 里，单线图守卫 return）
-   */
-  private updateChannelTag(role: ReturnType<typeof StorageManager.findOnlineRole>) {
-    if (!this.channelLabel || !isValid(this.channelLabel.node)) return;
-    const config = role ? maps.get(role.onMap) : undefined;
-    const channel = config && config.maxChannels > 1 ? CombatChannel.currentChannel : 0;
-    const suffix = channel > 0 ? getText("map_channel_suffix", { channel: channel + 1 }) : "";
-    this.channelLabel.string = suffix;
-    // 没有副文字时箭头紧跟图名，有线号时排在副文字之后 —— ChevronAnchor 锚点停在
-    // prefab 设计的「有线号」位置上，两种状态给相对锚点的两个 x（摆位归 prefab，这里只切换状态）
-    const base = this.chevronNode ? this.chevronNode.parent.position.x : smallMapLayout.head.chevron.position.x;
-    this.chevronNode?.setPosition(suffix ? 0 : smallMapLayout.head.chevron.aloneX - base, 0, 0);
-  }
-
-  /** 打开选线弹窗（#1016；单线图 / 配置没到时守卫直接 return，标签维持装饰图） */
-  private openChannelSelect() {
-    const role = StorageManager.findOnlineRole();
-    const config = role ? maps.get(role.onMap) : undefined;
-    if (!config || config.maxChannels <= 1) return;
-    if (this.channelDialog.isOpen()) {
-      this.channelDialog.close();
-      return;
-    }
-    this.channelDialog.open(config.maxChannels, CombatChannel.currentChannel);
   }
 
   /**

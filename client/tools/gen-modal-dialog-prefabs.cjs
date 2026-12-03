@@ -4,10 +4,9 @@
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `ZoneSelectDialog.prefab`（选服，登录页）
- * - `ChannelSelectDialog.prefab`（选线，小地图）
  * - `ReportDialog.prefab`（举报，社交面板「附近」）
  *
- * 三个都**不走 DialogFrame**（面板自己画），所以整块界面都是 prefab 里的实体节点，
+ * 两个都**不走 DialogFrame**（面板自己画），所以整块界面都是 prefab 里的实体节点，
  * 与批 2a 同形态：根 1920×1080 + 第一个子节点是全屏遮罩 + 居中 VectorPlate 面板，
  * **不要 `editor_preview`**（真界面已经在里面，再 mock 一层就是两层叠着）。
  *
@@ -37,7 +36,6 @@ const eyebrowAt = (panelW, panelH) => ({
 /** 每个弹窗的根都挂一个 Body 组件 */
 const BODY = {
   zone: scriptType("ui/components/dialogs/ZoneSelectBody.ts.meta"),
-  channel: scriptType("ui/components/dialogs/ChannelSelectBody.ts.meta"),
   report: scriptType("ui/components/dialogs/ReportDialogBody.ts.meta"),
 };
 
@@ -190,137 +188,6 @@ function buildZone() {
 }
 //#endregion
 
-//#region 选线（configs/layout/dialogs/world.ts 的 channelSelectLayout）
-function buildChannel() {
-  const b = new PrefabBuilder("ChannelSelectDialog");
-  const { root } = screenRoot(b, "ChannelSelectDialog", "channel_select_mask");
-
-  const W = 420;
-  const H = 400;
-  const panel = addPanel(b, root, { name: "channel_select_panel", w: W, h: H });
-  let title, hint, list, content, row, tag, close;
-  b.mountChildren(panel, () => {
-  const eyebrow = eyebrowAt(W, H);
-  b.text("channel_select_panel_eyebrow", panel, {
-    x: eyebrow.x,
-    y: eyebrow.y,
-    w: EYEBROW.width,
-    h: EYEBROW.height,
-    text: "频道",
-    fontSize: EYEBROW.fontSize,
-    color: TOKENS.gold[2],
-    hAlign: 0,
-  });
-  title = b.text("channel_select_title", panel, {
-    x: 0,
-    y: 170,
-    w: 360,
-    h: 28,
-    text: "选择线路",
-    fontSize: 18,
-    color: TOKENS.ember[4],
-  });
-  hint = b.text("channel_select_hint", panel, {
-    x: 0,
-    y: 142,
-    w: 380,
-    h: 20,
-    text: "人多拥挤的线路可以去别的线，怪物与掉落各线各一份",
-    fontSize: 12,
-    color: TOKENS.text[3],
-  });
-
-  // 线列表：视口固定 372×240，内容顶对齐 + 纵向 Layout（行间距 = layout.row.gap 10）
-  const VIEW = { width: 372, height: 240 };
-  b.objs[panel]._children = [];
-  list = b.group("channel_select_list", panel, { x: 0, y: -8, w: VIEW.width, h: VIEW.height });
-  delete b.objs[panel]._children;
-  content = b.group("channel_select_list_content", list, {
-    x: 0,
-    y: VIEW.height / 2,
-    w: VIEW.width,
-    h: VIEW.height,
-    anchor: [0.5, 1],
-  });
-  b.layout(content, { type: "vertical", resizeMode: 1, spacingY: 10 });
-  b.scrollView(list, content);
-
-  // 模板区（整块 inactive）：行 / 「当前」角标
-  b.objs[panel]._children = [];
-  const templates = b.node("channel_select_templates", panel, { active: false });
-  delete b.objs[panel]._children;
-  b.ui(templates, 0, 0);
-
-  const ROW = { width: 368, height: 52 };
-  row = addGlassPanel(b, templates, {
-    name: "channel_select_row",
-    active: false,
-    w: ROW.width,
-    h: ROW.height,
-    fill: TOKENS.surface[1],
-    border: TOKENS.surface[3],
-    radius: 6,
-  });
-  let rowName;
-  b.mountChildren(row, () => {
-    rowName = b.text("channel_select_row_name", row, {
-      x: -120,
-      y: 0,
-      w: 180,
-      h: 22,
-      text: "1线",
-      fontSize: 16,
-      color: TOKENS.text[1],
-    });
-  });
-
-  const TAG = { width: 52, height: 20 };
-  tag = addGlassPanel(b, templates, {
-    name: "channel_select_tag",
-    active: false,
-    w: TAG.width,
-    h: TAG.height,
-    fill: TOKENS.line[2],
-    border: TOKENS.line[3],
-    radius: TAG.height / 2,
-  });
-  let tagLabel;
-  b.mountChildren(tag, () => {
-    tagLabel = b.text("channel_select_tag_label", tag, {
-      x: 0,
-      y: 0,
-      w: TAG.width,
-      h: TAG.height,
-      text: "当前",
-      fontSize: 11,
-      color: TOKENS.gold[4],
-    });
-  });
-
-  close = b.toneButton("channel_select_close_button", panel, {
-    x: 0,
-    y: -158,
-    w: 123,
-    h: 36,
-    text: "取消",
-    fontSize: 14,
-    tone: "normal",
-  });
-  });
-
-  b.custom(BODY.channel, root, {
-    titleNode: { __id__: title },
-    hintNode: { __id__: hint },
-    list: { __id__: list },
-    content: { __id__: content },
-    rowTemplate: { __id__: row },
-    tagTemplate: { __id__: tag },
-    closeButtonNode: { __id__: close.node },
-  });
-  return b;
-}
-//#endregion
-
 //#region 举报（configs/layout/dialogs/social.ts 的 reportDialogLayout）
 function buildReport() {
   const b = new PrefabBuilder("ReportDialog");
@@ -418,6 +285,6 @@ function buildReport() {
 }
 //#endregion
 
-for (const build of [buildZone, buildChannel, buildReport]) {
+for (const build of [buildZone, buildReport]) {
   console.log("written", build().finish().path);
 }

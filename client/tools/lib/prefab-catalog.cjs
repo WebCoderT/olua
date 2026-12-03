@@ -100,7 +100,6 @@ const FEATURES = {
   SocialDialog: "social",
   PartyDialog: "social",
   GuildPanel: "social",
-  ChannelSelectDialog: "social",
   MailDialog: "social",
 
   // 任务与排行

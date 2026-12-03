@@ -232,7 +232,7 @@
       "a": 46
     },
     "radius": 6,
-    "showRivet": true,
+    "showRivet": false,
     "rivetSize": 9,
     "rivetColor": {
       "__type__": "cc.Color",

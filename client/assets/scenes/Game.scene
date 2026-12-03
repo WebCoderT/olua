@@ -359,10 +359,6 @@
       "__uuid__": "f335cf7c-c73f-411a-87a7-896645810886",
       "__expectedType__": "cc.Prefab"
     },
-    "channelSelectDialogPrefab": {
-      "__uuid__": "b917790a-9626-47e7-9318-94267affdd01",
-      "__expectedType__": "cc.Prefab"
-    },
     "reportDialogPrefab": {
       "__uuid__": "a1ec39cf-7c62-4e19-a3a5-5092a4fa2e3d",
       "__expectedType__": "cc.Prefab"

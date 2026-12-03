@@ -16,8 +16,6 @@
   "client/assets/ui/components/dialogs/AutoRecycleDialog.ts": 8,
   "client/assets/ui/components/dialogs/AutoUseDialog.ts": 3,
   "client/assets/ui/components/dialogs/BagDialog.ts": 4,
-  "client/assets/ui/components/dialogs/ChannelSelectBody.ts": 1,
-  "client/assets/ui/components/dialogs/ChannelSelectDialog.ts": 20,
   "client/assets/ui/components/dialogs/ChatDialog.ts": 12,
   "client/assets/ui/components/dialogs/ConfirmDialog.ts": 12,
   "client/assets/ui/components/dialogs/DeathDialog.ts": 10,
