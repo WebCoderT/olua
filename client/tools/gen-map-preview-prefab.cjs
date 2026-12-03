@@ -4,7 +4,7 @@
 // 用法：node client/tools/gen-map-preview-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
-const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { appendPrefabInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 const path = require("path");
 
@@ -22,6 +22,7 @@ const compressUuid = (uuid) => {
 };
 const uuidOf = (rel) => compressUuid(JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8")).uuid);
 const BODY = uuidOf("ui/components/dialogs/MapPreviewBody.ts.meta");
+const TONE_BUTTON_COMP = scriptType("ui/components/common/ToneButton.ts.meta");
 
 const vec3 = (x, y) => ({ __type__: "cc.Vec3", x, y, z: 0 });
 const quat = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
@@ -126,7 +127,7 @@ class PrefabBuilder {
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
     const refKeys = [
       "_prefab", "__prefab", "node", "_parent", "_target",
-      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode",
+      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode", "worldMapButton",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -210,15 +211,33 @@ class PrefabBuilder {
   const hintLabel = b.label(hint, "左键 点击自动寻路 · 右键 点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
   b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
 
+  // 「世界地图」入口（#1845）：弹窗右下角一枚 ToneButton 嵌套实例（外观/文案/摆位全在 prefab，
+  // 与弹窗里其它静态按钮同一套 lib 件——不照着画第二份）。运行时 MapPreviewDialog 只接线：
+  // onTap → SmallMap 传入的 openWorldMapDialog 回调（M 键同一条路）。
+  // 摆位：与提示行同一水平线（预览框最大高时 hint 中心 y = 21 - 206/2 + 8 = -74），
+  // 靠右贴弹窗右缘（600/2 - 12 - 88/2 = 244）；字号与提示行同档（12/11 都是 f11 档小字）。
+  const worldButton = appendPrefabInstance(b, root, {
+    rel: "ui/prefabs/lib/ToneButton.prefab",
+    name: "map_world_button",
+    overrides: [
+      { node: "ToneButton", path: ["_name"], value: "map_world_button" },
+      { node: "ToneButton", path: ["_lpos"], value: vec3(244, -74) },
+      { comp: "ToneButton|cc.UITransform", path: ["_contentSize"], value: size(88, 26) },
+      { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["tone"], value: "normal" },
+      { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["fontSize"], value: 12 },
+      { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["text"], value: "世界地图" },
+    ],
+  });
+
   // 本体组件
   const body = b.custom(BODY, root, {
-    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
+    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null, worldMapButton: null,
     previewY: 21, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
     hintInset: 8, hintWidth: 558, hintHeight: 17, hintFontSize: 11,
     zoomMin: 1, zoomMax: 4, zoomStep: 0.15,
   });
 
-  b.objs[root]._children = [{ __id__: viewport }, { __id__: hint }];
+  b.objs[root]._children = [{ __id__: viewport }, { __id__: hint }, { __id__: worldButton }];
   // #1717 编辑时可见真壳：root 的 children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
   appendPrefabInstance(b, root, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
@@ -234,6 +253,7 @@ class PrefabBuilder {
   b.objs[body].dotsLayer = { __id__: dotsGfx };
   b.objs[body].markerLayer = { __id__: markers };
   b.objs[body].hintLabel = { __id__: hintLabel };
+  b.objs[body].worldMapButton = { __id__: worldButton };
   b.finish();
 }
 console.log("ALL OK");

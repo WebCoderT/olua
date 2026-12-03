@@ -969,6 +969,8 @@ export class Game extends Component {
     }
     // M 键：开关世界地图总览（#1423）；有弹窗开着时归 ESC 管关窗，M 仍可开总览
     if (event.keyCode === KeyCode.KEY_M) this.smallMap?.toggleWorldMap();
+    // Tab 键（键盘左侧）：开关小地图弹窗（#1845）——与 M 键同一形态，转发给 SmallMap 决策开/关
+    if (event.keyCode === KeyCode.TAB) this.smallMap?.toggleMapPreview();
   }
 
   /** 场景卸载：清理全局监听、动态面板与视图引用（图层容器与相机由 LayerManager 在下次 initLayer 重建） */

@@ -95,6 +95,52 @@ try {
     "setPreviewSize 里 resize 了 previewSpriteNode（#1807）",
     /resize\(this\.previewSpriteNode\b/.test(method) || /resize\(\s*this\.previewSpriteNode\b/.test(method),
   );
+
+  // ── D. 「世界地图」入口按钮（#1845）──
+  console.log("\n— D. 世界地图入口按钮（#1845）—");
+  const stub = raw.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_world_button");
+  check("prefab 里烘了 map_world_button（ToneButton 嵌套实例）", !!stub);
+  // 实例 override：文案 / 档位 / 尺寸摆位都落在 prefab（生成器唯一来源），不靠运行时写
+  const stubInst = stub ? nodeById(raw, stub._prefab) : null;
+  const prefabInst = stubInst && stubInst.instance ? nodeById(raw, stubInst.instance) : null;
+  const overrides = prefabInst ? prefabInst.propertyOverrides.map((r) => nodeById(raw, r)) : [];
+  const ovValue = (path) => {
+    const found = overrides.find((o) => o && JSON.stringify(o.propertyPath) === JSON.stringify(path));
+    return found ? found.value : undefined;
+  };
+  check("按钮文案 override = 「世界地图」", ovValue(["text"]) === "世界地图", `实际 = ${JSON.stringify(ovValue(["text"]))}`);
+  check("按钮档位 override = normal", ovValue(["tone"]) === "normal", `实际 = ${JSON.stringify(ovValue(["tone"]))}`);
+  const btnSize = ovValue(["_contentSize"]);
+  check("按钮尺寸 override = 88×26", btnSize && btnSize.width === 88 && btnSize.height === 26, `实际 = ${JSON.stringify(btnSize)}`);
+  const btnPos = ovValue(["_lpos"]);
+  check(
+    "按钮摆位与提示行同线、贴右缘（244, -74）",
+    btnPos && btnPos.x === 244 && btnPos.y === -74,
+    `实际 = ${JSON.stringify(btnPos)}`,
+  );
+  check("按钮挂在弹窗根 _children（末位 = 盖在最上层）", (() => {
+    const root = raw.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+    const names = (root?._children ?? []).map((r) => nodeById(raw, r)?._name);
+    return names.includes("map_world_button");
+  })());
+  // Body @property 绑定：本体组件的 worldMapButton 指向这枚实例占位节点
+  const bodyComp = raw.find((o) => o && Object.prototype.hasOwnProperty.call(o, "worldMapButton"));
+  check("MapPreviewBody 带 worldMapButton @property", !!bodyComp);
+  check(
+    "body.worldMapButton 指向 map_world_button 实例（运行时取 ToneButton 接线）",
+    !!stub && nodeById(raw, bodyComp?.worldMapButton) === stub,
+    `ref = ${JSON.stringify(bodyComp?.worldMapButton)}`,
+  );
+  // 源码接线：弹窗 onTap → 注入回调；SmallMap 注入 openWorldMapDialog；Game 监听 Tab
+  const dialogSrc = read("assets/ui/components/dialogs/MapPreviewDialog.ts");
+  check("MapPreviewDialog 接线 worldMapButton 的 ToneButton.onTap", /worldMapButton\?\.getComponent\(ToneButton\)[\s\S]{0,120}onTap\(/.test(dialogSrc));
+  check("MapPreviewDialog 构造器收 onOpenWorldMap 回调", /onOpenWorldMap\?: \(\) => void/.test(dialogSrc));
+  const smallMapSrc = read("assets/ui/components/hud/SmallMap.ts");
+  check("SmallMap 把 openWorldMapDialog 注入 MapPreviewDialog", /new MapPreviewDialog\(roleDisplay, \(\) => this\.openWorldMapDialog\(\)\)/.test(smallMapSrc));
+  check("SmallMap 点地图区域开小地图弹窗（#1845 推翻 #1837 口径）", /bindPointerAction\(this\.dotsGraphics\.node, \(\) => this\.mapPreviewDialog\.open\(\), this\)/.test(smallMapSrc));
+  check("SmallMap 提供 Tab 开关 toggleMapPreview（开↔关）", /toggleMapPreview\(\)[\s\S]{0,200}isOpen\(\)[\s\S]{0,200}close\(\)/.test(smallMapSrc));
+  const gameSrc = read("assets/ui/Game.ts");
+  check("Game 全局监听 Tab 键转发 toggleMapPreview", /KeyCode\.TAB\) this\.smallMap\?\.toggleMapPreview\(\)/.test(gameSrc));
 } catch (e) {
   failures += 1;
   console.log("  [!!] 抛异常：" + (e && e.stack ? e.stack : e));
@@ -104,4 +150,4 @@ if (failures) {
   console.log(`\n✗ 小地图弹窗预览图守点：${failures} 项失败`);
   process.exit(1);
 }
-console.log("\n✓ 小地图弹窗预览图守点：viewport 挂回 preview、SpriteSlot 带 Sprite 且尺寸正确、setPreviewSize resize 贴图节点（#1807）");
+console.log("\n✓ 小地图弹窗守点：viewport 挂回 preview、SpriteSlot 尺寸正确、setPreviewSize resize 贴图节点、世界地图按钮烘进 prefab 且三处接线齐（#1807/#1845）");
