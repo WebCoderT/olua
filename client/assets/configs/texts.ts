@@ -588,7 +588,6 @@ export const uiTexts = {
   noble_rebirth_line: "{reborn} 次 · 累计等级 {total} · 等级属性 ×{rate}",
   noble_rebirth_none: "尚未转生",
   /** HUD 头像旁的「N 转」小标（0 转时不显示） */
-  noble_hud_rebirth: "{reborn} 转",
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",
   /** 装备详情：部位兜底名（配置里查不到槽位时） */

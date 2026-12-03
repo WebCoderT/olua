@@ -23,18 +23,18 @@ import { T } from "./tokens";
  * 只写文字内容，不碰任何样式，故无颜色/字号配置）。
  */
 /**
- * HUD 头像旁的贵族徽记 + 转生小标（#1803 数据口径；#1810 静态件进 RoleInfoBar.prefab）
+ * HUD 左上角的贵族行（#1837 稿：纯文字「贵族 + 档名」，徽记圆已随新稿删）
  *
- * 徽记圆 / 首字 / 「N 转」三件都是 prefab 里的 lib 实例，本表是几何的单一来源，
- * `roleInfoBarPrefab.nodes` 给出逐段路径；`RoleInfoBar` 只按路径写文案 / active / 事件。
+ * 「贵族」两个字是 prefab 静态件；档名（`noble_tier_value`，无档位显「0」）由
+ * `RoleInfoBar` 按 `nobleProgress` 写入。点击整行开角色信息弹窗。
  */
 export const nobleHudBadge = {
-  /** 相对信息栏根节点（344×84，左上原点）的位置 */
-  position: new Vec2(-142, -26),
-  /** 徽记圆（内写档名首字） */
-  badge: { name: "noble_hud_badge", size: new Size(32, 32), fontSize: T.fontSize.f12 },
-  /** 「N 转」小标（在徽记右侧；0 转时整个隐藏） */
-  rebirth: { name: "noble_hud_rebirth", offsetX: 24, size: new Size(56, 20), fontSize: T.fontSize.f10 },
+  /** 贵族行摆位（相对信息栏根节点中心；两件都是 prefab 实例，这里只登记语义） */
+  position: new Vec2(-93, -27),
+  /** 「贵族」标（静态文字，prefab 为准） */
+  tier: { name: "noble_tier", size: new Size(44, 17) },
+  /** 档名值（左锚；无档位 = 「0」弱化由 prefab 颜色承担——两态颜色都是静态的） */
+  tierValue: { name: "noble_tier_value", offsetX: 44, size: new Size(90, 17) },
 };
 
 export const roleInfoBarPrefab = {
@@ -50,10 +50,9 @@ export const roleInfoBarPrefab = {
     avatar: "AvatarFrame/Avatar",
     statusText: "RealtimeStatus/StatusText",
     statusIcons: "StatusIcons",
-    /** 贵族徽记 / 首字 / 「N 转」小标（#1810：静态件在 prefab，代码只写数据 / 事件） */
-    nobleBadge: "noble_hud_badge",
-    nobleBadgeGlyph: "noble_hud_badge_glyph",
-    nobleRebirth: "noble_hud_rebirth",
+    /** 贵族行：「贵族」标 + 档名值（#1837 稿纯文字行；点它开角色信息弹窗） */
+    nobleTier: "noble_tier",
+    nobleTierValue: "noble_tier_value",
   },
 };
 
@@ -191,50 +190,53 @@ export const messageLogPrefab = {
 
 //#endregion
 
-/** 角色信息栏布局（坐标以信息栏中心为原点，逐值对照 04-hud 的 `.info` 段） */
+/** 角色信息栏布局（坐标以信息栏中心为原点，逐值对照 04-hud 的 `.info` 段；#1837 按 392×84 新稿重排） */
 export const roleInfoBarLayout = {
-  /** 信息栏自身尺寸（HUD 规范 344×84：左边缘距屏幕 20、顶边 18） */
-  size: new Size(344, 84),
+  /** 信息栏自身尺寸（#1837 稿 392×84：左边缘距屏幕 20、顶边 18；右缘给战力列让位） */
+  size: new Size(392, 84),
   /** 本人信息栏位置在 prefab 根节点上设计（#1359 prefab 为准）；其他玩家（屏幕中心） */
   otherPosition: new Vec2(0, 0),
   /** 背景框尺寸（与信息栏同尺寸；#1059 起底板改矢量绘制） */
-  backgroundSize: new Size(344, 84),
-  /** 名称（左对齐，17px 衬线体；bbox 从 who 列左缘 -92 起，宽 130） */
-  name: { position: new Vec2(-27, 10), size: new Size(130, 20), fontSize: T.fontSize.f16 },
-  /** 等级（与名称同一基线，11px 金-4：显示成「42 级」） */
-  level: { position: new Vec2(56, 8), size: new Size(56, 16), fontSize: T.fontSize.f11, color: T.gold[4] },
-  /** 头像（按职业/性别取图；54×58 + 1px 金-2 边框 + 深褐底） */
-  portrait: { position: new Vec2(-131, 0), size: new Size(54, 58), border: T.gold[2], fill: new Size(54, 58) },
+  backgroundSize: new Size(392, 84),
   /**
-   * 三种货币（同一个横向布局容器，子件均分容器宽度且内部左对齐）
-   * 稿 `.info .cur`：金色小方块 9×9 + 「绑定元宝」11px text-3 + 数值 11px 金-4
+   * 名字（左对齐，16px；稿 `.nm`：名字 + 「N转Lv级」同行 —— 名字框 72 宽贴 who 列左缘 -115，
+   * 转级数紧随其后。超长名字（>4 字）会压到转级数上 —— 稿就是同一行排布，接受这个边缘情况
+   */
+  name: { position: new Vec2(-79, 22), size: new Size(72, 20), fontSize: T.fontSize.f16 },
+  /** 转生+等级（与名字同基线，11px 金-4 左锚：显示成「1转100级」，0 转 = 「100级」） */
+  level: { position: new Vec2(-43, 22), size: new Size(96, 17), fontSize: T.fontSize.f11, color: T.gold[4] },
+  /** 头像（按职业/性别取图；54×58 + 1px 金-2 边框 + 深褐底，稿 x=-154） */
+  portrait: { position: new Vec2(-154, 0), size: new Size(54, 58), border: T.gold[2], fill: new Size(54, 58) },
+  /**
+   * 绑定元宝行（稿 `.cur` y-5：图标 10×10 + 「绑定元宝」11px + 数值 11px 金-4 左锚）
+   * 容器 210×17 与名字列同宽；摆位在 prefab 的 CurrencyBar 节点上
    */
   currencyBar: {
-    position: new Vec2(-26, -18),
-    size: new Size(132, 14),
+    position: new Vec2(-10, -5),
+    size: new Size(210, 17),
     spacing: 0,
     iconSize: new Size(10, 10),
-    label: { text: "绑定元宝", fontSize: T.fontSize.f11, color: T.text[3], width: 60, gap: 4 },
-    value: { fontSize: T.fontSize.f11, color: T.gold[4], width: 90, gap: 6 },
+    label: { text: "绑定元宝", fontSize: T.fontSize.f11, color: T.text[3], width: 44, gap: 4 },
+    value: { fontSize: T.fontSize.f11, color: T.gold[4], width: 80, gap: 6 },
   },
   /**
-   * 战斗力（新稿口径：`战斗力` 小字标签在上、红色数值在下，**右对齐**一小块贴信息栏右缘；
-   * 左侧一条 1px line-2 竖线与货币区分开）。数值变化 ±飘字挂在同一节点（见 RoleInfoBar.updateCombat）
+   * 战斗力（稿 `.pw` 74×45 @ x144：`战斗力` 小字在上、红色数值在下，右对齐贴信息栏右缘；
+   * 左侧一条 1px 竖线 x=107 与货币行分开）。数值变化 ±飘字挂在同一节点（见 RoleInfoBar.updateCombat）
    */
   combat: {
-    position: new Vec2(116, 0),
+    position: new Vec2(144, 0),
     /** 分隔线（稿 `.info .pw{border-left:1px solid line-2}`）：相对信息栏中心的 x + 上下高度 */
-    divider: { x: 83, height: 40, color: T.line[2] },
-    label: { text: "战斗力", position: new Vec2(0, 12), size: new Size(84, 12), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
-    value: { position: new Vec2(0, -8), size: new Size(84, 22), fontSize: T.fontSize.f20, color: T.ember[3] },
+    divider: { x: 107, height: 45, color: T.line[2] },
+    label: { text: "战斗力", position: new Vec2(8, 15), size: new Size(62, 16), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
+    value: { position: new Vec2(8, -7), size: new Size(62, 26), fontSize: T.fontSize.f20, color: T.ember[3] },
   },
   /**
-   * 实时通道状态指示（#1324）：战斗力数值正下方 —— 小圆点 + 同色文字（右对齐，与战斗力数值共用右缘）
+   * 实时通道状态指示（#1324）：战斗力列正下方（右缘与战斗力对齐 x181）。
    * 只挂在**本人**信息栏（其他玩家的信息栏不带通道状态）。四态颜色全取 token，
    * 文案见 configs/texts 的 realtime_status_*（四条都是三个字，右对齐下不跳位）
    */
   realtimeStatus: {
-    position: new Vec2(116, -32),
+    position: new Vec2(139, -36),
     size: new Size(84, 12),
     /** 圆点直径与圆心 x（文字右对齐后左缘约 +12，圆点贴在它左边留 4px） */
     dotSize: 6,

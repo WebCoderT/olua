@@ -201,22 +201,23 @@ try {
   const apiModels = read("assets/ui/utils/net/ApiModels.ts");
   check(/nobles: Noble\[\]/.test(apiModels), "gen-api 生成物跟上（客户端接口形状有 nobles）");
 
-  console.log("— 五、HUD 显示点（#1837：角色信息弹窗里的贵族区已随新稿删除，只剩 HUD 徽记）—");
+  console.log("— 五、HUD 贵族行（#1837 稿：纯文字「贵族 + 档名」，徽记圆已删）—");
   const { flattenText } = require("./lib/prefab-text-assert.cjs");
   const { expandInstances } = require("./lib/prefab-instance-assert.cjs");
   const hudObjs = expandInstances(flattenText(read("assets/ui/prefabs/hud/RoleInfoBar.prefab")));
   const hudNames = hudObjs.filter((o) => o.__type__ === "cc.Node").map((o) => o._name);
-  for (const n of ["noble_hud_badge", "noble_hud_badge_glyph", "noble_hud_rebirth"]) {
-    check(`RoleInfoBar.prefab 缺静态件 ${n}`, hudNames.includes(n));
+  for (const n of ["noble_tier", "noble_tier_value"]) {
+    check(`RoleInfoBar.prefab 有贵族行静态件 ${n}`, hudNames.includes(n));
   }
+  check(!hudNames.includes("noble_hud_badge"), "徽记圆已随新稿删除（纯文字行）");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/panel/NobleInfoPanel.ts")), "代码手拼的 NobleInfoPanel 已删除");
   check(!fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/hud/NobleHudBadge.ts")), "代码手拼的 NobleHudBadge 已删除");
   const body = read("assets/ui/components/dialogs/RoleInfoBody.ts");
   check(!/noble/.test(body), "角色信息弹窗不再有贵族区（新稿没有，入口走 NPC）");
   const hud = read("assets/ui/components/hud/RoleInfoBar.ts");
-  check(/bindPointerAction\(badgeNode/.test(hud) && /new RoleInfoDialog\(\)\.open\(\)/.test(hud), "点徽记开角色信息弹窗（事件走守点认可的登记方式）");
-  check(/nobleRebirthNode\.active = role\.reborn > 0/.test(hud), "0 转时「N 转」小标隐藏");
-  check(/updateNobleInfo\(role\)/.test(hud), "updateRole 时刷 HUD 徽记");
+  check(/bindPointerAction\(this\.nobleTierNode/.test(hud) && /new RoleInfoDialog\(\)\.open\(\)/.test(hud), "点贵族行开角色信息弹窗（原徽记入口职责接管）");
+  check(/progress\.current \? progress\.current\.label : "0"/.test(hud), "有档位写档名、无档位显「0」");
+  check(/updateNobleInfo\(role\)/.test(hud), "updateRole 时刷贵族行");
   const hudNoble = hud.slice(hud.indexOf("private updateNobleInfo"), hud.indexOf("private applyAvatar"));
   check(!/setContentSize|setPosition|UiHelper\.create|addComponent\(/.test(hudNoble), "HUD 贵族段零手拼 / 零样式修改");
   const shared = read("assets/configs/noble-display.ts");
@@ -233,7 +234,7 @@ try {
   for (const key of [
     "label_noble_section", "label_noble_tier", "label_noble_recharge", "label_noble_rebirth",
     "noble_none", "noble_max", "noble_progress", "noble_progress_max", "noble_progress_none",
-    "noble_rebirth_line", "noble_rebirth_none", "noble_hud_rebirth",
+    "noble_rebirth_line", "noble_rebirth_none",
   ]) {
     check(new RegExp(`\\n\\s*${key}:`).test(texts), `文案 ${key} 存在`);
   }
