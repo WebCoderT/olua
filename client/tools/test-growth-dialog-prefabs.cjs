@@ -412,6 +412,8 @@ try {
 
     const dialogSource = read(`assets/ui/components/dialogs/${kind.dialog}.ts`);
     const bodySource = read(`assets/ui/components/dialogs/${kind.body}.ts`);
+    // #1857 批 1：公共槽位 / 提示行 / onLoad 收进 GrowthBodyBase，断言作用域随之扩到基类
+    const baseSource = read("assets/ui/components/dialogs/GrowthBodyBase.ts");
     check(`${kind.key}：取 prefab 走 ${kind.body}.getPrefab()`, new RegExp(`${kind.body}\\.getPrefab\\(\\)`).test(dialogSource));
     check(`${kind.key}：实例化 prefab`, /instantiate\(prefab\)/.test(dialogSource));
     if (kind.prefabOnly) {
@@ -440,12 +442,13 @@ try {
     check(`${kind.key}：升级按钮走 ToneButton.onTap`, new RegExp(`\\.onTap\\(\\(\\) => this\\.${onTapAction}\\(\\), this\\)`).test(dialogSource));
     check(`${kind.key}：不再传页脚文案（#1673）`, !/footTexts|footTextWidth/.test(dialogSource), "调用点还在传页脚参数");
 
-    check(`${kind.key}：Body 有 setPrefab/getPrefab`, /static setPrefab\(prefab: Prefab \| null\): void/.test(bodySource) && /static getPrefab\(\): Prefab \| null/.test(bodySource));
-    check(`${kind.key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySource));
-    check(`${kind.key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySource));
-    check(`${kind.key}：Body onLoad 拦滚动区穿透`, /blockClickThrough\(this\.scroll\)/.test(bodySource));
-    check(`${kind.key}：金勾交给 ShowLine 组件现画（Body 不再自己画）`, /showlineView/.test(bodySource) && !/drawVectorIcon/.test(bodySource));
-    check(`${kind.key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySource));
+    check(`${kind.key}：Body 有 setPrefab/getPrefab（静态 prefab 刻意留在子类）`, /static setPrefab\(prefab: Prefab \| null\): void/.test(bodySource) && /static getPrefab\(\): Prefab \| null/.test(bodySource) && /private static prefab: Prefab \| null = null;/.test(bodySource));
+    check(`${kind.key}：Body 继承 GrowthUpgradeBodyBase（#1857 批 1）`, /extends GrowthUpgradeBodyBase/.test(bodySource));
+    check(`${kind.key}：升级 Body 基类有 isComplete 自检`, /public isComplete\(\): boolean/.test(baseSource));
+    check(`${kind.key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySource) && !/editorPreview/.test(baseSource));
+    check(`${kind.key}：Body 基类 onLoad 拦滚动区穿透`, /blockClickThrough\(this\.scroll\)/.test(baseSource));
+    check(`${kind.key}：金勾交给 ShowLine 组件现画（Body 不再自己画）`, /showlineView/.test(baseSource) && !/drawVectorIcon/.test(baseSource));
+    check(`${kind.key}：Body 基类 onLoad 补全局默认字体`, /applyDefaultFont/.test(baseSource));
   }
 
   const rankSource = read("assets/ui/components/dialogs/RankUpgradeDialog.ts");

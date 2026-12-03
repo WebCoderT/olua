@@ -513,6 +513,8 @@ try {
   check("属性窗退役：Game 不再有 attrAllocateDialogPrefab / AttrAllocateBody（#1851）", !/attrAllocateDialogPrefab|AttrAllocateBody/.test(game));
   check("Game start 注入成就窗 prefab", /AchievementBody\.setPrefab\(this\.achievementDialogPrefab\)/.test(game));
 
+  // #1857 批 1：公共槽位 / 提示行 / onLoad 收进 GrowthBodyBase，断言作用域随之扩到基类
+  const growthBaseSource = read("assets/ui/components/dialogs/GrowthBodyBase.ts");
   const bodySources = {
     GrowthWardrobeBody: read("assets/ui/components/dialogs/GrowthWardrobeBody.ts"),
     AchievementBody: read("assets/ui/components/dialogs/AchievementBody.ts"),
@@ -521,11 +523,12 @@ try {
     check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
     check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
     check(`${name}: Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(source));
-    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
+    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(name === "GrowthWardrobeBody" ? growthBaseSource : source));
   }
   check("GrowthWardrobeBody: 静态 prefab 只有一份（两窗共用）", /private static prefab: Prefab \| null = null;/.test(bodySources.GrowthWardrobeBody));
-  check("GrowthWardrobeBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.GrowthWardrobeBody));
-  check("GrowthWardrobeBody: 金勾交给 ShowLine 组件（Body 不再自己画）", /showlineView/.test(bodySources.GrowthWardrobeBody) && !/drawVectorIcon/.test(bodySources.GrowthWardrobeBody));
+  check("GrowthWardrobeBody: 继承 GrowthBodyBase（#1857 批 1）", /extends GrowthBodyBase/.test(bodySources.GrowthWardrobeBody));
+  check("GrowthBodyBase: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(growthBaseSource));
+  check("GrowthBodyBase: 金勾交给 ShowLine 组件（Body 不再自己画）", /showlineView/.test(growthBaseSource) && !/drawVectorIcon/.test(growthBaseSource));
   check("AchievementBody: 有 tabOf / setSummary", /public tabOf\(/.test(bodySources.AchievementBody) && /public setSummary\(/.test(bodySources.AchievementBody));
   check("AchievementBody: onLoad 拦滚动区穿透", /blockClickThrough\(this\.scroll\)/.test(bodySources.AchievementBody));
 
