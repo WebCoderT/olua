@@ -117,7 +117,8 @@ async function main() {
   };
   const states = get('state', '').split(',').filter(Boolean);
   const shots = get('shots', null);
-  const allow = get('allow', 'ESC,Ctrl,Esc,Shift,HUD,BAG,KB,GM').split(',').map(s => s.trim());
+  // 白名单：键名 + 游戏名 Olua（品牌名，中文界面里唯一保留的拉丁词）
+  const allow = get('allow', 'ESC,Ctrl,Esc,Shift,Olua,HUD,BAG,KB,GM').split(',').map(s => s.trim());
   const WAIT = parseInt(get('wait', '700'), 10);   // 有入场动画的页加大，如 01-login 用 3000
 
   const pw = loadPW();

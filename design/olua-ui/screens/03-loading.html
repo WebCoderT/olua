@@ -11,11 +11,11 @@
 <link rel="stylesheet" href="../ui.css">
 <style>
 /* ── 加载：一屏只讲一件事——进度。禁止出现可交互元素（除失败重试） ── */
-.bg{position:absolute;inset:0;z-index:0}
-.bg img{width:100%;height:100%;object-fit:cover;object-position:60% 44%;
+/* 背景用 ui.css 的 .stage-bg（放大出血是刻意）；这里只加推镜与暗角 */
+.stage-bg--zoom img{object-position:60% 44%;
   filter:brightness(.5) saturate(.85);animation:slowZoom 18s var(--ease-in-out) infinite alternate}
 @keyframes slowZoom{from{transform:scale(1)}to{transform:scale(1.06)}}
-.bg::after{content:"";position:absolute;inset:0;
+.stage-bg--zoom::after{content:"";position:absolute;inset:0;
   background:radial-gradient(64% 60% at 50% 46%,rgba(10,7,4,.2),rgba(10,7,4,.92) 78%),
              linear-gradient(180deg,rgba(10,7,4,.88),rgba(10,7,4,.42) 34%,rgba(10,7,4,.9))}
 
@@ -78,7 +78,7 @@ body.is-fail .fail{display:grid}
 <body>
 <div class="stage"><div class="stage-inner">
 
-  <div class="bg"><img src="../assets/hero-bg.jpg" alt="沙城"></div>
+  <div class="stage-bg stage-bg--zoom"><img src="../assets/hero-bg.jpg" alt="沙城"></div>
 
   <header class="top">
     <div class="zone">区服 <b>雷霆一区</b></div>

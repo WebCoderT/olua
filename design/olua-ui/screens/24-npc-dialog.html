@@ -74,7 +74,7 @@
         <div class="npc-meta"><span>对话</span><span class="sep"></span><i id="npcId">编号 1001</i></div>
       </div>
       <div class="spacer"></div>
-      <div class="npc-hint" id="headHint">点击正文或按 Enter 继续</div>
+      <div class="npc-hint" id="headHint">点击正文或按 回车 继续</div>
       <button class="panel-close" aria-label="关闭对话">×</button>
     </header>
 
@@ -86,13 +86,13 @@
       <div class="npc-pages"><span id="pageNum">1 / 1</span><div class="npc-dots" id="dots"></div></div>
       <div class="spacer"></div>
       <div class="npc-actions" id="actions"></div>
-      <div class="npc-keyhint"><kbd>Enter</kbd> 继续 · <kbd>Esc</kbd> 关闭</div>
+      <div class="npc-keyhint"><kbd>回车</kbd> 继续 · <kbd>Esc</kbd> 关闭</div>
     </footer>
   </section>
   <div class="onote" style="top:20px;bottom:auto"><b>操作说明</b><ul>
     <li><b>打开</b><span>靠近人物交互，或点击场景中的人物触发对话</span></li>
     <li><b>关闭</b><span>右上 × 或 ESC；正文读完点「完成」同样关闭</span></li>
-    <li><b>翻页</b><span>点击正文或按 Enter 翻页，左上显示页码与进度点</span></li>
+    <li><b>翻页</b><span>点击正文或按 回车 翻页，左上显示页码与进度点</span></li>
     <li><b>任务</b><span>带任务动作时点「接受任务」入任务栏，「查看任务」打开任务面板</span></li>
   </ul></div>
 </div></div>
@@ -140,7 +140,7 @@
     $('text').innerHTML = pages[page] || '';
     $('pageNum').textContent = (page + 1) + ' / ' + pages.length;
     $('dots').innerHTML = pages.map(function (_, i) { return '<i class="' + (i === page ? 'on' : '') + '"></i>'; }).join('');
-    $('headHint').textContent = pages.length > 1 ? '点击正文或按 Enter 翻页' : '点击正文或按 Enter 关闭';
+    $('headHint').textContent = pages.length > 1 ? '点击正文或按 回车 翻页' : '点击正文或按 回车 关闭';
     /* 按钮顺序：确认（继续/完成）在最左，其余动作跟随 */
     $('actions').innerHTML = '<button class="btn btn--sm btn--gold" id="next">' +
       (page + 1 < pages.length ? '继续 ▾' : '完成') + '</button>' + data.actions.map(function (a) {

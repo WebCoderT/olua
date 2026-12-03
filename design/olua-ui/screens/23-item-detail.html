@@ -10,14 +10,20 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-.item{position:relative;width:600px;height:520px;display:flex;flex-direction:column}
-.item .panel-body{flex:1;min-height:0;display:flex;flex-direction:column}
-.duo{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;gap:32px}
+/* 只写布局定位：双栏规格展示（装备完整版 + 普通物品简版），悬停详情弹窗不套单击弹窗壳 */
+.spec{display:flex;justify-content:center;align-items:flex-start;gap:72px}
+.col{display:flex;flex-direction:column;align-items:center;gap:14px}
+.col .tip{width:256px}
+.col .section-title{width:256px}
 .detail .tip-head b{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .detail .kv{padding:0}
 .detail .tip-line{padding:0}
 .detail .section-title{margin:1px 0 4px}
+.detail .divider{margin:2px 0}
 .tags{display:flex;gap:6px;padding:5px 0 1px}
+.head-type{margin-left:auto;flex:0 0 auto}
+.anchor-row{display:flex;align-items:center;gap:10px}
+.anchor-row .tiny{max-width:210px}
 </style>
 </head>
 <body>
@@ -25,66 +31,81 @@
   <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
   <div class="stage-scrim"></div>
 
-  <div class="layer layer--dialog center">
-    <div class="panel panel--rivet item">
-      <div class="panel-head">
-        <h2 class="panel-title">物品详情</h2>
-        <button class="panel-close" aria-label="关闭">×</button>
-      </div>
-      <div class="panel-body">
+  <div class="layer center">
+    <div class="spec">
 
-        <div class="duo">
-
-          <div class="tip detail">
-            <div class="tip-head">
-              <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">⚔</span></div>
-              <b><span class="gold">屠龙</span>·裂空<span style="color:var(--q-epic)">＋无畏</span></b>
-            </div>
-            <div class="kv"><dt>等级 / 部位</dt><dd class="txt">40 · 武器</dd></div>
-            <div class="kv"><dt>回收</dt><dd class="txt amber">1,200 绑定元宝</dd></div>
-            <div class="tip-line"><span class="gold">已绑定 · 不可交易</span></div>
-            <div class="divider" style="margin:2px 0"></div>
-            <div class="tiny dim">拾荒者 掉落</div>
-            <div class="tiny dim">来自 沙盗匪首</div>
-            <div class="tiny dim">掉落于 11-18 14:30</div>
-            <div class="tags"><span class="tag tag--gold">唯一</span><span class="tag">不可强化</span></div>
-            <div class="tip-desc">沙漠王庭的遗物，剑身刻有失传的战文。<br>持有者可感到底层翻涌的沙暴之力。</div>
-            <div class="divider" style="margin:2px 0"></div>
-            <dl>
-              <div class="kv"><dt>物理攻击</dt><dd>22 - 28</dd></div>
-              <div class="kv"><dt>魔法攻击</dt><dd>14 - 20</dd></div>
-              <div class="kv"><dt>物理防御</dt><dd>8 - 12</dd></div>
-              <div class="kv"><dt>战斗力</dt><dd>2,140</dd></div>
-            </dl>
-            <div class="divider" style="margin:2px 0"></div>
-            <div class="section-title">对比 · 身上穿戴</div>
-            <dl>
-              <div class="kv"><dt>物理攻击</dt><dd><span class="tiny dim">14-20</span> → 22-28 <span class="diff diff--up">+8</span></dd></div>
-              <div class="kv"><dt>魔法攻击</dt><dd><span class="tiny dim">14-20</span> → 14-20 <span class="diff diff--flat">持平</span></dd></div>
-              <div class="kv"><dt>物理防御</dt><dd><span class="tiny dim">10-14</span> → 8-12 <span class="diff diff--down">−2</span></dd></div>
-              <div class="kv"><dt>战斗力</dt><dd class="up">+1,860</dd></div>
-            </dl>
+      <div class="col">
+        <div class="section-title">装备 · 详情弹窗 完整版<span class="meta">悬停即开即收 · Ctrl 展开对比</span></div>
+        <div class="tip detail">
+          <div class="tip-head">
+            <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">⚔</span></div>
+            <b><span class="gold">屠龙</span>·裂空<span style="color:var(--q-epic)">＋无畏</span></b>
+            <span class="tag tag--gold head-type">装备</span>
           </div>
-
-          <div class="tip detail">
-            <div class="tip-head">
-              <div class="ibox ibox--sm"><span class="glyph" style="color:var(--ember-4)">✚</span></div>
-              <b>金创药（大）</b>
-            </div>
-            <div class="tip-desc">立即恢复 300 点生命值。<br>战斗中也可使用，冷却 1 秒。</div>
-          </div>
-
+          <div class="kv"><dt>等级 / 部位</dt><dd class="txt">40 · 武器</dd></div>
+          <div class="kv"><dt>回收</dt><dd class="txt amber">1,200 绑定元宝</dd></div>
+          <div class="tip-line"><span class="gold">已绑定 · 不可交易</span></div>
+          <div class="divider"></div>
+          <div class="tiny dim">拾荒者 掉落</div>
+          <div class="tiny dim">来自 沙盗匪首</div>
+          <div class="tiny dim">掉落于 11-18 14:30</div>
+          <div class="tags"><span class="tag tag--gold">唯一</span><span class="tag">不可强化</span></div>
+          <div class="tip-desc">沙漠王庭的遗物，剑身刻有失传的战文。<br>持有者可感到底层翻涌的沙暴之力。</div>
+          <div class="divider"></div>
+          <dl>
+            <div class="kv"><dt>物理攻击</dt><dd>22 - 28</dd></div>
+            <div class="kv"><dt>魔法攻击</dt><dd>14 - 20</dd></div>
+            <div class="kv"><dt>物理防御</dt><dd>8 - 12</dd></div>
+            <div class="kv"><dt>战斗力</dt><dd>2,140</dd></div>
+          </dl>
+          <div class="divider"></div>
+          <div class="section-title">对比 · 身上穿戴</div>
+          <dl>
+            <div class="kv"><dt>物理攻击</dt><dd><span class="tiny dim">14-20</span> → 22-28 <span class="diff diff--up">+8</span></dd></div>
+            <div class="kv"><dt>魔法攻击</dt><dd><span class="tiny dim">14-20</span> → 14-20 <span class="diff diff--flat">持平</span></dd></div>
+            <div class="kv"><dt>物理防御</dt><dd><span class="tiny dim">10-14</span> → 8-12 <span class="diff diff--down">−2</span></dd></div>
+            <div class="kv"><dt>战斗力</dt><dd class="up">+1,860</dd></div>
+          </dl>
         </div>
-
+        <div class="anchor-row">
+          <div class="slot slot--sm slot--q5"><span class="glyph" style="color:var(--q-legend);font-size:18px">⚔</span><span class="slot-num">×1</span></div>
+          <span class="tiny dim">悬停来源：背包格 / 仓库格 / 身上装备槽<br>品质决定格子描边与卡的底光</span>
+        </div>
       </div>
+
+      <div class="col">
+        <div class="section-title">普通物品 · 详情弹窗 简版<span class="meta">仅本页归档 · 其他页不引用</span></div>
+        <div class="tip detail">
+          <div class="tip-head">
+            <div class="ibox ibox--sm"><span class="glyph" style="color:var(--ember-4)">✚</span></div>
+            <b>金创药（大）</b>
+            <span class="tag tag--jade head-type">消耗品</span>
+          </div>
+          <div class="tip-line"><span>类型</span><span class="txt">药品 · 恢复</span></div>
+          <div class="tip-line"><span>品质</span><span class="txt">优秀</span></div>
+          <div class="tip-line"><span>数量</span><span>×9</span></div>
+          <div class="tip-line"><span>使用</span><span class="txt">左键点击</span></div>
+          <div class="tip-desc">立即恢复 300 点生命值。<br>战斗中也可使用，冷却 1 秒。</div>
+          <div class="divider"></div>
+          <div class="tip-line"><span>回收</span><span class="txt amber">30 绑定元宝</span></div>
+          <div class="tip-line"><span>来源</span><span class="txt">商城 / 商店</span></div>
+        </div>
+        <div class="anchor-row">
+          <div class="slot slot--sm slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">✚</span><span class="slot-num">×9</span></div>
+          <span class="tiny dim">悬停来源：背包格 / 邮件附件<br>材料 · 任务物品同构：只换类型与效果行</span>
+        </div>
+      </div>
+
     </div>
   </div>
 
   <div class="onote"><b>操作说明</b><ul>
-    <li><b>打开</b><span>悬停背包或商城物品格，按住不放也可</span></li>
-    <li><b>关闭</b><span>指针移开即收起，无独立关闭钮</span></li>
-    <li><b>核心操作</b><span>按住 Ctrl 展开与身上装备的对比段；上方放不下时翻到格子下方</span></li>
-    <li><b>兜底</b><span>物品名过长省略；无对比对象时收起对比段，来源缺失显示「未知」</span></li>
+    <li><b>打开</b><span>悬停背包 / 仓库 / 商城 / 身上装备的物品格即出详情弹窗，贴格摆位不进屏幕中央</span></li>
+    <li><b>关闭</b><span>指针移开即收，无关闭钮——物品详情弹窗永远不是单击弹窗</span></li>
+    <li><b>区分</b><span>详情弹窗分两种：装备=完整版（部位/绑定/溯源/标签/属性/Ctrl 对比）；普通物品=简版（类型/品质/数量/效果/回收），简版仅本页归档，其他页悬停一律先出简版</span></li>
+    <li><b>对比</b><span>仅装备且身上有同槽位时：默认一行「按住 Ctrl 对比」，按住实时展开对比段</span></li>
+    <li><b>兜底</b><span>名称过长省略；无对比对象收起对比段；来源缺失显示「未知」；未绑定无绑定行</span></li>
+    <li><b>与他页</b><span>技能详情(07)/任务详情(11) 是单击弹窗——带操作按钮；物品详情弹窗只读，悬停即开即收，两套形态不混用</span></li>
   </ul></div>
 </div></div>
 <script src="../stage.js"></script>

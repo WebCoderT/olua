@@ -10,30 +10,31 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 角色信息 600×500：左 5 / 中内观 / 右 5 装备槽 + 下 3（甲居中） + 右侧属性与加点（只写布局） ── */
-.ri{width:600px;height:500px;display:flex;flex-direction:column}
+/* ── 角色信息 760×570：左内观(320 宽满宽立绘) / 中装备两列(左5+右5) + 下 3（甲居中） / 右基础属性单列 + 属性加点（只写布局） ── */
+.ri{width:760px;height:570px;display:flex;flex-direction:column}
 .ri > .panel-body{flex:1 1 auto;min-height:0}
-.ri-body{display:grid;grid-template-columns:230px minmax(0,1fr);gap:20px;align-items:start}
-.ri-eq{display:flex;align-items:stretch;gap:12px}
+.ri-body{display:flex;justify-content:center;align-items:stretch;gap:20px}
+.ri-mid{width:320px;display:flex;min-height:0}
+.ri-eqgroup{display:flex;flex-direction:column;flex:0 0 auto;min-width:0}
+.ri-eq{display:flex;align-items:flex-start;gap:12px}
 .ri-col{display:flex;flex-direction:column;gap:8px}
-.ri-mid{width:110px;display:flex}
 .ri-bottom{display:flex;justify-content:center;gap:12px;margin-top:8px}
 .eslot{display:flex;flex-direction:column;align-items:center;gap:2px}
 .eslot .slot{width:48px;height:48px}
 .charbox{position:relative;flex:1;min-height:0}
 .charbox img{width:100%;height:100%;object-fit:cover;object-position:50% 0}
 .charbox-lb{position:absolute;left:0;right:0;bottom:4px;text-align:center}
-/* 速览贴边定位：左列向左、右列向右；首行改向下弹，避免顶出面板盖住标题 */
+/* 速览贴边定位：左列向左（压到立绘上）、右列向右（压到属性栏上）；首行改向下弹，避免顶出面板盖住标题 */
 .ri-col--l .ipop{left:-4px;transform:none}
 .ri-col--l .ipop::after{left:28px;transform:none}
 .ri-col--r .ipop{left:auto;right:-4px;transform:none}
 .ri-col--r .ipop::after{left:auto;right:28px;transform:none}
 .ri-col .eslot:first-child .ipop{bottom:auto;top:calc(100% + 10px)}
 .ri-col .eslot:first-child .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
-/* 右栏排布 */
-.ri-side{display:flex;flex-direction:column;min-width:0}
-.ri-side dl{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;margin-top:var(--sp-2)}
-.ri-add{margin-top:var(--sp-6)}
+/* 右栏：基础属性单列贴顶、属性加点贴底，纵向空白均分 */
+.ri-side{display:flex;flex-direction:column;min-width:0;width:186px;flex:0 0 auto}
+.ri-side dl{display:grid;grid-template-columns:1fr;margin-top:var(--sp-2)}
+.ri-add{margin-top:auto}
 .ri-add-head{display:flex;align-items:center;gap:var(--sp-4);margin:var(--sp-6) 0 var(--sp-3)}
 .ri-add-head .btn{margin-left:auto}
 .ri-add-rows{display:flex;flex-direction:column;gap:var(--sp-3)}
@@ -53,7 +54,14 @@
       <div class="panel-body">
         <div class="ri-body">
 
-          <div>
+          <div class="ri-mid">
+            <div class="card charbox">
+              <img src="../assets/char-warrior-m.png" alt="角色内观">
+              <span class="tiny dim charbox-lb">内观</span>
+            </div>
+          </div>
+
+          <div class="ri-eqgroup">
             <div class="ri-eq">
               <div class="ri-col ri-col--l">
                 <div class="eslot">
@@ -87,13 +95,6 @@
                 <div class="eslot">
                   <div class="slot slot--empty"></div>
                   <span class="tiny dim">护腿</span>
-                </div>
-              </div>
-
-              <div class="ri-mid">
-                <div class="card charbox">
-                  <img src="../assets/char-warrior-m.png" alt="角色内观">
-                  <span class="tiny dim charbox-lb">内观</span>
                 </div>
               </div>
 

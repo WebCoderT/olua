@@ -18,14 +18,14 @@
 /* 超长兜底：meta 不换行截断；帮会名省略 */
 .srow .row-meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .g-head h3{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.addline{display:flex;gap:var(--sp-2);margin-top:var(--sp-2)}
-.addline .input{height:32px;font-size:var(--fs-12)}
+/* 页级按钮一律进脚部：输入框吃满剩余宽，按钮定宽 */
+.addline{display:flex;gap:var(--sp-3);width:100%}
+.addline .input{flex:1;height:32px;font-size:var(--fs-12)}
 .addline .btn{min-width:92px}
 /* 帮会页 */
 .g-head{display:flex;align-items:center;justify-content:space-between;padding:2px 2px var(--sp-3);border-bottom:1px solid var(--line-1)}
 .g-head h3{font-family:var(--font-display);font-size:var(--fs-18);letter-spacing:.2em;color:var(--gold-5)}
 .g-head span{font-size:var(--fs-11);color:var(--text-3)}
-.gfoot{display:flex;justify-content:center;gap:var(--sp-3);padding-top:var(--sp-3)}
 </style>
 </head>
 <body>
@@ -91,11 +91,6 @@
               </div>
             </div>
           </div>
-
-          <div class="addline">
-            <input class="input" placeholder="输入角色名加好友">
-            <button class="btn btn--gold">加好友</button>
-          </div>
         </div>
 
         <!-- 帮会页（已加入） -->
@@ -152,11 +147,18 @@
               </div>
             </div>
           </div>
-
-          <div class="gfoot">
-            <button class="btn btn--sm btn--danger">退出帮会</button>
-          </div>
         </div>
+      </div>
+
+      <!-- 页级按钮常驻脚部（不随正文滚动），随页签切换 -->
+      <div class="panel-foot" id="foot-friends">
+        <div class="addline">
+          <input class="input" placeholder="输入角色名加好友">
+          <button class="btn btn--gold">加好友</button>
+        </div>
+      </div>
+      <div class="panel-foot" id="foot-guild" style="display:none">
+        <button class="btn btn--danger">退出帮会</button>
       </div>
     </div>
   </div>
@@ -165,23 +167,29 @@
     <li><b>打开</b><span>HUD 底栏「社交」入口</span></li>
     <li><b>关闭</b><span>右上 × 或 <em>ESC</em></span></li>
     <li><b>页签</b><span>帮会 / 好友 / 敌人 / 附近 / 黑名单 五页切换</span></li>
-    <li><b>好友</b><span>底部输入角色名加好友；行内可私聊 / 撤回申请，删除弹确认框</span></li>
-    <li><b>帮会</b><span>长老可审批入会、任命 / 踢出成员（弹确认框）、编辑公告、退出帮会</span></li>
+    <li><b>好友</b><span>脚部常驻「输入角色名 + 加好友」（不随列表滚动）；行内可私聊 / 撤回申请，删除弹确认框</span></li>
+    <li><b>帮会</b><span>脚部常驻「退出帮会」；行内可审批入会、任命 / 踢出成员（弹确认框）、编辑公告</span></li>
+    <li><b>脚部</b><span>页级按钮全部固定在弹窗脚部，列表再长也只滚正文；行内按钮随行滚动</span></li>
     <li><b>兜底</b><span>名字与留言超长省略号；无帮会时帮会页显示申请入会</span></li>
   </ul></div>
 
 </div></div>
 <script src="../stage.js"></script>
 <script>
-/* 页签切换（好友页含 敌人/附近/黑名单 的同构列表，此处仅演示帮会↔好友） */
+/* 页签切换（好友页含 敌人/附近/黑名单 的同构列表，此处仅演示帮会↔好友）
+   页级按钮在脚部（#foot-friends / #foot-guild），随页签一起切，不随正文滚动 */
 const pf = document.getElementById('page-friends');
 const pg = document.getElementById('page-guild');
+const ff = document.getElementById('foot-friends');
+const fg = document.getElementById('foot-guild');
 document.querySelectorAll('.tab[data-go]').forEach(t => t.addEventListener('click', () => {
   document.querySelectorAll('.tab[data-go]').forEach(x => x.classList.remove('is-on'));
   t.classList.add('is-on');
   const g = t.dataset.go === 'guild';
   pg.style.display = g ? '' : 'none';
   pf.style.display = g ? 'none' : '';
+  ff.style.display = g ? 'none' : '';
+  fg.style.display = g ? '' : 'none';
 }));
 if (/state=guild/.test(location.hash)) document.querySelector('.tab[data-go="guild"]').click();
 </script>

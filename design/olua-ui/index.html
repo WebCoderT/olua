@@ -136,7 +136,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <div class="cap">设计参数 · 全量组件与界面</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
-       所有 31 个界面（4 个场景 + 27 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
+       所有 32 个界面（4 个场景 + 28 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
        组件一览就在本页下方组件区，不另开总览页。</p>
   </header>
 
@@ -649,7 +649,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
           <span class="keycap keycap--empty"><i>3</i><em>空位</em></span>
         </div>
         <button class="btn-plus">＋</button>
-        <div class="meta-line" style="width:300px"><span>容量 34 / 77 格</span><span>拖到窗口外丢弃</span></div>
+        <div class="meta-line" style="width:300px"><span>容量 34 / 77 格</span><span>拖出背包到地图即丢弃</span></div>
       </div>
     </div>
     <div class="box">
@@ -722,16 +722,18 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       <tr><td>余额条 / 名牌 / 徽记</td><td>.balance / .plate / .emblem (--sm)</td><td>币种数值 / 外显名牌 / 圆形徽记（虚线外环）</td></tr>
       <tr><td>区块标题 / 提示行 / 差值</td><td>.section-title / .notice-row(--warn) / .diff(--up/--down/--flat)</td><td>面板内分区 / 说明一行 / 较生效档 ±N</td></tr>
       <tr><td>地图画布</td><td>.map-canvas（.grid/.zone/.lbl/.road/.hint/.pt 系列/.vign）</td><td>底 + 网格 + 点位 + 路线 + 底部提示</td></tr>
+      <tr><td>HUD 活动条 / 功能按钮条</td><td>.act-strip / .act-strip-t / .act-tile(--hot/--lock) / .map-rail</td><td>小地图上方平铺一行（无面板壳，两端与地图对齐，logo 22~24 + 名称横排）；功能按钮一行 5 颗 58×24（<b>不复用 .acts</b>：那是 09-mail 条内工具组）</td></tr>
       <tr><td>地图图例 / 区域卡</td><td>.legend(.lg-*) / .domcard(--on)</td><td>色点说明 / 世界地图右栏域卡</td></tr>
-      <tr><td>人物对话条 / 三栏容器</td><td>.npcbar(-head/-body/-foot) / .gbody</td><td>全宽贴底对话（dialog 层）/ 转生式 150·1fr·168</td></tr>
-      <tr><td>分节 / 公告 / 消息</td><td>.sec-t / .notice-bar / .cmsg(四频道) / .chat-chip / .mini-btn / .bubble</td><td>弹窗版聊天与帮会小件</td></tr>
+      <tr><td>人物对话条 / 成长线弹窗骨架</td><td>.npcbar(-head/-body/-foot) / .grow / .gbody / .gleft / .glist / .gcenter / .gside / .gcost</td><td>全宽贴底对话（dialog 层）/ 军衔·称号·元神·转生共用 800×460 三栏（154·1fr·176 + 脚部动作）</td></tr>
+      <tr><td>自动辅助勾选清单</td><td>.achint / .acsec / .acgrid（内含 .check-line）</td><td>说明行 + 分节标题 + 一行三列勾选格（自动回收 / 自动使用共用）</td></tr>
+      <tr><td>分节 / 公告 / 消息</td><td>.sec-t / .notice-bar / .cmsg(四频道) / .chat-chip / .mini-btn / .bubble</td><td>帮会小件与场景内提示</td></tr>
       <tr><td>滚动渐隐 / 文本值</td><td>.scroll--fade / .kv dd.txt</td><td>裁切半行渐隐 / 键值行内长文本走 UI 字体</td></tr>
     </table>
   </section>
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 31</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 32</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -834,34 +836,35 @@ const SCREENS = [
   ['01','login','登录','账号密码 / 选区弹窗(#state=zone) / 职业预览 / 公告','Login.ts + ZoneSelectDialog'],
   ['02','role-select','选择角色','角色网格 / 创建 / 管理模式删除','RoleSelector.ts'],
   ['03','loading','加载过场','进度 / 配置与资源阶段 / 失败重试','Loading.ts'],
-  ['04','hud','主界面 HUD','血蓝球 / 快捷栏 / 小地图 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
-  ['05','bag','背包','66 格网格 / 悬停速览 / 穿戴 / 整理 / 回收 / 丢弃 / 自动辅助（#32）','BagDialog.ts'],
-  ['06','role-info','角色信息','装备槽（左5/右5/下3·甲居中） / 内观填满中段 / 基础属性+属性加点 / 转生 → #29','RoleInfoDialog.ts'],
+  ['04','hud','主界面 HUD','左上角色条三行（名字+「1转100级」/ 绑定元宝 / 贵族0） / 血蓝球 / 快捷栏 / 右上「活动条(平铺一行) + 小地图(标题不带箭头) + 功能按钮一行 5 颗(无世界地图钮，点地图/M 键开总览)」 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 三扇 HUD 窗无铆钉点 / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
+  ['05','bag','背包','66 格网格 / 悬停速览 / 穿戴 / 整理 / 回收 / 拖出面板丢弃（无丢弃按钮，松手弹确认）/ 自动回收 #32 · 自动使用 #33','BagDialog.ts'],
+  ['06','role-info','角色信息','760×570：左内观 320 宽满宽立绘 / 中装备两列（左5+右5）+ 下 3（甲居中）/ 右基础属性单列 + 属性加点 / 转生 → #29','RoleInfoDialog.ts'],
   ['07','skill','技能','技能列表 / 单击图标看详情 / 按住图标拖到快捷栏设键（无快捷键弹窗）','SkillListDialog.ts'],
   ['08','mall','商城','分类 / 商品卡 / 分页 / 限购库存','MallDialog.ts'],
   ['09','mail','消息中心','五频道 / 附件领取 / 一键领取','MailDialog.ts'],
   ['10','announcement','公告','公告板左右分栏 + 进服强提示','Announcement*.ts'],
   ['11','quest','任务','面板：进行中 / 可接 / 交付 · 详情弹窗（HUD「详」入口）','QuestDialog.ts'],
   ['12','party','队伍','成员 / 邀请 / 转让 / 踢出','PartyDialog.ts'],
-  ['13','social','社交与帮会','好友 / 敌人 / 附近 / 黑名单 / 帮会','SocialDialog.ts'],
-  ['14','chat','聊天','四频道 / 私聊选人 / 世界气泡','ChatDialog.ts'],
+  ['13','social','社交与帮会','五页签（帮会 / 好友 / 敌人 / 附近 / 黑名单）· 页级按钮常驻脚部不滚动（加好友 / 退出帮会），行内操作随行滚','SocialDialog.ts'],
+  ['14','chat','聊天','常驻 HUD 左下 356×302（非弹窗，与 04 同一组件）：四频道页签 / 频道菜单 / 私聊选人浮层 / 清屏·收起 / 世界气泡（#state=menu / pick）','ChatWindow（HUD 常驻，非 Dialog）'],
   ['15','rank','排行榜','等级 / 战力 / 击杀 / 我的名次','LeaderboardDialog.ts'],
   ['16','achievement','成就','三分类 / 进度 / 领取','AchievementDialog.ts'],
-  ['17','growth','成长线','军衔 / 称号 / 战魂 三栏同构','Rank/Title/WarSoul'],
+  ['17','growth','成长线','800×460：左列表 154 / 中展示区 404（翻倍）/ 右加成 176 / 底部晋升；军衔 / 称号 / 战魂 三栏同构','Rank/Title/WarSoul'],
   ['18','fashion','时装','试穿 / 购买 / 五态卡片','FashionDialog.ts'],
   ['19','map','地图','地图预览 / 大陆传送官(#state=teleport)','MapPreview/Teleport/…'],
   ['20','overlay','通用弹层','确认 / 死亡 / 举报 / 悬停 / 引导','Confirm/Death/Report/…'],
-  ['21','settings','设置','选择角色 / 退出登录（退出走确认框）','SettingsDialog.ts'],
-  ['23','item-detail','物品详情','装备完整版（绑定/溯源/标签/Ctrl 对比）+ 消耗品简版','createGoodDetailDialog (dialog-builder.ts)'],
+  ['21','settings','设置','520×250（只有两行，不撑高）：选择角色 / 退出登录（退出走确认框）','SettingsDialog.ts'],
+  ['23','item-detail','物品详情','悬停详情弹窗（即开即收，非单击弹窗）· 装备完整版为基准 + 普通物品简版（仅本页归档，其他页不引用）','createGoodDetailDialog + bindGoodHoverDetail (dialog-builder.ts)'],
   ['24','npc-dialog','NPC 对话','全宽底部 30% 对话条：名牌 / 正文分页 / 任务快捷 / 未配置兜底（#state=long/quest/empty）','NpcDialog（待实现）'],
-  ['25','title-wardrobe','称号总览','全部称号双槽切换：佩戴（外显）/ 属性生效两颗按钮独立操作 / 三态列表 / 名牌预览 / 较生效档 ±差值','TitleWardrobeDialog（待实现）'],
-  ['26','war-soul-wardrobe','元神总览','37 阶灵体双槽回穿：佩戴（外显）/ 属性生效独立操作 / 三态列表 / 灵体预览 / 较生效档 ±差值','WarSoulWardrobeDialog（待实现）'],
+  ['25','title-wardrobe','称号总览','800×460 成长线骨架（左列表 154 / 中名牌 404 / 右属性 176 / 脚部双钮）：佩戴外显与属性生效独立 / 较生效档 ±差值','TitleWardrobeDialog（待实现）'],
+  ['26','war-soul-wardrobe','元神总览','800×460 成长线骨架（左 37 阶列表内部滚动 / 中灵体 404 / 右属性 176 / 脚部双钮）：佩戴外显与属性生效独立','WarSoulWardrobeDialog（待实现）'],
   ['27','world-map','世界地图','全图总览：区域卡片 / 已解锁与未解锁 / 点击跳地图预览','WorldMapDialog.ts'],
-  ['28','lottery','抽奖','活动入口区（小地图左侧）：奖池页签（运营配多池）/ 奖品陈列（概率=权重/Σ权重 服务端算好）/ 单抽 / 十连 / 开奖结果视图（#state=drawn）/ 限抽与空池','LotteryDialog.ts（#1818）'],
-  ['29','rebirth','转生','角色信息六入口：左转数列表 / 中转生徽记 / 右倍率×门槛 / 等级扣门槛重练、累计等级不变','RebirthDialog.ts（#1781）'],
+  ['28','lottery','抽奖','760×460：活动入口（小地图上方那一行 · 抽）/ 奖池页签（运营配多池）/ 奖品陈列（概率=权重/Σ权重 服务端算好，列表内滚动）/ 单抽 / 十连 / 开奖结果视图（#state=drawn）/ 限抽与空池','LotteryDialog.ts（#1818）'],
+  ['29','rebirth','转生','800×460 成长线骨架（左转数 / 中徽记 404 / 右倍率×门槛 / 脚部转生）：等级扣门槛重练、累计等级不变','RebirthDialog.ts（#1781）'],
   ['30','npc-shop','NPC 商店','NPC 点击打开：余额胶囊 / 货单滚动列表（行=图标·名称·价格·购买 56×24）/ 空态（#state=empty）','NpcShopDialog.ts（#1820）'],
   ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
-  ['32','auto-assist','背包自动辅助','自动回收（默认：部位×等级段勾选 / 一键回收两步确认 / 持续开关）+ 自动使用（#state=use：道具勾选 / 装备不进清单）','AutoRecycleDialog.ts + AutoUseDialog.ts'],
+  ['32','auto-assist','自动回收','520×460：部位×等级段三列勾选 / 一键回收两步确认 / 底部持续开关','AutoRecycleDialog.ts'],
+  ['33','auto-use','自动使用','520×420：药品 / 货币 / 升级卷轴三列勾选，勾选即生效无确认按钮 / 装备·回城石·材料不进清单 / 空态（#state=empty）','AutoUseDialog.ts'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">

@@ -10,120 +10,158 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 聊天 600×460：四频道页签 + 消息列表 + 输入行；私聊选人页叠在正文内；世界气泡浮在场景 ── */
-.chatd{width:600px;height:460px}
-.chatd .tabs{margin:0 var(--pad-dialog) var(--sp-4);position:relative}
-.chatd .tabs .tools{position:absolute;right:0;top:0;display:flex;gap:var(--sp-1)}
-/* 消息行样式走 ui.css .cmsg 系列；此处只留排版 */
-.cmsgs{display:flex;flex-direction:column;gap:var(--sp-1);justify-content:flex-end}
-/* 私聊选人页（叠在消息列表位置） */
-.pick{display:none;flex-direction:column}
-.pick-hint{font-size:var(--fs-11);color:var(--text-4);padding:var(--sp-1) 0 var(--sp-2);text-align:center}
-.pick .rows{display:flex;flex-direction:column;gap:var(--sp-2)}
-.pick .rows .row{height:44px}
-.pick .who{flex:1;min-width:0;font-size:var(--fs-12);color:var(--text-2);display:flex;align-items:center;gap:var(--sp-3)}
-.pick .who i{font-style:normal;font-size:var(--fs-10);color:var(--text-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pick .search{margin-top:var(--sp-3)}
-.pick .search .input{height:30px;font-size:var(--fs-12)}
-/* 输入行排版：chip/mini-btn 组件类见 ui.css；此处只留尺寸与排布 */
-.chatd .panel-foot{justify-content:flex-start;gap:var(--sp-2);padding:var(--sp-3) var(--pad-dialog)}
-.chatd .panel-foot .input{flex:1;min-width:0;height:30px;font-size:var(--fs-12)}
-.chatd .panel-foot .btn{flex:none;height:30px;min-width:56px;font-size:var(--fs-12)}
-/* 世界内气泡：.bubble 组件类见 ui.css；此处只留场景定位 */
-.bubbles{position:absolute;left:150px;top:330px;display:flex;flex-direction:column;gap:var(--sp-3);z-index:var(--z-hud)}
+/* ── 聊天是常驻 HUD（左下 356×302），不是弹窗：无遮罩、无关闭壳，只叠一个频道菜单 / 私聊选人浮层 ── */
+/* 频道菜单：贴窗口上沿向上弹（不遮消息），只做定位（组件是下拉菜单 .select-menu / .opt） */
+.chan-menu{position:absolute;left:12px;bottom:calc(100% + 6px);top:auto;width:136px;z-index:6}
+/* 私聊选人浮层：叠在聊天窗上方，不占屏幕中央 */
+.pickpop{position:absolute;left:0;bottom:calc(100% + 8px);width:356px;z-index:6}
+.pickpop .panel{width:100%;height:auto;background:linear-gradient(170deg,rgba(28,20,12,.97),rgba(14,10,6,.98))}
+.pickpop .chat-head{gap:8px}
+.pick-t{font-family:var(--font-display);font-size:12px;letter-spacing:.16em;color:var(--gold-4)}
+.pick-body{padding:6px 10px 10px;display:flex;flex-direction:column;gap:4px}
+.pick-body .row{height:46px;padding:0 4px}
+.pick-who{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.pick-who b{font-weight:400;font-size:12px;color:var(--text-1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-who i{font-style:normal;font-size:10px;color:var(--text-4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick-foot{padding:0 4px 2px;font-size:10px;color:var(--text-4);letter-spacing:.04em}
+/* 世界内气泡：只留场景定位（.bubble 组件类在 ui.css） */
+.bubbles{position:absolute;left:430px;bottom:330px;display:flex;flex-direction:column;gap:var(--sp-3)}
+.onote{right:24px;bottom:24px;left:auto}
 </style>
 </head>
 <body>
 <div class="stage"><div class="stage-inner">
-  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
+  <div class="stage-bg"><img src="../assets/hero-bg.jpg"></div>
   <div class="stage-scrim"></div>
 
-  <div class="layer layer--dialog center">
-    <div class="panel panel--rivet chatd is-scroll">
-      <div class="panel-head">
-        <h2 class="panel-title">聊天</h2>
-        <button class="panel-close" aria-label="关闭">×</button>
-      </div>
+  <div class="layer layer--hud">
 
-      <div class="tabs">
-        <button class="tab is-on">世界</button>
-        <button class="tab">同图</button>
-        <button class="tab">帮会</button>
-        <button class="tab">私聊<span class="badge badge--ember">2</span></button>
-        <div class="tools">
-          <button class="mini-btn" aria-label="清空">⌫</button>
-          <button class="mini-btn" aria-label="收起">▾</button>
+    <!-- ═══ 左下：常驻聊天窗（与 04 HUD 同一个组件，无弹窗壳） ═══ -->
+    <div class="chat">
+      <div class="panel">
+        <div class="chat-head">
+          <div class="chat-tabs">
+            <button class="on">世界</button>
+            <button>同图</button>
+            <button>帮会</button>
+            <button id="tabPrivate">私聊<span class="badge badge--ember">2</span></button>
+          </div>
+          <div class="chat-tools">
+            <button title="清屏"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 19h16M6.5 15.5 14 8l4 4-6.5 6.5H7.5v-3zM15 6.5l2.5 2.5"/></svg></button>
+            <button title="收起"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 9l6 6 6-6"/></svg></button>
+          </div>
+        </div>
+
+        <div class="msgs">
+          <div class="msg msg--sys"><span class="t num">21:02</span><div class="c">[系统] 欢迎回到沙城，<em>苍狼</em></div></div>
+          <div class="msg msg--world"><span class="t num">21:04</span><div class="c"><b>[世界] 断刃:</b> 东门集合，行会战半小时后开打</div></div>
+          <div class="msg msg--world"><span class="t num">21:05</span><div class="c"><b>[世界] 拾荒者:</b> 收 40 级紫装，带价私</div></div>
+          <div class="msg msg--world"><span class="t num">21:06</span><div class="c"><b>[世界] 沙城第一炼丹师·小满:</b> 大量出小还丹，走拍卖行</div></div>
+          <div class="msg msg--guild"><span class="t num">21:07</span><div class="c"><b>[帮会] 老刀:</b> 匪首刷新了，来人</div></div>
+          <div class="msg msg--guild"><span class="t num">21:07</span><div class="c"><b>[帮会] 疾风:</b> 马上到</div></div>
+          <div class="msg msg--sys"><span class="t num">21:08</span><div class="c">[系统] 你获得了 <em>屠龙·裂空</em>（传说）</div></div>
+          <div class="msg msg--private"><span class="t num">21:09</span><div class="c"><b>← 夜鸦:</b> 在吗，晚点一起刷匪首</div></div>
+          <div class="msg msg--private"><span class="t num">21:09</span><div class="c"><b>→ 夜鸦:</b> 等我两分钟，买药</div></div>
+          <div class="msg msg--sys"><span class="t num">21:10</span><div class="c">[系统] 你的 <em>烈火剑法</em> 升到 3 级</div></div>
+        </div>
+
+        <div class="chat-in">
+          <button class="chip" id="chanBtn">世界 <i>▾</i></button>
+          <input class="input" placeholder="按 回车 发送">
+          <button class="btn btn--gold">发送</button>
+        </div>
+
+        <!-- 频道菜单：点频道钮展开（向上弹，不遮输入行） -->
+        <div class="select-menu chan-menu" id="chanMenu" style="display:none">
+          <div class="opt opt--on">世界</div>
+          <div class="opt">同图</div>
+          <div class="opt">帮会</div>
+          <div class="opt">私聊 · 需先选人</div>
         </div>
       </div>
 
-      <div class="panel-body scroll">
-        <!-- 消息页 -->
-        <div class="cmsgs" id="msgpage">
-          <div class="cmsg cmsg--sys"><span class="t">21:02</span>[系统] 欢迎回到沙城，<em>苍狼</em></div>
-          <div class="cmsg cmsg--world"><span class="t">21:04</span><b>断刃:</b>东门集合，行会战半小时后开打</div>
-          <div class="cmsg cmsg--world"><span class="t">21:05</span><b>拾荒者:</b>收 40 级紫装，带价私</div>
-          <div class="cmsg cmsg--world"><span class="t">21:06</span><b>冷月:</b><span class="quote">回复 断刃：</span>带上我这把奶</div>
-          <div class="cmsg cmsg--guild"><span class="t">21:07</span><b>老刀:</b>匪首刷新了，来人</div>
-          <div class="cmsg cmsg--guild"><span class="t">21:07</span><b>疾风:</b>马上到</div>
-          <div class="cmsg cmsg--sys"><span class="t">21:08</span>[系统] 你获得了 <em>屠龙·裂空</em>（传说）</div>
-          <div class="cmsg cmsg--private"><span class="t">21:09</span><b>→ 夜鸦:</b>等我两分钟，买药</div>
-        </div>
-
-        <!-- 私聊选人页（进入私聊页签先选人；叠在同一正文区内） -->
-        <div class="pick" id="pickpage">
-          <p class="pick-hint">选择私聊对象（聊过的 + 附近的人）</p>
-          <div class="rows">
+      <!-- 私聊选人浮层：点「私聊」页签弹出，叠在聊天窗上方 -->
+      <div class="pickpop" id="pickPop" style="display:none">
+        <div class="panel">
+          <div class="chat-head">
+            <b class="pick-t">选择私聊对象</b>
+            <div class="chat-tools" style="margin-left:auto">
+              <button id="pickClose" title="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M7 7l10 10M17 7L7 17"/></svg></button>
+            </div>
+          </div>
+          <div class="pick-body">
             <div class="row">
               <span class="avt avt--sm">法</span>
-              <div class="who">夜鸦<i>聊过 · 38 级 · 法师</i></div>
+              <div class="pick-who"><b>夜鸦</b><i>聊过 · 38 级 · 法师</i></div>
               <button class="btn btn--xs btn--gold">私 聊</button>
             </div>
             <div class="row">
               <span class="avt avt--sm">战</span>
-              <div class="who">断刃<i>附近 · 45 级 · 战士</i></div>
+              <div class="pick-who"><b>断刃</b><i>附近 · 45 级 · 战士</i></div>
               <button class="btn btn--xs btn--gold">私 聊</button>
             </div>
             <div class="row">
               <span class="avt avt--sm">道</span>
-              <div class="who">冷月<i>附近 · 29 级 · 道士</i></div>
+              <div class="pick-who"><b>冷月</b><i>附近 · 29 级 · 道士</i></div>
               <button class="btn btn--xs btn--gold">私 聊</button>
             </div>
+            <p class="pick-foot">附近没有其他玩家时只列聊过的人</p>
           </div>
-          <div class="field search"><input class="input" placeholder="（附近没有其他玩家，也还没聊过天）" disabled></div>
         </div>
       </div>
-
-      <div class="panel-foot">
-        <button class="chat-chip">世界<i>▾</i></button>
-        <input class="input" placeholder="对全世界说点什么…">
-        <button class="btn btn--sm btn--gold">发送</button>
-      </div>
     </div>
-  </div>
 
-  <!-- 世界内气泡（.bubble 组件） -->
-  <div class="bubbles">
-    <div class="bubble"><b>断刃:</b>东门集合，行会战半小时后开打</div>
-    <div class="bubble"><b>老刀:</b>匪首刷新了，来人</div>
-    <div class="bubble"><b>冷月:</b>带上我这把奶</div>
+    <!-- ═══ 世界内气泡（.bubble 组件） ═══ -->
+    <div class="bubbles">
+      <div class="bubble"><b>断刃:</b>东门集合，行会战半小时后开打</div>
+      <div class="bubble"><b>老刀:</b>匪首刷新了，来人</div>
+      <div class="bubble"><b>冷月:</b>带上我这把奶</div>
+    </div>
+
   </div>
 
   <div class="onote"><b>操作说明</b><ul>
-    <li><b>打开</b><span>HUD 左下聊天窗（与停靠窗同组件），或按 <em>回车</em> 唤起</span></li>
-    <li><b>关闭</b><span>右上 × / 收起钮 / <em>ESC</em></span></li>
-    <li><b>频道</b><span>世界 / 同图 / 帮会 / 私聊 四页签；⌫ 清空当前频道消息</span></li>
-    <li><b>私聊</b><span>先在选人页挑对象（聊过 + 附近的人）再发言</span></li>
-    <li><b>发送</b><span>输入行选频道后点「发送」</span></li>
-    <li><b>兜底</b><span>附近无玩家时选人页输入框置灰；长名省略号</span></li>
+    <li><b>常驻</b><span>聊天窗固定在 HUD 左下 356×302，<em>不是弹窗</em>：无遮罩、不挡走路与点击</span></li>
+    <li><b>唤起</b><span>按 <em>回车</em> 聚焦输入行；<em>ESC</em> 收起输入行，窗口仍在</span></li>
+    <li><b>频道</b><span>点输入行左侧频道钮换频道（世界 / 同图 / 帮会 / 私聊），页签按频道过滤消息</span></li>
+    <li><b>私聊</b><span>点「私聊」页签弹选人浮层（聊过 + 附近），选中后回填输入行；浮层关掉才回消息列表</span></li>
+    <li><b>工具</b><span>右上「清屏」只清当前频道；「收起」只留标题条，不关窗</span></li>
+    <li><b>兜底</b><span>名字与消息过长省略号；离屏消息上限 1000 条，超出整批清空；未读走页签角标</span></li>
   </ul></div>
-
 </div></div>
 <script src="../stage.js"></script>
 <script>
-if (/state=pick/.test(location.hash)){
-  document.getElementById('msgpage').style.display = 'none';
-  document.getElementById('pickpage').style.display = 'flex';
-}
+const chanBtn = document.getElementById('chanBtn');
+const chanMenu = document.getElementById('chanMenu');
+const tabPrivate = document.getElementById('tabPrivate');
+const pickPop = document.getElementById('pickPop');
+const pickClose = document.getElementById('pickClose');
+function closeAll(){ chanMenu.style.display = 'none'; pickPop.style.display = 'none'; }
+chanBtn.addEventListener('click', e => {
+  e.stopPropagation();
+  const on = chanMenu.style.display !== 'none';
+  closeAll();
+  if (!on) chanMenu.style.display = '';
+});
+tabPrivate.addEventListener('click', e => {
+  e.stopPropagation();
+  const on = pickPop.style.display !== 'none';
+  closeAll();
+  if (!on) pickPop.style.display = '';
+});
+pickClose.addEventListener('click', e => { e.stopPropagation(); pickPop.style.display = 'none'; });
+document.addEventListener('click', closeAll);
+chanMenu.addEventListener('click', e => {
+  const o = e.target.closest('.opt');
+  if (!o) return;
+  chanMenu.querySelectorAll('.opt').forEach(x => x.classList.remove('opt--on'));
+  o.classList.add('opt--on');
+  chanBtn.innerHTML = o.textContent.replace(' · 需先选人', '') + ' <i>▾</i>';
+  closeAll();
+});
+/* 走查态：#state=menu 频道菜单展开 / #state=pick 私聊选人浮层 */
+if (/state=menu/.test(location.hash)) chanMenu.style.display = '';
+if (/state=pick/.test(location.hash)) pickPop.style.display = '';
 </script>
 </body>
 </html>

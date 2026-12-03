@@ -21,6 +21,8 @@
 .bag-grid .slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
 .bag-grid .slot:nth-child(-n+11) .ipop{bottom:auto;top:calc(100% + 10px)}
 .bag-grid .slot:nth-child(-n+11) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+/* 拖出丢弃演示：面板右外侧的浮动副本 + 两条提示（只做定位） */
+.dragout{position:absolute;left:calc(50% + 322px);top:42%;display:flex;flex-direction:column;align-items:flex-start;gap:14px}
 </style>
 </head>
 <body>
@@ -37,7 +39,7 @@
       <div class="panel-body">
         <div class="meta-line" style="width:558px;margin:0 auto 8px">
           <span>容量 <span class="num">34 / 77</span> 格</span>
-          <span>拖到窗口外丢弃（需确认） · 右键穿戴 · 左键使用</span>
+          <span>拖出背包到地图即丢弃（需确认） · 右键穿戴 · 左键使用</span>
         </div>
         <div class="bag-grid" id="bag"></div>
       </div>
@@ -45,9 +47,14 @@
         <button class="btn btn--gold">一键回收</button>
         <button class="btn btn--ghost">一键整理</button>
         <button class="btn btn--ghost">自动使用</button>
-        <button class="btn btn--danger">丢 弃</button>
       </div>
     </div>
+
+      <div class="dragout">
+        <div class="slot slot--sm slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">符</span><span class="slot-num">×9</span></div>
+        <span class="toast"><span class="dot"></span>拖出面板 · 松手丢弃到脚下</span>
+        <span class="toast toast--warn"><span class="dot"></span>松手后弹确认框，确认才落地</span>
+      </div>
 
       <div class="onote">
         <b>操作说明</b>
@@ -56,8 +63,9 @@
           <li><b>关闭</b><span>点 × 或按 ESC</span></li>
           <li><b>整理</b><span>点「一键整理」自动归位</span></li>
           <li><b>回收</b><span>点「一键回收」两步确认，3 秒内不再点则自动取消</span></li>
-          <li><b>丢弃</b><span>把物品拖到窗口外 → 弹确认框，确认后才丢弃</span></li>
-          <li><b>速览</b><span>鼠标悬停物品出速览卡</span></li>
+          <li><b>丢弃</b><span>无丢弃按钮：按住物品拖出背包面板，松手在地图上 → 弹确认框，确认后才丢到地面；不可丢弃物品拖不出</span></li>
+          <li><b>速览</b><span>鼠标悬停物品出详情弹窗（简版）</span></li>
+          <li><b>自动使用</b><span>点脚部「自动使用」打开自动使用弹窗（#33）：勾选即生效，取消勾选即停用</span></li>
         </ul>
       </div>
   </div>

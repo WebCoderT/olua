@@ -10,8 +10,8 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 抽奖 760×520：小结行 + 余额胶囊 + 奖池页签 + 奖品滚动列表 + 页脚（单抽/十连）──
-   与客户端 lotteryDialogLayout（economy.ts）同源：760×520 / 页签 120×28 / 列表 712×300 /
+/* ── 抽奖 760×460：小结行 + 余额胶囊 + 奖池页签 + 奖品滚动列表 + 页脚（单抽/十连）──
+   与客户端 lotteryDialogLayout（economy.ts）同源：760 宽 / 页签 120×28 / 列表内部滚动 /
    页脚 y=-196：今日次数（左 360 宽）+ 单抽 130×40 + 十连 130×40 */
 .lot{position:relative;width:760px;height:460px}
 .lot-sum{display:flex;align-items:center;justify-content:space-between;padding:0 4px 12px}
@@ -54,7 +54,6 @@
   <div class="layer layer--dialog center">
     <div class="panel panel--rivet lot">
       <div class="panel-head">
-        <span class="panel-eyebrow">LOTTERY · Y</span>
         <h2 class="panel-title">抽奖</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
@@ -121,6 +120,15 @@
       </div>
     </div>
   </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>HUD 右上活动条「抽 · 幸运抽奖」；关闭点右上 × 或按 ESC</span></li>
+    <li><b>换奖池</b><span>顶部三个页签（新手 / 元宝 / 装备）只换下方名单与概率，今日次数共享不重置</span></li>
+    <li><b>抽奖</b><span>单抽扣 100 绑定元宝、十连扣 1,000；奖励直接进背包，结果飘字提示</span></li>
+    <li><b>看概率</b><span>每行右侧写当前奖池概率；悬停物品图标出速览卡（贴图标右侧展开，不被列表裁切）</span></li>
+    <li><b>开奖</b><span>抽完自动切到结果视图：本次获得的 10 件逐行列出，点「返回」回奖池继续抽</span></li>
+    <li><b>兜底</b><span>余额不足按钮置灰并提示差额；今日次数用尽提示「次日 0 点重置」；奖品名过长省略；名单超长列表内滚动</span></li>
+  </ul></div>
 
 </div></div>
 <script src="../stage.js"></script>
