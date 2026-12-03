@@ -10,23 +10,8 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-.ward{position:relative;width:600px;height:520px;display:flex;flex-direction:column}
-.ward .panel-body{flex:1;min-height:0;display:flex;flex-direction:column}
-.wbody{flex:1;min-height:0;display:grid;grid-template-columns:168px 1fr 176px;gap:12px}
-.wleft{display:flex;flex-direction:column;gap:8px;min-height:0}
-.wleft .tabs{justify-content:flex-start;gap:6px}
-.wleft .tab{min-width:0;height:26px;padding:0 8px;white-space:nowrap}
-.wlist{display:flex;flex-direction:column;gap:4px}
-.witem{height:28px}
-.witem .row-name{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.wcenter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
-.wcenter .plate{max-width:100%}
-.wside{display:flex;flex-direction:column;min-height:0}
-.wside .section-title{margin-bottom:6px}
-.wside .kv{padding:1px 0}
-.wside .kv dt{white-space:nowrap}
-.wact{margin-top:auto;padding-top:8px}
-
+/* 只写本页特有：称号名牌在 404 宽中栏里居中展示 */
+.gcenter .plate{margin-bottom:2px}
 </style>
 </head>
 <body>
@@ -35,44 +20,44 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet ward">
+    <div class="panel panel--rivet grow">
       <div class="panel-head">
         <h2 class="panel-title">称号总览</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="panel-body">
-        <div class="wbody">
+        <div class="gbody">
 
-          <div class="wleft">
+          <div class="gleft">
             <div class="tabs">
               <button class="tab is-on">全部 <span class="badge">34</span></button>
               <button class="tab">已获得 <span class="badge">10</span></button>
             </div>
-            <div class="list wlist">
-              <div class="row witem"><span class="badge">空</span><div class="row-main"><span class="row-name">不佩戴（隐藏名牌）</span></div></div>
-              <div class="row witem"><span class="badge">1</span><div class="row-main"><span class="row-name">飞龙在天</span></div></div>
-              <div class="row witem"><span class="badge">2</span><div class="row-main"><span class="row-name">九龙拉棺</span></div></div>
-              <div class="row witem"><span class="badge">3</span><div class="row-main"><span class="row-name">龙战于野</span></div><span class="badge badge--jade">生效中</span></div>
-              <div class="row witem"><span class="badge">4</span><div class="row-main"><span class="row-name">潜龙勿用</span></div></div>
-              <div class="row witem row--active"><span class="badge badge--gold">5</span><div class="row-main"><span class="row-name">神龙摆尾</span></div><span class="badge badge--gold">佩戴中</span></div>
-              <div class="row witem"><span class="badge">6</span><div class="row-main"><span class="row-name">笑看浮华苍生</span></div></div>
-              <div class="row witem"><span class="badge">7</span><div class="row-main"><span class="row-name">老司机来了</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">8</span><div class="row-main"><span class="row-name">万界第一神</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">9</span><div class="row-main"><span class="row-name">万界第一魔</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">10</span><div class="row-main"><span class="row-name">北冥有鱼</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">11</span><div class="row-main"><span class="row-name">策马啸西风</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">12</span><div class="row-main"><span class="row-name">万界第一佛</span></div></div>
+            <div class="list glist">
+              <div class="row"><span class="badge">空</span><div class="row-main"><span class="row-name">隐藏名牌</span></div></div>
+              <div class="row"><span class="badge">1</span><div class="row-main"><span class="row-name">飞龙在天</span></div></div>
+              <div class="row"><span class="badge">2</span><div class="row-main"><span class="row-name">九龙拉棺</span></div></div>
+              <div class="row"><span class="badge">3</span><div class="row-main"><span class="row-name">龙战于野</span></div></div>
+              <div class="row"><span class="badge">4</span><div class="row-main"><span class="row-name">潜龙勿用</span></div></div>
+              <div class="row row--active"><span class="badge badge--gold">5</span><div class="row-main"><span class="row-name">神龙摆尾</span></div></div>
+              <div class="row"><span class="badge">6</span><div class="row-main"><span class="row-name">笑看浮华苍生</span></div></div>
+              <div class="row"><span class="badge">7</span><div class="row-main"><span class="row-name">老司机来了</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">8</span><div class="row-main"><span class="row-name">万界第一神</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">9</span><div class="row-main"><span class="row-name">万界第一魔</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">10</span><div class="row-main"><span class="row-name">北冥有鱼</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">11</span><div class="row-main"><span class="row-name">策马啸西风</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">12</span><div class="row-main"><span class="row-name">万界第一佛</span></div></div>
             </div>
           </div>
 
-          <div class="wcenter">
+          <div class="card gcenter">
             <div class="plate"><span>神龙摆尾</span><span class="lv">第 5 阶</span></div>
-            <p class="tiny muted">龙尾横扫千军，招式凌厉的象征。</p>
-            <div class="tiny dim">升级链第 5 档 · 已获得（外显佩戴中，属性未生效）</div>
+            <p class="tiny muted">龙尾横扫千军，招式凌厉的象征。<br>佩戴后头顶名牌即显示该称号。</p>
+            <div class="tiny dim">升级链第 5 档 · 已获得<br>外显佩戴中，属性未生效</div>
           </div>
 
-          <div class="wside">
-            <div class="section-title">属性（较生效中档）</div>
+          <div class="gside">
+            <div class="section-title">属性<span class="meta">较生效档</span></div>
             <dl>
               <div class="kv"><dt>生命上限</dt><dd>73 <span class="diff diff--up">+16</span></dd></div>
               <div class="kv"><dt>每秒回血</dt><dd>1 <span class="diff diff--flat">±0</span></dd></div>
@@ -83,27 +68,28 @@
               <div class="kv"><dt>魔法防御</dt><dd>3~4 <span class="diff diff--up">+1~1</span></dd></div>
               <div class="kv"><dt>道术防御</dt><dd>3~4 <span class="diff diff--up">+1~1</span></dd></div>
             </dl>
-            <div class="wact">
-              <div class="divider" style="margin-bottom:8px"></div>
-              <div class="btn-pair">
-                <button class="btn" disabled>已佩戴</button>
-                <button class="btn btn--gold">属性生效</button>
-              </div>
-              <div class="tiny dim" style="margin-top:8px">佩戴只管外显，属性按生效档计算</div>
+            <div class="gcost">
+              <div class="divider"></div>
+              <div class="tiny dim">外显看佩戴 · 属性看生效档</div>
             </div>
           </div>
 
         </div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn" disabled>已佩戴</button>
+        <button class="btn btn--gold">属性生效</button>
       </div>
     </div>
   </div>
 
   <div class="onote"><b>操作说明</b><ul>
     <li><b>打开</b><span>角色面板 →「称号」</span></li>
-    <li><b>关闭</b><span>右上 × 或 Esc</span></li>
-    <li><b>核心操作</b><span>左列选称号，右栏设属性档与名牌</span></li>
-    <li><b>说明</b><span>差值相对当前生效档计算</span></li>
-    <li><b>兜底</b><span>称号名过长省略；未获得行灰化</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>左列选称号看中栏名牌预览与右栏属性；脚部「属性生效」把该称号设为属性档</span></li>
+    <li><b>佩戴</b><span>选定后「已佩戴」为灰（当前名牌）；点「属性生效」后右栏差值归零</span></li>
+    <li><b>说明</b><span>差值相对当前生效档计算；佩戴与外显同名，属性档可单独落后一档</span></li>
+    <li><b>兜底</b><span>称号名过长省略（名牌与列表同规则）；未获得行灰化、不可点</span></li>
   </ul></div>
 </div></div>
 <script src="../stage.js"></script>

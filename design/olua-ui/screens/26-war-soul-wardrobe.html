@@ -9,25 +9,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
-<style>
-.ward{position:relative;width:600px;height:520px}
-.wbody{display:grid;grid-template-columns:168px 1fr 176px;gap:12px;align-items:start}
-.wleft{display:flex;flex-direction:column;gap:8px}
-.wleft .tabs{justify-content:flex-start;gap:6px}
-.wleft .tab{min-width:0;height:26px;padding:0 8px;white-space:nowrap}
-.wlist{display:flex;flex-direction:column;gap:4px}
-.witem{height:28px}
-.witem .row-name{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.wcenter{position:sticky;top:0;display:flex;flex-direction:column;align-items:center;gap:10px;
-  padding:14px 8px;text-align:center}
-.wname{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.wside{position:sticky;top:0;display:flex;flex-direction:column}
-.wside .section-title{margin-bottom:6px}
-.wside .kv{padding:1px 0}
-.wside .kv dt{white-space:nowrap}
-.wact{margin-top:8px;padding-top:8px}
-
-</style>
 </head>
 <body>
 <div class="stage"><div class="stage-inner">
@@ -35,48 +16,48 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet is-scroll ward">
+    <div class="panel panel--rivet grow">
       <div class="panel-head">
         <h2 class="panel-title">元神总览</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body scroll">
-        <div class="wbody">
+      <div class="panel-body">
+        <div class="gbody">
 
-          <div class="wleft">
+          <div class="gleft">
             <div class="tabs">
               <button class="tab is-on">全部 <span class="badge">37</span></button>
               <button class="tab">已筑基 <span class="badge">12</span></button>
             </div>
-            <div class="list wlist">
-              <div class="row witem"><span class="badge">空</span><div class="row-main"><span class="row-name">不佩戴（隐藏灵体）</span></div></div>
-              <div class="row witem"><span class="badge">1</span><div class="row-main"><span class="row-name">烈阳灵体</span></div></div>
-              <div class="row witem"><span class="badge">2</span><div class="row-main"><span class="row-name">碧波灵体</span></div></div>
-              <div class="row witem"><span class="badge">3</span><div class="row-main"><span class="row-name">寒霜灵体</span></div></div>
-              <div class="row witem"><span class="badge">4</span><div class="row-main"><span class="row-name">沧澜灵体</span></div></div>
-              <div class="row witem"><span class="badge">5</span><div class="row-main"><span class="row-name">紫电灵体</span></div></div>
-              <div class="row witem"><span class="badge">6</span><div class="row-main"><span class="row-name">烈焰灵体</span></div></div>
-              <div class="row witem"><span class="badge">7</span><div class="row-main"><span class="row-name">疾风灵体</span></div></div>
-              <div class="row witem row--active"><span class="badge badge--gold">8</span><div class="row-main"><span class="row-name">幻海灵体</span></div></div>
-              <div class="row witem"><span class="badge">9</span><div class="row-main"><span class="row-name">紫霄灵体</span></div></div>
-              <div class="row witem"><span class="badge">10</span><div class="row-main"><span class="row-name">玄波灵体</span></div><span class="badge badge--jade">生效中</span></div>
-              <div class="row witem"><span class="badge">11</span><div class="row-main"><span class="row-name">鎏金灵体</span></div></div>
-              <div class="row witem"><span class="badge">12</span><div class="row-main"><span class="row-name">沧浪灵体</span></div><span class="badge badge--gold">佩戴中</span></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">13</span><div class="row-main"><span class="row-name">碎冰灵体</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">14</span><div class="row-main"><span class="row-name">月华灵体</span></div></div>
-              <div class="row witem" style="opacity:.55"><span class="badge">15</span><div class="row-main"><span class="row-name">紫微灵体</span></div></div>
+            <div class="list glist">
+              <div class="row"><span class="badge">空</span><div class="row-main"><span class="row-name">隐藏灵体</span></div></div>
+              <div class="row"><span class="badge">1</span><div class="row-main"><span class="row-name">烈阳灵体</span></div></div>
+              <div class="row"><span class="badge">2</span><div class="row-main"><span class="row-name">碧波灵体</span></div></div>
+              <div class="row"><span class="badge">3</span><div class="row-main"><span class="row-name">寒霜灵体</span></div></div>
+              <div class="row"><span class="badge">4</span><div class="row-main"><span class="row-name">沧澜灵体</span></div></div>
+              <div class="row"><span class="badge">5</span><div class="row-main"><span class="row-name">紫电灵体</span></div></div>
+              <div class="row"><span class="badge">6</span><div class="row-main"><span class="row-name">烈焰灵体</span></div></div>
+              <div class="row"><span class="badge">7</span><div class="row-main"><span class="row-name">疾风灵体</span></div></div>
+              <div class="row row--active"><span class="badge badge--gold">8</span><div class="row-main"><span class="row-name">幻海灵体</span></div></div>
+              <div class="row"><span class="badge">9</span><div class="row-main"><span class="row-name">紫霄灵体</span></div></div>
+              <div class="row"><span class="badge">10</span><div class="row-main"><span class="row-name">玄波灵体</span></div></div>
+              <div class="row"><span class="badge">11</span><div class="row-main"><span class="row-name">鎏金灵体</span></div></div>
+              <div class="row"><span class="badge">12</span><div class="row-main"><span class="row-name">沧浪灵体</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">13</span><div class="row-main"><span class="row-name">碎冰灵体</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">14</span><div class="row-main"><span class="row-name">月华灵体</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge">15</span><div class="row-main"><span class="row-name">紫微灵体</span></div></div>
             </div>
           </div>
 
-          <div class="card wcenter">
+          <div class="card gcenter">
             <div class="emblem">幻</div>
-            <div class="h3 wname">幻海灵体</div>
-            <p class="tiny muted">踏水而生的灵体，<br>足下涟漪一圈圈荡开。</p>
-            <div class="tiny dim">第 8 阶 · 已筑基（12 阶佩戴中 · 10 阶生效中）</div>
+            <div class="h3 gname">幻海灵体</div>
+            <p class="tiny muted">踏水而生的灵体，足下涟漪一圈圈荡开。</p>
+            <div class="tiny dim">第 8 阶 · 已筑基<br>12 阶佩戴中 · 10 阶生效中</div>
           </div>
 
-          <div class="wside">
-            <div class="section-title">属性（较生效中档）</div>
+          <div class="gside">
+            <div class="section-title">属性<span class="meta">较生效档</span></div>
             <dl>
               <div class="kv"><dt>生命上限</dt><dd>224 <span class="diff diff--down">−118</span></dd></div>
               <div class="kv"><dt>每秒回血</dt><dd>2 <span class="diff diff--down">−2</span></dd></div>
@@ -87,26 +68,27 @@
               <div class="kv"><dt>魔法防御</dt><dd>9~12 <span class="diff diff--down">−4~6</span></dd></div>
               <div class="kv"><dt>道术防御</dt><dd>9~12 <span class="diff diff--down">−4~6</span></dd></div>
             </dl>
-            <div class="wact">
-              <div class="divider" style="margin-bottom:8px"></div>
-              <div class="btn-pair">
-                <button class="btn btn--gold">佩戴外显</button>
-                <button class="btn btn--gold">属性生效</button>
-              </div>
-              <div class="tiny dim" style="margin-top:8px">佩戴只管头顶灵体，属性按生效档</div>
+            <div class="gcost">
+              <div class="divider"></div>
+              <div class="tiny dim">外显看佩戴 · 属性看生效档</div>
             </div>
           </div>
 
         </div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--gold">佩戴外显</button>
+        <button class="btn btn--gold">属性生效</button>
       </div>
     </div>
   </div>
 
   <div class="onote"><b>操作说明</b><ul>
     <li><b>打开</b><span>角色面板 →「元神」</span></li>
-    <li><b>关闭</b><span>右上 × 或 Esc</span></li>
-    <li><b>核心操作</b><span>左列选灵体；「佩戴外显」换头顶灵体，「属性生效」换属性档</span></li>
-    <li><b>兜底</b><span>灵体名过长省略；未筑基高阶灰化，列表超长时中右两栏固定不跟滚</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>左列选灵体；脚部「佩戴外显」换头顶灵体，「属性生效」换属性档</span></li>
+    <li><b>滚动</b><span>37 阶只在左列内滚动，中栏预览与右栏属性固定不跟滚</span></li>
+    <li><b>兜底</b><span>灵体名过长省略；未筑基高阶灰化不可点</span></li>
   </ul></div>
 </div></div>
 <script src="../stage.js"></script>

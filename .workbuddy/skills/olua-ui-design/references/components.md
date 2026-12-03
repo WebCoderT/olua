@@ -7,10 +7,10 @@
 | 组件 | 类名 | 说明与坑 |
 |---|---|---|
 | 舞台 | `.stage > .stage-inner` | 1920×1080；弹窗页骨架 = stage-inner > (.stage-bg--blur + .stage-scrim) + .layer.layer--dialog.center |
-| 面板 | `.panel` + `--rivet`（铆钉款）/ `--veil`（HUD 常驻无头款） | HUD 常驻件用 veil、不带头 |
-| 头/体/脚 | `.panel-head`（title + close）/ `.panel-body.scroll` / `.panel-foot` | foot 可拆卸：没有真操作就不渲染（`:empty` 自动隐藏） |
+| 面板 | `.panel` + `--rivet`（铆钉款）/ `--veil`（HUD 常驻无头款） | **弹窗层**用 rivet；**HUD 常驻窗（聊天/消息记录/小地图）一律裸 `.panel`，四角不许有金点** |
+| 头/体/脚 | `.panel-head`（title + close）/ `.panel-body.scroll` / `.panel-foot` | foot 可拆卸：没有真操作就不渲染（`:empty` 自动隐藏）；**页级按钮（加好友 / 退出帮会 / 一键回收 / 转生）必须进 foot，不进滚动正文**，行内操作（通过/拒绝/踢出）才随行 |
 | 弹窗层级 | `.scrim` / `.layer--dialog` | `.npcbar`（全宽对话条）自带 `z-index: var(--z-dialog)`，否则会被 HUD 层盖住 |
-| 滚动 | `.is-scroll` + `.panel-body.scroll` | 只让正文滚，头/foot 固定；长列表配 `.scroll--fade` 底部渐隐 |
+| 滚动 | `.is-scroll` + `.panel-body.scroll` | 只让正文滚，头/foot 固定（`.panel.is-scroll > .panel-head/.panel-foot/.tabs{flex:0 0 auto}`）；长列表配 `.scroll--fade` 底部渐隐 |
 
 ## 表单与操作
 
@@ -26,7 +26,8 @@
 - `.kv`（dt/dd）+ `dd.txt`（长文本值走 UI 字体，不上 Cinzel 大写）+ `dd.up` 绿字
 - `.sec-t` / `.section-title(.meta)` / `.notice-bar` / `.notice-row(--warn)` / `.divider`
 - `.tag` 六变体 / `.badge` 六色 + `--muted`；`.diff(--up/--down/--flat)` 较生效档 ±N
-- `.meta-line`（左右两端小字行）、`.tip` 详情气泡、`.toast`、`.empty`
+- `.meta-line`（左右两端小字行）、`.toast`、`.empty`
+- **详情弹窗两形态（名字都叫「详情弹窗」）**：`.ipop` = 格子/图标上的纯 CSS 悬停速览（nm/tp/at/tip 四段，`:hover` 出、贴格、指针穿透），`.tip(.tip-head/.tip-line/.tip-desc)` = 独立详情卡（240 宽，悬停即开即收，装备的属性/Ctrl 对比都在这层）；需要按钮的（技能 07 / 任务 11）走真弹窗骨架。只读信息**永远不套 scrim + layer--dialog**。
 
 ## 格子与物品
 
@@ -40,13 +41,23 @@
 
 - `.map-canvas`（`.grid/.zone/.lbl/.road/.hint/.pt/.pt--mob/.pt--me/.vign`）+ `.legend(.lg-*)`
 - `.domcard(--on)` 世界地图区域卡；`.bubble` 头顶气泡；`.cmsg` 四频道消息行（world/guild/private/sys）；`.chat-chip`、`.mini-btn` 24×24
+- `.act-strip` / `.act-strip-t` / `.act-tile(--hot/--lock)` HUD 活动条：平铺一行、无面板壳，标签 + 图标 + 名称横排，两端与小地图对齐（**不要用 `.acts`**——那是 09-mail 的 `.mail-bar .acts` 工具组）
+- `.map-rail` 小地图下方功能按钮条：一行 5 颗 58×24、字号 10（304 宽排得下），红点 7px 贴右上内侧
 - `.npcbar(-head/-body/-foot)` 全宽底部对话条（1920 贴底，head 92/body 自适应/foot 72）
-- `.gbody` 三栏容器 150/minmax(0,1fr)/168（转生式布局）
+- `.achint` / `.acsec` / `.acgrid`（内含 `.check-line`）自动辅助勾选清单：说明行 + 分节标题 + 一行三列勾选格（自动回收 32 / 自动使用 33 共用）
+- **成长线弹窗骨架** `.grow`（800×460）+ `.gbody`（154 / minmax(0,1fr) / 176）+ `.gleft`（页签 + `.glist` 内滚动）+ `.gcenter`（用 `.card` 配，中栏预览 404）+ `.gside` / `.gcost`（`.kv` 紧凑 2px、底块贴栏底）+ 脚部动作（`.grow .panel-foot .btn` min-width 220）——军衔 17 / 称号 25 / 元神 26 / 转生 29 共用，改骨架只改 ui.css，页面只填数据
 
 ## 场景页专用
 
-- `.onote` 操作说明注卡：舞台左下（`left/bottom 20`，guide 层 pointer-events:none），每页必挂；位置被占时页内覆写 left/top（如 04-hud 挪到任务追踪下方）
+- `.chat` / `.chat .panel` + `.chat-head` / `.cmsg` / 输入行常驻聊天窗（左下 356×302，位置尺寸底色**唯一来源在 ui.css**，04-HUD 与 14-聊天共用，页面只写定位）；同类常驻件还有 `.mlog`（消息记录，在 ui.css）、`.map`（小地图容器，04 页级定位）+ `.map-head`（标题条，**只写图名不带下拉箭头**，点面板本体 / M 键开世界地图）
+- `.onote` 操作说明注卡：舞台左下（`left/bottom 20`，guide 层 pointer-events:none），每页必挂；位置被占时页内覆写 left/top/right（04-hud 挪到任务追踪下方、14-chat 挪到右下避让世界气泡），覆写后**必须量矩形确认不压常驻窗**
+- `.info` 左上身份条三行（**04-hud 页级样式，不在 ui.css**）：名字 + 「1转100级」（转生与等级合并，0 转只写级别）+ 绑定元宝 + 贵族 N（默认 0 弱化色，>0 换 `--q-epic`）
 - `.avt(.avt--sm/.avt--lg)` 头像；`.orb` 血蓝球；`.bar(.bar--jade/--exp)` 进度条
+- 06 角色信息弹窗版式（760×570，页级 flex 三栏）：内观立绘 320 左 / 装备两列（左5+右5，`.eslot` 67 高对齐）居中 + 其下 3 槽（甲居中）/ 基础属性**单列** 8 行 + 属性加点贴底（`margin-top:auto`）；左右列 `.ipop` 要贴边翻转，首行改向下弹免顶出面板
+
+## 尺寸口径
+
+不按「好看一样大」定，按内容定（详见 SKILL.md 铁律 13）：高随内容收（21 设置 520×250）；宽不够就加宽并登记 index（06 760 / 17·25·26·29 800 / 27 960）；改完实测 `scroll* == client*`，防内容漏出面板。
 
 ## 组件入库规则（第一设计准则）
 

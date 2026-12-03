@@ -492,28 +492,28 @@ input,textarea{font:inherit;color:inherit}
 .monster .skills i{width:18px;height:18px;border-radius:2px;border:1px solid rgba(224,86,47,.32);display:block;
   background:linear-gradient(160deg,#3A241A,#150D08);box-shadow:inset 0 0 7px rgba(224,86,47,.22)}
 
-.acts-head{display:flex;align-items:center;gap:5px;margin-bottom:8px;justify-content:center}
+/* 活动入口条：平铺一行、不套面板壳（直接搭在 HUD 上）——标签 + 图标 + 名称横排，两端与下方小地图对齐
+   注意：类名用 .act-strip，不复用 .acts（09-mail 的 .mail-bar .acts 是条内工具组，两者无关） */
+.act-strip{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 
-.acts-head b{font-family:var(--font-display);font-size:12px;letter-spacing:.2em;color:var(--gold-5)}
+.act-strip-t{flex:none;font-family:var(--font-display);font-size:12px;letter-spacing:.2em;color:var(--gold-5)}
 
-.acts-head span{font-family:var(--font-num);font-size:8px;letter-spacing:.12em;color:var(--text-4)}
+.act-tile{position:relative;display:flex;align-items:center;gap:5px;padding:2px 6px 2px 2px;
+  border-radius:var(--r-2);border:var(--bw-1) solid transparent;transition:.2s;min-width:0}
 
-.act-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.act-tile:hover{border-color:var(--line-2);background:rgba(194,146,69,.1)}
 
-.act-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0 1px;
-  border-radius:var(--r-2);border:var(--bw-1) solid transparent;transition:.2s}
-
-.act-tile:hover{border-color:var(--line-2);background:rgba(194,146,69,.08)}
-
-.act-tile .logo{width:26px;height:26px;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
+.act-tile .logo{flex:none;width:24px;height:24px;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
   background:linear-gradient(180deg,#3A2C1A,#1A1209);display:grid;place-items:center;
-  font-family:var(--font-display);font-size:13px;color:var(--gold-4);box-shadow:var(--shadow-hud)}
+  font-family:var(--font-display);font-size:12px;color:var(--gold-4);box-shadow:var(--shadow-hud)}
 
-.act-tile em{font-style:normal;font-size:9px;letter-spacing:.02em;color:var(--text-2);white-space:nowrap}
+.act-tile em{font-style:normal;font-size:10px;letter-spacing:.04em;color:var(--text-2);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.85)}
 
 .act-tile:hover em{color:var(--gold-4)}
 
-.act-tile .reddot{position:absolute;right:4px;top:0;width:8px;height:8px;border-radius:50%;
+/* 红点压在图标右上角（横排后 tile 比图标宽，不能再用 right 定位） */
+.act-tile .reddot{position:absolute;left:18px;top:0;width:7px;height:7px;border-radius:50%;
   background:var(--ember-3);box-shadow:var(--glow-ember);border:1px solid #2A1209}
 
 .act--hot .logo{border-color:rgba(217,162,39,.75);color:#F3DEA6;box-shadow:0 0 10px rgba(217,162,39,.35),var(--shadow-hud)}
@@ -522,9 +522,10 @@ input,textarea{font:inherit;color:inherit}
 
 .act--lock{opacity:.4;filter:grayscale(.6)}
 
-.map-rail button{position:relative;height:26px;padding:0 6px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
-  background:rgba(22,15,9,.92);color:var(--text-2);font-size:11px;letter-spacing:.06em;
-  box-shadow:var(--shadow-hud);transition:.2s;white-space:nowrap}
+/* 小地图下方功能按钮：一行 5 颗（世界地图已并入小地图本体的点击，不再占按钮），文字收小以排进 304 宽 */
+.map-rail button{position:relative;height:24px;padding:0 4px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
+  background:rgba(22,15,9,.92);color:var(--text-2);font-size:10px;letter-spacing:.06em;
+  box-shadow:var(--shadow-hud);transition:.2s;white-space:nowrap;min-width:0;overflow:visible}
 
 .map-rail button:hover{border-color:var(--gold-2);color:var(--gold-4)}
 
@@ -603,6 +604,12 @@ input,textarea{font:inherit;color:inherit}
 
 .msel-cap{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);white-space:nowrap;
   font-size:10px;letter-spacing:.1em;color:var(--text-4)}
+
+/* 常驻聊天窗（HUD 左下 356×302）：位置/尺寸/底色的唯一来源，04-HUD 与 14-聊天 共用 */
+.chat{position:absolute;left:20px;bottom:18px;width:356px;height:302px;display:flex;flex-direction:column}
+
+.chat .panel{width:100%;height:100%;display:flex;flex-direction:column;border-radius:var(--r-3);
+  background:linear-gradient(170deg,rgba(26,19,11,.86),rgba(14,10,6,.9))}
 
 .chat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid rgba(0,0,0,.55)}
 
@@ -960,8 +967,38 @@ input,textarea{font:inherit;color:inherit}
 .npcbar-head{flex:0 0 92px;display:flex;align-items:center;gap:14px;padding:0 24px;border-bottom:var(--bw-1) solid var(--line-1)}
 .npcbar-body{flex:1;min-height:0;overflow:auto;padding:14px 32px}
 .npcbar-foot{flex:0 0 72px;display:flex;align-items:center;gap:var(--sp-3);padding:0 24px;border-top:var(--bw-1) solid var(--line-1)}
-/* 三栏内容容器：左列表 / 中徽记 / 右数值（转生式布局） */
-.gbody{display:grid;grid-template-columns:150px minmax(0,1fr) 168px;gap:12px;min-height:0}
+/* ── 自动辅助勾选清单（自动回收 / 自动使用 共用）：分节标题 + 一行三列勾选格 + 说明行 ── */
+.achint{font-size:var(--fs-11);color:var(--text-4);letter-spacing:var(--ls-normal);line-height:1.65;padding-bottom:var(--sp-3)}
+.aclist{display:flex;flex-direction:column;min-height:0}
+.acsec{font-family:var(--font-display);font-size:var(--fs-13);letter-spacing:var(--ls-wide);color:var(--gold-3);
+  margin:var(--sp-3) 0 var(--sp-2)}
+.acsec:first-child{margin-top:0}
+.acgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3)}
+.acgrid .check-line{min-width:0;height:24px;padding:0 var(--sp-4);border-radius:var(--r-1);white-space:nowrap;
+  border:var(--bw-1) solid transparent;background:color-mix(in srgb,var(--surface-0) 18%,transparent)}
+.acgrid .check-line:hover{background:color-mix(in srgb,var(--surface-0) 30%,transparent)}
+.acgrid .check-line span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+/* ── 成长线弹窗骨架（军衔 / 称号 / 元神 / 转生 共用）：800×460，左列表 154 / 中预览 / 右数值 176 + 底部动作 ── */
+.grow{position:relative;width:800px;height:460px;display:flex;flex-direction:column}
+.grow .panel-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.gbody{flex:1;min-height:0;display:grid;grid-template-columns:154px minmax(0,1fr) 176px;gap:12px}
+.gleft{display:flex;flex-direction:column;gap:8px;min-height:0}
+.gleft .tabs{justify-content:flex-start;gap:6px}
+.gleft .tab{min-width:0;height:26px;padding:0 8px;white-space:nowrap}
+.glist{display:flex;flex-direction:column;gap:4px;min-height:0;overflow:auto;padding-right:2px}
+.glist .row{flex:0 0 auto;height:28px}
+/* 中栏预览：配 .card 用，只做排布；不跟随 .card 的悬停上浮（只读展示） */
+.gcenter{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  padding:14px 16px;text-align:center;min-height:0}
+.card.gcenter:hover{transform:none;border-color:var(--line-2)}
+.gname{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.gcenter p{text-wrap:balance}
+.gside{display:flex;flex-direction:column;min-height:0}
+.gside .section-title{margin-bottom:6px}
+.gside .kv{padding:2px 0}
+.gside .kv dt{white-space:nowrap}
+.gcost{margin-top:auto;padding-top:8px}
+.grow .panel-foot .btn{min-width:220px}
 
 @media (prefers-reduced-motion: reduce){
   *{animation:none!important;transition-duration:.01ms!important}

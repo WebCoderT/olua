@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>33 · 自动使用 · Olua UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../ui.css">
+<style>
+/* ── 自动使用 520×420：可使用物品勾选清单（分节三列网格在 ui.css .achint·.acsec·.acgrid） ── */
+.autouse{width:520px;height:420px;display:flex;flex-direction:column}
+.autouse .panel-body{display:flex;flex-direction:column}
+.autouse .empty{display:none;margin:auto 0}
+body.is-empty .autouse .aclist{display:none}
+body.is-empty .autouse .empty{display:flex}
+</style>
+</head>
+<body>
+<div class="stage"><div class="stage-inner">
+  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
+  <div class="stage-scrim"></div>
+
+  <div class="layer layer--dialog center">
+    <div class="panel panel--rivet is-scroll autouse">
+      <div class="panel-head">
+        <h2 class="panel-title">自动使用</h2>
+        <p class="panel-sub">背包 · 自动 · 使用</p>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body scroll">
+        <p class="achint">勾选即生效：背包里只要有就自动使用 —— 药品血蓝不满才喝<br>货币入账、卷轴升 1 级；装备 / 回城石 / 材料不进清单</p>
+
+        <div class="aclist">
+          <div class="acsec">药品</div>
+          <div class="acgrid">
+            <label class="check-line"><input type="checkbox" class="checkbox" checked><span>金创药（小）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox" checked><span>金创药（中）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>金创药（大）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>金创药（特大）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>金创药（超级）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox" checked><span>魔法药（小）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>魔法药（中）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>魔法药（大）</span></label>
+          </div>
+          <div class="acsec">货币</div>
+          <div class="acgrid">
+            <label class="check-line"><input type="checkbox" class="checkbox" checked><span>绑定元宝（10）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>绑定元宝（50）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>绑定元宝（100）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>绑定元宝（200）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>绑定元宝（500）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>绑定元宝（1000）</span></label>
+          </div>
+          <div class="acsec">升级卷轴</div>
+          <div class="acgrid">
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>升级卷轴（一阶）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>升级卷轴（二阶）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>升级卷轴（三阶）</span></label>
+            <label class="check-line"><input type="checkbox" class="checkbox"><span>升级卷轴（四阶）</span></label>
+          </div>
+        </div>
+
+        <div class="empty">
+          <b>暂无可使用的物品</b>
+          <p>背包里没有药品、货币或升级卷轴；装备走「自动穿戴」，回城石与材料不进这张清单</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>背包脚部「自动使用」，或背包右上角「自动辅助」→ 自动使用</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>勾选物品即生效，没有确认按钮；取消勾选即停用，全部取消 = 关闭自动使用</span></li>
+    <li><b>规则</b><span>药品血蓝不满才喝；货币入账、卷轴 +1 级；装备 / 回城石 / 材料不进清单（自动穿戴在角色信息弹窗）</span></li>
+    <li><b>保存</b><span>勾选存本机、按角色分键，关掉弹窗仍然生效</span></li>
+    <li><b>兜底</b><span>没有可勾选物品时显示空态；物品名过长省略</span></li>
+  </ul></div>
+</div></div>
+<script src="../stage.js"></script>
+<script>
+if (/state=empty/.test(location.hash)) document.body.classList.add('is-empty');
+</script>
+</body>
+</html>
