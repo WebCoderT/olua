@@ -67,8 +67,6 @@ export const npcDialogTexts = {
   submit: "label_npc_dialog_submit",
   /** 底部最后一个按钮（永远显示） */
   close: "label_npc_dialog_close",
-  /** 配了点击功能的 NPC：点它才开功能窗（#1513） */
-  open: "label_npc_dialog_open",
   meta: "npc_dialog_meta",
   hint: "npc_dialog_hint",
   keyHint: "npc_dialog_key_hint",

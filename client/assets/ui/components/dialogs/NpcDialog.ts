@@ -40,12 +40,13 @@ type FooterButton = { label: string; run: () => void };
  * 本类只负责五件事：拿到实例 → 贴到屏幕底边 → 填文案/翻页 → 底部按钮组 → 任务快捷动作。
  * 节点名集中在 `npcDialogLayout`；同名节点不存在时只警告，不让整块 UI 崩掉。
  *
- * ## 底部按钮组（#1513）
+ * ## 底部按钮组（#1513 动态化，#1841 收敛）
  *
  * 用户口径：**最后一个永远是「关闭」**，前面的按钮按这个 NPC 能做什么动态给：
  * - 纯会话 → 只有「关闭」；
- * - 配了点击功能（`npcs.feature`）→ 「打开」，点了才开功能窗（#1454 的「点一下就开窗」退场）；
- * - 有可接 / 可交付任务 → 「接受任务」「交付任务」，仍有空槽才补「打开」。
+ * - 配了点击功能（`npcs.feature`）的 NPC **不进这个对话框**（点一下直接开功能窗，
+ *   路由在 QuestTalk.report）；
+ * - 有可接 / 可交付任务 → 「接受任务」「交付任务」。
  *
  * prefab 里 `Footer/Actions` 是 `cc.Layout`（从右向左、容器自适应），关闭占最右那颗，
  * 动作槽没内容就 `active=false`，Layout 自动收拢 —— 不用在代码里算坐标。
@@ -62,12 +63,12 @@ export default class NpcDialog {
   /** 两个动作槽当前装的点击行为（槽位数固定，按钮在 mount 时绑一次） */
   private static slotRuns: Array<() => void> = [];
 
-  /** 打开（或刷新）对话框：无文案、无任务、也没有点击功能时静默跳过 */
+  /** 打开（或刷新）对话框：无文案、无任务时静默跳过；配了点击功能的 NPC 永远不进这里（#1841） */
   static open(npcId: string, dialog: string, quests: QuestState[] = []): void {
+    if (npcs.get(npcId)?.feature) return;
     const actions = actionsOf(quests);
     const text = dialog && dialog.trim().length > 0 ? dialog : getText(npcDialogTexts.intro);
-    // #1513：配了点击功能的 NPC 即使没配对话文案也要弹 —— 功能入口是条上的「打开」按钮
-    if (!dialog && actions.length === 0 && !npcs.get(npcId)?.feature) return;
+    if (!dialog && actions.length === 0) return;
     NpcDialog.npcId = npcId;
 
     NpcDialog.pages = paginateDialog(text, {
@@ -222,7 +223,7 @@ export default class NpcDialog {
     if (closeNode) NpcDialog.setInteractable(closeNode, true);
   }
 
-  /** 动作槽内容：任务优先（接取在左、交付在中），还有空槽且配了点击功能才补「打开」 */
+  /** 动作槽内容：任务优先（接取在左、交付在中）；功能窗不进对话框（#1841），这里只管任务 */
   private static footerButtons(): FooterButton[] {
     const result: FooterButton[] = [];
     if (NpcDialog.hasAction("accept")) {
@@ -231,21 +232,7 @@ export default class NpcDialog {
     if (NpcDialog.hasAction("submit")) {
       result.push({ label: getText(npcDialogTexts.submit), run: () => void NpcDialog.runAction("submit") });
     }
-    const feature = npcs.get(NpcDialog.npcId)?.feature;
-    if (feature && result.length < MAX_ACTIONS) {
-      result.push({ label: getText(npcDialogTexts.open), run: () => NpcDialog.openFeature() });
-    }
     return result;
-  }
-
-  /** 点「打开」：先收对话条，再走这个 NPC 的点击功能（注册表在 configs/npcClicks，按 feature 路由） */
-  private static openFeature(): void {
-    const npc = npcs.get(NpcDialog.npcId);
-    if (!npc || !npc.feature) return;
-    // close() 会清 npcId，先把点击行为取出来
-    const click = npc.onClick;
-    NpcDialog.close();
-    click?.();
   }
 
   private static runSlot(index: number): void {
