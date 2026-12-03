@@ -116,11 +116,11 @@ export const mapTeleportDialogPrefab = {
 
 //#region 小地图弹窗（当前地图的整图预览）
 
-/** 弹窗尺寸 600×300（稿 19-map：f00932a8 收矮——地图画布 558×206 + 提示行；头部 56） */
+/** 弹窗尺寸 600×360（稿 19-map：地图画布 558×266 + 画布下方一行说明；头部 56） */
 
 export const mapPreviewDialogLayout = {
   name: "map_preview_dialog",
-  size: new Size(600, 300),
+  size: new Size(600, 360),
   /** 标题兜底文案（正常显示当前地图名，见 SmallMap 传入） */
   title: "小地图",
   /**
@@ -131,13 +131,13 @@ export const mapPreviewDialogLayout = {
    * （见 `ui/utils/layout/fit`）；点击换算 / 点位 / 路线 / 标记都按**实际尺寸**走。
    *
    * 框的取值（#1494 用户截图反馈「地图宽度没显示满」）：等比缩放必然**横向或竖向至少顶满一侧**
-   * （1.31 的出生城图顶满高），仍然不裁切、不拉伸。#1845 起按稿 f00932a8 的 600×300 收矮：
-   * 头部（headDrag 56）下沿 = 150 - 56 = +94，画布 206 高贴头放 → 中心 y = -9。
+   * （1.31 的出生城图顶满高），仍然不裁切、不拉伸。按稿 19-map 的 600×360：
+   * 头部（headDrag 56）下沿 = 180 - 56 = +124，画布 266 高贴头放 → 中心 y = 124 - 133 = -9。
    *
    * 这一块同时是**缩放视口**的尺寸（`map_viewport`，Mask 按它裁剪）：放大后的图溢出的部分
    * 被裁掉，不会盖到标题栏（#1506）。
    */
-  preview: { name: "map_preview", position: new Vec2(0, -9), maxSize: new Size(558, 206) },
+  preview: { name: "map_preview", position: new Vec2(0, -9), maxSize: new Size(558, 266) },
   /**
    * 视图缩放（#1506 用户要求「可以自由放大缩小拖拽地图」）
    *
@@ -150,18 +150,22 @@ export const mapPreviewDialogLayout = {
    */
   zoom: { min: 1, max: 4, step: 0.15 },
   /**
-   * 操作提示（稿的 `.hint` 叠在预览图底部内侧）
+   * 操作提示（稿 19-map 的 `.notice-row`：**紧贴画布下沿**的独立一行，左对齐）
    *
-   * 位置不再写死 y：图高随比例变（420 顶满高 / 超宽图更矮），`inset` 是**提示行中心离
-   * 图底边的距离**，由 MapPreviewBody 在定尺寸时算 —— 永远贴着自己的图，不会浮在图外。
+   * 位置不写死 y：`inset` 是**画布底边到提示行顶边的距离**（稿实测 0 —— notice-row 紧挨
+   * 画布底，留白全在面板底部），由 MapPreviewBody 按 `previewMaxHeight` 算（不跟实际图高走 ——
+   * 图按比例缩小时画布仍占满 266，提示行留在画布下方那条固定带上，不会跟着图浮上来）。
+   *
+   * 文字色是稿的 `--text-3`（次要说明），不是金色：这行是读一遍就过的操作说明，
+   * 抢了金色就和「当前可点的东西」混了。
    */
   hint: {
     /** 稿 19-map 原文（一字不改：死亡态那半句是玩家最容易踩的坑，别省） */
     text: "左键 点击自动寻路 · 右键 点击直接传送（死亡状态不可传送）",
-    inset: 8,
+    inset: 0,
     size: new Size(558, 17),
     fontSize: T.fontSize.f11,
-    color: T.gold[4],
+    color: T.text[3],
   },
   /**
    * 预览图上的静态文字标记（开窗时按配置快照的点位 / 区域建一次，随预览图一起移动/缩放）

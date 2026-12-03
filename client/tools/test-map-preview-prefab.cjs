@@ -114,8 +114,8 @@ try {
   check("按钮尺寸 override = 88×26", btnSize && btnSize.width === 88 && btnSize.height === 26, `实际 = ${JSON.stringify(btnSize)}`);
   const btnPos = ovValue(["_lpos"]);
   check(
-    "按钮摆位与提示行同线、贴右缘（244, -124）",
-    btnPos && btnPos.x === 244 && btnPos.y === -124,
+    "按钮顶边贴画布底、右缘贴内容右缘（236, -155）",
+    btnPos && btnPos.x === 236 && btnPos.y === -155,
     `实际 = ${JSON.stringify(btnPos)}`,
   );
   check("按钮挂在弹窗根 _children（末位 = 盖在最上层）", (() => {
@@ -123,12 +123,51 @@ try {
     const names = (root?._children ?? []).map((r) => nodeById(raw, r)?._name);
     return names.includes("map_world_button");
   })());
-  // 弹窗本体尺寸 = 稿 19-map 的 600×300（f00932a8 收矮；根 UITransform 与 configs/dialogSpec 三方一致）
-  check("弹窗根尺寸 = 稿的 600×300", (() => {
+  // 弹窗本体尺寸 = 稿 19-map 的 600×360（根 UITransform 与 configs/dialogSpec 三方一致）
+  check("弹窗根尺寸 = 稿的 600×360", (() => {
     const root = raw.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
     const ut = (root?._components ?? []).map((r) => nodeById(raw, r)).find((c) => c && c.__type__ === "cc.UITransform");
-    return ut?._contentSize?.width === 600 && ut?._contentSize?.height === 300;
+    return ut?._contentSize?.width === 600 && ut?._contentSize?.height === 360;
   })());
+  // 画布 558×266 贴头部（headDrag 56）下沿 → 中心 y = 180 - 56 - 266/2 = -9
+  check("预览视口 = 稿的 558×266 @ (0,-9)", (() => {
+    const vp = raw.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_viewport");
+    const ut = (vp?._components ?? []).map((r) => nodeById(raw, r)).find((c) => c && c.__type__ === "cc.UITransform");
+    return !!vp && vp._lpos.y === -9 && ut?._contentSize?.width === 558 && ut?._contentSize?.height === 266;
+  })());
+  // 提示行 = 稿的 .notice-row：画布**下方**一行（容器 + 行首小圆 i + 左对齐文字）
+  console.log("\n— E. 提示行（.notice-row：图标 + 左对齐文字）—");
+  const hintNode = raw.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_preview_hint");
+  check("提示行紧贴画布下沿（顶边 = 画布底 -142，中心 -150.5）", !!hintNode && hintNode._lpos.y === -150.5, `实际 = ${hintNode?._lpos?.y}`);
+  const hintChildren = (hintNode?._children ?? []).map((r) => nodeById(raw, r)?._name);
+  check(
+    "提示行子件 = 图标槽 + 文字节点",
+    JSON.stringify(hintChildren) === JSON.stringify(["map_preview_hint_icon", "map_preview_hint_label"]),
+    `实际 = ${JSON.stringify(hintChildren)}`,
+  );
+  const hintIconStub = raw.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_preview_hint_icon");
+  const hintIconOv = (() => {
+    const pi = hintIconStub ? nodeById(raw, hintIconStub._prefab) : null;
+    const inst = pi && pi.instance ? nodeById(raw, pi.instance) : null;
+    const list = inst ? inst.propertyOverrides.map((r) => nodeById(raw, r)) : [];
+    return (p) => { const f = list.find((o) => o && JSON.stringify(o.propertyPath) === JSON.stringify(p)); return f ? f.value : undefined; };
+  })();
+  const iconSize = hintIconOv(["_contentSize"]);
+  check("图标 15×15（稿 .notice-row .ic）", iconSize && iconSize.width === 15 && iconSize.height === 15, `实际 = ${JSON.stringify(iconSize)}`);
+  const iconFrame = hintIconOv(["_spriteFrame"]);
+  check("图标槽烘了 icon-info 素材（编辑器可见）", !!iconFrame && /@f9941$/.test(iconFrame.__uuid__ ?? ""), `实际 = ${JSON.stringify(iconFrame)}`);
+  const iconColor = hintIconOv(["_color"]);
+  check("图标色 = gold-3 (194,146,69)", iconColor && iconColor.r === 194 && iconColor.g === 146 && iconColor.b === 69, `实际 = ${JSON.stringify(iconColor)}`);
+  const hintLabelStub = raw.find((o) => o && o.__type__ === "cc.Node" && o._name === "map_preview_hint_label");
+  const hintLabelOv = (() => {
+    const pi = hintLabelStub ? nodeById(raw, hintLabelStub._prefab) : null;
+    const inst = pi && pi.instance ? nodeById(raw, pi.instance) : null;
+    const list = inst ? inst.propertyOverrides.map((r) => nodeById(raw, r)) : [];
+    return (p) => { const f = list.find((o) => o && JSON.stringify(o.propertyPath) === JSON.stringify(p)); return f ? f.value : undefined; };
+  })();
+  check("文字左对齐（稿 notice-row 不是居中）", hintLabelOv(["_horizontalAlign"]) === 0, `实际 = ${hintLabelOv(["_horizontalAlign"])}`);
+  const hintColor = hintLabelOv(["_color"]);
+  check("文字色 = text-3 (237,226,204,148)", hintColor && hintColor.r === 237 && hintColor.a === 148, `实际 = ${JSON.stringify(hintColor)}`);
   // Body @property 绑定：本体组件的 worldMapButton 指向这枚实例占位节点
   const bodyComp = raw.find((o) => o && Object.prototype.hasOwnProperty.call(o, "worldMapButton"));
   check("MapPreviewBody 带 worldMapButton @property", !!bodyComp);

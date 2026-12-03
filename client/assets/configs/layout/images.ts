@@ -25,6 +25,8 @@ export const uiMoney = (name: string) => `ui/money/${name}`;
 export const uiLogin = (name: string) => `ui/login/${name}`;
 /** resources/ui/create-role：选角 / 创建角色界面资源（预览图集在 preview/ 下） */
 export const uiCreateRole = (name: string) => `ui/create-role/${name}`;
+/** resources/ui/icon：游戏内界面通用小图标（设计稿 SVG 导出，全站共用一份） */
+export const uiIcon = (name: string) => `ui/icon/${name}`;
 /** resources/effect：特效图集（border / background / light / skill / status / aura / select / upgrade） */
 export const effectImage = (name: string) => `effect/${name}`;
 /**
@@ -109,6 +111,8 @@ export const uiImages = {
   loginClassMageIcon: uiLogin("icon-class-mage"),
   loginClassTaoistIcon: uiLogin("icon-class-taoist"),
   loginNoticeIcon: uiLogin("icon-notice"),
+  /** 说明行前的小圆 i（稿 19-map 的 `.notice-row .ic`，15×15 金色描边） */
+  noticeInfoIcon: uiIcon("icon-info"),
 };
 
 //#endregion

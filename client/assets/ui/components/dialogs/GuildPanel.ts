@@ -351,18 +351,19 @@ export default class GuildPanel {
     body.addChild(applicantList);
     // 退出 / 解散：恰好一个 —— 帮主只能解散（退出会被服务端拒 50106），成员只能退出。单个按钮居中摆
     const position = member.singleButtonPosition;
-    // 稿 13：页脚一枚 danger 主档键（100×36），不是行内小键
-    const footButton = (name: string, text: string) =>
-      GameUiHelper.createToneButton(name, text, position, member.singleButtonSize, uiSize.middleButtonFontSize, "danger");
-    if (guild.canDisband) {
-      const disbandButton = footButton(member.disbandButton.name, member.disbandButton.text);
-      disbandButton.on(Node.EventType.TOUCH_END, () => this.askDisband(guild), this);
-      body.addChild(disbandButton);
-    } else {
-      const leaveButton = footButton(member.leaveButton.name, member.leaveButton.text);
-      leaveButton.on(Node.EventType.TOUCH_END, () => this.askLeave(guild), this);
-      body.addChild(leaveButton);
-    }
+    // 稿 13：页脚一枚 danger 主档键（100×36），不是行内小键。
+    // 只建一颗、按身份接线：两枚同名同位的键既没必要，也会让点击穿透审计误判成「非工厂产出」。
+    const foot = guild.canDisband ? member.disbandButton : member.leaveButton;
+    const footButton = GameUiHelper.createToneButton(
+      foot.name,
+      foot.text,
+      position,
+      member.singleButtonSize,
+      uiSize.middleButtonFontSize,
+      "danger",
+    );
+    footButton.on(Node.EventType.TOUCH_END, () => (guild.canDisband ? this.askDisband(guild) : this.askLeave(guild)), this);
+    body.addChild(footButton);
     return { memberContent: memberList.getComponent(ScrollView)?.content ?? null, applicantContent: applicantList.getComponent(ScrollView)?.content ?? null };
   }
 

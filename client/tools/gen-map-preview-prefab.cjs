@@ -23,6 +23,8 @@ const compressUuid = (uuid) => {
 const uuidOf = (rel) => compressUuid(JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8")).uuid);
 const BODY = uuidOf("ui/components/dialogs/MapPreviewBody.ts.meta");
 const TONE_BUTTON_COMP = scriptType("ui/components/common/ToneButton.ts.meta");
+/** 说明行行首小圆 i 的素材（`resources/ui/icon/icon-info.png`，运行时也按同一路径取帧） */
+const ICON_INFO_UUID = JSON.parse(fs.readFileSync(path.join(ASSETS, "resources/ui/icon/icon-info.png.meta"), "utf8")).uuid;
 
 const vec3 = (x, y) => ({ __type__: "cc.Vec3", x, y, z: 0 });
 const quat = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
@@ -127,7 +129,8 @@ class PrefabBuilder {
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
     const refKeys = [
       "_prefab", "__prefab", "node", "_parent", "_target",
-      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode", "worldMapButton",
+      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer",
+      "hintNode", "hintIconNode", "hintLabelNode", "worldMapButton",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -158,10 +161,10 @@ class PrefabBuilder {
 // ── MapPreviewDialog：本体（预览图 + 三层 + 提示行） ──
 // 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：外壳由 DialogFrame prefab 承载（页脚是它的 Foot 子树，#1669）。
 {
-  // 稿 19-map（f00932a8 收矮）：弹窗 600×300，地图画布 558×206 贴头部（headDrag 56）下沿
-  // @(0,-9)，提示行 / 世界地图按钮同一水平线 @(0,-124)
+  // 稿 19-map：弹窗 600×360，地图画布 558×266 贴头部（headDrag 56）下沿
+  // @(0,-9)，提示行在画布下方一行 @(0,-158)，世界地图按钮与其同线靠右
   const MAX_W = 558;
-  const MAX_H = 206;
+  const MAX_H = 266;
   const b = new PrefabBuilder("MapPreviewDialog");
 
   // 根节点**先建**：仓库里其它 prefab 的根都是数组里第一个 cc.Node，
@@ -169,7 +172,7 @@ class PrefabBuilder {
   // （`map_preview`）改名成 prefab 名 `MapPreviewDialog`（#1494 实测两次，
   // 每次开 prefab 保存都会把工作区弄脏、prefab 结构守点假红）
   const root = b.node("MapPreviewDialog", null, [], [], 0, 0);
-  const rootUt = b.uiTransform(600, 300, root);
+  const rootUt = b.uiTransform(600, 360, root);
 
   // 裁剪视口（#1506）：固定尺寸，放大后的图溢出这里被 Mask 裁掉，不会盖到标题栏/页脚。
   // Mask 不进 prefab（同 SmallMap：「不猜引擎的 Mask 默认类型枚举」），由 MapPreviewBody.ensureClip 运行时补挂
@@ -206,23 +209,38 @@ class PrefabBuilder {
 
   b.objs[preview]._children = [{ __id__: previewSpriteNode }, { __id__: route }, { __id__: dots }, { __id__: markers }];
 
-  // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
-  const hint = b.node("map_preview_hint", root, [], [], 0, -124);
+  // 提示行（稿 19-map 的 `.notice-row`：画布**下沿紧贴**的一行「小圆 i + 说明文字」，左对齐）
+  // 容器只负责定位；图标是一枚 SpriteSlot 实例（素材烘在 override 里，编辑器可见），
+  // 文字是 TextLabel 实例（convertTextNodes 在 finish 前换掉）。两者都挂在容器下。
+  // 稿实测：icon 左缘 = 画布左缘 -279，15 宽 → 右缘 -264，gap 6（--sp-3）→ 文字左缘 -258；
+  // 文字框右缘让开世界地图按钮（左缘 192）留 8 → 宽 442、中心 -37。
+  // 画布底 -142 = 提示行顶（inset 0），行高 17 → 中心 -150.5。
+  const hint = b.node("map_preview_hint", root, [], [], 0, -150.5);
   const hintUt = b.uiTransform(558, 17, hint);
-  const hintLabel = b.label(hint, "左键 点击自动寻路 · 右键 点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
-  b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
+  const hintIcon = addSpriteSlot(b, hint, {
+    name: "map_preview_hint_icon",
+    x: -271.5, y: 0, w: 15, h: 15,
+    frame: { __uuid__: `${ICON_INFO_UUID}@f9941`, __expectedType__: "cc.SpriteFrame" },
+    color: color(194, 146, 69),
+  });
+  const hintLabelNode = b.node("map_preview_hint_label", hint, [], [], -37, 0);
+  const hintLabelUt = b.uiTransform(442, 17, hintLabelNode);
+  const hintLabel = b.label(hintLabelNode, "左键 点击自动寻路 · 右键 点击直接传送", 11, 13, 0, 1, color(237, 226, 204, 148));
+  b.objs[hintLabelNode]._components = [{ __id__: hintLabelUt }, { __id__: hintLabel }];
+  b.objs[hint]._components = [{ __id__: hintUt }];
+  b.objs[hint]._children = [{ __id__: hintIcon }, { __id__: hintLabelNode }];
 
   // 「世界地图」入口（#1845）：弹窗右下角一枚 ToneButton 嵌套实例（外观/文案/摆位全在 prefab，
   // 与弹窗里其它静态按钮同一套 lib 件——不照着画第二份）。运行时 MapPreviewDialog 只接线：
   // onTap → SmallMap 传入的 openWorldMapDialog 回调（M 键同一条路）。
-  // 摆位：与提示行同一水平线（画布底 -112 → 行中心 -124），靠右贴弹窗右缘（600/2 - 12 - 88/2 = 244）；
-  // 字号与提示行同档（12/11 都是 f11 档小字）。
+  // 摆位：与提示行**顶边对齐**（画布底 -142 = 按钮顶 → 中心 -155，26 高），右缘贴内容右缘 280
+  // （600/2 - 20）：x = 280 - 88/2 = 236；字号 12 与提示行同档小字。
   const worldButton = appendPrefabInstance(b, root, {
     rel: "ui/prefabs/lib/ToneButton.prefab",
     name: "map_world_button",
     overrides: [
       { node: "ToneButton", path: ["_name"], value: "map_world_button" },
-      { node: "ToneButton", path: ["_lpos"], value: vec3(244, -124) },
+      { node: "ToneButton", path: ["_lpos"], value: vec3(236, -155) },
       { comp: "ToneButton|cc.UITransform", path: ["_contentSize"], value: size(88, 26) },
       { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["tone"], value: "normal" },
       { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["fontSize"], value: 12 },
@@ -232,7 +250,8 @@ class PrefabBuilder {
 
   // 本体组件
   const body = b.custom(BODY, root, {
-    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null, worldMapButton: null,
+    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null,
+    hintNode: null, hintIconNode: null, hintLabelNode: null, worldMapButton: null,
     previewY: -9, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
     hintInset: 8, hintWidth: 558, hintHeight: 17, hintFontSize: 11,
     zoomMin: 1, zoomMax: 4, zoomStep: 0.15,
@@ -244,7 +263,7 @@ class PrefabBuilder {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
     name: "dialog_frame",
     index: 0,
-    overrides: shellOverrides(600, 300, "小地图", "MAP · V"),
+    overrides: shellOverrides(600, 360, "小地图", "MAP · V"),
   });
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].viewport = { __id__: viewport };
@@ -253,7 +272,9 @@ class PrefabBuilder {
   b.objs[body].routeLayer = { __id__: routeGfx };
   b.objs[body].dotsLayer = { __id__: dotsGfx };
   b.objs[body].markerLayer = { __id__: markers };
-  b.objs[body].hintLabel = { __id__: hintLabel };
+  b.objs[body].hintNode = { __id__: hint };
+  b.objs[body].hintIconNode = { __id__: hintIcon };
+  b.objs[body].hintLabelNode = { __id__: hintLabelNode };
   b.objs[body].worldMapButton = { __id__: worldButton };
   b.finish();
 }
