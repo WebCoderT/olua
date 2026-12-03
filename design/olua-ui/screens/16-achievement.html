@@ -10,16 +10,17 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 成就 560×430：三分类 + 小结 + 列表 ── */
-.ach{position:relative;width:580px;height:440px}
-.asum{display:flex;justify-content:center;gap:18px;font-size:11.5px;color:var(--text-4);padding-bottom:10px}
+/* ── 成就 600×460：成长/战斗/社交三分类 + 小结 + 进度行 ── */
+.ach{width:600px;height:460px}
+.ach .tabs{margin:0 var(--pad-dialog) var(--sp-4)}
+.asum{display:flex;justify-content:center;gap:var(--sp-7);font-size:var(--fs-11);color:var(--text-4);padding-bottom:var(--sp-3)}
 .asum b{font-family:var(--font-num);color:var(--gold-4);font-weight:400}
-.alist{display:flex;flex-direction:column;gap:6px;height:262px;overflow:auto;padding-right:4px}
-.arow2{height:60px}
-.arow2 .pr{margin-left:auto;text-align:right;font-family:var(--font-num);font-size:11px;color:var(--text-4)}
-.arow2 .pr b{display:block;font-size:14px;color:var(--text-1);font-weight:400}
-.arow2.done{border-color:rgba(194,146,69,.4);background:linear-gradient(90deg,rgba(194,146,69,.12),transparent)}
-.arow2.locked{opacity:.62}
+.alist{display:flex;flex-direction:column;gap:var(--sp-2)}
+.alist .row{height:62px}
+.alist .pr{display:flex;flex-direction:column;align-items:flex-end;gap:var(--sp-2);flex:0 0 auto}
+.alist .pr b{font-family:var(--font-num);font-size:var(--fs-12);color:var(--text-2);font-weight:400;letter-spacing:.04em}
+.alist .pr .bar{width:110px;height:6px}
+.arow--locked{opacity:.62}
 </style>
 </head>
 <body>
@@ -28,80 +29,87 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet ach">
+    <div class="panel panel--rivet ach is-scroll">
       <div class="panel-head">
-        <span class="panel-eyebrow">ACHIEVEMENT</span>
         <h2 class="panel-title">成就</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body">
 
-        <div class="tabs" style="margin-bottom:8px">
-          <button class="tab is-on">成长</button>
-          <button class="tab">战斗</button>
-          <button class="tab">社交</button>
-        </div>
+      <div class="tabs">
+        <button class="tab is-on">成长</button>
+        <button class="tab">战斗</button>
+        <button class="tab">社交</button>
+      </div>
+
+      <div class="panel-body scroll">
         <div class="asum"><span>已达成 <b>14 / 36</b></span><span>已领 <b>11</b></span></div>
 
-        <div class="alist scroll">
-          <div class="row arow2 done">
+        <div class="alist">
+          <div class="row row--active">
             <div class="row-main">
               <span class="row-name">初入沙城</span>
               <span class="row-sub">创建第一位角色</span>
             </div>
-            <span class="pr"><b>1/1</b></span>
+            <div class="pr"><b>1/1</b><div class="bar bar--exp"><div class="bar-fill" style="width:100%"></div></div></div>
             <button class="btn btn--xs btn--gold">领 取</button>
           </div>
 
-          <div class="row arow2 done">
+          <div class="row row--active">
             <div class="row-main">
               <span class="row-name">百人斩</span>
               <span class="row-sub">累计击杀 100 只怪物</span>
             </div>
-            <span class="pr"><b>100/100</b></span>
+            <div class="pr"><b>100/100</b><div class="bar bar--exp"><div class="bar-fill" style="width:100%"></div></div></div>
             <button class="btn btn--xs btn--gold">领 取</button>
           </div>
 
-          <div class="row arow2">
+          <div class="row">
             <div class="row-main">
               <span class="row-name">千锤百炼</span>
               <span class="row-sub">累计击杀 1,000 只怪物</span>
             </div>
-            <span class="pr"><b>486/1000</b></span>
+            <div class="pr"><b>486/1000</b><div class="bar bar--exp"><div class="bar-fill" style="width:48.6%"></div></div></div>
             <span class="badge badge--muted">未达成</span>
           </div>
 
-          <div class="row arow2">
+          <div class="row">
             <div class="row-main">
               <span class="row-name">富甲一方</span>
               <span class="row-sub">绑定元宝累计获得 50,000</span>
             </div>
-            <span class="pr"><b>31,240/50000</b></span>
+            <div class="pr"><b>3.1万 / 5万</b><div class="bar bar--exp"><div class="bar-fill" style="width:62.5%"></div></div></div>
             <span class="badge badge--muted">未达成</span>
           </div>
 
-          <div class="row arow2 locked">
+          <div class="row arow--locked">
             <div class="row-main">
               <span class="row-name">？？？</span>
               <span class="row-sub">达成前一环成就后解锁</span>
             </div>
-            <span class="pr"><b>—</b></span>
+            <div class="pr"><b>—</b></div>
             <span class="badge badge--muted">未达成</span>
           </div>
 
-          <div class="row arow2">
+          <div class="row">
             <div class="row-main">
               <span class="row-name">身经百战</span>
               <span class="row-sub">参与 10 场行会战</span>
             </div>
-            <span class="pr"><b>3/10</b></span>
+            <div class="pr"><b>3/10</b><div class="bar bar--exp"><div class="bar-fill" style="width:30%"></div></div></div>
             <span class="badge badge--muted">未达成</span>
           </div>
         </div>
-
       </div>
-          </div>
+    </div>
   </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>HUD 底栏「成就」入口</span></li>
+    <li><b>关闭</b><span>右上 × 或 <em>ESC</em></span></li>
+    <li><b>页签</b><span>成长 / 战斗 / 社交 三分类切换</span></li>
+    <li><b>领取</b><span>达成行点「领取」拿奖励，领取后行退为普通态</span></li>
+    <li><b>兜底</b><span>未达成行灰态徽章；链条成就未解锁显示 ？？？；大数值按万缩写</span></li>
+  </ul></div>
 
 </div></div>
 <script src="../stage.js"></script>

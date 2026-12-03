@@ -217,8 +217,10 @@ input,textarea{font:inherit;color:inherit}
 .card--on::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(194,146,69,.10),transparent 46%)}
 .card--dim{filter:saturate(.5) brightness(.78)}
-.card-name{font-size:var(--fs-13);color:var(--text-1)}
-.card-meta{font-size:var(--fs-11);color:var(--text-3)}
+.card-name{font-size:var(--fs-13);color:var(--text-1);max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.card-meta{font-size:var(--fs-11);color:var(--text-3);max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
 
 /* ══════════ 格子（背包 / 装备 / 技能 / 快捷） ══════════ */
 .slot{
@@ -262,7 +264,8 @@ input,textarea{font:inherit;color:inherit}
 .ipop .tip{margin-top:7px;padding-top:6px;border-top:1px solid var(--line-1);
   font-size:9px;color:var(--text-4);letter-spacing:.08em}
 .slot-num{position:absolute;right:2px;bottom:1px;font-family:var(--font-num);font-size:var(--fs-10);
-  color:var(--text-1);text-shadow:0 1px 2px #000}
+  color:var(--text-1);text-shadow:0 1px 2px #000;max-width:calc(100% - 4px);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis}
 .slot-key{position:absolute;right:3px;bottom:1px;font-family:var(--font-num);font-size:var(--fs-10);
   color:var(--text-3);letter-spacing:.04em}
 .slot-corner{position:absolute;left:-2px;top:-2px;width:16px;height:16px;border-radius:50%;
@@ -762,6 +765,203 @@ input,textarea{font:inherit;color:inherit}
 .nametag .hp i{display:block;height:100%;width:78%;background:linear-gradient(90deg,#E0562F,#8E2613)}
 
 .autoflag .dot{background:var(--amber);box-shadow:0 0 10px rgba(217,162,39,.8)}
+
+
+/* ── 操作说明注卡（设计稿说明层：每个页面的交互口径都写在这里，不属于游戏界面） ── */
+.onote{position:absolute;left:20px;bottom:20px;z-index:var(--z-guide);width:308px;padding:12px 14px;
+  border:1px dashed var(--line-2);border-radius:var(--r-2);background:rgba(10,7,4,.72);backdrop-filter:blur(2px);
+  font-size:11px;line-height:1.75;color:var(--text-3);pointer-events:none}
+.onote b{display:block;font-family:var(--font-display);font-size:12px;letter-spacing:.18em;color:var(--gold-3);margin-bottom:6px}
+.onote ul{list-style:none;display:flex;flex-direction:column;gap:2px}
+.onote li{display:flex;gap:8px;padding:0}
+.onote li b{display:inline;flex:0 0 auto;min-width:70px;font-family:var(--font-ui);font-size:11px;
+  letter-spacing:.06em;color:var(--text-2);margin:0;line-height:1.75}
+.onote li span{min-width:0}
+.onote li em{font-style:normal;color:var(--gold-4)}
+
+
+/* ── 补充组件（背包/角色/技能页实测缺口） ── */
+/* 键帽：数字键位 + 下方名称 + 选中金框态（07 技能 / 任何键位映射） */
+.keycap{position:relative;width:50px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.keycap i{width:50px;height:50px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
+  background:linear-gradient(160deg,rgba(44,33,22,.9),rgba(18,12,7,.9));display:grid;place-items:center;
+  font-family:var(--font-num);font-size:16px;color:var(--text-2);font-style:normal}
+.keycap em{font-style:normal;font-size:10px;color:var(--text-4);max-width:50px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.keycap--on i{border-color:var(--gold-3);color:var(--gold-4);
+  background:linear-gradient(180deg,#3A2C1A,#241A10)}
+.keycap--on::before{content:"";position:absolute;top:-9px;left:50%;transform:translateX(-50%);
+  border:4px solid transparent;border-bottom-color:var(--gold-3)}
+.keycap--on em{color:var(--gold-4)}
+.keycap--empty i{border-style:dashed;color:var(--text-4)}
+/* 迷你「＋」按钮（加点行 / 行内操作，26×22） */
+.btn-plus{width:26px;height:22px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
+  background:rgba(0,0,0,.3);display:inline-grid;place-items:center;color:var(--gold-4);
+  font-size:13px;line-height:1;cursor:pointer;transition:border-color var(--dur-1),background var(--dur-1)}
+.btn-plus:hover{border-color:var(--gold-3);background:rgba(194,146,69,.12)}
+/* 四段属性行：名称 / 说明 / 数值 / 行内操作（角色信息加点等） */
+.arow{display:flex;align-items:center;gap:var(--sp-4);height:34px;padding:0 var(--sp-4);
+  border-radius:var(--r-1);border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.2)}
+.arow b{font-weight:400;font-size:var(--fs-12);color:var(--text-1);white-space:nowrap}
+.arow .sub{flex:1;min-width:0;font-size:var(--fs-10);color:var(--text-4);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.arow .val{font-family:var(--font-num);font-size:var(--fs-12);color:var(--text-2);white-space:nowrap}
+/* 格子拖拽态：拖起半透明 / 可落点金框 */
+.slot--dragging,.ibox--dragging{opacity:.3}
+.slot--target{border-color:var(--gold-3);box-shadow:var(--shadow-gold)}
+/* 48px 格子档（11 列网格） */
+.slot--sm{width:48px;height:48px}
+.slot--sm > img{width:38px;height:38px}
+/* .kv 文本值变体：英文/中文长值不进 Cinzel 全大写 */
+.kv dd.txt{font-family:var(--font-ui);font-variant:normal;text-transform:none;letter-spacing:.02em}
+
+
+/* ── 场景补组件（B/D 组实测缺口） ── */
+/* 余额条：币种点 + 数值（商城 / 背包顶部） */
+.balance{display:inline-flex;align-items:center;gap:var(--sp-4);height:28px;padding:0 var(--sp-6);
+  border:var(--bw-1) solid var(--line-2);border-radius:var(--r-pill);background:var(--surface-glass);
+  font-size:var(--fs-12);color:var(--text-3);white-space:nowrap}
+.balance i{width:10px;height:10px;border-radius:var(--r-1);flex:0 0 auto;
+  background:linear-gradient(140deg,var(--gold-4),var(--gold-2))}
+.balance b{font-family:var(--font-num);font-size:var(--fs-14);font-weight:400;color:var(--gold-4);
+  letter-spacing:var(--ls-normal);max-width:160px;overflow:hidden;text-overflow:ellipsis}
+/* 名牌：角色 / 称号外显名牌（选角 / 称号总览预览） */
+.plate{position:relative;display:inline-flex;align-items:center;gap:10px;padding:8px 20px;border-radius:var(--r-pill);
+  border:var(--bw-1) solid var(--gold-2);background:rgba(21,15,8,.9);box-shadow:var(--shadow-card);
+  font-family:var(--font-display);font-size:13px;letter-spacing:.06em;color:var(--text-1);white-space:nowrap}
+.plate .lv{font-family:var(--font-num);font-size:11px;color:var(--gold-4);letter-spacing:.1em}
+/* 圆形徽记：称号 / 元神 / 成长线中栏预览（虚线外环） */
+.emblem{width:104px;height:104px;border-radius:50%;border:var(--bw-1) solid var(--gold-2);
+  background:radial-gradient(circle at 50% 36%,#3A2C1A,#1A1209 72%);display:grid;place-items:center;
+  font-family:var(--font-display);font-size:30px;color:var(--gold-4);box-shadow:var(--shadow-card);
+  outline:1px dashed var(--line-3);outline-offset:6px;flex:0 0 auto}
+.emblem--sm{width:72px;height:72px;font-size:22px}
+/* 地图画布：底 + 网格 + 点位（地图 / 世界地图） */
+.map-canvas{position:relative;border-radius:var(--r-2);overflow:hidden;border:var(--bw-1) solid var(--line-1);
+  background:radial-gradient(circle at 50% 50%,#2A2015,#120D08 76%)}
+.map-canvas .grid{position:absolute;inset:0;opacity:.35;
+  background:repeating-linear-gradient(0deg,rgba(194,146,69,.10) 0 1px,transparent 1px 22px),
+             repeating-linear-gradient(90deg,rgba(194,146,69,.10) 0 1px,transparent 1px 22px)}
+.map-canvas .pt{position:absolute;width:6px;height:6px;border-radius:50%;background:var(--gold-4)}
+.map-canvas .pt--mob{width:5px;height:5px;background:var(--ember-3);box-shadow:0 0 6px rgba(224,86,47,.8)}
+.map-canvas .pt--me{width:8px;height:8px;background:#F7E9C6;box-shadow:0 0 10px rgba(247,233,198,.9);
+  transform:translate(-50%,-50%)}
+.map-canvas .vign{position:absolute;inset:0;box-shadow:inset 0 0 26px rgba(0,0,0,.75)}
+/* 双槽按钮组：佩戴(外显) / 属性生效 两轨独立操作（称号 / 元神总览） */
+.btn-pair{display:flex;gap:var(--sp-2)}
+.btn-pair .btn{height:26px;padding:0 var(--sp-4);font-size:var(--fs-11);min-width:0;flex:1}
+.btn-pair .btn.is-on{border-color:var(--gold-3);color:var(--gold-4);background:rgba(194,146,69,.12)}
+
+
+/* ── 分节与轻量组件（C 组实测缺口） ── */
+/* 分节标题：标题 + 计数 + 延长线（列表分节） */
+.sec-t{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.sec-t b{font-family:var(--font-display);font-size:12px;letter-spacing:.1em;color:var(--gold-4);font-weight:400}
+.sec-t span{font-family:var(--font-num);font-size:10px;color:var(--text-4)}
+.sec-t i{flex:1;height:1px;background:var(--line-1)}
+/* 公告条：标签 + 正文 + 右侧小操作（帮会公告等） */
+.notice-bar{display:flex;align-items:center;gap:8px;margin:6px 0;padding:8px 12px;border-radius:var(--r-2);
+  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24);font-size:12px;color:var(--text-2)}
+.notice-bar b{font-size:11px;color:var(--gold-3);letter-spacing:.1em;flex:0 0 auto;font-weight:400}
+.notice-bar em{font-style:normal;color:var(--text-3);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.notice-bar .btn{margin-left:auto;flex:0 0 auto}
+/* 聊天消息行：时间戳 + 发言者 + 正文（弹窗版；四频道变体） */
+.cmsg{font-size:12px;line-height:1.6;color:var(--text-2);text-shadow:0 1px 2px #000}
+.cmsg .t{font-family:var(--font-num);font-size:10px;color:var(--text-4);margin-right:4px}
+.cmsg b{font-weight:400;margin-right:4px}
+.cmsg--world b{color:var(--gold-4)}
+.cmsg--guild b{color:var(--frost)}
+.cmsg--private b{color:var(--q-epic)}
+.cmsg--sys{color:var(--text-3)}
+.cmsg--sys em{font-style:normal;color:var(--jade)}
+.cmsg .quote{color:var(--text-4)}
+/* 频道 chip：输入行左端频道切换小块 */
+.chat-chip{flex:none;height:30px;padding:0 6px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
+  background:rgba(0,0,0,.42);font-size:12px;color:var(--gold-4);display:flex;align-items:center;gap:4px;
+  letter-spacing:.06em;cursor:pointer;transition:border-color var(--dur-1)}
+.chat-chip:hover{border-color:var(--gold-2)}
+/* 迷你工具钮：24×24（页签行右侧清空/收起，.icon-btn 38 放不下时用） */
+.mini-btn{width:24px;height:24px;display:grid;place-items:center;border-radius:var(--r-1);
+  border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.35);color:var(--text-3);font-size:11px;
+  cursor:pointer;transition:color var(--dur-1),border-color var(--dur-1)}
+.mini-btn:hover{color:var(--gold-4);border-color:var(--line-4)}
+.mini-btn svg{width:12px;height:12px}
+/* 世界头顶气泡：名字 + 一句话（场景层，弹窗页演示用） */
+.bubble{max-width:400px;padding:4px 8px;border-radius:var(--r-pill);border:var(--bw-1) solid var(--line-2);
+  background:rgba(20,13,7,.92);font-size:12px;color:var(--text-2);box-shadow:var(--shadow-card)}
+.bubble b{font-weight:400;color:var(--gold-4);margin-right:8px}
+
+
+/* ── 区块标题 / 提示行 / 差值（D 组实测缺口） ── */
+/* 区块小标题：面板内的分区标题（.cap 太小时用这档） */
+.section-title{display:flex;align-items:center;gap:var(--sp-4);font-family:var(--font-display);
+  font-size:var(--fs-13);letter-spacing:var(--ls-wider);color:var(--gold-4);white-space:nowrap}
+.section-title .meta{margin-left:auto;min-width:0;font-size:var(--fs-11);color:var(--text-4);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 提示行：说明性一行（可带图标），--warn 为警示色 */
+.notice-row{display:flex;align-items:flex-start;gap:var(--sp-3);font-size:var(--fs-11);line-height:1.5;color:var(--text-3)}
+.notice-row .ic{width:15px;height:15px;flex:0 0 auto;margin-top:1px;color:var(--gold-3)}
+.notice-row--warn .ic{color:var(--ember-4)}
+/* 差值数值：较生效档 ±N（25/26 属性对比） */
+.diff{margin-left:var(--sp-3);font-family:var(--font-num);font-size:var(--fs-10);letter-spacing:.02em}
+.diff--up{color:var(--jade)}
+.diff--down{color:var(--ember-4)}
+.diff--flat{color:var(--text-4)}
+/* 地图画布内件：区域名 / 标签 / 路线 / 底部提示 */
+.map-canvas .zone{position:absolute;font-size:10px;letter-spacing:.08em;color:var(--gold-5);
+  text-shadow:0 1px 3px var(--surface-0)}
+.map-canvas .lbl{position:absolute;font-size:10px;color:var(--text-2);text-shadow:0 1px 2px var(--surface-0)}
+.map-canvas .road{position:absolute;border-top:1px dashed var(--gold-2);opacity:.65}
+.map-canvas .hint{position:absolute;left:0;right:0;bottom:0;padding:6px 12px;text-align:center;
+  font-size:var(--fs-11);color:var(--text-3);background:linear-gradient(180deg,transparent,var(--surface-1))}
+/* .plate 超长兜底（名字过长省略） */
+.plate{max-width:100%}
+.plate > span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+
+/* ── 元信息行 / 滚动渐隐（A 组实测缺口） ── */
+/* .arow 属性名超长兜底：不挤掉说明列 */
+.arow b{max-width:72px;overflow:hidden;text-overflow:ellipsis}
+/* 元信息行：左右两端小字（容量 ←→ 操作提示） */
+.meta-line{display:flex;align-items:baseline;justify-content:space-between;gap:var(--sp-4);
+  font-size:var(--fs-11);color:var(--text-4)}
+/* 滚动区底部渐隐：内容被裁的半行不再生硬露出 */
+.scroll--fade{-webkit-mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),transparent);
+  mask-image:linear-gradient(180deg,#000 0,#000 calc(100% - 14px),transparent)}
+
+
+/* ── 世界地图 / 人物对话组件（E 组实测缺口） ── */
+/* 区域卡：世界地图右栏（名称 + 等级段 + 简介 + 城市点 + 当前域金框） */
+.domcard{border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);
+  background:color-mix(in srgb,var(--surface-0) 30%,transparent);padding:6px 10px}
+.domcard h4{display:flex;align-items:center;gap:var(--sp-3);font-family:var(--font-display);
+  font-size:var(--fs-12);letter-spacing:var(--ls-wide);color:var(--gold-4);font-weight:400;margin:0}
+.domcard h4 .dt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.domcard h4 .rng{margin-left:auto;font-family:var(--font-num);font-size:9px;color:var(--text-3);letter-spacing:.1em}
+.domcard p{margin-top:2px;font-size:var(--fs-10);line-height:1.5;color:var(--text-3)}
+.domcard .cnt{display:flex;flex-wrap:wrap;gap:var(--sp-1);margin-top:var(--sp-1)}
+.domcard .cnt span{font-size:9px;line-height:1;padding:3px 6px;border-radius:var(--r-pill);
+  border:var(--bw-1) solid var(--line-2);color:var(--text-2)}
+.domcard--on{border-color:var(--gold-3);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--gold-3) 14%,transparent),color-mix(in srgb,var(--surface-0) 24%,transparent))}
+.domcard .swatch{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+/* 地图图例：右下角色点说明 */
+.legend{position:absolute;right:12px;bottom:10px;display:flex;gap:10px;font-size:var(--fs-10);color:var(--text-3)}
+.legend b{font-weight:400}
+.legend i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px}
+.legend .lg-city i{background:var(--gold-4)}
+.legend .lg-field i{background:var(--jade)}
+.legend .lg-high i{background:var(--q-epic)}
+.legend .lg-route i{background:var(--gold-2);border-radius:0;height:2px;vertical-align:2px}
+/* 全宽底部对话条骨架：head 92 / body 自适应 / foot 72，贴底（人物对话专用） */
+.npcbar{position:absolute;left:0;right:0;bottom:0;height:324px;z-index:var(--z-dialog);display:flex;flex-direction:column;
+  border-radius:var(--r-2) var(--r-2) 0 0;border:var(--bw-1) solid var(--gold-2);border-bottom:0;
+  background:linear-gradient(180deg,rgba(30,21,12,.97),rgba(14,10,6,.98));box-shadow:var(--shadow-panel)}
+.npcbar-head{flex:0 0 92px;display:flex;align-items:center;gap:14px;padding:0 24px;border-bottom:var(--bw-1) solid var(--line-1)}
+.npcbar-body{flex:1;min-height:0;overflow:auto;padding:14px 32px}
+.npcbar-foot{flex:0 0 72px;display:flex;align-items:center;gap:var(--sp-3);padding:0 24px;border-top:var(--bw-1) solid var(--line-1)}
+/* 三栏内容容器：左列表 / 中徽记 / 右数值（转生式布局） */
+.gbody{display:grid;grid-template-columns:150px minmax(0,1fr) 168px;gap:12px;min-height:0}
 
 @media (prefers-reduced-motion: reduce){
   *{animation:none!important;transition-duration:.01ms!important}

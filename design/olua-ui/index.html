@@ -125,6 +125,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <a href="#c-bar">Bar · Orb 进度</a>
   <a href="#c-avt">Avatar 头像</a>
   <a href="#c-feedback">Toast · Tip · Empty</a>
+  <a href="#c-extra">场景与补充组件</a>
 
   <h4>界面（31）</h4>
   <div id="nav-screens"></div>
@@ -626,9 +627,111 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     </table>
   </section>
 
+  <section id="c-extra">
+    <div class="sec-head"><span class="idx">18</span><h2>场景与补充组件</h2><p>重绘全站时实测补齐的 20+ 件：全部经页面实测后入库，页面内不允许手搓</p></div>
+    <div class="box">
+      <div class="box-t">操作说明注卡 · 每个页面的交互口径都写在卡上（打开 / 关闭 / 触发 / 兜底）</div>
+      <div style="position:relative;height:230px;max-width:640px">
+        <div class="onote"><b>操作说明</b><ul>
+          <li><b>打开</b><span>界面底栏「背包 B」</span></li>
+          <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+          <li><b>核心操作</b><span>一键回收两步确认，3 秒内再点一次生效</span></li>
+          <li><b>兜底</b><span>长名省略号 · 数量上限 ×999+</span></li>
+        </ul></div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">键帽 / 迷你按钮 / 元信息行</div>
+      <div class="stack" style="align-items:flex-start;gap:22px">
+        <div class="stack" style="align-items:flex-end;gap:8px">
+          <span class="keycap keycap--on"><i>1</i><em>烈火剑法</em></span>
+          <span class="keycap"><i>2</i><em>突刺</em></span>
+          <span class="keycap keycap--empty"><i>3</i><em>空位</em></span>
+        </div>
+        <button class="btn-plus">＋</button>
+        <div class="meta-line" style="width:300px"><span>容量 34 / 77 格</span><span>拖到窗口外丢弃</span></div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">余额条 / 名牌 / 圆徽记 / 区块标题 / 提示行 / 差值</div>
+      <div class="stack" style="gap:18px;align-items:flex-start">
+        <span class="balance"><i></i>绑定元宝 <b>12,480</b></span>
+        <span class="plate"><span>神龙摆尾</span><span class="lv">第 5 阶</span></span>
+        <span class="emblem" style="width:72px;height:72px;font-size:22px">威</span>
+        <div class="section-title" style="width:260px">基础属性<span class="meta">战力 12,480</span></div>
+        <div class="notice-row" style="width:300px"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.5v.5"/></svg>佩戴只管外显，属性始终按生效档计算</div>
+        <div class="stack" style="gap:6px"><span class="diff diff--up">+8 攻击</span><span class="diff diff--down">−2 防御</span><span class="diff diff--flat">持平</span></div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">四段属性行 / 格子 48 档 / 拖拽态</div>
+      <div class="stack" style="align-items:flex-start;gap:16px">
+        <div class="arow" style="width:340px"><b>体质</b><span class="sub">每点 +8 生命 +0.1 回复</span><span class="val">3 / 7</span><button class="btn-plus">＋</button></div>
+        <div class="stack" style="gap:6px">
+          <div class="slot slot--sm slot--q3"><span style="font-size:17px;color:var(--q-rare)">盔</span><span class="slot-num">×12</span></div>
+          <div class="slot slot--sm slot--dragging"><span style="font-size:17px;color:var(--q-legend)">刃</span></div>
+          <div class="slot slot--sm slot--target"></div>
+        </div>
+        <span class="tiny dim">48px 格（--sm） · 拖起半透明（--dragging） · 落点金框（--target）</span>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">地图画布 / 地图图例 / 区域卡</div>
+      <div class="stack" style="align-items:flex-start;gap:18px">
+        <div class="map-canvas" style="width:300px;height:170px">
+          <div class="grid"></div>
+          <span class="zone" style="left:14px;top:10px">雪原</span>
+          <span class="lbl" style="left:120px;top:60px">白河渡</span>
+          <span class="pt--mob pt" style="left:60%;top:40%"></span>
+          <span class="pt--me pt" style="left:45%;top:55%"></span>
+          <div class="road" style="left:40px;top:110px;width:180px"></div>
+          <div class="hint">步行前往 · 沿金色路线</div>
+          <div class="legend"><span class="lg-city"><i></i>主城</span><span class="lg-field"><i></i>野外</span><span class="lg-route"><i></i>路线</span></div>
+          <div class="vign"></div>
+        </div>
+        <div style="width:220px;display:flex;flex-direction:column;gap:8px">
+          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3)"></span><span class="dt">中原腹地</span><span class="rng">20–60 级</span></h4><p>主城与练级区最密集</p><div class="cnt"><span>雷霆城</span><span>白河渡</span></div></div>
+          <div class="domcard"><h4><span class="swatch" style="background:var(--amber)"></span><span class="dt">塞北雪原</span><span class="rng">35–70 级</span></h4><p>高阶材料产地</p></div>
+        </div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">分节标题 / 公告条 / 聊天消息 / 频道块 / 工具钮 / 头顶气泡 / 双槽按钮</div>
+      <div class="stack" style="align-items:flex-start;gap:16px;max-width:560px">
+        <div class="sec-t"><b>我的好友</b><span>12</span><i></i></div>
+        <div class="notice-bar"><b>帮会公告</b><em>今晚八点沙城集结，缺一不可。</em><button class="btn btn--xs">编辑</button></div>
+        <div style="display:flex;flex-direction:column;gap:4px;width:100%">
+          <div class="cmsg cmsg--world"><span class="t">20:38</span><b>[世界] 断刃:</b>沙城东门集合</div>
+          <div class="cmsg cmsg--sys"><span class="t">20:42</span>[系统] <em>烈火剑法</em> 升到 3 级</div>
+        </div>
+        <div class="stack" style="gap:10px">
+          <button class="chat-chip">世界 <span style="font-size:9px;color:var(--text-4)">▾</span></button>
+          <button class="mini-btn">✕</button>
+          <span class="bubble"><b>苍狼</b>来人，匪首刷新了</span>
+        </div>
+        <div class="btn-pair" style="width:220px"><button class="btn is-on">佩戴外显</button><button class="btn">属性生效</button></div>
+      </div>
+    </div>
+    <table class="spec">
+      <tr><th>组件</th><th>类名</th><th>说明</th></tr>
+      <tr><td>操作说明注卡</td><td>.onote</td><td>舞台左下虚线卡（guide 层）：每页交互口径，不属于游戏界面</td></tr>
+      <tr><td>键帽</td><td>.keycap (--on / --empty)</td><td>数字键位 + 名称；--on 顶部金三角（与落点态区分）</td></tr>
+      <tr><td>迷你加号 / 元信息行</td><td>.btn-plus / .meta-line</td><td>加点行内 ＋；左右两端小字行</td></tr>
+      <tr><td>四段属性行</td><td>.arow（b/sub/val）</td><td>名称 / 说明 / 数值 / 行内操作，各段自带省略</td></tr>
+      <tr><td>格子补充</td><td>.slot--sm / --dragging / --target</td><td>48 档 / 拖起半透明 / 落点金框</td></tr>
+      <tr><td>余额条 / 名牌 / 徽记</td><td>.balance / .plate / .emblem (--sm)</td><td>币种数值 / 外显名牌 / 圆形徽记（虚线外环）</td></tr>
+      <tr><td>区块标题 / 提示行 / 差值</td><td>.section-title / .notice-row(--warn) / .diff(--up/--down/--flat)</td><td>面板内分区 / 说明一行 / 较生效档 ±N</td></tr>
+      <tr><td>地图画布</td><td>.map-canvas（.grid/.zone/.lbl/.road/.hint/.pt 系列/.vign）</td><td>底 + 网格 + 点位 + 路线 + 底部提示</td></tr>
+      <tr><td>地图图例 / 区域卡</td><td>.legend(.lg-*) / .domcard(--on)</td><td>色点说明 / 世界地图右栏域卡</td></tr>
+      <tr><td>人物对话条 / 三栏容器</td><td>.npcbar(-head/-body/-foot) / .gbody</td><td>全宽贴底对话（dialog 层）/ 转生式 150·1fr·168</td></tr>
+      <tr><td>分节 / 公告 / 消息</td><td>.sec-t / .notice-bar / .cmsg(四频道) / .chat-chip / .mini-btn / .bubble</td><td>弹窗版聊天与帮会小件</td></tr>
+      <tr><td>滚动渐隐 / 文本值</td><td>.scroll--fade / .kv dd.txt</td><td>裁切半行渐隐 / 键值行内长文本走 UI 字体</td></tr>
+    </table>
+  </section>
+
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">18</span><h2>界面索引 · 31</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 31</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -734,7 +837,7 @@ const SCREENS = [
   ['04','hud','主界面 HUD','血蓝球 / 快捷栏 / 小地图 / 任务 / 聊天 / 消息记录(个人流水·不含聊天·上限1000条满即清空) / 移动端摇杆+选中光圈(#state=mobile)','Game.ts + hud/*'],
   ['05','bag','背包','66 格网格 / 悬停速览 / 穿戴 / 整理 / 回收 / 丢弃 / 自动辅助（#32）','BagDialog.ts'],
   ['06','role-info','角色信息','装备槽（左5/右5/下3·甲居中） / 内观填满中段 / 基础属性+属性加点 / 转生 → #29','RoleInfoDialog.ts'],
-  ['07','skill','技能','技能列表 / 升级 / 快捷键设置','SkillListDialog.ts'],
+  ['07','skill','技能','技能列表 / 单击图标看详情 / 按住图标拖到快捷栏设键（无快捷键弹窗）','SkillListDialog.ts'],
   ['08','mall','商城','分类 / 商品卡 / 分页 / 限购库存','MallDialog.ts'],
   ['09','mail','消息中心','五频道 / 附件领取 / 一键领取','MailDialog.ts'],
   ['10','announcement','公告','公告板左右分栏 + 进服强提示','Announcement*.ts'],

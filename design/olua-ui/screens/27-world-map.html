@@ -10,79 +10,63 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 世界地图 960×600：全图总览（域块 + 62 图点 + 三主城高亮）+ 侧栏域列表 ── */
-.wmap{position:relative;width:960px;height:600px}
-.wbody{display:grid;grid-template-columns:1fr 236px;gap:var(--col-gap);height:452px;padding:0 16px}
-/* 左：SVG 世界地图 */
-.mapwrap{position:relative;border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);overflow:hidden;
-  background:radial-gradient(circle at 50% 42%,rgba(194,146,69,.10),rgba(0,0,0,.42) 78%)}
-.mapwrap svg{width:100%;height:100%;display:block}
-.mtitle{position:absolute;top:10px;left:14px;font-family:var(--font-display);font-size:15px;letter-spacing:.34em;
-  color:var(--gold-5);text-shadow:0 0 14px rgba(194,146,69,.55)}
-.mtitle i{display:block;font-style:normal;font-family:var(--font-num);font-size:9px;letter-spacing:.4em;color:var(--gold-3);margin-top:2px}
-.legend{position:absolute;right:12px;bottom:10px;display:flex;gap:10px;font-size:10px;color:var(--text-3)}
-.legend b{display:inline-flex;align-items:center;gap:4px;font-weight:400}
-.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
-/* 域块标签（地图上的区域名） */
-.domlabel{font-family:var(--font-display);font-size:13px;letter-spacing:.5em;fill:rgba(232,200,135,.4)}
-.domsub{font-size:8.5px;letter-spacing:.3em;fill:rgba(237,226,204,.26);font-family:var(--font-num)}
-/* 地图节点 */
-.mnode{fill:rgba(237,226,204,.5)}
-.mnode.low{fill:rgba(237,226,204,.34)}
-.mnode.high{fill:rgba(255,138,98,.72)}
-.citydot{fill:var(--gold-3);stroke:var(--gold-4);stroke-width:1.4}
-.cityglow{fill:rgba(194,146,69,.16);animation:pulse 3s ease-in-out infinite}
-@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
-.cityname{font-family:var(--font-display);font-size:14px;letter-spacing:.2em;fill:var(--gold-5);text-shadow:0 0 10px rgba(194,146,69,.6)}
-.citylv{font-size:8.5px;font-family:var(--font-num);fill:var(--gold-3);letter-spacing:.14em}
-.nodename{font-size:7.5px;fill:rgba(237,226,204,.4)}
-/* 传送链路 */
-.route{fill:none;stroke:rgba(194,146,69,.26);stroke-width:1;stroke-dasharray:3 4}
-.route.sea{stroke:rgba(74,155,196,.3)}
-/* 右：域列表 */
-.wside{display:flex;flex-direction:column;gap:8px;min-height:0}
-.domcard{border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);background:rgba(0,0,0,.24);padding:8px 10px}
-.domcard h4{font-family:var(--font-display);font-size:12px;letter-spacing:.16em;color:var(--gold-4);
-  display:flex;align-items:center;gap:6px}
-.domcard h4 .rng{margin-left:auto;font-family:var(--font-num);font-size:9px;color:var(--text-3);letter-spacing:.1em}
-.domcard p{font-size:10px;color:var(--text-3);line-height:1.6;margin-top:2px}
-.domcard .cnt{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap}
-.domcard .cnt span{font-size:9px;line-height:1;padding:3px 6px;border-radius:var(--r-pill);border:1px solid var(--line-2);color:var(--text-2)}
-.domcard.city{border-color:var(--gold-3);background:linear-gradient(90deg,rgba(194,146,69,.14),rgba(0,0,0,.24))}
-.domcard.city .swatch{width:10px;height:10px;border-radius:50%;background:var(--gold-3);box-shadow:0 0 8px rgba(194,146,69,.7)}
-.here{margin-top:auto;display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.3);font-size:11px;color:var(--text-2)}
-.here .ic{width:14px;height:14px;color:var(--gold-3)}
-.here b{color:var(--gold-4);font-weight:400}
-.here .go{margin-left:auto;font-size:11px;padding:5px 14px;border-radius:var(--r-pill);
-  color:var(--text-on-gold);background:var(--gold-3);letter-spacing:.1em}
-/* 页面版式：弹窗在上，文档区在下方固定高度内滚动（舞台 1080 高，越界即被裁切） */
+/* ── 世界地图 960×600：全图总览（域块 + 62 图点 + 三主城）+ 侧栏域列表 ── */
 .wpage{display:flex;flex-direction:column;align-items:center;padding:22px 0 18px}
+.wmap{position:relative;width:960px;height:600px}
+.wbody{display:grid;grid-template-columns:1fr 236px;gap:var(--col-gap);height:514px;padding:0 16px}
+/* 左：SVG 世界地图 */
+.mapwrap{position:relative}
+.mapwrap svg{width:100%;height:100%;display:block}
+.mtitle{position:absolute;top:10px;left:14px;font-family:var(--font-display);font-size:15px;letter-spacing:var(--ls-widest);
+  color:var(--gold-5);text-shadow:var(--glow-gold)}
+.mtitle i{display:block;font-style:normal;font-family:var(--font-num);font-size:9px;letter-spacing:var(--ls-widest);color:var(--gold-3);margin-top:2px}
+/* 地图绘制 */
+.blob{opacity:.10}
+.blob--sa{fill:var(--frost)}
+.blob--dm{fill:var(--amber)}
+.blob--zh{fill:var(--gold-3)}
+.blob--jn{fill:var(--jade)}
+.blob--sw{fill:var(--ember-2)}
+.domlabel{font-family:var(--font-display);font-size:13px;letter-spacing:.5em;fill:var(--gold-2);opacity:.7}
+.domsub{font-size:8.5px;letter-spacing:.3em;fill:var(--text-4);font-family:var(--font-num)}
+.mnode{fill:var(--jade);opacity:.6}
+.mnode.low{fill:var(--jade);opacity:.35}
+.mnode.high{fill:var(--q-epic)}
+.citydot{fill:var(--gold-3);stroke:var(--gold-4);stroke-width:1.4}
+.cityglow{fill:var(--gold-3);opacity:.16;animation:pulse 3s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.cityname{font-family:var(--font-display);font-size:14px;letter-spacing:.2em;fill:var(--gold-5)}
+.citylv{font-size:8.5px;font-family:var(--font-num);fill:var(--gold-3);letter-spacing:.14em}
+.nodename{font-size:7.5px;fill:var(--text-4)}
+.route{fill:none;stroke:var(--line-2);stroke-width:1;stroke-dasharray:3 4}
+/* 右：域列表 */
+.wside{display:flex;flex-direction:column;gap:5px;min-height:0;overflow:auto}
+.wside > *{flex:0 0 auto}
+.wside > .row{margin-top:auto}
+.foot-hint{text-align:center;padding:8px 0 0;font-size:10px;color:var(--text-4);letter-spacing:var(--ls-normal)}
+/* 文档区：与舞台同高的剩余空间里滚动 */
 .docscroll{flex:1;min-height:0;width:1000px;margin-top:14px}
-/* ── 数据表 ── */
-.tables{margin-top:14px}
-.tblwrap{border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);background:rgba(0,0,0,.22);overflow:hidden}
-.tblwrap table{width:100%;border-collapse:collapse}
-.tblwrap th{font-size:10px;letter-spacing:.16em;color:var(--text-3);text-align:left;padding:7px 12px;
-  border-bottom:var(--bw-1) solid var(--line-2);font-weight:400;background:rgba(194,146,69,.07)}
-.tblwrap td{font-size:11.5px;color:var(--text-2);padding:6px 12px;border-bottom:1px solid var(--line-1)}
+.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.note{border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);
+  background:color-mix(in srgb,var(--surface-0) 26%,transparent);padding:10px 12px}
+.note h5{font-size:11.5px;color:var(--gold-4);letter-spacing:var(--ls-normal);display:flex;gap:6px;align-items:center}
+.note h5 .ic{width:14px;height:14px;color:var(--gold-3)}
+.note p{font-size:10.5px;color:var(--text-3);line-height:1.7;margin-top:4px}
+.tables{margin-bottom:8px}
+.tblwrap{border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);
+  background:color-mix(in srgb,var(--surface-0) 26%,transparent);overflow:hidden;margin-bottom:12px}
+.tblwrap table{width:100%;border-collapse:collapse;table-layout:fixed}
+.tblwrap th{font-size:10px;letter-spacing:var(--ls-wide);color:var(--text-3);text-align:left;padding:7px 12px;
+  border-bottom:var(--bw-1) solid var(--line-2);font-weight:400;
+  background:color-mix(in srgb,var(--gold-3) 7%,transparent)}
+.tblwrap td{font-size:11.5px;color:var(--text-2);padding:6px 12px;border-bottom:var(--bw-1) solid var(--line-1);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tblwrap tr:last-child td{border-bottom:none}
 .tblwrap td.lv{font-family:var(--font-num);color:var(--gold-4)}
 .tblwrap td.old{color:var(--text-4);font-size:10.5px}
-.tblwrap tr.cityrow td{background:rgba(194,146,69,.1);color:var(--gold-5)}
+.tblwrap td.note{color:var(--text-3);font-size:10.5px}
+.tblwrap tr.cityrow td{background:color-mix(in srgb,var(--gold-3) 10%,transparent);color:var(--gold-5)}
 .tblwrap tr.cityrow td.lv{color:var(--gold-3)}
-.tag{font-size:9px;line-height:1;padding:2px 7px;border-radius:var(--r-pill);letter-spacing:.06em}
-.tag.zh{color:var(--text-2);border:1px solid var(--line-2)}
-.tag.sa{color:#BFD8E8;border:1px solid rgba(74,155,196,.5);background:rgba(74,155,196,.08)}
-.tag.jn{color:#BFE8CB;border:1px solid rgba(111,191,142,.5);background:rgba(111,191,142,.08)}
-.tag.sw{color:#F0C0A8;border:1px solid rgba(224,86,47,.45);background:rgba(224,86,47,.08)}
-.tag.np{color:var(--amber);border:1px solid rgba(217,162,39,.5);background:rgba(217,162,39,.08)}
-/* 设计说明区 */
-.notes{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
-.note{border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);background:rgba(0,0,0,.22);padding:10px 12px}
-.note h5{font-size:11.5px;color:var(--gold-4);letter-spacing:.1em;display:flex;gap:6px;align-items:center}
-.note h5 .ic{width:14px;height:14px;color:var(--gold-3)}
-.note p{font-size:10.5px;color:var(--text-3);line-height:1.7;margin-top:4px}
 </style>
 </head>
 <body>
@@ -93,82 +77,78 @@
   <div class="layer layer--dialog wpage">
     <div class="panel panel--rivet wmap">
       <div class="panel-head">
-        <span class="panel-eyebrow">WORLD · MAP</span>
         <h2 class="panel-title">世界地图</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="wbody">
 
-        <!-- 左：世界地图总览（SVG 由下方数据渲染） -->
-        <div class="mapwrap">
-          <div class="mtitle">山河万里图<i>WALK THE REALMS</i></div>
+        <div class="mapwrap map-canvas">
+          <div class="mtitle">山河万里图<i>九州分野</i></div>
           <svg id="worldmap" viewBox="0 0 760 560" preserveAspectRatio="xMidYMid meet"></svg>
           <div class="legend">
-            <b><i style="background:var(--gold-3)"></i>主城</b>
-            <b><i style="background:rgba(237,226,204,.5)"></i>野外</b>
-            <b><i style="background:rgba(255,138,98,.72)"></i>高段 55+</b>
-            <b><i style="background:none;border-top:1px dashed rgba(194,146,69,.6);width:12px;border-radius:0"></i>步行链路</b>
+            <b class="lg-city"><i></i>主城</b>
+            <b class="lg-field"><i></i>野外</b>
+            <b class="lg-high"><i></i>高段 55+</b>
+            <b class="lg-route"><i></i>步行链路</b>
           </div>
         </div>
 
-        <!-- 右：域总览 + 当前位置 -->
         <div class="wside">
-          <div class="domcard"><h4><span class="swatch" style="width:10px;height:10px;border-radius:50%;background:rgba(237,226,204,.4)"></span>中原 · 洛阳门户<span class="rng">Lv.1-9</span></h4>
+          <div class="domcard"><h4><span class="swatch" style="background:var(--text-3)"></span><span class="dt">中原 · 洛阳门户</span><span class="rng">1-9 级</span></h4>
             <p>新手出村的第一程，官道与山道交错，洛阳在官道尽头。</p>
             <div class="cnt"><span>野外 ×8</span><span>新手村 ×1</span></div></div>
-          <div class="domcard city"><h4><span class="swatch"></span>洛阳 · 中枢主城<span class="rng">Lv.10</span></h4>
+          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3);box-shadow:var(--glow-gold)"></span><span class="dt">洛阳 · 中枢主城</span><span class="rng">10 级</span></h4>
             <p>天下中枢。塞北大漠与巴蜀剑阁的图由洛阳延伸，铁匠、商会、帮会驻地。</p>
-            <div class="cnt"><span>域内野外 ×23</span><span>Lv.11-39</span></div></div>
-          <div class="domcard city"><h4><span class="swatch"></span>苏州 · 江南主城<span class="rng">Lv.40</span></h4>
+            <div class="cnt"><span>域内野外 ×23</span><span>11-39 级</span></div></div>
+          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3);box-shadow:var(--glow-gold)"></span><span class="dt">苏州 · 江南主城</span><span class="rng">40 级</span></h4>
             <p>水乡枢纽。太湖西湖镜湖环伺，行商水运，江湖门派云集。</p>
-            <div class="cnt"><span>域内野外 ×12</span><span>Lv.41-53</span></div></div>
-          <div class="domcard city"><h4><span class="swatch"></span>大理 · 边陲主城<span class="rng">Lv.54</span></h4>
+            <div class="cnt"><span>域内野外 ×12</span><span>41-53 级</span></div></div>
+          <div class="domcard domcard--on"><h4><span class="swatch" style="background:var(--gold-3);box-shadow:var(--glow-gold)"></span><span class="dt">大理 · 边陲主城</span><span class="rng">54 级</span></h4>
             <p>西南重镇。茶马古道的起点，段氏皇族之地，高段武学秘境。</p>
-            <div class="cnt"><span>域内野外 ×14</span><span>Lv.55-69</span></div></div>
-          <div class="domcard"><h4><span class="swatch" style="width:10px;height:10px;border-radius:50%;background:var(--amber)"></span>摘星台 · 中立区<span class="rng">Lv.70</span></h4>
+            <div class="cnt"><span>域内野外 ×14</span><span>55-69 级</span></div></div>
+          <div class="domcard"><h4><span class="swatch" style="background:var(--amber)"></span><span class="dt">摘星台 · 中立区</span><span class="rng">70 级</span></h4>
             <p>天下之巅，三域共尊的悬空圣地，切磋与势力争锋之地。</p>
             <div class="cnt"><span>中立区 ×1</span></div></div>
-          <div class="here">
-            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
-            你在 <b>白河渡</b><span class="go">步行前往</span>
+          <div class="row">
+            <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--gold-3);width:16px;height:16px"><path d="M12 21s-7-6.1-7-11a7 7 0 1 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+            <div class="row-main"><span class="row-name">你在 <b class="gold">白河渡</b></span></div>
+            <div class="row-actions"><button class="btn btn--xs btn--gold">步行前往</button></div>
           </div>
         </div>
       </div>
-      <div class="foot-hint" style="text-align:center;padding:8px 0 10px;font-size:10px;color:var(--text-4);letter-spacing:.1em">
-        点击地图节点查看详情；「前往」= 沿链路步行寻路 · M 键 / 小地图「世界」按钮打开 · ESC 关闭
-      </div>
+      <div class="foot-hint">点击地图节点查看详情；「前往」= 沿链路步行寻路 · M 键 / 小地图「世界」按钮打开 · ESC 关闭</div>
     </div>
 
-    <!-- ══════════ 设计说明（舞台内固定高度，可滚动） ══════════ -->
     <div class="docscroll scroll">
       <div class="notes">
-      <div class="note"><h5><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17l-6.1 3.6 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>锚点零迁移</h5>
-        <p>沿用现有 62 图 / 等级 0-70 / 据点锚点 0·10·40·54·70——只重定义据点语义与改名，任务线（7000 段）、刷怪区、监控规则全部无需迁移。</p></div>
-      <div class="note"><h5><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg>三域递进</h5>
-        <p>中原（1-9 新手段）→ 洛阳域（11-39，塞北大漠巴蜀）→ 苏州域（41-53 江南）→ 大理域（55-69 西南）→ 摘星台（70 中立）。等级单调递增，路线仿天龙八部「一路向远方」。</p></div>
-      <div class="note"><h5><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>总览弹窗</h5>
-        <p>新「世界地图」弹窗（960×600）：M 键 / 小地图「世界」入口打开；节点分主城（金）/ 野外（骨白）/ 高段（朱红）三态；点节点出「步行前往」（寻路沿链路走），主城常亮呼吸光环。</p></div>
-    </div>
+        <div class="note"><h5><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17l-6.1 3.6 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>锚点零迁移</h5>
+          <p>沿用现有 62 图 / 等级 0-70 / 据点锚点 0·10·40·54·70——只重定义据点语义与改名，任务线（7000 段）、刷怪区、监控规则全部无需迁移。</p></div>
+        <div class="note"><h5><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18z"/></svg>三域递进</h5>
+          <p>中原（1-9 新手段）→ 洛阳域（11-39，塞北大漠巴蜀）→ 苏州域（41-53 江南）→ 大理域（55-69 西南）→ 摘星台（70 中立）。等级单调递增，路线仿天龙八部「一路向远方」。</p></div>
+        <div class="note"><h5><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>总览弹窗</h5>
+          <p>新「世界地图」弹窗（960×600）：M 键 / 小地图「世界」入口打开；节点分主城（金）/ 野外（骨白）/ 高段（朱红）三态；点节点出「步行前往」（寻路沿链路走），主城常亮呼吸光环。</p></div>
+      </div>
 
-    <!-- 四域数据表（JS 渲染） -->
-    <div id="tables" class="tables"></div>
-    </div><!-- /docscroll -->
-  </div><!-- /layer -->
+      <div id="tables" class="tables"></div>
+    </div>
+  </div>  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>按 M 键，或点小地图上的「世界」按钮</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>点地图节点看详情；点「步行前往」沿链路寻路，主城常亮呼吸光环</span></li>
+    <li><b>说明</b><span>下方文档区可滚动，查看四域分组的 62 图对照表</span></li>
+  </ul></div>
 </div></div>
 
 <script>
-/* ═══ 全量数据：62 图（等级沿用现状，锚点 0/10/40/54/70）═══
-   字段：id 现地图号 / lv 等级 / name 新名 / old 现名 / tag 域 / type city|field|hub  */
 const ZONES = {
-  zh: {label:"中原", cls:"zh"},
-  sn: {label:"塞北", cls:"sa"},
-  dm: {label:"大漠", cls:"dm"},
-  jn: {label:"江南", cls:"jn"},
-  sw: {label:"西南", cls:"sw"},
-  np: {label:"中立", cls:"np"},
+  zh: {label:"中原", cls:""},
+  sn: {label:"塞北", cls:""},
+  dm: {label:"大漠", cls:"tag--epic"},
+  jn: {label:"江南", cls:"tag--jade"},
+  sw: {label:"西南", cls:"tag--ember"},
+  np: {label:"中立", cls:"tag--muted"},
 };
 const MAPS = [
-  /* 中原 · 洛阳门户（新手段 1-9） */
   {id:0,  lv:0,  name:"青溪村",    old:"望星台(新手村)", tag:"zh", type:"city", x:330, y:225, label:"新手村"},
   {id:1,  lv:1,  name:"青芜道",  old:"八卦台",   tag:"zh", x:368, y:196},
   {id:2,  lv:2,  name:"落枫坡",    old:"青石校场", tag:"zh", x:308, y:188},
@@ -178,9 +158,7 @@ const MAPS = [
   {id:6,  lv:7,  name:"苦竹林",  old:"火焰洞窟", tag:"zh", x:318, y:152},
   {id:7,  lv:8,  name:"赤石滩",    old:"陷坑矿场", tag:"zh", x:440, y:158},
   {id:8,  lv:9,  name:"官道驿亭",    old:"破败庙门", tag:"zh", x:466, y:176},
-  /* 洛阳 · 中枢主城 */
   {id:9,  lv:10, name:"洛阳",      old:"石栏擂台(卧龙城)", tag:"zh", type:"city", x:388, y:250, label:"主城"},
-  /* 洛阳域 · 中原腹地 */
   {id:10, lv:11, name:"石佛崖",  old:"紫泉洞窟", tag:"zh", x:348, y:280},
   {id:11, lv:12, name:"十里亭",    old:"四象圆台", tag:"zh", x:422, y:288},
   {id:12, lv:14, name:"悬空栈",old:"落日土径", tag:"zh", x:352, y:130},
@@ -189,16 +167,13 @@ const MAPS = [
   {id:15, lv:17, name:"百草崖",    old:"金盘石堂", tag:"zh", x:456, y:264},
   {id:16, lv:19, name:"古渡口",  old:"迷雾柱顶", tag:"zh", x:492, y:244},
   {id:17, lv:20, name:"洛水滩",  old:"绿野迷踪", tag:"zh", x:500, y:280},
-  /* 洛阳域 · 大漠 */
   {id:18, lv:21, name:"流沙道",    old:"晶崖花径", tag:"dm", x:96,  y:150},
   {id:19, lv:22, name:"孤烟城墟",  old:"晶窟祭坛", tag:"dm", x:130, y:110},
   {id:20, lv:24, name:"鸣沙谷",  old:"碧苔地牢", tag:"dm", x:70,  y:110},
-  /* 洛阳域 · 巴蜀剑阁 */
   {id:21, lv:25, name:"栈云道",    old:"紫光悬屿", tag:"dm", x:212, y:300},
   {id:22, lv:26, name:"蜀岗竹海",    old:"青焰石室", tag:"dm", x:178, y:322},
   {id:23, lv:28, name:"石笋坪",    old:"十字水台", tag:"dm", x:150, y:300},
   {id:24, lv:29, name:"剑门陉",    old:"紫曜大殿", tag:"dm", x:120, y:330},
-  /* 洛阳域 · 塞北 */
   {id:25, lv:30, name:"雁回关",  old:"冰封五台", tag:"sn", x:452, y:80},
   {id:26, lv:31, name:"白桦泽",  old:"金阙浮岛", tag:"sn", x:490, y:56},
   {id:27, lv:33, name:"冰河渡",    old:"沉渊残台", tag:"sn", x:530, y:80},
@@ -207,9 +182,7 @@ const MAPS = [
   {id:30, lv:36, name:"松风谷",  old:"萤火草坛", tag:"sn", x:622, y:60},
   {id:31, lv:38, name:"苍狼原",  old:"紫电浮阶", tag:"sn", x:658, y:88},
   {id:32, lv:39, name:"北疆驿",  old:"浴龙池",   tag:"sn", x:688, y:56},
-  /* 苏州 · 江南主城 */
   {id:33, lv:40, name:"苏州",      old:"楼阁石台(王城)", tag:"jn", type:"city", x:560, y:330, label:"主城"},
-  /* 苏州域 · 江南水乡 */
   {id:34, lv:41, name:"烟波渚",  old:"废土营寨", tag:"jn", x:528, y:348},
   {id:35, lv:42, name:"镜湖湾",  old:"紫晶悬岩", tag:"jn", x:556, y:376},
   {id:36, lv:43, name:"月桥柳岸",  old:"熔岩祭坛", tag:"jn", x:594, y:366},
@@ -222,9 +195,7 @@ const MAPS = [
   {id:43, lv:51, name:"石梁瀑",  old:"黑曜王座", tag:"jn", x:686, y:400},
   {id:44, lv:52, name:"海上花屿",old:"赤焰浮阁", tag:"jn", x:730, y:380, sea:true},
   {id:45, lv:53, name:"沙洲盐场",  old:"碧水方城", tag:"jn", x:712, y:352},
-  /* 大理 · 边陲主城 */
   {id:46, lv:54, name:"大理",      old:"沙瀑废村(大主城)", tag:"sw", type:"city", x:300, y:400, label:"主城"},
-  /* 大理域 · 西南边陲 */
   {id:47, lv:55, name:"月潭畔",  old:"冰棘荒原", tag:"sw", x:268, y:420},
   {id:48, lv:56, name:"云梯田",  old:"星霜六角台", tag:"sw", x:244, y:396},
   {id:49, lv:57, name:"石林阵",  old:"八阵荒营", tag:"sw", x:330, y:436},
@@ -239,79 +210,68 @@ const MAPS = [
   {id:58, lv:67, name:"藤桥寨",  old:"幽灯石室", tag:"sw", x:292, y:496},
   {id:59, lv:68, name:"椰林岸",  old:"土堡围城", tag:"sw", x:404, y:486},
   {id:60, lv:69, name:"珊瑚滩",old:"木栅庄园", tag:"sw", x:442, y:506, sea:true},
-  /* 摘星台 · 中立区 */
   {id:61, lv:70, name:"摘星台",    old:"环水花庭(中立区)", tag:"np", type:"hub", x:420, y:60, label:"中立区"},
 ];
 
-/* ═══ SVG 渲染 ═══ */
 (function render(){
   const svg = document.getElementById("worldmap");
   const NS = "http://www.w3.org/2000/svg";
-  const el = (t, attrs, parent) => { const n = document.createElementNS(NS, t); for (const k in attrs) n.setAttribute(k, attrs[k]); (parent||svg).appendChild(n); return n; };
+  const el = (t, attrs, parent) => { const n = document.createElementNS(NS, t); for (const k in attrs) n.setAttribute(k, attrs[k]); (parent || svg).appendChild(n); return n; };
 
-  // 域色块（风格化地貌，低透明度）
   const blobs = [
-    {fill:"rgba(74,155,196,.10)",  d:"M420 30 C540 20 700 30 720 100 C700 130 600 140 520 120 C460 110 420 80 420 30Z"},                    // 塞北雪原
-    {fill:"rgba(217,162,39,.10)",  d:"M40 90 C120 70 220 90 250 160 C220 210 120 220 60 190 C20 160 20 120 40 90Z"},                        // 大漠
-    {fill:"rgba(194,146,69,.10)",  d:"M270 120 C360 100 520 120 530 220 C520 300 460 330 380 320 C290 310 260 200 270 120Z"},               // 中原
-    {fill:"rgba(111,191,142,.10)", d:"M500 320 C600 300 720 330 730 400 C700 460 600 470 540 440 C500 410 490 360 500 320Z"},               // 江南
-    {fill:"rgba(224,86,47,.10)",   d:"M120 380 C220 350 360 380 400 440 C420 490 340 530 240 520 C150 510 110 440 120 380Z"},               // 西南
-    {fill:"rgba(217,162,39,.08)",  d:"M390 30 C440 20 470 40 460 80 C440 100 400 100 385 75 C375 50 375 40 390 30Z"},                       // 缥缈峰
+    {cls:"blob--sa", d:"M420 30 C540 20 700 30 720 100 C700 130 600 140 520 120 C460 110 420 80 420 30Z"},
+    {cls:"blob--dm", d:"M40 90 C120 70 220 90 250 160 C220 210 120 220 60 190 C20 160 20 120 40 90Z"},
+    {cls:"blob--zh", d:"M270 120 C360 100 520 120 530 220 C520 300 460 330 380 320 C290 310 260 200 270 120Z"},
+    {cls:"blob--jn", d:"M500 320 C600 300 720 330 730 400 C700 460 600 470 540 440 C500 410 490 360 500 320Z"},
+    {cls:"blob--sw", d:"M120 380 C220 350 360 380 400 440 C420 490 340 530 240 520 C150 510 110 440 120 380Z"},
+    {cls:"blob--dm", d:"M390 30 C440 20 470 40 460 80 C440 100 400 100 385 75 C375 50 375 40 390 30Z"},
   ];
-  for (const b of blobs) el("path", {d:b.d, fill:b.fill, stroke:"none"});
+  for (const b of blobs) el("path", {d:b.d, class:"blob " + b.cls});
 
-  // 域名标注
   const labels = [
-    {x:580, y:180, t:"塞北", s:"SAIBEI · SNOW"},
-    {x:120, y:230, t:"大漠", s:"DESERT"},
-    {x:390, y:170, t:"中原", s:"CENTRAL PLAINS", dy:-118},
-    {x:640, y:330, t:"江南", s:"JIANGNAN"},
-    {x:250, y:530, t:"西南", s:"SOUTHWEST"},
-    {x:420, y:35,  t:"摘星台", s:"NEUTRAL PEAK", cls:"domsub"},
+    {x:580, y:180, t:"塞北", s:"雪原"},
+    {x:120, y:230, t:"大漠", s:"流沙"},
+    {x:390, y:170, t:"中原", s:"腹地"},
+    {x:640, y:330, t:"江南", s:"水乡"},
+    {x:250, y:530, t:"西南", s:"边陲"},
+    {x:420, y:35,  t:"摘星台", s:"悬空圣地"},
   ];
   for (const L of labels) {
-    if (!L.cls) el("text", {x:L.x, y:L.y, class:"domlabel", "text-anchor":"middle"}).textContent = L.t;
+    if (L.t) el("text", {x:L.x, y:L.y, class:"domlabel", "text-anchor":"middle"}).textContent = L.t;
     el("text", {x:L.x, y:L.y + 14, class:"domsub", "text-anchor":"middle"}).textContent = L.s;
   }
 
-  // 传送链路（按地图 id 顺序 = 行进路线）
   const routePts = MAPS.map(m => [m.x, m.y]);
-  el("path", {d:"M" + routePts.map(p=>p.join(" ")).join(" L "), class:"route"});
+  el("path", {d:"M" + routePts.map(p => p.join(" ")).join(" L "), class:"route"});
 
-  // 节点
   for (const m of MAPS) {
     if (m.type === "city" || m.type === "hub") {
       el("circle", {cx:m.x, cy:m.y, r:14, class:"cityglow"});
       el("circle", {cx:m.x, cy:m.y, r:6,  class:"citydot"});
-      const t = el("text", {x:m.x, y:m.y - 12, class:"cityname", "text-anchor":"middle"});
-      t.textContent = m.name + (m.type==="hub" ? "" : "城");
-      const lv = el("text", {x:m.x, y:m.y + 20, class:"citylv", "text-anchor":"middle"});
-      lv.textContent = m.type==="hub" ? "Lv.70 中立" : "Lv." + m.lv + " 主城";
-      if (m.label) { const lab = el("text", {x:m.x, y:m.y + 32, class:"nodename", "text-anchor":"middle"}); lab.textContent = m.label; }
+      el("text", {x:m.x, y:m.y - 12, class:"cityname", "text-anchor":"middle"}).textContent = m.name + (m.type === "hub" ? "" : "城");
+      el("text", {x:m.x, y:m.y + 20, class:"citylv", "text-anchor":"middle"}).textContent = m.type === "hub" ? "70 级 · 中立" : m.lv + " 级主城";
+      if (m.label) el("text", {x:m.x, y:m.y + 32, class:"nodename", "text-anchor":"middle"}).textContent = m.label;
     } else {
       const cls = m.lv >= 55 ? "mnode high" : (m.lv <= 9 ? "mnode low" : "mnode");
       el("circle", {cx:m.x, cy:m.y, r:3, class:cls});
-      const t = el("text", {x:m.x, y:m.y + 11, class:"nodename", "text-anchor":"middle"});
-      t.textContent = m.name;
-      t.setAttribute("title", m.name + " · Lv." + m.lv);
+      el("text", {x:m.x, y:m.y + 11, class:"nodename", "text-anchor":"middle"}).textContent = m.name;
     }
   }
 })();
 
-/* ═══ 数据表渲染（四域分组） ═══ */
 (function renderTables(){
   const host = document.getElementById("tables");
   const groups = [
-    {title:"一 · 中原 · 洛阳门户（新手段 Lv.1-9 → 洛阳 Lv.10）", tag:"zh"},
-    {title:"二 · 洛阳域 · 中原腹地 / 大漠 / 巴蜀 / 塞北（Lv.11-39）", tag:"zh|dm|sn"},
-    {title:"三 · 苏州域 · 江南水乡（Lv.41-53 → 苏州域心）", tag:"jn"},
-    {title:"四 · 大理域 · 西南边陲（Lv.55-69）+ 摘星台中立区", tag:"sw|np"},
+    {title:"一 · 中原 · 洛阳门户（新手段 1-9 级 → 洛阳 10 级）", tag:"zh"},
+    {title:"二 · 洛阳域 · 中原腹地 / 大漠 / 巴蜀 / 塞北（11-39 级）", tag:"zh|dm|sn"},
+    {title:"三 · 苏州域 · 江南水乡（41-53 级 → 苏州域心）", tag:"jn"},
+    {title:"四 · 大理域 · 西南边陲（55-69 级）+ 摘星台中立区", tag:"sw|np"},
   ];
   let html = "";
   for (const g of groups) {
     const tags = g.tag.split("|");
-    const rows = MAPS.filter(m => tags.includes(m.tag)).sort((a,b)=>a.lv-b.lv);
-    html += `<div class="tblwrap" style="margin-bottom:12px"><table><thead><tr>
+    const rows = MAPS.filter(m => tags.includes(m.tag)).sort((a,b) => a.lv - b.lv);
+    html += `<div class="tblwrap"><table><thead><tr>
       <th style="width:56px">图号</th><th style="width:52px">等级</th><th style="width:150px">新名</th>
       <th style="width:150px">现名（对照）</th><th style="width:64px">域</th><th>备注</th></tr></thead><tbody>`;
     for (const m of rows) {
@@ -320,8 +280,8 @@ const MAPS = [
         ? (m.type === "hub" ? "中立区 · 三域共尊，势力争锋" : "主城 · 回城点 / 商店 / 帮会 / 传送枢纽")
         : (m.sea ? "跨海段（步行栈桥衔接）" : "");
       html += `<tr${isAnchor ? ' class="cityrow"' : ""}>
-        <td class="lv">${m.id}</td><td class="lv">${m.lv}</td><td>${m.name}${m.type==="city" ? "（主城）" : m.type==="hub" ? "（中立区）" : ""}</td>
-        <td class="old">${m.old}</td><td><span class="tag ${ZONES[m.tag].cls}">${ZONES[m.tag].label}</span></td><td style="color:var(--text-3);font-size:10.5px">${note}</td></tr>`;
+        <td class="lv">${m.id}</td><td class="lv">${m.lv}</td><td>${m.name}${m.type === "city" ? "（主城）" : m.type === "hub" ? "（中立区）" : ""}</td>
+        <td class="old">${m.old}</td><td><span class="tag ${ZONES[m.tag].cls}">${ZONES[m.tag].label}</span></td><td class="note">${note}</td></tr>`;
     }
     html += "</tbody></table></div>";
   }

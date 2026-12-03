@@ -10,28 +10,17 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 背包：11×6 格 + 悬停详情 + 底部三操作 ── */
-.wrap{position:relative;width:600px;height:460px}
-.wrap .panel-body{padding-inline:10px}
-.grid{display:grid;grid-template-columns:repeat(11,50px);gap:var(--gap-slot);justify-content:center}
-.slot .glyph{font-family:var(--font-display);font-size:19px}
-/* 拖拽示意：源格压暗 + 落点金色描边 */
-.slot--dragging{opacity:.32}
-.slot--target{border:var(--bw-2) solid var(--gold-3);box-shadow:inset 0 0 0 3px rgba(194,146,69,.25),var(--shadow-gold)}
-/* 丢弃模式：光标提示 */
-.bag-foot{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px}
-.bag-foot .btn{min-width:118px}
-.bag-foot .btn.warn{border-color:rgba(217,162,39,.65);color:#F3DEA6;background:linear-gradient(180deg,#3A2C10,#241A0A)}
-.count-line{display:flex;align-items:center;justify-content:space-between;margin:0 4px 8px;
-  font-size:11px;color:var(--text-4);letter-spacing:.06em}
-/* 悬停详情：每个物品格内嵌 .ipop（ui.css 组件），鼠标放上去即弹出 */
-/* 边缘格防出界：最左列左对齐、最右列右对齐；首行改向下弹 */
-.slot:nth-child(11n+1) .ipop{left:-4px;transform:none}
-.slot:nth-child(11n+1) .ipop::after{left:16px;transform:none}
-.slot:nth-child(11n) .ipop{left:auto;right:-4px;transform:none}
-.slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
-.slot:nth-child(-n+11) .ipop{bottom:auto;top:calc(100% + 10px)}
-.slot:nth-child(-n+11) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+/* ── 背包 600×460：容量行 + 11×6 格 + 底部操作（只写布局） ── */
+.bag{width:600px;height:460px;display:flex;flex-direction:column}
+.bag > .panel-body{flex:1 1 auto;min-height:0;padding-inline:10px}
+.bag-grid{display:grid;grid-template-columns:repeat(11,48px);gap:var(--gap-slot);justify-content:center}
+/* 速览气泡贴边定位：最左列左对齐、最右列右对齐、首行改向下弹 */
+.bag-grid .slot:nth-child(11n+1) .ipop{left:-4px;transform:none}
+.bag-grid .slot:nth-child(11n+1) .ipop::after{left:16px;transform:none}
+.bag-grid .slot:nth-child(11n) .ipop{left:auto;right:-4px;transform:none}
+.bag-grid .slot:nth-child(11n) .ipop::after{left:auto;right:16px;transform:none}
+.bag-grid .slot:nth-child(-n+11) .ipop{bottom:auto;top:calc(100% + 10px)}
+.bag-grid .slot:nth-child(-n+11) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
 </style>
 </head>
 <body>
@@ -40,35 +29,44 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div class="panel panel--rivet wrap">
+    <div class="panel panel--rivet bag">
       <div class="panel-head">
-        <span class="panel-eyebrow">BAG · B</span>
         <h2 class="panel-title">背包</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="panel-body">
-        <div class="count-line">
-          <span>34 / 77 格</span>
+        <div class="meta-line" style="width:558px;margin:0 auto 8px">
+          <span>容量 <span class="num">34 / 77</span> 格</span>
           <span>拖到窗口外丢弃 · 右键穿戴 · 左键使用</span>
         </div>
-
-        <div class="grid" id="bag"></div>
-
-        <div class="bag-foot">
-          <button class="btn btn--ghost">一键整理</button>
-          <button class="btn btn--gold">一键回收</button>
-          <button class="btn btn--ghost">自动使用</button>
-          <button class="btn btn--danger">丢 弃</button>
-        </div>
+        <div class="bag-grid" id="bag"></div>
       </div>
-              </div>
+      <div class="panel-foot">
+        <button class="btn btn--ghost">一键整理</button>
+        <button class="btn btn--ghost">自动使用</button>
+        <button class="btn btn--gold">一键回收</button>
+        <button class="btn btn--danger">丢 弃</button>
+      </div>
     </div>
+
+      <div class="onote">
+        <b>操作说明</b>
+        <ul>
+          <li><b>打开</b><span>界面底栏「背包 B」</span></li>
+          <li><b>关闭</b><span>点 × 或按 ESC</span></li>
+          <li><b>整理</b><span>点「一键整理」自动归位</span></li>
+          <li><b>回收</b><span>点「一键回收」两步确认，3 秒内不再点则自动取消</span></li>
+          <li><b>丢弃</b><span>把物品拖到窗口外</span></li>
+          <li><b>速览</b><span>鼠标悬停物品出速览卡</span></li>
+        </ul>
+      </div>
+  </div>
 
 </div></div>
 <script src="../stage.js"></script>
 <script>
-/* 生成 11×7 背包：有品质、有数量、有空格；一格处于拖拽、一格是落点。
-   每个物品格带 .ipop 悬停速览（图标与全站统一，品质边框用 slot--qN）。 */
+/* 生成 11×6 背包：有品质、有数量、有空格；一格处于拖拽、一格是落点。
+   每个物品格带 .ipop 悬停速览（品质边框走 slot--qN）。 */
 const ITEMS = [
   [0,'q5','屠','','屠龙·裂空','武器 · 40 级 · 传说',[['攻击','186'],['战斗力','2,140']],'回收 1,200 绑定元宝 · Ctrl 对比身上装备'],
   [1,'q3','盔','×1','青铜战盔','防具 · 头 · 35 级',[['物防','28-35']],'回收 260 绑定元宝'],
@@ -87,7 +85,7 @@ const ITEMS = [
   [36,'q5','刃','×1','倚天·寒芒','武器 · 40 级 · 传说',[['攻击','178'],['战斗力','2,050']],'回收 1,150 绑定元宝 · Ctrl 对比身上装备'],
   [40,'q1','布','×22','粗布','材料 · 缝纫',[['缝纫','防具/披风']],'回收 5 绑定元宝'],
   [44,'q4','弓','×1','鹰啸弓','武器 · 远程 · 39 级',[['攻击','152'],['战斗力','1,720']],'回收 820 绑定元宝'],
-  [47,'q2','书','×3','技能书·烈火剑法','秘籍 · 修炼',[['修炼','烈火剑法 Lv.1']],'右键使用 · 回收 50 绑定元宝'],
+  [47,'q2','书','×3','技能书·烈火剑法','秘籍 · 修炼',[['修炼','烈火剑法 1 级']],'右键使用 · 回收 50 绑定元宝'],
   [51,'q3','甲','×1','锁子甲','防具 · 衣 · 34 级',[['物防','36-44']],'回收 380 绑定元宝'],
   [55,'q2','丹','×6','小还丹','药品 · 解毒',[['效果','解除中毒']],'左键使用 · 回收 30 绑定元宝'],
   [58,'q1','草','×17','荒漠血草','任务 · 采集',[['用途','任务「采集荒漠血草」']],'任务物品 · 不可回收'],
@@ -102,18 +100,18 @@ const grid = document.getElementById('bag');
 let html = '';
 for (let i = 0; i < 66; i++){
   const it = ITEMS.find(x => x[0] === i);
-  const cls = i === 24 ? 'slot--dragging' : (i === 12 ? 'slot--target' : '');
+  const st = i === 24 ? ' slot--dragging' : (i === 12 ? ' slot--target' : '');
   if (it){
     const [, q, glyph, num, name, type, attrs, tip] = it;
     const pop = `<div class="ipop">
         <div class="nm" style="color:${QCOLOR[q]}">${name}</div>
-        <div class="tp">${type} · ${QLABEL[q]}</div>
+        <div class="tp">${type}${type.includes(QLABEL[q]) ? '' : ' · ' + QLABEL[q]}</div>
         ${attrs.map(([k,v]) => `<div class="at"><span>${k}</span><b>${v}</b></div>`).join('')}
         <div class="tip">${tip}</div>
       </div>`;
-    html += `<div class="slot slot--${q} ${cls}"><span class="glyph" style="color:${QCOLOR[q]}">${glyph}</span>${num ? `<span class="slot-num">${num}</span>` : ''}${pop}</div>`;
+    html += `<div class="slot slot--sm slot--${q}${st}"><span class="glyph" style="color:${QCOLOR[q]};font-size:18px">${glyph}</span>${num ? `<span class="slot-num">${num}</span>` : ''}${pop}</div>`;
   } else {
-    html += `<div class="slot slot--empty ${cls}"></div>`;
+    html += `<div class="slot slot--sm slot--empty${st}"></div>`;
   }
 }
 grid.innerHTML = html;

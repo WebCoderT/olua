@@ -10,142 +10,122 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 通用弹层拼版：确认 / 死亡 / 举报 / 引导 / 悬停 / Toast，一屏看全 ── */
-.sheet{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;
-  gap:34px;padding:64px 120px;align-items:start;justify-items:center;z-index:var(--z-dialog)}
-.cell{position:relative}
-.cell-t{position:absolute;left:0;top:-26px;font-family:var(--font-num);font-size:10px;
-  letter-spacing:.2em;color:var(--gold-2)}
+/* ── 通用弹层陈列：确认 / 死亡 / 举报 / 引导 / 悬停 + 飘字，一屏并列 ── */
+.sheet{position:absolute;inset:0;display:grid;grid-template-columns:auto auto;
+  grid-auto-rows:min-content;place-content:center;justify-items:center;align-items:stretch;
+  gap:34px;padding:60px 80px;z-index:var(--z-dialog)}
 .confirm{width:420px}
-.confirm .body{padding:6px 34px 0;text-align:center}
-.confirm .body p{font-size:13.5px;line-height:1.9;color:var(--text-2)}
-.confirm .acts{display:flex;justify-content:center;gap:14px;padding:20px 0 22px}
-.death{width:560px;text-align:center;padding:44px 40px 40px;
-  background:radial-gradient(120% 100% at 50% 0%,rgba(126,33,16,.32),rgba(12,7,4,.96) 62%)}
-.death h2{font-family:var(--font-display);font-weight:900;font-size:38px;letter-spacing:.34em;color:var(--ember-4);
-  text-shadow:0 0 30px rgba(224,86,47,.4)}
-.death p{margin-top:12px;font-size:12px;color:var(--text-3);letter-spacing:.1em}
-.death .acts{display:flex;justify-content:center;gap:16px;margin-top:26px}
-.death .acts .btn{width:196px;height:46px;letter-spacing:.22em;white-space:nowrap}
+.death{width:520px}
 .report{width:460px}
-.report .hint{font-size:11px;color:var(--text-4);text-align:center;padding:2px 0 12px}
-.cats{display:flex;justify-content:center;gap:10px;padding-bottom:14px}
-.cats .cat{height:30px;padding:0 14px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
-  font-size:12px;color:var(--text-3);background:rgba(0,0,0,.3)}
-.cats .cat.on{background:linear-gradient(180deg,var(--gold-4),var(--gold-3));border-color:var(--gold-5);
-  color:var(--text-on-gold)}
-.report .acts{display:flex;justify-content:center;gap:14px;padding:14px 0 4px}
-/* 引导：挖洞 + 气泡 */
-.guide{width:560px;height:240px;border-radius:var(--r-3);position:relative;overflow:hidden;
-  background:rgba(10,7,4,.86);border:var(--bw-1) solid var(--line-1)}
-.guide .hole{position:absolute;left:40px;top:56px;width:150px;height:90px;border-radius:var(--r-2);
-  border:var(--bw-2) solid var(--gold-3);box-shadow:0 0 0 2000px rgba(8,5,3,.78),var(--glow-gold)}
-.guide .hole-lbl{position:absolute;left:40px;top:160px;width:150px;text-align:center;font-size:10px;color:var(--text-4)}
-.guide .gb{position:absolute;right:26px;top:36px;width:300px;padding:14px 16px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--gold-2);background:rgba(23,16,9,.97);box-shadow:var(--shadow-panel)}
-.guide .gb h4{font-family:var(--font-display);font-size:14px;letter-spacing:.18em;color:var(--gold-4)}
-.guide .gb p{margin-top:7px;font-size:11.5px;line-height:1.75;color:var(--text-2)}
-.guide .gb .foot2{display:flex;align-items:center;justify-content:space-between;margin-top:12px}
-.guide .gb .prog{font-family:var(--font-num);font-size:10px;color:var(--text-4);letter-spacing:.12em}
-/* 悬停 + toast 列 */
-.sidecol{display:flex;flex-direction:column;align-items:center;gap:22px;padding-top:26px}
+.guide{width:560px}
+.feedback{width:600px;grid-column:span 2}
+/* 确认 / 死亡：正文居中，脚部固定 */
+.confirm .panel-body,.death .panel-body{display:grid;place-items:center;text-align:center}
+.confirm .panel-body p{font-size:var(--fs-13);line-height:var(--lh-loose);color:var(--text-2)}
+.death .panel-body p{font-size:var(--fs-12);line-height:var(--lh-loose);color:var(--text-3);letter-spacing:var(--ls-normal)}
+.panel-foot .btn{min-width:104px}
+/* 举报：分类页签 + 补充说明 */
+.report .tabs{padding-bottom:var(--sp-4)}
+.report .tab{flex:1;min-width:0;padding:0 var(--sp-3)}
+.report .panel-body .field{margin-top:var(--sp-2)}
+.report .panel-title{max-width:360px;margin-inline:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 引导：气泡正文 */
+.guide .panel-body{display:grid;place-items:center}
+.guide .panel-body p{font-size:var(--fs-13);line-height:var(--lh-loose);color:var(--text-2)}
+/* 悬停 + 飘字 */
+.feedback .panel-body{display:grid;grid-template-columns:240px 1fr;gap:var(--sp-6);align-items:start}
+.tips{display:flex;flex-direction:column;align-items:center;gap:var(--sp-4)}
+.toasts{display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-3);padding-top:var(--sp-2)}
 </style>
 </head>
 <body>
 <div class="stage"><div class="stage-inner">
   <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
-  <div class="stage-scrim" style="background:rgba(8,5,3,.8)"></div>
+  <div class="stage-scrim"></div>
 
   <div class="sheet">
 
-    <!-- 确认框 -->
-    <div class="cell confirm">
-      <span class="cell-t">CONFIRM · 危险操作二次确认</span>
-      <div class="panel panel--bracket">
-        <span class="corner"></span><span class="corner"></span><span class="corner"></span><span class="corner"></span>
-        <div class="panel-head" style="padding-bottom:6px">
-          <h2 class="panel-title" style="font-size:17px">销毁物品</h2>
-          <button class="panel-close" style="top:9px;right:9px" aria-label="关闭">×</button>
-        </div>
-        <div class="body">
-          <p>确定销毁「金创药（大）」×12？<br>销毁后无法恢复。</p>
-          <div class="acts">
-            <button class="btn btn--danger" style="min-width:110px">确 定</button>
-            <button class="btn btn--ghost" style="min-width:110px">取 消</button>
-          </div>
-        </div>
+    <div class="panel panel--rivet is-scroll confirm">
+      <div class="panel-head">
+        <h2 class="panel-title">销毁物品</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <p>确定销毁「金创药（大）」×12？<br>销毁后无法恢复。</p>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--danger">确 定</button>
+        <button class="btn btn--ghost">取 消</button>
       </div>
     </div>
 
-    <!-- 死亡 -->
-    <div class="cell">
-      <span class="cell-t">DEATH · 不可关闭，二选一复活</span>
-      <div class="panel panel--rivet death">
-        <h2>您已死亡</h2>
+    <div class="panel panel--rivet is-scroll death">
+      <div class="panel-head">
+        <h2 class="panel-title ember">您已死亡</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
         <p>可原地复活（消耗一枚还魂丹），或回到城内安全复活</p>
-        <div class="acts">
-          <button class="btn btn--primary">原地复活</button>
-          <button class="btn btn--ghost" style="border-color:var(--line-3)">安全复活</button>
-        </div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--primary">原地复活</button>
+        <button class="btn btn--ghost">安全复活</button>
       </div>
     </div>
 
-    <!-- 举报 -->
-    <div class="cell report">
-      <span class="cell-t">REPORT · 只提交管理端，不通知对方</span>
-      <div class="panel panel--bracket">
-        <span class="corner"></span><span class="corner"></span><span class="corner"></span><span class="corner"></span>
-        <div class="panel-head" style="padding-bottom:4px">
-          <h2 class="panel-title" style="font-size:16px">举报「拾荒者」</h2>
-          <button class="panel-close" style="top:8px;right:8px" aria-label="关闭">×</button>
+    <div class="panel panel--rivet is-scroll report">
+      <div class="panel-head">
+        <h2 class="panel-title">举报「拾荒者」</h2>
+        <p class="panel-sub">举报只提交给管理端人工处理，不会通知对方</p>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <div class="tabs">
+          <button class="tab is-on">骚扰辱骂</button>
+          <button class="tab">外挂刷资源</button>
+          <button class="tab">名字违规</button>
+          <button class="tab">其 他</button>
         </div>
-        <div class="panel-body" style="padding-top:0">
-          <p class="hint">举报只提交给管理端人工处理，不会通知对方</p>
-          <div class="cats">
-            <button class="cat on">骚扰辱骂</button>
-            <button class="cat">外挂刷资源</button>
-            <button class="cat">名字违规</button>
-            <button class="cat">其他</button>
-          </div>
-          <div class="field field--plain"><input class="input input--sm" placeholder="补充说明（可留空）"></div>
-          <div class="acts">
-            <button class="btn btn--gold btn--sm">提交举报</button>
-            <button class="btn btn--ghost btn--sm">取消</button>
-          </div>
-        </div>
+        <div class="field field--plain"><input class="input input--sm" placeholder="补充说明（可留空）"></div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--gold btn--sm">提交举报</button>
+        <button class="btn btn--ghost btn--sm">取 消</button>
       </div>
     </div>
 
-    <!-- 引导 + 悬停 + Toast -->
-    <div class="cell" style="justify-self:center">
-      <span class="cell-t">GUIDE / TIP / TOAST</span>
-      <div class="sidecol">
-        <div class="guide">
-          <div class="hole"></div>
-          <div class="hole-lbl">背包（B）</div>
-          <div class="gb">
-            <h4>打开背包</h4>
-            <p>点击底栏的「背包」或按 B 键。打怪掉落的物品都会进入背包，记得及时整理。</p>
-            <div class="foot2">
-              <span class="prog">STEP 2 / 6</span>
-              <span style="display:flex;gap:8px">
-                <button class="btn btn--xs btn--ghost">跳过</button>
-                <button class="btn btn--xs btn--gold">下一步</button>
-              </span>
-            </div>
+    <div class="panel panel--rivet is-scroll guide">
+      <div class="panel-head">
+        <h2 class="panel-title">打开背包</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <p>点击底栏的「背包」或按 B 键。打怪掉落的物品都会进入背包，记得及时整理。</p>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--sm btn--ghost">跳 过</button>
+        <button class="btn btn--sm btn--gold">下 一 步</button>
+      </div>
+    </div>
+
+    <div class="panel panel--rivet is-scroll feedback">
+      <div class="panel-head">
+        <h2 class="panel-title">提示与飘字</h2>
+        <p class="panel-sub">悬停详情贴边展示；飘字按结果分四态</p>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <div class="tips">
+          <div class="tip">
+            <div class="tip-head"><b style="color:var(--q-rare)">突刺</b><span class="badge">3 级</span></div>
+            <div class="tip-line"><span>类型</span><span>单体（敌方）</span></div>
+            <div class="tip-line"><span>魔法消耗</span><span>18</span></div>
+            <div class="tip-line"><span>冷却时间</span><span>5 秒</span></div>
+            <div class="tip-line"><span>使用距离</span><span>2 格</span></div>
+            <div class="tip-line"><span>冷却剩余</span><span>2.4 秒</span></div>
           </div>
         </div>
-
-        <div class="tip" style="width:250px">
-          <div class="tip-head"><b style="color:var(--q-rare)">突刺</b><span class="badge">lv.3</span></div>
-          <div class="tip-line"><span>类型</span><span>单体（敌方）</span></div>
-          <div class="tip-line"><span>魔法消耗</span><span>18</span></div>
-          <div class="tip-line"><span>冷却时间</span><span>5 秒</span></div>
-          <div class="tip-line"><span>使用距离</span><span>2 格</span></div>
-          <div class="tip-line"><span>冷却剩余</span><span>2.4 秒</span></div>
-        </div>
-
-        <div style="display:flex;flex-direction:column;gap:9px;align-items:center">
+        <div class="toasts">
           <span class="toast"><span class="dot"></span>已到达目的地</span>
           <span class="toast toast--ok">拾取 屠龙·裂空</span>
           <span class="toast toast--err">距离太远，请靠近后再拾取</span>
@@ -154,8 +134,14 @@
       </div>
     </div>
 
-  </div>
+</div>
 
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>触发</b><span>销毁 / 举报 / 死亡复活 / 新手引导由对应操作弹出，无独立入口</span></li>
+    <li><b>关闭</b><span>右上 ×；死亡须二选一复活，引导可「跳过」</span></li>
+    <li><b>核心操作</b><span>危险操作点「确定」二次确认；举报先选分类再「提交举报」；引导「下一步」共 6 步</span></li>
+    <li><b>提示</b><span>悬停物品出详情卡；结果飘字 3 秒自动消失</span></li>
+  </ul></div>
 </div></div>
 <script src="../stage.js"></script>
 </body>

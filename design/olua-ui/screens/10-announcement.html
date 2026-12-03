@@ -10,29 +10,22 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 公告板 720×500：左列表 + 右详情 ── */
-.board{position:relative;width:720px;height:460px}
-.board-body{display:grid;grid-template-columns:280px 1fr;gap:14px;height:388px;padding:0 18px}
-.bl{display:flex;flex-direction:column;gap:6px;overflow:auto;padding-right:4px}
-.bi{position:relative;padding:10px 12px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-1);
-  background:rgba(0,0,0,.24);cursor:pointer;transition:.2s}
-.bi:hover{border-color:var(--line-3)}
-.bi.on{border-color:var(--gold-3);background:linear-gradient(90deg,rgba(194,146,69,.14),transparent)}
-.bi .t{font-size:13px;color:var(--text-1);padding-right:16px;line-height:1.4}
-.bi .m{font-size:10.5px;color:var(--text-4);margin-top:4px;letter-spacing:.04em}
-.bi .dot{position:absolute;right:10px;top:12px}
-.br{display:flex;flex-direction:column;border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);
-  background:rgba(0,0,0,.3);overflow:hidden}
-.br-head{padding:14px 18px 10px;border-bottom:var(--bw-1) solid var(--line-1)}
-.br-head h3{font-family:var(--font-display);font-size:17px;letter-spacing:.14em;color:var(--gold-5)}
-.br-head .m{font-size:11px;color:var(--text-4);margin-top:5px;letter-spacing:.06em}
-.br-body{flex:1;overflow:auto;padding:14px 18px;font-size:13px;line-height:2;color:var(--text-2)}
-.br-body p{margin-bottom:12px}
-/* ── 公告详情强提示弹窗 640×460（announcementNoticeDialogLayout）：标题 560×26 + 正文 576×350 ── */
-.notice{position:relative;width:640px;height:460px;display:none;flex-direction:column}
-.notice-body{height:350px;overflow:auto;padding:0 18px;font-size:13px;line-height:2;color:var(--text-2);
-  border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);background:rgba(0,0,0,.3)}
-.notice-body p{margin-bottom:12px}
+.board{position:relative;width:600px;height:480px}
+.board-body{display:grid;grid-template-columns:200px 1fr;gap:14px;height:397px}
+.bl{min-height:0;padding-right:4px}
+.bi{width:100%;height:auto;min-height:52px;padding:8px 10px;text-align:left}
+.br{display:flex;flex-direction:column;overflow:hidden;min-height:0;height:100%}
+.br-head{padding:12px 16px 10px}
+.br-head .h3{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.br-meta{margin-top:5px}
+.br-body{flex:1;min-height:0;padding:12px 16px}
+.br-body p,.notice-body p{margin-bottom:10px}
+.notice{position:relative;width:600px;height:460px;display:none}
+.notice .panel-title{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notice-meta{display:flex;align-items:center;gap:var(--sp-4);margin-bottom:12px}
+.notice-body{display:flex;flex-direction:column;justify-content:center;padding-top:2px}
+.notice-body p{margin-bottom:14px}
+.notice .panel-foot .btn{min-width:180px}
 </style>
 </head>
 <body>
@@ -43,79 +36,101 @@
   <div class="layer layer--dialog center">
     <div class="panel panel--rivet board">
       <div class="panel-head">
-        <span class="panel-eyebrow">ANNOUNCEMENT</span>
         <h2 class="panel-title">公告板</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="board-body">
-        <div class="bl scroll">
-          <div class="bi on">
-            <div class="t">11.20 全新跨服沙城战开启</div>
-            <div class="m">重要 · 11.18 10:00 → 11.25 24:00</div>
+
+      <div class="panel-body board-body">
+        <div class="list bl scroll">
+          <button class="row row--active bi">
+            <div class="row-main">
+              <span class="row-name">11.20 全新跨服沙城战开启</span>
+              <span class="row-sub">重要 · 11.18 10:00 → 11.25 24:00</span>
+            </div>
             <span class="dot"></span>
-          </div>
-          <div class="bi">
-            <div class="t">旧服角色找回通道开放</div>
-            <div class="m">普通 · 11.12 → 长期有效</div>
-          </div>
-          <div class="bi">
-            <div class="t">11.12 全服热更：攻城掉落上调</div>
-            <div class="m">普通 · 11.12 → 长期有效</div>
-          </div>
-          <div class="bi">
-            <div class="t">外挂与脚本处理公告（第三批）</div>
-            <div class="m">重要 · 11.05 → 长期有效</div>
-          </div>
-          <div class="bi">
-            <div class="t">新区「苍穹三区」开放预告</div>
-            <div class="m">普通 · 11.02 → 长期有效</div>
-          </div>
+          </button>
+          <button class="row bi">
+            <div class="row-main">
+              <span class="row-name">旧服角色找回通道开放</span>
+              <span class="row-sub">普通 · 11.12 → 长期有效</span>
+            </div>
+          </button>
+          <button class="row bi">
+            <div class="row-main">
+              <span class="row-name">11.12 全服热更：攻城掉落上调</span>
+              <span class="row-sub">普通 · 11.12 → 长期有效</span>
+            </div>
+          </button>
+          <button class="row bi">
+            <div class="row-main">
+              <span class="row-name">外挂与脚本处理公告（第三批）</span>
+              <span class="row-sub">重要 · 11.05 → 长期有效</span>
+            </div>
+          </button>
+          <button class="row bi">
+            <div class="row-main">
+              <span class="row-name">新区「苍穹三区」开放预告</span>
+              <span class="row-sub">普通 · 11.02 → 长期有效</span>
+            </div>
+          </button>
         </div>
 
-        <div class="br">
+        <div class="card br">
           <div class="br-head">
-            <h3>11.20 全新跨服沙城战开启</h3>
-            <div class="m">重要 · 11.18 10:00 → 11.25 24:00</div>
+            <h3 class="h3">11.20 全新跨服沙城战开启</h3>
+            <div class="tiny muted br-meta">重要 · 11.18 10:00 → 11.25 24:00</div>
           </div>
-          <div class="br-body scroll">
-            <p>本届沙城战首次开放<b style="color:var(--gold-4)">跨服匹配</b>：三个区服的行会将混编对战，皇城归属全服唯一。</p>
+          <div class="divider"></div>
+          <div class="br-body scroll muted">
+            <p>本届沙城战首次开放<b class="gold">跨服匹配</b>：三个区服的行会将混编对战，皇城归属全服唯一。</p>
             <p>报名窗口：11.18 10:00 起，各行会会长在帮会面板提交名单，11.19 24:00 截止；未满 8 人的行会将被合并到候补池。</p>
-            <p>本届奖励上调：城主任命金 <b style="color:var(--gold-4)">×3</b>，参战行会成员均可领取绑元分红；MVP 队伍全员获得限定称号「破军」。</p>
+            <p>本届奖励上调：城主任命金 <b class="gold">×3</b>，参战行会成员均可领取绑元分红；全场最佳队伍全员获得限定称号「破军」。</p>
             <p>战斗规则与上届一致：摧毁雕像后进入皇宫并坚持 15 分钟即占领；复活点争夺机制照旧，请提前布置药品与回城卷。</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- 进服强提示公告（详情弹窗）：默认隐藏，#state=notice 直达 -->
-    <div class="panel panel--rivet notice">
+    <div class="panel panel--rivet is-scroll notice">
       <div class="panel-head">
-        <span class="panel-eyebrow">NOTICE</span>
         <h2 class="panel-title">11.20 全新跨服沙城战开启</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
-      <div class="panel-body" style="display:flex;flex-direction:column;gap:12px">
-        <div class="notice-body scroll">
-          <p style="font-size:11px;color:var(--text-4);letter-spacing:.08em">重要 · 2026.11.18 10:00 → 11.25 24:00</p>
-          <p>本届沙城战首次开放<b style="color:var(--gold-4)">跨服匹配</b>：三个区服的行会将混编对战，皇城归属全服唯一。</p>
-          <p>报名窗口：11.18 10:00 起，各行会会长在帮会面板提交名单，11.19 24:00 截止；未满 8 人的行会将被合并到候补池。</p>
-          <p>本届奖励上调：城主任命金 <b style="color:var(--gold-4)">×3</b>，参战行会成员均可领取绑元分红；MVP 队伍全员获得限定称号「破军」。</p>
-          <p>战斗规则与上届一致：摧毁雕像后进入皇宫并坚持 15 分钟即占领；复活点争夺机制照旧，请提前布置药品与回城卷。</p>
-        </div>
-        <div style="display:flex;justify-content:center">
-          <button class="btn btn--gold" style="min-width:180px">知道了</button>
-        </div>
+      <div class="panel-body scroll muted notice-body">
+        <div class="notice-meta"><span class="tag tag--ember">重要</span><span class="tiny">2026.11.18 10:00 → 11.25 24:00</span></div>
+        <p>本届沙城战首次开放<b class="gold">跨服匹配</b>：三个区服的行会将混编对战，皇城归属全服唯一。</p>
+        <p>报名窗口：11.18 10:00 起，各行会会长在帮会面板提交名单，11.19 24:00 截止；未满 8 人的行会将被合并到候补池。</p>
+        <p>本届奖励上调：城主任命金 <b class="gold">×3</b>，参战行会成员均可领取绑元分红；全场最佳队伍全员获得限定称号「破军」。</p>
+        <p>战斗规则与上届一致：摧毁雕像后进入皇宫并坚持 15 分钟即占领；复活点争夺机制照旧，请提前布置药品与回城卷。</p>
+      </div>
+      <div class="panel-foot">
+        <button class="btn btn--gold">知道了</button>
       </div>
     </div>
   </div>
 
+  <div class="onote">
+    <b>操作说明</b>
+    <ul>
+      <li><b>打开</b><span>主界面底栏「公告」，进服强提示也会自动弹出</span></li>
+      <li><b>关闭</b><span>右上 × 或退出键</span></li>
+      <li><b>阅读</b><span>左列选择公告，右侧显示标题、时间与全文</span></li>
+      <li><b>强提示</b><span>进服公告弹窗点「知道了」关闭，不进入公告板</span></li>
+      <li><b>兜底</b><span>长标题省略；全文超出时右侧区域滚动</span></li>
+    </ul>
+  </div>
 </div></div>
 <script src="../stage.js"></script>
 <script>
-if (/state=notice/.test(location.hash)){
-  document.querySelector('.board').style.display = 'none';
-  document.querySelector('.notice').style.display = 'flex';
+const board = document.querySelector('.board');
+const notice = document.querySelector('.notice');
+function applyState(){
+  const on = /state=notice/.test(location.hash);
+  board.style.display = on ? 'none' : '';
+  notice.style.display = on ? 'flex' : 'none';
 }
+applyState();
+window.addEventListener('hashchange', applyState);
 </script>
 </body>
 </html>

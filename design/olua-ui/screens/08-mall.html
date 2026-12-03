@@ -10,41 +10,19 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 商城 850×460：余额条 + 分类页签 + 3×2 商品卡 + 分页 ── */
-.mall{position:relative;width:850px;height:460px}
-.mall-head{display:flex;align-items:center;justify-content:space-between;padding:0 4px 12px}
-.mall-head h2{font-family:var(--font-display);font-size:19px;letter-spacing:.3em;color:var(--text-1)}
-.mall-head h2::after{display:none}
-.balance{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3);
-  border:var(--bw-1) solid var(--line-2);border-radius:var(--r-pill);padding:7px 16px;background:rgba(0,0,0,.3)}
-.balance i{width:10px;height:10px;border-radius:2px;background:linear-gradient(140deg,var(--gold-4),var(--gold-2));display:block}
-.balance b{font-family:var(--font-num);font-size:14px;color:var(--gold-4);font-weight:400;letter-spacing:.04em}
-.mall-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
-.mall-tabs .tab{min-width:88px;height:28px;font-size:12.5px}
-.goods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;height:238px}
-.gcard{display:flex;flex-direction:column;padding:12px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--line-2);background:linear-gradient(170deg,var(--surface-3),var(--surface-2))}
-.gcard .top{display:flex;gap:10px;align-items:flex-start}
-/* 物品图标统一用 ui.css 的 .ibox（与背包同款品质边框），悬停弹 .ipop 速览 */
-/* 三列卡片防出界：左列左对齐、中列居中、右列右对齐 */
-.gcard:nth-child(3n+1) .ipop{left:-6px;transform:none}
-.gcard:nth-child(3n+1) .ipop::after{left:16px;transform:none}
-.gcard:nth-child(3n+2) .ipop{left:50%;transform:translateX(-50%)}
-.gcard:nth-child(3n) .ipop{left:auto;right:-6px;transform:none}
-.gcard:nth-child(3n) .ipop::after{left:auto;right:16px;transform:none}
-.gcard .nm{font-size:13.5px;color:var(--text-1)}
-.gcard .kind{font-size:10px;color:var(--text-4);margin-top:2px;letter-spacing:.08em}
-.gcard .stats{margin-top:8px;display:flex;flex-direction:column;gap:3px;font-size:10.5px;color:var(--text-3)}
-.gcard .stats .up{color:var(--amber)}
-.gcard .buy{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:8px}
-.gcard .price{font-family:var(--font-num);font-size:12.5px;color:var(--gold-4);letter-spacing:.04em;white-space:nowrap}
-.gcard.locked,.gcard.soldout{filter:grayscale(.55) brightness(.72)}
-.gcard .state{font-size:11px;color:var(--text-4)}
-.pager{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:14px}
-.pager .btn{min-width:64px}
-.pager .page{font-family:var(--font-num);font-size:12px;color:var(--text-3);letter-spacing:.1em;
-  border:var(--bw-1) solid var(--line-1);border-radius:var(--r-2);padding:7px 14px;background:rgba(0,0,0,.24)}
-.pager .btn:disabled{opacity:.45}
+.mall{position:relative;width:600px;height:480px}
+.mall-bar{display:flex;align-items:center;justify-content:space-between;padding:0 2px 12px}
+.mall-tabs{margin-bottom:12px}
+.goods{grid-template-columns:repeat(3,1fr);height:287px}
+.gcard{display:flex;flex-direction:column;padding:10px}
+.gcard-top{display:flex;align-items:flex-start;gap:var(--sp-4);min-height:40px}
+.gcard-id{min-width:0}
+.gcard-id .card-name,.gcard-id .card-meta{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gcard-stats{margin-top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--sp-2)}
+.gcard-buy{margin-top:auto;display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}
+.gcard-buy .tag{max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mall-pgn{margin-top:12px}
+.mall-pgn .total{max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -55,18 +33,17 @@
   <div class="layer layer--dialog center">
     <div class="panel panel--rivet mall">
       <div class="panel-head">
-        <span class="panel-eyebrow">MALL · M</span>
         <h2 class="panel-title">商城</h2>
         <button class="panel-close" aria-label="关闭">×</button>
       </div>
       <div class="panel-body">
 
-        <div class="mall-head">
-          <span class="cap">BINDING GOLD MALL</span>
-          <div class="balance"><i></i>绑定元宝 <b>12,480</b></div>
+        <div class="mall-bar">
+          <span class="cap">绑元商城</span>
+          <span class="balance"><i></i>绑定元宝 <b>12,480</b></span>
         </div>
 
-        <div class="mall-tabs">
+        <div class="tabs mall-tabs">
           <button class="tab is-on">常用</button>
           <button class="tab">药品</button>
           <button class="tab">装备</button>
@@ -74,74 +51,118 @@
           <button class="tab">礼包</button>
         </div>
 
-        <div class="goods">
-          <div class="gcard">
-            <div class="top">
-              <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--jade)">药</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（大）</div><div class="tp">药品 · 恢复 · 优秀</div><div class="at"><span>回复</span><b>800 生命</b></div><div class="tip">使用后恢复 800 生命</div></div></div>
-              <div><div class="nm">金创药（大）</div><div class="kind">药品 · 恢复 800 生命</div></div>
+        <div class="card-grid goods">
+          <article class="card card--ov gcard">
+            <div class="gcard-top">
+              <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--q-fine)">药</span>
+                <div class="ipop"><div class="nm" style="color:var(--q-fine)">金创药（大）</div><div class="tp">药品 · 恢复 · 精良</div><div class="at"><span>回复</span><b>800 生命</b></div><div class="tip">使用后恢复 800 生命</div></div>
+              </div>
+              <div class="gcard-id">
+                <div class="card-name">金创药（大）</div>
+                <div class="card-meta">药品 · 恢复 800 生命</div>
+              </div>
             </div>
-            <div class="stats"><span>今日 2 / 10</span><span class="up">全服剩 342 件</span></div>
-            <div class="buy"><span class="price">80 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
-          </div>
+            <div class="gcard-stats"><span class="tiny muted">今日 2 / 10</span><span class="badge badge--amber">全服剩 342 件</span></div>
+            <div class="gcard-buy"><span class="tag tag--gold">80 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
+          </article>
 
-          <div class="gcard">
-            <div class="top">
-              <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">魔</span><div class="ipop"><div class="nm" style="color:var(--q-rare)">魔法药（大）</div><div class="tp">药品 · 恢复 · 稀有</div><div class="at"><span>回复</span><b>600 法力</b></div><div class="tip">使用后恢复 600 法力</div></div></div>
-              <div><div class="nm">魔法药（大）</div><div class="kind">药品 · 恢复 600 法力</div></div>
+          <article class="card card--ov gcard">
+            <div class="gcard-top">
+              <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">魔</span>
+                <div class="ipop"><div class="nm" style="color:var(--q-rare)">魔法药（大）</div><div class="tp">药品 · 恢复 · 稀有</div><div class="at"><span>回复</span><b>600 法力</b></div><div class="tip">使用后恢复 600 法力</div></div>
+              </div>
+              <div class="gcard-id">
+                <div class="card-name">魔法药（大）</div>
+                <div class="card-meta">药品 · 恢复 600 法力</div>
+              </div>
             </div>
-            <div class="stats"><span>今日 0 / 10</span></div>
-            <div class="buy"><span class="price">60 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
-          </div>
+            <div class="gcard-stats"><span class="tiny muted">今日 0 / 10</span></div>
+            <div class="gcard-buy"><span class="tag tag--gold">60 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
+          </article>
 
-          <div class="gcard">
-            <div class="top">
-              <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">卷</span><div class="ipop"><div class="nm" style="color:var(--q-epic)">传送卷轴</div><div class="tp">常用 · 回城 / 换图 · 史诗</div><div class="at"><span>效果</span><b>自选目标地图</b></div><div class="tip">右键使用</div></div></div>
-              <div><div class="nm">传送卷轴</div><div class="kind">常用 · 回城 / 换图</div></div>
+          <article class="card card--ov gcard">
+            <div class="gcard-top">
+              <div class="ibox ibox--sm ibox--q4"><span class="glyph" style="color:var(--q-epic)">卷</span>
+                <div class="ipop"><div class="nm" style="color:var(--q-epic)">传送卷轴</div><div class="tp">常用 · 回城 / 换图 · 史诗</div><div class="at"><span>效果</span><b>自选目标地图</b></div><div class="tip">右键使用</div></div>
+              </div>
+              <div class="gcard-id">
+                <div class="card-name">传送卷轴</div>
+                <div class="card-meta">常用 · 回城 / 换图</div>
+              </div>
             </div>
-            <div class="stats"><span>全服剩 58 件</span></div>
-            <div class="buy"><span class="price">120 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
-          </div>
+            <div class="gcard-stats"><span class="badge badge--amber">全服剩 58 件</span></div>
+            <div class="gcard-buy"><span class="tag tag--gold">120 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
+          </article>
 
-          <div class="gcard locked">
-            <div class="top">
-              <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">铠</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">玄铁重铠</div><div class="tp">装备 · 防具 · 传说</div><div class="at"><span>物防</span><b>+86</b></div><div class="at"><span>需要等级</span><b>45</b></div><div class="tip">Lv.45 解锁购买</div></div></div>
-              <div><div class="nm">玄铁重铠</div><div class="kind">装备 · 物防 +86</div></div>
+          <article class="card card--ov card--dim gcard">
+            <div class="gcard-top">
+              <div class="ibox ibox--sm ibox--q5"><span class="glyph" style="color:var(--q-legend)">铠</span>
+                <div class="ipop"><div class="nm" style="color:var(--q-legend)">玄铁重铠</div><div class="tp">装备 · 防具 · 传说</div><div class="at"><span>物防</span><b>+86</b></div><div class="at"><span>需要等级</span><b>45</b></div><div class="tip">45 级解锁购买</div></div>
+              </div>
+              <div class="gcard-id">
+                <div class="card-name">玄铁重铠</div>
+                <div class="card-meta">装备 · 物防 +86</div>
+              </div>
             </div>
-            <div class="stats"><span>需要等级 45</span></div>
-            <div class="buy"><span class="state">Lv.45 解锁</span><button class="btn btn--xs" disabled>购 买</button></div>
-          </div>
+            <div class="gcard-stats"><span class="tiny muted">需要等级 45</span></div>
+            <div class="gcard-buy"><span class="card-meta">45 级解锁</span><button class="btn btn--xs" disabled>购 买</button></div>
+          </article>
 
-          <div class="gcard soldout">
-            <div class="top">
-              <div class="ibox ibox--sm ibox--q6"><span class="glyph" style="color:var(--ember-4)">礼</span><div class="ipop"><div class="nm" style="color:var(--ember-4)">沙城福利礼包</div><div class="tp">礼包 · 限时 · 神话</div><div class="at"><span>开出</span><b>随机装备 / 材料</b></div><div class="tip">每日限购 3 个</div></div></div>
-              <div><div class="nm">沙城福利礼包</div><div class="kind">礼包 · 限时</div></div>
+          <article class="card card--ov card--dim gcard">
+            <div class="gcard-top">
+              <div class="ibox ibox--sm ibox--q6"><span class="glyph" style="color:var(--q-myth)">礼</span>
+                <div class="ipop"><div class="nm" style="color:var(--q-myth)">沙城福利礼包</div><div class="tp">礼包 · 限时 · 神话</div><div class="at"><span>开出</span><b>随机装备 / 材料</b></div><div class="tip">每日限购 3 个</div></div>
+              </div>
+              <div class="gcard-id">
+                <div class="card-name">沙城福利礼包</div>
+                <div class="card-meta">礼包 · 限时</div>
+              </div>
             </div>
-            <div class="stats"><span>今日 3 / 3</span></div>
-            <div class="buy"><span class="state">今日买满</span><button class="btn btn--xs" disabled>购 买</button></div>
-          </div>
+            <div class="gcard-stats"><span class="tiny muted">今日 3 / 3</span></div>
+            <div class="gcard-buy"><span class="card-meta">今日买满</span><button class="btn btn--xs" disabled>购 买</button></div>
+          </article>
 
-          <div class="gcard">
-            <div class="top">
-              <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--amber)">洗</span><div class="ipop"><div class="nm" style="color:var(--amber)">洗点符</div><div class="tp">常用 · 重置属性点 · 优秀</div><div class="at"><span>效果</span><b>已分配属性点全数返还</b></div><div class="tip">右键使用</div></div></div>
-              <div><div class="nm">洗点符</div><div class="kind">常用 · 重置属性点</div></div>
+          <article class="card card--ov gcard">
+            <div class="gcard-top">
+              <div class="ibox ibox--sm ibox--q2"><span class="glyph" style="color:var(--amber)">洗</span>
+                <div class="ipop"><div class="nm" style="color:var(--amber)">洗点符</div><div class="tp">常用 · 重置属性点 · 精良</div><div class="at"><span>效果</span><b>已分配属性点全数返还</b></div><div class="tip">右键使用</div></div>
+              </div>
+              <div class="gcard-id">
+                <div class="card-name">洗点符</div>
+                <div class="card-meta">常用 · 重置属性点</div>
+              </div>
             </div>
-            <div class="stats"><span>今日 0 / 5</span></div>
-            <div class="buy"><span class="price">500 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
-          </div>
+            <div class="gcard-stats"><span class="tiny muted">今日 0 / 5</span></div>
+            <div class="gcard-buy"><span class="tag tag--gold">500 绑元</span><button class="btn btn--xs btn--gold">购 买</button></div>
+          </article>
         </div>
 
-        <div class="pager">
-          <button class="btn btn--sm btn--ghost" disabled>首 页</button>
-          <button class="btn btn--sm btn--ghost">上一页</button>
-          <span class="page">第 2 / 5 页</span>
-          <button class="btn btn--sm btn--ghost">下一页</button>
-          <button class="btn btn--sm btn--ghost">末 页</button>
+        <div class="pgn mall-pgn">
+          <button class="pg" disabled>‹</button>
+          <button class="pg">1</button>
+          <button class="pg pg--on">2</button>
+          <button class="pg">3</button>
+          <button class="pg">4</button>
+          <button class="pg">5</button>
+          <button class="pg">›</button>
+          <span class="total">共 28 件商品</span>
         </div>
 
       </div>
     </div>
   </div>
 
+  <div class="onote">
+    <b>操作说明</b>
+    <ul>
+      <li><b>打开</b><span>主界面底栏「商城」</span></li>
+      <li><b>关闭</b><span>右上 × 或退出键</span></li>
+      <li><b>分类</b><span>顶部页签切换常用 / 药品 / 装备 / 材料 / 礼包</span></li>
+      <li><b>购买</b><span>点商品卡「购买」扣绑元；限购或库存不足时按钮置灰</span></li>
+      <li><b>翻页</b><span>底部分页每页 6 件，点页码或前后箭头切换</span></li>
+      <li><b>兜底</b><span>商品名超长省略；余额过大按万显示</span></li>
+    </ul>
+  </div>
 </div></div>
 <script src="../stage.js"></script>
 </body>

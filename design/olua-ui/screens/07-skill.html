@@ -10,60 +10,25 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* ── 技能列表 380×440 + 设置快捷键 370×200 ── */
-.skill-dlg{position:relative;width:380px;height:440px}
-.skill-dlg .panel-body{padding-top:0}
-.pt-line{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px;
-  border-bottom:var(--bw-1) solid var(--line-1);margin-bottom:8px}
-.pt-line b{font-size:12px;color:var(--text-3);letter-spacing:.08em}
-.pt-line .num{font-size:16px;color:var(--gold-4)}
-.slist{display:flex;flex-direction:column;gap:7px;height:278px;overflow:auto;padding-right:4px}
-.srow{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:var(--r-2);
-  border:var(--bw-1) solid var(--line-1);background:rgba(0,0,0,.24)}
-.srow:hover{border-color:var(--line-2)}
-.srow.dim{filter:saturate(.4) brightness(.66)}
-.srow .ic-skill{width:40px;height:40px;border-radius:var(--r-1);display:grid;place-items:center;flex:0 0 auto;
-  font-family:var(--font-display);font-size:19px}
-.srow .mid{flex:1;min-width:0}
-.srow .nm{display:flex;align-items:baseline;gap:7px}
-.srow .nm b{font-size:13.5px;color:var(--text-1);font-weight:400}
-.srow .nm .lv{font-family:var(--font-num);font-size:10px;color:var(--gold-4)}
-.srow .nm .key{font-family:var(--font-num);font-size:9px;color:var(--text-4);margin-left:auto}
-.srow .ds{font-size:11px;color:var(--text-3);margin-top:2px;line-height:1.5;
-  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-/* 快捷键子弹窗 */
-.key-dlg{position:absolute;left:398px;top:150px;width:370px}
-.keys{display:flex;gap:10px;justify-content:center;padding:4px 0 6px}
-.keybtn{width:56px;height:52px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
-  background:linear-gradient(180deg,#2C2116,#1A1209);display:flex;flex-direction:column;align-items:center;
-  justify-content:center;gap:2px;font-family:var(--font-num);font-size:16px;color:var(--text-1);transition:.2s}
-.keybtn span{font-size:9px;color:var(--text-4);font-family:var(--font-ui)}
-.keybtn:hover{border-color:var(--gold-3)}
-.keybtn.on{border-color:var(--gold-4);color:var(--gold-5);box-shadow:var(--shadow-gold)}
-.keybtn.on span{color:var(--gold-4)}
-.key-hint{text-align:center;font-size:10.5px;color:var(--text-4);letter-spacing:.06em}
-/* ── 技能详情 620×560（#1711：后台配置尽量展示全 + 升级入口） ── */
-.skill-detail-dlg{position:absolute;left:800px;top:40px;width:620px;height:460px}
-.skill-detail-dlg .panel-body{padding-top:8px}
-.sd-head{display:flex;align-items:center;gap:14px;padding-bottom:10px;border-bottom:var(--bw-1) solid var(--line-1)}
-.sd-head .ic-skill{width:64px;height:64px;flex:0 0 auto;border-radius:var(--r-2);display:grid;place-items:center;
-  font-family:var(--font-display);font-size:28px;background:rgba(198,58,32,.18);
-  border:1px solid rgba(224,86,47,.55);color:var(--ember-4)}
-.sd-head .meta{min-width:0}
-.sd-head .meta b{display:block;font-size:16px;color:var(--text-1);font-weight:400}
-.sd-head .meta span{display:block;margin-top:4px;font-family:var(--font-num);font-size:12px;color:var(--gold-4)}
-.sd-scroll{height:252px;overflow:auto;padding-right:6px;margin-top:8px}
-.sd-sec{font-size:12px;color:var(--gold-4);letter-spacing:.08em;margin:10px 0 5px}
-.sd-sec:first-child{margin-top:2px}
-.sd-row{display:flex;align-items:baseline;gap:8px;min-height:22px;font-size:11px;line-height:1.5}
-.sd-row .k{flex:0 0 132px;color:var(--text-3)}
-.sd-row .v{flex:1;color:var(--text-1);font-family:var(--font-num)}
-.sd-row .v.muted{color:var(--text-4);font-family:var(--font-ui)}
-.sd-desc{font-size:11px;color:var(--text-2);line-height:1.55;margin:2px 0 6px}
-.sd-foot{display:flex;align-items:center;justify-content:space-between;
-  padding-top:10px;border-top:var(--bw-1) solid var(--line-1)}
-.sd-foot .pts{font-size:12px;color:var(--text-3)}
-.sd-foot .btn{min-width:120px}
+/* ── 技能 600×520 详情 + 520×380 列表 + 底部快捷栏（拖拽设键过程态）／只写布局 ── */
+.sk-row{display:flex;align-items:flex-start;gap:24px}
+.sk{width:520px;height:380px;margin-top:140px}
+.sk-pt{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:var(--sp-3)}
+.sk-list{display:flex;flex-direction:column;gap:var(--gap-row)}
+.sk-detail{width:600px;height:520px}
+.sd-head{display:flex;align-items:center;gap:var(--sp-7);margin-bottom:var(--sp-4)}
+.sd-head .ibox{width:56px;height:56px}
+.sd-meta{display:flex;flex-direction:column;gap:var(--sp-1);min-width:0}
+.sd-meta .h3{max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sd-sec{margin:var(--sp-6) 0 var(--sp-3)}
+.sd-desc{margin-bottom:var(--sp-2)}
+.sd-note{margin-bottom:var(--sp-3)}
+/* 底部快捷栏：常驻件，贴着舞台底边居中 */
+.hotbar{position:absolute;left:0;right:0;bottom:var(--sp-13);width:fit-content;margin:0 auto;
+  display:flex;align-items:center;gap:var(--sp-5);padding:var(--sp-6) var(--sp-8)}
+.hotbar-slot{position:relative}
+/* 拖拽源图标悬在落点槽位正上方，留出间隙以示正被拖入 */
+.drag-ghost{position:absolute;left:50%;top:calc(-100% - 16px);transform:translateX(-50%)}
 </style>
 </head>
 <body>
@@ -72,140 +37,152 @@
   <div class="stage-scrim"></div>
 
   <div class="layer layer--dialog center">
-    <div style="display:flex;align-items:flex-start">
+    <div class="sk-row">
 
-      <!-- 技能列表 -->
-      <div class="panel panel--rivet skill-dlg">
+      <div class="panel panel--rivet sk is-scroll">
         <div class="panel-head">
-          <span class="panel-eyebrow">SKILL · K</span>
           <h2 class="panel-title">技能</h2>
           <button class="panel-close" aria-label="关闭">×</button>
         </div>
-        <div class="panel-body">
-          <div class="pt-line"><b>技能点</b><span class="num">3</span></div>
-          <div class="slist scroll">
-            <div class="srow">
-              <div class="ic-skill" style="background:rgba(198,58,32,.18);border:1px solid rgba(224,86,47,.55);color:var(--ember-4)">斩</div>
-              <div class="mid">
-                <div class="nm"><b>烈火剑法</b><span class="lv">lv.4</span><span class="key">快捷键 1</span></div>
-                <div class="ds">挥出灼热剑气，对面前敌人造成 180% 伤害并点燃 3 秒。冷却 6 秒。</div>
-              </div>
-              <button class="btn btn--xs btn--gold">升级</button>
-            </div>
-
-            <div class="srow">
-              <div class="ic-skill" style="background:rgba(111,159,216,.16);border:1px solid rgba(111,159,216,.55);color:var(--q-rare)">刺</div>
-              <div class="mid">
-                <div class="nm"><b>突刺</b><span class="lv">lv.3</span><span class="key">快捷键 2</span></div>
-                <div class="ds">向前突进两格并刺击，命中后 1 秒内下一次攻击必定暴击。</div>
-              </div>
-              <button class="btn btn--xs btn--gold">升级</button>
-            </div>
-
-            <div class="srow">
-              <div class="ic-skill" style="background:rgba(111,191,142,.16);border:1px solid rgba(111,191,142,.55);color:var(--jade)">愈</div>
-              <div class="mid">
-                <div class="nm"><b>治愈术</b><span class="lv">lv.2</span><span class="key">快捷键 5</span></div>
-                <div class="ds">恢复 320 点生命，魔法消耗 40。队伍成员共享 50% 效果。</div>
-              </div>
-              <button class="btn btn--xs btn--gold">升级</button>
-            </div>
-
-            <div class="srow dim">
-              <div class="ic-skill" style="background:rgba(185,176,160,.12);border:1px solid var(--line-2);color:var(--q-common)">半月</div>
-              <div class="mid">
-                <div class="nm"><b>半月弯刀</b><span class="lv">未学习</span></div>
-                <div class="ds">开启等级 30 · 对周围敌人造成 140% 伤害。</div>
-              </div>
-            </div>
-
-            <div class="srow dim">
-              <div class="ic-skill" style="background:rgba(185,176,160,.12);border:1px solid var(--line-2);color:var(--q-common)">战</div>
-              <div class="mid">
-                <div class="nm"><b>战魂附体</b><span class="lv">未学习</span></div>
-                <div class="ds">开启等级 38 · 短时间内攻击力提升 20%。</div>
-              </div>
-            </div>
+        <div class="panel-body scroll">
+          <div class="sk-pt">
+            <span class="cap">技能点</span>
+            <span class="num gold">3</span>
           </div>
-        </div>
-              </div>
+          <div class="divider" style="margin-bottom:12px"></div>
+          <div class="sk-list">
 
-      <!-- 设置快捷键子弹窗 -->
-      <div class="panel panel--bracket key-dlg">
-        <span class="corner"></span><span class="corner"></span><span class="corner"></span><span class="corner"></span>
-        <div class="panel-head" style="padding:14px 18px 6px">
-          <h2 class="panel-title" style="font-size:16px">设置快捷键</h2>
-          <button class="panel-close" style="top:8px;right:8px" aria-label="关闭">×</button>
-        </div>
-        <div class="panel-body">
-          <p class="key-hint">选择一个键位，立即生效并关闭</p>
-          <div class="keys">
-            <button class="keybtn on">1<span>烈火剑法</span></button>
-            <button class="keybtn">2<span>突刺</span></button>
-            <button class="keybtn">3<span>空</span></button>
-            <button class="keybtn">4<span>空</span></button>
-            <button class="keybtn">5<span>治愈术</span></button>
+            <div class="row">
+              <div class="ibox ibox--sm ibox--q6"><span class="glyph" style="color:var(--q-myth)">斩</span></div>
+              <div class="row-main">
+                <span class="row-name">烈火剑法</span>
+                <span class="row-sub">4 级 · 挥出灼热剑气，对面前敌人造成 180% 伤害并点燃 3 秒</span>
+              </div>
+              <span class="badge badge--gold">键 1</span>
+              <button class="btn btn--xs btn--gold">升 级</button>
+            </div>
+
+            <div class="row">
+              <div class="ibox ibox--sm ibox--q3"><span class="glyph" style="color:var(--q-rare)">刺</span></div>
+              <div class="row-main">
+                <span class="row-name">突刺</span>
+                <span class="row-sub">3 级 · 向前突进两格并刺击，命中后 1 秒内下一次攻击必定暴击</span>
+              </div>
+              <span class="badge badge--gold">键 2</span>
+              <button class="btn btn--xs btn--gold">升 级</button>
+            </div>
+
+            <div class="row">
+              <div class="ibox ibox--sm ibox--q2 ibox--dragging"><span class="glyph" style="color:var(--q-fine)">愈</span></div>
+              <div class="row-main">
+                <span class="row-name">治愈术</span>
+                <span class="row-sub">2 级 · 恢复 320 点生命，魔法消耗 40，队伍成员共享 50% 效果</span>
+              </div>
+              <button class="btn btn--xs btn--gold">升 级</button>
+            </div>
+
+            <div class="row" style="opacity:.55">
+              <div class="ibox ibox--sm"><span class="glyph">半</span></div>
+              <div class="row-main">
+                <span class="row-name">半月弯刀</span>
+                <span class="row-sub">未学习 · 开启等级 30，对周围敌人造成 140% 伤害</span>
+              </div>
+              <span class="badge badge--muted">未学习</span>
+            </div>
+
+            <div class="row" style="opacity:.55">
+              <div class="ibox ibox--sm"><span class="glyph">战</span></div>
+              <div class="row-main">
+                <span class="row-name">战魂附体</span>
+                <span class="row-sub">未学习 · 开启等级 38，短时间内攻击力提升 20%</span>
+              </div>
+              <span class="badge badge--muted">未学习</span>
+            </div>
+
           </div>
         </div>
       </div>
 
-      <!-- 技能详情（#1711：点技能名称 / 说明打开；后台配置全量展示 + 升级） -->
-      <div class="panel panel--rivet skill-detail-dlg">
+      <div class="panel panel--rivet sk-detail is-scroll">
         <div class="panel-head">
-          <span class="panel-eyebrow">SKILL · DETAIL</span>
           <h2 class="panel-title">技能详情</h2>
           <button class="panel-close" aria-label="关闭">×</button>
         </div>
-        <div class="panel-body">
+        <div class="panel-body scroll scroll--fade">
           <div class="sd-head">
-            <div class="ic-skill">斩</div>
-            <div class="meta"><b>烈火剑法</b><span>熟练等级：4 级</span></div>
+            <div class="ibox ibox--q6"><span class="glyph" style="color:var(--q-myth);font-size:24px">斩</span></div>
+            <div class="sd-meta">
+              <span class="h3">烈火剑法</span>
+              <span class="tiny gold">熟练等级 4 级</span>
+            </div>
           </div>
+          <div class="divider"></div>
 
-          <div class="sd-scroll scroll">
-            <div class="sd-sec">基础信息</div>
-            <div class="sd-desc">挥出灼热剑气，对面前敌人造成 180% 伤害并点燃 3 秒。</div>
-            <div class="sd-row"><span class="k">技能类型</span><span class="v">主动（单体）</span></div>
-            <div class="sd-row"><span class="k">目标类型</span><span class="v">单体</span></div>
-            <div class="sd-row"><span class="k">职业</span><span class="v">战士</span></div>
-            <div class="sd-row"><span class="k">开启等级</span><span class="v">7</span></div>
-            <div class="sd-row"><span class="k">施法距离</span><span class="v">120 像素</span></div>
-            <div class="sd-row"><span class="k">释放行为</span><span class="v">攻击</span></div>
-            <div class="sd-row"><span class="k">施法动作</span><span class="v">attack_near</span></div>
+          <div class="section-title sd-sec">基础信息</div>
+          <p class="panel-sub sd-desc">挥出灼热剑气，对面前敌人造成 180% 伤害并点燃 3 秒。</p>
+          <dl class="kv"><dt>技能类型</dt><dd>主动（单体）</dd></dl>
+          <dl class="kv"><dt>目标类型</dt><dd>单体</dd></dl>
+          <dl class="kv"><dt>职业</dt><dd>战士</dd></dl>
+          <dl class="kv"><dt>开启等级</dt><dd>7</dd></dl>
+          <dl class="kv"><dt>施法距离</dt><dd>120 像素</dd></dl>
+          <dl class="kv"><dt>释放行为</dt><dd>攻击</dd></dl>
+          <dl class="kv"><dt>施法动作</dt><dd>近战攻击</dd></dl>
 
-            <div class="sd-sec">成长数值</div>
-            <div class="sd-row"><span class="k">熟练等级</span><span class="v">4 级</span></div>
-            <div class="sd-row"><span class="k">冷却 Lv.4</span><span class="v">6 秒</span></div>
-            <div class="sd-row"><span class="k">魔法消耗 Lv.4</span><span class="v">28</span></div>
-            <div class="sd-row"><span class="k">伤害系数 Lv.4</span><span class="v">×1.8</span></div>
+          <div class="section-title sd-sec">成长数值</div>
+          <dl class="kv"><dt>熟练等级</dt><dd>4 级</dd></dl>
+          <dl class="kv"><dt>冷却（4 级）</dt><dd>6 秒</dd></dl>
+          <dl class="kv"><dt>魔法消耗（4 级）</dt><dd>28</dd></dl>
+          <dl class="kv"><dt>伤害系数（4 级）</dt><dd>×1.8</dd></dl>
 
-            <div class="sd-sec">战斗特效</div>
-            <div class="sd-row"><span class="k">自带暴击率</span><span class="v">15%</span></div>
-            <div class="sd-row"><span class="k">自带暴击倍率</span><span class="v muted">无</span></div>
-            <div class="sd-row"><span class="k">无视防御</span><span class="v muted">无</span></div>
-            <div class="sd-row"><span class="k">二段连击</span><span class="v muted">无</span></div>
-            <div class="sd-row"><span class="k">击退距离</span><span class="v">40 像素</span></div>
-            <div class="sd-row"><span class="k">撞飞概率</span><span class="v">30%</span></div>
-            <div class="sd-row"><span class="k">拉人距离</span><span class="v muted">无</span></div>
-            <div class="sd-row"><span class="k">挂载状态</span><span class="v">不挂载</span></div>
-            <div class="sd-row"><span class="k">动作锁</span><span class="v muted">无</span></div>
-            <div class="sd-row"><span class="k">需要目标</span><span class="v">是</span></div>
-            <div class="sd-row"><span class="k">自动释放</span><span class="v">是</span></div>
+          <div class="section-title sd-sec">战斗特效</div>
+          <dl class="kv"><dt>自带暴击率</dt><dd>15%</dd></dl>
+          <dl class="kv"><dt>自带暴击倍率</dt><dd class="dim">无</dd></dl>
+          <dl class="kv"><dt>无视防御</dt><dd class="dim">无</dd></dl>
+          <dl class="kv"><dt>二段连击</dt><dd class="dim">无</dd></dl>
+          <dl class="kv"><dt>击退距离</dt><dd>40 像素</dd></dl>
+          <dl class="kv"><dt>撞飞概率</dt><dd>30%</dd></dl>
+          <dl class="kv"><dt>拉人距离</dt><dd class="dim">无</dd></dl>
+          <dl class="kv"><dt>挂载状态</dt><dd>不挂载</dd></dl>
+          <dl class="kv"><dt>动作锁</dt><dd class="dim">无</dd></dl>
+          <dl class="kv"><dt>需要目标</dt><dd>是</dd></dl>
+          <dl class="kv"><dt>自动释放</dt><dd>是</dd></dl>
 
-            <div class="sd-sec">特效槽位</div>
-            <div class="sd-row"><span class="k">攻击槽</span><span class="v">烈火斩击（fx/fire_slash）</span></div>
-            <div class="sd-row"><span class="k">—</span><span class="v muted">单次 · 人物上方 · 0.4 秒 · ×1 · 含方向偏移</span></div>
-            <div class="sd-row"><span class="k">目标槽</span><span class="v">灼烧印记（fx/burn_mark）</span></div>
-            <div class="sd-row"><span class="k">—</span><span class="v muted">循环 · 人物下方 · 3 秒 · ×0.8 · 无固定偏移</span></div>
-          </div>
-
-          <div class="sd-foot">
-            <span class="pts">剩余技能点：3</span>
-            <button class="btn btn--gold">升级</button>
-          </div>
+          <div class="section-title sd-sec">特效槽位</div>
+          <dl class="kv"><dt>攻击槽</dt><dd>烈火斩击</dd></dl>
+          <p class="tiny dim sd-note">单次 · 人物上方 · 0.4 秒 · ×1 · 含方向偏移</p>
+          <dl class="kv"><dt>目标槽</dt><dd>灼烧印记</dd></dl>
+          <p class="tiny dim sd-note">循环 · 人物下方 · 3 秒 · ×0.8 · 无固定偏移</p>
+        </div>
+        <div class="panel-foot">
+          <span class="tiny muted" style="margin-right:12px">剩余技能点：<span class="num gold">3</span></span>
+          <button class="btn btn--gold">升 级</button>
         </div>
       </div>
 
+    </div>
+
+    <div class="panel panel--veil hotbar">
+      <span class="cap">界面底栏 · 快捷栏</span>
+      <div class="slot slot--q6"><span class="glyph" style="color:var(--q-myth);font-size:19px">斩</span><span class="slot-key">1</span></div>
+      <div class="slot slot--q3"><span class="glyph" style="color:var(--q-rare);font-size:19px">刺</span><span class="slot-key">2</span></div>
+      <div class="hotbar-slot">
+        <div class="slot slot--empty slot--target"><span class="slot-key">3</span></div>
+        <div class="slot slot--q2 slot--dragging drag-ghost"><span class="glyph" style="color:var(--q-fine);font-size:19px">愈</span></div>
+      </div>
+      <div class="slot slot--empty"><span class="slot-key">4</span></div>
+      <div class="slot slot--empty"><span class="slot-key">5</span></div>
+    </div>
+
+    <div class="onote">
+      <b>操作说明</b>
+      <ul>
+        <li><b>打开</b><span>界面底栏「技能 K」</span></li>
+        <li><b>关闭</b><span>点 × 或按 ESC</span></li>
+        <li><b>查看详情</b><span>单击技能图标</span></li>
+        <li><b>升级</b><span>点「升级」消耗技能点</span></li>
+        <li><b>设置快捷键</b><span>按住技能图标拖到快捷栏槽位</span></li>
+        <li><b>卸下</b><span>把槽位图标拖回技能列表</span></li>
+      </ul>
     </div>
   </div>
 
