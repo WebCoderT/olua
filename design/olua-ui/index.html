@@ -112,12 +112,19 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <a href="#motion">动效 · 层级 · 舞台</a>
 
   <h4>组件</h4>
-  <a href="#c-panel">面板与弹窗骨架</a>
-  <a href="#c-btn">按钮 · 表单</a>
-  <a href="#c-form">下拉 · 开关 · 步进 · 分页</a>
-  <a href="#c-list">页签 · 列表 · 卡片</a>
-  <a href="#c-slot">格子 · 进度 · 角标</a>
-  <a href="#c-feedback">提示 · 空态 · 飘字</a>
+  <a href="#c-panel">Panel 面板</a>
+  <a href="#c-btn">Button 按钮</a>
+  <a href="#c-input">Input 输入框</a>
+  <a href="#c-select">Select 下拉</a>
+  <a href="#c-cksw">勾选 · 单选 · 开关</a>
+  <a href="#c-stepper">步进 · 分页</a>
+  <a href="#c-list">List 列表</a>
+  <a href="#c-card">Card 卡片</a>
+  <a href="#c-tag">Tag · Badge · Dot</a>
+  <a href="#c-slot">Slot · Ibox 格子</a>
+  <a href="#c-bar">Bar · Orb 进度</a>
+  <a href="#c-avt">Avatar 头像</a>
+  <a href="#c-feedback">Toast · Tip · Empty</a>
 
   <h4>界面（31）</h4>
   <div id="nav-screens"></div>
@@ -197,9 +204,9 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 组件 ══════════ -->
   <section id="c-panel">
-    <div class="sec-head"><span class="idx">05</span><h2>面板与弹窗骨架</h2><p>32 个弹窗共用一套：铆钉四角 + 居中标题 + 右上关闭</p></div>
+    <div class="sec-head"><span class="idx">05</span><h2>Panel 面板</h2><p>弹窗骨架：组成件全部可拆卸，没有内容就不渲染</p></div>
     <div class="box">
-      <div class="box-t">PANEL · 600×420（标准弹窗）</div>
+      <div class="box-t">基础用法 · PANEL--RIVET 600×420</div>
       <div class="panel panel--rivet" style="width:600px;height:420px;display:flex;flex-direction:column">
         <div class="panel-head">
           <span class="panel-eyebrow">SECTION 01</span>
@@ -215,8 +222,54 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
         </div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>组成件</th><th>类名</th><th>说明</th></tr>
+      <tr><td>面板皮</td><td>.panel--rivet / --bracket / --veil / --flat</td><td>铆钉四角（默认） / L 形铜条（大面板） / 玻璃模糊 / 平板，四选一</td></tr>
+      <tr><td>头区</td><td>.panel-head</td><td>必渲染；内含 title / sub / eyebrow / close</td></tr>
+      <tr><td>标题</td><td>.panel-title</td><td>必渲染</td></tr>
+      <tr><td>副标题</td><td>.panel-sub</td><td>可拆卸，没有就不写</td></tr>
+      <tr><td>左上编号</td><td>.panel-eyebrow</td><td>可拆卸</td></tr>
+      <tr><td>关闭钮</td><td>.panel-close</td><td>可拆卸（个别常驻面板不带）</td></tr>
+      <tr><td>正文</td><td>.panel-body</td><td>必渲染；自定义容器用 .body + :last-child 自动兜底安全距离</td></tr>
+      <tr><td>滚动骨架</td><td>.panel.is-scroll</td><td>加在 .panel 上：head/foot 固定，.panel-body 自身滚动</td></tr>
+      <tr><td>脚部</td><td>.panel-foot</td><td>可拆卸：只放确认/取消等真操作；没有内容就不渲染（:empty 自动隐藏）</td></tr>
+    </table>
+    <div class="box" style="margin-top:16px">
+      <div class="box-t">滚动 + 可删除脚部 · .is-scroll + .panel-foot</div>
+      <div class="stack" style="align-items:flex-start;gap:26px">
+        <div class="panel panel--rivet is-scroll" style="width:380px;height:360px">
+          <div class="panel-head"><h3 class="panel-title">有脚部</h3><p class="panel-sub">正文滚动 · 脚部固定</p><button class="panel-close" aria-label="关闭">×</button></div>
+          <div class="panel-body scroll"><div class="list">
+            <div class="row"><span class="badge">1</span><div class="row-main"><span class="row-name">行内容 1</span></div></div>
+            <div class="row"><span class="badge">2</span><div class="row-main"><span class="row-name">行内容 2</span></div></div>
+            <div class="row"><span class="badge">3</span><div class="row-main"><span class="row-name">行内容 3</span></div></div>
+            <div class="row"><span class="badge">4</span><div class="row-main"><span class="row-name">行内容 4</span></div></div>
+            <div class="row"><span class="badge">5</span><div class="row-main"><span class="row-name">行内容 5</span></div></div>
+            <div class="row"><span class="badge">6</span><div class="row-main"><span class="row-name">行内容 6</span></div></div>
+            <div class="row"><span class="badge">7</span><div class="row-main"><span class="row-name">行内容 7</span></div></div>
+            <div class="row"><span class="badge">8</span><div class="row-main"><span class="row-name">行内容 8</span></div></div>
+            <div class="row"><span class="badge">9</span><div class="row-main"><span class="row-name">行内容 9</span></div></div>
+          </div></div>
+          <div class="panel-foot"><button class="btn btn--gold">确认回收</button><button class="btn btn--ghost">取消</button></div>
+        </div>
+        <div class="panel panel--rivet is-scroll" style="width:380px;height:360px">
+          <div class="panel-head"><h3 class="panel-title">没有脚部</h3><p class="panel-sub">脚部没内容就不渲染</p><button class="panel-close" aria-label="关闭">×</button></div>
+          <div class="panel-body scroll"><div class="list">
+            <div class="row"><span class="badge">1</span><div class="row-main"><span class="row-name">行内容 1</span></div></div>
+            <div class="row"><span class="badge">2</span><div class="row-main"><span class="row-name">行内容 2</span></div></div>
+            <div class="row"><span class="badge">3</span><div class="row-main"><span class="row-name">行内容 3</span></div></div>
+            <div class="row"><span class="badge">4</span><div class="row-main"><span class="row-name">行内容 4</span></div></div>
+            <div class="row"><span class="badge">5</span><div class="row-main"><span class="row-name">行内容 5</span></div></div>
+            <div class="row"><span class="badge">6</span><div class="row-main"><span class="row-name">行内容 6</span></div></div>
+            <div class="row"><span class="badge">7</span><div class="row-main"><span class="row-name">行内容 7</span></div></div>
+            <div class="row"><span class="badge">8</span><div class="row-main"><span class="row-name">行内容 8</span></div></div>
+            <div class="row"><span class="badge">9</span><div class="row-main"><span class="row-name">行内容 9</span></div></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
     <div class="box">
-      <div class="box-t">PANEL · BRACKET（大面板：商城 / 公告 / 地图）</div>
+      <div class="box-t">PANEL--BRACKET（大面板：商城 / 公告 / 地图）</div>
       <div class="panel panel--bracket" style="width:520px;height:120px;display:grid;place-items:center;color:var(--text-3);font-size:12px">
         <span class="corner"></span><span class="corner"></span><span class="corner"></span><span class="corner"></span>
         L 形铜条包角，比铆钉克制，用于整块画像与地图
@@ -225,88 +278,145 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   </section>
 
   <section id="c-btn">
-    <div class="sec-head"><span class="idx">06</span><h2>按钮 · 表单</h2><p>三种体量：48 主行动 / 36 常规 / 24 行内</p></div>
+    <div class="sec-head"><span class="idx">06</span><h2>Button 按钮</h2><p>type × size 两个维度：四种类型、四档尺寸，全部可禁用</p></div>
     <div class="box">
-      <div class="box-t">BUTTON</div>
+      <div class="box-t">TYPE · 类型</div>
       <div class="stack">
-        <button class="btn btn--primary" style="width:240px">进 入 游 戏</button>
+        <button class="btn btn--primary" style="width:220px">进 入 游 戏</button>
         <button class="btn btn--gold">常规金</button>
         <button class="btn">常规</button>
         <button class="btn btn--ghost">次要</button>
         <button class="btn btn--danger">危险</button>
-        <button class="btn btn--sm">小按钮</button>
-        <button class="btn btn--xs btn--danger">删除</button>
-        <button class="btn" disabled>置灰</button>
       </div>
     </div>
     <div class="box">
-      <div class="box-t">FORM</div>
+      <div class="box-t">SIZE · 尺寸（48 主行动 / 36 常规 / 28 行内 / 24 迷你）+ BLOCK + 禁用</div>
+      <div class="stack">
+        <button class="btn btn--sm">sm 28</button>
+        <button class="btn btn--xs">xs 24</button>
+        <button class="btn btn--xs btn--danger">删除</button>
+        <button class="btn" disabled>置灰</button>
+        <button class="btn btn--block" style="width:240px">block 撑满</button>
+        <span class="icon-btn"><svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M224,128a8,8,0,0,1-8,8H136v80a8,8,0,0,1-16,0V136H40a8,8,0,0,1,0-16h80V40a8,8,0,0,1,16,0v80h80A8,8,0,0,1,224,128Z"/></svg></span>
+        <span class="icon-btn"><svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M205.66,194.61a8,8,0,0,1-11.32,11.31L147.31,159A71.64,71.64,0,0,1,104,176a72,72,0,1,1,72-72,71.64,71.64,0,0,1-17,43.28ZM104,160a56,56,0,1,0-56-56A56,56,0,0,0,104,160Z"/></svg></span>
+      </div>
+    </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名 / 取值</th><th>说明</th></tr>
+      <tr><td>type</td><td>默认 / --primary / --gold / --ghost / --danger</td><td>朱红只给主行动，金给确认类，ghost 次要，danger 危险操作</td></tr>
+      <tr><td>size</td><td>默认 36 / --sm 28 / --xs 24；--primary 固定 48</td><td>min-width 72 / 56</td></tr>
+      <tr><td>block</td><td>.btn--block</td><td>撑满容器</td></tr>
+      <tr><td>disabled</td><td>:disabled 或 .is-disabled</td><td>灰化 + not-allowed</td></tr>
+      <tr><td>图标按钮</td><td>.icon-btn</td><td>38×38，HUD / 顶栏用</td></tr>
+    </table>
+  </section>
+
+  <section id="c-input">
+    <div class="sec-head"><span class="idx">07</span><h2>Input 输入框</h2><p>带图标 / 纯净 / 小尺寸 / 禁用，勾选行配套 .check-line</p></div>
+    <div class="box">
+      <div class="box-t">用法与状态</div>
       <div class="stack" style="gap:16px">
         <div class="field" style="width:280px">
           <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"/></svg>
           <input class="input" placeholder="请输入账号">
         </div>
         <div class="field field--plain" style="width:220px"><input class="input" placeholder="无图标输入"></div>
+        <div class="field field--plain" style="width:180px"><input class="input input--sm" placeholder="sm 30 高"></div>
+        <div class="field field--plain" style="width:220px"><input class="input" value="禁用状态" disabled></div>
         <label class="check-line"><input type="checkbox" class="checkbox" checked>记住账号</label>
-        <div class="tabs" style="justify-content:flex-start">
-          <button class="tab is-on">进行中<span class="badge">3</span></button>
-          <button class="tab">可 接</button>
-          <button class="tab">已 完 成</button>
-        </div>
+        <label class="check-line"><input type="checkbox" class="checkbox">自动登录</label>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名 / 取值</th><th>说明</th></tr>
+      <tr><td>图标</td><td>.field > .ic + .input</td><td>左侧 17px 图标，输入框自动让位</td></tr>
+      <tr><td>纯净</td><td>.field--plain</td><td>无图标，无左内边距</td></tr>
+      <tr><td>size</td><td>.input--sm</td><td>30 高 / 12 号字</td></tr>
+      <tr><td>disabled</td><td>:disabled</td><td>虚线边 + 45% 透明</td></tr>
+    </table>
   </section>
 
-  <section id="c-form">
-    <div class="sec-head"><span class="idx">06b</span><h2>下拉 · 开关 · 步进 · 分页 · 头像</h2><p>对齐 web 组件库：菜单必须嵌在 .select 内部，展开态靠 .is-open</p></div>
+  <section id="c-select">
+    <div class="sec-head"><span class="idx">08</span><h2>Select 下拉选择</h2><p>菜单必须嵌在 .select 内部（绝对定位基准）；展开态靠 .is-open</p></div>
     <div class="box">
-      <div class="box-t">SELECT · 收起态 + 展开态（分组 / 选中 / 禁用）</div>
-      <div class="stack" style="align-items:flex-start;gap:26px">
-        <div style="width:280px;display:flex;flex-direction:column;gap:14px">
-          <div class="select"><span>全部地图</span>
-            <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
-          <div class="select" style="width:200px"><span class="ph">选择分类…</span>
-            <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
-        </div>
-        <div style="width:280px">
-          <div class="select is-open"><span>全部地图</span>
-            <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
-            <div class="select-menu">
-              <div class="opt-group">比奇省</div>
-              <div class="opt opt--on">比奇矿区</div>
-              <div class="opt">蜈蚣洞</div>
-              <div class="opt-group">盟重省</div>
-              <div class="opt">祖玛寺庙</div>
-              <div class="opt opt--disabled">沙巴克藏宝阁(未解锁)</div>
-            </div>
+      <div class="box-t">收起态 / 占位 / 小尺寸 / 禁用</div>
+      <div class="stack" style="align-items:flex-start">
+        <div class="select" style="width:260px"><span>全部地图</span>
+          <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+        <div class="select" style="width:200px"><span class="ph">选择分类…</span>
+          <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+        <div class="select select--sm" style="width:200px"><span>sm 30 高</span>
+          <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+        <div class="select is-disabled" style="width:200px"><span>未解锁</span>
+          <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">展开态 .is-open · 分组 / 选中 / 禁用选项</div>
+      <div class="stack"><div style="width:280px">
+        <div class="select is-open"><span>全部地图</span>
+          <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          <div class="select-menu">
+            <div class="opt-group">比奇省</div>
+            <div class="opt opt--on">比奇矿区</div>
+            <div class="opt">蜈蚣洞</div>
+            <div class="opt-group">盟重省</div>
+            <div class="opt">祖玛寺庙</div>
+            <div class="opt opt--disabled">沙巴克藏宝阁(未解锁)</div>
           </div>
         </div>
-      </div>
+      </div></div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名 / 取值</th><th>说明</th></tr>
+      <tr><td>占位</td><td>.select > .ph</td><td>未选时灰字</td></tr>
+      <tr><td>展开</td><td>.select.is-open + .select-menu</td><td>金描边 + 菜单；菜单必须写在 .select 内部</td></tr>
+      <tr><td>size</td><td>.select--sm</td><td>30 高</td></tr>
+      <tr><td>disabled</td><td>.select.is-disabled</td><td>虚线边，不响应</td></tr>
+      <tr><td>选项</td><td>.opt / .opt--on / .opt--disabled / .opt-group</td><td>选中金底✓ / 禁用 40% / 分组小标题</td></tr>
+    </table>
+  </section>
+
+  <section id="c-cksw">
+    <div class="sec-head"><span class="idx">09</span><h2>Checkbox · Radio · Switch</h2><p>选中金底，禁用 40%；开关 34×18</p></div>
     <div class="box">
-      <div class="box-t">CHECKBOX / RADIO / SWITCH</div>
+      <div class="box-t">全部状态</div>
       <div class="stack" style="gap:20px">
-        <div class="stack" style="gap:10px"><span class="ck ck--on"></span><span class="ck"></span><span class="rd rd--on"></span><span class="rd"></span></div>
-        <div class="stack" style="gap:10px">
-          <span class="row-sub">勾选/单选</span>
-          <span class="sw"></span><span class="sw sw--on"></span><span class="row-sub">开关</span>
-        </div>
+        <div class="stack" style="gap:12px"><span class="ck"></span><span class="ck ck--on"></span><span class="ck ck--on ck--dis"></span><span class="rd"></span><span class="rd rd--on"></span><span class="rd rd--on rd--dis"></span></div>
+        <div class="stack" style="gap:12px"><span class="sw"></span><span class="sw sw--on"></span><span class="sw sw--on sw--dis"></span></div>
+        <div class="stack" style="gap:12px"><span class="row-sub">勾选</span><span class="row-sub">选中</span><span class="row-sub">禁用</span><span class="row-sub">单选</span><span class="row-sub">选中</span><span class="row-sub">禁用</span><span class="row-sub">关</span><span class="row-sub">开</span><span class="row-sub">禁用</span></div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>选中</td><td>.ck--on / .rd--on / .sw--on</td><td>金底；ck 出对勾、rd 出实心点、sw 圆点右移</td></tr>
+      <tr><td>disabled</td><td>.ck--dis / .rd--dis / .sw--dis</td><td>40% 透明，不响应</td></tr>
+    </table>
+  </section>
+
+  <section id="c-stepper">
+    <div class="sec-head"><span class="idx">10</span><h2>Stepper · Pagination</h2><p>步进器 30 高；分页 28 方格 + 汇总字</p></div>
     <div class="box">
-      <div class="box-t">STEPPER / PAGINATION / AVATAR</div>
-      <div class="stack" style="gap:22px">
+      <div class="box-t">用法</div>
+      <div class="stack" style="gap:24px">
         <div class="stepper"><button>−</button><input class="qty" value="10" readonly><button>+</button></div>
-        <div class="pgn"><button class="pg">‹</button><button class="pg pg--on">1</button><button class="pg">2</button><button class="pg">3</button><button class="pg">›</button><span class="total">共 36 件</span></div>
-        <span class="avt avt--sm">战</span><span class="avt">法</span><span class="avt avt--lg">道</span>
+        <div class="stepper"><button disabled>−</button><input class="qty" value="1" readonly><button>+</button></div>
+        <div class="pgn"><button class="pg">‹</button><button class="pg pg--on">1</button><button class="pg">2</button><button class="pg">3</button><button class="pg" disabled>›</button><span class="total">共 36 件</span></div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>步进禁用</td><td>button:disabled</td><td>边界自动置灰（最少 0 / 最多库存）</td></tr>
+      <tr><td>当前页</td><td>.pg--on</td><td>金底深字</td></tr>
+      <tr><td>页禁用</td><td>.pg:disabled</td><td>35% 透明（首末页翻不动）</td></tr>
+      <tr><td>汇总</td><td>.pgn .total</td><td>右侧「共 N 件」</td></tr>
+    </table>
   </section>
 
   <section id="c-list">
-    <div class="sec-head"><span class="idx">07</span><h2>页签 · 列表 · 卡片</h2><p>行高 48 为基准，56/72 用于邮件与任务</p></div>
+    <div class="sec-head"><span class="idx">11</span><h2>List 列表行</h2><p>行高 48 基准；左徽标 + 主两行 + 右操作，五态可叠</p></div>
     <div class="box">
-      <div class="box-t">LIST ROW · 四态</div>
+      <div class="box-t">五态</div>
       <div class="list" style="max-width:560px">
         <div class="row row--jade">
           <span class="badge badge--jade">可交</span>
@@ -322,14 +432,28 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
           <div class="row-main"><span class="row-name">【系统】跨服攻城战报名开启</span><span class="row-sub">重要 · 11.18 → 11.25</span></div>
           <span class="row-meta">11-18</span>
         </div>
+        <div class="row row--me">
+          <div class="row-main"><span class="row-name">我的排行条目</span><span class="row-sub">第 42 名 · 战力 8,240</span></div>
+          <span class="row-meta">42</span>
+        </div>
         <div class="row" style="opacity:.55">
           <div class="row-main"><span class="row-name">已领取的奖励邮件</span><span class="row-sub">宫本武藏 · 附件已领</span></div>
           <span class="badge badge--muted">已领</span>
         </div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>状态</td><td>.row--active / --jade / --warn / --me</td><td>当前选中 / 可交付绿 / 警告琥珀 / 我的条目金边</td></tr>
+      <tr><td>组成</td><td>.row-main(.row-name+.row-sub) / .row-meta / .row-actions</td><td>主区两行均可拆；meta 数字等宽；actions 放小按钮</td></tr>
+      <tr><td>置灰</td><td>行内 opacity:.55</td><td>已完成 / 已领取</td></tr>
+    </table>
+  </section>
+
+  <section id="c-card">
+    <div class="sec-head"><span class="idx">12</span><h2>Card 卡片</h2><p>132×150 角色卡 / 商品卡；选中金框，未拥有灰化</p></div>
     <div class="box">
-      <div class="box-t">CARD · 角色卡 / 商品卡</div>
+      <div class="box-t">三态</div>
       <div class="stack">
         <div class="card card--on" style="width:132px;height:150px;padding:10px">
           <div style="height:88px;border-radius:var(--r-1);background:linear-gradient(160deg,#3A2C1A,#1A1209);display:grid;place-items:center;color:var(--gold-3);font-family:var(--font-display);font-size:26px">战</div>
@@ -348,12 +472,51 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
         </div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>选中</td><td>.card--on</td><td>金框 + 顶部金纱</td></tr>
+      <tr><td>置灰</td><td>.card--dim</td><td>未拥有 / 未解锁</td></tr>
+      <tr><td>弹层豁免</td><td>.card--ov</td><td>卡片内要挂弹出层时放开 overflow</td></tr>
+    </table>
+  </section>
+
+  <section id="c-tag">
+    <div class="sec-head"><span class="idx">13</span><h2>Tag · Badge · Dot</h2><p>Tag 六变体语义标签；Badge 数字角标六色；Dot 红点</p></div>
+    <div class="box">
+      <div class="box-t">TAG · 六变体</div>
+      <div class="stack">
+        <span class="tag">默认</span>
+        <span class="tag tag--gold">转3</span>
+        <span class="tag tag--epic">贵族8</span>
+        <span class="tag tag--jade">在线</span>
+        <span class="tag tag--ember">PK 值</span>
+        <span class="tag tag--muted">维护中</span>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">BADGE · 六色 + DOT</div>
+      <div class="stack">
+        <span class="badge">12</span>
+        <span class="badge badge--gold">9+</span>
+        <span class="badge badge--jade">可交</span>
+        <span class="badge badge--ember">3</span>
+        <span class="badge badge--amber">待确认</span>
+        <span class="badge badge--muted">已领</span>
+        <span class="dot"></span>
+      </div>
+    </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>tag 变体</td><td>--gold / --epic / --jade / --ember / --muted</td><td>金 / 紫 / 绿 / 朱红 / 灰；金紫做成长与贵族，绿做在线，朱红做危险词</td></tr>
+      <tr><td>badge 变体</td><td>--gold / --jade / --ember / --amber / --muted</td><td>金底反白；其余浅底彩字</td></tr>
+      <tr><td>红点</td><td>.dot</td><td>7px 朱红 + 光晕，可进 toast / 头像</td></tr>
+    </table>
   </section>
 
   <section id="c-slot">
-    <div class="sec-head"><span class="idx">08</span><h2>格子 · 进度 · 角标</h2><p>格子 50×50（背包）/ 42×44（快捷栏），品质只走描边与内发光</p></div>
+    <div class="sec-head"><span class="idx">14</span><h2>Slot · Ibox 格子</h2><p>50×50 背包格 / 44·38 行内图标；品质只走描边与内发光</p></div>
     <div class="box">
-      <div class="box-t">SLOT · 品质六档 + 数量 / 冷却 / 换装角标</div>
+      <div class="box-t">SLOT · 品质六档 + 空格 / 冷却 / 键位 / 换装角标</div>
       <div class="stack">
         <div class="slot slot--q1"><span style="font-size:18px;color:var(--q-common)">剑</span><span class="slot-num">×12</span></div>
         <div class="slot slot--q2"><span style="font-size:18px;color:var(--q-fine)">盾</span><span class="slot-num">×3</span></div>
@@ -367,8 +530,34 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">BAR / ORB</div>
-      <div class="stack" style="gap:26px">
+      <div class="box-t">IBOX · 行内图标 44 / 38 + 悬停物品速览 .ipop</div>
+      <div class="stack" style="padding-top:70px">
+        <div class="ibox ibox--q5"><span class="glyph">刃</span>
+          <div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">武器 · 传说</div>
+            <div class="at"><span>攻击</span><b>186 → 214</b></div><div class="at"><span>暴击</span><b>+4.5%</b></div>
+            <div class="tip">悬停弹 .ipop，锚在图标上方，纯 CSS</div></div></div>
+        <div class="ibox ibox--q2"><span class="glyph">盾</span></div>
+        <div class="ibox"><span class="glyph">药</span></div>
+        <div class="ibox ibox--sm ibox--q3"><span class="glyph">盔</span></div>
+      </div>
+    </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>品质</td><td>.slot--q1 … --q6 / .ibox--q1 … --q6</td><td>粗劣白 / 精良绿 / 稀有蓝 / 史诗紫 / 传说橙 / 神话朱红</td></tr>
+      <tr><td>空格</td><td>.slot--empty</td><td>虚线底</td></tr>
+      <tr><td>冷却</td><td>.slot--cd + .slot-cd</td><td>暗罩 + 秒数</td></tr>
+      <tr><td>键位 / 换装</td><td>.slot-key / .slot-corner</td><td>快捷键序号 / 绿点「换」</td></tr>
+      <tr><td>数量</td><td>.slot-num</td><td>右下 ×N</td></tr>
+      <tr><td>行内图标</td><td>.ibox / .ibox--sm</td><td>44 标准 / 38 小；品质类与 slot 通用</td></tr>
+      <tr><td>速览</td><td>.ibox .ipop / .slot .ipop</td><td>悬停弹物品卡：nm/tp/at/tip 四段全可拆</td></tr>
+    </table>
+  </section>
+
+  <section id="c-bar">
+    <div class="sec-head"><span class="idx">15</span><h2>Bar · Orb 进度</h2><p>条式四色；血蓝球 HUD 专用（液面 + 中央数值）</p></div>
+    <div class="box">
+      <div class="box-t">用法</div>
+      <div class="stack" style="gap:26px;align-items:flex-start">
         <div style="width:240px">
           <div class="bar bar--hp" style="height:14px"><div class="bar-fill" style="width:72%"></div><span class="bar-label">1,842 / 2,560</span></div>
           <div class="bar bar--mp" style="height:10px;margin-top:8px"><div class="bar-fill" style="width:45%"></div></div>
@@ -379,35 +568,44 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
         <div class="orb orb--mp"><div class="orb-fill"><i style="height:45%"></i></div><span class="orb-val num">860</span></div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>条色</td><td>.bar--hp / --mp / --exp / --jade</td><td>生命朱红 / 法力冷蓝 / 经验金 / 自定义绿</td></tr>
+      <tr><td>数值</td><td>.bar-label</td><td>可拆卸；条高 ≥10 才放得下</td></tr>
+      <tr><td>球</td><td>.orb--hp / .orb--mp + .orb-fill i 高度%</td><td>HUD 球 90；.orb-val 数值 / .orb-cap 球下标签可拆</td></tr>
+    </table>
+  </section>
+
+  <section id="c-avt">
+    <div class="sec-head"><span class="idx">16</span><h2>Avatar 头像</h2><p>金框方头像三档：28 / 40 / 54</p></div>
     <div class="box">
-      <div class="box-t">BADGE / TAG / DOT</div>
-      <div class="stack">
-        <span class="badge">12</span>
-        <span class="badge badge--gold">9+</span>
-        <span class="badge badge--jade">可交</span>
-        <span class="badge badge--ember">3</span>
-        <span class="badge badge--amber">待确认</span>
-        <span class="badge badge--muted">已领</span>
-        <span class="tag tag--gold">上次在</span>
-        <span class="tag tag--jade">推荐</span>
-        <span class="tag tag--ember">爆满</span>
-        <span class="tag tag--muted">维护中</span>
-        <span class="dot"></span>
+      <div class="box-t">SIZE</div>
+      <div class="stack" style="align-items:flex-end">
+        <span class="avt avt--sm">战</span>
+        <span class="avt">法</span>
+        <span class="avt avt--lg">道</span>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>size</td><td>.avt--sm 28 / 默认 40 / .avt--lg 54×58</td><td>聊天气泡 / 列表 / 详情</td></tr>
+    </table>
   </section>
 
   <section id="c-feedback">
-    <div class="sec-head"><span class="idx">09</span><h2>提示 · 空态 · 飘字</h2><p>失败红、成功绿、待确认琥珀；空态用一句话，不画插图</p></div>
+    <div class="sec-head"><span class="idx">17</span><h2>Toast · Tip · Empty 反馈</h2><p>失败红、成功绿、待确认琥珀；空态一句话不画插图</p></div>
     <div class="box">
-      <div class="box-t">TOAST / TIP / EMPTY</div>
+      <div class="box-t">TOAST · 四态（圆点 &lt;i&gt; 或 .dot）</div>
+      <div class="stack" style="align-items:flex-start;gap:14px">
+        <span class="toast"><span class="dot"></span>已到达目的地</span>
+        <span class="toast toast--ok">拾取 玄铁重铠</span>
+        <span class="toast toast--err">绑定元宝不足，无法购买</span>
+        <span class="toast toast--warn">再点一次确认删除，3 秒后自动取消</span>
+      </div>
+    </div>
+    <div class="box">
+      <div class="box-t">TIP 悬停详情 / EMPTY 空态</div>
       <div class="stack" style="align-items:flex-start;gap:18px">
-        <div class="stack--col" style="gap:10px">
-          <span class="toast"><span class="dot"></span>已到达目的地</span>
-          <span class="toast toast--ok">拾取 玄铁重铠</span>
-          <span class="toast toast--err">绑定元宝不足，无法购买</span>
-          <span class="toast toast--warn">再点一次确认删除，3 秒后自动取消</span>
-        </div>
         <div class="tip">
           <div class="tip-head"><span class="ic" style="display:grid;place-items:center;border:1px solid var(--q-legend);border-radius:3px;color:var(--q-legend);font-size:11px">刃</span><b>屠龙·裂空</b></div>
           <div class="tip-line"><span>攻击</span><span>186 → 214（+28）</span></div>
@@ -421,11 +619,17 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
         </div>
       </div>
     </div>
+    <table class="spec">
+      <tr><th>参数</th><th>类名</th><th>说明</th></tr>
+      <tr><td>toast 变体</td><td>.toast--ok / --err / --warn</td><td>换描边与字色；圆点同步换色</td></tr>
+      <tr><td>tip 组成</td><td>.tip-head / .tip-line / .tip-desc</td><td>行数不限，desc 可拆</td></tr>
+      <tr><td>empty 组成</td><td>.empty b + p + .ic</td><td>图标 / 标题 / 说明均可拆</td></tr>
+    </table>
   </section>
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">10</span><h2>界面索引 · 31</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">18</span><h2>界面索引 · 31</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
