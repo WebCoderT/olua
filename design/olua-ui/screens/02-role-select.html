@@ -144,10 +144,10 @@ body.no-role .empty-roster{display:flex}
       <span class="brand-mark">
         <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z"/></svg>
       </span>
-      <span><b>Olua</b><span>OLUA</span></span>
+      <span><b>Olua</b></span>
     </a>
     <div class="top-right">
-      <span class="who">雷霆一区 · <b>player_01</b></span>
+      <span class="who">雷霆一区 · <b>玩家_01</b></span>
       <button class="btn btn--sm btn--ghost">退出登录</button>
     </div>
   </header>
@@ -157,7 +157,7 @@ body.no-role .empty-roster{display:flex}
   <div class="cols">
     <!-- 左：角色信息 -->
     <div class="copy">
-      <span class="cap">SELECT YOUR HERO</span>
+      <span class="cap">选择你的英雄</span>
       <h1 id="copyTitle">苍狼</h1>
       <p class="sub" id="copySub">这位英雄已在沙城征战四十二级，装备与背包都保存在服务端。</p>
 
@@ -182,7 +182,7 @@ body.no-role .empty-roster{display:flex}
       <div class="glow"></div>
       <div class="ring"></div>
       <img src="../assets/char-warrior-m.png" alt="苍狼 立绘" id="charImg">
-      <div class="plate"><span id="plateName">苍狼</span><span class="lv">LV.42</span></div>
+      <div class="plate"><span id="plateName">苍狼</span><span class="lv">42 级</span></div>
     </div>
 
     <!-- 右：角色面板 -->
@@ -198,7 +198,7 @@ body.no-role .empty-roster{display:flex}
             <div class="art"><img src="../assets/char-warrior-m.png" alt=""></div>
             <div class="info">
               <div class="nm">苍狼</div>
-              <div class="mt"><span><i class="dotc" style="background:var(--class-warrior)"></i>战士</span><b>LV.42</b></div>
+              <div class="mt"><span><i class="dotc" style="background:var(--class-warrior)"></i>战士</span><b>42 级</b></div>
             </div>
             <button class="del">删除</button>
           </article>
@@ -207,7 +207,7 @@ body.no-role .empty-roster{display:flex}
             <div class="art"><img src="../assets/char-mage-f.png" alt=""></div>
             <div class="info">
               <div class="nm">夜鸦</div>
-              <div class="mt"><span><i class="dotc" style="background:var(--class-mage)"></i>法师</span><b>LV.38</b></div>
+              <div class="mt"><span><i class="dotc" style="background:var(--class-mage)"></i>法师</span><b>38 级</b></div>
             </div>
             <button class="del">删除</button>
           </article>
@@ -216,7 +216,7 @@ body.no-role .empty-roster{display:flex}
             <div class="art"><img src="../assets/char-taoist-m.png" alt=""></div>
             <div class="info">
               <div class="nm">青玄</div>
-              <div class="mt"><span><i class="dotc" style="background:var(--class-taoist)"></i>道士</span><b>LV.27</b></div>
+              <div class="mt"><span><i class="dotc" style="background:var(--class-taoist)"></i>道士</span><b>27 级</b></div>
             </div>
             <button class="del">删除</button>
           </article>
@@ -240,7 +240,7 @@ body.no-role .empty-roster{display:flex}
     </aside>
   </div>
 
-  <div class="foot"><span>OLUA · ROLE SELECT</span><span>BUILD 2.8.1.432</span></div>
+  <div class="foot"><span>选择角色</span><span>版本 2.8.1.432</span></div>
 
 </div></div>
 
@@ -270,7 +270,7 @@ function select(card){
     <span class="chip">战力 <b>12,480</b></span>`;
   charImg.src = d.src;
   plateName.textContent = d.name;
-  document.querySelector('.plate .lv').textContent = 'LV.' + d.lv;
+  document.querySelector('.plate .lv').textContent = d.lv + ' 级';
 }
 cards.forEach(c => c.addEventListener('click', () => { if (!document.body.classList.contains('manage')) select(c); }));
 

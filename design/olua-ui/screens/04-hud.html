@@ -12,7 +12,9 @@
 <style>
 /* ── HUD：全部常驻元素按客户端 configs/layout 的真实位置还原 ── */
 .bg{position:absolute;inset:0;z-index:0}
+
 .bg img{width:100%;height:100%;object-fit:cover;object-position:56% 46%;filter:brightness(.9) saturate(.95)}
+
 .bg::after{content:"";position:absolute;inset:0;
   background:radial-gradient(78% 70% at 52% 44%,transparent,rgba(10,7,4,.5) 88%),
              linear-gradient(180deg,rgba(10,7,4,.42),transparent 22%,transparent 74%,rgba(10,7,4,.62))}
@@ -21,118 +23,68 @@
 .info{position:absolute;left:20px;top:18px;width:392px;height:84px;display:flex;align-items:center;gap:12px;
   padding:0 14px;border-radius:var(--r-3);border:var(--bw-1) solid var(--line-3);
   background:linear-gradient(120deg,rgba(28,20,12,.94),rgba(18,12,7,.86));box-shadow:var(--shadow-hud)}
-.info .avatar{width:54px;height:58px;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
-  background:linear-gradient(160deg,#3A2C1A,#1A1209);display:grid;place-items:center;
-  font-family:var(--font-display);font-size:22px;color:var(--gold-4);flex:0 0 auto}
+
+/* 头像用 ui.css .avt--lg 组件 */
 .info .who{flex:1;min-width:0}
+
 .info .nm{display:flex;align-items:baseline;gap:8px}
-.info .nm b{font-family:var(--font-display);font-size:17px;letter-spacing:.1em;color:var(--text-1);white-space:nowrap}
+
+.info .nm b{font-family:var(--font-display);font-size:17px;letter-spacing:.1em;color:var(--text-1);white-space:nowrap;
+  max-width:132px;overflow:hidden;text-overflow:ellipsis}
+
 .info .nm .lv{font-size:11px;color:var(--gold-4);letter-spacing:.06em;white-space:nowrap}
+
 /* 转生 / 贵族徽记：用 ui.css 的 .tag 组件（tag--gold / tag--epic） */
 .info .cur{display:flex;align-items:center;gap:6px;margin-top:6px;font-size:11px;color:var(--text-3)}
+
 .info .cur i{width:9px;height:9px;border-radius:2px;background:linear-gradient(140deg,var(--gold-4),var(--gold-2));display:block}
+
 .info .cur b{font-family:var(--font-num);color:var(--gold-4);font-weight:400;letter-spacing:.04em}
+
 .info .pw{flex:0 0 auto;text-align:right;border-left:1px solid var(--line-2);padding-left:14px}
+
 .info .pw span{display:block;font-size:10px;letter-spacing:.25em;color:var(--text-3);margin-right:-.25em}
+
 .info .pw b{font-family:var(--font-num);font-size:19px;color:var(--ember-3);letter-spacing:.02em;font-weight:400;text-shadow:0 0 12px rgba(224,86,47,.4)}
-.buffs{position:absolute;left:20px;top:110px;display:flex;gap:4px}
-.buff{width:26px;height:26px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-3);
-  background:linear-gradient(160deg,#33261A,#1A1209);display:grid;place-items:center;
-  font-size:11px;color:var(--gold-4);box-shadow:var(--shadow-hud)}
 
 /* ── 顶部中央：选中怪物 ── */
 .monster{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:276px;height:80px;
   display:flex;align-items:center;gap:11px;padding:0 13px;border-radius:var(--r-3);
   border:var(--bw-1) solid rgba(198,58,32,.5);background:linear-gradient(120deg,rgba(34,16,10,.94),rgba(18,12,7,.86));
   box-shadow:var(--shadow-hud)}
-.monster .face{width:56px;height:64px;border-radius:var(--r-2);border:var(--bw-1) solid rgba(224,86,47,.6);
-  background:radial-gradient(circle at 40% 34%,#4A2014,#1A0C07);display:grid;place-items:center;
-  font-family:var(--font-display);font-size:22px;color:var(--ember-4);flex:0 0 auto}
-.monster .body{flex:1;min-width:0}
-.monster .nm{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.monster .nm b{font-size:14px;letter-spacing:.06em;color:var(--text-1)}
-.monster .nm span{font-size:10px;color:var(--ember-4)}
-.monster .bar{margin-top:6px;height:14px}
+
 /* 血条数值原来挤在 11px 的条里，上下被 overflow 裁掉；条加高、字降级 */
 .monster .bar .bar-label{font-size:9px;letter-spacing:.02em;line-height:1}
-.monster .skills{display:flex;gap:3px;margin-top:5px}
-.monster .skills i{width:18px;height:18px;border-radius:2px;border:1px solid rgba(224,86,47,.32);display:block;
-  background:linear-gradient(160deg,#3A241A,#150D08);box-shadow:inset 0 0 7px rgba(224,86,47,.22)}
 
 /* ── 右上：小地图 ── */
 .map{position:absolute;right:20px;top:14px;width:304px}
+
 /* 地图面板只保留左上角铆钉：右下那一对金点与地图底部的坐标/线路信息挤在一起，去掉 */
 .map .panel--rivet::after{content:none}
+
 .map .panel{width:304px;height:auto;border-radius:var(--r-3);background:linear-gradient(160deg,rgba(28,20,12,.94),rgba(16,11,7,.9))}
+
 /* 活动入口区（小地图左侧第一块）：LOGO 图标 + 下方文字作为入口（抽奖 → 28-lottery 等） */
 .acts{position:absolute;left:-118px;top:0;width:106px;padding:9px 8px 10px;border-radius:var(--r-3);
   border:var(--bw-1) solid var(--line-3);background:linear-gradient(160deg,rgba(28,20,12,.94),rgba(16,11,7,.9));
   box-shadow:var(--shadow-hud)}
-.acts-head{display:flex;align-items:center;gap:5px;margin-bottom:8px;justify-content:center}
-.acts-head b{font-family:var(--font-display);font-size:12px;letter-spacing:.2em;color:var(--gold-5)}
-.acts-head span{font-family:var(--font-num);font-size:8px;letter-spacing:.12em;color:var(--text-4)}
-.act-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.act-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0 1px;
-  border-radius:var(--r-2);border:var(--bw-1) solid transparent;transition:.2s}
-.act-tile:hover{border-color:var(--line-2);background:rgba(194,146,69,.08)}
-.act-tile .logo{width:26px;height:26px;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
-  background:linear-gradient(180deg,#3A2C1A,#1A1209);display:grid;place-items:center;
-  font-family:var(--font-display);font-size:13px;color:var(--gold-4);box-shadow:var(--shadow-hud)}
-.act-tile em{font-style:normal;font-size:9px;letter-spacing:.02em;color:var(--text-2);white-space:nowrap}
-.act-tile:hover em{color:var(--gold-4)}
-.act-tile .reddot{position:absolute;right:4px;top:0;width:8px;height:8px;border-radius:50%;
-  background:var(--ember-3);box-shadow:var(--glow-ember);border:1px solid #2A1209}
-.act--hot .logo{border-color:rgba(217,162,39,.75);color:#F3DEA6;box-shadow:0 0 10px rgba(217,162,39,.35),var(--shadow-hud)}
-.act--hot em{color:#F3DEA6}
-.act--lock{opacity:.4;filter:grayscale(.6)}
+
 /* 快捷按钮列（小地图正下方）：只显示文字名称，不显示图标 */
 .map-rail{position:relative;left:0;top:0;width:100%;display:grid;grid-template-columns:repeat(2,1fr);gap:5px;margin-top:8px}
-.map-rail button{position:relative;height:26px;padding:0 6px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
-  background:rgba(22,15,9,.92);color:var(--text-2);font-size:11px;letter-spacing:.06em;
-  box-shadow:var(--shadow-hud);transition:.2s;white-space:nowrap}
-.map-rail button:hover{border-color:var(--gold-2);color:var(--gold-4)}
+
 /* 红点收进按钮右上角内侧 */
 .map-rail button .reddot{position:absolute;right:3px;top:3px;width:8px;height:8px;border-radius:50%;
   background:var(--ember-3);box-shadow:var(--glow-ember);border:1px solid #2A1209}
-.map-head{display:flex;align-items:center;justify-content:center;gap:7px;height:40px;padding:0 12px;
-  border-bottom:var(--bw-1) solid var(--line-1)}
-.map-head b{font-family:var(--font-display);font-size:15px;letter-spacing:.16em;color:var(--gold-5)}
-.map-head span{font-size:10px;color:var(--text-4);letter-spacing:.08em}
-.map-head svg{width:12px;height:12px;color:var(--text-3)}
-.map-view{position:relative;margin:8px 12px 0;height:170px;border-radius:var(--r-2);overflow:hidden;
-  border:var(--bw-1) solid var(--line-1);background:radial-gradient(circle at 50% 50%,#2A2015,#120D08 76%)}
-.map-view .grid{position:absolute;inset:0;opacity:.35;
-  background:repeating-linear-gradient(0deg,rgba(194,146,69,.10) 0 1px,transparent 1px 22px),
-             repeating-linear-gradient(90deg,rgba(194,146,69,.10) 0 1px,transparent 1px 22px)}
-.map-view .terrain{position:absolute;inset:0;opacity:.5}
-.map-view .me{position:absolute;left:50%;top:52%;width:8px;height:8px;border-radius:50%;background:#F7E9C6;
-  transform:translate(-50%,-50%);box-shadow:0 0 10px rgba(247,233,198,.9)}
-.map-view .me::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(247,233,198,.5)}
-.map-view .mob{position:absolute;width:5px;height:5px;border-radius:50%;background:var(--ember-3);
-  box-shadow:0 0 6px rgba(224,86,47,.8)}
-.map-view .npc{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--gold-4)}
-.map-view .vign{position:absolute;inset:0;box-shadow:inset 0 0 26px rgba(0,0,0,.75)}
-.map-foot{display:flex;align-items:center;justify-content:flex-end;padding:8px 12px 12px}
-.map-foot .coord{font-family:var(--font-num);font-size:10px;letter-spacing:.1em;color:var(--text-4)}
+
 /* 排行榜 / 线路已并入左列图标（.map-rail），foot 只剩坐标 */
 
 /* ── 左中：任务追踪 ── */
 .quests{position:absolute;left:20px;top:300px;width:330px}
-.quests .head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.quests .head b{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4)}
-.quests .head span{font-family:var(--font-num);font-size:10px;color:var(--text-4);letter-spacing:.1em}
-.quests .head i{flex:1;height:1px;background:linear-gradient(90deg,var(--line-2),transparent)}
-.qrow{display:flex;align-items:center;gap:8px;height:24px;font-size:12px;color:var(--gold-4);
-  letter-spacing:.02em;text-shadow:0 1px 3px #000;padding:0 6px;border-radius:var(--r-1);cursor:pointer}
-.qrow:hover{background:linear-gradient(90deg,rgba(217,162,39,.12),transparent)}
-.qrow .pr{margin-left:auto;font-family:var(--font-num);font-size:11px;color:var(--text-3)}
-.qrow.done{color:var(--jade)}
-.qrow.done .pr{color:var(--jade)}
+
 /* 「详」按钮：标题行右端，点击开任务详情弹窗（11#state=detail） */
 .quests .head .detail-btn{width:24px;height:20px;padding:0;font-family:var(--font-display);font-size:11px;
   letter-spacing:.1em;line-height:1;color:var(--gold-4);border:var(--bw-1) solid var(--line-2);
   border-radius:var(--r-1);background:rgba(0,0,0,.3)}
-.quests .head .detail-btn:hover{background:var(--gold-3);border-color:var(--gold-3);color:var(--text-on-gold)}
 
 /* ── 左下：聊天 ── */
 /* 聊天框贴屏幕底部；快捷栏扩到 10 格后底栏变宽，聊天框相应收窄：右缘 376 < 底栏左缘 392，横向不重叠 */
@@ -140,200 +92,90 @@
 
 /* 移动端摇杆（默认隐藏，#state=mobile 显示；与聊天同占左下角） */
 .joy{display:none;position:absolute;left:24px;bottom:18px;width:175px;height:172px}
-.joy-base{position:relative;width:100%;height:100%;border-radius:50%;
-  border:2px solid rgba(217,162,39,.4);background:radial-gradient(circle at 50% 42%,rgba(40,30,17,.55),rgba(12,8,5,.72));
-  box-shadow:inset 0 0 24px rgba(0,0,0,.5)}
-.joy-handle{position:absolute;left:50%;top:50%;width:72px;height:73px;transform:translate(-50%,-50%);border-radius:50%;
-  border:var(--bw-1) solid var(--gold-3);background:radial-gradient(circle at 46% 36%,#4A3A22,#221709 70%);
-  box-shadow:0 4px 14px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.14)}
-.joy-cap{position:absolute;left:50%;top:-24px;transform:translateX(-50%);white-space:nowrap;
-  font-size:10px;letter-spacing:.1em;color:var(--text-4)}
+
 /* 选中怪物脚下光圈（世界层演示；默认隐藏，#state=mobile 显示） */
 .msel{display:none;position:absolute;left:57%;top:44%;width:120px;place-items:center}
-.msel svg{position:absolute;inset:0;width:100%;height:100%;animation:msel-pulse 1.4s ease-in-out infinite}
-.msel .mob-demo{position:relative;width:34px;height:40px;border-radius:6px 6px 3px 3px;margin-bottom:10px;
-  background:linear-gradient(160deg,#5A3A28,#2A1A0F);border:1px solid rgba(224,86,47,.5)}
-@keyframes msel-pulse{0%,100%{opacity:.55;transform:scale(.94)}50%{opacity:1;transform:scale(1.04)}}
-.msel-cap{position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);white-space:nowrap;
-  font-size:10px;letter-spacing:.1em;color:var(--text-4)}
+
 .chat .panel{width:100%;height:100%;display:flex;flex-direction:column;border-radius:var(--r-3);background:linear-gradient(170deg,rgba(26,19,11,.86),rgba(14,10,6,.9))}
-.chat-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px 8px;border-bottom:1px solid rgba(0,0,0,.55)}
-.chat-tabs{display:flex;gap:5px}
-.chat-tabs button{height:22px;padding:0 9px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
-  background:rgba(0,0,0,.3);font-size:11px;color:var(--text-3);letter-spacing:.08em}
-.chat-tabs button.on{background:linear-gradient(180deg,var(--gold-4),var(--gold-3));border-color:var(--gold-5);
-  color:var(--text-on-gold)}
-.chat-tabs button .badge{margin-left:5px;height:14px;min-width:14px;font-size:9px}
+
 /* 头部右侧工具：清屏 / 收起（纯图标小方钮） */
 .chat-tools{display:flex;gap:4px}
-.chat-tools button{width:22px;height:22px;display:grid;place-items:center;border-radius:var(--r-1);
-  border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.3);color:var(--text-4)}
-.chat-tools button:hover{color:var(--gold-4);border-color:var(--line-1)}
-.chat-tools svg{width:12px;height:12px}
-.msgs{flex:1;min-height:0;overflow:hidden;padding:7px 12px;display:flex;flex-direction:column;gap:4px;justify-content:flex-end}
-.msg{display:flex;gap:7px;font-size:11.5px;line-height:1.5;color:var(--text-2);text-shadow:0 1px 2px #000}
+
 /* 时间戳（等宽字体，弱化）；正文列 min-width:0 允许长消息截断省略 */
 .msg .t{flex:none;font-family:var(--font-num);font-size:9.5px;color:var(--text-4);padding-top:1.5px}
-.msg .c{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.msg b{font-weight:400;margin-right:4px}
-.msg--world b{color:var(--gold-4)}
-.msg--guild b{color:#8FBFD8}
-.msg--sys{color:var(--text-3)}
-.msg--sys em{font-style:normal;color:var(--jade)}
-.msg--private b{color:#C9A6E0}
-.chat-in{display:flex;gap:6px;padding:8px 12px 10px;border-top:1px solid rgba(0,0,0,.55)}
+
 /* 当前频道 chip：替代原来只有 placeholder 提示频道的做法，点开可切频道 */
 .chat-in .chip{height:26px;padding:0 8px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
   background:rgba(0,0,0,.42);font-size:11px;color:var(--gold-4);display:flex;align-items:center;gap:4px;letter-spacing:.06em}
-.chat-in .chip i{font-style:normal;font-size:9px;color:var(--text-4)}
-.chat-in .input{flex:1;min-width:0;height:26px;font-size:11.5px;background:rgba(0,0,0,.42)}
-.chat-in .btn{flex:none;height:26px;min-width:56px;font-size:11.5px}
 
 /* ── 右下：消息记录 ── */
 /* 个人流水（经验 / 等级 / 货币 / 物品 / 成长 / 任务 / 系统提示）：上限 1000 条，满 1000 整表清空重新累计；不含聊天对话 */
 .mlog{position:absolute;right:20px;bottom:18px;width:352px;height:272px;display:flex;flex-direction:column}
+
 /* 底部注释贴着面板下缘走，右下铆钉会顶到「重新累计」，只留左上角铆钉（同小地图先例） */
 .mlog .panel--rivet::after{content:none}
-.mlog .panel{width:100%;height:100%;display:flex;flex-direction:column;border-radius:var(--r-3);
-  background:linear-gradient(170deg,rgba(26,19,11,.86),rgba(14,10,6,.9))}
-.mlog-head{display:flex;align-items:center;gap:8px;padding:8px 12px 7px;border-bottom:1px solid rgba(0,0,0,.55)}
-.mlog-head b{font-family:var(--font-display);font-size:13px;letter-spacing:.2em;color:var(--gold-4)}
-.mlog-head .cnt{font-family:var(--font-num);font-size:10px;letter-spacing:.06em;color:var(--gold-4);white-space:nowrap}
-.mlog-head .cnt i{font-style:normal;color:var(--text-4)}
+
 /* 容量条：head 内 3px 细条，实时显示 312/1000 的占比；满格时换朱红提示即将清空 */
 .mlog-head .capbar{flex:1;height:3px;border-radius:2px;background:rgba(0,0,0,.55);overflow:hidden}
-.mlog-head .capbar i{display:block;height:100%;width:31.2%;background:linear-gradient(90deg,var(--gold-2),var(--gold-4))}
-.mlog-head .capbar.full i{width:100%;background:linear-gradient(90deg,var(--ember-2),var(--ember-4))}
+
 /* 收起钮复用聊天头的 .chat-tools */
 .mlog-msgs{flex:1;min-height:0;overflow:hidden;padding:6px 12px;display:flex;flex-direction:column;gap:3px;justify-content:flex-end}
-.mlog .msg{font-size:11px;line-height:1.45}
+
 /* 覆盖 ui.css 全局 .tag 的 padding/height（0 12px 内边距会把 36px 宽挤到只剩 10px 内容宽，文字竖排） */
 .mlog .tag{flex:none;width:36px;height:18px;padding:0;text-align:center;font-size:9.5px;line-height:1.55;
   letter-spacing:.06em;border-radius:2px;border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.3);
   color:var(--text-3)}
+
 /* 分类色：系统灰 / 任务金 / 获得翠绿 / 经验冷蓝 / 升级琥珀 / 货币暗金 / 成长朱红淡（七类都两字，36px 不用改） */
 .mlog .tag--get{color:var(--jade)}
-.mlog .tag--exp{color:var(--frost)}
-.mlog .tag--level{color:var(--amber)}
-.mlog .tag--money{color:var(--gold-3)}
-.mlog .tag--growth{color:var(--ember-4)}
-.mlog .tag--quest{color:var(--gold-4)}
-.mlog .msg em{font-style:normal;color:var(--jade)}
+
 .mlog-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:6px 18px 8px 12px;border-top:1px solid rgba(0,0,0,.55);font-size:9.5px;letter-spacing:.06em;color:var(--text-4)}
+
 .mlog-foot b{font-weight:400;color:var(--text-3)}
 
 /* ── 底部主操作栏 ── */
-.bottom{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:auto;height:auto;
+.bottom{position:absolute;left:50%;bottom:13px;transform:translateX(-50%);width:auto;height:auto;
   display:flex;align-items:flex-end;justify-content:center;gap:18px;padding:0 10px 6px}
+
 .bottom::before{content:"";position:absolute;inset:auto -46px -10px;height:126px;
   background:radial-gradient(58% 100% at 50% 100%,rgba(10,7,4,.82),transparent 74%);pointer-events:none}
-.orb-w{position:relative;z-index:2;flex:0 0 auto}
-.mid{position:relative;z-index:2;flex:0 0 auto;display:flex;flex-direction:column;gap:7px}
+
 /* 三组共用一条底线：导航组底边 = 快捷列底边（经验条单独一行贯穿整个中段） */
 .mid-top{display:flex;align-items:flex-end;gap:13px;justify-content:center}
+
 /* 分组竖线：与导航组同高同底线，不越出到经验行 */
 .vsep{align-self:flex-end;width:1px;height:44px;background:linear-gradient(180deg,transparent,var(--line-3) 18% 82%,transparent)}
+
 /* 战斗组：上方「挂机」小钮（缩小，不再与快捷组等宽）+ 下方技能快捷 10 格 */
 .mid-left{position:relative;z-index:2;flex:0 0 auto;display:flex;flex-direction:column;gap:6px}
-.auto{align-self:flex-start;height:22px;padding:0 12px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
-  background:linear-gradient(180deg,#2C2116,#1A1209);display:flex;align-items:center;justify-content:center;
-  gap:5px;color:var(--text-2);box-shadow:var(--shadow-hud);flex:0 0 auto}
-.auto svg{width:11px;height:11px}
-.auto span{font-size:9.5px;letter-spacing:.12em}
-.auto.on{border-color:rgba(217,162,39,.7);color:#F3DEA6;box-shadow:0 0 0 1px rgba(217,162,39,.3),var(--shadow-hud)}
-.shortcuts{display:flex;gap:4px}
+
 /* 快捷格与右侧导航按钮完全同尺寸（44×44） */
 .sslot{position:relative;width:44px;height:44px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
   background:linear-gradient(160deg,#2E2317,#150F08);display:grid;place-items:center;
   font-family:var(--font-display);font-size:17px;color:var(--gold-4);box-shadow:var(--shadow-hud)}
-.sslot .k{position:absolute;right:3px;bottom:1px;font-family:var(--font-num);font-size:9px;color:var(--text-4)}
-.sslot.cd::after{content:"2.4";position:absolute;inset:0;display:grid;place-items:center;border-radius:var(--r-1);
-  background:rgba(0,0,0,.66);font-family:var(--font-num);font-size:12px;color:var(--text-2)}
-.sslot.is-empty{border-style:dashed;color:var(--text-4);font-size:12px}
+
 .nav{display:flex;gap:6px;margin-left:6px;position:relative}
+
 /* 成长线入口：挂在导航组内、悬在整排（角色…商城）正上方居中 —— 称号 / 元神（#1381） */
 .nav-sub{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);
   display:flex;gap:6px;z-index:3}
-.subbtn{height:30px;padding:0 13px;border-radius:var(--r-pill);border:var(--bw-1) solid var(--line-2);
-  background:linear-gradient(180deg,#2C2116,#171009);display:flex;align-items:center;gap:6px;flex:0 0 auto;
-  color:var(--text-2);font-size:11px;letter-spacing:.12em;box-shadow:var(--shadow-hud);transition:.2s;white-space:nowrap}
-.subbtn svg{width:13px;height:13px;color:var(--gold-3)}
-.subbtn:hover{border-color:var(--gold-2);color:var(--text-1);transform:translateY(-2px)}
-.subbtn span{font-size:11px;letter-spacing:.12em}
+
 /* 导航按钮统一 44×44：六颗主按钮（抽奖已移入小地图左侧活动区）+ 右侧单颗系统按钮 */
 .nbtn{position:relative;width:44px;height:44px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
   background:linear-gradient(180deg,#2C2116,#171009);display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:1px;color:var(--text-2);box-shadow:var(--shadow-hud);transition:.2s}
-.nbtn .ic{width:16px;height:16px;color:var(--gold-3)}
-.nbtn span{font-size:9px;letter-spacing:.06em}
-.nbtn .k{position:absolute;right:2px;top:1px;font-family:var(--font-num);font-size:7.5px;color:var(--text-4)}
-.nbtn:hover{border-color:var(--gold-2);color:var(--text-1);transform:translateY(-2px)}
-.nbtn.locked{filter:grayscale(.7) brightness(.72)}
+
 /* 经验行：单独一行，贯穿整个中段（快捷栏 + 导航 + 设置的总宽） */
 .exp{display:flex;align-items:center;gap:8px;width:100%}
-.exp .bar{flex:1;height:5px}
-.exp .lv{font-family:var(--font-num);font-size:9px;letter-spacing:.1em;color:var(--gold-4);white-space:nowrap}
 
 /* ── 世界层：飘字 / 掉落 / 任务标记 ── */
 .world{position:absolute;inset:0;z-index:5;pointer-events:none}
-.dmg{position:absolute;font-family:var(--font-num);font-weight:700;font-size:22px;color:#FF9C7A;
-  text-shadow:0 2px 0 #3A0E05,0 0 12px rgba(224,86,47,.55);letter-spacing:.02em;
-  animation:dmgUp 1.6s var(--ease-out) both}
-.dmg.miss{font-size:16px;color:#D8CFC0;letter-spacing:.12em}
-.dmg.crit{font-size:30px;color:#FFC24D;text-shadow:0 2px 0 #3A2205,0 0 16px rgba(255,194,77,.6)}
-@keyframes dmgUp{0%{opacity:0;transform:translateY(6px) scale(.9)}
-  22%{opacity:1;transform:translateY(-8px) scale(1)}100%{opacity:0;transform:translateY(-46px) scale(1)}}
-.drop{position:absolute;left:1052px;top:560px;display:flex;flex-direction:column;align-items:center;gap:4px}
-.drop .beam{width:2px;height:74px;background:linear-gradient(180deg,transparent,rgba(232,163,60,.85));
-  box-shadow:0 0 14px rgba(232,163,60,.7)}
-.drop .card{display:flex;align-items:center;gap:6px;padding:4px 9px;border-radius:var(--r-2);
-  border:var(--bw-1) solid rgba(232,163,60,.75);background:rgba(20,13,7,.92);font-size:11px;color:var(--q-legend);
-  box-shadow:0 0 14px rgba(232,163,60,.35)}
-.qmark{position:absolute;left:700px;top:404px;font-family:var(--font-display);font-size:26px;font-weight:900;
-  color:var(--gold-4);text-shadow:0 2px 0 #2A1A05,0 0 14px rgba(232,200,135,.7);
-  animation:bob 2.2s var(--ease-in-out) infinite}
-@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
-.nametag{position:absolute;left:50%;top:632px;transform:translateX(-50%);text-align:center}
-.nametag .title{display:inline-block;padding:2px 10px;border-radius:var(--r-pill);
-  background:linear-gradient(180deg,rgba(198,58,32,.9),rgba(126,33,16,.9));border:1px solid rgba(232,200,135,.5);
-  font-size:10px;letter-spacing:.1em;color:#FFE9C9}
-.nametag .nm{margin-top:3px;font-size:10px;color:#F1E6D2;text-shadow:0 1px 3px #000;letter-spacing:.06em}
-.nametag .hp{width:76px;height:4px;margin:3px auto 0;border-radius:var(--r-pill);background:rgba(0,0,0,.7);
-  border:1px solid rgba(0,0,0,.6);overflow:hidden}
-.nametag .hp i{display:block;height:100%;width:78%;background:linear-gradient(90deg,#E0562F,#8E2613)}
 
 /* 挂机提示（客户端飘字的一种） */
 .autoflag{position:absolute;left:50%;top:240px;transform:translateX(-50%);display:flex;align-items:center;gap:7px;
   padding:6px 14px;border-radius:var(--r-pill);border:var(--bw-1) solid rgba(217,162,39,.5);
-  background:rgba(40,28,10,.8);font-size:11px;letter-spacing:.1em;color:#F3DEA6}
-.autoflag .dot{background:var(--amber);box-shadow:0 0 10px rgba(217,162,39,.8)}
-
-/* 图注（设计稿说明用，不属于游戏界面） */
-.legend{position:absolute;right:20px;bottom:308px;width:270px;padding:12px 14px;border-radius:var(--r-2);
-  border:1px dashed var(--line-2);background:rgba(10,7,4,.6);font-size:10.5px;line-height:1.8;color:var(--text-4)}
-.legend b{display:block;font-family:var(--font-num);font-size:9px;letter-spacing:.2em;color:var(--gold-2);margin-bottom:5px}
-
-/* ⚠️ 临时覆盖（查看版式用，删掉这一段即还原）：小地图内容区换高对比青灰蓝，
-   让面板框/网格/点位结构不被暗金地形糊在一起 */
-.map-view{background:radial-gradient(circle at 50% 50%,#2B4652,#172A33 76%);border-color:rgba(120,180,205,.5)}
-.map-view .grid{opacity:.5;
-  background:repeating-linear-gradient(0deg,rgba(140,200,225,.14) 0 1px,transparent 1px 22px),
-             repeating-linear-gradient(90deg,rgba(140,200,225,.14) 0 1px,transparent 1px 22px)}
-.map-view .terrain{opacity:.95}
-.map-view .terrain path{stroke:rgba(125,205,230,.75)!important}
-.map-view .terrain path[fill]{fill:rgba(125,205,230,.10)!important}
-.map-view .terrain rect{stroke:rgba(125,205,230,.8)!important}
-.map-view .vign{box-shadow:inset 0 0 26px rgba(0,0,0,.45)}
-
-/* ⚠️ 临时覆盖（续）：战场背景图换成纯色底，只留 HUD 本体 */
-.bg{background:#211C15}
-.bg img{display:none}
-.bg::after{content:none}
-/* 世界内的战斗表现（飘伤害、任务感叹号、掉落光柱与拾取卡）也隐掉：
-   只留 HUD 本体 + 两个贴世界实体的 HUD 件（怪物头顶血条、挂机提示） */
-.world .dmg,.world .qmark,.world .drop{display:none}
-</style>
+  background:rgba(40,28,10,.8);font-size:11px;letter-spacing:.1em;color:#F3DEA6}</style>
 </head>
 <body>
 <div class="stage"><div class="stage-inner">
@@ -368,7 +210,7 @@
 
   <!-- ═══ 左上：角色信息 ═══ -->
   <div class="info">
-    <div class="avatar">狼</div>
+    <div class="avt avt--lg">狼</div>
     <div class="who">
       <div class="nm"><b>苍狼</b><span class="lv">42 级</span><span class="tag tag--gold" title="转生 3 重">转3</span><span class="tag tag--epic" title="贵族等级 8">贵族8</span></div>
       <div class="cur"><i></i>绑定元宝 <b>12,480</b></div>
@@ -396,7 +238,7 @@
   <div class="map">
     <!-- 活动入口区：LOGO 图标 + 下方文字，所有活动从这里进（抽奖 → 28-lottery） -->
     <div class="acts">
-      <div class="acts-head"><b>活动</b><span>EVENTS</span></div>
+      <div class="acts-head"><b>活动</b></div>
       <div class="act-grid">
         <button class="act-tile act--hot" title="幸运抽奖（→ 28-lottery）">
           <span class="logo">抽</span><em>幸运抽奖</em><span class="reddot"></span>
@@ -432,7 +274,7 @@
         <div class="vign"></div>
       </div>
       <div class="map-foot">
-        <span class="coord">X 128 Y 96</span>
+        <span class="coord">坐标 128 · 96</span>
       </div>
     </div>
 
@@ -614,12 +456,7 @@
     </div>
   </div>
 
-  <div class="legend">
-    <b>HUD 元素与客户端一一对应</b>
-    左上 角色/货币/战力 + Buff 条 · 顶部 选中怪物 · 右上 小地图 + 活动入口区（LOGO+文字，所有活动从这里进：幸运抽奖 → 28）+ 功能文字按钮（小地图正下方：世界地图/线路/排行榜/成就/消息中心/设置/声音）· 左中 任务追踪（行 hover 高亮 · 整块开任务面板 · 标题行「详」开任务详情弹窗 → 11#state=detail）
-    · 左下 聊天（四频道标签 + 清屏/收起 · 带时间戳的消息流 · 频道切换 chip + 输入发送） · 右下 消息记录（个人流水：经验/等级/货币/物品/成长/任务/系统提示，不含聊天对话 · 数据来自角色快照差分，血量魔法不记 · head 实时计数 + 容量条 · 上限 1000 条、满 1000 整表清空重新累计 · 收起钮）
-    · 底部 生命球 / 挂机小钮 + 技能 10 格（键位 1-9、0，与导航按钮同尺寸 44×44）/ 角色·背包·技能·组队·好友·商城 / 设置 / 法力球 / 经验行贯穿整个中段（抽奖入口已移至右上活动区）
-  </div>
+
 
   <!-- 移动端摇杆 175×172（joystickLayout：贴左下 left24/bottom18；手柄 72×73、拖动半径 48）+ 选中怪物脚下光圈（帧动画循环） -->
   <div class="joy" id="joy">
@@ -661,6 +498,12 @@
 -->
 <script src="../stage.js"></script>
 <script>
+if (/state=longname/.test(location.hash)){
+  /* 设计冗余演示：超长角色名 + 超限数值的兜底态 */
+  document.querySelector('.info .nm b').textContent = '前朝遗少·沙城之主·屠龙战神';
+  document.querySelector('.info .pw b').textContent = '128.4万';
+  document.querySelector('.info .cur b').textContent = '99.9万';
+}
 if (/state=mobile/.test(location.hash)){
   document.querySelector('.chat').style.display = 'none';
   document.getElementById('joy').style.display = 'block';

@@ -102,7 +102,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
     <span class="mark">
       <svg class="ic" viewBox="0 0 256 256" fill="currentColor"><path d="M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z"/></svg>
     </span>
-    <span><b>Olua</b><span>UI SYSTEM</span></span>
+    <span><b>Olua</b><span>设计系统</span></span>
   </div>
 
   <h4>参数</h4>
@@ -132,7 +132,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
 <main class="main">
   <header class="doc-head">
-    <div class="cap">OLUA · CLIENT UI REBUILD / v1.0</div>
+    <div class="cap">设计参数 · 全量组件与界面</div>
     <h1>客户端界面重构 · 设计参数</h1>
     <p>以「黄昏沙城」传奇风为基调，把登录页那套设计语言固化成可执行参数：暖炭褐底 + 古铜金线 + 朱红主行动 + 骨白墨字。
        所有 31 个界面（4 个场景 + 27 组弹窗）只引用 <code>tokens.css</code> 与 <code>ui.css</code>，不再出现裸色值、裸字号、裸圆角。
@@ -177,7 +177,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       <tr><td>--glow-ember</td><td>0 0 16px</td><td>红点、危险按钮、生命液面</td></tr>
     </table>
     <div class="box" style="margin-top:18px">
-      <div class="box-t">SHADOW / GLOW</div>
+      <div class="box-t">阴影 / 光晕</div>
       <div class="stack">
         <div style="width:150px;height:74px;border-radius:var(--r-3);border:1px solid var(--line-3);background:var(--surface-2);box-shadow:var(--shadow-panel);display:grid;place-items:center;font-size:11px;color:var(--text-3)">panel</div>
         <div style="width:150px;height:74px;border-radius:var(--r-2);border:1px solid var(--gold-2);background:var(--surface-3);box-shadow:var(--shadow-gold);display:grid;place-items:center;font-size:11px;color:var(--gold-4)">gold</div>
@@ -279,7 +279,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <section id="c-btn">
     <div class="sec-head"><span class="idx">06</span><h2>Button 按钮</h2><p>type × size 两个维度：四种类型、四档尺寸，全部可禁用</p></div>
     <div class="box">
-      <div class="box-t">TYPE · 类型</div>
+      <div class="box-t">类型</div>
       <div class="stack">
         <button class="btn btn--primary" style="width:220px">进 入 游 戏</button>
         <button class="btn btn--gold">常规金</button>
@@ -289,7 +289,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">SIZE · 尺寸（48 主行动 / 36 常规 / 28 行内 / 24 迷你）+ BLOCK + 禁用</div>
+      <div class="box-t">尺寸（48 主行动 / 36 常规 / 28 行内 / 24 迷你）+ 撑满 + 禁用</div>
       <div class="stack">
         <button class="btn btn--sm">sm 28</button>
         <button class="btn btn--xs">xs 24</button>
@@ -338,7 +338,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <section id="c-select">
     <div class="sec-head"><span class="idx">08</span><h2>Select 下拉选择</h2><p>菜单必须嵌在 .select 内部（绝对定位基准）；展开态靠 .is-open</p></div>
     <div class="box">
-      <div class="box-t">收起态 / 占位 / 小尺寸 / 禁用</div>
+      <div class="box-t">下拉 · 收起态 / 占位 / 小尺寸 / 禁用</div>
       <div class="stack" style="align-items:flex-start">
         <div class="select" style="width:260px"><span>全部地图</span>
           <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></div>
@@ -351,7 +351,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">展开态 .is-open · 分组 / 选中 / 禁用选项</div>
+      <div class="box-t">下拉 · 展开态（分组 / 选中 / 禁用选项）</div>
       <div class="stack"><div style="width:280px">
         <div class="select is-open"><span>全部地图</span>
           <svg class="arw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
@@ -482,7 +482,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <section id="c-tag">
     <div class="sec-head"><span class="idx">13</span><h2>Tag · Badge · Dot</h2><p>Tag 六变体语义标签；Badge 数字角标六色；Dot 红点</p></div>
     <div class="box">
-      <div class="box-t">TAG · 六变体</div>
+      <div class="box-t">标签 · 六变体</div>
       <div class="stack">
         <span class="tag">默认</span>
         <span class="tag tag--gold">转3</span>
@@ -493,7 +493,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">BADGE · 六色 + DOT</div>
+      <div class="box-t">徽章 · 六色 + 红点</div>
       <div class="stack">
         <span class="badge">12</span>
         <span class="badge badge--gold">9+</span>
@@ -515,7 +515,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
   <section id="c-slot">
     <div class="sec-head"><span class="idx">14</span><h2>Slot · Ibox 格子</h2><p>50×50 背包格 / 44·38 行内图标；品质只走描边与内发光</p></div>
     <div class="box">
-      <div class="box-t">SLOT · 品质六档 + 空格 / 冷却 / 键位 / 换装角标</div>
+      <div class="box-t">格子 · 品质六档 + 空格 / 冷却 / 键位 / 换装角标</div>
       <div class="stack">
         <div class="slot slot--q1"><span style="font-size:18px;color:var(--q-common)">剑</span><span class="slot-num">×12</span></div>
         <div class="slot slot--q2"><span style="font-size:18px;color:var(--q-fine)">盾</span><span class="slot-num">×3</span></div>
@@ -529,7 +529,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">IBOX · 行内图标 44 / 38 + 悬停物品速览 .ipop</div>
+      <div class="box-t">行内图标 44 / 38 + 悬停物品速览</div>
       <div class="stack" style="padding-top:70px">
         <div class="ibox ibox--q5"><span class="glyph">刃</span>
           <div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">武器 · 传说</div>
@@ -603,7 +603,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       </div>
     </div>
     <div class="box">
-      <div class="box-t">TIP 悬停详情 / EMPTY 空态</div>
+      <div class="box-t">详情气泡 / 空态</div>
       <div class="stack" style="align-items:flex-start;gap:18px">
         <div class="tip">
           <div class="tip-head"><span class="ic" style="display:grid;place-items:center;border:1px solid var(--q-legend);border-radius:3px;color:var(--q-legend);font-size:11px">刃</span><b>屠龙·裂空</b></div>

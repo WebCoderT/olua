@@ -73,12 +73,8 @@
 
 /* 失败态 */
 .fail{position:absolute;z-index:3;inset:0;display:none;place-items:center;background:rgba(8,5,3,.82)}
-.fail .box{width:720px;text-align:center;padding:44px 48px}
-.fail h2{font-family:var(--font-display);font-size:24px;letter-spacing:.2em;color:var(--ember-4)}
-.fail p{margin:14px 0 6px;font-size:13px;line-height:1.9;color:var(--text-3)}
-.fail .detail{margin-top:10px;padding:10px 14px;border:var(--bw-1) solid rgba(198,58,32,.3);
-  border-radius:var(--r-2);background:rgba(0,0,0,.4);font-size:12px;color:#F0B4A2;line-height:1.8;text-align:left}
-.fail .acts{display:flex;justify-content:center;gap:12px;margin-top:22px}
+.fail .detail{padding:10px 14px;border:var(--bw-1) solid rgba(198,58,32,.3);
+  border-radius:var(--r-2);background:rgba(0,0,0,.4);font-size:12px;color:#F0B4A2;line-height:1.8}
 body.is-fail .fail{display:grid}
 </style>
 </head>
@@ -90,7 +86,7 @@ body.is-fail .fail{display:grid}
   <header class="top">
     <div class="brand">
       <svg class="ic" viewBox="0 0 256 256" fill="currentColor" style="width:20px;height:20px;color:var(--gold-3)"><path d="M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z"/></svg>
-      <div><b>Olua</b><span>OLUA</span></div>
+      <div><b>Olua</b></div>
     </div>
     <div class="zone">区服 <b>雷霆一区</b></div>
   </header>
@@ -117,12 +113,12 @@ body.is-fail .fail{display:grid}
   </div>
 
   <div class="tips">
-    <div class="cap">TIP OF THE DAY</div>
+    <div class="cap">今日提示</div>
     <p>按住 <em>Shift</em> 点击地面可以连续寻路；挂机时把<em>药品</em>拖进快捷栏，血量低于 30% 会自动服用。</p>
   </div>
   <div class="meta">
-    <div>BUILD 2.8.1.432</div>
-    <div>PING 42MS · 3 线</div>
+    <div>版本 2.8.1.432</div>
+    <div>延迟 42 毫秒 · 3 线</div>
   </div>
 
   <div class="progress">
@@ -139,11 +135,15 @@ body.is-fail .fail{display:grid}
 
   <!-- 失败态：配置快照 / 资源加载失败 -->
   <div class="fail">
-    <div class="panel panel--rivet box" style="width:720px">
-      <h2>加载失败</h2>
-      <p>服务端配置快照不完整，无法构建游戏世界。<br>请检查网络后重试，或联系客服。</p>
-      <div class="detail">缺失段：equip_slot · map_rule · drop_group<br>原因：GET /config/snapshot 返回 200 但 map_rule 段为空数组</div>
-      <div class="acts">
+    <div class="panel panel--rivet" style="width:720px">
+      <div class="panel-head">
+        <h2 class="panel-title">加载失败</h2>
+        <p class="panel-sub">服务端配置快照不完整，无法构建游戏世界 · 请检查网络后重试</p>
+      </div>
+      <div class="panel-body">
+        <div class="detail">缺失段：equip_slot · map_rule · drop_group<br>原因：GET /config/snapshot 返回 200 但 map_rule 段为空数组</div>
+      </div>
+      <div class="panel-foot">
         <button class="btn btn--primary" style="height:44px;font-size:16px">重 试</button>
         <button class="btn btn--ghost">返回登录</button>
       </div>
