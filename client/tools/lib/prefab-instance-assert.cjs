@@ -118,10 +118,29 @@ function expandInstances(input) {
     const rootIdx = target.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
     const rootNode = target[rootIdx];
     const inst = objs[info.instance.__id__];
+    /**
+     * 只收「目标 = 实例根（根节点或根上的组件）」的覆盖
+     *
+     * `propertyPath` 不带目标身份，一个实例里可以对同一路径写多条（输入框：根 / 底板 /
+     * 编辑区 / 两枚 label 全是 `_contentSize`）。旧写法只按路径归档 → 后一条顶掉前一条，
+     * 展开出来的根尺寸变成**内部节点**的尺寸，读起来不报错但值是错的。
+     */
+    const rootFileIds = new Set();
+    const rootInfo = rootNode._prefab && target[rootNode._prefab.__id__];
+    if (rootInfo?.fileId) rootFileIds.add(rootInfo.fileId);
+    for (const r of rootNode._components ?? []) {
+      const c = target[r.__id__];
+      const ci = c?.__prefab && target[c.__prefab.__id__];
+      if (ci?.fileId) rootFileIds.add(ci.fileId);
+    }
     const ovMap = new Map();
     for (const ref of inst?.propertyOverrides ?? []) {
       const ov = objs[ref.__id__];
-      if (ov) ovMap.set(JSON.stringify(ov.propertyPath), ov.value);
+      if (!ov) continue;
+      const ti = ov.targetInfo && objs[ov.targetInfo.__id__];
+      const localID = ti?.localID ?? [];
+      if (localID.length && !rootFileIds.has(localID[0])) continue; // 内部节点 / 组件的覆盖不归根
+      ovMap.set(JSON.stringify(ov.propertyPath), ov.value);
     }
     const ov = (k, fallback) => (ovMap.has(JSON.stringify([k])) ? ovMap.get(JSON.stringify([k])) : fallback);
 

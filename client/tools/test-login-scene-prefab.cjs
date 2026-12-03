@@ -181,12 +181,20 @@ function inputFieldFailures(objs) {
   if (textLabel?._isSystemFontUsed !== false || !textLabel?._font?.__uuid__) {
     problems.push("TEXT_LABEL 没有烘项目字体（_isSystemFontUsed=false + _font uuid）");
   }
-  // plate 是 GlassPanel 嵌套实例（底板走 lib，不内联画）
+  // plate 是**内联**的 GlassPanel 组件载体（不是 GlassPanel 实例）
+  //
+  // 曾经做成嵌套实例，结果宿主对它的尺寸 override 落在「实例里套实例」的内部组件上：
+  // 引擎展开本件时 GlassPanel 还没展开、targetMap 里查不到它的 UITransform，override 被
+  // 静默跳过 —— 输入框改成非缺省尺寸就成「框里还有一层框」（13 页 460×32 踩的坑）。
   const plateNode = objs[rootIdx]._children?.map((r) => objs[r.__id__]).find((n) => n?._name === "plate");
   if (!plateNode) problems.push("缺 plate 子节点");
   else {
-    const info = plateNode._prefab ? objs[plateNode._prefab.__id__] : null;
-    if (!info?.instance) problems.push("plate 不是嵌套 prefab 实例 —— 底板应走 lib/GlassPanel.prefab");
+    if (plateNode._prefab && objs[plateNode._prefab.__id__]?.instance) {
+      problems.push("plate 又变回实例了 —— 底板必须内联（实例内部组件的 override 命中不了）");
+    }
+    if (!(plateNode._components ?? []).some((r) => objs[r.__id__]?.__type__ === "cc.Graphics")) {
+      problems.push("plate 没挂 cc.Graphics（GlassPanel 组件的绘制载体）");
+    }
   }
   // #1826：prefix/suffix 图标槽（内联 cc.Sprite，缺省隐藏）+ InputField.ts 组件挂根接线
   for (const slotName of ["prefix_icon", "suffix_icon"]) {

@@ -32,7 +32,7 @@ const path = require("path");
 const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require("./lib/prefab-shell-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
-const { scriptType } = require("./lib/prefab-builder.cjs");
+const { scriptType, prefabFileIds } = require("./lib/prefab-builder.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
@@ -68,8 +68,15 @@ const SCROLL_CONTENT_FILE_ID = (() => {
   return node && objs[node._prefab.__id__].fileId;
 })();
 
-const SECTION_TYPE = scriptType("ui/components/dialogs/SocialSection.ts.meta");
-const ROW_TYPE = scriptType("ui/components/dialogs/SocialRow.ts.meta");
+/**
+ * 输入框本体的 fileId 表（按 override 目标分类用）
+ *
+ * 一个输入框实例里有 **5 条 `_contentSize`**（根 / 底板 / 编辑区 / 两枚 label）—— 只看
+ * 「实例有没有尺寸 override」分不出是谁的，必须按目标 fileId 认领。
+ */
+const INPUT_IDS = prefabFileIds("ui/prefabs/lib/InputField.prefab");
+
+const SECTION_TYPE = scriptType("ui/components/dialogs/SocialSection.ts.meta");const ROW_TYPE = scriptType("ui/components/dialogs/SocialRow.ts.meta");
 const SOCIAL_BODY_TYPE = scriptType("ui/components/dialogs/SocialBody.ts.meta");
 const GUILD_BODY_TYPE = scriptType("ui/components/dialogs/GuildBody.ts.meta");
 const RELATION_LABEL_TYPE = scriptType("ui/components/common/RelationLabel.ts.meta");
@@ -156,6 +163,57 @@ const overrideValue = (inst, prop) => {
  */
 const nodeSizeOf = (p, node) => p.sizeOf(node) ?? overrideValue(p.instanceOf(node), "_contentSize") ?? null;
 const nodePosOf = (p, node) => node?._lpos ?? overrideValue(p.instanceOf(node), "_lpos") ?? null;
+
+/**
+ * 输入框实例的四层几何（根 / 底板 / 编辑区 / 两枚 label）
+ *
+ * 只改根的 `_contentSize` 是既有坑：底板是 GlassPanel 实例（自己 408×44 的 override）、
+ * 两枚 label 是 406×44 @ (-202, 22)，输入框一旦不是缺省档，三层全与根错位 —— 真机表现是
+ * 「框里还有一层框 + 占位文字跑到框外」。`_contentSize` 必须打在 **cc.UITransform** 上
+ * （节点没有这个字段，写成 `node` 目标引擎静默忽略），`_lpos` 反过来只在节点上。
+ */
+const inputFieldGeometry = (p, node) => {
+  const inst = p.instanceOf(node);
+  const one = (fileId, prop) => {
+    const hit = inst?.overrides.find((ov) => {
+      const ti = ov.targetInfo && p.objs[ov.targetInfo.__id__];
+      const ids = ti?.localID ?? [];
+      return ids.length === 1 && ids[0] === fileId && (ov.propertyPath ?? []).join(".") === prop;
+    });
+    return hit ? hit.value : null;
+  };
+  return {
+    root: one(INPUT_IDS.comps["InputField|cc.UITransform"], "_contentSize"),
+    plate: one(INPUT_IDS.comps["plate|cc.UITransform"], "_contentSize"),
+    edit: one(INPUT_IDS.comps["edit|cc.UITransform"], "_contentSize"),
+    editPos: one(INPUT_IDS.nodes["edit"], "_lpos"),
+    text: one(INPUT_IDS.comps["TEXT_LABEL|cc.UITransform"], "_contentSize"),
+    placeholder: one(INPUT_IDS.comps["PLACEHOLDER_LABEL|cc.UITransform"], "_contentSize"),
+    textPos: one(INPUT_IDS.nodes["TEXT_LABEL"], "_lpos"),
+  };
+};
+
+/** 四层几何自洽（根 / 底板 / 编辑区 / label 摆位） */
+const checkInputGeometry = (p, slotName) => {
+  const g = inputFieldGeometry(p, p.byName(slotName));
+  check(`${slotName} 根有 _contentSize`, !!g.root, JSON.stringify(g));
+  if (!g.root) return;
+  check(
+    `${slotName} 底板尺寸 = 根（${g.root.width}×${g.root.height}）`,
+    g.plate?.width === g.root.width && g.plate?.height === g.root.height,
+    JSON.stringify(g.plate),
+  );
+  check(`${slotName} 编辑区高 = 根高`, g.edit?.height === g.root.height, JSON.stringify(g.edit));
+  check(`${slotName} 编辑区宽 ≤ 根宽`, (g.edit?.width ?? Infinity) <= g.root.width, JSON.stringify(g.edit));
+  const labelWidth = (g.edit?.width ?? 0) - 2;
+  const labelOk = (s) => s?.width === labelWidth && s?.height === g.root.height;
+  check(`${slotName} 两枚 label 尺寸 = 编辑区−2 × 根高`, labelOk(g.text) && labelOk(g.placeholder), JSON.stringify([g.text, g.placeholder]));
+  check(
+    `${slotName} label 摆位 = 编辑区左上内缩 2`,
+    g.textPos?.x === -(g.edit?.width ?? 0) / 2 + 2 && g.textPos?.y === g.root.height / 2,
+    JSON.stringify(g.textPos),
+  );
+};
 
 /** 组件字段指向的节点名（字段可能是 `xxxNode: Node`） */
 const targetNameOf = (objs, ref) => {
@@ -444,6 +502,7 @@ try {
     check(`${footName} 几何 = layout.foot（${FOOT.width}×${FOOT.height}）`, size?.width === FOOT.width && size?.height === FOOT.height, JSON.stringify(size));
     check(`${footName} 摆位 = layout.foot（${FOOT.x},${FOOT.y}）`, pos?.x === FOOT.x && pos?.y === FOOT.y, `(${pos?.x},${pos?.y})`);
     check(`${inputSlotName} 是 InputField 实例`, social.isInstanceOf(social.byName(inputSlotName), INPUT_FIELD_UUID));
+    checkInputGeometry(social, inputSlotName);
     const button = social.byName(buttonName);
     check(`${buttonName} 是 ToneButton 实例`, social.isInstanceOf(button, TONE_BUTTON_UUID));
     const buttonSize = nodeSizeOf(social, button);
@@ -474,6 +533,7 @@ try {
   check("未加入形态默认亮、已加入默认藏", guestForm?._active === true && memberForm?._active === false);
   check("门槛说明是 TextLabel 实例", isText(guild.byName("guild_guest_hint")));
   check("建帮名输入槽是 InputField 实例", guild.isInstanceOf(guild.byName("guild_name_input_slot"), INPUT_FIELD_UUID));
+  checkInputGeometry(guild, "guild_name_input_slot");
   check("建帮键是 ToneButton 实例", guild.isInstanceOf(guild.byName("guild_create_button"), TONE_BUTTON_UUID));
 
   const listMounted = guild.instanceOf(guild.byName("guild_list_scroll"))?.mounted ?? [];

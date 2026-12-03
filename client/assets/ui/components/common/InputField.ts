@@ -10,7 +10,7 @@ const { ccclass, property } = _decorator;
  * 结构（由 `tools/gen-input-field-prefab.cjs` 生成，本组件挂在根节点上）：
  * ```
  * InputField            ← 本组件 + UITransform（408×44 缺省）
- * ├─ plate              GlassPanel 实例（底板）
+ * ├─ plate              GlassPanel 组件载体（底板，内联画；第一个子节点 = 画在最下）
  * ├─ prefix_icon        内联 cc.Sprite（前置图标槽，缺省隐藏）
  * ├─ suffix_icon        内联 cc.Sprite（后缀图标槽，缺省隐藏）
  * └─ edit               cc.EditBox 挂这（编辑区：几何避开两侧图标槽）
@@ -40,6 +40,10 @@ export class InputField extends Component {
     /** 后缀图标槽（密码眼睛这类 trail 图标；要可点，节点有 UITransform） */
     @property({ type: Node })
     suffixIconNode: Node | null = null;
+
+    /** 底板节点（GlassPanel 组件载体；根尺寸变了它得跟着，否则「框里还有一层框」） */
+    @property({ type: Node })
+    plateNode: Node | null = null;
 
     /** 前置图标区宽度（edit 区让位宽；图标 20×20 居中在槽里，左右各留 10px 空隙） */
     @property
@@ -107,6 +111,9 @@ export class InputField extends Component {
         const right = this.suffixIconNode?.active ? this.suffixWidth : 0;
         const editWidth = Math.max(width - left - right, 0);
         editTrans.setContentSize(editWidth, height);
-        this.editNode.setPosition(-width / 2 + left + editWidth / 2, this.editNode.position.y);
+        this.editNode.setPosition(-width / 2 + left + editWidth / 2, 0);
+        // 底板是独立节点、尺寸烘在本体里（408×44）：根尺寸变了它不会自己跟 —— 不同步就是
+        // 「框里还有一层框」（13 页页脚的 460×32 踩过）。走 @property 引用，不写节点名字面量。
+        this.plateNode?.getComponent(UITransform)?.setContentSize(width, height);
     }
 }
