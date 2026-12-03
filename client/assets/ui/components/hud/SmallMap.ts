@@ -20,11 +20,14 @@ import AchievementDialog from "../dialogs/AchievementDialog";
 import MailDialog from "../dialogs/MailDialog";
 import MapPreviewDialog from "../dialogs/MapPreviewDialog";
 import WorldMapDialog from "../dialogs/WorldMapDialog";
+import LotteryDialog from "../dialogs/LotteryDialog";
 import type RoleDisplay from "../role/RoleDisplay";
 
 /**
  * 小地图组件（右上角常驻 HUD，自身即容器节点）
  * 结构（逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段；子件坐标以面板中心为原点）：
+ * - 活动入口条（.act-strip）：面板上方一行 —— 「活动」标签 + 三砖（幸运抽奖 / 世界首领 / 行会争霸），
+ *   幸运抽奖开 LotteryDialog，锁定砖点了弹「暂未开放」提示（静态件与锁定暗色全在 prefab）
  * - 面板底板：304×256 的玻璃面板（HUD 常驻窗不带铆钉）
  * - 标题条（.map-head）：只留图名（gold-5；#1837 稿删线号副文字与下拉箭头，游戏不分线）
  * - 功能入口 rail（.map-rail）：面板正下方一行 5 个文字按钮
@@ -83,6 +86,8 @@ export default class SmallMap extends Node {
     onUnreadChange: (unread) => this.setMailUnread(unread),
     onOpenAnnouncement: () => this.openAnnouncementDialog(),
   });
+  /** 幸运抽奖（#1837 稿活动条第一砖； BottomBar 同款直接 new，自带开关语义） */
+  private lotteryDialog = new LotteryDialog();
   /** 入口红点（未读邮件 + 未领附件 + 未读公告，有任一项才显示） */
   private entryDot: Node | null = null;
   /** 邮件侧待处理数（未读 + 未领，由邮件面板与进游戏时的一次探测维护） */
@@ -134,6 +139,7 @@ export default class SmallMap extends Node {
     this.mapNameLabel = labelOf(paths.mapName)!;
     this.positionLabel = labelOf(paths.positionText)!;
     this.createEntryButtons(nodeOf(paths.entryRail)!, entryPrefab);
+    this.createActStrip(nodeOf(paths.actStrip)!);
     this.createMapArea(nodeOf(paths.mapView)!);
     // 进游戏先探一次未读（失败静默：拉不到就不显示红点）
     void this.refreshAnnouncementUnread();
@@ -208,6 +214,36 @@ export default class SmallMap extends Node {
   }
 
   //#region 结构拼装
+
+  /**
+   * 活动入口条（#1837 稿 `.act-strip`）：面板上方一行三砖，静态件全在 prefab（含锁定暗色）
+   *
+   * 代码只接线：第一砖「幸运抽奖」开 LotteryDialog；其余砖（世界首领 / 行会争霸）稿里就是
+   * 锁定态 —— 点了弹「暂未开放」，不静默也不假装能点。新增真活动 = prefab 加一颗砖 + 这里接线。
+   */
+  private createActStrip(anchor: Node) {
+    const paths = smallMapPrefab.nodes;
+    const layout = smallMapLayout.actStrip;
+    paths.actTiles.forEach((tileName, index) => {
+      const tile = anchor.getChildByName(tileName);
+      if (!tile) {
+        console.warn(`[small-map] 活动砖缺节点: ${tileName}`);
+        return;
+      }
+      if (index === 0) {
+        // 第一砖 = 幸运抽奖（稿 act--hot：发光金描边那颗）
+        bindPointerAction(tile, () => this.lotteryDialog.open(), this);
+      } else {
+        bindPointerAction(tile, () => GameUiHelper.createTip(layout.lockedTip), this);
+      }
+    });
+  }
+
+  /** 幸运抽奖红点显隐（prefab 默认隐藏；有可领奖励时点亮 —— 领奖信号接进来后调用） */
+  setLotteryDot(visible: boolean) {
+    const dot = this.getChildByName(smallMapLayout.actStrip.lotteryDot);
+    if (dot) dot.active = visible;
+  }
 
   /** 左侧：功能入口按钮（两列文字网格；容器摆位在 prefab 的 EntryRail 锚点上，这里只管排列与按钮） */
   private createEntryButtons(anchor: Node, entryPrefab: Prefab) {

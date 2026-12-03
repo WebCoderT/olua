@@ -85,6 +85,10 @@ export const smallMapPrefab = {
     grid: "MapViewAnchor/small_map_view/small_map_grid",
     route: "MapViewAnchor/small_map_view/small_map_route",
     dots: "MapViewAnchor/small_map_dots",
+    /** 活动入口条（#1837 稿 .act-strip：面板上方一行，「活动」标签 + 三砖） */
+    actStrip: "ActStrip",
+    /** 三颗活动砖（顺序与 smallMapLayout.actStrip.tiles 一致；key 用于接线） */
+    actTiles: ["ActLottery", "ActBoss", "ActGuild"],
   },
 };
 
@@ -438,6 +442,20 @@ export const smallMapLayout = {
   /** 底部世界坐标（稿 `.map-foot`：右对齐、右距 12 / 下距 12 → 右缘 x=140，文字中心 y≈-108；格式 `X 128 Y 96`） */
   /** 底部世界坐标（稿 `.map-foot` 的 coord：右对齐、右缘 x=140（右距 12）、文字中心 y=-107） */
   /** 坐标文本摆位在 prefab 的 PositionText 节点上（#1361） */
+  /**
+   * 活动入口条（#1837 稿 `.act-strip`：面板上方一行，无面板壳）
+   *
+   * 「活动」标签 + 三砖（logo 24×24 圆角板 + 名称 + 砖 81×30）；所有静态件（含锁定态的
+   * 暗色配色）都在 prefab —— 稿的 `.act--lock{opacity:.4;filter:grayscale(.6)}` 直接烘成
+   * 暗色版本，不挂 UIOpacity（节点保持纯容器 / 实例，见 audit-prefab-composition 判据）。
+   * 代码只接线：幸运抽奖开 LotteryDialog；锁定砖点了弹「暂未开放」提示。
+   */
+  actStrip: {
+    /** 锁定砖的提示文案 key（三颗都是同一句；真开放时把对应砖换掉即可） */
+    lockedTip: "act_locked_tip",
+    /** 幸运抽奖红点（prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
+    lotteryDot: "ActLotteryDot",
+  },
 };
 
 //#endregion

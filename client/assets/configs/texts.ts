@@ -20,6 +20,8 @@ export const uiTexts = {
   rank_growth_closed_tip: "军衔晋升暂未开放",
   /** 升级弹窗左列表在链为空时的占位（不铺一排假卡片） */
   label_growth_chain_empty: "暂未开放",
+  /** 小地图活动条里未开放活动的砖（#1837 稿：世界首领 / 行会争霸是锁定态，点了统一这句） */
+  act_locked_tip: "该活动暂未开放",
 
   //#region 浮动提示：战魂
   /** 战魂已到最高阶 */
