@@ -36,7 +36,8 @@ export interface MapGroupData {
  *
  * ## 格子是实例（不是代码拼出来的）
  *
- * prefab 里已经按配置快照摆好了格子实例（`mountedChildren`），这里只按**下标**复用：
+ * prefab 里已经按配置快照摆好了格子实例（`mountedChildren`）：`children[0]` 是网格自带的
+ * 样板格（承担第 1 张图），其余是 `slice(1)`。这里只按**下标**复用：
  * 数量不够时用 `cellPrefab` 补一枚（编辑器里看不到它，只有运行时才补 + warn），
  * 多出来的隐藏（Layout 会重排）。
  *
@@ -49,29 +50,22 @@ export default class MapTeleportGrid extends Component {
   @property({ type: Prefab })
   public cellPrefab: Prefab | null = null;
 
-  /**
-   * 网格 prefab 自带的那颗样板格子（`map_cell_sample`）
-   *
-   * 它让「单独打开 `MapTeleportGrid.prefab`」也能看到真实一格（用户口径：所有 prefab 打开
-   * 即真效果）。弹窗里这颗**承担第 1 张图**（生成器只额外挂 `slice(1)` 的格子），
-   * 所以按数据刷新时它就是 `cells[0]`，不多不少。
-   */
-  @property({ type: Node })
-  public sampleCell: Node | null = null;
-
   /** 每个格子当前的数据（节点复用，点击时按节点取回来） */
   private cells = new Map<Node, MapCellData>();
   /** 已经接过点击的格子（复用的节点不能重复 `onTap`，否则点一次发两次传送） */
   private tapped = new Set<Node>();
 
-  /** prefab 里已经摆好的格子（样板 + 生成器挂的实例；不含运行时补的） */
+  /**
+   * prefab 里已经摆好的格子（**样板格也算第 1 格**）
+   *
+   * 网格 prefab 自带一颗样板格（`map_cell_sample`），生成器只额外挂 `slice(1)` 的格子 ——
+   * 所以 `children[0]` 就是本组第 1 张图，`setCells` 从下标 0 起写，不多不少。
+   *
+   * 不能把样板排除在外：一排除就从第 2 格开始填，样板留着它的样板文案（「地图 / Lv.1」）
+   * 顶在最前面，再给第 1 张图补一颗新格 —— 弹窗里就多出一格假数据。
+   */
   private get presetCells(): Node[] {
-    return this.node.children.filter((cell) => cell !== this.sampleCell);
-  }
-
-  /** prefab 里已经摆好的格子数（`setCells` 超出这个数就会 warn） */
-  public get cellCount(): number {
-    return this.presetCells.length;
+    return this.node.children;
   }
 
   /** 按数据刷新格子：多的隐藏、缺的用 `cellPrefab` 补（补不到就 warn 并停） */

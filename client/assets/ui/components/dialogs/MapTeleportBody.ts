@@ -9,6 +9,19 @@ const { ccclass, property } = _decorator;
 export type { MapCellData, MapGroupData } from "./MapTeleportGrid";
 
 /**
+ * 从 `<分组前缀>_<type>` 的节点名里取回分组 type（不是分组节点就返回 null）
+ *
+ * 前缀只有 `mapTeleportDialogPrefab.nodes` 一份来源（`map_group_title` / `map_grid`），
+ * 这里不另写字符串。
+ */
+function groupTypeOf(name: string, nodes: { groupTitle: string; grid: string }): string | null {
+  for (const prefix of [nodes.groupTitle, nodes.grid]) {
+    if (name.startsWith(`${prefix}_`)) return name.slice(prefix.length + 1);
+  }
+  return null;
+}
+
+/**
  * 大陆传送官**本体**组件（#1582 批 2b；#1788 prefab 是唯一实现；#1793 内容件全实例化）
  *
  * 本体是 `ui/prefabs/dialogs/MapTeleportDialog.prefab`，由 Game 场景的
@@ -75,12 +88,22 @@ export default class MapTeleportBody extends Component {
    * `MapTeleportGrid`（它自己复用 / 补 / 隐藏子节点）。节点从 prefab 里取
    * （按 `<容器名>_<type>`），缺才用对应的 prefab 实例化兜底。
    *
+   * 开头先把 prefab 里铺过的组**整组收掉**，再按数据开：数据里没有的分组（运营删光了某类图 /
+   * 老 prefab 多铺了一组）不该顶着预置的格子留在屏幕上 —— 下面只对「数据里有的组」赋 active，
+   * 没人提到的组不会有人关它。
+   *
    * @param groups 已按服务端分组顺序排好的分组（空组会被隐藏）
    */
   public render(groups: MapGroupData[]): void {
     const content = this.content;
     if (!content) return;
     const nodes = mapTeleportDialogPrefab.nodes;
+    const shown = new Set(groups.filter((group) => group.cells.length > 0).map((group) => group.type));
+    // 先按数据把 prefab 里铺过的组收掉（`slice()` 快照：遍历中不改 children 本身）
+    for (const child of content.children.slice()) {
+      const type = groupTypeOf(child.name, nodes);
+      if (type !== null) child.active = shown.has(type);
+    }
     for (const group of groups) {
       const show = group.cells.length > 0;
       let title = content.getChildByName(`${nodes.groupTitle}_${group.type}`);
