@@ -197,65 +197,16 @@ export const messageLogPrefab = {
 
 //#endregion
 
-/** 角色信息栏布局（坐标以信息栏中心为原点，逐值对照 04-hud 的 `.info` 段；#1837 按 392×84 新稿重排） */
+/**
+ * 角色信息栏布局（#1857 收敛：只留运行时真正读的两项，视觉样式全在 prefab）
+ *
+ * 其余字段（size / backgroundSize / name / level / portrait / currencyBar / combat /
+ * realtimeStatus）已随 #1857 删除 —— 它们是第二真相源，prefab 里的样式才作数。
+ * 活视觉字段（statusBar.iconSize）本步保留，后续迁进 prefab。
+ */
 export const roleInfoBarLayout = {
-  /** 信息栏自身尺寸（#1837 稿 392×84：左边缘距屏幕 20、顶边 18；右缘给战力列让位） */
-  size: new Size(392, 84),
   /** 本人信息栏位置在 prefab 根节点上设计（#1359 prefab 为准）；其他玩家（屏幕中心） */
   otherPosition: new Vec2(0, 0),
-  /** 背景框尺寸（与信息栏同尺寸；#1059 起底板改矢量绘制） */
-  backgroundSize: new Size(392, 84),
-  /**
-   * 名字（左对齐，16px；稿 `.nm`：名字 + 「N转Lv级」同行 —— 名字框 72 宽贴 who 列左缘 -115，
-   * 转级数紧随其后。超长名字（>4 字）会压到转级数上 —— 稿就是同一行排布，接受这个边缘情况
-   */
-  name: { position: new Vec2(-79, 22), size: new Size(72, 20), fontSize: T.fontSize.f16 },
-  /** 转生+等级（与名字同基线，11px 金-4 左锚：显示成「1转100级」，0 转 = 「100级」） */
-  level: { position: new Vec2(-43, 22), size: new Size(96, 17), fontSize: T.fontSize.f11, color: T.gold[4] },
-  /** 头像（按职业/性别取图；54×58 + 1px 金-2 边框 + 深褐底，稿 x=-154） */
-  portrait: { position: new Vec2(-154, 0), size: new Size(54, 58), border: T.gold[2], fill: new Size(54, 58) },
-  /**
-   * 绑定元宝行（稿 `.cur` y-5：图标 10×10 + 「绑定元宝」11px + 数值 11px 金-4 左锚）
-   * 容器 210×17 与名字列同宽；摆位在 prefab 的 CurrencyBar 节点上
-   */
-  currencyBar: {
-    position: new Vec2(-10, -5),
-    size: new Size(210, 17),
-    spacing: 0,
-    iconSize: new Size(10, 10),
-    label: { text: "绑定元宝", fontSize: T.fontSize.f11, color: T.text[3], width: 44, gap: 4 },
-    value: { fontSize: T.fontSize.f11, color: T.gold[4], width: 80, gap: 6 },
-  },
-  /**
-   * 战斗力（稿 `.pw` 74×45 @ x144：`战斗力` 小字在上、红色数值在下，右对齐贴信息栏右缘；
-   * 左侧一条 1px 竖线 x=107 与货币行分开）。数值变化 ±飘字挂在同一节点（见 RoleInfoBar.updateCombat）
-   */
-  combat: {
-    position: new Vec2(144, 0),
-    /** 分隔线（稿 `.info .pw{border-left:1px solid line-2}`）：相对信息栏中心的 x + 上下高度 */
-    divider: { x: 107, height: 45, color: T.line[2] },
-    label: { text: "战斗力", position: new Vec2(8, 15), size: new Size(62, 16), fontSize: T.fontSize.f10, color: T.text[3], spacingX: 2 },
-    value: { position: new Vec2(8, -7), size: new Size(62, 26), fontSize: T.fontSize.f20, color: T.ember[3] },
-  },
-  /**
-   * 实时通道状态指示（#1324）：战斗力列正下方（右缘与战斗力对齐 x181）。
-   * 只挂在**本人**信息栏（其他玩家的信息栏不带通道状态）。四态颜色全取 token，
-   * 文案见 configs/texts 的 realtime_status_*（四条都是三个字，右对齐下不跳位）
-   */
-  realtimeStatus: {
-    position: new Vec2(139, -36),
-    size: new Size(84, 12),
-    /** 圆点直径与圆心 x（文字右对齐后左缘约 +12，圆点贴在它左边留 4px） */
-    dotSize: 6,
-    dotX: 5,
-    fontSize: T.fontSize.f10,
-    colors: {
-      idle: T.text[3],
-      connecting: T.gold[4],
-      connected: T.jade,
-      disconnected: T.ember[3],
-    },
-  },
   /**
    * 状态图标（稿 `.buff` 26×26 带金线框）
    *
