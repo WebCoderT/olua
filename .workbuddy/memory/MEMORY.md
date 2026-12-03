@@ -47,7 +47,6 @@
 - HUD 复合件样板 = BottomBar（#1813）：子件全烘进 prefab，根 `BottomBarView` 用 `@property(Node)` 集中引用；控制器只调 View 数据接口。`expandInstances` 只展开 lib 实例 → hud 文案断言读原始 `propertyOverrides`。
 - 编辑器回写清 `_name` 的修复：按旧版本 DFS 树形对位（结构指纹全等才拷名）+ mounted 子树 orphan 补；回写形态可能没有 `_name` 键（判据 `!n._name`）。
 - 场景化关键点：网格 Layout 枚举 `GRID=3`（以引擎源码 layout.ts 为准）走 `addScrollArea opt.layout`；换按钮文案走 `ToneButton.setText`；`RoleSelector` 类动态件多的 ts 纯逻辑断言 = 拼**方法名已删** + 几何不回流。常驻 HUD 搬进 Game 场景见 `olua-scene-ui` 第七节（三种控制器形态：整树挂载/收养子件/单件挂载）。
-- **写客户端 ts 的落笔规矩 → 技能 `olua-client-code`**：像素归场景/prefab、ts 只接线；数据接口组件（`xxxNode` + private getter + `setXxx` 只收值）、场景控制器（`bindStaticView`）、`extends Node` 门面三形态、文案 `getText`、`onDestroy` 摘回调、`.meta` 必补、`client-check`/`client-test`/`audit` 闭环。
 
 ## 仓库与远端
 - `git fetch origin` 会卡 → `git fetch https://github.com/WebCoderT/olua.git master`；别信本地 `origin/master` → 判 `merge-base --is-ancestor HEAD FETCH_HEAD`，能快进就 `--ff-only`；URL fetch 不更新 `refs/remotes/*`，要 `update-ref`。
