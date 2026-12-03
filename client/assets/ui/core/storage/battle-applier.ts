@@ -113,6 +113,8 @@ export default class BattleApplier {
     role.level = update.level;
     role.exp = Math.max(0, Math.floor(update.exp));
     role.combat = update.combat;
+    // 角色基础暴击率（#1851，06 稿「暴击率」行）：与战斗力同一帧汇合；老服务端不带时保持本地值
+    if (typeof update.critRate === "number") role.critRate = update.critRate;
     role.bindGold = update.bindGold;
     // 累计充值额度（#1798）：与绑定元宝同一帧汇合（红包使用在存档进程结算，
     // 实时进程的贵族进度靠这一帧刷）；老服务端不带时保持本地值

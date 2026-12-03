@@ -1,16 +1,15 @@
 #!/usr/bin/env node
 /**
- * 「总览双窗 / 属性加点 / 成就」四份 prefab 的生成器（#1607 批 3d）
+ * 「总览双窗 / 成就」三份 prefab 的生成器（#1607 批 3d）
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `WardrobeOverviewDialog.prefab`（880×540：页签 + 左列表 + 中栏三槽位 + 右属性/双按钮 + 提示行）
- * - `AttrAllocateDialog.prefab`（420×460：剩余点数 + 战斗属性两列 10 项 + 四维加点 + 底部说明）
  * - `AchievementDialog.prefab`（580×440：三分类页签 + 顶部小结 + 成就滚动列表）
  *
  * 总览两窗（称号 / 元神）是**同一个引擎、同一份 prefab**（`GrowthWardrobeDialog` 按
  * `GrowthWardrobeConfig` 差分，静态件几何完全相同 —— #1689 起两份同构 prefab 合成一份），
  * 所以本文件只有一份共用几何 `WARDROBE` + 一份 prefab。
- * 属性 / 成就都是各自独立的 `BaseDialog` 子类，各一段。
+ * 成就弹窗是独立的 `BaseDialog` 子类，各一段。
  *
  * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），所以根尺寸 = 弹窗尺寸、
  * 子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：卡片 / 属性行 / 成就行都是
@@ -18,7 +17,7 @@
  * 页脚（`DialogFoot` / `Foot` 子树 / `footTexts`）自 #1673 起整体退役。
  *
  * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/growth.ts` 的 title/soulWardrobeLayout、
- * `character.ts` 的 attrAllocateDialogLayout、`achievement.ts` 的 achievementDialogLayout、
+`achievement.ts` 的 achievementDialogLayout、
  * `tokens.ts` 配色），本文件只做落盘需要的常量快照（与批 3a / 3c 同一口径）。
  *
  * 用法：node client/tools/gen-wardrobe-attr-achievement-prefabs.cjs
@@ -176,72 +175,6 @@ function buildWardrobe() {
 
 //#endregion
 
-//#region 属性加点（character.ts 的 attrAllocateDialogLayout）
-/**
- * 属性弹窗：剩余点数行 + 战斗属性总览（两列 10 项）+ 四维加点（四行）+ 底部说明条
- *
- * 总览行与四维行都是**数据驱动**（角色快照 / ATTR_POINT_KEYS），prefab 只给两个空容器
- * （`attr_overview` 420×460、`attr_rows` 388×190，中心锚点 —— 子件按弹窗绝对坐标摆）；
- * 静态件（点数行 / 三条分隔线 / 两个段标题 / 底部说明）是实体节点。
- */
-function buildAttrAllocate() {
-  const b = new PrefabBuilder("AttrAllocateDialog");
-  const W = 420;
-  const H = 460;
-  /** 内容宽（= layout.points.width，分隔线通栏） */
-  const WIDTH = 388;
-  const root = b.node("AttrAllocateDialog", null, {});
-  b.ui(root, W, H);
-  // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
-  addNestedShell(b, root, { width: W, height: H, title: "属性" });
-  // 第一子节点：外壳实例
-  // ① 剩余点数行（左灰标签 + 右金色数值）
-  const points = b.group("attr_points", root, { x: 0, y: 211, w: WIDTH, h: 18 });
-  b.text("attr_points_label", points, { x: -119, y: 0, w: 150, h: 18, text: "剩余属性点", fontSize: 13, color: T.text[3], hAlign: 0 });
-  const pointsValue = b.text("attr_points_value", points, { x: 144, y: 0, w: 100, h: 18, text: "0", fontSize: 16, color: T.gold[4], hAlign: 2 });
-  // ② 点数行下的分隔线（lib/Divider.prefab 实例）
-  addDivider(b, root, { name: "attr_points_divider", x: 0, y: 194, w: WIDTH, h: 1, color: T.line[1] });
-
-  // ③ 战斗属性总览：段标题 + 分隔线 + 两列容器
-  const overviewTitle = b.text("attr_overview_title", root, {
-    x: -134,
-    y: 186,
-    w: 120,
-    h: 18,
-    text: "战斗属性",
-    fontSize: 13,
-    color: T.gold[4],
-    hAlign: 0,
-  });
-  addDivider(b, root, { name: "attr_overview_divider", x: 0, y: 176, w: WIDTH, h: 1, color: T.line[1] });
-  const overview = b.group("attr_overview", root, { x: 0, y: 0, w: W, h: H });
-
-  // ④ 四维加点：段标题 + 分隔线 + 行容器
-  const allocTitle = b.text("attr_alloc_title", root, {
-    x: -134,
-    y: 22,
-    w: 120,
-    h: 18,
-    text: "四维加点",
-    fontSize: 13,
-    color: T.gold[4],
-    hAlign: 0,
-  });
-  addDivider(b, root, { name: "attr_alloc_divider", x: 0, y: 12, w: WIDTH, h: 1, color: T.line[1] });
-  const rows = b.group("attr_rows", root, { x: 0, y: 0, w: WIDTH, h: 190 });
-
-  b.custom(scriptType("ui/components/dialogs/AttrAllocateBody.ts.meta"), root, {
-    pointsValueNode: { __id__: pointsValue },
-    overview: { __id__: overview },
-    rows: { __id__: rows },
-    overviewTitleNode: { __id__: overviewTitle },
-    allocTitleNode: { __id__: allocTitle },
-  });
-  return b;
-}
-
-//#endregion
-
 //#region 成就弹窗（achievement.ts 的 achievementDialogLayout）
 /**
  * 成就面板：三分类页签（96×32 @±102 / 0、y 158）+ 顶部小结 + 成就滚动列表（558×352 @(0,-44)）
@@ -308,7 +241,6 @@ function buildAchievement() {
   console.log(`WardrobeOverviewDialog: ${out.nodes} 节点 / ${out.components} 组件`);
 }
 for (const [name, build] of [
-  ["AttrAllocateDialog", buildAttrAllocate],
   ["AchievementDialog", buildAchievement],
 ]) {
   const out = build().finish();

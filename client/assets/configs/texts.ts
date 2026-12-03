@@ -688,16 +688,26 @@ export const uiTexts = {
   label_attr_vit_desc: "生命上限 / 物防",
   label_attr_spi_desc: "法术攻击 / 法力",
   /** 属性弹窗（22-attributes 稿）：剩余点数行（{points} = 当前可分配点数） */
-  label_attr_points_left: "剩余属性点",
-  label_attr_points_value: "{points} 点",
   /** 战斗属性总览的段标题与两个不在 BattleAttributes 显示名表里的键（魔法上限 / 战斗力） */
   label_attributes_combat: "战斗属性",
   label_attr_max_mp: "魔法上限",
   label_attr_combat_power: "战斗力",
+  /** 角色信息右栏的「暴击率」行（#1851，06 稿；数值 = 角色基础暴击率 × 100，保留两位小数） */
+  label_attr_crit_rate: "暴击率",
   /** 四维加点段标题 */
-  label_attributes_alloc: "四维加点",
   /** 加点成功的浮动提示（{attr} 四维名 / {points} 剩余点数） */
   label_attr_allocate_tip: "{attr} +1（剩 {points} 点）",
+  /**
+   * 角色信息内联加点段（#1851，06 稿 .ri-add）
+   *
+   * 段标题与可用点数烘在 prefab 里，运行时仍按 texts 重写防漂移；洗点是
+   * 不可逆动作，走 ConfirmDialog 两步确认（稿 onote：两步确认后返还）。
+   */
+  label_role_alloc_title: "属性加点",
+  label_role_alloc_points: "可用 {points} 点",
+  label_attr_reset_confirm_title: "洗 点",
+  label_attr_reset_confirm_message: "四维已分配的点数将全部返还为可用属性点，同时消耗一笔绑定元宝。确定洗点吗？",
+  label_attr_reset_done: "洗点完成（返还 {points} 点）",
 
   //#region 悬停详情行模板
   hover_skill_type: "类型：{type}（{target}）",

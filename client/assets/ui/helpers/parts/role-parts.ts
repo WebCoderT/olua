@@ -24,7 +24,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { goodShowAttributesLabel } from "../../../configs/good";
 import { getRankLevel } from "../../../configs/game-config";
 import { clearChildren } from "../../utils/node/NodeTree";
-import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleAttributeListLayout, roleInfoBarLayout, roleSelectorLayout, attrAllocateDialogLayout, T, uiSize } from "../../../configs/hudLayout";
+import { avatarImage, bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleAttributeListLayout, roleInfoBarLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
 import { applyColumnStyle, createText } from "./ui-parts";
 import { createToneButton } from "./dialog-builder";
 import { formatAttributeValue } from "./item-parts";
@@ -648,149 +648,70 @@ export function createRoleWeaponNode() {
   }
 
   /**
-   * 创建属性点标签（#833）：加点弹窗顶部一行「属性点：N」
+   * 创建四维加点的一行（#1851，06 稿 .arow：名称 / 作用说明 / 已分配点数 / 「＋」）
    *
-   * 与 `createSkillPointsLabel` 同款：返回节点，调用方自己拿 Label 改数字 ——
-   * 加完点只改这一行 + 重建四行，不重开弹窗。
+   * 角色信息弹窗右栏的内联加点行（186 宽窄行）。作用说明只写短语（「物理攻击」），
+   * **不写百分比**：系数在服务端（`growth_scalars.attrPointRatio`，运营随时改），
+   * 界面上写死「每点 +0.5%」就是第二个真相 —— 改配置那天它会开始骗人。
+   *
+   * 「＋」按钮点了就发一次「加 1 点」的请求（服务端判够不够）。剩余点数为 0 时
+   * 「＋」置灰不可点（即时反馈；服务端校验仍是权威，置灰只是省一次必拒的请求）。
+   *
+   * 行由调用方挂进 prefab 的 role_alloc_rows 容器（纵向 Layout 自动排，不手摆坐标）。
    */
-export function createAttrPointsRow(): Node {
-    const cfg = attrAllocateDialogLayout.points;
-    const row = UiHelper.createNode(cfg.name, new Vec2(0, cfg.y), new Size(cfg.width, cfg.height));
-    const label = UiHelper.createLabel(
-      `${cfg.name}_label`,
-      getText("label_attr_points_left"),
-      cfg.label.color,
-      cfg.label.fontSize,
-      new Vec2(cfg.label.x, 0),
-      new Size(cfg.label.width, cfg.height),
-      Label.HorizontalAlign.LEFT,
-    );
-    row.addChild(label);
-    // 数值单独一枚标签：加完点只改这一枚（调用方按 name 拿 Label）
-    const value = UiHelper.createLabel(
-      cfg.value.name,
-      "",
-      cfg.value.color,
-      cfg.value.fontSize,
-      new Vec2(cfg.value.x, 0),
-      new Size(cfg.value.width, cfg.height),
-      Label.HorizontalAlign.RIGHT,
-    );
-    row.addChild(value);
-    return row;
-  }
-
-  /**
-   * 属性总览的一行（22 稿 .attr-grid .kv）：金点 + 名称 + 数值
-   *
-   * 与 `createAttributeLabel` 同款视觉（金点 + 白名 + 数值），但不绑 BattleAttributes
-   * 显示名表 —— 总览里还有「魔法上限 / 战斗力」两个表外键，文案与数值都由调用方给。
-   */
-export function createAttrOverviewRow(name: string, labelText: string, valueText: string, valueGold = false): Node {
-    const cfg = attrAllocateDialogLayout.overview.row;
-    const row = UiHelper.createFlexRow(name, 10, new Vec2(), new Size(cfg.width, cfg.height));
-    row.addChild(createVectorDot("icon", T.gold[3], new Vec2(), new Size(10, 10)));
-    const label = UiHelper.createLabel(
-      `${name}_label`,
-      labelText,
-      Color.WHITE,
-      cfg.fontSize,
-      new Vec2(),
-      new Size(cfg.labelWidth, cfg.height),
-      Label.HorizontalAlign.LEFT,
-    );
-    row.addChild(label);
-    const value = UiHelper.createLabel(
-      `${name}_value`,
-      valueText,
-      valueGold ? T.gold[4] : Color.WHITE,
-      cfg.fontSize,
-      new Vec2(),
-      new Size(cfg.width - 20 - cfg.labelWidth - 10, cfg.height),
-      Label.HorizontalAlign.RIGHT,
-    );
-    row.addChild(value);
-    return row;
-  }
-
-  /**
-   * 创建四维的一行（#833）：名称 · 已分配点数 · 作用说明 · 「+」
-   *
-   * 作用说明只写短语（「物理攻击」），**不写百分比**：系数在服务端
-   * （`growth_scalars.attrPointRatio`，运营随时改），界面上写死「每点 +0.5%」
-   * 就是第二个真相 —— 改配置那天它会开始骗人。
-   *
-   * 「+」按钮点了就发一次「加 1 点」的请求（服务端判够不够）。点数不足时按钮**不禁用**：
-   * 点一下收到 20037 的提示，比一个悄悄灰掉的按钮好懂（与技能升级同一个取舍）。
-   */
-export function createAttrPointRow(role: Role, key: AttrPointKey, onAdd: () => void): Node {
-    const cfg = attrAllocateDialogLayout.row;
-    const node = UiHelper.createNode(`attr_row_${key}`, new Vec2(), new Size(cfg.width, cfg.height));
+export function createAttrAllocRow(role: Role, key: AttrPointKey, onAdd: () => void): Node {
+    const cfg = roleInfoDialogLayout.alloc.row;
+    const node = UiHelper.createNode(`attr_alloc_row_${key}`, new Vec2(), new Size(cfg.width, cfg.height));
     const left = -cfg.width / 2;
-    // 名称（左对齐）：贴行左缘，宽度按最长的「精神」留
+    // 名称（左对齐）：力量 / 敏捷 / 体质 / 精神
     const name = UiHelper.createLabel(
       `${key}_name`,
       getText(`label_attr_${key}`),
       Color.WHITE,
       cfg.nameFontSize,
-      new Vec2(left + cfg.nameWidth / 2, 0),
+      new Vec2(left + 8 + cfg.nameWidth / 2, 0),
       new Size(cfg.nameWidth, cfg.height),
     );
     name.getComponent(Label).horizontalAlign = Label.HorizontalAlign.LEFT;
     node.addChild(name);
-    // 已分配点数：固定一格居中，数字从 1 位涨到 3 位也不会把后面的说明挤走
-    node.addChild(
-      UiHelper.createLabel(
-        `${key}_value`,
-        String(role.attrs?.[key] ?? 0),
-        Color.WHITE,
-        cfg.valueFontSize,
-        new Vec2(left + cfg.nameWidth + cfg.valueWidth / 2, 0),
-        new Size(cfg.valueWidth, cfg.height),
-      ),
-    );
-    // 作用说明（左对齐、小字）
-    const descX = left + cfg.nameWidth + cfg.valueWidth;
+    // 作用说明（左对齐、小字）：物理攻击 / 暴击率 / 生命上限 / 物防 / 法攻 / 法力
     const desc = UiHelper.createLabel(
       `${key}_desc`,
       getText(`label_attr_${key}_desc`),
-      Color.WHITE,
+      T.text[3],
       cfg.descFontSize,
-      new Vec2(descX + cfg.descWidth / 2, 0),
+      new Vec2(left + 8 + cfg.nameWidth + cfg.descWidth / 2, 0),
       new Size(cfg.descWidth, cfg.height),
     );
     desc.getComponent(Label).horizontalAlign = Label.HorizontalAlign.LEFT;
     node.addChild(desc);
-    // 「+」按钮：贴行右缘
+    // 已分配点数：固定一格右对齐，数字从 1 位涨到 3 位也不会把说明挤走
     const addCfg = cfg.add;
+    const value = UiHelper.createLabel(
+      `${key}_value`,
+      String(role.attrs?.[key] ?? 0),
+      Color.WHITE,
+      cfg.valueFontSize,
+      new Vec2(-addCfg.size.width / 2 - 12 - cfg.valueWidth / 2, 0),
+      new Size(cfg.valueWidth, cfg.height),
+    );
+    value.getComponent(Label).horizontalAlign = Label.HorizontalAlign.RIGHT;
+    node.addChild(value);
+    // 「＋」按钮：贴行右缘
     const addButton = createToneButton(
       `${key}_add_button`,
-      addCfg.label,
-      new Vec2(cfg.width / 2 - addCfg.width / 2, 0),
-      new Size(addCfg.width, addCfg.height),
-      uiSize.smallButtonFontSize,
+      "+",
+      new Vec2(cfg.width / 2 - addCfg.size.width / 2 - 4, 0),
+      new Size(addCfg.size.width, addCfg.size.height),
+      addCfg.fontSize,
       "normal",
     );
     addButton.on(Node.EventType.TOUCH_END, onAdd);
-    // 剩余点数为 0：「＋」置灰不可点（22 稿的禁用画法，06 稿精神行同款）。
-    // #833 原取舍是「不禁用、点了收 20037 提示」，#1108 按认可稿推翻：置灰是即时反馈，
-    // 不用点一下才知道没点可加；服务端校验仍是权威（客户端置灰只是省一次必拒的请求）。
+    // 剩余点数为 0：「＋」置灰不可点（服务端校验仍是权威，置灰只是省一次必拒的请求）
     if ((role.attrPoints ?? 0) <= 0) {
       addButton.getComponent(Button).interactable = false;
       addButton.addComponent(UIOpacity).opacity = 110;
     }
     node.addChild(addButton);
-    return node;
-  }
-
-  /**
-   * 创建四维行的容器（#833）
-   *
-   * 不是 ScrollView：只有四行，还要滚就是给自己找麻烦。锚点左上、行由调用方按行序摆
-   * （`createAttrPointRow` 返回的行内部坐标以自己中心为原点）。
-   */
-export function createAttrListView(): Node {
-    const cfg = attrAllocateDialogLayout.list;
-    const node = UiHelper.createNode(cfg.name, new Vec2(), cfg.size);
     return node;
   }

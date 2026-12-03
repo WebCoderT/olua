@@ -49,7 +49,6 @@ const LEGACY_FOOT_UUID = "64228bff-2772-4b44-9a06-58a6e326913a";
 const NESTED_SHELL_PREFABS = [
   "AchievementDialog",
   "AnnouncementBoardDialog",
-  "AttrAllocateDialog",
   "AutoRecycleDialog",
   "AutoUseDialog",
   "BagDialog",
