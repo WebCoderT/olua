@@ -76,16 +76,32 @@ export const warehouseDialogLayout = {
   name: "warehouse_dialog",
   title: "仓库",
   size: new Size(600, 460),
-  /** 计数行几何与背包同款（「已用 / 总数 格」，数量按 role.warehouse 现算） */
-  countLine: bagDialogLayout.countLine,
+  /**
+   * 计数行（稿 31-warehouse 的 `.count-line`：580 宽、左「已用 / 总数 格」、右操作提示）
+   *
+   * 与背包不同：稿这里比背包宽 20（580 vs 558）、文字端点贴到 ±288（背包是 ±279），
+   * 竖向中心也低 4（+169 vs +165）；字号与色档相同（f11 / text-4）。
+   */
+  countLine: {
+    y: 169,
+    leftX: -144,
+    rightX: 144,
+    width: 288,
+    height: 18,
+    fontSize: T.fontSize.f11,
+    color: T.text[4],
+  },
   buttonSize: bagDialogLayout.buttonSize,
-  /** 底部唯一按钮：一键整理（居中摆放，y 与背包按钮条同高） */
+  /** 底部唯一按钮：一键整理（稿 `.panel-foot .btn` 118×36 **金档**，居中 y = −203） */
   tidyButton: { name: "warehouse_tidy_button", position: new Vec2(0, -203) },
+  /** 页脚带（与背包同款：53 高、顶边 1px 分隔线、rgba(0,0,0,.2) 底、底角随面板圆角） */
+  foot: bagDialogLayout.foot,
   /** 网格可视区（28 行内容套滚动视图；尺寸比网格可视内容各多 6px —— 四边留 3px 边框余量，#1104 同款坑） */
   grid: {
     name: "warehouse_scroll",
-    position: new Vec2(0, -15),
-    size: new Size(576, 321),
+    /** 视口 586×331 装在 (0,−13.5)：网格 580 宽 + 左右各 3px 遮罩余量，上沿比稿多 3px（#1104 防首行贴裁剪线） */
+    position: new Vec2(0, -13.5),
+    size: new Size(586, 331),
   },
 };
 
