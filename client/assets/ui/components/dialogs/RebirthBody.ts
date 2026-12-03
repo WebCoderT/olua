@@ -1,5 +1,5 @@
 import { _decorator, Prefab } from "cc";
-import { GrowthUpgradeBodyBase } from "./GrowthBodyBase";
+import { GrowthUpgradeBodyBase } from "./GrowthUpgradeBodyBase";
 
 const { ccclass } = _decorator;
 

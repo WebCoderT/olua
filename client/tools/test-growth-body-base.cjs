@@ -2,12 +2,15 @@
  * 成长线 Body 公共基类守点（#1857 批 1）
  *
  * A. 继承链：四个升级 Body → GrowthUpgradeBodyBase → GrowthBodyBase，总览 → GrowthBodyBase。
+ *    两份基类**分文件**：Cocos 3.8.7 一份脚本只能注册一个 Component（否则编辑器报
+ *    Each script can have at most one Component，连锁让 Body 与 Game 全变 Missing class）。
  * B. 公共 @property 字段名逐一登记：改基类时漏字段 / 改名字会直接红。
  * C. prefab 里 Body 组件的字段名与 TS @property 一一对应 —— Cocos 继承反序列化的实证，
  *    防止「TS 挪进基类、prefab 还按老字段写」导致运行时槽位全空却不报错。
  * D. 静态 prefab 刻意留在子类：放基类会让五个窗共用一份，setPrefab 互相覆盖。
  *
- * 反证：把 extends 改成 Component、把基类字段改名，同一判定必须红 —— 证明守点抓得住回归。
+ * 反证：把 extends 改成 Component、把基类字段改名、把两个 Component 塞回同一文件，
+ * 同一判定必须红 —— 证明守点抓得住回归。
  */
 const fs = require("fs");
 const path = require("path");
@@ -35,6 +38,7 @@ const compressUuid = (uuid) => {
 
 const DIR = "assets/ui/components/dialogs/";
 const base = read(`${DIR}GrowthBodyBase.ts`);
+const upgradeBase = read(`${DIR}GrowthUpgradeBodyBase.ts`);
 const COMMON = ["center", "scroll", "content", "stageSlot", "infoSlot", "attributeSlot", "showline"];
 const UPGRADE = ["costValueNode", "balanceValueNode", "upgradeButtonNode"];
 const OVERVIEW = ["tabBarNode", "wearButtonNode", "effectiveButtonNode"];
@@ -51,13 +55,20 @@ const fieldDeclared = (src, field) =>
 
 console.log("— A. 继承链 —");
 check(
-  "GrowthBodyBase / GrowthUpgradeBodyBase 两级基类都在",
+  "GrowthBodyBase / GrowthUpgradeBodyBase 两级基类都在各自文件",
   /@ccclass\("GrowthBodyBase"\)/.test(base) &&
     /export class GrowthBodyBase extends Component/.test(base) &&
-    /@ccclass\("GrowthUpgradeBodyBase"\)/.test(base) &&
-    /export class GrowthUpgradeBodyBase extends GrowthBodyBase/.test(base),
+    /@ccclass\("GrowthUpgradeBodyBase"\)/.test(upgradeBase) &&
+    /export class GrowthUpgradeBodyBase extends GrowthBodyBase/.test(upgradeBase) &&
+    /from "\.\/GrowthBodyBase"/.test(upgradeBase),
 );
-check("基类不持有静态 prefab（五窗各自一份，setPrefab 不互相覆盖）", !/private static prefab/.test(base));
+const ccclassCount = (src) => (src.match(/@ccclass\(/g) || []).length;
+check(
+  "每份脚本只注册一个 Component（Cocos 硬约束，双 Component 会让整批脚本 Missing class）",
+  ccclassCount(base) === 1 && ccclassCount(upgradeBase) === 1,
+  `base=${ccclassCount(base)} upgrade=${ccclassCount(upgradeBase)}`,
+);
+check("基类不持有静态 prefab（五窗各自一份，setPrefab 不互相覆盖）", !/private static prefab/.test(base + upgradeBase));
 check("公共槽位自检收在基类（baseComplete）", /protected baseComplete\(\): boolean/.test(base));
 for (const { name } of UPGRADE_BODIES) {
   const src = read(`${DIR}${name}.ts`);
@@ -74,7 +85,7 @@ check(
 
 console.log("— B. 公共字段登记 —");
 for (const field of COMMON) check(`公共槽位 ${field} 在 GrowthBodyBase`, fieldDeclared(base, field));
-for (const field of UPGRADE) check(`升级字段 ${field} 在 GrowthUpgradeBodyBase`, fieldDeclared(base, field));
+for (const field of UPGRADE) check(`升级字段 ${field} 在 GrowthUpgradeBodyBase`, fieldDeclared(upgradeBase, field));
 const wardrobe = read(`${DIR}GrowthWardrobeBody.ts`);
 for (const field of OVERVIEW) check(`总览字段 ${field} 在 GrowthWardrobeBody`, fieldDeclared(wardrobe, field));
 
@@ -112,6 +123,11 @@ const brokenField = base.replace(/public scroll: Node \| null = null;/, "public 
 check("反证：基类字段改名后字段断言必须红", !fieldDeclared(brokenField, "scroll") && fieldDeclared(base, "scroll"));
 const brokenStatic = soulSrc.replace(/private static prefab: Prefab \| null = null;/, "");
 check("反证：静态 prefab 挪走后守点必须红", !/private static prefab: Prefab \| null = null;/.test(brokenStatic) && /private static prefab: Prefab \| null = null;/.test(soulSrc));
+const brokenTwoComponents = `${base.replace(/\}\s*$/, "")}\n@ccclass("Dup")\nexport class Dup extends Component {}\n`;
+check(
+  "反证：把两个 Component 塞回同一文件后守点必须红",
+  ccclassCount(brokenTwoComponents) === 2 && ccclassCount(base) === 1,
+);
 
 if (failures === 0) {
   console.log("\nPASS：成长线 Body 公共基类（继承 / 字段 / prefab 反序列化 / 反证）全部通过。");
