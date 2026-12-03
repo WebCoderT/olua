@@ -15,7 +15,7 @@ const { ccclass, property } = _decorator;
  * 任何节点、不再 `instantiate` 子 prefab、不再改尺寸 / 位置 / 颜色。
  *
  * 节点数组按配置顺序（`configs/bottomNav.bottomNavItems` 去掉 settings = 6、
- * `configs/layout/hud.growthEntryButton.entries` = 2、快捷键固定 5 格），改数量要同步生成器。
+ * `configs/layout/hud.growthEntryButton.entries` = 5、快捷键固定 10 格，#1839 稿），改数量要同步生成器。
  */
 @ccclass("BottomBarView")
 export default class BottomBarView extends Component {
@@ -34,7 +34,7 @@ export default class BottomBarView extends Component {
   /** 蓝球 */
   @property({ type: Node })
   public mpOrb: Node | null = null;
-  /** 五格技能快捷键 */
+  /** 十格技能快捷键（#1839 稿） */
   @property({ type: [Node] })
   public shortcutSlots: Node[] = [];
   /** 快捷键栏锚点（引导「打怪」那一步指这里 —— 怪会跑，画个洞没意义） */
@@ -43,13 +43,13 @@ export default class BottomBarView extends Component {
   /** 挂机开关 */
   @property({ type: Node })
   public autoFight: Node | null = null;
-  /** 两颗成长线入口（顺序 = growthEntryButton.entries） */
+  /** 五颗成长线入口（顺序 = growthEntryButton.entries，#1839 稿 .nav-sub） */
   @property({ type: [Node] })
   public growthEntries: Node[] = [];
 
   /** 缺件判据：任一必需零件没绑就不许半残打开 */
   public isComplete(): boolean {
     return this.navButtons.length === 6 && Boolean(this.settingsButton && this.expBar && this.hpOrb && this.mpOrb && this.autoFight && this.shortcutBar)
-      && this.shortcutSlots.length === 5 && this.growthEntries.length === 2;
+      && this.shortcutSlots.length === 10 && this.growthEntries.length === 5;
   }
 }

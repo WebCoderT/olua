@@ -41,8 +41,8 @@ export interface RoleOccupationInfo {
   descriptionSize: Size;
 }
 
-/** 快捷键（keyCode）：1~5 数字键（快捷栏 5 格） */
-export type ShortcutKeys = 49 | 50 | 51 | 52 | 53;
+/** 快捷键（keyCode）：数字键 1~9、0（快捷栏 10 格，#1839 稿 04-hud `.shortcuts`） */
+export type ShortcutKeys = 49 | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 48;
 
 /**
  * 属性点四维的键（#833）
