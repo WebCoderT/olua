@@ -4,7 +4,7 @@
 // 用法：node client/tools/gen-map-preview-prefab.cjs（在仓库任意目录跑都行，路径按脚本位置解析）
 const fs = require("fs");
 const { convertTextNodes } = require("./lib/text-instance-convert.cjs");
-const { appendPrefabInstance, shellOverrides } = require("./lib/prefab-builder.cjs");
+const { appendPrefabInstance, shellOverrides, scriptType } = require("./lib/prefab-builder.cjs");
 const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 const path = require("path");
 
@@ -22,6 +22,7 @@ const compressUuid = (uuid) => {
 };
 const uuidOf = (rel) => compressUuid(JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8")).uuid);
 const BODY = uuidOf("ui/components/dialogs/MapPreviewBody.ts.meta");
+const TONE_BUTTON_COMP = scriptType("ui/components/common/ToneButton.ts.meta");
 
 const vec3 = (x, y) => ({ __type__: "cc.Vec3", x, y, z: 0 });
 const quat = { __type__: "cc.Quat", x: 0, y: 0, z: 0, w: 1 };
@@ -126,7 +127,7 @@ class PrefabBuilder {
     const valid = (ref) => ref && Number.isInteger(ref.__id__) && ref.__id__ >= 0 && ref.__id__ < objs.length;
     const refKeys = [
       "_prefab", "__prefab", "node", "_parent", "_target",
-      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode",
+      "viewport", "preview", "previewSpriteNode", "routeLayer", "dotsLayer", "markerLayer", "hintLabelNode", "worldMapButton",
     ];
     objs.forEach((o, i) => {
       if (!o) return;
@@ -157,7 +158,8 @@ class PrefabBuilder {
 // ── MapPreviewDialog：本体（预览图 + 三层 + 提示行） ──
 // 弹窗外壳（底板 / 眉题 / 标题 / 关闭键）与页脚不在这里：外壳由 DialogFrame prefab 承载（页脚是它的 Foot 子树，#1669）。
 {
-  // 稿 19-map：弹窗 600×360，地图画布 558×206 @(0,21)，提示行 558×17 @(0,-90)
+  // 稿 19-map（f00932a8 收矮）：弹窗 600×300，地图画布 558×206 贴头部（headDrag 56）下沿
+  // @(0,-9)，提示行 / 世界地图按钮同一水平线 @(0,-124)
   const MAX_W = 558;
   const MAX_H = 206;
   const b = new PrefabBuilder("MapPreviewDialog");
@@ -167,11 +169,11 @@ class PrefabBuilder {
   // （`map_preview`）改名成 prefab 名 `MapPreviewDialog`（#1494 实测两次，
   // 每次开 prefab 保存都会把工作区弄脏、prefab 结构守点假红）
   const root = b.node("MapPreviewDialog", null, [], [], 0, 0);
-  const rootUt = b.uiTransform(600, 360, root);
+  const rootUt = b.uiTransform(600, 300, root);
 
   // 裁剪视口（#1506）：固定尺寸，放大后的图溢出这里被 Mask 裁掉，不会盖到标题栏/页脚。
   // Mask 不进 prefab（同 SmallMap：「不猜引擎的 Mask 默认类型枚举」），由 MapPreviewBody.ensureClip 运行时补挂
-  const viewport = b.node("map_viewport", root, [], [], 0, 21);
+  const viewport = b.node("map_viewport", root, [], [], 0, -9);
   const viewportUt = b.uiTransform(MAX_W, MAX_H, viewport);
   b.objs[viewport]._components = [{ __id__: viewportUt }];
 
@@ -205,26 +207,44 @@ class PrefabBuilder {
   b.objs[preview]._children = [{ __id__: previewSpriteNode }, { __id__: route }, { __id__: dots }, { __id__: markers }];
 
   // 提示行（文案运行期按 configs 写；这里的初值只为编辑器里看得见）
-  const hint = b.node("map_preview_hint", root, [], [], 0, -90);
+  const hint = b.node("map_preview_hint", root, [], [], 0, -124);
   const hintUt = b.uiTransform(558, 17, hint);
   const hintLabel = b.label(hint, "左键 点击自动寻路 · 右键 点击直接传送", 11, 13, 2, 1, color(232, 200, 135));
   b.objs[hint]._components = [{ __id__: hintUt }, { __id__: hintLabel }];
 
+  // 「世界地图」入口（#1845）：弹窗右下角一枚 ToneButton 嵌套实例（外观/文案/摆位全在 prefab，
+  // 与弹窗里其它静态按钮同一套 lib 件——不照着画第二份）。运行时 MapPreviewDialog 只接线：
+  // onTap → SmallMap 传入的 openWorldMapDialog 回调（M 键同一条路）。
+  // 摆位：与提示行同一水平线（画布底 -112 → 行中心 -124），靠右贴弹窗右缘（600/2 - 12 - 88/2 = 244）；
+  // 字号与提示行同档（12/11 都是 f11 档小字）。
+  const worldButton = appendPrefabInstance(b, root, {
+    rel: "ui/prefabs/lib/ToneButton.prefab",
+    name: "map_world_button",
+    overrides: [
+      { node: "ToneButton", path: ["_name"], value: "map_world_button" },
+      { node: "ToneButton", path: ["_lpos"], value: vec3(244, -124) },
+      { comp: "ToneButton|cc.UITransform", path: ["_contentSize"], value: size(88, 26) },
+      { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["tone"], value: "normal" },
+      { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["fontSize"], value: 12 },
+      { comp: `ToneButton|${TONE_BUTTON_COMP}`, path: ["text"], value: "世界地图" },
+    ],
+  });
+
   // 本体组件
   const body = b.custom(BODY, root, {
-    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null,
-    previewY: 21, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
+    viewport: null, preview: null, previewSpriteNode: null, routeLayer: null, dotsLayer: null, markerLayer: null, hintLabel: null, worldMapButton: null,
+    previewY: -9, previewMaxWidth: MAX_W, previewMaxHeight: MAX_H,
     hintInset: 8, hintWidth: 558, hintHeight: 17, hintFontSize: 11,
     zoomMin: 1, zoomMax: 4, zoomStep: 0.15,
   });
 
-  b.objs[root]._children = [{ __id__: viewport }, { __id__: hint }];
+  b.objs[root]._children = [{ __id__: viewport }, { __id__: hint }, { __id__: worldButton }];
   // #1717 编辑时可见真壳：root 的 children 在上方整段覆盖，故在此处插入并置首位（底板垫底）
   appendPrefabInstance(b, root, {
     rel: "ui/prefabs/dialogs/DialogFrame.prefab",
     name: "dialog_frame",
     index: 0,
-    overrides: shellOverrides(600, 360, "小地图", "MAP · V"),
+    overrides: shellOverrides(600, 300, "小地图", "MAP · V"),
   });
   b.objs[root]._components = [{ __id__: rootUt }, { __id__: body }];
   b.objs[body].viewport = { __id__: viewport };
@@ -234,6 +254,7 @@ class PrefabBuilder {
   b.objs[body].dotsLayer = { __id__: dotsGfx };
   b.objs[body].markerLayer = { __id__: markers };
   b.objs[body].hintLabel = { __id__: hintLabel };
+  b.objs[body].worldMapButton = { __id__: worldButton };
   b.finish();
 }
 console.log("ALL OK");
