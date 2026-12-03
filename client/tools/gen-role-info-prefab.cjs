@@ -423,6 +423,7 @@ class PrefabBuilder {
       "rightSlots",
       "bottomSlots",
       "attributeList",
+      "allocTitleNode",
       "allocPoints",
       "allocRows",
       "resetButton",
@@ -546,6 +547,7 @@ class PrefabBuilder {
     rightSlots: null,
     bottomSlots: null,
     attributeList: null,
+    allocTitleNode: null,
     allocPoints: null,
     allocRows: null,
     resetButton: null,
@@ -563,7 +565,7 @@ class PrefabBuilder {
   // 分隔线（Divider 实例，T.line[1]）与段头三件：实例 append 进 root._children（画在壳之上）
   addDivider(b, root, { name: ALLOC.divider.name, x: ALLOC.divider.x, y: ALLOC.divider.y, w: ALLOC.divider.width, h: 1, color: LINE_1 });
   // 段头：属性加点（金，左）· 可用点数（jade，运行时写数字）· 洗 点（danger 键，右贴列缘）
-  b.text(ALLOC.title.name, root, {
+  const titleStub = b.text(ALLOC.title.name, root, {
     x: ALLOC.title.x, y: ALLOC.title.y, w: ALLOC.title.width, h: ALLOC.title.height,
     fontSize: ALLOC.title.fontSize, text: "属性加点", color: GOLD_4, anchor: [0, 0.5],
   });
@@ -598,6 +600,7 @@ class PrefabBuilder {
   b.objs[body].rightSlots = { __id__: groupIds.right };
   b.objs[body].bottomSlots = { __id__: groupIds.bottom };
   b.objs[body].attributeList = { __id__: list };
+  b.objs[body].allocTitleNode = { __id__: titleStub };
   b.objs[body].allocPoints = { __id__: pointsLabel };
   b.objs[body].allocRows = { __id__: allocRows };
   b.objs[body].resetButton = { __id__: resetButton };

@@ -15,7 +15,6 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
 import ToneButton from "../common/ToneButton";
 import { bindPointerAction } from "../../utils/input/Pointer";
-import { clearChildren } from "../../utils/node/NodeTree";
 import CursorManager from "../../core/CursorManager";
 import { cursorConfig, getGoodCursorStyle } from "../../../configs/cursor";
 
@@ -119,6 +118,9 @@ export default class RoleInfoBody extends Component {
   /** 基础属性列表容器（标题 + 8 行；行节点名 = 运行时快照的 key） */
   @property({ type: Node })
   public attributeList: Node | null = null;
+  /** 属性加点段的段标题（#1856 改 @property 引用：getChildByName 层级假设太脆） */
+  @property({ type: Node })
+  public allocTitleNode: Node | null = null;
   /** 属性加点段：可用点数（`alloc_points` 的 Label 现取） */
   @property({ type: Node })
   public allocPointsNode: Node | null = null;
@@ -151,6 +153,7 @@ export default class RoleInfoBody extends Component {
       this.rightSlots &&
       this.bottomSlots &&
       this.attributeList &&
+      this.allocTitleNode &&
       this.allocPoints &&
       this.allocRows &&
       this.resetButton
@@ -199,19 +202,27 @@ export default class RoleInfoBody extends Component {
    */
   public updateAlloc(role: Role): void {
     if (!this.allocRows) return;
-    const nodes = roleInfoDialogPrefab.nodes;
     // 段标题的文案唯一来源仍是 texts（prefab 里烘的是同一份，运行时再写一次防漂移）；
-    // 段头三件都挂在 prefab 根下，attributeList 的父节点就是根
-    const allocTitle = this.attributeList?.parent?.getChildByName(nodes.allocTitle)?.getComponent(Label);
+    // #1856 起段标题走 @property 引用，不再 `attributeList.parent.getChildByName` ——
+    // 那是「标题与列表同挂 root」的层级假设，prefab 层级一动就静默拿 null
+    const allocTitle = this.allocTitleNode?.getComponent(Label);
     if (allocTitle) allocTitle.string = getText("label_role_alloc_title");
+    // #1856 dirty check：roleUpdate 快照在战斗中高频到达（hp/mp 每次变化都触发
+    // updateAttributes → updateAlloc），四行与点数没变就别拆了重建
+    const key = JSON.stringify({ points: role.attrPoints ?? 0, attrs: ATTR_POINT_KEYS.map((k) => role.attrs?.[k] ?? 0) });
+    if (key === this.lastAllocKey) return;
+    this.lastAllocKey = key;
     if (this.allocPoints) this.allocPoints.string = getText("label_role_alloc_points", { points: role.attrPoints ?? 0 });
     this.allocRows.removeAllChildren();
-    ATTR_POINT_KEYS.forEach((key) => {
+    ATTR_POINT_KEYS.forEach((k) => {
       this.allocRows.addChild(
-        createAttrAllocRow(role, key, () => this.allocateOf?.(key)),
+        createAttrAllocRow(role, k, () => this.allocateOf?.(k)),
       );
     });
   }
+
+  /** 上次 updateAlloc 渲染的数据指纹（#1856 dirty check；undefined = 首帧必渲染） */
+  private lastAllocKey: string | undefined;
 
   /** 按当前背包刷新所有槽位的「更好装备」角标（RoleInfoDialog.refreshHints 转交） */
   public refreshHints(hasBetter: (type: EQUIPMENT_TYPE) => boolean): void {
@@ -261,26 +272,35 @@ export default class RoleInfoBody extends Component {
     }
   }
 
-  /** 刷新一个槽位的装备图标与「更好装备」角标 */
+  /**
+   * 刷新一个槽位的装备图标（「更好装备」角标常驻、只切显隐，#1856）
+   *
+   * 旧实现每次 clearChildren 整格再重建角标、用 previous 变量手工保存显隐 ——
+   * 旧实现与「常驻子节点只切显隐」的通用策略不一致且更绕（#1856 统一成常驻切显隐）；
+   * 角标的点击接线也只在首建时做一次。
+   */
   private fillSlot(type: EQUIPMENT_TYPE, slot: Node, equipment: Equipment | null): void {
-    clearChildren(slot);
+    const hint = this.hints.get(type) ?? null;
+    for (const child of Array.from(slot.children)) {
+      if (child !== hint) child.removeFromParent();
+    }
     CursorManager.unregisterHover(slot);
     if (equipment) {
       GameUiHelper.createGood(slot, equipment);
       CursorManager.registerHover(slot, cursorConfig.priority.ui, () => getGoodCursorStyle(equipment.type));
     }
-    const previous = this.hints.get(type)?.active ?? false;
-    const hint = GameUiHelper.createEquipmentUpgradeHint();
-    hint.active = previous;
-    bindPointerAction(
-      hint,
-      (button) => {
-        if (button === "left") this.equipBetterOf?.(type);
-      },
-      this,
-    );
-    slot.addChild(hint);
-    this.hints.set(type, hint);
+    if (!hint) {
+      const created = GameUiHelper.createEquipmentUpgradeHint();
+      bindPointerAction(
+        created,
+        (button) => {
+          if (button === "left") this.equipBetterOf?.(type);
+        },
+        this,
+      );
+      slot.addChild(created);
+      this.hints.set(type, created);
+    }
     // 槽位底图以服务端下发为准（prefab 里的图只是编辑器预览；运营换图后重开即生效）
     const config = equipmentSlots.get(type);
     const sprite = slot.getComponent(Sprite);

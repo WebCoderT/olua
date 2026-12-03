@@ -24,7 +24,7 @@ goodShowAttributes.set(EQUIPMENT_TYPE.OTHER1, ["physicalAttack", "magicAttack", 
 goodShowAttributes.set(EQUIPMENT_TYPE.OTHER2, ["physicalAttack", "magicAttack", "taoistAttack", "maxHp", "physicalDefense", "magicDefense", "taoistDefense", "hpRecover"]);
 
 // 物品显示属性对应文字
-// 这份表的 **key 顺序即「角色信息弹窗 → 基础属性」列表的显示顺序**（见 GameUiHelper.applyRoleAttributeListStyle），
+// 这份表的 **key 顺序即「角色信息弹窗 → 基础属性」列表的显示顺序**（#1856 前由 applyRoleAttributeListStyle 消费；组件已随旧路径退役），
 // 新增一条属性只要在这里补一行，角色属性列表与装备详情会同时出现它
 export const goodShowAttributesLabel = new Map<keyof BattleAttributes, string>();
 
