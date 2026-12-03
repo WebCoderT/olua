@@ -96,6 +96,7 @@ try {
     centerHeight: num(centerBlock, /size: new Size\(\d+, (\d+)\)/, "center.height"),
     attrX: num(attributeBlock, /position: new Vec2\((-?\d+),/, "attribute.x"),
     attrY: num(attributeBlock, /position: new Vec2\(-?\d+, (-?\d+)\)/, "attribute.y"),
+    attrWidth: num(attributeBlock, /width: (\d+),/, "attribute.width"),
     costLineY: num(costBlock, /line: \{ y: (-?\d+),/, "cost.line.y"),
     costY: num(costBlock, /costY: (-?\d+),/, "cost.costY"),
     balanceY: num(costBlock, /balanceY: (-?\d+),/, "cost.balanceY"),
@@ -297,6 +298,9 @@ try {
       `(${scroll?._lpos.x},${scroll?._lpos.y}) ${sizeOf(scroll)?.width}×${sizeOf(scroll)?.height}`,
     );
     check("内容容器宽度 = 视口宽度", sizeOf(content)?.width === expectListWidth, `${sizeOf(content)?.width}`);
+    if (kind.key === "rebirth") {
+      check("转生左栏与右栏等宽", expectListWidth === GEOM.attrWidth, `左 ${expectListWidth} / 右 ${GEOM.attrWidth}`);
+    }
     check("滚动视口有 Mask（裁剪溢出内容）", compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
     const scrollView = compOf(scroll, "cc.ScrollView");
     check("滚动视口有 ScrollView", !!scrollView);

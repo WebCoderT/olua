@@ -151,8 +151,8 @@ const KINDS = [
     title: "转生",
     center: "rebirth_center",
     list: "rebirth_list",
-    /** 稿 29 的左栏比成长三窗多 4px：卡片金边不再贴着 Mask 被裁（右缘仍是 -225） */
-    listGeom: { x: -304, width: 158 },
+    /** 转生窗左栏与右栏等宽 176（x=-312 贴左内沿 -400，右缘 -224 不压中栏 -213） */
+    listGeom: { x: -312, width: 176 },
     /** 稿 29 没有中间那枚「扣等级」提示框，prefab 里留着供 isComplete，运行期不显示 */
     hideShowline: true,
     stage: "rebirth_badge_slot",
