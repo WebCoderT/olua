@@ -1,6 +1,5 @@
 import { _decorator, Component, Label, Node } from "cc";
 import ShowLine from "../common/ShowLine";
-import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
@@ -74,41 +73,5 @@ export class GrowthBodyBase extends Component {
   /** 写提示行文案（各窗文案在 layout.showline.text） */
   public setShowline(text: string): void {
     this.showlineView?.setText(text);
-  }
-}
-
-/**
- * 四个「升级类」成长窗（战魂 / 称号 / 军衔 / 转生）共有的消耗 / 余额 / 升级按钮段（#1857 批 1）。
- *
- * 总览窗（`GrowthWardrobeBody`）没有这三行，直接继承 `GrowthBodyBase`。
- * 转生窗的两行 kv 语义不同（消耗等级 / 当前等级），但字段名沿用同一套 @property。
- */
-@ccclass("GrowthUpgradeBodyBase")
-export class GrowthUpgradeBodyBase extends GrowthBodyBase {
-  /** 消耗行的数值（下一阶价格 / 转生门槛等级） */
-  @property({ type: Node })
-  public costValueNode: Node | null = null;
-  /** `costValue` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get costValue(): Label | null {
-    return this.costValueNode?.getComponent(Label) ?? null;
-  }
-  /** 余额行的数值（绑定元宝 / 转生窗为当前等级） */
-  @property({ type: Node })
-  public balanceValueNode: Node | null = null;
-  /** `balanceValue` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get balanceValue(): Label | null {
-    return this.balanceValueNode?.getComponent(Label) ?? null;
-  }
-  /** 升级 / 转生按钮 */
-  @property({ type: Node })
-  public upgradeButtonNode: Node | null = null;
-  /** `upgradeButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
-  public get upgradeButton(): ToneButton | null {
-    return this.upgradeButtonNode?.getComponent(ToneButton) ?? null;
-  }
-
-  /** @property 引用是否齐全（静态件缺一块不至于崩，但会少画一块） */
-  public isComplete(): boolean {
-    return this.baseComplete() && !!(this.costValue && this.balanceValue && this.upgradeButton);
   }
 }
