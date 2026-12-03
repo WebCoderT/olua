@@ -379,7 +379,7 @@
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -302,
+      "x": -304,
       "y": 6,
       "z": 0
     },
@@ -421,7 +421,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 154,
+      "width": 158,
       "height": 336
     },
     "_anchorPoint": {
@@ -494,7 +494,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 154,
+      "width": 158,
       "height": 336
     },
     "_anchorPoint": {
@@ -1091,7 +1091,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": -52,
+      "x": -48,
       "y": 0,
       "z": 0
     }
@@ -1112,7 +1112,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 120,
+      "width": 80,
       "height": 18
     }
   },
@@ -1316,7 +1316,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 42,
+      "x": 43,
       "y": 0,
       "z": 0
     }
@@ -1337,7 +1337,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 140,
+      "width": 90,
       "height": 18
     }
   },
@@ -1618,7 +1618,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": -52,
+      "x": -48,
       "y": 0,
       "z": 0
     }
@@ -1639,7 +1639,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 120,
+      "width": 80,
       "height": 18
     }
   },
@@ -1843,7 +1843,7 @@
     ],
     "value": {
       "__type__": "cc.Vec3",
-      "x": 42,
+      "x": 43,
       "y": 0,
       "z": 0
     }
@@ -1864,7 +1864,7 @@
     ],
     "value": {
       "__type__": "cc.Size",
-      "width": 140,
+      "width": 90,
       "height": 18
     }
   },
@@ -1996,6 +1996,9 @@
       },
       {
         "__id__": 139
+      },
+      {
+        "__id__": 176
       }
     ],
     "removedComponents": []
@@ -2430,5 +2433,15 @@
   {
     "__type__": "cc.CompPrefabInfo",
     "fileId": "XxHfdpjW8tuU5B9T3wkwJK"
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 136
+    },
+    "propertyPath": [
+      "_active"
+    ],
+    "value": false
   }
 ]
