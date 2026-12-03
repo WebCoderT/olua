@@ -49,6 +49,8 @@ try {
   const sceneText = read("assets/scenes/Game.scene");
   const game = read("assets/ui/Game.ts");
   const frameComponent = read("assets/ui/components/dialogs/WardrobeFrame.ts");
+  // #1857 批 4：几何重排 / onLoad 收进 DialogFrameBase，断言作用域随之扩到基类
+  const frameBase = read("assets/ui/components/dialogs/DialogFrameBase.ts");
   const roleDisplay = read("assets/ui/components/role/RoleDisplay.ts");
   const roleCache = read("assets/ui/core/storage/role-cache.ts");
   const preload = read("assets/ui/core/PreloadManager.ts");
@@ -131,7 +133,8 @@ try {
   check("场景绑定 uuid == prefab meta", new RegExp(`"wardrobeFramePrefab": \\{\\s*"__uuid__": "${prefabMeta.uuid}"`).test(sceneText));
   // 行为接线在 start（不在 onLoad）：拦截穿透 / 抬升 / 拖拽 / 关闭销毁
   check("骨架组件行为接线齐全", /blockClickThrough\(this\.node\)/.test(frameComponent) && /bindDialogRaiseOnPress\(this\.node\)/.test(frameComponent) && /draggable\.dragTarget = this\.node/.test(frameComponent) && /this\.closeButtonNode\.on\(Node\.EventType\.TOUCH_END/.test(frameComponent));
-  check("几何重排在 onLoad、行为接线在 start", /protected onLoad\(\)/.test(frameComponent) && /protected start\(\)/.test(frameComponent));
+  check("WardrobeFrame 继承 DialogFrameBase（#1857 批 4）", /extends DialogFrameBase/.test(frameComponent));
+  check("几何重排在基类 onLoad、行为接线在子类 start", /protected onLoad\(\)/.test(frameBase) && /protected start\(\)/.test(frameComponent));
 
   // ── C. 双槽位语义 ───────────────────────────────────────────────
   check("头顶名牌读佩戴槽 titleWorn", /getTitleLevel\(role\.titleWorn\)/.test(roleDisplay) && /if \(!role\.titleWorn\) return;/.test(roleDisplay));

@@ -42,6 +42,8 @@ try {
   const game = read("assets/ui/Game.ts");
   const builder = read("assets/ui/helpers/parts/dialog-builder.ts");
   const frameComponent = read("assets/ui/components/dialogs/DialogFrame.ts");
+  // #1857 批 4：几何重排 / onLoad 收进 DialogFrameBase，断言作用域随之扩到基类
+  const frameBase = read("assets/ui/components/dialogs/DialogFrameBase.ts");
 
   // 契约节点名从 frame.ts 解析（单一真相，测试不手抄节点名）
   const contractOf = (name) => {
@@ -223,7 +225,8 @@ try {
   check("createDialogBg 已删（骨架工厂只剩 prefab 一条路径）", !/function createDialogBg/.test(builder));
   check("bindDialogRaiseOnPress 由 DialogBehavior re-export（无循环依赖）", /export \{ bindDialogRaiseOnPress \} from "\.\.\/\.\.\/utils\/input\/DialogBehavior"/.test(builder));
   // 行为接线在组件 start()（编辑器 executeInEditMode 不跑 start）
-  check("DialogFrame 摆位与行为分离", /protected onLoad\(\)[\s\S]*?relayout\(\)/.test(frameComponent) && /protected start\(\)[\s\S]*?blockClickThrough/.test(frameComponent));
+  check("DialogFrame 继承 DialogFrameBase（#1857 批 4）", /extends DialogFrameBase/.test(frameComponent));
+  check("摆位在基类 onLoad、行为在子类 start", /protected onLoad\(\)[\s\S]*?relayout\(\)/.test(frameBase) && /protected start\(\)[\s\S]*?blockClickThrough/.test(frameComponent));
 
   //#endregion
 
