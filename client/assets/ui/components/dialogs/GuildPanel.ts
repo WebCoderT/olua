@@ -6,7 +6,7 @@ import ZoneStore from "../../core/ZoneStore";
 import UiHelper from "../../helpers/UiHelper";
 import { GuildApi } from "../../utils/net/Api";
 import type { GuildApplication, GuildMember, GuildSummary, MyGuild } from "../../utils/net/Api";
-import { guildDialogLayout as layout } from "../../../configs/hudLayout";
+import { guildDialogLayout as layout, uiSize } from "../../../configs/hudLayout";
 import { GUILD_RANK, guildRules } from "../../../configs/social";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -351,12 +351,15 @@ export default class GuildPanel {
     body.addChild(applicantList);
     // 退出 / 解散：恰好一个 —— 帮主只能解散（退出会被服务端拒 50106），成员只能退出。单个按钮居中摆
     const position = member.singleButtonPosition;
+    // 稿 13：页脚一枚 danger 主档键（100×36），不是行内小键
+    const footButton = (name: string, text: string) =>
+      GameUiHelper.createToneButton(name, text, position, member.singleButtonSize, uiSize.middleButtonFontSize, "danger");
     if (guild.canDisband) {
-      const disbandButton = GameUiHelper.createSmallButtion(member.disbandButton.name, member.disbandButton.text, position);
+      const disbandButton = footButton(member.disbandButton.name, member.disbandButton.text);
       disbandButton.on(Node.EventType.TOUCH_END, () => this.askDisband(guild), this);
       body.addChild(disbandButton);
     } else {
-      const leaveButton = GameUiHelper.createSmallButtion(member.leaveButton.name, member.leaveButton.text, position);
+      const leaveButton = footButton(member.leaveButton.name, member.leaveButton.text);
       leaveButton.on(Node.EventType.TOUCH_END, () => this.askLeave(guild), this);
       body.addChild(leaveButton);
     }

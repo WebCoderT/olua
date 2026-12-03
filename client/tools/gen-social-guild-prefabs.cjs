@@ -279,14 +279,16 @@ function buildGuildPanel() {
     notice: { x: 0, y: 116, width: 548, height: 22, fontSize: 12, color: T.text[2] },
     noticeInput: { x: -60, y: 86, width: 360, height: 30 },
     saveButton: { x: 195, y: 86 },
-    memberTitle: { x: 0, y: 56, width: 560, height: 20, fontSize: 13, color: T.gold[4] },
-    memberList: { x: 0, y: -34, width: 556, height: 160 },
-    applicantTitle: { x: 0, y: -126, width: 560, height: 20, fontSize: 13, color: T.gold[4] },
-    applicantList: { x: 0, y: -184, width: 556, height: 104 },
-    /** 退出 / 解散二选一，都摆 singleButtonPosition */
-    singleButton: { x: 0, y: -254 },
+    memberTitle: { x: 0, y: 60, width: 560, height: 20, fontSize: 13, color: T.gold[4] },
+    memberList: { x: 0, y: -18, width: 556, height: 128 },
+    applicantTitle: { x: 0, y: -94, width: 560, height: 20, fontSize: 13, color: T.gold[4] },
+    applicantList: { x: 0, y: -142, width: 556, height: 70 },
+    /** 退出 / 解散二选一，都摆 singleButtonPosition（面板内 y −203，主档 100×36） */
+    singleButton: { x: 0, y: -203 },
   };
   const SMALL_BTN = { width: 56.5, height: 24, fontSize: 10 };
+  /** 页脚主档按钮（稿 13：`.panel-foot .btn` 100×36，danger 档） */
+  const MAIN_BTN = { width: 100, height: 36, fontSize: 12 };
 
   const root = b.node("GuildPanel", null, {});
   b.ui(root, W, H);
@@ -391,20 +393,20 @@ function buildGuildPanel() {
   const leaveButton = b.toneButton("guild_leave_button", member, {
     x: MEMBER.singleButton.x,
     y: MEMBER.singleButton.y,
-    w: SMALL_BTN.width,
-    h: SMALL_BTN.height,
+    w: MAIN_BTN.width,
+    h: MAIN_BTN.height,
     text: "退出帮会",
-    fontSize: SMALL_BTN.fontSize,
-    tone: "normal",
+    fontSize: MAIN_BTN.fontSize,
+    tone: "danger",
   });
   const disbandButton = b.toneButton("guild_disband_button", member, {
     x: MEMBER.singleButton.x,
     y: MEMBER.singleButton.y,
-    w: SMALL_BTN.width,
-    h: SMALL_BTN.height,
+    w: MAIN_BTN.width,
+    h: MAIN_BTN.height,
     text: "解散帮会",
-    fontSize: SMALL_BTN.fontSize,
-    tone: "normal",
+    fontSize: MAIN_BTN.fontSize,
+    tone: "danger",
   });
 
   b.custom(scriptType("ui/components/dialogs/GuildBody.ts.meta"), root, {

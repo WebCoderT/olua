@@ -183,6 +183,11 @@ try {
     width: num(sizesConfig, /middleButtonSize: new Size\(([\d.]+), \d+\)/, "sizes.middleButtonSize.width"),
     height: num(sizesConfig, /middleButtonSize: new Size\([\d.]+, ([\d.]+)\)/, "sizes.middleButtonSize.height"),
   };
+  /** 帮会页脚键（稿 13 `.panel-foot .btn` 100×36）——与中档键不是同尺寸，单独读 */
+  const FOOT_BUTTON = {
+    width: num(guildMember, /singleButtonSize: new Size\(([\d.]+), \d+\)/, "guild.member.singleButtonSize.width"),
+    height: num(guildMember, /singleButtonSize: new Size\([\d.]+, ([\d.]+)\)/, "guild.member.singleButtonSize.height"),
+  };
   /** 滚动区行距 = createScrollView 缺省（`ui-parts.ts` 的 spacing 形参缺省值） */
   const SCROLL_GAP = 3;
 
@@ -446,16 +451,33 @@ try {
   checkScroll(guildPrefab, guildContract.nodes.memberList, guildContract.nodes.memberContent, MEMBER.memberList);
   checkScroll(guildPrefab, guildContract.nodes.applicantList, guildContract.nodes.applicantContent, MEMBER.applicantList);
 
-  // 保存公告 + 退出 / 解散（小键档，退出与解散同点）
-  for (const [field, expect] of [
-    ["saveButton", MEMBER.save],
-    ["leaveButton", SINGLE_BUTTON],
-    ["disbandButton", SINGLE_BUTTON],
-  ]) {
+  // 保存公告：行内小键档
+  {
+    const btn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.saveButton));
+    check("saveButton 是 lib/ToneButton.prefab 实例", btn.isInstance);
+    check("saveButton 摆位 = layout（" + MEMBER.save.x + "," + MEMBER.save.y + "）", btn.pos?.x === MEMBER.save.x && btn.pos?.y === MEMBER.save.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(
+      "saveButton 尺寸 = sizes.smallButtonSize（公告保存是行内键）",
+      Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01,
+      `${btn.size?.w}×${btn.size?.h}`,
+    );
+  }
+  // 退出 / 解散：稿 13 页脚是一枚 danger 主档键（100×36），且在面板内（旧值 56.5×24 @ y −254 掉到面板外）
+  for (const field of ["leaveButton", "disbandButton"]) {
     const btn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes[field]));
     check(`${field} 是 lib/ToneButton.prefab 实例`, btn.isInstance);
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, btn.pos?.x === expect.x && btn.pos?.y === expect.y, `(${btn.pos?.x},${btn.pos?.y})`);
-    check(`${field} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
+    check(`${field} 摆位 = layout（${SINGLE_BUTTON.x},${SINGLE_BUTTON.y}）`, btn.pos?.x === SINGLE_BUTTON.x && btn.pos?.y === SINGLE_BUTTON.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    check(
+      `${field} 尺寸 = guild.member.singleButtonSize（稿 13 页脚键 100×36）`,
+      Math.abs(btn.size?.w - FOOT_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - FOOT_BUTTON.height) < 0.01,
+      `${btn.size?.w}×${btn.size?.h}`,
+    );
+    check(`${field} 档位 = danger（退出 / 解散都是不可逆动作）`, btn.tone === "danger", `${btn.tone}`);
+    check(
+      `${field} 在面板内（|y| + 半高 ≤ 面板半高）`,
+      Math.abs(SINGLE_BUTTON.y) + FOOT_BUTTON.height / 2 <= GUILD_ROOT.height / 2,
+      `${SINGLE_BUTTON.y} + ${FOOT_BUTTON.height / 2} > ${GUILD_ROOT.height / 2}`,
+    );
   }
   const leaveBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.leaveButton));
   const disbandBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.disbandButton));
