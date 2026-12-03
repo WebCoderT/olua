@@ -10,8 +10,14 @@
 <link rel="stylesheet" href="../tokens.css">
 <link rel="stylesheet" href="../ui.css">
 <style>
-/* 只写本页特有：左列放「档名+行尾门槛」比常规宽 18px；中栏进度条与说明排版（骨架在 ui.css） */
+/* 只写本页特有：左列行加高（档名+门槛两行，大气版式）；右栏特权行「文字左+物品格右」；
+   ipop 238px 锚在右栏物品格上方会出面板 → 翻转成右对齐锚（同 05 背包右列边行翻法） */
 .gbody{grid-template-columns:172px minmax(0,1fr) 176px}
+.glist .row{height:44px}
+.gside .kv{padding:3px 0}
+.gside .kv dd{display:flex;align-items:center;justify-content:flex-end}
+.gside .slot .ipop{left:auto;right:-4px;transform:none}
+.gside .slot .ipop::after{left:auto;right:16px;transform:none}
 .gprog{margin-top:12px;display:flex;flex-direction:column;gap:6px}
 .gprog .bar{width:100%}
 .gnext{font-size:10.5px;color:var(--text-4);letter-spacing:var(--ls-normal);line-height:1.6}
@@ -20,6 +26,8 @@
 .noble-empty{display:none}
 body.is-empty .noble-default{display:none}
 body.is-empty .noble-empty{display:grid}
+/* 悬停演示态（#state=hover）：常开右栏第一个物品格的 ipop 供目检 */
+body.is-hover .slot--demo .ipop{display:block}
 </style>
 </head>
 <body>
@@ -38,13 +46,13 @@ body.is-empty .noble-empty{display:grid}
 
           <div class="gleft">
             <div class="list glist">
-              <div class="row"><span class="badge badge--jade">1</span><div class="row-main"><span class="row-name">青铜贵族</span></div><span class="row-meta">6 元</span></div>
-              <div class="row"><span class="badge badge--jade">2</span><div class="row-main"><span class="row-name">白银贵族</span></div><span class="row-meta">30 元</span></div>
-              <div class="row row--active"><span class="badge badge--gold">3</span><div class="row-main"><span class="row-name">黄金贵族</span></div><span class="row-meta">98 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">4</span><div class="row-main"><span class="row-name">铂金贵族</span></div><span class="row-meta">328 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">5</span><div class="row-main"><span class="row-name">钻石贵族</span></div><span class="row-meta">648 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">6</span><div class="row-main"><span class="row-name">至尊贵族</span></div><span class="row-meta">1288 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">7</span><div class="row-main"><span class="row-name">永恒贵族</span></div><span class="row-meta">3288 元</span></div>
+              <div class="row"><span class="badge badge--jade">1</span><div class="row-main"><span class="row-name">青铜贵族</span><span class="row-sub">门槛 6 元</span></div></div>
+              <div class="row"><span class="badge badge--jade">2</span><div class="row-main"><span class="row-name">白银贵族</span><span class="row-sub">门槛 30 元</span></div></div>
+              <div class="row row--active"><span class="badge badge--gold">3</span><div class="row-main"><span class="row-name">黄金贵族</span><span class="row-sub">门槛 98 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">4</span><div class="row-main"><span class="row-name">铂金贵族</span><span class="row-sub">门槛 328 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">5</span><div class="row-main"><span class="row-name">钻石贵族</span><span class="row-sub">门槛 648 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">6</span><div class="row-main"><span class="row-name">至尊贵族</span><span class="row-sub">门槛 1288 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">7</span><div class="row-main"><span class="row-name">永恒贵族</span><span class="row-sub">门槛 3288 元</span></div></div>
             </div>
           </div>
 
@@ -61,9 +69,34 @@ body.is-empty .noble-empty{display:grid}
           <div class="gside">
             <div class="section-title">本档特权<span class="meta">黄金贵族</span></div>
             <dl>
-              <div class="kv"><dt>贵族·攻击加成</dt><dd class="up">生效</dd></div>
-              <div class="kv"><dt>贵族·经验加成</dt><dd class="up">生效</dd></div>
-              <div class="kv"><dt>贵族·掉落加成</dt><dd class="up">生效</dd></div>
+              <div class="kv"><dt>商城折扣</dt><dd class="up">9 折</dd></div>
+              <div class="kv"><dt>专属状态</dt><dd>
+                <div class="slot slot--sm slot--q3 slot--demo"><span class="glyph" style="color:var(--q-rare);font-size:18px">攻</span>
+                  <div class="ipop">
+                    <div class="nm" style="color:var(--q-rare)">贵族·攻击加成</div>
+                    <div class="tp">状态 · 增益 · 稀有</div>
+                    <div class="at"><span>效果</span><b>物理/魔法攻击 +5%</b></div>
+                    <div class="tip">随贵族档自动生效，无需手动使用</div>
+                  </div></div>
+              </dd></div>
+              <div class="kv"><dt>专属称号</dt><dd>
+                <div class="slot slot--sm slot--q4"><span class="glyph" style="color:var(--q-epic);font-size:18px">衔</span>
+                  <div class="ipop">
+                    <div class="nm" style="color:var(--q-epic)">黄金贵族</div>
+                    <div class="tp">称号 · 外显 · 史诗</div>
+                    <div class="at"><span>外显</span><b>头顶名牌「黄金贵族」</b></div>
+                    <div class="tip">获得后自动佩戴，升档自动替换</div>
+                  </div></div>
+              </dd></div>
+              <div class="kv"><dt>专属特效</dt><dd>
+                <div class="slot slot--sm slot--q5"><span class="glyph" style="color:var(--q-legend);font-size:18px">光</span>
+                  <div class="ipop">
+                    <div class="nm" style="color:var(--q-legend)">黄金流光</div>
+                    <div class="tp">特效 · 时装 · 传说</div>
+                    <div class="at"><span>效果</span><b>全身金色粒子环绕</b></div>
+                    <div class="tip">获得即装备，升档自动换新特效</div>
+                  </div></div>
+              </dd></div>
             </dl>
             <div class="gcost">
               <div class="divider"></div>
@@ -79,13 +112,13 @@ body.is-empty .noble-empty{display:grid}
 
           <div class="gleft">
             <div class="list glist">
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">1</span><div class="row-main"><span class="row-name">青铜贵族</span></div><span class="row-meta">6 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">2</span><div class="row-main"><span class="row-name">白银贵族</span></div><span class="row-meta">30 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">3</span><div class="row-main"><span class="row-name">黄金贵族</span></div><span class="row-meta">98 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">4</span><div class="row-main"><span class="row-name">铂金贵族</span></div><span class="row-meta">328 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">5</span><div class="row-main"><span class="row-name">钻石贵族</span></div><span class="row-meta">648 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">6</span><div class="row-main"><span class="row-name">至尊贵族</span></div><span class="row-meta">1288 元</span></div>
-              <div class="row" style="opacity:.55"><span class="badge badge--muted">7</span><div class="row-main"><span class="row-name">永恒贵族</span></div><span class="row-meta">3288 元</span></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">1</span><div class="row-main"><span class="row-name">青铜贵族</span><span class="row-sub">门槛 6 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">2</span><div class="row-main"><span class="row-name">白银贵族</span><span class="row-sub">门槛 30 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">3</span><div class="row-main"><span class="row-name">黄金贵族</span><span class="row-sub">门槛 98 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">4</span><div class="row-main"><span class="row-name">铂金贵族</span><span class="row-sub">门槛 328 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">5</span><div class="row-main"><span class="row-name">钻石贵族</span><span class="row-sub">门槛 648 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">6</span><div class="row-main"><span class="row-name">至尊贵族</span><span class="row-sub">门槛 1288 元</span></div></div>
+              <div class="row" style="opacity:.55"><span class="badge badge--muted">7</span><div class="row-main"><span class="row-name">永恒贵族</span><span class="row-sub">门槛 3288 元</span></div></div>
             </div>
           </div>
 
@@ -102,7 +135,10 @@ body.is-empty .noble-empty{display:grid}
           <div class="gside">
             <div class="section-title">本档特权<span class="meta">无</span></div>
             <dl>
-              <div class="kv"><dt>贵族特权</dt><dd class="dim">未激活</dd></div>
+              <div class="kv"><dt>商城折扣</dt><dd class="dim">无折扣</dd></div>
+              <div class="kv"><dt>专属状态</dt><dd class="dim">未激活</dd></div>
+              <div class="kv"><dt>专属称号</dt><dd class="dim">未激活</dd></div>
+              <div class="kv"><dt>专属特效</dt><dd class="dim">未激活</dd></div>
             </dl>
             <div class="gcost">
               <div class="divider"></div>
@@ -123,13 +159,15 @@ body.is-empty .noble-empty{display:grid}
   <div class="onote"><b>操作说明</b><ul>
     <li><b>打开</b><span>HUD 底部成长入口行「贵族」（悬浮胶囊行）</span></li>
     <li><b>关闭</b><span>右上 × 或 ESC</span></li>
-    <li><b>核心操作</b><span>纯展示弹窗：左列看全部档位与门槛，中栏看当前档与充值进度，右栏看本档特权</span></li>
+    <li><b>核心操作</b><span>纯展示弹窗：左列看全部档位与门槛，中栏看当前档与充值进度，右栏看本档四项特权</span></li>
+    <li><b>特权明细</b><span>每档一行四项：商城折扣 / 专属状态 / 专属称号 / 专属特效；状态·称号·特效以物品格显示，鼠标悬停看详情</span></li>
     <li><b>规则</b><span>档位由累计充值额度（元）现算、取满足阈值的最高档；只激活最高档特权，低档不叠加，升降级即时生效</span></li>
     <li><b>额度来源</b><span>使用红包 / 充值累加（单位为元，与绑定元宝分开记）；脚部「前往商城」跳商城页</span></li>
-    <li><b>兜底</b><span>额度为 0 = 未获得贵族（空态）；特权列表为空显示「未激活」；高档行灰化不可点</span></li>
+    <li><b>兜底</b><span>额度为 0 = 未获得贵族（空态，四项特权均未激活）；高档行灰化不可点</span></li>
   </ul></div>
 </div></div>
 <script src="../stage.js"></script>
-<script>if (/state=empty/.test(location.hash)) document.body.classList.add('is-empty');</script>
+<script>if (/state=empty/.test(location.hash)) document.body.classList.add('is-empty');
+if (/state=hover/.test(location.hash)) document.body.classList.add('is-hover');</script>
 </body>
 </html>

@@ -865,7 +865,7 @@ const SCREENS = [
   ['31','warehouse','仓库','仓库 NPC 打开：与背包同款格子滚动网格 / 计数行 / 一键整理 / 背包↔仓库整格搬移','WarehouseDialog.ts（#1410）'],
   ['32','auto-assist','自动回收','520×460：部位×等级段三列勾选 / 一键回收两步确认 / 底部持续开关','AutoRecycleDialog.ts'],
   ['33','auto-use','自动使用','520×420：药品 / 货币 / 升级卷轴三列勾选，勾选即生效无确认按钮 / 装备·回城石·材料不进清单 / 空态（#state=empty）','AutoUseDialog.ts'],
-  ['34','noble','贵族等级','800×460 成长线骨架：左列档位×门槛 / 中栏当前档+充值进度条 / 右栏本档特权 / 纯展示无确认 / 空态（#state=empty）','NobleDialog.ts'],
+  ['34','noble','贵族等级','800×460 成长线骨架：左列加高档位卡×门槛 / 中栏当前档+充值进度条 / 右栏特权四行（商城折扣+专属状态·称号·特效物品格悬停看详情）/ 纯展示 / 空态与悬停演示（#state=empty,hover）','NobleDialog.ts'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
