@@ -1,6 +1,6 @@
 ---
 name: olua-code-quality
-description: olua 项目的代码质量排查与清理做法——死代码扫描（ts-prune）与重复代码扫描（jscpd）已进 server devDependencies 与 Makefile（make code-prune / make code-dup）。涵盖：候选 ≠ 必删的复核口径（e2e 的 .cjs 动态 require 会让 ts-prune 误报、gen-api 双端生成物 admin/src/api/models.ts ↔ client ApiModels.ts 的 3675 行重复是设计使然、Cocos 场景挂载类的 default export 即使零 import 也绝不能删）、数据表重复不抽工厂的可读性原则（skill-data.ts 280 行自重复、layout/dialogs.ts 68 行是配置条目，抽工厂反而把数值藏进间接层）、DTO 装饰器样板不抽基类（NestJS whitelist 语义 + @ApiProperty 文案差异 + emitDecoratorMetadata 类顺序 TDZ 坑）、删除死代码时连注释与孤儿 import 一起清、两端编译验证再提交。触发场景：用户说"排查无用代码""清理死代码""移除重复代码""整体优化代码""代码质量""代码太乱""有没有没人用的函数""扫描重复"。
+description: olua 项目的代码质量排查与清理做法——死代码扫描（ts-prune）与重复代码扫描（jscpd）已进 server devDependencies 与 Makefile（make code-prune / make code-dup）。涵盖：候选 ≠ 必删的复核口径（e2e 的 .cjs 动态 require 会让 ts-prune 误报、gen-api 双端生成物 admin/src/api/models.ts ↔ client ApiModels.ts 的 3675 行重复是设计使然、Cocos 场景挂载类的 default export 即使零 import 也绝不能删）、三类重复不抽的形态与可读性原则（双端生成物改动走源头、DTO 装饰器样板不抽基类——NestJS whitelist 语义 + @ApiProperty 文案差异 + emitDecoratorMetadata 类顺序 TDZ 坑、admin 配置页同构样板刻意保留）、删除死代码时连注释与孤儿 import 一起清、两端编译验证再提交。触发场景：用户说"排查无用代码""清理死代码""移除重复代码""整体优化代码""代码质量""代码太乱""有没有没人用的函数""扫描重复"。
 agent_created: true
 ---
 
@@ -42,16 +42,13 @@ ts-prune / jscpd 的每条输出都要用 Grep 全仓复核后再动手，五类
 
 ## 三、重复代码的判定原则：可读性优先于 DRY
 
-jscpd 的重复块先定性再动手，四类**合理形态不要抽**：
+jscpd 的重复块先定性再动手，三类**合理形态不要抽**：
 
-1. **数据表条目**（`configs/game-config.ts` 区 13 的技能数值阶梯、`configs/layout/dialogs.ts` 68 行）：
-   重复的是配置数据本身（每技能的数值阶梯、每个弹窗的布局数值）。
-   抽工厂会把「一眼可见的数值」藏进间接层——配置文件的可读性就是它的价值。
-2. **双端生成物**（admin `api/models.ts` ↔ client `ApiModels.ts`，3675 行）：`gen-api` 的产物，改动走源头。
-3. **DTO 装饰器样板**（`soul.dto.ts` ↔ `title.dto.ts` 的 Update DTO）：NestJS whitelist 只认校验装饰器，
+1. **双端生成物**（admin `api/models.ts` ↔ client `ApiModels.ts`，3675 行）：`gen-api` 的产物，改动走源头。
+2. **DTO 装饰器样板**（`soul.dto.ts` ↔ `title.dto.ts` 的 Update DTO）：NestJS whitelist 只认校验装饰器，
    抽基类要连带处理 `@ApiProperty` 文案差异（「该阶」vs「该级」）与 emitDecoratorMetadata 的类顺序 TDZ 坑
    （见 olua-server 技能），抽象成本 > 收益。
-4. **admin 配置页同构样板**（九个 Page 之间 ~400 行）：页面模板同构是刻意的（照抄上一页改字段），
+3. **admin 配置页同构样板**（九个 Page 之间 ~400 行）：页面模板同构是刻意的（照抄上一页改字段），
    抽公共组件的泛型层级会伤可读性。要动就整线一起设计，别顺手抽一半。
 
 值得抽的重复：同一逻辑在**代码层**出现两份且无语义差异（如 #257 先例：title/soul 仓储共用
@@ -64,13 +61,3 @@ jscpd 的重复块先定性再动手，四类**合理形态不要抽**：
 3. **两端编译验证**：`cd server && npm run build` + client 的 `tsc -p tools/tsconfig.check.json`，0 错才算完。
 4. **全绿再提交**：本机 `make test-changed`（改动哪跑哪）过了就 PR，全量交给 PR 上的 CI；`make ci` 是它的本机串行版（e2e 清单派生自 `server/package.json`，别再手写）。
 5. **改动前后必须拉取**：`git fetch` + 同步 master（提交纪律，见 MEMORY.md）。
-
-## 五、历史判例（2026-10-26 #354）
-
-- 删了 17 处：server 11（`isAcquireChannel` / `isGrowthCurveKey` / `MAIL_DELIVERABLE_STATUSES` /
-  `EntityStatus` / `DAY_MS` / `RealtimeClientMessage` / `DROP_TABLE_ID_MAX` / `GROWTH_SCALAR_SPEC_LIST` /
-  title.dto `rangeOf` / `BizCodeValue` / `ANNOUNCEMENT_LEVEL_LABELS`——admin 有自己的副本）；
-  client 6（`getItemsByType` / `rankTierSize` / `formatText` + `TextKey`——TextRef 消费实际走
-  `createTip(key, params)` / `getMapOffset` / `isGameConfigLoaded`）。
-- `formatText` 的教训：它是「校验层产 TextRef → 展示层 formatText 消费」桥梁的一半，
-  桥的另一半实际走了 `createTip(reason.key, reason.params)`——删桥前先确认消费链真的没走它。
