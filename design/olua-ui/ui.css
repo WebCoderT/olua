@@ -196,6 +196,8 @@ input,textarea{font:inherit;color:inherit}
   box-shadow:var(--shadow-card);transition:transform var(--dur-2) var(--ease),border-color var(--dur-2);
 }
 .card:hover{transform:translateY(-2px);border-color:var(--gold-2)}
+/* 弹层豁免：卡片内需要展示 .select-menu 等绝对定位弹出层时使用 */
+.card--ov{overflow:visible;z-index:5}
 .card--on{border-color:var(--gold-3);box-shadow:var(--shadow-gold)}
 .card--on::after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(194,146,69,.10),transparent 46%)}
