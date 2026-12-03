@@ -26392,15 +26392,15 @@
           },
           "row": {
             "type": "number",
-            "description": "背包行（deposit）或仓库行（withdraw）",
+            "description": "背包行（deposit）或仓库行（withdraw；仓库固定 28 行）",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 27
           },
           "col": {
             "type": "number",
-            "description": "背包列（deposit）或仓库列（withdraw）",
+            "description": "背包列（deposit）或仓库列（withdraw；仓库固定 11 列）",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 10
           },
           "cells": {
             "description": "操作后的仓库内容（tidy；稀疏格子，只报有东西的格子）",

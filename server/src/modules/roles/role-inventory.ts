@@ -25,6 +25,7 @@
 
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
+import { WAREHOUSE_COLS, WAREHOUSE_ROWS } from "./role-data.util";
 
 /** 掉落溯源里两项文字的最大长度（防改包塞几 KB 的字符串进存档） */
 export const BAG_ORIGIN_TEXT_MAX = 64;
@@ -200,6 +201,51 @@ export function firstEmptyCell(grid: BagGrid): { row: number; col: number } | nu
     }
   }
   return null;
+}
+
+/**
+ * 建一份空仓库网格（固定 `WAREHOUSE_ROWS × WAREHOUSE_COLS` = 308 格）
+ *
+ * 每次返回**新数组**：仓库会被就地写格子，共享常量会把两个角色的数据串到一起。
+ */
+export function createWarehouseGrid(): BagGrid {
+  return Array.from({ length: WAREHOUSE_ROWS }, () => new Array<BagCell>(WAREHOUSE_COLS).fill(null));
+}
+
+/**
+ * 仓库网格归一（#1830）：**尺寸恒为服务端配置的 308 格**，内容取库里的
+ *
+ * 与背包口径相反 —— 背包的尺寸仍听客户端（改行列要能「长个」，见 `adoptBagShape`），
+ * 仓库从 #1830 起是固定容器：老档没这个字段 / 是空数组 / 形状不是 28×11，一律铺成
+ * 308 格空网格再往里搬货。**界外的物品不静默丢**：先塞进空格，真空格都没有才报错点名
+ * （宁可让这次操作失败，也不吃玩家的东西）。
+ *
+ * 结构本身坏掉（某行不是数组 / 格子不是对象）仍由 `readBagGrid` 拒绝 —— 拿半坏的数据
+ * 继续算，只会把坏数据写到更远的地方。
+ */
+export function normalizeWarehouseGrid(raw: unknown): BagGrid {
+  const grid = createWarehouseGrid();
+  if (!Array.isArray(raw) || raw.length === 0) return grid;
+  const stored = readBagGrid(raw, "仓库");
+  const overflow: BagCell[] = [];
+  stored.forEach((line, row) => {
+    line.forEach((cell, col) => {
+      if (!cell) return;
+      if (row < WAREHOUSE_ROWS && col < WAREHOUSE_COLS) grid[row][col] = cell;
+      else overflow.push(cell);
+    });
+  });
+  for (const cell of overflow) {
+    const spot = firstEmptyCell(grid);
+    if (!spot) {
+      throw new BizException(
+        BizCode.ROLE_DATA_INVALID,
+        `仓库存档里有物品超出 ${WAREHOUSE_ROWS}×${WAREHOUSE_COLS} 网格且没有空格可放，请联系管理员处理`,
+      );
+    }
+    grid[spot.row][spot.col] = cell;
+  }
+  return grid;
 }
 
 

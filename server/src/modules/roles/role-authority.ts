@@ -35,7 +35,7 @@
  * 例外口子（`clampInitialCurrency` / `pinInitialLevel`）随之整体退场。
  */
 
-import { adoptBagShape, readBagGrid } from "./role-inventory";
+import { adoptBagShape, createWarehouseGrid, normalizeWarehouseGrid, readBagGrid } from "./role-inventory";
 
 /**
  * 账本：只有服务端能改（客户端上报值一律丢弃）
@@ -87,7 +87,8 @@ export const SERVER_PROGRESS_FIELDS = ["level", "exp"] as const;
  * 客户端能写 `attrs` 等于把「加点」变成「改面板」，加点的意义就没了。
  *
  * `warehouse`（#1410）与 `bag` 同权：存 / 取 / 整理三个动作全走 `POST /roles/:id/warehouse-op`，
- * 仓库里塞一件没拥有的东西同样是「凭空得物」，必须收权。
+ * 仓库里塞一件没拥有的东西同样是「凭空得物」，必须收权。**尺寸也归服务端**（#1830）：
+ * 固定 28×11 = 308 格，客户端上报的形状不采信（见 `reconcileWarehouse`）。
  */
 export const SERVER_INVENTORY_FIELDS = [
   "bag",
@@ -172,7 +173,10 @@ function hasOwn(target: Record<string, unknown>, key: string): boolean {
  * 共享一个常量会把两个角色的数据串到一起。
  */
 function emptyServerValueOf(field: string, stored?: Record<string, unknown>): unknown {
-  if (field === "bag" || field === "warehouse") return [];
+  // 仓库形状归服务端（#1830）：空值是一份 308 格空网格，而不是 [] ——
+  // 0 行网格会让第一次存入误报「仓库已满」
+  if (field === "warehouse") return createWarehouseGrid();
+  if (field === "bag") return [];
   if (field === "equipments" || field === "skills") return {};
   if (field === "fashionCloth") return null;
   // 等级的空值是 1 而不是 0：`normalizeLevel` 的合法区间从 1 起，写 0 会让整次存档 400
@@ -197,11 +201,11 @@ function sameValue(a: unknown, b: unknown): boolean {
 }
 
 /**
- * `bag` / `warehouse` 的回填特例：**内容取库里的、尺寸取客户端这次的**
+ * `bag` 的回填特例：**内容取库里的、尺寸取客户端这次的**
  *
- * 网格尺寸归客户端配置管（`bagRow × bagCol` / `warehouseRow × warehouseCol`，服务端不认识它 —— 见
- * `role-data.util.normalizeBagCells` 的注释）。整份照抄库里的值，第一次改格子数之后
- * 老角色的背包就永远不长个了；整份照抄客户端的，又等于把背包还给客户端。
+ * 网格尺寸归客户端配置管（`bagRow × bagCol` —— 见 `role-data.util.normalizeBagCells` 的注释）。
+ * 整份照抄库里的值，第一次改格子数之后老角色的背包就永远不长个了；整份照抄客户端的，
+ * 又等于把背包还给客户端。
  *
  * 两边都解析不出（库里的行坏了 / 客户端报了个不是二维数组的东西）→ 退回库里的原值，
  * 不用一个解析失败去拦掉整次存档：背包动不了总比玩不了强。
@@ -209,6 +213,24 @@ function sameValue(a: unknown, b: unknown): boolean {
 export function reconcileBag(stored: unknown, incoming: unknown): unknown {
   try {
     return adoptBagShape(readBagGrid(stored, "库里的背包"), readBagGrid(incoming, "上报的背包"));
+  } catch {
+    return stored;
+  }
+}
+
+/**
+ * `warehouse` 的回填（#1830）：**尺寸归服务端、内容取库里的**
+ *
+ * 与 `bag` 相反 —— 仓库是固定容器（28×11 = 308 格），**不采信客户端上报的形状**：
+ * 客户端报几行几列都一样按 308 格归一。老档的 `[]` 在这一步就铺满，
+ * 于是「第一次存入误报仓库满」不再需要客户端先 PUT 一次来喂形状。
+ *
+ * 库里的结构坏掉时原样保留（不让客户端那份进来），由读写路径报出明确错误；
+ * 不在这里清空 —— 清空等于把玩家的东西吃掉。
+ */
+export function reconcileWarehouse(stored: unknown): unknown {
+  try {
+    return normalizeWarehouseGrid(stored);
   } catch {
     return stored;
   }
@@ -242,11 +264,9 @@ export function enforceServerAuthority(
     drift.push({ field, stored: stored[field], reported: incoming[field] });
     if (!present) {
       if (field === "warehouse") {
-        // 老档没有仓库字段（#1410）：按「内容取库里（没有）、尺寸取客户端」回填出**客户端形状的空仓**。
-        // 不能像其它字段一样直接给空值 —— 服务端的仓库网格本来就靠「客户端上报形状」长出来，
-        // 回填成 [] 的话它永远是个 0 行网格，第一次存入就会误报「仓库已满」。
-        // 形状是结构信息不是内容，采信它不等于放行内容（内容守恒仍由 warehouse-op 把关）。
-        incoming[field] = reconcileBag(stored[field] ?? [], incoming[field]);
+        // 老档没有仓库字段（#1410 建的字段）：铺一份服务端尺寸的空仓（#1830，28×11）。
+        // 不采信客户端上报的形状 —— 仓库尺寸归服务端，客户端报什么都不影响。
+        incoming[field] = reconcileWarehouse(stored[field]);
       } else {
         // 库里没有这个字段（#819：不再放行客户端那份）→ 按空值回填，并记一条 drift 供排查
         incoming[field] = emptyServerValueOf(field, stored);
@@ -254,7 +274,11 @@ export function enforceServerAuthority(
       continue;
     }
     incoming[field] =
-      field === "bag" || field === "warehouse" ? reconcileBag(stored[field], incoming[field]) : stored[field];
+      field === "bag"
+        ? reconcileBag(stored[field], incoming[field])
+        : field === "warehouse"
+          ? reconcileWarehouse(stored[field])
+          : stored[field];
   }
   for (const field of SERVER_EXCLUSIVE_FIELDS) {
     // 独占字段（#596 时装拥有清单）：库里没有就删掉上报值 —— 没有「老档放行」例外，

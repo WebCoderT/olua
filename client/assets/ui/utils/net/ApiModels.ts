@@ -2082,11 +2082,11 @@ export type WarehouseOp = {
    */
   action: "deposit" | "withdraw" | "tidy";
   /**
-   * 背包行（deposit）或仓库行（withdraw）
+   * 背包行（deposit）或仓库行（withdraw；仓库固定 28 行）
    */
   row?: number;
   /**
-   * 背包列（deposit）或仓库列（withdraw）
+   * 背包列（deposit）或仓库列（withdraw；仓库固定 11 列）
    */
   col?: number;
   /**

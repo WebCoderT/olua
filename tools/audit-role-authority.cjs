@@ -173,11 +173,12 @@ const ASSIGNMENT_EXCEPTIONS = [
     why: "网格尺寸对齐当前配置（尺寸归客户端，服务端 reconcileBag 就按这个形状存）",
   },
   {
-    // #1410：仓库与 bag 同一条「尺寸归客户端」特例 —— 服务端 reconcileBag(warehouse) 也按这个形状存
+    // #1410 建、#1830 起尺寸归服务端（固定 28×11 = 308 格）：客户端这行只剩「按本地配置重塑」的
+    // 防御性对齐 —— 服务端下发本来就是 308 格，内容与形状都以服务端为准
     file: "ui/core/storage/role-cache.ts",
     field: "warehouse",
     match: "role.warehouse = normalizeBagGrid(role.warehouse",
-    why: "网格尺寸对齐当前配置（内容取服务端下发的那份，只重塑行列；内容守恒由 warehouse-op 把关）",
+    why: "本地按配置重塑仓库网格（服务端固定 308 格，#1830；内容守恒由 warehouse-op 把关）",
   },
   {
     file: "ui/core/storage/bag-service.ts",
