@@ -14,6 +14,7 @@ import ChatDialog from "../dialogs/ChatDialog";
 import QuestDialog from "../dialogs/QuestDialog";
 import QuestDetailDialog from "../dialogs/QuestDetailDialog";
 import PartyDialog from "../dialogs/PartyDialog";
+import SocialDialog from "../dialogs/SocialDialog";
 import SettingsDialog from "../dialogs/SettingsDialog";
 import TitleWardrobeDialog from "../dialogs/TitleWardrobeDialog";
 import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
@@ -65,6 +66,13 @@ export default class BottomBar extends Node {
   private questDetailDialog = new QuestDetailDialog();
   /** 队伍弹窗（#399：成员 / 邀请 / 退出 / 解散；底部「组队」入口与邀请提示都落到它） */
   private partyDialog = new PartyDialog();
+  /**
+   * 社交弹窗（稿 13：帮会 / 好友 / 敌人 / 附近 / 黑名单五页签）
+   *
+   * 稿的「打开：HUD 底栏社交入口」就指这颗「好友」按钮 —— 之前它挂 `comingSoon: true`，
+   * 整页只有 NPC 对话能打开（`configs/npcClicks.social`），玩家自己点不到。
+   */
+  private socialDialog = new SocialDialog();
   /** 设置弹窗（稿 21-settings：选择角色 / 退出登录） */
   private settingsDialog = new SettingsDialog();
   /** 称号总览弹窗（#1406 双槽位：底部成长线入口的正式落点，升级仍在角色信息的称号升级弹窗） */
@@ -151,6 +159,7 @@ export default class BottomBar extends Node {
       role: () => this.roleInfoDialog.open(),
       bag: () => this.bagDialog.open(),
       group: () => this.partyDialog.open(),
+      friend: () => this.socialDialog.open(),
       mall: () => this.mallDialog.open(),
       skill: () => this.skillListDialog.open(),
       settings: () => this.settingsDialog.open(),

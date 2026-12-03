@@ -39,7 +39,7 @@ export const bottomNavItems: BottomNavItem[] = [
   { key: "bag", label: "背包", openLevel: 1, shortcutKey: "B", comingSoon: false },
   { key: "skill", label: "技能", openLevel: 1, shortcutKey: "K", comingSoon: false },
   { key: "group", label: "组队", openLevel: 10, shortcutKey: "G", comingSoon: false },
-  { key: "friend", label: "好友", openLevel: 10, shortcutKey: "F", comingSoon: true },
+  { key: "friend", label: "好友", openLevel: 10, shortcutKey: "F", comingSoon: false },
   { key: "mall", label: "商城", openLevel: 1, shortcutKey: "M", comingSoon: false },
   /**
    * 稿的「设置」：独立一颗（第二条竖分隔线之后）；打开设置弹窗（选择角色 / 退出登录，稿 21-settings）。

@@ -1,4 +1,6 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
+import { InputField } from "../common/InputField";
+import SocialSection from "./SocialSection";
 import TabItem from "./TabItem";
 import TabStrip from "./TabStrip";
 import ToneButton from "../common/ToneButton";
@@ -17,18 +19,22 @@ export type SocialListKey = "incoming" | "friend" | "outgoing" | "enemy" | "near
 export type SocialAddKey = "friend" | "enemy" | "block";
 
 /**
- * 社交弹窗**本体**组件（#1620 批 4c）
+ * 社交弹窗**本体**组件（#1620 批 4c；#1853 按稿 13 重做）
  *
  * 本体是 `ui/prefabs/dialogs/SocialDialog.prefab`，由 Game 场景的 `Game.socialDialogPrefab`
- * 静态注入。外壳由 `DialogFrame.prefab` 提供 ——
- * 底部的「输入角色名 + 按钮」是本体的实体节点（`layout.addRow`），好友 / 敌人 / 黑名单三页各一套。
+ * 静态注入。外壳由 `DialogFrame.prefab` 提供。
  *
- * 这里承载五枚页签 + 五块页容器 + 四页的静态件（段落标题 / 滚动视口 / 输入槽 / 底部小键）。
- * 「帮会」页是**空容器**：内容由 `GuildPanel.prefab` 填（它自己有 `GuildBody`）。
- * 行全部是数据驱动（`SocialStore` / `OtherPlayerManager`），只在 `editor_preview` 里示意。
+ * ## 一页一条滚动（不再三块固定视口）
+ * 稿 13 的正文是**一条滚动**：段落（标题 + 计数 + 通栏线 + 行）依次往下排，行多了整体滚。
+ * 所以这里给的是「每段一枚 `SocialSection` 实例」—— 标题 / 计数 / 空态 / 行容器都在
+ * 那份 prefab 里，本组件只把数据交给它（`setTitle` / `setCount` / `setEmpty` / `content`）。
  *
- * 输入框只给**槽位**：`EditBox` 由引擎自建 Label + DOM 覆盖层（`UiHelper.createInputBox`），
- * 烘进 prefab 会得到两个 Label 叠在一起 —— 与举报框的 `reasonSlot` 同一口径。
+ * ## 静态件全在 prefab
+ * 页签条 / 五块页容器 / 六段段落 / 三处「输入 + 加人」页脚带，都是实体节点或 lib 实例
+ * （`TabBar` / `ScrollArea` / `InputField` / `ToneButton`）；本组件只传数据：
+ * 标题计数写 `string`，输入框取 `EditBox` 读串，按钮文案与点击接线。
+ *
+ * 行本身是 `SocialRow.prefab` 的实例（`rowPrefab`），由弹窗按数据实例化后 `apply()`。
  */
 @ccclass("SocialBody")
 export default class SocialBody extends Component {
@@ -41,23 +47,23 @@ export default class SocialBody extends Component {
     return SocialBody.prefab;
   }
 
+  /** 列表行的 prefab（`SocialRow.prefab`；弹窗自己 instantiate，缺件时行画不出来） */
+  @property({ type: Prefab })
+  public rowPrefab: Prefab | null = null;
+
   /**
-   * 页签条（`TabBar.prefab` 实例，#1681）
+   * 页签条（`TabBar.prefab` 实例）
    *
-   * 页签从「每颗一个实体 `TabItem`」收成一条库 prefab：文案 / 选中态由
-   * `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
+   * 文案 / 选中态由 `TabStrip.setup()` / `paint()` 统一给，本组件只按索引取回那一颗。
    */
   @property({ type: Node })
   public tabBarNode: Node | null = null;
-  /** `tabBarNode` 的页签条组件（嵌套实例里的组件引用不到，只能存节点再现取） */
   public get tabBar(): TabStrip | null {
     return this.tabBarNode?.getComponent(TabStrip) ?? null;
   }
 
   //#region 页签与页容器
 
-
-  /** 帮会页容器（空容器：`GuildPanel` 挂进来） */
   @property({ type: Node })
   public pageGuild: Node | null = null;
   @property({ type: Node })
@@ -71,105 +77,67 @@ export default class SocialBody extends Component {
 
   //#endregion
 
-  //#region 好友页三段
+  //#region 四页的滚动区（运行时拦鼠标穿透）+ 六段列表
 
   @property({ type: Node })
-  public incomingTitleNode: Node | null = null;
-  /** `incomingTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get incomingTitle(): Label | null {
-    return this.incomingTitleNode?.getComponent(Label) ?? null;
-  }
+  public friendScroll: Node | null = null;
   @property({ type: Node })
-  public incomingList: Node | null = null;
+  public enemyScroll: Node | null = null;
   @property({ type: Node })
-  public incomingContent: Node | null = null;
+  public nearbyScroll: Node | null = null;
+  @property({ type: Node })
+  public blockScroll: Node | null = null;
 
+  /** 别人加我（好友页第 1 段） */
   @property({ type: Node })
-  public friendTitleNode: Node | null = null;
-  /** `friendTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get friendTitle(): Label | null {
-    return this.friendTitleNode?.getComponent(Label) ?? null;
-  }
+  public incomingSectionNode: Node | null = null;
+  /** 我的好友（好友页第 2 段） */
   @property({ type: Node })
-  public friendList: Node | null = null;
+  public friendSectionNode: Node | null = null;
+  /** 我发出的申请（好友页第 3 段） */
   @property({ type: Node })
-  public friendContent: Node | null = null;
-
+  public outgoingSectionNode: Node | null = null;
   @property({ type: Node })
-  public outgoingTitleNode: Node | null = null;
-  /** `outgoingTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get outgoingTitle(): Label | null {
-    return this.outgoingTitleNode?.getComponent(Label) ?? null;
-  }
+  public enemySectionNode: Node | null = null;
   @property({ type: Node })
-  public outgoingList: Node | null = null;
+  public nearbySectionNode: Node | null = null;
   @property({ type: Node })
-  public outgoingContent: Node | null = null;
+  public blockSectionNode: Node | null = null;
 
   //#endregion
 
-  //#region 敌人 / 附近 / 黑名单各一块
-
-  @property({ type: Node })
-  public enemyTitleNode: Node | null = null;
-  /** `enemyTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get enemyTitle(): Label | null {
-    return this.enemyTitleNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public enemyList: Node | null = null;
-  @property({ type: Node })
-  public enemyContent: Node | null = null;
-
-  @property({ type: Node })
-  public nearbyHintNode: Node | null = null;
-  /** `nearbyHint` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get nearbyHint(): Label | null {
-    return this.nearbyHintNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public nearbyList: Node | null = null;
-  @property({ type: Node })
-  public nearbyContent: Node | null = null;
-
-  @property({ type: Node })
-  public blockTitleNode: Node | null = null;
-  /** `blockTitle` 的 Label（#1676：文字是 `TextLabel.prefab` 实例，Label 现取） */
-  public get blockTitle(): Label | null {
-    return this.blockTitleNode?.getComponent(Label) ?? null;
-  }
-  @property({ type: Node })
-  public blockList: Node | null = null;
-  @property({ type: Node })
-  public blockContent: Node | null = null;
-
-  //#endregion
-
-  //#region 底部「按名加人」三处（输入槽 + 小键）
+  //#region 底部「按名加人」三处（输入框 + 小键）
 
   @property({ type: Node })
   public friendInputSlot: Node | null = null;
+  /** 输入框实例的组件（`InputField.prefab` 实例里的组件引用不到，现取） */
+  public get friendInput(): InputField | null {
+    return this.friendInputSlot?.getComponent(InputField) ?? null;
+  }
   @property({ type: Node })
   public friendAddButtonNode: Node | null = null;
-  /** `friendAddButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
   public get friendAddButton(): ToneButton | null {
     return this.friendAddButtonNode?.getComponent(ToneButton) ?? null;
   }
 
   @property({ type: Node })
   public enemyInputSlot: Node | null = null;
+  public get enemyInput(): InputField | null {
+    return this.enemyInputSlot?.getComponent(InputField) ?? null;
+  }
   @property({ type: Node })
   public enemyAddButtonNode: Node | null = null;
-  /** `enemyAddButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
   public get enemyAddButton(): ToneButton | null {
     return this.enemyAddButtonNode?.getComponent(ToneButton) ?? null;
   }
 
   @property({ type: Node })
   public blockInputSlot: Node | null = null;
+  public get blockInput(): InputField | null {
+    return this.blockInputSlot?.getComponent(InputField) ?? null;
+  }
   @property({ type: Node })
   public blockAddButtonNode: Node | null = null;
-  /** `blockAddButton` 的按钮组件（#1689：`ToneButton.prefab` 实例里的组件不能被宿主 @property 引，现取） */
   public get blockAddButton(): ToneButton | null {
     return this.blockAddButtonNode?.getComponent(ToneButton) ?? null;
   }
@@ -177,67 +145,39 @@ export default class SocialBody extends Component {
   //#endregion
 
   protected onLoad() {
-    // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
-    [
-      this.incomingList,
-      this.friendList,
-      this.outgoingList,
-      this.enemyList,
-      this.nearbyList,
-      this.blockList,
-    ].forEach((scroll) => {
+    // 滚动区在运行时拦鼠标穿透（Mask 只裁剪不拦事件）
+    [this.friendScroll, this.enemyScroll, this.nearbyScroll, this.blockScroll].forEach((scroll) => {
       if (scroll) blockClickThrough(scroll);
     });
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
-  /**
-   * @property 引用是否齐全（缺一个就退回旧路径：半套 prefab 比没有更难查）
-   *
-   * 五页签 + 五页容器 + 六块「标题 / 视口 / 内容」+ 三套输入槽与键，一个都不能少。
-   */
+  /** @property 引用是否齐全（缺一个就报错：半套 prefab 比没有更难查） */
   public isComplete(): boolean {
     return [
+      this.rowPrefab,
       this.tabBar,
       this.pageGuild,
       this.pageFriends,
       this.pageEnemies,
       this.pageNearby,
       this.pageBlocks,
-      this.incomingTitle,
-      this.incomingList,
-      this.incomingContent,
-      this.friendTitle,
-      this.friendList,
-      this.friendContent,
-      this.outgoingTitle,
-      this.outgoingList,
-      this.outgoingContent,
-      this.enemyTitle,
-      this.enemyList,
-      this.enemyContent,
-      this.nearbyHint,
-      this.nearbyList,
-      this.nearbyContent,
-      this.blockTitle,
-      this.blockList,
-      this.blockContent,
-      this.friendInputSlot,
+      this.incomingSection,
+      this.friendSection,
+      this.outgoingSection,
+      this.enemySection,
+      this.nearbySection,
+      this.blockSection,
+      this.friendInput,
       this.friendAddButton,
-      this.enemyInputSlot,
+      this.enemyInput,
       this.enemyAddButton,
-      this.blockInputSlot,
+      this.blockInput,
       this.blockAddButton,
     ].every((field) => !!field);
   }
 
-  /** 按页签取实体按钮 */
-  /**
-   * 按页签取实体按钮
-   *
-   * #1681：页签本体在 `TabBar.prefab` 实例里，顺序 = `TabStrip.setup({ keys })` 的 keys 顺序
-   * （页签条的声明序），两处必须一致。
-   */
+  /** 按页签取实体页签（顺序 = `TabStrip.setup({ keys })` 的 keys 顺序，两处必须一致） */
   public tabOf(tab: SocialTab): TabItem | null {
     const order: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
     const index = order.indexOf(tab);
@@ -268,56 +208,86 @@ export default class SocialBody extends Component {
     });
   }
 
-  /** 写段落标题（好友页三段 / 敌人 / 附近 / 黑名单；只写 string，样式归 prefab） */
+  //#region 段落
+
+  /** 六段里的一段（组件挂在 `SocialSection.prefab` 实例根上） */
+  public sectionOf(key: SocialListKey): SocialSection | null {
+    switch (key) {
+      case "incoming":
+        return this.incomingSection;
+      case "friend":
+        return this.friendSection;
+      case "outgoing":
+        return this.outgoingSection;
+      case "enemy":
+        return this.enemySection;
+      case "nearby":
+        return this.nearbySection;
+      default:
+        return this.blockSection;
+    }
+  }
+
+  public get incomingSection(): SocialSection | null {
+    return this.incomingSectionNode?.getComponent(SocialSection) ?? null;
+  }
+  public get friendSection(): SocialSection | null {
+    return this.friendSectionNode?.getComponent(SocialSection) ?? null;
+  }
+  public get outgoingSection(): SocialSection | null {
+    return this.outgoingSectionNode?.getComponent(SocialSection) ?? null;
+  }
+  public get enemySection(): SocialSection | null {
+    return this.enemySectionNode?.getComponent(SocialSection) ?? null;
+  }
+  public get nearbySection(): SocialSection | null {
+    return this.nearbySectionNode?.getComponent(SocialSection) ?? null;
+  }
+  public get blockSection(): SocialSection | null {
+    return this.blockSectionNode?.getComponent(SocialSection) ?? null;
+  }
+
+  /** 写段落计数（标题是稿上的静态文案，只有计数随数据变） */
+  public setCount(key: SocialListKey, countText: string): void {
+    this.sectionOf(key)?.setCount(countText);
+  }
+
+  /** 写段落标题（附近页那句「附近的人」后面要跟一段说明，所以标题也留了写入口） */
   public setTitle(key: SocialListKey, text: string): void {
-    const label = this.titleOf(key);
-    if (label) label.string = text;
+    this.sectionOf(key)?.setTitle(text);
   }
 
-  private titleOf(key: SocialListKey): Label | null {
-    switch (key) {
-      case "incoming":
-        return this.incomingTitle;
-      case "friend":
-        return this.friendTitle;
-      case "outgoing":
-        return this.outgoingTitle;
-      case "enemy":
-        return this.enemyTitle;
-      case "nearby":
-        return this.nearbyHint;
-      default:
-        return this.blockTitle;
-    }
-  }
-
-  /** 按列表取内容容器（行挂这里；清行由调用方负责） */
+  /** 按列表取行容器（行挂这里；清行由调用方负责） */
   public contentOf(key: SocialListKey): Node | null {
-    switch (key) {
-      case "incoming":
-        return this.incomingContent;
-      case "friend":
-        return this.friendContent;
-      case "outgoing":
-        return this.outgoingContent;
-      case "enemy":
-        return this.enemyContent;
-      case "nearby":
-        return this.nearbyContent;
-      default:
-        return this.blockContent;
-    }
+    return this.sectionOf(key)?.content ?? null;
   }
 
-  /** 底部「按名加人」一套（输入槽 + 小键） */
-  public addRowOf(key: SocialAddKey): { slot: Node | null; button: ToneButton | null } {
+  /**
+   * 空态行（一行灰字，露出来 + 写一句）
+   *
+   * 空态是**实体节点**而不是代码现造的 Label：现造一次就是手拼一份 UI，
+   * 而且那行字的字号 / 颜色会与 prefab 里其它空态各走各的。
+   */
+  public setEmpty(key: SocialListKey, text: string): void {
+    this.sectionOf(key)?.setEmpty(text);
+  }
+
+  /** 收起空态（有行时调用） */
+  public hideEmpty(key: SocialListKey): void {
+    this.sectionOf(key)?.hideEmpty();
+  }
+
+  //#endregion
+
+  /** 底部「按名加人」一套（输入框 + 小键） */
+  public addRowOf(key: SocialAddKey): { input: InputField | null; button: ToneButton | null } {
     switch (key) {
       case "friend":
-        return { slot: this.friendInputSlot, button: this.friendAddButton };
+        return { input: this.friendInput, button: this.friendAddButton };
       case "enemy":
-        return { slot: this.enemyInputSlot, button: this.enemyAddButton };
+        return { input: this.enemyInput, button: this.enemyAddButton };
       default:
-        return { slot: this.blockInputSlot, button: this.blockAddButton };
+        return { input: this.blockInput, button: this.blockAddButton };
     }
   }
 }

@@ -1,31 +1,42 @@
 #!/usr/bin/env node
 /**
- * 「社交窗 + 帮会页」prefab 化单测（#1620 批 4c）
+ * 「社交窗 + 帮会页」prefab 化单测（#1620 批 4c → #1853 按稿 13 重做）
  *
- * A. prefab 结构（两份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
- *    每条 Info 恰好一个宿主 / 无 dangling / 契约节点在位 / 页签条摆位 = layout / 五块页容器只亮一块 /
- *    九块滚动区三件套（社交六 + 帮会三）/ 输入槽只给槽位（不带 EditBox）/
- *    帮会两形态互斥 / 底部退出·解散同点 / Body 的 @property 全部指向契约节点
- * B. 接线：Game 两字段 + start 注入 + import、Game.scene 两个 uuid == prefab meta、
- *    两处都走 prefab 且缺件 console.warn 降级、页签走 TabBar.setup、切页只切 active、
- *    列表只重建 content、canManage / canDisband 走显隐
- * C. 反证：两窗都没有页脚（页脚归属）/ 页签顺序 / 两页同时 active /
- *    把 EditBox 烘进 prefab / 契约键与脚本 uuid 写错拿不到东西
+ * 这一批把行与段落从代码搬进 prefab：`SocialDialog` / `GuildPanel` 里的 79 处
+ * `UiHelper.create*` / `setContentSize` / `setColor` 全部删掉，界面变成五份 prefab：
  *
- * 说明：**不锁**配色 / 字号 / 精确像素外观 —— 外观归 prefab（#1359 / #1517 口径）。
+ * - `SocialRow.prefab`：一行（头像 / 名字 + 标签 / 说明 / 动作键 / 自己那一行）
+ * - `SocialSection.prefab`：一段（段落头 + 空态 + 行容器）
+ * - `GuildMemberTop.prefab`：帮会页正文顶端（`g-head` + 公告条）
+ * - `SocialDialog.prefab` / `GuildPanel.prefab`：两块本体
+ *
+ * 断言分四层（与「只校验代码不校验数据」同口径：**形状 / 结构 / 接线**进断言，
+ * 配色与像素外观不进）：
+ *
+ * A. 骨架（五份逐一过）：根节点排第一 / data 与 PrefabInfo.root 指向真实根 /
+ *    每条 Info 恰好一个宿主 / 无 dangling / 没有裸 EditBox / 没有页脚回潮
+ * B. 段落与行：段落头是横向 Layout（标题 / 计数宽度随文字、通栏线固定超长靠 Mask 裁）、
+ *    空态默认隐藏、行容器纵向 Layout 撑高；行的四枚动作槽只有第 1 枚亮着、角标默认隐藏
+ * C. 两块本体：页签条 = TabBar 实例 + 摆位、五页只亮一块、四页滚动区几何 = layout.body、
+ *    滚动区内容 = 段落实例（且带 title / countText / emptyText 三个 override ——
+ *    少了 override 编辑器里就是「标题 / 0」，分不清是哪一段）、页脚带几何 + 输入槽 + 加人键、
+ *    帮会两形态互斥 / 顶端两件 + 两段挂在同一个滚动区里 / 退出与解散同点
+ * D. 接线 + 反证：Game 注入两枚 prefab、Body 用 getComponent 取段落 / 顶端组件；
+ *    反证（烘进裸 EditBox / 段落实例丢了 title override / 段落头改成网格 Layout /
+ *    两页同时 active / 退出与解散错开）必须被同一套判据判红
  *
  * 用法：node client/tools/test-social-guild-prefabs.cjs
  */
-const { flattenText } = require("./lib/prefab-text-assert.cjs");
 const fs = require("fs");
 const path = require("path");
-const { previewRemnantErrors , NESTED_SHELL_PREFABS} = require("./lib/prefab-shell-assert.cjs");
+const { flattenText } = require("./lib/prefab-text-assert.cjs");
+const { previewRemnantErrors, NESTED_SHELL_PREFABS } = require("./lib/prefab-shell-assert.cjs");
 const { tabBarErrors } = require("./lib/tab-bar-assert.cjs");
-/** #1689：按钮是 lib 实例，有效值读 override */
-const { buttonPropsOf } = require("./lib/prefab-content.cjs");
+const { scriptType } = require("./lib/prefab-builder.cjs");
 
 const PROJECT_ROOT = path.resolve(__dirname, "..");
 const read = (rel) => fs.readFileSync(path.join(PROJECT_ROOT, rel), "utf8");
+const prefabJson = (name) => JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
 
 let failures = 0;
 const check = (name, ok, detail) => {
@@ -34,27 +45,49 @@ const check = (name, ok, detail) => {
   console.log(`  [!!] ${name}${detail ? "：" + detail : ""}`);
 };
 
-const BASE64_KEYS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-const compressUuid = (uuid) => {
-  const s = uuid.replace(/-/g, "");
-  let out = s.slice(0, 5);
-  for (let i = 5; i < 32; i += 3) {
-    const a = parseInt(s[i], 16), b = parseInt(s[i + 1], 16), c = parseInt(s[i + 2], 16);
-    out += BASE64_KEYS[(a << 2) | (b >> 2)] + BASE64_KEYS[((b & 3) << 4) | c];
-  }
-  return out;
-};
+/** prefab meta 的 uuid（用来认「这枚节点是哪份 prefab 的实例」） */
+const prefabUuid = (name) => JSON.parse(read(`assets/ui/prefabs/dialogs/${name}.prefab.meta`)).uuid;
+const SECTION_UUID = prefabUuid("SocialSection");
+const ROW_UUID = prefabUuid("SocialRow");
+const TOP_UUID = prefabUuid("GuildMemberTop");
+const INPUT_FIELD_UUID = JSON.parse(read("assets/ui/prefabs/lib/InputField.prefab.meta")).uuid;
+const TONE_BUTTON_UUID = JSON.parse(read("assets/ui/prefabs/lib/ToneButton.prefab.meta")).uuid;
+const ROUND_PLATE_UUID = JSON.parse(read("assets/ui/prefabs/lib/RoundPlate.prefab.meta")).uuid;
+const DIVIDER_UUID = JSON.parse(read("assets/ui/prefabs/lib/Divider.prefab.meta")).uuid;
+const SCROLL_AREA_UUID = JSON.parse(read("assets/ui/prefabs/lib/ScrollArea.prefab.meta")).uuid;
+/**
+ * `ScrollArea.prefab` 里内容容器的 fileId
+ *
+ * 往滚动区里挂内容时，`mountedChildren.targetInfo.localID` 必须是**这一段**（引擎建表是扁平
+ * targetMap，`ScrollAreaContent` 与宿主同层）。写成「根 + 内容」两段会让 `getTarget()` 逐段
+ * 下标到 undefined，挂载被静默跳过 —— 运行时表现是「滚动区永远空的」，编译与单测都不报错。
+ */
+const SCROLL_CONTENT_FILE_ID = (() => {
+  const objs = JSON.parse(read("assets/ui/prefabs/lib/ScrollArea.prefab"));
+  const node = objs.find((o) => o && o.__type__ === "cc.Node" && o._name === "ScrollAreaContent");
+  return node && objs[node._prefab.__id__].fileId;
+})();
 
-/** 抠一个对象常量的正文 */
+const SECTION_TYPE = scriptType("ui/components/dialogs/SocialSection.ts.meta");
+const ROW_TYPE = scriptType("ui/components/dialogs/SocialRow.ts.meta");
+const SOCIAL_BODY_TYPE = scriptType("ui/components/dialogs/SocialBody.ts.meta");
+const GUILD_BODY_TYPE = scriptType("ui/components/dialogs/GuildBody.ts.meta");
+const RELATION_LABEL_TYPE = scriptType("ui/components/common/RelationLabel.ts.meta");
+/**
+ * `TextLabel.prefab` 的 uuid
+ *
+ * 单测统一用 `flattenText` 把文字实例摊平成实体 Label（值取 override），摊平后 stub 的
+ * `_prefab` 被清掉、只留 `__textInstanceOf` —— 所以「是不是文字实例」看这个标记，
+ * 「字号 / 溢出模式」直接读摊平出来的 `cc.Label`。
+ */
+const TEXT_LABEL_UUID = JSON.parse(read("assets/ui/prefabs/lib/TextLabel.prefab.meta")).uuid;
+const isText = (node) => node?.__textInstanceOf === TEXT_LABEL_UUID;
+
+/** 从 configs 里抠一个常量对象的正文（够用即可，读不到就抛） */
 const blockOf = (source, name) => {
-  const m = new RegExp(`(?:export )?const ${name}(?:: [\\w.<>\\[\\]| ]+)? = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  const m = new RegExp(`(?:export )?const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
   if (!m) throw new Error(`configs 里找不到 ${name}`);
   return m[1];
-};
-const num = (src, re, label) => {
-  const m = re.exec(src);
-  if (!m) throw new Error(`configs 里读不到 ${label}`);
-  return Number(m[1]);
 };
 /** 从一段源码里抠出 `name: {` 起的字段对象正文（按大括号配对） */
 const fieldBody = (source, name) => {
@@ -71,257 +104,277 @@ const fieldBody = (source, name) => {
   }
   throw new Error(`字段 ${name} 的大括号不配对`);
 };
-const contractOf = (source, name) => {
-  const m = new RegExp(`export const ${name} = \\{\\n  name: "([^"]+)",\\n  nodes: \\{([\\s\\S]*?)\\n  \\},`).exec(source);
-  if (!m) throw new Error(`configs 里找不到 ${name} 契约`);
-  return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
+const geoOf = (block, label) => {
+  const pos = /position: new Vec2\((-?[\d.]+), (-?[\d.]+)\)/.exec(block);
+  const size = /size: new Size\(([\d.]+), ([\d.]+)\)/.exec(block);
+  if (!pos || !size) throw new Error(`configs 里读不到 ${label} 的几何`);
+  return { x: Number(pos[1]), y: Number(pos[2]), width: Number(size[1]), height: Number(size[2]) };
 };
-const loadPrefab = (name) => {
-  const objs = flattenText(read(`assets/ui/prefabs/dialogs/${name}.prefab`));
-  const nodes = objs.filter((o) => o.__type__ === "cc.Node");
+
+/** 把一份 prefab 的 objects 包成几个常用查询（反证时喂改造过的副本） */
+const viewOf = (objs) => {
+  const nodes = objs.filter((o) => o && o.__type__ === "cc.Node");
   const byName = (n) => nodes.find((x) => x._name === n);
   const childrenOf = (node) => (node?._children ?? []).map((r) => objs[r.__id__]).filter(Boolean);
-  const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]);
+  const compsOf = (node) => (node?._components ?? []).map((r) => objs[r.__id__]).filter(Boolean);
   const compOf = (node, type) => compsOf(node).find((c) => c.__type__ === type);
   const sizeOf = (node) => {
     const ut = compOf(node, "cc.UITransform");
     return ut ? { width: ut._contentSize.width, height: ut._contentSize.height } : null;
   };
-  return { objs, nodes, byName, childrenOf, compsOf, compOf, sizeOf };
+  /** 节点挂的实例：目标 prefab uuid + override / mountedChildren */
+  const instanceOf = (node) => {
+    const info = node?._prefab && objs[node._prefab.__id__];
+    if (!info?.instance) return null;
+    const inst = objs[info.instance.__id__];
+    return {
+      uuid: info.asset?.__uuid__ ?? "",
+      node,
+      overrides: (inst?.propertyOverrides ?? []).map((r) => objs[r.__id__]).filter(Boolean),
+      mounted: (inst?.mountedChildren ?? []).flatMap((r) => objs[r.__id__]?.nodes ?? []).map((r) => objs[r.__id__]),
+      // 挂载宿主用的 localID（引擎 `getTarget()` 是逐段下标，段数写错 = 静默不挂）
+      mountLocalIDs: (inst?.mountedChildren ?? [])
+        .map((r) => objs[objs[r.__id__]?.targetInfo?.__id__]?.localID)
+        .filter(Boolean),
+    };
+  };
+  return { objs, nodes, byName, childrenOf, compsOf, compOf, sizeOf, instanceOf, isInstanceOf: (node, uuid) => instanceOf(node)?.uuid === uuid };
 };
+const loadPrefab = (name) => viewOf(flattenText(read(`assets/ui/prefabs/dialogs/${name}.prefab`)));
+
+/** 实例里某个 override 的值（`prop` 是属性名，如 "title" / "_lpos"） */
+const overrideValue = (inst, prop) => {
+  const hit = inst?.overrides.find((o) => Array.isArray(o.propertyPath) && o.propertyPath.length === 1 && o.propertyPath[0] === prop);
+  return hit ? hit.value : undefined;
+};
+
+/**
+ * 节点的尺寸 / 位置
+ *
+ * 实例占位节点上没有 `_contentSize` / `_lpos`（几何都在 override 里），
+ * 所以先读节点、读不到再翻实例的 override —— 两种节点用同一套断言写法。
+ */
+const nodeSizeOf = (p, node) => p.sizeOf(node) ?? overrideValue(p.instanceOf(node), "_contentSize") ?? null;
+const nodePosOf = (p, node) => node?._lpos ?? overrideValue(p.instanceOf(node), "_lpos") ?? null;
+
+/** 组件字段指向的节点名（字段可能是 `xxxNode: Node`） */
+const targetNameOf = (objs, ref) => {
+  const target = ref && objs[ref.__id__];
+  if (!target) return "";
+  if (target.__type__ === "cc.Node") return target._name;
+  return target.node ? objs[target.node.__id__]?._name : "";
+};
+
+//#region A. 骨架
+
+/** 五份共用的骨架判据（根 / Info 归属 / 悬空引用 / 形态） */
+const checkSkeleton = (name) => {
+  console.log(`\n— A. ${name} 骨架 —`);
+  const p = loadPrefab(name);
+  const { objs, nodes, byName } = p;
+  const root = byName(name);
+
+  check("根节点存在且无父、名字 = 文件名", !!root && !root._parent, `根是 ${root?._name}`);
+  check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
+  check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
+
+  let dangling = 0;
+  for (const o of objs) {
+    for (const v of Object.values(o ?? {})) {
+      if (!v || typeof v !== "object") continue;
+      if (Array.isArray(v)) {
+        v.forEach((r) => {
+          if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1;
+        });
+      } else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
+    }
+  }
+  check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
+
+  const indegree = {};
+  for (const [idx, o] of objs.entries()) {
+    if (o.__textInstanceOf) continue;
+    if (o.__type__ === "cc.Node") {
+      const info = o._prefab && objs[o._prefab.__id__];
+      check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root);
+      if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
+    } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
+      const info = o.__prefab && objs[o.__prefab.__id__];
+      check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
+      if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
+    }
+  }
+  for (const [idx, o] of objs.entries()) {
+    if (o.__type__ !== "cc.PrefabInfo" && o.__type__ !== "cc.CompPrefabInfo") continue;
+    if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
+    check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
+  }
+
+  // 形态：#1689 起 prefab 只留真实静态件；#1826 起输入框也烘进 prefab ——
+  // 但 EditBox 只能待在 `InputField.prefab` 里，别处冒出裸 EditBox 就是「手拼输入框」回潮
+  const remnantErrs = previewRemnantErrors(objs, { label: name, allowShell: NESTED_SHELL_PREFABS.includes(name) });
+  check("无预览块 / 无外壳实例回潮 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
+  check("没有裸 cc.EditBox（输入框只走 InputField.prefab 实例）", !objs.some((o) => o.__type__ === "cc.EditBox"));
+  return p;
+};
+
+//#endregion
+
+//#region B. 段落 / 行
+
+/** 段落（`SocialSection.prefab`）的形状判据 —— 反证时对改造过的副本跑同一份 */
+const sectionShape = (p) => {
+  const { objs, byName, compOf, sizeOf } = p;
+  const header = byName("sec_header");
+  const rootLayout = compOf(byName("SocialSection"), "cc.Layout");
+  const headerLayout = compOf(header, "cc.Layout");
+  const listLayout = compOf(byName("sec_list"), "cc.Layout");
+  return {
+    rootLayout,
+    headerLayout,
+    listLayout,
+    /** 段落头：横向（1）+ 不改子件尺寸（NONE = 0）→ 标题 / 计数各自按文字长 */
+    headerHorizontal: !!headerLayout && headerLayout._layoutType === 1 && headerLayout._resizeMode === 0,
+    rootVertical: !!rootLayout && rootLayout._layoutType === 2 && rootLayout._resizeMode === 1,
+    listVertical: !!listLayout && listLayout._layoutType === 2 && listLayout._resizeMode === 1,
+    titleIsText: isText(byName("sec_title")),
+    countIsText: isText(byName("sec_count")),
+    titleOverflow: compOf(byName("sec_title"), "cc.Label")?._overflow,
+    countOverflow: compOf(byName("sec_count"), "cc.Label")?._overflow,
+    ruleIsDivider: p.isInstanceOf(byName("sec_rule"), DIVIDER_UUID),
+    // 通栏线是 Divider 实例：几何在 override 里，不在节点上
+    ruleWidth: overrideValue(p.instanceOf(byName("sec_rule")), "_contentSize")?.width ?? 0,
+    emptyIsText: isText(byName("sec_empty")),
+    emptyHidden: byName("sec_empty")?._active === false,
+    width: sizeOf(byName("SocialSection"))?.width ?? 0,
+  };
+};
+
+const checkSection = () => {
+  console.log("\n— B. 段落 prefab —");
+  const p = checkSkeleton("SocialSection");
+  const s = sectionShape(p);
+  check("段落头是横向 Layout（标题 / 计数 / 通栏线依次排）", s.headerHorizontal, JSON.stringify(s.headerLayout));
+  check(
+    "段落头横向方向 = 从左往右（写 RIGHT_TO_LEFT 会把标题倒到右边缘）",
+    s.headerLayout?._horizontalDirection === 0,
+    `${s.headerLayout?._horizontalDirection}`,
+  );
+  check("段落根是纵向 Layout 且按内容撑高（CONTAINER）", s.rootVertical, JSON.stringify(s.rootLayout));
+  check("行容器是纵向 Layout 且按内容撑高", s.listVertical, JSON.stringify(s.listLayout));
+  check("标题是 TextLabel 实例", s.titleIsText);
+  check("计数是 TextLabel 实例", s.countIsText);
+  check("标题 Overflow.NONE（宽度随文字）", s.titleOverflow === 0, `${s.titleOverflow}`);
+  check("计数 Overflow.NONE（通栏线紧跟计数右缘）", s.countOverflow === 0, `${s.countOverflow}`);
+  check("通栏细线是 Divider 实例", s.ruleIsDivider);
+  check("通栏细线固定超长（靠 Mask 裁到右缘，不算坐标）", s.ruleWidth > s.width, `${s.ruleWidth} vs 段宽 ${s.width}`);
+  check("空态是 TextLabel 实例且默认隐藏", s.emptyIsText && s.emptyHidden);
+
+  const { objs, byName } = p;
+  const comp = (byName("SocialSection")?._components ?? []).map((r) => objs[r.__id__]).find((c) => c && c.__type__ === SECTION_TYPE);
+  check("根上挂 SocialSection（脚本 uuid = .ts.meta）", !!comp);
+  if (comp) {
+    const want = { titleNode: "sec_title", countNode: "sec_count", emptyNode: "sec_empty", contentNode: "sec_list" };
+    for (const [field, nodeName] of Object.entries(want)) {
+      const got = targetNameOf(objs, comp[field]);
+      check(`SocialSection.${field} 指向 ${nodeName}`, got === nodeName, `实际是 ${got}`);
+    }
+  }
+  return p;
+};
+
+const checkRow = () => {
+  console.log("\n— B. 行 prefab —");
+  const p = checkSkeleton("SocialRow");
+  const { objs, byName, compOf, compsOf } = p;
+
+  check("行底是 RoundPlate 实例", p.isInstanceOf(byName("row_bg"), ROUND_PLATE_UUID));
+  check("自己那一行的高亮默认隐藏", byName("self_mark")?._active === false);
+  check("头像默认可见", byName("row_avatar")?._active === true);
+  check("名字行是横向 Layout（标签永远紧跟名字）", compOf(byName("row_name_row"), "cc.Layout")?._layoutType === 1);
+  check("名字 Overflow.NONE（宽度随文字）", p.compOf(byName("row_name"), "cc.Label")?._overflow === 0, `${p.compOf(byName("row_name"), "cc.Label")?._overflow}`);
+  check("「好友」标签默认隐藏（有标签才亮）", byName("row_tag")?._active === false);
+  check("职位角标默认隐藏", byName("row_badge")?._active === false);
+
+  const actions = [1, 2, 3, 4].map((i) => byName(`row_action${i}`));
+  const actionActive = actions.map((n) => overrideValue(p.instanceOf(n), "_active") !== false);
+  check("四枚动作槽都是 ToneButton 实例", actions.every((n) => p.isInstanceOf(n, TONE_BUTTON_UUID)));
+  check("只有第 1 枚动作槽默认亮着（右起第一枚贴行右缘）", actionActive.join(",") === "true,false,false,false", actionActive.join(","));
+
+  const nameRow = byName("row_name_row");
+  const relation = compsOf(nameRow).find((c) => c.__type__ === RELATION_LABEL_TYPE);
+  check("名字行上挂 RelationLabel（关系色的唯一出口）", !!relation);
+  if (relation) check("RelationLabel.labelNode 指向 row_name", targetNameOf(objs, relation.labelNode) === "row_name", targetNameOf(objs, relation.labelNode));
+
+  check("根上挂 SocialRow", !!compsOf(byName("SocialRow")).find((c) => c.__type__ === ROW_TYPE));
+  return p;
+};
+
+//#endregion
 
 try {
   const socialConfig = read("assets/configs/layout/dialogs/social.ts");
-  const tokensConfig = read("assets/configs/layout/tokens.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
   const game = read("assets/ui/Game.ts");
-  const gameScene = read("assets/scenes/Game.scene");
-
-  //#region A0. 从 configs 读几何
 
   const socialLayout = blockOf(socialConfig, "socialDialogLayout");
   const guildLayout = blockOf(socialConfig, "guildDialogLayout");
   const socialTabs = fieldBody(socialLayout, "tabs");
-  const socialFriends = fieldBody(socialLayout, "friends");
-  const socialEnemies = fieldBody(socialLayout, "enemies");
-  const socialNearby = fieldBody(socialLayout, "nearby");
-  const socialBlocks = fieldBody(socialLayout, "blocks");
-  const socialAddRow = fieldBody(socialLayout, "addRow");
-  const guildGuest = fieldBody(guildLayout, "guest");
-  const guildMember = fieldBody(guildLayout, "member");
+  const BODY = geoOf(fieldBody(socialLayout, "body"), "social.body");
+  const FOOT = geoOf(fieldBody(socialLayout, "foot"), "social.foot");
+  const SECTION = fieldBody(socialLayout, "section");
+  const socialTexts = fieldBody(socialLayout, "texts");
+  const guildTexts = fieldBody(guildLayout, "texts");
+  const GUILD_BODY = geoOf(fieldBody(guildLayout, "body"), "guild.body");
+  const GUILD_FOOT = geoOf(fieldBody(guildLayout, "foot"), "guild.foot");
 
-  const topSize = (block) => {
-    const m = /\n  size: new Size\((\d+), (\d+)\),/.exec(block);
-    if (!m) throw new Error("configs 里读不到顶层 size");
-    return { width: Number(m[1]), height: Number(m[2]) };
-  };
-  const geo = (block, label) => {
-    const pos = /position: new Vec2\((-?\d+), (-?\d+)\)/.exec(block);
-    if (!pos) throw new Error(`configs 里读不到 ${label} 的 position`);
-    // 尺寸可缺（按钮只给 position，尺寸走 sizes 档）；输入行的尺寸写的是 `new Vec2`，两种都认
-    const size = /size: new (?:Size|Vec2)\(([\d.]+), ([\d.]+)\)/.exec(block);
-    return { x: Number(pos[1]), y: Number(pos[2]), width: size ? Number(size[1]) : null, height: size ? Number(size[2]) : null };
-  };
-
-  const SOCIAL = topSize(socialLayout);
-  const GUILD_ROOT = SOCIAL; // GuildPanel 的根尺寸取社交窗尺寸（弹窗坐标原样可用）
   const TAB = {
-    y: num(socialTabs, /\n    y: (-?\d+),/, "social.tabs.y"),
-    width: num(socialTabs, /size: new Size\((\d+), \d+\)/, "social.tabs.width"),
-    height: num(socialTabs, /size: new Size\(\d+, (\d+)\)/, "social.tabs.height"),
-    fontSize: num(socialTabs, /fontSize: T\.fontSize\.f(\d+)/, "social.tabs.fontSize"),
+    y: Number(/\n    y: (-?\d+),/.exec(socialTabs)[1]),
+    width: Number(/size: new Size\((\d+), \d+\)/.exec(socialTabs)[1]),
+    height: Number(/size: new Size\(\d+, (\d+)\)/.exec(socialTabs)[1]),
+    fontSize: Number(/fontSize: T\.fontSize\.f(\d+)/.exec(socialTabs)[1]),
   };
-  const tabColumnsMatch = /columns: \[(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/.exec(socialTabs);
-  if (!tabColumnsMatch) throw new Error("configs 里读不到 social.tabs.columns");
-  const TAB_COLUMNS = tabColumnsMatch.slice(1, 6).map(Number);
-
-  const FRIENDS = {
-    incomingTitle: geo(fieldBody(socialFriends, "incomingTitle"), "social.friends.incomingTitle"),
-    incoming: geo(fieldBody(socialFriends, "incomingList"), "social.friends.incomingList"),
-    friendTitle: geo(fieldBody(socialFriends, "listTitle"), "social.friends.listTitle"),
-    friend: geo(fieldBody(socialFriends, "list"), "social.friends.list"),
-    outgoingTitle: geo(fieldBody(socialFriends, "outgoingTitle"), "social.friends.outgoingTitle"),
-    outgoing: geo(fieldBody(socialFriends, "outgoingList"), "social.friends.outgoingList"),
-  };
-  const ENEMY = { title: geo(fieldBody(socialEnemies, "title"), "social.enemies.title"), list: geo(fieldBody(socialEnemies, "list"), "social.enemies.list") };
-  const NEARBY = { title: geo(fieldBody(socialNearby, "hint"), "social.nearby.hint"), list: geo(fieldBody(socialNearby, "list"), "social.nearby.list") };
-  const BLOCK = { title: geo(fieldBody(socialBlocks, "title"), "social.blocks.title"), list: geo(fieldBody(socialBlocks, "list"), "social.blocks.list") };
-  const ADD = {
-    input: geo(fieldBody(socialAddRow, "input"), "social.addRow.input"),
-    buttonX: num(fieldBody(socialAddRow, "button"), /position: new Vec2\((-?\d+), -?\d+\)/, "social.addRow.button.x"),
-  };
-
-  const GUEST = {
-    hint: geo(fieldBody(guildGuest, "hint"), "guild.guest.hint"),
-    nameInput: geo(fieldBody(guildGuest, "nameInput"), "guild.guest.nameInput"),
-    create: geo(fieldBody(guildGuest, "createButton"), "guild.guest.createButton"),
-    listTitle: geo(fieldBody(guildGuest, "listTitle"), "guild.guest.listTitle"),
-    list: geo(fieldBody(guildGuest, "list"), "guild.guest.list"),
-  };
-  const MEMBER = {
-    name: geo(fieldBody(guildMember, "header"), "guild.member.header"),
-    summary: geo(fieldBody(guildMember, "summary"), "guild.member.summary"),
-    notice: geo(fieldBody(guildMember, "notice"), "guild.member.notice"),
-    noticeInput: geo(fieldBody(guildMember, "noticeInput"), "guild.member.noticeInput"),
-    save: geo(fieldBody(guildMember, "saveButton"), "guild.member.saveButton"),
-    memberTitle: geo(fieldBody(guildMember, "memberTitle"), "guild.member.memberTitle"),
-    memberList: geo(fieldBody(guildMember, "memberList"), "guild.member.memberList"),
-    applicantTitle: geo(fieldBody(guildMember, "applicantTitle"), "guild.member.applicantTitle"),
-    applicantList: geo(fieldBody(guildMember, "applicantList"), "guild.member.applicantList"),
-  };
-  const SINGLE_BUTTON = (() => {
-    const m = /singleButtonPosition: new Vec2\((-?\d+), (-?\d+)\)/.exec(guildMember);
-    if (!m) throw new Error("configs 里读不到 guild.member.singleButtonPosition");
-    return { x: Number(m[1]), y: Number(m[2]) };
-  })();
-
+  const TAB_COLUMNS = /columns: \[(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/
+    .exec(socialTabs)
+    .slice(1, 6)
+    .map(Number);
   const SMALL_BUTTON = {
-    width: num(sizesConfig, /smallButtonSize: new Size\(([\d.]+), \d+\)/, "sizes.smallButtonSize.width"),
-    height: num(sizesConfig, /smallButtonSize: new Size\([\d.]+, ([\d.]+)\)/, "sizes.smallButtonSize.height"),
+    width: Number(/smallButtonSize: new Size\(([\d.]+), \d+\)/.exec(sizesConfig)[1]),
+    height: Number(/smallButtonSize: new Size\([\d.]+, ([\d.]+)\)/.exec(sizesConfig)[1]),
   };
-  const MIDDLE_BUTTON = {
-    width: num(sizesConfig, /middleButtonSize: new Size\(([\d.]+), \d+\)/, "sizes.middleButtonSize.width"),
-    height: num(sizesConfig, /middleButtonSize: new Size\([\d.]+, ([\d.]+)\)/, "sizes.middleButtonSize.height"),
-  };
-  /** 帮会页脚键（稿 13 `.panel-foot .btn` 100×36）——与中档键不是同尺寸，单独读 */
-  const FOOT_BUTTON = {
-    width: num(guildMember, /singleButtonSize: new Size\(([\d.]+), \d+\)/, "guild.member.singleButtonSize.width"),
-    height: num(guildMember, /singleButtonSize: new Size\([\d.]+, ([\d.]+)\)/, "guild.member.singleButtonSize.height"),
-  };
-  /** 滚动区行距 = createScrollView 缺省（`ui-parts.ts` 的 spacing 形参缺省值） */
-  const SCROLL_GAP = 3;
+  const EXPECT_RULE_WIDTH = Number(/\n    ruleWidth: (\d+),/.exec(SECTION)[1]);
 
-  const TYPES = {
-    tabItem: compressUuid(JSON.parse(read("assets/ui/components/dialogs/TabItem.ts.meta")).uuid),
-    toneButton: compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid),
-    fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
-    vectorPlate: compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid),
-    roundRect: compressUuid(JSON.parse(read("assets/ui/components/common/RoundRect.ts.meta")).uuid),
+  /** 段落标题 = configs 文案里「（计数）」之前那一段（标题本身是静态的，计数才是数据） */
+  const sectionTitle = (texts, key) => {
+    const m = new RegExp(`\\n    ${key}: "([^"（]+)`).exec(texts);
+    if (!m) throw new Error(`configs 里读不到 texts.${key}`);
+    return m[1];
   };
 
-  //#endregion
+  // A. 五份骨架逐一过
+  checkSkeleton("SocialRow");
+  checkSkeleton("SocialSection");
+  checkSkeleton("GuildMemberTop");
+  const social = checkSkeleton("SocialDialog");
+  const guild = checkSkeleton("GuildPanel");
 
-  //#region A. prefab 结构
+  // B. 段落 / 行
+  const sectionPrefab = checkSection();
+  checkRow();
+  check("段落宽 = layout.body 宽", sectionPrefab.sizeOf(sectionPrefab.byName("SocialSection"))?.width === BODY.width);
+  check(
+    "通栏线宽度 = layout.section.ruleWidth",
+    overrideValue(sectionPrefab.instanceOf(sectionPrefab.byName("sec_rule")), "_contentSize")?.width === EXPECT_RULE_WIDTH,
+  );
 
-  const checkStructure = (contract, expectPreview) => {
-    console.log(`\n— A. ${contract.name} 结构 —`);
-    const p = loadPrefab(contract.name);
-    const { objs, nodes, byName, childrenOf } = p;
-    const root = byName(contract.name);
+  // C. 社交窗本体
+  console.log("\n— C. 社交窗本体 —");
+  check("契约 name = prefab 文件名", /\n  name: "SocialDialog",/.test(blockOf(socialConfig, "socialDialogPrefab")));
+  const socialRoot = social.sizeOf(social.byName("SocialDialog"));
+  check("根尺寸 = layout.size（600×460）", socialRoot?.width === 600 && socialRoot?.height === 460, JSON.stringify(socialRoot));
 
-    check("根节点存在且无父、名字 = 契约", !!root && !root._parent, `根是 ${root?._name}`);
-    check("根节点是数组里第一个 cc.Node（#1494）", nodes[0] === root, `第一个节点是 ${nodes[0]?._name}`);
-    check("cc.Prefab.data 指向根节点", objs[0].__type__ === "cc.Prefab" && objs[0].data.__id__ === objs.indexOf(root));
-    // 嵌套实例的 PrefabInfo.root 指向**占位节点**（不是本 prefab 的根），要排除（#1662）
-    const ownInfos = objs.filter((o) => o.__type__ === "cc.PrefabInfo" && !o.instance);
-    check("全部 PrefabInfo.root 指向根节点", ownInfos.every((o) => o.root.__id__ === objs.indexOf(root)), `${ownInfos.length} 条`);
-
-    let dangling = 0;
-    for (const o of objs) {
-      for (const v of Object.values(o ?? {})) {
-        if (!v || typeof v !== "object") continue;
-        // 数组里可能是字符串（`propertyPath`）—— 直接 `in` 会抛 TypeError
-        if (Array.isArray(v)) v.forEach((r) => { if (r && typeof r === "object" && "__id__" in r && (r.__id__ < 0 || r.__id__ >= objs.length)) dangling += 1; });
-        else if ("__id__" in v && (v.__id__ < 0 || v.__id__ >= objs.length)) dangling += 1;
-      }
-    }
-    check("引用完整（无 dangling __id__）", dangling === 0, `${dangling} 处`);
-
-    const indegree = {};
-    for (const [idx, o] of objs.entries()) {
-      // flattenText 展开出来的文字节点来自 TextLabel.prefab，PrefabInfo 在那边，这里跳过
-      if (o.__textInstanceOf) continue;
-      if (o.__type__ === "cc.Node") {
-        check(`节点 ${o._name || idx} 无 __prefab`, !("__prefab" in o));
-        const info = o._prefab && objs[o._prefab.__id__];
-        check(`节点 ${o._name || idx} 有 PrefabInfo`, !!info && info.__type__ === "cc.PrefabInfo" && !!info.fileId && !!info.root && !!info.asset);
-        if (o._prefab) indegree[o._prefab.__id__] = (indegree[o._prefab.__id__] || 0) + 1;
-      } else if (!["cc.Prefab", "cc.PrefabInfo", "cc.CompPrefabInfo"].includes(o.__type__) && "node" in o) {
-        check(`组件 ${o.__type__} 无 _prefab`, !("_prefab" in o));
-        const info = o.__prefab && objs[o.__prefab.__id__];
-        check(`组件 ${o.__type__} 有 CompPrefabInfo`, !!info && info.__type__ === "cc.CompPrefabInfo" && !!info.fileId);
-        if (o.__prefab) indegree[o.__prefab.__id__] = (indegree[o.__prefab.__id__] || 0) + 1;
-      }
-    }
-    for (const [idx, o] of objs.entries()) {
-      if (o.__type__ === "cc.PrefabInfo" || o.__type__ === "cc.CompPrefabInfo") {
-        // 嵌套实例（含 #1676 展开后的文字实例）的 PrefabInfo 归属由 cc.PrefabInstance 表达，
-        // 节点上的 _prefab 在展开后已清掉 —— 这类 Info 不参与「唯一宿主」统计
-        if (o.__type__ === "cc.PrefabInfo" && o.instance) continue;
-        check(`${o.__type__}[${idx}] 唯一宿主`, indegree[idx] === 1, `被 ${indegree[idx] || 0} 个宿主引用`);
-      }
-    }
-
-    // 形态（#1689）：两窗都只留真实静态件 —— 内嵌页本来就没有外壳，主窗的外壳由运行时 createDialog 建
-    const rootChildren = childrenOf(root);
-    check("没有 editor_preview（#1689 只留真实静态件）", !byName("editor_preview"));
-    check("根下有真实静态件（不是空 prefab）", rootChildren.length > 0, `${rootChildren.length}`);
-    const remnantErrs = previewRemnantErrors(objs, { label: contract.name, allowShell: NESTED_SHELL_PREFABS.includes(contract.name) });
-    check("无预览块 / 无外壳实例 / 无页脚", remnantErrs.length === 0, remnantErrs.join("；"));
-
-    // 两窗都没有页脚（layout 都不带 foot / footTexts；#1673 起这个概念整体退役了）
-    check("没有实体页脚节点（两窗 layout 都不带 footTexts）", !byName(`${contract.name}_foot`));
-    check("外壳实例上没有 Foot* override（#1673）", !/Foot/.test(JSON.stringify(objs)), "prefab 里还能搜到 Foot = 页脚回潮");
-    check("没有烘进 prefab 的 EditBox（输入框只给槽位）", !objs.some((o) => o.__type__ === "cc.EditBox"));
-
-    for (const [field, nodeName] of Object.entries(contract.nodes)) {
-      check(`契约节点 ${field} = ${nodeName} 在位`, !!byName(nodeName), "prefab 改层级 / 改名要同步 configs");
-    }
-
-    return p;
-  };
-
-  const checkScroll = (p, scrollName, contentName, geo, gap = SCROLL_GAP) => {
-    const { objs, byName, compsOf, compOf } = p;
-    const scroll = byName(scrollName);
-    const content = byName(contentName);
-    check(`滚动视口 ${scrollName} 几何`, p.sizeOf(scroll)?.width === geo.width && p.sizeOf(scroll)?.height === geo.height, `${p.sizeOf(scroll)?.width}×${p.sizeOf(scroll)?.height}`);
-    check(`滚动视口 ${scrollName} 摆位 = layout（${geo.x},${geo.y}）`, scroll?._lpos.x === geo.x && scroll?._lpos.y === geo.y, `(${scroll?._lpos.x},${scroll?._lpos.y})`);
-    check(`滚动视口 ${scrollName} 有 Mask（裁剪溢出内容）`, compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
-    const scrollView = compOf(scroll, "cc.ScrollView");
-    check(`滚动视口 ${scrollName} 有 ScrollView`, !!scrollView);
-    check("ScrollView 只纵向滚动", scrollView?.horizontal === false && scrollView?.vertical === true);
-    check("ScrollView 关掉惯性 / 回弹（与旧工厂一致）", scrollView?.inertia === false && scrollView?.elastic === false);
-    check("ScrollView._content 指向内容容器", !!scrollView && scrollView._content.__id__ === objs.indexOf(content));
-    check("内容容器是滚动视口的子节点", content?._parent?.__id__ === objs.indexOf(scroll));
-    check("内容容器锚点顶对齐", compOf(content, "cc.UITransform")?._anchorPoint.y === 1, `${compOf(content, "cc.UITransform")?._anchorPoint.y}`);
-    check("内容容器 y = 视口半高（贴顶）", content?._lpos.y === geo.height / 2, `${content?._lpos.y}`);
-    const layout = compOf(content, "cc.Layout");
-    check("内容容器是纵向 Layout", !!layout && layout._layoutType === 2);
-    check("内容容器按内容撑高（CONTAINER）", layout?._resizeMode === 1);
-    check("内容容器行距 = 期望值", layout?._spacingY === gap, `${layout?._spacingY}`);
-  };
-
-  const checkBody = (p, scriptUuid, expected) => {
-    const { objs, byName } = p;
-    const type = compressUuid(scriptUuid);
-    const body = (byName(p.nodes[0]._name)._components ?? []).map((r) => objs[r.__id__]).find((c) => c && c.__type__ === type);
-    check(`根上挂 ${expected.label}（脚本 uuid = .ts.meta）`, !!body);
-    if (!body) return;
-    const nodeNameOf = (ref) => {
-      const target = ref && objs[ref.__id__];
-      if (!target) return "";
-      if (target.__type__ === "cc.Node") return target._name;
-      return target.node ? objs[target.node.__id__]?._name : "";
-    };
-    // #1676：文字类 @property 改成 `<name>Node: Node`（Label 在 TextLabel.prefab 里），
-    // 契约键仍是逻辑名 —— 取字段时先试 `<name>Node`，没有再退回原名
-    const fieldOf = (f) => (`${f}Node` in body ? `${f}Node` : f);
-    for (const [field, nodeName] of Object.entries(expected.nodes)) {
-      const got = nodeNameOf(body[fieldOf(field)]);
-      check(`Body.${field} 指向 ${nodeName}`, got === nodeName, `实际是 ${got}`);
-    }
-  };
-
-  // A1. SocialDialog
-  const socialContract = contractOf(socialConfig, "socialDialogPrefab");
-  const socialPrefab = checkStructure(socialContract, true);
-  check("契约 name = prefab 文件名", socialContract.name === "SocialDialog");
-  check("根尺寸 = layout.size（600×560）", socialPrefab.sizeOf(socialPrefab.byName("SocialDialog"))?.width === SOCIAL.width && socialPrefab.sizeOf(socialPrefab.byName("SocialDialog"))?.height === SOCIAL.height);
-
-  // 五颗页签（#1681）：收成「一枚 `TabBar.prefab` 嵌套实例」，槽位 Tab0~Tab4 承载
-  const socialTabsResult = tabBarErrors(socialPrefab, {
-    name: socialContract.nodes.tabBar,
+  const tabsResult = tabBarErrors(social, {
+    name: "social_dialog_tabs",
     x: 0,
     y: TAB.y,
     itemWidth: TAB.width,
@@ -329,315 +382,212 @@ try {
     gap: TAB_COLUMNS[1] - TAB_COLUMNS[0] - TAB.width,
     fontSize: TAB.fontSize,
   });
-  check("社交窗页签 = 一枚 TabBar.prefab 实例（摆位 / 条级几何 = layout.tabs）", socialTabsResult.ok, socialTabsResult.errors.join("；"));
+  check("页签条 = TabBar 实例且摆位 / 档位 = layout.tabs", tabsResult.ok, tabsResult.errors.join("；"));
 
-  // 五块页容器：只有「帮会」亮着
-  const PAGES = ["pageGuild", "pageFriends", "pageEnemies", "pageNearby", "pageBlocks"];
-  PAGES.forEach((field) => {
-    const page = socialPrefab.byName(socialContract.nodes[field]);
-    check(`页容器 ${socialContract.nodes[field]} 在位且尺寸 = 弹窗`, !!page && socialPrefab.sizeOf(page)?.width === SOCIAL.width && socialPrefab.sizeOf(page)?.height === SOCIAL.height);
-  });
-  check(
-    "五块页容器只亮一块（默认「帮会」）",
-    PAGES.filter((field) => socialPrefab.byName(socialContract.nodes[field])?._active === true).length === 1 &&
-      socialPrefab.byName(socialContract.nodes.pageGuild)?._active === true,
-    PAGES.map((f) => `${f}:${socialPrefab.byName(socialContract.nodes[f])?._active}`).join(" "),
-  );
+  const PAGE_KEYS = ["guild", "friends", "enemies", "nearby", "blocks"];
+  const pageNodes = PAGE_KEYS.map((k) => social.byName(`social_page_${k}`));
+  const activePages = pageNodes.filter((n) => n && n._active !== false).map((n) => n._name);
+  check("五块页容器都在", pageNodes.every(Boolean));
+  check("只有一块页容器亮着（切页只切 active）", activePages.length === 1, activePages.join(","));
+  check("默认亮「帮会」页", activePages[0] === "social_page_guild", activePages.join(","));
 
-  // 六块列表：好友三段 + 敌人 / 附近 / 黑名单
-  checkScroll(socialPrefab, socialContract.nodes.incomingList, socialContract.nodes.incomingContent, FRIENDS.incoming);
-  checkScroll(socialPrefab, socialContract.nodes.friendList, socialContract.nodes.friendContent, FRIENDS.friend);
-  checkScroll(socialPrefab, socialContract.nodes.outgoingList, socialContract.nodes.outgoingContent, FRIENDS.outgoing);
-  checkScroll(socialPrefab, socialContract.nodes.enemyList, socialContract.nodes.enemyContent, ENEMY.list);
-  checkScroll(socialPrefab, socialContract.nodes.nearbyList, socialContract.nodes.nearbyContent, NEARBY.list);
-  checkScroll(socialPrefab, socialContract.nodes.blockList, socialContract.nodes.blockContent, BLOCK.list);
+  /** 一页：滚动区几何 = layout.body，内容 = 若干段落实例（顺序 = 生成顺序） */
+  const checkPage = (scrollName, expectSections) => {
+    const scroll = social.byName(scrollName);
+    const scrollSize = nodeSizeOf(social, scroll);
+    const scrollPos = nodePosOf(social, scroll);
+    check(`${scrollName} 几何 = layout.body（${BODY.width}×${BODY.height}）`, scrollSize?.width === BODY.width && scrollSize?.height === BODY.height, JSON.stringify(scrollSize));
+    check(`${scrollName} 摆位 = layout.body（${BODY.x},${BODY.y}）`, scrollPos?.x === BODY.x && scrollPos?.y === BODY.y, `(${scrollPos?.x},${scrollPos?.y})`);
+    // 视口 / Mask / ScrollView 都在 `ScrollArea.prefab` 内部：宿主只认「这是它的一枚实例」
+    check(`${scrollName} 是 ScrollArea 实例`, social.isInstanceOf(scroll, SCROLL_AREA_UUID));
 
-  // 六处段落标题：实体 Label + 摆位 = layout
-  for (const [field, expect] of [
-    ["incomingTitle", FRIENDS.incomingTitle],
-    ["friendTitle", FRIENDS.friendTitle],
-    ["outgoingTitle", FRIENDS.outgoingTitle],
-    ["enemyTitle", ENEMY.title],
-    ["nearbyHint", NEARBY.title],
-    ["blockTitle", BLOCK.title],
-  ]) {
-    const node = socialPrefab.byName(socialContract.nodes[field]);
-    check(`${field} 是实体 Label`, !!socialPrefab.compOf(node, "cc.Label"));
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-  }
-
-  // 底部「按名加人」三处：输入槽（只有 UITransform）+ 实体小键
-  for (const [slotField, buttonField] of [
-    ["friendInputSlot", "friendAddButton"],
-    ["enemyInputSlot", "enemyAddButton"],
-    ["blockInputSlot", "blockAddButton"],
-  ]) {
-    const slot = socialPrefab.byName(socialContract.nodes[slotField]);
-    check(`输入槽 ${socialContract.nodes[slotField]} 几何 = layout.addRow.input`, socialPrefab.sizeOf(slot)?.width === ADD.input.width && socialPrefab.sizeOf(slot)?.height === ADD.input.height);
-    check(`输入槽 ${socialContract.nodes[slotField]} 摆位 = layout.addRow.input`, slot?._lpos.x === ADD.input.x && slot?._lpos.y === ADD.input.y);
-    check(`输入槽 ${socialContract.nodes[slotField]} 是空槽位（不带 UITransform 以外的自绘件）`, (slot?._components ?? []).length === 1);
-    // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
-    const button = socialPrefab.byName(socialContract.nodes[buttonField]);
-    const btn = buttonPropsOf(socialPrefab.objs, button);
-    check(`小键 ${socialContract.nodes[buttonField]} 是 lib/ToneButton.prefab 实例（不许再手搓一份）`, btn.isInstance);
-    check(`小键 ${socialContract.nodes[buttonField]} 摆位 = layout.addRow.button`, btn.pos?.x === ADD.buttonX && btn.pos?.y === ADD.input.y, `(${btn.pos?.x},${btn.pos?.y})`);
-    check(`小键 ${socialContract.nodes[buttonField]} 尺寸 = sizes.smallButtonSize`, Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01, `${btn.size?.w}×${btn.size?.h}`);
-  }
-
-  // 帮会行 prefab 还没建（#1689 登记待办）：六块滚动框全部留空，prefab 里不许有手画行
-  for (const nodeName of Object.values(socialContract.nodes)) {
-    if (!/_(list)$/.test(nodeName)) continue;
-    const list = socialPrefab.byName(nodeName);
-    const view = socialPrefab.compOf(list, "cc.ScrollView");
-    const content = view?._content && socialPrefab.objs[view._content.__id__];
-    check(`${nodeName} 的 content 留空（行 prefab 待建）`, (content?._children ?? []).length === 0, `实际 ${(content?._children ?? []).length} 个子节点`);
-  }
-
-  checkBody(socialPrefab, JSON.parse(read("assets/ui/components/dialogs/SocialBody.ts.meta")).uuid, {
-    label: "SocialBody",
-    nodes: Object.fromEntries(Object.entries(socialContract.nodes)),
-  });
-
-  // A2. GuildPanel
-  const guildContract = contractOf(socialConfig, "guildPanelPrefab");
-  const guildPrefab = checkStructure(guildContract, false);
-  check("契约 name = prefab 文件名", guildContract.name === "GuildPanel");
-  check(
-    "根尺寸 = 社交窗尺寸（弹窗坐标原样可用）",
-    guildPrefab.sizeOf(guildPrefab.byName("GuildPanel"))?.width === GUILD_ROOT.width &&
-      guildPrefab.sizeOf(guildPrefab.byName("GuildPanel"))?.height === GUILD_ROOT.height,
-  );
-
-  // 两形态互斥：默认只亮未加入
-  check("未加入形态默认亮着", guildPrefab.byName(guildContract.nodes.guestForm)?._active === true);
-  check("已加入形态是 inactive 模板", guildPrefab.byName(guildContract.nodes.memberForm)?._active === false);
-
-  // 未加入页静态件
-  for (const [field, expect] of [
-    ["guestHint", GUEST.hint],
-    ["listTitle", GUEST.listTitle],
-  ]) {
-    const node = guildPrefab.byName(guildContract.nodes[field]);
-    check(`${field} 是实体 Label`, !!guildPrefab.compOf(node, "cc.Label"));
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-  }
-  const nameSlot = guildPrefab.byName(guildContract.nodes.nameSlot);
-  check("建帮名输入槽几何 = layout.guest.nameInput", guildPrefab.sizeOf(nameSlot)?.width === GUEST.nameInput.width && guildPrefab.sizeOf(nameSlot)?.height === GUEST.nameInput.height);
-  // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
-  const createButton = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.createButton));
-  check("「创建帮会」是 lib/ToneButton.prefab 实例（不许再手搓一份）", createButton.isInstance);
-  check("「创建帮会」摆位 = layout.guest.createButton", createButton.pos?.x === GUEST.create.x && createButton.pos?.y === GUEST.create.y, `(${createButton.pos?.x},${createButton.pos?.y})`);
-  check(
-    "「创建帮会」尺寸 = sizes.middleButtonSize（中键档）",
-    createButton.size?.w === MIDDLE_BUTTON.width && createButton.size?.h === MIDDLE_BUTTON.height,
-    `${createButton.size?.w}×${createButton.size?.h}`,
-  );
-  checkScroll(guildPrefab, guildContract.nodes.list, guildContract.nodes.listContent, GUEST.list);
-
-  // 已加入页静态件
-  for (const [field, expect] of [
-    ["memberName", MEMBER.name],
-    ["memberSummary", MEMBER.summary],
-    ["notice", MEMBER.notice],
-    ["memberTitle", MEMBER.memberTitle],
-    ["applicantTitle", MEMBER.applicantTitle],
-  ]) {
-    const node = guildPrefab.byName(guildContract.nodes[field]);
-    check(`${field} 是实体 Label`, !!guildPrefab.compOf(node, "cc.Label"));
-    check(`${field} 摆位 = layout（${expect.x},${expect.y}）`, node?._lpos.x === expect.x && node?._lpos.y === expect.y, `(${node?._lpos.x},${node?._lpos.y})`);
-  }
-  const noticeSlot = guildPrefab.byName(guildContract.nodes.noticeSlot);
-  check("改公告输入槽几何 = layout.member.noticeInput", guildPrefab.sizeOf(noticeSlot)?.width === MEMBER.noticeInput.width && guildPrefab.sizeOf(noticeSlot)?.height === MEMBER.noticeInput.height);
-  checkScroll(guildPrefab, guildContract.nodes.memberList, guildContract.nodes.memberContent, MEMBER.memberList);
-  checkScroll(guildPrefab, guildContract.nodes.applicantList, guildContract.nodes.applicantContent, MEMBER.applicantList);
-
-  // 保存公告：行内小键档
-  {
-    const btn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.saveButton));
-    check("saveButton 是 lib/ToneButton.prefab 实例", btn.isInstance);
-    check("saveButton 摆位 = layout（" + MEMBER.save.x + "," + MEMBER.save.y + "）", btn.pos?.x === MEMBER.save.x && btn.pos?.y === MEMBER.save.y, `(${btn.pos?.x},${btn.pos?.y})`);
+    const mountLocalIDs = social.instanceOf(scroll)?.mountLocalIDs ?? [];
     check(
-      "saveButton 尺寸 = sizes.smallButtonSize（公告保存是行内键）",
-      Math.abs(btn.size?.w - SMALL_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - SMALL_BUTTON.height) < 0.01,
-      `${btn.size?.w}×${btn.size?.h}`,
+      `${scrollName} 挂载 localID = 一段（内容容器的 fileId）`,
+      mountLocalIDs.length > 0 && mountLocalIDs.every((ids) => ids.length === 1 && ids[0] === SCROLL_CONTENT_FILE_ID),
+      JSON.stringify(mountLocalIDs),
     );
-  }
-  // 退出 / 解散：稿 13 页脚是一枚 danger 主档键（100×36），且在面板内（旧值 56.5×24 @ y −254 掉到面板外）
-  for (const field of ["leaveButton", "disbandButton"]) {
-    const btn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes[field]));
-    check(`${field} 是 lib/ToneButton.prefab 实例`, btn.isInstance);
-    check(`${field} 摆位 = layout（${SINGLE_BUTTON.x},${SINGLE_BUTTON.y}）`, btn.pos?.x === SINGLE_BUTTON.x && btn.pos?.y === SINGLE_BUTTON.y, `(${btn.pos?.x},${btn.pos?.y})`);
+
+    const mounted = social.instanceOf(scroll)?.mounted ?? [];
     check(
-      `${field} 尺寸 = guild.member.singleButtonSize（稿 13 页脚键 100×36）`,
-      Math.abs(btn.size?.w - FOOT_BUTTON.width) < 0.01 && Math.abs(btn.size?.h - FOOT_BUTTON.height) < 0.01,
-      `${btn.size?.w}×${btn.size?.h}`,
+      `${scrollName} 内容 = 段落实例 ${expectSections.join(" / ")}`,
+      mounted.map((n) => n._name).join(",") === expectSections.join(","),
+      mounted.map((n) => n._name).join(","),
     );
-    check(`${field} 档位 = danger（退出 / 解散都是不可逆动作）`, btn.tone === "danger", `${btn.tone}`);
-    check(
-      `${field} 在面板内（|y| + 半高 ≤ 面板半高）`,
-      Math.abs(SINGLE_BUTTON.y) + FOOT_BUTTON.height / 2 <= GUILD_ROOT.height / 2,
-      `${SINGLE_BUTTON.y} + ${FOOT_BUTTON.height / 2} > ${GUILD_ROOT.height / 2}`,
-    );
-  }
-  const leaveBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.leaveButton));
-  const disbandBtn = buttonPropsOf(guildPrefab.objs, guildPrefab.byName(guildContract.nodes.disbandButton));
-  check(
-    "退出 / 解散同点摆位（服务端 canDisband 只亮一枚）",
-    leaveBtn.pos?.x === disbandBtn.pos?.x && leaveBtn.pos?.y === disbandBtn.pos?.y,
-    `(${leaveBtn.pos?.x},${leaveBtn.pos?.y}) vs (${disbandBtn.pos?.x},${disbandBtn.pos?.y})`,
-  );
-
-  checkBody(guildPrefab, JSON.parse(read("assets/ui/components/dialogs/GuildBody.ts.meta")).uuid, {
-    label: "GuildBody",
-    nodes: Object.fromEntries(Object.entries(guildContract.nodes)),
-  });
-
-  //#endregion
-
-  //#region B. 接线
-
-  console.log("\n— B. 接线 —");
-  for (const field of ["socialDialogPrefab", "guildPanelPrefab"]) {
-    check(`Game 有 ${field} @property`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}`).test(game));
-  }
-  check("Game import SocialBody", /import SocialBody from "\.\/components\/dialogs\/SocialBody"/.test(game));
-  check("Game import GuildBody", /import GuildBody from "\.\/components\/dialogs\/GuildBody"/.test(game));
-  check("Game start 注入社交窗 prefab", /SocialBody\.setPrefab\(this\.socialDialogPrefab\)/.test(game));
-  check("Game start 注入帮会页 prefab", /GuildBody\.setPrefab\(this\.guildPanelPrefab\)/.test(game));
-
-  for (const [name, source] of Object.entries({
-    SocialBody: read("assets/ui/components/dialogs/SocialBody.ts"),
-    GuildBody: read("assets/ui/components/dialogs/GuildBody.ts"),
-  })) {
-    check(`${name}: 有 setPrefab / getPrefab`, /static setPrefab\(/.test(source) && /static getPrefab\(/.test(source));
-    check(`${name}: 有 isComplete 自检`, /public isComplete\(\): boolean/.test(source));
-    check(`${name}: onLoad 补全局默认字体`, /applyDefaultFont/.test(source));
-  }
-  check("SocialBody: onLoad 不再有预览块引用（#1689）", !/editorPreview/.test(read("assets/ui/components/dialogs/SocialBody.ts")));
-  check(
-    "SocialBody: onLoad 拦六块滚动区穿透",
-    /blockClickThrough\(scroll\)/.test(read("assets/ui/components/dialogs/SocialBody.ts")) &&
-      /\[[\s\S]*this\.incomingList,[\s\S]*this\.blockList,[\s\S]*\]\.forEach/.test(read("assets/ui/components/dialogs/SocialBody.ts")),
-  );
-  check(
-    "SocialBody: showPage 只切五块容器的 active",
-    /public showPage\(tab: SocialTab\): void/.test(read("assets/ui/components/dialogs/SocialBody.ts")) &&
-      /page\.active = key === tab/.test(read("assets/ui/components/dialogs/SocialBody.ts")),
-  );
-  check("SocialBody: 有 tabOf / pageOf / contentOf / addRowOf", ["tabOf", "pageOf", "contentOf", "addRowOf"].every((m) => new RegExp(`public ${m}\\(`).test(read("assets/ui/components/dialogs/SocialBody.ts"))));
-  check(
-    "GuildBody: onLoad 拦三块滚动区穿透",
-    /\[this\.list, this\.memberList, this\.applicantList\]\.forEach/.test(read("assets/ui/components/dialogs/GuildBody.ts")),
-  );
-  check(
-    "GuildBody: 有 showForm / setGuestTexts / setMemberTexts / setMemberTitles / setNoticeEditorVisible / setFoot",
-    ["showForm", "setGuestTexts", "setMemberTexts", "setMemberTitles", "setNoticeEditorVisible", "setFoot"].every((m) => new RegExp(`public ${m}\\(`).test(read("assets/ui/components/dialogs/GuildBody.ts"))),
-  );
-  check(
-    "GuildBody: 改公告入口槽位与键一起切（不留点了没反应的按钮）",
-    /this\.noticeSlot\.active = visible/.test(read("assets/ui/components/dialogs/GuildBody.ts")) &&
-      /this\.saveButton\.node\.active = visible/.test(read("assets/ui/components/dialogs/GuildBody.ts")),
-  );
-  check(
-    "GuildBody: 退出 / 解散二选一（位置不动）",
-    /this\.leaveButton\.node\.active = !canDisband/.test(read("assets/ui/components/dialogs/GuildBody.ts")) &&
-      /this\.disbandButton\.node\.active = canDisband/.test(read("assets/ui/components/dialogs/GuildBody.ts")),
-  );
-
-  const socialSource = read("assets/ui/components/dialogs/SocialDialog.ts");
-  check("社交窗取 prefab 走 SocialBody.getPrefab()", /SocialBody\.getPrefab\(\)/.test(socialSource));
-  check("社交窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(socialSource) && /console\.warn\(/.test(socialSource) && /if \(!this\.mountPrefab\(\)\) this\.createTabs\(\)/.test(socialSource));
-  check("社交窗页签走 TabBar.setup + Body.tabOf（旧路径仍留 createTabStrip）", /tabBar\.setup\(\{/.test(socialSource) && /const item = view\.tabOf\(tab\)/.test(socialSource) && /createTabStrip\(dialog/.test(socialSource));
-  check("社交窗切页走实体页容器（showPage）", /this\.view\.showPage\(tab\)/.test(socialSource) && /private guildPage\(\): Node \| null/.test(socialSource));
-  check("社交窗保留旧 createTabStrip / paintTabStrip（legacy 路径）", /createTabStrip\(dialog/.test(socialSource) && /paintTabStrip\(this\.tabNodes/.test(socialSource));
-  check("社交窗列表只重建 content（不重建标题与视口）", /private section\(key: SocialListKey/.test(socialSource) && /clearChildren\(incoming\)/.test(socialSource));
-  check("社交窗输入框建进槽位（不烘 EditBox）", /private mountInput\(slot: Node/.test(socialSource) && /UiHelper\.createInputBox\(name, placeholder, new Vec2\(\)/.test(socialSource));
-
-  const guildSource = read("assets/ui/components/dialogs/GuildPanel.ts");
-  check("帮会页取 prefab 走 GuildBody.getPrefab()", /GuildBody\.getPrefab\(\)/.test(guildSource));
-  check("帮会页 mount 时实例化 prefab 并降级", /private mountPrefab\(parent: Node\): boolean/.test(guildSource) && /instantiate\(prefab\)/.test(guildSource) && /console\.warn\(/.test(guildSource));
-  check("帮会页引用全部来自 Body（不再按名字取节点）", /this\.view\.listContent/.test(guildSource) && /this\.view\.memberContent/.test(guildSource) && /this\.view\.applicantContent/.test(guildSource));
-  check(
-    "帮会页文案走 Body setter（legacy 才现建 Label）",
-    /this\.view\.setGuestTexts\(hint, listTitleText\)/.test(guildSource) &&
-      /this\.view\.setMemberTexts\(/.test(guildSource) &&
-      /this\.view\.setMemberTitles\(/.test(guildSource),
-  );
-  check("帮会页权限只看服务端下发（canManage → 显隐 / canDisband → 二选一）", /setNoticeEditorVisible\(guild\.canManage\)/.test(guildSource) && /setFoot\(guild\.canDisband\)/.test(guildSource));
-  check("帮会页 prefab 路径的键在点击时读字段", /private submitCreate\(\): void/.test(guildSource) && /private submitNotice\(\): void/.test(guildSource));
-
-  for (const [field, prefabName] of [
-    ["socialDialogPrefab", "SocialDialog"],
-    ["guildPanelPrefab", "GuildPanel"],
-  ]) {
-    const uuid = JSON.parse(read(`assets/ui/prefabs/dialogs/${prefabName}.prefab.meta`)).uuid;
-    check(`Game.scene 绑定 ${field} = ${prefabName}.prefab`, new RegExp(`"${field}": \\{\\s*\\n\\s*"__uuid__": "${uuid}"`).test(gameScene), "场景没绑 / uuid 与 meta 不一致");
-  }
-
-  //#endregion
-
-  //#region C. 反证
-
-  console.log("\n— C. 反证 —");
-  const socialObjs = JSON.parse(read("assets/ui/prefabs/dialogs/SocialDialog.prefab"));
-  const guildObjs = JSON.parse(read("assets/ui/prefabs/dialogs/GuildPanel.prefab"));
-  // 嵌套实例的占位节点没有 `_name`（名字来自目标 prefab），别让它变成 undefined（#1662）
-  const namesOf = (objs) => objs.filter((o) => o.__type__ === "cc.Node" && typeof o._name === "string").map((o) => o._name);
-
-  check("反证：不存在的节点名拿不到", !namesOf(socialObjs).includes("不存在的节点名"));
-  check("反证：不存在的脚本 uuid 判不出", !socialObjs.some((o) => o.__type__ === compressUuid("00000000-0000-0000-0000-000000000000")));
-  check("反证：契约键写错拿不到", !("nonexistent" in socialContract.nodes) && !("nonexistent" in guildContract.nodes));
-  // 页签顺序归 `TabBar.prefab` 的槽位下标：五颗槽位 x 递增 + configs.columns 也递增
-  const tabBarObjs = JSON.parse(read("assets/ui/prefabs/lib/TabBar.prefab"));
-  const slotX = (i) => {
-    const stub = tabBarObjs.find((o) => o.__type__ === "cc.Node" && o._name === `Tab${i}`);
-    const info = tabBarObjs[stub._prefab.__id__];
-    return tabBarObjs[info.instance.__id__].propertyOverrides
-      .map((r) => tabBarObjs[r.__id__])
-      .find((o) => JSON.stringify(o.propertyPath) === JSON.stringify(["_lpos"])).value.x;
+    mounted.forEach((node) => check(`${node._name} 是 SocialSection 实例`, social.isInstanceOf(node, SECTION_UUID)));
   };
-  const slotXs = [0, 1, 2, 3, 4].map(slotX);
-  check(
-    "反证：页签从左到右单调递增（帮会最左、黑名单最右）",
-    TAB_COLUMNS.every((x, i) => i === 0 || TAB_COLUMNS[i - 1] < x) && slotXs.every((x, i) => i === 0 || slotXs[i - 1] < x),
-    `槽位 x = ${slotXs.join(",")}`,
-  );
-  check(
-    "反证：五块页容器不可能同时亮（active 计数恰为 1）",
-    PAGES.filter((field) => socialPrefab.byName(socialContract.nodes[field])?._active === true).length === 1,
-  );
-  check(
-    "反证：输入槽里确实没有 EditBox（否则等于把输入框烘进 prefab）",
-    !socialObjs.some((o) => o.__type__ === "cc.EditBox") && !guildObjs.some((o) => o.__type__ === "cc.EditBox"),
-  );
-  check(
-    "反证：帮会两形态不同时亮（互斥模板）",
-    guildPrefab.byName(guildContract.nodes.guestForm)?._active !== guildPrefab.byName(guildContract.nodes.memberForm)?._active,
-  );
-  check(
-    "反证：社交窗的六块列表几何互不相同（3 段好友 vs 312 高单列表）",
-    FRIENDS.incoming.height !== FRIENDS.friend.height &&
-      FRIENDS.friend.height !== ENEMY.list.height &&
-      ENEMY.list.height === NEARBY.list.height &&
-      !namesOf(guildObjs).includes(socialContract.nodes.friendList) &&
-      !namesOf(socialObjs).includes(guildContract.nodes.list),
-  );
-  /** 旧实现按 roleId 建的行名（`social_friend_row_<roleId>` 等）与帮会行名 */
-  const runtimeRowNames = namesOf(socialObjs).filter((n) => /_row_\d+$/.test(n) && !n.startsWith("preview_"));
-  check("反证：行名不进 prefab（数据驱动，运行时按好友 / 帮会数据建）", runtimeRowNames.length === 0, runtimeRowNames.join(","));
-  const guildRuntimeRows = namesOf(guildObjs).filter((n) => /^guild_(row|member_row|applicant_row)_/.test(n));
-  check("反证：帮会行名不进 prefab", guildRuntimeRows.length === 0, guildRuntimeRows.join(","));
-  check("反证：错 uuid 的 meta 与场景对不上", "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/SocialDialog.prefab.meta")).uuid);
+  checkPage("social_friends_scroll", ["social_incoming_section", "social_friend_section", "social_outgoing_section"]);
+  checkPage("social_enemy_scroll", ["social_enemy_section"]);
+  checkPage("social_nearby_scroll", ["social_nearby_section"]);
+  checkPage("social_block_scroll", ["social_block_section"]);
 
-  //#endregion
+  /** 段落实例的三句文案 override 是否齐（反证时也用它判红） */
+  const sectionTextsOk = (p, nodeName, expectTitle) => {
+    const inst = p.instanceOf(p.byName(nodeName));
+    if (inst?.uuid !== SECTION_UUID) return false;
+    return overrideValue(inst, "title") === expectTitle && !!overrideValue(inst, "countText") && !!overrideValue(inst, "emptyText");
+  };
+  const sectionTexts = (nodeName, expectTitle) => {
+    check(`${nodeName} 带 title / countText / emptyText 三个 override，title = 「${expectTitle}」`, sectionTextsOk(social, nodeName, expectTitle), JSON.stringify(overrideValue(social.instanceOf(social.byName(nodeName)), "title")));
+  };
+  sectionTexts("social_incoming_section", sectionTitle(socialTexts, "incomingTitle"));
+  sectionTexts("social_friend_section", sectionTitle(socialTexts, "friendsTitle"));
+  sectionTexts("social_outgoing_section", sectionTitle(socialTexts, "outgoingTitle"));
+  sectionTexts("social_enemy_section", sectionTitle(socialTexts, "enemiesTitle"));
+  sectionTexts("social_nearby_section", sectionTitle(socialTexts, "nearbyHint"));
+  sectionTexts("social_block_section", sectionTitle(socialTexts, "blocksTitle"));
 
-  if (failures === 0) {
-    console.log("\nPASS：社交窗 + 帮会页 prefab（结构 / 接线 / 反证）全部通过。");
-  } else {
-    console.log(`\n失败 ${failures} 条`);
-    process.exitCode = 1;
+  const checkFoot = (footName, inputSlotName, buttonName) => {
+    const foot = social.byName(footName);
+    const size = nodeSizeOf(social, foot);
+    const pos = nodePosOf(social, foot);
+    check(`${footName} 几何 = layout.foot（${FOOT.width}×${FOOT.height}）`, size?.width === FOOT.width && size?.height === FOOT.height, JSON.stringify(size));
+    check(`${footName} 摆位 = layout.foot（${FOOT.x},${FOOT.y}）`, pos?.x === FOOT.x && pos?.y === FOOT.y, `(${pos?.x},${pos?.y})`);
+    check(`${inputSlotName} 是 InputField 实例`, social.isInstanceOf(social.byName(inputSlotName), INPUT_FIELD_UUID));
+    const button = social.byName(buttonName);
+    check(`${buttonName} 是 ToneButton 实例`, social.isInstanceOf(button, TONE_BUTTON_UUID));
+    const buttonSize = nodeSizeOf(social, button);
+    check(`${buttonName} 高度不低于小键档（${SMALL_BUTTON.height}）`, (buttonSize?.height ?? 0) >= SMALL_BUTTON.height, `${buttonSize?.height}`);
+  };
+  checkFoot("social_friends_footer", "social_add_friend_input_slot", "social_add_friend");
+  checkFoot("social_enemy_footer", "social_add_enemy_input_slot", "social_add_enemy");
+  checkFoot("social_block_footer", "social_add_block_input_slot", "social_add_block");
+  check("附近页没有页脚（加人靠行内键）", !social.byName("social_nearby_footer"));
+
+  const socialBodyComp = social.compsOf(social.byName("SocialDialog")).find((c) => c.__type__ === SOCIAL_BODY_TYPE);
+  check("根上挂 SocialBody", !!socialBodyComp);
+  if (socialBodyComp) {
+    const contract = Object.fromEntries([...blockOf(socialConfig, "socialDialogPrefab").matchAll(/\n    (\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
+    for (const [field, nodeName] of Object.entries(contract)) {
+      const ref = `${field}Node` in socialBodyComp ? socialBodyComp[`${field}Node`] : socialBodyComp[field];
+      const got = targetNameOf(social.objs, ref);
+      check(`SocialBody.${field} 指向 ${nodeName}`, got === nodeName, `实际是 ${got}`);
+    }
+    check("SocialBody.rowPrefab 指向 SocialRow.prefab", socialBodyComp.rowPrefab?.__uuid__ === ROW_UUID);
   }
+
+  // C2. 帮会页本体
+  console.log("\n— C2. 帮会页本体 —");
+  const guestForm = guild.byName("guild_guest");
+  const memberForm = guild.byName("guild_member");
+  check("两形态容器都在", !!guestForm && !!memberForm);
+  check("未加入形态默认亮、已加入默认藏", guestForm?._active === true && memberForm?._active === false);
+  check("门槛说明是 TextLabel 实例", isText(guild.byName("guild_guest_hint")));
+  check("建帮名输入槽是 InputField 实例", guild.isInstanceOf(guild.byName("guild_name_input_slot"), INPUT_FIELD_UUID));
+  check("建帮键是 ToneButton 实例", guild.isInstanceOf(guild.byName("guild_create_button"), TONE_BUTTON_UUID));
+
+  const listMounted = guild.instanceOf(guild.byName("guild_list_scroll"))?.mounted ?? [];
+  check("未加入页列表 = 一枚段落实例 guild_list_section", listMounted.length === 1 && listMounted[0]._name === "guild_list_section", listMounted.map((n) => n._name).join(","));
+  check("guild_list_section 是 SocialSection 实例", guild.isInstanceOf(guild.byName("guild_list_section"), SECTION_UUID));
+
+  const memberScroll = guild.byName("guild_member_scroll");
+  const memberSize = nodeSizeOf(guild, memberScroll);
+  check("已加入页滚动区几何 = guild.body", memberSize?.width === GUILD_BODY.width && memberSize?.height === GUILD_BODY.height, JSON.stringify(memberSize));
+  const memberMounted = guild.instanceOf(memberScroll)?.mounted ?? [];
+  check(
+    "已加入页正文 = 顶端两件 + 成员段 + 待审批段（三枚实例，顺序固定）",
+    memberMounted.map((n) => n._name).join(",") === "guild_member_top,guild_member_section,guild_applicant_section",
+    memberMounted.map((n) => n._name).join(","),
+  );
+  check("guild_member_top 是 GuildMemberTop 实例", guild.isInstanceOf(guild.byName("guild_member_top"), TOP_UUID));
+  check(
+    "成员段 / 待审批段是 SocialSection 实例",
+    [guild.byName("guild_member_section"), guild.byName("guild_applicant_section")].every((n) => guild.isInstanceOf(n, SECTION_UUID)),
+  );
+  check(
+    "两段标题 = configs（成员 / 待审批）",
+    overrideValue(guild.instanceOf(guild.byName("guild_member_section")), "title") === sectionTitle(guildTexts, "memberTitle") &&
+      overrideValue(guild.instanceOf(guild.byName("guild_applicant_section")), "title") === sectionTitle(guildTexts, "applicantTitle"),
+  );
+
+  const leave = guild.byName("guild_leave_button");
+  const disband = guild.byName("guild_disband_button");
+  const samePos = (p, a, b) => {
+    const pa = nodePosOf(p, a);
+    const pb = nodePosOf(p, b);
+    return !!pa && !!pb && pa.x === pb.x && pa.y === pb.y;
+  };
+  check("页脚两键都在且同点摆位（服务端 canDisband 决定亮哪一枚）", samePos(guild, leave, disband), `${JSON.stringify(nodePosOf(guild, leave))} vs ${JSON.stringify(nodePosOf(guild, disband))}`);
+  check("默认亮「退出」、藏「解散」（成员形态）", leave && overrideValue(guild.instanceOf(leave), "_active") !== false && overrideValue(guild.instanceOf(disband), "_active") === false);
+  const leaveSize = nodeSizeOf(guild, leave);
+  check("页脚键尺寸 = guild.member.singleButtonSize（100×36）", leaveSize?.width === 100 && leaveSize?.height === 36, JSON.stringify(leaveSize));
+  const footSize = guild.sizeOf(guild.byName("guild_member_footer"));
+  check("页脚带几何 = guild.foot", footSize?.width === GUILD_FOOT.width && footSize?.height === GUILD_FOOT.height, JSON.stringify(footSize));
+
+  const guildBodyComp = guild.compsOf(guild.byName("GuildPanel")).find((c) => c.__type__ === GUILD_BODY_TYPE);
+  check("根上挂 GuildBody", !!guildBodyComp);
+  if (guildBodyComp) {
+    const contract = Object.fromEntries([...blockOf(socialConfig, "guildPanelPrefab").matchAll(/\n    (\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
+    for (const [field, nodeName] of Object.entries(contract)) {
+      const ref = `${field}Node` in guildBodyComp ? guildBodyComp[`${field}Node`] : guildBodyComp[field];
+      const got = targetNameOf(guild.objs, ref);
+      check(`GuildBody.${field} 指向 ${nodeName}`, got === nodeName, `实际是 ${got}`);
+    }
+    check("GuildBody.rowPrefab 指向 SocialRow.prefab", guildBodyComp.rowPrefab?.__uuid__ === ROW_UUID);
+  }
+
+  // D. 接线
+  console.log("\n— D. 接线 —");
+  check("Game 声明并注入社交窗 prefab", /socialDialogPrefab: Prefab \| null = null/.test(game) && /SocialBody\.setPrefab\(this\.socialDialogPrefab\)/.test(game));
+  check("Game 声明并注入帮会页 prefab", /guildPanelPrefab: Prefab \| null = null/.test(game) && /GuildBody\.setPrefab\(this\.guildPanelPrefab\)/.test(game));
+
+  const socialBodySrc = read("assets/ui/components/dialogs/SocialBody.ts");
+  const guildBodySrc = read("assets/ui/components/dialogs/GuildBody.ts");
+  const dialogSrc = read("assets/ui/components/dialogs/SocialDialog.ts");
+  const panelSrc = read("assets/ui/components/dialogs/GuildPanel.ts");
+  check("SocialBody 用 getComponent(SocialSection) 取段落（不碰实例内部子节点）", /getComponent\(SocialSection\)/.test(socialBodySrc));
+  check("GuildBody 用 getComponent(SocialSection) 取段落", /getComponent\(SocialSection\)/.test(guildBodySrc));
+  check("GuildBody 用 getComponent(GuildMemberTop) 取顶端两件", /getComponent\(GuildMemberTop\)/.test(guildBodySrc));
+  check("社交窗按 rowPrefab 实例化行", /instantiate\(/.test(dialogSrc) && /rowPrefab/.test(dialogSrc));
+  check("帮会页按 rowPrefab 实例化行", /instantiate\(/.test(panelSrc) && /rowPrefab/.test(panelSrc));
+
+  // D2. 反证：把 prefab 改坏，同一套判据必须判红
+  console.log("\n— D2. 反证（判据必须能判红）—");
+  const cloneSection = () => viewOf(JSON.parse(JSON.stringify(prefabJson("SocialSection"))));
+  const cloneDialog = () => viewOf(flattenText(JSON.stringify(prefabJson("SocialDialog"))));
+
+  // ① 段落头改成网格 Layout（3）→ 结构判据必须红
+  const badHeader = cloneSection();
+  badHeader.compOf(badHeader.byName("sec_header"), "cc.Layout")._layoutType = 3;
+  check("反证：段落头改成网格 Layout 会被结构判据抓到", sectionShape(badHeader).headerHorizontal === false && sectionShape(loadPrefab("SocialSection")).headerHorizontal === true);
+
+  // ② 把空态改成默认显示 → 判据必须红
+  const badEmpty = cloneSection();
+  badEmpty.byName("sec_empty")._active = true;
+  check("反证：空态默认显示会被抓到", sectionShape(badEmpty).emptyHidden === false);
+
+  // ③ 段落实例丢掉 title override → 文案判据必须红
+  const badDialog = cloneDialog();
+  const friendSection = badDialog.instanceOf(badDialog.byName("social_friend_section"));
+  const info = badDialog.objs[badDialog.byName("social_friend_section")._prefab.__id__];
+  const inst = badDialog.objs[info.instance.__id__];
+  inst.propertyOverrides = inst.propertyOverrides.filter((r) => {
+    const ov = badDialog.objs[r.__id__];
+    return !(ov && ov.propertyPath?.length === 1 && ov.propertyPath[0] === "title");
+  });
+  check(
+    "反证：段落实例丢 title override 会被文案判据抓到",
+    sectionTextsOk(badDialog, "social_friend_section", sectionTitle(socialTexts, "friendsTitle")) === false &&
+      sectionTextsOk(social, "social_friend_section", sectionTitle(socialTexts, "friendsTitle")) === true,
+  );
+
+  // ④ 两页同时 active → 「只亮一块」必须红
+  const badPages = cloneDialog();
+  badPages.byName("social_page_friends")._active = true;
+  const badActive = PAGE_KEYS.map((k) => badPages.byName(`social_page_${k}`)).filter((n) => n && n._active !== false);
+  check("反证：两页同时 active 会被「只亮一块」抓到", badActive.length === 2);
+
+  // ⑤ 退出 / 解散错开摆位 → 同点判据必须红
+  const badGuild = viewOf(JSON.parse(JSON.stringify(prefabJson("GuildPanel"))));
+  badGuild.byName("guild_disband_button")._lpos = { __type__: "cc.Vec3", x: 60, y: 0, z: 0 };
+  check("反证：退出与解散错开摆位会被同点判据抓到", samePos(badGuild, badGuild.byName("guild_leave_button"), badGuild.byName("guild_disband_button")) === false);
 } catch (error) {
-  console.error(`\n测试执行失败：${error.message}`);
-  process.exitCode = 1;
+  failures += 1;
+  console.log(`\n测试执行失败：${error.stack}`);
 }
+
+if (failures) {
+  console.log(`\n失败 ${failures} 条`);
+  process.exit(1);
+}
+console.log("\nPASS：社交 / 帮会五份 prefab 的结构、段落与行形状、两块本体接线与反证全部通过。");

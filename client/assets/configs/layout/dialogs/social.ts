@@ -3,76 +3,98 @@
  *
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
  */
-import { Size, Vec2 } from "cc";
+import { Color, Size, Vec2 } from "cc";
 import { T } from "../tokens";
 
 export const guildDialogLayout = {
   name: "guild_dialog",
   title: "社 交",
-  // ---- 未加入帮会 ----
   /**
-   * 页面坐标（#389 起本面板内嵌在社交弹窗 600×560 的「帮会」页里，自己不开弹窗）
+   * 未加入：一句门槛说明 + 「帮会名 + 创建帮会」+ 全部帮会列表
    *
-   * 社交弹窗顶部多出一条页签栏（tabs.y 219 / 高 32 → 占 203~235），原来的顶部行
-   * 必须整体下移 60 才不压在页签上（y 208 → 148）。底部到 −236 为止，留出面板下沿。
+   * 列表不是固定视口，而是 `body` 那条滚动区里的一段（`SocialSection.prefab` 实例）——
+   * 行多了整体滚，段落随行数长高。
    */
   guest: {
-    hint: { position: new Vec2(0, 148), size: new Size(560, 22), fontSize: T.fontSize.f14, color: T.text[1] },
-    nameInput: { position: new Vec2(-60, 110), size: new Vec2(360, 34), placeholder: "输入帮会名（2~12 字）" },
-    createButton: { name: "guild_create_button", text: "创建帮会", position: new Vec2(195, 110) },
-    listTitle: { position: new Vec2(0, 78), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
-    list: { name: "guild_list", position: new Vec2(0, -86), size: new Size(556, 300) },
+    hint: { position: new Vec2(0, 121), size: new Size(528, 22), fontSize: T.fontSize.f12, color: T.text[2] },
+    nameInput: { position: new Vec2(-60, 88), size: new Vec2(360, 34), placeholder: "输入帮会名（2~12 字）" },
+    createButton: { name: "guild_create_button", text: "创建帮会", position: new Vec2(195, 88), size: new Size(123, 36), fontSize: T.fontSize.f14 },
   },
-  // ---- 已加入帮会 ----
+  /** 已加入：`g-head` + 公告条（`GuildMemberTop.prefab`）+ 成员 / 待审批两段 */
   member: {
-    header: { position: new Vec2(-110, 148), size: new Size(340, 24), fontSize: T.fontSize.f16, color: T.gold[4] },
-    summary: { position: new Vec2(140, 148), size: new Size(280, 22), fontSize: T.fontSize.f12, color: T.text[3] },
-    notice: { position: new Vec2(0, 116), size: new Size(548, 22), fontSize: T.fontSize.f12, color: T.text[2] },
-    noticeInput: { position: new Vec2(-60, 86), size: new Vec2(360, 30), placeholder: "输入新公告（0~200 字）" },
-    saveButton: { name: "guild_notice_save_button", text: "保存公告", position: new Vec2(195, 86), small: true },
-    memberTitle: { position: new Vec2(0, 60), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
-    /** 成员 / 待审批两段整体上移：页脚 y −203 的按钮要占 53 高，列表不能再压到它身上 */
-    memberList: { name: "guild_member_list", position: new Vec2(0, -18), size: new Size(556, 128) },
-    applicantTitle: { position: new Vec2(0, -94), size: new Size(560, 20), fontSize: T.fontSize.f13, color: T.gold[4] },
-    applicantList: { name: "guild_applicant_list", position: new Vec2(0, -142), size: new Size(556, 70) },
+    /** 帮会名（f18 金）+ 人数职位（f11 灰，右对齐）+ 底边 1px 线 */
+    head: { size: new Size(558, 37), nameFontSize: T.fontSize.f18, summaryFontSize: T.fontSize.f11, summaryColor: T.text[3] },
+    /** 公告条（稿 `.notice-bar`：暗底 + line-1 描边 + r-2） */
+    notice: { size: new Size(558, 42), fontSize: T.fontSize.f12, color: T.text[2] },
+    noticeInput: { position: new Vec2(-44, 0), size: new Vec2(380, 30), placeholder: "输入新公告（0~200 字）" },
+    saveButton: { name: "guild_notice_save_button", text: "保存" },
     /**
      * 退出 / 解散二选一（帮主只能解散、成员只能退出），一律摆 singleButtonPosition
      *
-     * 稿 13 是页脚一枚 **danger 主档**键（`.panel-foot .btn.btn--danger`，100×36）：
-     * 旧值 56.5×24 @ y −254 是行内小键的尺寸，而且 −254 已落到 460 高的面板之外（底边 −230）。
+     * 稿 13 是页脚一枚 **danger 主档**键（`.panel-foot .btn.btn--danger`，100×36）。
      */
     leaveButton: { name: "guild_leave_button", text: "退出帮会", small: false },
     disbandButton: { name: "guild_disband_button", text: "解散帮会", small: false },
-    /** 只剩一个按钮时（帮主只能解散、成员只能退出）居中摆放，与其它弹窗按钮条同高 */
+    /** 只剩一个按钮时（帮主只能解散、成员只能退出）居中摆放 */
     singleButtonPosition: new Vec2(0, -203),
     /** 页脚键尺寸（稿 13 `.panel-foot .btn`：100×36，**不是** 123 宽的中档键） */
     singleButtonSize: new Size(100, 36),
   },
-  /** 列表行（三种行共用同一套几何与配色） */
+  /** 正文滚动区（与社交窗四页同口径：顶 132 / 底 −176） */
+  body: { position: new Vec2(0, -22), size: new Size(558, 308) },
+  /** 页脚带（稿 `.panel-foot`：598×53，贴面板下沿） */
+  foot: { position: new Vec2(0, -202.5), size: new Size(598, 53) },
+  /**
+   * 列表行（帮会列表 / 成员 / 待审批三处共用 `SocialRow.prefab`）
+   *
+   * 外观（底色 / 描边 / 圆角 / 字号 / 列位 / 自己那一行的金边）全部烘在
+   * `ui/prefabs/dialogs/SocialRow.prefab` 里 —— 这里只留**几何口径**给守点与生成器对齐，
+   * 运行时一个像素都不改（#1810）。
+   *
+   * 稿 13 的行：558×52，底色 `rgba(0,0,0,.24)`、描边 `--line-1`；左侧 28 头像（可无）+
+   * 两行文字（名 14 / 说明 12），右侧动作键右对齐（56×24，间距 4）。
+   */
   row: {
-    size: new Size(556, 48),
-    /** 行底色 / 描边 / 自己的那一行的高亮描边 */
-    fill: T.surface[1],
-    border: T.surface[3],
-    selfBorder: T.gold[4],
+    size: new Size(558, 52),
+    /** 行底色 / 描边 / 自己的那一行的高亮描边与左侧金条 */
+    fill: T.overlay.rowFill,
+    border: T.line[1],
+    selfBorder: T.gold[2],
+    selfBar: T.gold[3],
+    selfBarWidth: 2,
     /** 行内文字：主名 / 次要信息 */
-    nameFontSize: 14,
-    metaFontSize: 11,
+    nameFontSize: T.fontSize.f14,
+    metaFontSize: T.fontSize.f12,
     metaColor: T.text[3],
-    /** 行内 label 尺寸（#1115 批次 3 收编组件内联）：帮会名 / 帮主与成员信息 / 人数 / 空态行高 */
-    nameSize: new Size(100, 20),
-    metaSize: new Size(170, 18),
+    nameColor: T.text[1],
+    nameTagColor: T.jade,
+    /** 行内 label 尺寸 / 空态行高（#1115 批次 3 收编组件内联） */
+    nameSize: new Size(250, 22),
+    metaSize: new Size(250, 18),
     countSize: new Size(90, 18),
     emptyHeight: 32,
-    radius: 6,
-    /** 行内各列的中心 x（相对行中心） */
+    radius: T.radius.r2,
+    /** 行内边距与间距（稿 `.row{padding:0 10px;gap:12px}`） */
+    padX: T.spacing.sp5,
+    gap: T.spacing.sp6,
+    /** 头像（稿 `.avt--sm` 28×28，圆角 2，金边） */
+    avatar: { size: new Size(28, 28), fontSize: T.fontSize.f12, radius: T.radius.r2, fill: new Color(58, 44, 26, 255), border: T.gold[2] },
+    /** 行内各列的中心 x（相对行中心）：名字块 / 动作键右起第 1~4 枚（右缘贴 11px） */
     columns: {
-      name: -180,
-      meta: -40,
+      name: -44,
+      meta: -44,
       extra: 90,
-      action: 210,
-      action2: 150,
+      action: 240,
+      action2: 180,
+      action3: 120,
+      action4: 60,
     },
+    /** 动作键（稿 `.btn--xs` 56×24 / f10 / 间距 4） */
+    action: { size: new Size(56, 24), fontSize: T.fontSize.f10, gap: T.spacing.sp2 },
+    /** 职位角标（稿 `.badge--gold` 32×18） */
+    badge: { size: new Size(32, 18), fontSize: T.fontSize.f10, radius: 9 },
+    /** 「好友」标签（稿 `.tag--jade` 22 高 / f11） */
+    tag: { height: 22, fontSize: T.fontSize.f11, radius: T.radius.r2, gap: T.spacing.sp1 },
   },
   /** 文案（状态提示与按钮，集中在这里避免散在组件里） */
   texts: {
@@ -82,17 +104,26 @@ export const guildDialogLayout = {
     createNeedLevel: "{level} 级",
     createNeedBindGold: "{amount} 绑定元宝",
     createNeedJoin: " + ",
-    listTitle: "全部帮会（{count}）",
+    /**
+     * 三个段落标题**不带计数**（稿 `.sec-t`：`<b>成员</b><span>42 / 60</span><i></i>`）
+     *
+     * 计数是段落自己那一颗 `sec_count`（`SocialSection.setCount`）—— 标题里再写一遍
+     * `（{count}）` 就成了两处口径，而且段落标题是烘进 prefab 的静态文案，没人填这个坑，
+     * 客户端里会原样显示「成员（count/limit）」。
+     */
+    listTitle: "全部帮会",
     listEmpty: "还没有人创建帮会，你可以是第一个",
     nameRule: "帮会名要 {min}~{max} 个字",
     rowLeader: "帮主 {leader}",
     rowMembers: "{count} 人",
     applyButton: "申请",
     applyDone: "已申请",
-    memberTitle: "成员（{count}/{limit}）",
+    memberTitle: "成员",
     memberEmpty: "（没有成员）",
     memberMeta: "{level} 级 · {rank}",
-    applicantTitle: "待审批（{count}）",
+    /** 自己那一行名字后缀（同列表里要一眼认出自己） */
+    selfSuffix: "（我）",
+    applicantTitle: "待审批",
     applicantTitleLocked: "待审批（只有帮主和副帮主能看到）",
     applicantEmpty: "（没有待审批的申请）",
     applicantEmptyLocked: "（你的职位看不到申请）",
@@ -130,15 +161,15 @@ export const guildDialogLayout = {
 };
 
 /**
- * 帮会页**本体** prefab 的节点契约（#1620 批 4c）
+ * 帮会页**本体** prefab 的节点契约（#1620 批 4c；#1853 按稿 13 重做）
  *
  * 结构在 `ui/prefabs/dialogs/GuildPanel.prefab`（`GuildBody` 的 @property 承载引用）。
- * 它是**内嵌页**不是弹窗：没有外壳、没有 `editor_preview`，根尺寸取 `socialDialogLayout.size`
- * 是为了让 `guildDialogLayout` 那套弹窗坐标原样可用。两形态（`guild_guest` / `guild_member`）
- * 互为模板 —— 默认亮未加入那块，编辑器里切 active 就能改另一形态。
+ * 它是**内嵌页**不是弹窗：没有外壳、没有 `editor_preview`，根尺寸取 `socialDialogLayout.size`。
+ * 两形态（`guild_guest` / `guild_member`）互为模板 —— 默认亮未加入那块。
  *
- * 帮会行 / 成员行 / 待审批行是数据驱动的，不在契约里；输入框（建帮名 / 改公告）只给槽位，
- * `EditBox` 由运行时 `UiHelper.createInputBox` 建进槽位。
+ * 正文三件（`guild_member_top` / `guild_member_section` / `guild_applicant_section`）都是
+ * **嵌套实例**：稿里它们属于 `.panel-body.scroll`（跟着列表一起滚），而滚动区内容的孩子
+ * 只能是嵌套实例（见 `SocialSection`）。行本身是数据驱动的，不在契约里。
  */
 export const guildPanelPrefab = {
   name: "GuildPanel",
@@ -148,20 +179,12 @@ export const guildPanelPrefab = {
     guestHint: "guild_guest_hint",
     nameSlot: "guild_name_input_slot",
     createButton: "guild_create_button",
-    listTitle: "guild_list_title",
-    list: "guild_list",
-    listContent: "guild_list_content",
-    memberName: "guild_member_name",
-    memberSummary: "guild_member_summary",
-    notice: "guild_notice",
-    noticeSlot: "guild_notice_input_slot",
-    saveButton: "guild_notice_save_button",
-    memberTitle: "guild_member_title",
-    memberList: "guild_member_list",
-    memberContent: "guild_member_list_content",
-    applicantTitle: "guild_applicant_title",
-    applicantList: "guild_applicant_list",
-    applicantContent: "guild_applicant_list_content",
+    listScroll: "guild_list_scroll",
+    listSection: "guild_list_section",
+    memberScroll: "guild_member_scroll",
+    top: "guild_member_top",
+    memberSection: "guild_member_section",
+    applicantSection: "guild_applicant_section",
     /** 退出 / 解散同点摆位（服务端 canDisband 决定亮哪一枚） */
     leaveButton: "guild_leave_button",
     disbandButton: "guild_disband_button",
@@ -229,52 +252,49 @@ export const socialDialogLayout = {
     relationSize: new Size(64, 18),
     relationX: -86,
   },
-  /** 好友页：三段列表各占一块（标题 + 滚动区） */
-  friends: {
-    incomingTitle: { position: new Vec2(0, 122), size: new Size(558, 20) },
-    incomingList: { name: "social_incoming_list", position: new Vec2(0, 62), size: new Size(558, 100) },
-    listTitle: { position: new Vec2(0, -25), size: new Size(558, 20) },
-    list: { name: "social_friend_list", position: new Vec2(0, -85), size: new Size(558, 110) },
-    outgoingTitle: { position: new Vec2(0, -171), size: new Size(558, 20) },
-    outgoingList: { name: "social_outgoing_list", position: new Vec2(0, -205), size: new Size(558, 55) },
-  },
-  /** 敌人页：一整块列表 */
-  enemies: {
-    title: { position: new Vec2(0, 122), size: new Size(558, 20) },
-    list: { name: "social_enemy_list", position: new Vec2(0, -57), size: new Size(558, 335) },
-  },
-  /** 附近页：一行说明 + 一整块列表（数据源是当前互见帧的内存态） */
-  nearby: {
-    hint: { position: new Vec2(0, 122), size: new Size(558, 20) },
-    list: { name: "social_nearby_list", position: new Vec2(0, -57), size: new Size(558, 335) },
-  },
-  /** 黑名单页（#398）：与敌人页同构 —— 一整块列表 + 底部「按名拉黑」 */
-  blocks: {
-    title: { position: new Vec2(0, 122), size: new Size(558, 20) },
-    list: { name: "social_block_list", position: new Vec2(0, -57), size: new Size(558, 335) },
+  /**
+   * 正文滚动区（稿 `.panel-body.scroll`：顶 = 页签下沿 +10，底 = 页脚带上沿）
+   *
+   * 四页各一条：段落（`SocialSection.prefab` 实例）依次往里排，行多了整体滚 ——
+   * 不再有「每段一块固定视口」，所以这里只有一个尺寸。
+   */
+  body: { position: new Vec2(0, -22), size: new Size(558, 308) },
+  /** 页脚带（稿 `.panel-foot`：598×53 贴下沿；页级按钮常驻这里，不随正文滚动） */
+  foot: { position: new Vec2(0, -202.5), size: new Size(598, 53) },
+  /**
+   * 段落（稿 `.sec-t` + 行 + 空态）
+   *
+   * 段落头是横向 Layout：标题与计数宽度随文字，通栏细线固定一段超长宽度、
+   * 超出滚动区右缘的部分被 Mask 裁掉（所以「画到右缘」不用算坐标）。
+   */
+  section: {
+    height: 19,
+    rowGap: T.spacing.sp3,
+    bottomGap: T.spacing.sp3,
+    titleFontSize: T.fontSize.f12,
+    countFontSize: T.fontSize.f10,
+    emptyHeight: 32,
+    ruleWidth: 900,
   },
   /** 加人/标人一行（好友页与敌人页共用，贴在框底） */
   addRow: {
     input: { position: new Vec2(-49, -203), size: new Vec2(460, 32) },
     button: { position: new Vec2(233, -203) },
   },
-  /** 小字（段落标题用金色，空态用灰） */
-  titleColor: T.gold[4],
-  titleFontSize: 12,
   /** 文案 */
   texts: {
     tabs: ["帮 会", "好 友", "敌 人", "附 近", "黑名单"],
-    friendsTitle: "我的好友（{count}）",
+    friendsTitle: "我的好友",
     friendsEmpty: "（还没有好友：在「附近」点「加好友」，或按名字申请）",
-    incomingTitle: "别人加我（{count}）",
+    incomingTitle: "别人加我",
     incomingEmpty: "（没有等你处理的申请）",
-    outgoingTitle: "我发出的申请（{count}）",
+    outgoingTitle: "我发出的申请",
     outgoingEmpty: "（没有等对方处理的申请）",
-    enemiesTitle: "我标的敌人（{count}）",
+    enemiesTitle: "我标的敌人",
     enemiesEmpty: "（还没标过谁：把名字标成敌人后，你看到他的名字就是红的）",
-    nearbyHint: "附近的人（{count}；同图可见，只显示此刻看得见的人）",
+    nearbyHint: "附近的人",
     nearbyEmpty: "（附近没有其他玩家）",
-    blocksTitle: "黑名单（{count}）",
+    blocksTitle: "黑名单",
     blocksEmpty: "（黑名单是空的：在「附近」点「拉黑」，屏蔽他的人与消息）",
     blockInput: "输入角色名拉黑",
     addBlock: "拉黑",
@@ -337,24 +357,19 @@ export const socialDialogPrefab = {
     pageEnemies: "social_page_enemies",
     pageNearby: "social_page_nearby",
     pageBlocks: "social_page_blocks",
-    incomingTitle: "social_incoming_title",
-    incomingList: "social_incoming_list",
-    incomingContent: "social_incoming_list_content",
-    friendTitle: "social_friend_title",
-    friendList: "social_friend_list",
-    friendContent: "social_friend_list_content",
-    outgoingTitle: "social_outgoing_title",
-    outgoingList: "social_outgoing_list",
-    outgoingContent: "social_outgoing_list_content",
-    enemyTitle: "social_enemy_title",
-    enemyList: "social_enemy_list",
-    enemyContent: "social_enemy_list_content",
-    nearbyHint: "social_nearby_hint",
-    nearbyList: "social_nearby_list",
-    nearbyContent: "social_nearby_list_content",
-    blockTitle: "social_block_title",
-    blockList: "social_block_list",
-    blockContent: "social_block_list_content",
+    /** 四页各一条滚动区（页签切的是这里的内容，不是固定视口组） */
+    friendScroll: "social_friends_scroll",
+    enemyScroll: "social_enemy_scroll",
+    nearbyScroll: "social_nearby_scroll",
+    blockScroll: "social_block_scroll",
+    /** 六段列表：每段一枚 `SocialSection.prefab` 实例（标题 / 计数 / 空态 / 行容器都在那里面） */
+    incomingSection: "social_incoming_section",
+    friendSection: "social_friend_section",
+    outgoingSection: "social_outgoing_section",
+    enemySection: "social_enemy_section",
+    nearbySection: "social_nearby_section",
+    blockSection: "social_block_section",
+    /** 三处「输入 + 加人」（页脚带本身不挂组件引用，名字由单测直接查） */
     friendInputSlot: "social_add_friend_input_slot",
     friendAddButton: "social_add_friend",
     enemyInputSlot: "social_add_enemy_input_slot",
