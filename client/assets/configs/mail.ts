@@ -39,6 +39,9 @@ export const mailTexts = {
   claimAllStopped: "背包满了，先清出格子再领",
   claimFailed: "领取失败，稍后再试",
   removeFailed: "删除失败，稍后再试",
+  /** 删除确认框（稿 09 onote：「点「删除」弹确认框，确认后邮件移除」） */
+  removeConfirmTitle: "删除邮件",
+  removeConfirmText: "确定删除「{title}」？删除后无法恢复。",
   removeUnclaimed: "还有没领的奖励，先领取再删",
   /** 附件摘要：绑定元宝 / 经验 / 物品（{name} 换成共享快照里的物品名） */
   bindGold: "绑定元宝 {count}",

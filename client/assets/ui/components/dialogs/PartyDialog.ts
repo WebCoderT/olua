@@ -13,6 +13,9 @@ import BaseDialog, { createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
 import TabItem from "./TabItem";
 import { createRoundedPanel, createTabStrip, paintTabStrip } from "./tab-kit";
+import ConfirmDialog from "./ConfirmDialog";
+import LayerManager from "../../core/LayerManager";
+import { getText } from "../../../configs/texts";
 
 /** 两个页签（成员 / 邀请） */
 type PartyTab = "members" | "invite";
@@ -66,6 +69,8 @@ export default class PartyDialog extends BaseDialog {
    * 只允许一份在途邀请：这样「快照 ↔ 邀请」是一对一的，不会出现「一个快照把两条邀请都确认了」。
    */
   private pendingInvite: { roleId: string; name: string; at: number } | null = null;
+  /** 确认框（踢出 / 解散；全屏模态挂 UI 层顶层，同一时刻最多一个） */
+  private confirmDialog: ConfirmDialog | null = null;
   /** 在途邀请的确认窗口（毫秒）：超窗的快照算别的原因引起的队伍变化，不当确认 */
   private static readonly INVITE_CONFIRM_MS = 1500;
 
@@ -472,8 +477,13 @@ export default class PartyDialog extends BaseDialog {
     this.send(PARTY_ACTION.LEAVE);
   }
 
+  /** 踢出（稿 12 onote：踢出弹确认框；确认后才发帧） */
   private kick(member: PartyMemberEntry): void {
-    if (!this.send(PARTY_ACTION.KICK, member.roleId)) return;
+    this.confirm(
+      layout.texts.kickConfirmTitle,
+      layout.texts.kickConfirmText.split("{name}").join(member.name),
+      () => void this.send(PARTY_ACTION.KICK, member.roleId),
+    );
   }
 
   private transfer(member: PartyMemberEntry): void {
@@ -481,9 +491,38 @@ export default class PartyDialog extends BaseDialog {
     GameUiHelper.createTipText(layout.texts.transferTip.split("{name}").join(member.name));
   }
 
+  /** 解散（稿 12 onote：解散弹确认框；确认后才发帧，成功提示由快照变化驱动） */
   private disband(): void {
-    if (!this.send(PARTY_ACTION.DISBAND)) return;
-    GameUiHelper.createTipText(layout.texts.disbandedTip);
+    this.confirm(layout.texts.disbandConfirmTitle, layout.texts.disbandConfirmText, () => {
+      if (this.send(PARTY_ACTION.DISBAND)) GameUiHelper.createTipText(layout.texts.disbandedTip);
+    });
+  }
+
+  /** 弹一个确认框（同一时刻只留一个；确定/取消都由 ConfirmDialog 关掉自己后再回调） */
+  private confirm(title: string, message: string, onConfirm: () => void) {
+    this.closeConfirm();
+    const dialog = new ConfirmDialog({
+      title,
+      message,
+      confirmText: getText("label_confirm_ok"),
+      cancelText: getText("label_confirm_cancel"),
+      onConfirm: () => {
+        this.confirmDialog = null;
+        onConfirm();
+      },
+      onCancel: () => {
+        this.confirmDialog = null;
+      },
+    });
+    this.confirmDialog = dialog;
+    // 确认框自身是全屏模态（盖住整屏并独占输入），挂在 UI 层顶层
+    LayerManager.addDialogToUILayer(dialog);
+  }
+
+  /** 收掉确认框（关弹窗 / 再弹一个之前调用；没开着时什么也不做） */
+  private closeConfirm() {
+    if (this.confirmDialog && isValid(this.confirmDialog)) this.confirmDialog.destroy();
+    this.confirmDialog = null;
   }
 
   /** 发一个动作（通道没连上就提示一句，别假装成功） */
@@ -537,6 +576,8 @@ export default class PartyDialog extends BaseDialog {
 
   /** 释放引用（关闭后） */
   protected reset() {
+    // 关窗时把还挂着的确认框一起收掉（否则它留在屏幕上，对着已经关掉的弹窗做决定）
+    this.closeConfirm();
     this.footer = null;
     this.tab = "members";
     this.invited.clear();
