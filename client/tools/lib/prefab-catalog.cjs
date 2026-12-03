@@ -132,7 +132,6 @@ const FEATURES = {
   ChatBox: "hud",
   ChatMessageRow: "hud",
   GrowthEntryButton: "hud",
-  Joystick: "hud",
   MapEntryButton: "hud",
   MessageLog: "hud",
   MonsterInfoPanel: "hud",

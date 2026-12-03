@@ -94,31 +94,10 @@ const checkStructure = (name, file) => {
 try {
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
-  const joystickSource = read("assets/ui/components/hud/Joystick.ts");
   const infoSource = read("assets/ui/components/hud/MonsterInfoPanel.ts");
   const indicatorSource = read("assets/ui/components/hud/MonsterSelectIndicator.ts");
   const glassType = compressUuid(metaUuid("assets/ui/components/common/GlassPanel.ts.meta"));
   const viewType = (file) => compressUuid(metaUuid(`assets/ui/components/hud/${file}.ts.meta`));
-
-  //#region A. Joystick
-
-  const joy = checkStructure("Joystick", "Joystick");
-  const joyBg = joy.byName("JoystickBg");
-  const joyHandle = joy.byName("JoystickHandle");
-  check("Joystick：底座 / 手柄两件都在", Boolean(joyBg && joyHandle));
-  check("Joystick：根 175×172（底座底图尺寸 = 触摸命中范围）", joy.sizeOf(joy.root)?.width === 175 && joy.sizeOf(joy.root)?.height === 172);
-  check("Joystick：底座与手柄都是空 Sprite（贴图运行期按 configs 填帧）", Boolean(joy.compOf(joyBg, "cc.Sprite") && joy.compOf(joyHandle, "cc.Sprite")));
-  check("Joystick：两张 Sprite 都没有烘死帧", joy.compOf(joyBg, "cc.Sprite")?._spriteFrame === null && joy.compOf(joyHandle, "cc.Sprite")?._spriteFrame === null);
-  check("Joystick：手柄 72×73（拖动留出空间）", joy.sizeOf(joyHandle)?.width === 72 && joy.sizeOf(joyHandle)?.height === 73);
-
-  const joyView = joy.compOf(joy.root, viewType("JoystickView"));
-  check("Joystick：视图组件在根上", Boolean(joyView));
-  for (const [key, type] of [["backgroundNode", "cc.Node"], ["handleNode", "cc.Node"]]) {
-    const target = joy.objs[joyView?.[key]?.__id__];
-    check(`Joystick：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === type, key);
-  }
-
-  //#endregion
 
   //#region A. MonsterInfoPanel
 
@@ -161,30 +140,18 @@ try {
 
   //#region B. 接线
 
-  // #1829 起摇杆实例直接住 Game.scene（Game 收 @property(Node)）；怪物面板 / 选中光圈
-  // 仍按需实例化（@property(Prefab) + setPrefab 注入）
-  check("Game：声明 @property joystickNode", new RegExp(`@property\\(\\{ type: Node \\}\\)\\s*\\n\\s*joystickNode: Node \\| null`).test(game));
+  // 怪物面板 / 选中光圈按需实例化（@property(Prefab) + setPrefab 注入）
   for (const field of ["monsterInfoPanelPrefab", "monsterSelectIndicatorPrefab"]) {
     check(`Game：声明 @property ${field}`, new RegExp(`@property\\(\\{ type: Prefab \\}\\)\\s*\\n\\s*${field}: Prefab \\| null`).test(game));
   }
   for (const [cls, field] of [["MonsterInfoPanel", "monsterInfoPanelPrefab"], ["MonsterSelectIndicator", "monsterSelectIndicatorPrefab"]]) {
     check(`Game：start 注入 ${cls}`, new RegExp(`${cls}\\.setPrefab\\(this\\.${field}\\)`).test(game));
   }
-  check("Game：构造 Joystick 传场景节点", /new Joystick\(this\.joystickNode!\)/.test(game));
-  check("Game：三个门面都已 import", /import Joystick from "\.\/components\/hud\/Joystick"/.test(game) && /import MonsterInfoPanel from/.test(game) && /import MonsterSelectIndicator from/.test(game));
+  check("Game：两个门面都已 import", /import MonsterInfoPanel from/.test(game) && /import MonsterSelectIndicator from/.test(game));
   check("Game：状态图标条不再注入 prefab（#1760：直接住 RoleInfoBar）", !/statusIconBarPrefab/.test(game));
+  // 摇杆已整体删除（#1857）：场景不留 joystickNode 字段、Game 不构造摇杆
+  check("Game：不再引用 Joystick", !/Joystick/.test(game) && !/joystickNode/.test(game));
 
-  // joystickNode 指到 Joystick.prefab 实例根（#1829 实例住场景形态）
-  {
-    const sceneObjs = JSON.parse(gameScene);
-    const gameComp = sceneObjs.find((o) => o && typeof o.joystickNode?.__id__ === "number");
-    check("Game.scene：joystickNode 指到实例根", !!gameComp);
-    const stub = gameComp && sceneObjs[gameComp.joystickNode.__id__];
-    const info = stub && stub._prefab ? sceneObjs[stub._prefab.__id__] : null;
-    const metaId = metaUuid("assets/ui/prefabs/hud/Joystick.prefab.meta");
-    check("Game.scene：joystickNode 绑定的是 Joystick.prefab", !!info && info.asset?.__uuid__ === metaId,
-      info && `asset=${info.asset?.__uuid__} meta=${metaId}`);
-  }
   for (const [field, meta] of [
     ["monsterInfoPanelPrefab", "MonsterInfoPanel.prefab.meta"],
     ["monsterSelectIndicatorPrefab", "MonsterSelectIndicator.prefab.meta"],
@@ -201,12 +168,6 @@ try {
   //#endregion
 
   //#region C. 控制器
-
-  check("Joystick：prefab 优先（场景实例传入）", /const view = Joystick\.mount\(this, transform, joystickNode\)/.test(joystickSource));
-  check("Joystick：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[joystick\] 场景节点未注入[\s\S]{0,400}console\.warn\("\[joystick\] prefab 缺[\s\S]{0,120}return null;/.test(joystickSource));
-  // 手柄必须挂进场景：原来只 new 不 setParent，手机端摇杆根本没有手柄
-  check("Joystick：旧路径也把手柄挂上来（原来漏了 setParent）", /this\.handle = GameUiHelper\.createImage\("joystick_handle"[\s\S]{0,200}this\.addChild\(this\.handle\);/.test(joystickSource));
-  check("Joystick：prefab 路径的手柄来自视图组件", /this\.handle = view\.handle!\.node;/.test(joystickSource));
 
   check("MonsterInfoPanel：prefab 优先", /this\.view = MonsterInfoPanel\.mount\(this\)/.test(infoSource));
   check("MonsterInfoPanel：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[monster-info\] prefab 未注入[\s\S]{0,400}console\.warn\("\[monster-info\] prefab 缺[\s\S]{0,120}return null;/.test(infoSource));

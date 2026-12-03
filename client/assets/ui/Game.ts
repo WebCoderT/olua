@@ -1,4 +1,4 @@
-import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, KeyCode, Node, Prefab, screen, sys, Vec3 } from "cc";
+import { _decorator, Camera, Component, EventKeyboard, Input, input, isValid, KeyCode, Node, Prefab, screen, Vec3 } from "cc";
 import { ActivityController } from "./controllers/ActivityController";
 import GameMap from "./components/map/GameMap";
 import BottomBar from "./components/hud/BottomBar";
@@ -8,7 +8,6 @@ import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
 import SmallMap from "./components/hud/SmallMap";
 import QuestTracker from "./components/hud/QuestTracker";
 import MessageLog from "./components/hud/MessageLog";
-import Joystick from "./components/hud/Joystick";
 import RoleDisplay from "./components/role/RoleDisplay";
 import ScreenClickInput from "./components/input/ScreenClickInput";
 import CursorInput from "./components/input/CursorInput";
@@ -182,11 +181,6 @@ export class Game extends Component {
   /** 自动寻路路线绘制层 prefab（#1632 批 1：只承载节点与 Graphics，点线仍每帧现算） */
   @property({ type: Prefab })
   routeLinePrefab: Prefab | null = null;
-
-  /** 操作摇杆（#1632 批 3：底座 / 手柄在 prefab，两张图按 configs 路径填帧；#1829 起实例住在
-   * Game.scene 且缺省隐藏 —— 触屏设备才点亮，桌面端不建摇杆） */
-  @property({ type: Node })
-  joystickNode: Node | null = null;
 
   /** 怪物信息面板 prefab（#1632 批 3：底板 / 名称 / 等级 / 血条槽 / 血量文字在 prefab，头像与技能行仍运行时生成） */
   @property({ type: Prefab })
@@ -515,8 +509,6 @@ export class Game extends Component {
   private questTracker: QuestTracker | null = null;
   /** 消息记录（#1224：右下角常驻的系统消息流水，数据在 MessageLogStore） */
   private messageLog: MessageLog | null = null;
-  /** 操作摇杆（左下角常驻，按住拖动即移动；手感参数见 configs/role.joystickMove） */
-  private joystick: Joystick | null = null;
   /** 死亡遮罩弹窗（进入死亡流程时创建、复活后销毁） */
   private deathDialog: DeathDialog | null = null;
   /** 场景是否已就绪（start 中的资源预加载完成前，update 不做任何事） */
@@ -604,11 +596,10 @@ export class Game extends Component {
     // （挂机开关 / 底栏按钮 / 快捷键格 / 经验条 / 血蓝球 #1813 起烘进 BottomBar.prefab，不再单独注入）
     AutoBattleTips.setPrefab(this.autoBattleTipPrefab);
     RouteIndicator.setPrefab(this.routeLinePrefab);
-    // HUD 固定件（#1632 批 3）：怪物信息面板 / 选中光圈（摇杆 #1829 起实例住场景，
-    // 由 Joystick 构造时收场景节点；状态图标条 #1760 起直接住 RoleInfoBar）
+    // HUD 固定件（#1632 批 3）：怪物信息面板 / 选中光圈（状态图标条 #1760 起直接住 RoleInfoBar）
     MonsterInfoPanel.setPrefab(this.monsterInfoPanelPrefab);
     MonsterSelectIndicator.setPrefab(this.monsterSelectIndicatorPrefab);
-    // 任务追踪栏 / 消息记录 / 摇杆 / 底栏 / 信息栏 / 小地图（#1829）：prefab 实例住场景，
+    // 任务追踪栏 / 消息记录 / 底栏 / 信息栏 / 小地图（#1829）：prefab 实例住场景，
     // 构造时收场景节点（不再走 setPrefab 静态注入 + instantiate）
     WardrobeFrame.setPrefab(this.wardrobeFramePrefab);
     TabStrip.setPrefab(this.tabStripPrefab);
@@ -860,19 +851,8 @@ export class Game extends Component {
      */
     this.messageLog = new MessageLog(this.messageLogNode!);
     LayerManager.addToUILayer(this.messageLog);
-    /**
-     * 操作摇杆（左下角常驻；节点归摇杆组件，输入逻辑在下面注入给主角组件）
-     *
-     * **只在触屏设备上创建**（sys.isMobile）：web-desktop 构建在电脑浏览器里跑，
-     * 移动走键盘/鼠标，摇杆是纯摆设还占掉一块屏幕；手机浏览器打开同一构建时
-     * 没有键盘，摇杆必须还在（#462）。
-     */
-    if (sys.isMobile) {
-      this.joystick = new Joystick(this.joystickNode!);
-      LayerManager.addToUILayer(this.joystick);
-    }
     // 新手引导（#402）：遮罩最后加 → 盖在 HUD 之上；进度从存档读（老档补成「已完成」，不会弹）。
-    // 位置解析交给本类（摇杆与底部按钮都在这里持有），所以先注册 provider 再 open
+    // 位置解析交给本类（底部按钮都在这里持有），所以先注册 provider 再 open
     GuideStore.start(role);
     // 全屏自动拾取开启提示（#1380）：每次进游戏说一次，屏幕正上方飘字（玩家要知道「为什么我没走过去东西就没了」）
     if (dropRuntime.fullScreenPickup) GameUiHelper.createTip("full_screen_pickup_tip");
@@ -914,8 +894,6 @@ export class Game extends Component {
     });
     // 初始化主角外观动画与键盘操控
     this.roleDisplay.init();
-    // 摇杆操控（触屏设备才有摇杆节点；桌面端键盘/鼠标直接操控，见 components/input）
-    if (this.joystick) this.roleDisplay.setJoystick(this.joystick.stickNode, this.joystick.handleNode);
     // 战魂外显（上次勾选过则进图直接挂上，见 RoleDisplay.updateSoulShow）
     this.roleDisplay.updateSoulShow();
     // 称号外显（已激活称号则进图直接挂上，见 RoleDisplay.updateTitleShow）
@@ -1224,8 +1202,6 @@ export class Game extends Component {
    */
   private resolveGuideSpot(spot: GuideSpot): Node | null {
     switch (spot) {
-      case GUIDE_SPOT.JOYSTICK:
-        return this.joystick;
       case GUIDE_SPOT.NAV_BAG:
         return this.bottomBar?.navNode("bag") ?? null;
       case GUIDE_SPOT.NAV_SKILL:
