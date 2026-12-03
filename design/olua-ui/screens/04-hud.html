@@ -12,7 +12,7 @@
 <style>
 /* ── HUD：全部常驻元素按客户端 configs/layout 的真实位置还原 ── */
 /* 操作说明注卡：聊天框占左下，注卡移到任务追踪下方空档 */
-.onote{left:20px;top:445px;bottom:auto}
+.onote{left:20px;top:426px;bottom:auto}
 .bg{position:absolute;inset:0;z-index:0}
 
 .bg img{width:100%;height:100%;object-fit:cover;object-position:56% 46%;filter:brightness(.9) saturate(.95)}
@@ -155,9 +155,8 @@
 
 .nav{display:flex;gap:6px;margin-left:6px;position:relative}
 
-/* 成长线入口：挂在导航组内、悬在整排（角色…商城）正上方居中 —— 称号 / 元神（#1381） */
-.nav-sub{position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);
-  display:flex;gap:6px;z-index:3}
+/* 成长与外观入口：挂在设置钮所在导航组内、悬在整排正上方 —— 称号 / 元神 / 转生 / 时装 / 贵族 五颗一行，右缘与设置钮对齐（#1381） */
+.nav-sub{position:absolute;right:0;bottom:calc(100% + 10px);display:flex;gap:6px;z-index:3}
 
 /* 导航按钮统一 44×44：六颗主按钮（抽奖已移入小地图上方活动条）+ 右侧单颗系统按钮 */
 .nbtn{position:relative;width:44px;height:44px;border-radius:var(--r-2);border:var(--bw-1) solid var(--line-2);
@@ -389,17 +388,6 @@
         <div class="vsep"></div>
 
         <div class="nav">
-          <!-- 成长线入口：称号 / 元神（悬在导航排正上方，#1381） -->
-          <div class="nav-sub">
-            <button class="subbtn" title="称号总览">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4.2"/><path d="M9.6 11.6 8.2 21l3.8-2.3L15.8 21l-1.4-9.4"/></svg>
-              <span>称号</span>
-            </button>
-            <button class="subbtn" title="元神总览">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3c2.2 3.1 5 4.9 5 8.7a5 5 0 0 1-10 0C7 7.9 9.8 6.1 12 3z"/><path d="M12 12.5c.9 1 1.8 1.8 1.8 3.1a1.8 1.8 0 0 1-3.6 0c0-1.3.9-2.1 1.8-3.1z"/></svg>
-              <span>元神</span>
-            </button>
-          </div>
           <button class="nbtn" title="角色 C">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="3.4"/><path d="M4.8 20c1.3-3.2 3.9-4.9 7.2-4.9s5.9 1.7 7.2 4.9"/></svg>
             <span>角色</span><span class="k">C</span>
@@ -429,6 +417,29 @@
         <div class="vsep"></div>
 
         <div class="nav">
+          <!-- 成长与外观入口：称号 / 元神 / 转生 / 时装 / 贵族（悬在导航排正上方一行，右缘与设置钮对齐，#1381） -->
+          <div class="nav-sub">
+            <button class="subbtn" title="称号总览">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="8" r="4.2"/><path d="M9.6 11.6 8.2 21l3.8-2.3L15.8 21l-1.4-9.4"/></svg>
+              <span>称号</span>
+            </button>
+            <button class="subbtn" title="元神总览">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3c2.2 3.1 5 4.9 5 8.7a5 5 0 0 1-10 0C7 7.9 9.8 6.1 12 3z"/><path d="M12 12.5c.9 1 1.8 1.8 1.8 3.1a1.8 1.8 0 0 1-3.6 0c0-1.3.9-2.1 1.8-3.1z"/></svg>
+              <span>元神</span>
+            </button>
+            <button class="subbtn" title="转生">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20.6 3.2v4.6H16"/></svg>
+              <span>转生</span>
+            </button>
+            <button class="subbtn" title="时装衣柜">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8.8 4 4 7.2l2.3 3 1.7-1.2V20h8V9l1.7 1.2 2.3-3L15.2 4"/><path d="M8.8 4c.7 1.3 1.8 2 3.2 2s2.5-.7 3.2-2"/></svg>
+              <span>时装</span>
+            </button>
+            <button class="subbtn" title="贵族">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4.5 16.5h15"/><path d="M4.5 16.5 3.2 8l4.8 3.1L12 5.6l4 5.5L20.8 8l-1.3 8.5z"/></svg>
+              <span>贵族</span>
+            </button>
+          </div>
           <button class="nbtn" title="设置（ESC）">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.34 1.87l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.7 1.7 0 00-1.87-.34 1.7 1.7 0 00-1.03 1.56V21a2 2 0 11-4 0v-.09a1.7 1.7 0 00-1.11-1.56 1.7 1.7 0 00-1.87.34l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.7 1.7 0 004.6 15a1.7 1.7 0 00-1.55-1.03H3a2 2 0 110-4h.09A1.7 1.7 0 004.65 8.9a1.7 1.7 0 00-.34-1.87l-.06-.06a2 2 0 112.83-2.83l.06.06a1.7 1.7 0 001.87.34h.09a1.7 1.7 0 001.03-1.55V3a2 2 0 114 0v.09a1.7 1.7 0 001.03 1.55 1.7 1.7 0 001.87-.34l.06-.06a2 2 0 112.83 2.83l-.06.06a1.7 1.7 0 00-.34 1.87v.09c.26.63.86 1.03 1.55 1.03H21a2 2 0 110 4h-.09a1.7 1.7 0 00-1.56 1.03z"/></svg>
             <span>设置</span><span class="k">ESC</span>
@@ -453,7 +464,7 @@
 
 
   <div class="onote"><b>操作说明</b><ul>
-    <li><b>打开面板</b><span>底部导航（角色/背包/技能/组队/商城）或小地图下方一行（排行榜/成就/消息中心/设置/声音）</span></li>
+    <li><b>打开面板</b><span>底部导航（角色/背包/技能/组队/商城）或小地图下方一行（排行榜/成就/消息中心/设置/声音）；成长入口行（称号/元神/转生/时装/贵族）悬在导航上方</span></li>
     <li><b>世界地图</b><span>点小地图面板本身 / 按 M 键（下方不再放按钮）→ #27</span></li>
     <li><b>关闭</b><span>面板右上 × 或 ESC</span></li>
     <li><b>快捷键</b><span>技能面板拖图标到快捷栏 1-9 / 0，松手即覆盖原键位</span></li>
