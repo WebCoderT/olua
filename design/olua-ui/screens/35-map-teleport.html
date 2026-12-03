@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>35 · 大陆传送官 · Olua UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../ui.css">
+<style>
+/* 只写本页特有：真实布局（600×500 窗、内容视口 580×430、每行 4 格、格宽 123、行距 20/12、组距 16） */
+.mapd{width:600px;height:500px}
+.tport{display:flex;flex-direction:column;gap:16px;padding-bottom:10px}
+.tport .section-title{margin-bottom:10px}
+.tgrid{display:grid;grid-template-columns:repeat(4,123px);grid-auto-rows:36px;gap:12px 20px;justify-content:center}
+.tcell{display:flex;flex-direction:column;gap:2px;min-width:0}
+.tcell .btn{min-width:0;padding:0 6px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.tcell .lv{text-align:center;line-height:14px}
+</style>
+</head>
+<body>
+<div class="stage"><div class="stage-inner">
+  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
+  <div class="stage-scrim"></div>
+
+  <div class="layer layer--dialog center">
+    <div class="panel panel--rivet is-scroll mapd">
+      <div class="panel-head">
+        <h2 class="panel-title">大陆传送官</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body scroll">
+        <div class="tport">
+
+          <div class="tgroup">
+            <div class="section-title">安全地图<span class="meta">不刷怪 · 可回城</span></div>
+            <div class="tgrid">
+              <div class="tcell">
+                <button class="btn btn--sm btn--gold" disabled>青溪村<span class="tiny gold">当前</span></button>
+                <span class="lv tiny dim">不限等级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">洛阳</button>
+                <span class="lv tiny dim">10 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm" disabled>苏州</button>
+                <span class="lv tiny amber">40 级 · 未达到</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm" disabled>大理</button>
+                <span class="lv tiny amber">54 级 · 未达到</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="tgroup">
+            <div class="section-title">野外地图<span class="meta">刷怪 · 可开战</span></div>
+            <div class="tgrid">
+              <div class="tcell">
+                <button class="btn btn--sm">青芜道</button>
+                <span class="lv tiny dim">1 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">落枫坡</button>
+                <span class="lv tiny dim">2 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">白河渡</button>
+                <span class="lv tiny dim">3 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">断云峡</button>
+                <span class="lv tiny dim">4 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">荒祠野径</button>
+                <span class="lv tiny dim">6 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">苦竹林</button>
+                <span class="lv tiny dim">7 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">赤石滩</button>
+                <span class="lv tiny dim">8 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">官道驿亭</button>
+                <span class="lv tiny dim">9 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">石佛崖</button>
+                <span class="lv tiny dim">11 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">十里亭</button>
+                <span class="lv tiny dim">12 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">悬空栈</button>
+                <span class="lv tiny dim">14 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">千嶂道</button>
+                <span class="lv tiny dim">15 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">望岳台</button>
+                <span class="lv tiny dim">16 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">百草崖</button>
+                <span class="lv tiny dim">17 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm disabled=""">古渡口</button>
+                <span class="lv tiny amber">19 级 · 未达到</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm disabled=""">洛水滩</button>
+                <span class="lv tiny amber">20 级 · 未达到</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm disabled=""">流沙道</button>
+                <span class="lv tiny amber">21 级 · 未达到</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm disabled=""">孤烟城墟</button>
+                <span class="lv tiny amber">22 级 · 未达到</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm disabled=""">鸣沙谷</button>
+                <span class="lv tiny amber">24 级 · 未达到</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm disabled=""">栈云道</button>
+                <span class="lv tiny amber">25 级 · 未达到</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="tgroup">
+            <div class="section-title">Boss 地图<span class="meta">按等级解锁</span></div>
+            <div class="tgrid">
+              <div class="tcell">
+                <button class="btn btn--sm">新手BOSS</button>
+                <span class="lv tiny dim">1 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">1级普通BOSS地图</button>
+                <span class="lv tiny dim">1 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">2级普通BOSS地图</button>
+                <span class="lv tiny dim">2 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">3级普通BOSS地图</button>
+                <span class="lv tiny dim">3 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">4级普通BOSS地图</button>
+                <span class="lv tiny dim">4 级</span>
+              </div>
+              <div class="tcell">
+                <button class="btn btn--sm">5级普通BOSS地图</button>
+                <span class="lv tiny dim">5 级</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>与地图里的「大陆传送官」对话</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>按地图类型分组（安全 / 野外 / Boss），点地图名立即传送；当前所在图置金并标「当前」</span></li>
+    <li><b>数据来源</b><span>分组顺序、图名、进入等级全部来自服务端配置，客户端不写死任何一张图；配置未到时不弹空窗，只提示稍后再试</span></li>
+    <li><b>兜底</b><span>等级不足的图置灰、等级行转警告色，点了只提示原因不发传送；图多时内容区（580×430）纵向滚动，图名过长省略</span></li>
+  </ul></div>
+</div></div>
+<script src="../stage.js"></script>
+</body>
+</html>
