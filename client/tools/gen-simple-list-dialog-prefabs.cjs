@@ -19,7 +19,7 @@
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
-const { PrefabBuilder, scriptType, vec3, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, vec3, color, TOKENS, addNestedShell } = require("./lib/prefab-builder.cjs");
 const { SKILL_ROW } = require("./lib/skill-row-parts.cjs");
 const { addScrollArea, mountInScrollArea, addDivider, addGlassPanel } = require("./lib/lib-parts.cjs");
 const fs = require("fs");
@@ -173,17 +173,31 @@ function buildWarehouse() {
   const b = new PrefabBuilder("WarehouseDialog");
   const W = 600;
   const H = 460;
-  const LIST = { width: 576, height: 321, x: 0, y: -15, padding: 3, rowSpacing: 3 };
-  /** 计数行（layout.countLine） */
-  const COUNT = { y: 206, leftX: -160, rightX: 160, width: 250, height: 14, fontSize: 11 };
-  /** 格子（warehouseGridLayout.cellSize / rowSpacing） */
-  const CELL = { size: 50, gap: 2, columns: 11 };
+  /** 滚动视口（economy.warehouseDialogLayout.grid：586×331 @ (0,−13.5)，网格 580 宽 + 3px 遮罩余量） */
+  const LIST = { width: 586, height: 331, x: 0, y: -13.5, padding: 3, rowSpacing: 3 };
+  /** 计数行（layout.countLine：稿 .count-line 580 宽，文字端点 ±288） */
+  const COUNT = { y: 169, leftX: -144, rightX: 144, width: 288, height: 18, fontSize: 11 };
+  /** 页脚带（layout.foot：稿 .panel-foot 53 高，顶边 1px 分隔线 + 20% 黑底） */
+  const FOOT = { height: 53, topY: -177, y: -203.5, ruleColor: T.line[1], fill: T.overlay.footBand };
 
   const root = b.node("WarehouseDialog", null, {});
   b.ui(root, W, H);
   // #1717 编辑时可见真壳（首子节点，底板垫底；运行时由 adoptNestedShell 绑行为）
   addNestedShell(b, root, { width: W, height: H, title: "仓库" });
-  // ① 滚动网格（视口 + 顶对齐内容容器；网格在运行时挂到 content 上，才随 ScrollView 滚动）
+  // ① 页脚带 + 顶边分隔线（垫在按钮之下）
+  addGlassPanel(b, root, {
+    name: "warehouse_foot_band",
+    x: 0,
+    y: FOOT.y,
+    w: W,
+    h: FOOT.height,
+    fill: FOOT.fill,
+    // 描边全透明：GlassPanel 先铺边框色再内缩铺底色，半透明边会被叠深一档（同背包）
+    border: color(0, 0, 0, 0),
+    radius: T.radius.r3,
+  });
+  addDivider(b, root, { name: "warehouse_foot_rule", x: 0, y: FOOT.topY, w: W, h: 1, color: FOOT.ruleColor });
+  // ② 滚动网格（视口 + 顶对齐内容容器；网格在运行时挂到 content 上，才随 ScrollView 滚动）
   const scroll = b.group("warehouse_dialog_scroll", root, { x: LIST.x, y: LIST.y, w: LIST.width, h: LIST.height });
   const content = b.group("warehouse_dialog_scroll_content", scroll, {
     x: 0,
@@ -194,15 +208,15 @@ function buildWarehouse() {
   });
   b.layout(content, { type: "vertical", resizeMode: 1, spacingY: LIST.rowSpacing });
   b.scrollView(scroll, content);
-  // ② 底部唯一按钮「一键整理」（ghost 档，118×36，居中 y=-215）
-  const tidy = b.toneButton("warehouse_dialog_tidy_button", root, { x: 0, y: -203, w: 118, h: 36, text: "一键整理", fontSize: 12, tone: "ghost" });
-  // ③ 计数行两端
+  // ③ 底部唯一按钮「一键整理」（稿 31 是 **金档**，118×36，居中 y = −203）
+  const tidy = b.toneButton("warehouse_dialog_tidy_button", root, { x: 0, y: -203, w: 118, h: 36, text: "一键整理", fontSize: 12, tone: "gold" });
+  // ④ 计数行两端（稿：左「34 / 308 格」无「容量」前缀，右「与背包同款格子 · 双击取出 / 拖拽放入」）
   const count = b.text("warehouse_count_label", root, {
     x: COUNT.leftX,
     y: COUNT.y,
     w: COUNT.width,
     h: COUNT.height,
-    text: "已用 0 / 308 格",
+    text: "0 / 308 格",
     fontSize: COUNT.fontSize,
     color: T.text[4],
     hAlign: 0,
@@ -212,7 +226,7 @@ function buildWarehouse() {
     y: COUNT.y,
     w: COUNT.width,
     h: COUNT.height,
-    text: "右键取出到背包 · 双开背包后右键背包物品存入",
+    text: "与背包同款格子 · 双击取出 / 拖拽放入",
     fontSize: COUNT.fontSize,
     color: T.text[4],
     hAlign: 2,

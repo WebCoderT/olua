@@ -92,8 +92,9 @@ try {
   const warehouse = {
     width: num(warehouseBlock, /size: new Size\((\d+), \d+\)/, "warehouseDialogLayout.size.width"),
     height: num(warehouseBlock, /size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.size.height"),
-    scrollWidth: num(warehouseBlock, /name: "warehouse_scroll",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\((\d+),/, "warehouseDialogLayout.grid.size.width"),
-    scrollHeight: num(warehouseBlock, /name: "warehouse_scroll",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.grid.size.height"),
+    // 注释行可以夹在 name 与 position 之间（#1852 给 grid 补了说明），用 [\s\S] 兜住
+    scrollWidth: num(warehouseBlock, /name: "warehouse_scroll",[\s\S]*?position: new Vec2\(0, -?[\d.]+\),[\s\S]*?size: new Size\((\d+),/, "warehouseDialogLayout.grid.size.width"),
+    scrollHeight: num(warehouseBlock, /name: "warehouse_scroll",[\s\S]*?position: new Vec2\(0, -?[\d.]+\),[\s\S]*?size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.grid.size.height"),
   };
 
   const TYPES = {
@@ -325,19 +326,37 @@ try {
     }
 
     if (key === "warehouse") {
-      // 一键整理：ToneButton（ghost 档）+ 几何与 configs 一致
+      // 一键整理：ToneButton（稿 31 是金档）+ 几何与 configs 一致
       const tidy = byName(group.nodes.tidyButton);
       // #1689：按钮是 lib/ToneButton.prefab 实例，有效值读 override
       const tone = buttonPropsOf(objs, tidy);
       check("一键整理是 lib/ToneButton.prefab 实例（不许再手搓一份）", tone.isInstance);
-      check("一键整理档位 = ghost（次要动作）", tone.tone === "ghost", `${tone.tone}`);
+      check("一键整理档位 = gold（稿 31 `.panel-foot .btn` 是主档金键）", tone.tone === "gold", `${tone.tone}`);
       check("一键整理 y = -203（与背包按钮条同高）", tone.pos?.y === -203, `${tone.pos?.y}`);
       check("一键整理宽 = 背包按钮宽（118）", tone.size?.w === 118, `${tone.size?.w}`);
       check("一键整理文案 override 非空（静态件要看得见字）", !!tone.text, `${tone.text}`);
       // 计数行两端：左对齐 / 右对齐 + 宽 = configs.countLine.width
       check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
       check("计数行右端右对齐", compOf(byName(group.nodes.countHint), "cc.Label")?._horizontalAlign === 2);
-      check("计数行宽 = 250（configs.countLine.width）", sizeOf(byName(group.nodes.countLabel))?.width === 250);
+      const countLineWidth = num(warehouseBlock, /countLine: \{[\s\S]*?width: (\d+),/, "warehouseDialogLayout.countLine.width");
+      check("计数行宽 = configs.countLine.width", sizeOf(byName(group.nodes.countLabel))?.width === countLineWidth, `${sizeOf(byName(group.nodes.countLabel))?.width} / ${countLineWidth}`);
+      // 页脚带（稿 31 `.panel-foot`：53 高、顶边 1px 分隔线、rgba(0,0,0,.2) 底）
+      const band = byName("warehouse_foot_band");
+      const rule = byName("warehouse_foot_rule");
+      const ovOf = (node) => {
+        const pi = objs[node?._prefab?.__id__];
+        const inst = pi?.instance ? objs[pi.instance.__id__] : null;
+        const out = {};
+        for (const r of inst?.propertyOverrides ?? []) {
+          const ov = objs[r.__id__];
+          out[(ov.propertyPath ?? []).join(".")] = ov.value;
+        }
+        return out;
+      };
+      const bandOv = ovOf(band);
+      const ruleOv = ovOf(rule);
+      check("页脚带 600×53 贴面板底边（y = −203.5）", bandOv._contentSize?.width === 600 && bandOv._contentSize?.height === 53 && bandOv._lpos?.y === -203.5, `${bandOv._contentSize?.width}×${bandOv._contentSize?.height} @${bandOv._lpos?.y}`);
+      check("页脚带顶边 1px 分隔线（宽 600 @ y = −177）", !!rule && ruleOv._contentSize?.height === 1 && ruleOv._contentSize?.width === 600 && ruleOv._lpos?.y === -177, `${JSON.stringify(ruleOv._contentSize)} @${ruleOv._lpos?.y}`);
       // 页脚：自 #1673 起整体退役（Foot 子树 / footTextWidth / footTexts 全删）—— 只剩「不许长回来」
       check("仓库窗也没有页脚几何 override（#1673）", !/Foot/.test(JSON.stringify(objs)));
     }
