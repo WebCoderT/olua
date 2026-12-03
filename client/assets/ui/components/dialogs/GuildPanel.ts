@@ -1,6 +1,5 @@
 import { instantiate, isValid, Node } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import LayerManager from "../../core/LayerManager";
 import SocialStore from "../../core/SocialStore";
 import ZoneStore from "../../core/ZoneStore";
 import { GuildApi } from "../../utils/net/Api";
@@ -9,7 +8,7 @@ import { guildDialogLayout as layout } from "../../../configs/hudLayout";
 import { GUILD_RANK, guildRules } from "../../../configs/social";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
-import ConfirmDialog from "./ConfirmDialog";
+import { ConfirmHost } from "./dialog-kit";
 import GuildBody from "./GuildBody";
 import SocialRow, { type SocialRowData } from "./SocialRow";
 
@@ -48,8 +47,8 @@ export default class GuildPanel {
   private appliedGuildIds = new Set<string>();
   /** 公告条是否处于编辑态（点「编辑」进、点「保存」或重画退出） */
   private noticeEditing = false;
-  /** 二次确认框（同一时刻只留一个） */
-  private confirmDialog: Node | null = null;
+  /** 二次确认框（同一时刻只留一个；同构段收在 ConfirmHost，#1857 批 6） */
+  private confirmHost = new ConfirmHost();
 
   /**
    * 挂到社交弹窗的「帮会」页上并拉一次状态
@@ -472,30 +471,14 @@ export default class GuildPanel {
     );
   }
 
-  /** 弹一个确认框（同一时刻只留一个；确定/取消都由 ConfirmDialog 关掉自己后再回调） */
+  /** 弹一个确认框（同构段委托 ConfirmHost；确定/取消都由确认框关掉自己后再回调） */
   private confirm(title: string, message: string, onConfirm: () => void) {
-    this.closeConfirm();
-    const dialog = new ConfirmDialog({
-      title,
-      message,
-      confirmText: getText("label_confirm_ok"),
-      cancelText: getText("label_confirm_cancel"),
-      onConfirm: () => {
-        this.confirmDialog = null;
-        onConfirm();
-      },
-      onCancel: () => {
-        this.confirmDialog = null;
-      },
-    });
-    this.confirmDialog = dialog;
-    LayerManager.addDialogToUILayer(dialog);
+    this.confirmHost.confirm(title, message, onConfirm);
   }
 
   /** 收掉确认框（关弹窗 / 再弹一个之前调用；没开着时什么也不做） */
   private closeConfirm() {
-    if (this.confirmDialog && isValid(this.confirmDialog)) this.confirmDialog.destroy();
-    this.confirmDialog = null;
+    this.confirmHost.closeConfirm();
   }
 
   //#endregion

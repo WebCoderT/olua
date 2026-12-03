@@ -1,6 +1,5 @@
 import { instantiate, isValid, Node } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import LayerManager from "../../core/LayerManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import type { NearbyPlayer } from "../../core/OtherPlayerManager";
 import SocialStore from "../../core/SocialStore";
@@ -8,13 +7,11 @@ import { SocialApi } from "../../utils/net/Api";
 import type { SocialEntry } from "../../utils/net/Api";
 import { socialDialogLayout as layout } from "../../../configs/hudLayout";
 import { RELATION, relationLabels, type RelationKind } from "../../../configs/social";
-import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import CombatChannel from "../../utils/net/CombatChannel";
-import ConfirmDialog from "./ConfirmDialog";
 import ReportDialog from "./ReportDialog";
 import GuildPanel from "./GuildPanel";
-import BaseDialog from "./dialog-kit";
+import BaseDialog, { ConfirmHost } from "./dialog-kit";
 import SocialBody, { type SocialAddKey, type SocialListKey, type SocialTab } from "./SocialBody";
 import SocialRow, { type SocialRowButton, type SocialRowData } from "./SocialRow";
 import TabItem from "./TabItem";
@@ -55,8 +52,8 @@ export default class SocialDialog extends BaseDialog {
   private view: SocialBody | null = null;
   /** 帮会页（内嵌；只在「帮会」页签时挂到内容区） */
   private guildPanel = new GuildPanel();
-  /** 二次确认框（同一时刻只留一个） */
-  private confirmDialog: Node | null = null;
+  /** 二次确认框（同一时刻只留一个；同构段收在 ConfirmHost，#1857 批 6） */
+  private confirmHost = new ConfirmHost();
 
   /** 打开/关闭弹窗 */
   open() {
@@ -582,30 +579,14 @@ export default class SocialDialog extends BaseDialog {
     );
   }
 
-  /** 弹一个确认框（同一时刻只留一个；确定/取消都由 ConfirmDialog 关掉自己后再回调） */
+  /** 弹一个确认框（同构段委托 ConfirmHost；确定/取消都由确认框关掉自己后再回调） */
   private confirm(title: string, message: string, onConfirm: () => void) {
-    this.closeConfirm();
-    const dialog = new ConfirmDialog({
-      title,
-      message,
-      confirmText: getText("label_confirm_ok"),
-      cancelText: getText("label_confirm_cancel"),
-      onConfirm: () => {
-        this.confirmDialog = null;
-        onConfirm();
-      },
-      onCancel: () => {
-        this.confirmDialog = null;
-      },
-    });
-    this.confirmDialog = dialog;
-    LayerManager.addDialogToUILayer(dialog);
+    this.confirmHost.confirm(title, message, onConfirm);
   }
 
   /** 收掉确认框（关弹窗 / 再弹一个之前调用；没开着时什么也不做） */
   private closeConfirm() {
-    if (this.confirmDialog && isValid(this.confirmDialog)) this.confirmDialog.destroy();
-    this.confirmDialog = null;
+    this.confirmHost.closeConfirm();
   }
 
   //#endregion
@@ -615,6 +596,6 @@ export default class SocialDialog extends BaseDialog {
     this.tab = "guild";
     this.tabItems.clear();
     this.view = null;
-    this.confirmDialog = null;
+    this.confirmHost.closeConfirm();
   }
 }
