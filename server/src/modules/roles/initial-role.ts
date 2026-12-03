@@ -1,4 +1,5 @@
 import { playerSkillIds } from "../../common/runtime-config-cache";
+import { createWarehouseGrid } from "./role-inventory";
 import { ROLE_DATA_VERSION } from "./role-migration";
 
 /**
@@ -81,8 +82,9 @@ export function buildInitialRoleData(
     // 装备槽全空（槽位名由客户端枚举补齐）；背包空网格（尺寸由客户端配置铺）
     equipments: {},
     bag: [],
-    // 仓库空网格（#1410，尺寸由客户端配置铺：warehouseRow × warehouseCol）；存取走 warehouse-op
-    warehouse: [],
+    // 仓库空网格（#1830：服务端固定 28×11 = 308 格，与客户端 warehouseRow/Col 同数）；
+    // 存取走 warehouse-op，形状不再等客户端上报
+    warehouse: createWarehouseGrid(),
     skills: buildInitialSkills(),
     // 技能点（#828）：技能全是 1 级，这 1 点让开局就能升一级看见效果
     skillPoints: ROLE_INITIAL_SKILL_POINTS,

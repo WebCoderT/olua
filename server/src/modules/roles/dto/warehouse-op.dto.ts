@@ -2,7 +2,7 @@ import { ApiProperty } from "@nestjs/swagger";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, IsArray, IsIn, IsInt, IsOptional, Max, Min, ValidateNested } from "class-validator";
 import { RoleRow } from "../../../database/rows";
-import { ROLE_BAG_AXIS_MAX } from "../role-data.util";
+import { WAREHOUSE_CELL_COUNT, WAREHOUSE_COLS, WAREHOUSE_ROWS } from "../role-data.util";
 import { BagOpCellDto } from "./bag-op.dto";
 import { RoleDto } from "./role.dto";
 
@@ -35,20 +35,20 @@ export class WarehouseOpDto {
   @IsIn(WAREHOUSE_OP_ACTIONS as unknown as string[])
   action!: WarehouseOpAction;
 
-  @ApiProperty({ description: "背包行（deposit）或仓库行（withdraw）", required: false, minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1 })
+  @ApiProperty({ description: "背包行（deposit）或仓库行（withdraw；仓库固定 28 行）", required: false, minimum: 0, maximum: WAREHOUSE_ROWS - 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(WAREHOUSE_ROWS - 1)
   row?: number;
 
-  @ApiProperty({ description: "背包列（deposit）或仓库列（withdraw）", required: false, minimum: 0, maximum: ROLE_BAG_AXIS_MAX - 1 })
+  @ApiProperty({ description: "背包列（deposit）或仓库列（withdraw；仓库固定 11 列）", required: false, minimum: 0, maximum: WAREHOUSE_COLS - 1 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
   @Min(0)
-  @Max(ROLE_BAG_AXIS_MAX - 1)
+  @Max(WAREHOUSE_COLS - 1)
   col?: number;
 
   @ApiProperty({
@@ -58,7 +58,7 @@ export class WarehouseOpDto {
   })
   @IsOptional()
   @IsArray()
-  @ArrayMaxSize(ROLE_BAG_AXIS_MAX * ROLE_BAG_AXIS_MAX)
+  @ArrayMaxSize(WAREHOUSE_CELL_COUNT)
   @ValidateNested({ each: true })
   @Type(() => BagOpCellDto)
   cells?: BagOpCellDto[];

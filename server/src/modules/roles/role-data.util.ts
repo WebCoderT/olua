@@ -60,6 +60,19 @@ export const ROLE_EQUIPMENT_SLOT_MAX = 64;
 export const ROLE_SKILL_ENTRY_MAX = 128;
 export const ROLE_BAG_CELL_MAX = 512;
 export const ROLE_BAG_AXIS_MAX = 64;
+
+/**
+ * 仓库网格尺寸（#1410 建、#1830 收归服务端）：固定 28 行 × 11 列 = 308 格
+ *
+ * 与客户端 `configs/role.ts` 的 `warehouseRow` / `warehouseCol` 是同一个数，但**权威在服务端**：
+ * 老档的 `warehouse: []` 在第一次读写时铺成 308 格空网格，客户端上报的形状一律不理
+ * （仓库不像背包那样需要「跟着配置长个」—— 它是固定容器，尺寸变了才有迁移问题）。
+ * 改行列 = 两端同批改：客户端照配置重塑，服务端按这里铺满。
+ */
+export const WAREHOUSE_ROWS = 28;
+export const WAREHOUSE_COLS = 11;
+/** 仓库总格数（308）：DTO 的稀疏格子上限、满仓判据都读它 */
+export const WAREHOUSE_CELL_COUNT = WAREHOUSE_ROWS * WAREHOUSE_COLS;
 /**
  * 单格件数的粗上限（#842）
  *

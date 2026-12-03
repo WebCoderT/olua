@@ -119,6 +119,7 @@ import {
   equipAt,
   findOverstackedCell,
   firstEmptyCell,
+  normalizeWarehouseGrid,
   readBagGrid,
   readWornEquipments,
   reconcileBagCells,
@@ -2543,8 +2544,9 @@ export class RolesService {
   /**
    * 仓库操作（#1410）：存入 / 取出 / 整理，全部走这一条写路径
    *
-   * 仓库是存档里的 `data.warehouse`，与 `bag` 同形状的网格（尺寸归客户端配置管，
-   * 服务端不认识行列数，只认结构与守恒 —— 见 role-authority 对 `warehouse` 的收权注释）。
+   * 仓库是存档里的 `data.warehouse`，与 `bag` 同形状的网格，但**尺寸归服务端**
+   * （#1830：固定 28 行 × 11 列 = 308 格，见 `role-data.util.WAREHOUSE_ROWS`）——
+   * 客户端上报什么形状都不理，老档的空数组在这里铺满再搬货。
    * 三个动作的分工：
    *
    * - `deposit`：背包格 → 仓库**第一个空格**（服务端找，落点不信任客户端）；
@@ -2572,9 +2574,10 @@ export class RolesService {
 
     const data = decodeStoredRoleData(existing.data);
     const bag = readBagGrid(data.bag);
-    // 仓库字段缺失（老档还没存过仓库）→ 空网格；形状由存档同步（客户端形状收权）与
-    // enforceServerAuthority 的仓库特例长出来，这里不为它猜行列数
-    const warehouse = Array.isArray(data.warehouse) ? readBagGrid(data.warehouse, "仓库") : [];
+    // 仓库形状归服务端（#1830）：固定 28×11 = 308 格。老档的 `warehouse: []` / 形状不对，
+    // 一律在这里铺成 308 格空网格再搬货 —— 不再等客户端上报形状（否则 0 行网格会让
+    // 第一次存入误报「仓库已满」）。界外物品会被搬进空格，不静默丢。
+    const warehouse = normalizeWarehouseGrid(data.warehouse);
 
     switch (dto.action) {
       case "deposit": {

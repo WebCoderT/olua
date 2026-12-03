@@ -1,17 +1,16 @@
 /**
- * 仓库 e2e（#1410）
+ * 仓库 e2e（#1410 建、#1830 服务端固定 308 格）
  *
  * 仓库是「更大的背包格子」：与 bag 同一份收权纪律、同一套守恒算子。所以每一段
  * 仍然成对 —— 一个「正常操作成功」，紧跟一个「改包 / 越界被拒且存档不动」。
  *
- * 〇、准备：角色 + 管理端注入背包物品；先 PUT 一次存档给仓库「长出形状」
- *    （服务端不认识行列数，仓库网格靠客户端上报形状长出来 —— 0 行网格会让首次存入误报仓库满）
+ * 〇、准备：角色 + 管理端注入背包物品；建号即 308 格（服务端铺，不等客户端上报形状）
  * 〇点五、校验消息全中文（#1172：warehouse-op 的裸装饰器走兜底翻译层）
  * 一、存入：背包格 → 仓库第一个空格（落点服务端找）；绑定与溯源原样跟着走
  * 二、取出：仓库格 → 背包第一个空格；绑定 / 溯源取出来还在；空仓格 → 20041
  * 三、整理：只验守恒 —— 多一件、少一件、超叠都 → 20041，守恒排布照收（元数据服务端认领）
- * 四、仓库满 / 背包满：1×1 小仓库存第二件 → 20040；背包塞满后取出 → 20012
- * 五、权威边界：PUT 存档塞 warehouse 假货 → 按库里回填；尺寸取客户端（长个 / 缩不回）
+ * 四、仓库满 / 背包满：308 格真实填满 → 20040；背包塞满后取出 → 20012
+ * 五、权威边界：PUT 存档塞 warehouse 假货 → 按库里回填；形状恒服务端 28×11（#1830）
  * 六、乐观锁与归属：错 revision → 20006；别人的角色 → 40300
  *
  * 走的是 `dist/`，所以前置是 `npm run build`。
@@ -197,6 +196,25 @@ function emptyGrid(rows, cols) {
   return Array.from({ length: rows }, () => Array.from({ length: cols }, () => null));
 }
 
+/**
+ * 直接改库替换整个仓库网格（造「308 格满仓」用，手法同 `setBagCell`）
+ *
+ * 服务端仓库是固定容器（#1830），没有「小仓库」可以造满了 —— 真实填满 308 格才验得到
+ * 20040，靠 308 次 deposit 既慢又要反复补背包。改库 = 模拟「仓库里本来就堆满了」。
+ */
+function setWarehouseGrid(dbPath, roleId, grid) {
+  const { DatabaseSync } = require("node:sqlite");
+  const db = new DatabaseSync(dbPath);
+  try {
+    const record = db.prepare("SELECT data FROM roles WHERE id = ?").get(roleId);
+    const data = JSON.parse(record.data);
+    data.warehouse = grid;
+    db.prepare("UPDATE roles SET data = ? WHERE id = ?").run(JSON.stringify(data), roleId);
+  } finally {
+    db.close();
+  }
+}
+
 (async () => {
   const dbPath = path.join(os.tmpdir(), `olua-e2e-warehouse-${Date.now()}.db`);
   const server = await startServer(dbPath);
@@ -222,13 +240,11 @@ function emptyGrid(rows, cols) {
     });
     check(seeded.code === 0, "准备：管理端把两样物品注入背包", seeded.message);
 
-    // 仓库网格靠「客户端上报形状」长出来（尺寸归客户端配置管）：先 PUT 一次 2×3 的空仓
-    const beforeShape = await api(baseUrl, "GET", `roles/${roleId}`, { token });
-    const shaped = JSON.parse(JSON.stringify(beforeShape.data.data));
-    shaped.warehouse = emptyGrid(2, 3);
-    const savedShape = await api(baseUrl, "PUT", `roles/${roleId}`, { token, body: { data: shaped, revision: beforeShape.data.revision } });
-    checkEqual(savedShape.code, 0, "准备：PUT 一次存档，仓库按客户端形状长成 2×3", savedShape.message);
-    checkEqual(shapeOf(savedShape.data.data.warehouse).join(","), "3,3", "准备：仓库网格是 2 行 × 3 列（内容为空）");
+    // 仓库形状归服务端（#1830）：建号即 28×11 = 308 格，不再需要客户端先 PUT 一次喂形状
+    const initial = await api(baseUrl, "GET", `roles/${roleId}`, { token });
+    checkEqual(shapeOf(initial.data.data.warehouse).length, 28, "准备：建号即 28 行仓库（服务端铺，不等客户端）");
+    checkEqual(shapeOf(initial.data.data.warehouse).every((cols) => cols === 11), true, "准备：每行 11 列（合计 308 格）");
+    checkEqual(countInGrid(initial.data.data.warehouse, "drug_hp_1"), 0, "准备：仓库是空的");
 
     const other = await api(baseUrl, "POST", "auth/register", { body: { username: "wh_other", password: "pass1234" } });
     const otherToken = other.data && other.data.token;
@@ -239,12 +255,12 @@ function emptyGrid(rows, cols) {
 
     group("〇点五、校验消息全中文（#1172：warehouse-op 的裸装饰器走兜底翻译层）");
 
-    // WarehouseOpDto 的 @Max(ROLE_BAG_AXIS_MAX - 1) 是裸装饰器（没有 message）：
+    // WarehouseOpDto 的 @Max(WAREHOUSE_ROWS - 1) 是裸装饰器（没有 message）：
     // 全局管道把英文默认模板翻译成「路径：不能大于 N」，不允许漏出 must not be greater than
     const badRow = await api(baseUrl, "POST", `roles/${roleId}/warehouse-op`, { token, body: { action: "deposit", row: 999, col: 0, revision: 1 } });
     check(
-      badRow.code === 40000 && /不能大于/.test(String(badRow.message)) && !/must /.test(String(badRow.message)),
-      "A：行号越界的消息是中文（兜底翻译带路径，如「row：不能大于 63」）",
+      badRow.code === 40000 && /不能大于 27/.test(String(badRow.message)) && !/must /.test(String(badRow.message)),
+      "A：行号越界的消息是中文，且上限是仓库 28 行（「row：不能大于 27」）",
       JSON.stringify(badRow && { code: badRow.code, message: badRow.message }),
     );
 
@@ -313,9 +329,10 @@ function emptyGrid(rows, cols) {
     //#region 三、整理：只验守恒
 
     group("三、整理（与 bag-op 同一纪律：排布听客户端的，服务端只验守恒）");
-    // 此时仓库 2×3，内容只剩铁（(1,2) 那格 —— 前面存入时落在仓库第一个空格）
+    // 此时仓库 28×11，内容只剩铁（(0,2) 那格 —— 第三次存入落在第一个空格）
     const whNow = await api(baseUrl, "GET", `roles/${roleId}`, { token });
-    checkEqual(shapeOf(whNow.data.data.warehouse).join(","), "3,3", "仓库还是 2 行 × 3 列");
+    checkEqual(shapeOf(whNow.data.data.warehouse).length, 28, "仓库仍是 28 行（服务端尺寸，tidy 不改形状）");
+    checkEqual(shapeOf(whNow.data.data.warehouse)[0], 11, "每行仍是 11 列");
 
     // 多一件：把铁从 1 改成 2 报上去
     const cheatMore = await api(baseUrl, "POST", `roles/${roleId}/warehouse-op`, {
@@ -323,7 +340,7 @@ function emptyGrid(rows, cols) {
       body: {
         action: "tidy",
         cells: [
-          { row: 1, col: 2, id: "material_iron", count: 1 },
+          { row: 0, col: 2, id: "material_iron", count: 1 },
           { row: 0, col: 0, id: "material_iron", count: 1 },
         ],
         revision: await revOf(baseUrl, roleId, token),
@@ -349,9 +366,9 @@ function emptyGrid(rows, cols) {
 
     //#endregion
 
-    //#region 四、仓库满 / 背包满（1×1 小仓库，第二个账号）
+    //#region 四、仓库满 / 背包满（308 格真实填满，第二个账号）
 
-    group("四、仓库满 / 背包满（1×1 小仓库）");
+    group("四、仓库满 / 背包满（308 格真实填满）");
     const otherReg = await api(baseUrl, "POST", "auth/register", { body: { username: "wh_hoarder", password: "pass1234" } });
     const otherPlayerToken = otherReg.data && otherReg.data.token;
     const role2Created = await api(baseUrl, "POST", "roles", { token: otherPlayerToken, body: { name: "囤货党", occupation: "1", sex: "1" } });
@@ -362,40 +379,62 @@ function emptyGrid(rows, cols) {
       body: { bag: [{ row: 0, col: 0, id: "drug_hp_1", count: 1 }, { row: 0, col: 1, id: "material_iron", count: 1 }] },
     });
     checkEqual(role2Seed.code, 0, "准备：背包注入两件（网格 1×2 恰好塞满）", role2Seed.message);
-    const role2Shape = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });
-    const role2Data = JSON.parse(JSON.stringify(role2Shape.data.data));
-    role2Data.warehouse = emptyGrid(1, 1);
-    const role2Saved = await api(baseUrl, "PUT", `roles/${role2Id}`, { token: otherPlayerToken, body: { data: role2Data, revision: role2Shape.data.revision } });
-    checkEqual(role2Saved.code, 0, "准备：仓库按客户端形状长成 1×1", role2Saved.message);
 
-    const firstIn = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "deposit", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
-    checkEqual(firstIn.code, 0, "第一件存入 1×1 的仓库", firstIn.message);
-    const secondIn = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "deposit", row: 0, col: 1, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
-    checkEqual(secondIn.code, 20040, "仓库满 → 20040（没有空格可落）");
+    // 仓库固定 308 格（#1830）：没有「1×1 小仓库」可造了，直接改库真实填满再验 20040
+    const fullWarehouse = Array.from({ length: 28 }, () => Array.from({ length: 11 }, () => ({ id: "drug_hp_1", count: 1 })));
+    setWarehouseGrid(dbPath, role2Id, fullWarehouse);
+    const fullGet = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });
+    checkEqual(shapeOf(fullGet.data.data.warehouse).length, 28, "准备：仓库 28 行");
+    checkEqual(countInGrid(fullGet.data.data.warehouse, "drug_hp_1"), 308, "准备：308 格全满");
+
+    const depositFull = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "deposit", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
+    checkEqual(depositFull.code, 20040, "仓库满 → 20040（没有空格可落）");
     const afterFull = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });
-    checkEqual(countInGrid(afterFull.data.data.bag, "material_iron"), 1, "被拒的存入没有动背包（铁还在包里）");
+    checkEqual(countInGrid(afterFull.data.data.bag, "drug_hp_1"), 1, "被拒的存入没有动背包（药还在包里）");
 
-    // 取出腾空仓库，再把背包塞满 → 取出撞 20012
-    const backOut = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "withdraw", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
-    checkEqual(backOut.code, 0, "取出腾空仓库（落点背包 (0,0)）", backOut.message);
-    const reDeposit = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "deposit", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
-    checkEqual(reDeposit.code, 0, "药再存入仓库（腾出背包一格）", reDeposit.message);
-    // 管理端把背包重新塞满（PATCH 不动仓库，药还在仓库里）—— 现在背包满、仓库有货
-    const refillBag = await api(baseUrl, "PATCH", `admin/roles/${role2Id}`, {
-      token: adminToken, zoneId: ADMIN_ZONE,
-      body: { bag: [{ row: 0, col: 0, id: "drug_hp_1", count: 1 }, { row: 0, col: 1, id: "material_iron", count: 1 }] },
-    });
-    checkEqual(refillBag.code, 0, "准备：管理端把背包补满（仓库的东西不受 PATCH 影响）", refillBag.message);
-    const withdrawFull = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "withdraw", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
-    checkEqual(withdrawFull.code, 20012, "背包满 → 20012（与卸下装备同一提示口径）");
+    // 背包 1×2 也满 → 取出撞 20012（与卸下装备同一提示口径）
+    const withdrawBagFull = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "withdraw", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
+    checkEqual(withdrawBagFull.code, 20012, "背包满 → 20012");
     const afterBagFull = await api(baseUrl, "GET", `roles/${role2Id}`, { token: otherPlayerToken });
-    checkEqual(countInGrid(afterBagFull.data.data.warehouse, "drug_hp_1"), 1, "被拒的取出没有动仓库（药还在仓库里）");
+    checkEqual(countInGrid(afterBagFull.data.data.warehouse, "drug_hp_1"), 308, "被拒的取出没有动仓库（308 格原样）");
+
+    // 腾出背包左格（PATCH 一件落在 (0,1)）→ 满仓里取出成功，且只动那一格
+    const freed = await api(baseUrl, "PATCH", `admin/roles/${role2Id}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { bag: [{ row: 0, col: 1, id: "material_iron", count: 1 }] },
+    });
+    checkEqual(freed.code, 0, "准备：背包腾出 (0,0) 一格", freed.message);
+    const withdrawFromFull = await api(baseUrl, "POST", `roles/${role2Id}/warehouse-op`, { token: otherPlayerToken, body: { action: "withdraw", row: 0, col: 0, revision: await revOf(baseUrl, role2Id, otherPlayerToken) } });
+    checkEqual(withdrawFromFull.code, 0, "满仓里取出一格（背包有空位就给取）", withdrawFromFull.message);
+    checkEqual(cellAt(withdrawFromFull.data.data.warehouse, 0, 0), null, "仓库 (0,0) 空了");
+    checkEqual(countInGrid(withdrawFromFull.data.data.warehouse, "drug_hp_1"), 307, "其余 307 格原样（没有连带清仓）");
 
     //#endregion
 
-    //#region 五、权威边界：PUT 存档改不动仓库内容，尺寸听客户端的
+    //#region 四点五、老档（warehouse: []）首次存入：服务端自己铺满 308 格
 
-    group("五、权威边界（内容取库里、尺寸取客户端）");
+    group("四点五、老档空仓库（#1830：不再等客户端喂形状）");
+    const legacyCreated = await api(baseUrl, "POST", "roles", { token: otherToken, body: { name: "老档号", occupation: "1", sex: "1" } });
+    const legacyId = legacyCreated.data && legacyCreated.data.id;
+    checkEqual(legacyCreated.code, 0, "准备：老档号已创建", legacyCreated.message);
+    const legacySeed = await api(baseUrl, "PATCH", `admin/roles/${legacyId}`, {
+      token: adminToken, zoneId: ADMIN_ZONE,
+      body: { bag: [{ row: 0, col: 0, id: "drug_hp_1", count: 1 }] },
+    });
+    checkEqual(legacySeed.code, 0, "准备：背包一件药", legacySeed.message);
+    // 模拟 #1830 之前的存量档：仓库字段是空数组（没有形状）
+    setWarehouseGrid(dbPath, legacyId, []);
+    const legacyIn = await api(baseUrl, "POST", `roles/${legacyId}/warehouse-op`, { token: otherToken, body: { action: "deposit", row: 0, col: 0, revision: await revOf(baseUrl, legacyId, otherToken) } });
+    checkEqual(legacyIn.code, 0, "空数组成交（不再误报「仓库已满」）", legacyIn.message);
+    checkEqual(shapeOf(legacyIn.data.data.warehouse).length, 28, "首次写入即铺成 28 行");
+    checkEqual(shapeOf(legacyIn.data.data.warehouse)[0], 11, "每行 11 列（合计 308 格）");
+    checkEqual((cellAt(legacyIn.data.data.warehouse, 0, 0) || {}).id, "drug_hp_1", "落点是第一个空格 (0,0)");
+
+    //#endregion
+
+    //#region 五、权威边界：PUT 改不动仓库内容，形状恒服务端 28×11
+
+    group("五、权威边界（内容取库里、尺寸恒服务端）");
     const fresh = await api(baseUrl, "GET", `roles/${roleId}`, { token });
     const tampered = JSON.parse(JSON.stringify(fresh.data.data));
     // ① 往仓库塞一件库里没有的东西（(0,2) 是空格）
@@ -404,21 +443,24 @@ function emptyGrid(rows, cols) {
     check(saved.code === 0, "存档照常受理（回填而不是拒收）", saved.message);
     checkEqual(cellAt(saved.data.data.warehouse, 0, 2), null, "塞进仓库的顶级衣服被回填掉（库里没有就是没有）");
     checkEqual(countInGrid(saved.data.data.warehouse, "material_iron"), 1, "仓库里真有的东西一件没丢");
+    checkEqual(shapeOf(saved.data.data.warehouse).length, 28, "仓库仍是 28 行（尺寸归服务端）");
 
-    // ② 尺寸取客户端：多报一行 → 仓库长个（内容逐格保留，不重排）
+    // ② 多报 3 行 + 每行多 2 列 → 服务端仍按 28×11 归一（#1830：不再跟着客户端长个）
     const beforeGrow = await api(baseUrl, "GET", `roles/${roleId}`, { token });
     const grown = JSON.parse(JSON.stringify(beforeGrow.data.data));
-    grown.warehouse = [...grown.warehouse, Array.from({ length: grown.warehouse[0].length }, () => null)];
+    grown.warehouse = [...grown.warehouse, ...emptyGrid(3, 13)];
     const grownSaved = await api(baseUrl, "PUT", `roles/${roleId}`, { token, body: { data: grown, revision: beforeGrow.data.revision } });
-    checkEqual(shapeOf(grownSaved.data.data.warehouse).join(","), "3,3,3", "仓库跟着配置长一行（尺寸归客户端）");
-    checkEqual(countInGrid(grownSaved.data.data.warehouse, "material_iron"), 1, "长个的过程中一件东西都没丢");
+    checkEqual(shapeOf(grownSaved.data.data.warehouse).length, 28, "多报的行被丢掉（尺寸归服务端，客户端说了不算）");
+    checkEqual(shapeOf(grownSaved.data.data.warehouse)[0], 11, "每行列数也按服务端配置");
+    checkEqual(countInGrid(grownSaved.data.data.warehouse, "material_iron"), 1, "归一过程中一件东西都没丢");
 
-    // ③ 缩回去：内容装不下（第 1 行有货）→ 整份保留原网格，不静默丢东西
+    // ③ 只报 1 行（比库里少 27 行）→ 服务端按库里的内容补回 28 行，铁还在原格
     const beforeShrink = await api(baseUrl, "GET", `roles/${roleId}`, { token });
     const shrunk = JSON.parse(JSON.stringify(beforeShrink.data.data));
     shrunk.warehouse = shrunk.warehouse.slice(0, 1);
     const shrunkSaved = await api(baseUrl, "PUT", `roles/${roleId}`, { token, body: { data: shrunk, revision: beforeShrink.data.revision } });
-    checkEqual(shapeOf(shrunkSaved.data.data.warehouse).join(","), "3,3,3", "缩到装不下 → 原网格原样保留（宁可尺寸不听话，不丢东西）");
+    checkEqual(shapeOf(shrunkSaved.data.data.warehouse).length, 28, "客户端只报 1 行也补回 28 行（内容取库里的）");
+    checkEqual((cellAt(shrunkSaved.data.data.warehouse, 1, 0) || {}).id, "material_iron", "铁还在库里那一格（按客户端那份缩 = 什么都没发生）");
 
     //#endregion
 
