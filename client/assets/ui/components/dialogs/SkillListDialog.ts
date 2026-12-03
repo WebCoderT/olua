@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node, Prefab, ScrollView } from "cc";
+import { instantiate, isValid, Label, Node, Prefab } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import StorageManager from "../../core/StorageManager";
@@ -30,7 +30,8 @@ import { GUIDE_EVENT } from "../../../types/guide";
  *
  * #1593 批 3a 起内容层优先来自 `ui/prefabs/dialogs/SkillListDialog.prefab`（`SkillListBody`）：
  * 技能点行与滚动区几何在 prefab 里，本类只写数字、重建技能行；
- * prefab 未注入或引用不全时退回原来的「代码手拼」路径（`buildLegacy`）。
+ * #1857 起 prefab 未注入或引用不全**直接抛错**（编辑器绑定错误 fail fast）——
+ * 旧 buildLegacy 只建空壳、技能行仍只在 SkillRow.prefab，降级后列表永远空，是假兜底。
  *
  * #1651 起**技能行本身也是 prefab**（`SkillRow.prefab`）：本类只实例化 + 填数据 + 接两个回调，
  * 行的结构 / 图标置灰 / 行高随说明换行都在 `SkillRow` 里 —— 打开弹窗 prefab 看到的就是真实行，
@@ -58,7 +59,7 @@ export default class SkillListDialog extends BaseDialog {
     const opened = this.openFrame(
       { name: cfg.name, title: cfg.title, size: cfg.size },
       (dialog) => {
-        if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
+        this.mountPrefab(dialog);
         this.rebuild();
       },
     );
@@ -68,40 +69,24 @@ export default class SkillListDialog extends BaseDialog {
   }
 
   /**
-   * prefab 路径：实例化本体并接管两个引用
-   *
-   * @returns 成功 true；prefab 未注入 / 引用不全时 false（调用方退回手拼）
+   * 实例化本体 prefab 并接管三个引用（#1857 fail fast）。
+   * prefab 未注入 / @property 不全是编辑器配置错误，静默返回空列表更糟。
    */
-  private mountPrefab(dialog: Node): boolean {
+  private mountPrefab(dialog: Node): void {
     const prefab = SkillListBody.getPrefab();
     if (!prefab) {
-      console.warn("SkillListDialog: skillListDialogPrefab 未注入（Game.skillListDialogPrefab），退回代码手拼（#1593）");
-      return false;
+      throw new Error("[skill-list] skillListDialogPrefab not injected: Game.scene skillListDialogPrefab unbound (#1857 fail fast)");
     }
     const node = instantiate(prefab);
     const view = node.getComponent(SkillListBody);
     if (!view || !view.isComplete()) {
-      console.warn("SkillListDialog: prefab @property 引用不全，退回代码手拼（#1593）");
       node.destroy();
-      return false;
+      throw new Error("[skill-list] prefab incomplete: check SkillListBody @property / generator refKeys (#1857 fail fast)");
     }
     this.pointsLabel = view.pointsValue;
     this.listContent = view.listContent;
     this.rowPrefab = view.rowPrefab;
     dialog.addChild(node);
-    return true;
-  }
-
-  /** 代码手拼路径（prefab 未注入时的兜底）：与改造前逐节点一致 */
-  private buildLegacy(dialog: Node) {
-    // 技能点（#828）：稿 07-skill 的 .pt-line —— 左标签 + 右数值 + 行底分隔线；
-    // 数值是容器里的子节点，改数字只动它（标签是静态文案）
-    const pointsNode = GameUiHelper.createSkillPointsLabel();
-    dialog.addChild(pointsNode);
-    this.pointsLabel = pointsNode.getChildByName(`${skillListDialogLayout.points.name}_value`)?.getComponent(Label) ?? null;
-    const skillList = GameUiHelper.createSkillListView();
-    this.listContent = skillList.getComponent(ScrollView).content;
-    dialog.addChild(skillList);
   }
 
   /**
@@ -115,12 +100,9 @@ export default class SkillListDialog extends BaseDialog {
     const content = this.listContent;
     if (!role || !content || !isValid(content)) return;
     if (!this.rowPrefab) {
-      // 行结构只在 `SkillRow.prefab` 里（#1651 删掉了手拼行，没有第二份）：漏绑 = 空列表 + 这条警告
-      console.warn(
-        "SkillListDialog: SkillListBody.rowPrefab 未绑定 —— 在 SkillListDialog.prefab 里选中根节点，" +
-          "给 SkillListBody 的 rowPrefab 字段绑 SkillRow.prefab（#1655）",
-      );
-      return;
+      // #1857：行结构只在 SkillRow.prefab 里（#1651 删了手拼行），漏绑 = 空列表。
+      // 编辑器绑定错误 fail fast —— 旧 warn + return 让玩家看到空窗却毫无提示。
+      throw new Error("[skill-list] SkillListBody.rowPrefab unbound: bind SkillRow.prefab in SkillListDialog.prefab (#1857 fail fast)");
     }
     if (this.pointsLabel && isValid(this.pointsLabel)) {
       // 点数只显示服务端给的值；老存档没有这个字段时按 0（`ensureRoleDefaults` 已补齐）

@@ -9,7 +9,7 @@ import ConfirmDialog from "./ConfirmDialog";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
 import RoleUIManager from "../../core/RoleUIManager";
-import { bagDialogLayout, uiSize } from "../../../configs/hudLayout";
+import { bagDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { BagCellPos } from "../../../types/good";
 import GuideStore from "../../core/GuideStore";
@@ -57,17 +57,12 @@ export default class BagDialog extends BaseDialog {
   /** 组装弹窗框与背包格子（静态件在 prefab / 手拼两条路径里二选一，格子网格总是运行时建） */
   private build(dialog: Node) {
     const view = this.mountPrefab(dialog);
-    let host: Node | null;
-    if (view) {
-      // 按钮自带鼠标通道拦穿透（ToneButton.onTap），不需要再挂 blockClickThrough
-      view.tidyButton?.onTap(() => this.tidy(), this);
-      view.autoRecycleButton?.onTap(() => this.openAutoRecycle(), this);
-      view.autoUseButton?.onTap(() => this.openAutoUse(), this);
-      this.countLabel = view.countLabel;
-      host = view.gridSlot;
-    } else {
-      host = this.buildLegacy(dialog);
-    }
+    // 按钮自带鼠标通道拦穿透（ToneButton.onTap），不需要再挂 blockClickThrough
+    view.tidyButton?.onTap(() => this.tidy(), this);
+    view.autoRecycleButton?.onTap(() => this.openAutoRecycle(), this);
+    view.autoUseButton?.onTap(() => this.openAutoUse(), this);
+    this.countLabel = view.countLabel;
+    const host: Node | null = view.gridSlot;
     this.bagGrid = new BagGridView(
       (row, col, action) => this.onCellAction(row, col, action),
       // 受理区 = 弹窗自身：把物品拖到它外面松手即「要销毁」（确认框见 onDropOutside）
@@ -83,66 +78,22 @@ export default class BagDialog extends BaseDialog {
   }
 
   /**
-   * prefab 路径：实例化本体并接管静态件引用
-   *
-   * @returns 成功时返回 Body；未注入 / 引用不全返回 null（调用方退回手拼）
+   * 实例化本体 prefab 并接管静态件引用（#1857 fail fast）。
+   * 旧降级路径只建三枚按钮、漏建计数行且静默 —— 假兜底，删。
    */
-  private mountPrefab(dialog: Node): BagBody | null {
+  private mountPrefab(dialog: Node): BagBody {
     const prefab = BagBody.getPrefab();
     if (!prefab) {
-      console.warn("BagDialog: bagDialogPrefab 未注入（Game.bagDialogPrefab），退回代码手拼（#1599）");
-      return null;
+      throw new Error("[bag] bagDialogPrefab not injected: Game.scene bagDialogPrefab unbound (#1857 fail fast)");
     }
     const node = instantiate(prefab);
     const view = node.getComponent(BagBody);
     if (!view || !view.isComplete()) {
-      console.warn("BagDialog: prefab @property 引用不全，退回代码手拼（#1599）");
       node.destroy();
-      return null;
+      throw new Error("[bag] prefab incomplete: check BagBody @property / generator refKeys (#1857 fail fast)");
     }
     dialog.addChild(node);
     return view;
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：底部三键 + 计数行
-   *
-   * 三键按 05 稿的档位分：整理 = ghost、一键回收 = gold、自动使用 = ghost。
-   *
-   * @returns 网格要挂的宿主节点（本窗网格不是滚动区，直接挂弹窗根；位置由 BagGridView 自己设）
-   */
-  private buildLegacy(dialog: Node): Node {
-    const tidyButton = GameUiHelper.createToneButton(
-      bagDialogLayout.tidyButton.name,
-      getText("label_bag_tidy"),
-      bagDialogLayout.tidyButton.position,
-      bagDialogLayout.buttonSize,
-      uiSize.middleButtonFontSize,
-      "ghost",
-    );
-    tidyButton.on(Node.EventType.TOUCH_END, () => this.tidy(), this);
-    dialog.addChild(tidyButton);
-    const autoRecycleButton = GameUiHelper.createToneButton(
-      bagDialogLayout.autoRecycleButton.name,
-      getText("label_bag_recycle"),
-      bagDialogLayout.autoRecycleButton.position,
-      bagDialogLayout.buttonSize,
-      uiSize.middleButtonFontSize,
-      "gold",
-    );
-    autoRecycleButton.on(Node.EventType.TOUCH_END, () => this.openAutoRecycle(), this);
-    dialog.addChild(autoRecycleButton);
-    const autoUseButton = GameUiHelper.createToneButton(
-      bagDialogLayout.autoUseButton.name,
-      getText("label_bag_auto_use"),
-      bagDialogLayout.autoUseButton.position,
-      bagDialogLayout.buttonSize,
-      uiSize.middleButtonFontSize,
-      "ghost",
-    );
-    autoUseButton.on(Node.EventType.TOUCH_END, () => this.openAutoUse(), this);
-    dialog.addChild(autoUseButton);
-    return dialog;
   }
 
   /**

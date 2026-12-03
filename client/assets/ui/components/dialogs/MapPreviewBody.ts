@@ -103,6 +103,31 @@ export default class MapPreviewBody extends Component {
     return this.hintLabelNode?.getComponent(Label) ?? null;
   }
 
+  /** 契约节点名单（告警文案用，与生成器 refKeys 同源） */
+  public static get contractNames(): string {
+    return "viewport / preview / previewSpriteNode / routeLayer / dotsLayer / markerLayer / hintNode / hintIconNode / hintLabelNode / worldMapButton";
+  }
+
+  /**
+   * prefab 引用是否齐全（#1857：此前 Dialog 只检 5 个，提示行三件与世界地图按钮
+   * 缺引用时仍半残渲染 —— 提示行静默空白、世界地图按钮点了没反应且无告警）。
+   * 契约字段与 gen-map-preview-prefab.cjs 的 refKeys 一一对应。
+   */
+  public isComplete(): boolean {
+    return !!(
+      this.viewport &&
+      this.preview &&
+      this.previewSpriteNode &&
+      this.routeLayer &&
+      this.dotsLayer &&
+      this.markerLayer &&
+      this.hintNode &&
+      this.hintIconNode &&
+      this.hintLabelNode &&
+      this.worldMapButton
+    );
+  }
+
   //#region 几何（prefab 为准；缺省值 = configs，改造期旧读数零行为变化）
 
   /** 预览区（= 视口）中心（相对弹窗中心） */

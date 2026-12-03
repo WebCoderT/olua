@@ -441,16 +441,21 @@ try {
     const bodyClass = bodyClassOf[key];
     check(`${key}：取 prefab 走 ${bodyClass}.getPrefab()`, new RegExp(`${bodyClass}\\.getPrefab\\(\\)`).test(src));
     check(`${key}：实例化 prefab`, /instantiate\(prefab\)/.test(src));
-    check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src));
+    if (key === "bag") {
+      check("bag：缺件 fail fast（#1857）", /throw new Error\(/.test(src) && !/private buildLegacy\(/.test(src));
+    } else {
+      check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src));
+    }
     check(`${key}：Body 有 setPrefab/getPrefab`, new RegExp(`static setPrefab\\(prefab: Prefab \\| null\\): void`).test(bodySources[key]) && /static getPrefab\(\): Prefab \| null/.test(bodySources[key]));
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
     check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
     check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
   }
 
-  check("背包保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \{/.test(dialogSources.bag));
-  check("背包网格挂 Body 的槽位（不是弹窗根）", /host = view\.gridSlot;/.test(dialogSources.bag));
-  check("背包两条路径共用同一挂载口（host?.addChild）", /host\?\.addChild\(this\.bagGrid\);/.test(dialogSources.bag));
+  // #1857：背包假降级（只建三键、漏计数行且静默）已删，改 fail fast
+  check("背包不再有假降级 buildLegacy（#1857）", !/private buildLegacy\(/.test(dialogSources.bag) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.bag));
+  check("背包网格挂 Body 的槽位（不是弹窗根）", /const host: Node \| null = view\.gridSlot;/.test(dialogSources.bag));
+  check("背包挂载口（host?.addChild）", /host\?\.addChild\(this\.bagGrid\);/.test(dialogSources.bag));
   check(
     "反证：丢弃键与其文案路径已删除（#1837）",
     !/setDiscardText|toggleDiscardMode|discardButtonNode/.test(dialogSources.bag) && !/discardButtonNode/.test(dialogSources.bagBody ?? ""),
