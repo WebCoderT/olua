@@ -426,7 +426,7 @@ class PrefabBuilder {
       "bottomSlots",
       "attributeList",
       "allocTitleNode",
-      "allocPoints",
+      "allocPointsNode",
       "allocRows",
       "resetButton",
     ];
@@ -546,7 +546,7 @@ class PrefabBuilder {
   b.objs[allocRows]._components = [{ __id__: allocRowsUt }, { __id__: allocRowsLayout }];
   //#endregion
 
-  // 本体组件（八个 @property 引用；引用不全时 RoleInfoDialog 会退回旧工厂）
+  // 本体组件（九个 @property 引用；引用不全时 RoleInfoDialog 按 #1856 fail fast）
   const body = b.custom(BODY, root, {
     inShowSlot: null,
     leftSlots: null,
@@ -554,7 +554,7 @@ class PrefabBuilder {
     bottomSlots: null,
     attributeList: null,
     allocTitleNode: null,
-    allocPoints: null,
+    allocPointsNode: null,
     allocRows: null,
     resetButton: null,
   });
@@ -607,7 +607,7 @@ class PrefabBuilder {
   b.objs[body].bottomSlots = { __id__: groupIds.bottom };
   b.objs[body].attributeList = { __id__: list };
   b.objs[body].allocTitleNode = { __id__: titleStub };
-  b.objs[body].allocPoints = { __id__: pointsLabel };
+  b.objs[body].allocPointsNode = { __id__: pointsLabel };
   b.objs[body].allocRows = { __id__: allocRows };
   b.objs[body].resetButton = { __id__: resetButton };
 
