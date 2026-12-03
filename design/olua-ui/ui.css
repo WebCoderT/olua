@@ -94,12 +94,6 @@ input,textarea{font:inherit;color:inherit}
 .panel-body{padding:0 var(--pad-dialog) var(--pad-dialog-y)}
 /* 自定义正文容器直挂 .panel 且是最后一个子元素时，同样保证底部安全距离 */
 .panel > .body:last-child{padding-bottom:var(--safe-dialog-y)}
-.panel-foot{
-  display:flex;align-items:center;justify-content:space-between;gap:var(--sp-6);
-  padding:var(--sp-5) var(--pad-dialog);border-top:var(--bw-1) solid var(--line-1);
-  font-size:var(--fs-11);color:var(--text-4);letter-spacing:var(--ls-normal);
-}
-
 /* ══════════ 页签（六个多页弹窗统一几何） ══════════ */
 .tabs{display:flex;align-items:center;gap:var(--sp-2);justify-content:center}
 .tab{
@@ -304,6 +298,77 @@ input,textarea{font:inherit;color:inherit}
 .tag--epic{border-color:rgba(179,123,216,.55);color:var(--q-epic);background:rgba(179,123,216,.12)}
 .tag--jade{border-color:rgba(111,191,142,.55);color:var(--jade);background:rgba(111,191,142,.12)}
 .tag--ember{border-color:rgba(224,86,47,.55);color:var(--ember-4);background:rgba(198,58,32,.14)}
+
+/* ══════════ 表单与反馈组件（对齐 web 组件库） ══════════ */
+
+/* ── Select 下拉选择：触发器 + 弹出菜单 ── */
+.select{position:relative;display:inline-flex;align-items:center;gap:var(--sp-4);width:100%;height:36px;padding:0 var(--sp-6);
+  border:var(--bw-1) solid var(--line-2);border-radius:var(--r-2);background:rgba(0,0,0,.34);
+  font-size:var(--fs-13);color:var(--text-1);cursor:pointer;transition:border-color var(--dur-2),box-shadow var(--dur-2)}
+.select:hover{border-color:var(--line-4)}
+.select.is-open{border-color:var(--gold-3);box-shadow:0 0 0 3px rgba(194,146,69,.13)}
+.select .arw{margin-left:auto;width:10px;height:10px;color:var(--text-4);transition:transform var(--dur-2);flex:0 0 auto}
+.select.is-open .arw{transform:rotate(180deg)}
+.select .ph{color:var(--text-4)}
+.select-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;padding:6px;
+  border:var(--bw-1) solid var(--line-3);border-radius:var(--r-2);
+  background:linear-gradient(165deg,var(--surface-3),var(--surface-2));box-shadow:var(--shadow-panel)}
+.opt{display:flex;align-items:center;gap:var(--sp-4);height:32px;padding:0 10px;border-radius:var(--r-1);
+  font-size:var(--fs-12);color:var(--text-2);cursor:pointer;transition:background var(--dur-1)}
+.opt:hover{background:rgba(194,146,69,.1);color:var(--text-1)}
+.opt--on{color:var(--gold-4);background:rgba(194,146,69,.14)}
+.opt--on::after{content:"✓";margin-left:auto;font-size:10px}
+.opt--disabled{opacity:.4;cursor:not-allowed}
+.opt-group{padding:6px 10px 2px;font-size:var(--fs-10);letter-spacing:.15em;color:var(--text-4)}
+
+/* ── Checkbox / Radio / Switch ── */
+.ck,.rd{position:relative;width:16px;height:16px;border-radius:4px;border:var(--bw-1) solid var(--line-3);
+  background:rgba(0,0,0,.34);display:inline-grid;place-items:center;flex:0 0 auto;cursor:pointer;transition:border-color var(--dur-1),background var(--dur-1)}
+.rd{border-radius:50%}
+.ck--on,.rd--on{border-color:var(--gold-3);background:linear-gradient(180deg,var(--gold-3),var(--gold-2))}
+.ck--on::after{content:"";width:8px;height:4px;border-left:2px solid var(--text-on-gold);border-bottom:2px solid var(--text-on-gold);
+  transform:rotate(-45deg) translate(1px,-1px)}
+.rd--on::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--text-on-gold)}
+.sw{position:relative;width:34px;height:18px;border-radius:var(--r-pill);border:var(--bw-1) solid var(--line-3);
+  background:rgba(0,0,0,.4);cursor:pointer;transition:background var(--dur-2),border-color var(--dur-2);flex:0 0 auto}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;
+  background:var(--text-3);transition:left var(--dur-2),background var(--dur-2)}
+.sw--on{border-color:var(--gold-3);background:rgba(194,146,69,.35)}
+.sw--on::after{left:18px;background:var(--gold-4)}
+
+/* ── Stepper 数量步进器 ── */
+.stepper{display:inline-flex;align-items:center;height:30px;border:var(--bw-1) solid var(--line-2);border-radius:var(--r-2);overflow:hidden}
+.stepper button{width:30px;height:100%;border:0;background:rgba(0,0,0,.3);color:var(--gold-4);font-size:14px;cursor:pointer}
+.stepper button:hover{background:rgba(194,146,69,.12)}
+.stepper button:disabled{opacity:.35;cursor:not-allowed}
+.stepper .qty{width:52px;height:100%;border:0;border-inline:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.34);
+  text-align:center;font-family:var(--font-num);font-size:var(--fs-13);color:var(--text-1);outline:none}
+
+/* ── Pagination 分页 ── */
+.pgn{display:flex;align-items:center;justify-content:center;gap:var(--sp-3)}
+.pgn .pg{min-width:28px;height:28px;padding:0 6px;border-radius:var(--r-1);border:var(--bw-1) solid var(--line-2);
+  background:rgba(0,0,0,.26);font-family:var(--font-num);font-size:var(--fs-12);color:var(--text-2);
+  display:inline-grid;place-items:center;cursor:pointer;transition:border-color var(--dur-1),color var(--dur-1)}
+.pgn .pg:hover{border-color:var(--line-4);color:var(--text-1)}
+.pgn .pg--on{border-color:var(--gold-3);color:var(--gold-5);background:linear-gradient(180deg,#3A2C1A,#241A10)}
+.pgn .pg:disabled{opacity:.35;cursor:not-allowed}
+.pgn .total{font-size:var(--fs-11);color:var(--text-4);margin-left:var(--sp-3)}
+
+/* ── Toast 轻提示 ── */
+.toast{display:inline-flex;align-items:center;gap:var(--sp-4);height:38px;padding:0 var(--sp-8);
+  border-radius:var(--r-pill);border:var(--bw-1) solid var(--line-3);
+  background:linear-gradient(165deg,var(--surface-3),var(--surface-2));
+  font-size:var(--fs-12);color:var(--text-1);box-shadow:var(--shadow-panel)}
+.toast i{width:8px;height:8px;border-radius:50%;background:var(--jade);display:block}
+.toast--warn i{background:var(--amber)}
+.toast--err i{background:var(--ember-3)}
+
+/* ── Avatar 头像 ── */
+.avt{width:40px;height:40px;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
+  background:linear-gradient(160deg,#3A2C1A,#1A1209);display:grid;place-items:center;
+  font-family:var(--font-display);font-size:16px;color:var(--gold-4);flex:0 0 auto}
+.avt--sm{width:28px;height:28px;font-size:12px;border-radius:var(--r-1)}
+.avt--lg{width:54px;height:58px;font-size:22px}
 .badge--ember{background:rgba(198,58,32,.24);border-color:rgba(224,86,47,.6);color:var(--ember-4)}
 .badge--amber{background:rgba(217,162,39,.18);border-color:rgba(217,162,39,.55);color:var(--amber)}
 .badge--muted{background:rgba(0,0,0,.4);border-color:var(--line-1);color:var(--text-4)}
