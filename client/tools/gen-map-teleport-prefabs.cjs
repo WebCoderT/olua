@@ -83,6 +83,8 @@ function buildCell() {
   b.custom(scriptType(`${MAP_TELEPORT_PARTS.cell.comp}.meta`), root, {
     button: { __id__: parts.button },
     buttonLocked: { __id__: parts.buttonLocked },
+    buttonCurrent: { __id__: parts.buttonCurrent },
+    badgeCurrent: { __id__: parts.badgeCurrent },
     level: { __id__: parts.level },
     levelLocked: { __id__: parts.levelLocked },
     mapName: "地图",

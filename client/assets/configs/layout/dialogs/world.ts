@@ -39,6 +39,12 @@ export const mapTeleportDialogLayout = {
     lockedTextColor: T.amber,
     /** 置灰透明度（0~255）：只压按钮底板，等级行保持可读——它是「为什么点不动」的唯一解释 */
     lockedOpacity: 110,
+    /** 当前图角标（稿 35：按钮右侧 10 号金字，键内距右 6） */
+    badgeFontSize: T.fontSize.f10,
+    badgeColor: T.gold[4],
+    badgeHeight: 14,
+    badgeWidth: 40,
+    badgeRightInset: 6,
   },
   /** 文案（模板用 {x} 占位，组件 split/join 替换） */
   texts: {
@@ -48,6 +54,10 @@ export const mapTeleportDialogLayout = {
     unlimited: "不限",
     /** 没达到等级时点按钮的提示（{map} 名称 / {level} 所需等级） */
     lockedTip: "需要 {level} 级才能进入「{map}」",
+    /** 当前所在地图按钮内的角标（稿 35：金键 + 小字「当前」） */
+    currentBadge: "当前",
+    /** 点当前图的提示（{map} 名称）：不发传送，别让玩家白跑一次 */
+    currentTip: "已经在这张地图了（{map}）",
   },
 };
 
@@ -96,6 +106,9 @@ export const mapTeleportDialogPrefab = {
     level: "map_level",
     buttonLocked: "map_button_locked",
     levelLocked: "map_level_locked",
+    /** 当前所在地图态（稿 35：金键 + 键内「当前」角标） */
+    buttonCurrent: "map_button_current",
+    badgeCurrent: "map_current_badge",
   },
 };
 

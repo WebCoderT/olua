@@ -15,6 +15,8 @@ export interface MapCellView {
   levelText: string;
   /** 没达到等级：切到锁定态（暗底按钮 + 警告色等级行） */
   locked: boolean;
+  /** 当前所在地图（稿 35：金键 + 键内「当前」角标，点了只提示不传送） */
+  current: boolean;
 }
 
 /**
@@ -50,6 +52,12 @@ export default class MapTeleportCell extends Component {
   public level: Node | null = null;
   @property({ type: Node })
   public levelLocked: Node | null = null;
+  /** 当前所在地图的按钮（金档 + 内嵌「当前」角标） */
+  @property({ type: Node })
+  public buttonCurrent: Node | null = null;
+  /** 「当前」角标（按钮内右侧小字） */
+  @property({ type: Node })
+  public badgeCurrent: Node | null = null;
 
   /** 地图名（弹窗按快照 override 这个字段） */
   @property
@@ -60,6 +68,9 @@ export default class MapTeleportCell extends Component {
   /** 是否锁定（运行时按角色等级设；prefab 里默认不锁） */
   @property
   public locked = false;
+  /** 是否当前所在地图（运行时按 `role.onMap` 设；prefab 里默认不是） */
+  @property
+  public current = false;
 
   /** 上次落笔的取值（编辑器里 `update` 每帧跑，值没变就不重写） */
   private applied = "";
@@ -77,28 +88,36 @@ export default class MapTeleportCell extends Component {
     this.mapName = data.mapName;
     this.levelText = data.levelText;
     this.locked = data.locked;
+    this.current = data.current;
     this.apply();
   }
 
-  /** 两态按钮（点下去由弹窗绑；锁定时也要能点 —— 要解释为什么进不去） */
+  /** 三态按钮（点下去由弹窗绑；锁定与当前图都要能点 —— 要解释为什么不动） */
   public get buttons(): Node[] {
-    return [this.button, this.buttonLocked].filter((node): node is Node => !!node);
+    return [this.button, this.buttonLocked, this.buttonCurrent].filter((node): node is Node => !!node);
   }
 
-  /** 把 props 落到子件上（文案 + 两态显隐） */
+  /**
+   * 把 props 落到子件上（文案 + 三态显隐）
+   *
+   * 三态互斥：当前图（金键 + 角标）> 锁定（暗键 + 警告色等级行）> 常态。
+   * 优先当前图：自己的位置永远看得见，哪怕等级判定把它算成锁定。
+   */
   private apply(): void {
-    const key = `${this.mapName}|${this.levelText}|${this.locked}`;
+    const key = `${this.mapName}|${this.levelText}|${this.locked}|${this.current}`;
     if (key === this.applied) return;
     this.applied = key;
     for (const node of this.buttons) {
       const button = node.getComponent(ToneButton);
       button?.setText(this.mapName);
-      node.active = node === this.button ? !this.locked : this.locked;
+      node.active =
+        node === this.buttonCurrent ? this.current : node === this.button ? !this.locked && !this.current : this.locked && !this.current;
     }
+    if (this.badgeCurrent) this.badgeCurrent.active = this.current;
     for (const node of [this.level, this.levelLocked]) {
       const label = node?.getComponent(Label);
       if (label) label.string = this.levelText;
-      if (node) node.active = node === this.level ? !this.locked : this.locked;
+      if (node) node.active = node === this.level ? !this.locked || this.current : this.locked && !this.current;
     }
   }
 }
