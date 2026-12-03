@@ -1,4 +1,4 @@
-import { Graphics, instantiate, Label, isValid, Node, ScrollView, Vec2 } from "cc";
+import {Graphics, instantiate, Label, isValid, Node, Vec2} from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AchievementStore from "../../core/AchievementStore";
 import SoundManager from "../../core/SoundManager";
@@ -15,7 +15,7 @@ import AchievementBody from "./AchievementBody";
 import TabItem from "./TabItem";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { AchievementView } from "../../utils/net/ApiModels";
-import { createRoundedPanel, createTabStrip, paintTabStrip } from "./tab-kit";
+import {createRoundedPanel, paintTabStrip} from "./tab-kit";
 
 /** 背包满的业务码（与 `common/constants/biz-code` 的 MALL_BAG_FULL 同值） */
 const CODE_BAG_FULL = 20012;
@@ -38,7 +38,7 @@ const CODE_BAG_FULL = 20012;
  *
  * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/AchievementDialog.prefab`（`AchievementBody`）：
  * 三颗页签 / 顶部小结 / 滚动区是 prefab 里的实体节点，本类只写小结、重建 `content` 里的行；
- * prefab 未注入或引用不全时退回「代码手拼」（`buildLegacy`）。
+ * prefab 未注入或引用不全时直接抛错（fail fast，#1857 批 2）。
  */
 export default class AchievementDialog extends BaseDialog {
   /** 当前分类 */
@@ -59,7 +59,7 @@ export default class AchievementDialog extends BaseDialog {
   /** 打开 / 关闭（重复点即关闭） */
   open() {
     this.openFrame(layout, () => {
-      if (!this.mountPrefab()) this.buildLegacy();
+      if (!this.mountPrefab()) throw new Error("[achievement] AchievementDialog.prefab not injected: Game.scene achievementDialogPrefab unbound (#1857 fail fast)");
       this.unsubscribe = AchievementStore.onChange(() => this.render());
       // 默认停在「战斗」：它是玩家最先接触的一类（打怪就有）
       this.select(achievementCategories[0]);
@@ -105,30 +105,6 @@ export default class AchievementDialog extends BaseDialog {
     this.listContent = view.content;
     this.dialog!.addChild(node);
     return true;
-  }
-  /** 代码手拼路径（prefab 未注入时的兜底）：页签 + 小结 + 滚动区，与改造前逐节点一致 */
-  private buildLegacy() {
-    const dialog = this.dialog;
-    if (!dialog) return;
-    const { nodes, labels } = createTabStrip(dialog, layout.name, achievementCategories, texts.tabs, layout.tabs, (tab) =>
-      this.select(tab),
-    );
-    this.tabNodes = nodes;
-    this.tabLabels = labels;
-    // 小结与滚动区只建一次（render 只写小结 + 重建 content，与 prefab 路径同一套行为）
-    const summaryNode = UiHelper.createLabel(
-      "achievement_summary",
-      "",
-      layout.summary.color,
-      layout.summary.fontSize,
-      layout.summary.position,
-      layout.summary.size,
-    );
-    dialog.addChild(summaryNode);
-    this.summaryLabel = summaryNode.getComponent(Label);
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
-    this.listContent = list.getComponent(ScrollView)?.content ?? null;
-    dialog.addChild(list);
   }
 
   /** 关闭（订阅退掉） */

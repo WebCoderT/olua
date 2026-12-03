@@ -1,4 +1,4 @@
-import { instantiate, Label, Node, ScrollView, Size, Vec2 } from "cc";
+import {instantiate, Label, Node, Size, Vec2} from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
@@ -14,7 +14,7 @@ import {
   recycleLevelBands,
 } from "../../../configs/equipments";
 import type { EQUIPMENT_TYPE } from "../../../types/good";
-import { autoRecycleDialogLayout, uiSize } from "../../../configs/hudLayout";
+import {autoRecycleDialogLayout} from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 
@@ -72,7 +72,7 @@ export default class AutoRecycleDialog extends BaseDialog {
       this.view.recycleButton?.onTap(() => this.onRecycleClick(), this);
       this.recycleTone = this.view.recycleButton;
     } else {
-      content = this.buildLegacy(dialog);
+      throw new Error("[auto-recycle] AutoRecycleDialog.prefab not injected: Game.scene autoRecycleDialogPrefab unbound (#1857 fail fast)");
     }
     if (!content) return;
     this.listContent = content;
@@ -110,42 +110,6 @@ export default class AutoRecycleDialog extends BaseDialog {
     }
     dialog.addChild(node);
     return view;
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：说明行 + 清单滚动区 + 一键回收按钮
-   *
-   * @returns 清单要挂的内容容器（滚动区没有 content 时为 null，调用方直接放弃组装）
-   */
-  private buildLegacy(dialog: Node): Node | null {
-    const layout = autoRecycleDialogLayout;
-    // 顶部说明行
-    dialog.addChild(
-      UiHelper.createLabel(
-        `${layout.name}_hint`,
-        getText("auto_recycle_hint"),
-        layout.hint.color,
-        layout.hint.fontSize,
-        new Vec2(0, layout.hint.y),
-        new Size(layout.hint.width, layout.hint.height),
-      ),
-    );
-    // 部位 × 等级段滚动清单（部位按管理端槽位排序；没有装备数据的部位不出现）
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size, layout.list.rowSpacing, layout.list.padding);
-    dialog.addChild(list);
-    // 底部「一键回收」（两步确认）
-    const recycleButton = GameUiHelper.createToneButton(
-      layout.recycleButton.name,
-      getText("label_auto_recycle_now"),
-      layout.recycleButton.position,
-      new Size(160, 36),
-      uiSize.middleButtonFontSize,
-      "gold",
-    );
-    recycleButton.on(Node.EventType.TOUCH_END, () => this.onRecycleClick(), this);
-    dialog.addChild(recycleButton);
-    this.recycleButton = recycleButton;
-    return list.getComponent(ScrollView)?.content ?? null;
   }
 
   /**

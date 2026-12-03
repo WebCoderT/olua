@@ -532,10 +532,10 @@ try {
   // 三个编排类
   const wardrobeSource = read("assets/ui/components/dialogs/GrowthWardrobeDialog.ts");
   check("总览引擎取那一份共用 prefab（不再按 kind）", /GrowthWardrobeBody\.getPrefab\(\)/.test(wardrobeSource) && !/getPrefab\(this\.config\.kind\)/.test(wardrobeSource));
-  check("总览引擎实例化 prefab 并降级", /instantiate\(prefab\)/.test(wardrobeSource) && /console\.warn\(/.test(wardrobeSource) && /private buildLegacy\(dialog: Node, tabTexts: readonly string\[\]\)/.test(wardrobeSource));
+  check("总览引擎实例化 prefab、缺件 fail fast（#1857 批 2）", /instantiate\(prefab\)/.test(wardrobeSource) && /throw new Error\([\s\S]*fail fast/.test(wardrobeSource) && !/private buildLegacy\(/.test(wardrobeSource));
   check("总览引擎的静态件引用全部来自 Body（不再按名字取）", /this\.listContent = view\.content;/.test(wardrobeSource) && /this\.wearButton = view\.wearButton\?\.node \?\? null;/.test(wardrobeSource));
   check("总览引擎的页签走 TabBar.setup（prefab 路径，仍留 tabItems 表给重画）", /const tabBar = view\.tabBar;/.test(wardrobeSource) && /tabBar\.setup\(\{/.test(wardrobeSource) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(wardrobeSource));
-  check("总览引擎保留旧的 TabStrip / tab-kit 分叉（legacy 路径）", /TabStrip\.getPrefab\(\)/.test(wardrobeSource) && /createTabStrip\(dialog/.test(wardrobeSource));
+  check("总览引擎不再有 TabStrip / tab-kit 建条分叉（#1857 批 2）", !/TabStrip\.getPrefab\(\)/.test(wardrobeSource) && !/createTabStrip\(dialog/.test(wardrobeSource));
   check("总览引擎双按钮走 ToneButton.onTap", /view\.wearButton\?\.onTap\(\(\) => void this\.wear\("worn"\), this\)/.test(wardrobeSource));
   check("总览引擎不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(wardrobeSource), "调用点还在传页脚参数");
 
@@ -545,11 +545,11 @@ try {
 
   const achSource = read("assets/ui/components/dialogs/AchievementDialog.ts");
   check("成就窗取 prefab 走 AchievementBody.getPrefab()", /AchievementBody\.getPrefab\(\)/.test(achSource));
-  check("成就窗实例化 prefab 并降级", /instantiate\(prefab\)/.test(achSource) && /console\.warn\(/.test(achSource) && /private buildLegacy\(\)/.test(achSource));
+  check("成就窗实例化 prefab、缺件 fail fast（#1857 批 2）", /instantiate\(prefab\)/.test(achSource) && /throw new Error\([\s\S]*fail fast/.test(achSource) && !/private buildLegacy\(/.test(achSource));
   check("成就窗页签走 TabBar.setup + Body.tabOf", /const tabBar = view\.tabBar;/.test(achSource) && /tabBar\.setup\(\{/.test(achSource) && /const item = view\.tabOf\(category\)/.test(achSource));
   check("成就窗小结走 Body 写入口", /if \(this\.view\) this\.view\.setSummary\(text\)/.test(achSource));
   check("成就窗 render 只重建 content（不再 clearChildren(body)）", /clearChildren\(content\)/.test(achSource) && !/clearChildren\(body\)/.test(achSource));
-  check("成就窗仍保留旧 createTabStrip（legacy 路径）", /createTabStrip\(dialog/.test(achSource));
+  check("成就窗不再有 createTabStrip 建条路径（#1857 批 2）", !/createTabStrip\(/.test(achSource));
 
   //#endregion
 

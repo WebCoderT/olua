@@ -203,8 +203,8 @@ try {
   if (sceneMatch) check("场景 uuid == prefab meta", sceneMatch[1] === meta.uuid, `${sceneMatch[1]} ≠ ${meta.uuid}`);
 
   check("弹窗实例化 prefab（不是手拼）", /instantiate\(prefab\)/.test(dialog));
-  check("弹窗缺 prefab 时 console.warn + 降级", /WorldMapBody\.getPrefab\(\)/.test(dialog) && /console\.warn\("\[world-map\]/.test(dialog) && /this\.buildLegacy\(dialog\)/.test(dialog));
-  check("弹窗保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\)/.test(dialog));
+  check("弹窗缺 prefab 时 fail fast（#1857 批 2）", /WorldMapBody\.getPrefab\(\)/.test(dialog) && /throw new Error\([\s\S]*fail fast/.test(dialog) && !/this\.buildLegacy\(/.test(dialog));
+  check("弹窗不再有 buildLegacy（fail fast）", !/private buildLegacy\(/.test(dialog));
   check("prefab 路径往地图区绘制", /this\.paintRoute\(mapArea\)/.test(dialog) && /this\.paintNodes\(mapArea\)/.test(dialog));
   check("卡片由 WorldMapBody 建（不重建静态件）", /view\.buildCards\(this\.deriveCards\(\)\)/.test(dialog));
   check("「你在」条走 bodyView.setHere", /this\.bodyView\.setHere\(text, color, goText\)/.test(dialog));

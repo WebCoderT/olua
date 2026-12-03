@@ -1,9 +1,7 @@
-import { EventTouch, Graphics, instantiate, Label, Node, Size, UITransform } from "cc";
-import UiHelper from "../../helpers/UiHelper";
+import {EventTouch, instantiate, Node, UITransform} from "cc";
+
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { confirmDialogLayout } from "../../../configs/hudLayout";
-import { T } from "../../../configs/layout/tokens";
-import { getText } from "../../../configs/texts";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import ConfirmDialogBody from "./ConfirmDialogBody";
@@ -44,7 +42,7 @@ export interface ConfirmDialogOptions {
  * 关闭键 / 正文 / 双按钮），由场景的 `confirmDialogPrefab` 字段静态注入
  * （游戏内由 `Game.start` 注入，选角页由 `RoleSelector.start` 注入）。
  * 本类只剩「全屏节点 + 输入归属 + 回调」，几何与配色全在 prefab（编辑器里可改）。
- * 未注入或 @property 引用不全时退回 `buildLegacy` 的代码工厂 —— 确认框不能打不开。
+ * 未注入或 @property 引用不全时直接抛错（fail fast，#1857 批 2）—— 宁可暴露绑定缺失，也不画第二套确认框。
  */
 export default class ConfirmDialog extends Node {
   /** 点「确定」的回调（构造时注入，见 ConfirmDialogOptions） */
@@ -61,7 +59,7 @@ export default class ConfirmDialog extends Node {
     // 全屏尺寸 = 设计分辨率：遮罩覆盖整个屏幕，兼作下层点击的拦截层
     const screenSize = designResolution;
     this.addComponent(UITransform).setContentSize(screenSize.width, screenSize.height);
-    if (!this.mountPrefab(options)) this.buildLegacy(options);
+    if (!this.mountPrefab(options)) throw new Error("[confirm] ConfirmDialog.prefab not injected: Game.scene confirmDialogPrefab unbound (#1857 fail fast)");
     this.setupInputOwnership();
   }
 
@@ -98,57 +96,6 @@ export default class ConfirmDialog extends Node {
     return true;
   }
 
-  /** 旧路径：代码手拼遮罩 / 面板 / 文案 / 三枚键（prefab 缺失时的降级，行为与改造前一致） */
-  private buildLegacy(options: ConfirmDialogOptions) {
-    const layout = confirmDialogLayout;
-    // 全屏遮罩：覆盖整个屏幕（黑色半透明，兼作下层点击的拦截层）
-    const screenSize = designResolution;
-    const mask = new Node("confirm_mask");
-    const graphics = mask.addComponent(Graphics);
-    graphics.fillColor = layout.maskColor;
-    graphics.rect(-screenSize.width / 2, -screenSize.height / 2, screenSize.width, screenSize.height);
-    graphics.fill();
-    this.addChild(mask);
-    // 居中面板：标题 + 金下划线 / 正文 / 确定 · 取消 / 右上角关闭（全部按稿 20-overlay 的 CONFIRM）
-    const panel = GameUiHelper.createDialogPanel(layout.panel.name, layout.panel.size);
-    this.addChild(panel);
-    panel.addChild(UiHelper.createLabel(layout.title.name, options.title, layout.title.color, layout.title.fontSize, layout.title.position, layout.title.size));
-    const underline = UiHelper.createNode(`${layout.panel.name}_underline`, layout.titleUnderline.position, layout.titleUnderline.size);
-    const underlineGraphics = underline.addComponent(Graphics);
-    underlineGraphics.fillColor = T.gold[3];
-    underlineGraphics.rect(-layout.titleUnderline.size.width / 2, -layout.titleUnderline.size.height / 2, layout.titleUnderline.size.width, layout.titleUnderline.size.height);
-    underlineGraphics.fill();
-    panel.addChild(underline);
-    // 右上角关闭（ghost「×」）：与「取消」同义 —— 点哪个都不动数据
-    const closeLayout = layout.closeButton;
-    const closeButton = GameUiHelper.createToneButton(closeLayout.name, getText("label_close"), closeLayout.position, closeLayout.size, closeLayout.fontSize, "ghost");
-    closeButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleCancel), this);
-    panel.addChild(closeButton);
-    panel.addChild(this.createMessage(options.message));
-    // 确定 = 危险朱红（稿 .btn--danger），取消 = ghost（稿 .btn--ghost）
-    const confirmButton = GameUiHelper.createToneButton(layout.confirmButton.name, options.confirmText, layout.confirmButton.position, layout.confirmButton.size, layout.confirmButton.fontSize, "danger");
-    const cancelButton = GameUiHelper.createToneButton(layout.cancelButton.name, options.cancelText, layout.cancelButton.position, layout.cancelButton.size, layout.cancelButton.fontSize, "ghost");
-    confirmButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleConfirm), this);
-    cancelButton.on(Node.EventType.TOUCH_END, () => this.finish(this.handleCancel), this);
-    panel.addChild(confirmButton);
-    panel.addChild(cancelButton);
-  }
-
-  /** 正文（旧路径：宽度固定、高度按内容自适应 —— prefab 里这两个口径写在 Label 上） */
-  private createMessage(text: string) {
-    const layout = confirmDialogLayout.message;
-    const node = UiHelper.createLabel(layout.name, text, layout.color, layout.fontSize, layout.position, new Size(layout.width, 0));
-    const label = node.getComponent(Label)!;
-    label.lineHeight = layout.lineHeight;
-    label.overflow = Label.Overflow.RESIZE_HEIGHT;
-    label.enableWrapText = true;
-    return node;
-  }
-
-  /**
-   * 收尾：**先关掉自己再执行回调** —— 回调里要刷新界面（丢弃会重建背包格子），
-   * 确认框先消失才不会盖在刷新过程中；先关也顺手挡住「同一帧内连点两次」重复执行
-   */
   private finish(handler: () => void) {
     this.destroy();
     handler();

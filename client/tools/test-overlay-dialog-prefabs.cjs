@@ -328,10 +328,15 @@ try {
     const getter = key === "confirm" ? "ConfirmDialogBody" : key === "death" ? "DeathDialogBody" : "AnnouncementNoticeBody";
     check(`${key}：取 prefab 走 Body.getPrefab`, new RegExp(`${getter}\\.getPrefab\\(\\)`).test(src));
     check(`${key}：实例化 prefab`, /instantiate\(prefab\)/.test(src));
-    check(`${key}：缺件 console.warn 后降级`, /console\.warn\("/.test(src));
+    if (key === "notice") {
+      // 公告提醒不在批 2 范围（createLegacy 仍是唯一降级），保留原断言
+      check(`${key}：缺件 console.warn 后降级`, /console\.warn\("/.test(src));
+    } else {
+      check(`${key}：缺件 fail fast`, /throw new Error\([\s\S]*fail fast/.test(src));
+    }
   }
-  check("确认框保留旧路径 buildLegacy", /private buildLegacy\(options: ConfirmDialogOptions\)/.test(dialogSources.confirm));
-  check("死亡弹窗保留旧路径 buildLegacy", /private buildLegacy\(callbacks: DeathDialogCallbacks\)/.test(dialogSources.death));
+  check("确认框缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.confirm) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.confirm));
+  check("死亡弹窗缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.death) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.death));
   check("公告提醒保留旧路径 createLegacy", /private createLegacy\(views: AnnouncementView\[\]\): Node/.test(dialogSources.notice));
 
   check("ToneButton 提供 onTap（prefab 按钮的点击入口）", /public onTap\(handler: \(\) => void, target\?: unknown\): void/.test(toneButtonSrc));

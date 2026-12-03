@@ -446,9 +446,9 @@ try {
   // 快捷键设置弹窗已删（#1837）：设键唯一入口 = SkillRow 图标拖到 ShortcutKeyBar
   check("快捷键弹窗已删：Game 不再注入 SkillShortcutSettingBody", !/SkillShortcutSettingBody/.test(game));
   check("快捷键弹窗已删：SkillListDialog 不再持有子弹窗", !/SkillShortcutSettingDialog/.test(dialogSources.skillList));
-  check("自动使用保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node, empty: boolean\): Node \| null/.test(dialogSources.autoUse));
+  check("自动使用缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.autoUse) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.autoUse));
   check("自动使用空态走 Body.setEmpty", /view\.setEmpty\(/.test(dialogSources.autoUse));
-  check("仓库保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \| null/.test(dialogSources.warehouse));
+  check("仓库缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.warehouse) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.warehouse));
   check("仓库网格挂内容容器（修正：改造前挂视口，滚不动）", /host\?\.addChild\(this\.grid\)/.test(dialogSources.warehouse));
   check("仓库不再把网格挂在滚动视口上", !/scroll\.addChild\(this\.grid\)/.test(dialogSources.warehouse));
   check("仓库不再传页脚文案（#1673）", !/footTexts|footTextWidth/.test(dialogSources.warehouse), "调用点还在传页脚参数");

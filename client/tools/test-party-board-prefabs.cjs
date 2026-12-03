@@ -459,8 +459,8 @@ try {
 
   const boardSource = read("assets/ui/components/dialogs/AnnouncementBoardDialog.ts");
   check("公告板取 prefab 走 AnnouncementBoardBody.getPrefab()", /AnnouncementBoardBody\.getPrefab\(\)/.test(boardSource));
-  check("公告板实例化 prefab 并降级", /instantiate\(prefab\)/.test(boardSource) && /console\.warn\(/.test(boardSource) && /if \(!this\.mountPrefab\(dialog\)\) this\.buildLegacy\(dialog\)/.test(boardSource));
-  check("公告板旧建节点那段抽成 buildLegacy(dialog)", /private buildLegacy\(dialog: Node\)/.test(boardSource));
+  check("公告板实例化 prefab、缺件 fail fast（#1857 批 2）", /instantiate\(prefab\)/.test(boardSource) && /throw new Error\([\s\S]*fail fast/.test(boardSource) && !/buildLegacy\(/.test(boardSource));
+  check("公告板不再有 buildLegacy（fail fast）", !/private buildLegacy\(/.test(boardSource));
   check("公告板引用全部来自 Body（不再按名字取节点）", /this\.listContent = view\.listContent;/.test(boardSource) && /this\.bodyContent = view\.bodyContent;/.test(boardSource));
 
   for (const [field, prefabName] of [

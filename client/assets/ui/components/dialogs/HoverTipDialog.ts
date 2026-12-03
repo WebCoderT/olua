@@ -1,6 +1,5 @@
 import { isValid, Label, Node, UITransform } from "cc";
 import { hoverTipLayout } from "../../../configs/hudLayout";
-import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import HoverTipBody from "./HoverTipBody";
@@ -43,11 +42,7 @@ export default class HoverTipDialog {
       this.estimatedHeight = mounted.contentHeight;
       return;
     }
-    // prefab 未注入 / 引用不全：退回代码手拼（与改造前逐行一致，保证悬停永远有得看）
-    const legacy = this.buildLegacy(data);
-    this.node = legacy.node;
-    this.dynamicLabel = legacy.dynamicLabel;
-    this.estimatedHeight = legacy.contentHeight;
+    throw new Error("[hover-tip] HoverTipDialog.prefab not injected: Game.scene hoverTipDialogPrefab unbound (#1857 fail fast)");
   }
 
   /** 刷新动态行文案（剩余时间/冷却剩余） */
@@ -118,38 +113,5 @@ export default class HoverTipDialog {
     }
     const x = Math.min(Math.max(centerX, -halfWidth + screenMargin + width / 2), halfWidth - screenMargin - width / 2);
     this.node.setPosition(x, y, 0);
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：与改造前逐行一致
-   *
-   * 内容高度估算口径同 `HoverTipBody.build`：内边距 ×2 + 标题行 + 眉题 + 各行 + 描述。
-   */
-  private buildLegacy(data: HoverTipData) {
-    const node = new Node(hoverTipLayout.name);
-    GameUiHelper.applyHoverTipBodyStyle(node);
-    let contentHeight = hoverTipLayout.padding * 2 + hoverTipLayout.title.iconSize.height;
-    node.addChild(GameUiHelper.createHoverTipTitle(data.title, data.icon));
-    const rows = [...data.rows, ...(data.dynamicRow !== undefined ? [data.dynamicRow] : [])];
-    let dynamicLabel: Label | null = null;
-    rows.forEach((row) => {
-      const label = GameUiHelper.createHoverTipRow(row);
-      if (row === data.dynamicRow) dynamicLabel = label.getComponent(Label);
-      node.addChild(label);
-      contentHeight += hoverTipLayout.row.size.height + hoverTipLayout.rowSpacing;
-    });
-    if (data.description) {
-      node.addChild(GameUiHelper.createHoverTipDescription(data.description));
-      contentHeight += this.estimateDescriptionHeight(data.description) + hoverTipLayout.rowSpacing;
-    }
-    return { node, dynamicLabel, contentHeight };
-  }
-
-  /** 描述高度估算（Layout 自适应前的摆放依据）：按 12px 字宽 ÷ 行宽估算行数，最多 4 行 */
-  private estimateDescriptionHeight(text: string) {
-    const { fontSize, lineHeight, size } = hoverTipLayout.description;
-    const charsPerLine = Math.max(1, Math.floor(size.width / fontSize));
-    const lines = Math.min(4, Math.max(1, Math.ceil(text.length / charsPerLine)));
-    return lines * lineHeight;
   }
 }

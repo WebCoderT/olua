@@ -1,12 +1,8 @@
-import { EditBox, EventTouch, Graphics, isValid, Label, Node, UITransform, Vec2 } from "cc";
+import {EventTouch, isValid, Node} from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import SoundManager from "../../core/SoundManager";
-import UiHelper from "../../helpers/UiHelper";
 import LayerManager from "../../core/LayerManager";
-import { reportCategories, reportDialogLayout as layout } from "../../../configs/hudLayout";
 import { SocialApi } from "../../utils/net/Api";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { designResolution } from "../../utils/layout/ScreenLayout";
 import ReportDialogBody from "./ReportDialogBody";
 
 /** 打开举报框的入参 */
@@ -41,7 +37,7 @@ export interface ReportDialogOptions {
  * 对外只保留 `static open` 与 `close`（`SocialDialog` 的调用点零改动）。
  *
  * 交互状态（选中类别 / 输入框）在 Body 里；门面只负责「发请求 + 关自己 + 回调」。
- * prefab 未注入或引用不全时退回代码手拼（`buildLegacy`），两条路径共用 `submit`。
+ * prefab 未注入或引用不全时直接抛错（fail fast，#1857 批 2），提交仍走同一份 `submit`。
  */
 export default class ReportDialog {
   /** 整块弹窗的根节点（prefab 实例或代码手拼） */
@@ -49,14 +45,6 @@ export default class ReportDialog {
 
   private readonly targetRoleId: string;
   private readonly onSubmitted?: () => void;
-
-  /** 手拼路径：当前选中的类别下标（默认第一项） */
-  private selected = 0;
-  /** 手拼路径：类别按钮本体与文字（选中态要重画） */
-  private categoryNodes: Node[] = [];
-  private categoryLabels: Node[] = [];
-  /** 手拼路径：补充说明输入框 */
-  private reasonBox: EditBox | null = null;
 
   constructor(options: ReportDialogOptions) {
     this.targetRoleId = options.targetRoleId;
@@ -69,7 +57,7 @@ export default class ReportDialog {
     if (mounted) {
       this.node = mounted.node;
     } else {
-      this.node = this.buildLegacy(options);
+      throw new Error("[report] ReportDialog.prefab not injected: Game.scene reportDialogPrefab unbound (#1857 fail fast)");
     }
     // 与确认框同一套输入独占：触摸停冒泡 + 鼠标命中即中断 + 按下时浮到最上层
     // （Body.onLoad 已登记过一次鼠标通道，这里幂等；冒泡必须在这里停，组件里不做）
@@ -91,124 +79,7 @@ export default class ReportDialog {
     if (isValid(this.node)) this.node.destroy();
   }
 
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：与改造前逐节点一致
-   *
-   * 类别按钮的手画两态（选中金底深字 / 未选中暗底 + 1px 边框）保留在这里 —— prefab 路径
-   * 用 `TabItem` 画同一套观感，两条路径的视觉来源不同但结果相同。
-   */
-  private buildLegacy(options: ReportDialogOptions): Node {
-    const dialog = new Node(layout.name);
-    const screen = designResolution;
-    dialog.addComponent(UITransform).setContentSize(screen.width, screen.height);
-    const mask = new Node(`${layout.name}_mask`);
-    const graphics = mask.addComponent(Graphics);
-    graphics.fillColor = layout.maskColor;
-    graphics.rect(-screen.width / 2, -screen.height / 2, screen.width, screen.height);
-    graphics.fill();
-    dialog.addChild(mask);
-
-    const panel = GameUiHelper.createDialogPanel(layout.panel.name, layout.panel.size);
-    dialog.addChild(panel);
-    const title = UiHelper.createLabel(
-      layout.title.name,
-      layout.texts.title.split("{name}").join(options.targetName),
-      layout.title.color,
-      layout.title.fontSize,
-      layout.title.position,
-      layout.title.size,
-    );
-    panel.addChild(title);
-    panel.addChild(
-      UiHelper.createLabel(layout.hint.name, layout.texts.hint, layout.hint.color, layout.hint.fontSize, layout.hint.position, layout.hint.size),
-    );
-    this.createCategoriesLegacy(panel);
-    const reason = UiHelper.createInputBox(layout.reason.name, layout.texts.reasonPlaceholder, layout.reason.position, layout.reason.size);
-    this.reasonBox = reason.getComponent(EditBox);
-    panel.addChild(reason);
-    const submit = GameUiHelper.createMiddleButton(layout.submitButton.name, layout.texts.submit, layout.submitButton.position);
-    submit.on(Node.EventType.TOUCH_END, () => void this.submitLegacy(), this);
-    panel.addChild(submit);
-    const cancel = GameUiHelper.createMiddleButton(layout.cancelButton.name, layout.texts.cancel, layout.cancelButton.position);
-    cancel.on(Node.EventType.TOUCH_END, () => this.close(), this);
-    panel.addChild(cancel);
-    return dialog;
-  }
-
-  //#region 类别选择（手拼路径）
-
-  private createCategoriesLegacy(panel: Node) {
-    layout.texts.categories.forEach((text, index) => {
-      const node = UiHelper.createNode(
-        `${layout.name}_category_${reportCategories[index]}`,
-        new Vec2(layout.category.columns[index], layout.category.y),
-        layout.category.size,
-      );
-      node.addComponent(Graphics);
-      const label = UiHelper.createLabel(
-        `${layout.name}_category_${reportCategories[index]}_label`,
-        text,
-        layout.category.idleText,
-        layout.category.fontSize,
-        new Vec2(),
-        layout.category.size,
-      );
-      node.addChild(label);
-      node.on(Node.EventType.TOUCH_END, () => this.selectCategory(index), this);
-      SoundManager.bindClick(node);
-      blockClickThrough(node);
-      panel.addChild(node);
-      this.categoryNodes.push(node);
-      this.categoryLabels.push(label);
-    });
-    this.paintCategories();
-  }
-
-  private selectCategory(index: number) {
-    if (this.selected === index) return;
-    this.selected = index;
-    this.paintCategories();
-  }
-
-  /** 选中 = 金色实底深色字，未选中 = 暗底灰字（与社交弹窗的页签同一套观感） */
-  private paintCategories() {
-    this.categoryNodes.forEach((node, index) => {
-      const active = index === this.selected;
-      const graphics = node.getComponent(Graphics);
-      if (graphics) {
-        graphics.clear();
-        const half = layout.category.size;
-        if (!active) {
-          // 未选中：暗底 + 1px 边框（stroke 实机不渲染，走「填两块」）
-          UiHelper.paintRoundedPanel(graphics, half, layout.category.radius, layout.category.idleFill, layout.category.idleBorder);
-        } else {
-          graphics.fillColor = layout.category.activeFill;
-          graphics.roundRect(-half.width / 2, -half.height / 2, half.width, half.height, layout.category.radius);
-          graphics.fill();
-        }
-      }
-      const label = this.categoryLabels[index]?.getComponent(Label);
-      if (label) label.color = active ? layout.category.activeText : layout.category.idleText;
-    });
-  }
-
-  //#endregion
-
-  //#region 提交
-
-  /** 手拼路径的提交：类别与说明从自己的控件上取 */
-  private submitLegacy(): void {
-    const reason = (this.reasonBox?.string ?? "").trim();
-    void this.submit(reportCategories[this.selected], reason);
-  }
-
-  /**
-   * 提交举报（两条路径共用）
-   *
-   * **先关自己再回调**（与 ConfirmDialog.finish 同一口径）：回调里要刷新面板，
-   * 弹窗先消失才不会盖在刷新过程中；顺带挡住「同一帧内连点两次提交」。
-   * 失败时**不关**：类别与说明还在，玩家可以直接重试（错误提示由请求层统一弹）。
-   */
+  /** 提交举报（先关自己再回调，失败保持打开可重试） */
   private async submit(category: string, reason: string): Promise<void> {
     try {
       await SocialApi.report({ roleId: this.targetRoleId, category, reason });
@@ -218,8 +89,6 @@ export default class ReportDialog {
       /* 失败保持打开：类别与说明没丢，可以直接再点一次 */
     }
   }
-
-  //#endregion
 
   private stopTouchBubble(event: EventTouch) {
     event.propagationStopped = true;

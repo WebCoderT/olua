@@ -1,7 +1,5 @@
-import { instantiate, Node, ScrollView, Size, Vec2 } from "cc";
+import {instantiate, Node} from "cc";
 import StorageManager from "../../core/StorageManager";
-import GameUiHelper from "../../helpers/GameUiHelper";
-import UiHelper from "../../helpers/UiHelper";
 import BaseDialog from "./dialog-kit";
 import { appendCheckGrid } from "../panel/CheckRow";
 import { items } from "../../../configs/items";
@@ -50,7 +48,8 @@ export default class AutoUseDialog extends BaseDialog {
       (good) => !!good.id && !isEquipment(good) && (isDrug(good) || isMoneyItem(good) || isLevelScroll(good)),
     );
     const view = this.mountPrefab(dialog, usable.length === 0);
-    const content = view ? view.content : this.buildLegacy(dialog, usable.length === 0);
+    if (!view) throw new Error("[auto-use] AutoUseDialog.prefab not injected: Game.scene autoUseDialogPrefab unbound (#1857 fail fast)");
+    const content = view.content;
     if (!content || !usable.length) return;
     // 一行三列（#1304）：物品一多，单列要滚很久；勾选行本身仍是整行可点的 CheckRow
     appendCheckGrid(content, {
@@ -97,41 +96,5 @@ export default class AutoUseDialog extends BaseDialog {
     else view.setEmpty(false);
     dialog.addChild(node);
     return view;
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：说明行 + 滚动清单（空列表时补空态）
-   *
-   * @returns 勾选网格要挂的内容容器；空列表时返回 null（没有网格可填）
-   */
-  private buildLegacy(dialog: Node, empty: boolean): Node | null {
-    const layout = autoUseDialogLayout;
-    // 顶部说明行
-    dialog.addChild(
-      UiHelper.createLabel(
-        `${layout.name}_hint`,
-        getText("auto_use_hint"),
-        layout.hint.color,
-        layout.hint.fontSize,
-        new Vec2(0, layout.hint.y),
-        new Size(layout.hint.width, layout.hint.height),
-      ),
-    );
-    if (empty) {
-      dialog.addChild(
-        UiHelper.createLabel(
-          `${layout.name}_empty`,
-          getText("auto_use_empty_list"),
-          layout.emptyTip.color,
-          layout.emptyTip.fontSize,
-          layout.emptyTip.position,
-          layout.emptyTip.size,
-        ),
-      );
-      return null;
-    }
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size, layout.list.rowSpacing, layout.list.padding);
-    dialog.addChild(list);
-    return list.getComponent(ScrollView)?.content ?? null;
   }
 }

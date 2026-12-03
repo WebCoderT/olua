@@ -1,4 +1,4 @@
-import { instantiate, Label, isValid, Node, ScrollView, Sprite, Vec2 } from "cc";
+import {instantiate, Label, isValid, Node, Sprite, Vec2} from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
@@ -74,7 +74,7 @@ export default class TitleUpgradeDialog {
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.upgradeButton?.onTap(() => this.upgrade(), this);
     } else {
-      this.buildLegacy(dialog);
+      throw new Error("[title-upgrade] TitleUpgradeDialog.prefab not injected: Game.scene titleUpgradeDialogPrefab unbound (#1857 fail fast)");
     }
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
     adoptNestedShell(dialog);
@@ -102,44 +102,6 @@ export default class TitleUpgradeDialog {
     }
     dialog.addChild(node);
     return view;
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
-   *
-   * 建完把各部件记进字段（refresh 两条路径共用同一批字段）。
-   */
-  private buildLegacy(dialog: Node) {
-    // 中栏容器（稿 .gcenter：边框 + 深底，垫在名牌动画与文字之下）
-    dialog.addChild(GameUiHelper.createGrowthCenter("title_center", layout.center));
-    // 左：称号等级列表（可上下滑动）
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size, layout.list.gap, 3);
-    this.listContent = list.getComponent(ScrollView).content;
-    dialog.addChild(list);
-    // 中：称号动画与信息（槽位节点内容随选中等级重建）
-    this.animationSlot = UiHelper.createGroupNode("title_animation_slot", layout.animation.position);
-    dialog.addChild(this.animationSlot);
-    this.infoSlot = UiHelper.createGroupNode("title_info_slot", new Vec2());
-    dialog.addChild(this.infoSlot);
-    // 右：属性面板 / 消耗与余额 / 提示行 / 升级按钮（稿 .gside 与 .gcost）
-    this.attributeSlot = UiHelper.createGroupNode("title_attribute_slot", layout.attribute.position);
-    dialog.addChild(this.attributeSlot);
-    dialog.addChild(GameUiHelper.createGrowthCostDivider("title_cost_divider", layout.cost));
-    dialog.addChild(GameUiHelper.createGrowthCostRow("title_cost", getText("label_growth_cost"), getText("label_growth_cost_none"), layout.cost.costY, layout.cost));
-    dialog.addChild(GameUiHelper.createGrowthCostRow("title_balance", getText("label_growth_balance"), "", layout.cost.balanceY, layout.cost));
-    this.costValue = dialog.getChildByName("title_cost")?.getChildByName("title_cost_value")?.getComponent(Label) ?? null;
-    this.bindGoldLabel = dialog.getChildByName("title_balance")?.getChildByName("title_balance_value")?.getComponent(Label) ?? null;
-    dialog.addChild(GameUiHelper.createGrowthShowline("title_showline", layout.showline.text, layout.showline));
-    this.upgradeButton = GameUiHelper.createToneButton(
-      "title_upgrade_button",
-      layout.upgradeButton.text,
-      layout.upgradeButton.position,
-      layout.upgradeButton.size,
-      layout.upgradeButton.fontSize,
-      "primary",
-    );
-    this.upgradeButton.on(Node.EventType.TOUCH_END, () => this.upgrade(), this);
-    dialog.addChild(this.upgradeButton);
   }
 
   /**

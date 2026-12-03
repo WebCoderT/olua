@@ -760,7 +760,7 @@ try {
     check(`生成器分组文案「${group.label}」在服务端常量里有`, serverMapConfig.includes(`"${group.label}"`));
   }
   check("悬停条是门面：持有 node 而不是继承 Node", /export default class HoverTipDialog \{/.test(dialogSources.hoverTip) && /public readonly node: Node/.test(dialogSources.hoverTip));
-  check("悬停条保留旧路径 buildLegacy", /private buildLegacy\(data: HoverTipData\)/.test(dialogSources.hoverTip));
+  check("悬停条缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.hoverTip) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.hoverTip));
   check("悬停条门面自己判有效 / 销毁（不是 Node）", /isValidNode\(\): boolean/.test(dialogSources.hoverTip) && /destroy\(\): void/.test(dialogSources.hoverTip));
   check("悬停条按模板克隆信息行与描述", /cloneLabel\(this\.rowTemplate/.test(bodySources.hoverTip) && /cloneLabel\(this\.descriptionTemplate/.test(bodySources.hoverTip));
   check("悬停条 prefab 实例化后自检（缺件退回手拼）", /public static mount\(data: HoverTipData\): HoverTipMount \| null/.test(bodySources.hoverTip));

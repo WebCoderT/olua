@@ -414,13 +414,18 @@ try {
     const bodySource = read(`assets/ui/components/dialogs/${kind.body}.ts`);
     check(`${kind.key}：取 prefab 走 ${kind.body}.getPrefab()`, new RegExp(`${kind.body}\\.getPrefab\\(\\)`).test(dialogSource));
     check(`${kind.key}：实例化 prefab`, /instantiate\(prefab\)/.test(dialogSource));
-    check(`${kind.key}：缺件 console.warn`, /console\.warn\(/.test(dialogSource));
+    if (kind.prefabOnly) {
+      // #1787：转生窗不在批 2 范围（早已 prefab 唯一形态），仍走「销毁外壳不出窗」口径
+      check(`${kind.key}：缺件按 #1787 口径处理`, /console\.warn\(/.test(dialogSource));
+    } else {
+      check(`${kind.key}：缺件 fail fast`, /throw new Error\([\s\S]*fail fast/.test(dialogSource));
+    }
     if (kind.prefabOnly) {
       // #1787：转生窗没有手拼兜底（prefab 是唯一形态）——缺件时宁可不出窗
       check(`${kind.key}：不保留旧路径 buildLegacy`, !/buildLegacy/.test(dialogSource), "又长出手拼路径了");
       check(`${kind.key}：缺件时销毁外壳不出窗`, /dialog\.destroy\(\);\s*\n\s*return;/.test(dialogSource));
     } else {
-      check(`${kind.key}：保留旧路径 buildLegacy`, /private buildLegacy\(dialog: Node\)/.test(dialogSource));
+      check(`${kind.key}：不再有 buildLegacy（fail fast）`, !/buildLegacy/.test(dialogSource));
     }
     check(
       `${kind.key}：消耗 / 余额读 Body（不再按名字从弹窗取）`,

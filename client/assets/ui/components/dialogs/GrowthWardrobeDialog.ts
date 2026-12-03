@@ -1,20 +1,20 @@
-import { Label, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import {Label, Node, Size, Vec2, instantiate, isValid} from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import UiHelper from "../../helpers/UiHelper";
-import { blockClickThrough } from "../../utils/input/UiHit";
+
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/layout/icons";
-import { createTabStrip, paintTabStrip } from "./tab-kit";
+import {paintTabStrip} from "./tab-kit";
 import { adoptNestedShell } from "./dialog-kit";
 import TabStrip from "./TabStrip";
 import TabItem from "./TabItem";
 import GrowthWardrobeBody from "./GrowthWardrobeBody";
-import GlassPanel from "../common/GlassPanel";
+
 import ToneButton from "../common/ToneButton";
-import type { ToneKey } from "../../../configs/layout/sizes";
+
 import { getText } from "../../../configs/texts";
 import { titleWardrobeLayout } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
@@ -87,7 +87,7 @@ export interface GrowthWardrobeConfig {
  *
  * #1607 批 3d 起内容层优先来自 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`
  * （同一份 prefab + 同一个 `GrowthWardrobeBody`，两窗只差 `GrowthWardrobeConfig`，#1689 合并）；
- * prefab 未注入或引用不全时退回原来的「代码手拼」路径（`buildLegacy`）。
+ * prefab 未注入或引用不全时直接抛错（fail fast，#1857 批 2）。
  */
 export class GrowthWardrobeDialog {
   /** 当前预览的档位（0 = 「不佩戴」空卡；点击左侧卡片切换） */
@@ -112,39 +112,6 @@ export class GrowthWardrobeDialog {
   private view: GrowthWardrobeBody | null = null;
 
   constructor(private readonly config: GrowthWardrobeConfig) {}
-
-  /** 组件库基础件（#1422）：玻璃底板 instantiate——位置/尺寸调用方给，配色归 GlassPanel.prefab 的 @property */
-  private makeGlassPanel(name: string, spec: { position: Vec2; size: Size }): Node {
-    const prefab = GlassPanel.getPrefab();
-    if (!prefab) {
-      throw new Error("GlassPanel.prefab 未注入：请确认 Game 场景 Game 组件的 glassPanelPrefab 字段已绑定（#1422）");
-    }
-    const node = instantiate(prefab);
-    node.name = name;
-    node.setPosition(spec.position.x, spec.position.y, 0);
-    node.getComponent(UITransform)!.setContentSize(spec.size.width, spec.size.height);
-    return node;
-  }
-
-  /** 组件库基础件（#1422）：tone 按钮 instantiate——档位/尺寸/文案调用方给，配色归 ToneButton.prefab 的 tone 映射 */
-  private makeToneButton(name: string, text: string, position: Vec2, size: Size, fontSize: number, tone: ToneKey): Node {
-    const prefab = ToneButton.getPrefab();
-    if (!prefab) {
-      throw new Error("ToneButton.prefab 未注入：请确认 Game 场景 Game 组件的 toneButtonPrefab 字段已绑定（#1422）");
-    }
-    const node = instantiate(prefab);
-    node.name = name;
-    node.setPosition(position.x, position.y, 0);
-    node.getComponent(UITransform)!.setContentSize(size.width, size.height);
-    const button = node.getComponent(ToneButton)!;
-    button.fontSize = fontSize;
-    button.setTone(tone);
-    button.setText(text);
-    // 鼠标通道命中拦截：ToneButton.start 里也拦（组件自足），这里显式再拦一次是幂等的
-    // （blockClickThrough 对同一节点只登记一次），也让点击穿透审计在调用点可见（旧 createPlateButton 同款）
-    blockClickThrough(node);
-    return node;
-  }
 
   /** 打开弹窗（默认选中当前佩戴档；没佩戴时停在当前生效档，再没有则「不佩戴」空卡） */
   open() {
@@ -171,7 +138,7 @@ export class GrowthWardrobeDialog {
     const tabTexts = [getText("label_wardrobe_tab_all", { count: `${catalog.length}` }), getText("label_wardrobe_tab_owned", { count: `${ownedCount}` })];
     this.view = this.mountPrefab(dialog);
     if (this.view) this.mountFromPrefab(tabTexts);
-    else this.buildLegacy(dialog, tabTexts);
+    else throw new Error("[growth-wardrobe] GrowthWardrobeDialog.prefab not injected: Game.scene growthWardrobeDialogPrefab unbound (#1857 fail fast)");
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
     adoptNestedShell(dialog);
     LayerManager.addDialogToUILayer(dialog);
@@ -232,58 +199,6 @@ export class GrowthWardrobeDialog {
     view.effectiveButton?.onTap(() => void this.wear("effective"), this);
     // 提示行文案在 layout 里（prefab 里烘的是同一份，运行时再写一次，防配置改动后漂移）
     view.setShowline(this.config.layout.showline.text);
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 页签 / 列表 / 槽位 / 分隔线 / 双按钮 / 提示行
-   *
-   * 与改造前逐节点一致；页签仍按 `config.tabStripPrefab` 分叉（称号走 TabBar.prefab，元神走 tab-kit）。
-   */
-  private buildLegacy(dialog: Node, tabTexts: readonly string[]) {
-    const layout = this.config.layout;
-    // 中栏容器（稿 .wcenter：#1422 起玻璃底板来自 GlassPanel.prefab，配色归 prefab 的 @property）
-    dialog.addChild(this.makeGlassPanel("wardrobe_center", layout.center));
-    // 左：页签（全部 / 已获得）——#1417 起 config.tabStripPrefab 的弹窗走 TabBar.prefab 骨架
-    // （条根摆位 = 布局 columns 首尾中心的中点，条内居中排布正好落回原 columns），其余走 tab-kit 代码路径
-    const wardrobeTabs = ["all", "owned"] as const;
-    if (this.config.tabStripPrefab) {
-      const prefab = TabStrip.getPrefab();
-      if (!prefab) {
-        throw new Error("TabBar.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
-      }
-      const stripNode = instantiate(prefab);
-      stripNode.name = `${layout.list.name}_tabs`;
-      // 条根摆到布局 columns 的中点上，条内居中排布正好落回原 columns（页签中心 = 条根 x ± 半步进）
-      const columns = layout.tabs.columns;
-      stripNode.setPosition((columns[0] + columns[columns.length - 1]) / 2, layout.tabs.y, 0);
-      this.tabStrip = stripNode.getComponent(TabStrip)!;
-      this.tabStrip.build<"all" | "owned">({ tabs: wardrobeTabs, texts: tabTexts, namePrefix: layout.list.name, onSelect: (tab) => this.selectTab(tab) });
-      dialog.addChild(stripNode);
-    } else {
-      const { nodes, labels } = createTabStrip(dialog, layout.list.name, wardrobeTabs, tabTexts, layout.tabs, (tab) => this.selectTab(tab));
-      this.tabNodes = nodes;
-      this.tabLabels = labels;
-    }
-    // 左：档位列表（可上下滑动；位置在页签之下，见 layout.list）
-    const list = GameUiHelper.createScrollView(`${layout.list.name}_scroll`, layout.list.position, layout.list.size, layout.list.gap, 3);
-    this.listContent = list.getComponent(ScrollView).content;
-    dialog.addChild(list);
-    // 中：预览动画与信息（槽位节点内容随选中档重建）
-    this.animationSlot = UiHelper.createGroupNode("wardrobe_animation_slot", layout.animation.position);
-    dialog.addChild(this.animationSlot);
-    this.infoSlot = UiHelper.createGroupNode("wardrobe_info_slot", new Vec2());
-    dialog.addChild(this.infoSlot);
-    // 右：属性对比 / 动作区分隔线 / 双按钮 / showline
-    this.attributeSlot = UiHelper.createGroupNode("wardrobe_attribute_slot", layout.attribute.position);
-    dialog.addChild(this.attributeSlot);
-    dialog.addChild(GameUiHelper.createGrowthCostDivider("wardrobe_action_divider", { leftX: layout.actions.divider.leftX, rightX: layout.actions.divider.rightX, line: { y: layout.actions.divider.y, width: layout.actions.divider.width, color: layout.actions.divider.color } }));
-    this.wearButton = this.makeToneButton("wardrobe_wear_button", layout.actions.wear.text, layout.actions.wear.position, layout.actions.wear.size, layout.actions.wear.fontSize, "primary");
-    this.wearButton.on(Node.EventType.TOUCH_END, async () => this.wear("worn"), this);
-    dialog.addChild(this.wearButton);
-    this.effectiveButton = this.makeToneButton("wardrobe_effective_button", layout.actions.effective.text, layout.actions.effective.position, layout.actions.effective.size, layout.actions.effective.fontSize, "primary");
-    this.effectiveButton.on(Node.EventType.TOUCH_END, async () => this.wear("effective"), this);
-    dialog.addChild(this.effectiveButton);
-    dialog.addChild(GameUiHelper.createGrowthShowline("wardrobe_showline", layout.showline.text, layout.showline));
   }
 
   /** 重画页签选中态（prefab 的 TabItem / TabBar.prefab / tab-kit 三条路径） */
