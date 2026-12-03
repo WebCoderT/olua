@@ -283,7 +283,8 @@
     "_prefab": {
       "__id__": 7
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "bottom_bar"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -320,7 +321,8 @@
     "_prefab": {
       "__id__": 10
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "role_info_bar"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -357,7 +359,8 @@
     "_prefab": {
       "__id__": 13
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "small_map"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -394,7 +397,8 @@
     "_prefab": {
       "__id__": 16
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "quest_tracker"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -457,7 +461,8 @@
     "_prefab": {
       "__id__": 21
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "message_log"
   },
   {
     "__type__": "cc.PrefabInfo",
@@ -494,7 +499,8 @@
     "_prefab": {
       "__id__": 24
     },
-    "__editorExtras__": {}
+    "__editorExtras__": {},
+    "_name": "joystick"
   },
   {
     "__type__": "cc.PrefabInfo",
