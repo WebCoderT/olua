@@ -258,10 +258,10 @@ export const rebirthDialogLayout = {
   /**
    * 左：转数卡片竖向滚动列表（第 1..N 转从上到下，转过的档位亮起）
    *
-   * 转生窗卡片带「第 N 转 + 已转生」两段文字，比成长三窗多一份状态宽度；视口左右各留
-   * 4px 余量（原来只有 2px，选中金边贴着 Mask 被裁）。右缘仍停在 -225，与中栏间距 12 不变。
+   * 左栏与右栏（growthAttribute.width = 176）等宽：视口 176，卡片 172（左右各 2px 余量，
+   * 选中金边不贴 Mask）；x=-312 让左缘贴弹窗内沿 -400、右缘 -224 与中栏左缘 -213 留 11px。
    */
-  list: { ...growthCardList("rebirth_list"), position: new Vec2(-304, 6), size: new Size(158, 336) },
+  list: { ...growthCardList("rebirth_list"), position: new Vec2(-312, 6), size: new Size(176, 336), cardSize: new Size(172, 46) },
   /** 中：三栏容器底 */
   center: growthCenter,
   /**

@@ -379,7 +379,7 @@
     ],
     "_lpos": {
       "__type__": "cc.Vec3",
-      "x": -304,
+      "x": -312,
       "y": 6,
       "z": 0
     },
@@ -421,7 +421,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 158,
+      "width": 176,
       "height": 336
     },
     "_anchorPoint": {
@@ -494,7 +494,7 @@
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
-      "width": 158,
+      "width": 176,
       "height": 336
     },
     "_anchorPoint": {
