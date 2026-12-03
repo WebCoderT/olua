@@ -449,8 +449,13 @@ try {
   ]) {
     check(`${key}：取 prefab 走 ${bodyClass}.getPrefab / mount`, new RegExp(`${bodyClass}\\.(getPrefab|mount)\\(`).test(src));
     // 举报把「实例化 + 降级警告」放在 Body.mount 里（门面只发请求），所以两处源码一起看
-    check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src + bodySources[key]));
-    check(`${key}：有旧路径兜底`, /createLegacy|buildLegacy/.test(src));
+    if (key === "zone") {
+      // 选服弹窗不在批 2 范围（Login 场景），仍走既有 createLegacy 降级
+      check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src + bodySources[key]));
+      check(`${key}：有旧路径兜底`, /createLegacy|buildLegacy/.test(src));
+    } else {
+      check(`${key}：缺件 fail fast（#1857 批 2）`, /throw new Error\([\s\S]*fail fast/.test(src) && !/buildLegacy\(/.test(src));
+    }
   }
   check("选服两条路径共用 fillRows", (zoneDialogSrc.match(/this\.fillRows\(/g) || []).length === 2);
   check("举报改成门面（不再 extends Node）", !/class ReportDialog extends Node/.test(reportDialogSrc) && /public readonly node: Node/.test(reportDialogSrc));

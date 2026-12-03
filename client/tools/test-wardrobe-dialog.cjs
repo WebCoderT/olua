@@ -215,8 +215,8 @@ try {
   // #1417 接线：Game 注入 + 场景绑定 + 引擎分支 + 初始首绘
   check("Game 有 tabStripPrefab @property 并注入", /tabStripPrefab: Prefab \| null = null;/.test(game) && /TabStrip\.setPrefab\(this\.tabStripPrefab\)/.test(game));
   check("场景绑定 TabStrip prefab uuid == meta", new RegExp(`"tabStripPrefab": \\{\\s*"__uuid__": "${tabPrefabMeta.uuid}"`).test(sceneText));
-  check("引擎按 tabStripPrefab 分支", /TabStrip\.getPrefab\(\)/.test(engine) && /instantiate\(prefab\)/.test(engine) && /createTabStrip\(dialog/.test(engine));
-  check("页签条根摆位取布局 columns 中点", /columns\[columns\.length - 1\]/.test(engine) && /layout\.tabs\.y/.test(engine));
+  check("引擎页签走 TabBar 实例、不再有 tab-kit 建条分支（#1857 批 2）", /tabBar\.setup\(\{/.test(engine) && /instantiate\(prefab\)/.test(engine) && !/createTabStrip\(dialog/.test(engine));
+  check("页签摆位由 prefab 烘死，不再运行时算 columns 中点", !/columns\[columns\.length - 1\]/.test(engine));
   check("切页签重画走组件 paint / tab-kit / 实体 TabItem 三路径（#1607 加了 prefab 页签）", /this\.tabStrip\.paint\(this\.tab\)/.test(engine) && /paintTabStrip\(this\.tabNodes/.test(engine) && /this\.tabItems\.get\("all"\)\?\.setActive/.test(engine));
   check("初始选中态有首绘（#1406 漏项顺带修）", /private paintTabs\(\)/.test(engine) && /this\.paintTabs\(\);\s*\n\s*this\.refresh\(\);/.test(engine));
   check("称号总览开 tabStripPrefab、元神总览保持 tab-kit", /tabStripPrefab: true/.test(titleDialog) && !/tabStripPrefab/.test(soulDialog));
@@ -276,9 +276,9 @@ try {
   check("Game 有 toneButtonPrefab/glassPanelPrefab 并注入", /toneButtonPrefab: Prefab \| null = null;/.test(game) && /glassPanelPrefab: Prefab \| null = null;/.test(game) && /ToneButton\.setPrefab\(this\.toneButtonPrefab\)/.test(game) && /GlassPanel\.setPrefab\(this\.glassPanelPrefab\)/.test(game));
   check("场景绑定两个组件库 prefab（uuid == meta）", new RegExp(`"toneButtonPrefab": \\{\\s*"__uuid__": "${toneMeta.uuid}"`).test(sceneText) && new RegExp(`"glassPanelPrefab": \\{\\s*"__uuid__": "${glassMeta.uuid}"`).test(sceneText));
   // 引擎接线：两颗按钮走 ToneButton、中栏底走 GlassPanel、文案刷新走 setText
-  check("引擎双按钮/中栏底换组件库", /makeToneButton\("wardrobe_wear_button"/.test(engine) && /makeToneButton\("wardrobe_effective_button"/.test(engine) && /makeGlassPanel\("wardrobe_center"/.test(engine) && !/createToneButton|createGrowthCenter/.test(engine));
+  check("引擎双按钮由 Body 的实体 ToneButton 接线（#1857 批 2）", /view\.wearButton\?\.onTap\(/.test(engine) && /view\.effectiveButton\?\.onTap\(/.test(engine) && !/makeToneButton\(|makeGlassPanel\(/.test(engine));
   check("按钮文案刷新走 ToneButton.setText", /getComponent\(ToneButton\)/.test(engine) && /button\.setText/.test(engine));
-  check("引擎未注入组件库 prefab 时抛错暴露", /ToneButton\.prefab 未注入/.test(engine) && /GlassPanel\.prefab 未注入/.test(engine));
+  check("引擎缺 prefab 时 fail fast 暴露（#1857 批 2）", /throw new Error\([\s\S]*fail fast/.test(engine));
 
   // ── F. 反证法：名字写错必须拿到空匹配 ────────────────────────────
   const wrong = byName("WardrobeFrameX") || objs.find((o) => o.__type__ === "cc.Node" && o._name === "ListSlotX");

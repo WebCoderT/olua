@@ -28,20 +28,6 @@ import UiHelper from "../../helpers/UiHelper";
 import BaseDialog from "./dialog-kit";
 import WorldMapBody from "./WorldMapBody";
 
-/** 带底板 + 子内容的通用小节点（Graphics 画圆角矩形，坐标以中心为原点） */
-function cardNode(name: string, size: Size, fill: Color, stroke: Color): Node {
-  const node = new Node(name);
-  node.addComponent(UITransform).setContentSize(size);
-  const g = node.addComponent(Graphics);
-  g.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, 6);
-  g.fillColor = fill;
-  g.fill();
-  g.strokeColor = stroke;
-  g.lineWidth = 1;
-  g.stroke();
-  return node;
-}
-
 export default class WorldMapDialog extends BaseDialog {
   /** 点「当前所在图」节点时转开本图预览（SmallMap 注入，避免与本弹窗互持） */
   private openPreview: (() => void) | null = null;
@@ -85,25 +71,21 @@ export default class WorldMapDialog extends BaseDialog {
    * 挂本体（#1572）：内容层优先来自 `ui/prefabs/dialogs/WorldMapDialog.prefab`
    *
    * prefab 由 Game 场景静态注入（`Game.worldMapDialogPrefab` → `WorldMapBody.setPrefab`）。
-   * 没注入、或 prefab 里 @property 引用有缺（改坏了）时退回代码手拼 —— 与角色信息弹窗同口径，
-   * 不让一份没绑好的 prefab 把世界地图弹窗变成打不开。
+   * 没注入、或 prefab 里 @property 引用有缺（改坏了）时直接抛错（fail fast，#1857 批 2）——
+   * 与角色信息弹窗同口径：绑定缺失必须暴露，不再画第二套地图几何。
    */
   private mount(dialog: Node) {
     const prefab = WorldMapBody.getPrefab();
     if (!prefab) {
-      console.warn("[world-map] WorldMapDialog.prefab 未注入：请确认 Game 场景的 worldMapDialogPrefab 字段已绑定，本次按旧工厂绘制");
-      this.buildLegacy(dialog);
-      return;
+      throw new Error("[world-map] WorldMapDialog.prefab not injected: Game.scene worldMapDialogPrefab unbound (#1857 fail fast)");
     }
     const root = instantiate(prefab);
     dialog.addChild(root);
     const view = root.getComponent(WorldMapBody);
     const mapArea = view?.mapArea ?? null;
     if (!view || !view.isComplete() || !mapArea) {
-      console.warn("[world-map] WorldMapDialog.prefab 引用不全：请检查 WorldMapBody 的 @property，本次按旧工厂绘制");
       root.destroy();
-      this.buildLegacy(dialog);
-      return;
+      throw new Error("[world-map] WorldMapDialog.prefab not injected: Game.scene worldMapDialogPrefab unbound (#1857 fail fast)");
     }
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     root.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
@@ -113,18 +95,6 @@ export default class WorldMapDialog extends BaseDialog {
     this.paintNodes(mapArea);
     view.buildCards(this.deriveCards());
     this.showHereCurrent();
-  }
-
-  /** 旧路径：代码手拼地图区与右栏（prefab 缺失时的降级，行为与改造前一致） */
-  private buildLegacy(dialog: Node) {
-    const area = UiHelper.createGroupNode(worldMapLayout.mapArea.name, worldMapLayout.mapArea.position.clone());
-    area.addComponent(UITransform).setContentSize(worldMapLayout.mapArea.size);
-    dialog.addChild(area);
-    this.areaNode = area;
-
-    this.paintRoute(area);
-    this.paintNodes(area);
-    this.buildSideLegacy(dialog);
   }
 
   /** 连线（#1470）：快照 worldMapEdges —— 实线照画、虚线按 dash/gap 断续（层名沿用 route 分层）。
@@ -283,47 +253,6 @@ export default class WorldMapDialog extends BaseDialog {
     aggregate("1", texts.fieldCardTitle);
     aggregate("2", texts.bossCardTitle);
     return cards;
-  }
-
-  /** 右栏（旧路径）：按快照推导的卡片 + 底部「你在 X」条（prefab 路径由 WorldMapBody.buildCards 建） */
-  private buildSideLegacy(dialog: Node) {
-    const side = UiHelper.createGroupNode(worldMapLayout.side.name, worldMapLayout.side.position.clone());
-    side.addComponent(UITransform).setContentSize(worldMapLayout.side.size);
-    dialog.addChild(side);
-
-    const card = worldMapLayout.sideCard;
-    const node0 = worldMapLayout.node;
-    const hereSize = worldMapLayout.here.size;
-    const maxCards = Math.floor((worldMapLayout.side.size.height - hereSize.height) / (card.size.height + card.gap));
-    const cards = this.deriveCards().slice(0, maxCards);
-    let y = worldMapLayout.side.size.height / 2 - card.size.height / 2;
-    for (const info of cards) {
-      // 城卡金描边 + 微金底，聚合卡素底（稿 .domcard / .domcard.city）
-      const node = cardNode(`zone_card_${info.title}`, card.size,
-        info.city ? node0.zoneCardCityFill : node0.zoneCardFill,
-        info.city ? T.gold[3] : T.line[2]);
-      node.setPosition(new Vec3(0, y, 0));
-      node.addChild(UiHelper.createLabel(`${info.title}_t`, info.title, card.titleColor, card.titleFontSize,
-        new Vec2(0, card.size.height / 2 - card.titleSize.height), card.titleSize));
-      node.addChild(UiHelper.createLabel(`${info.title}_d`, info.desc, card.descColor, card.descFontSize,
-        new Vec2(0, -2), card.descSize));
-      node.addChild(UiHelper.createLabel(`${info.title}_c`, info.count, card.countColor, card.countFontSize,
-        new Vec2(0, -card.size.height / 2 + card.countSize.height / 2 + 1), card.countSize));
-      side.addChild(node);
-      y -= card.size.height + card.gap;
-    }
-
-    // 底部「你在 X」条（默认当前位置；点节点后显示详情）
-    const here = cardNode("world_map_here", hereSize, node0.hereFill, T.line[2]);
-    here.setPosition(new Vec3(0, y + card.gap));
-    this.hereLabel = UiHelper.createLabel("world_map_here_text", "", worldMapLayout.here.color, worldMapLayout.here.fontSize,
-      new Vec2(-4, 0), new Size(hereSize.width - 76, hereSize.height));
-    here.addChild(this.hereLabel);
-    this.hereGo = UiHelper.createLabel("world_map_here_go", "", T.text.onGold, worldMapLayout.here.goFontSize,
-      new Vec2(hereSize.width / 2 - 38, 0), worldMapLayout.here.goSize);
-    here.addChild(this.hereGo);
-    side.addChild(here);
-    this.showHereCurrent();
   }
 
   /** 底部条默认态：当前位置 */

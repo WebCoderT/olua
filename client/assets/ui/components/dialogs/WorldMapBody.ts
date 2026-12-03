@@ -36,7 +36,7 @@ export interface WorldMapCardInfo {
  *
  * ## 与旧代码路径的关系
  * `WorldMapDialog` 优先实例化本 prefab；未注入或 @property 引用不全时退回原来的
- * 「代码手拼」路径（`buildLegacy`），保证弹窗始终能打开。
+ * prefab 缺失时由弹窗抛错暴露（fail fast，#1857 批 2）。
  */
 @ccclass("WorldMapBody")
 export default class WorldMapBody extends Component {

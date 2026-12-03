@@ -467,7 +467,7 @@ try {
   check("时装卡片仍挂中间网格节点（content 是纵向 Layout）", /this\.listContent\.addChild\(grid\)/.test(dialogSources.fashion));
   check("时装关窗清 Body 引用", /this\.view = null;/.test(dialogSources.fashion));
 
-  check("自动回收保留旧路径 buildLegacy", /private buildLegacy\(dialog: Node\): Node \| null/.test(dialogSources.recycle));
+  check("自动回收缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.recycle) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.recycle));
   check("自动回收清单读 Body 的内容容器", /const content = this\.listContent;/.test(dialogSources.recycle));
   check("自动回收不再按名字从弹窗取滚动区（prefab 下取不到）", !/getChildByName\(autoRecycleDialogLayout\.list\.name\)/.test(dialogSources.recycle));
   check("自动回收按钮文案走两条路径", /private setRecycleText\(text: string\)/.test(dialogSources.recycle));

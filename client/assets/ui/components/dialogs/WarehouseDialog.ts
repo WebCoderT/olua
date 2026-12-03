@@ -1,12 +1,12 @@
-import { instantiate, isValid, Label, Node, ScrollView, Size, Vec2 } from "cc";
+import {instantiate, isValid, Label, Node} from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import UiHelper from "../../helpers/UiHelper";
+
 import RoleUIManager from "../../core/RoleUIManager";
 import WarehouseGridView from "../panel/WarehouseGridView";
 import BaseDialog from "./dialog-kit";
 import WarehouseBody from "./WarehouseBody";
-import { uiSize, warehouseDialogLayout, warehouseGridLayout } from "../../../configs/hudLayout";
+import {warehouseDialogLayout} from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 
 /**
@@ -57,12 +57,27 @@ export default class WarehouseDialog extends BaseDialog {
       view.tidyButton?.onTap(() => this.tidy(), this);
       this.countLabel = view.countLabel;
     } else {
-      host = this.buildLegacy(dialog);
+      throw new Error("[warehouse] WarehouseDialog.prefab not injected: Game.scene warehouseDialogPrefab unbound (#1857 fail fast)");
     }
     this.grid = new WarehouseGridView((row, col) => this.onCellAction(row, col));
     this.grid.refresh(StorageManager.findOnlineRole());
     host?.addChild(this.grid);
     this.refreshCount();
+  }
+
+  /** 计数行刷新（prefab 路径接管实体 Label；服务端改容量自动跟上） */
+  private refreshCount() {
+    if (!this.countLabel || !isValid(this.countLabel.node)) return;
+    const warehouse = StorageManager.findOnlineRole()?.warehouse ?? [];
+    let total = 0;
+    let used = 0;
+    for (const row of warehouse) {
+      for (const cell of row) {
+        total += 1;
+        if (cell) used += 1;
+      }
+    }
+    this.countLabel.string = getText("warehouse_count_line", { used, total });
   }
 
   /**
@@ -87,38 +102,6 @@ export default class WarehouseDialog extends BaseDialog {
     return view;
   }
 
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：底部按钮 + 滚动区 + 计数行
-   *
-   * @returns 网格要挂的内容容器
-   */
-  private buildLegacy(dialog: Node): Node | null {
-    // 底部唯一按钮「一键整理」（仓库没有自动回收 / 自动使用 / 丢弃 —— 那些都是背包的玩法）
-    const tidyButton = GameUiHelper.createToneButton(
-      warehouseDialogLayout.tidyButton.name,
-      getText("label_warehouse_tidy"),
-      warehouseDialogLayout.tidyButton.position,
-      warehouseDialogLayout.buttonSize,
-      uiSize.middleButtonFontSize,
-      "ghost",
-    );
-    tidyButton.on(Node.EventType.TOUCH_END, () => this.tidy(), this);
-    dialog.addChild(tidyButton);
-    // 28 行 × 11 列装不进可视区：网格（内容自适应高度）装进滚动视图向下滚
-    // padding 3 = 四边留出边框余量，首行/左右边框不压在 mask 裁剪线上（#1104 同款坑）
-    const scroll = GameUiHelper.createScrollView(
-      warehouseDialogLayout.grid.name,
-      warehouseDialogLayout.grid.position,
-      warehouseDialogLayout.grid.size,
-      warehouseGridLayout.rowSpacing,
-      3,
-    );
-    dialog.addChild(scroll);
-    // 计数行（稿 05-bag 的 .count-line 同款）
-    this.buildCountLine(dialog);
-    return scroll.getComponent(ScrollView)?.content ?? null;
-  }
-
   /** 一键整理：整理算法不改动存储时会返回 false，这里补一句反馈，免得玩家以为按钮没反应 */
   private tidy() {
     void StorageManager.tidyWarehouse().then((changed) => {
@@ -136,57 +119,6 @@ export default class WarehouseDialog extends BaseDialog {
   /** 点击仓库格子 → 取出到背包（落点与成败都在数据层，本类不分流） */
   private onCellAction(row: number, col: number) {
     void StorageManager.withdrawFromWarehouse(row, col);
-  }
-
-  /**
-   * 计数行（代码手拼路径；与背包弹窗同款几何）
-   *
-   * 计数行：左边「已用 / 总数 格」（实时算，见 refreshCount），右边一行操作提示。
-   */
-  private buildCountLine(dialog: Node) {
-    const line = warehouseDialogLayout.countLine;
-    const countNode = UiHelper.createLabel(
-      "warehouse_count_label",
-      "",
-      line.color,
-      line.fontSize,
-      new Vec2(line.leftX, line.y),
-      new Size(line.width, line.height),
-      Label.HorizontalAlign.LEFT,
-    );
-    this.countLabel = countNode.getComponent(Label);
-    dialog.addChild(countNode);
-    dialog.addChild(
-      UiHelper.createLabel(
-        "warehouse_count_hint",
-        getText("warehouse_count_hint"),
-        line.color,
-        line.fontSize,
-        new Vec2(line.rightX, line.y),
-        new Size(line.width, line.height),
-        Label.HorizontalAlign.RIGHT,
-      ),
-    );
-  }
-
-  /**
-   * 刷新计数行：已用格数 / 仓库格子总数
-   *
-   * 都从 `role.warehouse` 现算（服务端权威，客户端零副本）：不写死 308，
-   * 服务端改容量时这里自动跟上。
-   */
-  private refreshCount() {
-    if (!this.countLabel || !isValid(this.countLabel.node)) return;
-    const warehouse = StorageManager.findOnlineRole()?.warehouse ?? [];
-    let total = 0;
-    let used = 0;
-    for (const row of warehouse) {
-      for (const cell of row) {
-        total += 1;
-        if (cell) used += 1;
-      }
-    }
-    this.countLabel.string = getText("warehouse_count_line", { used, total });
   }
 
   /** 关闭弹窗（销毁与清弹窗引用在 BaseDialog.close） */

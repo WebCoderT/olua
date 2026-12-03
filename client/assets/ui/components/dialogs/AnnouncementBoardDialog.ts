@@ -3,7 +3,7 @@ import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews } from "../../../configs/announcement";
 import { announcementBoardDialogLayout as layout, T } from "../../../configs/hudLayout";
-import { createHDivider, adoptNestedShell } from "./dialog-kit";
+import {adoptNestedShell} from "./dialog-kit";
 import { getText } from "../../../configs/texts";
 import AnnouncementReadStore from "../../core/AnnouncementReadStore";
 import LayerManager from "../../core/LayerManager";
@@ -61,7 +61,7 @@ export default class AnnouncementBoardDialog {
     if (this.dialog && !isValid(this.dialog)) this.reset();
     const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), layout.size);
     // 本体 prefab（#1617 批 4b）：静态件都在里面，缺件时退回手拼（公告拉不到也不该连窗都打不开）
-    if (!this.mountPrefab(dialog)) this.buildLegacy(dialog);
+    if (!this.mountPrefab(dialog)) throw new Error("[announcement-board] AnnouncementBoardDialog.prefab not injected: Game.scene announcementBoardDialogPrefab unbound (#1857 fail fast)");
     this.dialog = dialog;
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
     adoptNestedShell(dialog);
@@ -97,39 +97,6 @@ export default class AnnouncementBoardDialog {
     this.bodyContent = view.bodyContent;
     dialog.addChild(node);
     return true;
-  }
-
-  /** 旧路径：按 layout 现建左列表 + 右栏三件套（prefab 缺件时用） */
-  private buildLegacy(dialog: Node) {
-    // 左：公告列表（可上下滑动）
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size);
-    this.listContent = list.getComponent(ScrollView).content;
-    // 条目间距取配置：createScrollView 的默认间距是给卡片列表用的（太挤）
-    this.listContent.getComponent(Layout).spacingY = layout.list.itemGap;
-    dialog.addChild(list);
-    // 右：外框 + 标题 / 级别 · 时间窗 / 分隔线 / 正文滚动区
-    const detail = layout.detail;
-    // 右栏外框（稿 `.br`：圆角 + 深底 + 一圈弱线）—— 先加，压在文字下面
-    const frame = detail.frame;
-    const frameNode = UiHelper.createNode(frame.name, frame.position, frame.size);
-    const frameGraphics = frameNode.addComponent(Graphics);
-    UiHelper.paintRoundedPanel(frameGraphics, frame.size, frame.radius, frame.fill, frame.border, T.border.width);
-    dialog.addChild(frameNode);
-    // 头部与正文之间的分隔线（稿 `.br-head` 的 border-bottom）
-    const dividerWidth = frame.size.width - T.spacing.padDialog * 2;
-    const divider = createHDivider(`${detail.title.name}_divider`, dividerWidth, detail.divider.color);
-    divider.setPosition(frame.position.x, detail.divider.y, 0);
-    dialog.addChild(divider);
-    this.detailTitle = UiHelper.createLabel(detail.title.name, "", detail.title.color, detail.title.fontSize, detail.title.position, detail.title.size);
-    // 标题单行放不下时缩字号而不是换行：换行会向下顶开下面的元信息与正文区
-    this.detailTitle.getComponent(Label).overflow = Label.Overflow.SHRINK;
-    dialog.addChild(this.detailTitle);
-    this.detailMeta = UiHelper.createLabel(detail.meta.name, "", detail.meta.color, detail.meta.fontSize, detail.meta.position, detail.meta.size);
-    dialog.addChild(this.detailMeta);
-    const bodyScroll = GameUiHelper.createScrollView(detail.scroll.name, detail.scroll.position, detail.scroll.size);
-    this.bodyScroll = bodyScroll;
-    this.bodyContent = bodyScroll.getComponent(ScrollView).content;
-    dialog.addChild(bodyScroll);
   }
 
   /** 关闭并销毁（入口的红点状态不受影响：那一批已经被记为已读了） */

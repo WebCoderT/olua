@@ -68,7 +68,7 @@ export default class RankUpgradeDialog {
       // 按钮自带鼠标通道拦穿透（ToneButton.onTap）
       this.view.upgradeButton?.onTap(() => this.upgrade(), this);
     } else {
-      this.buildLegacy(dialog);
+      throw new Error("[rank-upgrade] RankUpgradeDialog.prefab not injected: Game.scene rankUpgradeDialogPrefab unbound (#1857 fail fast)");
     }
     this.buildList(role?.rank ?? 0);
     // #1717 prefab 带真壳时，把内层壳的整窗行为绑到外层 dialog（关闭/拖拽/置顶）
@@ -98,46 +98,6 @@ export default class RankUpgradeDialog {
     }
     dialog.addChild(node);
     return view;
-  }
-
-  /**
-   * 代码手拼路径（prefab 未注入时的兜底）：中栏容器 / 左列表 / 三个槽位 / 右栏消耗区 / 提示行 / 按钮
-   *
-   * 建完把各部件记进字段（refreshDetail 两条路径共用同一批字段）。
-   */
-  private buildLegacy(dialog: Node) {
-    // 中栏容器（稿 .gcenter：边框 + 深底，垫在徽记与文字之下）
-    dialog.addChild(GameUiHelper.createGrowthCenter("rank_center", layout.center));
-    // 左：军衔阶数列表（可上下滑动，100 阶只建一次）
-    const list = GameUiHelper.createScrollView(layout.list.name, layout.list.position, layout.list.size, layout.list.gap, 3);
-    this.listView = list.getComponent(ScrollView);
-    this.listContent = this.listView.content;
-    dialog.addChild(list);
-    // 中：军衔徽记与信息（槽位节点内容随选中阶重建）
-    this.badgeSlot = UiHelper.createGroupNode("rank_badge_slot", layout.badge.position);
-    dialog.addChild(this.badgeSlot);
-    this.infoSlot = UiHelper.createGroupNode("rank_info_slot", new Vec2());
-    dialog.addChild(this.infoSlot);
-    // 右：属性面板 / 消耗与余额 / 提示行 / 晋升按钮
-    this.attributeSlot = UiHelper.createGroupNode("rank_attribute_slot", layout.attribute.position);
-    dialog.addChild(this.attributeSlot);
-    dialog.addChild(GameUiHelper.createGrowthCostDivider("rank_cost_divider", layout.cost));
-    dialog.addChild(GameUiHelper.createGrowthCostRow("rank_cost", getText("label_rank_cost"), getText("label_growth_cost_none"), layout.cost.costY, layout.cost));
-    dialog.addChild(GameUiHelper.createGrowthCostRow("rank_balance", getText("label_growth_balance"), "", layout.cost.balanceY, layout.cost));
-    this.costValue = dialog.getChildByName("rank_cost")?.getChildByName("rank_cost_value")?.getComponent(Label) ?? null;
-    this.bindGoldLabel = dialog.getChildByName("rank_balance")?.getChildByName("rank_balance_value")?.getComponent(Label) ?? null;
-    dialog.addChild(GameUiHelper.createGrowthShowline("rank_showline", "", layout.showline));
-    this.showlineLabel = dialog.getChildByName("rank_showline")?.getChildByName("rank_showline_text")?.getComponent(Label) ?? null;
-    this.upgradeButton = GameUiHelper.createToneButton(
-      "rank_upgrade_button",
-      layout.upgradeButton.text,
-      layout.upgradeButton.position,
-      layout.upgradeButton.size,
-      layout.upgradeButton.fontSize,
-      "primary",
-    );
-    this.upgradeButton.on(Node.EventType.TOUCH_END, () => this.upgrade(), this);
-    dialog.addChild(this.upgradeButton);
   }
 
   /**

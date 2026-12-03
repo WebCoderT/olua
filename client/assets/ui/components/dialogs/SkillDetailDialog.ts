@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Layout, Node, Size, Sprite, UITransform, Vec2 } from "cc";
+import {instantiate, isValid, Label, Node, Size, Sprite, Vec2} from "cc";
 import { skillDetailOf, type SkillDetailData } from "../../../configs/skill-detail";
 import { skillDetailDialogLayout } from "../../../configs/hudLayout";
 import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../../configs/skill";
@@ -7,7 +7,6 @@ import type { SkillId } from "../../../types/skill";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { wrappedHeight } from "../../helpers/TextLayout";
-import { blockClickThrough } from "../../utils/input/UiHit";
 import ToneButton from "../common/ToneButton";
 import BaseDialog from "./dialog-kit";
 import SkillDetailBody from "./SkillDetailBody";
@@ -86,7 +85,9 @@ export default class SkillDetailDialog extends BaseDialog {
     this.openFrame(
       { name: cfg.name, title: cfg.title, size: cfg.size },
       () => {
-        this.view = this.mountPrefab() ?? this.buildLegacy();
+        const view = this.mountPrefab();
+        if (!view) throw new Error("[skill-detail] SkillDetailDialog.prefab not injected: Game.scene skillDetailDialogPrefab unbound (#1857 fail fast)");
+        this.view = view;
         this.render();
       },
     );
@@ -124,47 +125,6 @@ export default class SkillDetailDialog extends BaseDialog {
       content: body.content,
       points: body.points,
       upgradeButton: body.upgradeButton,
-    };
-  }
-
-  /** 手拼兜底：没有 prefab 时也能看到同样的四段内容（外观归 prefab，这里只保证可用） */
-  private buildLegacy(): DetailView {
-    const cfg = skillDetailDialogLayout;
-    const host = this.body;
-    if (!host) throw new Error("SkillDetailDialog: BaseDialog.body is missing");
-    const icon = UiHelper.createNode(cfg.icon.name, cfg.icon.position, cfg.icon.size);
-    icon.addComponent(Sprite);
-    const title = this.labelNode(`${cfg.name}_title`, "", cfg.titleLabel.color, cfg.titleLabel.fontSize, cfg.titleLabel.size);
-    const level = this.labelNode(`${cfg.name}_level`, "", cfg.level.color, cfg.level.fontSize, cfg.level.size);
-    const scroll = UiHelper.createNode(cfg.list.name, cfg.list.position, cfg.list.size);
-    const content = UiHelper.createNode(`${cfg.name}_content`, new Vec2(0, cfg.list.size.height / 2), new Size(cfg.list.size.width, cfg.list.size.height));
-    content.getComponent(UITransform)?.setAnchorPoint(0.5, 1);
-    const layout = content.addComponent(Layout);
-    layout.type = Layout.Type.VERTICAL;
-    layout.resizeMode = Layout.ResizeMode.CONTAINER;
-    scroll.addChild(content);
-    blockClickThrough(scroll);
-    const points = this.labelNode(`${cfg.name}_points`, "", cfg.points.color, cfg.points.fontSize, cfg.points.size);
-    const button = ToneButton.create({
-      name: cfg.upgrade.name,
-      text: getText("skill_detail_upgrade"),
-      size: cfg.upgrade.size,
-      position: cfg.upgrade.position,
-      fontSize: cfg.points.fontSize,
-    });
-    host.addChild(icon);
-    host.addChild(title);
-    host.addChild(level);
-    host.addChild(scroll);
-    host.addChild(points);
-    host.addChild(button);
-    return {
-      icon: icon.getComponent(Sprite),
-      title: title.getComponent(Label),
-      level: level.getComponent(Label),
-      content,
-      points: points.getComponent(Label),
-      upgradeButton: button.getComponent(ToneButton),
     };
   }
 

@@ -209,7 +209,7 @@ try {
   check("Game import SkillDetailBody", /import SkillDetailBody from "\.\/components\/dialogs\/SkillDetailBody"/.test(game));
   check("Body 有 setPrefab / getPrefab", /static setPrefab\(prefab: Prefab \| null\): void/.test(detailBody) && /static getPrefab\(\): Prefab \| null/.test(detailBody));
   check("Body 有 isComplete 自检", /public isComplete\(\): boolean/.test(detailBody));
-  check("详情弹窗 prefab 优先、缺件 console.warn、退回代码手拼", /getPrefab\(\)/.test(detailDialog) && /console\.warn\(/.test(detailDialog) && /buildLegacy\(\)/.test(detailDialog));
+  check("详情弹窗 prefab 优先、缺件 fail fast（#1857 批 2）", /getPrefab\(\)/.test(detailDialog) && /throw new Error\([\s\S]*fail fast/.test(detailDialog) && !/buildLegacy\(/.test(detailDialog));
   check("列表持有详情弹窗，关闭时一并收", /new SkillDetailDialog\(\)/.test(listDialog) && /this\.skillDetailDialog\.close\(\)/.test(listDialog));
   check("点行内名称打开详情，并把列表重建作为升级回调", /this\.skillDetailDialog\.open\(skillId, \(\) => this\.rebuild\(\)\)/.test(listDialog));
   check("列表升级成功后刷新详情", /this\.skillDetailDialog\.refresh\(\)/.test(listDialog));
