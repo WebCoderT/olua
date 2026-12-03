@@ -89,8 +89,8 @@ function attributeValueOf(role: Role, key: keyof Role): string {
  * `role_alloc_rows` 容器（#1851）。
  *
  * ## 与旧代码路径的关系
- * `RoleInfoDialog` 优先实例化本 prefab；prefab 未注入或 @property 引用不全时
- * 退回原来的「代码手拼」路径（与 MapPreviewDialog 的降级口径一致，不让弹窗打不开）。
+ * #1856 起代码手拼路径整段删除：prefab 未注入或 @property 引用不全是编辑器配置错误，
+ * `RoleInfoDialog` 直接 fail fast，不再静默画出第二套样式的弹窗。
  * 装备槽的右键脱装 / 角标一键换装、属性与加点刷新、洗点确认都走同一套数据层。
  */
 @ccclass("RoleInfoBody")

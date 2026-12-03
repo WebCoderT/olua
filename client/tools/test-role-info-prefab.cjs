@@ -8,9 +8,10 @@
  *    少一条 override 运行时就静默丢槽（#1851 线上 bug 的根因，反证见 C）。
  * B. 结构：8 行基础属性键序 = RoleInfoBody.ROLE_ATTRIBUTE_ROWS（从源码现读，不留第二真相）；
  *    加点段（分隔线 / 段标题 / 可用点数 / 洗点键 / 行容器）在位；洗点键是 ToneButton 实例
- *    且 tone = danger；RoleInfoBody 八个 @property 引用全部落到实体节点。
- * C. 反证：把全部 `_name` override 改坏后，按同一套判定逻辑槽位集合必须为空
- *    （证明 A 的断言真的抓得住「override 丢失」这条回归）。
+ *    且 tone = danger；RoleInfoBody 九个 @property 引用全部落到实体节点；
+ *    prefab 组件字段名集合 = TS @property 集合（防历史键名 allocPoints 残留导致运行时 fail fast）。
+ * C. 反证：把全部 `_name` override 改坏后，按同一套判定逻辑槽位集合必须为空；
+ *    把字段名回退成 allocPoints 后字段集断言必须红（证明 B 抓得住「键名漂移」）。
  *
  * 用法：node client/tools/test-role-info-prefab.cjs
  */
@@ -121,6 +122,16 @@ const firstName = attrChildren.slice(1)[0]?._children?.map((r) => objs[r.__id__]
 check("属性行名称色 = text-3（灰）", !!compOf(firstName, "cc.Label") && compOf(firstName, "cc.Label")._color.a < 160, JSON.stringify(compOf(firstName, "cc.Label")?._color));
 const bodyComp = rawObjs.find((o) => o.__type__ === bodyType);
 check("prefab 有 RoleInfoBody 组件", !!bodyComp);
+// 字段名集合守点：TS 改了 @property 名而生成器/prefab 没跟，运行时 isComplete() 会 fail fast
+const SERIALIZED_BUILTIN = new Set(["__type__", "_name", "_objFlags", "node", "_enabled", "_id", "__prefab", "__editorExtras__", "__editorDetail__"]);
+const tsFields = [...bodySource.matchAll(/@property\(\{ type: Node \}\)\s+public (\w+): Node \| null = null;/g)].map((m) => m[1]).sort();
+const prefabFields = bodyComp ? Object.keys(bodyComp).filter((k) => !SERIALIZED_BUILTIN.has(k)).sort() : [];
+check("RoleInfoBody 九个 @property 字段登记", tsFields.length === 9, `${tsFields.length}`);
+check(
+  "prefab 字段名集合 = TS @property 集合",
+  JSON.stringify(prefabFields) === JSON.stringify(tsFields),
+  `prefab=${prefabFields.join(",")} / TS=${tsFields.join(",")}`,
+);
 // @property 引用按 rawObjs 坐标系核（展开数组会追加对象，index 不可混用）
 for (const [field, nodeName] of [
   ["inShowSlot", "in_show_slot"],
@@ -135,7 +146,7 @@ for (const [field, nodeName] of [
   check(`@property ${field} → ${nodeName}`, !!target && target.__type__ === "cc.Node" && target._name === nodeName, target?._name);
 }
 const allocPointsStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "role_alloc_points");
-check("@property allocPoints → role_alloc_points 占位", !!allocPointsStub && bodyComp?.allocPoints?.__id__ === rawObjs.indexOf(allocPointsStub));
+check("@property allocPointsNode → role_alloc_points 占位", !!allocPointsStub && bodyComp?.allocPointsNode?.__id__ === rawObjs.indexOf(allocPointsStub));
 const resetStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "role_alloc_reset");
 check("@property resetButton → role_alloc_reset 占位", !!resetStub && bodyComp?.resetButton?.__id__ === rawObjs.indexOf(resetStub));
 check("role_alloc_title 在位", !!byName("role_alloc_title"));
@@ -163,6 +174,13 @@ for (const idx of stubsOfLib(broken, SPRITESLOT_UUID)) {
 }
 const brokenNames = slotNameOverrides(broken);
 check("反证：override 全改成 SpriteSlot 后判定集合为空", brokenNames.every((n) => !EQUIPMENT_VALUES.has(n)), brokenNames.filter((n) => EQUIPMENT_VALUES.has(n)).join(","));
+const brokenFields = bodyComp ? { ...bodyComp, allocPoints: bodyComp.allocPointsNode } : {};
+delete brokenFields.allocPointsNode;
+const brokenPrefabFields = Object.keys(brokenFields).filter((k) => !SERIALIZED_BUILTIN.has(k)).sort();
+check(
+  "反证：字段名回退成 allocPoints 后字段集断言必须红",
+  JSON.stringify(brokenPrefabFields) !== JSON.stringify(tsFields) && JSON.stringify(prefabFields) === JSON.stringify(tsFields),
+);
 check("反证：契约键写错拿不到节点", !byName("不存在的节点名") && !byName("equipments"));
 
 if (failures === 0) {
