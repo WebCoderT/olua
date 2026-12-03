@@ -291,15 +291,20 @@ input,textarea{font:inherit;color:inherit}
 }
 .badge--gold{background:var(--gold-3);border-color:var(--gold-4);color:var(--text-on-gold)}
 .badge--jade{background:rgba(111,191,142,.2);border-color:rgba(111,191,142,.6);color:var(--jade)}
+.badge--ember{background:rgba(198,58,32,.24);border-color:rgba(224,86,47,.6);color:var(--ember-4)}
+.badge--amber{background:rgba(217,162,39,.18);border-color:rgba(217,162,39,.55);color:var(--amber)}
+.badge--muted{background:rgba(0,0,0,.4);border-color:var(--line-1);color:var(--text-4)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--ember-3);box-shadow:var(--glow-ember);flex:0 0 auto}
 
 /* 胶囊标签（转生 / 贵族 / 状态词等短标记）—— 对齐 web 组件库 Tag */
-.tag{display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 9px;border-radius:var(--r-pill);
-  border:var(--bw-1) solid var(--line-2);background:rgba(0,0,0,.3);font-size:var(--fs-10);
-  letter-spacing:.04em;color:var(--text-2);white-space:nowrap;line-height:1}
-.tag--gold{border-color:var(--gold-3);color:var(--gold-4);background:rgba(194,146,69,.14)}
-.tag--epic{border-color:rgba(179,123,216,.55);color:var(--q-epic);background:rgba(179,123,216,.12)}
-.tag--jade{border-color:rgba(111,191,142,.55);color:var(--jade);background:rgba(111,191,142,.12)}
-.tag--ember{border-color:rgba(224,86,47,.55);color:var(--ember-4);background:rgba(198,58,32,.14)}
+.tag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 var(--sp-4);border-radius:var(--r-2);
+  font-size:var(--fs-11);letter-spacing:var(--ls-normal);border:var(--bw-1) solid var(--line-2);
+  background:rgba(0,0,0,.3);color:var(--text-2);white-space:nowrap;line-height:1}
+.tag--gold{color:var(--gold-4);border-color:rgba(194,146,69,.5);background:rgba(194,146,69,.1)}
+.tag--epic{color:var(--q-epic);border-color:rgba(179,123,216,.55);background:rgba(179,123,216,.12)}
+.tag--jade{color:var(--jade);border-color:rgba(111,191,142,.45);background:rgba(111,191,142,.1)}
+.tag--ember{color:var(--ember-4);border-color:rgba(224,86,47,.5);background:rgba(198,58,32,.12)}
+.tag--muted{color:var(--text-4)}
 
 /* ══════════ 表单与反馈组件（对齐 web 组件库） ══════════ */
 
@@ -356,31 +361,12 @@ input,textarea{font:inherit;color:inherit}
 .pgn .pg:disabled{opacity:.35;cursor:not-allowed}
 .pgn .total{font-size:var(--fs-11);color:var(--text-4);margin-left:var(--sp-3)}
 
-/* ── Toast 轻提示 ── */
-.toast{display:inline-flex;align-items:center;gap:var(--sp-4);height:38px;padding:0 var(--sp-8);
-  border-radius:var(--r-pill);border:var(--bw-1) solid var(--line-3);
-  background:linear-gradient(165deg,var(--surface-3),var(--surface-2));
-  font-size:var(--fs-12);color:var(--text-1);box-shadow:var(--shadow-panel)}
-.toast i{width:8px;height:8px;border-radius:50%;background:var(--jade);display:block}
-.toast--warn i{background:var(--amber)}
-.toast--err i{background:var(--ember-3)}
-
 /* ── Avatar 头像 ── */
 .avt{width:40px;height:40px;border-radius:var(--r-2);border:var(--bw-1) solid var(--gold-2);
   background:linear-gradient(160deg,#3A2C1A,#1A1209);display:grid;place-items:center;
   font-family:var(--font-display);font-size:16px;color:var(--gold-4);flex:0 0 auto}
 .avt--sm{width:28px;height:28px;font-size:12px;border-radius:var(--r-1)}
 .avt--lg{width:54px;height:58px;font-size:22px}
-.badge--ember{background:rgba(198,58,32,.24);border-color:rgba(224,86,47,.6);color:var(--ember-4)}
-.badge--amber{background:rgba(217,162,39,.18);border-color:rgba(217,162,39,.55);color:var(--amber)}
-.badge--muted{background:rgba(0,0,0,.4);border-color:var(--line-1);color:var(--text-4)}
-.dot{width:7px;height:7px;border-radius:50%;background:var(--ember-3);box-shadow:var(--glow-ember);flex:0 0 auto}
-.tag{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 var(--sp-4);border-radius:var(--r-2);
-  font-size:var(--fs-11);letter-spacing:var(--ls-normal);border:var(--bw-1) solid var(--line-2);color:var(--text-2)}
-.tag--gold{color:var(--gold-4);border-color:rgba(194,146,69,.5);background:rgba(194,146,69,.1)}
-.tag--jade{color:var(--jade);border-color:rgba(111,191,142,.45);background:rgba(111,191,142,.1)}
-.tag--ember{color:var(--ember-4);border-color:rgba(224,86,47,.5);background:rgba(198,58,32,.12)}
-.tag--muted{color:var(--text-4)}
 
 /* ══════════ 文本样式 ══════════ */
 .cap{font-family:var(--font-num);font-size:var(--fs-10);letter-spacing:var(--ls-wider);
@@ -414,14 +400,18 @@ input,textarea{font:inherit;color:inherit}
 
 /* 遮罩 / 提示 / Toast */
 .scrim{position:absolute;inset:0;background:var(--surface-scrim);backdrop-filter:blur(1.5px)}
+/* Toast 轻提示：圆点用 <i> 或 .dot 均可；三态只换圆点与描边 */
 .toast{
-  display:inline-flex;align-items:center;gap:var(--sp-4);padding:11px var(--sp-10);
+  display:inline-flex;align-items:center;gap:var(--sp-4);height:38px;padding:0 var(--sp-10);
   border-radius:var(--r-pill);border:var(--bw-1) solid var(--gold-2);background:rgba(23,16,9,.96);
   box-shadow:var(--shadow-panel);font-size:var(--fs-13);color:var(--text-1);letter-spacing:var(--ls-normal);
 }
+.toast i,.toast .dot{width:8px;height:8px;border-radius:50%;background:var(--jade);box-shadow:none;display:block;flex:0 0 auto}
 .toast--ok{border-color:rgba(111,191,142,.6);color:#CFF3DE}
 .toast--err{border-color:rgba(224,86,47,.7);color:#FFC7B4}
+.toast--err i,.toast--err .dot{background:var(--ember-3)}
 .toast--warn{border-color:rgba(217,162,39,.7);color:#F6E0A6}
+.toast--warn i,.toast--warn .dot{background:var(--amber)}
 /* 悬停详情气泡（跟随鼠标，240 宽） */
 .tip{
   width:240px;padding:var(--sp-5) var(--sp-5) var(--sp-4);border-radius:var(--r-2);
