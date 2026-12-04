@@ -26,9 +26,9 @@
  * | --- | --- |
  * | 其余卡片行 | 行数随货单变（`NpcShopDialog.setGoods` 按 `cardRowPrefab` 整批重建） |
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/economy.ts` 的
- * `npcShopDialogLayout` + `tokens.ts`），下面的 L 是它的**镜像** ——
- * 守点 `test-npc-shop-dialog.cjs` 逐 key 比对，改 configs 先改这里。
+ * 几何与配色的唯一来源是本文件的镜像常量 L（#1875 起 npcShopDialogLayout 配置已删，
+ * L 升格为几何唯一真相）；守点 `test-npc-shop-dialog.cjs` 用它对照 prefab 结构，
+ * 组件运行时还用的外壳尺寸 / 每行卡数与 L 保持双源对照。
  *
  * 用法：node client/tools/gen-npc-shop-dialog-prefabs.cjs
  */
@@ -42,7 +42,7 @@ const ASSETS = path.resolve(__dirname, "../assets");
 const CARD_REL = "ui/prefabs/dialogs/NpcShopCard.prefab";
 const ROW_REL = "ui/prefabs/dialogs/NpcShopCardRow.prefab";
 
-/** `npcShopDialogLayout` 的镜像（守点逐 key 比对 economy.ts，改 configs 先改这里） */
+/** NPC 商店几何唯一真相（#1875 起 configs 已删；守点 test-npc-shop-dialog.cjs 对照 prefab） */
 const L = {
   W: 600,
   H: 460,
@@ -93,7 +93,7 @@ function spriteFrameOf(imageRel) {
   return { __uuid__: `${uuid}@f9941`, __expectedType__: "cc.SpriteFrame" };
 }
 
-//#region NpcShopCard（configs/layout/dialogs/economy.ts 的 npcShopDialogLayout.card）
+//#region NpcShopCard（本文件 L.card，#1875 起 configs 已删）
 
 function buildNpcShopCard() {
   const b = new PrefabBuilder("NpcShopCard");
@@ -154,7 +154,7 @@ function buildNpcShopCard() {
 
 //#endregion
 
-//#region NpcShopCardRow（economy.ts 的 npcShopDialogLayout.cardRow）
+//#region NpcShopCardRow（本文件 L.cardRow）
 
 /** 卡片行容器：纯布局横排（只有 UITransform + Layout，不画像素、无组件），槽位烘死 4 枚 */
 function buildNpcShopCardRow() {
@@ -176,7 +176,7 @@ function buildNpcShopCardRow() {
 
 //#endregion
 
-//#region NpcShopDialog（configs/layout/dialogs/economy.ts 的 npcShopDialogLayout）
+//#region NpcShopDialog（本文件 L）
 
 function buildNpcShopDialog() {
   // 行 prefab 必须已在盘上（prefabFileIds 读它的 fileId 与 uuid）—— 先生成行
