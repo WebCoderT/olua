@@ -74,14 +74,20 @@ export default class SkillListBody extends Component {
   /**
    * 技能列表滚动区（`ui/prefabs/lib/ScrollArea.prefab` 的实例；#1795）
    *
-   * 视口与内容容器是那一份共用件，这里只持实例引用；内容容器经 `listContent` 现取
-   * （跨 prefab 的节点引用没法序列化，组件是唯一出口）。
+   * **必须持 Node 引用**（#1921）：ScrollArea 组件在 lib prefab 内部，宿主文件里没有
+   * 可指的组件条目 —— 组件型 `@property` 序列化成 `{"__id__": <node>}` 后引擎反序列化
+   * 原样赋值、不做 Node→组件转换，字段拿到的是 Node，`scroll.content` 恒 undefined，
+   * `isComplete()` 恒 false（#1857 fail fast 当场炸）。组件经 `scrollArea` getter 现取。
    */
-  @property({ type: ScrollArea })
-  public scroll: ScrollArea | null = null;
+  @property({ type: Node })
+  public scroll: Node | null = null;
+  /** 滚动区的 `ScrollArea` 组件（在 `ScrollArea.prefab` 内部，只能运行时现取） */
+  public get scrollArea(): ScrollArea | null {
+    return this.scroll?.getComponent(ScrollArea) ?? null;
+  }
   /** 技能列表内容容器（滚动区 prefab 内部的 `ScrollAreaContent`：顶对齐 + 纵向 Layout） */
   public get listContent(): Node | null {
-    return this.scroll?.content ?? null;
+    return this.scrollArea?.content ?? null;
   }
   /**
    * 技能行的 prefab（#1655）：本文件对应的弹窗 prefab 里绑 `ui/prefabs/dialogs/SkillRow.prefab`
@@ -97,14 +103,14 @@ export default class SkillListBody extends Component {
   protected onLoad() {
     // 预览块只在编辑器里看；运行时外壳由 DialogFrame 提供，留着会叠一层假底板 / 假标题
     // 滚动区在运行时拦鼠标穿透（旧工厂 createScrollView 同款：Mask 只裁剪不拦事件）
-    if (this.scroll) blockClickThrough(this.scroll.node);
+    if (this.scroll) blockClickThrough(this.scroll);
     // prefab 里的 Label 落盘是系统字体，运行时注入全局默认字体（#1407 同一口径）
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
   }
 
   /** @property 引用是否齐全（缺一个就退回旧路径，避免半残 prefab 打开后缺件） */
   public isComplete(): boolean {
-    return !!(this.pointsValue && this.scroll?.content);
+    return !!(this.pointsValue && this.scrollArea?.content);
   }
 
   /** 写技能点数字（只写 string，样式归 prefab） */

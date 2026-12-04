@@ -162,6 +162,12 @@ try {
   }
   // rowPrefab 资源引用 = 行 prefab 的 meta uuid（错 uuid 运行时才是空槽，必须在这里挡住）
   check("rowPrefab 引用行 prefab 的 meta uuid", frame?.rowPrefab?.__uuid__ === rowPrefabMeta.uuid, `实际 ${frame?.rowPrefab?.__uuid__ ?? "空"}`);
+  // #1921：滚动区引用必须是 Node 型 @property —— ScrollArea 组件在 lib prefab 内部，宿主文件没有
+  // 可指的组件条目；组件型序列化成 {"__id__": <node>} 后引擎反序列化原样赋值（拿到 Node），
+  // .content 恒 undefined，isComplete() 恒 false。组件只能 getter 现取。
+  check("LotteryFrame.scroll 是 Node 型 @property（#1921）", /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null = null;/.test(frameSource));
+  check("LotteryFrame 不再声明组件型 ScrollArea @property（#1921）", !/@property\(\{ type: ScrollArea \}\)/.test(frameSource));
+  check("LotteryFrame.scrollArea 经 getter 现取组件（#1921）", /public get scrollArea\(\): ScrollArea \| null/.test(frameSource));
   // 三颗页脚键是 ToneButton 实例（组件 getter 现取，#1689）
   const toneType = compressUuid(JSON.parse(read("assets/ui/components/common/ToneButton.ts.meta")).uuid);
   for (const key of ["drawOneButton", "drawTenButton", "backButton"]) {
@@ -221,6 +227,9 @@ try {
   check("反证：rowPrefab uuid 换一个就断言不过", frame?.rowPrefab?.__uuid__ !== "00000000-0000-0000-0000-000000000000");
   check("反证：scene 里不存在错 uuid 的绑定", !new RegExp(`"lotteryDialogPrefab": \\{\\s*"__uuid__": "a225a2fc`).test(gameScene));
   check("反证：行根高度不是 52 时断言会红", row.sizeOf(rowRoot)?.height !== 51);
+  // #1921 反证：组件型 @property 的写法确实会被判据抓出来
+  check("反证：ScrollArea 组件型 @property 判据能抓错", /@property\(\{ type: ScrollArea \}\)/.test("mock: @property({ type: ScrollArea })\n  public scroll: ScrollArea | null = null;"));
+  check("反证：Node 型 scroll 声明能命中判据", /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null = null;/.test("mock: @property({ type: Node })\n  public scroll: Node | null = null;"));
 
   //#endregion
 } catch (e) {
