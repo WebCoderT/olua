@@ -490,6 +490,22 @@ try {
   // 生成器入库（可复现 + 可审计）
   const genSrc = read("tools/gen-lib-prefabs-batch2.cjs");
   check("批次二生成器入库且覆盖三件", /new PrefabBuilder\("Slot"\)/.test(genSrc) && /new PrefabBuilder\("Card"\)/.test(genSrc) && /new PrefabBuilder\("ListRow"\)/.test(genSrc));
+
+  //#region migrate 域四份 prefab：嵌套实例必须带 _name override（#1919）
+  // 引擎展开嵌套实例时占位节点名会被目标 prefab 根名覆盖（"SpriteSlot"/"Panel"），
+  // 没有 _name override 的实例运行时按名查找全断（BottomBar 走 @property 绑定不受影响，
+  // RoleInfoBar / SmallMap 走 getChildByPath 按名找 → 4 条告警的根因）。
+  const MIGRATE_PREFABS = ["assets/ui/prefabs/NpcDialog.prefab", "assets/ui/prefabs/hud/MessageLog.prefab", "assets/ui/prefabs/hud/RoleInfoBar.prefab", "assets/ui/prefabs/hud/SmallMap.prefab"];
+  for (const rel of MIGRATE_PREFABS) {
+    const objs = JSON.parse(read(rel));
+    const stubs = objs.filter((o) => o && o.__type__ === "cc.Node" && o._prefab && objs[o._prefab.__id__]?.instance);
+    const missing = stubs.filter((node) => {
+      const instObj = objs[objs[node._prefab.__id__].instance.__id__];
+      return !(instObj?.propertyOverrides ?? []).some((ref) => objs[ref.__id__]?.propertyPath?.[0] === "_name");
+    });
+    check(`${rel.split("/").pop()}：全部嵌套实例带 _name override（缺即运行时名字退回 lib 根名）`, missing.length === 0);
+  }
+  //#endregion
 } catch (error) {
   failures += 1;
   console.log("  [!!] 单测抛异常：", error && error.stack ? error.stack.split("\n").slice(0, 3).join("\n") : error);
