@@ -72,7 +72,7 @@ const white = color(255, 255, 255);
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
-// ── 布局快照（configs/layout/worldMap.ts） ──
+// ── 布局快照（configs/worldMap.ts，#1903 自 layout/ 迁入） ──
 // 稿 27-world-map：960×600（地图画布 672×514 @(-127,-13) + 右栏 236×514 @(345,-13)）
 const PANEL = { width: 960, height: 600 };
 const AREA = { name: "world_map_area", x: -127, y: -13, width: 672, height: 514 };
