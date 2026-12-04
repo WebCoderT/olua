@@ -21,7 +21,7 @@
  *
  * 用法：node client/tools/gen-bottom-bar-prefab.cjs
  */
-const { PrefabBuilder, scriptType, prefabFileIds, vec3, color, TOKENS } = require("./lib/prefab-builder.cjs");
+const { PrefabBuilder, scriptType, prefabFileIds, nestedCompFileId, TEXT_LABEL_REL, vec3, color, TOKENS } = require("./lib/prefab-builder.cjs");
 
 const T = TOKENS;
 /** 目标子件 prefab（相对 client/assets） */
@@ -98,20 +98,20 @@ const ORB_COLORS = {
 };
 
 /**
- * 文字 override（打进嵌套实例内部的子节点；#1925）
+ * 文字 override（打进嵌套实例内部的 cc.Label 组件；#1925/#1927）
  *
- * 目标是实例里的**嵌套实例占位节点**（`Label`/`ShortcutKey` 都是 TextLabel 实例），
- * 引擎 `generateTargetMap()` 对占位节点按 `[PrefabInstance.fileId][节点fileId]` 开子图
- * 登记 —— localID 必须是 `[slots[节点名], nodes[节点名]]`。
- * 旧写法 `[实例根 fileId, 节点 fileId]` 逐段下标先取到根节点再拿 fileId 下标 → undefined，
- * 整条 override 静默跳过，界面显示目标 prefab 的资产默认文案（全变「角色」/「称号」）。
+ * 目标是实例里的**嵌套实例**（`Label`/`ShortcutKey` 都是 TextLabel 实例），两段 localID：
+ * - 第一段 = 占位节点的 `PrefabInstance.fileId`（`slots[节点名]`，#1925）
+ * - 第二段 = **嵌套资产（TextLabel.prefab）内部 `cc.Label` 组件自己的 compPrefab fileId**（#1927）
+ *   —— 文字在组件上不在节点上；#1927 之前烘的是占位节点在宿主里的 PrefabInfo.fileId
+ *   （= TextLabel 资产根节点），下标到节点上没有 `_string` 属性 → 整条静默跳过，
+ *   界面显示资产默认文案（全变「角色」/「称号」）。编辑器手改产物已验证本形态生效。
  */
 function textOverride(target, nodeName, value) {
   const slot = target.slots[nodeName];
-  const nodeFileId = target.nodes[nodeName];
-  if (!slot || !nodeFileId) throw new Error(`textOverride: 目标里找不到嵌套实例占位节点 ${nodeName}`);
+  if (!slot) throw new Error(`textOverride: 目标里找不到嵌套实例占位节点 ${nodeName}`);
   return {
-    localID: [slot, nodeFileId],
+    localID: [slot, nestedCompFileId(TEXT_LABEL_REL, "cc.Label")],
     path: ["_string"],
     value,
   };

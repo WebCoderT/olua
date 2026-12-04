@@ -36,6 +36,26 @@ function metaOf(rel) {
 }
 
 /**
+ * 嵌套资产里某组件的 compPrefab fileId（#1927）
+ *
+ * 打进「实例里的嵌套实例」的组件属性 override，两段 localID 的**第二段必须是
+ * 嵌套资产内部那个组件自己的 compPrefab fileId**——文字在 `cc.Label` 组件上、
+ * 不在节点上；拿占位节点在宿主里的 PrefabInfo.fileId（= 资产根节点）当第二段，
+ * `getTarget` 逐段下标到的节点对象上没有那个属性 → 整条静默跳过。
+ *
+ * @param rel 嵌套 prefab（相对 `client/assets`，含 `.prefab`）
+ * @param compType 组件 `__type__`（引擎类 `"cc.Label"`；TS 脚本用 `scriptType("xxx.ts.meta")`）
+ */
+function nestedCompFileId(rel, compType) {
+  const objs = JSON.parse(fs.readFileSync(path.join(ASSETS, rel), "utf8"));
+  const comp = objs.find((o) => o && o.__type__ === compType);
+  if (!comp) throw new Error(`${rel} 里找不到组件 ${compType}`);
+  const info = comp.__prefab && objs[comp.__prefab.__id__];
+  if (!info || !info.fileId) throw new Error(`${rel} 里 ${compType} 没有 compPrefab fileId`);
+  return info.fileId;
+}
+
+/**
  * 目标 prefab 的 fileId 表（嵌套实例的 propertyOverride 靠它定位内部节点/组件）
  *
  * 返回 `{ uuid, nodes: { 节点名: fileId }, comps: { "节点名|组件类型": fileId } }`。
@@ -1006,6 +1026,7 @@ module.exports = {
   PrefabBuilder,
   compressUuid,
   metaOf,
+  nestedCompFileId,
   prefabFileIds,
   appendPrefabInstance,
   appendTextInstance,

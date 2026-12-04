@@ -37,13 +37,13 @@ export const roleInfoDialogLayout = {
      * 行区 -111..-271（160 = 4×34 + 3×8），弹窗底 -285 留 14 —— 旧几何 rows 顶(-141)
      * 压在段头(-144..-162)上、行底(-301)超出弹窗底，首行与段头重叠、末行被截断。
      */
-    divider: { name: "role_alloc_divider", x: 264, y: -70, width: 186 },
+    divider: { name: "role_alloc_divider", x: 264, y: -25.685, width: 186 },
     /** 段头：属性加点（金，左对齐）/ 可用点数（jade，运行时写数字）/ 洗点按钮（danger，右贴列缘） */
-    title: { name: "role_alloc_title", x: 171, y: -94, width: 64, height: 18, fontSize: T.fontSize.f13 },
-    points: { name: "role_alloc_points", x: 237, y: -94, width: 62, height: 16, fontSize: T.fontSize.f12 },
-    reset: { name: "role_alloc_reset", x: 328, y: -94, size: new Size(58, 24), fontSize: T.fontSize.f12 },
+    title: { name: "role_alloc_title", x: 171, y: -49.685, width: 64, height: 18, fontSize: T.fontSize.f13 },
+    points: { name: "role_alloc_points", x: 237, y: -49.685, width: 62, height: 16, fontSize: T.fontSize.f12 },
+    reset: { name: "role_alloc_reset", x: 328, y: -49.685, size: new Size(58, 24), fontSize: T.fontSize.f12 },
     /** 四行容器（顶锚 + 纵向 Layout，spacing 8；行 186×34 运行时挂，稿 .arow 34 高） */
-    rows: { name: "role_alloc_rows", x: 264, y: -111, width: 186, height: 160, gap: 8 },
+    rows: { name: "role_alloc_rows", x: 264, y: -66.685, width: 186, height: 160, gap: 8 },
     /** 单行（稿 .arow：34 高圆角行卡片，名称 / 作用说明 / 已分配点数 / 「＋」） */
     row: {
       width: 186,

@@ -167,8 +167,21 @@ try {
   // 文案烘进 prefab（所见即所得，真相源 = prefab 序列化；#1911 起运行时不再幂等覆写）——
   // hud 子件实例不被 expandInstances 展开（那只认 lib 目录），直接读盘上 override
   const rawBar = JSON.parse(read("assets/ui/prefabs/hud/BottomBar.prefab"));
+  // stub 名解析（#1927）：编辑器保存会清 stub 的 `_name` 字段，名字只活在 `_name` override 里
+  const stubNameOf = (srcObjs, stubObj) => {
+    if (stubObj._name) return stubObj._name;
+    const info = srcObjs[stubObj._prefab?.__id__];
+    const inst = info?.instance && srcObjs[info.instance.__id__];
+    for (const ref of inst?.propertyOverrides ?? []) {
+      const ov = srcObjs[ref.__id__];
+      if (ov?.propertyPath?.[0] === "_name") return ov.value;
+    }
+    return "";
+  };
+  const stubByName = (srcObjs, name) =>
+    srcObjs.find((o) => o?.__type__ === "cc.Node" && o._prefab && stubNameOf(srcObjs, o) === name);
   const overrideStrings = (name) => {
-    const node = rawBar.find((o) => o.__type__ === "cc.Node" && o._name === name);
+    const node = stubByName(rawBar, name);
     const inst = node?._prefab && rawBar[node._prefab.__id__]?.instance && rawBar[rawBar[node._prefab.__id__].instance.__id__];
     return (inst?.propertyOverrides ?? []).map((r) => rawBar[r.__id__]).filter((ov) => ov?.propertyPath?.[0] === "_string").map((ov) => ov.value);
   };
@@ -208,11 +221,15 @@ try {
 
   //#endregion
 
-  //#region D. 多段 localID 形态（#1925：打进嵌套实例的 override 必须 [PrefabInstance.fileId, 节点fileId]）
+  //#region D. 多段 localID 形态（#1925 第一段 + #1927 第二段）
 
-  // 引擎 generateTargetMap() 对嵌套实例占位节点按 [PrefabInstance.fileId] 开子图；旧写法
-  // [实例根 fileId, 节点 fileId] 逐段下标取空 → 文字 override 整批静默跳过，界面全显示
-  // 资产默认文案（全变「角色」/「称号」）。守点 = 逐条 override 跨文件核对两段身份。
+  // 引擎 targetMap 语义：嵌套实例占位节点按 [PrefabInstance.fileId] 开子图，子图里登记的是
+  // **嵌套资产内部的对象**（按资产内 fileId）。所以文字 override 必须是
+  // `[PrefabInstance.fileId, 嵌套资产里 cc.Label 组件的 compPrefab fileId]`：
+  // - #1925 之前的错法：第一段用实例根 fileId → 逐段下标取空；
+  // - #1927 之前的错法：第二段用占位节点在宿主里的 PrefabInfo.fileId（= TextLabel 资产根
+  //   节点）→ 下标到节点上，节点没有 `_string` 属性 → 仍整条静默跳过（全变「角色」/「称号」）。
+  // 守点 = 逐条 override 跨文件核对两段身份，第二段必须精确等于 TextLabel 的 Label 组件 id。
   const assetIds = (rel) => {
     const objs = JSON.parse(read(rel));
     return {
@@ -226,13 +243,22 @@ try {
     shortcut_slot: assetIds("assets/ui/prefabs/hud/ShortcutKeySlot.prefab"),
     orb: assetIds("assets/ui/prefabs/hud/RoleOrb.prefab"),
   };
+  // 嵌套 TextLabel 资产里 cc.Label 组件自己的 compPrefab fileId（第二段的唯一合法值）
+  const textLabelObjs = JSON.parse(read("assets/ui/prefabs/lib/TextLabel.prefab"));
+  const labelCompInfo = textLabelObjs.find((o) => o?.__type__ === "cc.Label");
+  const LABEL_COMP_ID = textLabelObjs[labelCompInfo.__prefab.__id__]?.fileId;
+  check("TextLabel.prefab：cc.Label 组件带 compPrefab fileId（#1927 判据前提）", typeof LABEL_COMP_ID === "string" && LABEL_COMP_ID.length > 0);
+  // TextLabel 资产根节点 fileId（旧错法第二段用的就是它 —— 对占位节点来说 PrefabInfo.fileId = 资产根 fileId）
+  const textLabelRootInfo = textLabelObjs.find((o) => o?.__type__ === "cc.PrefabInfo" && o.fileId && o.root);
+  const TEXT_ROOT_ID = textLabelRootInfo.fileId;
+  check("判据前提：Label 组件 id ≠ TextLabel 根节点 id", LABEL_COMP_ID !== TEXT_ROOT_ID);
   // 归属判定：stub 节点名前缀 → 目标 prefab（名字由生成器登记，稳定）
   const targetOfStub = (stubName) =>
     stubName.startsWith("bottom_nav_") ? "bottom_nav"
     : stubName.startsWith("growth_entry_") ? "growth_entry"
     : stubName.startsWith("shortcut_slot_") ? "shortcut_slot"
     : stubName.startsWith("role_") && stubName.includes("orb") ? "orb" : null;
-  /** 多段 localID 逐条核对：第一段 ∈ 目标资产的 PrefabInstance.fileId 集，第二段 ∈ PrefabInfo.fileId 集 */
+  /** 多段 localID 逐条核对：第一段 ∈ 目标资产的 PrefabInstance.fileId 集，第二段 = Label 组件 id */
   const multiSegBad = (srcObjs) => {
     const bad = [];
     for (const obj of srcObjs) {
@@ -243,37 +269,45 @@ try {
         const info = srcObjs[o._prefab.__id__];
         return info?.instance && srcObjs[info.instance.__id__] === obj;
       });
-      const targetKey = targetOfStub(stubObj?._name ?? "");
+      const targetKey = targetOfStub(stubObj ? stubNameOf(srcObjs, stubObj) : "");
       if (!targetKey) continue;
       for (const ref of obj.propertyOverrides ?? []) {
         const ov = srcObjs[ref.__id__];
         const lid = srcObjs[ov?.targetInfo?.__id__]?.localID;
         if (Array.isArray(lid) && lid.length > 1) {
           const ids = TARGET_ASSETS[targetKey];
-          if (!ids.inst.has(lid[0]) || !ids.info.has(lid[1])) bad.push([stubObj._name, lid, ov.propertyPath]);
+          if (!ids.inst.has(lid[0]) || lid[1] !== LABEL_COMP_ID) bad.push([stubNameOf(srcObjs, stubObj), lid, ov.propertyPath]);
         }
       }
     }
     return bad;
   };
-  check("BottomBar：多段 localID 全部 [PrefabInstance.fileId, 节点fileId] 形态（#1925）", multiSegBad(rawBar).length === 0, JSON.stringify(multiSegBad(rawBar)));
+  check("BottomBar：多段 localID 全部 [PrefabInstance.fileId, Label组件fileId] 形态（#1925/#1927）", multiSegBad(rawBar).length === 0, JSON.stringify(multiSegBad(rawBar)));
   const navLabels = ["bottom_nav_role", "bottom_nav_bag", "bottom_nav_skill", "bottom_nav_group", "bottom_nav_friend", "bottom_nav_mall"].map((n) => overrideStrings(n).find((v) => v.length > 1));
   check("BottomBar：6 颗主按钮文案互不相同（不再全显资产默认）", new Set(navLabels).size === 6, navLabels.join("/"));
   const growthLabels = ["growth_entry_title", "growth_entry_soul", "growth_entry_rebirth", "growth_entry_fashion", "growth_entry_noble"].map((n) => overrideStrings(n).find((v) => v.length > 1));
   check("BottomBar：5 颗成长入口文案互不相同", new Set(growthLabels).size === 5, growthLabels.join("/"));
-  // 反证：把一颗按钮的文字 override 改回旧形态（实例根 fileId 打头），守点必须红
+  // 反证一：第二段改回旧错法（TextLabel 资产根节点 fileId）—— #1927 修的就是这个，必须红
+  const brokenSecondSeg = JSON.parse(JSON.stringify(rawBar));
+  for (const obj of brokenSecondSeg) {
+    if (obj?.__type__ !== "cc.PrefabInstance") continue;
+    for (const ref of obj.propertyOverrides ?? []) {
+      const ti = brokenSecondSeg[brokenSecondSeg[ref.__id__]?.targetInfo?.__id__];
+      if (Array.isArray(ti?.localID) && ti.localID.length > 1) ti.localID = [ti.localID[0], TEXT_ROOT_ID];
+    }
+  }
+  check("反证：第二段改回「TextLabel 根节点 fileId」旧错法后守点必须红", multiSegBad(brokenSecondSeg).length > 0);
+  // 反证二：第一段改回 #1925 之前的错法（实例根 fileId 打头），守点必须红
   const brokenForm = JSON.parse(JSON.stringify(rawBar));
   {
-    const stubObj = brokenForm.find((o) => o?.__type__ === "cc.Node" && o._name === "bottom_nav_role");
-    const inst = brokenForm[stubObj._prefab.__id__].instance && brokenForm[brokenForm[stubObj._prefab.__id__].instance.__id__];
+    const stubObj = stubByName(brokenForm, "bottom_nav_role");
     const rootInfo = brokenForm[stubObj._prefab.__id__];
-    for (const ref of inst.propertyOverrides ?? []) {
-      const ov = brokenForm[ref.__id__];
-      const ti = brokenForm[ov.targetInfo.__id__];
+    for (const ref of brokenForm[rootInfo.instance.__id__].propertyOverrides ?? []) {
+      const ti = brokenForm[brokenForm[ref.__id__].targetInfo.__id__];
       if (Array.isArray(ti.localID) && ti.localID.length > 1) ti.localID = [rootInfo.fileId, ti.localID[1]];
     }
   }
-  check("反证：文字 override 改回「实例根 fileId 打头」旧形态后守点必须红", multiSegBad(brokenForm).length > 0);
+  check("反证：文字 override 改回「实例根 fileId 打头」旧错法后守点必须红", multiSegBad(brokenForm).length > 0);
 
   //#endregion
 } catch (error) {

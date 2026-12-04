@@ -117,11 +117,11 @@ const ATTR_LIST = { name: "role_attributes", x: 264, y: 229, width: 186, padding
  * 四行是数据驱动的（力量 / 敏捷 / 体质 / 精神，运行时挂进 role_alloc_rows），不进 prefab。
  */
 const ALLOC = {
-  divider: { name: "role_alloc_divider", x: 264, y: -70, width: 186 },
-  title: { name: "role_alloc_title", x: 171, y: -94, width: 64, height: 18, fontSize: 13 },
-  points: { name: "role_alloc_points", x: 237, y: -94, width: 62, height: 16, fontSize: 12 },
-  reset: { name: "role_alloc_reset", x: 328, y: -94, width: 58, height: 24, fontSize: 12, text: "洗 点" },
-  rows: { name: "role_alloc_rows", x: 264, y: -111, width: 186, height: 160, rowH: 34, gap: 8 },
+  divider: { name: "role_alloc_divider", x: 264, y: -25.685, width: 186 },
+  title: { name: "role_alloc_title", x: 171, y: -49.685, width: 64, height: 18, fontSize: 13 },
+  points: { name: "role_alloc_points", x: 237, y: -49.685, width: 62, height: 16, fontSize: 12 },
+  reset: { name: "role_alloc_reset", x: 328, y: -49.685, width: 58, height: 24, fontSize: 12, text: "洗 点" },
+  rows: { name: "role_alloc_rows", x: 264, y: -66.685, width: 186, height: 160, rowH: 34, gap: 8 },
 };
 
 class PrefabBuilder {
