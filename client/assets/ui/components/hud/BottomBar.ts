@@ -4,7 +4,7 @@ import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import { bottomNavItems } from "../../../configs/bottomNav";
-import { growthEntryButton } from "../../../configs/hud";
+import { getText } from "../../../configs/texts";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import BagDialog from "../dialogs/BagDialog";
@@ -140,7 +140,7 @@ export default class BottomBar extends Node {
           soul: () => this.warSoulDialog.open(),
           rebirth: () => this.rebirthDialog.open(),
           fashion: () => this.fashionDialog.open(),
-          noble: () => this.comingSoonTip(growthEntryButton.entries.find((entry) => entry.key === "noble")?.label ?? ""),
+          noble: () => this.comingSoonTip(getText("label_noble_entry")),
         },
       );
     }

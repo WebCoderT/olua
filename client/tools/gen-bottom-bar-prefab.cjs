@@ -52,7 +52,7 @@ const NAV_ITEMS = [
 ];
 /** 设置独立一颗（`bottomNavItems` 最后一条） */
 const SETTINGS_ITEM = { key: "settings", label: "设置", shortcutKey: "ESC" };
-/** 成长线入口（`configs/layout/hud.growthEntryButton.entries` 的镜像；#1839 稿 .nav-sub 五颗） */
+/** 成长线入口（本文件常量快照，真相源 = 烘进 prefab 的序列化值；configs/hud.growthEntryButton 已于 #1911 退役。#1839 稿 .nav-sub 五颗） */
 const GROWTH_ENTRIES = [
   { key: "title", label: "称号", kind: "title" },
   { key: "soul", label: "元神", kind: "soul" },

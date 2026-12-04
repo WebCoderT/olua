@@ -33,8 +33,8 @@ export default class ShortcutKeySlot {
     this.listenKey = listenKey;
     const view = node.getComponent(ShortcutKeySlotView);
     if (view && view.isComplete()) {
-      // 按键名 prefab 里已烘同一份值，这里再写是数据幂等
-      view.setKeyLabel(label);
+      // 按键名已烘进 prefab（真相源 = prefab 序列化；改键功能未做，键位恒为 1~9/0，
+      // #1911 起不再构造期幂等覆写；updateIcon 的占位/图标是动态语义照常走 View 接口）
       this.view = view;
     } else {
       console.warn("[shortcut-slot] 实例缺 ShortcutKeySlotView 或零件未绑，样式停在 prefab 缺省");
