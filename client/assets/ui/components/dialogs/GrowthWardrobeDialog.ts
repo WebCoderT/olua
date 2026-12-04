@@ -16,7 +16,7 @@ import GrowthWardrobeBody from "./GrowthWardrobeBody";
 import ToneButton from "../common/ToneButton";
 
 import { getText } from "../../../configs/texts";
-import { titleWardrobeLayout } from "../../../configs/hudLayout";
+import { titleWardrobeLayout } from "../../../configs/growth";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { Role } from "../../../entities/Role";
 import type { SoulLevelConfig } from "../../../types/soul";

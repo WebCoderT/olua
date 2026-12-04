@@ -1,6 +1,6 @@
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { getSoulLevel, soulAttributeLabels, soulUpgradeChain } from "../../../configs/game-config";
-import { soulWardrobeLayout } from "../../../configs/hudLayout";
+import { soulWardrobeLayout } from "../../../configs/growth";
 import { GrowthWardrobeDialog, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
 import type { SoulLevelConfig } from "../../../types/soul";
 

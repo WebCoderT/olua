@@ -22,9 +22,9 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { soulAttributeLabels } from "../../../configs/game-config";
 import { titleAttributeLabels } from "../../../configs/game-config";
 import { rankAttributeLabels } from "../../../configs/game-config";
-import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, warSoulDialogLayout, rebirthDialogLayout } from "../../../configs/hudLayout";
+import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, warSoulDialogLayout, rebirthDialogLayout } from "../../../configs/growth";
 
-/** 战魂弹窗布局（卡片列表 / 动画 / 信息 / 属性 / 绑定元宝 / 升级按钮，统一见 configs/hudLayout.warSoulDialogLayout） */
+/** 战魂弹窗布局（卡片列表 / 动画 / 信息 / 属性 / 绑定元宝 / 升级按钮，统一见 configs/growth.warSoulDialogLayout） */
 const soul = warSoulDialogLayout;
 
 

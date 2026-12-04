@@ -17,6 +17,40 @@ const { ccclass } = _decorator;
  * - `costValue` = 这一转**要扣掉的等级**（= 该转门槛）；
  * - `balanceValue` = 玩家**当前等级**（转不转得动的直观对照）。
  */
+/**
+ * 转生弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/RebirthDialog.prefab`（`RebirthBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
+ * 左侧转数卡片、中栏徽记、右栏属性行都是数据驱动的（`rebirthStages` / 角色快照），不在契约里。
+ */
+export const rebirthDialogPrefab = {
+  name: "RebirthDialog",
+  nodes: {
+    /** 中栏容器（深底 + 1px 边，垫在徽记与文字之下） */
+    center: "rebirth_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "rebirth_list",
+    content: "rebirth_list_content",
+    /** 中栏展示物槽位（转生徽记） */
+    stageSlot: "rebirth_badge_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "rebirth_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "rebirth_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv（消耗等级 / 当前等级） */
+    divider: "rebirth_cost_divider",
+    cost: "rebirth_cost",
+    costValue: "rebirth_cost_value",
+    balance: "rebirth_balance",
+    balanceValue: "rebirth_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "rebirth_showline",
+    /** 转生按钮 */
+    upgradeButton: "rebirth_button",
+  },
+};
+
 @ccclass("RebirthBody")
 export default class RebirthBody extends GrowthUpgradeBodyBase {
   /** 由 Game 场景在 start 时把 prefab 注入进来（每个 Body 各自一份，不共用基类静态字段） */

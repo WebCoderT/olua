@@ -1,10 +1,17 @@
 /**
- * 成长线三窗（战魂 / 称号 / 军衔）布局：左列表 + 中展示 + 右属性列，三窗同源
+ * 成长线弹窗布局（战魂 / 称号 / 军衔 / 转生升级四窗 + 称号 / 元神总览两窗）
  *
- * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
+ * 三栏同源（左列表 + 中展示 + 右属性列），growthCardList / growthCenter / growthAttribute /
+ * growthCost / growthUpgradeButton / growthShowline 一处改四窗同变；总览两窗另有一套
+ * wardrobe* 助手。#1887 起（#1889）自 configs/layout/dialogs/growth.ts 整体迁入业务配置域 ——
+ * 六个组件共享同一份几何，按用量内联只会复制六份，统一住这里。
+ *
+ * prefab 节点契约在各自 Body 组件（WarSoulBody / TitleUpgradeBody / RankUpgradeBody /
+ * RebirthBody / GrowthWardrobeBody 的 `xxxPrefab` 导出）；生成器镜像常量在
+ * gen-growth-dialog-prefabs.cjs / gen-wardrobe-attr-achievement-prefabs.cjs。
  */
 import { Size, Vec2 } from "cc";
-import { T } from "../tokens";
+import { T } from "./layout/tokens";
 
 const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
   name,
@@ -453,193 +460,5 @@ export const soulWardrobeLayout: typeof titleWardrobeLayout = {
 /** 弹窗尺寸为 dialogFrame.size（600×500） */
 
 //#endregion
-
-//#endregion
-
-//#region 成长线三窗 prefab 节点契约（#1603 批 3c）
-
-/**
- * 战魂弹窗 prefab 的节点契约
- *
- * 结构在 `ui/prefabs/dialogs/WarSoulDialog.prefab`（`WarSoulBody` 的 @property 承载引用），
- * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
- * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
- */
-export const warSoulDialogPrefab = {
-  name: "WarSoulDialog",
-  nodes: {
-    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
-    center: "soul_center",
-    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
-    list: "soul_list",
-    content: "soul_list_content",
-    /** 中栏展示物槽位（动画 / 徽记） */
-    stageSlot: "soul_animation_slot",
-    /** 中栏名称 / 描述 / 当前槽位 */
-    infoSlot: "soul_info_slot",
-    /** 右栏属性列表槽位 */
-    attributeSlot: "soul_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv */
-    divider: "soul_cost_divider",
-    cost: "soul_cost",
-    costValue: "soul_cost_value",
-    balance: "soul_balance",
-    balanceValue: "soul_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "soul_showline",
-    /** 升级 / 晋升按钮 */
-    upgradeButton: "soul_upgrade_button",
-  },
-};
-
-/**
- * 称号升级弹窗 prefab 的节点契约
- *
- * 结构在 `ui/prefabs/dialogs/TitleUpgradeDialog.prefab`（`TitleUpgradeBody` 的 @property 承载引用），
- * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
- * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
- */
-export const titleUpgradeDialogPrefab = {
-  name: "TitleUpgradeDialog",
-  nodes: {
-    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
-    center: "title_center",
-    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
-    list: "title_list",
-    content: "title_list_content",
-    /** 中栏展示物槽位（动画 / 徽记） */
-    stageSlot: "title_animation_slot",
-    /** 中栏名称 / 描述 / 当前槽位 */
-    infoSlot: "title_info_slot",
-    /** 右栏属性列表槽位 */
-    attributeSlot: "title_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv */
-    divider: "title_cost_divider",
-    cost: "title_cost",
-    costValue: "title_cost_value",
-    balance: "title_balance",
-    balanceValue: "title_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "title_showline",
-    /** 升级 / 晋升按钮 */
-    upgradeButton: "title_upgrade_button",
-  },
-};
-
-/**
- * 军衔进阶弹窗 prefab 的节点契约
- *
- * 结构在 `ui/prefabs/dialogs/RankUpgradeDialog.prefab`（`RankUpgradeBody` 的 @property 承载引用），
- * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
- * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
- *
- * 三窗同源（growthCardList / growthCenter / growthCost / growthShowline 一处改三窗同变），契约结构也一致，
- * 只有节点名前缀与中栏槽位不同（军衔是徽记 `rank_badge_slot`）。
- */
-export const rankUpgradeDialogPrefab = {
-  name: "RankUpgradeDialog",
-  nodes: {
-    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
-    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
-    center: "rank_center",
-    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
-    list: "rank_list",
-    content: "rank_list_content",
-    /** 中栏展示物槽位（动画 / 徽记） */
-    stageSlot: "rank_badge_slot",
-    /** 中栏名称 / 描述 / 当前槽位 */
-    infoSlot: "rank_info_slot",
-    /** 右栏属性列表槽位 */
-    attributeSlot: "rank_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv */
-    divider: "rank_cost_divider",
-    cost: "rank_cost",
-    costValue: "rank_cost_value",
-    balance: "rank_balance",
-    balanceValue: "rank_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "rank_showline",
-    /** 升级 / 晋升按钮 */
-    upgradeButton: "rank_upgrade_button",
-  },
-};
-
-/**
- * 转生弹窗 prefab 的节点契约
- *
- * 结构在 `ui/prefabs/dialogs/RebirthDialog.prefab`（`RebirthBody` 的 @property 承载引用），
- * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
- * 左侧转数卡片、中栏徽记、右栏属性行都是数据驱动的（`rebirthStages` / 角色快照），不在契约里。
- */
-export const rebirthDialogPrefab = {
-  name: "RebirthDialog",
-  nodes: {
-    /** 中栏容器（深底 + 1px 边，垫在徽记与文字之下） */
-    center: "rebirth_center",
-    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
-    list: "rebirth_list",
-    content: "rebirth_list_content",
-    /** 中栏展示物槽位（转生徽记） */
-    stageSlot: "rebirth_badge_slot",
-    /** 中栏名称 / 描述 / 当前槽位 */
-    infoSlot: "rebirth_info_slot",
-    /** 右栏属性列表槽位 */
-    attributeSlot: "rebirth_attribute_slot",
-    /** 右栏消耗区分隔线与两行 kv（消耗等级 / 当前等级） */
-    divider: "rebirth_cost_divider",
-    cost: "rebirth_cost",
-    costValue: "rebirth_cost_value",
-    balance: "rebirth_balance",
-    balanceValue: "rebirth_balance_value",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "rebirth_showline",
-    /** 转生按钮 */
-    upgradeButton: "rebirth_button",
-  },
-};
-
-//#endregion
-
-//#region 成长总览窗 prefab 节点契约（#1607 批 3d → #1689 合并）
-
-/**
- * 总览窗（称号 / 元神）prefab 的节点契约
- *
- * 结构在 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`（`GrowthWardrobeBody` 的 @property
- * 承载引用），这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级 /
- * 重命名要同步这里。
- *
- * 两个总览窗是**同一个引擎、同一份 prefab**：静态件几何与结构完全一致（#1689 前是两份同构
- * prefab，只有节点前缀 `title_*` / `soul_*` 与提示行文案不同 —— 那正是「同一份界面的第二份
- * 复制」）。差异只在运行时按 `GrowthWardrobeConfig` 取：标题 / 眉题 / 页签数字 / 提示行 / 按钮
- * 文案都是 `Body.setShowline()` / `ToneButton.setText()` 写的。
- *
- * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行都是数据驱动的，不在契约里。
- */
-export const wardrobeOverviewDialogPrefab = {
-  name: "WardrobeOverviewDialog",
-  nodes: {
-    /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
-    center: "wardrobe_center",
-    /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
-    tabBar: "wardrobe_list_tabs",
-    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
-    list: "wardrobe_list",
-    content: "wardrobe_list_content",
-    /** 中栏动画槽位 / 名称·描述·来源槽位 */
-    stageSlot: "wardrobe_animation_slot",
-    infoSlot: "wardrobe_info_slot",
-    /** 右栏属性对比槽位 */
-    attributeSlot: "wardrobe_attribute_slot",
-    /** 右栏动作区分隔线 + 佩戴 / 生效双按钮 */
-    actionDivider: "wardrobe_action_divider",
-    wearButton: "wardrobe_wear_button",
-    effectiveButton: "wardrobe_effective_button",
-    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
-    showline: "wardrobe_showline",
-  },
-};
 
 //#endregion

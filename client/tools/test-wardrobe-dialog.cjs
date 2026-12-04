@@ -61,7 +61,7 @@ try {
   const titleDialog = read("assets/ui/components/dialogs/TitleWardrobeDialog.ts");
   const soulDialog = read("assets/ui/components/dialogs/SoulWardrobeDialog.ts");
   const bottomBar = read("assets/ui/components/hud/BottomBar.ts");
-  const growthLayout = read("assets/configs/layout/dialogs/growth.ts");
+  const growthLayout = read("assets/configs/growth.ts");
   const gameConfig = read("assets/configs/game-config.ts");
   const texts = read("assets/configs/texts.ts");
 
