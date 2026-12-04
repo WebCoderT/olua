@@ -2,7 +2,7 @@ import { Color, Label, Node, Size, Sprite, UITransform, Vec2 } from "cc";
 import UiHelper from "../../helpers/UiHelper";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { uiImages } from "../../../configs/layout/images";
+import { uiImages } from "../../../configs/images";
 
 /**
  * 勾选行（#1278）：两态勾选框图 + 文字，整行可点

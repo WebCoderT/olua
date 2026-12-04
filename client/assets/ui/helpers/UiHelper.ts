@@ -291,7 +291,7 @@ export default class UiHelper {
   private static readonly fontWatchers = new WeakSet<Node>();
 
   /**
-   * 给 Label 注入全局默认字体（来源见 `configs/layout/images` 的 `uiImages.defaultFont`）
+   * 给 Label 注入全局默认字体（来源见 `configs/images` 的 `uiImages.defaultFont`，#1907 迁入）
    *
    * prefab 里序列化的 Label 落盘时 `_font` 为 null、`_isSystemFontUsed` 为 true —— 也就是
    * **用系统字体**。全项目 700 个 prefab Label（#1636 时点数）都是这个状态，所以「换字体」不能只换资源：
