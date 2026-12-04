@@ -99,7 +99,7 @@ const loadPrefab = (name) => {
 };
 
 try {
-  const growthConfig = read("assets/configs/layout/dialogs/growth.ts");
+  const growthConfig = read("assets/configs/growth.ts");
   const characterConfig = read("assets/configs/layout/dialogs/character.ts");
   const achievementConfig = read("assets/configs/layout/dialogs/achievement.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
@@ -315,7 +315,7 @@ try {
       body: "GrowthWardrobeBody",
       dialog: "WardrobeOverviewDialog",
       field: "wardrobeOverviewDialogPrefab",
-      contract: contractOf(growthConfig, "wardrobeOverviewDialogPrefab"),
+      contract: contractOf(read("assets/ui/components/dialogs/GrowthWardrobeBody.ts"), "wardrobeOverviewDialogPrefab"),
       anim: titleAnim,
       info: titleInfo,
     },

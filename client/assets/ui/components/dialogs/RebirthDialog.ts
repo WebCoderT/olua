@@ -5,14 +5,14 @@ import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { getRebirthStage, nextRebirthStage, rebirthStages } from "../../../configs/game-config";
 import type { RebirthStageConfig } from "../../../types/rebirth";
-import { rebirthDialogLayout } from "../../../configs/hudLayout";
+import { rebirthDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import RebirthBody from "./RebirthBody";
 import openRebirthConfirm from "./rebirth-confirm";
 import { adoptNestedShell } from "./dialog-kit";
 
-/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.rebirthDialogLayout） */
+/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.rebirthDialogLayout） */
 const layout = rebirthDialogLayout;
 
 /**

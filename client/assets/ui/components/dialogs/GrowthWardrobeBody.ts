@@ -22,6 +22,44 @@ export type GrowthWardrobeKind = "title" | "soul";
  * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行仍由 `GrowthWardrobeDialog` 运行时重建
  * （数据来自升级链 / 角色快照），`editor_preview` 里放的是示意图，运行时隐藏。
  */
+/**
+ * 总览窗（称号 / 元神）prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/WardrobeOverviewDialog.prefab`（`GrowthWardrobeBody` 的 @property
+ * 承载引用），这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级 /
+ * 重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
+ *
+ * 两个总览窗是**同一个引擎、同一份 prefab**：静态件几何与结构完全一致（#1689 前是两份同构
+ * prefab，只有节点前缀 `title_*` / `soul_*` 与提示行文案不同 —— 那正是「同一份界面的第二份
+ * 复制」）。差异只在运行时按 `GrowthWardrobeConfig` 取：标题 / 眉题 / 页签数字 / 提示行 / 按钮
+ * 文案都是 `Body.setShowline()` / `ToneButton.setText()` 写的。
+ *
+ * 左侧档位卡片、中栏动画、中栏三行文字、右栏属性行都是数据驱动的，不在契约里。
+ */
+export const wardrobeOverviewDialogPrefab = {
+  name: "WardrobeOverviewDialog",
+  nodes: {
+    /** 中栏容器（深底 + 1px 边，垫在动画与文字之下） */
+    center: "wardrobe_center",
+    /** 左列表之上的页签条（#1681：`TabBar.prefab` 实例，内含两颗页签） */
+    tabBar: "wardrobe_list_tabs",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "wardrobe_list",
+    content: "wardrobe_list_content",
+    /** 中栏动画槽位 / 名称·描述·来源槽位 */
+    stageSlot: "wardrobe_animation_slot",
+    infoSlot: "wardrobe_info_slot",
+    /** 右栏属性对比槽位 */
+    attributeSlot: "wardrobe_attribute_slot",
+    /** 右栏动作区分隔线 + 佩戴 / 生效双按钮 */
+    actionDivider: "wardrobe_action_divider",
+    wearButton: "wardrobe_wear_button",
+    effectiveButton: "wardrobe_effective_button",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "wardrobe_showline",
+  },
+};
+
 @ccclass("GrowthWardrobeBody")
 export default class GrowthWardrobeBody extends GrowthBodyBase {
   /** 由 Game 场景在 start 时注入（两窗共用一份；每个 Body 各自一份，不共用基类静态字段） */

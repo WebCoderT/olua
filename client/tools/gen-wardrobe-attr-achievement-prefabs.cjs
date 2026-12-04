@@ -16,7 +16,7 @@
  * 运行时生成，prefab 只留静态件（页签 / 空槽位 / 消耗行 / 按钮 / 勾选行）。
  * 页脚（`DialogFoot` / `Foot` 子树 / `footTexts`）自 #1673 起整体退役。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/growth.ts` 的 title/soulWardrobeLayout、
+ * 几何与配色的唯一来源是 configs（`configs/growth.ts`（#1889 自 layout/dialogs/growth.ts 迁入）的 title/soulWardrobeLayout、
 `achievement.ts` 的 achievementDialogLayout、
  * `tokens.ts` 配色），本文件只做落盘需要的常量快照（与批 3a / 3c 同一口径）。
  *

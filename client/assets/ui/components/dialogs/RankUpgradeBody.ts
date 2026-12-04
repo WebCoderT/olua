@@ -14,6 +14,44 @@ const { ccclass } = _decorator;
  * 仍由 `RankUpgradeDialog` 运行时重建（数据来自 `rankLevels` / 角色快照），
  * `editor_preview` 里放的是示意图，运行时隐藏。
  */
+/**
+ * 军衔进阶弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/RankUpgradeDialog.prefab`（`RankUpgradeBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
+ * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
+ *
+ * 三窗同源（growthCardList / growthCenter / growthCost / growthShowline 一处改三窗同变），契约结构也一致，
+ * 只有节点名前缀与中栏槽位不同（军衔是徽记 `rank_badge_slot`）。
+ */
+export const rankUpgradeDialogPrefab = {
+  name: "RankUpgradeDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
+    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
+    center: "rank_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "rank_list",
+    content: "rank_list_content",
+    /** 中栏展示物槽位（动画 / 徽记） */
+    stageSlot: "rank_badge_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "rank_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "rank_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv */
+    divider: "rank_cost_divider",
+    cost: "rank_cost",
+    costValue: "rank_cost_value",
+    balance: "rank_balance",
+    balanceValue: "rank_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "rank_showline",
+    /** 升级 / 晋升按钮 */
+    upgradeButton: "rank_upgrade_button",
+  },
+};
+
 @ccclass("RankUpgradeBody")
 export default class RankUpgradeBody extends GrowthUpgradeBodyBase {
   /** 由 Game 场景在 start 时把 prefab 注入进来（每个 Body 各自一份，不共用基类静态字段） */
