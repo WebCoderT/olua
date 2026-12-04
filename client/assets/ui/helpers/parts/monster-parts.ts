@@ -14,28 +14,8 @@ import { getAnimationName } from "../../../configs/animation";
 import { ACTION, DIRECTION } from "../../../types/animation";
 import { Monster } from "../../../types/monster";
 import { NPC, MapTeleportPoint } from "../../../types/map";
-import { SkillId } from "../../../types/skill";
-import { skills } from "../../../configs/skill";
 import LayerManager from "../../core/LayerManager";
-import { T } from "../../../configs/hudLayout";
 
-/**
- * 怪物信息面板动态零件样式（#1861 内联，原 hud 布局的 monster 段）。
- * 静态骨架在 `ui/prefabs/hud/MonsterInfoPanel.prefab`（宿主尺寸取 prefab 实例）；
- * 头像 / 技能行 / legacy 兜底底板是运行时生成，样式没有 prefab 载体。
- * 导出给 MonsterInfoPanel 复用（legacy 路径的 size/border/fill）。
- */
-export const MONSTER_PANEL = {
-  size: new Size(276, 80),
-  border: new Color(198, 58, 32, 128),
-  fill: T.surface.glass,
-  avatar: { position: new Vec2(-104, 0), size: new Size(56, 64), border: new Color(224, 86, 47, 153) },
-  name: { position: new Vec2(14, 22), size: new Size(150, 18), fontSize: T.fontSize.f14, color: T.text[1] },
-  level: { position: new Vec2(112, 22), size: new Size(60, 14), fontSize: T.fontSize.f10, color: T.ember[4] },
-  hpBar: { position: new Vec2(34, 2), size: new Size(190, 14) },
-  hpText: { position: new Vec2(34, 2), size: new Size(120, 12), fontSize: T.fontSize.f10 },
-  skillRow: { position: new Vec2(62, -24), slotSize: 18, spacing: 3 },
-};
 import { createHpBar } from "./role-parts";
 
 /** 范围标注样式（线宽/填充透明度/名称字号与尺寸 + 三套配色，见 configs/debug 的 rangeStyle） */
@@ -344,43 +324,3 @@ export function drawCircleRange(node: Node, radius: number, offset: Vec2, color:
   }
 
 
-  /** 创建怪物头像（左侧，取怪物图标；位置与尺寸见 MONSTER_PANEL.avatar） */
-export function createMonsterAvatar(monster: Monster, position: Vec2 = MONSTER_PANEL.avatar.position, size: Size = MONSTER_PANEL.avatar.size) {
-    const layout = MONSTER_PANEL.avatar;
-    const frame = UiHelper.createNode("monster_avatar", position, size);
-    const graphics = frame.addComponent(Graphics);
-    // 稿 `.monster .face`：1px 朱红半透明边 + 径向深褐底（1px 描边用填两块画）
-    graphics.fillColor = layout.border;
-    graphics.roundRect(-size.width / 2, -size.height / 2, size.width, size.height, T.radius.r2);
-    graphics.fill();
-    graphics.fillColor = T.surface[2];
-    graphics.roundRect(-size.width / 2 + 1, -size.height / 2 + 1, size.width - 2, size.height - 2, Math.max(0, T.radius.r2 - 1));
-    graphics.fill();
-    frame.addChild(UiHelper.createSprite("monster_face", monster.icon, new Vec2(), new Size(size.width - 4, size.height - 4)));
-    return frame;
-  }
-
-  /**
-   * 创建怪物技能行（怪物技能图标，未配置技能则不渲染）
-   * @param monster 怪物数据
-   * @param position 行位置（缺省取 MONSTER_PANEL.skillRow）
-   * @param slotSize 单个技能图标尺寸
-   * @param spacing 图标间距
-   */
-export function createMonsterSkillRow(
-    skillIds: SkillId[],
-    position: Vec2 = MONSTER_PANEL.skillRow.position,
-    slotSize: number = MONSTER_PANEL.skillRow.slotSize,
-    spacing: number = MONSTER_PANEL.skillRow.spacing,
-  ) {
-    const row = UiHelper.createNode("monster_skills", position, new Size(MONSTER_PANEL.size.width, slotSize));
-    // #588：Monster 实例不再带 skills 字段（旧字段从未被赋过值，本行一直是空的）；
-    // 怪物技能挂载映射在服务端（monster_skills 表），要下发时从这里接上
-    skillIds.forEach((skillId, index) => {
-      const skillConfig = skills.get(skillId);
-      if (!skillConfig) return;
-      const slot = UiHelper.createSprite(skillId, skillConfig.icon, new Vec2((index - (skillIds.length - 1) / 2) * (slotSize + spacing), 0), new Size(slotSize, slotSize));
-      row.addChild(slot);
-    });
-    return row;
-  }

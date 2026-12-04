@@ -3,7 +3,7 @@
  * HUD 战斗浮层 prefab 生成器（#1632 批 3）
  *
  * 生成 `ui/prefabs/hud/` 下的两件：
- * - `MonsterInfoPanel.prefab`（276×80）：底板 + 名称 + 等级 + 血条槽 + 血量文字
+ * - `MonsterInfoPanel.prefab`（276×80，屏幕上方居中）：底板 + 名称 + 等级 + 血条槽 + 血量文字 + 头像框
  * - `MonsterSelectIndicator.prefab`：光圈节点 `monster_select_effect`（空 Sprite，图集帧运行时播）
  *
  * 状态图标条**不在这里**（#1760）：图标直接挂在 `RoleInfoBar.prefab` 的 `StatusIcons` 下，
@@ -16,18 +16,21 @@
  * 用法：node client/tools/gen-hud-battle-prefabs.cjs
  */
 const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-builder.cjs");
-const { addGlassPanel } = require("./lib/lib-parts.cjs");
+const { addGlassPanel, addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
-/** 怪物信息面板（`monsterInfoPanelLayout`） */
+/** 怪物信息面板（`MONSTER_PANEL`，#1913 全量 prefab 化） */
 const MONSTER = {
+  /** 面板固定位置：屏幕上方居中（原 MonsterInfoPanel.PANEL_POSITION，位置真相归 prefab） */
+  position: { x: 0, y: 484 },
   w: 276,
   h: 80,
   name: { x: 14, y: 22, w: 150, h: 18, fontSize: 14 },
   level: { x: 112, y: 22, w: 60, h: 14, fontSize: 10 },
   hpBar: { x: 34, y: 2, w: 190, h: 14 },
   hpText: { x: 34, y: 2, w: 120, h: 12, fontSize: 10 },
+  avatar: { x: -104, y: 0, w: 56, h: 64 },
   border: color(198, 58, 32, 128),
 };
 /** 空帧 Sprite（`_sizeMode` 0 = CUSTOM，口径同 `UiHelper.createSprite` 给了尺寸时） */
@@ -53,7 +56,8 @@ function sprite(b, nodeId, sizeMode = 0) {
 /** 怪物信息面板（组件 `MonsterInfoPanelView`） */
 function buildMonsterInfoPanel() {
   const b = new PrefabBuilder("MonsterInfoPanel");
-  const root = b.node("MonsterInfoPanel", null, {});
+  // 位置真相在 prefab 根（宿主只是动态创建的容器，不再 setPosition）
+  const root = b.node("MonsterInfoPanel", null, { x: MONSTER.position.x, y: MONSTER.position.y });
   b.ui(root, MONSTER.w, MONSTER.h);
 
   const plate = addGlassPanel(b, root, {
@@ -95,6 +99,10 @@ function buildMonsterInfoPanel() {
     fontSize: MONSTER.hpText.fontSize,
     color: color(255, 255, 255),
   });
+  // 头像框：几何与描边色归 prefab（@property 序列化），框底由视图组件现画（Graphics 不进 prefab，
+  // 口径同血条）；帧随怪物变 → 贴图槽是 lib/SpriteSlot 实例（CUSTOM 空帧，运行时只换 spriteFrame）
+  const avatarFrame = b.group("MonsterAvatarFrame", root, { x: MONSTER.avatar.x, y: MONSTER.avatar.y, w: MONSTER.avatar.w, h: MONSTER.avatar.h });
+  const avatarPic = addSpriteSlot(b, avatarFrame, { name: "MonsterAvatarPic", w: MONSTER.avatar.w - 4, h: MONSTER.avatar.h - 4 });
 
   b.custom(scriptType("ui/components/hud/MonsterInfoPanelView.ts.meta"), root, {
     plateNode: { __id__: plate },
@@ -102,7 +110,10 @@ function buildMonsterInfoPanel() {
     levelLabelNode: { __id__: level },
     hpBar: { __id__: hpBar },
     hpTextNode: { __id__: hpText },
+    avatarFrameNode: { __id__: avatarFrame },
+    avatarPicNode: { __id__: avatarPic },
     hpFill: T.ember[2],
+    avatarBorder: MONSTER.border,
   });
 
   return b.finish("ui/prefabs/hud");

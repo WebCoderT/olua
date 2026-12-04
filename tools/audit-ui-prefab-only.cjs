@@ -66,6 +66,9 @@ const LIB_DRAWERS = new Set([
   // 与 TabItem 同性质：按自身数据画自己那枚 Label 的文字色。
   "client/assets/ui/components/common/RelationLabel.ts",
   "client/assets/ui/components/dialogs/TabItem.ts",
+  // 怪物信息面板的固定外观组件（#1913）：血条与头像框底是矢量几何（Graphics 指令不进 prefab），
+  // 槽位/颜色/尺寸全在 prefab，组件只按槽位画自己 —— 口径同 RatioBar / GlassPanel。
+  "client/assets/ui/components/hud/MonsterInfoPanelView.ts",
 ]);
 
 function walk(dir, out = []) {
