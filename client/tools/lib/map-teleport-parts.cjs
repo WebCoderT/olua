@@ -288,18 +288,20 @@ function addMapGroupBlock(b, parentId, group) {
   const part = MAP_TELEPORT_PARTS.grid;
   // 网格 prefab 自带一颗样板格子（`MapTeleportGrid.prefab` 里的 `map_cell_sample`）：
   // 它承担本组**第 1 张图**，所以这里只额外挂 slice(1) —— 整组格数正好等于快照里的图数，
-  // 不多出一格。样板在 prefab 里是「地图 / Lv.1」的样板值，这里按第一张图覆盖掉
-  // （两段 localID：网格 prefab 根节点 → 它内部那颗样板实例的位子）。
+  // 不多出一格。样板在 prefab 里是「地图 / Lv.1」的样板值，这里按第一张图覆盖掉。
+  // 样板是**嵌套实例**（MapTeleportCell 实例），引擎 `generateTargetMap()` 对它按
+  // `[PrefabInstance.fileId][节点fileId]` 开子图 —— localID 必须 `[slots, nodes]`；
+  // 旧写法 `[实例根 fileId, slots]` 逐段下标取空 → 覆盖静默跳过，首格永远显示样板文案（#1925）。
   const targets = prefabFileIds(part.rel);
-  const gridRootFileId = targets.nodes[part.root];
+  const sampleNode = targets.nodes[MAP_TELEPORT_SAMPLE];
   const sampleSlot = targets.slots[MAP_TELEPORT_SAMPLE];
   const [first, ...rest] = group.maps;
   const overrides = [];
   if (first) {
-    if (!gridRootFileId || !sampleSlot) {
+    if (!sampleNode || !sampleSlot) {
       throw new Error(`${part.rel} 里找不到样板格子 ${MAP_TELEPORT_SAMPLE} 的位子（重跑 gen-map-teleport-prefabs.cjs）`);
     }
-    const localID = [gridRootFileId, sampleSlot];
+    const localID = [sampleSlot, sampleNode];
     overrides.push({ localID, path: ["mapName"], value: first.label });
     overrides.push({ localID, path: ["levelText"], value: levelTextOf(first.level) });
   }

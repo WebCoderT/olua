@@ -547,26 +547,41 @@ try {
           for (const ref of raw?.propertyOverrides ?? []) {
             const ov = objs[ref.__id__];
             if (ov && ov.propertyPath.join(".") === key) {
-              return { value: ov.value, depth: objs[ov.targetInfo?.__id__]?.localID?.length ?? 0 };
+              const lid = objs[ov.targetInfo?.__id__]?.localID;
+              return { value: ov.value, depth: lid?.length ?? 0, localID: lid ?? [] };
             }
           }
-          return { value: null, depth: 0 };
+          return { value: null, depth: 0, localID: [] };
         };
         const sampleOverrides = {
           mapName: overrideInfoOf(gridInstObj, "mapName").value,
           levelText: overrideInfoOf(gridInstObj, "levelText").value,
           depth: overrideInfoOf(gridInstObj, "mapName").depth,
+          localID: overrideInfoOf(gridInstObj, "mapName").localID,
         };
         check(
           `分组 ${seed.type} 的样板格子文案 = 第 1 张图「${first.label}」（两段 localID 打到网格 prefab 内部）`,
           sampleOverrides.mapName === first.label && sampleOverrides.levelText === (first.level > 0 ? `Lv.${first.level}` : "不限"),
           `mapName=${sampleOverrides.mapName} levelText=${sampleOverrides.levelText}`,
         );
-        check(
-          `分组 ${seed.type} 的样板 override 是两段 localID（网格根 → 样板实例）`,
-          sampleOverrides.depth === 2,
-          `${sampleOverrides.depth} 段`,
-        );
+        // #1925：两段形态必须是 [PrefabInstance.fileId, 节点fileId] —— 样板是嵌套实例，
+        // 引擎 generateTargetMap() 对占位节点按实例 fileId 开子图；旧写法「网格根 fileId 打头」
+        // 逐段下标取空 → 覆盖静默跳过，首格永远显示样板默认文案
+        {
+          const gridAssetIds = (() => {
+            const objs = JSON.parse(read(`assets/${gridRel}`));
+            return {
+              inst: new Set(objs.filter((o) => o?.__type__ === "cc.PrefabInstance" && o.fileId).map((o) => o.fileId)),
+              info: new Set(objs.filter((o) => o?.__type__ === "cc.PrefabInfo" && o.fileId).map((o) => o.fileId)),
+            };
+          })();
+          const [seg1, seg2] = sampleOverrides.localID;
+          check(
+            `分组 ${seed.type} 的样板 override 形态 = [PrefabInstance.fileId, 节点fileId]（#1925）`,
+            sampleOverrides.depth === 2 && gridAssetIds.inst.has(seg1) && gridAssetIds.info.has(seg2),
+            JSON.stringify(sampleOverrides.localID),
+          );
+        }
         for (const [index, map] of seed.maps.slice(1).entries()) {
           const cellNode = cellsInPrefab[index];
           check(`分组 ${seed.type} 第 ${index + 2} 格 = ${map.id}`, cellNode?._name === `map_cell_${map.id}`, `${cellNode?._name}`);

@@ -101,7 +101,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "x5dGYADM8OmsdDZtOKaPam",
+    "fileId": "dOZLoDJHbEbbZ2i73v1WBn",
     "prefabRootNode": {
       "__id__": 1
     },
@@ -319,7 +319,7 @@
     "asset": {
       "__id__": 0
     },
-    "fileId": "aZhnifclUcI2QjfDYfxzPI",
+    "fileId": "NC7MDPl/6LSpbOZ3mi7wpq",
     "instance": null,
     "targetOverrides": null,
     "nestedPrefabInstanceRoots": [
@@ -330,10 +330,10 @@
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "uUsCjP4f6IxyVN2XlLr1jQ"
+    "fileId": "CeXDtnGWN/elM2GlABfXe6"
   },
   {
     "__type__": "cc.CompPrefabInfo",
-    "fileId": "uDlmvK/ccW0mNvJYUHnKbQ"
+    "fileId": "JOWtpoVee9kCt3nky645Id"
   }
 ]
