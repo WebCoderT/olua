@@ -145,7 +145,7 @@ export const chatBoxPrefab = {
     tabsAnchor: "TabsAnchor",
     /** 动态内容挂点（消息列表 / 私聊选人页画在这里，重画前清空） */
     messageAnchor: "MessageAnchor",
-    /** 四个页签节点（顺序与 chatDialogLayout.texts.tabs 一致） */
+    /** 四个页签节点（顺序与 configs/social.ts 的 chatTexts.tabs 一致） */
     tabs: ["TabWorld", "TabMap", "TabGuild", "TabPrivate"],
     chip: "Chip",
     inputFrame: "InputFrame",

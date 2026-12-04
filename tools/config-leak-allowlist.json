@@ -265,6 +265,24 @@
       "rule": "assetPath",
       "match": "actions: \"Footer/Actions/\"",
       "reason": "#1881 自 configs/layout/dialogs/npcDialog.ts 迁入的节点名契约：Footer/Actions 是 NpcDialog.prefab 内部节点层级前缀（组件拼 getChildByPath 路径用），不是资源加载路径。契约由 test-npc-direct-feature 守点对照 prefab 结构锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
+    },
+    {
+      "file": "ui/core/ChatBubbles.ts",
+      "rule": "tunable",
+      "match": "spacing: 34,",
+      "reason": "#1887 内联自 configs/layout/dialogs/social.ts 的 chatDialogLayout 几何：聊天窗的动态内容（气泡 / 消息行 / 选人行）运行时现建（#1416/#395 拍板的手拼口径在役），几何必须跟着代码走。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
+    },
+    {
+      "file": "ui/core/ChatBubbles.ts",
+      "rule": "tunable",
+      "match": "radius: 6,",
+      "reason": "#1887 内联自 configs/layout/dialogs/social.ts 的 chatDialogLayout 几何：聊天窗的动态内容（气泡 / 消息行 / 选人行）运行时现建（#1416/#395 拍板的手拼口径在役），几何必须跟着代码走。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
+    },
+    {
+      "file": "ui/components/dialogs/ChatDialog.ts",
+      "rule": "tunable",
+      "match": "radius: 6,",
+      "reason": "#1887 内联自 configs/layout/dialogs/social.ts 的 chatDialogLayout 几何：聊天窗的动态内容（气泡 / 消息行 / 选人行）运行时现建（#1416/#395 拍板的手拼口径在役），几何必须跟着代码走。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
     }
   ]
 }

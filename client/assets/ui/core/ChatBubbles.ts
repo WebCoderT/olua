@@ -1,8 +1,36 @@
 import { Graphics, Label, Node, Size, UITransform, Vec2 } from "cc";
-import { chatDialogLayout as layout } from "../../configs/hudLayout";
+import { T } from "../../configs/layout/tokens";
+import { chatTexts as texts } from "../../configs/social";
 import type { ChatEntry } from "../utils/net/CombatChannel";
 import LayerManager from "./LayerManager";
 import UiHelper from "../helpers/UiHelper";
+
+/**
+ * 屏幕气泡的几何（#1887 自 configs/layout/dialogs/social.ts 的 chatDialogLayout.bubbles 内联）
+ *
+ * 气泡不是窗体的一部分：它是屏幕左上角的常驻演出（窗关着的时候新消息往上冒），
+ * 节点运行时现建，几何必须跟着代码走。name 前缀与 ChatDialog 的窗体同名（chat_box）；
+ * 文案（帮会前缀 / 私聊箭头）住 configs/social.ts 的 chatTexts —— 面板行与气泡同一口径。
+ */
+const layout = {
+  /** 稿 14-chat `.chat` 的窗名，气泡文字节点名沿用同一前缀 */
+  name: "chat_box",
+  /** 首条气泡位置（横屏 1920×1080，屏幕坐标原点在中心） */
+  bubbles: {
+    position: new Vec2(-660, 290),
+    size: new Size(430, 30),
+    spacing: 34,
+    maxCount: 3,
+    fontSize: T.fontSize.f12,
+    fill: T.surface[1],
+    border: T.surface[3],
+    radius: 6,
+    /** 停留毫秒（到了自己消失；新消息来了重置计时） */
+    lifetimeMs: 6000,
+    /** 正文截断（气泡里只求「知道有人说话」，全量在面板里看） */
+    textMaxLength: 40,
+  },
+};
 
 /**
  * 聊天气泡（#395：弹窗关着时，新消息在屏幕左上角冒一下）
@@ -96,7 +124,6 @@ export default class ChatBubbles {
 
   /** 气泡文案：与面板行同口径（帮会前缀 / 私聊箭头），正文截断 */
   private static caption(entry: ChatEntry): string {
-    const texts = layout.texts;
     let name = entry.from.username;
     if (entry.from.guildName) name = texts.guildPrefix.split("{guild}").join(entry.from.guildName) + name;
     if (entry.channel === "private" && entry.to) name += texts.privateTo.split("{name}").join(entry.to.username);

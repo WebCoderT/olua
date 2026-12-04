@@ -1,4 +1,4 @@
-import { Button, EditBox, Graphics, instantiate, isValid, Label, Node, Prefab, ScrollView, UITransform, Vec2 } from "cc";
+import { Button, EditBox, Graphics, instantiate, isValid, Label, Node, Prefab, ScrollView, Size, UITransform, Vec2 } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
@@ -9,8 +9,9 @@ import UiHelper from "../../helpers/UiHelper";
 import RealtimeClient, { RealtimeStatus } from "../../utils/net/RealtimeClient";
 import CombatChannel from "../../utils/net/CombatChannel";
 import type { ChatChannel, ChatEntry } from "../../utils/net/CombatChannel";
-import { buttonStyle, chatBoxPrefab, chatMessageRowPrefab, chatDialogLayout as layout, T } from "../../../configs/hudLayout";
-import { getRelationColor } from "../../../configs/social";
+import { buttonStyle, chatBoxPrefab, chatMessageRowPrefab } from "../../../configs/hudLayout";
+import { T } from "../../../configs/layout/tokens";
+import { getRelationColor, chatTexts as texts } from "../../../configs/social";
 import { clearChildren } from "../../utils/node/NodeTree";
 import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
@@ -23,8 +24,108 @@ import { paintTonePlate } from "../common/ToneButton";
 /** 聊天弹窗的四个页签（与协议频道同名，切换零映射） */
 type ChatTab = ChatChannel;
 
-/** 页签顺序（prefab 里的 TabWorld/TabMap/TabGuild/TabPrivate 与 texts.tabs 一一对应） */
+/** 页签顺序（prefab 里的 TabWorld/TabMap/TabGuild/TabPrivate 与 chatTexts.tabs 一一对应） */
 const TABS: ChatTab[] = ["world", "map", "guild", "private"];
+
+/**
+ * 聊天窗几何（#1887 自 configs/layout/dialogs/social.ts 的 chatDialogLayout 内联）
+ *
+ * 动态内容（ScrollView / EditBox / 私聊选人行）运行时建、按配置摆（#1416 拍板的手拼口径
+ * 仍在役），几何必须跟着代码走；配色走 tokens 直取。文案住 configs/social.ts 的 chatTexts
+ * （与 ChatBubbles 共用帮会前缀 / 私聊箭头模板）。窗体静态件（底板 / 分隔线 / 页签 /
+ * 输入行底板）在 ChatBox.prefab，尺寸以 prefab 序列化为准，这里只留重画要吃的字段。
+ */
+const layout = {
+  /** 稿 14-chat `.chat{width:356px;height:302px}`（左下常驻窗，无开关/无遮罩/无关闭壳） */
+  name: "chat_box",
+  /**
+   * 页签（四个：世界 / 同图 / 帮会 / 私聊；贴窗顶左侧一格排开）
+   *
+   * 稿 `.chat-tabs{display:flex;gap:5px}` + `button{height:22px;padding:0 9px;font-size:11px}`：
+   * 选中 = 金渐变底 + `text-on-gold` 字，未选中 = 半透明黑底 + `line-2` 描边 + `text-3` 字。
+   * 摆位在 prefab 的 TabsAnchor 锚点上（#1361），这里的配色只喂 paintTabStrip。
+   */
+  tabs: {
+    /** 稿：前三页签 44×22，私聊 67×22（要装下未读角标「私聊·N」） */
+    size: new Size(44, 22),
+    sizes: [new Size(44, 22), new Size(44, 22), new Size(44, 22), new Size(67, 22)],
+    columns: [-143, -94, -46, 15],
+    radius: T.radius.r2,
+    /** 稿是 `linear-gradient(180deg,gold-4,gold-3)`：平涂取中间档 gold-3，文字用深色 */
+    activeFill: T.gold[3],
+    activeText: T.text.onGold,
+    idleFill: T.surface.sunken,
+    idleText: T.text[3],
+    idleBorder: T.line[2],
+    fontSize: T.fontSize.f11,
+  },
+  /** 消息列表（窗体主体，稿 `.msgs` 354×193 中心 y −8） */
+  list: { name: "chat_message_list", position: new Vec2(0, -8), size: new Size(354, 193) },
+  /**
+   * 消息行：时间戳 + 发送者名（按关系上色）+ 正文
+   *
+   * 稿 `.msg` 是**纯文字行**（没有行底板）：`[19:58] [世界] 铁头: 收 40 级武器`。
+   * 行底板与描边透明（行是 ChatMessageRow.prefab 实例，不画底），文字色单独给 `text`。
+   */
+  row: {
+    /** 稿 `.msg`：330×17（列表 354 宽各让 12 内距），行高 17 + 间距 4 */
+    size: new Size(330, 17),
+    /** 空态行高（#1115 批次 3 收编组件内联的 32） */
+    emptyHeight: 32,
+    fill: T.overlay.transparent,
+    border: T.overlay.transparent,
+    radius: 6,
+    nameFontSize: T.fontSize.f11,
+    textFontSize: T.fontSize.f11,
+    metaColor: T.text[3],
+  },
+  /**
+   * 输入行（贴窗底；私聊有对象时旁边多一枚「返回」）
+   *
+   * 稿 `.chat-in{padding:8px 12px 10px}`：底板重画（Graphics 绘制指令不序列化）只吃配色，
+   * 位置与尺寸都在 prefab 节点上；EditBox 按这里的 position/size 现建（背景态多，不进 prefab）。
+   * 输入条 26 高必须配小字号（f11）—— 默认 24 号字的字形就 24 高，会顶出框（#477）。
+   */
+  inputRow: {
+    /** 当前频道 chip（稿 `.chat-in .chip`：26 高、`line-2` 边） */
+    chip: { fill: T.surface.input, border: T.line[2], radius: T.radius.r1 },
+    input: {
+      position: new Vec2(-14, -127),
+      size: new Vec2(215, 26),
+      fontSize: T.fontSize.f11,
+      /** 稿 `.chat-in .input`：rgba(0,0,0,.42) 沉底 + `line-2` 发丝线 */
+      fill: T.surface.input,
+      border: T.line[2],
+      radius: T.radius.r2,
+    },
+    /** 发送键（稿 `.btn--gold`：金渐变底 + 深字，min-width 56） */
+    send: {
+      fill: T.gold[3],
+      fillTop: T.gold[4],
+      border: T.gold[5],
+    },
+  },
+  /** 私聊选人页：一行说明 + 候选列表（聊天记录里出现过的 + 附近的人） */
+  /** 频道菜单（prefab 静态件 ChannelMenu；选中态用页签同一套重画，未选中行透明） */
+  channelMenu: { size: new Size(142, 22) },
+  privatePick: {
+    hint: { position: new Vec2(0, 84), size: new Size(320, 18) },
+    list: { name: "chat_private_pick_list", position: new Vec2(0, -10), size: new Size(320, 170) },
+  },
+  /**
+   * 选人行的行内几何（行高 / 底色 / 描边复用上面的 row，只是名字列不同）：
+   * 选人行只有「名字 + 一枚按钮」，名字列按消息行的窄列摆会几乎贴到行左缘，
+   * 且 120 宽装不下最长 12 字的角色名 —— 这里把名字列居中放宽到 220，按钮挪到行尾
+   */
+  pickRow: {
+    nameX: -47,
+    nameSize: new Size(220, 18),
+    buttonX: 121,
+  },
+  /** 小字 */
+  titleColor: T.gold[4],
+  titleFontSize: 12,
+};
 
 /** 各频道的输入框占位（private 走会话模板；其余按这里查） */
 const INPUT_PLACEHOLDER: Record<Exclude<ChatTab, "private">, string> = {
@@ -209,7 +310,7 @@ export default class ChatDialog extends BaseDialog {
       if (!labelNode || !isValid(labelNode)) return;
       const label = labelNode.getComponent(Label);
       if (!label) return;
-      const base = layout.texts.tabs[index];
+      const base = texts.tabs[index];
       label.string = tab === "private" && unread > 0 ? `${base}·${unread}` : base;
     });
   }
@@ -317,7 +418,7 @@ export default class ChatDialog extends BaseDialog {
   private paintChip() {
     if (!this.chipLabel) return;
     const index = Math.max(0, TABS.indexOf(this.tab));
-    this.chipLabel.string = `${layout.texts.tabs[index]} ▾`;
+    this.chipLabel.string = `${texts.tabs[index]} ▾`;
   }
 
   /**
@@ -385,8 +486,8 @@ export default class ChatDialog extends BaseDialog {
     if (this.backButton) this.backButton.active = this.tab === "private" && !!this.privatePeer;
     if (this.input) {
       const placeholder = this.tab === "private" && this.privatePeer
-        ? layout.texts.inputPrivate.split("{name}").join(this.privatePeer.username)
-        : layout.texts[INPUT_PLACEHOLDER[this.tab as Exclude<ChatTab, "private">]];
+        ? texts.inputPrivate.split("{name}").join(this.privatePeer.username)
+        : texts[INPUT_PLACEHOLDER[this.tab as Exclude<ChatTab, "private">]];
       const editBox = this.input.getComponent(EditBox);
       if (editBox) editBox.placeholder = placeholder;
     }
@@ -403,7 +504,7 @@ export default class ChatDialog extends BaseDialog {
     if (all.length === 0) {
       // 私聊会话页不能复用选人页的 privateEmpty（那句是「先点选人挑一个对象」，
       // 这里对象已经挑好了 —— #495）
-      const emptyText = this.tab === "private" && this.privatePeer ? layout.texts.privateChatEmpty : layout.texts[`${this.tab}Empty` as const];
+      const emptyText = this.tab === "private" && this.privatePeer ? texts.privateChatEmpty : texts[`${this.tab}Empty` as const];
       content.addChild(this.createEmptyLabel(emptyText));
     } else {
       all.forEach((entry) => content.addChild(this.createMessageRow(entry)));
@@ -421,8 +522,8 @@ export default class ChatDialog extends BaseDialog {
     const node = instantiate(this.messageRowPrefab) as Node;
     node.name = `chat_msg_${entry.ts}_${entry.from.roleId}`;
     let name = entry.from.username;
-    if (entry.from.guildName) name = layout.texts.guildPrefix.split("{guild}").join(entry.from.guildName) + name;
-    if (entry.channel === "private" && entry.to) name += layout.texts.privateTo.split("{name}").join(entry.to.username);
+    if (entry.from.guildName) name = texts.guildPrefix.split("{guild}").join(entry.from.guildName) + name;
+    if (entry.channel === "private" && entry.to) name += texts.privateTo.split("{name}").join(entry.to.username);
     // 关系色：优先 OtherPlayerManager 的缓存（判定唯一入口是 resolveRelation，这里只读缓存）
     const relation = OtherPlayerManager.relationOfAccount(entry.from.accountId);
     const timeLabel = node.getChildByName(chatMessageRowPrefab.nodes.time)?.getComponent(Label);
@@ -445,7 +546,7 @@ export default class ChatDialog extends BaseDialog {
     body.addChild(
       UiHelper.createLabel(
         "chat_pick_hint",
-        layout.texts.pickHint,
+        texts.pickHint,
         layout.titleColor,
         layout.titleFontSize,
         new Vec2(layout.privatePick.hint.position.x - this.anchorOffset.x, layout.privatePick.hint.position.y - this.anchorOffset.y),
@@ -463,7 +564,7 @@ export default class ChatDialog extends BaseDialog {
     const content = list.getComponent(ScrollView)?.content;
     if (!content) return;
     if (candidates.size === 0) {
-      content.addChild(this.createEmptyLabel(layout.texts.pickEmpty));
+      content.addChild(this.createEmptyLabel(texts.pickEmpty));
       return;
     }
     for (const peer of candidates.values()) {
@@ -489,7 +590,7 @@ export default class ChatDialog extends BaseDialog {
           Label.HorizontalAlign.LEFT,
         ),
       );
-      const chatButton = GameUiHelper.createSmallButtion(`chat_pick_open_${peer.roleId}`, layout.texts.privateChat, new Vec2(pickRow.buttonX, 0));
+      const chatButton = GameUiHelper.createSmallButtion(`chat_pick_open_${peer.roleId}`, texts.privateChat, new Vec2(pickRow.buttonX, 0));
       chatButton.on(Node.EventType.TOUCH_END, () => {
         this.privatePeer = peer;
         this.render();
@@ -518,7 +619,7 @@ export default class ChatDialog extends BaseDialog {
     const text = (this.input?.getComponent(EditBox)?.string ?? "").trim();
     if (!text) return;
     if (RealtimeClient.status !== RealtimeStatus.Connected) {
-      GameUiHelper.createErrorTipText(layout.texts.disconnectedTip);
+      GameUiHelper.createErrorTipText(texts.disconnectedTip);
       return;
     }
     const toRoleId = this.tab === "private" ? this.privatePeer?.roleId : undefined;

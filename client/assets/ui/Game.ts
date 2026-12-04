@@ -95,7 +95,7 @@ import HoverTipManager from "./core/HoverTipManager";
 import GameUiHelper from "./helpers/GameUiHelper";
 import { dropRuntime } from "../configs/drop";
 import { RoleApi } from "./utils/net/Api";
-import { partyDialogLayout } from "../configs/hudLayout";
+import { partyTexts } from "../configs/social";
 import RoleSync from "./utils/net/RoleSync";
 import RealtimeClient, { RealtimeStatus } from "./utils/net/RealtimeClient";
 import CombatChannel from "./utils/net/CombatChannel";
@@ -725,22 +725,22 @@ export class Game extends Component {
         const myRoleId = SocialStore.get()?.myRoleId ?? "";
         if (!leader || leader.roleId !== myRoleId) {
           // 队长那一行理论上一定在（服务端每份快照都标了 leader），找不到就退回「队长」这个词
-          GameUiHelper.createTipText(partyDialogLayout.texts.joinedTip.split("{name}").join(leader ? leader.name : partyDialogLayout.texts.stateLeader));
+          GameUiHelper.createTipText(partyTexts.joinedTip.split("{name}").join(leader ? leader.name : partyTexts.stateLeader));
         }
       } else if (before && !after) {
-        GameUiHelper.createTipText(partyDialogLayout.texts.endedTip);
+        GameUiHelper.createTipText(partyTexts.endedTip);
       }
     };
     CombatChannel.onPartyInvite = (invite) => {
       PartyStore.applyInvite(invite);
       // 面板开着就不飘字（邀请行已经顶在成员页最上面了，再飘一句是重复提示）
       if (this.bottomBar?.isPartyOpen()) return;
-      GameUiHelper.createTipText(partyDialogLayout.texts.inviteReceivedTip.split("{name}").join(invite.fromName));
+      GameUiHelper.createTipText(partyTexts.inviteReceivedTip.split("{name}").join(invite.fromName));
     };
     // 队友击杀分到的那一份经验：服务端已入账，这里只把经验条 / 修订号接上（不碰血量）
     CombatChannel.onExpGain = (gain) => {
       const exp = StorageManager.applyPartyExpGain(gain);
-      if (exp > 0) GameUiHelper.createTipText(partyDialogLayout.texts.expGainTip.split("{exp}").join(`${exp}`));
+      if (exp > 0) GameUiHelper.createTipText(partyTexts.expGainTip.split("{exp}").join(`${exp}`));
     };
     // 角色权威快照（#541）：战斗力 / 属性 / 货币 / 等级血蓝以服务端为准 —— 客户端不再自己算，
     // 收到就照搬刷新（换装、任务发奖、后台改动、升级……全都在这一条上汇合）

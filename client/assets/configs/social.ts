@@ -333,3 +333,107 @@ export const reportTexts = {
  * Body 组件与门面都要用同一份顺序（放两处迟早会出现「界面上是外挂、提交的是名字」）。
  */
 export const reportCategories = ["abuse", "cheat", "name", "other"];
+
+/**
+ * 聊天窗文案（#1887 自 layout/dialogs/social.ts 的 chatDialogLayout.texts 归拢）
+ *
+ * 读者是 ChatDialog（窗体）与 ChatBubbles（屏幕气泡）：帮会前缀 / 私聊箭头两块模板
+ * 两处共用同一口径 —— 面板行和气泡里名字长得不一样就是 bug。
+ */
+export const chatTexts = {
+    tabs: ["世界", "同图", "帮会", "私聊"],
+    worldEmpty: "（还没有人说第一句——输入框在下面）",
+    mapEmpty: "（同图频道还没有消息；跟眼前的人打个招呼）",
+    guildEmpty: "（帮会频道还没有消息；没有帮会时发不出去）",
+    /** 私聊**选人页**的空态（还没挑对象） */
+    privateEmpty: "（还没有私聊：先点「选人」挑一个对象）",
+    /**
+     * 私聊**会话页**的空态（已经挑好对象、只是还没聊过）
+     *
+     * 不能复用 privateEmpty：那句是「先点选人挑一个对象」，而这时玩家已经挑好了，
+     * 再让他去挑就是自相矛盾（#495，与 #491 的组队空态同一类错误）。
+     */
+    privateChatEmpty: "（还没有私聊消息，说点什么吧）",
+    inputWorld: "对全世界说点什么…",
+    inputMap: "对同图的人说点什么…",
+    inputGuild: "对帮会的伙伴说点什么…",
+    inputPrivate: "对「{name}」说…",
+    pickHint: "选择私聊对象（聊过的 + 附近的人）",
+    pickEmpty: "（附近没有其他玩家，也还没聊过天）",
+    privateChat: "私 聊",
+    disconnectedTip: "实时通道未连接，暂时不能发言",
+    guildPrefix: "［{guild}］",
+    privateTo: "→ {name}",
+};
+
+/**
+ * 队伍弹窗文案（#1887 自 layout/dialogs/social.ts 的 partyDialogLayout.texts 归拢）
+ *
+ * 读者是 PartyDialog（面板）与 Game.ts 组合根（组队飘字）：快照变化驱动的提示
+ * 只在组合根发，面板里读不到就说明两份文案分了家。
+ */
+export const partyTexts = {
+    tabs: ["队 员", "邀 请"],
+    /** 顶部小结：{count} / {limit} 人 · 同图 {sameMap} 人 */
+    summary: "{count} / {limit} 人 · 同图 {sameMap} 人",
+    /** 没队伍时的一句引导（面板空着也要说清「怎么开始」） */
+    solo: "你还没有队伍：去「邀请」拉一个人，顺手就建队",
+    /** 成员行第二行：Lv{level} · 状态 */
+    memberMeta: "Lv {level} · {state}",
+    stateLeader: "队长",
+    stateOnline: "在线",
+    stateOffline: "离线",
+    stateOtherMap: "异图",
+    memberEmpty: "（队伍里只有你一个人：去「邀请」再拉几个）",
+    /**
+     * 没队伍时成员区的占位（**不要**复用 memberEmpty）
+     *
+     * memberEmpty 说的是「队伍里只有你一个人」—— 没队伍时它和顶部的 solo（「你还没有队伍」）
+     * 同屏出现就是自相矛盾（#491）。这里只做中性说明，不宣称任何队伍状态。
+     */
+    noPartyEmpty: "（队伍成员会显示在这里）",
+    inviteEmpty: "（附近没有别的玩家 —— 同图的人才拉得到）",
+    /** 候选行第二行：只有关系（互见帧不下发对方等级，写死一个 Lv 会骗人） */
+    inviteMeta: "{relation}",
+    /** 邀请行：{name} 邀请你加入队伍（{count}/{limit}） */
+    inviteTitle: "{name} 邀请你加入队伍（{count}/{limit}）",
+    inviteHint: "同意后就能一起打怪分经验（30 秒内有效）",
+    accept: "同 意",
+    decline: "拒 绝",
+    invite: "邀 请",
+    invited: "已邀请",
+    /**
+     * 已经邀请过、等对方回应（候选行右侧的**灰字**状态）
+     *
+     * 不能复用 `invite`（「邀 请」）：那和旁边真正可点的按钮长得一模一样，
+     * 玩家分不清「这个还能点」和「已经发出去在等」（#498 顺带发现的）。
+     */
+    invitePending: "等待回应",
+    kick: "踢 出",
+    transfer: "转 让",
+    leave: "退出队伍",
+    disband: "解散队伍",
+    /** 确认框（稿 12 onote：「踢出弹确认框」「解散弹确认框」，退出不弹） */
+    kickConfirmTitle: "移出队伍",
+    kickConfirmText: "确定把「{name}」移出队伍？",
+    disbandConfirmTitle: "解散队伍",
+    disbandConfirmText: "确定解散队伍？解散后所有成员都会离开。",
+    /** 飘字 / 提示 */
+    invitedTip: "已邀请「{name}」",
+    inviteReceivedTip: "「{name}」邀请你组队（G 键查看）",
+    expGainTip: "队友击杀 +{exp} 经验",
+    joinTip: "「{name}」加入了队伍",
+    /**
+     * 进队 / 离队的通用提示（离队那一句服务端不下发原因：被踢、解散、自己退都是一份空快照）
+     *
+     * 没有单独的「你已退出队伍」了（#498）：退队的提示统一由 `endedTip` 承担 ——
+     * 它由**服务端快照变化**驱动，天然不会在「退队被拒」时说假话；两处都写就是一句重复飘字。
+     */
+    joinedTip: "已加入「{name}」的队伍",
+    endedTip: "你已不在队伍中",
+    kickedTip: "你被移出了队伍",
+    disbandedTip: "队伍已解散",
+    fullTip: "队伍已满（{limit} 人）",
+    transferTip: "队长已转给「{name}」",
+    disconnectedTip: "实时通道未连接，暂时不能组队",
+};
