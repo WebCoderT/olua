@@ -31,7 +31,7 @@
  *   四枚 lib 实例 + 段落头三件（标题 / 计数 / 通栏细线）。
  *
  * 几何与配色按 configs 的口径烘进 prefab（`configs/layout/dialogs/social.ts` 的
- * socialDialogLayout.row / guildDialogLayout、`tokens.ts` 配色、`sizes.ts` 的按钮档）——
+ * 本文件镜像常量（#1883/#1885 起 social.ts 的 row/guild 布局已删）、`tokens.ts` 配色、`sizes.ts` 的按钮档）——
  * configs 里那一份是同一口径的**镜像**，守点按它校验，改数值要两边一起改。
  *
  * 用法：node client/tools/gen-social-guild-prefabs.cjs
@@ -41,7 +41,7 @@ const { addTabBar } = require("./lib/tab-bar-part.cjs");
 const { addScrollArea, mountInScrollArea, addRoundPlate, addInputField, addDivider } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-/** 页签两态配色（`socialDialogLayout.tabs`：金底深字 / 暗底亮字） */
+/** 页签两态配色（社交窗页签：金底深字 / 暗底亮字） */
 const TAB_STYLE = {
   activeFill: T.gold[4],
   activeText: T.surface[3],
@@ -50,7 +50,7 @@ const TAB_STYLE = {
   idleBorder: T.surface[3],
   radius: T.radius.r2,
 };
-/** 小键档（`socialDialogLayout.row.action`：56×24 + f10） */
+/** 小键档（行内动作键：56×24 + f10） */
 const SMALL = { width: 56, height: 24, fontSize: T.fontSize.f10 };
 /** 中键档（建帮 / 加人：92×36 + f12；`uiSize.middleButtonSize` 同档） */
 const MIDDLE = { width: 92, height: 36, fontSize: T.fontSize.f12 };
@@ -86,7 +86,7 @@ const SECTION = {
   ruleWidth: 900,
 };
 
-//#region SocialRow（configs/layout/dialogs/social.ts 的 socialDialogLayout.row）
+//#region SocialRow（#1885 起 socialDialogLayout.row 配置已删，本 region 即真相）
 
 /**
  * 一行：头像是可隐的、名字块靠 Layout 跟着走、动作键右对齐
@@ -513,7 +513,7 @@ function footBand(b, parent, name) {
 
 //#endregion
 
-//#region SocialDialog（configs/layout/dialogs/social.ts 的 socialDialogLayout）
+//#region SocialDialog（#1885 起 socialDialogLayout 配置已删，本 region 即真相）
 
 /**
  * 社交窗本体（600×460）
@@ -702,7 +702,7 @@ function buildSocialDialog() {
 
 //#endregion
 
-//#region GuildPanel（configs/layout/dialogs/social.ts 的 guildDialogLayout）
+//#region GuildPanel（#1883 起 guildDialogLayout 配置已删，本 region 即真相）
 
 /**
  * 帮会页本体（内嵌在社交窗「帮会」页，不是弹窗）

@@ -68,6 +68,7 @@ const single = (src, re, label) => {
 
 try {
   const socialConfig = read("assets/configs/layout/dialogs/social.ts");
+  const reportBodySrc = read("assets/ui/components/dialogs/ReportDialogBody.ts");
   const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
@@ -105,41 +106,68 @@ try {
 
   // ── configs 布局块里的结构数字 ──
   // #1865：zoneSelectLayout 已删（选服行几何全归 prefab），zone 对照组随之退役 —— prefab 不再对配置锁值
-  const reportBlock = blockOf(socialConfig, "reportDialogLayout");
+  // #1885：reportDialogLayout 已删，举报几何改读 gen-modal 的举报 region 镜像（真相源 configs → 生成器）
+  const genModalSrc = read("tools/gen-modal-dialog-prefabs.cjs");
+  const regionStart = genModalSrc.indexOf("//#region 举报");
+  const reportBlock = genModalSrc.slice(regionStart, genModalSrc.indexOf("//#endregion", regionStart));
 
   /** 举报类别按钮：一行四个（columns 数组 + y + size + fontSize），radius 取 token */
   const categoryColumns = (() => {
-    const m = /category: \{[\s\S]*?columns: \[([^\]]+)\]/.exec(reportBlock);
-    if (!m) throw new Error("reportDialogLayout.category.columns 读不到");
+    const m = /columns: \[([^\]]+)\]/.exec(reportBlock);
+    if (!m) throw new Error("生成器举报 region 里读不到 columns");
     return m[1].split(",").map((s) => Number(s.trim()));
   })();
+  const textBlock = (name) => {
+    const m = new RegExp(`${name} = b\\.text\\("[^"]+", panel, \\{\\n[^}]*\\}`).exec(reportBlock);
+    if (!m) throw new Error(`生成器举报 region 里读不到 ${name}`);
+    return m[0];
+  };
+  const grp = (re, label) => {
+    const m = re.exec(reportBlock);
+    if (!m) throw new Error(`生成器举报 region 里读不到 ${label}`);
+    return m;
+  };
   const report = {
-    panel: pair(reportBlock, /panel: \{ name: "[^"]+", size: new Size\((\d+), (\d+)\) \}/, "reportDialogLayout.panel.size"),
-    title: pair(reportBlock, /title: \{ name: "[^"]+", position: new Vec2\(-?\d+, -?\d+\), size: new Size\((\d+), (\d+)\)/, "reportDialogLayout.title.size"),
-    titleY: single(reportBlock, /title: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "reportDialogLayout.title.y"),
-    hint: pair(reportBlock, /hint: \{ name: "[^"]+", position: new Vec2\(-?\d+, -?\d+\), size: new Size\((\d+), (\d+)\)/, "reportDialogLayout.hint.size"),
-    hintY: single(reportBlock, /hint: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "reportDialogLayout.hint.y"),
-    categoryY: single(reportBlock, /category: \{\s*y: (-?\d+),/, "reportDialogLayout.category.y"),
-    category: pair(reportBlock, /category: \{[\s\S]*?size: new Size\((\d+), (\d+)\)/, "reportDialogLayout.category.size"),
-    categoryFontSize: single(reportBlock, /category: \{[\s\S]*?fontSize: T\.fontSize\.f(\d+)/, "reportDialogLayout.category.fontSize"),
+    panel: (() => {
+      const w = Number(grp(/const W = (\d+);/, "W")[1]);
+      const h = Number(grp(/const H = (\d+);/, "H")[1]);
+      return { width: w, height: h };
+    })(),
+    title: (() => {
+      const m = grp(/title = b\.text\("report_title", panel, \{\n    x: -?\d+,\n    y: (-?\d+),\n    w: (\d+),\n    h: (\d+),/, "title");
+      return { y: Number(m[1]), width: Number(m[2]), height: Number(m[3]) };
+    })(),
+    titleY: Number(grp(/title = b\.text\("report_title", panel, \{\n    x: -?\d+,\n    y: (-?\d+),/, "title.y")[1]),
+    hint: (() => {
+      const m = grp(/hint = b\.text\("report_hint", panel, \{\n    x: -?\d+,\n    y: (-?\d+),\n    w: (\d+),\n    h: (\d+),/, "hint");
+      return { y: Number(m[1]), width: Number(m[2]), height: Number(m[3]) };
+    })(),
+    hintY: Number(grp(/hint = b\.text\("report_hint", panel, \{\n    x: -?\d+,\n    y: (-?\d+),/, "hint.y")[1]),
+    categoryY: Number(grp(/const CATEGORY = \{\n    y: (-?\d+),/, "category.y")[1]),
+    category: (() => {
+      const m = grp(/const CATEGORY = \{[\s\S]*?size: \{ width: (\d+), height: (\d+) \},/, "category.size");
+      return { width: Number(m[1]), height: Number(m[2]) };
+    })(),
+    categoryFontSize: Number(grp(/const CATEGORY = \{[\s\S]*?fontSize: (\d+),/, "category.fontSize")[1]),
     categoryRadius: single(tokensConfig, /r2: (\d+)/, "T.radius.r2"),
-    reason: {
-      ...pair(reportBlock, /reason: \{ name: "[^"]+", position: new Vec2\(-?\d+, -?\d+\), size: new Vec2\((\d+), (\d+)\) \}/, "reportDialogLayout.reason.size"),
-      y: single(reportBlock, /reason: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "reportDialogLayout.reason.y"),
-    },
-    submit: {
-      x: single(reportBlock, /submitButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "reportDialogLayout.submitButton.x"),
-      y: single(reportBlock, /submitButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "reportDialogLayout.submitButton.y"),
-    },
-    cancel: {
-      x: single(reportBlock, /cancelButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "reportDialogLayout.cancelButton.x"),
-      y: single(reportBlock, /cancelButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "reportDialogLayout.cancelButton.y"),
-    },
+    reason: (() => {
+      const m = grp(/report_reason_slot", panel, \{ x: (-?\d+), y: (-?\d+), w: (\d+), h: (\d+) \}\);/, "reason");
+      return { x: Number(m[1]), y: Number(m[2]), width: Number(m[3]), height: Number(m[4]) };
+    })(),
+    submit: (() => {
+      const m = grp(/report_submit_button", panel, \{\n    x: (-?\d+),\n    y: (-?\d+),/, "submit");
+      return { x: Number(m[1]), y: Number(m[2]) };
+    })(),
+    cancel: (() => {
+      const m = grp(/report_cancel_button", panel, \{\n    x: (-?\d+),\n    y: (-?\d+),/, "cancel");
+      return { x: Number(m[1]), y: Number(m[2]) };
+    })(),
     columns: categoryColumns,
   };
   // 类别顺序（reportCategories 的值）必须与 texts.categories 一一对应
-  const reportCategoriesMatch = /export const reportCategories = \[([^\]]+)\]/.exec(socialConfig);
-  if (!reportCategoriesMatch) throw new Error("social.ts 里找不到 reportCategories");
+  const reportSocialSrc = read("assets/configs/social.ts");
+  const reportCategoriesMatch = /export const reportCategories = \[([^\]]+)\]/.exec(reportSocialSrc);
+  if (!reportCategoriesMatch) throw new Error("configs/social.ts 里找不到 reportCategories");
   const reportCategoryValues = reportCategoriesMatch[1].split(",").map((s) => s.trim().replace(/"/g, ""));
 
   /** 三份 prefab 的契约与 Body 类型 */
@@ -175,7 +203,7 @@ try {
   };
   const nodesOf = {
     zone: contractNodes(bodySources.zone, "zoneSelectDialogPrefab"),
-    report: contractNodes(socialConfig, "reportDialogPrefab"),
+    report: contractNodes(reportBodySrc, "reportDialogPrefab"),
   };
 
   const prefabs = {};
@@ -350,9 +378,9 @@ try {
       check("举报类别 = 一条 TabBar 实例（摆位 / 尺寸 / 间距 / 字号 = configs.category）", reportTabsResult.ok, reportTabsResult.errors.join("；"));
       // 顺序必须与 reportCategories 一一对应：错位 = 界面上写「外挂」、提交的却是别的类别
       check("configs.category.columns 条数 = reportCategories 数量", report.columns.length === reportCategoryValues.length, `${report.columns.length} vs ${reportCategoryValues.length}`);
-      // 界面文案（texts.categories）也要与值一一对应，少一条就会出现「有按钮没值」
-      const textCategories = /texts: \{[\s\S]*?categories: \[([^\]]+)\]/.exec(reportBlock);
-      check("reportDialogLayout.texts.categories 条数 = reportCategories", !!textCategories && textCategories[1].split(",").length === reportCategoryValues.length, textCategories?.[1]);
+      // 界面文案（reportTexts.categories，#1885 迁 configs/social.ts）也要与值一一对应，少一条就会出现「有按钮没值」
+      const textCategories = /categories: \[([^\]]+)\]/.exec(reportSocialSrc);
+      check("reportTexts.categories 条数 = reportCategories", !!textCategories && textCategories[1].split(",").length === reportCategoryValues.length, textCategories?.[1]);
       check("举报窗节点表里已无裸 TabItem 组件（页签全在实例内部）", !objs.some((o) => o.__type__ === TYPES.tabItem));
 
       const slot = byName(nodesOf.report.reasonSlot);
