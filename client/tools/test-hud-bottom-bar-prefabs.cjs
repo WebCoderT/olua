@@ -207,6 +207,75 @@ try {
   check("ShortcutKeySlot：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(slotSource));
 
   //#endregion
+
+  //#region D. 多段 localID 形态（#1925：打进嵌套实例的 override 必须 [PrefabInstance.fileId, 节点fileId]）
+
+  // 引擎 generateTargetMap() 对嵌套实例占位节点按 [PrefabInstance.fileId] 开子图；旧写法
+  // [实例根 fileId, 节点 fileId] 逐段下标取空 → 文字 override 整批静默跳过，界面全显示
+  // 资产默认文案（全变「角色」/「称号」）。守点 = 逐条 override 跨文件核对两段身份。
+  const assetIds = (rel) => {
+    const objs = JSON.parse(read(rel));
+    return {
+      inst: new Set(objs.filter((o) => o?.__type__ === "cc.PrefabInstance" && o.fileId).map((o) => o.fileId)),
+      info: new Set(objs.filter((o) => o?.__type__ === "cc.PrefabInfo" && o.fileId).map((o) => o.fileId)),
+    };
+  };
+  const TARGET_ASSETS = {
+    bottom_nav: assetIds("assets/ui/prefabs/hud/BottomNavButton.prefab"),
+    growth_entry: assetIds("assets/ui/prefabs/hud/GrowthEntryButton.prefab"),
+    shortcut_slot: assetIds("assets/ui/prefabs/hud/ShortcutKeySlot.prefab"),
+    orb: assetIds("assets/ui/prefabs/hud/RoleOrb.prefab"),
+  };
+  // 归属判定：stub 节点名前缀 → 目标 prefab（名字由生成器登记，稳定）
+  const targetOfStub = (stubName) =>
+    stubName.startsWith("bottom_nav_") ? "bottom_nav"
+    : stubName.startsWith("growth_entry_") ? "growth_entry"
+    : stubName.startsWith("shortcut_slot_") ? "shortcut_slot"
+    : stubName.startsWith("role_") && stubName.includes("orb") ? "orb" : null;
+  /** 多段 localID 逐条核对：第一段 ∈ 目标资产的 PrefabInstance.fileId 集，第二段 ∈ PrefabInfo.fileId 集 */
+  const multiSegBad = (srcObjs) => {
+    const bad = [];
+    for (const obj of srcObjs) {
+      if (obj?.__type__ !== "cc.PrefabInstance") continue;
+      // 找到挂这条实例的占位节点（PrefabInfo.instance 指回它）
+      const stubObj = srcObjs.find((o) => {
+        if (o?.__type__ !== "cc.Node" || !o._prefab) return false;
+        const info = srcObjs[o._prefab.__id__];
+        return info?.instance && srcObjs[info.instance.__id__] === obj;
+      });
+      const targetKey = targetOfStub(stubObj?._name ?? "");
+      if (!targetKey) continue;
+      for (const ref of obj.propertyOverrides ?? []) {
+        const ov = srcObjs[ref.__id__];
+        const lid = srcObjs[ov?.targetInfo?.__id__]?.localID;
+        if (Array.isArray(lid) && lid.length > 1) {
+          const ids = TARGET_ASSETS[targetKey];
+          if (!ids.inst.has(lid[0]) || !ids.info.has(lid[1])) bad.push([stubObj._name, lid, ov.propertyPath]);
+        }
+      }
+    }
+    return bad;
+  };
+  check("BottomBar：多段 localID 全部 [PrefabInstance.fileId, 节点fileId] 形态（#1925）", multiSegBad(rawBar).length === 0, JSON.stringify(multiSegBad(rawBar)));
+  const navLabels = ["bottom_nav_role", "bottom_nav_bag", "bottom_nav_skill", "bottom_nav_group", "bottom_nav_friend", "bottom_nav_mall"].map((n) => overrideStrings(n).find((v) => v.length > 1));
+  check("BottomBar：6 颗主按钮文案互不相同（不再全显资产默认）", new Set(navLabels).size === 6, navLabels.join("/"));
+  const growthLabels = ["growth_entry_title", "growth_entry_soul", "growth_entry_rebirth", "growth_entry_fashion", "growth_entry_noble"].map((n) => overrideStrings(n).find((v) => v.length > 1));
+  check("BottomBar：5 颗成长入口文案互不相同", new Set(growthLabels).size === 5, growthLabels.join("/"));
+  // 反证：把一颗按钮的文字 override 改回旧形态（实例根 fileId 打头），守点必须红
+  const brokenForm = JSON.parse(JSON.stringify(rawBar));
+  {
+    const stubObj = brokenForm.find((o) => o?.__type__ === "cc.Node" && o._name === "bottom_nav_role");
+    const inst = brokenForm[stubObj._prefab.__id__].instance && brokenForm[brokenForm[stubObj._prefab.__id__].instance.__id__];
+    const rootInfo = brokenForm[stubObj._prefab.__id__];
+    for (const ref of inst.propertyOverrides ?? []) {
+      const ov = brokenForm[ref.__id__];
+      const ti = brokenForm[ov.targetInfo.__id__];
+      if (Array.isArray(ti.localID) && ti.localID.length > 1) ti.localID = [rootInfo.fileId, ti.localID[1]];
+    }
+  }
+  check("反证：文字 override 改回「实例根 fileId 打头」旧形态后守点必须红", multiSegBad(brokenForm).length > 0);
+
+  //#endregion
 } catch (error) {
   failures += 1;
   console.log(`  [!!] 单测自身异常：${error.message}`);

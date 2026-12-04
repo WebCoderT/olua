@@ -97,10 +97,21 @@ const ORB_COLORS = {
   mpBottom: color(36, 80, 107, 255), // frostDeep #24506B
 };
 
-/** 文字 override（打进嵌套实例内部的子节点：localID = [实例根 fileId, 子节点 fileId]） */
-function textOverride(target, rootName, nodeName, value) {
+/**
+ * 文字 override（打进嵌套实例内部的子节点；#1925）
+ *
+ * 目标是实例里的**嵌套实例占位节点**（`Label`/`ShortcutKey` 都是 TextLabel 实例），
+ * 引擎 `generateTargetMap()` 对占位节点按 `[PrefabInstance.fileId][节点fileId]` 开子图
+ * 登记 —— localID 必须是 `[slots[节点名], nodes[节点名]]`。
+ * 旧写法 `[实例根 fileId, 节点 fileId]` 逐段下标先取到根节点再拿 fileId 下标 → undefined，
+ * 整条 override 静默跳过，界面显示目标 prefab 的资产默认文案（全变「角色」/「称号」）。
+ */
+function textOverride(target, nodeName, value) {
+  const slot = target.slots[nodeName];
+  const nodeFileId = target.nodes[nodeName];
+  if (!slot || !nodeFileId) throw new Error(`textOverride: 目标里找不到嵌套实例占位节点 ${nodeName}`);
   return {
-    localID: [target.nodes[rootName], target.nodes[nodeName]],
+    localID: [slot, nodeFileId],
     path: ["_string"],
     value,
   };
@@ -133,8 +144,8 @@ function buildBottomBar() {
       name: `bottom_nav_${item.key}`,
       overrides: [
         placeOverride("BottomNavButton", navX(i), 0),
-        textOverride(navTarget, "BottomNavButton", "Label", item.label),
-        textOverride(navTarget, "BottomNavButton", "ShortcutKey", item.shortcutKey),
+        textOverride(navTarget, "Label", item.label),
+        textOverride(navTarget, "ShortcutKey", item.shortcutKey),
       ],
     }),
   }));
@@ -146,8 +157,8 @@ function buildBottomBar() {
     name: "bottom_nav_settings",
     overrides: [
       placeOverride("BottomNavButton", 0, 0),
-      textOverride(navTarget, "BottomNavButton", "Label", SETTINGS_ITEM.label),
-      textOverride(navTarget, "BottomNavButton", "ShortcutKey", SETTINGS_ITEM.shortcutKey),
+      textOverride(navTarget, "Label", SETTINGS_ITEM.label),
+      textOverride(navTarget, "ShortcutKey", SETTINGS_ITEM.shortcutKey),
     ],
   });
 
@@ -168,7 +179,7 @@ function buildBottomBar() {
         { comp: `RoleOrb|${ORB_META}`, path: ["fillTop"], value: col(fillTop) },
         { comp: `RoleOrb|${ORB_META}`, path: ["fillBottom"], value: col(fillBottom) },
         // 小标题（打进实例内部的 OrbCaption 文字）
-        textOverride(orbTarget, "RoleOrb", "OrbCaption", caption),
+        textOverride(orbTarget, "OrbCaption", caption),
       ],
     });
   };
@@ -182,7 +193,7 @@ function buildBottomBar() {
     __id__: b.instance(shortcutBar, {
       rel: REL.slot,
       name: `shortcut_slot_${label}`,
-      overrides: [placeOverride("ShortcutKeySlot", slotX(i), 0), textOverride(slotTarget, "ShortcutKeySlot", "ShortcutKeyLabel", label)],
+      overrides: [placeOverride("ShortcutKeySlot", slotX(i), 0), textOverride(slotTarget, "ShortcutKeyLabel", label)],
     }),
   }));
   const shortcutBarRef = shortcutBar;
@@ -202,7 +213,7 @@ function buildBottomBar() {
         placeOverride("GrowthEntryButton", growthX(i), 0),
         // 图标形状（GrowthEntryButton 组件的 @property kind）
         { comp: `GrowthEntryButton|${GROWTH_META}`, path: ["kind"], value: entry.kind },
-        textOverride(growthTarget, "GrowthEntryButton", "Label", entry.label),
+        textOverride(growthTarget, "Label", entry.label),
       ],
     }),
   }));

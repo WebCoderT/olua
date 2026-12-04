@@ -151,6 +151,54 @@ const resetStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "
 check("@property resetButton → role_alloc_reset 占位", !!resetStub && bodyComp?.resetButton?.__id__ === rawObjs.indexOf(resetStub));
 check("role_alloc_title 在位", !!byName("role_alloc_title"));
 check("role_alloc_rows 有纵向 Layout", compOf(byName("role_alloc_rows"), "cc.Layout")?._layoutType === 2);
+
+// — B2. 加点段几何关系（#1925）：段头在行区上方、行区不超弹窗底、分隔线在段头上方。
+// 只锁「关系」不锁具体数值（数值是设计稿口径，config/生成器/prefab 三处同源改起来不动断言）。
+// 旧几何 rows 顶(-141) 压在段头(-153±9)上 → 首行「力量」与段头重叠；行底(-301) 超弹窗底(-285) → 末行截断。
+const geom = JSON.parse(JSON.stringify(rawObjs));
+const gNode = (n) => geom.find((o) => o?.__type__ === "cc.Node" && o._name === n);
+const gLposOf = (nodeName) => {
+  const node = gNode(nodeName);
+  if (node?._lpos) return node._lpos.y;
+  const info = node?._prefab ? geom[node._prefab.__id__] : null;
+  const inst = info?.instance ? geom[info.instance.__id__] : null;
+  for (const ref of inst?.propertyOverrides ?? []) {
+    const ov = geom[ref.__id__];
+    if ((ov?.propertyPath ?? []).join(".") === "_lpos") return ov.value.y;
+  }
+  return undefined;
+};
+const gSizeOf = (nodeName) => {
+  const node = gNode(nodeName);
+  const info = node?._prefab ? geom[node._prefab.__id__] : null;
+  const inst = info?.instance ? geom[info.instance.__id__] : null;
+  for (const ref of inst?.propertyOverrides ?? []) {
+    const ov = geom[ref.__id__];
+    if ((ov?.propertyPath ?? []).join(".") === "_contentSize") return ov.value.height;
+  }
+  const ut = (node?._components ?? []).map((r) => geom[r.__id__]).find((c) => c?.__type__ === "cc.UITransform");
+  return ut?._contentSize?.height;
+};
+const dialogH = (() => {
+  const root = geom.find((o) => o?.__type__ === "cc.Node" && o._parent === null);
+  const ut = (root?._components ?? []).map((r) => geom[r.__id__]).find((c) => c?.__type__ === "cc.UITransform");
+  return ut?._contentSize?.height;
+})();
+const rowsY = gLposOf("role_alloc_rows");
+const rowsH = gSizeOf("role_alloc_rows");
+const headY = gLposOf("role_alloc_title");
+const headH = gSizeOf("role_alloc_title") ?? 18;
+const dividerY = gLposOf("role_alloc_divider");
+check("几何：段头底在行区顶上方（首行不与段头重叠）", typeof headY === "number" && typeof rowsY === "number" && headY - headH / 2 >= rowsY, `段头底 ${headY - headH / 2} / 行区顶 ${rowsY}`);
+check("几何：行区底在弹窗底内（末行不被截断）", typeof rowsY === "number" && typeof rowsH === "number" && typeof dialogH === "number" && rowsY - rowsH > -dialogH / 2, `行区底 ${rowsY - rowsH} / 弹窗半高 ${-dialogH / 2}`);
+check("几何：分隔线在段头上方", typeof dividerY === "number" && dividerY > headY, `分隔线 ${dividerY} / 段头 ${headY}`);
+check(
+  "反证：旧几何（段头 -153 / 行区顶 -141）会让重叠判据变红",
+  (() => {
+    const badHeadY = -153, badRowsY = -141;
+    return !(badHeadY - 18 / 2 >= badRowsY);
+  })(),
+);
 check("role_alloc_divider 是 Divider 实例", isInstanceOf(rawObjs, objs.indexOf(byName("role_alloc_divider")), "Divider"));
 const reset = byName("role_alloc_reset");
 check("洗点键是 ToneButton 实例", isInstanceOf(rawObjs, objs.indexOf(reset), "ToneButton"));

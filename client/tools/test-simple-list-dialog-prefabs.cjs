@@ -291,6 +291,17 @@ try {
         check("ScrollArea.prefab 的 _content 指向内部内容容器", saView?._content?.__id__ === sa.indexOf(saContent));
         check("ScrollArea.prefab 内容容器锚点顶对齐", saComps(saContent).find((c) => c.__type__ === "cc.UITransform")?._anchorPoint.y === 1);
         check("ScrollArea.prefab 内容容器是纵向 CONTAINER Layout", saLayout?._layoutType === 2 && saLayout?._resizeMode === 1);
+        // #1925：挂载 TargetInfo 必须是单段 —— ScrollAreaContent 是 ScrollArea.prefab 里的
+        // 普通子节点，generateTargetMap() 把它平铺进同一层，单段即可命中；旧两段形态
+        // 「实例根 fileId 打头」逐段下标取空 → 挂载整条静默跳过（滚动区内容永远是空的）
+        const saContentFileId = sa[saContent._prefab?.__id__]?.fileId;
+        const scrollInstObj = objs[scroll._prefab?.__id__]?.instance && objs[objs[scroll._prefab.__id__].instance.__id__];
+        const mountLids = (scrollInstObj?.mountedChildren ?? []).map((r) => objs[r.__id__]).map((m) => objs[m.targetInfo?.__id__]?.localID ?? []);
+        check(
+          "滚动区挂载 TargetInfo = 单段 ScrollAreaContent fileId（#1925）",
+          mountLids.length === 1 && mountLids[0].length === 1 && mountLids[0][0] === saContentFileId,
+          JSON.stringify(mountLids),
+        );
       } else {
       const viewSize = sizeOf(scroll);
       check("滚动视口尺寸 = configs 的 list.size", viewSize?.width === scrollDef.width && viewSize?.height === scrollDef.height, `${viewSize?.width}×${viewSize?.height}`);

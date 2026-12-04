@@ -136,6 +136,21 @@ try {
   })());
   const sampleRow = dlg.byName("lottery_row_sample");
   check("滚动框里有一枚行样板（#1689 编辑器所见即所得）", !!sampleRow && sampleRow._parent?.__id__ === dlg.objs.indexOf(scrollNode));
+  // #1925：挂载 TargetInfo 必须是单段 ScrollAreaContent fileId（普通子节点平铺进
+  // generateTargetMap 同一层）；旧两段形态挂载整条静默跳过
+  {
+    const sa = JSON.parse(read("assets/ui/prefabs/lib/ScrollArea.prefab"));
+    const saContent = sa.find((o) => o.__type__ === "cc.Node" && o._name === "ScrollAreaContent");
+    const saContentFileId = sa[saContent._prefab?.__id__]?.fileId;
+    const info = scrollNode?._prefab ? dlg.objs[scrollNode._prefab.__id__] : null;
+    const instObj = info?.instance ? dlg.objs[info.instance.__id__] : null;
+    const mountLids = (instObj?.mountedChildren ?? []).map((r) => dlg.objs[r.__id__]).map((m) => dlg.objs[m.targetInfo?.__id__]?.localID ?? []);
+    check(
+      "滚动区挂载 TargetInfo = 单段 ScrollAreaContent fileId（#1925）",
+      mountLids.length === 1 && mountLids[0].length === 1 && mountLids[0][0] === saContentFileId,
+      JSON.stringify(mountLids),
+    );
+  }
   // 空态 / 返回键默认隐藏；两颗抽奖键默认亮出（lib 实例的 _active 在 propertyOverrides 里，读盘上原值）
   const rawDialog = JSON.parse(read("assets/ui/prefabs/dialogs/LotteryDialog.prefab"));
   const activeOf = (nodeName) => {
