@@ -9,6 +9,50 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
 
+/**
+ * 社交弹窗**本体** prefab 的节点契约（#1620 批 4c；#1885 自 configs/layout/dialogs/social.ts 迁入）
+ *
+ * 结构在 `ui/prefabs/dialogs/SocialDialog.prefab`（`SocialBody` 的 @property 承载引用），
+ * 这里登记固定节点名 —— 单测按它解析 prefab。行（好友 / 敌人 / 附近 / 黑名单）是数据驱动的，
+ * 不在契约里。
+ *
+ * 五块页容器只有一块 active（默认 `social_page_guild`），其中「帮会」页是**空容器**：
+ * 内容由 `GuildPanel.prefab` 填。底部「按名加人」三处（好友 / 敌人 / 黑名单）的输入框只给槽位，
+ * `EditBox` 由运行时建进去（引擎自建 Label + DOM 覆盖层，烘进 prefab 会叠出两份文字）。
+ */
+export const socialDialogPrefab = {
+  name: "SocialDialog",
+  nodes: {
+    // #1681：五颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "social_dialog_tabs",
+    pageGuild: "social_page_guild",
+    pageFriends: "social_page_friends",
+    pageEnemies: "social_page_enemies",
+    pageNearby: "social_page_nearby",
+    pageBlocks: "social_page_blocks",
+    /** 四页各一条滚动区（页签切的是这里的内容，不是固定视口组） */
+    friendScroll: "social_friends_scroll",
+    enemyScroll: "social_enemy_scroll",
+    nearbyScroll: "social_nearby_scroll",
+    blockScroll: "social_block_scroll",
+    /** 六段列表：每段一枚 `SocialSection.prefab` 实例（标题 / 计数 / 空态 / 行容器都在那里面） */
+    incomingSection: "social_incoming_section",
+    friendSection: "social_friend_section",
+    outgoingSection: "social_outgoing_section",
+    enemySection: "social_enemy_section",
+    nearbySection: "social_nearby_section",
+    blockSection: "social_block_section",
+    /** 三处「输入 + 加人」（页脚带本身不挂组件引用，名字由单测直接查） */
+    friendInputSlot: "social_add_friend_input_slot",
+    friendAddButton: "social_add_friend",
+    enemyInputSlot: "social_add_enemy_input_slot",
+    enemyAddButton: "social_add_enemy",
+    blockInputSlot: "social_add_block_input_slot",
+    blockAddButton: "social_add_block",
+  },
+};
+
+
 /** 社交窗的五个页签（顺序与 `socialDialogLayout.tabs.columns` / `texts.tabs` 一一对应） */
 export type SocialTab = "guild" | "friends" | "enemies" | "nearby" | "blocks";
 

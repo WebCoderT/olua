@@ -172,7 +172,7 @@ function buildZone() {
 }
 //#endregion
 
-//#region 举报（configs/layout/dialogs/social.ts 的 reportDialogLayout）
+//#region 举报（#1885 起 reportDialogLayout 配置已删，本 region 即几何唯一真相）
 function buildReport() {
   const b = new PrefabBuilder("ReportDialog");
   const { root } = screenRoot(b, "ReportDialog", "report_dialog_mask");
@@ -203,7 +203,7 @@ function buildReport() {
   });
 
   // 四个类别页签（#1681：一条 `TabBar.prefab` 实例装四颗页签，款式统一取邮件窗基准；
-  // 文案不进 prefab —— `Body.setup()` 里用 `layout.texts.categories` 运行时写）
+  // 文案不进 prefab —— `Body.setup()` 里用 `reportTexts.categories`（configs/social.ts）运行时写）
   const CATEGORY = {
     y: 44,
     columns: [-135, -45, 45, 135],

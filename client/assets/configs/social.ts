@@ -252,3 +252,84 @@ export const guildTexts = {
   leaveButtonText: "退出帮会",
   disbandButtonText: "解散帮会",
 };
+
+
+/**
+ * 社交弹窗文案（#1885 自 social.ts 布局的 texts 块归拢：几何留在 prefab + 生成器，
+ * 文案按 #1883 guild 块口径住业务配置域，键不进 texts.ts）
+ */
+export const socialTexts = {
+    tabs: ["帮 会", "好 友", "敌 人", "附 近", "黑名单"],
+    friendsTitle: "我的好友",
+    friendsEmpty: "（还没有好友：在「附近」点「加好友」，或按名字申请）",
+    incomingTitle: "别人加我",
+    incomingEmpty: "（没有等你处理的申请）",
+    outgoingTitle: "我发出的申请",
+    outgoingEmpty: "（没有等对方处理的申请）",
+    enemiesTitle: "我标的敌人",
+    enemiesEmpty: "（还没标过谁：把名字标成敌人后，你看到他的名字就是红的）",
+    nearbyHint: "附近的人",
+    nearbyEmpty: "（附近没有其他玩家）",
+    blocksTitle: "黑名单",
+    blocksEmpty: "（黑名单是空的：在「附近」点「拉黑」，屏蔽他的人与消息）",
+    blockInput: "输入角色名拉黑",
+    addBlock: "拉黑",
+    removeBlock: "解除",
+    block: "拉黑",
+    blocked: "已拉黑",
+    report: "举报",
+    blockAddedTip: "已拉黑（他的消息与位置不再出现，对方不会收到通知）",
+    blockRemovedTip: "已解除拉黑",
+    reportSubmittedTip: "举报已提交，管理端会人工处理",
+    confirmBlockTitle: "拉黑",
+    confirmBlockText: "确定拉黑「{name}」吗？拉黑后你收不到他的聊天、看不到他的位置；他那边不会收到任何提示",
+    confirmRemoveBlockTitle: "解除拉黑",
+    confirmRemoveBlockText: "确定解除对「{name}」的拉黑吗？他的消息与位置会重新出现",
+    friendInput: "输入角色名加好友",
+    enemyInput: "输入角色名标敌人",
+    addFriend: "加好友",
+    addEnemy: "标敌人",
+    accept: "同意",
+    reject: "拒绝",
+    removeFriend: "删除",
+    removeEnemy: "解除",
+    cancel: "撤回",
+    friendMeta: "{level} 级 · {occupation}",
+    guildMeta: "「{guild}」",
+    noGuild: "无帮会",
+    friendRequestedTip: "好友申请已发出",
+    friendAcceptedTip: "已加为好友",
+    friendRejectedTip: "已拒绝",
+    friendRemovedTip: "已删除好友",
+    enemyAddedTip: "已标为敌人（对方不会收到通知）",
+    enemyRemovedTip: "已解除",
+    ambiguousTip: "有多个同名角色，请在「附近」里点选添加",
+    nameEmptyTip: "先输入角色名",
+    confirmRemoveFriendTitle: "删除好友",
+    confirmRemoveFriendText: "确定删除好友「{name}」吗？对方那边也会同时消失（可以重新加）",
+    confirmRemoveEnemyTitle: "解除敌人",
+    confirmRemoveEnemyText: "确定解除对「{name}」的敌意吗？他的名字会变回普通颜色",
+  
+};
+
+/**
+ * 举报弹窗文案（#1885 自 social.ts 布局的 texts 块归拢，同 socialTexts 口径）
+ */
+export const reportTexts = {
+    title: "举报「{name}」",
+    hint: "举报只提交给管理端人工处理，不会通知对方",
+    reasonPlaceholder: "补充说明（可留空）",
+    submit: "提交举报",
+    cancel: "取消",
+    categories: ["骚扰辱骂", "外挂刷资源", "名字违规", "其他"],
+  
+};
+
+/**
+ * 举报类别（顺序与 `reportDialogLayout.texts.categories` 一一对应）
+ *
+ * 值必须与服务端 `REPORT_CATEGORIES` 同集 —— 服务端按这几个字符串校验，客户端只做透传。
+ * #1586 起从 `ReportDialog.ts` 挪到这里：prefab 的四个类别按钮按这个顺序对应，
+ * Body 组件与门面都要用同一份顺序（放两处迟早会出现「界面上是外挂、提交的是名字」）。
+ */
+export const reportCategories = ["abuse", "cheat", "name", "other"];
