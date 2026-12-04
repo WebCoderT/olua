@@ -32,7 +32,7 @@ export const DROP_ITEM = {
   countColor: Color.WHITE,
   owner: { avatarSize: new Size(32, 32), avatarGap: 2, prefixColor: T.text[2] },
 };
-import { avatarImage, bagGridLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
+import { avatarImage, bagGridLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
 import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import type { AppearanceEffect } from "../../../types/appearance";
@@ -43,8 +43,85 @@ import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
 import { bindGoodHoverDetail } from "./dialog-builder";
 
-/** 详情弹窗内的标签行样式（标签行尺寸/颜色/字号/间距与左右留白，见 configs/hudLayout.goodDetailLayout.tag） */
-const goodTag = goodDetailLayout.tag;
+/**
+ * 物品详情弹窗样式（原 configs/layout/dialogs/economy.ts 的 goodDetailLayout，#1867 内联）
+ *
+ * 悬停背包格 / 商城卡 / NPC 商店卡时的详情弹窗（dialog-builder.createGoodDetailDialog）。
+ * 放在本文件而不是 dialog-builder：item-parts 的标签行与装备背景尺寸也要用，
+ * 而反着引会成循环依赖（dialog-builder → item-parts 已存在）。
+ */
+export const GOOD_DETAIL = {
+  name: "good_detail",
+  size: new Size(240, 200),
+  /** 内容区：纵向网格排版的内边距与行间距（头部 / 基础信息 / 回收价 / 标签 / 介绍依次排） */
+  padding: 10,
+  rowSpacing: 8,
+  /** 头部行间距（图标与名称行） */
+  headerSpacing: 10,
+  /** 基础信息行（等级与部位）：字号与配色（灰字，弱于正文） */
+  info: { fontSize: T.fontSize.f12, size: new Size(220, 18), color: T.text[3] },
+  /** 回收价行：字号与配色（金色，与绑定元宝呼应） */
+  recycle: { fontSize: T.fontSize.f12, size: new Size(220, 18), color: T.amber },
+  /**
+   * 绑定标记行（「已绑定 · 不可交易」，#789）
+   *
+   * 只在**这件物品确实绑定**时出现：颜色取琥珀色（与标签行同调但更醒目），排版占一行。
+   * 不绑定时不占位 —— 多数掉落物没绑定，留一行空位会让详情弹窗白白变高。
+   */
+  bound: { fontSize: T.fontSize.f12, size: new Size(220, 18), color: T.gold[4] },
+  /**
+   * 掉落溯源段（谁掉的 / 哪个怪 / 什么时间，#789；只有装备带溯源）
+   *
+   * 三行弱灰字，排在回收价下方：颜色比正文淡（它是背景信息，不是玩家要拿它做决策的数据）。
+   * 行高 15 与字号 11 配套，三行合计约 45 像素，弹窗仍在一块可见区内。
+   */
+  origin: { fontSize: T.fontSize.f11, lineHeight: 15, size: new Size(220, 15), color: T.text[4] },
+  /** 介绍文本 */
+  description: { fontSize: T.fontSize.f12, size: new Size(220, 50), lineHeight: 16 },
+  /**
+   * 「按住 Ctrl 与身上穿戴对比」段（悬停背包装备、按住左 Ctrl 时出现在属性列表下方）
+   * 逐项行的排版沿用上面的属性行（图标 + 属性名 50 + 值区），这里只管配色与提示行
+   */
+  compare: {
+    /** 段标题（「对比 · 身上穿戴」）配色（金色，与回收价行同调） */
+    titleColor: T.gold[4],
+    /** 差值着色：变强绿 / 变弱红 / 持平灰（绿与战魂弹窗的增量色一致） */
+    gainColor: T.jade,
+    lossColor: T.ember[4],
+    sameColor: T.text[3],
+    /** 未按 Ctrl 时的发现提示行（灰字，弱于正文） */
+    hintColor: T.text[4],
+    hintFontSize: 11,
+  },
+  /** 标题（装备为三段着色，其他物品单行可换行） */
+  title: { fontSize: T.fontSize.f14, size: new Size(170, 40), lineHeight: 20 },
+  /** 装备标签行（占名称下方一整行；标签按字数给宽，避免被截断） */
+  tag: {
+    rowSize: new Size(220, 18),
+    /** 标签文字颜色（与白色正文区分，突出标签） */
+    color: T.gold[4],
+    fontSize: T.fontSize.f11,
+    /** 标签之间的横向间距 */
+    spacing: 6,
+    /** 单条标签的最小宽度与左右留白 */
+    minWidth: 24,
+    paddingX: 8,
+  },
+  /**
+   * 摆放（鼠标悬停在物品上时弹窗的位置，规则见 ui/utils/layout/ScreenLayout.getPopupPosition）
+   * 弹窗锚点恒为 0.5/0.5（内容排版交给自身 Layout），位置按「物品中心 + 这些间距」算：
+   * 竖直与物品同高居中、水平放物品靠屏幕中间那一侧，最后整块夹进可见区
+   */
+  placement: {
+    /** 弹窗边缘与物品格边缘的间距（不遮住物品本身） */
+    gap: 8,
+    /** 弹窗到可见区边缘的最小留白（窗口比设计分辨率小时不会被裁掉） */
+    screenMargin: 8,
+  },
+};
+
+/** 详情弹窗内的标签行样式（标签行尺寸/颜色/字号/间距与左右留白） */
+const goodTag = GOOD_DETAIL.tag;
 
 /**
  * 衣服内观的最小数据源（#377）
@@ -384,7 +461,7 @@ export function createEquipmentDetailBackground(dialog: Node, good: Goods): { no
     const resolved = resolveEquipmentDetailBackground(good);
     const resource = resolved ? detailBackgroundResource(resolved.key) : null;
     if (!resource || !resolved) return null;
-    const node = UiHelper.createSprite(`${equipmentDetailBackgroundLayout.namePrefix}${resolved.key}`, "", new Vec2(), goodDetailLayout.size);
+    const node = UiHelper.createSprite(`${equipmentDetailBackgroundLayout.namePrefix}${resolved.key}`, "", new Vec2(), GOOD_DETAIL.size);
     node.getComponent(Sprite)!.sizeMode = Sprite.SizeMode.CUSTOM;
     node.addComponent(Animation);
     const ratio = { value: 0 };
