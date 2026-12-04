@@ -16,7 +16,10 @@
  *
  * 所有引用（父节点 `_children`、Body 的 `@property`、组件序列化里的 `__id__`）都按
  * **数组下标**指节点。所以只要保持下标不变、把该下标替换成实例占位节点，接线自动全保留：
- * - 节点名写在占位节点 `_name`（不写 `_name` override，编辑器保存会清掉）；
+ * - 节点名**必须**写成 `_name` override（#1919：引擎展开嵌套实例时占位节点名会被目标
+ *   prefab 根名覆盖（"SpriteSlot"/"Panel"），不写 override 的实例运行时按名查找全断。
+ *   当年注释写「编辑器保存会清掉」是错误决策——gen-* 生成器产物（b.instance）一直带
+ *   `_name` override，历经多次编辑器回写未被清）；
  * - 几何 / 组件字段从原节点抽成 `propertyOverrides`（值与本体相同也照打，最省判断）；
  * - 原子节点上的子节点改走 `mountedChildren`（挂到实例根，1 段 localID）；
  * - 根 `PrefabInfo.nestedPrefabInstanceRoots` 按「全部占位节点」重算（#1686 / #1795 判据）。
@@ -179,6 +182,9 @@ function main() {
       for (const f of NODE_FIELDS) {
         if (node[f] !== undefined) addNodeOverride(f, node[f]);
       }
+      // #1919：_name override 必写——引擎展开嵌套实例时占位节点名会被目标根名覆盖，
+      // 不写则运行时 getChildByPath 按名查找全断（见文件头说明）
+      addNodeOverride("_name", node._name);
       for (const c of comps) {
         // 只把目标 prefab 里确实存在的组件类型的字段打进 override
         if (!allowedComps.has(c.__type__)) continue;

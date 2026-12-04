@@ -127,6 +127,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 467
+      },
+      {
         "__id__": 5
       },
       {
@@ -596,6 +599,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 469
+      },
+      {
         "__id__": 91
       },
       {
@@ -712,6 +718,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 471
+      },
       {
         "__id__": 53
       },
@@ -2029,6 +2038,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 473
+      },
+      {
         "__id__": 177
       },
       {
@@ -2982,6 +2994,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 475
+      },
       {
         "__id__": 265
       },
@@ -4021,6 +4036,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 477
+      },
       {
         "__id__": 353
       },
@@ -5368,5 +5386,101 @@
         "__id__": 2
       }
     ]
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Background",
+    "targetInfo": {
+      "__id__": 466
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "AvatarFrame",
+    "targetInfo": {
+      "__id__": 468
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Avatar",
+    "targetInfo": {
+      "__id__": 470
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "CurrencyIcon",
+    "targetInfo": {
+      "__id__": 472
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "CombatDivider",
+    "targetInfo": {
+      "__id__": 474
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "StatusDot",
+    "targetInfo": {
+      "__id__": 476
+    }
   }
 ]

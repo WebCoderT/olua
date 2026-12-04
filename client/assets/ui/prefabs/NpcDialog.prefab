@@ -109,6 +109,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 711
+      },
+      {
         "__id__": 5
       },
       {
@@ -550,6 +553,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 713
+      },
       {
         "__id__": 46
       },
@@ -1058,6 +1064,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 715
+      },
       {
         "__id__": 88
       },
@@ -2412,6 +2421,9 @@
     ],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 717
+      },
       {
         "__id__": 234
       },
@@ -4176,6 +4188,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 719
+      },
+      {
         "__id__": 362
       },
       {
@@ -4617,6 +4632,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 721
+      },
       {
         "__id__": 403
       },
@@ -5060,6 +5078,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 723
+      },
+      {
         "__id__": 444
       },
       {
@@ -5501,6 +5522,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 725
+      },
       {
         "__id__": 485
       },
@@ -5944,6 +5968,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 727
+      },
+      {
         "__id__": 526
       },
       {
@@ -6385,6 +6412,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 729
+      },
       {
         "__id__": 567
       },
@@ -6926,6 +6956,9 @@
     ],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 731
+      },
       {
         "__id__": 633
       },
@@ -8081,5 +8114,181 @@
         "__id__": 2
       }
     ]
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Backdrop",
+    "targetInfo": {
+      "__id__": 710
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "TopLine",
+    "targetInfo": {
+      "__id__": 712
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Portrait",
+    "targetInfo": {
+      "__id__": 714
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "sS44qnunYeIgqTWQgpYVOD"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "CloseButton",
+    "targetInfo": {
+      "__id__": 716
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Dot1",
+    "targetInfo": {
+      "__id__": 718
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Dot2",
+    "targetInfo": {
+      "__id__": 720
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Dot3",
+    "targetInfo": {
+      "__id__": 722
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Dot4",
+    "targetInfo": {
+      "__id__": 724
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Dot5",
+    "targetInfo": {
+      "__id__": 726
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Dot6",
+    "targetInfo": {
+      "__id__": 728
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "sS44qnunYeIgqTWQgpYVOD"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "NextButton",
+    "targetInfo": {
+      "__id__": 730
+    }
   }
 ]
