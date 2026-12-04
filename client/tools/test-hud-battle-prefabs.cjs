@@ -107,21 +107,29 @@ try {
   const infoLevel = info.byName("MonsterLevel");
   const infoHpBar = info.byName("MonsterHpBar");
   const infoHpText = info.byName("MonsterHpText");
-  check("MonsterInfoPanel：底板 / 名称 / 等级 / 血条槽 / 血量文字五件都在", Boolean(infoBg && infoName && infoLevel && infoHpBar && infoHpText));
+  const infoAvatarFrame = info.byName("MonsterAvatarFrame");
+  const infoAvatarPic = info.byName("MonsterAvatarPic");
+  check("MonsterInfoPanel：底板 / 名称 / 等级 / 血条槽 / 血量文字 / 头像框 / 贴图槽都在", Boolean(infoBg && infoName && infoLevel && infoHpBar && infoHpText && infoAvatarFrame && infoAvatarPic));
   check("MonsterInfoPanel：底板是 GlassPanel 载体", Boolean(info.compOf(infoBg, glassType)));
   check("MonsterInfoPanel：根 276×80（面板配置尺寸）", info.sizeOf(info.root)?.width === 276 && info.sizeOf(info.root)?.height === 80);
+  // 位置真相在 prefab 根（#1913：宿主只是动态容器，不再 setPosition）
+  check("MonsterInfoPanel：根位置 = 屏幕上方居中（0/484）", info.root._lpos.x === 0 && info.root._lpos.y === 484);
   // 血条是矢量几何（填充宽度随血量变）→ 槽位只留 UITransform
   check("MonsterInfoPanel：血条槽只有 UITransform（Graphics 现画，不烘进 prefab）", Boolean(info.compOf(infoHpBar, "cc.UITransform")) && !info.compOf(infoHpBar, "cc.Graphics"));
   check("MonsterInfoPanel：血条槽 190×14（文字盖在条内不裁字）", info.sizeOf(infoHpBar)?.width === 190 && info.sizeOf(infoHpBar)?.height === 14);
   check("MonsterInfoPanel：名称左对齐（0 = LEFT）", info.compOf(infoName, "cc.Label")?._horizontalAlign === 0);
+  // 头像框几何/描边色在 prefab，帧随怪物变 → 贴图槽是空 Sprite（运行时只换 spriteFrame）
+  check("MonsterInfoPanel：头像框 56×64", info.sizeOf(infoAvatarFrame)?.width === 56 && info.sizeOf(infoAvatarFrame)?.height === 64);
+  check("MonsterInfoPanel：头像贴图槽是空 Sprite（CUSTOM，帧运行时换）", Boolean(info.compOf(infoAvatarPic, "cc.Sprite")) && info.compOf(infoAvatarPic, "cc.Sprite")?._spriteFrame === null && info.compOf(infoAvatarPic, "cc.Sprite")?._sizeMode === 0);
+  check("MonsterInfoPanel：头像贴图槽 52×60（框内缩 2px 留描边）", info.sizeOf(infoAvatarPic)?.width === 52 && info.sizeOf(infoAvatarPic)?.height === 60);
 
   const infoView = info.compOf(info.root, viewType("MonsterInfoPanelView"));
   check("MonsterInfoPanel：视图组件在根上", Boolean(infoView));
-  for (const [key, type] of [["plateNode", "cc.Node"], ["nameLabelNode", "cc.Node"], ["levelLabelNode", "cc.Node"], ["hpBar", "cc.Node"], ["hpTextNode", "cc.Node"]]) {
+  for (const [key, type] of [["plateNode", "cc.Node"], ["nameLabelNode", "cc.Node"], ["levelLabelNode", "cc.Node"], ["hpBar", "cc.Node"], ["hpTextNode", "cc.Node"], ["avatarFrameNode", "cc.Node"], ["avatarPicNode", "cc.Node"]]) {
     const target = info.objs[infoView?.[key]?.__id__];
     check(`MonsterInfoPanel：@property ${key} 已绑且类型正确`, Boolean(target) && target.__type__ === type, key);
   }
-  check("MonsterInfoPanel：@property hpFill 是内联颜色", infoView?.hpFill?.__type__ === "cc.Color");
+  check("MonsterInfoPanel：@property hpFill / avatarBorder 是内联颜色", infoView?.hpFill?.__type__ === "cc.Color" && infoView?.avatarBorder?.__type__ === "cc.Color");
 
   //#endregion
 
@@ -171,10 +179,11 @@ try {
 
   check("MonsterInfoPanel：prefab 优先", /this\.view = MonsterInfoPanel\.mount\(this\)/.test(infoSource));
   check("MonsterInfoPanel：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[monster-info\] prefab 未注入[\s\S]{0,400}console\.warn\("\[monster-info\] prefab 缺[\s\S]{0,120}return null;/.test(infoSource));
-  // 换目标不能把 prefab 里那套静态件一起清掉（只清头像 / 技能行）
-  check("MonsterInfoPanel：清内容时跳过 prefab 实例节点", /if \(this\.view\) keep\.add\(this\.view\.node\);/.test(infoSource));
+  // #1913 legacy 全量重建路径已退役：没有 clearContent，换目标只填值（含头像帧）
+  check("MonsterInfoPanel：换目标不再清空重建（无 clearContent）", !/clearContent/.test(infoSource));
   check("MonsterInfoPanel：prefab 路径换目标只填值不重建", /this\.view\.setMonster\(monster\.label/.test(infoSource));
-  check("MonsterInfoPanel：每帧血量刷新两条路都覆盖", /this\.view\.setHp\(rate, text\)/.test(infoSource) && /legacy\.setProgress\(rate\)/.test(infoSource));
+  check("MonsterInfoPanel：头像帧运行时只换 spriteFrame", /this\.view\.setAvatar\(monster\.icon\)/.test(infoSource));
+  check("MonsterInfoPanel：每帧血量只走 view（legacy 已退役）", /this\.view\?\.setHp\(/.test(infoSource) && !/legacy/.test(infoSource));
 
   check("MonsterSelectIndicator：prefab 优先", /const view = MonsterSelectIndicator\.mount\(this\)/.test(indicatorSource));
   check("MonsterSelectIndicator：缺注入 / 缺件都告警并返回 null", /console\.warn\("\[monster-select\] prefab 未注入[\s\S]{0,400}console\.warn\("\[monster-select\] prefab 缺[\s\S]{0,120}return null;/.test(indicatorSource));
