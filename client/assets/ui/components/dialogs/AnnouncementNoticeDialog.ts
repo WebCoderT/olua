@@ -1,5 +1,5 @@
 import { EventTouch, Graphics, instantiate, Label, Layout, Node, ScrollView, Size, UITransform, Vec2, isValid } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews, pickNoticeAnnouncements } from "../../../configs/announcement";

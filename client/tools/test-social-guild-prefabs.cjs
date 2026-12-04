@@ -379,7 +379,7 @@ try {
   const guildGenSrc = read("tools/gen-social-guild-prefabs.cjs");
   const guildBodySrc = read("assets/ui/components/dialogs/GuildBody.ts");
   const socialBodySrc = read("assets/ui/components/dialogs/SocialBody.ts");
-  const sizesConfig = read("assets/configs/layout/sizes.ts");
+  const sizesConfig = read("assets/configs/sizes.ts");
   const game = read("assets/ui/Game.ts");
 
   const socialTexts = blockOf(guildSocialSrc, "socialTexts");

@@ -306,7 +306,7 @@ function prefabRef(rel) {
 const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
 
 /**
- * 设计令牌快照（`configs/layout/tokens.ts` 的镜像，只抄生成器会用到的档位）
+ * 设计令牌快照（`configs/tokens.ts` 的镜像，#1909 迁入；只抄生成器会用到的档位）
  *
  * 每份生成器各抄一遍配色会漂：改令牌时漏改一处，两批弹窗就不是同一套色了。
  * 缺的档位往这里补（抄 `tokens.ts` 的值与注释，别按稿子重新调）。
@@ -354,7 +354,7 @@ const TOKENS = {
     onGold: color(26, 18, 6),
   },
   overlay: {
-    /** rgba(0,0,0,.2)：弹窗页脚带底（ui.css `.panel-foot`），与 configs/layout/tokens.ts 同值 */
+    /** rgba(0,0,0,.2)：弹窗页脚带底（ui.css `.panel-foot`），与 configs/tokens.ts 同值 */
     footBand: color(0, 0, 0, 51),
     /** rgba(0,0,0,.24)：列表行底（ui.css `.row`） */
     rowFill: color(0, 0, 0, 61),
@@ -369,7 +369,7 @@ const TOKENS = {
   },
   amber: color(217, 162, 39),
   radius: { r1: 2, r2: 4, r3: 6 },
-  /** 字号档（`configs/layout/tokens.ts` 的 fontSize；只抄生成器用到的） */
+  /** 字号档（`configs/tokens.ts` 的 fontSize，#1909 迁入；只抄生成器用到的） */
   fontSize: { f10: 10, f11: 11, f12: 12, f13: 13, f14: 14, f16: 16, f18: 18 },
   /** 间距档（`tokens.ts` 的 spacing；单位 px，与设计稿 `--sp-n` 同义） */
   spacing: { sp1: 2, sp2: 4, sp3: 6, sp4: 8, sp5: 10, sp6: 12, sp7: 14 },

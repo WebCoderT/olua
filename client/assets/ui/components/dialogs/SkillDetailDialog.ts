@@ -1,6 +1,6 @@
 import {instantiate, isValid, Label, Node, Size, Sprite, Vec2} from "cc";
 import { skillDetailOf, type SkillDetailData } from "../../../configs/skill-detail";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../../configs/skill";
 import { getText, type uiTexts } from "../../../configs/texts";
 import type { SkillId } from "../../../types/skill";

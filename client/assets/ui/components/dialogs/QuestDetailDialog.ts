@@ -1,5 +1,5 @@
 import { Color, Graphics, instantiate, Label, Node, ScrollView, Size, Vec2, isValid } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AutoBattle from "../../core/AutoBattle";
 import QuestStore from "../../core/QuestStore";

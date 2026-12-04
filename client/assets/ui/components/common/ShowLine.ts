@@ -1,7 +1,7 @@
 import { _decorator, Color, Component, Label, Node, Size } from "cc";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/icons";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import UiHelper from "../../helpers/UiHelper";
 
 const { ccclass, property } = _decorator;

@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Size, UITransform } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { drawGlassPlate } from "../../helpers/parts/dialog-builder";
 
 const { ccclass, property, executeInEditMode } = _decorator;

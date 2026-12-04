@@ -18,7 +18,7 @@ const path = require("path");
 
 const ROOT = path.resolve(__dirname, "../..");
 const cssText = fs.readFileSync(path.join(ROOT, "design/olua-ui/tokens.css"), "utf8");
-const tsText = fs.readFileSync(path.join(ROOT, "client/assets/configs/layout/tokens.ts"), "utf8");
+const tsText = fs.readFileSync(path.join(ROOT, "client/assets/configs/tokens.ts"), "utf8");
 
 let failures = 0;
 function check(name, ok, detail) {

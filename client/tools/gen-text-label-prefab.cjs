@@ -26,7 +26,7 @@ const FONT_UUID = metaOf("resources/font/global.ttf.meta").uuid;
 /** 本体缺省框：实例都会 override 成自己的尺寸，这里只给编辑器里直接拖出来能看见的占位 */
 const DEFAULT_W = 200;
 const DEFAULT_H = 24;
-/** 缺省字号 = `configs/layout/tokens.ts` 的 `fontSize.f14`（弹窗标题 / 行主文字，用得最多的一档） */
+/** 缺省字号 = `configs/tokens.ts（#1909 迁入）` 的 `fontSize.f14`（弹窗标题 / 行主文字，用得最多的一档） */
 const DEFAULT_FONT_SIZE = 14;
 
 function build() {

@@ -26,7 +26,7 @@
 | 目录 | 体积 / 文件 | 装什么 | 代码入口 |
 | --- | --- | --- | --- |
 | `audio/` | 6.6M / 14 | 14 个音效 / 音乐（`wav` / `mp3`，**文件路径入库**，运营在管理端挑） | 库表 `audio_settings.file_path` → `ui/core/SoundManager` |
-| `effect/` | 101.6M / 316 | 特效图集，按用途八分：`background`（62.3M）/ `skill`（25.7M）/ `border`（5.1M）/ `light`（4.4M）/ `aura`（氛围光环）/ `upgrade` / `status` / `select`。`select/` 收**两种地面光标**：`player@0`（选角界面选中角色）与 `monster@0`（地图上点中怪），同类放一起 | `configs/layout/images.effectImage`、`effectSelectImage`、`configs/{border,background,light}`、库表 `equipment_appearance.borders`（30 个 key）、`ui_effects` |
+| `effect/` | 101.6M / 316 | 特效图集，按用途八分：`background`（62.3M）/ `skill`（25.7M）/ `border`（5.1M）/ `light`（4.4M）/ `aura`（氛围光环）/ `upgrade` / `status` / `select`。`select/` 收**两种地面光标**：`player@0`（选角界面选中角色）与 `monster@0`（地图上点中怪），同类放一起 | `configs/images.effectImage`（#1907 迁入）、`effectSelectImage`、`configs/{border,background,light}`、库表 `equipment_appearance.borders`（30 个 key）、`ui_effects` |
 | `equipment/` | **0** | 装备，**一个部位一个目录**（目录名用复数）：`clothes/`、`weapons/` 各三套（`icon` 图标 / `in` 内观 / `out` 外观）；`belts/`、`helmets/`、`necklaces/`、`rings/`、`shoes/`、`wristbands/` 只有扁平图标（这批素材没给内外观）。图标一律 `<编号>.png`，编号即装备 id 的数字部分。**当前本地为空目录，素材未同步** | 库表 `equipments.{icon,in_atlas,out_atlas}`、`fashions.{icon,in_res,out_res}`（57 个字段全指向这里） |
 | `font/` | 2.6M / 1 | `global.ttf`（**固定名**，名字就是「全局字体」这个角色，#1641 起**随仓库入库**，是 resources 里唯一进版本库的素材）。当前内容 = 荆南麦圆体（内部名 `Kingnam Maiyuan Beta`，7143 个汉字），已并入 7 个界面会用到的符号（`×→…±▾▴©`）。换字体**只替换这一个文件、名字不动**，但要重做缺字补齐 | `uiImages.defaultFont`（`configs/layout/images`，恒为 `font/global`）→ `UiHelper.applyDefaultFont` / `watchDefaultFont` |
 | `item/` | 131K / 34 | 物品图标，按**大类**分层：`consumable/drugs/`（11 张药品，`drug-hp-1` 这类语义名）、`currency/`（16 张货币道具：`gold-*` 8 张在用、`silver-*` 8 张未引用，见「六」）、`scroll/`（7 张升级卷轴，见「七」）。装备图标不放这里 —— 那是 `equipment/<部位>/` 的事（#777 迁走） | 库表 `drugs.icon` / `money_items.icon` / `level_scrolls.icon` / `items.icon` |
@@ -38,7 +38,7 @@
 | `soul/` | 82.8M / 74 | 战魂动画图集（`13001.plist` 平铺） | 库表 `souls.animation`（37 行，全覆盖） |
 | `teleport/` | 1019K / 6 | 传送点图标（`00001.plist` 平铺图集） | 库表 `teleports.src`（3 行，全覆盖） |
 | `title/` | 12.6M / 68 | 称号动画图集（`13009.plist` 平铺） | 库表 `titles.animation`（34 行，全覆盖） |
-| `ui/` | 39.1M / 65 | **全部界面零件**，见下表 | `configs/layout/images.ts` 的取图函数 |
+| `ui/` | 39.1M / 65 | **全部界面零件**，见下表 | `configs/images.ts` 的取图函数（#1907 迁入） |
 | `wing/` | 36.0M / 36 | 翅膀外观图集（`wing_100004@1` 这种多段） | **当前没有任何引用**：代码无字面量、库表也无字段指向（`fashions` 的 57 个字段全在 `equipment/clothes`） |
 
 > `logo.png` 已经不存在（2026-11-27 那版素材就没有），`ui/Login.ts` 顶部注释里「主标与顶栏品牌共用
@@ -107,7 +107,7 @@
 3. **库**：19 个路径列 + 6 个 JSON 列 key（`tools/oneoff-migrate-resource-paths.cjs`）。
    #1520 起库是唯一权威（`server/data/config-sync.sql` 已删），改路径直接改库，再去管理端对应页面核对一遍，
    不再有第二份投影需要同步。
-4. **客户端**：`configs/layout/images.ts` 的取图函数与具名表、`configs/{border,background,light,role,animation}`、
+4. **客户端**：`configs/images.ts` 的取图函数与具名表（#1907 迁入）、`configs/{border,background,light,role,animation}`、
    `types/*` 注释。
 5. **门禁**：`node tools/audit-resource-refs.cjs`（静态字面量 + 展开型引用 + 磁盘结构自检 + 快照 key 点名）
    与 `make test-changed`。

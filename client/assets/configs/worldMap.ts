@@ -16,7 +16,7 @@
  * 地图区在弹窗内的摆位见 mapArea。
  */
 import { Color, Size, Vec2 } from "cc";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 /** 稿 27 SVG viewBox 尺寸（节点坐标的参照系；地图区按此等比绘制） */
 export const worldMapView = { width: 760, height: 560 };

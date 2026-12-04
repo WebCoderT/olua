@@ -16,7 +16,7 @@ import { installNetwork, logoutToLogin, returnToLogin } from "./utils/net/Networ
 import Session from "./utils/net/Session";
 import ZoneStore from "./core/ZoneStore";
 import { blockClickThrough } from "./utils/input/UiHit";
-import { T } from "../configs/layout/tokens";
+import { T } from "../configs/tokens";
 import { createRoundedPanel } from "./components/dialogs/tab-kit";
 import ConfirmDialog from "./components/dialogs/ConfirmDialog";
 import ConfirmDialogBody from "./components/dialogs/ConfirmDialogBody";

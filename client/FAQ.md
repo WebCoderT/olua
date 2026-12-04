@@ -152,8 +152,8 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 | 装备边框（哪个组合用哪张 / 特殊装备自定义） | `configs/border.ts`（`prefixSuffixBorderData` / `customEquipmentBorderData`，显示口径内联在 `item-parts.ts`，#1899） |
 | 装备详情背景（哪个组合用哪个 / 特殊装备自定义） | `configs/background.ts`（`prefixSuffixDetailBackgroundData` / `customEquipmentDetailBackgroundData`，帧率内联在 `item-parts.ts`，#1899） |
 | 玩家看到的任何字（提示、校验原因、标签、悬停详情、加载进度） | `configs/texts.ts`（模板写 `{占位符}`，取值用 `getText(key, params)`） |
-| 界面位置/尺寸/图片/字号 | `configs/layout/{hud,dialogs,panels,scenes}.ts`（barrel：`configs/hudLayout`） |
-| 通用零件长相（空节点调试边框、输入框占位色、飘字配色与时长） | `configs/layout/theme.ts`（`uiTheme`） |
+| 界面位置/尺寸/图片/字号 | `configs/hudLayout`（barrel）+ 各域配置（`configs/{scenes,growth,character,role,hud,theme,worldMap,dialogSpec}.ts`，#1889–#1909 迁入） |
+| 通用零件长相（空节点调试边框、输入框占位色、飘字配色与时长） | `configs/theme.ts`（`uiTheme`，#1903 迁入） |
 | 碰撞范围可视化的线宽/透明度/配色 | `configs/debug.ts` 的 `rangeStyle` |
 | 底部功能入口（名称/图标/解锁等级/快捷键） | `configs/bottomNav.ts`（点击回调留在组件里，按 `key` 关联） |
 | 角色体型与碰撞盒、刚体参数 | `configs/role.ts` 的 `roleBody` / `roleRigid` |
@@ -223,12 +223,12 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **规则与提示都在数据层**：`StorageManager.getBagDiscardPreview`（报数，看一眼不动数据）与 `StorageManager.discardBagGood`（该格置空 → 落盘 → 刷新背包）。界面 `BagDialog` 只做模式分流与确认框接线：丢弃模式下点格子走丢弃，其余时候仍是左键使用、右键穿戴
 - **确认框是全屏模态、两路输入都独占**：触摸通道上遮罩自己注册四个 `TOUCH_*` 并停冒泡（否则按下会穿过遮罩落到下面的背包格子上、直接开始拖物品），鼠标通道上 `blockClickThrough` 命中即中断（下层 UI 与世界都收不到这次点击）；全屏尺寸取画布尺寸（`ScreenLayout.designResolution`；单分辨率下就是 1920×1080，遮罩正好盖满）。点遮罩空白处**不做任何事** —— 销毁类操作必须明确选择
 - **确认框挂在 UI 层、不随背包弹窗销毁**：所以关背包弹窗时必须显式收掉它（`BagDialog.closeDiscardConfirm`），否则会留下一个盖住屏幕的黑幕
-- **文案与几何在配置里**：按钮文案 `configs/texts.label_bag_discard / label_bag_discard_exit`、确认框文案 `bag_discard_confirm_title / bag_discard_confirm_text` 与通用按钮 `label_confirm_ok / label_confirm_cancel`，提示见 `bag_discard_*_tip`；按钮位置烘在 BagDialog.prefab，确认框几何在 `configs/layout/dialogs.confirmDialogLayout`
+- **文案与几何在配置里**：按钮文案 `configs/texts.label_bag_discard / label_bag_discard_exit`、确认框文案 `bag_discard_confirm_title / bag_discard_confirm_text` 与通用按钮 `label_confirm_ok / label_confirm_cancel`，提示见 `bag_discard_*_tip`；按钮位置烘在 BagDialog.prefab，确认框几何内联在 `ConfirmDialog.ts`（#1893 自 dialogs/system.ts 内联）
 - 回归单测：`node tools/test-bag-discard.cjs`（在沙箱里跑**真实的 StorageManager**：丢装备/药品/材料、整格数量一起丢、只动目标格、落盘生效、幂等、只动在线角色、不动装备槽、空格与越界防御、认不出的 id 也能清掉、预览只读，外加丢弃模式、拖出销毁与确认框的接线/配置/文案源码断言；共 117 项）
 
 ### 背包里的物品怎么拖到别的格子？
 
-- **手势**：按住格子里的物品移动，位移超过 `configs/layout/panels.bagGridLayout.drag.threshold`（默认 10 像素）才算拖动 —— 阈值内松手仍是「点击」（左键使用、右键穿戴），手抖几像素不会变成拖动。松手时按**指针位置**定去向：落在格子上 = 搬运；落在**弹窗外面** = 销毁确认（见上面「背包里的东西怎么丢」，源格物品先扣住保持压暗）；落在弹窗内但不在格子上 = 什么都不做，物品回原位
+- **手势**：按住格子里的物品移动，位移超过 `configs/role.bagGridLayout.drag.threshold`（#1897 迁入；默认 10 像素）才算拖动 —— 阈值内松手仍是「点击」（左键使用、右键穿戴），手抖几像素不会变成拖动。松手时按**指针位置**定去向：落在格子上 = 搬运；落在**弹窗外面** = 销毁确认（见上面「背包里的东西怎么丢」，源格物品先扣住保持压暗）；落在弹窗内但不在格子上 = 什么都不做，物品回原位
 - **落点规则**（纯函数 `configs/items.moveBagCellGrid`，按顺序判三类）：落点是**空格** → 整格搬过去（数量不变）；落点是**同种可叠加物** → 合并（超过单格上限 `maxStack` 的部分留在原格）；**其余**（不同种物品、装备这类不可叠加、配置表里认不出的 id）→ 两格交换。物品一件不丢，除起点与落点外其它格子**连引用都不换**
 - **入口**：`StorageManager.moveBagGood(from, to)` 只负责「取角色 → 调纯函数 → **真的动了才落盘刷新**」，与「一键整理」同一口径：**不弹提示**（拖动的反馈就是物品位置/数量变化本身），无效拖动（拖空格、拖回原格、越界）静默返回 false
 - **表现全在配置里**：拖动中跟随指针的幽灵图标（尺寸/不透明度）、源格物品压暗、落点高亮框（尺寸/描边宽度/内缩/颜色）都在 `bagGridLayout.drag`，组件里不写数值
@@ -328,7 +328,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **购买**：点「购 买」→ 扣绑定元宝 → 物品进背包：**装备**不可叠加（买 1 件占 1 格），**药品**叠到已有格子（上限取 `drugs.max_stack`），叠满再开新格。**四种失败都不改任何数据**：不在上架清单（已下架）、购买等级不足、绑定元宝不足、背包已满。连买不受限，买多少次都行，钱够就成交
 - **卡片**：装备一张卡 = 图标 + 三段名（前 / 本体 / 后缀）+ 品质行 + 价格 + 购买按钮；药品是同一骨架（图标 + 单段名 + 「药品」小字 + 价格 + 按钮）—— 品质行不空着，空着会和「品质配置异常」看起来一样
 - **悬停看详情**：鼠标停在图标上显示完整详情（与背包格子同一套零件：装备走三段着色名 / 属性 / 回收价 / 品质背景动画，药品走药品说明），移开即收；滚动列表时详情自动收起
-- **文案与几何**：购买按钮 / 价签 / 提示在 `configs/texts`（`mall_*` / `label_mall_buy`）；弹窗尺寸、列表与行几何在 `configs/layout/dialogs.mallDialogLayout`（对着背景图的橱窗开口调的，换背景图要一起调）
+- **文案与几何**：购买按钮 / 价签 / 提示在 `configs/texts`（`mall_*` / `label_mall_buy`）；弹窗尺寸、列表与行几何内联在 `MallDialog.ts`（#1893 内联；对着背景图的橱窗开口调的，换背景图要一起调）
 - 回归单测：`node tools/test-mall.cjs`（可售清单 = 装备 + 药品且不混排、装备全集无重复、排序稳定、分类/售价/购买等级快照落库、未上架取价 0、真实 StorageManager 跑购买链路：扣款入包 / 连买 / 余额不足 / 背包满不扣钱 / 等级不足拒绝 / 坏 id 拒绝 / 落盘可见，外加底部入口接线与配置源码断言）
 
 ## 联网与存档

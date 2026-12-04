@@ -10,7 +10,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { clearChildren } from "../../utils/node/NodeTree";
 import AnnouncementBoardBody from "./AnnouncementBoardBody";
 

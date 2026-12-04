@@ -1,6 +1,6 @@
 import { Size, Vec2 } from "cc";
 import { uiImages } from "./images";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 /**
  * 场景界面（登录 / 选角 / 加载）的布局与用图
@@ -43,7 +43,7 @@ export const loginLayout = {
   scrim: { name: "login_background_scrim", color: T.overlay.heroScrim },
 
   /**
-   * 设计稿调色板（#1059 起全部引用设计令牌 configs/layout/tokens；名字沿用登录页那一套，
+   * 设计稿调色板（#1059 起全部引用设计令牌 configs/tokens（#1909 迁入）；名字沿用登录页那一套，
    * 只做「登录页语义 → 令牌」的映射，方便阅读 Login.ts 的调用点）
    */
   palette: {

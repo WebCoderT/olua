@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform, UIOpacity } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 

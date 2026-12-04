@@ -65,7 +65,7 @@ const num = (src, re, label) => {
 try {
   const settingsDialogSrc = read("assets/ui/components/dialogs/SettingsDialog.ts");
   const settingsBodySrc = read("assets/ui/components/dialogs/SettingsDialogBody.ts");
-  const tokens = read("assets/configs/layout/tokens.ts");
+  const tokens = read("assets/configs/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const toneButtonSrc = read("assets/ui/components/common/ToneButton.ts");
@@ -103,7 +103,7 @@ try {
   // 传送官：#1865 起 mapTeleportDialogLayout 已删（视口 / 间距 / 格子几何全归 prefab），配置对照组退役
   // —— 只留结构关系（贴顶 / 贴底 / 宽对齐视口）与文案同源断言
   // 中键按钮尺寸（uiSize.middleButtonSize）—— 单元格宽 = 按钮宽
-  const sizesSrc = read("assets/configs/layout/sizes.ts");
+  const sizesSrc = read("assets/configs/sizes.ts");
   const buttonW = num(sizesSrc, /middleButtonSize: new Size\((\d+),/, "uiSize.middleButtonSize.width");
   const buttonH = num(sizesSrc, /middleButtonSize: new Size\(\d+, (\d+)\)/, "uiSize.middleButtonSize.height");
   /** 「当前」角标文案（texts.ts 单一真相，prefab 里烘的样板字必须同源） */

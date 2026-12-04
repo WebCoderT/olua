@@ -69,8 +69,8 @@ const single = (src, re, label) => {
 try {
     const reportBodySrc = read("assets/ui/components/dialogs/ReportDialogBody.ts");
   const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
-  const sizesConfig = read("assets/configs/layout/sizes.ts");
-  const tokensConfig = read("assets/configs/layout/tokens.ts");
+  const sizesConfig = read("assets/configs/sizes.ts");
+  const tokensConfig = read("assets/configs/tokens.ts");
   const loginSrc = read("assets/ui/Login.ts");
   const gameSrc = read("assets/ui/Game.ts");
   // #1815 起登录页整版静态化，#1819 起界面直接建进 Login.scene：Login 组件挂在场景 login_ui 树根

@@ -3,7 +3,7 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import AchievementStore from "../../core/AchievementStore";
 import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import {
   achievementCategories,
   achievementTexts as texts,

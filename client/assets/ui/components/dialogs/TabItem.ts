@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Label, Node, UITransform } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import Dot from "../common/Dot";
 

@@ -6,7 +6,7 @@
  * 不做任何按屏幕尺寸的换算 —— 手调位置直接改这里的 position
  * （例外：角色信息栏 #1359 起 prefab 为准，本人信息栏的根位置在 prefab 根节点上设计）
  *
- * 图片来源见 configs/images（uiImages，#1907 自 layout/images 迁入）；公共尺寸见 configs/layout/sizes（uiSize）
+ * 图片来源见 configs/images（uiImages，#1907 自 layout/images 迁入）；公共尺寸见 configs/sizes（uiSize，#1909 迁入）
  * （#1905 本文件自 configs/layout/hud.ts 迁入 configs/ 顶层）
  */
 

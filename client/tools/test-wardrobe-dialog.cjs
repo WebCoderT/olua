@@ -236,7 +236,7 @@ try {
   const tabItemSource = read("assets/ui/components/dialogs/TabItem.ts");
   const toneSource = read("assets/ui/components/common/ToneButton.ts");
   const glassSource = read("assets/ui/components/common/GlassPanel.ts");
-  const sizesSource = read("assets/configs/layout/sizes.ts");
+  const sizesSource = read("assets/configs/sizes.ts");
   /** 通用结构自检：无 dangling、PrefabInfo 数 == 节点数、CompPrefabInfo 数 == 组件数 */
   const structOk = (name, objs) => {
     const INFO = new Set(["cc.PrefabInfo", "cc.CompPrefabInfo"]);

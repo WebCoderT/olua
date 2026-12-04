@@ -1,9 +1,10 @@
 /**
  * UI 布局、尺寸与图片来源的**统一入口**（barrel）
  *
- * 所有界面的位置、尺寸、图片/字体地址都集中在这里（具体内容按区域拆在 configs/layout/ 下）：
- * - layout/tokens.ts   设计令牌（design/olua-ui/tokens.css 的 TS 镜像：配色 / 字号 / 圆角 / 间距 / 时长 / 层级 / 舞台）
- * - layout/sizes.ts    跨界面复用的尺寸与字号（uiSize）+ 按钮三档色调（buttonTone）
+ * 所有界面的位置、尺寸、图片/字体地址都集中在这里（#1909 起 configs/layout/ 目录已清零删除，
+ * 具体内容迁 configs/ 顶层或随域落位；本 barrel 只剩统一转出职责）：
+ * - configs/tokens.ts  设计令牌（design/olua-ui/tokens.css 的 TS 镜像：配色 / 字号 / 圆角 / 间距 / 时长 / 层级 / 舞台；#1909 自 layout/ 迁入）
+ * - configs/sizes.ts   跨界面复用的尺寸与字号（uiSize）+ 按钮三档色调（buttonTone；#1909 自 layout/ 迁入）
  *
  * 约定：组件与零件只引用这里的值，**不在组件里写坐标、尺寸或图片路径**；
  * 要调界面先改这里（改数据不生效的另说，见各块的注释）。
@@ -21,5 +22,5 @@ export * from "./hud";
 // - 矢量图标数据：configs/icons.ts（无 barrel，直引）
 // - 取图函数与具名图片表：configs/images.ts
 export * from "./images";
-export * from "./layout/tokens";
-export * from "./layout/sizes";
+export * from "./tokens";
+export * from "./sizes";
