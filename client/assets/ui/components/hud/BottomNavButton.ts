@@ -48,9 +48,8 @@ export default class BottomNavButton {
     this.config = config;
     const view = node.getComponent(BottomNavButtonView);
     if (view && view.isComplete()) {
-      // 名称与快捷键 prefab 里已烘同一份值（两条路同源 configs），这里再写是数据幂等
-      view.setLabel(config.label);
-      view.setShortcutKey(config.shortcutKey);
+      // 名称与快捷键已烘进 prefab（真相源 = prefab 序列化；#1911 起不再幂等覆写），
+      // 本类只管动态语义：解锁置灰 + 图标随解锁态切换（applyLock）与键盘监听
       this.view = view;
     } else {
       console.warn("[bottom-nav] 实例缺 BottomNavButtonView 或零件未绑，样式停在 prefab 缺省");

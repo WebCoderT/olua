@@ -164,7 +164,7 @@ try {
   for (const name of ["RoleExpBar", "role_hporb", "role_mporb", "auto_fight_button", "growth_entry_title", "growth_entry_soul", "growth_entry_rebirth", "growth_entry_fashion", "growth_entry_noble"]) {
     check(`BottomBar：嵌套实例 ${name} 在位`, Boolean(bar.byName(name)));
   }
-  // 文案烘进 prefab（所见即所得；运行时 setLabel 写同一份值是数据幂等）——
+  // 文案烘进 prefab（所见即所得，真相源 = prefab 序列化；#1911 起运行时不再幂等覆写）——
   // hud 子件实例不被 expandInstances 展开（那只认 lib 目录），直接读盘上 override
   const rawBar = JSON.parse(read("assets/ui/prefabs/hud/BottomBar.prefab"));
   const overrideStrings = (name) => {
@@ -202,7 +202,8 @@ try {
 
   check("ShortcutKeySlot：外观取自传入的 prefab 实例节点", /node\.getComponent\(ShortcutKeySlotView\)/.test(slotSource));
   check("ShortcutKeySlot：缺件告警、不再退回样式工厂", /console\.warn\("\[shortcut-slot\] 实例缺 ShortcutKeySlotView/.test(slotSource) && !/applyShortcutKeyStyle|instantiate\(/.test(slotSource));
-  check("ShortcutKeySlot：按键名在调用处给", /view\.setKeyLabel\(label\)/.test(slotSource));
+  // #1911：按键名烘进 prefab（真相源 = 序列化值），运行时不再构造期覆写 —— 反向守点
+  check("ShortcutKeySlot：按键名烘 prefab，运行时不覆写", !/setKeyLabel\(/.test(slotSource));
   check("ShortcutKeySlot：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(slotSource));
 
   //#endregion

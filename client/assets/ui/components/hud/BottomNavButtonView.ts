@@ -65,17 +65,8 @@ export default class BottomNavButtonView extends Component {
     return Boolean(this.plate && this.icon && this.label && this.keyLabel);
   }
 
-  /** 名称文案（configs/bottomNav 的 label） */
-  public setLabel(text: string): void {
-    if (this.label) this.label.string = text;
-  }
-
-  /** 快捷键字样（ESC / B / K…；空串就是没有） */
-  public setShortcutKey(text: string): void {
-    if (this.keyLabel) this.keyLabel.string = text;
-  }
-
-  /** 解锁态：名称与图标换色 + 按入口 key 画图标（图标尺寸 = prefab 里图标槽节点尺寸） */
+  /** 解锁态：名称与图标换色 + 按入口 key 画图标（图标尺寸 = prefab 里图标槽节点尺寸）。
+   *  名称/快捷键字样是静态文案，烘在 prefab（真相源 = 序列化值），本 View 不设 setter —— #1911 */
   public setLocked(locked: boolean, shape: VectorIconShape): void {
     if (!this.isComplete()) return;
     this.label!.color = locked ? this.lockedColor : this.idleColor;
