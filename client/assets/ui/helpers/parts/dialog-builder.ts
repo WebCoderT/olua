@@ -19,39 +19,41 @@ import { goodShowAttributes } from "../../../configs/good";
 import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
 import { getPopupPosition } from "../../utils/layout/ScreenLayout";
-import { goodDetailLayout, hoverTipLayout, T, uiSize } from "../../../configs/hudLayout";
+import { T, uiSize } from "../../../configs/hudLayout";
 import type { ToneKey } from "../../../configs/layout/sizes";
 import ToneButton from "../../components/common/ToneButton";
 import { BagCellMeta } from "../../../configs/items";
 import { createRow } from "./ui-parts";
+import { GOOD_DETAIL } from "./item-parts";
+import { HOVER_TIP } from "../../components/dialogs/HoverTipBody";
 import { applyBackgroundEffect, createEquipmentDetailBackground, createGoodTagRow, formatAttributeValue, formatOriginTime } from "./item-parts";
 import { createAttributeLabel, createVectorDot } from "./role-parts";
 import { isCtrlPressed, onCtrlChange } from "../../utils/input/ModifierKeys";
 import { trackUiPress } from "../../utils/input/Pointer";
 
 /**
-   * 为已有节点施加悬停详情弹窗主体样式（尺寸/背景/内边距见 configs/layout/dialogs 的 hoverTipLayout）
+   * 为已有节点施加悬停详情弹窗主体样式（几何见 HoverTipBody 的 HOVER_TIP 常量）
    * 节点自身即弹窗背景（矢量底板，VectorPlate 随内容尺寸重画），纵向 Layout 容器按内容自适应高度
    */
 export function applyHoverTipBodyStyle(node: Node) {
     const transform = node.addComponent(UITransform);
-    transform.setContentSize(hoverTipLayout.size);
+    transform.setContentSize(HOVER_TIP.size);
     node.addComponent(VectorPlate);
     const layout = node.addComponent(Layout);
     layout.type = Layout.Type.VERTICAL;
     layout.resizeMode = Layout.ResizeMode.CONTAINER;
     layout.verticalDirection = Layout.VerticalDirection.TOP_TO_BOTTOM;
-    layout.padding = hoverTipLayout.padding;
-    layout.spacingY = hoverTipLayout.rowSpacing;
+    layout.padding = HOVER_TIP.padding;
+    layout.spacingY = HOVER_TIP.rowSpacing;
   }
 
   /** 创建悬停详情标题行（左图标 + 加粗标题；无图标时标题独占整行） */
 export function createHoverTipTitle(text: string, icon?: string): Node {
-    const layout = hoverTipLayout.title;
-    const header = createRow("hover_tip_header", 8, new Vec2(), new Size(hoverTipLayout.row.size.width, layout.iconSize.height));
+    const layout = HOVER_TIP.title;
+    const header = createRow("hover_tip_header", 8, new Vec2(), new Size(HOVER_TIP.row.size.width, layout.iconSize.height));
     if (icon) header.addChild(UiHelper.createSprite("hover_tip_icon", icon, new Vec2(), layout.iconSize));
     const iconWidth = icon ? layout.iconSize.width + 8 : 0;
-    const title = UiHelper.createLabel("hover_tip_title", text, Color.WHITE, layout.fontSize, new Vec2(), new Size(hoverTipLayout.row.size.width - iconWidth, layout.iconSize.height), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
+    const title = UiHelper.createLabel("hover_tip_title", text, Color.WHITE, layout.fontSize, new Vec2(), new Size(HOVER_TIP.row.size.width - iconWidth, layout.iconSize.height), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
     title.getComponent(Label).isBold = true;
     header.addChild(title);
     return header;
@@ -59,13 +61,13 @@ export function createHoverTipTitle(text: string, icon?: string): Node {
 
   /** 创建悬停详情信息行（「名称：值」单行左对齐） */
 export function createHoverTipRow(text: string): Node {
-    const layout = hoverTipLayout.row;
+    const layout = HOVER_TIP.row;
     return UiHelper.createLabel("hover_tip_row", text, Color.WHITE, layout.fontSize, new Vec2(), layout.size, Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
   }
 
   /** 创建悬停详情描述（自动换行，高度按内容自适应） */
 export function createHoverTipDescription(text: string): Node {
-    const layout = hoverTipLayout.description;
+    const layout = HOVER_TIP.description;
     const node = UiHelper.createLabel("hover_tip_description", text, Color.WHITE, layout.fontSize, new Vec2(), layout.size, Label.HorizontalAlign.LEFT, Label.VerticalAlign.TOP);
     const label = node.getComponent(Label)!;
     label.lineHeight = layout.lineHeight;
@@ -267,34 +269,34 @@ export function createToneButton(name: string, text: string, position: Vec2, siz
    */
 export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equipment | "hint" | null = null, meta?: BagCellMeta) {
     // 弹窗主体即矢量底板（VectorPlate 随内容尺寸重画，替代原九宫格背景贴图）
-    const dialog = UiHelper.createNode(goodDetailLayout.name, new Vec2(), goodDetailLayout.size);
+    const dialog = UiHelper.createNode(GOOD_DETAIL.name, new Vec2(), GOOD_DETAIL.size);
     dialog.addComponent(VectorPlate);
     // 装备详情背景（前后缀决定的品质背景动画）：独立子节点垫底，加载完成前先显示静态底图
     const background = createEquipmentDetailBackground(dialog, good);
     if (background) dialog.addChild(background.node);
 
     // 内容排版节点：Layout 在它上面（占位尺寸与旧结构相同，Layout 撑它，弹窗再跟着它走）
-    const content = UiHelper.createNode("content", new Vec2(), goodDetailLayout.size);
+    const content = UiHelper.createNode("content", new Vec2(), GOOD_DETAIL.size);
     dialog.addChild(content);
     const layout = content.addComponent(Layout);
     layout.type = Layout.Type.GRID;
     layout.alignHorizontal = true;
-    layout.spacingY = goodDetailLayout.rowSpacing;
+    layout.spacingY = GOOD_DETAIL.rowSpacing;
     layout.verticalDirection = Layout.VerticalDirection.TOP_TO_BOTTOM;
-    layout.padding = goodDetailLayout.padding;
+    layout.padding = GOOD_DETAIL.padding;
     layout.resizeMode = Layout.ResizeMode.CONTAINER;
 
     // 头部
-    const contentHeader = UiHelper.createFlexRow("header", goodDetailLayout.headerSpacing, new Vec2(), new Size(220, 40));
+    const contentHeader = UiHelper.createFlexRow("header", GOOD_DETAIL.headerSpacing, new Vec2(), new Size(220, 40));
     // 图标
     const goodImage = UiHelper.createSprite("good_image", good.icon, new Vec2(), new Size(40, 40));
     // 标题（装备 = 前缀 + 名称 + 后缀 三段着色：前缀/名称用前缀色、后缀用后缀色；其他物品单行白字）
     let title: Node;
     if (isEquipment(good)) {
       const parts = getEquipmentNameParts(good);
-      const titleRow = UiHelper.createFlexRow("good_detail_title", 2, new Vec2(), new Size(goodDetailLayout.title.size.width, goodDetailLayout.title.size.height));
+      const titleRow = UiHelper.createFlexRow("good_detail_title", 2, new Vec2(), new Size(GOOD_DETAIL.title.size.width, GOOD_DETAIL.title.size.height));
       const mkTitleLabel = (name: string, text: string, color: Color) => {
-        const node = UiHelper.createLabel(name, text, color, goodDetailLayout.title.fontSize, new Vec2(), new Size(10, goodDetailLayout.title.size.height), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
+        const node = UiHelper.createLabel(name, text, color, GOOD_DETAIL.title.fontSize, new Vec2(), new Size(10, GOOD_DETAIL.title.size.height), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
         const label = node.getComponent(Label)!;
         // 宽度随文字自适应（Overflow.NONE），由横向 Layout 依次排开；行高 40 保持与图标垂直居中
         label.overflow = Label.Overflow.NONE;
@@ -310,15 +312,15 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
         "good_detail_title",
         good.label,
         Color.WHITE,
-        goodDetailLayout.title.fontSize,
+        GOOD_DETAIL.title.fontSize,
         new Vec2(),
-        new Size(goodDetailLayout.title.size.width, goodDetailLayout.title.size.height),
+        new Size(GOOD_DETAIL.title.size.width, GOOD_DETAIL.title.size.height),
         Label.HorizontalAlign.LEFT,
         Label.VerticalAlign.TOP,
       );
       const titleLabel = title.getComponent(Label)!;
       titleLabel.enableWrapText = true;
-      titleLabel.lineHeight = goodDetailLayout.title.lineHeight;
+      titleLabel.lineHeight = GOOD_DETAIL.title.lineHeight;
       titleLabel.isBold = true;
     }
 
@@ -326,7 +328,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
     contentHeader.addChild(title);
 
     // 基础信息行（装备专属：穿戴等级与部位；前后缀变体与基础件同等级，门槛一致）
-    const infoLayout = goodDetailLayout.info;
+    const infoLayout = GOOD_DETAIL.info;
     const contentInfo = isEquipment(good)
       ? UiHelper.createLabel(
           "good_detail_info",
@@ -341,7 +343,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
       : null;
 
     // 回收价行（装备专属：背包「一键回收」按它结算，货币为绑定元宝；前后缀变体的价已随倍率缩放）
-    const recycleLayout = goodDetailLayout.recycle;
+    const recycleLayout = GOOD_DETAIL.recycle;
     const contentRecycle = isEquipment(good)
       ? UiHelper.createLabel(
           "good_detail_recycle",
@@ -360,7 +362,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
 
     // 绑定标记行（#789）：只有**真的绑定**时才占一行 —— 未绑定时不留空位，否则多数掉落物
     // 的详情弹窗会白白高一截。绑定 = 不允许交易，这条是给玩家看的结论，不是可点的开关。
-    const boundStyle = goodDetailLayout.bound;
+    const boundStyle = GOOD_DETAIL.bound;
     const contentBound =
       meta && meta.bound === true
         ? UiHelper.createLabel(
@@ -380,7 +382,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
     const originRows: Node[] = [];
     const origin = meta?.from;
     if (origin) {
-      const style = goodDetailLayout.origin;
+      const style = GOOD_DETAIL.origin;
       const pushOriginRow = (name: string, text: string) => {
         originRows.push(
           UiHelper.createLabel(name, text, style.color, style.fontSize, new Vec2(), style.size, Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER),
@@ -393,7 +395,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
     }
 
     // 介绍
-    const descLayout = goodDetailLayout.description;
+    const descLayout = GOOD_DETAIL.description;
     const contentDescription = UiHelper.createLabel("content_description", good.description, Color.WHITE, descLayout.fontSize, new Vec2(), descLayout.size);
     const descLabel = contentDescription.getComponent(Label);
     descLabel.lineHeight = descLayout.lineHeight;
@@ -438,7 +440,7 @@ export function createGoodDetailDialog(good: Goods, anchor: Node, compare: Equip
     const anchorWorld = anchor.getWorldPosition();
     const layerWorld = LayerManager.UILayer.getWorldPosition();
     const anchorCenter = new Vec2(anchorWorld.x - layerWorld.x, anchorWorld.y - layerWorld.y);
-    const anchorSize = anchor.getComponent(UITransform)?.contentSize ?? goodDetailLayout.size;
+    const anchorSize = anchor.getComponent(UITransform)?.contentSize ?? GOOD_DETAIL.size;
     placeGoodDetailDialog(dialog, anchorCenter, anchorSize);
     // 自适应高度撑开后按最终尺寸复夹一次（可能来两三帧，每次都按当前尺寸重算，内容稳定后不再变）
     dialog.on(
@@ -529,18 +531,18 @@ export function placeGoodDetailDialog(dialog: Node, anchorCenter: Vec2, anchorSi
       anchorCenter,
       anchorSize,
       transform.contentSize,
-      goodDetailLayout.placement.gap,
-      goodDetailLayout.placement.screenMargin,
+      GOOD_DETAIL.placement.gap,
+      GOOD_DETAIL.placement.screenMargin,
     );
     dialog.setPosition(position.x, position.y, 0);
   }
 
   /**
    * 「按住 Ctrl 与身上装备对比」提示行（灰字弱提示：身上有穿戴但没按 Ctrl 时出现在介绍下方）
-   * 让玩家知道有对比能力可按（配置见 configs/layout/dialogs.goodDetailLayout.compare）
+   * 让玩家知道有对比能力可按（配置见 item-parts 的 GOOD_DETAIL.compare）
    */
 export function createGoodCompareHintRow() {
-    const style = goodDetailLayout.compare;
+    const style = GOOD_DETAIL.compare;
     const row = UiHelper.createLabel("good_detail_compare_hint", getText("label_good_detail_compare_hint"), style.hintColor, style.hintFontSize, new Vec2(), new Size(220, 16), Label.HorizontalAlign.LEFT, Label.VerticalAlign.CENTER);
     return row;
   }
@@ -549,14 +551,14 @@ export function createGoodCompareHintRow() {
    * 「对比 · 身上穿戴」段（悬停背包装备 + 按住左 Ctrl 时出现在属性列表下方）
    *
    * 结构：段标题 → 按槽位显示属性逐项「穿戴值 → 候选值（±差）」→ 战斗力对比行。
-   * 差值着色：变强绿 / 变弱红 / 持平灰（配色见 configs/layout/dialogs.goodDetailLayout.compare）；
+   * 差值着色：变强绿 / 变弱红 / 持平灰（配色见 item-parts 的 GOOD_DETAIL.compare）；
    * 行排版复用 createAttributeLabel（图标 + 属性名 50 + 值区），只改值区文字与颜色。
    *
    * @param good 悬停的装备（背包里那件，作为「候选」）
    * @param worn 身上穿戴的同槽位装备（作为「旧值」；同一件装备由调用方排除，这里不判）
    */
 export function createGoodCompareSection(good: Equipment, worn: Equipment) {
-    const style = goodDetailLayout.compare;
+    const style = GOOD_DETAIL.compare;
     const section = UiHelper.createFlexCol("good_detail_compare", 3, new Vec2(), new Size(220, 20));
     section.getComponent(Layout).resizeMode = Layout.ResizeMode.CONTAINER;
     // 段标题（金色，与回收价行同调）

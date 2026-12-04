@@ -64,20 +64,19 @@ const num = (src, re, label) => {
 
 try {
   const systemConfig = read("assets/configs/layout/dialogs/system.ts");
-  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
   const tokens = read("assets/configs/layout/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const toneButtonSrc = read("assets/ui/components/common/ToneButton.ts");
-  // #1865：mapTeleportDialogPrefab 契约移进组件文件
+  // #1865：mapTeleportDialogPrefab 契约移进组件文件；#1867：hoverTip 契约与 HOVER_TIP 同迁 HoverTipBody.ts
   const mapTeleportBodySrc = read("assets/ui/components/dialogs/MapTeleportBody.ts");
+  const hoverTipBodySrc = read("assets/ui/components/dialogs/HoverTipBody.ts");
 
   // 外壳尺寸（tokens.stage）：三个弹窗的根尺寸都必须等于它或各自的 layout.size
   const stage = { width: num(tokens, /dlgWidthMd:\s*(\d+)/, "stage.dlgWidthMd"), height: num(tokens, /dlgHeightMd:\s*(\d+)/, "stage.dlgHeightMd") };
 
   // 两份 configs 布局块（传送官配置已删，#1865）
   const settingsBlock = blockOf(systemConfig, "settingsDialogLayout");
-  const hoverTipBlock = blockOf(economyConfig, "hoverTipLayout");
 
   // 设置：行几何（两行共用）+ 两行的 y
   const settings = {
@@ -110,16 +109,16 @@ try {
   const textsSrc = read("assets/configs/texts.ts");
   const currentBadge = (/map_teleport_current_badge: "([^"]*)"/.exec(textsSrc) ?? [])[1];
 
-  // 悬停条：面板尺寸 / 内边距 / 行距 / 标题行 / 信息行 / 描述
+  // 悬停条：面板尺寸 / 内边距 / 行距 / 标题行 / 信息行 / 描述（#1867 起几何常量住 HoverTipBody.ts，从源码解析）
   const hoverTip = {
-    width: num(hoverTipBlock, /size: new Size\((\d+), \d+\)/, "hoverTipLayout.size.width"),
-    height: num(hoverTipBlock, /size: new Size\(\d+, (\d+)\)/, "hoverTipLayout.size.height"),
-    padding: num(hoverTipBlock, /padding: (\d+),/, "hoverTipLayout.padding"),
-    rowSpacing: num(hoverTipBlock, /rowSpacing: (\d+),/, "hoverTipLayout.rowSpacing"),
-    iconSize: num(hoverTipBlock, /iconSize: new Size\((\d+),/, "title.iconSize"),
-    rowWidth: num(hoverTipBlock, /row: \{ fontSize: T.fontSize.f12, size: new Size\((\d+),/, "row.size.width"),
-    rowHeight: num(hoverTipBlock, /row: \{ fontSize: T.fontSize.f12, size: new Size\(\d+, (\d+)\) \}/, "row.size.height"),
-    lineHeight: num(hoverTipBlock, /description: \{ fontSize: T.fontSize.f12, lineHeight: (\d+),/, "description.lineHeight"),
+    width: num(hoverTipBodySrc, /size: new Size\((\d+), \d+\)/, "HOVER_TIP.size.width"),
+    height: num(hoverTipBodySrc, /size: new Size\(\d+, (\d+)\)/, "HOVER_TIP.size.height"),
+    padding: num(hoverTipBodySrc, /\n  padding: (\d+),/, "HOVER_TIP.padding"),
+    rowSpacing: num(hoverTipBodySrc, /\n  rowSpacing: (\d+),/, "HOVER_TIP.rowSpacing"),
+    iconSize: num(hoverTipBodySrc, /iconSize: new Size\((\d+),/, "title.iconSize"),
+    rowWidth: num(hoverTipBodySrc, /row: \{ fontSize: T\.fontSize\.f12, size: new Size\((\d+),/, "row.size.width"),
+    rowHeight: num(hoverTipBodySrc, /row: \{ fontSize: T\.fontSize\.f12, size: new Size\(\d+, (\d+)\) \}/, "row.size.height"),
+    lineHeight: num(hoverTipBodySrc, /description: \{ fontSize: T\.fontSize\.f12, lineHeight: (\d+),/, "description.lineHeight"),
   };
 
   const TYPES = {
@@ -132,7 +131,7 @@ try {
     hoverTipBody: compressUuid(JSON.parse(read("assets/ui/components/dialogs/HoverTipBody.ts.meta")).uuid),
   };
 
-  /** 契约节点名（唯一真相在 configs，这里只登记「该到哪些」与 Body 的 @property 名单） */
+  /** 契约节点名（唯一真相在各 Body 组件文件的导出常量，#1865/#1867 迁入；这里只登记「该到哪些」与 Body 的 @property 名单） */
   const contractOf = (source, name) => {
     const m = new RegExp(`export const ${name} = \\{\\n  name: "([^"]+)",\\n  nodes: \\{([\\s\\S]*?)\\n  \\},\\n\\};`).exec(source);
     if (!m) throw new Error(`configs 里找不到 ${name} 契约`);
@@ -141,7 +140,7 @@ try {
   const contracts = {
     settings: contractOf(systemConfig, "settingsDialogPrefab"),
     teleport: contractOf(mapTeleportBodySrc, "mapTeleportDialogPrefab"),
-    hoverTip: contractOf(economyConfig, "hoverTipDialogPrefab"),
+    hoverTip: contractOf(hoverTipBodySrc, "hoverTipDialogPrefab"),
   };
 
   /**

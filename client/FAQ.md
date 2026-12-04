@@ -306,7 +306,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 - **位置规则**（纯函数 `ui/utils/layout/ScreenLayout.getPopupPosition`，摆放在 `GameUiHelper.createGoodDetailDialog`）：竖直与物品**同高居中**；水平摆在物品**靠屏幕中间的那一侧**（物品在左半屏就摆它右边、右半屏就摆它左边），这一侧放不下（会溢出可视区）才换另一侧，两边都放不下就取空得多的一侧；最后**整块夹进可见区**（四周留 `placement.screenMargin`）。弹窗比可见区本身还大（极端窄窗口）时退回屏幕中心居中，而不是被推到屏幕外
 - **为什么这样**：详情弹窗（240 宽、自适应高度后 400+ 高）比物品格（50×50）大得多，贴着物品往屏幕外侧摆会被裁掉一半 —— 玩家的诉求是「弹窗尽量靠中间，装备信息才能全在可视范围内」，所以规则是「尽量挨着物品 + 一定整块可见」
-- **想调手感**：改 `configs/layout/dialogs.goodDetailLayout.placement` 的 `gap`（弹窗边缘与物品格的间距）与 `screenMargin`（弹窗到可见区边缘的留白），组件不写数值
+- **想调手感**：改 `ui/helpers/parts/item-parts.ts` 的 `GOOD_DETAIL.placement`（`gap` = 弹窗边缘与物品格的间距、`screenMargin` = 弹窗到可见区边缘的留白），组件不写数值
 - **高度是自适应的**：弹窗由自身 Layout 撑开（`ResizeMode.CONTAINER`），首帧量到的是配置里的占位高度（200），内容撑开后按**最终尺寸**复夹一次（监听 `SIZE_CHANGED`，幂等，内容稳定后不再动）
 - **以前为什么会「偏移得很严重」**：老实现把相机 `worldToScreen` 的**物理像素**坐标直接减**设计分辨率**的一半 —— 两个口径差一个 view 缩放系数（窗口越大偏得越多，纹理分辨率高的屏幕上直接飞出屏幕）；而且它中途把弹窗与两个子节点的锚点改成 0 / 1，Layout 会按新锚点重排内容，整块内容又跟着错位。现在统一用**屏幕中心系坐标**（`物品格世界坐标 − LayerManager.UILayer 世界坐标`，与左上角色栏/小地图等常驻 HUD 同一个口径）并按配置摆，锚点恒为 0.5/0.5，**不要**再拿 `worldToScreen` 去摆 UI
 - 回归单测：`node tools/test-good-detail-placement.cjs`（1920×1080 画布 × 25 组锚点下弹窗整块可见、优先摆靠中间那侧、有空间时不遮物品、超大弹窗居中且不出 NaN、边界取 `designResolution`、纯函数不改入参，外加接线与「老 bug 不许回来」的源码断言；共 36 项）
