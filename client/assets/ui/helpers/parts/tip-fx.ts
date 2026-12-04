@@ -15,7 +15,8 @@ import { markClickThrough } from "../../utils/input/UiHit";
 import LayerManager from "../../core/LayerManager";
 import MessageLogStore from "../../core/MessageLogStore";
 import type { MessageLogCategory } from "../../core/MessageLogStore";
-import { T, uiTheme } from "../../../configs/hudLayout";
+import { T } from "../../../configs/hudLayout";
+import { uiTheme } from "../../../configs/theme";
 
 /**
  * 浮动提示样式（#1861 内联，原 configs/layout/hud.tipsLayout）：

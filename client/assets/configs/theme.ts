@@ -1,10 +1,10 @@
 import { Size } from "cc";
-import { T } from "./tokens";
+import { T } from "./layout/tokens";
 
 /**
  * UI 通用主题（跨界面复用、但既不属于某个界面布局、也不属于某个功能域的样式）
  *
- * 与另外两个配置的分工：
+ * 与另外两个配置的分工（#1903 起本文件在 configs/theme.ts）：
  * - 某个界面的位置/尺寸/配色 → configs/layout/{hud,dialogs,panels,scenes}.ts
  * - 与玩法绑定的表现（飘字、指针、小地图描点）→ 各自的域配置（cursor / smallMap / …）
  * - 剩下的「通用零件默认长相」→ 本文件
@@ -15,21 +15,6 @@ import { T } from "./tokens";
 export const uiTheme = {
   /** 输入框占位符颜色（UiHelper.createInputBox） */
   inputPlaceholderColor: T.text[4],
-
-  /**
-   * 输入框内层 EditBox 的几何（UiHelper.createInputBox 的调用方按它算宽高）
-   * - iconInset：带图标时的左右留白（登录页：左侧图标 + 文字起始位）
-   * - plainInset：不带图标时只留边距（创建角色弹窗）
-   * - height：EditBox 高度（比背景条略矮，上下各留一点，避免文字贴边）
-   *
-   * 这两个 inset 之前是写死在 `createInputField` 里的一个 200：弹窗的 240 宽背景条减完
-   * 只剩 40，背景看着是整条、实际只有右端一小截能点（#457）
-   */
-  inputField: {
-    iconInset: 200,
-    plainInset: 24,
-    height: 60,
-  },
 
   /**
    * 飘字（挂特效层、上浮淡出后自动销毁的临时文本）

@@ -59,7 +59,7 @@ const methodBody = (src, signature) => {
 };
 
 try {
-  const worldMapConfig = read("assets/configs/layout/worldMap.ts");
+  const worldMapConfig = read("assets/configs/worldMap.ts");
   const sceneText = read("assets/scenes/Game.scene");
   const game = read("assets/ui/Game.ts");
   const dialog = read("assets/ui/components/dialogs/WorldMapDialog.ts");

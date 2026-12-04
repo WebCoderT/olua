@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, instantiate, Label, Node, Prefab, UITransform } from "cc";
-import { worldMapDialogPrefab, worldMapLayout } from "../../../configs/layout/worldMap";
+import { worldMapDialogPrefab, worldMapLayout } from "../../../configs/worldMap";
 
 const { ccclass, property } = _decorator;
 
