@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Prefab, UITransform } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property, executeInEditMode } = _decorator;

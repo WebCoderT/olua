@@ -1,6 +1,6 @@
 import { _decorator, Button, Color, Component, Graphics, Label, Node, Prefab, Size, UITransform, Vec2 } from "cc";
-import { buttonStyle, buttonTone, type ToneKey } from "../../../configs/layout/sizes";
-import { T } from "../../../configs/layout/tokens";
+import { buttonStyle, buttonTone, type ToneKey } from "../../../configs/sizes";
+import { T } from "../../../configs/tokens";
 import UiHelper from "../../helpers/UiHelper";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
@@ -68,7 +68,7 @@ export function paintTonePlate(
  *
  * 骨架本体是 `ui/prefabs/lib/ToneButton.prefab`：root（本组件 + UITransform + cc.Button + Graphics）
  * + Label 子件。外观由 `tone` 档位决定（primary / normal / gold / danger / ghost，
- * 映射 configs/layout/sizes.buttonTone 的 token 配色），绘制与旧工厂一字不差：
+ * 映射 configs/sizes.buttonTone 的 token 配色（#1909 迁入）），绘制与旧工厂一字不差：
  * 底色 + 上半亮带（模拟 180deg 渐变）+ 一圈 1px 边框（**四条填充代替 stroke**——
  * 1px 描边在实机整条不渲染，引擎坑）。`executeInEditMode` + 重画随尺寸：
  * 编辑器里改 prefab（档位 / 圆角 / 字号 / 文案占位）所见即运行时所得。

@@ -1,5 +1,5 @@
 import { Color } from "cc";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 /**
  * 小地图配置（右上角常驻 HUD）

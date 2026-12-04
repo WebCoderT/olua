@@ -1,5 +1,5 @@
 import { Label, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";

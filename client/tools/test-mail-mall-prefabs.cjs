@@ -117,7 +117,7 @@ const loadPrefab = (name) => {
 try {
   // #1877 economy.ts 已删：商城契约迁进 MallBody 组件导出，单一真相随组件走
   const mallBodySrc = read("assets/ui/components/dialogs/MallBody.ts");
-  const tokensConfig = read("assets/configs/layout/tokens.ts");
+  const tokensConfig = read("assets/configs/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const mailSource = read("assets/ui/components/dialogs/MailDialog.ts");

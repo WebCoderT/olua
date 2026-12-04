@@ -21,7 +21,7 @@ const { PrefabBuilder, scriptType, color, TOKENS , addNestedShell} = require("./
 const { addDivider, addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-/** 底部分区按钮字号（configs/layout/sizes.uiSize.middleButtonFontSize = T.fontSize.f14） */
+/** 底部分区按钮字号（configs/sizes.uiSize.middleButtonFontSize（#1909 迁入） = T.fontSize.f14） */
 const BUTTON_FONT = 14;
 
 //#region BagDialog（prefab 为准，#1869 起 bagDialogLayout 已删；configs/role.ts 的 bagGridLayout，#1897）

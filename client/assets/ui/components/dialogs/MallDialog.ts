@@ -2,7 +2,7 @@ import { Button, Color, Graphics, isValid, Label, Node, Size, UIOpacity, UITrans
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
 import { trackUiPress } from "../../utils/input/Pointer";

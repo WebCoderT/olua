@@ -96,8 +96,8 @@ try {
   const partyDialogSrc = read("assets/ui/components/dialogs/PartyDialog.ts");
   const partyBodySrc = read("assets/ui/components/dialogs/PartyBody.ts");
   const boardDialogSrc = read("assets/ui/components/dialogs/AnnouncementBoardDialog.ts");
-  const tokensConfig = read("assets/configs/layout/tokens.ts");
-  const sizesConfig = read("assets/configs/layout/sizes.ts");
+  const tokensConfig = read("assets/configs/tokens.ts");
+  const sizesConfig = read("assets/configs/sizes.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
 

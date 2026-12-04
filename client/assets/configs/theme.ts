@@ -1,5 +1,5 @@
 import { Size } from "cc";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 /**
  * UI 通用主题（跨界面复用、但既不属于某个界面布局、也不属于某个功能域的样式）
@@ -10,7 +10,7 @@ import { T } from "./layout/tokens";
  * - 剩下的「通用零件默认长相」→ 本文件
  *
  * 约定：核心代码只引用这里的值，**不在零件里写颜色/字号/时长**；
- * 颜色本身一律引用设计令牌（configs/layout/tokens），不在这里写色值。
+ * 颜色本身一律引用设计令牌（configs/tokens，#1909 迁入），不在这里写色值。
  */
 export const uiTheme = {
   /** 输入框占位符颜色（UiHelper.createInputBox） */

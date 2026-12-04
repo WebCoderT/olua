@@ -2,7 +2,7 @@ import { ACTION, SpeedRate } from "../types/animation";
 import { directions } from "./animation";
 import { NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, RoleOccupationInfo, SEX } from "../types/role";
 import { Size, Vec2 } from "cc";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 /**
  * Box2D 物理世界与像素的换算（PTM = 32 像素 / 米）

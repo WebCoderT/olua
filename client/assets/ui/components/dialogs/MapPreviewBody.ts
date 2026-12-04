@@ -1,5 +1,5 @@
 import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { fitContain } from "../../utils/layout/fit";
 
 const { ccclass, property, executeInEditMode } = _decorator;

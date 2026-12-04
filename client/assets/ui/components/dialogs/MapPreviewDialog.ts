@@ -4,7 +4,7 @@ import { npcs } from "../../../configs/game-config";
 import { mapPreviewImage } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
 import { getText } from "../../../configs/texts";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import AutoBattle from "../../core/AutoBattle";
 import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";

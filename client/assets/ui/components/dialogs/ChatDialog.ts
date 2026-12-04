@@ -10,7 +10,7 @@ import RealtimeClient, { RealtimeStatus } from "../../utils/net/RealtimeClient";
 import CombatChannel from "../../utils/net/CombatChannel";
 import type { ChatChannel, ChatEntry } from "../../utils/net/CombatChannel";
 import { buttonStyle, chatBoxPrefab, chatMessageRowPrefab } from "../../../configs/hudLayout";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { getRelationColor, chatTexts as texts } from "../../../configs/social";
 import { clearChildren } from "../../utils/node/NodeTree";
 import GuideStore from "../../core/GuideStore";

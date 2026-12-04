@@ -105,7 +105,7 @@ try {
   const detailDialogSrc = read("assets/ui/components/dialogs/SkillDetailDialog.ts");
   const achievementLayoutSrc = read("assets/ui/components/dialogs/AchievementDialog.ts");
   const achievementBodySrc = read("assets/ui/components/dialogs/AchievementBody.ts");
-  const tokensConfig = read("assets/configs/layout/tokens.ts");
+  const tokensConfig = read("assets/configs/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
 

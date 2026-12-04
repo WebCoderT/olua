@@ -1,5 +1,5 @@
 import { Node, Size, UITransform, Vec2, instantiate } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import UiHelper from "../../helpers/UiHelper";
 import DeathDialogBody from "./DeathDialogBody";
 

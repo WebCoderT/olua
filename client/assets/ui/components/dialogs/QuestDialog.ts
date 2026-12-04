@@ -1,5 +1,5 @@
 import { Color, Graphics, Label, Node, Prefab, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import ListRow from "../../components/common/ListRow";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import QuestStore from "../../core/QuestStore";
@@ -10,7 +10,7 @@ import { QUEST_OBJECTIVE_LABELS } from "../../../configs/game-config";
 import { monsterLabelOf } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
 import { items } from "../../../configs/items";
-import type { ToneKey } from "../../../configs/layout/sizes";
+import type { ToneKey } from "../../../configs/sizes";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog from "./dialog-kit";
 import QuestBody from "./QuestBody";

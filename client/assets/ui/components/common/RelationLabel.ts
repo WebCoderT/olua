@@ -1,6 +1,6 @@
 import { _decorator, Component, Label, Node } from "cc";
 import { getRelationColor, type RelationKind } from "../../../configs/social";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 
 const { ccclass, property } = _decorator;
 

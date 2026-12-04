@@ -17,7 +17,7 @@
  * - 立绘缩略槽 `preview` 是空容器：帧动画是数据驱动内容，RoleSelector 运行时挂进来。
  *
  * 结构 / 几何 / 配色 / 文案 key 全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入） 的
- * `roleSelectorLayout.roster.card` 与 tokens / texts（tsc 现编 + cc 垫片，本脚本不抄数值）。
+ * `roleSelectorLayout.roster.card` 与 tokens / texts（tsc 现编 + cc 垫片，本脚本不抄数值；tokens 于 #1909 迁 configs/tokens.ts）。
  * RoleCard.ts 组件挂根当数据接口（@property(Node) 引用全部子件）。
  *
  * 生成器写 `.prefab` + `.meta`（meta 只在缺失时写，uuid 固定 —— 引用方从 meta 现读）。
@@ -110,7 +110,7 @@ function compileConfigs() {
 }
 
 const outDir = compileConfigs();
-const { T } = require(path.join(outDir, "configs/layout/tokens.js"));
+const { T } = require(path.join(outDir, "configs/tokens.js"));
 const { roleSelectorLayout } = require(path.join(outDir, "configs/scenes.js"));
 const { getText } = require(path.join(outDir, "configs/texts.js"));
 

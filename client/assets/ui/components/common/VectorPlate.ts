@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Size, UITransform } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import UiHelper from "../../helpers/UiHelper";
 
 const { ccclass, property, executeInEditMode } = _decorator;

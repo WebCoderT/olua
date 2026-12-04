@@ -7,7 +7,7 @@ import UiHelper from "../../helpers/UiHelper";
 import CombatChannel, { PARTY_ACTION } from "../../utils/net/CombatChannel";
 import type { PartyAction, PartyInvite, PartyMemberEntry } from "../../utils/net/CombatChannel";
 import { relationLabels, partyTexts as texts } from "../../../configs/social";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog, { ConfirmHost, createListEmpty } from "./dialog-kit";
 import PartyBody from "./PartyBody";
