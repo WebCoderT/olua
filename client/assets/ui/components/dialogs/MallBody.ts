@@ -5,6 +5,31 @@ import UiHelper from "../../helpers/UiHelper";
 const { ccclass, property } = _decorator;
 
 /**
+ * 商城窗本体 prefab 的运行时契约（#1627 批 4d，#1877 迁自 configs/layout/dialogs/economy.ts）
+ *
+ * 静态件（余额胶囊 / 页签容器 / 卡片区 / 空态提示 / 分页五件）在
+ * `ui/prefabs/dialogs/MallDialog.prefab`，组件引用走本组件的 @property；
+ * 本契约是**单测断言 prefab 结构的单一真相**。弹窗布局已内联进 MallDialog（#1873）。
+ *
+ * ⚠️ 分类页签与商品卡片**不在** prefab 里（分类数由运营配、卡片每页整批重建），
+ * 所以这里只有两个容器键（`tabsRoot` / `list`），没有具体页签或卡片节点。
+ */
+export const mallDialogPrefab = {
+  name: "MallDialog",
+  nodes: {
+    bindGold: "mall_bind_gold",
+    tabsRoot: "mall_tabs",
+    list: "mall_list",
+    emptyTip: "mall_empty_tip",
+    firstPageButton: "mall_first_page_button",
+    prevPageButton: "mall_prev_page_button",
+    nextPageButton: "mall_next_page_button",
+    lastPageButton: "mall_last_page_button",
+    pageIndicator: "mall_page_indicator",
+  },
+};
+
+/**
  * 商城窗**本体**组件（#1627 批 4d）
  *
  * 本体是 `ui/prefabs/dialogs/MallDialog.prefab`，由 Game 场景的 `Game.mallDialogPrefab`

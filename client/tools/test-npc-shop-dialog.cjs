@@ -10,7 +10,7 @@
  * B. 样板卡行：滚动框里恰好一枚 NpcShopCardRow 实例（#1667），名字是
  *    npc_shop_card_row_sample；卡与文案 / 图标帧烘在卡 / 卡行 prefab 里
  * C. 组件：NpcShopBody / NpcShopCard 的 @property 全绑且 cardRowPrefab uuid == 卡行
- *    prefab meta；生成器几何镜像（L）与 economy.ts 逐 key 一致（改 configs 先改生成器）；
+ *    prefab meta；生成器几何镜像（L）即几何唯一真相（#1877 economy.ts 已删）；
  *    悬停详情封装（#1825）：bindGoodHoverDetail 是唯一编排入口，背包 / 商城 / 商店三处共用
  * D. 接线：Game @property + import + start 注入；Game.scene uuid == 本体 prefab meta
  * E. 反证：契约键写错必须拿不到东西
@@ -140,7 +140,9 @@ function unboundPropsOf(comp, keys) {
 }
 
 try {
-  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  // #1877 economy.ts 已删：商店两契约迁进 NpcShopBody / NpcShopCard 组件导出，单一真相随组件走
+  const npcBodySrc = read("assets/ui/components/dialogs/NpcShopBody.ts");
+  const npcCardSrc = read("assets/ui/components/dialogs/NpcShopCard.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const gen = read("tools/gen-npc-shop-dialog-prefabs.cjs");
@@ -154,8 +156,8 @@ try {
   const dlgMeta = readJson("assets/ui/prefabs/dialogs/NpcShopDialog.prefab.meta");
 
   //#region 契约（configs 是单一真相）
-  const dlgContract = contractOf(economyConfig, "npcShopDialogPrefab").nodes;
-  const cardContract = contractOf(economyConfig, "npcShopCardPrefab").nodes;
+  const dlgContract = contractOf(npcBodySrc, "npcShopDialogPrefab").nodes;
+  const cardContract = contractOf(npcCardSrc, "npcShopCardPrefab").nodes;
   check("本体契约节点齐 4 个", Object.keys(dlgContract).length === 4, JSON.stringify(dlgContract));
   check("卡片契约节点齐 3 个（图标 / 名称 / 价格，无购买按钮 —— 点整卡买）", Object.keys(cardContract).length === 3, JSON.stringify(cardContract));
 

@@ -116,7 +116,8 @@ const loadPrefab = (name) => {
 
 try {
   const mailConfig = read("assets/configs/layout/dialogs/mail.ts");
-  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  // #1877 economy.ts 已删：商城契约迁进 MallBody 组件导出，单一真相随组件走
+  const mallBodySrc = read("assets/ui/components/dialogs/MallBody.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
@@ -399,7 +400,7 @@ try {
   checkBody(mailPrefab, JSON.parse(read("assets/ui/components/dialogs/MailBody.ts.meta")).uuid, mailContract, "MailBody");
 
   // A2. MallDialog
-  const mallContract = contractOf(economyConfig, "mallDialogPrefab");
+  const mallContract = contractOf(mallBodySrc, "mallDialogPrefab");
   const mallPrefab = checkStructure(mallContract);
   check("契约 name = prefab 文件名", mallContract.name === "MallDialog");
   check(
