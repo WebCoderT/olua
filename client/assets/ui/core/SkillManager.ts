@@ -45,6 +45,7 @@ export default class SkillManager {
    * canAuto 技能没有可打目标或目标超出施法距离时，委托 AutoBattle 自动选取最近怪物并走位到范围后再出手
    */
   static release(skillId: SkillId): boolean {
+    ensureShortcutHandlerRegistered();
     return this.tryCast(skillId, false);
   }
 
@@ -232,6 +233,17 @@ export default class SkillManager {
 }
 
 // #1115 批次 6 破环：StorageManager 换快捷键时要触发技能释放，但不 import 本模块（否则
-// SkillManager → StorageManager → SkillManager 成环）。模块加载时注入回调 —— SkillManager
-// 被 Game.ts 引入，注册必然发生；回调包一层箭头函数保住 this。
-StorageManager.setShortcutReleaseHandler((skillId) => SkillManager.release(skillId));
+// SkillManager → StorageManager → SkillManager 成环）。
+// #1917：注册不能放在模块顶层 —— SkillManager → StorageManager → configs/skill →
+// skills/warrior → AutoBattle → SkillManager 是真循环（madge 实链），打包 chunk 求值顺序下
+// 顶层执行时 StorageManager 可能尚未求值完（undefined），一行 TypeError 会炸掉整个 chunk 的
+// 初始化 → 编辑器/预览里全部脚本类 missing。消费点（StorageManager.shortcutReleaseHandler?.）
+// 在运行时点击快捷键才触发，首次 release 前注册即可 —— 箭头函数包一层保住 this。
+let shortcutHandlerRegistered = false;
+
+/** 快捷键释放回调的惰性注册（首调幂等），`release` 入口调用 */
+function ensureShortcutHandlerRegistered(): void {
+  if (shortcutHandlerRegistered) return;
+  shortcutHandlerRegistered = true;
+  StorageManager.setShortcutReleaseHandler((skillId) => SkillManager.release(skillId));
+}

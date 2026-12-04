@@ -1,4 +1,4 @@
-import { _decorator, Color, Component, Label, Node, Size } from "cc";
+import { _decorator, Component, Label, Node, Size } from "cc";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import { icons } from "../../../configs/icons";
 import { T } from "../../../configs/tokens";
@@ -32,8 +32,8 @@ export default class ShowLine extends Component {
   /** 金勾边长（= `growthShowline.checkSize`，生成器烘进 prefab） */
   @property
   public checkSize = 15;
-  /** 金勾颜色（= `growthShowline.checkColor`，生成器烘进 prefab） */
-  @property({ type: Color })
+  /** 金勾颜色（= `growthShowline.checkColor`，生成器烘进 prefab；ValueType 子类免 type 标注） */
+  @property
   public checkColor = T.gold[3];
 
   /** 文字的 Label（#1676：嵌套实例里的组件引用不到，只能存节点现取） */
