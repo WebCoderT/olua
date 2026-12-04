@@ -7,6 +7,7 @@
  * （例外：角色信息栏 #1359 起 prefab 为准，本人信息栏的根位置在 prefab 根节点上设计）
  *
  * 图片来源见 configs/layout/images（uiImages）；公共尺寸见 configs/layout/sizes（uiSize）
+ * （#1905 本文件自 configs/layout/hud.ts 迁入 configs/ 顶层）
  */
 
 //#region 角色信息栏（左上角常驻）

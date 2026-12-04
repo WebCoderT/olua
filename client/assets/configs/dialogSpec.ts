@@ -15,7 +15,7 @@
  * - 尺寸只写设计稿 `.panel` 上真实声明的 `width:NNNpx;height:NNNpx`（脚本会去稿里核对，
  *   写了稿上没有的尺寸 = 审计红）。场景页没有弹窗尺寸，`size` 写 null。
  * - `asset` 相对 `client/assets/ui/prefabs/`（场景页相对 `client/assets/scenes/`，form = scene）。
- * - `config` 相对 `client/assets/configs/layout/`；审计要求该文件里存在 `new Size(W, H)`。
+ * - `config` 相对 `client/assets/configs/`（#1905 本表自 configs/layout/dialogSpec.ts 迁入 configs/ 顶层，口径随迁）；审计要求该文件里存在 `new Size(W, H)`。
  * - 同一屏有多个窗（07 列表 + 详情、10 公告板 + 强提示、11 任务 + 详情）就写多行，page 相同。
  */
 
@@ -77,7 +77,7 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "12", screen: "12-party", name: "队伍", form: "modal", size: [600, 460], asset: "dialogs/PartyDialog.prefab" },
   { page: "13", screen: "13-social", name: "社交与帮会", form: "modal", size: [600, 460], asset: "dialogs/SocialDialog.prefab" },
   { page: "15", screen: "15-rank", name: "排行榜", form: "modal", size: [600, 460], asset: "dialogs/LeaderboardFrame.prefab" },
-  { page: "16", screen: "16-achievement", name: "成就", form: "modal", size: [600, 460], asset: "dialogs/AchievementDialog.prefab", config: "dialogs/achievement.ts" },
+  { page: "16", screen: "16-achievement", name: "成就", form: "modal", size: [600, 460], asset: "dialogs/AchievementDialog.prefab", config: "../ui/components/dialogs/AchievementDialog.ts" },
   { page: "17", screen: "17-growth", name: "成长线", form: "modal", size: [800, 460], asset: "dialogs/RankUpgradeDialog.prefab" },
   { page: "18", screen: "18-fashion", name: "时装", form: "modal", size: [600, 460], asset: "dialogs/FashionDialog.prefab" },
   { page: "19", screen: "19-map", name: "地图", form: "modal", size: [600, 300], asset: "dialogs/MapPreviewDialog.prefab" },
