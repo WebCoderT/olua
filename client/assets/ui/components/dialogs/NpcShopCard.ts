@@ -4,9 +4,25 @@ import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { bindGoodHoverDetail } from "../../helpers/parts/dialog-builder";
 import { Goods } from "../../../types/good";
-import { npcShopCardPrefab } from "../../../configs/hudLayout";
 
 const { ccclass, property } = _decorator;
+
+/**
+ * 商品卡 prefab 的运行时契约（#1825 卡片化；#1877 迁自 configs/layout/dialogs/economy.ts，
+ * 本文件即单一真相）
+ *
+ * 卡结构在 `ui/prefabs/dialogs/NpcShopCard.prefab`（本组件承载引用）：
+ * 玻璃底板 + 图标槽 + 名称 + 价格；图标 / 名称 / 价格 / 悬停详情 / 购买回调由
+ * `setData` 运行时填。卡行容器（`NpcShopCardRow.prefab`）是纯布局件，没有组件。
+ */
+export const npcShopCardPrefab = {
+  name: "NpcShopCard",
+  nodes: {
+    iconSlot: "npc_shop_card_icon",
+    name: "npc_shop_card_name",
+    price: "npc_shop_card_price",
+  },
+};
 
 /** `setData` 的入参：一件货的展示数据 + 购买回调 */
 export interface NpcShopCardData {

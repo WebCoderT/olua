@@ -6,6 +6,24 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
+ * 自动回收弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
+ *
+ * 结构在 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`（本组件承载引用）；
+ * 部位 × 等级段的勾选清单是数据驱动的，底部「自动回收」开关是运行时 CheckRow，都不在契约里。
+ */
+export const autoRecycleDialogPrefab = {
+  name: "AutoRecycleDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 勾选清单示意（运行时 Body.onLoad 整块隐藏） */
+    hint: "auto_recycle_dialog_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "auto_recycle_list",
+    content: "auto_recycle_list_content",
+    recycleButton: "auto_recycle_now_button",
+  },
+};
+
+/**
  * 自动回收弹窗**本体**组件（#1599 批 3b）
  *
  * 本体是 `ui/prefabs/dialogs/AutoRecycleDialog.prefab`，由 Game 场景的

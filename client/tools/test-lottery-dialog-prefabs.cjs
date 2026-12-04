@@ -63,14 +63,15 @@ const loadPrefab = (name) => {
 };
 
 try {
-  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  // #1877 economy.ts 已删：抽奖契约迁进 LotteryFrame 组件导出，单一真相随组件走
+  const lotteryFrameSrc = read("assets/ui/components/dialogs/LotteryFrame.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const dialogSource = read("assets/ui/components/dialogs/LotteryDialog.ts");
   const frameSource = read("assets/ui/components/dialogs/LotteryFrame.ts");
   const rowSource = read("assets/ui/components/dialogs/LotteryItemRow.ts");
 
-  const contract = blockOf(economyConfig, "lotteryDialogPrefab");
+  const contract = blockOf(lotteryFrameSrc, "lotteryDialogPrefab");
   // 顶层 nodes 只取 `row:` 之前的段（row.nodes 是行内节点，另表）
   const contractTop = contract.slice(0, contract.indexOf("row: {"));
   const contractNodes = Object.fromEntries([...contractTop.matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));

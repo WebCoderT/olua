@@ -1,8 +1,27 @@
 import { _decorator, Component, Label, Node, Prefab } from "cc";
 import UiHelper from "../../helpers/UiHelper";
-import { npcShopDialogPrefab } from "../../../configs/hudLayout";
 
 const { ccclass, property } = _decorator;
+
+/**
+ * NPC 商店窗本体 prefab 的运行时契约（#1820 设计稿，#1825 卡片化；#1877 迁自
+ * configs/layout/dialogs/economy.ts，本文件即单一真相）
+ *
+ * 静态件（余额胶囊 / 滚动列表 / 空态提示）在 `ui/prefabs/dialogs/NpcShopDialog.prefab`，
+ * 组件引用走本组件的 @property。
+ *
+ * ⚠️ 卡片不在本体里（张数随货单变），滚动框里只有**一枚** `NpcShopCardRow.prefab` 实例
+ * 当编辑器样板（#1667）—— 卡槽清单由 `NpcShopDialog.setGoods` 运行时按货单填 / 隐藏。
+ */
+export const npcShopDialogPrefab = {
+  name: "NpcShopDialog",
+  nodes: {
+    bindGold: "npc_shop_bind_gold",
+    list: "npc_shop_list",
+    content: "npc_shop_list_content",
+    emptyTip: "npc_shop_empty_tip",
+  },
+};
 
 /**
  * NPC 商店窗**本体**组件（#1820 设计稿）
@@ -75,7 +94,7 @@ export default class NpcShopBody extends Component {
     ].every((field) => !!field);
   }
 
-  /** 契约节点名单（告警文案用，与 configs 的 npcShopDialogPrefab.nodes 同源） */
+  /** 契约节点名单（告警文案用，与本文件的 npcShopDialogPrefab.nodes 同源（#1877 迁入）） */
   public static get contractNames(): string {
     return Object.keys(npcShopDialogPrefab.nodes)
       .map((key) => npcShopDialogPrefab.nodes[key])

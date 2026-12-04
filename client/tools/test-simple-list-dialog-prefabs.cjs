@@ -73,7 +73,9 @@ const contractOf = (source, name) => {
 
 try {
   const characterConfig = read("assets/configs/layout/dialogs/character.ts");
-  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  // #1877 economy.ts 已删：自动使用 / 仓库契约迁进 Body 组件导出，单一真相随组件走
+  const autoUseBodySrc = read("assets/ui/components/dialogs/AutoUseBody.ts");
+  const warehouseBodySrc = read("assets/ui/components/dialogs/WarehouseBody.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
 
@@ -118,8 +120,8 @@ try {
 
   const contracts = {
     skillList: contractOf(characterConfig, "skillListDialogPrefab"),
-    autoUse: contractOf(economyConfig, "autoUseDialogPrefab"),
-    warehouse: contractOf(economyConfig, "warehouseDialogPrefab"),
+    autoUse: contractOf(autoUseBodySrc, "autoUseDialogPrefab"),
+    warehouse: contractOf(warehouseBodySrc, "warehouseDialogPrefab"),
   };
 
   const BODY_REFS = {

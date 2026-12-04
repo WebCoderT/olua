@@ -5,6 +5,27 @@ import UiHelper from "../../helpers/UiHelper";
 const { ccclass, property } = _decorator;
 
 /**
+ * 背包弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
+ *
+ * 结构在 `ui/prefabs/dialogs/BagDialog.prefab`（本组件的 @property 承载引用），
+ * 这里登记**固定节点名**；格子网格是数据驱动的（7 行 × 11 列，几何真相在
+ * gen-grid-dialog-prefabs.cjs 的快照常量），不在契约里。
+ */
+export const bagDialogPrefab = {
+  name: "BagDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 7×11 格子示意（运行时 Body.onLoad 整块隐藏） */
+    /** 网格挂载槽位（(0,0)；BagGridView 自己带 (0,6) 的行列偏移，槽位不能重复） */
+    gridSlot: "bag_grid_slot",
+    tidyButton: "bag_tidy_button",
+    autoRecycleButton: "bag_auto_recycle_button",
+    autoUseButton: "bag_auto_use_button",
+    countLabel: "bag_count_label",
+    countHint: "bag_count_hint",
+  },
+};
+
+/**
  * 背包弹窗**本体**组件（#1599 批 3b）
  *
  * 本体是 `ui/prefabs/dialogs/BagDialog.prefab`，由 Game 场景的 `Game.bagDialogPrefab`

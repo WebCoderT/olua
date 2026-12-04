@@ -64,11 +64,11 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "14", screen: "14-chat", name: "聊天", form: "hud", size: [356, 302], asset: "hud/ChatBox.prefab", config: "dialogs/social.ts" },
 
   // ── 标准弹窗（尺寸 = 弹窗整窗尺寸，含 DialogFrame 壳） ─────────────────────
-  { page: "05", screen: "05-bag", name: "背包", form: "modal", size: [600, 460], asset: "dialogs/BagDialog.prefab", config: "dialogs/economy.ts" },
+  { page: "05", screen: "05-bag", name: "背包", form: "modal", size: [600, 460], asset: "dialogs/BagDialog.prefab" },
   { page: "06", screen: "06-role-info", name: "角色信息", form: "modal", size: [760, 570], asset: "dialogs/RoleInfoDialog.prefab", config: "dialogs/character.ts" },
   { page: "07", screen: "07-skill", name: "技能列表", form: "modal", size: [520, 380], asset: "dialogs/SkillListDialog.prefab", config: "dialogs/character.ts" },
   { page: "07", screen: "07-skill", name: "技能详情", form: "modal", size: [600, 520], asset: "dialogs/SkillDetailDialog.prefab", config: "dialogs/character.ts" },
-  { page: "08", screen: "08-mall", name: "商城", form: "modal", size: [600, 480], asset: "dialogs/MallDialog.prefab", config: "dialogs/economy.ts" },
+  { page: "08", screen: "08-mall", name: "商城", form: "modal", size: [600, 480], asset: "dialogs/MallDialog.prefab" },
   { page: "09", screen: "09-mail", name: "消息中心", form: "modal", size: [600, 480], asset: "dialogs/MailDialog.prefab", config: "dialogs/mail.ts" },
   { page: "10", screen: "10-announcement", name: "公告板", form: "modal", size: [600, 480], asset: "dialogs/AnnouncementBoardDialog.prefab", config: "dialogs/system.ts" },
   { page: "10", screen: "10-announcement", name: "进服强提示", form: "modal", size: [600, 460], panelNode: "announcement_notice_panel", asset: "dialogs/AnnouncementNoticeDialog.prefab", config: "dialogs/system.ts" },
@@ -86,15 +86,15 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "25", screen: "25-title-wardrobe", name: "称号总览", form: "modal", size: [800, 460], asset: "dialogs/WardrobeOverviewDialog.prefab", config: "dialogs/growth.ts" },
   { page: "26", screen: "26-war-soul-wardrobe", name: "元神总览", form: "modal", size: [800, 460], asset: "dialogs/WardrobeOverviewDialog.prefab", config: "dialogs/growth.ts" },
   { page: "27", screen: "27-world-map", name: "世界地图", form: "modal", size: [960, 600], asset: "dialogs/WorldMapDialog.prefab", config: "worldMap.ts" },
-  { page: "28", screen: "28-lottery", name: "抽奖", form: "modal", size: [760, 460], asset: "dialogs/LotteryDialog.prefab", config: "dialogs/economy.ts" },
+  { page: "28", screen: "28-lottery", name: "抽奖", form: "modal", size: [760, 460], asset: "dialogs/LotteryDialog.prefab" },
   { page: "29", screen: "29-rebirth", name: "转生", form: "modal", size: [800, 460], asset: "dialogs/RebirthDialog.prefab", config: "dialogs/growth.ts" },
-  { page: "30", screen: "30-npc-shop", name: "NPC 商店", form: "modal", size: [600, 460], asset: "dialogs/NpcShopDialog.prefab", config: "dialogs/economy.ts" },
-  { page: "31", screen: "31-warehouse", name: "仓库", form: "modal", size: [600, 460], asset: "dialogs/WarehouseDialog.prefab", config: "dialogs/economy.ts" },
-  { page: "32", screen: "32-auto-assist", name: "自动回收", form: "modal", size: [520, 460], asset: "dialogs/AutoRecycleDialog.prefab", config: "dialogs/economy.ts" },
-  { page: "33", screen: "33-auto-use", name: "自动使用", form: "modal", size: [520, 420], asset: "dialogs/AutoUseDialog.prefab", config: "dialogs/economy.ts" },
+  { page: "30", screen: "30-npc-shop", name: "NPC 商店", form: "modal", size: [600, 460], asset: "dialogs/NpcShopDialog.prefab" },
+  { page: "31", screen: "31-warehouse", name: "仓库", form: "modal", size: [600, 460], asset: "dialogs/WarehouseDialog.prefab" },
+  { page: "32", screen: "32-auto-assist", name: "自动回收", form: "modal", size: [520, 460], asset: "dialogs/AutoRecycleDialog.prefab" },
+  { page: "33", screen: "33-auto-use", name: "自动使用", form: "modal", size: [520, 420], asset: "dialogs/AutoUseDialog.prefab" },
 
   // ── 悬停详情（尺寸随内容，稿里没有固定宽高） ───────────────────────────────
-  { page: "23", screen: "23-item-detail", name: "物品详情", form: "hover", size: null, asset: "dialogs/HoverTipDialog.prefab", config: "dialogs/economy.ts" },
+  { page: "23", screen: "23-item-detail", name: "物品详情", form: "hover", size: null, asset: "dialogs/HoverTipDialog.prefab" },
 ];
 
 /** 按编号取当前屏的规格（一屏多窗时取第一条） */
