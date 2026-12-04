@@ -4,13 +4,25 @@ import SocialStore from "../../core/SocialStore";
 import ZoneStore from "../../core/ZoneStore";
 import { GuildApi } from "../../utils/net/Api";
 import type { GuildApplication, GuildMember, GuildSummary, MyGuild } from "../../utils/net/Api";
-import { guildDialogLayout as layout } from "../../../configs/hudLayout";
-import { GUILD_RANK, guildRules } from "../../../configs/social";
+import { GUILD_RANK, guildRules, guildTexts } from "../../../configs/social";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import { ConfirmHost } from "./dialog-kit";
 import GuildBody from "./GuildBody";
 import SocialRow, { type SocialRowData } from "./SocialRow";
+
+/**
+ * 帮会页**本体** prefab 的节点契约（#1620 批 4c；#1853 按稿 13 重做）
+ *
+ * 结构在 `ui/prefabs/dialogs/GuildPanel.prefab`（`GuildBody` 的 @property 承载引用）。
+ * 它是**内嵌页**不是弹窗：没有外壳、没有 `editor_preview`，根尺寸取 `socialDialogLayout.size`。
+ * 两形态（`guild_guest` / `guild_member`）互为模板 —— 默认亮未加入那块。
+ *
+ * 正文三件（`guild_member_top` / `guild_member_section` / `guild_applicant_section`）都是
+ * **嵌套实例**：稿里它们属于 `.panel-body.scroll`（跟着列表一起滚），而滚动区内容的孩子
+ * 只能是嵌套实例（见 `SocialSection`）。行本身是数据驱动的，不在契约里。
+ */
+
 
 /**
  * 帮会页（#388，社交弹窗「帮会」页；#389 起由 SocialDialog 内嵌，自己不再开弹窗）
@@ -174,7 +186,7 @@ export default class GuildPanel {
   private renderGuest() {
     const view = this.view;
     if (!view) return;
-    const texts = layout.texts;
+    const texts = guildTexts;
     // 建帮门槛（#872）：等级 / 花费随运营配置（`guildRules` 由快照覆写），都为 0 就说原来那句
     const requirement = this.createRequirementText();
     const hint = requirement ? this.text(texts.guestHintWithCost, { need: requirement }) : texts.guestHint;
@@ -192,7 +204,7 @@ export default class GuildPanel {
 
   /** 帮会列表的一行：帮会名 + 「帮主 X · N 人」+ 申请键 */
   private guildRowData(guild: GuildSummary): SocialRowData {
-    const texts = layout.texts;
+    const texts = guildTexts;
     const applied = this.appliedGuildIds.has(guild.id);
     return {
       name: guild.name,
@@ -217,7 +229,7 @@ export default class GuildPanel {
   private renderMember(guild: MyGuild) {
     const view = this.view;
     if (!view) return;
-    const texts = layout.texts;
+    const texts = guildTexts;
     const summary = this.text(texts.summary, { count: guild.memberCount, limit: guild.memberLimit, rank: guild.myRankLabel });
     const notice = guild.notice ? this.text(texts.noticePrefix, { notice: guild.notice }) : texts.noticeNone;
     view.setMemberTexts(guild.name, summary, notice);
@@ -250,7 +262,7 @@ export default class GuildPanel {
 
   /** 成员行：头像（职业）+ 名字 / 等级 · 职位 + 任命 / 转让 / 踢出（自己那一行金边 + 职位角标） */
   private memberRowData(item: GuildMember, guild: MyGuild): SocialRowData {
-    const texts = layout.texts;
+    const texts = guildTexts;
     const self = item.roleId === guild.myRoleId;
     const buttons: SocialRowData["buttons"] = [];
     // 踢人：我管得着、对方不是我、不是帮主；副帮主之间互不踢（服务端同样拒，先不给按钮）
@@ -282,7 +294,7 @@ export default class GuildPanel {
 
   /** 申请行：申请人 / 等级 · 留言 + 通过 / 拒绝 */
   private applicantRowData(item: GuildApplication): SocialRowData {
-    const texts = layout.texts;
+    const texts = guildTexts;
     return {
       name: item.name,
       meta: item.message
@@ -303,12 +315,12 @@ export default class GuildPanel {
   /** 建帮：客户端只挡长度，重名 / 已在帮会里都由服务端判 */
   private async createGuild(name: string) {
     if (name.length < guildRules.nameMin || name.length > guildRules.nameMax) {
-      GameUiHelper.createErrorTipText(this.text(layout.texts.nameRule, { min: guildRules.nameMin, max: guildRules.nameMax }));
+      GameUiHelper.createErrorTipText(this.text(guildTexts.nameRule, { min: guildRules.nameMin, max: guildRules.nameMax }));
       return;
     }
     try {
       await GuildApi.create({ name });
-      GameUiHelper.createTipText(layout.texts.createdTip);
+      GameUiHelper.createTipText(guildTexts.createdTip);
       // 建帮换了我的 guildId：地图上「同帮的人名字是蓝的」判定要立刻跟上
       void SocialStore.refresh();
       await this.reload();
@@ -323,7 +335,7 @@ export default class GuildPanel {
     try {
       await GuildApi.apply(guild.id, {});
       this.appliedGuildIds.add(guild.id);
-      GameUiHelper.createTipText(layout.texts.appliedTip);
+      GameUiHelper.createTipText(guildTexts.appliedTip);
       this.render();
     } catch {
       // 同上
@@ -345,7 +357,7 @@ export default class GuildPanel {
     try {
       this.myGuild = await GuildApi.notice({ notice });
       this.noticeEditing = false;
-      GameUiHelper.createTipText(layout.texts.noticeSaved);
+      GameUiHelper.createTipText(guildTexts.noticeSaved);
       this.render();
     } catch {
       // 同上
@@ -356,7 +368,7 @@ export default class GuildPanel {
   private async kick(member: GuildMember) {
     try {
       this.myGuild = await GuildApi.kick(member.roleId);
-      GameUiHelper.createTipText(layout.texts.kickedTip);
+      GameUiHelper.createTipText(guildTexts.kickedTip);
       this.render();
     } catch {
       // 同上
@@ -367,7 +379,7 @@ export default class GuildPanel {
   private async transfer(member: GuildMember) {
     try {
       this.myGuild = await GuildApi.transfer({ roleId: member.roleId });
-      GameUiHelper.createTipText(layout.texts.transferredTip);
+      GameUiHelper.createTipText(guildTexts.transferredTip);
       this.render();
     } catch {
       // 同上
@@ -382,7 +394,7 @@ export default class GuildPanel {
   private async appoint(member: GuildMember, dismiss: boolean) {
     try {
       this.myGuild = await GuildApi.appoint({ roleId: member.roleId, rank: dismiss ? GUILD_RANK.MEMBER : GUILD_RANK.VICE });
-      GameUiHelper.createTipText(dismiss ? layout.texts.demotedTip : layout.texts.appointedTip);
+      GameUiHelper.createTipText(dismiss ? guildTexts.demotedTip : guildTexts.appointedTip);
       this.render();
     } catch {
       // 同上（50148 名额已满 / 50108 目标不合法都由全局出口提示）
@@ -393,7 +405,7 @@ export default class GuildPanel {
   private async leave() {
     try {
       await GuildApi.leave();
-      GameUiHelper.createTipText(layout.texts.leftTip);
+      GameUiHelper.createTipText(guildTexts.leftTip);
       void SocialStore.refresh();
       await this.reload();
     } catch {
@@ -405,7 +417,7 @@ export default class GuildPanel {
   private async disband() {
     try {
       await GuildApi.disband();
-      GameUiHelper.createTipText(layout.texts.disbandedTip);
+      GameUiHelper.createTipText(guildTexts.disbandedTip);
       void SocialStore.refresh();
       await this.reload();
     } catch {
@@ -454,19 +466,19 @@ export default class GuildPanel {
   //#region 二次确认（不可恢复 / 影响他人的操作先问一句）
 
   private askLeave(guild: MyGuild) {
-    this.confirm(layout.texts.confirmLeaveTitle, this.text(layout.texts.confirmLeaveText, { name: guild.name }), () => void this.leave());
+    this.confirm(guildTexts.confirmLeaveTitle, this.text(guildTexts.confirmLeaveText, { name: guild.name }), () => void this.leave());
   }
 
   private askDisband(guild: MyGuild) {
-    this.confirm(layout.texts.confirmDisbandTitle, this.text(layout.texts.confirmDisbandText, { name: guild.name }), () => void this.disband());
+    this.confirm(guildTexts.confirmDisbandTitle, this.text(guildTexts.confirmDisbandText, { name: guild.name }), () => void this.disband());
   }
 
   private askKick(member: GuildMember) {
-    this.confirm(layout.texts.confirmKickTitle, this.text(layout.texts.confirmKickText, { name: member.name }), () => void this.kick(member));
+    this.confirm(guildTexts.confirmKickTitle, this.text(guildTexts.confirmKickText, { name: member.name }), () => void this.kick(member));
   }
 
   private askTransfer(member: GuildMember) {
-    this.confirm(layout.texts.confirmTransferTitle, this.text(layout.texts.confirmTransferText, { name: member.name }), () =>
+    this.confirm(guildTexts.confirmTransferTitle, this.text(guildTexts.confirmTransferText, { name: member.name }), () =>
       void this.transfer(member),
     );
   }
@@ -495,7 +507,7 @@ export default class GuildPanel {
    * 「哪一项该出现」的判断 —— 门槛本身由服务端判，客户端写错也放不进去人。
    */
   private createRequirementText(): string {
-    const texts = layout.texts;
+    const texts = guildTexts;
     const parts: string[] = [];
     if (guildRules.createLevelMin > 0) parts.push(this.text(texts.createNeedLevel, { level: guildRules.createLevelMin }));
     if (guildRules.createCostBindGold > 0)
