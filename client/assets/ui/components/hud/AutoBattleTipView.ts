@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Label, Node } from "cc";
-import { tipsLayout } from "../../../configs/hudLayout";
+import { TIPS } from "../../helpers/parts/tip-fx";
 import FillCircle from "../common/FillCircle";
 import GlassPanel from "../common/GlassPanel";
 
@@ -67,7 +67,7 @@ export default class AutoBattleTipView extends Component {
     this.dot!.fillColor = accent;
     this.dot!.repaint();
     const glow = this.dotGlow!;
-    glow.fillColor = new Color(accent.r, accent.g, accent.b, tipsLayout.autoTipDotGlowAlpha);
+    glow.fillColor = new Color(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha);
     glow.repaint();
   }
 }

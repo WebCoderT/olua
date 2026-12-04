@@ -18,7 +18,21 @@ import { Equipment, Goods, isEquipment } from "../../../types/good";
 import type { DropOwner } from "../../../types/drop";
 import { markClickThrough } from "../../utils/input/UiHit";
 import { getEquipmentNameParts } from "../../../configs/equipments";
-import { avatarImage, bagGridLayout, dropItemLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
+
+/**
+ * 掉落物样式（#1861 内联，原 configs/layout/hud.dropItemLayout）：
+ * 掉落物是挂在世界掉落点上的动态节点，无 prefab 载体。导出给 DropManager 复用 iconSize。
+ */
+export const DROP_ITEM = {
+  iconSize: new Size(40, 40),
+  nodeExtraHeight: 14,
+  iconOffsetY: 7,
+  name: { offsetY: 3, fontSize: T.fontSize.f10, lineHeight: 12, spacing: 2 },
+  nameColor: Color.WHITE,
+  countColor: Color.WHITE,
+  owner: { avatarSize: new Size(32, 32), avatarGap: 2, prefixColor: T.text[2] },
+};
+import { avatarImage, bagGridLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, goodDetailLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
 import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import type { AppearanceEffect } from "../../../types/appearance";
@@ -58,12 +72,12 @@ export type ClothInShowSource = {
    * @return node 掉落物节点、nameLabel 名称行里第一段文本（供刷新/高亮）、
    *   ownerMark 归属标记节点（保护期结束时由 DropManager 整块移除，没画时为 null）
    */
-export function createDropItem(good: Goods, count: number = 1, size: Size = dropItemLayout.iconSize, owner: DropOwner | null = null) {
-    const node = UiHelper.createNode("drop_item", new Vec2(), new Size(size.width, size.height + dropItemLayout.nodeExtraHeight));
+export function createDropItem(good: Goods, count: number = 1, size: Size = DROP_ITEM.iconSize, owner: DropOwner | null = null) {
+    const node = UiHelper.createNode("drop_item", new Vec2(), new Size(size.width, size.height + DROP_ITEM.nodeExtraHeight));
     // 光柱先挂：它是掉落物的第一个子节点，排在图标之前 → 画在图标**下层**
     // （图标压住光柱中心、光柱从四周透出，物品本身始终清晰可辨）
     applyEquipmentLight(node, good);
-    const icon = UiHelper.createSprite(`drop_icon_${good.type}`, good.icon, new Vec2(0, dropItemLayout.iconOffsetY), size);
+    const icon = UiHelper.createSprite(`drop_icon_${good.type}`, good.icon, new Vec2(0, DROP_ITEM.iconOffsetY), size);
     node.addChild(icon);
     const { row, nameLabel, ownerMark } = createDropNameRow(good, count, size, owner);
     node.addChild(row);
@@ -85,7 +99,7 @@ export function createDropNameRow(
     iconSize: Size,
     owner: DropOwner | null = null,
   ): { row: Node; nameLabel: Label | null; ownerMark: Node | null } {
-    const layout = dropItemLayout.name;
+    const layout = DROP_ITEM.name;
     const row = UiHelper.createFlexRow("drop_name", layout.spacing, new Vec2(0, -iconSize.height / 2 - layout.offsetY), new Size(0, layout.lineHeight));
     // 行宽 = 各段宽度之和（CONTAINER），配合锚点 (0.5, 1) 让整行在图标正下方居中；
     // 首帧各段还没算出文字宽度，等 Label 定尺后 Layout 会自动重排（它会监听子件 SIZE_CHANGED）
@@ -108,9 +122,9 @@ export function createDropNameRow(
       addSegment(parts.prefix.label, parts.prefix.color);
       addSegment(parts.label, parts.prefix.color);
       addSegment(parts.suffix.label, parts.suffix.color);
-      if (count > 1) addSegment(`x${count}`, dropItemLayout.countColor);
+      if (count > 1) addSegment(`x${count}`, DROP_ITEM.countColor);
     } else {
-      addSegment(count > 1 ? `${good.label} x${count}` : good.label, dropItemLayout.nameColor);
+      addSegment(count > 1 ? `${good.label} x${count}` : good.label, DROP_ITEM.nameColor);
     }
     return { row, nameLabel, ownerMark };
   }
@@ -127,8 +141,8 @@ export function createDropNameRow(
    * 一次性 `destroy()`（不做动画，见 §6.7 的口径）。
    */
 export function createDropOwnerMark(owner: DropOwner): Node {
-    const layout = dropItemLayout.owner;
-    const nameLayout = dropItemLayout.name;
+    const layout = DROP_ITEM.owner;
+    const nameLayout = DROP_ITEM.name;
     const mark = UiHelper.createFlexRow("drop_owner", layout.avatarGap, new Vec2(), new Size(0, layout.avatarSize.height));
     mark.getComponent(Layout)!.resizeMode = Layout.ResizeMode.CONTAINER;
     if (owner.occupation && owner.sex) {
@@ -184,7 +198,7 @@ export function applyEquipmentLight(node: Node, good: Goods) {
   /**
    * 创建装备光柱零件（空精灵 + 动画组件，帧由 playLoopAtlasWithDuration 异步装载）
    *
-   * 摆位口径：**与图标同中心**再加服务端给的偏移 —— 基准点是 `dropItemLayout.iconOffsetY`
+   * 摆位口径：**与图标同中心**再加服务端给的偏移 —— 基准点是 `DROP_ITEM.iconOffsetY`
    * （随掉落物布局走，不在这里另配一套坐标），所以偏移 (0,0) 时与 #634 之前完全一致。
    * 缩放按横纵各自乘、旋转顺时针，与升级特效 / 武器外观同一套语义。
    *
@@ -196,7 +210,7 @@ export function createEquipmentLight(lightKey: string, config: UiEffectConfig) {
     const light = UiHelper.createSprite(
       `${equipmentLightLayout.namePrefix}${lightKey}`,
       "",
-      new Vec2(config.offsetX, dropItemLayout.iconOffsetY + config.offsetY),
+      new Vec2(config.offsetX, DROP_ITEM.iconOffsetY + config.offsetY),
       equipmentLightLayout.size,
     );
     light.setScale(config.scaleX, config.scaleY, 1);

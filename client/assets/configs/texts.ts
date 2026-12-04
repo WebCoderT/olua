@@ -976,9 +976,9 @@ export const uiTexts = {
   /** 背景音开关（登录页背景音见 SoundManager.login_bgm） */
   login_music_off_tip: "背景音乐已静音",
   login_music_on_tip: "背景音乐已开启",
-  //#region 界面标签：小地图入口按钮（#1310 由图标改文字；几何见 configs/layout/hud.smallMapLayout.entryGrid）
+  //#region 界面标签：小地图入口按钮（#1310 由图标改文字；几何见 SmallMap.ts 的 RAIL_GRID）
   /**
-   * 小地图正下方的 5 个入口（key 见 smallMapLayout.entries；#1837 稿删「世界 / 线路」——
+   * 小地图正下方的 5 个入口（key 见 smallMapEntries.entries；#1837 稿删「世界 / 线路」——
    * 世界地图改点地图面板 / M 键开，游戏不分线）
    *
    * 都用功能名，不写图标 —— 玩家认不出那套描边图标谁是谁。

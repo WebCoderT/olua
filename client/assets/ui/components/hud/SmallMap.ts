@@ -1,7 +1,7 @@
 import { Graphics, instantiate, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UIOpacity, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf } from "../../../configs/game-config";
 import { getSmallMapScale, smallMapConfig } from "../../../configs/smallMap";
-import { T, mapPreviewImage, smallMapLayout, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
+import { T, mapPreviewImage, smallMapEntries, smallMapPrefab, mapEntryButton } from "../../../configs/hudLayout";
 import { buildAnnouncementViews, countUnread } from "../../../configs/announcement";
 import { getText } from "../../../configs/texts";
 import AutoBattle from "../../core/AutoBattle";
@@ -10,6 +10,15 @@ import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
+
+/** rail 网格排布（#1861 内联，原 smallMapLayout.entryGrid）：5 颗 58×24、gap 3 */
+const RAIL_GRID = { columns: 5, buttonSize: new Size(58, 24), gap: 3 };
+/** 消息入口未读红点（#1861 内联，原 smallMapLayout.entryDot）：按钮右上角内侧 */
+const UNREAD_DOT = { position: new Vec2(24, 7), size: new Size(7, 7) };
+/** 底图透明度与网格（#1861 内联，原 smallMapLayout.mapView）：动态绘制参数 */
+const MAP_VIEW = { imageOpacity: 128, grid: { step: 22, color: T.gold[3], alpha: 26 } };
+/** 兜底内容区尺寸（#1861 内联，原 smallMapLayout.contentSize）：主路径读 prefab 的 MapViewAnchor 节点 */
+const FALLBACK_CONTENT = new Size(278, 170);
 import { getMapWorldRect } from "../../utils/map/MapPointMath";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { loadResourceAsync } from "../../utils/resource/ResourceLoader";
@@ -231,7 +240,7 @@ export default class SmallMap extends Node {
    */
   private createActStrip(anchor: Node) {
     const paths = smallMapPrefab.nodes;
-    const layout = smallMapLayout.actStrip;
+    const lockedTip = "act_locked_tip";
     paths.actTiles.forEach((tileName, index) => {
       const tile = anchor.getChildByName(tileName);
       if (!tile) {
@@ -242,21 +251,21 @@ export default class SmallMap extends Node {
         // 第一砖 = 幸运抽奖（稿 act--hot：发光金描边那颗）
         bindPointerAction(tile, () => this.lotteryDialog.open(), this);
       } else {
-        bindPointerAction(tile, () => GameUiHelper.createTip(layout.lockedTip), this);
+        bindPointerAction(tile, () => GameUiHelper.createTip(lockedTip), this);
       }
     });
   }
 
   /** 幸运抽奖红点显隐（prefab 默认隐藏；有可领奖励时点亮 —— 领奖信号接进来后调用） */
   setLotteryDot(visible: boolean) {
-    const dot = this.getChildByName(smallMapLayout.actStrip.lotteryDot);
+    const dot = this.getChildByName(smallMapPrefab.nodes.lotteryDot);
     if (dot) dot.active = visible;
   }
 
   /** 左侧：功能入口按钮（两列文字网格；容器摆位在 prefab 的 EntryRail 锚点上，这里只管排列与按钮） */
   private createEntryButtons(anchor: Node, entryPrefab: Prefab) {
-    const layout = smallMapLayout;
-    const grid = layout.entryGrid;
+    const layout = smallMapEntries;
+    const grid = RAIL_GRID;
     const rows = Math.ceil(layout.entries.length / grid.columns);
     const gridWidth = grid.columns * grid.buttonSize.width + (grid.columns - 1) * grid.gap;
     const gridHeight = rows * grid.buttonSize.height + (rows - 1) * grid.gap;
@@ -301,10 +310,17 @@ export default class SmallMap extends Node {
 
   /** 消息入口的未读红点（常驻子节点，按未读数切显隐；矢量红点，替代 dot 贴图） */
   private createEntryDot(button: Node) {
-    const dot = GameUiHelper.createVectorDot(`${button.name}_unread`, T.ember[3], smallMapLayout.entryDot.position, smallMapLayout.entryDot.size);
+    const dot = GameUiHelper.createVectorDot(`${button.name}_unread`, T.ember[3], UNREAD_DOT.position, UNREAD_DOT.size);
     dot.active = false;
     button.addChild(dot);
     return dot;
+  }
+
+  /** 内容区尺寸（真相源 = prefab 的 MapViewAnchor 节点；缺节点时退兜底常量） */
+  private get contentArea(): Size {
+    const anchor = this.getChildByPath(smallMapPrefab.nodes.mapView);
+    const size = anchor?.getComponent(UITransform)?.contentSize;
+    return size && size.width > 0 ? size : FALLBACK_CONTENT;
   }
 
   /**
@@ -318,8 +334,6 @@ export default class SmallMap extends Node {
    * 动态数据照旧由 update 系列逐帧写入：底图 spriteFrame / 尺寸 / 缩放 / 位置、坐标点、路线。
    */
   private createMapArea(anchor: Node) {
-    const layout = smallMapLayout;
-    const view = layout.mapView;
     const paths = smallMapPrefab.nodes;
     const of = (path: string): Node | null => {
       const found = this.getChildByPath(path);
@@ -332,7 +346,7 @@ export default class SmallMap extends Node {
     if (viewNode) {
       this.mapView = viewNode;
     } else {
-      this.mapView = GameUiHelper.createSmallMapMapView(new Vec2(), layout.contentSize);
+      this.mapView = GameUiHelper.createSmallMapMapView(new Vec2(), FALLBACK_CONTENT);
       anchor.addChild(this.mapView);
     }
     if (!this.mapView.getComponent(Mask)) this.mapView.addComponent(Mask);
@@ -341,24 +355,24 @@ export default class SmallMap extends Node {
       this.mapImage = imageNode.getComponent(Sprite);
       // 底图压暗到稿的水平（`.map-view .terrain{opacity:.5}`）：prefab 已带 UIOpacity，缺才补
       const opacity = imageNode.getComponent(UIOpacity) ?? imageNode.addComponent(UIOpacity);
-      opacity.opacity = view.imageOpacity;
+      opacity.opacity = MAP_VIEW.imageOpacity;
     } else {
-      const mapImage = GameUiHelper.createSmallMapMapImage(layout.contentSize);
+      const mapImage = GameUiHelper.createSmallMapMapImage(FALLBACK_CONTENT);
       this.mapImage = mapImage.getComponent(Sprite);
-      mapImage.addComponent(UIOpacity).opacity = view.imageOpacity;
+      mapImage.addComponent(UIOpacity).opacity = MAP_VIEW.imageOpacity;
       this.mapView.addChild(mapImage);
     }
     // 22px 网格：画在底图之上（见 createSmallMapGrid 注释）
     if (!of(paths.grid)) {
-      this.mapView.addChild(GameUiHelper.createSmallMapGrid("small_map_grid", new Vec2(), layout.contentSize, view.grid));
+      this.mapView.addChild(GameUiHelper.createSmallMapGrid("small_map_grid", new Vec2(), FALLBACK_CONTENT, MAP_VIEW.grid));
     }
     // 路线指示线层：放在视口内 → 超出内容区的路线被 Mask 裁掉；在底图之上、坐标点之下
     const routeNode = of(paths.route);
-    this.routeGraphics = routeNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.contentSize);
+    this.routeGraphics = routeNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapRouteLayer(new Vec2(), FALLBACK_CONTENT);
     if (!routeNode) this.mapView.addChild(this.routeGraphics.node);
     // 坐标点绘制层（角色白点/怪物红点画在内容区尺寸的矩形内，中心与地图中心一致；在视口之上，故点位永远盖在底图上）
     const dotsNode = of(paths.dots);
-    this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.contentSize);
+    this.dotsGraphics = dotsNode?.getComponent(Graphics) ?? GameUiHelper.createSmallMapDotLayer(new Vec2(), FALLBACK_CONTENT);
     if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
     else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
     // 点击地图区域打开小地图弹窗（#1845 用户口径：整图预览直达，左键寻路 / 右键传送；
@@ -415,7 +429,7 @@ export default class SmallMap extends Node {
     const bounds = getMapWorldRect(map);
     if (bounds.width <= 0 || bounds.height <= 0) return;
     // 比例由固定的内容区宽度反推（与 updateDots 同一入口，底图与点位不会各算一套）
-    const scale = getSmallMapScale(smallMapLayout.contentSize.width);
+    const scale = getSmallMapScale(this.contentArea.width);
     // 底图节点尺寸 = 地图像素尺寸（1 像素对 1 单位），再整体乘缩放 → 与坐标点换算同一个比例
     transform.setContentSize(bounds.width, bounds.height);
     image.node.setScale(scale, scale, 1);
@@ -458,7 +472,7 @@ export default class SmallMap extends Node {
       }
       return;
     }
-    const scale = getSmallMapScale(smallMapLayout.contentSize.width);
+    const scale = getSmallMapScale(this.contentArea.width);
     const points: Vec2[] = [new Vec2()];
     route.forEach((point) => points.push(new Vec2((point.x - rolePosition.x) * scale, (point.y - rolePosition.y) * scale)));
     GameUiHelper.drawRouteLine(graphics, points, {
@@ -475,9 +489,9 @@ export default class SmallMap extends Node {
    * 换算比例与底图完全一致（getSmallMapScale），因此红点落在底图上的位置就是怪物真实所在位置
    */
   private updateDots(rolePosition: Vec3) {
-    const halfWidth = smallMapLayout.contentSize.width / 2;
-    const halfHeight = smallMapLayout.contentSize.height / 2;
-    const scale = getSmallMapScale(smallMapLayout.contentSize.width);
+    const halfWidth = this.contentArea.width / 2;
+    const halfHeight = this.contentArea.height / 2;
+    const scale = getSmallMapScale(this.contentArea.width);
     const dots: SmallMapDot[] = [
       { x: 0, y: 0, color: smallMapConfig.roleDotColor, radius: smallMapConfig.roleDotRadius, ringRadius: smallMapConfig.roleDotRingRadius },
     ];

@@ -1,8 +1,18 @@
-import { isValid, Label, Node, Vec2, Vec3 } from "cc";
+import { isValid, Label, Node, Size, Vec2, Vec3 } from "cc";
 import QuestStore from "./QuestStore";
 import LayerManager from "./LayerManager";
 import UiHelper from "../helpers/UiHelper";
-import { questNpcMarkLayout as layout } from "../../configs/hudLayout";
+import { T } from "../../configs/hudLayout";
+
+const MARK = { /* #1861 内联（原 configs/layout/hud.questNpcMarkLayout）：NPC 头顶标记是地图层动态标签，无 prefab 载体 */
+  name: "quest_npc_mark",
+  offset: new Vec2(0, 181),
+  size: new Size(40, 26),
+  fontSize: T.fontSize.f20,
+  availableColor: T.gold[4],
+  readyColor: T.jade,
+  texts: { available: "!", ready: "?" },
+};
 
 /**
  * NPC 头顶的任务标记（#396：`!` 可接 / `?` 可交付）
@@ -23,16 +33,16 @@ export default class QuestNpcMarks {
   static attach(npcNode: Node, npcId: string): void {
     this.detach(npcId);
     const node = UiHelper.createLabel(
-      `${layout.name}_${npcId}`,
+      `${MARK.name}_${npcId}`,
       "",
-      layout.availableColor,
-      layout.fontSize,
+      MARK.availableColor,
+      MARK.fontSize,
       new Vec2(),
-      layout.size,
+      MARK.size,
     );
     // 与 NPC 同一个世界坐标，再按配置抬到头顶
     const origin = npcNode.getWorldPosition();
-    node.setWorldPosition(new Vec3(origin.x + layout.offset.x, origin.y + layout.offset.y, origin.z));
+    node.setWorldPosition(new Vec3(origin.x + MARK.offset.x, origin.y + MARK.offset.y, origin.z));
     LayerManager.addToMapLayer(node);
     const unsubscribe = QuestStore.onChange(() => this.paint(npcId));
     this.marks.set(npcId, { node, unsubscribe });
@@ -53,8 +63,8 @@ export default class QuestNpcMarks {
     const label = entry.node.getComponent(Label);
     entry.node.active = mark !== null;
     if (!mark || !label) return;
-    label.string = mark === "?" ? layout.texts.ready : layout.texts.available;
-    label.color = mark === "?" ? layout.readyColor : layout.availableColor;
+    label.string = mark === "?" ? MARK.texts.ready : MARK.texts.available;
+    label.color = mark === "?" ? MARK.readyColor : MARK.availableColor;
   }
 
   /** 摘掉一个 NPC 的标记（重复挂 / 重进图先摘干净） */

@@ -2,7 +2,6 @@ import { isValid, Node, UITransform, Vec2, Vec3 } from "cc";
 import { dropRuntime, FULL_SCREEN_PICKUP_RADIUS } from "../../configs/drop";
 import { getGoodCursorStyle, cursorConfig } from "../../configs/cursor";
 import { getItem, isBagFull } from "../../configs/items";
-import { dropItemLayout } from "../../configs/layout/hud";
 import { mapLabelOf } from "../../configs/game-config";
 import { getText, TextParams } from "../../configs/texts";
 import type { DropOwner } from "../../types/drop";
@@ -30,6 +29,7 @@ import GuideStore from "./GuideStore";
 import SoundManager from "./SoundManager";
 import { GUIDE_EVENT } from "../../types/guide";
 import { getHitWindowId } from "../utils/input/Pointer";
+import { DROP_ITEM } from "../helpers/parts/item-parts";
 
 /**
  * 地面上的一个掉落物（#804 起按 **dropId** 索引，不再按节点）
@@ -259,7 +259,7 @@ export default class DropManager {
       ? null
       : { name: snapshot.ownerName, occupation: snapshot.ownerClass, sex: snapshot.ownerSex };
     const timeline = timelineOf(Date.now(), snapshot.expireInMs, snapshot.protectInMs);
-    const { node, ownerMark } = GameUiHelper.createDropItem(good, snapshot.count, dropItemLayout.iconSize, owner);
+    const { node, ownerMark } = GameUiHelper.createDropItem(good, snapshot.count, DROP_ITEM.iconSize, owner);
     LayerManager.addToDropLayer(node);
     node.setWorldPosition(snapshot.x, snapshot.y, 0);
     // 悬停显示该物品大类对应的指针颜色（拾取 / 收掉时注销）

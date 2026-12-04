@@ -1,4 +1,4 @@
-import { CircleCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, UITransform, Vec2, Vec3 } from "cc";
+import { CircleCollider2D, isValid, Label, Node, ProgressBar, RigidBody2D, Size, UITransform, Vec2, Vec3 } from "cc";
 import StorageManager from "../../core/StorageManager";
 import { Role } from "../../../entities/Role";
 import { ACTION, DIRECTION } from "../../../types/animation";
@@ -11,8 +11,13 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
 import { getSoulLevel } from "../../../configs/game-config";
 import { getTitleLevel } from "../../../configs/game-config";
-import { roleShowLayout } from "../../../configs/hudLayout";
 import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
+
+/** 战魂外显样式（#1861 内联，原 hud.roleShow 的 soul 段；角色锚点 (0.5,0)、内容 40×70，(26,62) 约为右上角肩侧） */
+const SOUL_SHOW = { position: new Vec2(26, 62), size: new Size(72, 72), scale: 0.1 };
+
+/** 称号名牌（#1861 内联，原 hud.roleShow 的 title 段）：siblingIndex = 头部容器插入位；size 仅加载首帧前的占位（RAW 模式帧到达后按素材覆盖） */
+const TITLE_SHOW = { siblingIndex: 0, size: new Size(260, 140) };
 import MonsterManager from "../../core/MonsterManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleAppearance from "./RoleAppearance";
@@ -409,12 +414,10 @@ export default class RoleDisplay extends Node {
     if (!role.soulWorn) return;
     const config = getSoulLevel(role.soulWorn);
     if (!config) return;
-    // 挂件位置与尺寸见 configs/hudLayout.roleShowLayout.soul（角色锚点 (0.5, 0)、内容 40×70，
-    // (26, 62) 约为右上角肩侧；动画帧自带大量透明边距，实际视觉尺寸更小）
-    const node = GameUiHelper.createSoulAnimation(config, roleShowLayout.soul.size);
+    const node = GameUiHelper.createSoulAnimation(config, SOUL_SHOW.size);
     node.name = "soul_show";
-    node.setScale(roleShowLayout.soul.scale.x, roleShowLayout.soul.scale.y);
-    node.setPosition(roleShowLayout.soul.position.x, roleShowLayout.soul.position.y);
+    node.setScale(SOUL_SHOW.scale, SOUL_SHOW.scale);
+    node.setPosition(SOUL_SHOW.position.x, SOUL_SHOW.position.y);
     this.addChild(node);
     this.soulShowNode = node;
   }
@@ -424,7 +427,7 @@ export default class RoleDisplay extends Node {
    * 按角色数据 role.titleWorn 重建名牌动画（#1406 双槽位：外显读**佩戴槽**，
    * 0 = 不佩戴隐藏名牌，不再是「解锁后常显」）；该档在配置表里时常显。
    * 节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol），位置交给该容器的纵向布局、
-   * 不手动定位也**不缩放**（按素材原始尺寸显示）；插入位置见 configs/hudLayout.roleShowLayout.title.siblingIndex
+   * 不手动定位也**不缩放**（按素材原始尺寸显示）；插入位置见 TITLE_SHOW.siblingIndex
    * 与 updateSoulShow 同一套「用前重读最新角色数据」的口径（见上）
    */
   updateTitleShow() {
@@ -440,9 +443,9 @@ export default class RoleDisplay extends Node {
     if (!role.titleWorn) return;
     const config = getTitleLevel(role.titleWorn);
     if (!config) return;
-    const node = GameUiHelper.createTitleAnimation(config, roleShowLayout.title.size);
+    const node = GameUiHelper.createTitleAnimation(config, TITLE_SHOW.size);
     node.name = "title_show";
-    this.head.insertChild(node, roleShowLayout.title.siblingIndex);
+    this.head.insertChild(node, TITLE_SHOW.siblingIndex);
     this.titleNode = node;
   }
 

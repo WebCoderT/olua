@@ -23,7 +23,19 @@ import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
-import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
+import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, equipmentSlotLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
+import { roleBody } from "../../../configs/role";
+
+/** 角色名称样式（#1861 内联，原 configs/layout/hud.roleShowLayout.name）：头顶动态标签，无 prefab 载体 */
+export const ROLE_NAME_STYLE = {
+  position: new Vec2(0, roleBody.size.height / 2),
+  size: new Size(100, 12),
+  fontSize: T.fontSize.f10,
+  color: T.text[1],
+};
+
+/** 军衔红字样式（#1861 内联，原 roleShowLayout.rank） */
+const RANK_STYLE = { fontSize: T.fontSize.f10, size: new Size(100, 12), color: T.ember[3] };
 import { createToneButton } from "./dialog-builder";
 import GlassPanel from "../../components/common/GlassPanel";
 
@@ -400,7 +412,7 @@ export function createVectorDot(name: string, color: Color, position: Vec2 = new
    * 创建头部信息（返回纵向弹性容器，子节点自上而下：**军衔红字** / 血条 / 血量文字；
    * 称号名牌动画由 RoleDisplay.updateTitleShow 插进同一个容器的最上方，故后续读件一律按名字而不是按下标）
    * 角色名称不在这里 —— 与怪物名称同一套口径显示在人物区域正中间，见 createRoleName
-   * 军衔红字排在最早就有的那个文字称号占位上（血条之上），样式取自 configs/layout/hud.roleShowLayout.rank
+   * 军衔红字排在最早就有的那个文字称号占位上（血条之上），样式见 RANK_STYLE
    * @param rank 当前军衔阶数（0 = 未授衔，红字留空，由 RoleDisplay.updateHead 负责后续填值）
    */
 export function createHead(name: string, hp: number, maxHp: number, rank: number) {
@@ -408,7 +420,7 @@ export function createHead(name: string, hp: number, maxHp: number, rank: number
     const head = UiHelper.createFlexCol(name, 3, new Vec2(0, 100), new Size(100, 0));
     head.getComponent(UITransform).setAnchorPoint(0.5, 0);
     /** 军衔红字（军衔的唯一外显：头顶这一行；未授衔时为空串，不占视觉） */
-    const roleRank = UiHelper.createLabel("role_rank", getRankHeadText(rank), roleShowLayout.rank.color, roleShowLayout.rank.fontSize, new Vec2(), roleShowLayout.rank.size);
+    const roleRank = UiHelper.createLabel("role_rank", getRankHeadText(rank), RANK_STYLE.color, RANK_STYLE.fontSize, new Vec2(), RANK_STYLE.size);
     head.addChild(roleRank);
     /** 血量进度条（两个字面名与 RoleDisplay.updateHead 的取件口径成对，改动请同步） */
     const roleHp = createHpBar("role_hp_bar", hp / maxHp, new Vec2(), new Size(80, 4));
@@ -421,11 +433,11 @@ export function createHead(name: string, hp: number, maxHp: number, rank: number
 
   /**
    * 创建角色名称（显示在**人物区域正中间**：与怪物名称同一套口径，见 createMonsterName，不进头顶信息栏）
-   * 位置/尺寸/字号取自 configs/layout/hud.roleShowLayout.name —— 纵坐标为 roleBody 高度的一半（身体几何中心），
+   * 位置/尺寸/字号见 ROLE_NAME_STYLE —— 纵坐标为 roleBody 高度的一半（身体几何中心），
    * roleBody 改尺寸时自动保持「正中间」；名称创建后不变（角色无改名），无需刷新链路
    */
 export function createRoleName(role: Role) {
-    const layout = roleShowLayout.name;
+    const layout = ROLE_NAME_STYLE;
     return UiHelper.createLabel("role_name", role.name, layout.color, layout.fontSize, layout.position, layout.size);
   }
 

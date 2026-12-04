@@ -11,7 +11,7 @@ import { Size } from "cc";
  * 改也改不动（这里只是基准尺寸，实际尺寸 = 素材画布 × 服务端那行的 scale）。
  *
  * 位置基准也不在这里：光柱与图标**同中心**，基准点是掉落物布局
- * （configs/layout/hud 的 dropItemLayout.iconOffsetY），服务端的偏移再叠加上去。
+ * （item-parts 的 DROP_ITEM.iconOffsetY），服务端的偏移再叠加上去。
  * 光柱是掉落物节点的第一个子节点，排在图标之前 → 画在图标**下层**，图标始终清晰可辨。
  */
 export const equipmentLightLayout = {

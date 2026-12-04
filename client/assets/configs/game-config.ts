@@ -2884,7 +2884,7 @@ export function upgradeEffectConfig(): UiEffectConfig | null {
  * 取某个掉落光柱的表现参数（#634：摆位 / 缩放 / 旋转 / 时长 / 开关都归服务端）
  *
  * 参数语义与升级特效同一套，只有**挂点**不同：偏移是相对**掉落物图标中心**的
- * （客户端把它加到 `dropItemLayout.iconOffsetY` 上，所以 (0,0) = 与图标同心，与 #634 之前一致）。
+ * （客户端把它加到 item-parts `DROP_ITEM.iconOffsetY` 上，所以 (0,0) = 与图标同心，与 #634 之前一致）。
  *
  * @param lightKey 光柱 key（`light-1`…`light-6`，来自 configs/light 的前缀表 / 自定义表）
  * @returns `uiEffects` 表里没有这一行返回 null（不演 —— 服务端没配 / 配置写错了，

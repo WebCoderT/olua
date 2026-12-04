@@ -1,7 +1,3 @@
-import { Color, Size, Vec2 } from "cc";
-import { roleBody } from "../role";
-import { T } from "./tokens";
-
 /**
  * 常驻 HUD 与游戏内固定表现元素的布局
  *
@@ -71,9 +67,21 @@ export const smallMapPrefab = {
     dots: "MapViewAnchor/small_map_dots",
     /** 活动入口条（#1837 稿 .act-strip：面板上方一行，「活动」标签 + 三砖） */
     actStrip: "ActStrip",
-    /** 三颗活动砖（顺序与 smallMapLayout.actStrip.tiles 一致；key 用于接线） */
+    /** 三颗活动砖（顺序与 prefab ActStrip 的三砖一致；key 用于接线） */
     actTiles: ["ActLottery", "ActBoss", "ActGuild"],
+    /** 幸运抽奖红点（prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
+    lotteryDot: "ActLotteryDot",
   },
+};
+
+/**
+ * 小地图 rail 的功能入口清单（#1861 拆自 smallMapLayout：这是数据装配不是视觉样式）。
+ * key 同时是按钮节点名后缀（`small_map_entry_<key>`）与文案 key 后缀（`map_entry_<key>`）。
+ * 「mail」开消息中心（邮件 + 公告入口；#429 之前这颗只开公告板），红点跟这颗走。
+ */
+export const smallMapEntries = {
+  entries: ["ranking", "achievement", "mail", "config", "sound"],
+  mailEntry: "mail",
 };
 
 /**
@@ -103,10 +111,6 @@ export const bottomBarPrefab = {
 export const growthEntryButton = {
   /** prefab 内文字节点路径 */
   labelNode: "Label",
-  /** 相邻按钮间距（px；稿 `.nav-sub{gap:6px}`） */
-  gap: 6,
-  /** 单颗按钮尺寸（稿 `.subbtn`：30 高胶囊，宽按「13 内距 + 13 图标 + 6 间距 + 两字」现算 ≈ 70） */
-  buttonSize: new Size(70, 30),
   /**
    * 入口清单（#1839 稿：称号 / 元神 / 转生 / 时装 / 贵族五颗一行，悬在设置组正上方）：
    * key = BottomBar 接回调的稳定名，label = 按钮文字，kind = 图标形状
@@ -124,7 +128,7 @@ export const growthEntryButton = {
 /**
  * 小地图 rail 入口**单按钮** prefab 的运行时契约（#1407，口径同 #1387 成长线入口）：
  * 样式只有一份在 `ui/prefabs/hud/MapEntryButton.prefab`（玻璃底板 + 功能名文字），
- * 调用处传文案（`map_entry_<key>`）；入口清单见 smallMapLayout.entries，
+ * 调用处传文案（`map_entry_<key>`）；入口清单见 smallMapEntries.entries，
  * 新增入口 = entries 加一行 + SmallMap 接回调，prefab 不用动。
  */
 export const mapEntryButton = {
@@ -185,425 +189,10 @@ export const messageLogPrefab = {
 //#endregion
 
 
-//#region 小地图（右上角常驻）
 
-/**
- * 小地图布局
- * 组件主体坐标以屏幕中心为原点；其余子件坐标以「地图内容区中心」为原点
- * （功能入口按钮网格贴地图内容区左侧且顶边与地图面板对齐，名称条贴内容区上方，坐标条贴下方）
- */
-/**
- * 右上小地图 —— **逐值对照 design/olua-ui/screens/04-hud.html 的 .map 段 + ui.css 的 .panel/.map-rail**
- *
- * 稿口径（1920×1080 基准，1 设计像素 = 1px）：`.map{right:20px;top:14px;width:304px}`，
- * 面板高 = head 40 + view 上边距 8 + view 170 + foot 36 ≈ 256。
- * 组件原点 = 面板中心：x = 960 - 20 - 152 = 788，y = 540 - 14 - 128 = 398
- */
-export const smallMapLayout = {
-  /** 面板（稿 `.map .panel`：304 宽、r3、line-3 边；HUD 常驻窗不带铆钉） */
-  size: new Size(304, 256),
-  /** 根位置在 prefab 根节点上（#1361 prefab 为准） */
-  /**
-   * 功能入口 rail（稿 `.map-rail`）：**1 行 5 个文字按钮**（#1310 起由描边图标改文字）。
-   * 排行榜 / 成就 / 消息中心(+红点) / 设置 / 声音 —— #1837 稿删「世界 / 线路」：
-   * 世界地图改点地图面板 / M 键开（见 SmallMap），游戏不分线（选线弹窗已退役）
-   *
-   * key 同时是按钮节点名后缀（`small_map_entry_<key>`）与文案 key 后缀（`map_entry_<key>`）
-   */
-  entries: ["ranking", "achievement", "mail", "config", "sound"],
-  /**
-   * 哪个入口开消息中心（邮件面板，公告板在面板里；#429 之前这颗只开公告板）
-   *
-   * 其余入口仍是占位。红点跟这颗图标走，口径是「未读邮件 + 未领附件 + 未读公告 > 0」——
-   * 两路都是「有东西要处理」，分成两个红点反而要玩家去猜哪个更急。
-   */
-  mailEntry: "mail",
-  /** 未读红点（7px；按钮右上角内侧 —— 与稿 `.reddot{right:2px;top:1px}` 同口径，58×24 按钮相对坐标 (24,7)） */
-  entryDot: { position: new Vec2(24, 7), size: new Size(7, 7) },
-  /**
-   * rail 网格：1 行 5 个文字按钮（#1837 稿，面板正下方）
-   *
-   * 按钮 58×24：5×58 + 4×3 = 302，与面板（304）几乎同宽。
-   * 字号 / 字色在 prefab 的 Label 节点上（#1407 prefab 为准）。
-   */
-  entryGrid: {
-    columns: 5,
-    buttonSize: new Size(58, 24),
-    gap: 3,
-  },
-  /** rail 容器摆位在 prefab 的 EntryRail 锚点上（#1361） */
-  /** 标题条（稿 `.map-head`：高 40、内容居中 —— 只留图名 gold-5；#1837 稿删线号副文字与下拉箭头） */
-  /**
-   * 地图内容区（稿 `.map-view`：278×170 = 304 - 左右 13 边距、r2、line-1 边）
-   * 中心 y = +85（head 底）- 8（margin）- 85（半高）= -8；黑点/红点/底图都画在这里
-   */
-  contentSize: new Size(278, 170),
-  /** 内容区摆位在 prefab 的 MapViewAnchor 锚点上（#1361） */
-  /** 内容区视口的外观（#1475 按用户版 prefab：只剩底图透明度与网格两样动态参数，其余外观全在 prefab） */
-  mapView: {
-    /** 底图不透明度（0~255；稿 .terrain 是 .5） */
-    imageOpacity: 128,
-    /**
-     * 网格（稿 22px repeating：金 10% × opacity .35 ≈ alpha 9）。客户端网格画在**实拍底图之上**
-     * （稿的地形只是稀疏折线，网格在图下方也看得见；实拍图是满幅，alpha 9 会被完全吃掉），
-     * 所以这里取 20 ≈ 8%，与稿的可见强度对齐（旧 prefab 兜底重建时用）
-     */
-    grid: { step: 22, color: T.gold[3], alpha: 26 },
-  },
-  /** 底部世界坐标（稿 `.map-foot`：右对齐、右距 12 / 下距 12 → 右缘 x=140，文字中心 y≈-108；格式 `X 128 Y 96`） */
-  /** 底部世界坐标（稿 `.map-foot` 的 coord：右对齐、右缘 x=140（右距 12）、文字中心 y=-107） */
-  /** 坐标文本摆位在 prefab 的 PositionText 节点上（#1361） */
-  /**
-   * 活动入口条（#1837 稿 `.act-strip`：面板上方一行，无面板壳）
-   *
-   * 「活动」标签 + 三砖（logo 24×24 圆角板 + 名称 + 砖 81×30）；所有静态件（含锁定态的
-   * 暗色配色）都在 prefab —— 稿的 `.act--lock{opacity:.4;filter:grayscale(.6)}` 直接烘成
-   * 暗色版本，不挂 UIOpacity（节点保持纯容器 / 实例，见 audit-prefab-composition 判据）。
-   * 代码只接线：幸运抽奖开 LotteryDialog；锁定砖点了弹「暂未开放」提示。
-   */
-  actStrip: {
-    /** 锁定砖的提示文案 key（三颗都是同一句；真开放时把对应砖换掉即可） */
-    lockedTip: "act_locked_tip",
-    /** 幸运抽奖红点（prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
-    lotteryDot: "ActLotteryDot",
-  },
-};
 
-//#endregion
 
-//#region 怪物信息面板（屏幕上方，选中怪物时显示）
 
-/** 怪物信息面板布局（坐标以面板中心为原点；逐值对照 04-hud 的 `.monster` 段） */
-export const monsterInfoPanelLayout = {
-  size: new Size(276, 80),
-  position: new Vec2(0, 484),
-  /** 底板：稿是暖炭褐 + 朱红半透明边 `rgba(198,58,32,.5)`（与血条同族，提示「这是敌人」） */
-  border: new Color(198, 58, 32, 128),
-  fill: T.surface.glass,
-  /** 左侧头像（56×64，朱红边 + 深褐底） */
-  avatar: { position: new Vec2(-104, 0), size: new Size(56, 64), border: new Color(224, 86, 47, 153) },
-  /** 名称（左对齐，14px 骨白） */
-  name: { position: new Vec2(14, 22), size: new Size(150, 18), fontSize: T.fontSize.f14, color: T.text[1] },
-  /** 等级（右对齐，朱红文字） */
-  level: { position: new Vec2(112, 22), size: new Size(60, 14), fontSize: T.fontSize.f10, color: T.ember[4] },
-  /** 血量条与血量文字（文字盖在条内居中，条加高到 14 才不裁字） */
-  hpBar: { position: new Vec2(34, 2), size: new Size(190, 14) },
-  hpText: { position: new Vec2(34, 2), size: new Size(120, 12), fontSize: T.fontSize.f10 },
-  /** 技能行（未配置技能则不渲染；稿 `.monster .skills i` 18×18 朱红薄底 + 内发光） */
-  skillRow: { position: new Vec2(62, -24), slotSize: 18, spacing: 3 },
-};
 
-//#endregion
 
-//#region 地面掉落物（世界内，挂在掉落点上）
 
-/**
- * 地面掉落物布局（子件坐标以掉落物节点中心为原点；节点锚点即图标中心）
- *
- * 名称行由若干「段」横向拼成（拼装见 ui/helpers/GameUiHelper.createDropItem）：
- * 装备 = 前缀 + 名称 + 后缀 三段着色，其余物品单行白字，可叠加物品再追加「x{数量}」段。
- * 装备的段文案与配色**与详情弹窗同源**（同走 configs/equipments.getEquipmentNameParts）——
- * 即前缀/名称用前缀色、后缀用后缀色，两处永远一致，不各写一份色表。
- */
-export const dropItemLayout = {
-  /** 图标默认尺寸 */
-  iconSize: new Size(40, 40),
-  /** 节点高度 = 图标高度 + 该值（下方多出的空间留给名称行） */
-  nodeExtraHeight: 14,
-  /** 图标相对节点中心的纵向偏移（= nodeExtraHeight / 2：图标偏上、名称落在下方） */
-  iconOffsetY: 7,
-  /** 名称行：位置相对图标下沿再往下偏 offsetY；字号 / 行高 / 各段之间的横向间距 */
-  name: {
-    offsetY: 3,
-    fontSize: T.fontSize.f10,
-    lineHeight: 12,
-    spacing: 2,
-  },
-  /** 非装备物品的名称颜色（装备按前后缀着色，见 configs/equipments 的两张配色表） */
-  nameColor: Color.WHITE,
-  /** 数量段颜色（可叠加物品的「x{数量}」） */
-  countColor: Color.WHITE,
-  /**
-   * 归属标记（#804）：名称行最左侧的圆形小头像 + 「XX的」前缀
-   *
-   * `avatarSize` 固定 32×32（比图标小一圈才不像第二个物品）；头像缺职业 / 性别时**不画空框**，
-   * 只留前缀（见 docs/18 §6.7）。前缀色刻意压暗：它是「这是谁的」的注解，不该比物品名更抢眼。
-   */
-  owner: {
-    avatarSize: new Size(32, 32),
-    /** 头像与前缀之间的间距（名称行内部的段间距仍取 name.spacing） */
-    avatarGap: 2,
-    prefixColor: T.text[2],
-  },
-};
-
-//#endregion
-
-//#region 屏幕正上方的提示
-
-/**
- * 浮动提示（消息/错误）：屏幕正上方显示后上浮淡出（#1370 起从屏幕中心上移）
- *
- * 位置账：`monsterInfoPanelLayout`（攻击目标面板）位置 (0, 484)、尺寸 276×80 →
- * 占 y 444~524、x ±138，顶在屏幕正上方，上边只剩 16px 放不下飘字（480×24）——
- * 落点定在**目标面板正下方**：起点 positionY、上浮到 risePositionY，与面板底边 444
- * 留 ~14px 间隙（> 描边 2px），480 宽飘字横在面板下但不重叠；
- * 无目标时就是屏幕正上方的自然位置。**改目标面板的位置/尺寸要同步看这里的间隙账**。
- */
-export const tipsLayout = {
-  size: new Size(480, 24),
-  fontSize: T.fontSize.f16,
-  /**
-   * 描边（Label 自带的 outline）
-   *
-   * 飘字压着深色或同色系的面板（登录页输入框之间那条深红装饰板就是典型）：
-   * 纯红 12 号字直接贴上去几乎读不出来。
-   * 统一加深色描边 + 提字号，任何底色上都读得清（#457）
-   */
-  outline: { width: 2, color: T.surface[0] },
-  /**
-   * 飘字起点纵坐标（相对屏幕中心；#1370 起在目标面板正下方，见本段顶部注释的间隙账）
-   * 面板底边 444 − 上浮目标 430 − 起点更靠下：起点放 396 留出上浮空间
-   */
-  positionY: 396,
-  /** 上浮目标位置（纵坐标）与上浮时长（秒） */
-  risePositionY: 430,
-  messageMoveDuration: 0.5,
-  errorMoveDuration: 0.3,
-  /** 淡出时长（秒） */
-  messageFadeDuration: 3,
-  errorFadeDuration: 1.5,
-  messageColor: Color.GREEN,
-  errorColor: Color.RED,
-  /** 自动战斗状态提示（跟随主角的矢量胶囊）：胶囊尺寸 / 圆角 / 字号（两个提示互斥不同显，无让位偏移） */
-  autoTipSize: new Size(140, 30),
-  autoTipRadius: 15,
-  autoTipFontSize: 14,
-  /**
-   * 状态点光晕（#1085：稿 `.autoflag .dot` 的 `box-shadow: 0 0 10px rgba(217,162,39,.8)`）
-   * Graphics 无模糊阴影：点色同色的一层大圆低透明近似（尺寸 = 光晕圆直径，alpha 取中段浓度）
-   */
-  autoTipDotGlowSize: new Size(22, 22),
-  autoTipDotGlowAlpha: 110,
-};
-
-//#endregion
-
-//#region 角色身上的挂件（世界内，坐标随角色、不参与屏幕适配）
-
-/**
- * 主角身上的挂件布局（子件坐标以主角节点原点为原点：锚点 (0.5, 0)、内容 40×70，原点在脚底）
- */
-export const roleShowLayout = {
-  /**
-   * 角色名称：显示在**人物区域正中间**，与怪物名称同一套口径（见 GameUiHelper.createMonsterName /
-   * createRoleName），不进头顶信息栏。纵坐标取 roleBody 高度的一半 = 身体几何中心，
-   * 由推导保证「正中间」；roleBody 改尺寸时自动跟随
-   */
-  name: { position: new Vec2(0, roleBody.size.height / 2), size: new Size(100, 12), fontSize: T.fontSize.f10, color: T.text[1] },
-  /** 战魂外显（勾选「外显」时挂载，随主角移动；动画帧自带大量透明边距，实际视觉尺寸更小） */
-  soul: { position: new Vec2(26, 62), size: new Size(72, 72), scale: { x: 0.1, y: 0.1 } },
-/**
- * 称号名牌（解锁后**常显**头顶，无开关；取代头部信息栏里写死的文字称号占位）。
- * 节点直接挂在**头部信息栏容器**里（与军衔红字/血条同一个 FlexCol，见 RoleDisplay.updateTitleShow；
- * 角色名称不在这个容器里 —— 它显示在人物区域正中间，见 roleShowLayout.name）：
- * 位置由该容器的纵向布局自动排列 —— 故这里不配坐标、也不缩放（按素材原始尺寸显示，帧原始 156×91 ~ 256×107）。
- * · siblingIndex：名牌在头部容器里的插入位置（0 = 最上）
- * · size：仅加载首帧前的占位尺寸（RAW 模式，帧到达后会被素材原始尺寸覆盖；进图前已预加载，通常一帧内就换掉）
- */
-  title: { siblingIndex: 0, size: new Size(260, 140) },
-  /**
-   * 军衔红字（头顶信息栏里的一行红字，排在血条之上 —— 即最早那版写死的文字称号占位所在的
-   * 位置，见 GameUiHelper.createHead 的子节点顺序）。
-   * 军衔没有素材，头顶这份就是它的全部外观：未授衔（rank = 0）时整行清空、不留视觉。
-   * 颜色刻意用红：军衔是「杀出来的功名」，与白色的角色名称、白色的血量文字区分开。
-   */
-  rank: { fontSize: T.fontSize.f10, size: new Size(100, 12), color: T.ember[3] },
-};
-
-//#endregion
-
-//#region 任务追踪栏（#396：左侧常驻，进行中的任务最多三条）
-
-/**
- * 任务追踪栏布局（逐值对照 04-hud 的 `.quests` 段）
- *
- * 位置固定在屏幕左侧、角色信息栏（左上）与聊天气泡（左上偏内）之下的空档：
- * 稿 `.quests{left:20px;top:300px;width:330px}` → 屏幕坐标 (-960+20+165, 540-300-12) = (-775, 228)？
- * 这里 position 是**标题行**的中心（标题高 24）：y = 540 - 300 - 12 = 228。
- * 行数上限三条 —— 再多就盖住地图了，剩下的去任务面板看。
- */
-export const questTrackerLayout = {
-  /** 标题行位置（屏幕坐标原点在中心；稿 `.quests .head` 中心 y = 230） */
-  position: new Vec2(-775, 230),
-  /** 命中区宽度（文字左对齐铺满） */
-  width: 330,
-  /** 标题行（稿 `.quests .head`：「任务」13px 金-4 + 计数 10px text-4 + 一条渐隐细线） */
-  head: {
-    height: 20,
-    title: "任务",
-    titleFontSize: T.fontSize.f13,
-    titleColor: T.gold[4],
-    titleSpacingX: 2,
-    /** 计数（`进行中 / 全部`，如 `3 / 8`）：标题右侧（稿中心 x = 计数中心 -888 → 偏移 32） */
-    countFontSize: T.fontSize.f10,
-    countColor: T.text[4],
-    countX: 32,
-    /** 渐隐细线：从标题右侧起铺到右缘前留出「详」按钮的位置（稿细线是 flex:1，按钮 24 宽 + 6 间距） */
-    rule: { startOffset: 52, endGap: 34, color: T.line[2] },
-    /**
-     * 「详」按钮（#1191，稿 `.quests .head .detail-btn`）：标题行右端 24×20，金框小键，
-     * 点击直达任务详情弹窗（整块点击仍是任务面板，两个入口并存）
-     */
-    detailButton: {
-      text: "详",
-      size: new Size(24, 20),
-      fontSize: T.fontSize.f11,
-    },
-  },
-  /** 每行高度（稿 `.qrow{height:24px}`） */
-  rowHeight: 24,
-  /** 标题行与首行之间距（稿 `.quests` 124 = 头 20 + 间距 8 + 4×24） */
-  rowGap: 8,
-  /** 最多显示几条（稿 4 行，超出显示「还有 N 条」） */
-  maxRows: 4,
-  fontSize: T.fontSize.f12,
-  /** 任务名颜色 / 进度颜色（可交付时整行转绿） */
-  nameColor: T.gold[4],
-  progressColor: T.text[3],
-  progressFontSize: T.fontSize.f11,
-  readyColor: T.jade,
-  /** 超出提示（{count} = 还有几条没显示） */
-  moreText: "还有 {count} 条任务，打开任务面板查看",
-  moreColor: T.text[4],
-  moreFontSize: T.fontSize.f11,
-  /** 行 hover 高亮（#1191，稿 `.qrow:hover`：amber 12% 淡染圆角底；触屏没有 hover，不画） */
-  rowHover: new Color(217, 162, 39, 31),
-  rowRadius: T.radius.r1,
-  /** 空态不显示任何东西（追踪栏占位也不留） */
-  texts: {
-    /** 进度格式：{done}/{total} */
-    progress: "{done}/{total}",
-    /** 可交付标记 */
-    ready: "可交付",
-  },
-};
-
-//#endregion
-
-//#region 消息记录（#1224：右下角常驻系统消息流水）
-
-/**
- * 消息记录面板（逐值对照 04-hud 的 `.mlog` 段）
- *
- * 稿 `.mlog{right:20px;bottom:18px;width:352px;height:272px}` → 屏幕坐标（原点在中心）：
- * 右缘 960-20=940、左缘 940-352=588（中心 x = 764）；下缘 -540+18=-522、上缘 -522+272=-250（中心 y = -386）。
- * 与左下聊天块镜像；**只收系统消息**（系统 / 获得 / 战斗 / 任务），聊天对话在左下聊天。
- */
-export const messageLogLayout = {
-  /** 面板尺寸（收起时高度变小；位置与配色（fill/border/radius/铆钉）在 prefab 的 Plate 节点上，#1361） */
-  size: new Size(352, 272),
-  /** 标题行（稿 `.mlog-head`：标题 13px 金-4 + 计数 + 3px 容量条 + 收起钮，高 32） */
-  head: {
-    height: 32,
-    /**
-     * 容量条（稿 `.capbar`：3px 细条，当前 312/1000 的占比）：
-     * 常色金阶、满格转朱红（即将清空）；宽度由「计数右缘 → 收起钮左缘」之间的剩余空间决定
-     */
-    bar: {
-      height: 3,
-      radius: 2,
-      bg: T.surface.sunken,
-      fill: T.gold[3],
-      full: T.ember[3],
-      gap: 8,
-    },
-    /** 收起钮（稿 `.chat-tools button` 22×22：点一下折到只剩标题行，再点展开） */
-    collapse: {
-      text: "▾",
-      expandText: "▴",
-      size: new Size(22, 22),
-      fontSize: T.fontSize.f10,
-      color: T.text[4],
-      hoverColor: T.gold[4],
-      fill: T.surface.input,
-      border: T.line[2],
-      radius: T.radius.r1,
-    },
-  },
-  /** 消息行（稿 `.mlog-msgs`：10 行、每行「时间 10px + 36×18 标签 + 11px 正文」） */
-  rows: {
-    /** 面板内可见行数（312 条里只画最近这 10 条，往上翻是弹窗的事 —— 本块只做流水回看） */
-    count: 10,
-    height: 21,
-    paddingX: 12,
-    /** 时间列宽 / 与标签的间距 / 标签与正文的间距 */
-    timeWidth: 30,
-    gap: 6,
-    tag: { width: 36, height: 18, fontSize: T.fontSize.f10, radius: T.radius.r1, fill: T.surface.input, border: T.line[2] },
-    text: { fontSize: T.fontSize.f11, color: T.text[2] },
-    time: { fontSize: T.fontSize.f10, color: T.text[4] },
-    /**
-     * 分类标签文案与色（#1229 个人流水七类）：
-     * 系统灰 / 任务金 / 获得翠绿 / 经验冷蓝 / 升级琥珀 / 货币暗金 / 成长朱红淡
-     * 七类都是两字，36px 宽的 chip 不用改（扩容分类不改编版式）
-     */
-    tagTexts: {
-      system: "系统",
-      quest: "任务",
-      gain: "获得",
-      exp: "经验",
-      level: "升级",
-      money: "货币",
-      growth: "成长",
-    },
-    tagColors: {
-      system: T.text[3],
-      quest: T.gold[4],
-      gain: T.jade,
-      exp: T.frost,
-      level: T.amber,
-      money: T.gold[3],
-      growth: T.ember[4],
-    },
-    /** 空态（本次上线还没有任何流水） */
-    emptyText: "暂无记录",
-    emptyColor: T.text[4],
-  },
-  /** 底部注释（稿 `.mlog-foot`：左「个人流水 · 不含聊天对话」+ 右「满 1000 条自动清空 · 重新累计」） */
-  foot: {
-    height: 28,
-    paddingX: 12,
-    fontSize: T.fontSize.f10,
-    ruleColor: T.surface[0],
-    left: "个人流水 · 不含聊天对话",
-    right: "满 1000 条自动清空 · 重新累计",
-    leftColor: T.text[4],
-    rightColor: T.text[3],
-  },
-};
-
-//#endregion
-
-//#region NPC 头顶任务标记（#396：可接 ! / 可交付 ?）
-
-/**
- * NPC 头顶的任务标记
- *
- * 不挂在 NPC 节点里：那个节点是纵向 FlexCol（名字 + 立绘），塞进去会被布局重排。
- * 做法是在地图层单独放一个标签节点，位置 = NPC 世界坐标 + offset（NPC 节点高 170、
- * 锚点在脚下 #1451，名字在最上面一行，标记在容器顶上方一点）。
- */
-export const questNpcMarkLayout = {
-  name: "quest_npc_mark",
-  /** 相对 NPC 节点原点（脚下）的偏移（NPC 静止不动，故不需要跟随）；头顶高度不变：85 + 96 = 181 */
-  offset: new Vec2(0, 181),
-  size: new Size(40, 26),
-  fontSize: T.fontSize.f20,
-  availableColor: T.gold[4],
-  readyColor: T.jade,
-  /** 标记字符（! 可接 / ? 可交付；两个都没有就整块隐藏） */
-  texts: { available: "!", ready: "?" },
-};
-
-//#endregion

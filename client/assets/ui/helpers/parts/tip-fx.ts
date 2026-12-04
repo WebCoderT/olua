@@ -15,7 +15,31 @@ import { markClickThrough } from "../../utils/input/UiHit";
 import LayerManager from "../../core/LayerManager";
 import MessageLogStore from "../../core/MessageLogStore";
 import type { MessageLogCategory } from "../../core/MessageLogStore";
-import { tipsLayout, T, uiTheme } from "../../../configs/hudLayout";
+import { T, uiTheme } from "../../../configs/hudLayout";
+
+/**
+ * 浮动提示样式（#1861 内联，原 configs/layout/hud.tipsLayout）：
+ * 飘字是运行时生成的屏幕元素（无 prefab 载体）。导出给 Login / RoleSelector /
+ * AutoBattleTipView 复用同一组时长与尺寸 —— 飘字的动效账只有一份。
+ */
+export const TIPS = {
+  size: new Size(480, 24),
+  fontSize: T.fontSize.f16,
+  outline: { width: 2, color: T.surface[0] },
+  positionY: 396,
+  risePositionY: 430,
+  messageMoveDuration: 0.5,
+  errorMoveDuration: 0.3,
+  messageFadeDuration: 3,
+  errorFadeDuration: 1.5,
+  messageColor: Color.GREEN,
+  errorColor: Color.RED,
+  autoTipSize: new Size(140, 30),
+  autoTipRadius: 15,
+  autoTipFontSize: 14,
+  autoTipDotGlowSize: new Size(22, 22),
+  autoTipDotGlowAlpha: 110,
+};
 import { createGlassPlate } from "./dialog-builder";
 import { createVectorDot } from "./role-parts";
 
@@ -48,12 +72,12 @@ let damageTextSeq = 0;
    */
 export function createErrorTip(name: string, params?: TextParams) {
     // 错误提示不进消息记录（log = null）：校验反馈是「刚才那次操作」的，不是系统流水
-    createFloatingTip(name, getText(name, params), tipsLayout.errorColor, tipsLayout.errorMoveDuration, tipsLayout.errorFadeDuration, null);
+    createFloatingTip(name, getText(name, params), TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration, null);
   }
 
   /** 错误提示（文案直接给定：服务端返回的提示语属于「数据」，不是界面固定文案） */
 export function createErrorTipText(text: string) {
-    createFloatingTip("error_tip", text, tipsLayout.errorColor, tipsLayout.errorMoveDuration, tipsLayout.errorFadeDuration, null);
+    createFloatingTip("error_tip", text, TIPS.errorColor, TIPS.errorMoveDuration, TIPS.errorFadeDuration, null);
   }
 
   /**
@@ -64,12 +88,12 @@ export function createErrorTipText(text: string) {
    *   流水已由角色差分覆盖同一件事时用，例如拾取：进包那一刻 role-delta-log 会记「获得 X ×N」）
    */
 export function createTip(name: string, params?: TextParams, category: MessageLogCategory | null = "system") {
-    createFloatingTip(name, getText(name, params), tipsLayout.messageColor, tipsLayout.messageMoveDuration, tipsLayout.messageFadeDuration, category);
+    createFloatingTip(name, getText(name, params), TIPS.messageColor, TIPS.messageMoveDuration, TIPS.messageFadeDuration, category);
   }
 
   /** 普通提示（文案直接给定：同上，用于服务端返回的提示语） */
 export function createTipText(text: string, category: MessageLogCategory | null = "system") {
-    createFloatingTip("message_tip", text, tipsLayout.messageColor, tipsLayout.messageMoveDuration, tipsLayout.messageFadeDuration, category);
+    createFloatingTip("message_tip", text, TIPS.messageColor, TIPS.messageMoveDuration, TIPS.messageFadeDuration, category);
   }
 
   /**
@@ -91,20 +115,20 @@ export function createFloatingTip(
     log: MessageLogCategory | null = "system",
   ) {
     if (log) MessageLogStore.push(log, text);
-    const tip = UiHelper.createTipLabel(name, text, color, tipsLayout.fontSize, tipsLayout.size);
-    // 落点：屏幕正上方（目标面板正下方，间隙账见 configs/layout/hud.tipsLayout，#1370）
-    tip.setPosition(0, tipsLayout.positionY, 0);
+    const tip = UiHelper.createTipLabel(name, text, color, TIPS.fontSize, TIPS.size);
+    // 落点：屏幕正上方（目标面板正下方，间隙账见本文件 TIPS 注释，#1370）
+    tip.setPosition(0, TIPS.positionY, 0);
     // 描边：飘字常压着深色/同色面板（登录页那条深红装饰板），
-    // 不加描边的纯色小字基本读不出来（见 tipsLayout.outline 与 #457）
+    // 不加描边的纯色小字基本读不出来（见 TIPS.outline 与 #457）
     const label = tip.getComponent(Label);
     if (label) {
       label.enableOutline = true;
-      label.outlineWidth = tipsLayout.outline.width;
-      label.outlineColor = tipsLayout.outline.color;
+      label.outlineWidth = TIPS.outline.width;
+      label.outlineColor = TIPS.outline.color;
     }
     // 飘字是临时装饰（屏幕上方上浮 1~3 秒，拾取/提示时高频出现），标为点击穿透：不遮挡世界点击
     markClickThrough(tip);
-    floatUpFade(tip, moveDuration, tipsLayout.risePositionY, fadeDuration);
+    floatUpFade(tip, moveDuration, TIPS.risePositionY, fadeDuration);
     mountFloatingTip(tip);
   }
 
@@ -116,7 +140,7 @@ export function createFloatingTip(
    * 既不渲染也不跟随任何东西，玩家看不到任何提示（服务端返回的「账号或密码错误」这类提示会全丢）。
    *
    * 但只换挂载点还不够，**坐标口径是第二层坑**：飘字的坐标以**屏幕中心为原点**设计
-   * （见 configs/layout/hud.tipsLayout：起点 (0, positionY)、上浮到 (0, risePositionY)），这套口径在游戏内成立
+   * （见 TIPS：起点 (0, positionY)、上浮到 (0, risePositionY)），这套口径在游戏内成立
    * 是因为 UILayer 被 LayerManager.move 搬到角色位置上（= 屏幕中心）。挂在**场景根**上时局部 (0, 0)
    * 是**世界原点**，而登录 / 选角的 UI 相机是 Canvas 的子节点、世界位置在 Canvas 中心（约设计尺寸的一半），
    * 于是飘字被摆到相对相机中心偏了「半个屏幕」的地方 —— 正好压在屏幕左下角顶点上，大半个在屏外。
@@ -146,7 +170,7 @@ export function mountFloatingTip(tip: Node) {
   /**
    * 创建自动战斗提示动画节点（"自动战斗中/自动寻路中"，屏幕中间循环播放的图集帧动画）
    * 帧来自 TexturePacker 图集且各帧源画布尺寸一致（800×800，内容居中），
-   * 用 tipsLayout.autoTipSize 的自定义尺寸 + 不裁剪：每帧都按源画布等比缩放到该尺寸，
+   * 用 TIPS.autoTipSize 的自定义尺寸 + 不裁剪：每帧都按源画布等比缩放到该尺寸，
    * 逐帧内容位置与缩放比稳定不抖动（若裁剪，各帧裁剪矩形不同会被拉伸成不同缩放比而抖动）
    * 节点默认隐藏，帧动画由调用方通过 AnimationHelper.playLoopWithFrames 装载
    */
@@ -157,20 +181,20 @@ export function mountFloatingTip(tip: Node) {
    * @param accent 描边与文字的强调色（战斗 = 金、寻路 = 灰）
    */
 export function createAutoBattleTip(name: string, text: string, accent: Color): Node {
-    const node = UiHelper.createNode(name, new Vec2(), tipsLayout.autoTipSize);
-    node.addChild(createGlassPlate(`${name}_plate`, tipsLayout.autoTipSize, tipsLayout.autoTipRadius, accent));
+    const node = UiHelper.createNode(name, new Vec2(), TIPS.autoTipSize);
+    node.addChild(createGlassPlate(`${name}_plate`, TIPS.autoTipSize, TIPS.autoTipRadius, accent));
     // 状态点光晕垫在点下面（稿 `.autoflag .dot` 的 box-shadow 0 0 10px：Graphics 无模糊，大圆低透明近似）
-    const dotPosition = new Vec2(-tipsLayout.autoTipSize.width / 2 + 16, 0);
+    const dotPosition = new Vec2(-TIPS.autoTipSize.width / 2 + 16, 0);
     node.addChild(
       createVectorDot(
         `${name}_dot_glow`,
-        new Color(accent.r, accent.g, accent.b, tipsLayout.autoTipDotGlowAlpha),
+        new Color(accent.r, accent.g, accent.b, TIPS.autoTipDotGlowAlpha),
         dotPosition,
-        tipsLayout.autoTipDotGlowSize,
+        TIPS.autoTipDotGlowSize,
       ),
     );
     node.addChild(createVectorDot(`${name}_dot`, accent, dotPosition, new Size(8, 8)));
-    node.addChild(UiHelper.createLabel(`${name}_label`, text, accent, tipsLayout.autoTipFontSize, new Vec2(6, 0), new Size(tipsLayout.autoTipSize.width - 28, tipsLayout.autoTipSize.height)));
+    node.addChild(UiHelper.createLabel(`${name}_label`, text, accent, TIPS.autoTipFontSize, new Vec2(6, 0), new Size(TIPS.autoTipSize.width - 28, TIPS.autoTipSize.height)));
     node.active = false;
     return node;
   }
