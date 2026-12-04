@@ -1707,6 +1707,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 174
+      },
+      {
         "__id__": 134
       },
       {
@@ -2144,5 +2147,21 @@
       "_atlas"
     ],
     "value": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "FootRule",
+    "targetInfo": {
+      "__id__": 173
+    }
   }
 ]

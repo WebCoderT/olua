@@ -1276,6 +1276,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 442
+      },
+      {
         "__id__": 87
       },
       {
@@ -1956,6 +1959,9 @@
     "mountedComponents": [],
     "propertyOverrides": [
       {
+        "__id__": 444
+      },
+      {
         "__id__": 149
       },
       {
@@ -2404,6 +2410,9 @@
     "mountedChildren": [],
     "mountedComponents": [],
     "propertyOverrides": [
+      {
+        "__id__": 446
+      },
       {
         "__id__": 191
       },
@@ -5403,6 +5412,54 @@
       "g": 226,
       "b": 204,
       "a": 82
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "og4M7k7m/DQq+utbzSjkxY"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "Panel",
+    "targetInfo": {
+      "__id__": 441
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "small_map_image",
+    "targetInfo": {
+      "__id__": 443
+    }
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "gT8WavZiZHzVI9MtXnchpt"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "small_map_grid",
+    "targetInfo": {
+      "__id__": 445
     }
   }
 ]
