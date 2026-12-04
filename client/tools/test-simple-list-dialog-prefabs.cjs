@@ -79,9 +79,10 @@ try {
 
   // 四个布局块（只取尺寸与滚动区几何 —— 它们决定 Layout 行为）
   const skillListBlock = blockOf(characterConfig, "skillListDialogLayout");
-  const autoUseBlock = blockOf(economyConfig, "autoUseDialogLayout");
-  // #1869：warehouseDialogLayout 配置已删，仓库几何改读 gen-simple-list 的 WarehouseDialog region 快照
-  const warehouseGen = sliceOf(read("tools/gen-simple-list-dialog-prefabs.cjs"), "WarehouseDialog");
+  // #1871：autoUseDialogLayout 配置已删，自动使用几何改读 gen-simple-list 的 AutoUseDialog region 快照
+  const genSimpleSrc = read("tools/gen-simple-list-dialog-prefabs.cjs");
+  const autoUseGen = sliceOf(genSimpleSrc, "AutoUseDialog");
+  const warehouseGen = sliceOf(genSimpleSrc, "WarehouseDialog");
 
   const skillList = {
     width: num(skillListBlock, /size: new Size\((\d+), \d+\)/, "skillListDialogLayout.size.width"),
@@ -90,12 +91,12 @@ try {
     listHeight: num(skillListBlock, /list: \{ name: "skill_list", position: new Vec2\(0, -?\d+\), size: new Size\(\d+, (\d+)\)/, "skillListDialogLayout.list.size.height"),
   };
   const autoUse = {
-    width: num(autoUseBlock, /size: new Size\((\d+), \d+\)/, "autoUseDialogLayout.size.width"),
-    height: num(autoUseBlock, /size: new Size\(\d+, (\d+)\)/, "autoUseDialogLayout.size.height"),
-    listWidth: num(autoUseBlock, /name: "auto_use_list",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\((\d+),/, "autoUseDialogLayout.list.size.width"),
-    listHeight: num(autoUseBlock, /name: "auto_use_list",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\(\d+, (\d+)\)/, "autoUseDialogLayout.list.size.height"),
-    rowSpacing: num(autoUseBlock, /rowHeight: 24,\n    rowSpacing: (\d+),/, "autoUseDialogLayout.list.rowSpacing"),
-    padding: num(autoUseBlock, /padding: (\d+),\n    rowHeight: 24,/, "autoUseDialogLayout.list.padding"),
+    width: num(autoUseGen, /const W = (\d+);/, "W"),
+    height: num(autoUseGen, /const H = (\d+);/, "H"),
+    listWidth: num(autoUseGen, /const LIST = \{ width: (\d+),/, "LIST.width"),
+    listHeight: num(autoUseGen, /const LIST = \{ width: \d+, height: (\d+),/, "LIST.height"),
+    rowSpacing: num(autoUseGen, /const LIST = \{[^}]*rowSpacing: (\d+)/, "LIST.rowSpacing"),
+    padding: num(autoUseGen, /const LIST = \{[^}]*padding: (\d+),/, "LIST.padding"),
   };
   const warehouse = {
     width: num(warehouseGen, /const W = (\d+);/, "W"),

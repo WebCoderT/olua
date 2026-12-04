@@ -11,10 +11,9 @@
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
  * prefab 只留真实静态件，格子 / 卡片 / 勾选行都是运行时铺。
  *
- * 几何与配色：prefab 为视觉真相源（#1869 起 bagDialogLayout 配置已删）；其余取
- * `configs/layout/dialogs/economy.ts` 的 autoRecycleDialogLayout、`character.ts` 的
- * fashionDialogLayout、`configs/layout/panels.ts` 的 bagGridLayout、`tokens.ts` 配色，
- * 本文件只做落盘需要的常量快照（与批 2b / 2c / 3a 同一口径）。
+ * 几何与配色：prefab 为视觉真相源（#1869 起 bagDialogLayout、#1871 起 autoRecycleDialogLayout
+ * 配置已删）；其余取 `character.ts` 的 fashionDialogLayout、`configs/layout/panels.ts` 的
+ * bagGridLayout、`tokens.ts` 配色，本文件只做落盘需要的常量快照（与批 2b / 2c / 3a 同一口径）。
  *
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
  */
@@ -184,7 +183,7 @@ function buildFashion() {
 
 //#endregion
 
-//#region AutoRecycleDialog（economy.ts 的 autoRecycleDialogLayout）
+//#region AutoRecycleDialog（#1871 起配置已删，快照常量即几何真相）
 /**
  * 自动回收：说明行 + 部位×等级段勾选清单 + 底部「一键回收」
  *
@@ -196,10 +195,10 @@ function buildAutoRecycle() {
   const b = new PrefabBuilder("AutoRecycleDialog");
   const W = 520;
   const H = 460;
-  /** 说明行（layout.hint）与清单（layout.list） */
+  /** 说明行与清单（几何真相，prefab 落盘用） */
   const HINT = { x: 0, y: 130, width: 478, height: 16, fontSize: 11 };
   const LIST = { width: 478, height: 265, x: 0, y: -23, padding: 3, rowHeight: 24, rowSpacing: 3, columns: 3, columnGap: 6 };
-  /** 节标题（layout.sectionTitle：26 高 / f13）与「一键回收」（160×36 @ -98,-206） */
+  /** 节标题（26 高 / f13）与「一键回收」（160×36，按钮在左、右侧留给运行时开关） */
   const SECTION = { height: 26, fontSize: 13 };
   const BUTTON = { x: -40, y: -207, width: 160, height: 36 };
   const cellWidth = (LIST.width - LIST.padding * 2 - LIST.columnGap * (LIST.columns - 1)) / LIST.columns;

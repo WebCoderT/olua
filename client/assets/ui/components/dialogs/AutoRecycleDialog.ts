@@ -14,9 +14,32 @@ import {
   recycleLevelBands,
 } from "../../../configs/equipments";
 import type { EQUIPMENT_TYPE } from "../../../types/good";
-import {autoRecycleDialogLayout} from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
+import { T } from "../../../configs/layout/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
+
+/**
+ * 弹窗骨架与运行时几何（原 configs/layout/dialogs/economy.ts 的 autoRecycleDialogLayout，#1871 内联）
+ *
+ * 静态件（说明行 / 清单滚动区 / 一键回收键）已全部烘进 `AutoRecycleDialog.prefab`
+ * （几何真相在 gen-grid-dialog-prefabs.cjs 的快照常量），这里只剩三类运行时值：
+ * - openFrame 外壳三样 + 两步确认超时（行为数值）；
+ * - 清单几何：节标题行与勾选网格由 `appendCheckGrid` 运行时生成，宽 / 行高 / 列网格照旧；
+ * - 底部「自动回收」开关：运行时 CheckRow（不进 prefab），几何也在这里。
+ */
+const AUTO_RECYCLE_FRAME = {
+  name: "auto_recycle_dialog",
+  title: getText("auto_recycle_title"),
+  size: new Size(520, 460),
+  /** 部位 × 等级段清单（内容宽 = width − padding×2；一行三列 #1304；滚动区四边留 padding 防首行贴裁剪线） */
+  list: { width: 478, padding: 3, columns: 3, columnGap: 6, rowHeight: 24, fontSize: T.fontSize.f12, color: T.text[1] },
+  /** 部位节标题行（标题 = 部位名，勾选行都归在它下面） */
+  sectionTitle: { height: 26, fontSize: T.fontSize.f13, color: T.gold[3] },
+  /** 「自动回收」开关：开启后背包满时一次性回收勾选的装备（按钮在左、开关在右） */
+  toggle: { name: "auto_recycle_toggle_row", position: new Vec2(120, -207), width: 140, height: 36, fontSize: T.fontSize.f12, color: T.text[1] },
+  /** 「一键回收」两步确认超时（毫秒） */
+  confirmTimeout: 3000,
+};
 
 /**
  * 自动回收弹窗（#1289 重做；原 #1278 的「全部装备 + 可卖物品清单」下线）
@@ -52,9 +75,9 @@ export default class AutoRecycleDialog extends BaseDialog {
   open() {
     this.openFrame(
       {
-        name: autoRecycleDialogLayout.name,
-        title: autoRecycleDialogLayout.title,
-        size: autoRecycleDialogLayout.size,
+        name: AUTO_RECYCLE_FRAME.name,
+        title: AUTO_RECYCLE_FRAME.title,
+        size: AUTO_RECYCLE_FRAME.size,
       },
       (dialog) => this.build(dialog),
     );
@@ -77,16 +100,20 @@ export default class AutoRecycleDialog extends BaseDialog {
     if (!content) return;
     this.listContent = content;
     this.buildList(content, role.id, selection);
-    // 底部「自动回收」开关（运行时 CheckRow：自带勾选态与点击切换，不进 prefab；两条路径共用）
-    const layout = autoRecycleDialogLayout;
+    // 底部「自动回收」开关（运行时 CheckRow：自带勾选态与点击切换，不进 prefab）
     const toggleRow = new CheckRow(
-      layout.autoToggle.name,
+      AUTO_RECYCLE_FRAME.toggle.name,
       getText("label_bag_auto_recycle"),
       AutoBagPrefs.getAutoRecycle(role.id),
-      { width: layout.autoToggle.width, height: layout.autoToggle.height, fontSize: layout.autoToggle.fontSize, color: layout.autoToggle.color },
+      {
+        width: AUTO_RECYCLE_FRAME.toggle.width,
+        height: AUTO_RECYCLE_FRAME.toggle.height,
+        fontSize: AUTO_RECYCLE_FRAME.toggle.fontSize,
+        color: AUTO_RECYCLE_FRAME.toggle.color,
+      },
       (checked) => AutoBagPrefs.setAutoRecycle(role.id, checked),
     );
-    toggleRow.setPosition(layout.autoToggle.position.x, layout.autoToggle.position.y, 0);
+    toggleRow.setPosition(AUTO_RECYCLE_FRAME.toggle.position.x, AUTO_RECYCLE_FRAME.toggle.position.y, 0);
     dialog.addChild(toggleRow);
   }
 
@@ -118,7 +145,6 @@ export default class AutoRecycleDialog extends BaseDialog {
    * 部位按管理端槽位排序，没有装备数据的部位不出现；节标题独占一行，节内等级段一行三列（#1304）。
    */
   private buildList(content: Node, roleId: string, selection: BagRecycleSelection) {
-    const layout = autoRecycleDialogLayout;
     const bands = recycleLevelBands();
     const slots = Array.from(equipmentSlotOrder.keys())
       .sort((a, b) => (equipmentSlotOrder.get(a) ?? 0) - (equipmentSlotOrder.get(b) ?? 0))
@@ -129,10 +155,10 @@ export default class AutoRecycleDialog extends BaseDialog {
         UiHelper.createLabel(
           `${AutoRecycleDialog.ROW_PREFIX}title_${slot}`,
           slotLabel,
-          layout.sectionTitle.color,
-          layout.sectionTitle.fontSize,
+          AUTO_RECYCLE_FRAME.sectionTitle.color,
+          AUTO_RECYCLE_FRAME.sectionTitle.fontSize,
           new Vec2(0, 0),
-          new Size(layout.list.size.width - layout.list.padding * 2, layout.sectionTitle.height),
+          new Size(AUTO_RECYCLE_FRAME.list.width - AUTO_RECYCLE_FRAME.list.padding * 2, AUTO_RECYCLE_FRAME.sectionTitle.height),
         ),
       );
       // 一行三列（#1304）：节标题仍独占一行，节内的等级段按三列铺开
@@ -145,12 +171,12 @@ export default class AutoRecycleDialog extends BaseDialog {
           checked: (selection.slots[slot] ?? []).indexOf(band.min) !== -1,
         })),
         spec: {
-          width: layout.list.size.width - layout.list.padding * 2,
-          columns: layout.list.columns,
-          columnGap: layout.list.columnGap,
-          rowHeight: layout.list.rowHeight,
-          fontSize: layout.list.fontSize,
-          color: layout.list.color,
+          width: AUTO_RECYCLE_FRAME.list.width - AUTO_RECYCLE_FRAME.list.padding * 2,
+          columns: AUTO_RECYCLE_FRAME.list.columns,
+          columnGap: AUTO_RECYCLE_FRAME.list.columnGap,
+          rowHeight: AUTO_RECYCLE_FRAME.list.rowHeight,
+          fontSize: AUTO_RECYCLE_FRAME.list.fontSize,
+          color: AUTO_RECYCLE_FRAME.list.color,
         },
         onToggle: () => this.persist(roleId, this.currentSelection()),
       });
@@ -213,7 +239,7 @@ export default class AutoRecycleDialog extends BaseDialog {
       this.setRecycleText(getText("label_bag_recycle_confirm"));
       GameUiHelper.createTip("bag_recycle_confirm_tip", { count: summary.count, price: summary.totalPrice });
       this.clearTimer();
-      this.recycleConfirmTimer = setTimeout(() => this.resetRecycleButton(), autoRecycleDialogLayout.recycleButton.confirmTimeout);
+      this.recycleConfirmTimer = setTimeout(() => this.resetRecycleButton(), AUTO_RECYCLE_FRAME.confirmTimeout);
       return;
     }
     this.resetRecycleButton();

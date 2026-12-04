@@ -80,12 +80,16 @@ export const uiTexts = {
   auto_recycle_scan_tip: "自动回收 {count} 件，获得 {price} 绑定元宝",
   /** #1289：等级段选项文案（段规则见 configs/equipments.recycleLevelBands） */
   auto_recycle_band: "{min}-{max}级",
-  /** 自动回收弹窗的说明行（#1289 重做：按部位 × 等级段勾选 + 开关授权） */
+  /** 自动回收弹窗的说明行（#1289 重做：按部位 × 等级段勾选 + 开关授权；文字烘在 prefab） */
   auto_recycle_hint: "按部位和等级区间勾选，打开「自动回收」后，背包放满时符合条件的装备会一次性回收成绑定元宝",
+  /** 自动回收弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1871） */
+  auto_recycle_title: "自动回收",
   /** 自动回收弹窗内「一键回收」按钮（按当前勾选清单立即执行，保留两步确认） */
   label_auto_recycle_now: "一键回收",
-  /** 自动使用弹窗的说明行 */
+  /** 自动使用弹窗的说明行（文字烘在 prefab） */
   auto_use_hint: "勾选后：背包里只要有就自动使用（药品血蓝不满才喝）",
+  /** 自动使用弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1871） */
+  auto_use_title: "自动使用",
   /** 自动使用弹窗清单空态（配置里没有可使用物品） */
   auto_use_empty_list: "暂无可使用的物品",
   /** 自动使用一次扫描的批量结果（#1304：一次请求用掉多件，只飘一条合计） */
