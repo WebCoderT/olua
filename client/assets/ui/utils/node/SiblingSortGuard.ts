@@ -103,7 +103,3 @@ export function installSiblingSortGuard(): void {
   }
 }
 
-/** 复位打印记录（只给单测用，运行时不调用） */
-export function resetSiblingSortGuardReports(): void {
-  reported.clear();
-}

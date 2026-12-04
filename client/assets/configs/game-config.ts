@@ -499,15 +499,6 @@ export function applyTitleRows(rows: TitleRow[]): void {
   rebuildTitleUpgradeChain();
 }
 
-/**
- * 称号表里有多少档（快照到达前为 0）
- *
- * **不是升级链的上限**：链可能只开放了其中几档（见 `titleUpgradeChain`），
- * 「还能不能升级」一律问 `nextTitleUpgrade(role.title).kind`。
- */
-export function titleMaxLevel(): number {
-  return titleLevels.length;
-}
 
 /**
  * 称号属性列表的显示名与顺序（称号弹窗右侧面板，与战魂同一套短名）
@@ -609,10 +600,6 @@ export function applySoulRows(rows: SoulRow[]): void {
   rebuildSoulUpgradeChain();
 }
 
-/** 战魂表内的最大阶数（快照到达前为 0；「还能不能升」问 nextSoulUpgrade） */
-export function soulMaxLevel(): number {
-  return soulLevels.length;
-}
 
 /**
  * 战魂属性列表的显示名与顺序（战魂弹窗右侧面板）
@@ -1771,12 +1758,6 @@ export const QUEST_OBJECTIVE_LABELS: Record<string, string> = {
   collect: "收集物品",
 };
 
-/** 任务类型的中文名 */
-export const QUEST_KIND_LABELS: Record<string, string> = {
-  main: "主线",
-  daily: "日常",
-  weekly: "周常",
-};
 
 //#endregion
 

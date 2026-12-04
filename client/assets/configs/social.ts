@@ -43,17 +43,6 @@ export const RELATION = {
 
 export type RelationKind = (typeof RELATION)[keyof typeof RELATION];
 
-/** 判定优先级（**从高到低**；`resolveRelation` 按这个顺序取第一个命中的） */
-export const RELATION_PRIORITY: RelationKind[] = [
-  RELATION.SELF,
-  RELATION.BLOCK,
-  RELATION.ENEMY,
-  RELATION.PARTY,
-  RELATION.GUILD,
-  RELATION.FRIEND,
-  RELATION.MAP,
-  RELATION.NORMAL,
-];
 
 /**
  * 关系配色（名字颜色）
