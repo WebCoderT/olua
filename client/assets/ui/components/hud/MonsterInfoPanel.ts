@@ -1,8 +1,9 @@
 import { Color, instantiate, isValid, Label, Node, Prefab, UITransform } from "cc";
-import { monsterInfoPanelLayout, T } from "../../../configs/hudLayout";
+import { T } from "../../../configs/hudLayout";
 import MonsterManager from "../../core/MonsterManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import MonsterInfoPanelView from "./MonsterInfoPanelView";
+import { MONSTER_PANEL } from "../../helpers/parts/monster-parts";
 
 /** 面板背景节点名（旧路径重建动态内容时保留） */
 const BACKGROUND_NAME = "monster_info_background";
@@ -16,6 +17,9 @@ const BACKGROUND_NAME = "monster_info_background";
  * 血量文字在 prefab，换目标只改文案与液面（不再清空重建）；**头像与技能行仍运行时生成**
  * （头像帧、技能清单随怪物变）。缺注入或缺件时退回旧的「每次全量重建」路径。
  */
+/** 面板固定位置（屏幕上方居中；静态定位，非样式） */
+const PANEL_POSITION = { x: 0, y: 484 };
+
 export default class MonsterInfoPanel extends Node {
   /** 由 Game 场景在 start 时注入（同其它 HUD 固定件口径，不走 resources.load） */
   private static prefab: Prefab | null = null;
@@ -32,14 +36,17 @@ export default class MonsterInfoPanel extends Node {
 
   constructor(target: Node) {
     super("monster_info");
-    // 面板尺寸 / 位置是配置固定值（底板的矢量玻璃板在 prefab 里）
-    this.addComponent(UITransform).setContentSize(monsterInfoPanelLayout.size);
-    this.setPosition(monsterInfoPanelLayout.position.x, monsterInfoPanelLayout.position.y, 0);
+    // 位置固定在屏幕上方（静态定位）；尺寸真相 = prefab 实例（prefab 改尺寸即生效）
+    const transform = this.addComponent(UITransform);
+    this.setPosition(PANEL_POSITION.x, PANEL_POSITION.y, 0);
     this.view = MonsterInfoPanel.mount(this);
-    if (!this.view) {
-      // 旧路径：底板现拼（尺寸/边框/底色见 configs）
-      const layout = monsterInfoPanelLayout;
-      this.addChild(GameUiHelper.createGlassPlate(BACKGROUND_NAME, layout.size, 6, layout.border, layout.fill));
+    if (this.view) {
+      const instanceSize = this.view.node.getComponent(UITransform)?.contentSize;
+      if (instanceSize && instanceSize.width > 0) transform.setContentSize(instanceSize);
+    } else {
+      // 旧路径：底板现拼（尺寸/边框/底色见 MONSTER_PANEL）
+      transform.setContentSize(MONSTER_PANEL.size);
+      this.addChild(GameUiHelper.createGlassPlate(BACKGROUND_NAME, MONSTER_PANEL.size, 6, MONSTER_PANEL.border, MONSTER_PANEL.fill));
     }
     this.select(target);
   }
@@ -66,7 +73,7 @@ export default class MonsterInfoPanel extends Node {
   select(target: Node) {
     this.target = target;
     const monster = isValid(target) ? MonsterManager.getMonsterData(target) : null;
-    const layout = monsterInfoPanelLayout;
+    const layout = MONSTER_PANEL;
     this.clearContent();
     if (!monster) return;
     // 左侧头像（帧随怪物变 → 始终运行时生成）

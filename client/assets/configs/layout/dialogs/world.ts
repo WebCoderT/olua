@@ -199,7 +199,7 @@ export const mapPreviewDialogLayout = {
     npcLabelFontSize: 12,
     /**
      * NPC 名称描边（预览底图有亮有暗：红字贴亮石板上会糊、贴暗地上会闷，
-     * 加深色描边后任何底图都读得清 —— 同 tipsLayout.outline 的口径）
+     * 加深色描边后任何底图都读得清 —— 同 tip-fx TIPS.outline 的口径）
      */
     npcLabelOutline: { width: 2, color: T.surface[0] },
     /** NPC 名称与白点的间距（像素：文字底边到白点边缘的距离） */

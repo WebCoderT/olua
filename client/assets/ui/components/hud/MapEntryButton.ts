@@ -9,7 +9,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * rail 的 7 颗入口按钮（世界/线路/排行榜/成就/消息/设置/声音）样式完全同构、只差文案，
  * 版式只有一份在 `ui/prefabs/hud/MapEntryButton.prefab`（同 #1387 GrowthEntryButton 口径：
- * 一份通用样式 prefab + 运行时按 `smallMapLayout.entries` 实例化 N 份，调用处只写文字）。
+ * 一份通用样式 prefab + 运行时按 `smallMapEntries.entries` 实例化 N 份，调用处只写文字）。
  *
  * 静态外观（底色 / 描边 / 圆角）由本组件画在自身 Graphics 上并**随 prefab 序列化**
  * （`executeInEditMode`：编辑器里也执行绘制，prefab 所见即运行时所得）；

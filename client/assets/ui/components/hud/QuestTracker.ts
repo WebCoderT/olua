@@ -5,7 +5,38 @@ import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
-import { questTrackerLayout as layout } from "../../../configs/hudLayout";
+import { T } from "../../../configs/hudLayout";
+
+const LAYOUT = { /* #1861 内联（原 configs/layout/hud.questTrackerLayout）：行与 hover 底是运行时生成，样式没有 prefab 载体 */
+  position: new Vec2(-775, 230),
+  width: 330,
+  head: {
+    height: 20,
+    title: "\u4efb\u52a1",
+    titleFontSize: T.fontSize.f13,
+    titleColor: T.gold[4],
+    titleSpacingX: 2,
+    countFontSize: T.fontSize.f10,
+    countColor: T.text[4],
+    countX: 32,
+    rule: { startOffset: 52, endGap: 34, color: T.line[2] },
+    detailButton: { text: "\u8be6", size: new Size(24, 20), fontSize: T.fontSize.f11 },
+  },
+  rowHeight: 24,
+  rowGap: 8,
+  maxRows: 4,
+  fontSize: T.fontSize.f12,
+  nameColor: T.gold[4],
+  progressColor: T.text[3],
+  progressFontSize: T.fontSize.f11,
+  readyColor: T.jade,
+  moreText: "\u8fd8\u6709 {count} \u6761\u4efb\u52a1\uff0c\u6253\u5f00\u4efb\u52a1\u9762\u677f\u67e5\u770b",
+  moreColor: T.text[4],
+  moreFontSize: T.fontSize.f11,
+  rowHover: new Color(217, 162, 39, 31),
+  rowRadius: T.radius.r1,
+  texts: { progress: "{done}/{total}", ready: "\u53ef\u4ea4\u4ed8" },
+};
 import { blockClickThrough } from "../../utils/input/UiHit";
 import QuestTrackerView from "./QuestTrackerView";
 
@@ -28,7 +59,7 @@ import QuestTrackerView from "./QuestTrackerView";
  *
  * ## 与聊天气泡的位置关系
  * 聊天气泡从 y=290 往下、最多三条（到 222），追踪栏从 190 往下 —— 见
- * `configs/layout/hud` 的 questTrackerLayout 注释。
+ * 本文件 LAYOUT 常量注释。
  */
 export default class QuestTracker extends Node {
   /** 打开任务面板（由 BottomBar 持有的那个弹窗提供） */
@@ -44,7 +75,7 @@ export default class QuestTracker extends Node {
     super("quest_tracker");
     this.onOpen = onOpen;
     this.onOpenDetail = onOpenDetail;
-    this.setPosition(layout.position.x, layout.position.y);
+    this.setPosition(LAYOUT.position.x, LAYOUT.position.y);
     // 命中区：**必须先有 UITransform，再注册任何指针事件**。
     // 追踪栏是自己代码拼出来的 HUD（没有走 UiHelper.createNode），这个节点原本光秃秃的 —— 没有 UITransform，
     // 而引擎在每次指针派发前整理监听列表时会读 `trans!.cameraPriority`（非空断言），
@@ -53,7 +84,7 @@ export default class QuestTracker extends Node {
     // 尺寸按行数展开（行从原点往下排），锚点上对齐：命中区正好罩住最多 maxRows 行。
     // 参考 client/FAQ.md「鼠标一动就报 cameraPriority」。
     const hitArea = this.addComponent(UITransform);
-    hitArea.setContentSize(layout.width, layout.head.height + layout.rowGap + layout.rowHeight * layout.maxRows);
+    hitArea.setContentSize(LAYOUT.width, LAYOUT.head.height + LAYOUT.rowGap + LAYOUT.rowHeight * LAYOUT.maxRows);
     hitArea.setAnchorPoint(0.5, 1);
     // 点追踪栏 = 开任务面板（不穿透到世界，否则会顺带走一步）
     blockClickThrough(this);
@@ -107,12 +138,12 @@ export default class QuestTracker extends Node {
     });
   }
 
-  /** 整块重画：标题行 + 进行中的任务（可交付排前，最多 layout.maxRows 条）+ 溢出提示 */
+  /** 整块重画：标题行 + 进行中的任务（可交付排前，最多 LAYOUT.maxRows 条）+ 溢出提示 */
   private render() {
     if (!isValid(this)) return;
     this.clearRows();
     const views = QuestStore.active();
-    const rows = views.slice(0, layout.maxRows);
+    const rows = views.slice(0, LAYOUT.maxRows);
     // 一条可显示的都没有就整块收起来：命中区（上面那块 UITransform）是常驻的，
     // 节点还活动着就会让「点屏幕左侧那片空白」也打开任务面板（空态本来什么都不该留）
     this.active = rows.length > 0;
@@ -124,10 +155,10 @@ export default class QuestTracker extends Node {
       // 溢出提示在最后一行下面（整行高度的一半让它与行同基线；之前误传了行数当 y，叠在标题上）
       this.addLabel(
         "quest_tracker_more",
-        layout.moreText.split("{count}").join(`${overflow}`),
-        layout.moreColor,
-        -layout.head.height - layout.rowGap - layout.rowHeight * rows.length - layout.rowHeight / 2,
-        layout.moreFontSize,
+        LAYOUT.moreText.split("{count}").join(`${overflow}`),
+        LAYOUT.moreColor,
+        -LAYOUT.head.height - LAYOUT.rowGap - LAYOUT.rowHeight * rows.length - LAYOUT.rowHeight / 2,
+        LAYOUT.moreFontSize,
       );
     }
   }
@@ -138,7 +169,7 @@ export default class QuestTracker extends Node {
    * @param total 进行中的任务总数（计数左半）；分母取任务总表
    */
   private addHead(total: number) {
-    const head = layout.head;
+    const head = LAYOUT.head;
     const count = QuestStore.views().length;
     if (this.view) {
       // prefab 路径：标题 / 细线 / 「详」按钮都在 prefab，只填计数
@@ -150,7 +181,7 @@ export default class QuestTracker extends Node {
       head.title,
       head.titleColor,
       head.titleFontSize,
-      new Vec2(-layout.width / 2 + 20, -head.height / 2),
+      new Vec2(-LAYOUT.width / 2 + 20, -head.height / 2),
       new Size(50, 16),
       Label.HorizontalAlign.LEFT,
     );
@@ -163,15 +194,15 @@ export default class QuestTracker extends Node {
         `${total} / ${count}`,
         head.countColor,
         head.countFontSize,
-        new Vec2(-layout.width / 2 + head.countX + 20, -head.height / 2),
+        new Vec2(-LAYOUT.width / 2 + head.countX + 20, -head.height / 2),
         new Size(60, 14),
         Label.HorizontalAlign.LEFT,
       ),
     );
     // 渐隐细线（稿 `linear-gradient(90deg,line-2,transparent)`）：右半段按列切条，alpha 递减；
     // 右缘前给「详」按钮留 endGap，细线不再顶到边（稿里细线是 flex:1 被按钮挤短，同义）
-    const ruleLeft = -layout.width / 2 + 20 + head.rule.startOffset;
-    const ruleRight = layout.width / 2 - (head.rule.endGap ?? 0);
+    const ruleLeft = -LAYOUT.width / 2 + 20 + head.rule.startOffset;
+    const ruleRight = LAYOUT.width / 2 - (head.rule.endGap ?? 0);
     const ruleWidth = ruleRight - ruleLeft;
     const steps = 12;
     const stepWidth = ruleWidth / steps;
@@ -190,7 +221,7 @@ export default class QuestTracker extends Node {
     const detail = GameUiHelper.createToneButton(
       "quest_tracker_detail_button",
       head.detailButton.text,
-      new Vec2(layout.width / 2 - head.detailButton.size.width / 2, -head.height / 2),
+      new Vec2(LAYOUT.width / 2 - head.detailButton.size.width / 2, -head.height / 2),
       head.detailButton.size,
       head.detailButton.fontSize,
       "gold",
@@ -204,21 +235,21 @@ export default class QuestTracker extends Node {
   private addRow(view: QuestView, index: number) {
     const ready = view.status === "ready";
     const progress = ready
-      ? layout.texts.ready
-      : layout.texts.progress.split("{done}").join(`${view.progress}`).split("{total}").join(`${view.target}`);
-    const color = ready ? layout.readyColor : layout.nameColor;
+      ? LAYOUT.texts.ready
+      : LAYOUT.texts.progress.split("{done}").join(`${view.progress}`).split("{total}").join(`${view.target}`);
+    const color = ready ? LAYOUT.readyColor : LAYOUT.nameColor;
     // 稿 `.quests`：标题行下留 8px 再排行（#1837）
-    const y = -layout.head.height - layout.rowGap - layout.rowHeight / 2 - index * layout.rowHeight;
+    const y = -LAYOUT.head.height - LAYOUT.rowGap - LAYOUT.rowHeight / 2 - index * LAYOUT.rowHeight;
     // 行容器：底板 + 两段文字挂它下面；hover 高亮只重画底板，不重建文字
-    const row = UiHelper.createNode(`quest_tracker_row_${view.quest.id}`, new Vec2(0, y), new Size(layout.width, layout.rowHeight));
+    const row = UiHelper.createNode(`quest_tracker_row_${view.quest.id}`, new Vec2(0, y), new Size(LAYOUT.width, LAYOUT.rowHeight));
     const hover = row.addComponent(Graphics);
     const paintHover = (on: boolean) => {
       hover.clear();
       if (!on) return;
-      hover.fillColor = layout.rowHover;
-      const half = layout.width / 2;
-      const halfH = layout.rowHeight / 2;
-      const r = layout.rowRadius;
+      hover.fillColor = LAYOUT.rowHover;
+      const half = LAYOUT.width / 2;
+      const halfH = LAYOUT.rowHeight / 2;
+      const r = LAYOUT.rowRadius;
       hover.moveTo(-half + r, -halfH);
       hover.lineTo(half - r, -halfH);
       hover.arc(half - r, -halfH + r, r, -Math.PI / 2, 0, false);
@@ -237,9 +268,9 @@ export default class QuestTracker extends Node {
         `quest_tracker_row_name_${view.quest.id}`,
         `${view.quest.label}`,
         color,
-        layout.fontSize,
-        new Vec2(-layout.width / 2 + (layout.width - 130) / 2, 0),
-        new Size(layout.width - 130, layout.rowHeight),
+        LAYOUT.fontSize,
+        new Vec2(-LAYOUT.width / 2 + (LAYOUT.width - 130) / 2, 0),
+        new Size(LAYOUT.width - 130, LAYOUT.rowHeight),
         Label.HorizontalAlign.LEFT,
         Label.VerticalAlign.CENTER,
       ),
@@ -248,10 +279,10 @@ export default class QuestTracker extends Node {
       UiHelper.createLabel(
         `quest_tracker_row_progress_${view.quest.id}`,
         progress,
-        ready ? layout.readyColor : layout.progressColor,
-        layout.progressFontSize,
-        new Vec2(layout.width / 2 - 60, 0),
-        new Size(120, layout.rowHeight),
+        ready ? LAYOUT.readyColor : LAYOUT.progressColor,
+        LAYOUT.progressFontSize,
+        new Vec2(LAYOUT.width / 2 - 60, 0),
+        new Size(120, LAYOUT.rowHeight),
         Label.HorizontalAlign.RIGHT,
         Label.VerticalAlign.CENTER,
       ),
@@ -267,14 +298,14 @@ export default class QuestTracker extends Node {
     this.addChild(row);
   }
 
-  private addLabel(name: string, text: string, color: Color, y: number, fontSize: number, width = layout.width) {
+  private addLabel(name: string, text: string, color: Color, y: number, fontSize: number, width = LAYOUT.width) {
     const label = UiHelper.createLabel(
       name,
       text,
       color,
       fontSize,
-      new Vec2(-layout.width / 2 + width / 2, y),
-      new Size(width, layout.rowHeight),
+      new Vec2(-LAYOUT.width / 2 + width / 2, y),
+      new Size(width, LAYOUT.rowHeight),
       Label.HorizontalAlign.LEFT,
     );
     this.addChild(label);

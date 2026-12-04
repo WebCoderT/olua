@@ -6,7 +6,50 @@ import UiHelper from "../../helpers/UiHelper";
 import { HAS_MOUSE, trackUiPress } from "../../utils/input/Pointer";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { clearChildren } from "../../utils/node/NodeTree";
-import { messageLogLayout as layout, T, messageLogPrefab } from "../../../configs/hudLayout";
+import { T, messageLogPrefab } from "../../../configs/hudLayout";
+
+const LAYOUT = { /* #1861 内联（原 configs/layout/hud.messageLogLayout）：动态零件（容量条/收起钮/消息行）是运行时生成，样式没有 prefab 载体 */
+  size: new Size(352, 272),
+  head: {
+    height: 32,
+    bar: { height: 3, radius: 2, bg: T.surface.sunken, fill: T.gold[3], full: T.ember[3], gap: 8 },
+    collapse: {
+      text: "\u25be",
+      expandText: "\u25b4",
+      size: new Size(22, 22),
+      fontSize: T.fontSize.f10,
+      color: T.text[4],
+      hoverColor: T.gold[4],
+      fill: T.surface.input,
+      border: T.line[2],
+      radius: T.radius.r1,
+    },
+  },
+  rows: {
+    count: 10,
+    height: 21,
+    paddingX: 12,
+    timeWidth: 30,
+    gap: 6,
+    tag: { width: 36, height: 18, fontSize: T.fontSize.f10, radius: T.radius.r1, fill: T.surface.input, border: T.line[2] },
+    text: { fontSize: T.fontSize.f11, color: T.text[2] },
+    time: { fontSize: T.fontSize.f10, color: T.text[4] },
+    tagTexts: { system: "\u7cfb\u7edf", quest: "\u4efb\u52a1", gain: "\u83b7\u5f97", exp: "\u7ecf\u9a8c", level: "\u5347\u7ea7", money: "\u8d27\u5e01", growth: "\u6210\u957f" },
+    tagColors: { system: T.text[3], quest: T.gold[4], gain: T.jade, exp: T.frost, level: T.amber, money: T.gold[3], growth: T.ember[4] },
+    emptyText: "\u6682\u65e0\u8bb0\u5f55",
+    emptyColor: T.text[4],
+  },
+  foot: {
+    height: 28,
+    paddingX: 12,
+    fontSize: T.fontSize.f10,
+    ruleColor: T.surface[0],
+    left: "\u4e2a\u4eba\u6d41\u6c34 \u00b7 \u4e0d\u542b\u804a\u5929\u5bf9\u8bdd",
+    right: "\u6ee1 1000 \u6761\u81ea\u52a8\u6e05\u7a7a \u00b7 \u91cd\u65b0\u7d2f\u8ba1",
+    leftColor: T.text[4],
+    rightColor: T.text[3],
+  },
+};
 
 /**
  * 消息记录（#1224 建 / #1229 扩成个人流水：HUD 右下角常驻，稿 `design/olua-ui/screens/04-hud.html` 的 `.mlog`）
@@ -16,7 +59,7 @@ import { messageLogLayout as layout, T, messageLogPrefab } from "../../../config
  * 战魂、称号、军衔、装备、时装）/ 任务 / 系统提示；聊天对话不进这里 —— 聊天在左下常驻窗。
  * 标题行：标题 + 当前条数 / 上限 + 3px 容量条（满格转朱红）+ 收起钮；
  * 正文：最近 `rows.count` 条，每行「时间 + 分类标签 + 正文」；底部注明「不含聊天对话 / 满 1000 条自动清空」。
- * 分类是数据驱动的（`layout.rows.tagTexts` / `tagColors`）：加一类只改 configs/layout，本文件不动。
+ * 分类是数据驱动的（`LAYOUT.rows.tagTexts` / `tagColors`）：加一类只改 configs/layout，本文件不动。
  *
  * ## 骨架与动态的边界（#1361 HUD prefab 化）
  * 面板底板（VectorPlate）/ 标题 / 计数列 / 底部注释 / 摆位锚点在 `ui/prefabs/hud/MessageLog.prefab`，
@@ -126,16 +169,16 @@ export default class MessageLog extends Node {
   /** 局部重画：面板尺寸/位置（收起切换）+ 计数 + 容量条 + 消息行 + 收起钮文字；静态骨架不动 */
   private render() {
     if (!isValid(this)) return;
-    const width = layout.size.width;
-    const height = this.collapsed ? layout.head.height : layout.size.height;
+    const width = LAYOUT.size.width;
+    const height = this.collapsed ? LAYOUT.head.height : LAYOUT.size.height;
     const transform = this.getComponent(UITransform);
     if (transform) transform.setContentSize(width, height);
     // 底板随尺寸重画（VectorPlate 每帧比对尺寸）；底边不动地变高/变矮：稿里面板贴屏幕右下，
     // 收起时应当从顶部往下折（底边留在 prefab 设计的 bottom 处）—— 基准是 prefab 根位（#1359 口径）
     this.plateNode.getComponent(UITransform)!.setContentSize(width, height);
-    this.setPosition(this.rootHome.x, this.rootHome.y - (layout.size.height - height) / 2);
+    this.setPosition(this.rootHome.x, this.rootHome.y - (LAYOUT.size.height - height) / 2);
     // 头部零件挪到剩余面板中心（收起时），展开还原到 prefab 设计位
-    const centerY = height / 2 - layout.head.height / 2;
+    const centerY = height / 2 - LAYOUT.head.height / 2;
     this.headNodes.forEach((node, index) => {
       node.setPosition(node.position.x, this.collapsed ? centerY : this.headYs[index], 0);
     });
@@ -148,13 +191,13 @@ export default class MessageLog extends Node {
     this.repaintCapBar();
     if (!this.collapsed) this.renderRows();
     // 收起钮文字随状态切（文案属内容；按钮底板样式由 Graphics 绘制，不随数据变）
-    const cfg = layout.head.collapse;
+    const cfg = LAYOUT.head.collapse;
     this.collapseLabel.string = this.collapsed ? cfg.expandText : cfg.text;
   }
 
   /** 容量条重画：常色金阶、满格转朱红（稿 `.capbar`；锚点已承载摆位，这里只画当前占比） */
   private repaintCapBar() {
-    const bar = layout.head.bar;
+    const bar = LAYOUT.head.bar;
     const graphics = this.capGraphics;
     const barWidth = this.capGraphics.node.getComponent(UITransform)!.contentSize.width;
     graphics.clear();
@@ -172,7 +215,7 @@ export default class MessageLog extends Node {
 
   /** 收起钮（稿 `.chat-tools button` 22×22，挂 CollapseAnchor 原点）：点一下折到只剩标题行，再点展开 */
   private buildCollapseButton(anchor: Node) {
-    const cfg = layout.head.collapse;
+    const cfg = LAYOUT.head.collapse;
     const graphics = anchor.addComponent(Graphics);
     const paint = (hover: boolean) => {
       graphics.clear();
@@ -205,11 +248,11 @@ export default class MessageLog extends Node {
   private renderRows() {
     // 行区整块重建（onChange 全量重画口径；最多 10 行，重建比差量省心且不会漏）
     clearChildren(this.rowsAnchor);
-    const rows = layout.rows;
-    const left = -layout.size.width / 2 + rows.paddingX;
+    const rows = LAYOUT.rows;
+    const left = -LAYOUT.size.width / 2 + rows.paddingX;
     // RowsAnchor 中心已对齐行区中心（prefab 设计）；行区顶/底边取相对锚点的 y
-    const top = layout.size.height / 2 - layout.head.height - this.rowsAnchor.position.y;
-    const footTop = -layout.size.height / 2 + layout.foot.height - this.rowsAnchor.position.y;
+    const top = LAYOUT.size.height / 2 - LAYOUT.head.height - this.rowsAnchor.position.y;
+    const footTop = -LAYOUT.size.height / 2 + LAYOUT.foot.height - this.rowsAnchor.position.y;
     const entries = MessageLogStore.all().slice(-rows.count);
     if (!entries.length) {
       this.rowsAnchor.addChild(
@@ -219,7 +262,7 @@ export default class MessageLog extends Node {
           rows.emptyColor,
           rows.text.fontSize,
           new Vec2(0, (top + footTop) / 2),
-          new Size(layout.size.width - rows.paddingX * 2, rows.height),
+          new Size(LAYOUT.size.width - rows.paddingX * 2, rows.height),
         ),
       );
       return;
@@ -229,8 +272,8 @@ export default class MessageLog extends Node {
 
   /** 一行：时间（弱化等宽）+ 分类标签（36×18 圆角块）+ 正文（单行，超出裁掉） */
   private addRow(entry: MessageLogEntry, index: number, left: number, y: number) {
-    const rows = layout.rows;
-    const row = UiHelper.createNode(`message_log_row_${index}`, new Vec2(0, y), new Size(layout.size.width, rows.height));
+    const rows = LAYOUT.rows;
+    const row = UiHelper.createNode(`message_log_row_${index}`, new Vec2(0, y), new Size(LAYOUT.size.width, rows.height));
     row.addChild(
       UiHelper.createLabel(
         `message_log_row_time_${index}`,
@@ -264,7 +307,7 @@ export default class MessageLog extends Node {
     );
     row.addChild(tag);
     const textLeft = tagX + rows.tag.width / 2 + rows.gap;
-    const textWidth = layout.size.width / 2 - rows.paddingX - textLeft;
+    const textWidth = LAYOUT.size.width / 2 - rows.paddingX - textLeft;
     row.addChild(
       UiHelper.createLabel(
         `message_log_row_text_${index}`,

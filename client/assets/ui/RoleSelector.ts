@@ -6,7 +6,8 @@ import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
 import SoundManager from "./core/SoundManager";
 import { OECCUPATION, SEX } from "../types/role";
-import { roleSelectorLayout, tipsLayout } from "../configs/hudLayout";
+import { roleSelectorLayout } from "../configs/hudLayout";
+import { TIPS } from "./helpers/parts/tip-fx";
 import { getText } from "../configs/texts";
 import { RoleApi } from "./utils/net/Api";
 import type { RoleSummary } from "./utils/net/Api";
@@ -211,7 +212,7 @@ export class RoleSelector extends Component {
    *
    * 全局失败观察者已经飘了错误提示（见 NetworkSetup），而飘字挂在本场景的 Canvas 上 ——
    * 立刻换场景会把它一起销毁，玩家只见页面闪一下、提示一个字没看到（与登录页 401 重载同坑）。
-   * 所以等「上浮 + 淡出」走完（时长见 tipsLayout）再 returnToLogin。
+   * 所以等「上浮 + 淡出」走完（时长见 TIPS）再 returnToLogin。
    *
    * 只认连接层失败：业务失败说明服务端还活着（比如角色重名），提示或重试就够了，
    * 不该把人踢回登录；会话类失败（令牌过期 / 被封禁）由网络层按业务码先走一步，到不了这里。
@@ -219,7 +220,7 @@ export class RoleSelector extends Component {
   private backToLoginWhenUnreachable(error: unknown) {
     const unreachable = error instanceof ApiError && (error.kind === ApiErrorKind.Network || error.kind === ApiErrorKind.Timeout);
     if (!unreachable) return;
-    this.scheduleOnce(() => returnToLogin(), tipsLayout.errorMoveDuration + tipsLayout.errorFadeDuration);
+    this.scheduleOnce(() => returnToLogin(), TIPS.errorMoveDuration + TIPS.errorFadeDuration);
   }
 
   /**
