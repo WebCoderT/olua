@@ -97,7 +97,3 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "23", screen: "23-item-detail", name: "物品详情", form: "hover", size: null, asset: "dialogs/HoverTipDialog.prefab" },
 ];
 
-/** 按编号取当前屏的规格（一屏多窗时取第一条） */
-export function specOf(page: string): UiPageSpec | null {
-  return uiPageSpec.find((s) => s.page === page) ?? null;
-}

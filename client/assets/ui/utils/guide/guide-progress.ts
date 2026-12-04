@@ -11,10 +11,6 @@ import type { GuideEvent, GuideProgress } from "../../../types/guide";
 /** 旧档/坏值补齐用的「已完成」进度（老号读不到 guide 时落到这里） */
 export const GUIDE_PROGRESS_DONE: GuideProgress = { step: 0, done: true, skipped: false };
 
-/** 新角色从第 0 步开始 */
-export function newGuideProgress(): GuideProgress {
-  return { step: 0, done: false, skipped: false };
-}
 
 /**
  * 把存档里读到的任意值规整成一份合法进度

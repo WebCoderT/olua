@@ -74,27 +74,6 @@ export function getDirectionToTarget(target: Node, self: Node): DIRECTION {
 }
 
 /**
- * 结算一次受击：按「攻击区间随机值 - 防御区间随机值」扣减 self 的血量
- *
- * **#670 起没有生产调用方**：怪物打人的结算在服务端（`monster-ai.service` 的 attack），
- * 客户端只照搬 `hits` 帧里的数值。#1713 起状态也不再有格挡 / 防御倍率，这里只剩裸公式，
- * 不要在客户端再调一次 —— 两边各算一次的结果不会相等。
- *
- * @returns 本次实际扣除的血量（血量不会被扣成负数）
- */
-export function applyHitDamage(
-  self: BattleAttributes & { hp: number },
-  enemy: BattleAttributes,
-  attackAttribute: AttackAttribute = "physicalAttack",
-): number {
-  const attack = rollAttributeRange(enemy[attackAttribute]);
-  const defense = rollAttributeRange(self[defenseAttributeByAttack[attackAttribute]]);
-  const previousHp = Math.max(0, self.hp);
-  self.hp = Math.max(0, previousHp - Math.max(0, attack - defense));
-  return previousHp - self.hp;
-}
-
-/**
  * 计算一次技能伤害（只算不扣血，扣血统一交给 hurt 流程，避免重复扣血）
  * 公式：攻击区间随机值 × 技能倍率 − 防御区间随机值
  */

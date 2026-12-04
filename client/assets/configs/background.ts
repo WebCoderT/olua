@@ -130,14 +130,6 @@ export function resolveEquipmentDetailBackground(equipment: Equipment | null | u
   return prefixSuffixDetailBackgrounds.get(`${equipment.prefix}|${equipment.suffix}`) ?? null;
 }
 
-/**
- * 取装备详情应显示的背景 key（不显示返回 null，详情弹窗保持静态底图）
- *
- * `resolveEquipmentDetailBackground` 的 key 快捷方式（渲染层要连 effect 一起拿，那个走 resolve）
- */
-export function getEquipmentDetailBackgroundKey(equipment: Equipment | null | undefined): string | null {
-  return resolveEquipmentDetailBackground(equipment)?.key ?? null;
-}
 
 /**
  * 前后缀组合表用到的全部背景资源（去重、按映射表顺序）

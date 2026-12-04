@@ -133,14 +133,6 @@ export function resolveEquipmentBorder(equipment: Equipment | null | undefined):
   return prefixSuffixBorders.get(`${equipment.prefix}|${equipment.suffix}`) ?? null;
 }
 
-/**
- * 取装备应显示的边框 key（不显示返回 null）
- *
- * `resolveEquipmentBorder` 的 key 快捷方式（渲染层大多要连 effect 一起拿，那个走 resolve）
- */
-export function getEquipmentBorderKey(equipment: Equipment | null | undefined): string | null {
-  return resolveEquipmentBorder(equipment)?.key ?? null;
-}
 
 /**
  * 前后缀组合表用到的全部边框资源（去重、按映射表顺序）

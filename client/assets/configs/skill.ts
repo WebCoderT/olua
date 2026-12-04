@@ -5,7 +5,6 @@ import { skillData } from "./game-config";
 // 数值数据与文案表原样再导出（消费方照旧 from "../configs/skill"，零改动；#31 只拆文件不动接口）
 export {
   basicAttackSkillOf,
-  FALLBACK_BASIC_ATTACK_ID,
   isBasicAttackSkill,
   oeccupationSkills,
   skillTargetTypeLabels,
@@ -38,12 +37,6 @@ function behaviorOf(item: SkillData & { id: SkillId }): SkillBehavior {
   return behaviorHandlers[item.behavior] ? item.behavior : "attack";
 }
 
-/** 取技能 id 的客户端释放实现（怪物技能返回 undefined —— 它们不该走本地释放入口） */
-export function skillHandlerOf(id: SkillId): ((context: SkillContext) => void) | undefined {
-  const item = skillData.find((entry) => entry.id === id);
-  if (!item || item.owner === "monster") return undefined;
-  return behaviorHandlers[behaviorOf(item)];
-}
 
 /**
  * 按 id 查技能数值（含怪物技能）

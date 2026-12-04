@@ -5,8 +5,6 @@ import ToneButton from "../common/ToneButton";
 
 const { ccclass, property } = _decorator;
 
-/** 两个总览窗的 kind（= `GrowthWardrobeConfig.kind`，也是静态 prefab 表的键） */
-export type GrowthWardrobeKind = "title" | "soul";
 
 /**
  * 成长总览弹窗**本体**组件（#1607 批 3d → #1689 合并 → #1857 批 1 收进公共基类）
