@@ -8,7 +8,7 @@
  * - `RouteLine.prefab`（1×1）：路线绘制层，只承载节点 + Graphics（点线每帧现算）
  *
  * 几何与配色的唯一来源是 `configs/hudLayout`（bottomBarLayout.autoFight / tipsLayout）与
- * `configs/layout/tokens`；这里只是把它们抄进 prefab（编辑器里的初值），组件运行时按需覆盖。
+ * `configs/tokens`（#1909 迁入）；这里只是把它们抄进 prefab（编辑器里的初值），组件运行时按需覆盖。
  * 底板 / 外圈 / 光晕 / 状态点都是 `lib/` 基础件的嵌套实例（#1795），差异走 override。
  *
  * 用法：node client/tools/gen-hud-auto-battle-prefabs.cjs

@@ -22,7 +22,7 @@ import {
 } from "cc";
 import { uiImages } from "../../configs/hudLayout";
 import { uiTheme } from "../../configs/theme";
-import { T } from "../../configs/layout/tokens";
+import { T } from "../../configs/tokens";
 import SoundManager from "../core/SoundManager";
 import { blockClickThrough } from "../utils/input/UiHit";
 import { designResolution } from "../utils/layout/ScreenLayout";

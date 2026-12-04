@@ -4,7 +4,7 @@ import SoundManager from "../../core/SoundManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import BaseDialog from "./dialog-kit";
 import FashionBody from "./FashionBody";
 import { FashionDataEntry } from "../../../configs/game-config";

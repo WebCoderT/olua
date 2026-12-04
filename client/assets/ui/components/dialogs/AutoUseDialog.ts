@@ -5,7 +5,7 @@ import { appendCheckGrid } from "../panel/CheckRow";
 import { items } from "../../../configs/items";
 import { isDrug, isEquipment, isLevelScroll, isMoneyItem } from "../../../types/good";
 import { getText } from "../../../configs/texts";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 import AutoUseBody from "./AutoUseBody";
 

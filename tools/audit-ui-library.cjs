@@ -78,7 +78,7 @@ const tabItemType = compressUuid(metaOf(path.join(ASSETS, "ui/components/dialogs
 const toneButtonType = compressUuid(metaOf(path.join(ASSETS, "ui/components/common/ToneButton.ts")).uuid);
 
 /** `buttonTone` 的键（从源码抠：这是唯一来源，别在守点里抄第二份名单） */
-const sizesSrc = fs.readFileSync(path.join(ASSETS, "configs/layout/sizes.ts"), "utf8");
+const sizesSrc = fs.readFileSync(path.join(ASSETS, "configs/sizes.ts"), "utf8");
 const buttonToneBody = (() => {
   const m = /export const buttonTone = \{([\s\S]*?)\n\} as const;/.exec(sizesSrc);
   if (!m) throw new Error("sizes.ts 里找不到 buttonTone");

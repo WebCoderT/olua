@@ -11,7 +11,7 @@
  * gen-growth-dialog-prefabs.cjs / gen-wardrobe-attr-achievement-prefabs.cjs。
  */
 import { Size, Vec2 } from "cc";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 const growthCardList = (name: string, extra?: { borderWidth: number }) => ({
   name,

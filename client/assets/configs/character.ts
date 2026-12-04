@@ -6,7 +6,7 @@
  * 迁入业务配置域；prefab 节点契约在各自 Body 组件（RoleInfoBody / SkillListBody）。
  */
 import { Size, Vec2 } from "cc";
-import { T } from "./layout/tokens";
+import { T } from "./tokens";
 
 /**
  * 角色信息弹窗（含内联属性加点段，#1851 起独立属性弹窗退役、NPC「属性」改开本窗）

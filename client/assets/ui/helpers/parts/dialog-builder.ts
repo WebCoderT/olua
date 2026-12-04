@@ -20,7 +20,7 @@ import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSi
 import LayerManager from "../../core/LayerManager";
 import { getPopupPosition } from "../../utils/layout/ScreenLayout";
 import { T, uiSize } from "../../../configs/hudLayout";
-import type { ToneKey } from "../../../configs/layout/sizes";
+import type { ToneKey } from "../../../configs/sizes";
 import ToneButton from "../../components/common/ToneButton";
 import { BagCellMeta } from "../../../configs/items";
 import { createRow } from "./ui-parts";

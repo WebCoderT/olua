@@ -12,7 +12,7 @@
  * 那块示意壳（这里 `editor_preview` 反而会与真界面叠两层）。
  *
  * 几何与配色的**唯一来源**：ConfirmDialog / DeathDialog / AnnouncementNoticeDialog 内联 layout（#1893 自 dialogs/system.ts 迁入）
- * 与 `configs/layout/tokens.ts`（配色）。本文件只做「落盘需要的常量快照」——
+ * 与 `configs/tokens.ts`（配色，#1909 迁入）。本文件只做「落盘需要的常量快照」——
  * 组件不写坐标字面量，改界面请改 configs 再重跑本脚本（或直接在编辑器里改 prefab）。
  *
  * 用法：node client/tools/gen-overlay-dialog-prefabs.cjs
@@ -20,7 +20,7 @@
 const { PrefabBuilder, color, scriptType, TOKENS } = require("./lib/prefab-builder.cjs");
 const { addScrim, addPanel, addDivider, addRoundPlate } = require("./lib/lib-parts.cjs");
 
-// ── 配色快照：直接取公共令牌镜像（T = configs/layout/tokens.ts），本脚本不再各抄一遍 ──
+// ── 配色快照：直接取公共令牌镜像（T = configs/tokens.ts，#1909 迁入），本脚本不再各抄一遍 ──
 const SURFACE_0 = TOKENS.surface[0];
 const EMBER_1 = TOKENS.ember[1]; // 死亡面板上半亮带
 const EMBER_4 = TOKENS.ember[4]; // 朱红字

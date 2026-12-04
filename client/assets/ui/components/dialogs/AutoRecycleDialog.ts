@@ -15,7 +15,7 @@ import {
 } from "../../../configs/equipments";
 import type { EQUIPMENT_TYPE } from "../../../types/good";
 import { getText } from "../../../configs/texts";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 
 /**

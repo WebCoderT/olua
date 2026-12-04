@@ -4,7 +4,7 @@ import { T } from "./tokens";
 /**
  * 跨界面复用的尺寸与字号
  * 只放「多个界面/零件都会用到」的公共尺寸；某个界面专属的尺寸写在各自的布局块里
- * （见 configs/layout/{hud,dialogs,panels,scenes}.ts）
+ * （#1909 起本文件与 tokens 自 configs/layout/ 迁入 configs/ 顶层；历史布局域已全部退役/迁出）
  */
 export const uiSize = {
   /** 按钮尺寸（大/中/小）：48 主行动 / 36 常规 / 24 行内（ui.css .btn 三档） */

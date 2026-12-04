@@ -22,7 +22,7 @@ import { toAreaPoint, worldMapLayout } from "../../../configs/worldMap";
 import { dashSegments, edgeControlPoint, sampleQuadratic } from "../../utils/layout/worldMapCurve";
 import { mapLabelOf, mapLevelLocked, maps, worldMapEdges, worldMapNodes } from "../../../configs/game-config";
 import StorageManager from "../../core/StorageManager";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import UiHelper from "../../helpers/UiHelper";
 import BaseDialog from "./dialog-kit";

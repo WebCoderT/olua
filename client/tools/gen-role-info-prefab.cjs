@@ -37,7 +37,7 @@ const VECTOR_PLATE = uuidOf("ui/components/common/VectorPlate.ts.meta");
 const FILL_RECT = uuidOf("ui/components/common/FillRect.ts.meta");
 const FILL_CIRCLE = uuidOf("ui/components/common/FillCircle.ts.meta");
 
-// ── 配色（唯一来源是 configs/layout/tokens.ts 的 T；这里只做 prefab 落盘需要的常量快照）──
+// ── 配色（唯一来源是 configs/tokens.ts（#1909 迁入） 的 T；这里只做 prefab 落盘需要的常量快照）──
 const color = (r, g, b, a = 255) => ({ __type__: "cc.Color", r, g, b, a });
 const TEXT_1 = color(237, 226, 204); // T.text[1] 主文字
 const TEXT_3 = color(237, 226, 204, 148); // T.text[3] 次要说明

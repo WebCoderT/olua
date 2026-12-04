@@ -89,7 +89,7 @@ const PLACE = {
 /** Color 序列化（token Color → cc.Color 对象） */
 const col = (c) => color(c.r, c.g, c.b, c.a);
 
-/** 液面两端色（`configs/layout/tokens.ts` 的镜像；生成器镜像未收录这几个，改 token 要同步） */
+/** 液面两端色（`configs/tokens.ts` 的镜像，#1909 迁入；生成器镜像未收录这几个，改 token 要同步） */
 const ORB_COLORS = {
   hpTop: color(224, 86, 47, 255), // hpHi #E0562F 生命亮端
   hpBottom: T.ember[1], // #7E2110 血槽深端

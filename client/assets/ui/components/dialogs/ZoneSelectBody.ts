@@ -4,7 +4,7 @@ import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 
 const { ccclass, property } = _decorator;
 

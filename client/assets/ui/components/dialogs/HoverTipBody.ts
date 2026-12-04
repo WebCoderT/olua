@@ -1,6 +1,6 @@
 import { _decorator, Component, instantiate, isValid, Label, Node, Prefab, Size, Sprite, UITransform } from "cc";
 import UiHelper from "../../helpers/UiHelper";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 
 const { ccclass, property } = _decorator;
 

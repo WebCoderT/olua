@@ -1,5 +1,5 @@
 import { instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
-import { T } from "../../../configs/layout/tokens";
+import { T } from "../../../configs/tokens";
 import SceneManager from "../../core/SceneManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
@@ -9,7 +9,7 @@ import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import SettingsDialogBody from "./SettingsDialogBody";
 import { getText } from "../../../configs/texts";
-import type { ToneKey } from "../../../configs/layout/sizes";
+import type { ToneKey } from "../../../configs/sizes";
 import { logoutToLogin } from "../../utils/net/NetworkSetup";
 
 /**

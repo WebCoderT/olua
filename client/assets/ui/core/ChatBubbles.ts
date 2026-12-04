@@ -1,5 +1,5 @@
 import { Graphics, Label, Node, Size, UITransform, Vec2 } from "cc";
-import { T } from "../../configs/layout/tokens";
+import { T } from "../../configs/tokens";
 import { chatTexts as texts } from "../../configs/social";
 import type { ChatEntry } from "../utils/net/CombatChannel";
 import LayerManager from "./LayerManager";
