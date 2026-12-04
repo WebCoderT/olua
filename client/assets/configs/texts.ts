@@ -630,7 +630,9 @@ export const uiTexts = {
   /** 物品详情：溯源时间格式（MM-DD HH:mm，日期跨天时要看得见） */
   label_good_detail_origin_time_format: "{month}月{day}日 {hour}:{minute}",
 
-  //#region 界面标签：背包操作按钮（文案在这里，几何见 configs/layout/dialogs.bagDialogLayout）
+  //#region 界面标签：背包操作按钮（文案在这里；按钮/计数行/页脚带几何烘在 BagDialog.prefab 与生成器快照里）
+  /** 背包弹窗标题（openFrame 外壳与 prefab 烘的样板字同源） */
+  bag_dialog_title: "背包",
   /** 「一键整理」按钮 */
   label_bag_tidy: "一键整理",
   /** 「自动回收」按钮（点击开关自动回收弹窗；#1278 起一键回收按钮移入弹窗内） */
@@ -652,6 +654,8 @@ export const uiTexts = {
   bag_count_hint: "拖出背包到地图即丢弃（需确认） · 右键穿戴 · 左键使用",
 
   //#region 仓库（#1410：点城镇仓库管理员 NPC 打开；存取走服务端 warehouse-op）
+  /** 仓库弹窗标题（openFrame 外壳与 prefab 烘的样板字同源） */
+  warehouse_dialog_title: "仓库",
   /** 仓库底部唯一按钮（没有自动回收 / 自动使用 / 丢弃） */
   label_warehouse_tidy: "一键整理",
   /** 仓库计数行左端（稿 31-warehouse 的 `.count-line` 左半：「34 / 308 格」，**没有「容量」前缀**，与背包不同文案） */

@@ -53,6 +53,13 @@ const blockOf = (source, name) => {
   if (!m) throw new Error(`configs 里找不到 ${name}`);
   return m[1];
 };
+/** 从生成器源码里抠一个 region 的正文（`//#region X ... //#endregion`） */
+const sliceOf = (source, region) => {
+  const start = source.indexOf(`//#region ${region}`);
+  if (start < 0) throw new Error(`生成器里找不到 region ${region}`);
+  const end = source.indexOf("//#endregion", start);
+  return source.slice(start, end);
+};
 const num = (src, re, label) => {
   const m = re.exec(src);
   if (!m) throw new Error(`configs 里读不到 ${label}`);
@@ -73,7 +80,9 @@ try {
   const gameScene = read("assets/scenes/Game.scene");
 
   // 三个布局块（只取尺寸 / 关键件位置 —— 它们决定摆放，不决定外观）
-  const bagBlock = blockOf(economyConfig, "bagDialogLayout");
+  // #1869：bagDialogLayout 配置已删，背包几何改读 gen-grid-dialog-prefabs 的 BagDialog region 快照
+  const genGridSrc = read("tools/gen-grid-dialog-prefabs.cjs");
+  const bagGen = sliceOf(genGridSrc, "BagDialog");
   const fashionBlock = blockOf(characterConfig, "fashionDialogLayout");
   const recycleBlock = blockOf(economyConfig, "autoRecycleDialogLayout");
   const gridBlock = blockOf(panelsConfig, "bagGridLayout");
@@ -84,30 +93,28 @@ try {
     if (!m) throw new Error(`texts.ts 里读不到 ${key}`);
     return m[1];
   };
-  const footBlock = /foot: \{([\s\S]*?)\n  \},/.exec(bagBlock);
-  if (!footBlock) throw new Error("bagDialogLayout 里找不到 foot");
+  // 背包页脚带与计数行：生成器快照 FOOT / COUNT 常量（#1869 起配置已删，生成器是落盘真相）
   const foot = {
-    height: num(footBlock[1], /height: (\d+),/, "foot.height"),
-    topY: num(footBlock[1], /topY: (-?\d+),/, "foot.topY"),
+    height: num(bagGen, /const FOOT = \{ height: (\d+),/, "FOOT.height"),
+    topY: num(bagGen, /topY: (-?\d+),/, "FOOT.topY"),
   };
-  const countBlock = /countLine: \{([\s\S]*?)\n  \},/.exec(bagBlock);
-  if (!countBlock) throw new Error("bagDialogLayout 里找不到 countLine");
   const countLine = {
-    y: num(countBlock[1], /y: (-?\d+),/, "countLine.y"),
-    leftX: num(countBlock[1], /leftX: (-?\d+),/, "countLine.leftX"),
-    rightX: num(countBlock[1], /rightX: (-?\d+),/, "countLine.rightX"),
-    width: num(countBlock[1], /width: (\d+),/, "countLine.width"),
+    y: num(bagGen, /const COUNT = \{ y: (-?\d+),/, "COUNT.y"),
+    leftX: num(bagGen, /const COUNT = \{ y: -?\d+, leftX: (-?\d+),/, "COUNT.leftX"),
+    rightX: num(bagGen, /leftX: -?\d+, rightX: (-?\d+),/, "COUNT.rightX"),
+    width: num(bagGen, /leftX: -?\d+, rightX: -?\d+, width: (\d+),/, "COUNT.width"),
   };
 
   const bag = {
-    width: num(bagBlock, /size: new Size\((\d+), \d+\)/, "bagDialogLayout.size.width"),
-    height: num(bagBlock, /size: new Size\(\d+, (\d+)\)/, "bagDialogLayout.size.height"),
-    buttonWidth: num(bagBlock, /buttonSize: new Size\((\d+),/, "bagDialogLayout.buttonSize.width"),
-    buttonHeight: num(bagBlock, /buttonSize: new Size\(\d+, (\d+)\)/, "bagDialogLayout.buttonSize.height"),
-    tidyX: num(bagBlock, /tidyButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "tidyButton.x"),
-    tidyY: num(bagBlock, /tidyButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "tidyButton.y"),
-    recycleX: num(bagBlock, /autoRecycleButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "autoRecycleButton.x"),
-    autoUseX: num(bagBlock, /autoUseButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "autoUseButton.x"),
+    width: num(bagGen, /const W = (\d+);/, "W"),
+    height: num(bagGen, /const H = (\d+);/, "H"),
+    buttonWidth: num(bagGen, /const BUTTON = \{ width: (\d+),/, "BUTTON.width"),
+    buttonHeight: num(bagGen, /width: \d+, height: (\d+), y: -?\d+, xs:/, "BUTTON.height"),
+    /** xs = [回收, 整理, 自动使用]（生成器里 tidy 取 xs[1]） */
+    tidyX: num(bagGen, /xs: \[-?\d+, (-?\d+),/, "BUTTON.xs[1]"),
+    tidyY: num(bagGen, /height: \d+, y: (-?\d+), xs:/, "BUTTON.y"),
+    recycleX: num(bagGen, /xs: \[(-?\d+),/, "BUTTON.xs[0]"),
+    autoUseX: num(bagGen, /xs: \[-?\d+, -?\d+, (-?\d+)\]/, "BUTTON.xs[2]"),
     gridWidth: num(gridBlock, /name: "bag_grid"[\s\S]*?size: new Size\((\d+),/, "bagGridLayout.size.width"),
     gridHeight: num(gridBlock, /name: "bag_grid"[\s\S]*?size: new Size\(\d+, (\d+)\)/, "bagGridLayout.size.height"),
     cellSize: num(gridBlock, /cellSize: new Size\((\d+),/, "bagGridLayout.cellSize"),

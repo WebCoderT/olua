@@ -1,4 +1,4 @@
-import {instantiate, isValid, Label, Node} from "cc";
+import {instantiate, isValid, Label, Node, Size} from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 
@@ -6,8 +6,20 @@ import RoleUIManager from "../../core/RoleUIManager";
 import WarehouseGridView from "../panel/WarehouseGridView";
 import BaseDialog from "./dialog-kit";
 import WarehouseBody from "./WarehouseBody";
-import {warehouseDialogLayout} from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
+
+/**
+ * openFrame 外壳入参（原 configs/layout/dialogs/economy.ts 的 warehouseDialogLayout，#1869 内联）
+ *
+ * 骨架照抄背包弹窗：同宽同高 600×460。弹窗静态件（计数行 / 一键整理键 / 页脚带 /
+ * 滚动视口）已全部烘进 `WarehouseDialog.prefab`（几何真相在 gen-simple-list-dialog-prefabs.cjs
+ * 的快照常量），运行时只需要外壳三样。
+ */
+const WAREHOUSE_FRAME = {
+  name: "warehouse_dialog",
+  title: getText("warehouse_dialog_title"),
+  size: new Size(600, 460),
+};
 
 /**
  * 仓库弹窗（#1410）
@@ -41,7 +53,7 @@ export default class WarehouseDialog extends BaseDialog {
 
   /** 打开/关闭弹窗（再点 NPC = 关） */
   open() {
-    if (this.openFrame(warehouseDialogLayout, (dialog) => this.build(dialog))) {
+    if (this.openFrame(WAREHOUSE_FRAME, (dialog) => this.build(dialog))) {
       // 注册要在真打开之后：关闭态的实例不该占着 RoleUIManager 的刷新口
       RoleUIManager.registerWarehouseDialog(this);
     }

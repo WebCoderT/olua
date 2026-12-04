@@ -11,9 +11,10 @@
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
  * prefab 只留真实静态件，格子 / 卡片 / 勾选行都是运行时铺。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/economy.ts` 的 bagDialogLayout /
- * autoRecycleDialogLayout、`character.ts` 的 fashionDialogLayout、`configs/layout/panels.ts` 的
- * bagGridLayout、`tokens.ts` 配色），本文件只做落盘需要的常量快照（与批 2b / 2c / 3a 同一口径）。
+ * 几何与配色：prefab 为视觉真相源（#1869 起 bagDialogLayout 配置已删）；其余取
+ * `configs/layout/dialogs/economy.ts` 的 autoRecycleDialogLayout、`character.ts` 的
+ * fashionDialogLayout、`configs/layout/panels.ts` 的 bagGridLayout、`tokens.ts` 配色，
+ * 本文件只做落盘需要的常量快照（与批 2b / 2c / 3a 同一口径）。
  *
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
  */
@@ -24,7 +25,7 @@ const T = TOKENS;
 /** 底部分区按钮字号（configs/layout/sizes.uiSize.middleButtonFontSize = T.fontSize.f14） */
 const BUTTON_FONT = 14;
 
-//#region BagDialog（economy.ts 的 bagDialogLayout + panels.ts 的 bagGridLayout）
+//#region BagDialog（prefab 为准，#1869 起 bagDialogLayout 已删；panels.ts 的 bagGridLayout 尚在）
 /**
  * 背包：四键 + 7×11 网格槽位 + 计数行 + 页脚
  *
