@@ -11,7 +11,6 @@
  * - prefab 里除三样静态件（眉题 / 标题行 / 图标）外，只有两份 **inactive 模板**
  *   （信息行 / 描述），内容行数全是数据决定的（`HoverTipData.rows` 0~N 条）。
  *
- * 几何与配色来自 `configs/layout/dialogs/economy.ts` 的 hoverTipLayout、
  * `dialogs/frame.ts` 的 dialogFrame.eyebrow（眉题）、`tokens.ts` 的配色。
  *
  * 用法：node client/tools/gen-hover-tip-prefab.cjs
@@ -21,7 +20,7 @@ const { addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
 
-// ── 几何快照（configs/layout/dialogs/economy.ts 的 hoverTipLayout + frame.ts 的 dialogFrame.eyebrow）──
+// ── 几何快照（prefab 口径；与 HoverTipBody.ts 的 HOVER_TIP 同值，改版式两处一起改）──
 const SIZE = { width: 240, height: 40 };
 const PADDING = 10;
 const ROW_SPACING = 6;

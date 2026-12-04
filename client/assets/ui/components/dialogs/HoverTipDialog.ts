@@ -1,8 +1,7 @@
 import { isValid, Label, Node, UITransform } from "cc";
-import { hoverTipLayout } from "../../../configs/hudLayout";
 import LayerManager from "../../core/LayerManager";
 import { designResolution } from "../../utils/layout/ScreenLayout";
-import HoverTipBody from "./HoverTipBody";
+import HoverTipBody, { HOVER_TIP } from "./HoverTipBody";
 import type { HoverTipData } from "./HoverTipBody";
 
 export type { HoverTipData } from "./HoverTipBody";
@@ -11,7 +10,7 @@ export type { HoverTipData } from "./HoverTipBody";
  * 悬停详情弹窗（自身即弹窗节点，随鼠标悬停动态创建/销毁，见 ui/core/HoverTipManager）
  * 展示：标题（可带图标）+ 信息行 + 动态行（每帧刷新）+ 描述
  * 容器为纵向 Layout 自适应高度（首帧按估算高度摆，撑开后的真实高度由 SIZE_CHANGED 复摆一次）
- * 位置摆放在锚点图标旁（优先上方、放不下摆下方、水平夹在屏幕内），见 configs/hudLayout 的 hoverTipLayout
+ * 位置摆放在锚点图标旁（优先上方、放不下摆下方、水平夹在屏幕内），几何见 HoverTipBody 的 HOVER_TIP
  * 标记了点击穿透：悬停期间不遮挡世界点击
  *
  * **锚点恒为 0.5/0.5**（prefab 作者值，也是底板 `VectorPlate` 的绘制口径）：要「往上长 / 往下长」
@@ -96,8 +95,8 @@ export default class HoverTipDialog {
     const geometry = this.anchorGeometry;
     if (!geometry) return;
     const { centerX, centerY, halfHeight: anchorHalfHeight } = geometry;
-    const width = hoverTipLayout.size.width;
-    const { anchorGap, screenMargin } = hoverTipLayout;
+    const width = HOVER_TIP.size.width;
+    const { anchorGap, screenMargin } = HOVER_TIP;
     const halfWidth = designResolution.width / 2;
     const halfHeight = designResolution.height / 2;
     // 图标上方/下方的空闲高度（屏幕中心系：上为正）
