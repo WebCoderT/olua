@@ -149,8 +149,8 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 | 想改什么 | 改哪里 |
 | --- | --- |
 | 数值/成长/掉落/装备/怪物/技能/地图 | 对应域配置 `configs/{growth,drop,equipments,monster,skill,map,…}.ts` |
-| 装备边框（哪个组合用哪张 / 特殊装备自定义） | `configs/border.ts`（`prefixSuffixBorderData` / `customEquipmentBorderData`，显示口径在 `configs/layout/borders.ts`） |
-| 装备详情背景（哪个组合用哪个 / 特殊装备自定义） | `configs/background.ts`（`prefixSuffixDetailBackgroundData` / `customEquipmentDetailBackgroundData`，帧率在 `configs/layout/backgrounds.ts`） |
+| 装备边框（哪个组合用哪张 / 特殊装备自定义） | `configs/border.ts`（`prefixSuffixBorderData` / `customEquipmentBorderData`，显示口径内联在 `item-parts.ts`，#1899） |
+| 装备详情背景（哪个组合用哪个 / 特殊装备自定义） | `configs/background.ts`（`prefixSuffixDetailBackgroundData` / `customEquipmentDetailBackgroundData`，帧率内联在 `item-parts.ts`，#1899） |
 | 玩家看到的任何字（提示、校验原因、标签、悬停详情、加载进度） | `configs/texts.ts`（模板写 `{占位符}`，取值用 `getText(key, params)`） |
 | 界面位置/尺寸/图片/字号 | `configs/layout/{hud,dialogs,panels,scenes}.ts`（barrel：`configs/hudLayout`） |
 | 通用零件长相（空节点调试边框、输入框占位色、飘字配色与时长） | `configs/layout/theme.ts`（`uiTheme`） |
@@ -246,7 +246,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **哪个前后缀用哪张边框**：**不在客户端配置里**（#695 起搬到服务端）—— 配置快照的 `equipmentAppearance` 段由管理端「装备边框」页的棋盘维护，客户端 `applyEquipmentAppearance` 收到快照后重建 `prefixSuffixBorders`。快照到达前映射是空的，边框整片不显示（没有本地兜底表）
 - **特殊装备自定义边框**：管理端同一页面的「特殊装备绑定」，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效（素材长什么样见 `tools/border-preview.png` 索引图）
 - **没有本地素材白名单**（#1595）：key 就是图集文件名，`border-30135` 的加载路径 = `effect/border/border-30135`（与地图 `map/<id>`、怪物 `monster/out/<id>` 同口径）。新素材放进资源包就能用，**不必再改 TS 清单重打包**；库里配了资源包里没有的编号时，`node tools/audit-resource-refs.cjs`（`make audit`）会点名，客户端表现为这一条光效不显示
-- **尺寸**：现有 72 张边框分属 5 个原始尺寸家族（200×200 ×2 / 80×80 / 98×92 / 89×88），统一按 **contain**（保持各自宽高比）缩进 `configs/layout/borders.equipmentBorderLayout.size`（默认 56×56 = 格子 50 + 两侧各 3 溢出）里；帧率也在这里调
+- **尺寸**：现有 72 张边框分属 5 个原始尺寸家族（200×200 ×2 / 80×80 / 98×92 / 89×88），统一按 **contain**（保持各自宽高比）缩进 `item-parts.ts` 的 `equipmentBorderLayout.size`（#1899 内联；默认 56×56 = 格子 50 + 两侧各 3 溢出）里；帧率也在那里调
 - **预加载**：`PreloadManager` 会把前后缀表用到的边框图集**后台**预载（`configs/border.getAssignedBorders`，不阻塞进图），第一次开背包时多半已就绪，没就绪也只是边框晚一拍出现
 - **一个引擎坑（为什么边框精灵 `trim = true`）**：这批边框图集**未裁剪但每帧 offset 全部非 0**，而 offset 只在 `trim = false` 的逆向补边路径里生效 —— 引擎会按它把整帧画面平移出去（边框整体挪出格子）；`trim = true` 时画面取 rect 全帧、完全不看 offset，未裁剪素材的 rect == 原始尺寸，正好铺满节点框且不变形。以后真加进来**裁剪过**的边框素材，记得把那件素材改成 `trim = false` 渲染
 
@@ -256,7 +256,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **哪个前后缀用哪个背景**：**不在客户端配置里**（#695 起搬到服务端）—— 配置快照的 `equipmentAppearance` 段由管理端「装备详情背景」页维护，客户端 `applyEquipmentDetailBackgrounds` 收到快照后重建 `prefixSuffixDetailBackgrounds`。快照到达前映射是空的，弹窗保持静态底图
 - **特殊装备自定义背景**：管理端同一页面的「特殊装备绑定」，**优先于**前后缀表 —— 写变体 id（`weapon_20_p4s2`）只对那一个变体生效，写基础件 key（`weapon_20`）对**全部变体**生效
 - **没有本地素材白名单**（#1595）：`bg-16000` 的加载路径 = `effect/background/bg-16000`；新素材放进资源包就能用，库里配了包里没有的编号由 `make audit` 点名
-- **帧率**在 `configs/layout/backgrounds.equipmentDetailBackgroundLayout`（默认 10 帧/秒，与边框同一档）；背景随面板自适应铺满，没有独立尺寸配置
+- **帧率**在 `item-parts.ts` 的 `equipmentDetailBackgroundLayout`（#1899 内联；默认 10 帧/秒，与边框同一档）；背景随面板自适应铺满，没有独立尺寸配置
 - **预加载**：`PreloadManager` 会把前后缀表用到的背景**后台**预载（`configs/background.getAssignedDetailBackgrounds`，不阻塞进图），第一次悬停时多半已就绪，没就绪也只是背景动画晚一拍出现
 - **一个引擎坑（为什么背景精灵 `trim = false`，和边框正好相反）**：这批背景帧按 auto-trim 导入（**真裁剪 + 非 0 offset**），`trim = false` 时引擎按 offset 把裁剪内容贴回原始画布 —— 各帧画布一致，画面帧间不跳；若改成 `trim = true` 则每帧只画自己的裁剪矩形并拉伸到面板，每帧裁剪范围不同会导致画面抖动。与边框（未裁剪素材必须 `trim = true`）结论相反，别照搬
 
