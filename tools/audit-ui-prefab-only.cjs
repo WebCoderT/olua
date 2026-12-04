@@ -18,8 +18,9 @@
  * - 比基线**少** → 通过，提示 `--write` 把基线降下来；
  * - **基线里没有的新文件** → 一处都不许有（零容忍）。
  *
- * `LIB_DRAWERS` 是唯一豁免：那些文件本身就是 prefab 上的绘制组件（FillRect / ToneButton / ...），
- * 「画自己」正是它们的职责，不是手拼第二份 UI。
+ * `LIB_DRAWERS`（prefab 上的绘制组件，画自己是职责）与 `DYNAMIC_CONTENT`（#1931 定口径：
+ * 运行时按实体/事件动态生成的视觉——飘字 / 世界实体 / 特效 / 图层容器）是仅有的两类豁免，
+ * 各自逐文件写理由；其余文件全部走 ratchet。
  *
  * 用法：
  *   node tools/audit-ui-prefab-only.cjs          # 校验（CI）
@@ -71,6 +72,45 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/hud/MonsterInfoPanelView.ts",
 ]);
 
+/**
+ * 运行时动态内容豁免（#1931 期 1 定口径）
+ *
+ * 这些文件里的节点/样式调用是「按实体 / 按事件动态生成的视觉」——每次出现都是一份新数据，
+ * prefab 里烘不出「还没发生的事」：飘字提示（服务端校验反馈、拾取播报）、世界实体外观
+ * （怪物 / 其他玩家 / 掉落物，一只一个）、特效与路径线、聊天气泡。风格参数全部来自
+ * `configs/`（theme / tokens / hudLayout），不在代码里写死第二份样式值。
+ *
+ * ⚠️ 只豁免「动态」：若这些文件日后承接静态界面（面板 / 固定摆位 / 固定文案），
+ * 必须移出本清单改走 prefab（生成器是唯一来源），零容忍。
+ */
+const DYNAMIC_CONTENT = new Set([
+  // —— 提示飘字：事件驱动的临时反馈（上浮 1~3 秒自销毁），文案是数据（configs/texts）——
+  "client/assets/ui/core/storage/bag-service.ts",
+  "client/assets/ui/core/storage/growth-service.ts",
+  "client/assets/ui/core/storage/mall-service.ts",
+  "client/assets/ui/core/storage/auto-bag-service.ts",
+  "client/assets/ui/core/storage/map-transition.ts",
+  "client/assets/ui/core/storage/warehouse-service.ts",
+  "client/assets/ui/core/StorageManager.ts",
+  "client/assets/ui/core/AutoBattle.ts",
+  "client/assets/ui/core/SkillManager.ts",
+  "client/assets/ui/core/DropManager.ts", // tips + 掉落物实体（一只一掉，创建即挂世界层）
+  "client/assets/ui/core/AutoBattleTips.ts",
+  // —— 世界实体：怪物 / 其他玩家 / NPC 标记 / 聊天气泡，一只一个动态生成 ——
+  "client/assets/ui/core/MonsterManager.ts",
+  "client/assets/ui/core/OtherPlayerManager.ts", // 名字色 = 关系数据（敌人红/好友绿，#1620 同口径）
+  "client/assets/ui/core/QuestNpcMarks.ts",
+  "client/assets/ui/core/ChatBubbles.ts",
+  // —— 特效 / 路径线 / 状态标记：技能与状态的可视化，随战斗动态生灭 ——
+  "client/assets/ui/core/EffectManager.ts",
+  "client/assets/ui/core/StatusManager.ts",
+  "client/assets/ui/core/RouteIndicator.ts",
+  // —— 系统结构件（非 UI）：场景图层容器与音频源节点，无任何样式 ——
+  "client/assets/ui/core/LayerManager.ts",
+  "client/assets/ui/core/SoundManager.ts",
+  "client/assets/ui/core/storage/level-up-show.ts", // 升级特效（createUpgradeEffect，随事件生灭）
+]);
+
 function walk(dir, out = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
@@ -96,7 +136,7 @@ function countViolations(source) {
 
 const files = walk(UI_DIR)
   .map((f) => path.relative(ROOT, f))
-  .filter((f) => !LIB_DRAWERS.has(f))
+  .filter((f) => !LIB_DRAWERS.has(f) && !DYNAMIC_CONTENT.has(f))
   .sort();
 const current = {};
 for (const rel of files) {
@@ -129,4 +169,4 @@ if (errors.length) {
   console.error("修法：把静态件做进 prefab（生成器是唯一来源），代码只传数据 / 事件；存量归零后跑 --write。");
   process.exit(1);
 }
-console.log(`UI prefab-only 守点通过：${files.length} 个 UI 脚本，${Object.keys(current).length} 个存量文件均未回潮`);
+console.log(`UI prefab-only 守点通过：${files.length} 个 UI 脚本（另豁免自绘组件 ${LIB_DRAWERS.size} + 动态内容 ${DYNAMIC_CONTENT.size}），${Object.keys(current).length} 个存量文件均未回潮`);
