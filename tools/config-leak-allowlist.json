@@ -223,6 +223,36 @@
       "rule": "tunable",
       "match": "list: { name: \"auto_use_list\"",
       "reason": "#1871 内联自 configs/layout 的勾选网格几何（appendCheckGrid 入参，一行三列）：与 gen-simple-list-dialog-prefabs 的 AutoUseDialog region 快照同源、由 test-simple-list 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
+    },
+    {
+      "file": "ui/components/dialogs/MallDialog.ts",
+      "rule": "tunable",
+      "match": "gap: 4,",
+      "reason": "#1873 内联自 configs/layout mallDialogLayout 的间距参数：与 gen-mail-mall-prefabs 的 MallDialog region 快照同源、由 test-mail-mall-prefabs 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
+    },
+    {
+      "file": "ui/components/dialogs/MallDialog.ts",
+      "rule": "tunable",
+      "match": "gapX: 10,",
+      "reason": "#1873 内联自 configs/layout mallDialogLayout 的间距参数：与 gen-mail-mall-prefabs 的 MallDialog region 快照同源、由 test-mail-mall-prefabs 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
+    },
+    {
+      "file": "ui/components/dialogs/MallDialog.ts",
+      "rule": "tunable",
+      "match": "gapY: 10,",
+      "reason": "#1873 内联自 configs/layout mallDialogLayout 的间距参数：与 gen-mail-mall-prefabs 的 MallDialog region 快照同源、由 test-mail-mall-prefabs 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
+    },
+    {
+      "file": "ui/components/dialogs/MallDialog.ts",
+      "rule": "tunable",
+      "match": "padding: 12,",
+      "reason": "#1873 内联自 configs/layout mallDialogLayout 的间距参数：与 gen-mail-mall-prefabs 的 MallDialog region 快照同源、由 test-mail-mall-prefabs 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
+    },
+    {
+      "file": "ui/components/dialogs/MallDialog.ts",
+      "rule": "tunable",
+      "match": "gap: 8,",
+      "reason": "#1873 内联自 configs/layout mallDialogLayout 的间距参数：与 gen-mail-mall-prefabs 的 MallDialog region 快照同源、由 test-mail-mall-prefabs 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
     }
   ]
 }
