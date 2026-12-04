@@ -123,7 +123,7 @@ export const bagGridLayout = {
  */
 export const warehouseGridLayout = {
   name: "warehouse_grid",
-  /** 可视区中心（视口由 economy.warehouseDialogLayout.grid 摆，这里只给网格自己用的缺省） */
+  /** 可视区中心（视口在 WarehouseDialog.prefab 里摆，这里只给网格自己用的缺省） */
   position: new Vec2(0, 6),
   /** 可视区 580×362 = 11 列 × 7 行（稿 31：11×50 + 10×3 = 580，比背包的 48 格宽 2px、间距大 1px） */
   size: new Size(580, 362),

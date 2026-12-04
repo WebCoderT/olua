@@ -52,6 +52,13 @@ const blockOf = (source, name) => {
   if (!m) throw new Error(`configs 里找不到 ${name}`);
   return m[1];
 };
+/** 从生成器源码里抠一个 region 的正文（`//#region X ... //#endregion`） */
+const sliceOf = (source, region) => {
+  const start = source.indexOf(`//#region ${region}`);
+  if (start < 0) throw new Error(`生成器里找不到 region ${region}`);
+  const end = source.indexOf("//#endregion", start);
+  return source.slice(start, end);
+};
 const num = (src, re, label) => {
   const m = re.exec(src);
   if (!m) throw new Error(`configs 里读不到 ${label}`);
@@ -73,7 +80,8 @@ try {
   // 四个布局块（只取尺寸与滚动区几何 —— 它们决定 Layout 行为）
   const skillListBlock = blockOf(characterConfig, "skillListDialogLayout");
   const autoUseBlock = blockOf(economyConfig, "autoUseDialogLayout");
-  const warehouseBlock = blockOf(economyConfig, "warehouseDialogLayout");
+  // #1869：warehouseDialogLayout 配置已删，仓库几何改读 gen-simple-list 的 WarehouseDialog region 快照
+  const warehouseGen = sliceOf(read("tools/gen-simple-list-dialog-prefabs.cjs"), "WarehouseDialog");
 
   const skillList = {
     width: num(skillListBlock, /size: new Size\((\d+), \d+\)/, "skillListDialogLayout.size.width"),
@@ -90,11 +98,11 @@ try {
     padding: num(autoUseBlock, /padding: (\d+),\n    rowHeight: 24,/, "autoUseDialogLayout.list.padding"),
   };
   const warehouse = {
-    width: num(warehouseBlock, /size: new Size\((\d+), \d+\)/, "warehouseDialogLayout.size.width"),
-    height: num(warehouseBlock, /size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.size.height"),
-    // 注释行可以夹在 name 与 position 之间（#1852 给 grid 补了说明），用 [\s\S] 兜住
-    scrollWidth: num(warehouseBlock, /name: "warehouse_scroll",[\s\S]*?position: new Vec2\(0, -?[\d.]+\),[\s\S]*?size: new Size\((\d+),/, "warehouseDialogLayout.grid.size.width"),
-    scrollHeight: num(warehouseBlock, /name: "warehouse_scroll",[\s\S]*?position: new Vec2\(0, -?[\d.]+\),[\s\S]*?size: new Size\(\d+, (\d+)\)/, "warehouseDialogLayout.grid.size.height"),
+    width: num(warehouseGen, /const W = (\d+);/, "W"),
+    height: num(warehouseGen, /const H = (\d+);/, "H"),
+    // 生成器快照 LIST：滚动视口（网格 580 宽 + 左右各 3px 遮罩余量）
+    scrollWidth: num(warehouseGen, /const LIST = \{ width: (\d+),/, "LIST.width"),
+    scrollHeight: num(warehouseGen, /const LIST = \{ width: \d+, height: (\d+),/, "LIST.height"),
   };
 
   const TYPES = {
@@ -338,7 +346,7 @@ try {
       // 计数行两端：左对齐 / 右对齐 + 宽 = configs.countLine.width
       check("计数行左端左对齐", compOf(byName(group.nodes.countLabel), "cc.Label")?._horizontalAlign === 0);
       check("计数行右端右对齐", compOf(byName(group.nodes.countHint), "cc.Label")?._horizontalAlign === 2);
-      const countLineWidth = num(warehouseBlock, /countLine: \{[\s\S]*?width: (\d+),/, "warehouseDialogLayout.countLine.width");
+      const countLineWidth = num(warehouseGen, /const COUNT = \{ y: -?\d+, leftX: -?\d+, rightX: -?\d+, width: (\d+),/, "COUNT.width");
       check("计数行宽 = configs.countLine.width", sizeOf(byName(group.nodes.countLabel))?.width === countLineWidth, `${sizeOf(byName(group.nodes.countLabel))?.width} / ${countLineWidth}`);
       // 页脚带（稿 31 `.panel-foot`：53 高、顶边 1px 分隔线、rgba(0,0,0,.2) 底）
       const band = byName("warehouse_foot_band");

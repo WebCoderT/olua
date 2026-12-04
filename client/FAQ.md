@@ -188,7 +188,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **货币是绑定元宝**（`role.bindGold`，与战魂升级同一个钱包），回收后角色信息栏余额立即刷新；装备详情弹窗（鼠标悬停）里会显示这件装备的「回收价 N 绑定元宝」
 - **只回收背包里的装备**：身上穿着的槽位一律不动；药品/材料/解析不出配置的 id 一概不碰、连格子引用都不换（`configs/items.recycleBagEquipmentGrid` 是纯函数，守着「行列不变 / 非装备一件不动」两条不变量）
 - **结算在服务端**（#397）：本地只把「要卖的装备清单」报给 `role.sellGoods`，价格读共享快照的出售价表、扣物与入账都在服务端，返回的 bag / bindGold / revision 直接覆盖本地 —— 客户端既不能报价，也改不出钱；服务端整单结算，任一条不合法都不落库
-- **为什么要点两次**：回收不可撤销，所以按钮是两步确认 —— 第一次点击只报数（件数 + 可得绑定元宝）并把文案改成「确认回收」，再点一次才真的回收；3 秒超时或关掉弹窗自动复位（`bagDialogLayout.recycleButton`）。这样不必新造确认弹窗，也就不会多出一层要处理穿透与层级的节点
+- **为什么要点两次**：回收不可撤销，所以按钮是两步确认 —— 第一次点击只报数（件数 + 可得绑定元宝）并把文案改成「确认回收」，再点一次才真的回收；3 秒超时或关掉弹窗自动复位（AutoRecycleDialog 的 confirmTimeout）。这样不必新造确认弹窗，也就不会多出一层要处理穿透与层级的节点
 - 回归单测：`node tools/test-bag-recycle.cjs`（覆盖：每件装备都有价、计价口径与倍率、只搬装备且非装备引用不变、空/满/脏数据边界、幂等、预览与实际回收一致）
 
 ### 背包里哪些东西能「使用」？货币道具和升级卷轴是怎么算的？
@@ -223,7 +223,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 - **规则与提示都在数据层**：`StorageManager.getBagDiscardPreview`（报数，看一眼不动数据）与 `StorageManager.discardBagGood`（该格置空 → 落盘 → 刷新背包）。界面 `BagDialog` 只做模式分流与确认框接线：丢弃模式下点格子走丢弃，其余时候仍是左键使用、右键穿戴
 - **确认框是全屏模态、两路输入都独占**：触摸通道上遮罩自己注册四个 `TOUCH_*` 并停冒泡（否则按下会穿过遮罩落到下面的背包格子上、直接开始拖物品），鼠标通道上 `blockClickThrough` 命中即中断（下层 UI 与世界都收不到这次点击）；全屏尺寸取画布尺寸（`ScreenLayout.designResolution`；单分辨率下就是 1920×1080，遮罩正好盖满）。点遮罩空白处**不做任何事** —— 销毁类操作必须明确选择
 - **确认框挂在 UI 层、不随背包弹窗销毁**：所以关背包弹窗时必须显式收掉它（`BagDialog.closeDiscardConfirm`），否则会留下一个盖住屏幕的黑幕
-- **文案与几何在配置里**：按钮文案 `configs/texts.label_bag_discard / label_bag_discard_exit`、确认框文案 `bag_discard_confirm_title / bag_discard_confirm_text` 与通用按钮 `label_confirm_ok / label_confirm_cancel`，提示见 `bag_discard_*_tip`；按钮位置与超时在 `configs/layout/dialogs.bagDialogLayout.discardButton`（底部三个按钮各错开 140 → 两两间距 17），确认框几何在 `configs/layout/dialogs.confirmDialogLayout`
+- **文案与几何在配置里**：按钮文案 `configs/texts.label_bag_discard / label_bag_discard_exit`、确认框文案 `bag_discard_confirm_title / bag_discard_confirm_text` 与通用按钮 `label_confirm_ok / label_confirm_cancel`，提示见 `bag_discard_*_tip`；按钮位置烘在 BagDialog.prefab，确认框几何在 `configs/layout/dialogs.confirmDialogLayout`
 - 回归单测：`node tools/test-bag-discard.cjs`（在沙箱里跑**真实的 StorageManager**：丢装备/药品/材料、整格数量一起丢、只动目标格、落盘生效、幂等、只动在线角色、不动装备槽、空格与越界防御、认不出的 id 也能清掉、预览只读，外加丢弃模式、拖出销毁与确认框的接线/配置/文案源码断言；共 117 项）
 
 ### 背包里的物品怎么拖到别的格子？
