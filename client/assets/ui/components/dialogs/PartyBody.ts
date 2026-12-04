@@ -11,6 +11,31 @@ const { ccclass, property } = _decorator;
 export type PartyTab = "members" | "invite";
 
 /**
+ * 队伍弹窗**本体** prefab 的节点契约（#1617 批 4b；#1887 自 configs/layout/dialogs/social.ts 迁入）
+ *
+ * 结构在 `ui/prefabs/dialogs/PartyDialog.prefab`（`PartyBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab。成员行 / 候选行是数据驱动的，不在契约里；
+ * 底部三枚键显隐随身份变，但**位置恒定**（= `PartyDialog` 内联 layout.footer 的三个点）。
+ */
+export const partyDialogPrefab = {
+  name: "PartyDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三行成员（运行时 Body.onLoad 整块隐藏） */
+    // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "party_dialog_tabs",
+    /** 顶部小结（实体 Label，文案运行时写） */
+    summary: "party_summary",
+    /** 成员 / 候选滚动视口与顶对齐内容容器 */
+    list: "party_member_list",
+    content: "party_member_list_content",
+    /** 底部三枚动作键（ToneButton，显隐 = 邀请恒在 / 退出看在队 / 解散看队长） */
+    footInvite: "party_footer_invite",
+    footLeave: "party_footer_leave",
+    footDisband: "party_footer_disband",
+  },
+};
+
+/**
  * 队伍弹窗**本体**组件（#1617 批 4b）
  *
  * 本体是 `ui/prefabs/dialogs/PartyDialog.prefab`，由 Game 场景的

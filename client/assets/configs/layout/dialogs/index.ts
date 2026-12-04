@@ -5,6 +5,5 @@
 export * from "./frame";
 export * from "./growth";
 export * from "./character";
-export * from "./social";
 export * from "./system";
 export * from "./achievement";
