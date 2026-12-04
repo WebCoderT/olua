@@ -32,7 +32,8 @@ export const DROP_ITEM = {
   countColor: Color.WHITE,
   owner: { avatarSize: new Size(32, 32), avatarGap: 2, prefixColor: T.text[2] },
 };
-import { avatarImage, bagGridLayout, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, T, uiImages, warehouseGridLayout } from "../../../configs/hudLayout";
+import { avatarImage, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, T, uiImages } from "../../../configs/hudLayout";
+import { bagGridLayout, warehouseGridLayout } from "../../../configs/role";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
 import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
 import type { AppearanceEffect } from "../../../types/appearance";
@@ -323,7 +324,7 @@ export function createGood(cell: Node, good: Goods, count?: number, options?: { 
   }
 
   /**
-   * 创建物品的叠加数量角标（数字标签，样式见 configs/layout/panels.bagGridLayout.badge）
+   * 创建物品的叠加数量角标（数字标签，样式见 configs/role.bagGridLayout.badge，#1897 迁入）
    *
    * · 标为点击穿透：纯展示的小数字，不该参与「点是否落在 UI 上」的判定（见 utils/input/UiHit）；
    * · 数字右对齐：一位数与三位数都贴着标签框右缘，视觉上贴住格子右下角；

@@ -12,7 +12,7 @@
  * prefab 只留真实静态件，格子 / 卡片 / 勾选行都是运行时铺。
  *
  * 几何与配色：prefab 为视觉真相源（#1869 起 bagDialogLayout、#1871 起 autoRecycleDialogLayout
- * 配置已删）；其余取 FashionDialog.ts 内联 layout（#1891）、`configs/layout/panels.ts` 的
+ * 配置已删）；其余取 FashionDialog.ts 内联 layout（#1891）、`configs/role.ts` 的 bagGridLayout（#1897 自 panels.ts 迁入）、
  * bagGridLayout、`tokens.ts` 配色，本文件只做落盘需要的常量快照（与批 2b / 2c / 3a 同一口径）。
  *
  * 用法：node client/tools/gen-grid-dialog-prefabs.cjs
@@ -24,7 +24,7 @@ const T = TOKENS;
 /** 底部分区按钮字号（configs/layout/sizes.uiSize.middleButtonFontSize = T.fontSize.f14） */
 const BUTTON_FONT = 14;
 
-//#region BagDialog（prefab 为准，#1869 起 bagDialogLayout 已删；panels.ts 的 bagGridLayout 尚在）
+//#region BagDialog（prefab 为准，#1869 起 bagDialogLayout 已删；configs/role.ts 的 bagGridLayout，#1897）
 /**
  * 背包：四键 + 7×11 网格槽位 + 计数行 + 页脚
  *
