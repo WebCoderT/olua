@@ -1,4 +1,4 @@
-import { instantiate, isValid, Label, Node } from "cc";
+import { instantiate, isValid, Label, Node, Size } from "cc";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
@@ -9,11 +9,23 @@ import ConfirmDialog from "./ConfirmDialog";
 import AutoRecycleDialog from "./AutoRecycleDialog";
 import AutoUseDialog from "./AutoUseDialog";
 import RoleUIManager from "../../core/RoleUIManager";
-import { bagDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { BagCellPos } from "../../../types/good";
 import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
+
+/**
+ * openFrame 外壳入参（原 configs/layout/dialogs/economy.ts 的 bagDialogLayout，#1869 内联）
+ *
+ * 弹窗静态件（底部三键 / 网格槽位 / 计数行 / 页脚带）已全部烘进 `BagDialog.prefab`
+ * （几何真相在 gen-grid-dialog-prefabs.cjs 的快照常量），运行时只需要外壳三样：
+ * 名字、标题（texts.ts 单一真相）、尺寸。
+ */
+const BAG_FRAME = {
+  name: "bag_dialog",
+  title: getText("bag_dialog_title"),
+  size: new Size(600, 460),
+};
 
 /**
  * 背包弹窗
@@ -48,7 +60,7 @@ export default class BagDialog extends BaseDialog {
 
   /** 打开/关闭弹窗 */
   open() {
-    const opened = this.openFrame(bagDialogLayout, (dialog) => this.build(dialog));
+    const opened = this.openFrame(BAG_FRAME, (dialog) => this.build(dialog));
     // 引导（#402）：「看看背包」那一步就是「打开过背包」—— 事件在**真打开**之后发，
     // 切换关闭不该算一次（玩家关窗不该被当成学会了）
     if (opened) GuideStore.notify(GUIDE_EVENT.OPEN_BAG);

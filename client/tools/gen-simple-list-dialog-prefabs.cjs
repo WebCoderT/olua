@@ -12,10 +12,9 @@
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
  * prefab 只留真实静态件，技能列表的滚动框里放一枚 `SkillRow` 实例当静态样板。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/character.ts` 的
- * skillListDialogLayout / skillShortcutSettingDialogLayout、`economy.ts` 的
- * warehouseDialogLayout / autoUseDialogLayout、`tokens.ts` 配色、`sizes.ts` 按钮三档），
- * 本文件只做落盘需要的常量快照（与批 2b / 2c 同一口径）。
+ * 几何与配色：prefab 为视觉真相源（#1869 起 warehouseDialogLayout 配置已删，
+ * character.ts 的 skillList / economy.ts 的 autoUse 尚未迁移），本文件只做
+ * 落盘需要的常量快照（与批 2b / 2c 同一口径）。
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
  */
@@ -163,7 +162,7 @@ function buildAutoUse() {
 
 //#endregion
 
-//#region WarehouseDialog（economy.ts 的 warehouseDialogLayout）
+//#region WarehouseDialog（prefab 为准，#1869 起配置已删）
 /**
  * 仓库：计数行 + 28×11 格滚动网格 + 一键整理
  *
@@ -173,9 +172,9 @@ function buildWarehouse() {
   const b = new PrefabBuilder("WarehouseDialog");
   const W = 600;
   const H = 460;
-  /** 滚动视口（economy.warehouseDialogLayout.grid：586×331 @ (0,−13.5)，网格 580 宽 + 3px 遮罩余量） */
+  /** 滚动视口（586×331 @ (0,−13.5)，网格 580 宽 + 3px 遮罩余量；#1869 起配置已删，快照为准） */
   const LIST = { width: 586, height: 331, x: 0, y: -13.5, padding: 3, rowSpacing: 3 };
-  /** 计数行（layout.countLine：稿 .count-line 580 宽，文字端点 ±288） */
+  /** 计数行（稿 .count-line 580 宽，文字端点 ±288） */
   const COUNT = { y: 169, leftX: -144, rightX: 144, width: 288, height: 18, fontSize: 11 };
   /** 页脚带（layout.foot：稿 .panel-foot 53 高，顶边 1px 分隔线 + 20% 黑底） */
   const FOOT = { height: 53, topY: -177, y: -203.5, ruleColor: T.line[1], fill: T.overlay.footBand };
