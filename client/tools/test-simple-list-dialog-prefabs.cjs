@@ -450,6 +450,11 @@ try {
     check(`${key}：Body 有 isComplete 自检`, /public isComplete\(\): boolean/.test(bodySources[key]));
     check(`${key}：Body onLoad 补全局默认字体`, /applyDefaultFont/.test(bodySources[key]));
     check(`${key}：Body 里不再有预览块引用（#1689）`, !/editorPreview/.test(bodySources[key]));
+    // #1921：滚动区引用必须是 Node 型 @property —— ScrollArea 组件在 lib prefab 内部，宿主文件没有
+    // 可指的组件条目；组件型序列化成 {"__id__": <node>} 后引擎反序列化原样赋值（拿到 Node），
+    // .content 恒 undefined，isComplete() 恒 false。组件只能 getter 现取。
+    check(`${key}：Body.scroll 是 Node 型 @property（#1921）`, /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null = null;/.test(bodySources[key]));
+    check(`${key}：Body 不再声明组件型 ScrollArea @property（#1921）`, !/@property\(\{ type: ScrollArea \}\)/.test(bodySources[key]));
   }
 
   // #1857：技能列表假降级（降级后列表永远空）已删，改 fail fast
@@ -481,6 +486,9 @@ try {
     "反证：错 uuid 的 meta 与场景对不上",
     "00000000-0000-0000-0000-000000000000" !== JSON.parse(read("assets/ui/prefabs/dialogs/AutoUseDialog.prefab.meta")).uuid,
   );
+  // #1921 反证：组件型 @property 的写法确实会被判据抓出来
+  check("反证：ScrollArea 组件型 @property 判据能抓错", /@property\(\{ type: ScrollArea \}\)/.test("mock: @property({ type: ScrollArea })\n  public scroll: ScrollArea | null = null;"));
+  check("反证：Node 型 scroll 声明能命中判据", /@property\(\{ type: Node \}\)\s*\n\s*public scroll: Node \| null = null;/.test("mock: @property({ type: Node })\n  public scroll: Node | null = null;"));
 
   //#endregion
 
