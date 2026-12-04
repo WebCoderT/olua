@@ -4,9 +4,11 @@
  *
  * 生成 `ui/prefabs/dialogs/` 下的：
  * - `SkillListDialog.prefab`（380×440：技能点行 + 技能滚动列表 + 页脚）
- * - `SkillShortcutSettingDialog.prefab`（370×140：副标题 + 五张键位卡）
  * - `AutoUseDialog.prefab`（520×480：说明行 + 三列勾选清单 + 空态）
  * - `WarehouseDialog.prefab`（600×540：计数行 + 28×11 格滚动网格 + 一键整理）
+ *
+ * （原第四窗 SkillShortcutSettingDialog 已退役：prefab 从未落盘、组件不存在、
+ * `skillShortcutSettingDialogLayout` 死键随 #1891 就地删除，region 只留注释。）
  *
  * 四个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
@@ -41,7 +43,7 @@ const SKILL_ROW_PREFAB_REF = (() => {
   return { __uuid__: meta.uuid, __expectedType__: "cc.Prefab" };
 })();
 
-//#region SkillListDialog（configs/layout/dialogs/character.ts 的 skillListDialogLayout）
+//#region SkillListDialog（configs/character.ts 的 skillListDialogLayout，#1891 迁入）
 /**
  * 技能列表：技能点行（左标签 + 右数值 + 行底分隔线）+ 技能滚动列表
  *
@@ -96,7 +98,7 @@ function buildSkillList() {
 
 //#endregion
 
-//#region SkillShortcutSettingDialog（character.ts 的 skillShortcutSettingDialogLayout）
+//#region SkillShortcutSettingDialog（#1891 布局死键退役：组件不存在、运行时零读者，region 留空）
 
 //#endregion
 

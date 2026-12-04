@@ -65,9 +65,9 @@ export const uiPageSpec: readonly UiPageSpec[] = [
 
   // ── 标准弹窗（尺寸 = 弹窗整窗尺寸，含 DialogFrame 壳） ─────────────────────
   { page: "05", screen: "05-bag", name: "背包", form: "modal", size: [600, 460], asset: "dialogs/BagDialog.prefab" },
-  { page: "06", screen: "06-role-info", name: "角色信息", form: "modal", size: [760, 570], asset: "dialogs/RoleInfoDialog.prefab", config: "dialogs/character.ts" },
-  { page: "07", screen: "07-skill", name: "技能列表", form: "modal", size: [520, 380], asset: "dialogs/SkillListDialog.prefab", config: "dialogs/character.ts" },
-  { page: "07", screen: "07-skill", name: "技能详情", form: "modal", size: [600, 520], asset: "dialogs/SkillDetailDialog.prefab", config: "dialogs/character.ts" },
+  { page: "06", screen: "06-role-info", name: "角色信息", form: "modal", size: [760, 570], asset: "dialogs/RoleInfoDialog.prefab" },
+  { page: "07", screen: "07-skill", name: "技能列表", form: "modal", size: [520, 380], asset: "dialogs/SkillListDialog.prefab" },
+  { page: "07", screen: "07-skill", name: "技能详情", form: "modal", size: [600, 520], asset: "dialogs/SkillDetailDialog.prefab" },
   { page: "08", screen: "08-mall", name: "商城", form: "modal", size: [600, 480], asset: "dialogs/MallDialog.prefab" },
   { page: "09", screen: "09-mail", name: "消息中心", form: "modal", size: [600, 480], asset: "dialogs/MailDialog.prefab" },
   { page: "10", screen: "10-announcement", name: "公告板", form: "modal", size: [600, 480], asset: "dialogs/AnnouncementBoardDialog.prefab", config: "dialogs/system.ts" },
@@ -79,7 +79,7 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "15", screen: "15-rank", name: "排行榜", form: "modal", size: [600, 460], asset: "dialogs/LeaderboardFrame.prefab", config: "dialogs/system.ts" },
   { page: "16", screen: "16-achievement", name: "成就", form: "modal", size: [600, 460], asset: "dialogs/AchievementDialog.prefab", config: "dialogs/achievement.ts" },
   { page: "17", screen: "17-growth", name: "成长线", form: "modal", size: [800, 460], asset: "dialogs/RankUpgradeDialog.prefab" },
-  { page: "18", screen: "18-fashion", name: "时装", form: "modal", size: [600, 460], asset: "dialogs/FashionDialog.prefab", config: "dialogs/character.ts" },
+  { page: "18", screen: "18-fashion", name: "时装", form: "modal", size: [600, 460], asset: "dialogs/FashionDialog.prefab" },
   { page: "19", screen: "19-map", name: "地图", form: "modal", size: [600, 300], asset: "dialogs/MapPreviewDialog.prefab" },
   { page: "21", screen: "21-settings", name: "设置", form: "modal", size: [520, 250], asset: "dialogs/SettingsDialog.prefab", config: "dialogs/system.ts" },
   { page: "24", screen: "24-npc-dialog", name: "NPC 对话", form: "bottomBar", size: [1920, 324], asset: "NpcDialog.prefab" },

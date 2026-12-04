@@ -283,6 +283,60 @@
       "rule": "tunable",
       "match": "radius: 6,",
       "reason": "#1887 内联自 configs/layout/dialogs/social.ts 的 chatDialogLayout 几何：聊天窗的动态内容（气泡 / 消息行 / 选人行）运行时现建（#1416/#395 拍板的手拼口径在役），几何必须跟着代码走。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "title: \"时装\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "equipped: \"已穿戴\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "wearable: \"点击穿上\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "unsupported: \"无外观\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "buyable: \"{price} 绑定元宝\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "locked: \"未开放\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/FashionDialog.ts",
+      "rule": "cn",
+      "match": "currentText: { worn: \"当前穿戴：{label}\", none: \"当前没有穿时装\" },",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/SkillDetailDialog.ts",
+      "rule": "cn",
+      "match": "title: \"技能详情\",",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/SkillDetailDialog.ts",
+      "rule": "tunable",
+      "match": "gap: 4,",
+      "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
     }
   ]
 }

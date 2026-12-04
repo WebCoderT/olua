@@ -1,6 +1,6 @@
 import {instantiate, isValid, Label, Node, Size, Sprite, Vec2} from "cc";
 import { skillDetailOf, type SkillDetailData } from "../../../configs/skill-detail";
-import { skillDetailDialogLayout } from "../../../configs/hudLayout";
+import { T } from "../../../configs/layout/tokens";
 import { cooldownSecondsOf, mpCostOf, skillTargetTypeLabels, skillTypeLabels, skills } from "../../../configs/skill";
 import { getText, type uiTexts } from "../../../configs/texts";
 import type { SkillId } from "../../../types/skill";
@@ -38,6 +38,63 @@ interface DetailView {
  * 由 `hovered` 单独记来源，只让 `closeIfHovered()` 收悬停打开的那一份。
  * 升级成功后就地重绘本窗并回调列表重建（技能行上的等级 / 技能点要跟着变）。
  */
+/**
+ * 技能详情弹窗布局（07-skill 稿的扩展窗）
+ *
+ * 620×560：比技能列表大一圈，因为要把后台「技能配置」里的字段尽量摊开 ——
+ * 基础信息 / 成长数值 / 战斗特效 / 特效槽位四段都在一个滚动区里，下面留技能点与升级。
+ *
+ * 数值全部来自服务端快照；这里只放**几何与分段方式**，没有一个字段是「出厂配置」。
+ * 详情行是数据驱动的（段数随后台配的特效槽位 / 系数档数变），不烘进 prefab。
+ *
+ * #1891 自 configs/layout/dialogs/character.ts 内联（单组件独享）；prefab 节点契约
+ * 在 SkillDetailBody.skillDetailDialogPrefab。
+ */
+const layout = {
+  name: "skill_detail_dialog",
+  title: "技能详情",
+  size: new Size(600, 520),
+  /**
+   * #1718 悬停图标开详情时的落点：挪到技能列表右侧，不盖住图标 —— 指针停在图标上，
+   * `MOUSE_LEAVE` 才会按「移出即关」触发（若压在图标上，开窗当场就 leave，会闪一下就关）。
+   * 列表中心 x=0 / 宽 520 → 右缘 260；间隔 20 + 本窗半宽 300 = 580（设计分辨率 1920×1080，
+   * 右缘 880 仍在 ±960 内）。点名称 / 说明打开的窗保持居中，不走这个偏移。
+   */
+  hoverPosition: new Vec2(580, 0),
+  /** 头部三件：图标 + 技能名 + 熟练等级（稿 `.sd-head` 558×56 中心 y 176，分隔线 y 140） */
+  icon: { name: "skill_detail_icon", position: new Vec2(-251, 176), size: new Size(56, 56) },
+  titleLabel: { name: "skill_detail_title", position: new Vec2(-18, 186), size: new Size(380, 31), fontSize: T.fontSize.f16, color: T.text[1] },
+  level: { name: "skill_detail_level", position: new Vec2(-18, 160), size: new Size(380, 17), fontSize: T.fontSize.f12, color: T.gold[4] },
+  /** 详情滚动区（分隔线 140 → 脚部上沿 -206） */
+  list: { name: "skill_detail_scroll", position: new Vec2(0, -33), size: new Size(558, 346) },
+  /** 底部：稿 `.panel-foot` 53 高（升级钮在左 76×36、剩余技能点在其右），脚中心 y −232 */
+  points: { name: "skill_detail_points", position: new Vec2(47, -232), size: new Size(240, 24), fontSize: T.fontSize.f12, color: T.text[3] },
+  upgrade: { name: "skill_detail_upgrade_button", position: new Vec2(-45, -232), size: new Size(76, 36), label: "升 级" },
+  /**
+   * 动态行几何：左列字段名 + 右列值，段标题独占整行。
+   * 行高给两段文字留 20，段间额外 gap；说明文字按 descWidth 换行最多 descMaxLines 行。
+   */
+  row: {
+    width: 558,
+    labelWidth: 132,
+    valueWidth: 426,
+    height: 22,
+    gap: 4,
+    fontSize: T.fontSize.f11,
+    sectionFontSize: T.fontSize.f12,
+    /** 字段列 / 值列 / 段标题 / 描述正文配色（运行时建行用，颜色不写在组件里） */
+    labelColor: T.text[3],
+    valueColor: T.text[1],
+    sectionColor: T.gold[4],
+    descColor: T.text[2],
+    sectionGap: 12,
+    descWidth: 558,
+    descLineHeight: 16,
+    descMaxLines: 12,
+  },
+};
+
+
 export default class SkillDetailDialog extends BaseDialog {
   /** 当前展示的技能（关闭时清掉，用于「同技能再点即关」） */
   private skillId: SkillId | null = null;
@@ -81,7 +138,7 @@ export default class SkillDetailDialog extends BaseDialog {
     this.skillId = skillId;
     this.onUpgraded = onUpgraded ?? null;
     this.hovered = hovered;
-    const cfg = skillDetailDialogLayout;
+    const cfg = layout;
     this.openFrame(
       { name: cfg.name, title: cfg.title, size: cfg.size },
       () => {
@@ -276,7 +333,7 @@ export default class SkillDetailDialog extends BaseDialog {
 
   /** 段标题（独行，金色） */
   private addSection(text: string): void {
-    const cfg = skillDetailDialogLayout.row;
+    const cfg = layout.row;
     const row = UiHelper.createNode(`detail_section_${this.childCount()}`, new Vec2(), new Size(cfg.width, cfg.height));
     const label = this.labelNode("section_title", text, cfg.sectionColor, cfg.sectionFontSize, new Size(cfg.width, cfg.height));
     row.addChild(label);
@@ -285,7 +342,7 @@ export default class SkillDetailDialog extends BaseDialog {
 
   /** 字段名 / 值两列（名字与数值各自对齐，长名字不会把值挤跑） */
   private addField(labelKey: TextKey, value: string): void {
-    const cfg = skillDetailDialogLayout.row;
+    const cfg = layout.row;
     const row = UiHelper.createNode(`detail_field_${labelKey}_${this.childCount()}`, new Vec2(), new Size(cfg.width, cfg.height));
     row.addChild(this.labelNode("field_label", getText(labelKey), cfg.labelColor, cfg.fontSize, new Size(cfg.labelWidth, cfg.height)));
     const right = this.labelNode("field_value", value, cfg.valueColor, cfg.fontSize, new Size(cfg.valueWidth, cfg.height));
@@ -296,7 +353,7 @@ export default class SkillDetailDialog extends BaseDialog {
 
   /** 整行文字（描述 / 特效明细 / 空态） */
   private addTextRow(text: string): void {
-    const cfg = skillDetailDialogLayout.row;
+    const cfg = layout.row;
     const height = wrappedHeight(text, cfg.descWidth, cfg.fontSize, cfg.descLineHeight, cfg.descMaxLines);
     const node = this.labelNode("detail_row", text, cfg.descColor, cfg.fontSize, new Size(cfg.descWidth, height));
     const label = node.getComponent(Label);

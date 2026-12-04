@@ -58,7 +58,7 @@ const white = color(255, 255, 255);
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
-// ── 布局配置快照（configs/layout/dialogs/character.ts、configs/layout/panels.ts、configs/layout/dialogs/frame.ts）──
+// ── 布局配置快照（configs/character.ts（#1891 自 dialogs/character.ts 迁入）、configs/layout/panels.ts、configs/layout/dialogs/frame.ts）──
 // 稿 06-role-info：760×570（内观 320×442 @(-197,8) / 装备两列 @7,67 / 属性栏 @264 / 底部条）
 const PANEL = { width: 760, height: 570 };
 const SLOT = 50;
@@ -112,7 +112,7 @@ const ATTRIBUTES = [
 ];
 const ATTR_LIST = { name: "role_attributes", x: 264, y: 229, width: 186, padding: 8, spacing: 4, titleHeight: 14, rowHeight: 18, rowFontSize: 12 };
 /**
- * 属性加点内联段（#1851，稿 .ri-add 贴右栏底部；几何与 configs/layout/dialogs/character.ts
+ * 属性加点内联段（#1851，稿 .ri-add 贴右栏底部；几何与 configs/character.ts
  * 的 roleInfoDialogLayout.alloc 同源）：分隔线 + 段头（属性加点 / 可用点数 / 洗点）+ 四行容器。
  * 四行是数据驱动的（力量 / 敏捷 / 体质 / 精神，运行时挂进 role_alloc_rows），不进 prefab。
  */

@@ -23,7 +23,8 @@ import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
-import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, equipmentSlotLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
+import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, equipmentSlotLayout, roleSelectorLayout, T } from "../../../configs/hudLayout";
+import { roleInfoDialogLayout } from "../../../configs/character";
 import { roleBody } from "../../../configs/role";
 
 /** 角色名称样式（#1861 内联，原 configs/layout/hud.roleShowLayout.name）：头顶动态标签，无 prefab 载体 */

@@ -4,14 +4,72 @@ import SoundManager from "../../core/SoundManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
+import { T } from "../../../configs/layout/tokens";
 import BaseDialog from "./dialog-kit";
 import FashionBody from "./FashionBody";
-import { fashionDialogLayout } from "../../../configs/hudLayout";
 import { FashionDataEntry } from "../../../configs/game-config";
 import { clearChildren } from "../../utils/node/NodeTree";
 
-/** 弹窗布局（几何、配色与文案统一见 configs/hudLayout.fashionDialogLayout） */
-const layout = fashionDialogLayout;
+/**
+ * 弹窗布局（几何、配色与文案，#1891 自 configs/layout/dialogs/character.ts 内联 ——
+ * 单组件独享，不再住共享配置域；prefab 节点契约在 FashionBody.fashionDialogPrefab）
+ */
+const layout = {
+  name: "fashion_dialog",
+  title: "时装",
+  /** 弹窗尺寸 600×460（18-fashion 稿） */
+  size: new Size(600, 460),
+  /** 顶部「当前穿戴」提示（稿 `.fcur`：头条一个绿点 + 一句，f12；头部下沿 205 − 半行高 10 = 195） */
+  current: { position: new Vec2(0, 160), fontSize: T.fontSize.f12, size: new Size(558, 24) },
+  /** 列表（卡片区，四列；稿 `.fgrid` 362 高，中心 -34） */
+  list: { name: "fashion_list", position: new Vec2(0, -34), size: new Size(558, 362) },
+  /** 单张卡片（相对列表内容左上角逐格排布；稿 `.fcard` 152 高，四列宽 132.5） */
+  card: {
+    size: new Size(132, 152),
+    /** 卡片间距（横 / 纵） */
+    gap: new Vec2(T.spacing.sp3, T.spacing.sp3),
+    /** 一行几列 */
+    columns: 4,
+    /** 外观图标（尺寸与在卡片内的位置） */
+    iconSize: new Size(64, 64),
+    iconPosition: new Vec2(0, 36),
+    /** 名称（字号与在卡片内的位置、尺寸） */
+    labelFontSize: T.fontSize.f13,
+    labelPosition: new Vec2(0, -20),
+    labelSize: new Size(120, 20),
+    /** 状态角标（已穿戴 / 可穿戴） */
+    stateFontSize: T.fontSize.f10,
+    statePosition: new Vec2(0, -50),
+    /** 状态字文本框（#1115 批次 3 收编组件内联） */
+    stateSize: new Size(122, 18),
+    /** 卡片底色（Graphics 自绘，不依赖底图） */
+    fill: T.surface[2],
+    /** 已穿戴卡片的描边色 */
+    activeBorder: T.gold[3],
+    /** 普通卡片描边色 */
+    border: T.gold[1],
+    /** 未穿戴卡片的角标颜色 */
+    stateColor: T.text[3],
+    /** 可购买卡片的价格角标色（与绑定元宝同色系） */
+    buyColor: T.gold[4],
+    /** 未拥有卡片的底色 / 描边 / 图标与名称置灰色（#596：没有的看得到、穿不了） */
+    lockedFill: T.surface[1],
+    lockedBorder: T.surface[3],
+    lockedTint: T.text[4],
+  },
+  /** 卡片上的状态文案（#596：未拥有的按获取渠道分流 —— 可购买的显示价格，其余置灰） */
+  stateText: {
+    equipped: "已穿戴",
+    wearable: "点击穿上",
+    unsupported: "无外观",
+    /** 未拥有但可购买（upgrade 渠道且 sellPrice > 0），{price} = 售价 */
+    buyable: "{price} 绑定元宝",
+    /** 未开放获取渠道（grant / unavailable / 0 价 upgrade） */
+    locked: "未开放",
+  },
+  /** 顶部提示文案（{label} 替换为时装名） */
+  currentText: { worn: "当前穿戴：{label}", none: "当前没有穿时装" },
+};
 
 /**
  * 时装弹窗（#377 陈列与穿脱；#596 拥有清单与购买）

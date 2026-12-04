@@ -43,7 +43,7 @@ const compressUuid = (uuid) => {
 
 /** 从 configs 源码抠一个布局块 / 契约块 */
 const blockOf = (source, name) => {
-  const m = new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  const m = new RegExp(`(?:export )?const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
   if (!m) throw new Error(`configs 里找不到 ${name}`);
   return m[1];
 };
@@ -74,7 +74,7 @@ const methodBody = (source, signature) => {
 };
 
 try {
-  const character = read("assets/configs/layout/dialogs/character.ts");
+  const character = read("assets/configs/character.ts");
   const game = read("assets/ui/Game.ts");
   const scene = read("assets/scenes/Game.scene");
   const listDialog = read("assets/ui/components/dialogs/SkillListDialog.ts");
@@ -85,13 +85,13 @@ try {
   const detailData = read("assets/configs/skill-detail.ts");
   const texts = read("assets/configs/texts.ts");
 
-  const layoutBlock = blockOf(character, "skillDetailDialogLayout");
+  const layoutBlock = blockOf(detailDialog, "layout");
   const listBlock = blockOf(character, "skillListDialogLayout");
   const W = num(layoutBlock, /size: new Size\((\d+),/, "size.width");
   const H = num(layoutBlock, /size: new Size\(\d+, (\d+)\)/, "size.height");
   const LIST_W = num(layoutBlock, /list: \{ name: "skill_detail_scroll", position: new Vec2\(0, -?\d+\), size: new Size\((\d+),/, "list.width");
   const LIST_H = num(layoutBlock, /list: \{ name: "skill_detail_scroll", position: new Vec2\(0, -?\d+\), size: new Size\(\d+, (\d+)\)/, "list.height");
-  const contract = contractOf(character, "skillDetailDialogPrefab");
+  const contract = contractOf(detailBody, "skillDetailDialogPrefab");
 
   const bodyUuid = compressUuid(JSON.parse(read("assets/ui/components/dialogs/SkillDetailBody.ts.meta")).uuid);
   const meta = JSON.parse(read("assets/ui/prefabs/dialogs/SkillDetailDialog.prefab.meta"));

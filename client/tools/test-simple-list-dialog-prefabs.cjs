@@ -72,7 +72,8 @@ const contractOf = (source, name) => {
 };
 
 try {
-  const characterConfig = read("assets/configs/layout/dialogs/character.ts");
+  const characterConfig = read("assets/configs/character.ts");
+  const skillListBodySrc = read("assets/ui/components/dialogs/SkillListBody.ts");
   // #1877 economy.ts 已删：自动使用 / 仓库契约迁进 Body 组件导出，单一真相随组件走
   const autoUseBodySrc = read("assets/ui/components/dialogs/AutoUseBody.ts");
   const warehouseBodySrc = read("assets/ui/components/dialogs/WarehouseBody.ts");
@@ -119,7 +120,7 @@ try {
   };
 
   const contracts = {
-    skillList: contractOf(characterConfig, "skillListDialogPrefab"),
+    skillList: contractOf(skillListBodySrc, "skillListDialogPrefab"),
     autoUse: contractOf(autoUseBodySrc, "autoUseDialogPrefab"),
     warehouse: contractOf(warehouseBodySrc, "warehouseDialogPrefab"),
   };

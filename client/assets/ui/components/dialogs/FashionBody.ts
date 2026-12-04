@@ -20,6 +20,25 @@ const { ccclass, property } = _decorator;
  * ⚠️ 卡片网格不能直接挂 `content`：content 带纵向 Layout（CONTAINER），会把每张卡当一行重排。
  * 运行时先挂一个自绘网格节点，卡片在网格里按行列摆（见 `FashionDialog.refresh`）。
  */
+
+/**
+ * 时装弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/FashionDialog.prefab`（`FashionBody` 的 @property 承载引用），
+ * 这里登记**固定节点名**；卡片是数据驱动的（20 套时装 + 拥有 / 穿戴状态），不在契约里。
+ */
+export const fashionDialogPrefab = {
+  name: "FashionDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 两行四列卡片示意（运行时 Body.onLoad 整块隐藏） */
+    /** 顶部「当前穿戴」行（穿脱后只改这一处文案） */
+    currentLabel: "fashion_current",
+    /** 卡片滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "fashion_list",
+    content: "fashion_list_content",
+  },
+};
+
 @ccclass("FashionBody")
 export default class FashionBody extends Component {
   /** 由 Game 场景在 start 时把 prefab 注入进来 */
