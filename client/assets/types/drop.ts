@@ -60,12 +60,6 @@ export interface DropOwner {
   sex?: string;
 }
 
-/**
- * 怪物掉落配置
- * - 字符串：引用具名掉落表（服务端 `drop_tables` 的行 id，出厂值在配置快照里），便于多怪物复用同一掉落
- * - 掉落表对象 / 掉落条目数组：内联掉落（条目数组等价于 { picks: 1, entries: 数组 }）
- */
-export type DropSource = string | DropTable | DropEntry[];
 
 /** 掉落数量配置：固定次数，或 [最小, 最大] 区间（每只怪可单独配，例 [1, 10] = 掉 1~10 件） */
 export type DropPicks = number | [number, number];

@@ -1,4 +1,4 @@
-import { Color, Vec2 } from "cc";
+import { Color } from "cc";
 import {
   Equipment,
   EQUIPMENT_PREFIX,
@@ -6,7 +6,6 @@ import {
   EQUIPMENT_TYPE,
   EquipmentData,
   EquipmentSlot,
-  GOOD_TYPE,
 } from "../types/good";
 import type { BattleAttributes } from "../types/common";
 import { equipmentPrefixRates, equipmentSuffixRates } from "./game-config";
@@ -180,7 +179,7 @@ const ZERO_EQUIPMENT_ATTRIBUTES: BattleAttributes = {
  * 1. **线上（快照）**：服务端下发的是**展开后的变体行** —— 每行自带 `prefix` / `suffix`
  *    与最终属性 / 回收价，这里直接建表，**不乘任何倍率**。管理端改某一件变体，
  *    客户端就跟着变（以前只改基础件才会被展开逻辑带过去）。
- * 2. **工具链（`applyEquipmentSeed`）**：传的是基础件（没有序号），
+ * 2. **工具链（装备种子导入）**：传的是基础件（没有序号），
  *    按 `equipmentPrefixRates × equipmentSuffixRates` 展开成全部变体。
  *    这条只在 Node 里跑（生成器 / 单测沙箱），不进游戏。
  *
@@ -322,39 +321,6 @@ export function formatSignedAttributeValue(value: number[] | number): string {
   return value[0] === value[1] ? signed(value[0]) : `${signed(value[0])} / ${signed(value[1])}`;
 }
 
-/**
- * 取某装备 Map 的基础件（普通的·人级，prefix/suffix 全 0）
- * 新手装备、全量列表展示等只应给基础件——Map 里其余 14 个是前后缀变体（key 带 _pXsY），不该默认发放
- *
- * ⚠️ 这里必须用 `map.forEach`（或 Array.from）而**不能**写 `[...map.values()]`：
- * 打包时 babel 以 loose 模式编译，会把 `[...迭代器]` 降级成 `[].concat(迭代器)`，
- * 而 `concat` 只展开数组、不认 Map/Set 迭代器 → 结果是 `[MapIterator]` 这一个元素，
- * 过滤后恒为空数组（编辑器里不降级，所以只在打包产物上才复现，症状 = 背包/列表静默为空）
- */
-export function getBaseEquipments(map: Map<string, Equipment>): Equipment[] {
-  const result: Equipment[] = [];
-  map.forEach((eq) => {
-    if (eq.prefix === EQUIPMENT_PREFIX.NORMAL && eq.suffix === EQUIPMENT_SUFFIX.MORTAL) result.push(eq);
-  });
-  return result;
-}
-
-/**
- * 取某装备 Map 中**指定等级**的全部条目（含前后缀变体：一件基础装备 = 15 件同等级变体）
- *
- * 用途：把某等级的整组品质变体都取出来（#597 前的建号赠品用过它；
- * 现在作为「按等级筛全部变体」的通用查询保留）。
- * 「等级」是装备的佩戴门槛，也是唯一的定强入口，因此这里按等级筛而不是按 key 筛。
- *
- * ⚠️ 同样必须用 `map.forEach`，理由见 getBaseEquipments（loose 编译会毁掉 `[...map.values()]`）
- */
-export function getEquipmentsByLevel(map: Map<string, Equipment>, level: number): Equipment[] {
-  const result: Equipment[] = [];
-  map.forEach((eq) => {
-    if (eq.level === level) result.push(eq);
-  });
-  return result;
-}
 
 //#region 部位表（空壳：快照到达后由 applyEquipmentData 整表重建）
 
@@ -393,37 +359,10 @@ PART_MAPS.set(EQUIPMENT_TYPE.BELT, belts);
  * 各部位装备表（掉落按部位就近取件用）
  *
  * 与七张具名表不同的是，它**按服务端下发的 slot 动态分组**：将来某个部位（如饰品 / 护腿）
- * 开始有装备时，不需要在客户端补一张具名表，`getNearestEquipmentId` 也能直接用。
  * 快照到达时整份重建（`rebuildEquipmentBySlot`）。
  */
 export let equipmentBySlot = new Map<EQUIPMENT_TYPE, Map<string, Equipment>>();
 
-/**
- * 按等级就近取一件装备的物品 id（怪物掉落分档用）
- * 规则：该部位里 level ≤ 指定等级中等级最高的那件；全都超纲时取等级最低的
- * @param slot 装备部位
- * @param level 目标等级（一般传怪物等级）
- * @returns 物品 id；该部位没有任何装备返回 null
- */
-export function getNearestEquipmentId(slot: EQUIPMENT_TYPE, level: number): string | null {
-  const map = equipmentBySlot.get(slot);
-  if (!map) return null;
-  let best: string | null = null;
-  let bestLevel = -1;
-  let fallback: string | null = null;
-  let fallbackLevel = Infinity;
-  map.forEach((item, id) => {
-    if (item.level <= level && item.level > bestLevel) {
-      best = id;
-      bestLevel = item.level;
-    }
-    if (item.level < fallbackLevel) {
-      fallback = id;
-      fallbackLevel = item.level;
-    }
-  });
-  return best ?? fallback;
-}
 
 //#endregion
 
@@ -500,7 +439,6 @@ export function applyEquipmentData(data: EquipmentData[]): Equipment[] {
   PART_MAPS.forEach((map) => map.clear());
   const variants = buildEquipmentMap(data);
   // 按 slot 重建「部位 → 变体」索引：七张具名表收自己那一份，其它部位（将来新增的）也在索引里 ——
-  // 这样 `getNearestEquipmentId` 不会因为「没写具名表」而看不到新部位的装备
   const bySlot = new Map<EQUIPMENT_TYPE, Map<string, Equipment>>();
   const all: Equipment[] = [];
   variants.forEach((item, id) => {
@@ -519,72 +457,6 @@ export function applyEquipmentData(data: EquipmentData[]): Equipment[] {
   return all;
 }
 
-/**
- * 服务端装备种子的行形状（配置快照里 `equipments` 那批行的 `EquipmentSeedRow`）
- *
- * 与那边**同形但不 import**（客户端不能依赖服务端源码，服务端也不能依赖客户端）——
- * 这是一份「客户端读种子时需要的字段」的声明，判据是两端字段名一致。
- * 只有工具链会用它：`client/tools/lib/configs-sandbox.cjs`（配置层单测沙箱）要在
- * Node 里把库里的装备行摊开成运行时表。
- */
-export interface EquipmentSeedRowLike {
-  id: string;
-  slot: string;
-  level: number;
-  label: string;
-  sellPrice: number;
-  description: string;
-  occupation: string;
-  sex: string;
-  icon: string;
-  in: string;
-  out: string;
-  tags: string[];
-  inPosition: { x: number; y: number };
-  inScaleX: number;
-  inScaleY: number;
-  inRotate?: number;
-  outScale: number;
-  outPositions: Array<{ x: number; y: number }>;
-}
-
-/**
- * 装载**服务端种子行**（工具链用；游戏内走 `applyEquipmentData`，入参是快照 DTO）
- *
- * 只做三件事：`id` → `key`、`sellPrice` → `sellPirce`（客户端历史拼写）、平面点 → `Vec2`，
- * 然后交给 `applyEquipmentData` 展开。**所以展开规则仍然只有一份** ——
- * 生成器算出的变体与线上客户端的变体是同一个函数算出来的，不可能漂移。
- *
- * 种子行**不带八项属性**（属性由 `growth-seed.equipmentStats(level, slot)` 公式算，见 #590），
- * 所以展开出来的变体属性是 0：生成器用公式现算，测试沙箱随后也重算一遍，谁都不读这个 0。
- */
-export function applyEquipmentSeed(rows: EquipmentSeedRowLike[]): Equipment[] {
-  if (!rows.length) return [];
-  return applyEquipmentData(
-    rows.map((row) => ({
-      key: row.id,
-      type: GOOD_TYPE.EQUIPMENT,
-      label: row.label,
-      description: row.description,
-      sellPirce: row.sellPrice,
-      level: row.level,
-      slot: row.slot as EQUIPMENT_TYPE,
-      occupation: row.occupation as Equipment["occupation"],
-      sex: row.sex as Equipment["sex"],
-      icon: row.icon,
-      in: row.in,
-      out: row.out,
-      tags: row.tags,
-      inPosition: new Vec2(row.inPosition.x, row.inPosition.y),
-      inScaleX: row.inScaleX,
-      inScaleY: row.inScaleY,
-      inRotate: row.inRotate,
-      outScale: row.outScale,
-      outPositions: row.outPositions.map((point) => new Vec2(point.x, point.y)),
-    })),
-  );
-}
-
 //#endregion
 
 //#region 全部装备（商城商品表）
@@ -599,8 +471,8 @@ export function applyEquipmentSeed(rows: EquipmentSeedRowLike[]): Equipment[] {
  * **静默漏掉这些部位的变体**（症状：物品总表查不到、商城无货、回收件数对不上，
  * 而且没有任何报错）。
  *
- * ⚠️ 收集必须用 `map.forEach`：打包 babel loose 会把 `[...map.values()]` 编成 `[].concat(迭代器)`
- * → 恒为空数组（症状 = 商城静默无货，见上面 getBaseEquipments 的注释）
+ * ⚠️ 收集必须用 `map.forEach`：打包 babel loose 会把 `[...map.values()]` 编成 `[].concat(迭代器)`，
+ * concat 只展开数组、不认 Map/Set 迭代器 → 结果恒为空数组（编辑器里不降级，只在打包产物复现）
  */
 export function getAllEquipmentVariants(): Equipment[] {
   const result: Equipment[] = [];

@@ -1,12 +1,12 @@
 /**
- * 弹窗共用件（与 tab-kit 同层）：标准弹窗的开关骨架 + 列表空态 + 1px 横向分隔线
+ * 弹窗共用件（与 tab-kit 同层）：标准弹窗的开关骨架 + 列表空态
  *
  * BaseDialog 收编各弹窗 open/close 的逐字重复（#1115 批次 4）：
  * toggle（重复点即关）→ 清残留引用 → createDialog 骨架 → 防穿透 → 进 UI 图层
  * → body 容器 → build 回调 → onOpen 钩子；关闭统一 onClose 钩子 → 销毁 → 清引用。
  * 子类只写差异：自己的 layout、body 里建什么、订阅与定时器放 onOpen/onClose。
  */
-import { Color, Graphics, Node, Size, Vec2, isValid } from "cc";
+import { Color, Node, Size, Vec2, isValid } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import DialogFrame from "./DialogFrame";
 import LayerManager from "../../core/LayerManager";
@@ -130,20 +130,6 @@ export function createListEmpty(name: string, text: string, style: ListEmptyStyl
   return UiHelper.createLabel(name, text, style.color, style.fontSize, new Vec2(), new Size(style.width, style.height));
 }
 
-/**
- * 1px 横向分隔线（横贯给定宽度，居中锚点）
- *
- * ⚠️ 用 fill 画矩形而不是 stroke：Graphics 的 1px 描边在 web 构建里整条不渲染（引擎坑，
- * 见 dialog-builder.drawGlassPlate 与 tab-kit 同款注释）。
- */
-export function createHDivider(name: string, width: number, color: Color): Node {
-  const node = UiHelper.createNode(name, new Vec2(), new Size(width, 1));
-  const graphics = node.addComponent(Graphics);
-  graphics.fillColor = color;
-  graphics.rect(-width / 2, -0.5, width, 1);
-  graphics.fill();
-  return node;
-}
 
 /**
  * 二次确认框宿主（#1857 批 6）：社交三件（好友 / 队伍 / 帮会）「同一时刻只留一个确认框」的同构段。

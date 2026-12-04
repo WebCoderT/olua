@@ -31,7 +31,7 @@ export function registerItems(list: Goods[], prefix: string) {
  * 重建物品总表（#603 第十域；#785 起多一张货币道具表）：**装备 → 药品 → 货币 → 卷轴 → 回城石 → 材料**，
  * 整表清空后按这个顺序登记
  *
- * 顺序有语义：`getItemsByType` 的注释写的就是「注册顺序 = 装备 → 药品 → 材料」,
+ * 顺序有语义：物品注册顺序 = 装备 → 药品 → 货币 → 卷轴 → 回城石 → 材料，
  * 图鉴 / 商店 / 背包整理都按这个顺序呈现；顺序变了列表会悄悄换个排法。
  *
  * 三处调用：`applyConfigSnapshot`（进游戏落库后一次）、单测沙箱的 `hydrateSnapshotTables`、
@@ -136,18 +136,6 @@ export function getEquipment(id: string | null | undefined): Equipment | null {
   return item && isEquipment(item) ? item : null;
 }
 
-/**
- * 按物品大类取出全部物品（返回副本，顺序 = 注册顺序：装备 → 药品 → 材料）
- *
- * 只按大类筛，不带任何界面口径 —— 需要「某部位/某等级」之类的细分由调用方再筛。
- */
-export function getItemsByType(type: GOOD_TYPE): Goods[] {
-  const list: Goods[] = [];
-  items.forEach((item) => {
-    if (item.type === type) list.push({ ...item });
-  });
-  return list;
-}
 
 //#region 背包整理（一键整理的排序规则，见 StorageManager.tidyBag）
 
@@ -637,54 +625,6 @@ export interface BagRecycleSettlement {
   count: number;
   /** 回收可得绑定元宝合计 */
   totalPrice: number;
-}
-
-/**
- * 一键回收的搬运（**纯函数**：不碰存档、不碰 UI，输入输出都是二维背包，便于单测）
- *
- * 把背包里的**装备**整格取走，其余物品一概不动：
- * · 药品/材料：原样留在原格（回收只针对装备，见需求「一键回收背包内所有装备」）
- * · 解析不出配置的 id（已下架）：不认识它，就不替它决定，原样保留
- *
- * 计价：逐格按 getRecyclePrice 累加；装备本不可叠加（count 恒 1），
- * 但这里仍按 count 计价（万一存档里出现叠着的装备，宁可多给钱，也不白拿走玩家的东西）。
- *
- * 不变量（单测要盯的）：行列数与入参一致、非装备一件不动、件数与合计价只由装备贡献、
- * 返回全新数组不改入参；对同一个背包重复调用，第二次必为空结算（幂等）
- */
-export function recycleBagEquipmentGrid(bag: BagCell[][]): BagRecycleSettlement & { bag: BagCell[][] } {
-  let count = 0;
-  let totalPrice = 0;
-  const result: BagCell[][] = [];
-  bag.forEach((row) => {
-    const line: BagCell[] = [];
-    row.forEach((cell) => {
-      const good = cell ? getItem(cell.id) : null;
-      if (!cell || !good || !isEquipment(good)) {
-        // 非装备 / 空 / 解析不出配置的 id：原样保留（引用与位置都不变）
-        line.push(cell ?? null);
-        return;
-      }
-      const pieces = Math.max(1, cell.count);
-      count += pieces;
-      totalPrice += getRecyclePrice(good) * pieces;
-      line.push(null);
-    });
-    result.push(line);
-  });
-  return { bag: result, count, totalPrice };
-}
-
-/**
- * 回收前先看数（件数 + 合计价）：直接走一遍搬运、把新背包丢掉
- *
- * 刻意复用同一个函数而不是另写一份扫描 —— 判定与计价只有一处实现。
- * **注意预览不是结算**（#397）：真正扣物与入账由服务端 `role.sellGoods` 做，价签读共享快照；
- * 这里只保证「按钮上看到的件数与价钱」与要报给服务端的清单同源，两边不会各算一套。
- */
-export function summarizeBagRecycle(bag: BagCell[][]): BagRecycleSettlement {
-  const { count, totalPrice } = recycleBagEquipmentGrid(bag);
-  return { count, totalPrice };
 }
 
 //#endregion

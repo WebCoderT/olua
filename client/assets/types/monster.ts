@@ -1,4 +1,4 @@
-import { Size, Vec2, Vec3 } from "cc";
+import { Size, Vec2 } from "cc";
 import type { ACTION, DIRECTION, SpeedRate } from "./animation";
 
 /**
@@ -149,22 +149,3 @@ export interface MonsterAIState {
   // WeakMap<Node, SnapshotInterpolator> 里 —— 插值器是 ui/core 的类，放进 types 会反向依赖
 }
 
-/**
- * 怪物刷新区域
- * 对应服务端 `map_spawn_areas` 的一行（#667 起由管理端绘制，随配置快照按中心点下发）：
- * 开图时在该区域内随机落点生成 max 只对应编号的怪物（只生成一次，不做刷新补充）
- */
-export interface MonsterSpawnArea {
-  /** 区域名称（后台给区域起的名字，仅用于日志与调试显示） */
-  label: string;
-  /** 怪物编号（服务端种子的 key） */
-  monsterId: string;
-  /** 区域中心（世界坐标，怪物落点以它为基准；地图节点位于原点时与本地坐标一致） */
-  center: Vec3;
-  /** 区域尺寸（即怪物落点的取值范围） */
-  size: Size;
-  /** 该区域允许的最少怪物数（地图配置里的 min，当前生成逻辑未使用，保留给后续数量策略） */
-  min: number;
-  /** 该区域生成的怪物数量（地图配置里的 max） */
-  max: number;
-}
