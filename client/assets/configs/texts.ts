@@ -491,7 +491,7 @@ export const uiTexts = {
   label_sex_girl: "女性",
   /** 删除角色按钮（确认弹窗的红色主按钮也用它，见 configs/hudLayout.roleSelectorLayout） */
   label_role_delete: "删除",
-  /** 创建角色弹窗的确认按钮（矢量朱红主按钮 + 这行字，见 configs/layout/scenes.roleSelectorLayout.createDialog.createButton） */
+  /** 创建角色弹窗的确认按钮（矢量朱红主按钮 + 这行字，见 configs/scenes.roleSelectorLayout.createDialog.createButton（#1901 迁入）） */
   label_role_create: "创建",
   /** 创建角色弹窗标题（文字，替代原图片标题） */
   role_create_title: "创建角色",

@@ -1,6 +1,6 @@
 import { Size, Vec2 } from "cc";
-import { uiImages } from "./images";
-import { T } from "./tokens";
+import { uiImages } from "./layout/images";
+import { T } from "./layout/tokens";
 
 /**
  * 场景界面（登录 / 选角 / 加载）的布局与用图
