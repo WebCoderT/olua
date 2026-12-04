@@ -22,21 +22,6 @@ import { T } from "./tokens";
  * 改版式请直接改 prefab；这里只放运行时代码必须知道的**节点名**（#1359：代码对信息栏
  * 只写文字内容，不碰任何样式，故无颜色/字号配置）。
  */
-/**
- * HUD 左上角的贵族行（#1837 稿：纯文字「贵族 + 档名」，徽记圆已随新稿删）
- *
- * 「贵族」两个字是 prefab 静态件；档名（`noble_tier_value`，无档位显「0」）由
- * `RoleInfoBar` 按 `nobleProgress` 写入。点击整行开角色信息弹窗。
- */
-export const nobleHudBadge = {
-  /** 贵族行摆位（相对信息栏根节点中心；两件都是 prefab 实例，这里只登记语义） */
-  position: new Vec2(-93, -27),
-  /** 「贵族」标（静态文字，prefab 为准） */
-  tier: { name: "noble_tier", size: new Size(44, 17) },
-  /** 档名值（左锚；无档位 = 「0」弱化由 prefab 颜色承担——两态颜色都是静态的） */
-  tierValue: { name: "noble_tier_value", offsetX: 44, size: new Size(90, 17) },
-};
-
 export const roleInfoBarPrefab = {
   /**
    * prefab 里的固定节点路径（相对 prefab 根，逐段匹配**不递归**，嵌套节点必须带父级——#1357）：
@@ -197,136 +182,8 @@ export const messageLogPrefab = {
 
 //#endregion
 
-/**
- * 角色信息栏布局（#1857 收敛：只留运行时真正读的两项，视觉样式全在 prefab）
- *
- * 其余字段（size / backgroundSize / name / level / portrait / currencyBar / combat /
- * realtimeStatus）已随 #1857 删除 —— 它们是第二真相源，prefab 里的样式才作数。
- * 活视觉字段（statusBar.iconSize）本步保留，后续迁进 prefab。
- */
-export const roleInfoBarLayout = {
-  /** 本人信息栏位置在 prefab 根节点上设计（#1359 prefab 为准）；其他玩家（屏幕中心） */
-  otherPosition: new Vec2(0, 0),
-  /**
-   * 状态图标（稿 `.buff` 26×26 带金线框）
-   *
-   * 只留单图标尺寸：容器尺寸 / 排列（从左往右、满 240 宽换行、3 行高）/ 间距 4 全在
-   * `ui/prefabs/hud/RoleInfoBar.prefab` 的 `StatusIcons` Layout 里（#1760：prefab 为准）
-   */
-  statusBar: { iconSize: new Size(26, 26) },
-};
-
 //#endregion
 
-//#region 底部栏（底部常驻容器）
-
-/**
- * 底部栏布局（自身坐标以屏幕中心为原点，子件坐标以底部栏中心为原点）
- *
- * 按 design/olua-ui/screens/04-hud.html 稿逐值重排（#1839，2026-12-03 对照）：
- * 不再画整条底板（稿元素直接浮在场景上），三组共用一条底线 ——
- * 血球 ｜ 中段（mid：左「挂机 + 快捷 10 格」竖列 ｜ 竖线 ｜ 六个功能键 ｜ 竖线 ｜ 设置，下方经验行贯穿中段）｜ 法力球；
- * 成长入口行（称号/元神/转生/时装/贵族五颗 subbtn）悬在设置组正上方、右缘对齐设置钮（.nav-sub）
- *
- * 横向口径（稿实测 #1839：mid-top = 快捷 476 + 13+1+13 + (margin 6 + 导航 294) + 13+1+13 + 设置 44 = 874，
- * 球组与 mid 间距 18 → 总宽 90+18+874+18+90 = 1090）：
- *   球心 = ±500、快捷列中心 = -199、两条竖线 x = 52 / 380、导航组中心 = 219、设置中心 = 415、
- *   成长行中心 = 250（右缘 437 与设置钮右缘对齐）、经验行贯穿 mid（874 宽）；
- *   纵向：稿内容底线在屏底上方 19px → 根中心 y = -475（根高 92 = mid 高），
- *   球心 y = -1、快捷/导航/竖线行 y = -24、挂机钮 y = 15、成长行 y = 23、经验行 y = -39。
- */
-export const bottomBarLayout = {
-  /** 底部栏主体（仅作子件定位容器，本身不画底板；#1839 稿逐值重排，见下方横向口径） */
-  size: new Size(1090, 92),
-  /** 贴屏幕底部居中（稿 `.bottom{bottom:13px}` + `padding-bottom 6` → 内容底线在屏底上方 19px） */
-  position: new Vec2(0, -475),
-  /**
-   * 底衬（稿 `.bottom::before` 的底部暗角：*椭圆*径向渐变，中心在底栏正中、底边最暗、向上左右同时淡出）
-   *
-   * 底栏本身不画整条底板（新稿口径），但技能格与导航按钮之间会露出世界 ——
-   * 亮色地块（水面 / 浅石板）从缝里钻出来时，底栏就像几块板子漂在亮底上。
-   * 这层把世界压下去，三块 HUD 下面都有同一层暗底。
-   * 稿几何：容器宽 +92、高 126、底边压到容器底下方 10px。
-   */
-  backdrop: { size: new Size(1202, 126), position: new Vec2(0, 11) },
-  /**
-   * 功能按键区（横向布局容器，按钮排列交给 Layout）
-   *
-   * 6 个主入口 = 6×44 + 5×6 = 294（稿 `.nav{gap:6px}`；#1839 稿删「抽奖」——入口已挪小地图活动条），
-   * 贴战斗列右侧；「设置」不在这个容器里：稿把它单独放在第二条竖分隔线之后
-   * （见 settingsButton）。入口清单见 configs/bottomNav.bottomNavItems。
-   */
-  navBar: { spacing: 6, size: new Size(294, 44) },
-  /**
-   * 单个功能按键（稿 .nbtn：44×44 竖排 —— 16px 描边图标 + 9px 功能名，右上角快捷键字母）
-   *
-   * 图标是矢量描边（data 见 configs/layout/icons.ts 的 navRole/navBag/...），
-   * 不再用 ui/nav 下的贴图；字母放**右上角**（#466 经验：放右下会挤到功能名）
-   */
-  navButton: {
-    size: new Size(44, 44),
-    icon: { position: new Vec2(0, 6), size: new Size(16, 16) },
-    label: { position: new Vec2(0, -8.5), size: new Size(44, 14), fontSize: T.fontSize.f10 },
-    key: { position: new Vec2(16, 16), size: new Size(18, 18), fontSize: T.fontSize.f10 },
-  },
-  /**
-   * 技能快捷栏（稿 `.shortcuts`：10 格 44×44、gap 4，与导航按钮同尺寸同底线）
-   *
-   * 键位 = 数字键 1~9、0（configs/role.initialShortcutKeys 同源，#1839 稿扩到 10 格）
-   */
-  shortcutBar: {
-    size: new Size(476, 44),
-    /** 单格尺寸与间距（格子的外观几何在 ShortcutKeySlot.prefab，这里只给排布） */
-    slotSize: new Size(44, 44),
-    gap: 4,
-  },
-  /** 自动挂机开关（稿 `.auto`：22 高小按钮 62×22 —— 图标 11 + 文字，不再与快捷组等宽） */
-  autoFight: {
-    size: new Size(62, 22),
-    /** 摆位在 prefab 的 AutoFight 锚点上（#1361） */
-    label: { text: "挂机", position: new Vec2(10, 0), size: new Size(26, 12), fontSize: T.fontSize.f10, spacingX: 1 },
-    /** 稿 `.auto svg{width:11px}`：图标与文字同排（图标偏左、文字偏右） */
-    icon: { position: new Vec2(-13, 0), size: new Size(11, 11), stroke: 1.7 },
-    /** 开启态边框（稿 `.auto.on` 的 rgba(217,162,39,.7)）与字色（稿 #F3DEA6，取最近的 gold-5） */
-    onBorder: new Color(217, 162, 39, 178),
-    onColor: T.gold[5],
-    /**
-     * 开启态外圈（#1085：稿 `.auto.on` 的 `box-shadow: 0 0 0 1px rgba(217,162,39,.3)`）
-     * 底板外圈 1px 的弱金晕：比底板大一圈（四周各 1px）的空心描边板，开启时亮出
-     */
-    onRing: new Color(217, 162, 39, 77),
-  },
-  /**
-   * 球体皮肤（稿 `.orb` 的四层结构；血球 / 法力球共用）
-   *
-   * Graphics 没有径向渐变：球腔用「深底 + 几层偏心柔光圆」近似 —— 圆心抬 `sheenCenterY`，
-   * 最大半径恰好落在金环内沿，保证不溢出球外。
-   */
-  orb: {
-    /** 外环宽（稿 border 2px） */
-    rim: T.border.widthStrong,
-    /** 柔光圆心抬高（px，稿 radial 圆心在 50% 34%） */
-    sheenCenterY: 6,
-    /** 柔光层：scale 是相对「环内半径 − 抬高量」的比例 */
-    sheen: [
-      { scale: 1, color: T.surface[2], alpha: 255 },
-      { scale: 0.62, color: T.surface[3], alpha: 190 },
-      { scale: 0.3, color: T.surface[4], alpha: 130 },
-    ],
-    /** 液面内缩（稿 `.orb-fill{inset:5px}`） */
-    liquidInset: 5,
-    /** 液面上沿黑圈（稿 `.orb::after{inset:6px}`，2px 描边才渲染得出来） */
-    ringInset: 6,
-    ringWidth: 2,
-    /** 液面竖向渐变的切条数（同一个 Graphics，DrawCall 不变） */
-    gradientSteps: 16,
-    /** 渐变深端停靠位置（稿 70% 之后不再变暗） */
-    gradientStop: 0.7,
-  },
-  /** 「设置」独立按钮摆位在 prefab 的 SettingsButton 锚点上（#1361，尺寸 = navButton.size 44×44） */
-};
-
-//#endregion
 
 //#region 小地图（右上角常驻）
 

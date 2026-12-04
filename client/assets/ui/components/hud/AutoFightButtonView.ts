@@ -1,5 +1,5 @@
-import { _decorator, Color, Component, Label, Node } from "cc";
-import { bottomBarLayout, T } from "../../../configs/hudLayout";
+import { _decorator, Color, Component, Label, Node, UITransform } from "cc";
+import { T } from "../../../configs/hudLayout";
 import { icons } from "../../../configs/layout/icons";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import GlassPanel from "../common/GlassPanel";
@@ -43,12 +43,12 @@ export default class AutoFightButtonView extends Component {
   /** 图标槽位（矢量刀剑现画在这里） */
   @property(Node)
   public icon: Node | null = null;
-  /** 开启态边框（稿 `.auto.on` 的 rgba(217,162,39,.7)） */
+  /** 开启态边框（稿 `.auto.on` 的 rgba(217,162,39,.7)；真相源是 prefab 里序列化的同名属性，此处只是缺省兜底） */
   @property(Color)
-  public onBorder: Color = bottomBarLayout.autoFight.onBorder.clone();
-  /** 开启态字色 / 图标色（稿 #F3DEA6） */
+  public onBorder: Color = new Color(217, 162, 39, 178);
+  /** 开启态字色 / 图标色（稿 #F3DEA6 ≈ gold-5；真相源是 prefab） */
   @property(Color)
-  public onColor: Color = bottomBarLayout.autoFight.onColor.clone();
+  public onColor: Color = T.gold[5].clone();
   /** 关闭态边框（发丝边） */
   @property(Color)
   public offBorder: Color = T.line[2].clone();
@@ -77,11 +77,13 @@ export default class AutoFightButtonView extends Component {
     this.paintIcon(enabled ? this.onColor : this.offColor);
   }
 
-  /** 图标颜色随状态重画（矢量图标没有可序列化的载体，只能现画） */
+  /** 图标颜色随状态重画（矢量图标没有可序列化的载体，只能现画）；尺寸 = prefab 里图标槽节点尺寸 */
   private paintIcon(color: Color) {
     const icon = this.icon;
     if (!icon) return;
-    const layout = bottomBarLayout.autoFight.icon;
-    drawVectorIcon(icon, icons.autoFight, layout.size, color, layout.stroke);
+    const size = icon.getComponent(UITransform)?.contentSize;
+    if (!size || size.width <= 0) return;
+    // 描边宽 1.7 是稿 `.auto svg` 的笔画参数（Graphics 绘制指令不进 prefab，#1572）
+    drawVectorIcon(icon, icons.autoFight, size, color, 1.7);
   }
 }

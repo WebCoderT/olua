@@ -16,7 +16,7 @@ const { PrefabBuilder, scriptType, TOKENS } = require("./lib/prefab-builder.cjs"
 const { addGlassPanel, addSpriteSlot } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-/** 底栏功能入口（`bottomBarLayout.navButton`） */
+/** 底栏功能入口（几何逐值硬编码，原 bottomBarLayout.navButton 已随 #1859 删） */
 const NAV = {
   size: 44,
   radius: T.radius.r2,
@@ -24,7 +24,7 @@ const NAV = {
   label: { x: 0, y: -8.5, w: 44, h: 14, fontSize: 10 },
   key: { x: 16, y: 16, w: 18, h: 18, fontSize: 10 },
 };
-/** 技能快捷键格（`bottomBarLayout.shortcutSlot`） */
+/** 技能快捷键格（几何逐值硬编码，原 bottomBarLayout.shortcutSlot 已随 #1859 删） */
 const SLOT = {
   size: 48,
   radius: T.radius.r1,
