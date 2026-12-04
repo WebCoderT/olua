@@ -11,7 +11,7 @@ import Card from "../../components/common/Card";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import { drawVectorIcon } from ".././VectorIcon";
-import { icons } from "../../../configs/layout/icons";
+import { icons } from "../../../configs/icons";
 import { getText } from "../../../configs/texts";
 import { SoulLevelConfig } from "../../../types/soul";
 import { TitleLevelConfig } from "../../../types/title";

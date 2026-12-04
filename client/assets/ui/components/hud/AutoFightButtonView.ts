@@ -1,6 +1,6 @@
 import { _decorator, Color, Component, Label, Node, UITransform } from "cc";
 import { T } from "../../../configs/hudLayout";
-import { icons } from "../../../configs/layout/icons";
+import { icons } from "../../../configs/icons";
 import { drawVectorIcon } from "../../helpers/VectorIcon";
 import GlassPanel from "../common/GlassPanel";
 

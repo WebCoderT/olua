@@ -1,4 +1,4 @@
-import type { VectorIconShape } from "../../ui/helpers/VectorIcon";
+import type { VectorIconShape } from "../ui/helpers/VectorIcon";
 
 /**
  * 描边小图标数据（#1075 尾批）

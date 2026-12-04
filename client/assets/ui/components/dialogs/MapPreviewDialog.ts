@@ -80,7 +80,7 @@ const MARKER_STYLE = {
  * 小地图弹窗（当前地图的整图预览）
  * 打开方式：Tab 键开关（Game 全局监听转发）或点击右上角小地图的地图区域（见 components/hud/SmallMap，
  * 本类只负责弹窗本身）；弹窗内「世界地图」按钮（prefab 烘的 ToneButton，#1845）开世界地图总览（M 键同一条路）
- * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage），
+ * 预览图为当前地图文件夹下的 preview.jpg（取图见 configs/images.mapPreviewImage（#1907 迁入）），
  * **按图片自身比例**等比缩放（contain）后居中放进内容区的最大框（#1490：铺满固定框会把图横拉竖压）;
  * 本体的静态件（预览图 + 路线/点位/标记三层 + 提示行）来自 `ui/prefabs/dialogs/MapPreviewDialog.prefab`
  * （`MapPreviewBody` 组件，Game 场景注入），外壳复用 DialogFrame.prefab；

@@ -3,7 +3,7 @@ import { T } from "./layout/tokens";
 
 /**
  * 小地图配置（右上角常驻 HUD）
- * 底图用当前地图文件夹下的 preview.jpg（取图见 configs/layout/images.mapPreviewImage，与小地图弹窗同一张图）；
+ * 底图用当前地图文件夹下的 preview.jpg（取图见 configs/images.mapPreviewImage，#1907 迁入；与小地图弹窗同一张图）；
  * 底图按「内容区 ↔ 世界视野」等比缩放后随角色平移，因此图上任意一点都与世界坐标一一对应：
  * 角色黑点在内容区中心，视野内的怪物按真实相对位置画红点（不显示朝向），视野外的怪物不显示；
  * 自动寻路期间还会在小地图上画出路线指示线（与大地图路线同源，白色点状线，见本文件的 route* 几项）

@@ -6,7 +6,7 @@ import RoleUIManager from "../../core/RoleUIManager";
 import UiHelper from "../../helpers/UiHelper";
 
 import { drawVectorIcon } from "../../helpers/VectorIcon";
-import { icons } from "../../../configs/layout/icons";
+import { icons } from "../../../configs/icons";
 import {paintTabStrip} from "./tab-kit";
 import { adoptNestedShell } from "./dialog-kit";
 import TabStrip from "./TabStrip";
