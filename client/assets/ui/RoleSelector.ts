@@ -6,7 +6,7 @@ import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
 import SoundManager from "./core/SoundManager";
 import { OECCUPATION, SEX } from "../types/role";
-import { roleSelectorLayout } from "../configs/hudLayout";
+import { roleSelectorLayout } from "../configs/scenes";
 import { TIPS } from "./helpers/parts/tip-fx";
 import { getText } from "../configs/texts";
 import { RoleApi } from "./utils/net/Api";
@@ -39,7 +39,7 @@ const STAGE_CHAR_PREFIX = "role_stage_preview_";
  * **静态界面在场景里，不在代码里**：顶栏 / 底栏 / 左栏 / 中间舞台（底光 / 脚下环 /
  * 名牌）/ 右侧角色面板 / 滚动区网格 / 空状态壳全部由 `tools/gen-role-selector-scene.cjs`
  * 建进 `scenes/RoleSelector.scene`（打开场景即所见即所得，几何 / 配色 / 文案全部来自
- * `configs/layout/scenes.ts` 的 roleSelectorLayout）。本组件用 `@property(Node)` 引用
+ * `configs/scenes.ts`（#1901 自 layout/ 迁入）的 roleSelectorLayout）。本组件用 `@property(Node)` 引用
  * 场景静态件，只做**接线与回填**（文案、显隐、事件），不拼装任何静态节点。
  *
  * 动态件仍归本组件（数据驱动 / 开关式的内容，场景里只有它们的静态容器）：

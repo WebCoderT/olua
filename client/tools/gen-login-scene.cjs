@@ -8,7 +8,7 @@
  * `login_ui` 界面树（普通容器节点 + lib 基础件实例，Login 组件挂树根接线节点引用）。
  *
  * 与 #1810 的关系：登录界面此前整版在 `ui/Login.ts` 运行时手拼（new Node / create*），
- * 本生成器把它搬进场景 —— 几何 / 配色 / 文案 key 全部来自 `configs/layout/scenes.ts`
+ * 本生成器把它搬进场景 —— 几何 / 配色 / 文案 key 全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入）
  * 的 `loginLayout` 与 `configs/texts.ts`（用 tsc 现编 + cc 垫片，同 test-map-teleports 的做法），
  * 本脚本不抄任何数值。`Login.ts` 重构为纯逻辑视图组件（禁 new Node / create*，
  * `tools/audit-ui-prefab-only.cjs` 守着）。
@@ -91,7 +91,7 @@ function findTsc() {
   return candidates.find((candidate) => candidate && fs.existsSync(candidate)) ?? null;
 }
 
-/** 编译 `configs/layout/scenes.ts` 与 `configs/texts.ts`，返回 CommonJS 产物目录 */
+/** 编译 `configs/scenes.ts`（#1901 自 layout/ 迁入） 与 `configs/texts.ts`，返回 CommonJS 产物目录 */
 function compileConfigs() {
   const tscPath = findTsc();
   if (!tscPath) throw new Error("找不到 tsc：装 typescript 或用环境变量 TSC=/path/to/tsc 指定");
@@ -122,7 +122,7 @@ function compileConfigs() {
           types: [],
         },
         files: [
-          path.join(ASSETS, "configs/layout/scenes.ts"),
+          path.join(ASSETS, "configs/scenes.ts"),
           path.join(ASSETS, "configs/texts.ts"),
         ],
       },
@@ -136,7 +136,7 @@ function compileConfigs() {
 }
 
 const outDir = compileConfigs();
-const { loginLayout } = require(path.join(outDir, "configs/layout/scenes.js"));
+const { loginLayout } = require(path.join(outDir, "configs/scenes.js"));
 const { getText } = require(path.join(outDir, "configs/texts.js"));
 
 //#endregion

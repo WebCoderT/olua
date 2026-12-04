@@ -3,7 +3,6 @@
  *
  * 所有界面的位置、尺寸、图片/字体地址都集中在这里（具体内容按区域拆在 configs/layout/ 下）：
  * - layout/hud.ts      常驻 HUD（角色信息栏 / 底部栏 / 小地图 / 怪物信息面板 / 屏幕提示）+ 角色身上的挂件
- * - layout/scenes.ts   场景界面（登录 / 选角 / 加载）
  * - layout/images.ts   图片与字体地址（取图函数 + 具名图片表 uiImages）
  * - layout/tokens.ts   设计令牌（design/olua-ui/tokens.css 的 TS 镜像：配色 / 字号 / 圆角 / 间距 / 时长 / 层级 / 舞台）
  * - layout/sizes.ts    跨界面复用的尺寸与字号（uiSize）+ 按钮三档色调（buttonTone）
@@ -19,7 +18,6 @@
  */
 
 export * from "./layout/hud";
-export * from "./layout/scenes";
 export * from "./layout/images";
 export * from "./layout/tokens";
 export * from "./layout/sizes";

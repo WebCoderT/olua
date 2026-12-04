@@ -7,7 +7,7 @@
  * SceneGlobals），Canvas 下 = 背景普通节点（cover 等比铺满）+ `role_selector_ui` 界面树
  * （普通容器节点 + lib 基础件实例，RoleSelector 组件挂树根接线节点引用）。
  *
- * 几何 / 配色 / 文案 key 全部来自 `configs/layout/scenes.ts` 的 `roleSelectorLayout`
+ * 几何 / 配色 / 文案 key 全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入） 的 `roleSelectorLayout`
  * 与 `configs/texts.ts`（tsc 现编 + cc 垫片，同 gen-login-scene 的做法），本脚本不抄任何数值。
  * `RoleSelector.ts` 重构为纯逻辑视图组件（动态件除外：角色卡 / chips / 立绘 / 创建弹窗 /
  * 管理模式节点 —— 数据驱动的运行时内容，见组件注释）。
@@ -89,7 +89,7 @@ function findTsc() {
   return candidates.find((candidate) => candidate && fs.existsSync(candidate)) ?? null;
 }
 
-/** 编译 `configs/layout/scenes.ts` 与 `configs/texts.ts`，返回 CommonJS 产物目录 */
+/** 编译 `configs/scenes.ts`（#1901 自 layout/ 迁入） 与 `configs/texts.ts`，返回 CommonJS 产物目录 */
 function compileConfigs() {
   const tscPath = findTsc();
   if (!tscPath) throw new Error("找不到 tsc：装 typescript 或用环境变量 TSC=/path/to/tsc 指定");
@@ -120,7 +120,7 @@ function compileConfigs() {
           types: [],
         },
         files: [
-          path.join(ASSETS, "configs/layout/scenes.ts"),
+          path.join(ASSETS, "configs/scenes.ts"),
           path.join(ASSETS, "configs/texts.ts"),
         ],
       },
@@ -134,7 +134,7 @@ function compileConfigs() {
 }
 
 const outDir = compileConfigs();
-const { roleSelectorLayout } = require(path.join(outDir, "configs/layout/scenes.js"));
+const { roleSelectorLayout } = require(path.join(outDir, "configs/scenes.js"));
 const { getText } = require(path.join(outDir, "configs/texts.js"));
 
 //#endregion

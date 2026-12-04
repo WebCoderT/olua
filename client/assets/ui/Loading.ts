@@ -4,7 +4,8 @@ import PreloadManager from "./core/PreloadManager";
 import GameUiHelper from "./helpers/GameUiHelper";
 import UiHelper from "./helpers/UiHelper";
 import StorageManager from "./core/StorageManager";
-import { loadingLayout, T } from "../configs/hudLayout";
+import { loadingLayout } from "../configs/scenes";
+import { T } from "../configs/hudLayout";
 import { getText } from "../configs/texts";
 import { installNetwork } from "./utils/net/NetworkSetup";
 import { loadGameConfig } from "./utils/net/ConfigLoader";
@@ -26,7 +27,7 @@ const STAY_AFTER_LOADED = false;
  * 视觉对齐 `design/olua-ui/screens/03-loading.html`：一屏只讲「进度」——
  * 中央一圈金色进度环（外圈断续刻度缓慢旋转）+ 大号百分比 + 阶段说明，
  * 底部一条通栏细线 + 四阶段刻度（运营配置 / 场景资源 / 帧动画 / 进入世界）。
- * 所有几何与配色在 configs/layout/scenes.loadingLayout，本文件只组装与刷新。
+ * 所有几何与配色在 configs/scenes.loadingLayout（#1901 自 layout/ 迁入），本文件只组装与刷新。
  *
  * 进度分配：**运营配置快照**（#604，只在进 Game 时拉）→ 目标场景资源 0~50%，进入 Game 前的
  * 游戏资源预加载 50~100%（游戏资源 = 地图信息 + 地图内 NPC/怪物帧动画 + 角色穿戴的帧动画，见 core/PreloadManager）

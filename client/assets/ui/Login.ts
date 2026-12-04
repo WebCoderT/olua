@@ -4,7 +4,7 @@ import UiHelper from "./helpers/UiHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
 import SoundManager from "./core/SoundManager";
-import { loginLayout } from "../configs/hudLayout";
+import { loginLayout } from "../configs/scenes";
 import { TIPS } from "./helpers/parts/tip-fx";
 import { getText } from "../configs/texts";
 import { AuthApi, AnnouncementApi, GameConfigApi, ZoneApi } from "./utils/net/Api";
