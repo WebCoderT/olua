@@ -1,9 +1,8 @@
 /**
  * 成就面板的文案 / 分类（#401）
  *
- * 成就面板的文案 / 分类（#401）。布局在 `configs/layout/dialogs/achievement.ts`
- * （#1115 批次 2 起弹窗布局统一口径）：组件里不写死任何节点名、颜色、
- * 尺寸与文案（`audit-config-leak` 会拦），调版面改布局文件。
+ * 成就面板的文案 / 分类（#401）。几何布局在 `AchievementDialog.ts` 组件常量
+ * （#1895 自 configs/layout/dialogs/achievement.ts 内联，configs/layout 清零队列收尾）。
  */
 
 /** 分类页签顺序（与 `achievement_data` 的 category 同值；页签名与它一一对应） */

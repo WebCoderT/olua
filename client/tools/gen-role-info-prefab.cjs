@@ -58,7 +58,7 @@ const white = color(255, 255, 255);
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
-// ── 布局配置快照（configs/character.ts（#1891 自 dialogs/character.ts 迁入）、configs/layout/panels.ts、configs/layout/dialogs/frame.ts）──
+// ── 布局配置快照（configs/character.ts（#1891 自 dialogs/character.ts 迁入）、configs/layout/panels.ts；弹窗骨架节点契约在 DialogFrame.ts（#1895 自 dialogs/frame.ts 迁入））──
 // 稿 06-role-info：760×570（内观 320×442 @(-197,8) / 装备两列 @7,67 / 属性栏 @264 / 底部条）
 const PANEL = { width: 760, height: 570 };
 const SLOT = 50;
@@ -216,7 +216,7 @@ class PrefabBuilder {
    * 编辑器打开 prefab 时 `addComponent` 会真的往资产里加组件 —— 用户什么都没改，
    * prefab 先变脏（#1494 那次「每次开就脏工作区」的同一类体验问题）。
    */
-  /** 底板（VectorPlate）：字段全走类默认值 = configs/layout/dialogs/frame.dialogFrame.panel */
+  /** 底板（VectorPlate）：字段全走类默认值 = DialogFrame.prefab 序列化的 @property（#1863 起，无布局配置文件） */
   vectorPlate(nodeId) {
     const id = this.add({
       __type__: VECTOR_PLATE,

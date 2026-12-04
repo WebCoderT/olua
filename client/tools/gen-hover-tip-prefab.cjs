@@ -11,7 +11,7 @@
  * - prefab 里除三样静态件（眉题 / 标题行 / 图标）外，只有两份 **inactive 模板**
  *   （信息行 / 描述），内容行数全是数据决定的（`HoverTipData.rows` 0~N 条）。
  *
- * `dialogs/frame.ts` 的 dialogFrame.eyebrow（眉题）、`tokens.ts` 的配色。
+ * 配色 `tokens.ts`（眉题 #1852 已删，几何全部 prefab 序列化 @property 承载）。
  *
  * 用法：node client/tools/gen-hover-tip-prefab.cjs
  */

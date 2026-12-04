@@ -95,7 +95,7 @@ function attributeValueOf(role: Role, key: keyof Role): string {
 /**
  * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
  *
- * 与 `dialogFramePrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 与 `DialogFrame.ts` 的 dialogFramePrefab 同一套做法：prefab 里的固定节点名登记在这里，
  * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
  *
  * 组件引用（13 个装备槽分组、属性列表、属性加点段）**不走名字查找**，而是 prefab 序列化的

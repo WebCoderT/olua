@@ -3,7 +3,6 @@
  *
  * 所有界面的位置、尺寸、图片/字体地址都集中在这里（具体内容按区域拆在 configs/layout/ 下）：
  * - layout/hud.ts      常驻 HUD（角色信息栏 / 底部栏 / 小地图 / 怪物信息面板 / 屏幕提示）+ 角色身上的挂件
- * - layout/dialogs.ts  各类弹窗（通用弹窗框、战魂、大陆传送官、角色信息、背包、技能、快捷键设置、死亡、物品详情）
  * - layout/panels.ts   角色信息弹窗内的面板零件（装备槽分组 / 背包网格 / 属性列表 / 内观）
  * - layout/borders.ts  装备边框显示（外框尺寸与帧率；素材与前后缀映射见 configs/border）
  * - layout/backgrounds.ts 装备详情背景显示（帧率；素材与前后缀映射见 configs/background）
@@ -24,7 +23,6 @@
  */
 
 export * from "./layout/hud";
-export * from "./layout/dialogs";
 export * from "./layout/panels";
 export * from "./layout/borders";
 export * from "./layout/backgrounds";
