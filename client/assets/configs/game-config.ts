@@ -1000,11 +1000,12 @@ export function getCurrentLevelExpRate(level: number, exp: number): number {
  * 表为空时 `equipmentCombatValue` 返回 0 → 「更好装备」提示会把所有候选判成不更好
  * （不崩，但等于该功能失效），所以表缺行属配置问题，不该再在本地兜底一份倍率。
  *
- * 计入战斗力的属性：hpRecover（每秒回血）**不算** —— 战斗力是地图准入的门槛
- * （地图区的 `combat`），而回血是持续回复、不改变输出与承伤上限；
- * 算进来会凭空抬高所有地图的门槛。
+ * 2026-12-04 Q2 起所有属性全部计入（11 项）：生命 / 回血 / 魔法 / 六项攻防 / 暴击率 /
+ * 暴击倍率。客户端只消费其中**装备身上有的那几项**（`Equipment extends BattleAttributes`：
+ * maxHp + hpRecover + 六项攻防）；maxMp / critRate / critDamage 装备不提供，权重表里
+ * 有这些键时 `equipmentCombatValue` 直接跳过（装备不带这些属性，贡献恒 0）。
  */
-export type CombatCalcAttribute = Exclude<keyof BattleAttributes, "hpRecover">;
+export type CombatCalcAttribute = keyof BattleAttributes;
 
 /** 战斗力计算权重（属性名 → 倍率；区间型属性取上下限之和）—— 数值由快照 `combatWeights` 填 */
 export const combatCalc = new Map<CombatCalcAttribute, number>();

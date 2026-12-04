@@ -254,22 +254,31 @@ export function recycleLevelBands(): Array<{ min: number; max: number }> {
 /**
  * 装备的战斗力贡献（**纯函数**，角色信息弹窗「更好装备」提示的判定口径，见 configs/items.findBagEquipmentUpgrade）
  *
- * 权重表 configs/battle.combatCalc（与服务端生成物 COMBAT_WEIGHTS 同源）：
- * 区间型属性取上下限之和、maxHp 取单值、hpRecover 不计（回血不算战斗力，口径两边必须一致，
- * 否则「提示说更好」与「穿上后战斗力变高」会对不上）。权重表改这里跟着变，没有第二份倍率。
+ * 权重表 configs/battle.combatCalc（与服务端 `combat_weights` 同源）：
+ * **按属性在装备上的实际形状**分流 —— 数字（maxHp / hpRecover）直接 × 权重，数组（六项
+ * 攻防 `[下限, 上限]`）取两端之和 × 权重；权重表里有但装备不提供的键（maxMp / 暴击两项）
+ * 直接跳过（装备不带这些属性，贡献恒 0）。
+ *
+ * 2026-12-04 Q2 起所有属性全部计入，且服务端公式出口 floor；这里返回整数与服务端
+ * `computeCombatPower` 对装备的增量口径一致（装备本身无小数属性，floor 不影响判定）。
+ * 权重表改这里跟着变，没有第二份倍率。
  */
 export function equipmentCombatValue(equipment: Equipment): number {
   let total = 0;
   combatCalcWeights.forEach((weight, key) => {
-    if (key === "maxHp") {
-      total += equipment.maxHp * weight;
+    const value = (equipment as unknown as Record<string, unknown>)[key];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      total += value * weight;
       return;
     }
-    // 除 maxHp 外都是区间型属性（BattleAttributes 里 maxHp/hpRecover 是单值，其余六项是 [下限, 上限]）
-    const range = equipment[key] as [number, number];
-    total += (range[0] + range[1]) * weight;
+    if (Array.isArray(value) && value.length >= 2) {
+      const low = Number(value[0]);
+      const high = Number(value[1]);
+      if (Number.isFinite(low) && Number.isFinite(high)) total += (low + high) * weight;
+    }
+    // 装备没有这个属性（maxMp / critRate / critDamage）或非数值形状 → 跳过
   });
-  return total;
+  return Math.floor(total);
 }
 
 /** 装备单条属性的对比结果（候选件 vs 身上穿戴件） */
