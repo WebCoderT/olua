@@ -59,9 +59,30 @@ const num = (src, re, label) => {
   if (!m) throw new Error(`configs 里读不到 ${label}`);
   return Number(m[1]);
 };
+/** 抠一个生成器快照常量的正文（`const X = { ... };`，单行 / 多行均可，按大括号配对） */
+const constBody = (source, name) => {
+  const m = new RegExp(`const ${name} = \\{`).exec(source);
+  if (!m) throw new Error(`生成器里找不到 ${name}`);
+  const start = m.index + m[0].length - 1;
+  let depth = 0;
+  for (let i = start; i < source.length; i += 1) {
+    if (source[i] === "{") depth += 1;
+    else if (source[i] === "}") {
+      depth -= 1;
+      if (depth === 0) return source.slice(start + 1, i);
+    }
+  }
+  throw new Error(`常量 ${name} 的大括号不配对`);
+};
+/** 从生成器源码里抠一个 region 的正文（`//#region X ... //#endregion`） */
+const sliceOf = (source, region) => {
+  const start = source.indexOf(`//#region ${region}`);
+  if (start < 0) throw new Error(`生成器里找不到 region ${region}`);
+  const end = source.indexOf("//#endregion", start);
+  return source.slice(start, end);
+};
 /** 从一段源码里抠出 `name: {` 起的字段对象正文（按大括号配对） */
-const fieldBody = (source, name) => {
-  const m = new RegExp(`\\b${name}: \\{`).exec(source);
+const fieldBody = (source, name) => {  const m = new RegExp(`\\b${name}: \\{`).exec(source);
   if (!m) throw new Error(`configs 里找不到字段 ${name}`);
   const start = m.index + m[0].length - 1;
   let depth = 0;
@@ -107,7 +128,8 @@ try {
   //#region A0. 从 configs 读几何
 
   const mailLayout = blockOf(mailConfig, "mailDialogLayout");
-  const mallLayout = blockOf(economyConfig, "mallDialogLayout");
+  // #1873：mallDialogLayout 配置已删，商城几何改读 gen-mail-mall-prefabs 的 MallDialog region 快照
+  const mallGen = sliceOf(read("tools/gen-mail-mall-prefabs.cjs"), "MallDialog");
 
   const topSize = (block) => {
     const m = /\n  size: new Size\((\d+), (\d+)\),/.exec(block);
@@ -146,28 +168,50 @@ try {
     sp3: num(tokensConfig, /\n    sp3: (\d+),/, "tokens.sp3"),
   };
 
-  const MALL = topSize(mallLayout);
-  const mallBalance = fieldBody(mallLayout, "balance");
-  const MALL_BALANCE = {
-    ...geo(mallBalance, "mall.balance"),
-    dot: num(mallBalance, /dot: (\d+),/, "mall.balance.dot"),
-    dotX: num(mallBalance, /dotX: (-?\d+),/, "mall.balance.dotX"),
-    labelX: num(mallBalance, /labelX: (-?\d+),/, "mall.balance.labelX"),
-    labelWidth: num(mallBalance, /labelWidth: (\d+)/, "mall.balance.labelWidth"),
+  const MALL = {
+    width: num(mallGen, /const W = (\d+);/, "W"),
+    height: num(mallGen, /const H = (\d+);/, "H"),
   };
-  const mallTabs = fieldBody(mallLayout, "tabs");
-  const MALL_TAB = geo(mallTabs, "mall.tabs");
-  const MALL_LIST = geo(fieldBody(mallLayout, "list"), "mall.list");
-  const MALL_EMPTY = geo(fieldBody(mallLayout, "emptyTip"), "mall.emptyTip");
-  const mallPager = fieldBody(mallLayout, "pagination");
+  // 生成器快照 BALANCE / LIST / EMPTY / PAGER（#1873 起 mallDialogLayout 配置已删，生成器是落盘真相）
+  const mallBalance = constBody(mallGen, "BALANCE");
+  const MALL_BALANCE = {
+    x: num(mallBalance, /x: (-?\d+),/, "BALANCE.x"),
+    y: num(mallBalance, /x: -?\d+, y: (-?\d+),/, "BALANCE.y"),
+    width: num(mallBalance, /width: (\d+),/, "BALANCE.width"),
+    height: num(mallBalance, /width: \d+, height: (\d+),/, "BALANCE.height"),
+    dot: num(mallBalance, /dot: (\d+),/, "BALANCE.dot"),
+    dotX: num(mallBalance, /dotX: (-?\d+),/, "BALANCE.dotX"),
+    labelX: num(mallBalance, /labelX: (-?\d+),/, "BALANCE.labelX"),
+    labelWidth: num(mallBalance, /labelWidth: (\d+)/, "BALANCE.labelWidth"),
+  };
+  const MALL_LIST = (() => {
+    const body = constBody(mallGen, "LIST");
+    return {
+      x: num(body, /x: (-?\d+),/, "LIST.x"),
+      y: num(body, /x: -?\d+, y: (-?\d+),/, "LIST.y"),
+      width: num(body, /width: (\d+),/, "LIST.width"),
+      height: num(body, /width: \d+, height: (\d+)/, "LIST.height"),
+    };
+  })();
+  const MALL_EMPTY = (() => {
+    const body = constBody(mallGen, "EMPTY");
+    return { x: num(body, /x: (-?\d+),/, "EMPTY.x"), y: num(body, /x: -?\d+, y: (-?\d+),/, "EMPTY.y") };
+  })();
+  const mallPager = constBody(mallGen, "PAGER");
+  const pagerY = num(mallPager, /y: (-?\d+),/, "PAGER.y");
   const MALL_PAGER = {
-    buttonWidth: num(mallPager, /buttonSize: new Size\((\d+), \d+\)/, "mall.pagination.buttonSize.width"),
-    buttonHeight: num(mallPager, /buttonSize: new Size\(\d+, (\d+)\)/, "mall.pagination.buttonSize.height"),
-    indicator: geo(fieldBody(mallPager, "pageIndicator"), "mall.pagination.pageIndicator"),
-    first: geo(fieldBody(mallPager, "firstButton"), "mall.pagination.firstButton"),
-    prev: geo(fieldBody(mallPager, "prevButton"), "mall.pagination.prevButton"),
-    next: geo(fieldBody(mallPager, "nextButton"), "mall.pagination.nextButton"),
-    last: geo(fieldBody(mallPager, "lastButton"), "mall.pagination.lastButton"),
+    buttonWidth: num(mallPager, /width: (\d+),/, "PAGER.width"),
+    buttonHeight: num(mallPager, /width: \d+,\s*height: (\d+),/, "PAGER.height"),
+    indicator: {
+      x: 0,
+      y: pagerY,
+      width: num(fieldBody(mallPager, "indicator"), /width: (\d+),/, "PAGER.indicator.width"),
+      height: num(fieldBody(mallPager, "indicator"), /height: (\d+)/, "PAGER.indicator.height"),
+    },
+    first: { x: num(mallPager, /first: (-?\d+),/, "PAGER.columns.first"), y: pagerY },
+    prev: { x: num(mallPager, /prev: (-?\d+),/, "PAGER.columns.prev"), y: pagerY },
+    next: { x: num(mallPager, /next: (-?\d+),/, "PAGER.columns.next"), y: pagerY },
+    last: { x: num(mallPager, /last: (-?\d+)/, "PAGER.columns.last"), y: pagerY },
   };
 
   const TYPES = {
@@ -368,7 +412,7 @@ try {
   const balance = mallPrefab.byName("mall_balance");
   check("余额胶囊是 lib/GlassPanel.prefab 实例", isInstanceOf(mallPrefab.objs, balance, "GlassPanel"));
   const balanceGeo = geometry(mallPrefab.objs, balance);
-  check("余额胶囊几何 override = layout.balance（200×30）", balanceGeo.width === MALL_BALANCE.width && balanceGeo.height === MALL_BALANCE.height);
+  check("余额胶囊几何 override = layout.balance（胶囊形）", balanceGeo.width === MALL_BALANCE.width && balanceGeo.height === MALL_BALANCE.height);
   check("余额胶囊摆位 override = layout.balance", balanceGeo.x === MALL_BALANCE.x && balanceGeo.y === MALL_BALANCE.y, `(${balanceGeo.x},${balanceGeo.y})`);
   check("余额胶囊圆角 override = 高一半（胶囊形）", overrideValue(mallPrefab.objs, balance, "radius") === MALL_BALANCE.height / 2);
   const balanceDot = mallPrefab.byName("mall_balance_dot");
@@ -383,7 +427,7 @@ try {
   checkPureContainer(mallPrefab, mallContract.nodes.tabsRoot, "分类页签容器");
   checkPureContainer(mallPrefab, mallContract.nodes.list, "卡片区");
   const mallList = mallPrefab.byName(mallContract.nodes.list);
-  check("卡片区几何 = layout.list（802×238）", mallPrefab.sizeOf(mallList)?.width === MALL_LIST.width && mallPrefab.sizeOf(mallList)?.height === MALL_LIST.height);
+  check("卡片区几何 = layout.list（卡片区）", mallPrefab.sizeOf(mallList)?.width === MALL_LIST.width && mallPrefab.sizeOf(mallList)?.height === MALL_LIST.height);
   check("卡片区摆位 = layout.list", mallList?._lpos.x === MALL_LIST.x && mallList?._lpos.y === MALL_LIST.y, `(${mallList?._lpos.x},${mallList?._lpos.y})`);
 
   // 分页五件：挂在卡片区下、y 取 layout.pagination（卡片区相对坐标）
@@ -515,7 +559,7 @@ try {
   // 页脚自 #1673 起整体退役：configs 侧也不该再有 footTextWidth / footTexts（反证守住回潮）
   check(
     "反证：两窗 layout 都已无页脚字段（#1673）",
-    !/footTextWidth|footTexts/.test(mailLayout) && !/footTextWidth|footTexts/.test(mallLayout),
+    !/footTextWidth|footTexts/.test(mailLayout) && !/footTextWidth|footTexts/.test(mallGen),
     "configs 里还能搜到页脚键 = 页脚没退役干净",
   );
 

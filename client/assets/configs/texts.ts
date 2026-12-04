@@ -235,6 +235,8 @@ export const uiTexts = {
   drop_notice_tip: "{killer} 在 {map} 击败 {monster}，掉落 {items}",
 
   //#region 浮动提示：商城
+  /** 商城弹窗标题（openFrame 外壳与 prefab 烘的样板字同源，#1873） */
+  mall_dialog_title: "商城",
   /** 购买成功（{name} = 物品全名，{price} = 成交价） */
   mall_buy_success_tip: "购买成功：{name}（{price} 绑定元宝）",
   /** 绑定元宝不足 */

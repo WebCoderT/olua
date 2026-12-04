@@ -44,7 +44,7 @@ export default class MallBody extends Component {
     return this.bindGoldNode?.getComponent(Label) ?? null;
   }
 
-  /** 分类页签容器（页签运行时建到这里；位置取 `mallDialogLayout.tabs.position`） */
+  /** 分类页签容器（页签运行时建到这里；位置取 MallDialog.ts 的 layout.tabs.position（#1873 内联）） */
   @property({ type: Node })
   public tabsRoot: Node | null = null;
   /** 卡片区（卡片与分页五件都挂在它下面；坐标以它为原点） */
