@@ -13,7 +13,7 @@
 import { Graphics, Label, Node, Size, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import { getText } from "../../../configs/texts";
-import { skillListDialogLayout } from "../../../configs/hudLayout";
+import { skillListDialogLayout } from "../../../configs/character";
 
 /**
    * 创建技能点行（#828，稿 07-skill 的 `.pt-line`）：左标签「技能点」+ 右数值 + 行底通栏分隔线
@@ -56,7 +56,7 @@ export function createSkillPointsLabel(): Node {
     return container;
   }
 
-  /** 创建技能列表滚动区（几何见 configs/hudLayout.skillListDialogLayout.list） */
+  /** 创建技能列表滚动区（几何见 configs/character.ts 的 skillListDialogLayout.list） */
 export function createSkillListView(): Node {
     const list = skillListDialogLayout.list;
     return UiHelper.createScrollView(list.name, list.position, list.size);

@@ -5,7 +5,6 @@ import type { AttrPointKey } from "../../../types/role";
 import { ATTR_POINT_KEYS } from "../../../types/role";
 import { equipmentSlots } from "../../../configs/equipments";
 import { getEquipment, wornIdOf } from "../../../configs/items";
-import { roleInfoDialogPrefab } from "../../../configs/layout/dialogs";
 import { goodShowAttributesLabel } from "../../../configs/good";
 import type { BattleAttributes } from "../../../types/common";
 import { getText } from "../../../configs/texts";
@@ -93,6 +92,32 @@ function attributeValueOf(role: Role, key: keyof Role): string {
  * `RoleInfoDialog` 直接 fail fast，不再静默画出第二套样式的弹窗。
  * 装备槽的右键脱装 / 角标一键换装、属性与加点刷新、洗点确认都走同一套数据层。
  */
+/**
+ * 角色信息弹窗**本体** prefab 的运行时契约（#1517）
+ *
+ * 与 `dialogFramePrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
+ *
+ * 组件引用（13 个装备槽分组、属性列表、属性加点段）**不走名字查找**，而是 prefab 序列化的
+ * @property；这里只登记 RoleInfoBody 填数据时不得不按名字找的那几处。
+ */
+export const roleInfoDialogPrefab = {
+  nodes: {
+    /** 内观容器（RoleInShowView 挂进来；prefab 里自带一块只在编辑器可见的占位） */
+    inShowSlot: "in_show_slot",
+    /** 属性列表的分组标题（文案见 texts.label_attributes_base） */
+    attributeTitle: "role_basic_attributes",
+    /** 属性行内的名称与数值（行节点名 = 运行时快照的 key，值是运行时快照） */
+    attributeName: "name",
+    attributeValue: "value",
+    /** 属性加点段的段头标题与可用点数（#1851） */
+    allocTitle: "role_alloc_title",
+    allocPoints: "role_alloc_points",
+    /** 加点四行的容器（行是数据驱动的，运行时挂） */
+    allocRows: "role_alloc_rows",
+  },
+};
+
 @ccclass("RoleInfoBody")
 export default class RoleInfoBody extends Component {
   /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame 同款静态引用） */
@@ -175,7 +200,7 @@ export default class RoleInfoBody extends Component {
     this.fillSlot(type, slot, getEquipment(wornIdOf(role.equipments[type])));
   }
 
-  /** 基础属性刷新（装备变化 / roleUpdate 快照到达）；节点名见 configs 的 roleInfoDialogPrefab 契约 */
+  /** 基础属性刷新（装备变化 / roleUpdate 快照到达）；节点名见本文件的 roleInfoDialogPrefab 契约 */
   public updateAttributes(role: Role): void {
     const list = this.attributeList;
     if (!list) return;

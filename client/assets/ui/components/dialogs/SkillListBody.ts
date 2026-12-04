@@ -28,6 +28,31 @@ const { ccclass, property } = _decorator;
  *
  * 本组件只做两件事：**写技能点数字**与**报完整性**；行的重建归 `SkillListDialog`。
  */
+/**
+ * 技能列表弹窗**本体** prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/SkillListDialog.prefab`（`SkillListBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 技能行是数据驱动的（`role.skills`），不在契约里。
+ */
+export const skillListDialogPrefab = {
+  name: "SkillListDialog",
+  nodes: {
+    /** 技能点行（左标签 + 右数值）与行底分隔线 */
+    points: "skill_points",
+    pointsCaption: "skill_points_caption",
+    pointsValue: "skill_points_value",
+    pointsRule: "skill_points_rule",
+    /**
+     * 技能滚动区（`lib/ScrollArea.prefab` 的实例，#1795）
+     *
+     * 视口与内容容器只在那一份 prefab 里定义；本体不再登记 `content` 节点名 ——
+     * 内容容器在实例内部，`SkillListBody.listContent` 从 `ScrollArea.content` 现取。
+     */
+    list: "skill_list_scroll",
+  },
+};
+
 @ccclass("SkillListBody")
 export default class SkillListBody extends Component {
   /** 由 Game 场景在 start 时把 prefab 注入进来（DialogFrame / SettingsDialogBody 同款静态引用） */

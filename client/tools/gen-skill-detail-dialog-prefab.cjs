@@ -6,7 +6,7 @@
  * 根节点尺寸 = 弹窗尺寸，坐标以弹窗中心为原点。四段详情行是数据驱动的 ——
  * prefab 里只有头部三件、滚动视口 + 空内容容器、底部技能点与升级按钮。
  *
- * 几何抄 `configs/layout/dialogs/character.ts` 的 `skillDetailDialogLayout`（生成器读不了 TS）。
+ * 几何抄 SkillDetailDialog.ts 内联 layout（#1891 自 dialogs/character.ts 迁入；生成器读不了 TS，镜像常量升格为唯一几何真相）。
  * 按钮是 `lib/ToneButton.prefab` 实例，文字是 `lib/TextLabel.prefab` 实例，
  * 图标是空 Sprite 槽（运行时 `UiHelper.loadSprite` 填帧）—— 与 #1689 / #1676 全仓口径一致。
  *
@@ -19,7 +19,7 @@ const T = TOKENS;
 
 function buildSkillDetail() {
   const b = new PrefabBuilder("SkillDetailDialog");
-  // 几何 = skillDetailDialogLayout（稿 07 `.sk-detail` 600×520）
+  // 几何 = SkillDetailDialog.ts 内联 layout（稿 07 `.sk-detail` 600×520，#1891）
   const W = 600;
   const H = 520;
   const ICON = { x: -251, y: 176, w: 56, h: 56 };

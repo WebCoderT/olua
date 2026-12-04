@@ -9,7 +9,7 @@
  * 为什么必须共用：两处各写一遍的话，改个间距就会漂 —— 那就又回到 #1651 要修的那个问题上
  * （改前弹窗里画的三行示意带底板，而真实行没有底板，预览与真实本来就不一致）。
  *
- * 几何抄 `configs/layout/dialogs/character.ts` 的 `skillListDialogLayout.row`（本文件是 .cjs，
+ * 几何抄 `configs/character.ts` 的 `skillListDialogLayout.row`（#1891 迁入；本文件是 .cjs，
  * 读不了 TS，只能常量快照）：改版面改 configs 再同步这里。
  *
  * 行高 `previewHeight = 60` 是编的（代表两行说明）；真实行高由 `SkillRow.apply()` 按

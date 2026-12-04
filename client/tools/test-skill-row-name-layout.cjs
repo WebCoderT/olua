@@ -108,7 +108,7 @@ function main() {
   const nameX = namePos?.x;
   const descX = descPos?.x;
 
-  const characterConfig = read("assets/configs/layout/dialogs/character.ts");
+  const characterConfig = read("assets/configs/character.ts");
   const shortcutWidth = Number(/shortcut: \{ width: (\d+(?:\.\d+)?)/.exec(characterConfig)?.[1]);
   check("configs 里读得到快捷键列宽", Number.isFinite(shortcutWidth), String(shortcutWidth));
 
