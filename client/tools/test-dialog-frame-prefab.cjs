@@ -216,8 +216,8 @@ try {
     "工厂 / 外壳组件里还能搜到 footTexts = 页脚没退役干净",
   );
   check(
-    "createDialog 签名为 4 参（#1852 去掉 eyebrow）",
-    /export function createDialog\(name: string, title: string, position: Vec2 = new Vec2\(\), size: Size = dialogFrame\.size\)/.test(
+    "createDialog 签名为 4 参（#1852 去掉 eyebrow；#1863 缺省尺寸 = DIALOG_FRAME_SIZE）",
+    /export function createDialog\(name: string, title: string, position: Vec2 = new Vec2\(\), size: Size = DIALOG_FRAME_SIZE\)/.test(
       builder,
     ),
     "签名里还有多余参数（或参数顺序变了）",

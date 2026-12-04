@@ -1,5 +1,5 @@
-import { _decorator, Color, Component, Graphics, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
-import { mapPreviewDialogLayout } from "../../../configs/layout/dialogs/world";
+import { _decorator, Component, Graphics, isValid, Label, Mask, Node, Prefab, Size, Sprite, SpriteFrame, UITransform, Vec2 } from "cc";
+import { T } from "../../../configs/layout/tokens";
 import { fitContain } from "../../utils/layout/fit";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -14,7 +14,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * ## 为什么预览图要按比例算
  * `preview.jpg` 是地图像素的等比缩略（例 00000 = 512×392 ≈ 1.31），而内容区只有一块最大框
- * （`mapPreviewDialogLayout.preview.maxSize`，680×420 ≈ 1.62）。铺满必然横拉竖压（实测横向拉伸 32%），
+ * （`previewMaxWidth/previewMaxHeight`，558×266 ≈ 2.10）。铺满必然横拉竖压（实测横向拉伸 32%），
  * 所以最终尺寸 = `fitContain(图宽, 图高, 最大框)`：完整可见、不裁切、不拉伸，居中摆位不动。
  * 框取的是内容区**实际可用高度**（头部下沿 205 → 面板底 -236），所以等比缩放后
  * 横向或竖向**至少顶满一侧**（#1494：旧框 680×330 比可用区矮 90，图只占 64% 宽 + 下方留大片空）。
@@ -34,7 +34,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * 提示行永远贴在画布下沿外面那条固定带上（稿 19-map 的 `.notice-row`），不跟实际图高走
  * （图按比例缩小时画布仍占满，跟着图算就会浮在半空）。
  *
- * 几何默认值取 configs（唯一来源）；prefab 里改 @property 即生效（executeInEditMode：所见即所得）。
+ * 几何默认值内联在本类（#1863）；prefab 里改 @property 即生效（executeInEditMode：所见即所得）。
  */
 @ccclass("MapPreviewBody")
 @executeInEditMode
@@ -128,43 +128,43 @@ export default class MapPreviewBody extends Component {
     );
   }
 
-  //#region 几何（prefab 为准；缺省值 = configs，改造期旧读数零行为变化）
+  //#region 几何（prefab 为准；缺省值 = 旧配置读数，#1863 内联零行为变化）
 
-  /** 预览区（= 视口）中心（相对弹窗中心） */
+  /** 预览区（= 视口）中心（相对弹窗中心；稿 19-map：画布 266 高贴头放 → 中心 y = -9） */
   @property
-  public previewY: number = mapPreviewDialogLayout.preview.position.y;
+  public previewY: number = -9;
   /** 预览区最大宽（图片按比例 contain 进这块框；同时是视口宽） */
   @property
-  public previewMaxWidth: number = mapPreviewDialogLayout.preview.maxSize.width;
+  public previewMaxWidth: number = 558;
   /** 预览区最大高（同时是视口高） */
   @property
-  public previewMaxHeight: number = mapPreviewDialogLayout.preview.maxSize.height;
-  /** 提示行中心离预览图底边的距离（图高随比例变，位置每次定尺寸重算） */
+  public previewMaxHeight: number = 266;
+  /** 提示行中心离预览图底边的距离（图高随比例变，位置每次定尺寸重算；稿实测 0 = 紧挨画布底） */
   @property
-  public hintInset: number = mapPreviewDialogLayout.hint.inset;
+  public hintInset: number = 0;
   /** 提示行文本框宽 */
   @property
-  public hintWidth: number = mapPreviewDialogLayout.hint.size.width;
+  public hintWidth: number = 558;
   /** 提示行文本框高 */
   @property
-  public hintHeight: number = mapPreviewDialogLayout.hint.size.height;
+  public hintHeight: number = 17;
   /** 提示行字号 */
   @property
-  public hintFontSize: number = mapPreviewDialogLayout.hint.fontSize;
+  public hintFontSize: number = 11;
 
   //#endregion
 
-  //#region 缩放（#1506；缺省值 = configs.zoom）
+  //#region 缩放（#1506；缺省值 = 旧配置读数，#1863 内联）
 
-  /** 缩放下限（1 = fitContain 后的初始视图） */
+  /** 缩放下限（1 = fitContain 后的初始视图：图已至少铺满一侧，再缩小只会露空白） */
   @property
-  public zoomMin: number = mapPreviewDialogLayout.zoom.min;
-  /** 缩放上限 */
+  public zoomMin: number = 1;
+  /** 缩放上限（足够把出生城广场那簇 NPC 拉开到名字互不重叠） */
   @property
-  public zoomMax: number = mapPreviewDialogLayout.zoom.max;
-  /** 滚轮一格的增量（乘以当前 zoom） */
+  public zoomMax: number = 4;
+  /** 滚轮一格的增量（乘以当前 zoom，越放大手感越粗） */
   @property
-  public zoomStep: number = mapPreviewDialogLayout.zoom.step;
+  public zoomStep: number = 0.15;
 
   //#endregion
 
@@ -172,10 +172,10 @@ export default class MapPreviewBody extends Component {
   public onViewChanged: (() => void) | null = null;
 
   /** 当前预览区实际尺寸（未装图时 = 最大框；宽高分开存，避免依赖 Size 的可变 API） */
-  private currentWidth = mapPreviewDialogLayout.preview.maxSize.width;
-  private currentHeight = mapPreviewDialogLayout.preview.maxSize.height;
+  private currentWidth = 558;
+  private currentHeight = 266;
   /** 当前缩放倍数（1 = 初始视图） */
-  private zoom = mapPreviewDialogLayout.zoom.min;
+  private zoom = 1;
   /** 预览图相对视口中心的平移（视口坐标系像素） */
   private panX = 0;
   private panY = 0;
@@ -310,12 +310,7 @@ export default class MapPreviewBody extends Component {
     if (this.hintNode) this.hintNode.getComponent(UITransform)?.setContentSize(this.hintWidth, this.hintHeight);
     if (this.hintLabel) {
       this.hintLabel.fontSize = this.hintFontSize;
-      this.hintLabel.color = new Color(
-        mapPreviewDialogLayout.hint.color.r,
-        mapPreviewDialogLayout.hint.color.g,
-        mapPreviewDialogLayout.hint.color.b,
-        mapPreviewDialogLayout.hint.color.a,
-      );
+      this.hintLabel.color = T.text[3].clone();
     }
     this.placeHint();
   }
