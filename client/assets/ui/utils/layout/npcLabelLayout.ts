@@ -24,7 +24,7 @@ export interface NpcLabelItem {
   label: string;
 }
 
-/** 定位参数（数值来自 configs/layout/dialogs/world.ts 的 marker 段） */
+/** 定位参数（数值来自 MapPreviewDialog 的 MARKER_STYLE 常量，#1865 内联） */
 export interface NpcLabelStyle {
   /** 字号（中文全宽 ≈ 字号，用于估算文字宽度；屏幕口径） */
   fontSize: number;

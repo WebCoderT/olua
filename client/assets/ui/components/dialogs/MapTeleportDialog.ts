@@ -3,8 +3,8 @@ import GameUiHelper from "../../helpers/GameUiHelper";
 import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
 import { mapLabelOf, mapLevelLocked, mapTypeGroups, maps } from "../../../configs/game-config";
+import { getText } from "../../../configs/texts";
 import type { MapId } from "../../../types/map";
-import { mapTeleportDialogLayout } from "../../../configs/hudLayout";
 import { DIALOG_FRAME_SIZE } from "../../helpers/parts/dialog-builder";
 import MapTeleportBody, { type MapGroupData } from "./MapTeleportBody";
 import { adoptNestedShell } from "./dialog-kit";
@@ -21,7 +21,7 @@ import { adoptNestedShell } from "./dialog-kit";
  *
  * 内容区是**滚动视图**（不是高度自适应的容器）：62 张图挤在一个分组里就是十几行，
  * 自适应高度会直接顶出 600×500 的弹窗 —— 下半截既看不到也点不到。视口固定
- * 580×430（见 `mapTeleportDialogLayout.content`），分组再多也只是滑。
+ * 580×430（prefab 里摆好），分组再多也只是滑。
  *
  * 数据全部来自服务端配置快照（#573）：分组顺序与标题是 `mapTypeGroups`，每张图的名字与
  * 进入条件是 `maps` —— 客户端不再维护任何一张图的配置，加一张图只改服务端（+ 放 TMX 资源）。
@@ -40,9 +40,7 @@ import { adoptNestedShell } from "./dialog-kit";
 export default class MapTeleportDialog {
   /** 打开弹窗 */
   open() {
-    // 布局见 configs/layout/dialogs/world.ts 的 mapTeleportDialogLayout（视口尺寸固定、内容可滚动）
-    const layout = mapTeleportDialogLayout;
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), DIALOG_FRAME_SIZE);
+    const dialog = GameUiHelper.createDialog("map_teleport_dialog", getText("map_teleport_title"), new Vec2(), DIALOG_FRAME_SIZE);
     // 配置还没到（快照失败 / 刚启动）：不渲染空弹窗，给一句能看懂的提示
     if (maps.size === 0) {
       // 已经建出来的弹窗不能留成孤儿（没进 UI 层，既不显示也不会被场景销毁）
@@ -90,7 +88,6 @@ export default class MapTeleportDialog {
    * 是否锁定按**当前角色等级**现判，点下去做什么也在这里定（锁定只提示原因，不发传送）。
    */
   private buildGroups(): MapGroupData[] {
-    const layout = mapTeleportDialogLayout;
     // 等级门槛要跟「当前角色等级」比：角色数据没到（0）时 mapLevelLocked 一律放行
     const roleLevel = StorageManager.findOnlineRole()?.level ?? 0;
     // 当前所在地图（稿 35：置金 + 标「当前」；点了只提示，不再发一次传送）
@@ -113,15 +110,15 @@ export default class MapTeleportDialog {
         const currentMap = mapLabelOf(id);
         const explain = current
           ? // 已经在这张图：只说一句，别再发一次传送（白跑一趟动画）
-            layout.texts.currentTip.split("{map}").join(currentMap)
+            getText("map_teleport_current_tip", { map: currentMap })
           : locked
             ? // 没达到等级：只解释原因，不发传送（服务端也会拒，但按下那一刻就该明白为什么）
-              layout.texts.lockedTip.split("{level}").join(`${required}`).split("{map}").join(currentMap)
+              getText("map_teleport_locked_tip", { level: `${required}`, map: currentMap })
             : "";
         return {
           mapId: id,
           label: mapLabelOf(id),
-          levelText: required > 0 ? layout.texts.level.split("{level}").join(`${required}`) : layout.texts.unlimited,
+          levelText: required > 0 ? getText("map_teleport_level", { level: `${required}` }) : getText("map_teleport_unlimited"),
           locked,
           current,
           onTap: () => {

@@ -4,7 +4,6 @@
  */
 export * from "./frame";
 export * from "./growth";
-export * from "./world";
 export * from "./character";
 export * from "./economy";
 export * from "./social";

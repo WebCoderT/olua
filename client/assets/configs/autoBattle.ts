@@ -68,7 +68,7 @@ export const autoBattle = {
    * 样式为白色点状线：沿路线等距铺一串白色圆点，终点一个更大的白色圆点表示目的地；
    * 几何单位是世界像素，画在地图层的独立绘制节点上（贴地、在角色与怪物之下）；
    * 小地图上的同一路线由 configs/smallMap 的 route* 控制、小地图弹窗由 configs/layout/dialogs
-   * 的 mapPreviewDialogLayout.route 控制（均为像素单位，与各自绘制层同口径）
+   * 的路线样式常量 ROUTE_STYLE 控制（#1865 内联；均为像素单位，与各自绘制层同口径）
    */
   routeLine: {
     /** 点与终点圆点的颜色（白色半透明，压在地面上不遮挡地形） */

@@ -14,7 +14,7 @@
  *   `editor_preview`：外壳由运行时 `createDialog` 建，prefab 里再摆一个壳就是第二份复制。
  *
  * 几何与配色的**唯一来源**是 configs（`configs/layout/dialogs/system.ts` 的
- * settingsDialogLayout、`world.ts` 的 mapTeleportDialogLayout、`tokens.ts` 的配色、
+ * settingsDialogLayout、prefab 口径烘（#1865 起配置已删）、`tokens.ts` 的配色、
  * `sizes.ts` 的按钮三档），本文件只做落盘需要的常量快照。
  *
  * 用法：node client/tools/gen-shell-dialog-prefabs.cjs
@@ -117,7 +117,7 @@ function buildSettings() {
 
 //#endregion
 
-//#region MapTeleportDialog（configs/layout/dialogs/world.ts 的 mapTeleportDialogLayout）
+//#region MapTeleportDialog（prefab 为准，#1865 起配置已删）
 /**
  * 大陆传送官：内容全是滚动区里的「分组标题 + 地图格网格」，每格 = 地图按钮 + 下方等级行
  *

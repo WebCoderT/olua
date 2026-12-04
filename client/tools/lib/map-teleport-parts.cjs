@@ -22,14 +22,14 @@
  * 所以网格照样是 `MapTeleportGrid.prefab` 的真实例，格子在编辑器里照样看得见 ——
  * 而版式（朝向 / 行配置 / 间距 / 单元格）只有那一份定义：改一次三组同时变。
  *
- * ## 几何（`configs/layout/dialogs/world.ts` 的 mapTeleportDialogLayout）
+ * ## 几何快照（#1865 起配置已删，prefab 为准；本文件是生成器的落盘快照）
  *
  * - 视口 580×430，分组标题行高 20（14 号字，金键色）
  * - 网格：格子 123×52、间距 20 / 12、每行 4 个（580 宽 = 4×123 + 3×20 + 余量）
  * - 格子 123×52 = 按钮 36 + 间距 2 + 等级行 14；按钮中心 y=+8、等级行中心 y=-19
  *
  * 这里只做**落盘需要的常量快照**（生成器是 `.cjs`，读不了 TS 的 configs）——
- * 改版式要同时改这里与 `configs/layout/dialogs/world.ts`，守点
+ * 改版式直接改 prefab 与生成器快照，守点
  * `client/tools/test-shell-dialog-prefabs.cjs` 会核两边的数值。
  */
 const { TOKENS, scriptType, prefabFileIds } = require("./prefab-builder.cjs");
@@ -67,7 +67,7 @@ const MAP_TELEPORT = {
 const BUTTON_Y = (MAP_TELEPORT.cell.height - MAP_TELEPORT.button.height) / 2;
 const LEVEL_Y = -(MAP_TELEPORT.cell.height - MAP_TELEPORT.cell.levelHeight) / 2;
 
-/** 三份 prefab 的节点名（契约：`configs/layout/dialogs/world.ts` 的 mapTeleportDialogPrefab） */
+/** 三份 prefab 的节点名（契约：MapTeleportBody.ts 的 mapTeleportDialogPrefab，#1865 内联） */
 /** 网格 prefab 自带的样板格子名（编辑器里一眼能看到真实一格；弹窗里承担第 1 张图） */
 const MAP_TELEPORT_SAMPLE = "map_cell_sample";
 
@@ -109,7 +109,7 @@ const MAP_TELEPORT_PARTS = {
   },
 };
 
-/** 等级行文案（与服务端同口径：0 = 不限等级；模板见 world.ts 的 texts） */
+/** 等级行文案（与服务端同口径：0 = 不限等级；模板见 texts.ts 的 map_teleport_* keys（#1865 迁入）） */
 const levelTextOf = (level) => (level > 0 ? `Lv.${level}` : "不限");
 
 /** 分组标题里那行字（`MapTeleportGroupTitle.prefab` 的根下就只有它） */

@@ -189,7 +189,7 @@ check(!!buildMarkers, "能切到 buildMarkers 方法体");
 check(buildMarkers.includes("spawnAreaCornerSegments("), "绘制刷怪区时调用了一次纯函数算角标");
 check(buildMarkers.includes("spawnAreaLabelLines("), "两行文案走纯函数");
 check(buildMarkers.includes("projection.scaleX") && buildMarkers.includes("projection.scaleY"), "区域宽高按投影比例换成预览区像素");
-check(buildMarkers.includes("marker.spawnCornerArm") && buildMarkers.includes("marker.spawnCornerWidth"), "手臂长度 / 线宽来自布局配置");
+check(buildMarkers.includes("marker.spawnCornerArm") && buildMarkers.includes("marker.spawnCornerWidth"), "手臂长度 / 线宽来自 MARKER_STYLE 常量");
 check(/marker\.spawnCornerArm\s*\/\s*zoom/.test(buildMarkers), "角标按 1/zoom 逆缩放（放大地图不吹大角标）");
 check(buildMarkers.includes("label.lineHeight = lineHeight"), "两行文本框的行高被回填（否则两行挤成一行高）");
 
@@ -215,12 +215,16 @@ check(
   "MapSpawnAreaPoint 类型带 name / w / h",
 );
 
-const layout = read("assets/configs/layout/dialogs/world.ts");
+// #1865：布局配置已删 —— 等级文案模板进 texts.ts，角标几何进 MapPreviewDialog 的 MARKER_STYLE
+const texts = read("assets/configs/texts.ts");
 check(
-  /monsterLevelFormat:\s*"Lv\.\{level\}"/.test(layout),
-  "等级文案模板在布局配置里（含 {level} 占位）",
+  /map_preview_monster_level:\s*"Lv\.\{level\}"/.test(texts),
+  "等级文案模板在 texts.ts 里（含 {level} 占位）",
 );
-check(/spawnCornerArm:\s*\d/.test(layout) && /spawnCornerWidth:\s*[\d.]+/.test(layout), "角标长度 / 线宽在布局配置里");
+check(
+  /spawnCornerArm:\s*\d/.test(dialog) && /spawnCornerWidth:\s*[\d.]+/.test(dialog),
+  "角标长度 / 线宽在 MapPreviewDialog 的 MARKER_STYLE 常量里",
+);
 
 console.log("— 四、两端契约：服务端快照 —");
 const serverRead = (rel) => fs.readFileSync(path.join(SERVER_ROOT, rel), "utf8");
