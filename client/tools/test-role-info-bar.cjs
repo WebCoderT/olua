@@ -61,7 +61,7 @@ try {
     if (!acc) return undefined;
     return (acc._children || []).map((c) => objs[c.__id__]).find((n) => n._name === part);
   }, root);
-  const hud = read("assets/configs/layout/hud.ts");
+  const hud = read("assets/configs/hud.ts");
   const mapMatch = /nodes:\s*\{([^}]*)\}/.exec(hud);
   check("hud.ts 有 nodes 映射", !!mapMatch);
   if (mapMatch) {
@@ -155,7 +155,7 @@ try {
   check("RoleInfoBar 把 StatusIcons 这个节点直接交给 StatusIconBar", /new StatusIconBar\(statusRow\)/.test(bar));
 
   // 配置里不再有运行时样式覆写项
-  const hudCfg = read("assets/configs/layout/hud.ts");
+  const hudCfg = read("assets/configs/hud.ts");
   check("realtimeColors 动态色配置已删", !/realtimeColors/.test(hudCfg));
   check("roleInfoBar 不再有 dividerX / position 自定位项", !/dividerX/.test(hudCfg));
 } catch (error) {
