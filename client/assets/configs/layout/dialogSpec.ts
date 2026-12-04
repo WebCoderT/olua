@@ -82,7 +82,7 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "18", screen: "18-fashion", name: "时装", form: "modal", size: [600, 460], asset: "dialogs/FashionDialog.prefab", config: "dialogs/character.ts" },
   { page: "19", screen: "19-map", name: "地图", form: "modal", size: [600, 300], asset: "dialogs/MapPreviewDialog.prefab" },
   { page: "21", screen: "21-settings", name: "设置", form: "modal", size: [520, 250], asset: "dialogs/SettingsDialog.prefab", config: "dialogs/system.ts" },
-  { page: "24", screen: "24-npc-dialog", name: "NPC 对话", form: "bottomBar", size: [1920, 324], asset: "NpcDialog.prefab", config: "dialogs/npcDialog.ts" },
+  { page: "24", screen: "24-npc-dialog", name: "NPC 对话", form: "bottomBar", size: [1920, 324], asset: "NpcDialog.prefab" },
   { page: "25", screen: "25-title-wardrobe", name: "称号总览", form: "modal", size: [800, 460], asset: "dialogs/WardrobeOverviewDialog.prefab", config: "dialogs/growth.ts" },
   { page: "26", screen: "26-war-soul-wardrobe", name: "元神总览", form: "modal", size: [800, 460], asset: "dialogs/WardrobeOverviewDialog.prefab", config: "dialogs/growth.ts" },
   { page: "27", screen: "27-world-map", name: "世界地图", form: "modal", size: [960, 600], asset: "dialogs/WorldMapDialog.prefab", config: "worldMap.ts" },
