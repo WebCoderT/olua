@@ -30,6 +30,10 @@ export default class VerticalRule extends Component {
 
   protected onLoad() {
     this.graphics = this.getComponent(Graphics) ?? this.addComponent(Graphics);
+    // DontSave(4)：编辑器（executeInEditMode）别把运行时现画的 Graphics 烘进 prefab ——
+    // 烘进去会被 audit-prefab-composition 判「内联手画」，且每次保存都产生无意义 diff（#1927）。
+    // 项目 cc.d.ts 没暴露 HideFlags，用数值 + 局部断言（引擎 CCObject.hideFlags 运行时必在）。
+    (this.graphics as unknown as { hideFlags: number }).hideFlags |= 4;
     this.repaint();
   }
 

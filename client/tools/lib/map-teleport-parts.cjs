@@ -32,7 +32,7 @@
  * 改版式直接改 prefab 与生成器快照，守点
  * `client/tools/test-shell-dialog-prefabs.cjs` 会核两边的数值。
  */
-const { TOKENS, scriptType, prefabFileIds } = require("./prefab-builder.cjs");
+const { TOKENS, scriptType, prefabFileIds, nestedCompFileId } = require("./prefab-builder.cjs");
 
 const T = TOKENS;
 
@@ -293,15 +293,18 @@ function addMapGroupBlock(b, parentId, group) {
   // `[PrefabInstance.fileId][节点fileId]` 开子图 —— localID 必须 `[slots, nodes]`；
   // 旧写法 `[实例根 fileId, slots]` 逐段下标取空 → 覆盖静默跳过，首格永远显示样板文案（#1925）。
   const targets = prefabFileIds(part.rel);
-  const sampleNode = targets.nodes[MAP_TELEPORT_SAMPLE];
   const sampleSlot = targets.slots[MAP_TELEPORT_SAMPLE];
   const [first, ...rest] = group.maps;
   const overrides = [];
   if (first) {
-    if (!sampleNode || !sampleSlot) {
+    if (!sampleSlot) {
       throw new Error(`${part.rel} 里找不到样板格子 ${MAP_TELEPORT_SAMPLE} 的位子（重跑 gen-map-teleport-prefabs.cjs）`);
     }
-    const localID = [sampleSlot, sampleNode];
+    // 两段 localID（#1927）：第一段 = 样板格 PrefabInstance.fileId，第二段 = **cell 资产里
+    // MapTeleportCell 组件自己的 compPrefab fileId** —— mapName/levelText 是组件属性，
+    // 打到 cell 根节点上没有这两个键（#1927 之前烘成节点 fileId → 静默跳过，首格停在样板文案）。
+    const cellComp = nestedCompFileId(MAP_TELEPORT_NODES.cell.rel, scriptType("ui/components/dialogs/MapTeleportCell.ts.meta"));
+    const localID = [sampleSlot, cellComp];
     overrides.push({ localID, path: ["mapName"], value: first.label });
     overrides.push({ localID, path: ["levelText"], value: levelTextOf(first.level) });
   }
