@@ -65,6 +65,21 @@ function main() {
   const gameConfig = stripComments(read("assets/configs/game-config.ts"));
   const skillTypes = stripComments(read("assets/types/skill.ts"));
 
+  //#region 零、模块加载安全：快捷键回调只能惰性注册（#1917）
+  // SkillManager → StorageManager → configs/skill → skills/warrior → AutoBattle → SkillManager
+  // 是真循环；顶层执行 StorageManager.setShortcutReleaseHandler 时环上模块可能尚未求值完，
+  // 一行 TypeError 炸掉整个 chunk → 编辑器/预览全部脚本类 missing。
+  check(
+    "快捷键释放回调不在模块顶层注册（环加载期 StorageManager 可能是 undefined）",
+    !/^StorageManager\.setShortcutReleaseHandler/m.test(skillManager),
+  );
+  check("回调走 ensureShortcutHandlerRegistered 惰性注册", /function ensureShortcutHandlerRegistered\(\)/.test(skillManager));
+  check(
+    "release 入口先确保注册（消费点在运行时点击，首次 release 前必须已就位）",
+    /static release\(skillId: SkillId\): boolean \{\s*ensureShortcutHandlerRegistered\(\);/.test(skillManager),
+  );
+  //#endregion
+
   //#region 一、播放通道：按路径播，不经过音效配置
   const playFile = methodBody(sound, "static async playFile(");
   check("SoundManager.playFile 存在（技能释放音效的唯一通道）", !!playFile);
