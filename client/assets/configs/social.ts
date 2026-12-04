@@ -58,7 +58,7 @@ export const RELATION_PRIORITY: RelationKind[] = [
 /**
  * 关系配色（名字颜色）
  *
- * 「同地图」用白色 = 现状的默认名色（`roleShowLayout.name.color`）：陌生人还是那个白名，
+ * 「同地图」用白色 = 现状的默认名色（role-parts 的 `ROLE_NAME_STYLE.color`）：陌生人还是那个白名，
  * 只把「有关系的」染出来 —— 满屏花花绿绿反而看不清谁是谁。
  */
 export const relationColors: Record<RelationKind, Color> = {

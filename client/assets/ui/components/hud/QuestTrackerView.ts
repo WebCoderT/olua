@@ -1,5 +1,8 @@
 import { _decorator, Color, Component, Graphics, Label, Node, UITransform } from "cc";
-import { questTrackerLayout as layout } from "../../../configs/hudLayout";
+import { T } from "../../../configs/hudLayout";
+
+/** 渐隐细线基色（#1861 内联，原 questTrackerLayout.head.rule.color） */
+const RULE_COLOR = T.line[2];
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
@@ -62,7 +65,7 @@ export default class QuestTrackerView extends Component {
     const graphics = this.rule.getComponent(Graphics) ?? this.rule.addComponent(Graphics);
     graphics.clear();
     const stepWidth = width / RULE_STEPS;
-    const base: Color = layout.head.rule.color;
+    const base: Color = RULE_COLOR;
     for (let i = 0; i < RULE_STEPS; i++) {
       const tint = base.clone();
       tint.a = Math.round(base.a * (1 - (i + 0.5) / RULE_STEPS));

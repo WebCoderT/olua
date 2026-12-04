@@ -413,10 +413,7 @@ try {
   // 配置不留死字段（搬进 prefab 的定位/配色项从 configs 移除）
   check("hud.ts 不留底部栏死定位", !/settingsButton: \{|positions: \[new Vec2\(-60/.test(hud));
   check("hud.ts 不留消息记录死定位", !/position: new Vec2\(764, -386\)|rivet: \{ offset: 9/.test(hud));
-  // #1407：rail 按钮的字号/字色搬进 prefab（entryGrid 只剩布局数字）
-  const entryGridBody = /entryGrid: \{[\s\S]*?\n  \},/.exec(hud)?.[0] ?? "";
-  check("hud.ts entryGrid 不留样式死字段（fontSize/textColor 在 prefab）",
-    entryGridBody !== "" && !/fontSize|textColor/.test(entryGridBody));
+  // #1861：entryGrid 随 smallMapLayout 整体删除（几何内联进 SmallMap，配置不再有这段）
 
   // ── A4. #1436 组件库批次二样板：Badge prefab ──
   {

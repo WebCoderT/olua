@@ -4,7 +4,8 @@ import UiHelper from "./helpers/UiHelper";
 import StorageManager from "./core/StorageManager";
 import SceneManager from "./core/SceneManager";
 import SoundManager from "./core/SoundManager";
-import { loginLayout, tipsLayout } from "../configs/hudLayout";
+import { loginLayout } from "../configs/hudLayout";
+import { TIPS } from "./helpers/parts/tip-fx";
 import { getText } from "../configs/texts";
 import { AuthApi, AnnouncementApi, GameConfigApi, ZoneApi } from "./utils/net/Api";
 import type { AuthResult, Zone } from "./utils/net/Api";
@@ -564,9 +565,9 @@ export class Login extends Component {
     }
   }
 
-  /** 等一条飘字「上浮 + 淡出」走完（时长见 tipsLayout，与 createTip 用的是同一组数） */
+  /** 等一条飘字「上浮 + 淡出」走完（时长见 TIPS，与 createTip 用的是同一组数） */
   private waitTipGone(): Promise<void> {
-    const duration = tipsLayout.messageMoveDuration + tipsLayout.messageFadeDuration;
+    const duration = TIPS.messageMoveDuration + TIPS.messageFadeDuration;
     return new Promise((resolve) => this.scheduleOnce(() => resolve(), duration));
   }
 

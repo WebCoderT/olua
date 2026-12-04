@@ -412,7 +412,7 @@ export default class UiHelper {
   }
 
   /**
-   * 创建一个提示文本元素（全局提示的尺寸/字号/颜色见 configs/hudLayout.tipsLayout，由 GameUiHelper 使用）
+   * 创建一个提示文本元素（全局提示的尺寸/字号/颜色见 helpers/parts/tip-fx 的 TIPS，由 GameUiHelper 使用）
    * @param name 元素名称
    * @param text 提示文本内容
    * @param color 文本颜色

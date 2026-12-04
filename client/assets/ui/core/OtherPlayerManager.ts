@@ -1,7 +1,6 @@
 import { isValid, Label, Node, ProgressBar, UITransform, Vec2 } from "cc";
 import { networkConfig } from "../../configs/network";
 import { defaultRoleSpeedRate, roleBody } from "../../configs/role";
-import { roleShowLayout } from "../../configs/layout/hud";
 import { RELATION, RelationKind, getRelationColor, resolveRelation } from "../../configs/social";
 import { ACTION, DIRECTION } from "../../types/animation";
 import { SEX } from "../../types/role";
@@ -12,6 +11,7 @@ import LayerManager from "./LayerManager";
 import MonsterManager from "./MonsterManager";
 import GameUiHelper from "../helpers/GameUiHelper";
 import UiHelper from "../helpers/UiHelper";
+import { ROLE_NAME_STYLE } from "../helpers/parts/role-parts";
 import { getDirectionByVector } from "../utils/battle/BattleMath";
 import NetDiagnostics from "../utils/net/NetDiagnostics";
 import ServerClock from "../utils/net/ServerClock";
@@ -406,8 +406,7 @@ export default class OtherPlayerManager {
     const source = toOutSource(appearance);
     roleAppearance.updateOutShow(source, ACTION.STAND, DIRECTION.DOWN);
     /** 角色名称（颜色由关系决定，先按「同地图」建，随后 refreshRelation 上色） */
-    const layout = roleShowLayout.name;
-    const nameLabel = UiHelper.createLabel("role_name", entry.n, layout.color, layout.fontSize, layout.position, layout.size);
+    const nameLabel = UiHelper.createLabel("role_name", entry.n, ROLE_NAME_STYLE.color, ROLE_NAME_STYLE.fontSize, ROLE_NAME_STYLE.position, ROLE_NAME_STYLE.size);
     node.addChild(nameLabel);
     /** 头顶信息栏（血条 + 血量文字；军衔红字按 0 建立占位，远端玩家的军衔不随互见帧下发，恒为空行） */
     node.addChild(GameUiHelper.createHead("other_head", 1, 1, 0));
