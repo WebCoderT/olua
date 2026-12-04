@@ -70,6 +70,18 @@ const LIB_DRAWERS = new Set([
   // 怪物信息面板的固定外观组件（#1913）：血条与头像框底是矢量几何（Graphics 指令不进 prefab），
   // 槽位/颜色/尺寸全在 prefab，组件只按槽位画自己 —— 口径同 RatioBar / GlassPanel。
   "client/assets/ui/components/hud/MonsterInfoPanelView.ts",
+  // —— HUD View 自绘组件（#1933 期 2a）：gen-hud-*-prefabs 烘的 prefab 上的 View，
+  // 按自身数据 / 槽位尺寸画自己那一份，样式参数全来自 configs —— 口径同 RelationLabel / RatioBar。
+  // 状态色是数据：锁定/可用、开/关（同 #1620「关系色是数据」）
+  "client/assets/ui/components/hud/BottomNavButtonView.ts",
+  "client/assets/ui/components/hud/AutoFightButtonView.ts",
+  "client/assets/ui/components/hud/AutoBattleTipView.ts",
+  // 按槽位尺寸画自己：入口按钮矢量底（Sprite/Graphics 互斥的落格）、渐隐分隔线、进度条 / 球体填充
+  "client/assets/ui/components/hud/GrowthEntryButton.ts",
+  "client/assets/ui/components/hud/MapEntryButton.ts",
+  "client/assets/ui/components/hud/QuestTrackerView.ts",
+  "client/assets/ui/components/hud/RoleExpBarView.ts",
+  "client/assets/ui/components/hud/RoleOrbView.ts",
 ]);
 
 /**
@@ -109,6 +121,14 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/core/LayerManager.ts",
   "client/assets/ui/core/SoundManager.ts",
   "client/assets/ui/core/storage/level-up-show.ts", // 升级特效（createUpgradeEffect，随事件生灭）
+  // —— HUD 控制器（#1933 期 2a）：只有飘字反馈 / 动态图标 / 功能定位，样式全在 prefab ——
+  "client/assets/ui/components/hud/BottomBar.ts", // 仅 createTip（功能预告）
+  "client/assets/ui/components/hud/BottomNavButton.ts", // 仅 createErrorTip（未解锁提示）
+  "client/assets/ui/components/hud/StatusIconBar.ts", // 每个状态一个图标，随战斗动态生灭
+  "client/assets/ui/components/hud/MonsterSelectIndicator.ts", // 选中特效（createSkillEffect，动态）
+  // RoleInfoBar：收养流程尺寸同步（#1829 场景实例收养）+ 其他玩家信息栏固定屏幕中心
+  //（功能定位，防叠在本人信息栏上，非视觉样式）+ createTip；样式/本人定位全以 prefab 为准
+  "client/assets/ui/components/hud/RoleInfoBar.ts",
 ]);
 
 function walk(dir, out = []) {
