@@ -7,6 +7,39 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
+ * 抽奖窗本体 prefab 的运行时契约（#1877 迁自 configs/layout/dialogs/economy.ts，
+ * 单测断言 prefab 结构的单一真相，mallDialogPrefab 同款）
+ *
+ * 静态件（小结 / 余额胶囊 / 滚动列表 / 空态 / 页脚四件）在
+ * `ui/prefabs/dialogs/LotteryDialog.prefab`，组件引用走本组件的 @property；
+ * 奖品行是独立 prefab `LotteryItemRow.prefab`（由 `LotteryFrame.rowPrefab` 引用），
+ * 行内节点名在 `row.nodes`。
+ */
+export const lotteryDialogPrefab = {
+  name: "LotteryDialog",
+  nodes: {
+    summary: "lottery_summary",
+    balance: "lottery_balance_label",
+    tabsAnchor: "lottery_tabs_anchor",
+    scroll: "lottery_list_scroll",
+    emptyTip: "lottery_empty_tip",
+    drawnToday: "lottery_drawn_today",
+    drawOneButton: "lottery_draw_one_button",
+    drawTenButton: "lottery_draw_ten_button",
+    backButton: "lottery_back_button",
+  },
+  row: {
+    name: "LotteryItemRow",
+    nodes: {
+      icon: "lottery_row_icon",
+      name: "lottery_row_name",
+      count: "lottery_row_count",
+      chance: "lottery_row_chance",
+    },
+  },
+};
+
+/**
  * 抽奖窗**本体**组件（#1818）
  *
  * 本体是 `ui/prefabs/dialogs/LotteryDialog.prefab`（生成器

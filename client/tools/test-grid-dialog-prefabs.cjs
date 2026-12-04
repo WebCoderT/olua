@@ -74,7 +74,9 @@ const contractOf = (source, name) => {
 
 try {
   const characterConfig = read("assets/configs/layout/dialogs/character.ts");
-  const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
+  // #1877 economy.ts 已删：背包 / 回收契约迁进 Body 组件导出，单一真相随组件走
+  const bagBodySrc = read("assets/ui/components/dialogs/BagBody.ts");
+  const recycleBodySrc = read("assets/ui/components/dialogs/AutoRecycleBody.ts");
   const panelsConfig = read("assets/configs/layout/panels.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
@@ -162,9 +164,9 @@ try {
   };
 
   const contracts = {
-    bag: contractOf(economyConfig, "bagDialogPrefab"),
+    bag: contractOf(bagBodySrc, "bagDialogPrefab"),
     fashion: contractOf(characterConfig, "fashionDialogPrefab"),
-    recycle: contractOf(economyConfig, "autoRecycleDialogPrefab"),
+    recycle: contractOf(recycleBodySrc, "autoRecycleDialogPrefab"),
   };
 
   const BODY_REFS = {

@@ -6,6 +6,22 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
+ * 仓库弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
+ */
+export const warehouseDialogPrefab = {
+  name: "WarehouseDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 网格示意（运行时 Body.onLoad 整块隐藏） */
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout；格子网格挂这里） */
+    list: "warehouse_dialog_scroll",
+    content: "warehouse_dialog_scroll_content",
+    tidyButton: "warehouse_dialog_tidy_button",
+    countLabel: "warehouse_count_label",
+    countHint: "warehouse_count_hint",
+  },
+};
+
+/**
  * 仓库弹窗**本体**组件（#1593 批 3a）
  *
  * 本体是 `ui/prefabs/dialogs/WarehouseDialog.prefab`，由 Game 场景的

@@ -5,6 +5,25 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 const { ccclass, property } = _decorator;
 
 /**
+ * 自动使用弹窗**本体** prefab 的节点契约（#1877 迁自 configs/layout/dialogs/economy.ts）
+ *
+ * 结构在 `ui/prefabs/dialogs/AutoUseDialog.prefab`（本组件的 @property 承载引用），
+ * 这里登记**固定节点名**；勾选行是数据驱动的（`appendCheckGrid`），不在契约里。
+ */
+export const autoUseDialogPrefab = {
+  name: "AutoUseDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 勾选网格示意（运行时 Body.onLoad 整块隐藏） */
+    hint: "auto_use_dialog_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "auto_use_list",
+    content: "auto_use_list_content",
+    /** 空态（没有可勾选物品时显示） */
+    empty: "auto_use_dialog_empty",
+  },
+};
+
+/**
  * 自动使用弹窗**本体**组件（#1593 批 3a）
  *
  * 本体是 `ui/prefabs/dialogs/AutoUseDialog.prefab`，由 Game 场景的
