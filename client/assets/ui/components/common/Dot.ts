@@ -16,7 +16,7 @@ const { ccclass, property, executeInEditMode } = _decorator;
  *
  * 两种形态**同一个预制体**，靠 `setText` 切换：
  * - 纯圆点（`text` 为 null / 空串）：只画圆，直径 = 短边 —— 邮件页签的「有新消息」小点；
- * - 带数字（`text` 有值）：圆 + 居中数字（`9+` 这种由调用方拼，见 `mailDialogLayout.tabs.dotCap`）。
+ * - 带数字（`text` 有值）：圆 + 居中数字（`9+` 这种由调用方拼，见 MailDialog.ts 内联 layout.tabs.dotCap（#1879 起配置已删））。
  *
  * 配色档位与按钮 / 角标共用一套语义色：`ember`(红) / `gold`(黄) / `jade`(绿) / `muted`(灰)。
  * 1px 描边不用 `stroke` —— 实机整条不渲染（引擎坑，同 Badge / ToneButton），改用

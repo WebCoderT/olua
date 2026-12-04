@@ -6,7 +6,7 @@ import type { MailClaimAllOutcome } from "../../core/MailStore";
 import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
 import { items } from "../../../configs/items";
-import { mailDialogLayout as layout } from "../../../configs/hudLayout";
+import { T } from "../../../configs/layout/tokens";
 import { mailChannels, mailKindLabels, mailTexts as texts } from "../../../configs/mail";
 import type { ToneKey } from "../../../configs/layout/sizes";
 import type { MailChannelKey } from "../../../configs/mail";
@@ -25,6 +25,131 @@ import { getText } from "../../../configs/texts";
 const CODE_BAG_FULL = 20012;
 const CODE_ALREADY_CLAIMED = 50142;
 const CODE_UNCLAIMED = 50143;
+
+/**
+ * 弹窗布局（原 configs/layout/dialogs/mail.ts 的 mailDialogLayout，#1879 整块内联）
+ *
+ * 09-mail 稿，面板 600×480。手拼兜底路径仍在役（renderTabs / createRow / createFlag 等），
+ * 所以全套值都得留组件。prefab 几何真相在 gen-mail-mall-prefabs.cjs 的 MailDialog region。
+ *
+ * 四段竖排：小结行（左「未读 N · 待领 N」+ 右两颗按钮）→ 频道页签 → 列表 → 空态提示。
+ * 几何按面板 450 高算：头部下沿 195 → 小结中心 164 → 页签中心 128 → 列表 324 高（中心 -60，顶 102 / 底 -222）
+ * → 面板底 -240。
+ */
+const layout = {
+  name: "mail_dialog",
+  title: texts.title,
+  size: new Size(600, 480),
+  /** 顶部小结（左对齐，宽 240：内缘距面板边 20 → 中心 -160） */
+  summary: {
+    position: new Vec2(-160, 164),
+    size: new Size(240, 22),
+    fontSize: T.fontSize.f12,
+    color: T.text[3],
+  },
+  /** 一键领取（中，金键）：只领**当前频道**的（「全部」页签下 = 领全部） */
+  claimAll: {
+    position: new Vec2(156, 164),
+    size: new Size(88, 28),
+    radius: T.radius.r2,
+    fill: T.gold[2],
+    disabledFill: T.surface[4],
+    textColor: T.text.onGold,
+    disabledTextColor: T.text[4],
+    fontSize: T.fontSize.f12,
+  },
+  /** 公告入口（右，次要键）：公告板从邮件面板打开，一颗图标一个消息中心 */
+  announcement: {
+    position: new Vec2(244, 164),
+    size: new Size(72, 28),
+    radius: T.radius.r2,
+    fill: T.surface[3],
+    textColor: T.text[2],
+    fontSize: T.fontSize.f12,
+  },
+  /**
+   * 频道页签行（#436）
+   *
+   * 五个页签按 `mailChannels` 顺序横排：宽度 = tabs.width，间距 = gap，整行居中。
+   * 角标画在页签右上角（红底白字，>9 显示「9+」）—— 用角标而不是把数字拼进标题，
+   * 是因为标题长度会随未读数抖动，五个页签一起抖最难看的。
+   */
+  tabs: {
+    /** 上边界让给小结点（169±11），下边界不能压到列表（列表顶 112） */
+    y: 128,
+    width: 84,
+    height: 26,
+    gap: T.spacing.sp2,
+    radius: T.radius.r2,
+    fill: T.surface[2],
+    activeFill: T.gold[3],
+    textColor: T.text[3],
+    activeTextColor: T.text.onGold,
+    fontSize: T.fontSize.f12,
+    dotFill: T.ember[2],
+    dotRadius: 8,
+    dotFontSize: T.fontSize.f10,
+    dotTextColor: T.text.onEmber,
+    /** 角标上限：超过就换成「9+」那种写法（两位数会把小圆点撑变形） */
+    dotCap: 9,
+    /** 角标相对页签右上角的外扩量（不贴边才看得出是「附在页签上」） */
+    dotOffset: new Vec2(14, 10),
+  },
+  /** 邮件列表（宽 556 = 内容宽 560 减滚动条 4） */
+  list: {
+    name: "mail_list",
+    position: new Vec2(0, -60),
+    size: new Size(558, 324),
+  },
+  /** 一封邮件（稿 `.mrow`：未读点 + 标题/附件 + 来源与时间 + 两枚按钮） */
+  row: {
+    size: new Size(552, 62),
+    gap: T.spacing.sp3,
+    radius: T.radius.r2,
+    fill: T.surface[2],
+    border: T.line[1],
+    /** 未读的行底色偏亮 + 金边（与「已读」一眼分得开） */
+    unreadFill: T.surface[3],
+    unreadBorder: T.line[3],
+    /** 未读标记点（左）：未读 = 金色实心，已读 = 一圈弱线空心 */
+    flagPosition: new Vec2(-260, 0),
+    flagSize: new Size(7, 7),
+    flagColor: T.gold[4],
+    flagOffColor: T.line[1],
+    titlePosition: new Vec2(-82, 14),
+    titleSize: new Size(330, 20),
+    titleFontSize: T.fontSize.f13,
+    titleColor: T.text[2],
+    unreadTitleColor: T.gold[5],
+    descPosition: new Vec2(-82, -8),
+    descSize: new Size(330, 16),
+    descFontSize: T.fontSize.f11,
+    descColor: T.text[3],
+    /** 来源与时间（右对齐两行，贴在按钮组左边） */
+    metaPosition: new Vec2(140, 0),
+    metaSize: new Size(100, 34),
+    metaFontSize: T.fontSize.f10,
+    metaColor: T.text[4],
+    /** 领取按钮（上） */
+    actionPosition: new Vec2(232, 12),
+    actionSize: new Size(64, 22),
+    actionRadius: T.radius.r1,
+    actionFontSize: T.fontSize.f10,
+    claimFill: T.jadeDeep,
+    claimedFill: T.surface[4],
+    actionTextColor: T.text.onEmber,
+    lockedTextColor: T.text[4],
+    /** 删除按钮（下）：附件没领时是灰的（点了也只飘一句提示） */
+    removePosition: new Vec2(232, -14),
+    removeSize: new Size(64, 20),
+    removeRadius: T.radius.r1,
+    removeFill: T.surface[3],
+    removeDisabledFill: T.surface[2],
+    removeTextColor: T.text[2],
+    removeDisabledTextColor: T.text[4],
+    removeFontSize: T.fontSize.f10,
+  },
+};
 
 /** 弹窗对外要的两件事：未读数回给入口红点、公告板由持有方打开 */
 export interface MailDialogOptions {

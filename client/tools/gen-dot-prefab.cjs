@@ -2,7 +2,7 @@
  * 提示红点 prefab 生成器（#1681 组件库批次三）
  *
  * 生成 `ui/prefabs/lib/Dot.prefab` —— 根（`Dot` 组件 + UITransform + Graphics）+ `DotLabel`
- * （`TextLabel.prefab` 实例，数字用）。几何抄 `configs/layout/dialogs/mail.ts` 的 `tabs` 角标：
+ * （`TextLabel.prefab` 实例，数字用）。几何抄 MailDialog.ts 内联 layout 的 `tabs` 角标（#1879 起配置已删）：
  * 16×16（= `dotRadius 8` 的直径）、字号 f10、字色 `T.text.onEmber`。
  *
  * **文字一律是 TextLabel 实例**（#1676）：这里不建裸 `cc.Label`，`audit-text-label` 盯着。

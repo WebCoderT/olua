@@ -8,6 +8,31 @@ import type { MailChannelKey } from "../../../configs/mail";
 const { ccclass, property } = _decorator;
 
 /**
+ * 邮件窗本体 prefab 的运行时契约（#1627 批 4d；#1879 迁自 configs/layout/dialogs/mail.ts，
+ * 本文件即单一真相）
+ *
+ * 静态件（小结 / 两枚抬头键 / 五枚频道页签 + 未读角标 / 列表视口）在
+ * `ui/prefabs/dialogs/MailDialog.prefab`，组件引用走本组件的 @property；
+ * 本契约是**单测断言 prefab 结构的单一真相**（`test-mail-mall-prefabs` 按它解析，
+ * 不手抄节点名；prefab 改层级/重命名要同步这里）。
+ *
+ * ⚠️ 邮件行**不在** prefab 里（行数随数据变），所以这里没有 row 相关键。
+ */
+export const mailDialogPrefab = {
+  name: "MailDialog",
+  nodes: {
+    summary: "mail_summary",
+    claimAll: "mail_claim_all",
+    announcement: "mail_announcement",
+    // #1681：五枚页签 + 十枚未读角标收成一枚 `TabBar.prefab` 实例
+    // （文案 / 选中态 / 角标全走 `TabStrip.setup() / paint() / setDot()`）
+    tabBar: "mail_tabs",
+    list: "mail_list",
+    listContent: "mail_list_content",
+  },
+};
+
+/**
  * 邮件窗**本体**组件（#1627 批 4d；#1681 页签与抬头键改用库 prefab）
  *
  * 本体是 `ui/prefabs/dialogs/MailDialog.prefab`，由 Game 场景的 `Game.mailDialogPrefab`
@@ -115,7 +140,7 @@ export default class MailBody extends Component {
   /**
    * 写未读角标：`text` 为 null / 空串 = 整块隐藏
    *
-   * 数字的格式化（`>dotCap` 换成「9+」）归调用方 —— 上限在 `mailDialogLayout.tabs.dotCap`，
+   * 数字的格式化（`>dotCap` 换成「9+」）归调用方 —— 上限在 MailDialog.ts 内联 layout.tabs.dotCap，
    * 这里只管把字交给页签条。
    */
   public setDot(key: MailChannelKey, text: string | null): void {
