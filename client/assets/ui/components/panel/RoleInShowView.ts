@@ -1,14 +1,19 @@
-import { Node } from "cc";
+import { Node, Size } from "cc";
 import { Role } from "../../../entities/Role";
 import { getEquipment, wornIdOf } from "../../../configs/items";
 import { getFashionIn } from "../../../configs/game-config";
 import GameUiHelper from "../../helpers/GameUiHelper";
-import { roleInShowLayout } from "../../../configs/hudLayout";
 import { EQUIP_ALIGN, placeInShowWeapon } from "../../../configs/game-config";
+
+/** 内观尺寸（衣服与武器共用；内观节点保持弹窗坐标系下的原有位置，见装备配置 in/inPosition） */
+const roleInShowLayout = {
+  name: "role_in_show",
+  size: new Size(400, 400),
+};
 
 /**
  * 角色内观组件（角色信息弹窗中的衣服 + 武器内观）
- * 本组件为原点包装节点，内部内观节点保持弹窗坐标系下的原有位置（尺寸见 configs/hudLayout.roleInShowLayout）
+ * 本组件为原点包装节点，内部内观节点保持弹窗坐标系下的原有位置（尺寸见模块层 roleInShowLayout，#1897 自 configs/layout/panels.ts 内联）
  * 换装时对应内观按新装备重建（未装备则移除）
  * 装备槽存 `{ id, bound?, from? }`（#816），每次刷新取 id 后经 configs/items 实时解析，改配置后重开弹窗即生效
  *

@@ -2,6 +2,7 @@ import { ACTION, SpeedRate } from "../types/animation";
 import { directions } from "./animation";
 import { NeedSetShortcutKeyConfig, OECCUPATION, RELATION_SHIP, RoleOccupationInfo, SEX } from "../types/role";
 import { Size, Vec2 } from "cc";
+import { T } from "./layout/tokens";
 
 /**
  * Box2D 物理世界与像素的换算（PTM = 32 像素 / 米）
@@ -253,3 +254,89 @@ export const defaultRoleSpeedRate: SpeedRate = {
   [ACTION.DIE]: 1,
   [ACTION.TEST1]: 1,
 };
+
+//#region 背包 / 仓库格子网格（#1897 自 configs/layout/panels.ts 迁入：跨 item-parts 与
+// BagGridView / WarehouseGridView 多组件共用的几何整包，按业务域并入角色配置）
+
+/** 背包格子网格布局（弹窗内固定几何；行列数见 configs/role 的 bagRow / bagCol） */
+export const bagGridLayout = {
+  name: "bag_grid",
+  /** 网格中心（稿 05-bag：网格 578×303 居中，中心 -3） */
+  position: new Vec2(0, -3),
+  /** 558×303 = 11×48 + 10×3 宽、6×48 + 5×3 高（与稿的 slot 尺寸/间距一致） */
+  size: new Size(558, 303),
+  /** 行间距与单行尺寸（行宽 ÷ 格子宽决定每行格子数；稿 gap = 3） */
+  rowSpacing: 3,
+  rowSize: new Size(558, 48),
+  /** 单个格子尺寸（边框由 GameUiHelper 矢量现画，稿 .slot 无底色、只有 1px 金线） */
+  cellSize: new Size(48, 48),
+
+  /**
+   * 叠加数量角标（可叠加物品格子右下角的数字，内容见 configs/items.getStackBadge）
+   *
+   * 角标挂在**物品图标**节点下（与装备品质边框同一挂点）：拖动压暗源格图标时角标一起变暗，
+   * 格子刷新销毁图标时角标也随子节点一起销毁，不必单独清理。
+   * 图标 40×40 居中在 50×50 的格子里，标签框 24×16 摆在右下角（外缘贴格子右下角、留 2px 内缩），
+   * 数字右对齐——一位数与三位数都贴着同一个角。
+   */
+  badge: {
+    /** 标签框中心相对物品图标中心的偏移 */
+    position: new Vec2(11, -17),
+    /** 数字标签的字号与标签框 */
+    fontSize: T.fontSize.f14,
+    size: new Size(24, 16),
+    /** 常规数量颜色 */
+    color: T.text[1],
+    /** 满叠（数量达到 maxStack）时的颜色 */
+    fullColor: T.ember[4],
+  },
+
+  /**
+   * 物品拖动（按住物品拖到别的格子：空格 = 移动、同种可叠加 = 合并、其余 = 交换）
+   *
+   * 手势走 touch 通道（鼠标环境由引擎把 MOUSE_* 模拟成 TOUCH_*，触屏原生就是 TOUCH_*，
+   * 一套代码两种环境通用；为什么不在节点上监听 MOUSE_MOVE，见 ui/utils/input/Pointer 的说明）：
+   * 按下（TOUCH_START）只记起点 → 移动超过 threshold 才算拖动 → 结束（TOUCH_END；松手在起点格
+   * 之外时引擎会改判成 TOUCH_CANCEL，两者共用同一落子收尾，见 BagGridView.onCellTouchEnd）
+   * 用指针位置找落点。
+   * 阈值存在的意义：区分「点一下用掉/穿上」与「拖去别的格子」，手抖几像素不该变成拖动
+   */
+  drag: {
+    /** 触发拖动的位移阈值（屏幕像素；小于它仍按点击处理） */
+    threshold: 10,
+    /** 跟随指针的幽灵图标：尺寸与不透明度（半透明＝这是个提起来的影子） */
+    ghostSize: new Size(50, 50),
+    ghostOpacity: 180,
+    /** 拖动中源格物品压暗到的不透明度，以及松手/取消后恢复的值 */
+    sourceOpacity: 70,
+    restoreOpacity: 255,
+    /** 落点高亮框：尺寸、描边宽度、相对尺寸的内缩与描边颜色 */
+    highlightSize: new Size(50, 50),
+    highlightLineWidth: 2,
+    highlightInset: 3,
+    highlightColor: T.gold[4],
+  },
+};
+
+/**
+ * 仓库格子网格布局（#1410）
+ *
+ * 单行尺寸 / 格子尺寸 / 行距 / 角标与背包完全同一套（仓库弹窗「布局和背包一样」），
+ * 差别只有两处：`size` 是**可视区**尺寸（28 行装不下，弹窗把它套进滚动视图，按背包同款 7 行可视）；
+ * 没有 `drag` —— 仓库不支持拖拽换位（整理交给一键整理，跨弹窗移动交给右键存取）。
+ */
+export const warehouseGridLayout = {
+  name: "warehouse_grid",
+  /** 可视区中心（视口在 WarehouseDialog.prefab 里摆，这里只给网格自己用的缺省） */
+  position: new Vec2(0, 6),
+  /** 可视区 580×362 = 11 列 × 7 行（稿 31：11×50 + 10×3 = 580，比背包的 48 格宽 2px、间距大 1px） */
+  size: new Size(580, 362),
+  rowSpacing: 3,
+  rowSize: new Size(580, 50),
+  cellSize: new Size(50, 50),
+  badge: bagGridLayout.badge,
+  /** 网格装在滚动视图里：按住格子位移超过它视为「滚动」而不是「点击取出」（与背包拖动阈值同一量级） */
+  tapScrollThreshold: 10,
+};
+
+//#endregion

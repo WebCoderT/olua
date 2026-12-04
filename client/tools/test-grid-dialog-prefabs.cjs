@@ -78,7 +78,7 @@ try {
   // #1877 economy.ts 已删：背包 / 回收契约迁进 Body 组件导出，单一真相随组件走
   const bagBodySrc = read("assets/ui/components/dialogs/BagBody.ts");
   const recycleBodySrc = read("assets/ui/components/dialogs/AutoRecycleBody.ts");
-  const panelsConfig = read("assets/configs/layout/panels.ts");
+  const panelsConfig = read("assets/configs/role.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
 

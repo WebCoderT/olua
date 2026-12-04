@@ -23,7 +23,7 @@ import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
-import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, equipmentSlotLayout, roleSelectorLayout, T } from "../../../configs/hudLayout";
+import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleSelectorLayout, T } from "../../../configs/hudLayout";
 import { roleInfoDialogLayout } from "../../../configs/character";
 import { roleBody } from "../../../configs/role";
 
@@ -163,13 +163,27 @@ export function createAttributeLabel(key: keyof BattleAttributes, value: readonl
     return attributeLabel;
   }
 
+/** 「更好装备」提示角标布局（#1897 自 configs/layout/panels.ts 的 equipmentSlotLayout.upgradeHint 内联） */
+const upgradeHintLayout = {
+  /** 角标中心相对槽位中心的位置（槽位 50×50，往右上角探出 7px，槽位间距 10 不会压到相邻槽位） */
+  position: new Vec2(19, 19),
+  /** 圆牌直径与字号 */
+  size: new Size(24, 24),
+  fontSize: T.fontSize.f13,
+  /** 圆底填充与描边（绿 = 变强），文字用白字保对比度 */
+  fill: T.jadeDeep,
+  borderColor: T.jade,
+  borderWidth: 1.5,
+  color: T.text[1],
+};
+
   /**
-   * 创建装备槽的「更好装备」提示角标（槽位右上角的小圆牌，几何与配色见 configs/layout/panels.equipmentSlotLayout.upgradeHint）
+   * 创建装备槽的「更好装备」提示角标（槽位右上角的小圆牌，几何与配色见模块层 upgradeHintLayout）
    * 只负责创建（默认隐藏，显隐由 RoleInfoBody.refreshHints 控制）：
    * Graphics 自绘圆底（不依赖底图）+ 文案（configs/texts.label_equip_upgrade_hint）
    */
 export function createEquipmentUpgradeHint() {
-    const layout = equipmentSlotLayout.upgradeHint;
+    const layout = upgradeHintLayout;
     const node = UiHelper.createNode("equipment_upgrade_hint", layout.position, layout.size);
     const plate = new Node("equipment_upgrade_hint_plate");
     const graphics = plate.addComponent(Graphics);
