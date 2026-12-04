@@ -1,8 +1,7 @@
-import { instantiate, isValid, Label } from "cc";
+import { instantiate, isValid, Label, Size } from "cc";
 import TabStrip from "./TabStrip";
 import LotteryFrame from "./LotteryFrame";
 import LotteryItemRow from "./LotteryItemRow";
-import { lotteryDialogLayout as layout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { getItem } from "../../../configs/items";
 import { getGoodDisplayName } from "../../core/storage/shared";
@@ -14,8 +13,26 @@ import UiHelper from "../../helpers/UiHelper";
 import type { LotteryDrawResult, LotteryPoolView } from "../../utils/net/ApiModels";
 import BaseDialog from "./dialog-kit";
 
-/** 弹窗布局（几何与契约统一见 configs/hudLayout.lotteryDialogLayout） */
-const layoutConfig = layout;
+/**
+ * openFrame 外壳入参（原 configs/layout/dialogs/economy.ts 的 lotteryDialogLayout，#1875 内联）
+ *
+ * 静态件（小结 / 余额胶囊 / 滚动列表 / 空态 / 页脚四件）已烘进 `LotteryDialog.prefab`
+ * （几何真相在 gen-lottery-dialog-prefabs.cjs 的快照常量），运行时只需要外壳三样：
+ * 名字、标题（texts.ts 单一真相）、尺寸。
+ */
+const LOTTERY_FRAME = {
+  name: "lottery_dialog",
+  title: getText("lottery_dialog_title"),
+  size: new Size(760, 460),
+};
+
+/**
+ * 奖池页签条参数（原 lotteryDialogLayout.tabs，#1875 内联）
+ *
+ * 页签是运行时 TabBar.prefab（个数随运营配），条根摆位在 prefab 的 tabsAnchor，
+ * 条内按 setup 居中均分 —— 这四个值只给 TabStrip.setup。
+ */
+const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
 
 /**
  * 抽奖弹窗（#1818）
@@ -49,7 +66,7 @@ export default class LotteryDialog extends BaseDialog {
 
   /** 打开弹窗（重复点即关闭） */
   open() {
-    this.openFrame(layoutConfig, () => this.build());
+    this.openFrame(LOTTERY_FRAME, () => this.build());
   }
 
   /** 关闭弹窗：清引用（销毁在 BaseDialog.close） */
@@ -95,7 +112,7 @@ export default class LotteryDialog extends BaseDialog {
       throw new Error("TabBar.prefab 未注入：请确认 Game 场景 Game 组件的 tabStripPrefab 字段已绑定（#1417）");
     }
     const stripNode = instantiate(stripPrefab);
-    stripNode.name = `${layoutConfig.name}_tabs`;
+    stripNode.name = `${LOTTERY_FRAME.name}_tabs`;
     this.tabStrip = stripNode.getComponent(TabStrip)!;
     frame.tabsAnchor!.addChild(stripNode);
     stripNode.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
@@ -118,12 +135,12 @@ export default class LotteryDialog extends BaseDialog {
         keys: this.pools.map((pool) => `${pool.id}`),
         texts: this.pools.map((pool) => pool.name),
         active: `${this.activePoolId}`,
-        namePrefix: layoutConfig.name,
+        namePrefix: LOTTERY_FRAME.name,
         onSelect: (key) => this.selectPool(Number(key)),
-        itemWidth: layoutConfig.tabs.itemWidth,
-        itemHeight: layoutConfig.tabs.itemHeight,
-        fontSize: layoutConfig.tabs.fontSize,
-        gap: layoutConfig.tabs.gap,
+        itemWidth: LOTTERY_TABS.itemWidth,
+        itemHeight: LOTTERY_TABS.itemHeight,
+        fontSize: LOTTERY_TABS.fontSize,
+        gap: LOTTERY_TABS.gap,
       });
     }
     this.render();

@@ -1,11 +1,24 @@
-import { Node, instantiate, isValid } from "cc";
+import { Node, Size, instantiate, isValid } from "cc";
 import BaseDialog from "./dialog-kit";
 import NpcShopBody from "./NpcShopBody";
 import NpcShopCard, { NpcShopCardData } from "./NpcShopCard";
-import { npcShopDialogLayout } from "../../../configs/hudLayout";
+import { getText } from "../../../configs/texts";
 
-/** 弹窗布局（几何、文案与列表参数统一见 configs/hudLayout.npcShopDialogLayout） */
-const layout = npcShopDialogLayout;
+/**
+ * openFrame 外壳入参（原 configs/layout/dialogs/economy.ts 的 npcShopDialogLayout，#1875 内联）
+ *
+ * 静态件（余额胶囊 / 滚动列表 / 空态提示）已烘进 `NpcShopDialog.prefab`，
+ * 卡片与卡行几何真相在 gen-npc-shop-dialog-prefabs.cjs 的镜像常量 L；
+ * 运行时只需要外壳三样：名字、标题（texts.ts 单一真相）、尺寸。
+ */
+const NPC_SHOP_FRAME = {
+  name: "npc_shop_dialog",
+  title: getText("npc_shop_dialog_title"),
+  size: new Size(600, 460),
+};
+
+/** 一行几张卡（原 layout.card.columns；4×130 + 3×12 = 556 与列表等宽，与生成器 L.columns 同源） */
+const NPC_SHOP_CARD_COLUMNS = 4;
 
 /**
  * NPC 商店弹窗（#1820 设计稿，#1825 卡片化）
@@ -36,7 +49,7 @@ export default class NpcShopDialog extends BaseDialog {
 
   /** 打开/关闭弹窗（重复点即关，BaseDialog 统一语义） */
   open() {
-    this.openFrame(layout, (dialog) => this.build(dialog));
+    this.openFrame(NPC_SHOP_FRAME, (dialog) => this.build(dialog));
   }
 
   /** 余额文字（购买成功后由调用方再调一次刷新） */
@@ -61,7 +74,7 @@ export default class NpcShopDialog extends BaseDialog {
       return;
     }
     view.emptyTip!.node.active = false;
-    for (let index = 0; index < cards.length; index += layout.card.columns) {
+    for (let index = 0; index < cards.length; index += NPC_SHOP_CARD_COLUMNS) {
       const rowNode = instantiate(view.cardRowPrefab!) as Node;
       content.addChild(rowNode);
       this.rows.push(rowNode);
