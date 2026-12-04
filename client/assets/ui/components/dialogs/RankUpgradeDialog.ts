@@ -4,13 +4,13 @@ import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import { getRankLevel, nextRankUpgrade, rankLevels, rankMaxLevel } from "../../../configs/game-config";
-import { rankUpgradeDialogLayout } from "../../../configs/hudLayout";
+import { rankUpgradeDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import RankUpgradeBody from "./RankUpgradeBody";
 import { adoptNestedShell } from "./dialog-kit";
 
-/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.rankUpgradeDialogLayout） */
+/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.rankUpgradeDialogLayout） */
 const layout = rankUpgradeDialogLayout;
 
 /**

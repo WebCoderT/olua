@@ -13,6 +13,41 @@ const { ccclass } = _decorator;
  * 左侧 34 张称号卡片、中栏名牌动画、右栏属性行仍由 `TitleUpgradeDialog` 运行时重建
  * （数据来自 `titleUpgradeChain` / 角色快照），`editor_preview` 里放的是示意图，运行时隐藏。
  */
+/**
+ * 称号升级弹窗 prefab 的节点契约
+ *
+ * 结构在 `ui/prefabs/dialogs/TitleUpgradeDialog.prefab`（`TitleUpgradeBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。（#1889 自 configs/layout/dialogs/growth.ts 迁入）
+ * 左侧卡片、中栏展示物、右栏属性行都是数据驱动的（升级链 / 角色快照），不在契约里。
+ */
+export const titleUpgradeDialogPrefab = {
+  name: "TitleUpgradeDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三栏示意（运行时 Body.onLoad 整块隐藏） */
+    /** 中栏容器（深底 + 1px 边，垫在展示物与文字之下） */
+    center: "title_center",
+    /** 左侧列表视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "title_list",
+    content: "title_list_content",
+    /** 中栏展示物槽位（动画 / 徽记） */
+    stageSlot: "title_animation_slot",
+    /** 中栏名称 / 描述 / 当前槽位 */
+    infoSlot: "title_info_slot",
+    /** 右栏属性列表槽位 */
+    attributeSlot: "title_attribute_slot",
+    /** 右栏消耗区分隔线与两行 kv */
+    divider: "title_cost_divider",
+    cost: "title_cost",
+    costValue: "title_cost_value",
+    balance: "title_balance",
+    balanceValue: "title_balance_value",
+    /** 按钮下提示行（框 + 金勾槽位 + 文本） */
+    showline: "title_showline",
+    /** 升级 / 晋升按钮 */
+    upgradeButton: "title_upgrade_button",
+  },
+};
+
 @ccclass("TitleUpgradeBody")
 export default class TitleUpgradeBody extends GrowthUpgradeBodyBase {
   /** 由 Game 场景在 start 时把 prefab 注入进来（每个 Body 各自一份，不共用基类静态字段） */

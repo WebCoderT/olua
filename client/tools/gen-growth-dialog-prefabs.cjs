@@ -8,7 +8,7 @@
  * - `RankUpgradeDialog.prefab`（同构；中栏是军衔徽记）
  * - `RebirthDialog.prefab`（同构；中栏是转生徽记，消耗区换成「消耗等级 / 当前等级」）
  *
- * 四窗**同源**（`configs/layout/dialogs/growth.ts` 的 growthCardList / growthCenter /
+ * 四窗**同源**（`configs/growth.ts`（#1889 自 layout/dialogs/growth.ts 迁入）的 growthCardList / growthCenter /
  * growthAttribute / growthCost / growthUpgradeButton / growthShowline 一处改四窗同变），
  * 所以本文件只有一张差异表 `KINDS`，几何常量 `GEOM` 四窗共用。
  *

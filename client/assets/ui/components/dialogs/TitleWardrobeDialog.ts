@@ -1,6 +1,6 @@
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { getTitleLevel, titleAttributeLabels, titleUpgradeChain, titleWardrobeCatalog } from "../../../configs/game-config";
-import { titleWardrobeLayout } from "../../../configs/hudLayout";
+import { titleWardrobeLayout } from "../../../configs/growth";
 import { GrowthWardrobeDialog, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
 import type { TitleLevelConfig } from "../../../types/title";
 

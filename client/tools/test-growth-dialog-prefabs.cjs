@@ -66,7 +66,7 @@ const contractOf = (source, name) => {
 };
 
 try {
-  const growthConfig = read("assets/configs/layout/dialogs/growth.ts");
+  const growthConfig = read("assets/configs/growth.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
 
@@ -133,7 +133,7 @@ try {
       body: "WarSoulBody",
       dialog: "WarSoulDialog",
       field: "warSoulDialogPrefab",
-      contract: contractOf(growthConfig, "warSoulDialogPrefab"),
+      contract: contractOf(read("assets/ui/components/dialogs/WarSoulBody.ts"), "warSoulDialogPrefab"),
       stageField: "soul_animation_slot",
       stageBlock: blockOf(growthConfig, "warSoulDialogLayout").match(/animation: \{ position: new Vec2\((-?\d+), (-?\d+)\)/),
     },
@@ -142,7 +142,7 @@ try {
       body: "TitleUpgradeBody",
       dialog: "TitleUpgradeDialog",
       field: "titleUpgradeDialogPrefab",
-      contract: contractOf(growthConfig, "titleUpgradeDialogPrefab"),
+      contract: contractOf(read("assets/ui/components/dialogs/TitleUpgradeBody.ts"), "titleUpgradeDialogPrefab"),
       stageField: "title_animation_slot",
       stageBlock: blockOf(growthConfig, "titleUpgradeDialogLayout").match(/animation: \{ position: new Vec2\((-?\d+), (-?\d+)\)/),
     },
@@ -151,7 +151,7 @@ try {
       body: "RankUpgradeBody",
       dialog: "RankUpgradeDialog",
       field: "rankUpgradeDialogPrefab",
-      contract: contractOf(growthConfig, "rankUpgradeDialogPrefab"),
+      contract: contractOf(read("assets/ui/components/dialogs/RankUpgradeBody.ts"), "rankUpgradeDialogPrefab"),
       stageField: "rank_badge_slot",
       stageBlock: blockOf(growthConfig, "rankUpgradeDialogLayout").match(/badge: \{\n    position: new Vec2\((-?\d+), (-?\d+)\)/),
     },
@@ -160,7 +160,7 @@ try {
       body: "RebirthBody",
       dialog: "RebirthDialog",
       field: "rebirthDialogPrefab",
-      contract: contractOf(growthConfig, "rebirthDialogPrefab"),
+      contract: contractOf(read("assets/ui/components/dialogs/RebirthBody.ts"), "rebirthDialogPrefab"),
       stageField: "rebirth_badge_slot",
       stageBlock: blockOf(growthConfig, "rebirthDialogLayout").match(/badge: \{\n    position: new Vec2\((-?\d+), (-?\d+)\)/),
       /** #1787：用户口径「全部以 prefab 形式制作」—— 不保留代码手拼兜底 */

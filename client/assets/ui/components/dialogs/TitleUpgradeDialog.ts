@@ -6,13 +6,13 @@ import RoleUIManager from "../../core/RoleUIManager";
 import UiHelper from "../../helpers/UiHelper";
 import { getTitleLevel, nextTitleUpgrade, titleUpgradeChain } from "../../../configs/game-config";
 import type { TitleLevelConfig } from "../../../types/title";
-import { titleUpgradeDialogLayout } from "../../../configs/hudLayout";
+import { titleUpgradeDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import TitleUpgradeBody from "./TitleUpgradeBody";
 import { adoptNestedShell } from "./dialog-kit";
 
-/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.titleUpgradeDialogLayout） */
+/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.titleUpgradeDialogLayout） */
 const layout = titleUpgradeDialogLayout;
 
 /**

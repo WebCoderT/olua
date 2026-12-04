@@ -6,13 +6,13 @@ import RoleUIManager from "../../core/RoleUIManager";
 import UiHelper from "../../helpers/UiHelper";
 import { getSoulLevel, nextSoulUpgrade, soulUpgradeChain } from "../../../configs/game-config";
 import type { SoulLevelConfig } from "../../../types/soul";
-import { warSoulDialogLayout } from "../../../configs/hudLayout";
+import { warSoulDialogLayout } from "../../../configs/growth";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import WarSoulBody from "./WarSoulBody";
 import { adoptNestedShell } from "./dialog-kit";
 
-/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/hudLayout.warSoulDialogLayout） */
+/** 弹窗布局（尺寸与各栏位置、配色统一见 configs/growth.warSoulDialogLayout） */
 const layout = warSoulDialogLayout;
 
 /**
