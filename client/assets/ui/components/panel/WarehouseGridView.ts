@@ -7,7 +7,7 @@ import CursorManager from "../../core/CursorManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import { clearChildren } from "../../utils/node/NodeTree";
-import { warehouseGridLayout } from "../../../configs/hudLayout";
+import { warehouseGridLayout } from "../../../configs/role";
 
 /**
  * 仓库格子网格组件（#1410）：自身即仓库网格容器，装进弹窗的滚动视图里

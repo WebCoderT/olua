@@ -58,14 +58,14 @@ const white = color(255, 255, 255);
 const size = (w, h) => ({ __type__: "cc.Size", width: w, height: h });
 const fileId = () => Array.from({ length: 22 }, () => B64[Math.floor(Math.random() * B64.length)]).join("");
 
-// ── 布局配置快照（configs/character.ts（#1891 自 dialogs/character.ts 迁入）、configs/layout/panels.ts；弹窗骨架节点契约在 DialogFrame.ts（#1895 自 dialogs/frame.ts 迁入））──
+// ── 布局配置快照（configs/character.ts（#1891 自 dialogs/character.ts 迁入）；panels.ts 已于 #1897 退役：装备槽分组/属性列表由本文件常量快照承载，upgradeHint 内联 role-parts.ts）──
 // 稿 06-role-info：760×570（内观 320×442 @(-197,8) / 装备两列 @7,67 / 属性栏 @264 / 底部条）
 const PANEL = { width: 760, height: 570 };
 const SLOT = 50;
 /** 竖列槽距（稿：槽 50 + 名称行，节奏 75）与横排槽距（60） */
 const SLOT_SPACING = 25;
 const SLOT_SPACING_ROW = 10;
-/** 三个槽位分组（position / size / horizontal 取自 equipmentSlotLayout.groups） */
+/** 三个槽位分组（position / size / horizontal = prefab 序列化几何，本快照与 prefab 同源；panels.ts 已退役 #1897） */
 const GROUPS = {
   left: { name: "equipment_slots_left", x: 7, y: 45, width: 50, height: 350, horizontal: false },
   right: { name: "equipment_slots_right", x: 67, y: 45, width: 50, height: 350, horizontal: false },

@@ -8,7 +8,7 @@ import StorageManager from "../../core/StorageManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { bindPointerAction, getHitWindowId, getPointerButton, notePointerWindowId, PointerButton } from "../../utils/input/Pointer";
 import { clearChildren } from "../../utils/node/NodeTree";
-import { bagGridLayout } from "../../../configs/hudLayout";
+import { bagGridLayout } from "../../../configs/role";
 
 /**
  * 背包格子的操作动作
