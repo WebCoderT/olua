@@ -371,20 +371,28 @@ const checkRow = () => {
 //#endregion
 
 try {
+  // #1883 guild 块已从 social.ts 删除：文案读 configs/social.ts 的 guildTexts，几何改读
+  // gen-social-guild 的 GuildPanel region 镜像常量（真相源 configs → 生成器），契约读 GuildBody.ts
   const socialConfig = read("assets/configs/layout/dialogs/social.ts");
+  const guildSocialSrc = read("assets/configs/social.ts");
+  const guildGenSrc = read("tools/gen-social-guild-prefabs.cjs");
+  const guildBodySrc = read("assets/ui/components/dialogs/GuildBody.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
   const game = read("assets/ui/Game.ts");
 
   const socialLayout = blockOf(socialConfig, "socialDialogLayout");
-  const guildLayout = blockOf(socialConfig, "guildDialogLayout");
   const socialTabs = fieldBody(socialLayout, "tabs");
   const BODY = geoOf(fieldBody(socialLayout, "body"), "social.body");
   const FOOT = geoOf(fieldBody(socialLayout, "foot"), "social.foot");
   const SECTION = fieldBody(socialLayout, "section");
   const socialTexts = fieldBody(socialLayout, "texts");
-  const guildTexts = fieldBody(guildLayout, "texts");
-  const GUILD_BODY = geoOf(fieldBody(guildLayout, "body"), "guild.body");
-  const GUILD_FOOT = geoOf(fieldBody(guildLayout, "foot"), "guild.foot");
+  const guildTexts = blockOf(guildSocialSrc, "guildTexts");
+  // 生成器镜像：buildGuildPanel 的 BODY 与 footBand 的 W/H（改生成器同步守点，prefab 为视觉真相源）
+  const guildBodyM = /const BODY = \{ x: (-?\d+), y: (-?\d+), width: (\d+), height: (\d+) \};/.exec(guildGenSrc);
+  const guildFootM = /function footBand\(b, parent, name\) \{\n  const W = (\d+);\n  const H = (\d+);/.exec(guildGenSrc);
+  if (!guildBodyM || !guildFootM) throw new Error("gen-social-guild 里读不到 BODY / footBand 镜像");
+  const GUILD_BODY = { x: Number(guildBodyM[1]), y: Number(guildBodyM[2]), width: Number(guildBodyM[3]), height: Number(guildBodyM[4]) };
+  const GUILD_FOOT = { width: Number(guildFootM[1]), height: Number(guildFootM[2]) };
 
   const TAB = {
     y: Number(/\n    y: (-?\d+),/.exec(socialTabs)[1]),
@@ -577,7 +585,7 @@ try {
   const guildBodyComp = guild.compsOf(guild.byName("GuildPanel")).find((c) => c.__type__ === GUILD_BODY_TYPE);
   check("根上挂 GuildBody", !!guildBodyComp);
   if (guildBodyComp) {
-    const contract = Object.fromEntries([...blockOf(socialConfig, "guildPanelPrefab").matchAll(/\n    (\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
+    const contract = Object.fromEntries([...blockOf(guildBodySrc, "guildPanelPrefab").matchAll(/\n    (\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
     for (const [field, nodeName] of Object.entries(contract)) {
       const ref = `${field}Node` in guildBodyComp ? guildBodyComp[`${field}Node`] : guildBodyComp[field];
       const got = targetNameOf(guild.objs, ref);
@@ -592,7 +600,6 @@ try {
   check("Game 声明并注入帮会页 prefab", /guildPanelPrefab: Prefab \| null = null/.test(game) && /GuildBody\.setPrefab\(this\.guildPanelPrefab\)/.test(game));
 
   const socialBodySrc = read("assets/ui/components/dialogs/SocialBody.ts");
-  const guildBodySrc = read("assets/ui/components/dialogs/GuildBody.ts");
   const dialogSrc = read("assets/ui/components/dialogs/SocialDialog.ts");
   const panelSrc = read("assets/ui/components/dialogs/GuildPanel.ts");
   check("SocialBody 用 getComponent(SocialSection) 取段落（不碰实例内部子节点）", /getComponent\(SocialSection\)/.test(socialBodySrc));

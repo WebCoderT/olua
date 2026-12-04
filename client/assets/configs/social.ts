@@ -180,3 +180,75 @@ export const GUILD_RANK = {
 } as const;
 
 //#endregion
+
+/**
+ * 帮会页文案（#1883 自 social.ts 布局的 texts 块 + 六处按钮 / 输入框内联文案归拢：
+ * 布局几何迁 GuildPanel.ts 后，文案按 #1865 口径住业务配置域，键不进 texts.ts）
+ */
+export const guildTexts = {
+    guestHint: "你还没有加入帮会：可以自己创建一个，或申请加入下面任意一个",
+    guestHintWithCost: "建帮需 {need}，也可以直接申请加入下面的帮会",
+    /** 建帮门槛的两个分句 + 连接符（门槛数值来自快照，单位词留在这里） */
+    createNeedLevel: "{level} 级",
+    createNeedBindGold: "{amount} 绑定元宝",
+    createNeedJoin: " + ",
+    /**
+     * 三个段落标题**不带计数**（稿 `.sec-t`：`<b>成员</b><span>42 / 60</span><i></i>`）
+     *
+     * 计数是段落自己那一颗 `sec_count`（`SocialSection.setCount`）—— 标题里再写一遍
+     * `（{count}）` 就成了两处口径，而且段落标题是烘进 prefab 的静态文案，没人填这个坑，
+     * 客户端里会原样显示「成员（count/limit）」。
+     */
+    listTitle: "全部帮会",
+    listEmpty: "还没有人创建帮会，你可以是第一个",
+    nameRule: "帮会名要 {min}~{max} 个字",
+    rowLeader: "帮主 {leader}",
+    rowMembers: "{count} 人",
+    applyButton: "申请",
+    applyDone: "已申请",
+    memberTitle: "成员",
+    memberEmpty: "（没有成员）",
+    memberMeta: "{level} 级 · {rank}",
+    /** 自己那一行名字后缀（同列表里要一眼认出自己） */
+    selfSuffix: "（我）",
+    applicantTitle: "待审批",
+    applicantTitleLocked: "待审批（只有帮主和副帮主能看到）",
+    applicantEmpty: "（没有待审批的申请）",
+    applicantEmptyLocked: "（你的职位看不到申请）",
+    applicantMeta: "{level} 级",
+    applicantMetaWithMessage: "{level} 级 · {message}",
+    noticePrefix: "公告：{notice}",
+    noticeNone: "公告：（暂无）",
+    summary: "{count}/{limit} 人 · 我的职位：{rank}",
+    accept: "通过",
+    reject: "拒绝",
+    kick: "踢出",
+    transfer: "转让",
+    /** 任命 / 卸任副帮主（#871；同一个按钮按目标当前职位换字，所以两个字都得短） */
+    appoint: "任命",
+    demote: "卸任",
+    appointedTip: "已任命为副帮主",
+    demotedTip: "已卸任副帮主",
+    noticeSaved: "公告已更新",
+    createdTip: "帮会创建成功",
+    appliedTip: "申请已提交，等待帮主审批",
+    leftTip: "已退出帮会",
+    disbandedTip: "帮会已解散",
+    kickedTip: "已把对方踢出帮会",
+    transferredTip: "帮主已转让",
+    /** 二次确认（不可恢复 / 影响他人的操作都要先问一句） */
+    confirmLeaveTitle: "退出帮会",
+    confirmLeaveText: "确定退出「{name}」吗？退出后要重新申请才能回来",
+    confirmDisbandTitle: "解散帮会",
+    confirmDisbandText: "确定解散「{name}」吗？成员与待审批申请会一并清除，不可恢复",
+    confirmKickTitle: "踢出成员",
+    confirmKickText: "确定把「{name}」踢出帮会吗？",
+    confirmTransferTitle: "转让帮主",
+    confirmTransferText: "确定把帮主转给「{name}」吗？你会变成普通成员，且自己无法撤回",
+  guestNamePlaceholder: "输入帮会名（2~12 字）",
+  createButtonText: "创建帮会",
+  noticePlaceholder: "输入新公告（0~200 字）",
+  saveButtonText: "保存",
+  leaveButtonText: "退出帮会",
+  disbandButtonText: "解散帮会",
+};

@@ -8,6 +8,27 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 
 const { ccclass, property } = _decorator;
 
+export const guildPanelPrefab = {
+  name: "GuildPanel",
+  nodes: {
+    guestForm: "guild_guest",
+    memberForm: "guild_member",
+    guestHint: "guild_guest_hint",
+    nameSlot: "guild_name_input_slot",
+    createButton: "guild_create_button",
+    listScroll: "guild_list_scroll",
+    listSection: "guild_list_section",
+    memberScroll: "guild_member_scroll",
+    top: "guild_member_top",
+    memberSection: "guild_member_section",
+    applicantSection: "guild_applicant_section",
+    /** 退出 / 解散同点摆位（服务端 canDisband 决定亮哪一枚） */
+    leaveButton: "guild_leave_button",
+    disbandButton: "guild_disband_button",
+  },
+};
+
+
 /** 帮会页的三块列表：全部帮会（未加入）/ 成员 / 待审批（已加入） */
 export type GuildListKey = "list" | "member" | "applicant";
 
