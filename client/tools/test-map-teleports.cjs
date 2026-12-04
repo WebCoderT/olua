@@ -479,17 +479,19 @@ function main() {
 
   console.log("\n— H. 守点：小地图画传送点 + 点门换图带落点（#1541）—");
 
-  const worldSrc = read(path.join(PROJECT_ROOT, "assets/configs/layout/dialogs/world.ts"));
-  const markerCfg = sliceOf(worldSrc, "  marker: {", "  route: {");
-  check(markerCfg.length > 0, "切到 marker 配置段", `${markerCfg.length} 字符`);
-  check(markerCfg.includes("teleportDotColor: Color.WHITE"), "白点（用户口径「白色的点」）");
-  check(markerCfg.includes("teleportLabelColor: T.jade"), "绿字（用户口径「绿的文字」）");
-  check(
-    markerCfg.includes("teleportHitRadius: 12") && markerCfg.includes("teleportNearRadius: 120"),
-    "命中半径与走近半径都在配置里（不写死在 UI 类）",
-  );
-
+  // #1865：marker 样式内联进 MapPreviewDialog（MARKER_STYLE），守点改读组件源码
   const previewSrc = read(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/MapPreviewDialog.ts"));
+  const markerBlock = sliceOf(previewSrc, "const MARKER_STYLE = {", "};");
+  check(markerBlock.length > 0, "切到 MARKER_STYLE 常量段", `${markerBlock.length} 字符`);
+  check(markerBlock.includes("teleportDotColor: Color.WHITE"), "白点（用户口径「白色的点」）");
+  check(markerBlock.includes("teleportLabelColor: T.jade"), "绿字（用户口径「绿的文字」）");
+  check(
+    markerBlock.includes("teleportHitRadius: 12") && markerBlock.includes("teleportNearRadius: 120"),
+    "命中半径与走近半径都在常量里（集中一处，不散写）",
+  );
+  // 走近判定与 MapObjectSpawner.POINT_INTERACT_RADIUS 同值（120），改一处必须同步另一处
+  check(/POINT_INTERACT_RADIUS = 120/.test(read(path.join(PROJECT_ROOT, "assets/ui/components/map/MapObjectSpawner.ts"))), "走近判定与世界场景交互半径同源（120）");
+
   const buildBody = bodyOf(previewSrc, "private buildMarkers(");
   check(buildBody.includes("config.teleports.forEach"), "开窗时按快照扫传送点（不是写死 / 另查表）");
   check(buildBody.includes("marker.teleportDotColor") && buildBody.includes("marker.teleportLabelColor"), "点与名字都用传送点配色");
@@ -511,7 +513,7 @@ function main() {
 
   const useBody = bodyOf(previewSrc, "private useTeleport(");
   check(
-    useBody.includes("useTeleportTarget(mark, mapPreviewDialogLayout.marker.teleportNearRadius)"),
+    useBody.includes("useTeleportTarget(mark, MARKER_STYLE.teleportNearRadius)"),
     "弹窗点门走共用实现（#1552 起世界里点门也是这一份）",
   );
   // 反证：弹窗里不该再各写一份「走过去」—— 两份迟早漂成「弹窗能走、世界不能」
@@ -526,8 +528,8 @@ function main() {
   check(actionSrc.includes("isNearTeleport(me.x, me.y, target, nearRadius)"), "先判走近（口径仍在纯函数里）");
   check(actionSrc.includes("AutoBattle.requestMoveToNear("), "没走近就自动走过去（与 NPC 点击交互同一条路径）");
   check(
-    markerCfg.includes("teleportNearRadius: 120") && spawnerSrc.includes("const POINT_INTERACT_RADIUS = 120"),
-    "弹窗配置与世界常量两处走近半径同值（120，改一处必须同步另一处）",
+    markerBlock.includes("teleportNearRadius: 120") && /POINT_INTERACT_RADIUS = 120/.test(read(path.join(PROJECT_ROOT, "assets/ui/components/map/MapObjectSpawner.ts"))),
+    "弹窗常量与世界常量两处走近半径同值（120，改一处必须同步另一处）",
   );
 
   const transitionSrc = read(path.join(PROJECT_ROOT, "assets/ui/core/storage/map-transition.ts"));

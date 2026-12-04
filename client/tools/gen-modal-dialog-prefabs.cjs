@@ -10,7 +10,7 @@
  * 与批 2a 同形态：根 1920×1080 + 第一个子节点是全屏遮罩 + 居中 VectorPlate 面板，
  * **不要 `editor_preview`**（真界面已经在里面，再 mock 一层就是两层叠着）。
  *
- * 几何与配色取自 configs：`configs/layout/dialogs/world.ts`（选服 / 选线）、
+ * 几何与配色按 prefab 口径烘（选服 / 选线，#1865 起配置已删）：
  * `social.ts`（举报）与 `tokens.ts`。行与角标是 inactive 模板 —— 数据（区 / 线）来自
  * 服务端或快照，行数不定，运行时克隆。
  *
@@ -42,7 +42,7 @@ function screenRoot(builder, name, maskName) {
   return { root, mask };
 }
 
-//#region 选服（configs/layout/dialogs/world.ts 的 zoneSelectLayout）
+//#region 选服（prefab 为准，#1865 起配置已删）
 function buildZone() {
   const b = new PrefabBuilder("ZoneSelectDialog");
   const { root } = screenRoot(b, "ZoneSelectDialog", "zone_select_mask");

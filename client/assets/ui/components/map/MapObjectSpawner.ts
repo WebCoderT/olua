@@ -18,7 +18,7 @@ import { addObstacleCollider } from "../../utils/physics/ObstacleCollider";
  *
  * 服务端 talk 距离闸 `QUEST_NPC_RADIUS` 同为 120（`server/src/common/constants/quest.ts`）：
  * 走到位后 talk 必过闸，不会出现「自动走过去了还是提示太远」。
- * 小地图弹窗里的走近判定读 `mapPreviewDialogLayout.marker.teleportNearRadius`，也是 120 ——
+ * 小地图弹窗里的走近判定读 MapPreviewDialog 的 `MARKER_STYLE.teleportNearRadius`（#1865 内联），也是 120 ——
  * 改这里必须同步那一个（`client/tools/test-map-teleports.cjs` 有守点比对两处）。
  */
 const POINT_INTERACT_RADIUS = 120;

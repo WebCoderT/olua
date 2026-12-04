@@ -1,8 +1,10 @@
 import { Color, EventMouse, EventTouch, Graphics, instantiate, isValid, Label, Node, Size, Sprite, SpriteFrame, UITransform, Vec2, Vec3 } from "cc";
 import { mapLabelOf, mapSrcOf, maps, monsterLabelOf, monsterResource, monsterRuntime } from "../../../configs/game-config";
 import { npcs } from "../../../configs/game-config";
-import { mapPreviewImage, mapPreviewDialogLayout } from "../../../configs/hudLayout";
+import { mapPreviewImage } from "../../../configs/hudLayout";
 import { smallMapConfig } from "../../../configs/smallMap";
+import { getText } from "../../../configs/texts";
+import { T } from "../../../configs/layout/tokens";
 import AutoBattle from "../../core/AutoBattle";
 import LayerManager from "../../core/LayerManager";
 import MonsterManager from "../../core/MonsterManager";
@@ -22,6 +24,57 @@ import { adoptNestedShell } from "./dialog-kit";
 
 /** 拖拽阈值（UI 像素）：按下后位移超过它才算拖拽平移，轻微抖动仍按点击处理 */
 const DRAG_THRESHOLD = 6;
+
+/**
+ * 小地图弹窗的绘制样式（#1865 内联，原 configs/layout/dialogs/world.ts mapPreviewDialogLayout；
+ * prefab 承载静态件，这些是运行时往 prefab 图层里画的动态件口径 —— 飘字 / 标记同一待遇）
+ */
+/** 弹窗节点名与尺寸（稿 19-map：600×360，地图画布 558×266 + 画布下方一行说明；头部 56） */
+const DIALOG_NAME = "map_preview_dialog";
+const DIALOG_SIZE = new Size(600, 360);
+/** 预览区（= 视口）：中心 y = -9（画布 266 高贴头放）、最大框 558×266 */
+const PREVIEW = { name: "map_preview", position: new Vec2(0, -9), maxSize: new Size(558, 266) };
+/** 提示行（文案在 texts.ts 的 map_preview_hint）：inset 是画布底边到提示行顶边的距离（稿实测 0） */
+const HINT = { inset: 0, size: new Size(558, 17), fontSize: 11, color: T.text[3] };
+/** 路线指示线样式（白点状线，单位 = 预览区像素） */
+const ROUTE_STYLE = { color: T.text[1], dotRadius: 2.5, dotGap: 12, endDotRadius: 7 };
+/** 预览图上的标记样式（NPC 白点 / 传送点 / 刷怪区名称与角标） */
+const MARKER_STYLE = {
+  /** NPC 名称模板（{name} 换成 npcs 表的 label，#1489 用户拍板显示真名） */
+  npcLabelFormat: "{name}",
+  /** 名称文字框尺寸上限（宽按字数收窄 ——「BOSS地图1号」9 字 × 12 ≈ 108） */
+  labelSize: new Size(160, 18),
+  /** NPC / 传送点白点半径（屏幕上恒定 —— 随 zoom 逆缩放） */
+  npcDotRadius: 3,
+  npcDotColor: Color.WHITE,
+  /** NPC 名称文字颜色与字号（#1506 字号缩小 16 → 12；屏幕口径，放大地图不会把字吹大） */
+  npcLabelColor: T.ember[2],
+  npcLabelFontSize: 12,
+  /** 名称深色描边（预览底图有亮有暗，加描边后任何底图都读得清 —— 同 tip-fx TIPS.outline 口径） */
+  npcLabelOutline: { width: 2, color: T.surface[0] },
+  /** 名称与白点的间距（文字底边到白点边缘） */
+  npcLabelGap: 2,
+  /** 传送点（#1541 用户口径「绿的文字和白色的点」）：白点 + 绿字，一眼分清「哪个能换图」 */
+  teleportDotRadius: 3,
+  teleportDotColor: Color.WHITE,
+  teleportLabelColor: T.jade,
+  teleportLabelFontSize: 12,
+  /** 点击命中半径（屏幕像素）：白点半径的 4 倍；放大后按 1/zoom 折算，屏幕上恒为这 12px */
+  teleportHitRadius: 12,
+  /** 走近判定距离（世界像素）：与 MapObjectSpawner.POINT_INTERACT_RADIUS 同值（120），
+   *  改一处必须同步另一处（守点 test-map-teleports.cjs 比对） */
+  teleportNearRadius: 120,
+  /** 刷怪区名称文字颜色与字号、行高（两行：区域名 + 等级，单行高度） */
+  monsterLabelColor: T.gold[4],
+  monsterLabelFontSize: 12,
+  monsterLabelLineHeight: 14,
+  /** 等级文案模板（{level} 换成该区怪物的 level；key 在 texts.ts） */
+  monsterLevelKey: "map_preview_monster_level",
+  /** 刷怪区四角角标（#1778）：手臂长度与线宽都是屏幕像素，画时按 1/zoom 折算；不连边（底图满幅） */
+  spawnCornerArm: 10,
+  spawnCornerWidth: 1.5,
+  spawnCornerColor: T.gold[4],
+};
 
 /**
  * 小地图弹窗（当前地图的整图预览）
@@ -116,10 +169,9 @@ export default class MapPreviewDialog {
   /** 打开弹窗（已打开时跳过） */
   open() {
     if (this.dialog && isValid(this.dialog, true)) return;
-    const layout = mapPreviewDialogLayout;
     const role = StorageManager.findOnlineRole();
     // 标题用当前地图名（configs/map.ts 登记），没读到数据时退回兜底文案
-    const dialog = GameUiHelper.createDialog(layout.name, role ? mapLabelOf(role.onMap) : layout.title, new Vec2(), layout.size);
+    const dialog = GameUiHelper.createDialog(DIALOG_NAME, role ? mapLabelOf(role.onMap) : getText("map_preview_title"), new Vec2(), DIALOG_SIZE);
     this.dialog = dialog;
     // 本体（视口 + 预览图 + 三层绘制层 + 提示行）：prefab 化（#1490）；prefab 未注入或引用残缺时按旧工厂降级
     const mount = this.mountBody(dialog);
@@ -160,7 +212,7 @@ export default class MapPreviewDialog {
       // #1857：统一走 Body.isComplete() —— 此前只检 5 个，提示行三件与世界地图按钮缺引用时
       // 仍半残渲染（提示行静默空白、世界地图按钮无反应）且不告警；契约字段与生成器 refKeys 同源。
       if (view && view.isComplete()) {
-        view.setHint(mapPreviewDialogLayout.hint.text);
+        view.setHint(getText("map_preview_hint"));
         // 裁剪视口：Mask 由代码补挂（prefab 只烘节点，不猜引擎的 Mask 枚举 —— 同 SmallMap）
         view.ensureClip();
         // 视图变了（缩放/平移/首次装图）：标记按新缩放重建、动态点位下一帧立即重绘
@@ -184,24 +236,23 @@ export default class MapPreviewDialog {
 
   /** 旧工厂降级路径（prefab 不可用时）：铺满最大框、不按图比例缩放、不支持缩放拖拽 —— 与 #1490 之前的观感一致 */
   private mountBodyFallback(dialog: Node): BodyMount {
-    const layout = mapPreviewDialogLayout;
     // 视口仍然建（点击与绘制都绑它，坐标口径与 prefab 路径一致），只是图固定铺满、没有缩放。
     // 直接用常驻小地图的视口工厂（自带 Mask，命名改成弹窗口径便于排查）
-    const viewport = GameUiHelper.createSmallMapMapView(layout.preview.position, layout.preview.maxSize);
-    viewport.name = `${layout.preview.name}_viewport`;
+    const viewport = GameUiHelper.createSmallMapMapView(PREVIEW.position, PREVIEW.maxSize);
+    viewport.name = `${PREVIEW.name}_viewport`;
     dialog.addChild(viewport);
-    const preview = GameUiHelper.createImage(layout.preview.name, "", new Vec2(), layout.preview.maxSize);
+    const preview = GameUiHelper.createImage(PREVIEW.name, "", new Vec2(), PREVIEW.maxSize);
     viewport.addChild(preview);
-    const route = GameUiHelper.createSmallMapRouteLayer(new Vec2(), layout.preview.maxSize);
+    const route = GameUiHelper.createSmallMapRouteLayer(new Vec2(), PREVIEW.maxSize);
     preview.addChild(route.node);
-    const dots = GameUiHelper.createSmallMapDotLayer(new Vec2(), layout.preview.maxSize);
+    const dots = GameUiHelper.createSmallMapDotLayer(new Vec2(), PREVIEW.maxSize);
     preview.addChild(dots.node);
-    const markers = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), layout.preview.maxSize);
+    const markers = GameUiHelper.createSmallMapMarkerLayer(new Vec2(), PREVIEW.maxSize);
     preview.addChild(markers);
     // 提示行贴图底边内侧（降级路径不按比例缩图，图就是最大框，底边 = 中心 y - 半高）
-    const hintY = layout.preview.position.y - layout.preview.maxSize.height / 2 + layout.hint.inset;
+    const hintY = PREVIEW.position.y - PREVIEW.maxSize.height / 2 + HINT.inset;
     dialog.addChild(
-      GameUiHelper.createText("map_preview_hint", layout.hint.text, layout.hint.fontSize, new Vec2(0, hintY), layout.hint.size, layout.hint.color),
+      GameUiHelper.createText("map_preview_hint", getText("map_preview_hint"), HINT.fontSize, new Vec2(0, hintY), HINT.size, HINT.color),
     );
     return { view: null, viewport, preview, route, dots, markers };
   }
@@ -250,7 +301,7 @@ export default class MapPreviewDialog {
     }
     const points: Vec2[] = [toPreview(rolePosition.x, rolePosition.y)];
     route.forEach((point) => points.push(toPreview(point.x, point.y)));
-    const style = mapPreviewDialogLayout.route;
+    const style = ROUTE_STYLE;
     GameUiHelper.drawRouteLine(graphics, points, {
       color: style.color,
       dotRadius: style.dotRadius,
@@ -323,7 +374,7 @@ export default class MapPreviewDialog {
     const toPreview = projection.at;
     const config = maps.get(AutoBattle.getMapId());
     if (!config) return;
-    const marker = mapPreviewDialogLayout.marker;
+    const marker = MARKER_STYLE;
     const zoom = this.currentZoom();
     const dots: SmallMapDot[] = [];
     /** 一个标记 = 白点 + 贴点正上方的名字（NPC 与传送点共用一套几何，只有颜色/字号不同） */
@@ -347,7 +398,7 @@ export default class MapPreviewDialog {
       const local = toPreview(point.x, point.y);
       dots.push({ x: local.x, y: local.y, color: marker.teleportDotColor, radius: marker.teleportDotRadius / zoom });
       // 显示名空着就用配置里的兜底模板（带 id，运营一眼能认出「哪个空名字的门」）
-      const label = point.label || marker.teleportFallbackName.split("{id}").join(`${point.id}`);
+      const label = point.label || getText("map_preview_teleport_fallback", { id: `${point.id}` });
       teleportMarkers.push({ key: `teleport_name_${point.id}`, label, x: local.x, y: local.y });
       this.teleportMarks.push({
         id: point.id,
@@ -422,7 +473,7 @@ export default class MapPreviewDialog {
         area.name,
         monsterLabelOf(area.monsterKey),
         monsterRuntime.get(area.monsterKey)?.level ?? 0,
-        marker.monsterLevelFormat,
+        getText(MARKER_STYLE.monsterLevelKey),
       );
       if (lines.length === 0) return;
       // 两行共用一个文本框：`createText` 会把 Label 行高设成文本框高度，所以高度按行数算、行高事后回填
@@ -660,7 +711,7 @@ export default class MapPreviewDialog {
     if (this.teleportMarks.length === 0) return null;
     const local = this.toPreviewPoint(screenPoint);
     if (!local) return null;
-    return pickTeleportMark(this.teleportMarks, local.x, local.y, mapPreviewDialogLayout.marker.teleportHitRadius, this.currentZoom());
+    return pickTeleportMark(this.teleportMarks, local.x, local.y, MARKER_STYLE.teleportHitRadius, this.currentZoom());
   }
 
   /**
@@ -676,7 +727,7 @@ export default class MapPreviewDialog {
    * 位置只有客户端这一处写，不让两端各写一份（`docs/19` §9.13 的重开条件）。
    */
   private useTeleport(mark: TeleportMark) {
-    const result = useTeleportTarget(mark, mapPreviewDialogLayout.marker.teleportNearRadius);
+    const result = useTeleportTarget(mark, MARKER_STYLE.teleportNearRadius);
     // 受理不了（主角未就绪 / 死亡）才提示，与右键传送同口径；走到门口触发是静默的
     if (result === "refused" && this.roleDisplay.isDead()) GameUiHelper.createTip("map_teleport_dead_tip");
   }

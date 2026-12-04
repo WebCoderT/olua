@@ -4,7 +4,6 @@ import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
-import { zoneSelectDialogPrefab } from "../../../configs/layout/dialogs/world";
 import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property } = _decorator;
@@ -33,6 +32,33 @@ const ROW_PAINT = {
   tagRightX: 226,
   tagGap: 6,
   tagSize: new Size(56, 20),
+};
+
+/**
+ * 选服弹窗 prefab 的节点名契约（#1865 内联，原 configs/layout/dialogs/world.ts zoneSelectDialogPrefab）
+ *
+ * 这个弹窗没有外壳（自己建全屏遮罩 + `VectorPlate` 面板），所以 prefab 是整块弹窗：
+ * 第一个子节点必须是遮罩，`editor_preview` 一律不放（再 mock 一层就是两层叠着）。
+ * 行与角标是 **inactive 模板**：`zone` 数据来自 `GET /zones`，行数不定，运行时克隆。
+ */
+export const zoneSelectDialogPrefab = {
+  name: "ZoneSelectDialog",
+  nodes: {
+    mask: "zone_select_mask",
+    panel: "zone_select_panel",
+    title: "zone_select_title",
+    hint: "zone_select_hint",
+    /** 滚动视口（Mask + ScrollView）与顶对齐的内容容器（纵向 Layout） */
+    list: "zone_select_list",
+    content: "zone_select_list_content",
+    /** 行模板（inactive）：行底 GlassPanel + 区名 + 状态 + 角标模板 */
+    row: "zone_select_row",
+    rowName: "zone_select_row_name",
+    rowMeta: "zone_select_row_meta",
+    tag: "zone_select_tag",
+    tagLabel: "zone_select_tag_label",
+    close: "zone_select_close_button",
+  },
 };
 
 /**

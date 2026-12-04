@@ -355,6 +355,30 @@ export const uiTexts = {
   /** 传送弹窗的本体 prefab 没注入 / 引用不全（#1788：不再有代码手拼的降级路径） */
   map_teleport_prefab_missing_tip: "界面资源未就绪，请重新登录后再试",
 
+  //#region 大陆传送官弹窗（#1865：原 configs/layout/dialogs/world.ts mapTeleportDialogLayout.texts）
+  /** 弹窗标题 */
+  map_teleport_title: "大陆传送官",
+  /** 等级行：{level} = 进入所需等级 */
+  map_teleport_level: "Lv.{level}",
+  /** 等级 0 = 不限 */
+  map_teleport_unlimited: "不限",
+  /** 没达到等级时点按钮的提示（{map} 名称 / {level} 所需等级） */
+  map_teleport_locked_tip: "需要 {level} 级才能进入「{map}」",
+  /** 当前所在地图按钮内的角标（稿 35：金键 + 小字） */
+  map_teleport_current_badge: "当前",
+  /** 点当前图的提示（{map} 名称）：不发传送，别让玩家白跑一次 */
+  map_teleport_current_tip: "已经在这张地图了（{map}）",
+
+  //#region 小地图弹窗（#1865：原 mapPreviewDialogLayout 的兜底标题与操作提示）
+  /** 兜底标题（正常显示当前地图名，见 SmallMap 传入） */
+  map_preview_title: "小地图",
+  /** 操作提示行（稿 19-map 原文，一字不改：死亡态那半句是玩家最容易踩的坑，别省） */
+  map_preview_hint: "左键 点击自动寻路 · 右键 点击直接传送（死亡状态不可传送）",
+  /** 预览图传送点标记：放置行没填显示名时的兜底文案（{id} 换成放置行 id） */
+  map_preview_teleport_fallback: "传送点 {id}",
+  /** 预览图刷怪区第二行：怪物等级（{level} 换成该区怪物的 level） */
+  map_preview_monster_level: "Lv.{level}",
+
   //#region 浮动提示：活动与功能解锁
   /** 泡点活动开启 */
   activity_started_tip: "泡点活动已开启，尽情享受吧～",
@@ -885,6 +909,8 @@ export const uiTexts = {
   zone_select_title: "选择区服",
   /** 选服弹窗说明（为什么必须先选一个区） */
   zone_select_hint: "不同区服的角色互不相通，进游戏前先选一个区",
+  /** 选服弹窗的取消按钮（#1865：打开选服窗不等于必须换区，关掉就停在原来那个） */
+  zone_select_cancel: "取消",
   /** 弹窗里标记「上次在」的区（= 本机记着的那个区，勾在登录页默认选中的那行） */
   zone_tag_current: "上次在",
   /** 弹窗里标记运营推荐的区（管理端 zones.recommended） */
