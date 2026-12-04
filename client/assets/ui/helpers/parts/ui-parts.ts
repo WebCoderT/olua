@@ -102,7 +102,7 @@ export function createToggleGroup(name: string, toggles: Node[], spacing: number
 
   /**
    * 把节点的内容尺寸按 contain 缩进外框（保持素材宽高比，最长的边贴到外框）
-   * 用于原始尺寸各异的图集动画（边框 6 个尺寸家族共用一个显示口径，见 configs/layout/borders）
+   * 用于原始尺寸各异的图集动画（边框 6 个尺寸家族共用一个显示口径，内联在 item-parts.ts，#1899）
    */
 export function fitNodeToBox(node: Node, frame: SpriteFrame, box: Size) {
     const source = frame.originalSize;
