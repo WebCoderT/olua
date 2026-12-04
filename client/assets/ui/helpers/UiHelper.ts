@@ -20,7 +20,8 @@ import {
   ScrollView,
   Mask,
 } from "cc";
-import { uiImages, uiTheme } from "../../configs/hudLayout";
+import { uiImages } from "../../configs/hudLayout";
+import { uiTheme } from "../../configs/theme";
 import { T } from "../../configs/layout/tokens";
 import SoundManager from "../core/SoundManager";
 import { blockClickThrough } from "../utils/input/UiHit";

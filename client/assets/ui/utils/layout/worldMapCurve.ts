@@ -9,7 +9,7 @@
  * 全部是纯函数（只吃 `{x, y}`，不 import cc），单测直接编译真实文件跑
  * （`client/tools/test-world-map-geometry.cjs`）。
  *
- * **坐标口径**：y 轴向上（快照画布与弹窗画域一致，见 `configs/layout/worldMap` 的
+ * **坐标口径**：y 轴向上（快照画布与弹窗画域一致，见 `configs/worldMap`（#1903 自 layout/ 迁入）的
  * `toAreaPoint`）。左手法线在这里是逆时针 90°：a 在左 b 在右时，curve > 0 向上弯。
  * 管理端 SVG 是 y 向下，所以它在画布坐标里算完控制点再翻 y —— 公式与本文件同口径。
  */
