@@ -34,8 +34,9 @@
  * 东西烘进 prefab 必然消失（引擎坑，见 `FillCircle` / `RoundRect` 一族的存在理由）。
  * 所以角标 = `FillCircle` + Label，显隐与数字走 `MailBody.setDot()`。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/mail.ts` 的 mailDialogLayout、
- * `dialogs/economy.ts` 的 mallDialogLayout、`tokens.ts` 配色），生成器里不另调数值。
+ * 几何与配色的来源是 configs 与组件（`configs/layout/dialogs/mail.ts` 的 mailDialogLayout、
+ * MallDialog 内联的 layout（#1873，本文件的 MallDialog region 快照与之同源）、`tokens.ts`
+ * 配色），生成器里不另调数值。
  *
  * 用法：node client/tools/gen-mail-mall-prefabs.cjs
  */
@@ -179,7 +180,7 @@ function buildMailDialog() {
 
 //#endregion
 
-//#region MallDialog（configs/layout/dialogs/economy.ts 的 mallDialogLayout）
+//#region MallDialog（#1873 起配置已删，快照常量即几何真相）
 
 /**
  * 商城窗本体（850×540）

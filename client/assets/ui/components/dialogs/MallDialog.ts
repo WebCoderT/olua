@@ -2,7 +2,7 @@ import { Button, Color, Graphics, isValid, Label, Node, Size, UIOpacity, UITrans
 import GameUiHelper from "../../helpers/GameUiHelper";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
-import { mallDialogLayout, T } from "../../../configs/hudLayout";
+import { T } from "../../../configs/layout/tokens";
 import BaseDialog from "./dialog-kit";
 import MallBody from "./MallBody";
 import { trackUiPress } from "../../utils/input/Pointer";
@@ -16,8 +16,87 @@ import { getText } from "../../../configs/texts";
 import { Goods, isEquipment } from "../../../types/good";
 import type { MallLimit } from "../../utils/net/ApiModels";
 
-/** 弹窗布局（几何、用图与列表参数统一见 configs/hudLayout.mallDialogLayout） */
-const layout = mallDialogLayout;
+/**
+ * 商城弹窗布局（原 configs/layout/dialogs/economy.ts 的 mallDialogLayout，#1873 内联）
+ *
+ * 面板走标准弹窗框（createDialog），850×540。纵向节奏（自顶向下）：
+ * 余额胶囊 → 分类页签 → 3 列商品卡（两页行）→ 分页翻页控件。
+ * 本体静态件（余额胶囊 / 页签容器 / 卡片区 / 空提示 / 分页五件）烘在
+ * `MallDialog.prefab`（几何快照在 gen-mail-mall-prefabs.cjs），手拼兜底路径也要用同一套值。
+ */
+const layout = {
+  name: "mall_dialog",
+  title: getText("mall_dialog_title"),
+  size: new Size(600, 480),
+  /** 绑定元宝余额胶囊（稿 .balance：金点 + 文字，右上角） */
+  balance: { position: new Vec2(204, 170), size: new Size(145, 28), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, /** 金点/文字块在胶囊内的 x 与宽（#1115 批次 3 收编组件内联） */ dotX: -58, labelX: -40, labelWidth: 122 },
+  /**
+   * 分类页签（#758：一排横排按钮，居中均分；挂在弹窗上、卡片区外 —— 换分类时页签不重建）
+   *
+   * 分类个数不定（运营随时增删），页签从中心向两侧均分（index − (n−1)/2) × (宽 + gap)；
+   * 总宽超过 `maxWidth` 时按个数压缩单页签宽度，**最窄不低于 `minWidth`** —— 文字由 SHRINK 兜。
+   * 选中页签 = 金描边金字，未选中 = 灰描边 + 压暗（refreshTabs 重描）。
+   */
+  tabs: {
+    position: new Vec2(0, 128),
+    size: new Size(96, 32),
+    /** 页签宽度上限（= 配置宽度）与下限：分类多到排不下时先压到这个宽度，再窄名字就认不出了 */
+    maxWidth: 558,
+    minWidth: 40,
+    fontSize: T.fontSize.f12,
+    gap: 4,
+    inactiveOpacity: 140,
+  },
+  /** 商品卡片区（分页显示，每页只建 columns × rowsPerPage 张卡片；区中心即卡片坐标原点） */
+  list: { name: "mall_list", position: new Vec2(0, -43), size: new Size(558, 287) },
+  /** 分类下没有商品时的空提示（居中，与页签/卡片同层） */
+  emptyTip: { name: "mall_empty_tip", position: new Vec2(0, -43), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
+  /**
+   * 商品卡片（一行 columns 张均分列表宽；单卡 = 稿 .gcard）
+   *
+   * 卡内自上而下：顶行（46 图标 + 名称/类别两行）→ 限购/库存行 → 购买行（价格左、购买按钮右），
+   * 几何全部由布局推导（padding → 顶行 → stats → buy 行贴底），界面里不写死像素。
+   */
+  card: {
+    columns: 3,
+    gapX: 10,
+    gapY: 10,
+    height: 138,
+    padding: 12,
+    /** 顶行左侧图标（稿 .fig：46×46 圆角小图，装备/物品图标按快照取图） */
+    iconSize: new Size(46, 46),
+    /** 图标右缘到文字块左缘的间距（#1115 批次 3 收编组件内联的 10） */
+    textGap: 10,
+    /** 名称（本体一行，前缀色，超长缩字）与类别行（前缀+后缀 / 药品，灰小字） */
+    name: { fontSize: T.fontSize.f13, lineHeight: 18, plainColor: T.text[1] },
+    kind: { fontSize: T.fontSize.f10, lineHeight: 13, kindColor: T.text[4] },
+    /** 限购 / 库存行（#846：今日 2/3 · 剩 5；无限制时不占位） */
+    stats: { fontSize: T.fontSize.f10, lineHeight: 13, color: T.text[3], /** 限购行的偏移与文本框（#1115 批次 3 收编组件内联） */ offset: new Vec2(60, -6), size: new Size(120, 13) },
+    /** 购买行：价格（金，左对齐块）+ 购买按钮（金键，右贴边） */
+    price: { fontSize: T.fontSize.f12, color: T.gold[4], blockWidth: 120 },
+    buyButton: { size: new Size(56, 24), fontSize: T.fontSize.f12 },
+    /** 置灰态（等级不足 / 售罄 / 买满）：整卡压暗到该不透明度 */
+    lockedOpacity: 160,
+  },
+  /**
+   * 分页：每页行数（每页件数 = columns × rowsPerPage）+ 翻页条（稿 .pager：ghost 键 + 页码胶囊）
+   *
+   * 翻页条是卡片区的子节点（坐标以卡片区中心为原点，卡片区挪位翻页条跟着走）：
+   * 五件一排居中 —— 首页 / 上一页 / 页码 / 下一页 / 末页，相邻间距 8。
+   */
+  pagination: {
+    rowsPerPage: 2,
+    buttonSize: new Size(64, 24),
+    gap: 8,
+    /** 页码（第 X / Y 页） */
+    pageIndicator: { name: "mall_page_indicator", position: new Vec2(0, -170), size: new Size(100, 24), fontSize: T.fontSize.f12, color: T.text[3] },
+    /** 四个翻页按钮（首 / 上 / 下 / 末） */
+    firstButton: { name: "mall_first_page_button", position: new Vec2(-162, -170) },
+    prevButton: { name: "mall_prev_page_button", position: new Vec2(-90, -170) },
+    nextButton: { name: "mall_next_page_button", position: new Vec2(90, -170) },
+    lastButton: { name: "mall_last_page_button", position: new Vec2(162, -170) },
+  },
+};
 
 /**
  * 商城弹窗
@@ -269,7 +348,7 @@ export default class MallDialog extends BaseDialog {
     const padding = layout.card.padding;
     const card = UiHelper.createNode(`mall_card_${good.id}`, new Vec2(), new Size(width, height));
     // 卡片底：Graphics 自绘（稿 linear-gradient 170deg surface-3 → surface-2，Graphics 没有渐变用亮带叠；
-    // 细灰描边勾卡片），配色见 mallDialogLayout.card 注释
+    // 细灰描边勾卡片），配色见 本文件 layout.card 注释
     const graphics = card.addComponent(Graphics);
     // 卡片底（稿 linear-gradient 170deg surface-3 → surface-2 + 细灰边框）：
     // 1px 级 stroke 实机不渲染，走「外框色整块 → 内缩填主体 → 顶部亮带」三段填充
@@ -410,7 +489,7 @@ export default class MallDialog extends BaseDialog {
   }
 
   /**
-   * 分类页签（横向一排；几何与配色见 mallDialogLayout.tabs）
+   * 分类页签（横向一排；几何与配色见本文件 layout.tabs）
    *
    * 分类个数不定（运营随时增删），所以页签宽度按个数压缩：先按配置宽度横排，总宽超过
    * `maxWidth` 就一起收窄，收到 `minWidth` 为止 —— 名字由 Label 的 SHRINK 兜（分类名最长 20 字）。
@@ -476,7 +555,7 @@ export default class MallDialog extends BaseDialog {
 
   //#region 分页与刷新
 
-  /** 每页件数 = 列数 × 每页行数（见 mallDialogLayout.card.columns 与 .pagination.rowsPerPage） */
+  /** 每页件数 = 列数 × 每页行数（见本文件 layout.card.columns 与 .pagination.rowsPerPage） */
   private pageSize() {
     return layout.card.columns * layout.pagination.rowsPerPage;
   }
