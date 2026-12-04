@@ -105,28 +105,6 @@ export const bottomBarPrefab = {
 };
 
 /**
- * 成长线入口**单按钮** prefab 的运行时契约（#1387）：
- * 样式只有一份在 `ui/prefabs/hud/GrowthEntryButton.prefab`，调用处传名称（label）+ 图标（kind）；
- * 新增第三个入口 = entries 加一行 + BottomBar 接回调，prefab 不用动。
- */
-export const growthEntryButton = {
-  /** prefab 内文字节点路径 */
-  labelNode: "Label",
-  /**
-   * 入口清单（#1839 稿：称号 / 元神 / 转生 / 时装 / 贵族五颗一行，悬在设置组正上方）：
-   * key = BottomBar 接回调的稳定名，label = 按钮文字，kind = 图标形状
-   * （title 奖牌 / soul 灵焰 / rebirth 转生轮 / fashion 时装衫 / noble 王冠）
-   */
-  entries: [
-    { key: "title", label: "称号", kind: "title" },
-    { key: "soul", label: "元神", kind: "soul" },
-    { key: "rebirth", label: "转生", kind: "rebirth" },
-    { key: "fashion", label: "时装", kind: "fashion" },
-    { key: "noble", label: "贵族", kind: "noble" },
-  ],
-};
-
-/**
  * 小地图 rail 入口**单按钮** prefab 的运行时契约（#1407，口径同 #1387 成长线入口）：
  * 样式只有一份在 `ui/prefabs/hud/MapEntryButton.prefab`（玻璃底板 + 功能名文字），
  * 调用处传文案（`map_entry_<key>`）；入口清单见 smallMapEntries.entries，

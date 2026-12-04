@@ -1,10 +1,8 @@
-import { Label, Node } from "cc";
+import { Node } from "cc";
 import SoundManager from "../../core/SoundManager";
-import { growthEntryButton } from "../../../configs/hud";
 import { blockClickThrough } from "../../utils/input/UiHit";
-import GrowthEntryButton from "./GrowthEntryButton";
 
-/** 入口 key → 点击回调（key 见 `growthEntryButton.entries`，改名要同步那里） */
+/** 入口 key → 点击回调（key 清单的单一事实 = 本字典，与 BottomBar.ts 的 handlers 字面量同序） */
 export type GrowthEntryHandlers = Record<string, () => void>;
 
 /**
@@ -18,34 +16,23 @@ export default class GrowthEntries {
   /** prefab 里的 GrowthEntries 锚点节点（供引用 / 测试） */
   public readonly node: Node;
 
-  /** @param nodes prefab 里 GrowthEntries 下的 2 枚实例（顺序 = growthEntryButton.entries） */
+  /**
+   * @param nodes prefab 里 GrowthEntries 下的 5 枚实例（顺序 = 生成器 GROWTH_ENTRIES 快照 =
+   *              handlers 字面量键序）；kind 与文字已烘在 prefab（真相源 = prefab 序列化，
+   *              #1911 起运行时不再覆写），本类只绑事件与鼠标通道
+   */
   constructor(anchor: Node, nodes: Node[], handlers: GrowthEntryHandlers) {
     this.node = anchor;
-    const entries = growthEntryButton.entries;
-    entries.forEach((entry, i) => {
+    Object.keys(handlers).forEach((key, i) => {
       const btn = nodes[i];
       if (!btn) {
-        console.warn(`[growth-entries] prefab 缺入口实例: growth_entry_${entry.key}`);
+        console.warn(`[growth-entries] prefab 缺入口实例: growth_entry_${key}`);
         return;
       }
-      // 图标：kind 由配置传入（prefab 里已烘同一份值），改写后立即重画
-      const look = btn.getComponent(GrowthEntryButton);
-      if (look) {
-        look.kind = entry.kind;
-        look.repaint();
-      } else {
-        console.warn("[growth-entries] 实例缺 GrowthEntryButton 组件，图标用 prefab 缺省");
-      }
-      // 名称：label 由配置传入（prefab 里已烘同一份值，数据幂等）
-      const labelComp = btn.getChildByPath(growthEntryButton.labelNode)?.getComponent(Label) as Label | undefined;
-      if (labelComp) labelComp.string = entry.label;
-      else console.warn(`[growth-entries] 实例缺文字节点: ${growthEntryButton.labelNode}`);
       // 鼠标通道登记（点击不穿透到世界）+ 点击音 + 回调
       blockClickThrough(btn);
       SoundManager.bindClick(btn);
-      const handler = handlers[entry.key];
-      if (handler) btn.on(Node.EventType.TOUCH_END, handler, this);
-      else console.warn(`[growth-entries] 入口 ${entry.key} 没有接点击回调`);
+      btn.on(Node.EventType.TOUCH_END, handlers[key], this);
     });
   }
 }

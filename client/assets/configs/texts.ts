@@ -596,6 +596,7 @@ export const uiTexts = {
   rebirth_stage_missing: "尚未配置",
   // —— 贵族 / 充值进度 / 转生显示（#1803） ——
   /** 角色信息弹窗里新增的信息区标题 */
+  label_noble_entry: "贵族",
   label_noble_section: "贵族 · 充值",
   /** 信息区行名：当前档位 / 累计充值 / 转生 */
   label_noble_tier: "当前档位",

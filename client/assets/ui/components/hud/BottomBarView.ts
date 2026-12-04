@@ -15,7 +15,7 @@ const { ccclass, property } = _decorator;
  * 任何节点、不再 `instantiate` 子 prefab、不再改尺寸 / 位置 / 颜色。
  *
  * 节点数组按配置顺序（`configs/bottomNav.bottomNavItems` 去掉 settings = 6、
- * `configs/layout/hud.growthEntryButton.entries` = 5、快捷键固定 10 格，#1839 稿），改数量要同步生成器。
+ * 成长线入口 5 颗（#1839 稿 .nav-sub；kind/文字真相源 = prefab 序列化，#1911 起 configs 不再存 entries）、快捷键固定 10 格），改数量要同步生成器。
  */
 @ccclass("BottomBarView")
 export default class BottomBarView extends Component {
@@ -43,7 +43,7 @@ export default class BottomBarView extends Component {
   /** 挂机开关 */
   @property({ type: Node })
   public autoFight: Node | null = null;
-  /** 五颗成长线入口（顺序 = growthEntryButton.entries，#1839 稿 .nav-sub） */
+  /** 五颗成长线入口（顺序 = 生成器 GROWTH_ENTRIES 快照 = BottomBar handlers 键序，#1839 稿 .nav-sub） */
   @property({ type: [Node] })
   public growthEntries: Node[] = [];
 

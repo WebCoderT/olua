@@ -49,8 +49,4 @@ export default class ShortcutKeySlotView extends Component {
     return Boolean(this.icon && this.emptyLabel && this.keyLabel && this.cooldownLabel);
   }
 
-  /** 按键名（配置里的快捷键显示名） */
-  public setKeyLabel(text: string): void {
-    if (this.keyLabel) this.keyLabel.string = text;
-  }
 }
