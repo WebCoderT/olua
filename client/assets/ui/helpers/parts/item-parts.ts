@@ -32,7 +32,7 @@ export const DROP_ITEM = {
   countColor: Color.WHITE,
   owner: { avatarSize: new Size(32, 32), avatarGap: 2, prefixColor: T.text[2] },
 };
-import { avatarImage, equipmentBorderLayout, equipmentDetailBackgroundLayout, equipmentLightLayout, T, uiImages } from "../../../configs/hudLayout";
+import { avatarImage, T, uiImages } from "../../../configs/hudLayout";
 import { bagGridLayout, warehouseGridLayout } from "../../../configs/role";
 import { borderResource, resolveEquipmentBorder } from "../../../configs/border";
 import { detailBackgroundResource, resolveEquipmentDetailBackground } from "../../../configs/background";
@@ -43,6 +43,57 @@ import Badge from "../../components/common/Badge";
 import Slot from "../../components/common/Slot";
 import { fitNodeToBox, setNodeOpacity } from "./ui-parts";
 import { bindGoodHoverDetail } from "./dialog-builder";
+
+/**
+ * 装备边框显示（前后缀决定的品质光效框，画在背包格子与身上装备槽的物品图标上；#1899 自 configs/layout/borders.ts 内联）
+ *
+ * 边框素材与「哪个前后缀用哪张边框」见 configs/border。
+ */
+const equipmentBorderLayout = {
+  /** 边框节点名前缀（节点名 = 前缀 + 边框 key，便于在编辑器里辨认与排查） */
+  namePrefix: "equipment_border_",
+  /**
+   * 边框外框尺寸：84 张边框分属 6 个原始尺寸家族（91×104 / 200×200 / 80×80 / 98×92 / 89×88），
+   * 统一按 **contain**（保持各自宽高比、最长的边贴到外框）缩进这个框里显示；
+   * 取「格子 50 + 两侧各 3」= 边框光效刚好压住格子底图、略溢出到间距里
+   */
+  size: new Size(56, 56),
+  /** 循环播放帧率（每秒帧数；一轮时长 = 帧数 / 帧率，与选中怪物光圈同一档） */
+  frameRate: 10,
+};
+
+/**
+ * 装备详情背景显示（前后缀决定的品质背景动画，播放在物品详情弹窗自身的精灵上；#1899 自 configs/layout/backgrounds.ts 内联）
+ *
+ * 背景素材与「哪个前后缀用哪个背景」见 configs/background。背景是详情弹窗的独立子节点
+ * （不参与内容排版），**宽度贴弹窗面板、高度按第一帧原始宽高比自适应**（素材宽高比不一，
+ * 铺满面板会把有的拉高、有的压扁）；每条配置的显示效果（偏移/缩放）乘在面板宽度上，
+ * 口径见 GameUiHelper.createEquipmentDetailBackground。
+ */
+const equipmentDetailBackgroundLayout = {
+  /** 背景动画的片段别名前缀（便于在排查时辨认片段来源） */
+  namePrefix: "equipment_detail_background_",
+  /** 循环播放帧率（每秒帧数；一轮时长 = 帧数 / 帧率，与装备边框同一档） */
+  frameRate: 10,
+};
+
+/**
+ * 装备光柱显示（装备掉在地面上时，画在掉落物装备图标上的品质光效；#1899 自 configs/layout/lights.ts 内联）
+ *
+ * 光柱素材与「哪个前缀用哪个光柱」见 configs/light；这里只剩**不归运营调**的显示常量。
+ * 摆位 / 缩放 / 旋转 / 一轮时长 / 开关都归服务端（`ui_effects` 表的 `light-1`…`light-6`，#634 起）——
+ * 这里只是基准尺寸，实际尺寸 = 素材画布 × 服务端那行的 scale。光柱与图标**同中心**，
+ * 是掉落物节点的第一个子节点 → 画在图标**下层**，图标始终清晰可辨。
+ */
+const equipmentLightLayout = {
+  /** 光柱节点名前缀（节点名 = 前缀 + 光柱 key，便于在编辑器里辨认与排查） */
+  namePrefix: "drop_light_",
+  /**
+   * 光柱节点尺寸 = 素材原始画布（400×400，帧内是竖直光柱、内容约 219×361）——
+   * 缩放交给服务端那行的 scaleX / scaleY（1 = 就是这个尺寸），管理端预览按 1:1 画。
+   */
+  size: new Size(400, 400),
+};
 
 /**
  * 物品详情弹窗样式（原 configs/layout/dialogs/economy.ts 的 goodDetailLayout，#1867 内联）
