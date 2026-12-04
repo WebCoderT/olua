@@ -7,5 +7,4 @@ export * from "./growth";
 export * from "./character";
 export * from "./social";
 export * from "./system";
-export * from "./mail";
 export * from "./achievement";

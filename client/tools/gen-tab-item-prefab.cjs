@@ -10,7 +10,7 @@
  *
  * `TabDot` 是本批新增（#1681）：页签右上角的未读红点从各弹窗手摆的 `FillCircle` + 数字 Label
  * 收敛成 `Dot.prefab` 实例。「有新消息」= 点存在，「没有」= 节点 `active = false`（`active: false`
- * 烘在实例上，运行时 `TabItem.setDot()` 打开）。位置抄 `mailDialogLayout.tabs.dotOffset` 的 (14,10)
+ * 烘在实例上，运行时 `TabItem.setDot()` 打开）。位置抄 MailDialog.ts 内联 layout.tabs.dotOffset 的 (14,10)（#1879 起配置已删）
  * —— 正好落在两字标题右缘、并探出页签上沿，与邮件窗现观感一致。
  *
  * 几何（105×24 / 字号 11 / 不换行）是衣柜两窗的现值，`TabStrip` 会在 `setup()` 里按各窗
@@ -27,7 +27,7 @@ const TAB_LINE_HEIGHT = 14;
 /** 缺省页签尺寸（衣柜窗现值；各窗真实尺寸由 TabStrip.setup 覆写） */
 const TAB_WIDTH = 105;
 const TAB_HEIGHT = 24;
-/** 未读红点相对页签中心的偏移（= mailDialogLayout.tabs.dotOffset） */
+/** 未读红点相对页签中心的偏移（= MailDialog.ts 内联 layout.tabs.dotOffset） */
 const DOT_OFFSET_X = 14;
 const DOT_OFFSET_Y = 10;
 

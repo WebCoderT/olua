@@ -34,9 +34,9 @@
  * 东西烘进 prefab 必然消失（引擎坑，见 `FillCircle` / `RoundRect` 一族的存在理由）。
  * 所以角标 = `FillCircle` + Label，显隐与数字走 `MailBody.setDot()`。
  *
- * 几何与配色的来源是 configs 与组件（`configs/layout/dialogs/mail.ts` 的 mailDialogLayout、
- * MallDialog 内联的 layout（#1873，本文件的 MallDialog region 快照与之同源）、`tokens.ts`
- * 配色），生成器里不另调数值。
+ * 几何与配色的来源是组件（MailDialog 内联的 layout（#1879，本文件的 MailDialog region
+ * 快照与之同源）、MallDialog 内联的 layout（#1873，同款）、`tokens.ts` 配色），
+ * 生成器里不另调数值。
  *
  * 用法：node client/tools/gen-mail-mall-prefabs.cjs
  */
@@ -66,7 +66,7 @@ function scrollList(b, parent, name, geo) {
   return { scroll, content };
 }
 
-//#region MailDialog（configs/layout/dialogs/mail.ts 的 mailDialogLayout）
+//#region MailDialog（MailDialog.ts 内联的 layout，#1879 起配置已删）
 
 /**
  * 邮件窗本体（600×450）
@@ -150,7 +150,7 @@ function buildMailDialog() {
   // ③ 五枚频道页签 = `TabBar.prefab` 的嵌套实例（#1681）
   //
   // 条内 6 个槽位、未读红点全由 TabBar / TabItem / Dot 三份库 prefab 提供；这里只给
-  // 「邮件窗自己的条级几何」——尺寸 / 间距 / 字号，逐值取自 mailDialogLayout.tabs，
+  // 「邮件窗自己的条级几何」——尺寸 / 间距 / 字号，逐值取自 MailDialog.ts 内联 layout.tabs，
   // 所以改配置仍然全窗生效。TAB 的几何是「步长」写法（step = 宽 + 间距），gap 由它反算。
   const tabBar = addTabBar(b, root, {
     name: "mail_tabs",

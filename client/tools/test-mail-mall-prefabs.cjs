@@ -115,7 +115,6 @@ const loadPrefab = (name) => {
 };
 
 try {
-  const mailConfig = read("assets/configs/layout/dialogs/mail.ts");
   // #1877 economy.ts 已删：商城契约迁进 MallBody 组件导出，单一真相随组件走
   const mallBodySrc = read("assets/ui/components/dialogs/MallBody.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
@@ -128,7 +127,8 @@ try {
 
   //#region A0. 从 configs 读几何
 
-  const mailLayout = blockOf(mailConfig, "mailDialogLayout");
+  // #1879 mail.ts 配置已删：几何改读 MailDialog.ts 的整块内联 MAIL_LAYOUT（与 configs 同形，正则原样可用）
+  const mailLayout = blockOf(mailSource, "layout");
   // #1873：mallDialogLayout 配置已删，商城几何改读 gen-mail-mall-prefabs 的 MallDialog region 快照
   const mallGen = sliceOf(read("tools/gen-mail-mall-prefabs.cjs"), "MallDialog");
 
@@ -336,7 +336,7 @@ try {
   };
 
   // A1. MailDialog
-  const mailContract = contractOf(mailConfig, "mailDialogPrefab");
+  const mailContract = contractOf(mailBodySource, "mailDialogPrefab");
   const mailPrefab = checkStructure(mailContract);
   check("契约 name = prefab 文件名", mailContract.name === "MailDialog");
   check(
