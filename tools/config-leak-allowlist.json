@@ -337,6 +337,258 @@
       "rule": "tunable",
       "match": "gap: 4,",
       "reason": "#1891 内联自 configs/layout/dialogs/character.ts：fashion/skillDetail 布局单组件独享（FashionDialog/SkillDetailDialog），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "tunable",
+      "match": "paddingX: 14,",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "color",
+      "match": "readyBorder: new Color(111, 191, 142, 115),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "color",
+      "match": "readyFill: new Color(111, 191, 142, 26),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "color",
+      "match": "barBg: new Color(0, 0, 0, 115),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "color",
+      "match": "chipFill: new Color(0, 0, 0, 77),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "color",
+      "match": "readyFill: new Color(111, 191, 142, 38),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "texts: { ready: \"可交付\", active: \"进行中\" },",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "confirmText: \"确认放弃\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "objLabel: \"目标\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "chipExp: \"{value} 经验\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "chipBindGold: \"{value} 绑元\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "goNpc: \"交付 {npc} · {map}\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "goOtherMapTip: \"「{npc}」在「{map}」，请先前往那张地图\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "goUnknownTip: \"找不到「{npc}」的位置\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "goUnknownMap: \"未知区域\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "goRefuseTip: \"当前状态无法寻路\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "empty: \"（没有进行中的任务：打开任务面板接一个）\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDetailDialog.ts",
+      "rule": "cn",
+      "match": "abandonedTip: \"已放弃「{name}」\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "color",
+      "match": "readyBorder: new Color(111, 191, 142, 115),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "color",
+      "match": "readyFill: new Color(111, 191, 142, 26),",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "text: \"进行中\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "tabs: [\"进行中\", \"可 接\"],",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "activeEmpty: \"（没有进行中的任务：去「可接」看一眼）\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "availableEmpty: \"（暂时没有能接的任务：升级或先完成前置）\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "ready: \"可交付\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "progress: \"进度 {done}/{total}\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "rewards: \"奖励：绑定元宝 {bindGold} · 经验 {exp}\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "rewardExp: \"{value} 经验\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "rewardBindGold: \"{value} 绑元\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "acceptFailed: \"接取失败\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "submitFailed: \"交付失败\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/QuestDialog.ts",
+      "rule": "cn",
+      "match": "acceptedTip: \"已接取「{name}」\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/DeathDialog.ts",
+      "rule": "cn",
+      "match": "title: { text: \"您已死亡\", position: new Vec2(0, 64), size: new Size(520, 48), fontSize: T.fontSize.f40, color: T.ember[4] }",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/DeathDialog.ts",
+      "rule": "cn",
+      "match": "text: \"可原地复活（消耗一枚还魂丹），或回到城内安全复活\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/DeathDialog.ts",
+      "rule": "cn",
+      "match": "reviveInPlaceButton: { name: \"revive_in_place_button\", text: \"原地复活\", position: new Vec2(-106, -62) },",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/DeathDialog.ts",
+      "rule": "cn",
+      "match": "reviveSafeButton: { name: \"revive_safe_button\", text: \"安全复活\", position: new Vec2(106, -62) },",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/SettingsDialog.ts",
+      "rule": "cn",
+      "match": "title: \"设置\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/SettingsDialog.ts",
+      "rule": "tunable",
+      "match": "name: { x: -95, width: 260, height: 20, offsetY: 12, fontSize: T.fontSize.f14, color: T.text[1] },",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/SettingsDialog.ts",
+      "rule": "tunable",
+      "match": "desc: { x: -89, width: 272, height: 16, offsetY: -11, fontSize: T.fontSize.f11, color: T.text[3] },",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/AnnouncementNoticeDialog.ts",
+      "rule": "cn",
+      "match": "title: \"公告\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/AnnouncementNoticeDialog.ts",
+      "rule": "cn",
+      "match": "confirmButton: { name: \"announcement_notice_confirm_button\", text: \"知道了\", position: new Vec2(0, -110) },",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/AnnouncementBoardDialog.ts",
+      "rule": "cn",
+      "match": "title: \"公告板\",",
+      "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
     }
   ]
 }

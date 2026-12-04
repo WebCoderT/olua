@@ -22,6 +22,26 @@ export type QuestTab = "active" | "available";
  * 由 `QuestDialog` 运行时生成到 `content`，不进 prefab。`editor_preview` 里画了三行示意 +
  * 只为在编辑器里看得出「这是个任务列表」，运行时整块隐藏。
  */
+/**
+ * 任务弹窗**本体** prefab 的节点契约（#1613 批 4a）
+ *
+ * 结构在 `ui/prefabs/dialogs/QuestDialog.prefab`（`QuestBody` 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 任务行是数据驱动的（`QuestStore` 按页签过滤），不在契约里。
+ */
+export const questDialogPrefab = {
+  name: "QuestDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三行任务示意（运行时 Body.onLoad 整块隐藏） */
+    /** 两颗页签（实体 TabItem，节点名 = `<弹窗名>_tab_<页签>`） */
+    // #1681：两颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "quest_dialog_tabs",
+    /** 任务滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "quest_list",
+    content: "quest_list_content",
+  },
+};
+
 @ccclass("QuestBody")
 export default class QuestBody extends Component {
   /** 由 Game 场景在 start 时把 prefab 注入进来 */

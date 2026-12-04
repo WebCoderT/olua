@@ -52,7 +52,7 @@ const compressUuid = (uuid) => {
 
 /** 从 configs 源码里抠一个布局块的正文（`export const xxxLayout = { ... };`） */
 const blockOf = (source, name) => {
-  const m = new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  const m = new RegExp(`(?:export )?const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
   if (!m) throw new Error(`configs 里找不到 ${name}`);
   return m[1];
 };
@@ -63,7 +63,8 @@ const num = (src, re, label) => {
 };
 
 try {
-  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const settingsDialogSrc = read("assets/ui/components/dialogs/SettingsDialog.ts");
+  const settingsBodySrc = read("assets/ui/components/dialogs/SettingsDialogBody.ts");
   const tokens = read("assets/configs/layout/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
@@ -76,7 +77,7 @@ try {
   const stage = { width: num(tokens, /dlgWidthMd:\s*(\d+)/, "stage.dlgWidthMd"), height: num(tokens, /dlgHeightMd:\s*(\d+)/, "stage.dlgHeightMd") };
 
   // 两份 configs 布局块（传送官配置已删，#1865）
-  const settingsBlock = blockOf(systemConfig, "settingsDialogLayout");
+  const settingsBlock = blockOf(settingsDialogSrc, "layout");
 
   // 设置：行几何（两行共用）+ 两行的 y
   const settings = {
@@ -138,7 +139,7 @@ try {
     return { name: m[1], nodes: Object.fromEntries([...m[2].matchAll(/(\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v])) };
   };
   const contracts = {
-    settings: contractOf(systemConfig, "settingsDialogPrefab"),
+    settings: contractOf(settingsBodySrc, "settingsDialogPrefab"),
     teleport: contractOf(mapTeleportBodySrc, "mapTeleportDialogPrefab"),
     hoverTip: contractOf(hoverTipBodySrc, "hoverTipDialogPrefab"),
   };

@@ -3,7 +3,7 @@ import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
-/** 行绘制规格（对应 configs/hudLayout.questDialogLayout.row；字段与 QuestDialog.createRow 一致） */
+/** 行绘制规格（对应 QuestDialog 内联 layout 的 row；字段与 QuestDialog.createRow 一致） */
 export interface RowSpec {
   size: Size;
   fill: Color;
@@ -38,7 +38,7 @@ export interface RowSpec {
  *
  * **动作区（接取/交付按钮、进行中角标）不进 prefab**：它们是按钮 + 回调，按任务动态挂，
  * 仍由 QuestDialog.createRow 在实例上 addChild（reward 文案也由调用方算好后传入）。
- * prefab 的 @property 是 token 缺省；运行时 createRow 把 questDialogLayout.row 通过 apply 覆写。
+ * prefab 的 @property 是 token 缺省；运行时 createRow 把 QuestDialog 内联 layout 的 row 通过 apply 覆写。
  */
 @ccclass("ListRow")
 @executeInEditMode
@@ -62,7 +62,7 @@ export default class ListRow extends Component {
   @property
   public rewardText: string = "";
 
-  // ── 绘制规格（token 缺省；apply 时被 questDialogLayout.row 覆写） ──
+  // ── 绘制规格（token 缺省；apply 时被 QuestDialog 内联 layout 的 row 覆写） ──
   @property
   public fill: Color = T.surface[1].clone();
   @property

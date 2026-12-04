@@ -4,7 +4,7 @@ import UiHelper from "../../helpers/UiHelper";
 
 const { ccclass, property } = _decorator;
 
-/** 死亡弹窗要写的文案（标题 / 一句说明 / 两枚复活键，全部来自 `deathDialogLayout`） */
+/** 死亡弹窗要写的文案（标题 / 一句说明 / 两枚复活键，全部来自 DeathDialog 内联 layout） */
 export interface DeathDialogTexts {
   title: string;
   subtitle: string;

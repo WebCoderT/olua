@@ -1,7 +1,6 @@
 import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
-import { overlayDialogPrefabs } from "../../../configs/layout/dialogs/system";
 
 const { ccclass, property } = _decorator;
 
@@ -26,6 +25,61 @@ export interface AnnouncementItemTexts {
  * 滚动区（`Mask` + `ScrollView` + 内容容器）仍由 `UiHelper.createScrollView` 在运行时建进
  * `listSlot` —— 现有三个弹窗 prefab 都不含滚动区，且这层是纯机制、没有可调的视觉。
  */
+/**
+ * 三个「全屏遮罩 + 居中面板」弹窗的本体 prefab 契约（#1578）
+ *
+ * 这三个弹窗不走 `DialogFrame` —— 面板是它们自己画的，所以整块界面都在自己的 prefab 里
+ * （`ui/prefabs/dialogs/{Confirm,Death,AnnouncementNotice}Dialog.prefab`）。
+ * 组件对 prefab 里固定节点的引用**优先走 @property**（编辑器里看得见、改名会变红）；
+ * 本契约是给「运行时按名字找子件」的那一处 + 单测断言用的单一真相：
+ * · `AnnouncementNoticeBody` 按 `itemTitle` / `itemMeta` / `itemBody` 往条目模板里写文案；
+ * · 单测（`test-overlay-dialog-prefabs`）按它断言结构，不手抄节点名。
+ * prefab 改层级 / 重命名节点要同步这里。
+ */
+export const overlayDialogPrefabs = {
+  confirm: {
+    name: "ConfirmDialog",
+    nodes: {
+      mask: "confirm_mask",
+      panel: "confirm_panel",
+      title: "confirm_title",
+      underline: "confirm_underline",
+      close: "confirm_close_button",
+      message: "confirm_message",
+      ok: "confirm_ok_button",
+      cancel: "confirm_cancel_button",
+    },
+  },
+  death: {
+    name: "DeathDialog",
+    nodes: {
+      mask: "death_mask",
+      panel: "death_panel",
+      base: "death_panel_base",
+      band: "death_panel_band",
+      border: "death_panel_border",
+      title: "death_title",
+      subtitle: "death_subtitle",
+      reviveInPlace: "revive_in_place_button",
+      reviveSafe: "revive_safe_button",
+    },
+  },
+  notice: {
+    name: "AnnouncementNoticeDialog",
+    nodes: {
+      mask: "announcement_notice_mask",
+      panel: "announcement_notice_panel",
+      title: "announcement_notice_title",
+      list: "announcement_notice_list",
+      item: "announcement_notice_item",
+      itemTitle: "item_title",
+      itemMeta: "item_meta",
+      itemBody: "item_body",
+      confirm: "announcement_notice_confirm_button",
+    },
+  },
+};
+
 @ccclass("AnnouncementNoticeBody")
 export default class AnnouncementNoticeBody extends Component {
   /** 由调用场景在 start 时把 prefab 注入进来（DialogFrame / WorldMapBody 同款静态引用） */

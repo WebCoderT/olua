@@ -1,4 +1,5 @@
 import { Color, Graphics, instantiate, Label, Node, ScrollView, Size, Vec2, isValid } from "cc";
+import { T } from "../../../configs/layout/tokens";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AutoBattle from "../../core/AutoBattle";
 import QuestStore from "../../core/QuestStore";
@@ -7,7 +8,6 @@ import UiHelper from "../../helpers/UiHelper";
 import { QuestApi } from "../../utils/net/Api";
 import { QUEST_OBJECTIVE_LABELS, maps, monsterLabelOf, npcs } from "../../../configs/game-config";
 import { items } from "../../../configs/items";
-import { questDetailDialogLayout as layout } from "../../../configs/hudLayout";
 import { clearChildren } from "../../utils/node/NodeTree";
 import BaseDialog, { createListEmpty } from "./dialog-kit";
 import QuestDetailBody from "./QuestDetailBody";
@@ -32,6 +32,111 @@ import QuestDetailBody from "./QuestDetailBody";
  * 交付出发前不校验距离（服务端不看坐标，移动是客户端权威）；交付 NPC 不在本地图时
  * 不做跨图传送，只提示它在哪张图。
  */
+/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+const layout = {
+  name: "quest_detail_dialog",
+  title: "任 务 详 情",
+  /** 稿 `.qdetail{width:480px;height:520px}` */
+  size: new Size(480, 520),
+  /** 任务卡列表（稿 `.panel-body` 458 高，扣掉底部安全距后 380；居中取 -10） */
+  list: { name: "quest_detail_list", position: new Vec2(0, -10), size: new Size(444, 380) },
+  /** 详情卡（稿 `.qcard`）：名称+角标+放弃 / 描述 / 目标+进度条 / 奖励 chip / 交付 NPC+前往 */
+  card: {
+    /** 卡宽比列表窄 4（滚动条压边不裁内容） */
+    width: 440,
+    paddingX: 14,
+    padTop: 12,
+    padBottom: 10,
+    fill: T.surface[1],
+    border: T.surface[3],
+    radius: T.radius.r2,
+    /** 可交付卡的描边与底（稿 `.qcard.ready`：jade 45% 描边 + jade 10% 渐变底，渐变近似成整块淡染） */
+    readyBorder: new Color(111, 191, 142, 115),
+    readyFill: new Color(111, 191, 142, 26),
+    /** 名称行（稿 `.qc-head b`：display 15px 金-5；字号按 tokens 收敛口径取 f14） */
+    nameColor: T.gold[5],
+    nameFontSize: T.fontSize.f14,
+    nameSize: new Size(250, 20),
+    /** 描述（稿 `.qc-desc` 11.5px text-2，行高 1.7 ≈ 19） */
+    descColor: T.text[2],
+    descFontSize: T.fontSize.f11,
+    descLineHeight: 19,
+    descGapTop: 6,
+    descGapBottom: 8,
+    /** 目标行（稿 `.qc-obj`：20 高，中间进度条） */
+    objColor: T.text[3],
+    objValueColor: T.text[2],
+    objSize: new Size(120, 20),
+    /** 进度条（稿 `.qc-obj .bar`：高 6 圆角 3，黑底金填充；可交付换 jade） */
+    barHeight: 6,
+    barBg: new Color(0, 0, 0, 115),
+    barBorder: T.line[1],
+    barFill: T.gold[3],
+    barFillReady: T.jade,
+    /** 奖励 chip 行（稿 `.qc-rw`：20 高圆角小签，数字用金-4） */
+    chipHeight: 20,
+    chipFontSize: T.fontSize.f10,
+    chipColor: T.gold[4],
+    chipFill: new Color(0, 0, 0, 77),
+    chipBorder: T.line[1],
+    chipGap: 6,
+    chipMarginTop: 8,
+    /** 交付 NPC 行（稿 `.qc-go`：上 1px 虚线分隔，8+8 上下距） */
+    goColor: T.text[3],
+    goValueColor: T.text[2],
+    goFontSize: T.fontSize.f11,
+    goDivider: T.line[1],
+    goGapTop: 8,
+    goHeight: 24,
+    /** 前往按钮（可交付 = 金键，进行中 = ghost；64×24 行内档） */
+    goButtonSize: new Size(64, 24),
+    goButtonFontSize: T.fontSize.f11,
+  },
+  /** 状态角标（稿 `.badge--jade/.badge--muted`：18 高圆角小签） */
+  badge: {
+    height: 18,
+    fontSize: T.fontSize.f10,
+    readyFill: new Color(111, 191, 142, 38),
+    readyText: T.jade,
+    activeFill: T.surface[3],
+    activeText: T.text[3],
+    texts: { ready: "可交付", active: "进行中" },
+  },
+  /** 放弃按钮（稿 `.abandon`：朱红字弱底，确认态换金框） */
+  abandon: {
+    size: new Size(64, 20),
+    fontSize: T.fontSize.f10,
+    text: "放 弃",
+    confirmText: "确认放弃",
+    /** 待确认 3 秒未点复位（与回收 / 丢弃 / 删角色同一套口径） */
+    confirmTimeout: 3000,
+  },
+  /** 文案（模板用 {x} 占位，组件 split/join 替换——与 QuestDialog 同一口径） */
+  texts: {
+    /** 目标行：{type} {target} */
+    objective: "{type} {target}",
+    /** 目标行的「目标」前缀 */
+    objLabel: "目标",
+    /** 奖励 chip：{value} = 数量 */
+    chipExp: "{value} 经验",
+    chipBindGold: "{value} 绑元",
+    /** 交付 NPC 行：{npc} · {map} */
+    goNpc: "交付 {npc} · {map}",
+    goButton: "前 往",
+    /** 交付 NPC 不在本地图时的提示（不做跨图传送：先去大地图换图） */
+    goOtherMapTip: "「{npc}」在「{map}」，请先前往那张地图",
+    /** 地图未知（快照里查不到该 NPC 的点位） */
+    goUnknownTip: "找不到「{npc}」的位置",
+    goUnknownMap: "未知区域",
+    /** 当前状态无法寻路（主角未就绪 / 死亡） */
+    goRefuseTip: "当前状态无法寻路",
+    empty: "（没有进行中的任务：打开任务面板接一个）",
+    /** 放弃成功的飘字（{name} = 任务名） */
+    abandonedTip: "已放弃「{name}」",
+  },
+};
+
+
 export default class QuestDetailDialog extends BaseDialog {
   /** 本体（prefab 注入成功时非空；缺件时保持 null 走旧路径） */
   private view: QuestDetailBody | null = null;
