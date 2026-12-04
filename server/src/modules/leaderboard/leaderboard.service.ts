@@ -14,8 +14,8 @@ import { BizException } from "../../common/errors/biz.exception";
 import { AccountRepository } from "../../database/repositories/account.repository";
 import { RoleRepository } from "../../database/repositories/role.repository";
 import { RoleLeaderboardRow } from "../../database/rows";
-import { pickWearLevel, summarizeRoleAttributes } from "../combat/role-attributes";
-import { rebirthsOf, totalLevelOf } from "../../common/utils/rebirth.util";
+import { roleAttributeSourceOf, summarizeRoleAttributes } from "../combat/role-attributes";
+import { totalLevelOf } from "../../common/utils/rebirth.util";
 import { RolesService } from "../roles/roles.service";
 import { LeaderboardEntryDto, LeaderboardPageDto, LeaderboardQueryDto, LeaderboardSelfDto } from "./dto/leaderboard.dto";
 
@@ -336,24 +336,17 @@ export class LeaderboardService implements OnApplicationShutdown {
   }
 
   /**
-   * 战力（读存档里的四项养成项）
+   * 战力（Q3：榜单**不含临时状态**，只算存档养成项）
    *
-   * 只取算战力要用的字段，不把整份 `data` 传下去 —— 存档里有背包 / 技能栏 / 任务，
-   * 那些跟战力无关，传进去只会让人以为它们算数。
+   * 统一走 `roleAttributeSourceOf` 入口（2026-12-04）—— 之前这里手拼入参、漏传了四维
+   * `attrs`，导致「同一角色面板算四维、榜单不算」的口径分裂；还漏了时装。
+   * 现在面板 / 榜单 / 成就吃同一份输入与公式，榜单只差「不叠状态倍率」这一点。
    */
   private combatOf(row: RoleLeaderboardRow): number {
     const data = this.parseStoredData(row.data);
     if (!data) return 0;
-    const summary = summarizeRoleAttributes({
-      level: row.level,
-      // 转生倍率要进战力（#1781），否则「转了 3 次」在战力榜上跟没转一样
-      reborn: rebirthsOf(data.rebirths).length,
-      equipments: (data.equipments as Record<string, { id?: unknown } | null> | undefined) ?? null,
-      // 双槽位（#1406）：战力按**属性生效槽**算（与面板 / 伤害同一口径），缺键回落进度
-      soulOfWar: pickWearLevel(data, "soulEffective", "soulOfWar"),
-      title: pickWearLevel(data, "titleEffective", "title"),
-      rank: typeof data.rank === "number" ? data.rank : undefined,
-    });
+    const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, data));
+    // computeCombatPower 已在公式出口 floor；这里再夹一次是防御脏档（榜单条目恒为非负整数）
     return summary ? Math.max(0, Math.floor(summary.combat) || 0) : 0;
   }
 

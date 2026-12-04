@@ -917,7 +917,9 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         bindGold: Math.max(0, Math.floor(Number(data.bindGold) || 0)),
         // 充值额度读**索引列**（#1798）：它是服务端账本字段，与存档同源；客户端只读展示
         rechargeTotal: Math.max(0, Math.floor(Number(row.recharge_total) || 0)),
-        combat: summary?.combat ?? Math.max(0, Math.floor(Number(data.combat) || 0)),
+        // 战力现算（2026-12-04 Q4 不落库）：算不出来（等级不在曲线里）就给 0，
+        // 不再回落读存档里那个已停更的 combat 旧值
+        combat: summary?.combat ?? 0,
         // 成长线阶位（#551）：后台改完不重进也能看到。三者都归服务端，取文档里的当前值
         title: Math.max(0, Math.floor(Number(data.title) || 0)),
         soulOfWar: Math.max(0, Math.floor(Number(data.soulOfWar) || 0)),

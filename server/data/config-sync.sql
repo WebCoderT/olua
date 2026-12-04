@@ -2,11 +2,11 @@
 --
 -- 只含配置表：账号 / 角色存档 / 审计日志 / 世界怪物实例不在这个文件里。
 -- 导入：管理端「系统信息」页（整表替换；账号与角色存档不受影响）
--- 表 46 张 / 行 1163 条
--- config-version: 889
+-- 表 46 张 / 行 1167 条
+-- config-version: 890
 -- olua config snapshot v1
 -- tables: achievements,audio_settings,combat_weights,drop_tables,drugs,equip_aligns,equip_in_aligns,equipment_appearance,equipment_meta,equipment_slots,equipment_variants,equipments,fashions,growth_scalars,guide_settings,items,level_scrolls,mall_categories,mall_goods,map_collisions,map_npcs,map_rules,map_spawn_areas,map_teleports,maps,money_items,monster_drops,monster_presentation,monster_skills,monsters,npcs,quests,ranks,rebirths,return_stones,role_level_curves,runtime_params,skill_effects,skills,souls,statuses,teleports,world_map_edges,world_map_nodes,titles,ui_effects
--- counts: achievements=24,audio_settings=13,combat_weights=7,drop_tables=1,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=30,equipments=2,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=1,map_collisions=706,map_npcs=10,map_rules=0,map_spawn_areas=6,map_teleports=14,maps=8,money_items=8,monster_drops=6,monster_presentation=6,monster_skills=0,monsters=6,npcs=9,quests=28,ranks=100,rebirths=1,return_stones=0,role_level_curves=24,runtime_params=1,skill_effects=10,skills=5,souls=0,statuses=2,teleports=3,world_map_edges=7,world_map_nodes=8,titles=34,ui_effects=7
+-- counts: achievements=24,audio_settings=13,combat_weights=11,drop_tables=1,drugs=11,equip_aligns=2,equip_in_aligns=2,equipment_appearance=1,equipment_meta=1,equipment_slots=13,equipment_variants=30,equipments=2,fashions=20,growth_scalars=11,guide_settings=1,items=5,level_scrolls=7,mall_categories=2,mall_goods=1,map_collisions=706,map_npcs=10,map_rules=0,map_spawn_areas=6,map_teleports=14,maps=8,money_items=8,monster_drops=6,monster_presentation=6,monster_skills=0,monsters=6,npcs=9,quests=28,ranks=100,rebirths=1,return_stones=0,role_level_curves=24,runtime_params=1,skill_effects=10,skills=5,souls=0,statuses=2,teleports=3,world_map_edges=7,world_map_nodes=8,titles=34,ui_effects=7
 
 PRAGMA foreign_keys = OFF;
 BEGIN;
@@ -53,7 +53,7 @@ INSERT INTO "audio_settings" ("audio_key", "enabled", "file_path", "loop", "upda
 INSERT INTO "audio_settings" ("audio_key", "enabled", "file_path", "loop", "updated_at", "updated_by", "volume") VALUES ('monster_attack', 1, 'audio/monster-attack.wav', 0, 0, '', 60);
 INSERT INTO "audio_settings" ("audio_key", "enabled", "file_path", "loop", "updated_at", "updated_by", "volume") VALUES ('monster_die', 1, 'audio/monster-die.wav', 0, 0, '', 70);
 
--- ===== combat_weights（7 行）=====
+-- ===== combat_weights（11 行；2026-12-04 Q2 起所有属性全部计入）=====
 DELETE FROM "combat_weights";
 INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('magicAttack', 0, 5);
 INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('physicalAttack', 0, 5);
@@ -62,6 +62,10 @@ INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('magicDefen
 INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('physicalDefense', 0, 10);
 INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('taoistDefense', 0, 10);
 INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('maxHp', 0, 15);
+INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('hpRecover', 0, 10);
+INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('maxMp', 0, 2);
+INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('critRate', 0, 100);
+INSERT INTO "combat_weights" ("key", "updated_at", "weight") VALUES ('critDamage', 0, 20);
 
 -- ===== drop_tables（1 行）=====
 DELETE FROM "drop_tables";

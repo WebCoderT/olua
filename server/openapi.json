@@ -17306,7 +17306,7 @@
     },
     "/admin/combat-weights": {
       "get": {
-        "description": "当前生效的七项倍率 + 最后修改时间（**单行配置，没有分页**）。\n\n口径（客户端与服务端一致）：区间属性（三系攻击 / 三系防御）按**上下限之和**乘倍率，生命按单值乘倍率，最后求和。`hpRecover`（每秒回血）**不计入** —— 回血不改变输出与承伤上限，\n算进来会凭空抬高所有地图的门槛。\n\n缺行回落出厂值（配置快照），所以这张表不需要迁移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
+        "description": "当前生效的 11 项倍率 + 最后修改时间（**单行配置，没有分页**）。\n\n口径（客户端与服务端一致，2026-12-04 起所有属性全部计入）：区间属性（三系攻击 / 三系防御）按**上下限之和**乘倍率，生命 / 回血 / 魔法 / 暴击率 / 暴击倍率按单值乘倍率，最后求和并取整。\n\n缺行回落出厂值（配置快照），所以这张表不需要迁移。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
         "operationId": "adminCombatWeights.get",
         "parameters": [],
         "responses": {
@@ -17351,7 +17351,7 @@
         ]
       },
       "patch": {
-        "description": "**部分更新**：只提交改动过的属性（没提交的保持原值）。允许两位小数，取值 0~1000。\n\n七项不能同时为 0（否则所有角色战力恒为 0、地图准入全部失效）→ 40000。\n\n改完立即生效：服务端下一次算属性就用新倍率；客户端在玩家下次进游戏拉配置快照后生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
+        "description": "**部分更新**：只提交改动过的属性（没提交的保持原值）。允许两位小数，取值 0~1000。\n\n全部 11 项不能同时为 0（否则所有角色战力恒为 0、地图准入全部失效）→ 40000。\n\n改完立即生效：服务端下一次算属性就用新倍率；客户端在玩家下次进游戏拉配置快照后生效。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
         "operationId": "adminCombatWeights.update",
         "parameters": [],
         "requestBody": {
@@ -24573,14 +24573,14 @@
             "type": "number",
             "description": "背包行",
             "minimum": 0,
-            "maximum": 99,
+            "maximum": 5,
             "example": 0
           },
           "col": {
             "type": "number",
             "description": "背包列",
             "minimum": 0,
-            "maximum": 99,
+            "maximum": 10,
             "example": 0
           },
           "revision": {
@@ -25401,14 +25401,14 @@
             "type": "number",
             "description": "背包行",
             "minimum": 0,
-            "maximum": 63,
+            "maximum": 5,
             "example": 0
           },
           "col": {
             "type": "number",
             "description": "背包列",
             "minimum": 0,
-            "maximum": 63,
+            "maximum": 10,
             "example": 0
           },
           "count": {
@@ -26187,14 +26187,14 @@
             "type": "number",
             "description": "行",
             "minimum": 0,
-            "maximum": 63,
+            "maximum": 27,
             "example": 0
           },
           "col": {
             "type": "number",
             "description": "列",
             "minimum": 0,
-            "maximum": 63,
+            "maximum": 10,
             "example": 3
           },
           "id": {
@@ -26234,15 +26234,15 @@
           },
           "row": {
             "type": "number",
-            "description": "背包行（equip / discard）",
+            "description": "背包行（equip / discard；背包固定 6 行）",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 27
           },
           "col": {
             "type": "number",
-            "description": "背包列（equip / discard）",
+            "description": "背包列（equip / discard；背包固定 11 列）",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 10
           },
           "slot": {
             "type": "string",
@@ -27482,15 +27482,15 @@
         "properties": {
           "row": {
             "type": "number",
-            "description": "格子行号（0 ~ 63）",
+            "description": "格子行号（0 ~ 5；背包固定 6 行）",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 5
           },
           "col": {
             "type": "number",
-            "description": "格子列号（0 ~ 63）",
+            "description": "格子列号（0 ~ 10；背包固定 11 列）",
             "minimum": 0,
-            "maximum": 63
+            "maximum": 10
           },
           "id": {
             "type": "string",
@@ -38695,7 +38695,7 @@
           },
           "combatWeights": {
             "type": "object",
-            "description": "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）",
+            "description": "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。2026-12-04 起所有属性全部计入（11 项：生命 / 回血 / 魔法 / 六项攻防 / 暴击率 / 暴击倍率）",
             "additionalProperties": {
               "type": "number"
             }
@@ -39488,6 +39488,16 @@
             "description": "生命上限：每 1 点生命折算多少战力",
             "example": 15
           },
+          "hpRecover": {
+            "type": "number",
+            "description": "每秒回血：每 1 点折算多少战力（2026-12-04 起计入）",
+            "example": 10
+          },
+          "maxMp": {
+            "type": "number",
+            "description": "魔法上限：每 1 点折算多少战力（2026-12-04 起计入）",
+            "example": 2
+          },
           "physicalAttack": {
             "type": "number",
             "description": "物理攻击：每 1 点（区间按上下限之和）折算多少战力",
@@ -39517,16 +39527,30 @@
             "type": "number",
             "description": "道术防御：每 1 点（区间按上下限之和）折算多少战力",
             "example": 10
+          },
+          "critRate": {
+            "type": "number",
+            "description": "暴击率：每 1 点（0~1）折算多少战力（2026-12-04 起计入）",
+            "example": 100
+          },
+          "critDamage": {
+            "type": "number",
+            "description": "暴击倍率：每 1 点（约 1.5）折算多少战力（2026-12-04 起计入）",
+            "example": 20
           }
         },
         "required": [
           "maxHp",
+          "hpRecover",
+          "maxMp",
           "physicalAttack",
           "magicAttack",
           "taoistAttack",
           "physicalDefense",
           "magicDefense",
-          "taoistDefense"
+          "taoistDefense",
+          "critRate",
+          "critDamage"
         ]
       },
       "CombatWeightsResponseDto": {
@@ -39558,6 +39582,14 @@
             "type": "number",
             "description": "生命上限权重"
           },
+          "hpRecover": {
+            "type": "number",
+            "description": "每秒回血权重（2026-12-04 起计入）"
+          },
+          "maxMp": {
+            "type": "number",
+            "description": "魔法上限权重（2026-12-04 起计入）"
+          },
           "physicalAttack": {
             "type": "number",
             "description": "物理攻击权重"
@@ -39581,6 +39613,14 @@
           "taoistDefense": {
             "type": "number",
             "description": "道术防御权重"
+          },
+          "critRate": {
+            "type": "number",
+            "description": "暴击率权重（2026-12-04 起计入）"
+          },
+          "critDamage": {
+            "type": "number",
+            "description": "暴击倍率权重（2026-12-04 起计入）"
           },
           "note": {
             "type": "string",

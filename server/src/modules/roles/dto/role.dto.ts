@@ -2,6 +2,7 @@ import { ApiProperty } from "@nestjs/swagger";
 import { RoleRow, RoleWithAccountRow } from "../../../database/rows";
 import { OCCUPATION_HINT, SEX_HINT } from "../../../common/constants/game-enums";
 import { compareRoleAttributesOfRole } from "../../combat/role-attribute-comparison";
+import { roleAttributeSourceOf, summarizeRoleAttributes } from "../../combat/role-attributes";
 import { decodeStoredRoleData } from "../role-data.util";
 import { normalizeBagForRead } from "../role-inventory";
 import { IsBoolean } from "class-validator";
@@ -143,6 +144,11 @@ export class RoleDto extends RoleSummaryDto {
     dto.data = decodeStoredRoleData(row.data);
     // 背包尺寸归服务端（#1837）：对外的档一律 6×11 = 66 格，老档在这里被搬进空格
     dto.data.bag = normalizeBagForRead(dto.data.bag);
+    // 战斗力现算（2026-12-04 Q4 不落库）：存档里没有 combat 了，但客户端首帧 HUD /
+    // 换装回执要读它。这里**只填进响应对象，不写库** —— 服务端结算 / 榜单 / roleUpdate
+    // 各自现算，这里只是把同一个数补到客户端要读的那格。
+    const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, dto.data));
+    if (summary) dto.data.combat = summary.combat;
     return dto;
   }
 }

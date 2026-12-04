@@ -31,12 +31,14 @@
 
 import { COMBAT_RANGE_KEYS } from "../../common/constants/game-enums";
 import { type AttrAllocation, type AttrKey, attrAllocationOf, attrPointRatio } from "../../common/utils/attr-points.util";
-import { applyStatusRatios, StatusRatios } from "../../common/constants/status-level-ratio";
+import { applyStatusRatios, isNeutralRatios, StatusRatios } from "../../common/constants/status-level-ratio";
+import { computeCombatPower } from "../../common/utils/combat-power.util";
 import { rebirthsOf } from "../../common/utils/rebirth.util";
 import {
   combatWeightsOf,
   equipmentAttributesOf,
   equipmentSlotOf,
+  fashionAttributesOf,
   growthScalarOf,
   rankAttributesOf,
   rebirthRateOf,
@@ -77,6 +79,13 @@ export interface RoleAttributeSource {
    * 缺省 / 0 = 没转过 = 倍率 1，与转生上线前的行为逐值一致。
    */
   reborn?: number;
+  /**
+   * 当前穿着的时装 id（2026-12-04：时装属性计入面板 / 战力）
+   *
+   * 按**穿着**而非拥有清单（`fashionCloth`，与外观同源）取属性包；未穿 / 空串 = 不加成。
+   * 穿脱走 `POST /roles/:id/fashion-wear`，服务端当场重算属性。
+   */
+  fashionCloth?: string | null;
 }
 
 /**
@@ -107,6 +116,8 @@ export function roleAttributeSourceOf(level: number, data: Record<string, unknow
     attrs: attrAllocationOf(data.attrs),
     // 转生次数从存档历史读（列是索引，文档才是真相）；缺字段 = 老档 = 0 次
     reborn: rebirthsOf(data.rebirths).length,
+    // 时装属性按穿着算（fashionCloth 归服务端，穿脱接口当场重算）
+    fashionCloth: typeof data.fashionCloth === "string" && data.fashionCloth ? data.fashionCloth : null,
   };
 }
 
@@ -203,7 +214,13 @@ export function summarizeRoleAttributes(source: RoleAttributeSource): RoleAttrib
  */
 export function summarizeOnlineAttributes(source: RoleAttributeSource, ratios: StatusRatios): RoleAttributeSummary | null {
   const summary = summarizeRoleAttributes(source);
-  return summary ? applyStatusRatios(summary, ratios) : null;
+  if (!summary) return null;
+  if (isNeutralRatios(ratios)) return summary;
+  // 状态把面板属性乘过之后，战力必须按**放大后的属性**重算 —— 否则「+20% 血」只改面板、
+  // 战力纹丝不动（2026-12-04 用户点出的分裂）。存档那份 combat 不受影响（不参与倍率）。
+  const online = applyStatusRatios(summary, ratios);
+  online.combat = computeCombatPower(online, combatWeightsOf());
+  return online;
 }
 
 /**
@@ -228,7 +245,11 @@ export function applyAttributeSummary(data: Record<string, unknown>, summary: Ro
   data.physicalDefense = Array.from(summary.physicalDefense);
   data.magicDefense = Array.from(summary.magicDefense);
   data.taoistDefense = Array.from(summary.taoistDefense);
-  data.combat = summary.combat;
+  // 战斗力不落库（2026-12-04 Q4）：战力是**现算**的派生值（属性全集加权和），存档里不再写
+  // combat —— 面板 / roleUpdate / 榜单 / 成就一律现算。显式删掉键而不是留着旧值：客户端
+  // 上报的 data 里可能还带一个旧的 combat（改包 / 旧版本），留着会让「存档里有个战力求值」
+  // 这件事重新变成第二个真相。
+  delete data.combat;
 }
 
 /**
@@ -252,10 +273,15 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
   };
 
   const equipmentBundles = collectEquipmentBundles(source.equipments, notes);
-  // 战魂 / 称号 / 军衔：三项都是「当前等级提供整份加成，未激活（< 1）则不加成」
-  const extras = [soulAttributesOf(source.soulOfWar), titleAttributesOf(source.title), rankAttributesOf(source.rank)].filter(
-    (bundle): bundle is GeneratedBundle => bundle !== null,
-  );
+  // 战魂 / 称号 / 军衔 / 时装：都是「当前等级（时装是穿着件）提供整份加成」。
+  // 时装按穿着算（2026-12-04 Q1）：fashionCloth 为空时 fashionAttributesOf 返回 null，
+  // 老档未穿时装的行为与加成本功能前逐值一致。
+  const extras = [
+    soulAttributesOf(source.soulOfWar),
+    titleAttributesOf(source.title),
+    rankAttributesOf(source.rank),
+    fashionAttributesOf(source.fashionCloth),
+  ].filter((bundle): bundle is GeneratedBundle => bundle !== null);
 
   // 四维（#833）：只放大**等级曲线**那一份，不放大装备 / 战魂 / 称号 / 军衔 ——
   // 「装备越好加点越值」是滚雪球，而且会让面板数字随换装跳得看不懂。
@@ -298,6 +324,20 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
     ranges[key] = [low, high];
   }
 
+  // 暴击两项（#826）：来自成长标量，与技能自带的暴击相加 / 取技能倍率。
+  // 缺行时给 0 / 1.5 —— 「新号不暴击」是 22 篇定的默认，不是兜底巧合。
+  // 四维里的敏捷（#833）加的是**绝对百分点**（0.005 = +0.5%），不是百分比放大
+  const critRate = clamp01((growthScalarOf("critRate") ?? 0) + ratio * attrs.agi);
+  const critDamage = positiveOr(growthScalarOf("critDamage"), DEFAULT_CRIT_DAMAGE);
+
+  // 战斗力 = 完整属性快照的加权和（2026-12-04 统一到纯函数 combat-power.util）：
+  //   ① 区间属性取**两端之和**；② 单值属性（含 hpRecover/maxMp/critRate/critDamage）
+  //   直接取值；③ 权重表有哪几项算哪几项（运营可改），整体 floor 不保留小数。
+  const combat = computeCombatPower(
+    { maxHp, hpRecover, maxMp, critRate, critDamage, ...ranges },
+    combatWeightsOf(),
+  );
+
   return {
     summary: {
       maxHp,
@@ -309,15 +349,9 @@ export function summarizeRoleAttributesWithNotes(source: RoleAttributeSource): {
       physicalDefense: ranges.physicalDefense,
       magicDefense: ranges.magicDefense,
       taoistDefense: ranges.taoistDefense,
-      // 战斗力是加权求和，两个反直觉的地方都是客户端的既有口径：
-      //   ① 区间属性取**两端之和**（不是平均、也不是上限）
-      //   ② maxHp 走另一条分支，取单值本身
-      combat: computeCombat(maxHp, ranges),
-      // 暴击两项（#826）：来自成长标量，与技能自带的暴击相加 / 取技能倍率。
-      // 缺行时给 0 / 1.5 —— 「新号不暴击」是 22 篇定的默认，不是兜底巧合。
-      // 四维里的敏捷（#833）加的是**绝对百分点**（0.005 = +0.5%），不是百分比放大
-      critRate: clamp01((growthScalarOf("critRate") ?? 0) + ratio * attrs.agi),
-      critDamage: positiveOr(growthScalarOf("critDamage"), DEFAULT_CRIT_DAMAGE),
+      combat,
+      critRate,
+      critDamage,
     },
     notes,
   };
@@ -361,21 +395,6 @@ function positiveOr(value: number | null, fallback: number): number {
 
 /** 生成物里一份「属性包」的最小可访问形状 */
 type GeneratedBundle = Record<string, unknown>;
-
-function computeCombat(maxHp: number, ranges: Record<string, [number, number]>): number {
-  let total = 0;
-  // #605：权重从覆盖层读（管理端「战斗力权重」页可改），缺省回落生成物的出厂值
-  for (const [key, weight] of Object.entries(combatWeightsOf())) {
-    if (key === "maxHp") {
-      total += maxHp * weight;
-      continue;
-    }
-    const value = ranges[key];
-    // 权重表里出现的键一定在 ranges 里，这条防御是给将来新增权重用的
-    if (value) total += (value[0] + value[1]) * weight;
-  }
-  return total;
-}
 
 /** 取单值属性（取不到用兜底值） */
 function singleOf(bundle: GeneratedBundle, key: string, fallback: number): number {
