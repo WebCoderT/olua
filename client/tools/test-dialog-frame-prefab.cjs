@@ -2,7 +2,7 @@
 /**
  * 弹窗骨架 prefab 化单测（#1386 第一期 DialogFrame；#1669 页脚并入外壳；#1673 页脚整体退役）
  *
- * A. prefab 结构：节点契约齐全（frame.ts 的 dialogFramePrefab.nodes 为单一真相，**只剩头部五件**）、
+ * A. prefab 结构：节点契约齐全（DialogFrame.ts 的 dialogFramePrefab.nodes 为单一真相，**只剩头部五件**）、
  *    组件在位（VectorPlate / DialogFrame / Draggable / FillRect / cc.Button）、引用完整；
  *    —— 注意**不锁**颜色/字号/位置精确值：外观归 prefab，编辑器里随便改（#1359 口径）
  * B. 接线：Game 的 dialogFramePrefab @property + 场景 uuid == prefab meta；createDialog 只写
@@ -37,7 +37,6 @@ const compressUuid = (uuid) => {
 };
 
 try {
-  const frameConfig = read("assets/configs/layout/dialogs/frame.ts");
   const sceneText = read("assets/scenes/Game.scene");
   const game = read("assets/ui/Game.ts");
   const builder = read("assets/ui/helpers/parts/dialog-builder.ts");
@@ -45,10 +44,10 @@ try {
   // #1857 批 4：几何重排 / onLoad 收进 DialogFrameBase，断言作用域随之扩到基类
   const frameBase = read("assets/ui/components/dialogs/DialogFrameBase.ts");
 
-  // 契约节点名从 frame.ts 解析（单一真相，测试不手抄节点名）
+  // 契约节点名从 DialogFrame.ts 组件源码解析（#1895 自 configs/layout/dialogs/frame.ts 迁入；单一真相，测试不手抄节点名）
   const contractOf = (name) => {
-    const m = new RegExp(`export const ${name} = \\{[\\s\\S]*?nodes: \\{([\\s\\S]*?)\\n  \\},`).exec(frameConfig);
-    if (!m) throw new Error(`frame.ts 缺 ${name} 契约`);
+    const m = new RegExp(`export const ${name} = \\{[\\s\\S]*?nodes: \\{([\\s\\S]*?)\\n  \\},`).exec(frameComponent);
+    if (!m) throw new Error(`DialogFrame.ts 缺 ${name} 契约`);
     const entries = [...m[1].matchAll(/(\w+): ("[^"]+")/g)];
     return Object.fromEntries(entries.map(([_, k, v]) => [k, JSON.parse(v)]));
   };

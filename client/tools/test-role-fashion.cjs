@@ -13,7 +13,6 @@
  */
 const fs = require("fs");
 const path = require("path");
-const { dialogsSourceFor } = require("./lib/layout-dialogs-src.cjs");
 
 let passed = 0;
 const failures = [];

@@ -27,7 +27,7 @@ const { MAP_TELEPORT, MAP_TELEPORT_PARTS, addMapGroupBlock } = require("./lib/ma
 const { addGlassPanel } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-/** 弹窗外壳缺省尺寸（configs/layout/dialogs/frame.ts 的 dialogFrame.size = 600×500） */
+/** 弹窗外壳缺省尺寸（dialog-builder.ts 的 DIALOG_FRAME_SIZE = 600×500，#1863 起） */
 const PANEL_MD = { width: 600, height: 500 };
 
 /**

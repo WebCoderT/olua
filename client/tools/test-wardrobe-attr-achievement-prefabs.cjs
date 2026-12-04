@@ -103,7 +103,8 @@ try {
   const characterConfig = read("assets/configs/character.ts");
   const fashionDialogSrc = read("assets/ui/components/dialogs/FashionDialog.ts");
   const detailDialogSrc = read("assets/ui/components/dialogs/SkillDetailDialog.ts");
-  const achievementConfig = read("assets/configs/layout/dialogs/achievement.ts");
+  const achievementLayoutSrc = read("assets/ui/components/dialogs/AchievementDialog.ts");
+  const achievementBodySrc = read("assets/ui/components/dialogs/AchievementBody.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
@@ -181,22 +182,22 @@ try {
 
   // 成就窗
   const ACH = {
-    width: num(achievementConfig, /size: new Size\((\d+), \d+\)/, "ach.size.width"),
-    height: num(achievementConfig, /size: new Size\(\d+, (\d+)\)/, "ach.size.height"),
-    tabY: num(achievementConfig, /tabs: \{\n    y: (-?\d+),/, "ach.tabs.y"),
-    tabWidth: num(achievementConfig, /tabs: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.tabs.width"),
-    tabHeight: num(achievementConfig, /tabs: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.tabs.height"),
-    tabFontSize: num(achievementConfig, /tabs: \{[\s\S]*?fontSize: T\.fontSize\.f(\d+)/, "ach.tabs.fontSize"),
-    summaryY: num(achievementConfig, /summary: \{\n    position: new Vec2\(\d+, (-?\d+)\)/, "ach.summary.y"),
-    summaryWidth: num(achievementConfig, /summary: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.summary.width"),
-    summaryHeight: num(achievementConfig, /summary: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.summary.height"),
-    listY: num(achievementConfig, /list: \{\n    name: "achievement_list",\n    position: new Vec2\(\d+, (-?\d+)\)/, "ach.list.y"),
-    listWidth: num(achievementConfig, /list: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.list.width"),
-    listHeight: num(achievementConfig, /list: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.list.height"),
+    width: num(achievementLayoutSrc, /size: new Size\((\d+), \d+\)/, "ach.size.width"),
+    height: num(achievementLayoutSrc, /size: new Size\(\d+, (\d+)\)/, "ach.size.height"),
+    tabY: num(achievementLayoutSrc, /tabs: \{\n    y: (-?\d+),/, "ach.tabs.y"),
+    tabWidth: num(achievementLayoutSrc, /tabs: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.tabs.width"),
+    tabHeight: num(achievementLayoutSrc, /tabs: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.tabs.height"),
+    tabFontSize: num(achievementLayoutSrc, /tabs: \{[\s\S]*?fontSize: T\.fontSize\.f(\d+)/, "ach.tabs.fontSize"),
+    summaryY: num(achievementLayoutSrc, /summary: \{\n    position: new Vec2\(\d+, (-?\d+)\)/, "ach.summary.y"),
+    summaryWidth: num(achievementLayoutSrc, /summary: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.summary.width"),
+    summaryHeight: num(achievementLayoutSrc, /summary: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.summary.height"),
+    listY: num(achievementLayoutSrc, /list: \{\n    name: "achievement_list",\n    position: new Vec2\(\d+, (-?\d+)\)/, "ach.list.y"),
+    listWidth: num(achievementLayoutSrc, /list: \{[\s\S]*?size: new Size\((\d+), \d+\)/, "ach.list.width"),
+    listHeight: num(achievementLayoutSrc, /list: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "ach.list.height"),
     /** 成就行行距 = layout.row.gap = T.spacing.sp3（令牌是数值来源，layout 引用它） */
     rowGap: num(tokensConfig, /sp3: (\d+),/, "spacing.sp3"),
   };
-  const achTabColumns = /columns: \[(-?\d+), (\d+), (\d+)\]/.exec(achievementConfig);
+  const achTabColumns = /columns: \[(-?\d+), (\d+), (\d+)\]/.exec(achievementLayoutSrc);
   const ACH_TAB_COLUMNS = achTabColumns ? [Number(achTabColumns[1]), Number(achTabColumns[2]), Number(achTabColumns[3])] : null;
 
   const TYPES = {
@@ -456,7 +457,7 @@ try {
       body: "AchievementBody",
       dialog: "AchievementDialog",
       field: "achievementDialogPrefab",
-      contract: contractOf(achievementConfig, "achievementDialogPrefab"),
+      contract: contractOf(achievementBodySrc, "achievementDialogPrefab"),
       width: ACH.width,
       height: ACH.height,
     },
