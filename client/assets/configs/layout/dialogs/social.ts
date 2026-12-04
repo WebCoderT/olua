@@ -1,197 +1,12 @@
 /**
- * 社交线弹窗（行会 / 社交 / 举报 / 聊天 / 组队）布局
+ * 社交线弹窗（社交 / 举报 / 聊天 / 组队 / 排行榜）布局
  *
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2），数值与注释原样保留。
+ * 行会布局与契约已内联进 GuildPanel.ts / GuildBody.ts（#1883）。
  */
-import { Color, Size, Vec2 } from "cc";
+import { Size, Vec2 } from "cc";
 import { T } from "../tokens";
 
-export const guildDialogLayout = {
-  name: "guild_dialog",
-  title: "社 交",
-  /**
-   * 未加入：一句门槛说明 + 「帮会名 + 创建帮会」+ 全部帮会列表
-   *
-   * 列表不是固定视口，而是 `body` 那条滚动区里的一段（`SocialSection.prefab` 实例）——
-   * 行多了整体滚，段落随行数长高。
-   */
-  guest: {
-    hint: { position: new Vec2(0, 121), size: new Size(528, 22), fontSize: T.fontSize.f12, color: T.text[2] },
-    nameInput: { position: new Vec2(-60, 88), size: new Vec2(360, 34), placeholder: "输入帮会名（2~12 字）" },
-    createButton: { name: "guild_create_button", text: "创建帮会", position: new Vec2(195, 88), size: new Size(123, 36), fontSize: T.fontSize.f14 },
-  },
-  /** 已加入：`g-head` + 公告条（`GuildMemberTop.prefab`）+ 成员 / 待审批两段 */
-  member: {
-    /** 帮会名（f18 金）+ 人数职位（f11 灰，右对齐）+ 底边 1px 线 */
-    head: { size: new Size(558, 37), nameFontSize: T.fontSize.f18, summaryFontSize: T.fontSize.f11, summaryColor: T.text[3] },
-    /** 公告条（稿 `.notice-bar`：暗底 + line-1 描边 + r-2） */
-    notice: { size: new Size(558, 42), fontSize: T.fontSize.f12, color: T.text[2] },
-    noticeInput: { position: new Vec2(-44, 0), size: new Vec2(380, 30), placeholder: "输入新公告（0~200 字）" },
-    saveButton: { name: "guild_notice_save_button", text: "保存" },
-    /**
-     * 退出 / 解散二选一（帮主只能解散、成员只能退出），一律摆 singleButtonPosition
-     *
-     * 稿 13 是页脚一枚 **danger 主档**键（`.panel-foot .btn.btn--danger`，100×36）。
-     */
-    leaveButton: { name: "guild_leave_button", text: "退出帮会", small: false },
-    disbandButton: { name: "guild_disband_button", text: "解散帮会", small: false },
-    /** 只剩一个按钮时（帮主只能解散、成员只能退出）居中摆放 */
-    singleButtonPosition: new Vec2(0, -203),
-    /** 页脚键尺寸（稿 13 `.panel-foot .btn`：100×36，**不是** 123 宽的中档键） */
-    singleButtonSize: new Size(100, 36),
-  },
-  /** 正文滚动区（与社交窗四页同口径：顶 132 / 底 −176） */
-  body: { position: new Vec2(0, -22), size: new Size(558, 308) },
-  /** 页脚带（稿 `.panel-foot`：598×53，贴面板下沿） */
-  foot: { position: new Vec2(0, -202.5), size: new Size(598, 53) },
-  /**
-   * 列表行（帮会列表 / 成员 / 待审批三处共用 `SocialRow.prefab`）
-   *
-   * 外观（底色 / 描边 / 圆角 / 字号 / 列位 / 自己那一行的金边）全部烘在
-   * `ui/prefabs/dialogs/SocialRow.prefab` 里 —— 这里只留**几何口径**给守点与生成器对齐，
-   * 运行时一个像素都不改（#1810）。
-   *
-   * 稿 13 的行：558×52，底色 `rgba(0,0,0,.24)`、描边 `--line-1`；左侧 28 头像（可无）+
-   * 两行文字（名 14 / 说明 12），右侧动作键右对齐（56×24，间距 4）。
-   */
-  row: {
-    size: new Size(558, 52),
-    /** 行底色 / 描边 / 自己的那一行的高亮描边与左侧金条 */
-    fill: T.overlay.rowFill,
-    border: T.line[1],
-    selfBorder: T.gold[2],
-    selfBar: T.gold[3],
-    selfBarWidth: 2,
-    /** 行内文字：主名 / 次要信息 */
-    nameFontSize: T.fontSize.f14,
-    metaFontSize: T.fontSize.f12,
-    metaColor: T.text[3],
-    nameColor: T.text[1],
-    nameTagColor: T.jade,
-    /** 行内 label 尺寸 / 空态行高（#1115 批次 3 收编组件内联） */
-    nameSize: new Size(250, 22),
-    metaSize: new Size(250, 18),
-    countSize: new Size(90, 18),
-    emptyHeight: 32,
-    radius: T.radius.r2,
-    /** 行内边距与间距（稿 `.row{padding:0 10px;gap:12px}`） */
-    padX: T.spacing.sp5,
-    gap: T.spacing.sp6,
-    /** 头像（稿 `.avt--sm` 28×28，圆角 2，金边） */
-    avatar: { size: new Size(28, 28), fontSize: T.fontSize.f12, radius: T.radius.r2, fill: new Color(58, 44, 26, 255), border: T.gold[2] },
-    /** 行内各列的中心 x（相对行中心）：名字块 / 动作键右起第 1~4 枚（右缘贴 11px） */
-    columns: {
-      name: -44,
-      meta: -44,
-      extra: 90,
-      action: 240,
-      action2: 180,
-      action3: 120,
-      action4: 60,
-    },
-    /** 动作键（稿 `.btn--xs` 56×24 / f10 / 间距 4） */
-    action: { size: new Size(56, 24), fontSize: T.fontSize.f10, gap: T.spacing.sp2 },
-    /** 职位角标（稿 `.badge--gold` 32×18） */
-    badge: { size: new Size(32, 18), fontSize: T.fontSize.f10, radius: 9 },
-    /** 「好友」标签（稿 `.tag--jade` 22 高 / f11） */
-    tag: { height: 22, fontSize: T.fontSize.f11, radius: T.radius.r2, gap: T.spacing.sp1 },
-  },
-  /** 文案（状态提示与按钮，集中在这里避免散在组件里） */
-  texts: {
-    guestHint: "你还没有加入帮会：可以自己创建一个，或申请加入下面任意一个",
-    guestHintWithCost: "建帮需 {need}，也可以直接申请加入下面的帮会",
-    /** 建帮门槛的两个分句 + 连接符（门槛数值来自快照，单位词留在这里） */
-    createNeedLevel: "{level} 级",
-    createNeedBindGold: "{amount} 绑定元宝",
-    createNeedJoin: " + ",
-    /**
-     * 三个段落标题**不带计数**（稿 `.sec-t`：`<b>成员</b><span>42 / 60</span><i></i>`）
-     *
-     * 计数是段落自己那一颗 `sec_count`（`SocialSection.setCount`）—— 标题里再写一遍
-     * `（{count}）` 就成了两处口径，而且段落标题是烘进 prefab 的静态文案，没人填这个坑，
-     * 客户端里会原样显示「成员（count/limit）」。
-     */
-    listTitle: "全部帮会",
-    listEmpty: "还没有人创建帮会，你可以是第一个",
-    nameRule: "帮会名要 {min}~{max} 个字",
-    rowLeader: "帮主 {leader}",
-    rowMembers: "{count} 人",
-    applyButton: "申请",
-    applyDone: "已申请",
-    memberTitle: "成员",
-    memberEmpty: "（没有成员）",
-    memberMeta: "{level} 级 · {rank}",
-    /** 自己那一行名字后缀（同列表里要一眼认出自己） */
-    selfSuffix: "（我）",
-    applicantTitle: "待审批",
-    applicantTitleLocked: "待审批（只有帮主和副帮主能看到）",
-    applicantEmpty: "（没有待审批的申请）",
-    applicantEmptyLocked: "（你的职位看不到申请）",
-    applicantMeta: "{level} 级",
-    applicantMetaWithMessage: "{level} 级 · {message}",
-    noticePrefix: "公告：{notice}",
-    noticeNone: "公告：（暂无）",
-    summary: "{count}/{limit} 人 · 我的职位：{rank}",
-    accept: "通过",
-    reject: "拒绝",
-    kick: "踢出",
-    transfer: "转让",
-    /** 任命 / 卸任副帮主（#871；同一个按钮按目标当前职位换字，所以两个字都得短） */
-    appoint: "任命",
-    demote: "卸任",
-    appointedTip: "已任命为副帮主",
-    demotedTip: "已卸任副帮主",
-    noticeSaved: "公告已更新",
-    createdTip: "帮会创建成功",
-    appliedTip: "申请已提交，等待帮主审批",
-    leftTip: "已退出帮会",
-    disbandedTip: "帮会已解散",
-    kickedTip: "已把对方踢出帮会",
-    transferredTip: "帮主已转让",
-    /** 二次确认（不可恢复 / 影响他人的操作都要先问一句） */
-    confirmLeaveTitle: "退出帮会",
-    confirmLeaveText: "确定退出「{name}」吗？退出后要重新申请才能回来",
-    confirmDisbandTitle: "解散帮会",
-    confirmDisbandText: "确定解散「{name}」吗？成员与待审批申请会一并清除，不可恢复",
-    confirmKickTitle: "踢出成员",
-    confirmKickText: "确定把「{name}」踢出帮会吗？",
-    confirmTransferTitle: "转让帮主",
-    confirmTransferText: "确定把帮主转给「{name}」吗？你会变成普通成员，且自己无法撤回",
-  },
-};
-
-/**
- * 帮会页**本体** prefab 的节点契约（#1620 批 4c；#1853 按稿 13 重做）
- *
- * 结构在 `ui/prefabs/dialogs/GuildPanel.prefab`（`GuildBody` 的 @property 承载引用）。
- * 它是**内嵌页**不是弹窗：没有外壳、没有 `editor_preview`，根尺寸取 `socialDialogLayout.size`。
- * 两形态（`guild_guest` / `guild_member`）互为模板 —— 默认亮未加入那块。
- *
- * 正文三件（`guild_member_top` / `guild_member_section` / `guild_applicant_section`）都是
- * **嵌套实例**：稿里它们属于 `.panel-body.scroll`（跟着列表一起滚），而滚动区内容的孩子
- * 只能是嵌套实例（见 `SocialSection`）。行本身是数据驱动的，不在契约里。
- */
-export const guildPanelPrefab = {
-  name: "GuildPanel",
-  nodes: {
-    guestForm: "guild_guest",
-    memberForm: "guild_member",
-    guestHint: "guild_guest_hint",
-    nameSlot: "guild_name_input_slot",
-    createButton: "guild_create_button",
-    listScroll: "guild_list_scroll",
-    listSection: "guild_list_section",
-    memberScroll: "guild_member_scroll",
-    top: "guild_member_top",
-    memberSection: "guild_member_section",
-    applicantSection: "guild_applicant_section",
-    /** 退出 / 解散同点摆位（服务端 canDisband 决定亮哪一枚） */
-    leaveButton: "guild_leave_button",
-    disbandButton: "guild_disband_button",
-  },
-};
-
-//#endregion
 
 //#region 社交弹窗（#389：帮会 / 好友 / 敌人 / 附近四个页签）
 
@@ -199,7 +14,7 @@ export const guildPanelPrefab = {
  * 社交弹窗布局
  *
  * **四页共用一个框**：页签在标题下方一行，内容区由 SocialDialog 按页挂载 ——
- * 「帮会」页沿用 `guildDialogLayout` 的坐标（那份坐标是按 500 高的框调的，
+ * 「帮会」页沿用 GuildPanel.ts 内联 layout 的坐标（#1883 迁入；那份坐标是按 500 高的框调的，
  * 这里把框加到 560 高，页签正好塞进多出来的 60 里，帮会页一个字都不用挪）。
  *
  * 好友页有**三段列表**（别人加我 / 我的好友 / 我发出的），所以每段都给了固定高度；
