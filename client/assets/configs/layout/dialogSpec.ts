@@ -69,7 +69,7 @@ export const uiPageSpec: readonly UiPageSpec[] = [
   { page: "07", screen: "07-skill", name: "技能列表", form: "modal", size: [520, 380], asset: "dialogs/SkillListDialog.prefab", config: "dialogs/character.ts" },
   { page: "07", screen: "07-skill", name: "技能详情", form: "modal", size: [600, 520], asset: "dialogs/SkillDetailDialog.prefab", config: "dialogs/character.ts" },
   { page: "08", screen: "08-mall", name: "商城", form: "modal", size: [600, 480], asset: "dialogs/MallDialog.prefab" },
-  { page: "09", screen: "09-mail", name: "消息中心", form: "modal", size: [600, 480], asset: "dialogs/MailDialog.prefab", config: "dialogs/mail.ts" },
+  { page: "09", screen: "09-mail", name: "消息中心", form: "modal", size: [600, 480], asset: "dialogs/MailDialog.prefab" },
   { page: "10", screen: "10-announcement", name: "公告板", form: "modal", size: [600, 480], asset: "dialogs/AnnouncementBoardDialog.prefab", config: "dialogs/system.ts" },
   { page: "10", screen: "10-announcement", name: "进服强提示", form: "modal", size: [600, 460], panelNode: "announcement_notice_panel", asset: "dialogs/AnnouncementNoticeDialog.prefab", config: "dialogs/system.ts" },
   { page: "11", screen: "11-quest", name: "任务", form: "modal", size: [600, 480], asset: "dialogs/QuestDialog.prefab", config: "dialogs/system.ts" },
