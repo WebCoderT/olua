@@ -12,8 +12,8 @@
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`：
  * prefab 只留真实静态件，技能列表的滚动框里放一枚 `SkillRow` 实例当静态样板。
  *
- * 几何与配色：prefab 为视觉真相源（#1869 起 warehouseDialogLayout 配置已删，
- * character.ts 的 skillList / economy.ts 的 autoUse 尚未迁移），本文件只做
+ * 几何与配色：prefab 为视觉真相源（#1869 起 warehouseDialogLayout、#1871 起 autoUseDialogLayout
+ * 配置已删，character.ts 的 skillList 尚未迁移），本文件只做
  * 落盘需要的常量快照（与批 2b / 2c 同一口径）。
  *
  * 用法：node client/tools/gen-simple-list-dialog-prefabs.cjs
@@ -100,7 +100,7 @@ function buildSkillList() {
 
 //#endregion
 
-//#region AutoUseDialog（economy.ts 的 autoUseDialogLayout）
+//#region AutoUseDialog（#1871 起配置已删，快照常量即几何真相）
 /**
  * 自动使用：说明行 + 三列勾选清单（滚动）+ 空态
  *

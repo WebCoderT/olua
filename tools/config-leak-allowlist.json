@@ -211,6 +211,18 @@
       "rule": "cn",
       "match": "@property 引用不全",
       "reason": "prefab 被改坏（@property 引用缺失）时的抛错（#1818）：只进开发者控制台，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/dialogs/AutoRecycleDialog.ts",
+      "rule": "tunable",
+      "match": "list: { width: 478",
+      "reason": "#1871 内联自 configs/layout 的部位×等级段清单几何（appendCheckGrid 入参，一行三列）：与 gen-grid-dialog-prefabs 的 AutoRecycleDialog region 快照同源、由 test-grid 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
+    },
+    {
+      "file": "ui/components/dialogs/AutoUseDialog.ts",
+      "rule": "tunable",
+      "match": "list: { name: \"auto_use_list\"",
+      "reason": "#1871 内联自 configs/layout 的勾选网格几何（appendCheckGrid 入参，一行三列）：与 gen-simple-list-dialog-prefabs 的 AutoUseDialog region 快照同源、由 test-simple-list 守点对照锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量，后续随窗体 prefab 化再烘进 prefab。"
     }
   ]
 }

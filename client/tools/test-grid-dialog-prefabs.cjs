@@ -80,11 +80,12 @@ try {
   const gameScene = read("assets/scenes/Game.scene");
 
   // 三个布局块（只取尺寸 / 关键件位置 —— 它们决定摆放，不决定外观）
-  // #1869：bagDialogLayout 配置已删，背包几何改读 gen-grid-dialog-prefabs 的 BagDialog region 快照
+  // #1869：bagDialogLayout 配置已删；#1871：autoRecycleDialogLayout 配置已删，
+  // 背包 / 自动回收几何改读 gen-grid-dialog-prefabs 的 region 快照
   const genGridSrc = read("tools/gen-grid-dialog-prefabs.cjs");
   const bagGen = sliceOf(genGridSrc, "BagDialog");
+  const recycleGen = sliceOf(genGridSrc, "AutoRecycleDialog");
   const fashionBlock = blockOf(characterConfig, "fashionDialogLayout");
-  const recycleBlock = blockOf(economyConfig, "autoRecycleDialogLayout");
   const gridBlock = blockOf(panelsConfig, "bagGridLayout");
   /** 文案表（按钮字必须与 texts.ts 同源，不许 prefab 里另写一份） */
   const textsConfig = read("assets/configs/texts.ts");
@@ -131,20 +132,24 @@ try {
     listHeight: num(fashionBlock, /list: \{ name: "fashion_list", position: new Vec2\(0, -?\d+\), size: new Size\(\d+, (\d+)\)/, "list.size.height"),
     columns: num(fashionBlock, /columns: (\d+),/, "card.columns"),
   };
+  // 自动回收：生成器快照 W/H/HINT/LIST/BUTTON（#1871 起配置已删，生成器是落盘真相）
   const recycle = {
-    width: num(recycleBlock, /size: new Size\((\d+), \d+\)/, "autoRecycleDialogLayout.size.width"),
-    height: num(recycleBlock, /size: new Size\(\d+, (\d+)\)/, "autoRecycleDialogLayout.size.height"),
-    hintY: num(recycleBlock, /hint: \{ y: (-?\d+),/, "hint.y"),
-    hintWidth: num(recycleBlock, /hint: \{ y: -?\d+, fontSize: [^,]+, color: [^,]+, width: (\d+),/, "hint.width"),
-    listY: num(recycleBlock, /name: "auto_recycle_list",\n    position: new Vec2\(0, (-?\d+)\)/, "list.y"),
-    listWidth: num(recycleBlock, /name: "auto_recycle_list",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\((\d+),/, "list.size.width"),
-    listHeight: num(recycleBlock, /name: "auto_recycle_list",\n    position: new Vec2\(0, -?\d+\),\n    size: new Size\(\d+, (\d+)\)/, "list.size.height"),
-    padding: num(recycleBlock, /padding: (\d+),\n    rowHeight/, "list.padding"),
-    buttonX: num(recycleBlock, /recycleButton: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "recycleButton.x"),
-    buttonY: num(recycleBlock, /recycleButton: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "recycleButton.y"),
+    width: num(recycleGen, /const W = (\d+);/, "W"),
+    height: num(recycleGen, /const H = (\d+);/, "H"),
+    hintY: num(recycleGen, /const HINT = \{ x: -?\d+, y: (-?\d+),/, "HINT.y"),
+    hintWidth: num(recycleGen, /const HINT = \{ x: -?\d+, y: -?\d+, width: (\d+),/, "HINT.width"),
+    listY: num(recycleGen, /const LIST = \{ width: \d+, height: \d+, x: -?\d+, y: (-?\d+),/, "LIST.y"),
+    listWidth: num(recycleGen, /const LIST = \{ width: (\d+),/, "LIST.width"),
+    listHeight: num(recycleGen, /const LIST = \{ width: \d+, height: (\d+),/, "LIST.height"),
+    padding: num(recycleGen, /const LIST = \{ width: \d+, height: \d+, x: -?\d+, y: -?\d+, padding: (\d+),/, "LIST.padding"),
+    buttonX: num(recycleGen, /const BUTTON = \{ x: (-?\d+),/, "BUTTON.x"),
+    buttonY: num(recycleGen, /const BUTTON = \{ x: -?\d+, y: (-?\d+),/, "BUTTON.y"),
   };
-  // 自动回收按钮尺寸在代码里是字面量 160×36（layout 只放位置 + 超时）
-  const recycleButtonSize = { width: 160, height: 36 };
+  // 自动回收按钮尺寸 = 生成器快照 BUTTON.width/height（160×36，与旧工厂一致）
+  const recycleButtonSize = {
+    width: num(recycleGen, /const BUTTON = \{ x: -?\d+, y: -?\d+, width: (\d+),/, "BUTTON.width"),
+    height: num(recycleGen, /const BUTTON = \{ x: -?\d+, y: -?\d+, width: \d+, height: (\d+) \}/, "BUTTON.height"),
+  };
 
   const TYPES = {
     fillRect: compressUuid(JSON.parse(read("assets/ui/components/common/FillRect.ts.meta")).uuid),
@@ -476,7 +481,7 @@ try {
 
   check("自动回收缺件 fail fast（#1857 批 2）", !/private buildLegacy\(/.test(dialogSources.recycle) && /throw new Error\([\s\S]*fail fast/.test(dialogSources.recycle));
   check("自动回收清单读 Body 的内容容器", /const content = this\.listContent;/.test(dialogSources.recycle));
-  check("自动回收不再按名字从弹窗取滚动区（prefab 下取不到）", !/getChildByName\(autoRecycleDialogLayout\.list\.name\)/.test(dialogSources.recycle));
+  check("自动回收不再按名字从弹窗取滚动区（prefab 下取不到）", !/getChildByName\("auto_recycle_list"\)/.test(dialogSources.recycle));
   check("自动回收按钮文案走两条路径", /private setRecycleText\(text: string\)/.test(dialogSources.recycle));
   check("自动回收开关仍是运行时 CheckRow", /new CheckRow\(/.test(dialogSources.recycle));
 
