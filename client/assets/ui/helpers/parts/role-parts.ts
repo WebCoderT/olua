@@ -11,7 +11,7 @@ import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
 import VectorBarBridge from "../../components/common/VectorBarBridge";
 import { type VectorIconShape } from ".././VectorIcon";
-import { icons } from "../../../configs/layout/icons";
+import { icons } from "../../../configs/icons";
 import { getText } from "../../../configs/texts";
 import { BottomNavItem } from "../../../configs/bottomNav";
 import { Role } from "../../../entities/Role";
@@ -351,7 +351,7 @@ export function createRoleFrameSprite(name: string) {
    * @returns 文字 Label 与是否未解锁（组件点击时据此提示等级）
    */
   /**
-   * 底部导航 key → 描边图标（data 见 configs/layout/icons.ts，逐字抄设计稿）
+   * 底部导航 key → 描边图标（data 见 configs/icons.ts（#1907 迁入），逐字抄设计稿）
    *
    * 未知 key 返回空形状（画不出东西，但不崩）——新增导航入口时记得在这里补一条
    */

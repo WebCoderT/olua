@@ -1,5 +1,5 @@
 import { Size, Vec2 } from "cc";
-import { uiImages } from "./layout/images";
+import { uiImages } from "./images";
 import { T } from "./layout/tokens";
 
 /**

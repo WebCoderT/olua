@@ -4,7 +4,7 @@ import { Color, Graphics, Node, Size } from "cc";
  * 矢量图标（#1075 尾批：HUD 里的描边小图标）
  *
  * 图标数据是 **design/olua-ui 里 24×24 内联 SVG 的原始路径**（`fill="none"` + `stroke` 描边风格），
- * 见 `configs/layout/icons.ts`。这里只做一件事：把 SVG path 的 `d` 画到 Cocos 的 Graphics 上。
+ * 见 `configs/icons.ts`（#1907 自 layout/ 迁入）。这里只做一件事：把 SVG path 的 `d` 画到 Cocos 的 Graphics 上。
  *
  * 口径：
  * - 视图 24×24，圆心在 (12,12)；SVG 的 y 轴向下、Cocos 向上，绘制时统一翻成 `(x-12, 12-y)`
@@ -262,7 +262,7 @@ function sampleArc(
 /**
  * 在节点上画一枚图标（直角视图 24×24 → size 像素）
  * @param node 目标节点（调用方已设好 UITransform 尺寸）
- * @param shape 图标数据（configs/layout/icons.ts）
+ * @param shape 图标数据（configs/icons.ts）
  * @param size 图标实际边长（像素）
  * @param color 描边色
  * @param stroke 描边线宽（24 视图下的值，默认 1.7，与稿一致）
