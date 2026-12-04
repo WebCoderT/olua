@@ -63,7 +63,7 @@ const GROWTH_ENTRIES = [
 /** 快捷键按键名（`role.shortcutKeys` 的显示名，1~9、0；#1839 稿 10 格） */
 const SLOT_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"];
 
-// —— 逐值几何（口径见 configs/layout/hud.bottomBarLayout 头注释，#1839 稿实测）——
+// —— 逐值几何（原 configs/layout/hud.bottomBarLayout 口径，#1839 稿实测；配置已随 #1859 删）——
 /** 功能按钮横排：6×44 + 5×6 = 294，第 i 颗中心 x = -125 + 50i（相对 NavBar 中心） */
 const navX = (i) => -125 + 50 * i;
 /** 快捷键横排：10×44 + 9×4 = 476，第 i 格中心 x = -216 + 48i（相对 ShortcutBar 中心） */

@@ -23,13 +23,42 @@ import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
-import { bottomBarLayout, createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
+import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleShowLayout, equipmentSlotLayout, roleSelectorLayout, roleInfoDialogLayout, T } from "../../../configs/hudLayout";
 import { createToneButton } from "./dialog-builder";
 import GlassPanel from "../../components/common/GlassPanel";
 
 const ROLE_PREVIEW_EFFECT_SUFFIX = "_select_effect";
 
 const ROLE_PREVIEW_SHOW_SUFFIX = "_show_animation";
+
+/**
+ * 球体皮肤（原 configs/layout/hud.bottomBarLayout.orb，#1859 内联）：
+ * 稿 `.orb` 四层结构的绘制参数 —— Graphics 没有径向渐变，球腔用「深底 + 几层偏心柔光圆」
+ * 近似（圆心抬 sheenCenterY，最大半径恰好落在金环内沿，不溢出球外）。
+ * 这些是 Graphics 绘制指令（不进 prefab，#1572），唯一去处就是代码；球的尺寸 / 液面颜色
+ * 仍以 RoleOrb.prefab 的槽位与 @property 为准。
+ */
+const ORB_SKIN = {
+  /** 外环宽（稿 border 2px） */
+  rim: T.border.widthStrong,
+  /** 柔光圆心抬高（px，稿 radial 圆心在 50% 34%） */
+  sheenCenterY: 6,
+  /** 柔光层：scale 是相对「环内半径 − 抬高量」的比例 */
+  sheen: [
+    { scale: 1, color: T.surface[2], alpha: 255 },
+    { scale: 0.62, color: T.surface[3], alpha: 190 },
+    { scale: 0.3, color: T.surface[4], alpha: 130 },
+  ],
+  /** 液面内缩（稿 `.orb-fill{inset:5px}`） */
+  liquidInset: 5,
+  /** 液面上沿黑圈（稿 `.orb::after{inset:6px}`，2px 描边才渲染得出来） */
+  ringInset: 6,
+  ringWidth: 2,
+  /** 液面竖向渐变的切条数（同一个 Graphics，DrawCall 不变） */
+  gradientSteps: 16,
+  /** 渐变深端停靠位置（稿 70% 之后不再变暗） */
+  gradientStop: 0.7,
+};
 
 /**
  * 角色预览容器下的三个子节点名后缀（都由预览名派生）：
@@ -436,8 +465,8 @@ export function useMonsterAnimation(name: string, node: Node, dirSrc: string, sp
 
   /**
    * 创建血量/魔法值文字零件
-   * 位置/尺寸/字号由调用方传自各自球布局的 text（见 hudLayout.bottomBar.hpOrb.text / mpOrb.text，
-   * 坐标相对球心），默认值仅是兜底
+   * 位置/尺寸/字号由调用方传（血/蓝两球的文字样式烘在 BottomBar.prefab 的球槽上，坐标相对球心），
+   * 默认值仅是兜底
    */
 export function createHpText(text: string, position: Vec2 = new Vec2(), size: Size = new Size(120, 10), name = "hp_text", fontSize = 12) {
     const node = UiHelper.createLabel(name, text, T.text[1], fontSize, position, size);
@@ -479,8 +508,8 @@ export function createRoundOrb(
     size: Size,
     fillTop: Color,
     fillBottom: Color,
-    skin: typeof bottomBarLayout.orb = bottomBarLayout.orb,
   ): { node: Node; setProgress: (p: number) => void } {
+    const skin = ORB_SKIN;
     const radius = size.width / 2;
     const node = UiHelper.createNode("orb", position, size);
     const rim = skin.rim;

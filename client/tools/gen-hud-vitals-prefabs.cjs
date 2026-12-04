@@ -28,7 +28,7 @@ const EXP = {
   percent: { w: 26, h: 12, fontSize: 10 },
   gap: 8,
 };
-/** 血球 / 蓝球（`bottomBarLayout.hpOrb` 与 `mpOrb` 同尺寸同文字位置） */
+/** 血球 / 蓝球（几何逐值硬编码：血/蓝两球同尺寸同文字位置，原 bottomBarLayout.hpOrb/mpOrb 已随 #1859 删） */
 const ORB = {
   size: 90,
   value: { w: 120, h: 14, fontSize: 14 },

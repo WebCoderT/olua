@@ -15,7 +15,7 @@ import { markClickThrough } from "../../utils/input/UiHit";
 import LayerManager from "../../core/LayerManager";
 import MessageLogStore from "../../core/MessageLogStore";
 import type { MessageLogCategory } from "../../core/MessageLogStore";
-import { roleInfoBarLayout, tipsLayout, T, uiTheme } from "../../../configs/hudLayout";
+import { tipsLayout, T, uiTheme } from "../../../configs/hudLayout";
 import { createGlassPlate } from "./dialog-builder";
 import { createVectorDot } from "./role-parts";
 
@@ -192,12 +192,19 @@ export function createSkillEffect(name: string): Node {
   }
 
   /**
+   * 状态图标尺寸（26×26，稿 `.buff` 带金线框；#1859 起为常量 —— 原
+   * roleInfoBarLayout.statusBar.iconSize 已删，口径与 RoleInfoBar.prefab 的
+   * `StatusIcons` 容器一致：26×3 行 + 间距 = 86 高）
+   */
+  const STATUS_ICON_SIZE = new Size(26, 26);
+
+  /**
    * 创建状态图标零件（头像下方状态图标条的一项，见 ui/components/hud/StatusIconBar）
    * 图标来源为状态配置（configs/status 的 icon，resources 下精灵路径）；
-   * 稿 `.buff` 是 26×26 的深褐小方块 + 1px line-3 金线框，图标缩在内侧（28 → 26 后留 2px 边）
+   * 深褐小方块 + 1px line-3 金线框，图标缩在内侧（26 → 20 后留边）
    */
 export function createStatusIcon(badge: StatusBadge): Node {
-    const size = roleInfoBarLayout.statusBar.iconSize;
+    const size = STATUS_ICON_SIZE;
     const node = UiHelper.createNode(`status_icon_${badge.id}`, new Vec2(), size);
     node.addChild(createGlassPlate("status_plate", size, T.radius.r1, T.line[3], T.surface[2]));
     node.addChild(UiHelper.createSprite("status_art", badge.icon, new Vec2(), new Size(size.width - 6, size.height - 6)));
