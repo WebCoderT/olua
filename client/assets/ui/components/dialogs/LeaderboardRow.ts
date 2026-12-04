@@ -3,7 +3,7 @@ import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property, executeInEditMode } = _decorator;
 
-/** 行绘制规格（= `leaderboardDialogLayout.row`，apply() 从 configs 覆写 —— configs 是唯一来源） */
+/** 行绘制规格（= LeaderboardDialog 内联 layout 的 `row`，apply() 覆写 —— 组件内联 layout 是唯一来源） */
 export interface LeaderboardRowSpec {
   size: Size;
   fill: Color;
@@ -35,7 +35,7 @@ export interface LeaderboardRowSpec {
  * 运行时按榜单 entries 实例化 N 份（#1387 GrowthEntryButton 同款口径）。
  *
  * **外观规格走 configs 覆写（#1436 ListRow 同款）**：prefab 的 @property 是 token 缺省
- * （仅编辑器预览），运行时 `apply(leaderboardDialogLayout.row, …)` 整套覆写 —— configs 是
+ * （仅编辑器预览），运行时 `apply(layout.row, …)` 整套覆写 —— LeaderboardDialog 内联 layout 是
  * 唯一来源（rank/name/meta 列几何有 #477 的bbox 口径注释，留在 configs 里别搬进 prefab）。
  * 底板画法与 createRoundedPanel 逐行一致（1px 描边实机不渲染 → 先描边色铺满再内缩填底色）；
  * 「我自己那一行」换 selfFill/selfBorder、「前三名」名次数字换金色，都由 apply 的 isMe /
@@ -66,7 +66,7 @@ export default class LeaderboardRow extends Component {
   @property
   public isMe: boolean = false;
 
-  // ── 绘制规格（token 缺省 = 编辑器预览值；apply 被 leaderboardDialogLayout.row 覆写） ──
+  // ── 绘制规格（token 缺省 = 编辑器预览值；apply 被内联 layout 的 row 覆写） ──
   @property
   public fill: Color = T.surface[1].clone();
   @property

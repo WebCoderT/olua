@@ -1,7 +1,7 @@
-import {EventTouch, instantiate, Node, UITransform} from "cc";
+import { EventTouch, Node, Size, UITransform, Vec2, instantiate } from "cc";
+import { T } from "../../../configs/layout/tokens";
 
 import GameUiHelper from "../../helpers/GameUiHelper";
-import { confirmDialogLayout } from "../../../configs/hudLayout";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { designResolution } from "../../utils/layout/ScreenLayout";
 import ConfirmDialogBody from "./ConfirmDialogBody";
@@ -44,6 +44,26 @@ export interface ConfirmDialogOptions {
  * 本类只剩「全屏节点 + 输入归属 + 回调」，几何与配色全在 prefab（编辑器里可改）。
  * 未注入或 @property 引用不全时直接抛错（fail fast，#1857 批 2）—— 宁可暴露绑定缺失，也不画第二套确认框。
  */
+/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+const layout = {
+  name: "confirm_dialog",
+  /** 遮罩颜色（黑色半透明，盖住整个屏幕并挡住下层点击；与死亡遮罩同色） */
+  maskColor: T.surface.scrim,
+  /** 居中面板：尺寸（矢量底板 + 四角铆钉，见 createDialogPanel） */
+  panel: { name: "confirm_panel", size: new Size(420, 210) },
+  /** 标题（稿 20-overlay .panel-title：亮字居中 + 44×1 金下划线；字号随 2026-11-18 拍板统一 12 号） */
+  title: { name: "confirm_title", position: new Vec2(0, 72), size: new Size(360, 26), fontSize: T.fontSize.f12, color: T.text[1] },
+  titleUnderline: { position: new Vec2(0, 47), size: new Size(44, 1) },
+  /** 右上角关闭按钮（稿 .panel-close：30×30，右缘 12 / 顶缘 10；点它 = 取消） */
+  closeButton: { name: "confirm_close_button", position: new Vec2(183, 80), size: new Size(30, 30), fontSize: T.fontSize.f18 },
+  /** 正文：宽度固定、高度按内容自适应（稿 .body p：f14 居中、行高 26 ≈ 1.9） */
+  message: { name: "confirm_message", position: new Vec2(0, 6), width: 336, fontSize: T.fontSize.f14, lineHeight: 26, color: T.text[2] },
+  /** 双按钮（稿 .acts：各宽 110 高 40、间隙 14、整体距底缘约 21；确定 = 危险朱红，取消 = ghost） */
+  confirmButton: { name: "confirm_ok_button", position: new Vec2(-62, -64), size: new Size(110, 40), fontSize: T.fontSize.f14 },
+  cancelButton: { name: "confirm_cancel_button", position: new Vec2(62, -64), size: new Size(110, 40), fontSize: T.fontSize.f14 },
+};
+
+
 export default class ConfirmDialog extends Node {
   /** 点「确定」的回调（构造时注入，见 ConfirmDialogOptions） */
   private handleConfirm: () => void;
@@ -51,8 +71,7 @@ export default class ConfirmDialog extends Node {
   private handleCancel: () => void;
 
   constructor(options: ConfirmDialogOptions) {
-    // 几何与配色见 configs/hudLayout.confirmDialogLayout（组件里不写坐标与尺寸）
-    const layout = confirmDialogLayout;
+    // 几何与配色见本文件内联 layout（组件里不写坐标与尺寸）
     super(layout.name);
     this.handleConfirm = options.onConfirm;
     this.handleCancel = options.onCancel;
@@ -81,7 +100,7 @@ export default class ConfirmDialog extends Node {
       root.destroy();
       return false;
     }
-    root.name = `${confirmDialogLayout.name}_body`;
+    root.name = `${layout.name}_body`;
     this.addChild(root);
     view.setTexts({
       title: options.title,

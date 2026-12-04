@@ -96,14 +96,17 @@ const loadPrefab = (name) => {
 };
 
 try {
-  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const questDialogSrc = read("assets/ui/components/dialogs/QuestDialog.ts");
+  const questDetailSrc = read("assets/ui/components/dialogs/QuestDetailDialog.ts");
+  const questBodySrc = read("assets/ui/components/dialogs/QuestBody.ts");
+  const questDetailBodySrc = read("assets/ui/components/dialogs/QuestDetailBody.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
 
   //#region A0. 从 configs 读几何
 
-  const questLayout = blockOf(systemConfig, "questDialogLayout");
-  const detailLayout = blockOf(systemConfig, "questDetailDialogLayout");
+  const questLayout = blockOf(questDialogSrc, "layout");
+  const detailLayout = blockOf(questDetailSrc, "layout");
   const questTabs = fieldBody(questLayout, "tabs");
   const questList = fieldBody(questLayout, "list");
   const questRow = fieldBody(questLayout, "row");
@@ -279,7 +282,7 @@ try {
   };
 
   // A1. QuestDialog
-  const questContract = contractOf(systemConfig, "questDialogPrefab");
+  const questContract = contractOf(questBodySrc, "questDialogPrefab");
   const questPrefab = checkStructure(questContract);
   check("根尺寸 = layout.size（600×540）", questPrefab.sizeOf(questPrefab.root)?.width === QUEST.width && questPrefab.sizeOf(questPrefab.root)?.height === QUEST.height);
   check("契约 name = prefab 文件名", questContract.name === "QuestDialog");
@@ -314,7 +317,7 @@ try {
   });
 
   // A2. QuestDetailDialog
-  const detailContract = contractOf(systemConfig, "questDetailDialogPrefab");
+  const detailContract = contractOf(questDetailBodySrc, "questDetailDialogPrefab");
   const detailPrefab = checkStructure(detailContract);
   check("根尺寸 = layout.size（480×560）", detailPrefab.sizeOf(detailPrefab.root)?.width === DETAIL.width && detailPrefab.sizeOf(detailPrefab.root)?.height === DETAIL.height);
   check("契约 name = prefab 文件名", detailContract.name === "QuestDetailDialog");

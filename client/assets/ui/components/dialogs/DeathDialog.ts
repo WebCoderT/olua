@@ -1,6 +1,6 @@
-import {instantiate, Node, UITransform} from "cc";
+import { Node, Size, UITransform, Vec2, instantiate } from "cc";
+import { T } from "../../../configs/layout/tokens";
 import UiHelper from "../../helpers/UiHelper";
-import {deathDialogLayout} from "../../../configs/hudLayout";
 import DeathDialogBody from "./DeathDialogBody";
 
 /** 复活方式回调（由组合根注入，见 ui/Game.reviveRole） */
@@ -23,10 +23,43 @@ interface DeathDialogCallbacks {
  * 说明 / 两枚复活键），由 `Game.deathDialogPrefab` 注入。本类只剩「全屏节点 + 两个回调」。
  * 未注入或 @property 引用不全时直接抛错（fail fast，#1857 批 2）。
  */
+/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+const layout = {
+  name: "death_dialog",
+  /** 遮罩颜色（黑色半透明，盖住整个屏幕并挡住世界点击） */
+  maskColor: T.surface.scrim,
+  /** 主面板（稿 `.death`：560 宽，内容 44/40 内距；这里给固定外框） */
+  panel: {
+    name: "death_panel",
+    position: new Vec2(0, 0),
+    size: new Size(560, 260),
+    fill: T.surface[0],
+    fillTop: T.ember[1],
+    fillTopRatio: 0.5,
+    border: T.line[2],
+    radius: T.radius.r3,
+  },
+  /** 标题「您已死亡」（稿 38px → 收敛到令牌 f40，不为单屏造新档） */
+  title: { text: "您已死亡", position: new Vec2(0, 64), size: new Size(520, 48), fontSize: T.fontSize.f40, color: T.ember[4] },
+  /** 标题下的一句说明（复活代价与去处） */
+  subtitle: {
+    text: "可原地复活（消耗一枚还魂丹），或回到城内安全复活",
+    position: new Vec2(0, 20),
+    size: new Size(500, 20),
+    fontSize: T.fontSize.f12,
+    color: T.text[3],
+  },
+  /** 两个复活按钮（稿 `.acts`：196×46、间距 16、居中 → 中心 ±106） */
+  buttonSize: new Size(196, 46),
+  buttonFontSize: T.fontSize.f16,
+  reviveInPlaceButton: { name: "revive_in_place_button", text: "原地复活", position: new Vec2(-106, -62) },
+  reviveSafeButton: { name: "revive_safe_button", text: "安全复活", position: new Vec2(106, -62) },
+};
+
+
 export default class DeathDialog extends Node {
   constructor(callbacks: DeathDialogCallbacks) {
-    // 布局与配色见 configs/hudLayout.deathDialogLayout
-    const layout = deathDialogLayout;
+    // 布局与配色见本文件内联 layout
     super(layout.name);
     const screenSize = UiHelper.getScreenSize();
     this.addComponent(UITransform).setContentSize(screenSize.width, screenSize.height);
@@ -51,9 +84,8 @@ export default class DeathDialog extends Node {
       root.destroy();
       return false;
     }
-    root.name = `${deathDialogLayout.name}_body`;
+    root.name = `${layout.name}_body`;
     this.addChild(root);
-    const layout = deathDialogLayout;
     view.setTexts({
       title: layout.title.text,
       subtitle: layout.subtitle.text,

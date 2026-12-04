@@ -13,7 +13,7 @@
  * - 根下只有**真实静态件**（设置窗两行动作 / 传送窗滚动区与三份模板）。#1689 起没有
  *   `editor_preview`：外壳由运行时 `createDialog` 建，prefab 里再摆一个壳就是第二份复制。
  *
- * 几何与配色的**唯一来源**是 configs（`configs/layout/dialogs/system.ts` 的
+ * 几何与配色的**唯一来源**：SettingsDialog 内联 layout（#1893 自 dialogs/system.ts 迁入）、
  * settingsDialogLayout、prefab 口径烘（#1865 起配置已删）、`tokens.ts` 的配色、
  * `sizes.ts` 的按钮三档），本文件只做落盘需要的常量快照。
  *
@@ -50,7 +50,7 @@ const GRID_PREFAB = { rel: MAP_TELEPORT_PARTS.grid.rel, root: MAP_TELEPORT_PARTS
  */
 const prefabRef = (entry) => prefabRefOf(entry.rel);
 
-//#region SettingsDialog（configs/layout/dialogs/system.ts 的 settingsDialogLayout）
+//#region SettingsDialog（SettingsDialog.ts 内联 layout 的镜像常量，#1893）
 /**
  * 设置弹窗：两行动作（每行 = 玻璃底板 + 名称 + 说明 + 行内按钮）
  *

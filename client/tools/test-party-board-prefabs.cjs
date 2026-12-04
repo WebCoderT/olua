@@ -95,7 +95,7 @@ const loadPrefab = (name) => {
 try {
   const partyDialogSrc = read("assets/ui/components/dialogs/PartyDialog.ts");
   const partyBodySrc = read("assets/ui/components/dialogs/PartyBody.ts");
-  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const boardDialogSrc = read("assets/ui/components/dialogs/AnnouncementBoardDialog.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
   const game = read("assets/ui/Game.ts");
@@ -104,7 +104,7 @@ try {
   //#region A0. 从 configs 读几何
 
   const partyLayout = blockOf(partyDialogSrc, "layout");
-  const boardLayout = blockOf(systemConfig, "announcementBoardDialogLayout");
+  const boardLayout = blockOf(boardDialogSrc, "layout");
   const partyTabs = fieldBody(partyLayout, "tabs");
   const partySummary = fieldBody(partyLayout, "summary");
   const partyList = fieldBody(partyLayout, "list");
@@ -363,7 +363,7 @@ try {
   });
 
   // A2. AnnouncementBoardDialog
-  const boardContract = contractOf(systemConfig, "announcementBoardDialogPrefab");
+  const boardContract = contractOf(read("assets/ui/components/dialogs/AnnouncementBoardBody.ts"), "announcementBoardDialogPrefab");
   const boardPrefab = checkStructure(boardContract);
   check("根尺寸 = layout.size（720×500）", boardPrefab.sizeOf(boardPrefab.root)?.width === BOARD.width && boardPrefab.sizeOf(boardPrefab.root)?.height === BOARD.height);
   check("契约 name = prefab 文件名", boardContract.name === "AnnouncementBoardDialog");

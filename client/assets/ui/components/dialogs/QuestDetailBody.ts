@@ -15,6 +15,21 @@ const { ccclass, property } = _decorator;
  * 运行时生成到 `content`，不进 prefab。`editor_preview` 里画了两张示意卡 + 外壳，
  * 运行时整块隐藏。
  */
+/**
+ * 任务详情弹窗**本体** prefab 的节点契约（#1613 批 4a）
+ *
+ * 结构在 `ui/prefabs/dialogs/QuestDetailDialog.prefab`（`QuestDetailBody` 的 @property 承载引用）。
+ * 详情卡高度按描述行数现算（一卡一任务），不在契约里。
+ */
+export const questDetailDialogPrefab = {
+  name: "QuestDetailDialog",
+  nodes: {
+    /** 任务卡滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "quest_detail_list",
+    content: "quest_detail_list_content",
+  },
+};
+
 @ccclass("QuestDetailBody")
 export default class QuestDetailBody extends Component {
   /** 由 Game 场景在 start 时把 prefab 注入进来 */

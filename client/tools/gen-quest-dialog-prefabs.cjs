@@ -9,7 +9,7 @@
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供；页脚 #1673 已整体退役），
  * 所以根尺寸 = 弹窗尺寸、子节点坐标以弹窗中心为原点。#1689 起没有 `editor_preview`。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/system.ts` 的
+ * 几何与配色的唯一来源：QuestDialog / QuestDetailDialog 内联 layout（#1893 自 dialogs/system.ts 迁入）、
  * questDialogLayout / questDetailDialogLayout、`tokens.ts` 配色），本文件只做落盘需要的
  * 常量快照 —— 与批 2b / 2c / 3a~3d 同一口径，改版面只改 configs 再重跑本脚本。
  *
@@ -30,7 +30,7 @@ const JADE_BORDER = { __type__: "cc.Color", r: 111, g: 191, b: 142, a: 115 };
 const BLACK_45 = { __type__: "cc.Color", r: 0, g: 0, b: 0, a: 115 };
 const BLACK_30 = { __type__: "cc.Color", r: 0, g: 0, b: 0, a: 77 };
 
-//#region QuestDialog（configs/layout/dialogs/system.ts 的 questDialogLayout）
+//#region QuestDialog（QuestDialog.ts 内联 layout 的镜像常量，#1893）
 
 /**
  * 任务弹窗本体（600×540）
@@ -127,7 +127,7 @@ function buildQuestDialog() {
 
 //#endregion
 
-//#region QuestDetailDialog（configs/layout/dialogs/system.ts 的 questDetailDialogLayout）
+//#region QuestDetailDialog（QuestDetailDialog.ts 内联 layout 的镜像常量，#1893）
 
 /**
  * 任务详情弹窗本体（480×560，外壳由 `DialogFrame.prefab` 提供）
