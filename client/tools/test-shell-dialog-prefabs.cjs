@@ -64,19 +64,19 @@ const num = (src, re, label) => {
 
 try {
   const systemConfig = read("assets/configs/layout/dialogs/system.ts");
-  const worldConfig = read("assets/configs/layout/dialogs/world.ts");
   const economyConfig = read("assets/configs/layout/dialogs/economy.ts");
   const tokens = read("assets/configs/layout/tokens.ts");
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const toneButtonSrc = read("assets/ui/components/common/ToneButton.ts");
+  // #1865：mapTeleportDialogPrefab 契约移进组件文件
+  const mapTeleportBodySrc = read("assets/ui/components/dialogs/MapTeleportBody.ts");
 
   // 外壳尺寸（tokens.stage）：三个弹窗的根尺寸都必须等于它或各自的 layout.size
   const stage = { width: num(tokens, /dlgWidthMd:\s*(\d+)/, "stage.dlgWidthMd"), height: num(tokens, /dlgHeightMd:\s*(\d+)/, "stage.dlgHeightMd") };
 
-  // 三份 configs 布局块
+  // 两份 configs 布局块（传送官配置已删，#1865）
   const settingsBlock = blockOf(systemConfig, "settingsDialogLayout");
-  const teleportBlock = blockOf(worldConfig, "mapTeleportDialogLayout");
   const hoverTipBlock = blockOf(economyConfig, "hoverTipLayout");
 
   // 设置：行几何（两行共用）+ 两行的 y
@@ -100,23 +100,15 @@ try {
     logoutY: num(settingsBlock, /\n      y: (-?\d+),\n      button: \{ name: "settings_logout_button"/, "settings.rows.logout.y"),
   };
 
-  // 传送官：视口 / 内容间距 / 网格间距 / 单元格高度（按钮高来自 uiSize，自己按 config 口径算）
-  const teleport = {
-    viewWidth: num(teleportBlock, /content: \{ name: "map_teleport_content", position: new Vec2\(0, 0\), size: new Size\((\d+),/, "content.size.width"),
-    viewHeight: num(teleportBlock, /content: \{ name: "map_teleport_content", position: new Vec2\(0, 0\), size: new Size\(\d+, (\d+)\)/, "content.size.height"),
-    groupSpacing: num(teleportBlock, /size: new Size\(\d+, \d+\), groupSpacing: (\d+) \},/, "content.groupSpacing"),
-    gridSpacingX: num(teleportBlock, /grid: \{ spacingX: (\d+),/, "grid.spacingX"),
-    gridSpacingY: num(teleportBlock, /grid: \{ spacingX: \d+, spacingY: (\d+) \}/, "grid.spacingY"),
-    levelHeight: num(teleportBlock, /levelHeight: (\d+),/, "cell.levelHeight"),
-    levelGap: num(teleportBlock, /levelGap: (\d+),/, "cell.levelGap"),
-    /** 当前图角标文案（{map} 之外的固定字，运行时角标画它） */
-    currentBadge: (/currentBadge: "([^"]*)"/.exec(teleportBlock) ?? [])[1],
-  };
-  // 中键按钮尺寸（uiSize.middleButtonSize）——单元格宽 = 按钮宽，高 = 按钮高 + 间距 + 等级行
+  // 传送官：#1865 起 mapTeleportDialogLayout 已删（视口 / 间距 / 格子几何全归 prefab），配置对照组退役
+  // —— 只留结构关系（贴顶 / 贴底 / 宽对齐视口）与文案同源断言
+  // 中键按钮尺寸（uiSize.middleButtonSize）—— 单元格宽 = 按钮宽
   const sizesSrc = read("assets/configs/layout/sizes.ts");
   const buttonW = num(sizesSrc, /middleButtonSize: new Size\((\d+),/, "uiSize.middleButtonSize.width");
   const buttonH = num(sizesSrc, /middleButtonSize: new Size\(\d+, (\d+)\)/, "uiSize.middleButtonSize.height");
-  const cell = { width: buttonW, height: buttonH + teleport.levelGap + teleport.levelHeight };
+  /** 「当前」角标文案（texts.ts 单一真相，prefab 里烘的样板字必须同源） */
+  const textsSrc = read("assets/configs/texts.ts");
+  const currentBadge = (/map_teleport_current_badge: "([^"]*)"/.exec(textsSrc) ?? [])[1];
 
   // 悬停条：面板尺寸 / 内边距 / 行距 / 标题行 / 信息行 / 描述
   const hoverTip = {
@@ -148,7 +140,7 @@ try {
   };
   const contracts = {
     settings: contractOf(systemConfig, "settingsDialogPrefab"),
-    teleport: contractOf(worldConfig, "mapTeleportDialogPrefab"),
+    teleport: contractOf(mapTeleportBodySrc, "mapTeleportDialogPrefab"),
     hoverTip: contractOf(economyConfig, "hoverTipDialogPrefab"),
   };
 
@@ -341,10 +333,10 @@ try {
     if (key === "teleport") {
       const rootSize = sizeOf(root);
       check("根尺寸 = dialogFrame.size（tokens.stage）", rootSize?.width === stage.width && rootSize?.height === stage.height, `${rootSize?.width}×${rootSize?.height}`);
-      // 滚动视口：Mask + ScrollView，且 _content 指向内容容器
+      // 滚动视口：Mask + ScrollView，且 _content 指向内容容器（#1865 起尺寸不锁配置值）
       const scroll = byName(group.nodes.scroll);
       const viewSize = sizeOf(scroll);
-      check("滚动视口尺寸 = configs.content.size", viewSize?.width === teleport.viewWidth && viewSize?.height === teleport.viewHeight, `${viewSize?.width}×${viewSize?.height}`);
+      check("滚动视口有尺寸", !!viewSize && viewSize.width > 0 && viewSize.height > 0, `${viewSize?.width}×${viewSize?.height}`);
       check("滚动视口有 Mask（裁剪溢出内容）", compsOf(scroll).some((c) => c.__type__ === "cc.Mask"));
       const scrollView = compOf(scroll, "cc.ScrollView");
       check("滚动视口有 ScrollView", !!scrollView);
@@ -356,11 +348,10 @@ try {
       // 内容容器：顶对齐 + 纵向 Layout CONTAINER + 分组间距
       const ut = compOf(content, "cc.UITransform");
       check("内容容器锚点顶对齐（新增分组往下排）", ut?._anchorPoint.y === 1, `${ut?._anchorPoint.y}`);
-      check("内容容器 y = 视口半高（贴顶）", content?._lpos.y === teleport.viewHeight / 2, `${content?._lpos.y}`);
+      check("内容容器 y = 视口半高（贴顶）", content?._lpos.y === viewSize.height / 2, `${content?._lpos.y}`);
       const contentLayout = compOf(content, "cc.Layout");
       check("内容容器是纵向 Layout", !!contentLayout && contentLayout._layoutType === 2);
       check("内容容器按内容撑高（CONTAINER）", contentLayout?._resizeMode === 1);
-      check("分组间距 = configs.content.groupSpacing", contentLayout?._spacingY === teleport.groupSpacing, `${contentLayout?._spacingY}`);
       // #1791：模板区退役 —— 内容件全部来自三份共用 prefab
       check("模板区已退役（map_templates 不再存在）", !byName("map_templates"));
 
@@ -404,11 +395,10 @@ try {
       const compTypeOf = (rel) => compressUuid(JSON.parse(read(`assets/${rel}.meta`)).uuid);
       const registered = new Set((objs[root._prefab.__id__].nestedPrefabInstanceRoots ?? []).map((r) => r.__id__));
 
-      // 格子 prefab 自身：两态四件 + 几何（改共用件时这里红）
+      // 格子 prefab 自身：两态四件 + 结构几何（改共用件时这里红）
       const cellFile = prefabTools(cellRel);
       const cellRoot = cellFile.byName("MapTeleportCell");
       const cellRootSize = cellFile.sizeOf(cellRoot);
-      check("格子 prefab 尺寸 = 按钮 + 等级行（configs 口径）", cellRootSize?.width === cell.width && cellRootSize?.height === cell.height, `${cellRootSize?.width}×${cellRootSize?.height} / 期望 ${cell.width}×${cell.height}`);
       const cellParts = cellFile.childrenOf(cellRoot);
       const cellPartNames = cellParts.map((node) => node?._name);
       check(
@@ -430,12 +420,13 @@ try {
       check("格子常态按钮 = lib/ToneButton.prefab 实例（normal 档）", normalTone.isInstance && normalTone.tone === "normal", `${normalTone.tone}`);
       check("格子锁定态按钮 = disabled 档（不靠代码压暗）", lockedTone.isInstance && lockedTone.tone === "disabled", `${lockedTone.tone}`);
       check("按钮尺寸 = uiSize.middleButtonSize", normalTone.size?.w === buttonW && normalTone.size?.h === buttonH, `${normalTone.size?.w}×${normalTone.size?.h}`);
-      check("按钮贴格子顶（多出来的高度全给等级行）", normalTone.pos?.y === (cell.height - buttonH) / 2, `${normalTone.pos?.y}`);
+      check("按钮贴格子顶（多出来的高度全给等级行）", normalTone.pos?.y === (cellRootSize.height - buttonH) / 2, `${normalTone.pos?.y}`);
       check("格子 prefab 烘了样板文案（实例化后写不进真值，运行时补）", !!normalTone.text && !!lockedTone.text);
       const cellLevel = cellParts.find((node) => node?._name === group.nodes.level);
       const cellLevelLocked = cellParts.find((node) => node?._name === group.nodes.levelLocked);
-      check("等级行贴格子底", cellLevel?._lpos.y === -(cell.height - teleport.levelHeight) / 2, `${cellLevel?._lpos.y}`);
-      check("等级行尺寸 = 按钮宽 × configs.levelHeight", cellFile.sizeOf(cellLevel)?.width === buttonW && cellFile.sizeOf(cellLevel)?.height === teleport.levelHeight);
+      const levelHeight = cellFile.sizeOf(cellLevel)?.height ?? 0;
+      check("等级行贴格子底", cellLevel?._lpos.y === -(cellRootSize.height - levelHeight) / 2, `${cellLevel?._lpos.y}`);
+      check("等级行宽 = 按钮宽", cellFile.sizeOf(cellLevel)?.width === buttonW);
       check("等级行是 Label（TextLabel 实例展开后可读）", !!cellFile.compOf(cellLevel, "cc.Label"));
       check("锁定态等级行是独立的一份（两态各一套）", !!cellLevelLocked && cellLevelLocked !== cellLevel);
       // 读**未展开**的 JSON：flattenText 会把 TextLabel 实例展开，展开后拿不到那条 _active override
@@ -456,12 +447,12 @@ try {
       check("当前图按钮 = 金档（稿 35：当前所在图置金）", currentTone.isInstance && currentTone.tone === "gold", `${currentTone.tone}`);
       const cellBadge = cellParts.find((node) => node?._name === group.nodes.badgeCurrent);
       check("「当前」角标是文字（Label 在 TextLabel 实例里）", !!cellFile.compOf(cellBadge, "cc.Label"));
-      check("「当前」角标文案 = configs 文案（不许代码另写一份）", cellFile.compOf(cellBadge, "cc.Label")?._string === teleport.currentBadge, `${cellFile.compOf(cellBadge, "cc.Label")?._string}`);
+      check("「当前」角标文案 = texts.ts 单一真相（不许代码另写一份）", cellFile.compOf(cellBadge, "cc.Label")?._string === currentBadge, `${cellFile.compOf(cellBadge, "cc.Label")?._string}`);
 
-      // 标题 prefab：一行字 + 宽度对齐 configs
+      // 标题 prefab：一行字 + 宽度对齐视口（结构关系，不锁配置值）
       const titleFile = prefabTools(titleRel);
       const titleRoot = titleFile.byName("MapTeleportGroupTitle");
-      check("标题 prefab 宽 = 视口宽", titleFile.sizeOf(titleRoot)?.width === teleport.viewWidth, `${titleFile.sizeOf(titleRoot)?.width}`);
+      check("标题 prefab 宽 = 视口宽", titleFile.sizeOf(titleRoot)?.width === viewSize.width, `${titleFile.sizeOf(titleRoot)?.width}`);
       const titleTextNode = titleFile.byName(group.nodes.titleText);
       check(`标题 prefab 里有文字节点 ${group.nodes.titleText}（运行时按名取 Label）`, !!titleTextNode && !!titleFile.compOf(titleTextNode, "cc.Label"));
 
@@ -486,12 +477,8 @@ try {
       check("网格 prefab 是 GRID 布局", gridPrefabLayout?._layoutType === 3, `${gridPrefabLayout?._layoutType}`);
       check("网格 prefab 按内容撑高（CONTAINER）", gridPrefabLayout?._resizeMode === 1);
       check("网格 prefab 锚点顶对齐", gridFile.compOf(gridRoot, "cc.UITransform")?._anchorPoint.y === 1);
-      check("网格 prefab 宽 = 视口宽", gridFile.sizeOf(gridRoot)?.width === teleport.viewWidth);
-      check(
-        "网格 prefab 间距 = configs.grid",
-        gridPrefabLayout?._spacingX === teleport.gridSpacingX && gridPrefabLayout?._spacingY === teleport.gridSpacingY,
-        `${gridPrefabLayout?._spacingX}/${gridPrefabLayout?._spacingY}`,
-      );
+      check("网格 prefab 宽 = 视口宽", gridFile.sizeOf(gridRoot)?.width === viewSize.width);
+      check("网格 prefab 有纵向间距（行距 > 0）", (gridPrefabLayout?._spacingY ?? 0) > 0);
       // #1793：网格的「行为」在根组件里 —— 格子模板归它自己管，弹窗不再持有 cellPrefab
       const gridCompType = compTypeOf("ui/components/dialogs/MapTeleportGrid.ts");
       const gridComp = gridFile.objs.find((o) => o && o.__type__ === gridCompType);

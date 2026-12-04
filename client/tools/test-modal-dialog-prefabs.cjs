@@ -67,7 +67,6 @@ const single = (src, re, label) => {
 };
 
 try {
-  const worldConfig = read("assets/configs/layout/dialogs/world.ts");
   const socialConfig = read("assets/configs/layout/dialogs/social.ts");
   const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
@@ -105,27 +104,8 @@ try {
   const middleButton = pair(sizesConfig, /middleButtonSize: new Size\((\d+), (\d+)\)/, "uiSize.middleButtonSize");
 
   // ── configs 布局块里的结构数字 ──
-  const zoneBlock = blockOf(worldConfig, "zoneSelectLayout");
+  // #1865：zoneSelectLayout 已删（选服行几何全归 prefab），zone 对照组随之退役 —— prefab 不再对配置锁值
   const reportBlock = blockOf(socialConfig, "reportDialogLayout");
-
-  const zone = {
-    panel: pair(zoneBlock, /panel: \{ name: "[^"]+", size: new Size\((\d+), (\d+)\) \}/, "zoneSelectLayout.panel.size"),
-    list: {
-      ...pair(zoneBlock, /list: \{ name: "[^"]+", position: new Vec2\(-?\d+, -?\d+\), size: new Size\((\d+), (\d+)\) \}/, "zoneSelectLayout.list.size"),
-      x: single(zoneBlock, /list: \{ name: "[^"]+", position: new Vec2\((-?\d+),/, "zoneSelectLayout.list.position.x"),
-      y: single(zoneBlock, /list: \{ name: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "zoneSelectLayout.list.position.y"),
-    },
-    row: {
-      ...pair(zoneBlock, /row: \{\s*size: new Size\((\d+), (\d+)\),/, "zoneSelectLayout.row.size"),
-      gap: single(zoneBlock, /row: \{\s*size: new Size\(\d+, \d+\),\s*\/\*\* 行间距[\s\S]*?\*\/\s*gap: (\d+),/, "zoneSelectLayout.row.gap"),
-      radius: single(zoneBlock, /row: \{[\s\S]*?radius: (\d+),/, "zoneSelectLayout.row.radius"),
-      tag: pair(zoneBlock, /row: \{[\s\S]*?tagSize: new Size\((\d+), (\d+)\)/, "zoneSelectLayout.row.tagSize"),
-    },
-    close: {
-      x: single(zoneBlock, /closeButton: \{ name: "[^"]+", text: "[^"]+", position: new Vec2\((-?\d+),/, "zoneSelectLayout.closeButton.x"),
-      y: single(zoneBlock, /closeButton: \{ name: "[^"]+", text: "[^"]+", position: new Vec2\(-?\d+, (-?\d+)\)/, "zoneSelectLayout.closeButton.y"),
-    },
-  };
 
   /** 举报类别按钮：一行四个（columns 数组 + y + size + fontSize），radius 取 token */
   const categoryColumns = (() => {
@@ -180,10 +160,10 @@ try {
     },
   };
 
-  /** 契约节点名（从 configs 源码里抠出来：守点不写第二份名单） */
+  /** 契约节点名（从组件源码里抠出来：守点不写第二份名单；#1865 契约移进各自 Body 组件） */
   const contractNodes = (source, exportName) => {
     const m = new RegExp(`export const ${exportName} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
-    if (!m) throw new Error(`configs 里找不到 ${exportName}`);
+    if (!m) throw new Error(`组件源码里找不到 ${exportName}`);
     const nodes = {};
     const body = /nodes: \{([\s\S]*?)\n  \},/.exec(m[1]);
     if (!body) throw new Error(`${exportName}.nodes 读不到`);
@@ -194,7 +174,7 @@ try {
     return nodes;
   };
   const nodesOf = {
-    zone: contractNodes(worldConfig, "zoneSelectDialogPrefab"),
+    zone: contractNodes(bodySources.zone, "zoneSelectDialogPrefab"),
     report: contractNodes(socialConfig, "reportDialogPrefab"),
   };
 
@@ -292,10 +272,11 @@ try {
 
     // —— 面板 ——
     const panel = byName(nodesOf[key].panel);
-    const expectedPanel = key === "report" ? report.panel : zone.panel;
     check("面板是 lib/Panel.prefab 实例", isInstanceOf(objs, panel, "Panel"));
-    const panelGeo = geometry(objs, panel);
-    check("面板尺寸 = configs.panel.size", panelGeo.width === expectedPanel.width && panelGeo.height === expectedPanel.height, `${panelGeo.width}×${panelGeo.height}`);
+    if (key === "report") {
+      const panelGeo = geometry(objs, panel);
+      check("面板尺寸 = configs.panel.size", panelGeo.width === report.panel.width && panelGeo.height === report.panel.height, `${panelGeo.width}×${panelGeo.height}`);
+    }
     check("面板直属根", panel?._parent?.__id__ === objs.indexOf(root));
 
     // —— 眉题已按 design 铁律 2 删除（#1852）：面板上不许再有 eyebrow 节点 ——
@@ -310,54 +291,46 @@ try {
       }
     }
 
-    // —— 滚动列表（选服 / 选线）——
+    // —— 滚动列表（选服 / 选线；#1865 起几何不锁值，只断结构）——
     if (key !== "report") {
-      const listCfg = zone.list;
       const list = byName(nodesOf[key].list);
       const listSize = sizeOf(list);
-      check("滚动视口尺寸 = configs.list.size", listSize?.width === listCfg.width && listSize?.height === listCfg.height, `${listSize?.width}×${listSize?.height}`);
-      check("滚动视口位置 = configs.list.position", list?._lpos.x === listCfg.x && list?._lpos.y === listCfg.y, `${list?._lpos.x},${list?._lpos.y}`);
       check("滚动视口有 Mask + ScrollView", !!compOf(list, "cc.Mask") && !!compOf(list, "cc.ScrollView"));
       const scroll = compOf(list, "cc.ScrollView");
       const content = byName(nodesOf[key].content);
       check("ScrollView 的 content 指向内容容器", !!scroll && !!content && scroll._content?.__id__ === objs.indexOf(content));
       check("内容容器顶对齐（anchorY = 1）", compOf(content, "cc.UITransform")?._anchorPoint.y === 1);
-      check("内容容器贴在视口顶边（y = h/2）", content?._lpos.y === listCfg.height / 2, `${content?._lpos.y}`);
+      check("内容容器贴在视口顶边（y = h/2）", content?._lpos.y === listSize.height / 2, `${content?._lpos.y}`);
       const layout = compOf(content, "cc.Layout");
       check("内容容器纵向 Layout", layout?._layoutType === 2);
       check("内容容器按内容自适应高度（CONTAINER）", layout?._resizeMode === 1);
-      const rowCfg = zone.row;
-      check("行距 = configs.row.gap", layout?._spacingY === rowCfg.gap, `${layout?._spacingY}`);
 
-      // 行模板：inactive + GlassPanel（旧工厂 createRoundedPanel 的载体）+ 尺寸 / 圆角
+      // 行模板：inactive + GlassPanel（旧工厂 createRoundedPanel 的载体）
       const row = byName(nodesOf[key].row);
       check("行模板 inactive", overrideValue(objs, row, "_active") === false);
       check("行模板在模板容器里（整块 inactive）", row?._parent?.__id__ === objs.indexOf(byName("zone_select_templates")));
       check("行底是 lib/GlassPanel.prefab 实例", isInstanceOf(objs, row, "GlassPanel"));
-      const rowGeo = geometry(objs, row);
-      check("行尺寸 = configs.row.size", rowGeo.width === rowCfg.width && rowGeo.height === rowCfg.height, `${rowGeo.width}×${rowGeo.height}`);
-      check("行圆角 = configs.row.radius", overrideValue(objs, row, "radius") === rowCfg.radius, `${overrideValue(objs, row, "radius")}`);
       check("行名在行下", !!byName(nodesOf[key].rowName) && byName(nodesOf[key].rowName)._parent?.__id__ === objs.indexOf(row));
       if (nodesOf[key].rowMeta) {
         check("状态列在行下", !!byName(nodesOf[key].rowMeta) && byName(nodesOf[key].rowMeta)._parent?.__id__ === objs.indexOf(row));
       }
 
-      // 角标模板：inactive + GlassPanel + 胶囊圆角（高的一半）
+      // 角标模板：inactive + GlassPanel + 胶囊圆角（圆角 = 实际高的一半）
       const tag = byName(nodesOf[key].tag);
       check("角标模板 inactive", overrideValue(objs, tag, "_active") === false);
       check("角标底是 lib/GlassPanel.prefab 实例", isInstanceOf(objs, tag, "GlassPanel"));
       const tagGeo = geometry(objs, tag);
-      check("角标尺寸 = configs.row.tagSize", tagGeo.width === rowCfg.tag.width && tagGeo.height === rowCfg.tag.height, `${tagGeo.width}×${tagGeo.height}`);
-      check("角标是胶囊（圆角 = 高的一半）", overrideValue(objs, tag, "radius") === rowCfg.tag.height / 2, `${overrideValue(objs, tag, "radius")}`);
+      check("角标是胶囊（圆角 = 高的一半）", overrideValue(objs, tag, "radius") === tagGeo.height / 2, `${overrideValue(objs, tag, "radius")}`);
       check("角标文案在角标下", !!byName(nodesOf[key].tagLabel) && byName(nodesOf[key].tagLabel)._parent?.__id__ === objs.indexOf(tag));
     }
 
     // —— 取消按钮（三份都有）——
-    const closeCfg = key === "report" ? report.cancel : zone.close;
     const closeNode = byName(key === "report" ? nodesOf[key].cancel : nodesOf[key].close);
     const closeTone = buttonPropsOf(objs, closeNode);
     check("取消按钮是 lib/ToneButton.prefab 实例（#1689：不许再手搓一份）", closeTone.isInstance);
-    check("取消按钮位置 = configs", closeTone.pos?.x === closeCfg.x && closeTone.pos?.y === closeCfg.y, `${closeTone.pos?.x},${closeTone.pos?.y}`);
+    if (key === "report") {
+      check("取消按钮位置 = configs", closeTone.pos?.x === report.cancel.x && closeTone.pos?.y === report.cancel.y, `${closeTone.pos?.x},${closeTone.pos?.y}`);
+    }
     check("取消按钮尺寸 = uiSize.middleButtonSize", closeTone.size?.w === middleButton.width && closeTone.size?.h === middleButton.height, `${closeTone.size?.w}×${closeTone.size?.h}`);
     check("取消按钮文案 override 非空（静态件要看得见字）", !!closeTone.text, `${closeTone.text}`);
 
@@ -442,22 +415,20 @@ try {
     check(`${sceneName} 的 ${field} 指向本 prefab（uuid 一致）`, !!m && m[1] === uuid, `${m?.[1]} vs ${uuid}`);
   }
 
-  // 三个弹窗：prefab 优先 + 缺件警告 + 退回旧路径
+  // 两个弹窗：prefab 唯一实现（#1865 选服退役 legacy 手拼，与 #1788 传送弹窗同口径）
   for (const [key, src, bodyClass] of [
     ["zone", zoneDialogSrc, "ZoneSelectBody"],
     ["report", reportDialogSrc, "ReportDialogBody"],
   ]) {
     check(`${key}：取 prefab 走 ${bodyClass}.getPrefab / mount`, new RegExp(`${bodyClass}\\.(getPrefab|mount)\\(`).test(src));
-    // 举报把「实例化 + 降级警告」放在 Body.mount 里（门面只发请求），所以两处源码一起看
     if (key === "zone") {
-      // 选服弹窗不在批 2 范围（Login 场景），仍走既有 createLegacy 降级
-      check(`${key}：缺件 console.warn 后降级`, /console\.warn\(/.test(src + bodySources[key]));
-      check(`${key}：有旧路径兜底`, /createLegacy|buildLegacy/.test(src));
+      check(`${key}：缺件 console.warn 后放弃打开（不再有代码手拼的第二份实现）`, /console\.warn\(/.test(src) && !/createLegacy|buildLegacy/.test(src));
+      check(`${key}：prefab 引用不全返回 null`, /\): Node \| null \{/.test(src));
     } else {
       check(`${key}：缺件 fail fast（#1857 批 2）`, /throw new Error\([\s\S]*fail fast/.test(src) && !/buildLegacy\(/.test(src));
     }
   }
-  check("选服两条路径共用 fillRows", (zoneDialogSrc.match(/this\.fillRows\(/g) || []).length === 2);
+  check("选服只有一条填行路径（fillRows 只在 create 里调一次）", (zoneDialogSrc.match(/this\.fillRows\(/g) || []).length === 1);
   check("举报改成门面（不再 extends Node）", !/class ReportDialog extends Node/.test(reportDialogSrc) && /public readonly node: Node/.test(reportDialogSrc));
   check("举报仍从 static open 挂到 UI 层", /static open\(options: ReportDialogOptions\)/.test(reportDialogSrc) && /addDialogToUILayer\(new ReportDialog\(options\)\.node\)/.test(reportDialogSrc));
   check("ToneButton.onTap 存在（按钮点击登记在调用点）", /public onTap\(handler: \(\) => void/.test(read("assets/ui/components/common/ToneButton.ts")));
