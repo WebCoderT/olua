@@ -259,6 +259,12 @@
       "rule": "tunable",
       "match": "const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };",
       "reason": "#1875 内联自 configs/layout lotteryDialogLayout.tabs 的奖池页签参数（TabStrip.setup 入参）：页签是运行时 TabBar.prefab（个数随运营配），几何真相在 gen-lottery-dialog-prefabs 快照与 prefab，这四个值只给运行时均分用。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
+    },
+    {
+      "file": "ui/components/dialogs/NpcDialog.ts",
+      "rule": "assetPath",
+      "match": "actions: \"Footer/Actions/\"",
+      "reason": "#1881 自 configs/layout/dialogs/npcDialog.ts 迁入的节点名契约：Footer/Actions 是 NpcDialog.prefab 内部节点层级前缀（组件拼 getChildByPath 路径用），不是资源加载路径。契约由 test-npc-direct-feature 守点对照 prefab 结构锁定。layout 文件夹整体退役（用户拍板）期间暂放组件常量。"
     }
   ]
 }
