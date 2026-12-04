@@ -16,7 +16,7 @@
  * - 「已选择」角标 = GlassPanel 金底胶囊 + TextLabel（缺省隐藏，随选中态点亮）。
  * - 立绘缩略槽 `preview` 是空容器：帧动画是数据驱动内容，RoleSelector 运行时挂进来。
  *
- * 结构 / 几何 / 配色 / 文案 key 全部来自 `configs/layout/scenes.ts` 的
+ * 结构 / 几何 / 配色 / 文案 key 全部来自 `configs/scenes.ts`（#1901 自 layout/ 迁入） 的
  * `roleSelectorLayout.roster.card` 与 tokens / texts（tsc 现编 + cc 垫片，本脚本不抄数值）。
  * RoleCard.ts 组件挂根当数据接口（@property(Node) 引用全部子件）。
  *
@@ -96,7 +96,7 @@ function compileConfigs() {
           types: [],
         },
         files: [
-          path.join(ASSETS, "configs/layout/scenes.ts"),
+          path.join(ASSETS, "configs/scenes.ts"),
           path.join(ASSETS, "configs/texts.ts"),
         ],
       },
@@ -111,7 +111,7 @@ function compileConfigs() {
 
 const outDir = compileConfigs();
 const { T } = require(path.join(outDir, "configs/layout/tokens.js"));
-const { roleSelectorLayout } = require(path.join(outDir, "configs/layout/scenes.js"));
+const { roleSelectorLayout } = require(path.join(outDir, "configs/scenes.js"));
 const { getText } = require(path.join(outDir, "configs/texts.js"));
 
 //#endregion

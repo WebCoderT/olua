@@ -23,7 +23,8 @@ import { formatAttributeValue } from "./item-parts";
 import SoundManager from "../../core/SoundManager";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import { getRankLevel } from "../../../configs/game-config";
-import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, roleSelectorLayout, T } from "../../../configs/hudLayout";
+import { createRolePreviewImage, createRoleShowImage, roleSelectEffectImage, T } from "../../../configs/hudLayout";
+import { roleSelectorLayout } from "../../../configs/scenes";
 import { roleInfoDialogLayout } from "../../../configs/character";
 import { roleBody } from "../../../configs/role";
 
