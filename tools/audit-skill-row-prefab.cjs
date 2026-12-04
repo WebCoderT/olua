@@ -14,7 +14,7 @@
  * 2. 弹窗本体 prefab 的 `SkillListBody.rowPrefab` 非空、且 uuid == `SkillRow.prefab.meta`
  *    （#1655：属性面板里能看见 / 能跳转的那一条；`Game.scene` 不许再有第二份）
  * 3. 几何快照（`lib/skill-row-parts.cjs` 的 `SKILL_ROW`）逐 key 等于
- *    `configs/layout/dialogs/character.ts` 的 `skillListDialogLayout.row`
+ *    `configs/character.ts` 的 `skillListDialogLayout.row`（#1891 自 dialogs/character.ts 迁入）
  *
  * 红了怎么修：
  *   实例断了 → `node client/tools/gen-simple-list-dialog-prefabs.cjs`
@@ -144,9 +144,9 @@ if (scene.some((o) => o && o.skillRowPrefab !== undefined)) {
 // 而这条「看不见」的错不会有任何其它测试变红，所以在这里按 key 逐个对。
 const { SKILL_ROW } = require(path.join(CLIENT, "tools/lib/skill-row-parts.cjs"));
 
-/** 从 `character.ts` 里取出 `skillListDialogLayout.row` 的对象字面量并解析成普通对象 */
+/** 从 `configs/character.ts` 里取出 `skillListDialogLayout.row` 的对象字面量并解析成普通对象 */
 function readRowConfig() {
-  const file = path.join(ASSETS, "configs/layout/dialogs/character.ts");
+  const file = path.join(ASSETS, "configs/character.ts");
   // 先去掉注释：注释里有全角冒号与括号，混进「键: 值」的切分会误判
   const src = fs
     .readFileSync(file, "utf8")

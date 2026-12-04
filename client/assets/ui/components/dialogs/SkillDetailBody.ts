@@ -18,6 +18,20 @@ const { ccclass, property } = _decorator;
  * 详情行是数据驱动的，数量取决于后台配了几档冷却 / 几段系数 / 几个特效槽位 ——
  * 因此 prefab 里只留容器，`SkillDetailDialog.render()` 往 content 里填。
  */
+/** 技能详情弹窗**本体** prefab 的运行时契约（#1711） */
+export const skillDetailDialogPrefab = {
+  name: "SkillDetailDialog",
+  nodes: {
+    icon: "skill_detail_icon",
+    title: "skill_detail_title",
+    level: "skill_detail_level",
+    scroll: "skill_detail_scroll",
+    content: "skill_detail_content",
+    points: "skill_detail_points",
+    upgradeButton: "skill_detail_upgrade_button",
+  },
+};
+
 @ccclass("SkillDetailBody")
 export default class SkillDetailBody extends Component {
   /** Game.start 注入（与 SkillListBody 同款静态引用） */

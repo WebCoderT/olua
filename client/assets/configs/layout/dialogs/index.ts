@@ -3,6 +3,5 @@
  * 引用路径 ../../../configs/layout/dialogs 目录解析不变（#1115 批次 2）。
  */
 export * from "./frame";
-export * from "./character";
 export * from "./system";
 export * from "./achievement";

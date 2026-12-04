@@ -7,7 +7,7 @@
  *
  * 节点树不在这里写：与「弹窗里的预览行」共用 `lib/skill-row-parts.cjs` 的 `addSkillRow()`
  * （两处各写一遍就会漂，正是 #1651 要修的问题）。几何抄
- * `configs/layout/dialogs/character.ts` 的 `skillListDialogLayout.row`。
+ * `configs/character.ts` 的 `skillListDialogLayout.row`（#1891 自 dialogs/character.ts 迁入）。
  *
  * 行高是编出来的 60（代表两行说明）：真实行高由 `SkillRow.apply()` 按
  * `wrappedHeight(说明, 198, 10, 14, 4)` 现算 —— 一条说明可能 2 行也可能 4 行。

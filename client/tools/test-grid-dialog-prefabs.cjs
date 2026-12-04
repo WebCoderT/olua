@@ -49,7 +49,7 @@ const compressUuid = (uuid) => {
 
 /** 从 configs 源码里抠一个布局块的正文（`export const xxx = { ... };`） */
 const blockOf = (source, name) => {
-  const m = new RegExp(`export const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
+  const m = new RegExp(`(?:export )?const ${name} = \\{([\\s\\S]*?)\\n\\};`).exec(source);
   if (!m) throw new Error(`configs 里找不到 ${name}`);
   return m[1];
 };
@@ -73,7 +73,8 @@ const contractOf = (source, name) => {
 };
 
 try {
-  const characterConfig = read("assets/configs/layout/dialogs/character.ts");
+  const fashionDialogSrc = read("assets/ui/components/dialogs/FashionDialog.ts");
+  const fashionBodySrc = read("assets/ui/components/dialogs/FashionBody.ts");
   // #1877 economy.ts 已删：背包 / 回收契约迁进 Body 组件导出，单一真相随组件走
   const bagBodySrc = read("assets/ui/components/dialogs/BagBody.ts");
   const recycleBodySrc = read("assets/ui/components/dialogs/AutoRecycleBody.ts");
@@ -87,7 +88,7 @@ try {
   const genGridSrc = read("tools/gen-grid-dialog-prefabs.cjs");
   const bagGen = sliceOf(genGridSrc, "BagDialog");
   const recycleGen = sliceOf(genGridSrc, "AutoRecycleDialog");
-  const fashionBlock = blockOf(characterConfig, "fashionDialogLayout");
+  const fashionBlock = blockOf(fashionDialogSrc, "layout");
   const gridBlock = blockOf(panelsConfig, "bagGridLayout");
   /** 文案表（按钮字必须与 texts.ts 同源，不许 prefab 里另写一份） */
   const textsConfig = read("assets/configs/texts.ts");
@@ -124,8 +125,8 @@ try {
     cellGap: num(gridBlock, /rowSpacing: (\d+),/, "bagGridLayout.rowSpacing"),
   };
   const fashion = {
-    width: num(fashionBlock, /size: new Size\((\d+), \d+\)/, "fashionDialogLayout.size.width"),
-    height: num(fashionBlock, /size: new Size\(\d+, (\d+)\)/, "fashionDialogLayout.size.height"),
+    width: num(fashionBlock, /size: new Size\((\d+), \d+\)/, "FashionDialog layout.size.width"),
+    height: num(fashionBlock, /size: new Size\(\d+, (\d+)\)/, "FashionDialog layout.size.height"),
     currentY: num(fashionBlock, /current: \{ position: new Vec2\(0, (-?\d+)\)/, "current.y"),
     currentWidth: num(fashionBlock, /current: \{ position: new Vec2\(0, -?\d+\), fontSize: [^,]+, size: new Size\((\d+),/, "current.size.width"),
     currentHeight: num(fashionBlock, /current: \{ position: new Vec2\(0, -?\d+\), fontSize: [^,]+, size: new Size\(\d+, (\d+)\)/, "current.size.height"),
@@ -165,7 +166,7 @@ try {
 
   const contracts = {
     bag: contractOf(bagBodySrc, "bagDialogPrefab"),
-    fashion: contractOf(characterConfig, "fashionDialogPrefab"),
+    fashion: contractOf(fashionBodySrc, "fashionDialogPrefab"),
     recycle: contractOf(recycleBodySrc, "autoRecycleDialogPrefab"),
   };
 

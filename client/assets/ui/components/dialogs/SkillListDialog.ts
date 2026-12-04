@@ -10,7 +10,7 @@ import BaseDialog from "./dialog-kit";
 import SkillDetailDialog from "./SkillDetailDialog";
 import SkillListBody from "./SkillListBody";
 import SkillRow from "./SkillRow";
-import { skillListDialogLayout } from "../../../configs/hudLayout";
+import { skillListDialogLayout } from "../../../configs/character";
 import GuideStore from "../../core/GuideStore";
 import { GUIDE_EVENT } from "../../../types/guide";
 

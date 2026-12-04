@@ -1,5 +1,5 @@
 import { _decorator, Component, EventTouch, Label, Node, Sprite, UITransform, Vec2 } from "cc";
-import { skillListDialogLayout } from "../../../configs/hudLayout";
+import { skillListDialogLayout } from "../../../configs/character";
 import { skills } from "../../../configs/skill";
 import { getText } from "../../../configs/texts";
 import type { Role } from "../../../entities/Role";

@@ -100,7 +100,9 @@ const loadPrefab = (name) => {
 
 try {
   const growthConfig = read("assets/configs/growth.ts");
-  const characterConfig = read("assets/configs/layout/dialogs/character.ts");
+  const characterConfig = read("assets/configs/character.ts");
+  const fashionDialogSrc = read("assets/ui/components/dialogs/FashionDialog.ts");
+  const detailDialogSrc = read("assets/ui/components/dialogs/SkillDetailDialog.ts");
   const achievementConfig = read("assets/configs/layout/dialogs/achievement.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const game = read("assets/ui/Game.ts");
@@ -545,6 +547,10 @@ try {
   // 属性窗退役守点（#1851）：独立弹窗与其 prefab 不许回来；NPC「属性」入口改开角色弹窗
   check("属性窗源码 / prefab 已删且不回来", !fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/components/dialogs/AttrAllocateDialog.ts")) && !fs.existsSync(path.join(PROJECT_ROOT, "assets/ui/prefabs/dialogs/AttrAllocateDialog.prefab")));
   check("configs 不再给属性窗留 layout / prefab 契约", !/attrAllocateDialogLayout|attrAllocateDialogPrefab/.test(characterConfig));
+  // #1891：dialogs/character.ts 已退役；时装 / 技能详情几何内联组件，共享件住 configs/character.ts
+  check("dialogs/character.ts 已退役", !/fashionDialogLayout|skillDetailDialogLayout|skillShortcutSettingDialogLayout|fashionDialogPrefab|skillDetailDialogPrefab/.test(characterConfig));
+  check("时装几何已内联 FashionDialog（含 stateText/currentText 文案）", /const layout = \{/.test(fashionDialogSrc) && !/configs\/hudLayout/.test(fashionDialogSrc));
+  check("技能详情几何已内联 SkillDetailDialog", /const layout = \{/.test(detailDialogSrc) && !/skillDetailDialogLayout/.test(detailDialogSrc));
 
   const achSource = read("assets/ui/components/dialogs/AchievementDialog.ts");
   check("成就窗取 prefab 走 AchievementBody.getPrefab()", /AchievementBody\.getPrefab\(\)/.test(achSource));
