@@ -564,21 +564,28 @@ try {
           sampleOverrides.mapName === first.label && sampleOverrides.levelText === (first.level > 0 ? `Lv.${first.level}` : "不限"),
           `mapName=${sampleOverrides.mapName} levelText=${sampleOverrides.levelText}`,
         );
-        // #1925：两段形态必须是 [PrefabInstance.fileId, 节点fileId] —— 样板是嵌套实例，
-        // 引擎 generateTargetMap() 对占位节点按实例 fileId 开子图；旧写法「网格根 fileId 打头」
-        // 逐段下标取空 → 覆盖静默跳过，首格永远显示样板默认文案
+        // #1925/#1927：两段形态必须是 [样板格 PrefabInstance.fileId, cell 资产里
+        // MapTeleportCell 组件的 compPrefab fileId] —— mapName/levelText 是组件属性；
+        // #1925 之前第一段用网格根 fileId、#1927 之前第二段用节点 fileId，两种都下标不到
+        // 组件 → 覆盖静默跳过，首格永远显示样板默认文案
         {
           const gridAssetIds = (() => {
             const objs = JSON.parse(read(`assets/${gridRel}`));
             return {
               inst: new Set(objs.filter((o) => o?.__type__ === "cc.PrefabInstance" && o.fileId).map((o) => o.fileId)),
-              info: new Set(objs.filter((o) => o?.__type__ === "cc.PrefabInfo" && o.fileId).map((o) => o.fileId)),
             };
+          })();
+          const cellCompId = (() => {
+            const cellObjs = JSON.parse(read(`assets/${cellRel}`));
+            const compType = JSON.parse(read("assets/ui/components/dialogs/MapTeleportCell.ts.meta"));
+            const compressed = compressUuid(compType.uuid);
+            const comp = cellObjs.find((o) => o?.__type__ === compressed);
+            return comp && cellObjs[comp.__prefab.__id__]?.fileId;
           })();
           const [seg1, seg2] = sampleOverrides.localID;
           check(
-            `分组 ${seed.type} 的样板 override 形态 = [PrefabInstance.fileId, 节点fileId]（#1925）`,
-            sampleOverrides.depth === 2 && gridAssetIds.inst.has(seg1) && gridAssetIds.info.has(seg2),
+            `分组 ${seed.type} 的样板 override 形态 = [PrefabInstance.fileId, MapTeleportCell 组件 fileId]（#1925/#1927）`,
+            sampleOverrides.depth === 2 && gridAssetIds.inst.has(seg1) && seg2 === cellCompId,
             JSON.stringify(sampleOverrides.localID),
           );
         }

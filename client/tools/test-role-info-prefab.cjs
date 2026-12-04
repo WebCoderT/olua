@@ -145,9 +145,22 @@ for (const [field, nodeName] of [
   const target = typeof ref === "number" ? rawObjs[ref] : null;
   check(`@property ${field} → ${nodeName}`, !!target && target.__type__ === "cc.Node" && target._name === nodeName, target?._name);
 }
-const allocPointsStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "role_alloc_points");
+// stub 名解析（#1927）：编辑器保存会清实例 stub 的 `_name` 字段，名字只活在 `_name` override 里
+const rawNameOf = (srcObjs, node) => {
+  if (!node) return "";
+  if (node._name) return node._name;
+  const info = node._prefab ? srcObjs[node._prefab.__id__] : null;
+  const inst = info?.instance ? srcObjs[info.instance.__id__] : null;
+  for (const ref of inst?.propertyOverrides ?? []) {
+    const ov = srcObjs[ref.__id__];
+    if ((ov?.propertyPath ?? []).join(".") === "_name") return ov.value;
+  }
+  return "";
+};
+const rawByName = (n) => rawObjs.find((o) => o?.__type__ === "cc.Node" && rawNameOf(rawObjs, o) === n);
+const allocPointsStub = rawByName("role_alloc_points");
 check("@property allocPointsNode → role_alloc_points 占位", !!allocPointsStub && bodyComp?.allocPointsNode?.__id__ === rawObjs.indexOf(allocPointsStub));
-const resetStub = rawObjs.find((o) => o?.__type__ === "cc.Node" && o._name === "role_alloc_reset");
+const resetStub = rawByName("role_alloc_reset");
 check("@property resetButton → role_alloc_reset 占位", !!resetStub && bodyComp?.resetButton?.__id__ === rawObjs.indexOf(resetStub));
 check("role_alloc_title 在位", !!byName("role_alloc_title"));
 check("role_alloc_rows 有纵向 Layout", compOf(byName("role_alloc_rows"), "cc.Layout")?._layoutType === 2);
@@ -156,7 +169,7 @@ check("role_alloc_rows 有纵向 Layout", compOf(byName("role_alloc_rows"), "cc.
 // 只锁「关系」不锁具体数值（数值是设计稿口径，config/生成器/prefab 三处同源改起来不动断言）。
 // 旧几何 rows 顶(-141) 压在段头(-153±9)上 → 首行「力量」与段头重叠；行底(-301) 超弹窗底(-285) → 末行截断。
 const geom = JSON.parse(JSON.stringify(rawObjs));
-const gNode = (n) => geom.find((o) => o?.__type__ === "cc.Node" && o._name === n);
+const gNode = (n) => geom.find((o) => o?.__type__ === "cc.Node" && rawNameOf(geom, o) === n);
 const gLposOf = (nodeName) => {
   const node = gNode(nodeName);
   if (node?._lpos) return node._lpos.y;

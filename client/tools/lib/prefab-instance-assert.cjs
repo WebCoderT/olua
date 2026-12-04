@@ -107,13 +107,51 @@ function expandInstances(input) {
     const meta = JSON.parse(fs.readFileSync(path.join(libDir, f), "utf8"));
     uuid2file[meta.uuid] = path.join(libDir, f.slice(0, -".meta".length));
   }
+  // 非 lib 实例的 uuid → 文件（惰性全量扫 assets/ui，只有真遇到非 lib 实例名回落时才建）
+  let uiUuid2file = null;
+  const uiMap = () => {
+    if (uiUuid2file) return uiUuid2file;
+    uiUuid2file = {};
+    const walk = (dir) => {
+      for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
+        const p = path.join(dir, f.name);
+        if (f.isDirectory()) walk(p);
+        else if (f.name.endsWith(".prefab.meta")) {
+          const meta = JSON.parse(fs.readFileSync(p, "utf8"));
+          uiUuid2file[meta.uuid] = p.slice(0, -".meta".length);
+        }
+      }
+    };
+    walk(path.join(ASSETS, "ui"));
+    return uiUuid2file;
+  };
   for (let i = 0; i < objs.length; i += 1) {
     const node = objs[i];
     if (!node || node.__type__ !== "cc.Node" || !node._prefab) continue;
     const info = objs[node._prefab.__id__];
     if (!info || !info.instance) continue;
     const uuid = (info.asset || {}).__uuid__;
-    if (!uuid2file[uuid]) continue; // 非 lib 实例（如 DialogFrame 实例）不展开
+    if (!uuid2file[uuid]) {
+      // 非 lib 实例（如 DialogFrame 实例）不展开，但运行时名要对齐引擎语义：
+      // 展开（实例化）后的节点名 = `_name` override ?? 目标 prefab 根名
+      //（#1927：编辑器保存会清 stub 的 `_name` 字段，名字只活在 override 里）
+      const instObj = objs[info.instance.__id__];
+      let nameOv = null;
+      for (const ref of instObj?.propertyOverrides ?? []) {
+        const ovName = objs[ref.__id__];
+        if (ovName?.propertyPath?.[0] === "_name" && typeof ovName.value === "string") nameOv = ovName.value;
+      }
+      if (!nameOv && !node._name) {
+        const targetFile = uiMap()[uuid];
+        if (targetFile) {
+          const target = JSON.parse(fs.readFileSync(targetFile, "utf8"));
+          const rootNode = target.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
+          if (rootNode?._name) node._name = rootNode._name;
+        }
+      }
+      if (nameOv) node._name = nameOv;
+      continue;
+    }
     const target = JSON.parse(fs.readFileSync(uuid2file[uuid], "utf8"));
     const rootIdx = target.findIndex((o) => o && o.__type__ === "cc.Node" && o._parent === null);
     const rootNode = target[rootIdx];
@@ -166,7 +204,9 @@ function expandInstances(input) {
     }
     objs[i] = {
       __type__: "cc.Node",
-      _name: node._name,
+      // 运行时名 = `_name` override（#1927：编辑器保存会清 stub 的 `_name` 字段，
+      // 名字只活在 override 里 —— 展开视图必须跟运行时一致，按名查找才找得到）
+      _name: ov("_name", node._name),
       _objFlags: 0,
       _parent: node._parent,
       _children: kids,
