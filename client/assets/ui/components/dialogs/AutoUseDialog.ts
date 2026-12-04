@@ -1,13 +1,28 @@
-import {instantiate, Node} from "cc";
+import {instantiate, Node, Size} from "cc";
 import StorageManager from "../../core/StorageManager";
 import BaseDialog from "./dialog-kit";
 import { appendCheckGrid } from "../panel/CheckRow";
 import { items } from "../../../configs/items";
 import { isDrug, isEquipment, isLevelScroll, isMoneyItem } from "../../../types/good";
-import { autoUseDialogLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
+import { T } from "../../../configs/layout/tokens";
 import * as AutoBagPrefs from "../../core/storage/auto-bag-prefs";
 import AutoUseBody from "./AutoUseBody";
+
+/**
+ * 弹窗骨架与清单几何（原 configs/layout/dialogs/economy.ts 的 autoUseDialogLayout，#1871 内联）
+ *
+ * 静态件（说明行 / 清单滚动区 / 空态）已全部烘进 `AutoUseDialog.prefab`
+ * （几何真相在 gen-simple-list-dialog-prefabs.cjs 的快照常量），运行时只剩：
+ * openFrame 外壳三样 + 勾选网格几何（`appendCheckGrid` 生成，一行三列 #1304）。
+ */
+const AUTO_USE_FRAME = {
+  name: "auto_use_dialog",
+  title: getText("auto_use_title"),
+  size: new Size(520, 420),
+  /** 勾选清单（内容宽 = width − padding×2）；name 同时是勾选行节点名前缀，与 prefab 的滚动区节点同名 */
+  list: { name: "auto_use_list", width: 478, padding: 3, columns: 3, columnGap: 6, rowHeight: 24, fontSize: T.fontSize.f12, color: T.text[1] },
+};
 
 /**
  * 自动使用弹窗（#1278）
@@ -30,9 +45,9 @@ export default class AutoUseDialog extends BaseDialog {
   open() {
     this.openFrame(
       {
-        name: autoUseDialogLayout.name,
-        title: autoUseDialogLayout.title,
-        size: autoUseDialogLayout.size,
+        name: AUTO_USE_FRAME.name,
+        title: AUTO_USE_FRAME.title,
+        size: AUTO_USE_FRAME.size,
       },
       (dialog) => this.build(dialog),
     );
@@ -41,7 +56,6 @@ export default class AutoUseDialog extends BaseDialog {
   private build(dialog: Node) {
     const role = StorageManager.findOnlineRole();
     if (!role) return;
-    const layout = autoUseDialogLayout;
     const useIds = AutoBagPrefs.getUseIds(role.id);
     // 可使用物品滚动清单（物品总表按注册序：药品 → 货币 → 卷轴；装备与材料过滤掉）
     const usable = Array.from(items.values()).filter(
@@ -53,16 +67,16 @@ export default class AutoUseDialog extends BaseDialog {
     if (!content || !usable.length) return;
     // 一行三列（#1304）：物品一多，单列要滚很久；勾选行本身仍是整行可点的 CheckRow
     appendCheckGrid(content, {
-      namePrefix: `${layout.list.name}_`,
-      rowPrefix: `${layout.list.name}_grid`,
+      namePrefix: `${AUTO_USE_FRAME.list.name}_`,
+      rowPrefix: `${AUTO_USE_FRAME.list.name}_grid`,
       items: usable.map((good) => ({ key: good.id as string, text: good.label, checked: useIds.has(good.id as string) })),
       spec: {
-        width: layout.list.size.width - layout.list.padding * 2,
-        columns: layout.list.columns,
-        columnGap: layout.list.columnGap,
-        rowHeight: layout.list.rowHeight,
-        fontSize: layout.list.fontSize,
-        color: layout.list.color,
+        width: AUTO_USE_FRAME.list.width - AUTO_USE_FRAME.list.padding * 2,
+        columns: AUTO_USE_FRAME.list.columns,
+        columnGap: AUTO_USE_FRAME.list.columnGap,
+        rowHeight: AUTO_USE_FRAME.list.rowHeight,
+        fontSize: AUTO_USE_FRAME.list.fontSize,
+        color: AUTO_USE_FRAME.list.color,
       },
       onToggle: (id, checked) => {
         const ids = AutoBagPrefs.getUseIds(role.id);
