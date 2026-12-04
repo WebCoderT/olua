@@ -10,7 +10,7 @@ import { getText } from "../../../configs/texts";
 import { nobleProgress } from "../../../configs/game-config";
 import { bindPointerAction } from "../../utils/input/Pointer";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
-import { roleInfoBarPrefab } from "../../../configs/layout/hud";
+import { roleInfoBarPrefab } from "../../../configs/hud";
 
 /** 实时通道状态 → 指示文字的文案 key（#1324；四态颜色见 roleInfoBarPrefab.realtimeColors） */
 const REALTIME_STATUS_TEXTS: Record<RealtimeStatus, string> = {

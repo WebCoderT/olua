@@ -83,7 +83,7 @@ const compressUuid = (uuid) => {
 };
 
 try {
-  const hud = read("assets/configs/layout/hud.ts");
+  const hud = read("assets/configs/hud.ts");
   const vectorPlateType = compressUuid(JSON.parse(read("assets/ui/components/common/VectorPlate.ts.meta")).uuid);
   const mapEntryButtonType = compressUuid(JSON.parse(read("assets/ui/components/hud/MapEntryButton.ts.meta")).uuid);
   const sceneText = read("assets/scenes/Game.scene");

@@ -136,7 +136,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 - 改某只怪掉什么、掉多重、掉几件：管理端「掉落配置」改该怪那一行的 `entries`（每条独立配 `weight` 权重 / `chance` 概率 / `count` 数量区间）与 `picks`。`picks` 支持数字（固定件数）或 `[最小, 最大]` 区间（例 `[1, 10]` = 本次掉 1~10 件；**每次抽取独立随机、可重复命中同一条目**，重复的会合并数量，默认按定位 普通 `[1,3]` / 精英 `[2,6]` / BOSS `[3,10]`）。**想让别人也有这套**：改完库在管理端「系统信息」页导出配置快照，对方同页导入（#1520 起仓库里不存快照）。
 - 掉落物散落：**坐标由服务端算**（#802 起散落搬到服务端 `server/src/modules/realtime/drop-scatter.ts`，客户端只把帧里的 x/y 摆上去）。算法是同心环贪心，最小间距 `runtime_params.drop.scatterMinDistance`（管理端「运行时参数」下发，出厂 52px = 图标 40 + 12 留白）：以落点为圆心一圈圈找位，保证**任意两件掉落物都不重叠**（世界坐标无额外缩放，圆即屏幕上的圆）；件数越多圈数越大（10 件最外圈半径 ≈ 102）。客户端**不再有** `DropScatter.ts`（#804 删除）
-- 地面掉落名：装备拼成「前缀 + 名称 + 后缀」三段并**分段着色**（前缀/名称用前缀色、后缀用后缀色），取段与取色**与详情弹窗同走 `configs/equipments.getEquipmentNameParts`** —— 两处永远一致，不各写一份色表；非装备仍单行白字，可叠加物品追加「x{数量}」段。几何（图标尺寸 / 名称字号行高 / 段间距 / 名称与数量颜色）全在 `configs/layout/hud.dropItemLayout`；名称行按内容宽度自适应（`Layout` 横向 CONTAINER + 各段 `Overflow.NONE`）并在图标正下方居中
+- 地面掉落名：装备拼成「前缀 + 名称 + 后缀」三段并**分段着色**（前缀/名称用前缀色、后缀用后缀色），取段与取色**与详情弹窗同走 `configs/equipments.getEquipmentNameParts`** —— 两处永远一致，不各写一份色表；非装备仍单行白字，可叠加物品追加「x{数量}」段。几何（图标尺寸 / 名称字号行高 / 段间距 / 名称与数量颜色）内联在 `item-parts.ts`（#1861 自 configs/layout/hud.dropItemLayout 内联）；名称行按内容宽度自适应（`Layout` 横向 CONTAINER + 各段 `Overflow.NONE`）并在图标正下方居中
 - 装备条目口径：取「level ≤ 怪物等级且不超过 10 级、每部位最多 2 档」的基础装备，每件展开全部 15 个前后缀变体（`_p前缀s后缀`，普通的·人级沿用基础 id），权重按前后缀稀有度衰减（前缀 ×[1, 0.7, 0.45, 0.25, 0.12]、后缀 ×[1, 0.5, 0.22]、部位 ×1 / 0.9 / 0.8）
 - 因此武器 / 衣服随各等级段的怪铺开，其余部位（头盔 / 腰带 / 鞋子 / 项链 / 戒指 / 护腕）**在 #777 之前只有 1 级新手件**，所以只落在低等级怪（≤11 级）的列表里——这些部位的高等级件已按素材补齐（见下一条），但**掉落表还没重算**，把 `EQUIP_LEVEL_GAP` 与 `MAX_TIER_PER_SLOT` 放宽重新生成才会真掉出来
   - #777 起这五个部位已经补齐（`resources/equipment/{belts,helmets,necklaces,rings,shoes,wristbands}` 共 649 张图标，基础件按素材编号批量生成、等级在部位内铺到 1–60）。**但掉落表没有跟着重算** —— 新装备此刻「存在、能穿、能上架」，却不在任何一只怪的掉落条目里；要它们真掉出来，得重新跑一次掉落生成（`EQUIP_LEVEL_GAP` / `MAX_TIER_PER_SLOT` 按需放宽）
@@ -158,8 +158,8 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 | 底部功能入口（名称/图标/解锁等级/快捷键） | `configs/bottomNav.ts`（点击回调留在组件里，按 `key` 关联） |
 | 角色体型与碰撞盒、刚体参数 | `configs/role.ts` 的 `roleBody` / `roleRigid` |
 | 掉落拾取半径、背包满提示节流、掉落物散开间距 | 管理端「运行时参数」（客户端 `configs/drop.ts` 的 `dropRuntime` 只是快照落点，无兜底值） |
-| 地面掉落物的名称与几何（图标尺寸 / 名称字号行高 / 段间距 / 名称与数量颜色） | `configs/layout/hud.ts` 的 `dropItemLayout`（前后缀文案与取色见 `configs/equipments.ts` 的 `equipmentPrefixColors` / `equipmentSuffixColors`） |
-| 摇杆手感（死区 / 阈值 / 半径） | `configs/role.ts` 的 `joystickMove` 与 `configs/layout/hud.ts` 的 `joystickLayout` |
+| 地面掉落物的名称与几何（图标尺寸 / 名称字号行高 / 段间距 / 名称与数量颜色） | `item-parts.ts` 内联样式（#1861；前后缀文案与取色见 `configs/equipments.ts` 的 `equipmentPrefixColors` / `equipmentSuffixColors`） |
+| 摇杆手感（死区） | `configs/role.ts` 的 `pointerMove`（阈值 / 半径已随摇杆样式退役） |
 
 - **文案的取法**：代码里只写 key 与参数，例如 `GameUiHelper.createTip("soul_bind_gold_tip", { need: 1200 })`；模板在 `configs/texts.ts` 里写 `"绑定元宝不足，升级需要 {need}"`。漏传参数会**保留占位符原文**（一眼能看出漏参），key 没登记会返回 key 本身并 `console.warn`
 - **校验类文案不散落**：穿戴/进图校验（`GameHelper.getEquipmentRejectReason` / `getMapEnterRejectReason`）只产出 `TextRef`（`{key, params}`），由提示层统一取文案 —— 所以「为什么不能穿」这类判断里也看不到中文
@@ -263,7 +263,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 ### 称号系统是怎么解锁和升级的？想调称号强度 / 价格改哪里？
 
 - **入口**：角色信息弹窗右下的「称 号」按钮（唯一入口，**不走 NPC**）；称号升级弹窗与战魂弹窗同构（左等级列表 / 中名牌动画与信息 / 右属性 + 绑定元宝 + 升级按钮），但没有「外显」勾选框
-- **显示**：解锁称号（升到 1 阶）后名牌动画**常显**在角色头顶，节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol，`RoleDisplay.updateTitleShow`）：位置由该容器的纵向布局自动排列（插在最上 = 排在名称之上），代码不手动定位、也**不缩放**（按素材原始尺寸显示）；插入位置与占位尺寸见 `configs/layout/hud.roleShowLayout.title`（`siblingIndex` / `size`）。名牌取代了头部信息栏里原来写死的「- 战神 * 女武神 -」文字占位；未激活时不显示
+- **显示**：解锁称号（升到 1 阶）后名牌动画**常显**在角色头顶，节点挂在**头部信息栏容器**里（与角色名称/血条同一个 FlexCol，`RoleDisplay.updateTitleShow`）：位置由该容器的纵向布局自动排列（插在最上 = 排在名称之上），代码不手动定位、也**不缩放**（按素材原始尺寸显示）；插入位置与占位尺寸见 `RoleDisplay.ts` 的 `TITLE_SHOW`（#1861 内联；`siblingIndex` / `size`）。名牌取代了头部信息栏里原来写死的「- 战神 * 女武神 -」文字占位；未激活时不显示
 - **数据**：出厂在库里 `titles` 表（配置快照，管理端「称号配置」页可改），客户端只收快照（`configs/game-config.ts` 区 1 的 `titleLevels`）—— 34 个帧目录（resources/title 全登记）按强度排成 1~34 阶：sfx_13009~13020 江湖系（factor 1）→ 13031~13041 军阶系（1.15）→ 13060~13070「我能打」搞怪系（1.3）；名称与素材画面上烙的字一致
 - **属性逐阶写死在那一行**：每阶八项（`max_hp` / `hp_recover` / 三系攻防）都是自己那一行的列值，#655 起不再由「等效角色等级 × `titleGrowth.rate`」现算 —— 想调哪一阶的强度就改哪一行，改 N 阶不会牵动 N+1
 - **价格也是逐行的**：升到 N 阶要花的绑定元宝 = 那一行的 `bind_gold`（服务端按目标行取，客户端报什么都不算数）；想整体调贵贱就逐行改，或让运营在管理端「称号成长列表」里改价
@@ -352,7 +352,7 @@ Cocos 的 `TiledMap` 默认把瓦片画在「地图中心为原点」的本地�
 
 - **两层坑，都踩过**：飘字（含服务端返回的「该账号已被注册」「账号或密码错误」这类文案）原先一律挂到 `LayerManager.UILayer`。但那个图层容器是 `LayerManager.initLayer` 在**游戏场景**里建的；登录 / 选角场景从不调它 —— 于是飘字挂到了一个**不在场景树里**的静态节点上，既不渲染也不跟随，玩家什么提示都看不到
 - **挂载点怎么选**：`GameUiHelper.mountFloatingTip` 按「容器是否在当前场景里」判断 —— 游戏内照旧挂 UI 图层（保持临时层在最上，不参与弹窗置顶排序），登录 / 选角这类场景挂**场景里的 `Canvas` 节点**。判据不是「当前是哪个场景」，以后新增场景不必回来改这里
-- **为什么是 `Canvas`、不是场景根**（第二次踩的坑，只修了挂载点没修坐标系）：飘字的坐标**以屏幕中心为原点**（`configs/layout/hud.tipsLayout`：起点 `(0, 0)`、上浮到 `(0, risePositionY)`）—— 游戏内成立是因为 `UILayer` 被 `LayerManager.move` 搬到了角色位置（= 屏幕中心）。挂**场景根**时局部 `(0, 0)` 是**世界原点**，而这两张场景的 UI 相机是 `Canvas` 的子节点、世界位置在 `Canvas` 中心（设计分辨率 1624×750 → 约 `(812, 375)`）—— 飘字正好压在**屏幕左下角顶点**上，300×20 / 字号 12 的 Label 大半个在屏外。**症状：控制台里有 `[net] 请求失败`，界面一个字都没有**（飘字确实建出来了，只是看不见）。挂 `Canvas` 就对了：它的原点就是屏幕中心，且 `alignCanvasWithScreen` 会随窗口重设自身位置与尺寸，窗口缩放后飘字仍然居中
+- **为什么是 `Canvas`、不是场景根**（第二次踩的坑，只修了挂载点没修坐标系）：飘字的坐标**以屏幕中心为原点**（`tip-fx.ts` 内联样式，#1861 自 configs/layout/hud.tipsLayout：起点 `(0, 0)`、上浮到 `(0, risePositionY)`）—— 游戏内成立是因为 `UILayer` 被 `LayerManager.move` 搬到了角色位置（= 屏幕中心）。挂**场景根**时局部 `(0, 0)` 是**世界原点**，而这两张场景的 UI 相机是 `Canvas` 的子节点、世界位置在 `Canvas` 中心（设计分辨率 1624×750 → 约 `(812, 375)`）—— 飘字正好压在**屏幕左下角顶点**上，300×20 / 字号 12 的 Label 大半个在屏外。**症状：控制台里有 `[net] 请求失败`，界面一个字都没有**（飘字确实建出来了，只是看不见）。挂 `Canvas` 就对了：它的原点就是屏幕中心，且 `alignCanvasWithScreen` 会随窗口重设自身位置与尺寸，窗口缩放后飘字仍然居中
 - **图层跟着宿主走**：`tip.layer` 显式对齐宿主节点。新建节点恒为 `DEFAULT`，能看见只是碰巧场景相机的 `visibility` 里带着它（登录 / 选角是 `DEFAULT | UI_2D | UI_3D`），跟 `Canvas`（`UI_2D`）对齐就不必赌这件事
 - **别退回旧写法**：不要在业务里直接 `LayerManager.addToUILayer(tip)` 建提示 —— 那又只在游戏里可见。统一走 `GameUiHelper.createTip / createErrorTip`（固定文案，key 在 `configs/texts`）与 `createTipText / createErrorTipText`（动态文案，如服务端 message）
 - 回归单测：`node tools/test-dialog-top.cjs` 与 `node tools/test-client-net.cjs`（都含挂载点 + 图层跟随的断言）

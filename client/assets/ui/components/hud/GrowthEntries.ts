@@ -1,6 +1,6 @@
 import { Label, Node } from "cc";
 import SoundManager from "../../core/SoundManager";
-import { growthEntryButton } from "../../../configs/layout/hud";
+import { growthEntryButton } from "../../../configs/hud";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import GrowthEntryButton from "./GrowthEntryButton";
 

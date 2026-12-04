@@ -4,7 +4,7 @@ import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import { bottomNavItems } from "../../../configs/bottomNav";
-import { growthEntryButton } from "../../../configs/layout/hud";
+import { growthEntryButton } from "../../../configs/hud";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import BagDialog from "../dialogs/BagDialog";
