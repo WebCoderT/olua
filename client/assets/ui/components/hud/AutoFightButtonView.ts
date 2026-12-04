@@ -45,7 +45,7 @@ export default class AutoFightButtonView extends Component {
   public icon: Node | null = null;
   /** 开启态边框（稿 `.auto.on` 的 rgba(217,162,39,.7)；真相源是 prefab 里序列化的同名属性，此处只是缺省兜底） */
   @property(Color)
-  public onBorder: Color = new Color(217, 162, 39, 178);
+  public onBorder: Color = new Color(T.amber.r, T.amber.g, T.amber.b, 178);
   /** 开启态字色 / 图标色（稿 #F3DEA6 ≈ gold-5；真相源是 prefab） */
   @property(Color)
   public onColor: Color = T.gold[5].clone();

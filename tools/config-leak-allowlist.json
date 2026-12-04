@@ -595,6 +595,90 @@
       "rule": "cn",
       "match": "title: \"成就\",",
       "reason": "#1895 内联自 configs/layout/dialogs/achievement.ts：成就弹窗布局单组件独享（读者仅 AchievementDialog 一个），文案与几何随整块内联进组件。dialogs 目录整体退役（configs/layout 清零队列收尾）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/HoverTipBody.ts",
+      "rule": "tunable",
+      "match": "padding: 10,",
+      "reason": "HOVER_TIP 模块层常量（#1861 内联）：悬停提示是随鼠标动态创建/销毁的无 prefab 载体节点，唯一的读者是 HoverTipBody 自己；抽进 configs 只会变成「单读者多一份要同步的地方」（#1913）。"
+    },
+    {
+      "file": "ui/components/hud/MessageLog.ts",
+      "rule": "tunable",
+      "match": "bar: { height: 3, radius: 2, bg: T.surface.sunken, fill: T.gold[3], full: T.ember[3], gap: 8 },",
+      "reason": "MessageLog.LAYOUT.head.bar：容量条是运行时按占比重画的 Graphics 动态零件（无 prefab 载体，#1861 内联），单读者；颜色已全部走 token（#1913）。"
+    },
+    {
+      "file": "ui/components/hud/MessageLog.ts",
+      "rule": "tunable",
+      "match": "paddingX: 12,",
+      "reason": "MessageLog.LAYOUT 的行区/底注左右留白：动态消息行是运行时生成（无 prefab 载体，#1861 内联），单读者常量（#1913）。"
+    },
+    {
+      "file": "ui/components/hud/MessageLog.ts",
+      "rule": "tunable",
+      "match": "gap: 6,",
+      "reason": "MessageLog.LAYOUT.rows.gap：行内「时间/标签/正文」的间距，动态行运行时生成（无 prefab 载体），单读者常量（#1913）。"
+    },
+    {
+      "file": "ui/components/hud/SmallMap.ts",
+      "rule": "tunable",
+      "match": "const RAIL_GRID = { columns: 5, buttonSize: new Size(58, 24), gap: 3 };",
+      "reason": "小地图功能入口 rail 的网格排布参数：5 颗按钮由 entryPrefab 动态实例化（真动态，与 MapEntryButton 同款），排布常量只在这里消费；静态壳（EntryRail 锚点）已在 prefab（#1913）。"
+    },
+    {
+      "file": "ui/components/hud/SmallMap.ts",
+      "rule": "tunable",
+      "match": "const MAP_VIEW = { imageOpacity: 128, grid: { step: 22, color: T.gold[3], alpha: 26 } };",
+      "reason": "小地图底图透明度与经纬网格：底图/网格/路线层都是运行时动态绘制（无 prefab 载体，#1861 内联），颜色已走 token（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/item-parts.ts",
+      "rule": "tunable",
+      "match": "name: { offsetY: 3, fontSize: T.fontSize.f10, lineHeight: 12, spacing: 2 },",
+      "reason": "DROP_ITEM.name：掉落物名称行是挂在世界掉落点上的动态节点（无 prefab 载体，#1861 内联），唯一读者是本文件与 DropManager 的 iconSize 复用口（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/item-parts.ts",
+      "rule": "tunable",
+      "match": "padding: 10,",
+      "reason": "GOOD_DETAIL.padding：物品悬停详情弹窗是随鼠标动态创建的无 prefab 载体节点（#1867 内联），单读者常量（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/item-parts.ts",
+      "rule": "tunable",
+      "match": "spacing: 6,",
+      "reason": "GOOD_DETAIL.tag.spacing：详情弹窗标签行的动态零件间距（无 prefab 载体），单读者常量（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/item-parts.ts",
+      "rule": "tunable",
+      "match": "paddingX: 8,",
+      "reason": "GOOD_DETAIL.tag.paddingX：单条标签按字数算宽时的左右留白（动态标签行，无 prefab 载体），单读者常量（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/item-parts.ts",
+      "rule": "tunable",
+      "match": "gap: 8,",
+      "reason": "GOOD_DETAIL.placement.gap：悬停详情弹窗相对物品格的摆放间距（按 ScreenLayout.getPopupPosition 动态算位，无 prefab 载体），单读者常量（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/role-parts.ts",
+      "rule": "tunable",
+      "match": "{ scale: 1, color: T.surface[2], alpha: 255 },",
+      "reason": "ORB_SKIN.sheen 第一层：球腔柔光是 Graphics 绘制指令，不进 prefab（#1572 定口径），且颜色全部走 token（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/role-parts.ts",
+      "rule": "tunable",
+      "match": "{ scale: 0.62, color: T.surface[3], alpha: 190 },",
+      "reason": "ORB_SKIN.sheen 第二层：同上，Graphics 绘制指令不进 prefab（#1572），颜色走 token（#1913）。"
+    },
+    {
+      "file": "ui/helpers/parts/role-parts.ts",
+      "rule": "tunable",
+      "match": "{ scale: 0.3, color: T.surface[4], alpha: 130 },",
+      "reason": "ORB_SKIN.sheen 第三层：同上，Graphics 绘制指令不进 prefab（#1572），颜色走 token（#1913）。"
     }
   ]
 }

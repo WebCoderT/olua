@@ -33,7 +33,7 @@ const LAYOUT = { /* #1861 内联（原 configs/layout/hud.questTrackerLayout）�
   moreText: "\u8fd8\u6709 {count} \u6761\u4efb\u52a1\uff0c\u6253\u5f00\u4efb\u52a1\u9762\u677f\u67e5\u770b",
   moreColor: T.text[4],
   moreFontSize: T.fontSize.f11,
-  rowHover: new Color(217, 162, 39, 31),
+  rowHover: new Color(T.amber.r, T.amber.g, T.amber.b, 31),
   rowRadius: T.radius.r1,
   texts: { progress: "{done}/{total}", ready: "\u53ef\u4ea4\u4ed8" },
 };
