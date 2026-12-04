@@ -4,7 +4,8 @@ import LayerManager from "../../core/LayerManager";
 import StorageManager from "../../core/StorageManager";
 import { mapLabelOf, mapLevelLocked, mapTypeGroups, maps } from "../../../configs/game-config";
 import type { MapId } from "../../../types/map";
-import { dialogFrame, mapTeleportDialogLayout } from "../../../configs/hudLayout";
+import { mapTeleportDialogLayout } from "../../../configs/hudLayout";
+import { DIALOG_FRAME_SIZE } from "../../helpers/parts/dialog-builder";
 import MapTeleportBody, { type MapGroupData } from "./MapTeleportBody";
 import { adoptNestedShell } from "./dialog-kit";
 
@@ -41,7 +42,7 @@ export default class MapTeleportDialog {
   open() {
     // 布局见 configs/layout/dialogs/world.ts 的 mapTeleportDialogLayout（视口尺寸固定、内容可滚动）
     const layout = mapTeleportDialogLayout;
-    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), dialogFrame.size);
+    const dialog = GameUiHelper.createDialog(layout.name, layout.title, new Vec2(), DIALOG_FRAME_SIZE);
     // 配置还没到（快照失败 / 刚启动）：不渲染空弹窗，给一句能看懂的提示
     if (maps.size === 0) {
       // 已经建出来的弹窗不能留成孤儿（没进 UI 层，既不显示也不会被场景销毁）

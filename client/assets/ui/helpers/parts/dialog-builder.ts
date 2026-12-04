@@ -19,7 +19,7 @@ import { goodShowAttributes } from "../../../configs/good";
 import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
 import { getPopupPosition } from "../../utils/layout/ScreenLayout";
-import { dialogFrame, goodDetailLayout, hoverTipLayout, T, uiSize } from "../../../configs/hudLayout";
+import { goodDetailLayout, hoverTipLayout, T, uiSize } from "../../../configs/hudLayout";
 import type { ToneKey } from "../../../configs/layout/sizes";
 import ToneButton from "../../components/common/ToneButton";
 import { BagCellMeta } from "../../../configs/items";
@@ -139,16 +139,22 @@ export function drawGlassPlate(graphics: Graphics, size: Size, radius: number, b
     }
   }
 
-  /**
+/**
+ * 通用弹窗缺省尺寸（#1863 内联，原 configs dialogFrame.size = ui.css --dlg-w-md/--dlg-h-md）；
+ * 不传尺寸的弹窗用它，prefab 骨架随后被 setSize 撑到目标尺寸。
+ */
+export const DIALOG_FRAME_SIZE = new Size(T.stage.dlgWidthMd, T.stage.dlgHeightMd);
+
+/**
    * 创建通用弹窗背景面板（矢量底板 + 四角铆钉，#1059；#1386 起绘制进 VectorPlate 组件）
    *
    * 对齐 `design/olua-ui` 的 `.panel--rivet`：暖炭褐底 + 顶部明暗过渡 + 1px 古铜金线 + 四角铆钉。
    * #1386：绘制逻辑已与 VectorPlate 组件完全同构（组件按 UITransform 尺寸重画、外观全部
-   * @property 化、缺省值取 configs.dialogFrame.panel）——这里不再手画 Graphics，
+   * @property 化、缺省值就是通用弹窗面板一档）——这里不再手画 Graphics，
    * 改挂组件；prefab 化的弹窗（DialogFrame.prefab）与运行时 addComponent 的旧弹窗同视觉。
    * 返回的容器尺寸即弹窗尺寸，后续子件坐标以弹窗中心为原点（与 createDialog 系列一致）。
    */
-export function createDialogPanel(name: string, size: Size = dialogFrame.size) {
+export function createDialogPanel(name: string, size: Size = DIALOG_FRAME_SIZE) {
     const panel = UiHelper.createNode(name, new Vec2(), size);
     panel.addComponent(VectorPlate);
     return panel;
@@ -174,7 +180,7 @@ export { bindDialogRaiseOnPress } from "../../utils/input/DialogBehavior";
    *
    * 头部不再有眉题（design/olua-ui 铁律 2：`BAG · B` 这类英文角标整段删，32 份设计稿 0 处）。
    */
-export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = dialogFrame.size) {
+export function createDialog(name: string, title: string, position: Vec2 = new Vec2(), size: Size = DIALOG_FRAME_SIZE) {
     const prefab = DialogFrame.getPrefab();
     if (!prefab) {
       throw new Error("DialogFrame.prefab 未注入：请确认 Game 场景 Game 组件的 dialogFramePrefab 字段已绑定（#1386）");

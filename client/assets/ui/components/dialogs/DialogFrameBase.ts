@@ -1,5 +1,4 @@
 import { _decorator, Component, Node, Size, UITransform } from "cc";
-import { dialogFrame } from "../../../configs/layout/dialogs";
 
 const { ccclass, property } = _decorator;
 
@@ -28,35 +27,35 @@ export default class DialogFrameBase extends Component {
   @property({ type: Node })
   public titleRule: Node | null = null;
 
-  //#region 头部几何（prefab 为准；缺省值 = configs/dialogFrame，改造期旧读数零行为变化）
+  //#region 头部几何（prefab 为准；缺省值 = 通用弹窗壳的旧读数，#1863 内联零行为变化）
 
-  /** 标题中心距弹窗顶边 */
+  /** 标题中心距弹窗顶边（bag_dialog 实测：540 高弹窗标题中心 Y=245，即距顶 25） */
   @property
-  public titleInsetTop: number = dialogFrame.title.insetTop;
+  public titleInsetTop: number = 25;
   /** 标题文本框高 */
   @property
-  public titleHeight: number = dialogFrame.title.height;
+  public titleHeight: number = 24;
   /** 标题文本框左右各内缩（宽 = 弹窗宽 − 2×该值） */
   @property
-  public titleWidthPadding: number = dialogFrame.title.widthPadding;
-  /** 短金线宽 */
+  public titleWidthPadding: number = 60;
+  /** 短金线宽（44×1 = ui.css .panel-title::after） */
   @property
-  public ruleWidth: number = dialogFrame.title.rule.width;
+  public ruleWidth: number = 44;
   /** 短金线高 */
   @property
-  public ruleHeight: number = dialogFrame.title.rule.height;
+  public ruleHeight: number = 1;
   /** 标题下沿到金线中心的距离 */
   @property
-  public ruleGap: number = dialogFrame.title.rule.gap;
-  /** 拖拽柄高度（从弹窗顶边覆盖到金线之下） */
+  public ruleGap: number = 7;
+  /** 拖拽柄高度（从弹窗顶边覆盖到金线之下：标题距顶 25 + 高 24 + 金线区 ≈ 56） */
   @property
-  public headDragHeight: number = dialogFrame.headDrag.height;
-  /** 关闭键中心距弹窗右缘 */
+  public headDragHeight: number = 56;
+  /** 关闭键中心距弹窗右缘（ui.css .panel-close 的 right:12px + 半宽 15） */
   @property
-  public closeButtonInsetX: number = dialogFrame.closeButton.insetX;
-  /** 关闭键中心距弹窗顶缘 */
+  public closeButtonInsetX: number = 27;
+  /** 关闭键中心距弹窗顶缘（top:10px + 半宽 15） */
   @property
-  public closeButtonInsetY: number = dialogFrame.closeButton.insetY;
+  public closeButtonInsetY: number = 25;
 
   //#endregion
 

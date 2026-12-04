@@ -8,6 +8,15 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
 import LayerManager from "../../core/LayerManager";
 
+/** 每页最多字符数（#1863 内联，原 npcDialogLayout.maxChars：正文 20px / 1560 宽，约两到三行） */
+const PAGE_MAX_CHARS = 130;
+/** 每页最多物理行数（含手动换行） */
+const PAGE_MAX_LINES = 3;
+/** 进度点最多显示几枚（超过就只亮前几枚，不增加 prefab 节点） */
+const PAGE_MAX_DOTS = 6;
+/** prefab 实例没有 UITransform 时的贴底兜底高（#1863 内联，原 npcDialogLayout.size.height） */
+const PREFAB_HEIGHT_FALLBACK = 324;
+
 /**
  * 通用 NPC 对话框（#1337 起源；#1841 配了功能的 NPC 不再进这里；#1843 收敛为纯对话）
  *
@@ -38,8 +47,8 @@ export default class NpcDialog {
     NpcDialog.npcId = npcId;
 
     NpcDialog.pages = paginateDialog(dialog, {
-      maxChars: npcDialogLayout.maxChars,
-      maxLines: npcDialogLayout.maxLines,
+      maxChars: PAGE_MAX_CHARS,
+      maxLines: PAGE_MAX_LINES,
       emptyText: getText(npcDialogTexts.empty),
     });
     NpcDialog.pageIndex = 0;
@@ -77,7 +86,7 @@ export default class NpcDialog {
   private static mount(prefab: Prefab): Node {
     const node = instantiate(prefab);
     const transform = node.getComponent(UITransform);
-    const height = transform ? transform.contentSize.height : npcDialogLayout.size.height;
+    const height = transform ? transform.contentSize.height : PREFAB_HEIGHT_FALLBACK;
     // UILayer 以屏幕中心为原点（见 LayerManager.initLayer）；面板锚点 0.5/0.5，
     // 因此 y = -设计半屏 + 面板半高，正好贴底边。宽度沿用 prefab，代码不覆写。
     node.setPosition(0, -designResolution.height / 2 + height / 2, 0);
@@ -152,7 +161,7 @@ export default class NpcDialog {
 
     const dots = root.getChildByPath(npcDialogLayout.paths.footer + nodes.dots);
     if (dots) {
-      for (let i = 0; i < dots.children.length; i++) dots.children[i].active = i < NpcDialog.pageIndex + 1 && i < npcDialogLayout.maxDots;
+      for (let i = 0; i < dots.children.length; i++) dots.children[i].active = i < NpcDialog.pageIndex + 1 && i < PAGE_MAX_DOTS;
     }
   }
 

@@ -7,6 +7,10 @@ import { reportCategories, reportDialogLayout as layout } from "../../../configs
 
 const { ccclass, property } = _decorator;
 
+/** 补充说明输入框（#1863 内联，原 reportDialogLayout.reason：单行，200 字上限在服务端 DTO 里） */
+const REASON_NAME = "report_reason";
+const REASON_SIZE = new Vec2(400, 30);
+
 /** 举报弹窗要回调给门面的两件事（门面负责发请求与销毁自己） */
 export interface ReportHooks {
   /** 点「提交举报」：类别值（服务端枚举）与补充说明（已 trim） */
@@ -137,7 +141,7 @@ export default class ReportDialogBody extends Component {
     if (this.title) this.title.string = layout.texts.title.split("{name}").join(targetName);
     if (this.hint) this.hint.string = layout.texts.hint;
     if (this.reasonSlot) {
-      const reason = UiHelper.createInputBox(layout.reason.name, layout.texts.reasonPlaceholder, new Vec2(), layout.reason.size);
+      const reason = UiHelper.createInputBox(REASON_NAME, layout.texts.reasonPlaceholder, new Vec2(), REASON_SIZE);
       this.reasonSlot.addChild(reason);
       this.reasonBox = reason.getComponent(EditBox);
     }
