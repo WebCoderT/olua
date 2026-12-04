@@ -373,19 +373,16 @@ const checkRow = () => {
 try {
   // #1883 guild 块已从 social.ts 删除：文案读 configs/social.ts 的 guildTexts，几何改读
   // gen-social-guild 的 GuildPanel region 镜像常量（真相源 configs → 生成器），契约读 GuildBody.ts
-  const socialConfig = read("assets/configs/layout/dialogs/social.ts");
+  // #1883/#1885 guild 与 social 块已从 social.ts 删除：文案读 configs/social.ts（guildTexts/socialTexts），
+  // 几何改读 gen-social-guild 的镜像常量（真相源 configs → 生成器），契约读各 Body 组件源码
   const guildSocialSrc = read("assets/configs/social.ts");
   const guildGenSrc = read("tools/gen-social-guild-prefabs.cjs");
   const guildBodySrc = read("assets/ui/components/dialogs/GuildBody.ts");
+  const socialBodySrc = read("assets/ui/components/dialogs/SocialBody.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
   const game = read("assets/ui/Game.ts");
 
-  const socialLayout = blockOf(socialConfig, "socialDialogLayout");
-  const socialTabs = fieldBody(socialLayout, "tabs");
-  const BODY = geoOf(fieldBody(socialLayout, "body"), "social.body");
-  const FOOT = geoOf(fieldBody(socialLayout, "foot"), "social.foot");
-  const SECTION = fieldBody(socialLayout, "section");
-  const socialTexts = fieldBody(socialLayout, "texts");
+  const socialTexts = blockOf(guildSocialSrc, "socialTexts");
   const guildTexts = blockOf(guildSocialSrc, "guildTexts");
   // 生成器镜像：buildGuildPanel 的 BODY 与 footBand 的 W/H（改生成器同步守点，prefab 为视觉真相源）
   const guildBodyM = /const BODY = \{ x: (-?\d+), y: (-?\d+), width: (\d+), height: (\d+) \};/.exec(guildGenSrc);
@@ -394,21 +391,26 @@ try {
   const GUILD_BODY = { x: Number(guildBodyM[1]), y: Number(guildBodyM[2]), width: Number(guildBodyM[3]), height: Number(guildBodyM[4]) };
   const GUILD_FOOT = { width: Number(guildFootM[1]), height: Number(guildFootM[2]) };
 
+  // 生成器镜像：buildSocialDialog 的 TAB 与 BODY（#1885 起 socialDialogLayout 配置已删）
+  const socialDialogFn = guildGenSrc.slice(guildGenSrc.indexOf("function buildSocialDialog"));
+  const TAB_M = /const TAB = \{ size: \{ width: (\d+), height: (\d+) \}, y: (-?\d+), columns: \[(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)\], fontSize: T\.fontSize\.f(\d+) \};/.exec(socialDialogFn);
+  if (!TAB_M) throw new Error("gen-social-guild 里读不到 TAB 镜像");
   const TAB = {
-    y: Number(/\n    y: (-?\d+),/.exec(socialTabs)[1]),
-    width: Number(/size: new Size\((\d+), \d+\)/.exec(socialTabs)[1]),
-    height: Number(/size: new Size\(\d+, (\d+)\)/.exec(socialTabs)[1]),
-    fontSize: Number(/fontSize: T\.fontSize\.f(\d+)/.exec(socialTabs)[1]),
+    y: Number(TAB_M[3]),
+    width: Number(TAB_M[1]),
+    height: Number(TAB_M[2]),
+    fontSize: Number(TAB_M[9]),
   };
-  const TAB_COLUMNS = /columns: \[(-?\d+), (-?\d+), (-?\d+), (-?\d+), (-?\d+)\]/
-    .exec(socialTabs)
-    .slice(1, 6)
-    .map(Number);
+  const TAB_COLUMNS = [4, 5, 6, 7, 8].map((i) => Number(TAB_M[i]));
   const SMALL_BUTTON = {
     width: Number(/smallButtonSize: new Size\(([\d.]+), \d+\)/.exec(sizesConfig)[1]),
     height: Number(/smallButtonSize: new Size\([\d.]+, ([\d.]+)\)/.exec(sizesConfig)[1]),
   };
-  const EXPECT_RULE_WIDTH = Number(/\n    ruleWidth: (\d+),/.exec(SECTION)[1]);
+  const EXPECT_RULE_WIDTH = Number(/ruleWidth: (\d+),/.exec(guildGenSrc.slice(guildGenSrc.indexOf("const SECTION")))[1]);
+  const BODY_M = /const BODY = \{ x: (-?\d+), y: (-?\d+), width: (\d+), height: (\d+) \};/.exec(socialDialogFn);
+  if (!BODY_M) throw new Error("gen-social-guild 里读不到 SocialDialog BODY 镜像");
+  const BODY = { x: Number(BODY_M[1]), y: Number(BODY_M[2]), width: Number(BODY_M[3]), height: Number(BODY_M[4]) };
+  const FOOT = { x: 0, y: -202.5, width: Number(guildFootM[1]), height: Number(guildFootM[2]) };
 
   /** 段落标题 = configs 文案里「（计数）」之前那一段（标题本身是静态的，计数才是数据） */
   const sectionTitle = (texts, key) => {
@@ -435,7 +437,7 @@ try {
 
   // C. 社交窗本体
   console.log("\n— C. 社交窗本体 —");
-  check("契约 name = prefab 文件名", /\n  name: "SocialDialog",/.test(blockOf(socialConfig, "socialDialogPrefab")));
+  check("契约 name = prefab 文件名", /\n  name: "SocialDialog",/.test(blockOf(socialBodySrc, "socialDialogPrefab")));
   const socialRoot = social.sizeOf(social.byName("SocialDialog"));
   check("根尺寸 = layout.size（600×460）", socialRoot?.width === 600 && socialRoot?.height === 460, JSON.stringify(socialRoot));
 
@@ -524,7 +526,7 @@ try {
   const socialBodyComp = social.compsOf(social.byName("SocialDialog")).find((c) => c.__type__ === SOCIAL_BODY_TYPE);
   check("根上挂 SocialBody", !!socialBodyComp);
   if (socialBodyComp) {
-    const contract = Object.fromEntries([...blockOf(socialConfig, "socialDialogPrefab").matchAll(/\n    (\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
+    const contract = Object.fromEntries([...blockOf(socialBodySrc, "socialDialogPrefab").matchAll(/\n    (\w+): "([^"]+)"/g)].map(([, k, v]) => [k, v]));
     for (const [field, nodeName] of Object.entries(contract)) {
       const ref = `${field}Node` in socialBodyComp ? socialBodyComp[`${field}Node`] : socialBodyComp[field];
       const got = targetNameOf(social.objs, ref);
@@ -599,7 +601,6 @@ try {
   check("Game 声明并注入社交窗 prefab", /socialDialogPrefab: Prefab \| null = null/.test(game) && /SocialBody\.setPrefab\(this\.socialDialogPrefab\)/.test(game));
   check("Game 声明并注入帮会页 prefab", /guildPanelPrefab: Prefab \| null = null/.test(game) && /GuildBody\.setPrefab\(this\.guildPanelPrefab\)/.test(game));
 
-  const socialBodySrc = read("assets/ui/components/dialogs/SocialBody.ts");
   const dialogSrc = read("assets/ui/components/dialogs/SocialDialog.ts");
   const panelSrc = read("assets/ui/components/dialogs/GuildPanel.ts");
   check("SocialBody 用 getComponent(SocialSection) 取段落（不碰实例内部子节点）", /getComponent\(SocialSection\)/.test(socialBodySrc));

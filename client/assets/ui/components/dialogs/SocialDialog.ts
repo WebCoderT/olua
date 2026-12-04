@@ -1,11 +1,11 @@
-import { instantiate, isValid, Node } from "cc";
+import { instantiate, isValid, Node, Size } from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import OtherPlayerManager from "../../core/OtherPlayerManager";
 import type { NearbyPlayer } from "../../core/OtherPlayerManager";
 import SocialStore from "../../core/SocialStore";
 import { SocialApi } from "../../utils/net/Api";
 import type { SocialEntry } from "../../utils/net/Api";
-import { socialDialogLayout as layout } from "../../../configs/hudLayout";
+import { socialTexts } from "../../../configs/social";
 import { RELATION, relationLabels, type RelationKind } from "../../../configs/social";
 import { clearChildren } from "../../utils/node/NodeTree";
 import CombatChannel from "../../utils/net/CombatChannel";
@@ -16,7 +16,7 @@ import SocialBody, { type SocialAddKey, type SocialListKey, type SocialTab } fro
 import SocialRow, { type SocialRowButton, type SocialRowData } from "./SocialRow";
 import TabItem from "./TabItem";
 
-/** 页签顺序（与 layout.tabs.columns / layout.texts.tabs 一一对应，改这里就三处一起改） */
+/** 页签顺序（与生成器 TAB.columns / socialTexts.tabs 一一对应，改这里就三处一起改） */
 const TABS: SocialTab[] = ["guild", "friends", "enemies", "nearby", "blocks"];
 
 /**
@@ -55,9 +55,12 @@ export default class SocialDialog extends BaseDialog {
   /** 二次确认框（同一时刻只留一个；同构段收在 ConfirmHost，#1857 批 6） */
   private confirmHost = new ConfirmHost();
 
+  /** openFrame 外壳三样（#1885 内联：name 是页签/节点的 namePrefix，尺寸=生成器 buildSocialDialog 的 W/H） */
+  private static readonly FRAME = { name: "social_dialog", title: "社 交", size: new Size(600, 460) };
+
   /** 打开/关闭弹窗 */
   open() {
-    this.openFrame(layout, () => {
+    this.openFrame(SocialDialog.FRAME, () => {
       if (!this.mountPrefab()) return;
       this.select("guild");
     });
@@ -95,9 +98,9 @@ export default class SocialDialog extends BaseDialog {
     this.tabItems = new Map();
     view.tabBar?.setup({
       keys: TABS,
-      texts: layout.texts.tabs,
+      texts: socialTexts.tabs,
       active: this.tab,
-      namePrefix: layout.name,
+      namePrefix: "social_dialog",
       onSelect: (tab) => this.select(tab),
     });
     TABS.forEach((tab) => {
@@ -142,7 +145,7 @@ export default class SocialDialog extends BaseDialog {
   private refreshTabCaptions() {
     const incoming = SocialStore.incomingCount();
     TABS.forEach((tab, index) => {
-      const base = layout.texts.tabs[index];
+      const base = socialTexts.tabs[index];
       const text = tab === "friends" && incoming > 0 ? `${base}·${incoming}` : base;
       this.tabItems.get(tab)?.setText(text);
     });
@@ -230,7 +233,7 @@ export default class SocialDialog extends BaseDialog {
       name: entry.name,
       relation,
       avatar: entry.occupation ? entry.occupation.slice(0, 1) : "",
-      meta: this.text(layout.texts.friendMeta, { level: entry.level, occupation: entry.occupation || "—" }),
+      meta: this.text(socialTexts.friendMeta, { level: entry.level, occupation: entry.occupation || "—" }),
       buttons: button,
     };
   }
@@ -241,7 +244,7 @@ export default class SocialDialog extends BaseDialog {
 
   private renderFriends() {
     const snapshot = SocialStore.get();
-    const texts = layout.texts;
+    const texts = socialTexts;
     const view = this.view;
     if (!view) return;
     const incoming = snapshot?.incoming ?? [];
@@ -286,7 +289,7 @@ export default class SocialDialog extends BaseDialog {
 
   private renderEnemies() {
     const snapshot = SocialStore.get();
-    const texts = layout.texts;
+    const texts = socialTexts;
     const enemies = snapshot?.enemies ?? [];
     this.view?.setCount("enemy", `${enemies.length}`);
     this.fillSection(
@@ -305,7 +308,7 @@ export default class SocialDialog extends BaseDialog {
 
   private renderBlocks() {
     const snapshot = SocialStore.get();
-    const texts = layout.texts;
+    const texts = socialTexts;
     const blocks = snapshot?.blocks ?? [];
     this.view?.setCount("block", `${blocks.length}`);
     this.fillSection(
@@ -325,7 +328,7 @@ export default class SocialDialog extends BaseDialog {
   /** 附近页：此刻同图看得见的人（取源是互见帧，不是服务端名单） */
   private renderNearby() {
     const players = OtherPlayerManager.nearby();
-    const texts = layout.texts;
+    const texts = socialTexts;
     this.view?.setCount("nearby", `${players.length}`);
     this.fillSection(
       "nearby",
@@ -353,7 +356,7 @@ export default class SocialDialog extends BaseDialog {
   private friendButtonOf(player: NearbyPlayer): SocialRowButton {
     const isFriend = SocialStore.isFriend(player.roleId);
     return {
-      text: isFriend ? relationLabels[RELATION.FRIEND] : layout.texts.addFriend,
+      text: isFriend ? relationLabels[RELATION.FRIEND] : socialTexts.addFriend,
       tone: "gold" as const,
       enabled: !isFriend && !!player.roleId,
       onTap: () => void this.addFriendById(player),
@@ -364,7 +367,7 @@ export default class SocialDialog extends BaseDialog {
   private enemyButtonOf(player: NearbyPlayer): SocialRowButton {
     const isEnemy = SocialStore.isEnemy(player.roleId);
     return {
-      text: layout.texts.addEnemy,
+      text: socialTexts.addEnemy,
       tone: "ghost" as const,
       enabled: !isEnemy && !!player.roleId,
       onTap: () => void this.addEnemyById(player),
@@ -375,7 +378,7 @@ export default class SocialDialog extends BaseDialog {
   private blockButtonOf(player: NearbyPlayer): SocialRowButton {
     const isBlocked = SocialStore.isBlocked(player.roleId);
     return {
-      text: isBlocked ? layout.texts.blocked : layout.texts.block,
+      text: isBlocked ? socialTexts.blocked : socialTexts.block,
       tone: "ghost" as const,
       enabled: !isBlocked && !!player.roleId,
       onTap: () => this.askBlockById(player),
@@ -389,12 +392,12 @@ export default class SocialDialog extends BaseDialog {
   /** 按名加好友（角色名只在同账号内唯一，重名由服务端给 50116） */
   private async addFriendByName(name: string) {
     if (!name) {
-      GameUiHelper.createErrorTipText(layout.texts.nameEmptyTip);
+      GameUiHelper.createErrorTipText(socialTexts.nameEmptyTip);
       return;
     }
     try {
       SocialStore.set(await SocialApi.addFriend({ name }));
-      GameUiHelper.createTipText(layout.texts.friendRequestedTip);
+      GameUiHelper.createTipText(socialTexts.friendRequestedTip);
       this.render();
     } catch {
       // 50116 重名 / 50109 查无此人：提示已由全局出口弹出
@@ -405,7 +408,7 @@ export default class SocialDialog extends BaseDialog {
   private async addFriendById(player: NearbyPlayer) {
     try {
       SocialStore.set(await SocialApi.addFriend({ roleId: player.roleId }));
-      GameUiHelper.createTipText(layout.texts.friendRequestedTip);
+      GameUiHelper.createTipText(socialTexts.friendRequestedTip);
       this.render();
     } catch {
       // 50111 已是好友 / 50110 不能加自己：同上
@@ -416,7 +419,7 @@ export default class SocialDialog extends BaseDialog {
   private async acceptFriend(entry: SocialEntry) {
     try {
       SocialStore.set(await SocialApi.acceptFriend(entry.roleId));
-      GameUiHelper.createTipText(layout.texts.friendAcceptedTip);
+      GameUiHelper.createTipText(socialTexts.friendAcceptedTip);
       this.render();
     } catch {
       // 50112 申请已失效：同上
@@ -427,7 +430,7 @@ export default class SocialDialog extends BaseDialog {
   private async rejectFriend(entry: SocialEntry) {
     try {
       SocialStore.set(await SocialApi.rejectFriend(entry.roleId));
-      GameUiHelper.createTipText(layout.texts.friendRejectedTip);
+      GameUiHelper.createTipText(socialTexts.friendRejectedTip);
       this.render();
     } catch {
       // 同上
@@ -438,7 +441,7 @@ export default class SocialDialog extends BaseDialog {
   private async removeFriend(entry: SocialEntry) {
     try {
       SocialStore.set(await SocialApi.removeFriend(entry.roleId));
-      GameUiHelper.createTipText(layout.texts.friendRemovedTip);
+      GameUiHelper.createTipText(socialTexts.friendRemovedTip);
       this.render();
     } catch {
       // 同上
@@ -448,12 +451,12 @@ export default class SocialDialog extends BaseDialog {
   /** 按名标敌人 */
   private async addEnemyByName(name: string) {
     if (!name) {
-      GameUiHelper.createErrorTipText(layout.texts.nameEmptyTip);
+      GameUiHelper.createErrorTipText(socialTexts.nameEmptyTip);
       return;
     }
     try {
       SocialStore.set(await SocialApi.addEnemy({ name }));
-      GameUiHelper.createTipText(layout.texts.enemyAddedTip);
+      GameUiHelper.createTipText(socialTexts.enemyAddedTip);
       this.render();
     } catch {
       // 50113 已标过 / 50116 重名：同上
@@ -464,7 +467,7 @@ export default class SocialDialog extends BaseDialog {
   private async addEnemyById(player: NearbyPlayer) {
     try {
       SocialStore.set(await SocialApi.addEnemy({ roleId: player.roleId }));
-      GameUiHelper.createTipText(layout.texts.enemyAddedTip);
+      GameUiHelper.createTipText(socialTexts.enemyAddedTip);
       this.render();
     } catch {
       // 同上
@@ -475,7 +478,7 @@ export default class SocialDialog extends BaseDialog {
   private async removeEnemy(entry: SocialEntry) {
     try {
       SocialStore.set(await SocialApi.removeEnemy(entry.roleId));
-      GameUiHelper.createTipText(layout.texts.enemyRemovedTip);
+      GameUiHelper.createTipText(socialTexts.enemyRemovedTip);
       this.render();
     } catch {
       // 50114 本来就没标：同上
@@ -485,12 +488,12 @@ export default class SocialDialog extends BaseDialog {
   /** 按名拉黑 */
   private async addBlockByName(name: string) {
     if (!name) {
-      GameUiHelper.createErrorTipText(layout.texts.nameEmptyTip);
+      GameUiHelper.createErrorTipText(socialTexts.nameEmptyTip);
       return;
     }
     try {
       SocialStore.set(await SocialApi.addBlock({ name }));
-      GameUiHelper.createTipText(layout.texts.blockAddedTip);
+      GameUiHelper.createTipText(socialTexts.blockAddedTip);
       this.render();
     } catch {
       // 50117 已拉黑 / 50119 名单满 / 50116 重名：提示已由全局出口弹出
@@ -506,7 +509,7 @@ export default class SocialDialog extends BaseDialog {
   private async blockById(roleId: string) {
     try {
       SocialStore.set(await SocialApi.addBlock({ roleId }));
-      GameUiHelper.createTipText(layout.texts.blockAddedTip);
+      GameUiHelper.createTipText(socialTexts.blockAddedTip);
       this.render();
     } catch {
       // 同上
@@ -517,7 +520,7 @@ export default class SocialDialog extends BaseDialog {
   private async removeBlock(entry: SocialEntry) {
     try {
       SocialStore.set(await SocialApi.removeBlock(entry.roleId));
-      GameUiHelper.createTipText(layout.texts.blockRemovedTip);
+      GameUiHelper.createTipText(socialTexts.blockRemovedTip);
       this.render();
       CombatChannel.resendWorldJoin();
     } catch {
@@ -531,7 +534,7 @@ export default class SocialDialog extends BaseDialog {
       targetRoleId: player.roleId,
       targetName: player.name,
       onSubmitted: () => {
-        GameUiHelper.createTipText(layout.texts.reportSubmittedTip);
+        GameUiHelper.createTipText(socialTexts.reportSubmittedTip);
         this.render();
       },
     });
@@ -539,7 +542,7 @@ export default class SocialDialog extends BaseDialog {
 
   //#endregion
 
-  /** 文案模板替换（模板集中在 configs/layout/dialogs/social.ts 的 texts） */
+  /** 文案模板替换（模板集中在 configs/social.ts 的 socialTexts） */
   private text(template: string, params: Record<string, string | number>) {
     return Object.keys(params).reduce((acc, key) => acc.split(`{${key}}`).join(String(params[key])), template);
   }
@@ -548,16 +551,16 @@ export default class SocialDialog extends BaseDialog {
 
   private askRemoveFriend(entry: SocialEntry) {
     this.confirm(
-      layout.texts.confirmRemoveFriendTitle,
-      this.text(layout.texts.confirmRemoveFriendText, { name: entry.name }),
+      socialTexts.confirmRemoveFriendTitle,
+      this.text(socialTexts.confirmRemoveFriendText, { name: entry.name }),
       () => void this.removeFriend(entry),
     );
   }
 
   private askRemoveEnemy(entry: SocialEntry) {
     this.confirm(
-      layout.texts.confirmRemoveEnemyTitle,
-      this.text(layout.texts.confirmRemoveEnemyText, { name: entry.name }),
+      socialTexts.confirmRemoveEnemyTitle,
+      this.text(socialTexts.confirmRemoveEnemyText, { name: entry.name }),
       () => void this.removeEnemy(entry),
     );
   }
@@ -565,16 +568,16 @@ export default class SocialDialog extends BaseDialog {
   /** 拉黑要问一句（会剪掉好友 / 敌人关系，且对方的位置立刻从屏幕上消失） */
   private askBlockById(player: NearbyPlayer) {
     this.confirm(
-      layout.texts.confirmBlockTitle,
-      this.text(layout.texts.confirmBlockText, { name: player.name }),
+      socialTexts.confirmBlockTitle,
+      this.text(socialTexts.confirmBlockText, { name: player.name }),
       () => void this.blockById(player.roleId),
     );
   }
 
   private askRemoveBlock(entry: SocialEntry) {
     this.confirm(
-      layout.texts.confirmRemoveBlockTitle,
-      this.text(layout.texts.confirmRemoveBlockText, { name: entry.name }),
+      socialTexts.confirmRemoveBlockTitle,
+      this.text(socialTexts.confirmRemoveBlockText, { name: entry.name }),
       () => void this.removeBlock(entry),
     );
   }
