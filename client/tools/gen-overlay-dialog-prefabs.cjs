@@ -11,7 +11,7 @@
  * 所以整块界面都是 prefab 里的实体节点，编辑器打开就是运行时所见 —— 不需要 `editor_preview`
  * 那块示意壳（这里 `editor_preview` 反而会与真界面叠两层）。
  *
- * 几何与配色的**唯一来源**是 configs：`configs/layout/dialogs/system.ts`（尺寸 / 摆位 / 字号）
+ * 几何与配色的**唯一来源**：ConfirmDialog / DeathDialog / AnnouncementNoticeDialog 内联 layout（#1893 自 dialogs/system.ts 迁入）
  * 与 `configs/layout/tokens.ts`（配色）。本文件只做「落盘需要的常量快照」——
  * 组件不写坐标字面量，改界面请改 configs 再重跑本脚本（或直接在编辑器里改 prefab）。
  *
@@ -56,7 +56,7 @@ function screenRoot(builder, name, maskName) {
   return { root, mask };
 }
 
-//#region ConfirmDialog（configs/layout/dialogs/system.ts 的 confirmDialogLayout）
+//#region ConfirmDialog（ConfirmDialog.ts 内联 layout 的镜像常量，#1893）
 function buildConfirm() {
   const b = new PrefabBuilder("ConfirmDialog");
   const { root, mask } = screenRoot(b, "ConfirmDialog", "confirm_mask");

@@ -81,7 +81,7 @@ function baseOverrides(rel, { name, x, y, w, h }) {
  *
  * `text` 是行数据（`nameText` / `metaText` / `rewardText` / `ready`），`geom` 是**来自
  * configs** 的那几个数（`nameX` / `rewardX` / 字号…）。目标 prefab 自带的缺省值就是
- * `questDialogLayout.row` 的镜像，但 `rewardX`（84 vs 121）与 `rewardFontSize`（12 vs 10）
+ * QuestDialog 内联 layout 的 `row` 的镜像，但 `rewardX`（84 vs 121）与 `rewardFontSize`（12 vs 10）
  * 与配置不一致 —— 这种漂移只有 override 写全了才不会被暴露成「奖励列压在人名上」。
  */
 function listRowOverrides(opt) {

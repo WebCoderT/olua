@@ -75,7 +75,7 @@ const LIB_SCRIM = "ui/prefabs/lib/Scrim.prefab";
 const LIB_PANEL = "ui/prefabs/lib/Panel.prefab";
 
 try {
-  const systemConfig = read("assets/configs/layout/dialogs/system.ts");
+  const noticeBodySrc = read("assets/ui/components/dialogs/AnnouncementNoticeBody.ts");
   const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
   const game = read("assets/ui/Game.ts");
   const login = read("assets/ui/Login.ts");
@@ -94,8 +94,8 @@ try {
   const screen = { width: Number(resolutionMatch[1]), height: Number(resolutionMatch[2]) };
 
   // 契约（单一真相在 configs）：`confirm: { name: "ConfirmDialog", nodes: { k: "v", ... } }`
-  const contractSrc = /export const overlayDialogPrefabs = \{([\s\S]*?)\n\};/.exec(systemConfig);
-  if (!contractSrc) throw new Error("system.ts 缺 overlayDialogPrefabs 契约");
+  const contractSrc = /export const overlayDialogPrefabs = \{([\s\S]*?)\n\};/.exec(noticeBodySrc);
+  if (!contractSrc) throw new Error("AnnouncementNoticeBody.ts 缺 overlayDialogPrefabs 契约");
   const groups = {};
   for (const m of contractSrc[1].matchAll(/\n  (confirm|death|notice): \{\n    name: "([^"]+)",\n    nodes: \{([\s\S]*?)\n    \},\n  \},/g)) {
     groups[m[1]] = { name: m[2], nodes: Object.fromEntries([...m[3].matchAll(/(\w+): "([^"]+)"/g)].map(([_, k, v]) => [k, JSON.parse(`"${v}"`)])) };

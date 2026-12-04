@@ -1,8 +1,8 @@
 import { EventTouch, Graphics, instantiate, Label, Layout, Node, ScrollView, Size, UITransform, Vec2, isValid } from "cc";
+import { T } from "../../../configs/layout/tokens";
 import { AnnouncementApi } from "../../utils/net/Api";
 import type { AnnouncementView } from "../../../configs/announcement";
 import { buildAnnouncementViews, pickNoticeAnnouncements } from "../../../configs/announcement";
-import { announcementNoticeDialogLayout as layout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import UiHelper from "../../helpers/UiHelper";
@@ -31,6 +31,32 @@ import AnnouncementNoticeBody from "./AnnouncementNoticeBody";
  * 滚动区仍由 `UiHelper.createScrollView` 建进 prefab 的列表槽位；条目按模板克隆后写文案。
  * 未注入或 @property 引用不全时退回 `createLegacy`（行为与改造前一致）。
  */
+/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+const layout = {
+  name: "announcement_notice_dialog",
+  title: "公告",
+  maskColor: T.surface.scrim,
+  /** 稿 10 `.notice`：600×460（head 54 / 正文区 592×255 / foot 52） */
+  panel: { name: "announcement_notice_panel", size: new Size(600, 460) },
+  /** 标题文本的位置与样式（配色与通用弹窗标题一致） */
+  titleLabel: { name: "announcement_notice_title", position: new Vec2(0, 198), size: new Size(560, 31), fontSize: T.fontSize.f16, color: T.ember[4] },
+  /** 公告列表（纵向滚动，每一条自己撑高；稿正文区 592×255 中心 y 45） */
+  list: { name: "announcement_notice_list", position: new Vec2(0, 45), size: new Size(552, 255) },
+  /** 单条公告：标题 / 级别 · 时间窗 / 正文，纵向排列且高度按内容自适应 */
+  item: {
+    width: 552,
+    /** 条目之间与条目内部的纵向间距 */
+    itemGap: 22,
+    rowGap: 6,
+    title: { fontSize: T.fontSize.f14, lineHeight: 21, color: T.gold[4] },
+    meta: { fontSize: T.fontSize.f11, lineHeight: 16, color: T.text[4] },
+    body: { fontSize: T.fontSize.f13, lineHeight: 20, color: T.text[1] },
+  },
+  /** 「知道了」按钮（稿 `.panel-foot` 178×36 中心 y −110） */
+  confirmButton: { name: "announcement_notice_confirm_button", text: "知道了", position: new Vec2(0, -110) },
+};
+
+
 export default class AnnouncementNoticeDialog {
   /** 弹窗根（未打开时为 null） */
   private dialog: Node | null = null;
@@ -60,7 +86,7 @@ export default class AnnouncementNoticeDialog {
   }
 
   /**
-   * 组装弹窗（几何、配色与用图全部来自 configs/hudLayout.announcementNoticeDialogLayout）
+   * 组装弹窗（几何、配色与用图全部来自本文件内联 layout）
    *
    * prefab 路径优先；缺件时退回代码手拼（`createLegacy`）。
    */

@@ -13,7 +13,7 @@
  * 三枚行内小键（`layout.footer`）。
  *
  * 几何与配色的唯一来源：PartyDialog.ts 内联 layout（#1887 自 configs/layout/dialogs/social.ts 迁入）、
- * `configs/layout/dialogs/system.ts` 的 announcementBoardDialogLayout、`tokens.ts` 配色、
+ * AnnouncementBoardDialog 内联 layout（#1893 自 dialogs/system.ts 迁入）、`tokens.ts` 配色、
  * `sizes.ts` 的小按钮档）。成员行 / 候选行 / 公告条目都是**数据驱动**的：队伍窗的滚动框里
  * 只放一枚 `ListRow` 实例当静态样板，公告条目没有行 prefab，滚动框留空。
  *
@@ -157,7 +157,7 @@ function buildPartyDialog() {
 
 //#endregion
 
-//#region AnnouncementBoardDialog（configs/layout/dialogs/system.ts 的 announcementBoardDialogLayout）
+//#region AnnouncementBoardDialog（AnnouncementBoardDialog.ts 内联 layout 的镜像常量，#1893）
 
 /**
  * 公告板本体（600×480，左列表 + 右详情 —— 稿 10-announcement）

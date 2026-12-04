@@ -1,4 +1,5 @@
-import { instantiate, isValid, Label, Node, ScrollView, UITransform, Vec2 } from "cc";
+import { Label, Node, ScrollView, Size, UITransform, Vec2, instantiate, isValid } from "cc";
+import { T } from "../../../configs/layout/tokens";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import LeaderboardStore, { LEADERBOARD_BOARD } from "../../core/LeaderboardStore";
 import type { LeaderboardBoard } from "../../core/LeaderboardStore";
@@ -7,7 +8,6 @@ import UiHelper from "../../helpers/UiHelper";
 import TabStrip from "./TabStrip";
 import LeaderboardFrame from "./LeaderboardFrame";
 import LeaderboardRow from "./LeaderboardRow";
-import { leaderboardDialogLayout as layout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { clearChildren } from "../../utils/node/NodeTree";
 import type { LeaderboardEntry } from "../../utils/net/ApiModels";
@@ -46,6 +46,80 @@ const TABS: LeaderboardBoard[] = [LEADERBOARD_BOARD.LEVEL, LEADERBOARD_BOARD.COM
  * 用 `me` 返回的 `entry.roleId` 判断，而不是本地存档里的角色 id：
  * 榜单里「我」的定义应当由服务端给的那一份说了算（切角色 / 离线都一致）。
  */
+/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+const layout = {
+  name: "leaderboard_dialog",
+  title: "排 行 榜",
+  size: new Size(600, 460),
+  /**
+   * 页签条（#1474 起走 TabStrip.prefab + TabItem.prefab，#1417 口径）：
+   * 条内居中排布，条根摆到 columns 首尾中点；单颗尺寸与两态配色/字号归 TabItem.prefab
+   * 的 @property（组件库单一来源，#1422），这里只留条根摆位。
+   */
+  tabs: {
+    y: 158,
+    columns: [-102, 0, 102],
+  },
+  /** 顶部小结（共几人上榜 + 快照时刻；稿 `.rsum` 在页签下居中）——#1474 起摆位与样式在 LeaderboardFrame.prefab，这里只留「刚刚更新」的界线 */
+  summary: {
+    /** 「刚刚更新」的界线（毫秒）：快照比这个还新就不写时分 */
+    freshMs: 60_000,
+  },
+  /** 榜单列表：滚动区挂 LeaderboardFrame.prefab 的 list_slot 锚点（摆位/尺寸在 prefab，#1474） */
+  list: { name: "leaderboard_list", size: new Size(556, 250) },
+  /** 一条名次：名次（左）+ 名字 + 关键数值（右）；稿 `.rrow` 46 高 */
+  row: {
+    size: new Size(552, 46),
+    fill: T.surface[1],
+    border: T.surface[3],
+    radius: T.radius.r2,
+    rankX: -252,
+    rankSize: new Size(44, 20),
+    rankFontSize: 14,
+    rankColor: T.text[3],
+    /** 前三名的名次数字用金色（一眼看出榜头） */
+    topRankColor: T.gold[4],
+    /** 金色名次的界线：名次 ≤ 这个数就用金色（第 4 名开始是普通灰） */
+    topRankThreshold: 3,
+    /**
+     * 名次列（−274~−230）之后接名字列：名字 bbox 从 −222 起（留 8px 间隙），宽 220 → x = −112；
+     * 再往右是数值列（14~254）。原来写 −186（bbox 左缘 −296，跑出行外 20px，被遮罩裁掉，见 #477）
+     */
+    nameX: -112,
+    nameSize: new Size(220, 20),
+    nameFontSize: 13,
+    nameColor: T.text[1],
+    metaX: 134,
+    metaSize: new Size(240, 18),
+    metaFontSize: 11,
+    metaColor: T.text[3],
+    /** 我自己那一行的底色与边框（滚到哪都认得出来） */
+    selfFill: T.surface[3],
+    selfBorder: T.gold[4],
+  },
+  /** 文案 */
+  texts: {
+    tabs: ["等 级", "战 力", "击 杀"],
+    /** 顶部小结：共 {total} 人上榜 · {updated} 更新 */
+    summary: "共 {total} 人上榜 · {updated} 更新",
+    /** 我的名次：第 {rank} 名 */
+    selfIn: "我的名次：第 {rank} 名",
+    /** 没有名次（没有在线角色 / 还没上榜） */
+    selfOut: "你还没有名次 —— 进游戏后自动上榜",
+    /** 三个榜各自的数值行（同一行里展示另外两个维度，免得玩家来回切页） */
+    levelMeta: "Lv {level} · 战力 {combat} · 击杀 {kills}",
+    combatMeta: "战力 {combat} · Lv {level} · 击杀 {kills}",
+    killsMeta: "{kills} 杀 · Lv {level} · 战力 {combat}",
+    emptyList: "（榜上还没有人 —— 先去打两只怪）",
+    loading: "正在取榜…",
+    failed: "榜单没取到，稍后再试",
+    /** 时刻格式：{time} 更新（今天）/ 不是今天就不显示时分，只写「刚刚更新」 */
+    updatedNow: "刚刚",
+    updatedAt: "{time}",
+  },
+};
+
+
 export default class LeaderboardDialog extends BaseDialog {
   /** 当前页签 */
   private tab: LeaderboardBoard = LEADERBOARD_BOARD.LEVEL;

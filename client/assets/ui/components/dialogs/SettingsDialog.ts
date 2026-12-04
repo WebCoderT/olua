@@ -1,4 +1,5 @@
 import { instantiate, isValid, Label, Node, Size, Vec2 } from "cc";
+import { T } from "../../../configs/layout/tokens";
 import SceneManager from "../../core/SceneManager";
 import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
@@ -7,7 +8,6 @@ import LayerManager from "../../core/LayerManager";
 import BaseDialog from "./dialog-kit";
 import ConfirmDialog from "./ConfirmDialog";
 import SettingsDialogBody from "./SettingsDialogBody";
-import { settingsDialogLayout as layout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import type { ToneKey } from "../../../configs/layout/sizes";
 import { logoutToLogin } from "../../utils/net/NetworkSetup";
@@ -26,6 +26,41 @@ import { logoutToLogin } from "../../utils/net/NetworkSetup";
  * 两行的底板 / 文案框 / 按钮几何都在 prefab 里，本类只写文案 + 绑两行按钮的语义。
  * prefab 未注入或引用不全时退回原来的「代码手拼」路径（`createActionRow`）。
  */
+/** 弹窗布局（#1893 自 configs/layout/dialogs/system.ts 迁入），单组件独享就地内联 */
+const layout = {
+  name: "settings_dialog",
+  /** 标题与眉题（眉题全中文分区词，与标题不用词重复——标题/眉题去重口径，2026-11-18） */
+  title: "设置",
+  /** 稿 `.settings`：520×250 */
+  size: new Size(520, 250),
+  /** 两行动作的公共几何：行底板 478×64、中心 x=0、第一行中心 y=16、行间距（中心距）72 */
+  rows: {
+    /** 选择角色行（按钮 = 金键：常规主动作；点击直接执行，不二次确认——2026-11-18 用户拍板） */
+    select: {
+      name: "settings_select_row",
+      y: 16,
+      button: { name: "settings_select_button", tone: "gold" as const },
+    },
+    /** 退出登录行（按钮 = 危险档：暗朱底；点击弹确认框再执行） */
+    logout: {
+      name: "settings_logout_row",
+      y: -56,
+      button: { name: "settings_logout_button", tone: "danger" as const },
+    },
+    /** 行底板尺寸与两侧内距（名称/说明左对齐起点、按钮右对齐终点） */
+    width: 478,
+    height: 64,
+    /** 名称列 / 说明列：左对齐文本框（中心 x、宽）与上下偏移 */
+    name: { x: -95, width: 260, height: 20, offsetY: 12, fontSize: T.fontSize.f14, color: T.text[1] },
+    desc: { x: -89, width: 272, height: 16, offsetY: -11, fontSize: T.fontSize.f11, color: T.text[3] },
+    /** 行内按钮（右侧）：100×32，中心距行右缘 66（行宽 400 → 按钮 x = 134） */
+    buttonSize: new Size(100, 32),
+    buttonFontSize: T.fontSize.f12,
+    buttonX: 173,
+  },
+};
+
+
 export default class SettingsDialog extends BaseDialog {
   /** 退出登录确认框（全屏模态；同一时刻最多一个） */
   private confirmDialog: ConfirmDialog | null = null;
