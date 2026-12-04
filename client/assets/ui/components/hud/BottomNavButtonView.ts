@@ -1,5 +1,5 @@
-import { _decorator, Color, Component, Label, Node } from "cc";
-import { bottomBarLayout, T } from "../../../configs/hudLayout";
+import { _decorator, Color, Component, Label, Node, UITransform } from "cc";
+import { T } from "../../../configs/hudLayout";
 import { drawVectorIcon, VectorIconShape } from "../../helpers/VectorIcon";
 import GlassPanel from "../common/GlassPanel";
 
@@ -75,10 +75,13 @@ export default class BottomNavButtonView extends Component {
     if (this.keyLabel) this.keyLabel.string = text;
   }
 
-  /** 解锁态：名称与图标换色 + 按入口 key 画图标 */
+  /** 解锁态：名称与图标换色 + 按入口 key 画图标（图标尺寸 = prefab 里图标槽节点尺寸） */
   public setLocked(locked: boolean, shape: VectorIconShape): void {
     if (!this.isComplete()) return;
     this.label!.color = locked ? this.lockedColor : this.idleColor;
-    drawVectorIcon(this.icon!, shape, bottomBarLayout.navButton.icon.size, locked ? this.iconLocked : this.iconIdle, 2);
+    const size = this.icon!.getComponent(UITransform)?.contentSize;
+    if (!size || size.width <= 0) return;
+    // 描边宽 2 是底栏导航图标的笔画参数（Graphics 绘制指令不进 prefab，#1572）
+    drawVectorIcon(this.icon!, shape, size, locked ? this.iconLocked : this.iconIdle, 2);
   }
 }

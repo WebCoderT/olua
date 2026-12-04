@@ -17,7 +17,7 @@ const { PrefabBuilder, scriptType, TOKENS, color } = require("./lib/prefab-build
 const { addGlassPanel, addCircle } = require("./lib/lib-parts.cjs");
 
 const T = TOKENS;
-/** 挂机开关的几何（`bottomBarLayout.autoFight`；#1839 稿 `.auto` 改小按钮 62×22） */
+/** 挂机开关的几何（几何逐值硬编码，原 bottomBarLayout.autoFight 已随 #1859 删；#1839 稿 `.auto` 改小按钮 62×22） */
 const AUTO = {
   width: 62,
   height: 22,

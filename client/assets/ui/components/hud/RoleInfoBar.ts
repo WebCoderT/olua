@@ -6,7 +6,6 @@ import StatusIconBar from "./StatusIconBar";
 import RealtimeClient, { RealtimeStatus } from "../../utils/net/RealtimeClient";
 import { Role } from "../../../entities/Role";
 import { RELATION_SHIP } from "../../../types/role";
-import { roleInfoBarLayout } from "../../../configs/hudLayout";
 import { getText } from "../../../configs/texts";
 import { nobleProgress } from "../../../configs/game-config";
 import { bindPointerAction } from "../../utils/input/Pointer";
@@ -134,12 +133,17 @@ export default class RoleInfoBar extends Node {
   }
 
   /**
-   * 根节点定位（#1359 口径：prefab 为准）：
+   * 其他玩家的信息栏固定屏幕中心（#1859 起为组件常量，原 roleInfoBarLayout.otherPosition
+   * 已删 —— 这是功能定位不是视觉样式，本人信息栏位置仍以 prefab 根节点为准）
+   */
+  private static readonly OTHER_POSITION = { x: 0, y: 0 };
+
+  /** 根节点定位（#1359 口径：prefab 为准）：
    * 本人 = prefab 里设计的根位置原样生效；其他玩家固定屏幕中心（功能定位，避免叠在本人信息栏上）。
    */
   applyFixedPosition(prefabPos: { x: number; y: number }) {
     if (!this.isSelf) {
-      this.setPosition(roleInfoBarLayout.otherPosition.x, roleInfoBarLayout.otherPosition.y, 0);
+      this.setPosition(RoleInfoBar.OTHER_POSITION.x, RoleInfoBar.OTHER_POSITION.y, 0);
       return;
     }
     this.setPosition(prefabPos.x, prefabPos.y, 0);
