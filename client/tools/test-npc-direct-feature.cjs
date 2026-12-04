@@ -51,7 +51,8 @@ function methodBody(src, signature) {
 
 const questTalk = read("assets/ui/utils/net/QuestTalk.ts");
 const npcDialog = read("assets/ui/components/dialogs/NpcDialog.ts");
-const npcDialogLayout = read("assets/configs/layout/dialogs/npcDialog.ts");
+// #1881 配置已删：节点名契约迁进 NpcDialog.ts 导出，单一真相随组件走
+const npcDialogLayout = npcDialog;
 const texts = read("assets/configs/texts.ts");
 const prefab = JSON.parse(read("assets/ui/prefabs/NpcDialog.prefab"));
 
