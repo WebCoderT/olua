@@ -17,7 +17,7 @@
  * 页脚（`DialogFoot` / `Foot` 子树 / `footTexts`）自 #1673 起整体退役。
  *
  * 几何与配色的唯一来源是 configs（`configs/growth.ts`（#1889 自 layout/dialogs/growth.ts 迁入）的 title/soulWardrobeLayout、
-`achievement.ts` 的 achievementDialogLayout、
+`AchievementDialog.ts` 内联 layout（#1895 自 layout/dialogs/achievement.ts 迁入）、
  * `tokens.ts` 配色），本文件只做落盘需要的常量快照（与批 3a / 3c 同一口径）。
  *
  * 用法：node client/tools/gen-wardrobe-attr-achievement-prefabs.cjs
@@ -175,7 +175,7 @@ function buildWardrobe() {
 
 //#endregion
 
-//#region 成就弹窗（achievement.ts 的 achievementDialogLayout）
+//#region 成就弹窗（AchievementDialog.ts 内联 layout，#1895）
 /**
  * 成就面板：三分类页签（96×32 @±102 / 0、y 158）+ 顶部小结 + 成就滚动列表（558×352 @(0,-44)）
  *
@@ -186,7 +186,7 @@ function buildAchievement() {
   const b = new PrefabBuilder("AchievementDialog");
   const W = 600;
   const H = 460;
-  /** achievementDialogLayout.list：558×352 @(0,-44) */
+  /** AchievementDialog.ts 内联 layout.list：558×352 @(0,-44) */
   const LIST = { x: 0, y: -44, width: 558, height: 352 };
   const root = b.node("AchievementDialog", null, {});
   b.ui(root, W, H);

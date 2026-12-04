@@ -20,6 +20,28 @@ const { ccclass, property } = _decorator;
  * 由 `AchievementDialog` 运行时生成到 `content`（进度 / 状态按钮 / 已领标记都随快照变），不进 prefab。
  * `editor_preview` 里画了三行示意，只为在编辑器里看得出「这是个成就墙」，运行时整块隐藏。
  */
+/**
+ * 成就弹窗**本体** prefab 的节点契约（#1607 批 3d；#1895 自 configs/layout/dialogs/achievement.ts 迁入）
+ *
+ * 结构在 `ui/prefabs/dialogs/AchievementDialog.prefab`（AchievementBody 的 @property 承载引用），
+ * 这里登记**固定节点名** —— 单测按它解析 prefab，不手抄节点名；prefab 改层级/重命名要同步这里。
+ * 成就行是数据驱动的（`AchievementStore` 按分类过滤），不在契约里。
+ */
+export const achievementDialogPrefab = {
+  name: "AchievementDialog",
+  nodes: {
+    /** 仅编辑器可见的外壳 + 三行成就示意（运行时 Body.onLoad 整块隐藏） */
+    /** 三分类页签（实体 TabItem，节点名 = `<弹窗名>_tab_<分类>`） */
+    // #1681：三颗页签收成一条 `TabBar.prefab` 实例（文案 / 选中态走 `TabStrip`）
+    tabBar: "achievement_dialog_tabs",
+    /** 顶部小结 */
+    summary: "achievement_summary",
+    /** 成就滚动视口与顶对齐的内容容器（纵向 Layout） */
+    list: "achievement_list",
+    content: "achievement_list_content",
+  },
+};
+
 @ccclass("AchievementBody")
 export default class AchievementBody extends Component {
   /** 由 Game 场景在 start 时把 prefab 注入进来 */

@@ -1,9 +1,9 @@
-import {Graphics, instantiate, Label, isValid, Node, Vec2} from "cc";
+import {Graphics, instantiate, Label, isValid, Node, Size, Vec2} from "cc";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import AchievementStore from "../../core/AchievementStore";
 import SoundManager from "../../core/SoundManager";
 import UiHelper from "../../helpers/UiHelper";
-import { achievementDialogLayout as layout } from "../../../configs/hudLayout";
+import { T } from "../../../configs/layout/tokens";
 import {
   achievementCategories,
   achievementTexts as texts,
@@ -19,6 +19,84 @@ import {createRoundedPanel, paintTabStrip} from "./tab-kit";
 
 /** 背包满的业务码（与 `common/constants/biz-code` 的 MALL_BAG_FULL 同值） */
 const CODE_BAG_FULL = 20012;
+
+/**
+ * 成就弹窗布局（16-achievement 稿，面板 580×440；#1895 自 configs/layout/dialogs/achievement.ts 内联 ——
+ * 运行时读者只有本组件一个，几何暂放组件常量，configs/layout 清零队列收尾）。
+ * 文案与分类仍在 configs/achievement.ts（texts / categories）。
+ */
+const layout = {
+  name: "achievement_dialog",
+  title: "成就",
+  size: new Size(600, 460),
+  /** 顶部页签（三枚 96 宽 + 6 间距，整行居中；头部下沿 175 − 半行高 16 = 159） */
+  tabs: {
+    y: 158,
+    size: new Size(96, 32),
+    radius: T.radius.r2,
+    /** 三个页签的横坐标（与 achievementCategories 一一对应） */
+    columns: [-102, 0, 102],
+    fontSize: T.fontSize.f14,
+    idleFill: T.surface[2],
+    activeFill: T.gold[4],
+    idleBorder: T.surface[3],
+    idleText: T.text[1],
+    activeText: T.surface[3],
+  },
+  /** 顶部小结（页签下方一行，居中；稿 `.asum`） */
+  summary: {
+    position: new Vec2(0, 122),
+    size: new Size(558, 20),
+    fontSize: T.fontSize.f11,
+    color: T.text[4],
+  },
+  /** 成就列表（顶 112，底 -220：视口 352 高，内容超出在框内滚动） */
+  list: {
+    name: "achievement_list",
+    position: new Vec2(0, -44),
+    size: new Size(558, 352),
+  },
+  /** 一行成就 */
+  row: {
+    size: new Size(554, 60),
+    gap: T.spacing.sp3,
+    radius: T.radius.r2,
+    fill: T.surface[1],
+    border: T.surface[3],
+    /** 已达成（未领）的行：底色偏暖，与未达成一眼分得开 */
+    achievedFill: T.surface[3],
+    achievedBorder: T.gold[2],
+    nameFontSize: T.fontSize.f13,
+    nameColor: T.text[1],
+    descFontSize: T.fontSize.f11,
+    descColor: T.text[3],
+    /**
+     * 名称 / 描述 / 进度 / 按钮各自的横向位置。
+     *
+     * 名称与描述都是**左对齐**的 label —— 文字从文本框左缘起排，而这里给的是文本框中心 x：
+     * 行宽 532（半宽 266），`nameSize` 宽 280 → 中心 x 必须 ≥ −250 + 140 = −110 才不越出左缘。
+     * 现在：名称/描述 bbox −250..30，进度 80..160，按钮 160..232（行内留白 34）。
+     */
+    namePosition: new Vec2(-121, 12),
+    nameSize: new Size(280, 20),
+    descPosition: new Vec2(-121, -12),
+    descSize: new Size(280, 18),
+    progressPosition: new Vec2(131, 0),
+    progressSize: new Size(80, 20),
+    progressFontSize: T.fontSize.f13,
+    progressColor: T.text[2],
+    /** 状态按钮（领取 / 已领取 / 未达成） */
+    actionPosition: new Vec2(207, 0),
+    actionSize: new Size(72, 24),
+    actionRadius: T.radius.r1,
+    claimFill: T.jadeDeep,
+    claimedFill: T.surface[4],
+    lockedFill: T.surface[2],
+    actionTextColor: T.text.onEmber,
+    lockedTextColor: T.text[4],
+    actionFontSize: T.fontSize.f11,
+  },
+};
 
 /**
  * 成就面板（#401）

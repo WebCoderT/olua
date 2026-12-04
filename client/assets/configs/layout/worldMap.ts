@@ -112,7 +112,7 @@ export const worldMapLayout = {
 /**
  * 世界地图弹窗**本体** prefab 的运行时契约（#1572）
  *
- * 与 `roleInfoDialogPrefab` / `dialogFramePrefab` 同一套做法：prefab 里的固定节点名登记在这里，
+ * 与 `configs/character.ts` 的 roleInfoDialogPrefab / `DialogFrame.ts` 的 dialogFramePrefab 同一套做法：prefab 里的固定节点名登记在这里，
  * 是单测断言 prefab 结构的单一真相（改层级 / 重命名节点要同步这里，否则守点红）。
  *
  * 组件引用（地图区 / 右栏 / 「你在」条 / 两张卡模板）**不走名字查找**，而是 prefab 序列化的

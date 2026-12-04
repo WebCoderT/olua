@@ -589,6 +589,12 @@
       "rule": "cn",
       "match": "title: \"公告板\",",
       "reason": "#1893 内联自 configs/layout/dialogs/system.ts：八个系统弹窗布局单组件独享（设置/死亡/确认/公告板/公告/任务/任务详情/排行榜），文案与几何随整块内联进组件。layout 文件夹整体退役（用户拍板）期间暂放。"
+    },
+    {
+      "file": "ui/components/dialogs/AchievementDialog.ts",
+      "rule": "cn",
+      "match": "title: \"成就\",",
+      "reason": "#1895 内联自 configs/layout/dialogs/achievement.ts：成就弹窗布局单组件独享（读者仅 AchievementDialog 一个），文案与几何随整块内联进组件。dialogs 目录整体退役（configs/layout 清零队列收尾）期间暂放。"
     }
   ]
 }
