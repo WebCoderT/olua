@@ -12,7 +12,7 @@
  * 两窗都**没有页脚**（#1673 起页脚整体退役）：队伍窗的「邀请 / 退出 / 解散」是本体里的
  * 三枚行内小键（`layout.footer`）。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/social.ts` 的 partyDialogLayout、
+ * 几何与配色的唯一来源：PartyDialog.ts 内联 layout（#1887 自 configs/layout/dialogs/social.ts 迁入）、
  * `configs/layout/dialogs/system.ts` 的 announcementBoardDialogLayout、`tokens.ts` 配色、
  * `sizes.ts` 的小按钮档）。成员行 / 候选行 / 公告条目都是**数据驱动**的：队伍窗的滚动框里
  * 只放一枚 `ListRow` 实例当静态样板，公告条目没有行 prefab，滚动框留空。
@@ -35,7 +35,7 @@ const TAB_STYLE = {
   radius: T.radius.r2,
 };
 
-//#region PartyDialog（configs/layout/dialogs/social.ts 的 partyDialogLayout）
+//#region PartyDialog（PartyDialog.ts 内联 layout 的镜像常量，#1887）
 
 /**
  * 队伍弹窗本体（600×540）

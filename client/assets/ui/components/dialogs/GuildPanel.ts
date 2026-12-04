@@ -495,7 +495,7 @@ export default class GuildPanel {
 
   //#endregion
 
-  /** 文案模板替换（模板集中在 configs/layout/dialogs/social.ts 的 guildDialogLayout.texts） */
+  /** 文案模板替换（模板集中在 configs/social.ts 的 guildTexts） */
   private text(template: string, params: Record<string, string | number>) {
     return Object.keys(params).reduce((acc, key) => acc.split(`{${key}}`).join(String(params[key])), template);
   }

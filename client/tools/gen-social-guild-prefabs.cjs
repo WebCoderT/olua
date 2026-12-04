@@ -30,9 +30,7 @@
  * - 页签 / 段落头 / 页脚带 / 输入框全是实体件：`TabBar` / `ScrollArea` / `InputField` / `ToneButton`
  *   四枚 lib 实例 + 段落头三件（标题 / 计数 / 通栏细线）。
  *
- * 几何与配色按 configs 的口径烘进 prefab（`configs/layout/dialogs/social.ts` 的
- * 本文件镜像常量（#1883/#1885 起 social.ts 的 row/guild 布局已删）、`tokens.ts` 配色、`sizes.ts` 的按钮档）——
- * configs 里那一份是同一口径的**镜像**，守点按它校验，改数值要两边一起改。
+ * 文案住 `configs/social.ts` 的 guildTexts；几何以本文件镜像常量为唯一真相（#1883/#1885 起 social.ts 布局已删，#1887 起 dialogs/social.ts 整文件退役），守点按镜像常量校验。
  *
  * 用法：node client/tools/gen-social-guild-prefabs.cjs
  */

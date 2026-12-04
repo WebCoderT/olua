@@ -93,7 +93,8 @@ const loadPrefab = (name) => {
 };
 
 try {
-  const socialConfig = read("assets/configs/layout/dialogs/social.ts");
+  const partyDialogSrc = read("assets/ui/components/dialogs/PartyDialog.ts");
+  const partyBodySrc = read("assets/ui/components/dialogs/PartyBody.ts");
   const systemConfig = read("assets/configs/layout/dialogs/system.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
@@ -102,7 +103,7 @@ try {
 
   //#region A0. 从 configs 读几何
 
-  const partyLayout = blockOf(socialConfig, "partyDialogLayout");
+  const partyLayout = blockOf(partyDialogSrc, "layout");
   const boardLayout = blockOf(systemConfig, "announcementBoardDialogLayout");
   const partyTabs = fieldBody(partyLayout, "tabs");
   const partySummary = fieldBody(partyLayout, "summary");
@@ -307,7 +308,7 @@ try {
   };
 
   // A1. PartyDialog
-  const partyContract = contractOf(socialConfig, "partyDialogPrefab");
+  const partyContract = contractOf(partyBodySrc, "partyDialogPrefab");
   const partyPrefab = checkStructure(partyContract);
   check("根尺寸 = layout.size（600×540）", partyPrefab.sizeOf(partyPrefab.root)?.width === PARTY.width && partyPrefab.sizeOf(partyPrefab.root)?.height === PARTY.height);
   check("契约 name = prefab 文件名", partyContract.name === "PartyDialog");

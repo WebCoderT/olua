@@ -67,8 +67,7 @@ const single = (src, re, label) => {
 };
 
 try {
-  const socialConfig = read("assets/configs/layout/dialogs/social.ts");
-  const reportBodySrc = read("assets/ui/components/dialogs/ReportDialogBody.ts");
+    const reportBodySrc = read("assets/ui/components/dialogs/ReportDialogBody.ts");
   const screenLayout = read("assets/ui/utils/layout/ScreenLayout.ts");
   const sizesConfig = read("assets/configs/layout/sizes.ts");
   const tokensConfig = read("assets/configs/layout/tokens.ts");
