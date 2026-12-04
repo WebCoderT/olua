@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnApplicationBootstrap } from "@nestjs/common";
 import { BizCode } from "../../common/constants/biz-code";
 import { BizException } from "../../common/errors/biz.exception";
+import { COMBAT_RANGE_KEYS, COMBAT_SINGLE_KEYS } from "../../common/utils/combat-power.util";
 import { applyCombatWeights } from "../../common/runtime-config-cache";
 import { CombatWeightsRepository } from "../../database/repositories/combat-weights.repository";
 import { CombatWeightsDto, CombatWeightsResponseDto, UpdateCombatWeightsDto } from "./dto/combat-weights.dto";
@@ -8,11 +9,12 @@ import { CombatWeightsDto, CombatWeightsResponseDto, UpdateCombatWeightsDto } fr
 /**
  * 战斗力权重（#605 / #655）
  *
- * 七项倍率住在 `combat_weights` 表（一行一个属性）：服务端算战力、客户端提示
+ * 11 项倍率住在 `combat_weights` 表（一行一个属性）：服务端算战力、客户端提示
  * 「这件装备是不是更好」用的都是这组数字，运营在管理端「战斗力权重」页可改。
+ * 2026-12-04 Q2 起所有属性全部计入（单值 + 区间 + 暴击），公式见 `combat-power.util.ts`。
  *
  * ## 三条读取路径，同一份数字
- * 1. **服务端结算**（面板 / 地图准入门槛）：`role-attributes.computeCombat` 是纯函数、
+ * 1. **服务端结算**（面板 / 地图准入门槛）：`combat-power.util.computeCombatPower` 是纯函数、
  *    拿不到 Nest 注入 —— 所以这里把当前值装进 `common/runtime-config-cache`，
  *    结算读 `combatWeightsOf()`；
  * 2. **客户端**：配置快照的 `combatWeights` 段，进游戏拉一次覆写本地表；
@@ -20,11 +22,12 @@ import { CombatWeightsDto, CombatWeightsResponseDto, UpdateCombatWeightsDto } fr
  *
  * ## 键集从库里来，不是从代码里来
  * #655 之前键集与出厂值都在配置快照，于是「加一项权重」= 改代码 + 重生成。
- * 现在**行就是键集**：表里有哪几行，战力就算哪几项；运营删掉一行就等于这一项不计入
- * （这也是「七项全为 0 直接拒」这条校验存在的理由）。
+ * 现在**行就是键集**：表里有哪几行，战力就算哪几项；公式只认登记过的 11 个属性键
+ * （`combat-power.util.ts`），库里多一行未知键会被跳过。「全部为 0 直接拒」这条校验
+ * 防止一次误操作放开全服地图准入门槛。
  *
  * ## 每次现读库、不缓存
- * 7 行现查，频率极低（快照一次 / 管理端一次），缓存反而要处理失效。
+ * 11 行现查，频率极低（快照一次 / 管理端一次），缓存反而要处理失效。
  */
 @Injectable()
 export class CombatWeightsService implements OnApplicationBootstrap {
@@ -66,7 +69,12 @@ export class CombatWeightsService implements OnApplicationBootstrap {
   update(dto: UpdateCombatWeightsDto): CombatWeightsResponseDto {
     const current = this.weights();
     const next: Record<string, number> = { ...current };
-    for (const key of Object.keys(current)) {
+    // 遍历 DTO 的**自有键**而不是库里的键：老库只有 7 行时，运营改新增的 4 项也要能
+    // 写进去（仓储 update 是 upsert，缺行会补）—— 否则「改了 hpRecover 却存不进」。
+    // 只认登记过的属性键：`note` 这类非权重字段不能混成一行 weight。
+    const weightKeys = new Set<string>([...COMBAT_SINGLE_KEYS, ...COMBAT_RANGE_KEYS]);
+    for (const key of Object.keys(dto as unknown as Record<string, unknown>)) {
+      if (!weightKeys.has(key)) continue;
       // DTO 是 class 实例，未提交的字段是 own property = undefined（不是缺键）—— 只认「有值」的
       const raw = (dto as unknown as Record<string, unknown>)[key];
       if (raw === undefined || raw === null) continue;

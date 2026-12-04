@@ -1980,11 +1980,11 @@ export type BagOp = {
    */
   action: "equip" | "unequip" | "discard" | "move" | "tidy";
   /**
-   * 背包行（equip / discard）
+   * 背包行（equip / discard；背包固定 6 行）
    */
   row?: number;
   /**
-   * 背包列（equip / discard）
+   * 背包列（equip / discard；背包固定 11 列）
    */
   col?: number;
   /**
@@ -2737,11 +2737,11 @@ export type AdminRoleDetail = {
 
 export type RoleBagCell = {
   /**
-   * 格子行号（0 ~ 63）
+   * 格子行号（0 ~ 5；背包固定 6 行）
    */
   row: number;
   /**
-   * 格子列号（0 ~ 63）
+   * 格子列号（0 ~ 10；背包固定 11 列）
    */
   col: number;
   /**
@@ -9872,7 +9872,7 @@ export type GameConfigSnapshot = {
    */
   growthScalars: GrowthScalar[];
   /**
-   * 战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）
+   * 战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——客户端 configs/battle 不再存倍率，进游戏由这段整表填充。2026-12-04 起所有属性全部计入（11 项：生命 / 回血 / 魔法 / 六项攻防 / 暴击率 / 暴击倍率）
    */
   combatWeights: Record<string, number>;
   /**
@@ -10384,6 +10384,14 @@ export type CombatWeights = {
    */
   maxHp: number;
   /**
+   * 每秒回血：每 1 点折算多少战力（2026-12-04 起计入）
+   */
+  hpRecover: number;
+  /**
+   * 魔法上限：每 1 点折算多少战力（2026-12-04 起计入）
+   */
+  maxMp: number;
+  /**
    * 物理攻击：每 1 点（区间按上下限之和）折算多少战力
    */
   physicalAttack: number;
@@ -10407,6 +10415,14 @@ export type CombatWeights = {
    * 道术防御：每 1 点（区间按上下限之和）折算多少战力
    */
   taoistDefense: number;
+  /**
+   * 暴击率：每 1 点（0~1）折算多少战力（2026-12-04 起计入）
+   */
+  critRate: number;
+  /**
+   * 暴击倍率：每 1 点（约 1.5）折算多少战力（2026-12-04 起计入）
+   */
+  critDamage: number;
 };
 
 export type CombatWeightsResponse = {
@@ -10425,6 +10441,14 @@ export type UpdateCombatWeights = {
    * 生命上限权重
    */
   maxHp?: number;
+  /**
+   * 每秒回血权重（2026-12-04 起计入）
+   */
+  hpRecover?: number;
+  /**
+   * 魔法上限权重（2026-12-04 起计入）
+   */
+  maxMp?: number;
   /**
    * 物理攻击权重
    */
@@ -10449,6 +10473,14 @@ export type UpdateCombatWeights = {
    * 道术防御权重
    */
   taoistDefense?: number;
+  /**
+   * 暴击率权重（2026-12-04 起计入）
+   */
+  critRate?: number;
+  /**
+   * 暴击倍率权重（2026-12-04 起计入）
+   */
+  critDamage?: number;
   /**
    * 修改备注（写进审计日志的上下文，便于追溯「为什么改」）
    */

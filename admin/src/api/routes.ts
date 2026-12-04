@@ -234,7 +234,7 @@ export const routes = {
     /**
      * 战斗力权重（GET /admin/combat-weights）
      *
-     * 当前生效的七项倍率 + 最后修改时间（**单行配置，没有分页**）。
+     * 当前生效的 11 项倍率 + 最后修改时间（**单行配置，没有分页**）。
      */
     get: "/admin/combat-weights",
     /**

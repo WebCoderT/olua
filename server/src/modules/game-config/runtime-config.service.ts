@@ -4,6 +4,7 @@ import {
   applyEquipmentBases,
   applyEquipmentSlotKeys,
   applyEquipmentVariants,
+  applyFashionOverrides,
   applyGrowthScalars,
   applyItemOverrides,
   applyLevelScrollOverrides,
@@ -21,6 +22,7 @@ import {
 import { DrugRepository } from "../../database/repositories/drug.repository";
 import { EquipmentVariantRepository } from "../../database/repositories/equipment-variant.repository";
 import { EquipmentRepository } from "../../database/repositories/equipment.repository";
+import { FashionRepository } from "../../database/repositories/fashion.repository";
 import { GrowthRepository } from "../../database/repositories/growth.repository";
 import { ItemRepository } from "../../database/repositories/item.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
@@ -68,6 +70,8 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     private readonly titles: TitleRepository,
     private readonly souls: SoulRepository,
     private readonly ranks: RankRepository,
+    /** 时装（2026-12-04：属性按穿着计入面板 / 战力） */
+    private readonly fashions: FashionRepository,
     private readonly skills: SkillRepository,
     private readonly drugs: DrugRepository,
     private readonly items: ItemRepository,
@@ -100,6 +104,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     const titles = this.titles.list({ ...ALL });
     const souls = this.souls.list({ ...ALL });
     const ranks = this.ranks.list({ ...ALL });
+    const fashions = this.fashions.list({ ...ALL });
     const skills = this.skills.listAll();
     const drugs = this.drugs.list({ ...ALL });
     const items = this.items.list({ ...ALL });
@@ -118,6 +123,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     applyTitleOverrides(titles);
     applySoulOverrides(souls);
     applyRankOverrides(ranks);
+    applyFashionOverrides(fashions);
     applySkillOverrides(skills);
     applyDrugOverrides(drugs);
     applyItemOverrides(items);
@@ -133,7 +139,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     if (!silent)
       this.logger.log(
         `运营配置已装载：装备 ${equipments.length} 件 / 变体 ${variants.length} 件 · 等级曲线 ${levelCurves.length} 段 · ` +
-          `称号 ${titles.length} 级 · 战魂 ${souls.length} 阶 · 军衔 ${ranks.length} 阶 · ` +
+          `称号 ${titles.length} 级 · 战魂 ${souls.length} 阶 · 军衔 ${ranks.length} 阶 · 时装 ${fashions.length} 件 · ` +
           `技能 ${skills.length} 个 · 药品 ${drugs.length} 种 · 货币道具 ${moneyItems.length} 种 · 升级卷轴 ${levelScrolls.length} 卷 · ` +
           `回城石 ${returnStones.length} 颗 · 红包 ${redPackets.length} 张 · 材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · ` +
           `状态 ${statuses.length} 个 · 转生 ${rebirths.length} 转`,

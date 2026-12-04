@@ -3085,6 +3085,10 @@ export class RolesService {
       }
     }
     data.fashionCloth = target;
+    // 时装属性计入面板（2026-12-04 Q1）：穿脱当场重算八项属性并夹血蓝上限 ——
+    // 脱掉加血时装后 maxHp 要跟着降，否则血条停在超上限的位置（与换装同一口径）
+    this.applyAuthoritativeAttributes(existing.level, data);
+    clampVitals(data);
 
     const row: RoleRow = {
       ...existing,

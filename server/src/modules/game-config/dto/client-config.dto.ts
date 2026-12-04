@@ -165,7 +165,8 @@ export class GameConfigSnapshotDto {
     description:
       "战斗力权重（属性名 → 倍率；#603：唯一书写处是服务端数据库）。" +
       "服务端用它算角色战斗力，客户端只用它算「这件装备是不是更好」——" +
-      "客户端 configs/battle 不再存倍率，进游戏由这段整表填充。hpRecover 不在表里（回血不计战斗力）",
+      "客户端 configs/battle 不再存倍率，进游戏由这段整表填充。" +
+      "2026-12-04 起所有属性全部计入（11 项：生命 / 回血 / 魔法 / 六项攻防 / 暴击率 / 暴击倍率）",
     additionalProperties: { type: "number" },
   })
   combatWeights!: Record<string, number>;

@@ -83,10 +83,13 @@ export function compareRoleAttributes(source: RoleAttributeSource, reported: Rep
   // 只对「两端都有的项」判定：上报值缺失（旧存档）时不算不一致，否则会刷屏
   const differ = (serverValue: number, reportedValue: number | null) => reportedValue !== null && Math.abs(serverValue - reportedValue) > COMPARISON_EPSILON;
 
+  // 2026-12-04 Q4：战力不再落库、一律现算，存档里的 combat 只是「上一次 roleUpdate 推过去的
+  // 那份」（还含状态倍率），拿它与**基础属性**重算值比只会产生假的不一致 —— mismatch 只判
+  // 仍然落库且权威的 maxHp。reported.combat 保留给管理端展示，但不作为「上报不一致」的证据。
   return {
     server: summary,
     reported: normalized,
-    mismatch: differ(summary.combat, normalized.combat) || differ(summary.maxHp, normalized.maxHp),
+    mismatch: differ(summary.maxHp, normalized.maxHp),
     comparable: true,
     unknownEquipmentIds: notes.unknownEquipmentIds,
   };

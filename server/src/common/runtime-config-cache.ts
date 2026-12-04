@@ -304,6 +304,8 @@ const roleLevelCurveMemo = new Map<number, AttributeBundle | null>();
 let titleBundles: Map<number, AttributeBundle> | null = null;
 let soulBundles: Map<number, AttributeBundle> | null = null;
 let rankBundles: Map<number, AttributeBundle> | null = null;
+/** 时装属性包（2026-12-04：按穿着 id 取，key 是字符串而非数字等级） */
+let fashionBundles: Map<string, AttributeBundle> | null = null;
 let skillRows: Map<string, Record<string, unknown>> | null = null;
 /**
  * 状态定义（#822）：结算层要回答「面板倍率 / 能不能动」
@@ -455,6 +457,18 @@ export function applySoulOverrides(rows: LevelSource[]): void {
 
 export function applyRankOverrides(rows: LevelSource[]): void {
   rankBundles = rows.length ? bundleMapOf(rows, (row) => (row as LevelSource).level) : null;
+}
+
+/**
+ * 装进时装属性包（2026-12-04：按穿着 id 取）
+ *
+ * `fashions` 行的属性列与称号 / 战魂同构（`AttributeColumns`），只是 key 是字符串 id
+ * 而不是数字等级 —— 所以用独立的字符串 Map，不复用 `bundleMapOf`（那一个是数字 key）。
+ */
+export function applyFashionOverrides(rows: Array<AttributeColumns & { id: string }>): void {
+  const map = new Map<string, AttributeBundle>();
+  for (const row of rows) map.set(String(row.id), attributeBundleOf(row));
+  fashionBundles = map.size ? map : null;
 }
 
 /** 装进技能（整行；结算读冷却 / 伤害系数 / 耗蓝 / 施法硬直） */
@@ -842,6 +856,17 @@ export function soulAttributesOf(level: number | undefined): AttributeBundle | n
 /** 某阶军衔的当前属性（1 起） */
 export function rankAttributesOf(level: number | undefined): AttributeBundle | null {
   return bundleAt(rankBundles, level);
+}
+
+/**
+ * 某件时装的当前属性（2026-12-04：按穿着 id 取）
+ *
+ * 未穿 / 空串 / 查不到这一 id 都返回 null —— 与「未激活称号 / 战魂返回 null」同一口径，
+ * 汇总侧据此跳过加成。
+ */
+export function fashionAttributesOf(id: string | null | undefined): AttributeBundle | null {
+  if (!id || typeof id !== "string") return null;
+  return fashionBundles?.get(id) ?? null;
 }
 
 /**
