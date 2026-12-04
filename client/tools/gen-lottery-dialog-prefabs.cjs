@@ -10,9 +10,8 @@
  * 子节点坐标以弹窗中心为原点。没有 `editor_preview`：#1689 起 prefab 只留真实静态件，
  * 滚动框里放一枚 `LotteryItemRow` 实例当静态样板（运行时按数据重建）。
  *
- * 几何与配色的唯一来源是 configs（`configs/layout/dialogs/economy.ts` 的
- * `lotteryDialogLayout` / `lotteryDialogPrefab`），本文件只做落盘需要的常量快照
- * （与 gen-simple-list-dialog-prefabs 同一口径）。
+ * 几何与配色的唯一来源是本文件的快照常量（#1875 起 lotteryDialogLayout 配置已删，
+ * 快照升格为几何唯一真相；lotteryDialogPrefab 契约仍在 economy.ts，下一批迁 Body）。
  *
  * 用法：node client/tools/gen-lottery-dialog-prefabs.cjs
  * （前置：两个 .prefab.meta 必须已存在 —— 行 prefab 的 uuid 在生成弹窗时现读）
@@ -22,12 +21,12 @@ const { addGlassPanel, addScrollArea, mountInScrollArea, addSpriteSlot, addCircl
 
 const T = TOKENS;
 
-/** 弹窗尺寸（economy.ts 的 lotteryDialogLayout.size） */
+/** 弹窗尺寸（760×460，#1875 起配置已删，本文件即真相） */
 const W = 760;
 const H = 460;
 /** 奖品行（economy.ts 的 lotteryDialogPrefab.row：行宽 = 列表宽 718，高 52） */
 const ROW = { width: 712, height: 52, spacing: 4 };
-/** 滚动列表（economy.ts 的 lotteryDialogLayout.list） */
+/** 滚动列表（#1875 起配置已删，本文件即真相） */
 const LIST = { width: 718, height: 242, x: 0, y: -29, spacing: ROW.spacing };
 
 //#region LotteryItemRow（一行奖品 / 一份开奖结果）

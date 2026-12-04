@@ -284,12 +284,16 @@ export const uiTexts = {
   mall_daily_full: "今日买满",
 
   //#region 浮动提示 / 标签：抽奖（#1818）
+  /** 抽奖弹窗标题（#1875 布局内联，标题单一真相迁这里） */
+  lottery_dialog_title: "抽奖",
   /** 还没建奖池 / 奖池全停用时的空提示（服务端只下发启用且有奖品的池） */
   lottery_empty_tip: "暂无可用奖池",
   /** 顶部小结：奖池名 + 每抽消耗（{name} = 奖池名，{value} = cost_bind_gold） */
   lottery_pool_summary: "{name} · 每次消耗 {value} 绑定元宝",
   /** 结果视图的小结（十连 / 单抽开奖后，列表换成奖品清单） */
   lottery_result_heading: "本次获得",
+  /** NPC 商店弹窗标题（#1875 布局内联，标题单一真相迁这里） */
+  npc_shop_dialog_title: "商店",
   /** 页脚左侧的今日次数：配置了每日限抽（{drawn} = 已抽，{limit} = 上限；服务端权威） */
   lottery_daily_drawn: "今日已抽 {drawn}/{limit} 次",
   /** 页脚左侧的今日次数：未配置限抽（daily_limit = 0） */

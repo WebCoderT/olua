@@ -1,12 +1,11 @@
 /**
- * 经营弹窗（抽奖 / NPC 商店 / 弹窗契约）布局
+ * 经营弹窗契约（各弹窗本体 prefab 的节点名登记）
  *
  * 拆分自原 configs/layout/dialogs.ts（#1115 批次 2）。
- * 自动回收 / 自动使用 / 背包 / 仓库 / 商城布局已内联进组件
- * （#1869 / #1871 / #1873），本文件只剩抽奖 / NPC 商店布局与 prefab 节点契约。
+ * 自动回收 / 自动使用 / 背包 / 仓库 / 商城 / 抽奖 / NPC 商店布局已内联进组件
+ * （#1869 / #1871 / #1873 / #1875），本文件只剩各弹窗本体 prefab 的节点契约
+ * （下一批迁进各自 Body 组件后整文件退役）。
  */
-import { Size, Vec2 } from "cc";
-import { T } from "../tokens";
 
 //#region 商城弹窗
 
@@ -117,93 +116,6 @@ export const mallDialogPrefab = {
 };
 
 //#endregion
-
-//#region 抽奖弹窗（#1818）
-
-/**
- * 抽奖弹窗布局（760×520）
- *
- * 奖池 = 运营在管理端配的多份 `lottery_pools` 行（启用且有奖品才下发），
- * 奖品 = `lottery_items` 行（权重概率服务端算好 `chancePct`，客户端零决策只陈列）。
- * 本布局同时是 prefab 生成器（`tools/gen-lottery-dialog-prefabs.cjs`）的几何唯一来源。
- *
- * 动态件不进 prefab（与商城 / 排行榜同口径）：
- * - 奖池页签条走 `TabBar.prefab`（个数由运营配，运行时 `TabStrip.setup`）;
- * - 奖品行 / 结果行走 `LotteryItemRow.prefab`（个数随奖池物品数变化，运行时按数据重建）。
- */
-export const lotteryDialogLayout = {
-  name: "lottery_dialog",
-  title: "抽奖",
-  size: new Size(760, 460),
-  /** 顶部小结：奖池名 + 每抽消耗（开奖后换成「本次获得」） */
-  summary: { position: new Vec2(-110, 154), size: new Size(460, 20), fontSize: T.fontSize.f14, color: T.text[1], hAlign: 1 },
-  /** 绑定元宝余额胶囊（右上角，与商城同款结构：金点 + 文字） */
-  balance: { position: new Vec2(294, 154), size: new Size(180, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -70, labelX: 6, labelWidth: 150 },
-  /** 奖池页签条（TabBar.prefab，条根摆到本位置；条内按 setup 居中均分） */
-  tabs: { position: new Vec2(0, 120), itemWidth: 120, itemHeight: 28, fontSize: T.fontSize.f12, gap: 8 },
-  /** 奖品滚动列表（视口 + 顶对齐内容容器都烘在 prefab；行往 content 下挂） */
-  list: { name: "lottery_list", position: new Vec2(0, -29), size: new Size(718, 242), rowSpacing: 4, padding: 4 },
-  /** 没有可用奖池时的空提示（居中，prefab 里默认隐藏） */
-  emptyTip: { name: "lottery_empty_tip", position: new Vec2(0, -29), size: new Size(320, 20), fontSize: T.fontSize.f12, color: T.text[3] },
-  /**
-   * 页脚：今日次数（左）+ 单抽 / 十连（右，gold 档）；开奖后两颗抽奖键隐藏、
-   * 同位置的「返回」键亮出（回到奖池陈列）
-   */
-  footer: {
-    drawnToday: { name: "lottery_drawn_today", position: new Vec2(-210, -177), size: new Size(360, 16), fontSize: T.fontSize.f12, color: T.text[3], hAlign: 0 },
-    drawOne: { position: new Vec2(190, -177), size: new Size(130, 40), fontSize: T.fontSize.f14 },
-    drawTen: { position: new Vec2(330, -177), size: new Size(130, 40), fontSize: T.fontSize.f14 },
-    back: { position: new Vec2(330, -177), size: new Size(130, 40), fontSize: T.fontSize.f14 },
-  },
-};
-
-//#endregion
-
-//#region NPC 商店弹窗
-
-/**
- * NPC 商店弹窗布局（组件见 ui/components/dialogs/NpcShopDialog；#1820 设计稿）
- *
- * NPC 向玩家售卖物品的弹窗（与商城的分页卡片不同：货单通常是一小份清单，走滚动列表）。
- * 面板走标准弹窗框（createDialog：眉题 NPC SHOP / 标题「商店」），600×480。
- * 纵向节奏：余额胶囊（右上）→ 商品滚动列表 → 空态提示。
- *
- * **设计稿边界**（#1820）：prefab / Body / 弹窗骨架与数据接口（setBalance / setGoods）
- * 在本刀落地；真实货单数据（npc_shops 表）、购买接口、npcClicks feature 路由接入
- * 留给后续 issue —— 打开后默认空态。
- */
-export const npcShopDialogLayout = {
-  name: "npc_shop_dialog",
-  title: "商店",
-  size: new Size(600, 460),
-  /** 绑定元宝余额胶囊（几何与商城同款：金点 + 文字，右上角，右缘距面板 12） */
-  balance: { position: new Vec2(188, 156), size: new Size(200, 30), fontSize: T.fontSize.f12, color: T.gold[4], dot: 10, dotX: -84, labelX: 10, labelWidth: 166 },
-  /** 商品滚动列表（556×290：宽 = 面板 − 2×22 边距；顶 151 与胶囊底 171 间距 20） */
-  list: { name: "npc_shop_list", position: new Vec2(0, -21), size: new Size(558, 318), rowGap: 6 },
-  /** 空态提示（货单为空 / 还没接数据源时显示，默认隐藏） */
-  emptyTip: { name: "npc_shop_empty_tip", position: new Vec2(0, -21), size: new Size(300, 20), fontSize: T.fontSize.f12, color: T.text[3] },
-  /**
-   * 商品卡（`NpcShopCard.prefab`，130×112；卡内坐标以卡中心为原点，#1825 卡片化）
-   *
-   * 竖排三行：图标（悬停出物品详情，#1825 与背包格同一套详情零件）→ 名称 → 价格（金色）。
-   * 点击整卡购买（不设购买按钮 —— 卡面三行就是全部，与背包「点格子即操作」同口径）。
-   * 一行 4 卡：4×130 + 3×12 = 556，与列表等宽。
-   */
-  card: {
-    columns: 4,
-    size: new Size(130, 112),
-    /** 图标（悬停锚点）：卡内居中偏上，顶缘距卡顶 10 */
-    icon: { size: new Size(56, 56), y: 18 },
-    /** 名称（居中）：图标底 -10 → 名顶 -16 */
-    name: { y: -24, width: 114, height: 16, fontSize: T.fontSize.f13, color: T.text[1] },
-    /** 价格（金色，居中）：名底 -32 → 价顶 -35 */
-    price: { y: -42, width: 114, height: 14, fontSize: T.fontSize.f12, color: T.gold[4] },
-    /** 编辑器样板卡文案（运行时按货单重建，示意值；取快照 drugs 表 drug_hp_1 真实名） */
-    sample: { name: "金创药（小）", price: "50" },
-  },
-  /** 卡片行容器（`NpcShopCardRow.prefab`：纯布局横排，4 卡 556×112；运行时每 4 卡一枚） */
-  cardRow: { name: "npc_shop_card_row", size: new Size(556, 112), gap: 12 },
-};
 
 /**
  * 抽奖窗本体 prefab 的运行时契约（单测断言 prefab 结构的单一真相，mallDialogPrefab 同款）

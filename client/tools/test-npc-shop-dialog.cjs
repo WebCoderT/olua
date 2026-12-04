@@ -169,9 +169,11 @@ try {
   check("NpcShopDialog 无 editor_preview（#1689）", !dlgObjs.some((o) => o && o.__type__ === "cc.Node" && o._name === "editor_preview"));
 
   const dlgRootSize = contentSizeOf(dlgObjs, dlgRoot);
-  const cfgSize = blockOf(economyConfig, "npcShopDialogLayout");
-  check("NpcShopDialog 根尺寸 == configs.size",
-    dlgRootSize?.width === num(cfgSize, /size: new Size\((\d+),/, "layout.size.w") && dlgRootSize?.height === num(cfgSize, /size: new Size\(\d+, (\d+)\)/, "layout.size.h"),
+  // #1875：npcShopDialogLayout 配置已删，几何真相改读生成器镜像 L
+  const genBlock = blockOf(gen, "L");
+  const genNum = (re, label) => num(genBlock, re, label);
+  check("NpcShopDialog 根尺寸 == 生成器 L 的 W/H",
+    dlgRootSize?.width === genNum(/^  W: (\d+)/m, "L.W") && dlgRootSize?.height === genNum(/^  H: (\d+)/m, "L.H"),
     JSON.stringify(dlgRootSize));
 
   for (const [key, nodeName] of Object.entries(dlgContract)) {
@@ -191,16 +193,18 @@ try {
     check(`NpcShopCard 契约节点 ${key} 在位`, cardObjs.some((o) => o && o.__type__ === "cc.Node" && o._name === nodeName), nodeName);
   }
   const cardSize = contentSizeOf(cardObjs, cardRoot);
-  check("NpcShopCard 卡尺寸 == configs.card.size",
-    cardSize?.width === num(cfgSize, /card: \{[^]*?size: new Size\((\d+),/, "card.w") && cardSize?.height === num(cfgSize, /card: \{[^]*?size: new Size\(\d+, (\d+)\)/, "card.h"),
+  check("NpcShopCard 卡尺寸 == 生成器 L.card",
+    cardSize?.width === genNum(/card: \{\n    w: (\d+),/, "L.card.w") && cardSize?.height === genNum(/card: \{\n    w: \d+,\n    h: (\d+),/, "L.card.h"),
     JSON.stringify(cardSize));
   check("NpcShopCard 没有购买按钮（#1825：点整卡买）", !cardObjs.some((o) => o && typeof o.__type__ === "string" && o.__type__.includes("ToneButton")));
-  // 样板文案 / 图标帧烘在卡 prefab 里（所见即所得，#1810）
+  // 样板文案 / 图标帧烘在卡 prefab 里（所见即所得，#1810）；样板值真相在生成器 CARD_SAMPLE
   const cardOverrides = cardObjs.filter((o) => o && o.__type__ === "cc.PrefabInstance")
     .flatMap((inst) => overridesOf(cardObjs, inst));
-  const sampleCfg = cfgSize.match(/sample: \{ name: "([^"]*)", price: "([^"]*)" \}/);
-  check("卡 prefab 样板名称已烘（TextLabel 实例 override）", cardOverrides.some((ov) => ov.path === "_string" && ov.value === sampleCfg?.[1]), sampleCfg?.[1] ?? "?");
-  check("卡 prefab 样板价格已烘", cardOverrides.some((ov) => ov.path === "_string" && ov.value === sampleCfg?.[2]), sampleCfg?.[2] ?? "?");
+  const sampleBlock = blockOf(gen, "CARD_SAMPLE");
+  const sampleNameM = /name: "([^"]*)"/.exec(sampleBlock);
+  const samplePriceM = /price: "([^"]*)"/.exec(sampleBlock);
+  check("卡 prefab 样板名称已烘（TextLabel 实例 override）", cardOverrides.some((ov) => ov.path === "_string" && ov.value === sampleNameM?.[1]), sampleNameM?.[1] ?? "?");
+  check("卡 prefab 样板价格已烘", cardOverrides.some((ov) => ov.path === "_string" && ov.value === samplePriceM?.[1]), samplePriceM?.[1] ?? "?");
   const frameOv = cardOverrides.find((ov) => ov.path === "_spriteFrame");
   check("卡 prefab 图标帧已烘进实例（编辑器可见示意）", typeof frameOv?.value?.__uuid__ === "string");
   check("icon uuid 带 @f9941（cc.SpriteFrame 子资源）", frameOv?.value?.__uuid__?.includes("@f9941") ?? false, frameOv?.value?.__uuid__ ?? "?");
@@ -212,12 +216,12 @@ try {
   const rowRoot = rowObjs.find((o) => o && o.__type__ === "cc.Node" && o._parent === null);
   check("NpcShopCardRow 根名与文件名一致", rowRoot._name === "NpcShopCardRow");
   const rowSize = contentSizeOf(rowObjs, rowRoot);
-  check("NpcShopCardRow 行尺寸 == configs.cardRow.size",
-    rowSize?.width === num(cfgSize, /cardRow: \{ name: "[^"]*", size: new Size\((\d+),/, "cardRow.w") && rowSize?.height === num(cfgSize, /cardRow: \{ name: "[^"]*", size: new Size\(\d+, (\d+)\)/, "cardRow.h"),
+  check("NpcShopCardRow 行尺寸 == 生成器 L.cardRow",
+    rowSize?.width === genNum(/cardRow: \{ w: (\d+),/, "L.cardRow.w") && rowSize?.height === genNum(/cardRow: \{ w: \d+, h: (\d+),/, "L.cardRow.h"),
     JSON.stringify(rowSize));
   const rowLayout = (rowRoot._components ?? []).map((r) => rowObjs[r.__id__]).find((c) => c.__type__ === "cc.Layout");
   check("卡行 Layout 是横排（type=1）", rowLayout?._layoutType === 1, String(rowLayout?._layoutType));
-  check("卡行 Layout 间距 == configs.cardRow.gap", rowLayout?._spacingX === num(cfgSize, /cardRow: \{ name: "[^"]*", size: new Size\(\d+, \d+\), gap: (\d+)/, "cardRow.gap"), String(rowLayout?._spacingX));
+  check("卡行 Layout 间距 == 生成器 L.cardRow.gap", rowLayout?._spacingX === genNum(/cardRow: \{ w: \d+, h: \d+, gap: (\d+)/, "L.cardRow.gap"), String(rowLayout?._spacingX));
   check("卡行 Layout 不撑尺寸（槽位摆位静态烘死）", rowLayout?._resizeMode === 0, String(rowLayout?._resizeMode));
   // 卡槽实例：stub 节点的 PrefabInfo.asset 指卡 prefab，PrefabInstance 上有静态摆位
   const slotStubs = rowObjs.filter((o) => {
@@ -225,7 +229,7 @@ try {
     const info = rowObjs[o._prefab.__id__];
     return !!info.instance;
   });
-  check(`卡行烘了 configs.card.columns 个卡槽`, slotStubs.length === num(cfgSize, /columns: (\d+)/, "card.columns"), `实际 ${slotStubs.length}`);
+  check(`卡行烘了生成器 L.columns 个卡槽`, slotStubs.length === genNum(/^  columns: (\d+),/m, "L.columns"), `实际 ${slotStubs.length}`);
   check("卡槽实例引用的是 NpcShopCard.prefab",
     slotStubs.every((stub) => rowObjs[stub._prefab.__id__].asset.__uuid__ === cardMeta.uuid),
     slotStubs.map((s) => rowObjs[s._prefab.__id__].asset.__uuid__).join(","));
@@ -289,45 +293,19 @@ try {
   check("商店卡：点整卡购买（TOUCH_END + 声音 + 命中拦截）",
     /Node\.EventType\.TOUCH_END, data\.onBuy/.test(cardSource) && /SoundManager\.bindClick\(this\.node\)/.test(cardSource) && /blockClickThrough\(this\.node\)/.test(cardSource));
   // 货单按 columns 分组建行、逐槽填 / 藏（#1825）
-  check("NpcShopDialog：按 card.columns 分组建卡行", /index \+= layout\.card\.columns/.test(dialogSource));
+  check("NpcShopDialog：按 NPC_SHOP_CARD_COLUMNS 分组建卡行", /index \+= NPC_SHOP_CARD_COLUMNS/.test(dialogSource));
   check("NpcShopDialog：卡槽逐槽 setData，超出货单的槽隐藏", /slot\.active = false/.test(dialogSource) && /card\.setData\(data\)/.test(dialogSource));
 
-  // 几何镜像：生成器 L 与 configs 逐 key 一致（改 configs 先改生成器，否则编辑器摆位漂）
-  // 生成器 L 是嵌套字面量（balance: { x, y, w, h }），按段抽取
-  const genBlock = blockOf(gen, "L");
-  const genNum = (re, label) => num(genBlock, re, label);
-  const pairs = [
-    ["W", num(cfgSize, /size: new Size\((\d+),/, "size.w"), genNum(/^  W: (\d+)/m, "L.W")],
-    ["H", num(cfgSize, /size: new Size\(\d+, (\d+)\)/, "size.h"), genNum(/^  H: (\d+)/m, "L.H")],
-    ["balance.position.x", num(cfgSize, /balance: \{ position: new Vec2\((-?\d+),/, "balance.x"), genNum(/balance: \{ x: (-?\d+),/, "L.balance.x")],
-    ["balance.position.y", num(cfgSize, /balance: \{ position: new Vec2\(-?\d+, (-?\d+)\)/, "balance.y"), genNum(/balance: \{ x: -?\d+, y: (-?\d+),/, "L.balance.y")],
-    ["balance.size.width", num(cfgSize, /balance: \{[^}]*size: new Size\((\d+),/, "balance.w"), genNum(/balance: \{ x: -?\d+, y: -?\d+, w: (\d+),/, "L.balance.w")],
-    ["balance.size.height", num(cfgSize, /balance: \{[^}]*size: new Size\(\d+, (\d+)\)/, "balance.h"), genNum(/balance: \{ x: -?\d+, y: -?\d+, w: \d+, h: (\d+),/, "L.balance.h")],
-    ["balance.dotX", num(cfgSize, /dotX: (-?\d+)/, "balance.dotX"), genNum(/dotX: (-?\d+)/, "L.balance.dotX")],
-    ["balance.labelX", num(cfgSize, /labelX: (\d+)/, "balance.labelX"), genNum(/labelX: (\d+)/, "L.balance.labelX")],
-    ["balance.labelWidth", num(cfgSize, /labelWidth: (\d+)/, "balance.labelWidth"), genNum(/labelWidth: (\d+)/, "L.balance.labelWidth")],
-    ["list.position.x", num(cfgSize, /list: \{ name: "[^"]*", position: new Vec2\((-?\d+),/, "list.x"), genNum(/list: \{ x: (-?\d+),/, "L.list.x")],
-    ["list.position.y", num(cfgSize, /list: \{ name: "[^"]*", position: new Vec2\(-?\d+, (-?\d+)\)/, "list.y"), genNum(/list: \{ x: -?\d+, y: (-?\d+),/, "L.list.y")],
-    ["list.size.width", num(cfgSize, /list: \{[^}]*size: new Size\((\d+),/, "list.w"), genNum(/list: \{ x: -?\d+, y: -?\d+, w: (\d+),/, "L.list.w")],
-    ["list.size.height", num(cfgSize, /list: \{[^}]*size: new Size\(\d+, (\d+)\)/, "list.h"), genNum(/list: \{ x: -?\d+, y: -?\d+, w: \d+, h: (\d+),/, "L.list.h")],
-    ["list.rowGap", num(cfgSize, /rowGap: (\d+)/, "rowGap"), genNum(/gap: (\d+)/, "L.list.gap")],
-    ["card.columns", num(cfgSize, /columns: (\d+)/, "card.columns"), genNum(/^  columns: (\d+),/m, "L.columns")],
-    ["card.size.width", num(cfgSize, /card: \{[^]*?size: new Size\((\d+),/, "card.w"), genNum(/card: \{\n    w: (\d+),/, "L.card.w")],
-    ["card.size.height", num(cfgSize, /card: \{[\s\S]*?size: new Size\(\d+, (\d+)\)/, "card.h"), genNum(/card: \{\n    w: \d+,\n    h: (\d+),/, "L.card.h")],
-    ["card.icon.y", num(cfgSize, /icon: \{ size: new Size\(\d+, \d+\), y: (-?\d+) \}/, "card.icon.y"), genNum(/iconY: (-?\d+),/, "L.card.iconY")],
-    ["card.icon.width", num(cfgSize, /icon: \{ size: new Size\((\d+),/, "card.icon.w"), genNum(/iconW: (\d+),/, "L.card.iconW")],
-    ["card.icon.height", num(cfgSize, /icon: \{ size: new Size\(\d+, (\d+)\), y:/, "card.icon.h"), genNum(/iconW: \d+,\n    iconH: (\d+),/, "L.card.iconH")],
-    ["card.name.y", num(cfgSize, /name: \{ y: (-?\d+),/, "card.name.y"), genNum(/nameY: (-?\d+),/, "L.card.nameY")],
-    ["card.name.width", num(cfgSize, /name: \{ y: -?\d+, width: (\d+),/, "card.name.width"), genNum(/nameW: (\d+),/, "L.card.nameW")],
-    ["card.price.y", num(cfgSize, /price: \{ y: (-?\d+),/, "card.price.y"), genNum(/priceY: (-?\d+),/, "L.card.priceY")],
-    ["card.price.width", num(cfgSize, /price: \{ y: -?\d+, width: (\d+),/, "card.price.width"), genNum(/priceW: (\d+),/, "L.card.priceW")],
-    ["cardRow.size.width", num(cfgSize, /cardRow: \{ name: "[^"]*", size: new Size\((\d+),/, "cardRow.w"), genNum(/cardRow: \{ w: (\d+),/, "L.cardRow.w")],
-    ["cardRow.size.height", num(cfgSize, /cardRow: \{ name: "[^"]*", size: new Size\(\d+, (\d+)\)/, "cardRow.h"), genNum(/cardRow: \{ w: \d+, h: (\d+),/, "L.cardRow.h")],
-    ["cardRow.gap", num(cfgSize, /cardRow: \{ name: "[^"]*", size: new Size\(\d+, \d+\), gap: (\d+)/, "cardRow.gap"), genNum(/cardRow: \{ w: \d+, h: \d+, gap: (\d+)/, "L.cardRow.gap")],
-  ];
-  for (const [key, expected, actual] of pairs) {
-    check(`生成器镜像 L.${key} == configs（${expected}）`, actual === expected, `生成器=${actual} configs=${expected}`);
-  }
+  // #1875：npcShopDialogLayout 配置已删，生成器镜像 L 即几何唯一真相；
+  // 组件里运行时还用的两处值（外壳尺寸 / 每行卡数）与 L 保持双源对照
+  const frameBlock = blockOf(dialogSource, "NPC_SHOP_FRAME");
+  check("NpcShopDialog 外壳尺寸 == 生成器 L 的 W/H",
+    num(frameBlock, /size: new Size\((\d+),/, "FRAME.w") === genNum(/^  W: (\d+)/m, "L.W") &&
+    num(frameBlock, /size: new Size\(\d+, (\d+)\)/, "FRAME.h") === genNum(/^  H: (\d+)/m, "L.H"),
+    "NPC_SHOP_FRAME.size vs L.W/H");
+  check("NpcShopDialog 每行卡数 == 生成器 L.columns",
+    num(dialogSource, /NPC_SHOP_CARD_COLUMNS = (\d+)/, "CARD_COLUMNS") === genNum(/^  columns: (\d+),/m, "L.columns"),
+    "NPC_SHOP_CARD_COLUMNS vs L.columns");
 
   //#endregion
 
