@@ -1,12 +1,39 @@
-import { _decorator, Component, instantiate, Label, Node, Prefab } from "cc";
+import { _decorator, Component, instantiate, Label, Node, Prefab, Size } from "cc";
 import GlassPanel from "../common/GlassPanel";
 import ToneButton from "../common/ToneButton";
 import UiHelper from "../../helpers/UiHelper";
 import { blockClickThrough } from "../../utils/input/UiHit";
 import SoundManager from "../../core/SoundManager";
-import { zoneSelectDialogPrefab, zoneSelectLayout } from "../../../configs/layout/dialogs/world";
+import { zoneSelectDialogPrefab } from "../../../configs/layout/dialogs/world";
+import { T } from "../../../configs/layout/tokens";
 
 const { ccclass, property } = _decorator;
+
+/** 行节点名前缀（调试用：zone_select_dialog_row_<zoneId>；#1863 内联，原 zoneSelectLayout.name） */
+const ROW_NAME_PREFIX = "zone_select_dialog_row_";
+
+/**
+ * 行运行时视觉（#1863 内联，原 configs/layout/dialogs/world.ts 的 zoneSelectLayout.row 运行时用值；
+ * 行几何与摆位全在 prefab 模板里，这里只剩「克隆行」要现刷的配色与角标摆位）
+ */
+const ROW_PAINT = {
+  /** 可进入行的底色 */
+  fill: T.surface[1],
+  /** 进不去的区（维护中 / 已关闭）压暗底色 */
+  disabledFill: T.surface[1],
+  /** 默认描边 */
+  border: T.surface[3],
+  /** 当前浏览区的高亮描边（与帮会列表「自己那一行」同一口径） */
+  currentBorder: T.gold[4],
+  /** 区名（左列） */
+  nameColor: T.text[1],
+  /** 进不去的区：区名变灰 */
+  disabledNameColor: T.text[4],
+  /** 角标：从 tagRightX 起往左一个个摆（最多两个：「上次在」「推荐」） */
+  tagRightX: 226,
+  tagGap: 6,
+  tagSize: new Size(56, 20),
+};
 
 /**
  * 克隆出来的一行（文案 / 行底配色 / 角标 / 点击都收口在这里）
@@ -119,8 +146,8 @@ export default class ZoneSelectBody extends Component {
       node.destroy();
       return null;
     }
-    node.name = `${zoneSelectLayout.name}_row_${zoneId}`;
-    const row = zoneSelectLayout.row;
+    node.name = `${ROW_NAME_PREFIX}${zoneId}`;
+    const row = ROW_PAINT;
     /** 已加了几枚角标（决定下一枚的 x） */
     let tagCount = 0;
     return {

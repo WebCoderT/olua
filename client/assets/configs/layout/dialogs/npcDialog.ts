@@ -3,16 +3,14 @@
  *
  * 视觉稿：design/olua-ui/screens/24-npc-dialog.html
  * 面板本体是 **prefab**（client/assets/ui/prefabs/NpcDialog.prefab），由 Game 场景静态注入（#1348），
- * 这里只放运行时代码必须知道的节点名与分页口径 —— 改版式请直接改 prefab，
+ * 这里只放运行时代码必须知道的节点名契约 —— 改版式请直接改 prefab，
  * 别回到组件里用代码拼节点。
  *
  * #1843：对话框**只承接关闭**（底部一颗「关闭」+ 右上角 ×），不再有任务/功能按钮槽。
+ * #1863：尺寸兜底与分页数值（size / maxChars / maxLines / maxDots）已内联进 NpcDialog 组件，
+ * 本文件只剩节点名契约。
  */
-import { Size } from "cc";
-
 export const npcDialogLayout = {
-  /** 设计稿尺寸；运行时只按设计分辨率把 prefab 实例贴到屏幕底边，不改它的宽高 */
-  size: new Size(1920, 324),
   /** prefab 里的固定层级前缀（组件拼路径用，不在组件里散写资源样式路径字面量） */
   paths: {
     header: "Header/",
@@ -44,12 +42,6 @@ export const npcDialogLayout = {
   buttons: {
     close: { node: "NextButton", label: "NextButtonLabel" },
   },
-  /** 每页最多字符数（正文 20px / 1560 宽，约两到三行） */
-  maxChars: 130,
-  /** 每页最多物理行数（含手动换行） */
-  maxLines: 3,
-  /** 进度点最多显示几枚（超过就只亮前几枚，不增加 prefab 节点） */
-  maxDots: 6,
 };
 
 /** 按钮文案 key（用 getText 取，组件里不写中文） */

@@ -1,5 +1,5 @@
 import { _decorator, Color, Component, Graphics, Size, UITransform } from "cc";
-import { dialogFrame } from "../../../configs/layout/dialogs";
+import { T } from "../../../configs/layout/tokens";
 import UiHelper from "../../helpers/UiHelper";
 
 const { ccclass, property, executeInEditMode } = _decorator;
@@ -15,56 +15,57 @@ const { ccclass, property, executeInEditMode } = _decorator;
  * #1361 HUD prefab 化：全部外观参数改为 **@property** —— prefab 可以序列化本组件，
  * 面板配色（底色/渐变/描边/圆角/铆钉）在 Cocos 编辑器检查器里直接改；
  * `executeInEditMode` 让编辑器里也执行绘制，prefab 所见即运行时所得。
- * 缺省值取 dialogFrame.panel（通用弹窗面板），运行时 addComponent 的旧用法零行为变化。
+ * 缺省值是通用弹窗面板这一档（#1863 内联，原 configs dialogFrame.panel），
+ * 运行时 addComponent 的旧用法零行为变化。
  */
 @ccclass("VectorPlate")
 @executeInEditMode
 export default class VectorPlate extends Component {
   /** 底板主色 */
   @property
-  public fillColor: Color = dialogFrame.panel.fill.clone();
+  public fillColor: Color = T.surface[2].clone();
   /** 渐变亮端（顶） */
   @property
-  public fillTopColor: Color = dialogFrame.panel.fillTop.clone();
+  public fillTopColor: Color = T.surface[3].clone();
   /** 过渡带占面板高度的比例（自顶向下） */
   @property
-  public fillTopRatio: number = dialogFrame.panel.fillTopRatio;
+  public fillTopRatio: number = 0.42;
   /** 渐变收尾色（最底端） */
   @property
-  public gradientBottomColor: Color = dialogFrame.panel.gradientBottom.clone();
+  public gradientBottomColor: Color = T.surface.panelDeep.clone();
   /** 外框描边色 */
   @property
-  public borderColor: Color = dialogFrame.panel.border.clone();
+  public borderColor: Color = T.line[3].clone();
   /** 外框线宽（1px 描边实机不渲染，先用边线色铺整块再内缩填底色） */
   @property
-  public borderWidth: number = dialogFrame.panel.borderWidth;
+  public borderWidth: number = T.border.width;
   /** 渐变条数（Graphics 无渐变 API，等高色带插值） */
   @property
-  public gradientSteps: number = dialogFrame.panel.gradientSteps;
+  public gradientSteps: number = 40;
   /** 内侧一圈极弱高光（撑「金属压边」厚度感） */
   @property
-  public innerHighlightColor: Color = dialogFrame.panel.innerHighlight.clone();
+  public innerHighlightColor: Color = T.overlay.highlight.clone();
   /** 圆角 */
   @property
-  public radius: number = dialogFrame.panel.radius;
+  public radius: number = T.radius.r3;
   /** 是否画四角铆钉（常驻 HUD 小窗可关掉，弹窗面板默认开） */
   @property
   public showRivet: boolean = true;
   /** 铆钉直径 */
   @property
-  public rivetSize: number = dialogFrame.panel.rivet.size;
+  public rivetSize: number = T.border.rivet;
   /** 铆钉色 */
   @property
-  public rivetColor: Color = dialogFrame.panel.rivet.color.clone();
+  public rivetColor: Color = T.gold[3].clone();
   /** 铆钉距面板边缘的内缩 */
   @property
-  public rivetInset: number = dialogFrame.panel.rivet.inset;
+  public rivetInset: number = 9;
   /** 铆钉旁小拖尾点的直径 */
   @property
-  public rivetTrailSize: number = dialogFrame.panel.rivet.trailSize;
+  public rivetTrailSize: number = 3;
   /** 铆钉旁小拖尾点的偏移 */
   @property
-  public rivetTrailOffset: number = dialogFrame.panel.rivet.trailOffset;
+  public rivetTrailOffset: number = 14;
 
   /** 上次画板时的尺寸（未变化不重画） */
   private lastSize: Size = new Size(0, 0);
