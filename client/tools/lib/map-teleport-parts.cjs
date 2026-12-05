@@ -303,7 +303,7 @@ function addMapGroupBlock(b, parentId, group) {
     // 两段 localID（#1927）：第一段 = 样板格 PrefabInstance.fileId，第二段 = **cell 资产里
     // MapTeleportCell 组件自己的 compPrefab fileId** —— mapName/levelText 是组件属性，
     // 打到 cell 根节点上没有这两个键（#1927 之前烘成节点 fileId → 静默跳过，首格停在样板文案）。
-    const cellComp = nestedCompFileId(MAP_TELEPORT_NODES.cell.rel, scriptType("ui/components/dialogs/MapTeleportCell.ts.meta"));
+    const cellComp = nestedCompFileId(MAP_TELEPORT_PARTS.cell.rel, scriptType("ui/components/dialogs/MapTeleportCell.ts.meta"));
     const localID = [sampleSlot, cellComp];
     overrides.push({ localID, path: ["mapName"], value: first.label });
     overrides.push({ localID, path: ["levelText"], value: levelTextOf(first.level) });

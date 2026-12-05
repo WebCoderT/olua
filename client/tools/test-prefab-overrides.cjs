@@ -148,6 +148,67 @@ function findNestedCompOverride(objs) {
 }
 //#endregion
 
+//#region 7. #1965 稳定 fileId：身份键派生（重烘同构 prefab 不再打断跨 prefab override）
+{
+  const { PrefabBuilder, appendPrefabInstance, stableFileId } = require("./lib/prefab-builder.cjs");
+  const TEXT_LABEL = "ui/prefabs/lib/TextLabel.prefab";
+
+  // 同键同值、异键异值（算法本身确定）
+  check("stableFileId 同键同值", stableFileId("a") === stableFileId("a"));
+  check("stableFileId 异键异值", stableFileId("a") !== stableFileId("b"));
+  check("stableFileId 22 字符（与引擎 fileId 同长）", stableFileId("a").length === 22);
+
+  // 两次同构构建：全部槽位键全等（finish 用这些键派生 fileId）
+  const build = () => {
+    const b = new PrefabBuilder("DeterminismProbe");
+    const root = b.node("DeterminismProbe", null, {});
+    b.ui(root, 100, 100);
+    const mid = b.node("Mid", root, {});
+    b.ui(mid, 50, 50);
+    b.text("Label", mid, { overrides: [{ node: "TextLabel", path: ["_string"], value: "x" }] });
+    b.node("Tail", root, {});
+    return b;
+  };
+  const a = build();
+  const c = build();
+  check(
+    "同构构建两次：节点键全等",
+    JSON.stringify(a.nodeSlots.map((s) => s.key)) === JSON.stringify(c.nodeSlots.map((s) => s.key)),
+  );
+  check(
+    "同构构建两次：组件键全等",
+    JSON.stringify(a.compSlots.map((s) => s.key)) === JSON.stringify(c.compSlots.map((s) => s.key)),
+  );
+
+  // 键是身份不是序号：中段插一颗节点，前后节点的键不变（跨 prefab override 不被牵连）
+  const d = new PrefabBuilder("DeterminismProbe");
+  const droot = d.node("DeterminismProbe", null, {});
+  d.ui(droot, 100, 100);
+  d.node("Mid", droot, {});
+  d.node("Inserted", droot, {});
+  d.node("Tail", droot, {});
+  const aTail = a.nodeSlots.map((s) => s.key).filter((k) => k.endsWith("/Tail"))[0];
+  const dTail = d.nodeSlots.map((s) => s.key).filter((k) => k.endsWith("/Tail"))[0];
+  check("中途插节点：后续节点键不变（身份非序号）", aTail === dTail && aTail !== undefined);
+
+  // PrefabInstance fileId：同名同目标 → 同 id；同目标异实例名 → 异 id
+  const e1 = new PrefabBuilder("InstanceProbe");
+  const e1root = e1.node("InstanceProbe", null, {});
+  const e2 = new PrefabBuilder("InstanceProbe");
+  const e2root = e2.node("InstanceProbe", null, {});
+  const s1 = appendPrefabInstance(e1, e1root, { rel: TEXT_LABEL, name: "lbl" });
+  const s2 = appendPrefabInstance(e2, e2root, { rel: TEXT_LABEL, name: "lbl" });
+  const inst1 = e1.objs[e1.objs[s1]._prefab.__id__].instance;
+  const inst2 = e2.objs[e2.objs[s2]._prefab.__id__].instance;
+  check("同构挂实例两次：PrefabInstance fileId 全等", e1.objs[inst1.__id__].fileId === e2.objs[inst2.__id__].fileId);
+  const e3 = new PrefabBuilder("InstanceProbe");
+  const e3root = e3.node("InstanceProbe", null, {});
+  const s3 = appendPrefabInstance(e3, e3root, { rel: TEXT_LABEL, name: "other" });
+  const inst3 = e3.objs[e3.objs[s3]._prefab.__id__].instance;
+  check("同目标异实例名：PrefabInstance fileId 不同", e1.objs[inst1.__id__].fileId !== e3.objs[inst3.__id__].fileId);
+}
+//#endregion
+
 if (failures) {
   console.log(`prefab override 反证：${failures} 处失败`);
   process.exit(1);
