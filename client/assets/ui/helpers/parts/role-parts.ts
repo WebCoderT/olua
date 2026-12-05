@@ -88,63 +88,6 @@ export interface BottomNavBarButton extends BottomNavItem {
 }
 
   /**
-   * 创建货币显示零件（图标 + 名称 + 数值，内容在零件内左对齐）
-   *
-   * 稿 `.info .cur`：金色小方块图标 + 「绑定元宝」说明字（11px text-3）+ 数值（11px 金-4）。
-   * 名称是可选的：不传 spec.label 就是旧口径（只有图标 + 数值）。
-   * @param icon 货币图标资源路径
-   * @param value 数值
-   * @param position 零件中心位置
-   * @param size 零件尺寸（父容器等分时传容器宽度/份数）
-   * @param spec 图标尺寸 / 名称 / 数值的配色与宽度（由调用方传入，样式以 prefab 为准）
-   */
-export function createCurrencyItem(
-    icon: string,
-    value: string | number,
-    position: Vec2 = new Vec2(),
-    size: Size = new Size(43, 12),
-    spec?: {
-      iconSize?: Size;
-      label?: { text: string; fontSize: number; color: Color; width: number; gap: number };
-      value?: { fontSize: number; color: Color; gap: number };
-    },
-  ) {
-    const node = UiHelper.createNode("currency_item", position, size);
-    const iconSize = spec?.iconSize ?? new Size(15, 10);
-    const left = -size.width / 2;
-    node.addChild(UiHelper.createSprite("currency_icon", icon, new Vec2(left + iconSize.width / 2, 0), iconSize));
-    let cursor = left + iconSize.width;
-    if (spec?.label) {
-      cursor += spec.label.gap;
-      node.addChild(
-        UiHelper.createLabel(
-          "currency_label",
-          spec.label.text,
-          spec.label.color,
-          spec.label.fontSize,
-          new Vec2(cursor + spec.label.width / 2, 0),
-          new Size(spec.label.width, size.height),
-          Label.HorizontalAlign.LEFT,
-        ),
-      );
-      cursor += spec.label.width;
-    }
-    cursor += spec?.value?.gap ?? 3;
-    const valueNode = UiHelper.createLabel(
-      "currency_value",
-      value.toString(),
-      spec?.value?.color ?? Color.WHITE,
-      spec?.value?.fontSize ?? 12,
-      new Vec2(cursor, 0),
-      new Size(Math.max(10, size.width / 2 - cursor), size.height),
-      Label.HorizontalAlign.LEFT,
-    );
-    valueNode.getComponent(UITransform).setAnchorPoint(0, 0.5);
-    node.addChild(valueNode);
-    return { node, valueLabel: valueNode.getComponent(Label) };
-  }
-
-  /**
    * 创建属性标签（装备详情 / 商城卡共用，dialog-builder 消费）
    * @param value 属性值：装备是固定值 [v, v]、角色等级属性是浮动区间 [min, max]
    */
@@ -202,15 +145,6 @@ export function createEquipmentUpgradeHint() {
   }
 
 
-
-  /**
-   * 创建加载进度文本零件（一行字，百分比显示）
-   * @return node 零件节点、progressLabel 进度文本（供刷新）
-   */
-export function createLoadingProgress(text: string, position: Vec2 = new Vec2(), fontSize: number = 32) {
-    const node = UiHelper.createLabel("loading_progress", text, Color.WHITE, fontSize, position, new Size(960, 50));
-    return { node, progressLabel: node.getComponent(Label) };
-  }
 
 
 
@@ -489,24 +423,6 @@ export function useRoleAnimation(name: string, node: Node, dirSrc: string, speed
    */
 export function useMonsterAnimation(name: string, node: Node, dirSrc: string, speedRate: SpeedRate) {
     return AnimationHelper.useMonsterAnimation(name, node, dirSrc, speedRate);
-  }
-
-  /**
-   * 创建血量/魔法值文字零件
-   * 位置/尺寸/字号由调用方传（血/蓝两球的文字样式烘在 BottomBar.prefab 的球槽上，坐标相对球心），
-   * 默认值仅是兜底
-   */
-export function createHpText(text: string, position: Vec2 = new Vec2(), size: Size = new Size(120, 10), name = "hp_text", fontSize = 12) {
-    const node = UiHelper.createLabel(name, text, T.text[1], fontSize, position, size);
-    // 稿 `.orb-val` 是 text-shadow: 0 2px 4px #000 —— Label 没有投影，用 2px 深色描边近似，
-    // 否则数值压在红色液面上（尤其满血时）会糊成一片
-    const label = node.getComponent(Label);
-    if (label) {
-      label.enableOutline = true;
-      label.outlineWidth = 2;
-      label.outlineColor = T.surface[0];
-    }
-    return node;
   }
 
   /**

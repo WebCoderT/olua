@@ -85,6 +85,11 @@ const LIB_DRAWERS = new Set([
   // 榜单自己那行（#1937 期 3）：LeaderboardFrame.prefab 的 selfRow 组件，按自身 @property
   // 画底板 + 写自己那枚 Label 的色/字号，口径同 TabItem / MapEntryButton。
   "client/assets/ui/components/dialogs/LeaderboardSelfRow.ts",
+  // —— 期 4：minimap-parts / VectorIcon 是纯 Graphics 自绘（画点/线/网格/SVG 图标）——
+  // 函数本体只有 graphics.circle/moveTo/lineTo/roundRect/bezierCurveTo/stroke，几何源于
+  // configs 数据（点位/shape），调用方同时是已豁免的动态路径，口径同 RatioBar / GlassPanel。
+  "client/assets/ui/helpers/parts/minimap-parts.ts",
+  "client/assets/ui/helpers/VectorIcon.ts",
 ]);
 
 /**
@@ -192,6 +197,18 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/dialog-kit.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/rebirth-confirm.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/tab-kit.ts", // 外壳/摆位/飘字
+  // —— 期 4：helpers/parts 工具库（#1939 两子代理逐点取证无 TRUE_ISSUE）——
+  // 这些是「按参数造节点」的通用工厂，静态骨架全在 prefab/组件；动态性由调用方决定：
+  // 弹窗体系是 #1613/#1627「prefab 主体 + 缺件兜底」，core 世界实体/飘字全是数据驱动。
+  // skill-parts.ts 两个函数已零调用（调用方 #1857 改 fail-fast）→ 整文件删除，不入清单。
+  "client/assets/ui/helpers/UiHelper.ts", // 引擎基础元素工厂（只封 Cocos 组件，无业务样式）
+  "client/assets/ui/helpers/parts/ui-parts.ts", // 基础工厂薄代理，调用方定动态
+  "client/assets/ui/helpers/parts/dialog-builder.ts", // 弹窗 prefab 化 + hover 详情按数据
+  "client/assets/ui/helpers/parts/growth-parts.ts", // 成长链卡按配置生成
+  "client/assets/ui/helpers/parts/item-parts.ts", // 掉落/格子/边框按数据生成
+  "client/assets/ui/helpers/parts/role-parts.ts", // 世界实体头顶/预览/属性行按数据
+  "client/assets/ui/helpers/parts/monster-parts.ts", // 世界实体一只一个 + 调试范围
+  "client/assets/ui/helpers/parts/tip-fx.ts", // 飘字/战斗反馈运行时生成
 ]);
 
 function walk(dir, out = []) {

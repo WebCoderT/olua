@@ -10,8 +10,6 @@ import { Button, Color, Graphics, instantiate, isValid, Label, Node, Prefab, Siz
 import Card from "../../components/common/Card";
 import UiHelper from ".././UiHelper";
 import AnimationHelper from ".././AnimationHelper";
-import { drawVectorIcon } from ".././VectorIcon";
-import { icons } from "../../../configs/icons";
 import { getText } from "../../../configs/texts";
 import { SoulLevelConfig } from "../../../types/soul";
 import { TitleLevelConfig } from "../../../types/title";
@@ -39,20 +37,6 @@ const soul = warSoulDialogLayout;
    */
 export function createChainEmptyLabel(name: string, width: number, color: Color, fontSize: number) {
     return UiHelper.createLabel(name, getText("label_growth_chain_empty"), color, fontSize, new Vec2(), new Size(width, 28), Label.HorizontalAlign.CENTER);
-  }
-
-  /**
-   * ⚠️ 删除条件：#1422 组件库（GlassPanel.prefab）推广到全部调用点后删除本工厂
-   *
-
-   * 三栏养成弹窗的中栏容器（稿 17-growth 的 `.gcenter`：line-1 边 + 深底 + 圆角 r2）
-   * 垫在动画 / 徽记 / 文字之下，让中栏与左右两栏一样有边界感
-   */
-export function createGrowthCenter(name: string, spec: { position: Vec2; size: Size; fill: Color; border: Color; radius: number }) {
-    const node = UiHelper.createNode(name, spec.position, spec.size);
-    const graphics = node.addComponent(Graphics);
-    UiHelper.paintRoundedPanel(graphics, spec.size, spec.radius, spec.fill, spec.border, 1);
-    return node;
   }
 
   /**
@@ -191,58 +175,7 @@ export function paintGrowthCard(
     opacity.opacity = activated || selected ? 255 : 153;
   }
 
-  /**
-   * 成长线右栏的一行「名称 …… 数值」（稿 `.gcost .kv`：名称贴右栏左缘、数值贴右栏右缘）
-   */
-export function createGrowthCostRow(name: string, label: string, value: string, y: number, spec: { leftX: number; rightX: number; fontSize: number; valueFontSize: number; nameColor: Color; valueColor: Color }) {
-    const width = spec.rightX - spec.leftX;
-    const node = UiHelper.createNode(name, new Vec2((spec.leftX + spec.rightX) / 2, y), new Size(width, 18));
-    node.addChild(UiHelper.createLabel(`${name}_label`, label, spec.nameColor, spec.fontSize, new Vec2(-width / 2 + 60, 0), new Size(120, 18), Label.HorizontalAlign.LEFT));
-    node.addChild(UiHelper.createLabel(`${name}_value`, value, spec.valueColor, spec.valueFontSize, new Vec2(width / 2 - 70, 0), new Size(140, 18), Label.HorizontalAlign.RIGHT));
-    return node;
-  }
-
   /** 成长线右栏「消耗区」顶部的 1px 分隔线（稿 .gcost 的 border-top；1px stroke 不渲染，用填充条画） */
-export function createGrowthCostDivider(name: string, spec: { leftX: number; rightX: number; line: { y: number; width: number; color: Color } }) {
-    const node = UiHelper.createNode(name, new Vec2((spec.leftX + spec.rightX) / 2, spec.line.y), new Size(spec.line.width, 1));
-    const graphics = node.addComponent(Graphics);
-    graphics.fillColor = spec.line.color;
-    graphics.rect(-spec.line.width / 2, -0.5, spec.line.width, 1);
-    graphics.fill();
-    return node;
-  }
-
-  /**
-   * 成长线右栏按钮下的提示行（稿 `.showline`：半透明底 + 1px 边 + r2 的框，左侧金勾 + 小字）
-   * 文案由各窗给（军衔含当前预览的军衔名，切换选中时要重设，见 rank 弹窗）；
-   * 文字块定高、在框内垂直居中 —— 1 行 / 2 行都不会把金勾顶偏或撑出框。
-   */
-export function createGrowthShowline(
-    name: string,
-    text: string,
-    spec: { position: Vec2; size: Size; radius: number; fill: Color; border: Color; padding: number; gap: number; fontSize: number; color: Color; checkColor: Color; checkSize: number },
-  ) {
-    const node = UiHelper.createNode(name, spec.position, spec.size);
-    // 底框：先铺半透明底、再压 1px 边（半透明主体盖不住 paintRoundedPanel 的边色，同卡片的坑）
-    const bg = UiHelper.createNode(`${name}_bg`, new Vec2(), spec.size);
-    const graphics = bg.addComponent(Graphics);
-    graphics.fillColor = spec.fill;
-    graphics.roundRect(-spec.size.width / 2, -spec.size.height / 2, spec.size.width, spec.size.height, spec.radius);
-    graphics.fill();
-    UiHelper.paintRectBorder(graphics, spec.size, spec.border, 1);
-    node.addChild(bg);
-    // 金勾贴左内边距、纵向居中
-    const check = UiHelper.createNode(`${name}_check`, new Vec2(-spec.size.width / 2 + spec.padding + spec.checkSize / 2, 0), new Size(spec.checkSize, spec.checkSize));
-    drawVectorIcon(check, icons.growthCheck, new Size(spec.checkSize, spec.checkSize), spec.checkColor, 1.7);
-    node.addChild(check);
-    // 文字块：宽 = 框宽 − 两侧内边距 − 勾与间距；高 = 框高 − 上下内边距
-    const textLeft = -spec.size.width / 2 + spec.padding + spec.checkSize + spec.gap;
-    const width = spec.size.width - spec.padding * 2 - spec.checkSize - spec.gap;
-    const height = spec.size.height - spec.padding * 2;
-    node.addChild(UiHelper.createWrappedLabel(`${name}_text`, text, spec.color, spec.fontSize, 13, new Vec2(textLeft + width / 2, 0), width, Label.HorizontalAlign.LEFT, height));
-    return node;
-  }
-
 
 
   /**
