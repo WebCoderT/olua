@@ -148,17 +148,6 @@ export function createCollisionAreaNode(name: string, size: Size) {
 
 
 
-  /**
-   * 创建刷怪区域节点（节点尺寸即区域范围，本体不含任何显示元素）
-   * 用于把 Tiled monster 对象组里的矩形实例化成怪物落点范围，
-   * 怪物本身的生成由 MonsterManager 按区域完成，区域范围显示见 showAreaRange
-   * @param label 区域名称（用于命名节点与调试显示）
-   * @param size 区域尺寸
-   */
-export function createMonsterAreaNode(label: string, size: Size) {
-    return UiHelper.createNode(`monster_area_${label}`, new Vec2(), size);
-  }
-
 
 
   /**
@@ -183,21 +172,6 @@ export function showColliderRange(node: Node, name?: string, kind: ColliderRange
     const collider = node.getComponent(BoxCollider2D);
     if (!collider) return null;
     return drawRange(node, collider.size, collider.offset, color, name ?? node.name);
-  }
-
-  /**
-   * 显示区域的范围（范围框 + 名称 + 尺寸），用于没有碰撞体的区域（如怪物刷怪区域）
-   * 取节点 UITransform 的尺寸绘制，尺寸即区域的落点范围
-   * 由 debugConfig.areaRange 一个开关控制
-   * @param node 区域节点（带 UITransform，其尺寸即区域尺寸）
-   * @param name 显示名称（缺省取节点名）
-   * @return 显示节点（开关关闭或无 UITransform 时为 null）
-   */
-export function showAreaRange(node: Node, name?: string) {
-    if (!debugConfig.areaRange) return null;
-    const uiTransform = node.getComponent(UITransform);
-    if (!uiTransform) return null;
-    return drawRange(node, uiTransform.contentSize, new Vec2(), rangeStyle.areaColor, name ?? node.name);
   }
 
   /**
