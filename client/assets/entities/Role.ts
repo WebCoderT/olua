@@ -134,12 +134,13 @@ export class Role implements BattleAttributes {
   /**
    * 贵族自动获得（#1957，读时现算，帧与读档带回）
    *
-   * `nobleTitle` 只是**收藏合法域**：称号总览里它标成「已获得」，佩戴 / 激活属性
-   * 仍要玩家手动切槽位（与其他称号同规则）；`nobleEffect` 是常驻特效记录
-   * （自动生效，见 StatusManager.applyNoble）；`nobleDiscount` 是商城折扣倍率
-   * （0 = 没有；商城折后价展示用，结算在服务端）。
+   * `nobleTitles` 是**收藏合法域**（#1993 起是「达过的每一档」的清单，升档不回收低档称号）：
+   * 称号总览里清单内的都标「已获得」，佩戴 / 激活属性仍要玩家手动切槽位
+   * （一次只选一档，属性不叠加，与其他称号同规则）；`nobleEffect` 是常驻特效记录
+   * （自动生效、只认最高档，见 StatusManager.applyNoble）；`nobleDiscount` 是商城折扣倍率
+   * （0 = 没有；只认最高档，商城折后价展示用，结算在服务端）。
    */
-  nobleTitle: number = 0;
+  nobleTitles: number[] = [];
   nobleEffect: NobleEffectRecord | null = null;
   nobleDiscount: number = 0;
   /**

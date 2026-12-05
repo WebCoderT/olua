@@ -751,10 +751,11 @@ export interface RoleAuthorityUpdate {
     soulWorn?: number;
     soulEffective?: number;
     /**
-     * 贵族自动获得（#1957，读时现算）：称号进收藏合法域、特效常驻播放、折扣展示口径。
+     * 贵族自动获得（#1957，读时现算）：称号清单进收藏合法域、特效常驻播放、折扣展示口径。
+     * #1993 起称号是**整份清单**（额度达过的每一档，升档不回收低档），帧到了就整份覆盖。
      * 与 HTTP 详情接口同一份注入（服务端 `nobleGrantOf`）；可选（老服务端不带时保持本地值）。
      */
-    nobleTitle?: number;
+    nobleTitles?: number[];
     nobleEffect?: NobleEffectRecord;
     nobleDiscount?: number;
   /**

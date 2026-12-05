@@ -155,7 +155,11 @@ export default class BattleApplier {
     // （升档换特效 / 降档摘掉，都在 StatusManager.applyNoble 里按「记录没变就不重建」收敛）
     const nobleEffectChanged =
       update.nobleEffect !== undefined && JSON.stringify(update.nobleEffect) !== JSON.stringify(role.nobleEffect);
-    if (typeof update.nobleTitle === "number") role.nobleTitle = Math.max(0, Math.floor(update.nobleTitle));
+    // 称号清单（#1993）：达过的档全部保留，帧里给的是整份清单 —— 直接覆盖，
+    // 不做增量合并（服务端读时现算才是唯一真相，合并会让降档 / 改档留下幽灵条目）
+    if (Array.isArray(update.nobleTitles)) {
+      role.nobleTitles = update.nobleTitles.map((id) => Math.max(0, Math.floor(Number(id) || 0))).filter((id) => id > 0);
+    }
     if (update.nobleEffect !== undefined) role.nobleEffect = update.nobleEffect;
     if (typeof update.nobleDiscount === "number") role.nobleDiscount = Math.max(0, update.nobleDiscount);
     if (nobleEffectChanged) StatusManager.applyNoble(toSkillEffect(role.nobleEffect) ?? null);

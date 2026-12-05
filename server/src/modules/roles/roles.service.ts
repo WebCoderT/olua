@@ -8,7 +8,7 @@ import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
 import { nobleDiscountActive } from "../../common/constants/nobles";
-import { bindOnDropOf, nobleTierOf } from "../../common/runtime-config-cache";
+import { bindOnDropOf, nobleTierOf, nobleTiersAtOrBelow } from "../../common/runtime-config-cache";
 import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
 import { compareRoleAttributesOfRole } from "../combat/role-attribute-comparison";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
@@ -755,15 +755,22 @@ export class RolesService {
   }
 
   /**
-   * 角色的链外已获得称号（#1957）：最高贵族档自动获得的那一条。
+   * 角色的链外已获得称号（#1957 / #1993）：**达过的每一档**贵族自动获得的称号。
+   *
+   * #1993 起升档不再回收低档称号（运营给 1 / 2 级各配一个，升到 2 级两个都属于这个角色），
+   * 佩戴与属性生效两个槽位都放行清单内任意一条 —— 仍是一次只选一档，属性不叠加。
    *
    * 配置指到已删称号（管理端删了行但贵族档没改）时安静跳过 —— 与读侧
-   * `nobleTitleOf` 的兜底同一口径，不让一条脏配置把写档路径 500。
+   * `nobleGrantOf` 的兜底同一口径，不让一条脏配置把写档路径 500。
    */
   private nobleBonusTitleKeys(row: RoleRow): number[] {
-    const tier = nobleTierOf(row.recharge_total);
-    const titleId = tier ? Math.max(0, Math.floor(Number(tier.titleId) || 0)) : 0;
-    return titleId && this.titles.findById(titleId) ? [titleId] : [];
+    const keys: number[] = [];
+    for (const tier of nobleTiersAtOrBelow(row.recharge_total)) {
+      const titleId = Math.max(0, Math.floor(Number(tier.titleId) || 0));
+      if (!titleId || keys.includes(titleId)) continue;
+      if (this.titles.findById(titleId)) keys.push(titleId);
+    }
+    return keys;
   }
 
   /**
