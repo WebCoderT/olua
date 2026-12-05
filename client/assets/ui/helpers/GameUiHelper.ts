@@ -8,7 +8,6 @@
  * - parts/tip-fx.ts         Tip 浮层与战斗反馈（提示/伤害飘字/技能/经验）
  * - parts/item-parts.ts     物品与装备零件（物品/背包格/边框/详情背景/光效/掉落物/格式化）
  * - parts/role-parts.ts     角色与 HUD 零件（货币/战力/头像/血条/头顶/预览/底部导航/属性行）
- * - parts/skill-parts.ts    技能零件（技能点/列表/技能行）
  * - parts/monster-parts.ts  怪物与 NPC 零件（怪物身体/头顶/NPC/碰撞与刷怪区调试）
  * - parts/minimap-parts.ts  小地图与路线指示线
  *
@@ -22,7 +21,6 @@ import * as growth_partsNs from "./parts/growth-parts";
 import * as tip_fxNs from "./parts/tip-fx";
 import * as item_partsNs from "./parts/item-parts";
 import * as role_partsNs from "./parts/role-parts";
-import * as skill_partsNs from "./parts/skill-parts";
 import * as monster_partsNs from "./parts/monster-parts";
 import * as minimap_partsNs from "./parts/minimap-parts";
 
@@ -32,7 +30,6 @@ export * from "./parts/growth-parts";
 export * from "./parts/tip-fx";
 export * from "./parts/item-parts";
 export * from "./parts/role-parts";
-export * from "./parts/skill-parts";
 export * from "./parts/monster-parts";
 export * from "./parts/minimap-parts";
 
@@ -43,7 +40,6 @@ const GameUiHelper = {
   ...tip_fxNs,
   ...item_partsNs,
   ...role_partsNs,
-  ...skill_partsNs,
   ...monster_partsNs,
   ...minimap_partsNs,
 };

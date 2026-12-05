@@ -18,17 +18,6 @@
   "client/assets/ui/components/role/RoleAppearance.ts": 3,
   "client/assets/ui/components/role/RoleDisplay.ts": 6,
   "client/assets/ui/controllers/ActivityController.ts": 1,
-  "client/assets/ui/helpers/UiHelper.ts": 21,
-  "client/assets/ui/helpers/VectorIcon.ts": 1,
-  "client/assets/ui/helpers/parts/dialog-builder.ts": 33,
-  "client/assets/ui/helpers/parts/growth-parts.ts": 58,
-  "client/assets/ui/helpers/parts/item-parts.ts": 34,
-  "client/assets/ui/helpers/parts/minimap-parts.ts": 11,
-  "client/assets/ui/helpers/parts/monster-parts.ts": 29,
-  "client/assets/ui/helpers/parts/role-parts.ts": 42,
-  "client/assets/ui/helpers/parts/skill-parts.ts": 6,
-  "client/assets/ui/helpers/parts/tip-fx.ts": 11,
-  "client/assets/ui/helpers/parts/ui-parts.ts": 14,
   "client/assets/ui/utils/net/NetDiagnostics.ts": 4,
   "client/assets/ui/utils/net/NetworkSetup.ts": 1
 }

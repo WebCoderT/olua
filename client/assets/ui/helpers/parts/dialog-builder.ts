@@ -6,15 +6,13 @@
  */
 
 
-import { Button, Color, Graphics, instantiate, isValid, Label, Layout, Node, Size, UITransform, Vec2 } from "cc";
+import { Color, Graphics, instantiate, isValid, Label, Layout, Node, Size, UITransform, Vec2 } from "cc";
 import UiHelper from ".././UiHelper";
 import VectorPlate from "../../components/common/VectorPlate";
 import DialogFrame from "../../components/dialogs/DialogFrame";
 import { getText } from "../../../configs/texts";
 import { monsterLabelOf } from "../../../configs/game-config";
 import { Equipment, Goods, isEquipment } from "../../../types/good";
-import SoundManager from "../../core/SoundManager";
-import { blockClickThrough } from "../../utils/input/UiHit";
 import { goodShowAttributes } from "../../../configs/good";
 import { equipmentAttributeDiffs, equipmentCombatValue, equipmentSlots, formatSignedAttributeValue, getEquipmentNameParts, getRecyclePrice } from "../../../configs/equipments";
 import LayerManager from "../../core/LayerManager";
@@ -194,21 +192,6 @@ export function createDialog(name: string, title: string, position: Vec2 = new V
     frame.setTitle(title);
     frame.setSize(size);
     return dialog;
-  }
-
-  /**
-   * 矢量小按钮（只画字，不带底图）：关闭键 / 行内文字键这类「不需要重量感」的点击区
-   *
-   * 与 createButton 同一套接线（Button 缩放反馈 + 点击音 + 鼠标通道命中拦截），
-   * 只是外观由字色决定，避免为 30×30 的小键再切一张图。
-   */
-export function createVectorButton(name: string, text: string, position: Vec2, size: Size, fontSize: number, color: Color) {
-    const node = UiHelper.createNode(name, position, size);
-    node.addComponent(Button).transition = Button.Transition.SCALE;
-    SoundManager.bindClick(node);
-    blockClickThrough(node);
-    node.addChild(UiHelper.createLabel(`${name}_label`, text, color, fontSize, new Vec2(), size));
-    return node;
   }
 
   /**

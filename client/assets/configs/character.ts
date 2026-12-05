@@ -66,8 +66,9 @@ export const roleInfoDialogLayout = {
 /**
  * 技能列表弹窗（稿 07-skill 的 `.sk`）
  *
- * 三处读者：SkillListDialog（窗体与列表）、SkillRow（行几何）、skill-parts
- * （技能点行与滚动区）。#1891 自 configs/layout/dialogs/character.ts 迁入业务配置域。
+ * 两处读者：SkillListDialog（窗体与列表，prefab 唯一来源）、SkillRow（行几何）。
+ * #1891 自 configs/layout/dialogs/character.ts 迁入业务配置域；skill-parts 手拼兜底
+ * 于 #1939 删除（SkillListBody fail-fast，prefab 未注入直接抛错）。
  */
 export const skillListDialogLayout = {
   name: "skill_list_dialog",
