@@ -185,6 +185,11 @@ export default class BottomBar extends Node {
     this.questDialog.open();
   }
 
+  /** 打开商城（#1947：/ 快捷键走这里，与底栏商城入口同一条路） */
+  openMall() {
+    this.mallDialog.open();
+  }
+
   /** 打开任务详情弹窗（#1191：任务追踪栏标题行的「详」走这里） */
   openQuestDetail() {
     this.questDetailDialog.open();
