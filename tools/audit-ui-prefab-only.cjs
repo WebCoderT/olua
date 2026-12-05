@@ -238,6 +238,11 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/Loading.ts", // 加载进度按阶段数据刷新
   "client/assets/ui/Login.ts", // 登录界面动态反馈
   "client/assets/ui/Game.ts", // 组合根：动态注入/切换，非静态骨架
+  // —— 期 5 收官（#1943）：GuideOverlay 静态骨架已进 GuideOverlay.prefab ——
+  // 气泡底板（GuideBubbleBg 自绘）/三枚 TextLabel/两枚 ToneButton 与 mask/frame 的
+  // Graphics 载体全烘在 prefab；残留 7 处 = 撑屏 setContentSize（遮罩层必须等于屏幕）、
+  // 气泡跟随洞位与按钮贴缘的 setPosition（功能定位）、完成/跳过飘字（反馈）。
+  "client/assets/ui/components/GuideOverlay.ts", // 引导遮罩：骨架在 prefab，残留全是功能定位
 ]);
 
 function walk(dir, out = []) {

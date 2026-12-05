@@ -1,9 +1,10 @@
-import { Graphics, Label, Node, Size, UITransform, Vec2, Vec3 } from "cc";
+import { Graphics, instantiate, Label, Node, Prefab, UITransform, Vec3 } from "cc";
 import UiHelper from "../helpers/UiHelper";
 import GameUiHelper from "../helpers/GameUiHelper";
 import { guideConfig, guideOverlayStyle, guideStepCount } from "../../configs/guide";
 import type { GuideSpot } from "../../types/guide";
 import GuideStore from "../core/GuideStore";
+import ToneButton from "./common/ToneButton";
 
 /** 屏幕上的矩形（本层局部坐标，原点在屏幕中心） */
 interface SpotRect {
@@ -14,12 +15,25 @@ interface SpotRect {
 }
 
 /**
- * 新手引导的遮罩层（#402）
+ * 新手引导的遮罩层（#402；#1943 起气泡骨架进 prefab）
  *
  * 一屏四块黑边挖出一个洞罩住当前步骤的目标，旁边挂一条气泡说「做什么」，
  * 气泡上常显「跳过引导」与「下一步」（最后一步变「完成」）。**整层不参与点击**
  * （只有这两个按钮是按钮）：引导绝不锁移动、不拦面板 —— 卡死即事故，
  * 玩家想自己乱点就先让他乱点。
+ *
+ * ## #1943：静态骨架在 `GuideOverlay.prefab`
+ *
+ * 气泡（底板 `GuideBubbleBg` 自绘 + 三枚 TextLabel + 两枚 ToneButton）与遮罩/描边的
+ * Graphics 载体全部烘在 prefab（几何/配色/字号全来自 `configs/guide.ts`，生成器镜像），
+ * 本类收养子件后**按节点名绑定**（名字契约 = `guideOverlayStyle.names`，改一处两处一起坏）。
+ * 代码只留三类事：
+ * 1. **数据**：`label.string` / `ToneButton.setText`（步骤文案、进度、按钮文案）；
+ * 2. **动态绘制**：挖洞遮罩与高亮描边（洞位随步骤变化，rect/fill 指令运行时画）；
+ * 3. **功能定位**：气泡跟随洞位、按钮贴气泡右缘（`setPosition` 是定位不是样式）。
+ *
+ * prefab 注入走组合根（`Game.start` 里 `setPrefab`），缺注入直接抛错（#1857 fail-fast 口径：
+ * 静态骨架只有 prefab 一份来源，兜底手拼 = 第二份样式，必然漂移）。
  *
  * 目标位置**不写死在配置里**：HUD 是贴边重排的（HUD 位置见 hudLayout 各 position（固定值）），
  * 写死坐标换个窗口宽高比就错位。这里把「语义位」（`GUIDE_SPOT`）交给组合根注册的
@@ -29,9 +43,17 @@ export default class GuideOverlay extends Node {
   /** 语义位 → 真实节点（组合根在 HUD 建好之后注册） */
   private static spotProvider: ((spot: GuideSpot) => Node | null) | null = null;
 
+  /** 静态骨架 prefab（组合根注入；唯一来源） */
+  private static prefab: Prefab | null = null;
+
   /** 注册解析器（传 null 摘掉；组合根 onDestroy 时摘） */
   static setSpotProvider(provider: ((spot: GuideSpot) => Node | null) | null): void {
     this.spotProvider = provider;
+  }
+
+  /** 注入静态骨架 prefab（组合根 start 时调；传 null 摘除，随 onDestroy 对称） */
+  static setPrefab(prefab: Prefab | null): void {
+    this.prefab = prefab;
   }
 
   private mask: Graphics;
@@ -40,29 +62,50 @@ export default class GuideOverlay extends Node {
   private titleLabel: Label;
   private descLabel: Label;
   private progressLabel: Label;
+  private skipButton: Node;
+  private nextButton: Node;
   private unsubscribe: (() => void) | null = null;
 
   constructor() {
     super(guideOverlayStyle.names.overlay);
-    const layout = guideConfig.layout;
+    if (!GuideOverlay.prefab) {
+      throw new Error("[guide-overlay] prefab 未注入：Game.start 里 GuideOverlay.setPrefab(...) 缺失（#1857 fail-fast）");
+    }
     const screen = UiHelper.getScreenSize();
     this.addComponent(UITransform).setContentSize(screen.width, screen.height);
-    // 遮罩：四块矩形拼出「口」字形，中间留洞（比 Mask 组件省事，也不需要额外贴图）
-    const maskNode = new Node(guideOverlayStyle.names.mask);
-    this.mask = maskNode.addComponent(Graphics);
-    this.mask.fillColor = guideOverlayStyle.colors.mask;
-    this.addChild(maskNode);
-    // 高亮描边（金色一圈，让「看这里」更明确）
-    const frameNode = new Node(guideOverlayStyle.names.frame);
-    this.frame = frameNode.addComponent(Graphics);
-    this.frame.lineWidth = layout.spotBorderWidth;
-    this.frame.strokeColor = guideOverlayStyle.colors.frame;
-    this.addChild(frameNode);
-    this.bubble = this.createBubble();
-    this.addChild(this.bubble);
-    this.titleLabel = this.bubble.getChildByName(guideOverlayStyle.names.title).getComponent(Label);
-    this.descLabel = this.bubble.getChildByName(guideOverlayStyle.names.desc).getComponent(Label);
-    this.progressLabel = this.bubble.getChildByName(guideOverlayStyle.names.progress).getComponent(Label);
+    // 实例化静态骨架并收养子件到本节点（this 就是根，addToUILayer 契约不变；#1829 口径）
+    const body = instantiate(GuideOverlay.prefab);
+    const children = body.children.slice();
+    for (const child of children) child.setParent(this);
+    body.destroy();
+
+    // 按节点名绑定（名字契约 = guideOverlayStyle.names；缺节点 fail-fast —— 静态骨架不全就是坏包）
+    const required = (name: string): Node => {
+      const found = this.getChildByName(name);
+      if (!found) throw new Error(`[guide-overlay] prefab 缺节点: ${name}`);
+      return found;
+    };
+    const graphicsOf = (name: string): Graphics => {
+      const g = required(name).getComponent(Graphics);
+      if (!g) throw new Error(`[guide-overlay] prefab 节点缺 Graphics: ${name}`);
+      return g;
+    };
+    const labelOf = (name: string): Label => {
+      const l = required(name).getComponent(Label);
+      if (!l) throw new Error(`[guide-overlay] prefab 节点缺 Label: ${name}`);
+      return l;
+    };
+    this.mask = graphicsOf(guideOverlayStyle.names.mask);
+    this.frame = graphicsOf(guideOverlayStyle.names.frame);
+    this.bubble = required(guideOverlayStyle.names.bubble);
+    this.titleLabel = labelOf(guideOverlayStyle.names.title);
+    this.descLabel = labelOf(guideOverlayStyle.names.desc);
+    this.progressLabel = labelOf(guideOverlayStyle.names.progress);
+    this.skipButton = required(guideOverlayStyle.names.skip);
+    this.nextButton = required(guideOverlayStyle.names.next);
+    // 按钮接线（外观/文案在 prefab；这里只绑事件）
+    this.skipButton.on(Node.EventType.TOUCH_END, () => this.onSkip(), this);
+    this.nextButton.on(Node.EventType.TOUCH_END, () => this.onNext(), this);
     this.active = false;
   }
 
@@ -133,7 +176,7 @@ export default class GuideOverlay extends Node {
     };
   }
 
-  /** 四块矩形拼遮罩；没有洞时整屏一块（目标还没创建出来就是这种情况） */
+  /** 四块矩形拼遮罩；没有洞时整屏一块（目标还没创建出来就是这种情况）。fillColor 已烘在 prefab */
   private drawMask(screenWidth: number, screenHeight: number, hole: SpotRect | null): void {
     const g = this.mask;
     g.clear();
@@ -158,7 +201,7 @@ export default class GuideOverlay extends Node {
     g.fill();
   }
 
-  /** 洞的金色描边（没有洞就不画） */
+  /** 洞的金色描边（没有洞就不画）。lineWidth / strokeColor 已烘在 prefab */
   private drawFrame(hole: SpotRect | null): void {
     const g = this.frame;
     g.clear();
@@ -197,34 +240,22 @@ export default class GuideOverlay extends Node {
    * 气泡底部那一行：跳过（左）+ 下一步（右），右对齐贴气泡右缘
    *
    * 按钮尺寸一律取各自的 `UITransform`，不在这里猜；进度文字在左下角，两者共处底部一行，
-   * 水平方向互不重叠（守点在 test-guide 的排版区）。
+   * 水平方向互不重叠（守点在 test-guide-overlay-prefab 的排版区）。
    */
   private layoutButtons(): void {
     const layout = guideConfig.layout;
     const bubble = this.bubble.getComponent(UITransform);
     if (!bubble) return;
-    const skip = this.ensureButton(guideOverlayStyle.names.skip, guideConfig.texts.skip, () => this.onSkip());
-    const next = this.ensureButton(guideOverlayStyle.names.next, guideConfig.texts.next, () => this.onNext());
-    const nextTransform = next.getComponent(UITransform);
+    const nextTransform = this.nextButton.getComponent(UITransform);
     const nextWidth = nextTransform ? nextTransform.width : 0;
     const nextHeight = nextTransform ? nextTransform.height : 0;
     const right = bubble.width / 2 - layout.bubblePadding;
     const y = -bubble.height / 2 + layout.bubblePadding + nextHeight / 2;
-    next.setPosition(right - nextWidth / 2, y, 0);
-    const skipTransform = skip.getComponent(UITransform);
+    this.nextButton.setPosition(right - nextWidth / 2, y, 0);
+    const skipTransform = this.skipButton.getComponent(UITransform);
     const skipWidth = skipTransform ? skipTransform.width : 0;
-    skip.setPosition(right - nextWidth - layout.buttonGap - skipWidth / 2, y, 0);
+    this.skipButton.setPosition(right - nextWidth - layout.buttonGap - skipWidth / 2, y, 0);
     this.paintNextLabel();
-  }
-
-  /** 按需创建气泡上的按钮（第一次渲染时建，之后复用；节点名是「按名取子节点」的契约） */
-  private ensureButton(name: string, text: string, onClick: () => void): Node {
-    const existing = this.bubble.getChildByName(name);
-    if (existing) return existing;
-    const button = GameUiHelper.createMiddleButton(name, text, new Vec2(0, 0));
-    button.on(Node.EventType.TOUCH_END, onClick, this);
-    this.bubble.addChild(button);
-    return button;
   }
 
   /**
@@ -232,15 +263,13 @@ export default class GuideOverlay extends Node {
    *
    * 走完那一步之后点它就该结束，写「下一步」会让人以为后面还有内容；
    * 文案只在配置里（`texts.next` / `texts.finish`），这里只负责按步数选一个。
+   * 走 `ToneButton.setText`（#1943：按钮是 prefab 实例，文案落组件再进 Label）。
    */
   private paintNextLabel(): void {
-    const label = this.bubble
-      .getChildByName(guideOverlayStyle.names.next)
-      ?.getChildByName(guideOverlayStyle.names.nextLabel)
-      ?.getComponent(Label);
+    const button = this.nextButton.getComponent(ToneButton);
     const progress = GuideStore.current();
-    if (!label || !progress) return;
-    label.string = progress.step >= guideStepCount() - 1 ? guideConfig.texts.finish : guideConfig.texts.next;
+    if (!button || !progress) return;
+    button.setText(progress.step >= guideStepCount() - 1 ? guideConfig.texts.finish : guideConfig.texts.next);
   }
 
   /** 点跳过：落存档 + 飘一句（跳过与走完是两条不同的路，提示分开） */
@@ -252,67 +281,5 @@ export default class GuideOverlay extends Node {
   /** 点下一步：不看触发事件直接前进；走完那一步的飘字由 render 统一发 */
   private onNext(): void {
     GuideStore.next();
-  }
-
-  /** 气泡本体：底板 + 标题 + 正文 + 进度（两个按钮在 layoutButtons 里挂，尺寸要等组件给） */
-  private createBubble(): Node {
-    const layout = guideConfig.layout;
-    const width = layout.bubbleWidth;
-    const height = layout.bubbleHeight;
-    const bubble = new Node(guideOverlayStyle.names.bubble);
-    bubble.addComponent(UITransform).setContentSize(width, height);
-    const background = new Node(guideOverlayStyle.names.bubbleBackground).addComponent(Graphics);
-    background.fillColor = guideOverlayStyle.colors.bubble;
-    background.roundRect(-width / 2, -height / 2, width, height, guideOverlayStyle.bubbleRadius);
-    background.fill();
-    background.lineWidth = guideOverlayStyle.bubbleBorderWidth;
-    background.strokeColor = guideOverlayStyle.colors.bubbleBorder;
-    background.roundRect(-width / 2, -height / 2, width, height, guideOverlayStyle.bubbleRadius);
-    background.stroke();
-    bubble.addChild(background.node);
-    const inner = width - layout.bubblePadding * 2;
-    // 标题（左对齐、靠上）
-    bubble.addChild(
-      UiHelper.createLabel(
-        guideOverlayStyle.names.title,
-        "",
-        guideOverlayStyle.colors.title,
-        layout.titleFontSize,
-        new Vec2(0, height / 2 - layout.bubblePadding - layout.titleFontSize),
-        new Size(inner, layout.titleFontSize * 1.4),
-        Label.HorizontalAlign.LEFT,
-        Label.VerticalAlign.CENTER,
-      ),
-    );
-    // 正文（多行、宽度固定、高度随内容；**锚点在顶边** —— RESIZE_HEIGHT 的高度增长以锚点为基准，
-    // 锚点在中心时两行以上的正文会向上下两个方向长，向上就顶进标题区，真机上就是
-    // 「标题压在正文第一行上」（#462）。顶部起点 = 标题占位（titleFontSize*1.4）+ 一段间距，
-    // 间距进 layout，不写死在组件里）
-    const desc = UiHelper.createWrappedLabel(
-      "guide_desc",
-      "",
-      guideOverlayStyle.colors.desc,
-      layout.descFontSize,
-      layout.descFontSize * 1.5,
-      new Vec2(0, height / 2 - layout.bubblePadding - layout.titleFontSize * 1.4 - layout.descGap),
-      inner,
-      Label.HorizontalAlign.LEFT,
-    );
-    desc.getComponent(UITransform)?.setAnchorPoint(0.5, 1);
-    bubble.addChild(desc);
-    // 进度（左下）
-    bubble.addChild(
-      UiHelper.createLabel(
-        guideOverlayStyle.names.progress,
-        "",
-        guideOverlayStyle.colors.progress,
-        layout.progressFontSize,
-        new Vec2(-inner / 2 + 70, -height / 2 + layout.bubblePadding + layout.progressFontSize / 2),
-        new Size(160, layout.progressFontSize * 1.4),
-        Label.HorizontalAlign.LEFT,
-        Label.VerticalAlign.CENTER,
-      ),
-    );
-    return bubble;
   }
 }

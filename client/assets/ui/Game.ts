@@ -202,6 +202,13 @@ export class Game extends Component {
   dialogFramePrefab: Prefab | null = null;
 
   /**
+   * 新手引导遮罩层 prefab（#1943）：气泡静态骨架（底板/三 Label/两按钮）与遮罩、描边的
+   * Graphics 载体全在 prefab；start 时注入给 GuideOverlay（fail-fast），代码只写文案/挖洞/功能定位。
+   */
+  @property({ type: Prefab })
+  guideOverlayPrefab: Prefab | null = null;
+
+  /**
    * 小地图弹窗**本体** prefab（#1490）：预览图 + 路线/点位/标记三层 + 提示行在 prefab，
    * 预览图按图片比例自适应（fitContain）；外壳仍复用 DialogFrame.prefab（页脚 #1673 已整体退役）。
    * start 时注入给 MapPreviewBody。
@@ -545,6 +552,8 @@ export class Game extends Component {
     NpcDialog.setPrefab(this.npcDialogPrefab);
     // 弹窗骨架 prefab 静态注入（#1386）：createDialog 实例化它
     DialogFrame.setPrefab(this.dialogFramePrefab);
+    // 新手引导遮罩层静态骨架（#1943）：气泡底板/三 Label/两按钮在 prefab，缺注入时构造直接抛错
+    GuideOverlay.setPrefab(this.guideOverlayPrefab);
     // 小地图弹窗本体（#1490）：预览图按图比例自适应 + 三层绘制层都在这份 prefab 里
     MapPreviewBody.setPrefab(this.mapPreviewDialogPrefab);
     // 角色信息弹窗本体（#1517）：装备槽 / 属性行 / 三个入口都在 prefab，代码只填数据
@@ -1000,6 +1009,7 @@ export class Game extends Component {
     this.guideOverlay = null;
     this.guideLastPosition = null;
     GuideOverlay.setSpotProvider(null);
+    GuideOverlay.setPrefab(null);
     // 引导进度订阅必须先摘再 reset（#1188）：reset 会 emit，挂在 GuideStore 的回调里
     // 会走 bottomBar.openChatBox —— 而 bottomBar 已随场景销毁（Cocos _destruct 把
     // 构造器赋值字段置 null），退订写在后面就是 null.open 崩溃。
