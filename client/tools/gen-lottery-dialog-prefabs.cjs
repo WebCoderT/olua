@@ -6,7 +6,8 @@
  * - `LotteryItemCell.prefab`（56×94：Slot 品质框 + SpriteSlot 图标 + Badge 件数角标
  *   + 名称 / 概率两行文字；28 号稿 `.lot-cell` 的客户端版）；
  * - `LotteryDialog.prefab`（760×460：小结 + 余额胶囊 + 页签锚点 + 奖品网格滚动区
- *   + 空态 + 页脚四件）。
+ *   + 空态 + 页脚三件；#1989 起原窗不再切结果视图）；
+ * - `LotteryResultDialog.prefab`（640×210：独立结果壳 + 一行最多 10 格 + 确定键）。
  *
  * 两个都是**壳内本体**（外壳由 `DialogFrame.prefab` 提供），根尺寸 = 弹窗尺寸、
  * 子节点坐标以弹窗中心为原点。没有 `editor_preview`：#1689 起 prefab 只留真实静态件，
@@ -16,7 +17,7 @@
  * 快照升格为几何唯一真相；lotteryDialogPrefab 契约已迁 LotteryFrame（#1877）。
  *
  * 用法：node client/tools/gen-lottery-dialog-prefabs.cjs
- * （前置：两个 .prefab.meta 必须已存在 —— 格子 prefab 的 uuid 在生成弹窗时现读）
+ * （前置：三个 .prefab.meta 必须已存在 —— 格子 / 结果 prefab 的 uuid 在生成时现读）
  */
 const { PrefabBuilder, scriptType, vec3, size, TOKENS, addNestedShell, prefabRef } = require("./lib/prefab-builder.cjs");
 const { addScrollArea, mountInScrollArea, addSpriteSlot, addGlassPanel, addCircle } = require("./lib/lib-parts.cjs");
@@ -30,6 +31,8 @@ const H = 460;
 const CELL = { width: 56, height: 94, slot: 50, gap: 5 };
 /** 滚动网格（视口几何沿用 #1875；GRID 间距 3 = 设计稿 --gap-slot） */
 const LIST = { width: 718, height: 242, x: 0, y: -29, spacing: 3 };
+/** 独立结果弹窗（#1989）：640×210，一行 10 件 = 587px，内容视口 600 宽刚好铺下 */
+const RESULT = { width: 640, height: 210, gridWidth: 600, gridHeight: CELL.height, gridY: 15, confirmY: -72 };
 
 //#region LotteryItemCell（一格奖品 / 一份开奖结果）
 
@@ -133,12 +136,10 @@ function buildLotteryDialog() {
   });
   // ⑤ 空态（没有可用奖池时显示；prefab 里默认隐藏）
   const empty = b.text("lottery_empty_tip", root, { x: 0, y: LIST.y, w: 320, h: 20, text: "暂无可用奖池", fontSize: 12, color: T.text[3], active: false });
-  // ⑥ 页脚：今日次数（左）+ 单抽 / 十连（gold 档）；返回键（ghost 档）prefab 里默认隐藏，
-  //    开奖后亮出、两颗抽奖键藏起 —— 同一位置只亮一颗
+  // ⑥ 页脚：今日次数（左）+ 单抽 / 十连（gold 档）。#1989 起结果另开独立弹窗，原窗不再放返回键。
   const drawnToday = b.text("lottery_drawn_today", root, { x: -210, y: -177, w: 360, h: 16, text: "", fontSize: 12, color: T.text[3], hAlign: 0 });
   const drawOne = b.toneButton("lottery_draw_one_button", root, { x: 190, y: -177, w: 130, h: 40, text: "单 抽", fontSize: 14, tone: "gold" });
   const drawTen = b.toneButton("lottery_draw_ten_button", root, { x: 330, y: -177, w: 130, h: 40, text: "十 连", fontSize: 14, tone: "gold" });
-  const back = b.toneButton("lottery_back_button", root, { x: 330, y: -177, w: 130, h: 40, text: "返 回", fontSize: 14, tone: "ghost", active: false });
   // ⑦ 本体组件：@property 全部指到上面的实体件；格子 prefab 是资源引用（Inspector 可点开）
   b.custom(scriptType("ui/components/dialogs/LotteryFrame.ts.meta"), root, {
     summaryLabelNode: { __id__: summary },
@@ -150,7 +151,33 @@ function buildLotteryDialog() {
     drawnTodayLabelNode: { __id__: drawnToday },
     drawOneButtonNode: { __id__: drawOne.node },
     drawTenButtonNode: { __id__: drawTen.node },
-    backButtonNode: { __id__: back.node },
+    cellPrefab: prefabRef("ui/prefabs/dialogs/LotteryItemCell.prefab"),
+  });
+  return b;
+}
+
+//#endregion
+
+//#region LotteryResultDialog（独立结果弹窗，#1989）
+
+/** 独立结果窗：壳 + 一行 GRID（56×94，10 件 = 587px）+ 确定键；概率在运行时传空串隐藏 */
+function buildLotteryResultDialog() {
+  const b = new PrefabBuilder("LotteryResultDialog");
+  const root = b.node("LotteryResultDialog", null, {});
+  b.ui(root, RESULT.width, RESULT.height);
+  addNestedShell(b, root, { width: RESULT.width, height: RESULT.height, title: "本次获得" });
+  const grid = b.group("lottery_result_grid", root, { x: 0, y: RESULT.gridY, w: RESULT.gridWidth, h: RESULT.gridHeight });
+  b.layout(grid, {
+    type: "grid", resizeMode: 0,
+    cellWidth: CELL.width, cellHeight: CELL.height,
+    spacingX: LIST.spacing, spacingY: LIST.spacing,
+  });
+  const confirm = b.toneButton("lottery_result_confirm_button", root, {
+    x: 0, y: RESULT.confirmY, w: 130, h: 36, text: "确 定", fontSize: 14, tone: "gold",
+  });
+  b.custom(scriptType("ui/components/dialogs/LotteryResultFrame.ts.meta"), root, {
+    grid: { __id__: grid },
+    confirmButtonNode: { __id__: confirm.node },
     cellPrefab: prefabRef("ui/prefabs/dialogs/LotteryItemCell.prefab"),
   });
   return b;
@@ -162,3 +189,5 @@ const cell = buildLotteryCell().finish();
 console.log("written", cell.path);
 const dialog = buildLotteryDialog().finish();
 console.log("written", dialog.path);
+const result = buildLotteryResultDialog().finish();
+console.log("written", result.path);

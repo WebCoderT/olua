@@ -10,8 +10,9 @@ import RoleCache from "../../core/storage/role-cache";
 import { updateRoleUi } from "../../core/storage/ui-bridge";
 import { clearChildren } from "../../utils/node/NodeTree";
 import UiHelper from "../../helpers/UiHelper";
-import type { LotteryDrawResult, LotteryPoolView } from "../../utils/net/ApiModels";
+import type { LotteryPoolView } from "../../utils/net/ApiModels";
 import BaseDialog from "./dialog-kit";
+import LotteryResultDialog from "./LotteryResultDialog";
 
 /**
  * openFrame 外壳入参（原 configs/layout/dialogs/economy.ts 的 lotteryDialogLayout，#1875 内联）
@@ -45,8 +46,8 @@ const LOTTERY_TABS = { itemWidth: 120, itemHeight: 28, fontSize: 12, gap: 8 };
  * - 开奖：单抽 / 十连都在服务端结算（扣费、入包、限抽占位一次落库），回执带
  *   「奖品 + 扣费后余额 + 发奖后背包 + 修订号」，本地以回执为准整体替换 ——
  *   失败（余额不足 / 次数用完 / 池不可用）提示由请求层弹，余额与背包不动；
- * - 结果视图：开奖后网格换成奖品清单（同上格 prefab，概率留空），页脚
- *   「返回」键亮出 —— 回到奖池陈列；重开弹窗总是回到池视图。
+ *   成功后另开独立 `LotteryResultDialog` 展示物品，**本窗永远停在奖池页**（#1989）；
+ *   重开弹窗总是回到池视图。
  *
  * 实例由使用方（BottomBar）创建持有，不导出全局单例。
  */
@@ -59,8 +60,6 @@ export default class LotteryDialog extends BaseDialog {
   private pools: LotteryPoolView[] = [];
   /** 当前池 id（页签键 = 池 id 的字符串形式） */
   private activePoolId = 0;
-  /** 结果视图的奖品清单（null = 池视图；开奖后切结果、点返回切回） */
-  private results: LotteryDrawResult[] | null = null;
   /** 开奖请求在途标记（防连点：一次开奖是「占位 + 扣钱 + 落库」事务，重复点击只多弹一次失败） */
   private drawing = false;
 
@@ -75,7 +74,6 @@ export default class LotteryDialog extends BaseDialog {
     this.tabStrip = null;
     this.pools = [];
     this.activePoolId = 0;
-    this.results = null;
     this.drawing = false;
   }
 
@@ -84,7 +82,6 @@ export default class LotteryDialog extends BaseDialog {
     this.tabStrip = null;
     this.pools = [];
     this.activePoolId = 0;
-    this.results = null;
     this.drawing = false;
   }
 
@@ -119,7 +116,6 @@ export default class LotteryDialog extends BaseDialog {
     // 页脚三键
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
-    frame.backButton?.onTap(() => this.showPoolView(), this);
     // 数据没到前先按空态收干净（#1988：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
     this.render();
     // 奖池异步拉（不阻塞打开；拉到才铺页签与列表，失败 = 空态提示）
@@ -148,11 +144,10 @@ export default class LotteryDialog extends BaseDialog {
     this.render();
   }
 
-  /** 切到某奖池：换页签高亮并回到池视图 */
+  /** 切到某奖池：换页签高亮（原窗始终是池视图，#1989） */
   private selectPool(poolId: number) {
-    if (this.activePoolId === poolId && this.results === null) return;
+    if (this.activePoolId === poolId) return;
     this.activePoolId = poolId;
-    this.results = null;
     this.tabStrip?.paint(`${poolId}`);
     this.render();
   }
@@ -188,25 +183,18 @@ export default class LotteryDialog extends BaseDialog {
     if (frame.drawnTodayLabelNode) frame.drawnTodayLabelNode.active = !empty;
   }
 
-  /** 顶部小结：池视图 = 池名 + 每抽消耗；结果视图 = 「本次获得」 */
+  /** 顶部小结：始终是池名 + 每抽消耗（结果另开独立弹窗，#1989） */
   private renderSummary(pool: LotteryPoolView | null) {
-    const text = this.results !== null
-      ? getText("lottery_result_heading")
-      : pool
-        ? getText("lottery_pool_summary", { name: pool.name, value: pool.costBindGold })
-        : "";
+    const text = pool ? getText("lottery_pool_summary", { name: pool.name, value: pool.costBindGold }) : "";
     if (this.frame?.summaryLabel) this.frame.summaryLabel.string = text;
   }
 
-  /** 网格：池视图 = 当前池的奖品；结果视图 = 开奖清单（概率留空）。格整批重建，GRID Layout 排布 */
+  /** 网格：当前池的奖品密排陈列。格整批重建，GRID Layout 排布（#1989：结果不在本窗展示） */
   private renderCells() {
     const content = this.frame?.content;
     if (!content || !isValid(content)) return;
     clearChildren(content);
-    const cells: Array<{ goodId: string; count: number; chancePct: number | null }> =
-      this.results !== null
-        ? this.results.map((result) => ({ ...result, chancePct: null }))
-        : (this.poolOf(this.activePoolId)?.items ?? []).map((item) => ({ ...item, chancePct: item.chancePct }));
+    const cells = (this.poolOf(this.activePoolId)?.items ?? []).map((item) => ({ ...item, chancePct: item.chancePct }));
     cells.forEach((cell) => content.addChild(this.createCell(cell.goodId, cell.count, cell.chancePct)));
   }
 
@@ -240,10 +228,9 @@ export default class LotteryDialog extends BaseDialog {
           : getText("lottery_daily_unlimited", { drawn: pool.drawnToday })
         : "";
     }
-    const inResultView = this.results !== null;
-    if (frame.drawOneButtonNode) frame.drawOneButtonNode.active = !isEmpty && !inResultView;
-    if (frame.drawTenButtonNode) frame.drawTenButtonNode.active = !isEmpty && !inResultView;
-    if (frame.backButtonNode) frame.backButtonNode.active = !isEmpty && inResultView;
+    // 原窗永远停在池视图：只展示单抽 / 十连；结果另开独立弹窗（#1989）
+    if (frame.drawOneButtonNode) frame.drawOneButtonNode.active = !isEmpty;
+    if (frame.drawTenButtonNode) frame.drawTenButtonNode.active = !isEmpty;
     const dailyFull = !!pool && pool.dailyLimit > 0 && pool.drawnToday >= pool.dailyLimit;
     frame.drawOneButton?.setInteractable(!dailyFull);
     frame.drawTenButton?.setInteractable(!dailyFull);
@@ -282,14 +269,9 @@ export default class LotteryDialog extends BaseDialog {
     // 抽完的次数就地 +count（重开弹窗 / 下次 info 才会从服务端拿权威值）
     const pool = this.poolOf(this.activePoolId);
     if (pool) pool.drawnToday += count;
-    this.results = result.results;
     this.render();
-  }
-
-  /** 回到奖池陈列（结果视图的「返回」） */
-  private showPoolView() {
-    this.results = null;
-    this.render();
+    // 获得的物品另开独立弹窗展示；原抽奖窗保持奖池页（#1989）
+    LotteryResultDialog.show(result.results);
   }
 
   /** 按 id 找池（找不到 = 弹窗开着时池被后台停用 / 删除，按空池处理） */

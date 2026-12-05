@@ -98,6 +98,7 @@ const FEATURES = {
   AutoRecycleDialog: "item",
   LotteryDialog: "item",
   LotteryItemCell: "item",
+  LotteryResultDialog: "item",
 
   // 社交
   SocialDialog: "social",

@@ -474,6 +474,10 @@
       "__uuid__": "483424c3-30f9-46d5-8d0f-d5215066c11a",
       "__expectedType__": "cc.Prefab"
     },
+    "lotteryResultDialogPrefab": {
+      "__uuid__": "781468c7-c702-4d4f-a27a-399c3a65214e",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeFramePrefab": {
       "__uuid__": "1ff61a6f-933e-4ee3-bc72-49811a071701",
       "__expectedType__": "cc.Prefab"
