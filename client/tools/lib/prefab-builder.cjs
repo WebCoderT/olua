@@ -692,6 +692,11 @@ class PrefabBuilder {
   layout(nodeId, opt = {}) {
     const type = opt.type ?? "vertical";
     if (type === "grid") {
+      // 网格逐行铺（_startAxis 0 = HORIZONTAL）：行内方向由 _horizontalDirection 决定，
+      // 换行方向由 _verticalDirection 决定。引擎枚举（3.8.7 cc-engine.d.ts）：
+      // HorizontalDirection.LEFT_TO_RIGHT = 0 / RIGHT_TO_LEFT = 1 —— 必须从左往右，
+      // 写 1 第一格贴右缘往左倒序（#1853 横向分支同坑，#1962 网格分支补修）；
+      // VerticalDirection.TOP_TO_BOTTOM = 1 —— 换行往下叠，1 是对的。
       return this.component("cc.Layout", nodeId, {
         _resizeMode: opt.resizeMode ?? 1,
         _layoutType: 3,
@@ -704,7 +709,7 @@ class PrefabBuilder {
         _spacingX: opt.spacingX ?? 0,
         _spacingY: opt.spacingY ?? 0,
         _verticalDirection: 1,
-        _horizontalDirection: 1,
+        _horizontalDirection: opt.horizontalDirection ?? 0,
         _constraint: 0,
         _constraintNum: 2,
         _affectedByScale: false,
