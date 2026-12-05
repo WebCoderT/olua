@@ -9,12 +9,12 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
-import { AssociationField } from "../components/entity/AssociationPicker";
+import { AssociationField, AssociationMultiField } from "../components/entity/AssociationPicker";
 import type { AssociationCandidate, AssociationLoader } from "../components/entity/AssociationPicker";
 import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
 import { Badge, Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
-import { toastError, toastSuccess } from "../store/toast";
+import { toastSuccess } from "../store/toast";
 
 /** 阈值上限（与服务端 `NOBLE_THRESHOLD_MAX` 对齐，只做输入框提示） */
 const THRESHOLD_MAX = 1_000_000_000;
@@ -43,6 +43,57 @@ const titleAssociationLoader: AssociationLoader = async (page, size, keyword) =>
   const result = await titlesApi.list({ page, size, keyword: keyword || undefined });
   return { list: result.list.map(titleCandidateOf), total: result.total };
 };
+
+/* ===========================================================================
+ * 生效状态候选源（#1968 可视化多选）
+ *
+ * 贵族档挂的是**角色状态**（owner=role）：弹窗里逐条预览的是它**身上特效**的动画
+ * （关联「特效管理」记录，与状态列表「特效」列同源）；没配特效回落状态图标静帧，
+ * 都没有才是虚线方块。浏览走服务端翻页 + 关键字；已保存 id 的解析走下面的模块级
+ * 全量缓存（角色状态量级小，翻页拉一次就够 —— 与 effect-library 同一套做法）。
+ * =========================================================================== */
+
+/** 状态行 → 关联候选（弹窗网格与字段预览共用同一个映射，长得必然一致） */
+function statusCandidateOf(row: Status): AssociationCandidate {
+  const effect = row.effect;
+  return {
+    id: row.id,
+    label: row.label || `状态 ${row.id}`,
+    note: brief([`持续 ${row.duration}s`, effect ? `特效：${effect.name}` : "仅图标"].join(" · ")),
+    image: effect?.resource
+      ? { frame: effect.resource, animate: true, action: effect.action || "" }
+      : row.icon
+        ? { icon: row.icon }
+        : undefined,
+  };
+}
+
+/** 状态候选源：服务端翻页 + 关键字（id / 状态名模糊匹配），只出角色状态 */
+const statusAssociationLoader: AssociationLoader = async (page, size, keyword) => {
+  const result = await statusesApi.list({ owner: "role", page, size, keyword: keyword || undefined });
+  return { list: result.list.map(statusCandidateOf), total: result.total };
+};
+
+/** 角色状态模块级缓存（失败不缓存：下一次解析自动重拉，能拿到最新记录） */
+let statusCache: Status[] | null = null;
+
+/** 翻页拉满角色状态（size=100 是接口上限，超出按 total 继续翻） */
+async function fetchAllRoleStatuses(): Promise<Status[]> {
+  const rows: Status[] = [];
+  for (let page = 1; page <= 100; page += 1) {
+    const result = await statusesApi.list({ owner: "role", page, size: 100 });
+    rows.push(...result.list);
+    if (rows.length >= result.total || result.list.length === 0) return rows;
+  }
+  return rows;
+}
+
+/** 把已保存的状态 id 解析回候选（走模块级缓存；查不到 = null，字段照实显示 id 标黄） */
+async function resolveStatusById(id: string): Promise<AssociationCandidate | null> {
+  if (!statusCache) statusCache = await fetchAllRoleStatuses();
+  const row = statusCache.find((item) => item.id === id);
+  return row ? statusCandidateOf(row) : null;
+}
 
 /** 弹窗里编辑的字段（新建 / 编辑共用；id 由服务端分配，两边都不填） */
 type NobleForm = {
@@ -100,9 +151,6 @@ export function NoblesPage() {
   /** 待删除的行（二次确认弹窗） */
   const [removing, setRemoving] = useState<Noble | null>(null);
   const [removingBusy, setRemovingBusy] = useState(false);
-  /** 弹窗里可选的角色状态清单（每次打开现拉，不被主列表弄脏） */
-  const [statusOptions, setStatusOptions] = useState<Status[]>([]);
-  const [statusLoading, setStatusLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,29 +166,6 @@ export function NoblesPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  /** 弹窗打开时拉一遍角色状态（owner=role；size=100 起步，超出按 total 翻页拉满） */
-  const loadStatusOptions = useCallback(async () => {
-    setStatusLoading(true);
-    try {
-      const first = await statusesApi.list({ owner: "role", page: 1, size: 100 });
-      const rows = [...first.list];
-      let rest = first.total - rows.length;
-      let current = 2;
-      while (rest > 0 && rows.length < first.total) {
-        const next = await statusesApi.list({ owner: "role", page: current, size: 100 });
-        rows.push(...next.list);
-        rest = first.total - rows.length;
-        current += 1;
-        if (current > 100) break;
-      }
-      setStatusOptions(rows);
-    } catch {
-      /* 失败时选择区显示「加载失败」，不阻塞弹窗其余字段 */
-    } finally {
-      setStatusLoading(false);
-    }
-  }, []);
 
   const submitSearch = () => {
     setPage(1);
@@ -162,7 +187,6 @@ export function NoblesPage() {
   const openCreate = () => {
     setCreating(true);
     setForm(emptyForm());
-    void loadStatusOptions();
   };
 
   const openEdit = (item: Noble) => {
@@ -177,24 +201,11 @@ export function NoblesPage() {
       titleId: item.titleId ?? 0,
       effectId: item.effectId ?? 0,
     });
-    void loadStatusOptions();
   };
 
   const closeDialog = () => {
     setCreating(false);
     setEditing(null);
-  };
-
-  const toggleStatus = (id: string) => {
-    setForm((prev) => {
-      const has = prev.statusIds.includes(id);
-      if (has) return { ...prev, statusIds: prev.statusIds.filter((value) => value !== id) };
-      if (prev.statusIds.length >= STATUS_IDS_MAX) {
-        toastError(`单档最多挂 ${STATUS_IDS_MAX} 个状态`);
-        return prev;
-      }
-      return { ...prev, statusIds: [...prev.statusIds, id] };
-    });
   };
 
   /** 新建：状态清单没勾 → 按钮禁用（服务端也要求 1 ~ N 个） */
@@ -492,42 +503,20 @@ export function NoblesPage() {
 
           <Field
             label={`生效状态（已选 ${form.statusIds.length}/${STATUS_IDS_MAX}）`}
-            hint="玩家激活这一档时并入角色状态；只激活最高档 —— 多个状态是并排挂，不是叠倍率（设计稿 34「专属状态」由此取真实数据）"
+            hint="玩家激活这一档时并入角色状态；只激活最高档 —— 多个状态是并排挂，不是叠倍率（设计稿 34「专属状态」由此取真实数据）。候选逐条播它身上特效的动画，点「确定」整批回传"
           >
-            {statusLoading ? (
-              <p className="text-xs text-ink-5">正在加载角色状态清单…</p>
-            ) : statusOptions.length === 0 ? (
-              <p className="text-xs text-ember-hi">角色状态清单加载失败或为空 —— 先去「状态配置」页确认有角色状态。</p>
-            ) : (
-              <div className="grid max-h-64 grid-cols-1 gap-1.5 overflow-y-auto rounded border border-surface-4 p-2 sm:grid-cols-2">
-                {statusOptions.map((status) => {
-                  const checked = form.statusIds.includes(status.id);
-                  return (
-                    <label
-                      key={status.id}
-                      className={`flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm transition ${
-                        checked ? "bg-gold-veil text-ink-1" : "text-ink-3 hover:bg-surface-4/40"
-                      }`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => toggleStatus(status.id)}
-                        className="shrink-0"
-                      />
-                      <span className="font-mono text-xs text-ink-4">{status.id}</span>
-                      <span className="truncate">{status.label || "(未命名)"}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            )}
+            <AssociationMultiField
+              values={form.statusIds}
+              loader={statusAssociationLoader}
+              resolve={resolveStatusById}
+              max={STATUS_IDS_MAX}
+              pickerTitle="选择生效状态"
+              pickerHint="候选是角色状态配置表（服务端翻页）；动画就是挂到玩家身上持续播的那组"
+              addLabel="添加状态"
+              emptyPlaceholder="还没挂任何状态 —— 每档至少要挂 1 个，点这里可视化挑"
+              onChange={(ids) => setForm((prev) => ({ ...prev, statusIds: ids }))}
+            />
           </Field>
-          {form.statusIds.length > 0 ? (
-            <p className="text-xs text-ink-5">已选：{form.statusIds.join("、")}</p>
-          ) : (
-            <p className="text-xs text-ember-hi">还没勾任何状态 —— 每档至少要挂 1 个状态才能保存。</p>
-          )}
         </Modal>
       ) : null}
 
