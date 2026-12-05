@@ -111,14 +111,14 @@ import { CreateSkillDto, DamageCoefficientDto, SkillDto, SkillPageDto, SkillQuer
 import { MonsterSkillDto, MonsterSkillItemDto, MonsterSkillListDto, ReplaceMonsterSkillsDto } from "../modules/game-config/dto/monster-skill.dto";
 import { StatusDto, StatusPageDto, StatusQueryDto, UpdateStatusDto } from "../modules/game-config/dto/status.dto";
 import {
-  CreateSkillEffectDto,
-  SkillEffectDeletedDto,
-  SkillEffectDto,
-  SkillEffectOffsetDto,
-  SkillEffectPageDto,
-  SkillEffectQueryDto,
-  UpdateSkillEffectDto,
-} from "../modules/game-config/dto/skill-effect.dto";
+  CreateEffectDto,
+  EffectDeletedDto,
+  EffectDto,
+  EffectOffsetDto,
+  EffectPageDto,
+  EffectQueryDto,
+  UpdateEffectDto,
+} from "../modules/game-config/dto/effect.dto";
 import { CreateQuestDto, QuestDto, QuestObjectiveDto, QuestPageDto, QuestQueryDto, QuestRewardItemDto, QuestRewardsDto, UpdateQuestDto } from "../modules/game-config/dto/quest.dto";
 import { MyQuestsDto, NpcTalkDto, NpcTalkResultDto, QuestIdDto, QuestRewardResultDto, QuestStateDto, QuestSubmitResultDto } from "../modules/quest/dto/quest-state.dto";
 import { AchievementConditionDto, AchievementDto, AchievementPageDto, AchievementQueryDto, AchievementRewardItemDto, AchievementRewardsDto, CreateAchievementDto, UpdateAchievementDto } from "../modules/game-config/dto/achievement.dto";
@@ -615,13 +615,13 @@ export const SWAGGER_MODELS = [
   StatusQueryDto,
   UpdateStatusDto,
   // 技能特效库（#1656）
-  SkillEffectDto,
-  SkillEffectOffsetDto,
-  SkillEffectPageDto,
-  SkillEffectQueryDto,
-  CreateSkillEffectDto,
-  UpdateSkillEffectDto,
-  SkillEffectDeletedDto,
+  EffectDto,
+  EffectOffsetDto,
+  EffectPageDto,
+  EffectQueryDto,
+  CreateEffectDto,
+  UpdateEffectDto,
+  EffectDeletedDto,
   // 任务配置（#396）
   QuestDto,
   QuestObjectiveDto,

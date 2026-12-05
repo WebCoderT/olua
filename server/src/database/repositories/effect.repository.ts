@@ -1,11 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { DatabaseService, SqlParam } from "../database.service";
-import { SkillEffectRow } from "../rows";
-import { SKILL_EFFECT_SORT } from "../sort-specs";
+import { EffectRow } from "../rows";
+import { EFFECT_SORT } from "../sort-specs";
 import { resolveSort } from "../sort.util";
 
 /** 技能特效列表查询条件 */
-export interface SkillEffectListOptions {
+export interface EffectListOptions {
   page: number;
   size: number;
   /** 关键字：模糊匹配名称与资源路径 */
@@ -22,39 +22,39 @@ export interface SkillEffectListOptions {
  * 不存在的 id，客户端表现为「这个技能的特效突然没了」，且没有任何报错。
  */
 @Injectable()
-export class SkillEffectRepository {
+export class EffectRepository {
   constructor(private readonly db: DatabaseService) {}
 
   /** 全量（技能 DTO 展开伴随特效时一次读全表建 Map，避免 N+1） */
-  listAll(): SkillEffectRow[] {
-    return this.db.all<SkillEffectRow>("SELECT * FROM skill_effects ORDER BY id ASC");
+  listAll(): EffectRow[] {
+    return this.db.all<EffectRow>("SELECT * FROM effects ORDER BY id ASC");
   }
 
   /** 分页检索（默认最近更新的在前） */
-  list(options: SkillEffectListOptions): SkillEffectRow[] {
+  list(options: EffectListOptions): EffectRow[] {
     const { clause, params } = this.where(options);
-    return this.db.all<SkillEffectRow>(
-      `SELECT * FROM skill_effects ${clause}
-       ORDER BY ${resolveSort(SKILL_EFFECT_SORT, options.sort, options.order)}
+    return this.db.all<EffectRow>(
+      `SELECT * FROM effects ${clause}
+       ORDER BY ${resolveSort(EFFECT_SORT, options.sort, options.order)}
        LIMIT ? OFFSET ?`,
       [...params, options.size, (options.page - 1) * options.size],
     );
   }
 
   /** 分页检索总数（与 list 用同一套条件） */
-  count(options: SkillEffectListOptions): number {
+  count(options: EffectListOptions): number {
     const { clause, params } = this.where(options);
-    return this.db.count(`SELECT COUNT(1) AS total FROM skill_effects ${clause}`, params);
+    return this.db.count(`SELECT COUNT(1) AS total FROM effects ${clause}`, params);
   }
 
-  findById(id: number): SkillEffectRow | undefined {
-    return this.db.get<SkillEffectRow>("SELECT * FROM skill_effects WHERE id = ?", [id]);
+  findById(id: number): EffectRow | undefined {
+    return this.db.get<EffectRow>("SELECT * FROM effects WHERE id = ?", [id]);
   }
 
   /** 新增，返回自增 id */
-  insert(row: Omit<SkillEffectRow, "id">): number {
+  insert(row: Omit<EffectRow, "id">): number {
     return this.db.insertReturningId(
-      `INSERT INTO skill_effects
+      `INSERT INTO effects
          (name, resource, action, play_mode, duration, layer, offsets, scale, note, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
@@ -72,9 +72,9 @@ export class SkillEffectRepository {
     );
   }
 
-  update(row: SkillEffectRow): { changes: number } {
+  update(row: EffectRow): { changes: number } {
     return this.db.execute(
-      `UPDATE skill_effects SET
+      `UPDATE effects SET
          name = ?, resource = ?, action = ?, play_mode = ?, duration = ?,
          layer = ?, offsets = ?, scale = ?, note = ?, updated_at = ?
        WHERE id = ?`,
@@ -95,7 +95,7 @@ export class SkillEffectRepository {
   }
 
   remove(id: number): { changes: number } {
-    return this.db.execute("DELETE FROM skill_effects WHERE id = ?", [id]);
+    return this.db.execute("DELETE FROM effects WHERE id = ?", [id]);
   }
 
   /**
@@ -145,7 +145,7 @@ export class SkillEffectRepository {
   }
 
   /** 条件拼装（list / count 共用，避免两处条件写岔） */
-  private where(options: SkillEffectListOptions): { clause: string; params: SqlParam[] } {
+  private where(options: EffectListOptions): { clause: string; params: SqlParam[] } {
     const where: string[] = [];
     const params: SqlParam[] = [];
     if (options.keyword) {

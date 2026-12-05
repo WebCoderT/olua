@@ -38,7 +38,7 @@ import { AdminQuestController } from "./admin-quest.controller";
 import { AdminRankController } from "./admin-rank.controller";
 import { AdminSkillController } from "./admin-skill.controller";
 import { AdminStatusController } from "./admin-status.controller";
-import { AdminSkillEffectController } from "./admin-skill-effect.controller";
+import { AdminEffectController } from "./admin-effect.controller";
 import { AdminSoulController } from "./admin-soul.controller";
 import { AdminTitleController } from "./admin-title.controller";
 import { EquipAlignService } from "./equip-align.service";
@@ -71,7 +71,7 @@ import { EquipmentAppearanceService } from "./equipment-appearance.service";
   // 特效（#594 升级特效 / #634 掉落光效）：配置快照要下发它（客户端特效按服务端参数演）
   // 音效（#683）：配置快照要下发它（客户端按 key 播 / 不播）—— 只借它的 service，不借控制器
   imports: [MapModule, UiEffectModule, AudioSettingModule],
-  controllers: [AdminLotteryController, AdminAchievementController, AdminTitleController, AdminSoulController, AdminRankController, AdminSkillController, AdminStatusController, AdminSkillEffectController, AdminEquipmentController, AdminEquipmentVariantController, AdminEquipmentRulesController, AdminEquipAlignController, AdminEquipInAlignController, AdminDrugController, AdminItemController, AdminMoneyItemController, AdminLevelScrollController, AdminRebirthController, AdminReturnStoneController, AdminRedPacketController, AdminNobleController, AdminExchangeRateController, AdminTeleportController, AdminWorldMapController, AdminMonsterController, AdminNpcController, AdminQuestController, AdminMallController, AdminFashionController, AdminDropController, AdminLevelCurveController, AdminGrowthScalarController, ClientConfigController, AdminRuntimeParamsController, AdminCombatWeightsController, AdminGuideController, AdminEquipmentBorderController, AdminEquipmentBackgroundController, AdminGameDataController, AdminConfigController],
+  controllers: [AdminLotteryController, AdminAchievementController, AdminTitleController, AdminSoulController, AdminRankController, AdminSkillController, AdminStatusController, AdminEffectController, AdminEquipmentController, AdminEquipmentVariantController, AdminEquipmentRulesController, AdminEquipAlignController, AdminEquipInAlignController, AdminDrugController, AdminItemController, AdminMoneyItemController, AdminLevelScrollController, AdminRebirthController, AdminReturnStoneController, AdminRedPacketController, AdminNobleController, AdminExchangeRateController, AdminTeleportController, AdminWorldMapController, AdminMonsterController, AdminNpcController, AdminQuestController, AdminMallController, AdminFashionController, AdminDropController, AdminLevelCurveController, AdminGrowthScalarController, ClientConfigController, AdminRuntimeParamsController, AdminCombatWeightsController, AdminGuideController, AdminEquipmentBorderController, AdminEquipmentBackgroundController, AdminGameDataController, AdminConfigController],
   providers: [GameConfigService, EquipmentAppearanceService, EquipAlignService, EquipInAlignService, DropConfigService, GrowthConfigService, MallPricingService, ClientConfigService, RuntimeConfigService, RuntimeParamsService, CombatWeightsService, GuideSettingsService, ConfigVersionService, ConfigRevisionService,
     // 配置版本链（#881）：写接口成功后 +1 并落一层历史 —— **一处做**，不在 50 个 service 里写。
     // 注册成全局拦截器（放在本模块是因为它要注入上面两个服务；GameConfigModule 在实时进程里也装载，

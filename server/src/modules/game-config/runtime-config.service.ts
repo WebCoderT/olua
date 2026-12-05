@@ -9,6 +9,7 @@ import {
   applyItemOverrides,
   applyLevelScrollOverrides,
   applyMoneyItemOverrides,
+  applyNobleOverrides,
   applyRankOverrides,
   applyRedPacketOverrides,
   applyRebirthOverrides,
@@ -27,7 +28,9 @@ import { GrowthRepository } from "../../database/repositories/growth.repository"
 import { ItemRepository } from "../../database/repositories/item.repository";
 import { ReturnStoneRepository } from "../../database/repositories/return-stone.repository";
 import { RedPacketRepository } from "../../database/repositories/red-packet.repository";
+import { EffectRepository } from "../../database/repositories/effect.repository";
 import { LevelScrollRepository } from "../../database/repositories/level-scroll.repository";
+import { NobleRepository } from "../../database/repositories/noble.repository";
 import { MoneyItemRepository } from "../../database/repositories/money-item.repository";
 import { RankRepository } from "../../database/repositories/rank.repository";
 import { RebirthRepository } from "../../database/repositories/rebirth.repository";
@@ -84,6 +87,10 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     private readonly statuses: StatusRepository,
     /** 转生配置（#1781）：门槛 / 倍率，`role-attributes` 要按次数取倍率 */
     private readonly rebirths: RebirthRepository,
+    /** 贵族档（#1957）：读边界注入自动获得的称号 / 特效 / 折扣，与结算共用同一份缓存 */
+    private readonly nobles: NobleRepository,
+    /** 特效库（#1957）：贵族档关联的特效记录展开进缓存 */
+    private readonly effects: EffectRepository,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -115,6 +122,8 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     const scalars = this.growth.listScalars({ ...ALL });
     const statuses = this.statuses.listAll();
     const rebirths = this.rebirths.listAll();
+    const nobles = this.nobles.listAll();
+    const effects = this.effects.listAll();
 
     applyEquipmentBases(equipments);
     applyEquipmentSlotKeys(this.equipments.listSlots());
@@ -134,6 +143,8 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
     applyGrowthScalars(scalars);
     applyStatusOverrides(statuses);
     applyRebirthOverrides(rebirths);
+    // 贵族档（#1957）：读边界按 rechargeTotal 现算「最高档」，展开关联特效记录
+    applyNobleOverrides(nobles, new Map(effects.map((row) => [row.id, row])));
 
     // 只记条数不记值：出问题时第一件事就是确认「结算层里到底装没装上」（定期重装静默跳过）
     if (!silent)
@@ -142,7 +153,7 @@ export class RuntimeConfigService implements OnApplicationBootstrap {
           `称号 ${titles.length} 级 · 战魂 ${souls.length} 阶 · 军衔 ${ranks.length} 阶 · 时装 ${fashions.length} 件 · ` +
           `技能 ${skills.length} 个 · 药品 ${drugs.length} 种 · 货币道具 ${moneyItems.length} 种 · 升级卷轴 ${levelScrolls.length} 卷 · ` +
           `回城石 ${returnStones.length} 颗 · 红包 ${redPackets.length} 张 · 材料 ${items.length} 种 · 成长标量 ${scalars.length} 项 · ` +
-          `状态 ${statuses.length} 个 · 转生 ${rebirths.length} 转`,
+          `状态 ${statuses.length} 个 · 转生 ${rebirths.length} 转 · 贵族 ${nobles.length} 档 · 特效 ${effects.length} 条`,
       );
     // 空表 = 配置快照还没导入（管理端「系统信息」页）。必须喊出来：
     // #655 之后没有「回落生成物」这回事了，空表就是「没配」，属性会算成 0

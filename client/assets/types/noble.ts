@@ -1,5 +1,5 @@
 /**
- * 贵族档位配置（#1798 服务端 / #1803 客户端显示）
+ * 贵族档位配置（#1798 服务端 / #1803 客户端显示 / #1957 真关联）
  *
  * 服务端 `nobles` 表一行 = 一档，随快照 `nobles` 段整表下发（按 threshold 升序）。
  * 客户端只用它在**角色信息弹窗与 HUD**上画「当前档 / 下一档 / 充值进度」，
@@ -19,25 +19,60 @@ export interface NobleTierConfig {
   threshold: number;
   /** 该档挂的角色状态 id（只陈列；激活在服务端） */
   statusIds: string[];
-  /** 商城折扣文案（#1951 设计稿 34，如「9 折」；空 = 无折扣） */
-  discount: string;
-  /** 专属称号特权卡（#1951，空 name = 不显示；只陈列不参与判档） */
-  titlePrivilege: NoblePrivilegeCard;
-  /** 专属特效特权卡（#1951，空 name = 不显示；只陈列不参与判档） */
-  effectPrivilege: NoblePrivilegeCard;
+  /** 商城折扣倍率（0.9 = 9 折；0 / 1 = 不打折；#1957 结算在服务端，这里只出展示文案） */
+  discount: number;
+  /** 该档自动获得的称号 id（0 = 不配；#1957 达到档位自动进称号收藏） */
+  titleId: number;
+  /** 该档自动获得的特效 id（0 = 不配；#1957 达到档位自动常驻播放） */
+  effectId: number;
+  /** 关联的称号简介（服务端展开；null = 未配 / 已删。展示卡由它自动生成） */
+  title: NobleTitleBrief | null;
+  /** 关联的特效记录（服务端展开；null = 未配 / 已删。常驻播放与展示卡都由它出） */
+  effect: NobleEffectRecord | null;
 }
 
 /**
- * 贵族特权卡（#1951 设计稿 34）：管理端可配的一段展示文案
+ * 贵族关联的称号简介（#1957）：只带展示要用的几列
  *
- * 「专属状态」不走这里 —— 它从 `NobleTierConfig.statusIds` 关联真实 `statuses` 快照取数，
- * 客户端零决策；这里只承载「商城折扣以外的称号 / 特效」两段纯展示文案。
+ * 完整的称号配置在快照 `titles` 段（`titleLevels`），需要动画 / 属性时按 id 去那边查。
  */
-export interface NoblePrivilegeCard {
+export interface NobleTitleBrief {
+  id: number;
+  label: string;
+  description: string;
+  /** 名牌动画资源目录（resources 相对路径；展示卡 / 预览可用） */
+  animation: string;
+}
+
+/**
+ * 贵族关联的特效记录（#1957）：`effects` 表一行的对外形状（camelCase）
+ *
+ * 与技能 / 状态里嵌的特效对象同源（服务端 EffectDto）；转成引擎可播的
+ * `SkillEffectConfig` 走 `toSkillEffect`（同一套转换，不另写一份）。
+ */
+export interface NobleEffectRecord {
+  id: number;
+  /** 显示名（展示卡用） */
   name: string;
-  tag: string;
-  effect: string;
-  tip: string;
+  resource: string;
+  action: string;
+  playMode: string;
+  duration: number;
+  layer: string;
+  offsets: Array<{ x: number; y: number }>;
+  scale: number;
+}
+
+/**
+ * 折扣倍率 → 展示文案（#1957）：0.9 → 「9 折」、0.85 → 「8.5 折」；不打折返回空串
+ *
+ * 与服务端 `nobleDiscountLabel` 同一口径（数字唯一真相在库，文案两端现算）。
+ */
+export function nobleDiscountLabel(discount: number): string {
+  const value = Number(discount);
+  if (!Number.isFinite(value) || value <= 0 || value >= 1) return "";
+  const fold = Math.round(value * 100) / 10;
+  return `${String(fold)} 折`;
 }
 
 /**

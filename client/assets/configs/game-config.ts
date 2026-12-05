@@ -4,7 +4,7 @@ import type { TitleAcquireChannel, TitleAttributes, TitleLevelConfig } from "../
 import type { SoulAttributes, SoulLevelConfig } from "../types/soul";
 import type { RankAttributes, RankLevelConfig } from "../types/rank";
 import type { RebirthStageConfig } from "../types/rebirth";
-import type { NoblePrivilegeCard, NobleProgress, NobleTierConfig } from "../types/noble";
+import type { NobleEffectRecord, NobleProgress, NobleTitleBrief, NobleTierConfig } from "../types/noble";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
 import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
@@ -789,14 +789,34 @@ export function nextRebirthStage(reborn: number): RebirthStageConfig | null {
  */
 export const nobleTiers: NobleTierConfig[] = [];
 
-/** 快照里的特权卡 → 客户端展示卡（缺字段补空串；运营没配 = 四段全空，UI 不显示这一项） */
-function normalizeNoblePrivilege(raw: NoblePrivilegeCard | null | undefined): NoblePrivilegeCard {
-  const source: Partial<NoblePrivilegeCard> = raw ?? {};
+/** 快照里的称号关联 → 展示简介（缺字段兜底；服务端没展开 / 已删 = null） */
+function normalizeNobleTitle(raw: NobleTitleBrief | null | undefined): NobleTitleBrief | null {
+  if (!raw || typeof raw !== "object") return null;
   return {
-    name: String(source.name ?? ""),
-    tag: String(source.tag ?? ""),
-    effect: String(source.effect ?? ""),
-    tip: String(source.tip ?? ""),
+    id: Math.max(0, Math.floor(Number(raw.id) || 0)),
+    label: String(raw.label ?? ""),
+    description: String(raw.description ?? ""),
+    animation: String(raw.animation ?? ""),
+  };
+}
+
+/** 快照里的特效关联 → 展示记录（缺字段兜底；服务端没展开 / 已删 = null） */
+function normalizeNobleEffect(raw: NobleEffectRecord | null | undefined): NobleEffectRecord | null {
+  if (!raw || typeof raw !== "object") return null;
+  const resource = String(raw.resource ?? "");
+  if (!resource) return null;
+  return {
+    id: Math.max(0, Math.floor(Number(raw.id) || 0)),
+    name: String(raw.name ?? ""),
+    resource,
+    action: String(raw.action ?? ""),
+    playMode: String(raw.playMode ?? "loop"),
+    duration: Math.max(0, Number(raw.duration) || 0),
+    layer: String(raw.layer ?? "over"),
+    offsets: Array.isArray(raw.offsets)
+      ? raw.offsets.map((item) => ({ x: Number(item?.x) || 0, y: Number(item?.y) || 0 }))
+      : [],
+    scale: Number(raw.scale) > 0 ? Number(raw.scale) : 1,
   };
 }
 
@@ -817,9 +837,12 @@ export function applyNobleRows(rows: NobleRow[]): void {
       icon: String(row.icon ?? ""),
       threshold: Math.max(0, Math.floor(row.threshold)),
       statusIds: Array.isArray(row.statusIds) ? row.statusIds.map(String) : [],
-      discount: String(row.discount ?? ""),
-      titlePrivilege: normalizeNoblePrivilege(row.titlePrivilege as NoblePrivilegeCard | null | undefined),
-      effectPrivilege: normalizeNoblePrivilege(row.effectPrivilege as NoblePrivilegeCard | null | undefined),
+      // 折扣倍率（#1957）：0.9 = 9 折；坏值按 0（不打折），文案由 nobleDiscountLabel 现算
+      discount: Number(row.discount) > 0 ? Number(row.discount) : 0,
+      titleId: Math.max(0, Math.floor(Number(row.titleId) || 0)),
+      effectId: Math.max(0, Math.floor(Number(row.effectId) || 0)),
+      title: normalizeNobleTitle(row.title as NobleTitleBrief | null | undefined),
+      effect: normalizeNobleEffect(row.effect as NobleEffectRecord | null | undefined),
     });
   }
   // 服务端已按 threshold, id 升序下发；这里再排一次，只防手工改库把顺序写乱
@@ -1974,7 +1997,7 @@ export const skillTargetTypeLabels: Record<SkillTargetType, string> = {
  *   坏配置演得不对可以接受，演不出来或者播不停不行；
  * - **空资源返回 undefined**：引用的记录被删 / 资源清空时当作没配。
  */
-function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffectConfig | undefined {
+export function toSkillEffect(row: SkillEffectSeedLike | null | undefined): SkillEffectConfig | undefined {
   const resource = String(row?.resource ?? "").trim();
   if (!resource) return undefined;
   const raw = Array.isArray(row?.offsets) ? row!.offsets : [];
@@ -2528,8 +2551,12 @@ export function mallGoodCategoryOf(id: string): string | null {
  *
  * 与服务端成交口径一致（扣款用的就是上架时的 `price`）。快照没到返回 0 并 warn 一次 ——
  * 不在这里兜一个「出厂价」，那等于又在客户端存一份价格。
+ *
+ * `nobleDiscount`（#1957）：当前贵族档的折扣倍率（0.9 = 9 折），由调用方从角色档传入
+ * （角色 `nobleDiscount` 来自服务端注入，本模块不反向依赖存储层）。**展示价 = 实扣价**：
+ * 服务端结算同一条 `floor(price × discount)`，两边不会对不上；不打折传 0。
  */
-export function getMallPrice(good: Goods): number {
+export function getMallPrice(good: Goods, nobleDiscount = 0): number {
   const row = mallGoods.get(good.id ?? "");
   if (!row) {
     if (!warnedMissing) {
@@ -2538,7 +2565,8 @@ export function getMallPrice(good: Goods): number {
     }
     return 0;
   }
-  return row.price;
+  if (!(nobleDiscount > 0 && nobleDiscount < 1)) return row.price;
+  return Math.max(1, Math.floor(row.price * nobleDiscount));
 }
 
 /** 取某件商品的购买等级（0 = 不限；未上架返回 Number.MAX_SAFE_INTEGER 让调用方按「禁购」处理） */

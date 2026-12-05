@@ -107,8 +107,8 @@ const NAV_GROUPS: NavBranch[] = [
         children: [
           { to: "/monsters", label: "怪物配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/skills", label: "技能配置", permission: PERMISSION.GAME_CONFIG_READ },
-          // 技能特效库（#1656）：独立记录，技能页按「动作伴随特效」引用（#1742）；放在技能配置旁边
-          { to: "/skill-effects", label: "技能特效", permission: PERMISSION.GAME_CONFIG_READ },
+          // 特效管理库（#1656）：独立记录，技能页按「动作伴随特效」引用（#1742）；放在技能配置旁边
+          { to: "/effects", label: "特效管理", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/statuses", label: "状态配置", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/combat-weights", label: "战斗力权重", permission: PERMISSION.GAME_CONFIG_READ },
         ],
@@ -131,7 +131,7 @@ const NAV_GROUPS: NavBranch[] = [
           { to: "/world-map", label: "世界地图", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/teleports", label: "传送点", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/npcs", label: "NPC 配置", permission: PERMISSION.GAME_CONFIG_READ },
-          { to: "/ui-effects", label: "特效管理", permission: PERMISSION.GAME_CONFIG_READ },
+          { to: "/ui-effects", label: "界面特效", permission: PERMISSION.GAME_CONFIG_READ },
           { to: "/audio", label: "音效配置", permission: PERMISSION.GAME_CONFIG_READ },
         ],
       },
@@ -358,7 +358,7 @@ export function Layout() {
     void ensureAtlasCatalog();
   }, []);
 
-  // 裸模对齐几何（#1656）：技能特效 / 特效挂点两个工作台都以裸模为参考物，
+  // 裸模对齐几何（#1656）：特效管理 / 特效挂点两个工作台都以裸模为参考物，
   // 而裸模位置有两份数据（库里的 `role:1|2` 覆盖客户端出厂值）。预拉一次让参考物
   // 与游戏同源，工作台挂载时读内存（读不到才是出厂值）。
   useEffect(() => {

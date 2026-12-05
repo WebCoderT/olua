@@ -640,6 +640,10 @@ export const uiTexts = {
   noble_dialog_status_tag: "状态 · 增益 · 稀有",
   noble_dialog_status_tip: "随贵族档自动生效，无需手动使用",
   noble_dialog_status_effect: "效果",
+  noble_dialog_title_tag: "称号 · 自动获得",
+  noble_dialog_title_tip: "达到档位自动进收藏；属性需在称号总览里激活（一次只能激活一个）",
+  noble_dialog_effect_tag: "特效 · 自动生效",
+  noble_dialog_effect_tip: "达到档位自动常驻播放，无需佩戴",
   /** 右栏底部 kv 与规则说明 */
   noble_dialog_tier_threshold: "本档门槛",
   noble_dialog_recharge_total: "累计充值额度",

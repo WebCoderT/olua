@@ -100,11 +100,18 @@ export function growthWearValue(
   kind: GrowthWearKind,
   slot: GrowthWearSlot,
   chain: GrowthChain,
+  /** 链外但已获得的档（#1957：贵族自动获得的称号），同样允许写入两个槽位 */
+  bonusKeys: GrowthChain = [],
 ): number {
   const progress = growthProgressOf(data, kind);
   // 进度为 0 = 这一阶都没获得 → 两个槽位都必须是 0（effective=0 只在「进度清零」时出现：
   // 属性侧 attributesOf(0) 查不到行被跳过，等于「没有加成」—— 这是唯一合法的 0 生效形态）
-  if (progress <= 0) return 0;
+  // 例外（#1957）：贵族自动获得的档链外但已获得，显式写进槽位的值原样放行
+  if (progress <= 0) {
+    const raw = data[GROWTH_WEAR_FIELD[kind][slot]];
+    const explicit = typeof raw === "number" && Number.isFinite(raw) ? Math.floor(raw) : 0;
+    return bonusKeys.includes(explicit) ? explicit : 0;
+  }
   const raw = data[GROWTH_WEAR_FIELD[kind][slot]];
   let value: number;
   if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0) {
@@ -120,6 +127,8 @@ export function growthWearValue(
   }
   // worn 允许 0（不佩戴）；0 在链上不存在，直接放行
   if (value <= 0) return slot === "worn" ? 0 : Math.max(1, progress);
+  // 贵族自动获得的档（#1957）：链外但已获得 —— 不参与链序比较，原样放行
+  if (bonusKeys.includes(value)) return value;
   const rawIndex = growthChainIndexOf(chain, value);
   const progressIndex = growthChainIndexOf(chain, progress);
   // 进度不在链上（运营把玩家的称号切走了渠道）时没有可比的先后 —— 放行原值，
@@ -142,11 +151,15 @@ export function materializeGrowthWear(
   data: Record<string, unknown>,
   titleChain: GrowthChain,
   soulChain: GrowthChain,
+  /** 称号线的链外已获得档（#1957：贵族自动获得）；可省略 = 没有贵族称号 */
+  titleBonusKeys: GrowthChain = [],
+  soulBonusKeys: GrowthChain = [],
 ): void {
   for (const kind of ["title", "soul"] as const) {
     const chain = kind === "title" ? titleChain : soulChain;
+    const bonusKeys = kind === "title" ? titleBonusKeys : soulBonusKeys;
     for (const slot of ["worn", "effective"] as const) {
-      data[GROWTH_WEAR_FIELD[kind][slot]] = growthWearValue(data, kind, slot, chain);
+      data[GROWTH_WEAR_FIELD[kind][slot]] = growthWearValue(data, kind, slot, chain, bonusKeys);
     }
   }
 }
@@ -162,6 +175,8 @@ export function growthWearRejectReason(
   level: number,
   progress: number,
   chain: GrowthChain,
+  /** 链外但已获得的档（#1957：贵族自动获得的称号），两个槽位都合法 */
+  bonusKeys: GrowthChain = [],
 ): string | null {
   if (slot === "effective" && level <= 0) {
     return "属性生效档不能为空：请先选择一个已获得的档位";
@@ -170,6 +185,8 @@ export function growthWearRejectReason(
     return "佩戴档位不合法";
   }
   if (level === 0) return null; // worn 的「不佩戴」
+  // 贵族自动获得的档（#1957）：链外但已获得 —— 只验存在性，不比链序
+  if (bonusKeys.includes(level)) return null;
   const targetIndex = growthChainIndexOf(chain, level);
   if (targetIndex < 0) {
     return `该档位不在成长链上，无法${slot === "worn" ? "佩戴" : "生效"}`;

@@ -1421,12 +1421,12 @@ export interface NobleRow {
   threshold: number;
   /** 该档生效的状态 id 列表（JSON 数组文本） */
   status_ids: string;
-  /** 商城折扣文案（#1951 设计稿 34，如「9 折」；空 = 无折扣） */
-  discount: string;
-  /** 专属称号特权卡（#1951，JSON 文本 name/tag/effect/tip；空 = 不显示） */
-  title_privilege: string;
-  /** 专属特效特权卡（#1951，JSON 文本 name/tag/effect/tip；空 = 不显示） */
-  effect_privilege: string;
+  /** 商城折扣倍率（0.9 = 9 折；0 / ≥1 = 不打折）：展示文案由数字现算，商城结算按它乘价 */
+  discount: number;
+  /** 该档自动获得的称号（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽 */
+  title_id: number;
+  /** 该档自动获得的特效（effects.id；0 = 不配）。达到档位自动常驻播放 */
+  effect_id: number;
   updated_at: number;
 }
 
@@ -2087,15 +2087,15 @@ export interface SkillRow {
 }
 
 /**
- * 技能特效记录（#1656）：`skill_effects` 表的一行
+ * 技能特效记录（#1656）：`effects` 表的一行
  *
  * 一条记录 = 一套特效图集 + 播放形态 + 8 方向偏移 + 缩放。技能行（`effect_id`）与状态行
  * （`statuses.effect_id`）都按记录 id 引用它，所以同一条特效可被多处复用。`offsets` 是 JSON
  * （`[{x,y} × 8]`，下标同 `client/assets/configs/animation.directions`）；全 0 存 `[]`，读侧用
- * `parseSkillEffectOffsets` 补定长。
+ * `parseEffectOffsets` 补定长。
  */
-export interface SkillEffectRow {
-  /** 自增主键（技能的伴随特效与状态的伴随特效共用，都按 id 引用；客户端不查表，配置快照里展开成完整对象） */
+export interface EffectRow {
+  /** 自增主键（特效管理唯一库：技能伴随特效、状态身上光、贵族外显全按 id 引用；客户端不查表，引用处展开成完整对象） */
   id: number;
   /** 显示名（运营填；列表与技能页下拉显示它） */
   name: string;
@@ -2141,7 +2141,7 @@ export interface StatusRow {
   /** 描述文案（后台可改） */
   description: string;
   /**
-   * 身上持续特效：关联的 `skill_effects` 记录 id（#1685；0 = 没配，只在图标栏显示）
+   * 身上持续特效：关联的 `effects` 记录 id（#1685；0 = 没配，只在图标栏显示）
    *
    * #1685 之前这是 `effect`（资源路径）+ `effect_hold_last` + 三个挂点列，状态自己一套口径；
    * 现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，与技能的伴随特效**同一个库**。

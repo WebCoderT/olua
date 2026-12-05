@@ -1,8 +1,12 @@
 /**
- * 贵族等级（#1798）的取值域与状态清单序列化
+ * 贵族等级（#1798 / #1957）的取值域与序列化
  *
  * `status_ids` 在库里是一列 JSON 文本（一行挂 1~N 个状态 id），读写两侧都走这里的
  * 同一对函数 —— 手拼 JSON 字符串必然在「坏数据怎么办」上分叉。
+ *
+ * #1957 起 discount 是**数字折扣倍率**（0.9 = 9 折，0 / 1 = 不打折），商城结算按它
+ * 乘价；title_id / effect_id 是真关联（自动获得的称号与特效），本文件提供折扣的
+ * 解析与「是否真的打折」判据。
  */
 
 /** 档位名 / 描述的最长长度 */
@@ -15,74 +19,41 @@ export const NOBLE_THRESHOLD_MAX = 1_000_000_000;
 /** 单档最多挂多少个状态（防御：一屏图标放不下，倍率相乘也容易失控） */
 export const NOBLE_STATUS_IDS_MAX = 20;
 
-/** 特权卡各段最长长度（名 / 类型标签 / 效果 / 说明） */
-export const NOBLE_PRIVILEGE_NAME_MAX = 64;
-export const NOBLE_PRIVILEGE_TAG_MAX = 64;
-export const NOBLE_PRIVILEGE_EFFECT_MAX = 160;
-export const NOBLE_PRIVILEGE_TIP_MAX = 160;
-/** 折扣文案最长长度（如「9 折」） */
-export const NOBLE_DISCOUNT_MAX = 32;
+/** 折扣倍率取值域（#1957）：(0, 1) 开区间才真的打折；0 = 没配，1 = 原价没意义 */
+export const NOBLE_DISCOUNT_MIN = 0;
+export const NOBLE_DISCOUNT_MAX = 1;
+/** 折扣最多几位小数（0.9 / 0.85 这一档粒度够运营用了） */
+export const NOBLE_DISCOUNT_DECIMALS = 2;
 
 /**
- * 贵族特权卡（#1951 设计稿 34）：管理端可配的一段展示文案
+ * 解析库里的折扣（#1957）：坏值 → 0，越界夹回 [0, 1]，最多两位小数
  *
- * 三档特权（专属称号 / 专属特效）各是一张卡；「专属状态」不走这里 —— 它从
- * `statusIds` 关联的真实 `statuses` 快照取数，客户端零决策。
+ * 读侧安静兜底，不让一条脏配置把商城结算带崩。
  */
-export interface NoblePrivilegeCard {
-  /** 名称（如「黄金贵族」） */
-  name: string;
-  /** 类型标签（如「称号 · 外显 · 史诗」） */
-  tag: string;
-  /** 效果 / 外显行（如「头顶名牌「黄金贵族」」） */
-  effect: string;
-  /** 底部说明（如「获得后自动佩戴，升档自动替换」） */
-  tip: string;
+export function parseNobleDiscount(raw: unknown): number {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return NOBLE_DISCOUNT_MIN;
+  const rounded = Math.round(value * 100) / 100;
+  if (rounded <= NOBLE_DISCOUNT_MIN) return NOBLE_DISCOUNT_MIN;
+  return Math.min(NOBLE_DISCOUNT_MAX, rounded);
 }
 
-/** 空特权卡（运营没配 = 这一项不显示，不回落假文案） */
-export function emptyNoblePrivilege(): NoblePrivilegeCard {
-  return { name: "", tag: "", effect: "", tip: "" };
+/** 折扣是否真的打折：只有 (0, 1) 开区间算数（0 = 没配，1 = 原价） */
+export function nobleDiscountActive(discount: number): boolean {
+  return discount > NOBLE_DISCOUNT_MIN && discount < NOBLE_DISCOUNT_MAX;
 }
 
-const privilegeMaxOf: Record<keyof NoblePrivilegeCard, number> = {
-  name: NOBLE_PRIVILEGE_NAME_MAX,
-  tag: NOBLE_PRIVILEGE_TAG_MAX,
-  effect: NOBLE_PRIVILEGE_EFFECT_MAX,
-  tip: NOBLE_PRIVILEGE_TIP_MAX,
-};
-
-/** 解析库里的特权卡 JSON：坏数据 / 空串 → 空卡（读侧安静跳过，不抛） */
-export function parseNoblePrivilege(raw: string): NoblePrivilegeCard {
-  const empty = emptyNoblePrivilege();
-  if (!raw) return empty;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch {
-    return empty;
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return empty;
-  const source = parsed as Record<string, unknown>;
-  for (const key of Object.keys(empty) as Array<keyof NoblePrivilegeCard>) {
-    const value = source[key];
-    if (typeof value === "string") empty[key] = value.slice(0, privilegeMaxOf[key]);
-  }
-  return empty;
-}
-
-/** 写入库前的序列化（按四个字段截断，保证存进去的一定是干净对象） */
-export function serializeNoblePrivilege(card: Partial<NoblePrivilegeCard> | undefined | null): string {
-  if (!card || typeof card !== "object") return "";
-  const clean = emptyNoblePrivilege();
-  const source = card as Record<string, unknown>;
-  for (const key of Object.keys(clean) as Array<keyof NoblePrivilegeCard>) {
-    const value = source[key];
-    if (typeof value === "string") clean[key] = value.slice(0, privilegeMaxOf[key]);
-  }
-  // 全空卡存空串（与「没配」同义，读侧统一回落空卡）
-  if (!clean.name && !clean.tag && !clean.effect && !clean.tip) return "";
-  return JSON.stringify(clean);
+/**
+ * 折扣倍率 → 展示文案（#1957）：0.9 → 「9 折」、0.85 → 「8.5 折」；不打折返回空串
+ *
+ * 数字唯一真相在库，文案两端（管理端 / 客户端）都现算，不存第二份。
+ */
+export function nobleDiscountLabel(discount: number): string {
+  if (!nobleDiscountActive(discount)) return "";
+  // 0.9 → "9"；0.85 → "8.5"：乘 10 去掉浮点尾巴后去掉多余的 0
+  const fold = Math.round(discount * 100) / 10;
+  const text = String(fold);
+  return `${text} 折`;
 }
 
 /**

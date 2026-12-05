@@ -143,7 +143,7 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/hud/BottomBar.ts", // 仅 createTip（功能预告）
   "client/assets/ui/components/hud/BottomNavButton.ts", // 仅 createErrorTip（未解锁提示）
   "client/assets/ui/components/hud/StatusIconBar.ts", // 每个状态一个图标，随战斗动态生灭
-  "client/assets/ui/components/hud/MonsterSelectIndicator.ts", // 选中特效（createSkillEffect，动态）
+  "client/assets/ui/components/hud/MonsterSelectIndicator.ts", // 选中特效（createEffect，动态）
   // RoleInfoBar：收养流程尺寸同步（#1829 场景实例收养）+ 其他玩家信息栏固定屏幕中心
   //（功能定位，防叠在本人信息栏上，非视觉样式）+ createTip；样式/本人定位全以 prefab 为准
   "client/assets/ui/components/hud/RoleInfoBar.ts",

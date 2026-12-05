@@ -60,6 +60,34 @@ export default class StatusManager {
   }
 
   /**
+   * 贵族常驻特效（#1957 自动生效）：占一个保留槽位，借状态身上特效的同一套挂点 / 跟随 / 朝向机制
+   *
+   * 它**不是状态**：不进 `expireAt`（没有图标、没有倒计时、不会被死亡 / 下线的
+   * `clearOfRole` 清掉 —— 服务端读时现算，配置变了下一帧自动换）。`record = null`
+   * 就是摘掉（降档 / 配置删了 / 还不是贵族）。
+   *
+   * 数据来自角色帧 `nobleEffect`（服务端 `nobleGrantOf` 与 HTTP 详情同源注入），
+   * 播放形态与 8 方向偏移全读记录，与技能伴随 / 状态身上光同一套口径。
+   */
+  static applyNoble(record: SkillEffectConfig | null) {
+    const same = JSON.stringify(record ?? null) === JSON.stringify(this.nobleRecord);
+    // 同一份记录且节点健在 → 复用在播的特效（升档才重建，别的帧不闪）
+    if (same && (record ? this.effectNodes.has(this.NOBLE_SLOT) : true)) return;
+    this.destroyEffect(this.NOBLE_SLOT);
+    this.nobleRecord = record;
+    if (record && record.resource) {
+      // ensureEffect 只读 config.effect；这里借同一份装载逻辑（layer / scale / 偏移 / 常驻播放）
+      this.ensureEffect(this.NOBLE_SLOT, { effect: record } as unknown as StatusConfig);
+    }
+  }
+
+  /** 贵族特效的保留槽位键（不与任何状态 id 相撞：真实 id 是数字串） */
+  private static readonly NOBLE_SLOT: StatusId = "__noble_effect";
+
+  /** 当前在播的贵族特效记录（null = 没挂；「没变就不重建」的判据） */
+  private static nobleRecord: SkillEffectConfig | null = null;
+
+  /**
    * 添加或刷新一个状态
    * 已存在时只刷新持续时间（从现在起重新计时），特效与图标保持不变
    */
@@ -204,6 +232,9 @@ export default class StatusManager {
   static reset() {
     for (const statusId of this.expireAt.keys()) this.destroyEffect(statusId);
     this.expireAt.clear();
+    // 贵族常驻特效（#1957）也一并摘掉：新场景由角色帧 / 读档重新挂
+    this.destroyEffect(this.NOBLE_SLOT);
+    this.nobleRecord = null;
     this.owner = null;
   }
 

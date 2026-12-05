@@ -16,17 +16,17 @@ import {
 import { PageMetaDto, PageQueryDto } from "../../../common/dto/api-envelope.dto";
 import { EFFECT_PLACEMENT_LIMITS } from "../../../common/constants/effect-placement";
 import {
-  SKILL_EFFECT_ACTION_MAX,
-  SKILL_EFFECT_DIRECTION_COUNT,
-  SKILL_EFFECT_DURATION_MAX,
-  SKILL_EFFECT_LAYER_LABELS,
-  SKILL_EFFECT_LAYER_VALUES,
-  SKILL_EFFECT_PLAY_MODE_LABELS,
-  SKILL_EFFECT_PLAY_MODE_VALUES,
-  SKILL_EFFECT_RESOURCE_PREFIX,
-  parseSkillEffectOffsets,
-} from "../../../common/constants/skill-effect";
-import { SkillEffectRow } from "../../../database/rows";
+  EFFECT_ACTION_MAX,
+  EFFECT_DIRECTION_COUNT,
+  EFFECT_DURATION_MAX,
+  EFFECT_LAYER_LABELS,
+  EFFECT_LAYER_VALUES,
+  EFFECT_PLAY_MODE_LABELS,
+  EFFECT_PLAY_MODE_VALUES,
+  EFFECT_RESOURCE_PREFIX,
+  parseEffectOffsets,
+} from "../../../common/constants/effect";
+import { EffectRow } from "../../../database/rows";
 
 /**
  * 技能特效记录（#1656）
@@ -55,7 +55,7 @@ import { SkillEffectRow } from "../../../database/rows";
  */
 
 /** 一个方向的偏移 */
-export class SkillEffectOffsetDto {
+export class EffectOffsetDto {
   @ApiPropertyOptional({ description: "水平偏移（像素，右为正）", minimum: -EFFECT_PLACEMENT_LIMITS.offsetMax, maximum: EFFECT_PLACEMENT_LIMITS.offsetMax })
   @IsOptional()
   @IsNumber({}, { message: "x 必须是数字" })
@@ -72,14 +72,14 @@ export class SkillEffectOffsetDto {
 }
 
 /** 管理端 / 客户端看到的一条特效记录 */
-export class SkillEffectDto {
+export class EffectDto {
   @ApiProperty({ description: "自增 id（技能的「动作伴随特效」与状态的身上特效都引用它；#1742）" })
   id: number;
 
   @ApiProperty({ description: "显示名（技能页下拉与列表显示它）" })
   name: string;
 
-  @ApiProperty({ description: `图集路径（resources 相对路径，不含扩展名；管理端只从 ${SKILL_EFFECT_RESOURCE_PREFIX} 选）` })
+  @ApiProperty({ description: `图集路径（resources 相对路径，不含扩展名；管理端只从 ${EFFECT_RESOURCE_PREFIX} 选）` })
   resource: string;
 
   @ApiProperty({
@@ -89,8 +89,8 @@ export class SkillEffectDto {
   action: string;
 
   @ApiProperty({
-    description: `播放形态：${SKILL_EFFECT_PLAY_MODE_VALUES.map((value) => `${value}（${SKILL_EFFECT_PLAY_MODE_LABELS[value]}）`).join(" / ")}`,
-    enum: SKILL_EFFECT_PLAY_MODE_VALUES,
+    description: `播放形态：${EFFECT_PLAY_MODE_VALUES.map((value) => `${value}（${EFFECT_PLAY_MODE_LABELS[value]}）`).join(" / ")}`,
+    enum: EFFECT_PLAY_MODE_VALUES,
   })
   playMode: string;
 
@@ -98,16 +98,16 @@ export class SkillEffectDto {
   duration: number;
 
   @ApiProperty({
-    description: `层级：${SKILL_EFFECT_LAYER_VALUES.map((value) => `${value}（${SKILL_EFFECT_LAYER_LABELS[value]}）`).join(" / ")}`,
-    enum: SKILL_EFFECT_LAYER_VALUES,
+    description: `层级：${EFFECT_LAYER_VALUES.map((value) => `${value}（${EFFECT_LAYER_LABELS[value]}）`).join(" / ")}`,
+    enum: EFFECT_LAYER_VALUES,
   })
   layer: string;
 
   @ApiProperty({
-    description: `8 方向偏移（定长 ${SKILL_EFFECT_DIRECTION_COUNT} 项，下标 = 上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上）`,
-    type: [SkillEffectOffsetDto],
+    description: `8 方向偏移（定长 ${EFFECT_DIRECTION_COUNT} 项，下标 = 上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上）`,
+    type: [EffectOffsetDto],
   })
-  offsets: SkillEffectOffsetDto[];
+  offsets: EffectOffsetDto[];
 
   @ApiProperty({ description: "等比缩放（1 = 原始尺寸；0.1 ~ 10）" })
   scale: number;
@@ -121,8 +121,8 @@ export class SkillEffectDto {
   @ApiPropertyOptional({ description: "被多少个技能 / 状态引用（列表页用；详情 / 客户端配置里不带）" })
   refCount?: number;
 
-  static from(row: SkillEffectRow, refCount?: number): SkillEffectDto {
-    const dto = new SkillEffectDto();
+  static from(row: EffectRow, refCount?: number): EffectDto {
+    const dto = new EffectDto();
     dto.id = row.id;
     dto.name = row.name;
     dto.resource = row.resource;
@@ -130,7 +130,7 @@ export class SkillEffectDto {
     dto.playMode = row.play_mode;
     dto.duration = Number(row.duration) || 0;
     dto.layer = row.layer;
-    dto.offsets = parseSkillEffectOffsets(row.offsets);
+    dto.offsets = parseEffectOffsets(row.offsets);
     dto.scale = Number(row.scale) > 0 ? Number(row.scale) : 1;
     dto.note = row.note;
     dto.updatedAt = row.updated_at;
@@ -140,7 +140,7 @@ export class SkillEffectDto {
 }
 
 /** 特效列表查询入参 */
-export class SkillEffectQueryDto extends PageQueryDto {
+export class EffectQueryDto extends PageQueryDto {
   @ApiPropertyOptional({ description: "关键字：模糊匹配名称与资源路径" })
   @IsOptional()
   @IsString({ message: "关键字必须是字符串" })
@@ -148,13 +148,13 @@ export class SkillEffectQueryDto extends PageQueryDto {
 }
 
 /** 特效分页结果 */
-export class SkillEffectPageDto extends PageMetaDto {
-  @ApiProperty({ description: "当前页的特效记录", type: [SkillEffectDto] })
-  list: SkillEffectDto[];
+export class EffectPageDto extends PageMetaDto {
+  @ApiProperty({ description: "当前页的特效记录", type: [EffectDto] })
+  list: EffectDto[];
 }
 
 /** 编辑特效入参（**部分更新**：只改请求体里出现的字段） */
-export class UpdateSkillEffectDto {
+export class UpdateEffectDto {
   @ApiPropertyOptional({ description: "显示名（≤50 字）", maxLength: 50 })
   @IsOptional()
   @IsString({ message: "名称必须是字符串" })
@@ -162,7 +162,7 @@ export class UpdateSkillEffectDto {
   name?: string;
 
   @ApiPropertyOptional({
-    description: `图集路径（≤200 字；必须落在 effect/ 下，管理端只列 ${SKILL_EFFECT_RESOURCE_PREFIX}）`,
+    description: `图集路径（≤200 字；必须落在 effect/ 下，管理端只列 ${EFFECT_RESOURCE_PREFIX}）`,
     maxLength: 200,
   })
   @IsOptional()
@@ -171,41 +171,41 @@ export class UpdateSkillEffectDto {
   resource?: string;
 
   @ApiPropertyOptional({
-    description: `动作分组（#1726；≤${SKILL_EFFECT_ACTION_MAX} 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）`,
-    maxLength: SKILL_EFFECT_ACTION_MAX,
+    description: `动作分组（#1726；≤${EFFECT_ACTION_MAX} 字，只允许字母 / 数字 / 下划线 / 连字符；空串 = 整包播）`,
+    maxLength: EFFECT_ACTION_MAX,
   })
   @IsOptional()
   @IsString({ message: "动作分组必须是字符串" })
-  @MaxLength(SKILL_EFFECT_ACTION_MAX, { message: `动作分组不能超过 ${SKILL_EFFECT_ACTION_MAX} 字` })
+  @MaxLength(EFFECT_ACTION_MAX, { message: `动作分组不能超过 ${EFFECT_ACTION_MAX} 字` })
   action?: string;
 
-  @ApiPropertyOptional({ description: "播放形态", enum: SKILL_EFFECT_PLAY_MODE_VALUES })
+  @ApiPropertyOptional({ description: "播放形态", enum: EFFECT_PLAY_MODE_VALUES })
   @IsOptional()
-  @IsIn(SKILL_EFFECT_PLAY_MODE_VALUES, { message: `playMode 必须是 ${SKILL_EFFECT_PLAY_MODE_VALUES.join(" / ")} 之一` })
+  @IsIn(EFFECT_PLAY_MODE_VALUES, { message: `playMode 必须是 ${EFFECT_PLAY_MODE_VALUES.join(" / ")} 之一` })
   playMode?: string;
 
-  @ApiPropertyOptional({ description: `持续时长（秒；0 = 跟施法动作；上限 ${SKILL_EFFECT_DURATION_MAX}）`, minimum: 0, maximum: SKILL_EFFECT_DURATION_MAX })
+  @ApiPropertyOptional({ description: `持续时长（秒；0 = 跟施法动作；上限 ${EFFECT_DURATION_MAX}）`, minimum: 0, maximum: EFFECT_DURATION_MAX })
   @IsOptional()
   @IsNumber({}, { message: "duration 必须是数字" })
   @Min(0, { message: "duration 不能小于 0" })
-  @Max(SKILL_EFFECT_DURATION_MAX, { message: `duration 不能大于 ${SKILL_EFFECT_DURATION_MAX} 秒` })
+  @Max(EFFECT_DURATION_MAX, { message: `duration 不能大于 ${EFFECT_DURATION_MAX} 秒` })
   duration?: number;
 
-  @ApiPropertyOptional({ description: "层级", enum: SKILL_EFFECT_LAYER_VALUES })
+  @ApiPropertyOptional({ description: "层级", enum: EFFECT_LAYER_VALUES })
   @IsOptional()
-  @IsIn(SKILL_EFFECT_LAYER_VALUES, { message: `layer 必须是 ${SKILL_EFFECT_LAYER_VALUES.join(" / ")} 之一` })
+  @IsIn(EFFECT_LAYER_VALUES, { message: `layer 必须是 ${EFFECT_LAYER_VALUES.join(" / ")} 之一` })
   layer?: string;
 
   @ApiPropertyOptional({
-    description: `8 方向偏移（整份替换；最多 ${SKILL_EFFECT_DIRECTION_COUNT} 项，缺项按 0）`,
-    type: [SkillEffectOffsetDto],
+    description: `8 方向偏移（整份替换；最多 ${EFFECT_DIRECTION_COUNT} 项，缺项按 0）`,
+    type: [EffectOffsetDto],
   })
   @IsOptional()
   @IsArray({ message: "offsets 必须是数组" })
-  @ArrayMaxSize(SKILL_EFFECT_DIRECTION_COUNT, { message: `offsets 最多 ${SKILL_EFFECT_DIRECTION_COUNT} 项` })
+  @ArrayMaxSize(EFFECT_DIRECTION_COUNT, { message: `offsets 最多 ${EFFECT_DIRECTION_COUNT} 项` })
   @ValidateNested({ each: true })
-  @Type(() => SkillEffectOffsetDto)
-  offsets?: SkillEffectOffsetDto[];
+  @Type(() => EffectOffsetDto)
+  offsets?: EffectOffsetDto[];
 
   @ApiPropertyOptional({
     description: `等比缩放（${EFFECT_PLACEMENT_LIMITS.scaleMin} ~ ${EFFECT_PLACEMENT_LIMITS.scaleMax}；1 = 原始尺寸）`,
@@ -226,20 +226,20 @@ export class UpdateSkillEffectDto {
 }
 
 /** 新建特效入参：名称 / 资源必填，其余取默认值 */
-export class CreateSkillEffectDto extends UpdateSkillEffectDto {
+export class CreateEffectDto extends UpdateEffectDto {
   @ApiProperty({ description: "显示名（≤50 字）", maxLength: 50 })
   @IsString({ message: "名称必须是字符串" })
   @MaxLength(50, { message: "名称不能超过 50 字" })
   declare name: string;
 
-  @ApiProperty({ description: `图集路径（必须落在 effect/ 下，管理端只列 ${SKILL_EFFECT_RESOURCE_PREFIX}）`, maxLength: 200 })
+  @ApiProperty({ description: `图集路径（必须落在 effect/ 下，管理端只列 ${EFFECT_RESOURCE_PREFIX}）`, maxLength: 200 })
   @IsString({ message: "资源必须是字符串" })
   @MaxLength(200, { message: "资源路径不能超过 200 字" })
   declare resource: string;
 }
 
 /** 删除结果 */
-export class SkillEffectDeletedDto {
+export class EffectDeletedDto {
   @ApiProperty({ description: "被删掉的记录 id" })
   @IsInt()
   id: number;

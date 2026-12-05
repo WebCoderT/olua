@@ -71,6 +71,16 @@ export class NobleRepository {
     );
   }
 
+  /** 哪些贵族档引用了某个称号（删称号前拒删并点名用；#1957） */
+  findByTitleId(titleId: number): NobleRow[] {
+    return this.db.all<NobleRow>("SELECT * FROM nobles WHERE title_id = ? ORDER BY id ASC", [titleId]);
+  }
+
+  /** 哪些贵族档引用了某条特效（删特效前拒删并点名用；#1957） */
+  findByEffectId(effectId: number): NobleRow[] {
+    return this.db.all<NobleRow>("SELECT * FROM nobles WHERE effect_id = ? ORDER BY id ASC", [effectId]);
+  }
+
   /** 哪些贵族档引用了某个状态 id（删状态前拒删并点名用；`json_each` 是 SQLite 内置的） */
   findByStatusId(statusId: string): NobleRow[] {
     return this.db.all<NobleRow>(
@@ -81,11 +91,11 @@ export class NobleRepository {
 
   insert(row: NobleRow): void {
     this.db.run(
-      `INSERT INTO nobles (id, label, description, icon, threshold, status_ids, discount, title_privilege, effect_privilege, updated_at)
+      `INSERT INTO nobles (id, label, description, icon, threshold, status_ids, discount, title_id, effect_id, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id, row.label, row.description, row.icon, row.threshold, row.status_ids,
-        row.discount, row.title_privilege, row.effect_privilege, row.updated_at,
+        row.discount, row.title_id, row.effect_id, row.updated_at,
       ],
     );
   }
@@ -93,11 +103,11 @@ export class NobleRepository {
   update(row: NobleRow): { changes: number } {
     return this.db.execute(
       `UPDATE nobles SET label = ?, description = ?, icon = ?, threshold = ?, status_ids = ?,
-        discount = ?, title_privilege = ?, effect_privilege = ?, updated_at = ?
+        discount = ?, title_id = ?, effect_id = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.label, row.description, row.icon, row.threshold, row.status_ids,
-        row.discount, row.title_privilege, row.effect_privilege, row.updated_at, row.id,
+        row.discount, row.title_id, row.effect_id, row.updated_at, row.id,
       ],
     );
   }

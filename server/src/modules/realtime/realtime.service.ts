@@ -5,6 +5,7 @@ import { STATUS_CODES, type IncomingMessage, type Server as HttpServer } from "n
 import type { Duplex } from "node:stream";
 import { WebSocket, WebSocketServer, type RawData } from "ws";
 import { BizCode } from "../../common/constants/biz-code";
+import { nobleGrantOf } from "../../common/runtime-config-cache";
 import { EVENT_TYPE } from "../../common/constants/event-type";
 import { ZONE_STATUS } from "../../common/constants/zone-status";
 import type { ApiEnvelope, AuthenticatedUser } from "../../common/interfaces/api-envelope.interface";
@@ -958,6 +959,8 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         ...(typeof data.titleEffective === "number" && Number.isFinite(data.titleEffective) ? { titleEffective: Math.max(0, Math.floor(data.titleEffective)) } : {}),
         ...(typeof data.soulWorn === "number" && Number.isFinite(data.soulWorn) ? { soulWorn: Math.max(0, Math.floor(data.soulWorn)) } : {}),
         ...(typeof data.soulEffective === "number" && Number.isFinite(data.soulEffective) ? { soulEffective: Math.max(0, Math.floor(data.soulEffective)) } : {}),
+        // 贵族自动获得（#1957）：与 HTTP 详情接口同一份注入（nobleGrantOf），两处不会漂
+        ...nobleGrantOf(Math.max(0, Math.floor(Number(row.recharge_total) || 0))),
         // 技能点（#828）：升级在本进程结算，帧不带的活面板会停在旧点数
         skillPoints: skillPointsOf(data.skillPoints),
         // 属性点与四维（#833）：同上 —— 升级给点、另一台设备加点，两件事都得让这一端看见

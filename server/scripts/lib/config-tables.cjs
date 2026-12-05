@@ -100,7 +100,7 @@ const CONFIG_TABLES = Object.freeze([
   "runtime_params",
   // 技能特效库（#1656）：一条记录 = 一套特效 + 类别 + 8 方向偏移。运营调的挂点要跟着 git 走；
   // 技能行按五个槽位引用它，所以它必须排在 skills 前面导出（导入时技能引用才查得到记录）
-  "skill_effects",
+  "effects",
   "skills",
   "souls",
   "statuses",

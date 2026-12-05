@@ -1,6 +1,7 @@
 import NetDiagnostics from "./NetDiagnostics";
 import RealtimeClient from "./RealtimeClient";
 import { RealtimeStatus } from "./RealtimeClient";
+import type { NobleEffectRecord } from "../../../types/noble";
 
 /**
  * 战斗指令通道（#34：伤害结算上移服务端，客户端改为发指令 / 收结果）
@@ -690,10 +691,17 @@ export interface RoleAuthorityUpdate {
    * 可选（老服务端不带）：缺键时保持本地值 —— 老档读档时已按回落规则兜过底。
    * 外显渲染读 `titleWorn` / `soulWorn`（0 = 隐藏），属性跟服务端重算值走。
    */
-  titleWorn?: number;
-  titleEffective?: number;
-  soulWorn?: number;
-  soulEffective?: number;
+    titleWorn?: number;
+    titleEffective?: number;
+    soulWorn?: number;
+    soulEffective?: number;
+    /**
+     * 贵族自动获得（#1957，读时现算）：称号进收藏合法域、特效常驻播放、折扣展示口径。
+     * 与 HTTP 详情接口同一份注入（服务端 `nobleGrantOf`）；可选（老服务端不带时保持本地值）。
+     */
+    nobleTitle?: number;
+    nobleEffect?: NobleEffectRecord;
+    nobleDiscount?: number;
   /**
    * 剩余技能点（#828）：升级结算发生在实时进程，帧不带它面板会停在旧点数
    * （点了却被服务端接受 —— 服务端按库里的余额判，看起来像「面板算错了」）

@@ -401,7 +401,7 @@ const REPO_EDGES = {
   // 技能特效库（#1656）：**纯表现**，只有 game-config 读写（管理端页 + 进图快照）。
   // 服务端不参与任何特效计算 —— 播什么、播多久、往哪偏都由客户端按这份配置演，
   // 所以没有第二个域该连它（连 realtime 都不该：谁连它谁就有机会把表现当规则）。
-  "database/repositories/skill-effect.repository.ts": ["modules/game-config"],
+  "database/repositories/effect.repository.ts": ["modules/game-config"],
   // 怪物技能挂载（#372）：game-config 管挂载清单（整份替换），realtime 的 AI 读它决定放哪些技能
   "database/repositories/monster-skill.repository.ts": ["modules/game-config", "modules/realtime"],
   // 帮会（#388）：社交域独占三张表的读写（管理端控制器也在 social 域内，不额外开边）。

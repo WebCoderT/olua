@@ -1015,4 +1015,20 @@ export const BizCode = {
   /** 今日在该奖池的抽奖次数已用完（`daily_limit` 配了限抽且抽满） */
   LOTTERY_DAILY_FULL: 20047,
   //#endregion
+
+  //#region 贵族真关联（#1957）
+  /**
+   * 称号还被贵族档引用，不能删（#1957）
+   *
+   * 与 `STATUS_IN_USE_BY_NOBLE` 同一口径：删掉之后贵族档里会留下一条查不到配置的
+   * 称号 id，那档玩家的「自动获得称号」会静默消失。消息里点名是哪些档。
+   */
+  TITLE_IN_USE_BY_NOBLE: 50167,
+  /**
+   * 特效还被贵族档引用，不能删（#1957）
+   *
+   * 与 `SKILL_EFFECT_IN_USE` 同一口径（消息里一起点名技能 / 状态 / 贵族档）。
+   */
+  EFFECT_IN_USE_BY_NOBLE: 50168,
+  //#endregion
 } as const;

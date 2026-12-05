@@ -5,7 +5,8 @@ import StorageManager from "../../core/StorageManager";
 import UiHelper from "../../helpers/UiHelper";
 import HoverTipManager from "../../core/HoverTipManager";
 import { nobleProgress, nobleTiers, statuses } from "../../../configs/game-config";
-import type { NoblePrivilegeCard, NobleTierConfig } from "../../../types/noble";
+import type { NobleEffectRecord, NobleTierConfig, NobleTitleBrief } from "../../../types/noble";
+import { nobleDiscountLabel } from "../../../types/noble";
 import type { StatusBadge, StatusId } from "../../../types/status";
 import { nobleDialogLayout, noblePrivilegeLayout } from "../../../configs/noble";
 import { getText } from "../../../configs/texts";
@@ -204,10 +205,13 @@ export default class NobleDialog {
 
   /** 右栏四项特权 + 门槛/累计 kv + 规则说明 */
   private renderPrivileges(view: NobleBody, tier: NobleTierConfig | null, value: number) {
-    if (view.discountLabel) view.discountLabel.string = tier?.discount || getText("noble_dialog_no_discount");
+    // 折扣展示由数字现算（#1957：数字唯一真相在库，「9 折」不再是第二份文案）
+    if (view.discountLabel) {
+      view.discountLabel.string = nobleDiscountLabel(tier?.discount ?? 0) || getText("noble_dialog_no_discount");
+    }
     this.renderStatusCard(view, tier);
-    this.renderPrivilegeCard(view, view.titleSlot, tier?.titlePrivilege);
-    this.renderPrivilegeCard(view, view.effectSlot, tier?.effectPrivilege);
+    this.renderTitleCard(view, view.titleSlot, tier?.title);
+    this.renderEffectCard(view, view.effectSlot, tier?.effect);
     if (view.thresholdLabel) {
       view.thresholdLabel.string = `${tier ? tier.threshold : nobleTiers[0]?.threshold ?? 0} 元`;
     }
@@ -235,16 +239,49 @@ export default class NobleDialog {
     }
   }
 
-  /** 专属称号 / 专属特效卡（管理端可配；空卡显示「未激活」） */
-  private renderPrivilegeCard(view: NobleBody, slot: Node | null, card: NoblePrivilegeCard | undefined) {
+  /**
+   * 称号 / 特效展示卡（#1957 起由真实关联自动生成，管理端不再手配文案）
+   *
+   * 两张卡共用一个绘制骨架（圆牌 + 首字 glyph + 悬停详情），只是数据源与文案键不同：
+   * 称号卡读 `titles.id` 的简介（名称 / 描述），特效卡读 `effects.id` 的记录（名称 / 资源）。
+   * 没关联（或关联行被删）显示「未激活」，与 #1951 手配卡为空时的口径一致。
+   */
+  private renderTitleCard(view: NobleBody, slot: Node | null, title: NobleTitleBrief | null | undefined) {
     if (!slot) return;
     clearChildren(slot);
-    if (!card || !card.name) {
+    if (!title || !title.label) {
       slot.addChild(this.inactiveLabel("noble_priv_inactive"));
       return;
     }
-    const glyph = Array.from(card.name)[0] ?? "贵";
-    // 特权卡没有真实 status 配置：构造一个只用于图标绘制的临时 StatusBadge（图标走 glyph 文字更稳）
+    slot.addChild(
+      this.makePrivilegeIcon(title.label, {
+        title: title.label,
+        rows: [getText("noble_dialog_title_tag"), title.description || "—"],
+        description: getText("noble_dialog_title_tip"),
+      }),
+    );
+  }
+
+  private renderEffectCard(view: NobleBody, slot: Node | null, effect: NobleEffectRecord | null | undefined) {
+    if (!slot) return;
+    clearChildren(slot);
+    const name = effect?.name || effect?.resource;
+    if (!effect || !name) {
+      slot.addChild(this.inactiveLabel("noble_priv_inactive"));
+      return;
+    }
+    slot.addChild(
+      this.makePrivilegeIcon(name, {
+        title: name,
+        rows: [getText("noble_dialog_effect_tag"), effect.resource],
+        description: getText("noble_dialog_effect_tip"),
+      }),
+    );
+  }
+
+  /** 特权卡图标（圆牌 + 名称首字 glyph + 悬停详情）；称号 / 特效两张卡共用 */
+  private makePrivilegeIcon(name: string, hover: { title: string; rows: string[]; description?: string }): Node {
+    const glyph = Array.from(name)[0] ?? "贵";
     const node = UiHelper.createNode("noble_priv_icon", new Vec2(), noblePrivilegeLayout.card.iconSize);
     node.addChild(
       GameUiHelper.createGlassPlate("noble_priv_plate", noblePrivilegeLayout.card.iconSize, noblePrivilegeLayout.card.radius),
@@ -252,12 +289,8 @@ export default class NobleDialog {
     node.addChild(
       UiHelper.createLabel("noble_priv_glyph", glyph, noblePrivilegeLayout.card.glyphColor, noblePrivilegeLayout.card.glyphFontSize, new Vec2(), noblePrivilegeLayout.card.glyphSize),
     );
-    bindPrivilegeHover(node, {
-      title: card.name,
-      rows: [card.tag, card.effect].filter(Boolean),
-      description: card.tip,
-    });
-    slot.addChild(node);
+    bindPrivilegeHover(node, hover);
+    return node;
   }
 
   private inactiveLabel(name: string): Node {

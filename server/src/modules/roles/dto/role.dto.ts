@@ -6,7 +6,7 @@ import { roleAttributeSourceOf, summarizeRoleAttributes } from "../../combat/rol
 import { decodeStoredRoleData } from "../role-data.util";
 import { normalizeBagForRead } from "../role-inventory";
 import { IsBoolean } from "class-validator";
-import { nextRebirthOf, rebirthRateOf } from "../../../common/runtime-config-cache";
+import { nextRebirthOf, nobleGrantOf, rebirthRateOf } from "../../../common/runtime-config-cache";
 import { totalLevelOf } from "../../../common/utils/rebirth.util";
 
 /** 下一转的预览（客户端弹窗显示「要多少级、转完几倍」用） */
@@ -149,6 +149,10 @@ export class RoleDto extends RoleSummaryDto {
     // 各自现算，这里只是把同一个数补到客户端要读的那格。
     const summary = summarizeRoleAttributes(roleAttributeSourceOf(row.level, dto.data));
     if (summary) dto.data.combat = summary.combat;
+    // 贵族自动获得（#1957，读时现算不落库）：称号进收藏、特效常驻播放、折扣给展示口径。
+    // 与实时帧同一份注入（nobleGrantOf），两处各算一份迟早漂。属性不在自动获得时生效 ——
+    // 玩家在称号总览里把生效槽切到它才生效（与其他称号同规则）。
+    Object.assign(dto.data, nobleGrantOf(Number(dto.data.rechargeTotal) || 0));
     return dto;
   }
 }

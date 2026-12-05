@@ -4420,7 +4420,7 @@
                 "equipmentVariant",
                 "growthScalar",
                 "skill",
-                "skillEffect",
+                "effect",
                 "status",
                 "zone",
                 "guild",
@@ -4731,7 +4731,7 @@
                 "equipmentVariant",
                 "growthScalar",
                 "skill",
-                "skillEffect",
+                "effect",
                 "status",
                 "zone",
                 "guild",
@@ -9000,10 +9000,10 @@
         ]
       }
     },
-    "/admin/skill-effects": {
+    "/admin/effects": {
       "get": {
         "description": "playMode：once（播一次） / loop（循环） / hold_last（播一遍停在尾帧）。\n\n`keyword` 模糊匹配名称 / 资源路径。列表带 `refCount`（被技能 / 状态的伴随特效引用了几处），删除前运营可以先看它是不是公共特效。\n\n`offsets` 是定长 8 项（下标：上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上），全 0 落库为 `[]`。\n\n**排序**：`sort` 取 `id` / `name` / `updatedAt`，`order` 取 asc / desc（默认最近更新在前）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:read`（查看养成配置；角色：超级管理员 / 管理员 / 只读观察员）",
-        "operationId": "adminSkillEffect.list",
+        "operationId": "adminEffect.list",
         "parameters": [
           {
             "name": "page",
@@ -9077,7 +9077,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/SkillEffectPageDto"
+                          "$ref": "#/components/schemas/EffectPageDto"
                         }
                       }
                     }
@@ -9099,25 +9099,25 @@
         "x-olua-audience": "admin",
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
-          "$ref": "#/components/schemas/SkillEffectPageDto"
+          "$ref": "#/components/schemas/EffectPageDto"
         },
         "x-olua-permissions": [
           "gameConfig:read"
         ],
         "x-olua-query-schema": {
-          "$ref": "#/components/schemas/SkillEffectQueryDto"
+          "$ref": "#/components/schemas/EffectQueryDto"
         }
       },
       "post": {
         "description": "`name` / `resource` 必填，其余取默认：`playMode = once`、`duration = 0`（跟施法动作）、`layer = over`、`offsets` 全 0、`scale = 1`。\n\n- `resource` 是 resources 相对路径（不带扩展名），管理端只从 effect/skill/ 选；\n- `offsets` 最多 8 项，缺项按 0；每项 x / y 都在 ±2000 内。\n\n建完在技能页的「动作伴随特效」下拉里就能选到（不再按类别限制，见 #1736）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
-        "operationId": "adminSkillEffect.create",
+        "operationId": "adminEffect.create",
         "parameters": [],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/CreateSkillEffectDto"
+                "$ref": "#/components/schemas/CreateEffectDto"
               }
             }
           }
@@ -9135,7 +9135,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/SkillEffectDto"
+                          "$ref": "#/components/schemas/EffectDto"
                         }
                       }
                     }
@@ -9157,17 +9157,17 @@
         "x-olua-audience": "admin",
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
-          "$ref": "#/components/schemas/SkillEffectDto"
+          "$ref": "#/components/schemas/EffectDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
         ]
       }
     },
-    "/admin/skill-effects/{id}": {
+    "/admin/effects/{id}": {
       "patch": {
         "description": "**部分更新**：只改请求体里出现的字段。\n\n- `offsets`：**整份替换**；不传则不改。可以只传改动过的那几个方向（缺项按 0），但传了就必须是完整意图 —— 客户端按 8 项取用。\n- id 不存在 → 404（`50154`）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
-        "operationId": "adminSkillEffect.update",
+        "operationId": "adminEffect.update",
         "parameters": [
           {
             "name": "id",
@@ -9184,7 +9184,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/UpdateSkillEffectDto"
+                "$ref": "#/components/schemas/UpdateEffectDto"
               }
             }
           }
@@ -9202,7 +9202,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/SkillEffectDto"
+                          "$ref": "#/components/schemas/EffectDto"
                         }
                       }
                     }
@@ -9224,7 +9224,7 @@
         "x-olua-audience": "admin",
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
-          "$ref": "#/components/schemas/SkillEffectDto"
+          "$ref": "#/components/schemas/EffectDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -9232,7 +9232,7 @@
       },
       "delete": {
         "description": "仍被技能 / 状态引用 → 409（`50155`），消息里列出是哪些技能；先到技能页把「动作伴随特效」清空再删。\n\n删除不可恢复（配置版本链里还能找回上一层）。\n\n---\n\n**鉴权**：管理端令牌（`admin`）。\n\n**所需权限**：`gameConfig:write`（修改养成配置；角色：超级管理员 / 管理员）",
-        "operationId": "adminSkillEffect.delete",
+        "operationId": "adminEffect.delete",
         "parameters": [
           {
             "name": "id",
@@ -9257,7 +9257,7 @@
                     {
                       "properties": {
                         "data": {
-                          "$ref": "#/components/schemas/SkillEffectDeletedDto"
+                          "$ref": "#/components/schemas/EffectDeletedDto"
                         }
                       }
                     }
@@ -9279,7 +9279,7 @@
         "x-olua-audience": "admin",
         "x-olua-data-nullable": false,
         "x-olua-data-schema": {
-          "$ref": "#/components/schemas/SkillEffectDeletedDto"
+          "$ref": "#/components/schemas/EffectDeletedDto"
         },
         "x-olua-permissions": [
           "gameConfig:write"
@@ -31123,7 +31123,7 @@
           }
         }
       },
-      "SkillEffectOffsetDto": {
+      "EffectOffsetDto": {
         "type": "object",
         "properties": {
           "x": {
@@ -31140,7 +31140,7 @@
           }
         }
       },
-      "SkillEffectDto": {
+      "EffectDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -31184,7 +31184,7 @@
             "description": "8 方向偏移（定长 8 项，下标 = 上 / 右上 / 右 / 右下 / 下 / 左下 / 左 / 左上）",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SkillEffectOffsetDto"
+              "$ref": "#/components/schemas/EffectOffsetDto"
             }
           },
           "scale": {
@@ -31303,7 +31303,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SkillEffectDto"
+                "$ref": "#/components/schemas/EffectDto"
               }
             ]
           },
@@ -31313,7 +31313,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SkillEffectDto"
+                "$ref": "#/components/schemas/EffectDto"
               }
             ]
           },
@@ -31974,7 +31974,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/SkillEffectDto"
+                "$ref": "#/components/schemas/EffectDto"
               }
             ]
           },
@@ -32174,7 +32174,7 @@
           "id"
         ]
       },
-      "SkillEffectPageDto": {
+      "EffectPageDto": {
         "type": "object",
         "properties": {
           "total": {
@@ -32196,7 +32196,7 @@
             "description": "当前页的特效记录",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SkillEffectDto"
+              "$ref": "#/components/schemas/EffectDto"
             }
           }
         },
@@ -32207,7 +32207,7 @@
           "list"
         ]
       },
-      "CreateSkillEffectDto": {
+      "CreateEffectDto": {
         "type": "object",
         "properties": {
           "name": {
@@ -32252,7 +32252,7 @@
             "description": "8 方向偏移（整份替换；最多 8 项，缺项按 0）",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SkillEffectOffsetDto"
+              "$ref": "#/components/schemas/EffectOffsetDto"
             }
           },
           "scale": {
@@ -32268,7 +32268,7 @@
           }
         }
       },
-      "UpdateSkillEffectDto": {
+      "UpdateEffectDto": {
         "type": "object",
         "properties": {
           "name": {
@@ -32313,7 +32313,7 @@
             "description": "8 方向偏移（整份替换；最多 8 项，缺项按 0）",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/SkillEffectOffsetDto"
+              "$ref": "#/components/schemas/EffectOffsetDto"
             }
           },
           "scale": {
@@ -32329,7 +32329,7 @@
           }
         }
       },
-      "SkillEffectDeletedDto": {
+      "EffectDeletedDto": {
         "type": "object",
         "properties": {
           "id": {
@@ -34871,31 +34871,6 @@
           "removed"
         ]
       },
-      "NoblePrivilegeDto": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "type": "string",
-            "description": "名称（如「黄金贵族」）",
-            "maxLength": 64
-          },
-          "tag": {
-            "type": "string",
-            "description": "类型标签（如「称号 · 外显 · 史诗」）",
-            "maxLength": 64
-          },
-          "effect": {
-            "type": "string",
-            "description": "效果 / 外显行（如「头顶名牌「黄金贵族」」）",
-            "maxLength": 160
-          },
-          "tip": {
-            "type": "string",
-            "description": "底部说明（如「获得后自动佩戴，升档自动替换」）",
-            "maxLength": 160
-          }
-        }
-      },
       "NobleDto": {
         "type": "object",
         "properties": {
@@ -34927,22 +34902,34 @@
             }
           },
           "discount": {
-            "type": "string",
-            "description": "商城折扣文案（如「9 折」；空 = 无折扣，设计稿 34）"
+            "type": "number",
+            "description": "商城折扣倍率（0.9 = 9 折；0 / 1 = 不打折）。服务端结算按它乘价，客户端展示「9 折」由数字现算"
           },
-          "titlePrivilege": {
-            "description": "专属称号特权卡（空 = 不显示，设计稿 34）",
+          "titleId": {
+            "type": "number",
+            "description": "该档自动获得的称号 id（titles.id；0 = 不配）。达到档位自动获得，属性仍走称号自己的激活槽"
+          },
+          "effectId": {
+            "type": "number",
+            "description": "该档自动获得的特效 id（effects.id；0 = 不配）。达到档位自动常驻播放"
+          },
+          "title": {
+            "description": "关联的称号记录（titleId = 0 或称号被删时为 null；展示由它自动生成）",
+            "nullable": true,
+            "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/NoblePrivilegeDto"
+                "$ref": "#/components/schemas/TitleDto"
               }
             ]
           },
-          "effectPrivilege": {
-            "description": "专属特效特权卡（空 = 不显示，设计稿 34）",
+          "effect": {
+            "description": "关联的特效记录（effectId = 0 或特效被删时为 null；展示由它自动生成）",
+            "nullable": true,
+            "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/NoblePrivilegeDto"
+                "$ref": "#/components/schemas/EffectDto"
               }
             ]
           },
@@ -34959,8 +34946,10 @@
           "threshold",
           "statusIds",
           "discount",
-          "titlePrivilege",
-          "effectPrivilege",
+          "titleId",
+          "effectId",
+          "title",
+          "effect",
           "updatedAt"
         ]
       },
@@ -35033,25 +35022,21 @@
             }
           },
           "discount": {
-            "type": "string",
-            "description": "商城折扣文案（如「9 折」；空 = 无折扣）",
-            "maxLength": 32
+            "type": "number",
+            "description": "商城折扣倍率（0.9 = 9 折；0 = 不打折；最多两位小数，不能大于 1）",
+            "minimum": 0,
+            "maximum": 1,
+            "example": 0.9
           },
-          "titlePrivilege": {
-            "description": "专属称号特权卡（空 = 不显示）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NoblePrivilegeDto"
-              }
-            ]
+          "titleId": {
+            "type": "number",
+            "description": "该档自动获得的称号 id（titles.id；0 = 不配；非 0 必须是已存在的称号）",
+            "minimum": 0
           },
-          "effectPrivilege": {
-            "description": "专属特效特权卡（空 = 不显示）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NoblePrivilegeDto"
-              }
-            ]
+          "effectId": {
+            "type": "number",
+            "description": "该档自动获得的特效 id（effects.id；0 = 不配；非 0 必须是已存在的特效）",
+            "minimum": 0
           }
         },
         "required": [
@@ -35092,25 +35077,20 @@
             }
           },
           "discount": {
-            "type": "string",
-            "description": "商城折扣文案（不传则不改）",
-            "maxLength": 32
+            "type": "number",
+            "description": "商城折扣倍率（不传则不改；0.9 = 9 折，0 = 不打折）",
+            "minimum": 0,
+            "maximum": 1
           },
-          "titlePrivilege": {
-            "description": "专属称号特权卡（不传则不改；传整份）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NoblePrivilegeDto"
-              }
-            ]
+          "titleId": {
+            "type": "number",
+            "description": "自动获得的称号 id（不传则不改；0 = 清空）",
+            "minimum": 0
           },
-          "effectPrivilege": {
-            "description": "专属特效特权卡（不传则不改；传整份）",
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/NoblePrivilegeDto"
-              }
-            ]
+          "effectId": {
+            "type": "number",
+            "description": "自动获得的特效 id（不传则不改；0 = 清空）",
+            "minimum": 0
           }
         }
       },
@@ -45174,7 +45154,7 @@
               "equipmentVariant",
               "growthScalar",
               "skill",
-              "skillEffect",
+              "effect",
               "status",
               "zone",
               "guild",
@@ -46107,7 +46087,7 @@
           }
         }
       },
-      "SkillEffectQueryDto": {
+      "EffectQueryDto": {
         "type": "object",
         "properties": {
           "page": {
