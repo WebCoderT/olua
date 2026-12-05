@@ -14,7 +14,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "guide_overlay",
+    "_name": "GuideOverlay",
     "_objFlags": 0,
     "_parent": null,
     "_children": [
