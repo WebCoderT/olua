@@ -129,6 +129,12 @@ const DYNAMIC_CONTENT = new Set([
   // RoleInfoBar：收养流程尺寸同步（#1829 场景实例收养）+ 其他玩家信息栏固定屏幕中心
   //（功能定位，防叠在本人信息栏上，非视觉样式）+ createTip；样式/本人定位全以 prefab 为准
   "client/assets/ui/components/hud/RoleInfoBar.ts",
+  // —— HUD 大件（#1935 期 2b）：静态骨架早已烘进 prefab（MessageLog #1224/#1361、
+  // QuestTracker #1632 批 4、SmallMap #1471/#1475）；残留调用全是动态行 / 交互态 / 缺件降级，
+  // 且 Game.scene 三处实例均已绑定，prefab 是主路径，代码里没有「运行时重拼一份静态骨架」——
+  "client/assets/ui/components/hud/MessageLog.ts", // 容量条/收起钮/消息行按数据画在 prefab 锚点；收起展开改尺寸位置=交互态（非样式）
+  "client/assets/ui/components/hud/QuestTracker.ts", // 任务行/溢出提示按数据生成；addHead 手拼段仅 prefab 缺件降级才走（view 存在时直接 return）
+  "client/assets/ui/components/hud/SmallMap.ts", // 底图平移/点位/路线/飘字/红点按数据逐帧写；createMapArea 旧工厂仅缺件降级；样式全在 prefab
 ]);
 
 function walk(dir, out = []) {
