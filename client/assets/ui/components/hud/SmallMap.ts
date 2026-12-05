@@ -112,7 +112,7 @@ export default class SmallMap extends Node {
   constructor(roleDisplay: RoleDisplay, mapNode: Node, entryPrefab: Prefab) {
     super("small_map");
     this.roleDisplay = roleDisplay;
-    // 小地图弹窗里「世界地图」按钮的回调：开世界地图总览（M 键同一条路，#1845）
+    // 小地图弹窗里「世界地图」按钮的回调：开世界地图总览（#1845；#1947 起 M 键改开小地图弹窗）
     this.mapPreviewDialog = new MapPreviewDialog(roleDisplay, () => this.openWorldMapDialog());
     // 世界地图总览：点「当前所在图」节点先关总览再开本图预览（两窗不叠）
     this.worldMapDialog = new WorldMapDialog(() => {
@@ -160,11 +160,6 @@ export default class SmallMap extends Node {
   /** 打开世界地图总览（#1423：三主城全图；本图预览由总览里点当前图节点进入） */
   private openWorldMapDialog() {
     this.worldMapDialog.open();
-  }
-
-  /** M 键开关世界地图总览（Game 全局监听转发；重复触发即关闭，与点击同一条路） */
-  toggleWorldMap() {
-    this.openWorldMapDialog();
   }
 
   /** Tab 键开关小地图弹窗（Game 全局监听转发；开着就关，关着就开） */
@@ -376,7 +371,7 @@ export default class SmallMap extends Node {
     if (!dotsNode) anchor.addChild(this.dotsGraphics.node);
     else if (!dotsNode.getComponent(Graphics)) dotsNode.addComponent(Graphics);
     // 点击地图区域打开小地图弹窗（#1845 用户口径：整图预览直达，左键寻路 / 右键传送；
-    // 世界地图总览 = 弹窗内「世界地图」按钮 / M 键 —— #1837 稿的「点地图面板开总览」被本轮推翻）
+    // 世界地图总览 = 弹窗内「世界地图」按钮 / rail「世界」入口 —— #1837 稿的「点地图面板开总览」被本轮推翻）
     bindPointerAction(this.dotsGraphics.node, () => this.mapPreviewDialog.open(), this);
   }
 
