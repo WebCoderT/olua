@@ -552,6 +552,14 @@ export class Game extends Component {
   private positionReportTimer = 0;
   /** 上次上报的位置（#324：与本次差量判「是否在移动」，随 pos 帧上报给互见广播） */
   private lastReportedPosition: { x: number; y: number } | null = null;
+  /**
+   * 上次上报判出的移动标记（#1983：决定下一拍的上报间隔）
+   *
+   * 远端插值只在采样点之间画直线——采样间隔多长，「切角」就有多远（#1983 排查的漂移主因）。
+   * 移动中按广播同频 10Hz 上报（渲染时刻 120ms 永远落在插值区，外插与周期卡顿一并消失）；
+   * 站立时 4Hz 足够（转身上报、AI 目标检测都不需要逐帧精度）。
+   */
+  private lastReportMoving = false;
   /** 窗口尺寸变化的取消监听函数（场景销毁时调用；只用来把相机拉回主角，不重排布局） */
   private offWindowResize: (() => void) | null = null;
   /** 引导进度订阅（#469：走完/跳过的那一刻补开聊天窗；离场退订） */
@@ -1278,16 +1286,27 @@ export class Game extends Component {
     }
   }
 
+  /** 上报节拍——移动中（秒，#1983）：10Hz 与广播同频，远端采样点间隔决定切角幅度 */
+  private static readonly REPORT_TICK_MOVING = 0.1;
+  /** 上报节拍——站立（秒）：4Hz，转身上报与 AI 目标检测够用 */
+  private static readonly REPORT_TICK_IDLE = 0.25;
+  /** 上报移动判据的最小差量（px）：两次上报间位移超过它算在移动 */
+  private static readonly REPORT_MOVE_EPSILON = 0.5;
+
   private reportPosition(deltaTime: number) {
     this.positionReportTimer += deltaTime;
-    if (this.positionReportTimer < 0.25) return;
+    // 节拍自适应（#1983）：上一拍判出移动就用 10Hz——广播 10Hz 增量转发，采样间隔
+    // 等于上报间隔，间隔越长远端插值「切角」越远（漂移主因）；站立回落 4Hz 省流量。
+    const tick = this.lastReportMoving ? Game.REPORT_TICK_MOVING : Game.REPORT_TICK_IDLE;
+    if (this.positionReportTimer < tick) return;
     this.positionReportTimer = 0;
     const role = StorageManager.findOnlineRole();
     const position = this.roleDisplay?.getWorldPosition();
     if (!role || !position) return;
     const moving = this.lastReportedPosition === null ||
-      Math.hypot(position.x - this.lastReportedPosition.x, position.y - this.lastReportedPosition.y) > 0.5;
+      Math.hypot(position.x - this.lastReportedPosition.x, position.y - this.lastReportedPosition.y) > Game.REPORT_MOVE_EPSILON;
     this.lastReportedPosition = { x: position.x, y: position.y };
+    this.lastReportMoving = moving;
     // 朝向一并上报（#1978）：方向是上报者声明的意图，别人屏幕上照着播 ——
     // 不再让每个观看者从快照差量各自反推（斜向分量 / 静止瞬间各自猜出不同方向）
     CombatChannel.sendPosition(role.onMap, position.x, position.y, role.hp, moving, this.roleDisplay?.facing ?? "");
