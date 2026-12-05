@@ -75,6 +75,8 @@ const FEATURES = {
   RebirthDialog: "system",
   WarSoulDialog: "system",
   NpcDialog: "system",
+  // 新手引导遮罩层（#1943：气泡静态骨架进 prefab；mask/frame Graphics 载体 + 气泡 + 两按钮）
+  GuideOverlay: "system",
 
   // 角色
   RoleInfoDialog: "role",

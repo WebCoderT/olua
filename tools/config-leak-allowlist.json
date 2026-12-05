@@ -679,6 +679,30 @@
       "rule": "tunable",
       "match": "{ scale: 0.3, color: T.surface[4], alpha: 130 },",
       "reason": "ORB_SKIN.sheen 第三层：同上，Graphics 绘制指令不进 prefab（#1572），颜色走 token（#1913）。"
+    },
+    {
+      "file": "ui/components/GuideOverlay.ts",
+      "rule": "cn",
+      "match": "prefab 未注入",
+      "reason": "#1943 引导遮罩 prefab 的 fail-fast 诊断（缺注入/缺节点/缺组件，同 DialogFrame.createDialog 先例）：只进开发者控制台，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/GuideOverlay.ts",
+      "rule": "cn",
+      "match": "prefab 缺节点",
+      "reason": "#1943 引导遮罩 prefab 的 fail-fast 诊断（缺注入/缺节点/缺组件，同 DialogFrame.createDialog 先例）：只进开发者控制台，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/GuideOverlay.ts",
+      "rule": "cn",
+      "match": "prefab 节点缺 Graphics",
+      "reason": "#1943 引导遮罩 prefab 的 fail-fast 诊断（缺注入/缺节点/缺组件，同 DialogFrame.createDialog 先例）：只进开发者控制台，玩家不可见，不是 UI 文案。"
+    },
+    {
+      "file": "ui/components/GuideOverlay.ts",
+      "rule": "cn",
+      "match": "prefab 节点缺 Label",
+      "reason": "#1943 引导遮罩 prefab 的 fail-fast 诊断（缺注入/缺节点/缺组件，同 DialogFrame.createDialog 先例）：只进开发者控制台，玩家不可见，不是 UI 文案。"
     }
   ]
 }

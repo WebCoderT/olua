@@ -103,6 +103,14 @@ const REVIEWED = new Map([
     "assets/ui/Login.ts#this.loginButtonNode",
     "主按钮是 lib/ToneButton 实例（#1815 界面静态化）：组件 onLoad 自带 blockClickThrough(this.node)（穿透拦截在按钮本体里，见 ToneButton.ts），本处只补触屏分支的提交监听，不重复登记",
   ],
+  [
+    "assets/ui/components/GuideOverlay.ts#this.skipButton",
+    "跳过按钮是 lib/ToneButton 实例（#1943 气泡骨架进 prefab）：组件 onLoad 自带 blockClickThrough(this.node)（同 Login.ts#loginButtonNode 先例），本处只绑触屏分支的跳过监听，不重复登记",
+  ],
+  [
+    "assets/ui/components/GuideOverlay.ts#this.nextButton",
+    "下一步按钮是 lib/ToneButton 实例（#1943 气泡骨架进 prefab）：同 skipButton 一条——组件 onLoad 自带 blockClickThrough，本处只绑触屏分支的前进监听，不重复登记",
+  ],
 ]);
 
 /**
