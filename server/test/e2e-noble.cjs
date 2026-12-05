@@ -127,7 +127,13 @@ async function startApp() {
 
   // 建表 → 塞夹具 → 再起服（启动读到的就是带行的库；启动零写入，不会动这些行）
   ensureSchema(dbPath);
-  seedTitles(dbPath, [{ id: 1, label: "青铜称号" }, { id: 2, label: "黄金称号" }]);
+  // title 1 预置 noble 渠道（#1974：贵族挂 titleId 要求称号是「贵族等级赠送」）；
+  // title 2 / 3 是渠道一致性流程的夹具（unavailable 预备位 / upgrade 链上档）
+  seedTitles(dbPath, [
+    { id: 1, label: "青铜称号", acquireChannel: "noble" },
+    { id: 2, label: "备用称号" },
+    { id: 3, label: "普通称号", acquireChannel: "upgrade", upgradeOrder: 1 },
+  ]);
   seedStatuses(dbPath, [{ id: "2100", label: "贵族特权·青铜", owner: "role" }, { id: "2101", label: "贵族特权·黄金", owner: "role" }]);
   // 商城目录只收装备与药品（requireCatalogEntry），结算夹具用药品
   withDb(dbPath, (db) => {
@@ -239,6 +245,76 @@ async function startApp() {
     checkEqual(snapBronze && snapBronze.discount, 0.9, "快照 nobles 段带数字折扣");
     checkEqual(snapBronze && snapBronze.title && snapBronze.title.label, "青铜称号", "快照展开关联称号");
     checkEqual(snapBronze && snapBronze.effect && snapBronze.effect.resource, "effect/skill/blue", "快照展开关联特效");
+
+    //#endregion
+
+    //#region 一·五、渠道一致性（#1974）：贵族赠送渠道与真关联双向对齐
+
+    group("一·五、渠道一致性：noble 渠道与贵族真关联说的是同一句话");
+
+    const badChannelUnavailable = await api("POST", "admin/nobles", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { label: "渠道不符·无法获取", threshold: 1, statusIds: ["2100"], titleId: 2 },
+    });
+    checkEqual(badChannelUnavailable.status, 409, "titleId 指向 unavailable 称号 → 409", `${badChannelUnavailable.status} / ${badChannelUnavailable.message}`);
+    checkEqual(badChannelUnavailable.code, 50169, "错误码 NOBLE_TITLE_CHANNEL_INVALID（50169）");
+    check(badChannelUnavailable.message.includes("无法获取"), "消息点名称号当前渠道", badChannelUnavailable.message);
+
+    const badChannelUpgrade = await api("POST", "admin/nobles", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { label: "渠道不符·升级链", threshold: 1, statusIds: ["2100"], titleId: 3 },
+    });
+    checkEqual(badChannelUpgrade.code, 50169, "升级链称号同样不能被贵族挂（409 50169）", badChannelUpgrade.message);
+    check(badChannelUpgrade.message.includes("称号升级"), "消息点名「称号升级」", badChannelUpgrade.message);
+
+    const markNoble = await api("PATCH", "admin/titles/2", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { acquireChannel: "noble" },
+    });
+    checkEqual(markNoble.code, 0, "无引用称号标 noble → 200（预备位先标后挂）", markNoble.message);
+    checkEqual(markNoble.data && markNoble.data.acquireChannel, "noble", "渠道回执 noble");
+
+    const markGrant = await api("PATCH", "admin/titles/2", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { acquireChannel: "grant" },
+    });
+    checkEqual(markGrant.code, 0, "无引用称号从 noble 改走 → 200（自由改走，不卡死）", markGrant.message);
+
+    const remarkNoble = await api("PATCH", "admin/titles/2", { token: adminToken, zoneId: ADMIN_ZONE, body: { acquireChannel: "noble" } });
+    checkEqual(remarkNoble.code, 0, "重新标回 noble", remarkNoble.message);
+    const linkTitle2 = await api("PATCH", `admin/nobles/${bronze.data.id}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { titleId: 2 },
+    });
+    checkEqual(linkTitle2.code, 0, "贵族挂 noble 渠道称号 → 200", linkTitle2.message);
+    checkEqual(linkTitle2.data && linkTitle2.data.titleId, 2, "关联已换成称号 2");
+
+    const leaveWhileLinked = await api("PATCH", "admin/titles/2", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { acquireChannel: "upgrade" },
+    });
+    checkEqual(leaveWhileLinked.status, 409, "被引用的 noble 称号改走渠道 → 409", `${leaveWhileLinked.status} / ${leaveWhileLinked.message}`);
+    checkEqual(leaveWhileLinked.code, 50167, "错误码 TITLE_IN_USE_BY_NOBLE（50167）");
+    check(leaveWhileLinked.message.includes("贵族档"), "消息点名引用的贵族档", leaveWhileLinked.message);
+
+    const relinkTitle1 = await api("PATCH", `admin/nobles/${bronze.data.id}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { titleId: 1 },
+    });
+    checkEqual(relinkTitle1.code, 0, "贵族档换回称号 1（后续段按它验注入）", relinkTitle1.message);
+    const resetTitle2 = await api("PATCH", "admin/titles/2", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { acquireChannel: "unavailable" },
+    });
+    checkEqual(resetTitle2.code, 0, "解绑后称号 2 自由改走 → 200（夹具复位）", resetTitle2.message);
 
     //#endregion
 
@@ -374,7 +450,7 @@ async function startApp() {
 
     //#endregion
 
-    finish("贵族专项 e2e 全绿（配置契约 / 现算注入 / 折扣结算 / 删除保护）");
+    finish("贵族专项 e2e 全绿（配置契约 / 渠道一致性 / 现算注入 / 折扣结算 / 删除保护）");
   } catch (error) {
     console.error(error);
     process.exitCode = 1;

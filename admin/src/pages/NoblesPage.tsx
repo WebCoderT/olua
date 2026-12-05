@@ -560,14 +560,14 @@ export function NoblesPage() {
 
           <Field
             label="自动获得的称号"
-            hint="玩家额度达到阈值自动进称号收藏（可佩戴 / 激活属性）；「清除关联」= 该档不给称号"
+            hint="玩家额度达到阈值自动进称号收藏（可佩戴 / 激活属性）；「清除关联」= 该档不给称号。称号的获取方式必须是「贵族等级赠送」（#1974）—— 不是就先去称号页改，否则保存时 409"
           >
             <AssociationField
               value={form.titleId ? String(form.titleId) : ""}
               loader={titleAssociationLoader}
               resolve={resolveTitle}
               pickerTitle="选择自动获得的称号"
-              pickerHint="候选是称号配置表（服务端翻页）；动画就是玩家佩戴后头顶飘的那段"
+              pickerHint="候选是称号配置表（服务端翻页）；动画就是玩家佩戴后头顶飘的那段。只能关联「贵族等级赠送」渠道的称号"
               placeholder="不关联（点这里挑一条称号）"
               onChange={(id) => setForm((prev) => ({ ...prev, titleId: Number(id) || 0 }))}
             />

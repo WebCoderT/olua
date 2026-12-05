@@ -1030,5 +1030,13 @@ export const BizCode = {
    * 与 `SKILL_EFFECT_IN_USE` 同一口径（消息里一起点名技能 / 状态 / 贵族档）。
    */
   EFFECT_IN_USE_BY_NOBLE: 50168,
+  /**
+   * 贵族档关联的称号获取方式不是「贵族等级赠送」（#1974）
+   *
+   * 渠道标签与真关联必须说的是同一句话：挂一个 `upgrade` / `grant` 的称号，玩家侧
+   * 「获取方式」列出来的渠道就对不上实际发放路径。消息里点名称号当前渠道；
+   * 先去称号页把获取方式改成「贵族等级赠送」再关联。
+   */
+  NOBLE_TITLE_CHANNEL_INVALID: 50169,
   //#endregion
 } as const;

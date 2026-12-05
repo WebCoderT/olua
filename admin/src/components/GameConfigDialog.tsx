@@ -208,7 +208,10 @@ export function GameConfigDialog({
             <Input value={label} onChange={(event) => setLabel(event.target.value)} />
           </Field>
           {kind === "title" ? (
-            <Field label="获得渠道" hint="「系统赠送」的发放逻辑暂未实现，仅先记录渠道">
+            <Field
+              label="获得渠道"
+              hint="「系统赠送」的发放逻辑暂未实现，仅先记录渠道；「贵族等级赠送」可先标后挂 —— 贵族页关联 titleId 时会校验渠道（#1974）"
+            >
               <Select value={channel} onChange={(event) => setChannel(event.target.value)}>
                 {Object.entries(ACQUIRE_CHANNEL_LABELS).map(([value, text]) => (
                   <option key={value} value={value}>
