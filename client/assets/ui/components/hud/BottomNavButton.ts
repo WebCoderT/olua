@@ -7,17 +7,13 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import BottomNavButtonView from "./BottomNavButtonView";
 
 /**
- * 快捷键名 → 键码（configs/bottomNav.shortcutKey 的显示名就是真实按键）：
- * 字母键与 ASCII 对齐（KeyCode.KEY_A = 65），特殊键显式列出；未知名字返回 null（不监听）
- *
- * **刻意不含 ESC**（#1412）：ESC 全权归 Game.onEscKeyDown 一处决策（先关最上层弹窗，
- * 关不掉兜底开设置）。设置入口只负责把 "ESC" 字样画在按钮上；若这里也监听 ESC，
- * 两个全局监听按注册序各自响应同一次按键 —— 入口刚把设置打开、Game 的 closeTopDialog
- * 随后把它关掉，净效果是按 ESC 没反应。
+ * 快捷键名 → 键码（#1949 起底栏功能入口不再监听字母键）：
+ * 只有 Enter 仍有键码；字母键一律返回 null，M 等键只归 Game 的全局快捷键决策，
+ * 避免「一次按键开两个面板」。设置入口的 "ESC" 字样只用于显示，ESC 全权归
+ * Game.onEscKeyDown（先关最上层弹窗，关不掉兜底开设置）。
  */
 function navKeyCode(name: string): number | null {
   if (name === "Enter") return KeyCode.ENTER;
-  if (/^[A-Z]$/.test(name)) return name.charCodeAt(0);
   return null;
 }
 
@@ -28,9 +24,8 @@ function navKeyCode(name: string): number | null {
  *
  * 未解锁时点击只提示所需等级，不触发功能。
  *
- * 快捷键：按配置的 shortcutKey 监听**全局键盘按下**（键盘事件只在全局 input 上派发，
- * 节点上收不到，与 ShortcutKeySlot 同一套做法），命中即走与点击同一条路径
- * （未解锁置灰 → 提示等级；未做 → 「开发中」飘字）—— 键盘与鼠标不会出现两套行为。
+ * 键盘监听（#1949）：底栏六颗功能入口已无字母快捷键，只有配置的 Enter 仍走这里；
+ * 命中即走与点击同一条路径（未解锁置灰 → 提示等级；未做 → 「开发中」飘字）。
  * 场景销毁时移除全局监听，避免重进场景后残留。
  */
 export default class BottomNavButton {
