@@ -479,6 +479,14 @@ try {
       check("网格 prefab 锚点顶对齐", gridFile.compOf(gridRoot, "cc.UITransform")?._anchorPoint.y === 1);
       check("网格 prefab 宽 = 视口宽", gridFile.sizeOf(gridRoot)?.width === viewSize.width);
       check("网格 prefab 有纵向间距（行距 > 0）", (gridPrefabLayout?._spacingY ?? 0) > 0);
+      // #1962：行内方向必须 LEFT_TO_RIGHT = 0 —— 写 1（RIGHT_TO_LEFT）第一格贴右缘往左倒序，
+      // #35 设计稿按钮从左向右排。horizontal 分支 #1853 修过同坑，grid 分支别再写回 1。
+      check(
+        "网格行内从左往右（LEFT_TO_RIGHT = 0）",
+        gridPrefabLayout?._horizontalDirection === 0,
+        `H=${gridPrefabLayout?._horizontalDirection}`,
+      );
+      check("网格换行往下叠（TOP_TO_BOTTOM = 1）", gridPrefabLayout?._verticalDirection === 1, `V=${gridPrefabLayout?._verticalDirection}`);
       // #1793：网格的「行为」在根组件里 —— 格子模板归它自己管，弹窗不再持有 cellPrefab
       const gridCompType = compTypeOf("ui/components/dialogs/MapTeleportGrid.ts");
       const gridComp = gridFile.objs.find((o) => o && o.__type__ === gridCompType);

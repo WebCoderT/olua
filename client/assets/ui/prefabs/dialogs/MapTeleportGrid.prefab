@@ -115,7 +115,7 @@
     "_spacingX": 20,
     "_spacingY": 12,
     "_verticalDirection": 1,
-    "_horizontalDirection": 1,
+    "_horizontalDirection": 0,
     "_constraint": 0,
     "_constraintNum": 2,
     "_affectedByScale": false,
