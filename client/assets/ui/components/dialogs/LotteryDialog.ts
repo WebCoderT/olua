@@ -120,6 +120,8 @@ export default class LotteryDialog extends BaseDialog {
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
     frame.backButton?.onTap(() => this.showPoolView(), this);
+    // 数据没到前先按空态收干净（#1988：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
+    this.render();
     // 奖池异步拉（不阻塞打开；拉到才铺页签与列表，失败 = 空态提示）
     void this.loadPools();
   }
@@ -164,12 +166,26 @@ export default class LotteryDialog extends BaseDialog {
     const frame = this.frame;
     if (!frame || !isValid(frame.node)) return;
     const pool = this.poolOf(this.activePoolId);
-    // 空态：还没建池 / 全停用 / 拉取失败 —— 不给假数据
-    if (frame.emptyTip?.node) frame.emptyTip.node.active = this.pools.length === 0;
+    const isEmpty = this.pools.length === 0;
+    this.paintEmpty(isEmpty);
     this.renderSummary(pool);
     this.renderCells();
-    this.renderFooter(pool);
-    this.refreshBalance();
+    this.renderFooter(pool, isEmpty);
+    if (!isEmpty) this.refreshBalance();
+  }
+
+  /**
+   * 空态开关（还没建池 / 全停用 / 拉取失败）：只留「暂无可用奖池」一行，
+   * 余额胶囊、页签锚点、滚动网格、今日次数整组收掉（#1988：不给默认骨架一大堆）
+   */
+  private paintEmpty(empty: boolean) {
+    const frame = this.frame;
+    if (!frame) return;
+    if (frame.emptyTipNode) frame.emptyTipNode.active = empty;
+    if (frame.tabsAnchor) frame.tabsAnchor.active = !empty;
+    if (frame.scroll) frame.scroll.active = !empty;
+    if (frame.balanceNode) frame.balanceNode.active = !empty;
+    if (frame.drawnTodayLabelNode) frame.drawnTodayLabelNode.active = !empty;
   }
 
   /** 顶部小结：池视图 = 池名 + 每抽消耗；结果视图 = 「本次获得」 */
@@ -214,7 +230,7 @@ export default class LotteryDialog extends BaseDialog {
   }
 
   /** 页脚：今日次数（左）+ 抽奖/返回键切换；今日次数用满时抽奖键置灰（服务端数据，仍是权威校验） */
-  private renderFooter(pool: LotteryPoolView | null) {
+  private renderFooter(pool: LotteryPoolView | null, isEmpty: boolean) {
     const frame = this.frame;
     if (!frame) return;
     if (frame.drawnTodayLabel) {
@@ -225,9 +241,9 @@ export default class LotteryDialog extends BaseDialog {
         : "";
     }
     const inResultView = this.results !== null;
-    if (frame.drawOneButtonNode) frame.drawOneButtonNode.active = !inResultView;
-    if (frame.drawTenButtonNode) frame.drawTenButtonNode.active = !inResultView;
-    if (frame.backButtonNode) frame.backButtonNode.active = inResultView;
+    if (frame.drawOneButtonNode) frame.drawOneButtonNode.active = !isEmpty && !inResultView;
+    if (frame.drawTenButtonNode) frame.drawTenButtonNode.active = !isEmpty && !inResultView;
+    if (frame.backButtonNode) frame.backButtonNode.active = !isEmpty && inResultView;
     const dailyFull = !!pool && pool.dailyLimit > 0 && pool.drawnToday >= pool.dailyLimit;
     frame.drawOneButton?.setInteractable(!dailyFull);
     frame.drawTenButton?.setInteractable(!dailyFull);

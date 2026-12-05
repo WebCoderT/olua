@@ -19,6 +19,7 @@ export const lotteryDialogPrefab = {
   name: "LotteryDialog",
   nodes: {
     summary: "lottery_summary",
+    balanceGroup: "lottery_balance",
     balance: "lottery_balance_label",
     tabsAnchor: "lottery_tabs_anchor",
     scroll: "lottery_list_scroll",
@@ -79,6 +80,9 @@ export default class LotteryFrame extends Component {
     return this.summaryLabelNode?.getComponent(Label) ?? null;
   }
 
+  /** 余额胶囊整组（底板 + 金点 + 数字；没有可用奖池时空态整组收掉） */
+  @property({ type: Node })
+  public balanceNode: Node | null = null;
   /** 余额数字（抽奖扣费后以服务端回执为准刷新） */
   @property({ type: Node })
   public balanceLabelNode: Node | null = null;
@@ -163,6 +167,7 @@ export default class LotteryFrame extends Component {
   public isComplete(): boolean {
     return [
       this.summaryLabel,
+      this.balanceNode,
       this.balanceLabel,
       this.tabsAnchor,
       this.content,
