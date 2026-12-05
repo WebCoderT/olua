@@ -120,7 +120,7 @@ function seedStatuses(dbPath, rows) {
         row.source ?? "",
         row.description ?? "",
         // 身上特效（#1685）：状态只存「关联的技能特效记录 id」，0 = 没配。
-        // 资源 / 偏移 / 缩放全在 `skill_effects` 里 —— 状态侧没有第二套
+        // 资源 / 偏移 / 缩放全在 `effects` 里 —— 状态侧没有第二套
         row.effectId ?? 0,
         now,
         row.controlFlags ?? "{}",

@@ -7,7 +7,8 @@ import { mpCostLevelCountOf } from "../../common/constants/skill-mp-cost";
 import { ROLE_MAX_PER_ACCOUNT_DEFAULT } from "../../common/constants/role";
 import { todayResetDay } from "../../common/utils/daily-clock";
 import { BizException } from "../../common/errors/biz.exception";
-import { bindOnDropOf } from "../../common/runtime-config-cache";
+import { nobleDiscountActive } from "../../common/constants/nobles";
+import { bindOnDropOf, nobleTierOf } from "../../common/runtime-config-cache";
 import { isEquipmentVariantId, rollVariantOfBase, type EquipmentDropWeights } from "../../common/utils/roll-equipment-variant";
 import { compareRoleAttributesOfRole } from "../combat/role-attribute-comparison";
 import { roleAttributeSourceOf, summarizeRoleAttributes, summarizeOnlineAttributes, applyAttributeSummary } from "../combat/role-attributes";
@@ -569,7 +570,7 @@ export class RolesService {
     this.applyAuthoritativeAttributes(level, data);
     // 成长线双槽位（#1406）：落库前把 4 个槽位键写实并夹回链序合法域 ——
     // 老档缺键按回落规则补（见 role-growth-wear.ts），管理端把进度改小后的脏槽位在这里被夹回
-    this.materializeWearSlots(data);
+    this.materializeWearSlots(data, existing);
     // 血蓝收权（#596）：以库里上次落账值为基线，按经过时间结算自然回复后**覆盖**客户端上报值
     // （客户端那份只是血条平滑用的演出预测）。死亡不回复 —— 满血复活必须走 revive 接口。
     // 必须在重算之后：回复上限要用刚算出的 maxHp / maxMp
@@ -667,7 +668,7 @@ export class RolesService {
     // 双槽位跟随（#1406）：从未手动切换过的槽位（仍等于推进前进度）跟着进度走到新阶，
     // 与「升级称号头顶立刻变新的」现状体验一致；手动切到别的档之后进度再涨，槽位留在手选值。
     // materialize 先把老档缺键写实（回落值 = 推进前进度），跟随判定才不会漏掉它们
-    this.materializeWearSlots(data);
+    this.materializeWearSlots(data, existing);
     for (const kind of ["title", "soul"] as const) {
       for (const slot of ["worn", "effective"] as const) {
         const key = GROWTH_WEAR_FIELD[kind][slot];
@@ -711,11 +712,13 @@ export class RolesService {
     }
 
     const data = decodeStoredRoleData(existing.data);
-    this.materializeWearSlots(data);
+    this.materializeWearSlots(data, existing);
     const kind = dto.kind;
     const chain = this.growthChainKeys(kind);
+    // 链外已获得档（#1957）：贵族自动获得的称号允许写进两个槽位（佩戴 / 激活属性）
+    const bonusKeys = kind === "title" ? this.nobleBonusTitleKeys(existing) : [];
     const progress = growthProgressOf(data, kind);
-    const reason = growthWearRejectReason(kind, dto.slot, dto.level, progress, chain);
+    const reason = growthWearRejectReason(kind, dto.slot, dto.level, progress, chain, bonusKeys);
     if (reason) {
       throw BizException.conflict(BizCode.GROWTH_WEAR_INVALID, reason);
     }
@@ -741,8 +744,26 @@ export class RolesService {
    * save / upgradeGrowth / wearGrowth 三条写档路径都过这里，读侧（帧 / 属性计算）
    * 只做缺键回落兜底、不再各自 clamp。
    */
-  private materializeWearSlots(data: Record<string, unknown>): void {
-    materializeGrowthWear(data, this.growthChainKeys("title"), this.growthChainKeys("soul"));
+  private materializeWearSlots(data: Record<string, unknown>, row: RoleRow): void {
+    materializeGrowthWear(
+      data,
+      this.growthChainKeys("title"),
+      this.growthChainKeys("soul"),
+      // 链外已获得档（#1957）：贵族自动获得的称号，两个槽位都合法
+      this.nobleBonusTitleKeys(row),
+    );
+  }
+
+  /**
+   * 角色的链外已获得称号（#1957）：最高贵族档自动获得的那一条。
+   *
+   * 配置指到已删称号（管理端删了行但贵族档没改）时安静跳过 —— 与读侧
+   * `nobleTitleOf` 的兜底同一口径，不让一条脏配置把写档路径 500。
+   */
+  private nobleBonusTitleKeys(row: RoleRow): number[] {
+    const tier = nobleTierOf(row.recharge_total);
+    const titleId = tier ? Math.max(0, Math.floor(Number(tier.titleId) || 0)) : 0;
+    return titleId && this.titles.findById(titleId) ? [titleId] : [];
   }
 
   /**
@@ -814,6 +835,13 @@ export class RolesService {
     // `config-import` 与直接改库都能造出「售价 ≤ 回收价」的行，而那一行就是印钞机。
     // 拒绝购买而不是夹取价格：夹取会让客户端看到的价与实扣不一致（#545 的老问题）。
     this.mallPricing.ensurePriceSane(dto.goodId, price);
+    // 贵族折扣（#1957，真实参与结算）：按当前贵族档的 discount 倍率乘价。
+    // 折扣只作用于**售价**，不改变 ensurePriceSane 的定价不变式（那条管的是配置本身）。
+    // 取整口径：floor（向玩家让利，33 × 0.9 = 29.7 收 29），最低收 1 —— 配出 0 折等于白送，
+    // 印钞机风险见上面那条不变式，这里只保证不出现 0 元扣款。
+    const tier = nobleTierOf(existing.recharge_total);
+    const discount = tier ? tier.discount : 0;
+    const payable = nobleDiscountActive(discount) ? Math.max(1, Math.floor(price * discount)) : price;
     // 购买等级服务端权威校验（#758）：客户端按钮置灰只是提前提示，不是防线
     const requiredLevel = this.mallPricing.requiredLevelOf(dto.goodId);
     // 商城门槛按**累计等级**（#1781）：转生后资格不倒退
@@ -834,8 +862,8 @@ export class RolesService {
     return this.malls.transaction(() => {
       const data = decodeStoredRoleData(existing.data);
       const bindGold = Math.max(0, Math.floor(Number(data.bindGold) || 0));
-      if (bindGold < price) {
-        throw BizException.conflict(BizCode.MALL_BIND_GOLD_NOT_ENOUGH, `绑定元宝不足：还需 ${price - bindGold}`);
+      if (bindGold < payable) {
+        throw BizException.conflict(BizCode.MALL_BIND_GOLD_NOT_ENOUGH, `绑定元宝不足：还需 -e`);
       }
 
       // 库存：条件自增（`sold < stock` 才 +1），卖完就 false
@@ -857,7 +885,7 @@ export class RolesService {
         );
       }
 
-      data.bindGold = bindGold - price;
+      data.bindGold = bindGold - payable;
       // #840：购买与拾取/发奖共用同一个入包算子（placeGoodsIntoBag）—— 之前这里是
       // putGoodIntoBag（只查 drugs、查不到按 1、不经过绑定判定），两套实现已经漂了。
       // 商品全是装备变体（MallPricingService 目录即装备全量），itemType 认不出按脏行拒绝；
@@ -884,11 +912,11 @@ export class RolesService {
         mapId: this.mapAtOf(data),
         target: dto.goodId,
         amount: 1,
-        detail: { source: "mall", price },
+        detail: { source: "mall", price: payable },
       });
       // 回执带上买完之后的三个运行数：客户端据此就地更新「今日 2/3」「仅剩 5 件」，
       // 不用为了刷新再拉一次 mall-limits
-      return MallPurchaseResultDto.fromRow(row, account.online_role_id, price, dto.goodId, {
+      return MallPurchaseResultDto.fromRow(row, account.online_role_id, payable, dto.goodId, {
         dailyBought: this.malls.dailyCountOf(roleId, dto.goodId, day),
         dailyLimit,
         sold: this.malls.soldOf(dto.goodId),

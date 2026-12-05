@@ -64,7 +64,7 @@ import { EventLogRepository } from "./repositories/event-log.repository";
 import { SkillRepository } from "./repositories/skill.repository";
 import { StatusRepository } from "./repositories/status.repository";
 // 技能特效库（#1656）：一条记录 = 一套特效 + 8 方向偏移，技能行按四个槽位引用
-import { SkillEffectRepository } from "./repositories/skill-effect.repository";
+import { EffectRepository } from "./repositories/effect.repository";
 import { MonsterSkillRepository } from "./repositories/monster-skill.repository";
 import { GuildRepository } from "./repositories/guild.repository";
 import { SocialRepository } from "./repositories/social.repository";
@@ -152,7 +152,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     SoulRepository,
     SkillRepository,
     StatusRepository,
-    SkillEffectRepository,
+    EffectRepository,
     MonsterSkillRepository,
     GuildRepository,
     SocialRepository,
@@ -229,7 +229,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     SoulRepository,
     SkillRepository,
     StatusRepository,
-    SkillEffectRepository,
+    EffectRepository,
     MonsterSkillRepository,
     GuildRepository,
     SocialRepository,

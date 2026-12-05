@@ -206,7 +206,7 @@ async function fetchStatus(adminToken, id) {
 
     // 三条记录（#1736 起没有类别）：第一节用第一条验往返，第二节证明「任意记录都能被状态关联」
     const customOffsets = Array.from({ length: 8 }, () => ({ x: 5, y: -6 }));
-    const attackEffect = await api("POST", "admin/skill-effects", {
+    const attackEffect = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: {
@@ -228,7 +228,7 @@ async function fetchStatus(adminToken, id) {
       JSON.stringify(attackEffect.data && { n: attackEffect.data.offsets.length, s: attackEffect.data.scale }),
     );
 
-    const areaEffect = await api("POST", "admin/skill-effects", {
+    const areaEffect = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "状态身上的光（循环）", resource: "effect/status/2004", playMode: "loop" },
@@ -236,13 +236,13 @@ async function fetchStatus(adminToken, id) {
     effectAreaId = (areaEffect.data && areaEffect.data.id) || 0;
     check(areaEffect.code === 0 && effectAreaId > 0, "新建记录（循环）", `${areaEffect.status}/${areaEffect.message}`);
 
-    const skillEffect = await api("POST", "admin/skill-effects", {
+    const effectRecord = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "状态身上的光（播一次）", resource: "effect/skill/1008", playMode: "once" },
     });
-    effectSkillId = (skillEffect.data && skillEffect.data.id) || 0;
-    check(skillEffect.code === 0 && effectSkillId > 0, "新建记录（播一次）", `${skillEffect.status}/${skillEffect.message}`);
+    effectSkillId = (effectRecord.data && effectRecord.data.id) || 0;
+    check(effectRecord.code === 0 && effectSkillId > 0, "新建记录（播一次）", `${effectRecord.status}/${effectRecord.message}`);
 
     //#endregion
 
@@ -380,7 +380,7 @@ async function fetchStatus(adminToken, id) {
 
     group("四、被引用拒删：状态引用的记录不能删 → 409 / 50155 并点名状态");
 
-    const blocked = await api("DELETE", `admin/skill-effects/${effectSkillId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const blocked = await api("DELETE", `admin/effects/${effectSkillId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(blocked.status === 409 && blocked.code === 50155, "被状态引用 → 409 / 50155", `${blocked.status}/${blocked.code}`);
     check(
       blocked.message.includes(`状态 ${STATUS_ID}`),
@@ -388,7 +388,7 @@ async function fetchStatus(adminToken, id) {
       blocked.message,
     );
 
-    const stillThere = await api("GET", `admin/skill-effects?keyword=effect/skill/1008`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const stillThere = await api("GET", `admin/effects?keyword=effect/skill/1008`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(
       ((stillThere.data && stillThere.data.list) || []).some((row) => row.id === effectSkillId),
       "拒删之后记录还在（没被删一半）",
@@ -396,7 +396,7 @@ async function fetchStatus(adminToken, id) {
     );
 
     await api("PATCH", `admin/statuses/${STATUS_ID}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { effectId: 0 } });
-    const released = await api("DELETE", `admin/skill-effects/${effectSkillId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const released = await api("DELETE", `admin/effects/${effectSkillId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(released.code === 0 && !!released.data && released.data.deleted === true, "取消关联后同一条能删掉", `${released.status}/${released.message}`);
 
     // 删掉之后再把状态指回去：记录不存在 → 400（不是静默写个野 id）
@@ -560,7 +560,7 @@ async function fetchStatus(adminToken, id) {
     group("七、迁移幂等：再重启一次不重复造记录、不改已有引用");
 
     const beforeRestart = await new Promise((resolve) => {
-      withDb((db) => resolve(Number(db.prepare("SELECT COUNT(1) AS total FROM skill_effects").get().total) || 0));
+      withDb((db) => resolve(Number(db.prepare("SELECT COUNT(1) AS total FROM effects").get().total) || 0));
     });
     // 顺手改一条状态的名字，用来证明第二次启动没把记录重建一遍
     await api("PATCH", `admin/statuses/${LEGACY_A}`, { token: adminToken, zoneId: ADMIN_ZONE, body: { label: "迁移后改过名" } });
@@ -572,7 +572,7 @@ async function fetchStatus(adminToken, id) {
     const afterRestart = await new Promise((resolve) => {
       withDb((db) => {
         resolve({
-          total: Number(db.prepare("SELECT COUNT(1) AS total FROM skill_effects").get().total) || 0,
+          total: Number(db.prepare("SELECT COUNT(1) AS total FROM effects").get().total) || 0,
           effectId: Number(db.prepare("SELECT effect_id FROM statuses WHERE id = ?").get(LEGACY_A).effect_id) || 0,
         });
       });

@@ -1113,3 +1113,136 @@ export { applyRebirthOverrides, nextRebirthOf, rebirthCount, rebirthRateOf } fro
 export type { RebirthSource } from "./constants/rebirth-runtime";
 
 //#endregion
+
+//#region 贵族（#1957）：读边界按充值额度现算「最高档」
+
+import { parseNobleDiscount } from "./constants/nobles";
+import { parseEffectOffsets } from "./constants/effect";
+
+/**
+ * 贵族档的读边界投影
+ *
+ * 称号只带 id（客户端从 titles 快照取文案，不在两份配置间抄字段）；特效展开成
+ * 完整记录（客户端贵族外显直接照演，与状态身上光同一套数据形状）。
+ */
+export interface NobleTierCache {
+  id: number;
+  label: string;
+  threshold: number;
+  discount: number;
+  titleId: number;
+  /** 关联特效的完整记录（0 / 记录被删 = null） */
+  effect: {
+    id: number;
+    name: string;
+    resource: string;
+    action: string;
+    playMode: string;
+    duration: number;
+    layer: string;
+    offsets: Array<{ x: number; y: number }>;
+    scale: number;
+  } | null;
+}
+
+let nobleTiers: NobleTierCache[] | null = null;
+
+/**
+ * 装进贵族档（#1957）
+ *
+ * 特效记录在装载时就地展开（缓存层不知道 EffectDto，按结构化类型收），管理端改了
+ * 贵族或特效都会走 `refreshAll()` 重装，这里不需要失效逻辑。
+ */
+export function applyNobleOverrides(
+  rows: Array<{
+    id: number;
+    label: string;
+    threshold: number;
+    discount: unknown;
+    title_id: unknown;
+    effect_id: unknown;
+  }>,
+  effectsById: Map<
+    number,
+    { name: string; resource: string; action: string; play_mode: string; duration: number; layer: string; offsets: string; scale: number }
+  >,
+): void {
+  nobleTiers = rows
+    .map((row) => {
+      const effectId = Math.max(0, Math.floor(Number(row.effect_id) || 0));
+      const record = effectId ? effectsById.get(effectId) : undefined;
+      return {
+        id: Math.max(0, Math.floor(Number(row.id) || 0)),
+        label: row.label,
+        threshold: Math.max(0, Math.floor(Number(row.threshold) || 0)),
+        discount: parseNobleDiscount(row.discount),
+        titleId: Math.max(0, Math.floor(Number(row.title_id) || 0)),
+        effect: record
+          ? {
+              id: effectId,
+              name: record.name,
+              resource: record.resource,
+              action: record.action,
+              playMode: record.play_mode,
+              duration: Number(record.duration) || 0,
+              layer: record.layer,
+              offsets: parseEffectOffsets(record.offsets),
+              scale: Number(record.scale) > 0 ? Number(record.scale) : 1,
+            }
+          : null,
+      };
+    })
+    .sort((a, b) => a.threshold - b.threshold || b.id - a.id);
+}
+
+/**
+ * 角色此刻所在的最高贵族档（`threshold <= rechargeTotal` 里 threshold 最大的那行）
+ *
+ * 与 `NobleRepository.highestAtOrBelow` 同判据（同阈值并列取 id 大），区别只在数据源：
+ * 仓储直读库（RoleStatusService 的状态层），这里读进程内缓存（RoleDto 读边界没有注入）。
+ */
+export function nobleTierOf(rechargeTotal: number): NobleTierCache | null {
+  const total = Math.max(0, Math.floor(Number(rechargeTotal) || 0));
+  if (!nobleTiers) return null;
+  let match: NobleTierCache | null = null;
+  for (const tier of nobleTiers) {
+    // 已按 threshold 升序排列，最后一个满足阈值的行就是最高档
+    if (tier.threshold <= total) match = tier;
+    else break;
+  }
+  return match;
+}
+
+//#endregion
+
+//#region 贵族授予（#1957）：读边界 / 实时帧共用的注入对象
+
+import { nobleDiscountActive } from "./constants/nobles";
+
+/** 贵族自动获得的授予对象：只在配置了对应项时带键（读侧「缺键 = 没配」） */
+export interface NobleGrant {
+  /** 自动获得的称号 id（titles.id；进收藏，属性仍走称号自己的激活槽） */
+  nobleTitle?: number;
+  /** 自动获得的特效完整记录（常驻播放，无需佩戴） */
+  nobleEffect?: NonNullable<NobleTierCache["effect"]>;
+  /** 商城折扣倍率（0.9 = 9 折；展示口径，结算在 purchaseMallGood 服务端现算） */
+  nobleDiscount?: number;
+}
+
+/**
+ * 角色此刻的贵族授予（读时现算不落库，与 #1798 贵族状态同架构）
+ *
+ * `RoleDto.from`（HTTP 读边界）与 `realtime.buildRoleUpdate`（WS 帧）都从这里取，
+ * 保证「详情接口」与「推送帧」永远同源 —— 两处各算一份迟早漂。
+ */
+export function nobleGrantOf(rechargeTotal: number): NobleGrant {
+  const tier = nobleTierOf(rechargeTotal);
+  if (!tier) return {};
+  const grant: NobleGrant = {};
+  if (tier.titleId) grant.nobleTitle = tier.titleId;
+  if (tier.effect) grant.nobleEffect = tier.effect;
+  if (nobleDiscountActive(tier.discount)) grant.nobleDiscount = tier.discount;
+  return grant;
+}
+
+//#endregion

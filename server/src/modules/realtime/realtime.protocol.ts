@@ -1471,6 +1471,30 @@ export interface RealtimeRoleUpdateMessage {
     soulWorn?: number;
     soulEffective?: number;
     /**
+     * 贵族自动获得（#1957，读时现算不落库）
+     *
+     * - `nobleTitle`：最高贵族档自动获得的称号 id —— 客户端把它标成「已获得」
+     *   （可佩戴 / 激活属性；属性生效仍走玩家自己的激活槽）；
+     * - `nobleEffect`：自动获得的特效完整记录 —— 客户端常驻播放（自动生效）；
+     * - `nobleDiscount`：商城折扣倍率（0.9 = 9 折）—— 折后价与「9 折」文案都由它现算；
+     *   结算的真折扣在服务端。
+     *
+     * 与 HTTP 详情接口同一份注入（`nobleGrantOf`）；可选（老端互认：缺键 = 没配）。
+     */
+    nobleTitle?: number;
+    nobleEffect?: {
+      id: number;
+      name: string;
+      resource: string;
+      action: string;
+      playMode: string;
+      duration: number;
+      layer: string;
+      offsets: Array<{ x: number; y: number }>;
+      scale: number;
+    };
+    nobleDiscount?: number;
+    /**
      * 体验状态（#596 换设备云同步）：快捷键 / 引导进度 / 战魂外显勾选
      *
      * 这些字段归**客户端书写**（玩家自己的偏好与进度，服务端不产生它们），但存档以服务端

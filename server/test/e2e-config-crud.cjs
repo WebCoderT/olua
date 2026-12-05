@@ -278,7 +278,7 @@ async function startApp() {
 
     // 动作伴随特效放开（#1755）：先放一条特效记录，验证基础攻击也能引用它
     withDb((db) => {
-      db.prepare("INSERT INTO skill_effects (id, name, resource) VALUES (9001, '普攻特效探针', 'effect/skill/1008')").run();
+      db.prepare("INSERT INTO effects (id, name, resource) VALUES (9001, '普攻特效探针', 'effect/skill/1008')").run();
     });
 
     // 故意把所有「该被锁死」的字段都填成冲突值：服务端应当**归一**（不是逐字段报错），
@@ -520,7 +520,7 @@ async function startApp() {
     await api("DELETE", "admin/skills/1016", { token: adminToken, zoneId: ADMIN_ZONE });
     await api("DELETE", "admin/skills/1017", { token: adminToken, zoneId: ADMIN_ZONE });
     withDb((db) => {
-      db.prepare("DELETE FROM skill_effects WHERE id = 9001").run();
+      db.prepare("DELETE FROM effects WHERE id = 9001").run();
     });
 
     //#endregion
@@ -530,12 +530,12 @@ async function startApp() {
     group("一·六、目标伴随特效：单体贴目标、区域贴落点，自身与怪物技能配不上");
 
     // 两条记录分开放：拒删那一段要验「点名的是哪一栏」，同一条被两栏引用时最容易含糊
-    const actionEffect = await api("POST", "admin/skill-effects", {
+    const actionEffect = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "动作伴随探针", resource: "effect/skill/1201" },
     });
-    const targetEffectRecord = await api("POST", "admin/skill-effects", {
+    const targetEffectRecord = await api("POST", "admin/effects", {
       token: adminToken,
       zoneId: ADMIN_ZONE,
       body: { name: "目标伴随探针", resource: "effect/skill/1202" },
@@ -671,15 +671,15 @@ async function startApp() {
     await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { effectId: actionEffectId } });
 
     // 拒删：两栏各引用一条，点名必须说清是哪一栏
-    const targetInUse = await api("DELETE", `admin/skill-effects/${targetEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const targetInUse = await api("DELETE", `admin/effects/${targetEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(targetInUse.status === 409 && targetInUse.code === 50155, "目标伴随特效被引用 → 409 / 50155", `${targetInUse.status}/${targetInUse.code}`);
     check(targetInUse.message.includes("1020") && targetInUse.message.includes("目标伴随"), "消息点名技能 1020（目标伴随）", targetInUse.message);
-    const actionInUse = await api("DELETE", `admin/skill-effects/${actionEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const actionInUse = await api("DELETE", `admin/effects/${actionEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(actionInUse.status === 409 && actionInUse.message.includes("动作伴随"), "消息点名技能 1020（动作伴随）—— 两栏说法不一样", actionInUse.message);
 
     // 解绑后能删：证明 409 判的是真引用，不是「有人用过就永久锁死」
     await api("PATCH", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE, body: { targetEffectId: 0 } });
-    const targetRemoved = await api("DELETE", `admin/skill-effects/${targetEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
+    const targetRemoved = await api("DELETE", `admin/effects/${targetEffectId}`, { token: adminToken, zoneId: ADMIN_ZONE });
     check(targetRemoved.code === 0 && !!targetRemoved.data && targetRemoved.data.deleted === true, "取消引用后能删", `${targetRemoved.status}/${targetRemoved.message}`);
 
     await api("DELETE", "admin/skills/1020", { token: adminToken, zoneId: ADMIN_ZONE });

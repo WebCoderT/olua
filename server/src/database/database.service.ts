@@ -10,7 +10,7 @@ import { resetDayOf } from "../common/utils/daily-clock";
 import { rebornCountOf, rebornLevelOffsetOf } from "../common/utils/rebirth.util";
 import { PUBLIC_SLOT, instanceIdOf } from "../common/utils/room-key.util";
 import { TELEPORT_STAND_OFFSET } from "../common/constants/teleport";
-import { SKILL_EFFECT_DIRECTION_COUNT, serializeSkillEffectOffsets } from "../common/constants/skill-effect";
+import { EFFECT_DIRECTION_COUNT, serializeEffectOffsets } from "../common/constants/effect";
 
 /** 可绑定的参数值（node:sqlite 支持的类型） */
 export type SqlParam = string | number | bigint | null | Uint8Array;
@@ -131,6 +131,13 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     if (this.hasTable("titles") && this.hasColumn("titles", "level") && !this.hasColumn("titles", "id")) {
       this.db.exec("ALTER TABLE titles RENAME COLUMN level TO id");
       this.logger.log("titles.level → id（等级号下线，新建走 max(id)+1，#1727）");
+    }
+    // 特效库整表改名（#1957 特效管理定稿）：skill_effects → effects。
+    // 全游戏的特效只有这一张表 —— 技能伴随 / 状态身上光 / 贵族外显全引用它，表名对齐概念，
+    // 行数据零迁移。必须排在后面所有 skill_effects 老迁移之前：老库先改名，那些迁移才读得到表。
+    if (this.hasTable("skill_effects") && !this.hasTable("effects")) {
+      this.db.exec("ALTER TABLE skill_effects RENAME TO effects");
+      this.logger.log("skill_effects → effects（特效管理整表改名，行数据零迁移，#1957）");
     }
     // 角色带区（#957）：加列 + 按「账号当时的区」回填。只在**第一次**加列时回填 ——
     // 之后再跑会拿账号的当前浏览区覆盖角色的真实归属（合并区之后就错得更远）。
@@ -1190,8 +1197,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 贵族等级（#1798）：一行 = 一档。threshold 是**充值额度阈值（元）**，读时取
       -- 「threshold <= rechargeTotal」里最高的一档，只让这一档的 status_ids 生效（低档不叠加）。
       -- status_ids 是 statuses.id 的 JSON 数组；不写 role_status（永久虚拟状态，见 RoleStatusService）。
-      -- #1951 设计稿 34：三列特权展示文案（折扣 / 称号卡 / 特效卡），只陈列不参与判档；
-      -- 「专属状态」仍走 status_ids 关联真实 statuses，不另存。
+      -- discount 是**数字折扣倍率**（0.9 = 9 折；0 / ≥1 = 不打折）：商城结算按它乘价，
+      -- 展示文案（「9 折」）由数字现算，不再存手写文案。
+      -- title_id / effect_id 是**真关联**（#1957）：该档自动获得的称号（titles.id）与特效（effects.id），
+      -- 0 = 不配。达到档位自动获得，特效自动常驻播放；称号进收藏，属性仍走称号自己的激活槽。
+      -- 特权文案卡三列（#1951 的 discount 文案 / title_privilege / effect_privilege）已下线：
+      -- 展示由真实称号 / 特效记录自动生成。
       -- 可增删行，服务端不补出厂行。
       CREATE TABLE IF NOT EXISTS nobles (
         id              INTEGER PRIMARY KEY,
@@ -1200,9 +1211,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         icon            TEXT    NOT NULL DEFAULT '',
         threshold       INTEGER NOT NULL DEFAULT 0,
         status_ids      TEXT    NOT NULL DEFAULT '[]',
-        discount        TEXT    NOT NULL DEFAULT '',
-        title_privilege TEXT    NOT NULL DEFAULT '',
-        effect_privilege TEXT   NOT NULL DEFAULT '',
+        discount        REAL    NOT NULL DEFAULT 0,
+        title_id        INTEGER NOT NULL DEFAULT 0,
+        effect_id       INTEGER NOT NULL DEFAULT 0,
         updated_at      INTEGER NOT NULL DEFAULT 0
       );
 
@@ -1508,7 +1519,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 客户端按它分发释放实现；默认 attack 与 #1166 之前所有单体技能的老行为一致。
         -- 放在 updated_at 之后：与存量库 ALTER TABLE ADD COLUMN 补出来的列序一致
         behavior            TEXT    NOT NULL DEFAULT 'attack',
-        -- 动作伴随特效（#1742）：释放技能时在施法者身上播的那一条 skill_effects，0 = 不播。
+        -- 动作伴随特效（#1742）：释放技能时在施法者身上播的那一条 effects，0 = 不播。
         -- #1656 的四槽位（攻击 / 技能 / 目标 / 区域）在这里合并成一列 —— 技能特效不再分
         -- 「贴谁、落在哪」，资源与挂点全走记录自己的配置。
         effect_id           INTEGER NOT NULL DEFAULT 0,
@@ -1524,7 +1535,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 系数档数 / 挂载状态 / 特效 / 特殊效果全部由服务端归一（见 game-config.service
         -- 的 normalizeBasicAttack），客户端不出升级按钮、也不允许放快捷键。
         is_basic_attack     INTEGER NOT NULL DEFAULT 0,
-        -- 目标伴随特效（#1752）：释放后在**目标那边**播的那一条 skill_effects，0 = 不播。
+        -- 目标伴随特效（#1752）：释放后在**目标那边**播的那一条 effects，0 = 不播。
         -- 与 effect_id 的分工是「贴谁」：effect_id 只贴施法者（动作伴随），这一列只贴目标。
         -- 单体（target_type = 1）贴被打的那只怪；区域 / 群体（0 / 2）贴落点。
         -- 自身（3）没有目标 —— 配了会被校验拒掉，而不是配了不生效（静默失效最坏）。
@@ -1554,7 +1565,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         -- 元素是 STATUS_LEVEL_RATIO_KEYS 那 11 项的可选子集（值 = 直接倍率：1.1 = ×1.1，100 血 → 110）。
         -- 空数组 = 所有等级都不调整（= #1674 之前的行为），所以存量行零迁移
         levels           TEXT    NOT NULL DEFAULT '[]',
-        -- 身上持续特效（#1685）：关联一条 skill_effects 记录，0 = 没配。
+        -- 身上持续特效（#1685）：关联一条 effects 记录，0 = 没配。
         -- #1685 之前这里是 effect（资源路径）+ effect_hold_last + 三个挂点列，
         -- 状态自己一套口径；现在资源 / 8 方向偏移 / 缩放 / 播放形态全部读记录，
         -- 启动迁移把旧值折成记录后删掉那五列。放在最后与 ALTER 补列顺序对齐
@@ -1570,7 +1581,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- offsets 是 JSON（[{x,y} × 8]，下标同客户端 configs/animation.directions）；
       -- 全 0 存 []（读侧补定长），存量行因此只占一个空数组。
       -- 删除受引用保护：仍被技能引用时服务端拒绝（配置表不建外键，SQLite 外键不校验 ORM 侧语义）
-      CREATE TABLE IF NOT EXISTS skill_effects (
+      CREATE TABLE IF NOT EXISTS effects (
         id          INTEGER PRIMARY KEY AUTOINCREMENT,
         name        TEXT    NOT NULL DEFAULT '',
         resource    TEXT    NOT NULL DEFAULT '',
@@ -1933,9 +1944,9 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.ensureColumn("equipment_appearance", "border_items", "TEXT NOT NULL DEFAULT '[]'");
     this.ensureColumn("equipment_appearance", "background_items", "TEXT NOT NULL DEFAULT '[]'");
     // 技能特效的动作分组（#1726）：存量行补空串 = 继续整包播，行为与改动前逐帧一致
-    this.ensureColumn("skill_effects", "action", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("effects", "action", "TEXT NOT NULL DEFAULT ''");
     // 技能特效下线「类别」（#1736）：归属改由技能行的四列表达，工作台参考物改自选
-    this.dropSkillEffectCategoryColumn();
+    this.dropEffectCategoryColumn();
     // 暴击 / 破防（#826）：存量库补列后默认 0 —— 老行等于「不暴击、不破防」，行为与改动前一致
     this.ensureColumn("skills", "crit_rate", "REAL NOT NULL DEFAULT 0");
     this.ensureColumn("skills", "crit_damage", "REAL NOT NULL DEFAULT 0");
@@ -2068,7 +2079,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 运营在管理端显式改过的行为不会被启动回填覆盖。
     this.ensureColumn("skills", "behavior", "TEXT NOT NULL DEFAULT 'attack'");
     // 动作伴随特效（#1742）：四槽位合并成一列，0 = 只播动作。
-    // 默认 0 = 存量行行为不变；旧四列的值由 migrateSkillEffectSlotsToOne 清空后删列
+    // 默认 0 = 存量行行为不变；旧四列的值由 migrateEffectSlotsToOne 清空后删列
     this.ensureColumn("skills", "effect_id", "INTEGER NOT NULL DEFAULT 0");
     // 按等级的冷却与蓝耗（#1674 / #1684）：默认 '[]' = 不限制 / 不消耗。
     // 存量行由后面的 migrateSkillLevelTiers 把旧单值搬进第 1 档，不是靠默认值兜
@@ -2087,7 +2098,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.run("UPDATE skills SET behavior = 'dash' WHERE behavior = 'attack' AND id = '1008'");
     // 控制标记（#826 第三批）：空 = 无控制。#1713 起原来的三类 / 层数 / 周期整块下线
     this.ensureColumn("statuses", "control_flags", "TEXT NOT NULL DEFAULT '{}'");
-    // 身上特效改为关联 skill_effects 记录（#1685）：0 = 没配。
+    // 身上特效改为关联 effects 记录（#1685）：0 = 没配。
     // 旧五列（effect / effect_hold_last / 三个挂点）由后面的 migrateStatusEffects 折成记录后删掉
     this.ensureColumn("statuses", "effect_id", "INTEGER NOT NULL DEFAULT 0");
     // 按等级的属性调整比例（#1674 / #1713）：空数组 = 所有等级都没调整（= 存量行为）
@@ -2312,11 +2323,57 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 补成 1 会让历史上所有公告突然只在 1 区出现（2 区的人一条都看不到 = 静默丢功能）
     this.ensureColumn("announcements", "zone_id", "INTEGER");
 
-    // 贵族特权展示三列（#1951 设计稿 34）：存量库补列，默认空 = 该特权不显示，
-    // 不改任何既有判档 / 状态生效行为（档位仍只由 threshold 与 status_ids 决定）
-    this.ensureColumn("nobles", "discount", "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn("nobles", "title_privilege", "TEXT NOT NULL DEFAULT ''");
-    this.ensureColumn("nobles", "effect_privilege", "TEXT NOT NULL DEFAULT ''");
+    // 贵族表结构升级（#1957）：真关联两列 + 折扣数字化 + 特权文案卡下线。
+    // 老库的 discount 是 TEXT 文案（「9 折」），SQLite 改不了列亲和 —— 只能整表重建：
+    // 文案里**纯数字**的按倍率换算（>1 视为折数 ÷10，「9」→ 0.9；「0.9」原样），带汉字的解析不出置 0。
+    if (this.hasTable("nobles") && !this.hasColumn("nobles", "title_id")) {
+      const legacyCards = this.count(
+        "SELECT COUNT(1) AS total FROM nobles WHERE title_privilege <> '' OR effect_privilege <> ''",
+      );
+      if (legacyCards > 0) {
+        this.logger.warn(
+          `贵族特权文案卡下线：${legacyCards} 行的手配文案不再保留（展示改由真实称号 / 特效记录自动生成，#1957）`,
+        );
+      }
+      const discountIsText =
+        (this.all<{ name: string; type: string }>("PRAGMA table_info(nobles)").find((c) => c.name === "discount")
+          ?.type ?? "") === "TEXT";
+      this.db.exec(`
+        CREATE TABLE nobles_rebuild (
+          id              INTEGER PRIMARY KEY,
+          label           TEXT    NOT NULL DEFAULT '',
+          description     TEXT    NOT NULL DEFAULT '',
+          icon            TEXT    NOT NULL DEFAULT '',
+          threshold       INTEGER NOT NULL DEFAULT 0,
+          status_ids      TEXT    NOT NULL DEFAULT '[]',
+          discount        REAL    NOT NULL DEFAULT 0,
+          title_id        INTEGER NOT NULL DEFAULT 0,
+          effect_id       INTEGER NOT NULL DEFAULT 0,
+          updated_at      INTEGER NOT NULL DEFAULT 0
+        );
+        INSERT INTO nobles_rebuild (id, label, description, icon, threshold, status_ids, discount, title_id, effect_id, updated_at)
+          SELECT id, label, description, icon, threshold, status_ids,
+            CASE
+              WHEN discount IS NOT NULL AND trim(discount) <> '' AND discount NOT GLOB '*[^0-9.]*'
+                THEN CASE WHEN CAST(discount AS REAL) > 1 THEN CAST(discount AS REAL) / 10.0 ELSE CAST(discount AS REAL) END
+              ELSE 0
+            END,
+            0, 0, updated_at
+          FROM nobles;
+        DROP TABLE nobles;
+        ALTER TABLE nobles_rebuild RENAME TO nobles;
+      `);
+      this.logger.log(
+        discountIsText
+          ? "nobles 表已重建：discount TEXT → REAL（纯数字文案按倍率换算，其余置 0）+ 真关联两列 + 特权卡三列下线（#1957）"
+          : "nobles 表已重建：真关联两列（title_id / effect_id）+ 特权卡三列下线（#1957）",
+      );
+    } else if (this.hasTable("nobles")) {
+      this.ensureColumn("nobles", "title_id", "INTEGER NOT NULL DEFAULT 0");
+      this.ensureColumn("nobles", "effect_id", "INTEGER NOT NULL DEFAULT 0");
+    }
+    this.dropColumnIfExists("nobles", "title_privilege");
+    this.dropColumnIfExists("nobles", "effect_privilege");
 
     // 货币统一命名（#843、#844）：奖励列与邮件附件列统一挂 bindGold 语汇（存量库一次性改名，幂等）
     this.renameColumnIfExists("quests", "reward_gold", "reward_bind_gold");
@@ -2361,20 +2418,20 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     this.migrateLegacyMallPricing();
     // 冷却 / 蓝耗收口到「按等级」（#1684）：旧的单值 cooldown / mp_cost 搬进第 1 档后删列
     this.migrateSkillLevelTiers();
-    // 旧版单特效下线（#1680）：技能特效只剩 `skill_effects` 一套记录口径。
-    // 必须在 `migrateSkillEffectStatusSlotAway` 之前跑完 —— 那个迁移要读 `effect_status_id`
+    // 旧版单特效下线（#1680）：技能特效只剩 `effects` 一套记录口径。
+    // 必须在 `migrateEffectStatusSlotAway` 之前跑完 —— 那个迁移要读 `effect_status_id`
     // 与 `effect_id`，但不读这次要删的五列。
-    this.dropLegacySkillEffectColumns();
+    this.dropLegacyEffectColumns();
     // 下线「状态」槽位（#1670）：把已经落进 effect_status_id 的存量行分流到状态特效
-    this.migrateSkillEffectStatusSlotAway();
+    this.migrateEffectStatusSlotAway();
     // 四槽位合并成「动作伴随特效」一列（#1742）：旧四列的值一律不搬，清空后删列
-    this.migrateSkillEffectSlotsToOne();
+    this.migrateEffectSlotsToOne();
     // 动作锁下线（#1749）：所有技能一律跟随动画，旧列删掉（删前 Warn 配了非 0 的行数）
     this.migrateSkillCastLockAway();
     // 基础攻击固定自动释放（#1748）：普攻就是自动战斗的默认出手技能
     this.migrateBasicAttackAutoCast();
-    // 状态身上特效收口到「关联一条 skill_effects 记录」（#1685）：旧五列折成记录后删列。
-    // 必须在 `migrateSkillEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
+    // 状态身上特效收口到「关联一条 effects 记录」（#1685）：旧五列折成记录后删列。
+    // 必须在 `migrateEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
     // 「状态」槽位记录回填到 `statuses.effect_id`，先搬旧值再补槽位不会互相盖掉
     this.migrateStatusEffects();
     // 跑马灯定时播放（#1955）：存量库补列 + 播放指令表。补列与建表都幂等。
@@ -2588,7 +2645,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *
    * #1742 起判据是 `effect_id`（四槽位已合并），warn 文案也随之改成「伴随特效」。
    */
-  private dropLegacySkillEffectColumns(): void {
+  private dropLegacyEffectColumns(): void {
     if (!this.hasColumn("skills", "effect")) return;
     const orphan = this.count(
       `SELECT COUNT(1) AS total FROM skills
@@ -2673,7 +2730,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * 状态身上特效收口到「关联一条 `skill_effects` 记录」（#1685）
+   * 状态身上特效收口到「关联一条 `effects` 记录」（#1685）
    *
    * ## 为什么
    *
@@ -2719,7 +2776,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     );
     if (rows.length === 0) {
       this.dropStatusEffectColumns();
-      this.logger.log("状态特效已收口到 skill_effects 记录（#1685）：没有需要迁移的存量行");
+      this.logger.log("状态特效已收口到 effects 记录（#1685）：没有需要迁移的存量行");
       return;
     }
     const now = Date.now();
@@ -2731,14 +2788,14 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       const offsetX = Number(row.effect_offset_x) || 0;
       const offsetY = Number(row.effect_offset_y) || 0;
       const scale = Number(row.effect_scale) > 0 ? Number(row.effect_scale) : 1;
-      const offsets = serializeSkillEffectOffsets(
-        Array.from({ length: SKILL_EFFECT_DIRECTION_COUNT }, () => ({ x: offsetX, y: offsetY })),
+      const offsets = serializeEffectOffsets(
+        Array.from({ length: EFFECT_DIRECTION_COUNT }, () => ({ x: offsetX, y: offsetY })),
       );
       const key = `${row.effect}|${playMode}|${offsets}|${scale}`;
       let effectId = seen.get(key);
       if (effectId === undefined) {
         effectId = this.insertReturningId(
-          `INSERT INTO skill_effects
+          `INSERT INTO effects
              (name, resource, play_mode, duration, layer, offsets, scale, note, updated_at)
            VALUES (?, ?, ?, 0, 'over', ?, ?, ?, ?)`,
           [
@@ -2758,7 +2815,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     }
     const reused = rows.length - created;
     this.logger.log(
-      `状态特效迁移：${rows.length} 条状态折成 ${created} 条 skill_effects 记录` +
+      `状态特效迁移：${rows.length} 条状态折成 ${created} 条 effects 记录` +
         (reused > 0 ? `（${reused} 条复用同一条）` : ""),
     );
     this.dropStatusEffectColumns();
@@ -2857,7 +2914,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
   }
 
   /**
-   * 删掉 `skill_effects.category`（#1736）
+   * 删掉 `effects.category`（#1736）
    *
    * 归属改由技能行 / 状态行的引用表达（#1742 起技能侧只有 `effect_id` 一列），
    * 工作台参考物改成运营自选。删之前先把行数打进日志：这是唯一一次能从启动日志确认
@@ -2866,15 +2923,15 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *
    * 幂等判据是**列是否存在**：新库建表就没有这一列，直接 no-op。
    */
-  private dropSkillEffectCategoryColumn(): void {
-    if (!this.hasColumn("skill_effects", "category")) return;
-    const total = this.count("SELECT COUNT(1) AS total FROM skill_effects");
+  private dropEffectCategoryColumn(): void {
+    if (!this.hasColumn("effects", "category")) return;
+    const total = this.count("SELECT COUNT(1) AS total FROM effects");
     if (total > 0) {
       this.logger.warn(
         `技能特效下线「类别」字段：${total} 条记录不再带类别（归属由技能 / 状态行的引用表达，工作台参考物改为自选）`,
       );
     }
-    this.dropColumnIfExists("skill_effects", "category");
+    this.dropColumnIfExists("effects", "category");
   }
 
   /**
@@ -2925,7 +2982,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    * 「类别归位」那句（`category = 'status'` → `'skill'`）随 #1736 一起删了：这一列已经
    * 下线，而 `status` 在 #1670 那一轮就搬走了 —— 留着只会在新库上撞「no such column」。
    */
-  private migrateSkillEffectStatusSlotAway(): void {
+  private migrateEffectStatusSlotAway(): void {
     if (!this.hasColumn("skills", "effect_status_id")) return;
     const statusSkill = "(s.behavior = 'status' OR s.category = '2')";
     // 1) 状态型技能：状态行还没有身上特效时，把槽位里的资源补过去（保底不丢表现）
@@ -2937,19 +2994,19 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       this.run(`
         UPDATE statuses SET
           effect = (
-            SELECT e.resource FROM skills s JOIN skill_effects e ON e.id = s.effect_status_id
+            SELECT e.resource FROM skills s JOIN effects e ON e.id = s.effect_status_id
              WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
              LIMIT 1
           ),
           effect_hold_last = (
             SELECT CASE WHEN e.play_mode = 'loop' THEN 0 ELSE 1 END
-              FROM skills s JOIN skill_effects e ON e.id = s.effect_status_id
+              FROM skills s JOIN effects e ON e.id = s.effect_status_id
              WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
              LIMIT 1
           )
          WHERE effect = ''
            AND EXISTS (
-             SELECT 1 FROM skills s JOIN skill_effects e ON e.id = s.effect_status_id
+             SELECT 1 FROM skills s JOIN effects e ON e.id = s.effect_status_id
               WHERE s.status_id = statuses.id AND s.effect_status_id > 0 AND ${statusSkill}
            )
       `);
@@ -2993,7 +3050,7 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
    *
    * 幂等判据是**列是否存在**：四列都删掉之后这段整体 no-op。
    */
-  private migrateSkillEffectSlotsToOne(): void {
+  private migrateEffectSlotsToOne(): void {
     const legacy = ["effect_attack_id", "effect_skill_id", "effect_target_id", "effect_area_id"];
     const present = legacy.filter((column) => this.hasColumn("skills", column));
     if (!present.length) return;

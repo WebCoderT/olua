@@ -35,7 +35,7 @@ const { saveRole } = require("./lib/role-save.cjs");
 const SERVER_DIR = path.join(__dirname, "..");
 const ENTRY = path.join(SERVER_DIR, "dist", "main.js");
 
-//#region 断言小工具（与 e2e-skill-effect 同款口径）
+//#region 断言小工具（与 e2e-effect 同款口径）
 
 let passed = 0;
 const failures = [];
