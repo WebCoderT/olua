@@ -81,17 +81,24 @@ export class NobleRepository {
 
   insert(row: NobleRow): void {
     this.db.run(
-      `INSERT INTO nobles (id, label, description, icon, threshold, status_ids, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [row.id, row.label, row.description, row.icon, row.threshold, row.status_ids, row.updated_at],
+      `INSERT INTO nobles (id, label, description, icon, threshold, status_ids, discount, title_privilege, effect_privilege, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        row.id, row.label, row.description, row.icon, row.threshold, row.status_ids,
+        row.discount, row.title_privilege, row.effect_privilege, row.updated_at,
+      ],
     );
   }
 
   update(row: NobleRow): { changes: number } {
     return this.db.execute(
-      `UPDATE nobles SET label = ?, description = ?, icon = ?, threshold = ?, status_ids = ?, updated_at = ?
+      `UPDATE nobles SET label = ?, description = ?, icon = ?, threshold = ?, status_ids = ?,
+        discount = ?, title_privilege = ?, effect_privilege = ?, updated_at = ?
        WHERE id = ?`,
-      [row.label, row.description, row.icon, row.threshold, row.status_ids, row.updated_at, row.id],
+      [
+        row.label, row.description, row.icon, row.threshold, row.status_ids,
+        row.discount, row.title_privilege, row.effect_privilege, row.updated_at, row.id,
+      ],
     );
   }
 

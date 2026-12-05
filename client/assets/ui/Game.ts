@@ -29,6 +29,7 @@ import WarSoulBody from "./components/dialogs/WarSoulBody";
 import TitleUpgradeBody from "./components/dialogs/TitleUpgradeBody";
 import RankUpgradeBody from "./components/dialogs/RankUpgradeBody";
 import RebirthBody from "./components/dialogs/RebirthBody";
+import NobleBody from "./components/dialogs/NobleBody";
 import GrowthWardrobeBody from "./components/dialogs/GrowthWardrobeBody";
 import AchievementBody from "./components/dialogs/AchievementBody";
 import QuestBody from "./components/dialogs/QuestBody";
@@ -362,6 +363,13 @@ export class Game extends Component {
   rebirthDialogPrefab: Prefab | null = null;
 
   /**
+   * 贵族等级弹窗**本体** prefab（#1951 设计稿 34）：三栏静态件 + 底部「前往商城」在 prefab，
+   * 档位行 / 徽记 / 特权图标运行时按快照重建。start 时注入给 NobleBody。
+   */
+  @property({ type: Prefab })
+  nobleDialogPrefab: Prefab | null = null;
+
+  /**
    * 总览窗（称号 / 元神）**本体** prefab（#1607 批 3d / #1689 合并）：页签 / 中栏容器 /
    * 左列表 / 三个槽位 / 双按钮 / 提示行在 prefab（档位卡片、动画、属性行仍运行时生成）。
    * 两窗共用同一份 prefab 与 `GrowthWardrobeBody`，差异全在 `GrowthWardrobeConfig`。
@@ -582,6 +590,7 @@ export class Game extends Component {
     TitleUpgradeBody.setPrefab(this.titleUpgradeDialogPrefab);
     RankUpgradeBody.setPrefab(this.rankUpgradeDialogPrefab);
     RebirthBody.setPrefab(this.rebirthDialogPrefab);
+    NobleBody.setPrefab(this.nobleDialogPrefab);
     // 总览双窗（#1607 批 3d）：同一个 Body 按 kind 存两份 prefab（中栏动画高度 / 信息行位置不同）
     GrowthWardrobeBody.setPrefab(this.wardrobeOverviewDialogPrefab);
     AchievementBody.setPrefab(this.achievementDialogPrefab);

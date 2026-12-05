@@ -615,6 +615,39 @@ export const uiTexts = {
   /** 信息区转生行：次数 / 累计等级 / 等级属性倍率 */
   noble_rebirth_line: "{reborn} 次 · 累计等级 {total} · 等级属性 ×{rate}",
   noble_rebirth_none: "尚未转生",
+  // —— 贵族等级弹窗（#1951 设计稿 34）——
+  noble_dialog_title: "贵族等级",
+  noble_dialog_section: "本档特权",
+  /** 左列档位门槛行 */
+  noble_dialog_threshold: "门槛 {value} 元",
+  /** 中栏徽记字（没档位时也是它） */
+  noble_dialog_badge: "贵",
+  /** 中栏档位描述（{label} 档名 · {threshold} 本档门槛，设计稿正文） */
+  noble_dialog_desc: "累计充值额度达到 {threshold} 元即享{label}：该档特权状态整档生效，档位随额度现算、升降级即时生效。",
+  /** 空态中栏描述（{threshold} 最低档门槛） */
+  noble_dialog_desc_empty: "累计充值额度达到最低档 {threshold} 元即成为贵族；档位由额度现算，无需领取、即时生效。",
+  /** 空态中栏档名 */
+  noble_dialog_empty_name: "未获得贵族",
+  /** 右栏四项特权行名 */
+  noble_dialog_priv_discount: "商城折扣",
+  noble_dialog_priv_status: "专属状态",
+  noble_dialog_priv_title: "专属称号",
+  noble_dialog_priv_effect: "专属特效",
+  /** 未激活 / 无折扣的回落文案 */
+  noble_dialog_no_discount: "无折扣",
+  noble_dialog_inactive: "未激活",
+  /** 右栏「专属状态」卡（从真实 status 取数；类型标签与说明是固定口径） */
+  noble_dialog_status_tag: "状态 · 增益 · 稀有",
+  noble_dialog_status_tip: "随贵族档自动生效，无需手动使用",
+  noble_dialog_status_effect: "效果",
+  /** 右栏底部 kv 与规则说明 */
+  noble_dialog_tier_threshold: "本档门槛",
+  noble_dialog_recharge_total: "累计充值额度",
+  noble_dialog_min_threshold: "最低档门槛",
+  noble_dialog_hint: "只激活最高档这一份特权，低档不叠加；额度按元累计，与绑定元宝分开记",
+  noble_dialog_hint_empty: "成为贵族后特权整档自动生效，无需手动领取",
+  /** 底部「前往商城」按钮 */
+  noble_dialog_go_mall: "前往商城",
   /** HUD 头像旁的「N 转」小标（0 转时不显示） */
   /** 装备详情：等级与部位（{level} · {slot}） */
   label_good_detail_info: "等级 {level} · {slot}",

@@ -55,6 +55,8 @@ const LIB_DRAWERS = new Set([
   "client/assets/ui/components/common/FillCircle.ts",
   "client/assets/ui/components/common/RoundRect.ts",
   "client/assets/ui/components/common/RatioBar.ts",
+  // 贵族弹窗进度条载体（#1951）：矢量条按 prefab 里的 bar 槽尺寸画，代码只 setProgress
+  "client/assets/ui/components/common/NobleProgressView.ts",
   "client/assets/ui/components/common/VectorPlate.ts",
   "client/assets/ui/components/common/GlassPanel.ts",
   "client/assets/ui/components/common/VectorBarBridge.ts",
@@ -201,6 +203,8 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/dialogs/WorldMapBody.ts", // 地图视口/点位按数据
   "client/assets/ui/components/dialogs/WorldMapDialog.ts", // 地图视口/点位按数据
   "client/assets/ui/components/dialogs/ZoneSelectBody.ts", // 按数据生成列表行/卡
+  "client/assets/ui/components/dialogs/NobleDialog.ts", // #1951 设计稿 34：按 nobleTiers/statuses 生成档位行与特权图标
+  "client/assets/ui/components/dialogs/NobleBody.ts", // #1951：prefab 契约/填槽（静态件全在 prefab）
   "client/assets/ui/components/dialogs/ZoneSelectDialog.ts", // 飘字反馈
   "client/assets/ui/components/dialogs/dialog-kit.ts", // 外壳/摆位/飘字
   "client/assets/ui/components/dialogs/rebirth-confirm.ts", // 飘字反馈

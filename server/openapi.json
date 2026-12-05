@@ -34720,6 +34720,31 @@
           "removed"
         ]
       },
+      "NoblePrivilegeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "名称（如「黄金贵族」）",
+            "maxLength": 64
+          },
+          "tag": {
+            "type": "string",
+            "description": "类型标签（如「称号 · 外显 · 史诗」）",
+            "maxLength": 64
+          },
+          "effect": {
+            "type": "string",
+            "description": "效果 / 外显行（如「头顶名牌「黄金贵族」」）",
+            "maxLength": 160
+          },
+          "tip": {
+            "type": "string",
+            "description": "底部说明（如「获得后自动佩戴，升档自动替换」）",
+            "maxLength": 160
+          }
+        }
+      },
       "NobleDto": {
         "type": "object",
         "properties": {
@@ -34750,6 +34775,26 @@
               "type": "string"
             }
           },
+          "discount": {
+            "type": "string",
+            "description": "商城折扣文案（如「9 折」；空 = 无折扣，设计稿 34）"
+          },
+          "titlePrivilege": {
+            "description": "专属称号特权卡（空 = 不显示，设计稿 34）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoblePrivilegeDto"
+              }
+            ]
+          },
+          "effectPrivilege": {
+            "description": "专属特效特权卡（空 = 不显示，设计稿 34）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoblePrivilegeDto"
+              }
+            ]
+          },
           "updatedAt": {
             "type": "number",
             "description": "最近更新时间（毫秒）"
@@ -34762,6 +34807,9 @@
           "icon",
           "threshold",
           "statusIds",
+          "discount",
+          "titlePrivilege",
+          "effectPrivilege",
           "updatedAt"
         ]
       },
@@ -34832,6 +34880,27 @@
             "items": {
               "type": "string"
             }
+          },
+          "discount": {
+            "type": "string",
+            "description": "商城折扣文案（如「9 折」；空 = 无折扣）",
+            "maxLength": 32
+          },
+          "titlePrivilege": {
+            "description": "专属称号特权卡（空 = 不显示）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoblePrivilegeDto"
+              }
+            ]
+          },
+          "effectPrivilege": {
+            "description": "专属特效特权卡（空 = 不显示）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoblePrivilegeDto"
+              }
+            ]
           }
         },
         "required": [
@@ -34870,6 +34939,27 @@
             "items": {
               "type": "string"
             }
+          },
+          "discount": {
+            "type": "string",
+            "description": "商城折扣文案（不传则不改）",
+            "maxLength": 32
+          },
+          "titlePrivilege": {
+            "description": "专属称号特权卡（不传则不改；传整份）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoblePrivilegeDto"
+              }
+            ]
+          },
+          "effectPrivilege": {
+            "description": "专属特效特权卡（不传则不改；传整份）",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/NoblePrivilegeDto"
+              }
+            ]
           }
         }
       },

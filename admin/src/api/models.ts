@@ -7425,6 +7425,25 @@ export type RemoveRedPacketResult = {
   removed: number;
 };
 
+export type NoblePrivilege = {
+  /**
+   * 名称（如「黄金贵族」）
+   */
+  name?: string;
+  /**
+   * 类型标签（如「称号 · 外显 · 史诗」）
+   */
+  tag?: string;
+  /**
+   * 效果 / 外显行（如「头顶名牌「黄金贵族」」）
+   */
+  effect?: string;
+  /**
+   * 底部说明（如「获得后自动佩戴，升档自动替换」）
+   */
+  tip?: string;
+};
+
 export type Noble = {
   /**
    * 行 id（服务端按 max+1 分配，运营不填也改不了）
@@ -7450,6 +7469,18 @@ export type Noble = {
    * 该档生效的状态 id 列表（只激活最高档的这一份，低档不叠加）
    */
   statusIds: string[];
+  /**
+   * 商城折扣文案（如「9 折」；空 = 无折扣，设计稿 34）
+   */
+  discount: string;
+  /**
+   * 专属称号特权卡（空 = 不显示，设计稿 34）
+   */
+  titlePrivilege: NoblePrivilege;
+  /**
+   * 专属特效特权卡（空 = 不显示，设计稿 34）
+   */
+  effectPrivilege: NoblePrivilege;
   /**
    * 最近更新时间（毫秒）
    */
@@ -7496,6 +7527,18 @@ export type CreateNoble = {
    * 该档对应的状态 id 列表（1 ~ N 个；必须都是已存在的角色状态）
    */
   statusIds: string[];
+  /**
+   * 商城折扣文案（如「9 折」；空 = 无折扣）
+   */
+  discount?: string;
+  /**
+   * 专属称号特权卡（空 = 不显示）
+   */
+  titlePrivilege?: NoblePrivilege;
+  /**
+   * 专属特效特权卡（空 = 不显示）
+   */
+  effectPrivilege?: NoblePrivilege;
 };
 
 export type UpdateNoble = {
@@ -7519,6 +7562,18 @@ export type UpdateNoble = {
    * 该档对应的状态 id 列表（整份替换；不传则不改）
    */
   statusIds?: string[];
+  /**
+   * 商城折扣文案（不传则不改）
+   */
+  discount?: string;
+  /**
+   * 专属称号特权卡（不传则不改；传整份）
+   */
+  titlePrivilege?: NoblePrivilege;
+  /**
+   * 专属特效特权卡（不传则不改；传整份）
+   */
+  effectPrivilege?: NoblePrivilege;
 };
 
 export type RemoveNobleResult = {
