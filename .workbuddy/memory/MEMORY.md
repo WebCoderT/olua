@@ -3,7 +3,7 @@
 > 只留「照做就对的判据 + 守点名字」。细节 → `topics/架构不变量.md`、`topics/踩坑速查.md`、`topics/登记清单.md`、`topics/进度年表.md`；做法 → `.workbuddy/skills/*`。
 
 ## 纪律
-- **UI 全是 prefab（#1810 用户硬规则）**：静态件（节点/位置/尺寸/颜色/字号/底）只在 prefab，生成器是唯一来源；代码只传数据（`label.string`/`node.active`/`setRatio`）与事件，禁 `UiHelper.create*`/`new Node`/`addComponent(Graphics)`/`setContentSize`/`setPosition`/颜色字号覆写。守点 `tools/audit-ui-prefab-only.cjs` + `client/tools/lib/ui-prefab-baseline.json`（只降不升，新文件零容忍，`LIB_DRAWERS` 是绘制组件自身豁免）。
+- **UI 全是 prefab（#1810 用户硬规则）**：静态件（节点/位置/尺寸/颜色/字号/底）只在 prefab，生成器是唯一来源；代码只传数据（`label.string`/`node.active`/`setRatio`）与事件，禁 `UiHelper.create*`/`new Node`/`addComponent(Graphics)`/`setContentSize`/`setPosition`/颜色字号覆写。守点 `tools/audit-ui-prefab-only.cjs` + `client/tools/lib/ui-prefab-baseline.json`（**#1929 分期收官：基线 933→0**，两级豁免 `LIB_DRAWERS`（绘制组件画自己）/`DYNAMIC_CONTENT`（动态内容，逐文件写理由，承接静态界面必须移出））。动态遮罩的 Graphics 载体口径：配色/线宽烘 prefab、绘制指令运行时画。
 - issue → 分支 → PR（写「关联 #n」不写 Closes）→ 门禁绿 → squash → 手动 `gh issue close`；gh 正文/评论一律 `--body-file`（`issue close` 不吃 → 先 `comment` 再 `close`）。
 - 门禁 = `ci-static` + `e2e-all` + `client-test`；用户没说「你自己测试」就只到 `make client-check`。e2e 要跑：分支先 `merge --no-ff` 进本地 master，绿了才 PR。
 - 主仓只停 master，改动在 `~/worktrees/olua-<issue>`；写完立刻 push，合并后同步 + 删分支/worktree。验证只在 worktree（并行会话会 reset 主仓）。多会话：动笔前 `git status` 认领，只 `git add <明确路径>`；worktree 补 `client/temp/declarations`。
