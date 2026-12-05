@@ -2,7 +2,7 @@ import { Injectable, Logger } from "@nestjs/common";
 import fs from "node:fs";
 import path from "node:path";
 import { BizCode } from "../../common/constants/biz-code";
-import { AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
+import { ACQUIRE_CHANNEL_LABELS, AcquireChannel, SKILL_OWNER_LABELS } from "../../common/constants/game-config";
 import { ConfigOwnerValue, idRuleText, ownerOfConfigId } from "../../common/constants/config-id";
 import { BizException } from "../../common/errors/biz.exception";
 import { PageResult } from "../../common/interfaces/api-envelope.interface";
@@ -444,6 +444,8 @@ export class GameConfigService {
    * id 取 `max(id)+1`（删除的行不复用号码 —— 玩家存档里可能还留着那个数）。
    * 渠道缺省 `unavailable`（先建出来、再决定放不放）；选 `upgrade` 时按「切到 upgrade」
    * 同一口径追加到成长列表尾 —— 顺序号与 id 无关。
+   * 选 `noble`（贵族等级赠送，#1974）不要求先有贵族档引用 —— 新行必然无引用，
+   * 渠道可作预备位先标后挂（贵族页挂 `titleId` 时才校验渠道）。
    */
   createTitle(dto: CreateTitleDto): TitleDto {
     const attributes = dto.attributes ?? zeroAttributes();
@@ -472,6 +474,23 @@ export class GameConfigService {
     const attributes = dto.attributes ?? attributesFromRow(existing);
     assertAttributeRanges(attributes);
     const nextChannel = dto.acquireChannel ?? existing.acquire_channel;
+
+    // 渠道从「贵族等级赠送」改走（#1974）：仍被贵族档引用时拦下 —— 关联还在发称号，
+    // 玩家侧获取方式却对不上了。先去贵族页取消关联再改；无引用时自由改走（预备位口径）
+    if (
+      existing.acquire_channel === AcquireChannel.NOBLE &&
+      nextChannel !== AcquireChannel.NOBLE &&
+      this.nobles.findByTitleId(id).length > 0
+    ) {
+      const names = this.nobles
+        .findByTitleId(id)
+        .map((row) => `贵族档 ${row.id}${row.label ? ` ${row.label}` : ""}`)
+        .join("、");
+      throw BizException.conflict(
+        BizCode.TITLE_IN_USE_BY_NOBLE,
+        `称号 #${id} 仍被贵族档引用（${names}），获取方式不能从「贵族等级赠送」改走 —— 先取消关联`,
+      );
+    }
 
     const next: TitleRow = {
       ...existing,
@@ -3618,10 +3637,23 @@ export class GameConfigService {
     }
   }
 
-  /** 贵族真关联的称号必须存在（#1957）：挂一个查不到的 id 等于「配了但拿不到」 */
+  /**
+   * 贵族真关联的称号必须存在且获取方式是「贵族等级赠送」（#1957 / #1974）
+   *
+   * 渠道标签与真关联必须说的是同一句话：挂一个 `upgrade` / `grant` 的称号，玩家侧
+   * 看到的获取方式就对不上实际发放路径。点名当前渠道让运营先去称号页改，不静默改行。
+   */
   private assertNobleTitleId(titleId: number): void {
-    if (!this.titles.findById(titleId)) {
+    const row = this.titles.findById(titleId);
+    if (!row) {
       throw BizException.conflict(BizCode.NOBLE_STATUS_INVALID, `称号 #${titleId} 不存在 —— 贵族等级只能关联已有称号`);
+    }
+    if (row.acquire_channel !== AcquireChannel.NOBLE) {
+      const label = ACQUIRE_CHANNEL_LABELS[row.acquire_channel as keyof typeof ACQUIRE_CHANNEL_LABELS] ?? row.acquire_channel;
+      throw BizException.conflict(
+        BizCode.NOBLE_TITLE_CHANNEL_INVALID,
+        `称号 #${titleId} 的获取方式是「${label}」—— 贵族等级只能关联「贵族等级赠送」的称号，先去称号页改获取方式再关联`,
+      );
     }
   }
 
