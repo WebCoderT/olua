@@ -27,7 +27,6 @@ export const lotteryDialogPrefab = {
     drawnToday: "lottery_drawn_today",
     drawOneButton: "lottery_draw_one_button",
     drawTenButton: "lottery_draw_ten_button",
-    backButton: "lottery_back_button",
   },
   cell: {
     name: "LotteryItemCell",
@@ -54,7 +53,7 @@ export const lotteryDialogPrefab = {
  * - 奖品滚动列表（视口与内容容器都烘在 prefab —— Mask/ScrollView/Layout 的序列化由
  *   生成器写，代码不再手建；行挂内容容器上随滚动）；
  * - 空态提示（还没建奖池 / 全部停用时显示，prefab 里默认隐藏）；
- * - 页脚四件：今日次数标签 + 单抽 / 十连（gold 档）+ 返回（ghost 档，prefab 里默认隐藏）。
+ * - 页脚三件：今日次数标签 + 单抽 / 十连（gold 档；结果另开独立弹窗，#1989）。
  *
  * 动态件不进本 prefab：奖池页签条走 `TabBar.prefab`（个数由运营配），奖品格走
  * `LotteryItemCell.prefab`（由本组件的 `cellPrefab` 引用）—— 骨架对内容零假设（#1474 口径）。
@@ -139,13 +138,6 @@ export default class LotteryFrame extends Component {
   public get drawTenButton(): ToneButton | null {
     return this.drawTenButtonNode?.getComponent(ToneButton) ?? null;
   }
-  /** 结果视图的返回键（prefab 里默认隐藏，开奖后亮出） */
-  @property({ type: Node })
-  public backButtonNode: Node | null = null;
-  public get backButton(): ToneButton | null {
-    return this.backButtonNode?.getComponent(ToneButton) ?? null;
-  }
-
   //#endregion
 
   /** 奖品格 prefab 引用（Inspector 可见的资源引用；运行时按数据 instantiate N 份） */
@@ -154,11 +146,9 @@ export default class LotteryFrame extends Component {
 
   protected onLoad() {
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
-    // 空态提示 / 返回键默认 active: false —— 关着的节点进不了 getComponentsInChildren 的
-    // 遍历，字体得单独补一次，否则它们一亮起来就是系统字体
+    // 空态提示默认 active: false —— 关着的节点进不了 getComponentsInChildren 的
+    // 遍历，字体得单独补一次，否则它一亮起来就是系统字体
     if (this.emptyTip) UiHelper.applyDefaultFont(this.emptyTip);
-    const backLabel = this.backButton?.label ?? null;
-    if (backLabel) UiHelper.applyDefaultFont(backLabel);
     // 滚动区在运行时拦鼠标穿透（SkillListBody 同款：Mask 只裁剪不拦事件）
     if (this.scroll) blockClickThrough(this.scroll);
   }
@@ -175,7 +165,6 @@ export default class LotteryFrame extends Component {
       this.drawnTodayLabel,
       this.drawOneButton,
       this.drawTenButton,
-      this.backButton,
       this.cellPrefab,
     ].every((field) => !!field);
   }
