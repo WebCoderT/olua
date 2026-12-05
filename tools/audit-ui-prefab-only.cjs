@@ -134,6 +134,7 @@ const DYNAMIC_CONTENT = new Set([
   // —— 特效 / 路径线 / 状态标记：技能与状态的可视化，随战斗动态生灭 ——
   "client/assets/ui/core/EffectManager.ts",
   "client/assets/ui/core/StatusManager.ts",
+  "client/assets/ui/core/StatusEffectLayer.ts", // #1978 从 StatusManager 抽出的身上特效层：远端玩家与主角共用，动态生灭
   "client/assets/ui/core/RouteIndicator.ts",
   // —— 系统结构件（非 UI）：场景图层容器与音频源节点，无任何样式 ——
   "client/assets/ui/core/LayerManager.ts",

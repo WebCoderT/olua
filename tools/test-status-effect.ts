@@ -307,18 +307,23 @@ const statusRowToConfigBody = bodyOf(configSource, "function statusRowToConfig(r
 check(statusRowToConfigBody.includes("effectId: Number(row.effectId) || 0"), "快照转换读 effectId");
 check(statusRowToConfigBody.includes("toSkillEffect(row.effect)"), "快照转换用的是同一个 toSkillEffect（与技能伴随特效用同一套记录 → 演出配置的转换）");
 
-const statusManager = read("client/assets/ui/core/StatusManager.ts");
+// StatusManager 的特效装配已收敛到 StatusEffectLayer（#1978）：断言对象跟着搬
+const statusLayer = read("client/assets/ui/core/StatusEffectLayer.ts");
 check(
-  statusManager.includes('record.playMode === "loop" ? "loop" : "hold_last"'),
+  statusLayer.includes('record.playMode === "loop" ? "loop" : "hold_last"'),
   "状态身上的光：loop 走循环，其余按停尾帧（once 在状态上等于「亮一下就没了」）",
 );
-check(statusManager.includes('record.layer === "under"'), "层级读记录（under 走特效底层）");
+check(statusLayer.includes('record.layer === "under"'), "层级读记录（under 走特效底层）");
 check(
-  statusManager.includes("record.offsets[") || statusManager.includes("applyOffset"),
+  statusLayer.includes("record.offsets[") || statusLayer.includes("applyOffset"),
   "挂点读记录的 8 方向偏移",
 );
-check(statusManager.includes("setFacingProvider"), "朝向由外部注入（StatusManager 不认识角色）");
-check(!statusManager.includes("effectHoldLast"), "客户端不再读旧的单值字段");
+check(
+  read("client/assets/ui/core/StatusManager.ts").includes("this.layer.apply(statusId, config.effect ?? null)"),
+  "StatusManager 喂给共享层的还是状态行内嵌的那份记录（#1978 收敛后不换数据源）",
+);
+check(statusLayer.includes("setFacingProvider"), "朝向由外部注入（共享层不认识角色，#1978）");
+check(!read("client/assets/ui/core/StatusManager.ts").includes("effectHoldLast"), "客户端不再读旧的单值字段");
 
 const monsterManager = read("client/assets/ui/core/MonsterManager.ts");
 check(monsterManager.includes("placeStatusEffect"), "怪物侧也有按记录摆位的方法");

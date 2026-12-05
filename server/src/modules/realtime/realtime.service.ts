@@ -1099,6 +1099,7 @@ export class RealtimeService implements OnApplicationBootstrap, OnModuleDestroy 
         position.y,
         position.hp,
         position.moving,
+        position.dir,
       );
       return;
     }
@@ -2498,6 +2499,8 @@ interface ParsedPosition {
   hp: number;
   /** 是否在移动（#324：缺省 false，旧客户端不带这个字段） */
   moving: boolean;
+  /** 朝向（#1978：8 向枚举串；缺省空串，旧客户端不带这个字段） */
+  dir: string;
 }
 
 function parsePosition(raw: unknown): ParsedPosition | null {
@@ -2507,7 +2510,15 @@ function parsePosition(raw: unknown): ParsedPosition | null {
   if (typeof data.x !== "number" || !Number.isFinite(data.x)) return null;
   if (typeof data.y !== "number" || !Number.isFinite(data.y)) return null;
   if (typeof data.hp !== "number" || !Number.isFinite(data.hp)) return null;
-  return { mapId: data.mapId, x: data.x, y: data.y, hp: data.hp, moving: data.moving === true };
+  return {
+    mapId: data.mapId,
+    x: data.x,
+    y: data.y,
+    hp: data.hp,
+    moving: data.moving === true,
+    // 朝向只认字符串（白名单校验在 presence.sanitizeDir，这里只收窄类型）
+    dir: typeof data.dir === "string" ? data.dir : "",
+  };
 }
 
 /**
