@@ -2,12 +2,12 @@
   "ver": "1.1.50",
   "importer": "prefab",
   "imported": true,
-  "uuid": "255f27a0-6416-4b60-8790-2afa7c9a48a1",
+  "uuid": "fcbc5718-0c9f-404a-80e7-56a532426f26",
   "files": [
     ".json"
   ],
   "subMetas": {},
   "userData": {
-    "syncNodeName": "LotteryItemRow"
+    "syncNodeName": "LotteryItemCell"
   }
 }

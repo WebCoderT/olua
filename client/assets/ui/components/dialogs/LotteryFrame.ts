@@ -10,10 +10,10 @@ const { ccclass, property } = _decorator;
  * 抽奖窗本体 prefab 的运行时契约（#1877 迁自 configs/layout/dialogs/economy.ts，
  * 单测断言 prefab 结构的单一真相，mallDialogPrefab 同款）
  *
- * 静态件（小结 / 余额胶囊 / 滚动列表 / 空态 / 页脚四件）在
+ * 静态件（小结 / 余额胶囊 / 滚动网格 / 空态 / 页脚四件）在
  * `ui/prefabs/dialogs/LotteryDialog.prefab`，组件引用走本组件的 @property；
- * 奖品行是独立 prefab `LotteryItemRow.prefab`（由 `LotteryFrame.rowPrefab` 引用），
- * 行内节点名在 `row.nodes`。
+ * 奖品格是独立 prefab `LotteryItemCell.prefab`（由 `LotteryFrame.cellPrefab` 引用），
+ * 格内节点名在 `cell.nodes`。
  */
 export const lotteryDialogPrefab = {
   name: "LotteryDialog",
@@ -28,13 +28,13 @@ export const lotteryDialogPrefab = {
     drawTenButton: "lottery_draw_ten_button",
     backButton: "lottery_back_button",
   },
-  row: {
-    name: "LotteryItemRow",
+  cell: {
+    name: "LotteryItemCell",
     nodes: {
-      icon: "lottery_row_icon",
-      name: "lottery_row_name",
-      count: "lottery_row_count",
-      chance: "lottery_row_chance",
+      icon: "lottery_cell_icon",
+      badge: "lottery_cell_badge",
+      name: "lottery_cell_name",
+      chance: "lottery_cell_chance",
     },
   },
 };
@@ -55,8 +55,8 @@ export const lotteryDialogPrefab = {
  * - 空态提示（还没建奖池 / 全部停用时显示，prefab 里默认隐藏）；
  * - 页脚四件：今日次数标签 + 单抽 / 十连（gold 档）+ 返回（ghost 档，prefab 里默认隐藏）。
  *
- * 动态件不进本 prefab：奖池页签条走 `TabBar.prefab`（个数由运营配），奖品行走
- * `LotteryItemRow.prefab`（由本组件的 `rowPrefab` 引用）—— 骨架对内容零假设（#1474 口径）。
+ * 动态件不进本 prefab：奖池页签条走 `TabBar.prefab`（个数由运营配），奖品格走
+ * `LotteryItemCell.prefab`（由本组件的 `cellPrefab` 引用）—— 骨架对内容零假设（#1474 口径）。
  */
 @ccclass("LotteryFrame")
 export default class LotteryFrame extends Component {
@@ -144,9 +144,9 @@ export default class LotteryFrame extends Component {
 
   //#endregion
 
-  /** 奖品行 prefab 引用（Inspector 可见的资源引用；运行时按数据 instantiate N 份） */
+  /** 奖品格 prefab 引用（Inspector 可见的资源引用；运行时按数据 instantiate N 份） */
   @property({ type: Prefab })
-  public rowPrefab: Prefab | null = null;
+  public cellPrefab: Prefab | null = null;
 
   protected onLoad() {
     this.getComponentsInChildren(Label).forEach((label) => UiHelper.applyDefaultFont(label));
@@ -171,7 +171,7 @@ export default class LotteryFrame extends Component {
       this.drawOneButton,
       this.drawTenButton,
       this.backButton,
-      this.rowPrefab,
+      this.cellPrefab,
     ].every((field) => !!field);
   }
 }
