@@ -817,6 +817,12 @@ export interface RealtimePositionMessage {
      * 服务端没有玩家移动的权威，只有客户端自己知道 —— 缺省按未移动处理（旧客户端兼容）。
      */
     moving?: boolean;
+    /**
+     * 上报时刻的朝向（#1978：8 向枚举字符串，与客户端 `DIRECTION` 同形，如 "down"）。
+     * **朝向是上报者声明的意图**，不是观看者能从位移差量猜出来的 —— 各观看者拿快照
+     * 差量反推会各自推出不同方向。缺省空串 = 旧客户端没带（观看者回落差量自算）。
+     */
+    dir?: string;
   };
 }
 
@@ -981,10 +987,41 @@ export interface RealtimePlayerEntry {
   hp: number;
   /** 资源上限（缩写 `m`；血条分母；服务端在首次见到该玩家时查一次在线角色缓存住） */
   m: number;
-  /** 是否在移动（缩写 `mv`；客户端自报；方向由位移差量自算） */
+  /** 是否在移动（缩写 `mv`；客户端自报；方向优先看 `d`，位移差量只作旧客户端兜底） */
   mv: boolean;
+  /**
+   * 朝向（缩写 `d`，#1978：8 向枚举字符串，与客户端 `DIRECTION` 同形）
+   *
+   * 来自该玩家自己 `pos` 帧的 `dir` —— 上报者声明「我面对哪」，观看者照着播；
+   * 空串 = 旧客户端没带（观看者回落按位移差量自算，#1978 之前的老行为）。
+   */
+  d: string;
   /** 外观（缩写 `ap`，#383：对方穿什么、拿什么、有没有时装） */
   ap: RealtimePlayerAppearance;
+}
+
+/**
+ * 特效记录的互见形状（#1978）：贵族常驻特效整份随外观下发
+ *
+ * 与客户端 `NobleEffectRecord` / `SkillEffectSeedLike` 同形（camelCase，`toSkillEffect`
+ * 直接吃）—— 客户端没有「按 id 查特效记录」的字典（特效行内嵌在技能 / 状态行里），
+ * 发 id 客户端解析不了，所以整份带。外观是懒刷新（默认 5 秒）+ 增量判据（变了才发），
+ * 每人只有一份，字节代价可忽略。
+ */
+export interface RealtimeNobleEffectRecord {
+  id: number;
+  name: string;
+  /** 图集路径（resources 下 plist，不含扩展名） */
+  resource: string;
+  /** 动作分组；空串 = 整包 */
+  action?: string;
+  /** once / loop / hold_last */
+  playMode: string;
+  duration: number;
+  /** over / under */
+  layer: string;
+  offsets: Array<{ x?: number; y?: number }>;
+  scale: number;
 }
 
 /**
@@ -993,6 +1030,12 @@ export interface RealtimePlayerEntry {
  * 只带「拼出这个人长什么样」的最小集合 —— 与客户端 `entities/Role` 的对应字段同名，
  * 客户端拿去填一个轻量对象就能直接复用 `RoleAppearance` 的装配逻辑（帧目录取源、
  * 时装 > 装备衣服 > 性别默认身体的优先级都在那一处）。
+ *
+ * #1978 起补齐「别人身上看得见的其余外显」：
+ * - `ti` 佩戴称号档（名牌动画）、`rk` 军衔阶（头顶红字）—— 头顶装饰与主角同源；
+ * - `ne` 贵族常驻特效记录（整份带，见 RealtimeNobleEffectRecord）；
+ * - `st` 生效中的状态 id 列表 —— 客户端按 id 查自己的状态配置拿身上特效
+ *   （配置行内嵌特效记录，与主角 `applyFromServer` 同源）。
  *
  * **不含几何**（outPositions / outScale）：那是装备表里的常量，客户端自己查得到，
  * 不必每人每帧带一份。
@@ -1009,6 +1052,14 @@ export interface RealtimePlayerAppearance {
   w: string;
   /** 时装 id（缩写 `f`；`""` = 没穿时装；与 fashions 表主键同形，如 cloth_2） */
   f: string;
+  /** 佩戴称号档（缩写 `ti`，#1978；0 = 未佩戴，客户端不挂名牌动画） */
+  ti: number;
+  /** 军衔阶数（缩写 `rk`，#1978；0 = 未授衔，头顶红字留空） */
+  rk: number;
+  /** 贵族常驻特效记录（缩写 `ne`，#1978；null = 当前贵族档没配特效 / 还不是贵族） */
+  ne: RealtimeNobleEffectRecord | null;
+  /** 生效中的状态 id 列表（缩写 `st`，#1978；含贵族特权虚拟状态，与主角 applyFromServer 同源） */
+  st: string[];
 }
 
 /**

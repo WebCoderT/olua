@@ -127,6 +127,13 @@ const clientSrc = stripComments(fs.readFileSync(CLIENT_CHANNEL, "utf8"));
   check(!!entry && entry.includes("i") && entry.includes("mv") && entry.includes("m"), "怪物条目缩写 i/mv/m 在服务端", JSON.stringify(entry));
   check(!!playerEntry && playerEntry.includes("a") && playerEntry.includes("n") && playerEntry.includes("ap"), "玩家条目缩写 a/n/ap 在服务端", JSON.stringify(playerEntry));
   check(!!appearance && appearance.includes("sx") && appearance.includes("c") && appearance.includes("w") && appearance.includes("f"), "外观缩写 sx/c/w/f 在服务端", JSON.stringify(appearance));
+  // #1978：外观扩展到全部「别人看得见的外显」，朝向随条目走
+  check(!!appearance && appearance.includes("ti") && appearance.includes("rk") && appearance.includes("ne") && appearance.includes("st"), "外观缩写 ti/rk/ne/st 在服务端（#1978 称号/军衔/贵族特效/状态）", JSON.stringify(appearance));
+  check(!!playerEntry && playerEntry.includes("d"), "玩家条目缩写 d 在服务端（#1978 朝向）", JSON.stringify(playerEntry));
+  const posFrame = fieldsOfInterface(serverSrc, "RealtimePositionMessage");
+  check(!!posFrame && JSON.stringify(posFrame).includes("dir"), "pos 上报帧带 dir（#1978 朝向自报）", JSON.stringify(posFrame));
+  const clientChannel = stripComments(fs.readFileSync(path.join(REPO_DIR, "client", "assets", "ui", "utils", "net", "CombatChannel.ts"), "utf8"));
+  check(clientChannel.includes("dir = \"\""), "客户端 sendPosition 带 dir 参数（#1978）");
 
   //#endregion
 

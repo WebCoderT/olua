@@ -357,6 +357,32 @@ export interface PlayerAppearance {
   w: string;
   /** 时装 id（缩写 `f`；"" = 没穿时装） */
   f: string;
+  /** 佩戴称号档（缩写 `ti`，#1978；0 = 未佩戴，不挂名牌动画） */
+  ti: number;
+  /** 军衔阶数（缩写 `rk`，#1978；0 = 未授衔，头顶红字留空） */
+  rk: number;
+  /** 贵族常驻特效记录（缩写 `ne`，#1978；与 SkillEffectSeedLike 同形，null = 没配） */
+  ne: NobleEffectLike | null;
+  /** 生效中的状态 id 列表（缩写 `st`，#1978；客户端按 id 查配置拿身上特效） */
+  st: string[];
+}
+
+/**
+ * 贵族常驻特效的互见记录（#1978；与服务端 RealtimeNobleEffectRecord 逐字段一致）
+ *
+ * 形状与 `SkillEffectSeedLike` 相同 —— `toSkillEffect` 直接吃它转成可播配置，
+ * 不在客户端另写一份解析。
+ */
+export interface NobleEffectLike {
+  id: number;
+  name: string;
+  resource: string;
+  action?: string;
+  playMode: string;
+  duration: number;
+  layer: string;
+  offsets: Array<{ x?: number; y?: number }>;
+  scale: number;
 }
 
 /**
@@ -384,6 +410,13 @@ export interface PlayerEntry {
   m: number;
   /** 是否在移动（缩写 `mv`） */
   mv: boolean;
+  /**
+   * 朝向（缩写 `d`，#1978：8 向枚举串，与 `DIRECTION` 同形）
+   *
+   * 上报者声明的意图，观看者照着播 —— 不再各自从位移差量猜。空串 = 旧服务端没带
+   * （观看者回落差量自算，老行为）。
+   */
+  d: string;
   /** 外观（缩写 `ap`，#383；#768 起必带，不再按默认外观兜底） */
   ap: PlayerAppearance;
 }
@@ -952,13 +985,14 @@ export default class CombatChannel {
    * @param y 玩家世界坐标
    * @param hp 当前血量（服务端用它判断目标是否已死）
    * @param moving 上报时刻是否在移动（互见的走路/待机演出依据；移动是玩家自己的事，客户端自报）
+   * @param dir 上报时刻的朝向（#1978：8 向枚举串；朝向是上报者声明的意图，观看者照着播）
    */
-  static sendPosition(mapId: string, x: number, y: number, hp: number, moving = false): void {
+  static sendPosition(mapId: string, x: number, y: number, hp: number, moving = false, dir = ""): void {
     const now = Date.now();
     if (now - this.lastPositionSentAt < this.POSITION_INTERVAL) return;
     this.lastPositionSentAt = now;
     // #768 帧瘦身：坐标整数像素（world 系本来就是整数刻度，小数是 Cocos 浮点累加的尾巴）
-    RealtimeClient.send({ type: "pos", data: { mapId, x: Math.round(x), y: Math.round(y), hp, moving } });
+    RealtimeClient.send({ type: "pos", data: { mapId, x: Math.round(x), y: Math.round(y), hp, moving, dir } });
   }
 
   /** 换图重置位置上报节流（新图的第一帧位置要立刻送上去） */

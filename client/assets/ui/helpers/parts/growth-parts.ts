@@ -20,6 +20,7 @@ import { blockClickThrough } from "../../utils/input/UiHit";
 import { soulAttributeLabels } from "../../../configs/game-config";
 import { titleAttributeLabels } from "../../../configs/game-config";
 import { rankAttributeLabels } from "../../../configs/game-config";
+import { getTitleLevel } from "../../../configs/game-config";
 import { titleUpgradeDialogLayout, rankUpgradeDialogLayout, warSoulDialogLayout, rebirthDialogLayout } from "../../../configs/growth";
 
 /** 战魂弹窗布局（卡片列表 / 动画 / 信息 / 属性 / 绑定元宝 / 升级按钮，统一见 configs/growth.warSoulDialogLayout） */
@@ -341,6 +342,32 @@ export function createTitleAnimation(config: TitleLevelConfig, size: Size = titl
       if (!isValid(node) || !frames.length) return;
       AnimationHelper.playLoopWithFrames("title_loop", node, frames, config.animationFrameRate);
     });
+    return node;
+  }
+
+  /** 名牌外显参数：siblingIndex = 头部容器插入位；size 仅加载首帧前的占位（RAW 模式帧到达后按素材覆盖） */
+  export const TITLE_SHOW = { siblingIndex: 0, size: new Size(260, 140) };
+
+  /**
+   * 把名牌动画挂进头部信息栏（#1978 从 RoleDisplay.updateTitleShow 抽出）
+   *
+   * **主角与远端玩家共用这一份装配**：按佩戴档（`tier`）挂 `title_show` 动画节点，
+   * 0 / 坏档 = 摘掉。节点挂在头部信息栏容器里，位置交给纵向布局、按素材原始尺寸显示。
+   * 调用方持节点引用只是优化：重复调用自身就会「先摘旧再挂新」。
+   */
+  export function mountTitleShow(head: Node, tier: number): Node | null {
+    const existing = head.getChildByName("title_show");
+    if (existing) {
+      // 先摘下再销毁：destroy 当帧内节点仍挂在父节点上，会与新建的名牌同时参与一次布局
+      existing.removeFromParent();
+      existing.destroy();
+    }
+    if (!Number.isFinite(tier) || tier <= 0) return null;
+    const config = getTitleLevel(tier);
+    if (!config) return null;
+    const node = createTitleAnimation(config, TITLE_SHOW.size);
+    node.name = "title_show";
+    head.insertChild(node, TITLE_SHOW.siblingIndex);
     return node;
   }
 

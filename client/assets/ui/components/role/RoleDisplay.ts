@@ -10,14 +10,11 @@ import LayerManager from "../../core/LayerManager";
 import GameUiHelper from "../../helpers/GameUiHelper";
 import { getDirectionByVector } from "../../utils/battle/BattleMath";
 import { getSoulLevel } from "../../../configs/game-config";
-import { getTitleLevel } from "../../../configs/game-config";
 import { resolveBlockedVelocity } from "../../utils/physics/MoveBlocking";
 
 /** 战魂外显样式（#1861 内联，原 hud.roleShow 的 soul 段；角色锚点 (0.5,0)、内容 40×70，(26,62) 约为右上角肩侧） */
 const SOUL_SHOW = { position: new Vec2(26, 62), size: new Size(72, 72), scale: 0.1 };
 
-/** 称号名牌（#1861 内联，原 hud.roleShow 的 title 段）：siblingIndex = 头部容器插入位；size 仅加载首帧前的占位（RAW 模式帧到达后按素材覆盖） */
-const TITLE_SHOW = { siblingIndex: 0, size: new Size(260, 140) };
 import MonsterManager from "../../core/MonsterManager";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleAppearance from "./RoleAppearance";
@@ -85,9 +82,6 @@ export default class RoleDisplay extends Node {
   private head: Node;
   /** 战魂外显节点（右上角循环播放当前等级战魂动画，见 updateSoulShow；未勾选外显时为 null） */
   private soulShowNode: Node | null = null;
-  /** 称号外显节点（解锁称号后常显头顶名牌动画，见 updateTitleShow；未激活时为 null） */
-  private titleNode: Node | null = null;
-
   /** 攻击/技能锁：动作动画播放完成前为 true */
   private attacking = false;
   /** 攻击锁期间待执行的完成回调（动画完整播放后调用） */
@@ -433,20 +427,9 @@ export default class RoleDisplay extends Node {
   updateTitleShow() {
     if (!isValid(this) || !this.head || !isValid(this.head)) return;
     const role = StorageManager.findOnlineRole() ?? this.role;
-    if (this.titleNode && isValid(this.titleNode)) {
-      // 先摘下再销毁：destroy 当帧内节点仍挂在父节点上，会与新建的名牌同时参与一次布局
-      this.titleNode.removeFromParent();
-      this.titleNode.destroy();
-    }
-    this.titleNode = null;
-    // 佩戴槽（老档读档时已按回落规则兜底，见 role-cache.ensureDefaults）
-    if (!role.titleWorn) return;
-    const config = getTitleLevel(role.titleWorn);
-    if (!config) return;
-    const node = GameUiHelper.createTitleAnimation(config, TITLE_SHOW.size);
-    node.name = "title_show";
-    this.head.insertChild(node, TITLE_SHOW.siblingIndex);
-    this.titleNode = node;
+    // 装配走共享件（#1978）：与远端玩家的名牌同一份代码（先摘旧再挂新都在里面，
+    // 节点引用由共享件内部管理，宿主不再持有）
+    GameUiHelper.mountTitleShow(this.head, role.titleWorn);
   }
 
   //#endregion
