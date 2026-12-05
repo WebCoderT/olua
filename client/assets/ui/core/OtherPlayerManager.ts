@@ -32,6 +32,11 @@ const DEFAULT_APPEARANCE: PlayerAppearance = { sx: SEX.BOY, c: "", w: "", f: "",
 /** 远端玩家贵族常驻特效的保留槽位（与主角 StatusManager 的保留键同款式） */
 const NOBLE_SLOT = "__noble_effect";
 
+/** 动作事件延迟播放的上限（#1981）：迟到超过它的出手不补播（补播 = 凭空多一次出手） */
+const MAX_ACTION_DELAY_MS = 500;
+/** 对齐下限（#1981）：预计等待 ≤ 它就算「已到渲染时刻」，立即播 —— 不值得为十几毫秒起一个定时器 */
+const ACTION_ALIGN_MIN_DELAY_MS = 16;
+
 /**
  * 单个远端视图的身上特效上限（#1978 护栏）
  *
@@ -55,8 +60,26 @@ function toOutSource(appearance: PlayerAppearance): RoleOutSource {
     sex: appearance.sx as SEX,
     equipments: { cloth: worn(appearance.c), weapon: worn(appearance.w) },
     fashionCloth: appearance.f || null,
-    speedRate: defaultRoleSpeedRate,
+    // 步频跟真身一致（#1981）：互见帧带 sr（存档 data.speedRate 原样转发），坏值回落默认 ——
+    // 恒用默认值的话动画步频与节点真实位移对不上，看着就是滑步
+    speedRate: sanitizeSpeedRate(appearance.sr),
   };
+}
+
+/**
+ * 清洗互见帧带下来的速度倍率（#1981）：只留正的有限数，缺键的动作补默认表
+ *
+ * 动画装载按动作逐段读倍率（AnimationHelper），缺键那段会按 1 兜 —— 把默认表垫底，
+ * 只覆写互见帧里合法的键，行为与主角「逐动作取 `role.speedRate[action] ?? 1`」同口径。
+ */
+function sanitizeSpeedRate(raw: Record<string, number> | undefined): typeof defaultRoleSpeedRate {
+  const rate: typeof defaultRoleSpeedRate = { ...defaultRoleSpeedRate };
+  if (!raw) return rate;
+  for (const key of Object.keys(raw)) {
+    const num = Number(raw[key]);
+    if (Number.isFinite(num) && num > 0) (rate as Record<string, number>)[key] = num;
+  }
+  return rate;
 }
 
 /** 外观比较键（换装判据：四个字段拼一串，字符串比较比逐字段比省事；字段缩写见 #768） */
@@ -119,6 +142,8 @@ interface OtherPlayerView {
   effects: StatusEffectLayer;
   /** 当前身上特效对应的状态 id（差集算增删） */
   statusIds: string[];
+  /** 死亡标记（#1981：hp 跨 0 演出，死亡动画播完停最后一帧直到复活） */
+  dead: boolean;
 }
 
 /** 附近列表的一行（社交面板「附近」页用；数据源是当前互见帧的内存态） */
@@ -393,6 +418,16 @@ export default class OtherPlayerManager {
       view.maxHp = entry.m;
       this.refreshHead(view);
     }
+    // 死亡 / 复活演出（#1981）：hp 跨 0 与血量入账同一帧播 —— 死亡动画播完停最后一帧
+    // （RoleAppearance 的 dead 标记冻结一切动作切换），血量回正复活起身。
+    // 权威血量在服务端（markHp 随怪物命中即时回填在场表），互见帧的 hp 就是那一份。
+    if (entry.hp <= 0 && !view.dead) {
+      view.dead = true;
+      view.appearance.die(view.direction);
+    } else if (entry.hp > 0 && view.dead) {
+      view.dead = false;
+      view.appearance.revive();
+    }
   }
 
   private static remove(accountId: string): void {
@@ -425,9 +460,41 @@ export default class OtherPlayerManager {
       const to = target.getWorldPosition();
       direction = getDirectionByVector(new Vec2(to.x - from.x, to.y - from.y));
     }
+    // 时间戳对齐（#1981）：出手动画等到「施法时刻 + 渲染延迟」对应的本地时刻再播 ——
+    // 与位置插值同一条时间轴（服务端钟 − renderDelay 是观看者的「现在」），出手与站位对得上。
+    // 旧服务端没带 ts（undefined → NaN）时立即播（老行为）；迟到超过上限的事件不补播
+    // （补播只会让画面里凭空多一次出手，丢就丢了）。
+    const due = action.ts + networkConfig.realtime.interpolation.renderDelay - ServerClock.now();
+    if (Number.isFinite(due) && due > ACTION_ALIGN_MIN_DELAY_MS) {
+      if (due > MAX_ACTION_DELAY_MS) return;
+      setTimeout(() => {
+        // 延迟期间人可能已经离场 / 换图：节点失效就不再演
+        if (!isValid(view.node)) return;
+        this.playActionNow(view, config, direction);
+      }, due);
+      return;
+    }
+    this.playActionNow(view, config, direction);
+  }
+
+  /** 按已算好的朝向播出手动画与动作伴随特效（playAction 的落地点，延迟路径与立即路径共用） */
+  private static playActionNow(view: OtherPlayerView, config: ReturnType<typeof findSkillConfig> & object, direction: DIRECTION): void {
     view.appearance.playRemoteAction(config.action, direction);
-    // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移
-    EffectManager.play(config, view.node, { speedRate: defaultRoleSpeedRate }, direction);
+    // 动作伴随特效（#1742）：永远贴施法者，按同一朝向取 8 方向偏移；步频随互见帧（#1981）
+    EffectManager.play(config, view.node, { speedRate: view.source.speedRate }, direction);
+  }
+
+  /**
+   * 远端玩家被怪物命中（#1981）：播一次性受击动画
+   *
+   * monster-ai 帧的 `hits` 本来就广播给全图（MonsterManager 只喂了主角），这里把别人的
+   * 那一份接过来 —— 与主角同一套「施法 / 死亡不播，其余抖一下不打断」的优先级规则
+   * （RoleAppearance.playInjured）。死亡期间不播（人已经躺下了）。
+   */
+  static playInjuredFor(accountId: string): void {
+    const view = this.others.get(accountId);
+    if (!view || !isValid(view.node) || view.dead) return;
+    view.appearance.playInjured(view.direction);
   }
 
   private static create(entry: PlayerEntry, t: number): OtherPlayerView {
@@ -480,6 +547,7 @@ export default class OtherPlayerManager {
       action: ACTION.STAND,
       effects: new StatusEffectLayer(node, () => 0),
       statusIds: [],
+      dead: false,
     };
     // 朝向读取器在 view 建好之后接上（applyAppearance 挂特效要用它取偏移）
     view.effects.setFacingProvider(() => getDirectionIndex(view.direction));
