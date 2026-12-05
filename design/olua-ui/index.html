@@ -720,6 +720,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
       <tr><td>四段属性行</td><td>.arow（b/sub/val）</td><td>名称 / 说明 / 数值 / 行内操作，各段自带省略</td></tr>
       <tr><td>格子补充</td><td>.slot--sm / --dragging / --target</td><td>48 档 / 拖起半透明 / 落点金框</td></tr>
       <tr><td>余额条 / 名牌 / 徽记</td><td>.balance / .plate / .emblem (--sm)</td><td>币种数值 / 外显名牌 / 圆形徽记（虚线外环）</td></tr>
+      <tr><td>特效预览盘</td><td>.efx (--sm / --idle)</td><td>激活特效的循环播放示意（脉冲光环 + 中央字，实机为图集帧动画）；--sm 生效槽小盘 / --idle 未激活灰态（36 特效）</td></tr>
       <tr><td>区块标题 / 提示行 / 差值</td><td>.section-title / .notice-row(--warn) / .diff(--up/--down/--flat)</td><td>面板内分区 / 说明一行 / 较生效档 ±N</td></tr>
       <tr><td>地图画布</td><td>.map-canvas（.grid/.zone/.lbl/.road/.hint/.pt 系列/.vign）</td><td>底 + 网格 + 点位 + 路线 + 底部提示</td></tr>
       <tr><td>HUD 活动条 / 功能按钮条</td><td>.act-strip / .act-strip-t / .act-tile(--hot/--lock) / .map-rail</td><td>小地图上方平铺一行（无面板壳，两端与地图对齐，logo 22~24 + 名称横排）；功能按钮一行 5 颗 58×24（<b>不复用 .acts</b>：那是 09-mail 条内工具组）</td></tr>
@@ -733,7 +734,7 @@ table.spec code{font-family:var(--font-num);color:var(--gold-4);font-size:12px}
 
   <!-- ══════════ 界面索引 ══════════ -->
   <section id="screens">
-    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 34</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
+    <div class="sec-head"><span class="idx">19</span><h2>界面索引 · 35</h2><p>点开看每一屏的完整稿（1920×1080，等比适配）</p></div>
     <div class="screens" id="screen-grid"></div>
   </section>
 
@@ -867,6 +868,7 @@ const SCREENS = [
   ['33','auto-use','自动使用','520×420：药品 / 货币 / 升级卷轴三列勾选，勾选即生效无确认按钮 / 装备·回城石·材料不进清单 / 空态（#state=empty）','AutoUseDialog.ts'],
   ['34','noble','贵族等级','800×460 成长线骨架：左列加高档位卡×门槛 / 中栏当前档+充值进度条 / 右栏特权四行（商城折扣+专属状态·称号·特效物品格悬停看详情）/ 纯展示 / 空态与悬停演示（#state=empty,hover）','NobleDialog.ts'],
   ['35','map-teleport','大陆传送官','600×500：按地图类型分组（安全 / 野外 / Boss）+ 每行 4 格地图按钮（图名 + 等级行）/ 等级不足置灰、等级行警告色 / 内容区 580×430 纵向滚动','MapTeleportDialog.ts'],
+  ['36','effect','特效','800×460 成长线骨架：左列已获得特效列表（未获得不显示）/ 中栏预览盘（脉冲光环，实机为图集帧动画）/ 右栏当前生效槽 / 单选激活即时替换、纯外观无属性 / 空态（#state=empty）','EffectDialog.ts（待实现）'],
 ];
 document.getElementById('screen-grid').innerHTML = SCREENS.map(([no,id,name,desc,file])=>`
   <a class="scr" href="screens/${no}-${id}.html" target="_blank">
