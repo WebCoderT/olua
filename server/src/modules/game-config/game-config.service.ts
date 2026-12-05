@@ -67,7 +67,7 @@ import {
 } from "../../common/constants/rebirth";
 import { RETURN_STONE_STACK_DEFAULT, returnStoneDraftOf } from "../../common/constants/return-stones";
 import { RED_PACKET_STACK_DEFAULT, redPacketDraftOf } from "../../common/constants/red-packets";
-import { serializeNobleStatusIds } from "../../common/constants/nobles";
+import { serializeNoblePrivilege, serializeNobleStatusIds } from "../../common/constants/nobles";
 import { MapType } from "../../common/constants/map-config";
 import { audioPathProblem } from "../../common/constants/audio";
 import { serializeCooldowns } from "../../common/constants/skill-cooldown";
@@ -3531,6 +3531,9 @@ export class GameConfigService {
       icon: dto.icon ?? "",
       threshold: dto.threshold,
       status_ids: serializeNobleStatusIds(dto.statusIds),
+      discount: dto.discount ?? "",
+      title_privilege: serializeNoblePrivilege(dto.titlePrivilege),
+      effect_privilege: serializeNoblePrivilege(dto.effectPrivilege),
       updated_at: Date.now(),
     };
     this.nobles.insert(row);
@@ -3550,6 +3553,10 @@ export class GameConfigService {
       threshold: dto.threshold ?? existing.threshold,
       // 传了就是整份替换（去重 + 截断由序列化函数统一做）
       status_ids: dto.statusIds !== undefined ? serializeNobleStatusIds(dto.statusIds) : existing.status_ids,
+      discount: dto.discount !== undefined ? dto.discount : existing.discount,
+      // 特权卡传了就是整份替换（空对象 = 清空这一项，序列化后落空串）
+      title_privilege: dto.titlePrivilege !== undefined ? serializeNoblePrivilege(dto.titlePrivilege) : existing.title_privilege,
+      effect_privilege: dto.effectPrivilege !== undefined ? serializeNoblePrivilege(dto.effectPrivilege) : existing.effect_privilege,
       updated_at: Date.now(),
     };
     this.nobles.update(next);

@@ -4,7 +4,6 @@ import { SkillId } from "../../../types/skill";
 import { ShortcutKeys } from "../../../types/role";
 import GameUiHelper, { BottomNavBarButton } from "../../helpers/GameUiHelper";
 import { bottomNavItems } from "../../../configs/bottomNav";
-import { getText } from "../../../configs/texts";
 import RoleUIManager from "../../core/RoleUIManager";
 import RoleInfoDialog from "../dialogs/RoleInfoDialog";
 import BagDialog from "../dialogs/BagDialog";
@@ -19,6 +18,7 @@ import SettingsDialog from "../dialogs/SettingsDialog";
 import TitleWardrobeDialog from "../dialogs/TitleWardrobeDialog";
 import SoulWardrobeDialog from "../dialogs/SoulWardrobeDialog";
 import RebirthDialog from "../dialogs/RebirthDialog";
+import NobleDialog from "../dialogs/NobleDialog";
 import FashionDialog from "../dialogs/FashionDialog";
 import BottomNavBar from "./BottomNavBar";
 import BottomNavButton from "./BottomNavButton";
@@ -83,6 +83,8 @@ export default class BottomBar extends Node {
   private rebirthDialog = new RebirthDialog();
   /** 时装衣柜（#1839 稿 .nav-sub 第四颗） */
   private fashionDialog = new FashionDialog();
+  /** 贵族等级弹窗（#1951 设计稿 34，成长入口第五颗） */
+  private nobleDialog = new NobleDialog();
   /** 功能按键区 */
   private navBar: BottomNavBar | null = null;
   /** 经验条 */
@@ -129,8 +131,9 @@ export default class BottomBar extends Node {
     this.shortcutAnchor = view.shortcutBar;
     // 自动挂机开关（图标随挂机状态切换，状态由 AutoBattle 回调同步；清理自挂 NODE_DESTROYED）
     new AutoFightButton(view.autoFight!);
-    // 成长线入口（#1387 → #1839 稿 .nav-sub 五颗）：称号 / 元神 / 转生 / 时装 各接总览弹窗，
-    // 贵族等级弹窗（稿 34-noble）还没做 —— 先按 comingSoon 占位提示，不静默
+    // 成长线入口（#1387 → #1839 稿 .nav-sub 五颗）：称号 / 元神 / 转生 / 时装 / 贵族各接对应弹窗
+    // 贵族等级弹窗（#1951 设计稿 34）：底部「前往商城」复用本类 openMall 同一条路
+    this.nobleDialog.setGoMallHandler(() => this.openMall());
     if (view.growthEntries.length) {
       new GrowthEntries(
         view.growthEntries[0].parent ?? view.growthEntries[0],
@@ -140,7 +143,7 @@ export default class BottomBar extends Node {
           soul: () => this.warSoulDialog.open(),
           rebirth: () => this.rebirthDialog.open(),
           fashion: () => this.fashionDialog.open(),
-          noble: () => this.comingSoonTip(getText("label_noble_entry")),
+          noble: () => this.nobleDialog.open(),
         },
       );
     }

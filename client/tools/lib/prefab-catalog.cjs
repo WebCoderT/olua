@@ -74,6 +74,8 @@ const FEATURES = {
   TitleUpgradeDialog: "system",
   RebirthDialog: "system",
   WarSoulDialog: "system",
+  // 贵族等级弹窗（#1951 设计稿 34）
+  NobleDialog: "system",
   NpcDialog: "system",
   // 新手引导遮罩层（#1943：气泡静态骨架进 prefab；mask/frame Graphics 载体 + 气泡 + 两按钮）
   GuideOverlay: "system",

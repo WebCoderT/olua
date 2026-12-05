@@ -1393,6 +1393,12 @@ export interface NobleRow {
   threshold: number;
   /** 该档生效的状态 id 列表（JSON 数组文本） */
   status_ids: string;
+  /** 商城折扣文案（#1951 设计稿 34，如「9 折」；空 = 无折扣） */
+  discount: string;
+  /** 专属称号特权卡（#1951，JSON 文本 name/tag/effect/tip；空 = 不显示） */
+  title_privilege: string;
+  /** 专属特效特权卡（#1951，JSON 文本 name/tag/effect/tip；空 = 不显示） */
+  effect_privilege: string;
   updated_at: number;
 }
 
