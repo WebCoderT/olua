@@ -44,6 +44,7 @@ const HUD_INSTANCES = [
   { name: "bottom_bar", rel: "ui/prefabs/hud/BottomBar.prefab", field: "bottomBarNode" },
   { name: "role_info_bar", rel: "ui/prefabs/hud/RoleInfoBar.prefab", field: "roleInfoBarNode" },
   { name: "small_map", rel: "ui/prefabs/hud/SmallMap.prefab", field: "smallMapNode" },
+  { name: "act_strip", rel: "ui/prefabs/hud/ActStrip.prefab", field: "actStripNode" },
   { name: "quest_tracker", rel: "ui/prefabs/hud/QuestTracker.prefab", field: "questTrackerNode" },
   { name: "message_log", rel: "ui/prefabs/hud/MessageLog.prefab", field: "messageLogNode" },
 ];

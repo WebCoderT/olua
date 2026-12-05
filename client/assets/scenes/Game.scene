@@ -23,7 +23,7 @@
     "_active": true,
     "_components": [],
     "_prefab": {
-      "__id__": 50
+      "__id__": 55
     },
     "_lpos": {
       "__type__": "cc.Vec3",
@@ -305,7 +305,7 @@
       "__id__": 25
     },
     "messageLogNode": {
-      "__id__": 45
+      "__id__": 50
     },
     "chatBoxPrefab": {
       "__uuid__": "9ff32b3b-d11a-4268-b096-2db51457a253",
@@ -336,7 +336,7 @@
       "__expectedType__": "cc.Prefab"
     },
     "questTrackerNode": {
-      "__id__": 40
+      "__id__": 45
     },
     "dialogFramePrefab": {
       "__uuid__": "9a4fe2dc-0d15-4fa1-a6fe-c1b312857e3b",
@@ -521,6 +521,9 @@
     },
     "announcementMarqueeNode": {
       "__id__": 20
+    },
+    "actStripNode": {
+      "__id__": 40
     }
   },
   {
@@ -724,6 +727,9 @@
       },
       {
         "__id__": 45
+      },
+      {
+        "__id__": 50
       }
     ],
     "_active": true,
@@ -758,7 +764,7 @@
       "y": 0,
       "z": 0
     },
-    "_id": "6hSAMqEfizqfOYlDdNQO5f",
+    "_id": "DbaMIeSdKqWGLwL/Z4a/uv",
     "_prefab": null
   },
   {
@@ -770,7 +776,7 @@
       "__id__": 18
     },
     "_enabled": true,
-    "_id": "xFZD4LpaYLh5s5k0lCU0yA",
+    "_id": "7chowcbHzH1O2L5cLXC0QL",
     "_priority": 0,
     "_contentSize": {
       "__type__": "cc.Size",
@@ -798,7 +804,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "zEeR/WDJfRdqBzzNEJIh0X",
+    "fileId": "M8twPVPCACHi4a5uUPmKEH",
     "prefabRootNode": {
       "__id__": 18
     },
@@ -820,7 +826,7 @@
       "__uuid__": "8c1f4a76-2d90-4e13-b58a-3f7d6e0a9c24",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "BaA5Le6AvTV5lXBvdXDOmG",
+    "fileId": "PiJ84o2IrrwWxq2PO1udeF",
     "instance": {
       "__id__": 21
     },
@@ -856,7 +862,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "rqEjNTpPczfejEmNNdy+4l",
+    "fileId": "bNTJs/Ic62Ucj8x2sK/8+E",
     "prefabRootNode": {
       "__id__": 18
     },
@@ -878,7 +884,7 @@
       "__uuid__": "bc3c8756-d3c0-4ec5-88e7-eab40ffacce7",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "cFx1SV8k88TWHdZDPTwBoQ",
+    "fileId": "qYoFzpzD0s/b5Rki0RiTHL",
     "instance": {
       "__id__": 26
     },
@@ -914,7 +920,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "S1g0SBdw6r617DvKxjmlUA",
+    "fileId": "joIgBep9cn56QGO9bpe8MJ",
     "prefabRootNode": {
       "__id__": 18
     },
@@ -936,7 +942,7 @@
       "__uuid__": "802bdcd2-cc9e-491e-9446-01a9bddabad3",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "GBrkgGj5H44DTzY1LnfCGS",
+    "fileId": "BmxVfAribUS7dd5ZHuCLWi",
     "instance": {
       "__id__": 31
     },
@@ -972,7 +978,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "vTTg7rJ5yJRIhvaxcef9HJ",
+    "fileId": "1QYS1lL8IOhrEs53LmBMcz",
     "prefabRootNode": {
       "__id__": 18
     },
@@ -994,7 +1000,7 @@
       "__uuid__": "b820f63e-e4e5-4dc5-9103-27a11fa0ac40",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "2v7PfH0hFqaSp4F9nBbDc0",
+    "fileId": "vorBOhgL7+MgkOtCcSjv8k",
     "instance": {
       "__id__": 36
     },
@@ -1018,7 +1024,7 @@
   },
   {
     "__type__": "cc.Node",
-    "_name": "quest_tracker",
+    "_name": "act_strip",
     "_objFlags": 0,
     "_parent": {
       "__id__": 18
@@ -1030,7 +1036,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "/GhI/wDb3IDQD3aotKQ6OU",
+    "fileId": "8R67jXt/vtb67fuLnIyCPF",
     "prefabRootNode": {
       "__id__": 18
     },
@@ -1049,10 +1055,10 @@
       "__id__": 40
     },
     "asset": {
-      "__uuid__": "1d08ae43-607c-4c69-ba44-692dea22eb1a",
+      "__uuid__": "3b6f1a52-9c47-4e8b-a2d1-5f80c3d7b6e9",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "Q+x2KD2qkj+Z/1gD7VCyB3",
+    "fileId": "ASMPe3ytcet9yeCrVnTM2t",
     "instance": {
       "__id__": 41
     },
@@ -1061,7 +1067,7 @@
   {
     "__type__": "cc.TargetInfo",
     "localID": [
-      "G5CHpKv4p0+j67tsvBzyD7"
+      "V4FRR3MumunDvYKHJ0q1Z3"
     ]
   },
   {
@@ -1072,11 +1078,11 @@
     "propertyPath": [
       "_name"
     ],
-    "value": "quest_tracker"
+    "value": "act_strip"
   },
   {
     "__type__": "cc.Node",
-    "_name": "message_log",
+    "_name": "quest_tracker",
     "_objFlags": 0,
     "_parent": {
       "__id__": 18
@@ -1088,7 +1094,7 @@
   },
   {
     "__type__": "cc.PrefabInstance",
-    "fileId": "CVvfD487ePNMBUKTlwebTx",
+    "fileId": "iqeROuZW0LbfSl0E24ze6a",
     "prefabRootNode": {
       "__id__": 18
     },
@@ -1107,12 +1113,70 @@
       "__id__": 45
     },
     "asset": {
+      "__uuid__": "1d08ae43-607c-4c69-ba44-692dea22eb1a",
+      "__expectedType__": "cc.Prefab"
+    },
+    "fileId": "5WmlI97KqcKvdgMb5KRdCY",
+    "instance": {
+      "__id__": 46
+    },
+    "targetOverrides": null
+  },
+  {
+    "__type__": "cc.TargetInfo",
+    "localID": [
+      "G5CHpKv4p0+j67tsvBzyD7"
+    ]
+  },
+  {
+    "__type__": "CCPropertyOverrideInfo",
+    "targetInfo": {
+      "__id__": 48
+    },
+    "propertyPath": [
+      "_name"
+    ],
+    "value": "quest_tracker"
+  },
+  {
+    "__type__": "cc.Node",
+    "_name": "message_log",
+    "_objFlags": 0,
+    "_parent": {
+      "__id__": 18
+    },
+    "__editorExtras__": {},
+    "_prefab": {
+      "__id__": 52
+    }
+  },
+  {
+    "__type__": "cc.PrefabInstance",
+    "fileId": "HBdGLHfX3VwNfDeXE72qAa",
+    "prefabRootNode": {
+      "__id__": 18
+    },
+    "mountedChildren": [],
+    "mountedComponents": [],
+    "propertyOverrides": [
+      {
+        "__id__": 54
+      }
+    ],
+    "removedComponents": []
+  },
+  {
+    "__type__": "cc.PrefabInfo",
+    "root": {
+      "__id__": 50
+    },
+    "asset": {
       "__uuid__": "c25d9efa-88a8-439b-aedd-bb3458a0ec54",
       "__expectedType__": "cc.Prefab"
     },
-    "fileId": "1om6w2E+1rSM/KpjZiLpYn",
+    "fileId": "+SK7q3m1qQN0VXb3R9xZSu",
     "instance": {
-      "__id__": 46
+      "__id__": 51
     },
     "targetOverrides": null
   },
@@ -1125,7 +1189,7 @@
   {
     "__type__": "CCPropertyOverrideInfo",
     "targetInfo": {
-      "__id__": 48
+      "__id__": 53
     },
     "propertyPath": [
       "_name"
@@ -1157,6 +1221,9 @@
       },
       {
         "__id__": 45
+      },
+      {
+        "__id__": 50
       }
     ]
   }
