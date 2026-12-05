@@ -609,7 +609,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "C"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
@@ -642,7 +642,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "C"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
@@ -750,7 +750,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "B"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
@@ -888,7 +888,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "K"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1009,7 +1009,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "G"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1130,7 +1130,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "F"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
@@ -1251,7 +1251,7 @@
     "propertyPath": [
       "_string"
     ],
-    "value": "M"
+    "value": ""
   },
   {
     "__type__": "cc.TargetInfo",
