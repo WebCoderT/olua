@@ -25,7 +25,7 @@
 .lot-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
 .lot-tabs .tab{min-width:120px;height:28px;font-size:12px}
 /* 奖品网格：格子贴着排（minmax 保名不截，自动填满一行），超出滚动 */
-.lot-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:var(--gap-slot);
+.lot-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(56px,1fr));gap:var(--gap-slot);
   align-content:start;overflow:auto;padding-right:4px}
 .lot-cell{display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:2px}
 .lot-cell .card-name,.lot-cell .card-meta{text-align:center}
@@ -79,8 +79,8 @@ body.is-hover .lot-grid .slot--demo .ipop{display:block}
 
         <div class="lot-grid scroll">
           <div class="lot-cell">
-            <div class="slot slot--q5"><span class="glyph" style="color:var(--q-legend);font-size:18px">刃</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙·裂空</div><div class="tp">装备 · 传说 · 武器</div><div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div><div class="tip">管理端「物品选择」引用现有物品，不另造新物</div></div></div>
-            <div class="card-name" style="color:var(--q-legend)">屠龙·裂空</div>
+            <div class="slot slot--q5"><span class="glyph" style="color:var(--q-legend);font-size:18px">刃</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-legend)">屠龙裂空</div><div class="tp">装备 · 传说 · 武器</div><div class="at"><span>攻击</span><b>186</b></div><div class="at"><span>战斗力</span><b>2,140</b></div><div class="tip">管理端「物品选择」引用现有物品，不另造新物</div></div></div>
+            <div class="card-name" style="color:var(--q-legend)">屠龙裂空</div>
             <div class="card-meta lcell-ch">概率 <b class="num">0.5%</b></div>
           </div>
           <div class="lot-cell">
@@ -104,8 +104,8 @@ body.is-hover .lot-grid .slot--demo .ipop{display:block}
             <div class="card-meta lcell-ch">概率 <b class="num">12.0%</b></div>
           </div>
           <div class="lot-cell">
-            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">药</span><span class="slot-num">×3</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药（大）</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">左键使用</div></div></div>
-            <div class="card-name" style="color:var(--jade)">金创药（大）</div>
+            <div class="slot slot--q2"><span class="glyph" style="color:var(--jade);font-size:18px">药</span><span class="slot-num">×3</span><div class="ipop"><div class="nm" style="color:var(--jade)">金创药</div><div class="tp">药品 · 回复</div><div class="at"><span>回复</span><b>600 生命</b></div><div class="tip">左键使用</div></div></div>
+            <div class="card-name" style="color:var(--jade)">金创药</div>
             <div class="card-meta lcell-ch">概率 <b class="num">11.0%</b></div>
           </div>
           <div class="lot-cell">
@@ -119,8 +119,8 @@ body.is-hover .lot-grid .slot--demo .ipop{display:block}
             <div class="card-meta lcell-ch">概率 <b class="num">13.0%</b></div>
           </div>
           <div class="lot-cell">
-            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">金</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">绑定元宝小礼包</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>300 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
-            <div class="card-name" style="color:var(--q-common)">绑定元宝小礼包</div>
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">金</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">元宝袋</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>300 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">元宝袋</div>
             <div class="card-meta lcell-ch">概率 <b class="num">12.0%</b></div>
           </div>
           <div class="lot-cell">
@@ -139,13 +139,13 @@ body.is-hover .lot-grid .slot--demo .ipop{display:block}
             <div class="card-meta lcell-ch">概率 <b class="num">5.0%</b></div>
           </div>
           <div class="lot-cell">
-            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">卷</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">随机传送卷</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送到本图随机点</b></div><div class="tip">右键使用</div></div></div>
-            <div class="card-name" style="color:var(--q-common)">随机传送卷</div>
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">卷</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">随机卷</div><div class="tp">常用 · 道具</div><div class="at"><span>效果</span><b>传送到本图随机点</b></div><div class="tip">右键使用</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">随机卷</div>
             <div class="card-meta lcell-ch">概率 <b class="num">4.0%</b></div>
           </div>
           <div class="lot-cell">
-            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">金</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">绑定元宝大礼包</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>1,000 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
-            <div class="card-name" style="color:var(--q-common)">绑定元宝大礼包</div>
+            <div class="slot slot--q1"><span class="glyph" style="color:var(--q-common);font-size:18px">金</span><span class="slot-num">×1</span><div class="ipop"><div class="nm" style="color:var(--q-common)">元宝匣</div><div class="tp">礼包 · 货币</div><div class="at"><span>开出</span><b>1,000 绑定元宝</b></div><div class="tip">右键开启</div></div></div>
+            <div class="card-name" style="color:var(--q-common)">元宝匣</div>
             <div class="card-meta lcell-ch">概率 <b class="num">6.0%</b></div>
           </div>
         </div>
