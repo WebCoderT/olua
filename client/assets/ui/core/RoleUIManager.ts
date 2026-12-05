@@ -98,6 +98,13 @@ export default class RoleUIManager {
   /** 当前存活的选中指示器（未选中怪物时为 null），与怪物信息面板同一套生命周期 */
   private static monsterSelect: MonsterSelectView | null = null;
   private static monsterSelectFactory: MonsterSelectFactory | null = null;
+  /**
+   * 角色数据变更观察者（#1972）：打开中的弹窗（贵族这类按现算数据渲染的窗）订阅它做实时刷新
+   *
+   * `updateRoleData` 是「角色数据变了要刷 UI」的单一汇合点（ui-bridge），观察者在这里分发
+   * 就不用每张弹窗自己去挂事件总线；回调在弹窗关闭时退订（返回退订函数），弹窗销毁前不重入。
+   */
+  private static roleObservers = new Set<(role: Role) => void>();
 
   /** 注册角色信息栏视图 */
   static registerRoleInfoBar(view: RoleInfoBarView) {
@@ -266,6 +273,18 @@ export default class RoleUIManager {
     this.bottomBar?.update(role);
     // 头顶信息栏血量实时刷新（与血球同一时机，覆盖怪物普攻/药品/复活等全部变更来源）
     this.roleDisplay?.updateHead(role);
+    // 打开中的订阅弹窗（#1972）：贵族弹窗按现算数据渲染，红包用完这里就是它的实时刷新拍
+    for (const observer of this.roleObservers) observer(role);
+  }
+
+  /**
+   * 订阅角色数据变更（#1972），返回退订函数（弹窗关闭 / 销毁时调用）
+   *
+   * 回调里弹窗自己负责 `isValid` 防护 —— 分发不会等订阅者，销毁时序由退订保证。
+   */
+  static onRoleDataChange(observer: (role: Role) => void): () => void {
+    this.roleObservers.add(observer);
+    return () => this.roleObservers.delete(observer);
   }
 
   /** 更新快捷键图标 */
