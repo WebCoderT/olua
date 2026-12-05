@@ -24,19 +24,19 @@
 .balance b{font-family:var(--font-num);font-size:14px;color:var(--gold-4);font-weight:400;letter-spacing:.04em}
 .lot-tabs{display:flex;gap:8px;justify-content:center;margin-bottom:14px}
 .lot-tabs .tab{min-width:120px;height:28px;font-size:12px}
-/* 奖品网格：一行 6 格（十连结果 10 件 = 6+4 两行铺满），超出滚动 */
-.lot-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(6,1fr);gap:var(--gap-slot);
+/* 奖品网格：格子贴着排（minmax 保名不截，自动填满一行），超出滚动 */
+.lot-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:var(--gap-slot);
   align-content:start;overflow:auto;padding-right:4px}
 .lot-cell{display:flex;flex-direction:column;align-items:center;gap:5px;padding-top:2px}
 .lot-cell .card-name,.lot-cell .card-meta{text-align:center}
 .lot-cell .card-meta b{font-weight:400;color:var(--gold-4)}
 /* 速览卡贴边定位：最左列左对齐、最右列右对齐、首行改向下弹（照抄背包网格口径） */
-.lot-grid .slot:nth-child(6n+1) .ipop{left:-4px;transform:none}
-.lot-grid .slot:nth-child(6n+1) .ipop::after{left:16px;transform:none}
-.lot-grid .slot:nth-child(6n) .ipop{left:auto;right:-4px;transform:none}
-.lot-grid .slot:nth-child(6n) .ipop::after{left:auto;right:16px;transform:none}
-.lot-grid .slot:nth-child(-n+6) .ipop{bottom:auto;top:calc(100% + 10px)}
-.lot-grid .slot:nth-child(-n+6) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
+.lot-grid .slot:nth-child(13n+1) .ipop{left:-4px;transform:none}
+.lot-grid .slot:nth-child(13n+1) .ipop::after{left:16px;transform:none}
+.lot-grid .slot:nth-child(13n) .ipop{left:auto;right:-4px;transform:none}
+.lot-grid .slot:nth-child(13n) .ipop::after{left:auto;right:16px;transform:none}
+.lot-grid .slot:nth-child(-n+13) .ipop{bottom:auto;top:calc(100% + 10px)}
+.lot-grid .slot:nth-child(-n+13) .ipop::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:var(--gold-2)}
 /* 页脚：今日次数（左） + 单抽/十连（右） */
 .lot-foot{display:flex;align-items:center;justify-content:space-between;padding:14px 4px 0}
 .lot-today{font-size:12px;color:var(--text-4);letter-spacing:.06em}
