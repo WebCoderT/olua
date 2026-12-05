@@ -1062,6 +1062,10 @@ export const uiTexts = {
   map_entry_mail: "消息中心",
   map_entry_config: "设置",
   map_entry_sound: "声音",
+  /** #1953 声音开关：关着时按钮显示「静音」，提示与登录页那两句分开 */
+  map_entry_sound_off: "静音",
+  sound_on_tip: "声音已开启",
+  sound_off_tip: "声音已关闭",
   //#endregion
   /** 登录成功（{name} = 账号名） */
   login_success_tip: "登录成功，欢迎 {name}",
