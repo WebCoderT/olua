@@ -165,11 +165,12 @@ check("预览按首帧尺寸 scale-to-fit（不拉伸失真）",
 check("预览节点 Sprite 走 RAW（原始分辨率素材）", /Sprite\.SizeMode\.RAW/.test(dialogSrc));
 check("装载回来先验节点存活（弹窗已关不对死节点播）", /!isValid\(node\) \|\| !frames\.length/.test(dialogSrc));
 
-// ——— G. 总览已获得判定（#1972）：现算派生（与服务端 nobleBonusTitleKeys 同口径）———
+// ——— G. 总览已获得判定（#1993）：达过的档全部拥有（与服务端 nobleGrantOf 同口径）———
 const wardrobeSrc = read("assets/ui/components/dialogs/TitleWardrobeDialog.ts");
-check("ownedOf 走 nobleTierAt（最高已达档，不是达过的档全算）", /nobleTierAt\(role\.rechargeTotal/.test(wardrobeSrc));
-check("ownedOf 保留 nobleTitle 字段兜底", /id === role\.nobleTitle/.test(wardrobeSrc));
-check("反证：ownedOf 没有用 some 达过全算", !/nobleTiers\.some\(\s*\(tier\) => tier\.threshold <= \(role\.rechargeTotal/.test(wardrobeSrc));
+check("ownedOf 走 nobleTitlesAt（达过的每一档都算已获得）", /nobleTitlesAt\(role\.rechargeTotal/.test(wardrobeSrc));
+check("ownedOf 保留帧清单兜底（role.nobleTitles）", /\(role\.nobleTitles \?\? \[\]\)\.indexOf\(id\) >= 0/.test(wardrobeSrc));
+check("反证：ownedOf 不再只认最高档（nobleTierAt 已退场）", !/nobleTierAt\(role\.rechargeTotal/.test(wardrobeSrc));
+check("反证：ownedOf 没有退回标量 nobleTitle", !/role\.nobleTitle\b/.test(wardrobeSrc));
 
 if (failures > 0) {
   console.log(`\n贵族等级弹窗单测失败 ${failures} 项`);

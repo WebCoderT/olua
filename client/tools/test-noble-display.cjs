@@ -157,6 +157,25 @@ try {
   checkEqual(configs.nobleTierAt(100)?.id, 9, "同阈值并列按 id 取大（与服务端同款）");
   checkEqual(configs.nextNobleTier(configs.nobleTierAt(100))?.id, 3, "并列档不算下一档（只看阈值严格更大）");
 
+  console.log("— 二·bis、达过的档称号清单（#1993：升档不回收低档称号）—");
+  const withTitles = (id, threshold, titleId) => ({ ...tier(id, threshold), titleId });
+  configs.applyNobleRows([withTitles(1, 100, 11), withTitles(2, 300, 12), withTitles(3, 800, 0)]);
+  checkEqual(configs.nobleTitlesAt(0).join(","), "", "没到最低档 → 一个称号都没有");
+  checkEqual(configs.nobleTitlesAt(100).join(","), "11", "刚好到 1 级 → 只有 1 级的称号");
+  checkEqual(configs.nobleTitlesAt(299).join(","), "11", "还没到 2 级 → 仍然只有 1 级的称号");
+  checkEqual(configs.nobleTitlesAt(300).join(","), "11,12", "升到 2 级后**两个称号都在**（不再替换）");
+  checkEqual(configs.nobleTitlesAt(5000).join(","), "11,12", "超过最高档：达过的档全留，没配称号的档不冒充");
+  checkEqual(configs.nobleTierAt(5000)?.id, 3, "特效 / 折扣仍只认最高档（nobleTierAt 口径不变）");
+
+  // 去重与并列：同一称号被多档引用只留一份；同阈值并列的两档各配一个称号都算
+  configs.applyNobleRows([withTitles(1, 100, 11), withTitles(2, 200, 11), withTitles(3, 300, 13)]);
+  checkEqual(configs.nobleTitlesAt(300).join(","), "11,13", "同一称号被多档引用只留一份（去重）");
+  configs.applyNobleRows([withTitles(4, 100, 21), withTitles(5, 100, 22)]);
+  checkEqual(configs.nobleTitlesAt(100).join(","), "21,22", "同阈值并列的两档各配称号 → 两个都算");
+
+  configs.applyNobleRows([]);
+  checkEqual(configs.nobleTitlesAt(1000).join(","), "", "空表：没有贵族称号可给");
+
   console.log("— 三、进度边界（本档 → 下一档）—");
   configs.applyNobleRows([tier(1, 100, "铜"), tier(2, 300, "银"), tier(3, 800, "金")]);
   let p = configs.nobleProgress(0);

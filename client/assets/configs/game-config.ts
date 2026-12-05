@@ -864,6 +864,27 @@ export function nobleTierAt(rechargeTotal: number): NobleTierConfig | null {
 }
 
 /**
+ * 额度已达的**全部**贵族档配的称号 id（#1993：达过就永久拥有，升档不回收低档）
+ *
+ * 与服务端 `nobleTiersAtOrBelow` + `nobleGrantOf` 同一判据（阈值 <= 额度、`titleId != 0`、
+ * 去重、从低到高），客户端称号总览按它标「已获得」—— 与服务端佩戴校验同口径，
+ * 不会再出现「总览亮着、佩戴却被 409」。特效 / 折扣仍只认最高档（`nobleTierAt`）。
+ */
+export function nobleTitlesAt(rechargeTotal: number): number[] {
+  const value = Math.max(0, Math.floor(Number(rechargeTotal) || 0));
+  const titles: number[] = [];
+  for (const tier of nobleTiers) {
+    if (tier.threshold > value) continue;
+    const id = Math.max(0, Math.floor(Number(tier.titleId) || 0));
+    // 与 `nobleGrantOf` 同一判据：只认 title_id（关联记录是否还在由称号清单自己判 ——
+    // 被删的 id 在总览里根本匹配不到任何条目）
+    if (!id || titles.indexOf(id) >= 0) continue;
+    titles.push(id);
+  }
+  return titles;
+}
+
+/**
  * 下一档：阈值严格大于「当前档阈值」的第一档（已按 threshold, id 升序）。
  *
  * 当前档为 null（额度还没到最低档）时返回第一档；已是最高档返回 null。

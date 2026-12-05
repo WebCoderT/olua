@@ -347,7 +347,13 @@ export default class RoleCache {
     if (typeof role.soulEffective !== "number") role.soulEffective = role.soulOfWar;
     // 贵族自动获得（#1957）：本地旧缓存可能还没有这些键 —— 按「不是贵族」兜底；
     // 真值来自读档 / 帧带回（服务端读时现算），这里只是把缺键补齐让判定不踩 undefined
-    if (typeof role.nobleTitle !== "number") role.nobleTitle = 0;
+    // 称号是清单（#1993）：旧缓存 / 老服务端只有标量 `nobleTitle`，搬进清单后按空清单兜底
+    const legacyNobleTitle = (role as { nobleTitle?: unknown }).nobleTitle;
+    role.nobleTitles = Array.isArray(role.nobleTitles)
+      ? role.nobleTitles.map((id) => Math.max(0, Math.floor(Number(id) || 0))).filter((id) => id > 0)
+      : typeof legacyNobleTitle === "number" && legacyNobleTitle > 0
+        ? [Math.floor(legacyNobleTitle)]
+        : [];
     if (typeof role.nobleDiscount !== "number") role.nobleDiscount = 0;
     if (!role.nobleEffect || typeof role.nobleEffect !== "object") role.nobleEffect = null;
     // 时装（#377）：旧存档里的 fashionCloth 是历史遗留的数字（从没有人写过），
