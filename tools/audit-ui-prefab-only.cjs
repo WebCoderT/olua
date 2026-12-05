@@ -158,6 +158,11 @@ const DYNAMIC_CONTENT = new Set([
   // 动画（同 AutoBattleTips 飘字口径），实例子件由 gen-game-scene.cjs 烘进 Game.scene，非静态骨架。
   "client/assets/ui/components/hud/AnnouncementMarquee.ts",
 
+  // 活动入口条（#1958 拆自 SmallMap）：三砖/标签/圆盘/红点全烘在 ActStrip.prefab，构造只收养
+  // 场景实例；setContentSize/setPosition 是「按 prefab 根尺寸收养 + 根位置复位」（同 SmallMap
+  // 收养口径），createTip 是锁定砖的运行时飘字提示，非静态骨架。
+  "client/assets/ui/components/hud/ActivityStrip.ts",
+
   // —— 弹窗 body（#1937 期 3）：50 个文件逐点取证无 TRUE_ISSUE ——
   // 全体系是 #1613/#1627「prefab 主体 + 手拼兜底」范式：Game.ts 51 处 setPrefab 注入，
   // Game.scene 字段全绑 UUID；手拼段一律在 if(!prefab)/if(!view) 缺件降级或 fail-fast，

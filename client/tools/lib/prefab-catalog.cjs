@@ -129,6 +129,7 @@ const FEATURES = {
   SkillRow: "skill",
 
   // HUD
+  ActStrip: "hud",
   AnnouncementMarquee: "hud",
   AutoBattleTip: "hud",
   AutoFightButton: "hud",

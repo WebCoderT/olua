@@ -6,6 +6,7 @@ import RoleInfoBar from "./components/hud/RoleInfoBar";
 import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
 import SmallMap from "./components/hud/SmallMap";
+import ActivityStrip from "./components/hud/ActivityStrip";
 import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
 import QuestTracker from "./components/hud/QuestTracker";
 import MessageLog from "./components/hud/MessageLog";
@@ -156,6 +157,10 @@ export class Game extends Component {
   /** 小地图（#1361 右上角骨架；#1829 起实例住在 Game.scene；rail 入口按钮仍按 prefab 实例化） */
   @property({ type: Node })
   smallMapNode: Node | null = null;
+
+  /** 活动入口条（#1958 拆自 SmallMap：小地图上方一行，实例住在 Game.scene） */
+  @property({ type: Node })
+  actStripNode: Node | null = null;
 
   /** 底部栏（#1361 底衬锚点 + 七个子组件挂点；#1829 起实例住在 Game.scene） */
   @property({ type: Node })
@@ -531,6 +536,8 @@ export class Game extends Component {
   private roleInfoBar: RoleInfoBar | null = null;
   /** 小地图（右上角：地图名称/世界坐标/角色黑点/附近怪物红点） */
   private smallMap: SmallMap | null = null;
+  /** 活动入口条（#1958：小地图上方一行，三砖接线与红点在 ActivityStrip） */
+  private activityStrip: ActivityStrip | null = null;
   /** 任务追踪栏（左侧常驻，进行中的任务与进度；点一下开任务面板） */
   private questTracker: QuestTracker | null = null;
   /** 消息记录（#1224：右下角常驻的系统消息流水，数据在 MessageLogStore） */
@@ -876,6 +883,9 @@ export class Game extends Component {
     /** 小地图（右上角常驻，依赖主角组件取世界坐标；rail 入口按钮仍按 prefab 实例化） */
     this.smallMap = new SmallMap(this.roleDisplay, this.smallMapNode!, this.mapEntryButtonPrefab!);
     LayerManager.addToUILayer(this.smallMap);
+    /** 活动入口条（#1958：小地图上方一行，独立 HUD 实例；第一砖开抽奖、锁定砖弹提示） */
+    this.activityStrip = new ActivityStrip(this.actStripNode!);
+    LayerManager.addToUILayer(this.activityStrip);
     /**
      * 消息记录（#1224：右下角常驻，稿 04-hud `.mlog`）
      *
@@ -1077,6 +1087,8 @@ export class Game extends Component {
     // 公告跑马灯（#1955）：停掉在途 tween（节点随 UI 层一起销毁）；不写任何存储，无状态可清
     this.announcementMarquee?.dispose();
     this.announcementMarquee = null;
+    // 活动入口条（#1958）：节点随 UI 层一起销毁；接线与红点无外部资源，引用清掉即可
+    this.activityStrip = null;
     // 角色差分基线一并丢掉（#1229）：下一局第一次对比只建基线，
     // 否则换角色进来会拿前一个角色的数据比出一串「获得 / 消耗」
     RoleDeltaLog.reset();
