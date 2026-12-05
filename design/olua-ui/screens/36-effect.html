@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>36 · 特效（单选激活总览） · Olua UI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<link rel="stylesheet" href="../ui.css">
+<style>
+/* 只写本页特有：中栏预览盘与右栏生效槽的垂直间距 */
+.gcenter .efx{margin-bottom:4px}
+.gside .efx{margin-top:8px}
+.gside .on-name{margin-top:8px}
+.gside .efx-empty-block{flex-direction:column;align-items:center}
+/* 空态切换（#state=empty）：同一弹窗换正文，惯例同 33/34 号 body.is-empty */
+.efx-empty-block{display:none}
+body.is-empty .efx-default{display:none}
+body.is-empty .efx-empty-block{display:flex}
+body.is-empty .panel-foot{display:none}
+</style>
+</head>
+<body>
+<div class="stage"><div class="stage-inner">
+  <div class="stage-bg stage-bg--blur"><img src="../assets/hero-bg.jpg"></div>
+  <div class="stage-scrim"></div>
+
+  <div class="layer layer--dialog center">
+    <div class="panel panel--rivet grow">
+      <div class="panel-head">
+        <h2 class="panel-title">特效</h2>
+        <button class="panel-close" aria-label="关闭">×</button>
+      </div>
+      <div class="panel-body">
+        <div class="gbody">
+
+          <div class="gleft">
+            <div class="section-title efx-default">已获得<span class="meta">10</span></div>
+            <div class="section-title efx-empty-block">已获得<span class="meta">0</span></div>
+            <div class="list glist efx-default">
+              <div class="row row--active"><span class="badge badge--gold">1</span><div class="row-main"><span class="row-name">烈焰缠身</span></div></div>
+              <div class="row"><span class="badge">2</span><div class="row-main"><span class="row-name">冰霜护体</span></div></div>
+              <div class="row"><span class="badge">3</span><div class="row-main"><span class="row-name">雷霆万钧</span></div></div>
+              <div class="row"><span class="badge">4</span><div class="row-main"><span class="row-name">御风而行</span></div></div>
+              <div class="row"><span class="badge">5</span><div class="row-main"><span class="row-name">流光溢彩</span></div></div>
+              <div class="row"><span class="badge">6</span><div class="row-main"><span class="row-name">幽冥鬼火</span></div></div>
+              <div class="row"><span class="badge">7</span><div class="row-main"><span class="row-name">金身护体</span></div></div>
+              <div class="row"><span class="badge">8</span><div class="row-main"><span class="row-name">一个名字特别特别长的特效名称演示省略号</span></div></div>
+              <div class="row"><span class="badge">9</span><div class="row-main"><span class="row-name">樱花飘零</span></div></div>
+              <div class="row"><span class="badge">10</span><div class="row-main"><span class="row-name">血色狂澜</span></div></div>
+            </div>
+            <div class="list glist efx-empty-block">
+              <div class="empty"><b>尚未获得特效</b><p>获得特效后会自动出现在这里</p></div>
+            </div>
+          </div>
+
+          <div class="card gcenter efx-default">
+            <div class="efx"><b>焰</b></div>
+            <div class="h3 gname">烈焰缠身</div>
+            <p class="tiny muted">周身缠绕升腾的烈焰，静止与移动时持续循环播放。</p>
+            <div class="tiny dim">循环播放 · 获得顺序第 1 位</div>
+          </div>
+
+          <div class="card gcenter efx-empty-block">
+            <div class="efx efx--idle"><b>空</b></div>
+            <div class="h3 gname">—</div>
+            <p class="tiny muted">左侧列表点选特效后，这里播放预览。</p>
+            <div class="tiny dim">未激活特效</div>
+          </div>
+
+          <div class="gside">
+            <div class="section-title">当前生效</div>
+            <div class="efx-default">
+              <div class="efx efx--sm"><b>焰</b></div>
+              <div class="tiny on-name">烈焰缠身</div>
+            </div>
+            <div class="efx-empty-block">
+              <div class="efx efx--sm efx--idle"><b>空</b></div>
+              <div class="tiny on-name">未激活特效</div>
+            </div>
+            <div class="notice-row">
+              <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8.5"/><path d="M12 8v4.5M12 15.5v.5"/></svg>
+              特效只管外观，不提供任何属性加成
+            </div>
+            <div class="gcost">
+              <div class="divider"></div>
+              <div class="tiny dim">同一时间只有一个特效生效，激活新特效即替换旧的</div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+      <div class="panel-foot">
+        <button class="btn" disabled>生效中</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="onote"><b>操作说明</b><ul>
+    <li><b>打开</b><span>角色面板 →「特效」</span></li>
+    <li><b>关闭</b><span>右上 × 或 ESC</span></li>
+    <li><b>核心操作</b><span>左列点选特效看中栏预览与右栏生效槽；点其他行后脚部按钮变为金色「激活特效」，点击即生效</span></li>
+    <li><b>规则</b><span>列表即已获得的全部特效（未获得不显示）；同一时间只能激活一个，激活新特效自动替换旧的，替换即时生效无需确认</span></li>
+    <li><b>说明</b><span>特效没有任何属性加成，纯外观展示；生效特效的预览盘带脉冲光环，未激活为灰态</span></li>
+    <li><b>兜底</b><span>特效名过长省略号；一个都没有时整页空态（列表空态 + 预览盘灰化 +「未激活特效」）</span></li>
+  </ul></div>
+</div></div>
+<script src="../stage.js"></script>
+<script>if (/state=empty/.test(location.hash)) document.body.classList.add('is-empty');</script>
+</body>
+</html>
