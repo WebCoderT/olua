@@ -19,6 +19,25 @@ export interface NobleTierConfig {
   threshold: number;
   /** 该档挂的角色状态 id（只陈列；激活在服务端） */
   statusIds: string[];
+  /** 商城折扣文案（#1951 设计稿 34，如「9 折」；空 = 无折扣） */
+  discount: string;
+  /** 专属称号特权卡（#1951，空 name = 不显示；只陈列不参与判档） */
+  titlePrivilege: NoblePrivilegeCard;
+  /** 专属特效特权卡（#1951，空 name = 不显示；只陈列不参与判档） */
+  effectPrivilege: NoblePrivilegeCard;
+}
+
+/**
+ * 贵族特权卡（#1951 设计稿 34）：管理端可配的一段展示文案
+ *
+ * 「专属状态」不走这里 —— 它从 `NobleTierConfig.statusIds` 关联真实 `statuses` 快照取数，
+ * 客户端零决策；这里只承载「商城折扣以外的称号 / 特效」两段纯展示文案。
+ */
+export interface NoblePrivilegeCard {
+  name: string;
+  tag: string;
+  effect: string;
+  tip: string;
 }
 
 /**

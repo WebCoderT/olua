@@ -422,6 +422,10 @@
       "__uuid__": "41aae766-cb9c-490f-9dfb-f2d344e50158",
       "__expectedType__": "cc.Prefab"
     },
+    "nobleDialogPrefab": {
+      "__uuid__": "5f6a0f2e-3d14-4c8b-9b6e-2a5c7d1e9f40",
+      "__expectedType__": "cc.Prefab"
+    },
     "wardrobeOverviewDialogPrefab": {
       "__uuid__": "bf9ea1b5-4ec3-42ce-bac4-1fc83b6ea932",
       "__expectedType__": "cc.Prefab"

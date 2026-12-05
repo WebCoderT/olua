@@ -75,6 +75,17 @@ export default class HoverTipManager {
     );
   }
 
+  /**
+   * 显示一段自定义详情（#1951 贵族弹窗特权卡：称号 / 特效 / 折扣不在 statuses 表里）
+   *
+   * 无倒计时语义：remainingProvider 恒为正数、hideOnZero=false —— tick 每帧会写一次动态行，
+   * 但 data 里没有 dynamicRow 时 `updateDynamicText` 是空操作（见 HoverTipDialog），所以不会
+   * 多出一行、也不会自动收起；移开鼠标 / 图标销毁仍走 hide。
+   */
+  static showCustom(data: HoverTipData, anchor: Node) {
+    this.show(data, anchor, () => 1, "", false);
+  }
+
   /** 收起当前详情弹窗（移开鼠标/图标销毁/场景卸载时调用，幂等） */
   static hide() {
     const dialog = this.dialog;

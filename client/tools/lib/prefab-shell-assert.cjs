@@ -71,6 +71,7 @@ const NESTED_SHELL_PREFABS = [
   "SocialDialog",
   "TitleUpgradeDialog",
   "WarSoulDialog",
+  "NobleDialog", // #1951 设计稿 34：贵族弹窗本体带真壳，运行时 adoptNestedShell 绑行为
   "WardrobeOverviewDialog",
   "WarehouseDialog",
   "WorldMapDialog",

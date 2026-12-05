@@ -4,7 +4,7 @@ import type { TitleAcquireChannel, TitleAttributes, TitleLevelConfig } from "../
 import type { SoulAttributes, SoulLevelConfig } from "../types/soul";
 import type { RankAttributes, RankLevelConfig } from "../types/rank";
 import type { RebirthStageConfig } from "../types/rebirth";
-import type { NobleProgress, NobleTierConfig } from "../types/noble";
+import type { NoblePrivilegeCard, NobleProgress, NobleTierConfig } from "../types/noble";
 import type { StatusConfig, StatusId, StatusSource } from "../types/status";
 import type { Drug, DrugEffect, Goods, LevelScroll, Material, MoneyCurrency, MoneyItem, RedPacket, ReturnStone } from "../types/good";
 import { GOOD_TYPE } from "../types/good";
@@ -789,6 +789,17 @@ export function nextRebirthStage(reborn: number): RebirthStageConfig | null {
  */
 export const nobleTiers: NobleTierConfig[] = [];
 
+/** 快照里的特权卡 → 客户端展示卡（缺字段补空串；运营没配 = 四段全空，UI 不显示这一项） */
+function normalizeNoblePrivilege(raw: NoblePrivilegeCard | null | undefined): NoblePrivilegeCard {
+  const source: Partial<NoblePrivilegeCard> = raw ?? {};
+  return {
+    name: String(source.name ?? ""),
+    tag: String(source.tag ?? ""),
+    effect: String(source.effect ?? ""),
+    tip: String(source.tip ?? ""),
+  };
+}
+
 /**
  * 快照 `nobles` 段 → 运行时表（**整表重建**，数组引用不变）
  *
@@ -806,6 +817,9 @@ export function applyNobleRows(rows: NobleRow[]): void {
       icon: String(row.icon ?? ""),
       threshold: Math.max(0, Math.floor(row.threshold)),
       statusIds: Array.isArray(row.statusIds) ? row.statusIds.map(String) : [],
+      discount: String(row.discount ?? ""),
+      titlePrivilege: normalizeNoblePrivilege(row.titlePrivilege as NoblePrivilegeCard | null | undefined),
+      effectPrivilege: normalizeNoblePrivilege(row.effectPrivilege as NoblePrivilegeCard | null | undefined),
     });
   }
   // 服务端已按 threshold, id 升序下发；这里再排一次，只防手工改库把顺序写乱
