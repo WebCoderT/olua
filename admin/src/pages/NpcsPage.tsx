@@ -6,9 +6,10 @@ import { FrameAnimation } from "../components/FrameAnimation";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
+import { NPC_FEATURE_GROUPS, NPC_FEATURE_META, NpcFeaturePickField } from "../components/NpcFeaturePicker";
 import { POINT_COLLIDER, SpriteAlignWorkbench } from "../components/SpriteAlignWorkbench";
 import { Pagination } from "../components/Pagination";
-import { Button, Card, EmptyState, Field, Input, Select, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
+import { Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastSuccess } from "../store/toast";
 import { PageHeader } from "../components/PageHeader";
@@ -24,57 +25,11 @@ import { PageHeader } from "../components/PageHeader";
  */
 
 /**
- * 点击功能对照表的一条（#1454 起源，#1507 扩成对照表）
- *
- * key 全集由服务端 `NPC_FEATURES` 经 `gen:api` 生成成联合类型，这里用
- * `Record<Npc["feature"], NpcFeatureMeta>`（含空串）—— 服务端加一个功能、这里漏补，
- * 管理端 `tsc` 直接报缺，不用靠人工对照。
- *
- * **label 写动作，不写系统名**（#1507）：`title` 点开的是「称号升级」界面，不是「称号」
- * 这个系统 —— 只写系统名时运营分不清它和「称号总览（衣柜）」，配错要进游戏才发现。
+ * 点击功能的 META / 分组 / 类型已抽到 `components/NpcFeaturePicker.tsx`：
+ * 对照表（本页的只读弹窗）与选择弹窗共用同一份数据，改一处两边都跟着变。
+ * key 全集由服务端 `NPC_FEATURES` 经 `gen:api` 生成成联合类型 —— 服务端加一个功能、
+ * 这里 `tsc` 直接报缺，不用靠人工对照。
  */
-type NpcFeatureMeta = {
-  /** 下拉与对照表里的名字（动作全称） */
-  label: string;
-  /** 玩家点它之后看到的界面（= 客户端弹窗标题；对不上界面时先按这列查） */
-  screen: string;
-  /** 一句话说明：为什么有这个值 / 容易配错在哪 */
-  note: string;
-  /** 对照表分组（只影响弹窗排版） */
-  group: NpcFeatureGroup;
-};
-
-/** 对照表的分组顺序（组内按下面 META 的书写顺序） */
-const NPC_FEATURE_GROUPS = ["对话", "地图与移动", "物品与交易", "成长线", "总览（衣柜）", "社交与玩法", "系统"] as const;
-type NpcFeatureGroup = (typeof NPC_FEATURE_GROUPS)[number];
-
-const NPC_FEATURE_META: Record<Npc["feature"], NpcFeatureMeta> = {
-  "": { label: "无（打开默认对话）", screen: "底部对话条", note: "不配功能时点它弹默认对话；对话类任务进度照常上报", group: "对话" },
-  teleport: { label: "地图传送", screen: "大陆传送官", note: "选目的地直接飞，费用由服务端结算", group: "地图与移动" },
-  worldmap: { label: "世界地图", screen: "世界地图", note: "总览各图与传送点（快照驱动，不用改客户端）", group: "地图与移动" },
-  bag: { label: "背包", screen: "背包", note: "装备 / 使用 / 回收的总入口", group: "物品与交易" },
-  warehouse: { label: "仓库", screen: "仓库", note: "存取物品；再点一次关闭（出厂 9100 仓库管理员）", group: "物品与交易" },
-  mall: { label: "商城", screen: "商城", note: "买 / 卖；背包满会拦住购买", group: "物品与交易" },
-  mail: { label: "邮件", screen: "消息", note: "领附件、删已读；附件没领会拦删除", group: "物品与交易" },
-  autoRecycle: { label: "自动回收", screen: "自动回收", note: "挂机时按规则自动卖装备", group: "物品与交易" },
-  autoUse: { label: "自动使用", screen: "自动使用", note: "挂机时按规则自动吃药 / 道具", group: "物品与交易" },
-  title: { label: "称号升级", screen: "称号", note: "升级链 + 属性增量 + 升级按钮（消耗绑定元宝）；弹窗标题沿用设计稿「称号」，总览另配「称号总览」", group: "成长线" },
-  soul: { label: "战魂升级", screen: "战魂", note: "升级链 + 升级按钮；外显由「战魂总览」的佩戴槽管（界面标题「战魂」）", group: "成长线" },
-  rank: { label: "军衔晋升", screen: "军衔", note: "100 阶连续晋升；无动画，中栏是军衔徽记（界面标题「军衔」）", group: "成长线" },
-  rebirth: { label: "转生", screen: "转生", note: "各转门槛与倍率 + 当前等级/累计等级；点「转 生」再弹确认框（转后掉级、经验清零，不可撤销）", group: "成长线" },
-  attr: { label: "属性加点", screen: "属性", note: "加点后战力的即时变化在这里看", group: "成长线" },
-  skill: { label: "技能", screen: "技能", note: "技能列表 / 升级；点数来自等级与任务", group: "成长线" },
-  fashion: { label: "时装", screen: "衣柜", note: "时装衣柜；换装外观即时生效", group: "成长线" },
-  titleWardrobe: { label: "称号总览（衣柜）", screen: "称号总览", note: "已获得 / 全部两页签，佩戴槽与属性生效槽分开", group: "总览（衣柜）" },
-  soulWardrobe: { label: "战魂总览（衣柜）", screen: "元神总览", note: "战魂的佩戴（外显）与属性生效槽分开；弹窗标题沿用设计稿「元神总览」", group: "总览（衣柜）" },
-  achievement: { label: "成就", screen: "成就", note: "成就进度与领取", group: "社交与玩法" },
-  leaderboard: { label: "排行榜", screen: "排行榜", note: "等级 / 战力 / 击杀三榜", group: "社交与玩法" },
-  quest: { label: "任务", screen: "任务", note: "进行中 / 可接两页签", group: "社交与玩法" },
-  party: { label: "队伍", screen: "队伍", note: "成员 / 邀请两页签", group: "社交与玩法" },
-  social: { label: "社交（含帮会）", screen: "社交", note: "帮会 / 好友 / 仇人 / 附近 / 黑名单", group: "社交与玩法" },
-  settings: { label: "设置", screen: "设置", note: "音量、快捷键等本地设置", group: "系统" },
-  announcement: { label: "公告板", screen: "公告", note: "左列表右详情；公告内容在「公告」页配", group: "系统" },
-};
 
 /** 新建表单初值（id / label 必填，其余给合法缺省） */
 const EMPTY_CREATE: CreateNpc = {
@@ -355,16 +310,7 @@ export function NpcsPage() {
             label="点击功能"
             hint="玩家点它时执行的动作；不配 = 打开默认对话。同一功能可以挂在多个 NPC 上（不互斥）"
           >
-            <Select
-              value={form.feature}
-              onChange={(event) => setForm({ ...form, feature: event.target.value as Npc["feature"] })}
-            >
-              {Object.entries(NPC_FEATURE_META).map(([value, meta]) => (
-                <option key={value} value={value}>
-                  {meta.label}
-                </option>
-              ))}
-            </Select>
+            <NpcFeaturePickField value={form.feature} onChange={(feature) => setForm({ ...form, feature })} />
           </Field>
           <Field label="对话文案" hint="客户端暂无对话数据形态，先在这里维护（≤2000 字）">
             <textarea
@@ -383,7 +329,10 @@ export function NpcsPage() {
           title="新建 NPC"
           hint="id 手填（字母 / 数字 / 下划线 / 短横线，1~32 位），保留 0002 / 1001 / 9002 的分段习惯；建完在地图管理里放到图上。"
           size="md"
-          onClose={() => setCreating(false)}
+          /* Esc 先到新建弹窗：功能选择器 / 图片选择器开着时不能让弹窗一起关 */
+          onClose={() => {
+            if (!anyPickerOpen()) setCreating(false);
+          }}
           footer={
             <>
               <Button variant="outline" onClick={() => setCreating(false)}>取消</Button>
@@ -424,16 +373,7 @@ export function NpcsPage() {
             </Field>
           </div>
           <Field label="点击功能" hint="缺省「无」= 打开默认对话；同一功能可挂在多个 NPC 上">
-            <Select
-              value={draft.feature ?? ""}
-              onChange={(event) => setDraft({ ...draft, feature: event.target.value as Npc["feature"] })}
-            >
-              {Object.entries(NPC_FEATURE_META).map(([value, meta]) => (
-                <option key={value} value={value}>
-                  {meta.label}
-                </option>
-              ))}
-            </Select>
+            <NpcFeaturePickField value={draft.feature ?? ""} onChange={(feature) => setDraft({ ...draft, feature })} />
           </Field>
           <Field label="对话文案" hint="可留空（≤2000 字）">
             <textarea
