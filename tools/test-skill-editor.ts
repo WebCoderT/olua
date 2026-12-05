@@ -133,8 +133,11 @@ check(!/set\("effectOnSelf"/.test(skillsPage), "表单里也没有 effectOnSelf 
 check(!/form\.effect\b/.test(skillsPage), "编辑页不再有旧版单特效选择器（form.effect；form.effectId 是新字段，不在此列）");
 check(!/SkillEffectPlacement/.test(skillsPage), "SkillEffectPlacement（#1652 的挂点工作台）已整体删除");
 check(!/旧版特效（兼容存量/.test(skillsPage), "「旧版特效」折叠区不再存在（那是给迁移漏了时对照的，列已删）");
-// #1957 改名后 SkillsPage 里的特效下拉组件叫 EffectField（原 SkillEffectField）
-check(/\bEffectField\b/.test(skillsPage), "「动作伴随特效」下拉仍在 —— 下线旧版不等于把整块特效区删掉");
+// #1964 起两栏特效是可视化关联字段：组件仍叫 EffectField，内部用 AssociationField
+// （动画预览 + 服务端翻页弹窗），不再有纯文字 <select> 下拉
+check(/\bEffectField\b/.test(skillsPage), "「动作伴随特效」字段组件仍在 —— 下线旧版不等于把整块特效区删掉");
+check(/<AssociationField\b/.test(skillsPage), "特效两栏走可视化关联字段（AssociationField，#1964：动画预览 + 服务端翻页）");
+check(!/<select[\s>]/.test(skillsPage), "技能页不再有裸 <select> 下拉（关联要可视化，纯文字背编号的下拉已下线）");
 check(!/SLOT_FORM_KEYS/.test(skillsPage), "四个槽位的表单映射已删（#1742 合并成一列）");
 check(!/skillEffectSlotValue/.test(read("server/src/modules/game-config/game-config.service.ts")), "服务端不再有按槽位取值的校验（只查记录存在）");
 
@@ -425,8 +428,12 @@ for (const [token, label] of [
 const targetEffectField = topLevelFunction(skillsPage, "function EffectField(");
 check(!!targetEffectField, "EffectField 仍在（两栏共用同一个组件，#1957 改名）");
 check(
-  (targetEffectField.match(/<Select\b/g) || []).length === 2,
-  "两条下拉：动作伴随 + 目标伴随（不是把旧槽位删了了事）",
+  (targetEffectField.match(/<AssociationField\b/g) || []).length === 2,
+  "两条可视化关联字段：动作伴随 + 目标伴随（不是把旧槽位删了了事）",
+);
+check(
+  /effectAssociationLoader/.test(targetEffectField) && /resolveEffectById/.test(targetEffectField),
+  "两栏共用特效候选源与当前值解析（服务端翻页 + 可视化预览，#1964）",
 );
 check(
   /targetValue: string/.test(targetEffectField) && /onTargetChange/.test(targetEffectField),
