@@ -510,7 +510,11 @@
       "__uuid__": "8b5f6a2c-f847-4df7-9aaf-28ff508c1391",
       "__expectedType__": "cc.Prefab"
     },
-    "_id": "baQOg77ZRIe7zEZZ6eNDYe"
+    "_id": "baQOg77ZRIe7zEZZ6eNDYe",
+    "guideOverlayPrefab": {
+      "__uuid__": "5d7fe55d-bcc3-4c22-8be9-446b87358b0b",
+      "__expectedType__": "cc.Prefab"
+    }
   },
   {
     "__type__": "cc.SceneGlobals",
