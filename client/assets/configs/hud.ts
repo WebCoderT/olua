@@ -66,12 +66,24 @@ export const smallMapPrefab = {
     grid: "MapViewAnchor/small_map_view/small_map_grid",
     route: "MapViewAnchor/small_map_view/small_map_route",
     dots: "MapViewAnchor/small_map_dots",
-    /** 活动入口条（#1837 稿 .act-strip：面板上方一行，「活动」标签 + 三砖） */
-    actStrip: "ActStrip",
-    /** 三颗活动砖（顺序与 prefab ActStrip 的三砖一致；key 用于接线） */
-    actTiles: ["ActLottery", "ActBoss", "ActGuild"],
-    /** 幸运抽奖红点（prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
-    lotteryDot: "ActLotteryDot",
+  },
+};
+
+/**
+ * 活动入口条 prefab 的运行时契约（#1958 拆自 SmallMap.prefab）
+ *
+ * 静态骨架（「活动」标签 + 三砖：抽奖/首领/争霸，含锁定暗色与抽奖金描边、未领红点）
+ * 固化在 `ui/prefabs/hud/ActStrip.prefab`，作为**独立 HUD 实例**挂 Game.scene（gen-game-scene.cjs）。
+ * 运行时（`ActivityStrip`）只接线：第一砖开抽奖弹窗、其余砖弹「暂未开放」、红点显隐。
+ */
+export const actStripPrefab = {
+  /** prefab 里的固定节点路径（相对根逐段匹配不递归，#1357 口径；改名要同步这里） */
+  nodes: {
+    label: "ActLabel",
+    /** 三颗活动砖（顺序与 prefab ActStrip 的三砖一致；index 0 = 幸运抽奖） */
+    tiles: ["ActLottery", "ActBoss", "ActGuild"],
+    /** 幸运抽奖红点（挂在抽奖砖下，prefab 里默认隐藏；有可领奖励时由 setLotteryDot 点亮） */
+    lotteryDot: "ActLottery/ActLotteryDot",
   },
 };
 
