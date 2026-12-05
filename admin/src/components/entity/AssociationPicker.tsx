@@ -1,0 +1,332 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Button, Input, Spinner } from "../ui";
+import { Modal } from "../Modal";
+import { Pagination } from "../Pagination";
+import { usePickerStackEntry } from "../pickerStack";
+import { EntityImage } from "./EntityImage";
+import type { EntityImage as EntityImageData } from "./catalog";
+
+/**
+ * 通用关联选择弹窗（#1964）：给「全局关联、且关联真实生效」的字段用
+ *
+ * 适用面：贵族档的自动称号 / 自动特效（#1957）、技能的动作 / 目标伴随特效（#1742 / #1752）、
+ * 状态的身上特效（#1685）—— 它们都是「存一个 id，游戏里真的会按它表演 / 生效」的关联，
+ * 选的时候必须**看得见候选长什么样**，而不是在一串名字里猜。
+ *
+ * 与 `EntityPicker`（挑游戏实体）的分工：
+ * - `EntityPicker` 的候选来自客户端配置字典（`gameData`），一次全量在手，前端过滤分组；
+ * - 这里的候选来自**管理端配置表接口**（titles / effects…），服务端翻页 + 关键字，
+ *   不再「弹窗打开翻页拉全量填下拉」—— 那既慢又只能给纯文字。
+ *
+ * 候选可视化由调用方映射成 `AssociationCandidate`：图 / 图集动画都交给 `EntityImage`
+ * （特效带 `action` 分组，与客户端 `loadFramesForEffect` 同口径）。
+ * 网格一屏二十来个播放器，`EntityImage lazy` 进视口才加载，翻页来回不打网络（素材有缓存）。
+ */
+
+/** 关联候选：选择器网格与字段预览共用的最小形状 */
+export interface AssociationCandidate {
+  id: string;
+  label: string;
+  /** 副标题：资源路径 / 一句说明（截短，太长会撑破卡片） */
+  note?: string;
+  /** 预览图 / 动画（不传 = 虚线方块） */
+  image?: EntityImageData;
+}
+
+/** 服务端分页候选源：`keyword` 已 trim，空串 = 不过滤 */
+export type AssociationLoader = (
+  page: number,
+  size: number,
+  keyword: string,
+) => Promise<{ list: AssociationCandidate[]; total: number }>;
+
+/** 每页候选数：候选普遍带动画播放器，一屏二十来个是共享节拍器的舒适区 */
+const DEFAULT_PAGE_SIZE = 20;
+
+/**
+ * 关联选择弹窗：服务端翻页 + 可视化网格，点一项即选中
+ *
+ * 外壳复用 `Modal`（Esc / 遮罩关闭 / 内容区滚动统一由它提供），并登记 `pickerStack` ——
+ * 选择器叠在编辑弹窗上时，编辑弹窗的 `onClose` 靠 `anyPickerOpen()` 放行。
+ * 每次打开都回到第一页并清空关键字（`resetKey`）：上一次的搜索不该带进下一次。
+ */
+export function AssociationPicker({
+  open,
+  title,
+  hint,
+  loader,
+  current,
+  pageSize = DEFAULT_PAGE_SIZE,
+  emptyHint = "没有匹配的候选",
+  onSelect,
+  onClear,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  hint?: string;
+  loader: AssociationLoader;
+  /** 当前已关联的 id（高亮用；空串 = 还没关联） */
+  current?: string;
+  pageSize?: number;
+  emptyHint?: string;
+  /** 点一项即选中并关闭；「清除」回传空串。带出整个候选：字段预览不必再查一遍 */
+  onSelect: (id: string, candidate: AssociationCandidate) => void;
+  /** 传了才出现「清除关联」：给「可以不关联」的字段用 */
+  onClear?: () => void;
+  onClose: () => void;
+}) {
+  usePickerStackEntry(open);
+  const [keyword, setKeyword] = useState("");
+  const [applied, setApplied] = useState("");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(pageSize);
+  const [rows, setRows] = useState<AssociationCandidate[] | null>(null);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  /** 只对「本轮已应用的搜索串」发请求；输入框每敲一个字不触发查询 */
+  const appliedRef = useRef("");
+  appliedRef.current = applied;
+
+  useEffect(() => {
+    if (!open) return;
+    setKeyword("");
+    setApplied("");
+    setPage(1);
+    setSize(pageSize);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoading(true);
+    setFailed(false);
+    loader(page, size, applied)
+      .then((result) => {
+        if (cancelled) return;
+        setRows(result.list);
+        setTotal(result.total);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, loader, page, size, applied]);
+
+  const submitSearch = useCallback(() => {
+    const next = keyword.trim();
+    if (next === appliedRef.current) return;
+    setApplied(next);
+    setPage(1);
+  }, [keyword]);
+
+  return (
+    <Modal
+      open={open}
+      title={title}
+      hint={hint ?? "点一项即选中并关闭；候选按服务端分页返回，搜关键字缩小范围。"}
+      size="lg"
+      onClose={onClose}
+      footer={
+        <>
+          <span className="mr-auto text-[11px] text-ink-5">
+            {current ? `当前关联：#${current}` : "当前未关联"}
+          </span>
+          {onClear ? (
+            <Button variant="outline" disabled={!current} title={current ? "解除这条关联" : "还没有关联"} onClick={() => { onClear(); onClose(); }}>
+              清除关联
+            </Button>
+          ) : null}
+          <Button variant="outline" onClick={onClose}>
+            取消
+          </Button>
+        </>
+      }
+    >
+      <div className="flex h-full min-h-0 flex-col gap-3">
+        {/* 搜索是服务端口径：Enter / 点查询才发请求，避免每个键一页请求 */}
+        <div className="flex items-center gap-2">
+          <Input
+            autoFocus
+            value={keyword}
+            placeholder="搜 id 或名字…"
+            aria-label="搜索候选"
+            onChange={(event) => setKeyword(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") submitSearch();
+            }}
+          />
+          <Button onClick={submitSearch}>查询</Button>
+          {loading ? <Spinner /> : null}
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {failed ? (
+            <p className="py-8 text-center text-xs text-ember-hi">候选清单读取失败 —— 稍后重试，或先检查「特效管理」等来源页是否可用。</p>
+          ) : rows === null ? (
+            <p className="py-8 text-center text-xs text-ink-5">正在加载候选…</p>
+          ) : rows.length === 0 ? (
+            <p className="py-8 text-center text-xs text-ink-5">{applied ? `${emptyHint}（关键字「${applied}」）` : emptyHint}</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {rows.map((row) => {
+                const active = current === row.id;
+                return (
+                  <button
+                    key={row.id}
+                    type="button"
+                    title={[`${row.label}（#${row.id}）`, row.note].filter(Boolean).join("\n")}
+                    onClick={() => {
+                      onSelect(row.id, row);
+                      onClose();
+                    }}
+                    className={`flex items-center gap-3 rounded-lg border p-2 text-left transition ${
+                      active ? "border-gold bg-gold/10" : "border-line bg-surface-2/60 hover:border-line-strong hover:bg-surface-4/60"
+                    }`}
+                  >
+                    <EntityImage image={row.image ?? {}} alt={row.label} size={56} lazy />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs text-ink-1">{row.label}</span>
+                      {row.note ? <span className="block truncate text-[10px] text-ink-5">{row.note}</span> : null}
+                      <span className="mt-0.5 block font-mono text-[10px] text-ink-6">#{row.id}</span>
+                    </span>
+                    {active ? <span className="shrink-0 text-[10px] text-gold-hi">当前</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {!failed && rows !== null ? (
+          <Pagination page={page} size={size} total={total} onChange={setPage} onSizeChange={(next) => { setSize(next); setPage(1); }} />
+        ) : null}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * 关联字段：一张「动画 + 名字 + id」的当前值卡片，点一下开关联选择弹窗
+ *
+ * 页面里不再写 `<select>` 纯文字下拉（背编号）也不写弹窗 —— 与 `EntityPickButton`
+ * 的分工一致：那个挑**客户端字典**里的游戏实体，这个挑**管理端配置表**里的关联行。
+ *
+ * 当前值的名字 / 预览由 `resolve` 给出（调用方最清楚去哪查：贵族行自带内嵌
+ * `title` / `effect`，特效走 `effect-library` 的页面级缓存）。查不到**不装作没值**：
+ * 照实显示 id 并标黄，让运营知道该重挑一个，而不是以为字段是空的。
+ */
+export function AssociationField({
+  value,
+  loader,
+  resolve,
+  pickerTitle,
+  pickerHint,
+  placeholder = "点这里挑一条关联",
+  emptyHint,
+  disabled = false,
+  onChange,
+}: {
+  /** 当前关联的行 id（空串 = 未关联） */
+  value: string;
+  loader: AssociationLoader;
+  /** 把当前 id 解析成可显示的候选（返回 null = 清单里查不到）；不给就只显示 id */
+  resolve?: (id: string) => AssociationCandidate | null | Promise<AssociationCandidate | null>;
+  pickerTitle: string;
+  pickerHint?: string;
+  placeholder?: string;
+  emptyHint?: string;
+  disabled?: boolean;
+  /** 选中回传 id；「清除关联」回传空串 */
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [resolved, setResolved] = useState<AssociationCandidate | null>(null);
+  const [resolving, setResolving] = useState(false);
+  /** 刚在本会话里挑过的候选：`resolve`（走列表 / 内嵌行）未必查得到刚选中的那条 */
+  const [picked, setPicked] = useState<AssociationCandidate | null>(null);
+
+  useEffect(() => {
+    if (!value || !resolve) {
+      setResolved(null);
+      return;
+    }
+    let cancelled = false;
+    setResolving(true);
+    Promise.resolve(resolve(value))
+      .then((candidate) => {
+        if (!cancelled) setResolved(candidate ?? null);
+      })
+      .catch(() => {
+        if (!cancelled) setResolved(null);
+      })
+      .finally(() => {
+        if (!cancelled) setResolving(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [value, resolve]);
+
+  // 换了值（或被清除）就丢掉上一次的挑选记录，不能让旧预览跟着新 id 走
+  useEffect(() => {
+    setPicked((previous) => (previous && previous.id === value ? previous : null));
+  }, [value]);
+
+  const unknown = !!value && !resolving && !resolved && !picked;
+  const label = resolved?.label ?? picked?.label ?? (value ? `#${value}` : "");
+  const note = resolved?.note ?? picked?.note ?? (unknown ? `清单里查不到 #${value}，建议重挑一条` : "");
+  const image = resolved?.image ?? picked?.image;
+
+  const handleSelect = (id: string, candidate: AssociationCandidate) => {
+    setPicked(candidate);
+    onChange(id);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        disabled={disabled}
+        title={value ? `${label}（#${value}）` : placeholder}
+        onClick={() => setOpen(true)}
+        className={`flex min-w-0 w-full items-center gap-2 rounded-lg border p-1.5 text-left transition disabled:opacity-50 ${
+          unknown ? "border-warn/30 bg-warn/5 hover:border-warn/50" : "border-line bg-surface-2/60 hover:border-line-strong hover:bg-surface-4/60"
+        }`}
+      >
+        {resolving ? (
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center">
+            <Spinner />
+          </span>
+        ) : (
+          <EntityImage image={image ?? {}} alt={label} size={56} />
+        )}
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-xs ${value ? "text-ink-1" : "text-ink-5"}`}>{value ? label : placeholder}</span>
+          <span className={`block truncate text-[10px] ${unknown ? "text-warn-hi/90" : "text-ink-5"}`}>
+            {note || (value ? `#${value}` : "点一下可视化挑")}
+          </span>
+        </span>
+      </button>
+      {open ? (
+        <AssociationPicker
+          open
+          title={pickerTitle}
+          hint={pickerHint}
+          loader={loader}
+          current={value}
+          emptyHint={emptyHint}
+          onSelect={handleSelect}
+          onClear={() => onChange("")}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
+    </>
+  );
+}
