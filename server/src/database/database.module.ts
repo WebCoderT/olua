@@ -3,6 +3,7 @@ import { DatabaseService } from "./database.service";
 import { AccountRepository } from "./repositories/account.repository";
 import { AdminRepository } from "./repositories/admin.repository";
 import { AnnouncementRepository } from "./repositories/announcement.repository";
+import { AnnouncementPlaybackRepository } from "./repositories/announcement-playback.repository";
 import { AuditRepository } from "./repositories/audit.repository";
 import { MailRepository } from "./repositories/mail.repository";
 import { RoleRepository } from "./repositories/role.repository";
@@ -103,6 +104,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     AdminRepository,
     AuditRepository,
     AnnouncementRepository,
+    AnnouncementPlaybackRepository,
     MailRepository,
     SystemRepository,
     WorldMonsterRepository,
@@ -179,6 +181,7 @@ import { RolePositionRepository } from "./repositories/role-position.repository"
     AdminRepository,
     AuditRepository,
     AnnouncementRepository,
+    AnnouncementPlaybackRepository,
     MailRepository,
     SystemRepository,
     WorldMonsterRepository,

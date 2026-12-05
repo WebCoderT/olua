@@ -367,6 +367,27 @@ export const ANNOUNCEMENT_SCOPE_LABELS: Record<string, string> = {
   [ANNOUNCEMENT_SCOPE.ALL]: "全服",
 };
 
+/**
+ * 公告跑马灯播放模式（服务端 `common/constants/announcement.ts` 的镜像，#1955）
+ *
+ * - `off`：不参与定时，仍可手动点「播放」；
+ * - `once`：单次时间点（playAt 到点推一次）；
+ * - `daily`：每日时刻（playDailyTime，每天到点推一次）。
+ *
+ * 客户端不存储任何信息 —— 播放内容全部由这里配置、服务端动态推帧。
+ */
+export const ANNOUNCEMENT_PLAY_MODE = {
+  OFF: "off",
+  ONCE: "once",
+  DAILY: "daily",
+} as const;
+
+export const ANNOUNCEMENT_PLAY_MODE_LABELS: Record<string, string> = {
+  [ANNOUNCEMENT_PLAY_MODE.OFF]: "不定时（可手动播放）",
+  [ANNOUNCEMENT_PLAY_MODE.ONCE]: "单次时间点",
+  [ANNOUNCEMENT_PLAY_MODE.DAILY]: "每日时刻",
+};
+
 /** 管理员角色 */
 export const ADMIN_ROLE = {
   SUPER: "super_admin",

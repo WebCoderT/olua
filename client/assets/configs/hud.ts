@@ -163,6 +163,23 @@ export const messageLogPrefab = {
   },
 };
 
+/**
+ * 公告跑马灯 prefab 的运行时契约（#1955，口径同 #1359：prefab 为准，代码只写文字/滚动）
+ *
+ * 满宽横条贴在界面上方（1920×52，锚点顶中 (0.5,1)，挂在屏幕中心正上方 y=+540）。
+ * 静态外观（底板 / 「公告」标签 / 文字样式 / 视口遮罩）全烘进 prefab，
+ * 代码只做两件事：把服务端拼好的 `text` 写进 `text` Label、按现算计划 tween 文字 x。
+ * 客户端不存任何信息：整条默认 active=false，收到一帧播一遍，滚完隐藏。
+ */
+export const announcementMarqueePrefab = {
+  nodes: {
+    /** 视口遮罩（`cc.Mask`）：文字在其内滚动，出界即裁掉 */
+    viewport: "MarqueeViewport",
+    /** 滚动文字（`cc.Label`）：唯一的动态内容，写 string + tween x（挂在视口下，路径逐段匹配） */
+    text: "MarqueeViewport/MarqueeText",
+  },
+};
+
 //#endregion
 
 //#endregion

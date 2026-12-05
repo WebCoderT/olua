@@ -1,8 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from "class-validator";
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, MaxLength, Min, MinLength } from "class-validator";
 import {
   ANNOUNCEMENT_CONTENT_MAX,
+  ANNOUNCEMENT_DAILY_TIME_PATTERN,
   ANNOUNCEMENT_LEVELS,
+  ANNOUNCEMENT_PLAY_MODES,
   ANNOUNCEMENT_SCOPES,
   ANNOUNCEMENT_TITLE_MAX,
   AnnouncementScope,
@@ -79,6 +81,27 @@ export class AnnouncementDto {
   })
   zoneId: number | null;
 
+  @ApiProperty({
+    description: "跑马灯播放模式：off 不定时 / once 单次时间点 / daily 每日时刻（#1955）",
+    enum: ANNOUNCEMENT_PLAY_MODES,
+    default: "off",
+  })
+  playMode: string;
+
+  @ApiProperty({
+    description: "单次播放时间点（毫秒）；playMode=once 时有值",
+    type: "number",
+    nullable: true,
+  })
+  playAt: number | null;
+
+  @ApiProperty({
+    description: "每日播放时刻（本地 \"HH:MM\"）；playMode=daily 时有值",
+    type: "string",
+    nullable: true,
+  })
+  playDailyTime: string | null;
+
   @ApiProperty({ description: "发布人管理员账号名（管理员被删后仍可追溯）", type: "string", nullable: true })
   createdBy: string | null;
 
@@ -108,6 +131,9 @@ export class AnnouncementDto {
     dto.startsAt = row.starts_at;
     dto.endsAt = row.ends_at;
     dto.zoneId = row.zone_id;
+    dto.playMode = row.play_mode;
+    dto.playAt = row.play_at;
+    dto.playDailyTime = row.play_daily_time;
     dto.createdBy = row.created_by;
     dto.createdAt = row.created_at;
     dto.updatedAt = row.updated_at;
@@ -223,6 +249,31 @@ export class CreateAnnouncementDto {
   @IsInt({ message: "结束时间必须是整数" })
   @Min(0, { message: "结束时间不能为负" })
   endsAt?: number;
+
+  @ApiPropertyOptional({
+    description: "跑马灯播放模式，默认 off（不定时；仍可手动播放）",
+    enum: ANNOUNCEMENT_PLAY_MODES,
+    default: "off",
+  })
+  @IsOptional()
+  @IsString({ message: "播放模式必须是字符串" })
+  @IsIn([...ANNOUNCEMENT_PLAY_MODES], { message: "播放模式取值不合法" })
+  playMode?: string;
+
+  @ApiPropertyOptional({ description: "单次播放时间点（毫秒）；playMode=once 时必填", minimum: 0 })
+  @IsOptional()
+  @IsInt({ message: "播放时间点必须是整数" })
+  @Min(0, { message: "播放时间点不能为负" })
+  playAt?: number;
+
+  @ApiPropertyOptional({
+    description: "每日播放时刻（本地 \"HH:MM\"，如 \"12:00\"）；playMode=daily 时必填",
+    example: "12:00",
+  })
+  @IsOptional()
+  @IsString({ message: "每日播放时刻必须是字符串" })
+  @Matches(ANNOUNCEMENT_DAILY_TIME_PATTERN, { message: "每日播放时刻格式必须为 HH:MM（00:00 ~ 23:59）" })
+  playDailyTime?: string;
 }
 
 /**
@@ -285,4 +336,48 @@ export class UpdateAnnouncementDto {
   @IsInt({ message: "结束时间必须是整数" })
   @Min(0, { message: "结束时间不能为负" })
   endsAt?: number | null;
+
+  @ApiPropertyOptional({
+    description: "跑马灯播放模式（不传则不改）；设 off 会清掉定时，但手动播放仍可用",
+    enum: ANNOUNCEMENT_PLAY_MODES,
+  })
+  @IsOptional()
+  @IsString({ message: "播放模式必须是字符串" })
+  @IsIn([...ANNOUNCEMENT_PLAY_MODES], { message: "播放模式取值不合法" })
+  playMode?: string;
+
+  @ApiPropertyOptional({
+    description: "单次播放时间点（毫秒）；传 `null` = 清空，不传则不改",
+    type: "number",
+    nullable: true,
+  })
+  @IsOptional()
+  @IsInt({ message: "播放时间点必须是整数" })
+  @Min(0, { message: "播放时间点不能为负" })
+  playAt?: number | null;
+
+  @ApiPropertyOptional({
+    description: "每日播放时刻（本地 \"HH:MM\"）；传 `null` = 清空，不传则不改",
+    type: "string",
+    nullable: true,
+    example: "12:00",
+  })
+  @IsOptional()
+  @IsString({ message: "每日播放时刻必须是字符串" })
+  @Matches(ANNOUNCEMENT_DAILY_TIME_PATTERN, { message: "每日播放时刻格式必须为 HH:MM（00:00 ~ 23:59）" })
+  playDailyTime?: string | null;
+}
+
+/** 手动播放请求体（#1955）：无业务字段，点一次写一条指令；body 留空即可 */
+export class PlayAnnouncementDto {
+  @ApiPropertyOptional({ description: "预留：暂时无业务字段，点一次即滚一遍" })
+  @IsOptional()
+  @IsString()
+  note?: string;
+}
+
+/** 手动播放回执（#1955）：只给指令序号，客户端滚不滚由它自己收帧决定 */
+export class AnnouncementPlayResultDto {
+  @ApiProperty({ description: "播放指令序号（单调递增）" })
+  seq: number;
 }

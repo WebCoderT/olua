@@ -51,6 +51,7 @@
   "dialogs/WarehouseDialog.prefab": 0,
   "dialogs/WorldMapDialog.prefab": 0,
   "dialogs/ZoneSelectDialog.prefab": 0,
+  "hud/AnnouncementMarquee.prefab": 0,
   "hud/AutoBattleTip.prefab": 0,
   "hud/AutoFightButton.prefab": 0,
   "hud/BottomBar.prefab": 0,

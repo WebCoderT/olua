@@ -1,6 +1,74 @@
 import { getText } from "./texts";
 
 /**
+ * 公告跑马灯的滚动参数（#1955）
+ *
+ * ## 口径
+ * - 一条播放指令 = 文字从视口右缘外滚到左缘外 = 一遍；滚完即隐藏（用户定「滚一遍就停」）；
+ * - 滚动距离与时长由 **prefab 里的视口宽度 / 文字宽度** 现算，不写死像素和秒数；
+ * - 这里只放纯函数，不碰 cc / 网络 / 存储 —— 进沙箱单测（test-announcement-marquee.cjs）。
+ *
+ * ## 为什么布局不放这里
+ * 条高 / 颜色 / 字号 / 标签位置是静态外观，全烘在 `AnnouncementMarquee.prefab`（#1810）。
+ * 本文件只管「怎么滚」这个**运行时行为**：横向速度、离场留白、起点/终点/时长的算法。
+ */
+export const announcementMarquee = {
+  /** 横向滚速（像素/秒）：1920 宽的视口约 17 秒一遍，慢到能读完一整句公告 */
+  speedPxPerSec: 112,
+  /** 文字完全离开视口后额外多走的留白（像素），避免贴着边缘戛然而止 */
+  edgeGap: 24,
+};
+
+/** 一条跑马灯的滚动计划（组件拿到后只管 tween，不再做任何决策） */
+export interface AnnouncementMarqueePlan {
+  /** 文字节点起点 x（视口右缘外，相对视口中心） */
+  startX: number;
+  /** 文字节点终点 x（视口左缘外，相对视口中心） */
+  endX: number;
+  /** 滚一遍的时长（秒） */
+  durationSec: number;
+}
+
+/**
+ * 现算一遍滚动的计划。
+ *
+ * 起点 = 视口半宽 + 文字半宽 + 留白（整段文字在右缘外待发）；
+ * 终点 = 它的相反数（整段文字从左缘外退场）；
+ * 时长 = 距离 / 速度。宽度非法（prefab 缺件 / 文字还没排版）时返回 null，
+ * 让组件丢弃这一帧而不摆一条空跑马灯——客户端不为此写任何兜底存储。
+ */
+export function planAnnouncementMarquee(
+  viewportWidth: number,
+  textWidth: number,
+  speedPxPerSec: number = announcementMarquee.speedPxPerSec,
+): AnnouncementMarqueePlan | null {
+  if (!Number.isFinite(viewportWidth) || viewportWidth <= 0) return null;
+  if (!Number.isFinite(textWidth) || textWidth <= 0) return null;
+  if (!Number.isFinite(speedPxPerSec) || speedPxPerSec <= 0) return null;
+  const edge = viewportWidth / 2 + textWidth / 2 + announcementMarquee.edgeGap;
+  return {
+    startX: edge,
+    endX: -edge,
+    durationSec: (2 * edge) / speedPxPerSec,
+  };
+}
+
+/**
+ * 估算一行文本在给定字号下的像素宽度（组件据此把 Label 撑到能完整显示整段公告）。
+ *
+ * 中文 / 全角按一个字宽算，ASCII 按 0.55 字宽算（Arial 的实测近似），
+ * 上下限各留 1 个字宽。服务端已经把正文换行压成空格，这里收到的必是单行。
+ */
+export function marqueeTextWidth(text: string, fontSize: number): number {
+  if (!Number.isFinite(fontSize) || fontSize <= 0) return 0;
+  let units = 0;
+  for (let i = 0; i < text.length; i += 1) {
+    units += text.charCodeAt(i) > 255 ? 1 : 0.55;
+  }
+  return Math.max(fontSize, units * fontSize + fontSize);
+}
+
+/**
  * 公告（玩家侧展示）
  *
  * 职责边界：本文件只把「服务端拉回来的公告」变成**界面可以直接渲染的数据** ——

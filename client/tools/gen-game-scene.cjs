@@ -6,6 +6,7 @@
  * 打开场景即所见即所得（此前实例化在 Game.start 运行时做，编辑器里主场景一片空）：
  *
  *   game_ui（普通容器，原点 = Canvas 中心）
+ *   ├─ announcement_marquee = hud/AnnouncementMarquee.prefab 实例（#1955 顶部满宽；默认隐藏，收到播放帧才滚一遍）
  *   ├─ bottom_bar      = hud/BottomBar.prefab 实例（#1813 填满版）
  *   ├─ role_info_bar   = hud/RoleInfoBar.prefab 实例（左上角）
  *   ├─ small_map       = hud/SmallMap.prefab 实例（右上角；rail 入口按钮仍由 SmallMap 运行时实例化）
@@ -37,8 +38,9 @@ const SCENE_PATH = path.join(ASSETS, "scenes/Game.scene");
 
 const GAME_COMP_TYPE = scriptType("ui/Game.ts.meta");
 
-/** 五件常驻 HUD：实例名（stub _name）→ hud prefab 路径 → Game 组件字段 */
+/** 六件常驻 HUD：实例名（stub _name）→ hud prefab 路径 → Game 组件字段 */
 const HUD_INSTANCES = [
+  { name: "announcement_marquee", rel: "ui/prefabs/hud/AnnouncementMarquee.prefab", field: "announcementMarqueeNode" },
   { name: "bottom_bar", rel: "ui/prefabs/hud/BottomBar.prefab", field: "bottomBarNode" },
   { name: "role_info_bar", rel: "ui/prefabs/hud/RoleInfoBar.prefab", field: "roleInfoBarNode" },
   { name: "small_map", rel: "ui/prefabs/hud/SmallMap.prefab", field: "smallMapNode" },

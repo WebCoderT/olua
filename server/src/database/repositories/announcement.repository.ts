@@ -41,8 +41,9 @@ export class AnnouncementRepository {
   insert(row: AnnouncementRow): void {
     this.db.run(
       `INSERT INTO announcements
-        (id, title, content, level, enabled, starts_at, ends_at, zone_id, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, title, content, level, enabled, starts_at, ends_at, zone_id, play_mode, play_at, play_daily_time,
+         created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         row.id,
         row.title,
@@ -52,6 +53,9 @@ export class AnnouncementRepository {
         row.starts_at,
         row.ends_at,
         row.zone_id,
+        row.play_mode,
+        row.play_at,
+        row.play_daily_time,
         row.created_by,
         row.created_at,
         row.updated_at,
@@ -68,7 +72,8 @@ export class AnnouncementRepository {
   update(row: AnnouncementRow): { changes: number } {
     return this.db.execute(
       `UPDATE announcements
-       SET title = ?, content = ?, level = ?, enabled = ?, starts_at = ?, ends_at = ?, zone_id = ?, updated_at = ?
+       SET title = ?, content = ?, level = ?, enabled = ?, starts_at = ?, ends_at = ?, zone_id = ?,
+           play_mode = ?, play_at = ?, play_daily_time = ?, updated_at = ?
        WHERE id = ?`,
       [
         row.title,
@@ -78,6 +83,9 @@ export class AnnouncementRepository {
         row.starts_at,
         row.ends_at,
         row.zone_id,
+        row.play_mode,
+        row.play_at,
+        row.play_daily_time,
         row.updated_at,
         row.id,
       ],
@@ -135,6 +143,17 @@ export class AnnouncementRepository {
       `SELECT * FROM announcements WHERE ${ACTIVE_SQL} AND ${zoneSql}
        ORDER BY CASE level WHEN '${AnnouncementLevel.IMPORTANT}' THEN 0 ELSE 1 END ASC, created_at DESC`,
       params,
+    );
+  }
+
+  /**
+   * 配了定时播放的公告（play_mode = once / daily），供跑马灯调度器扫描（#1955）
+   *
+   * 只取这两列非空的行：绝大多数公告 play_mode=off，不让它们进定时器循环。
+   */
+  listPlaybackConfigured(): AnnouncementRow[] {
+    return this.db.all<AnnouncementRow>(
+      `SELECT * FROM announcements WHERE play_mode IN ('once', 'daily') ORDER BY id ASC`,
     );
   }
 

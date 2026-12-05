@@ -333,12 +333,30 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
         ends_at    INTEGER,
         -- 投放范围（#963）：NULL = 全服（所有区可见），否则只对该区可见
         zone_id    INTEGER,
+        -- 跑马灯定时播放（#1955）：off 不定时 / once 单次时间点 / daily 每日时刻
+        play_mode       TEXT    NOT NULL DEFAULT 'off',
+        play_at         INTEGER,
+        play_daily_time TEXT,
         created_by TEXT,
         created_at INTEGER NOT NULL,
         updated_at INTEGER NOT NULL
       );
       -- 生效中公告的取数条件就是 (enabled, starts_at, ends_at) 三列，按这个顺序建索引让它走同一棵树
       CREATE INDEX IF NOT EXISTS idx_announcements_window ON announcements(enabled, starts_at, ends_at);
+
+      -- 跑马灯播放指令（#1955）：append-only，一条 = 客户端滚一遍。
+      -- 手动点一次写一行（连点 N 次滚 N 次）；定时用 dedupe_key 去重（同一时间点/同一天只写一次）。
+      -- 实时进程按内存游标扫 seq > 上次推送的指令广播，进程重启从 MAX(seq) 起 —— 不补历史。
+      CREATE TABLE IF NOT EXISTS announcement_playbacks (
+        seq             INTEGER PRIMARY KEY AUTOINCREMENT,
+        announcement_id TEXT    NOT NULL,
+        text            TEXT    NOT NULL,
+        zone_id         INTEGER,
+        source          TEXT    NOT NULL,
+        dedupe_key      TEXT    NOT NULL,
+        created_at      INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_announce_playback_dedupe ON announcement_playbacks(dedupe_key);
 
       -- 邮件投递队列：status + next_retry_at 是调度器挑任务的全部条件（到期未发 & 待重试）
       CREATE TABLE IF NOT EXISTS mail_queue (
@@ -2359,6 +2377,24 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 必须在 `migrateSkillEffectStatusSlotAway` **之后**跑 —— 那一步会把状态型技能的
     // 「状态」槽位记录回填到 `statuses.effect_id`，先搬旧值再补槽位不会互相盖掉
     this.migrateStatusEffects();
+    // 跑马灯定时播放（#1955）：存量库补列 + 播放指令表。补列与建表都幂等。
+    // 存量的公告没有定时配置 → 默认 off（不定时），手动播放照常可用。
+    this.ensureColumn("announcements", "play_mode", "TEXT NOT NULL DEFAULT 'off'");
+    this.ensureColumn("announcements", "play_at", "INTEGER");
+    this.ensureColumn("announcements", "play_daily_time", "TEXT");
+    this.db.exec(`
+      CREATE TABLE IF NOT EXISTS announcement_playbacks (
+        seq             INTEGER PRIMARY KEY AUTOINCREMENT,
+        announcement_id TEXT    NOT NULL,
+        text            TEXT    NOT NULL,
+        zone_id         INTEGER,
+        source          TEXT    NOT NULL,
+        dedupe_key      TEXT    NOT NULL,
+        created_at      INTEGER NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_announce_playback_dedupe ON announcement_playbacks(dedupe_key);
+    `);
+
     // 技能图标目录收平（#1702）：素材从 `skill/icon/` 提到了 `skill/`
     this.migrateSkillIconDir();
     this.ensureRoleNameUnique();

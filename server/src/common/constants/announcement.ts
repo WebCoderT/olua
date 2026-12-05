@@ -38,3 +38,36 @@ export type AnnouncementScopeValue = (typeof AnnouncementScope)[keyof typeof Ann
 
 /** 全部投放范围（DTO 枚举校验与文档 inline enum 共用） */
 export const ANNOUNCEMENT_SCOPES: AnnouncementScopeValue[] = Object.values(AnnouncementScope);
+
+/**
+ * 跑马灯播放模式（#1955）
+ *
+ * - `off`：不参与定时播放（默认）；仍可手动点「播放」。
+ * - `once`：**单次时间点** —— `playAt` 到点推一次；推过即止（靠幂等键，不会因重启/多进程重复推）。
+ * - `daily`：**每日时刻** —— 每天 `playDailyTime`（本地 "HH:MM"）到点推一次；同一天只推一次。
+ *
+ * 手动播放与定时播放共用一张播放指令表：手动每次点都写一行（连点 N 次滚 N 次），
+ * 定时靠『公告 id + 幂等键』去重。客户端只认帧、不存任何状态。
+ */
+export const AnnouncementPlayMode = {
+  OFF: "off",
+  ONCE: "once",
+  DAILY: "daily",
+} as const;
+
+export type AnnouncementPlayModeValue = (typeof AnnouncementPlayMode)[keyof typeof AnnouncementPlayMode];
+
+/** 全部播放模式（DTO 枚举校验与文档 inline enum 共用） */
+export const ANNOUNCEMENT_PLAY_MODES: AnnouncementPlayModeValue[] = Object.values(AnnouncementPlayMode);
+
+/** 每日时刻格式：本地 "HH:MM"（00:00 ~ 23:59） */
+export const ANNOUNCEMENT_DAILY_TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** 播放指令来源（写进指令表，便于运营排查「这一条是谁触发的」） */
+export const AnnouncementPlaySource = {
+  MANUAL: "manual",
+  ONCE: "once",
+  DAILY: "daily",
+} as const;
+
+export type AnnouncementPlaySourceValue = (typeof AnnouncementPlaySource)[keyof typeof AnnouncementPlaySource];
