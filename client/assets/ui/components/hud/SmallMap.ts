@@ -6,6 +6,7 @@ import { buildAnnouncementViews, countUnread } from "../../../configs/announceme
 import { getText } from "../../../configs/texts";
 import AutoBattle from "../../core/AutoBattle";
 import AnnouncementReadStore from "../../core/AnnouncementReadStore";
+import SoundManager from "../../core/SoundManager";
 import MonsterManager from "../../core/MonsterManager";
 import StorageManager from "../../core/StorageManager";
 import GameUiHelper, { SmallMapDot } from "../../helpers/GameUiHelper";
@@ -100,6 +101,8 @@ export default class SmallMap extends Node {
   private lotteryDialog = new LotteryDialog();
   /** 入口红点（未读邮件 + 未领附件 + 未读公告，有任一项才显示） */
   private entryDot: Node | null = null;
+  /** rail「声音」按钮的文字（#1953：开关靠改文案表达，静态件仍在 prefab） */
+  private soundLabel: Label | null = null;
   /** 邮件侧待处理数（未读 + 未领，由邮件面板与进游戏时的一次探测维护） */
   private mailUnread = 0;
   /** 公告侧未读数（由公告板与进游戏时的一次探测维护） */
@@ -269,7 +272,7 @@ export default class SmallMap extends Node {
       "small_map_entry_buttons", grid.gap, grid.gap, new Vec2(), new Size(gridWidth, gridHeight),
     );
     // 「排行榜」打开本区榜、「成就」打开成就面板、「消息中心」打开邮件面板（邮件 + 公告入口，
-    // 见 mailDialog）；config/sound 暂为占位 —— 世界地图改点地图面板 / M 键开（#1837 稿）
+    // 见 mailDialog）；「声音」切换全局开关并改文案（#1953）；config 暂为占位（设置走底栏齿轮）
     layout.entries.forEach((key) => {
       const button = this.createRailButton(entryPrefab, key);
       if (key === "ranking") bindPointerAction(button, () => this.leaderboardDialog.open(), this);
@@ -278,9 +281,32 @@ export default class SmallMap extends Node {
         bindPointerAction(button, () => this.mailDialog.open(), this);
         this.entryDot = this.createEntryDot(button);
       }
+      if (key === "sound") {
+        this.soundLabel = button.getChildByPath(mapEntryButton.labelNode)?.getComponent(Label) ?? null;
+        this.refreshSoundLabel();
+        bindPointerAction(button, () => this.toggleSound(), this);
+      }
       container.addChild(button);
     });
     anchor.addChild(container);
+  }
+
+  /**
+   * rail「声音」按钮（#1953）：翻转全局开关 → 按新状态改文案 + 飘一句提示
+   *
+   * 不在这里直接碰任何 AudioSource —— 那会变成第二个真相，与登录页开关各管各的。
+   * 真正停播 / 恢复都归 `SoundManager.setEnabled`，这里只负责「按钮看起来对」。
+   */
+  private toggleSound() {
+    const enabled = SoundManager.toggleEnabled();
+    this.refreshSoundLabel();
+    GameUiHelper.createTip(enabled ? "sound_on_tip" : "sound_off_tip");
+  }
+
+  /** 按钮文案跟着本机偏好走（默认「声音」= 开，关着时显示「静音」） */
+  private refreshSoundLabel() {
+    if (!this.soundLabel) return;
+    this.soundLabel.string = getText(SoundManager.isEnabled() ? "map_entry_sound" : "map_entry_sound_off");
   }
 
   /**

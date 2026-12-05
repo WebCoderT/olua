@@ -1,4 +1,4 @@
-import { AudioClip, AudioSource, Button, Node, director, isValid } from "cc";
+import { AudioClip, AudioSource, Button, Node, director, isValid, sys } from "cc";
 import { audioConfigOf, audioConfigs, audioResPathOf, applyAudioRows } from "../../configs/game-config";
 import { GameConfigApi } from "../utils/net/Api";
 import { loadResourceAsync } from "../utils/resource/ResourceLoader";
@@ -8,6 +8,9 @@ const CLICK_MIN_GAP_MS = 60;
 
 /** 移动脚步音起步一声的最小间隔（毫秒）：移动状态短促抖动时只响一声 */
 const MOVE_MIN_GAP_MS = 80;
+
+/** 全局声音开关的本机存储键（#1953：账号级偏好，不按角色分） */
+const SOUND_ENABLED_KEY = "sound_enabled";
 
 /**
  * 音效播放（#683）
@@ -79,6 +82,17 @@ const MOVE_MIN_GAP_MS = 80;
  * 资源包里没这个文件（运营填了路径但没发版）、服务端没下发这个 key、浏览器策略拦住声音，
  * 三种情况都只 `console.warn`，**不弹提示**：音效是表现层，缺一个不该打断玩家。
  * 排查手段是管理端的「试听」（服务端不查文件存在性，那是唯一能当场验证的地方）。
+ *
+ * ## 全局声音开关（#1953）
+ *
+ * 小地图下方第五颗「声音」按钮与登录页背景音开关共用一条真相 `isEnabled/setEnabled`，
+ * 落 `sys.localStorage`、账号级（不按角色分：喇叭是整机偏好）。四条播放入口
+ * （`play` / `playFile` / `playMove` / `startLoop`）各自在**最前面**判闸门：关着的时候
+ * 连节流时间戳都不记，免得打开后头几下被最小间隔吞掉，像是开关没生效。
+ *
+ * 关的那一刻 `setEnabled(false)` 还会停掉正在响的循环音（登录曲 / 脚步循环）——
+ * 只拦「新播」会让已经响着的音留在耳边，而它们后续不会再有新的 `play` 被闸门拦到。
+ * 开的时候**不补播**：下一次该响的那一刻自然响；登录页开关显式重播登录曲是它自己的事。
  */
 export default class SoundManager {
   /** 常驻节点（跨场景存活；`director.addPersistRootNode` 只认根节点） */
@@ -122,6 +136,62 @@ export default class SoundManager {
   private static lastPlayAt = new Map<string, number>();
   /** 已经因为「配置不可用」警告过的 key（每个 key 只报一次，见 `warnSkipped`） */
   private static warnedKeys = new Set<string>();
+  /**
+   * 全局声音开关（#1953）：null = 还没从本机存储读过，第一次 `isEnabled()` 时懒加载。
+   *
+   * 这是「玩家要不要声音」唯一的真相 —— 小地图声音按钮与登录页背景音开关都读写它，
+   * 两条路不再各管各的。默认开：老玩家 / 清了缓存 / 存储不可用都照常出声。
+   */
+  private static enabledState: boolean | null = null;
+
+  /**
+   * 全局声音是否开启（懒加载本机偏好）
+   *
+   * 为什么懒加载而不是静态初始化时读：`sys.localStorage` 在模块加载阶段未必就绪
+   * （单测沙箱 / 进程刚起），第一次真正要播 / 要画开关时再读稳。
+   * 存储不可用（隐私模式 / 已满）一律按开处理 —— 声音偏好丢了不该变成「没声音」。
+   */
+  static isEnabled(): boolean {
+    if (this.enabledState === null) {
+      let enabled = true;
+      try {
+        const raw = sys.localStorage.getItem(SOUND_ENABLED_KEY);
+        // 只有明确的 "0" 是关；其余（没存过 / 旧形状 / 手改坏了）都当开
+        enabled = raw !== "0";
+      } catch {
+        // 存储不可用：保持默认开
+      }
+      this.enabledState = enabled;
+    }
+    return this.enabledState;
+  }
+
+  /**
+   * 设置全局声音开关（两个开关的同一出口）
+   *
+   * 关的那一刻要把**正在响的循环音一起停掉** —— 只拦「新播」会把登录曲 / 脚步循环
+   * 留在耳边（它们已经在播，后续没有新的 `play` 会被闸门拦到）。开的时候不补播：
+   * 下一次该响的那一刻自然响（登录页自己的开关会显式重播登录曲）。
+   */
+  static setEnabled(enabled: boolean): void {
+    this.enabledState = enabled;
+    try {
+      sys.localStorage.setItem(SOUND_ENABLED_KEY, enabled ? "1" : "0");
+    } catch {
+      // 存储不可用：保持内存态，下次进来回到默认开
+    }
+    if (!enabled) {
+      this.stopMusic();
+      this.stopLoop();
+    }
+  }
+
+  /** 翻转并落盘，返回翻转后的状态（按钮接线拿它决定文案与提示） */
+  static toggleEnabled(): boolean {
+    const enabled = !this.isEnabled();
+    this.setEnabled(enabled);
+    return enabled;
+  }
 
   /**
    * 建常驻节点（幂等，第一次调用时生效）
@@ -190,6 +260,9 @@ export default class SoundManager {
    *   判定放在最前面（`await` 之前），否则同时进来的两次都能通过。
    */
   static async play(key: string, minGapMs: number = 0): Promise<void> {
+    // 全局开关闸门（#1953）：放最前面，连节流时间戳都不记 —— 否则关着的时候点几下，
+    // 再打开时头几下会被「最小间隔」吞掉，像是开关没生效。
+    if (!this.isEnabled()) return;
     if (minGapMs > 0) {
       const now = Date.now();
       const last = this.lastPlayAt.get(key) ?? 0;
@@ -236,6 +309,7 @@ export default class SoundManager {
    * 加载失败仍然静默（`clipOf` 已经 warn 过）—— 音效是表现层，缺一个不该打断战斗。
    */
   static async playFile(filePath: string, volume: number = 0.8): Promise<void> {
+    if (!this.isEnabled()) return;
     const path = (filePath ?? "").trim();
     if (!path) return;
     this.init();
@@ -264,6 +338,7 @@ export default class SoundManager {
    * 短促抖动，抖一下不该叠出两声。
    */
   static async playMove(): Promise<void> {
+    if (!this.isEnabled()) return;
     const now = Date.now();
     const last = this.lastPlayAt.get("move") ?? 0;
     if (now - last < MOVE_MIN_GAP_MS) return;
@@ -291,6 +366,7 @@ export default class SoundManager {
    * 已经停掉的循环重新拉起来 —— 而那时调用方已经认为它停了，再没人来停第二次。
    */
   static async startLoop(key: string): Promise<void> {
+    if (!this.isEnabled()) return;
     // 已经在循环同一个 key 就不重来（每帧 tick 都可能调到这里，不做这层判断会不断从头起播）
     if (this.loopKey === key && this.loop?.playing) return;
     const generation = ++this.loopGeneration;
