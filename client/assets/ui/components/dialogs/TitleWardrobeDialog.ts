@@ -1,5 +1,5 @@
 import GameUiHelper from "../../helpers/GameUiHelper";
-import { getTitleLevel, nobleTierAt, titleAttributeLabels, titleUpgradeChain, titleWardrobeCatalog } from "../../../configs/game-config";
+import { getTitleLevel, nobleTitlesAt, titleAttributeLabels, titleUpgradeChain, titleWardrobeCatalog } from "../../../configs/game-config";
 import { titleWardrobeLayout } from "../../../configs/growth";
 import { GrowthWardrobeDialog, type GrowthWardrobeConfig } from "./GrowthWardrobeDialog";
 import type { TitleLevelConfig } from "../../../types/title";
@@ -23,13 +23,13 @@ export default class TitleWardrobeDialog {
       keyOf: (item) => (item as TitleLevelConfig).id,
       ownedOf: (role, item) => {
         const id = (item as TitleLevelConfig).id;
-        // 贵族自动获得（#1957/#1972）：**现算派生** —— 当前最高已达档配的称号就已有。
-        // 服务端佩戴校验（nobleBonusTitleKeys）只认最高档，这里必须同口径（nobleTierAt），
-        // 不能「达过的档全算已获得」——低阶档在总览里亮着、佩戴却被 409，等于骗玩家。
-        // 只认 role.nobleTitle 字段的话，红包刚用完（字段要等 roleUpdate 帧传播）会闪「未获得」；
-        // rechargeTotal 在红包回执里即时更新，用它判定天然实时，两把尺并存互为兜底。
-        const tier = nobleTierAt(role.rechargeTotal ?? 0);
-        if (tier?.title?.id === id || id === role.nobleTitle) return true;
+        // 贵族自动获得（#1957 / #1993）：**达过的档全部拥有** —— 与服务端
+        // `nobleGrantOf` / `nobleBonusTitleKeys` 同一判据（阈值 <= 额度、title_id != 0、去重），
+        // 升到 2 级后 1 级配的称号仍然「已获得」且可以佩戴 / 激活属性（一次只选一档，属性不叠加）。
+        // rechargeTotal 在红包回执里即时更新，用它判定天然实时；帧里的清单 `role.nobleTitles`
+        // 是同一份派生结果，作为兜底（老服务端只带标量时也为空 —— 不影响主判定）。
+        if (nobleTitlesAt(role.rechargeTotal ?? 0).indexOf(id) >= 0) return true;
+        if ((role.nobleTitles ?? []).indexOf(id) >= 0) return true;
         const index = titleUpgradeChain.findIndex((chainItem) => chainItem.id === id);
         if (index < 0) return false; // 非升级链档（发放/未放出）目前没有获得途径
         const currentIndex = titleUpgradeChain.findIndex((chainItem) => chainItem.id === role.title);

@@ -11,8 +11,11 @@
  * 一、**配置 CRUD 与校验（新契约）**：discount 数字落库回读（两位小数、夹在 [0,1]）；
  *    titleId / effectId 非 0 必须存在（409 / 400）；PATCH 部分更新不动没传的键；
  *    新档默认 discount 1（不打折）、关联为空；配置快照的 nobles 段展开 title / effect
- * 二、**读时现算注入**：额度够档 → 角色详情带 nobleTitle / nobleEffect / nobleDiscount
+ * 二、**读时现算注入**：额度够档 → 角色详情带 nobleTitles / nobleEffect / nobleDiscount
  *    （HTTP 与 WS 同一份 nobleGrantOf）；额度换档下一读就换；低于最低档 → 键不存在
+ * 二·五、**达过的档全留（#1993）**：两档各配称号 → 升档后清单里两个都在（低档不回收）；
+ *    低档称号仍可佩戴 / 激活（佩戴校验放行清单内任意一条）；清单外的档仍然 409 20042；
+ *    改档后下一读就换（授予读时现算、不落库）
  * 三、**折扣真实结算**：payable = max(1, floor(价 × discount))；不打折按原价；
  *    0 折对低价商品也最低收 1（不出现 0 元扣款）
  * 四、**删除保护**：称号被贵族档引用 → 409 50167；特效被引用 → 409 50155 消息点名
@@ -56,6 +59,15 @@ function check(condition, label, extra) {
 
 function checkEqual(actual, expected, label) {
   return check(actual === expected, label, `${JSON.stringify(actual)} ≠ ${JSON.stringify(expected)}`);
+}
+
+/** 数组按内容比（顺序敏感）：授予清单这类多值字段用 */
+function checkList(actual, expected, label) {
+  return check(
+    JSON.stringify(actual) === JSON.stringify(expected),
+    label,
+    `${JSON.stringify(actual)} ≠ ${JSON.stringify(expected)}`,
+  );
 }
 
 function group(title) {
@@ -320,12 +332,16 @@ async function startApp() {
 
     //#region 二、读时现算注入
 
-    group("二、读时现算：够档 → nobleTitle / nobleEffect / nobleDiscount；换档下一读就换");
+    group("二、读时现算：够档 → nobleTitles / nobleEffect / nobleDiscount；换档下一读就换");
 
     setRechargeTotal(dbPath, roleId, 16);
     const atBronze = await api("GET", `roles/${roleId}`, { token: playerToken });
     checkEqual(atBronze.code, 0, "角色详情能读", atBronze.message);
-    checkEqual(atBronze.data && atBronze.data.data && atBronze.data.data.nobleTitle, 1, "额度 16 ≥ 10 → 注入青铜档的称号 id（存档文档内，与客户端读取同一落点）");
+    checkList(
+      atBronze.data && atBronze.data.data && atBronze.data.data.nobleTitles,
+      [1],
+      "额度 16 ≥ 10 → 注入青铜档的称号清单（存档文档内，与客户端读取同一落点）",
+    );
     checkEqual(atBronze.data && atBronze.data.data && atBronze.data.data.nobleEffect && atBronze.data.data.nobleEffect.name, "青铜流光", "注入的特效是完整记录（客户端按它常驻播放）");
     checkEqual(atBronze.data && atBronze.data.data && atBronze.data.data.nobleDiscount, 0.9, "注入的折扣是数字倍率");
     const bronzeStatus = statuses.snapshotOf(roleId).find((entry) => entry.id === "2100");
@@ -333,14 +349,87 @@ async function startApp() {
 
     setRechargeTotal(dbPath, roleId, 200);
     const atGolden = await api("GET", `roles/${roleId}`, { token: playerToken });
-    checkEqual(atGolden.data && atGolden.data.data && atGolden.data.data.nobleTitle, undefined, "换高档（titleId 0）→ 不再注入称号（读时现算，下一读就换）");
-    checkEqual(atGolden.data && atGolden.data.data && atGolden.data.data.nobleEffect, undefined, "高档没配特效 → 不注入特效");
-    checkEqual(atGolden.data && atGolden.data.data && atGolden.data.data.nobleDiscount, undefined, "高档不打折 → 不注入折扣");
+    checkList(
+      atGolden.data && atGolden.data.data && atGolden.data.data.nobleTitles,
+      [1],
+      "升到黄金档（这一档没配称号）→ 青铜称号**仍然保留**（#1993：升档不回收低档称号）",
+    );
+    checkEqual(atGolden.data && atGolden.data.data && atGolden.data.data.nobleEffect, undefined, "高档没配特效 → 不注入特效（特效只认最高档）");
+    checkEqual(atGolden.data && atGolden.data.data && atGolden.data.data.nobleDiscount, undefined, "高档不打折 → 不注入折扣（折扣只认最高档）");
     check(statuses.snapshotOf(roleId).some((entry) => entry.id === "2101"), "黄金档状态接上（只激活最高档）");
 
     setRechargeTotal(dbPath, roleId, 5);
     const belowAll = await api("GET", `roles/${roleId}`, { token: playerToken });
-    checkEqual(belowAll.data && belowAll.data.data && belowAll.data.data.nobleTitle, undefined, "额度低于最低档 → 不注入任何授予");
+    checkEqual(belowAll.data && belowAll.data.data && belowAll.data.data.nobleTitles, undefined, "额度低于最低档 → 不注入任何授予");
+
+    //#endregion
+
+    //#region 二·五、达过的档全留（#1993）：两档各配称号 → 两个都拥有，低档称号仍可佩戴
+
+    group("二·五、达过的档全留：两档各配称号 → 升档后两个都拥有，低档称号仍可佩戴 / 激活");
+
+    const remarkTitle2 = await api("PATCH", "admin/titles/2", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { acquireChannel: "noble" },
+    });
+    checkEqual(remarkTitle2.code, 0, "称号 2 标回 noble 渠道（准备：挂到黄金档）", remarkTitle2.message);
+    const linkGoldenTitle = await api("PATCH", `admin/nobles/${golden.data.id}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { titleId: 2 },
+    });
+    checkEqual(linkGoldenTitle.code, 0, "黄金档挂称号 2（两个档位各配一个称号）", linkGoldenTitle.message);
+
+    setRechargeTotal(dbPath, roleId, 200);
+    let crossTier = await api("GET", `roles/${roleId}`, { token: playerToken });
+    checkList(
+      crossTier.data && crossTier.data.data && crossTier.data.data.nobleTitles,
+      [1, 2],
+      "额度过两档 → 称号清单 [1, 2]：青铜的没被黄金的顶掉（从低到高、去重）",
+    );
+
+    // 佩戴低档称号：旧实现只认最高档 → 409；#1993 起这是合法请求
+    const wearLow = await api("POST", `roles/${roleId}/growth-wear`, {
+      token: playerToken,
+      body: { kind: "title", slot: "worn", level: 1, revision: crossTier.data && crossTier.data.revision },
+    });
+    checkEqual(wearLow.code, 0, "佩戴低档称号（贵族 1 级配的）→ 200（旧实现只认最高档会 409 20042）", wearLow.message);
+    checkEqual(wearLow.data && wearLow.data.data && wearLow.data.data.titleWorn, 1, "佩戴槽落在低档称号");
+    const effectiveHigh = await api("POST", `roles/${roleId}/growth-wear`, {
+      token: playerToken,
+      body: { kind: "title", slot: "effective", level: 2, revision: wearLow.data && wearLow.data.revision },
+    });
+    checkEqual(effectiveHigh.code, 0, "属性生效切到高档称号 → 200（两个槽位各指一档）", effectiveHigh.message);
+    checkEqual(effectiveHigh.data && effectiveHigh.data.data && effectiveHigh.data.data.titleEffective, 2, "生效槽落在高档称号");
+
+    // 反证：清单外、链上也没有的档仍然被拒（守点不是恒真）
+    const wearUnreached = await api("POST", `roles/${roleId}/growth-wear`, {
+      token: playerToken,
+      body: { kind: "title", slot: "worn", level: 9999, revision: effectiveHigh.data && effectiveHigh.data.revision },
+    });
+    checkEqual(wearUnreached.status, 409, "不在授予清单也不在升级链上的档 → 409（佩戴校验没被放空）", `${wearUnreached.status} / ${wearUnreached.message}`);
+    checkEqual(wearUnreached.code, 20042, "错误码 GROWTH_WEAR_INVALID（20042）");
+
+    // 夹具复位：黄金档解绑、称号 2 改回 unavailable —— 授予是读时现算，下一读就只剩青铜那一条
+    const unbindGolden = await api("PATCH", `admin/nobles/${golden.data.id}`, {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { titleId: 0 },
+    });
+    checkEqual(unbindGolden.code, 0, "黄金档解绑称号（夹具复位）", unbindGolden.message);
+    const resetTitle2Again = await api("PATCH", "admin/titles/2", {
+      token: adminToken,
+      zoneId: ADMIN_ZONE,
+      body: { acquireChannel: "unavailable" },
+    });
+    checkEqual(resetTitle2Again.code, 0, "称号 2 改回 unavailable（夹具复位）", resetTitle2Again.message);
+    crossTier = await api("GET", `roles/${roleId}`, { token: playerToken });
+    checkList(
+      crossTier.data && crossTier.data.data && crossTier.data.data.nobleTitles,
+      [1],
+      "改档后下一读就换：只剩青铜称号（授予读时现算、不落库）",
+    );
 
     //#endregion
 

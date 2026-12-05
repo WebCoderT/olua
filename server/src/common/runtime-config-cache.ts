@@ -1221,12 +1221,33 @@ import { nobleDiscountActive } from "./constants/nobles";
 
 /** 贵族自动获得的授予对象：只在配置了对应项时带键（读侧「缺键 = 没配」） */
 export interface NobleGrant {
-  /** 自动获得的称号 id（titles.id；进收藏，属性仍走称号自己的激活槽） */
-  nobleTitle?: number;
-  /** 自动获得的特效完整记录（常驻播放，无需佩戴） */
+  /**
+   * 自动获得的**全部**称号 id（#1993：额度够过的档位都算，升档不回收低档称号；
+   * 去重、按档位从低到高）。进收藏合法域，属性仍走称号自己的激活槽
+   */
+  nobleTitles?: number[];
+  /** 自动获得的特效完整记录（常驻播放，无需佩戴；只认最高档） */
   nobleEffect?: NonNullable<NobleTierCache["effect"]>;
-  /** 商城折扣倍率（0.9 = 9 折；展示口径，结算在 purchaseMallGood 服务端现算） */
+  /** 商城折扣倍率（0.9 = 9 折；展示口径，结算在 purchaseMallGood 服务端现算；只认最高档） */
   nobleDiscount?: number;
+}
+
+/**
+ * 额度已达到的**全部**贵族档（threshold <= rechargeTotal），按档位从低到高
+ *
+ * 与 `nobleTierOf` 同一判据、只是不收窄到最高那一行：#1993 起称号授予要「达过就永久拥有」，
+ * 而特效 / 折扣仍然只按最高档（`nobleTierOf`）。
+ */
+export function nobleTiersAtOrBelow(rechargeTotal: number): NobleTierCache[] {
+  const total = Math.max(0, Math.floor(Number(rechargeTotal) || 0));
+  if (!nobleTiers) return [];
+  const reached: NobleTierCache[] = [];
+  for (const tier of nobleTiers) {
+    // 已按 threshold 升序排列，遇到第一行够不着的就可以停
+    if (tier.threshold > total) break;
+    reached.push(tier);
+  }
+  return reached;
 }
 
 /**
@@ -1236,10 +1257,16 @@ export interface NobleGrant {
  * 保证「详情接口」与「推送帧」永远同源 —— 两处各算一份迟早漂。
  */
 export function nobleGrantOf(rechargeTotal: number): NobleGrant {
-  const tier = nobleTierOf(rechargeTotal);
-  if (!tier) return {};
   const grant: NobleGrant = {};
-  if (tier.titleId) grant.nobleTitle = tier.titleId;
+  // 称号（#1993）：达过的每一档都算，升档不回收 —— 运营给 1 级 / 2 级各配一个，
+  // 升到 2 级时两个都属于这个角色；同一 id 被多档重复引用时只留一份
+  const titles: number[] = [];
+  for (const tier of nobleTiersAtOrBelow(rechargeTotal)) {
+    if (tier.titleId && !titles.includes(tier.titleId)) titles.push(tier.titleId);
+  }
+  if (titles.length) grant.nobleTitles = titles;
+  const tier = nobleTierOf(rechargeTotal);
+  if (!tier) return grant;
   if (tier.effect) grant.nobleEffect = tier.effect;
   if (nobleDiscountActive(tier.discount)) grant.nobleDiscount = tier.discount;
   return grant;
