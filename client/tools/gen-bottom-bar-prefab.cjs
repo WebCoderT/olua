@@ -41,13 +41,14 @@ const BACKDROP_META = scriptType("ui/components/common/HudBackdrop.ts.meta");
 const VSEP_META = scriptType("ui/components/common/VerticalRule.ts.meta");
 
 /** 底部功能入口数据表（`configs/bottomNav.bottomNavItems` 的镜像；改配置要同步这里。
- *  #1839 稿 6 颗：「抽奖」已挪小地图活动条，不在导航里） */
+ *  #1839 稿 6 颗：「抽奖」已挪小地图活动条，不在导航里；#1991 字母快捷键回归，
+ *  字样烘进 prefab（真相源 = 序列化值），监听在 BottomNavButton.navKeyCode） */
 const NAV_ITEMS = [
-  { key: "role", label: "角色", shortcutKey: "" },
-  { key: "bag", label: "背包", shortcutKey: "" },
-  { key: "skill", label: "技能", shortcutKey: "" },
-  { key: "group", label: "组队", shortcutKey: "" },
-  { key: "friend", label: "好友", shortcutKey: "" },
+  { key: "role", label: "角色", shortcutKey: "C" },
+  { key: "bag", label: "背包", shortcutKey: "B" },
+  { key: "skill", label: "技能", shortcutKey: "K" },
+  { key: "group", label: "组队", shortcutKey: "Z" },
+  { key: "friend", label: "好友", shortcutKey: "F" },
   { key: "mall", label: "商城", shortcutKey: "" },
 ];
 /** 设置独立一颗（`bottomNavItems` 最后一条） */

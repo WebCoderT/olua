@@ -93,6 +93,7 @@ try {
   const game = read("assets/ui/Game.ts");
   const gameScene = read("assets/scenes/Game.scene");
   const navSource = read("assets/ui/components/hud/BottomNavButton.ts");
+  const modifierSource = read("assets/ui/utils/input/ModifierKeys.ts");
   const slotSource = read("assets/ui/components/hud/ShortcutKeySlot.ts");
   const glassType = compressUuid(metaUuid("assets/ui/components/common/GlassPanel.ts.meta"));
 
@@ -188,9 +189,14 @@ try {
   check("BottomBar：设置按钮文案「设置」烘进 prefab", overrideStrings("bottom_nav_settings").includes("设置"));
   check("BottomBar：血球小标题「生命」烘进 prefab", overrideStrings("role_hporb").includes("生命"));
   check("BottomBar：蓝球小标题「法力」烘进 prefab", overrideStrings("role_mporb").includes("法力"));
-  // #1949：底栏六颗不再有字母快捷键（M 曾同时开小地图 + 商城）
-  for (const key of ["role", "bag", "skill", "group", "friend", "mall"]) {
-    check(`BottomBar：bottom_nav_${key} 字母快捷键文案已清`, !overrideStrings(`bottom_nav_${key}`).some((v) => /^[A-Z]$/.test(v ?? "")));
+  // #1991：字母快捷键回归（角色 C / 背包 B / 技能 K / 组队 Z / 好友 F，#1949 的清空作废）；
+  // 商城无字母（/ 键归 Game），字样烘进 prefab 且配置/生成器三处一致
+  const navHotkeys = { role: "C", bag: "B", skill: "K", group: "Z", friend: "F", mall: "" };
+  for (const [key, letter] of Object.entries(navHotkeys)) {
+    const strings = overrideStrings(`bottom_nav_${key}`);
+    check(`BottomBar：bottom_nav_${key} 快捷键字样「${letter || "无"}」烘进 prefab`,
+      letter ? strings.includes(letter) && !strings.some((v) => /^[A-Z]$/.test(v ?? "") && v !== letter)
+             : !strings.some((v) => /^[A-Z]$/.test(v ?? "")));
   }
 
   //#endregion
@@ -216,19 +222,41 @@ try {
   check("BottomNavButton：缺件告警、不再退回样式工厂", /console\.warn\("\[bottom-nav\] 实例缺 BottomNavButtonView/.test(navSource) && !/applyBottomNavBarButtonStyle|instantiate\(/.test(navSource));
   check("BottomNavButton：图标按入口 key 现画", /navIconOf\(this\.config\.key\)/.test(navSource));
   check("BottomNavButton：点击拦截登记在实例节点", /blockClickThrough\(node\)/.test(navSource));
-  // #1949：字母键不再进全局监听（M 只归 Game 的小地图快捷键）
+  // #1991：字母快捷键回归底栏（M/Tab/// 仍归 Game，Alt+Z 归 Game 的挂机组合键）
   const navConfig = read("assets/configs/bottomNav.ts");
   const navGen = read("tools/gen-bottom-bar-prefab.cjs");
-  check("底栏配置无字母快捷键", !/shortcutKey:\s*"[A-Z]"/.test(navConfig));
-  check("底栏生成器不再烘字母快捷键", !/shortcutKey:\s*"[A-Z]"/.test(navGen));
-  const letterParsePattern = "/^[A-Z]$/";
-  const noLetterParse = (src) => !src.includes(letterParsePattern);
-  check("BottomNavButton.navKeyCode 不再解析字母键", noLetterParse(navSource));
+  const navHotkeyRows = [
+    ['key: "role"', 'shortcutKey: "C"'],
+    ['key: "bag"', 'shortcutKey: "B"'],
+    ['key: "skill"', 'shortcutKey: "K"'],
+    ['key: "group"', 'shortcutKey: "Z"'],
+    ['key: "friend"', 'shortcutKey: "F"'],
+    ['key: "mall"', 'shortcutKey: ""'],
+  ];
+  check("底栏配置五颗字母快捷键齐全（商城无字母）",
+    navHotkeyRows.every(([key, hotkey]) => navConfig.includes(`${key}, label:`) && new RegExp(`${key.replace(/[.()]/g, "\\$&")}[^\n]*${hotkey.replace(/[()[\]]/g, "\\$&")}`).test(navConfig)));
+  check("底栏生成器同步烘五颗字母快捷键",
+    /role.*shortcutKey:\s*"C"[\s\S]*?bag.*shortcutKey:\s*"B"[\s\S]*?skill.*shortcutKey:\s*"K"[\s\S]*?group.*shortcutKey:\s*"Z"[\s\S]*?friend.*shortcutKey:\s*"F"/.test(navGen));
+  check("BottomNavButton.navKeyCode 解析单个大写字母键",
+    /if \(\/\^\[A-Z\]\$\/\.test\(name\)\) return name\.charCodeAt\(0\);/.test(navSource));
+  check("BottomNavButton：Alt 按住时让给组合键（Alt+Z 挂机，不开组队）",
+    /private onKeyDown\(event: EventKeyboard\) \{\s*if \(isAltPressed\(\)\) return;/.test(navSource));
+  check("Game：Alt+Z 走 AutoBattle 挂机开关",
+    /event\.keyCode === KeyCode\.KEY_Z && isAltPressed\(\)/.test(game) && /AutoBattle\.setHangEnabled\(!AutoBattle\.isHangEnabled\(\)\)/.test(game));
+  check("ModifierKeys：Alt 状态追踪与查询在位",
+    /if \(event\.keyCode === KeyCode\.ALT_LEFT\) altPressed = event\.type === Input\.EventType\.KEY_DOWN;/.test(modifierSource)
+      && /export function isAltPressed\(\): boolean/.test(modifierSource));
+  // 反证：删掉 Alt 让路行（组队 Z 会与 Alt+Z 挂机同时触发）→ 守点应拦
+  const noAltGuard = navSource.replace("if (isAltPressed()) return;", "");
+  check("反证：BottomNavButton 删 Alt 让路会被拦", noAltGuard !== navSource
+    && !/private onKeyDown\(event: EventKeyboard\) \{\s*if \(isAltPressed\(\)\) return;/.test(noAltGuard));
+  // 反证：字母解析回潮成只认 Enter（#1949 旧形态）→ 守点应拦
   const revertedNav = navSource.replace(
-    "if (name === \"Enter\") return KeyCode.ENTER;",
-    `if (${letterParsePattern}.test(name)) return name.charCodeAt(0);`,
+    "if (/^[A-Z]$/.test(name)) return name.charCodeAt(0);",
+    "",
   );
-  check("反证：navKeyCode 回潮字母解析会被拦", !noLetterParse(revertedNav));
+  check("反证：navKeyCode 退回只认 Enter 会被拦",
+    !/if \(\/\^\[A-Z\]\$\/\.test\(name\)\) return name\.charCodeAt\(0\);/.test(revertedNav));
 
   check("ShortcutKeySlot：外观取自传入的 prefab 实例节点", /node\.getComponent\(ShortcutKeySlotView\)/.test(slotSource));
   check("ShortcutKeySlot：缺件告警、不再退回样式工厂", /console\.warn\("\[shortcut-slot\] 实例缺 ShortcutKeySlotView/.test(slotSource) && !/applyShortcutKeyStyle|instantiate\(/.test(slotSource));
