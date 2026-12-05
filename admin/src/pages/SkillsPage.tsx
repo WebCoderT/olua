@@ -12,10 +12,11 @@ import {
   skillsApi,
   statusesApi,
 } from "../api";
-import type { CreateSkill, DamageCoefficient, PageResult, Skill, Effect, Status, UpdateSkill } from "../api";
+import type { CreateSkill, DamageCoefficient, PageResult, Skill, Status, UpdateSkill } from "../api";
 import { GameIcon } from "../components/GameImage";
 import { AudioField } from "../components/AudioField";
-import { loadEffects } from "../components/effect-library";
+import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
+import { AssociationField } from "../components/entity/AssociationPicker";
 import { IconField } from "../components/ImagePicker";
 import { anyPickerOpen } from "../components/pickerStack";
 import { Modal } from "../components/Modal";
@@ -268,12 +269,15 @@ function checkNumber(text: string, options: { min: number; max: number; int?: bo
  * 权威在服务端（`assertSkillConsistency`：40000）。`owner` / `id` 是行身份，不可改。
  */
 /**
- * 技能的两条特效（#1742 动作伴随 / #1752 目标伴随）
+ * 技能的两条特效（#1742 动作伴随 / #1752 目标伴随）：**可视化**关联字段（#1964）
  *
- * 两个下拉，两条记录互不影响：资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放都在「特效管理」页
- * 维护，这里只做选择。分工只有「贴谁」——
+ * 两条「特效管理」记录互不影响：资源 / 8 方向偏移 / 播放形态 / 层级 / 缩放都在
+ * 「特效管理」页维护，这里只做选择。分工只有「贴谁」——
  * - 动作伴随：在**施法者**身上播，与技能动作同时开始，不选 = 只播动作；
  * - 目标伴随：在**目标那边**播，单体贴被打的怪、区域 / 群体贴落点，不选 = 不播。
+ *
+ * 候选在关联弹窗里逐条播动画（带 action 分组，与客户端同口径），服务端翻页 + 关键字 ——
+ * 不再把全量特效记录拉进前端填纯文字下拉（背编号那种）。
  *
  * 目标那一栏在「自身 / 状态技能」与「怪物技能」上禁用：前者没有目标可贴，后者
  * 的施法广播里根本没有目标与落点（只有怪 + 技能 id），客户端算不出贴哪。服务端
@@ -298,35 +302,6 @@ function EffectField({
   /** 置灰的具体原因（两类技能的说法不一样，别让人猜） */
   targetDisabledHint?: string;
 }) {
-  const [list, setList] = useState<Effect[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    loadEffects()
-      .then((items) => {
-        if (!cancelled) setList(items);
-      })
-      .catch(() => {
-        /* 拉不到就只显示「（不选择）」，不影响保存其它字段 */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // 记录被删 / 列表还没拉到：保留原值，避免保存时被悄悄清空
-  const known = (candidate: string) => list.some((item) => String(item.id) === candidate);
-  /** 两条共用同一个下拉（选项完全一样，只有值不同） */
-  const options = (current: string) => (
-    <>
-      <option value="0">（不选择）</option>
-      {list.map((item) => (
-        <option key={item.id} value={String(item.id)}>
-          {item.name}（#{item.id}）
-        </option>
-      ))}
-      {current !== "0" && !known(current) ? <option value={current}>#{current}（未在列表中）</option> : null}
-    </>
-  );
   return (
     <div>
       <span className="mb-2 block text-xs font-medium text-ink-4">动作伴随特效</span>
@@ -335,9 +310,15 @@ function EffectField({
           label="动作伴随特效"
           hint="释放动作时在自身表演；资源与挂点在「特效管理」页维护。不选 = 只播动作"
         >
-          <Select value={value} onChange={(event) => onChange(event.target.value)}>
-            {options(value)}
-          </Select>
+          <AssociationField
+            value={value}
+            loader={effectAssociationLoader}
+            resolve={resolveEffectById}
+            pickerTitle="选择动作伴随特效"
+            pickerHint="候选按「特效管理」记录逐条预览（服务端翻页）；看到的循环就是释放时会播的那组"
+            placeholder="（不选择，点这里挑一条特效）"
+            onChange={onChange}
+          />
         </Field>
         <Field
           label="目标伴随特效"
@@ -348,13 +329,16 @@ function EffectField({
               : "在目标那边表演：单体贴被打的怪、区域 / 群体贴落点。不选 = 不播"
           }
         >
-          <Select
+          <AssociationField
             value={targetValue}
+            loader={effectAssociationLoader}
+            resolve={resolveEffectById}
+            pickerTitle="选择目标伴随特效"
+            pickerHint="候选按「特效管理」记录逐条预览（服务端翻页）；看到的循环就是打中目标时会播的那组"
+            placeholder="（不选择，点这里挑一条特效）"
             disabled={targetDisabled}
-            onChange={(event) => onTargetChange(event.target.value)}
-          >
-            {options(targetValue)}
-          </Select>
+            onChange={onTargetChange}
+          />
         </Field>
       </div>
     </div>

@@ -98,6 +98,11 @@ export interface EntityImage {
    * （`d0_00 … d7_xx`），筛 `d0` 才是客户端里「朝下站立」那一条循环。
    */
   framePrefix?: string;
+  /**
+   * 只播这个动作分组的帧（#1731）：特效记录的 `action`（casting / loop…），
+   * 空串 = 整包 —— 关联选择器里看到的循环就是客户端会播的那一组。
+   */
+  action?: string;
 }
 
 /** 选择器里的一项；也是卡片能渲染的最小信息 */

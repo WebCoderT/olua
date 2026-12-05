@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { formatTime, noblesApi, PERMISSION, statusesApi, titlesApi, effectsApi } from "../api";
-import type { CreateNoble, Effect, Noble, NoblePage, Status, Title, UpdateNoble } from "../api";
+import { formatTime, noblesApi, PERMISSION, statusesApi, titlesApi } from "../api";
+import type { CreateNoble, Noble, NoblePage, Status, Title, UpdateNoble } from "../api";
 import { NOBLE_DISCOUNT_MAX, nobleDiscountLabel } from "../../../server/src/common/constants/nobles";
 import { GameIcon } from "../components/GameImage";
 import { IconField } from "../components/ImagePicker";
@@ -9,6 +9,9 @@ import { ConfirmDialog } from "../components/ConfirmDialog";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { PageHeader } from "../components/PageHeader";
+import { AssociationField } from "../components/entity/AssociationPicker";
+import type { AssociationCandidate, AssociationLoader } from "../components/entity/AssociationPicker";
+import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
 import { Badge, Button, Card, EmptyState, Field, Input, Spinner, tableClass, tdClass, thClass, theadClass } from "../components/ui";
 import { hasPermission } from "../store/session";
 import { toastError, toastSuccess } from "../store/toast";
@@ -18,6 +21,28 @@ const THRESHOLD_MAX = 1_000_000_000;
 
 /** 单档最多挂的状态数（与服务端 `NOBLE_STATUS_IDS_MAX` 一致；超出前端先拦） */
 const STATUS_IDS_MAX = 20;
+
+/** 副标题截短：太长会把关联卡片撑破 */
+function brief(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  return flat.length > 24 ? `${flat.slice(0, 24)}…` : flat;
+}
+
+/** 称号行 → 关联候选（动画整段循环播，与玩家头顶看到的同源） */
+function titleCandidateOf(row: Title): AssociationCandidate {
+  return {
+    id: String(row.id),
+    label: row.label || `称号 #${row.id}`,
+    note: brief(row.description),
+    image: row.animation ? { frame: row.animation, animate: true } : undefined,
+  };
+}
+
+/** 称号候选源：服务端翻页 + 关键字（名称 / 描述模糊匹配），不再翻页拉全量填下拉（#1964） */
+const titleAssociationLoader: AssociationLoader = async (page, size, keyword) => {
+  const result = await titlesApi.list({ page, size, keyword: keyword || undefined });
+  return { list: result.list.map(titleCandidateOf), total: result.total };
+};
 
 /** 弹窗里编辑的字段（新建 / 编辑共用；id 由服务端分配，两边都不填） */
 type NobleForm = {
@@ -78,10 +103,6 @@ export function NoblesPage() {
   /** 弹窗里可选的角色状态清单（每次打开现拉，不被主列表弄脏） */
   const [statusOptions, setStatusOptions] = useState<Status[]>([]);
   const [statusLoading, setStatusLoading] = useState(false);
-  /** 弹窗里可选的称号 / 特效清单（#1957 真关联下拉） */
-  const [titleOptions, setTitleOptions] = useState<Title[]>([]);
-  const [effectOptions, setEffectOptions] = useState<Effect[]>([]);
-  const [optionsLoading, setOptionsLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -121,42 +142,6 @@ export function NoblesPage() {
     }
   }, []);
 
-  /** 弹窗打开时拉一遍称号 / 特效清单（#1957 真关联的下拉数据源） */
-  const loadLinkOptions = useCallback(async () => {
-    setOptionsLoading(true);
-    try {
-      const titlesFirst = await titlesApi.list({ page: 1, size: 100 });
-      const titles = [...titlesFirst.list];
-      let rest = titlesFirst.total - titles.length;
-      let current = 2;
-      while (rest > 0 && titles.length < titlesFirst.total) {
-        const next = await titlesApi.list({ page: current, size: 100 });
-        titles.push(...next.list);
-        rest = titlesFirst.total - titles.length;
-        current += 1;
-        if (current > 100) break;
-      }
-      setTitleOptions(titles);
-      // 特效下拉同款翻页拉满（size 上限 100，写大是整页 400）
-      const effectsFirst = await effectsApi.list({ page: 1, size: 100 });
-      const effects = [...effectsFirst.list];
-      let effectRest = effectsFirst.total - effects.length;
-      let effectPage = 2;
-      while (effectRest > 0 && effects.length < effectsFirst.total) {
-        const next = await effectsApi.list({ page: effectPage, size: 100 });
-        effects.push(...next.list);
-        effectRest = effectsFirst.total - effects.length;
-        effectPage += 1;
-        if (effectPage > 100) break;
-      }
-      setEffectOptions(effects);
-    } catch {
-      /* 失败时下拉显示「加载失败」，不阻塞弹窗其余字段 */
-    } finally {
-      setOptionsLoading(false);
-    }
-  }, []);
-
   const submitSearch = () => {
     setPage(1);
     setKeyword(draftKeyword.trim());
@@ -178,7 +163,6 @@ export function NoblesPage() {
     setCreating(true);
     setForm(emptyForm());
     void loadStatusOptions();
-    void loadLinkOptions();
   };
 
   const openEdit = (item: Noble) => {
@@ -194,7 +178,6 @@ export function NoblesPage() {
       effectId: item.effectId ?? 0,
     });
     void loadStatusOptions();
-    void loadLinkOptions();
   };
 
   const closeDialog = () => {
@@ -283,6 +266,15 @@ export function NoblesPage() {
   const dialogOpen = creating || editing !== null;
   /** 名称必填 + 状态至少 1 个（省一次 400） */
   const submitInvalid = !form.label.trim() || form.statusIds.length === 0;
+
+  /** 保存过的称号从编辑行内嵌的 `title` 解析预览；刚挑的走字段内缓存（#1964） */
+  const resolveTitle = useCallback(
+    (id: string): AssociationCandidate | null => {
+      const row = editing?.title;
+      return row && String(row.id) === id ? titleCandidateOf(row) : null;
+    },
+    [editing],
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -470,40 +462,33 @@ export function NoblesPage() {
 
           <Field
             label="自动获得的称号"
-            hint="玩家额度达到阈值自动进称号收藏（可佩戴 / 激活属性）；留「不关联」= 该档不给称号"
+            hint="玩家额度达到阈值自动进称号收藏（可佩戴 / 激活属性）；「清除关联」= 该档不给称号"
           >
-            <select
-              value={String(form.titleId)}
-              onChange={(event) => setForm({ ...form, titleId: Number(event.target.value) || 0 })}
-              className="w-full rounded border border-surface-4 bg-surface-2 px-2 py-1.5 text-sm text-ink-1"
-            >
-              <option value="0">不关联</option>
-              {titleOptions.map((title) => (
-                <option key={title.id} value={title.id}>
-                  #{title.id} {title.label || "(未命名)"}
-                </option>
-              ))}
-            </select>
+            <AssociationField
+              value={form.titleId ? String(form.titleId) : ""}
+              loader={titleAssociationLoader}
+              resolve={resolveTitle}
+              pickerTitle="选择自动获得的称号"
+              pickerHint="候选是称号配置表（服务端翻页）；动画就是玩家佩戴后头顶飘的那段"
+              placeholder="不关联（点这里挑一条称号）"
+              onChange={(id) => setForm((prev) => ({ ...prev, titleId: Number(id) || 0 }))}
+            />
           </Field>
 
           <Field
             label="自动获得的特效"
             hint="玩家额度达到阈值自动常驻播放（无需佩戴）；特效清单在「特效管理」页维护"
           >
-            <select
-              value={String(form.effectId)}
-              onChange={(event) => setForm({ ...form, effectId: Number(event.target.value) || 0 })}
-              className="w-full rounded border border-surface-4 bg-surface-2 px-2 py-1.5 text-sm text-ink-1"
-            >
-              <option value="0">不关联</option>
-              {effectOptions.map((effect) => (
-                <option key={effect.id} value={effect.id}>
-                  #{effect.id} {effect.name || effect.resource}
-                </option>
-              ))}
-            </select>
+            <AssociationField
+              value={form.effectId ? String(form.effectId) : ""}
+              loader={effectAssociationLoader}
+              resolve={resolveEffectById}
+              pickerTitle="选择自动获得的特效"
+              pickerHint="候选按「特效管理」记录逐条预览（服务端翻页）；看到的循环就是游戏里常驻播放的那组"
+              placeholder="不关联（点这里挑一条特效）"
+              onChange={(id) => setForm((prev) => ({ ...prev, effectId: Number(id) || 0 }))}
+            />
           </Field>
-          {optionsLoading ? <p className="text-xs text-ink-5">正在加载称号 / 特效清单…</p> : null}
 
           <Field
             label={`生效状态（已选 ${form.statusIds.length}/${STATUS_IDS_MAX}）`}

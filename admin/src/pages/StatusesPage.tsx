@@ -1,19 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { formatTime, PERMISSION, SKILL_OWNER_LABELS, SKILL_OWNER_OPTIONS, STATUS_SOURCE_LABELS, statusesApi } from "../api";
-import type { CreateStatus, PageResult, Effect, Status, StatusLevel, UpdateStatus } from "../api";
+import type { CreateStatus, PageResult, Status, StatusLevel, UpdateStatus } from "../api";
 import { Modal } from "../components/Modal";
 import { Pagination } from "../components/Pagination";
 import { GameIcon } from "../components/GameImage";
-import { loadEffects } from "../components/effect-library";
-import {
-  EFFECT_DIRECTION_COUNT,
-  EFFECT_LAYER_LABELS,
-  EFFECT_PLAY_MODE_LABELS,
-  countConfiguredEffectDirections,
-  normalizeEffectOffsets,
-  type EffectLayer,
-  type EffectPlayMode,
-} from "../../../server/src/common/constants/effect";
+import { effectAssociationLoader, resolveEffectById } from "../components/effect-library";
+import { AssociationField } from "../components/entity/AssociationPicker";
+import { EFFECT_PLAY_MODE_LABELS, type EffectPlayMode } from "../../../server/src/common/constants/effect";
 import { IconField } from "../components/ImagePicker";
 // id 段位规则（#1696）：与接口 400 同一份正则、同一句提示 —— 别在页面里另写一套
 import { idRuleText, ownerOfConfigId } from "../../../server/src/common/constants/config-id";
@@ -106,72 +99,31 @@ function checkNumber(text: string, options: { min: number; max: number; name: st
 }
 
 /**
- * 身上持续特效：从「特效管理」库里选一条记录（#1685）
+ * 身上持续特效：从「特效管理」库里选一条记录（#1685）—— **可视化**关联字段（#1964）
  *
  * 用户口径：「状态配置中，是关联特效，不是自成一派，关联的就是特效管理中的数据」。
  * 所以这里**只做选择**：资源 / 8 方向偏移 / 缩放 / 播放形态全在「特效管理」页配一次，
  * 状态行只存一个 id —— 同一个「身上有光」不再有两份配置可以对不齐。
  *
  * **不限类别**（用户已确认）：类别决定的是技能侧「贴谁 + 用哪个参考物对齐」，
- * 而状态特效永远贴在自己身上，选哪一类是运营的美术选择。所以下拉把全部记录按类别分组列出来。
- *
- * 选中的记录在这里给一行摘要（类别 / 播放形态 / 层级 / 缩放 / 已配方向数 / 资源路径）：
- * 去掉挂点工作台之后，运营至少要能一眼看出「这条是不是那个会动的东西」。
+ * 而状态特效永远贴在自己身上，选哪一类是运营的美术选择。候选在关联弹窗里逐条播动画、
+ * 服务端翻页 + 关键字，不再把全量记录拉进前端填纯文字下拉。
  */
 function StatusEffectField({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-  const [list, setList] = useState<Effect[]>([]);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    loadEffects()
-      .then((items) => {
-        if (!cancelled) setList(items);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const selected = list.find((item) => String(item.id) === value) ?? null;
-  const configured = selected ? countConfiguredEffectDirections(normalizeEffectOffsets(selected.offsets)) : 0;
   return (
     <Field
       label="身上特效"
-      hint="关联一条「特效管理」记录；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。0 = 只在图标栏显示"
+      hint="关联一条「特效管理」记录；资源 / 8 方向偏移 / 缩放 / 播放形态都在那一页配。不关联 = 只在图标栏显示"
     >
-      <Select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="0">（不配置）</option>
-        {/* 记录上没有类别（#1736）：平铺按名称排序，找一条驻场光就靠名字 */}
-        {[...list]
-          .sort((left, right) => left.name.localeCompare(right.name, "zh-Hans-CN"))
-          .map((item) => (
-            <option key={item.id} value={String(item.id)}>
-              {item.name}（#{item.id}）
-            </option>
-          ))}
-        {/* 记录被删 / 列表还没拉到：保留原值，避免保存时被悄悄清空 */}
-        {value !== "0" && !selected ? <option value={value}>#{value}（未在列表中）</option> : null}
-      </Select>
-      {failed ? (
-        <p className="mt-2 text-xs text-ember-hi">特效库读取失败：稍后重开弹窗再试（不影响保存其它字段）</p>
-      ) : null}
-      {selected ? (
-        <p className="mt-2 text-xs text-ink-5">
-          {EFFECT_PLAY_MODE_LABELS[selected.playMode as EffectPlayMode] ?? selected.playMode}
-          {" · "}
-          {EFFECT_LAYER_LABELS[selected.layer as EffectLayer] ?? selected.layer}
-          {" · 缩放 ×"}
-          {selected.scale}
-          {" · 已配 "}
-          {configured}/{EFFECT_DIRECTION_COUNT} 个方向
-          {" · "}
-          <code className="text-ink-4">{selected.resource}</code>
-        </p>
-      ) : value === "0" && !failed ? (
-        <p className="mt-2 text-xs text-ink-5">没配身上特效：只在图标栏显示图标。</p>
-      ) : null}
+      <AssociationField
+        value={value === "0" ? "" : value}
+        loader={effectAssociationLoader}
+        resolve={resolveEffectById}
+        pickerTitle="选择身上特效"
+        pickerHint="候选按「特效管理」记录逐条预览（服务端翻页）；看到的循环就是挂在身上的那组"
+        placeholder="（不配置，点这里挑一条特效）"
+        onChange={(next) => onChange(next || "0")}
+      />
     </Field>
   );
 }

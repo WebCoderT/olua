@@ -19,14 +19,27 @@ export function EntityImage({
   image,
   alt,
   size = 40,
+  lazy = false,
 }: {
   image: EntityImageData;
   alt?: string;
   size?: number;
+  /** 进视口才加载（关联选择器网格那种一屏二十来个播放器的地方传 true） */
+  lazy?: boolean;
 }) {
   // 卡片里整块是可点选按钮，图标不再套放大查看（嵌套按钮）
   if (image.frame && image.animate)
-    return <FrameAnimation atlas={image.frame} alt={alt} size={size} framePrefix={image.framePrefix} zoomable={false} />;
+    return (
+      <FrameAnimation
+        atlas={image.frame}
+        alt={alt}
+        size={size}
+        framePrefix={image.framePrefix}
+        action={image.action}
+        lazy={lazy}
+        zoomable={false}
+      />
+    );
   if (image.icon)
     return <GameIcon path={image.icon} alt={alt} size={size} ext={image.ext ?? "png"} zoomable={false} />;
   if (image.frame) return <GameFrame atlas={image.frame} alt={alt} size={size} zoomable={false} />;
