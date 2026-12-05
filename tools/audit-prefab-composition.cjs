@@ -146,6 +146,9 @@ function inlineNodes(objs) {
     if (mounted.has(id)) return; // 挂在实例里的子节点
     const comps = (o._components ?? []).map((r) => objs[r.__id__]?.__type__).filter(Boolean);
     if (!comps.some((t) => RENDER_COMPONENTS.has(t))) return; // 纯容器
+    // Mask 节点上引擎自动补挂的 cc.Graphics 遮罩载体不算手拼（编辑器保存 Mask 时强制带上，
+    // #1959 实测 AnnouncementMarquee 视口中招）：只有 Mask 之外的渲染组件才记内联
+    if (comps.includes("cc.Mask") && comps.every((t) => t === "cc.Mask" || !RENDER_COMPONENTS.has(t) || t === "cc.Graphics")) return;
     out.push(o._name || `<#${id}>`);
   });
   return out;

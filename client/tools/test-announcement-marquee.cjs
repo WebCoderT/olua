@@ -151,27 +151,41 @@ try {
   check(/text: "MarqueeViewport\/MarqueeText"/.test(contractNodes), "configs 契约：文字路径（视口下逐段匹配）");
   const prefabObjs = JSON.parse(read("assets/ui/prefabs/hud/AnnouncementMarquee.prefab"));
   const nodes = prefabObjs.filter((o) => o && o.__type__ === "cc.Node");
-  const names = nodes.map((n) => n._name);
+  // 编辑器保存会清掉实例 stub 的 `_name`（真名只剩 override，#1945 已知形态）——
+  // 读名字要带 override 回退，生成器形态与编辑器形态都要能红能绿
+  const overrideName = (n) => {
+    if (!n?._prefab) return null;
+    const info = prefabObjs[n._prefab.__id__];
+    const inst = info?.instance ? prefabObjs[info.instance.__id__] : null;
+    for (const ref of inst?.propertyOverrides ?? []) {
+      const item = prefabObjs[ref.__id__];
+      if (item?.propertyPath?.join(".") === "_name") return item.value;
+    }
+    return null;
+  };
+  const nameOf = (n) => n._name || overrideName(n) || "";
+  const names = nodes.map(nameOf);
   for (const name of ["AnnouncementMarquee", "MarqueePlate", "MarqueeTag", "MarqueeViewport", "MarqueeText"]) {
     check(names.includes(name), `prefab 有静态件 ${name}`);
   }
-  const viewport = nodes.find((n) => n._name === "MarqueeViewport");
+  const viewport = nodes.find((n) => nameOf(n) === "MarqueeViewport");
   const viewportComps = (viewport?._components ?? []).map((r) => prefabObjs[r.__id__]?.__type__);
   check(viewportComps.includes("cc.Mask"), "视口带 cc.Mask（文字出界即裁）");
   const isInstance = (name) => {
-    const n = nodes.find((x) => x._name === name);
+    const n = nodes.find((x) => nameOf(x) === name);
     if (!n || !n._prefab) return false;
     return Boolean(prefabObjs[n._prefab.__id__]?.instance);
   };
   for (const name of ["MarqueePlate", "MarqueeTag", "MarqueeText"]) {
     check(isInstance(name), `${name} 是 prefab 实例（底板/标签/文字不手拼，#1810）`);
   }
-  const root = nodes.find((n) => n._name === "AnnouncementMarquee" && n._parent === null);
+  const root = nodes.find((n) => nameOf(n) === "AnnouncementMarquee" && n._parent === null);
   const rootUi = (root?._components ?? []).map((r) => prefabObjs[r.__id__]).find((c) => c?.__type__ === "cc.UITransform");
   checkEqual(rootUi?._contentSize?.width, 1920, "根满宽 1920");
   checkEqual(rootUi?._anchorPoint?.x, 0.5, "根锚点横中");
   checkEqual(rootUi?._anchorPoint?.y, 1, "根锚点顶对齐（贴屏幕上沿）");
-  // 内联手画为 0（底板/标签/文字全是实例，Mask 不算渲染组件）
+  // 内联手画为 0（底板/标签/文字全是实例；Mask 不算渲染组件 —— 编辑器保存还会给 Mask
+  // 自动补挂 cc.Graphics 作遮罩载体，同 #1958 摘要口径：载体不算手拼的第二份 UI）
   const RENDER = new Set(["cc.Sprite", "cc.Label", "cc.RichText", "cc.Graphics", "cc.Button", "cc.EditBox", "cc.ProgressBar", "cc.Toggle", "cc.UIOpacity"]);
   const mounted = new Set();
   for (const o of prefabObjs) {
@@ -182,7 +196,10 @@ try {
     if (o._prefab && prefabObjs[o._prefab.__id__]?.instance) return false;
     if (mounted.has(id)) return false;
     const comps = (o._components ?? []).map((r) => prefabObjs[r.__id__]?.__type__).filter(Boolean);
-    return comps.some((t) => RENDER.has(t));
+    const painted = comps.filter((t) => RENDER.has(t));
+    // Mask 节点上的 Graphics 是引擎自动补的遮罩载体，不算内联手画
+    if (comps.includes("cc.Mask")) return painted.some((t) => t !== "cc.Graphics");
+    return painted.length > 0;
   });
   checkEqual(inline.length, 0, "prefab 零内联手画节点");
 
