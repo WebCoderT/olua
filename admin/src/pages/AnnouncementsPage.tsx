@@ -48,6 +48,13 @@ function windowText(item: Announcement): string {
   return `${from} → ${to}`;
 }
 
+/** 跑马灯定时播放配置的人读形式（#1955） */
+function playbackText(item: Announcement): string {
+  if (item.playMode === "once") return item.playAt !== null ? `单次 ${formatTime(item.playAt)}` : "单次（未设时间）";
+  if (item.playMode === "daily") return item.playDailyTime ? `每日 ${item.playDailyTime}` : "每日（未设时刻）";
+  return "—";
+}
+
 /**
  * 公告管理（运营触达第一切片）
  *
@@ -164,6 +171,9 @@ export function AnnouncementsPage() {
           enabled: value.enabled,
           startsAt: value.startsAt,
           endsAt: value.endsAt,
+          playMode: value.playMode as UpdateAnnouncement["playMode"],
+          playAt: value.playAt,
+          playDailyTime: value.playDailyTime,
           ...(scopeChanged ? { scope: value.scope as UpdateAnnouncement["scope"] } : {}),
         };
         await announcementsApi.update(editing.id, body);
@@ -176,6 +186,9 @@ export function AnnouncementsPage() {
           enabled: value.enabled,
           startsAt: value.startsAt ?? undefined,
           endsAt: value.endsAt ?? undefined,
+          playMode: value.playMode as CreateAnnouncement["playMode"],
+          playAt: value.playAt ?? undefined,
+          playDailyTime: value.playDailyTime ?? undefined,
           scope: value.scope as CreateAnnouncement["scope"],
         };
         await announcementsApi.create(body);
@@ -210,6 +223,24 @@ export function AnnouncementsPage() {
     }
   };
 
+  /**
+   * 手动播放（#1955）：点一次推一条指令，在线客户端滚一遍。
+   *
+   * 连点不合并 —— 每次点都是一次独立请求、服务端写一条独立指令（连点 N 次滚 N 遍）。
+   * `busyId` 只用来让这次点击的按钮转圈，不用来拦连点（那就变成「连点只滚一次」了）。
+   */
+  const playNow = async (item: Announcement) => {
+    setBusyId(item.id);
+    try {
+      await announcementsApi.play(item.id, {});
+      toastSuccess(`已推送「${item.title}」到跑马灯`);
+    } catch {
+      /* 统一提示 */
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const confirmDelete = async () => {
     if (!pendingDelete) return;
     setDeleting(true);
@@ -234,7 +265,8 @@ export function AnnouncementsPage() {
         description={<>运营消息，按「投放范围」决定谁能看到：全服 = 所有区 + 登录页；某个区 = 只有那个区的玩家在游戏内看得到。
             玩家侧两条读路径：<code className="text-ink-4">GET /announcements/active</code>（无需登录，登录页用，只给全服）、
             <code className="text-ink-4">GET /announcements/mine</code>（带令牌，游戏内用，全服 + 本区）。
-            生效 = 已启用 且 在时间窗内，两个条件由服务端判定。</>}
+            生效 = 已启用 且 在时间窗内，两个条件由服务端判定。<strong>「播放」</strong>把「标题：正文全文」推到游戏界面上方跑马灯滚一遍
+            （点一次滚一次）；编辑弹窗里可配<strong>单次时间点 / 每日时刻</strong>定时播放。客户端不保存任何信息，全部由服务端动态推送。</>}
         actions={<>
           <Button disabled={!canWrite} onClick={openCreate}>
             发布公告
@@ -299,6 +331,7 @@ export function AnnouncementsPage() {
                 <th className={thClass}>投放范围</th>
                 <th className={thClass}>状态</th>
                 <th className={thClass}>生效时间窗</th>
+                <th className={thClass}>跑马灯定时</th>
                 <SortableTh label="启用" field="enabled" sort={sort} order={order} onToggle={toggle} />
                 <th className={thClass}>发布人</th>
                 <SortableTh label="更新时间" field="updatedAt" sort={sort} order={order} onToggle={toggle} />
@@ -328,11 +361,24 @@ export function AnnouncementsPage() {
                       <Badge tone={state.tone}>{state.label}</Badge>
                     </td>
                     <td className={`${tdClass} text-xs text-ink-4`}>{windowText(item)}</td>
+                    <td className={`${tdClass} text-xs ${item.playMode === "off" ? "text-ink-6" : "text-gold"}`}>
+                      {playbackText(item)}
+                    </td>
                     <td className={tdClass}>{item.enabled ? <Badge tone="jade">已启用</Badge> : <Badge tone="muted">已停用</Badge>}</td>
                     <td className={tdClass}>{item.createdBy ?? "—"}</td>
                     <td className={tdClass}>{formatTime(item.updatedAt)}</td>
                     <td className={`${tdClass} text-right`}>
                       <div className="flex justify-end gap-2">
+                        <Button
+                          variant="primary"
+                          className="px-2.5 py-1 text-xs"
+                          disabled={!canWrite}
+                          loading={busyId === item.id}
+                          title="点一次，客户端跑马灯滚一遍（连点 N 次滚 N 遍）"
+                          onClick={() => void playNow(item)}
+                        >
+                          播放
+                        </Button>
                         <Button variant="outline" className="px-2.5 py-1 text-xs" disabled={!canWrite} onClick={() => openEdit(item)}>
                           编辑
                         </Button>

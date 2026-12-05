@@ -1,6 +1,11 @@
 import { Injectable } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { AnnouncementLevel, AnnouncementScope } from "../../common/constants/announcement";
+import {
+  ANNOUNCEMENT_DAILY_TIME_PATTERN,
+  AnnouncementLevel,
+  AnnouncementPlayMode,
+  AnnouncementScope,
+} from "../../common/constants/announcement";
 import { BizCode } from "../../common/constants/biz-code";
 import { Permission, roleHasPermission } from "../../common/constants/permission";
 import { BizException } from "../../common/errors/biz.exception";
@@ -8,6 +13,7 @@ import { AuthenticatedUser, PageResult } from "../../common/interfaces/api-envel
 import { AnnouncementRepository, AnnouncementListOptions } from "../../database/repositories/announcement.repository";
 import { AnnouncementRow } from "../../database/rows";
 import { RolesService } from "../roles/roles.service";
+import { AnnouncementPlaybackService } from "./announcement-playback.service";
 import {
   ActiveAnnouncementDto,
   AnnouncementDto,
@@ -37,7 +43,16 @@ export class AnnouncementService {
   constructor(
     private readonly announcements: AnnouncementRepository,
     private readonly roles: RolesService,
+    private readonly playback: AnnouncementPlaybackService,
   ) {}
+
+  /**
+   * 手动播放一条公告（#1955）：写一条播放指令，实时进程轮询后广播。
+   * 只返回指令序号；真正「滚没滚」由客户端收帧决定，服务端不追踪。
+   */
+  play(id: string): { seq: number } {
+    return this.playback.play(id);
+  }
 
   /**
    * 公共：当前生效中的公告（重要在前，同级按发布时间倒序）
@@ -93,6 +108,7 @@ export class AnnouncementService {
     const startsAt = dto.startsAt ?? null;
     const endsAt = dto.endsAt ?? null;
     assertTimeRange(startsAt, endsAt);
+    assertPlaybackConfig(dto.playMode, dto.playAt, dto.playDailyTime);
 
     const row: AnnouncementRow = {
       id: randomUUID(),
@@ -103,6 +119,9 @@ export class AnnouncementService {
       starts_at: startsAt,
       ends_at: endsAt,
       zone_id: this.zoneIdOfScope(actor, dto.scope, currentZoneId),
+      play_mode: dto.playMode ?? "off",
+      play_at: dto.playAt ?? null,
+      play_daily_time: dto.playDailyTime ?? null,
       created_by: actor.username,
       created_at: now,
       updated_at: now,
@@ -129,6 +148,14 @@ export class AnnouncementService {
     const endsAt = dto.endsAt === undefined ? existing.ends_at : dto.endsAt;
     assertTimeRange(startsAt, endsAt);
 
+    // 定时播放按「合并后的结果」校验：只改 playMode=once 时也要能发现缺 playAt。
+    // 用 === undefined 区分「没传」与「显式传 null 清空」（ValidationPipe 会把未传字段
+    // 也变成 own property，hasOwnProperty 在这里恒真）。
+    const playMode = dto.playMode === undefined ? existing.play_mode : dto.playMode;
+    const playAt = dto.playAt === undefined ? existing.play_at : dto.playAt;
+    const playDailyTime = dto.playDailyTime === undefined ? existing.play_daily_time : dto.playDailyTime;
+    assertPlaybackConfig(playMode, playAt, playDailyTime);
+
     const next: AnnouncementRow = {
       ...existing,
       title: dto.title ?? existing.title,
@@ -140,6 +167,9 @@ export class AnnouncementService {
       // 不传 scope = 投放范围不动（只改标题 / 只停用都不该把它悄悄搬回当前区）
       zone_id:
         dto.scope === undefined ? existing.zone_id : this.zoneIdOfScope(actor, dto.scope, currentZoneId),
+      play_mode: playMode,
+      play_at: playAt,
+      play_daily_time: playDailyTime,
       updated_at: now,
     };
     this.announcements.update(next);
@@ -189,5 +219,30 @@ export class AnnouncementService {
 function assertTimeRange(startsAt: number | null, endsAt: number | null): void {
   if (startsAt !== null && endsAt !== null && endsAt <= startsAt) {
     throw new BizException(BizCode.ANNOUNCEMENT_TIME_RANGE_INVALID, "生效结束时间必须晚于开始时间");
+  }
+}
+
+/**
+ * 定时播放配置校验（#1955）
+ *
+ * - `once` 必须有 `playAt`（时间点），否则调度器永远不会触发 —— 配了等于没配。
+ * - `daily` 必须有合法的 `playDailyTime`（HH:MM），否则同上。
+ * - 切到 `off` 或改模式时清掉不再用的那一列，避免库里留着互相矛盾的残留值。
+ *
+ * 用同一个「参数非法」码（40000）：这是运营配错表单，不是资源找不到 / 权限问题。
+ */
+function assertPlaybackConfig(
+  mode: string | undefined,
+  playAt: number | null | undefined,
+  playDailyTime: string | null | undefined,
+): void {
+  if (mode === AnnouncementPlayMode.ONCE && (playAt === null || playAt === undefined || !Number.isInteger(playAt) || playAt < 0)) {
+    throw new BizException(BizCode.PARAM_INVALID, "单次播放需要填写有效的播放时间点");
+  }
+  if (
+    mode === AnnouncementPlayMode.DAILY &&
+    (playDailyTime === null || playDailyTime === undefined || !ANNOUNCEMENT_DAILY_TIME_PATTERN.test(playDailyTime))
+  ) {
+    throw new BizException(BizCode.PARAM_INVALID, "每日播放需要填写 HH:MM 格式的播放时刻");
   }
 }

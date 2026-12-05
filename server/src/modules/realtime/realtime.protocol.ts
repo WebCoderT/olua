@@ -410,6 +410,23 @@ export interface RealtimeDropNoticeMessage {
   };
 }
 
+/**
+ * 服务端 → 客户端：公告跑马灯播放（#1955）
+ *
+ * 管理端点「播放」或定时到点后，存档进程往播放指令表写一行，实时进程轮询到未消费的
+ * 指令，向在线连接广播本帧。一条指令 = 滚一遍：文本从右缘进入、左缘离开后隐藏。
+ * **客户端不存储任何信息** —— 收到即播、播完即弃，重连不补播历史。
+ */
+export interface RealtimeAnnouncementMarqueeMessage {
+  type: "announcementMarquee";
+  data: {
+    /** 播放指令序号（单调递增，客户端按它丢弃乱序/重复的旧帧） */
+    seq: number;
+    /** 滚动文本：服务端拼好的「标题：正文全文」（换行已压成空格） */
+    text: string;
+  };
+}
+
 export interface RealtimeKillReward {
   /** 本次入账的经验（等级差过大无经验时为 0） */
   exp: number;
@@ -1581,6 +1598,7 @@ export type RealtimeServerMessage =
   | RealtimeDropSpawnMessage
   | RealtimeDropRemoveMessage
   | RealtimeDropNoticeMessage
+  | RealtimeAnnouncementMarqueeMessage
   | RealtimeChatBroadcast
   | RealtimeQuestMessage
   | RealtimePartySnapshotMessage

@@ -153,6 +153,10 @@ const DYNAMIC_CONTENT = new Set([
   "client/assets/ui/components/hud/MessageLog.ts", // 容量条/收起钮/消息行按数据画在 prefab 锚点；收起展开改尺寸位置=交互态（非样式）
   "client/assets/ui/components/hud/QuestTracker.ts", // 任务行/溢出提示按数据生成；addHead 手拼段仅 prefab 缺件降级才走（view 存在时直接 return）
   "client/assets/ui/components/hud/SmallMap.ts", // 底图平移/点位/路线/飘字/红点按数据逐帧写；createMapArea 旧工厂仅缺件降级；样式全在 prefab
+  // 公告跑马灯（#1955）：满宽横条/「公告」标签/视口遮罩/文字样式全烘在 AnnouncementMarquee.prefab，
+  // 构造只收养场景实例；setContentSize/setPosition 是「文字按字数撑宽 + 从右缘滚到左缘」的动态
+  // 动画（同 AutoBattleTips 飘字口径），实例子件由 gen-game-scene.cjs 烘进 Game.scene，非静态骨架。
+  "client/assets/ui/components/hud/AnnouncementMarquee.ts",
 
   // —— 弹窗 body（#1937 期 3）：50 个文件逐点取证无 TRUE_ISSUE ——
   // 全体系是 #1613/#1627「prefab 主体 + 手拼兜底」范式：Game.ts 51 处 setPrefab 注入，

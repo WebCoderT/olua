@@ -74,8 +74,10 @@ import {
   ActiveAnnouncementDto,
   AnnouncementDto,
   AnnouncementPageDto,
+  AnnouncementPlayResultDto,
   AnnouncementQueryDto,
   CreateAnnouncementDto,
+  PlayAnnouncementDto,
   UpdateAnnouncementDto,
 } from "../modules/announcement/dto/announcement.dto";
 import {
@@ -481,8 +483,10 @@ export const SWAGGER_MODELS = [
   ActiveAnnouncementDto,
   AnnouncementDto,
   AnnouncementPageDto,
+  AnnouncementPlayResultDto,
   AnnouncementQueryDto,
   CreateAnnouncementDto,
+  PlayAnnouncementDto,
   UpdateAnnouncementDto,
   // 邮件
   MailJobDto,

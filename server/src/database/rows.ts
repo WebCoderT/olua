@@ -311,10 +311,38 @@ export interface AnnouncementRow {
    * 「没有区这一维」—— 界面显示「全服」时不需要再去翻译一个魔法数字。
    */
   zone_id: number | null;
+  /** 跑马灯播放模式（#1955）：off / once / daily */
+  play_mode: string;
+  /** 单次播放时间点（毫秒）；play_mode=once 时有值 */
+  play_at: number | null;
+  /** 每日播放时刻（本地 "HH:MM"）；play_mode=daily 时有值 */
+  play_daily_time: string | null;
   /** 发布人管理员账号名（冗余存一份，管理员被删后仍可追溯） */
   created_by: string | null;
   created_at: number;
   updated_at: number;
+}
+
+/**
+ * 跑马灯播放指令行（#1955）
+ *
+ * append-only：一条 = 客户端滚一遍。手动点一次写一行（连点 N 次滚 N 次），
+ * 定时用 `dedupe_key` 去重（同一时间点 / 同一天只写一行）。实时进程按内存游标扫
+ * `seq > 上次` 广播，重启从 MAX(seq) 起 —— 历史不补播（客户端零存储）。
+ */
+export interface AnnouncementPlaybackRow {
+  /** 单调递增序号（客户端按它丢弃乱序/重复的旧帧） */
+  seq: number;
+  announcement_id: string;
+  /** 服务端拼好的「标题：正文全文」（换行压成空格） */
+  text: string;
+  /** 投放范围：null = 全服（所有区），否则只对该区连接播 */
+  zone_id: number | null;
+  /** manual / once / daily */
+  source: string;
+  /** 幂等键：manual 用 uuid；once 用 `once:<id>:<playAt>`；daily 用 `daily:<id>:<YYYY-MM-DD>` */
+  dedupe_key: string;
+  created_at: number;
 }
 
 /**

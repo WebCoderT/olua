@@ -6,6 +6,7 @@ import RoleInfoBar from "./components/hud/RoleInfoBar";
 import MonsterInfoPanel from "./components/hud/MonsterInfoPanel";
 import MonsterSelectIndicator from "./components/hud/MonsterSelectIndicator";
 import SmallMap from "./components/hud/SmallMap";
+import AnnouncementMarquee from "./components/hud/AnnouncementMarquee";
 import QuestTracker from "./components/hud/QuestTracker";
 import MessageLog from "./components/hud/MessageLog";
 import RoleDisplay from "./components/role/RoleDisplay";
@@ -162,6 +163,15 @@ export class Game extends Component {
   /** 消息记录（#1361 右下角面板与标题/底部注释；#1829 起实例住在 Game.scene） */
   @property({ type: Node })
   messageLogNode: Node | null = null;
+
+  /**
+   * 公告跑马灯（#1955 顶部满宽横条；实例住 Game.scene，默认隐藏）
+   *
+   * 静态件全烘在 AnnouncementMarquee.prefab；收到 realtime 的 `announcementMarquee` 帧
+   * 才写文字 + 滚一遍，客户端零存储。构造时把场景节点交给 AnnouncementMarquee 收养。
+   */
+  @property({ type: Node })
+  announcementMarqueeNode: Node | null = null;
 
   /** 聊天窗 prefab（#1416：整扇窗静态件都在 prefab，经 BottomBar 转交给 ChatDialog） */
   @property({ type: Prefab })
@@ -524,6 +534,8 @@ export class Game extends Component {
   private questTracker: QuestTracker | null = null;
   /** 消息记录（#1224：右下角常驻的系统消息流水，数据在 MessageLogStore） */
   private messageLog: MessageLog | null = null;
+  /** 公告跑马灯（#1955：顶部满宽；收到播放帧滚一遍，客户端零存储） */
+  private announcementMarquee: AnnouncementMarquee | null = null;
   /** 死亡遮罩弹窗（进入死亡流程时创建、复活后销毁） */
   private deathDialog: DeathDialog | null = null;
   /** 场景是否已就绪（start 中的资源预加载完成前，update 不做任何事） */
@@ -712,6 +724,9 @@ export class Game extends Component {
     CombatChannel.onDropSpawn = (frame) => DropManager.onDropSpawn(frame);
     CombatChannel.onDropRemove = (frame) => DropManager.onDropRemove(frame);
     CombatChannel.onDropNotice = (frame) => DropManager.onDropNotice(frame);
+    // 公告跑马灯（#1955）：服务端把「标题：正文」拼好随帧推下来，客户端只写文字 + 滚一遍；
+    // 零存储 —— 不落本地、不记已读、重连不补播。连点 N 次 = N 帧 = 依次播 N 遍。
+    CombatChannel.onAnnouncementMarquee = (frame) => this.announcementMarquee?.play(frame.seq, frame.text);
     // 位置修正（#811）：服务端不认我刚才上报的位置 → 拉回权威坐标（近距插值 / 远距瞬移 + 飘字）。
     // 飘字只说一次「网络波动」：不说玩家会以为游戏坏了，多说一句他就会被反复打断
     CombatChannel.onPosCorrect = (frame) => {
@@ -869,6 +884,10 @@ export class Game extends Component {
      */
     this.messageLog = new MessageLog(this.messageLogNode!);
     LayerManager.addToUILayer(this.messageLog);
+    // 公告跑马灯（#1955）：顶部满宽常驻实例，默认隐藏；收到播放帧才滚一遍，客户端零存储。
+    // 首帧可能在实例创建前到达（sink 已先接好）——那种帧被可选链丢弃，属正常（重连也不补播）。
+    this.announcementMarquee = new AnnouncementMarquee(this.announcementMarqueeNode!);
+    LayerManager.addToUILayer(this.announcementMarquee);
     // 新手引导（#402）：遮罩最后加 → 盖在 HUD 之上；进度从存档读（老档补成「已完成」，不会弹）。
     // 位置解析交给本类（底部按钮都在这里持有），所以先注册 provider 再 open
     GuideStore.start(role);
@@ -988,6 +1007,7 @@ export class Game extends Component {
     CombatChannel.onDropSpawn = null;
     CombatChannel.onDropRemove = null;
     CombatChannel.onDropNotice = null;
+    CombatChannel.onAnnouncementMarquee = null;
     CombatChannel.onPosCorrect = null;
     CombatChannel.onPath = null;
     CombatChannel.onChat = null;
@@ -1050,6 +1070,9 @@ export class Game extends Component {
     this.messageLog?.dispose();
     this.messageLog = null;
     MessageLogStore.clear();
+    // 公告跑马灯（#1955）：停掉在途 tween（节点随 UI 层一起销毁）；不写任何存储，无状态可清
+    this.announcementMarquee?.dispose();
+    this.announcementMarquee = null;
     // 角色差分基线一并丢掉（#1229）：下一局第一次对比只建基线，
     // 否则换角色进来会拿前一个角色的数据比出一串「获得 / 消耗」
     RoleDeltaLog.reset();

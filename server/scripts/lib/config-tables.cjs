@@ -117,7 +117,7 @@ const CONFIG_TABLES = Object.freeze([
  * 运行时表（绝不写进同步文件）
  *
  * 分组只是为了读起来清楚，导出时按字母序处理：
- * - 身份：accounts / admins / audit_logs / announcements
+ * - 身份：accounts / admins / audit_logs / announcements（+ announcement_playbacks 播放指令流水，#1955）
  * - 存档：roles / role_* / quest_progress
  * - 社交：guilds / guild_members / guild_applications / parties / party_members
  * - 投递：mail_queue
@@ -141,6 +141,9 @@ const RUNTIME_TABLES = Object.freeze([
   "guild_applications",
   "guild_members",
   "guilds",
+  // 跑马灯播放指令流水（#1955）：append-only，一条 = 客户端滚一遍 —— 「这台机器什么时候播过」
+  // 是运行时状态，进同步文件等于把播放历史盖到别的机器上
+  "announcement_playbacks",
   "mail_queue",
   // 商城计数（#846）：配置只有 daily_limit / stock，「今天买了几个 / 全服卖了几件」是运行时状态 ——
   // 写进同步文件就等于「别人机器上的销量盖掉我的」，而这个数本来就该各机器不同

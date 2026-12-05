@@ -143,6 +143,8 @@ export interface AppConfiguration {
   mailRetryBaseMs: number;
   /** 调度器扫描间隔（毫秒） */
   mailPollMs: number;
+  /** 公告跑马灯定时播放的扫描间隔（毫秒；#1955；0 = 关闭定时扫描，手动播放仍可用） */
+  announcementPlaybackPollMs: number;
   /** 投递记录的保留天数（早于该天数的**终态**记录会被清理；0 = 不按时间清理） */
   mailRetentionDays: number;
   /**
@@ -641,6 +643,7 @@ export default function configuration(): AppConfiguration {
     mailMaxAttempts: Number(process.env.MAIL_MAX_ATTEMPTS ?? 5),
     mailRetryBaseMs: Number(process.env.MAIL_RETRY_BASE_MS ?? 60 * 1000),
     mailPollMs: Number(process.env.MAIL_POLL_MS ?? 15 * 1000),
+    announcementPlaybackPollMs: Number(process.env.ANNOUNCEMENT_PLAY_POLL_MS ?? 5 * 1000),
     mailRetentionDays: Number(process.env.MAIL_RETENTION_DAYS ?? 90),
     mailQueueMaxRows: Number(process.env.MAIL_QUEUE_MAX_ROWS ?? 20000),
     mailPurgeBatch: Number(process.env.MAIL_PURGE_BATCH ?? 500),

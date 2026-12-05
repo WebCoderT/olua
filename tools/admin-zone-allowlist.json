@@ -85,6 +85,11 @@
       "reason": "删除按 id 删的是那一条公告本身，与当前停在哪个区无关；跨区误删由审计兜（AuditTarget=announcement）"
     },
     {
+      "route": "POST /admin/announcements/:id/play",
+      "issue": "#1955",
+      "reason": "播放按 id 找公告本身写一条跑马灯指令，投放范围（全服/公告投区）已在公告行上，与当前停在哪个区无关；谁播的由审计兜（AuditTarget=announcement）"
+    },
+    {
       "route": "PATCH /admin/accounts/:id/email",
       "issue": "#960",
       "reason": "补录 / 修改玩家邮箱是**账号级**操作（邮箱挂在账号上，不分区）"
