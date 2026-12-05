@@ -1172,15 +1172,20 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
       -- 贵族等级（#1798）：一行 = 一档。threshold 是**充值额度阈值（元）**，读时取
       -- 「threshold <= rechargeTotal」里最高的一档，只让这一档的 status_ids 生效（低档不叠加）。
       -- status_ids 是 statuses.id 的 JSON 数组；不写 role_status（永久虚拟状态，见 RoleStatusService）。
+      -- #1951 设计稿 34：三列特权展示文案（折扣 / 称号卡 / 特效卡），只陈列不参与判档；
+      -- 「专属状态」仍走 status_ids 关联真实 statuses，不另存。
       -- 可增删行，服务端不补出厂行。
       CREATE TABLE IF NOT EXISTS nobles (
-        id          INTEGER PRIMARY KEY,
-        label       TEXT    NOT NULL DEFAULT '',
-        description TEXT    NOT NULL DEFAULT '',
-        icon        TEXT    NOT NULL DEFAULT '',
-        threshold   INTEGER NOT NULL DEFAULT 0,
-        status_ids  TEXT    NOT NULL DEFAULT '[]',
-        updated_at  INTEGER NOT NULL DEFAULT 0
+        id              INTEGER PRIMARY KEY,
+        label           TEXT    NOT NULL DEFAULT '',
+        description     TEXT    NOT NULL DEFAULT '',
+        icon            TEXT    NOT NULL DEFAULT '',
+        threshold       INTEGER NOT NULL DEFAULT 0,
+        status_ids      TEXT    NOT NULL DEFAULT '[]',
+        discount        TEXT    NOT NULL DEFAULT '',
+        title_privilege TEXT    NOT NULL DEFAULT '',
+        effect_privilege TEXT   NOT NULL DEFAULT '',
+        updated_at      INTEGER NOT NULL DEFAULT 0
       );
 
       -- 奖池（#1818）：一行 = 一个可抽奖的池子。id 由服务端 max(id)+1 分配、删后不复用；
@@ -2288,6 +2293,12 @@ export class DatabaseService implements OnModuleInit, OnApplicationShutdown {
     // 公告按区投放（#963）：存量库补列，**不加 DEFAULT** —— 存量公告保持「全服可见」，
     // 补成 1 会让历史上所有公告突然只在 1 区出现（2 区的人一条都看不到 = 静默丢功能）
     this.ensureColumn("announcements", "zone_id", "INTEGER");
+
+    // 贵族特权展示三列（#1951 设计稿 34）：存量库补列，默认空 = 该特权不显示，
+    // 不改任何既有判档 / 状态生效行为（档位仍只由 threshold 与 status_ids 决定）
+    this.ensureColumn("nobles", "discount", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("nobles", "title_privilege", "TEXT NOT NULL DEFAULT ''");
+    this.ensureColumn("nobles", "effect_privilege", "TEXT NOT NULL DEFAULT ''");
 
     // 货币统一命名（#843、#844）：奖励列与邮件附件列统一挂 bindGold 语汇（存量库一次性改名，幂等）
     this.renameColumnIfExists("quests", "reward_gold", "reward_bind_gold");
