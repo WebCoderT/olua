@@ -120,7 +120,7 @@ export default class LotteryDialog extends BaseDialog {
     frame.drawOneButton?.onTap(() => void this.draw(1), this);
     frame.drawTenButton?.onTap(() => void this.draw(10), this);
     frame.backButton?.onTap(() => this.showPoolView(), this);
-    // 数据没到前先按空态收干净（#1990：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
+    // 数据没到前先按空态收干净（#1988：打开瞬间就是「暂无可用奖池」，不闪默认骨架）
     this.render();
     // 奖池异步拉（不阻塞打开；拉到才铺页签与列表，失败 = 空态提示）
     void this.loadPools();
@@ -176,7 +176,7 @@ export default class LotteryDialog extends BaseDialog {
 
   /**
    * 空态开关（还没建池 / 全停用 / 拉取失败）：只留「暂无可用奖池」一行，
-   * 余额胶囊、页签锚点、滚动网格、今日次数整组收掉（#1990：不给默认骨架一大堆）
+   * 余额胶囊、页签锚点、滚动网格、今日次数整组收掉（#1988：不给默认骨架一大堆）
    */
   private paintEmpty(empty: boolean) {
     const frame = this.frame;

@@ -270,7 +270,7 @@ try {
   check("格按数据 instantiate 自 LotteryFrame.cellPrefab", /instantiate\(prefab\)/.test(dialogSource) && /getComponent\(LotteryItemCell\)/.test(dialogSource) && /frame\?\.cellPrefab/.test(dialogSource));
   check("网格整批重建走 clearChildren（GRID Layout 接管摆位）", /clearChildren\(content\)/.test(dialogSource));
   check("结果以服务端回执为准（余额/背包整体替换，不本地扣减）", /role\.bindGold = result\.bindGold/.test(dialogSource) && /Array\.isArray\(result\.bag\)/.test(dialogSource));
-  // 空态（#1990）：没配奖池时只留「暂无可用奖池」——paintEmpty 必须把骨架五件整组收掉，
+  // 空态（#1988）：没配奖池时只留「暂无可用奖池」——paintEmpty 必须把骨架五件整组收掉，
   // 少收一件（比如余额胶囊 / 页签 / 滚动区忘收）空态就还是「一大堆」，回潮即红
   const paintEmpty = dialogSource.match(/private paintEmpty\(empty: boolean\) \{[\s\S]*?\n  \}/)?.[0] ?? "";
   check("paintEmpty 亮出 emptyTipNode（空态只留提示行）", /frame\.emptyTipNode\) frame\.emptyTipNode\.active = empty/.test(paintEmpty));
