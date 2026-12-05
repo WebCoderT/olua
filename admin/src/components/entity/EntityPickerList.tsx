@@ -155,7 +155,8 @@ export function EntityPickerList({
   );
 }
 
-function GroupChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+/** 分组 chips：选择器共用的过滤入口（NPC 功能选择器也用这一份，别再拷一份样式） */
+export function GroupChip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
